@@ -29,8 +29,8 @@ vi.mock('@/lib/bot-catalog', () => ({
 vi.mock('@/components/settings/bots/ztc-shared/pelago-model-fabric-client', () => ({
   listModelFabricProviders: mocks.listProviders
 }))
-vi.mock('@/components/settings/navigation/open-model-routing-center', () => ({
-  openModelRoutingCenter: mocks.openModels
+vi.mock('@/components/settings/navigation/open-model-connect-dialog', () => ({
+  openPelagoModelConnectDialog: mocks.openModels
 }))
 vi.mock('../pelago-org/pelago-org-client', () => ({
   dispatchPelagoDelegation: (...args: unknown[]) => mocks.dispatchPelagoDelegation(...args)

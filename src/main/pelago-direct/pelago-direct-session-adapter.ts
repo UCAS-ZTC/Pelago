@@ -1,8 +1,6 @@
 // In-process `StructuredAgentRuntimeAdapter` implementation for Pelago Direct (zero child CLI spawned).
 import { randomUUID } from 'node:crypto'
 import type { AgentChatPermissionChoice } from '../../shared/agent-launch/permissions/agent-chat-permission-mode'
-import { parseExecutionHostId, UNRESOLVED_OWNER_HOST_ID } from '../../shared/execution-host/execution-host'
-import type { AgentSessionExecutionLocation } from '../../shared/agent-session/lifecycle/agent-session-record'
 import type { Bot } from '../../shared/bot-types'
 import { registerSessionWorkspaceBridge, unregisterSessionWorkspaceBridge } from './workspace-bridge/direct-workspace-bridge'
 import { createDirectWorkspaceBridgeForRecord } from './workspace-bridge/local-workspace-bridge'
@@ -14,17 +12,13 @@ import { collectActiveModelFabricVaultSecrets } from './pelago-direct-model-cata
 import { readPelagoDirectLiveOptions } from './pelago-direct-session-options'
 import { createDirectActsForOwnerReader, withDirectBotTokenSecret } from './pelago-direct-bot-token'
 import { runPelagoDirectManualCompaction } from './pelago-direct-manual-compaction'
+import { supportsPelagoDirectLocation } from './pelago-direct-session-extra-reads'
 import { PelagoDirectSession } from './pelago-direct-session-state'
 import { generateDirectShortText, prepareDirectSessionLaunchContext } from './pelago-direct-session-turn-helpers'
 import { refreshDirectStandingInstructions } from './pelago-direct-standing-instructions'
 import type { PelagoDirectAdapterDeps } from './pelago-direct-session-types'
 
-export type { PelagoDirectAdapterDeps }
-
-export function supportsPelagoDirectLocation(location: AgentSessionExecutionLocation): boolean {
-  const parsed = parseExecutionHostId(location.executionHostId)
-  return parsed !== null && parsed.id !== UNRESOLVED_OWNER_HOST_ID
-}
+export { supportsPelagoDirectLocation, type PelagoDirectAdapterDeps }
 
 export class PelagoDirectSessionAdapter implements StructuredAgentRuntimeAdapter {
   private readonly sessions = new Map<string, PelagoDirectSession>()
@@ -90,7 +84,8 @@ export class PelagoDirectSessionAdapter implements StructuredAgentRuntimeAdapter
         isBotHomeSession,
         actsForOwner: readActsForOwner(), signal: startAbort.signal,
         sources: this.deps.sources, listDepartments: this.deps.listDepartments,
-        listRegisteredWorkspaces: this.deps.listRegisteredWorkspaces
+        listRegisteredWorkspaces: this.deps.listRegisteredWorkspaces,
+        resolveSessionExtraReadPlaces: this.deps.resolveSessionExtraReadPlaces
       })
       const { readOnlyMode, standingInstructions, botToolsToken, readonlyAllowedDirs, writableAllowedDirs, readonlyAllowedWorkspaces } = launchCtx
       if (startAbort.signal.aborted) {
@@ -132,7 +127,9 @@ export class PelagoDirectSessionAdapter implements StructuredAgentRuntimeAdapter
             fallbackWritableAllowedDirs: writableAllowedDirs,
             fallbackReadonlyAllowedWorkspaces: readonlyAllowedWorkspaces,
             sources: this.deps.sources, listBots: this.deps.listBots, listDepartments: this.deps.listDepartments,
-            listRegisteredWorkspaces: this.deps.listRegisteredWorkspaces, readUiLanguage: this.deps.readUiLanguage
+            listRegisteredWorkspaces: this.deps.listRegisteredWorkspaces,
+            resolveSessionExtraReadPlaces: this.deps.resolveSessionExtraReadPlaces,
+            readUiLanguage: this.deps.readUiLanguage
           }),
         readonlyAllowedDirs,
         writableAllowedDirs,

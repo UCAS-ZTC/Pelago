@@ -8,7 +8,9 @@ import type { PelagoGovernancePolicy } from '../../shared/ztc-bots/pelago-org-sc
 import { programNeedsAnswer } from './pelago-direct-command-programs'
 import { reachesProtectedPlace } from './pelago-direct-command-reach'
 import { commandReadings } from './pelago-direct-command-words'
+import { isSensitiveOrDestructiveMcpTool } from './pelago-direct-mcp-readonly'
 import type { PelagoDirectMcpToolMeta } from './pelago-direct-mcp-schema'
+import { isWebPageRead } from './pelago-direct-web-page-read'
 import {
   type DirectReadScope,
   isPlainEmployeeFile,
@@ -49,14 +51,17 @@ const SINGLE_APPROVAL_WORDS: readonly RegExp[] = [
   anywhere('icacls|takeown|chown|pkill|killall|taskkill|stop-process|set-executionpolicy'),
   anywhere('new-service|register-scheduledtask|restart-computer|stop-computer'),
   /\bsetenvironmentvariable\s*\(|\bhk(?:cu|lm|cr|u|ey_\w+):?\\/i,
-  // Publishing and remote state
+  // Publishing, billing, and remote state
   /\bgit\s+push\b/i,
-  anywhere('kubectl|terraform|pulumi|ansible-playbook|gcloud|vercel|netlify|wrangler|flyctl|heroku|firebase'),
-  // Network
-  anywhere('curl|wget|iwr|irm|invoke-webrequest|invoke-restmethod|start-bitstransfer|bitsadmin|certutil'),
-  anywhere('scp|sftp|rsync|rclone|ncat|netcat|socat|telnet|sendmail|send-mailmessage'),
+  anywhere('kubectl|terraform|pulumi|ansible-playbook|gcloud|vercel|netlify|wrangler|flyctl|heroku|firebase|stripe|doctl|aliyun|tccli|gsutil|azcopy|s3cmd'),
+  // Network and outbound sending
+  anywhere('curl|wget|iwr|irm|invoke-webrequest|invoke-restmethod|start-bitstransfer|bitsadmin|certutil|xh|httpie|wscat|websocat|grpcurl'),
+  anywhere('scp|sftp|rsync|rclone|ncat|netcat|socat|telnet|sendmail|send-mailmessage|mailx|mutt|msmtp'),
   /\bnet\.webclient\b|\bhttpclient\b|\bdownload(?:file|string|data)\s*\(|\burlopen\b|\burlretrieve\b|\bfetch\s*\(/i,
   /\b(?:requests|httpx)\.(?:get|post|put|patch|delete|request|stream|session|client)\b|\bhttps?['"]?\)?\.(?:get|request)\s*\(/i,
+  /\b(?:smtplib|paramiko|ftplib|imaplib|poplib|aiohttp|pycurl|nodemailer|ssh2|websockets|urllib3|urllib\.request)\b/i,
+  /\b(?:import\s+(?:[\w.,\s]+,\s*)?socket\b|from\s+socket\s+import\b|socket\.(?:socket|create_connection|create_server|connect|sendto)\b|__import__\s*\(\s*['"](?:socket|smtplib|paramiko|ftplib|http|urllib)['"])/i,
+  /\b(?:http\.client|xmlrpc\.client|(?:net|tls)['"]?\)?\.(?:connect|createConnection)\s*\(|dgram['"]?\)?\.createSocket\s*\(|new\s+WebSocket\s*\(|webbrowser\.open)\b/i,
   anywhere('install-module|install-package|install-script'),
   // Hidden or generated commands
   anywhere('iex|invoke-expression|mshta|rundll32|regsvr32'),
@@ -87,11 +92,18 @@ export function needsSingleApproval(
       const plain = text.replace(/["'\x60^\\]/g, '')
       return (
         SINGLE_APPROVAL_WORDS.some((pattern) => pattern.test(text) || pattern.test(plain)) ||
-        commands.some(programNeedsAnswer) ||
+        commands.some((cmd) => programNeedsAnswer(cmd, scope)) ||
         reachesProtectedPlace(commands, scope, cwd, folderExists)
       )
     })
   )
+}
+
+/** One operation of one tool server as it is configured now; another configuration is another matter. */
+export function mcpMatterKey(
+  meta: Pick<PelagoDirectMcpToolMeta, 'serverDigest' | 'serverName' | 'rawToolName'>
+): string {
+  return JSON.stringify(['tool', meta.serverDigest, meta.serverName, meta.rawToolName])
 }
 
 /** The scope one approval of this request may cover, or null when it always stands alone. */
@@ -103,6 +115,9 @@ export function matterScopeForRequest(input: {
   cwd?: string
   domain?: string
   mcpMeta?: PelagoDirectMcpToolMeta
+  /** From the check of the saved key; absent for a call that always stands alone. */
+  vaultMatterKey?: string
+  serverMatterKey?: string
   filePath: string | null
   fileIrreversible: boolean
   scope: DirectReadScope
@@ -111,10 +126,9 @@ export function matterScopeForRequest(input: {
     return null
   }
   if (input.mcpMeta) {
-    const { serverDigest, serverName, rawToolName, destructiveHint } = input.mcpMeta
-    return destructiveHint
+    return isSensitiveOrDestructiveMcpTool(input.mcpMeta)
       ? null
-      : { kind: 'tool', key: JSON.stringify(['tool', serverDigest, serverName, rawToolName]) }
+      : { kind: 'tool', key: mcpMatterKey(input.mcpMeta) }
   }
   switch (input.action) {
     case 'exec.shell':
@@ -122,10 +136,14 @@ export function matterScopeForRequest(input: {
       if (input.toolName === 'code_task_start') {
         return { kind: 'work', key: 'work' }
       }
-      return input.toolName === 'run_shell' &&
-        !needsSingleApproval(input.command, input.scope, input.cwd)
+      if (input.toolName !== 'run_shell') {
+        return null
+      }
+      return !needsSingleApproval(input.command, input.scope, input.cwd)
         ? { kind: 'work', key: 'work' }
-        : null
+        : isWebPageRead(input.command)
+          ? { kind: 'pages', key: 'pages' }
+          : null
     case 'exec.file_write':
     case 'exec.file_delete':
       return input.filePath === null ||
@@ -139,6 +157,10 @@ export function matterScopeForRequest(input: {
         return { kind: 'search', key: 'search' }
       }
       return input.domain ? { kind: 'site', key: `site:${input.domain.toLowerCase()}` } : null
+    case 'exec.vault_proxy':
+      return input.vaultMatterKey ? { kind: 'service', key: input.vaultMatterKey } : null
+    case 'exec.server':
+      return input.serverMatterKey ? { kind: 'server', key: input.serverMatterKey } : null
     default:
       return null
   }

@@ -6,6 +6,30 @@ const FILE_OPEN_FOCUS_HELP =
 
 const BOT_ITEM_TITLE_HELP = "--title <text>         The item's title"
 
+const TERMINAL_TAB_TITLE_HELP =
+  '--title <text>         Custom title for the terminal tab (omit to reset)'
+
+// `--title` names a different thing in each command, so every command that takes it says which.
+const TITLE_FLAG_HELP: Record<string, string> = {
+  'terminal create': TERMINAL_TAB_TITLE_HELP,
+  'terminal rename': TERMINAL_TAB_TITLE_HELP,
+  'bot card upsert': '--title <text>         Title of the card',
+  'bot doc write': '--title <text>         Title above the text of a Word document',
+  'bot artifact extract': '--title <text>         Title of the result (default: the source name)',
+  'bot artifact verify': '--title <text>         Title of the result',
+  'bot create': "--title <text>         The bot's job title",
+  'bot org assign': "--title <text>         The bot's job title",
+  'bot suggest': '--title <text>         Title of the suggestion',
+  'calendar create': '--title <text>         Title of the event',
+  'calendar update': '--title <text>         New title of the event',
+  'docs create': '--title <text>         Title of the document; also accepted positionally',
+  'sheets create': '--title <text>         Title of the spreadsheet; also accepted positionally',
+  'jira create': '--title <text>         Title of the Jira issue',
+  'linear save-issue': '--title <text>         Title of the Linear issue',
+  'slack canvas': '--title <text>         Title of the canvas',
+  'slack list': '--title <text>         Title of the list'
+}
+
 const AGENT_ID_FLAG_HELP =
   "--id <id>              The agent's orca_session_id: ID; also accepted positionally"
 
@@ -13,6 +37,18 @@ const SKILLS_FORCE_FLAG_HELP =
   '--force                Replace skipped copies where possible, moving each to ~/.agents/.orca-skill-backups first.'
 
 const COMMAND_SCOPED_FLAG_HELP: Record<string, Record<string, string>> = {
+  'bot doc edit': {
+    file: '--file <path>          Existing .docx, .xlsx or .pptx file to edit',
+    changes: '--changes <path>       JSON file containing the ordered list of changes',
+    'save-as': '--save-as <path>       Optional output path (omit to edit --file in place)'
+  },
+  'bot doc undo': {
+    file: '--file <path>          File to restore to an earlier saved snapshot',
+    steps: '--steps <n>            Number of recent changes to undo (omit for the latest owner-message batch)',
+    list: '--list                 List undoable changes (time, who, action, size) without changing disk',
+    redo: '--redo                 Bring back what the latest undo of this file took away',
+    'even-if-changed': '--even-if-changed      Restore over a later external edit (ONLY after the owner agrees; backs up first)'
+  },
   'bot item add': {
     title: BOT_ITEM_TITLE_HELP,
     for: '--for bot:<name>       Make the item for another bot'
@@ -25,18 +61,31 @@ const COMMAND_SCOPED_FLAG_HELP: Record<string, Record<string, string>> = {
   'bot item comment': { text: "--text <text>          The comment's text" },
   'bot item link': { ref: '--ref <ref>            A worker, PR, URL or file to link' },
   'bot item list': { cursor: '--cursor <c>           Cursor printed with the previous page' },
+  'bot report': {
+    checks: '--checks <text>        Semicolon-separated checks you ran and their outcomes (max 12)',
+    'checks-file': '--checks-file <path>   File with one check per line or JSON string array (max 12)'
+  },
+  'bot delegation accept': {
+    id: '--id <D-xxx>           Delegation ID to accept',
+    batch: '--batch <id>           Accept all reported delegations you issued in this batch',
+    note: '--note <text>          Short note on what you checked when accepting',
+    'note-file': '--note-file <path>     File with a short note on what you checked when accepting',
+    feedback: '--feedback <text>      Optional acceptance feedback'
+  },
   'bot dispatch': {
     to: '--to <target>          Subordinate bot name/id or dept:<department> (requires active head or single active member)',
     title: '--title <text>         Concise title for the delegated task',
     body: '--body <text>          Detailed task instructions and context',
     criteria: '--criteria <text>      Acceptance criteria for verifying completion',
+    files:
+      '--files <paths>        Comma-separated readable reference files (up to 5, <= 20 MB each) copied into assignee workspace',
     batch: '--batch <id>           Group multiple dispatches into a fan-out batch',
     'expected-count': '--expected-count <n>   Total delegations expected in this batch before barrier notification',
     parent: '--parent <D-xxx>       Parent delegation ID when decomposing a directive',
     notify: '--notify <policy>      Superior wake policy: each (default), batch_all, or fail_fast_cancel',
     grant: '--grant <scopes>       Temporary comma-separated config grants (e.g. manage_own_rules,manage_own_soul)',
-    tier: '--tier <tier>          Requested model tier: economy, balanced, or frontier',
-    specialty: '--specialty <tag>      Preferred model specialty (coding, debugging, reasoning, writing, etc.)',
+    tier: '--tier <tier>          Tier that suits the sub-agents of the assignee: economy, balanced, or frontier',
+    specialty: '--specialty <tag>      Specialty that suits those sub-agents (coding, debugging, reasoning, writing, etc.)',
     timeout: '--timeout <5..240>     Stall timeout in minutes before escalating to superior',
     'max-revisions': '--max-revisions <1..10> Maximum rework rejection rounds before auto-escalation'
   },
@@ -242,5 +291,8 @@ const COMMAND_SCOPED_FLAG_HELP: Record<string, Record<string, string>> = {
 }
 
 export function formatCommandScopedFlagHelp(command: string, flag: string): string | undefined {
-  return COMMAND_SCOPED_FLAG_HELP[command]?.[flag]
+  return (
+    COMMAND_SCOPED_FLAG_HELP[command]?.[flag] ??
+    (flag === 'title' ? TITLE_FLAG_HELP[command] : undefined)
+  )
 }

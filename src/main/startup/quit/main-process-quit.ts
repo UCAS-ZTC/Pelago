@@ -1,6 +1,7 @@
 import { app, type Event } from 'electron'
 import { disposeDesktopBrowserBridgeControl } from '../../ipc/browser/desktop-browser-bridge-reconcile'
 import { browserManager } from '../../browser/guest-lifecycle/manager/browser-manager'
+import { closeAllComputers } from '../../bots/pelago-computers/pelago-computer-connections'
 import { destroyAllControlledBrowsers } from '../../pelago-direct/pelago-direct-browser-port'
 import {
   finishQuitTeardown,
@@ -56,6 +57,7 @@ function stopNativeObserversAndTray(updateQuitInProgress: boolean): void {
   state.stopDesktopPresenceReporter = null
   // Keep log-stream diagnostics alive through renderer quit vetoes.
   stopTccPromptNotice()
+  closeAllComputers()
   if (updateQuitInProgress) {
     recordUpdaterLifecycle(
       'will_quit_cleanup_started',
@@ -186,6 +188,9 @@ function installWillQuitHandler(): void {
               import('../../browser/extensions/profile-storage/browser-extension-profile-state-store')
             ])
             await Promise.all([
+              import('../../bots/pelago-company-tools/pelago-company-tool-state').then(
+                ({ companyToolStates }) => companyToolStates().flush()
+              ).catch(() => {}),
               closeBrowserExtensionProfileDocumentStores(),
               closeBrowserExtensionProfileStateStore()
             ])

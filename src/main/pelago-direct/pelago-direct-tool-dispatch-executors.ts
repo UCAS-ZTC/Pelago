@@ -9,6 +9,8 @@ import {
   type PelagoDirectCollabToolName
 } from './pelago-direct-collab-tool-defs'
 import { directFileToolPath, isDirectFileChangeTool } from './pelago-direct-file-write-tools'
+import { finalizeDirectUndoAndHint } from './pelago-direct-undo-tool-def'
+import { shellDefaultUntrustedLabel } from './pelago-direct-python-fs-check'
 import type { PelagoDirectMcpToolMeta } from './pelago-direct-mcp-schema'
 import type { PendingDirectToolCall } from './pelago-direct-stream-iteration'
 import type { PelagoDirectToolName } from './pelago-direct-tool-definitions'
@@ -36,6 +38,10 @@ import {
   isBackgroundJobStoppedFailure,
   recordCollabPostExecutionAudit
 } from './pelago-direct-background-promotion-dispatch'
+import {
+  noteMcpExternalRead,
+  noteSandboxedExternalRead
+} from './pelago-direct-turn-external-reads'
 import type { PinnedVaultApprovalState } from './pelago-direct-vault-precheck'
 
 export { makeDirectToolResult }
@@ -74,16 +80,17 @@ export async function dispatchDirectMcpToolCall(args: {
       return { ...out, untrustedSourceLabel: mcpLabel }
     },
     onBackgroundSettled: async (job, result) => {
-      await recordPostExecutionAudit(call, parsedArgs, ctx, preAudit, {
-        isError: result ? result.isError : true,
-        interrupted: isBackgroundJobStoppedFailure(job)
-      })
+      const isError = result ? result.isError : true
+      const interrupted = isBackgroundJobStoppedFailure(job)
+      noteMcpExternalRead(mcpMeta, ctx, { isError, interrupted })
+      await recordPostExecutionAudit(call, parsedArgs, ctx, preAudit, { isError, interrupted })
     }
   })
   if (mcpStep.promoted) {
     return mcpStep.outcome
   }
   const mcpOut = mcpStep.result
+  noteMcpExternalRead(mcpMeta, ctx, { isError: mcpOut.isError, interrupted: ctx.signal.aborted })
   await recordPostExecutionAudit(call, parsedArgs, ctx, preAudit, {
     isError: mcpOut.isError,
     interrupted: ctx.signal.aborted
@@ -129,7 +136,8 @@ export async function dispatchDirectCollabToolCall(args: {
       readonlyAllowedFiles: ctx.readonlyAllowedFiles,
       interactionMode: liveCtx.interactionMode,
       pinnedA2aAnchor,
-      signal: jobSignal
+      signal: jobSignal,
+      onNotice: ctx.emitApprovalWaitNotice
     })
   const collabUntrustedLabel =
     toolName === 'a2a_delegate' ? 'External A2A peer response' : undefined
@@ -203,21 +211,23 @@ export async function dispatchDirectSandboxedToolCall(args: {
       webAccessPolicy: postWaitWebPolicy,
       governancePolicy,
       vaultSecrets: liveCtx.secrets,
+      undoFileChange: liveCtx.pelagoDirectCollab?.executionGovernance?.undoFileChange,
       ...(pinnedVaultApproval ? { pinnedVaultApproval } : {}),
       ...(pinnedBrowserTarget ? { pinnedBrowserTarget } : {})
     })
   const approvedSensitivePaths = collectApprovedSensitiveReadPaths(toolName, parsedArgs, liveCtx)
-  const invokeSandboxed = (jobSignal: AbortSignal) =>
-    approvedSensitivePaths.length > 0
+  const invokeSandboxed = (jobSignal: AbortSignal) => {
+    noteSandboxedExternalRead(toolName, parsedArgs, liveCtx)
+    return approvedSensitivePaths.length > 0
       ? withApprovedSensitiveReadPath(approvedSensitivePaths, () => runSandboxed(jobSignal))
       : runSandboxed(jobSignal)
+  }
   const defaultExternalLabel =
-    toolName === 'web_fetch' ||
-    toolName === 'web_search' ||
-    toolName === 'vault_http_request' ||
-    toolName.startsWith('browser_')
+    toolName === 'web_fetch' || toolName === 'web_search' || toolName === 'vault_http_request' || toolName.startsWith('server_') || toolName.startsWith('browser_')
       ? `External ${toolName} output`
-      : undefined
+      : toolName === 'run_shell' && typeof parsedArgs.command === 'string'
+        ? shellDefaultUntrustedLabel(parsedArgs.command, { ...liveCtx, cwd: typeof parsedArgs.cwd === 'string' ? parsedArgs.cwd : undefined })
+        : undefined
   const sandboxStep = await executeWithDirectBackgroundPromotion({
     call,
     parsedArgs,
@@ -262,13 +272,14 @@ export async function dispatchDirectSandboxedToolCall(args: {
     vaultAuditMeta: executed.vaultAuditMeta,
     browserAuditMeta: executed.browserAuditMeta
   })
+  const resultText = finalizeDirectUndoAndHint(toolName, parsedArgs, executed, liveCtx, preAudit)
   if (liveCtx.signal.aborted) {
     emitToolRow('failed', executed.text || 'Tool call interrupted.', 'interrupted')
     return { kind: 'interrupted' }
   }
   emitToolRow(
     executed.isError ? 'failed' : 'completed',
-    executed.text,
+    resultText,
     undefined,
     executed.webSearchResults,
     executed.untrustedSourceLabel
@@ -278,7 +289,7 @@ export async function dispatchDirectSandboxedToolCall(args: {
     return makeFencedUntrustedToolResultWithOverflow(
       call,
       executed.untrustedSourceLabel,
-      executed.text,
+      resultText,
       executed.isError,
       liveCtx,
       executed.images
@@ -286,7 +297,7 @@ export async function dispatchDirectSandboxedToolCall(args: {
   }
   return makeDirectToolResultWithOverflow(
     call,
-    executed.text,
+    resultText,
     executed.isError,
     liveCtx,
     executed.images

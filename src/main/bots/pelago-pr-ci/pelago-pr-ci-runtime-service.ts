@@ -74,10 +74,10 @@ export class PelagoPrCiRuntimeService {
           throw new Error(`PR auto-CI-fix target bot "${bot.name}" is paused.`)
         }
         const route = await resolveTaskRouteForBot(runtime, bot, {
+          role: 'main',
           taskKind: 'delegation_code',
           actsForOwner: true,
-          requiresTools: true,
-          sameAgentOnly: true
+          requiresTools: true
         }).catch(() => null)
         const turnRoute = route?.applied
           ? {

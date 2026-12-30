@@ -152,6 +152,24 @@ function normalizeToolUpdate(update: ToolCallUpdate): ToolCallUpdate {
   }
 }
 
+const mcpCallSchema = lazyZodSchema(() =>
+  z.looseObject({ ServerName: z.string().min(1), ToolName: z.string().min(1), Arguments: z.unknown() })
+)
+const commandSchema = lazyZodSchema(() => z.looseObject({ command: z.string().min(1) }))
+
+/** agy's own title is the bare command, or "MCP Tool list_orders" without the server or what it is asked. */
+function approvalWords(input: unknown): { title: string; detail: string } | undefined {
+  const mcp = mcpCallSchema.safeParse(input).data
+  if (mcp) {
+    return {
+      title: `Use tool: ${mcp.ServerName} / ${mcp.ToolName}`,
+      detail: JSON.stringify(mcp.Arguments ?? {}, null, 2)
+    }
+  }
+  const command = commandSchema.safeParse(input).data?.command
+  return command === undefined ? undefined : { title: 'Run shell command', detail: command }
+}
+
 const cloudCodeErrorSchema = lazyZodSchema(() =>
   z.object({
     error: z.object({ message: z.string().trim().min(1) })
@@ -242,6 +260,7 @@ export const ANTIGRAVITY_ACP_DIALECT: AcpDialect = {
   // Older releases end the turn while subagents run; before 1.5.10 results wait for a prompt (#52194).
   outdatedBelow: { version: '1.5.15', notice: 'antigravity-outdated' },
   normalizeToolUpdate,
+  approvalWords,
   promptErrorDetail,
   sessionLost: (error, sessionId) => {
     const detail = acpErrorDataWords(error.data)
@@ -296,6 +315,8 @@ export const ANTIGRAVITY_ACP_DIALECT: AcpDialect = {
   withheldCommands: ['logout'],
   // agy acp yields an active prompt on a concurrent session/prompt without cancelling background work.
   promptSteers: true,
+  // agy acp returns end_turn silently right after a permission rejection instead of letting the model continue.
+  continueAfterRefusal: true,
   // agy's compaction usage_update carries the summarization call's pre-compaction total.
   compactionUsageIsStale: true,
   familyEfforts: antigravityFamilyEfforts,

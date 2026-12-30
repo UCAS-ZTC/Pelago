@@ -4,16 +4,62 @@ import type {
   DirectToolRunContext
 } from '../pelago-direct/pelago-direct-tool-runner'
 import { describeTextLength } from '../pelago-direct/pelago-direct-text-length'
-import { buildDocxFromMarkdown } from './pelago-docx-writer'
+import { withRealLineBreaks } from '../pelago-direct/pelago-direct-written-line-breaks'
+import {
+  analyzeDocxBytes,
+  formatDocxFillSummary,
+  formatDocxLayoutSummary,
+  formatDocxPageSummary,
+  formatDocxWordCount
+} from '../pelago-grounding/pelago-docx-metrics'
+import { loadDocxMarkdownImages } from './pelago-docx-image-loader'
+import { formatCreateDocumentExactPagesHint } from './pelago-docx-exact-pages-read'
+import { buildDocxFromMarkdown, parseDocxMarkdown } from './pelago-docx-writer'
+import { editDocumentPreviewText, execDirectEditDocument } from './pelago-docx-direct-tool'
 import { readOfficePath, writeOfficeFile } from './pelago-office-file-output'
 import { OfficeInputError } from './pelago-office-xml'
-import { buildXlsxFromSheets, type XlsxFormulaReport, type XlsxResult } from './pelago-xlsx-writer'
+import {
+  execDirectEditSpreadsheet,
+  formatEditSpreadsheetPreview
+} from './pelago-xlsx-edit-direct-tool'
+import { formatEditPresentationPreview } from '../pelago-presentations/pelago-pptx-edit-direct-tool'
+import { editXlsxWorkbook, type XlsxEditResult } from './pelago-xlsx-editor'
+import {
+  buildXlsxFromSheets,
+  type XlsxFormulaReport,
+  type XlsxResult,
+  type XlsxSheetReport
+} from './pelago-xlsx-writer'
+
+export { editXlsxWorkbook, execDirectEditDocument, execDirectEditSpreadsheet, type XlsxEditResult }
 
 const MAX_REPORTED_FORMULAS = 60
 const MAX_REPORTED_PROBLEMS = 10
 
 function count(number: number, noun: string): string {
   return `${number} ${noun}${number === 1 ? '' : 's'}`
+}
+
+function rowRangeLabel(label: string, range: readonly [number, number]): string {
+  return range[0] === range[1] ? `${label} row ${range[0]}` : `${label} rows ${range[0]}-${range[1]}`
+}
+
+function describeSheetLayout(sheet: XlsxSheetReport): string[] {
+  const parts: string[] = []
+  if (sheet.titleRows) { parts.push(rowRangeLabel('title', sheet.titleRows)) }
+  if (sheet.headerRow !== undefined) { parts.push(`header row ${sheet.headerRow}`) }
+  if (sheet.dataRows) { parts.push(rowRangeLabel('data', sheet.dataRows)) }
+  if (sheet.totalRows) { parts.push(rowRangeLabel('total', sheet.totalRows)) }
+  if (sheet.filterRange) { parts.push(`filter ${sheet.filterRange}`) }
+  const out = [`- "${sheet.name}": ${parts.length > 0 ? parts.join(', ') : 'empty'}`]
+  sheet.charts.forEach((chart, idx) => {
+    const title = chart.title ? ` "${chart.title}"` : ''
+    const seriesDesc = chart.series.map((s) => `"${s.name}"=${s.values}`).join(', ')
+    out.push(
+      `  Chart ${idx + 1} (${chart.type}${title}) at ${chart.place}: categories ${chart.categories}; series ${seriesDesc}`
+    )
+  })
+  return out
 }
 
 export async function execDirectCreateDocument(
@@ -25,18 +71,41 @@ export async function execDirectCreateDocument(
     throw new OfficeInputError('"markdown" must hold the text of the document.')
   }
   const title = typeof args.title === 'string' ? args.title : undefined
-  const document = buildDocxFromMarkdown(args.markdown, { title })
+  const markdown = withRealLineBreaks(args.markdown)
+  const parsed = parseDocxMarkdown(markdown)
+  const loadedImages = await loadDocxMarkdownImages(parsed.imageUrls, ctx)
+  const document = buildDocxFromMarkdown(markdown, {
+    title,
+    images: loadedImages.assets,
+    parsed
+  })
   const saved = await writeOfficeFile(ctx, path, document.bytes)
+  const metrics = analyzeDocxBytes(document.bytes, saved.displayPath)
   const parts = [
     ...(document.headings > 0 ? [count(document.headings, 'heading')] : []),
-    ...(document.tables > 0 ? [count(document.tables, 'table')] : [])
+    ...(document.tables > 0 ? [count(document.tables, 'table')] : []),
+    ...(document.images > 0 ? [count(document.images, 'image')] : [])
   ]
+  const layoutLine = `Layout: ${formatDocxLayoutSummary(metrics.layout, metrics.images)} | ${formatDocxFillSummary(metrics)}`
+  const sizeLine =
+    document.placedImages.length > 0
+      ? `\nPictures: ${document.placedImages.slice(0, 10).join('; ')}. For another size write ![caption](path){width=8cm}.`
+      : ''
+  const shrunkLine =
+    loadedImages.shrunkCount > 0
+      ? `\nShrunk ${count(loadedImages.shrunkCount, 'large image')} to fit the Word document (original files unchanged).`
+      : ''
   const links =
     document.unusableLinks > 0
       ? `\n${count(document.unusableLinks, 'link')} became plain text: only http, https and mailto addresses work in the file.`
       : ''
+  const exactPagesHint = formatCreateDocumentExactPagesHint(
+    metrics,
+    saved.displayPath,
+    ctx.invokedViaEmployeeCli
+  )
   return {
-    text: `${saved.created ? 'Created' : 'Replaced'} the Word document ${saved.displayPath} (${document.bytes.byteLength} bytes${parts.length > 0 ? `, ${parts.join(', ')}` : ''}; ${describeTextLength(document.plainText)}).${links}`,
+    text: `${saved.created ? 'Created' : 'Replaced'} the Word document ${saved.displayPath} (${document.bytes.byteLength} bytes${parts.length > 0 ? `, ${parts.join(', ')}` : ''}; Pages: ${formatDocxPageSummary(metrics)}${exactPagesHint}; Body: ${formatDocxWordCount(metrics)}; ${describeTextLength(document.plainText)}).\n${layoutLine}${sizeLine}${shrunkLine}${links}`,
     isError: false
   }
 }
@@ -47,7 +116,7 @@ function describeFormula(formula: XlsxFormulaReport, isOnlySheet: boolean): stri
 }
 
 function describeWorkbook(workbook: XlsxResult): string[] {
-  const { formulas, textNumbers } = workbook
+  const { formulas, textNumbers, formulaRefWarnings } = workbook
   const isOnlySheet = workbook.sheets.length === 1
   const lines: string[] = []
   if (formulas.length > 0) {
@@ -61,6 +130,21 @@ function describeWorkbook(workbook: XlsxResult): string[] {
       ...shown.map((formula) => describeFormula(formula, isOnlySheet))
     )
   }
+  const excelCalculated = formulas.filter((formula) => formula.value === undefined)
+  if (excelCalculated.length > 0) {
+    const shown = excelCalculated
+      .slice(0, MAX_REPORTED_PROBLEMS)
+      .map((formula) => `${isOnlySheet ? formula.cell : `${formula.sheet}!${formula.cell}`} (${formula.formula.slice(0, 40)})`)
+      .join(', ')
+    const extra =
+      excelCalculated.length > MAX_REPORTED_PROBLEMS
+        ? ` (+${excelCalculated.length - MAX_REPORTED_PROBLEMS} more)`
+        : ''
+    lines.push(
+      `Note: ${count(excelCalculated.length, 'formula')} will be calculated when Excel opens the file: ${shown}${extra}.`
+    )
+  }
+  lines.push('Layout:', ...workbook.sheets.flatMap(describeSheetLayout))
   const errors = formulas.filter((formula) => formula.isError)
   if (errors.length > 0) {
     lines.push(
@@ -76,6 +160,22 @@ function describeWorkbook(workbook: XlsxResult): string[] {
         .slice(0, MAX_REPORTED_PROBLEMS)
         .map(({ sheet, cell }) => `${sheet}!${cell}`)
         .join(', ')}. If they are amounts, send them without quotes and create the file again.`
+    )
+  }
+  if (formulaRefWarnings.length > 0) {
+    const shown = formulaRefWarnings
+      .slice(0, MAX_REPORTED_PROBLEMS)
+      .map(
+        (w) =>
+          `${isOnlySheet ? w.cell : `${w.sheet}!${w.cell}`} (${w.formula.slice(0, 60)}) -> ${w.refs.join(', ')}`
+      )
+      .join('; ')
+    const extra =
+      formulaRefWarnings.length > MAX_REPORTED_PROBLEMS
+        ? ` (+${formulaRefWarnings.length - MAX_REPORTED_PROBLEMS} more)`
+        : ''
+    lines.push(
+      `Warning: ${count(formulaRefWarnings.length, 'formula')} references empty or text cells: ${shown}${extra}. Check whether the cell addresses are right.`
     )
   }
   return lines
@@ -114,16 +214,39 @@ export function officeFilePreviewText(
   if (toolName === 'create_document') {
     return typeof args.markdown === 'string' ? args.markdown : null
   }
+  if (toolName === 'edit_document') {
+    return editDocumentPreviewText(args)
+  }
+  if (toolName === 'edit_spreadsheet') {
+    return formatEditSpreadsheetPreview(args)
+  }
+  if (toolName === 'edit_presentation') {
+    return formatEditPresentationPreview(args)
+  }
   if (toolName !== 'create_spreadsheet' || !Array.isArray(args.sheets)) {
     return null
   }
   return args.sheets
-    .map((sheet: { name?: unknown; rows?: unknown } | null) => {
+    .map((sheet: { name?: unknown; title?: unknown; rows?: unknown } | null) => {
+      const titleLines =
+        typeof sheet?.title === 'string'
+          ? sheet.title.split(/\r?\n/).filter((line) => line.trim())
+          : Array.isArray(sheet?.title)
+            ? sheet.title.map(previewCell).filter((line) => line.trim())
+            : []
       const rows = Array.isArray(sheet?.rows) ? sheet.rows : []
       return [
         `=== ${previewCell(sheet?.name)} ===`,
+        ...titleLines,
         ...rows.map((row: unknown) => (Array.isArray(row) ? row.map(previewCell).join('\t') : ''))
       ].join('\n')
     })
     .join('\n')
 }
+
+export const OFFICE_TOOL_EXECUTORS = {
+  create_document: execDirectCreateDocument,
+  edit_document: execDirectEditDocument,
+  create_spreadsheet: execDirectCreateSpreadsheet,
+  edit_spreadsheet: execDirectEditSpreadsheet
+} as const

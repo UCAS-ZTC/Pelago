@@ -1,6 +1,7 @@
 // Tests for Finding #4 (CLI): automations list --bot filter, owner display, and suppressing stale past nextRunAt on disabled automations.
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { Automation } from '../../shared/automations/automation-definition'
+import { EVENT_ONLY_SCHEDULE } from '../../shared/automation-event-triggers'
 import type { Bot } from '../../shared/bot-types'
 import {
   automationJson,
@@ -133,5 +134,41 @@ describe('Finding #4 (CLI): automations list --bot filter, owner display, and di
       botName: 'X运营专员',
       nextRunAt: null
     })
+  })
+
+  it('gives a one-time reminder its time as the next run, in the field a repeating one uses', async () => {
+    const by = Date.UTC(2026, 5, 12, 15, 30, 0)
+    const placeholder = { ...EVENT_ONLY_SCHEDULE, nextRunAt: EVENT_ONLY_SCHEDULE.dtstart }
+    const reminder = makeAutomation({ id: 'auto-once', name: 'Stretch', once: { by }, ...placeholder })
+    expect(automationJson(reminder)).toMatchObject({ nextRunAt: by, once: { by }, rrule: null })
+    expect(automationJson({ ...reminder, enabled: false }).nextRunAt).toBeNull()
+    // Without a deadline only its event starts it, so no time is made up.
+    expect(automationJson({ ...reminder, once: {} }).nextRunAt).toBeNull()
+    expect(formatAutomationShow({ automation: reminder })).toContain(`nextRunAt: ${formatLocalTime(by)}`)
+
+    const stdout: string[] = []
+    vi.spyOn(console, 'log').mockImplementation((...args: unknown[]) => {
+      stdout.push(args.map(String).join(' '))
+    })
+    await AUTOMATION_HANDLERS['automations list']({
+      flags: new Map(),
+      client: {
+        isRemote: false,
+        call: async () => ({
+          result: {
+            automations: [reminder, { ...reminder, id: 'auto-fired' }],
+            firedWaits: ['auto-fired']
+          }
+        })
+      } as never,
+      cwd: '/',
+      json: true
+    })
+    const raw = JSON.parse(stdout.join('\n'))
+    const listed = (raw.result ?? raw).automations as { id: string; nextRunAt: number | null }[]
+    expect(listed.map(({ id, nextRunAt }) => [id, nextRunAt])).toEqual([
+      ['auto-once', by],
+      ['auto-fired', null]
+    ])
   })
 })

@@ -134,6 +134,10 @@ export class PelagoPipelineEngine {
     return this.activeRunPromises.size > 0
   }
 
+  hasActiveRun(runId: string): boolean {
+    return this.activeRunPromises.has(runId)
+  }
+
   hasActivePipelinesForSession(sessionId: string): boolean {
     return this.sessions.hasActiveSession(sessionId)
   }

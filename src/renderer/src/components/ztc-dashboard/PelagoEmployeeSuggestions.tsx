@@ -6,6 +6,7 @@ import { dismissSuggestion, startSuggestion } from '@/components/bots/bot-up-nex
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { useTranslate } from '@/i18n/use-translate'
+import { cn } from '@/lib/class-names'
 import { markBotUpNextSeen } from '@/lib/bot-up-next-unseen'
 import { useAppStore } from '@/store/index'
 import type { Bot } from '../../../../shared/bot-types'
@@ -61,12 +62,14 @@ function SuggestionRow({
 export function PelagoEmployeeSuggestions({
   hostId,
   bots,
-  offline
+  offline,
+  className
 }: {
   hostId: ExecutionHostId
   /** Whose suggestions to list; one employee's list leaves out their name. */
   bots: readonly Bot[]
   offline: boolean
+  className?: string
 }): React.JSX.Element | null {
   const t = useTranslate()
   const suggestions = useEmployeeSuggestions(hostId, bots, offline)
@@ -87,7 +90,10 @@ export function PelagoEmployeeSuggestions({
     <section
       data-pelago-suggestions=""
       aria-label={title}
-      className="space-y-2.5 rounded-xl border border-border/80 bg-card px-4 py-3.5 pelago-surface-card"
+      className={cn(
+        'space-y-2.5 rounded-xl border border-border/80 bg-card px-4 py-3.5 pelago-surface-card',
+        className
+      )}
     >
       <div className="space-y-0.5">
         <div className="flex items-center justify-between gap-2">

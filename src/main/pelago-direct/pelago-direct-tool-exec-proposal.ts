@@ -1,9 +1,14 @@
 // Approval proposal payload builder for Pelago Direct execution governance gates.
 import { normalizePelagoApprovalNoticePurpose } from '../../shared/agent-session/journal/pelago-approval-notice'
+import type {
+  PelagoExternalReadGrant,
+  PelagoExternalWriteGrant
+} from '../../shared/ztc-bots/pelago-governance-contract'
 import type { PelagoGovernancePolicy } from '../../shared/ztc-bots/pelago-org-schema'
 import type { extractBrowserActionProposalFields } from './pelago-direct-browser-governance'
 import type { PelagoDirectA2aPrecheckSuccess } from './pelago-direct-collab-a2a-ops'
 import type { PelagoDirectCollabServices } from './pelago-direct-collab-types'
+import { canonicalCallArgs, computeExecutionCallKey } from './pelago-direct-call-key'
 import {
   computeExecutionApprovalFingerprint,
   type ExecutionGovernanceDecision
@@ -11,13 +16,24 @@ import {
 import type { MatterScope } from './pelago-direct-matter-scope'
 import { sanitizeMcpSingleLineLabel, type PelagoDirectMcpToolMeta } from './pelago-direct-mcp-schema'
 import { scrubDirectToolText } from './pelago-direct-output-sanitizer'
+import type { StandingOfferGrant } from './pelago-direct-standing-approval'
 import type { PendingDirectToolCall } from './pelago-direct-stream-iteration'
 import type { DirectToolDispatchContext } from './pelago-direct-tool-dispatch-helpers'
 import { readDirectArgStr } from './pelago-direct-tool-exec-audit'
+import type { ServerCall } from './pelago-direct-server-check'
+import { serverAnchor, serverProposalFields } from './pelago-direct-server-governance'
 import { extractVaultProxyProposalFields } from './pelago-direct-vault-governance'
 import type { VaultProxyPrecheckSuccess } from './pelago-direct-vault-precheck'
 import { isPelagoDirectVaultProxyToolName } from './pelago-direct-vault-tool-defs'
+import {
+  approvalDecisionNotice,
+  managerWaitNotice,
+  refusalWords
+} from './pelago-direct-exec-approval-notices'
+import { formatExternalGrantProposalCopy } from './pelago-direct-external-access-sheets'
 import { extractWebAccessProposalFields } from './pelago-direct-web-governance'
+
+export { approvalDecisionNotice, managerWaitNotice, refusalWords }
 
 type ExecutionGovernanceBridge = NonNullable<PelagoDirectCollabServices['executionGovernance']>
 
@@ -33,10 +49,14 @@ export function buildExecutionApprovalRequest(args: {
   preApprovalSnap: Awaited<ReturnType<ExecutionGovernanceBridge['capturePreFileSnapshot']>> | null
   preGitCheck: Awaited<ReturnType<ExecutionGovernanceBridge['capturePreGitCommit']>>
   precheckedVault: VaultProxyPrecheckSuccess | null
+  server: ServerCall | null
   precheckedA2a: PelagoDirectA2aPrecheckSuccess | null
   browserFields: ReturnType<typeof extractBrowserActionProposalFields>
   diffPreview: string | undefined
   matterScope: MatterScope | null
+  standingOffer?: StandingOfferGrant
+  externalReadGrant?: PelagoExternalReadGrant | null
+  externalWriteGrant?: PelagoExternalWriteGrant | null
 }): {
   waitNotice: string
   request: Parameters<ExecutionGovernanceBridge['requestApproval']>[0]
@@ -53,10 +73,14 @@ export function buildExecutionApprovalRequest(args: {
     preApprovalSnap,
     preGitCheck,
     precheckedVault,
+    server,
     precheckedA2a,
     browserFields,
     diffPreview,
-    matterScope
+    matterScope,
+    standingOffer,
+    externalReadGrant,
+    externalWriteGrant
   } = args
 
   const gitPriorAnchor =
@@ -72,18 +96,35 @@ export function buildExecutionApprovalRequest(args: {
       ])
     : null
   const a2aPriorAnchor = precheckedA2a?.toctouAnchor ?? null
+  const priorAnchor =
+    preApprovalSnap?.sha256 ??
+    gitPriorAnchor ??
+    vaultPriorAnchor ??
+    (server && serverAnchor(server)) ??
+    a2aPriorAnchor ??
+    browserFields.priorAnchor ??
+    null
+  const targetPathForKey = resolvedFile?.absPath ?? decision.targetId
   const fingerprint = computeExecutionApprovalFingerprint({
     sessionId: ctx.sessionId,
     toolName: call.name,
-    targetPath: resolvedFile?.absPath ?? decision.targetId,
+    targetPath: targetPathForKey,
     argsJson: call.argsJson,
-    priorSha256:
-      preApprovalSnap?.sha256 ??
-      gitPriorAnchor ??
-      vaultPriorAnchor ??
-      a2aPriorAnchor ??
-      browserFields.priorAnchor ??
-      null
+    priorSha256: priorAnchor
+  })
+  const callKey = computeExecutionCallKey({
+    action: decision.action,
+    toolIdentity: mcpMeta
+      ? ['mcp', mcpMeta.serverDigest, mcpMeta.serverName, mcpMeta.rawToolName]
+      : ['tool', call.name],
+    targetPath: targetPathForKey,
+    argsCanonical: canonicalCallArgs({
+      toolName: call.name,
+      parsedArgs,
+      fallbackArgsJson: call.argsJson,
+      launchDirectory: ctx.launchDirectory
+    }),
+    priorSha256: priorAnchor
   })
 
   const webFields = extractWebAccessProposalFields(call.name, parsedArgs)
@@ -107,7 +148,17 @@ export function buildExecutionApprovalRequest(args: {
               vaultEntryId: precheckedVault.entryId,
               vaultEntryLabel: precheckedVault.entryLabel,
               httpMethod: precheckedVault.method,
-              domain: precheckedVault.host
+              domain: precheckedVault.host,
+              // Offered together with the matter: never in the mode in which the owner approves everything.
+              ...(matterScope?.kind === 'service' && precheckedVault.standing
+                ? {
+                    vaultCall: {
+                      entryId: precheckedVault.entryId,
+                      entryUpdatedAt: precheckedVault.entryUpdatedAt,
+                      call: precheckedVault.standing.call
+                    }
+                  }
+                : {})
             }
           : {})
       }
@@ -120,6 +171,13 @@ export function buildExecutionApprovalRequest(args: {
     ? `Waiting for Founder approval before delegating to external A2A peer "${precheckedA2a.peerName}"${precheckedA2a.skillId ? ` (${precheckedA2a.skillId})` : ''}. Check Home Briefing, Org Governance, or IM.`
     : `Waiting for Founder approval (${decision.action}): ${decision.summary}.`
 
+  const {
+    extGrant,
+    extWriteGrant,
+    hasExtGrant,
+    summary: extSummary,
+    impact: extImpact
+  } = formatExternalGrantProposalCopy(externalReadGrant, externalWriteGrant)
   return {
     waitNotice,
     request: {
@@ -128,19 +186,27 @@ export function buildExecutionApprovalRequest(args: {
       action: decision.action,
       toolName: call.name,
       targetId:
+        extGrant?.path ??
+        extWriteGrant?.path ??
         resolvedFile?.displayPath ??
         (precheckedVault
           ? `${precheckedVault.entryLabel}@${precheckedVault.host}`
           : precheckedA2a
             ? `${precheckedA2a.peerName}${precheckedA2a.skillId ? `/${precheckedA2a.skillId}` : ''}`
             : decision.targetId),
-      summary: precheckedVault
-        ? `Proxy ${precheckedVault.method} ${precheckedVault.host} via ${precheckedVault.entryLabel}`
-        : precheckedA2a
-          ? `Delegate cross-team A2A task to ${precheckedA2a.peerName}${precheckedA2a.skillId ? ` (${precheckedA2a.skillId})` : ''}`
-          : decision.summary,
-      impactSummary: decision.impactSummary,
-      irreversible: decision.irreversible || preApprovalSnap?.irreversible === true,
+      summary:
+        extSummary ??
+        (precheckedVault
+          ? `Proxy ${precheckedVault.method} ${precheckedVault.host} via ${precheckedVault.entryLabel}`
+          : precheckedA2a
+            ? `Delegate cross-team A2A task to ${precheckedA2a.peerName}${precheckedA2a.skillId ? ` (${precheckedA2a.skillId})` : ''}`
+            : decision.summary),
+      impactSummary:
+        extImpact ??
+        (preApprovalSnap?.snapshotOmittedReason === 'exceeds_max_bytes'
+          ? 'This file is too large to back up; changing it cannot be undone.'
+          : decision.impactSummary),
+      irreversible: hasExtGrant ? false : decision.irreversible || preApprovalSnap?.irreversible === true,
       ...(resolvedFile
         ? { targetPath: resolvedFile.absPath, displayPath: resolvedFile.displayPath }
         : {}),
@@ -161,43 +227,22 @@ export function buildExecutionApprovalRequest(args: {
       ...browserProposalFields,
       ...a2aProposalFields,
       ...vaultFields,
+      ...(server ? serverProposalFields(server) : {}),
       argsPreview: enrichedArgsPreview,
       ...(diffPreview ? { diffPreview } : {}),
       fingerprint,
+      callKey,
       priorSha256: preApprovalSnap?.sha256 ?? null,
       governancePolicy,
-      matterScope,
+      matterScope: hasExtGrant ? null : matterScope,
+      ...(standingOffer && !hasExtGrant ? { standingOffer } : {}),
+      ...(extGrant ? { externalReadGrant: extGrant } : {}),
+      ...(extWriteGrant ? { externalWriteGrant: extWriteGrant } : {}),
+      ...(ctx.turnId ? { turnId: ctx.turnId } : {}),
       extraSecrets: ctx.secrets,
       signal: ctx.signal
     }
   }
-}
-
-/** The chat's line while a manager is asked; the app reads it back in the user's language. */
-export function managerWaitNotice(
-  managerName: string,
-  decision: { action: string; summary: string }
-): string {
-  const name = managerName.replace(/["\r\n]+/g, ' ').trim()
-  return `Waiting for manager "${name}" to approve (${decision.action}): ${decision.summary}.`
-}
-
-/** Appended outcome line paired with an earlier wait notice by proposalId (older clients read it directly). */
-export function approvalDecisionNotice(input: {
-  approved: boolean
-  managerName?: string | null
-  action: string
-  summary: string
-  a2aPeer?: { peerName: string; skillId?: string | null } | null
-}): string {
-  const verb = input.approved ? 'Approved' : 'Rejected'
-  const cleanName = input.managerName?.replace(/["\r\n]+/g, ' ').trim()
-  const by = cleanName ? ` by "${cleanName}"` : ''
-  if (input.a2aPeer) {
-    const skill = input.a2aPeer.skillId ? ` (${input.a2aPeer.skillId})` : ''
-    return `${verb}${by} delegating to external A2A peer "${input.a2aPeer.peerName}"${skill}.`
-  }
-  return `${verb}${by} (${input.action}): ${input.summary}.`
 }
 
 /** Requests approval and appends linked waiting/outcome chat notices when not aborted. */
@@ -218,8 +263,11 @@ export async function requestExecutionApprovalWithNotices(input: {
   let askedProposalId: string | null = null
   const approval = await input.bridge.requestApproval({
     ...input.request,
-    onAsked: (manager, proposalId) => {
+    onAsked: (manager, proposalId, options) => {
       askedProposalId = proposalId ?? null
+      if (options?.silent) {
+        return
+      }
       input.ctx.emitApprovalWaitNotice?.(
         manager ? managerWaitNotice(manager, input.decision) : input.waitNotice,
         proposalId ? { proposalId, state: 'waiting', ...(purpose ? { purpose } : {}) } : undefined
@@ -247,15 +295,4 @@ export async function requestExecutionApprovalWithNotices(input: {
     )
   }
   return approval
-}
-
-/** What the employee reads when a request was rejected. */
-export function refusalWords(answer: {
-  proposalId?: string
-  managerName?: string | null
-  note?: string | null
-}): string {
-  const who = answer.managerName ? `Your manager ${answer.managerName}` : 'The owner'
-  const id = answer.proposalId ? ` (${answer.proposalId})` : ''
-  return `${who} rejected this request${id}${answer.note ? `: ${answer.note}` : ''}.`
 }

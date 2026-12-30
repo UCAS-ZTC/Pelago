@@ -1,20 +1,25 @@
 // Pure localized formatters for governance proposal/audit actions, human-readable summaries, and JSON snapshots.
 import type { Translate } from '@/i18n/use-translate'
-import {
-  isPelagoExecutionGovernanceAction,
-  isPelagoIrreversibleGovernanceAction,
-  type PelagoGovernanceAction,
-  type PelagoGovernanceAuditRecord,
-  type PelagoGovernanceProposalRecord
+import type {
+  PelagoGovernanceAction,
+  PelagoGovernanceProposalRecord
 } from '../../../../shared/ztc-bots/pelago-governance-contract'
-import { approvalRequestLabel, approvalRequestTarget } from './pelago-approval-copy'
+import { approvalRequestLabel, approvalRequestTarget, otherEngineReason } from './pelago-approval-copy'
+import { formatEmployeeUndoAuditReason, isEmployeeUndoAuditRecord } from './pelago-audit-undo-format'
 import {
   extractGovernanceDetailHint,
   parseGovernanceJsonObject,
   type GovernanceDetailInput
 } from './pelago-governance-detail-format'
+import {
+  isAuditEntryIrreversible,
+  isGovernanceProposalIrreversible
+} from './pelago-governance-irreversible'
 
-export { extractShellWorkspaceChanges } from './pelago-governance-detail-format'
+export {
+  extractShellWorkspaceChanges
+} from './pelago-governance-detail-format'
+export { isAuditEntryIrreversible, isGovernanceProposalIrreversible }
 
 const ACTION_FALLBACKS: Record<PelagoGovernanceAction, string> = {
   'shared_soul.set': 'Update Shared SOUL',
@@ -38,6 +43,7 @@ const ACTION_FALLBACKS: Record<PelagoGovernanceAction, string> = {
   'pipeline.toggle': 'Toggle SOP Pipeline',
   'pipeline.delete': 'Delete SOP Pipeline',
   'pipeline.gate_approval': 'Decide whether an SOP pipeline continues',
+  'company_tool.save': 'Save a tool for the company',
   'im.outbound_file_blocked': 'Blocked IM Outbound File',
   'exec.file_write': 'Write Project / Shared File',
   'exec.file_delete': 'Delete File',
@@ -46,6 +52,7 @@ const ACTION_FALLBACKS: Record<PelagoGovernanceAction, string> = {
   'exec.mcp_tool': 'Call External MCP Tool',
   'exec.web_access': 'Controlled Web Access',
   'exec.vault_proxy': 'Controlled Vault Proxy',
+  'exec.server': 'Run a Command on a Server',
   'exec.browser_action': 'Controlled Browser Action',
   'exec.a2a_invoke': 'Cross-Team A2A Delegation'
 }
@@ -54,7 +61,7 @@ const APPROVED_PREFIX_RE = /^\[Approved\s+([^\]]+)\]\s*/i
 const BACKEND_ENGLISH_TEMPLATE_RE =
   /^(?:Update|Updated|Create|Created|Set|Edit|Edited|Undo|Undid|Upsert|Upserted|Enable|Enabled|Disable|Disabled|Delete|Deleted|Configure|Configured|Assign|Assigned|Approve|Approved|Toggle|Toggled|Remove|Removed|Save|Saved|Modify|Modified|Write|Written|Run|Ran|Call|Called|Execute|Executed|Commit|Committed|Fetch|Fetched|Search|Searched|Web\s+search|Proxy|Proxied|Click|Clicked|Fill|Filled|Open|Opened|Delegate|Delegated)\b/i
 
-export type GovernanceDisplayInput = GovernanceDetailInput
+export type GovernanceDisplayInput = GovernanceDetailInput & { actorBotName?: string | null }
 
 export function labelGovernanceAction(action: PelagoGovernanceAction, t: Translate): string {
   return t(`ztc.org.actions.${action}`, ACTION_FALLBACKS[action] ?? action)
@@ -85,19 +92,6 @@ export function formatPrettyJson(raw: string | null): string {
   }
 }
 
-export function isGovernanceProposalIrreversible(
-  proposal: Pick<PelagoGovernanceProposalRecord, 'action' | 'payloadJson'>
-): boolean {
-  if (!isPelagoExecutionGovernanceAction(proposal.action)) {
-    return false
-  }
-  if (isPelagoIrreversibleGovernanceAction(proposal.action)) {
-    return true
-  }
-  const payload = parseGovernanceJsonObject(proposal.payloadJson)
-  return payload?.irreversible === true
-}
-
 export function extractExecutionProposalPreview(
   proposal: Pick<PelagoGovernanceProposalRecord, 'payloadJson'> &
     Partial<Pick<PelagoGovernanceProposalRecord, 'action'>>
@@ -118,10 +112,7 @@ export function extractExecutionProposalPreview(
           : typeof payload.content === 'string' && payload.content.trim()
             ? payload.content.trim()
             : null
-      if (!memText) {
-        return null
-      }
-      return memText.length > 360 ? `${memText.slice(0, 359)}…` : memText
+      return memText && memText.length > 360 ? `${memText.slice(0, 359)}…` : memText
     }
     return null
   }
@@ -265,22 +256,7 @@ export function formatGovernanceReason(
           'Undone over a later change (that version was backed up first).'
         )
   }
-  return trimmed
-}
-
-export function isAuditEntryIrreversible(entry: PelagoGovernanceAuditRecord): boolean {
-  if (isPelagoIrreversibleGovernanceAction(entry.action)) {
-    return true
-  }
-  const before = parseGovernanceJsonObject(entry.beforeJson)
-  if (before?.irreversible === true) {
-    return true
-  }
-  const after = parseGovernanceJsonObject(entry.afterJson)
-  if (after?.irreversible === true && entry.beforeJson === null) {
-    return true
-  }
-  return isPelagoExecutionGovernanceAction(entry.action) && entry.beforeJson === null
+  return formatEmployeeUndoAuditReason(trimmed, t) ?? otherEngineReason(trimmed, t) ?? trimmed
 }
 
 export function formatGovernanceRecordDisplay(
@@ -293,7 +269,9 @@ export function formatGovernanceRecordDisplay(
   detailHint: string | null
   approvedProposalId: string | null
 } {
-  const actionLabel = approvalRequestLabel(record, t) ?? labelGovernanceAction(record.action, t)
+  const actionLabel = isEmployeeUndoAuditRecord(record)
+    ? t('ztc.org.audit.undoActionLabel', 'Restore earlier file')
+    : (approvalRequestLabel(record, t) ?? labelGovernanceAction(record.action, t))
   const raw = record.summary?.trim() ?? ''
   const approvedMatch = APPROVED_PREFIX_RE.exec(raw)
   const approvedProposalId = approvedMatch?.[1]?.trim() ?? null

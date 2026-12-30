@@ -261,6 +261,8 @@ export type RpcTypedMethod<TName extends string, TSchema extends ZodType | null,
   readonly requires?: OrcadFeatureRequirement<RpcParsedParams<TSchema>>
   /** Set only by defineLayoutWriteMethod. */
   readonly answersLayoutWrite?: true
+  /** For a deep structure: names the wrong field. Without it the schema's first message is shown. */
+  readonly describeParamsError?: (error: ZodError) => string
   readonly handler: (params: RpcParsedParams<TSchema>, ctx: RpcContext) => TResult
 }
 
@@ -292,6 +294,7 @@ export function defineStreamingMethod<TName extends string, TSchema extends ZodT
 
 type RpcMethodWithParams<P> = {
   readonly name: string
+  readonly describeParamsError?: (error: ZodError) => string
   readonly permission: RpcMethodPermission
   readonly params: ZodType | null
   readonly requires?: OrcadFeatureRequirement<P>
@@ -303,6 +306,7 @@ type RpcMethodWithParams<P> = {
 
 type RpcStreamingMethodWithParams<P> = {
   readonly name: string
+  readonly describeParamsError?: undefined
   readonly permission: RpcMethodPermission
   readonly params: ZodType | null
   readonly requires?: OrcadFeatureRequirement<P>

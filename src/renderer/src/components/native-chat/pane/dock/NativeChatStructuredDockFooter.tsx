@@ -6,6 +6,7 @@ import { NativeChatComposer } from '../../composer/NativeChatComposer'
 import type { NativeChatComposerHandle } from '../../composer/native-chat-composer-types'
 import { NativeChatInstallSlot } from '../../host-access/NativeChatInstallSlot'
 import type { NativeChatStructuredViewProps } from '../../native-chat-view-types'
+import { asksBySheet } from '../../../../../../shared/ztc-bots/pelago-governed-engines'
 import { NativeChatDockStandaloneJoinedCardSlot } from './native-chat-dock-joined-card'
 
 type ComposerProps = Parameters<typeof NativeChatComposer>[0]
@@ -53,7 +54,7 @@ export function NativeChatStructuredDockFooter({
       {botServerDown && hostOutage ? (
         <BotServerOutageCard key={hostOutage.environmentId} outage={hostOutage} />
       ) : null}
-      {pane.agent === 'pelago-direct' && !botServerDown ? (
+      {asksBySheet(pane.agent) && !botServerDown ? (
         <PelagoChatApprovals sessionId={pane.sessionId} target={pane.target} />
       ) : null}
       {composerShown && (

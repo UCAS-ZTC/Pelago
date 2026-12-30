@@ -3,6 +3,7 @@ import { mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join, posix } from 'node:path'
 import { createTwoFilesPatch } from 'diff'
+import type { ExternalWriteScope } from '../../bots/owner-named-places/owner-named-write-policy'
 import type { DirectToolDiff } from '../pelago-direct-file-io'
 import type { DirectHashlineEditResult } from '../pelago-direct-hashline-file-io'
 import { withLineEndingsOf } from '../pelago-direct-line-endings'
@@ -27,11 +28,13 @@ export type DirectBridgeReadOptions = {
   readonlyAllowedDirs?: readonly string[]
   readonlyAllowedFiles?: readonly string[]
   writableAllowedDirs?: readonly string[]
+  externalWriteScope?: ExternalWriteScope
 }
 
 export type DirectBridgeWriteOptions = {
   signal?: AbortSignal
   writableAllowedDirs?: readonly string[]
+  externalWriteScope?: ExternalWriteScope
 }
 
 export type DirectBridgeListArgs = {
@@ -59,6 +62,10 @@ export type DirectBridgeRunCommandArgs = {
   stripAmbientOrcaAuth?: boolean
   baseEnv?: Readonly<Record<string, string | undefined>>
   vaultSecrets?: readonly string[]
+  readonlyAllowedDirs?: readonly string[]
+  writableAllowedDirs?: readonly string[]
+  subordinateHomes?: readonly string[]
+  actsForOwner?: boolean
   rtkOutputCompression?: boolean
   rtkFinopsLedger?: RtkFinopsRecorderTarget | null
   botId?: string

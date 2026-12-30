@@ -7,6 +7,7 @@ import {
 } from './pelago-approval-request-kind'
 import type { PelagoDepartmentRecord } from './pelago-department-schema'
 import type { PelagoGovernanceProposalRecord } from './pelago-governance-contract'
+import { asksBySheet } from './pelago-governed-engines'
 import { memoryNotesOf } from './pelago-memory-notes'
 import { effectiveBotAuthority } from './pelago-org-authority'
 import type { PelagoGovernancePolicy } from './pelago-org-schema'
@@ -33,11 +34,13 @@ export function managerMayAnswer(request: ManagedRequest, policy: PelagoGovernan
   if (request.action === 'department.memory.set') {
     return payload?.op === 'append' && memoryNotesOf(payload).length > 0
   }
+  const kind = pelagoApprovalRequestKind(request)
+  const inDelegatedOrScheduledWork =
+    Boolean(request.delegationId) || typeof payload?.scheduledTask === 'string'
   return (
     payload?.kind === 'exec_approval' &&
-    payload.matterScope === 'work' &&
-    (Boolean(request.delegationId) || typeof payload.scheduledTask === 'string') &&
-    pelagoApprovalRequestKind(request) !== 'build_script'
+    inDelegatedOrScheduledWork &&
+    ((payload.matterScope === 'work' && kind !== 'build_script') || kind === 'external_read')
   )
 }
 
@@ -93,7 +96,7 @@ export function managersForRequest<T extends Manager>(input: {
     seen.add(bot.id)
     return (
       !bot.paused &&
-      bot.agent === 'pelago-direct' &&
+      asksBySheet(bot.agent) &&
       effectiveBotAuthority(bot, policy).manageSubordinates
     )
   })

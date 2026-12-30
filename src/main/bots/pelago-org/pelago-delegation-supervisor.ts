@@ -1,51 +1,60 @@
 // Zero-token deterministic event-driven supervision engine for hierarchical Bot delegations.
 // Guarantees no subordinate can silently stop, crash, pause, or stall without notifying its superior.
 import type { Bot } from '../../../shared/bot-types'
-import type {
-  PelagoDelegationNotifyPolicy,
-  PelagoDelegationRecord
-} from '../../../shared/ztc-bots/pelago-delegation-contract'
+import type { PelagoDelegationRecord } from '../../../shared/ztc-bots/pelago-delegation-contract'
 import {
-  canIssuerDelegateGrant,
-  effectiveBotAuthority
-} from '../../../shared/ztc-bots/pelago-org-authority'
-import {
-  PELAGO_DEFAULT_DELEGATION_TIMEOUT_MINUTES, PELAGO_DEFAULT_MAX_REVISIONS,
-  PELAGO_MAX_DELEGATION_DEPTH, PELAGO_MAX_DELEGATION_TIMEOUT_MINUTES,
-  PELAGO_MIN_DELEGATION_TIMEOUT_MINUTES, type PelagoDelegationGrantScope
+  PELAGO_DEFAULT_DELEGATION_TIMEOUT_MINUTES,
+  PELAGO_DEFAULT_MAX_REVISIONS
 } from '../../../shared/ztc-bots/pelago-org-schema'
-import { isOrgAncestor } from '../../../shared/ztc-bots/pelago-org-tree'
 import { resolveDelegationDispatchTarget } from './pelago-delegation-target'
-import { BOT_ORCA_CLI } from '../bot-preamble'
 import {
   actOnPelagoDelegation,
   escalatePelagoDelegation,
   handleUnavailableSubordinate,
   sweepStalledPelagoDelegations
 } from './pelago-delegation-actions'
+import { acceptPelagoDelegationBatch } from './pelago-delegation-batch-accept'
 import { buildPelagoDirectivePrompt } from './pelago-delegation-prompts'
-import { failDelegationDispatch } from './pelago-delegation-dispatch-failure'
-import { RECOVERABLE_DELEGATION_STATUSES } from './pelago-delegation-wake'
+import {
+  failDelegationDispatch,
+  validateDelegationDispatchInputs
+} from './pelago-delegation-dispatch-failure'
+import {
+  type BatchIncompleteReminders,
+  notifyIncompleteExpectedBatchesOnIssuerTurnEnd
+} from './pelago-delegation-batch-incomplete'
+import { flushPendingBatchInterimReviews } from './pelago-delegation-batch-interim'
+import {
+  prepareDispatchSharedFiles,
+  stageAndRecordDispatchSharedFiles,
+  sweepExpiredDelegationSharedFiles
+} from './pelago-delegation-shared-files-cleanup'
+import { prepareHandedWorkAutoCarry } from './pelago-handed-file-carry'
+import { mayContainFileReference } from './pelago-handed-file-refs'
+import { findReportableDelegationBySession } from './pelago-handoff-delegation'
 import {
   handleSubordinateTurnFinished,
   reportPelagoDelegationLocked,
   type SubordinateTurnFinishedInput
 } from './pelago-delegation-turn-hook'
-import type {
-  PelagoModelSpecialty,
-  PelagoRoutableTier
-} from '../../../shared/ztc-bots/pelago-model-registry-schema'
 import { PelagoPolicyRouteBlockedError } from '../pelago-model-routing/pelago-auto-routing'
 import type { DelegationSessionRouteBinding } from './pelago-delegation-routing'
-import type { PelagoSupervisorDeps } from './pelago-delegation-supervisor-types'
+import type {
+  PelagoDelegationDispatchInput,
+  PelagoSupervisorDeps
+} from './pelago-delegation-supervisor-types'
 
-export type { PelagoSupervisorDeps } from './pelago-delegation-supervisor-types'
+export type {
+  PelagoDelegationDispatchInput,
+  PelagoSupervisorDeps
+} from './pelago-delegation-supervisor-types'
 
 export class PelagoDelegationSupervisor {
   private readonly opLocks = new Map<string, Promise<unknown>>()
   // Tracks sessions that explicitly called `report()` mid-turn so an instant `reject()` cannot
   // let the still-finishing original turn get auto-captured as the rework deliverable.
   private readonly reportedMidTurnSessions = new Set<string>()
+  private readonly batchIncompleteReminded = new Map() as BatchIncompleteReminders
 
   constructor(private readonly deps: PelagoSupervisorDeps) {}
 
@@ -64,95 +73,21 @@ export class PelagoDelegationSupervisor {
   }
 
   /** Dispatches a top-down directive from Owner or an ancestor Bot to a subordinate in an isolated session. */
-  async dispatch(input: {
-    issuerBot: Bot | null
-    issuerSessionId?: string | null
-    toBot: string
-    title: string
-    body: string
-    acceptanceCriteria?: string
-    batchId?: string
-    expectedCount?: number
-    parentDelegationId?: string
-    notifyPolicy?: PelagoDelegationNotifyPolicy
-    grantScopes?: readonly PelagoDelegationGrantScope[]
-    timeoutMinutes?: number
-    maxRevisions?: number
-    tier?: PelagoRoutableTier
-    specialty?: PelagoModelSpecialty
-    taskKind?: 'delegation_code' | 'delegation_general'
-  }): Promise<PelagoDelegationRecord> {
+  async dispatch(input: PelagoDelegationDispatchInput): Promise<PelagoDelegationRecord> {
     const bots = this.deps.listBots()
     const departments = this.deps.listDepartments ? await this.deps.listDepartments() : undefined
     const target = resolveDelegationDispatchTarget(bots, input.toBot, input.issuerBot, departments)
-    if (target.paused) {
-      throw new Error(`Cannot dispatch to paused bot "${target.name}". Unpause it first.`)
-    }
-    if (input.issuerBot?.id === target.id) {
-      throw new Error('A bot cannot dispatch a directive to itself.')
-    }
-    if (input.issuerBot && !isOrgAncestor(bots, input.issuerBot.id, target.id, departments)) {
-      throw new Error(
-        `${input.issuerBot.name} is not a superior of ${target.name}. Use peer question (\`${BOT_ORCA_CLI} orchestration send --type question\`) or \`${BOT_ORCA_CLI} bot escalate\` instead.`
-      )
-    }
-
     const { policy, defaultTimeoutMinutes } = await this.deps.readPolicy()
-    if (input.issuerBot && !effectiveBotAuthority(input.issuerBot, policy).manageSubordinates) {
-      throw new Error(`${input.issuerBot.name} is not authorized to dispatch subordinate directives.`)
-    }
-    const grantScopes = [...new Set(input.grantScopes ?? [])]
-    if (input.issuerBot) {
-      for (const scope of grantScopes) {
-        if (!canIssuerDelegateGrant(input.issuerBot, scope, policy)) {
-          throw new Error(
-            `${input.issuerBot.name} cannot delegate grant "${scope}" because it does not hold that authority.`
-          )
-        }
-      }
-    }
-
+    const { parent, depth, grantScopes, expectedCount } = await validateDelegationDispatchInputs({
+      deps: this.deps,
+      input,
+      bots,
+      departments,
+      target,
+      policy
+    })
     const store = this.deps.store()
-    let parent: PelagoDelegationRecord | null = null
-    if (input.parentDelegationId) {
-      parent = await store.getDelegation(input.parentDelegationId)
-      if (!parent) {
-        throw new Error(`Parent delegation not found: ${input.parentDelegationId}`)
-      }
-      if (!RECOVERABLE_DELEGATION_STATUSES.includes(parent.status)) {
-        throw new Error(
-          `Parent delegation ${parent.delegationId} is not active (${parent.status}).`
-        )
-      }
-      if (input.issuerBot && parent.assigneeBotId !== input.issuerBot.id) {
-        throw new Error(
-          `Parent delegation ${parent.delegationId} is not assigned to ${input.issuerBot.name}.`
-        )
-      }
-    } else if (input.issuerSessionId) {
-      const candidate = await store.findActiveDelegationBySession(input.issuerSessionId)
-      if (candidate && (!input.issuerBot || candidate.assigneeBotId === input.issuerBot.id)) {
-        parent = candidate
-      }
-    }
-
-    const depth = (parent?.depth ?? 0) + 1
-    if (depth > PELAGO_MAX_DELEGATION_DEPTH) {
-      throw new Error(`Delegation depth ${depth} exceeds maximum (${PELAGO_MAX_DELEGATION_DEPTH}).`)
-    }
     const notifyPolicy = input.notifyPolicy ?? 'each'
-    if (notifyPolicy !== 'each' && !input.batchId?.trim()) {
-      throw new Error(`batchId is required when notifyPolicy is "${notifyPolicy}".`)
-    }
-    const expectedCount =
-      typeof input.expectedCount === 'number' &&
-      Number.isInteger(input.expectedCount) &&
-      input.expectedCount > 0
-        ? input.expectedCount
-        : null
-    if (input.timeoutMinutes !== undefined && (!Number.isInteger(input.timeoutMinutes) || input.timeoutMinutes < PELAGO_MIN_DELEGATION_TIMEOUT_MINUTES || input.timeoutMinutes > PELAGO_MAX_DELEGATION_TIMEOUT_MINUTES)) {
-      throw new Error(`timeoutMinutes must be an integer between ${PELAGO_MIN_DELEGATION_TIMEOUT_MINUTES} and ${PELAGO_MAX_DELEGATION_TIMEOUT_MINUTES}.`)
-    }
     const timeoutMinutes =
       input.timeoutMinutes ?? defaultTimeoutMinutes ?? PELAGO_DEFAULT_DELEGATION_TIMEOUT_MINUTES
     let route: DelegationSessionRouteBinding | null = null
@@ -172,7 +107,29 @@ export class PelagoDelegationSupervisor {
         route = null
       }
     }
-    const created = await store.createDelegation(
+    const validatedShared = await prepareDispatchSharedFiles(this.deps, input)
+    const carryPlan =
+      validatedShared.length > 0 ||
+      mayContainFileReference([input.title, input.body, input.acceptanceCriteria])
+        ? await prepareHandedWorkAutoCarry({
+            fields: {
+              title: input.title,
+              body: input.body,
+              acceptanceCriteria: input.acceptanceCriteria
+            },
+            issuerBot: input.issuerBot,
+            issuerSessionId: input.issuerSessionId,
+            assigneeBot: target,
+            botsRoot: this.deps.botsRoot,
+            bots,
+            departments,
+            resolveReadScope: this.deps.resolveIssuerReadScope,
+            explicitValidated: validatedShared,
+            passesOnOwnerNamed: true,
+            readonlyAllowedFiles: input.readonlyAllowedFiles
+          })
+        : null
+    let created = await store.createDelegation(
       {
         batchId: input.batchId?.trim() || null,
         expectedCount,
@@ -192,6 +149,15 @@ export class PelagoDelegationSupervisor {
       },
       this.now()
     )
+    const sourcesToStage = carryPlan ? carryPlan.sourcesToStage : validatedShared
+    created = await stageAndRecordDispatchSharedFiles(
+      this.deps,
+      created,
+      target,
+      sourcesToStage,
+      this.now()
+    )
+    const rewritten = carryPlan ? carryPlan.applyRewrites(created.sharedFiles ?? []) : null
 
     let sessionId: string
     try {
@@ -199,7 +165,19 @@ export class PelagoDelegationSupervisor {
       sessionId = await this.deps.startSubordinateSession(
         target,
         buildPelagoDirectivePrompt(created, input.issuerBot, {
-          useNativeCollabTools: effectiveAgent === 'pelago-direct'
+          useNativeCollabTools: effectiveAgent === 'pelago-direct',
+          ...(rewritten
+            ? {
+                display: {
+                  title: rewritten.title ?? created.title,
+                  body: rewritten.body ?? created.body,
+                  acceptanceCriteria:
+                    created.acceptanceCriteria === null
+                      ? null
+                      : (rewritten.acceptanceCriteria ?? created.acceptanceCriteria)
+                }
+              }
+            : {})
         }),
         route
       )
@@ -249,15 +227,19 @@ export class PelagoDelegationSupervisor {
       payload: { delegationId: active.delegationId, batchId: active.batchId, assigneeBotId: target.id, assigneeName: target.name, title: active.title },
       result: { status: 'in_progress', delegationId: active.delegationId }
     })
-    return active
+    return carryPlan && carryPlan.skipped.length > 0
+      ? { ...active, skippedSharedFiles: carryPlan.skipped }
+      : active
   }
 
   /** Explicit subordinate completion report (`orca bot report`). */
-  async report(input: { callerBot: Bot | null; callerSessionId?: string; delegationId?: string; summary: string; result?: Record<string, unknown> }): Promise<PelagoDelegationRecord> {
+  async report(input: { callerBot: Bot | null; callerSessionId?: string; delegationId?: string; summary: string; result?: Record<string, unknown>; deliverablePaths?: readonly string[]; checks?: readonly string[] }): Promise<PelagoDelegationRecord> {
     const store = this.deps.store()
     const lookup = input.delegationId
       ? await store.getDelegation(input.delegationId)
-      : input.callerSessionId ? await store.findActiveDelegationBySession(input.callerSessionId) : null
+      : input.callerSessionId
+        ? await findReportableDelegationBySession(store, input.callerSessionId, input.callerBot?.id)
+        : null
     if (!lookup) { throw new Error('No active delegation found for this report.') }
     return this.withKeyLock(`del:${lookup.delegationId}`, () =>
       reportPelagoDelegationLocked(this.deps, this.now(), this.reportedMidTurnSessions, lookup.delegationId, input)
@@ -277,10 +259,28 @@ export class PelagoDelegationSupervisor {
       this.reportedMidTurnSessions.delete(input.sessionId)
       return null
     }
-    return this.withKeyLock(`del:${lookup.delegationId}`, () =>
+    const settled = await this.withKeyLock(`del:${lookup.delegationId}`, () =>
       handleSubordinateTurnFinished(this.deps, this.now(), this.reportedMidTurnSessions, input)
     )
+    if (input.outcome === 'success' && settled?.status === 'in_progress') {
+      await notifyIncompleteExpectedBatchesOnIssuerTurnEnd(
+        this.deps,
+        this.batchIncompleteReminded,
+        this.now(),
+        input
+      )
+    }
+    return settled
   }
+
+  /** Checks on any bot's turn end (including top-level Chief) if expected_count batches are missing dispatches. */
+  onIssuerTurnFinished = (input: { botId: string; sessionId: string; outcome: string }) =>
+    notifyIncompleteExpectedBatchesOnIssuerTurnEnd(
+      this.deps,
+      this.batchIncompleteReminded,
+      this.now(),
+      input
+    )
 
   escalate = (input: Parameters<typeof escalatePelagoDelegation>[2]) =>
     this.withKeyLock(
@@ -291,14 +291,31 @@ export class PelagoDelegationSupervisor {
     this.withKeyLock(`del:${input.delegationId}`, () =>
       actOnPelagoDelegation(this.deps, this.now(), input)
     )
+  acceptBatch = (input: { callerBot: Bot | null; batchId: string; feedback?: string; note?: string }) =>
+    acceptPelagoDelegationBatch(
+      this.deps,
+      this.now,
+      (delegationId, fn) => this.withKeyLock(`del:${delegationId}`, fn),
+      input
+    )
   sweepStalledDelegations = (now = this.now()) =>
     this.withKeyLock('sweep:stalled', () =>
-      sweepStalledPelagoDelegations(this.deps, now, (delegationId, fn) =>
-        this.withKeyLock(`del:${delegationId}`, fn)
+      sweepStalledPelagoDelegations(
+        this.deps,
+        now,
+        (delegationId, fn) => this.withKeyLock(`del:${delegationId}`, fn),
+        this.batchIncompleteReminded
       )
     )
   onSubordinateUnavailable = (botId: string, reason: string) =>
     this.withKeyLock(`unavail:${botId}`, () =>
       handleUnavailableSubordinate(this.deps, this.now(), botId, reason)
     )
+  flushPendingBatchInterimReviews = (options?: { botId?: string }) =>
+    flushPendingBatchInterimReviews(this.deps, this.now(), options)
+  sweepExpiredSharedFiles = async (now = this.now()) => {
+    const delegations = await sweepExpiredDelegationSharedFiles(this.deps, now)
+    const peer = (await this.deps.sweepExpiredPeerHandoffSharedFiles?.(now).catch(() => 0)) ?? 0
+    return delegations + peer
+  }
 }

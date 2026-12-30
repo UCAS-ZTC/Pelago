@@ -57,6 +57,8 @@ import {
 
 export type { CachedHandoffCheckpoint, ModelLedgerSpendTotalsSnapshot }
 
+export const PELAGO_MODEL_LEDGER_SCHEMA_VERSION = 3
+
 const DAY_MS = 24 * 60 * 60 * 1000
 const CHECKPOINT_RETENTION_MS = 30 * DAY_MS
 const USAGE_RETENTION_MS = 90 * DAY_MS
@@ -75,7 +77,7 @@ export class PelagoModelLedgerStore {
   static open(path: string): PelagoModelLedgerStore {
     const db = openWalDatabase({
       path,
-      schemaVersion: 3,
+      schemaVersion: PELAGO_MODEL_LEDGER_SCHEMA_VERSION,
       migrate: (conn) => {
         conn.exec(MODEL_LEDGER_SCHEMA_SQL)
         for (const migrationSql of MODEL_LEDGER_MIGRATION_SQLS) {

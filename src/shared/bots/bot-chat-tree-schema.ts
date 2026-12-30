@@ -15,6 +15,7 @@ import type {
   BotChatTreeWorker
 } from './bot-chat-tree'
 import type { BotChatSearchResult } from './bot-chat-search'
+import { PELAGO_DELEGATION_STATUSES } from '../ztc-bots/pelago-delegation-contract'
 import { lazyZodSchema } from '../schema/lazy-zod-schema'
 
 const WORKER_STATES = hostUnionArms<BotChatTreeWorker['state']>({
@@ -69,6 +70,16 @@ const workerSchema = lazyZodSchema(() =>
   })
 )
 
+const finishedTaskSchema = lazyZodSchema(() =>
+  z.looseObject({
+    delegationId: z.string(),
+    status: z.enum(PELAGO_DELEGATION_STATUSES),
+    finishedAt: z.number(),
+    lastSpokenAt: salvagedOptional('lastSpokenAt', z.number()),
+    hasPendingQuestionOrApproval: salvagedOptional('hasPendingQuestionOrApproval', z.boolean())
+  })
+)
+
 const chatSchema = lazyZodSchema(() =>
   z.looseObject({
     chatId: z.string(),
@@ -77,6 +88,7 @@ const chatSchema = lazyZodSchema(() =>
     origin: openEnum(ORIGINS, 'side'),
     originLabel: salvagedOptional('originLabel', z.string()),
     live: openEnum(LIVE, 'idle'),
+    liveSessionId: salvagedOptional('liveSessionId', z.string()),
     lastActiveAt: z.number(),
     unread: z.boolean(),
     turnDone: salvagedOptional('turnDone', z.looseObject({ paneKey: z.string(), at: z.number() })),
@@ -98,7 +110,8 @@ const chatSchema = lazyZodSchema(() =>
     runningTotal: z.number(),
     finished: salvagingArray(workerSchema),
     finishedTotal: z.number(),
-    failedTotal: z.number()
+    failedTotal: z.number(),
+    finishedTask: salvagedOptional('finishedTask', finishedTaskSchema)
   })
 )
 

@@ -38,6 +38,7 @@ export function settleContinuedLook(
   if (
     event.type !== 'completion' ||
     event.completion.reason === 'reset' ||
+    event.completion.automationResult ||
     event.completion.outcome !== 'success'
   ) {
     return null

@@ -37,6 +37,11 @@ import type { RuntimeStore } from '../../construction/runtime-store-contract'
 import { getRuntimeDesktopSurface } from '../../construction/runtime-desktop-surface'
 import type { Bot } from '../../../../shared/bot-types'
 import { isBotAttentionSilenced } from '../../../../shared/bot-notifications'
+import {
+  AUTOMATION_RESULT_NOTIFICATION_COOLDOWN_MS,
+  automationResultNotificationCooldownKey
+} from '../../../../shared/bots/bot-automation-result-notification'
+import { reserveNotificationCooldown } from '../../../../shared/notifications/notification-burst-cooldown'
 import { chatPaneKey } from '../../../../shared/agent-session/view/structured-agent-session-projection'
 
 export type StructuredAttentionWorkspaceLabels = { repoLabel?: string; worktreeLabel?: string }
@@ -53,7 +58,8 @@ export type StructuredAttentionMobileDeliveryDeps = {
   /** In-memory only, like the labels: the Filters hide it with "Notify About Hidden Workspaces" off, or its bot's switch is off. */
   isMuted: (
     scope: AgentSessionExecutionLocation,
-    news: NonNullable<ReturnType<typeof agentSessionAttentionNews>>
+    news: NonNullable<ReturnType<typeof agentSessionAttentionNews>>,
+    options?: { automationResult?: boolean }
   ) => boolean
   /** The dispatch context the session's chat row carries, by that row's pane key. */
   readOrchestration: (paneKey: string) => AgentStatusOrchestrationContext | undefined
@@ -99,15 +105,23 @@ export function readStructuredAttentionWorkspaceLabels(
 export function isStructuredAttentionMuted(
   deps: {
     isWorkspaceMuted: (workspaceId: string) => boolean
-    bots: () => readonly Pick<Bot, 'folderWorkspaceId' | 'notifications'>[]
+    bots: () => readonly Pick<Bot, 'folderWorkspaceId' | 'notifications' | 'paused'>[]
   },
   scope: AgentSessionExecutionLocation,
-  news: NonNullable<ReturnType<typeof agentSessionAttentionNews>>
+  news: NonNullable<ReturnType<typeof agentSessionAttentionNews>>,
+  options?: { automationResult?: boolean }
 ): boolean {
-  return (
-    deps.isWorkspaceMuted(scope.workspaceId) ||
-    isBotAttentionSilenced(deps.bots(), scope.workspaceId, news)
-  )
+  const bots = deps.bots()
+  if (
+    options?.automationResult &&
+    bots.some(
+      (candidate) =>
+        folderWorkspaceKey(candidate.folderWorkspaceId) === scope.workspaceId && candidate.paused
+    )
+  ) {
+    return true
+  }
+  return deps.isWorkspaceMuted(scope.workspaceId) || isBotAttentionSilenced(bots, scope.workspaceId, news)
 }
 
 function readLabels(
@@ -151,6 +165,7 @@ function tapDestination(
 export function createStructuredAttentionMobileDelivery(
   deps: StructuredAttentionMobileDeliveryDeps
 ): StructuredAttentionMobileDelivery {
+  const recentAutomationPushes = new Map<string, number>()
   return {
     deliver: (edge, summary) => {
       const news = agentSessionAttentionNews(edge)
@@ -158,11 +173,13 @@ export function createStructuredAttentionMobileDelivery(
         return
       }
       const { scope, sessionId } = edge.type === 'prompt' ? edge.prompt : edge.completion
+      const automationResult =
+        edge.type === 'completion' ? edge.completion.automationResult : undefined
       // The host has no window tab id; the phone matches this session-derived key to the chat.
       const paneKey = chatPaneKey(sessionId)
       const readOrchestration = () => deps.readOrchestration(paneKey)
       if (
-        deps.isMuted(scope, news) ||
+        deps.isMuted(scope, news, automationResult ? { automationResult: true } : undefined) ||
         isCoordinatorOnlyChatNews(edge, news.agentState, readOrchestration, summary?.latestPrompt)
       ) {
         return
@@ -179,6 +196,21 @@ export function createStructuredAttentionMobileDelivery(
       ) {
         return
       }
+      const now = (deps.now ?? Date.now)()
+      if (
+        automationResult &&
+        !reserveNotificationCooldown(
+          recentAutomationPushes,
+          automationResultNotificationCooldownKey(
+            automationResult.automationId,
+            scope.executionHostId
+          ),
+          now,
+          AUTOMATION_RESULT_NOTIFICATION_COOLDOWN_MS
+        )
+      ) {
+        return
+      }
       const settings = deps.readNotificationSettings()!
       const attentionKey = agentSessionAttentionKey(edge)
       const request: NotificationDispatchRequest = {
@@ -190,6 +222,17 @@ export function createStructuredAttentionMobileDelivery(
         ...(news.outcome ? { agentTurnOutcome: news.outcome } : {}),
         ...(edge.type === 'completion' && edge.completion.failure
           ? { agentFailure: edge.completion.failure }
+          : {}),
+        ...(automationResult
+          ? {
+              automationResult: {
+                automationId: automationResult.automationId,
+                automationName: automationResult.automationName,
+                botName: automationResult.botName,
+                outcome: automationResult.outcome,
+                result: automationResult.result
+              }
+            }
           : {}),
         ...(summary ? { agentType: summary.agent } : {}),
         ...(summary?.latestPrompt ? { agentPrompt: summary.latestPrompt } : {}),
@@ -211,7 +254,7 @@ export function createStructuredAttentionMobileDelivery(
       )
       deps.dispatch({
         type: 'notification',
-        emittedAt: (deps.now ?? Date.now)(),
+        emittedAt: now,
         source: 'agent-task-complete',
         ...(!desktopAllowed ? { desktopAllowed: false } : {}),
         title,

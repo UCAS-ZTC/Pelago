@@ -5,14 +5,25 @@ import type {
   PelagoPipelineAgentStepNode,
   PelagoPipelineGateStepNode,
   PelagoPipelineLoopNode,
+  PelagoPipelineMustUseTool,
   PelagoPipelineNode,
-  PelagoPipelineSchedule,
   PelagoPipelineSequenceNode,
   PelagoPipelineStepSink
 } from './pelago-pipeline-contract'
-import { validateCronTimezone, validatePipelineCron } from './pelago-pipeline-cron'
-import { isSafeNodeId } from './pelago-pipeline-leaf-schemas'
 import { resolvePipelineStepDisplayTitle } from './pelago-pipeline-step-title'
+import {
+  buildScheduleOrNull,
+  buildWorkflowCardId,
+  cautionsBlock,
+  clipTitle,
+  formatOwnerInputsBlock,
+  isTextOnlyStep,
+  normalizeQuestionKeys,
+  ownToolsBlock,
+  stepPlanBlocks
+} from './pelago-simple-workflow-parts'
+import { simpleWorkflowPlan } from './pelago-simple-workflow-plan'
+import type { PelagoWorkflowOwnTool } from './pelago-workflow-plan'
 import {
   SIMPLE_WORKFLOW_COPY,
   type BuiltSimpleWorkflow,
@@ -23,6 +34,7 @@ import {
   type WorkflowCopy
 } from './pelago-simple-workflow-copy'
 
+export { resolveLocalWorkflowTimezone } from './pelago-simple-workflow-parts'
 export type {
   BuiltSimpleWorkflow,
   SimpleWorkflowBuildInput,
@@ -33,71 +45,16 @@ export type {
 } from './pelago-simple-workflow-copy'
 
 const MAX_STEPS = 8
-const MAX_QUESTIONS = 4
 const MAX_REVIEW_ROUNDS = 5
 const DEFAULT_REVIEW_ROUNDS = 3
 const APPROVAL_TIMEOUT_MS = 24 * 60 * 60_000
 
-function clipTitle(raw: string, maxLen = 120): string {
-  const trimmed = raw.trim()
-  return trimmed.length <= maxLen ? trimmed : trimmed.slice(0, maxLen).trimEnd()
-}
-
-function normalizeQuestionKeys(rawQuestions: readonly string[] | undefined): string[] {
-  if (!rawQuestions || rawQuestions.length === 0) {
-    return []
-  }
-  if (rawQuestions.length > MAX_QUESTIONS) {
-    throw new Error(`At most ${MAX_QUESTIONS} questions are allowed.`)
-  }
-  const seen = new Set<string>()
-  const keys: string[] = []
-  for (const raw of rawQuestions) {
-    // Dots and braces break `{{input.<key>}}` dot-path rendering, so normalize them away.
-    const cleaned = raw.replace(/[.{}\r\n\t]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 60).trim()
-    if (!cleaned || !isSafeNodeId(cleaned)) {
-      throw new Error(`Invalid question label: "${raw}".`)
-    }
-    if (!seen.has(cleaned)) {
-      seen.add(cleaned)
-      keys.push(cleaned)
-    }
-  }
-  return keys
-}
-
-function formatOwnerInputsBlock(copy: WorkflowCopy, questionKeys: readonly string[]): string {
-  if (questionKeys.length === 0) {
-    return ''
-  }
-  return [copy.ownerInputsHeading, ...questionKeys.map((key) => `- ${key}: {{input.${key}}}`)].join('\n')
-}
-
-function buildWorkflowCardId(pipelineId: string): string {
-  const slug = pipelineId.toLowerCase().replace(/[^a-z0-9_-]+/g, '-').replace(/^[^a-z0-9]+/, '').slice(0, 56)
-  return `wf-${slug || 'result'}`
-}
-
-export function resolveLocalWorkflowTimezone(): string | null {
-  try {
-    const tz = Intl.DateTimeFormat().resolvedOptions().timeZone?.trim()
-    return tz ? validateCronTimezone(tz) : null
-  } catch {
-    return null
-  }
-}
-
-function buildScheduleOrNull(rawCron: string | null | undefined, timezone: string | null | undefined): PelagoPipelineSchedule | null {
-  const trimmed = rawCron?.trim()
-  if (!trimmed) {
-    return null
-  }
-  const tz = timezone !== undefined ? validateCronTimezone(timezone) : resolveLocalWorkflowTimezone()
-  const check = validatePipelineCron(trimmed, tz)
-  if (!check.ok) {
-    throw new Error(`Invalid schedule "${trimmed}": ${check.error}`)
-  }
-  return { enabled: true, cron: trimmed, ...(tz ? { timezone: tz } : {}), skipIfRunning: true }
+function mustUseToolsOf(
+  tools: readonly PelagoWorkflowOwnTool[] | undefined
+): PelagoPipelineMustUseTool[] {
+  return (tools ?? []).flatMap(({ kind, name, operations, mustUse }) =>
+    mustUse ? [{ kind, name, operations: operations.map((entry) => entry.name) }] : []
+  )
 }
 
 function buildReviewLoopNode(params: {
@@ -107,6 +64,7 @@ function buildReviewLoopNode(params: {
   stepNum: number
   review: SimpleWorkflowReviewInput
   ownerInputsBlock: string
+  cautions: string[]
   copy: WorkflowCopy
 }): { loopNode: PelagoPipelineLoopNode; maxRounds: number; ifStillFailing: 'ask_owner' | 'use_last' } {
   const { workerNode, workerId, stepTitle, stepNum, review, ownerInputsBlock, copy } = params
@@ -125,15 +83,20 @@ function buildReviewLoopNode(params: {
     ...(ownerInputsBlock ? [ownerInputsBlock] : []),
     `${copy.reviewWorkLabel}\n{{steps.${workerId}.summary}}`,
     `${copy.reviewCriteriaLabel}\n${criteria}`,
+    ...params.cautions,
+    ...ownToolsBlock(copy, review.ownTools),
     copy.reviewJsonRule
   ]
+  const mustUse = mustUseToolsOf(review.ownTools)
   const reviewerNode: PelagoPipelineAgentStepNode = {
     id: reviewId,
     kind: 'agent_step',
     title: clipTitle(copy.reviewStepTitle(stepTitle)),
     botTarget: review.employeeBotId,
     outputMode: 'json',
-    promptTemplate: reviewParts.join('\n\n')
+    promptTemplate: reviewParts.join('\n\n'),
+    checks: workerId,
+    ...(mustUse.length > 0 ? { mustUseTools: mustUse } : {})
   }
   const gateNode: PelagoPipelineGateStepNode = {
     id: `${workerId}-gate`,
@@ -218,6 +181,7 @@ export function buildSimpleWorkflowDefinition(input: SimpleWorkflowBuildInput): 
 
     const workerParts = [
       task,
+      ...stepPlanBlocks(copy, input, step),
       ...(ownerInputsBlock ? [ownerInputsBlock] : []),
       ...(prevWorkerId ? [`${copy.prevResultHeading}\n{{steps.${prevWorkerId}.summary}}`] : []),
       ...(hasReview
@@ -229,23 +193,29 @@ export function buildSimpleWorkflowDefinition(input: SimpleWorkflowBuildInput): 
             ].join('\n')
           ]
         : []),
-      copy.resultOnly
+      isTextOnlyStep(step) ? copy.resultOnly : copy.resultWithFiles
     ]
 
+    const mustUse = mustUseToolsOf(step.ownTools)
     const attachSinkDirectly = isLastStep && showOnHome && !hasReview && !askOwnerAfter
     const workerNode: PelagoPipelineAgentStepNode = {
       id: workerId,
       kind: 'agent_step',
       title: stepTitle,
       botTarget: step.employeeBotId,
+      ...(isTextOnlyStep(step) && step.plainCall !== false
+        ? { executionMode: 'direct_http' as const }
+        : {}),
       outputMode: 'text',
       promptTemplate: workerParts.join('\n\n'),
+      ...(mustUse.length > 0 ? { mustUseTools: mustUse } : {}),
       ...(attachSinkDirectly ? { sinks: [makeHomeSink(workerId)] } : {})
     }
 
     if (step.review) {
       const builtLoop = buildReviewLoopNode({
-        workerNode, workerId, stepTitle, stepNum, review: step.review, ownerInputsBlock, copy
+        workerNode, workerId, stepTitle, stepNum, review: step.review, ownerInputsBlock, copy,
+        cautions: cautionsBlock(copy, step, input.cautions)
       })
       rootSteps.push(builtLoop.loopNode)
       stepSummaries.push({
@@ -289,7 +259,8 @@ export function buildSimpleWorkflowDefinition(input: SimpleWorkflowBuildInput): 
       kind: 'agent_step',
       title: copy.publishHomeTitle,
       botTarget: lastWorkerBotId,
-      tier: 'economy',
+      // It only repeats a text that is there already.
+      ...(lastStep.plainCall === true ? { executionMode: 'direct_http' as const } : {}),
       outputMode: 'text',
       promptTemplate: copy.publishHomePrompt(lastWorkerId),
       sinks: [makeHomeSink(lastWorkerId)]
@@ -312,6 +283,7 @@ export function buildSimpleWorkflowDefinition(input: SimpleWorkflowBuildInput): 
     ownerBotId: input.ownerBotId,
     cardId,
     questionKeys,
-    stepSummaries
+    stepSummaries,
+    plan: simpleWorkflowPlan({ ...input, name }, stepSummaries, questionKeys, schedule)
   }
 }

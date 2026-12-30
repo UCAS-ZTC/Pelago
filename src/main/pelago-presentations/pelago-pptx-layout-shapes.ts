@@ -1,7 +1,11 @@
 // Executive slide body DrawingML shape builders for KPI, two-column, chart, table, timeline & quote layouts.
 import type { PelagoPresentationThemePalette } from '../../shared/pelago-presentations/pelago-presentation-themes'
 import type { PelagoPresentationSlideSpec } from '../../shared/pelago-presentations/pelago-presentation-types'
-import { buildChartGraphicFrameXml, buildNativeChartXml } from './pelago-pptx-chart-xml'
+import {
+  buildChartEmbeddedWorkbook,
+  buildChartGraphicFrameXml,
+  buildNativeChartXml
+} from './pelago-pptx-chart-xml'
 import {
   buildAccentShapeXml,
   buildTableXml,
@@ -23,7 +27,7 @@ export type SlideLayoutEmitContext = {
   shapes: string[]
   attachMediaInRect: (rect: BoxRect) => void
   hasMedia: boolean
-  registerChart: (xml: string) => string
+  registerChart: (xml: string, workbookBytes?: Buffer) => string
 }
 
 export function makeBulletParagraphs(
@@ -140,7 +144,10 @@ export function emitSlideBodyShapes(ctx: SlideLayoutEmitContext): void {
   }
 
   if (slide.layout === 'chart' && slide.chart) {
-    const chartRelId = ctx.registerChart(buildNativeChartXml(slide.chart, palette))
+    const chartRelId = ctx.registerChart(
+      buildNativeChartXml(slide.chart, palette, { externalDataRelId: 'rId1' }),
+      buildChartEmbeddedWorkbook(slide.chart)
+    )
     const hasBullets = Boolean(slide.bullets?.length)
     shapes.push(
       buildChartGraphicFrameXml({

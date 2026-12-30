@@ -1,5 +1,11 @@
-// Writes the blocks of a Markdown tree as Word paragraphs, lists and tables.
-import type { Definition, List, ListItem, RootContent, Table } from 'mdast'
+// Writes the blocks of a Markdown tree as Word paragraphs, lists, images and tables.
+import type { Definition, List, ListItem, PhrasingContent, RootContent, Table } from 'mdast'
+import {
+  DocxImageRegistry,
+  type DocxImageAsset,
+  type DocxMediaPart
+} from './pelago-docx-image-codec'
+import type { DocxImageSizes } from './pelago-docx-image-size'
 import { docxCheckBox, DocxInlineWriter, stripFormattingTags } from './pelago-docx-inline'
 import { BULLET_NUM_ID, LIST_INDENT, MAX_LIST_LEVEL, type NumberedList } from './pelago-docx-styles'
 import { OfficeInputError, textDisplayWidth } from './pelago-office-xml'
@@ -7,23 +13,63 @@ import { OfficeInputError, textDisplayWidth } from './pelago-office-xml'
 const MAX_TABLE_COLUMNS = 63
 /** A4 with margins of 2.54 cm, in twentieths of a point. */
 const TEXT_WIDTH = 9_026
+const DEFAULT_CONTENT_HEIGHT = 13_958
 const PAGE_BREAK_HTML_RE =
   /^\s*<!--\s*page-?\s?break\s*-->\s*$|(?:page-)?break-(?:after|before)\s*:\s*(?:always|page)/i
 const PAGE_BREAK_TEXT_RE = /^(?:\\pagebreak|\\newpage|\[pagebreak\])$/i
 
 type BlockPlace = { quote: boolean; indent: number; listLevel: number }
 
+export type { DocxMediaPart }
+
+export type DocxBodyOptions = {
+  contentWidth?: number
+  contentHeight?: number
+  resetFirstLineIndent?: boolean
+  images?: ReadonlyMap<string, DocxImageAsset>
+  imageSizes?: DocxImageSizes
+}
+
 const TOP: BlockPlace = { quote: false, indent: 0, listLevel: -1 }
 
 export class DocxBodyWriter {
   headings = 0
   tables = 0
+  hasCaption = false
   readonly numberedLists: NumberedList[] = []
   readonly inline: DocxInlineWriter
+  private readonly definitions: ReadonlyMap<string, Definition>
+  private readonly contentWidth: number
+  private readonly resetFirstLineIndent: boolean
+  private readonly imageRegistry: DocxImageRegistry
+  private readonly imageSizes: DocxImageSizes | undefined
   private pageBreakPending = false
 
-  constructor(definitions: ReadonlyMap<string, Definition>) {
-    this.inline = new DocxInlineWriter(definitions)
+  constructor(definitions: ReadonlyMap<string, Definition>, options: DocxBodyOptions = {}) {
+    this.definitions = definitions
+    this.contentWidth = options.contentWidth ?? TEXT_WIDTH
+    this.resetFirstLineIndent = options.resetFirstLineIndent === true
+    this.inline = new DocxInlineWriter(definitions, (url, alt, node) =>
+      this.imageRegistry.renderRun(url, alt, Math.floor(this.contentWidth * 0.45), options.imageSizes?.get(node))
+    )
+    this.imageSizes = options.imageSizes
+    this.imageRegistry = new DocxImageRegistry(
+      options.images,
+      this.inline.relationships,
+      options.contentHeight ?? DEFAULT_CONTENT_HEIGHT
+    )
+  }
+
+  get images(): number {
+    return this.imageRegistry.count
+  }
+
+  get placedImages(): readonly string[] {
+    return this.imageRegistry.placed
+  }
+
+  get mediaParts(): readonly DocxMediaPart[] {
+    return this.imageRegistry.mediaParts
   }
 
   blocks(nodes: readonly RootContent[], place: BlockPlace = TOP): string {
@@ -52,7 +98,7 @@ export class DocxBodyWriter {
           this.pageBreakPending = true
           return ''
         }
-        return this.placedParagraph(this.inline.render(node.children), place)
+        return this.paragraphBlock(node.children, place)
       }
       case 'list':
         return this.list(node, place)
@@ -72,7 +118,7 @@ export class DocxBodyWriter {
           'Normal',
           '',
           '',
-          '<w:pBdr><w:bottom w:val="single" w:sz="6" w:space="1" w:color="CBD5E1"/></w:pBdr><w:spacing w:before="60" w:after="180" w:line="240" w:lineRule="auto"/>'
+          `<w:pBdr><w:bottom w:val="single" w:sz="6" w:space="1" w:color="CBD5E1"/></w:pBdr><w:spacing w:before="60" w:after="180" w:line="240" w:lineRule="auto"/>${this.resetFirstLineIndent ? '<w:ind w:firstLine="0" w:firstLineChars="0"/>' : ''}`
         )
       case 'html': {
         if (PAGE_BREAK_HTML_RE.test(node.value)) {
@@ -95,6 +141,67 @@ export class DocxBodyWriter {
       default:
         return ''
     }
+  }
+
+  private resolveImageNode(node: PhrasingContent): { url: string; alt: string } | null {
+    if (node.type === 'image') {
+      return { url: node.url, alt: node.alt ?? '' }
+    }
+    if (node.type === 'imageReference') {
+      const def = this.definitions.get(node.identifier)
+      return def ? { url: def.url, alt: node.alt ?? '' } : null
+    }
+    return null
+  }
+
+  private imageBlock(url: string, alt: string, place: BlockPlace, node: PhrasingContent): string {
+    const availWidth = place.indent > 0 ? Math.max(1_440, this.contentWidth - place.indent) : this.contentWidth
+    const run = this.imageRegistry.renderRun(url, alt, availWidth, this.imageSizes?.get(node))
+    if (!run) {
+      return this.placedParagraph(this.inline.text(alt), place)
+    }
+    const caption = alt.trim()
+    const keepNext = caption ? '<w:keepNext/>' : ''
+    const afterSpacing = caption ? '60' : '120'
+    const pageBreak = this.pageBreakPending ? '<w:pageBreakBefore/>' : ''
+    this.pageBreakPending = false
+    const imagePara =
+      `<w:p><w:pPr><w:pStyle w:val="Normal"/>${keepNext}${pageBreak}<w:spacing w:before="120" w:after="${afterSpacing}" w:line="240" w:lineRule="auto"/><w:ind w:firstLine="0" w:firstLineChars="0"/><w:jc w:val="center"/></w:pPr>${run}</w:p>`
+    if (!caption) {
+      return imagePara
+    }
+    this.hasCaption = true
+    return `${imagePara}${this.paragraph('Caption', this.inline.text(caption))}`
+  }
+
+  private paragraphBlock(children: readonly PhrasingContent[], place: BlockPlace): string {
+    const hasBlockImage = children.some((child) => this.resolveImageNode(child) !== null)
+    if (!hasBlockImage) {
+      return this.placedParagraph(this.inline.render(children), place)
+    }
+    let out = ''
+    let textBuffer: PhrasingContent[] = []
+    const flushText = (): void => {
+      if (textBuffer.length === 0) {
+        return
+      }
+      const hasVisible = textBuffer.some((item) => item.type !== 'text' || item.value.trim().length > 0)
+      if (hasVisible) {
+        out += this.placedParagraph(this.inline.render(textBuffer), place)
+      }
+      textBuffer = []
+    }
+    for (const child of children) {
+      const img = this.resolveImageNode(child)
+      if (img) {
+        flushText()
+        out += this.imageBlock(img.url, img.alt, place, child)
+      } else {
+        textBuffer.push(child)
+      }
+    }
+    flushText()
+    return out
   }
 
   private indentation(left: number, hanging = 0): string {
@@ -170,12 +277,14 @@ export class DocxBodyWriter {
         return runs
       })
     )
-    const widths = this.columnWidths(widest, TEXT_WIDTH - place.indent)
+    const tableWidth =
+      place.indent > 0 ? Math.max(1_440, this.contentWidth - place.indent) : this.contentWidth
+    const widths = this.columnWidths(widest, tableWidth)
     const border = (side: string): string =>
       `<w:${side} w:val="single" w:sz="4" w:space="0" w:color="BFC5CE"/>`
     const lead = this.pageBreakPending ? this.paragraph('TableText', '') : ''
     return [
-      `${lead}<w:tbl><w:tblPr><w:tblW w:w="${TEXT_WIDTH - place.indent}" w:type="dxa"/>${place.indent > 0 ? `<w:tblInd w:w="${place.indent}" w:type="dxa"/>` : ''}`,
+      `${lead}<w:tbl><w:tblPr><w:tblW w:w="${tableWidth}" w:type="dxa"/>${place.indent > 0 ? `<w:tblInd w:w="${place.indent}" w:type="dxa"/>` : ''}`,
       `<w:tblBorders>${['top', 'left', 'bottom', 'right', 'insideH', 'insideV'].map(border).join('')}</w:tblBorders><w:tblLayout w:type="fixed"/></w:tblPr>`,
       `<w:tblGrid>${widths.map((width) => `<w:gridCol w:w="${width}"/>`).join('')}</w:tblGrid>`,
       rows
@@ -208,7 +317,8 @@ export class DocxBodyWriter {
 
   private columnWidths(weights: readonly number[], total: number): number[] {
     const sum = weights.reduce((all, weight) => all + weight, 0)
-    const least = Math.min(700, Math.floor(total / weights.length))
+    const even = Math.floor(total / weights.length)
+    const least = even > 700 ? 700 : Math.max(1, Math.floor(even * 0.55))
     const spare = total - least * weights.length
     return weights.map((weight) => least + Math.floor((spare * weight) / sum))
   }

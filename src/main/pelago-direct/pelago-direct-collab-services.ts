@@ -2,6 +2,7 @@
 import type { Bot } from '../../shared/bot-types'
 import { resolveEffectiveWebAccessPolicy } from '../../shared/ztc-bots/pelago-web-access-policy'
 import { botOfSession, botOfSessionOrPersona } from '../bots/bot-session-tabs'
+import { addCompanyToolForEmployee } from '../bots/pelago-company-tools/pelago-company-tool-ask'
 import { botTurnFor } from '../bots/bot-turn-for'
 import { ownerActsInTurn } from '../bots/bot-turn-recorded'
 import { readZtcSharedDefaults } from '../bots/ztc-shared/ztc-shared-defaults-and-skills'
@@ -14,6 +15,7 @@ import {
   precheckCollabA2aDelegate
 } from './pelago-direct-collab-a2a-ops'
 import { decideCollabApproval } from './pelago-direct-collab-approval-tool'
+import { getCollabCompanyOverview } from './pelago-direct-collab-company-tool'
 import { inspectCollabArtifacts } from './pelago-direct-collab-artifact-ops'
 import {
   notifyCollabWorkspaceFileChanged,
@@ -32,6 +34,11 @@ import {
   startCollabCodeTask
 } from './pelago-direct-collab-dev-ops'
 import { readCollabSharedMemory, writeCollabSharedMemory } from './pelago-direct-collab-memory-ops'
+import {
+  answerCollabWorkflowPlan,
+  controlCollabPipelineRun,
+  listCollabOwnTools
+} from './pelago-direct-collab-pipeline-control'
 import { createCollabPipeline } from './pelago-direct-collab-pipeline-create'
 import {
   getCollabPipelineRunStatus,
@@ -157,8 +164,21 @@ export function createPelagoDirectCollabServices(
     upsertDashboardCard: async (caller, input) =>
       upsertCollabDashboardCard(runtime, await requireVerifiedOwnerBot(runtime, caller), input),
 
-    listPipelines: async (caller, input) =>
-      listCollabPipelines(runtime, await requireVerifiedOwnerBot(runtime, caller), input),
+    listPipelines: async (caller, { toolsOf, ...input }) => {
+      const bot = await requireVerifiedOwnerBot(runtime, caller)
+      return toolsOf
+        ? listCollabOwnTools(runtime, bot, toolsOf)
+        : listCollabPipelines(runtime, bot, input)
+    },
+    controlPipelineRun: async (caller, input) =>
+      controlCollabPipelineRun(runtime, await requireVerifiedOwnerBot(runtime, caller), input),
+    answerWorkflowPlan: async (caller, input) =>
+      answerCollabWorkflowPlan(
+        runtime,
+        await requireVerifiedOwnerBot(runtime, caller),
+        caller.sessionId,
+        input
+      ),
     createPipeline: async (caller, input) =>
       createCollabPipeline(
         runtime,
@@ -166,6 +186,11 @@ export function createPelagoDirectCollabServices(
         caller.sessionId,
         input
       ),
+    addCompanyTool: async (caller, { draft, ...how }) => {
+      const bot = await requireVerifiedOwnerBot(runtime, caller)
+      return { text: await addCompanyToolForEmployee(runtime, { bot, sessionId: caller.sessionId, ...how }, draft) }
+    },
+    getCompanyOverview: (caller) => getCollabCompanyOverview(runtime, caller),
     runPipeline: async (caller, input) =>
       runCollabPipeline(
         runtime,

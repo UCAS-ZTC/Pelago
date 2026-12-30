@@ -49,13 +49,9 @@ function draw(
       assigneeName="系统控制专员"
       busy={false}
       expanded={expanded}
-      reworkOpen={false}
-      reworkFeedback=""
       onToggleExpand={nothing}
       onOpenSession={nothing}
-      onAction={nothing}
-      onReworkOpenChange={nothing}
-      onReworkFeedbackChange={nothing}
+      onAction={async () => true}
     />
   )
 }

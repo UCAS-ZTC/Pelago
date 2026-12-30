@@ -1,5 +1,6 @@
 // A bot's chats with the workers each one started nested under it: the Activity panel's and sidebar's one list.
 import { isBotGroupMemberSession } from './bot-group'
+import type { BotChatFinishedTask } from './bot-finished-task-chats'
 
 /** What a chat row's icon shows: Home Chat, an outside thread's mark, an automation or a side chat. */
 export type BotChatOrigin = 'home' | 'slack' | 'linear' | 'github' | 'automation' | 'side'
@@ -72,6 +73,8 @@ export type BotChatTreeChat = {
   finishedTotal: number
   /** Of `finishedTotal`, how many failed, for the folded line. */
   failedTotal: number
+  /** Present when this chat belongs to a delegated task in a terminal state. */
+  finishedTask?: BotChatFinishedTask
 }
 
 /** `bots.chatTree`'s full read. */

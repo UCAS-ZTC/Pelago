@@ -7,6 +7,9 @@ import type {
 export function normalizeHostDigestLocale(raw: string | null | undefined): PelagoDigestLocale {
   const normalized = (raw ?? '').trim().toLowerCase()
   if (normalized.startsWith('zh')) {
+    if (normalized.includes('hans')) {
+      return 'zh'
+    }
     return normalized.includes('hant') ||
       normalized.includes('tw') ||
       normalized.includes('hk') ||

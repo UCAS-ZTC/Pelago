@@ -29,7 +29,6 @@ export function buildResearchVerifyCardRoot(
             botTarget: roles.scout ?? '$chief',
             executionMode: 'delegation',
             personaMode: 'inherit',
-            tier: 'balanced',
             specialty: 'long_context',
             outputMode: 'text',
             outputKey: 'gatheredSource',
@@ -53,8 +52,7 @@ export function buildResearchVerifyCardRoot(
             kind: 'agent_step',
             title: t('pelago.pipelines.bp.research.extractTitle', 'Write conclusions with sources'),
             botTarget: roles.scout ?? '$chief',
-            executionMode: 'auto',
-            tier: 'balanced',
+            executionMode: 'direct_http',
             specialty: 'long_context',
             outputMode: 'verified_artifact',
             outputKey: 'research',
@@ -94,7 +92,6 @@ export function buildResearchVerifyCardRoot(
         title: t('pelago.pipelines.bp.research.publishTitle', 'Write the brief'),
         botTarget: roles.scout ?? '$chief',
         executionMode: 'direct_http',
-        tier: 'economy',
         outputMode: 'text',
         promptTemplate: t(
           'pelago.pipelines.bp.research.publishPrompt',
@@ -143,7 +140,6 @@ export function buildMultiSourceBriefingRoot(
             botTarget: roles.scoutA ?? '$chief',
             executionMode: 'delegation',
             personaMode: 'inherit',
-            tier: 'economy',
             specialty: 'speed',
             promptTemplate: t(
               'pelago.pipelines.bp.briefing.scoutAPrompt',
@@ -157,7 +153,6 @@ export function buildMultiSourceBriefingRoot(
             botTarget: roles.scoutB ?? '$chief',
             executionMode: 'delegation',
             personaMode: 'inherit',
-            tier: 'economy',
             specialty: 'speed',
             promptTemplate: t(
               'pelago.pipelines.bp.briefing.scoutBPrompt',
@@ -182,7 +177,6 @@ export function buildMultiSourceBriefingRoot(
         title: t('pelago.pipelines.bp.briefing.synthesisTitle', 'Write one brief'),
         botTarget: roles.editor ?? '$chief',
         executionMode: 'direct_http',
-        tier: 'balanced',
         specialty: 'writing',
         promptTemplate: t(
           'pelago.pipelines.bp.briefing.synthesisPrompt',

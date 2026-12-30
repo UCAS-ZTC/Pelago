@@ -18,12 +18,9 @@ import {
   formatCitationFooterText,
   type BoxRect
 } from './pelago-pptx-xml-helpers'
+import { fitPictureInRect, type ResolvedSlideMediaAsset } from './pelago-pptx-slide-picture'
 
-export type ResolvedSlideMediaAsset = {
-  extension: 'png' | 'svg'
-  bytes: Uint8Array
-  altText: string
-}
+export type { ResolvedSlideMediaAsset } from './pelago-pptx-slide-picture'
 
 export type CompiledSlideBundle = {
   slideNumber: number
@@ -31,8 +28,12 @@ export type CompiledSlideBundle = {
   slideRelsXml: string
   notesXml: string
   notesRelsXml: string
-  chartEntry?: { index: number; xml: string }
-  mediaEntry?: { filename: string; extension: 'png' | 'svg'; bytes: Uint8Array }
+  chartEntry?: { index: number; xml: string; workbookBytes?: Buffer }
+  mediaEntry?: {
+    filename: string
+    extension: ResolvedSlideMediaAsset['extension']
+    bytes: Uint8Array
+  }
 }
 
 type SlideRel = { id: string; type: string; target: string }
@@ -51,14 +52,17 @@ function buildRelsXml(rels: readonly SlideRel[]): string {
 export function compileSlideToOoxml(args: {
   slide: PelagoPresentationSlideSpec
   slideNumber: number
-  totalSlides: number
   spec: PelagoPresentationSpec
   palette: PelagoPresentationThemePalette
   nextChartIndex: number
   nextMediaIndex: number
   resolvedMedia?: ResolvedSlideMediaAsset
 }): CompiledSlideBundle {
-  const { slide, slideNumber, totalSlides, spec, palette, resolvedMedia } = args
+  const { slide, slideNumber, spec, resolvedMedia } = args
+  // Why: text in the slide's own colours must stay readable on the cards too.
+  const palette = slide.overrides?.background
+    ? { ...args.palette, surface: slide.overrides.background }
+    : args.palette
   const dims = PELAGO_SLIDE_DIMENSIONS[spec.aspectRatio]
   const scaleX = dims.widthIn / 13.333
   const sx = (v: number) => Number((v * scaleX).toFixed(3))
@@ -101,25 +105,48 @@ export function compileSlideToOoxml(args: {
       target: `../media/${filename}`
     })
     mediaEntry = { filename, extension: resolvedMedia.extension, bytes: resolvedMedia.bytes }
+    const caption = slide.media?.caption
+    const place = fitPictureInRect(
+      caption ? { ...rect, h: rect.h - 0.45 } : rect,
+      resolvedMedia.size
+    )
     shapes.push(
       buildPictureXml({
         shapeId: nextId(),
         name: `media-${slide.id}`,
         altText: resolvedMedia.altText,
         relId,
-        rect
+        rect: place
       })
     )
+    if (caption) {
+      shapes.push(
+        buildTextBoxXml({
+          shapeId: nextId(),
+          name: 'media-caption',
+          rect: { x: rect.x, y: place.y + place.h + 0.05, w: rect.w, h: 0.4 },
+          paragraphs: [
+            {
+              text: caption,
+              fontFace: palette.bodyFontFace,
+              fontSizePt: 12,
+              color: slide.overrides?.foreground ?? palette.muted,
+              align: 'ctr'
+            }
+          ]
+        })
+      )
+    }
   }
 
-  const registerChart = (xml: string): string => {
+  const registerChart = (xml: string, workbookBytes?: Buffer): string => {
     const relId = `rId${rels.length + 1}`
     rels.push({
       id: relId,
       type: 'http://schemas.openxmlformats.org/officeDocument/2006/relationships/chart',
       target: `../charts/chart${args.nextChartIndex}.xml`
     })
-    chartEntry = { index: args.nextChartIndex, xml }
+    chartEntry = { index: args.nextChartIndex, xml, ...(workbookBytes ? { workbookBytes } : {}) }
     return relId
   }
 
@@ -157,7 +184,8 @@ export function compileSlideToOoxml(args: {
         })
       )
     }
-    const metaLine = [spec.company, spec.author].filter(Boolean).join('  |  ')
+    // "Pelago" stands there when nobody was named; the owner's partners need not read it.
+    const metaLine = [spec.company, spec.author === 'Pelago' ? '' : spec.author].filter(Boolean).join('  |  ')
     if (metaLine) {
       shapes.push(
         buildTextBoxXml({
@@ -212,7 +240,7 @@ export function compileSlideToOoxml(args: {
     })
   }
 
-  const footerText = formatCitationFooterText(slide.citations)
+  const footerText = formatCitationFooterText(slide.citations, slide.title)
   if (footerText) {
     shapes.push(
       buildTextBoxXml({
@@ -230,7 +258,7 @@ export function compileSlideToOoxml(args: {
       name: 'slide-number',
       rect: { x: sx(11.4), y: 6.88, w: sx(1.2), h: 0.36 },
       paragraphs: [
-        { text: `${slideNumber} / ${totalSlides}`, fontFace: palette.bodyFontFace, fontSizePt: 9, color: palette.muted, align: 'r' }
+        { text: String(slideNumber), slideNumber: true, fontFace: palette.bodyFontFace, fontSizePt: 9, color: slide.overrides?.foreground ?? palette.muted, align: 'r' }
       ],
       padIn: 0.02
     })

@@ -1,9 +1,12 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { AgentSessionRecord } from '../../shared/agent-session/lifecycle/agent-session-record'
 import type { Bot } from '../../shared/bot-types'
+import { folderWorkspaceKey } from '../../shared/workspace/identity/workspace-scope'
+import { localBotHomeFilesystem } from './bot-home'
+import { createBotMemoryRecord } from './bot-memory-record'
 import { buildPelagoEmployeeIdePersona } from './pelago-employee-ide-persona'
 import { botStructuredSessionWiring } from './bot-structured-session-wiring'
 import { SessionMcpTools } from '../mcp-servers/session-mcp-tools'
@@ -152,7 +155,8 @@ describe('pelago-employee-ide-persona & botStructuredSessionWiring isolation', (
       lookAround: {
         botOfLook: () => null,
         botOfTidyUp: () => null,
-        lookTurnIsQuiet: () => false
+        lookTurnIsQuiet: () => false,
+        update: vi.fn()
       },
       turnReplied: () => {}
     })
@@ -182,4 +186,48 @@ describe('pelago-employee-ide-persona & botStructuredSessionWiring isolation', (
     })
     expect(wiring.resolveSessionBot(wslRecord)).toBeNull()
   })
+
+  it.each(['pelago-direct', 'antigravity'] as const)(
+    'hears an owner of a %s employee ask to forget something',
+    async (agent) => {
+      const root = setupBotRoot()
+      const bot = makeBot({ agent })
+      const update = vi.fn()
+      const wiring = botStructuredSessionWiring({
+        store: () => ({ getBots: () => [bot], getRepos: () => [] }),
+        bots: { endFirstRun: async () => {}, memory: createBotMemoryRecord(localBotHomeFilesystem) },
+        // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: this path reads no chat.
+        chats: { messagesSince: async () => [], lastReply: async () => null } as never,
+        work: { turnNote: async () => null, handedOver: () => {}, turnEnded: () => {} },
+        lookAround: {
+          botOfLook: () => null,
+          botOfTidyUp: () => null,
+          lookTurnIsQuiet: () => false,
+          update
+        },
+        turnReplied: () => {}
+      })
+      const record = makeSessionRecord({
+        provider: agent,
+        providerHandleChain: [],
+        location: {
+          executionHostId: 'local',
+          wslDistro: null,
+          workspaceId: folderWorkspaceKey('ws-bot-home'),
+          workspaceKind: 'folder'
+        }
+      })
+      await wiring.resolveSessionInstructions(record, join(root, 'dev-bot'), null, true)
+      const say = (text: string) =>
+        wiring.turnContext.handedOver?.(record.sessionId, {
+          kind: 'message',
+          role: 'user',
+          blocks: [{ type: 'text', text }]
+        })
+      say('季度报告写好了吗')
+      expect(update).not.toHaveBeenCalled()
+      say('季度报告那件事忘掉吧')
+      expect(update).toHaveBeenCalledWith(bot.id, expect.any(Function))
+    }
+  )
 })

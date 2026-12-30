@@ -427,6 +427,7 @@ import {
   BrowserMv3ResolveTakeoverParams,
   BrowserMv3RotateTokenParams,
   BrowserMv3ScreenshotParams,
+  BrowserMv3ScrollParams,
   BrowserMv3SnapshotParams,
   BrowserMv3StatusParams,
   BrowserMv3StopParams,
@@ -1317,6 +1318,13 @@ import {
 } from '../support/pelago-support-contract'
 import { NetworkPortForwardAttachParams } from '../workspace/ports/port-forward-loopback-host'
 import {
+  PelagoCompanyToolListParams,
+  PelagoCompanyToolSaveParams,
+  PelagoCompanyToolTryParams,
+  PelagoDropKeptSecretsParams,
+  PelagoKeepSecretsParams
+} from '../ztc-bots/pelago-company-tool'
+import {
   PelagoBrowserClearSessionParams,
   PelagoBrowserListProfilesParams,
   PelagoBrowserOpenLoginParams,
@@ -1348,6 +1356,7 @@ import {
   PelagoDepartmentUpsertParams,
   PelagoGroupMetaSetParams
 } from '../ztc-bots/pelago-department-schema'
+import { PelagoEmployeeToolRunParams } from '../ztc-bots/pelago-employee-tool-contract'
 import {
   PelagoAuditRollbackParams,
   PelagoAuditRollbackPreviewParams,
@@ -1405,6 +1414,15 @@ import {
   PelagoPipelineUpsertParams
 } from '../ztc-bots/pelago-pipeline-rpc-params'
 import {
+  PelagoRestartCheckDismissParams,
+  PelagoRestartCheckGetParams
+} from '../ztc-bots/pelago-restart-check-contract'
+import {
+  PelagoStandingAllowParams,
+  PelagoStandingListParams,
+  PelagoStandingRevokeParams
+} from '../ztc-bots/pelago-standing-permission'
+import {
   PelagoStorageDiagnosticsParams,
   PelagoStorageReclaimParams
 } from '../ztc-bots/pelago-storage-reclaim-contract'
@@ -1432,6 +1450,14 @@ import {
   PelagoWindowsExplorerContextMenuSetEnabledParams,
   PelagoWindowsExplorerContextMenuStatusParams
 } from '../ztc-bots/pelago-windows-explorer-context-menu-contract'
+import {
+  PelagoWorkflowDraftAnswerParams,
+  PelagoWorkflowDraftCreateParams,
+  PelagoWorkflowDraftGetParams,
+  PelagoWorkflowDraftListParams,
+  PelagoWorkflowDraftTrialParams,
+  PelagoWorkflowOwnToolsParams
+} from '../ztc-bots/pelago-workflow-rpc-params'
 import {
   ZtcSharedEmptyParams,
   ZtcSharedGetParams,
@@ -1676,6 +1702,9 @@ export const RPC_PARAMS_BY_METHOD = {
   'bots.chats.search': BotChatSearch,
   'bots.chats.seen': BotChatsSeen,
   'bots.chats.unseen': null,
+  'bots.companyTool.list': PelagoCompanyToolListParams,
+  'bots.companyTool.save': PelagoCompanyToolSaveParams,
+  'bots.companyTool.try': PelagoCompanyToolTryParams,
   'bots.composio.add': ComposioBot,
   'bots.composio.app': ComposioApp,
   'bots.composio.apps': ComposioApps,
@@ -1710,6 +1739,7 @@ export const RPC_PARAMS_BY_METHOD = {
   'bots.delegation.list': PelagoDelegationListParams,
   'bots.delegation.report': PelagoDelegationReportParams,
   'bots.delete': BotDelete,
+  'bots.employeeTool.run': PelagoEmployeeToolRunParams,
   'bots.files.recent': BotRecentFilesParams,
   'bots.github.setDefaultBot': BotGitHubDefaultBot,
   'bots.github.state': null,
@@ -1823,6 +1853,9 @@ export const RPC_PARAMS_BY_METHOD = {
   'bots.slack.setPostAs': BotSlackPostAs,
   'bots.slack.setUpApp': BotSlackSetUp,
   'bots.slack.state': BotSlackBot,
+  'bots.standing.allow': PelagoStandingAllowParams,
+  'bots.standing.list': PelagoStandingListParams,
+  'bots.standing.revoke': PelagoStandingRevokeParams,
   'bots.suggest': BotSuggest,
   'bots.suggestions.dismiss': BotSuggestionAct,
   'bots.suggestions.start': BotSuggestionAct,
@@ -1855,6 +1888,8 @@ export const RPC_PARAMS_BY_METHOD = {
   'bots.vault.audit': PelagoVaultAuditParams,
   'bots.vault.copySecret': PelagoVaultCopyParams,
   'bots.vault.delete': PelagoVaultDeleteParams,
+  'bots.vault.dropKeptSecrets': PelagoDropKeptSecretsParams,
+  'bots.vault.keepSecrets': PelagoKeepSecretsParams,
   'bots.vault.list': PelagoVaultListParams,
   'bots.vault.revealSecret': PelagoVaultRevealParams,
   'bots.vault.testConnectivity': PelagoVaultTestConnectivityParams,
@@ -1940,6 +1975,7 @@ export const RPC_PARAMS_BY_METHOD = {
   'browser.mv3.resolveTakeover': BrowserMv3ResolveTakeoverParams,
   'browser.mv3.rotateToken': BrowserMv3RotateTokenParams,
   'browser.mv3.screenshot': BrowserMv3ScreenshotParams,
+  'browser.mv3.scroll': BrowserMv3ScrollParams,
   'browser.mv3.snapshot': BrowserMv3SnapshotParams,
   'browser.mv3.status': BrowserMv3StatusParams,
   'browser.mv3.stop': BrowserMv3StopParams,
@@ -2622,12 +2658,19 @@ export const RPC_PARAMS_BY_METHOD = {
   'pelago.models.setOverride': PelagoModelSetOverrideParams,
   'pelago.pipelines.delete': PelagoPipelineDeleteParams,
   'pelago.pipelines.detectTestCommand': PelagoPipelineDetectTestCommandParams,
+  'pelago.pipelines.drafts.confirm': PelagoWorkflowDraftAnswerParams,
+  'pelago.pipelines.drafts.create': PelagoWorkflowDraftCreateParams,
+  'pelago.pipelines.drafts.discard': PelagoWorkflowDraftAnswerParams,
+  'pelago.pipelines.drafts.get': PelagoWorkflowDraftGetParams,
+  'pelago.pipelines.drafts.list': PelagoWorkflowDraftListParams,
+  'pelago.pipelines.drafts.trial': PelagoWorkflowDraftTrialParams,
   'pelago.pipelines.eval.apply': PelagoPipelineEvalApplyParams,
   'pelago.pipelines.eval.compare': PelagoPipelineEvalCompareParams,
   'pelago.pipelines.eval.get': PelagoPipelineEvalGetParams,
   'pelago.pipelines.eval.list': PelagoPipelineEvalListParams,
   'pelago.pipelines.get': PelagoPipelineGetParams,
   'pelago.pipelines.list': PelagoPipelineListParams,
+  'pelago.pipelines.ownTools': PelagoWorkflowOwnToolsParams,
   'pelago.pipelines.run': PelagoPipelineRunStartParams,
   'pelago.pipelines.runs.applyChanges': PelagoPipelineRunApplyChangesParams,
   'pelago.pipelines.runs.cancel': PelagoPipelineRunCancelParams,
@@ -2651,6 +2694,8 @@ export const RPC_PARAMS_BY_METHOD = {
   'pelago.references.scratchList': PelagoScratchListParams,
   'pelago.references.search': PelagoReferencesSearchParams,
   'pelago.references.temporalQuery': PelagoTemporalQueryParams,
+  'pelago.restartCheck.dismiss': PelagoRestartCheckDismissParams,
+  'pelago.restartCheck.get': PelagoRestartCheckGetParams,
   'pelago.storage.diagnostics': PelagoStorageDiagnosticsParams,
   'pelago.storage.reclaim': PelagoStorageReclaimParams,
   'pelago.support.buildBundle': PelagoSupportBuildBundleParams,

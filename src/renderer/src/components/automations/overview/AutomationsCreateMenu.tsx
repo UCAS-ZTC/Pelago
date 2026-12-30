@@ -29,28 +29,28 @@ export function AutomationsCreateMenu({
     {
       id: 'task',
       icon: CalendarClock,
-      label: t('pelago.automatic.newTask', 'At set times'),
-      hint: t('pelago.automatic.newTaskHint', 'One employee does one thing, for example every morning'),
+      label: t('pelago.automatic.newTask', 'Scheduled task'),
+      hint: t('pelago.automatic.newTaskHint', 'At a set time (like a daily report at 9 AM)'),
       onSelect: onCreateTask,
       disabled: !canCreateTask
     },
     {
       id: 'rule',
       icon: Zap,
-      label: t('pelago.automatic.newRule', 'When something happens'),
+      label: t('pelago.automatic.newRule', 'Event rule'),
       hint: t(
         'pelago.automatic.newRuleHint',
-        'For example when a task fails or another program sends a notice'
+        'As soon as something happens (a task failed, another program sends a notice)'
       ),
       onSelect: () => openEventRule(null)
     },
     {
       id: 'workflow',
       icon: Workflow,
-      label: t('pelago.automatic.newWorkflow', 'In several steps'),
+      label: t('pelago.automatic.newWorkflow', 'Workflow'),
       hint: t(
         'pelago.automatic.newWorkflowHint',
-        'Several employees take turns, with checks and your approval in between'
+        'Several steps in order, with someone checking in between'
       ),
       onSelect: () => openWorkflow(null)
     },
@@ -73,7 +73,7 @@ export function AutomationsCreateMenu({
         />
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-80">
-        <DropdownMenuLabel>{t('pelago.automatic.newQuestion', 'When should it run?')}</DropdownMenuLabel>
+        <DropdownMenuLabel>{t('pelago.automatic.newQuestion', 'What would you like to create?')}</DropdownMenuLabel>
         {choices.map(({ id, icon: Icon, label: name, hint, onSelect, disabled }) => (
           <DropdownMenuItem key={id} disabled={disabled} onSelect={onSelect} data-automation-choice={id}>
             <Icon className="mt-0.5 size-4 self-start" aria-hidden />

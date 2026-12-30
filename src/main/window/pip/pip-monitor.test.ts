@@ -242,12 +242,18 @@ describe('PiP Monitor Window Stack lifecycle, showInactive(), Emergency Stop, Ta
     mocks.ipcHandlers.clear()
     mocks.createdWindows.length = 0
     mocks.sendToTrustedUI.mockClear()
+    // Startup tests that share this worker leave the background flag set.
+    vi.stubEnv('ORCA_BACKGROUND_LAUNCH', '')
+    vi.stubEnv('ORCA_ORCAD_SIDECAR', '')
+    vi.stubEnv('ORCA_E2E_HEADLESS', '')
+    vi.stubEnv('ORCA_E2E_HEADFUL', '')
     bindPipMonitorStore(makeFakeStore() as never)
   })
 
   afterEach(() => {
     disposeAllPipMonitors()
     bindPipMonitorStore(null)
+    vi.unstubAllEnvs()
   })
 
   it('spawns non-stealing focusable:false windows revealed only via showInactive()', () => {
@@ -268,6 +274,14 @@ describe('PiP Monitor Window Stack lifecycle, showInactive(), Emergency Stop, Ta
     expect(win.showInactive).toHaveBeenCalledTimes(1)
     expect(win.show).not.toHaveBeenCalled()
     expect(win.focus).not.toHaveBeenCalled()
+  })
+
+  it('keeps the window hidden in a background launch', () => {
+    vi.stubEnv('ORCA_BACKGROUND_LAUNCH', '1')
+    upsertPipMonitor({ id: 'browser:sess-hidden', kind: 'browser', title: 'ERP Portal' })
+    expect(mocks.createdWindows).toHaveLength(1)
+    expect(mocks.createdWindows[0]!.showInactive).not.toHaveBeenCalled()
+    expect(mocks.createdWindows[0]!.show).not.toHaveBeenCalled()
   })
 
   it('caps virtual cursor trail length and supports Emergency Stop & Takeover', async () => {

@@ -2,6 +2,9 @@ import { registerAcpRelayAgent } from '../../../acp/process/acp-relay-work-marke
 import { AcpAtRestCommandCatalog } from '../../../acp/discovery/acp-at-rest-commands'
 import { resolveNativeChatVisualsSkillLocation } from '../../../native-chat/conversation-files/native-chat-visuals-skill-location'
 import { withSupportedCodexCli } from '../../../codex/structured/launch/codex-cli-installation-error'
+import type { CodexStructuredLaunch } from '../../../codex/structured/session-lifecycle/codex-structured-session-state'
+import { withManagedCodexProvider } from '../../../codex/structured/launch/codex-managed-provider'
+import { getHostModelFabricProviderStore } from '../../../model-fabric/model-fabric-provider-store'
 import { codexStructuredLaunchPart } from '../../../codex/structured/launch/codex-structured-launch-resolution'
 import { claudeStructuredLaunchPart } from '../../../claude/structured/launch/claude-structured-launch-resolution'
 import { claudeNamingInvocation } from '../../../claude/conversation-naming/claude-naming-invocation'
@@ -74,21 +77,31 @@ function createCodexAdapter(context: StructuredAgentAdapterContext): StructuredA
         : {}),
       skillRoots: codexAtRestSkillRoots(deps)
     }),
-    resolveLaunch: withSupportedCodexCli(
-      composeStructuredLaunch(
-        CODEX_STRUCTURED_AGENT,
-        structuredAgentLaunchSources(context),
-        codexStructuredLaunchPart({
-          resolveLaunchArgs: () => deps.resolveLaunchArgs('codex'),
-          savedSession: savedProviderTurns(context),
-          ...(deps.prepareLaunchAccountHome
-            ? { prepareLaunchAccountHome: deps.prepareLaunchAccountHome }
-            : {}),
-          ...(deps.resolveCodexCommand ? { resolveCommand: deps.resolveCodexCommand } : {}),
-          ...(deps.sharedCodexServers ? { sharedServers: deps.sharedCodexServers } : {})
-        })
+    resolveLaunch: withManagedCodexProvider<CodexStructuredLaunch>(
+      withSupportedCodexCli(
+        composeStructuredLaunch(
+          CODEX_STRUCTURED_AGENT,
+          structuredAgentLaunchSources(context),
+          codexStructuredLaunchPart({
+            resolveLaunchArgs: () => deps.resolveLaunchArgs('codex'),
+            savedSession: savedProviderTurns(context),
+            ...(deps.prepareLaunchAccountHome
+              ? { prepareLaunchAccountHome: deps.prepareLaunchAccountHome }
+              : {}),
+            ...(deps.resolveCodexCommand ? { resolveCommand: deps.resolveCodexCommand } : {}),
+            ...(deps.sharedCodexServers ? { sharedServers: deps.sharedCodexServers } : {}),
+            ...(deps.resolveSessionWebAccessPolicy
+              ? { resolveSessionWebAccessPolicy: deps.resolveSessionWebAccessPolicy }
+              : {})
+          })
+        ),
+        deps.readCodexInstallation
       ),
-      deps.readCodexInstallation
+      {
+        stateDirectory: deps.stateDirectory,
+        modelFabricStore: () => getHostModelFabricProviderStore(),
+        logger: deps.logger
+      }
     ),
     ...(deps.openCodexConnection ? { openConnection: deps.openCodexConnection } : {}),
     ...(deps.sharedCodexServers ? { sharedServers: deps.sharedCodexServers } : {}),
@@ -111,6 +124,7 @@ function createCodexAdapter(context: StructuredAgentAdapterContext): StructuredA
     // After the frame being read: what the child holds is re-derived, never published mid-frame.
     onHeldSendsChanged: ({ sessionId }) =>
       queueMicrotask(() => host()?.publishWorkChanged(sessionId)),
+    ...(deps.employeeActions ? { employeeActions: deps.employeeActions } : {}),
     logger: deps.logger,
     onEvent: (event) => {
       // Every exit, expected or not: the host ends that child's record.
@@ -249,6 +263,7 @@ function createAcpAdapter(
           args: { fence, handle, now: Date.now() }
         })
       },
+      ...(deps.employeeActions ? { employeeActions: deps.employeeActions } : {}),
       logger: deps.logger,
       onEvent: context.deliverLifecycle
     })

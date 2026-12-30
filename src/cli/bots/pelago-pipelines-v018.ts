@@ -91,7 +91,7 @@ export const PELAGO_PIPELINE_V018_HANDLERS: Record<string, CommandHandler> = {
     })
     printResult(res, json, ({ pipeline, nextRunAt, proposed }) => {
       if (proposed) {
-        return 'Pipeline schedule change queued as a governance proposal for owner approval.'
+        return 'Handed in as a plan. The new time waits for the owner; until then nothing changes.'
       }
       if (turnOff) {
         return `Cleared schedule for pipeline ${pipeline?.pipelineId ?? pipelineId}.`

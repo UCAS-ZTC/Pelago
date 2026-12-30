@@ -2,8 +2,10 @@
 import type { AgentSessionExecutionOptions } from '../../shared/agent-session/options/protocol/agent-session-execution-options'
 import type { ModelFabricIrTool } from '../model-fabric/model-fabric-ir-types'
 import { PELAGO_DIRECT_REFERENCE_TOOL } from './pelago-direct-reference-tool'
+import { PELAGO_DIRECT_READ_FILE_TOOL } from './pelago-direct-read-file-tool-def'
 import { PELAGO_DIRECT_PRESENTATION_TOOLS } from '../pelago-presentations/pelago-presentation-tool-defs'
-import { PELAGO_DIRECT_OFFICE_TOOLS } from '../pelago-office-files/pelago-office-tool-defs'
+import { PELAGO_DIRECT_OFFICE_TOOL_NAMES, PELAGO_DIRECT_OFFICE_TOOLS } from '../pelago-office-files/pelago-office-tool-defs'
+import { PELAGO_DIRECT_UNDO_FILE_TOOL, UNDO_FILE_CHANGE_TOOL_NAME } from './pelago-direct-undo-tool-def'
 import { PELAGO_DIRECT_PTC_TOOL } from './ptc/pelago-direct-ptc-tool-def'
 
 export type PelagoDirectInteractionMode = NonNullable<
@@ -18,19 +20,22 @@ export const PELAGO_DIRECT_TOOL_NAMES = [
   'write_file',
   'edit_file',
   'delete_file',
+  UNDO_FILE_CHANGE_TOOL_NAME,
   'run_shell',
   'run_batch_script',
   'ask_user_question',
   'extract_grounded',
   'resolve_reference',
   'generate_presentation',
+  'edit_presentation',
   'verify_presentation',
-  'create_document',
-  'create_spreadsheet',
+  ...PELAGO_DIRECT_OFFICE_TOOL_NAMES,
   'web_search',
   'web_fetch',
   'vault_list_credentials',
   'vault_http_request',
+  'server_run',
+  'server_copy',
   'browser_open',
   'browser_snapshot',
   'browser_click',
@@ -48,57 +53,18 @@ export function isPelagoDirectToolName(name: string): name is PelagoDirectToolNa
 
 /** 9 sandboxed workspace tools with flat JSON Schemas compatible with all 4 Model Fabric dialects. */
 export const PELAGO_DIRECT_TOOLS: readonly ModelFabricIrTool[] = [
-  {
-    name: 'read_file',
-    description:
-      'Read a text/document file (including PDF with automatic Vision OCR for scanned pages, DOCX, XLSX, PPTX, CSV/TSV) inside the workspace or an authorized project/attachment. Long documents automatically include a Document Map (TOC/pages/worksheets) and support targeted slicing via start_page/end_page, sheet_name, start_line/end_line, or outline_only.',
-    inputSchema: {
-      type: 'object',
-      properties: {
-        path: {
-          type: 'string',
-          description:
-            'Workspace-relative path, or absolute path inside an authorized read-only project workspace / attachment.'
-        },
-        start_line: { type: 'integer', description: '1-based inclusive start line.' },
-        end_line: { type: 'integer', description: '1-based inclusive end line.' },
-        start_page: {
-          type: 'integer',
-          description: 'Optional 1-based inclusive start page (PDF) or slide (PPTX).'
-        },
-        end_page: {
-          type: 'integer',
-          description: 'Optional 1-based inclusive end page (PDF) or slide (PPTX).'
-        },
-        sheet_name: {
-          type: 'string',
-          description: 'Optional worksheet name filter for Excel (.xlsx) workbooks.'
-        },
-        outline_only: {
-          type: 'boolean',
-          description:
-            'When true, return only the lightweight Document Map (TOC, page count, headings, or sheet dimensions) without full body text.'
-        },
-        hashline: {
-          type: 'boolean',
-          description:
-            'When true, prefix each line with a compact content anchor "LINE#HASH| content" (e.g. "42#a7| const x = 1") for edit_file hashline_edits.'
-        }
-      },
-      required: ['path']
-    }
-  },
+  PELAGO_DIRECT_READ_FILE_TOOL,
   {
     name: 'list_files',
     description:
-      'List files inside the workspace (or an authorized read-only project workspace directory) respecting ignore rules.',
+      'List files inside the workspace, an authorized read-only project workspace, or any folder the owner named in this chat, respecting ignore rules.',
     inputSchema: {
       type: 'object',
       properties: {
         path: {
           type: 'string',
           description:
-            'Optional relative subdirectory (default "."), or absolute path inside an authorized read-only project workspace.'
+            'Optional relative subdirectory (default "."), or absolute path inside an authorized read-only project or owner-named folder.'
         },
         query: { type: 'string', description: 'Optional case-insensitive path substring filter.' },
         max_results: { type: 'integer', description: 'Maximum files to return (default 200).' }
@@ -108,7 +74,7 @@ export const PELAGO_DIRECT_TOOLS: readonly ModelFabricIrTool[] = [
   {
     name: 'grep',
     description:
-      'Search text or regex matches across files inside the workspace (or an authorized read-only project workspace directory).',
+      'Search text or regex matches across files inside the workspace, an authorized read-only project workspace, or any folder the owner named in this chat.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -116,7 +82,7 @@ export const PELAGO_DIRECT_TOOLS: readonly ModelFabricIrTool[] = [
         path: {
           type: 'string',
           description:
-            'Optional relative subdirectory (default "."), or absolute path inside an authorized read-only project workspace.'
+            'Optional relative subdirectory (default "."), or absolute path inside an authorized read-only project or owner-named folder.'
         },
         glob: { type: 'string', description: 'Optional file glob filter (e.g. "*.ts").' },
         case_sensitive: { type: 'boolean', description: 'Match case strictly (default false).' },
@@ -129,14 +95,14 @@ export const PELAGO_DIRECT_TOOLS: readonly ModelFabricIrTool[] = [
   {
     name: 'write_file',
     description:
-      'Create or overwrite a UTF-8 text file inside the workspace or an authorized Shared Deliverable Workspace (by absolute path).',
+      'Create or overwrite a UTF-8 text file inside the workspace, an authorized Shared Deliverable Workspace, an ordinary single file the owner named in this chat, or a new file inside a folder the owner named in this chat (by absolute path). For other non-forbidden paths, call write_file directly so Pelago asks the owner once instead of giving up.',
     inputSchema: {
       type: 'object',
       properties: {
         path: {
           type: 'string',
           description:
-            'Workspace-relative path, or absolute path inside an authorized Shared Deliverable Workspace.'
+            'Workspace-relative path, or absolute path inside an authorized Shared Deliverable Workspace, an owner-named file, or a new file in an owner-named folder.'
         },
         content: { type: 'string', description: 'Full UTF-8 file contents to write.' }
       },
@@ -146,14 +112,14 @@ export const PELAGO_DIRECT_TOOLS: readonly ModelFabricIrTool[] = [
   {
     name: 'edit_file',
     description:
-      'Edit an existing file in the workspace or an authorized Shared Deliverable Workspace via exact old_text/new_text replacement OR content-anchored hashline_edits (from read_file with hashline: true) and emit a diff.',
+      'Edit an existing file in the workspace, an authorized Shared Deliverable Workspace, or an ordinary file the owner named in this chat via exact old_text/new_text replacement OR content-anchored hashline_edits (from read_file with hashline: true) and emit a diff. For other non-forbidden paths, call edit_file directly so Pelago asks the owner once instead of giving up.',
     inputSchema: {
       type: 'object',
       properties: {
         path: {
           type: 'string',
           description:
-            'Workspace-relative path, or absolute path inside an authorized Shared Deliverable Workspace.'
+            'Workspace-relative path, or absolute path inside an authorized Shared Deliverable Workspace or an owner-named file/folder.'
         },
         old_text: { type: 'string', description: 'Exact text to find and replace.' },
         new_text: { type: 'string', description: 'Replacement text.' },
@@ -196,7 +162,7 @@ export const PELAGO_DIRECT_TOOLS: readonly ModelFabricIrTool[] = [
   {
     name: 'run_shell',
     description:
-      'Run a shell command inside the workspace directory with a bounded timeout. In default Ask mode, arbitrary shell commands pause the whole turn waiting for manual owner approval—do NOT use run_shell for ls/dir/find/tree/cat/head/date/pwd or probing parent folders; always use list_files, read_file, and grep instead. Do NOT run a script to check, re-read, or count the characters of a text file: write_file and read_file report its length. When invoking governed `pelago bot ...` commands, run ONE single standalone command per call (never chain with `&&`, `;`, or `|`, and avoid double quotes inside single quotes—save rich/structured outputs into shared deliverable files instead).',
+      'Run a shell command inside the workspace directory with a bounded timeout. In default Ask mode, arbitrary shell commands pause the whole turn waiting for manual owner approval—do NOT use run_shell for ls/dir/find/tree/cat/head/date/pwd or probing parent folders; always use list_files, read_file, and grep instead. Do NOT run a script to check, re-read, or count pages, words, characters, or Excel formulas: read_file and Office write tools already report them. When invoking governed `pelago bot ...` commands, run ONE single standalone command per call (never chain with `&&`, `;`, or `|`, and avoid double quotes inside single quotes—save rich/structured outputs into shared deliverable files instead).',
     inputSchema: {
       type: 'object',
       properties: {
@@ -299,6 +265,7 @@ export const PELAGO_DIRECT_TOOLS: readonly ModelFabricIrTool[] = [
     }
   },
   PELAGO_DIRECT_REFERENCE_TOOL,
+  PELAGO_DIRECT_UNDO_FILE_TOOL,
   ...PELAGO_DIRECT_PRESENTATION_TOOLS,
   ...PELAGO_DIRECT_OFFICE_TOOLS,
   PELAGO_DIRECT_PTC_TOOL

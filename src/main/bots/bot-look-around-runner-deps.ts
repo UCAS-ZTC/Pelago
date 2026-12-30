@@ -28,6 +28,8 @@ export type BotLookAroundRunnerDeps = {
   closeSupersededLooks: (sessionIds: readonly string[]) => Promise<void>
   /** Turns the bot's Look around off, after too many failed looks in a row. */
   turnOff: (bot: Bot) => Promise<void>
+  /** True when the host stopped this look because the agent tried non-read work. */
+  readOnlyViolationOf?: (sessionId: string) => boolean
   power: BackgroundRunPower
   now: () => number
   unsettled?: UnsettledBotSessions

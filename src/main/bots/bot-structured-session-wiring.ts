@@ -1,4 +1,5 @@
 // A host's structured-session wiring for bots: preambles, own tools, the turn context, and look-around turns.
+import { toolServersOpened } from './pelago-company-tools/pelago-company-tool-watch'
 import type { Bot } from '../../shared/bot-types'
 import { createBotModelFabricSessionWiring } from './bot-model-fabric-wiring'
 import { BoundedMap } from '../../shared/collections/bounded-map'
@@ -12,13 +13,19 @@ import {
   sessionMcpLaunchTools,
   type SessionLaunchedTools
 } from '../mcp-servers/session-mcp-launch'
+import { setToolCallerDirectory } from '../mcp-servers/tool-caller-scope'
 import { sessionHostMcpDelivered } from '../mcp-servers/session-host-mcp-delivery'
 import { createBotTurnContext } from './bot-turn-context'
-import { withZtcSharedTurnContext } from './ztc-shared/ztc-shared-turn-sync'
-import { syncZtcSharedSkillsForBot } from './ztc-shared/ztc-shared-defaults-and-skills'
+import { withZtcSharedTurnContext } from './ztc-shared/ztc-shared-turn-context'
+import {
+  readZtcSharedDefaults,
+  syncZtcSharedSkillsForBot
+} from './ztc-shared/ztc-shared-defaults-and-skills'
+import { resolveEffectiveWebAccessPolicy } from '../../shared/ztc-bots/pelago-web-access-policy'
 import { ztcBotSharedSkillsEnabled } from '../../shared/ztc-bots/ztc-shared-bot-contract'
 import { resolveBotFirstRunRules } from './bot-preamble'
 import { linkBotOwnSkills } from './bot-own-skills'
+import { dismissForgottenSuggestions } from './bot-suggestion-forget'
 import {
   resolveWiredBotSessionInstructions,
   type BotStructuredSessionWiringDeps,
@@ -39,6 +46,7 @@ import type { AgentSessionRecord } from '../../shared/agent-session/lifecycle/ag
 import { isNativeLocalLocation } from '../../shared/execution-host/execution-host'
 import { mintPelagoDirectBotIdentityTools } from '../pelago-direct/pelago-direct-bot-token'
 import { createStoreRegisteredWorkspacesLister } from './pelago-registered-workspaces'
+import { isQuietAutomationRunSession } from './bot-quiet-automation-runs'
 
 /** The agents that reload a watched skills folder mid-chat (checked on Claude 2.1.319, Codex 0.163). */
 const LIVE_SKILLS_PROVIDERS = new Set(['claude', 'codex'])
@@ -51,6 +59,10 @@ export function botStructuredSessionWiring(
 ): BotStructuredSessionWiringResult {
   const lookup = createBotLookupIndex(() => deps.store().getBots?.() ?? [])
   const botById = (botId: string): Bot | undefined => lookup.byId(botId)
+  setToolCallerDirectory({
+    botById,
+    ...(deps.listDepartments ? { listDepartments: deps.listDepartments } : {})
+  })
   /** Only a new bot's Chat runs first run; its automations and threads run in the same home without. */
   const inFirstRun = (botId: string, sessionId: string): boolean =>
     botById(botId)?.firstRun === true && botById(botId)?.chatSessionId === sessionId
@@ -69,7 +81,9 @@ export function botStructuredSessionWiring(
       localBotHomeFilesystem,
       {
         rules: (botId, sessionId, soul) =>
-          inFirstRun(botId, sessionId) ? resolveBotFirstRunRules(botById(botId), soul) : null,
+          inFirstRun(botId, sessionId)
+            ? resolveBotFirstRunRules(botById(botId), soul, readUiLanguage())
+            : null,
         ownerTurnEnded: (botId, sessionId) => {
           if (inFirstRun(botId, sessionId)) {
             void deps.bots.endFirstRun(botId).catch(() => {})
@@ -131,6 +145,8 @@ export function botStructuredSessionWiring(
     return null
   }
   const sessionBotIds = new Map<string, string>()
+  /** Whose chat each launched session is, for every engine; `sessionBotIds` leaves out Pelago Direct. */
+  const chatBotIds = new BoundedMap<string, string>({ maxEntries: 2_000 })
   const liveDisabledHostMcpIds = (sessionId: string): readonly string[] | undefined => {
     const botId = sessionBotIds.get(sessionId)
     return botId ? (botById(botId)?.disabledHostMcpIds ?? []) : undefined
@@ -156,16 +172,10 @@ export function botStructuredSessionWiring(
         allBots: deps.store().getBots?.() ?? [],
         turnContext: {
           ...turnContext,
-          launched: (sessionId, botId, folder, files, delivered, rules) =>
-            turnContext.launched(
-              sessionId,
-              botId,
-              folder,
-              files,
-              delivered,
-              rules,
-              record.provider
-            )
+          launched: (sessionId, botId, ...rest) => {
+            chatBotIds.set(sessionId, botId)
+            turnContext.launched(sessionId, botId, ...rest, record.provider)
+          }
         },
         listDepartments: deps.listDepartments,
         listRegisteredWorkspaces,
@@ -205,8 +215,20 @@ export function botStructuredSessionWiring(
     ...(deps.readSessionActsForOwner
       ? { readSessionActsForOwner: deps.readSessionActsForOwner }
       : {}),
+    resolveSessionWebAccessPolicy: async (record) => {
+      const bot = homeBotOfRecord(record)
+      if (!bot) {
+        return null
+      }
+      return readZtcSharedDefaults()
+        .then((defaults) => resolveEffectiveWebAccessPolicy(defaults, bot))
+        .catch(() => ({ enabled: false, allowedDomains: [], blockedDomains: [] }))
+    },
     readUiLanguage,
     listRegisteredWorkspaces,
+    ...(deps.resolveSessionExtraReadPlaces
+      ? { resolveSessionExtraReadPlaces: deps.resolveSessionExtraReadPlaces }
+      : {}),
     // Every session: a bot's own tools in its home, and the host's MCP servers where they're on.
     resolveSessionToolServers: async (record, launchDirectory, relays, spawnToken) => {
       const bot = homeBotOfRecord(record)
@@ -225,6 +247,7 @@ export function botStructuredSessionWiring(
       void (launched
         ? launchedTools.set(record.sessionId, launched)
         : launchedTools.delete(record.sessionId))
+      toolServersOpened(Object.keys(launched?.host?.digests ?? {}))
       return tools
     },
     launchTools: {
@@ -270,6 +293,10 @@ export function botStructuredSessionWiring(
       handedOver: (sessionId, message) => {
         deps.work.handedOver(sessionId, message)
         turnContext.handedOver?.(sessionId, message)
+        const botId = chatBotIds.get(sessionId)
+        if (botId) {
+          dismissForgottenSuggestions(deps.lookAround, botId, message, Date.now())
+        }
       },
       turnEnded: (sessionId, turnId, readItems, writeNote, ended) => {
         deps.work.turnEnded(sessionId)
@@ -285,7 +312,8 @@ export function botStructuredSessionWiring(
           ? 'reply-only'
           : null,
     quietTurnEnd: (sessionId, outcome, usageLimited) =>
-      deps.lookAround.lookTurnIsQuiet(sessionId, outcome, usageLimited === true),
+      deps.lookAround.lookTurnIsQuiet(sessionId, outcome, usageLimited === true) ||
+      isQuietAutomationRunSession(sessionId),
     isBotHome: (workspaceId) => lookup.byHome(workspaceId) !== null
   }
 }

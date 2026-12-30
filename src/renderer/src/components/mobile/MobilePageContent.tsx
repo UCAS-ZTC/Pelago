@@ -177,15 +177,15 @@ export function MobilePageContent({
             <>
               <li data-pelago-mobile-status-chip="">
                 <Radio className="size-3.5 shrink-0" aria-hidden="true" />
-                {t('pelago.mobile.badgeZeroPublicIp', 'Zero public IP · Outbound long connection')}
+                {t('pelago.mobile.badgeZeroPublicIp', 'No public IP needed · works over normal internet')}
               </li>
               <li data-pelago-mobile-status-chip="">
                 <KeyRound className="size-3.5 shrink-0" aria-hidden="true" />
-                {t('pelago.mobile.badgeLocalAllowlist', 'Local 6-digit pairing & chat allowlist')}
+                {t('pelago.mobile.badgeLocalAllowlist', '6-digit pairing code · only paired chats can give orders')}
               </li>
               <li data-pelago-mobile-status-chip="">
                 <MessageSquare className="size-3.5 shrink-0" aria-hidden="true" />
-                {t('pelago.mobile.chipImBridge', 'Feishu / Telegram IM Bridge')}
+                {t('pelago.mobile.chipImBridge', 'Use Feishu or Telegram')}
               </li>
             </>
           )}

@@ -1,8 +1,11 @@
 // Runtime supervisor dependencies & live turn cancellation for PelagoOrgHost.
+import { AGENT_SESSION_TURN_NOTICE_PRESENTATION } from '../../../shared/agent-session/journal/agent-session-turn-notice'
 import { structuredAgentSessionPayloadFingerprint } from '../../../shared/agent-session/lifecycle/operations/structured-agent-session-mutation'
 import type { PelagoDepartmentRecord } from '../../../shared/ztc-bots/pelago-department-schema'
 import { getStructuredAgentSessionHost } from '../../native-chat/agent-session-wire/host/structured-agent-session-registry'
+import { writeStructuredAgentSessionOrcaNote } from '../../native-chat/agent-session-wire/structured-agent-session-orca-note'
 import { isOrcaSessionId } from '../../../shared/agent-session/identity/orca-session-address'
+import { ORCA_SESSION_ADDRESS_PREFIX } from '../../../shared/agent-session/identity/orca-session-address-prefix'
 import { canonicalOrcaSessionId } from '../../runtime/orchestration/addressing/session-lineage/canonical-orca-session-id'
 import { mintAgentSessionOperationId } from '../../runtime/orchestration/mailbox/structured-pointer/structured-pointer-operation-id'
 import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
@@ -20,15 +23,21 @@ import {
 } from './pelago-exec-approval-registry'
 import { syncOwnerDelegationBriefingCard } from './pelago-delegation-briefing-card'
 import {
-  resolvePelagoDelegationEscalation,
+  resolvePelagoDelegationRetry,
   resolvePelagoDelegationRoute,
   startRoutedSubordinateSession
 } from './pelago-delegation-routing'
 import type { PelagoSupervisorDeps } from './pelago-delegation-supervisor'
 import { enrichPelagoEventActor, nameDelegationEventTask } from './pelago-event-hooks'
+import { withdrawQueuedBatchInterimWakesForBot } from './pelago-delegation-batch-interim-prompt'
+import { resolveRuntimeIssuerSharedFileReadScope } from './pelago-delegation-shared-files-scope'
 import { withdrawQueuedDelegationWakesForBot } from './pelago-delegation-wake-guard'
+import { sweepExpiredPeerHandoffSharedFiles } from './pelago-peer-handoff-shared-files'
 import { sendWorkMessageToBot } from './pelago-work-message'
 import type { PelagoOrgRemote } from './pelago-org-ops'
+
+/** A colleague who has not answered after this long no longer keeps a hand-over open; it then counts as stuck. */
+const COLLEAGUE_ANSWER_HOURS = 12
 
 function expandSessionLineageIds(sessionId: string): string[] {
   if (!sessionId.trim()) {
@@ -117,7 +126,49 @@ export function buildPelagoSupervisorDeps(input: {
   runtime: () => OrcaRuntimeService
   notify: () => void
   readUiLanguage?: () => string | undefined
+  armWatchdog?: () => void
 }): PelagoSupervisorDeps {
+  const hasActiveWorkersForSession = (sessionId: string): boolean => {
+    try {
+      const sessionIds = expandSessionLineageIds(sessionId)
+      if (
+        hasPendingExecutionApprovalForSession(sessionIds.length > 0 ? sessionIds : sessionId) ||
+        hasPendingExecutionApprovalForDelegation(sessionId)
+      ) {
+        return true
+      }
+      if (input.runtime().pelagoPipelines.hasActivePipelinesForSession(sessionId)) {
+        return true
+      }
+      const db = input.runtime().getExistingOrchestrationDb?.()
+      if (!db) {
+        return false
+      }
+      return (
+        sessionIds.length > 0 &&
+        db.listDispatchesCreatedByAny({ orcaSessionIds: sessionIds, paneKeys: [] }, 0).length > 0
+      )
+    } catch {
+      return false
+    }
+  }
+  // Open colleague mail delays turn-end auto-capture without disabling the delegation's own stall timeout.
+  const hasOpenPeerRequestsForSession = (sessionId: string): boolean => {
+    try {
+      const sessionIds = expandSessionLineageIds(sessionId)
+      const db = input.runtime().getExistingOrchestrationDb?.()
+      return Boolean(
+        db &&
+          sessionIds.length > 0 &&
+          db.hasOpenBotRequestFrom(
+            sessionIds.map((id) => `${ORCA_SESSION_ADDRESS_PREFIX}${id}`),
+            COLLEAGUE_ANSWER_HOURS
+          )
+      )
+    } catch {
+      return false
+    }
+  }
   return {
     store: input.store,
     listBots: () => input.runtime().bots.list(),
@@ -133,37 +184,59 @@ export function buildPelagoSupervisorDeps(input: {
       startRoutedSubordinateSession(input.runtime(), bot, prompt, route),
     resolveDelegationRoute: (target, req) =>
       resolvePelagoDelegationRoute(input.runtime(), target, req),
-    resolveDelegationEscalation: (target, record, errorText, trigger) =>
-      resolvePelagoDelegationEscalation(input.runtime(), target, record, errorText, trigger),
+    resolveDelegationRetry: (target, record, errorText) =>
+      resolvePelagoDelegationRetry(input.runtime(), target, record, errorText),
     withdrawQueuedDelegationWakes: (bot, sessionId, delegationId, options) =>
       withdrawQueuedDelegationWakesForBot(bot, sessionId, delegationId, options).then(() => undefined),
+    withdrawQueuedBatchInterimWakes: (bot, sessionId, batchId) =>
+      withdrawQueuedBatchInterimWakesForBot(bot, sessionId, batchId).then(() => undefined),
+    resolveIssuerReadScope: (issuerBot, issuerSessionId, readonlyAllowedFiles) =>
+      resolveRuntimeIssuerSharedFileReadScope(
+        input.runtime(),
+        issuerBot,
+        issuerSessionId,
+        readonlyAllowedFiles
+      ),
     sendToBotSession: async (bot, sessionId, prompt, routing) =>
       (await sendWorkMessageToBot(input.runtime(), bot, sessionId, prompt, routing)).sessionId,
     cancelSessionTurn: (sessionId: string, delegationId?: string) =>
       cancelPelagoDelegationSessionTurn(input.runtime(), sessionId, delegationId),
-    hasActiveWorkersForSession: (sessionId: string) => {
-      try {
-        const sessionIds = expandSessionLineageIds(sessionId)
-        if (
-          hasPendingExecutionApprovalForSession(sessionIds.length > 0 ? sessionIds : sessionId) ||
-          hasPendingExecutionApprovalForDelegation(sessionId)
-        ) {
-          return true
-        }
-        if (input.runtime().pelagoPipelines.hasActivePipelinesForSession(sessionId)) {
-          return true
-        }
-        const db = input.runtime().getExistingOrchestrationDb?.()
-        if (!db) {
-          return false
-        }
-        return (
-          sessionIds.length > 0 &&
-          db.listDispatchesCreatedByAny({ orcaSessionIds: sessionIds, paneKeys: [] }, 0).length > 0
-        )
-      } catch {
+    hasActiveWorkersForSession,
+    hasOpenPeerRequestsForSession,
+    armWatchdog: input.armWatchdog,
+    isSuperiorBusyWithDelegation: async (superiorBot, sessionId) => {
+      const targetSid = sessionId ?? superiorBot.chatSessionId ?? null
+      if (!targetSid) {
         return false
       }
+      const host = getStructuredAgentSessionHost()
+      const work = await host?.currentWork(targetSid).catch(() => null)
+      if (work?.working()) {
+        return true
+      }
+      return hasActiveWorkersForSession(targetSid)
+    },
+    notifyOwnerChat: async ({ sessionId, delegation, text }) => {
+      if (!sessionId) {
+        return
+      }
+      const host = getStructuredAgentSessionHost()
+      if (!host || !host.hasSession(sessionId)) {
+        return
+      }
+      await writeStructuredAgentSessionOrcaNote(
+        host,
+        sessionId,
+        `delegation-review-owner:${delegation.delegationId}:r${delegation.revisionCount}`,
+        {
+          kind: 'status',
+          tone: 'notice',
+          presentation: AGENT_SESSION_TURN_NOTICE_PRESENTATION,
+          text
+        }
+      ).catch((error: unknown) =>
+        console.warn('[pelago-org] could not write overdue review notice to owner chat', error)
+      )
     },
     emitEvent: async (ev) =>
       input
@@ -172,6 +245,12 @@ export function buildPelagoSupervisorDeps(input: {
           enrichPelagoEventActor(input.runtime(), await nameDelegationEventTask(input.store(), ev))
         ),
     notifyChanged: input.notify,
+    sweepExpiredPeerHandoffSharedFiles: (now) =>
+      sweepExpiredPeerHandoffSharedFiles(
+        input.runtime().getExistingOrchestrationDb?.(),
+        undefined,
+        now
+      ),
     collectVaultSecrets: () => collectActiveModelFabricVaultSecrets().catch(() => []),
     collectCodeDelivery: (sessionId, vaultSecrets, options) =>
       collectCodeDeliveryForSession(input.runtime(), sessionId, vaultSecrets, options).catch(

@@ -26,7 +26,8 @@ vi.mock('sonner', () => ({
   }
 }))
 vi.mock('@/i18n/use-translate', () => ({
-  useTranslate: () => (_key: string, fallback: string) => fallback
+  useTranslate: () => (_key: string, fallback: string) => fallback,
+  useIntlLocale: () => 'en-US'
 }))
 vi.mock('@/components/dashboard/snapshot/useLiveDashboardSnapshot', () => ({
   useLiveDashboardSnapshot: () => ({ cards: mocks.dashboardCards })

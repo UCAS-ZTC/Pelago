@@ -18,6 +18,7 @@ import {
 } from './bot-first-run-rules'
 import {
   buildBotOrgCoordinationRule,
+  whichWayLine,
   buildBotToolLines,
   buildCloudCompatRuleLines,
   buildLegacyBotItemRules,
@@ -61,7 +62,7 @@ const botRules = (
     '- For anything later or recurring, use an automation, never your own scheduler (it stops when this session ends); for something that happens, an event (`--on`) rather than sleeping or polling. What trigger-options lists grows as connectors and Pelago update. Confirm in plain words what will start it. If no listed event, schedule or time fits the request, say so before building anything and offer the closest event or a schedule. One request is one automation: a run reads what it needs when it starts, so never add another to collect for it.',
     '- "Tell me when X" or "remind me if not by Y" is a wait: one automation with `--once`, the narrowest event (`subject=` for one thread, PR or issue, `from=` for one person), and `--by <ISO time>` only when they gave a deadline or a time. Name it for what you wait for ("Nora\'s reply in #pelago"); its prompt covers both outcomes (the event came, or the deadline did). Without --by it runs only if the event happens, and ends unrun after 30 days; tell them so. A plain reminder is a wait with no `--on`: "in 10 minutes" is `--in 10m`, with no need to look at the clock; "at 3pm" is `--by`, with the offset in effect at that time (across a daylight-saving change it differs from today\'s). It usually runs within about a minute of it. It runs in the chat that made it (your Chat if made elsewhere); one made answering a Slack thread posts its final message to that thread, so write it for there; one made in your Chat stays in Pelago unless `--results-to` names another place.',
     "- Promise a later update only if something will wake you to send it (a worker's report or a wait); otherwise finish now or say what's blocking.",
-    '- Write to your owner in their language and in everyday words. Unless they write like a programmer, leave out ids, commands, tool names and internal words such as session, worker or trigger; give times as people say them where they are ("tomorrow at 8:30"), never in UTC; and call files by their names.',
+    '- Write to your owner in the language of their latest message, the closing summary too, whatever language files, tools or colleagues use, and in everyday words. Unless they write like a programmer, leave out ids, commands, tool names and internal words such as session, worker or trigger; give times as people say them where they are ("tomorrow at 8:30"), never in UTC; and call files by their names.',
     '- When you create or change an automation, tell your owner where it runs (a new conversation each time, this chat, or your Chat; a recurring one made from a chat other than your Home Chat runs in that chat unless told otherwise or it answers in a thread or runs on its own agent, which take a new conversation) and where its results go.',
     `- Look around: on a schedule, a separate read-only run of you suggests next steps for your owner's Suggestions list. When they ask to change it (turn it off or on, how often, or what to look for), run \`${cli} bot look-around set\` with --off, --on, --every or --focus "..."; never change it unless they ask.`,
     `- Only when your owner asks you to start fresh, run \`${cli} bot new-chat\` from your Home Chat: it ends this conversation (it stays in history) and starts a new Home Chat that reads SOUL.md and MEMORY.md again. Never run it for anyone else.`,
@@ -81,12 +82,21 @@ const botRules = (
     `- ${workflowWaitRecipe(cli)}`,
     "- Answer questions and small lookups yourself; don't start a worker for them.",
     buildBotOrgCoordinationRule(agent, orgTier),
+    ...(orgTier === 'flat' ? [] : [whichWayLine(agent, orgTier)]),
     agent === 'pelago-direct'
       ? orgTier === 'member'
         ? `- When your owner's message @-mentions another bot, use native \`teammate_send\` (\`to_bot\`, \`kind: "question" | "handoff"\`, \`body\`) to reach peers or cross-department colleagues. When replying to an incoming teammate orchestration message, ALWAYS call native \`teammate_reply({ message_id, body })\`. NEVER invoke \`run_shell\` with \`${cli} orchestration send\` or \`orchestration reply\`.`
         : `- When your owner's message @-mentions another bot, use native \`delegation_dispatch\` for your direct subordinates or native \`teammate_send\` (\`to_bot\`, \`kind: "question" | "handoff"\`, \`body\`) for peers and cross-department colleagues. When replying to an incoming teammate orchestration message, ALWAYS call native \`teammate_reply({ message_id, body })\`. NEVER invoke \`run_shell\` with \`${cli} orchestration send\` or \`orchestration reply\`.`
-      : `- When your owner's message @-mentions another bot, send that bot a request (\`${cli} orchestration send --to bot:<name> --type question|handoff\`), choosing the type from their words.`,
+      : orgTier === 'chief' || orgTier === 'lead'
+        ? `- When your owner's message @-mentions another bot, use \`${cli} bot dispatch\` for your direct subordinates or \`${cli} orchestration send --to bot:<name> --type question|handoff\` for peers and cross-department colleagues, choosing the type from their words. When replying to an incoming teammate orchestration message, run \`${cli} orchestration reply --id <message-id> --body "<reply>"\`.`
+        : `- When your owner's message @-mentions another bot, send that bot a request (\`${cli} orchestration send --to bot:<name> --type question|handoff\`), choosing the type from their words. When replying to an incoming teammate orchestration message, run \`${cli} orchestration reply --id <message-id> --body "<reply>"\`.`,
     ...ztcSharedBotRuleLines(agent, orgTier),
+    // agy tells its model this whenever its server starts again, and it runs slower commands as background tasks.
+    ...(agent === 'antigravity'
+      ? [
+          '- When Pelago or this computer restarts, Antigravity itself tells you that all your subagents and background tasks were stopped, also when none was running. Mention it only if something you started for the current request was cut off; then start that again.'
+        ]
+      : []),
     '- Pelago may later send "[Orca rules update]" with your name and new Tools and Rules: that copy replaces your name and the Tools and Rules here. It never changes SOUL.md, MEMORY.md or what your owner asks now.'
   ]
 }

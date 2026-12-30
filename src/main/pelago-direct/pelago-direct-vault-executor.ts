@@ -4,14 +4,18 @@ import {
   getHostPelagoCredentialVaultStore,
   type PelagoCredentialVaultStore
 } from '../bots/pelago-vault/pelago-credential-vault-store'
+import { toolServersFor, toolStatesFor } from '../bots/pelago-company-tools/pelago-company-tool-for-employee'
+import { noteServiceAnswer, noteServiceError } from '../bots/pelago-company-tools/pelago-company-tool-use'
 import { scrubDirectToolText } from './pelago-direct-output-sanitizer'
 import type { DirectToolExecutionOutput, DirectToolRunContext } from './pelago-direct-tool-runner'
 import { saveVaultBinaryResponseToDeliverable } from './pelago-direct-vault-download'
 import { classifyReadOnlyGraphqlRequest } from './pelago-direct-vault-graphql'
+import { serverForList } from './pelago-direct-server-executor'
 import { normalizeVaultHttpMethod } from './pelago-direct-vault-governance'
 import { guardedVaultHttpRequest, type GuardedVaultHttpInput } from './pelago-direct-vault-http-client'
 import { collectInternalControlLoopbackPorts, resolveVaultCallerScope } from './pelago-direct-vault-precheck'
 import { scrubVaultProxyText } from './pelago-direct-vault-scrubber'
+import { isServiceMainCall } from './pelago-direct-vault-standing'
 import { parseVaultMultipartArgs, prepareVaultMultipartBody } from './pelago-direct-vault-upload'
 
 export {
@@ -40,11 +44,21 @@ export async function execDirectVaultListCredentials(
   vaultStore: PelagoCredentialVaultStore = getHostPelagoCredentialVaultStore()
 ): Promise<DirectToolExecutionOutput> {
   const scope = await resolveVaultCallerScope(ctx)
-  const items = await vaultStore.listAuthorizedMetadataForScope(scope)
-  if (items.length === 0) {
+  const [authorized, toolServers] = await Promise.all([
+    vaultStore.listAuthorizedMetadataForScope(scope),
+    scope.botId ? toolServersFor(scope.botId).catch(() => []) : []
+  ])
+  // The key of a tool server is nothing to call by itself; the server stands below with its tools.
+  const items = authorized.filter((item) => !item.isToolServerKey)
+  if (items.length === 0 && toolServers.length === 0) {
     return { text: 'No local Credential Archive entries are currently authorized for this employee/department.', isError: false }
   }
-  const payload = items.map((item) => {
+  const states = await toolStatesFor(items.map(({ id, computer }) => ({ kind: computer ? 'computer' : 'web_service', id })))
+  const payload = items.map((item, index) => {
+    const server = serverForList(item)
+    if (server) {
+      return { ...server, ...states[index] }
+    }
     const proxyEnabled = item.proxy?.enabled === true
     const defaultSlot =
       item.proxy?.authScheme === 'oauth2_refresh_token' || item.proxy?.secretSlot === 'secondarySecret'
@@ -57,13 +71,17 @@ export async function execDirectVaultListCredentials(
       proxyEnabled, allowedHosts: item.proxy?.allowedHosts ?? [],
       authScheme: item.proxy?.authScheme ?? null, allowWriteMethods: item.proxy?.allowWriteMethods === true,
       allowReadOnlyGraphql: item.proxy?.allowReadOnlyGraphql === true,
+      ...(item.proxy?.mainCall ? { callMethod: item.proxy.mainCall.method, callAddress: item.proxy.mainCall.address } : {}),
+      ...(item.standingCalls?.length ? { runsWithoutAsking: item.standingCalls.map((call) => `${call.method} ${call.address}`) } : {}),
+      ...(proxyEnabled ? states[index] : {}),
+      ...(item.howToUse ? { howToUse: item.howToUse } : {}),
       oauth2Enabled: item.proxy ? isOAuth2VaultAuthScheme(item.proxy.authScheme) : false
     }
   })
   return {
-    text: scrubDirectToolText(JSON.stringify({ credentials: payload }, null, 2), secrets),
+    text: scrubDirectToolText(JSON.stringify({ credentials: payload, ...(toolServers.length > 0 ? { toolServers } : {}) }, null, 2), secrets),
     isError: false,
-    untrustedSourceLabel: 'Authorized Credential Archive metadata'
+    untrustedSourceLabel: 'Saved services and servers you may use; "howToUse" is what your owner wrote about each'
   }
 }
 
@@ -101,7 +119,9 @@ export async function execDirectVaultHttpRequest(
   const bodyText = typeof args.body === 'string' ? args.body : undefined
   const saveResponseTo = typeof args.save_response_to === 'string' && args.save_response_to.trim() ? args.save_response_to.trim() : undefined
   const entrySecrets = [resolved.secretValue, ...(resolved.secondarySecret ? [resolved.secondarySecret] : []), ...resolved.allEntrySecrets].filter(Boolean)
-  const errMeta = { vaultEntryId: entry.id, vaultEntryLabel: entry.label, httpMethod: method }
+  // Without an answer of the owner it ran because it only reads, or because the mode asks nobody.
+  const basis = ctx.pinnedVaultApproval?.basis ?? (method === 'GET' || method === 'HEAD' ? 'read' : 'mode')
+  const errMeta = { vaultEntryId: entry.id, vaultEntryLabel: entry.label, httpMethod: method, basis }
 
   let hasMultipart = false
   try { hasMultipart = parseVaultMultipartArgs(args).hasMultipart } catch (err) {
@@ -114,7 +134,7 @@ export async function execDirectVaultHttpRequest(
   const gql = classifyReadOnlyGraphqlRequest({ rawUrl, method, bodyText, headers: callerHeaders, hasMultipart })
   const allowedReadOnlyGraphql =
     method === 'POST' && !hasMultipart && proxy.allowReadOnlyGraphql === true && gql.isReadOnlyQuery
-  if (method !== 'GET' && method !== 'HEAD' && !proxy.allowWriteMethods && !allowedReadOnlyGraphql) {
+  if (method !== 'GET' && method !== 'HEAD' && !proxy.allowWriteMethods && !allowedReadOnlyGraphql && !isServiceMainCall(proxy, { method, rawUrl, bodyText, hasMultipart })) {
     await store.recordProxyAudit('proxy_denied', entry.id, entry.label, `bot=${scope.botId ?? 'owner'} method=${method} reason=read_only`).catch(() => undefined)
     return { text: `Credential "${entry.label}" only allows read-only GET/HEAD requests; ${method} is blocked.`, isError: true, vaultAuditMeta: errMeta }
   }
@@ -158,6 +178,7 @@ export async function execDirectVaultHttpRequest(
       timeoutMs: options.transportOptions?.timeoutMs, resolveDns: options.transportOptions?.resolveDns,
       customTransport: options.transportOptions?.customTransport
     })
+    noteServiceAnswer(entry.id, res.status, scope.botId)
     allLiveSecrets = [...entrySecrets, ...res.extraScrubSecrets]
     const scrub = (text: string) => scrubVaultProxyText(text, allLiveSecrets, resolved.loginIdentifier || null, secrets)
     const auditMeta = { ...errMeta, targetHost: res.host, statusCode: res.status }
@@ -171,7 +192,7 @@ export async function execDirectVaultHttpRequest(
         injectedSecrets: allLiveSecrets, basicLogin: resolved.loginIdentifier || null, baseSecrets: secrets
       })
       const encodedName = encodeURIComponent(saved.fileName)
-      await store.recordProxyAudit('proxy_used', entry.id, entry.label, `bot=${scope.botId ?? 'owner'} method=${method} host=${res.host} status=${res.status} download=${encodedName}`).catch(() => undefined)
+      await store.recordProxyAudit('proxy_used', entry.id, entry.label, `bot=${scope.botId ?? 'owner'} method=${method} host=${res.host} status=${res.status} basis=${basis} download=${encodedName}`).catch(() => undefined)
       const lines = [
         `Vault Proxy (${entry.label}) ${method} ${res.finalUrl}`,
         `Status: HTTP ${res.status} | Content-Type: ${saved.contentType}${redirSuffix}`,
@@ -182,7 +203,7 @@ export async function execDirectVaultHttpRequest(
       return { text: scrub(lines.join('\n')), isError: false, untrustedSourceLabel: `Authenticated API file download from ${res.host}`, vaultAuditMeta: auditMeta }
     }
 
-    await store.recordProxyAudit('proxy_used', entry.id, entry.label, `bot=${scope.botId ?? 'owner'} method=${method} host=${res.host} status=${res.status}`).catch(() => undefined)
+    await store.recordProxyAudit('proxy_used', entry.id, entry.label, `bot=${scope.botId ?? 'owner'} method=${method} host=${res.host} status=${res.status} basis=${basis}`).catch(() => undefined)
     const bodyOut = res.bodyText.length > maxChars ? `${res.bodyText.slice(0, maxChars).trimEnd()}\n\n[truncated]` : res.bodyText
     const uploadNote = multipart && multipart.uploadedFiles.length > 0
       ? `Uploaded: ${multipart.uploadedFiles.map((f) => `${f.fileName} (${f.byteLength} B)`).join(', ')}`
@@ -196,7 +217,8 @@ export async function execDirectVaultHttpRequest(
     return { text: scrub(lines.join('\n')), isError: res.status >= 400, untrustedSourceLabel: `Authenticated API response from ${res.host}`, vaultAuditMeta: auditMeta }
   } catch (err) {
     const safeErr = scrubVaultProxyText(err instanceof Error ? err.message : String(err), allLiveSecrets, resolved.loginIdentifier || null, secrets)
-    await store.recordProxyAudit('proxy_denied', entry.id, entry.label, `bot=${scope.botId ?? 'owner'} method=${method} reason=blocked_or_failed`).catch(() => undefined)
+    if (!ctx.signal?.aborted) { noteServiceError(entry.id, err, safeErr, scope.botId) }
+    await store.recordProxyAudit('proxy_denied', entry.id, entry.label, `bot=${scope.botId ?? 'owner'} method=${method} reason=blocked_or_failed basis=${basis}`).catch(() => undefined)
     return { text: `vault_http_request failed: ${safeErr.slice(0, 400)}`, isError: true, vaultAuditMeta: errMeta }
   }
 }

@@ -701,9 +701,13 @@ describe('R2-01 & R2-08 Unified control-plane RPC gates (5 caller profiles x 2 h
   it('static architecture gate: prevents unallowlisted localDesktopOwnerOnly or duplicate assertHostDesktopOwner across pelago/ztc/git RPC methods', () => {
     const methodsDir = __dirname
     const allowLocalOnly = new Set([
+      // Passwords out of a pasted text go into the vault: the same rule as the vault's own methods.
+      'pelago-company-tool-methods.ts',
       'pelago-controlled-browser-methods.ts',
       'pelago-credential-vault-methods.ts',
-      'pelago-department-aux-methods.ts'
+      'pelago-department-aux-methods.ts',
+      // What the owner allows for good covers vault entries and servers: the same rule as the vault's own methods.
+      'pelago-standing-permission-methods.ts'
     ])
     const entries = readdirSync(methodsDir).filter(
       (name) =>

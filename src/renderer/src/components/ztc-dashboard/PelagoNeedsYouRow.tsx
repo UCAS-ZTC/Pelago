@@ -4,41 +4,60 @@ import {
   Bot as BotIcon,
   Check,
   CheckCircle2,
-  Clock,
   Code2,
   ExternalLink,
   GitBranch,
   KeyRound,
   ShieldAlert,
+  Workflow,
   X
 } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { useTranslate } from '@/i18n/use-translate'
 import { cn } from '@/lib/class-names'
-import { parseDelegationUiDeliverables } from '@/components/pelago-org/PelagoDelegationDeliverablesStrip'
-import { approvalMatterEffect } from '@/components/pelago-org/pelago-approval-copy'
+import { PelagoDelegationReworkButton } from '@/components/pelago-org/PelagoDelegationReworkButton'
+import { PelagoDeliverableFileChip } from '@/components/pelago-org/PelagoDeliverableFileChip'
+import {
+  deliverableFilesOf,
+  parseDelegationUiDeliverables
+} from '@/components/pelago-org/pelago-delegation-deliverables-parser'
+import {
+  PelagoStandingOfferConfirmBox,
+  usePelagoStandingOfferConfirm
+} from '@/components/pelago-org/PelagoStandingOfferConfirm'
+import { approvalMatterEffect, approvalStandingChoice } from '@/components/pelago-org/pelago-approval-copy'
 import { isGovernanceProposalIrreversible } from '@/components/pelago-org/pelago-governance-format'
+import { workflowGateAsk } from '@/components/pelago-org/pelago-workflow-gate-ask'
+import { companyToolAsk } from '@/components/pelago-org/pelago-company-tool-ask'
 import type { PelagoApprovalScope } from '@/components/pelago-org/pelago-org-client'
 import {
   extractStagedWritePreview,
   PelagoStagedWriteDiffPreview
 } from '@/components/pelago-org/PelagoStagedWriteDiffPreview'
 import type { PelagoCodeDeliverySummary } from '../../../../shared/ztc-bots/pelago-code-delivery-contract'
+import type { PelagoDelegationRecord } from '../../../../shared/ztc-bots/pelago-delegation-contract'
 import { memoryNotesOfProposal } from '../../../../shared/ztc-bots/pelago-memory-notes'
+import { PelagoNeedsYouApprovalButtons } from './PelagoNeedsYouApprovalButtons'
+import { PelagoNeedsYouTriageButtons } from './PelagoNeedsYouTriageButtons'
 import type { PelagoNeedsYouItem } from './use-pelago-needs-you-inbox'
+
+/** More files than this are listed in the details. */
+const MAX_ROW_FILES = 2
 
 export function PelagoNeedsYouRow({
   item,
   selected,
   busy,
   canOpenEngineeringReview = false,
+  canOpenLocalFile = false,
   canApproveMatter,
   onFocusRow,
   onActivate,
   onDecideProposal,
   onResolveExternalCliAsk,
   onAcceptDelegation,
+  onSendBackDelegation,
   onReviewCodeDelivery,
   onSnoozeItem,
   onSettleItem
@@ -47,6 +66,7 @@ export function PelagoNeedsYouRow({
   selected: boolean
   busy: boolean
   canOpenEngineeringReview?: boolean
+  canOpenLocalFile?: boolean
   /** The host accepts an answer for the whole matter from its own desktop only. */
   canApproveMatter: boolean
   onFocusRow: () => void
@@ -62,7 +82,9 @@ export function PelagoNeedsYouRow({
     decision: 'allow' | 'deny',
     expectedScreenAskId: string
   ) => void
-  onAcceptDelegation: (delegationId: string) => void
+  onAcceptDelegation: (delegation: PelagoDelegationRecord) => void
+  /** True once the feedback was taken. */
+  onSendBackDelegation: (delegation: PelagoDelegationRecord, feedback: string) => Promise<boolean>
   onReviewCodeDelivery?: (codeDelivery: PelagoCodeDeliverySummary, assigneeBotId: string) => void
   onSnoozeItem?: (item: PelagoNeedsYouItem) => void
   onSettleItem?: (item: PelagoNeedsYouItem) => void
@@ -83,11 +105,31 @@ export function PelagoNeedsYouRow({
     item.kind === 'approval' && isGovernanceProposalIrreversible(item.proposal)
   const matterEffect =
     canApproveMatter && item.kind === 'approval' ? approvalMatterEffect(item.proposal, t) : null
+  const standingChoice =
+    canApproveMatter && item.kind === 'approval' ? approvalStandingChoice(item.proposal, t) : null
+  const standingConfirm = usePelagoStandingOfferConfirm(
+    item.kind === 'approval' ? item.proposal.proposalId : ''
+  )
+  const gate = item.kind === 'approval' ? workflowGateAsk(item.proposal, t) : null
   // Its notes do not fit in this row; they are approved where all of them can be read.
   const hasUnseenNotes =
     item.kind === 'approval' && memoryNotesOfProposal(item.proposal).length > 1
+  // Where its password goes has to be read first, too.
+  const tool = item.kind === 'approval' ? companyToolAsk(item.proposal, t) : null
   const hasStagedDiffApproval =
     item.kind === 'approval' && extractStagedWritePreview(item.proposal).length > 0
+
+  // A finished task needs the width: its words on top, its files and answers below.
+  const isResult = item.kind === 'delegation' && item.delegation.status === 'submitted'
+  const files = isResult && parsedDeliv ? deliverableFilesOf(parsedDeliv) : []
+  const triageButtons = (
+    <PelagoNeedsYouTriageButtons
+      item={item}
+      busy={busy}
+      onSnoozeItem={onSnoozeItem}
+      onSettleItem={onSettleItem}
+    />
+  )
 
   return (
     <li
@@ -113,6 +155,8 @@ export function PelagoNeedsYouRow({
           )
         ) : item.kind === 'access-request' ? (
           <KeyRound className="size-4 shrink-0 text-status-warning-text" aria-hidden />
+        ) : item.kind === 'workflow-draft' ? (
+          <Workflow className="size-4 shrink-0 text-primary" aria-hidden />
         ) : item.kind === 'bot-item' ? (
           <BotIcon className="size-4 shrink-0 text-primary" aria-hidden />
         ) : (
@@ -143,7 +187,14 @@ export function PelagoNeedsYouRow({
               </Badge>
             </span>
           ) : null}
-          <span className="mt-0.5 block truncate text-2xs text-muted-foreground" title={item.subtitle}>
+          <span
+            className={cn(
+              'mt-0.5 block text-2xs text-muted-foreground',
+              // Why a workflow stopped is what the answer depends on.
+              gate ? 'line-clamp-2' : 'truncate'
+            )}
+            title={item.subtitle}
+          >
             {item.subtitle}
           </span>
           {codeDelivery ? (
@@ -179,68 +230,47 @@ export function PelagoNeedsYouRow({
         </span>
       </button>
 
-      <div className="flex max-w-full shrink-0 flex-wrap items-center gap-1.5">
+      {isResult ? <div className="flex shrink-0 items-center">{triageButtons}</div> : null}
+
+      <div
+        className={cn(
+          'flex max-w-full flex-wrap items-center gap-1.5',
+          isResult ? 'w-full pl-6.5' : 'shrink-0'
+        )}
+      >
+        {files.slice(0, MAX_ROW_FILES).map((filePath) => (
+          <PelagoDeliverableFileChip
+            key={filePath}
+            filePath={filePath}
+            canOpenLocalFile={canOpenLocalFile}
+            variant="row"
+          />
+        ))}
+        {files.length > MAX_ROW_FILES ? (
+          <Button type="button" size="xs" variant="ghost" onClick={onActivate}>
+            {t('pelago.needsYou.moreFiles', '{{count}} more', {
+              count: files.length - MAX_ROW_FILES
+            })}
+          </Button>
+        ) : null}
         {item.kind === 'approval' ? (
-          <>
-            <Button
-              type="button"
-              size="xs"
-              variant={hasUnseenNotes ? 'default' : 'secondary'}
-              disabled={busy}
-              onClick={() => onActivate()}
-            >
-              <span>
-                {hasUnseenNotes
-                  ? t('ztc.org.memoryNotes.choose', 'Read and choose')
-                  : t('pelago.briefing.needsYou.inspect', 'Inspect')}
-              </span>
-            </Button>
-            {hasUnseenNotes ? null : (
-              <Button
-                type="button"
-                size="xs"
-                disabled={busy}
-                title={matterEffect ?? undefined}
-                onClick={() =>
-                  matterEffect
-                    ? onDecideProposal(item.proposal.proposalId, 'approved', item.screenAskId, 'matter')
-                    : onDecideProposal(item.proposal.proposalId, 'approved', item.screenAskId)
-                }
-              >
-                <Check className="size-3" aria-hidden />
-                <span>
-                  {matterEffect
-                    ? t('ztc.org.matter.approve', 'Approve this matter')
-                    : hasStagedDiffApproval
-                      ? t('ztc.org.proposals.approveAndActivate', 'Approve & Activate')
-                      : t('ztc.org.proposals.approve', 'Approve')}
-                </span>
-              </Button>
-            )}
-            {matterEffect ? (
-              <Button
-                type="button"
-                size="xs"
-                variant="secondary"
-                disabled={busy}
-                onClick={() =>
-                  onDecideProposal(item.proposal.proposalId, 'approved', item.screenAskId)
-                }
-              >
-                {t('ztc.org.matter.approveOnce', 'Just this once')}
-              </Button>
-            ) : null}
-            <Button
-              type="button"
-              size="xs"
-              variant="outline"
-              disabled={busy}
-              onClick={() => onDecideProposal(item.proposal.proposalId, 'rejected', item.screenAskId)}
-            >
-              <X className="size-3" aria-hidden />
-              <span>{t('ztc.org.proposals.reject', 'Reject')}</span>
-            </Button>
-          </>
+          <PelagoNeedsYouApprovalButtons
+            proposalId={item.proposal.proposalId}
+            screenAskId={item.screenAskId}
+            busy={busy}
+            hasUnseenNotes={hasUnseenNotes}
+            hasStagedDiffApproval={hasStagedDiffApproval}
+            tool={tool}
+            gate={gate}
+            matterEffect={matterEffect}
+            standingChoice={standingChoice}
+            standingOpen={standingConfirm.open}
+            standingConfirmId={standingConfirm.confirmId}
+            standingTriggerRef={standingConfirm.triggerRef}
+            onToggleStanding={standingConfirm.toggle}
+            onActivate={onActivate}
+            onDecideProposal={onDecideProposal}
+          />
         ) : item.kind === 'external-cli-ask' && onResolveExternalCliAsk ? (
           <>
             <Button
@@ -293,12 +323,17 @@ export function PelagoNeedsYouRow({
               type="button"
               size="xs"
               disabled={busy}
-              onClick={() => onAcceptDelegation(item.delegation.delegationId)}
+              onClick={() => onAcceptDelegation(item.delegation)}
             >
               <Check className="size-3" aria-hidden />
               <span>{t('ztc.org.delegation.accept', 'Accept')}</span>
             </Button>
-            <Button type="button" size="xs" variant="outline" disabled={busy} onClick={onActivate}>
+            <PelagoDelegationReworkButton
+              item={item.delegation}
+              busy={busy}
+              onSend={(feedback) => onSendBackDelegation(item.delegation, feedback)}
+            />
+            <Button type="button" size="xs" variant="outline" onClick={onActivate}>
               <span>{t('ztc.home.inbox.inspect', 'Inspect')}</span>
             </Button>
           </>
@@ -306,7 +341,9 @@ export function PelagoNeedsYouRow({
           <Button type="button" size="xs" variant="outline" onClick={onActivate}>
             <ExternalLink className="size-3" aria-hidden />
             <span>
-              {item.kind === 'agent-session'
+              {item.kind === 'workflow-draft'
+                ? t('pelago.workflows.home.read', 'Read the plan')
+                : item.kind === 'agent-session'
                 ? t('ztc.home.inbox.openSession', 'Jump to Session')
                 : item.kind === 'bot-item'
                   ? t('ztc.home.inbox.openBot', 'Open Bot')
@@ -316,39 +353,26 @@ export function PelagoNeedsYouRow({
             </span>
           </Button>
         )}
-        {item.tier === 'items' && onSnoozeItem ? (
-          <Button
-            type="button"
-            size="xs"
-            variant="ghost"
-            disabled={busy}
-            data-pelago-triage-snooze={item.id}
-            aria-label={t('pelago.triage.snoozeAria', 'Snooze {{title}} for 2 hours', {
-              title: item.title
-            })}
-            title={t('pelago.triage.snoozeShort', 'Snooze 2h')}
-            onClick={() => onSnoozeItem(item)}
-          >
-            <Clock className="size-3" aria-hidden />
-          </Button>
-        ) : null}
-        {item.tier === 'items' && onSettleItem ? (
-          <Button
-            type="button"
-            size="xs"
-            variant="ghost"
-            disabled={busy}
-            data-pelago-triage-settle={item.id}
-            aria-label={t('pelago.triage.settleOneAria', 'Mark {{title}} as read', {
-              title: item.title
-            })}
-            title={t('pelago.triage.settleShort', 'Mark read')}
-            onClick={() => onSettleItem(item)}
-          >
-            <Check className="size-3" aria-hidden />
-          </Button>
-        ) : null}
+        {isResult ? null : triageButtons}
       </div>
+      {item.kind === 'approval' && standingChoice && standingConfirm.open ? (
+        <div className="w-full pt-1">
+          <PelagoStandingOfferConfirmBox
+            id={standingConfirm.confirmId}
+            message={standingChoice.confirmMessage}
+            busy={busy}
+            onConfirm={() =>
+              onDecideProposal(
+                item.proposal.proposalId,
+                'approved',
+                item.screenAskId,
+                standingChoice.scope
+              )
+            }
+            onCancel={standingConfirm.cancel}
+          />
+        </div>
+      ) : null}
       {hasStagedDiffApproval && item.kind === 'approval' ? (
         <div className="w-full pt-1">
           <PelagoStagedWriteDiffPreview proposal={item.proposal} compact />

@@ -17,8 +17,9 @@ import {
 } from '../../../runtime/workspace-layout/commands/tab-group-layout-owner-commands'
 import { moveTabToGroup } from '../../tab-bar/pane-actions/tab-move-to-pane-column'
 import { displayedTabOrder } from '../../bots/bot-home-tab-order'
+import { getFoldedFinishedTaskTabIds } from '../../tab-bar/model/folded-finished-task-tabs-registry'
 import {
-  reorderWithinDisplayedOrder,
+  reorderWithinVisibleDisplayedOrder,
   storedIndexForDisplayedDrop
 } from './tab-drop-displayed-order'
 
@@ -120,8 +121,9 @@ export function commitTabDragDrop({
       return
     }
 
-    // The bar draws a bot's Home first wherever it is stored, so the drop index follows what is drawn.
-    const displayedOrder = displayedTabOrder(
+    // The bar draws a bot's Home first wherever it is stored, and omits folded finished-task tabs.
+    const foldedIds = getFoldedFinishedTaskTabIds(worktreeId, targetGroup.id)
+    const fullDisplayedOrder = displayedTabOrder(
       targetGroup.tabOrder,
       (state.unifiedTabsByWorktree[worktreeId] ?? []).filter(
         (tab) => tab.groupId === targetGroup.id
@@ -130,11 +132,12 @@ export function commitTabDragDrop({
     )
 
     if (activeData.groupId === overData.groupId) {
-      const nextOrder = reorderWithinDisplayedOrder(
-        displayedOrder,
+      const nextOrder = reorderWithinVisibleDisplayedOrder(
+        fullDisplayedOrder,
         activeData.unifiedTabId,
         overData.unifiedTabId,
-        insertion.side
+        insertion.side,
+        foldedIds
       )
       if (nextOrder) {
         if (
@@ -150,6 +153,10 @@ export function commitTabDragDrop({
         }
       }
     } else {
+      const visibleDisplayedOrder =
+        foldedIds.size === 0
+          ? fullDisplayedOrder
+          : fullDisplayedOrder.filter((id) => !foldedIds.has(id))
       const moved = moveTabToGroup(
         {
           worktreeId,
@@ -157,7 +164,7 @@ export function commitTabDragDrop({
           groupId: overData.groupId,
           index: storedIndexForDisplayedDrop(
             targetGroup.tabOrder,
-            displayedOrder,
+            visibleDisplayedOrder,
             overData.unifiedTabId,
             insertion.side
           )

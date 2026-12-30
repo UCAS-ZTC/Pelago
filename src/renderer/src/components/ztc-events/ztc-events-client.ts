@@ -29,7 +29,7 @@ export function listZtcEventRules(
 export function upsertZtcEventRule(
   rule: Record<string, unknown>,
   target: ZtcEventsRpcTarget = defaultTarget()
-): Promise<{ rule: ZtcEventRule }> {
+): Promise<{ rule: ZtcEventRule; warnings?: string[] }> {
   return callRuntimeRpc(target, 'events.rules.upsert', rule)
 }
 

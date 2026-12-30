@@ -92,6 +92,7 @@ export async function expireApprovalRunIfTimedOut(
   }
   ctx.deps.notifyChanged()
   await ctx.deps.onRunSettled?.(expired)
+  await ctx.deps.onRunEnded?.(expired)
   if (!expired.dryRunSinks) {
     await ctx.deps.emitEvent({
       type: 'pipeline.run.failed',

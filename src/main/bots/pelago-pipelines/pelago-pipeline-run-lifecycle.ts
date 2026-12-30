@@ -1,11 +1,11 @@
 // Run execution lifecycle (CAS claim, resume restoration, timeout, completion/pause/failure settlement).
 import { randomUUID } from 'node:crypto'
 import { BoundedMap } from '../../../shared/collections/bounded-map'
-import {
-  PELAGO_PIPELINE_DEFAULT_TIMEOUT_MS,
-  type PelagoPipelineDefinition,
-  type PelagoPipelineRun
+import type {
+  PelagoPipelineDefinition,
+  PelagoPipelineRun
 } from '../../../shared/ztc-bots/pelago-pipeline-contract'
+import { fittingPipelineDurationMs } from '../../../shared/ztc-bots/pelago-pipeline-step-mode'
 import { clearDryRunArtifacts } from './pelago-pipeline-dryrun-artifacts'
 import type { PelagoPipelineEngineDeps } from './pelago-pipeline-engine'
 import { evaluatePipelineGate } from './pelago-pipeline-gates'
@@ -112,7 +112,7 @@ export async function executePipelineRunLifecycle(args: {
   const controller = new AbortController()
   activeControllers.set(claimed.runId, controller)
   const isActiveOwner = (): boolean => activeControllers.get(claimed.runId) === controller
-  const runTimeoutMs = def.maxDurationMs ?? PELAGO_PIPELINE_DEFAULT_TIMEOUT_MS
+  const runTimeoutMs = def.maxDurationMs ?? fittingPipelineDurationMs(def.rootNode)
   const runTimer = setTimeout(
     () => controller.abort(new Error(`Pipeline run exceeded maxDurationMs (${runTimeoutMs}ms).`)),
     runTimeoutMs
@@ -241,6 +241,7 @@ export async function executePipelineRunLifecycle(args: {
         await emitIfLive(type, data, { ok: type !== 'pipeline.gate.failed', ...data })
       },
       isPauseRequested: async (runId) => (await store.getRun(runId))?.pauseRequested === true,
+      callsOfStep: deps.callsOfStep,
       now: deps.now
     }
 

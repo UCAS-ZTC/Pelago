@@ -8,6 +8,10 @@ import type { AgentJournalStatusItem } from '../journal/agent-session-journal-ty
 import type { AgentJournalTurnScope } from '../journal/agent-session-journal-turn-scope'
 import { readAgentSessionOrcaStop } from '../lifecycle/stopping/agent-session-orca-stop'
 import { readPelagoApprovalNotice } from '../journal/pelago-approval-notice'
+import {
+  readWorkflowDraftNotice,
+  readWorkflowRunReport
+} from '../../ztc-bots/pelago-workflow-notice-rows'
 import { automationResultNoteOf } from '../../bots/bot-automation-result-note'
 import { botMemoryUpdatedNoteOf } from '../../bots/bot-memory-updated-note'
 import { botContextNoteOf } from '../../bots/bot-context-note'
@@ -38,6 +42,8 @@ export function structuredAgentSessionStatusBlock(
 ): NativeChatTextBlock {
   const failure = readWholeAgentSessionFailureFact(body.failure)
   const approvalNotice = readPelagoApprovalNotice(body.approvalNotice)
+  const workflowDraft = readWorkflowDraftNotice(body.providerFrame)
+  const workflowReport = readWorkflowRunReport(body.providerFrame)
   const orcaStop = readAgentSessionOrcaStop(body.orcaStop)
   const automationResult = automationResultNoteOf(body)
   const botContext = botContextNoteOf(body)
@@ -70,7 +76,7 @@ export function structuredAgentSessionStatusBlock(
     ...(presentation !== undefined ? { presentation } : {}),
     ...(body.contextClear !== undefined ? { contextClear: body.contextClear } : {}),
     ...(body.tone !== undefined ? { tone: body.tone } : modelFallback ? { tone: 'notice' } : {}),
-    ...(body.providerFrame ? { providerFrame: body.providerFrame } : {}),
+    ...(workflowDraft ? { workflowDraft } : workflowReport ? { workflowReport } : body.providerFrame ? { providerFrame: body.providerFrame } : {}),
     ...(failure ? { failure } : {}),
     ...(automationResult ? { automationResult } : {}),
     ...(botContext ? { botContext } : {}),

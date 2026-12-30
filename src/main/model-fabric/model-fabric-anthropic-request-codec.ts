@@ -16,6 +16,7 @@ import {
   assertStatelessCrossProtocol,
   effortToThinkingBudget,
   filterToolChoiceForNames,
+  formatCustomToolDescription,
   normalizeIrTurnPairs,
   parseReasoningEffort,
   wrapCustomToolSchema
@@ -201,11 +202,14 @@ export function encodeIrToAnthropicRequest(
   }
   const fnTools = ir.tools
     .filter((tool) => tool.kind !== 'builtin')
-    .map((tool) => ({
-      name: tool.name,
-      ...(tool.description ? { description: tool.description } : {}),
-      input_schema: wrapCustomToolSchema(tool)
-    }))
+    .map((tool) => {
+      const description = formatCustomToolDescription(tool)
+      return {
+        name: tool.name,
+        ...(description ? { description } : {}),
+        input_schema: wrapCustomToolSchema(tool)
+      }
+    })
   if (fnTools.length > 0) {
     out.tools = fnTools
   }

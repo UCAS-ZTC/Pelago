@@ -49,10 +49,26 @@ const FORBIDDEN_GIT_FLAGS = new Set([
   '-C',
   '--git-dir',
   '--work-tree',
+  '--exec-path',
+  '--upload-pack',
+  '--receive-pack',
+  '--namespace',
+  '--config-env',
+  '--attr-source',
+  '--super-prefix',
+  '--bare',
+  '--paginate',
+  '--open-files-in-pager',
+  '--literal-pathspecs',
+  '--glob-pathspecs',
+  '--noglob-pathspecs',
+  '--icase-pathspecs',
+  '--submodule',
   '--no-index',
   '--ext-diff',
   '--textconv',
   '--output',
+  '--orderfile',
   '-o',
   '-D',
   '-d',
@@ -66,6 +82,8 @@ const FORBIDDEN_GIT_FLAGS = new Set([
   '--set-upstream-to',
   '--unset-upstream'
 ])
+
+const FORBIDDEN_LONG_GIT_FLAGS = [...FORBIDDEN_GIT_FLAGS].filter((f) => f.startsWith('--'))
 
 /** Recursive, case-insensitive Git negative pathspecs covering root and nested sensitive credential files. */
 export const READONLY_GIT_NEGATIVE_PATHSPECS: readonly string[] = [
@@ -132,15 +150,26 @@ function hasUnsafePathCandidate(candidate: string): boolean {
   return isSensitiveWorkspaceSecretPath(candidate)
 }
 
-export function isUnsafeGitArg(arg: string): boolean {
-  if (/[|&;<>`$(){}\r\n]/.test(arg) || /:\(/.test(arg)) {
+export function isUnsafeGitArg(arg: string, wasQuoted = false): boolean {
+  if (/[|&;<>`$(){}\r\n]/.test(arg) || /:\(/.test(arg) || /\^\{/.test(arg)) {
+    return true
+  }
+  // Reject PowerShell splatting (`@args`) and stop-parsing (`--%`) when unquoted.
+  if (!wasQuoted && (/^@[A-Za-z_]/.test(arg) || arg === '--%')) {
     return true
   }
   const flagName = arg.includes('=') ? arg.slice(0, arg.indexOf('=')) : arg
   if (FORBIDDEN_GIT_FLAGS.has(flagName)) {
     return true
   }
-  if (arg.startsWith('-C') || arg.startsWith('-c') || /^-[^-]*o/.test(arg)) {
+  if (
+    flagName.startsWith('--') &&
+    flagName.length >= 4 &&
+    FORBIDDEN_LONG_GIT_FLAGS.some((forbidden) => forbidden.startsWith(flagName))
+  ) {
+    return true
+  }
+  if (arg.startsWith('-C') || arg.startsWith('-c') || /^-[^-]*[oO]/.test(arg)) {
     return true
   }
   if (hasUnsafePathCandidate(arg)) {

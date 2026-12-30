@@ -57,9 +57,13 @@ export type TextParagraphInput = {
   italic?: boolean
   align?: 'l' | 'ctr' | 'r'
   bulletChar?: string
+  /** The text is the slide's own number, kept right by PowerPoint when slides move. */
+  slideNumber?: boolean
   spaceAfterPt?: number
   lineSpacingPct?: number
 }
+
+const SLIDE_NUMBER_OPEN = '<a:fld id="{5B0A6C1E-3D7B-4E55-9C58-2D1F0E4B7A11}" type="slidenum">'
 
 export function buildTextBoxXml(args: {
   shapeId: number
@@ -76,6 +80,10 @@ export function buildTextBoxXml(args: {
   const { shapeId, name, rect, paragraphs } = args
   const padEmu = inchesToEmu(args.padIn ?? 0.08)
   const geom = args.rounded ? 'roundRect' : 'rect'
+  // Why: without a number every corner is a sixth of the card's shorter side, so big cards look like pills.
+  const corners = args.rounded
+    ? `<a:gd name="adj" fmla="val ${Math.round(Math.min(0.5, 0.12 / Math.min(rect.w, rect.h)) * 100_000)}"/>`
+    : ''
   const fillXml = args.fillHex
     ? `<a:solidFill><a:srgbClr val="${escapeXml(args.fillHex)}"/></a:solidFill>`
     : '<a:noFill/>'
@@ -114,8 +122,8 @@ export function buildTextBoxXml(args: {
     const safeFont = escapeXml(p.fontFace)
     return [
       `<a:p><a:pPr ${pPrParts.join(' ')}>${pPrChildren.join('')}</a:pPr>`,
-      `<a:r><a:rPr ${rPrAttrs}><a:solidFill><a:srgbClr val="${escapeXml(p.color)}"/></a:solidFill><a:latin typeface="${safeFont}"/><a:ea typeface="${safeFont}"/></a:rPr>`,
-      `<a:t>${escapeXml(p.text)}</a:t></a:r></a:p>`
+      `${p.slideNumber ? SLIDE_NUMBER_OPEN : '<a:r>'}<a:rPr ${rPrAttrs}><a:solidFill><a:srgbClr val="${escapeXml(p.color)}"/></a:solidFill><a:latin typeface="${safeFont}"/><a:ea typeface="${safeFont}"/></a:rPr>`,
+      `<a:t>${escapeXml(p.text)}</a:t>${p.slideNumber ? '</a:fld>' : '</a:r>'}</a:p>`
     ].join('')
   })
 
@@ -124,7 +132,7 @@ export function buildTextBoxXml(args: {
     `<p:nvSpPr><p:cNvPr id="${shapeId}" name="${escapeXml(name)}"/><p:cNvSpPr txBox="1"/><p:nvPr/></p:nvSpPr>`,
     '<p:spPr>',
     `<a:xfrm><a:off x="${inchesToEmu(rect.x)}" y="${inchesToEmu(rect.y)}"/><a:ext cx="${inchesToEmu(rect.w)}" cy="${inchesToEmu(rect.h)}"/></a:xfrm>`,
-    `<a:prstGeom prst="${geom}"><a:avLst/></a:prstGeom>`,
+    `<a:prstGeom prst="${geom}"><a:avLst>${corners}</a:avLst></a:prstGeom>`,
     fillXml,
     lineXml,
     '</p:spPr>',
@@ -239,13 +247,22 @@ export function formatCitationRef(c: PelagoPresentationCitation): string {
   return `${c.sourceLabel}${loc}${art}`
 }
 
-export function formatCitationFooterText(citations: readonly PelagoPresentationCitation[]): string {
-  if (citations.length === 0) {
+/** For the audience: only the names of the sources, in the slide's language; lines and ids are in the notes. */
+export function formatCitationFooterText(
+  citations: readonly PelagoPresentationCitation[],
+  slideTitle = ''
+): string {
+  const names = [
+    ...new Set(
+      citations.map((c) => `${c.sourceLabel}${c.pageNumber === undefined ? '' : ` p.${c.pageNumber}`}`)
+    )
+  ]
+  if (names.length === 0) {
     return ''
   }
-  const refs = [...new Set(citations.map(formatCitationRef))].slice(0, 3)
-  const suffix = citations.length > 3 ? ` (+${citations.length - 3})` : ''
-  return `Sources: ${refs.join(' | ')}${suffix}`
+  const chinese = /[\u3400-\u9fff]/.test(slideTitle || names.join(''))
+  const more = names.length > 3 ? ` (+${names.length - 3})` : ''
+  return `${chinese ? '\u6765\u6e90\uff1a' : 'Sources: '}${names.slice(0, 3).join(' | ')}${more}`
 }
 
 export function buildNotesSlideXml(args: {

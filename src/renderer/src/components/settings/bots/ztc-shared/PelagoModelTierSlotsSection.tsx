@@ -127,7 +127,7 @@ export function PelagoModelTierSlotsSection({
           <p className="max-w-[72ch] text-2xs leading-relaxed text-muted-foreground">
             {t(
               'ztc.modelRegistry.slotsSubheading',
-              'Employees pick a tier by task difficulty. If the first model hits a limit or fails, Pelago switches down the backup list automatically.'
+              'Each employee answers on the model you chose for it. This list is for the sub-agents it starts: they get a tier by difficulty, and the next model on the list when one hits a limit or fails.'
             )}
           </p>
         </div>

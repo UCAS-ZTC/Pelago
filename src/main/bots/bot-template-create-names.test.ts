@@ -52,11 +52,36 @@ describe('an employee hired from a template', () => {
       scheduleNames: params.fromTemplate!.scheduleNames,
       schedulePrompts: params.fromTemplate!.schedulePrompts
     })
-    const name = 'zh:Executive secretary: zh:Daily top-3 priorities'
+    const name = 'zh:Executive secretary\uFF1Azh:Daily top-3 priorities'
     expect(made.schedules.map((schedule) => schedule.name)).toEqual([name])
     expect(made.setup!.schedulesOff).toEqual([name])
     expect(made.schedules[0]!.prompt).toBe(`zh:${template.schedules[0]!.prompt}`)
     expect(made.schedules[0]!.prompt).not.toContain('Respond and write all deliverables')
+  })
+
+  it('uses a fullwidth colon in Simplified and Traditional Chinese schedule names and keeps ASCII colon-space in English', () => {
+    const scheduleId = template.schedules[0]!.id
+    const zh = templatePackage(template, [], {
+      language: 'zh',
+      shownName: '每日晨晚报助理',
+      scheduleNames: { [scheduleId]: '每天早上列 3 件最重要的事' }
+    })
+    expect(zh.schedules[0]!.name).toBe('每日晨晚报助理\uFF1A每天早上列 3 件最重要的事')
+    expect(zh.setup.schedulesOff).toEqual(['每日晨晚报助理\uFF1A每天早上列 3 件最重要的事'])
+
+    const zhHant = templatePackage(template, [], {
+      language: 'zh-Hant',
+      shownName: '每日晨晚報助理',
+      scheduleNames: { [scheduleId]: '每天早上列 3 件最重要的事' }
+    })
+    expect(zhHant.schedules[0]!.name).toBe('每日晨晚報助理\uFF1A每天早上列 3 件最重要的事')
+
+    const en = templatePackage(template, [], {
+      language: 'en',
+      shownName: 'Executive secretary',
+      scheduleNames: { [scheduleId]: 'Daily top-3 priorities' }
+    })
+    expect(en.schedules[0]!.name).toBe('Executive secretary: Daily top-3 priorities')
   })
 
   it.each(['zh', 'zh-Hant'] as const)(

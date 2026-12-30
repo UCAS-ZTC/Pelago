@@ -16,18 +16,24 @@ import {
 import type { PelagoCodeDeliverySummary } from '../../../../shared/ztc-bots/pelago-code-delivery-contract'
 import { partitionAttentionTriage } from '../../../../shared/ztc-bots/pelago-attention-triage'
 import {
-  actOnPelagoDelegationRpc,
   decidePelagoProposal,
   resolveExternalCliAskRpc,
   type PelagoApprovalScope,
   type PelagoOrgRpcTarget,
   type PelagoOrgStateSnapshot
 } from '../pelago-org/pelago-org-client'
+import { PelagoDelegationResultDialog } from '../pelago-org/PelagoDelegationResultDialog'
+import { usePelagoDelegationActions } from '../pelago-org/use-pelago-delegation-actions'
+import { PelagoWorkflowDraftDialog } from '../pelago-workflows/PelagoWorkflowDraftDialog'
+import { workflowGateAsk } from '../pelago-org/pelago-workflow-gate-ask'
+import { approvalDecidedWords } from '../pelago-org/pelago-approval-decided-words'
+import { companyToolAsk } from '../pelago-org/pelago-company-tool-ask'
 import {
   PelagoNeedsYouFilterBar,
   PelagoNeedsYouQuietFold
 } from './PelagoNeedsYouQuietFold'
 import { PelagoNeedsYouRow } from './PelagoNeedsYouRow'
+import { PelagoRestartCheckInboxRow } from './PelagoRestartCheckInboxRow'
 import { activatePelagoNeedsYouItem } from './pelago-needs-you-inbox-actions'
 import { filterPelagoNeedsYouItems, type PelagoNeedsYouFilter } from './pelago-needs-you-inbox-items'
 import { usePelagoTriageLocalState } from './pelago-triage-snooze-store'
@@ -63,7 +69,7 @@ export function PelagoNeedsYouInbox({
   onRefreshOrg: () => Promise<void>
 }): React.JSX.Element {
   const t = useTranslate()
-  const { items, dashboardCards, refreshBotItems } = usePelagoNeedsYouInbox({ hostId, bots, orgState })
+  const { items, dashboardCards, refreshBotItems } = usePelagoNeedsYouInbox({ hostId, target, bots, orgState })
   const triageLocal = usePelagoTriageLocalState()
   const partitioned = useMemo(
     () =>
@@ -84,6 +90,8 @@ export function PelagoNeedsYouInbox({
   const [filter, setFilter] = useState<PelagoNeedsYouFilter>('all')
   const [quietExpanded, setQuietExpanded] = useState(false)
   const [selectedIdx, setSelectedIdx] = useState(0)
+  const [detailsId, setDetailsId] = useState<string | null>(null)
+  const delegationActions = usePelagoDelegationActions(target, onRefreshOrg)
   const [busyIds, setBusyIds] = useState<ReadonlySet<string>>(() => new Set())
   const busyIdsRef = useRef<Set<string>>(new Set())
   const mountedRef = useRef(true)
@@ -158,16 +166,15 @@ export function PelagoNeedsYouInbox({
     decision: 'approved' | 'rejected',
     expectedScreenAskId?: string,
     scope?: PelagoApprovalScope
-  ) =>
-    runDecision(
+  ) => {
+    const proposal = orgState?.pendingProposals.find((entry) => entry.proposalId === proposalId)
+    const gate = proposal ? (workflowGateAsk(proposal, t) ?? companyToolAsk(proposal, t)) : null
+    return runDecision(
       `approval:${proposalId}`,
-      scope === 'matter'
-        ? t('ztc.org.matter.approvedToast', 'Approved for the whole matter.')
-        : decision === 'approved'
-        ? t('ztc.org.proposals.approvedToast', 'Approved. It is being carried out.')
-        : t('ztc.org.proposals.rejectedToast', 'Approval request rejected.'),
+      approvalDecidedWords({ decision, scope, gate }, t),
       () => decidePelagoProposal({ proposalId, decision, expectedScreenAskId, ...(scope ? { scope } : {}) }, target)
     )
+  }
 
   const resolveCliAsk = (askId: string, decision: 'allow' | 'deny', expectedScreenAskId: string) =>
     runDecision(
@@ -207,30 +214,44 @@ export function PelagoNeedsYouInbox({
     )
   }
 
-  const acceptDelegation = async (delegationId: string) => {
-    const key = `delegation:${delegationId}`
-    if (busyIdsRef.current.has(key)) {
+  const openItemPlace = (item: PelagoNeedsYouItem) =>
+    activatePelagoNeedsYouItem({ item, hostId, bots, dashboardCards, onNavigateSection, t })
+  const activateItem = async (item: PelagoNeedsYouItem) => {
+    if (item.kind === 'delegation' || item.kind === 'workflow-draft') {
+      setDetailsId(item.id)
       return
     }
-    markBusy(key, true)
-    await runWithFinally(
-      async () => {
-        try {
-          await actOnPelagoDelegationRpc({ delegationId, action: 'accept' }, target)
-          await onRefreshOrg()
-          toast.success(t('ztc.org.delegation.acceptedToast', 'Delegation accepted.'))
-        } catch (err) {
-          toast.error(
-            err instanceof Error ? err.message : t('ztc.org.actionFailed', 'Action failed.')
-          )
-        }
-      },
-      () => markBusy(key, false)
-    )
+    await openItemPlace(item)
   }
-
-  const activateItem = (item: PelagoNeedsYouItem) =>
-    activatePelagoNeedsYouItem({ item, hostId, bots, dashboardCards, onNavigateSection, t })
+  const shown = detailsId ? items.find((item) => item.id === detailsId) : undefined
+  const detailsDialog =
+    shown?.kind === 'delegation' ? (
+      <PelagoDelegationResultDialog
+        key={shown.id}
+        item={shown.delegation}
+        assigneeName={
+          bots.find((bot) => bot.id === shown.delegation.assigneeBotId)?.name ??
+          shown.delegation.assigneeBotId
+        }
+        target={target}
+        busy={delegationActions.busyIds.has(shown.delegation.delegationId)}
+        onAction={(action, feedback) => delegationActions.act(shown.delegation, action, feedback)}
+        onCodeAccepted={() => void onRefreshOrg()}
+        onOpenOrganization={() => {
+          setDetailsId(null)
+          void openItemPlace(shown)
+        }}
+        onClose={() => setDetailsId(null)}
+      />
+    ) : shown?.kind === 'workflow-draft' ? (
+      <PelagoWorkflowDraftDialog
+        draft={shown.draft}
+        hostId={hostId}
+        target={target}
+        bots={bots}
+        onClose={() => setDetailsId(null)}
+      />
+    ) : null
 
   const handleKeyDown = (event: React.KeyboardEvent<HTMLUListElement>) => {
     if (
@@ -284,6 +305,7 @@ export function PelagoNeedsYouInbox({
           onToggle={() => setQuietExpanded((prev) => !prev)}
           onActivateItem={(item) => void activateItem(item)}
         />
+        {detailsDialog}
       </div>
     )
   }
@@ -328,16 +350,28 @@ export function PelagoNeedsYouInbox({
         onKeyDown={handleKeyDown}
         className={
           bentoCompanion
-            ? 'scrollbar-sleek flex max-h-64 flex-col divide-y divide-border/60 overflow-y-auto rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-ring'
+            ? 'scrollbar-sleek flex max-h-96 flex-col divide-y divide-border/60 overflow-y-auto rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-ring'
             : 'flex flex-col divide-y divide-border/60 rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-ring'
         }
       >
-        {filtered.map((item, idx) => (
-          <PelagoNeedsYouRow
+        {filtered.map((item, idx) =>
+          item.kind === 'restart-check' ? (
+            <PelagoRestartCheckInboxRow
+              key={item.id} findings={item.findings} hostId={hostId} target={target}
+              selected={idx === safeIdx} onFocusRow={() => setSelectedIdx(idx)}
+              onNavigateSection={onNavigateSection} onRefreshOrg={onRefreshOrg}
+            />
+          ) : (
+            <PelagoNeedsYouRow
             key={item.id}
             item={item}
             selected={idx === safeIdx}
-            busy={busyIds.has(item.id)}
+            busy={
+              busyIds.has(item.id) ||
+              (item.kind === 'delegation' &&
+                delegationActions.busyIds.has(item.delegation.delegationId))
+            }
+            canOpenLocalFile={target.kind === 'local'}
             canOpenEngineeringReview={hostId === LOCAL_EXECUTION_HOST_ID}
             canApproveMatter={hostId === LOCAL_EXECUTION_HOST_ID}
             onFocusRow={() => setSelectedIdx(idx)}
@@ -351,14 +385,18 @@ export function PelagoNeedsYouInbox({
             onResolveExternalCliAsk={(askId, decision, expectedScreenAskId) =>
               void resolveCliAsk(askId, decision, expectedScreenAskId)
             }
-            onAcceptDelegation={(id) => void acceptDelegation(id)}
+            onAcceptDelegation={(delegation) => void delegationActions.act(delegation, 'accept')}
+            onSendBackDelegation={(delegation, feedback) =>
+              delegationActions.act(delegation, 'reject', feedback)
+            }
             onReviewCodeDelivery={(delivery, botId) =>
               void reviewCodeDelivery(item.id, delivery, botId)
             }
             onSnoozeItem={(targetItem) => void snoozeItem(targetItem)}
             onSettleItem={settleSingleItem}
           />
-        ))}
+          )
+        )}
       </ul>
       <PelagoNeedsYouQuietFold
         quietItems={partitioned.quiet}
@@ -366,6 +404,7 @@ export function PelagoNeedsYouInbox({
         onToggle={() => setQuietExpanded((prev) => !prev)}
         onActivateItem={(item) => void activateItem(item)}
       />
+      {detailsDialog}
     </section>
   )
 }

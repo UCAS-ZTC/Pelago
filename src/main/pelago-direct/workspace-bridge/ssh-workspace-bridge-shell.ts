@@ -82,7 +82,7 @@ export function prepareRemoteRunCommand(
   command: string
 ): { refused: DirectShellResult } | { cmd: string } {
   const trimmedCmd = command.trim()
-  const safeGitArgv = buildSafeReadOnlyGitArgv(trimmedCmd)
+  const safeGitArgv = buildSafeReadOnlyGitArgv(trimmedCmd, { platform: 'linux' })
   if (
     !safeGitArgv &&
     /^git(?:\.exe)?\s+(?:show|diff|log)\b/i.test(trimmedCmd) &&

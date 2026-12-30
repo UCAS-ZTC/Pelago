@@ -1,4 +1,5 @@
 // Pre-validated delete, member-assignment, and org-record helpers for Pelago Departments.
+import type { PelagoVaultVisibility } from '../../../shared/ztc-bots/pelago-credential-vault-guard'
 import type { PelagoDepartmentRecord } from '../../../shared/ztc-bots/pelago-department-schema'
 import type { PelagoBotOrg } from '../../../shared/ztc-bots/pelago-org-schema'
 import { normalizeBotOrg } from '../../../shared/ztc-bots/pelago-org-tree'
@@ -20,7 +21,7 @@ import {
 export type BotOrgSnap = { botId: string; org: PelagoBotOrg | null }
 export type DepartmentVaultAclSnap = {
   entryId: string
-  visibility: 'owner_only' | 'departments' | 'bots'
+  visibility: PelagoVaultVisibility
   authorizedDepartmentIds: string[]
 }
 
@@ -64,7 +65,8 @@ export async function restoreDepartmentVaultAcl(
       ? (item as Record<string, unknown>).entryId as string
       : ''
     const live = entryId ? byId.get(entryId) : undefined
-    if (!live || live.visibility === 'bots' || live.authorizedDepartmentIds.includes(deptId)) {
+    // Given to certain employees or to everybody since then: the owner's later choice stays.
+    if (!live || live.visibility === 'bots' || live.visibility === 'all_bots' || live.authorizedDepartmentIds.includes(deptId)) {
       continue
     }
     await vault

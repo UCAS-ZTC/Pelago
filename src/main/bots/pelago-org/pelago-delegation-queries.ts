@@ -6,6 +6,12 @@ import type {
 } from '../../../shared/ztc-bots/pelago-delegation-contract'
 import type SyncDatabase from '../../sqlite/sync-database'
 import { delegationRowToRecord } from './pelago-org-rows'
+import { hasSubmittedReviewCandidatesRow } from './pelago-delegation-review-queries'
+import {
+  claimBatchNotificationForIdsRow,
+  hasPendingBatchSettlementRow
+} from './pelago-delegation-batch-queries'
+import { hasPendingBatchInterimCandidatesRow } from './pelago-delegation-shared-files-queries'
 import type { PelagoDelegationCreateInput, PelagoDelegationUpdatePatch } from './pelago-org-store'
 
 export function createDelegationRow(
@@ -20,8 +26,8 @@ export function createDelegationRow(
        assignee_bot_id, assignee_session_id, title, body, acceptance_criteria,
        notify_policy, grant_scopes_json, status, auto_captured, depth, revision_count,
        max_revisions, timeout_ms, stall_notified_at, summary, result_json, last_error,
-       feedback, routing_json, last_activity_at, created_at, updated_at, settled_at, batch_notified_at
-     ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'assigned', 0, ?, 0, ?, ?, NULL, NULL, NULL, NULL, NULL, ?, ?, ?, ?, NULL, NULL)`
+       feedback, routing_json, shared_files_json, last_activity_at, created_at, updated_at, settled_at, batch_notified_at
+     ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'assigned', 0, ?, 0, ?, ?, NULL, NULL, NULL, NULL, NULL, ?, ?, ?, ?, ?, NULL, NULL)`
   ).run(
     delegationId,
     input.batchId ?? null,
@@ -40,6 +46,7 @@ export function createDelegationRow(
     Math.max(1, input.maxRevisions ?? 3),
     Math.max(60_000, input.timeoutMs ?? 1_800_000),
     input.routingJson ?? null,
+    input.sharedFilesJson ?? null,
     now,
     now,
     now
@@ -95,7 +102,7 @@ export function updateDelegationRow(
       `UPDATE pelago_delegations SET
          assignee_session_id = ?, status = ?, auto_captured = ?, revision_count = ?,
          stall_notified_at = ?, summary = ?, result_json = ?, last_error = ?, feedback = ?,
-         routing_json = ?, revision_history_json = ?, last_activity_at = ?, updated_at = ?, settled_at = ?, revision_started_at = ?
+         routing_json = ?, revision_history_json = ?, review_watch_json = ?, shared_files_json = ?, shared_files_cleaned_at = ?, interim_notified_revision = ?, last_activity_at = ?, updated_at = ?, settled_at = ?, revision_started_at = ?
        WHERE delegation_id = ?${casClause}`
     )
     .run(
@@ -110,6 +117,10 @@ export function updateDelegationRow(
       patch.feedback !== undefined ? patch.feedback : current.feedback,
       patch.routingJson !== undefined ? patch.routingJson : current.routing ? JSON.stringify(current.routing) : null,
       patch.revisionHistoryJson !== undefined ? patch.revisionHistoryJson : current.revisionHistory ? JSON.stringify(current.revisionHistory) : null,
+      patch.reviewWatchJson !== undefined ? patch.reviewWatchJson : current.reviewWatch ? JSON.stringify(current.reviewWatch) : null,
+      patch.sharedFilesJson !== undefined ? patch.sharedFilesJson : current.sharedFiles ? JSON.stringify(current.sharedFiles) : null,
+      patch.sharedFilesCleanedAt !== undefined ? patch.sharedFilesCleanedAt : (current.sharedFilesCleanedAt ?? null),
+      patch.interimNotifiedRevision !== undefined ? patch.interimNotifiedRevision : (current.interimNotifiedRevision ?? null),
       patch.lastActivityAt ?? now,
       now,
       patch.settledAt !== undefined ? patch.settledAt : current.settledAt,
@@ -182,28 +193,10 @@ export function claimBatchNotificationRow(
     issuerBotId: string | null
     parentDelegationId: string | null
     now?: number
+    delegationIds?: readonly string[]
   }
 ): boolean {
-  const changed = db
-    .prepare(
-      `UPDATE pelago_delegations
-       SET batch_notified_at = ?
-       WHERE batch_id = ? AND issuer_bot_id IS ? AND parent_delegation_id IS ? AND batch_notified_at IS NULL
-         AND NOT EXISTS (
-           SELECT 1 FROM pelago_delegations
-           WHERE batch_id = ? AND issuer_bot_id IS ? AND parent_delegation_id IS ? AND batch_notified_at IS NOT NULL
-         )`
-    )
-    .run(
-      scope.now ?? Date.now(),
-      scope.batchId,
-      scope.issuerBotId,
-      scope.parentDelegationId,
-      scope.batchId,
-      scope.issuerBotId,
-      scope.parentDelegationId
-    )
-  return changed.changes > 0
+  return claimBatchNotificationForIdsRow(db, scope)
 }
 
 export function hasOpenChildDelegationsRow(db: SyncDatabase, parentDelegationId: string): boolean {
@@ -217,7 +210,7 @@ export function hasOpenChildDelegationsRow(db: SyncDatabase, parentDelegationId:
   return Boolean(row)
 }
 
-export function hasSweepableDelegationsRow(db: SyncDatabase): boolean {
+export function hasSweepableDelegationsRow(db: SyncDatabase, now?: number): boolean {
   const row = db
     .prepare(
       `SELECT 1 AS hit FROM pelago_delegations
@@ -225,7 +218,12 @@ export function hasSweepableDelegationsRow(db: SyncDatabase): boolean {
        LIMIT 1`
     )
     .get()
-  return Boolean(row)
+  return (
+    Boolean(row) ||
+    hasSubmittedReviewCandidatesRow(db) ||
+    hasPendingBatchInterimCandidatesRow(db) ||
+    hasPendingBatchSettlementRow(db, now)
+  )
 }
 
 export function touchDelegationActivityRow(

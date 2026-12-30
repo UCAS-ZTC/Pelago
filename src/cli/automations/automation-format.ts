@@ -7,7 +7,7 @@ import type { AutomationOwnerPrecondition } from '../../shared/automations/owner
 import { getAutomationLegacyRepoId } from '../../shared/automations/history/automation-run-identity'
 import { formatAutomationPrecheckTimeout } from '../../shared/automations/launch/automation-precheck'
 import { formatAutomationSchedule } from '../../shared/automations/scheduling/automation-schedules'
-import { hasAutomationSchedule } from '../../shared/automation-event-triggers'
+import { automationNextRunAt, hasAutomationSchedule } from '../../shared/automation-event-triggers'
 import {
   describeAutomationEventTrigger,
   formatAutomationEventTrigger
@@ -41,17 +41,27 @@ export type AutomationShowPayload = {
   owner?: AutomationOwnerPrecondition
 }
 
-/** An event-only automation stores a placeholder schedule so older hosts never run it; disabled tasks omit stale nextRunAt. */
-export function automationJson(automation: AutomationListRow) {
-  if (!hasAutomationSchedule(automation)) {
-    return { ...automation, rrule: null, dtstart: null, nextRunAt: null }
-  }
-  return automation.enabled ? automation : { ...automation, nextRunAt: null }
+/** An event-only automation stores a placeholder schedule so older hosts never run it; `nextRunAt` is when it runs next, a one-time reminder's too. */
+export function automationJson(automation: AutomationListRow, fired = false) {
+  const nextRunAt = fired ? null : automationNextRunAt(automation)
+  return hasAutomationSchedule(automation)
+    ? { ...automation, nextRunAt }
+    : { ...automation, rrule: null, dtstart: null, nextRunAt }
+}
+
+function listedAutomationsJson({
+  automations,
+  firedWaits
+}: Pick<AutomationListPayload, 'automations' | 'firedWaits'>) {
+  const fired = new Set(firedWaits)
+  return automations.map((row) => automationJson(row, fired.has(row.id)))
 }
 
 /** printResult for automation payloads, whose JSON shows an event-only automation with no schedule. */
 export function printAutomationResult<
-  TResult extends Pick<AutomationListPayload, 'automations'> | { automation: Automation }
+  TResult extends
+    | Pick<AutomationListPayload, 'automations' | 'firedWaits'>
+    | { automation: Automation }
 >(
   response: RuntimeRpcSuccess<TResult>,
   json: boolean,
@@ -64,7 +74,7 @@ export function printAutomationResult<
   const { result } = response
   const shown =
     'automations' in result
-      ? { ...result, automations: result.automations.map(automationJson) }
+      ? { ...result, automations: listedAutomationsJson(result) }
       : result.automation
         ? { ...result, automation: automationJson(result.automation) }
         : result
@@ -167,6 +177,7 @@ export function formatAutomationList(result: AutomationListPayload): string {
 
 export function formatAutomationShow(result: AutomationShowPayload): string {
   const automation = result.automation
+  const nextRunAt = automationNextRunAt(automation)
   const runContext = automation.runContext ?? null
   const projectLines = runContext
     ? [
@@ -204,9 +215,7 @@ export function formatAutomationShow(result: AutomationShowPayload): string {
           )})`
         : 'none'
     }`,
-    ...(hasAutomationSchedule(automation) && automation.enabled
-      ? [`nextRunAt: ${formatLocalTime(automation.nextRunAt)}`]
-      : []),
+    ...(nextRunAt === null ? [] : [`nextRunAt: ${formatLocalTime(nextRunAt)}`]),
     ...projectLines,
     `workspaceMode: ${automation.workspaceMode}`,
     // The saved choice only: what an unset choice does depends on the host's Orca version.

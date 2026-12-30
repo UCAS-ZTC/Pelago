@@ -9,7 +9,8 @@ import {
 import { useNativeChatHostSetup } from '../../host-access/native-chat-host-setup'
 import {
   nativeChatAgySignedOutBeforeSend,
-  nativeChatSignInAccount
+  nativeChatSignInAccount,
+  nativeChatUnavailableForModel
 } from '../../host-access/native-chat-sign-in-account'
 import { useAntigravityChatAuthDetection } from '@/runtime/provider-accounts/sign-in/antigravity-chat-auth-detection'
 import { useAntigravityChatSignIn } from '@/components/provider-accounts/use-antigravity-chat-sign-in'
@@ -46,6 +47,7 @@ export function useNativeChatStructuredPaneNotices({
   composerError,
   install,
   sessionActive = false,
+  modelFabric,
   hostSendGate,
   hostNotice,
   kickoffSignIn
@@ -64,6 +66,8 @@ export function useNativeChatStructuredPaneNotices({
   composerError: Parameters<typeof structuredSessionNotices>[0]['composerError']
   install: ReturnType<typeof useNativeChatInstallSlot>
   sessionActive?: boolean
+  /** The model of the Model Routing Center this chat runs on; nothing for one on its program's own login. */
+  modelFabric?: unknown
   hostSendGate: ReturnType<typeof useNativeChatHostSendGate>
   /** The account a new bot's refused kickoff needs signed in, which its setup card offers. */
   kickoffSignIn?: { account?: AgentSessionAccountKind } | null
@@ -102,8 +106,11 @@ export function useNativeChatStructuredPaneNotices({
     isAntigravityGoogleMethod(detection?.method) &&
     detection?.agySignedOut &&
     antigravitySignIn.auth !== 'signedIn'
-  const rawUnavailable =
-    controller.unavailable ?? nativeChatAgySignedOutBeforeSend(agySignedOut, controller.submissions)
+  const rawUnavailable = nativeChatUnavailableForModel(
+    controller.unavailable ??
+      nativeChatAgySignedOutBeforeSend(agySignedOut, controller.submissions),
+    modelFabric
+  )
   const unavailable =
     props.agent === 'antigravity' && sessionActive && rawUnavailable?.reason === 'notSignedIn'
       ? null

@@ -4,25 +4,27 @@ import type { RetainedUpdateTarget } from '../../../store/slices/ui/retained-upd
 import { usePrefersReducedMotion } from '@/hooks/theme/usePrefersReducedMotion'
 import { useAppStore } from '../../../store/index'
 import { Card } from '../../ui/card'
-import { NoticeCloseButton } from '../../ui/notice-close-button'
 import { useTranslate } from '@/i18n/use-translate'
-import { isWindowsUserAgent } from '@/app-shell/platform/user-agent-platform'
 import { updaterMessageText } from '@/app-shell/updates/updater-message-copy'
 import { UpdateCardStateContent } from './UpdateCardStateContent'
 import { buildUpdateCardErrorModel } from './update-card-error-model'
-import { getUpdateCardAriaLabel, isUpdateCardVisible } from './update-card-visibility'
+import {
+  getUpdateCardAriaLabel,
+  isUpdateCardVisible,
+  isUpdateCardWide
+} from './update-card-visibility'
+import { focusUpdateItem, isUpdateItemFocused } from './update-item-focus'
+import { cn } from '@/lib/class-names'
 
 export function UpdateCard(): React.JSX.Element | null {
   const t = useTranslate()
   const status = useAppStore((state) => state.updateStatus)
   const changelog: ChangelogData | null = useAppStore((state) => state.updateChangelog)
-  const updateUserInitiatedCycle = useAppStore((state) => state.updateUserInitiatedCycle)
-  const dismissedVersion = useAppStore((state) => state.dismissedUpdateVersion)
+  const detailsOpen = useAppStore((state) => state.updateDetailsOpen)
+  const setDetailsOpen = useAppStore((state) => state.setUpdateDetailsOpen)
   const dismissUpdate = useAppStore((state) => state.dismissUpdate)
   const collapsed = useAppStore((state) => state.updateCardCollapsed)
   const setCollapsed = useAppStore((state) => state.setUpdateCardCollapsed)
-  const reassuranceSeen = useAppStore((state) => state.updateReassuranceSeen)
-  const markReassuranceSeen = useAppStore((state) => state.markUpdateReassuranceSeen)
   const hasStartedDownload = useRef(false)
   const dismissAnimationTimerRef = useRef<number | null>(null)
   const collapseAnimationTimerRef = useRef<number | null>(null)
@@ -122,6 +124,9 @@ export function UpdateCard(): React.JSX.Element | null {
     (node: HTMLDivElement | null) => {
       if (node === null) {
         clearAnimationTimers()
+      } else if (isUpdateItemFocused()) {
+        // Opened from the title bar: the keyboard continues inside the card.
+        node.focus()
       }
     },
     [clearAnimationTimers]
@@ -130,9 +135,7 @@ export function UpdateCard(): React.JSX.Element | null {
   if (
     !isUpdateCardVisible({
       status,
-      dismissedVersion,
-      cachedVersion,
-      updateUserInitiatedCycle,
+      detailsOpen,
       autoDismissed,
       collapsed
     })
@@ -142,13 +145,17 @@ export function UpdateCard(): React.JSX.Element | null {
 
   const handleUpdate = (): void => {
     hasStartedDownload.current = true
-    if (!reassuranceSeen) {
-      markReassuranceSeen()
-    }
     void window.api.updater.download()
   }
   const handleClose = (): void => {
-    dismissUpdate()
+    setExiting(false)
+    focusUpdateItem()
+    if (status.source) {
+      // Main keeps a picked build pinned, and its own checks paused, until the offer is given up.
+      dismissUpdate()
+    } else {
+      setDetailsOpen(false)
+    }
   }
   const handleEnableHttp1Compatibility = (): void => {
     if (compatibilityRelaunching) {
@@ -211,6 +218,7 @@ export function UpdateCard(): React.JSX.Element | null {
   }
   const handleCollapseWithAnimation = (): void => {
     if (prefersReducedMotion) {
+      focusUpdateItem()
       setCollapsed(true)
       return
     }
@@ -220,6 +228,7 @@ export function UpdateCard(): React.JSX.Element | null {
     }
     collapseAnimationTimerRef.current = window.setTimeout(() => {
       collapseAnimationTimerRef.current = null
+      focusUpdateItem()
       setCollapsed(true)
       setExiting(false)
     }, 150)
@@ -269,42 +278,21 @@ export function UpdateCard(): React.JSX.Element | null {
     : exiting
       ? 'animate-update-card-exit'
       : 'animate-update-card-enter'
-  const showReassurance =
-    !reassuranceSeen &&
-    ((status.state === 'available' && !status.externallyManaged) || status.state === 'downloading')
   return (
-    <div ref={cardRootRef} className="flex flex-col gap-3">
-      {showReassurance && (
-        <Card size="notice" className={`relative ${animationClass}`}>
-          <NoticeCloseButton
-            label={t('auto.components.UpdateCard.7274ef6e59', 'Dismiss tip')}
-            onClick={markReassuranceSeen}
-          />
-          <div className="p-3">
-            <p className="text-xs text-muted-foreground">
-              {/* Chats are kept through an update only where the terminal host keeps their agents. */}
-              {isWindowsUserAgent()
-                ? t(
-                    'auto.components.UpdateCard.b1d867f4fb',
-                    "Your terminal sessions won't be interrupted during the update."
-                  )
-                : t(
-                    'auto.components.UpdateCard.2d6c3703a9',
-                    "Your terminal sessions and most chats won't be interrupted during the update."
-                  )}
-            </p>
-          </div>
-        </Card>
+    <div
+      ref={cardRootRef}
+      role="complementary"
+      aria-label={getUpdateCardAriaLabel(status, t)}
+      aria-live="polite"
+      tabIndex={-1}
+      onKeyDown={handleKeyDown}
+      className={cn(
+        'rounded-xl outline-none focus-visible:ring-2 focus-visible:ring-ring',
+        !isUpdateCardWide(status) && 'w-72 max-w-full self-end',
+        animationClass
       )}
-      <Card
-        size="notice"
-        role="complementary"
-        aria-label={getUpdateCardAriaLabel(status, t)}
-        aria-live="polite"
-        tabIndex={-1}
-        onKeyDown={handleKeyDown}
-        className={`relative ${animationClass}`}
-      >
+    >
+      <Card size="notice" className="relative">
         {cardContent}
       </Card>
     </div>

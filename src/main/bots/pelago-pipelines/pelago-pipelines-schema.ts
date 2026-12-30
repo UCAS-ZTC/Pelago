@@ -222,6 +222,8 @@ export function stepRowToRecord(row: Record<string, unknown>): PelagoPipelineSte
     executionMode: parseEnum(row.execution_mode, PIPELINE_EXECUTION_MODES, 'direct_http'),
     botId: typeof row.bot_id === 'string' ? row.bot_id : null,
     modelUsed: typeof row.model_used === 'string' ? row.model_used : null,
+    modelSource: row.model_source === 'employee' || row.model_source === 'step' ? row.model_source : null,
+    subAgentModels: parseJson<string[] | null>(row.sub_agent_models_json, null),
     delegationId: typeof row.delegation_id === 'string' ? row.delegation_id : null,
     sessionId: typeof row.session_id === 'string' ? row.session_id : null,
     input: parseJson<Record<string, unknown> | null>(row.input_json, null),
@@ -234,6 +236,7 @@ export function stepRowToRecord(row: Record<string, unknown>): PelagoPipelineSte
     errorMessage: typeof row.error_message === 'string' ? row.error_message : null,
     costUsd: Number(row.cost_usd ?? 0),
     usage: parseJson<PelagoPipelineStepUsage | null>(row.usage_json, null),
+    toolUses: parseJson<PelagoPipelineStepExecution['toolUses']>(row.tool_uses_json, null),
     startedAt: typeof row.started_at === 'number' ? row.started_at : null,
     finishedAt: typeof row.finished_at === 'number' ? row.finished_at : null,
     updatedAt: Number(row.updated_at ?? 0)

@@ -8,8 +8,8 @@ export const available = defineFixture({
     updateStatus: { state: 'available', version: '1.4.246', changelog: null },
     updateChangelog: null,
     updateCardCollapsed: false,
-    dismissedUpdateVersion: null,
-    updateReassuranceSeen: true
+    updateDetailsOpen: true,
+    dismissedUpdateVersion: null
   },
   render: () => (
     <div className="h-[868px]">

@@ -1,6 +1,6 @@
 // Strict `launchDirectory` path confinement: realpath/junction/symlink, cross-drive & Windows reserved names.
-import { lstat, mkdir, stat } from 'node:fs/promises'
-import { dirname, isAbsolute, join, relative, resolve } from 'node:path'
+import { lstat, stat } from 'node:fs/promises'
+import { isAbsolute, relative, resolve } from 'node:path'
 import {
   isDescendantOrEqual,
   isENOENT
@@ -12,22 +12,28 @@ import {
   assertNoSymlinkBetween,
   assertSafeRelativeSegments,
   canonicalAcrossWsl,
+  ensureSandboxedParentDir,
   PathSandboxError,
   toDisplayRelPath
 } from './pelago-direct-path-primitives'
+import {
+  combinedExternalReadOptions,
+  rethrowSandboxAccessError
+} from './pelago-direct-path-refusal'
 import {
   resolveAllowedExternalReadDirPath,
   resolveAllowedExternalReadPath,
   type DirectReadSandboxOptions
 } from './pelago-direct-readonly-allowlist'
+import type { DirectWriteSandboxOptions } from './pelago-direct-writable-allowlist'
 import {
-  resolveAllowedExternalDeletePath,
-  resolveAllowedExternalWritePath,
-  type DirectWriteSandboxOptions
-} from './pelago-direct-writable-allowlist'
+  resolveExternalDeleteFallback,
+  resolveExternalWriteFallback
+} from './pelago-direct-external-write-sandbox'
 
 export {
   assertNoSymlinkBetween,
+  ensureSandboxedParentDir,
   PathSandboxError,
   toDisplayRelPath,
   type DirectReadSandboxOptions,
@@ -49,21 +55,6 @@ export {
   isApprovedSensitiveReadPath,
   isSensitiveWorkspaceSecretPath,
   withApprovedSensitiveReadPath
-}
-
-function combinedExternalReadOptions(
-  options?: DirectReadSandboxOptions & DirectWriteSandboxOptions
-): DirectReadSandboxOptions | undefined {
-  if (!options) {
-    return undefined
-  }
-  const dirs = [...(options.readonlyAllowedDirs ?? []), ...(options.writableAllowedDirs ?? [])]
-  return {
-    ...(dirs.length > 0 ? { readonlyAllowedDirs: dirs } : {}),
-    ...(options.readonlyAllowedFiles?.length
-      ? { readonlyAllowedFiles: options.readonlyAllowedFiles }
-      : {})
-  }
 }
 
 async function resolveRootAndCandidate(
@@ -133,7 +124,7 @@ export async function resolveSandboxedReadPath(
         return { ...allowed, isExternalReadonly: true }
       }
     }
-    throw error
+    rethrowSandboxAccessError(error, rawPath, 'read', launchDirectory, options)
   }
   const { realRoot, resolved, realTarget } = rootResult
   if (realTarget === realRoot) {
@@ -202,18 +193,23 @@ export async function resolveSandboxedWritePath(
   launchDirectory: string,
   rawPath: string,
   options?: DirectWriteSandboxOptions
-): Promise<{ realRoot: string; targetPath: string; displayPath: string }> {
+): Promise<{
+  realRoot: string
+  targetPath: string
+  displayPath: string
+  isExternalOwnerPlace?: boolean
+}> {
   let rootResult: { realRoot: string; resolved: string; realTarget: string }
   try {
     rootResult = await resolveRootAndCandidate(launchDirectory, rawPath)
   } catch (error) {
-    if (error instanceof PathSandboxError && options?.writableAllowedDirs?.length) {
-      const allowed = await resolveAllowedExternalWritePath(rawPath, options)
+    if (error instanceof PathSandboxError) {
+      const allowed = await resolveExternalWriteFallback(rawPath, options)
       if (allowed) {
         return allowed
       }
     }
-    throw error
+    rethrowSandboxAccessError(error, rawPath, 'write', launchDirectory, options)
   }
   const { realRoot, resolved, realTarget } = rootResult
   if (realTarget === realRoot) {
@@ -244,65 +240,28 @@ export async function resolveSandboxedWritePath(
   return { realRoot, targetPath: fsTarget, displayPath: toDisplayRelPath(realRoot, resolved) }
 }
 
-/** Creates missing parent directories segment-by-segment, checking non-symlink at every step. */
-export async function ensureSandboxedParentDir(
-  realRoot: string,
-  targetPath: string
-): Promise<string> {
-  const rootNorm = resolve(windowsFsPath(realRoot))
-  const parent = dirname(resolve(windowsFsPath(targetPath)))
-  if (!isDescendantOrEqual(parent, rootNorm)) {
-    throw new PathSandboxError('Target parent directory escapes workspace directory.')
-  }
-  const rel = relative(rootNorm, parent)
-  if (rel && rel !== '.') {
-    let cur = rootNorm
-    for (const seg of rel.split(/[\\/]+/).filter(Boolean)) {
-      cur = join(cur, seg)
-      const fsCur = windowsFsPath(cur)
-      let info = await lstat(fsCur).catch((err: unknown) =>
-        isENOENT(err) ? null : Promise.reject(err)
-      )
-      if (!info) {
-        try {
-          await mkdir(fsCur)
-        } catch (err) {
-          const code = err && typeof err === 'object' && 'code' in err ? err.code : undefined
-          if (code !== 'EEXIST') {
-            throw err
-          }
-        }
-        info = await lstat(fsCur)
-      }
-      if (info.isSymbolicLink() || !info.isDirectory()) {
-        throw new PathSandboxError(
-          `Refusing to traverse non-directory or symlink "${toDisplayRelPath(rootNorm, cur)}".`
-        )
-      }
-    }
-  }
-  const realParent = await canonicalAcrossWsl(parent)
-  if (!isDescendantOrEqual(realParent, rootNorm)) {
-    throw new PathSandboxError('Created parent directory escapes workspace directory.')
-  }
-  return windowsFsPath(realParent)
-}
-
 /** Resolves an existing regular file for deletion; forbids root, directories, symlinks & junctions. */
 export async function resolveSandboxedDeletePath(
   launchDirectory: string,
   rawPath: string,
   options?: DirectWriteSandboxOptions
-): Promise<{ realRoot: string; targetPath: string; displayPath: string }> {
+): Promise<{
+  realRoot: string
+  targetPath: string
+  displayPath: string
+  isExternalOwnerPlace?: boolean
+}> {
   let rootResult: { realRoot: string; resolved: string; realTarget: string }
   try {
     rootResult = await resolveRootAndCandidate(launchDirectory, rawPath)
   } catch (error) {
-    if (error instanceof PathSandboxError && options?.writableAllowedDirs?.length) {
-      const allowed = await resolveAllowedExternalDeletePath(rawPath, options)
-      if (allowed) { return allowed }
+    if (error instanceof PathSandboxError) {
+      const allowed = await resolveExternalDeleteFallback(rawPath, options)
+      if (allowed) {
+        return allowed
+      }
     }
-    throw error
+    rethrowSandboxAccessError(error, rawPath, 'write', launchDirectory, options)
   }
   const { realRoot, resolved, realTarget } = rootResult
   if (realTarget === realRoot) { throw new PathSandboxError('Cannot delete the workspace root directory.') }

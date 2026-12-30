@@ -82,7 +82,10 @@ async function readRegularFileNoFollowPinned(targetPath: string, maxBytes: numbe
       throw new Error('File is empty.')
     }
     if (size > maxBytes) {
-      throw new Error(`File exceeds ${Math.round(maxBytes / (1024 * 1024))} MB IM upload limit.`)
+      const mb = Math.round(maxBytes / (1024 * 1024))
+      throw new Error(
+        `File is ${(size / (1024 * 1024)).toFixed(1)} MB, which exceeds the ${mb} MB IM chat upload limit. Open the saved file directly in Pelago instead of sending it over IM.`
+      )
     }
     const buf = Buffer.allocUnsafe(size)
     let offset = 0

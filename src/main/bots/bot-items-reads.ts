@@ -191,6 +191,14 @@ export class BotItemsReads extends BotItemsTables {
       }))
   }
 
+  /** Distinct chat ids for `botId` with at least one open Needs you item. */
+  needsYouChatIds(botId: string): string[] {
+    return this.db
+      .prepare("SELECT DISTINCT chat_id FROM items WHERE owner_bot_id = ? AND status = 'needs_you'")
+      .all(botId)
+      .map((row) => String(row.chat_id))
+  }
+
   /** The close each item's `closedAt` names: who made it, and whom its chat acted for when it says.
    *  Seeks each by item and time on the status-event index, so later events never grow the read. */
   closes(items: readonly { uid: string; closedAt: number }[]): Record<string, BotItemClose> {

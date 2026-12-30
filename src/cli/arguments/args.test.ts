@@ -4,6 +4,15 @@ import { COMMAND_SPECS } from '../specs'
 import { normalizeCommandPositionals, parseArgs, validateCommandAndFlags } from './args'
 
 describe('parseArgs', () => {
+  it('says how to write a known command that got a value without its switch', () => {
+    const paths = COMMAND_SPECS.map((spec) => spec.path)
+    const check = (argv: string[]) => () =>
+      validateCommandAndFlags(COMMAND_SPECS, normalizeCommandPositionals(COMMAND_SPECS, parseArgs(argv, paths, COMMAND_SPECS)))
+    expect(check(['bot', 'doc', 'read', 'C:/a.docx'])).toThrow(/bot doc read` exists, but takes no value without a switch in front: C:\/a\.docx/)
+    expect(check(['bot', 'doc', 'raed', 'C:/a.docx'])).toThrow(/Unknown command: bot doc raed/)
+    expect(check(['bot', 'doc', 'read', '--file', 'C:/a.docx'])).not.toThrow()
+  })
+
   it.each([
     [['--focus', 'failing checks on my PRs'], 'failing checks on my PRs'],
     [['--focus', ''], ''],

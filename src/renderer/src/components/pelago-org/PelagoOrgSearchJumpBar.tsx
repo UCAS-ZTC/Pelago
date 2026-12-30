@@ -1,5 +1,5 @@
 // Compact search-and-jump bar & hook for locating employees and departments in large Pelago Org Charts.
-import { useCallback, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Building2, Search, User, X } from 'lucide-react'
 import { useTranslate } from '@/i18n/use-translate'
 import { cn } from '@/lib/class-names'
@@ -11,6 +11,7 @@ import {
   type PelagoOrgSearchJumpContextValue,
   type PelagoOrgSearchJumpTarget
 } from './pelago-org-panel-state'
+import { usePendingPelagoOrgRailNavigation } from './pelago-org-rail-navigation'
 
 export type OrgJumpOption =
   | { kind: 'dept'; id: string; label: string; subtitle: string }
@@ -84,6 +85,28 @@ export function usePelagoOrgSearchJumpState({
     },
     [departments, setCollapsedDeptIds]
   )
+
+  const pendingRailNav = usePendingPelagoOrgRailNavigation()
+  const appliedJumpNonceRef = useRef<number | null>(null)
+  useEffect(() => {
+    const jump = pendingRailNav?.jump
+    if (!jump || appliedJumpNonceRef.current === pendingRailNav.nonce) {
+      return
+    }
+    appliedJumpNonceRef.current = pendingRailNav.nonce
+    if (jump.kind === 'dept') {
+      handleSearchJump({ kind: 'dept', id: jump.id, label: jump.id, subtitle: '' })
+    } else {
+      const bot = bots.find((entry) => entry.id === jump.id)
+      handleSearchJump({
+        kind: 'bot',
+        id: jump.id,
+        label: bot?.name ?? jump.id,
+        subtitle: '',
+        deptId: bot?.org?.departmentId ?? null
+      })
+    }
+  }, [bots, handleSearchJump, pendingRailNav])
 
   return { searchQuery, setSearchQuery, deptNameById, searchJumpContextValue, handleSearchJump }
 }

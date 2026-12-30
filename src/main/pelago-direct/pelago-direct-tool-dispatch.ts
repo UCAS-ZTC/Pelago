@@ -1,15 +1,14 @@
 // Per-call policy gate, CAS approval/question prompts, journal revision, and diff emission.
+import { repeatVerdict } from './pelago-direct-repeat-guard'
 import { randomUUID } from 'node:crypto'
 import type { AgentJournalToolCallItem } from '../../shared/agent-session/journal/agent-session-journal-types'
 import type { NativeChatWebSearchResult } from '../../shared/native-chat/tools/native-chat-tool-identity'
-import {
-  isPelagoControlledBrowserMutatingTool,
-  isPelagoControlledBrowserToolName
-} from '../../shared/ztc-bots/pelago-controlled-browser-contract'
+import { isPelagoControlledBrowserMutatingTool } from '../../shared/ztc-bots/pelago-controlled-browser-contract'
 import { REPLY_ONLY_REFUSAL } from '../bots/bot-look-around-policy'
 import { runWithIdeAskBrowserToctouPin } from './pelago-direct-browser-policy'
 import type { ControlledBrowserPinnedTargetExpectation } from './pelago-direct-browser-port'
 import { isPelagoDirectCollabToolName } from './pelago-direct-collab-tool-defs'
+import { needsLiveWebPolicyForDirectCall } from './pelago-direct-gh-read'
 import { ENABLE_TOOLS_TOOL_NAME } from './pelago-direct-compact-tools'
 import {
   buildDirectJournalIdentity,
@@ -18,6 +17,7 @@ import {
 } from './pelago-direct-journal-input'
 import { buildDirectJournalPayload, scrubDirectToolText } from './pelago-direct-output-sanitizer'
 import { STEER_SKIPPED_TOOL_OUTPUT } from './pelago-direct-steering'
+import { countingStepToolCall } from './pelago-direct-step-tool-record'
 import type { PendingDirectToolCall } from './pelago-direct-stream-iteration'
 import { isPelagoDirectToolName } from './pelago-direct-tool-definitions'
 import {
@@ -27,14 +27,15 @@ import {
   makeDirectToolResult
 } from './pelago-direct-tool-dispatch-executors'
 import {
-  resolveAuthorizedSharedDeliverableFlags,
-  type DirectToolDispatchContext,
-  type DirectToolDispatchOutcome
+  applyGrantedExternalAccess,
+  resolveAuthorizedSharedDeliverableFlags, resolveOwnAgentReadCheck,
+  type DirectToolDispatchContext, type DirectToolDispatchOutcome
 } from './pelago-direct-tool-dispatch-helpers'
 import {
   capturePreExecutionAuditState,
   evaluateExecutionGovernanceGate
 } from './pelago-direct-tool-exec-gate'
+import { emitOversizedNoUndoNoticeIfNeeded } from './pelago-direct-tool-exec-audit-preview'
 import { classifyDirectToolPolicy } from './pelago-direct-tool-policy'
 import {
   executeDirectAskUserQuestion,
@@ -45,7 +46,6 @@ import {
   type PinnedVaultApprovalState
 } from './pelago-direct-vault-precheck'
 import { isPelagoDirectVaultProxyToolName } from './pelago-direct-vault-tool-defs'
-import { isPelagoDirectWebToolName } from './pelago-direct-web-tool-defs'
 
 import { dispatchDirectPtcBatchToolCall } from './ptc/pelago-direct-ptc-dispatch'
 import { PTC_TOOL_NAME } from './ptc/pelago-direct-ptc-types'
@@ -65,7 +65,14 @@ export type {
 } from './pelago-direct-tool-dispatch-helpers'
 
 /** Validates, authorizes, runs, and journals one Pelago Direct tool call. */
-export async function dispatchDirectToolCall(
+export function dispatchDirectToolCall(
+  call: PendingDirectToolCall,
+  ctx: DirectToolDispatchContext
+): Promise<DirectToolDispatchOutcome> {
+  return countingStepToolCall(call, ctx, () => runDirectToolCall(call, ctx))
+}
+
+async function runDirectToolCall(
   call: PendingDirectToolCall,
   ctx: DirectToolDispatchContext
 ): Promise<DirectToolDispatchOutcome> {
@@ -132,8 +139,7 @@ export async function dispatchDirectToolCall(
   }
 
   const isBotSession = ctx.isBotHomeSession === true
-  const needsLiveWebPolicy =
-    isPelagoDirectWebToolName(call.name) || isPelagoControlledBrowserToolName(call.name)
+  const needsLiveWebPolicy = needsLiveWebPolicyForDirectCall(call.name, parsed.value)
   const liveWebAccessPolicy =
     needsLiveWebPolicy && ctx.getWebAccessPolicy
       ? await ctx
@@ -144,15 +150,15 @@ export async function dispatchDirectToolCall(
     liveWebAccessPolicy !== ctx.webAccessPolicy
       ? { ...ctx, webAccessPolicy: liveWebAccessPolicy }
       : ctx
-  const { isAuthorizedSharedDeliverableWrite, isAuthorizedSharedDeliverableMutation } =
+  const { isAuthorizedSharedDeliverableWrite, isAuthorizedSharedDeliverableMutation, isAuthorizedExternalWrite } =
     await resolveAuthorizedSharedDeliverableFlags(call.name, parsed.value, liveCtx)
 
-  const verdict = classifyDirectToolPolicy(call.name, parsed.value, {
+  const verdict = repeatVerdict(ctx.sessionId, call.name, parsed.value) ?? classifyDirectToolPolicy(call.name, parsed.value, {
     permissionMode: liveCtx.permissionMode,
     interactionMode: liveCtx.interactionMode,
     readOnlyMode: liveCtx.readOnlyMode,
     alwaysAllowed: liveCtx.alwaysAllowed,
-    sessionId: liveCtx.sessionId, launchDirectory: liveCtx.launchDirectory, readonlyAllowedDirs: liveCtx.readonlyAllowedDirs, subordinateHomes: liveCtx.subordinateHomes, writableAllowedDirs: liveCtx.writableAllowedDirs,
+    sessionId: liveCtx.sessionId, launchDirectory: liveCtx.launchDirectory, readonlyAllowedDirs: liveCtx.readonlyAllowedDirs, readonlyAllowedFiles: liveCtx.readonlyAllowedFiles, subordinateHomes: liveCtx.subordinateHomes, writableAllowedDirs: liveCtx.writableAllowedDirs, externalWriteScope: liveCtx.externalWriteScope, canReadOwnAgentSession: resolveOwnAgentReadCheck(liveCtx),
     secrets: liveCtx.secrets,
     mcpToolMeta: liveCtx.mcpToolMeta,
     isBotSession,
@@ -163,18 +169,12 @@ export async function dispatchDirectToolCall(
     vaultProxyEnabled: liveCtx.vaultProxyEnabled,
     hasCollabServices: Boolean(liveCtx.pelagoDirectCollab),
     isAuthorizedSharedDeliverableWrite,
+    isAuthorizedExternalWrite,
     webAccessPolicy: liveCtx.webAccessPolicy
   })
   if (verdict.decision === 'deny') {
     emitToolRow('failed', verdict.reason)
-    return makeDirectToolResult(
-      call,
-      verdict.reason,
-      true,
-      liveCtx.secrets,
-      undefined,
-      liveCtx.maxToolResultBytes
-    )
+    return makeDirectToolResult(call, verdict.reason, true, liveCtx.secrets, undefined, liveCtx.maxToolResultBytes)
   }
   ctx.compactToolController?.autoActivateIfAuthorized(call.name)
 
@@ -184,7 +184,8 @@ export async function dispatchDirectToolCall(
       call,
       parsed.value,
       liveCtx,
-      isAuthorizedSharedDeliverableMutation
+      isAuthorizedSharedDeliverableMutation,
+      { directPolicyDecision: verdict.decision }
     )
     if (execGate.kind === 'interrupted') {
       emitToolRow('failed', execGate.message, 'interrupted')
@@ -194,8 +195,6 @@ export async function dispatchDirectToolCall(
       emitToolRow('failed', execGate.reason)
       return makeDirectToolResult(call, execGate.reason, true, ctx.secrets)
     }
-    const approvedProposalId =
-      execGate.kind === 'approved' ? execGate.approvedProposalId : undefined
     let pinnedVaultApproval: PinnedVaultApprovalState | null =
       execGate.kind === 'approved' ? (execGate.pinnedVaultApproval ?? null) : null
     let pinnedBrowserTarget: ControlledBrowserPinnedTargetExpectation | null =
@@ -248,13 +247,12 @@ export async function dispatchDirectToolCall(
       return makeDirectToolResult(call, questionResult.text, false, ctx.secrets)
     }
 
-    const preAudit = await capturePreExecutionAuditState(
-      call,
-      parsed.value,
-      ctx,
-      isAuthorizedSharedDeliverableMutation,
-      approvedProposalId
-    )
+    const execCtx = execGate.kind === 'approved' ? applyGrantedExternalAccess(liveCtx, execGate) : liveCtx
+    const preAudit =
+      execGate.kind === 'approved' && execGate.preCapturedFileTarget
+        ? { approvedProposalId: execGate.approvedProposalId, standingPermission: execGate.standingPermission, fileTarget: execGate.preCapturedFileTarget }
+        : await capturePreExecutionAuditState(call, parsed.value, execCtx, isAuthorizedSharedDeliverableMutation, execGate.kind === 'approved' ? execGate : undefined)
+    emitOversizedNoUndoNoticeIfNeeded(execGate.kind, preAudit.fileTarget?.before?.snapshotOmittedReason, ctx.emitApprovalWaitNotice)
 
     const mcpMeta = ctx.mcpToolMeta?.get(call.name)
     if (mcpMeta) {
@@ -294,7 +292,7 @@ export async function dispatchDirectToolCall(
       call,
       toolName: call.name,
       parsedArgs: parsed.value,
-      liveCtx,
+      liveCtx: execCtx,
       needsLiveWebPolicy,
       governancePolicy: execGate.governancePolicy,
       pinnedVaultApproval,

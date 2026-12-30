@@ -103,6 +103,7 @@ describe('P2-3 execution governance & rollback UI', () => {
           onActivate={() => undefined}
           onDecideProposal={() => undefined}
           onAcceptDelegation={() => undefined}
+          onSendBackDelegation={async () => true}
         />
       </ul>
     )

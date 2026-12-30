@@ -114,8 +114,12 @@ export type ModelFabricIrBuiltinToolKind =
   | 'image_generation'
   | 'other'
 
+/** The group a tool came in, and its own name there. */
+export type ModelFabricToolGroup = { namespace: string; name: string }
+
 export type ModelFabricIrTool = {
   name: string
+  group?: ModelFabricToolGroup
   kind?: 'function' | 'custom' | 'builtin'
   description?: string
   inputSchema: Record<string, unknown>

@@ -1,4 +1,5 @@
 // Sandboxed executors for Pelago Direct file, search & shell tools (zero Electron / raw child_process).
+import { precheckDirectRunShell } from './pelago-direct-python-fs-check'
 import { describeTextLength } from './pelago-direct-text-length'
 import type { DirectToolDiff } from './pelago-direct-file-io'
 import { execDirectReadFile } from './pelago-direct-read-doc'
@@ -14,6 +15,7 @@ import type { PelagoRoutableTier } from '../../shared/ztc-bots/pelago-model-regi
 import type { PelagoVerifiedArtifact } from '../../shared/ztc-bots/pelago-verified-artifact-contract'
 import type { PelagoWebAccessPolicy } from '../../shared/ztc-bots/pelago-web-access-policy'
 import type { RegisteredReadableWorkspace } from '../bots/pelago-registered-workspaces'
+import type { ExternalWriteScope } from '../bots/owner-named-places/owner-named-write-policy'
 import type { ReadOnlySessionMode } from '../bots/bot-look-around-policy'
 import type { ModelFabricRuntimeService } from '../model-fabric/model-fabric-runtime-service'
 import type { ModelFabricIrImagePart } from '../model-fabric/model-fabric-ir-types'
@@ -21,28 +23,20 @@ import { execDirectControlledBrowserTool } from './pelago-direct-browser-executo
 import type { PelagoBrowserAuditMeta } from './pelago-direct-browser-governance'
 import type { ControlledBrowserPinnedTargetExpectation } from './pelago-direct-browser-port'
 import { execDirectExtractGrounded } from './pelago-direct-extract-tool'
-import {
-  execDirectResolveReference,
-  type DirectReferenceResolverFn
-} from './pelago-direct-reference-tool'
-import {
-  execDirectGeneratePresentation,
-  execDirectVerifyPresentation
-} from '../pelago-presentations/pelago-presentation-direct-tools'
-import {
-  execDirectCreateDocument,
-  execDirectCreateSpreadsheet
-} from '../pelago-office-files/pelago-office-direct-tools'
+import { execDirectResolveReference, type DirectReferenceResolverFn } from './pelago-direct-reference-tool'
+import { execDirectGeneratePresentation, execDirectVerifyPresentation } from '../pelago-presentations/pelago-presentation-direct-tools'
+import { execDirectEditPresentation } from '../pelago-presentations/pelago-pptx-edit-direct-tool'
+import { OFFICE_TOOL_EXECUTORS } from '../pelago-office-files/pelago-office-direct-tools'
+import type { PelagoDirectExecutionGovernanceBridge } from './pelago-direct-exec-governance-helpers'
+import { execDirectUndoFileChange } from './pelago-direct-undo-tool-def'
 import { officeToolInsteadOfText } from './pelago-direct-file-write-tools'
 import { memoryRewriteRefusal } from './pelago-direct-own-memory-guard'
 import { execDirectGrep, execDirectListFiles } from './pelago-direct-search-tools'
 import type { PelagoDirectToolName } from './pelago-direct-tool-definitions'
 import { execDirectWebFetch, execDirectWebSearch } from './pelago-direct-web-executor'
 import type { PelagoWebAuditMeta } from './pelago-direct-web-governance'
-import {
-  execDirectVaultHttpRequest,
-  execDirectVaultListCredentials
-} from './pelago-direct-vault-executor'
+import { execDirectVaultHttpRequest, execDirectVaultListCredentials } from './pelago-direct-vault-executor'
+import { execDirectServerTool } from './pelago-direct-server-executor'
 import type { PelagoVaultProxyAuditMeta } from './pelago-direct-vault-governance'
 import type { PinnedVaultApprovalState } from './pelago-direct-vault-precheck'
 import type { RtkFinopsRecorderTarget } from './pelago-direct-rtk-output-filter'
@@ -65,7 +59,9 @@ export type DirectToolExecutionOutput = {
 export type DirectToolRunContext = {
   launchDirectory: string
   sessionId: string
+  turnId?: string
   botId?: string
+  undoFileChange?: PelagoDirectExecutionGovernanceBridge['undoFileChange']
   actsForOwner?: boolean
   readOnlyMode?: ReadOnlySessionMode | null
   isStructuredWorkerSession?: boolean
@@ -85,10 +81,13 @@ export type DirectToolRunContext = {
   subordinateHomes?: readonly string[]
   readonlyAllowedFiles?: readonly string[]
   writableAllowedDirs?: readonly string[]
+  externalWriteScope?: ExternalWriteScope
   readonlyAllowedWorkspaces?: readonly RegisteredReadableWorkspace[]
   allowedTiers?: readonly PelagoRoutableTier[]
   activeSelection?: ModelFabricSelectionRef
   supportsVision?: boolean
+  imageOutputMode?: 'inline' | 'text-only-cli'
+  invokedViaEmployeeCli?: boolean
   overflowBaseDir?: string
   webAccessPolicy?: PelagoWebAccessPolicy
   modelFabricService?: Pick<ModelFabricRuntimeService, 'streamIr' | 'completeIrText' | 'store'>
@@ -127,6 +126,10 @@ function resolveSessionBridge(ctx: DirectToolRunContext) {
   return getSessionWorkspaceBridge(ctx.sessionId) ?? new LocalWorkspaceBridge(ctx.launchDirectory)
 }
 
+function bridgeWriteOpts(ctx: DirectToolRunContext) {
+  return { signal: ctx.signal, writableAllowedDirs: ctx.writableAllowedDirs, externalWriteScope: ctx.externalWriteScope }
+}
+
 async function execWriteFile(
   args: Record<string, unknown>,
   ctx: DirectToolRunContext
@@ -138,10 +141,7 @@ async function execWriteFile(
     officeToolInsteadOfText(rawPath) ??
     (await memoryRewriteRefusal({ ...ctx, path: rawPath, content, home: ctx.launchDirectory }, bridge))
   if (refusal) { return { text: refusal, isError: true } }
-  const res = await bridge.writeTextFile(rawPath, content, {
-    signal: ctx.signal,
-    writableAllowedDirs: ctx.writableAllowedDirs
-  })
+  const res = await bridge.writeTextFile(rawPath, content, bridgeWriteOpts(ctx))
   return {
     text: `${res.created ? 'Created' : 'Wrote'} ${res.displayPath} (${res.byteLength} bytes, ${describeTextLength(content)}).`,
     isError: false,
@@ -156,10 +156,7 @@ async function execEditFile(
   const rawPath = requiredString(args, 'path')
   const bridge = resolveSessionBridge(ctx)
   if (Array.isArray(args.hashline_edits)) {
-    const res = await bridge.editHashlineFile(rawPath, args.hashline_edits, {
-      signal: ctx.signal,
-      writableAllowedDirs: ctx.writableAllowedDirs
-    })
+    const res = await bridge.editHashlineFile(rawPath, args.hashline_edits, bridgeWriteOpts(ctx))
     if ('errorText' in res) {
       return { text: res.errorText, isError: true }
     }
@@ -176,10 +173,7 @@ async function execEditFile(
   const oldText = requiredString(args, 'old_text')
   const newText = requiredString(args, 'new_text')
   const replaceAll = args.replace_all === true
-  const res = await bridge.editTextFile(rawPath, oldText, newText, replaceAll, {
-    signal: ctx.signal,
-    writableAllowedDirs: ctx.writableAllowedDirs
-  })
+  const res = await bridge.editTextFile(rawPath, oldText, newText, replaceAll, bridgeWriteOpts(ctx))
   if ('errorText' in res) {
     return { text: res.errorText, isError: true }
   }
@@ -195,10 +189,7 @@ async function execDeleteFile(
   ctx: DirectToolRunContext
 ): Promise<DirectToolExecutionOutput> {
   const rawPath = requiredString(args, 'path')
-  const res = await resolveSessionBridge(ctx).deleteFile(rawPath, {
-    signal: ctx.signal,
-    writableAllowedDirs: ctx.writableAllowedDirs
-  })
+  const res = await resolveSessionBridge(ctx).deleteFile(rawPath, bridgeWriteOpts(ctx))
   return { text: `Deleted ${res.displayPath}.`, isError: false }
 }
 
@@ -216,6 +207,9 @@ async function execRunShell(
   liveBotToolsToken: string | undefined
 ): Promise<DirectToolExecutionOutput> {
   const command = requiredString(args, 'command')
+  const cwd = optionalString(args, 'cwd')
+  const pre = await precheckDirectRunShell(command, ctx, cwd)
+  if (pre.refusal) { return { text: pre.refusal, isError: true } }
   // Strip ambient Pelago RPC/CLI auth from non-orchestration shell commands inside isolated workers
   // so repo test/build scripts cannot read or abuse `orca_botcli_*` credentials.
   const stripAmbientOrcaAuth =
@@ -226,16 +220,17 @@ async function execRunShell(
     botToolsToken: liveBotToolsToken,
     stripAmbientOrcaAuth,
     command,
-    cwd: optionalString(args, 'cwd'),
+    cwd,
     timeoutMs: optionalPositiveInt(args, 'timeout_ms'),
     signal: ctx.signal,
     baseEnv: ctx.baseEnv,
     vaultSecrets: secrets,
+    readonlyAllowedDirs: ctx.readonlyAllowedDirs, writableAllowedDirs: ctx.writableAllowedDirs, subordinateHomes: ctx.subordinateHomes, actsForOwner: ctx.actsForOwner,
     rtkOutputCompression: ctx.rtkOutputCompression,
     rtkFinopsLedger: ctx.rtkFinopsLedger,
     botId: ctx.botId
   })
-  return { text: res.combinedText, isError: res.isError }
+  return { text: res.combinedText, isError: res.isError, ...(pre.untrustedSourceLabel ? { untrustedSourceLabel: pre.untrustedSourceLabel } : {}) }
 }
 
 const DIRECT_SANDBOXED_TOOL_EXECUTORS = {
@@ -245,16 +240,19 @@ const DIRECT_SANDBOXED_TOOL_EXECUTORS = {
   write_file: (args, ctx) => execWriteFile(args, ctx),
   edit_file: (args, ctx) => execEditFile(args, ctx),
   delete_file: (args, ctx) => execDeleteFile(args, ctx),
+  undo_file_change: (args, ctx) => execDirectUndoFileChange(args, ctx),
   extract_grounded: (args, ctx) => execDirectExtractGrounded(args, ctx),
   resolve_reference: (args, ctx, secrets) => execDirectResolveReference(args, ctx, secrets),
   generate_presentation: (args, ctx) => execDirectGeneratePresentation(args, ctx),
+  edit_presentation: (args, ctx) => execDirectEditPresentation(args, ctx),
   verify_presentation: (args, ctx) => execDirectVerifyPresentation(args, ctx),
-  create_document: (args, ctx) => execDirectCreateDocument(args, ctx),
-  create_spreadsheet: (args, ctx) => execDirectCreateSpreadsheet(args, ctx),
+  ...OFFICE_TOOL_EXECUTORS,
   web_search: (args, ctx, secrets) => execDirectWebSearch(args, ctx, secrets),
   web_fetch: (args, ctx, secrets) => execDirectWebFetch(args, ctx, secrets),
   vault_list_credentials: (_args, ctx, secrets) => execDirectVaultListCredentials(ctx, secrets),
   vault_http_request: (args, ctx, secrets) => execDirectVaultHttpRequest(args, ctx, secrets),
+  server_run: (args, ctx, secrets) => execDirectServerTool('server_run', args, ctx, secrets),
+  server_copy: (args, ctx, secrets) => execDirectServerTool('server_copy', args, ctx, secrets),
   browser_open: (args, ctx, secrets) => execDirectControlledBrowserTool('browser_open', args, ctx, secrets),
   browser_snapshot: (args, ctx, secrets) => execDirectControlledBrowserTool('browser_snapshot', args, ctx, secrets),
   browser_click: (args, ctx, secrets) => execDirectControlledBrowserTool('browser_click', args, ctx, secrets),

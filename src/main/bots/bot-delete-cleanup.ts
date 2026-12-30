@@ -55,6 +55,7 @@ export async function deleteBotWithSecurityCleanup(
   }
   if (bot) {
     await runtime.pelagoOrg.onBotDeleted(bot.id, bot.name).catch(() => {})
+    await runtime.pelagoPipelines?.onBotDeleted(bot.id).catch(() => {})
     await getHostPelagoCredentialVaultStore()
       .pruneDeletedBotAcl(bot.id)
       .catch(() => {})

@@ -3,6 +3,7 @@ import type { Bot } from '../../shared/bot-types'
 import { isOrgAncestor } from '../../shared/ztc-bots/pelago-org-tree'
 import { parseDelegationDeliverables } from '../bots/pelago-org/pelago-delegation-deliverables'
 import { enrichDelegationReportResult } from '../bots/pelago-org/pelago-delegation-report-enrichment'
+import { formatSkippedSharedFilesNote } from '../bots/pelago-org/pelago-handed-file-carry'
 import type { OrcaRuntimeService } from '../runtime/orca-runtime'
 import type { PelagoDirectCollabServices } from './pelago-direct-collab-types'
 import { collectActiveModelFabricVaultSecrets } from './pelago-direct-model-catalog'
@@ -31,15 +32,22 @@ export async function dispatchCollabDelegation(
     timeoutMinutes: input.timeoutMinutes,
     tier: input.tier,
     specialty: input.specialty,
-    taskKind: input.taskKind
+    taskKind: input.taskKind,
+    sharedFiles: input.sharedFiles,
+    readonlyAllowedFiles: input.readonlyAllowedFiles
   })
+  const skippedNote = formatSkippedSharedFilesNote(delegation.skippedSharedFiles)
   return {
     ok: true,
     delegationId: delegation.delegationId,
     assigneeBotId: delegation.assigneeBotId,
     status: delegation.status,
     batchId: delegation.batchId,
-    ...(delegation.routing ? { routing: delegation.routing } : {})
+    ...(delegation.routing ? { routing: delegation.routing } : {}),
+    ...(delegation.sharedFiles?.length ? { sharedFiles: delegation.sharedFiles } : {}),
+    ...(delegation.skippedSharedFiles?.length
+      ? { skippedSharedFiles: delegation.skippedSharedFiles, note: skippedNote }
+      : {})
   }
 }
 
@@ -55,6 +63,7 @@ export async function reportCollabDelegation(
     verifiedSessionId: sessionId,
     delegationId: input.delegationId,
     deliverablePaths: input.deliverablePaths,
+    checks: input.checks,
     artifactIds: input.artifactIds
   })
   const delegation = await runtime.pelagoOrg.supervisor.report({
@@ -99,20 +108,50 @@ export async function actOnCollabDelegation(
   input: Parameters<PelagoDirectCollabServices['actOnDelegation']>[1]
 ): ReturnType<PelagoDirectCollabServices['actOnDelegation']> {
   const vaultSecrets = await collectActiveModelFabricVaultSecrets().catch(() => [])
+  const safeFeedback = input.feedback ? scrubDirectToolText(input.feedback, vaultSecrets) : undefined
+  const safeNote = input.note ? scrubDirectToolText(input.note, vaultSecrets) : undefined
+  if (input.batchId) {
+    if (input.action !== 'accept') {
+      throw new Error('Batch action is only supported for "accept".')
+    }
+    const batch = await runtime.pelagoOrg.supervisor.acceptBatch({
+      callerBot,
+      batchId: input.batchId,
+      feedback: safeFeedback,
+      note: safeNote
+    })
+    return {
+      ok: true,
+      batchId: batch.batchId,
+      acceptedCount: batch.acceptedCount,
+      skippedCount: batch.skippedCount,
+      accepted: batch.accepted.map((d) => ({ delegationId: d.delegationId, status: d.status })),
+      skipped: batch.skipped
+    }
+  }
+  if (!input.delegationId) {
+    throw new Error('Provide either delegationId or batchId.')
+  }
   const delegation = await runtime.pelagoOrg.supervisor.actOnDelegation({
     callerBot,
     delegationId: input.delegationId,
     action: input.action,
-    feedback: input.feedback ? scrubDirectToolText(input.feedback, vaultSecrets) : undefined
+    feedback: safeFeedback,
+    note: safeNote
   })
   if (input.action === 'reject' && delegation.status === 'in_progress') {
     runtime.pelagoOrg.armStallWatchdog()
   }
+  const skippedNote = formatSkippedSharedFilesNote(delegation.skippedSharedFiles)
   return {
     ok: true,
     delegationId: delegation.delegationId,
     status: delegation.status,
-    revisionCount: delegation.revisionCount
+    revisionCount: delegation.revisionCount,
+    ...(delegation.sharedFiles?.length ? { sharedFiles: delegation.sharedFiles } : {}),
+    ...(delegation.skippedSharedFiles?.length
+      ? { skippedSharedFiles: delegation.skippedSharedFiles, note: skippedNote }
+      : {})
   }
 }
 
@@ -165,6 +204,15 @@ export async function listCollabDelegations(
         ...(deliv.artifactIds.length > 0 ? { artifactIds: deliv.artifactIds } : {}),
         ...(deliv.deliverablePaths.length > 0
           ? { deliverablePaths: deliv.deliverablePaths.map(scrub) }
+          : {}),
+        ...(d.sharedFiles && d.sharedFiles.length > 0
+          ? {
+              sharedFiles: d.sharedFiles.map((file) => ({
+                name: scrub(file.name),
+                path: scrub(file.path),
+                sizeBytes: file.sizeBytes
+              }))
+            }
           : {})
       }
     })

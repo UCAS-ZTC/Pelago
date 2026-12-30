@@ -2,25 +2,23 @@
 import type { Bot, BotAgent } from '../../../shared/bot-types'
 import { modelFabricSelectionsEqual } from '../../../shared/model-fabric/model-fabric-identifiers'
 import type { PelagoDepartmentRecord } from '../../../shared/ztc-bots/pelago-department-schema'
-import { ancestorDepartmentsOf } from '../../../shared/ztc-bots/pelago-department-tree'
 import {
   CORRUPT_MODEL_POLICY_FAIL_CLOSED,
   lockModelPolicyFailClosed,
   resolveEffectiveModelPolicy,
   type EffectivePelagoModelPolicy
 } from '../../../shared/ztc-bots/pelago-model-policy-resolution'
-import { resolveModelClassification } from '../../../shared/ztc-bots/pelago-model-registry-defaults'
 import type {
-  PelagoModelCatalogEntry,
   PelagoModelPolicy,
   PelagoTaskKind
 } from '../../../shared/ztc-bots/pelago-model-registry-schema'
-import { normalizeBotOrg } from '../../../shared/ztc-bots/pelago-org-tree'
 import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
 import { evaluateLayeredBotBudgetStatus } from './pelago-layered-budget'
 import { buildPelagoModelCatalog } from './pelago-model-catalog-aggregator'
 import { readCompanyModelPolicy, readModelCatalogOverrides } from './pelago-model-registry-store'
+import { departmentPoliciesOf } from './pelago-model-policy-chain'
 import { resolveModelRoute, type ModelRouteRequest } from './pelago-model-router'
+import { tierOfModel } from './pelago-model-tier-lookup'
 
 /** Computes effective 3-layer policy synchronously from pre-loaded company policy & departments. */
 export function resolveEffectiveModelPolicyFromLoaded(
@@ -39,22 +37,9 @@ export function resolveEffectiveModelPolicyFromLoaded(
       bot: bot.modelPolicy
     })
   }
-  const org = normalizeBotOrg(bot)
-  const deptId = org.departmentId ?? departments.find((d) => d.headBotId === bot.id)?.deptId ?? null
-  const chain = deptId
-    ? ancestorDepartmentsOf(departments, deptId)
-        .toReversed()
-        .map((d) => d.modelPolicy)
-    : []
-  if (deptId) {
-    const selfDept = departments.find((d) => d.deptId === deptId)
-    if (selfDept) {
-      chain.push(selfDept.modelPolicy)
-    }
-  }
   return resolveEffectiveModelPolicy({
     company,
-    departmentChain: chain,
+    departmentChain: departmentPoliciesOf(departments, bot),
     bot: bot.modelPolicy
   })
 }
@@ -90,29 +75,6 @@ export async function loadEffectiveModelPolicyForBot(
   }
 }
 
-function resolveFallbackTier(
-  bot: Bot,
-  allEntries: readonly PelagoModelCatalogEntry[],
-  overrides: Awaited<ReturnType<typeof readModelCatalogOverrides>>
-) {
-  const fallbackModel = bot.modelFabric?.modelId ?? bot.launch?.model
-  const fallbackProviderId = bot.modelFabric?.providerId
-  if (!fallbackModel) {
-    return { fallbackModel, fallbackProviderId, fallbackModelTier: undefined }
-  }
-  const needle = fallbackModel.toLowerCase()
-  const hit = allEntries.find(
-    (e) =>
-      (e.providerId ?? undefined) === (fallbackProviderId ?? undefined) &&
-      (e.agent === bot.agent || Boolean(e.compatibleAgents?.includes(bot.agent))) &&
-      e.modelId.toLowerCase() === needle
-  )
-  const fallbackModelTier =
-    hit?.tier ??
-    resolveModelClassification(bot.agent, fallbackModel, overrides, fallbackProviderId).tier
-  return { fallbackModel, fallbackProviderId, fallbackModelTier }
-}
-
 /** Convenience runtime resolver aggregating catalog + effective policy for a bot. */
 export async function resolveBotModelRouteRuntime(
   runtime: OrcaRuntimeService,
@@ -142,8 +104,10 @@ export async function resolveBotModelRouteRuntime(
         effectiveBudget: effective.budget
       })
     ).hardLocked
-  const { fallbackModel, fallbackProviderId, fallbackModelTier } = resolveFallbackTier(
-    bot,
+  const fallbackModel = bot.modelFabric?.modelId ?? bot.launch?.model
+  const fallbackProviderId = bot.modelFabric?.providerId
+  const fallbackModelTier = tierOfModel(
+    { agent: bot.agent, providerId: fallbackProviderId, model: fallbackModel },
     fullCatalog.entries,
     overrides
   )
@@ -211,12 +175,11 @@ export async function resolveBackgroundTaskBot(
       if (supported.length === 0) {
         return []
       }
-      const nextAgent =
-        bot.agent === 'pelago-direct' && supported.includes('pelago-direct')
-          ? 'pelago-direct'
-          : supported.includes(entry.agent)
-            ? entry.agent
-            : supported[0]!
+      const nextAgent = supported.includes(bot.agent)
+        ? bot.agent
+        : supported.includes(entry.agent)
+          ? entry.agent
+          : supported[0]!
       return [
         nextAgent === entry.agent &&
         (!entry.compatibleAgents || supported.length === entry.compatibleAgents.length)
@@ -230,8 +193,10 @@ export async function resolveBackgroundTaskBot(
       }
       return bot
     }
-    const { fallbackModel, fallbackProviderId, fallbackModelTier } = resolveFallbackTier(
-      bot,
+    const fallbackModel = bot.modelFabric?.modelId ?? bot.launch?.model
+    const fallbackProviderId = bot.modelFabric?.providerId
+    const fallbackModelTier = tierOfModel(
+      { agent: bot.agent, providerId: fallbackProviderId, model: fallbackModel },
       fullCatalog.entries,
       overrides
     )

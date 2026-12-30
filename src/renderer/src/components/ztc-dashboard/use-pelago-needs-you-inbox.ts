@@ -2,7 +2,9 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useLiveAccessRequests } from '@/components/activity/inbox/use-live-access-requests'
 import { useLiveDashboardSnapshot } from '@/components/dashboard/snapshot/useLiveDashboardSnapshot'
-import { useTranslate } from '@/i18n/use-translate'
+import type { PelagoPipelinesRpcTarget } from '@/components/pelago-pipelines/pelago-pipelines-client'
+import { useWorkflowDrafts } from '@/components/pelago-workflows/pelago-workflow-drafts-store'
+import { useIntlLocale, useTranslate } from '@/i18n/use-translate'
 import { readBotItemsNeedingOwner } from '@/lib/bot-catalog-snapshot'
 import { botTarget } from '@/lib/bot-hosts'
 import { onBotsChanged } from '@/lib/bots-changed-window-event'
@@ -26,10 +28,13 @@ const BOT_FETCH_BATCH_SIZE = 6
 
 export function usePelagoNeedsYouInbox({
   hostId,
+  target,
   bots,
   orgState
 }: {
   hostId: ExecutionHostId
+  /** Without it, proposed workflows are not listed. */
+  target?: PelagoPipelinesRpcTarget
   bots: readonly Bot[]
   orgState: PelagoOrgStateSnapshot | null
 }): {
@@ -41,6 +46,8 @@ export function usePelagoNeedsYouInbox({
   const t = useTranslate()
   const dashboard = useLiveDashboardSnapshot()
   const accessRequests = useLiveAccessRequests()
+  const intlLocale = useIntlLocale()
+  const { drafts: workflowDrafts } = useWorkflowDrafts({ hostId, target })
   const [botNeedsYou, setBotNeedsYou] = useState<BotNeedsYouEntry[]>([])
   const [botItemsLoading, setBotItemsLoading] = useState(false)
   const seqRef = useRef(0)
@@ -131,12 +138,14 @@ export function usePelagoNeedsYouInbox({
         accessRequests,
         botNeedsYou,
         dashboardCards: dashboard.cards,
+        workflowDrafts,
         liveBotById,
         botNameById,
         t,
+        intlLocale,
         now: minute
       }),
-    [accessRequests, botNameById, botNeedsYou, dashboard.cards, hostId, liveBotById, minute, orgState, t]
+    [accessRequests, botNameById, botNeedsYou, dashboard.cards, hostId, intlLocale, liveBotById, minute, orgState, t, workflowDrafts]
   )
 
   return { items, dashboardCards: dashboard.cards, botItemsLoading, refreshBotItems }

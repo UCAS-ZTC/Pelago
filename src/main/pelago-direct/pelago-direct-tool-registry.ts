@@ -24,21 +24,28 @@ const BUILTIN_DIRECT_TOOL_DESCRIPTORS: readonly DirectToolDescriptor[] = [
   { name: 'write_file', accessKind: 'edit', compactCategory: 'core', untrustedOutput: false },
   { name: 'edit_file', accessKind: 'edit', compactCategory: 'core', untrustedOutput: false },
   { name: 'delete_file', accessKind: 'delete', compactCategory: 'files_extra', untrustedOutput: false },
+  { name: 'undo_file_change', accessKind: 'edit', compactCategory: 'core', untrustedOutput: false },
   { name: 'run_shell', accessKind: 'shell', compactCategory: 'core', untrustedOutput: false },
   { name: 'run_batch_script', accessKind: 'batch', compactCategory: 'files_extra', untrustedOutput: false },
   { name: 'ask_user_question', accessKind: 'question', compactCategory: 'files_extra', untrustedOutput: false },
   { name: 'extract_grounded', accessKind: 'read_only', compactCategory: 'web_research', untrustedOutput: true },
   { name: 'resolve_reference', accessKind: 'strict_read_only', compactCategory: 'files_extra', untrustedOutput: true },
   { name: 'generate_presentation', accessKind: 'edit', compactCategory: 'files_extra', untrustedOutput: false },
+  { name: 'edit_presentation', accessKind: 'edit', compactCategory: 'files_extra', untrustedOutput: false },
   { name: 'create_document', accessKind: 'edit', compactCategory: 'core', untrustedOutput: false },
+  { name: 'edit_document', accessKind: 'edit', compactCategory: 'core', untrustedOutput: false },
   { name: 'create_spreadsheet', accessKind: 'edit', compactCategory: 'core', untrustedOutput: false },
+  { name: 'edit_spreadsheet', accessKind: 'edit', compactCategory: 'core', untrustedOutput: false },
   { name: 'verify_presentation', accessKind: 'read_only', compactCategory: 'web_research', untrustedOutput: false },
   // Web research tools
   { name: 'web_search', accessKind: 'web', compactCategory: 'core', untrustedOutput: true },
   { name: 'web_fetch', accessKind: 'web', compactCategory: 'web_research', untrustedOutput: true },
   // Credential vault proxy tools
-  { name: 'vault_list_credentials', accessKind: 'vault', compactCategory: 'vault', untrustedOutput: true },
-  { name: 'vault_http_request', accessKind: 'vault', compactCategory: 'vault', untrustedOutput: true },
+  ...['vault_list_credentials', 'vault_http_request', 'server_run', 'server_copy'].map(
+    (name) => ({ name, accessKind: 'vault', compactCategory: 'vault', untrustedOutput: true }) as const
+  ),
+  { name: 'company_tool_add', accessKind: 'collab', compactCategory: 'vault', untrustedOutput: false },
+  { name: 'company_overview', accessKind: 'collab', compactCategory: 'collaboration', untrustedOutput: false, managerOnly: true, readOnlyCollab: true },
   // Built-in controlled browser tools
   { name: 'browser_open', accessKind: 'browser', compactCategory: 'browser', untrustedOutput: true },
   { name: 'browser_snapshot', accessKind: 'browser', compactCategory: 'browser', untrustedOutput: true },
@@ -89,17 +96,9 @@ export class DirectToolRegistry {
     return this
   }
 
-  get(name: string): DirectToolDescriptor | undefined {
-    return this.byName.get(name)
-  }
-
-  has(name: string): boolean {
-    return this.byName.has(name)
-  }
-
-  list(): DirectToolDescriptor[] {
-    return [...this.byName.values()]
-  }
+  get(name: string): DirectToolDescriptor | undefined { return this.byName.get(name) }
+  has(name: string): boolean { return this.byName.has(name) }
+  list(): DirectToolDescriptor[] { return [...this.byName.values()] }
 
   namesByPredicate(pred: (d: DirectToolDescriptor) => boolean): ReadonlySet<string> {
     const out = new Set<string>()

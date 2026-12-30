@@ -1,5 +1,9 @@
 // Strict UTF-8 single-command tokenizer & flag validator shared by Pelago Direct command guards.
 import { ORCA_CLI_SHELL_LAUNCHER } from '../../shared/cli/orca-cli-display-command'
+import {
+  isSafeUnderPowerShellRawQuotes,
+  withReadableDrivePaths
+} from './pelago-direct-command-quotes'
 import type {
   GovernedFlagSpec as FlagSpec,
   GovernedParsedToken as ParsedToken
@@ -21,8 +25,13 @@ const FORBIDDEN_UNQUOTED_CHARS_RE =
 // Windows cmd.exe metacharacters dangerous even inside quotes during `.cmd` `%*` reparsing.
 const FORBIDDEN_QUOTED_CMD_METACHARS_RE = /[&|<>^!]/
 const CMD_PERCENT_FOLLOW_RE = /[A-Za-z0-9_~*:%]/
+const GIT_FORMAT_QUOTE_PREFIX_RE = /^--(?:format=|pretty=t?format:|date=format(?:-local)?:)$/
+const CMD_ENV_PAIR_RE = /%[A-Za-z0-9_]+%/
 
-export function tokenizeStrictSingleCommand(raw: string): ParsedToken[] | null {
+export function tokenizeStrictSingleCommand(
+  raw: string,
+  options?: { allowDoubleQuoteEscapes?: boolean; allowGitFormatQuotes?: boolean }
+): ParsedToken[] | null {
   if (!raw || raw.length > MAX_BOT_COMMAND_CHARS || FORBIDDEN_UNIVERSAL_CHARS_RE.test(raw)) {
     return null
   }
@@ -37,6 +46,18 @@ export function tokenizeStrictSingleCommand(raw: string): ParsedToken[] | null {
   let firstQuoteOffset = -1
   let closedQuoteInToken = false
   let quote: "'" | '"' | null = null
+  let sawEscapedQuote = false
+  const allowDqEscapes = options?.allowDoubleQuoteEscapes === true
+  const allowGitFormat = options?.allowGitFormatQuotes === true
+  const isGitFormatToken = (): boolean =>
+    allowGitFormat &&
+    (GIT_FORMAT_QUOTE_PREFIX_RE.test(current) ||
+      current.startsWith('--format=') ||
+      current.startsWith('--pretty=format:') ||
+      current.startsWith('--pretty=tformat:') ||
+      current.startsWith('--date=format') ||
+      tokens.at(-1)?.text === '--format' ||
+      tokens.at(-1)?.text === '--pretty')
 
   for (let i = 0; i < raw.length; i += 1) {
     const ch = raw[i]!
@@ -50,10 +71,16 @@ export function tokenizeStrictSingleCommand(raw: string): ParsedToken[] | null {
         return null
       }
       if (ch === '%') {
-        const prev = i > 0 ? raw[i - 1]! : ''
-        const next = i + 1 < raw.length ? raw[i + 1]! : ''
-        if (!/[0-9]/.test(prev) || (next !== '' && next !== quote && CMD_PERCENT_FOLLOW_RE.test(next))) {
-          return null
+        if (isGitFormatToken()) {
+          if (CMD_ENV_PAIR_RE.test(raw.slice(i))) {
+            return null
+          }
+        } else {
+          const prev = i > 0 ? raw[i - 1]! : ''
+          const next = i + 1 < raw.length ? raw[i + 1]! : ''
+          if (!/[0-9]/.test(prev) || (next !== '' && next !== quote && CMD_PERCENT_FOLLOW_RE.test(next))) {
+            return null
+          }
         }
       }
       if (quote === "'") {
@@ -68,9 +95,16 @@ export function tokenizeStrictSingleCommand(raw: string): ParsedToken[] | null {
         if (ch === '$') {
           return null
         }
-        // Prevent POSIX vs PowerShell backslash-quote escape desync (`\"` or `\\`).
         if (ch === '\\' && (raw[i + 1] === '"' || raw[i + 1] === '\\')) {
-          return null
+          if (!allowDqEscapes) {
+            return null
+          }
+          if (raw[i + 1] === '"') {
+            sawEscapedQuote = true
+          }
+          current += raw[i + 1]!
+          i += 1
+          continue
         }
       }
       current += ch
@@ -91,7 +125,11 @@ export function tokenizeStrictSingleCommand(raw: string): ParsedToken[] | null {
       return null
     }
     if (ch === "'" || ch === '"') {
-      if (current.length > 0 && !current.endsWith('=')) {
+      if (
+        current.length > 0 &&
+        !current.endsWith('=') &&
+        !(allowGitFormat && GIT_FORMAT_QUOTE_PREFIX_RE.test(current))
+      ) {
         return null
       }
       quote = ch
@@ -111,6 +149,9 @@ export function tokenizeStrictSingleCommand(raw: string): ParsedToken[] | null {
   if (quote !== null) {
     return null
   }
+  if (sawEscapedQuote && !isSafeUnderPowerShellRawQuotes(raw)) {
+    return null
+  }
   if (inToken) {
     tokens.push({ text: current, wasQuoted: tokenQuoted, firstQuoteOffset })
   }
@@ -118,19 +159,20 @@ export function tokenizeStrictSingleCommand(raw: string): ParsedToken[] | null {
 }
 
 export function parseGovernedTokens(rawCommand: string): ParsedToken[] | null {
-  const trimmed = rawCommand.trim()
+  const trimmed = withReadableDrivePaths(rawCommand.trim())
   if (!trimmed || trimmed.length > MAX_BOT_COMMAND_CHARS) {
     return null
   }
+  const opts = { allowDoubleQuoteEscapes: true }
   if (process.platform !== 'win32' && trimmed.startsWith(`${ORCA_CLI_SHELL_LAUNCHER} `)) {
     const rest = trimmed.slice(ORCA_CLI_SHELL_LAUNCHER.length + 1).trimStart()
-    const restTokens = tokenizeStrictSingleCommand(rest)
+    const restTokens = tokenizeStrictSingleCommand(rest, opts)
     if (!restTokens) {
       return null
     }
     return [{ text: 'orca', wasQuoted: false, firstQuoteOffset: -1 }, ...restTokens]
   }
-  return tokenizeStrictSingleCommand(trimmed)
+  return tokenizeStrictSingleCommand(trimmed, opts)
 }
 
 export function validateGovernedFlags(

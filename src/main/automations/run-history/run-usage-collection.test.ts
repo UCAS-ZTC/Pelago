@@ -138,6 +138,7 @@ it('reads what a built-in agent run spent from the Model Routing Center', async 
     })
   readSessionUsage.mockResolvedValueOnce({
     calls: 3,
+    countedCalls: 3,
     model: 'gateway/model',
     inputTokens: 100,
     outputTokens: 20,
@@ -160,4 +161,79 @@ it('reads what a built-in agent run spent from the Model Routing Center', async 
   )
   readSessionUsage.mockResolvedValueOnce(null)
   expect(await collect()).toMatchObject({ status: 'unavailable', unavailableReason: 'no_matching_session' })
+})
+
+it('reads Codex Model Routing Center usage from the ledger before falling back to local Codex logs', async () => {
+  vi.mocked(readAutomationRunOwnTurn).mockResolvedValue({
+    kind: 'own',
+    turnId: 'turn-codex-1',
+    startedAt: BOT_RUN_STARTED_AT + 10,
+    completedAt: BOT_RUN_COMPLETED_AT
+  })
+  readSessionUsage.mockResolvedValueOnce({
+    calls: 2,
+    model: 'ztc-fuse/gpt-5-codex',
+    inputTokens: 400,
+    outputTokens: 120,
+    cacheReadTokens: 80,
+    cacheWriteTokens: 0,
+    costUsd: 0.045,
+    countedCalls: 2
+  })
+  const codexScanner = vi.fn()
+  const usage = await collectAutomationRunUsage({
+    automation: { ...AUTOMATION, agentId: 'codex' } as Automation,
+    run: CHAT_RUN,
+    claudeUsage: null,
+    codexUsage: { getAutomationRunUsage: codexScanner }
+  })
+  expect(usage).toMatchObject({
+    status: 'known',
+    provider: 'codex',
+    model: 'ztc-fuse/gpt-5-codex',
+    totalTokens: 600,
+    estimatedCostUsd: 0.045,
+    estimatedCostSource: 'api_equivalent'
+  })
+  expect(codexScanner).not.toHaveBeenCalled()
+})
+
+it('counts an Antigravity run only where its calls were counted, never from how full its window is', async () => {
+  const collect = (used: object | null) => {
+    vi.mocked(readAutomationRunOwnTurn).mockResolvedValueOnce({
+      kind: 'own',
+      turnId: 'turn-agy',
+      startedAt: BOT_RUN_STARTED_AT,
+      completedAt: BOT_RUN_COMPLETED_AT
+    })
+    readSessionUsage.mockResolvedValueOnce(used)
+    return collectAutomationRunUsage({
+      automation: { ...AUTOMATION, agentId: 'antigravity' } as Automation,
+      run: CHAT_RUN,
+      claudeUsage: null,
+      codexUsage: null
+    })
+  }
+  const used = {
+    calls: 1,
+    model: 'gemini-3-pro',
+    inputTokens: 1200,
+    outputTokens: 300,
+    cacheReadTokens: 0,
+    cacheWriteTokens: 0,
+    costUsd: 0.01
+  }
+  const unknown = {
+    status: 'unavailable',
+    provider: 'antigravity',
+    totalTokens: null,
+    unavailableMessage: 'Antigravity runs on its own login and does not say what a run used.'
+  }
+  expect(await collect({ ...used, countedCalls: 0 })).toMatchObject(unknown)
+  expect(await collect(null)).toMatchObject(unknown)
+  expect(await collect({ ...used, countedCalls: 1 })).toMatchObject({
+    status: 'known',
+    provider: 'antigravity',
+    totalTokens: 1500
+  })
 })

@@ -35,12 +35,17 @@ vi.mock('@/components/ztc-dashboard/use-pelago-host-selection', () => ({
 vi.mock('@/components/settings/bots/ztc-shared/pelago-model-fabric-client', () => ({
   listModelFabricProviders: mocks.listProviders
 }))
-vi.mock('@/components/settings/navigation/open-model-routing-center', () => ({
-  openModelRoutingCenter: mocks.openModels
+vi.mock('@/components/settings/navigation/open-model-connect-dialog', () => ({
+  openPelagoModelConnectDialog: mocks.openModels
 }))
-vi.mock('./PelagoQuotaDockPills', () => ({ openQuotaSettingsPane: vi.fn() }))
+vi.mock('./PelagoQuotaDockPills', () => ({ openQuotaSettingsPane: vi.fn(), DockFloatingTerminalButton: () => null }))
+vi.mock('@/components/status-bar/composition/StatusBarVisibilityMenu', () => ({ StatusBarVisibilityMenu: () => null }))
+vi.mock('@/components/status-bar/attention/StatusBarAttentionPill', () => ({ StatusBarAttentionPill: () => null }))
+vi.mock('@/components/status-bar/PelagoStatusBarModeMenu', () => ({ PelagoStatusBarModeMenu: () => null }))
+vi.mock('@/components/workspace-cleanup/removal/run/WorkspaceCleanupStatusChip', () => ({ WorkspaceCleanupStatusChip: () => null }))
 
 import { PelagoBottomBarPulse } from './PelagoBottomBarPulse'
+import { PelagoSidebarDockCard } from './PelagoSidebarDockCard'
 
 const bot = (id: string, agent: string) => ({ id, hostId: 'local', agent, paused: false })
 
@@ -68,5 +73,27 @@ describe('employees in the status strip', () => {
     mocks.bots = [bot('b', 'claude')]
     render(<PelagoBottomBarPulse />)
     expect(screen.getByRole('button', { name: '1 ready' })).toBeTruthy()
+  })
+
+  it('opens the direct connect-model dialog from the sidebar dock card too', async () => {
+    mocks.bots = [bot('a', 'pelago-direct')]
+    render(
+      <PelagoSidebarDockCard
+        controller={{
+          showFloatingTerminalToggle: false,
+          showFloatingWorkspaceAttentionDot: false,
+          onToggleFloatingTerminal: vi.fn(),
+          isCompact: false,
+          menuOpen: false,
+          setMenuOpen: vi.fn(),
+          menuPoint: { x: 0, y: 0 },
+          setStatusBarVisible: vi.fn()
+        } as never}
+        quietMeta
+        onContextMenuCapture={vi.fn()}
+      />
+    )
+    fireEvent.click(await screen.findByRole('button', { name: 'Connect a model first' }))
+    expect(mocks.openModels).toHaveBeenCalledTimes(1)
   })
 })

@@ -33,10 +33,9 @@ export function parseGovernanceJsonObject(
   }
   try {
     const parsed: unknown = JSON.parse(raw)
-    if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
-      return parsed as Record<string, unknown>
-    }
-    return null
+    return parsed && typeof parsed === 'object' && !Array.isArray(parsed)
+      ? (parsed as Record<string, unknown>)
+      : null
   } catch {
     return null
   }
@@ -47,10 +46,9 @@ function readNestedObject(
   key: string
 ): Record<string, unknown> | null {
   const value = obj?.[key]
-  if (value && typeof value === 'object' && !Array.isArray(value)) {
-    return value as Record<string, unknown>
-  }
-  return null
+  return value && typeof value === 'object' && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : null
 }
 
 function cleanSnippet(value: unknown, maxLen = 48): string | null {
@@ -97,9 +95,8 @@ export function extractGovernanceDetailHint(
   const target = meaningfulTarget(record.targetId)
 
   switch (record.action) {
-    case 'shared_soul.set': {
+    case 'shared_soul.set':
       return cleanSnippet(payload?.text) ?? cleanSnippet(after?.text) ?? 'SOUL.md'
-    }
     case 'shared_defaults.set': {
       const defaultsObj = readNestedObject(payload, 'defaults') ?? readNestedObject(after, 'defaults')
       const keys = defaultsObj ? Object.keys(defaultsObj).slice(0, 3) : []
@@ -184,9 +181,8 @@ export function extractGovernanceDetailHint(
     }
     case 'department.upsert':
     case 'department.delete':
-    case 'department.assign': {
+    case 'department.assign':
       return departmentName(payload, after, before) ?? extractQuotedName(strippedSummary) ?? target
-    }
     case 'group_meta.set': {
       const kind = cleanSnippet(payload?.kind) ?? cleanSnippet(after?.kind)
       return kind && target ? `${target} (${kind})` : (target ?? kind)
@@ -204,6 +200,8 @@ export function extractGovernanceDetailHint(
         target
       )
     }
+    case 'company_tool.save':
+      return cleanSnippet(readNestedObject(payload, 'draft')?.name) ?? target
     case 'im.outbound_file_blocked': {
       const fileName = cleanSnippet(after?.fileName, 64) ?? extractQuotedName(strippedSummary) ?? target
       const category = cleanSnippet(after?.category, 32)
@@ -223,6 +221,8 @@ export function extractGovernanceDetailHint(
       const subj = cleanSnippet(after?.commitSubject, 48)
       return branch && subj ? `${branch} · ${subj}` : (branch ?? cleanSnippet(payload?.command, 56) ?? target)
     }
+    case 'exec.server':
+      return target
     case 'exec.shell':
       return cleanSnippet(payload?.command, 64) ?? cleanSnippet(after?.command, 64) ?? target
     case 'exec.mcp_tool': {

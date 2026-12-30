@@ -188,7 +188,19 @@ describe('buildXlsxFromSheets', () => {
       }
     ])
     expect(extractXlsxGroundingSource(bytes, 'x.xlsx').text).toBe(
-      '=== Sheet: 销售 ===\n店铺\t销售额\t编号\n东店\t1200.5\t00123\n西店\t800\t110101199001011234\n东店\t99.5\t7\n合计\t2100\n=== Sheet: 汇总 ===\n店铺\t合计\n东店\t1300'
+      [
+        '=== Sheet: 销售 ===',
+        '\tA\tB\tC',
+        '1\t店铺\t销售额\t编号',
+        '2\t东店\t1200.5\t00123',
+        '3\t西店\t800\t110101199001011234',
+        '4\t东店\t99.5\t7',
+        '5\t合计\t2100 (=SUM(B2:B4))',
+        '=== Sheet: 汇总 ===',
+        '\tA\tB',
+        '1\t店铺\t合计',
+        "2\t东店\t1300 (=SUMIF('销售'!A:A,A2,'销售'!B:B))"
+      ].join('\n')
     )
   })
 })

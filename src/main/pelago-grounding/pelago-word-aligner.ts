@@ -1,16 +1,30 @@
 // Pure-TypeScript 4-tier deterministic WordAligner (exact -> boundary -> windowed LCS fuzzy -> ungrounded).
-import type { PelagoAlignmentStatus } from '../../shared/ztc-bots/pelago-verified-artifact-contract'
+import type {
+  PelagoAlignmentStatus,
+  PelagoNumberDifference
+} from '../../shared/ztc-bots/pelago-verified-artifact-contract'
 import {
-  hasNegationIntegrity,
-  hasNumericIntegrity,
+  openFactGate,
+  passesFactGate,
+  readFacts,
+  type FactGate,
+  type GroundingFacts
+} from './pelago-grounding-fact-gate'
+import {
+  extractValidClaimReferences,
+  hasEnoughCoreTokens,
+  stripValidReferenceTokens
+} from './pelago-grounding-references'
+import {
+  firstTokenAtOrAfterChar,
   tokenizeForGrounding,
   type GroundingToken
 } from './pelago-grounding-tokenizer'
 import {
-  hasCleanLeadingNegationBoundary,
   hasCleanNumericUnitBoundary,
   isCleanRawSubstringBoundary
 } from './pelago-word-aligner-boundary'
+import { findContradictingStatement } from './pelago-word-aligner-contradiction'
 import {
   FUZZY_ALIGNMENT_MIN_DENSITY,
   FUZZY_ALIGNMENT_MIN_THRESHOLD,
@@ -31,9 +45,11 @@ export type AlignmentResult = {
   confidence: number
   /** Next token index cursor hint for sequential disambiguation of repeated mentions. */
   nextTokenCursor: number
+  /** Set when a close passage was rejected only because a number, unit or negation differs. */
+  numberDifference?: PelagoNumberDifference
 }
 
-export type SourceAlignmentIndex = {
+export type SourceAlignmentIndex = GroundingFacts & {
   sourceText: string
   tokens: GroundingToken[]
   /** Inverted index: normalized token -> sorted token positions in `tokens`. */
@@ -41,7 +57,8 @@ export type SourceAlignmentIndex = {
 }
 
 export function buildSourceAlignmentIndex(sourceText: string): SourceAlignmentIndex {
-  const tokens = tokenizeForGrounding(sourceText)
+  const facts = readFacts(sourceText)
+  const tokens = tokenizeForGrounding(sourceText, facts)
   const positionsByNorm = new Map<string, number[]>()
   for (let i = 0; i < tokens.length; i += 1) {
     const norm = tokens[i]!.norm
@@ -52,7 +69,7 @@ export function buildSourceAlignmentIndex(sourceText: string): SourceAlignmentIn
       positionsByNorm.set(norm, [i])
     }
   }
-  return { sourceText, tokens, positionsByNorm }
+  return { sourceText, tokens, ...facts, positionsByNorm }
 }
 
 function ungroundedResult(cursor: number): AlignmentResult {
@@ -66,29 +83,12 @@ function ungroundedResult(cursor: number): AlignmentResult {
   }
 }
 
-function firstTokenAtOrAfterChar(tokens: readonly GroundingToken[], charOffset: number): number {
-  let lo = 0
-  let hi = tokens.length
-  while (lo < hi) {
-    const mid = (lo + hi) >> 1
-    if (tokens[mid]!.start < charOffset) {
-      lo = mid + 1
-    } else {
-      hi = mid
-    }
-  }
-  return lo
-}
-
 function findRawExactSubstring(
   index: SourceAlignmentIndex,
-  extractionText: string,
+  gate: FactGate,
   tokenCursor: number
 ): AlignmentResult | null {
-  const trimmed = extractionText.trim()
-  if (!trimmed) {
-    return null
-  }
+  const trimmed = gate.claimText
   const cursorChar = index.tokens[tokenCursor]?.start ?? 0
   const searchRanges: [number, number][] =
     cursorChar > 0
@@ -110,10 +110,7 @@ function findRawExactSubstring(
       const end = pos + trimmed.length
       if (isCleanRawSubstringBoundary(index.sourceText, pos, end)) {
         const matchedText = index.sourceText.slice(pos, end)
-        if (
-          hasNumericIntegrity(trimmed, matchedText) &&
-          hasCleanLeadingNegationBoundary(index.sourceText, pos, end, trimmed)
-        ) {
+        if (passesFactGate(gate, index, pos, end, { ratio: 1, isQuote: true })) {
           return {
             charStart: pos,
             charEnd: end,
@@ -133,8 +130,10 @@ function findRawExactSubstring(
 function findExactTokenSequence(
   index: SourceAlignmentIndex,
   extTokens: readonly GroundingToken[],
-  extractionText: string,
-  tokenCursor: number
+  gate: FactGate,
+  tokenCursor: number,
+  coverage = 1,
+  claimIndexMap?: readonly number[]
 ): AlignmentResult | null {
   const firstPositions = index.positionsByNorm.get(extTokens[0]!.norm)
   if (!firstPositions || firstPositions.length === 0) {
@@ -162,10 +161,16 @@ function findExactTokenSequence(
       const charStart = index.tokens[startPos]!.start
       const charEnd = index.tokens[startPos + m - 1]!.end
       const matchedText = index.sourceText.slice(charStart, charEnd)
+      const matchedPairs = claimIndexMap
+        ? Array.from({ length: m }, (_, j) => [claimIndexMap[j]!, startPos + j] as const)
+        : undefined
       if (
-        !hasCleanNumericUnitBoundary(index.sourceText, charStart, charEnd) ||
-        !hasNumericIntegrity(extractionText, matchedText) ||
-        !hasCleanLeadingNegationBoundary(index.sourceText, charStart, charEnd, extractionText)
+        !passesFactGate(gate, index, charStart, charEnd, {
+          ratio: coverage,
+          isQuote: coverage === 1 && !claimIndexMap,
+          ...(matchedPairs ? { matchedPairs } : {})
+        }) ||
+        !hasCleanNumericUnitBoundary(index.sourceText, charStart, charEnd)
       ) {
         continue
       }
@@ -186,7 +191,7 @@ function findExactTokenSequence(
 function findBoundaryAdjustedMatch(
   index: SourceAlignmentIndex,
   extTokens: readonly GroundingToken[],
-  extractionText: string,
+  gate: FactGate,
   tokenCursor: number
 ): AlignmentResult | null {
   const m = extTokens.length
@@ -204,8 +209,9 @@ function findBoundaryAdjustedMatch(
         continue
       }
       const sub = extTokens.slice(trimLeft, m - trimRight)
-      const hit = findExactTokenSequence(index, sub, extractionText, tokenCursor)
-      if (!hit || !hit.matchedText || !hasNegationIntegrity(extractionText, hit.matchedText)) {
+      const indexMap = Array.from({ length: subLen }, (_, j) => trimLeft + j)
+      const hit = findExactTokenSequence(index, sub, gate, tokenCursor, subLen / m, indexMap)
+      if (!hit) {
         continue
       }
       return {
@@ -218,12 +224,41 @@ function findBoundaryAdjustedMatch(
   return null
 }
 
+/** Tier 3b: aligns a claim whose referential words (`that day`, `the store`, `it`, or Chinese equivalents) refer to context in the source. */
+function findReferenceAdjustedMatch(
+  index: SourceAlignmentIndex,
+  extTokens: readonly GroundingToken[],
+  gate: FactGate,
+  tokenCursor: number
+): AlignmentResult | null {
+  const refs = gate.claimRefs ?? []
+  if (refs.length === 0) {
+    return null
+  }
+  const { coreTokens, coreToOriginal } = stripValidReferenceTokens(extTokens, refs)
+  if (coreTokens.length >= extTokens.length || !hasEnoughCoreTokens(coreTokens)) {
+    return null
+  }
+  const exactCore = findExactTokenSequence(
+    index,
+    coreTokens,
+    gate,
+    tokenCursor,
+    coreTokens.length / extTokens.length,
+    coreToOriginal
+  )
+  if (exactCore) {
+    return { ...exactCore, alignmentStatus: 'fuzzy', confidence: 0.85 }
+  }
+  return findFuzzyLcsMatch(index, coreTokens, gate, tokenCursor, false, coreToOriginal)
+}
+
 /**
  * Aligns a single extracted claim against a pre-indexed source text using the 4-tier waterfall:
- * 1. Exact raw substring / NFKC token sequence (boundary-guarded + Numeric Integrity Gate)
- * 2. Boundary-trimmed exact match (`lesser`) + Numeric Integrity Gate
- * 3. Inverted-index windowed LCS (`fuzzy` / `greater`) + Density >= 1/3 + Threshold >= 0.75 + Numeric Integrity Gate
- * 4. `ungrounded`
+ * 1. Exact raw substring / NFKC token sequence (boundary-guarded + fact gate)
+ * 2. Boundary-trimmed exact match (`lesser`) + fact gate
+ * 3. Inverted-index windowed LCS (`fuzzy` / `greater`) + Density >= 1/3 + Threshold >= 0.75 + fact gate
+ * 4. `ungrounded`, with the differing number or word when a close passage failed only the fact gate
  */
 export function alignExtractionToSource(
   index: SourceAlignmentIndex,
@@ -235,30 +270,43 @@ export function alignExtractionToSource(
     return ungroundedResult(tokenCursor)
   }
 
-  const rawExact = findRawExactSubstring(index, trimmed, tokenCursor)
-  if (rawExact) {
-    return rawExact
+  const gate = openFactGate(trimmed)
+  const extTokens = tokenizeForGrounding(trimmed, gate)
+  gate.claimTokens = extTokens
+  gate.claimRefs = extractValidClaimReferences(trimmed, index.sourceText, index.quantities)
+  const hit =
+    findRawExactSubstring(index, gate, tokenCursor) ??
+    (extTokens.length === 0
+      ? null
+      : (findExactTokenSequence(index, extTokens, gate, tokenCursor) ??
+        findBoundaryAdjustedMatch(index, extTokens, gate, tokenCursor) ??
+        findFuzzyLcsMatch(index, extTokens, gate, tokenCursor) ??
+        findReferenceAdjustedMatch(index, extTokens, gate, tokenCursor)))
+  const contradiction =
+    hit && (hit.alignmentStatus === 'lesser' || hit.alignmentStatus === 'fuzzy')
+      ? findContradictingStatement(index, extTokens, gate, {
+          charStart: hit.charStart!,
+          charEnd: hit.charEnd!
+        })
+      : null
+  if (contradiction) {
+    return { ...ungroundedResult(tokenCursor), numberDifference: contradiction }
   }
-
-  const extTokens = tokenizeForGrounding(trimmed)
-  if (extTokens.length === 0) {
-    return ungroundedResult(tokenCursor)
+  if (hit) {
+    return hit
   }
-
-  const tokenExact = findExactTokenSequence(index, extTokens, trimmed, tokenCursor)
-  if (tokenExact) {
-    return tokenExact
+  if (!gate.difference && gate.quantities.length > 0) {
+    // A changed number can leave too few equal words in a short claim; look again for the passage it came from.
+    findFuzzyLcsMatch(index, extTokens, gate, tokenCursor, true)
+    if (!gate.difference && (gate.claimRefs?.length ?? 0) > 0) {
+      const { coreTokens, coreToOriginal } = stripValidReferenceTokens(extTokens, gate.claimRefs!)
+      if (coreTokens.length < extTokens.length && hasEnoughCoreTokens(coreTokens)) {
+        findFuzzyLcsMatch(index, coreTokens, gate, tokenCursor, true, coreToOriginal)
+      }
+    }
   }
-
-  const boundary = findBoundaryAdjustedMatch(index, extTokens, trimmed, tokenCursor)
-  if (boundary) {
-    return boundary
+  return {
+    ...ungroundedResult(tokenCursor),
+    ...(gate.difference ? { numberDifference: gate.difference } : {})
   }
-
-  const fuzzy = findFuzzyLcsMatch(index, extTokens, trimmed, tokenCursor)
-  if (fuzzy) {
-    return fuzzy
-  }
-
-  return ungroundedResult(tokenCursor)
 }

@@ -2,40 +2,21 @@
 import type { Bot } from '../../../shared/bot-types'
 import { PELAGO_OWNER_ORIGIN_LABEL } from '../../../shared/orchestration/workers/dispatched-worker-attention'
 import { fenceQuotedText, inlineUntrusted } from '../../../shared/quoted-text-fence'
-import type { PelagoDelegationRecord } from '../../../shared/ztc-bots/pelago-delegation-contract'
+import type {
+  PelagoDelegationRecord,
+  PelagoDelegationSharedFile
+} from '../../../shared/ztc-bots/pelago-delegation-contract'
 import { normalizeBotOrg } from '../../../shared/ztc-bots/pelago-org-tree'
 import { BOT_ORCA_CLI } from '../bot-preamble'
-import { formatCodeDeliveryPromptLines } from './pelago-code-delivery-summary'
 import {
-  DELEGATION_BATCH_INLINE_SUMMARY_CHARS,
-  parseDelegationDeliverables
-} from './pelago-delegation-deliverables'
+  buildPelagoBatchCompletePrompt,
+  formatDelegationDeliverableRefLines
+} from './pelago-delegation-batch-complete-prompt'
+import { formatSharedReferenceFilesPromptLines } from './pelago-delegation-shared-files-cleanup'
+import type { CurrentFileHashResult } from './pelago-deliverable-file-facts'
+import { rewriteTextFromStagedSharedFiles } from './pelago-handed-file-refs'
 
-function sanitizeInlineCodeRef(text: string, max: number): string {
-  return inlineUntrusted(text, max).replaceAll('`', "'")
-}
-
-function formatDeliverableRefsLines(resultJson: string | null | undefined, indent = ''): string[] {
-  const { artifactIds, deliverablePaths, fullReportPath, codeDeliveries } =
-    parseDelegationDeliverables(resultJson)
-  const files = [...new Set([...deliverablePaths, ...(fullReportPath ? [fullReportPath] : [])])]
-  const lines: string[] = []
-  for (const cd of codeDeliveries) {
-    lines.push(...formatCodeDeliveryPromptLines(cd, indent))
-  }
-  if (files.length > 0) {
-    lines.push(
-      `${indent}Deliverable Files (shared workspace paths — inspect via \`read_file\` if authorized):`,
-      fenceQuotedText(files.map((p) => `- ${sanitizeInlineCodeRef(p, 512)}`).join('\n'))
-    )
-  }
-  if (artifactIds.length > 0) {
-    lines.push(
-      `${indent}Verified Artifacts (inspect via native \`artifact_inspect\` or \`${BOT_ORCA_CLI} bot artifact show <id>\`): ${artifactIds.map((id) => `\`${sanitizeInlineCodeRef(id, 128)}\``).join(', ')}`
-    )
-  }
-  return lines
-}
+export { buildPelagoBatchCompletePrompt }
 
 /** Who asked for a turn, in its header: attention alerts the owner only for what no bot asked for. */
 export function delegationOriginTag(origin: Bot | null): string {
@@ -45,66 +26,132 @@ export function delegationOriginTag(origin: Bot | null): string {
   return `From: ${label}`
 }
 
+/** The issuer's word on the work, for the helpers of the one who takes it on. */
+function subAgentHintLines(record: PelagoDelegationRecord): string[] {
+  const { requestedTier, requestedSpecialty } = record.routing ?? {}
+  if (!requestedTier && !requestedSpecialty) {
+    return []
+  }
+  const flags = [
+    ...(requestedTier ? [`--tier ${requestedTier}`] : []),
+    ...(requestedSpecialty ? [`--specialty ${requestedSpecialty}`] : [])
+  ].join(' ')
+  return [
+    `Suggested Sub-agents: ${flags} (you do this task on your own model; for parts you hand out: \`${BOT_ORCA_CLI} bot model run ${flags} --prompt "..."\`)`
+  ]
+}
+
+/** What an employee reads when a task that failed or stalled comes to it once more. */
+export function buildPelagoRetryNote(what: string): string {
+  return [
+    '[Pelago: second and last try of this task]',
+    what,
+    `Find out what went wrong before you repeat it. A part that needs a stronger model can go to a sub-agent: \`${BOT_ORCA_CLI} bot model run --tier frontier --prompt "..."\`. Then report as usual.`
+  ].join('\n')
+}
+
 export function buildPelagoDirectivePrompt(
   record: PelagoDelegationRecord,
   issuer: Bot | null,
-  options?: { useNativeCollabTools?: boolean }
+  options?: {
+    useNativeCollabTools?: boolean
+    issuerHome?: string | null
+    display?: { title?: string; body?: string; acceptanceCriteria?: string | null }
+  }
 ): string {
+  const activeFiles = record.sharedFilesCleanedAt ? undefined : record.sharedFiles
+  const title =
+    options?.display?.title ??
+    rewriteTextFromStagedSharedFiles(record.title, activeFiles, options?.issuerHome)
+  const body =
+    options?.display?.body ??
+    rewriteTextFromStagedSharedFiles(record.body, activeFiles, options?.issuerHome)
+  const criteria =
+    options?.display && 'acceptanceCriteria' in options.display
+      ? options.display.acceptanceCriteria
+      : record.acceptanceCriteria === null
+        ? null
+        : rewriteTextFromStagedSharedFiles(record.acceptanceCriteria, activeFiles, options?.issuerHome)
   const reportLines = options?.useNativeCollabTools
     ? [
-        `When done, save any deliverable files into your Shared Deliverable Workspace and call the native \`delegation_report\` tool with \`delegation_id: "${record.delegationId}"\`, a concise \`summary\`, and optional \`deliverable_paths\` / \`artifact_ids\` arrays — no shell command needed.`,
-        `If blocked, call the native \`delegation_escalate\` tool with \`delegation_id: "${record.delegationId}"\`, \`reason\`, and \`severity: "warn" | "blocker"\`.`
+        `When done, save deliverable files in your Shared Deliverable Workspace and call \`delegation_report\` with \`delegation_id: "${record.delegationId}"\`, a concise \`summary\`, and optional \`deliverable_paths\` / \`checks\` / \`artifact_ids\`.`,
+        `If blocked, call \`delegation_escalate\` with \`delegation_id: "${record.delegationId}"\`, \`reason\`, and \`severity: "warn" | "blocker"\`.`
       ]
     : [
-        `When done, save any deliverable files into your Shared Deliverable Workspace and report upward as ONE single command (never chain with && or ; and never put double quotes inside single quotes; store detailed/structured outputs in shared deliverable files and attach them via --deliverables): \`${BOT_ORCA_CLI} bot report --delegation ${record.delegationId} --summary "<deliverable>" [--deliverables "<abs-path1,abs-path2>"] [--artifacts "<art_id1,art_id2>"]\``,
+        `When done, save deliverable files in your Shared Deliverable Workspace and report in ONE standalone command (no \`&&\` or \`;\`; no double quotes inside single quotes): \`${BOT_ORCA_CLI} bot report --delegation ${record.delegationId} (--summary "<deliverable>" | --summary-file <path>) [--deliverables "<abs-path1,abs-path2>"] [--checks "a; b" | --checks-file <path>] [--artifacts "<art_id1,art_id2>"]\``,
         `If blocked, escalate upward: \`${BOT_ORCA_CLI} bot escalate --delegation ${record.delegationId} --reason "<blocker>"\``
       ]
+  const sharedFileLines = formatSharedReferenceFilesPromptLines(activeFiles, issuer)
   return [
     `[Pelago Directive · Delegation ${record.delegationId} · ${delegationOriginTag(issuer)}]`,
-    `Title: ${inlineUntrusted(record.title)}`,
-    ...(record.acceptanceCriteria
-      ? [`Acceptance Criteria: ${inlineUntrusted(record.acceptanceCriteria)}`]
+    `Title: ${inlineUntrusted(title)}`,
+    ...(criteria
+      ? [`Acceptance Criteria: ${inlineUntrusted(criteria)}`]
       : []),
     ...(record.grantScopes.length > 0
       ? [`Temporary Config Grants (scoped to this delegation): ${record.grantScopes.join(', ')}`]
       : []),
+    ...subAgentHintLines(record),
     '',
-    fenceQuotedText(record.body),
+    fenceQuotedText(body),
+    ...(sharedFileLines.length > 0 ? ['', ...sharedFileLines] : []),
     '',
     ...reportLines,
-    'Note: Pelago automatically monitors this session — if your turn completes without an explicit report and no child tasks/workers remain active, your final reply is automatically captured and delivered to your superior.'
+    'Note: If your turn ends without an explicit report and no child tasks or workers are active, Pelago auto-captures your final reply for your superior.'
   ].join('\n')
 }
 
 export type PelagoSuperiorWakeKind =
   | 'reported'
+  | 'corrected_report'
   | 'auto_captured'
   | 'failed'
   | 'stalled'
   | 'escalated'
   | 'late_recovery'
+  | 'review_reminder'
+  | 'review_escalated'
 
 export function buildPelagoSuperiorWakePrompt(
   delegation: PelagoDelegationRecord,
   assigneeName: string,
   kind: PelagoSuperiorWakeKind,
   detail: string,
-  options?: { useNativeCollabTools?: boolean }
+  options?: {
+    useNativeCollabTools?: boolean
+    hasSuperior?: boolean
+    liveHashes?: ReadonlyMap<string, CurrentFileHashResult>
+  }
 ): string {
   const who = inlineUntrusted(assigneeName)
+  const internalTag = options?.hasSuperior ? ' \u00b7 Internal' : ''
   const header =
     kind === 'auto_captured'
-      ? `[Pelago Auto-Captured Report · ${delegation.delegationId} · ${who} ended its turn without explicit report]`
-      : kind === 'late_recovery'
-        ? `[Pelago Late Batch Recovery · ${delegation.batchId ? `Batch ${inlineUntrusted(delegation.batchId)} · ` : ''}${delegation.delegationId} · ${who} recovered with a deliverable]`
-        : `[Pelago Delegation ${kind.toUpperCase()} · ${delegation.delegationId} · ${who}]`
-  const deliverableLines = formatDeliverableRefsLines(delegation.resultJson)
-  const nextActionsLine = options?.useNativeCollabTools
-    ? `Next actions: call native tool \`delegation_action\` with \`delegation_id: "${delegation.delegationId}"\` and \`action: "accept" | "reject" | "cancel"\` (include \`feedback\` when rejecting).`
-    : `Next actions: \`${BOT_ORCA_CLI} bot delegation accept --id ${delegation.delegationId}\`, \`${BOT_ORCA_CLI} bot delegation reject --id ${delegation.delegationId} --feedback "..."\`, or \`${BOT_ORCA_CLI} bot delegation cancel --id ${delegation.delegationId}\`.`
+      ? `[Pelago Auto-Captured Report${internalTag} · ${delegation.delegationId} · ${who} ended its turn without explicit report]`
+      : kind === 'corrected_report'
+        ? `[Pelago Corrected Report${internalTag} · ${delegation.delegationId} · ${who}]`
+        : kind === 'late_recovery'
+          ? `[Pelago Late Batch Recovery${internalTag} · ${delegation.batchId ? `Batch ${inlineUntrusted(delegation.batchId)} · ` : ''}${delegation.delegationId} · ${who} recovered with a deliverable]`
+          : kind === 'review_reminder'
+            ? `[Pelago Review Reminder${internalTag} · ${delegation.delegationId} · ${who}]`
+            : kind === 'review_escalated'
+              ? `[Pelago Review Escalation${internalTag} · ${delegation.delegationId} · ${who}]`
+              : `[Pelago Delegation ${kind.toUpperCase()}${internalTag} · ${delegation.delegationId} · ${who}]`
+  const deliverableLines = formatDelegationDeliverableRefLines(delegation, '', options?.liveHashes)
+  const nextActionsLine =
+    kind === 'failed'
+      ? options?.useNativeCollabTools
+        ? `Next actions: call native tool \`delegation_action\` with \`delegation_id: "${delegation.delegationId}"\` and \`action: "reject"\` (retry with \`feedback\`) or \`action: "cancel"\`, or dispatch to another employee via \`delegation_dispatch\`.`
+        : `Next actions: \`${BOT_ORCA_CLI} bot delegation reject --id ${delegation.delegationId} --feedback "..."\` (retry), \`${BOT_ORCA_CLI} bot delegation cancel --id ${delegation.delegationId}\`, or \`${BOT_ORCA_CLI} bot dispatch\` to another employee.`
+      : options?.useNativeCollabTools
+        ? `Next actions: call native tool \`delegation_action\` with \`delegation_id: "${delegation.delegationId}"\` and \`action: "accept" | "reject" | "cancel"\` (optional \`note\` when accepting; \`feedback\` when rejecting).`
+        : `Next actions: \`${BOT_ORCA_CLI} bot delegation accept --id ${delegation.delegationId} [--note "<what you checked>"]\`, \`${BOT_ORCA_CLI} bot delegation reject --id ${delegation.delegationId} --feedback "..."\`, or \`${BOT_ORCA_CLI} bot delegation cancel --id ${delegation.delegationId}\`.`
   return [
     header,
     `Task: ${inlineUntrusted(delegation.title)}`,
+    ...(kind === 'corrected_report'
+      ? ['Note: This is a corrected formal report replacing the earlier auto-captured summary.']
+      : []),
     '',
     fenceQuotedText(detail),
     ...(deliverableLines.length > 0 ? ['', ...deliverableLines] : []),
@@ -113,50 +160,16 @@ export function buildPelagoSuperiorWakePrompt(
   ].join('\n')
 }
 
-export function buildPelagoBatchCompletePrompt(
-  batchId: string,
-  siblings: readonly PelagoDelegationRecord[],
-  botsById: ReadonlyMap<string, string>,
-  options?: { useNativeCollabTools?: boolean }
-): string {
-  const failFastAborted =
-    siblings.some((item) => item.notifyPolicy === 'fail_fast_cancel') &&
-    siblings.some(
-      (item) => item.status === 'failed' || item.status === 'escalated' || item.status === 'stalled'
-    )
-  const rows = siblings.map((item) => {
-    const who = inlineUntrusted(botsById.get(item.assigneeBotId) ?? item.assigneeBotId)
-    const tag = item.autoCaptured ? 'auto-captured' : item.status
-    const rawBody = item.summary ?? item.lastError ?? item.feedback ?? '(no summary)'
-    const deliverables = parseDelegationDeliverables(item.resultJson)
-    const truncated = rawBody.length > DELEGATION_BATCH_INLINE_SUMMARY_CHARS
-    const bodyText = truncated
-      ? `${rawBody.slice(0, DELEGATION_BATCH_INLINE_SUMMARY_CHARS)}…${deliverables.fullReportPath ? `\n(truncated — full report saved at ${deliverables.fullReportPath})` : '\n(truncated)'}`
-      : rawBody
-    const refLines = formatDeliverableRefsLines(item.resultJson, '  ')
-    return [
-      `- **${item.delegationId}** (${who} · ${tag}): ${inlineUntrusted(item.title)}`,
-      fenceQuotedText(bodyText),
-      ...refLines
-    ].join('\n')
-  })
-  const heading = failFastAborted
-    ? `[Pelago Batch Fail-Fast Aborted · Batch ${inlineUntrusted(batchId)} · ${siblings.length}/${siblings.length} settled]`
-    : `[Pelago Batch Complete · Batch ${inlineUntrusted(batchId)} · ${siblings.length}/${siblings.length} settled]`
-  const footer = options?.useNativeCollabTools
-    ? 'Review all deliverables above, settle each via native tool `delegation_action` (`accept` / `reject`), and synthesize your executive update (you may also publish/update a Home briefing card via `dashboard_card_upsert`).'
-    : `Review all deliverables above, run \`${BOT_ORCA_CLI} bot delegation accept|reject --id <D-xxx>\`, and synthesize your executive update.`
-  return [heading, '', ...rows, '', footer].join('\n')
-}
-
 export function buildPelagoEscalationPrompt(
   callerBotName: string,
   severity: 'warn' | 'blocker',
   reason: string,
-  delegationId: string | null
+  delegationId: string | null,
+  options?: { hasSuperior?: boolean }
 ): string {
+  const internalTag = options?.hasSuperior ? ' \u00b7 Internal' : ''
   return [
-    `[Pelago Escalation (${severity}) · From: ${inlineUntrusted(callerBotName)}${delegationId ? ` · Delegation ${delegationId}` : ''}]`,
+    `[Pelago Escalation (${severity})${internalTag} · From: ${inlineUntrusted(callerBotName)}${delegationId ? ` · Delegation ${delegationId}` : ''}]`,
     fenceQuotedText(reason),
     '',
     'Decide whether to resolve, reassign to another subordinate, or escalate further upward.'
@@ -168,10 +181,13 @@ export function buildPelagoReworkPrompt(
   revision: number,
   maxRevisions: number,
   feedback: string,
-  origin: Bot | null
+  origin: Bot | null,
+  sharedFiles?: readonly PelagoDelegationSharedFile[]
 ): string {
+  const sharedLines = formatSharedReferenceFilesPromptLines(sharedFiles, origin)
   return [
     `[Pelago Rework Request (${revision}/${maxRevisions}) · Delegation ${delegationId} · ${delegationOriginTag(origin)}]`,
-    fenceQuotedText(feedback)
+    fenceQuotedText(feedback),
+    ...(sharedLines.length > 0 ? ['', ...sharedLines] : [])
   ].join('\n')
 }

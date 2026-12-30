@@ -192,3 +192,94 @@ export function parseWorksheetMergeCells(
   )
   return { anchorKeys, followersByRow }
 }
+
+function xlsxColLettersAt(idx: number): string {
+  let letters = ''
+  for (let n = idx + 1; n > 0; n = Math.floor((n - 1) / 26)) {
+    letters = String.fromCharCode(65 + ((n - 1) % 26)) + letters
+  }
+  return letters
+}
+
+function isAddressedXlsxColHeader(parts: readonly string[]): boolean {
+  return parts.length >= 2 && parts[0] === '' && parts.slice(1).every((p, i) => p === xlsxColLettersAt(i))
+}
+
+/** Indexes `=== Sheet: <name> ===` TSV blocks (both addressed and legacy formats) with sheet-qualified headers. */
+export function buildXlsxCellIndex(
+  text: string
+): { charStart: number; charEnd: number; rowNumber: number; columnName: string }[] {
+  const index: { charStart: number; charEnd: number; rowNumber: number; columnName: string }[] = []
+  let offset = 0
+  let sheetName = 'Sheet1'
+  let headers: string[] | null = null
+  let rowNumber = 0
+  let addressedCols = 0
+  for (const line of text.split('\n')) {
+    const lineEnd = offset + line.length
+    const headerMatch = /^=== Sheet: (.+) ===$/.exec(line)
+    if (headerMatch) {
+      sheetName = headerMatch[1]!.trim().slice(0, 32) || 'Sheet'
+      headers = null
+      rowNumber = 0
+      addressedCols = 0
+      offset = lineEnd + 1
+      continue
+    }
+    const parts = line.split('\t')
+    if (addressedCols === 0 && headers === null && rowNumber === 0 && isAddressedXlsxColHeader(parts)) {
+      addressedCols = parts.length - 1
+      offset = lineEnd + 1
+      continue
+    }
+    if (addressedCols > 0) {
+      if (parts[0] === '[Format]' || !/^\d+$/.test(parts[0] ?? '')) {
+        offset = lineEnd + 1
+        continue
+      }
+      rowNumber = Number.parseInt(parts[0]!, 10)
+      const hasTrailingRefs =
+        parts.length - 1 > addressedCols && /^\[refs: .+\]$/.test(parts.at(-1) ?? '')
+      const dataParts = hasTrailingRefs ? parts.slice(1, -1) : parts.slice(1)
+      if (headers === null) {
+        headers = dataParts.map((p, idx) => p.trim().slice(0, 32) || `col_${idx + 1}`)
+      }
+      let colOffset = offset + parts[0]!.length + 1
+      for (let col = 0; col < dataParts.length; col += 1) {
+        const part = dataParts[col]!
+        if (part.length > 0) {
+          index.push({
+            charStart: colOffset,
+            charEnd: colOffset + part.length,
+            rowNumber,
+            columnName: `${sheetName} · ${headers[col] ?? `col_${col + 1}`}`
+          })
+        }
+        colOffset += part.length + 1
+      }
+      offset = lineEnd + 1
+      continue
+    }
+    rowNumber += 1
+    if (line.trim().length > 0) {
+      if (headers === null) {
+        headers = parts.map((p, idx) => p.trim().slice(0, 32) || `col_${idx + 1}`)
+      }
+      let colOffset = offset
+      for (let col = 0; col < parts.length; col += 1) {
+        const part = parts[col]!
+        if (part.length > 0) {
+          index.push({
+            charStart: colOffset,
+            charEnd: colOffset + part.length,
+            rowNumber,
+            columnName: `${sheetName} · ${headers[col] ?? `col_${col + 1}`}`
+          })
+        }
+        colOffset += part.length + 1
+      }
+    }
+    offset = lineEnd + 1
+  }
+  return index
+}

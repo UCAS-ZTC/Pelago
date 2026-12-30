@@ -1,5 +1,6 @@
 // CLI command specs for `orca bot card` (Hark-style live interactive dashboard cards).
 import { CLI_GLOBAL_FLAGS as GLOBAL_FLAGS } from '../../shared/cli/cli-argument-boundary'
+import { BOT_CARD_UPSERT_EXAMPLE_JSON } from '../../shared/ztc-cards/ztc-card-validation-error'
 import type { CommandSpec } from '../discovery/command-spec'
 
 export const ZTC_BOT_CARDS_COMMAND_SPECS: CommandSpec[] = [
@@ -39,6 +40,9 @@ export const ZTC_BOT_CARDS_COMMAND_SPECS: CommandSpec[] = [
       'shared'
     ],
     booleanFlags: ['pin', 'shared'],
+    examples: [
+      `echo '${BOT_CARD_UPSERT_EXAMPLE_JSON}' | pelago bot card upsert weekly-kpi --file -`
+    ],
     positionalArgs: ['card-id']
   },
   {
@@ -46,7 +50,7 @@ export const ZTC_BOT_CARDS_COMMAND_SPECS: CommandSpec[] = [
     summary:
       'Append or update one chart data point (with optional clickable drill-down detail) on an existing card',
     usage:
-      'orca bot card patch <card-id> --series <id> --x <label> --y <num> [--series-name <name>] [--block <id>] [--label <text>] [--detail-title <t>] [--detail-text <md>] [--detail-file <path|->] [--status <st>] [--subtitle <s>] [--max-points <n>] [--bot <name>] [--shared] [--json]',
+      'orca bot card patch <card-id> --series <id> --x <label> --y <num> [--series-name <name>] [--block <id>] [--label <text>] [--detail-title <t>] [--detail-text <md>] [--detail-file <path|->] [--status <st>] [--subtitle <s>] [--max-points <n>] [--create-chart] [--bot <name>] [--shared] [--json]',
     allowedFlags: [
       ...GLOBAL_FLAGS,
       'card-id',
@@ -63,10 +67,14 @@ export const ZTC_BOT_CARDS_COMMAND_SPECS: CommandSpec[] = [
       'status',
       'subtitle',
       'max-points',
+      'create-chart',
       'bot',
       'shared'
     ],
-    booleanFlags: ['shared'],
+    booleanFlags: ['shared', 'create-chart'],
+    notes: [
+      'The card needs a chart. With --create-chart, a card that has none (or none named by --block) gets a line chart with this first point; without it nothing is added. A chart that is already there is used as it is.'
+    ],
     positionalArgs: ['card-id']
   },
   {

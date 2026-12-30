@@ -136,6 +136,17 @@ it('warns when the chosen employee is paused', () => {
   expect(screen.getByText(/This employee is paused and will not answer/)).toBeTruthy()
 })
 
+it('blocks saving when the chosen employee is deleted and lists available employees', async () => {
+  const rule = saved(undefined)
+  open({
+    ...rule,
+    routes: [{ id: 'a', name: 'Wake', action: { kind: 'wake_bot', botId: 'deleted-bot', promptTemplate: 'Look' } }]
+  })
+  save()
+  expect(await screen.findByText(/deleted-bot.*Ada/)).toBeTruthy()
+  expect(upsert).not.toHaveBeenCalled()
+})
+
 it('hides chain-depth jargon on rule cards and explains max triggers in plain words inside More settings', async () => {
   const rule = saved(undefined)
   const card = render(

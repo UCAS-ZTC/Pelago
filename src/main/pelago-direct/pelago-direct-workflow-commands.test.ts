@@ -86,7 +86,7 @@ describe('commands about workflows in a chat', () => {
       expect(decision).toHaveProperty('reason', expect.stringContaining('pipeline_run_status'))
     }
     expect(decide('pelago bot pipeline upsert --file x.json').mode).toBe('governance_proposal')
-    expect(decide('echo pipeline run').mode).toBe('governance_proposal')
+    expect(decide('echo pipeline run').mode).toBe('pass')
   })
 
   it('names the tool that makes a workflow once in a chat, then asks the owner about the command', () => {

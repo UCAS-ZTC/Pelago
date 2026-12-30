@@ -81,6 +81,7 @@ export type DocumentReadOptions = {
   sheetName?: string
   includeDocumentMap?: boolean
   outlineOnly?: boolean
+  includeRawDocxBytes?: boolean
   visionOcr?: PdfVisionOcrContext
 }
 
@@ -89,6 +90,7 @@ export type ParsedDocumentSource = {
   mediaType?: string
   pageCount?: number
   rawFileSha256?: string
+  rawDocxBytes?: Buffer
   pageLineRanges?: readonly DocumentPageLineRange[]
   extractionMethod?: PelagoExtractionMethod
   ocrModel?: string
@@ -274,7 +276,8 @@ export async function readGroundedDocumentFile(
   }
   if (isDocxFilePath(absolutePath)) {
     const rawBytes = await readBinaryDocBytesSafe(absolutePath, displayLabel, PELAGO_OOXML_MAX_COMPRESSED_BYTES, 'DOCX')
-    return extractDocxGroundingSource(rawBytes, displayLabel, maxTextBytes)
+    const extracted = extractDocxGroundingSource(rawBytes, displayLabel, maxTextBytes)
+    return options?.includeRawDocxBytes ? { ...extracted, rawDocxBytes: rawBytes } : extracted
   }
   if (isXlsxFilePath(absolutePath)) {
     const rawBytes = await readBinaryDocBytesSafe(absolutePath, displayLabel, PELAGO_OOXML_MAX_COMPRESSED_BYTES, 'XLSX')

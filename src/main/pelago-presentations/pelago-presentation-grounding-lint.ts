@@ -6,12 +6,15 @@ import type {
   PelagoPresentationSpec
 } from '../../shared/pelago-presentations/pelago-presentation-types'
 import type { PelagoVerifiedArtifact } from '../../shared/ztc-bots/pelago-verified-artifact-contract'
+import {
+  canonicalNumberKeys,
+  extractSignificantNumbers,
+  isRoundingOf,
+  measure,
+  NUMERIC_TOKEN_RE,
+  type MeasuredNumber
+} from './pelago-presentation-numbers'
 
-// Matches standalone financial/metric numbers (excluding alphanumeric IDs like art_12ab34 or v2).
-const NUMERIC_TOKEN_RE =
-  /(?<![A-Za-z0-9_])(?:[$\u00a3\u00a5\u20ac]\s*)?-?\d{1,3}(?:,\d{3})*(?:\.\d+)?(?:\s?(?:%|x|X|K|M|B|T|k|m|b|ms|s|GB|MB|TB|bps|pp))?(?![A-Za-z0-9_])/g
-const SIMPLE_YEAR_RE = /^(?:19\d{2}|20\d{2})$/
-const SIMPLE_QUARTER_RE = /^Q[1-4]$/i
 const WHITESPACE_RE = /\s+/g
 
 export type GroundingSourceCorpus = {
@@ -32,45 +35,6 @@ export type GroundingLintSummary = {
 
 function normalizeForMatch(text: string): string {
   return text.toLowerCase().replace(WHITESPACE_RE, ' ').trim()
-}
-
-function canonicalNumberKeys(raw: string): string[] {
-  const cleaned = raw.trim().replace(/,/g, '')
-  const stripped = cleaned.replace(/^[$\u00a3\u00a5\u20ac\s]+/, '').replace(/\s+/g, '').toLowerCase()
-  const core = stripped.replace(/(?:%|x|k|m|b|t|ms|s|gb|mb|tb|bps|pp)$/i, '')
-  const keys = new Set<string>()
-  if (stripped) {
-    keys.add(stripped)
-  }
-  if (core && core !== stripped) {
-    keys.add(core)
-  }
-  const asNum = Number(core)
-  if (Number.isFinite(asNum)) {
-    keys.add(String(asNum))
-  }
-  return [...keys]
-}
-
-function extractSignificantNumbers(text: string): string[] {
-  const out: string[] = []
-  for (const match of text.matchAll(NUMERIC_TOKEN_RE)) {
-    const token = match[0].trim()
-    if (!token) {
-      continue
-    }
-    const bare = token.replace(/,/g, '')
-    // Ignore isolated single-digit list ordinals like "1" or "2" unless decorated with unit/currency/percent/decimal.
-    if (/^\d$/.test(bare)) {
-      continue
-    }
-    // Ignore bare calendar years like 2025/2026 inside prose unless paired with decimals/units.
-    if (SIMPLE_YEAR_RE.test(bare) || SIMPLE_QUARTER_RE.test(bare)) {
-      continue
-    }
-    out.push(token)
-  }
-  return out
 }
 
 function collectSlideNumericTexts(slide: PelagoPresentationSlideSpec): string[] {
@@ -131,10 +95,12 @@ function buildGroundedCorpusIndex(ctx: GroundingLintContext): {
   hasCorpus: boolean
   artifactById: Map<string, PelagoVerifiedArtifact>
   groundedNumberKeys: Set<string>
+  measured: MeasuredNumber[]
   corpusTextsNormalized: string[]
 } {
   const artifactById = new Map<string, PelagoVerifiedArtifact>()
   const groundedNumberKeys = new Set<string>()
+  const measured: MeasuredNumber[] = []
   const corpusTextsNormalized: string[] = []
 
   const indexText = (text: string): void => {
@@ -145,6 +111,10 @@ function buildGroundedCorpusIndex(ctx: GroundingLintContext): {
     for (const match of text.matchAll(NUMERIC_TOKEN_RE)) {
       for (const key of canonicalNumberKeys(match[0])) {
         groundedNumberKeys.add(key)
+      }
+      const number = measure(match[0])
+      if (number) {
+        measured.push(number)
       }
     }
   }
@@ -173,6 +143,7 @@ function buildGroundedCorpusIndex(ctx: GroundingLintContext): {
     hasCorpus: (ctx.artifacts?.length ?? 0) > 0 || (ctx.sourceTexts?.length ?? 0) > 0,
     artifactById,
     groundedNumberKeys,
+    measured,
     corpusTextsNormalized
   }
 }
@@ -276,14 +247,17 @@ export function lintPresentationGrounding(
     if (index.hasCorpus) {
       const seenNumbers = new Set<string>()
       for (const text of collectSlideNumericTexts(slide)) {
-        for (const numToken of extractSignificantNumbers(text)) {
+        for (const { token: numToken, scale } of extractSignificantNumbers(text)) {
           const keys = canonicalNumberKeys(numToken)
-          const dedupeKey = keys[0] ?? numToken
+          const dedupeKey = `${keys[0] ?? numToken}*${scale}`
           if (seenNumbers.has(dedupeKey)) {
             continue
           }
           seenNumbers.add(dedupeKey)
-          const grounded = keys.some((k) => index.groundedNumberKeys.has(k))
+          const shown = measure(numToken)
+          const grounded =
+            keys.some((k) => index.groundedNumberKeys.has(k)) ||
+            (shown !== null && index.measured.some((source) => isRoundingOf(shown, source, scale)))
           if (!grounded) {
             ungroundedNumberCount += 1
             issues.push({

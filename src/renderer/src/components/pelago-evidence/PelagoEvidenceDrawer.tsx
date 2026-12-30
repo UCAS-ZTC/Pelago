@@ -19,6 +19,7 @@ import {
 } from './pelago-artifacts-client'
 import { PelagoEvidenceFilterBar } from './PelagoEvidenceFilterBar'
 import { detectOfficePreviewKind, extractSheetAndColumn } from './pelago-office-preview-model'
+import { PelagoNumberDifferenceNote } from './PelagoNumberDifferenceNote'
 import { PelagoSourceHighlightViewer } from './PelagoSourceHighlightViewer'
 import { PelagoVerificationBadge } from './PelagoVerificationBadge'
 import { PelagoVisionOcrBadge } from './PelagoVisionOcrBadge'
@@ -342,6 +343,7 @@ export function PelagoEvidenceSection({
                   <p className="text-xs leading-snug break-words text-foreground">
                     {span.extractionText}
                   </p>
+                  <PelagoNumberDifferenceNote difference={span.numberDifference} />
                   {span.attributes && Object.keys(span.attributes).length > 0 ? (
                     <div className="flex flex-wrap gap-1 pt-0.5">
                       {Object.entries(span.attributes).map(([k, val]) => (

@@ -29,6 +29,7 @@ import { readAgentSessionRecordStore } from '../runtime/orchestration/addressing
 import { createBotIdleItemChatRouter } from './bot-idle-item-chat'
 import { noteBotGroupMemberReply } from './bot-group-latest'
 import { emitBotTurnEndedToZtcEvents } from './ztc-events/ztc-event-producers'
+import { changeModelAfterTurn } from './pelago-model-routing/pelago-session-model-stand-in'
 import {
   ensurePelagoModelRuntimeHooks,
   handleBotRequestFailureFailover,
@@ -42,6 +43,7 @@ export function botTurnEnded(
   turnId: string,
   ended?: TurnEndedVerdict
 ): void {
+  changeModelAfterTurn(sessionId)
   const settleDownstream = (): void => {
     emitBotTurnEndedToZtcEvents(runtime, sessionId, turnId, ended)
     void import('../runtime/rpc/methods/orchestration/messaging/bot-request-outcome')

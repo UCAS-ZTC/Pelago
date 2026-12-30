@@ -1,10 +1,12 @@
 // Main SOP Pipelines workspace under Automations hub: responsive single-mount trajectory, Blueprints, Import/Export & Composer.
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { WifiOff } from 'lucide-react'
 import { useTranslate } from '@/i18n/use-translate'
 import { cn } from '@/lib/class-names'
 import { showWorkflowRequest } from '@/components/automations/overview/automatic-work-requests'
 import { ShownCard } from '@/components/automations/overview/ShownCard'
+import { PelagoWorkflowDraftsSection } from '@/components/pelago-workflows/PelagoWorkflowDraftsSection'
+import { PelagoWorkflowRequestDialog } from '@/components/pelago-workflows/PelagoWorkflowRequestDialog'
 import { usePelagoCompanyDeskMounted } from '@/pelago-shell/pelago-topbar-context'
 import type { Bot } from '../../../../shared/bot-types'
 import type { ExecutionHostId } from '../../../../shared/execution-host/execution-host'
@@ -31,8 +33,7 @@ import {
   usePelagoPipelineActions,
   usePelagoPipelineWorkspaceOptions
 } from './use-pelago-pipeline-actions'
-
-const WIDE_SPLIT_PX = 896
+import { usePelagoWideSplit } from './use-pelago-wide-split'
 
 export function PelagoPipelinesPanel(props: {
   hostId: ExecutionHostId
@@ -56,9 +57,6 @@ function PelagoPipelinesWorkspace({
 }): React.JSX.Element {
   const t = useTranslate()
   const isCompanyDesk = usePelagoCompanyDeskMounted()
-  const containerRef = useRef<HTMLDivElement | null>(null)
-  const [isWide, setIsWide] = useState(true)
-  const isWideRef = useRef(true)
   const [blueprintsNeedsA2a, setBlueprintsNeedsA2a] = useState(false)
 
   const { pipelines, runs, totalRuns, loading, unsupported, error, refresh } = usePelagoPipelinesData({
@@ -70,6 +68,7 @@ function PelagoPipelinesWorkspace({
   const [selectedRunId, setSelectedRunId] = useState<string | null>(null)
   const [narrowRunSheetOpen, setNarrowRunSheetOpen] = useState(false)
   const [importOpen, setImportOpen] = useState(false)
+  const [requestOpen, setRequestOpen] = useState(false)
   const [runInputRequest, setRunInputRequest] = useState<{
     pipeline: PelagoPipelineDefinition
     initialWorktreeId?: string | null
@@ -95,29 +94,10 @@ function PelagoPipelinesWorkspace({
     title: string
   } | null>(null)
 
-  useEffect(() => {
-    const el = containerRef.current
-    if (!el || typeof ResizeObserver === 'undefined') {
-      return
-    }
-    const update = (width: number) => {
-      const nextWide = width >= WIDE_SPLIT_PX
-      isWideRef.current = nextWide
-      setIsWide(nextWide)
-      if (nextWide) {
-        setNarrowRunSheetOpen(false)
-      }
-    }
-    update(el.getBoundingClientRect().width)
-    const observer = new ResizeObserver((entries) => {
-      const entry = entries[0]
-      if (entry) {
-        update(entry.contentRect.width)
-      }
-    })
-    observer.observe(el)
-    return () => observer.disconnect()
-  }, [unsupported])
+  const { containerRef, isWide, isWideRef } = usePelagoWideSplit(
+    () => setNarrowRunSheetOpen(false),
+    unsupported
+  )
 
   useEffect(() => {
     const openFocused = (runId: string) => {
@@ -128,7 +108,7 @@ function PelagoPipelinesWorkspace({
     const pendingRun = consumeFocusedPipelineRun()
     if (pendingRun) { openFocused(pendingRun) }
     return subscribeFocusPipelineRun((runId) => openFocused(runId))
-  }, [refresh])
+  }, [isWideRef, refresh])
 
   useEffect(
     () =>
@@ -136,7 +116,7 @@ function PelagoPipelinesWorkspace({
         if (id) {
           setShownPipelineId(id)
         } else {
-          setComposerState((prev) => ({ open: true, editing: null, key: prev.key + 1 }))
+          setRequestOpen(true)
         }
       }),
     []
@@ -159,8 +139,9 @@ function PelagoPipelinesWorkspace({
   )
   const showBlueprints = blueprintsExpanded ?? pipelines.length === 0
 
-  const openNewComposer = () =>
-    setComposerState((prev) => ({ open: true, editing: null, key: prev.key + 1 }))
+  const openComposer = (editing: PelagoPipelineDefinition | null) =>
+    setComposerState((prev) => ({ open: true, editing, key: prev.key + 1 }))
+  const openRequest = () => setRequestOpen(true)
 
   const handleInspectRun = (runId: string | null) => {
     setSelectedRunId(runId)
@@ -260,7 +241,7 @@ function PelagoPipelinesWorkspace({
             onToggleBlueprints={() => setBlueprintsExpanded(!showBlueprints)}
             onOpenImport={() => setImportOpen(true)}
             onRefresh={() => void refresh()}
-            onNewPipeline={openNewComposer}
+            onNewPipeline={openRequest}
           />
 
           {offline ? (
@@ -281,6 +262,13 @@ function PelagoPipelinesWorkspace({
             </div>
           ) : null}
 
+          <PelagoWorkflowDraftsSection
+            hostId={hostId}
+            target={target}
+            bots={bots}
+            offline={offline}
+          />
+
           {showBlueprints ? (
             <PelagoPipelineBlueprintsStrip
               bots={bots}
@@ -292,7 +280,7 @@ function PelagoPipelinesWorkspace({
               fillSpace={pipelines.length === 0}
               onA2aDialogOpenChange={setBlueprintsNeedsA2a}
               onRunPipeline={handleTriggerRun}
-              onNewPipeline={openNewComposer}
+              onNewPipeline={openRequest}
               onOpenImport={() => setImportOpen(true)}
               onDeployed={(_pid, runId) => {
                 if (runId) {
@@ -320,9 +308,7 @@ function PelagoPipelinesWorkspace({
                     busyAction={busyActionByPipeId.get(pipe.pipelineId) ?? null}
                     onRun={() => handleTriggerRun(pipe)}
                     onToggle={(enabled) => void handleToggle(pipe, enabled)}
-                    onEdit={() =>
-                      setComposerState((prev) => ({ open: true, editing: pipe, key: prev.key + 1 }))
-                    }
+                    onEdit={() => openComposer(pipe)}
                     onDuplicate={() => void handleDuplicate(pipe)}
                     onExport={() => handleExportBlueprint(pipe)}
                     onDelete={() => void handleDelete(pipe)}
@@ -335,7 +321,7 @@ function PelagoPipelinesWorkspace({
             <PelagoPipelinesEmptyCard
               offline={offline}
               onShowBlueprints={() => setBlueprintsExpanded(true)}
-              onNewPipeline={openNewComposer}
+              onNewPipeline={openRequest}
             />
           ) : null}
 
@@ -374,6 +360,24 @@ function PelagoPipelinesWorkspace({
         >
           {selectedRunId ? renderTrajectoryPanel() : null}
         </PelagoPipelinesNarrowRunSheet>
+      ) : null}
+
+      {requestOpen ? (
+        <PelagoWorkflowRequestDialog
+          hostId={hostId}
+          target={target}
+          bots={bots}
+          offline={offline}
+          onUseTemplate={() => {
+            setRequestOpen(false)
+            setBlueprintsExpanded(true)
+          }}
+          onFillIn={() => {
+            setRequestOpen(false)
+            openComposer(null)
+          }}
+          onClose={() => setRequestOpen(false)}
+        />
       ) : null}
 
       <PelagoPipelinesOverlays

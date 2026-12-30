@@ -1,4 +1,5 @@
-// Tier- and modelSpec-aware session routing helper for delegation/headless SOP pipeline steps.
+// Which program and model a step's own chat runs on: the employee's main agent as it is chosen for them, unless
+// the owner named a model or a tier on the step.
 import { randomUUID } from 'node:crypto'
 import type { Bot, BotAgent } from '../../../shared/bot-types'
 import { botOnSetup } from '../../../shared/bots/bot-agent-setup'
@@ -7,7 +8,6 @@ import { compareRoutableTiers } from '../../../shared/ztc-bots/pelago-model-poli
 import { resolveModelClassification } from '../../../shared/ztc-bots/pelago-model-registry-defaults'
 import type {
   PelagoRoutableTier,
-  PelagoRoutingMode,
   PelagoTaskKind
 } from '../../../shared/ztc-bots/pelago-model-registry-schema'
 import type { PelagoPipelineAgentStepNode } from '../../../shared/ztc-bots/pelago-pipeline-contract'
@@ -22,13 +22,14 @@ export type DelegationSessionRoute = {
   sessionId?: string
   bot: Bot
   modelFabric?: Bot['modelFabric'] | null
-  modelUsed: string
+  /** Null: the program's own default, which has no name before it ran. */
+  modelUsed: string | null
+  modelSource: 'employee' | 'step'
   routingMeta?: {
     agent: BotAgent
     tier: PelagoRoutableTier
-    routingSource: 'user' | 'bot-self' | 'auto-route' | 'escalation'
+    routingSource: 'user' | 'bot-self'
     taskKind?: PelagoTaskKind
-    escalatedFromTier?: PelagoRoutableTier
     routingReason: string
   }
 }
@@ -93,11 +94,8 @@ export async function resolveDelegationSessionRoute(args: {
   node: PelagoPipelineAgentStepNode
   policyCeiling: PelagoRoutableTier
   taskKind?: PelagoTaskKind
-  routingMode?: PelagoRoutingMode
-  escalatedFromTier?: PelagoRoutableTier
-  excludeKeys?: ReadonlySet<string>
-  effectiveTier?: PelagoRoutableTier
-  tierSource?: 'explicit' | 'heuristic' | 'escalated'
+  /** Set by the owner on the step. */
+  explicitTier?: PelagoRoutableTier
   effectiveModelSpec?: string
   hasInteractiveOwnerAuthority: boolean
 }): Promise<DelegationSessionRoute> {
@@ -107,23 +105,11 @@ export async function resolveDelegationSessionRoute(args: {
     node,
     policyCeiling,
     taskKind,
-    routingMode,
-    escalatedFromTier,
-    excludeKeys,
-    effectiveTier,
-    tierSource,
+    explicitTier,
     effectiveModelSpec,
     hasInteractiveOwnerAuthority
   } = args
-  const routingSource: 'user' | 'bot-self' | 'auto-route' | 'escalation' = escalatedFromTier
-    ? 'escalation'
-    : tierSource === 'heuristic'
-      ? 'auto-route'
-      : effectiveTier
-        ? hasInteractiveOwnerAuthority
-          ? 'user'
-          : 'bot-self'
-        : 'auto-route'
+  const routingSource = hasInteractiveOwnerAuthority ? 'user' : 'bot-self'
 
   if (effectiveModelSpec?.trim()) {
     const { providerId, modelId } = await parseDelegationModelSpec(effectiveModelSpec, bot.agent)
@@ -173,6 +159,7 @@ export async function resolveDelegationSessionRoute(args: {
       bot: routedBot,
       ...(explicitFabric !== undefined ? { modelFabric: explicitFabric } : {}),
       modelUsed: explicitFabric ? `${explicitFabric.providerId}@${explicitFabric.modelId}` : modelId,
+      modelSource: 'step',
       routingMeta: {
         agent: routedBot.agent,
         tier: cls.tier,
@@ -182,15 +169,14 @@ export async function resolveDelegationSessionRoute(args: {
     }
   }
 
-  if ((effectiveTier && tierSource !== 'heuristic') || (routingMode !== 'fixed' && (effectiveTier || taskKind))) {
+  if (explicitTier) {
     const { decision } = await resolveBotModelRouteRuntime(runtime, bot, {
       ...(taskKind ? { taskKind } : {}),
-      ...(effectiveTier ? { tier: effectiveTier } : {}),
+      tier: explicitTier,
       specialty: node.specialty,
       requiresTools: true,
-      allowHttpDirect: bot.agent === 'pelago-direct',
-      actsForOwner: hasInteractiveOwnerAuthority,
-      ...(excludeKeys ? { excludeKeys } : {})
+      allowHttpDirect: bot.agent === 'pelago-direct' || Boolean(bot.modelFabric),
+      actsForOwner: hasInteractiveOwnerAuthority
     })
     const baseLaunch = decision.agent === bot.agent ? bot.launch : bot.launchByAgent?.[decision.agent]
     const mergedOptions =
@@ -224,19 +210,19 @@ export async function resolveDelegationSessionRoute(args: {
       ...(explicitFabric !== undefined ? { modelFabric: explicitFabric } : {}),
       modelUsed: explicitFabric
         ? `${explicitFabric.providerId}@${explicitFabric.modelId}`
-        : (routedBot.launch?.model ?? routedBot.agent),
+        : (routedBot.launch?.model ?? null),
+      modelSource: 'step',
       routingMeta: {
         agent: routedBot.agent,
         tier: decision.tier,
         routingSource,
         ...(taskKind ? { taskKind } : {}),
-        ...(escalatedFromTier ? { escalatedFromTier } : {}),
-        routingReason: `pipeline step "${node.title}" (${taskKind ?? 'tier'} -> ${decision.tier})`
+        routingReason: `pipeline step "${node.title}" (tier ${decision.tier} set on the step)`
       }
     }
   }
 
-  // Fixed-mode fallback still validates the bot's configured model against policyCeiling.
+  // The main agent stays as it is; one above the owner's own limit is refused, never swapped.
   if (policyCeiling !== 'frontier') {
     const defaultModel = bot.modelFabric?.modelId ?? bot.launch?.model
     if (defaultModel) {
@@ -270,7 +256,8 @@ export async function resolveDelegationSessionRoute(args: {
     bot,
     modelUsed: bot.modelFabric
       ? `${bot.modelFabric.providerId}@${bot.modelFabric.modelId}`
-      : (bot.launch?.model ?? bot.agent)
+      : (bot.launch?.model ?? null),
+    modelSource: 'employee'
   }
 }
 

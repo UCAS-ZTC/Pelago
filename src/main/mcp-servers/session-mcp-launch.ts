@@ -14,7 +14,8 @@ import { botToolRelay, type BotToolRelay } from '../bots/tool-relay/bot-tool-rel
 import {
   mcpHostListAtEpoch,
   mcpServersWithDigestsForLaunch,
-  type McpHostListRead
+  type McpHostListRead,
+  type McpLaunchWorkspace
 } from './mcp-host-list-launch'
 import { mcpHostListFolder } from './mcp-host-list-folder'
 import { botHostMcpAccess } from './bot-host-mcp-access'
@@ -26,14 +27,18 @@ import { SessionMcpTools, type SessionHostMcpServers } from './session-mcp-tools
 onMcpHostListSignInChanged(() => advanceBotToolsEpoch(mcpHostListFolder()))
 
 /** `sessionId`: a chat's, whose agent may keep its tools across a restart (absent: a check's). */
-type LaunchRecord = { sessionId?: string; provider: string; location: { workspaceId: string } }
-type HostWorkspace = { key: string | null } | 'any'
+type LaunchRecord = {
+  sessionId?: string
+  provider: string
+  location: { workspaceId: string }
+  personaBotId?: string | null
+}
 
 /** What a launch read of the host list: the server set this session resolved, and how to read it again. */
 export type HostLaunchedTools = {
   folder: string
   agent: string
-  workspace: HostWorkspace
+  workspace: McpLaunchWorkspace
   /** Host server ids/names muted for this bot when launched. */
   excludeIds?: readonly string[]
   /** Each resolved server's digest, by name (`mcpServersForLaunch`). */
@@ -50,7 +55,7 @@ type HostRead = { host: SessionHostMcpServers; launched: HostLaunchedTools }
 /** The host list's servers for this launch, maybe none; undefined when the list can't be read. */
 async function hostServersFor(
   agent: string,
-  workspace: HostWorkspace,
+  workspace: McpLaunchWorkspace,
   given: string | undefined,
   read?: (folder: string, epoch: number) => ReturnType<McpHostListRead>,
   excludeIds?: readonly string[]
@@ -128,7 +133,7 @@ export async function sessionMcpLaunchTools(
     let read = hostMcpEnabled
       ? await hostServersFor(
           record.provider,
-          'any',
+          { botId: bot.id },
           deps.hostFolder,
           undefined,
           bot.disabledHostMcpIds
@@ -144,7 +149,7 @@ export async function sessionMcpLaunchTools(
       if (excludeKeyOf(liveExcludes) !== excludeKeyOf(bot.disabledHostMcpIds)) {
         read = await hostServersFor(
           record.provider,
-          'any',
+          { botId: bot.id },
           deps.hostFolder,
           undefined,
           liveExcludes
@@ -169,7 +174,11 @@ export async function sessionMcpLaunchTools(
     }
   }
   const key = mcpServerWorkspaceKeyOf(record.location.workspaceId)
-  const read = await hostServersFor(record.provider, { key }, deps.hostFolder)
+  const read = await hostServersFor(
+    record.provider,
+    { key, ...(record.personaBotId ? { personaBotId: record.personaBotId } : {}) },
+    deps.hostFolder
+  )
   if (!read) {
     return { tools: SessionMcpTools.none, launched: null }
   }

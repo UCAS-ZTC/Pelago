@@ -3,8 +3,10 @@ import type { ModelFabricIrImagePart, ModelFabricIrRequest } from './model-fabri
 import {
   assertStatelessCrossProtocol,
   filterToolChoiceForNames,
+  formatCustomToolDescription,
   imagePartToUri,
   normalizeIrTurnPairs,
+  sendableToolArgs,
   thinkingBudgetToEffort,
   wrapCustomToolSchema
 } from './model-fabric-ir-normalization'
@@ -78,7 +80,7 @@ export function encodeIrToOpenAiChatRequest(
           toolCalls.push({
             id: part.id,
             type: 'function',
-            function: { name: part.name, arguments: part.argsJson || '{}' }
+            function: { name: part.name, arguments: sendableToolArgs(part.argsJson) }
           })
         }
       }
@@ -145,14 +147,17 @@ export function encodeIrToOpenAiChatRequest(
   }
   const fnTools = ir.tools
     .filter((tool) => tool.kind !== 'builtin')
-    .map((tool) => ({
-      type: 'function',
-      function: {
-        name: tool.name,
-        ...(tool.description ? { description: tool.description } : {}),
-        parameters: wrapCustomToolSchema(tool)
+    .map((tool) => {
+      const description = formatCustomToolDescription(tool)
+      return {
+        type: 'function',
+        function: {
+          name: tool.name,
+          ...(description ? { description } : {}),
+          parameters: wrapCustomToolSchema(tool)
+        }
       }
-    }))
+    })
   if (fnTools.length > 0) {
     out.tools = fnTools
   }

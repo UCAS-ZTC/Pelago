@@ -7,6 +7,7 @@ import {
   hasSlackMentionMarkup,
   slackMentionsPlainText
 } from '../../../shared/connectors/slack-message-markup'
+import { buildAutomationResultNotificationOptions } from './automation-result-notification-options'
 
 type NotificationTranslator = (key: string, fallback: string) => string
 
@@ -42,6 +43,10 @@ export function buildNotificationOptions(
     }
   }
 
+  if (args.automationResult) {
+    return buildAutomationResultNotificationOptions(args.automationResult, translate)
+  }
+
   const richOptions = buildAgentTaskCompleteNotificationOptions(args, translate)
   if (richOptions) {
     return richOptions
@@ -54,6 +59,7 @@ export function buildNotificationOptions(
 export function notificationNeedsSlackReplyCheck(args: NotificationDispatchRequest): boolean {
   return (
     args.source === 'agent-task-complete' &&
+    !args.automationResult &&
     !args.agentRepliesInSlack &&
     Boolean(
       args.agentLastAssistantMessage && hasSlackMentionMarkup(args.agentLastAssistantMessage)

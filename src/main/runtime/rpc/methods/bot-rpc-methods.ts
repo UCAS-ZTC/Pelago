@@ -3,6 +3,7 @@ import { BOT_METHODS } from './bots'
 import { BOT_TAKE_OVER_METHOD } from './bots-take-over'
 import { BOT_RUN_SEND_AGAIN_METHOD } from './bots-run-send-again'
 import { BOT_RECENT_FILES_METHOD } from './bots-recent-files'
+import { BOT_EMPLOYEE_TOOL_METHOD } from './bots-employee-tool'
 import { BOT_ACCESS_METHODS } from './bots-access'
 import { BOT_SLACK_METHODS } from './bots-slack'
 import { BOT_LINEAR_METHODS } from './bots-linear'
@@ -48,19 +49,23 @@ import { PELAGO_ARTIFACTS_METHODS } from './pelago-artifacts-methods'
 import { PELAGO_PRESENTATIONS_METHODS } from './pelago-presentations-methods'
 import { PELAGO_PIPELINE_METHODS } from './pelago-pipeline-methods'
 import { PELAGO_A2A_METHODS } from './pelago-a2a-methods'
+import { PELAGO_COMPANY_TOOL_METHODS } from './pelago-company-tool-methods'
 import { PELAGO_CREDENTIAL_VAULT_METHODS } from './pelago-credential-vault-methods'
+import { PELAGO_STANDING_PERMISSION_METHODS } from './pelago-standing-permission-methods'
 import { PELAGO_WEB_SEARCH_METHODS } from './pelago-web-search-methods'
 import { PELAGO_CONTROLLED_BROWSER_METHODS } from './pelago-controlled-browser-methods'
 import { PELAGO_STORAGE_METHODS } from './pelago-storage-methods'
 import { PELAGO_SUPPORT_METHODS } from './pelago-support-methods'
 import { PELAGO_WINDOWS_METHODS } from './pelago-windows-methods'
 import { PELAGO_REFERENCES_METHODS } from './pelago-references-methods'
+import { PELAGO_RESTART_CHECK_METHODS } from './pelago-restart-check-methods'
 
 export const BOT_RPC_METHODS = [
   ...BOT_METHODS,
   BOT_TAKE_OVER_METHOD,
   BOT_RUN_SEND_AGAIN_METHOD,
   BOT_RECENT_FILES_METHOD,
+  BOT_EMPLOYEE_TOOL_METHOD,
   ...BOT_GROUP_METHODS,
   ...BOT_ACCESS_METHODS,
   ...BOT_SLACK_METHODS,
@@ -108,10 +113,13 @@ export const BOT_RPC_METHODS = [
   ...PELAGO_PIPELINE_METHODS,
   ...PELAGO_A2A_METHODS,
   ...PELAGO_CREDENTIAL_VAULT_METHODS,
+  ...PELAGO_STANDING_PERMISSION_METHODS,
+  ...PELAGO_COMPANY_TOOL_METHODS,
   ...PELAGO_WEB_SEARCH_METHODS,
   ...PELAGO_CONTROLLED_BROWSER_METHODS,
   ...PELAGO_STORAGE_METHODS,
   ...PELAGO_SUPPORT_METHODS,
   ...PELAGO_WINDOWS_METHODS,
-  ...PELAGO_REFERENCES_METHODS
+  ...PELAGO_REFERENCES_METHODS,
+  ...PELAGO_RESTART_CHECK_METHODS
 ] as const

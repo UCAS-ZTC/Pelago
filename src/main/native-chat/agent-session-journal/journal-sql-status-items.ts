@@ -11,10 +11,17 @@ import {
   journalDomainDisplayTurnState
 } from './journal-domain-item-display'
 import type { AgentJournalRenderItem } from '../../../shared/agent-session/journal/agent-session-journal-types'
+import { agentJournalItemKey } from '../../../shared/agent-session/journal/agent-session-journal-item-key'
+import { automationResultNoteClientMessageId } from '../../../shared/bots/bot-automation-result-note'
 import type { JournalSqlScope } from './journal-sql-scope'
 import type { JournalStatusItem, JournalStatusItemSelection } from './journal-status-items'
 
 const PAGE = 128
+export const AUTOMATION_RESULT_ITEM_ID_START = agentJournalItemKey({
+  provider: 'orca',
+  clientMessageId: automationResultNoteClientMessageId('')
+})
+export const AUTOMATION_RESULT_ITEM_ID_END = `${AUTOMATION_RESULT_ITEM_ID_START.slice(0, -1)}${String.fromCharCode(AUTOMATION_RESULT_ITEM_ID_START.charCodeAt(AUTOMATION_RESULT_ITEM_ID_START.length - 1) + 1)}`
 
 /** Select current metadata in keyset pages, then decode only the reached candidates. */
 export function* sqlJournalStatusItems(
@@ -113,6 +120,11 @@ export function* sqlJournalStatusItems(
         // Without stats SQLite walks the prose index and filters every row by turn.
         indexedBy = 'INDEXED BY journal_items_stop_turn'
       }
+      break
+    case 'automation-results':
+      // Range-scan the PRIMARY KEY prefix so non-automation chats examine zero rows.
+      predicates.push("kind='status' AND item_id>=? AND item_id<?")
+      params.push(AUTOMATION_RESULT_ITEM_ID_START, AUTOMATION_RESULT_ITEM_ID_END)
       break
     case 'async-question-candidates':
       // Newest first from the partial index; the shared rule decides which ones are questions.

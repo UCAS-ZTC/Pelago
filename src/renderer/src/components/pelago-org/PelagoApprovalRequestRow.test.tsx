@@ -2,11 +2,19 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { translate } from '@/i18n/i18n'
+import pelagoEn from '../../../../shared/i18n/pelago-en.json'
+import pelagoZhHant from '../../../../shared/i18n/pelago-zh-Hant.json'
+import pelagoZh from '../../../../shared/i18n/pelago-zh.json'
 import type { PelagoGovernanceProposalRecord } from '../../../../shared/ztc-bots/pelago-governance-contract'
 import { memoryNotesFields } from '../../../../shared/ztc-bots/pelago-memory-notes'
 import { PelagoApprovalRequestRow } from './PelagoApprovalRequestRow'
+import { describeApproval } from './pelago-approval-copy'
 import { PROTECTED_PATH, sensitiveReadProposal } from './pelago-approval-fixture'
-import { formatGovernanceRecordDisplay } from './pelago-governance-format'
+import {
+  formatGovernanceReason,
+  formatGovernanceRecordDisplay,
+  isGovernanceProposalIrreversible
+} from './pelago-governance-format'
 
 function renderRow(
   item: PelagoGovernanceProposalRecord,
@@ -247,5 +255,176 @@ describe('PelagoApprovalRequestRow', () => {
     expect(formatGovernanceRecordDisplay(sensitiveReadProposal(), translate).title).toBe(
       `Read Protected File · ${PROTECTED_PATH}`
     )
+  })
+
+  it('shows the old and the new model of an employee whose default model would change', () => {
+    const request = (payload: Record<string, unknown>) =>
+      sensitiveReadProposal({
+        action: 'bot.configure',
+        targetId: 'bot-qa',
+        summary: 'Configure QA (default model: old -> new)',
+        reason: null,
+        payloadJson: JSON.stringify({ botId: 'bot-qa', ...payload })
+      })
+    renderRow(
+      request({
+        modelChange: {
+          before: { agent: 'pelago-direct', providerId: 'prov-1', model: 'deepseek-chat', effort: 'high' },
+          after: { agent: 'claude', model: 'claude-sonnet-4-6' }
+        }
+      })
+    )
+    expect(
+      screen.getByText(
+        'Pelago Direct / prov-1 / deepseek-chat (Effort: high) -> Claude / claude-sonnet-4-6 (Effort: not set)'
+      )
+    ).toBeTruthy()
+    cleanup()
+    // A request from before this was recorded, or one that keeps the model.
+    renderRow(request({ paused: true }))
+    expect(screen.queryByText('Model')).toBeNull()
+  })
+
+  it('lets the owner allow an address of a saved service for good through the same 2-step confirmation, on their own computer only', () => {
+    const call = { method: 'POST', address: 'https://api.exa.ai/search' }
+    const request = (standingCall?: unknown) =>
+      sensitiveReadProposal({
+        targetId: 'Exa@api.exa.ai',
+        delegationId: null,
+        payloadJson: JSON.stringify({
+          kind: 'exec_approval',
+          toolName: 'vault_http_request',
+          argsPreview: 'POST https://api.exa.ai/search',
+          ...(standingCall ? { matterScope: 'service', standingCall } : {})
+        })
+      })
+    const triggerName = "Don't ask about this again"
+    const { container, onDecide } = renderRow(request(call))
+    expect(container.querySelector('[data-pelago-standing-confirm]')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: triggerName }))
+    expect(onDecide).not.toHaveBeenCalled()
+    expect(container.textContent).toContain('can send to https://api.exa.ai/search (POST) without asking')
+    fireEvent.click(screen.getByRole('button', { name: 'Keep asking' }))
+    expect(onDecide).not.toHaveBeenCalled()
+    expect(container.querySelector('[data-pelago-standing-confirm]')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: triggerName }))
+    fireEvent.click(screen.getByRole('button', { name: "Yes, don't ask again" }))
+    expect(onDecide).toHaveBeenCalledWith('approved', 'address')
+    cleanup()
+    for (const other of [undefined, { ...call, method: 'DELETE' }]) {
+      renderRow(request(other))
+      expect(screen.queryByRole('button', { name: triggerName })).toBeNull()
+      cleanup()
+    }
+    renderRow(request(call), null, false)
+    expect(screen.queryByRole('button', { name: triggerName })).toBeNull()
+  })
+
+  it('shows read-only chat-scoped copy and no irreversible badge for external_read approvals across en/zh/zh-Hant', () => {
+    const targetFolder = 'D:\\Desktop\\pelago\\sample-project'
+    const proposal = execProposal('exec.shell', {
+      toolName: 'run_shell',
+      command: `git -C "${targetFolder}" status`,
+      irreversible: false,
+      externalReadGrant: { kind: 'dir', path: targetFolder }
+    })
+    expect(isGovernanceProposalIrreversible(proposal)).toBe(false)
+    const { container } = renderRow(proposal)
+    expect(container.querySelector('[data-pelago-irreversible-badge]')).toBeNull()
+    expect(container.textContent).toContain(
+      `View contents of ${targetFolder} (read-only), and won't ask again in this chat.`
+    )
+    const makeT =
+      (catalog: Record<string, unknown>) =>
+      (key: string, fallback: string, vars?: Record<string, unknown>): string => {
+        let cur: unknown = catalog
+        for (const part of key.split('.')) {
+          cur = cur && typeof cur === 'object' ? (cur as Record<string, unknown>)[part] : undefined
+        }
+        const tpl = typeof cur === 'string' ? cur : fallback
+        return tpl.replace(/\{\{(\w+)\}\}/g, (_, k: string) => String(vars?.[k] ?? ''))
+      }
+    expect(describeApproval(proposal, false, makeT(pelagoEn)).approveEffect).toBe(
+      `View contents of ${targetFolder} (read-only), and won't ask again in this chat.`
+    )
+    expect(describeApproval(proposal, false, makeT(pelagoZh)).approveEffect).toBe(
+      `看 ${targetFolder} 里的内容（只看不改），本次对话内不再问。`
+    )
+    expect(describeApproval(proposal, false, makeT(pelagoZhHant)).approveEffect).toBe(
+      `查看 ${targetFolder} 裡的內容（只看不改），本次對話內不再問。`
+    )
+  })
+
+  it('shows reversible chat-scoped copy and no irreversible badge for external_write folder & file approvals across en/zh/zh-Hant', () => {
+    const targetFolder = 'D:\\Desktop\\pelago\\2026情人节活动策划'
+    const targetFile = 'D:\\Desktop\\pelago\\2026情人节活动策划\\预算明细.xlsx'
+    const makeT =
+      (catalog: Record<string, unknown>) =>
+      (key: string, fallback: string, vars?: Record<string, unknown>): string => {
+        let cur: unknown = catalog
+        for (const part of key.split('.')) {
+          cur = cur && typeof cur === 'object' ? (cur as Record<string, unknown>)[part] : undefined
+        }
+        const tpl = typeof cur === 'string' ? cur : fallback
+        return tpl.replace(/\{\{(\w+)\}\}/g, (_, k: string) => String(vars?.[k] ?? ''))
+      }
+
+    const dirProposal = execProposal('exec.file_write', {
+      toolName: 'edit_spreadsheet',
+      targetPath: targetFile,
+      displayPath: targetFile,
+      irreversible: false,
+      externalWriteGrant: { kind: 'dir', path: targetFolder }
+    })
+    expect(isGovernanceProposalIrreversible(dirProposal)).toBe(false)
+    const { container } = renderRow(dirProposal)
+    expect(container.querySelector('[data-pelago-irreversible-badge]')).toBeNull()
+    expect(describeApproval(dirProposal, false, makeT(pelagoEn)).approveEffect).toBe(
+      `Edit files in ${targetFolder}. Every change can be undone, and won't ask again in this chat.`
+    )
+    expect(describeApproval(dirProposal, false, makeT(pelagoZh)).approveEffect).toBe(
+      `改 ${targetFolder} 里的文件，每次改动都能撤销，本次对话内不再问。`
+    )
+    expect(describeApproval(dirProposal, false, makeT(pelagoZhHant)).approveEffect).toBe(
+      `修改 ${targetFolder} 裡的檔案，每次改動都能撤銷，本次對話內不再問。`
+    )
+
+    cleanup()
+    const fileProposal = execProposal('exec.file_write', {
+      toolName: 'write_file',
+      targetPath: targetFile,
+      displayPath: targetFile,
+      irreversible: false,
+      externalWriteGrant: { kind: 'file', path: targetFile }
+    })
+    expect(isGovernanceProposalIrreversible(fileProposal)).toBe(false)
+    expect(describeApproval(fileProposal, false, makeT(pelagoZh)).approveEffect).toBe(
+      `改文件 ${targetFile}，每次改动都能撤销，本次对话内不再问。`
+    )
+    expect(describeApproval(fileProposal, false, makeT(pelagoZhHant)).headline).toContain(targetFile)
+  })
+
+  it('localizes snapshot-failure irreversible external write reason and shows irreversible badge', () => {
+    const proposal = execProposal('exec.file_write', {
+      toolName: 'edit_spreadsheet',
+      targetPath: 'D:\\Budget\\val.xlsx',
+      displayPath: 'D:\\Budget\\val.xlsx',
+      irreversible: true,
+      impactSummary: 'Could not save a backup before editing; this change cannot be undone.'
+    })
+    expect(isGovernanceProposalIrreversible(proposal)).toBe(true)
+    const { container } = renderRow(proposal)
+    expect(container.querySelector('[data-pelago-irreversible-badge]')).not.toBeNull()
+    const localizedReason = formatGovernanceReason(
+      'Could not save a backup before editing; this change cannot be undone.',
+      false,
+      (k, fallback) =>
+        k === 'ztc.org.proposals.impactSnapshotFailedNoUndo'
+          ? pelagoZh.ztc.org.proposals.impactSnapshotFailedNoUndo
+          : fallback
+    )
+    expect(localizedReason).toContain('没能先留备份')
+    expect(localizedReason).toContain('不能撤销')
+    expect(formatGovernanceRecordDisplay(proposal, (_k, fb) => fb).actionLabel).toBeTruthy()
   })
 })

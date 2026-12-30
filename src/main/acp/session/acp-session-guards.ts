@@ -1,0 +1,145 @@
+// Session-scoped request and guard wiring for an acquired ACP child: look-around guard, employee
+// action rules, interactive prompts, and refusal-continuation observation.
+import type { InitializeResponse } from '../generated/acp-protocol.generated'
+import type { AcpStructuredConnection } from '../process/acp-structured-connection'
+import type { AcpStructuredLane } from '../journal/acp-structured-lane'
+import type { AcpStructuredLaunch } from '../launch/acp-structured-launch-resolution'
+import type { AcpStructuredOptions } from '../options/acp-structured-options'
+import type { AcpSessionEvent } from '../protocol/acp-session-events'
+import { AcpEmployeeActions } from '../requests/acp-employee-actions'
+import { AcpStructuredPrompts } from '../requests/acp-structured-prompts'
+import { acpNoModelSelected } from '../turns/acp-model-command'
+import { createAcpRefusalContinuation } from '../turns/acp-refusal-continuation'
+import { AcpStructuredTurns } from '../turns/acp-structured-turns'
+import type { AcpStructuredTurnsDeps } from '../turns/acp-turn-dispatch-contract'
+import {
+  createAcpLookAroundGuard,
+  isAcpLookAround,
+  type AcpLookAroundGuard
+} from './acp-look-around-guard'
+import type { AcpSessionLaneSlot } from './acp-session-lane-slot'
+import type { AcpStructuredSessionAdapterDeps } from './acp-structured-session-adapter-deps'
+import * as childState from './children/acp-structured-child'
+
+export async function createAcpSessionGuards(input: {
+  sessionId: string
+  launch: AcpStructuredLaunch
+  deps: AcpStructuredSessionAdapterDeps
+  signal?: AbortSignal
+  slot: AcpSessionLaneSlot
+  getSession: () => childState.AcpStructuredChild | null
+  interrupt: (sessionId: string, reason: string) => void
+}): Promise<{
+  lookAroundGuard: AcpLookAroundGuard | null
+  prompts: AcpStructuredPrompts
+  attach: (connection: Pick<AcpStructuredConnection, 'subscribe'>) => void
+  dispose: () => void
+}> {
+  const { sessionId, launch, deps, signal, slot, getSession, interrupt } = input
+  const { spec } = launch
+  const refusalContinuation =
+    spec.dialect.continueAfterRefusal && !launch.toolFree
+      ? createAcpRefusalContinuation({
+          dialect: spec.dialect,
+          mode: isAcpLookAround(launch) ? 'look-around' : 'chat'
+        })
+      : undefined
+  const lookAroundGuard = isAcpLookAround(launch)
+    ? createAcpLookAroundGuard({
+        sessionId,
+        folder: launch.cwd,
+        spec,
+        ...(deps.employeeActions?.readScope
+          ? {
+              readScope: (readSignal) =>
+                deps.employeeActions!.readScope!({
+                  sessionId,
+                  folder: launch.cwd,
+                  signal: readSignal
+                })
+            }
+          : {}),
+        ...(refusalContinuation
+          ? { onRefusal: (refusal) => refusalContinuation.noteRefusal(refusal) }
+          : {}),
+        onViolation: (reason) => interrupt(sessionId, reason)
+      })
+    : null
+  if (lookAroundGuard) {
+    await lookAroundGuard.preloadScope(signal)
+  }
+  const prompts = new AcpStructuredPrompts(
+    () => slot.lane,
+    () => {
+      const active = getSession()
+      return childState.isAcpReadySession(active) && active.turns?.acceptsRequests === true
+    },
+    launch.readOnly || launch.toolFree
+      ? undefined
+      : deps.employeeActions &&
+          new AcpEmployeeActions(
+            deps.employeeActions,
+            sessionId,
+            launch.cwd,
+            refusalContinuation ? (refusal) => refusalContinuation.noteRefusal(refusal) : undefined
+          ),
+    refusalContinuation
+  )
+  return {
+    lookAroundGuard,
+    prompts,
+    attach: (connection) => {
+      if (lookAroundGuard) {
+        connection.subscribe((event: AcpSessionEvent) => lookAroundGuard.observeEvent(event))
+      }
+      if (refusalContinuation) {
+        connection.subscribe((event: AcpSessionEvent) =>
+          refusalContinuation.observeEvent(event, slot.reattaching || slot.lane === null)
+        )
+      }
+    },
+    dispose: () => {
+      lookAroundGuard?.dispose()
+    }
+  }
+}
+
+/** Builds the session's turn controller, wiring refusal continuation and model-refusal detection. */
+export function createAcpHandshakeTurns(input: {
+  initialized: InitializeResponse
+  startedSessionId: string
+  resumed: boolean
+  spec: AcpStructuredLaunch['spec']
+  connection: AcpStructuredConnection
+  prompts: AcpStructuredPrompts
+  lane: AcpStructuredLane
+  options: AcpStructuredOptions
+  agentName: string
+  now: () => number
+  onSettled: AcpStructuredTurnsDeps['settle']
+  onSessionLost: AcpStructuredTurnsDeps['sessionLost']
+  stopGraceMs?: number
+  onCancelTimeout?: AcpStructuredTurnsDeps['onCancelTimeout']
+}): AcpStructuredTurns {
+  const { spec, initialized, prompts, options } = input
+  return new AcpStructuredTurns({
+    steeringSessionId: spec.dialect.sessionSteering?.(initialized)
+      ? input.startedSessionId
+      : undefined,
+    connection: input.connection,
+    withdrawRequests: () => prompts.withdrawAll(),
+    lane: input.lane,
+    agentName: input.agentName,
+    dialect: spec.dialect,
+    compactCommand: spec.dialect.compactCommand,
+    now: input.now,
+    settle: input.onSettled,
+    sessionLost: input.onSessionLost,
+    keepSessionAfterLoss: (error) =>
+      !input.resumed && spec.dialect.sessionLossNeedsResume?.(error) === true,
+    cancelGraceMs: input.stopGraceMs,
+    onCancelTimeout: input.onCancelTimeout,
+    modelRefusal: (error) => acpNoModelSelected(spec.dialect, options, error),
+    refusalContinuation: prompts.refusalContinuation
+  })
+}

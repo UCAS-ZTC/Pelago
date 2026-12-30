@@ -23,12 +23,19 @@ export async function activatePelagoNeedsYouItem(args: {
   t: Translate
 }): Promise<void> {
   const { item, hostId, bots, dashboardCards, onNavigateSection, t } = args
+  if (item.kind === 'restart-check') {
+    return
+  }
   if (item.kind === 'approval' || item.kind === 'delegation') {
     requestPelagoOrgRailNavigation({
       tab: 'approvals',
       focus: item.kind === 'approval' ? 'proposals' : 'delegations'
     })
     onNavigateSection('org')
+    return
+  }
+  if (item.kind === 'workflow-draft') {
+    onNavigateSection('pipelines')
     return
   }
   if (item.kind === 'access-request') {

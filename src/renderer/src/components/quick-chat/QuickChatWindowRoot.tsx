@@ -11,11 +11,16 @@ import {
   Sparkles,
   X
 } from 'lucide-react'
+import { isWebClientLocation } from '@/app-shell/platform/web-client-location'
+import { KeptSecretsNoticeBar } from '@/components/kept-secrets/KeptSecretsNoticeBar'
 import { Button } from '@/components/ui/button'
 import { useTranslate } from '@/i18n/use-translate'
+import { useKeptSecretsInput } from '@/lib/kept-secrets/use-kept-secrets-input'
 import { isImeOwnedKeyboardEvent } from '@/lib/text-input/ime/ime-composition-keyboard-event'
+import { LOCAL_EXECUTION_HOST_ID } from '../../../../shared/execution-host/execution-host'
 import type { QuickChatStateSnapshot } from '../../../../shared/window-surfaces/quick-chat-types'
 import { applyWindowSurfaceAppearance } from './apply-surface-appearance'
+import { quickChatKeptSecretsClient } from './quick-chat-kept-secrets-client'
 
 export function QuickChatWindowRoot(): React.JSX.Element {
   const t = useTranslate()
@@ -31,6 +36,19 @@ export function QuickChatWindowRoot(): React.JSX.Element {
   const [sending, setSending] = useState(false)
   const inputRef = useRef<HTMLTextAreaElement | null>(null)
   const listEndRef = useRef<HTMLDivElement | null>(null)
+  const target = snapshot?.target
+  const keptSecrets = useKeptSecretsInput({
+    scopeKey: 'quick-chat',
+    enabled:
+      !isWebClientLocation() &&
+      target?.kind === 'chief' &&
+      target.hostId === LOCAL_EXECUTION_HOST_ID,
+    value: draft,
+    setValue: setDraft,
+    inputRef,
+    keepOnPaste: true,
+    client: quickChatKeptSecretsClient
+  })
 
   useEffect(() => {
     const api = window.api.quickChat
@@ -78,8 +96,8 @@ export function QuickChatWindowRoot(): React.JSX.Element {
     return () => window.removeEventListener('keydown', onKeyDown)
   }, [])
 
-  const handleSend = async (): Promise<void> => {
-    const trimmed = draft.trim()
+  const sendSafeText = async (rawText: string): Promise<void> => {
+    const trimmed = rawText.trim()
     if (!trimmed || sending || !window.api.quickChat) {
       return
     }
@@ -96,6 +114,15 @@ export function QuickChatWindowRoot(): React.JSX.Element {
       setSending(false)
       inputRef.current?.focus()
     }
+  }
+
+  const handleSend = (): void => {
+    if ((!draft.trim() && !keptSecrets.busy) || sending || !window.api.quickChat) {
+      return
+    }
+    keptSecrets.guardSend((safeText) => {
+      void sendSafeText(safeText)
+    })
   }
 
   const handleToggleContextOptIn = async (): Promise<void> => {
@@ -120,7 +147,6 @@ export function QuickChatWindowRoot(): React.JSX.Element {
     void window.api.quickChat?.expand(draft)
   }
 
-  const target = snapshot?.target
   const isChief = target?.kind === 'chief'
   const contextEnabled = snapshot?.foregroundContextEnabled === true
   const activeContext = contextEnabled ? snapshot?.activeContext ?? null : null
@@ -281,19 +307,22 @@ export function QuickChatWindowRoot(): React.JSX.Element {
           </div>
         ) : null}
 
+        <KeptSecretsNoticeBar notice={keptSecrets.notice} className="mb-2" />
+
         <div className="flex items-end gap-2">
           <textarea
             ref={inputRef}
             value={draft}
             rows={2}
             onChange={(event) => setDraft(event.target.value)}
+            onPaste={keptSecrets.handlePaste}
             onKeyDown={(event) => {
               if (isImeOwnedKeyboardEvent(event)) {
                 return
               }
               if (event.key === 'Enter' && !event.shiftKey) {
                 event.preventDefault()
-                void handleSend()
+                handleSend()
               }
             }}
             placeholder={t(
@@ -306,8 +335,8 @@ export function QuickChatWindowRoot(): React.JSX.Element {
             type="button"
             size="icon-sm"
             variant="default"
-            disabled={!draft.trim() || sending}
-            onClick={() => void handleSend()}
+            disabled={(!draft.trim() && !keptSecrets.busy) || sending}
+            onClick={handleSend}
             aria-label={t('pelago.quickChat.send', 'Send message')}
           >
             <ArrowUp className="size-4" aria-hidden />

@@ -43,10 +43,17 @@ import type {
   PelagoDirectPermissionMode
 } from './pelago-direct-tool-definitions'
 import type { RtkFinopsRecorderTarget } from './pelago-direct-rtk-output-filter'
+import { isAutoRunOrExecutableWriteTargetAsync } from '../bots/owner-named-places/owner-named-write-policy'
+import {
+  applyGrantedExternalAccess,
+  resolveAllowedExternalOwnerWritePath
+} from './pelago-direct-external-write-sandbox'
 import {
   resolveAllowedExternalDeletePath,
   resolveAllowedExternalWritePath
 } from './pelago-direct-writable-allowlist'
+
+export { applyGrantedExternalAccess }
 
 export type DirectToolDispatchContext = DirectReadSandboxOptions &
   DirectWriteSandboxOptions & {
@@ -57,8 +64,13 @@ export type DirectToolDispatchContext = DirectReadSandboxOptions &
     isBotHomeSession?: boolean
     hasBoundPersona?: boolean
     isStructuredWorkerSession?: boolean
+    /** Judged for an employee on another engine, which runs the action itself. */
+    onOtherEngine?: boolean
+    platform?: NodeJS.Platform
     actsForOwner?: boolean
     allowAutonomousA2a?: boolean
+    sessionTempDirs?: readonly string[]
+    canReadOwnAgentSession?: (targetSessionId: string) => boolean
     emitApprovalWaitNotice?: (message: string, approvalNotice?: PelagoApprovalNotice) => void
     pelagoDirectCollab?: PelagoDirectCollabServices
     worktreeId?: string | null
@@ -66,6 +78,7 @@ export type DirectToolDispatchContext = DirectReadSandboxOptions &
     botToolsToken?: string
     getBotToolsToken?: () => string | undefined
     launchDirectory: string
+    turnId?: string
     turnScope: AgentJournalTurnScope
     permissionMode: PelagoDirectPermissionMode
     interactionMode: PelagoDirectInteractionMode
@@ -80,6 +93,8 @@ export type DirectToolDispatchContext = DirectReadSandboxOptions &
     allowedTiers?: readonly PelagoRoutableTier[]
     activeSelection?: ModelFabricSelectionRef
     supportsVision?: boolean
+    imageOutputMode?: 'inline' | 'text-only-cli'
+    invokedViaEmployeeCli?: boolean
     overflowBaseDir?: string
     webAccessPolicy?: PelagoWebAccessPolicy
     getWebAccessPolicy?: () => Promise<PelagoWebAccessPolicy>
@@ -122,6 +137,24 @@ export type DirectToolDispatchOutcome =
   | { kind: 'result'; part: ModelFabricIrPart }
   | { kind: 'interrupted' }
 
+/** Resolves the host-backed predicate authorizing read-only `pelago agent read <id>` for this session. */
+export function resolveOwnAgentReadCheck(
+  ctx: Pick<
+    DirectToolDispatchContext,
+    'sessionId' | 'botId' | 'initialBotId' | 'canReadOwnAgentSession' | 'pelagoDirectCollab'
+  >
+): ((targetSessionId: string) => boolean) | undefined {
+  if (ctx.canReadOwnAgentSession) {
+    return ctx.canReadOwnAgentSession
+  }
+  const check = ctx.pelagoDirectCollab?.executionGovernance?.canReadOwnAgentSession
+  if (!check) {
+    return undefined
+  }
+  const callerBotId = ctx.botId ?? ctx.initialBotId ?? undefined
+  return (targetSessionId) => check({ callerSessionId: ctx.sessionId, callerBotId, targetSessionId })
+}
+
 export async function resolveAuthorizedSharedDeliverableFlags(
   toolName: string,
   args: Record<string, unknown>,
@@ -129,33 +162,28 @@ export async function resolveAuthorizedSharedDeliverableFlags(
 ): Promise<{
   isAuthorizedSharedDeliverableWrite: boolean
   isAuthorizedSharedDeliverableMutation: boolean
+  isAuthorizedExternalWrite: boolean
 }> {
   const targetPath = directFileToolPath(toolName, args)
-  if (
-    !isDirectFileChangeTool(toolName) ||
-    ctx.isBotHomeSession !== true ||
-    ctx.actsForOwner !== true ||
-    !ctx.writableAllowedDirs?.length ||
-    targetPath.length === 0
-  ) {
-    return {
-      isAuthorizedSharedDeliverableWrite: false,
-      isAuthorizedSharedDeliverableMutation: false
-    }
+  if (!isDirectFileChangeTool(toolName) || ctx.isBotHomeSession !== true || ctx.actsForOwner !== true || targetPath.length === 0) {
+    return { isAuthorizedSharedDeliverableWrite: false, isAuthorizedSharedDeliverableMutation: false, isAuthorizedExternalWrite: false }
   }
-  const resolvedShared =
-    toolName === 'delete_file'
-      ? await resolveAllowedExternalDeletePath(targetPath, {
-          writableAllowedDirs: ctx.writableAllowedDirs
-        }).catch(() => null)
-      : await resolveAllowedExternalWritePath(targetPath, {
-          writableAllowedDirs: ctx.writableAllowedDirs
-        }).catch(() => null)
+  const resolvedShared = ctx.writableAllowedDirs?.length
+    ? toolName === 'delete_file'
+      ? await resolveAllowedExternalDeletePath(targetPath, { writableAllowedDirs: ctx.writableAllowedDirs }).catch(() => null)
+      : await resolveAllowedExternalWritePath(targetPath, { writableAllowedDirs: ctx.writableAllowedDirs }).catch(() => null)
+    : null
   const isAuthorizedSharedDeliverableMutation = resolvedShared !== null
+  const isAuthorizedExternalWrite =
+    !isAuthorizedSharedDeliverableMutation &&
+    toolName !== 'delete_file' &&
+    Boolean(ctx.externalWriteScope) &&
+    !(await isAutoRunOrExecutableWriteTargetAsync(targetPath)) &&
+    (await resolveAllowedExternalOwnerWritePath(targetPath, ctx.externalWriteScope).catch(() => null)) !== null
   return {
     isAuthorizedSharedDeliverableMutation,
-    isAuthorizedSharedDeliverableWrite:
-      toolName !== 'delete_file' && isAuthorizedSharedDeliverableMutation
+    isAuthorizedSharedDeliverableWrite: toolName !== 'delete_file' && isAuthorizedSharedDeliverableMutation,
+    isAuthorizedExternalWrite
   }
 }
 

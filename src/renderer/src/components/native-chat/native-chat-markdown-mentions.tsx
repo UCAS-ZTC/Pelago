@@ -19,6 +19,8 @@ import {
   parsePelagoReferenceUri,
   splitPelagoInlineReferences
 } from '../../../../shared/references/pelago-reference-uri'
+import { splitKeptSecretMarks } from '@/lib/kept-secrets/kept-secret-mark'
+import { KeptSecretChip } from './secrets/KeptSecretChip'
 import { PelagoReferenceChip } from './mentions/PelagoReferenceChip'
 
 /** Room member names whose `@Name` mentions render as chips in this chat's messages. */
@@ -36,7 +38,8 @@ export function withBoundBotMentions(
   }
   return content.includes(`](${BOT_ADDRESS_PREFIX}`) ||
     content.includes(`](${BOT_CHAT_MENTION_PREFIX}`) ||
-    content.includes(`](${PELAGO_REFERENCE_SCHEME}`)
+    content.includes(`](${PELAGO_REFERENCE_SCHEME}`) ||
+    splitKeptSecretMarks(content).some((piece) => typeof piece !== 'string')
     ? NO_NAMES
     : null
 }
@@ -59,6 +62,7 @@ const BOT_CHAT_PROPERTY = 'dataOrcaBotChat'
 const PELAGO_REF_URI_PROPERTY = 'dataPelagoRefUri'
 const PELAGO_REF_KIND_PROPERTY = 'dataPelagoRefKind'
 const PELAGO_REF_LABEL_PROPERTY = 'dataPelagoRefLabel'
+const KEPT_SECRET_PROPERTY = 'dataPelagoKeptSecret'
 const SKIPPED = new Set([
   'code',
   'inlineCode',
@@ -104,6 +108,20 @@ function pelagoRefNode(label: string, uri: string, kind: string): MarkdownNode {
 }
 
 function mentionNodes(value: string, names: readonly string[], everyone: boolean): MarkdownNode[] {
+  return splitKeptSecretMarks(value).flatMap((piece) =>
+    typeof piece === 'string'
+      ? namedNodes(piece, names, everyone)
+      : [
+          {
+            type: 'text',
+            value: piece.text,
+            data: { hName: 'span', hProperties: { [KEPT_SECRET_PROPERTY]: piece.text } }
+          }
+        ]
+  )
+}
+
+function namedNodes(value: string, names: readonly string[], everyone: boolean): MarkdownNode[] {
   return splitPelagoInlineReferences(value).flatMap((piece) => {
     if (typeof piece !== 'string') {
       return [pelagoRefNode(piece.label, piece.ref.uri, piece.ref.kind)]
@@ -188,12 +206,17 @@ function MentionSpan({
   'data-orca-bot-chat': chat,
   'data-pelago-ref-uri': pelagoUri,
   'data-pelago-ref-label': pelagoLabel,
+  'data-pelago-kept-secret': keptSecret,
   ...props
 }: SpanProps & {
   'data-orca-bot-chat'?: string
   'data-pelago-ref-uri'?: string
   'data-pelago-ref-label'?: string
+  'data-pelago-kept-secret'?: string
 }): React.JSX.Element {
+  if (keptSecret) {
+    return <KeptSecretChip mark={keptSecret} />
+  }
   if (pelagoUri) {
     const label = pelagoLabel || (typeof props.children === 'string' ? props.children.replace(/^@/, '') : pelagoUri)
     return <PelagoReferenceChip uri={pelagoUri} label={label} />
@@ -255,7 +278,8 @@ export function createNativeChatMentionExtension(
         BOT_CHAT_PROPERTY,
         PELAGO_REF_URI_PROPERTY,
         PELAGO_REF_KIND_PROPERTY,
-        PELAGO_REF_LABEL_PROPERTY
+        PELAGO_REF_LABEL_PROPERTY,
+        KEPT_SECRET_PROPERTY
       ]
     },
     components: { span: MentionSpan }

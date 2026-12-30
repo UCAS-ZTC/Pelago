@@ -5,6 +5,7 @@ import {
   type ModelFabricIrUsage
 } from './model-fabric-ir-types'
 import { encodeResponsesUsageObject } from './model-fabric-responses-response-codec'
+import { responsesToolCallName } from './model-fabric-responses-tools'
 import {
   closeResponsesStreamBlock,
   openResponsesStreamBlock,
@@ -106,7 +107,7 @@ export async function emitOpenAiResponsesSseStream(
       outputIndex: -1,
       itemId: init?.itemId && init.itemId.length > 0 ? init.itemId : `${prefix}_${responseId}_${n}`,
       callId: init?.callId && init.callId.length > 0 ? init.callId : `call_${n}`,
-      name,
+      ...(blockKind === 'tool_call' ? responsesToolCallName(name, options.toolGroups) : { name }),
       isCustom,
       phase: init?.phase,
       opened: false,

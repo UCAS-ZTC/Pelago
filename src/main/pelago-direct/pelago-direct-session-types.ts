@@ -11,6 +11,7 @@ import type {
 } from '../../shared/ztc-bots/pelago-model-registry-schema'
 import type { PelagoVerifiedArtifact } from '../../shared/ztc-bots/pelago-verified-artifact-contract'
 import type { ReadOnlySessionMode } from '../bots/bot-look-around-policy'
+import type { ExternalWriteScope } from '../bots/owner-named-places/owner-named-write-policy'
 import type { RegisteredReadableWorkspace } from '../bots/pelago-registered-workspaces'
 import type { AgentSessionJournalReads } from '../native-chat/agent-session-journal/journal-reads'
 import type { StructuredAgentSessionEventSink } from '../native-chat/agent-session-wire/journal-ingress/structured-agent-session-event-sink'
@@ -93,6 +94,9 @@ export type PelagoDirectAdapterDeps = {
   listDepartments?: () => Promise<readonly PelagoDepartmentRecord[]>
   listBots?: () => readonly Bot[]
   listRegisteredWorkspaces?: () => Promise<readonly RegisteredReadableWorkspace[]>
+  resolveSessionExtraReadPlaces?: (
+    sessionId: string
+  ) => Promise<{ dirs: string[]; files: string[]; writeScope?: ExternalWriteScope }>
   readUiLanguage?: () => string | undefined
   attachmentStoreRoot?: string | null
   isAttachmentUploadClaimed?: AttachmentUploadClaimChecker

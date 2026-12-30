@@ -39,6 +39,7 @@ export function AutomationsListPanel(props: AutomationsListPanelProps): React.JS
   const {
     tabs,
     notice,
+    guide = null,
     hasListItems,
     hasFilteredListItems,
     listSearchQuery,
@@ -257,6 +258,7 @@ export function AutomationsListPanel(props: AutomationsListPanelProps): React.JS
         />
         <AutomationHostLoadSummary {...hostCatalog.loadCounts} />
         {uncheckedHostsLine(toolbarRef)}
+        {guide}
       </div>
       <RailPageBody>
         <RailPageScroll

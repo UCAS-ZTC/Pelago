@@ -93,7 +93,12 @@ async function publishChanges(): Promise<void> {
     const last = seen.get(store.dir)
     // A read within agy's write second can't rule out a second write that kept the attributes,
     // so it, and the read after it, count as changes.
-    if (next.uncertain || last?.uncertain || last?.contents !== next.contents) {
+    if (
+      next.uncertain ||
+      last?.uncertain ||
+      last?.contents !== next.contents ||
+      last?.grantId !== next.grantId
+    ) {
       moved = true
     }
     seen.set(store.dir, next)
@@ -281,9 +286,14 @@ export function followAgyLoginChanges(follower: (loginRevision: number) => void)
   const setups: Promise<void>[] = [watching]
   for (const store of stores) {
     if (!watchers.has(store.dir) && attaching.get(store.dir) !== generation) {
-      setups.push(attach(store, home))
+      // Attach the watcher before reading the initial snapshot so a write during setup is either
+      // reflected in that read or delivered by the watcher.
       setups.push(
-        readAgyLoginStoreSnapshot(store).then((contents) => {
+        attach(store, home).then(async () => {
+          if (at !== generation || seen.has(store.dir)) {
+            return
+          }
+          const contents = await readAgyLoginStoreSnapshot(store)
           if (at === generation && !seen.has(store.dir)) {
             seen.set(store.dir, contents)
           }
@@ -315,6 +325,7 @@ export function followAgyLoginChanges(follower: (loginRevision: number) => void)
       followers.delete(follower)
       if (followers.size === 0) {
         generation += 1
+        checkAgain = false
         for (const watcher of watchers.values()) {
           watcher.close()
         }

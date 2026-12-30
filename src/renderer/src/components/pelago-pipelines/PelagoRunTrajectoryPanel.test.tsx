@@ -219,14 +219,14 @@ describe('PelagoRunTrajectoryPanel & Actions (D-01, D-04, D-14)', () => {
       <PelagoRunTrajectoryPanel {...commonProps} selectedRunId="run-active" />
     )
     expect(screen.getAllByRole('button', { name: 'Pause' })).toHaveLength(1)
-    expect(screen.queryByRole('button', { name: 'Approve & Continue' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Agree and go on' })).toBeNull()
 
     // Switch to pending-gate run -> previous active toolbar MUST unmount cleanly.
     rerender(<PelagoRunTrajectoryPanel {...commonProps} selectedRunId="run-gate" />)
     expect(screen.queryByRole('button', { name: 'Pause' })).toBeNull()
-    expect(screen.getAllByRole('button', { name: 'Approve & Continue' })).toHaveLength(1)
+    expect(screen.getAllByRole('button', { name: 'Agree and go on' })).toHaveLength(1)
 
-    fireEvent.click(screen.getByRole('button', { name: 'Approve & Continue' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Agree and go on' }))
     await waitFor(() => expect(mocks.decideGate).toHaveBeenCalledTimes(1))
     expect(mocks.decideGate).toHaveBeenCalledWith('run-gate', 'approved', undefined, {
       kind: 'local'
@@ -234,7 +234,7 @@ describe('PelagoRunTrajectoryPanel & Actions (D-01, D-04, D-14)', () => {
 
     // Switch to completed run -> only terminal toolbar renders.
     rerender(<PelagoRunTrajectoryPanel {...commonProps} selectedRunId="run-done" />)
-    expect(screen.queryByRole('button', { name: 'Approve & Continue' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Agree and go on' })).toBeNull()
     expect(screen.getAllByRole('button', { name: 'Re-run' })).toHaveLength(1)
 
     // No React duplicate-key warnings emitted.
@@ -245,7 +245,7 @@ describe('PelagoRunTrajectoryPanel & Actions (D-01, D-04, D-14)', () => {
     errorSpy.mockRestore()
   })
 
-  it('[P1 D-04] labels the pending approval gate popover trigger accurately as Review with note instead of Feedback & Retry', () => {
+  it('[P1 D-04] labels the pending approval gate popover trigger for an answer with a note, not for another try', () => {
     const pendingGateRun = makeRun('run-approval', 'input-required', {
       cursor: {
         completedNodeIds: ['s1'],
@@ -277,8 +277,8 @@ describe('PelagoRunTrajectoryPanel & Actions (D-01, D-04, D-14)', () => {
         onOpenEval={vi.fn()}
       />
     )
-    expect(screen.getByRole('button', { name: 'Review with note' })).toBeTruthy()
-    expect(screen.queryByRole('button', { name: 'Feedback & Retry' })).toBeNull()
+    expect(screen.getByRole('button', { name: 'Answer with a note' })).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Say what to improve, try again' })).toBeNull()
 
     rerender(
       <PelagoRunTrajectoryActions
@@ -293,8 +293,27 @@ describe('PelagoRunTrajectoryPanel & Actions (D-01, D-04, D-14)', () => {
         onOpenEval={vi.fn()}
       />
     )
-    expect(screen.getByRole('button', { name: 'Feedback & Retry' })).toBeTruthy()
-    expect(screen.queryByRole('button', { name: 'Review with note' })).toBeNull()
+    expect(screen.getByRole('button', { name: 'Say what to improve, try again' })).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Answer with a note' })).toBeNull()
+    expect(screen.getByRole('button', { name: 'Use this version' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Stop this run' })).toBeTruthy()
+  })
+
+  it('offers no new run of a trial, whose plan is not saved yet', () => {
+    const cursor = { completedNodeIds: [], loopIterations: {}, totalStepExecutions: 1 }
+    render(
+      <PelagoRunTrajectoryActions
+        run={makeRun('run-trial', 'completed', { cursor: Object.assign(cursor, { trialOfRevision: 1 }) })}
+        target={{ kind: 'local' }}
+        offline={false}
+        busy={false}
+        onRunAction={vi.fn()}
+        onSelectRun={vi.fn()}
+        onOpenEval={vi.fn()}
+      />
+    )
+    expect(screen.queryByRole('button', { name: 'Re-run' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Try other models' })).toBeNull()
   })
 
   it('[P2 D-14] renders token usage summaries via translation keys for both cached and non-cached steps', () => {

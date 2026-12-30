@@ -7,8 +7,10 @@ import {
   realpathSync,
   rmSync,
   symlinkSync,
-  writeFileSync
+  writeFileSync,
+  truncateSync
 } from 'node:fs'
+import { BLOB_SNAPSHOT_MAX_BYTES } from './pelago-exec-snapshot-blobs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -18,6 +20,7 @@ import { createPelagoDirectExecutionGovernanceBridge } from '../../pelago-direct
 import { computeHashlineHash } from '../../pelago-direct/pelago-direct-hashline'
 import { dispatchDirectToolCall } from '../../pelago-direct/pelago-direct-tool-dispatch'
 import { evaluateExecutionGovernanceGate } from '../../pelago-direct/pelago-direct-tool-exec-gate'
+import { recordChildDepth } from '../pelago-model-routing/pelago-model-subrun-slots'
 import { clearExecutionApprovalWaitersForTests } from './pelago-exec-approval-registry'
 import {
   CHAT_GRANT_TTL_MS,
@@ -201,6 +204,30 @@ describe('approving a whole matter', () => {
     void run('writer', 'git push origin main').gate
     await nextPending(2)
     expect(JSON.parse(pending()[1]!.payloadJson).matterScope).toBeUndefined()
+  })
+
+  it('covers a sub-agent of the one who asked, and nobody else\u2019s', async () => {
+    recordChildDepth('helper', 1, 'writer')
+    recordChildDepth('helper-of-helper', 2, 'helper')
+    recordChildDepth('stranger', 1, 'other')
+    const first = run('writer', 'npm run build')
+    const asked = await nextPending()
+    expect(JSON.parse(asked.payloadJson)).not.toHaveProperty('mainSessionId')
+    await approve(asked.proposalId, 'matter')
+    await first.gate
+    for (const session of ['helper', 'helper-of-helper']) {
+      await expect(run(session, 'npm test').gate).resolves.toMatchObject({
+        kind: 'approved',
+        approvedProposalId: asked.proposalId
+      })
+    }
+    void run('helper', 'git push origin main').gate
+    expect(JSON.parse((await nextPending(1)).payloadJson)).toMatchObject({
+      sessionId: 'helper',
+      mainSessionId: 'writer'
+    })
+    void run('stranger', 'npm test').gate
+    await nextPending(2)
   })
 
   it('answers the requests of the same matter that are already waiting', async () => {
@@ -485,7 +512,8 @@ describe('deleting files', () => {
   })
 
   it('still asks when the file is too large to save, and in strict mode', async () => {
-    writeFileSync(join(home, 'big.bin'), Buffer.alloc(3 * 1024 * 1024))
+    writeFileSync(join(home, 'big.bin'), '')
+    truncateSync(join(home, 'big.bin'), BLOB_SNAPSHOT_MAX_BYTES + 1)
     void remove('big.bin')
     await nextPending(1)
     policy = 'approval'

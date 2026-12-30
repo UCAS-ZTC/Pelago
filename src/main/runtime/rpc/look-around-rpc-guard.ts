@@ -1,6 +1,7 @@
 import { lookAroundOrchestrationAllowed } from '../../bots/bot-look-around-orchestration'
 import { LOOK_AROUND_REFUSAL, REPLY_ONLY_REFUSAL } from '../../bots/bot-look-around-policy'
 import type { BotLookAroundStore } from '../../bots/bot-look-around-store'
+import { PELAGO_EMPLOYEE_TOOL_RUN_METHOD } from '../../../shared/ztc-bots/pelago-employee-tool-contract'
 import { InvalidArgumentError } from './core'
 import { getContextBotCliAuth } from './server/bot-cli-auth-tokens'
 
@@ -23,11 +24,16 @@ const LOOK_AROUND_BLOCKED_PELAGO_METHODS = new Set([
   'pelago.pipelines.runs.rollbackChanges',
   'pelago.pipelines.runs.discardChanges',
   'pelago.pipelines.eval.compare',
+  'pelago.pipelines.drafts.create',
+  'pelago.pipelines.drafts.trial',
+  'pelago.pipelines.drafts.confirm',
+  'pelago.pipelines.drafts.discard',
   'events.emit',
   'events.rules.upsert',
   'events.rules.toggle',
   'events.rules.delete',
   'events.replay',
+  PELAGO_EMPLOYEE_TOOL_RUN_METHOD,
   'bots.org.assign',
   'bots.org.configureBot',
   'bots.org.subordinate.memoryWrite',
@@ -91,7 +97,12 @@ export function assertLookAroundMayCall(
     (authSessionId && runtime.lookAround?.botOfLook?.(authSessionId)) ||
     (sessionId && runtime.lookAround?.botOfLook?.(sessionId)) ||
     (typeof caller === 'string' && caller && runtime.lookAround?.botOfLook?.(caller))
-  if (lookSession && isBlockedMethod) {
+  const tool =
+    typeof params === 'object' && params !== null ? (params as { tool?: unknown }).tool : undefined
+  const isReadOnlyLookAroundTool =
+    request.method === PELAGO_EMPLOYEE_TOOL_RUN_METHOD &&
+    (tool === 'company_overview' || tool === 'read_file')
+  if (lookSession && isBlockedMethod && !isReadOnlyLookAroundTool) {
     throw new InvalidArgumentError(LOOK_AROUND_REFUSAL)
   }
 }

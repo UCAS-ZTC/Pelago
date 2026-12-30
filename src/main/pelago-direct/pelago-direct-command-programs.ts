@@ -1,8 +1,12 @@
 // Programs that need an answer of their own although the matter is approved: they publish, drop work, install
 // packages by name, change the system, or run what they are sent.
+import { isCatalogFreePelagoInCompound } from './pelago-cli-command-check'
 import { installsNamedPackage, JS_OPTIONS } from './pelago-direct-command-installers'
 import { isCodeProgram, isShell, programName } from './pelago-direct-command-nesting'
 import { namedArguments, type ShellCommand } from './pelago-direct-command-words'
+import type { DirectReadScope } from './pelago-direct-plain-read'
+
+const PELAGO_CLI_PROGRAMS = new Set(['pelago', 'orca', 'orca-dev'])
 
 const ALWAYS_ASK = new Set([
   // Deleting
@@ -10,16 +14,18 @@ const ALWAYS_ASK = new Set([
   // System and other processes
   'su', 'shutdown', 'reboot', 'reg', 'sc', 'at', 'service', 'kill', 'msiexec',
   'start-service', 'stop-service', 'restart-service', 'set-service',
-  // Publishing and remote state
+  // Publishing, billing, and remote state
   'gh', 'glab', 'helm', 'ansible', 'aws', 'az', 'fly', 'deploy', 'gh-pages', 'semantic-release', 'surge',
-  // Network
-  'ssh', 'ftp', 'nc', 'mail', 'yt-dlp', 'aria2c', 'degit', 'giget',
+  'stripe', 'doctl', 'aliyun', 'tccli', 'gsutil', 'azcopy', 's3cmd',
+  // Network and outbound mail
+  'ssh', 'ftp', 'nc', 'mail', 'mailx', 'mutt', 'msmtp', 'yt-dlp', 'aria2c', 'degit', 'giget',
+  'xh', 'httpie', 'wscat', 'websocat', 'grpcurl', 'smtplib', 'ftplib', 'webbrowser',
   // Hidden commands and secrets
   'eval', 'security', 'vault', 'op', 'pass', 'gpg', 'env',
-  // Pelago's own command line, which has its own rules
-  'pelago', 'orca', 'orca-dev', 'orcad',
-  // Running a package straight from the network
-  'bunx', 'uvx', 'pnpx', 'pipx'
+  // Pelago daemon always stands alone; Pelago CLI commands are judged by their catalog tier below.
+  'orcad',
+  // Running or installing a package straight from the network
+  'bunx', 'uvx', 'pnpx', 'pipx', 'ensurepip', 'easy_install'
 ])
 
 const GIT_OPTIONS_WITH_VALUE = new Set([
@@ -88,7 +94,7 @@ const PUBLISHERS = new Set([
   ...TASK_RUNNERS, 'cargo', 'twine', 'poetry', 'uv', 'docker', 'podman', 'gem', 'dotnet', 'nuget', 'mvn', 'hf',
   'huggingface-cli'
 ])
-const PUBLISH_VERB_RE = /^(?:publish\w*|unpublish|push|upload|login|adduser|token|deploy|download)(?:$|:)/i
+const PUBLISH_VERB_RE = /^(?:publish\w*|unpublish|push|upload|register|login|adduser|token|deploy|download)(?:$|:)/i
 /** `docs:deploy`, `deploy-prod`, `release`; `build:release` only builds. */
 const PUBLISH_NAME_RE = /(?:^|[-_:.])(?:publish|unpublish|deploy)(?:$|[-_:.])|^(?:release|upload)(?:$|:)/i
 const CHECKING_NAME_RE = /test|spec|check|lint/i
@@ -107,7 +113,7 @@ function publishes({ program, args }: ShellCommand): boolean {
     const script = named[0] ?? ''
     return !/\s/.test(script) && isPublishName(programName(script).replace(/\.\w+$/, ''))
   }
-  if (isPublishName(program) || (/^(?:docker|podman)$/.test(program) && args.includes('--push'))) {
+  if (isPublishName(program) || (/^(?:docker|podman)$/.test(program) && args.some((arg) => /^(?:--push|-H|--host(?:=|$)|--context(?:=|$)|push|login)$/.test(arg)))) {
     return true
   }
   if (!PUBLISHERS.has(program)) {
@@ -139,17 +145,25 @@ const RUNS_OTHERS: readonly { programs: ReadonlySet<string>; words: readonly str
   }
 ]
 const RUN_OPTIONS_WITH_VALUE = new Set([
-  '--with', '--python', '-p', '--extra', '--group', '--project', '--directory', '--package', '--env-file', '-u',
-  '--user', '-w', '--workdir', '-e', '--env', '-n', '--name', '--prefix', '-f', '-d', '-executionpolicy'
+  '--with', '-w', '--python', '-p', '--extra', '--group', '--project', '--directory', '--package', '--env-file', '-u',
+  '--user', '--workdir', '-e', '--env', '-n', '--name', '--prefix', '-f', '-d', '-executionpolicy',
+  '--registry', '--cache', '--userconfig'
 ])
 
 /** The program behind a wrapper: `python -m twine upload x`, `uv run pip install x`, `docker exec app npm ...`. */
 function wrappedCommand(command: ShellCommand): ShellCommand | null {
   const { program } = command
   if (/^(?:python[\d.]*|py)$/.test(program)) {
-    const module = command.args.indexOf('-m')
-    const isFirst = namedArguments(command.args.slice(0, module), new Set(['-X', '-W'])).length === 0
-    return module !== -1 && isFirst ? started(command, command.args.slice(module + 1)) : null
+    const module = command.args.findIndex((arg) => arg === '-m' || /^-m\S+/.test(arg))
+    const isFirst =
+      module !== -1 &&
+      namedArguments(command.args.slice(0, module), new Set(['-X', '-W'])).length === 0
+    if (!isFirst) {
+      return null
+    }
+    const arg = command.args[module]!
+    const rest = arg === '-m' ? command.args.slice(module + 1) : [arg.slice(2), ...command.args.slice(module + 1)]
+    return started(command, rest)
   }
   const args = command.args[0] === 'compose' ? command.args.slice(1) : command.args
   const words = RUNS_OTHERS.find(({ programs }) => programs.has(program))?.words
@@ -191,11 +205,12 @@ function runsPipedText({ before, program, args, receivesText }: ShellCommand): b
   )
 }
 
-export function programNeedsAnswer(command: ShellCommand): boolean {
+export function programNeedsAnswer(command: ShellCommand, scope: DirectReadScope = {}): boolean {
   let current: ShellCommand | null = command
   for (let depth = 0; current && depth < 4; depth += 1) {
     if (
       ALWAYS_ASK.has(current.program) ||
+      (PELAGO_CLI_PROGRAMS.has(current.program) && !isCatalogFreePelagoInCompound(current, scope)) ||
       (current.program === 'git' && gitNeedsAnswer(current.args)) ||
       installsNamedPackage(current) ||
       publishes(current) ||

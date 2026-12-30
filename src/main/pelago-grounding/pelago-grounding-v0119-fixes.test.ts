@@ -2,7 +2,8 @@
 import { crc32, deflateRawSync } from 'node:zlib'
 import { describe, expect, it } from 'vitest'
 import { alignClaimsAgainstText } from './pelago-extraction-resolver'
-import { extractCanonicalNumbers, hasNegationIntegrity } from './pelago-grounding-tokenizer'
+import { extractPolarityTerms, findPolarityDifference } from './pelago-grounding-polarity'
+import { extractCanonicalNumbers } from './pelago-grounding-tokenizer'
 import {
   extractDocxGroundingSource,
   extractPptxGroundingSource,
@@ -17,6 +18,10 @@ import { isCleanRawSubstringBoundary } from './pelago-word-aligner-boundary'
 
 function align(src: string, claim: string) {
   return alignExtractionToSource(buildSourceAlignmentIndex(src), claim)
+}
+
+function hasNegationIntegrity(claim: string, source: string): boolean {
+  return findPolarityDifference(extractPolarityTerms(claim), extractPolarityTerms(source)) === null
 }
 
 function makeZip(entries: Record<string, string>): Buffer {

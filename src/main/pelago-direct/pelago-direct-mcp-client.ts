@@ -2,6 +2,13 @@
 import type { Client } from '@modelcontextprotocol/sdk/client/index.js'
 import type { Transport } from '@modelcontextprotocol/sdk/shared/transport.js'
 import type { BotToolServer } from '../../shared/bot-tools'
+import type { PelagoCompanyToolProblem } from '../../shared/ztc-bots/pelago-company-tool'
+import {
+  connectionProblem,
+  noteServerAnswer,
+  noteServerError,
+  toolServerProblem
+} from '../bots/pelago-company-tools/pelago-company-tool-use'
 import type {
   PelagoCredentialVaultStore,
   VaultProxyCallerScope
@@ -9,7 +16,8 @@ import type {
 import type { BoundMcpVaultEntry } from './pelago-direct-mcp-vault-scope'
 import {
   formatMcpCallToolResult,
-  PELAGO_DIRECT_MAX_MCP_TOOLS_PER_SERVER
+  PELAGO_DIRECT_MAX_MCP_TOOLS_PER_SERVER,
+  type McpToolAnnotations
 } from './pelago-direct-mcp-schema'
 import {
   createDirectMcpTransport,
@@ -28,11 +36,12 @@ export type RawMcpListedTool = {
   name: string
   description?: string
   inputSchema?: unknown
-  annotations?: { readOnlyHint?: boolean; destructiveHint?: boolean }
+  annotations?: McpToolAnnotations
 }
 
 export type PelagoDirectMcpServerHandle = {
   readonly serverId: string | null
+  readonly serverTitle?: string
   readonly serverName: string
   readonly source: 'host' | 'bot'
   readonly digest: string
@@ -50,9 +59,20 @@ export type PelagoDirectMcpServerHandle = {
   close: () => Promise<void>
 }
 
+/** `problem`: what it says about the server; null when it says nothing. */
+export class DirectMcpConnectError extends Error {
+  constructor(
+    message: string,
+    readonly problem: PelagoCompanyToolProblem | null
+  ) {
+    super(message)
+  }
+}
+
 export type PelagoDirectMcpConnectContext = {
   server: BotToolServer
   serverId?: string | null
+  serverTitle?: string
   source?: 'host' | 'bot'
   allowHostRelay?: boolean
   digest: string
@@ -66,6 +86,8 @@ export type PelagoDirectMcpConnectContext = {
   callerVaultScope?: VaultProxyCallerScope
   vaultStore?: PelagoCredentialVaultStore
   signal?: AbortSignal
+  /** Longer for a first start, which may fetch a package. */
+  connectTimeoutMs?: number
   createTransport?: (server: BotToolServer) => Promise<Transport>
 }
 
@@ -117,7 +139,9 @@ async function listServerToolsBounded(
         annotations: tool.annotations
           ? {
               readOnlyHint: tool.annotations.readOnlyHint,
-              destructiveHint: tool.annotations.destructiveHint
+              destructiveHint: tool.annotations.destructiveHint,
+              idempotentHint: tool.annotations.idempotentHint,
+              openWorldHint: tool.annotations.openWorldHint
             }
           : undefined
       })
@@ -137,7 +161,10 @@ export async function connectPelagoDirectMcpServer(
   if (ctx.signal?.aborted) {
     throw new Error('Aborted before connecting MCP server.')
   }
-  const { Client } = await import('@modelcontextprotocol/sdk/client/index.js')
+  const [{ Client }, { McpError }] = await Promise.all([
+    import('@modelcontextprotocol/sdk/client/index.js'),
+    import('@modelcontextprotocol/sdk/types.js')
+  ])
   let alive = true
   const source = ctx.source ?? 'host'
   const {
@@ -156,7 +183,14 @@ export async function connectPelagoDirectMcpServer(
     onProcessError: () => {
       alive = false
     }
+  }).catch((error: unknown) => {
+    // Before anything was sent: the program is missing, or its key.
+    const words = error instanceof Error ? error.message : String(error)
+    noteServerError(source === 'host' ? ctx.serverId : null, ctx.server, error, words)
+    throw new DirectMcpConnectError(words, toolServerProblem(ctx.server, error))
   })
+  // Through the relay every request is seen there, whichever engine sends it.
+  const seenId = relayToken || source !== 'host' ? null : ctx.serverId
   const expandedInjected = expandSecretScrubVariants(injectedVaultSecrets, basicLogins)
   const extraSecrets = [
     ...new Set([
@@ -212,12 +246,15 @@ export async function connectPelagoDirectMcpServer(
     })
   }
 
-  const connectGuard = buildCombinedSignal(CONNECT_TIMEOUT_MS, ctx.signal)
+  const connectTimeout = ctx.connectTimeoutMs ?? CONNECT_TIMEOUT_MS
+  const connectGuard = buildCombinedSignal(connectTimeout, ctx.signal)
   try {
-    await client.connect(transport, { signal: connectGuard.signal, timeout: CONNECT_TIMEOUT_MS })
+    await client.connect(transport, { signal: connectGuard.signal, timeout: connectTimeout })
     const tools = await listServerToolsBounded(client, connectGuard.signal)
+    noteServerAnswer(seenId)
     return {
       serverId: ctx.serverId ?? null,
+      ...(ctx.serverTitle ? { serverTitle: ctx.serverTitle } : {}),
       serverName: ctx.server.name,
       source,
       digest: ctx.digest,
@@ -237,6 +274,7 @@ export async function connectPelagoDirectMcpServer(
             signal: callGuard.signal,
             timeout: CALL_TIMEOUT_MS
           })
+          noteServerAnswer(seenId, { usedBy: ctx.relayOwner })
           const formatted = formatMcpCallToolResult(result)
           return {
             ...formatted,
@@ -252,6 +290,12 @@ export async function connectPelagoDirectMcpServer(
             basicLogins,
             allSecrets
           )
+          if (error instanceof McpError && !connectionProblem(error) && alive) {
+            // It answered, though with a refusal of its own.
+            noteServerAnswer(seenId, { usedBy: ctx.relayOwner })
+          } else {
+            noteServerError(seenId, ctx.server, error, msg, { usedBy: ctx.relayOwner })
+          }
           return {
             text: `MCP tool "${ctx.server.name}/${rawToolName}" failed: ${msg}`,
             isError: true
@@ -265,7 +309,11 @@ export async function connectPelagoDirectMcpServer(
   } catch (error) {
     await close()
     const rawMsg = error instanceof Error ? error.message : String(error)
-    throw new Error(scrubVaultProxyText(rawMsg, injectedVaultSecrets, basicLogins, allSecrets))
+    const words = scrubVaultProxyText(rawMsg, injectedVaultSecrets, basicLogins, allSecrets)
+    if (!ctx.signal?.aborted) {
+      noteServerError(seenId, ctx.server, error, words)
+    }
+    throw new DirectMcpConnectError(words, toolServerProblem(ctx.server, error))
   } finally {
     connectGuard.cleanup()
   }

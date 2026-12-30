@@ -2,9 +2,13 @@
 import type {
   PelagoDelegationNotifyPolicy,
   PelagoDelegationRecord,
-  PelagoDelegationRevisionEntry,
   PelagoDelegationStatus
 } from '../../../shared/ztc-bots/pelago-delegation-contract'
+import {
+  parseDelegationReviewWatch,
+  parseDelegationRevisionHistory
+} from './pelago-delegation-review-queries'
+import { parseDelegationExtraRowFields } from './pelago-delegation-shared-files-queries'
 import type {
   PelagoGovernanceAction,
   PelagoGovernanceAuditRecord,
@@ -90,7 +94,11 @@ CREATE TABLE IF NOT EXISTS pelago_delegations (
   expected_count INTEGER,
   routing_json TEXT,
   revision_started_at INTEGER,
-  revision_history_json TEXT
+  revision_history_json TEXT,
+  review_watch_json TEXT,
+  shared_files_json TEXT,
+  shared_files_cleaned_at INTEGER,
+  interim_notified_revision INTEGER
 );
 CREATE INDEX IF NOT EXISTS idx_pelago_del_session ON pelago_delegations (assignee_session_id, status);
 CREATE INDEX IF NOT EXISTS idx_pelago_del_assignee ON pelago_delegations (assignee_bot_id, status, updated_at DESC);
@@ -179,7 +187,6 @@ function parseRouting(raw: unknown): PelagoDelegationRecord['routing'] {
     const obj = parsed as Record<string, unknown>
     if (
       (obj.taskKind !== 'delegation_code' && obj.taskKind !== 'delegation_general') ||
-      !isRoutableTierVal(obj.tier) ||
       typeof obj.agent !== 'string' ||
       !obj.agent.trim() ||
       typeof obj.routingSource !== 'string' ||
@@ -199,7 +206,7 @@ function parseRouting(raw: unknown): PelagoDelegationRecord['routing'] {
       ...(typeof obj.requestedSpecialty === 'string' && VALID_SPECIALTIES.has(obj.requestedSpecialty)
         ? { requestedSpecialty: obj.requestedSpecialty as never }
         : {}),
-      tier: obj.tier,
+      ...(isRoutableTierVal(obj.tier) ? { tier: obj.tier } : {}),
       agent: obj.agent.slice(0, 64),
       ...(typeof obj.providerId === 'string' && obj.providerId.trim()
         ? { providerId: obj.providerId.slice(0, 128) }
@@ -221,20 +228,9 @@ function parseRouting(raw: unknown): PelagoDelegationRecord['routing'] {
   }
 }
 
-function parseRevisionHistory(raw: unknown): PelagoDelegationRevisionEntry[] | undefined {
-  if (typeof raw !== 'string' || !raw.trim()) { return undefined }
-  try {
-    const parsed: unknown = JSON.parse(raw)
-    if (!Array.isArray(parsed) || parsed.length === 0) { return undefined }
-    return parsed.filter(
-      (e): e is PelagoDelegationRevisionEntry =>
-        Boolean(e && typeof e === 'object' && typeof (e as { revision?: unknown }).revision === 'number')
-    )
-  } catch { return undefined }
-}
-
 export function delegationRowToRecord(row: Record<string, unknown>): PelagoDelegationRecord {
-  const revisionHistory = parseRevisionHistory(row.revision_history_json)
+  const revisionHistory = parseDelegationRevisionHistory(row.revision_history_json)
+  const reviewWatch = parseDelegationReviewWatch(row.review_watch_json)
   return {
     delegationId: String(row.delegation_id),
     batchId: optStr(row.batch_id),
@@ -272,7 +268,10 @@ export function delegationRowToRecord(row: Record<string, unknown>): PelagoDeleg
     createdAt: Number(row.created_at),
     updatedAt: Number(row.updated_at),
     settledAt: optNum(row.settled_at),
-    revisionStartedAt: optNum(row.revision_started_at)
+    batchNotifiedAt: optNum(row.batch_notified_at),
+    revisionStartedAt: optNum(row.revision_started_at),
+    ...(reviewWatch ? { reviewWatch } : {}),
+    ...parseDelegationExtraRowFields(row)
   }
 }
 

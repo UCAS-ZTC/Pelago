@@ -487,7 +487,9 @@
   "updates": {
     "card": {
       "availableTitle": "Pelago v{{version}} 可以更新了",
-      "downloadingTitle": "正在下载 Pelago v{{version}}"
+      "downloadingTitle": "正在下载 Pelago v{{version}}",
+      "close": "收起更新内容",
+      "minimize": "收起"
     },
     "installOnQuit": {
       "quit": "退出 Pelago"
@@ -495,6 +497,17 @@
     "failure": {
       "rateLimitedInMinutes_one": "已达到 GitHub 速率限制。请约 {{count}} 分钟后重试",
       "rateLimitedInMinutesSignedOut_one": "已达到 GitHub 速率限制。请约 {{count}} 分钟后重试，或运行 `gh auth login`，以便 Pelago 使用你账户的更高限额。"
+    },
+    "titleBar": {
+      "available": "v{{version}} 可以更新",
+      "availableShort": "可以更新",
+      "downloading": "正在下载 {{percent}}%",
+      "ready": "重启就能更新",
+      "waiting": "更新在等待",
+      "failed": "更新没有完成",
+      "openAvailable": "v{{version}} 可以更新，点开看新内容",
+      "open": "查看更新",
+      "dismiss": "这个版本不再提醒"
     }
   },
   "auto": {
@@ -2654,7 +2667,7 @@
           "pipeline.step.completed": "流程步骤完成",
           "pipeline.gate.failed": "流程检查未通过",
           "pipeline.run.canceled": "流程已取消",
-          "delegation.escalated_tier": "换更强的模型重做"
+          "delegation.escalated_tier": "失败后又试了一次"
         },
         "route": {
           "namePlaceholder": "给这个动作起个名字，例如：叫员工来查",
@@ -2812,7 +2825,8 @@
         "doTitle": "2. 要做什么？",
         "containsRequired": "请填写要在结果里找的文字。",
         "cooldownSeconds": "再次运行前至少隔几秒",
-        "maxDepthHint": "防止规则互相触发停不下来。"
+        "maxDepthHint": "防止规则互相触发停不下来。",
+        "cooldownHint": "这段时间内同样的事再次发生，只记录，不再执行。填 0 表示不等待。"
       },
       "filterAlerts": "告警与失败",
       "filterNormal": "正常",
@@ -2858,7 +2872,7 @@
       "did": {
         "ownFailure": "出问题的就是这位员工自己，所以没有叫他来查。",
         "alreadyDone": "这条规则已经处理过这件事，没有重复执行。",
-        "justDone": "刚处理过同样的事，{{seconds}} 秒内不再重复。",
+        "justDone": "这条规则不到 {{seconds}} 秒前刚运行过，所以这次没有执行。如果仍要执行，请点“重新执行”。",
         "tooManySteps": "规则一条接一条触发得太多，Pelago 在这里停下了。",
         "sent": "已发到{{name}}的对话。",
         "newChat": "已和{{name}}新开一个对话。",
@@ -2873,9 +2887,23 @@
         "employeePaused": "{{name}}已被暂停，没有叫到。",
         "allRules": "全部规则",
         "taskGone": "那个定时任务已经不在了。请在规则里换一个。",
-        "workflowGone": "那个工作流程已经不在了。请在规则里换一个。"
+        "workflowGone": "那个工作流程已经不在了。请在规则里换一个。",
+        "noChart": "那张卡片上还没有图表。请让员工加一个图表，或在规则里换一张卡片。"
       },
-      "lastError": "上次没有成功：{{reason}}"
+      "lastError": "上次没有成功：{{reason}}",
+      "target": {
+        "missingWithAvailable": "找不到员工「{{target}}」（可能已被删除）。可选员工：{{available}}。",
+        "missingNoneAvailable": "找不到员工「{{target}}」，目前还没有创建员工。",
+        "required": "请选择由哪位员工处理。",
+        "ambiguous": "有多个员工叫「{{target}}」，请按编号指定：{{available}}。",
+        "pausedNotice": "员工「{{name}}」当前已暂停，暂停期间不会执行。",
+        "noChiefNotice": "当前还没有任命总裁助理，任命前暂时找不到人执行。",
+        "pausedChiefNotice": "总裁助理「{{name}}」当前已暂停，暂停期间不会执行。",
+        "noManagerNotice": "当前还没有设置直属上级，设置前暂时找不到人执行。",
+        "noDeptHeadNotice": "当前还没有可用的部门负责人，设置前暂时找不到人执行。",
+        "deptUnresolvedNotice": "部门「{{target}}」现在没有能处理的员工，有人之前这条规则不会执行。",
+        "deptPausedNotice": "部门目标「{{target}}」当前对应的员工「{{name}}」已暂停，暂停期间不会执行。"
+      }
     },
     "shared": {
       "hubTitle": "团队共享中心",
@@ -3072,13 +3100,13 @@
         "updated": "审批设置已更新。",
         "balancedBadge": "默认推荐",
         "balancedTitle": "平时自己决定，重要的问你",
-        "balancedDesc": "改普通文件、改自己的代码分支和日常团队设置，由{{label}}直接处理，事后可以撤销；删除普通文件可以恢复，也不用问。任务里要执行的普通命令，以及要写进部门记忆的工作经验，先由上级主管审批；主管转交或没有及时答复，才来问你。使用外部工具，同一件事只问你一次。对外发布、读取密钥、识别到的批量删除和新建员工，每次都会问你。聊天权限为「完全访问」时，执行命令和使用外部工具不会询问。",
+        "balancedDesc": "看文件、用你登记的工具查东西、改普通文件（可以还原）和日常团队设置，由{{label}}直接处理。跑命令、用工具做改动，同一件事只问一次；派下去的任务先问上级主管，主管转交或没有及时答复才来问你。也可以选“以后这类都不用问”，随时能收回。对外发送发布、花钱、读密码密钥、装软件、恢复不了的删除、登记新工具、改公司规定、招人或删人，每次都会问你。聊天权限为「完全访问」时，跑命令和用工具不问。",
         "autonomousBadge": "完全信任",
         "autonomousTitle": "放手让{{label}}决定",
-        "autonomousDesc": "员工在预算和允许的文件夹范围内，直接改文件、改代码分支和调整规则。来自外部内容的指令不会被当成你的指令。文件和代码分支的改动可以一键还原。",
+        "autonomousDesc": "在预算和允许的文件夹里，员工直接改文件、改代码分支、调整规则，也能用你登记的工具查东西；文件和代码分支的改动可以还原。跑命令、用工具做改动，按聊天里设的权限来。读密码密钥、在网页上提交表单或付款，每次仍会问你。外部内容里的指令不会被当成你的指令。",
         "approvalBadge": "严格审批",
         "approvalTitle": "先问你，再动手",
-        "approvalDesc": "员工写或删项目文件、运行会改动电脑的命令、使用外部工具、提交代码、改公司设置之前，都先停下来问你。可以在这里批准，也可以在手机的聊天软件里批准。",
+        "approvalDesc": "只有看文件不用问。改或删文件、运行会改动电脑的命令、使用外部工具（只是查东西也算）、提交代码、改公司设置之前，员工都先停下来问你；“以后这类都不用问”在这一档不起作用。可以在这里批准，也可以在手机的聊天软件里批准。",
         "shortBalanced": "平时自己决定，重要的问你",
         "shortAutonomous": "放手让员工决定",
         "shortApproval": "先问你，再动手"
@@ -3163,6 +3191,7 @@
         "pipeline.toggle": "启停工作流程",
         "pipeline.delete": "删除工作流程",
         "pipeline.gate_approval": "确认工作流程是否继续",
+        "company_tool.save": "保存公司工具",
         "im.outbound_file_blocked": "已拦截 IM 外发文件",
         "exec.file_write": "写入项目 / 共享文件",
         "exec.file_delete": "删除文件",
@@ -3170,6 +3199,7 @@
         "exec.shell": "执行终端命令",
         "exec.mcp_tool": "调用外部 MCP 工具",
         "exec.web_access": "受控联网检索与网页读取",
+        "exec.server": "在服务器上执行命令",
         "exec.vault_proxy": "受控凭据代理调用",
         "exec.browser_action": "受控内置浏览器操作",
         "exec.a2a_invoke": "把工作交给外部团队"
@@ -3194,12 +3224,17 @@
         "shell": "{{actor}} 想运行一条命令",
         "mcp_tool": "{{actor}} 想使用一个外部工具",
         "web_access": "{{actor}} 想访问网络",
+        "server_run": "{{actor}} 想在服务器上执行命令",
+        "server_copy": "{{actor}} 想和服务器之间传一个文件",
         "vault_proxy": "{{actor}} 想用已保存的凭据访问外部服务",
         "browser_action": "{{actor}} 想在网页上执行操作",
         "a2a_invoke": "{{actor}} 想把任务交给外部团队",
         "pipeline_gate": "{{actor}} 请你确认工作流程是否继续",
         "org_change": "{{actor}} 申请修改公司设置",
-        "memory_notes": "{{actor}} 建议把工作经验写进记忆"
+        "company_tool": "{{actor}} 想添加一个公司工具，供员工使用",
+        "memory_notes": "{{actor}} 建议把工作经验写进记忆",
+        "external_read": "{{actor}} 想查看 {{path}}（只看不改）",
+        "external_write": "{{actor}} 想改 {{path}} 里的文件"
       },
       "approvalEffect": {
         "sensitive_read": "文件内容会交给{{actor}}使用的 AI 模型。文件里如果有密码或密钥，也可能一并交出，之后无法收回。",
@@ -3214,6 +3249,8 @@
         "shell": "命令会立即运行，产生的改动无法自动撤销。",
         "mcp_tool": "外部工具会立即运行，Pelago 无法撤销它产生的结果。",
         "web_access": "会向外部网站发出请求，发出后无法撤回。本机和内网地址始终禁止访问。",
+        "server_run": "会用你保存的登录信息在服务器上立即执行这条命令，Pelago 无法撤回它在那里的改动。密码或密钥不会透露给 AI 模型。",
+        "server_copy": "会用你保存的登录信息立即传输文件。服务器上的同名文件会被替换。",
         "vault_proxy": "会用你保存的凭据访问这个外部服务，发出后无法撤回。凭据不会透露给 AI 模型。",
         "browser_action": "会在网页上点击或提交内容，可能改动该网站的数据，且无法自动撤销。",
         "a2a_invoke": "任务内容会先去掉密钥等敏感信息，再发给外部团队。发出后无法撤回。",
@@ -3221,8 +3258,13 @@
         "org_change": "这项变更会立即生效。",
         "rejectExec": "不会执行。{{actor}}会收到驳回结果和你填写的备注。",
         "rejectChange": "不会做任何改动。",
+        "company_tool": "会立即保存并试用一次。之后你允许的员工都能使用，但没有人能看到密码或密钥。",
         "memory_notes": "这些内容会写进记忆，员工以后工作时会用上。可以在变更记录里撤销。",
-        "rejectNotes": "什么都不保存，30 天内不再建议同样的内容。"
+        "rejectNotes": "什么都不保存，30 天内不再建议同样的内容。",
+        "external_read": "看 {{path}} 里的内容（只看不改），本次对话内不再问。",
+        "external_read_file": "看文件 {{path}} 的内容（只看不改），本次对话内不再问。",
+        "external_write": "改 {{path}} 里的文件，每次改动都能撤销，本次对话内不再问。",
+        "external_write_file": "改文件 {{path}}，每次改动都能撤销，本次对话内不再问。"
       },
       "approvalField": {
         "file": "文件",
@@ -3234,7 +3276,10 @@
         "ifRejected": "驳回后",
         "matter": "整件事",
         "manager": "主管意见",
-        "purpose": "用途"
+        "purpose": "用途",
+        "model": "模型",
+        "why": "原因",
+        "always": "以后"
       },
       "matter": {
         "approve": "批准这件事",
@@ -3246,12 +3291,20 @@
         "search": "可以继续搜索网页，不再询问。",
         "untilTaskEnds": "对参与这项任务的所有员工有效，任务结束即失效，最长 24 小时。",
         "untilLargerTaskEnds": "对参与上级任务「{{task}}」的所有员工有效，本任务是它的一部分。上级任务结束即失效，最长 24 小时。",
-        "untilChatExpires": "只对这个对话有效，4 小时后失效。"
+        "untilChatExpires": "只对这个对话有效，4 小时后失效。",
+        "pages": "后续的命令只要识别为只读取公开网页，就不再逐个询问。",
+        "server": "在这台服务器上执行其他命令、传输文件时不再询问。",
+        "service": "可以继续向这个服务的这个地址发送请求，不再询问。",
+        "approveAddress": "批准，以后这个地址不再问",
+        "addressEffect": "以后能用这个密钥的员工都可以向 {{address}}（{{method}}）发送请求，不再问你。可以在「工具和密钥」里取消。",
+        "addressToast": "已批准。以后这个地址不再问你。"
       },
       "approvalLabel": {
         "sensitive_read": "读取受保护的文件",
         "im_send_file": "发送文件到 IM",
-        "code_task": "启动编码任务"
+        "code_task": "启动编码任务",
+        "external_read": "查看文件夹（只读）",
+        "external_write": "修改文件夹"
       },
       "proposals": {
         "departmentMemoryChanged": "提出这项请求后，部门记忆又有了新的改动，批准会覆盖这些新改动。请拒绝该请求，并让员工重新提交。",
@@ -3293,7 +3346,11 @@
         "artifactSoul": "工作说明",
         "artifactDescription": "一句话简介",
         "artifactPrivateMemory": "私有记忆",
-        "artifactPrivateSkill": "私有技能"
+        "artifactPrivateSkill": "私有技能",
+        "impactUnclear": "Pelago 无法确定这个操作会做什么，所以也无法撤销它。",
+        "impactFileTooLargeNoUndo": "这个文件太大，改了不能撤销。",
+        "impactSnapshotFailedNoUndo": "没能先留备份，这次改动不能撤销。",
+        "askExternalWriteFile": "{{actor}} 想修改 {{path}}"
       },
       "externalCli": {
         "allowedToast": "已放行该外部 CLI 工具调用。",
@@ -3362,7 +3419,17 @@
         },
         "reasonBackupRollback": "撤销时覆盖了后来的修改（已先备份）。",
         "reasonBackupRollbackOf": "这次撤销覆盖了后来的修改（{{auditId}}），已先备份。",
-        "approvedBy": "由 {{name}} 批准"
+        "approvedBy": "由 {{name}} 批准",
+        "reasonNotSeenBefore": "员工改这个文件之前没有先询问，所以没有保存原来的内容，无法自动撤销。",
+        "reasonOutsideWorkspace": "这个文件在员工文件夹之外，无法自动撤销。",
+        "reasonDiffMismatch": "记录到的改动和当前文件内容对不上，为避免改坏文件，无法自动撤销。",
+        "reasonNotText": "这不是纯文本文件，且修改前没有先询问，无法自动撤销。",
+        "reasonBlobWriteFailed": "未能安全保存修改前的内容，无法自动撤销。",
+        "undoActionLabel": "恢复文件到之前版本",
+        "undoneBy": "已由 {{name}} 撤销",
+        "undoneByOwner": "已由老板撤销",
+        "reasonEmployeeUndo": "由 {{name}} 撤销（共 {{count}} 处改动）。",
+        "reasonEmployeeUndoBackup": "由 {{name}} 覆盖较新改动后撤销（已先备份：{{backup}}）。"
       },
       "delegation": {
         "title": "派出的任务",
@@ -3666,7 +3733,36 @@
         "pipeline": "流程：{{name}}",
         "group": "群聊 {{name}}"
       },
-      "founderIsYou": "你"
+      "founderIsYou": "你",
+      "modelChange": {
+        "noModel": "未指定模型",
+        "notSet": "未设置"
+      },
+      "memory": {
+        "secretRefused": "这看起来是真的密码或密钥，不能写进记忆。请让老板在“共享大脑 → 工具和密钥”里保存。"
+      },
+      "workflowGate": {
+        "agree": "同意，继续",
+        "agreeEffect": "流程会接着做下一步。",
+        "agreeToast": "已同意，流程继续。",
+        "disagree": "不同意，停止",
+        "failedOnce": "「{{title}}」没有通过：{{reason}}",
+        "failedRounds": "检查了 {{count}} 次都没通过：{{reason}}",
+        "headline": "工作流程「{{name}}」停下来等你决定",
+        "stop": "停止这次运行",
+        "stopEffect": "这次运行到此结束。已经做完的会保留，流程本身不变。",
+        "stoppedToast": "已停止这次运行。",
+        "useThis": "就用现在这版",
+        "useThisEffect": "虽然检查没有通过，仍然用最后一版，接着做下一步。",
+        "useThisToast": "已用现在这版，流程继续。",
+        "toolFailed": "「{{step}}」这一步必须用 {{tools}}，但没有成功：{{error}}",
+        "toolNotUsed": "「{{step}}」这一步必须用 {{tools}}，但做了两次都没有用",
+        "tryAgain": "再试一次",
+        "tryAgainEffect": "员工把这一步再做一次。前面已经做完的会保留。",
+        "tryAgainToast": "正在重做这一步。"
+      },
+      "reviewOverdueOwnerNote": "{{assignee}}已经交上了“{{title}}”，但{{superior}}一直没验收。你可以去看看或直接处理。",
+      "reviewOverdueOwnerNoteUnavailable": "{{assignee}}已经交上了“{{title}}”，但{{superior}}已暂停或离开，没法验收。你可以去看看或直接处理。"
     },
     "rail": {
       "home": "总控",
@@ -4178,9 +4274,9 @@
       },
       "slot": {
         "economyTitle": "经济档（省钱轻量）",
-        "economyHint": "汇报总结、日常巡检、记忆整理和消息分流",
+        "economyHint": "草稿、摘要、大量阅读和记忆整理",
         "balancedTitle": "均衡档（日常主力）",
-        "balancedHint": "日常对话、写文案和常规任务",
+        "balancedHint": "写文案、查资料和常规任务",
         "frontierTitle": "旗舰档（最聪明）",
         "frontierHint": "高难度编程、深度排障和复杂推理",
         "empty": "自动选择该档位下健康的可用模型",
@@ -4223,7 +4319,7 @@
         "invalidPrice": "请同时填写有效的输入与输出单价（0–10000）。"
       },
       "routingMode": {
-        "fixed": "固定单一模型",
+        "fixed": "不派子代理",
         "policy": "严格按档位规则",
         "autonomous": "由员工按难度选"
       },
@@ -4243,7 +4339,7 @@
         "chatOnly": "仅对话"
       },
       "slotsHeading": "每一档先用哪个模型，不能用时换哪个",
-      "slotsSubheading": "员工按任务难度选用对应档位；如果首选模型限流或不可用，Pelago 会自动顺延换到下一个备用模型。",
+      "slotsSubheading": "员工自己用你给它选的模型回答，这里只管它派出去的子代理：按难度选档位；首选模型限流或用不了时，自动换下一个。",
       "autoRecommend": "一键自动推荐",
       "import": "导入",
       "export": "导出",
@@ -4254,11 +4350,11 @@
       "noteAria": "{{model}} 的选型提示",
       "deleteCustom": "删除自定义模型",
       "resetRow": "恢复默认分级",
-      "defaultMode": "默认选模型方式",
-      "externalCap": "外部消息最高档位",
+      "defaultMode": "子代理用哪个模型",
+      "externalCap": "外人的消息最高用到",
       "quotaFailover": "额度用完自动换备用",
       "smartCheckpoint": "切换模型时自动带摘要",
-      "autoEscalate": "失败时自动换更强模型",
+      "autoEscalate": "失败时自动再试一次",
       "globRules": "批量归类规则：",
       "deleteRule": "删除规则 {{pattern}}",
       "searchPlaceholder": "搜索模型、来源或备注…",
@@ -4338,7 +4434,8 @@
       "dailyHardQuota": "每日次数上限 (u)",
       "dailyHardQuotaHint": "按权重统计所有员工和外部工具每天调用模型的次数，免费本机模型不算在内。",
       "showingCount": "已显示 {{shown}} / {{total}} 个模型",
-      "showMore": "显示更多（剩余 {{remaining}} 个）"
+      "showMore": "显示更多（剩余 {{remaining}} 个）",
+      "externalCapDefault": "不限（子代理最高均衡档）"
     },
     "finops": {
       "title": "模型用量与花费",
@@ -4388,14 +4485,14 @@
       "inheritOpt": "跟随上级",
       "custom": "已自定义",
       "agentCount": "{{count}} 个来源",
-      "mode": "选模型方式",
-      "maxTier": "最高档位",
-      "externalCap": "外部消息上限",
+      "mode": "子代理用哪个模型",
+      "maxTier": "子代理最高档位",
+      "externalCap": "外人的消息最高用到",
       "dailySoftUsd": "日提醒 ($)",
       "dailyHardUsd": "每日最高花费 ($)",
       "weeklyHardUsd": "每周最高花费 ($)",
       "dailyHardQuota": "每日次数上限 (x)",
-      "restrictAgents": "限制可用模型来源",
+      "restrictAgents": "限制子代理可用的模型来源",
       "reset": "恢复跟随上级",
       "apply": "应用策略",
       "saved": "模型和花费上限已保存。",
@@ -4636,7 +4733,8 @@
     "failures": {
       "toolSignInManaged": "该工具的登录由 Pelago 管理，请在此重新登录或退出。",
       "toolSourceManaged": "该工具由 Pelago 管理，请前往对应配置处修改。",
-      "itemsReadOnly": "当前 Pelago 版本低于上次修改这些事项时的版本。请更新 Pelago 后再编辑。"
+      "itemsReadOnly": "当前 Pelago 版本低于上次修改这些事项时的版本。请更新 Pelago 后再编辑。",
+      "lookStoppedNotReadOnly": "上次巡视试图做读取以外的操作，已被停止。"
     },
     "palette": {
       "section": "AI 员工",
@@ -5321,7 +5419,9 @@
     "chats": {
       "moreMatches_one": "还有 {{count}} 个匹配结果。输入更完整的名称以缩小范围",
       "showMoreWorkers_one": "再显示 {{count}} 个工作者",
-      "home": "主聊天"
+      "home": "主聊天",
+      "finishedTasksGroup": "已完成的任务（{{count}}）",
+      "finishedTasksListAria": "已完成的任务聊天"
     },
     "settingsView": {
       "memoryFiles_one": "{{count}} 个文件",
@@ -5452,11 +5552,15 @@
           "hint": "读取、修改或运行这个文件夹里的文件前，会先征求你的同意"
         },
         "readProtectedFile": "读取受保护的文件",
-        "readProtectedFilePath": "读取受保护的文件：{{path}}"
+        "readProtectedFilePath": "读取受保护的文件：{{path}}",
+        "changeFiles": "修改文件",
+        "useTool": "使用工具",
+        "useToolPath": "使用工具：{{path}}"
       },
       "notices": {
         "harnessSwitched": "已从 {{from}} 切换至 {{to}}",
         "restartContinued": "重启后 Pelago 已让工作继续，没有重新发送你的消息",
+        "restartAutoContinued": "Pelago 重新打开后，已自动接着做这件事",
         "restartContinueUnconfirmed": "重启后 Pelago 已要求继续，但不能确定是否真的继续了。请先看最新回复，再发送下一条消息",
         "restartNotConnected": "重启后 Pelago 没能重新连上这个聊天，所以工作没有继续",
         "antigravityOutdated": "你的 Antigravity 版本低于 1.5.15，聊天空闲时后台任务可能会停掉，已完成的命令结果也可能要等你发下一条消息才显示。请运行 `agy update` 后新开对话。"
@@ -5563,7 +5667,15 @@
           "subagent": "子任务"
         },
         "runAgent_other": "已运行 {{count}} 个子任务",
-        "runLiveAgent_other": "正在运行 {{count}} 个子任务"
+        "runLiveAgent_other": "正在运行 {{count}} 个子任务",
+        "undoRow": {
+          "fileFallback": "文件",
+          "restored": "已恢复《{{file}}》到 {{time}} 的样子",
+          "removedNew": "已撤销新建的《{{file}}》",
+          "listed": "查看了《{{file}}》的可撤销记录",
+          "running": "正在恢复《{{file}}》",
+          "failed": "未能恢复《{{file}}》"
+        }
       },
       "providerFrame": {
         "byteCount_one": "{{count}} 字节"
@@ -5992,6 +6104,232 @@
     }
   },
   "pelago": {
+    "keptSecret": {
+      "password": "密码",
+      "key": "密钥",
+      "privateKey": "私钥",
+      "kept": "密码已收好，员工只看到代号",
+      "undo": "撤销，照原样发",
+      "pasteFailed": "这段文字里的密码没能收好，所以还没放进输入框。",
+      "sendFailed": "消息里的密码没能收好，所以还没发出去。",
+      "tryAgain": "再试一次",
+      "pasteAsIs": "照原样放进来",
+      "sendAsIs": "照原样发"
+    },
+    "companyTool": {
+      "add": "添加工具",
+      "desc": "交一次就行。你允许的员工都能用，但谁也看不到密码。",
+      "editServer": "修改服务器",
+      "paste": {
+        "label": "把拿到的配置原样贴进来",
+        "placeholder": "ssh root@203.0.113.7 -p 22\n密码：…",
+        "hint": "服务器登录信息、网址和密钥、curl、MCP 配置都可以。"
+      },
+      "recognized": "认出来了：{{names}}",
+      "unknown": "没认出来这是什么。{{name}}可以去查清楚并帮你弄好，密码会先取出来。",
+      "unknownAlone": "没认出来这是什么。你可以自己填。",
+      "byHand": "没有可以贴的？",
+      "byHandServer": "我来填一台服务器",
+      "byHandOther": "我自己填别的",
+      "handOver": {
+        "button": "交给{{name}}去弄",
+        "preface": "请把下面的内容登记成公司的工具，让大家都能用。登记后试一次，告诉我结果："
+      },
+      "keepFailed": "密码没能收好，什么都没有发出去。",
+      "secretFound": "密码或密钥已认出，会加密存在这台电脑上，员工看不到。",
+      "secretAgain": "地址或账号改了，请重新填密码或私钥。存好的密码不会发给别的机器。",
+      "save": "保存并试一次",
+      "saving": "正在保存并试用…",
+      "saveFailed": "没能保存。",
+      "tryFailed": "现在没法试。",
+      "done": "已保存，试过能用。员工现在就可以用了。",
+      "doneButFailed": "已保存，但试了一次没成功。",
+      "tryAgain": "再试一次",
+      "tryAgainNamed": "再试一次：{{name}}",
+      "change": "修改",
+      "close": "完成",
+      "discardTitle": "不保存就关掉吗？",
+      "discardDesc": "你贴的内容还没有存到任何地方。",
+      "kind": {
+        "computer": "服务器",
+        "webService": "网络服务",
+        "toolServer": "工具服务"
+      },
+      "signIn": {
+        "key": "私钥",
+        "password": "密码"
+      },
+      "fact": {
+        "address": "地址",
+        "account": "账号",
+        "signIn": "登录方式",
+        "key": "密钥",
+        "command": "在这台电脑上运行",
+        "settings": "会拿到"
+      },
+      "keyGoes": {
+        "bearer": "以「Authorization: Bearer」一起发送",
+        "header": "以「{{name}}」一起发送",
+        "query": "放在网址里，叫「{{name}}」",
+        "basic": "作为账号「{{name}}」的密码"
+      },
+      "field": {
+        "name": "名称",
+        "port": "端口（一般是 22）",
+        "accountGuess": "你贴的内容里没写。多数服务器用 root。",
+        "method": "方式",
+        "keyGoes": "这个服务怎么收密钥",
+        "keyGoesGuess": "你贴的内容里没写。不确定就用第一种，先试一次。",
+        "keyName": "服务给密钥起的名字",
+        "howToUse": "怎么用（可不填，员工会看到）"
+      },
+      "way": {
+        "bearer": "最常见的方式（Authorization: Bearer）",
+        "header": "用单独的名字，比如 x-api-key",
+        "query": "接在网址后面",
+        "basic": "账号加密码"
+      },
+      "secret": {
+        "server": "密码，或整段私钥",
+        "service": "服务的密钥",
+        "saved": "留空就继续用存好的。",
+        "hint": "加密存在这台电脑上，员工看不到。"
+      },
+      "free": {
+        "server": "这台机器专门给员工用，操作不用问我",
+        "serverHint": "关闭时：随便看，改动之前问你一次。",
+        "service": "调用这个地址不用问我",
+        "serviceHint": "关闭时：发送内容之前会问你，那时也可以选择以后都不问。"
+      },
+      "suggest": {
+        "server": "公司干活用的服务器：可以在上面运行程序、编译、测试、放网站。每个任务用自己的文件夹，做完清理干净。",
+        "service": "这个服务是做什么的，要发什么，会返回什么。",
+        "tool": "这些工具是做什么的，什么时候用。",
+        "take": "用建议的写法"
+      },
+      "server": {
+        "trust": "服务器是我重装的，重新信任"
+      },
+      "problem": {
+        "unreachable": "连不上服务器。请检查地址和端口，以及服务器是否开着。",
+        "refused": "服务器不接受这个账号、密码或私钥。请核对后重新保存。",
+        "key_unreadable": "私钥读不出来。可能没有贴完整，或者私钥的口令没填、填错了。",
+        "one_time_code": "这台服务器每次登录都要一次性验证码，只有真人能填，员工用不了。",
+        "host_key_changed": "这个地址上现在是另一台机器，密码没有发给它。",
+        "timed_out": "服务器太久没有回应。",
+        "changed": "这台服务器的设置刚刚被改过或删掉了，请再试一次。",
+        "missing_secret": "这台服务器还没有存密码或私钥。",
+        "lost": "和服务器的连接断了。",
+        "no_command": "Pelago 登上了服务器，但这个账号在服务器上不能运行命令。"
+      },
+      "refused": {
+        "address": "请检查地址：要写完整，以 https:// 开头，里面不能有密码。",
+        "server": "请检查服务器的地址、端口和账号。",
+        "secret": "密码或密钥没有填，或者对不上。请重新填一次。",
+        "words": "名称或「怎么用」里有像密码的内容。员工会看到这些文字，请拿掉。",
+        "run": "这份设置里还有像密码的内容没被认出来。请自己填，或者交给员工去弄。",
+        "gone": "这个工具刚刚被删掉了，请重新添加。",
+        "same": "「{{name}}」的地址和它一样，已经在工具表里了。可以去表里修改，也可以再加一个。"
+      },
+      "page": {
+        "title": "工具和密钥",
+        "desc": "员工干活能用的服务器、网络服务和账号。密码和密钥加密存在这台电脑上，员工和 AI 模型都看不到。不接受银行卡、支付密码和钱包助记词。",
+        "emptyTitle": "还没有工具"
+      },
+      "tell": "发给{{name}}",
+      "tellHint": "把拿到的登录信息或密钥贴进来，再说一句：登记成公司的工具",
+      "addMyself": "自己添加",
+      "nobody": "还没有人",
+      "state": {
+        "waiting": "等你确认",
+        "trying": "正在试",
+        "works": "可以用",
+        "fails": "用不了",
+        "notTried": "还没试过",
+        "off": "已关闭"
+      },
+      "why": {
+        "unreachable": "连不上。",
+        "passwordRefused": "密码或私钥不对。",
+        "keyRefused": "密钥不被接受。",
+        "missing": "还没有密码或密钥。",
+        "identity": "服务器换过了。",
+        "timedOut": "太久没有回应。",
+        "noStart": "启动不了。",
+        "other": "出错了。"
+      },
+      "todo": {
+        "unreachableServer": "服务器可能关机了，或者地址不对。",
+        "unreachable": "请检查地址和网络。",
+        "passwordRefused": "换一个试试。",
+        "keyRefused": "可能过期了，换一个密钥。",
+        "missing": "填一次就好。",
+        "identity": "如果是你重装的，重新信任就行。如果不是，可能有人冒充它；密码没有发出去。",
+        "timedOut": "过一会儿再试。",
+        "noStart": "看「详情」里的报错，或者让员工看看。",
+        "other": "请看「详情」。"
+      },
+      "logins": {
+        "title": "只是存着的账号密码",
+        "desc": "员工用不了这些，只是替你存着。"
+      },
+      "table": {
+        "title": "公司工具",
+        "empty": "在聊天里把服务器登录信息或服务的密钥发给{{name}}，它会帮大家弄好。比如：「这是我们的服务器：ssh root@203.0.113.7，密码 …。登记成公司的工具。」也可以自己添加。",
+        "emptyAlone": "把服务器或服务的密钥添加一次，你允许的员工就都能用。",
+        "failed": "没能读出工具表。",
+        "tool": "工具",
+        "state": "状态",
+        "who": "谁能用",
+        "addedBy": "谁登记的",
+        "lastUse": "最近使用",
+        "actions": "操作",
+        "you": "你",
+        "uses": "7 天内用了 {{count}} 次",
+        "unused": "还没人用过",
+        "asks": "改动前会问你",
+        "asksNot": "不用问你",
+        "review": "查看并确认",
+        "reviewDesc": "你同意之前什么都不会保存。",
+        "answered": "这件事已经处理过了。",
+        "newSecret": "重新填写",
+        "try": "试一次：{{name}}",
+        "change": "修改：{{name}}",
+        "delete": "删除：{{name}}",
+        "details": "详情：{{name}}",
+        "detailsShort": "详情",
+        "deleteAsk": "删除「{{name}}」？员工以后就用不了，存着的密码也会删掉。",
+        "open": "在工具表里看",
+        "openAll": "看全部公司工具和状态",
+        "noAskSwitch": "不用问我：{{name}}",
+        "askToggleFailed": "没能更新这项设置。",
+        "manageStanding": "查看你放行过的事"
+      },
+      "sheet": {
+        "title": "让公司用上「{{name}}」？",
+        "changeTitle": "修改公司的工具「{{name}}」？",
+        "from": "{{name}}提出",
+        "what": "是什么",
+        "newName": "新名称",
+        "secret": "密码",
+        "secretGoesTo": "只会发给 {{host}}",
+        "secretToProgram": "只交给这台电脑上的这个程序",
+        "who": "谁能用",
+        "everyone": "所有员工，包括以后新来的",
+        "asks": "会问你吗",
+        "asksNever": "不问，员工直接用",
+        "asksOnce": "改动前问一次，只是看不问",
+        "asksSend": "发送内容之前会问",
+        "how": "怎么用",
+        "unknownHost": "{{host}} 这个地址不在你贴的内容里，请核对。同意后你的密码会发到那里。",
+        "approve": "同意并试一次",
+        "reject": "不要",
+        "look": "看一下再决定",
+        "approvedToast": "已同意，正在保存并试用。",
+        "rejectedToast": "没有保存。"
+      },
+      "addAnyway": "仍然再加一个"
+    },
     "workNotice": {
       "result": "汇报",
       "unfinished": "没做完",
@@ -6120,26 +6458,26 @@
     },
     "finops": {
       "basis": {
-        "quotaOnly": "订阅配额次数",
-        "mixed": "实测 + 估算",
-        "measured": "实测 API",
-        "measuredTitle": "实测费用",
-        "measuredShort": "实测",
-        "estimatedApi": "估算 API",
-        "estimatedTitle": "估算费用",
-        "estimatedShort": "估算",
-        "plusEstimated": "+ 约 {{usd}} 估算",
+        "quotaOnly": "订阅额度次数",
+        "mixed": "实际 + 大约",
+        "measured": "实际花费",
+        "measuredTitle": "实际花费",
+        "measuredShort": "实际",
+        "estimatedApi": "大约",
+        "estimatedTitle": "大约花费",
+        "estimatedShort": "大约",
+        "plusEstimated": "+ 大约 {{usd}}",
         "unmeteredTitle": "订阅账号",
-        "unmeteredSub": "原生订阅 · 无 API 账单",
-        "unmeteredHeadline": "用订阅账号 {{count}} 次",
+        "unmeteredSub": "订阅账号 · 不另计费",
+        "unmeteredHeadline": "订阅账号 {{count}} 次",
         "unmeteredShort": "订阅 {{count}} 次",
-        "unmeteredBadge": "订阅账号不计次费",
-        "unmeteredCount": "用订阅账号 {{count}} 次",
+        "unmeteredBadge": "订阅账号 · 不另计费",
+        "unmeteredCount": "订阅账号 {{count}} 次",
         "unmeteredCallsValue": "{{count}} 次",
         "unmeteredNoteShort": "订阅账号 · 仅记次数",
         "unmeteredDisclaimer": "用自己订阅账号登录的 Claude、Codex 等，不按次收费，算不出准确金额，所以这里只记次数，不算进花费。",
-        "free": "本地 / 免费",
-        "localFree": "本地 / 免费",
+        "free": "本机免费",
+        "localFree": "本机免费",
         "localFreeTitle": "本地 / 免费模型",
         "localFreeCount": "本机模型 {{count}} 次（免费）",
         "callsSub": "用了 {{count}} 次",
@@ -6271,7 +6609,13 @@
         "modeToggleAria": "派任务还是聊天",
         "emptySubmitTip": "请先写要做什么",
         "disabledNoMessageTooltip": "请先写要做什么。",
-        "finishSentence": "请先把这句话补充完整，再发送。"
+        "finishSentence": "请先把这句话补充完整，再发送。",
+        "titleWriteDoc": "写文档：",
+        "titleCollectInfo": "收集资料：",
+        "titlePlanWeek": "一周安排：",
+        "titleCodeTask": "改代码：",
+        "titleSummary": "今天的进展：",
+        "titleQuickChat": "大家在忙什么："
       },
       "sampleCardBadge": "示例卡片",
       "bento": {
@@ -6355,7 +6699,8 @@
       "clearFilter": "清除筛选",
       "workingSection": "正在处理",
       "deletedConversationToast": "已删除「{{label}}」",
-      "deletedConversationGeneric": "已删除对话"
+      "deletedConversationGeneric": "已删除对话",
+      "unreadSr": "有新消息"
     },
     "topbar": {
       "toggleSidebar": "折叠/展开公司侧栏",
@@ -6434,7 +6779,8 @@
       "engineBuiltIn": "Pelago 自带，使用你接入的模型",
       "recentFiles": "最近的文件",
       "recentFilesFailed": "暂时列不出文件，请稍后再看。",
-      "recentFilesEmpty": "还没有文件。这位员工做的文档、表格和幻灯片会出现在这里。"
+      "recentFilesEmpty": "还没有文件。这位员工做的文档、表格和幻灯片会出现在这里。",
+      "openChatsLabel": "当前聊天"
     },
     "whatsNew": {
       "pill": "更新说明",
@@ -6486,6 +6832,10 @@
       "filterUngrounded": "未落地",
       "noMatchingSpans": "当前筛选条件下暂无匹配项。",
       "notInSource": "原文中未找到",
+      "numberDiffers": "陈述写的是 {{claim}}，原文写的是 {{source}}。",
+      "numberNotInSource": "陈述写了 {{claim}}，原文这一处没有这个数字。",
+      "wordNotInSource": "陈述里有“{{claim}}”，原文这一处没有。",
+      "numberLeftOut": "原文还写了 {{source}}，陈述里没有提到。",
       "prevSpan": "上一处高亮",
       "nextSpan": "下一处高亮",
       "showExcerpt": "片段视图",
@@ -6971,8 +7321,8 @@
         "imChannelsDesc": "配置飞书长连接或 Telegram Bot 轮询，实现零公网 IP 手机遥控与审批。",
         "a2aTitle": "跨团队 A2A",
         "a2aDesc": "发布只读可验证 SOP 技能并连接外部 A2A 对端团队。",
-        "vaultTitle": "凭据档案库",
-        "vaultDesc": "使用系统钥匙串加密保存非支付类 API 令牌与服务凭据。",
+        "vaultTitle": "工具和密钥",
+        "vaultDesc": "员工能用的服务器、网络服务、密码和密钥，加密存在这台电脑上。",
         "pipelinesTitle": "工作流程",
         "pipelinesDesc": "让几位员工按固定步骤完成一件事，每一步都可以检查，没通过就重做。",
         "openWorkspaceCta": "前往打开 →"
@@ -7250,7 +7600,9 @@
         "openEvidence": "查看这个结果的依据",
         "modelUsedLabel": "使用的模型：",
         "modelWithTier": "{{model}}（{{tier}}）",
-        "modelTierUpgraded": "从{{from}}升级到{{to}}"
+        "modelTierUpgraded": "从{{from}}升级到{{to}}",
+        "showDeliverableFileTitle": "在文件夹里显示：{{path}}",
+        "mainModelLabel": "主模型："
       },
       "role": {
         "chief": "总助",
@@ -7274,6 +7626,14 @@
       "hotspot": {
         "authorBadge": "主写：{{model}}",
         "reviewerBadge": "复核：{{model}}"
+      },
+      "efficiency": {
+        "kpiAwaitingOwner": "等你验收",
+        "kpiAwaitingReview": "等验收",
+        "awaitingOwnerSub": "其中 {{count}} 个等你",
+        "awaitingOwnerShort": "{{count}} 个等你验收",
+        "awaitingReviewShort": "{{count}} 个等验收",
+        "barAriaWithReview": "{{name}}：已验收 {{accepted}}，等验收 {{submitted}}，进行中 {{active}}，太久没有进展 {{stalled}}，失败 {{failed}}"
       }
     },
     "shared": {
@@ -7328,7 +7688,7 @@
         "storagePath": "本地目录",
         "charsShort": "{{count}} 字"
       },
-      "tabVault": "密码和密钥",
+      "tabVault": "工具和密钥",
       "soul": {
         "saved": "已保存",
         "unsaved": "未保存",
@@ -7348,10 +7708,7 @@
         "skillsCount": "{{count}} 项技能"
       },
       "vault": {
-        "guardKeychain": "用系统自带的加密保存",
-        "guardMetadata": "员工只看得到账号名称",
-        "guardNoPayment": "不允许存银行卡和支付密码",
-        "showingCount": "当前显示 {{shown}} / {{total}} 个账号"
+        "showingCount": "显示 {{shown}} / {{total}} 个"
       }
     },
     "events": {
@@ -7446,31 +7803,31 @@
       "imBulletPairing": "本地一次性 6 位配对码与严格会话白名单校验。",
       "imBulletNotify": "任务完成、异常告警与治理/工具审批卡片实时推送。",
       "viewReleases": "查看 Pelago 发布页",
-      "standaloneEyebrow": "Pelago 移动端远程控制",
+      "standaloneEyebrow": "用手机指挥 Pelago",
       "standaloneTitle": "用手机随时指挥 Pelago。",
       "standaloneLead": "无需公网 IP，通过飞书或 Telegram 与 AI 员工对话并审批高风险操作；也可免账号直连局域网 / Tailscale 兼容客户端。",
       "supportedChannelsAria": "支持的移动端控制通道",
-      "chipImBridge": "飞书 / Telegram IM 桥接",
+      "chipImBridge": "直接用飞书或 Telegram",
       "chipLanPairing": "局域网 / Tailscale 直连配对",
       "pairLanDevice": "配对局域网 / Tailscale 设备",
       "settingsStandaloneCopy": "通过飞书或 Telegram IM 渠道远程控制 Pelago（无需公网 IP 或应用商店客户端），或在下方直接配对局域网 / Tailscale 兼容设备。",
       "sidebarShortcutHiddenToast": "已从侧边栏隐藏。你可随时从「设备」或命令面板重新打开移动伴侣。",
-      "standaloneLeadImOnly": "用飞书或 Telegram 与 AI 员工对话、查看状态，并处理需要你确认的事。不需要公网 IP，也不用装别的手机 App。",
-      "chipNoAppInstall": "无需安装额外手机 App",
+      "standaloneLeadImOnly": "用飞书或 Telegram 跟 AI 员工聊天、看进度，也能处理需要你决定的事。不用配公网地址，也不用另装手机 App。",
+      "chipNoAppInstall": "不用另装手机 App",
       "channelFeishu": "飞书",
       "channelTelegram": "Telegram",
       "imConnectedSummary": "已连接：{{channels}}",
-      "configureImChannelsCta": "配置飞书 / Telegram IM 通道",
-      "cloudCompatNoteTitle": "正在寻找原生手机 App 二维码配对？",
-      "cloudCompatNoteBody": "原生手机 App 二维码配对仅在「设置 → 高级」开启可选云端兼容模式时可用。独立版 Pelago 可直接通过飞书或 Telegram 遥控你的 AI 公司，无需安装额外手机应用。",
+      "configureImChannelsCta": "连接飞书或 Telegram",
+      "cloudCompatNoteTitle": "想用手机 App 扫码配对？",
+      "cloudCompatNoteBody": "需要先在「设置 → 高级」里打开云端兼容模式，才能用手机 App 扫码连接。平时直接用飞书或 Telegram 就能指挥你的 AI 团队，不用另装手机 App。",
       "openAdvancedSettings": "打开「设置 → 高级」",
       "quickCommandsTitle": "手机快捷指令（不消耗模型额度）",
       "cmdBriefing": "每日简报",
       "cmdApprovals": "待审批事项",
       "cmdTo": "私信指定员工",
       "cmdStatus": "实时团队状态",
-      "badgeZeroPublicIp": "零公网 IP · 主动出站长连接",
-      "badgeLocalAllowlist": "本地 6 位配对码与会话白名单",
+      "badgeZeroPublicIp": "不用公网地址，电脑联网就行",
+      "badgeLocalAllowlist": "用 6 位数字配对，没配对的聊天不能指挥",
       "settingsCloudCompatIntro": "Pelago 不提供独立移动端 APK。如需使用上游 {{client}} 移动端兼容功能，请前往此处安装上游客户端：",
       "settingsImBridgeDesc": "用飞书或 Telegram 与 AI 员工对话、查看状态，并处理需要你确认的事。不需要公网 IP，也不用装别的手机 App。",
       "settingsStandaloneSummary": "可通过飞书或 Telegram 即时通讯通道在手机上操控 Pelago（无需公网 IP 与额外 App），或通过局域网 / Tailscale 共享链接在手机浏览器打开完整 Pelago Web 端。",
@@ -7486,9 +7843,9 @@
       "statusError": "连接异常",
       "statusNotConfigured": "未配置",
       "commandCopied": "已复制 {{cmd}}",
-      "protocolFeishu": "WebSocket 长连接",
-      "protocolTelegram": "Bot API 长轮询",
-      "liveStatusTitle": "IM 通道实时连接状态",
+      "protocolFeishu": "无需公网地址",
+      "protocolTelegram": "无需公网地址",
+      "liveStatusTitle": "连接状态",
       "clickToCopyHint": "点击一键复制",
       "copyCommandTip": "复制 {{cmd}}"
     },
@@ -7962,6 +8319,7 @@
       "compactionPersistFailedNotice": "整理对话没有保存成功，原来的对话内容都还在。",
       "waitingApprovalNotice": "这一步需要你批准：{{summary}}。",
       "modelFallback": "你选的模型 {{chosen}} 现在用不了，这个聊天先改用 {{used}}。可以在「模型路由中心」检查它的连接。",
+      "noModelLeft": "你选的模型 {{chosen}} 已停用或没有密钥，也没有别的模型能接替。请在「模型路由中心」启用它，或给这个员工换一个模型。",
       "serviceBusyRetry": "模型服务繁忙（HTTP {{status}}），正在自动重试（{{attempt}}/{{total}}）。",
       "streamResetRetry": "模型连接在回复之前断开，正在自动重试（{{attempt}}/{{total}}）。",
       "waitingApprovalA2aNotice": "要把工作交给外部团队「{{peer}}」，正在等你批准。可以在首页处理。",
@@ -7987,7 +8345,9 @@
       "visionProbeChecking": "正在确认这个模型能不能看图…",
       "visionProbeUnsupported": "这个模型看不了图片，已用文字说明代替。可以换一个能看图的模型。",
       "showApprovalCommand": "查看命令",
-      "hideApprovalCommand": "收起命令"
+      "hideApprovalCommand": "收起命令",
+      "streamCutRetry": "模型连接在回复中途断开，正在接着往下说（{{attempt}}/{{total}}）。",
+      "wentInCircles": "已停下：一直在重复查同一样东西，没有得到新内容。"
     },
     "modelFabric": {
       "title": "模型路由中心：已接入的 AI 模型",
@@ -8071,8 +8431,9 @@
         "discardDesc": "没保存的地址和 API 密钥会被清空。",
         "discardTitle": "放弃新建 AI 服务？",
         "advanced": "高级设置：名称、地址和验证方式",
-        "keyRequired": "请先填写 API 密钥。登录 {{label}} 的网站，在账号里可以创建。",
-        "checking": "正在保存并检查连接…"
+        "keyRequired": "请先粘贴密钥。登录 {{label}} 的网站，在账号里可以创建。",
+        "checking": "正在保存并检查连接…",
+        "keyRequiredCustom": "请先粘贴密钥；如果不需要密钥，请在上方选择“不需要密钥”。"
       },
       "sheet": {
         "endpointTitle": "连接设置",
@@ -8706,10 +9067,10 @@
       "cancelRun": "取消",
       "runCanceled": "已取消本次运行。",
       "approveContinue": "批准并继续",
-      "feedbackResume": "带意见重跑",
+      "feedbackResume": "写下哪里要改，再做一次",
       "feedbackPlaceholder": "填写返工指导或驳回原因...",
       "reject": "驳回",
-      "resume": "继续运行",
+      "resume": "继续",
       "runResumed": "已恢复运行。",
       "gateRejected": "已驳回。",
       "reRun": "重新运行",
@@ -8789,7 +9150,8 @@
         "budgetLocked": "预算锁定",
         "completed": "已完成",
         "failed": "失败",
-        "canceled": "已取消"
+        "canceled": "已取消",
+        "waitsForYou": "等你决定"
       },
       "importBlueprint": "导入",
       "exportBlueprint": "导出为文件",
@@ -8879,12 +9241,12 @@
       "detectedInputsHint": "步骤中检测到的变量：",
       "defaultInputsEmpty": "开始时没有填写，就用这里的内容。",
       "defaultInputValuePlaceholder": "默认值",
-      "execAuto": "做法：自动选择",
-      "execDirectHttp": "做法：只回答，不用工具",
-      "execDelegation": "做法：当作任务来做，可以用工具",
-      "execHeadless": "做法：在后台做",
-      "execDirectHttpHint": "要用旧记录比较模型，或开放给其他团队时，需要选这一项。",
-      "execAutoHint": "Pelago 会按这一步的内容来选。",
+      "execAuto": "像平时一样做事，能用工具",
+      "execDirectHttp": "只写文字，不用工具",
+      "execDelegation": "单独当成一个任务来做，能用工具",
+      "execHeadless": "在后台做，能用工具",
+      "execDirectHttpHint": "适合写东西，或者评判已经有的内容。这样做不能查资料，也不能存文件。",
+      "execAutoHint": "员工像在聊天里一样做这一步：可以上网查、打开文件、使用工具。",
       "sinksTitle": "这一步做完后",
       "sinkAddCard": "放到首页",
       "sinkAddMemory": "存入记忆",
@@ -8915,8 +9277,8 @@
       "outputCopied": "已复制步骤输出。",
       "copyFailed": "复制输出失败。",
       "copyOutput": "复制",
-      "resumedFromCheckpoint": "已从最近完成的节点断点续跑。",
-      "resumeFromFailedStep": "从失败节点续跑",
+      "resumedFromCheckpoint": "已从出错的那一步继续。",
+      "resumeFromFailedStep": "从出错的那一步继续",
       "retryFailedStep": "重跑失败节点",
       "exportMarkdown": "导出 .md",
       "exportJson": "导出 .json",
@@ -9008,7 +9370,7 @@
       "runEndedBeforeResume": "该流程运行已不再等待输入。",
       "scheduleInputEmpty": "只在定时运行时使用，会代替默认内容。",
       "scheduleInputTitle": "定时运行时用的内容（{{n}}）",
-      "sendFeedbackRetry": "发送反馈并重试",
+      "sendFeedbackRetry": "发给员工，再做一次",
       "shellCommandLabel": "检查命令",
       "shellCwdLabel": "工作子目录（可选）",
       "shellTimeoutLabel": "超时时间（毫秒，500–120000）",
@@ -9025,7 +9387,7 @@
       "subpipelineInputTemplateLabel": "子流程输入模板映射（可选）",
       "subpipelineInputValue": "子流程输入模板",
       "actions": {
-        "approveWithNote": "带备注审批",
+        "approveWithNote": "写句话再答复",
         "gateNotePlaceholder": "填写审批备注或驳回原因..."
       },
       "defaultStepTitle": "步骤 {{n}}",
@@ -9201,9 +9563,9 @@
       "savedCount": "已保存 {{count}} 条",
       "noRunsTitle": "还没有运行记录",
       "emptyTitle": "还没有工作流程",
-      "emptyDesc": "工作流程把一件事拆成几步，让员工照着做。可以用现成模板，也可以自己新建。",
-      "composeCustomTitle": "从头新建",
-      "composeCustomDesc": "自己安排步骤：谁先做、谁同时做、哪里要检查、哪里要你批准。也可以导入别人分享的流程文件。",
+      "emptyDesc": "说说想让员工固定做什么，员工会列好方案给你过目。也可以从现成模板开始。",
+      "composeCustomTitle": "做一个自己的",
+      "composeCustomDesc": "用自己的话说说想做什么，员工会列好方案给你过目。也可以导入别人分享的流程文件。",
       "importJson": "导入文件",
       "summarySaved": "已保存",
       "summaryEnabled": "已启用",
@@ -9256,7 +9618,51 @@
       "branchNotMatched": "条件不满足，接着做“不满足时做”里的步骤；没有就跳过。",
       "factsFound": "{{total}} 条里有 {{found}} 条在原文中找到",
       "partsFinished": "{{total}} 项同时进行，已完成 {{done}} 项",
-      "gateExitCodeDetail": "退出码：{{code}}"
+      "gateExitCodeDetail": "退出码：{{code}}",
+      "execLabel": "员工怎么做这一步",
+      "goOnWithNote": "写句话再继续",
+      "stop": {
+        "asks": "按安排停在这里，等你同意",
+        "asksYou": "按安排停在这里，问你：{{title}}",
+        "budget": "{{name}} 的预算用完了",
+        "budgetLocked": "预算用完了",
+        "canceled": "这次运行被手动停止了",
+        "canceledOther": "这次运行已经停止",
+        "cost": "这次已经花到上限 ${{cap}}，所以停了",
+        "done": "已经做完并保留：{{steps}}。",
+        "failedCheck": "「{{title}}」没有通过",
+        "failedRounds": "检查了 {{count}} 次，都没有通过",
+        "gone": "「{{title}}」这一步没有人做",
+        "interrupted": "运行到一半时 Pelago 关闭了",
+        "nextAsks": "看看下面的结果。同意就继续往下做，不同意就到此为止。",
+        "nextBudget": "给 {{name}} 提高预算，或者等预算重新开始计算，再从出错的那一步继续。",
+        "nextBudgetLocked": "提高预算后，再点「继续」。",
+        "nextChangeCheck": "可以从出错的那一步继续，再试一次；也可以改一改检查的要求。",
+        "nextCost": "先在这个流程里提高费用上限（「自己编辑」里的「更多设置」），再重新运行。重新运行会从头开始。",
+        "nextGoOn": "可以从出错的那一步继续，已经做完的不会重做。",
+        "nextGone": "把这一步交给另一名员工，再从出错的那一步继续。",
+        "nextInterrupted": "点「继续」就行。当时正在做的那一步会重做，做完的不会重做。",
+        "nextNoModel": "先接入一个模型，或到模型路由中心检查现有的模型，再从出错的那一步继续。",
+        "nextPaused": "先恢复 {{name}}，再从出错的那一步继续；也可以把这一步交给别人。",
+        "nextResume": "想继续时，点「继续」。",
+        "nextTime": "可以从出错的那一步继续，时间会重新计算。如果经常这样，请让员工把这一步拆成两步。",
+        "nextWaits": "你可以就用现在这版，也可以写下哪里要改、让员工再做一次，或者停止这次运行。",
+        "nextWaitsOnce": "你可以就用现在的结果，也可以停止这次运行。",
+        "noModel": "这一步没有可用的 AI 模型",
+        "noReason": "检查的人没有写明缺什么。",
+        "noSourceFor": "没有找到出处的内容：{{what}}",
+        "nothingDone": "还没有做完的步骤。",
+        "other": "有一步没能做完",
+        "paused": "{{name}} 已暂停，做不了这一步",
+        "pausedByYou": "你暂停了这次运行",
+        "rejected": "你没有同意，所以停在这里",
+        "runTime": "超过了允许的 {{count}} 分钟，所以停了",
+        "stepTime": "有一步超过了允许的时间，所以停了",
+        "waitsAfterCheck": "有一项检查没有通过，停下来等你决定",
+        "waitsAfterRounds": "检查了 {{count}} 次都没有通过，停下来等你决定",
+        "nextToolNotUsed": "可以让员工把这一步再做一次，也可以停止这次运行。员工没用工具写出来的内容不会采用。",
+        "toolNotUsed": "有一个必须用的工具没有用上，停下来等你决定"
+      }
     },
     "a2a": {
       "loadFailed": "加载跨团队设置失败。",
@@ -9377,7 +9783,8 @@
         "deployStarterRoles": "同时招好第一批员工和部门负责人",
         "starterRolesHint": "招 {{count}} 名员工，职责已经写好。",
         "deployStarterPipelines": "同时加入 {{count}} 条现成的工作流程",
-        "starterPipelinesHint": "在首页点一下就能运行。你不运行、也不设时间，它们就不会启动，也不花钱。"
+        "starterPipelinesHint": "在首页点一下就能运行。你不运行、也不设时间，它们就不会启动，也不花钱。",
+        "moreUnits": "还有 {{count}} 个"
       },
       "step3": {
         "briefingAndOrgNote": "从简报页向总裁助理下达任务，并可随时在组织页查看部门架构、审批与 FinOps 成本。",
@@ -9413,6 +9820,10 @@
         "off": "AI 程序运行命令前会先问你，有些改文件前也会问",
         "stillOn": "这些 AI 程序有自己的单独设置，仍然不会问你",
         "later": "以后可以在“设置”里更改，可以统一改，也可以只改某一个 AI 程序"
+      },
+      "stepNotDone": "还没做",
+      "step4": {
+        "missingModelSubtitle": "还差接入模型，员工暂时不能干活。"
       }
     },
     "meta": {
@@ -9448,19 +9859,15 @@
       "title": "账号密码与密钥库",
       "encryptedBadge": "本机系统加密保护",
       "auditBtn": "使用记录",
-      "addBtn": "添加账号",
-      "securitySummary": "账号密码和 API 密钥都加密保存在这台电脑上，不会随备份导出，也不会给 AI 看到明文。授权给部门或员工后，员工只能通过安全代发调用对应网站，看不到真实密码；取消授权后立刻失效。严禁存放银行卡号、支付密码或加密货币助记词。在连接工具（MCP）配置里可用 ${vault:<别名>} 引用。",
       "unavailableTitle": "系统加密不可用 — 密码库已锁定",
       "unavailableDesc": "Pelago 拒绝在缺少系统钥匙串 / DPAPI 加密保护的情况下明文保存个人账号凭据。",
       "loadFailed": "没能打开密码库。",
       "auditHeading": "最近使用记录（绝不记录密码或密钥明文）",
       "auditCount": "共 {{count}} 条",
       "auditEmpty": "还没有使用记录。",
-      "searchPlaceholder": "搜索账号名称、别名、平台或网站域名…",
+      "searchPlaceholder": "搜索名称、地址或账号…",
       "loading": "正在打开本机密码库…",
-      "emptyFiltered": "未找到匹配的账号凭据。",
-      "emptyTitle": "还没有保存账号或密钥",
-      "emptyDesc": "把常用平台的 API 密钥或账号密码加密保存在这台电脑上。你可以按部门或员工授权使用，员工能通过安全代发调用服务，但永远看不到密码明文。",
+      "emptyFiltered": "没有符合的内容。",
       "deletedToast": "已删除凭据「{{name}}」。",
       "deleteFailed": "删除失败。",
       "cat": {
@@ -9484,8 +9891,6 @@
       },
       "editTitle": "编辑账号或密钥",
       "addTitle": "添加账号或密钥",
-      "dialogDesc": "加密保存在本机，不会随公司备份导出，也不会给 AI 看到明文。",
-      "requiredFields": "请填写条目名称、所属平台和账号标识。",
       "paymentBlocked": "严禁在此保存银行卡号、支付密码或加密货币助记词等金融信息，请使用专业密码管理器。",
       "updatedToast": "凭据条目已更新。",
       "createdToast": "已在本机加密保存凭据。",
@@ -9495,11 +9900,9 @@
       "entryLabelPlaceholder": "如：GitHub API / 飞书应用",
       "serviceLabel": "所属平台 / 服务",
       "servicePlaceholder": "如：GitHub / Linear / Notion / 飞书",
-      "loginLabel": "账号 / App ID",
       "loginPlaceholder": "如：github-bot 或 cli_app_id",
       "oauthClientIdLabel": "Client ID / App ID（应用标识）",
       "urlLabel": "接口根地址 / 服务地址（选填）",
-      "sealedSection": "加密内容（仅你可见，绝不发给 AI）",
       "hide": "隐藏",
       "show": "显示",
       "passwordLabel": "API 密钥 / 令牌 / 主密码",
@@ -9514,7 +9917,6 @@
       "recoveryLabel": "2FA / 恢复备注（选填，勿填金融信息）",
       "recoveryPlaceholder": "如：已绑定手机验证器",
       "keepExisting": "留空以保留原有已加密内容",
-      "notesLabel": "普通备注（非敏感）",
       "notesPlaceholder": "如：研发部门只读查询工单与代码库专用令牌",
       "visibilityLabel": "哪些员工可以使用",
       "visOwnerOnly": "仅自己保存（不给任何员工用）",
@@ -9573,7 +9975,7 @@
       "allowedHostsPlaceholder": "如：api.github.com, *.linear.app",
       "allowedHostsInvalid": "存在无效主机规则：{{hosts}}",
       "allowedHostsHint": "用逗号分隔允许的域名（如 api.github.com）或 *.后缀；如需访问本机地址需写明端口。跳转超出这个范围会自动拦截。",
-      "authSchemeLabel": "密码发送方式",
+      "authSchemeLabel": "怎么发送密钥",
       "schemeBearer": "Authorization: Bearer 令牌",
       "schemeHeader": "自定义 HTTP 请求头",
       "schemeDualHeader": "双密钥自定义请求头",
@@ -9591,12 +9993,12 @@
       "secretSlotLabel": "使用哪个密钥字段",
       "slotPrimary": "主密钥 / 主密码",
       "slotSecondary": "副密钥 / 令牌",
-      "customHeaderLabel": "自定义请求头名称",
+      "customHeaderLabel": "标头的名字",
       "primaryHeaderLabel": "主请求头名称",
       "headerPrefixLabel": "值前缀模板（选填）",
       "secondaryHeaderLabel": "副请求头名称",
       "secondaryHeaderPrefixLabel": "副前缀模板（选填）",
-      "customQueryLabel": "查询参数名称",
+      "customQueryLabel": "参数的名字",
       "allowWriteMethods": "允许修改和提交数据（POST / PUT / PATCH / DELETE）",
       "allowReadOnlyGraphql": "允许只读查询（GraphQL）",
       "graphqlBadge": "GraphQL 只读",
@@ -9636,8 +10038,8 @@
       "pickerEmpty": "本机暂无已开启受控代理的凭据条目，请先在「公司模式 -> 凭据档案库」中开启受控执行代理。",
       "mcpRefHint": "支持 {{ref}} 占位符，运行时按员工实时权限在本机就地注入。",
       "auditOAuthOk": "OAuth2 令牌验证通过",
-      "presetsTitle": "常用服务快捷模板",
-      "presetsHint": "选一个模板自动填好网站域名和测试地址，再粘贴你的密钥就能测试保存。",
+      "presetsTitle": "要用哪个服务？",
+      "presetsHint": "选一个，剩下只要填密钥。",
       "presetGithub": "GitHub API",
       "presetGithubLabel": "GitHub REST / GraphQL 接口",
       "presetLinear": "Linear GraphQL",
@@ -9686,7 +10088,120 @@
       "probeUrlInvalidError": "请输入有效的 HTTPS 探测地址（不得包含内嵌账号密码）。",
       "probeUrlOutOfScopeError": "探测地址的域名与协议必须匹配上方绑定的允许域名。",
       "auditOAuthFail": "OAuth2 令牌换取失败",
-      "auditDownload": "已保存 {{file}}"
+      "auditDownload": "已保存 {{file}}",
+      "presetExa": "Exa 搜索",
+      "presetExaLabel": "Exa 网页搜索",
+      "presetTavily": "Tavily 搜索",
+      "presetTavilyLabel": "Tavily 网页搜索",
+      "presetKeyApi": "用密钥的网络接口",
+      "presetKeyApiLabel": "我的网络接口",
+      "dialogShortDesc": "设置一次，你允许的员工就都能用这个服务，而且看不到密钥。",
+      "visAllBots": "所有员工（以后新来的也算）",
+      "keyHint": "加密保存在这台电脑上。员工和 AI 模型都看不到。",
+      "privateNotesLabel": "给自己的备注（员工看不到）",
+      "loginOptionalLabel": "账号 / App ID（没有就不填）",
+      "moreSettings": "更多设置",
+      "nameRequired": "请填写名称。",
+      "accountRequired": "这种发送方式还需要账号或 App ID，请在「更多设置」里填写。",
+      "addressRequired": "请检查接口地址：要以 https:// 开头、填完整，并且在允许的网站里。",
+      "address": {
+        "label": "接口地址",
+        "incomplete": "请填完整的网址，例如 https://api.exa.ai/search。",
+        "needsHttps": "网址要以 https:// 开头，不然密钥在路上可能被人看到。",
+        "isPrivate": "这是你自己网络里的地址。请在「更多设置」里打开「允许访问局域网或本机地址」。",
+        "outside": "这个网站不在「更多设置」里允许访问的网站中。",
+        "emptyHint": "在服务的说明文档里找。只想保存账号密码、不给员工用的话，这里留空。",
+        "addHint": "填上员工要用的地址，就能试一次，员工也能向它发送内容。",
+        "queryHint": "「?」后面的部分不会保存，员工每次请求时自己填。",
+        "readHint": "密钥只会发给 {{host}}。员工也可以读取这个网站上的其他地址。",
+        "sendHint": "密钥只会发给 {{host}}。员工可以向这个地址发送内容，其他地址只能读取。"
+      },
+      "method": {
+        "label": "怎么用这个地址",
+        "get": "只读取（GET）",
+        "post": "发送请求（POST）",
+        "change": "修改内容（{{method}}）"
+      },
+      "keyWay": {
+        "bearer": "Bearer 令牌（最常见）",
+        "header": "放在标头里，要填名字",
+        "query": "放在网址里",
+        "other": "其他方式（见「更多设置」）"
+      },
+      "howToUse": {
+        "label": "怎么用（会给员工看）",
+        "placeholder": "这个服务做什么、要发什么、会返回什么。可以直接粘贴说明文档里的例子。",
+        "hint": "员工和 AI 模型都会读到这段文字。不要把密钥写在这里。",
+        "holdsKey": "给员工看的文字里有密钥。请删掉，Pelago 会自己带上密钥。",
+        "refused": "给员工看的文字里有密钥，或者像密钥的内容。请删掉，Pelago 会自己带上密钥。"
+      },
+      "noAsk": {
+        "label": "只是查询，不用每次问我",
+        "on": "员工用这个地址不再问你。发送文件、删除和其他地址仍然会问。",
+        "off": "每件事员工会问你一次。",
+        "readsNeverAsk": "读取不会问你。发送或修改内容时，每件事问一次。",
+        "others": "其他不再问的地址",
+        "dropped": "（网站已不在允许范围，保存时会去掉）",
+        "remove": "{{address}} 恢复询问",
+        "addressLabel": "不用再问的地址",
+        "add": "添加",
+        "addInvalid": "请填以 https:// 开头的完整地址，而且网站要在允许范围内。",
+        "needsWrites": "还要在「更多设置」里打开「允许修改和提交数据」，员工才能用这个地址。",
+        "addAnother": "再加一个不用问的地址"
+      },
+      "noAskBadge": "不再问的地址：{{count}}",
+      "try": {
+        "sampleLabel": "试一试：要发送的示例内容",
+        "queryLabel": "试一试：网址「?」后面的内容（可不填）",
+        "button": "试一次",
+        "busy": "正在试…",
+        "hint": "会从这台电脑真的发送一次请求，服务可能会计费。",
+        "ok": "能用。服务的回答：",
+        "notSent": "没有发送",
+        "unreachable": "连不上这个服务",
+        "unreachableAdvice": "请检查网址和网络连接。",
+        "noKey": "服务没有收到密钥",
+        "noKeyAdvice": "密钥是用「{{name}}」这个名字发送的。请在「怎么发送密钥」里核对服务要求的名字。",
+        "wrongKey": "服务不接受这个密钥",
+        "wrongKeyAdvice": "请检查密钥是否完整、是否过期。如果密钥没问题，可能是名字不对：现在用的是「{{name}}」。",
+        "wrongAddress": "这个地址不存在",
+        "wrongAddressAdvice": "请和服务说明文档里的地址逐字核对。",
+        "wrongMethod": "地址没错，但用法不对",
+        "wrongMethodAdvice": "请在地址旁边把「发送请求」和「只读取」换一下。",
+        "limit": "密钥能用，但服务说用得太多了",
+        "limitAdvice": "请等一会儿再试，或去服务的网站查看套餐和余额。",
+        "serviceDown": "服务自己出了问题（HTTP {{status}}）",
+        "serviceDownAdvice": "请稍后再试，你的设置可能没有问题。",
+        "wrongSample": "服务有回应，但看不懂示例内容",
+        "wrongSampleAdvice": "地址和密钥看起来没问题。请按服务的说明修改示例内容。",
+        "otherAnswer": "服务的回应不寻常（HTTP {{status}}）"
+      },
+      "searchOffer": {
+        "text": "只用来搜网页？可以改为把 {{service}} 设成所有员工的搜索服务，之后都不用问你，这里也不用保存。",
+        "button": "设为搜索服务",
+        "needsKey": "请先填写密钥。",
+        "done": "现在所有员工都用 {{service}} 搜索网页。"
+      },
+      "aclAllProxy": "所有员工",
+      "aclAll": "仅看名称 · 所有员工",
+      "auditVisAll": "所有员工",
+      "auditStandingAdd": "以后不再问：{{value}}",
+      "auditBasis": {
+        "asked": "你批准了（{{id}}）",
+        "matter": "你批准了整件事（{{id}}）",
+        "addressRule": "你允许这个地址不再问",
+        "chat": "你在对话里批准了",
+        "read": "读取不用问",
+        "mode": "当前审批方式不用问"
+      },
+      "howTo": {
+        "exa": "搜索网页。用 POST 请求 https://api.exa.ai/search，标头加 content-type: application/json，正文是 {\"query\":\"要搜的内容\",\"numResults\":5}。还要网页正文的话，加上 \"contents\":{\"text\":{\"maxCharacters\":1000}}。结果在 results 里，每条有 title、url 和 publishedDate。",
+        "tavily": "搜索网页。用 POST 请求 https://api.tavily.com/search，标头加 content-type: application/json，正文是 {\"query\":\"要搜的内容\",\"max_results\":5}。搜新闻就加上 \"topic\":\"news\"。结果在 results 里，每条有 title、url 和 content。",
+        "github": "读取 GitHub 上的仓库、议题和合并请求。用 GET 请求 https://api.github.com/repos/OWNER/REPO/issues，或 GitHub REST 接口的其他地址。https://api.github.com/graphql 可以发只读的 GraphQL 查询。",
+        "linear": "读取 Linear 里的议题和项目。用 POST 请求 https://api.linear.app/graphql，标头加 content-type: application/json，正文是只读的 GraphQL 查询，例如 {\"query\":\"query { issues(first: 10) { nodes { identifier title state { name } } } }\"}。",
+        "notion": "读取 Notion 页面。每次都要带标头 Notion-Version: 2022-06-28。用 GET 请求 https://api.notion.com/v1/blocks/PAGE_ID/children 读页面内容，https://api.notion.com/v1/pages/PAGE_ID 读页面属性。",
+        "feishu": "以我们的应用身份读取飞书开放平台：按它的说明文档，用 GET 请求 https://open.feishu.cn/open-apis 下面的地址。访问令牌由 Pelago 自动获取和更新。"
+      }
     },
     "modal": {
       "botTemplatesCrash": "打开新建员工弹窗失败，请重试。"
@@ -10029,7 +10544,9 @@
       "searxngErrProtocol": "SearXNG 地址必须以 http:// 或 https:// 开头。",
       "searxngErrCreds": "请勿在地址中嵌入账号密码，请改用密钥输入框。",
       "searxngErrQuery": "SearXNG 基础地址不能包含查询参数或锚点。",
-      "searxngErrBlocked": "出于安全保护，已拦截这个地址（不允许云后台或通配地址）。"
+      "searxngErrBlocked": "出于安全保护，已拦截这个地址（不允许云后台或通配地址）。",
+      "botRowNoteCodex": "关闭联网，或者设置了网站规则后，新开的对话里 Codex 自带的联网搜索也会关掉；通过 Pelago 搜索和读网页则马上按这里的设置来。",
+      "botRowNoteAntigravity": "通过 Pelago 搜索和读网页，以及 Antigravity 会先来询问的联网操作，都按这里的设置来。Antigravity 自带的联网搜索有时不询问就直接运行，这种情况 Pelago 拦不住。"
     },
     "browserMv3": {
       "title": "Pelago Chrome/Edge MV3 浏览器扩展",
@@ -10490,13 +11007,14 @@
     },
     "chat": {
       "permissionAskDesc": "改文件或执行命令前先问你",
-      "permissionAcceptEditsDesc": "改文件不用问；执行命令或使用外部工具前会先问，同一件事只问一次",
+      "permissionAcceptEditsDesc": "改文件不用问；执行命令或用外部工具做改动前会先问，同一件事只问一次",
       "permissionFullAccessDesc": "不再询问，只有读取密钥和无法恢复的删除会先问你",
       "foldedFailedTools": "{{count}} 项没有完成",
       "composer": {
         "modelNoImageInput": "现在用的模型看不了图片。可以换一个能看图的模型，或用文字描述。"
       },
-      "fileLinkAria": "{{name}}，文件，{{path}}"
+      "fileLinkAria": "{{name}}，文件，{{path}}",
+      "waitingForModel": "正在等模型回答…"
     },
     "schedules": {
       "forEmployees": "交给员工",
@@ -10564,7 +11082,8 @@
       "delegationList": "查看派出的任务",
       "a2aListPeers": "查看外部团队",
       "a2aDelegate": "派任务给外部团队",
-      "approvalDecide": "审批下属的请求"
+      "approvalDecide": "审批下属的请求",
+      "undoFileChange": "恢复文件到之前版本"
     },
     "automatic": {
       "tabAll": "全部",
@@ -10603,13 +11122,13 @@
       "groupWorkflows": "工作流程",
       "groupRules": "有事发生时",
       "groupBriefings": "简报",
-      "newQuestion": "什么时候做？",
-      "newTask": "到了固定时间",
-      "newTaskHint": "让一名员工按时做一件事，例如每天早上",
-      "newRule": "有事发生时",
-      "newRuleHint": "例如任务失败，或其他程序发来通知",
-      "newWorkflow": "需要几个步骤",
-      "newWorkflowHint": "几名员工接力完成，中间可以检查，也可以等你确认",
+      "newQuestion": "要新建哪种？",
+      "newTask": "定时任务",
+      "newTaskHint": "到点就做（每天 9 点写日报）",
+      "newRule": "事件规则",
+      "newRuleHint": "一有事就做（任务失败了、别的程序发来通知）",
+      "newWorkflow": "工作流程",
+      "newWorkflowHint": "几步按顺序做，中间要人把关",
       "newBriefing": "每天或每周的简报",
       "newBriefingHint": "员工们做了什么，放在首页，也可以发到飞书或 Telegram",
       "runsScope": "这里是定时任务的记录。另外还有：",
@@ -10630,7 +11149,14 @@
       "cancelReminderConfirm": "取消提醒",
       "keepReminder": "保留",
       "reminderChatUnavailable": "设置这条提醒的聊天已不可用。",
-      "openReminderChatAria": "打开“{{name}}”所在的聊天"
+      "openReminderChatAria": "打开“{{name}}”所在的聊天",
+      "whichWayTitle": "什么时候用哪个",
+      "whichWayNewTask": "新建定时任务",
+      "whichWayNewRule": "新建事件规则",
+      "whichWayNewWorkflow": "新建工作流程",
+      "whichWayOneOff": "只做一次的事，直接在聊天里交给员工。",
+      "whichWayAskChief": "也可以直接用一句话告诉{{name}}，填好后会给你确认。",
+      "whichWayOpenChief": "打开聊天"
     },
     "unfinishedWork": {
       "titleWorkflow": "工作流程“{{name}}”没有完成",
@@ -10729,6 +11255,298 @@
       "identityUseNameBtn": "就用这个名字",
       "identitySavingBtn": "正在保存…",
       "identitySaveFailed": "未能为这个项目保存名字。"
+    },
+    "needsYou": {
+      "moreFiles": "还有 {{count}} 个文件",
+      "openInOrganization": "在组织架构里查看",
+      "resultRegion": "任务结果"
+    },
+    "workflows": {
+      "answerFailed": "没有成功，请再试一次。",
+      "askChange": "要修改",
+      "beforeConfirm": "你确认之前，它不会自己运行。试跑会真的做一遍，但不会开始定时。",
+      "beforeSave": "它没有定时，由你手动开始才会运行。试跑会真的做一遍。",
+      "change": {
+        "changed": "有改动",
+        "editMyself": "自己编辑",
+        "new": "新加的",
+        "nobody": "现在没有在岗的员工可以接手。",
+        "notSent": "消息没有发出去，请再试一次。",
+        "placeholder": "例如：改成 8 点，只要最重要的 3 条",
+        "prefaceActive": "请修改工作流程「{{name}}」，先把新方案给我看。我确认之前，现在这一版照常运行。要改的是：",
+        "prefaceDraft": "关于工作流程「{{name}}」的方案，请按下面的意见修改，改好后再给我看：",
+        "presentGoesOn": "这是对你正在用的流程的修改。你确认之前，现在这一版照常运行。",
+        "question": "哪里要改？",
+        "removed": "不再做的步骤：{{steps}}",
+        "sent": "已经告诉 {{name}}，改好后会把新方案给你看。",
+        "tell": "告诉员工怎么改",
+        "waiting": "修改意见已经发给员工。新方案做好后会替换这一份。",
+        "whenBefore": "现在是：{{when}}"
+      },
+      "confirm": "确认启用",
+      "confirmSave": "确认保存",
+      "consent": {
+        "covered": "确认后，这个流程可以直接使用上面列出的工具，不再逐次问你。其他工具照旧要问。",
+        "strict": "你的审批设置是最严格的一档，所以确认之后，每次使用上面列出的工具仍会先问你。你答复之前，流程会停下来等。",
+        "unknown": "这个流程会用到上面列出的、你自己添加的工具。"
+      },
+      "discard": "不要了",
+      "discardQuestion": "真的不要这份方案了吗？",
+      "enabledToast": "「{{name}}」已启用。",
+      "example": {
+        "news": "每天的行业消息",
+        "newsWords": "每个工作日早上 9 点，上网查昨天到今天的咖啡行业新闻，挑出最重要的 3 条，写成 300 字以内的简报，存成 Word 文件，每条都附上原文链接。写完后请另一名员工核对链接和字数。内容不能编造，也不要用社交平台上的帖子。",
+        "orders": "每天的订单（用我添加的工具）",
+        "ordersWords": "每天晚上 9 点，用我添加的工具查当天的订单，算出一共卖了多少份、收了多少钱，再用同一个工具在登记本里记一行。然后把结果和卖得最好的 3 样写成几句话，放到首页。如果工具没有回应，请告诉我，不要自己估数字。",
+        "prices": "每月比一次价",
+        "pricesWords": "每月 1 号上午 10 点，到我们常用的三家供应商网站上查 A4 纸、墨盒和垃圾袋的价格，做成一张 Excel 对比表，标出价格最低的一家。只查价，不要下单。有网站打不开时，在表里写明。",
+        "replies": "回复客户留言",
+        "repliesWords": "我把客户的留言发给你时，先判断是咨询、投诉还是报修，再以我们店的名义写一段客气的回复，200 字以内。涉及退款或赔偿的，先给我看，我同意后再定稿。这件事每次由我手动开始。"
+      },
+      "hidePlan": "收起，只看大概",
+      "isChange": "修改流程",
+      "isNew": "新流程",
+      "keep": "留着",
+      "madeBy": "{{name}} 给你做好的流程方案，请过目。",
+      "madeForYou": "员工给你做好的流程方案，请过目。",
+      "makerLine": "由 {{name}} 制作",
+      "offline": "这台主机现在没有连接。重新连上后就可以答复。",
+      "openChat": "打开聊天",
+      "home": {
+        "newTitle": "新流程等你过目：{{name}}",
+        "changeTitle": "流程修改等你过目：{{name}}",
+        "read": "看方案",
+        "steps": "{{count}} 步"
+      },
+      "plan": {
+        "askOwnerAfter": "做完后停下来给你看结果，你同意了才继续。",
+        "assumptions": "员工替你决定的",
+        "assumptionsHint": "这些你没有说过，请看一眼。有不对的，点「要修改」。",
+        "atSameTime": "和「{{title}}」的其他部分同时进行。",
+        "cautions": "大家都要注意",
+        "changesThings": "会改动或发出内容",
+        "checkedBy": "{{name}} 检查：{{criteria}}",
+        "costCap": "每次最多花 ${{usd}}，到了就停",
+        "departmentHead": "部门负责人",
+        "earlierResult": "（前面的结果）",
+        "how": "做法：{{how}}",
+        "isChecked": "{{name}} 检查",
+        "notComplete": "这个流程有一些特别的安排，这里只列出主要步骤。全部内容在「自己编辑」里。",
+        "onHome": "结果会放到首页",
+        "onlySometimes": "需要时才做：{{title}}。",
+        "otherWorkflow": "另一个工作流程",
+        "ownTools": "你自己添加的工具",
+        "partnerTeam": "合作团队",
+        "pausedEmployee": "{{name}}（已暂停）",
+        "project": "（所选项目）",
+        "questions": "每次运行前你要填的",
+        "reportInChat": "每次运行后，在聊天里给你一份简短的报告",
+        "roundsThenAsk": "最多做 {{count}} 遍。还不合格，就停下来问你。",
+        "roundsThenLast": "最多做 {{count}} 遍。还不合格，就用最后一版。",
+        "steps": "步骤",
+        "waitsForYou": "做完等你同意",
+        "youFillIn": "每次运行前你要填：{{what}}"
+      },
+      "planRegion": "方案内容",
+      "report": {
+        "done": "已完成",
+        "heading": "流程报告",
+        "stopped": "没有完成：{{why}}",
+        "title": "报告",
+        "trialHeading": "试跑报告"
+      },
+      "request": {
+        "addTools": "去添加工具",
+        "allPaused": "员工都暂停了。请先恢复一名员工，或者再选一名新员工。",
+        "examples": "也可以从例子开始，再改成自己的：",
+        "fillIn": "我自己填写",
+        "help": "说说要做什么、用什么工具或网站、怎么做、要注意什么、多久做一次。不确定的可以不写，员工会问你。",
+        "moreTools": "还有 {{count}} 个",
+        "noModel": "还没有接入可用的 AI 模型，{{name}} 没法回答。你写的内容会留在这里。",
+        "noOwnTools": "你还没有添加过自己的工具。",
+        "nobody": "还没有员工。请先选一名员工，你写的内容会留在这里。",
+        "offline": "这台主机现在没有连接。你写的内容会留在这里，连上后再发。",
+        "ownTools": "你添加过的工具，点一下就写进去：",
+        "ownWords": "换回我自己写的",
+        "preface": "请把下面的要求做成一个工作流程，先把方案给我看。我确认之前不要启用：",
+        "question": "想让员工固定帮你做什么？",
+        "send": "发送",
+        "toolName": "「{{name}}」",
+        "useTemplate": "从现成模板开始",
+        "who": "交给谁"
+      },
+      "row": {
+        "answered": "「{{name}}」的这份方案已经答复过了",
+        "discarded": "你没有要「{{name}}」这份方案",
+        "enabled": "你已启用「{{name}}」",
+        "loading": "正在读取方案…",
+        "replaced": "「{{name}}」较早的一份方案，后来有了新的",
+        "saved": "你已保存「{{name}}」",
+        "unread": "方案没有读出来，它所在的主机可能没有连接。",
+        "unsupported": "「{{name}}」的方案。这台主机的版本较旧，请直接在聊天里答复员工。"
+      },
+      "run": {
+        "answer": "去那里答复",
+        "open": "看每一步"
+      },
+      "savedToast": "「{{name}}」已保存，想用时手动开始。",
+      "sendTo": "发给 {{name}}",
+      "showAll": "看全部",
+      "showLess": "收起",
+      "showPlan": "看完整方案",
+      "theEmployee": "这名员工",
+      "tool": {
+        "browser": "操作网页",
+        "documents": "做 Word / Excel / PPT",
+        "files": "读写文件",
+        "none": "只写文字",
+        "programs": "运行程序",
+        "web": "上网查"
+      },
+      "trial": {
+        "done": "试跑完成",
+        "running": "正在试跑",
+        "stopped": "试跑停下来了：{{why}}",
+        "title": "试跑",
+        "atStep": "{{what}}：{{step}}",
+        "gone": "这次试跑的记录已经不在了。",
+        "inputTitle": "试跑「{{name}}」",
+        "loading": "正在读取试跑情况…",
+        "unread": "试跑情况没有读出来。"
+      },
+      "tryAgain": "再试跑一次",
+      "tryOnce": "先试跑一次",
+      "unread": "等你确认的流程没有读出来。",
+      "used": {
+        "failed": "其中 {{count}} 次失败",
+        "failedWhy": "其中 {{count}} 次失败：{{reason}}",
+        "missing": "这一步必须用到「{{name}}」，但实际没有用上。请不要直接相信这个结果。",
+        "times": "{{count}} 次",
+        "title": "用到的工具"
+      },
+      "waiting": "等你确认",
+      "when": {
+        "byHand": "由你手动开始",
+        "daily": "每天 {{times}}",
+        "hourly": "每个整点",
+        "hourlyAt": "每小时的第 {{minute}} 分钟",
+        "monthly": "每月 {{days}} 日 {{times}}",
+        "next": "{{when}}，下一次：{{time}}",
+        "weekly": "每{{days}} {{times}}",
+        "workdays": "每个工作日 {{times}}",
+        "zone": "{{when}}（{{zone}} 时间）"
+      }
+    },
+    "restartCheck": {
+      "inboxTitle": "重启后发现 {{count}} 处需要看一下",
+      "inboxHint": "点开查看具体问题并逐条处理",
+      "expand": "展开",
+      "collapse": "收起",
+      "gotIt": "知道了",
+      "details": "详情",
+      "hideDetails": "收起详情",
+      "dismissFailed": "暂时没法标记这条，请稍后再试。",
+      "action": {
+        "openRule": "打开规则",
+        "openTask": "打开任务",
+        "openWorkflow": "打开流程",
+        "openRun": "打开运行",
+        "openTeam": "打开团队",
+        "openEmployee": "打开员工",
+        "openSettings": "打开设置",
+        "openApproval": "打开审批"
+      },
+      "subject": {
+        "eventRule": "事件规则「{{name}}」",
+        "automation": "自动化「{{name}}」",
+        "scheduledTask": "定时任务「{{name}}」",
+        "workflow": "工作流程「{{name}}」",
+        "workflowRun": "工作流程运行「{{name}}」",
+        "department": "部门「{{name}}」",
+        "employee": "员工「{{name}}」",
+        "delegation": "委派任务「{{name}}」",
+        "approval": "审批单「{{name}}」"
+      },
+      "problem": {
+        "eventRuleMissingEmployee": "指派的员工已不在，触发时不会有人处理。",
+        "eventRuleMissingDepartment": "指向的部门已不在，触发时找不到人接手。",
+        "eventRuleMissingWorkflow": "要启动的工作流程已不在，触发时会失败。",
+        "eventRuleMissingAutomation": "要启动的定时任务已不在，触发时会失败。",
+        "automationMissingEmployee": "负责执行的员工已不在，触发时不会运行。",
+        "scheduledTaskMissingEmployee": "负责执行的员工已不在，到点不会自动运行。",
+        "workflowStepMissingEmployee": "步骤「{{step}}」指派的员工已不在，跑到这一步会卡住。",
+        "workflowStepMissingDepartment": "步骤「{{step}}」指向的部门已不在，跑到这一步会卡住。",
+        "workflowStepMissingWorkflow": "步骤「{{step}}」引用的子流程已不在，跑到这一步会失败。",
+        "workflowOwnerMissingEmployee": "指定的负责人已不在，自动运行时可能启动不了。",
+        "departmentMissingHead": "部门负责人已不在，汇报和审批不会再转给该负责人。",
+        "departmentMissingParent": "上级部门已不在，需要重新设置归属关系。",
+        "reportingMissingManager": "汇报的上级已不在，之后的汇报和审批会直接转给你。",
+        "reportingMissingDepartment": "所属部门已不在，需要重新分配部门。",
+        "stuckDelegationMissingSession": "仍显示进行中，但原对话已不在，任务不会再自己推进。",
+        "stuckDelegationMissingEmployee": "仍显示进行中，但负责的员工已删除，需要关闭或改派。",
+        "stuckDelegationPausedEmployee": "仍显示进行中，但员工「{{employee}}」已暂停，恢复前不会继续。",
+        "stuckWorkflowRun": "仍显示运行中，但重启后没有程序在推进它，需要手动处理。",
+        "dbIntegrityFailed": "检测到数据损坏，部分记录可能读不出来或存不进去，建议尽快备份。",
+        "dbForeignKeyFailed": "部分关联记录对不上，个别列表或操作可能会出错。",
+        "dbSchemaNewer": "这份数据来自更新版本的 Pelago，当前版本可能没法正常读写，建议升级后再用。",
+        "staleWorkflowGateApproval": "这个流程已经结束，这张审批批了也没用。"
+      },
+      "dbArea": {
+        "company-org": "公司与团队数据",
+        "pipelines": "工作流程数据",
+        "artifacts": "成果与证据数据",
+        "cards": "首页卡片数据",
+        "model-routing": "模型使用记录",
+        "search-index": "历史搜索索引",
+        "session-journal": "对话记录",
+        "profile-state": "应用配置数据",
+        "orchestration": "任务协作记录",
+        "bot-runtime": "员工运行记录",
+        "other": "本地数据文件"
+      }
+    },
+    "standing": {
+      "trigger": "以后这类都不用问",
+      "confirmRegion": "确认以后不用再问",
+      "confirmYes": "好，以后不问",
+      "confirmNo": "不，照旧问我",
+      "confirmWorkBot": "以后{{name}}在自己文件夹里跑命令和脚本都不问你。对外发送、装软件、读密码、恢复不了的删除仍然会问；刚看过外面的网页或邮件时，也还会问。",
+      "confirmWorkAll": "以后所有员工在自己文件夹里跑命令和脚本都不问你。对外发送、装软件、读密码、恢复不了的删除仍然会问；刚看过外面的网页或邮件时，也还会问。",
+      "confirmToolAllOne": "以后所有员工用「{{server}}」的「{{tool}}」都不问你。",
+      "confirmToolAllServer": "以后所有员工用「{{server}}」都不问你。工具自己标明会删东西的操作仍然会问。",
+      "confirmToolBotOne": "以后{{name}}用「{{server}}」的「{{tool}}」都不问你。",
+      "confirmToolBotServer": "以后{{name}}用「{{server}}」都不问你。工具自己标明会删东西的操作仍然会问。",
+      "confirmService": "以后能用这个密钥的员工向 {{address}}（{{method}}）发请求都不问你。随时可以收回。",
+      "approvedToast": "已批准，以后这类事不再问你。",
+      "title": "你放行过的事",
+      "empty": "你在审批单里选“以后这类都不用问”，或在工具表里把某个工具设为不用问后，都会列在这里，随时可以收回。",
+      "loading": "正在加载你放行过的事…",
+      "loadFailed": "没能读出你放行过的事。",
+      "whoAll": "所有员工",
+      "whatWork": "在自己文件夹里跑命令和脚本",
+      "whatToolOne": "用「{{server}}」的「{{tool}}」",
+      "whatToolServer": "用「{{server}}」里的所有操作",
+      "whatService": "调用「{{name}}」（{{address}}）",
+      "whatServer": "在服务器「{{name}}」上操作",
+      "allowedAt": "{{when}} 放行",
+      "allowedEarlier": "之前已放行",
+      "usedLast": "最近使用：{{when}} · 共 {{count}} 次",
+      "usedCountOnly": "用过 {{count}} 次",
+      "unused": "还没用过",
+      "revoke": "收回",
+      "revokeAria": "收回：{{who}} — {{what}}",
+      "revokedToast": "已收回，以后这件事会再问你。",
+      "revokeFailed": "没能收回，请重试。",
+      "employeeCountLink": "有 {{count}} 件事不用问你"
+    },
+    "notifications": {
+      "automationResult": {
+        "title": "{{bot}} · {{automation}}",
+        "fallbackTitle": "定时任务",
+        "finishedBody": "新结果已送达。",
+        "couldNotFinishWithReason": "没能完成：{{reason}}",
+        "couldNotFinish": "这项任务没能完成。"
+      }
     }
   },
   "crashReport": {

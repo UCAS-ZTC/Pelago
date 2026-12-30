@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   reorderWithinDisplayedOrder,
+  reorderWithinVisibleDisplayedOrder,
   storedIndexForDisplayedDrop
 } from './tab-drop-displayed-order'
 
@@ -54,5 +55,38 @@ describe('storedIndexForDisplayedDrop', () => {
     const plain = ['home', 'a', 'b']
     expect(storedIndexForDisplayedDrop(plain, plain, 'a', 'right')).toBe(2)
     expect(storedIndexForDisplayedDrop(plain, plain, 'missing', 'left')).toBe(3)
+  })
+
+  it('places cross-group drops against visible neighbors when folded tabs sit in storage', () => {
+    const storedWithFolded = ['home', 'fin-1', 'a', 'fin-2', 'b', 'fin-3']
+    const visibleOnly = ['home', 'a', 'b']
+    // Right of 'a' visibly lands ahead of 'b' (index 4), leaving fin-1/fin-2 intact.
+    expect(storedIndexForDisplayedDrop(storedWithFolded, visibleOnly, 'a', 'right')).toBe(4)
+    // Right of last visible tab 'b' lands at end (index 6).
+    expect(storedIndexForDisplayedDrop(storedWithFolded, visibleOnly, 'b', 'right')).toBe(6)
+  })
+})
+
+describe('reorderWithinVisibleDisplayedOrder', () => {
+  const fullOrder = ['home', 'fin-1', 'a', 'fin-2', 'b', 'fin-3']
+  const folded = new Set(['fin-1', 'fin-2', 'fin-3'])
+
+  it('reorders visible tabs without losing any folded tab or changing folded tabs relative order', () => {
+    const moveBLeftOfA = reorderWithinVisibleDisplayedOrder(fullOrder, 'b', 'a', 'left', folded)
+    expect(moveBLeftOfA).not.toBeNull()
+    expect(moveBLeftOfA!.filter((id) => !folded.has(id))).toEqual(['home', 'b', 'a'])
+    expect(moveBLeftOfA!.filter((id) => folded.has(id))).toEqual(['fin-1', 'fin-2', 'fin-3'])
+    expect([...moveBLeftOfA!].sort()).toEqual([...fullOrder].sort())
+
+    const moveARightOfB = reorderWithinVisibleDisplayedOrder(fullOrder, 'a', 'b', 'right', folded)
+    expect(moveARightOfB).not.toBeNull()
+    expect(moveARightOfB!.filter((id) => !folded.has(id))).toEqual(['home', 'b', 'a'])
+    expect(moveARightOfB!.filter((id) => folded.has(id))).toEqual(['fin-1', 'fin-2', 'fin-3'])
+    expect([...moveARightOfB!].sort()).toEqual([...fullOrder].sort())
+  })
+
+  it('treats a visibly adjacent drop separated only by folded tabs as a no-op', () => {
+    expect(reorderWithinVisibleDisplayedOrder(fullOrder, 'a', 'b', 'left', folded)).toBeNull()
+    expect(reorderWithinVisibleDisplayedOrder(fullOrder, 'b', 'a', 'right', folded)).toBeNull()
   })
 })

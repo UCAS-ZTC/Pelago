@@ -306,7 +306,7 @@ export async function appendZtcTeamRoster(
   const [roster, vaultSection] = await Promise.all([
     buildZtcTeamRosterSection(bot.id, allBots, undefined, undefined, departments, locale, sessionAgent).catch(() => null),
     includeVaultMetadata
-      ? buildPelagoVaultMetadataSection(bot.id, deptLineage).catch(() => null)
+      ? buildPelagoVaultMetadataSection(bot.id, deptLineage, sessionAgent ?? bot.agent).catch(() => null)
       : Promise.resolve(null)
   ])
   const extras = [roster, vaultSection].filter((part): part is string => Boolean(part))

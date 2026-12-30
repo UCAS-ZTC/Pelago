@@ -84,8 +84,8 @@ it('a resumed agent is sent its files again, and the row names only a file that 
   await chat.resumed()
   expect(await chat.turn()).toEqual({ soulSent: true, named: ['memory'] })
 
-  // An Orca restart forgets what the chat had.
+  // A restart without a receipt does not know what the chat had, so it names no change.
   const restarted = bot('Be brief.', '- 2026-11-01 ships on Fridays')
   await restarted.resumed()
-  expect(await restarted.turn()).toEqual({ soulSent: true, named: ['soul', 'memory'] })
+  expect(await restarted.turn()).toEqual({ soulSent: true, named: [] })
 })

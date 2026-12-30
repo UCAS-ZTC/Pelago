@@ -34,13 +34,15 @@ export function buildDelegationWakeMessageId(
     'delegationId' | 'revisionCount' | 'settledAt' | 'updatedAt'
   >,
   kind: PelagoSuperiorWakeKind,
-  now: number
+  now: number,
+  targetKey?: string
 ): string {
   const changedAt = delegation.settledAt ?? delegation.updatedAt
   const admissible =
     changedAt <= now && now - changedAt < AGENT_SESSION_MAX_NEW_OPERATION_AGE_MS / 2
   const { delegationId, revisionCount } = delegation
-  return `${String(admissible ? changedAt : now).padStart(13, '0')}-${hex16(delegationId)}${hex16(`${delegationId}:r${revisionCount}:${kind}`)}`
+  const suffix = targetKey ? `:${targetKey}` : ''
+  return `${String(admissible ? changedAt : now).padStart(13, '0')}-${hex16(delegationId)}${hex16(`${delegationId}:r${revisionCount}:${kind}${suffix}`)}`
 }
 
 /** The request a manager is asked to answer, one id per manager. Built like a delegation wake, so
@@ -82,8 +84,12 @@ export function isQueuedWakeForDelegation(row: QueuedMessageRow, delegationId: s
   }
   return (
     text.includes(`[Pelago Delegation `) ||
-    text.includes(`[Pelago Auto-Captured Report \u00b7 ${delegationId}`) ||
+    text.includes(`[Pelago Corrected Report \u00b7 `) ||
+    text.includes(`[Pelago Auto-Captured Report \u00b7 `) ||
     text.includes(`[Pelago Late Batch Recovery \u00b7 `) ||
+    text.includes(`[Pelago Review Reminder \u00b7 `) ||
+    text.includes(`[Pelago Review Escalation \u00b7 `) ||
+    text.includes(`[Pelago Batch Incomplete \u00b7 `) ||
     text.includes(`[Pelago Escalation (`)
   )
 }

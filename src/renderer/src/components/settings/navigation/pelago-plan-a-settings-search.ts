@@ -102,12 +102,12 @@ export function buildPelagoWorkspaceSearchEntries(t: Translate = translate): Set
     },
     {
       targetSectionId: PELAGO_WORKSPACE_SEARCH_TARGET_IDS.vault,
-      title: t('pelago.settings.search.vaultTitle', 'Credential Vault'),
+      title: t('pelago.settings.search.vaultTitle', 'Tools and keys'),
       description: t(
         'pelago.settings.search.vaultDesc',
-        'Store encrypted non-payment API tokens and service credentials in your OS keyring.'
+        'Servers, web services, passwords and keys that employees may use, stored encrypted on this computer.'
       ),
-      keywords: ['vault', 'credential', 'credentials', '凭据', '凭据档案', '凭据库', '钥匙串']
+      keywords: ['tool', 'server', 'vps', 'ssh', 'password', 'key', '工具', '服务器', '密码', '密钥', '伺服器', '密碼', '金鑰', 'vault', 'credential', 'credentials', '凭据', '凭据档案', '凭据库', '钥匙串']
     },
     {
       targetSectionId: PELAGO_WORKSPACE_SEARCH_TARGET_IDS.pipelines,

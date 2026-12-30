@@ -16,6 +16,13 @@ import { RuntimeClientError } from '../runtime/connection/types'
 import { callBots } from './bot'
 import { pelagoCliBotCaller } from './pelago-governance'
 import { buildInlineEventRuleSpec } from './pelago-inline-event-rule'
+import {
+  formatEmittedEvent,
+  formatEventRuleList,
+  formatSavedEventRule,
+  readCooldownFlag,
+  type SavedEventRuleAnswer
+} from './ztc-event-rule-text'
 import { formatLocalTime } from '../output/local-time'
 
 const READONLY_RULE_EXPORT_KEYS = new Set([
@@ -25,8 +32,14 @@ const READONLY_RULE_EXPORT_KEYS = new Set([
   'circuitBroken'
 ])
 
-async function readTextOrStdin(filePath: string, label: string): Promise<string> {
-  return filePath === '-' ? readStdin(label) : readUtf8FlagFile(filePath, label)
+async function readTextOrStdin(
+  filePath: string,
+  label: string,
+  otherFlags = '--file <path>'
+): Promise<string> {
+  return filePath === '-'
+    ? readStdin(label, `Pipe the JSON into this command, or use ${otherFlags}.`)
+    : readUtf8FlagFile(filePath, label)
 }
 
 function parseJsonObj(raw: string, label: string): Record<string, unknown> {
@@ -81,7 +94,7 @@ export const ZTC_EVENT_HANDLERS: Record<string, CommandHandler> = {
   'bot return': async ({ flags, client, json }) => {
     const file = getOptionalStringFlag(flags, 'file')
     const raw = file
-      ? await readTextOrStdin(file, 'return JSON')
+      ? await readTextOrStdin(file, 'return JSON', '--file <path> or --data <json>')
       : (getOptionalStringFlag(flags, 'json-payload') ?? getOptionalStringFlag(flags, 'data'))
     if (!raw) {
       throw new RuntimeClientError('invalid_argument', 'Missing --data <json> or --file <path|->')
@@ -107,7 +120,7 @@ export const ZTC_EVENT_HANDLERS: Record<string, CommandHandler> = {
     }
     const file = getOptionalStringFlag(flags, 'file')
     const payloadRaw = file
-      ? await readTextOrStdin(file, '--file')
+      ? await readTextOrStdin(file, '--file', '--file <path> or --payload <json>')
       : getOptionalStringFlag(flags, 'payload')
     const resultRaw = getOptionalStringFlag(flags, 'result')
     const subject = getOptionalStringFlag(flags, 'subject')
@@ -127,26 +140,12 @@ export const ZTC_EVENT_HANDLERS: Record<string, CommandHandler> = {
         ...(correlationId ? { correlationId } : {})
       }
     )
-    printResult(
-      res,
-      json,
-      ({ event, dispatches }) =>
-        `Emitted ${event.type} (${event.eventId}, correlation ${event.correlationId}) -> ${dispatches.length} dispatch(es).`
-    )
+    printResult(res, json, formatEmittedEvent)
   },
 
   'event rules list': async ({ client, json }) => {
     const res = await callBots<{ rules: ZtcEventRule[] }>(client, 'events.rules.list', {})
-    printResult(res, json, ({ rules }) =>
-      rules.length === 0
-        ? 'No event rules configured.'
-        : rules
-            .map(
-              (r) =>
-                `${r.enabled ? '[ON] ' : '[OFF]'}${r.circuitBroken ? ' [TRIPPED]' : ''} ${r.id} — ${r.name} (${r.eventTypes.join(', ')}) [${r.routes.length} routes]`
-            )
-            .join('\n')
-    )
+    printResult(res, json, formatEventRuleList)
   },
 
   'event rules upsert': async ({ flags, client, json }) => {
@@ -155,20 +154,14 @@ export const ZTC_EVENT_HANDLERS: Record<string, CommandHandler> = {
     const spec = file
       ? stripReadonlyRuleFields(parseJsonObj(await readTextOrStdin(file, '--file'), '--file'))
       : buildInlineEventRuleSpec(flags)
-    const res = await callBots<{
-      rule: ZtcEventRule | null
-      pendingApproval?: boolean
-      proposal?: { proposalId: string }
-    }>(client, 'events.rules.upsert', {
+    const cooldownMs = readCooldownFlag(flags)
+    const res = await callBots<SavedEventRuleAnswer>(client, 'events.rules.upsert', {
       ...spec,
+      ...(cooldownMs !== undefined ? { cooldownMs } : {}),
       ...pelagoCliBotCaller(),
       ...(reason ? { reason } : {})
     })
-    printResult(res, json, ({ rule, pendingApproval, proposal }) =>
-      pendingApproval
-        ? `Queued event rule change for owner approval (${proposal?.proposalId ?? 'pending'}).`
-        : `Saved event rule "${rule?.name ?? 'rule'}" (${rule?.id ?? ''}).`
-    )
+    printResult(res, json, formatSavedEventRule)
   },
 
   'event rules toggle': async ({ flags, client, json }) => {

@@ -21,7 +21,10 @@ import {
   type BotChatSearchAsk
 } from '../../../../shared/bots/use-bot-chat-search'
 import type { BotChatSearchResult } from '../../../../shared/bots/bot-chat-search'
+import { partitionFinishedTaskChats } from '../../../../shared/bots/bot-finished-task-chats'
 import { BotChatTreeGroup } from './BotChatTreeGroup'
+import { FinishedTaskChatsSection } from './FinishedTaskChatsToggle'
+import { useFinishedTaskFoldContext } from './use-finished-task-chats'
 import {
   BotUsageLimitStopsContext,
   indexUsageLimitStops,
@@ -98,6 +101,12 @@ function BotChatsTab({ bot }: { bot: Bot }): React.JSX.Element {
   const stopIndex = useMemo(() => indexUsageLimitStops(stops), [stops])
   const [steps, setSteps] = useState(0)
   const [query, setQuery] = useState('')
+  const [showFinishedTasks, setShowFinishedTasks] = useState(false)
+  const foldCtx = useFinishedTaskFoldContext(bot, chats)
+  const { active: activeChats, finishedTasks } = useMemo(
+    () => partitionFinishedTaskChats(chats, (chat) => chat, foldCtx),
+    [chats, foldCtx]
+  )
   // The panel's own folds, apart from the sidebar's: every chat starts folded here.
   const [unfolded, setUnfolded] = useState<ReadonlySet<string>>(() => new Set())
   const fold = (chatId: string, open: boolean): void =>
@@ -122,13 +131,17 @@ function BotChatsTab({ bot }: { bot: Bot }): React.JSX.Element {
       }),
     [hostId, botId]
   )
+  // Search always spans all chats, including folded finished-task chats.
   const search = useBotChatSearch(ask, chats, query)
-  const { found, older, onlyHome, noMatch, searchFailed, moreMatches } = botChatListView(chats, {
-    steps,
-    query,
-    search
-  })
   const searching = query.trim() !== ''
+  const { found, older, onlyHome, noMatch, searchFailed, moreMatches } = botChatListView(
+    searching ? chats : activeChats,
+    {
+      steps,
+      query,
+      search
+    }
+  )
   // A search lists the chats it found by their own words, then the workers it found by title.
   const chatHits = found.filter((hit) => hit.matches === null)
   const workerHits = found.flatMap(({ chat, matches }) =>
@@ -226,7 +239,7 @@ function BotChatsTab({ bot }: { bot: Bot }): React.JSX.Element {
           {moreMatches > 0 ? (
             <p className={NOTE}>{botChatMoreMatchesNote(t, moreMatches)}</p>
           ) : null}
-          {onlyHome ? (
+          {onlyHome && finishedTasks.length === 0 ? (
             <p className={NOTE}>
               {t(
                 'bots.chats.empty',
@@ -252,6 +265,24 @@ function BotChatsTab({ bot }: { bot: Bot }): React.JSX.Element {
             onFewer={steps > 0 ? () => setSteps(0) : null}
             className="px-2 py-1 text-xs"
           />
+          {!searching ? (
+            <FinishedTaskChatsSection
+              count={finishedTasks.length}
+              open={showFinishedTasks}
+              onToggle={() => setShowFinishedTasks((open) => !open)}
+            >
+              {finishedTasks.map((chat) => (
+                <BotChatTreeGroup
+                  key={chat.chatId}
+                  bot={bot}
+                  chat={chat}
+                  unfolded={unfolded.has(chat.chatId)}
+                  onFold={(open) => fold(chat.chatId, open)}
+                  loadMore={tree.loadMore}
+                />
+              ))}
+            </FinishedTaskChatsSection>
+          ) : null}
         </fieldset>
       </div>
     </BotUsageLimitStopsContext.Provider>

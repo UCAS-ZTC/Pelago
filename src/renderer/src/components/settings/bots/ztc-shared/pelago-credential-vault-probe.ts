@@ -70,21 +70,53 @@ export function inferInitialProbeConfig(editing: PelagoCredentialVaultSummary | 
   return { probeUrl: '', probeMethod: 'GET' }
 }
 
+/** A GraphQL address is asked with a small query; every other one is only read. */
+export function probeForUrl(
+  before: VaultProbeConfig,
+  probeUrl: string,
+  allowReadOnlyGraphql: boolean
+): VaultProbeConfig {
+  return allowReadOnlyGraphql && /(?:^|\/)(?:graphql|gql)(?:\/v\d+)?\/?(?:[?#]|$)/i.test(probeUrl.trim())
+    ? {
+        ...before,
+        probeUrl,
+        probeMethod: 'POST',
+        probeHeaders: { 'content-type': 'application/json', ...before.probeHeaders },
+        probeBody: before.probeBody?.trim() || '{"query":"{ __typename }"}'
+      }
+    : { probeUrl, probeMethod: 'GET' }
+}
+
 /** Returns the first localized validation error blocking PelagoCredentialVaultForm submit, or null when valid. */
 export function resolveVaultFormValidationError(input: {
   label: string
-  serviceName: string
   loginIdentifier: string
   missingAclTarget: boolean
   paymentBlocked: boolean
   urlInvalid: boolean
+  /** The service address is no full address on an allowed website. */
+  addressInvalid: boolean
+  howToUseHoldsKey: boolean
   proxyState: VaultProxyFormState
   proxyCheck: ReturnType<typeof validateAndBuildVaultProxyPayload>
   t: Translate
 }): string | null {
   const { t, proxyCheck, proxyState } = input
-  if (!input.label.trim() || !input.serviceName.trim() || !input.loginIdentifier.trim()) {
-    return t('pelago.vault.requiredFields', 'Fill in Entry Name, Service, and Account ID.')
+  if (!input.label.trim()) {
+    return t('pelago.vault.nameRequired', 'Give it a name.')
+  }
+  if (
+    proxyState.proxyEnabled &&
+    (proxyState.authScheme === 'basic' || isOAuth2VaultAuthScheme(proxyState.authScheme)) &&
+    !input.loginIdentifier.trim()
+  ) {
+    return t('pelago.vault.accountRequired', 'This way of sending the key also needs the account or App ID, under More settings.')
+  }
+  if (input.addressInvalid) {
+    return t('pelago.vault.addressRequired', 'Check the address of the service: a full https:// address on an allowed website.')
+  }
+  if (input.howToUseHoldsKey) {
+    return t('pelago.vault.howToUse.holdsKey', 'The key stands in the text for employees. Take it out; Pelago adds it by itself.')
   }
   if (input.missingAclTarget) {
     return t('pelago.vault.selectAclTarget', 'Select at least one department or employee, or switch back to Private.')

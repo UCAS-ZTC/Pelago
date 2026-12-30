@@ -1,13 +1,15 @@
 // Execution-layer governance approval gate & TOCTOU verifier for Pelago Direct.
 import type { PelagoGovernancePolicy } from '../../shared/ztc-bots/pelago-org-schema'
 import { runA2aDelegatePrecheck } from './pelago-direct-a2a-governance'
-import { extractBrowserActionProposalFields } from './pelago-direct-browser-governance'
-import type { ControlledBrowserPinnedTargetExpectation } from './pelago-direct-browser-port'
 import type { PelagoDirectA2aPrecheckSuccess } from './pelago-direct-collab-a2a-ops'
+import {
+  evaluateExternalAccessGovernanceGate,
+  type ExecutionGateResult
+} from './pelago-direct-external-access-gate'
 import { isDirectFileChangeTool } from './pelago-direct-file-write-tools'
 import { classifyExecutionGovernanceGate } from './pelago-direct-governance-policy'
 import { resolveSandboxedDirPath } from './pelago-direct-path-sandbox'
-import { isRestorablePlainDelete, matterScopeForRequest } from './pelago-direct-matter-scope'
+import { isRestorablePlainDelete } from './pelago-direct-matter-scope'
 import { PAUSED_EMPLOYEE_TOOL_REASON } from './pelago-direct-paused-employee'
 import { readFailureReason } from './pelago-direct-read-precheck'
 import type { PendingDirectToolCall } from './pelago-direct-stream-iteration'
@@ -15,52 +17,41 @@ import {
   hasDirectSessionFileWrites,
   type DirectToolDispatchContext
 } from './pelago-direct-tool-dispatch'
+import { resolveOwnAgentReadCheck } from './pelago-direct-tool-dispatch-helpers'
 import {
-  buildPreApprovalFileDiffPreview,
   isCompanyBotContext,
   readDirectArgStr,
   resolveFileTargetForAudit
 } from './pelago-direct-tool-exec-audit'
+import { serverGate } from './pelago-direct-server-governance'
+import { withApprovalBasis } from './pelago-direct-standing-approval'
 import {
-  buildExecutionApprovalRequest,
-  refusalWords,
-  requestExecutionApprovalWithNotices
-} from './pelago-direct-tool-exec-proposal'
+  resolveAutonomousPassGate,
+  resolveOrRequestExecutionApproval
+} from './pelago-direct-standing-call-scope'
+import { refusalWords } from './pelago-direct-tool-exec-proposal'
 import { verifyPostApprovalExecutionToctou } from './pelago-direct-tool-exec-toctou'
-import { extractWebAccessProposalFields } from './pelago-direct-web-governance'
 import {
   precheckAndAuditVaultProxy,
-  type PinnedVaultApprovalState,
   type VaultProxyPrecheckSuccess
 } from './pelago-direct-vault-precheck'
 import { isPelagoDirectVaultProxyToolName } from './pelago-direct-vault-tool-defs'
 import { isTestOfOwnWorkflow } from './pelago-direct-workflow-tests'
 
+export type { ExecutionGateResult }
 export {
   capturePreExecutionAuditState,
   recordPostExecutionAudit,
   type PreExecutionAuditState
 } from './pelago-direct-tool-exec-audit'
 
-export type ExecutionGateResult =
-  | { kind: 'pass'; governancePolicy: PelagoGovernancePolicy }
-  | {
-      kind: 'approved'
-      approvedProposalId?: string
-      governancePolicy: PelagoGovernancePolicy
-      pinnedVaultApproval?: PinnedVaultApprovalState | null
-      pinnedBrowserTarget?: ControlledBrowserPinnedTargetExpectation | null
-      pinnedA2aAnchor?: string | null
-    }
-  | { kind: 'deny'; reason: string }
-  | { kind: 'interrupted'; message: string }
-
 /** Evaluates Company Mode A/B/C execution governance and pauses for Founder Inbox / IM approval when required. */
 export async function evaluateExecutionGovernanceGate(
   call: PendingDirectToolCall,
   parsedArgs: Record<string, unknown>,
   ctx: DirectToolDispatchContext,
-  isAuthorizedSharedDeliverableMutation: boolean
+  isAuthorizedSharedDeliverableMutation: boolean,
+  options?: { directPolicyDecision?: 'allow' | 'ask' }
 ): Promise<ExecutionGateResult> {
   const isCompanyBot = isCompanyBotContext(ctx)
   if (!isCompanyBot) {
@@ -86,6 +77,12 @@ export async function evaluateExecutionGovernanceGate(
     .catch(() => 'approval')
   const mcpMeta = ctx.mcpToolMeta?.get(call.name)
   const bridge = ctx.pelagoDirectCollab.executionGovernance
+  const externalGate = await evaluateExternalAccessGovernanceGate({
+    call, parsedArgs, ctx, bridge, governancePolicy, actorBotId
+  })
+  if (externalGate) {
+    return isActorPaused() ? { kind: 'deny', reason: PAUSED_EMPLOYEE_TOOL_REASON } : externalGate
+  }
   let isIsolatedGitWorktree = false
   let preGitCheck: Awaited<ReturnType<NonNullable<typeof bridge>['capturePreGitCommit']>> = null
   const shellCwd =
@@ -99,14 +96,19 @@ export async function evaluateExecutionGovernanceGate(
       isIsolatedGitWorktree = preGitCheck !== null
     }
   }
-  const decision = classifyExecutionGovernanceGate({
+  const { server, onServer } = await serverGate(call.name, parsedArgs, ctx, governancePolicy)
+  const decision = onServer ?? classifyExecutionGovernanceGate({
     toolName: call.name,
     args: parsedArgs,
     sessionId: ctx.sessionId,
     launchDirectory: ctx.launchDirectory,
     readonlyAllowedDirs: ctx.readonlyAllowedDirs,
+    readonlyAllowedFiles: ctx.readonlyAllowedFiles,
     subordinateHomes: ctx.subordinateHomes,
     writableAllowedDirs: ctx.writableAllowedDirs,
+    externalWriteScope: ctx.externalWriteScope,
+    sessionTempDirs: ctx.sessionTempDirs,
+    canReadOwnAgentSession: resolveOwnAgentReadCheck(ctx),
     governancePolicy,
     permissionMode: ctx.permissionMode,
     isCompanyBot,
@@ -119,13 +121,25 @@ export async function evaluateExecutionGovernanceGate(
     mcpMeta,
     webAccessPolicy: ctx.webAccessPolicy,
     vaultSecrets: ctx.secrets,
-    readOnlyMode: ctx.readOnlyMode
+    readOnlyMode: ctx.readOnlyMode,
+    onOtherEngine: ctx.onOtherEngine
   })
 
   if (decision.mode === 'pass') {
     return isActorPaused()
       ? { kind: 'deny', reason: PAUSED_EMPLOYEE_TOOL_REASON }
-      : { kind: 'pass', governancePolicy }
+      : resolveAutonomousPassGate({
+          call,
+          parsedArgs,
+          ctx,
+          actorBotId,
+          bridge,
+          mcpMeta,
+          shellCwd,
+          isAuthorizedSharedDeliverableMutation,
+          governancePolicy,
+          directPolicyDecision: options?.directPolicyDecision
+        })
   }
   if (decision.mode === 'deny') {
     return { kind: 'deny', reason: decision.reason }
@@ -223,38 +237,12 @@ export async function evaluateExecutionGovernanceGate(
       ? { kind: 'deny', reason: PAUSED_EMPLOYEE_TOOL_REASON }
       : { kind: 'approved', governancePolicy }
   }
-  const matterScope = matterScopeForRequest({
-    toolName: call.name,
-    action: decision.action,
-    command: readDirectArgStr(parsedArgs, 'command'),
-    cwd: shellCwd,
-    domain: extractWebAccessProposalFields(call.name, parsedArgs).domain,
-    mcpMeta,
-    filePath,
-    fileIrreversible: preApprovalSnap === null || preApprovalSnap.irreversible === true,
-    scope: ctx
-  })
-  const matterProposalId =
-    matterScope && bridge.approvedMatterProposalId
-      ? await bridge
-          .approvedMatterProposalId({ sessionId: ctx.sessionId, matterScope, governancePolicy })
-          .catch(() => null)
-      : null
-  const diffPreview = resolvedFile
-    ? await buildPreApprovalFileDiffPreview(
-        call.name,
-        parsedArgs,
-        resolvedFile.absPath,
-        resolvedFile.displayPath
-      )
-    : undefined
-
-  const browserFields = extractBrowserActionProposalFields(call.name, parsedArgs, ctx.sessionId)
-  const { waitNotice, request } = buildExecutionApprovalRequest({
+  const { standing, approval, browserFields } = await resolveOrRequestExecutionApproval({
     call,
     parsedArgs,
     ctx,
     actorBotId,
+    bridge,
     decision,
     governancePolicy,
     mcpMeta,
@@ -262,21 +250,11 @@ export async function evaluateExecutionGovernanceGate(
     preApprovalSnap,
     preGitCheck,
     precheckedVault,
+    server,
     precheckedA2a,
-    browserFields,
-    diffPreview,
-    matterScope
+    filePath,
+    shellCwd
   })
-  const approval = matterProposalId
-    ? { approved: true, proposalId: matterProposalId }
-    : await requestExecutionApprovalWithNotices({
-        bridge,
-        ctx,
-        decision,
-        waitNotice,
-        request,
-        precheckedA2a
-      })
 
   if (approval.interrupted || ctx.signal.aborted) {
     return {
@@ -285,7 +263,11 @@ export async function evaluateExecutionGovernanceGate(
     }
   }
   if (!approval.approved) {
-    return { kind: 'deny', reason: refusalWords(approval) }
+    return {
+      kind: 'deny',
+      reason: refusalWords(approval),
+      ...(approval.note?.trim() ? { reasonFromPerson: true } : {})
+    }
   }
 
   const toctou = await verifyPostApprovalExecutionToctou({
@@ -299,6 +281,7 @@ export async function evaluateExecutionGovernanceGate(
     isAuthorizedSharedDeliverableMutation,
     browserFields,
     precheckedVault,
+    server,
     precheckedA2a,
     resolvedFile,
     preApprovalSnap,
@@ -312,8 +295,10 @@ export async function evaluateExecutionGovernanceGate(
   return {
     kind: 'approved',
     approvedProposalId: approval.proposalId,
+    ...(standing?.workflowApproval ? { workflowApproval: standing.workflowApproval } : {}),
+    ...(standing?.standingPermission ? { standingPermission: standing.standingPermission } : {}),
     governancePolicy,
-    ...(toctou.pinnedVaultApproval ? { pinnedVaultApproval: toctou.pinnedVaultApproval } : {}),
+    ...(toctou.pinnedVaultApproval ? { pinnedVaultApproval: withApprovalBasis(toctou.pinnedVaultApproval, standing, approval.proposalId) } : {}),
     ...(browserFields.pinnedTarget ? { pinnedBrowserTarget: browserFields.pinnedTarget } : {}),
     ...(toctou.pinnedA2aAnchor ? { pinnedA2aAnchor: toctou.pinnedA2aAnchor } : {})
   }

@@ -1,6 +1,7 @@
 // Decoupled Tier 3 semantic handoff checkpoint hook for `structured-agent-session-provider-handoff.ts`.
 import { createHash } from 'node:crypto'
 import type { AgentSessionRecord } from '../../../../shared/agent-session/lifecycle/agent-session-record'
+import { formatAgentTypeLabel } from '../../../../shared/agent-status/presentation/agent-type-label'
 import {
   buildHandoffPreviewText,
   composeEnrichedHandoffResult,
@@ -28,11 +29,19 @@ export function registerPelagoHandoffCheckpointResolver(
   checkpointResolver = resolver
 }
 
-export function composeAndUpgradeHandoffResult(
+/** Earlier turns say what the chat ran on then; without this a model repeats them as its own answer. */
+function runsOnNote(record: AgentSessionRecord): string {
+  const model = record.modelFabric?.modelId ?? record.options?.model
+  const program =
+    record.provider === 'pelago-direct' ? 'Pelago Direct' : formatAgentTypeLabel(record.provider)
+  return `[Pelago: from here on you run on ${program}${model ? `, model ${model}` : ''}. What earlier turns say about your program or model is out of date.]`
+}
+
+export async function composeAndUpgradeHandoffResult(
   input: Parameters<typeof composeEnrichedHandoffResult>[0],
   record: AgentSessionRecord | undefined
 ): Promise<EnrichedHandoffResult | null> {
-  return upgradeHandoffWithCheckpoint(
+  const result = await upgradeHandoffWithCheckpoint(
     composeEnrichedHandoffResult(input),
     record,
     input.items,
@@ -41,6 +50,11 @@ export function composeAndUpgradeHandoffResult(
     input.defaultPreamble,
     input.defaultCloser
   )
+  if (!result || !record) {
+    return result
+  }
+  const text = `${runsOnNote(record)}\n\n${result.text}`
+  return { ...result, text, chars: text.length }
 }
 
 export async function upgradeHandoffWithCheckpoint(

@@ -11,6 +11,7 @@ import {
 import { BOT_TEXT_LEFT_OUT, redactBotText } from '../../shared/bots/bot-text-scan'
 import { botImportReadRefusal } from './bot-import-read-refusal'
 import type { CommandHandler } from '../dispatch/dispatch'
+import { readStdin } from '../arguments/flag-or-stdin-payload'
 import { getRequiredStringFlag } from '../arguments/flags'
 import { printResult } from '../output/command-result-output'
 import { RuntimeClientError } from '../runtime/connection/types'
@@ -59,14 +60,6 @@ export function formatBotImportSources(sources: readonly BotImportSource[]): str
 
 const READ_MAX_BYTES = 512 * 1024
 
-async function readStdin(): Promise<string> {
-  const chunks: Buffer[] = []
-  for await (const chunk of process.stdin) {
-    chunks.push(Buffer.from(chunk))
-  }
-  return Buffer.concat(chunks).toString('utf8')
-}
-
 /** Why a path may not be read, checking where a link leads as well as its own name. */
 async function readRefusal(path: string): Promise<string | null> {
   const real = await realpath(path).catch(() => path)
@@ -92,7 +85,7 @@ async function listFolder(path: string): Promise<string> {
 async function readForImport(path: string): Promise<string> {
   const text =
     path === '-'
-      ? await readStdin()
+      ? await readStdin('text', 'Pipe the text into this command, or name a file or folder to read.')
       : await (async () => {
           const refusal = await readRefusal(resolve(path))
           if (refusal) {

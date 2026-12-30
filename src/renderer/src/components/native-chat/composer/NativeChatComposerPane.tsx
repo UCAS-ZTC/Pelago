@@ -1,6 +1,4 @@
 import { useNativeChatComposerEditSession } from '../queue/editing/use-native-chat-composer-edit-session'
-import { useNativeChatComposerNotice } from './controls/use-native-chat-composer-notice'
-import { useNativeChatMobileHoldNotice } from '../host-access/use-native-chat-mobile-hold-notice'
 import { forwardRef, useCallback, useRef } from 'react'
 import { useNativeChatComposerCaret } from './editor/use-native-chat-composer-caret'
 import { useNativeChatComposerInterrupt } from './submit/use-native-chat-composer-interrupt'
@@ -33,6 +31,7 @@ import { useImeEnterGestureOwnership } from '@/lib/text-input/ime/ime-compositio
 import { useNativeChatComposerAppMenuSelection } from './focus/use-native-chat-composer-app-menu-selection'
 import { useNativeChatComposerSubmit } from './submit/use-native-chat-composer-submit'
 import { useNativeChatComposerCommandPicker } from './pickers/use-native-chat-composer-command-picker'
+import { useNativeChatComposerProtection } from '../secrets/use-native-chat-composer-protection'
 import type * as C from './native-chat-composer-types'
 
 type ComposerHandle = C.NativeChatComposerHandle
@@ -43,6 +42,7 @@ export const NativeChatComposerPane = forwardRef<ComposerHandle, C.NativeChatCom
     {
       terminalTabId,
       room,
+      roomIsHere,
       editSession,
       paneKey,
       draftScopeKey = paneKey,
@@ -85,24 +85,15 @@ export const NativeChatComposerPane = forwardRef<ComposerHandle, C.NativeChatCom
       draft.length
     )
     useNativeChatLaunchDraftAdoption({
-      terminalTabId,
-      agent,
-      launchSeed,
-      draft,
-      setDraft,
-      setCaret
+      terminalTabId, agent, launchSeed, draft, setDraft, setCaret
     })
-    const { notices, setNotice } = useNativeChatComposerNotice(
-      chatNotices,
-      useNativeChatMobileHoldNotice(structuredTransport ? null : targetPtyId, canSend),
-      draftScopeKey
-    )
     const { textareaRef } = useNativeChatComposerAppMenuSelection(imeEnterGesture.isComposing)
+    const { notices, setNotice, secrets, placeholderHint } = useNativeChatComposerProtection({
+      terminalTabId, roomIsHere, structuredTransport, targetPtyId, canSend, draftScopeKey, draft,
+      textareaRef, chatNotices, unavailableHint
+    })
     const recall = useNativeChatComposerRecall({
-      draft,
-      source: recallSource,
-      inputRef: textareaRef,
-      scopeKey: draftScopeKey
+      draft, source: recallSource, inputRef: textareaRef, scopeKey: draftScopeKey
     })
     const { cancelPendingSends, trackPendingSend } = useNativeChatSendLifecycle(
       terminalTabId,
@@ -188,6 +179,7 @@ export const NativeChatComposerPane = forwardRef<ComposerHandle, C.NativeChatCom
       resolvePendingImageAttachment: attachments.pendingChips.resolve,
       revealPendingImageAttachment: attachments.revealPendingImageAttachment,
       dropPendingImageAttachment: attachments.dropPendingImageAttachment,
+      insertPasteThrough: secrets.insertPaste,
       pastedTextEditor: structuredTransport ? attachments.scopeEditor : null,
       setNotice
     })
@@ -292,28 +284,14 @@ export const NativeChatComposerPane = forwardRef<ComposerHandle, C.NativeChatCom
 
     const { send, chooseEditItem, fieldOverrides, dispatchPickerCommand } =
       useNativeChatComposerEditSession({
-        editSession,
-        root,
-        handle: localHandle,
-        ref,
-        draftScopeKey,
-        agent,
-        disabled,
-        sendHeld,
-        ...picker,
-        structuredTransport,
-        sendStructured,
+        root, handle: localHandle, ref, draftScopeKey, draft, secrets, editSession, agent, disabled, sendHeld,
+        ...picker, structuredTransport, sendStructured,
         ptyCommandRouting: { ...ptyCommandRouting, setActiveSuggestion },
-        setNotice,
-        sendMessage: submission.send
+        setNotice, sendMessage: submission.send
       })
 
     const interrupt = useNativeChatComposerInterrupt({
-      inert: inputOwnedByCard,
-      cancelPendingSends,
-      isWorking,
-      onStop,
-      resolveTarget
+      inert: inputOwnedByCard, cancelPendingSends, isWorking, onStop, resolveTarget
     })
 
     const loopClosure = useNativeChatComposerLoopClosure({
@@ -367,14 +345,8 @@ export const NativeChatComposerPane = forwardRef<ComposerHandle, C.NativeChatCom
     )
 
     const draftEvents = useNativeChatDraftEvents({
-      draftScopeKey,
-      draft,
-      setDraft,
-      setCaret,
-      setActiveSuggestion,
-      handleDraftOrCaretChange,
-      flushDraftAppends,
-      flushPendingAttachments: attachments.flushPendingAttachments
+      draftScopeKey, draft, setDraft, setCaret, setActiveSuggestion, handleDraftOrCaretChange,
+      flushDraftAppends, flushPendingAttachments: attachments.flushPendingAttachments
     })
 
     const workspaceFooter =
@@ -395,12 +367,12 @@ export const NativeChatComposerPane = forwardRef<ComposerHandle, C.NativeChatCom
             disabled={disabled}
             hasPty={hasPty}
             canSend={canSend}
-            placeholderHint={unavailableHint}
+            placeholderHint={placeholderHint}
             idleHint={afterStop ? undefined : mentions.hint}
             autocomplete={mentions.autocomplete}
             mentionFiles={mentions.listed}
             activeSuggestion={mentions.activeIndex ?? activeSuggestion}
-            notices={mentions.notices}
+            notices={secrets.notice ? [...mentions.notices, secrets.notice] : mentions.notices}
             imageAttachments={imageAttachments}
             numberImages={Boolean(structuredTransport)}
             attachmentEnvironmentId={structuredTransport?.runtimeEnvironmentId ?? undefined}

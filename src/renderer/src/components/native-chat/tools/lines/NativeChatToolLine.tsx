@@ -28,6 +28,7 @@ import {
 import { NativeChatExpandable } from '../../messages/disclosure/NativeChatExpandable'
 import { useNativeChatDisclosure } from '../../messages/disclosure/native-chat-disclosure-store'
 import { NativeChatToolOutput } from './NativeChatToolOutput'
+import { formatUndoFileChatRow } from './native-chat-undo-file-row'
 
 const TARGET_CLASS =
   'min-w-0 truncate text-chat-foreground transition-colors group-hover/tool-line:text-chat-foreground-strong'
@@ -109,6 +110,7 @@ export function NativeChatToolLine({
   // A call opens to its output; its arguments are the row's own words, bar a shortened command.
   const fullCommand = label?.commandDetail ?? null
   const commandAlone = label?.command === true && label.verb !== null && label.target.length > 0
+  const undoRow = isCall ? formatUndoFileChatRow(block, result, t) : null
 
   return (
     <div>
@@ -124,7 +126,7 @@ export function NativeChatToolLine({
         {isCall ? (
           <NativeChatToolIcon
             mcpIdentity={block.mcpIdentity}
-            rowWord={name}
+            rowWord={undoRow ? 'undo_file_change' : name}
             input={block.input}
             className={failed ? 'text-destructive/70' : 'text-chat-foreground-faint'}
           />
@@ -132,32 +134,40 @@ export function NativeChatToolLine({
           /* Translated result labels identify no tool category; reserve an empty slot for alignment. */
           <span aria-hidden className="size-4 shrink-0" />
         )}
-        {label?.verb && label.verb !== name ? <span className="sr-only">{name} </span> : null}
-        {commandAlone ? (
-          // The run's header already says these ran; the row is the command itself.
-          <span className="sr-only">{label?.verb} </span>
+        {undoRow ? (
+          <span className={TARGET_CLASS} title={undoRow.filePath ?? undoRow.text}>
+            {undoRow.text}
+          </span>
         ) : (
-          <span
-            className={cn(
-              'text-chat-foreground-faint transition-colors group-hover/tool-line:text-chat-foreground',
-              label?.verb ? 'shrink-0' : 'min-w-0 truncate'
+          <>
+            {label?.verb && label.verb !== name ? <span className="sr-only">{name} </span> : null}
+            {commandAlone ? (
+              // The run's header already says these ran; the row is the command itself.
+              <span className="sr-only">{label?.verb} </span>
+            ) : (
+              <span
+                className={cn(
+                  'text-chat-foreground-faint transition-colors group-hover/tool-line:text-chat-foreground',
+                  label?.verb ? 'shrink-0' : 'min-w-0 truncate'
+                )}
+              >
+                {label?.verb ??
+                  (isCall ? <NativeChatToolName name={name} mcpIdentity={block.mcpIdentity} /> : name)}
+              </span>
             )}
-          >
-            {label?.verb ??
-              (isCall ? <NativeChatToolName name={name} mcpIdentity={block.mcpIdentity} /> : name)}
-          </span>
+            {label?.filePath ? (
+              <NativeChatToolFileTarget
+                path={label.filePath}
+                label={label.target}
+                className={TARGET_CLASS}
+              />
+            ) : (label?.target ?? resultPreview) ? (
+              <span className={TARGET_CLASS} title={label?.title ?? resultPreview}>
+                {label?.target ?? resultPreview}
+              </span>
+            ) : null}
+          </>
         )}
-        {label?.filePath ? (
-          <NativeChatToolFileTarget
-            path={label.filePath}
-            label={label.target}
-            className={TARGET_CLASS}
-          />
-        ) : (label?.target ?? resultPreview) ? (
-          <span className={TARGET_CLASS} title={label?.title ?? resultPreview}>
-            {label?.target ?? resultPreview}
-          </span>
-        ) : null}
         <span className="ml-auto flex shrink-0 items-center gap-1.5 pl-2">
           {isCall ? <NativeChatCommandMetadata block={block} /> : null}
           {hasDetail ? (

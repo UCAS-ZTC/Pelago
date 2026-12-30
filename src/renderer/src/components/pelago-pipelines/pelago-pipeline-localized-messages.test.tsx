@@ -232,11 +232,10 @@ describe('V22-03: formatLocalizedPipelineRunError & Run Trajectory Error Banner'
       </TranslationScopeContext.Provider>
     )
 
+    expect(screen.getByText('JSON 条件校验未通过。')).toBeTruthy()
+    expect(screen.getByText(/0-Token JSON条件门/)).toBeTruthy()
     expect(
-      screen.getByText('门控「0-Token JSON条件门」未通过：JSON 条件校验未通过。')
-    ).toBeTruthy()
-    expect(
-      screen.queryByText('Gate "0-Token JSON条件门" failed: JSON condition evaluated to false.')
+      screen.queryByText(/JSON condition evaluated to false/)
     ).toBeNull()
   })
 })

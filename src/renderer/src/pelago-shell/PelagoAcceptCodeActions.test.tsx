@@ -273,14 +273,17 @@ describe('PelagoRunWorkspaceChangesCard git_worktree accept code actions', () =>
         )
       ).toBeTruthy()
     })
-    expect(document.querySelector('[data-pelago-accept-code-tech-details]')?.textContent).toContain(
-      'pipe-1234 → main'
+    // The branch names arrive after the sentence above, once the main project was looked at.
+    await waitFor(() =>
+      expect(
+        document.querySelector('[data-pelago-accept-code-tech-details]')?.textContent ?? ''
+      ).toContain('pipe-1234 → main')
     )
 
     const confirmBtn = document.querySelector(
       '[data-pelago-local-merge-confirm]'
     ) as HTMLButtonElement
-    expect(confirmBtn.disabled).toBe(false)
+    await waitFor(() => expect(confirmBtn.disabled).toBe(false))
     fireEvent.click(confirmBtn)
 
     await waitFor(() => {

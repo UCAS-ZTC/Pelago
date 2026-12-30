@@ -1,8 +1,10 @@
 // Pending Owner approval proposals (Mode C / high-risk Mode A) and Bot Governance Audit log with 1-click rollback.
+import { useEffect, useRef, useState } from 'react'
 import { ShieldQuestion } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { useTranslate } from '@/i18n/use-translate'
+import { cn } from '@/lib/class-names'
 import type { PelagoDelegationRecord } from '../../../../shared/ztc-bots/pelago-delegation-contract'
 import type {
   PelagoGovernanceAuditRecord,
@@ -11,7 +13,13 @@ import type {
 import { PelagoApprovalRequestRow } from './PelagoApprovalRequestRow'
 import { PelagoGovernanceAuditCard } from './PelagoGovernanceAuditCard'
 import type { PelagoOrgRpcTarget } from './pelago-org-client'
+import {
+  consumePelagoOrgItemFocus,
+  usePendingPelagoOrgItemFocus
+} from './pelago-org-rail-navigation'
 import { usePelagoProposalDecisions } from './use-pelago-proposal-decision'
+
+const HIGHLIGHT_MS = 4_000
 
 export { canRollbackAuditEntry } from './PelagoGovernanceAuditCard'
 
@@ -38,6 +46,41 @@ export function PelagoProposalsAndAuditCard({
 }): React.JSX.Element {
   const t = useTranslate()
   const decisions = usePelagoProposalDecisions(target, onChanged)
+  const [highlightedId, setHighlightedId] = useState<string | null>(null)
+  const [scrollRequest, setScrollRequest] = useState<{ id: string; nonce: number } | null>(null)
+  const rowRefs = useRef(new Map<string, HTMLDivElement | null>())
+  const itemFocus = usePendingPelagoOrgItemFocus()
+
+  useEffect(() => {
+    if (sections === 'audit' || itemFocus?.kind !== 'proposal') {
+      return
+    }
+    if (!proposals.some((entry) => entry.proposalId === itemFocus.id)) {
+      return
+    }
+    const targetId = itemFocus.id
+    setHighlightedId(targetId)
+    setScrollRequest({ id: targetId, nonce: itemFocus.nonce })
+    consumePelagoOrgItemFocus(itemFocus.nonce)
+  }, [itemFocus, proposals, sections])
+
+  useEffect(() => {
+    if (!scrollRequest) {
+      return
+    }
+    const raf = requestAnimationFrame(() => {
+      rowRefs.current.get(scrollRequest.id)?.scrollIntoView?.({ block: 'center', behavior: 'smooth' })
+    })
+    return () => cancelAnimationFrame(raf)
+  }, [scrollRequest])
+
+  useEffect(() => {
+    if (!highlightedId) {
+      return
+    }
+    const timer = setTimeout(() => setHighlightedId(null), HIGHLIGHT_MS)
+    return () => clearTimeout(timer)
+  }, [highlightedId])
 
   if (sections === 'audit') {
     return (
@@ -99,22 +142,41 @@ export function PelagoProposalsAndAuditCard({
               {t('ztc.org.proposals.empty', 'No pending governance proposals or execution requests.')}
             </p>
           ) : (
-            proposals.map((item) => (
-              <PelagoApprovalRequestRow
-                key={item.proposalId}
-                item={item}
-                taskTitle={
-                  item.delegationId
-                    ? (delegations?.find((d) => d.delegationId === item.delegationId)?.title ?? null)
-                    : null
-                }
-                canApproveMatter={target.kind === 'local'}
-                busyDecision={decisions.busyDecision(item.proposalId)}
-                note={decisions.note(item.proposalId)}
-                onNoteChange={(note) => decisions.setNote(item.proposalId, note)}
-                onDecide={(...answer) => void decisions.decide(item, ...answer)}
-              />
-            ))
+            proposals.map((item) => {
+              const highlighted = highlightedId === item.proposalId
+              return (
+                <div
+                  key={item.proposalId}
+                  ref={(el) => {
+                    if (el) {
+                      rowRefs.current.set(item.proposalId, el)
+                    } else {
+                      rowRefs.current.delete(item.proposalId)
+                    }
+                  }}
+                  data-pelago-proposal-id={item.proposalId}
+                  data-pelago-proposal-highlighted={highlighted ? 'true' : undefined}
+                  className={cn(
+                    'rounded-xl transition-shadow',
+                    highlighted && 'ring-2 ring-primary/50'
+                  )}
+                >
+                  <PelagoApprovalRequestRow
+                    item={item}
+                    taskTitle={
+                      item.delegationId
+                        ? (delegations?.find((d) => d.delegationId === item.delegationId)?.title ?? null)
+                        : null
+                    }
+                    canApproveMatter={target.kind === 'local'}
+                    busyDecision={decisions.busyDecision(item.proposalId)}
+                    note={decisions.note(item.proposalId)}
+                    onNoteChange={(note) => decisions.setNote(item.proposalId, note)}
+                    onDecide={(...answer) => void decisions.decide(item, ...answer)}
+                  />
+                </div>
+              )
+            })
           )}
         </div>
       </CardContent>

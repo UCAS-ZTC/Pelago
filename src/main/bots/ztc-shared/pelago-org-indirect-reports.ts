@@ -39,7 +39,7 @@ export function buildPelagoIndirectReportsSection(
   const rest = indirect.length - lines.length
   return [
     '',
-    '### Your Indirect Reports (direct them through the manager named here)',
+    '### Your Indirect Reports (direct for small single tasks; via manager for synthesis)',
     ...lines,
     ...(rest > 0 ? [`- ...and ${rest} more`] : [])
   ]

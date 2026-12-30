@@ -70,7 +70,13 @@ export async function dispatchExtendedImEmployeeTurn(args: {
     includeHeld: true,
     includePrompts: true,
     emit: (event) => {
-      if (event.type !== 'completion' || event.completion.sessionId !== sessionId) { return }
+      if (
+        event.type !== 'completion' ||
+        event.completion.sessionId !== sessionId ||
+        event.completion.automationResult
+      ) {
+        return
+      }
       if (event.completion.awaitingUser && event.completion.outcome === 'success') { return }
       void (async () => {
         const read = await readCompletedImTurnSnapshot(

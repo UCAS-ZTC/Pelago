@@ -95,6 +95,7 @@ export async function cancelPipelineRun(
     }
   }
   ctx.deps.notifyChanged()
+  await ctx.deps.onRunEnded?.(canceled)
   if (!canceled.dryRunSinks) {
     await ctx.deps.emitEvent({
       type: 'pipeline.run.canceled',

@@ -62,6 +62,21 @@ export function BotWebAccessRow({ bot }: { bot: Bot }): React.JSX.Element {
             'Zero-plugin controlled public web search & page extraction with SSRF/intranet blocking and evidence snapshots.'
           )}
         </p>
+        {bot.agent === 'codex' ? (
+          <p className="mt-1 text-xs text-muted-foreground">
+            {t(
+              'pelago.webAccess.botRowNoteCodex',
+              'With web access off, or with website rules set, Codex\'s own web search is off too in chats started from then on. Searching and reading through Pelago follow this at once.'
+            )}
+          </p>
+        ) : bot.agent === 'antigravity' ? (
+          <p className="mt-1 text-xs text-muted-foreground">
+            {t(
+              'pelago.webAccess.botRowNoteAntigravity',
+              'Holds for searching and reading through Pelago, and for web calls Antigravity asks about first. Antigravity\'s own web search sometimes runs without asking; Pelago cannot stop that.'
+            )}
+          </p>
+        ) : null}
       </div>
       <div
         className="max-w-full"

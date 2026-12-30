@@ -1,6 +1,6 @@
 // Pelago Shared Brain Local Encrypted Credential Vault tab (non-payment accounts, metadata-only bot ACL).
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { History, Plus, ShieldCheck } from 'lucide-react'
+import { History, ShieldCheck } from 'lucide-react'
 import { toast } from 'sonner'
 import { fetchPelagoOrgState } from '@/components/pelago-org/pelago-org-client'
 import { Badge } from '@/components/ui/badge'
@@ -24,13 +24,15 @@ import {
   type PelagoVaultListResponse
 } from './pelago-credential-vault-client'
 import { formatPelagoVaultError } from './pelago-credential-vault-errors'
+import { useCompanyToolRows } from '@/lib/company-tool/use-company-tool-rows'
+import { CompanyToolsSection } from './company-tool/CompanyToolsSection'
 import { PelagoCredentialVaultAlerts } from './PelagoCredentialVaultAlerts'
 import { PelagoCredentialVaultAuditCard } from './PelagoCredentialVaultAuditCard'
 import { PelagoCredentialVaultDialog } from './PelagoCredentialVaultDialog'
 import {
-  PelagoCredentialVaultEmptyState,
   PelagoCredentialVaultFilterBar,
-  PelagoCredentialVaultLoadingState
+  PelagoCredentialVaultLoadingState,
+  PelagoCredentialVaultNoMatch
 } from './PelagoCredentialVaultEmptyState'
 import { PelagoCredentialVaultEntryCard } from './PelagoCredentialVaultEntryCard'
 import type { ZtcSharedRuntimeTarget } from './ztc-shared-bot-client'
@@ -62,6 +64,7 @@ export function PelagoCredentialVaultTab({
   const [query, setQuery] = useState('')
   const [categoryFilter, setCategoryFilter] = useState<PelagoVaultCategory | 'all'>('all')
   const [dialogOpen, setDialogOpen] = useState(false)
+  const tools = useCompanyToolRows(!isRemoteHost && !offline)
   const [editingEntry, setEditingEntry] = useState<PelagoCredentialVaultSummary | null>(null)
   const loadSeqRef = useRef(0)
   const auditSeqRef = useRef(0)
@@ -203,12 +206,17 @@ export function PelagoCredentialVaultTab({
     vaultState?.available && vaultState.protection?.kind === 'os-keychain'
   )
 
-  const totalEntries = vaultState?.entries.length ?? 0
+  // What stands in the table of tools is no mere login; without the table everything is listed here.
+  const logins = useMemo(() => {
+    const toolIds = new Set(tools.rows?.map(({ id }) => id))
+    return (vaultState?.entries ?? []).filter(
+      (entry) => !toolIds.has(entry.id) && !(tools.rows && entry.toolServer)
+    )
+  }, [tools.rows, vaultState])
 
   const filteredEntries = useMemo(() => {
-    const entries = vaultState?.entries ?? []
     const q = query.trim().toLowerCase()
-    return entries.filter((entry) => {
+    return logins.filter((entry) => {
       if (categoryFilter !== 'all' && entry.category !== categoryFilter) {
         return false
       }
@@ -228,9 +236,9 @@ export function PelagoCredentialVaultTab({
         .toLowerCase()
         .includes(q)
     })
-  }, [vaultState, query, categoryFilter])
+  }, [logins, query, categoryFilter])
 
-  const openAddDialog = () => {
+  const openLongForm = () => {
     setEditingEntry(null)
     setDialogOpen(true)
   }
@@ -252,7 +260,7 @@ export function PelagoCredentialVaultTab({
           <div className="flex min-w-0 flex-wrap items-center gap-2">
             <ShieldCheck className="size-4 shrink-0 text-status-success" aria-hidden />
             <h3 className="text-sm font-semibold text-foreground">
-              {t('pelago.vault.title', 'Passwords & Keys Vault')}
+              {t('pelago.companyTool.page.title', 'Tools and keys')}
             </h3>
             {isStronglyEncrypted ? (
               <Badge variant="secondary">
@@ -271,22 +279,12 @@ export function PelagoCredentialVaultTab({
               <History className="size-3" aria-hidden />
               <span>{t('pelago.vault.auditBtn', 'Activity Log')}</span>
             </Button>
-            <Button
-              type="button"
-              size="xs"
-              variant="default"
-              disabled={offline || isRemoteHost || !isStronglyEncrypted}
-              onClick={openAddDialog}
-            >
-              <Plus className="size-3" aria-hidden />
-              <span>{t('pelago.vault.addBtn', 'Add Account')}</span>
-            </Button>
           </div>
         </div>
         <p className="max-w-[72ch] text-2xs leading-relaxed text-muted-foreground">
           {t(
-            'pelago.vault.securitySummary',
-            'Passwords and API keys are encrypted locally on this computer. They are never exported in backups and never shown in plaintext to AI models or tools. Authorized employees can call approved websites through this computer without seeing the secret, and revoking access takes effect immediately. Bank cards, payment PINs, and crypto seed phrases are blocked. Use ${vault:<alias>} in Connected Tools (MCP).'
+            'pelago.companyTool.page.desc',
+            'Servers, web services and accounts that employees may use for their work. Passwords and keys are stored encrypted on this computer; employees and AI models never see them. Bank cards, payment PINs and wallet phrases are not accepted.'
           )}
         </p>
       </div>
@@ -309,62 +307,72 @@ export function PelagoCredentialVaultTab({
         />
       ) : null}
 
-      {isStronglyEncrypted ? (
-        <>
-          {totalEntries > 0 ? (
-            <PelagoCredentialVaultFilterBar
-              query={query}
-              categoryFilter={categoryFilter}
-              onQueryChange={setQuery}
-              onCategoryChange={setCategoryFilter}
-            />
-          ) : null}
+      {isRemoteHost || offline ? null : (
+        <CompanyToolsSection
+          tools={tools}
+          entries={vaultState?.entries ?? []}
+          bots={bots}
+          canAdd={isStronglyEncrypted}
+          onEditEntry={(entry) => {
+            setEditingEntry(entry)
+            setDialogOpen(true)
+          }}
+          onNewEntry={openLongForm}
+          onChanged={() => load(true)}
+        />
+      )}
 
-          {loading && !vaultState ? (
-            <PelagoCredentialVaultLoadingState />
-          ) : filteredEntries.length === 0 ? (
-            <PelagoCredentialVaultEmptyState
-              filtered={Boolean(query || categoryFilter !== 'all')}
-              canAdd={!offline && !isRemoteHost}
-              onAdd={openAddDialog}
+      {loading && !vaultState ? <PelagoCredentialVaultLoadingState /> : null}
+
+      {isStronglyEncrypted && (tools.rows || tools.failed) && logins.length > 0 ? (
+        <section className="flex min-w-0 flex-col gap-2.5">
+          {tools.rows ? (
+            <div>
+              <h4 className="text-xs font-semibold text-foreground">
+                {t('pelago.companyTool.logins.title', 'Logins that are only stored')}
+              </h4>
+              <p className="text-2xs text-muted-foreground">
+                {t(
+                  'pelago.companyTool.logins.desc',
+                  'Employees cannot use these for anything; they are kept for you.'
+                )}
+              </p>
+            </div>
+          ) : null}
+          <PelagoCredentialVaultFilterBar
+            query={query}
+            categoryFilter={categoryFilter}
+            onQueryChange={setQuery}
+            onCategoryChange={setCategoryFilter}
+          />
+          {filteredEntries.length === 0 ? (
+            <PelagoCredentialVaultNoMatch
               onResetFilters={() => {
                 setQuery('')
                 setCategoryFilter('all')
               }}
             />
           ) : (
-            <div className="flex min-h-[18rem] flex-1 flex-col justify-between gap-3">
-              <div className="grid grid-cols-1 gap-3 @[68rem]/team-pane:grid-cols-2">
-                {filteredEntries.map((entry) => (
-                  <div
-                    key={entry.id}
-                    className="min-w-0 rounded-xl border border-border bg-card pelago-surface-card [&>div]:border-0 [&>div]:bg-transparent [&>div]:shadow-none"
-                  >
-                    <PelagoCredentialVaultEntryCard
-                      entry={entry}
-                      deptNameById={deptNameById}
-                      botNameById={botNameById}
-                      target={target}
-                      offline={offline}
-                      onEdit={(item) => {
-                        setEditingEntry(item)
-                        setDialogOpen(true)
-                      }}
-                      onDelete={handleDelete}
-                      onActivity={showAudit ? () => void loadAudit() : undefined}
-                    />
-                  </div>
-                ))}
-              </div>
-              <div className="border-t border-border/60 pt-2.5 text-3xs text-muted-foreground tabular-nums">
-                {t('pelago.shared.vault.showingCount', 'Showing {{shown}} / {{total}} accounts', {
-                  shown: filteredEntries.length,
-                  total: totalEntries
-                })}
-              </div>
+            <div className="grid grid-cols-1 gap-3 @[68rem]/team-pane:grid-cols-2">
+              {filteredEntries.map((entry) => (
+                <PelagoCredentialVaultEntryCard
+                  key={entry.id}
+                  entry={entry}
+                  deptNameById={deptNameById}
+                  botNameById={botNameById}
+                  target={target}
+                  offline={offline}
+                  onEdit={(item) => {
+                    setEditingEntry(item)
+                    setDialogOpen(true)
+                  }}
+                  onDelete={handleDelete}
+                  onActivity={showAudit ? () => void loadAudit() : undefined}
+                />
+              ))}
             </div>
           )}
-        </>
+        </section>
       ) : null}
 
       <PelagoCredentialVaultDialog
@@ -374,7 +382,9 @@ export function PelagoCredentialVaultTab({
         bots={bots}
         target={target}
         onClose={() => setDialogOpen(false)}
-        onSaved={load}
+        onSaved={async () => {
+          await Promise.all([load(), tools.reload()])
+        }}
       />
     </div>
   )

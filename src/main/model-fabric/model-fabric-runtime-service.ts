@@ -70,6 +70,7 @@ export class ModelFabricRuntimeService {
     this.budgetLockChecker ? this.budgetLockChecker(botId) : null
 
   isSessionManaged = (sessionId: string): boolean => this.grants.has(sessionId)
+  runningSelections = () => this.grants.selections()
 
   /** Grants a fresh ephemeral token for `sessionId` and returns per-child loopback env variables. */
   async prepareSessionLaunchEnv(params: {
@@ -149,6 +150,8 @@ export class ModelFabricRuntimeService {
         upstreamProtocol: primaryTarget.provider.protocol,
         gatewayBaseUrl: grant.baseUrl,
         token: grant.token,
+        providerId: params.selection.providerId,
+        modelId: params.selection.modelId,
         onRejected: () => this.revokeIfTokenMatches(params.sessionId, grant.token)
       })
     } catch (error) {

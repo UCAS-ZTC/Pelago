@@ -3,8 +3,11 @@ import type { ModelFabricSelectionRef } from '../../../../shared/model-fabric/mo
 import type { PelagoDepartmentRecord } from '../../../../shared/ztc-bots/pelago-department-schema'
 import type { PelagoRoutableTier } from '../../../../shared/ztc-bots/pelago-model-registry-schema'
 import type { PelagoVerifiedArtifact } from '../../../../shared/ztc-bots/pelago-verified-artifact-contract'
+import type { PelagoWebAccessPolicy } from '../../../../shared/ztc-bots/pelago-web-access-policy'
+import type { EmployeeActionDesk } from '../../../employee-actions/employee-action'
 import type { PelagoDirectCollabServices } from '../../../pelago-direct/pelago-direct-collab-types'
 import type { ReadOnlySessionMode } from '../../../bots/bot-look-around-policy'
+import type { ExternalWriteScope } from '../../../bots/owner-named-places/owner-named-write-policy'
 import type { RegisteredReadableWorkspace } from '../../../bots/pelago-registered-workspaces'
 import type { SessionMcpTools } from '../../../mcp-servers/session-mcp-tools'
 import type { SessionModelFabricLaunchEnv } from '../../../model-fabric/model-fabric-harness-env'
@@ -101,6 +104,8 @@ export type StructuredAgentSessionRuntimeDeps = StructuredAgentSessionTransportO
   isSessionModelFabricEnabled?: (record: AgentSessionRecord) => boolean
   /** Resolves the owning Bot for a session (used by in-process Pelago Direct for budget & modelFabric). */
   resolveSessionBot?: (record: AgentSessionRecord) => Bot | null
+  /** Resolves the effective web-access policy for a bot-home session (enforced across engines at launch). */
+  resolveSessionWebAccessPolicy?: (record: AgentSessionRecord) => Promise<PelagoWebAccessPolicy | null>
   /** Resolves the merged Company -> Department -> Bot spend budget for a bot. */
   resolveEffectiveBotBudget?: (bot: Bot) => Promise<NonNullable<Bot['modelPolicy']>['budget']>
   /** Resolves the merged Company -> Department -> Bot allowed model tiers (enforced by `extract_grounded`). */
@@ -111,6 +116,10 @@ export type StructuredAgentSessionRuntimeDeps = StructuredAgentSessionTransportO
   listDepartments?: () => Promise<readonly PelagoDepartmentRecord[]>
   /** Lists owner-registered non-bot local workspaces readable by bot sessions (read-only). */
   listRegisteredWorkspaces?: () => Promise<readonly RegisteredReadableWorkspace[]>
+  /** Resolves owner-named and chat-approved read-only folders/files for `sessionId` (never mutates prompt prefix). */
+  resolveSessionExtraReadPlaces?: (
+    sessionId: string
+  ) => Promise<{ dirs: string[]; files: string[]; writeScope?: ExternalWriteScope }>
   /** Reads the user's global default Model Fabric provider model or route group from settings. */
   readGlobalDefaultModelFabric?: () => ModelFabricSelectionRef | null
   /** Reads the host UI language locale (used by Pelago Direct per-turn org prompt refresh). */
@@ -131,6 +140,8 @@ export type StructuredAgentSessionRuntimeDeps = StructuredAgentSessionTransportO
   ) => Promise<PelagoVerifiedArtifact | null>
   /** In-process server-governed collaboration tools for Pelago Direct bot-home sessions. */
   pelagoDirectCollab?: PelagoDirectCollabServices
+  /** Answers what an employee on another engine asks before it acts, by Pelago Direct's own rules. */
+  employeeActions?: EmployeeActionDesk
   /** See `StructuredAgentLaunchSources.resolveToolServers`. */
   resolveSessionToolServers?: (
     record: AgentSessionRecord,

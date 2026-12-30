@@ -18,12 +18,17 @@ import {
   applyApprovedBotOrgAssignProposal
 } from './pelago-governance-bot-apply'
 import {
+  assertValidEventRuleWakeTargets,
+  routesWithEmployeeIds
+} from './pelago-governance-route-scope'
+import {
   applyApprovedSharedDefaultsProposal,
   applyApprovedSharedSoulProposal,
   scrubAuditJson,
   scrubAuditText
 } from './pelago-shared-hub-governance'
 import { applyApprovedSubordinateStagedWriteProposal } from './pelago-subordinate-staged-write'
+import { applyApprovedCompanyTool } from '../pelago-company-tools/pelago-company-tool-approved'
 import { applyApprovedPipelineProposal } from '../pelago-pipelines/pelago-pipeline-governance-apply'
 import { applyApprovedSharedMemoryProposal } from './pelago-shared-memory-governance'
 import { resumeApprovedExecutionProposal } from './pelago-governance-exec-resume'
@@ -90,10 +95,12 @@ export async function applyApprovedPelagoProposal(
           'Event rules with allowTrustedTools can only be mutated directly by the desktop owner.'
         )
       }
+      const routes = routesWithEmployeeIds(parsed.data.routes, runtime.bots?.list?.() ?? [])
+      const warnings = await assertValidEventRuleWakeTargets(runtime, routes)
       beforeJson = JSON.stringify({ rule: prev ?? null })
-      const saved = await runtime.ztcEvents.engine.upsertRule(parsed.data)
+      const saved = await runtime.ztcEvents.engine.upsertRule({ ...parsed.data, routes })
       auditTargetId = saved.id
-      afterJson = JSON.stringify({ rule: saved })
+      afterJson = JSON.stringify({ rule: saved, ...(warnings.length > 0 ? { warnings } : {}) })
       break
     }
     case 'event_rule.toggle': {
@@ -243,6 +250,13 @@ export async function applyApprovedPelagoProposal(
         payload,
         proposal.decisionNote
       )
+      beforeJson = applied.beforeJson
+      afterJson = applied.afterJson
+      auditTargetId = applied.auditTargetId
+      break
+    }
+    case 'company_tool.save': {
+      const applied = await applyApprovedCompanyTool(runtime, proposal)
       beforeJson = applied.beforeJson
       afterJson = applied.afterJson
       auditTargetId = applied.auditTargetId

@@ -4,7 +4,7 @@ import { Activity, Bell, CheckCircle2, FolderGit2, KeyRound, Laptop, Network } f
 import { navigateFromRail } from '@/components/app-rail/app-rail-navigation'
 import { openCodeWorkspaceFromRail } from '@/components/app-rail/pelago-code-workspace-switch'
 import { usePelagoPublishedAttention } from '@/components/app-rail/use-pelago-rail-attention'
-import { openModelRoutingCenter } from '@/components/settings/navigation/open-model-routing-center'
+import { openPelagoModelConnectDialog } from '@/components/settings/navigation/open-model-connect-dialog'
 import { useTranslate } from '@/i18n/use-translate'
 import { cn } from '@/lib/class-names'
 import { useAppStore } from '@/store/index'
@@ -105,7 +105,7 @@ export function PelagoBottomBarPulse({
     >
       <button
         type="button"
-        onClick={needsModel ? openModelRoutingCenter : () => navigateDashboard('org')}
+        onClick={needsModel ? () => openPelagoModelConnectDialog() : () => navigateDashboard('org')}
         title={
           needsModel
             ? t('pelago.connectModel.action', 'Connect a model')

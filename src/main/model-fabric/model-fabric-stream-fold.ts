@@ -174,7 +174,8 @@ export function prepareRequestBodyWithCompatCache(
  * Applies post-response relay compatibility guards cleanly (at most one retry per guard):
  * 1. HTTP 200 SSE first-frame `cache_control` rejection -> strip `cache_control` & retry once.
  * 2. HTTP 400/422 `cache_control` rejection -> strip `cache_control` & retry once (never 401/403/429).
- * 3. Clean streaming setup rejection on `stream: true` -> rewrite `stream: false` & retry once.
+ * 3. HTTP 400 that asks for the thoughts of earlier turns, which not every client keeps -> set the switch it names & retry once.
+ * 4. Clean streaming setup rejection on `stream: true` -> rewrite `stream: false` & retry once.
  */
 export async function applyUpstreamCompatGuards(params: {
   url: string
@@ -206,6 +207,16 @@ export async function applyUpstreamCompatGuards(params: {
       res = await params.retrySend(Buffer.from(JSON.stringify(strippedObj), 'utf8'))
     } else {
       return { response: peeked.response, cacheControlStrippedRetry: false, streamingFallbackUsed: false }
+    }
+  }
+
+  if (res.status === 400 && bodyObj && !Object.hasOwn(bodyObj, 'allow_missing_thinking')) {
+    const errText = await readBoundedResponseText(res, MAX_COMPAT_SNIFF_BYTES)
+    if (/\ballow_missing_thinking\b/.test(errText)) {
+      bodyObj = { ...bodyObj, allow_missing_thinking: true }
+      res = await params.retrySend(Buffer.from(JSON.stringify(bodyObj), 'utf8'))
+    } else {
+      res = bufferedResponse(res, errText)
     }
   }
 

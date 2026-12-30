@@ -43,8 +43,10 @@ export function templatePackage(
       : options?.language === 'zh-Hant'
         ? ' (Respond and write all deliverables in Traditional Chinese unless asked otherwise.)'
         : ''
+  const scheduleSeparator =
+    options?.language === 'zh' || options?.language === 'zh-Hant' ? '\uFF1A' : ': '
   const scheduleName = ({ id, what }: BotTemplate['schedules'][number]): string =>
-    `${displayName}: ${options?.scheduleNames?.[id] ?? what}`
+    `${displayName}${scheduleSeparator}${options?.scheduleNames?.[id] ?? what}`
   // Use the client's localized prompt without appending the English language suffix; if a client fell
   // back to the raw English prompt under a non-English UI language, keep the suffix as a safety net.
   const resolvePrompt = (provided: string | undefined, english: string): string => {

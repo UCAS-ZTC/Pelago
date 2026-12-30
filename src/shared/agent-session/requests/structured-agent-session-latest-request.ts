@@ -34,19 +34,28 @@ import { tookOverPrompt } from '../../native-chat/took-over-notice'
 import { pelagoWorkReportLine } from '../../ztc-bots/pelago-work-notice'
 import { BOT_CREATED_STATUS_LABEL } from '../../bot-created-kickoff'
 import { isQuietBotResult, stripQuietBotMarker } from '../../bot-quiet-result'
+import type { AutomationResultNote } from '../../bots/bot-automation-result-note'
+import {
+  actionableAutomationResultNoteOf,
+  automationResultRequestFromItem,
+  automationResultWords,
+  latestBesideResult
+} from '../../bots/bot-automation-result-notification'
 
 export type StructuredAgentSessionLatestRequest = {
-  kind: 'turn' | 'refused-send'
-  /** The turn's id, or the refused send's journal item key. Unique only within its kind. */
+  kind: 'turn' | 'refused-send' | 'automation-result'
+  /** The turn's id, the refused send's journal item key, or the automation result's item key. Unique only within its kind. */
   id: string
-  /** The turn's lifecycle state: what the host observed of it. Null for a refused send. */
+  /** The turn's lifecycle state: what the host observed of it. Null for a refused send or automation result. */
   turnState: AgentJournalTurnLifecycleState | null
   /** The provider's verdict. Null while the turn runs, and for a turn whose end carried none. */
   outcome: AgentJournalTurnOutcome | null
-  /** When it settled: the turn's end, or the refusal. Undefined while it runs. */
+  /** When it settled: the turn's end, the refusal, or the automation result's arrival. Undefined while it runs. */
   settledAt: number | undefined
   /** The agent opened this turn itself (e.g. woken by a background task) and the user steered nothing into it. */
   selfStarted?: true
+  /** Present only when `kind === 'automation-result'`: drives unread & notification formatting. */
+  automationResult?: AutomationResultNote
 }
 
 /** Commands and steers have no independent request; their turns own any response. */
@@ -70,6 +79,7 @@ export function latestStructuredAgentSessionRequest(
 ): StructuredAgentSessionLatestRequest | null {
   const rejected = rejectedSubmissionsByItem(submissions)
   const commandTurns = commandTurnsOf(items, bodyOf)
+  let result: StructuredAgentSessionLatestRequest | null = null
   for (let index = items.length - 1; index >= 0; index -= 1) {
     const item = items[index]
     const request =
@@ -80,11 +90,13 @@ export function latestStructuredAgentSessionRequest(
         (turnItemId) => steeredInto(submissions, turnItemId),
         commandTurns
       )
-    if (request !== undefined) {
-      return request
+    if (request?.kind === 'automation-result') {
+      result ??= request
+    } else if (request !== undefined) {
+      return latestBesideResult(result, request)
     }
   }
-  return null
+  return result
 }
 
 /** Undefined skips a candidate; null is the unknown-user barrier that clears the verdict. */
@@ -130,7 +142,7 @@ export function structuredAgentSessionRequestFromItem(
       settledAt: rejected.resolvedAt ?? rejected.submittedAt
     }
   }
-  return undefined
+  return automationResultRequestFromItem(item)
 }
 
 /** A user message steered into a turn the agent started makes it the user's turn too. */
@@ -154,6 +166,7 @@ export function hasStructuredAgentSessionRequest(
     items.some(
       (item) =>
         readAgentJournalTurn(item.body) !== null ||
+        actionableAutomationResultNoteOf(item.body) !== null ||
         (item.body.kind === 'message' &&
           (item.body.role === 'assistant' || (item.body.role === 'user' && !sent.has(item.itemId))))
     ) ||
@@ -233,6 +246,9 @@ export function latestStructuredAgentSessionFailure(
   submissions: readonly AgentJournalSubmission[]
 ): AgentSessionFailureFact | undefined {
   const request = latestStructuredAgentSessionRequest(items, submissions)
+  if (request?.kind === 'automation-result') {
+    return undefined
+  }
   if (request?.kind === 'refused-send') {
     const submission = submissions.find(
       (entry) =>
@@ -273,7 +289,7 @@ export function latestStructuredAgentSessionAssistantMessage(
     if (body?.kind === 'message' && body.role === 'user') {
       return ''
     }
-    const prose = rootAssistantProse(item)
+    const prose = (body && automationResultWords(body)) || rootAssistantProse(item)
     if (prose.trim()) {
       return prose
     }

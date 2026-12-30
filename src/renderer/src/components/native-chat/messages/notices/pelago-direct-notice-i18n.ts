@@ -19,10 +19,15 @@ const APPROVAL_WAIT_A2A_RE =
   /^Waiting for Founder approval before delegating to external A2A peer "(.+?)"(?: \((.+?)\))?\. Check Home Briefing, Org Governance, or IM\.$/
 const STREAM_RESET_RETRY_RE =
   /^Model connection dropped before a reply arrived; trying again \((\d+)\/(\d+)\)\.$/
+const WENT_IN_CIRCLES_RE = /^Stopped: the same thing was asked for again and again, and nothing new came of it\.$/
+const STREAM_CUT_RETRY_RE =
+  /^Model connection dropped in the middle of the reply; trying again \((\d+)\/(\d+)\)\.$/
 const SERVICE_BUSY_RETRY_RE =
   /^The model service is busy \(HTTP (\d+)\); trying again \((\d+)\/(\d+)\)\.$/
 const MODEL_FALLBACK_RE =
   /^The chosen model (\S+) is not available right now; this chat uses (\S+) instead\.$/
+const NO_MODEL_LEFT_RE =
+  /^The chosen model (\S+) is switched off or has no key, and no other model can take over\.$/
 const BG_JOB_PROMOTED_RE =
   /^Promoted (.+) to background job ([^\s]+) to handle your new steering message\.$/
 const BG_JOB_SETTLED_RE =
@@ -76,6 +81,12 @@ export function localizePelagoDirectTurnNotice(
   }
   if (trimmed === 'The automatic summary could not be saved. This turn can continue, but later turns may need to summarize again.') {
     return t('pelago.direct.autoSummarySaveFailed', trimmed)
+  }
+  if (trimmed === 'This file is too large to back up; changing it cannot be undone.') {
+    return t(
+      'ztc.org.proposals.impactFileTooLargeNoUndo',
+      'This file is too large to back up; changing it cannot be undone.'
+    )
   }
   if (UPSTREAM_STREAM_RESET_RE.test(trimmed)) {
     return t(
@@ -206,6 +217,20 @@ export function localizePelagoDirectTurnNotice(
       { attempt: resetRetry[1], total: resetRetry[2] }
     )
   }
+  if (WENT_IN_CIRCLES_RE.test(trimmed)) {
+    return t(
+      'pelago.direct.wentInCircles',
+      'Stopped: the same thing was asked for again and again, and nothing new came of it.'
+    )
+  }
+  const cutRetry = STREAM_CUT_RETRY_RE.exec(trimmed)
+  if (cutRetry?.[1] && cutRetry[2]) {
+    return t(
+      'pelago.direct.streamCutRetry',
+      'The model connection dropped in the middle of the reply; going on from there ({{attempt}}/{{total}}).',
+      { attempt: cutRetry[1], total: cutRetry[2] }
+    )
+  }
   const busyRetry = SERVICE_BUSY_RETRY_RE.exec(trimmed)
   if (busyRetry?.[1] && busyRetry[2] && busyRetry[3]) {
     return t(
@@ -220,6 +245,14 @@ export function localizePelagoDirectTurnNotice(
       'pelago.direct.modelFallback',
       'The chosen model {{chosen}} is not available right now, so this chat uses {{used}} instead. Check it in Model Routing Center.',
       { chosen: fallback[1], used: fallback[2] }
+    )
+  }
+  const noModel = NO_MODEL_LEFT_RE.exec(trimmed)
+  if (noModel?.[1]) {
+    return t(
+      'pelago.direct.noModelLeft',
+      'The chosen model {{chosen}} is switched off or has no key, and no other model can take over. Turn it on in Model Routing Center, or choose another model for this employee.',
+      { chosen: noModel[1] }
     )
   }
   const bgPromoted = BG_JOB_PROMOTED_RE.exec(trimmed)

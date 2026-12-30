@@ -8,6 +8,7 @@ import type {
   PelagoPipelineTrajectoryEvent
 } from '../../../shared/ztc-bots/pelago-pipeline-contract'
 import type { PelagoTaskState } from '../../../shared/ztc-bots/pelago-verified-artifact-contract'
+import type { PelagoWorkflowDraft } from '../../../shared/ztc-bots/pelago-workflow-plan'
 import { shrinkAndReclaimIdleWalDatabase } from '../../sqlite/open-wal-database'
 import type SyncDatabase from '../../sqlite/sync-database'
 import { openPipelineDatabase, withPipelineTransaction } from './pelago-pipelines-database'
@@ -19,6 +20,25 @@ import {
   selectPipelineDefinitions,
   upsertPipelineDefinition
 } from './pelago-pipelines-definition-store'
+import {
+  confirmPipelineDraft,
+  discardPipelineDraft,
+  endPipelineDraft,
+  endPipelineDraftsOfBot,
+  keepTrialOfDraft,
+  NOT_A_TRIAL_SQL,
+  savePipelineDraft,
+  selectApprovalForRun,
+  selectConfirmation,
+  selectDraftGrants,
+  selectDefinitionForRun,
+  selectPipelineDraft,
+  selectPipelineDrafts,
+  type ConfirmPipelineDraftOutcome,
+  type PipelineDraftInput,
+  type PipelineDraftOutcome,
+  type WorkflowToolGrant
+} from './pelago-pipeline-draft-store'
 import {
   casUpdatePipelineRun,
   casUpdateStepExecution,
@@ -36,14 +56,15 @@ import {
   type PelagoPipelineStepPatch
 } from './pelago-pipelines-schema'
 import {
+  failStaleEvals,
   insertTrajectoryEvent,
   selectEvalReport,
   selectEvalReports,
+  selectActiveStepOfSession,
+  selectLatestStepOfSession,
   selectTrajectoryEvents,
   upsertEvalReport
 } from './pelago-pipelines-trajectory-store'
-import { aggregateEvalCases } from './pelago-pipeline-eval-metrics'
-import { evalRowToRecord } from './pelago-pipelines-schema'
 
 export type { PelagoPipelineRunPatch, PelagoPipelineRunsListFilter, PelagoPipelineStepPatch }
 
@@ -76,9 +97,28 @@ export class PelagoPipelinesStore {
     return withPipelineTransaction(this.db, () => {
       const deleted = this.db.prepare('DELETE FROM pipeline_definitions WHERE pipeline_id = ?').run(pipelineId).changes > 0
       if (deleted) { this.db.prepare('DELETE FROM pipeline_cron_slots WHERE pipeline_id = ?').run(pipelineId) }
+      if (deleted) { this.db.prepare('DELETE FROM pipeline_confirmations WHERE pipeline_id = ?').run(pipelineId) }
+      endPipelineDraft(this.db, pipelineId, 'deleted')
       return deleted
     })
   }
+
+  getDefinitionForRun(runId: string): PelagoPipelineDefinition | null { return selectDefinitionForRun(this.db, runId) }
+  listDrafts(): PelagoWorkflowDraft[] { return selectPipelineDrafts(this.db) }
+  getDraft(pipelineId: string): PelagoWorkflowDraft | null { return selectPipelineDraft(this.db, pipelineId) }
+  saveDraft(input: PipelineDraftInput, now = Date.now()): PelagoWorkflowDraft {
+    return withPipelineTransaction(this.db, () => savePipelineDraft(this.db, input, now))
+  }
+  getApprovalForRun(runId: string): ReturnType<typeof selectApprovalForRun> { return selectApprovalForRun(this.db, runId) }
+  getConfirmation(pipelineId: string): ReturnType<typeof selectConfirmation> { return selectConfirmation(this.db, pipelineId) }
+  getDraftGrants(pipelineId: string): WorkflowToolGrant[] { return selectDraftGrants(this.db, pipelineId) }
+  confirmDraft(pipelineId: string, revision: number, now = Date.now()): ConfirmPipelineDraftOutcome {
+    return withPipelineTransaction(this.db, () => confirmPipelineDraft(this.db, pipelineId, revision, now))
+  }
+  discardDraft(pipelineId: string, revision: number): PipelineDraftOutcome {
+    return withPipelineTransaction(this.db, () => discardPipelineDraft(this.db, pipelineId, revision))
+  }
+  endDraftsOfBot(botId: string): number { return endPipelineDraftsOfBot(this.db, botId) }
 
   claimCronSlot(pipelineId: string, minute: number): boolean {
     if (!Number.isSafeInteger(minute) || minute <= 0) {
@@ -102,9 +142,17 @@ export class PelagoPipelinesStore {
     )
   }
 
-  createRun(run: PelagoPipelineRun, event?: RunTransition['event']): PelagoPipelineRun {
+  /** `trialRevision`: of the plan that waits for this workflow, which the run keeps a copy of. */
+  createRun(
+    run: PelagoPipelineRun,
+    event?: RunTransition['event'],
+    trialRevision?: number
+  ): PelagoPipelineRun {
     return withPipelineTransaction(this.db, () => {
       const inserted = insertPipelineRun(this.db, run)
+      if (trialRevision !== undefined) {
+        keepTrialOfDraft(this.db, run.runId, run.pipelineId, trialRevision)
+      }
       if (event) {
         this.appendTrajectory({ ...event, runId: run.runId })
       }
@@ -129,9 +177,10 @@ export class PelagoPipelinesStore {
     return selectApprovalDeadlines(this.db, nowMs)
   }
 
+  /** Of one workflow: its own runs, so that a trial of a changed plan never holds back the saved version. */
   countActiveRuns(pipelineId?: string): number {
     const sql = "SELECT COUNT(*) AS cnt FROM pipeline_runs WHERE status IN ('submitted', 'working')"
-    const query = this.db.prepare(pipelineId ? `${sql} AND pipeline_id = ?` : sql)
+    const query = this.db.prepare(pipelineId ? `${sql} AND pipeline_id = ? AND ${NOT_A_TRIAL_SQL}` : sql)
     return Number((pipelineId ? query.get(pipelineId) : query.get())?.cnt ?? 0)
   }
 
@@ -222,34 +271,18 @@ export class PelagoPipelinesStore {
   }
 
   findActiveStepExecutionBySession(sessionId: string): PelagoPipelineStepExecution | null {
-    const row = this.db
-      .prepare(
-        `SELECT s.* FROM pipeline_step_executions s
-           JOIN pipeline_runs r ON r.run_id = s.run_id
-          WHERE s.session_id = ?
-            AND s.status IN ('submitted', 'working')
-            AND r.status IN ('submitted', 'working')
-          LIMIT 1`
-      )
-      .get(sessionId)
-    return row ? stepRowToRecord(row) : null
+    return selectActiveStepOfSession(this.db, sessionId)
+  }
+
+  findLatestStepExecutionBySession(sessionId: string): PelagoPipelineStepExecution | null {
+    return selectLatestStepOfSession(this.db, sessionId)
   }
 
   findActiveStepExecutionBySessionAndRun(
     sessionId: string,
     runId: string
   ): PelagoPipelineStepExecution | null {
-    const row = this.db
-      .prepare(
-        `SELECT s.* FROM pipeline_step_executions s
-           JOIN pipeline_runs r ON r.run_id = s.run_id
-          WHERE s.session_id = ? AND s.run_id = ?
-            AND s.status IN ('submitted', 'working')
-            AND r.status IN ('submitted', 'working')
-          LIMIT 1`
-      )
-      .get(sessionId, runId)
-    return row ? stepRowToRecord(row) : null
+    return selectActiveStepOfSession(this.db, sessionId, runId)
   }
 
   settleActiveStepsForRun(
@@ -288,28 +321,7 @@ export class PelagoPipelinesStore {
     now = Date.now(),
     reason = 'Host restarted while model-swap evaluation was in progress.'
   ): number {
-    return withPipelineTransaction(this.db, () => {
-      const stale = this.db
-        .prepare("SELECT * FROM pipeline_eval_reports WHERE status IN ('submitted', 'working')")
-        .all()
-        .map(evalRowToRecord)
-      for (const report of stale) {
-        const updatedCases = report.cases.map((c) =>
-          c.candidateStatus === 'submitted' || c.candidateStatus === 'working'
-            ? { ...c, candidateStatus: 'failed' as const, errorMessage: c.errorMessage ?? reason }
-            : c
-        )
-        upsertEvalReport(this.db, {
-          ...report,
-          status: 'failed',
-          cases: updatedCases,
-          aggregate: aggregateEvalCases(updatedCases),
-          updatedAt: now,
-          settledAt: now
-        })
-      }
-      return stale.length
-    })
+    return withPipelineTransaction(this.db, () => failStaleEvals(this.db, now, reason))
   }
   pruneRetention(now = Date.now()): number { return withPipelineTransaction(this.db, () => prunePipelineRunsRetention(this.db, now)) }
 }

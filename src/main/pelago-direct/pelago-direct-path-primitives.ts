@@ -1,5 +1,5 @@
 // Low-level canonicalization, Windows name safety, and symlink-walk primitives for Pelago Direct sandboxing.
-import { lstat } from 'node:fs/promises'
+import { lstat, mkdir } from 'node:fs/promises'
 import { dirname, join, relative, resolve, sep } from 'node:path'
 import {
   isDescendantOrEqual,
@@ -122,4 +122,48 @@ export async function assertNoSymlinkBetween(realRoot: string, targetPath: strin
       throw error
     }
   }
+}
+
+/** Creates missing parent directories segment-by-segment, checking non-symlink at every step. */
+export async function ensureSandboxedParentDir(
+  realRoot: string,
+  targetPath: string
+): Promise<string> {
+  const rootNorm = resolve(windowsFsPath(realRoot))
+  const parent = dirname(resolve(windowsFsPath(targetPath)))
+  if (!isDescendantOrEqual(parent, rootNorm)) {
+    throw new PathSandboxError('Target parent directory escapes workspace directory.')
+  }
+  const rel = relative(rootNorm, parent)
+  if (rel && rel !== '.') {
+    let cur = rootNorm
+    for (const seg of rel.split(/[\\/]+/).filter(Boolean)) {
+      cur = join(cur, seg)
+      const fsCur = windowsFsPath(cur)
+      let info = await lstat(fsCur).catch((err: unknown) =>
+        isENOENT(err) ? null : Promise.reject(err)
+      )
+      if (!info) {
+        try {
+          await mkdir(fsCur)
+        } catch (err) {
+          const code = err && typeof err === 'object' && 'code' in err ? err.code : undefined
+          if (code !== 'EEXIST') {
+            throw err
+          }
+        }
+        info = await lstat(fsCur)
+      }
+      if (info.isSymbolicLink() || !info.isDirectory()) {
+        throw new PathSandboxError(
+          `Refusing to traverse non-directory or symlink "${toDisplayRelPath(rootNorm, cur)}".`
+        )
+      }
+    }
+  }
+  const realParent = await canonicalAcrossWsl(parent)
+  if (!isDescendantOrEqual(realParent, rootNorm)) {
+    throw new PathSandboxError('Created parent directory escapes workspace directory.')
+  }
+  return windowsFsPath(realParent)
 }

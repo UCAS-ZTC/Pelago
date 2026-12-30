@@ -4,14 +4,26 @@ import {
   isOrcaSessionId
 } from '../../shared/agent-session/identity/orca-session-address'
 import type { Bot } from '../../shared/bot-types'
+import { isBotGroupMemberSession } from '../../shared/bots/bot-group'
 import { folderWorkspaceKey } from '../../shared/workspace/identity/workspace-scope'
 import { botOfSession } from '../bots/bot-session-tabs'
+import {
+  buildHandoffDelegationReceipt,
+  evaluateTeammateHandoff,
+  formatAmbiguousBotTargetError,
+  normalizeBotTargetSelector,
+  resolveUniqueBotTarget
+} from '../bots/pelago-org/pelago-handoff-delegation'
 import type { OrcaRuntimeService } from '../runtime/orca-runtime'
 import { canonicalOrcaSessionId } from '../runtime/orchestration/addressing/session-lineage/canonical-orca-session-id'
 import { registerPelagoDirectRecipientPredicate } from '../runtime/orchestration/mailbox/formatting/message-formatting'
 import type { RpcContext } from '../runtime/rpc/core'
 import { sendToBot } from '../runtime/rpc/methods/orchestration/messaging/bot-request-send'
 import { ORCHESTRATION_REPLY_METHOD } from '../runtime/rpc/methods/orchestration/messaging/reply-method'
+import {
+  findLatestColleagueReplyId,
+  formatTeammateSelfReplyRefusal
+} from '../runtime/rpc/methods/orchestration/messaging/reply-self-sent-hint'
 import { orchestrationCallerIdentity } from '../runtime/rpc/methods/orchestration/runs/run-scope'
 import { collectActiveModelFabricVaultSecrets } from './pelago-direct-model-catalog'
 import { scrubDirectToolText } from './pelago-direct-output-sanitizer'
@@ -105,20 +117,44 @@ export async function sendCollabTeammateMessage(
     newChat?: boolean
   }
 ): Promise<Record<string, unknown>> {
-  const cleanedTarget = input.toBot.trim().replace(/^@+/, '').replace(/^bot:/i, '').trim()
+  const cleanedTarget = normalizeBotTargetSelector(input.toBot)
   const allBots = runtime.bots.list()
-  const target =
-    allBots.find((b) => b.id === cleanedTarget) ??
-    allBots.find((b) => b.name.trim().toLowerCase() === cleanedTarget.toLowerCase()) ??
-    null
-  if (!target) {
+  const resolved = resolveUniqueBotTarget(allBots, cleanedTarget)
+  if (resolved.kind === 'ambiguous') {
+    const departments = (await runtime.pelagoOrg?.listDepartments?.().catch(() => [])) ?? []
+    throw new Error(formatAmbiguousBotTargetError(cleanedTarget, resolved.matches, departments))
+  }
+  if (resolved.kind === 'not_found') {
     throw new Error(`Teammate "${cleanedTarget}" was not found on this host.`)
   }
+  const target = resolved.bot
   if (target.paused) {
     throw new Error(`Teammate "${target.name}" is currently paused and cannot accept requests.`)
   }
   if (target.id === callerBot.id && !input.newChat) {
     throw new Error('Cannot send a teammate request to yourself without new_chat: true.')
+  }
+  let peerHandoffNote: string | undefined
+  if (input.kind === 'handoff' && !input.newChat && !isBotGroupMemberSession(caller.sessionId)) {
+    const evaluated = await evaluateTeammateHandoff({
+      runtime,
+      senderBot: callerBot,
+      senderSessionId: caller.sessionId,
+      senderActsForOwner: true,
+      targetBot: target,
+      subject: input.subject,
+      body: input.body,
+      useNativeCollabTools: true
+    })
+    if (evaluated.kind === 'promoted') {
+      return {
+        ...buildHandoffDelegationReceipt(evaluated.outcome),
+        toBotId: target.id,
+        toBotName: target.name,
+        kind: input.kind
+      }
+    }
+    peerHandoffNote = evaluated.peerNote ?? undefined
   }
   const secrets = await collectActiveModelFabricVaultSecrets().catch(() => [])
   const body = scrubDirectToolText(input.body, secrets)
@@ -136,11 +172,13 @@ export async function sendCollabTeammateMessage(
     { runtime, orchestrationCaller: sessionCaller } as Parameters<typeof sendToBot>[0],
     {
       from: fromAddress,
-      to: `bot:${target.name}`,
+      to: `bot:${target.id}`,
       sender,
       routing: { run: undefined },
       params: { type: input.kind, subject, body },
-      newChat: input.newChat === true
+      newChat: input.newChat === true,
+      skipHandoffPromotion: true,
+      ...(peerHandoffNote ? { peerHandoffNote } : {})
     }
   )
   if (!sent) {
@@ -164,6 +202,13 @@ export async function sendCollabTeammateMessage(
     toBotName: target.name,
     kind: input.kind,
     ...(trackingId ? { trackingId } : {}),
+    ...(typeof rec.next === 'string' ? { next: rec.next } : {}),
+    ...(Array.isArray(rec.sharedFiles) && rec.sharedFiles.length > 0
+      ? { sharedFiles: rec.sharedFiles }
+      : {}),
+    ...(Array.isArray(rec.skippedSharedFiles) && rec.skippedSharedFiles.length > 0
+      ? { skippedSharedFiles: rec.skippedSharedFiles }
+      : {}),
     receipt: sent.receipt
   }
 }
@@ -199,15 +244,21 @@ export async function replyCollabTeammateMessage(
     `orca_session_id:${canonicalSession}`,
     ...(callerBot.chatSessionId ? [`orca_session_id:${callerBot.chatSessionId}`] : [])
   ])
-  const targetHandle = original.to_handle
-  let authorized = callerHandles.has(targetHandle)
-  if (!authorized && targetHandle.startsWith('orca_session_id:')) {
-    const toSessionId = targetHandle.slice('orca_session_id:'.length)
-    const toBot = botOfSession(runtime.bots, toSessionId)
-    if (toBot && toBot.id === callerBot.id) {
-      authorized = true
+  const isCallerHandle = (handle: string): boolean => {
+    if (callerHandles.has(handle)) {
+      return true
     }
+    if (handle.startsWith('orca_session_id:')) {
+      const sid = handle.slice('orca_session_id:'.length)
+      const ownerBot = botOfSession(runtime.bots, sid)
+      if (ownerBot && ownerBot.id === callerBot.id) {
+        return true
+      }
+    }
+    return false
   }
+  const targetHandle = original.to_handle
+  let authorized = isCallerHandle(targetHandle)
   if (!authorized && targetHandle.startsWith('run:')) {
     const runId = targetHandle.slice('run:'.length)
     const sender = orchestrationCallerIdentity(runtime, {
@@ -220,8 +271,17 @@ export async function replyCollabTeammateMessage(
     }
   }
   if (!authorized) {
+    const sentByCaller =
+      isCallerHandle(original.from_handle) || db.getBotRequest(original.id)?.from_bot_id === callerBot.id
+    if (sentByCaller) {
+      const replyId = findLatestColleagueReplyId(db, original, {
+        isAddressedToCaller: isCallerHandle,
+        isSentByCaller: isCallerHandle
+      })
+      throw new Error(formatTeammateSelfReplyRefusal(messageId, replyId))
+    }
     throw new Error(
-      `Message "${messageId}" is not addressed to your session; refusing cross-session reply.`
+      `Message "${messageId}" is not addressed to your session; refusing cross-session reply. Use teammate_send to message a teammate directly.`
     )
   }
   const receipt = await ORCHESTRATION_REPLY_METHOD.handler(

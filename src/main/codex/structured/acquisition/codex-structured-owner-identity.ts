@@ -72,9 +72,11 @@ type CodexProviderHandleLinkInput = {
   linkId?: string
   observedAt: number
 } & (
-  | { origin?: 'adopted'; resumed: boolean; supersedesThreadId?: never }
+  | { origin?: 'adopted'; resumed: boolean; supersedesThreadId?: never; forkedFromThreadId?: never }
+  /** The same conversation under a new id, after its chat moved to another model provider. */
+  | { origin?: never; resumed: false; supersedesThreadId?: never; forkedFromThreadId: string }
   /** Only a newly created thread can supersede an unsaved predecessor. */
-  | { origin?: never; resumed: false; supersedesThreadId: string }
+  | { origin?: never; resumed: false; supersedesThreadId: string; forkedFromThreadId?: never }
 )
 
 export function codexProviderHandleLink(
@@ -83,9 +85,13 @@ export function codexProviderHandleLink(
   return {
     linkId: input.linkId ?? `codex-${input.fence}-${input.threadId}`.slice(0, 128),
     handle: codexProviderHandle(input.threadId),
-    origin: input.origin ?? (input.resumed ? 'resumed' : 'created'),
+    origin:
+      input.origin ?? (input.forkedFromThreadId ? 'forked' : input.resumed ? 'resumed' : 'created'),
     mintedAtFence: input.fence,
     observedAt: input.observedAt,
+    ...(input.forkedFromThreadId
+      ? { forkedFromKey: agentSessionProviderHandleKey(codexProviderHandle(input.forkedFromThreadId)) }
+      : {}),
     ...(input.supersedesThreadId
       ? {
           supersedesKey: agentSessionProviderHandleKey(

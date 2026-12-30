@@ -21,6 +21,7 @@ export function NativeChatQuestionAnswerField({
   placeholder,
   inputRef,
   onChange,
+  onPaste,
   onPointerChoose,
   onEnter
 }: {
@@ -34,6 +35,7 @@ export function NativeChatQuestionAnswerField({
   placeholder: string
   inputRef?: RefObject<HTMLTextAreaElement | null>
   onChange: (value: string) => void
+  onPaste?: React.ClipboardEventHandler<HTMLTextAreaElement>
   onPointerChoose: () => void
   onEnter: () => void
 }): React.JSX.Element {
@@ -64,6 +66,7 @@ export function NativeChatQuestionAnswerField({
           disabled={disabled}
           value={value}
           onChange={(e) => onChange(e.target.value)}
+          onPaste={onPaste}
           onClick={onPointerChoose}
           placeholder={placeholder}
           className="scrollbar-sleek max-h-[12lh] min-h-16 min-w-0 flex-1 resize-none overflow-y-auto bg-transparent [field-sizing:content] text-sm text-foreground outline-none placeholder:text-muted-foreground disabled:cursor-default disabled:opacity-50"
@@ -90,6 +93,7 @@ export function NativeChatQuestionAnswerField({
             }
             onChange(oneLine)
           }}
+          onPaste={onPaste}
           // Select typed text on click; tabbing toward Submit must not replace a picked option.
           onClick={onPointerChoose}
           onKeyDown={(e) => {

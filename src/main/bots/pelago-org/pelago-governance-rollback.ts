@@ -27,6 +27,7 @@ import {
   restoreFileFromAuditSnapshot,
   type RestoreFileAuditOptions
 } from './pelago-exec-snapshot-store'
+import { rollbackCompanyTool } from '../pelago-company-tools/pelago-company-tool-rollback'
 import { rollbackPipelineAudit } from '../pelago-pipelines/pelago-pipeline-governance-apply'
 
 const inFlightRollbacks = new Set<string>()
@@ -225,6 +226,9 @@ export async function rollbackPelagoAuditRecordWithDetail(
       case 'pipeline.gate_approval':
         await rollbackPipelineAudit(runtime, audit, before)
         break
+      case 'company_tool.save':
+        await rollbackCompanyTool(runtime, before, parseSnapshot(audit.afterJson))
+        break
       case 'shared_memory.edit':
       case 'shared_memory.undo':
         await rollbackSharedMemoryAudit(runtime, audit, before)
@@ -255,10 +259,11 @@ export async function rollbackPelagoAuditRecordWithDetail(
       case 'exec.mcp_tool':
       case 'exec.web_access':
       case 'exec.vault_proxy':
+      case 'exec.server':
       case 'exec.browser_action':
       case 'exec.a2a_invoke':
         throw new InvalidArgumentError(
-          'External terminal commands, MCP tools, outbound web requests, controlled browser interactions, cross-team A2A delegations, security block logs, and vault proxy calls are irreversible and cannot be automatically rolled back.'
+          'External terminal commands, MCP tools, outbound web requests, controlled browser interactions, cross-team A2A delegations, security block logs, vault proxy calls and work on servers are irreversible and cannot be automatically rolled back.'
         )
     }
 

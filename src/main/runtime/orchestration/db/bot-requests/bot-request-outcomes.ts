@@ -69,6 +69,30 @@ export function getBotRequestOutcome(
   return row?.outcome ?? null
 }
 
+/** Whether one of these chats handed a colleague work, or asked them something, that has no outcome yet. */
+export function hasOpenBotRequestFrom(
+  this: OrchestrationDb,
+  fromHandles: readonly string[],
+  withinHours: number
+): boolean {
+  if (fromHandles.length === 0) {
+    return false
+  }
+  return (
+    this.db
+      .prepare(
+        `SELECT 1 FROM bot_requests r
+         JOIN messages m ON m.id = r.message_id
+         LEFT JOIN bot_request_outcomes o ON o.message_id = r.message_id
+         WHERE m.from_handle IN (${fromHandles.map(() => '?').join(', ')})
+           AND r.purpose IN ('handoff', 'question') AND o.message_id IS NULL
+           AND r.created_at >= datetime('now', ?)
+         LIMIT 1`
+      )
+      .get(...fromHandles, `-${Math.max(1, Math.floor(withinHours))} hours`) !== undefined
+  )
+}
+
 /** Requests to a bot that no one has read yet and that have no outcome, with their mail. */
 export function listUnreadBotRequests(
   this: OrchestrationDb,
@@ -89,11 +113,72 @@ export function listUnreadBotRequests(
   })
 }
 
+/** Open handoff or question requests sent to a bot that have no recorded outcome yet. */
+export function listOpenIncomingBotRequests(
+  this: OrchestrationDb,
+  toBotId: string
+): { request: BotRequestRow; message: MessageRow }[] {
+  // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the join selects bot_requests columns, as BotRequestRow names them.
+  const rows = this.db
+    .prepare(
+      `SELECT r.* FROM bot_requests r
+       JOIN messages m ON m.id = r.message_id
+       LEFT JOIN bot_request_outcomes o ON o.message_id = r.message_id
+       WHERE r.to_bot_id = ?
+         AND r.purpose IN ('handoff', 'question')
+         AND o.message_id IS NULL
+       ORDER BY r.created_at DESC
+       LIMIT 50`
+    )
+    .all(toBotId) as BotRequestRow[]
+  return rows.flatMap((request) => {
+    const message = this.getMessageById(request.message_id)
+    return message ? [{ request, message }] : []
+  })
+}
+
+/** Settled peer handoffs older than `cutoffIso` whose JSON record lists uncleaned staged files. */
+export function listExpiredPeerHandoffSharedFiles(
+  this: OrchestrationDb,
+  cutoffIso: string
+): { message_id: string; record: string }[] {
+  // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: query selects TEXT message_id and record from bot_requests.
+  return this.db
+    .prepare(
+      `SELECT r.message_id, r.record FROM bot_requests r
+       JOIN bot_request_outcomes o ON o.message_id = r.message_id
+       WHERE r.purpose = 'handoff'
+         AND o.recorded_at <= ?
+         AND r.record LIKE '%"sharedFiles"%'
+         AND r.record NOT LIKE '%"sharedFilesCleanedAt"%'
+       ORDER BY o.recorded_at ASC
+       LIMIT 30`
+    )
+    .all(cutoffIso) as { message_id: string; record: string }[]
+}
+
+/** Updates a stored `bot_requests.record` JSON payload (used to record 7-day shared-file cleanup). */
+export function updateBotRequestRecord(
+  this: OrchestrationDb,
+  messageId: string,
+  recordJson: string
+): boolean {
+  return (
+    this.db
+      .prepare('UPDATE bot_requests SET record = ? WHERE message_id = ?')
+      .run(recordJson, messageId).changes > 0
+  )
+}
+
 export type BotRequestOutcomeMethods = {
   recordBotRequestOutcome: typeof recordBotRequestOutcome
   recordBotAnswer: typeof recordBotAnswer
   getBotRequestOutcome: typeof getBotRequestOutcome
   listUnreadBotRequests: typeof listUnreadBotRequests
+  listOpenIncomingBotRequests: typeof listOpenIncomingBotRequests
+  hasOpenBotRequestFrom: typeof hasOpenBotRequestFrom
+  listExpiredPeerHandoffSharedFiles: typeof listExpiredPeerHandoffSharedFiles
+  updateBotRequestRecord: typeof updateBotRequestRecord
 }
 
 export function attachBotRequestOutcomes(ctor: { prototype: object }): void {
@@ -101,6 +186,10 @@ export function attachBotRequestOutcomes(ctor: { prototype: object }): void {
     recordBotRequestOutcome,
     recordBotAnswer,
     getBotRequestOutcome,
-    listUnreadBotRequests
+    listUnreadBotRequests,
+    listOpenIncomingBotRequests,
+    hasOpenBotRequestFrom,
+    listExpiredPeerHandoffSharedFiles,
+    updateBotRequestRecord
   })
 }

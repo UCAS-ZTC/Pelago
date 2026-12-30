@@ -8,6 +8,7 @@ import {
   syncPelagoApprovalAlert
 } from '@/components/pelago-org/pelago-approval-alert'
 import { fetchPelagoOrgState } from '@/components/pelago-org/pelago-org-client'
+import { useWorkflowDrafts } from '@/components/pelago-workflows/pelago-workflow-drafts-store'
 import { useSelectedPelagoHostId } from '@/components/ztc-dashboard/use-pelago-host-selection'
 import {
   readBotHostState,
@@ -120,16 +121,25 @@ export function usePelagoRailAttention(): PelagoRailAttentionCounts {
     activeHostRef.current = activeHost
   }, [activeHost])
 
+  const { drafts: workflowDrafts } = useWorkflowDrafts({
+    hostId: activeHostId,
+    target: activeHost.target,
+    enabled: activeHostIsLive
+  })
+  const workflowsToCheck = workflowDrafts.length
+
   const [orgCounts, setOrgCounts] = useState<{
     hostId: ExecutionHostId
     approvals: number
     delegations: number
     activeDelegations: number
+    restartCheck: number
   }>({
     hostId: activeHostId,
     approvals: 0,
     delegations: 0,
-    activeDelegations: 0
+    activeDelegations: 0,
+    restartCheck: 0
   })
   const seqRef = useRef(0)
 
@@ -141,9 +151,10 @@ export function usePelagoRailAttention(): PelagoRailAttentionCounts {
         prev.hostId === activeHostId &&
         prev.approvals === 0 &&
         prev.delegations === 0 &&
-        prev.activeDelegations === 0
+        prev.activeDelegations === 0 &&
+        prev.restartCheck === 0
           ? prev
-          : { hostId: activeHostId, approvals: 0, delegations: 0, activeDelegations: 0 }
+          : { hostId: activeHostId, approvals: 0, delegations: 0, activeDelegations: 0, restartCheck: 0 }
       )
       return () => {
         active = false
@@ -171,13 +182,15 @@ export function usePelagoRailAttention(): PelagoRailAttentionCounts {
           const activeDelegations = snapshot.delegations.filter((d) =>
             ACTIVE_DELEGATION_STATUSES.has(d.status)
           ).length
+          const restartCheck = (snapshot.restartCheck?.findings.length ?? 0) > 0 ? 1 : 0
           setOrgCounts((prev) =>
             prev.hostId === activeHostId &&
             prev.approvals === approvals &&
             prev.delegations === delegations &&
-            prev.activeDelegations === activeDelegations
+            prev.activeDelegations === activeDelegations &&
+            prev.restartCheck === restartCheck
               ? prev
-              : { hostId: activeHostId, approvals, delegations, activeDelegations }
+              : { hostId: activeHostId, approvals, delegations, activeDelegations, restartCheck }
           )
         })
         .catch(() => {})
@@ -227,15 +240,17 @@ export function usePelagoRailAttention(): PelagoRailAttentionCounts {
   const scopedOrg =
     orgCounts.hostId === activeHostId
       ? orgCounts
-      : { approvals: 0, delegations: 0, activeDelegations: 0 }
+      : { approvals: 0, delegations: 0, activeDelegations: 0, restartCheck: 0 }
 
   const counts = useMemo(
     () => ({
       homeNeedsYou:
         scopedOrg.approvals +
         scopedOrg.delegations +
+        scopedOrg.restartCheck +
         botNeedsYouCount +
         hostAccessRequestCount +
+        workflowsToCheck +
         attentionAgents,
       teamPendingApprovals: scopedOrg.approvals,
       activeDelegations: scopedOrg.activeDelegations,
@@ -248,6 +263,8 @@ export function usePelagoRailAttention(): PelagoRailAttentionCounts {
       scopedOrg.activeDelegations,
       scopedOrg.approvals,
       scopedOrg.delegations,
+      scopedOrg.restartCheck,
+      workflowsToCheck,
       workingAgents
     ]
   )

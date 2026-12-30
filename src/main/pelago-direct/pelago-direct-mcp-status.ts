@@ -106,6 +106,7 @@ export async function connectDirectMcpServerBatch(input: {
         return connectPelagoDirectMcpServer({
           server,
           serverId: input.snapshot.serverIds?.get(server.name) ?? null,
+          serverTitle: input.snapshot.serverTitles?.get(server.name),
           source,
           allowHostRelay,
           digest: Object.hasOwn(input.snapshot.digests, server.name)

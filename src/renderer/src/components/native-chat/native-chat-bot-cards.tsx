@@ -6,6 +6,20 @@ import {
   nativeChatBotCardOf,
   type NativeChatMessageBotCard
 } from '../../../../shared/native-chat/bot-cards/native-chat-bot-card-kind'
+import { workflowDraftNoticeOf } from './workflow-draft-notice'
+import { workflowReportOf } from './workflow-report-notice'
+
+const NativeChatWorkflowDraftCard = lazy(() =>
+  import('./NativeChatWorkflowDraftCard').then((module) => ({
+    default: module.NativeChatWorkflowDraftCard
+  }))
+)
+
+const NativeChatWorkflowReportCard = lazy(() =>
+  import('./NativeChatWorkflowReportCard').then((module) => ({
+    default: module.NativeChatWorkflowReportCard
+  }))
+)
 
 const NativeChatBotBlockCardSurface = lazy(() =>
   import('./NativeChatBotCardSurface').then((module) => ({
@@ -25,6 +39,22 @@ export function nativeChatBotCard(
   messageId: string,
   timestamp: number | null = null
 ): React.JSX.Element | null {
+  const workflowDraft = workflowDraftNoticeOf(block)
+  if (workflowDraft) {
+    return (
+      <Suspense fallback={null}>
+        <NativeChatWorkflowDraftCard notice={workflowDraft} timestamp={timestamp} />
+      </Suspense>
+    )
+  }
+  const workflowReport = workflowReportOf(block)
+  if (workflowReport) {
+    return (
+      <Suspense fallback={null}>
+        <NativeChatWorkflowReportCard report={workflowReport} timestamp={timestamp} />
+      </Suspense>
+    )
+  }
   const card = nativeChatBotCardOf(block)
   if (!card) {
     return null

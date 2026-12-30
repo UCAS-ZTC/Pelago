@@ -1,8 +1,8 @@
 // Regression fences for Pelago v0.1.38 coordination drill fixes:
 // P0 #1 (queued delivery acceptance, idempotent wake keys, terminal/stale wake withdrawal),
 // P0 #2 (headless department dispatch routing),
-// P1 #9 (rework revision history persistence & same-agent in-place rework escalation),
-// P2 #10 & #11a (rework escalation trigger reason & directive conversation title seed).
+// P1 #9 (rework revision history persistence & in-place rework),
+// P2 #10 & #11a (directive conversation title seed).
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -65,7 +65,7 @@ function makeDept(deptId: string, name: string, headBotId: string | null): Pelag
 function createHarness(opts: {
   bots: Bot[]
   departments?: PelagoDepartmentRecord[]
-  escalation?: PelagoSupervisorDeps['resolveDelegationEscalation']
+  retry?: PelagoSupervisorDeps['resolveDelegationRetry']
 }) {
   const dir = mkdtempSync(join(tmpdir(), 'pelago-v38-drill-'))
   tempDirs.push(dir)
@@ -87,7 +87,7 @@ function createHarness(opts: {
       started.push({ botId: bot.id, prompt })
       return `del-sess-${seq}`
     },
-    resolveDelegationEscalation: opts.escalation,
+    resolveDelegationRetry: opts.retry,
     withdrawQueuedDelegationWakes: async (bot, sessionId, delegationId, options) => {
       withdrawn.push({
         botId: bot.id,
@@ -225,37 +225,11 @@ describe('Pelago v0.1.38 coordination drill fixes', () => {
     ).rejects.toThrow(/no active head or active subordinate members/)
   })
 
-  it('P1 #9 & P2 #10: preserves revision history across reject/accept and reuses live session in-place on same-agent rework escalation', async () => {
+  it('P1 #9 & P2 #10: preserves revision history across reject/accept and hands the rework back in the same chat, on the same model', async () => {
     const chief = makeBot('chief', 'Chief', { role: 'chief', managerBotId: null, departmentId: null })
     const sys = makeBot('sys', 'SysOps', { role: 'member', managerBotId: 'chief', departmentId: 'eng' }, 'opencode')
-    const escalationSpy = vi.fn(async (_target, _rec, _err, trigger) => ({
-      bot: sys,
-      turnModelId: 'gpt-5-balanced',
-      routingHint: {
-        tier: 'balanced' as const,
-        routingSource: 'escalation' as const,
-        taskKind: 'delegation_general' as const,
-        escalatedFromTier: 'economy' as const,
-        routingReason:
-          trigger === 'rework_rejected'
-            ? 'Auto-escalated economy -> balanced after rework rejection'
-            : 'Auto-escalated economy -> balanced after failure'
-      },
-      meta: {
-        taskKind: 'delegation_general' as const,
-        tier: 'balanced' as const,
-        agent: 'opencode',
-        model: 'gpt-5-balanced',
-        routingSource: 'escalation',
-        routingReason:
-          trigger === 'rework_rejected'
-            ? 'Auto-escalated economy -> balanced after rework rejection'
-            : 'Auto-escalated economy -> balanced after failure',
-        escalatedFromTier: 'economy' as const,
-        escalationCount: 1
-      }
-    }))
-    const h = createHarness({ bots: [chief, sys], escalation: escalationSpy })
+    const retrySpy = vi.fn(async () => null)
+    const h = createHarness({ bots: [chief, sys], retry: retrySpy })
 
     const active = await h.supervisor.dispatch({
       issuerBot: chief,
@@ -281,15 +255,12 @@ describe('Pelago v0.1.38 coordination drill fixes', () => {
       action: 'reject',
       feedback: 'Please add item 5'
     })
-    expect(escalationSpy).toHaveBeenCalledWith(
-      sys,
-      expect.anything(),
-      'Rework requested.',
-      'rework_rejected'
-    )
+    expect(retrySpy).not.toHaveBeenCalled()
+    expect(h.sent.findLast((turn) => turn.botId === 'sys')?.routing).toEqual({
+      taskKind: 'delegation_general'
+    })
     expect(h.started).toHaveLength(1) // NO orphan chat created!
     expect(rejected.assigneeSessionId).toBe(initialSessionId)
-    expect(rejected.routing?.routingReason).toContain('after rework rejection')
     expect(rejected.revisionHistory).toHaveLength(1)
     expect(rejected.revisionHistory?.[0]).toMatchObject({
       revision: 0,

@@ -1,6 +1,7 @@
 // Approvals that cover a whole matter. The owner's cover one delegation with everything handed on from it, or
 // one chat; a manager's cover only the task of the employee who asked.
 // Kept in memory on purpose, so an app restart always goes back to asking.
+import { mainSessionOf } from '../pelago-model-routing/pelago-model-subrun-slots'
 import { PELAGO_TERMINAL_DELEGATION_STATUSES } from '../../../shared/ztc-bots/pelago-delegation-contract'
 import type { PelagoGovernancePolicy } from '../../../shared/ztc-bots/pelago-org-schema'
 import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
@@ -30,13 +31,15 @@ function grantId(matter: ApprovalMatter): string {
 /** The matter a session is working on now. Null when it cannot be told, so the request stands alone. */
 export async function resolveApprovalMatter(
   runtime: OrcaRuntimeService,
-  sessionId: string
+  askingSessionId: string
 ): Promise<{
   matterKey: string
   taskKey?: string
   /** Set when the matter is a larger task than the one this session was given. */
   largerTaskTitle?: string
 } | null> {
+  // A sub-agent works on the matter of the main agent that started it.
+  const sessionId = mainSessionOf(askingSessionId)
   try {
     const own = await runtime.pelagoOrg.findActiveDelegationForSession(sessionId)
     if (!own) {

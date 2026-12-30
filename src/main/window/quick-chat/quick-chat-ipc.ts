@@ -25,6 +25,7 @@ import {
   type ForegroundProcessRunner
 } from './foreground-context-helper'
 import { assertQuickChatIpcSender } from './quick-chat-ipc-trust'
+import { registerQuickChatKeptSecretsHandlers } from './quick-chat-kept-secrets-ipc'
 import { QuickChatShortcutManager, type GlobalShortcutAdapter } from './quick-chat-shortcut'
 import { MAX_QUICK_CHAT_CHARS, QuickChatSessionState } from './quick-chat-state'
 import {
@@ -257,6 +258,8 @@ export function registerQuickChatHandlers(
     pushSnapshotToQuickChat(nativeSettings)
     return buildQuickChatSnapshot(nativeSettings)
   })
+
+  registerQuickChatKeptSecretsHandlers(trustedIpc)
 
   trustedIpc.handle(QUICK_CHAT_CHANNELS.expand, 'guest-explicit', (event, draft?: string) => {
     assertQuickChatIpcSender(event as TrustedIpcSenderEvent, QUICK_CHAT_CHANNELS.expand)

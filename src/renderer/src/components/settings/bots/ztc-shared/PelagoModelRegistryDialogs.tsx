@@ -29,6 +29,9 @@ import {
 import { pelagoRoutingModeLabel, pelagoTierLabel } from './pelago-model-registry-labels'
 import { PelagoCompanyBudgetCard } from './PelagoCompanyBudgetCard'
 
+/** Nobody set a cap: the employee answers on its own model, and only its sub-agents stay cheap. */
+const NO_EXTERNAL_CAP = 'none'
+
 export function PelagoModelPolicyDefaultsBar({
   policy,
   readOnly,
@@ -46,7 +49,7 @@ export function PelagoModelPolicyDefaultsBar({
         <div className="flex flex-wrap items-center gap-3">
           <div className="flex items-center gap-1.5">
             <Label variant="dialog-muted" htmlFor={`${idPrefix}-mode`}>
-              {t('ztc.modelRegistry.defaultMode', 'Default routing')}
+              {t('ztc.modelRegistry.defaultMode', 'Models for sub-agents')}
             </Label>
             <Select
               disabled={readOnly}
@@ -67,17 +70,28 @@ export function PelagoModelPolicyDefaultsBar({
           </div>
           <div className="flex items-center gap-1.5">
             <Label variant="dialog-muted" htmlFor={`${idPrefix}-ext`}>
-              {t('ztc.modelRegistry.externalCap', 'External message cap')}
+              {t('ztc.modelRegistry.externalCap', 'Cap for messages from others')}
             </Label>
             <Select
               disabled={readOnly}
-              value={policy.externalMaxTier ?? 'balanced'}
-              onValueChange={(value) => onUpdate({ externalMaxTier: value as PelagoRoutableTier })}
+              value={policy.externalMaxTier ?? NO_EXTERNAL_CAP}
+              onValueChange={(value) =>
+                onUpdate({
+                  externalMaxTier:
+                    value === NO_EXTERNAL_CAP ? undefined : (value as PelagoRoutableTier)
+                })
+              }
             >
               <SelectTrigger id={`${idPrefix}-ext`} size="sm" className="min-w-28 w-auto">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
+                <SelectItem value={NO_EXTERNAL_CAP}>
+                  {t(
+                    'ztc.modelRegistry.externalCapDefault',
+                    'Not limited (sub-agents up to Balanced)'
+                  )}
+                </SelectItem>
                 {PELAGO_ROUTABLE_TIERS.map((tier) => (
                   <SelectItem key={tier} value={tier}>
                     {pelagoTierLabel(t, tier)}
@@ -122,7 +136,7 @@ export function PelagoModelPolicyDefaultsBar({
               onCheckedChange={(checked) => onUpdate({ escalateOnFailure: checked })}
             />
             <Label variant="control" htmlFor={`${idPrefix}-esc`}>
-              {t('ztc.modelRegistry.autoEscalate', 'Upgrade model on failure')}
+              {t('ztc.modelRegistry.autoEscalate', 'Try once more on failure')}
             </Label>
           </div>
         </div>

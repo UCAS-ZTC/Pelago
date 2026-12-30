@@ -1,13 +1,22 @@
 // Enhanced `read_file` executor with scanned PDF Vision OCR, Document Map indexing, and targeted slicing.
 import { describeTextLength } from './pelago-direct-text-length'
-import { clampUtf8TextPrefix } from '../../shared/text/utf8-byte-limits'
+import {
+  formatBoundedLinesWithMap,
+  SAFE_READ_OUTPUT_BUDGET_BYTES
+} from './pelago-direct-read-doc-format'
+import {
+  EXACT_PAGES_DOCX_ONLY_NOTE,
+  resolveExactDocxPagesForRead
+} from '../pelago-office-files/pelago-docx-exact-pages-read'
 import {
   isDocxFilePath,
   isPdfFilePath,
   isPptxFilePath,
   isXlsxFilePath,
+  PELAGO_ARTIFACT_MAX_PDF_BYTES,
   readGroundedDocumentFile
 } from '../pelago-grounding/pelago-document-source-parser'
+import { PELAGO_OOXML_MAX_COMPRESSED_BYTES } from '../pelago-grounding/pelago-ooxml-zip'
 import type { PdfVisionOcrContext } from '../pelago-grounding/pelago-pdf-vision-ocr'
 import {
   getSessionWorkspaceBridge,
@@ -15,18 +24,22 @@ import {
 } from './workspace-bridge/direct-workspace-bridge'
 import {
   formatDirectReadLine,
-  MAX_DIRECT_READ_FILE_BYTES,
-  readDirectRegularTextFile
+  MAX_DIRECT_READ_FILE_BYTES
 } from './pelago-direct-file-io'
-import { DIRECT_LLM_RESULT_BYTES } from './pelago-direct-output-sanitizer'
+import { readDirectPlainOrImageFile } from './pelago-direct-read-image'
 import { resolveSessionOverflowReadPath } from './pelago-direct-overflow-store'
 import { resolveSandboxedReadPath } from './pelago-direct-path-sandbox'
 import type { DirectToolExecutionOutput, DirectToolRunContext } from './pelago-direct-tool-runner'
 
 const UNTRUSTED_DOC_PATH_RE = /(?:^|[\\/])(?:vault-downloads|im-attachments)(?:[\\/]|$)/i
-const SAFE_READ_OUTPUT_BUDGET_BYTES = DIRECT_LLM_RESULT_BYTES - 1_024
 
-function resolveReadUntrustedLabel(
+/** The line end after the last line begins no further line: a file of 31 rows has 31, as every editor and `wc -l` say. */
+function textFileLines(content: string): string[] {
+  const lines = content === '' ? [] : content.split(/\r?\n/)
+  return lines.length > 1 && lines.at(-1) === '' ? lines.slice(0, -1) : lines
+}
+
+export function resolveReadUntrustedLabel(
   displayPath: string, targetPath: string, isRichDoc: boolean, isExternalReadonly: boolean
 ): string | undefined {
   return isRichDoc || isExternalReadonly || UNTRUSTED_DOC_PATH_RE.test(displayPath) || UNTRUSTED_DOC_PATH_RE.test(targetPath)
@@ -69,48 +82,6 @@ export function buildDirectVisionOcrContext(
   }
 }
 
-function formatBoundedLinesWithMap(args: {
-  displayPath: string
-  lines: readonly string[]
-  start: number
-  end: number
-  hashline: boolean
-  documentMap?: string
-  ocrNotice?: string
-}): string {
-  const { displayPath, lines, start, end, hashline, documentMap, ocrNotice } = args
-  const total = lines.length
-  const prefixParts = [documentMap, ocrNotice].filter((p): p is string => Boolean(p))
-  const header = `File: ${displayPath} (lines ${start}-${end} of ${total})`
-  const prefix = prefixParts.length > 0 ? `${prefixParts.join('\n')}\n\n${header}\n` : `${header}\n`
-  const bodyBudget = Math.max(1_024, SAFE_READ_OUTPUT_BUDGET_BYTES - Buffer.byteLength(prefix, 'utf8') - 280)
-  const numbered: string[] = []
-  let usedBytes = 0
-  let lastIncluded = start - 1
-  let clipped = false
-
-  for (let i = start; i <= end; i += 1) {
-    const entry = formatDirectReadLine(i, lines[i - 1] ?? '', hashline)
-    const cost = Buffer.byteLength(entry, 'utf8') + 1
-    if (usedBytes + cost > bodyBudget) {
-      if (numbered.length === 0) {
-        numbered.push(clampUtf8TextPrefix(entry, bodyBudget))
-        lastIncluded = i
-      }
-      clipped = true
-      break
-    }
-    numbered.push(entry)
-    usedBytes += cost
-    lastIncluded = i
-  }
-
-  if (!clipped) { return `${prefix}${numbered.join('\n')}` }
-  const omittedLines = Math.max(0, end - lastIncluded)
-  const nextStart = Math.min(total, lastIncluded + 1)
-  return `${prefix}${numbered.join('\n')}\n\n[Showing lines ${start}-${lastIncluded} of ${total} (${omittedLines} more line(s) omitted to stay within display budget; use read_file with start_line: ${nextStart} or start_page/end_page/sheet_name to inspect remaining sections cleanly)]`
-}
-
 /** Executes `read_file` with automatic scanned-PDF Vision OCR, Document Map navigation, and targeted slicing. */
 export async function execDirectReadFile(
   args: Record<string, unknown>,
@@ -130,6 +101,7 @@ export async function execDirectReadFile(
   }
   const sheetName = optionalTrimmedString(args, 'sheet_name')
   const outlineOnly = args.outline_only === true
+  const exactPages = args.exact_pages === true
   const hashline = args.hashline === true
   const overflowRes = await resolveSessionOverflowReadPath(ctx.sessionId, rawPath, ctx.overflowBaseDir)
   const overflowUntrustedLabel =
@@ -144,23 +116,25 @@ export async function execDirectReadFile(
       readonlyAllowedDirs: ctx.readonlyAllowedDirs, subordinateHomes: ctx.subordinateHomes,
       readonlyAllowedFiles: ctx.readonlyAllowedFiles,
       writableAllowedDirs: ctx.writableAllowedDirs,
+      externalWriteScope: ctx.externalWriteScope,
       actsForOwner: ctx.actsForOwner
     })
     targetPath = resolved.targetPath
     displayPath = resolved.displayPath
     isExternalReadonly = resolved.isExternalReadonly === true
   }
+  const isDocx = isDocxFilePath(targetPath)
   const isRichDoc =
     isPdfFilePath(targetPath) ||
-    isDocxFilePath(targetPath) ||
+    isDocx ||
     isXlsxFilePath(targetPath) ||
     isPptxFilePath(targetPath)
+  const exactPagesNonDocxNotice = exactPages && !isDocx ? EXACT_PAGES_DOCX_ONLY_NOTE : undefined
 
   let content: string
   let documentMap: string | undefined
   let ocrNotice: string | undefined
   let truncationNotice: string | undefined
-  let isMultiSectionDoc = false
   let docTruncated = false
 
   if (isRichDoc) {
@@ -170,15 +144,19 @@ export async function execDirectReadFile(
       sheetName,
       includeDocumentMap: true,
       outlineOnly,
+      includeRawDocxBytes: exactPages && isDocx,
       ...(outlineOnly ? {} : { visionOcr: buildDirectVisionOcrContext(ctx) })
     }
     let parsedDoc: Awaited<ReturnType<typeof readGroundedDocumentFile>>
     if (isRemoteBridge && bridge) {
+      const remoteMaxBytes = isPdfFilePath(targetPath)
+        ? PELAGO_ARTIFACT_MAX_PDF_BYTES
+        : PELAGO_OOXML_MAX_COMPRESSED_BYTES
       try {
         parsedDoc = await withTempRemoteDocumentFile(
           bridge,
           rawPath,
-          MAX_DIRECT_READ_FILE_BYTES,
+          remoteMaxBytes,
           ctx.signal,
           (tempPath, remoteDisplay) => {
             displayPath = remoteDisplay
@@ -203,8 +181,18 @@ export async function execDirectReadFile(
       parsedDoc = await readGroundedDocumentFile(targetPath, displayPath, MAX_DIRECT_READ_FILE_BYTES, undefined, parseOpts)
     }
     content = parsedDoc.text
-    documentMap = parsedDoc.documentMap
-    isMultiSectionDoc = (parsedDoc.pageCount ?? 1) > 1
+    documentMap =
+      exactPages && isDocx
+        ? await resolveExactDocxPagesForRead({
+            documentMap: parsedDoc.documentMap,
+            rawDocxBytes: parsedDoc.rawDocxBytes,
+            sha256: parsedDoc.rawFileSha256,
+            displayPath,
+            actsForOwner: ctx.actsForOwner,
+            readOnlyMode: ctx.readOnlyMode,
+            signal: ctx.signal
+          })
+        : parsedDoc.documentMap
     docTruncated = parsedDoc.truncated === true
     if (docTruncated) {
       truncationNotice =
@@ -218,43 +206,38 @@ export async function execDirectReadFile(
     if (outlineOnly) {
       const mapText =
         documentMap ??
-        `[Document Map] ${displayPath} — ${content ? content.split(/\r?\n/).length : 0} line(s)${parsedDoc.pageCount ? `, ${parsedDoc.pageCount} page(s)` : ''}`
+        `[Document Map] ${displayPath} — ${textFileLines(content).length} line(s)${parsedDoc.pageCount ? `, ${parsedDoc.pageCount} page(s)` : ''}`
       const untrustedLabel =
         overflowUntrustedLabel ?? resolveReadUntrustedLabel(displayPath, targetPath, isRichDoc, isExternalReadonly)
       return {
-        text: [mapText, ocrNotice, truncationNotice].filter(Boolean).join('\n'),
+        text: [mapText, ocrNotice, truncationNotice, exactPagesNonDocxNotice].filter(Boolean).join('\n'),
         isError: false,
         ...(untrustedLabel ? { untrustedSourceLabel: untrustedLabel } : {})
       }
     }
   } else {
-    if (isRemoteBridge && bridge) {
-      try {
-        const res = await bridge.readTextFile(rawPath, {
-          maxBytes: MAX_DIRECT_READ_FILE_BYTES,
-          signal: ctx.signal
-        })
-        content = res.text
-        displayPath = res.displayPath
-      } catch (err) {
-        if (ctx.readonlyAllowedDirs?.length || ctx.readonlyAllowedFiles?.length) {
-          const allowed = await resolveSandboxedReadPath(ctx.launchDirectory, rawPath, {
-            readonlyAllowedDirs: ctx.readonlyAllowedDirs,
-            readonlyAllowedFiles: ctx.readonlyAllowedFiles,
-            actsForOwner: ctx.actsForOwner
-          })
-          displayPath = allowed.displayPath
-          isExternalReadonly = true
-          content = await readDirectRegularTextFile(allowed.targetPath, allowed.displayPath)
-        } else {
-          throw err
-        }
-      }
-    } else {
-      content = await readDirectRegularTextFile(targetPath, displayPath)
+    const plainOrImage = await readDirectPlainOrImageFile({
+      rawPath,
+      targetPath,
+      displayPath,
+      isRemoteBridge,
+      bridge,
+      isExternalReadonly,
+      overflowUntrustedLabel,
+      outlineOnly,
+      ctx,
+      resolveUntrustedLabel: (dp, tp, ext) => resolveReadUntrustedLabel(dp, tp, false, ext)
+    })
+    if (plainOrImage.kind === 'image') {
+      return exactPagesNonDocxNotice && !plainOrImage.output.isError
+        ? { ...plainOrImage.output, text: `${plainOrImage.output.text}\n${exactPagesNonDocxNotice}` }
+        : plainOrImage.output
     }
+    content = plainOrImage.content
+    displayPath = plainOrImage.displayPath
+    isExternalReadonly = plainOrImage.isExternalReadonly
     if (outlineOnly) {
-      const lines = content ? content.split(/\r?\n/) : []
+      const lines = textFileLines(content)
       const headings = lines
         .map((l, idx) => ({ line: idx + 1, text: l.trim() }))
         .filter((e) => /^#{1,4}\s+\S/.test(e.text))
@@ -266,7 +249,7 @@ export async function execDirectReadFile(
       const untrustedLabel =
         overflowUntrustedLabel ?? resolveReadUntrustedLabel(displayPath, targetPath, isRichDoc, isExternalReadonly)
       return {
-        text: summary,
+        text: exactPagesNonDocxNotice ? `${summary}\n${exactPagesNonDocxNotice}` : summary,
         isError: false,
         ...(untrustedLabel ? { untrustedSourceLabel: untrustedLabel } : {})
       }
@@ -285,20 +268,19 @@ export async function execDirectReadFile(
   }
   if (content.length === 0) {
     const emptyHeader = `File: ${displayPath} (empty file, 0 lines)`
-    return withFence({ text: documentMap ? `${documentMap}\n\n${emptyHeader}` : emptyHeader, isError: false })
+    return withFence({
+      text: [documentMap, exactPagesNonDocxNotice, emptyHeader].filter(Boolean).join('\n\n'),
+      isError: false
+    })
   }
-  const lines = content.split(/\r?\n/)
+  const lines = textFileLines(content)
   const total = lines.length
   const end = Math.min(total, requestedEnd ?? total)
   if (start > total) {
     return withFence({ text: `${displayPath}: start_line ${start} is beyond EOF (${total} lines).`, isError: false })
   }
-  const showMap = Boolean(
-    documentMap && isRichDoc &&
-      (isMultiSectionDoc || docTruncated || Buffer.byteLength(content, 'utf8') > 8_000 ||
-        ocrNotice || sheetName || startPage !== undefined || endPage !== undefined || total > 60)
-  )
-  const combinedNotice = [ocrNotice, truncationNotice].filter(Boolean).join('\n') || undefined
+  const showMap = Boolean(documentMap && isRichDoc)
+  const combinedNotice = [ocrNotice, truncationNotice, exactPagesNonDocxNotice].filter(Boolean).join('\n') || undefined
   if (showMap || Buffer.byteLength(content, 'utf8') > SAFE_READ_OUTPUT_BUDGET_BYTES) {
     return withFence({
       text: formatBoundedLinesWithMap({

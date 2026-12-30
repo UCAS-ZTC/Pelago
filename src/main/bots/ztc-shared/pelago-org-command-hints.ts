@@ -9,6 +9,10 @@ import type { ResolvedPelagoOrgTerminology } from '../../../shared/ztc-bots/pela
 import { normalizeBotOrg } from '../../../shared/ztc-bots/pelago-org-tree'
 import { BOT_ORCA_CLI } from '../bot-cli-command'
 
+/** The same for every employee; it stands in every prompt, so it stays this short. */
+const WORKFLOW_PLAN_RULE =
+  'Ask back at most once, only for what you cannot do without, all questions in one message; what you decide yourself goes into `assumptions`. Then say in two or three plain sentences what will happen and that it waits for the owner\'s yes; it is not active before that.'
+
 function buildLiveGovernanceMatrixSummary(
   self: Bot,
   policy: PelagoGovernancePolicy,
@@ -36,11 +40,14 @@ function buildLiveGovernanceMatrixSummary(
   return `- **Live Permission Matrix (\`policy=${matrix.policy}\`, \`role=${matrix.role}\`)**: ${parts.join('; ')}.`
 }
 
-export function buildIsolatedCodeChangesHint(useNativeCollab = false): string {
+export function buildIsolatedCodeChangesHint(
+  useNativeCollab = false,
+  agent: BotAgent = 'pelago-direct'
+): string {
   if (useNativeCollab) {
     return `- **Isolated Code Changes & Evidence (Native Tools)**: When asked to modify code, fix bugs, or add tests in a project repository, NEVER edit the owner's main branch directly. Call \`workspace_list\` to discover registered Git repositories, then call \`code_task_start\` (\`repo\`, multi-line \`spec\`, optional \`title\` / \`base_branch\`) to launch an isolated child-branch coding worker — zero shell quoting needed. End your turn after \`code_task_start\`; Pelago automatically wakes you when the isolated worker finishes and attaches its branch, diff stats, and test check results. Use \`code_branch_inspect\` to review branch diffs/checks and \`artifact_inspect\` to list or verify persisted evidence artifacts.`
   }
-  return `- **Isolated Code Changes (Git Worktree)**: When asked to modify code, fix bugs, or add tests in a project repository, NEVER edit the owner's main branch directly. Discover registered repositories via \`${BOT_ORCA_CLI} repo list --json\` (or inspect read-only first) and launch an isolated branch worker via ONE standalone command: \`${BOT_ORCA_CLI} orchestration worker-start --worktree new-child --repo <repo-name-or-id> --agent pelago-direct --spec "<single-line coding and test verification instructions without backticks or shell operators>"\`. Keep \`--spec\` on ONE line without backticks or shell operators (\`&&\`, \`;\`, \`|\`, \`$()\`). Then end your turn; Pelago automatically wakes you when the isolated worker finishes and attaches its branch, diff stats, and check results to your delegation report.`
+  return `- **Isolated Code Changes (Git Worktree)**: When asked to modify code, fix bugs, or add tests in a project repository, NEVER edit the owner's main branch directly. Discover registered repositories via \`${BOT_ORCA_CLI} repo list --json\` (or inspect read-only first) and launch an isolated branch worker via ONE standalone command: \`${BOT_ORCA_CLI} orchestration worker-start --worktree new-child --repo <repo-name-or-id> --agent ${agent} --spec "<single-line coding and test verification instructions without backticks or shell operators>"\`. Keep \`--spec\` on ONE line without backticks or shell operators (\`&&\`, \`;\`, \`|\`, \`$()\`). Then end your turn; Pelago automatically wakes you when the isolated worker finishes and attaches its branch, diff stats, and check results to your delegation report.`
 }
 
 export function buildPelagoHierarchyCommandHints(input: {
@@ -60,16 +67,28 @@ export function buildPelagoHierarchyCommandHints(input: {
   const useNativeCollab = (sessionAgent ?? self.agent) === 'pelago-direct'
   const hints: string[] = []
 
+  if (
+    selfOrg.authority.manageSubordinates !== false &&
+    ((selfOrg.role === 'chief' && auth.manageSubordinates) || directReports.length > 0)
+  ) {
+    const scopeLabel = selfOrg.role === 'chief' ? 'the company' : 'your team'
+    hints.push(
+      useNativeCollab
+        ? `- **Status overview (Native Tool)**: When ${inlineUntrusted(terms.ownerLabel)} asks how ${scopeLabel} is doing or wants a morning checkup or briefing, call \`company_overview\` first in one call instead of splitting into multiple queries.`
+        : `- **Status overview**: When ${inlineUntrusted(terms.ownerLabel)} asks how ${scopeLabel} is doing or wants a morning checkup or briefing, run \`${BOT_ORCA_CLI} bot overview\` first in one call instead of splitting into multiple queries.`
+    )
+  }
+
   if (auth.manageSubordinates && directReports.length > 0) {
     if (useNativeCollab) {
       hints.push(
-        `- **Dispatch directives downward (Native Tool)**: Call \`delegation_dispatch\` with \`to_bot\` (\`<subordinate>\` or \`dept:<Name>\`), \`title\`, \`body\`, and optional \`acceptance_criteria\`, \`batch_id\`, \`expected_count\`, \`notify_policy\` (\`each\`|\`batch_all\`|\`fail_fast_cancel\`). Pelago tracks every delegation and wakes you automatically upon completion, failure, or stall — never assemble shell \`bot dispatch\` strings, never poll subordinates, and never duplicate into \`bot item add\`.`,
-        `- **Supervise & accept/reject (Native Tools)**: Call \`delegation_list\` to inspect delegation status and \`delegation_action\` (\`delegation_id\`, \`action: "accept" | "reject" | "cancel"\`, optional \`feedback\`) to settle deliverables.`
+        `- **Dispatch downward (Native Tool)**: Call \`delegation_dispatch\` (\`to_bot\` subordinate or \`dept:<Name>\`, \`title\`, \`body\`, optional \`acceptance_criteria\`, \`shared_files\` (up to 5), \`batch_id\`, \`expected_count\`, \`notify_policy\` \`each\`|\`batch_all\`|\`fail_fast_cancel\`). Use \`teammate_send\` only to ask peers or other departments. For one small task where a middle manager adds no synthesis, dispatch directly to the doer. When 2+ tasks need the same data, query once into a file and attach it via \`shared_files\` on each dispatch. Pelago tracks and wakes you — never poll or duplicate into \`bot item add\`.`,
+        `- **Supervise & settle (Native Tools)**: Use \`delegation_list\` and \`delegation_action\` (\`delegation_id\` or \`batch_id\` for batch accept, \`action\`, optional \`note\`/\`feedback\`). When a reported file carries a check record, do not repeat those checks; verify only unchecked items and goal fit.`
       )
     } else {
       hints.push(
-        `- **Dispatch directives downward**: \`${BOT_ORCA_CLI} bot dispatch --to <subordinate|dept:Name> --title "<task>" --body "<details>" [--criteria "<done check>"] [--batch <batch-id> --expected-count <N> --notify each|batch_all|fail_fast_cancel] [--grant manage_own_rules,manage_own_soul]\` (pass \`--expected-count <N>\` for multi-task fan-out batches; use \`--notify fail_fast_cancel\` to abort active siblings and short-circuit wake immediately on any failure/escalation). Pelago's delegation ledger and event engine automatically track every \`bot dispatch\` and wake you upon completion, failure, or stall — never poll subordinates, never duplicate a \`bot dispatch\` into \`bot item add\` / \`bot item link\`, and invoke each \`${BOT_ORCA_CLI} bot ...\` command as ONE single standalone \`run_shell\` call (never chain commands with \`&&\`, \`;\`, or \`|\`).`,
-        `- **Supervise & accept/reject**: \`${BOT_ORCA_CLI} bot delegation list\`, \`${BOT_ORCA_CLI} bot delegation accept --id <D-xxx>\`, \`${BOT_ORCA_CLI} bot delegation reject --id <D-xxx> --feedback "<reason>"\`, \`${BOT_ORCA_CLI} bot delegation cancel --id <D-xxx>\`.`
+        `- **Dispatch downward**: ONE standalone command (no \`&&\`/\`;\`/\`|\`): \`${BOT_ORCA_CLI} bot dispatch --to <subordinate|dept:Name> --title "<task>" (--body "<details>" | --body-file <path>) [--criteria "<check>"] [--files "<path1,path2>"] [--batch <id> --expected-count <N> --notify each|batch_all|fail_fast_cancel] [--grant manage_own_rules,manage_own_soul]\`. Use \`${BOT_ORCA_CLI} orchestration send --type question\` only to ask peers or other departments. For one small task where a middle manager adds no synthesis, dispatch directly to the doer. When 2+ tasks need the same data, query once into a file and attach it via \`--files\` on each dispatch. Pelago tracks and wakes you — never poll or duplicate into \`bot item add\`.`,
+        `- **Supervise & settle**: \`${BOT_ORCA_CLI} bot delegation list\`, \`${BOT_ORCA_CLI} bot delegation accept (--id <D-xxx> | --batch <id>) [--note "<what you checked>"]\`, \`reject --id <D-xxx> --feedback "<reason>"\`, \`cancel --id <D-xxx>\`. When a reported file carries a check record, do not repeat those checks; verify only unchecked items and goal fit.`
       )
     }
   }
@@ -137,7 +156,11 @@ export function buildPelagoHierarchyCommandHints(input: {
     )
     if (useNativeCollab) {
       hints.push(
-        `- **Create or update multi-step workflows (Native Tool)**: Call \`pipeline_create\` when multiple employees hand off work or a step needs checking and rework (use automation schedule commands for a simple timed reminder).`
+        `- **Workflows (Native Tool)**: Turn a request for work that comes back into a whole plan with \`pipeline_create\` (a simple timed reminder is an automation). ${WORKFLOW_PLAN_RULE}`
+      )
+    } else {
+      hints.push(
+        `- **Workflows**: Turn a request for work that comes back into a whole plan with \`${BOT_ORCA_CLI} bot pipeline create --file <path|->\` (\`--example\` prints one; \`${BOT_ORCA_CLI} bot pipeline tools <employee>\` shows the owner's own tools; a simple timed reminder is an automation). ${WORKFLOW_PLAN_RULE} Pass their answer on with \`${BOT_ORCA_CLI} bot pipeline confirm|try|discard <id> --revision <n>\`.`
       )
     }
   }
@@ -145,23 +168,28 @@ export function buildPelagoHierarchyCommandHints(input: {
   if (directManager) {
     if (useNativeCollab) {
       hints.push(
-        `- **Report upward when finishing a directive (Native Tool)**: Save deliverable files into your Shared Deliverable Workspace and call \`delegation_report\` with \`delegation_id\`, a concise \`summary\`, and optional \`deliverable_paths\` / \`artifact_ids\` arrays — no shell command required.`,
-        `- **Escalate blockers upward (Native Tool — do not spam ${inlineUntrusted(terms.ownerLabel)} directly)**: Call \`delegation_escalate\` with \`reason\`, optional \`delegation_id\`, and \`severity: "warn" | "blocker"\`.`
+        `- **Report upward (Native Tool)**: Save deliverables in your Shared Deliverable Workspace and call \`delegation_report\` (\`delegation_id\`, \`summary\`, optional \`deliverable_paths\`, \`checks\`, \`artifact_ids\`).`,
+        `- **Escalate blockers upward (Native Tool — do not spam ${inlineUntrusted(terms.ownerLabel)})**: Call \`delegation_escalate\` (\`reason\`, optional \`delegation_id\`, \`severity: "warn" | "blocker"\`).`
       )
     } else {
       hints.push(
-        `- **Report upward when finishing a directive**: \`${BOT_ORCA_CLI} bot report --delegation <D-xxx> --summary "<deliverable>" [--deliverables "<abs-path1,abs-path2>"] [--artifacts "<art_id1,art_id2>"]\` (run as ONE standalone command without \`&&\`/\`;\` and without shell-quoted JSON; write detailed/structured data into shared deliverable files and attach them via \`--deliverables\`).`,
-        `- **Escalate blockers upward (do not spam ${inlineUntrusted(terms.ownerLabel)} directly)**: \`${BOT_ORCA_CLI} bot escalate --reason "<why blocked>" [--delegation <D-xxx>] [--severity warn|blocker]\`.`
+        `- **Report upward**: ONE standalone command (no \`&&\`/\`;\`): \`${BOT_ORCA_CLI} bot report --delegation <D-xxx> (--summary "<text>" | --summary-file <path>) [--deliverables "<p1,p2>"] [--checks "a; b" | --checks-file <path>] [--artifacts "<id1,id2>"]\`.`,
+        `- **Escalate blockers upward (do not spam ${inlineUntrusted(terms.ownerLabel)})**: \`${BOT_ORCA_CLI} bot escalate --reason "<why blocked>" [--delegation <D-xxx>] [--severity warn|blocker]\`.`
       )
     }
   } else if (selfOrg.role === 'chief') {
     hints.push(
       useNativeCollab
-        ? `- **${inlineUntrusted(terms.chiefLabel)} protocol**: When ${inlineUntrusted(terms.ownerLabel)} states team policies, org changes, automation goals, or multi-step initiatives, break work down and dispatch via \`delegation_dispatch\` to subordinates or \`dept:<Name>\`, verify deliverables when Pelago wakes you, settle them with \`delegation_action\`, and publish one concise executive brief + live Home briefing card via \`dashboard_card_upsert\`.`
-        : `- **${inlineUntrusted(terms.chiefLabel)} protocol**: When ${inlineUntrusted(terms.ownerLabel)} states team policies, org changes, automation goals, or multi-step initiatives, create/update departments, break work down and dispatch to subordinates or \`dept:<Name>\`, verify deliverables when Pelago wakes you, and present one concise executive brief + updated Dashboard cards.`
+        ? `- **${inlineUntrusted(terms.chiefLabel)} protocol**: Break multi-step initiatives into \`delegation_dispatch\` tasks (or directly to the doer for one small task needing no middle synthesis), settle reports with \`delegation_action\`, and publish one concise brief + \`dashboard_card_upsert\`.`
+        : `- **${inlineUntrusted(terms.chiefLabel)} protocol**: Break multi-step initiatives into \`${BOT_ORCA_CLI} bot dispatch\` tasks (or directly to the doer for one small task needing no middle synthesis), settle reports, and present one concise brief + updated Dashboard cards.`
     )
   }
 
-  hints.push(buildIsolatedCodeChangesHint(useNativeCollab))
+  hints.push(
+    useNativeCollab
+      ? '- **Reply to incoming teammate messages (Native Tool)**: Call `teammate_reply` (`message_id`, `body`) — NEVER invoke `run_shell` with `orchestration reply` or `orchestration send`.'
+      : `- **Reply to incoming teammate messages**: Run \`${BOT_ORCA_CLI} orchestration reply --id <message-id> --body "<reply>"\`.`,
+    buildIsolatedCodeChangesHint(useNativeCollab, sessionAgent ?? self.agent)
+  )
   return hints
 }

@@ -48,7 +48,7 @@ function directPermissionModeDescription(mode: AgentChatPermissionMode, t: Trans
     case 'accept-edits':
       return t(
         'pelago.chat.permissionAcceptEditsDesc',
-        'Changes files without asking. Asks once per matter before it runs commands or uses external tools'
+        'Changes files without asking. Asks once per matter before it runs commands or changes something with external tools'
       )
     case 'full-access':
       return t(

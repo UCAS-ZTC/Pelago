@@ -1,4 +1,5 @@
 // What a bot chat's agent was given, as far as Orca knows: per session, in memory.
+import { isStarterSoul } from '../../shared/bot-soul'
 import type { BotMemoryTopics } from './bot-turn-memory-update'
 import {
   botMemoryKnown,
@@ -97,16 +98,20 @@ export function botFileUpdates(
   const hadMemory = entry.memory ?? entry.lastHad.memory
   const news = (text: string | null, key: string, held: string | null, had: string | null) =>
     key !== held && (Boolean(text?.trim()) || (had ?? empty) !== empty)
-  const soulNow = news(files.soul, now.soul, entry.soul, hadSoul)
-    ? botSoulUpdateText(files.soul)
-    : null
+  // The starter line tells an agent nothing, so only one that had something else hears of it.
+  const starter = hadSoul === null && isStarterSoul(files.soul ?? '')
+  const soulChanged = hadSoul !== null && now.soul !== hadSoul
+  const soulNow =
+    !starter && news(files.soul, now.soul, entry.soul, hadSoul)
+      ? botSoulUpdateText(files.soul, soulChanged)
+      : null
   const memoryNow = news(files.memory, now.memory, entry.memory, hadMemory)
     ? botMemoryUpdateText(entry.memoryText, files.memory)
     : null
   return {
     soulNow,
     memoryNow,
-    soulChanged: soulNow !== null && now.soul !== hadSoul,
-    memoryChanged: memoryNow !== null && now.memory !== hadMemory
+    soulChanged: soulNow !== null && soulChanged,
+    memoryChanged: memoryNow !== null && hadMemory !== null && now.memory !== hadMemory
   }
 }

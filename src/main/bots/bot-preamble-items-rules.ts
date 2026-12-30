@@ -10,6 +10,7 @@ import {
 } from '../../shared/ztc-bots/pelago-org-tree'
 import { botBackgroundCompletionStartsTurn } from './bot-background-completion-wakeup'
 import { BOT_ORCA_CLI } from './bot-cli-command'
+import { engineToolLines } from './bot-preamble-engine-tools'
 import { BOT_ITEMS_UI_READY } from '../../shared/bot-items-ui'
 import { windowsSandboxCliEscalationRule } from '../../shared/cli/windows-sandbox-cli-escalation'
 import { ztcSharedBotToolLines } from './ztc-shared/ztc-shared-topics-preamble'
@@ -49,6 +50,19 @@ export function buildBotCreateToolLine(orgTier: BotPromptOrgTier): string[] {
 }
 
 /** Coordination & delegation boundary rule tailored to flat mode vs Chief/Lead/Member tiers. */
+/** One way for each kind of work, so that nobody has to weigh several that would do. */
+export function whichWayLine(agent: BotAgent, orgTier: BotPromptOrgTier): string {
+  const direct = agent === 'pelago-direct'
+  const cli = BOT_ORCA_CLI
+  const handOver =
+    orgTier === 'member'
+      ? ''
+      : ` work for somebody below you: ${direct ? '`delegation_dispatch`' : `\`${cli} bot dispatch\``}, always, also for a small job;`
+  return `- One way for each kind of work, no second one beside it:${handOver} a quick question to a colleague: ${
+    direct ? '`teammate_send`' : `\`${cli} orchestration send --type question\``
+  }; a question to your owner: here in the chat; when they have to choose between options, with ${direct ? '`ask_user_question`' : 'your own question tool (try it, also where it once did not work)'}, which puts up a card they can click; an item only when the answer is for another day; once later or on a schedule: an automation; "when X happens, do Y": an event rule; three or more steps that build on each other, with a check between them: a workflow. When two would do, take the one named first here.`
+}
+
 export function buildBotOrgCoordinationRule(
   agent: BotAgent,
   orgTier: BotPromptOrgTier
@@ -60,13 +74,13 @@ export function buildBotOrgCoordinationRule(
   const direct = agent === 'pelago-direct'
   if (orgTier === 'chief') {
     return direct
-      ? `- Organization coordination: break multi-step initiatives into directives via \`delegation_dispatch\` to direct reports or \`dept:<Name>\`, inspect live status via \`delegation_list\`, and settle deliverables with \`delegation_action\` — never duplicate hierarchical delegations into legacy \`bot item add\` or \`bot item link\`. Use \`teammate_send\` for horizontal consultations. ${AGENT_STATUS_RULE}`
-      : `- Organization coordination: break multi-step initiatives into directives via \`${cli} bot dispatch\` to direct reports or \`dept:<Name>\`, inspect live status via \`${cli} bot delegation list\`, and settle deliverables with \`${cli} bot delegation accept|reject|cancel\` — never duplicate hierarchical delegations into legacy \`bot item add\` or \`bot item link\`. Check \`${cli} bot org tree\` and \`${cli} bot list\` before routing work. ${AGENT_STATUS_RULE}`
+      ? `- Organization coordination: dispatch via \`delegation_dispatch\` to subordinates or \`dept:<Name>\` (directly to the doer for one small task needing no middle synthesis), track via \`delegation_list\`, and settle with \`delegation_action\` — never duplicate into \`bot item add\`. Use \`teammate_send\` for peers. ${AGENT_STATUS_RULE}`
+      : `- Organization coordination: dispatch via \`${cli} bot dispatch\` to subordinates or \`dept:<Name>\` (directly to the doer for one small task needing no middle synthesis), track via \`${cli} bot delegation list\`, and settle with \`${cli} bot delegation accept|reject|cancel\` — never duplicate into \`bot item add\`. Check \`${cli} bot org tree\` and \`${cli} bot list\` first. ${AGENT_STATUS_RULE}`
   }
   if (orgTier === 'lead') {
     return direct
       ? `- Department & subtree coordination: dispatch work within your department/subtree via \`delegation_dispatch\`, track it with \`delegation_list\` / \`delegation_action\`, consult peers horizontally with \`teammate_send\`, and report results or escalate blockers upward via \`delegation_report\` / \`delegation_escalate\` — never duplicate delegations into legacy \`bot item add\` or \`bot item link\`. ${AGENT_STATUS_RULE}`
-      : `- Department & subtree coordination: dispatch work within your department/subtree via \`${cli} bot dispatch\`, settle deliverables with \`${cli} bot delegation accept|reject|cancel\`, consult peers horizontally via \`${cli} orchestration send --to bot:<name> --type question\`, and report or escalate upward via \`${cli} bot report\` / \`${cli} bot escalate\` — never duplicate delegations into legacy \`bot item add\` or \`bot item link\`. ${AGENT_STATUS_RULE}`
+      : `- Department & subtree coordination: dispatch work within your department/subtree via \`${cli} bot dispatch\`, inspect live status via \`${cli} bot delegation list\`, settle deliverables with \`${cli} bot delegation accept|reject|cancel\`, consult peers horizontally via \`${cli} orchestration send --to bot:<name> --type question\`, and report or escalate upward via \`${cli} bot report\` / \`${cli} bot escalate\` — never duplicate delegations into legacy \`bot item add\` or \`bot item link\`. ${AGENT_STATUS_RULE}`
   }
   return direct
     ? `- Team execution & upward reporting: focus on your assigned scope and active directives. Consult peers horizontally via \`teammate_send\` when you need input, and deliver results or escalate blockers upward to your manager via \`delegation_report\` / \`delegation_escalate\` (do not use legacy \`bot item add\` or attempt Chief-only org administration). ${AGENT_STATUS_RULE}`
@@ -136,9 +150,13 @@ export function buildCloudCompatRuleLines(
 
 function mcpToolsLine(agent: BotAgent): string {
   const cli = BOT_ORCA_CLI
+  const forCompany =
+    agent === 'pelago-direct'
+      ? ' For yourself alone: one your owner hands you for the company, or whose config holds a code such as `k3f9a2b7`, goes to `company_tool_add` (tool category "vault").'
+      : ` For yourself alone: one your owner hands you for the company, or whose config holds a code such as \`k3f9a2b7\`, goes to \`${cli} bot company-tool add\`.`
   return agent === 'pelago-direct'
-    ? `- An MCP server you don't have: \`${cli} bot tools add <its URL or the command that starts it>\`; \`${cli} bot tools\` lists yours and your owner's. Stdio and API-key/header HTTP MCP servers work directly in Pelago Direct (use \`/mcp\` for status or reconnect); browser OAuth login (\`${cli} bot tools connect <name>\`) is supported on external CLI agents (Claude Code / Codex) only.`
-    : `- An MCP server you don't have (such as Notion's): \`${cli} bot tools add <its URL or the command that starts it>\`; \`${cli} bot tools\` lists yours and your owner's. If it signs in in a browser, run \`${cli} bot tools connect <name>\` and give your owner the page it prints.`
+    ? `- An MCP server you don't have: \`${cli} bot tools add <its URL or the command that starts it>\`; \`${cli} bot tools\` lists yours and your owner's. Stdio and API-key/header HTTP MCP servers work directly in Pelago Direct (use \`/mcp\` for status or reconnect); browser OAuth login (\`${cli} bot tools connect <name>\`) is supported on external CLI agents (Claude Code / Codex) only.${forCompany}`
+    : `- An MCP server you don't have (such as Notion's): \`${cli} bot tools add <its URL or the command that starts it>\`; \`${cli} bot tools\` lists yours and your owner's. If it signs in in a browser, run \`${cli} bot tools connect <name>\` and give your owner the page it prints.${forCompany}`
 }
 
 export function buildBotToolLines(
@@ -173,9 +191,14 @@ export function buildBotToolLines(
     `- Your owner's workspaces, what each agent there was last asked and said, and which bot each is under: \`${cli} worktree ps --since 7d\`. To take one over when your owner hands it to you or agrees to your offer, move it under your home and ask its agent where it stands: "Take over a workspace" in \`${cli} skills get orca-cli --reference bots\`.`,
     `- \`${cli} worktree activate\` and \`${cli} terminal switch\` only ask a Pelago window; never say you opened something on your owner's screen.`,
     `- Other bots and what each is for (on a paired server, also its paired computers' bots): \`${cli} bot list\`.`,
-    agent === 'pelago-direct'
-      ? `- Other bots & peer collaboration (Native Tools): use \`teammate_send\` (\`to_bot\`, \`kind: "question" | "handoff"\`, \`body\`, optional \`subject\` / \`new_chat: true\`) to consult or hand off work to any teammate directly in-process, and use \`teammate_reply\` (\`message_id\`, \`body\`) to reply to any incoming teammate orchestration message — NEVER invoke \`run_shell\` with \`${cli} orchestration send\` or \`orchestration reply\`.`
-      : `- Your other chats, or another bot's: \`${cli} bot chats [--bot <name>]\` lists each with its title, last ask and last answer. When your owner asks about another chat ("ask my other chat about X", "what did the PR chat decide"), pick it by title and last ask, then read its last answer there or ask it with \`${cli} orchestration send --to bot:<name> --chat <id> --type question\`; if more than one could match, ask your owner which, naming them. To give another bot, or yourself (\`--to bot:<your name>\`), a separate job in a chat of its own, add \`--chat new\` to the handoff: it starts a new chat titled from --subject.`,
+    ...(agent === 'pelago-direct'
+      ? [
+          `- Other bots & peer collaboration (Native Tools): use \`teammate_send\` (\`to_bot\`, \`kind: "question" | "handoff"\`, \`body\`, optional \`subject\` / \`new_chat: true\`) to consult or hand off work to any teammate directly in-process, and use \`teammate_reply\` (\`message_id\`, \`body\`) to reply to any incoming teammate orchestration message — NEVER invoke \`run_shell\` with \`${cli} orchestration send\` or \`orchestration reply\`.`,
+          `- Your other chats, or another bot's: \`${cli} bot chats [--bot <name>]\` lists each with its title, last ask and last answer. When your owner asks about another chat ("ask my other chat about X", "what did the PR chat decide"), pick it by title and last ask, then read its last answer there or ask it with \`teammate_send\` (or start a separate chat with \`new_chat: true\`); if more than one could match, ask your owner which, naming them.`
+        ]
+      : [
+          `- Your other chats, or another bot's: \`${cli} bot chats [--bot <name>]\` lists each with its title, last ask and last answer. When your owner asks about another chat ("ask my other chat about X", "what did the PR chat decide"), pick it by title and last ask, then read its last answer there or ask it with \`${cli} orchestration send --to bot:<name> --chat <id> --type question\`; if more than one could match, ask your owner which, naming them. To give another bot, or yourself (\`--to bot:<your name>\`), a separate job in a chat of its own, add \`--chat new\` to the handoff: it starts a new chat titled from --subject.`
+        ]),
     ...buildBotCreateToolLine(orgTier),
     `- The work you started and where each stands (worker, its PR link, age, which conversation; read a PR's state and checks with \`gh pr view\`): \`${cli} bot work list\`.`,
     ...(useLegacyItems
@@ -184,6 +207,7 @@ export function buildBotToolLines(
         ]
       : []),
     ...ztcSharedBotToolLines(agent, orgTier),
+    ...engineToolLines(agent, cli),
     `- More on each: \`${cli} skills get orca-cli --reference bots\`.`
   ]
 }

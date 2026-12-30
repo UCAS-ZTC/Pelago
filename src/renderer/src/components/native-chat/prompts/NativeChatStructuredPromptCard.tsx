@@ -32,7 +32,8 @@ export function NativeChatStructuredPromptCard({
   answerInputRef,
   draftScopeKey,
   approvalTypingGuardCue,
-  onFocusApproval
+  onFocusApproval,
+  keepSecretsEnabled
 }: {
   prompt: PromptItem | null
   promptResponse: PromptResponse
@@ -42,6 +43,7 @@ export function NativeChatStructuredPromptCard({
   draftScopeKey?: string
   approvalTypingGuardCue?: NativeChatApprovalTypingGuardCue
   onFocusApproval?: () => void
+  keepSecretsEnabled?: boolean
 }): React.JSX.Element | null {
   const joined = useNativeChatDockJoinedCard('prompt')
   const promptKey = prompt ? `${prompt.itemId}:${prompt.revision}` : undefined
@@ -97,6 +99,7 @@ export function NativeChatStructuredPromptCard({
             // Detached while collapsed so a paste cannot edit the hidden draft.
             answerInputRef={collapsed ? undefined : answerInputRef}
             joinedAbove={collapsed ? null : joined}
+            keepSecretsEnabled={keepSecretsEnabled}
           />
         </div>
         {/* No composer follows the strip, so it keeps the card's bottom gutter. */}

@@ -30,7 +30,6 @@ import type { CatalogOwner } from '../model-catalog/structured-agent-model-catal
 import type { StructuredAgentSessionRuntimeDeps } from './structured-agent-session-runtime-contract'
 import type { AgentSessionRecord } from '../../../../shared/agent-session/lifecycle/agent-session-record'
 import { observePRWatchCommittedRows } from '../lifecycle/pr-watch-runtime'
-import { toolFreeSession } from '../../../bots/bot-look-around-policy'
 
 export async function installOnJournal(
   deps: StructuredAgentSessionRuntimeDeps,
@@ -116,7 +115,10 @@ export async function installOnJournal(
     ...(deps.onMessageAdmitted ? { onMessageAdmitted: deps.onMessageAdmitted } : {}),
     ...(deps.launchAccountHome ? { launchAccountHome: deps.launchAccountHome } : {}),
     ...(deps.launchTools ? { launchTools: deps.launchTools } : {}),
-    toolFreeSession: (sessionId) => toolFreeSession(deps.readOnlySession?.(sessionId) ?? null),
+    readOnlyRun: (sessionId) => (deps.readOnlySession?.(sessionId) ?? null) !== null,
+    ...(deps.employeeActions
+      ? { answeredByCompanyRules: (sessionId) => deps.employeeActions?.covers(sessionId) === true }
+      : {}),
     ...(deps.assertNoTerminalWriter ? { assertNoTerminalWriter: deps.assertNoTerminalWriter } : {}),
     ...(deps.isSessionModelFabricEnabled
       ? { isSessionModelFabricEnabled: deps.isSessionModelFabricEnabled }
@@ -166,7 +168,11 @@ export async function installOnJournal(
     installed.subscribeTurnCompletions({
       id: 'host-turn-context',
       emit: (event) => {
-        if (event.type === 'completion' && event.completion.reason !== 'reset') {
+        if (
+          event.type === 'completion' &&
+          event.completion.reason !== 'reset' &&
+          !event.completion.automationResult
+        ) {
           const { sessionId, turnId, outcome } = event.completion
           turnEnded(
             sessionId,
@@ -188,7 +194,11 @@ export async function installOnJournal(
       id: 'host-turn-replied',
       includeHeld: true,
       emit: (event) => {
-        if (event.type === 'completion' && event.completion.reason !== 'reset') {
+        if (
+          event.type === 'completion' &&
+          event.completion.reason !== 'reset' &&
+          !event.completion.automationResult
+        ) {
           turnReplied(event.completion.sessionId, event.completion.turnId)
         }
       }
@@ -209,7 +219,12 @@ export async function installOnJournal(
       stopTurnAttention = installed.subscribeTurnCompletions({
         id: 'host-turn-attention',
         includePrompts: true,
-        emit: (event) => onTurnAttention(event, installed.readStatusSummary)
+        emit: (event) => {
+          if (event.type === 'completion' && event.completion.automationResult) {
+            return
+          }
+          onTurnAttention(event, installed.readStatusSummary)
+        }
       })
     }
     installAgentSessionAttachments({

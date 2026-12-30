@@ -1,10 +1,12 @@
-// Pure-TS Excel styles.xml percentage/currency formatter & worksheet <mergeCells> re-export.
+// Pure-TS Excel styles.xml number/percentage/currency formatter & worksheet <mergeCells> re-export.
 import { decodeXmlEntities, extractXmlAttr, scanXmlElements } from './pelago-ooxml-xml-scan'
+import type { ExcelDateStyleKind } from './pelago-xlsx-dates'
 export { parseWorksheetMergeCells, type WorksheetMergeMap } from './pelago-xlsx-workbook-meta'
 
 export type ExcelNumberFormatStyle =
   | { kind: 'percent'; decimals: number }
   | { kind: 'currency'; symbol: string; decimals: number; useGrouping: boolean }
+  | { kind: 'decimal'; decimals: number; useGrouping: boolean; suffix?: string }
 
 const NUM_FMTS_TAGS = new Set(['numFmts'])
 const NUM_FMT_TAGS = new Set(['numFmt'])
@@ -15,6 +17,18 @@ const MAX_NUM_FMTS = 2_048
 const MAX_CELL_XFS = 8_192
 
 function classifyBuiltinNumberFormat(numFmtId: number): ExcelNumberFormatStyle | null {
+  if (numFmtId === 1) {
+    return { kind: 'decimal', decimals: 0, useGrouping: false }
+  }
+  if (numFmtId === 2) {
+    return { kind: 'decimal', decimals: 2, useGrouping: false }
+  }
+  if (numFmtId === 3 || numFmtId === 37 || numFmtId === 38 || numFmtId === 41) {
+    return { kind: 'decimal', decimals: 0, useGrouping: true }
+  }
+  if (numFmtId === 4 || numFmtId === 39 || numFmtId === 40 || numFmtId === 43) {
+    return { kind: 'decimal', decimals: 2, useGrouping: true }
+  }
   if (numFmtId === 9) {
     return { kind: 'percent', decimals: 0 }
   }
@@ -51,6 +65,7 @@ export function classifyCustomExcelNumberFormat(formatCode: string): ExcelNumber
   const decoded = decodeXmlEntities(formatCode)
   let unquoted = ''
   let currencySymbol: string | null = null
+  let trailingQuoted = ''
   let inQuotes = false
   let quoteBuf = ''
   let bracketDepth = 0
@@ -69,7 +84,11 @@ export function classifyCustomExcelNumberFormat(formatCode: string): ExcelNumber
     }
     if (ch === '"') {
       if (inQuotes) {
-        currencySymbol ??= normalizeCurrencySymbol(quoteBuf)
+        const sym = normalizeCurrencySymbol(quoteBuf)
+        currencySymbol ??= sym
+        if (!sym && /[#0?]/.test(unquoted)) {
+          trailingQuoted = quoteBuf.trim()
+        }
         quoteBuf = ''
       }
       inQuotes = !inQuotes
@@ -122,6 +141,14 @@ export function classifyCustomExcelNumberFormat(formatCode: string): ExcelNumber
       symbol: currencySymbol,
       decimals,
       useGrouping: unquoted.includes(',')
+    }
+  }
+  if (/[#0?]/.test(unquoted)) {
+    return {
+      kind: 'decimal',
+      decimals,
+      useGrouping: unquoted.includes(','),
+      ...(trailingQuoted ? { suffix: trailingQuoted } : {})
     }
   }
   return null
@@ -204,7 +231,7 @@ export function parseExcelWorkbookNumberFormats(
 
 function formatGroupedNumber(abs: number, decimals: number, useGrouping: boolean): string {
   const rounded = Number(abs.toFixed(Math.max(decimals, 6)))
-  const raw = decimals > 0 ? rounded.toFixed(decimals) : String(rounded)
+  const raw = rounded.toFixed(decimals)
   const [intPart = '0', fracPart] = raw.split('.')
   const grouped = useGrouping ? intPart.replace(/\B(?=(\d{3})+(?!\d))/g, ',') : intPart
   return fracPart !== undefined ? `${grouped}.${fracPart}` : grouped
@@ -218,10 +245,35 @@ export function formatExcelStyledNumber(
     return null
   }
   if (style.kind === 'percent') {
-    const pct = Number((num * 100).toFixed(6))
-    return `${Object.is(pct, -0) ? '0' : String(pct)}%`
+    const scaled = Number((num * 100).toFixed(Math.max(style.decimals, 6)))
+    const fixed = Math.abs(scaled).toFixed(style.decimals)
+    const isZero = /^0(?:\.0+)?$/.test(fixed)
+    return `${scaled < 0 && !isZero ? '-' : ''}${fixed}%`
   }
-  const neg = num < 0
   const formatted = formatGroupedNumber(Math.abs(num), style.decimals, style.useGrouping)
-  return `${neg ? '-' : ''}${style.symbol}${formatted}`
+  const isZero = /^0(?:,000)*(?:\.0+)?$/.test(formatted)
+  const sign = num < 0 && !isZero ? '-' : ''
+  if (style.kind === 'currency') {
+    return `${sign}${style.symbol}${formatted}`
+  }
+  return `${sign}${formatted}${style.suffix ?? ''}`
+}
+
+/** Formats a column's numeric/date style into a concise, digit-free label for the `[Format]` row under headers. */
+export function describeExcelColumnFormat(
+  style: ExcelNumberFormatStyle | null | undefined,
+  dateKind: ExcelDateStyleKind | null | undefined
+): string | null {
+  if (dateKind === 'date') { return 'date(YYYY-MM-DD)' }
+  if (dateKind === 'datetime') { return 'datetime(YYYY-MM-DD HH:MM)' }
+  if (dateKind === 'time') { return 'time(HH:MM)' }
+  if (!style) { return null }
+  const frac = style.decimals > 0 ? `.${'#'.repeat(style.decimals)}` : ''
+  if (style.kind === 'percent') { return `percent(#${frac}%)` }
+  const intPat = style.useGrouping ? '#,###' : '#'
+  if (style.kind === 'currency') { return `currency(${style.symbol}, ${intPat}${frac})` }
+  const suffix = style.suffix ? ` ${style.suffix}` : ''
+  return style.decimals === 0
+    ? `integer(${intPat})${suffix}`
+    : `decimal(${intPat}${frac})${suffix}`
 }

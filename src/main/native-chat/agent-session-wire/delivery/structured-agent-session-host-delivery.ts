@@ -235,7 +235,8 @@ export function createStructuredAgentSessionConversationDelivery(input: {
     keptOpens.adopted(sessionId, session)
     await settleInterruptedStructuredAgentSessionCommands(deps, sessionId, session)
     const switched = await commitPendingProviderSwitch(sessionId, { reconcile: true })
-    input.clientDelivery.publishRestored(sessionId)
+    // Finish baselining before callers append live notes so cold opens still emit completion edges.
+    await input.clientDelivery.publishRestored(sessionId)
     if (
       !switched &&
       (await session.journal.reads.input({ kind: 'recoverable-submissions' })).submissions.some(

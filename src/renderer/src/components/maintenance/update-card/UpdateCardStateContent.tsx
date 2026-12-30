@@ -99,7 +99,7 @@ export function UpdateCardStateContent({
   if (status.state === 'downloaded') {
     if (status.installing) {
       return (
-        <div className="flex flex-col gap-3 p-4" aria-busy="true">
+        <div className="flex flex-col gap-2 p-3" aria-busy="true">
           <div className="flex items-center gap-2">
             <Loader2 className="size-4 animate-spin text-muted-foreground" />
             <h3 className="text-sm font-semibold">
@@ -126,7 +126,7 @@ export function UpdateCardStateContent({
       )
     }
     return hasStartedDownload && !status.automaticDownload && !status.requiredByTeam ? (
-      <div className="p-4">
+      <div className="p-3">
         <p className="text-sm">{t('auto.components.UpdateCard.09a55c39b5', 'Installing...')}</p>
       </div>
     ) : (
@@ -145,11 +145,6 @@ export function UpdateCardStateContent({
         version={status.version}
         percent={status.percent}
         changelog={changelog}
-        prefersReducedMotion={prefersReducedMotion}
-        mediaFailed={mediaFailed}
-        mediaLoaded={mediaLoaded}
-        onMediaError={onMediaError}
-        onMediaLoad={onMediaLoad}
         onCollapse={onCollapse}
         showReleaseNotes={!isLocalBuild}
       />

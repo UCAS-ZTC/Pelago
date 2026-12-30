@@ -164,6 +164,20 @@ describe('R3-01 (R3-SEC-01) browser:true governance escalation blocks + headless
       )
     ).rejects.toThrow(/not found/i)
     expect(rtPairedDesk.pelagoOrg.getProposal).toHaveBeenCalledWith('prop-missing')
+
+    // "Do not ask about this again" is for the owner at this computer alone.
+    for (const elsewhere of ['paired-desktop', 'paired-mobile'] as const) {
+      for (const scope of ['address', 'for_good'] as const) {
+        const rt = makeBaseRuntime()
+        await expect(
+          decideMethod.handler(
+            { proposalId: 'prop-1', decision: 'approved', scope } as never,
+            makeCtx(elsewhere, rt)
+          )
+        ).rejects.toThrow(/on this computer/i)
+        expect(rt.pelagoOrg.getProposal).not.toHaveBeenCalled()
+      }
+    }
   })
 
   it('blocks browser:true and plugins on bots.create, bots.update privileged keys, and bots.delete while allowing paired desktop', async () => {

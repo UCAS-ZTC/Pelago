@@ -15,7 +15,6 @@ import {
 } from '../../shared/bots/bot-tidy-up'
 import type { BotMemoryHistoryRow } from '../../shared/bots/bot-memory-history'
 import { tidyUpSupported, type Bot } from '../../shared/bot-types'
-import { lookAroundSupported } from '../../shared/bots/bot-look-around'
 import { isVerifiedOwnerImConnectorBody } from '../../shared/bots/bot-memory-source'
 import { nativeChatProseToMarkdown } from '../../shared/native-chat/transcript/row-content/native-chat-prose'
 import { fenceQuotedText } from '../../shared/quoted-text-fence'
@@ -161,18 +160,7 @@ export function tidyUpOwed(
   return setting.on && tidyUpDue(state, now, setting.every, onSince, tidyUpStartOffset(bot.id))
 }
 
-/** Until every agent could tidy, only Look around's agents could; a bot on another agent that never
- *  set Tidy-up is offered it now, so its first run waits for the next night instead of catching up
- *  at once. Null when it needs no stamp. */
-export function tidyUpOfferedNow(
-  bot: Pick<Bot, 'agent' | 'tidyUp'>,
-  state: BotTidyUpState,
-  now: number
-): BotTidyUpState | null {
-  const offered =
-    lookAroundSupported(bot.agent) || bot.tidyUp !== undefined || state.offeredAt !== undefined
-  return offered || state.runs.length > 0 ? null : { ...state, offeredAt: now }
-}
+export { tidyUpOfferedNow } from './bot-memory-tidy-up-offer'
 
 export type TidyUpApplied = Pick<
   BotTidyUpSummary,

@@ -29,6 +29,7 @@ import {
 } from './model/pinned-home-tab'
 import { resolveRenderedTabStrip } from './strip/rendered-tab-strip'
 import type { TabPinOptions } from '@/store/slices/tabs/tabs-slice-contract'
+import { useTabBarFinishedTaskFolding } from './model/use-tab-bar-finished-task-folding'
 
 const EMPTY_ROWS: readonly ClientHostedBrowserRow[] = []
 const itemIdOf = (item: TabBarItem): string => item.id
@@ -81,14 +82,32 @@ function TabBarInner(props: TabBarProps): React.JSX.Element {
     () => findPinnedHomeTabId(projectedItems.orderedItems, homeBotFor),
     [projectedItems.orderedItems, homeBotFor]
   )
+  const { visibleOrderedItems, foldedFinishedTasks, onSelectFinishedTask } =
+    useTabBarFinishedTaskFolding({
+      bot,
+      worktreeId,
+      groupId: runtime.resolvedGroupId,
+      orderedItems: projectedItems.orderedItems,
+      activeVisibleTabId: projectedItems.activeVisibleTabId,
+      pinnedHomeId,
+      onActivate: props.onActivate,
+      onActivateAgentSession: props.onActivateAgentSession
+    })
+  const visibleSortableIds = useMemo(
+    () =>
+      visibleOrderedItems === projectedItems.orderedItems
+        ? projectedItems.sortableIds
+        : visibleOrderedItems.map((item) => item.id),
+    [projectedItems.orderedItems, projectedItems.sortableIds, visibleOrderedItems]
+  )
   // Why memoized: dnd-kit re-renders every tab in a context whose items array changes identity.
   const orderedItems = useMemo(
-    () => withPinnedHomeFirst(projectedItems.orderedItems, pinnedHomeId, itemIdOf),
-    [projectedItems.orderedItems, pinnedHomeId]
+    () => withPinnedHomeFirst(visibleOrderedItems, pinnedHomeId, itemIdOf),
+    [visibleOrderedItems, pinnedHomeId]
   )
   const sortableIds = useMemo(
-    () => withPinnedHomeFirst(projectedItems.sortableIds, pinnedHomeId, idOf),
-    [projectedItems.sortableIds, pinnedHomeId]
+    () => withPinnedHomeFirst(visibleSortableIds, pinnedHomeId, idOf),
+    [visibleSortableIds, pinnedHomeId]
   )
   const reorderedDropIndicators = useMemo(
     () =>
@@ -185,7 +204,9 @@ function TabBarInner(props: TabBarProps): React.JSX.Element {
       itemActions,
       surfaceRef,
       bot,
-      botGroup
+      botGroup,
+      foldedFinishedTasks,
+      onSelectFinishedTask
     },
     t
   )

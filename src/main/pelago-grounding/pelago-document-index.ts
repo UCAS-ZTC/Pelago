@@ -2,6 +2,20 @@
 import { clampUtf8TextPrefix } from '../../shared/text/utf8-byte-limits'
 import type { PelagoExtractionMethod } from '../../shared/ztc-bots/pelago-verified-artifact-contract'
 import type { PdfOutlineItem, PdfPageLineRange } from '../google/google-pdf-text-worker-protocol'
+import {
+  formatDocxLayoutSummary,
+  formatDocxPageSummary,
+  formatDocxPicturesLine,
+  formatDocxStatsLine,
+  type DocxMetrics
+} from './pelago-docx-format'
+import { formatXlsxSheetExtrasLines, type XlsxExtractedChart } from './pelago-xlsx-sheet-extras'
+import {
+  formatPptxSlideExtras,
+  type PptxChartSummary,
+  type PptxPictureSummary,
+  type PptxTableSummary
+} from './pelago-pptx-slide-scan'
 
 export type DocxHeadingEntry = {
   level: number
@@ -14,11 +28,21 @@ export type XlsxSheetSummary = {
   rows: number
   cols: number
   headers: string[]
+  merges?: readonly string[]
+  totalMerges?: number
+  autoFilter?: string
+  frozenRows?: number
+  frozenCols?: number
+  charts?: readonly XlsxExtractedChart[]
 }
 
 export type PptxSlideSummary = {
   slide: number
   title: string
+  pictures?: readonly PptxPictureSummary[]
+  tables?: readonly PptxTableSummary[]
+  charts?: readonly PptxChartSummary[]
+  hasNotes?: boolean
 }
 
 const PAGE_MARKER_RE = /^---\s*Page\s+(\d+)\s*---$/
@@ -190,6 +214,7 @@ export function formatXlsxDocumentMap(args: {
     const s = args.sheets[i]!
     const colPreview = s.headers.length > 0 ? ` | Headers: ${s.headers.slice(0, 8).join(', ')}` : ''
     lines.push(`- Sheet ${i + 1}: "${s.name}" (${s.rows} row(s) × ${s.cols} col(s))${colPreview}`)
+    lines.push(...formatXlsxSheetExtrasLines(s))
   }
   if (args.sheets.length > 1 || args.sheets.some((s) => s.rows > 60)) {
     lines.push(
@@ -199,15 +224,31 @@ export function formatXlsxDocumentMap(args: {
   return lines.join('\n')
 }
 
-/** Formats a lightweight DOCX Document Map listing detected headings and 1-based line numbers. */
+/** Formats a lightweight DOCX Document Map listing page count, structure counts, and 1-based headings. */
 export function formatDocxDocumentMap(args: {
   label: string
   totalLines: number
   headings: readonly DocxHeadingEntry[]
+  metrics?: DocxMetrics
 }): string {
+  const layoutPart = args.metrics
+    ? ` | Layout: ${formatDocxLayoutSummary(args.metrics.layout, args.metrics.images)}`
+    : ''
   const lines = [
-    `[Document Map · DOCX] ${args.label} — ${args.totalLines} extracted line(s)`
+    `[Document Map · DOCX] ${args.label} — ${args.totalLines} extracted line(s)${layoutPart}`
   ]
+  if (args.metrics) {
+    const picturesLine = args.metrics.pictures?.length
+      ? formatDocxPicturesLine(args.metrics.pictures)
+      : ''
+    if (picturesLine) {
+      lines.push(picturesLine)
+    }
+    lines.push(
+      `Pages: ${formatDocxPageSummary(args.metrics)}`,
+      `Stats: ${formatDocxStatsLine(args.metrics)}`
+    )
+  }
   if (args.headings.length > 0) {
     lines.push('Headings:')
     for (const h of args.headings.slice(0, 40)) {
@@ -238,7 +279,8 @@ export function formatPptxDocumentMap(args: {
     `[Document Map · PPTX] ${args.label} — ${args.totalSlides} slide(s) (${scope})`
   ]
   for (const s of args.slides.slice(0, 40)) {
-    lines.push(`- Slide ${s.slide}: ${s.title || '(untitled slide)'}`)
+    const extras = formatPptxSlideExtras(s)
+    lines.push(`- Slide ${s.slide}: ${s.title || '(untitled slide)'}${extras ? ` | ${extras}` : ''}`)
   }
   if (args.slides.length > 40) {
     lines.push(`  … (${args.slides.length - 40} more slide(s))`)

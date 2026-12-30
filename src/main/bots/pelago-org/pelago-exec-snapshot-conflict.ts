@@ -20,6 +20,7 @@ import {
 import { assertNoSymlinkBetween } from '../../pelago-direct/pelago-direct-path-sandbox'
 import { hasSensitiveExternalRelativePath } from '../../pelago-direct/pelago-direct-readonly-allowlist'
 import { hasProtectedWritableExternalPath } from '../../pelago-direct/pelago-direct-writable-allowlist'
+import { isForbiddenOwnerNamedWritePath } from '../owner-named-places/owner-named-write-policy'
 import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
 import { InvalidArgumentError } from '../../runtime/rpc/core'
 import { windowsFsPath } from '../../wsl/filesystem/wsl-unc-drive-fs-path'
@@ -47,6 +48,19 @@ function sameResolvedPath(a: string, b: string): boolean {
   return process.platform === 'win32' ? normA.toLowerCase() === normB.toLowerCase() : normA === normB
 }
 
+const IRREVERSIBLE_ROLLBACK_MESSAGES: Readonly<Record<string, string>> = {
+  main_worktree: 'Changes inside a main worktree cannot be automatically rolled back.',
+  outside_workspace:
+    'Changes outside an authorized employee folder cannot be automatically rolled back.',
+  not_seen_before:
+    'Earlier file content was not captured before this change, so it cannot be automatically rolled back.',
+  diff_mismatch:
+    'The engine diff did not match the file on disk, so it cannot be automatically rolled back.',
+  not_text: 'Non-text file changed without asking cannot be automatically rolled back.',
+  blob_write_failed:
+    'Rollback snapshot could not be stored safely, so this change cannot be automatically rolled back.'
+}
+
 /** Validates authorized rollback root, path containment, sensitive filters, and symlink safety BEFORE canonicalizing. */
 export async function validateFileRollbackContext(
   runtime: OrcaRuntimeService,
@@ -59,10 +73,10 @@ export async function validateFileRollbackContext(
   }
   const before = rawBefore as unknown as PelagoExecFileBeforeSnapshot
   if (before.irreversible === true) {
+    const reason = before.snapshotOmittedReason
     throw new InvalidArgumentError(
-      before.snapshotOmittedReason === 'main_worktree'
-        ? 'Changes inside a main worktree cannot be automatically rolled back.'
-        : 'This file change exceeded the rollback snapshot size limit and cannot be automatically rolled back.'
+      (reason && IRREVERSIBLE_ROLLBACK_MESSAGES[reason]) ||
+        'This file change exceeded the rollback snapshot size limit and cannot be automatically rolled back.'
     )
   }
   if (rawAfter.kind !== 'exec_file_after') {
@@ -98,6 +112,12 @@ export async function validateFileRollbackContext(
     throw new InvalidArgumentError(
       'Target file resolved through a symbolic link or outside its authorized rollback root.'
     )
+  }
+  if (
+    before.zoneKind === 'owner_named_place' &&
+    (isForbiddenOwnerNamedWritePath(rawTarget) || isForbiddenOwnerNamedWritePath(targetAbs))
+  ) {
+    throw new InvalidArgumentError(`Refusing rollback on protected path "${before.displayPath}".`)
   }
   return { before, after, containingRoot, targetAbs, relPosix }
 }

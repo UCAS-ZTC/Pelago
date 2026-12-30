@@ -8,6 +8,7 @@ import {
   SelectValue
 } from '@/components/ui/select'
 import { useTranslate } from '@/i18n/use-translate'
+import { ZTC_EVENT_DEFAULT_COOLDOWN_MS } from '../../../../shared/ztc-events/ztc-event-types'
 import { MoreSettings } from '../automations/MoreSettings'
 
 export function ZtcEventGovernanceSection({
@@ -24,7 +25,11 @@ export function ZtcEventGovernanceSection({
   children?: React.ReactNode
 }): React.JSX.Element {
   const t = useTranslate()
-  const changed = [matchMode !== 'all', maxDepth !== 6, cooldownMs > 0].filter(Boolean).length
+  const changed = [
+    matchMode !== 'all',
+    maxDepth !== 6,
+    cooldownMs !== ZTC_EVENT_DEFAULT_COOLDOWN_MS
+  ].filter(Boolean).length
 
   return (
     <div className="border-t border-border/60 pt-2">
@@ -89,6 +94,12 @@ export function ZtcEventGovernanceSection({
                   onChange({ cooldownMs: Math.round(Math.max(0, Number(e.target.value) || 0) * 1000) })
                 }
               />
+              <span className="text-3xs text-muted-foreground">
+                {t(
+                  'ztc.events.editor.cooldownHint',
+                  'If the same thing happens again in this time, it is recorded and nothing else is done. 0 means no wait.'
+                )}
+              </span>
             </label>
           </div>
         </div>

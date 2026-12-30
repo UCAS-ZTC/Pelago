@@ -6,10 +6,16 @@ import { getAppEnvironment, hasAppEnvironment } from '../../shared/app-lifecycle
 import { decodeWindowsShellOutput } from '../windows/windows-shell-output-decoding'
 import { windowsFsPath } from '../wsl/filesystem/wsl-unc-drive-fs-path'
 import { parseSafeGovernedCliCommandArgv } from './pelago-direct-bot-report-command'
+import { commandInvokesGh } from './pelago-direct-gh-read'
 import { parseSafeLocalGitCommitCommandSteps } from './pelago-direct-git-commit-command'
 import { scrubDirectToolText } from './pelago-direct-output-sanitizer'
 import { resolveSandboxedDirPath } from './pelago-direct-path-sandbox'
-import { buildSafeReadOnlyGitArgv } from './pelago-direct-readonly-shell'
+import { readOnlyPythonCommandOpens, stripUntrustedPythonEnv } from './pelago-direct-python-fs-check'
+import { inspectReadOnlyGitRepoSync } from './pelago-direct-readonly-git-repo'
+import {
+  buildSafeReadOnlyGitArgv,
+  parseStrictReadOnlyGitCommand
+} from './pelago-direct-readonly-shell'
 import {
   compressPostScrubShellOutput,
   recordRtkCompressionToFinopsLedger,
@@ -123,6 +129,10 @@ export async function runDirectSandboxedShell(args: {
   signal?: AbortSignal
   baseEnv?: Readonly<Record<string, string | undefined>>
   vaultSecrets?: readonly string[]
+  readonlyAllowedDirs?: readonly string[]
+  writableAllowedDirs?: readonly string[]
+  subordinateHomes?: readonly string[]
+  actsForOwner?: boolean
   rtkOutputCompression?: boolean
   rtkFinopsLedger?: RtkFinopsRecorderTarget | null
   botId?: string
@@ -172,7 +182,48 @@ export async function runDirectSandboxedShell(args: {
       signal: args.signal
     })
   }
-  const safeReadOnlyGitArgs = directCli ? null : buildSafeReadOnlyGitArgv(command)
+  if (commandInvokesGh(command)) {
+    env.GH_PAGER = 'cat'
+    env.PAGER = 'cat'
+    env.GH_PROMPT_DISABLED = '1'
+  }
+  const gitScope = {
+    launchDirectory: args.launchDirectory,
+    readonlyAllowedDirs: args.readonlyAllowedDirs,
+    writableAllowedDirs: args.writableAllowedDirs,
+    subordinateHomes: args.subordinateHomes,
+    actsForOwner: args.actsForOwner,
+    cwd: args.cwd
+  }
+  if (readOnlyPythonCommandOpens(command, { ...gitScope, env }) !== null) {
+    stripUntrustedPythonEnv(env)
+  }
+  const parsedReadOnlyGit = directCli
+    ? null
+    : parseStrictReadOnlyGitCommand(command, { ...gitScope, skipRepoConfigCheck: true })
+  let safeReadOnlyGitArgs: string[] | null = null
+  if (parsedReadOnlyGit) {
+    let resolvedTargetDir: string | undefined
+    if (parsedReadOnlyGit.targetDir) {
+      resolvedTargetDir = (
+        await resolveSandboxedDirPath(args.launchDirectory, parsedReadOnlyGit.targetDir, gitScope)
+      ).dirPath
+    }
+    const inspectDir = resolvedTargetDir ?? dirPath
+    const inspectRoot = parsedReadOnlyGit.matchedRoot ?? args.launchDirectory
+    const inspectRoots = parsedReadOnlyGit.allowedRoots ?? [args.launchDirectory]
+    const repoInfo = inspectReadOnlyGitRepoSync(inspectDir, inspectRoot, inspectRoots, {
+      isExplicitC: Boolean(resolvedTargetDir)
+    })
+    if (!repoInfo.gitBoundarySafe || repoInfo.hasInclude) {
+      throw new Error('Refusing read-only Git command on a repository with unsafe .git boundary or include directives.')
+    }
+    safeReadOnlyGitArgs = buildSafeReadOnlyGitArgv(command, {
+      ...gitScope,
+      ...(resolvedTargetDir ? { resolvedTargetDir } : {}),
+      disableFilters: repoInfo.filterNames
+    })
+  }
   const invocation = directCli
     ? directCli
     : safeReadOnlyGitArgs

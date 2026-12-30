@@ -18,7 +18,7 @@ const PRIVATE_OR_ON_SCREEN = new Set(
     // Sessions and messages of other agents; employees have their own tools for these.
     'agent orchestration search',
     // For people who set Pelago up or write plugins, not for work an employee does.
-    'agent-context jira mcp plugin ports workspace google host'
+    'jira mcp plugin ports workspace google host'
   ].flatMap((groups) => groups.split(' '))
 )
 /** Single commands that sound like a view but do something, or show what came from outside. */
@@ -28,8 +28,16 @@ const ASKS = new Set([
   'bot import plan',
   'bot import read',
   'bot import sources',
+  // It starts the employee's tool servers to ask them.
+  'bot pipeline tools',
   'repo unhide',
-  'webhooks calls'
+  'webhooks calls',
+  // Tools as commands: free where the built-in tool is, but never in a look, which has no such tools.
+  'bot a2a list',
+  'bot browser snapshot',
+  'bot vault list',
+  'bot web read',
+  'bot web search'
 ])
 
 describe('commands that count as viewing', () => {

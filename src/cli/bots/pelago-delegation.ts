@@ -1,5 +1,12 @@
 // CLI commands for Pelago hierarchical delegations: dispatch, report, escalate, and delegation list/accept/reject/cancel.
 import type { PelagoDelegationRecord } from '../../shared/ztc-bots/pelago-delegation-contract'
+import { handleBotDelegationAccept } from './pelago-delegation-batch-format'
+import { parseReportChecksFlags } from './pelago-report-checks-flag'
+import {
+  formatCliDelegationListRow,
+  formatCliSkippedSharedFilesSuffix,
+  parseDispatchSharedFilesFlag
+} from './pelago-delegation-shared-files-cli'
 import {
   PELAGO_DELEGATION_GRANT_SCOPES,
   PELAGO_MAX_DELEGATION_TIMEOUT_MINUTES,
@@ -7,6 +14,7 @@ import {
   type PelagoDelegationGrantScope
 } from '../../shared/ztc-bots/pelago-org-schema'
 import { getBooleanFlag, getOptionalStringFlag } from '../arguments/flags'
+import { getTextOrFileFlag } from '../arguments/text-or-file-flag'
 import type { CommandHandler } from '../dispatch/dispatch'
 import { printResult } from '../output/command-result-output'
 import { RuntimeClientError } from '../runtime/connection/types'
@@ -61,14 +69,14 @@ export const PELAGO_DELEGATION_HANDLERS: Record<string, CommandHandler> = {
   'bot dispatch': async ({ flags, client, json }) => {
     const toBot = getOptionalStringFlag(flags, 'to')?.trim()
     const title = getOptionalStringFlag(flags, 'title')?.trim()
-    const body = getOptionalStringFlag(flags, 'body')?.trim()
+    const body = getTextOrFileFlag(flags, 'body')
     if (!toBot || !title || !body) {
       throw new RuntimeClientError(
         'invalid_argument',
-        'Required: --to <subordinate> --title <str> --body <str>'
+        'Required: --to <subordinate> --title <str> and --body <str> or --body-file <path>'
       )
     }
-    const criteria = getOptionalStringFlag(flags, 'criteria')?.trim()
+    const criteria = getTextOrFileFlag(flags, 'criteria')
     const batchId = getOptionalStringFlag(flags, 'batch')?.trim()
     const expectedCountRaw = getOptionalStringFlag(flags, 'expected-count')?.trim()
     let expectedCount: number | undefined
@@ -90,6 +98,7 @@ export const PELAGO_DELEGATION_HANDLERS: Record<string, CommandHandler> = {
     const parentDelegationId = getOptionalStringFlag(flags, 'parent')?.trim()
     const notifyPolicy = getOptionalStringFlag(flags, 'notify')?.trim()
     const grantScopes = parseGrantScopes(getOptionalStringFlag(flags, 'grant'))
+    const sharedFiles = parseDispatchSharedFilesFlag(flags)
     const tier = getOptionalStringFlag(flags, 'tier')?.trim()
     const specialty = getOptionalStringFlag(flags, 'specialty')?.trim()
     const timeoutShortRaw = getOptionalStringFlag(flags, 'timeout')?.trim()
@@ -138,6 +147,7 @@ export const PELAGO_DELEGATION_HANDLERS: Record<string, CommandHandler> = {
         ...(parentDelegationId ? { parentDelegationId } : {}),
         ...(notifyPolicy ? { notifyPolicy } : {}),
         ...(grantScopes ? { grantScopes } : {}),
+        ...(sharedFiles ? { sharedFiles } : {}),
         ...(tier ? { tier } : {}),
         ...(specialty ? { specialty } : {}),
         ...(timeoutMinutes !== undefined ? { timeoutMinutes } : {}),
@@ -149,14 +159,14 @@ export const PELAGO_DELEGATION_HANDLERS: Record<string, CommandHandler> = {
       res,
       json,
       ({ delegation }) =>
-        `Dispatched ${delegation.delegationId} -> ${delegation.assigneeBotId} (${delegation.title}) [notify=${delegation.notifyPolicy}].`
+        `Dispatched ${delegation.delegationId} -> ${delegation.assigneeBotId} (${delegation.title}) [notify=${delegation.notifyPolicy}${delegation.sharedFiles?.length ? ` files=${delegation.sharedFiles.length}` : ''}].${formatCliSkippedSharedFilesSuffix(delegation)}`
     )
   },
 
   'bot report': async ({ flags, client, json }) => {
-    const summary = getOptionalStringFlag(flags, 'summary')?.trim()
+    const summary = getTextOrFileFlag(flags, 'summary')
     if (!summary) {
-      throw new RuntimeClientError('invalid_argument', 'Missing --summary <deliverable>')
+      throw new RuntimeClientError('invalid_argument', 'Missing --summary <deliverable> or --summary-file <path>')
     }
     const delegationId = getOptionalStringFlag(flags, 'delegation')?.trim()
     const result = parseJsonObject(getOptionalStringFlag(flags, 'result-json'), '--result-json')
@@ -191,6 +201,7 @@ export const PELAGO_DELEGATION_HANDLERS: Record<string, CommandHandler> = {
         )
       }
     }
+    const checks = parseReportChecksFlags(flags)
     const res = await callBots<{ delegation: PelagoDelegationRecord }>(
       client,
       'bots.delegation.report',
@@ -200,6 +211,7 @@ export const PELAGO_DELEGATION_HANDLERS: Record<string, CommandHandler> = {
         ...(result ? { result } : {}),
         ...(artifactIds?.length ? { artifactIds } : {}),
         ...(deliverablePaths?.length ? { deliverablePaths } : {}),
+        ...(checks?.length ? { checks } : {}),
         ...pelagoCliBotCaller()
       }
     )
@@ -212,9 +224,9 @@ export const PELAGO_DELEGATION_HANDLERS: Record<string, CommandHandler> = {
   },
 
   'bot escalate': async ({ flags, client, json }) => {
-    const reason = getOptionalStringFlag(flags, 'reason')?.trim()
+    const reason = getTextOrFileFlag(flags, 'reason')
     if (!reason) {
-      throw new RuntimeClientError('invalid_argument', 'Missing --reason <blocker>')
+      throw new RuntimeClientError('invalid_argument', 'Missing --reason <blocker> or --reason-file <path>')
     }
     const delegationId = getOptionalStringFlag(flags, 'delegation')?.trim()
     const severity = getOptionalStringFlag(flags, 'severity')?.trim()
@@ -252,35 +264,18 @@ export const PELAGO_DELEGATION_HANDLERS: Record<string, CommandHandler> = {
     printResult(res, json, ({ delegations }) =>
       delegations.length === 0
         ? 'No delegations recorded.'
-        : delegations
-            .map(
-              (item) =>
-                `${item.delegationId} [${item.status}${item.autoCaptured ? ':auto' : ''}] ${item.title}  assignee=${item.assigneeBotId}${item.batchId ? ` batch=${item.batchId}` : ''}`
-            )
-            .join('\n')
+        : delegations.map(formatCliDelegationListRow).join('\n')
     )
   },
 
-  'bot delegation accept': async ({ flags, client, json }) => {
-    const delegationId = getOptionalStringFlag(flags, 'id')?.trim()
-    if (!delegationId) {
-      throw new RuntimeClientError('invalid_argument', 'Missing --id <D-xxx>')
-    }
-    const feedback = getOptionalStringFlag(flags, 'feedback')?.trim()
-    const res = await callBots<{ delegation: PelagoDelegationRecord }>(
-      client,
-      'bots.delegation.action',
-      { delegationId, action: 'accept', ...(feedback ? { feedback } : {}), ...pelagoCliBotCaller() }
-    )
-    printResult(res, json, ({ delegation }) => `Accepted delegation ${delegation.delegationId}.`)
-  },
+  'bot delegation accept': handleBotDelegationAccept,
 
   'bot delegation reject': async ({ flags, client, json }) => {
     const delegationId = getOptionalStringFlag(flags, 'id')?.trim()
     if (!delegationId) {
       throw new RuntimeClientError('invalid_argument', 'Missing --id <D-xxx>')
     }
-    const feedback = getOptionalStringFlag(flags, 'feedback')?.trim()
+    const feedback = getTextOrFileFlag(flags, 'feedback')
     const res = await callBots<{ delegation: PelagoDelegationRecord }>(
       client,
       'bots.delegation.action',
@@ -289,7 +284,7 @@ export const PELAGO_DELEGATION_HANDLERS: Record<string, CommandHandler> = {
     printResult(res, json, ({ delegation }) =>
       delegation.status === 'escalated'
         ? `Delegation ${delegation.delegationId} exceeded max revisions and was escalated.`
-        : `Requested rework (${delegation.revisionCount}/${delegation.maxRevisions}) for ${delegation.delegationId}.`
+        : `Requested rework (${delegation.revisionCount}/${delegation.maxRevisions}) for ${delegation.delegationId}.${formatCliSkippedSharedFilesSuffix(delegation)}`
     )
   },
 
@@ -298,7 +293,7 @@ export const PELAGO_DELEGATION_HANDLERS: Record<string, CommandHandler> = {
     if (!delegationId) {
       throw new RuntimeClientError('invalid_argument', 'Missing --id <D-xxx>')
     }
-    const feedback = getOptionalStringFlag(flags, 'feedback')?.trim()
+    const feedback = getTextOrFileFlag(flags, 'feedback')
     const res = await callBots<{ delegation: PelagoDelegationRecord }>(
       client,
       'bots.delegation.action',

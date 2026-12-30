@@ -12,7 +12,7 @@ import {
   parseTranscriptLines,
   type ParentTranscriptDirective
 } from './antigravity-child-transcript-codec'
-import { readSwarmMembersFile } from './antigravity-swarm-members'
+import { readSwarmMembersFile, type SwarmMembersFileStat } from './antigravity-swarm-members'
 
 const MAX_PENDING_INVOKE_LABELS = 64
 
@@ -27,7 +27,7 @@ export type PendingInvokeLabel = {
 }
 
 export type SwarmSyncState = {
-  stat: { mtimeMs: number; size: number }
+  stat: SwarmMembersFileStat
   hasSeenSnapshot: boolean
   hasBlockedMembers: boolean
 }

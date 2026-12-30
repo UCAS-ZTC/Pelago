@@ -41,6 +41,19 @@ describe('localizePelagoDirectTurnNotice (W0-01 compact tools count localization
     }
   })
 
+  it('localizes oversized file no-undo warning across all three locales', () => {
+    const text = 'This file is too large to back up; changing it cannot be undone.'
+    expect(localizePelagoDirectTurnNotice(text, makeTranslator(enOverlay) as never)).toBe(
+      enOverlay.ztc.org.proposals.impactFileTooLargeNoUndo
+    )
+    expect(localizePelagoDirectTurnNotice(text, makeTranslator(zhOverlay) as never)).toBe(
+      '\u8fd9\u4e2a\u6587\u4ef6\u592a\u5927\uff0c\u6539\u4e86\u4e0d\u80fd\u64a4\u9500\u3002'
+    )
+    expect(localizePelagoDirectTurnNotice(text, makeTranslator(zhHantOverlay) as never)).toBe(
+      zhHantOverlay.ztc.org.proposals.impactFileTooLargeNoUndo
+    )
+  })
+
   it('localizes "(37 tools available)" compact mode notices into zh, zh-Hant, and en', () => {
     const rawNotice =
       'Compact tool mode enabled for group/gm (37 tools available): loaded 9 core tools with on-demand expansion.'
@@ -373,6 +386,28 @@ describe('busy model service retry notice', () => {
   })
 })
 
+describe('a turn that went in circles', () => {
+  it('says why it was stopped in the chat language', () => {
+    expect(
+      localizePelagoDirectTurnNotice(
+        'Stopped: the same thing was asked for again and again, and nothing new came of it.',
+        makeTranslator(zhOverlay) as never
+      )
+    ).toBe('已停下：一直在重复查同一样东西，没有得到新内容。')
+  })
+})
+
+describe('cut answer notice', () => {
+  it('says in the chat language that the answer goes on', () => {
+    expect(
+      localizePelagoDirectTurnNotice(
+        'Model connection dropped in the middle of the reply; trying again (1/2).',
+        makeTranslator(zhOverlay) as never
+      )
+    ).toBe('模型连接在回复中途断开，正在接着往下说（1/2）。')
+  })
+})
+
 describe('model stand-in notice', () => {
   it('names both models in the chat language', () => {
     expect(
@@ -382,6 +417,17 @@ describe('model stand-in notice', () => {
       )
     ).toBe(
       '你选的模型 mine/big 现在用不了，这个聊天先改用 other/group/small。可以在「模型路由中心」检查它的连接。'
+    )
+  })
+
+  it('says that no model is left in the chat language', () => {
+    expect(
+      localizePelagoDirectTurnNotice(
+        'The chosen model mine/big is switched off or has no key, and no other model can take over.',
+        makeTranslator(zhOverlay) as never
+      )
+    ).toBe(
+      '你选的模型 mine/big 已停用或没有密钥，也没有别的模型能接替。请在「模型路由中心」启用它，或给这个员工换一个模型。'
     )
   })
 })

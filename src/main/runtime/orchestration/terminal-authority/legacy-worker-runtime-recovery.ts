@@ -38,6 +38,7 @@ import {
 import { isTerminalHandle } from '../../../../shared/terminal/terminal-handle-prefix'
 import type { RuntimeTerminalPromptSubmitHold } from '../../../../shared/terminal/runtime/runtime-terminal-send-contract'
 import { isStructuredWorkerHandle } from '../../../../shared/orchestration/workers/structured-worker-handle'
+import { createRuntimeHandedWorkRestartLaunchDeps } from '../../../bots/bot-handed-work-restart-runtime'
 
 export abstract class LegacyWorkerRuntimeRecovery extends RuntimeWorkspaceSessionFlush {
   protected abstract getResolvedWorktreeMap(): Promise<Map<string, ResolvedWorktree>>
@@ -57,13 +58,29 @@ export abstract class LegacyWorkerRuntimeRecovery extends RuntimeWorkspaceSessio
   protected continueAfterStartupRestoration(restoration: Promise<void>): Promise<void> {
     const launch = this.structuredAgentSessionLaunchContinuation
     return restoration.then(
-      () =>
+      () => {
+        const host = getStructuredAgentSessionHost()
+        const handedWork = host
+          ? createRuntimeHandedWorkRestartLaunchDeps(
+              {
+                store: this.store,
+                bots: this.bots,
+                pelagoOrg: this.pelagoOrg,
+                pelagoPipelines: this.pelagoPipelines,
+                getExistingOrchestrationDb: () => this.getExistingOrchestrationDb(),
+                notifier: this.notifier
+              },
+              host
+            )
+          : undefined
         launch.start(
           structuredAgentSessionLaunchContinuationDeps(
-            getStructuredAgentSessionHost(),
-            () => this.store?.getSettings?.()?.nativeChatResumeWorkOnRestart === true
+            host,
+            () => this.store?.getSettings?.()?.nativeChatResumeWorkOnRestart === true,
+            handedWork
           )
-        ),
+        )
+      },
       (error: unknown) => {
         launch.start(undefined, { retryable: true })
         throw error

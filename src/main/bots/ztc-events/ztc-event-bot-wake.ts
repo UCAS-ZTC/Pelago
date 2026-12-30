@@ -38,10 +38,10 @@ export async function wakeBotFromZtcEvent(
   let routed: Awaited<ReturnType<typeof resolveTaskRouteForBot>> = null
   try {
     routed = await resolveTaskRouteForBot(runtime, bot, {
+      role: 'main',
       taskKind: 'report_upward',
       actsForOwner: false,
-      requiresTools: true,
-      sameAgentOnly: input.target === 'chat'
+      requiresTools: true
     })
   } catch (err) {
     if (err instanceof PelagoPolicyRouteBlockedError) {

@@ -6,6 +6,7 @@ import type {
   ModelFabricIrPart,
   ModelFabricIrUsage
 } from '../model-fabric/model-fabric-ir-types'
+import { mergeExternalWriteScopes } from '../bots/owner-named-places/owner-named-write-policy'
 import {
   ENABLE_TOOLS_TOOL_NAME,
   type PelagoDirectCompactToolController
@@ -23,6 +24,7 @@ import type { DirectStreamIterationResult } from './pelago-direct-stream-iterati
 import { dispatchDirectToolCall } from './pelago-direct-tool-dispatch'
 import { toolsForDirectMode } from './pelago-direct-tool-policy'
 import { healDirectToolCall } from './pelago-direct-tool-schema-repair'
+import { capRecentToolResultImages } from './pelago-direct-turn-images'
 import type { PelagoDirectTurnParams, PelagoDirectTurnResult } from './pelago-direct-turn-loop-types'
 import { resolveDirectModelSupportsVision } from './pelago-direct-vision-gate'
 
@@ -173,8 +175,42 @@ export async function executeDirectIterationTools(input: {
     const liveStructuredWorker = params.getIsStructuredWorkerSession
       ? params.getIsStructuredWorkerSession()
       : params.isStructuredWorkerSession === true
+    const liveApprovedRead =
+      liveActsForOwner === true &&
+      params.readOnlyMode === null &&
+      params.pelagoDirectCollab?.executionGovernance?.approvedExternalReadPlaces
+        ? await params.pelagoDirectCollab.executionGovernance
+            .approvedExternalReadPlaces(params.sessionId)
+            .catch(() => ({ dirs: [], files: [] }))
+        : null
+    const liveApprovedWrite =
+      liveActsForOwner === true &&
+      params.readOnlyMode === null &&
+      params.pelagoDirectCollab?.executionGovernance?.approvedExternalWritePlaces
+        ? await params.pelagoDirectCollab.executionGovernance
+            .approvedExternalWritePlaces(params.sessionId)
+            .catch(() => ({ dirs: [], files: [] }))
+        : null
+    const mergedExternalWriteScope =
+      liveApprovedWrite && (liveApprovedWrite.dirs.length > 0 || liveApprovedWrite.files.length > 0)
+        ? mergeExternalWriteScopes(params.externalWriteScope, {
+            approvedDirs: liveApprovedWrite.dirs,
+            approvedFiles: liveApprovedWrite.files
+          })
+        : params.externalWriteScope
+    const mergedReadonlyDirs =
+      liveApprovedRead && liveApprovedRead.dirs.length > 0
+        ? [...new Set([...(params.readonlyAllowedDirs ?? []), ...liveApprovedRead.dirs])]
+        : params.readonlyAllowedDirs
+    const mergedReadonlyFiles =
+      liveApprovedRead && liveApprovedRead.files.length > 0
+        ? [...new Set([...(params.readonlyAllowedFiles ?? []), ...liveApprovedRead.files])]
+        : params.readonlyAllowedFiles
     const dispatched = await dispatchDirectToolCall(call, {
       ...params,
+      ...(mergedReadonlyDirs ? { readonlyAllowedDirs: mergedReadonlyDirs } : {}),
+      ...(mergedReadonlyFiles ? { readonlyAllowedFiles: mergedReadonlyFiles } : {}),
+      ...(mergedExternalWriteScope ? { externalWriteScope: mergedExternalWriteScope } : {}),
       activeSelection: activeSelection ?? params.selection,
       supportsVision,
       isStructuredWorkerSession: liveStructuredWorker,
@@ -188,7 +224,9 @@ export async function executeDirectIterationTools(input: {
       ...(liveActsForOwner !== true
         ? {
             writableAllowedDirs: [],
+            externalWriteScope: undefined,
             readonlyAllowedWorkspaces: [],
+            readonlyAllowedFiles: [],
             subordinateHomes: [],
             readonlyAllowedDirs: params.readonlyAllowedDirs?.filter(
               (folder) => !params.subordinateHomes?.includes(folder)
@@ -217,7 +255,11 @@ export async function executeDirectIterationTools(input: {
       return 'interrupted'
     }
     resultParts.push(dispatched.part)
+    if (dispatched.part.kind === 'tool_result' && dispatched.part.images?.length) {
+      capRecentToolResultImages([{ role: 'user', parts: resultParts }])
+    }
   }
   messages.push({ role: 'user', parts: resultParts })
+  capRecentToolResultImages(messages)
   return 'continue'
 }

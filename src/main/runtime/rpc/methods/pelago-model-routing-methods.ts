@@ -35,10 +35,10 @@ import {
 } from '../../../bots/pelago-org/pelago-governance-runtime-auth'
 import { defineMethod, InvalidArgumentError } from '../core'
 import { assertHostDesktopOwner } from './bots-caller-gates'
+import { resolvePelagoActsForOwner } from './pelago-acts-for-owner'
 import {
   findPelagoBotBySelector,
-  PELAGO_MODEL_BOT_ACTION_METHODS,
-  resolvePelagoActsForOwner
+  PELAGO_MODEL_BOT_ACTION_METHODS
 } from './pelago-model-bot-actions-methods'
 import {
   PELAGO_MODEL_CLEAR_LEDGER_METHOD,

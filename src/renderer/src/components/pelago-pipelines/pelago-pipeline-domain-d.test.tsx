@@ -269,7 +269,7 @@ describe('Domain D SOP Pipeline fixes (D-05, D-09, D-12, D-13, D-14)', () => {
     }
     render(<PelagoPipelineAgentStepFields node={agentNode} bots={[]} onChange={vi.fn()} />)
     fireEvent.click(screen.getByRole('button', { name: 'More settings' }))
-    const hint = screen.getByText('Pelago picks what fits the step.')
+    const hint = screen.getByText(/The employee works on this step as in a chat/)
     expect(hint.parentElement?.className).toContain('flex-col')
     expect(hint.parentElement?.className).not.toContain('sm:grid-cols-[12rem_minmax(0,1fr)]')
   })

@@ -40,6 +40,7 @@ import type {
   ExternalCliAskResolutionDecision,
   UnifiedApprovalAsk
 } from '../../../../shared/approvals/unified-approval-ask'
+import type { PelagoRestartCheckReport } from '../../../../shared/ztc-bots/pelago-restart-check-contract'
 
 export { usePelagoOrgState } from './use-pelago-org-state'
 
@@ -66,6 +67,7 @@ export type PelagoOrgStateSnapshot = {
   pendingExternalCliAsks?: UnifiedApprovalAsk[]
   recentAudits: PelagoGovernanceAuditRecord[]
   delegations: PelagoDelegationRecord[]
+  restartCheck?: PelagoRestartCheckReport | null
 }
 
 export function fetchPelagoOrgState(
@@ -215,8 +217,9 @@ export function fetchPelagoDesktopBriefingStatus(
   return callRuntimeRpc(target, 'pelago.digest.status', {})
 }
 
-/** `matter` also approves later requests of the same kind for the same matter. */
-export type PelagoApprovalScope = 'once' | 'matter'
+/** `matter` also approves later requests of the same kind for the same matter, `address` every later call of this
+ *  address of the saved service, and `for_good` allows this kind of request without asking again. */
+export type PelagoApprovalScope = 'once' | 'matter' | 'address' | 'for_good'
 
 export function decidePelagoProposal(
   params: {

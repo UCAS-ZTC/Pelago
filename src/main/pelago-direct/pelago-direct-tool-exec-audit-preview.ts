@@ -32,22 +32,31 @@ export async function resolveFileTargetForAudit(
   args: Record<string, unknown>,
   ctx: DirectToolDispatchContext
 ): Promise<
-  | { ok: true; absPath: string; displayPath: string }
+  | { ok: true; absPath: string; displayPath: string; isExternalOwnerPlace?: boolean }
   | { ok: false; sandboxError?: string }
 > {
   const rawPath = directFileToolPath(toolName, args)
   if (!rawPath) {
     return { ok: false }
   }
-  const writeOpts = ctx.writableAllowedDirs?.length
-    ? { writableAllowedDirs: ctx.writableAllowedDirs }
-    : undefined
+  const writeOpts =
+    ctx.writableAllowedDirs?.length || ctx.externalWriteScope
+      ? {
+          ...(ctx.writableAllowedDirs?.length ? { writableAllowedDirs: ctx.writableAllowedDirs } : {}),
+          ...(ctx.externalWriteScope ? { externalWriteScope: ctx.externalWriteScope } : {})
+        }
+      : undefined
   try {
     const resolved =
       toolName === 'delete_file'
         ? await resolveSandboxedDeletePath(ctx.launchDirectory, rawPath, writeOpts)
         : await resolveSandboxedWritePath(ctx.launchDirectory, rawPath, writeOpts)
-    return { ok: true, absPath: resolved.targetPath, displayPath: resolved.displayPath }
+    return {
+      ok: true,
+      absPath: resolved.targetPath,
+      displayPath: resolved.displayPath,
+      ...(resolved.isExternalOwnerPlace ? { isExternalOwnerPlace: true } : {})
+    }
   } catch (err) {
     if (err instanceof PathSandboxError) {
       return { ok: false, sandboxError: err.message }
@@ -115,4 +124,15 @@ export async function buildPreApprovalFileDiffPreview(
     return undefined
   }
   return undefined
+}
+
+/** Emits a pre-edit notice when an auto-allowed file edit targets a file too large to snapshot for undo. */
+export function emitOversizedNoUndoNoticeIfNeeded(
+  gateKind: string,
+  omittedReason: string | null | undefined,
+  emitNotice?: (message: string) => void
+): void {
+  if (gateKind !== 'approved' && omittedReason === 'exceeds_max_bytes') {
+    emitNotice?.('This file is too large to back up; changing it cannot be undone.')
+  }
 }

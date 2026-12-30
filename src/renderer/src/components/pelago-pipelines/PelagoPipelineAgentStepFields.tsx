@@ -21,11 +21,9 @@ import {
 import {
   PELAGO_PIPELINE_OUTPUT_MODES,
   PELAGO_PIPELINE_PERSONA_MODES,
-  PELAGO_PIPELINE_STEP_MODES,
   type PelagoPipelineAgentStepNode,
   type PelagoPipelineOutputMode,
-  type PelagoPipelinePersonaMode,
-  type PelagoPipelineStepExecutionMode
+  type PelagoPipelinePersonaMode
 } from '../../../../shared/ztc-bots/pelago-pipeline-contract'
 import {
   pelagoTierActiveClass,
@@ -33,6 +31,7 @@ import {
 } from '../settings/bots/ztc-shared/pelago-model-registry-labels'
 import { MoreSettings } from '../automations/MoreSettings'
 import { PelagoPipelineSinksEditor } from './PelagoPipelineSinksEditor'
+import { PelagoPipelineStepModeField } from './PelagoPipelineStepModeField'
 
 /** What the instruction can quote, by the name people know it. */
 const PROMPT_CHIPS = [
@@ -44,10 +43,6 @@ const PROMPT_CHIPS = [
 
 function parseOutputMode(raw: string): PelagoPipelineOutputMode {
   return PELAGO_PIPELINE_OUTPUT_MODES.find((m) => m === raw) ?? 'text'
-}
-
-function parseExecutionMode(raw: string): PelagoPipelineStepExecutionMode {
-  return PELAGO_PIPELINE_STEP_MODES.find((m) => m === raw) ?? 'auto'
 }
 
 function parsePersonaMode(raw: string): PelagoPipelinePersonaMode {
@@ -179,41 +174,10 @@ export function PelagoPipelineAgentStepFields({
           </SelectContent>
         </Select>
         <div className="grid grid-cols-1 gap-2 @md:grid-cols-2">
-          <div className="flex flex-col gap-1">
-            <Select
-              value={node.executionMode ?? 'auto'}
-              onValueChange={(val) => onChange({ ...node, executionMode: parseExecutionMode(val) })}
-            >
-              <SelectTrigger size="sm" density="compact" className="w-full">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="auto">
-                  {t('pelago.pipelines.execAuto', 'How it works: choose for me')}
-                </SelectItem>
-                <SelectItem value="direct_http">
-                  {t('pelago.pipelines.execDirectHttp', 'How it works: answer only, no tools')}
-                </SelectItem>
-                <SelectItem value="delegation">
-                  {t('pelago.pipelines.execDelegation', 'How it works: as a task, with tools')}
-                </SelectItem>
-                <SelectItem value="headless">
-                  {t('pelago.pipelines.execHeadless', 'How it works: in the background')}
-                </SelectItem>
-              </SelectContent>
-            </Select>
-            <p className="text-3xs text-muted-foreground">
-              {node.executionMode === 'direct_http'
-                ? t(
-                    'pelago.pipelines.execDirectHttpHint',
-                    'Needed to compare models on old runs, or to offer the workflow to other teams.'
-                  )
-                : t(
-                    'pelago.pipelines.execAutoHint',
-                    'Pelago picks what fits the step.'
-                  )}
-            </p>
-          </div>
+          <PelagoPipelineStepModeField
+            mode={node.executionMode ?? 'auto'}
+            onChange={(executionMode) => onChange({ ...node, executionMode })}
+          />
 
           <div className="flex flex-col gap-1">
             <Select

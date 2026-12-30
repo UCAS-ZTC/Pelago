@@ -3,7 +3,9 @@ import * as z from 'zod'
 import { lazyZodSchema } from '../schema/lazy-zod-schema'
 import { BotLaunchSchema } from '../bots/bot-launch'
 import { BOT_AGENTS } from '../bots/bot-record-schemas'
+import type { PelagoVaultStandingCall } from './pelago-credential-vault-calls'
 import { PelagoBotAuthorityInputSchema, PELAGO_ORG_ROLES } from './pelago-org-schema'
+import type { PelagoStandingOffer } from './pelago-standing-permission'
 
 export const PELAGO_EXECUTION_GOVERNANCE_ACTIONS = [
   'exec.file_write',
@@ -13,6 +15,7 @@ export const PELAGO_EXECUTION_GOVERNANCE_ACTIONS = [
   'exec.mcp_tool',
   'exec.web_access',
   'exec.vault_proxy',
+  'exec.server',
   'exec.browser_action',
   'exec.a2a_invoke'
 ] as const
@@ -42,6 +45,7 @@ export const PELAGO_GOVERNANCE_ACTIONS = [
   'pipeline.delete',
   'pipeline.gate_approval',
   'im.outbound_file_blocked',
+  'company_tool.save',
   ...PELAGO_EXECUTION_GOVERNANCE_ACTIONS
 ] as const
 export type PelagoGovernanceAction = (typeof PELAGO_GOVERNANCE_ACTIONS)[number]
@@ -52,6 +56,7 @@ export const PELAGO_IRREVERSIBLE_GOVERNANCE_ACTIONS: ReadonlySet<PelagoGovernanc
   'exec.mcp_tool',
   'exec.web_access',
   'exec.vault_proxy',
+  'exec.server',
   'exec.browser_action',
   'exec.a2a_invoke'
 ])
@@ -67,14 +72,23 @@ export function isPelagoIrreversibleGovernanceAction(action: PelagoGovernanceAct
 }
 
 /** What one approval may cover for the rest of a matter: its commands and file changes, one external tool,
- *  one website, or web searches. */
-export type PelagoMatterScopeKind = 'work' | 'tool' | 'site' | 'search'
+ *  one website, web searches, commands that only read public web pages, one address of one saved service, or
+ *  one saved server. */
+export type PelagoMatterScopeKind = 'work' | 'tool' | 'site' | 'search' | 'pages' | 'service' | 'server'
+
+/** Read-only external location granted for the remainder of this chat once approved. */
+export type PelagoExternalReadGrant = { kind: 'dir' | 'file'; path: string }
+
+/** Writable external location granted for the remainder of this chat once approved (reversible edits/creates; never deletes). */
+export type PelagoExternalWriteGrant = { kind: 'dir' | 'file'; path: string }
 
 export type PelagoExecProposalPayload = {
   kind: 'exec_approval'
   action: PelagoExecutionGovernanceAction
   toolName: string
   sessionId: string
+  /** The main agent's chat when a sub-agent of it asks: the request is answered there too. */
+  mainSessionId?: string
   targetPath?: string
   displayPath?: string
   command?: string
@@ -89,6 +103,8 @@ export type PelagoExecProposalPayload = {
   vaultEntryId?: string
   vaultEntryLabel?: string
   httpMethod?: string
+  /** Set when the owner may allow this call of a saved service for good. */
+  standingCall?: PelagoVaultStandingCall
   peerId?: string
   peerName?: string
   skillId?: string
@@ -101,10 +117,16 @@ export type PelagoExecProposalPayload = {
   governancePolicy: 'balanced' | 'autonomous' | 'approval'
   /** Set when the owner may approve the whole matter; absent when this request always stands alone. */
   matterScope?: PelagoMatterScopeKind
+  /** Set when the owner may allow this kind of work or tool operation for good. */
+  offer?: PelagoStandingOffer
   /** The larger task a matter approval covers, when it is not the one named on the request. */
   matterTaskTitle?: string
   /** The scheduled task it was asked in, when nobody is in that chat; a manager may answer it. */
   scheduledTask?: string
+  /** Set when approving this pure-read request grants read-only access to one external folder or file for this chat. */
+  externalReadGrant?: PelagoExternalReadGrant
+  /** Set when approving this reversible write request grants write access to one external folder or file for this chat. */
+  externalWriteGrant?: PelagoExternalWriteGrant
 }
 
 export type PelagoExecFileBeforeSnapshot = {
@@ -112,7 +134,7 @@ export type PelagoExecFileBeforeSnapshot = {
   existed: boolean
   path: string
   displayPath: string
-  zoneKind: 'shared_deliverable' | 'company_exports' | 'worktree' | 'bot_workspace'
+  zoneKind: 'shared_deliverable' | 'company_exports' | 'worktree' | 'bot_workspace' | 'owner_named_place'
   worktreeId?: string | null
   workspaceBotId?: string | null
   sha256: string | null
@@ -129,12 +151,20 @@ export type PelagoExecFileAfterSnapshot = {
   existed: boolean
   path: string
   displayPath: string
-  zoneKind: 'shared_deliverable' | 'company_exports' | 'worktree' | 'bot_workspace'
+  zoneKind: 'shared_deliverable' | 'company_exports' | 'worktree' | 'bot_workspace' | 'owner_named_place'
   worktreeId?: string | null
   workspaceBotId?: string | null
   sha256: string | null
   byteLength: number
   diffPreview?: string
+  sessionId?: string
+  turnId?: string
+  callId?: string
+  movePeerPath?: string
+  isUndo?: boolean
+  undoOfAuditIds?: string[]
+  restoredToAt?: number
+  backupDisplayPath?: string
 }
 
 export type PelagoExecGitBeforeSnapshot = {
@@ -292,8 +322,9 @@ export const PelagoProposalDecideParams = lazyZodSchema(() =>
     proposalId: z.string().min(1),
     decision: z.enum(['approved', 'rejected']),
     note: z.string().max(400).optional(),
-    /** `matter` also approves later requests of the same kind for this matter; absent means this one only. */
-    scope: z.enum(['once', 'matter']).optional(),
+    /** `matter` also approves later requests of the same kind for this matter, `address` every later call of this
+     *  address of the saved service, `for_good` this kind of work or tool operation from now on; absent means this one only. */
+    scope: z.enum(['once', 'matter', 'address', 'for_good']).optional(),
     /** On a sheet of memory notes: the notes to write, counted from 0; absent means all of them. */
     keep: z.array(z.number().int().min(0).max(19)).min(1).max(20).optional(),
     /** Optional ScreenAskID anti-race content hash; mismatch rejects with 409 conflict. */

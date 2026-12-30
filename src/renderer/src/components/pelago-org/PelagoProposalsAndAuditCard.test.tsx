@@ -405,4 +405,72 @@ describe('PelagoProposalsAndAuditCard bot.create rollback visibility', () => {
     expect(screen.getByText(/Concise direct tone/i)).toBeTruthy()
     expect(screen.getByText(/"chiefGroupTriage": true/i)).toBeTruthy()
   })
+
+  it('shows who undid a rolled-back file change and labels employee undo entries cleanly', () => {
+    render(
+      <PelagoProposalsAndAuditCard
+        target={{ kind: 'local' }}
+        proposals={[]}
+        audits={[
+          makeAudit({
+            auditId: 'A-undo-1',
+            actorKind: 'bot',
+            actorBotId: 'bot-nora',
+            actorBotName: 'Nora',
+            action: 'exec.file_write',
+            targetId: 'budget.xlsx',
+            summary: 'Restored budget.xlsx to 14:05 version',
+            reason: 'Undone by Nora (2 changes)',
+            beforeJson: JSON.stringify({ kind: 'exec_file_before', existed: true }),
+            afterJson: JSON.stringify({
+              kind: 'exec_file_after',
+              displayPath: 'budget.xlsx',
+              isUndo: true,
+              undoOfAuditIds: ['A-orig-1']
+            }),
+            rolledBackAt: null
+          }),
+          makeAudit({
+            auditId: 'A-orig-1',
+            actorKind: 'bot',
+            actorBotId: 'bot-nora',
+            actorBotName: 'Nora',
+            action: 'exec.file_write',
+            targetId: 'budget.xlsx',
+            summary: 'Edited budget.xlsx',
+            beforeJson: JSON.stringify({ kind: 'exec_file_before', existed: true }),
+            afterJson: JSON.stringify({ kind: 'exec_file_after', displayPath: 'budget.xlsx' }),
+            rolledBackAt: 1_700_000_010_000
+          }),
+          makeAudit({
+            auditId: 'A-owner-rb',
+            actorKind: 'owner',
+            actorBotId: null,
+            actorBotName: null,
+            action: 'exec.file_write',
+            targetId: 'notes.md',
+            summary: 'Rolled back notes.md',
+            afterJson: JSON.stringify({ rollbackOfAuditId: 'A-orig-2' }),
+            rolledBackAt: null
+          }),
+          makeAudit({
+            auditId: 'A-orig-2',
+            actorKind: 'bot',
+            actorBotId: 'bot-nora',
+            actorBotName: 'Nora',
+            action: 'exec.file_write',
+            targetId: 'notes.md',
+            summary: 'Edited notes.md',
+            rolledBackAt: 1_700_000_020_000
+          })
+        ]}
+        sections="audit"
+        onChanged={vi.fn(async () => {})}
+      />
+    )
+    expect(screen.getByText('Restore earlier file')).toBeTruthy()
+    expect(screen.getByText('Undone by Nora')).toBeTruthy()
+    expect(screen.getByText('Undone by Nora (2 change(s)).')).toBeTruthy()
+    expect(screen.getByText('Undone by owner')).toBeTruthy()
+  })
 })

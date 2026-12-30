@@ -9,8 +9,11 @@ import type {
 import type { PelagoVerificationVerdict } from '../../shared/ztc-bots/pelago-verified-artifact-contract'
 import type { ZtcCardStatus } from '../../shared/ztc-cards/ztc-card-types'
 import type { ManagerAnswer } from '../bots/pelago-org/pelago-approval-manager-answer'
+import type { CompanyToolAsker } from '../bots/pelago-company-tools/pelago-company-tool-ask'
 import type { PelagoDirectExecutionGovernanceBridge } from './pelago-direct-exec-governance'
 import type { PelagoDirectA2aPrecheckResult } from './pelago-direct-collab-a2a-ops'
+import type { PelagoPipelineRunControl } from '../bots/pelago-pipelines/pelago-pipeline-bot-auth'
+import type { WorkflowDraftAnswer } from '../bots/pelago-pipelines/pelago-workflow-draft-answer'
 import type { CreateCollabPipelineInput } from './pelago-direct-collab-pipeline-create-args'
 
 export type PelagoDirectCollabCaller = {
@@ -56,6 +59,8 @@ export type PelagoDirectCollabServices = {
       specialty?: PelagoModelSpecialty
       taskKind?: 'delegation_code' | 'delegation_general'
       timeoutMinutes?: number
+      sharedFiles?: string[]
+      readonlyAllowedFiles?: readonly string[]
     }
   ) => Promise<Record<string, unknown>>
   reportDelegation: (
@@ -64,6 +69,7 @@ export type PelagoDirectCollabServices = {
       delegationId?: string
       summary: string
       deliverablePaths?: string[]
+      checks?: string[]
       artifactIds?: string[]
     }
   ) => Promise<Record<string, unknown>>
@@ -78,9 +84,11 @@ export type PelagoDirectCollabServices = {
   actOnDelegation: (
     caller: PelagoDirectCollabCaller,
     input: {
-      delegationId: string
+      delegationId?: string
+      batchId?: string
       action: 'accept' | 'reject' | 'cancel'
       feedback?: string
+      note?: string
     }
   ) => Promise<Record<string, unknown>>
   /** A manager answers an employee's request that waits for them. */
@@ -122,11 +130,21 @@ export type PelagoDirectCollabServices = {
   ) => Promise<Record<string, unknown>>
   listPipelines: (
     caller: PelagoDirectCollabCaller,
-    input: { enabledOnly?: boolean }
+    input: { enabledOnly?: boolean; toolsOf?: string }
   ) => Promise<Record<string, unknown>>
   createPipeline?: (
     caller: PelagoDirectCollabCaller,
     input: CreateCollabPipelineInput
+  ) => Promise<Record<string, unknown>>
+  /** For a run this employee started themselves. */
+  controlPipelineRun?: (
+    caller: PelagoDirectCollabCaller,
+    input: { runId: string; control: PelagoPipelineRunControl }
+  ) => Promise<Record<string, unknown>>
+  /** What the owner said about a waiting plan, in this chat. */
+  answerWorkflowPlan?: (
+    caller: PelagoDirectCollabCaller,
+    input: { pipelineId: string; revision: number; answer: WorkflowDraftAnswer }
   ) => Promise<Record<string, unknown>>
   runPipeline: (
     caller: PelagoDirectCollabCaller,
@@ -178,6 +196,13 @@ export type PelagoDirectCollabServices = {
       secrets?: readonly string[]
     }
   ) => Promise<Record<string, unknown>>
+  /** Asks the owner, saves and tries the tool; answers what the employee reads. */
+  addCompanyTool?: (
+    caller: PelagoDirectCollabCaller,
+    input: Pick<CompanyToolAsker, 'signal' | 'onNotice'> & { draft: unknown }
+  ) => Promise<Record<string, unknown>>
+  /** Single-call status overview for Chief of Staff and managers with subordinates. */
+  getCompanyOverview?: (caller: PelagoDirectCollabCaller) => Promise<Record<string, unknown>>
   draftEmail?: (
     caller: PelagoDirectCollabCaller,
     input: {

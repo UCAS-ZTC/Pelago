@@ -7,13 +7,15 @@ import {
   type DocxHeadingEntry
 } from './pelago-document-index'
 import {
-  decodeXmlEntities,
   extractXmlAttr,
   scanXmlElements,
   stripXmlElements
 } from './pelago-ooxml-xml-scan'
 import { openOoxmlZipArchive } from './pelago-ooxml-zip'
 
+import { extractDocxParagraphTextWithFields } from './pelago-docx-fields'
+import { readDocxHeaderFooterXmls } from './pelago-docx-header-footer'
+import { analyzeDocxParts, type DocxMetrics } from './pelago-docx-metrics'
 import { isPptxFilePath } from './pelago-pptx-source-parser'
 
 export { decodeXmlEntities, extractXmlAttr } from './pelago-ooxml-xml-scan'
@@ -28,12 +30,10 @@ export const DOCX_MEDIA_TYPE =
   'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
 
 const MAX_DOCX_BLOCKS = 20_000
-const MAX_DOCX_HEADER_FOOTER_PARTS = 16
 const DOCX_BLOCK_TAGS = new Set(['tbl', 'p'])
 const DOCX_TR_TAGS = new Set(['tr'])
 const DOCX_TC_TAGS = new Set(['tc'])
 const DOCX_P_TAGS = new Set(['p'])
-const DOCX_INLINE_TAGS = new Set(['t', 'tab', 'br', 'cr'])
 const DOCX_PSTYLE_TAGS = new Set(['pStyle', 'outlineLvl'])
 const FALLBACK_TAGS = new Set(['Fallback'])
 
@@ -106,30 +106,7 @@ function clampUtf8Text(text: string, maxBytes: number): string {
 }
 
 function extractDocxParagraphText(innerXml: string | null): string {
-  if (!innerXml) {
-    return ''
-  }
-  let out = ''
-  scanXmlElements(innerXml, DOCX_INLINE_TAGS, (el) => {
-    if (el.localName === 't') {
-      if (el.inner) {
-        out += decodeXmlEntities(el.inner)
-      }
-    } else if (el.localName === 'tab') {
-      out += '\t'
-    } else {
-      out += '\n'
-    }
-  })
-  return out
-    .replace(/\r\n?/g, '\n')
-    .replace(/[^\S\n\t]+/g, ' ')
-    .trim()
-}
-
-function partNumericSortKey(entryPath: string): number {
-  const m = /(\d+)\.xml$/i.exec(entryPath)
-  return m ? Number.parseInt(m[1]!, 10) : Number.MAX_SAFE_INTEGER
+  return extractDocxParagraphTextWithFields(innerXml).text
 }
 
 function extractDocxPartBlocks(
@@ -193,6 +170,7 @@ export function extractDocxGroundingSource(
   rawFileSha256: string
   truncated?: boolean
   documentMap?: string
+  docxMetrics?: DocxMetrics
 } {
   const zip = openOoxmlZipArchive(data, label)
   const docXml = zip.readXmlEntry('word/document.xml')
@@ -231,47 +209,45 @@ export function extractDocxGroundingSource(
   }
   const hasBudget = () => byteBudget > 0
 
-  const entries = zip.listEntries()
-  const headerPaths = entries
-    .filter((e) => /^word\/header\d+\.xml$/i.test(e))
-    .toSorted((a, b) => partNumericSortKey(a) - partNumericSortKey(b))
-    .slice(0, MAX_DOCX_HEADER_FOOTER_PARTS)
-  const footerPaths = entries
-    .filter((e) => /^word\/footer\d+\.xml$/i.test(e))
-    .toSorted((a, b) => partNumericSortKey(a) - partNumericSortKey(b))
-    .slice(0, MAX_DOCX_HEADER_FOOTER_PARTS)
-
-  for (const hp of headerPaths) {
+  const { headerXmls, footerXmls, headerParts, footerParts } = readDocxHeaderFooterXmls(zip)
+  for (const xml of headerXmls) {
     if (!hasBudget()) {
       break
     }
-    const xml = zip.readXmlEntry(hp)
-    if (xml) {
-      extractDocxPartBlocks(xml, pushLine, hasBudget)
-    }
+    extractDocxPartBlocks(xml, pushLine, hasBudget)
   }
   if (hasBudget()) {
     extractDocxPartBlocks(docXml, pushLine, hasBudget)
   }
-  for (const fp of footerPaths) {
+  for (const xml of footerXmls) {
     if (!hasBudget()) {
       break
     }
-    const xml = zip.readXmlEntry(fp)
-    if (xml) {
-      extractDocxPartBlocks(xml, pushLine, hasBudget)
-    }
+    extractDocxPartBlocks(xml, pushLine, hasBudget)
   }
 
-  const documentMap =
-    headings.length > 0 || lineCount > 80 || truncated
-      ? formatDocxDocumentMap({ label, totalLines: lineCount, headings })
-      : undefined
+  const docxMetrics = analyzeDocxParts({
+    docXml,
+    docRelsXml: zip.readXmlEntry('word/_rels/document.xml.rels'),
+    stylesXml: zip.readXmlEntry('word/styles.xml'),
+    appXml: zip.readXmlEntry('docProps/app.xml'),
+    headerXmls,
+    footerXmls,
+    headerParts,
+    footerParts
+  })
+  const documentMap = formatDocxDocumentMap({
+    label,
+    totalLines: lineCount,
+    headings,
+    metrics: docxMetrics
+  })
   return {
     text: lines.join('\n'),
     mediaType: DOCX_MEDIA_TYPE,
     rawFileSha256: sha256Buffer(data),
     ...(truncated ? { truncated: true } : {}),
-    ...(documentMap ? { documentMap } : {})
+    documentMap,
+    docxMetrics
   }
 }

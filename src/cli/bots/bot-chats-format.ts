@@ -23,6 +23,7 @@ function formatChat(chat: BotChatRow, address: string, now: number): string {
       `${BOT_CHAT_ID_PREFIX}${chat.id}`,
       name,
       ...(active ? [`active ${active}`] : []),
+      ...(chat.finishedTask ? ['(finished task)'] : []),
       ...(chat.self ? ['(this chat)'] : []),
       ...(chat.home && !chat.closed ? [`<- where --to ${address} lands`] : [])
     ].join('  '),
@@ -31,16 +32,34 @@ function formatChat(chat: BotChatRow, address: string, now: number): string {
   ].join('\n')
 }
 
-export function formatBotChats(result: BotChatsResult, now = Date.now()): string {
-  if (result.chats.length === 0) {
-    return `${result.bot} has no chat that takes mail.`
+export function formatBotChats(
+  result: BotChatsResult,
+  now = Date.now(),
+  options: { showAll?: boolean } = {}
+): string {
+  const showAll = options.showAll === true
+  const hiddenFinishedCount = showAll
+    ? 0
+    : result.chats.filter((chat) => chat.finishedTask?.folded === true).length
+  const shown = showAll
+    ? result.chats
+    : result.chats.filter((chat) => chat.finishedTask?.folded !== true)
+  const hiddenNote =
+    hiddenFinishedCount > 0
+      ? `${hiddenFinishedCount} more finished task ${hiddenFinishedCount === 1 ? 'chat' : 'chats'}; add --all to see ${hiddenFinishedCount === 1 ? 'it' : 'them'}.`
+      : null
+  if (shown.length === 0) {
+    return hiddenNote
+      ? [`${result.bot} has no active chats.`, hiddenNote].join('\n')
+      : `${result.bot} has no chat that takes mail.`
   }
   const address = botAddressArgument(result.bot)
   return [
-    ...result.chats.map((chat) => formatChat(chat, address, now)),
+    ...shown.map((chat) => formatChat(chat, address, now)),
     [
       "Titles only help match your owner's words; if more than one chat fits, ask them which.",
-      `Ask one: pelago orchestration send --to ${address} --chat <id> --type question|handoff --subject "<text>"`
+      `Ask one: pelago orchestration send --to ${address} --chat <id> --type question|handoff --subject "<text>"`,
+      ...(hiddenNote ? [hiddenNote] : [])
     ].join('\n')
   ].join('\n\n')
 }

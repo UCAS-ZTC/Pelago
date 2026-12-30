@@ -11,6 +11,7 @@ import { resolveArtifactSourceInput } from '../../../bots/pelago-artifacts/pelag
 import { collectActiveModelFabricVaultSecrets } from '../../../pelago-direct/pelago-direct-model-catalog'
 import { scrubDirectToolText } from '../../../pelago-direct/pelago-direct-output-sanitizer'
 import { SshFallbackWorkspaceBridge } from '../../../pelago-direct/workspace-bridge/ssh-workspace-bridge'
+import { PELAGO_OOXML_MAX_COMPRESSED_BYTES } from '../../../pelago-grounding/pelago-ooxml-zip'
 import { scrubSourcePreservingLineNumbers } from '../../../pelago-grounding/pelago-grounding-scrub'
 import {
   extractDocxGroundingSource,
@@ -202,7 +203,7 @@ export const PELAGO_ARTIFACTS_OFFICE_PREVIEW_METHOD = defineMethod({
           remoteRootPath
         })
         const { buffer, displayPath } = await bridge.readBinaryFile(params.filePath, {
-          maxBytes: PELAGO_ARTIFACT_MAX_SOURCE_BYTES,
+          maxBytes: PELAGO_OOXML_MAX_COMPRESSED_BYTES,
           signal: context.signal
         })
         const parsed = parseOoxmlBufferInMemory(buffer, params.filePath, displayPath)

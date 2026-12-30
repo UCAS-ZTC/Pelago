@@ -146,7 +146,7 @@ export function buildPelagoTopBarSubNav({
         },
         {
           id: 'vault',
-          label: t('pelago.shared.tabVault', 'Passwords and keys'),
+          label: t('pelago.shared.tabVault', 'Tools and keys'),
           active: sharedHubTab === 'vault',
           onClick: () => selectSharedTab('vault')
         },

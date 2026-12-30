@@ -159,6 +159,16 @@ function lintSlideLayoutAndBounds(
 
   if (slide.media) {
     validateSafePresentationMedia(slide.media, slide.id, issues)
+    const shown = slide.layout === 'summary' || (slide.layout === 'two-column' && !slide.rightColumn)
+    if (!shown) {
+      issues.push({
+        severity: 'error',
+        code: 'media_not_shown',
+        message: `Slide "${slide.id}" has a picture, but layout "${slide.layout}"${slide.rightColumn ? ' with a rightColumn' : ''} has no place for it. Use layout "summary", or "two-column" without rightColumn.`,
+        slideId: slide.id,
+        field: 'media'
+      })
+    }
   }
 }
 

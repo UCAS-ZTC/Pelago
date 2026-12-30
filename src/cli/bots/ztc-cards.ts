@@ -1,5 +1,7 @@
 // CLI commands for `orca bot card`: list, show, upsert, patch, and remove Hark-style live cards.
 import { readUtf8FlagFile } from '../arguments/read-flag-file'
+import { ZtcCardUpsertParams } from '../../shared/ztc-cards/ztc-card-schema'
+import { formatCardUpsertValidationError } from '../../shared/ztc-cards/ztc-card-validation-error'
 import type { ZtcCardRecord } from '../../shared/ztc-cards/ztc-card-types'
 import { readStdin } from '../arguments/flag-or-stdin-payload'
 import { getBooleanFlag, getOptionalStringFlag } from '../arguments/flags'
@@ -13,7 +15,7 @@ const READONLY_CARD_EXPORT_KEYS = new Set(['version', 'createdAt', 'updatedAt', 
 
 async function readTextOrStdin(filePath: string, label: string): Promise<string> {
   if (filePath === '-') {
-    return readStdin(label)
+    return readStdin(label, `Pipe the JSON into this command, or use ${label} <path>.`)
   }
   return readUtf8FlagFile(filePath, label)
 }
@@ -187,6 +189,13 @@ export const ZTC_BOT_CARD_HANDLERS: Record<string, CommandHandler> = {
         : {}),
       ...(pinnedFlag ? { pinned: true } : {})
     }
+    const checked = ZtcCardUpsertParams.safeParse(rpcPayload)
+    if (!checked.success) {
+      throw new RuntimeClientError(
+        'invalid_argument',
+        formatCardUpsertValidationError(checked.error, rpcPayload)
+      )
+    }
     const result = await callBots<{ card: ZtcCardRecord }>(client, 'bots.cards.upsert', rpcPayload)
     printResult(
       result,
@@ -238,7 +247,8 @@ export const ZTC_BOT_CARD_HANDLERS: Record<string, CommandHandler> = {
       ...(drillDown ? { drillDown } : {}),
       ...(status ? { status } : {}),
       ...(subtitle ? { subtitle } : {}),
-      ...(maxPoints !== undefined ? { maxPoints } : {})
+      ...(maxPoints !== undefined ? { maxPoints } : {}),
+      ...(getBooleanFlag(flags, 'create-chart') ? { createChart: true } : {})
     })
     printResult(
       result,

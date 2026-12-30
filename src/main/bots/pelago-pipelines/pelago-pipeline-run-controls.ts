@@ -66,7 +66,7 @@ export async function resumePipelineRun(
     }
     return decidePipelineGate(ctx, runId, 'approved', note)
   }
-  const def = await store.getDefinition(run.pipelineId)
+  const def = await store.getDefinitionForRun(run.runId)
   if (!def) {
     throw new Error(`Pipeline definition ${run.pipelineId} no longer exists.`)
   }
@@ -149,7 +149,7 @@ export async function decidePipelineGate(
   }
   const stepExecId = freshRun.cursor.pendingGateStepExecId
   const prevProposalId = freshRun.cursor.pendingApprovalProposalId
-  const def = await store.getDefinition(freshRun.pipelineId)
+  const def = await store.getDefinitionForRun(freshRun.runId)
   const nextCursor = structuredClone(freshRun.cursor)
 
   if (stepExecId) {
@@ -273,6 +273,7 @@ export async function decidePipelineGate(
     }
     ctx.deps.notifyChanged()
     await ctx.deps.onRunSettled?.(rejected)
+    await ctx.deps.onRunEnded?.(rejected)
     if (!rejected.dryRunSinks) {
       await ctx.deps.emitEvent({
         type: 'pipeline.run.failed',

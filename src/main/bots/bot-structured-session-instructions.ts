@@ -17,6 +17,7 @@ import type { createBotModelFabricSessionWiring } from './bot-model-fabric-wirin
 import type { BotRecentChatsSection } from './bot-recent-chats'
 import type { BotChatJournal } from './bot-turn-rows'
 import type { BotWorkRecord } from './bot-work-record'
+import type { ExternalWriteScope } from './owner-named-places/owner-named-write-policy'
 import type { KnownPairedBotRoster } from './paired-bot-rosters'
 import { buildPelagoEmployeeIdePersona } from './pelago-employee-ide-persona'
 import { botSessionAgent, resolveBotPromptOrgTier } from './bot-preamble'
@@ -46,7 +47,7 @@ export type BotStructuredSessionWiringDeps = {
   bots: Pick<BotController, 'endFirstRun' | 'memory'>
   chats: BotChatJournal
   work: Pick<BotWorkRecord, 'turnNote' | 'handedOver' | 'turnEnded'>
-  lookAround: Pick<BotLookAroundStore, 'botOfLook' | 'botOfTidyUp' | 'lookTurnIsQuiet'>
+  lookAround: Pick<BotLookAroundStore, 'botOfLook' | 'botOfTidyUp' | 'lookTurnIsQuiet' | 'update'>
   requestTurnEnded?: (sessionId: string, turnId: string, ended?: TurnEndedVerdict) => void
   turnReplied: (sessionId: string, turnId: string) => void
   botsAtInstall?: readonly Bot[]
@@ -58,6 +59,9 @@ export type BotStructuredSessionWiringDeps = {
   scrubToolSecrets?: (bot: Bot) => Promise<void>
   listDepartments?: () => Promise<readonly PelagoDepartmentRecord[]>
   listRegisteredWorkspaces?: () => Promise<readonly RegisteredReadableWorkspace[]>
+  resolveSessionExtraReadPlaces?: (
+    sessionId: string
+  ) => Promise<{ dirs: string[]; files: string[]; writeScope?: ExternalWriteScope }>
   saveVerifiedArtifact?: (artifact: PelagoVerifiedArtifact) => Promise<PelagoVerifiedArtifact>
   loadVerifiedArtifact?: (
     artifactId: string,
@@ -90,7 +94,11 @@ export type BotStructuredSessionWiringResult = Required<
   ReturnType<typeof createBotModelFabricSessionWiring> &
   Pick<
     StructuredAgentSessionRuntimeDeps,
-    'readSessionActsForOwner' | 'readUiLanguage' | 'listRegisteredWorkspaces'
+    | 'readSessionActsForOwner'
+    | 'readUiLanguage'
+    | 'listRegisteredWorkspaces'
+    | 'resolveSessionExtraReadPlaces'
+    | 'resolveSessionWebAccessPolicy'
   >
 
 export async function resolveWiredBotSessionInstructions(args: {

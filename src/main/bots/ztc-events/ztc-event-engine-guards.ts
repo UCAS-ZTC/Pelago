@@ -13,6 +13,7 @@ import {
   type ZtcEventRule
 } from '../../../shared/ztc-events/ztc-event-types'
 import type { ZtcEventEmitInput } from './ztc-event-engine'
+import { redactEventRecord } from './ztc-event-redaction'
 import type { ZtcEventsRemote } from './ztc-events-ops'
 
 export function buildZtcEventEnvelope(input: ZtcEventEmitInput): ZtcEventEnvelope {
@@ -29,8 +30,8 @@ export function buildZtcEventEnvelope(input: ZtcEventEmitInput): ZtcEventEnvelop
     depth: Math.max(0, input.depth ?? 0),
     ...(input.actorBotId ? { actorBotId: input.actorBotId } : {}),
     ...(input.subject ? { subject: input.subject } : {}),
-    payload: input.payload ?? {},
-    result: input.result ?? {}
+    payload: redactEventRecord(input.payload),
+    result: redactEventRecord(input.result)
   }
 }
 
@@ -55,6 +56,15 @@ export function buildZtcGuardDispatch(
     startedAt: now,
     finishedAt: now
   }
+}
+
+/** The code comes first for `ztc-event-dispatch-words.ts`; the rest is what a reader of the record needs. */
+function cooldownReason(event: ZtcEventEnvelope, cooldownMs: number, cause: string | null): string {
+  const about = cause ? 'the same problem' : event.subject ? 'the same subject' : 'this kind of event'
+  const reason = `cooldown_active (${cooldownMs}ms): this rule already ran for ${about} less than ${cooldownMs / 1000} s ago, so it did nothing this time.`
+  return cause || event.subject
+    ? reason
+    : `${reason} The event names no subject; events with different subjects do not hold each other back.`
 }
 
 export class ZtcEventGuardTracker {
@@ -157,8 +167,9 @@ export class ZtcEventGuardTracker {
         ? `${rule.id}${sep}cause${sep}${cause}`
         : `${rule.id}${sep}${event.type}${sep}${subjectKey}`
       const last = this.cooldowns.get(cdKey)
-      if (last !== undefined && now - last < rule.cooldownMs) {
-        return `cooldown_active (${rule.cooldownMs}ms)`
+      // Someone who runs a recorded event again wants it now.
+      if (event.source !== 'replay' && last !== undefined && now - last < rule.cooldownMs) {
+        return cooldownReason(event, rule.cooldownMs, cause)
       }
       this.cooldowns.set(cdKey, now)
     }

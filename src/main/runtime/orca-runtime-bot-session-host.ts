@@ -1,10 +1,10 @@
-import { actsForOwner } from '../../shared/bots/bot-acts-for'
+import { conversationActsForOwner } from '../bots/bot-conversation-owner'
 import { botGroupSessionMembershipCurrent } from '../bots/bot-group-session-access'
 import type { OrcaRuntimeService } from './orca-runtime'
-import { chatPaneKey } from '../external-conversations/external-conversation-chat'
 import { sessionRepliesInSlack } from '../external-conversations/external-conversation-links'
 import { createBotLookupIndex } from '../../shared/bots/bot-lookup-index'
 import { botLinkedSkillsFolder } from '../bots/bot-skill-projects'
+import { companyToolStates } from '../bots/pelago-company-tools/pelago-company-tool-state'
 import { botStructuredSessionWiring, type WiredBot } from '../bots/bot-structured-session-wiring'
 import { botChatJournal } from '../bots/bot-chat-reads'
 import type { RuntimeStore } from './construction/runtime-store-contract'
@@ -13,6 +13,7 @@ import { isStructuredAttentionMuted } from './agent-session/lifecycle/structured
 import { readHostBotWorkspacePlace } from '../bots/bot-workspace-place'
 import { loadedBotGroupHomeFolderIds } from '../bots/bot-group-runtime'
 import { collectRuntimeRegisteredNonBotWorkspaces } from '../bots/pelago-registered-workspaces'
+import { resolveRuntimeSessionExtraReadPlaces } from '../bots/owner-named-places/approved-external-read-places'
 import { canBotReadArtifact } from '../bots/pelago-artifacts/pelago-artifact-access'
 import {
   LOCAL_EXECUTION_HOST_ID,
@@ -21,6 +22,7 @@ import {
 import type { BotWorkspacePlace } from '../../shared/bots/bot-spawned-agent-mute'
 import { listeningClients } from './orchestration/federation/client-asks/client-ask-listeners'
 import { createPelagoDirectCollabServices } from '../pelago-direct/pelago-direct-collab-services'
+import { createRuntimeEmployeeActionDesk } from '../employee-actions/employee-action-runtime'
 import { OrcaRuntimeWithBots } from './orca-runtime-bots'
 
 /** The bot side of the structured chat host and phone attention, layered on the bots it reads. */
@@ -46,6 +48,10 @@ export abstract class OrcaRuntimeWithBotSessionHost extends OrcaRuntimeWithBots 
 
   /** The structured host's bot side: their sessions' tools and memory, Look around, and the queued-message gate. */
   protected botStructuredSessionHostDeps(store: () => RuntimeStore) {
+    // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: concrete runtime subclass is OrcaRuntimeService.
+    const runtime = this as unknown as OrcaRuntimeService
+    const collab = createPelagoDirectCollabServices(runtime)
+    companyToolStates().onChange(() => runtime.notifyBotsChanged?.({ kinds: ['settings'] }))
     return {
       owedItemAttachmentUploads: (stateDirectory: string, root: string) =>
         this.botItems.owedCommentAttachmentUploads(stateDirectory, root),
@@ -75,6 +81,8 @@ export abstract class OrcaRuntimeWithBotSessionHost extends OrcaRuntimeWithBots 
             botGroupHomeFolderIds: loadedBotGroupHomeFolderIds(rt)
           })
         },
+        resolveSessionExtraReadPlaces: (sessionId) =>
+          resolveRuntimeSessionExtraReadPlaces(runtime, sessionId, { actsForOwner: true }),
         saveVerifiedArtifact: (artifact) =>
           // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: concrete runtime subclass owns pelagoArtifacts.
           (this as unknown as OrcaRuntimeService).pelagoArtifacts.save(artifact),
@@ -105,25 +113,16 @@ export abstract class OrcaRuntimeWithBotSessionHost extends OrcaRuntimeWithBots 
           }
           return verifiedOwner ? artifact : null
         },
-        readSessionActsForOwner: (sessionId) => {
-          // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: concrete runtime subclass owns orchestrationDb & seam.
-          const rt = this as unknown as OrcaRuntimeService
-          try {
-            const recorded = rt.getOrchestrationDb().getBotConversationActsFor(sessionId)?.actsFor
-            if (recorded) {
-              return actsForOwner(recorded)
-            }
-            const external = rt.getExternalConversationSeam()?.replyTarget(chatPaneKey(sessionId))
-            return !external
-          } catch {
-            return false
-          }
-        }
+        readSessionActsForOwner: (sessionId) => conversationActsForOwner(runtime, sessionId)
       }),
       assertQueuedMessageAllowed: (sessionId: string, messageId: string) =>
         this.assertStructuredQueuedMessageAllowed(sessionId, messageId),
-      // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: concrete runtime subclass is OrcaRuntimeService.
-      pelagoDirectCollab: createPelagoDirectCollabServices(this as unknown as OrcaRuntimeService),
+      pelagoDirectCollab: collab,
+      employeeActions: createRuntimeEmployeeActionDesk({
+        runtime,
+        collab,
+        readSessionActsForOwner: (sessionId) => conversationActsForOwner(runtime, sessionId)
+      }),
       onMessageAdmitted: (message: AdmittedMessage) => this.onChatMessageAdmitted(message),
       // The read gate's group membership, so published command availability follows it.
       sessionMembershipCurrent: (sessionId: string) =>
@@ -154,11 +153,12 @@ export abstract class OrcaRuntimeWithBotSessionHost extends OrcaRuntimeWithBots 
     const isWorkspaceMuted = (id: string) => this.isWorkspaceNotificationMuted(id)
     type Muted = Parameters<typeof isStructuredAttentionMuted>
     return {
-      isMuted: (scope: Muted[1], news: Muted[2]) =>
+      isMuted: (scope: Muted[1], news: Muted[2], options?: Muted[3]) =>
         isStructuredAttentionMuted(
           { isWorkspaceMuted, bots: () => this.wiredBotLookup.byHomeList(scope.workspaceId) },
           scope,
-          news
+          news,
+          options
         ),
       readBotWorkspacePlace: (scope: Muted[1]) =>
         this.readBotWorkspacePlace(scope.workspaceId, scope.executionHostId),

@@ -27,6 +27,7 @@ import {
   type AgentSessionAccountHome
 } from '../../../../shared/agent-session/lifecycle/accounts/agent-session-account-home'
 import type { AgentSessionRecord } from '../../../../shared/agent-session/lifecycle/agent-session-record'
+import type { PelagoWebAccessPolicy } from '../../../../shared/ztc-bots/pelago-web-access-policy'
 import { moveCodexThreadIntoAccountHome } from '../../history/resume/codex-thread-account-move'
 import { agentSessionProviderHandleChainHead } from '../../../../shared/agent-session/lifecycle/provider-handles/agent-session-provider-handle'
 import { resolveCodexCommandAsync } from '../../../codex-cli/command'
@@ -37,6 +38,7 @@ import { codexStructuredPermissionPolicy } from '../../../../shared/agent-launch
 import { codexArgsMcpServerNames, codexStructuredLaunchArgs } from './codex-structured-launch-args'
 import { codexReadOnlyThreadConfig } from '../prompts/codex-structured-read-only'
 import { codexOrcaHooksOffArgs } from './codex-structured-orca-hooks-off'
+import { CODEX_QUESTIONS_ON_ARGS } from './codex-structured-questions-on'
 import { getSystemCodexHomePath } from '../../configuration/homes/codex-home-paths'
 import {
   LEGACY_NATIVE_CHAT_VISUALS_DIR_ENV,
@@ -64,6 +66,8 @@ export type CodexStructuredLaunchPartDeps = {
   }) => Promise<StructuredAgentCommand> | StructuredAgentCommand
   /** Threads share pooled app-servers, which the terminal daemon doesn't run. */
   sharedServers?: () => boolean
+  /** Bot web-access policy; disables Codex's unfiltered built-in web_search when off or domain-scoped. */
+  resolveSessionWebAccessPolicy?: (record: AgentSessionRecord) => Promise<PelagoWebAccessPolicy | null>
 }
 
 export type CodexStructuredInvocationDeps = Pick<
@@ -157,6 +161,7 @@ export function codexStructuredLaunchPart(
     const head = agentSessionProviderHandleChainHead(record.providerHandleChain)
     const resumeThreadId = head?.handle.nativeId ?? null
     // Match the first turn's model to avoid duplicate prompt injection on a model switch.
+    // `withManagedCodexProvider` names the model of a chat on the Model Routing Center.
     const model = record.options?.model
     const visuals = await basis.visuals()
     const launchDirectory = await basis.launchDirectory()
@@ -197,7 +202,18 @@ export function codexStructuredLaunchPart(
     if (offered.front !== null && !tools.usesRelay) {
       pinProviderRelayFront(record.sessionId, null)
     }
-    const threadConfig = basis.readOnly
+    const webAccess =
+      !basis.readOnly && deps.resolveSessionWebAccessPolicy
+        ? await deps
+            .resolveSessionWebAccessPolicy(record)
+            .catch(() => ({ enabled: false, allowedDomains: [], blockedDomains: [] }))
+        : null
+    const disableCodexWebSearch =
+      webAccess !== null &&
+      (!webAccess.enabled ||
+        webAccess.allowedDomains.length > 0 ||
+        webAccess.blockedDomains.length > 0)
+    const baseThreadConfig = basis.readOnly
       ? codexReadOnlyThreadConfig(basis.readOnly)
       : tools.servers.length > 0
         ? await import('../../../bots/bot-tools-codex').then(
@@ -205,6 +221,9 @@ export function codexStructuredLaunchPart(
               codexBotToolsThreadConfig(tools, await readCodexStdioToolNames(codexHome))
           )
         : null
+    const threadConfig = disableCodexWebSearch
+      ? { ...baseThreadConfig, web_search: 'disabled' }
+      : baseThreadConfig
     // Codex saves a thread at its first turn; one that exchanged a turn lost its history, not nothing.
     // Turns written since this thread's creation fence ran on it, even before Codex echoed the send.
     const supersedeIfUnsaved =
@@ -225,23 +244,13 @@ export function codexStructuredLaunchPart(
         // A token this app's tool relay issued for this run ends with it, so the agent does too.
         ...(tools.appBound ? { appBoundGrants: true as const } : {}),
         // Before the user's args: a later -c table replaces this one, so their hooks.state wins.
-        // Model Fabric appends provider/login overrides last so CODEX_HOME/config.toml cannot hijack OPENAI_BASE_URL.
+        // `withManagedCodexProvider` adds the gateway's provider once its address is known.
         args: [
           ...prefixArgs,
           ...codexOrcaHooksOffArgs(codexHome),
+          // Nobody watches a read-only run, so a question would only hold it up.
+          ...(basis.readOnly ? [] : CODEX_QUESTIONS_ON_ARGS),
           ...args,
-          ...(basis.modelFabricManaged
-            ? [
-                '-c',
-                'model_provider=openai',
-                '-c',
-                'forced_login_method=api',
-                '--disable',
-                'responses_websockets',
-                '--disable',
-                'responses_websockets_v2'
-              ]
-            : []),
           'app-server'
         ],
         codexHome: accountHome.path,

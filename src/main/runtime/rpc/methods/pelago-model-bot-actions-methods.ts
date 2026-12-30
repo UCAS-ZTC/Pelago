@@ -6,7 +6,6 @@ import {
   PelagoModelBotSwitchParams
 } from '../../../../shared/ztc-bots/pelago-model-routing-rpc-params'
 import { requireStructuredHost } from '../../../bots/bot-structured-host'
-import { botTurnFor } from '../../../bots/bot-turn-for'
 import {
   switchBotSessionProviderInPlace,
   syncBotAfterOwnerModelUpdate
@@ -22,6 +21,8 @@ import {
 } from '../../../bots/pelago-model-routing/pelago-model-router'
 import { resolveBotModelRouteRuntime } from '../../../bots/pelago-model-routing/pelago-model-router-runtime'
 import { executeBotModelSubrun } from '../../../bots/pelago-model-routing/pelago-model-subrun'
+import { recordStepSubAgent } from '../../../bots/pelago-pipelines/pelago-pipeline-tool-record'
+import { describeBotModelChange } from '../../../bots/pelago-org/pelago-bot-model-change'
 import {
   authorizePelagoGovernance,
   isLocalHumanCliCaller,
@@ -29,6 +30,7 @@ import {
 } from '../../../bots/pelago-org/pelago-governance-runtime-auth'
 import { defineMethod, InvalidArgumentError, type RpcContext } from '../core'
 import { assertNonBrowserNonPluginCaller } from './bots-caller-gates'
+import { resolvePelagoActsForOwner } from './pelago-acts-for-owner'
 
 export function findPelagoBotBySelector(context: RpcContext, selector: string): Bot {
   context.runtime.bots.assertEnabled()
@@ -42,36 +44,23 @@ export function findPelagoBotBySelector(context: RpcContext, selector: string): 
   return bot
 }
 
-export async function resolvePelagoActsForOwner(
-  context: RpcContext,
-  isHumanOwner: boolean,
-  verifiedSessionId: string | undefined
-): Promise<boolean> {
-  if (isHumanOwner) {
-    return true
-  }
-  if (!verifiedSessionId) {
-    return false
-  }
-  try {
-    return (await botTurnFor(context.runtime, verifiedSessionId, { verifiedSessionId })) === 'owner'
-  } catch {
-    return false
-  }
-}
-
-function resolveBotActionCaller(
+async function resolveBotActionCaller(
   context: RpcContext,
   params: { botId?: string; botToken?: string; callerSessionId?: string },
   command: string
-): { isOwner: boolean; bot: Bot; verifiedSessionId: string | undefined } {
+): Promise<{ isOwner: boolean; bot: Bot; verifiedSessionId: string | undefined }> {
   assertNonBrowserNonPluginCaller(context, `Unauthorized caller for ${command}.`)
   const resolved = resolveCallerBotFromRpc(context, params)
   const isOwner = !resolved.isAgent || isLocalHumanCliCaller(context, params, resolved)
-  if (!isOwner && !params.botToken?.trim()) {
-    throw new InvalidArgumentError(
-      `Run \`${command}\` from an active bot session (verified ORCA_BOT_TOOLS_TOKEN required).`
-    )
+  const sealed = Boolean(resolved.callerBot && resolved.verifiedSessionId)
+  // The transport pins a sealed shell to its chat, as `bot artifact` relies on. Pelago Direct
+  // withholds the token on turns its owner did not start, so without one the turn must be the owner's.
+  if (
+    !isOwner && !params.botToken?.trim() &&
+    !(sealed && (await resolvePelagoActsForOwner(context, false, resolved.verifiedSessionId)))
+  ) {
+    const why = sealed ? 'in a turn its owner started; an outside trigger started this one' : 'verified ORCA_BOT_TOOLS_TOKEN required'
+    throw new InvalidArgumentError(`Run \`${command}\` from an active bot session (${why}).`)
   }
   const bot = isOwner
     ? params.botId
@@ -107,7 +96,7 @@ export const PELAGO_MODEL_BOT_ACTION_METHODS = [
     permission: 'workspace',
     params: PelagoModelBotRunParams,
     handler: async (params, context) => {
-      const { isOwner, bot, verifiedSessionId } = resolveBotActionCaller(
+      const { isOwner, bot, verifiedSessionId } = await resolveBotActionCaller(
         context,
         params,
         'pelago bot model run'
@@ -120,13 +109,15 @@ export const PELAGO_MODEL_BOT_ACTION_METHODS = [
       assertNotBackgroundReadOnlySession(context, verifiedSessionId)
       const actsForOwner = await resolvePelagoActsForOwner(context, isOwner, verifiedSessionId)
       const { botToken: _tok, botId: _bid, callerSessionId: _csid, ...runOpts } = params
-      return executeBotModelSubrun(context.runtime, {
+      const result = await executeBotModelSubrun(context.runtime, {
         ...runOpts,
         bot,
         isOwner,
         callerSessionId: verifiedSessionId,
         actsForOwner
       })
+      recordStepSubAgent(verifiedSessionId, [result.agent, result.model].filter(Boolean).join(' / '))
+      return result
     }
   }),
 
@@ -135,7 +126,7 @@ export const PELAGO_MODEL_BOT_ACTION_METHODS = [
     permission: 'workspace',
     params: PelagoModelBotSwitchParams,
     handler: async (params, context) => {
-      const { isOwner, bot, verifiedSessionId } = resolveBotActionCaller(
+      const { isOwner, bot, verifiedSessionId } = await resolveBotActionCaller(
         context,
         params,
         'pelago bot model switch'
@@ -192,6 +183,7 @@ export const PELAGO_MODEL_BOT_ACTION_METHODS = [
               agent: decision.agent,
               launch: launch ?? null,
               modelFabric: decisionFabric,
+              modelChange: await describeBotModelChange(bot, { agent: decision.agent, launch: launch ?? null, modelFabric: decisionFabric }),
               reason: params.reason
             })
           })
@@ -235,6 +227,11 @@ export const PELAGO_MODEL_BOT_ACTION_METHODS = [
         return { ok: true as const, scope, applied: 'immediate' as const, decision }
       }
 
+      if (!isOwner && !actsForOwner) {
+        throw new InvalidArgumentError(
+          'Your own model is the owner\u2019s choice. Use `pelago bot model run` to give a part of the work to a sub-agent on another model.'
+        )
+      }
       if (!isOwner && effective.routingMode === 'fixed') {
         throw new InvalidArgumentError(
           'Autonomous model switching is disabled for this bot (routingMode is "fixed").'

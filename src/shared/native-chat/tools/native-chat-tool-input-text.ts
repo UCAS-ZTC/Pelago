@@ -12,6 +12,9 @@ type NativeChatTextInputKey =
   | 'channel'
   | 'ref'
   | 'direction'
+  | 'server'
+  | 'from'
+  | 'to'
   | 'label'
 type NativeChatTextInput = Partial<Record<NativeChatTextInputKey, unknown>>
 

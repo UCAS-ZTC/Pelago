@@ -4,7 +4,6 @@ import type { Bot } from '../../shared/bot-types'
 import { LOCAL_EXECUTION_HOST_ID } from '../../shared/execution-host/execution-host'
 import { inProcessPelagoOrg } from '../bots/pelago-org/pelago-org-ops'
 import { PelagoOrgStore } from '../bots/pelago-org/pelago-org-store'
-import { applyApprovedPipelineProposal } from '../bots/pelago-pipelines/pelago-pipeline-governance-apply'
 import { inProcessPelagoPipelines } from '../bots/pelago-pipelines/pelago-pipelines-ops'
 import { PelagoPipelinesStore } from '../bots/pelago-pipelines/pelago-pipelines-store'
 import { buildPelagoOrgRosterSection } from '../bots/ztc-shared/pelago-org-preamble'
@@ -100,6 +99,7 @@ function makeHarness(options: {
     pelagoPipelines: {
       store: () => pipeRemote,
       listDefinitions: (enabledOnly?: boolean) => pipeRemote.listDefinitions(enabledOnly),
+      listDrafts: () => pipeRemote.listDrafts(),
       syncSchedule,
       hasActivePipelinesForSession: () => false,
       engine: { startRun }
@@ -160,6 +160,8 @@ describe('pipeline_create native tool', () => {
     // Small-model nested string coercion works cleanly while invalid bounds still fail
     const coerced = parseCreatePipelineArgs({
       name: '小模型参数兼容',
+        goal: '给老板的成果',
+        assumptions: [], schedule: 'manual',
       steps: [
         {
           employee: '小王',
@@ -174,9 +176,11 @@ describe('pipeline_create native tool', () => {
     expect(() =>
       parseCreatePipelineArgs({
         name: '超限',
+        goal: '给老板的成果',
+        assumptions: [], schedule: 'manual',
         steps: [{ employee: '小王', task: '写标语', review: { employee: '小李', criteria: 'ok', max_rounds: '9' } }]
       })
-    ).toThrow(/between 1 and 5/i)
+    ).toThrow('"steps[0].review.max_rounds" must be a whole number between 1 and 5')
 
     const chief = makeBot('chief', '总助', 'chief')
     const lead = makeBot('lead', '组长', 'lead', { managerBotId: 'chief' })
@@ -235,6 +239,8 @@ describe('pipeline_create native tool', () => {
           'sess-chief',
           parseCreatePipelineArgs({
             name: '标语流程',
+        goal: '给老板的成果',
+        assumptions: [], schedule: 'manual',
             steps: [{ employee: '不存在的人', task: '写标语' }]
           })
         )
@@ -247,6 +253,8 @@ describe('pipeline_create native tool', () => {
           'sess-chief',
           parseCreatePipelineArgs({
             name: '标语流程',
+        goal: '给老板的成果',
+        assumptions: [], schedule: 'manual',
             steps: [{ employee: '小张', task: '写标语' }]
           })
         )
@@ -259,6 +267,8 @@ describe('pipeline_create native tool', () => {
           'sess-chief',
           parseCreatePipelineArgs({
             name: '标语流程',
+        goal: '给老板的成果',
+        assumptions: [], schedule: 'manual',
             steps: [
               {
                 employee: '小王',
@@ -278,7 +288,7 @@ describe('pipeline_create native tool', () => {
     }
   })
 
-  it('saves, updates same-owner duplicate name, refuses overwriting another owner, and runs on run_now', async () => {
+  it('hands in a plan, puts the next revision in its place, and refuses the name of somebody else\u2019s workflow', async () => {
     const chief = makeBot('chief', '总助', 'chief')
     const wang = makeBot('wang', '小王', 'member', { managerBotId: 'chief' })
     const li = makeBot('li', '小李', 'member', { managerBotId: 'chief' })
@@ -286,184 +296,105 @@ describe('pipeline_create native tool', () => {
     const defaultsSpy = vi
       .spyOn(ztcDefaultsMod, 'readZtcSharedDefaults')
       .mockResolvedValue({ governancePolicy: 'balanced' } as never)
+    const handIn = (plan: Record<string, unknown>) =>
+      createCollabPipeline(harness.runtime, chief, 'sess-chief', parseCreatePipelineArgs(plan))
 
     try {
-      // 1. First create + run_now (case/whitespace tolerant name match)
-      const created = await createCollabPipeline(
-        harness.runtime,
-        chief,
-        'sess-chief',
-        parseCreatePipelineArgs({
-          name: '店面标语制作',
-          description: '写标语并检查合格后放到首页',
-          steps: [
-            {
-              employee: '  小王 ',
-              task: '写一句咖啡店标语',
-              review: {
-                employee: '小李',
-                criteria: '不超过 15 个字，突出新鲜现磨',
-                max_rounds: 3,
-                if_still_failing: 'ask_owner'
-              }
-            }
-          ],
-          questions: ['店名'],
-          show_on_home: true,
-          run_now: true
-        })
-      )
-      expect(created.proposed).toBe(false)
-      expect(created.updated).toBe(false)
-      expect(created.version).toBe(1)
-      expect(created.runId).toBe('prun_smoke_001')
-      expect(harness.startRun).toHaveBeenCalledTimes(1)
-      const text = String(created.text)
-      expect(text).toContain('店面标语制作')
-      expect(text).toContain('小王')
-      expect(text).toContain('小李')
-      expect(text).toContain('自动化 > 工作流程')
-      expect(text).toContain('prun_smoke_001')
-      expect(text).not.toContain('完成后会叫醒你')
+      const made = await handIn({
+        name: '店面标语制作',
+        goal: '写标语并检查合格后放到首页',
+        steps: [
+          {
+            employee: '  小王 ',
+            task: '写一句咖啡店标语',
+            review: { employee: '小李', criteria: '不超过 15 个字', max_rounds: 3 }
+          }
+        ],
+        questions: ['店名'],
+        assumptions: [], schedule: 'manual'
+      })
+      expect(made).toMatchObject({ waitsForOwner: true, revision: 1, changesActiveWorkflow: false })
+      const text = String(made.text)
+      for (const said of ['店面标语制作', '小王', '小李', '等他确认，还没有启用', '有人启动时才运行', 'confirm_plan']) {
+        expect(text).toContain(said)
+      }
+      expect(await harness.pipeRemote.listDefinitions(false)).toEqual([])
+      expect(harness.startRun).not.toHaveBeenCalled()
 
-      // 2. Recreating same name by same owner updates in place (no duplicate)
-      const updated = await createCollabPipeline(
-        harness.runtime,
-        chief,
-        'sess-chief',
-        parseCreatePipelineArgs({
-          name: '  店面标语制作  ',
-          steps: [{ employee: '小王', task: '写一句新的标语' }],
-          show_on_home: true,
-          run_now: false
-        })
-      )
-      expect(updated.proposed).toBe(false)
-      expect(updated.updated).toBe(true)
-      expect(updated.pipelineId).toBe(created.pipelineId)
-      expect(updated.version).toBe(2)
-      expect(await harness.pipeRemote.listDefinitions(false)).toHaveLength(1)
+      const next = await handIn({
+        name: '  店面标语制作  ',
+        goal: '一句新标语',
+        steps: [{ employee: '小王', task: '写一句新的标语' }],
+        assumptions: [], schedule: 'manual'
+      })
+      expect(next).toMatchObject({ pipelineId: made.pipelineId, revision: 2 })
+      expect(await harness.pipeRemote.listDrafts()).toHaveLength(1)
+      expect(await harness.orgRemote.listProposals()).toEqual([])
 
-      // 3. Another owner's same-name workflow must NOT be overwritten
-      const existingDefs = await harness.pipeRemote.listDefinitions(false)
+      const [draft] = await harness.pipeRemote.listDrafts()
       await harness.pipeRemote.upsertDefinition({
-        ...existingDefs[0]!,
+        ...draft!.definition,
         pipelineId: 'pipe_owner_01',
         name: '老板自己的流程',
         ownerBotId: null
       })
       await expect(
-        createCollabPipeline(
+        handIn({
+          name: '老板自己的流程',
+          goal: '覆盖测试',
+          steps: [{ employee: '小王', task: '覆盖测试' }],
+          assumptions: [], schedule: 'manual'
+        })
+      ).rejects.toThrow(/不会覆盖/)
+      await expect(
+        handIn({
+          pipeline_id: 'pipe_owner_01',
+          name: '改名',
+          goal: '覆盖测试',
+          steps: [{ employee: '小王', task: '覆盖测试' }],
+          assumptions: [], schedule: 'manual'
+        })
+      ).rejects.toThrow(/belongs to the owner/)
+    } finally {
+      defaultsSpy.mockRestore()
+      harness.dispose()
+    }
+  })
+
+  it.each([['balanced', undefined], ['balanced', 'sess-chief'], ['approval', undefined]] as const)(
+    'makes one plan and no approval sheet beside it (%s policy, scheduled task in %s)',
+    async (governancePolicy, scheduledIn) => {
+      const chief = makeBot('chief', '总助', 'chief')
+      const wang = makeBot('wang', '小王', 'member', { managerBotId: 'chief' })
+      const harness = makeHarness({ bots: [chief, wang], uiLanguage: 'zh', scheduledIn })
+      const defaultsSpy = vi
+        .spyOn(ztcDefaultsMod, 'readZtcSharedDefaults')
+        .mockResolvedValue({ governancePolicy } as never)
+      try {
+        const made = await createCollabPipeline(
           harness.runtime,
           chief,
           'sess-chief',
           parseCreatePipelineArgs({
-            name: '老板自己的流程',
-            steps: [{ employee: '小王', task: '覆盖测试' }]
-          })
-        )
-      ).rejects.toThrow(/不会覆盖/)
-      const untouched = await harness.pipeRemote.getDefinition('pipe_owner_01')
-      expect(untouched?.ownerBotId).toBeNull()
-    } finally {
-      defaultsSpy.mockRestore()
-      harness.dispose()
-    }
-  })
-
-  it('saves a scheduled workflow with a card on Home at once when the owner asked for it in the chat', async () => {
-    const chief = makeBot('chief', '总助', 'chief')
-    const lead = makeBot('lead', '组长', 'lead', { managerBotId: 'chief' })
-    const wang = makeBot('wang', '小王', 'member', { managerBotId: 'lead' })
-    const harness = makeHarness({ bots: [chief, lead, wang], uiLanguage: 'zh' })
-    const defaultsSpy = vi
-      .spyOn(ztcDefaultsMod, 'readZtcSharedDefaults')
-      .mockResolvedValue({ governancePolicy: 'balanced' } as never)
-    try {
-      for (const [bot, name] of [[chief, '每日晨报'], [lead, '组内晨报']] as const) {
-        const made = await createCollabPipeline(
-          harness.runtime,
-          bot,
-          `sess-${bot.id}`,
-          parseCreatePipelineArgs({
-            name,
+            name: '每日晨报',
+            goal: '每个工作日早上 9 点有一份晨报',
             steps: [{ employee: '小王', task: '写今日晨报' }],
-            schedule: '0 9 * * 1-5'
+            assumptions: [],
+            schedule: '0 9 * * 1-5',
+            timezone: 'Asia/Shanghai'
           })
         )
-        expect([name, made.proposed]).toEqual([name, false])
+        expect(String(made.text)).toContain('0 9 * * 1-5 (Asia/Shanghai)')
+        const [draft] = await harness.pipeRemote.listDrafts()
+        expect(draft?.plan.schedule).toEqual({ cron: '0 9 * * 1-5', timezone: 'Asia/Shanghai' })
+        expect(await harness.orgRemote.listProposals()).toEqual([])
+        expect(await harness.pipeRemote.listDefinitions(false)).toEqual([])
+      } finally {
+        defaultsSpy.mockRestore()
+        harness.dispose()
       }
-      expect(await harness.orgRemote.listProposals()).toHaveLength(0)
-      expect(await harness.pipeRemote.listDefinitions(false)).toHaveLength(2)
-    } finally {
-      defaultsSpy.mockRestore()
-      harness.dispose()
     }
-  })
-
-  it('queues an owner approval proposal without saving directly under the approval policy, or for a schedule nobody asked for', async () => {
-    const chief = makeBot('chief', '总助', 'chief')
-    const wang = makeBot('wang', '小王', 'member', { managerBotId: 'chief' })
-    const harness = makeHarness({ bots: [chief, wang], uiLanguage: 'zh', scheduledIn: 'sess-chief' })
-    const defaultsSpy = vi
-      .spyOn(ztcDefaultsMod, 'readZtcSharedDefaults')
-      .mockResolvedValue({ governancePolicy: 'balanced' } as never)
-
-    try {
-      // A scheduled task that makes another one: the owner agrees first, even under the balanced policy.
-      const proposed = await createCollabPipeline(
-        harness.runtime,
-        chief,
-        'sess-chief',
-        parseCreatePipelineArgs({
-          name: '每日晨报',
-          steps: [{ employee: '小王', task: '写今日晨报' }],
-          schedule: '0 9 * * 1-5',
-          run_now: true
-        })
-      )
-      expect(proposed.proposed).toBe(true)
-      expect(proposed.proposalId).toBeTruthy()
-      expect(String(proposed.text)).toContain('已交给老板批准，不要重复建')
-      // Not saved directly, and run_now did not run before approval
-      expect(await harness.pipeRemote.listDefinitions(false)).toHaveLength(0)
-      expect(harness.startRun).not.toHaveBeenCalled()
-
-      // Approving the created proposal applies cleanly via the real governance executor
-      const proposals = await harness.orgRemote.listProposals()
-      expect(proposals).toHaveLength(1)
-      const payload = JSON.parse(proposals[0]!.payloadJson) as Record<string, unknown>
-      await applyApprovedPipelineProposal(
-        harness.runtime,
-        'pipeline.upsert',
-        proposals[0]!.targetId,
-        payload
-      )
-      const savedAfterApproval = await harness.pipeRemote.listDefinitions(false)
-      expect(savedAfterApproval).toHaveLength(1)
-      expect(savedAfterApproval[0]?.name).toBe('每日晨报')
-      expect(savedAfterApproval[0]?.schedule?.cron).toBe('0 9 * * 1-5')
-
-      // Approval policy (Mode C) also queues a proposal without saving even without a schedule
-      defaultsSpy.mockResolvedValue({ governancePolicy: 'approval' } as never)
-      const modeCProposed = await createCollabPipeline(
-        harness.runtime,
-        chief,
-        'sess-chief',
-        parseCreatePipelineArgs({
-          name: '审批模式流程',
-          steps: [{ employee: '小王', task: '写日报' }],
-          show_on_home: false
-        })
-      )
-      expect(modeCProposed.proposed).toBe(true)
-      expect(String(modeCProposed.text)).toContain('已交给老板批准，不要重复建')
-      expect(await harness.pipeRemote.listDefinitions(false)).toHaveLength(1)
-    } finally {
-      defaultsSpy.mockRestore()
-      harness.dispose()
-    }
-  })
+  )
 
   it('enforces Team Lead subtree scope and blocks ordinary members via governance', async () => {
     const chief = makeBot('chief', '总助', 'chief')
@@ -483,12 +414,14 @@ describe('pipeline_create native tool', () => {
         'sess-lead',
         parseCreatePipelineArgs({
           name: '组内协作流程',
+        goal: '给老板的成果',
+        assumptions: [], schedule: 'manual',
           steps: [{ employee: '小王', task: '写周报' }],
           show_on_home: false
         })
       )
-      expect(leadOk.proposed).toBe(false)
-      expect(await harness.pipeRemote.listDefinitions(false)).toHaveLength(1)
+      expect(leadOk.waitsForOwner).toBe(true)
+      expect(await harness.pipeRemote.listDrafts()).toHaveLength(1)
 
       // Unasked, a lead puts nothing on Home; and never plans work for people of another team.
       await expect(
@@ -498,6 +431,8 @@ describe('pipeline_create native tool', () => {
           'sess-lead',
           parseCreatePipelineArgs({
             name: '组长首页流程',
+        goal: '给老板的成果',
+        assumptions: [], schedule: 'manual',
             steps: [{ employee: '小王', task: '写周报' }],
             show_on_home: true
           })
@@ -511,6 +446,8 @@ describe('pipeline_create native tool', () => {
           'sess-lead',
           parseCreatePipelineArgs({
             name: '越界流程',
+        goal: '给老板的成果',
+        assumptions: [], schedule: 'manual',
             steps: [{ employee: '小赵', task: '写周报' }],
             show_on_home: false
           })
@@ -525,6 +462,8 @@ describe('pipeline_create native tool', () => {
           'sess-sub',
           parseCreatePipelineArgs({
             name: '员工自建流程',
+        goal: '给老板的成果',
+        assumptions: [], schedule: 'manual',
             steps: [{ employee: '小王', task: '写周报' }],
             show_on_home: false
           })
@@ -552,7 +491,7 @@ describe('pipeline_create native tool', () => {
       const services = createPelagoDirectCollabServices(harness.runtime)
       const rejected = await executeDirectCollabTool(
         'pipeline_create',
-        { name: '外部触发流程', steps: [{ employee: '小王', task: '写点东西' }] },
+        { name: '外部触发流程', goal: '测试', assumptions: [], schedule: 'manual', steps: [{ employee: '小王', task: '写点东西' }] },
         { sessionId: chief.chatSessionId!, initialBotId: chief.id, services, secrets: [] }
       )
       expect(rejected.isError).toBe(true)
@@ -563,13 +502,13 @@ describe('pipeline_create native tool', () => {
       turnForSpy.mockResolvedValue('owner')
       const ok = await executeDirectCollabTool(
         'pipeline_create',
-        { name: '纯文本返回检查', steps: [{ employee: '小王', task: '写一段介绍' }] },
+        { name: '纯文本返回检查', goal: '测试', assumptions: [], schedule: 'manual', steps: [{ employee: '小王', task: '写一段介绍' }] },
         { sessionId: chief.chatSessionId!, initialBotId: chief.id, services, secrets: [] }
       )
       expect(ok.isError).toBe(false)
       expect(ok.text.trim().startsWith('{')).toBe(false)
       expect(ok.text).toContain('纯文本返回检查')
-      expect(ok.text).toContain('自动化 > 工作流程')
+      expect(ok.text).toContain('还没有启用')
     } finally {
       botOfSessionSpy.mockRestore()
       turnForSpy.mockRestore()
@@ -621,6 +560,13 @@ describe('pipeline_create native tool', () => {
     expect(chiefRoster).toContain('pipeline_create')
     expect(leadRoster).toContain('pipeline_create')
     expect(memberRoster).not.toContain('pipeline_create')
+    // Those on outside programs get the command for the same thing.
     expect(cliRoster).not.toContain('pipeline_create')
+    expect(cliRoster).toContain('bot pipeline create --file')
+    expect(cliRoster).toContain('bot pipeline confirm|try|discard')
+    for (const roster of [chiefRoster, cliRoster]) {
+      expect(roster).toContain('Ask back at most once')
+      expect(roster).toContain('it is not active before that')
+    }
   })
 })

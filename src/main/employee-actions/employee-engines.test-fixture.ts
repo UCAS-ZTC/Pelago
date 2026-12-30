@@ -1,0 +1,288 @@
+// One employee, one folder and one stand-in for the owner's desk, asked by each engine in its own way.
+import { mkdir, mkdtemp, realpath, rm, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import type { Bot } from '../../shared/bot-types'
+import type { PelagoGovernancePolicy } from '../../shared/ztc-bots/pelago-org-schema'
+import type { PelagoWebAccessPolicy } from '../../shared/ztc-bots/pelago-web-access-policy'
+import type {
+  PelagoExecFileBeforeSnapshot,
+  PelagoExternalReadGrant,
+  PelagoExternalWriteGrant
+} from '../../shared/ztc-bots/pelago-governance-contract'
+import type { ExternalWriteScope } from '../bots/owner-named-places/owner-named-write-policy'
+import type { PelagoDirectMcpToolMeta } from '../pelago-direct/pelago-direct-mcp-schema'
+import {
+  applyGrantedExternalAccess,
+  resolveAuthorizedSharedDeliverableFlags,
+  type DirectToolDispatchContext
+} from '../pelago-direct/pelago-direct-tool-dispatch-helpers'
+import { evaluateExecutionGovernanceGate } from '../pelago-direct/pelago-direct-tool-exec-gate'
+import { classifyDirectToolPolicy } from '../pelago-direct/pelago-direct-tool-policy'
+import { pathsStayInside } from './employee-action-places'
+import { createEmployeeActionDesk, type EmployeeActionDeskPorts } from './employee-action-desk'
+import { createAcpAndCodexDrivers } from './employee-engines.test-drivers'
+
+/** What the person sees: nothing, a sheet, a question in the chat, or the engine is turned down. */
+export type Outcome = 'runs' | 'sheet' | 'chat' | 'refused'
+
+export type FakeSheet = {
+  action: string
+  toolName: string
+  matter: string | null
+  command?: string
+}
+
+export type FakeSheetDetail = FakeSheet & {
+  summary?: string
+  impactSummary?: string
+  irreversible?: boolean
+  externalReadGrant?: PelagoExternalReadGrant
+  externalWriteGrant?: PelagoExternalWriteGrant
+}
+
+export type EngineBench = Awaited<ReturnType<typeof createEngineBench>>
+
+export async function createEngineBench() {
+  const root = await realpath(await mkdtemp(join(tmpdir(), 'pelago-engines-')))
+  const home = join(root, '.orca', 'bots', 'bot-1')
+  const project = join(root, 'project')
+  const scratchDir = join(root, '.gemini', 'antigravity-cli', 'brain', 'agy-1', 'scratch')
+  await mkdir(join(home, 'memory'), { recursive: true })
+  await mkdir(project, { recursive: true })
+  await mkdir(scratchDir, { recursive: true })
+  for (const name of ['notes.md', 'draft.md', 'SOUL.md', 'MEMORY.md', '.env', 'memory/a.md']) {
+    await writeFile(join(home, name), `text of ${name}`)
+  }
+  await writeFile(join(root, 'outside.txt'), 'elsewhere')
+
+  const sheets: FakeSheet[] = []
+  const sheetDetails: FakeSheetDetail[] = []
+  const audits: { kind: string; target: string; before?: unknown; summary?: string }[] = []
+  let policy: PelagoGovernancePolicy = 'balanced'
+  let webAccessPolicy: PelagoWebAccessPolicy = {
+    enabled: true,
+    allowedDomains: [],
+    blockedDomains: []
+  }
+  let permission: 'ask' | 'accept-edits' = 'accept-edits'
+  let approve = true
+  let writableAllowedDirs: string[] = []
+  let readonlyAllowedDirs: string[] = [project]
+  let readonlyAllowedFiles: string[] = []
+  let externalWriteScope: ExternalWriteScope | undefined
+  let platform: NodeJS.Platform | undefined
+  let onSheetCreated: ((sheet: FakeSheetDetail, approved: boolean) => void) | undefined
+  let captureSnapshotOverride:
+    | ((input: {
+        absPath: string
+        displayPath: string
+        isExternalOwnerPlace?: boolean
+        readOnlyHashOnly?: boolean
+      }) => Promise<PelagoExecFileBeforeSnapshot | null>)
+    | undefined
+  const bot = { id: 'bot-1', name: 'Nora', agent: 'antigravity', paused: false } as Bot
+
+  const planned = new Set<string>()
+  const bridge = {
+    isBotActive: () => !bot.paused,
+    approvedMatterProposalId: async () => null,
+    /** The confirmed plan of a workflow, by the keys it lists. */
+    workflowApprovalOf: async (input: { matterKey: string }) =>
+      planned.has(input.matterKey)
+        ? { workflow: 'w', pipelineId: 'p', version: 1, runId: 'r', trial: false }
+        : null,
+    requestApproval: async (input: {
+      action: string
+      toolName: string
+      command?: string
+      summary?: string
+      impactSummary?: string
+      irreversible?: boolean
+      matterScope?: { key: string } | null
+      externalReadGrant?: PelagoExternalReadGrant
+      externalWriteGrant?: PelagoExternalWriteGrant
+      signal?: AbortSignal
+      onAsked?: (manager: string | null, id?: string) => void
+    }) => {
+      const sheet: FakeSheet = {
+        action: input.action,
+        toolName: input.toolName,
+        matter: input.matterScope?.key ?? null,
+        ...(input.command ? { command: input.command } : {})
+      }
+      const detail: FakeSheetDetail = {
+        ...sheet,
+        ...(input.summary ? { summary: input.summary } : {}),
+        ...(input.impactSummary ? { impactSummary: input.impactSummary } : {}),
+        ...(input.irreversible !== undefined ? { irreversible: input.irreversible } : {}),
+        ...(input.externalReadGrant ? { externalReadGrant: input.externalReadGrant } : {}),
+        ...(input.externalWriteGrant ? { externalWriteGrant: input.externalWriteGrant } : {})
+      }
+      sheets.push(sheet)
+      sheetDetails.push(detail)
+      input.onAsked?.(null, `P-${sheets.length}`)
+      onSheetCreated?.(detail, approve)
+      return { approved: approve, proposalId: `P-${sheets.length}`, note: null }
+    },
+    capturePreFileSnapshot: async (input: {
+      absPath: string
+      displayPath: string
+      isExternalOwnerPlace?: boolean
+      readOnlyHashOnly?: boolean
+    }): Promise<PelagoExecFileBeforeSnapshot | null> => {
+      if (captureSnapshotOverride) {
+        return captureSnapshotOverride(input)
+      }
+      return {
+        kind: 'exec_file_before',
+        existed: true,
+        path: input.absPath,
+        displayPath: input.displayPath,
+        zoneKind: input.isExternalOwnerPlace ? 'owner_named_place' : 'bot_workspace',
+        sha256: 'a'.repeat(64),
+        byteLength: 3,
+        blobId: 'blob-1'
+      }
+    },
+    recordFileAudit: async (input: { op: string; displayPath: string; before: unknown }) =>
+      void audits.push({ kind: input.op, target: input.displayPath, before: input.before }),
+    capturePreGitCommit: async () => null,
+    recordGitCommitAudit: async () => false,
+    recordIrreversibleAudit: async (input: { action: string; targetId: string; summary: string }) =>
+      void audits.push({ kind: input.action, target: input.targetId, summary: input.summary })
+  }
+
+  const context = (): DirectToolDispatchContext =>
+    ({
+      sessionId: 'chat-1',
+      agent: bot.agent,
+      botId: bot.id,
+      initialBotId: bot.id,
+      isBotHomeSession: true,
+      hasBoundPersona: false,
+      isStructuredWorkerSession: false,
+      actsForOwner: owner,
+      launchDirectory: home,
+      readonlyAllowedDirs: [...readonlyAllowedDirs],
+      readonlyAllowedFiles: [...readonlyAllowedFiles],
+      subordinateHomes: [],
+      writableAllowedDirs,
+      ...(externalWriteScope ? { externalWriteScope } : {}),
+      ...(platform ? { platform } : {}),
+      permissionMode: permission,
+      interactionMode: 'default',
+      readOnlyMode: null,
+      alwaysAllowed: new Set(),
+      secrets: [],
+      vaultProxyEnabled: true,
+      turnScope: { kind: 'thread' },
+      sink: { appendItem: () => {}, appendTombstone: () => {}, publish: () => {} },
+      webAccessPolicy,
+      signal: new AbortController().signal,
+      pelagoDirectCollab: {
+        readGovernancePolicy: async () => policy,
+        executionGovernance: bridge
+      }
+    }) as unknown as DirectToolDispatchContext
+
+  let owner = true
+  /** Tools as the host finds them installed, by `server/tool`. */
+  const installed = new Map<string, PelagoDirectMcpToolMeta>()
+  const ports: EmployeeActionDeskPorts = {
+    employeeOf: (sessionId) => (sessionId === 'chat-1' ? { bot, isIsolatedStep: false } : null),
+    actsForOwner: async (_sessionId, turnId) => owner && turnId === 'turn-1',
+    context: async (_employee, input) => ({
+      ...context(),
+      ...(input.providerSessionId === 'agy-1'
+        ? { sessionTempDirs: [scratchDir], readonlyAllowedDirs: [...readonlyAllowedDirs, scratchDir] }
+        : {}),
+      permissionMode: input.permission === 'ask' ? 'ask' : permission,
+      onOtherEngine: true,
+      signal: input.signal
+    }),
+    installedTool: async (_employee, { server, tool }) => installed.get(`${server}/${tool}`) ?? null
+  }
+  const desk = createEmployeeActionDesk(ports)
+
+  /** Runs `ask` and says what the person saw of it. */
+  const watched = async (ask: () => Promise<Outcome>): Promise<Outcome> => {
+    const before = sheets.length
+    const outcome = await ask()
+    return sheets.length > before && outcome === 'runs' ? 'sheet' : outcome
+  }
+
+  const askDirect = (tool: string, args: Record<string, unknown>): Promise<Outcome> =>
+    watched(async () => {
+      const ctx = context()
+      const flags = await resolveAuthorizedSharedDeliverableFlags(tool, args, ctx)
+      const verdict = classifyDirectToolPolicy(tool, args, {
+        ...ctx,
+        isBotSession: true,
+        hasCollabServices: true,
+        isAuthorizedSharedDeliverableWrite: flags.isAuthorizedSharedDeliverableWrite,
+        isAuthorizedExternalWrite: flags.isAuthorizedExternalWrite
+      })
+      if (verdict.decision === 'deny') {
+        return 'refused'
+      }
+      const gate = await evaluateExecutionGovernanceGate(
+        { callId: 'c', name: tool, argsJson: JSON.stringify(args) },
+        args,
+        ctx,
+        flags.isAuthorizedSharedDeliverableMutation
+      )
+      const postCtx = gate.kind === 'approved' ? applyGrantedExternalAccess(ctx, gate) : ctx
+      // The file tools hold to the employee's folders themselves, after every other check.
+      const isKeptInside =
+        typeof args.path !== 'string' ||
+        tool === 'delete_file' ||
+        (await pathsStayInside([args.path], tool === 'read_file' ? 'read' : 'write', postCtx)) ||
+        (tool === 'read_file' && (gate.kind === 'approved' || verdict.decision === 'ask'))
+      return gate.kind === 'deny' || gate.kind === 'interrupted' || !isKeptInside
+        ? 'refused'
+        : gate.kind === 'pass' && verdict.decision === 'ask'
+          ? 'chat'
+          : 'runs'
+    })
+
+  const { employeeActions, askAcp, askCodex } = createAcpAndCodexDrivers({
+    desk,
+    home,
+    getPermission: () => permission,
+    watched
+  })
+
+  return {
+    home,
+    project,
+    root,
+    scratchDir,
+    bot,
+    desk,
+    sheets,
+    sheetDetails,
+    audits,
+    context,
+    installed,
+    planned,
+    askDirect,
+    askAcp,
+    askCodex,
+    employeeActions,
+    setPolicy: (next: PelagoGovernancePolicy) => void (policy = next),
+    setWebAccessPolicy: (next: PelagoWebAccessPolicy) => void (webAccessPolicy = next),
+    setPermission: (next: 'ask' | 'accept-edits') => void (permission = next),
+    setApprove: (next: boolean) => void (approve = next),
+    setOwner: (next: boolean) => void (owner = next),
+    setWritableAllowedDirs: (dirs: string[]) => void (writableAllowedDirs = dirs),
+    setReadonlyAllowedDirs: (dirs: string[]) => void (readonlyAllowedDirs = dirs),
+    setReadonlyAllowedFiles: (files: string[]) => void (readonlyAllowedFiles = files),
+    setExternalWriteScope: (next: ExternalWriteScope | undefined) => void (externalWriteScope = next),
+    setCaptureSnapshotOverride: (fn: typeof captureSnapshotOverride) => void (captureSnapshotOverride = fn),
+    setPlatform: (next: NodeJS.Platform | undefined) => void (platform = next),
+    setOnSheetCreated: (fn: ((sheet: FakeSheetDetail, approved: boolean) => void) | undefined) =>
+      void (onSheetCreated = fn),
+    dispose: () => rm(root, { recursive: true, force: true })
+  }
+}

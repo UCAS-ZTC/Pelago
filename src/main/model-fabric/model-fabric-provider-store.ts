@@ -294,9 +294,13 @@ export function createModelFabricProviderStore(
   }
 }
 
-let sharedHostStore: ModelFabricProviderStore | null = null
+let sharedHostStore: { dataDir: string; store: ModelFabricProviderStore } | null = null
 
+/** The store of the profile in use; another profile's folder gets a store of its own. */
 export function getHostModelFabricProviderStore(): ModelFabricProviderStore {
-  sharedHostStore ??= createModelFabricProviderStore()
-  return sharedHostStore
+  const dataDir = resolve(defaultModelFabricDataDir())
+  if (sharedHostStore?.dataDir !== dataDir) {
+    sharedHostStore = { dataDir, store: createModelFabricProviderStore({ dataDir }) }
+  }
+  return sharedHostStore.store
 }

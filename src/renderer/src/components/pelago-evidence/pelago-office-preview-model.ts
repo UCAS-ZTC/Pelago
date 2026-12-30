@@ -99,7 +99,18 @@ export function extractSheetAndColumn(columnName?: string | null): {
   return { sheetName, colHeader }
 }
 
-/** Parses `=== Sheet: <name> ===` TSV snapshots into structured workbook sheets aligned with `buildXlsxCellIndex`. */
+function isSequentialColHeader(parts: readonly string[]): boolean {
+  if (parts.length < 2 || parts[0] !== '') { return false }
+  return parts.slice(1).every((p, idx) => {
+    let letters = ''
+    for (let n = idx + 1; n > 0; n = Math.floor((n - 1) / 26)) {
+      letters = String.fromCharCode(65 + ((n - 1) % 26)) + letters
+    }
+    return p === letters
+  })
+}
+
+/** Parses `=== Sheet: <name> ===` TSV snapshots (addressed or legacy) into structured workbook sheets aligned with `buildXlsxCellIndex`. */
 export function parseXlsxSheetsForPreview(
   text: string,
   options?: OfficeSheetParseOptions
@@ -111,6 +122,7 @@ export function parseXlsxSheetsForPreview(
   let truncated = false
   let current: OfficeSheetPreview | null = null
   let sheetRowCount = 0
+  let addressedCols = 0
   const rowCap = resolveSheetRowCap(options)
   const lines = text.split('\n')
 
@@ -131,31 +143,34 @@ export function parseXlsxSheetsForPreview(
         rows: []
       }
       sheetRowCount = 0
+      addressedCols = 0
       sheets.push(current)
       continue
     }
     if (!current) {
-      if (!line.trim()) {
-        continue
-      }
-      current = {
-        name: 'Sheet1',
-        headers: [],
-        headerRowNumber: 1,
-        headerLineNumber: lineNumber,
-        rows: []
-      }
+      if (!line.trim()) { continue }
+      current = { name: 'Sheet1', headers: [], headerRowNumber: 1, headerLineNumber: lineNumber, rows: [] }
       sheetRowCount = 0
+      addressedCols = 0
       sheets.push(current)
     }
-    sheetRowCount += 1
-    if (!line.trim()) {
+    const parts = line.split('\t')
+    if (addressedCols === 0 && current.headers.length === 0 && sheetRowCount === 0 && isSequentialColHeader(parts)) {
+      addressedCols = parts.length - 1
       continue
     }
-    const rawCells = line.split('\t')
-    if (rawCells.length > MAX_PREVIEW_COLS) {
-      truncated = true
+    let rawCells: string[]
+    if (addressedCols > 0) {
+      if (parts[0] === '[Format]' || !/^\d+$/.test(parts[0] ?? '')) { continue }
+      sheetRowCount = Number.parseInt(parts[0]!, 10)
+      const hasRefs = parts.length - 1 > addressedCols && /^\[refs: .+\]$/.test(parts.at(-1) ?? '')
+      rawCells = hasRefs ? parts.slice(1, -1) : parts.slice(1)
+    } else {
+      sheetRowCount += 1
+      if (!line.trim()) { continue }
+      rawCells = parts
     }
+    if (rawCells.length > MAX_PREVIEW_COLS) { truncated = true }
     const cells = rawCells.slice(0, MAX_PREVIEW_COLS)
     if (current.headers.length === 0) {
       current.headers = cells.map((c, idx) => c.trim().slice(0, 32) || `col_${idx + 1}`)

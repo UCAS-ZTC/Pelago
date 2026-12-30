@@ -7,9 +7,10 @@ import { Textarea } from '@/components/ui/textarea'
 import { useTranslate } from '@/i18n/use-translate'
 import type { Automation } from '../../../../shared/automations/automation-definition'
 import type { Bot } from '../../../../shared/bot-types'
-import { findChiefBot } from '../../../../shared/ztc-bots/pelago-org-tree'
+import { findChiefBot, resolveEscalationTargetBot } from '../../../../shared/ztc-bots/pelago-org-tree'
 import type { PelagoPipelineDefinition } from '../../../../shared/ztc-bots/pelago-pipeline-contract'
 import type { ZtcCardRecord } from '../../../../shared/ztc-cards/ztc-card-types'
+import { isDynamicEventBotTarget } from '../../../../shared/ztc-events/ztc-event-rule-targets'
 import type { ZtcEventRouteAction } from '../../../../shared/ztc-events/ztc-event-types'
 import { MoreSettings } from '../automations/MoreSettings'
 import { ZtcEventNotifyImActionFields } from './ZtcEventNotifyImActionFields'
@@ -101,10 +102,12 @@ export function ZtcEventRouteActionFields({
   const t = useTranslate()
 
   if (action.kind === 'wake_bot') {
-    const isDynamic = action.botId === '$manager' || action.botId === '$chief'
+    const isDynamic = isDynamicEventBotTarget(action.botId)
     const botMissing =
       Boolean(action.botId) && !isDynamic && !bots.some((entry) => entry.id === action.botId)
     const noChiefAssigned = action.botId === '$chief' && !findChiefBot(bots)
+    const noManagerAssigned =
+      action.botId === '$manager' && !bots.some((bot) => resolveEscalationTargetBot(bots, bot.id) !== null)
     const appendVar = (token: string) => {
       const sep =
         action.promptTemplate.length > 0 && !action.promptTemplate.endsWith(' ') ? ' ' : ''
@@ -172,6 +175,17 @@ export function ZtcEventRouteActionFields({
               {t(
                 'ztc.events.editor.route.noChiefWarning',
                 'There is no Chief of Staff yet. Appoint one in Organization before choosing this.'
+              )}
+            </span>
+          </div>
+        ) : null}
+        {noManagerAssigned ? (
+          <div className="flex items-center gap-1 text-2xs text-ztc-chart-3">
+            <AlertTriangle className="size-3 shrink-0" />
+            <span>
+              {t(
+                'ztc.events.target.noManagerNotice',
+                'No direct manager is set up yet, so this rule will not wake anyone until a manager or Chief of Staff is assigned.'
               )}
             </span>
           </div>

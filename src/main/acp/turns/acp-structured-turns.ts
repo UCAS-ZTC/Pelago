@@ -212,6 +212,7 @@ export class AcpStructuredTurns {
   /** Teardown rejects held steers; unconfirmed in-flight sends remain unknown. */
   end(reason: string, cause?: Error): void {
     this.ended = true
+    this.deps.refusalContinuation?.clearTurn()
     this.flight.cancelPromoted = null
     this.steers.end(reason, this.steerCancel.end())
     const inFlight = { active: this.flight.active, steering: this.flight.steering }

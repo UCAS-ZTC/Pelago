@@ -69,7 +69,7 @@ export async function resumeTerminalPipelineRun(
     )
   }
   const store = ctx.deps.store()
-  const def = await store.getDefinition(run.pipelineId)
+  const def = await store.getDefinitionForRun(run.runId)
   if (!def) {
     throw new Error(`Pipeline definition ${run.pipelineId} no longer exists.`)
   }

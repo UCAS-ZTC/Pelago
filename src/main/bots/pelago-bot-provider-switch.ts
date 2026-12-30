@@ -25,6 +25,7 @@ import { syncModelSessions, type SyncOptions } from './pelago-bot-model-sync'
 import { showBotSessionTab } from './bot-session-tab-show'
 import { botStartOptions } from './bot-start-options'
 import { requireStructuredHost } from './bot-structured-host'
+import { scheduleCodexManagedCatalogPrewarm } from '../codex/structured/launch/codex-managed-model-catalog-prewarm'
 import { syncZtcSharedSkillsForBot } from './ztc-shared/ztc-shared-defaults-and-skills'
 
 const MAX_STALE_FENCE_ATTEMPTS = 3
@@ -260,6 +261,12 @@ export async function syncBotAfterOwnerModelUpdate(
       JSON.stringify(previous?.launch ?? null) !== JSON.stringify(updated.launch ?? null))
   if (!modelChanged) {
     return
+  }
+  if (updated.agent === 'codex' && updated.modelFabric?.providerId && updated.modelFabric?.modelId) {
+    scheduleCodexManagedCatalogPrewarm({
+      selections: [updated.modelFabric],
+      settings: runtime.requireStore().getSettings()
+    })
   }
   return syncBotActiveSessionsAfterModelUpdate(runtime, updated, {
     routingSource: 'user',

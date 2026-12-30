@@ -210,7 +210,7 @@ export const BOT_REPLY_HANDLERS: Record<string, CommandHandler> = {
     const choices = readReplyChoices(flags)
     refuseFlags(flags)
     const caller = replyCaller()
-    const text = await readMessageText(flags, cwd, false)
+    const text = await readMessageText(flags, cwd, false, { limitStdinWait: true })
     const emoji = getOptionalStringFlag(flags, 'react')
     const paths = getRepeatedStringFlag(flags, 'file')
     if (paths.length > CONNECTOR_REPLY_MAX_FILES) {

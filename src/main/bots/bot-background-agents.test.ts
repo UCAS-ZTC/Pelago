@@ -13,14 +13,25 @@ const at = (day: number, hour: number) => new Date(2026, 10, day, hour).getTime(
 
 describe('background runs by agent', () => {
   it.each(BOT_AGENTS)(
-    '%s runs memory upkeep; Look around on Claude Code, Codex, and Pelago Direct',
+    '%s runs memory upkeep; Look around on Antigravity, Claude Code, Codex, and Pelago Direct',
     (agent) => {
       expect(tidyNowRefusal({ agent, paused: false }, idle)).toBeNull()
       expect(lookAroundSupported(agent)).toBe(
-        agent === 'claude' || agent === 'codex' || agent === 'pelago-direct'
+        agent === 'antigravity' ||
+          agent === 'claude' ||
+          agent === 'codex' ||
+          agent === 'pelago-direct'
       )
     }
   )
+
+  it('keeps memory upkeep offering unchanged for Antigravity bots', () => {
+    const noon = at(20, 12)
+    expect(tidyUpOfferedNow({ agent: 'antigravity' }, { runs: [] }, noon)).toEqual({
+      runs: [],
+      offeredAt: noon
+    })
+  })
 
   it('first runs an existing bot on a newly supported agent at the next night, not at once', () => {
     const bot = { id: 'bot-1', agent: 'opencode' as const, createdAt: at(1, 9) }

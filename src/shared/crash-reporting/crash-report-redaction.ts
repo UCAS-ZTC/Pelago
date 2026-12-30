@@ -1,3 +1,7 @@
+import {
+  containsCjkSecretAssignment,
+  redactCjkSecretAssignments
+} from './cjk-secret-redaction'
 import type {
   CrashReportBreadcrumb,
   CrashReportBreadcrumbInput,
@@ -44,14 +48,20 @@ const PATH_PATTERNS = [
   /%(?:USERPROFILE|APPDATA|LOCALAPPDATA|HOMEDRIVE|HOMEPATH)%[^\s"'`<>)]*/gi
 ]
 
-/** Whether text holds a token, key or credentialed URL these patterns would redact. */
+/** Whether text holds a token, key, credentialed URL, or a real value behind a Chinese secret label. A plain
+ *  `password: ask the owner` stays allowed: the English assignment pattern takes any word for a value. */
 export function containsSecretLike(value: string): boolean {
-  return [...SECRET_PATTERNS, CREDENTIAL_URL_PATTERN].some((pattern) =>
-    new RegExp(pattern.source, pattern.flags.replace('g', '')).test(value)
-  )
+  if (
+    [...SECRET_PATTERNS, CREDENTIAL_URL_PATTERN].some((pattern) =>
+      new RegExp(pattern.source, pattern.flags.replace('g', '')).test(value)
+    )
+  ) {
+    return true
+  }
+  return containsCjkSecretAssignment(value)
 }
 
-/** `value` with tokens, keys, credentialed URLs and `password=`-style assignments redacted, and
+/** `value` with tokens, keys, credentialed URLs and English/Chinese `password=`-style assignments redacted, and
  *  nothing else touched. */
 export function redactSecretLike(value: string): string {
   let redacted = value.replace(CREDENTIAL_URL_PATTERN, '[redacted-credential]@')
@@ -59,6 +69,7 @@ export function redactSecretLike(value: string): string {
     SECRET_ASSIGNMENT_PATTERN,
     (_match, key: string) => `${key}=[redacted]`
   )
+  redacted = redactCjkSecretAssignments(redacted)
   for (const pattern of SECRET_PATTERNS) {
     redacted = redacted.replace(pattern, '[redacted-secret]')
   }
@@ -77,6 +88,7 @@ export function sanitizeCrashReportString(
   sanitized = sanitized.replace(SECRET_ASSIGNMENT_PATTERN, (_match, key: string) => {
     return `${key}=[redacted]`
   })
+  sanitized = redactCjkSecretAssignments(sanitized)
   for (const pattern of SECRET_PATTERNS) {
     sanitized = sanitized.replace(pattern, '[redacted-secret]')
   }

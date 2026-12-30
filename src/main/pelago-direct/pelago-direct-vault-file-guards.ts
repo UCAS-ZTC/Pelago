@@ -11,6 +11,7 @@ import {
   scanBinaryForProtectedSecrets,
   type BinarySecretScanResult
 } from '../security/binary-secret-scanner'
+import { detectImageMagicMime } from './pelago-direct-image-decode'
 import {
   hasSensitiveExternalRelativePath,
   isSensitiveExternalPathSegment
@@ -20,6 +21,12 @@ export const VAULT_EXTRA_BLOCKED_EXTS = new Set([
   '.js', '.mjs', '.cjs', '.ts', '.tsx', '.jsx', '.py', '.php', '.rb',
   '.command', '.tool', '.scpt', '.xhtml', '.mhtml', '.xml', '.desktop',
   '.hta', '.lnk', '.url', '.reg', '.inf', '.jar', '.war', '.class', '.wasm', '.apk', '.ipa'
+])
+
+/** Source code and pages: what somebody puts on their own server. Programs in machine code are not among them. */
+const CODE_EXTS = new Set([
+  '.js', '.mjs', '.cjs', '.ts', '.tsx', '.jsx', '.py', '.php', '.rb', '.sh', '.bash', '.zsh', '.html', '.htm',
+  '.xhtml', '.svg', '.xml'
 ])
 
 const VAULT_PROTECTED_SEGMENTS = new Set([
@@ -61,15 +68,18 @@ function isBlockedSingleSegment(seg: string): boolean {
   return !lower ? false : VAULT_PROTECTED_SEGMENTS.has(lower) || isSensitiveExternalPathSegment(seg)
 }
 
-export function isBlockedVaultFileExtOrName(rawName: string, relToRoot?: string): boolean {
+export function isBlockedVaultFileExtOrName(
+  rawName: string,
+  relToRoot?: string,
+  { code = false }: { code?: boolean } = {}
+): boolean {
   const normalized = rawName.replace(/\\/g, '/')
   const base = basename(normalized)
   const sanitized = sanitizeSafeFileName(base, extname(base).toLowerCase() || '.bin')
   for (const candidate of [base, sanitized]) {
     const ext = extname(candidate).toLowerCase()
     if (
-      IM_BLOCKED_EXTENSIONS.has(ext) ||
-      VAULT_EXTRA_BLOCKED_EXTS.has(ext) ||
+      ((IM_BLOCKED_EXTENSIONS.has(ext) || VAULT_EXTRA_BLOCKED_EXTS.has(ext)) && !(code && CODE_EXTS.has(ext))) ||
       IM_BLOCKED_BASENAME_RE.test(candidate) ||
       isBlockedSingleSegment(candidate)
     ) {
@@ -83,11 +93,11 @@ export function isBlockedVaultFileExtOrName(rawName: string, relToRoot?: string)
   return relToRoot ? hasSensitiveExternalRelativePath(relToRoot) : false
 }
 
-export function hasExecutableMagicHeader(bytes: Uint8Array): boolean {
+export function hasExecutableMagicHeader(bytes: Uint8Array, { code = false }: { code?: boolean } = {}): boolean {
   if (bytes.byteLength < 2) {
     return false
   }
-  if ((bytes[0] === 0x4d && bytes[1] === 0x5a) || (bytes[0] === 0x23 && bytes[1] === 0x21)) {
+  if ((bytes[0] === 0x4d && bytes[1] === 0x5a) || (!code && bytes[0] === 0x23 && bytes[1] === 0x21)) {
     return true
   }
   if (bytes.byteLength >= 4) {
@@ -133,6 +143,35 @@ export function detectSafeAudioVideoMagicExt(bytes: Uint8Array): string | null {
     return '.webm'
   }
   return null
+}
+
+const WHOLE_SCAN_BYTES = 10 * 1024 * 1024
+const PIECE_BYTES = 256 * 1024
+/** First bytes of the archive, document and image formats the scanner knows. */
+const FORMAT_STARTS = new Set([0x1f, 0x25, 0x28, 0x37, 0x42, 0x47, 0x4d, 0x50, 0x52, 0x89, 0xfd, 0xfe, 0xff])
+
+/** A file as it is scanned: whole up to the size of an upload to a service, and always when its format must be
+ *  read whole; otherwise in overlapping pieces, so that the app does not stand still meanwhile. */
+export async function* piecesToScan(bytes: Uint8Array, secrets: readonly string[]): AsyncGenerator<Uint8Array> {
+  const isFormat =
+    (bytes[0] === 0x50 && bytes[1] === 0x4b) ||
+    (bytes[0] === 0x25 && bytes[1] === 0x50) ||
+    detectImageMagicMime(bytes) !== null
+  if (isFormat || bytes.byteLength <= WHOLE_SCAN_BYTES) {
+    yield bytes
+    return
+  }
+  // The longest way to write a secret down: percent-encoded, in two bytes per letter.
+  const overlap = 1024 + 6 * Math.max(0, ...secrets.map((secret) => Buffer.byteLength(secret, 'utf8')))
+  for (let start = 0; start < bytes.byteLength; start += PIECE_BYTES) {
+    // Bytes in the middle of a file must not look like the start of an archive.
+    let from = start
+    while (from > 0 && start - from < 64 && FORMAT_STARTS.has(bytes[from]!)) {
+      from -= 1
+    }
+    yield bytes.subarray(from, start + PIECE_BYTES + overlap)
+    await new Promise((resolve) => setImmediate(resolve))
+  }
 }
 
 /** Fail-closed binary scanner returning rich diagnostic category/reason for downloaded Vault Proxy files. */

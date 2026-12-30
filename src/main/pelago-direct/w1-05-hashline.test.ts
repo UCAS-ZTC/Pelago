@@ -246,8 +246,7 @@ describe('W1-05: Integration with read_file, edit_file, schemas & compact/local 
           } as never
         },
         signal: new AbortController().signal
-      },
-      4
+      }
     )
     expect(prepared.ok).toBe(true)
     if (prepared.ok) {

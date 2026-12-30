@@ -51,6 +51,7 @@ import { useNativeChatFileLinkContext } from './links/actions/use-native-chat-fi
 import { useRecheckNativeChatFileLinksWhenTurnEnds } from './links/actions/use-native-chat-file-link-existence'
 import { useNativeChatLocalCommandAnswer } from './session/options/terminal/use-native-chat-local-command-answer'
 import { useNativeChatImageRuntimeContext } from './media/images/native-chat-image-runtime-context'
+import { useNativeChatEmployeeHere } from './secrets/use-native-chat-employee-here'
 
 export function NativeChatResolvedView({
   paneKey,
@@ -69,6 +70,10 @@ export function NativeChatResolvedView({
   // Route reads/subscriptions through the pane’s runtime owner; null retains local routing.
   const selectOwner = useMemo(() => createNativeChatRuntimeSelector(terminalTabId), [terminalTabId])
   const runtimeEnvironmentId = useAppStore(selectOwner)
+  const keepSecretsEnabled = useNativeChatEmployeeHere(terminalTabId, {
+    runtime: runtimeEnvironmentId ? 'remote' : 'local',
+    worktreeId: undefined
+  })
   const imageRuntimeContext = useNativeChatImageRuntimeContext(terminalTabId)
   const session = useNativeChatRetainedSession({
     paneKey,
@@ -334,6 +339,7 @@ export function NativeChatResolvedView({
               shouldFocus={shownPromptCard !== null && isVisible && isFocusedGroup}
               answerInputRef={questionAnswerInputRef}
               draftScopeKey={paneKey}
+              keepSecretsEnabled={keepSecretsEnabled}
             />
           </div>
         ) : null}

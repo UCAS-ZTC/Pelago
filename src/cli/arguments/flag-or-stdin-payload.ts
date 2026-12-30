@@ -1,5 +1,6 @@
 import { getRequiredStringFlag, getRequiredStringFlagAllowingEmpty } from './flags'
 import { RuntimeClientError } from '../runtime/connection/types'
+import { STDIN_FIRST_BYTE_LIMIT_MS, readStdinChunks } from './stdin-first-byte-limit'
 
 /** Reads `--<name>`, or stdin for `--<name>-stdin` so secrets stay out of argv and shell history. */
 export async function getFlagOrStdinPayload(
@@ -18,6 +19,7 @@ export async function getFlagOrStdinPayload(
         `Use either --${name} or --${stdinFlag}, not both`
       )
     }
+    // No limit here: the reader may be waiting for someone to unlock a password manager.
     const raw = await readStdin('payload')
     // Secret readers (`pass`, `op read`, `echo`) end with a newline that breaks number/date inputs.
     const payload = trimTrailingNewline ? raw.replace(/\r?\n$/, '') : raw
@@ -32,13 +34,27 @@ export async function getFlagOrStdinPayload(
     : getRequiredStringFlag(flags, name)
 }
 
-export async function readStdin(label: string): Promise<string> {
+/** The first-byte limit of the bot commands; `hint` says what to pipe or which flag to use instead. */
+export function stdinFirstByteLimit(hint: string): { ms: number; nothingArrived: () => Error } {
+  return {
+    ms: STDIN_FIRST_BYTE_LIMIT_MS,
+    nothingArrived: () =>
+      new RuntimeClientError(
+        'invalid_argument',
+        `Nothing arrived on standard input within ${STDIN_FIRST_BYTE_LIMIT_MS / 1_000} seconds. ${hint}`
+      )
+  }
+}
+
+/** Reads all of stdin; with `hintWhenSilent` it gives up when nothing has arrived by the first-byte limit. */
+export async function readStdin(label: string, hintWhenSilent?: string): Promise<string> {
   if (process.stdin.isTTY) {
     throw new RuntimeClientError('invalid_argument', `stdin ${label} requested but stdin is a TTY`)
   }
   const chunks: Buffer[] = []
-  for await (const chunk of process.stdin) {
-    chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(String(chunk)))
+  const limit = hintWhenSilent === undefined ? undefined : stdinFirstByteLimit(hintWhenSilent)
+  for await (const chunk of readStdinChunks(process.stdin, limit)) {
+    chunks.push(chunk)
   }
   return Buffer.concat(chunks).toString('utf8')
 }

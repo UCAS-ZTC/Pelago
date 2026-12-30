@@ -200,6 +200,34 @@ function resolveValidatedDownloadFile(input: {
   )
 }
 
+type VaultDownloadTarget = Awaited<ReturnType<typeof resolveSandboxedWritePath>>
+
+/** Where a file from outside may be put, and which names it may not have. */
+export async function resolveVaultDownloadTarget(
+  path: string,
+  ctx: DirectToolRunContext,
+  options: { mustBeNew: boolean }
+): Promise<VaultDownloadTarget> {
+  const { writableAllowedDirs } = ctx
+  const resolved = await resolveSandboxedWritePath(ctx.launchDirectory, path, writableAllowedDirs?.length ? { writableAllowedDirs } : undefined)
+  if (isBlockedVaultFileExtOrName(basename(resolved.targetPath), relative(resolved.realRoot, resolved.targetPath))) {
+    throw new Error(`Refusing to save download to protected path "${resolved.displayPath}".`)
+  }
+  const exists = options.mustBeNew && (await lstat(windowsFsPath(resolved.targetPath)).then(() => true, () => false))
+  if (exists) {
+    throw new Error(`Refusing to overwrite existing file "${resolved.displayPath}"; choose a new file name.`)
+  }
+  return resolved
+}
+
+export async function writeVaultDownload(resolved: VaultDownloadTarget, bytes: Uint8Array): Promise<void> {
+  const fsTarget = windowsFsPath(resolved.targetPath)
+  await ensureSandboxedParentDir(resolved.realRoot, fsTarget)
+  await assertLocalWriteTargetIsRegularFile(fsTarget)
+  await verifyDirectTargetBeforeMutate(resolved.realRoot, fsTarget)
+  await writeFileDurable(buildDirectTmpWritePath(fsTarget), fsTarget, bytes)
+}
+
 /** Validates, secret-checks, and durably saves a binary Vault Proxy response into deliverables/workspace. */
 export async function saveVaultBinaryResponseToDeliverable(input: {
   bytes: Uint8Array
@@ -230,10 +258,6 @@ export async function saveVaultBinaryResponseToDeliverable(input: {
     baseSecrets: input.baseSecrets
   })
   const sha256 = createHash('sha256').update(validated.finalBytes).digest('hex')
-  const writeOptions = input.ctx.writableAllowedDirs?.length
-    ? { writableAllowedDirs: input.ctx.writableAllowedDirs }
-    : undefined
-
   let rawTargetPath: string
   const explicitTarget = input.saveResponseTo?.trim() ?? ''
   if (explicitTarget) {
@@ -273,26 +297,8 @@ export async function saveVaultBinaryResponseToDeliverable(input: {
     }
   }
 
-  const resolved = await resolveSandboxedWritePath(input.ctx.launchDirectory, rawTargetPath, writeOptions)
-  const relToRoot = relative(resolved.realRoot, resolved.targetPath)
-  if (isBlockedVaultFileExtOrName(basename(resolved.targetPath), relToRoot)) {
-    throw new Error(`Refusing to save download to protected path "${resolved.displayPath}".`)
-  }
-  const fsTarget = windowsFsPath(resolved.targetPath)
-  if (explicitTarget) {
-    const alreadyExists = await lstat(fsTarget)
-      .then(() => true)
-      .catch(() => false)
-    if (alreadyExists) {
-      throw new Error(
-        `Refusing to overwrite existing file "${resolved.displayPath}"; choose a new filename for save_response_to.`
-      )
-    }
-  }
-  await ensureSandboxedParentDir(resolved.realRoot, fsTarget)
-  await assertLocalWriteTargetIsRegularFile(fsTarget)
-  await verifyDirectTargetBeforeMutate(resolved.realRoot, fsTarget)
-  await writeFileDurable(buildDirectTmpWritePath(fsTarget), fsTarget, validated.finalBytes)
+  const resolved = await resolveVaultDownloadTarget(rawTargetPath, input.ctx, { mustBeNew: Boolean(explicitTarget) })
+  await writeVaultDownload(resolved, validated.finalBytes)
   return {
     savedPath: resolved.targetPath,
     displayPath: resolved.displayPath,

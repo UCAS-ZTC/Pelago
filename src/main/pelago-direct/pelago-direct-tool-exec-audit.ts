@@ -8,26 +8,35 @@ import {
   recordA2aDelegatePostAudit,
   type PelagoA2aAuditMeta
 } from './pelago-direct-a2a-governance'
-import {
-  isSafeSingleGovernedBotCommand,
-  isSafeSingleStructuredWorkerCommand
-} from './pelago-direct-bot-report-command'
+import { isSafeSingleStructuredWorkerCommand } from './pelago-direct-bot-report-command'
+import { isGovernedBotCommand } from './pelago-direct-bot-text-file'
 import {
   recordBrowserActionPostAudit,
   type PelagoBrowserAuditMeta
 } from './pelago-direct-browser-governance'
+import type { WorkflowCallApproval } from '../bots/pelago-pipelines/pelago-workflow-tool-approval'
+import type { StandingPermissionApproval } from './pelago-direct-standing-approval'
 import { isStrictReadOnlyShellCommand } from './pelago-direct-governance-policy'
-import { isDirectFileChangeTool } from './pelago-direct-file-write-tools'
-import { isOwnCliRead } from './pelago-direct-own-cli-read'
-import { sanitizeMcpSingleLineLabel } from './pelago-direct-mcp-schema'
+import { directFileAuditOp, isDirectFileChangeTool } from './pelago-direct-file-write-tools'
+import { isShortSleepCommand } from './pelago-cli-command-check'
+import { isPureCalculation } from './pelago-direct-pure-calculation'
+import { readOnlyPythonCommandOpens } from './pelago-direct-python-fs-check'
+import { isOwnAgentRead, isOwnCliRead } from './pelago-direct-own-cli-read'
+import {
+  normalizeExecutionAuditGrant,
+  recordMcpToolPostAudit,
+  type ExecutionAuditApprovalGrant
+} from './pelago-direct-mcp-meta'
 import type { PendingDirectToolCall } from './pelago-direct-stream-iteration'
 import type { DirectToolDispatchContext } from './pelago-direct-tool-dispatch'
+import { resolveOwnAgentReadCheck } from './pelago-direct-tool-dispatch-helpers'
 import {
   buildPreApprovalFileDiffPreview,
   isCompanyBotContext,
   readDirectArgStr,
   resolveFileTargetForAudit
 } from './pelago-direct-tool-exec-audit-preview'
+import { recordServerPostAudit } from './pelago-direct-server-governance'
 import {
   recordVaultProxyPostAudit,
   type PelagoVaultProxyAuditMeta
@@ -55,9 +64,28 @@ export type PreExecutionAuditState = {
     absPath: string
     displayPath: string
     before: PelagoExecFileBeforeSnapshot | null
+    movePeerPath?: string
   }
   gitBefore?: PelagoExecGitBeforeSnapshot | null
   workspaceBefore?: WorkspaceFingerprintSnapshot | null
+  /** The workflow plan whose confirmation covered this call. */
+  workflowApproval?: WorkflowCallApproval
+  /** The standing permission that let this call run without asking. */
+  standingPermission?: StandingPermissionApproval
+}
+
+function isAuditSkippedShellCommand(command: string, ctx: DirectToolDispatchContext, cwd?: string): boolean {
+  return (
+    !command ||
+    isStrictReadOnlyShellCommand(command, ctx) ||
+    isOwnCliRead(command, ctx) ||
+    isOwnAgentRead(command, { ...ctx, canReadOwnAgentSession: resolveOwnAgentReadCheck(ctx) }) ||
+    isShortSleepCommand(command) ||
+    isPureCalculation(command) ||
+    readOnlyPythonCommandOpens(command, { ...ctx, cwd }) !== null ||
+    isGovernedBotCommand(command, ctx) ||
+    isSafeSingleStructuredWorkerCommand(command)
+  )
 }
 
 /** Captures pre-mutation file snapshot or git HEAD anchor right before running a company bot tool call. */
@@ -66,12 +94,20 @@ export async function capturePreExecutionAuditState(
   parsedArgs: Record<string, unknown>,
   ctx: DirectToolDispatchContext,
   isAuthorizedSharedDeliverableMutation: boolean,
-  approvedProposalId?: string
+  approvedProposalIdOrGrant?: string | ExecutionAuditApprovalGrant,
+  workflowApprovalArg?: WorkflowCallApproval,
+  standingPermissionArg?: StandingPermissionApproval
 ): Promise<PreExecutionAuditState> {
+  const { approvedProposalId, workflowApproval, standingPermission } = normalizeExecutionAuditGrant(
+    approvedProposalIdOrGrant,
+    workflowApprovalArg,
+    standingPermissionArg
+  )
   const isCompanyBot = isCompanyBotContext(ctx)
   const bridge = ctx.pelagoDirectCollab?.executionGovernance
+  const standing = standingPermission ? { standingPermission } : {}
   if (!isCompanyBot || !bridge) {
-    return { approvedProposalId }
+    return { approvedProposalId, ...standing }
   }
 
   if (
@@ -79,35 +115,30 @@ export async function capturePreExecutionAuditState(
   ) {
     const resolvedFile = await resolveFileTargetForAudit(call.name, parsedArgs, ctx)
     if (!resolvedFile.ok) {
-      return { approvedProposalId }
+      return { approvedProposalId, ...standing }
     }
     const before = await bridge.capturePreFileSnapshot({
       absPath: resolvedFile.absPath,
       displayPath: resolvedFile.displayPath,
       isExternalSharedMutation: isAuthorizedSharedDeliverableMutation,
+      ...(resolvedFile.isExternalOwnerPlace ? { isExternalOwnerPlace: true } : {}),
       isBotHomeSession: ctx.isBotHomeSession === true,
       worktreeId: ctx.worktreeId
     })
-    return { approvedProposalId, fileTarget: { ...resolvedFile, before } }
+    return { approvedProposalId, ...standing, fileTarget: { ...resolvedFile, before } }
   }
 
   if (call.name === 'run_shell') {
     const command = readDirectArgStr(parsedArgs, 'command')
     const cwd = readDirectArgStr(parsedArgs, 'cwd') || undefined
     const gitBefore = await bridge.capturePreGitCommit({ command, worktreeId: ctx.worktreeId, cwd })
-    const skipFingerprint =
-      !command ||
-      isStrictReadOnlyShellCommand(command) ||
-      isOwnCliRead(command, ctx) ||
-      isSafeSingleGovernedBotCommand(command) ||
-      isSafeSingleStructuredWorkerCommand(command)
-    const workspaceBefore = skipFingerprint
+    const workspaceBefore = isAuditSkippedShellCommand(command, ctx, cwd)
       ? null
       : await captureWorkspaceFingerprint(ctx.launchDirectory).catch(() => null)
-    return { approvedProposalId, gitBefore, workspaceBefore }
+    return { approvedProposalId, ...standing, gitBefore, workspaceBefore }
   }
 
-  return { approvedProposalId }
+  return { approvedProposalId, ...(workflowApproval ? { workflowApproval } : {}), ...standing }
 }
 
 /** Records reversible file/git snapshots or irreversible shell/MCP audit logs (always auditing irreversible attempts). */
@@ -140,16 +171,12 @@ export async function recordPostExecutionAudit(
     pre.fileTarget
   ) {
     const action = call.name === 'delete_file' ? 'exec.file_delete' : 'exec.file_write'
-    const op =
-      call.name === 'delete_file'
-        ? 'delete'
-        : call.name === 'edit_file'
-          ? 'edit'
-          : pre.fileTarget.before?.existed
-            ? 'overwrite'
-            : 'create'
+    const op = directFileAuditOp(call.name, Boolean(pre.fileTarget.before?.existed))
     await bridge.recordFileAudit({
       sessionId: ctx.sessionId,
+      ...(ctx.turnId ? { turnId: ctx.turnId } : {}),
+      callId: call.callId,
+      ...(pre.fileTarget.movePeerPath ? { movePeerPath: pre.fileTarget.movePeerPath } : {}),
       botId,
       action,
       op,
@@ -158,6 +185,7 @@ export async function recordPostExecutionAudit(
       before: pre.fileTarget.before,
       diffPreview: outcome.diffPatch,
       approvedProposalId: pre.approvedProposalId,
+      standingPermission: pre.standingPermission,
       extraSecrets: ctx.secrets
     })
     return
@@ -176,7 +204,7 @@ export async function recordPostExecutionAudit(
   if (await recordWebAccessPostAudit(commonAudit)) {
     return
   }
-  if (await recordVaultProxyPostAudit(commonAudit)) {
+  if ((await recordVaultProxyPostAudit(commonAudit)) || (await recordServerPostAudit(commonAudit))) {
     return
   }
   if (await recordBrowserActionPostAudit(commonAudit)) {
@@ -205,6 +233,7 @@ export async function recordPostExecutionAudit(
         ...(outcome.interrupted ? { interrupted: true } : {})
       },
       approvedProposalId: pre.approvedProposalId,
+      standingPermission: pre.standingPermission,
       extraSecrets: ctx.secrets
     })
     return
@@ -234,22 +263,11 @@ export async function recordPostExecutionAudit(
 
   const mcpMeta = ctx.mcpToolMeta?.get(call.name)
   if (mcpMeta) {
-    const safeServer = sanitizeMcpSingleLineLabel(mcpMeta.serverName, 64) || 'mcp'
-    const label = `${safeServer}/${mcpMeta.displayToolName}`
-    await bridge.recordIrreversibleAudit({
-      sessionId: ctx.sessionId,
-      botId,
-      action: 'exec.mcp_tool',
-      targetId: label,
-      summary: `Executed MCP tool ${label}`,
-      details: {
-        server: safeServer,
-        tool: mcpMeta.displayToolName,
-        isError: outcome.isError,
-        ...(outcome.interrupted ? { interrupted: true } : {})
-      },
-      approvedProposalId: pre.approvedProposalId,
-      extraSecrets: ctx.secrets
+    await recordMcpToolPostAudit({
+      ...commonAudit,
+      mcpMeta,
+      workflowApproval: pre.workflowApproval,
+      standingPermission: pre.standingPermission
     })
     return
   }
@@ -263,19 +281,14 @@ export async function recordPostExecutionAudit(
         before: pre.gitBefore,
         command,
         approvedProposalId: pre.approvedProposalId,
+        standingPermission: pre.standingPermission,
         extraSecrets: ctx.secrets
       })
       if (recordedGit) {
         return
       }
     }
-    if (
-      !command ||
-      isStrictReadOnlyShellCommand(command) ||
-      isOwnCliRead(command, ctx) ||
-      isSafeSingleGovernedBotCommand(command) ||
-      isSafeSingleStructuredWorkerCommand(command)
-    ) {
+    if (isAuditSkippedShellCommand(command, ctx, readDirectArgStr(parsedArgs, 'cwd') || undefined)) {
       return
     }
     const workspaceAfter = pre.workspaceBefore
@@ -299,6 +312,7 @@ export async function recordPostExecutionAudit(
         ...(workspaceChanges ? { workspaceChanges } : {})
       },
       approvedProposalId: pre.approvedProposalId,
+      standingPermission: pre.standingPermission,
       extraSecrets: ctx.secrets
     })
   }

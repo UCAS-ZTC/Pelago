@@ -82,6 +82,7 @@ export function PelagoPipelineRunInputDialog({
   hostId,
   target,
   initialWorktreeId,
+  isTrial = false,
   offline,
   busy,
   onClose,
@@ -91,6 +92,8 @@ export function PelagoPipelineRunInputDialog({
   hostId: ExecutionHostId
   target?: PelagoPipelinesRpcTarget
   initialWorktreeId?: string | null
+  /** A trial of a plan takes no project of its own, so none is asked for. */
+  isTrial?: boolean
   offline: boolean
   busy: boolean
   onClose: () => void
@@ -106,7 +109,10 @@ export function PelagoPipelineRunInputDialog({
   const { options: workspaceOptions } = usePelagoPipelineWorkspaceOptions(hostId)
   const requiresWorkspace = Boolean(pipeline?.requiresWorkspace)
   const [selectedWorktreeId, setSelectedWorktreeId] = useState<string>(() => {
-    if (initialWorktreeId && (!requiresWorkspace || initialWorktreeId !== SHARED_EXPORTS_WORKTREE_VALUE)) {
+    if (
+      initialWorktreeId &&
+      (!requiresWorkspace || initialWorktreeId !== SHARED_EXPORTS_WORKTREE_VALUE)
+    ) {
       return initialWorktreeId
     }
     return requiresWorkspace ? (workspaceOptions[0]?.id ?? '') : SHARED_EXPORTS_WORKTREE_VALUE
@@ -119,6 +125,7 @@ export function PelagoPipelineRunInputDialog({
       : (workspaceOptions[0]?.id ?? '')
     : selectedWorktreeId
   const missingRequiredWorkspace =
+    !isTrial &&
     requiresWorkspace &&
     (!effectiveWorktreeId || effectiveWorktreeId === SHARED_EXPORTS_WORKTREE_VALUE)
   const defaults = withReadableExamples(pipeline?.defaultState, t)
@@ -214,9 +221,11 @@ export function PelagoPipelineRunInputDialog({
         <DialogHeader>
           <DialogTitle>
             {pipeline
-              ? t('pelago.pipelines.runInputsTitle', 'Run "{{name}}"', {
-                  name: pipeline.name
-                })
+              ? isTrial
+                ? t('pelago.workflows.trial.inputTitle', 'Try “{{name}}” once', {
+                    name: pipeline.name
+                  })
+                : t('pelago.pipelines.runInputsTitle', 'Run "{{name}}"', { name: pipeline.name })
               : ''}
           </DialogTitle>
           <DialogDescription>
@@ -237,61 +246,66 @@ export function PelagoPipelineRunInputDialog({
 
         {pipeline ? (
           <div className="scrollbar-sleek flex max-h-96 flex-col gap-3 overflow-y-auto py-1">
-            <div className="flex shrink-0 flex-col gap-1">
-              <span className="text-2xs font-medium text-foreground">
-                {requiresWorkspace
-                  ? t('pelago.pipelines.runWorkspaceRequiredLabel', 'Project to run in (required)')
-                  : t('pelago.pipelines.runWorkspaceLabel', 'Project to run in (optional)')}
-              </span>
-              <PelagoPipelineWorkspaceSelect
-                value={effectiveWorktreeId}
-                options={workspaceOptions}
-                required={requiresWorkspace}
-                disabled={isBusy}
-                onChange={setSelectedWorktreeId}
-              />
-              {missingRequiredWorkspace ? (
-                <div
-                  role="alert"
-                  className="flex items-start gap-1.5 rounded-md border border-[var(--status-warning-border)] bg-[var(--status-warning-background)] px-2.5 py-1.5 text-3xs text-foreground"
-                >
-                  <AlertTriangle className="mt-0.5 size-3 shrink-0" aria-hidden />
-                  <span>
-                    {t(
-                      'pelago.pipelines.runWorkspaceRequiredHint',
-                      'This workflow needs a code repository or a folder. Employees change a separate copy, not your original files.'
-                    )}
-                  </span>
-                </div>
-              ) : (
-                <p className="text-3xs text-muted-foreground">
+            {isTrial ? null : (
+              <div className="flex shrink-0 flex-col gap-1">
+                <span className="text-2xs font-medium text-foreground">
                   {requiresWorkspace
                     ? t(
-                        'pelago.pipelines.runWorkspaceIsolatedHint',
-                        'Employees change a separate copy, not your original files. For a plain folder, you can apply or undo the changes with one click afterwards.'
+                        'pelago.pipelines.runWorkspaceRequiredLabel',
+                        'Project to run in (required)'
                       )
-                    : t(
-                        'pelago.pipelines.runWorkspaceHint',
-                        'Used when the workflow saves files or runs check commands. If you choose none, files go to the shared exports folder (_shared/exports/).'
+                    : t('pelago.pipelines.runWorkspaceLabel', 'Project to run in (optional)')}
+                </span>
+                <PelagoPipelineWorkspaceSelect
+                  value={effectiveWorktreeId}
+                  options={workspaceOptions}
+                  required={requiresWorkspace}
+                  disabled={isBusy}
+                  onChange={setSelectedWorktreeId}
+                />
+                {missingRequiredWorkspace ? (
+                  <div
+                    role="alert"
+                    className="flex items-start gap-1.5 rounded-md border border-[var(--status-warning-border)] bg-[var(--status-warning-background)] px-2.5 py-1.5 text-3xs text-foreground"
+                  >
+                    <AlertTriangle className="mt-0.5 size-3 shrink-0" aria-hidden />
+                    <span>
+                      {t(
+                        'pelago.pipelines.runWorkspaceRequiredHint',
+                        'This workflow needs a code repository or a folder. Employees change a separate copy, not your original files.'
                       )}
-                </p>
-              )}
-              <PelagoDetectedTestCommandBanner
-                worktreeId={
-                  effectiveWorktreeId && effectiveWorktreeId !== SHARED_EXPORTS_WORKTREE_VALUE
-                    ? effectiveWorktreeId
-                    : null
-                }
-                target={target}
-                enabled={Boolean(
-                  !offline &&
+                    </span>
+                  </div>
+                ) : (
+                  <p className="text-3xs text-muted-foreground">
+                    {requiresWorkspace
+                      ? t(
+                          'pelago.pipelines.runWorkspaceIsolatedHint',
+                          'Employees change a separate copy, not your original files. For a plain folder, you can apply or undo the changes with one click afterwards.'
+                        )
+                      : t(
+                          'pelago.pipelines.runWorkspaceHint',
+                          'Used when the workflow saves files or runs check commands. If you choose none, files go to the shared exports folder (_shared/exports/).'
+                        )}
+                  </p>
+                )}
+                <PelagoDetectedTestCommandBanner
+                  worktreeId={
+                    effectiveWorktreeId && effectiveWorktreeId !== SHARED_EXPORTS_WORKTREE_VALUE
+                      ? effectiveWorktreeId
+                      : null
+                  }
+                  target={target}
+                  enabled={Boolean(
+                    !offline &&
                     effectiveWorktreeId &&
                     effectiveWorktreeId !== SHARED_EXPORTS_WORKTREE_VALUE &&
                     (pipelineHasAutoTestShellGate(pipeline.rootNode) ||
                       vars.some((v) => v.key === 'testCommand'))
-                )}
-              />
-            </div>
+                  )}
+                />
+              </div>
+            )}
             {hasDualSource ? (
               <div className="flex shrink-0 flex-col gap-1">
                 <span className="text-2xs font-medium text-foreground">
@@ -299,7 +313,10 @@ export function PelagoPipelineRunInputDialog({
                 </span>
                 <div
                   role="radiogroup"
-                  aria-label={t('pelago.pipelines.sourceInputModeLabel', 'Where the material comes from')}
+                  aria-label={t(
+                    'pelago.pipelines.sourceInputModeLabel',
+                    'Where the material comes from'
+                  )}
                   className="grid grid-cols-2 gap-1.5"
                 >
                   <Button

@@ -14,6 +14,7 @@ import {
 } from '../../shared/mcp-servers/mcp-servers'
 import { botToolEntries, readBotToolsSnapshot, type BotToolsSnapshot } from '../bots/bot-tools-file'
 import type { BotToolEntry } from '../bots/bot-tool-entry-extras'
+import { isHostToolFor } from './mcp-host-list-audience'
 import { mcpHostListFolder } from './mcp-host-list-folder'
 import { sharedIds, type McpLaunchServers } from './mcp-shared-process-servers'
 import { ztcIsHostMcpDisabledForBot } from '../../shared/ztc-bots/ztc-bot-shared-defaults'
@@ -52,7 +53,13 @@ export function mcpServerSettingsOf(extras: Record<string, unknown>): McpServerS
   }
 }
 
-type LaunchWorkspace = { key: string | null } | 'any'
+/** `botId`: a bot's session, which takes the servers meant for it whichever workspaces they're on in;
+ *  `personaBotId`: a workflow's step that a bot works on in a project. */
+export type McpLaunchWorkspace =
+  | { key: string | null; personaBotId?: string | null }
+  | { botId: string }
+  | 'any'
+type LaunchWorkspace = McpLaunchWorkspace
 
 function isOnForLaunch(
   extras: Record<string, unknown>,
@@ -64,7 +71,7 @@ function isOnForLaunch(
   return (
     !settings.agentsOff.includes(normalized) &&
     !settings.agentsOff.includes(agent) &&
-    (workspace === 'any' || isMcpServerOnInWorkspace(settings.workspaces, workspace.key))
+    (workspace === 'any' || 'botId' in workspace || isMcpServerOnInWorkspace(settings.workspaces, workspace.key))
   )
 }
 
@@ -92,7 +99,7 @@ export function mcpHostListAtEpoch(folder: string, epoch: number): Promise<BotTo
 
 /**
  * The servers a new session of `agent` gets: those on for the agent and on in the workspace with
- * `key` (null for none). A bot's session (`'any'`) takes them whichever workspaces they're on in.
+ * `key` (null for none). A bot's session (`botId`) takes them whichever workspaces they're on in.
  */
 export async function mcpServersForLaunch(
   agent: string,
@@ -117,7 +124,7 @@ export async function mcpServersWithDigestsForLaunch(
   agent: string,
   workspace: LaunchWorkspace,
   folder = mcpHostListFolder(),
-  read: McpHostListRead = readBotToolsSnapshot,
+  read?: McpHostListRead,
   excludeIds?: readonly string[]
 ): Promise<McpLaunchServers & { digests: Record<string, string> }> {
   const entries = await launchEntries(agent, workspace, folder, read, excludeIds)
@@ -188,11 +195,17 @@ async function launchEntries(
   // Read only: a launch never writes the list, even to give an entry edited outside Orca its id.
   const snapshot = await read(folder)
   const all = botToolEntries(snapshot)
+  const botId =
+    workspace === 'any' ? null : 'botId' in workspace ? workspace.botId : workspace.personaBotId
+  const isForCaller = botId
+    ? await Promise.all(all.map(({ extras }) => isHostToolFor(extras, botId)))
+    : all.map(() => true)
   return {
     snapshot,
     all,
     on: all.filter(
-      ({ extras, server }) =>
+      ({ extras, server }, index) =>
+        isForCaller[index] === true &&
         isOnForLaunch(extras, agent, workspace) &&
         !ztcIsHostMcpDisabledForBot(
           typeof extras.id === 'string' ? extras.id : null,
@@ -231,6 +244,38 @@ export async function mcpServerEntriesForLaunch(
     entries,
     sharedProcesses: new Map([...sharedIds(all)].filter(([name]) => names.has(name)))
   }
+}
+
+/** A live host MCP server's identity and configuration digest (matches `mcpServersWithDigestsForLaunch`). */
+export type HostServerDigestInfo = {
+  id: string
+  name: string
+  title: string
+  digest: string
+}
+
+/** Reads every host MCP server that carries an ID together with its current configuration digest. */
+export async function readHostServerDigests(
+  folder = mcpHostListFolder(),
+  read: McpHostListRead = readBotToolsSnapshot
+): Promise<Map<string, HostServerDigestInfo>> {
+  const snapshot = await read(folder)
+  const all = botToolEntries(snapshot)
+  const shared = sharedIds(all)
+  const known = digestsOf(snapshot)
+  const out = new Map<string, HostServerDigestInfo>()
+  for (const { server, extras } of all) {
+    const id =
+      typeof extras.id === 'string' && /^[A-Za-z0-9_-]{8,64}$/.test(extras.id) ? extras.id : null
+    if (!id || out.has(id)) {
+      continue
+    }
+    const digest = known.get(server.name) ?? digestOf(server, snapshot, shared)
+    known.set(server.name, digest)
+    const title = typeof extras.title === 'string' && extras.title ? extras.title : server.name
+    out.set(id, { id, name: server.name, title, digest })
+  }
+  return out
 }
 
 /** The ids-by-name map and enabled server names for a health-check probe of `agent`. */

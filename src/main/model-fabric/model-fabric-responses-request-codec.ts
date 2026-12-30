@@ -7,73 +7,21 @@ import {
   type ModelFabricIrReasoningSummary,
   type ModelFabricIrRequest,
   type ModelFabricIrResponseFormat,
-  type ModelFabricIrTool,
   type ModelFabricIrToolChoice
 } from './model-fabric-ir-types'
 import { parseReasoningEffort } from './model-fabric-ir-normalization'
 import {
+  parseCodexAgentMessage,
   parseResponsesMessageParts,
   parseResponsesToolOutput
 } from './model-fabric-responses-content-parts'
+import { groupedToolNameOf, readResponsesTools } from './model-fabric-responses-tools'
 import {
   extractResponsesReasoningParts,
   extractResponsesTextContent
 } from './model-fabric-responses-response-codec'
 
 export { encodeIrToOpenAiResponsesRequest } from './model-fabric-responses-request-encoder'
-
-function pushToolList(rawTools: readonly unknown[], out: ModelFabricIrTool[]): void {
-  for (const item of rawTools) {
-    if (!isJsonRecord(item) || typeof item.type !== 'string') {
-      continue
-    }
-    if (item.type === 'namespace' && Array.isArray(item.tools)) {
-      pushToolList(item.tools, out)
-      continue
-    }
-    if (item.type === 'function' && typeof item.name === 'string' && item.name) {
-      out.push({
-        name: item.name,
-        kind: 'function',
-        ...(typeof item.description === 'string' ? { description: item.description } : {}),
-        inputSchema: isJsonRecord(item.parameters)
-          ? item.parameters
-          : { type: 'object', properties: {} },
-        ...(typeof item.strict === 'boolean' ? { strict: item.strict } : {})
-      })
-    } else if (item.type === 'custom' && typeof item.name === 'string' && item.name) {
-      out.push({
-        name: item.name,
-        kind: 'custom',
-        ...(typeof item.description === 'string' ? { description: item.description } : {}),
-        inputSchema: {
-          type: 'object',
-          properties: { input: { type: 'string' } },
-          required: ['input']
-        },
-        ...(isJsonRecord(item.format) ? { customFormat: item.format } : {})
-      })
-    } else if (item.type === 'web_search' || item.type === 'web_search_preview') {
-      out.push({ name: 'web_search', kind: 'builtin', builtinKind: 'web_search', inputSchema: {} })
-    } else if (item.type === 'code_interpreter') {
-      out.push({
-        name: 'code_execution',
-        kind: 'builtin',
-        builtinKind: 'code_execution',
-        inputSchema: {}
-      })
-    } else if (item.type === 'image_generation') {
-      out.push({
-        name: 'image_generation',
-        kind: 'builtin',
-        builtinKind: 'image_generation',
-        inputSchema: {}
-      })
-    } else {
-      out.push({ name: item.type, kind: 'builtin', builtinKind: 'other', inputSchema: {} })
-    }
-  }
-}
 
 function parseResponsesToolChoice(raw: unknown): ModelFabricIrToolChoice | undefined {
   if (raw === 'auto' || raw === 'none') {
@@ -139,6 +87,7 @@ export function parseOpenAiResponsesRequestToIr(
   if (typeof body.instructions === 'string' && body.instructions.trim()) {
     system.push(body.instructions)
   }
+  const tools = readResponsesTools(body)
   const messages: ModelFabricIrMessage[] = []
   const pushMsg = (role: 'user' | 'assistant', parts: ModelFabricIrPart[]) => {
     if (parts.length > 0) {
@@ -156,6 +105,8 @@ export function parseOpenAiResponsesRequestToIr(
       const type = typeof item.type === 'string' ? item.type : ''
       if (type === 'reasoning') {
         pushMsg('assistant', extractResponsesReasoningParts(item))
+      } else if (type === 'agent_message') {
+        pushMsg('user', parseCodexAgentMessage(item.content))
       } else if (type === 'function_call' && typeof item.name === 'string') {
         pushMsg('assistant', [
           {
@@ -165,7 +116,7 @@ export function parseOpenAiResponsesRequestToIr(
                 ? item.call_id
                 : `call_${messages.length}`,
             ...(typeof item.id === 'string' ? { itemId: item.id } : {}),
-            name: item.name,
+            name: groupedToolNameOf(tools, item.namespace, item.name),
             argsJson: typeof item.arguments === 'string' ? item.arguments : '{}',
             callKind: 'function'
           }
@@ -180,7 +131,7 @@ export function parseOpenAiResponsesRequestToIr(
                 ? item.call_id
                 : `call_${messages.length}`,
             ...(typeof item.id === 'string' ? { itemId: item.id } : {}),
-            name: item.name,
+            name: groupedToolNameOf(tools, item.namespace, item.name),
             argsJson: JSON.stringify({ input: rawInput }),
             rawInput,
             callKind: 'custom'
@@ -222,10 +173,6 @@ export function parseOpenAiResponsesRequestToIr(
     }
   }
 
-  const tools: ModelFabricIrTool[] = []
-  if (Array.isArray(body.tools)) {
-    pushToolList(body.tools, tools)
-  }
   const reasoning = isJsonRecord(body.reasoning) ? body.reasoning : null
   const reasoningEffort = parseReasoningEffort(reasoning?.effort)
   const reasoningSummary = parseSummaryMode(reasoning?.summary)

@@ -1,29 +1,16 @@
 // Compact Deliverables & Verified Evidence strip for PelagoDelegationRow (clickable artifacts + deliverable files).
-import {
-  CheckCircle2,
-  Copy,
-  ExternalLink,
-  FileCheck2,
-  FileText,
-  GitBranch,
-  XCircle
-} from 'lucide-react'
-import { toast } from 'sonner'
+import { CheckCircle2, FileCheck2, GitBranch, XCircle } from 'lucide-react'
 import { PelagoVerificationBadge } from '@/components/pelago-evidence/PelagoVerificationBadge'
 import { useTranslate } from '@/i18n/use-translate'
-import { handleOsFileDragStart, isLocalDraggableFilePath } from '@/lib/files/drag-out-os-file'
-import {
-  basenameOfFilePath,
-  openLocalDeliverableOrReveal
-} from '@/lib/safe-deliverable-file-open'
 import { PelagoAcceptCodeActions } from '@/pelago-shell/PelagoAcceptCodeActions'
 import {
   PELAGO_ACTIVE_DELEGATION_STATUSES,
   type PelagoDelegationStatus
 } from '../../../../shared/ztc-bots/pelago-delegation-contract'
 import type { ZtcEvidenceRef } from '../../../../shared/ztc-bots/pelago-verified-artifact-contract'
+import { PelagoDeliverableFileChip } from './PelagoDeliverableFileChip'
 import {
-  isServerPersistedFullReportPath,
+  deliverableFilesOf,
   parseDelegationUiDeliverables,
   type ParsedDelegationUiDeliverables
 } from './pelago-delegation-deliverables-parser'
@@ -50,12 +37,7 @@ export function PelagoDelegationDeliverablesStrip({
 }): React.JSX.Element | null {
   const t = useTranslate()
   const parsed = parseDelegationUiDeliverables(resultJson)
-  const files = [
-    ...new Set([
-      ...parsed.deliverablePaths,
-      ...(parsed.fullReportPath ? [parsed.fullReportPath] : [])
-    ])
-  ]
+  const files = deliverableFilesOf(parsed)
   const codeDeliveries = parsed.codeDeliveries
   if (
     parsed.artifactIds.length === 0 &&
@@ -71,37 +53,6 @@ export function PelagoDelegationDeliverablesStrip({
   )
   const awaitingTaskAcceptance =
     delegationStatus === 'submitted' || delegationStatus === 'escalated'
-
-  const copyPath = async (filePath: string) => {
-    try {
-      await window.api.ui.writeClipboardText(filePath)
-      toast.success(t('pelago.org.delegation.copiedDeliverablePath', 'Copied deliverable file path.'))
-    } catch {
-      toast.error(t('pelago.feedback.copyFailed', 'Could not copy to clipboard.'))
-    }
-  }
-
-  const openOrCopyFile = async (filePath: string) => {
-    if (canOpenLocalFile) {
-      if (await openLocalDeliverableOrReveal(filePath)) {
-        return
-      }
-      try {
-        await window.api.ui.writeClipboardText(filePath)
-        toast.info(
-          t(
-            'pelago.org.delegation.openDeliverableFallbackCopied',
-            'Could not open file directly; copied its path instead.'
-          )
-        )
-        return
-      } catch {
-        toast.error(t('pelago.feedback.copyFailed', 'Could not copy to clipboard.'))
-        return
-      }
-    }
-    await copyPath(filePath)
-  }
 
   return (
     <div data-pelago-delegation-deliverables="" className="flex min-w-0 flex-col gap-1.5 pt-0.5">
@@ -208,68 +159,13 @@ export function PelagoDelegationDeliverablesStrip({
           </span>
         )
       )}
-      {files.map((filePath) => {
-        const isFullReport =
-          filePath === parsed.fullReportPath && isServerPersistedFullReportPath(filePath)
-        const label = isFullReport
-          ? t('pelago.org.delegation.fullReportFile', 'Full Report')
-          : basenameOfFilePath(filePath)
-        const primaryTitle = canOpenLocalFile
-          ? t('pelago.org.delegation.openDeliverableFileTitle', 'Open file: {{path}}', {
-              path: filePath
-            })
-          : t('pelago.org.delegation.copyDeliverablePathTitle', 'Copy path: {{path}}', {
-              path: filePath
-            })
-        return (
-          <div
-            key={filePath}
-            className="inline-flex max-w-full items-center overflow-hidden rounded-md border border-border/80 bg-background/80"
-          >
-            <button
-              type="button"
-              data-pelago-delegation-file={filePath}
-              draggable={canOpenLocalFile && isLocalDraggableFilePath(filePath) ? true : undefined}
-              onDragStart={
-                canOpenLocalFile && isLocalDraggableFilePath(filePath)
-                  ? (event) => {
-                      handleOsFileDragStart(event, filePath)
-                    }
-                  : undefined
-              }
-              onClick={() => void openOrCopyFile(filePath)}
-              className="inline-flex min-w-0 flex-1 items-center gap-1 px-1.5 py-0.5 text-3xs text-foreground/90 transition-colors hover:bg-accent/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
-              title={primaryTitle}
-            >
-              <FileText className="size-3 shrink-0 text-muted-foreground" aria-hidden />
-              <span className="truncate">{label}</span>
-              {canOpenLocalFile ? (
-                <ExternalLink className="size-2.5 shrink-0 text-muted-foreground/80" aria-hidden />
-              ) : (
-                <Copy className="size-2.5 shrink-0 text-muted-foreground/80" aria-hidden />
-              )}
-            </button>
-            {canOpenLocalFile ? (
-              <button
-                type="button"
-                data-pelago-delegation-file-copy={filePath}
-                onClick={() => void copyPath(filePath)}
-                aria-label={t(
-                  'pelago.org.delegation.copyDeliverablePathTitle',
-                  'Copy path: {{path}}',
-                  { path: filePath }
-                )}
-                title={t('pelago.org.delegation.copyDeliverablePathTitle', 'Copy path: {{path}}', {
-                  path: filePath
-                })}
-                className="inline-flex shrink-0 items-center border-l border-border/70 px-1 py-0.5 text-muted-foreground transition-colors hover:bg-accent/50 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
-              >
-                <Copy className="size-2.5 shrink-0" aria-hidden />
-              </button>
-            ) : null}
-          </div>
-        )
-      })}
+      {files.map((filePath) => (
+        <PelagoDeliverableFileChip
+          key={filePath}
+          filePath={filePath}
+          canOpenLocalFile={canOpenLocalFile}
+        />
+      ))}
         </div>
       ) : null}
     </div>

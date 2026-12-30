@@ -198,8 +198,7 @@
       "UpdateCard": {
         "05ad78a6d1": "Orca v{{value0}} is ready.",
         "6714206e5a": "Orca v{{value0}} is downloaded. Restart when you're ready.",
-        "7f1a4c9e02": "Your system package manager installed Orca, so update it from there — Orca cannot install this release itself.",
-        "93794ea932": "Orca v{{value0}} is downloading."
+        "7f1a4c9e02": "Your system package manager installed Orca, so update it from there — Orca cannot install this release itself."
       },
       "WorktreeJumpPalette": {
         "itemsAvailable_one": "{{count}} item available.",
@@ -2325,6 +2324,7 @@
       "lookAsleep": "The last look was missed because this computer was asleep.",
       "lookCouldNotStart": "The last look couldn't start.",
       "lookInterrupted": "Orca stopped during the last look.",
+      "lookStoppedNotReadOnly": "The last look was stopped because it tried to do more than read.",
       "lookTimedOut": "The last look was stopped after {{minutes}} min.",
       "lookUnfinished": "The last look didn't finish.",
       "tidyUpAllSkipped": "Orca skipped every change the last tidy-up asked for, so nothing changed. ({{detail}})",

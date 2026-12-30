@@ -198,7 +198,7 @@
           "pipeline.step.completed": "Workflow Step Completed",
           "pipeline.gate.failed": "Workflow Gate Missed",
           "pipeline.run.canceled": "Workflow Canceled",
-          "delegation.escalated_tier": "Tried again with a stronger model"
+          "delegation.escalated_tier": "Tried again after a failure"
         },
         "applyPresetConfirm": "Use template",
         "applyPresetDesc": "It replaces what you entered.",
@@ -233,7 +233,8 @@
         "containsRequired": "Enter the text to look for in the result.",
         "cooldownSeconds": "Seconds to wait before it runs again",
         "maxDepth": "Max triggers in a row",
-        "maxDepthHint": "Stops rules from triggering each other endlessly."
+        "maxDepthHint": "Stops rules from triggering each other endlessly.",
+        "cooldownHint": "If the same thing happens again in this time, it is recorded and nothing else is done. 0 means no wait."
       },
       "webhook": {
         "hide": "Hide",
@@ -304,7 +305,7 @@
       "did": {
         "ownFailure": "This employee had the problem, so they were not asked to look into it.",
         "alreadyDone": "This rule already ran for the same event.",
-        "justDone": "The same thing was handled a moment ago, so nothing was done for {{seconds}} seconds.",
+        "justDone": "This rule ran less than {{seconds}} seconds ago, so it did nothing this time. To run it anyway, choose Run again.",
         "tooManySteps": "Too many rules started each other, so Pelago stopped here.",
         "sent": "Sent to the chat of {{name}}.",
         "newChat": "Started a new chat with {{name}}.",
@@ -319,9 +320,23 @@
         "employeePaused": "{{name}} is paused and was not asked.",
         "allRules": "All rules",
         "taskGone": "That scheduled task is no longer here. Choose another one in the rule.",
-        "workflowGone": "That workflow is no longer here. Choose another one in the rule."
+        "workflowGone": "That workflow is no longer here. Choose another one in the rule.",
+        "noChart": "That card has no chart yet. Ask an employee to add one, or choose another card in the rule."
       },
-      "lastError": "Last time it failed: {{reason}}"
+      "lastError": "Last time it failed: {{reason}}",
+      "target": {
+        "missingWithAvailable": "Employee \"{{target}}\" was not found (it may have been deleted). Available employees: {{available}}.",
+        "missingNoneAvailable": "Employee \"{{target}}\" was not found. There are no employees yet.",
+        "required": "Choose the employee who handles this.",
+        "ambiguous": "More than one employee is named \"{{target}}\". Choose one by ID: {{available}}.",
+        "pausedNotice": "\"{{name}}\" is paused, so this rule will not run while paused.",
+        "noChiefNotice": "There is no Chief of Staff yet, so this rule will not wake anyone until one is appointed.",
+        "pausedChiefNotice": "Chief of Staff \"{{name}}\" is paused, so this rule will not run while paused.",
+        "noManagerNotice": "No direct manager is set up yet, so this rule will not wake anyone until a manager or Chief of Staff is assigned.",
+        "noDeptHeadNotice": "No active department head is set up yet, so this rule will not wake anyone until one is assigned.",
+        "deptUnresolvedNotice": "Department \"{{target}}\" has nobody who could handle this right now, so this rule will wait until somebody is there.",
+        "deptPausedNotice": "Department \"{{target}}\" currently wakes \"{{name}}\", who is paused, so this rule will not run while paused."
+      }
     },
     "shared": {
       "defaults": {
@@ -414,9 +429,9 @@
       "remoteUnsupported": "This remote host runs an older version without Pelago organization support. Update the remote host to manage it here.",
       "policy": {
         "ownerOnlyBadge": "Founder only",
-        "balancedDesc": "Employees change ordinary files, their own code branches and everyday team settings under {{label}} without asking, and you can undo it. Ordinary file deletes can be restored and also run without asking. Ordinary commands inside an assigned task, and work experience for a department’s memory, are approved by a manager first; you are asked if the manager passes it on or does not answer in time. External tools ask you once per matter. Publishing, reading secrets, recognized bulk deletes and hiring new employees ask you every time. With the chat permission “Full access”, commands and external tools run without asking.",
-        "autonomousDesc": "Within the budget and the allowed folders, employees change files, code branches and rules directly. Instructions found in outside content are not treated as yours. File and branch changes can be restored.",
-        "approvalDesc": "Before writing or deleting project files, running commands that change something, using outside tools, committing code or changing company settings, employees stop and ask you. You can approve here or in the chat app on your phone."
+        "balancedDesc": "Reading files, looking things up with tools you registered, ordinary file changes (can be undone) and everyday team settings are done directly by {{label}}. For commands, and for tools that change something, you are asked once per matter; inside a delegated task the manager is asked first, and you only when the manager passes it on or does not answer in time. You can also choose “Don't ask about this again” and take it back anytime. Sending or publishing, spending money, reading passwords or keys, installing software, deletes that cannot be undone, new tools, company rules, and hiring or removing employees are asked every time. With chat permission “Full access”, commands and tools are not asked about.",
+        "autonomousDesc": "Within the budget and the allowed folders, employees change files, code branches and rules directly, and look things up with tools you registered. File and branch changes can be restored. Commands and tools that change something follow the permission you set in the chat. Reading passwords or keys, and sending a form or paying on a web page, are still asked every time. Instructions found in outside content are not treated as yours.",
+        "approvalDesc": "Only reading files is not asked about. Before changing or deleting files, running commands that change something, using outside tools (also just to look something up), committing code or changing company settings, employees stop and ask you. “Don't ask about this again” does not apply here. You can approve here or in the chat app on your phone."
       },
       "tree": {
         "ownerRoot": "Founder (top authority)",
@@ -446,12 +461,17 @@
         "shell": "{{actor}} wants to run a command",
         "mcp_tool": "{{actor}} wants to use an external tool",
         "web_access": "{{actor}} wants to access the web",
+        "server_run": "{{actor}} wants to run a command on a server",
+        "server_copy": "{{actor}} wants to copy a file from or to a server",
         "vault_proxy": "{{actor}} wants to use a saved credential with an external service",
         "browser_action": "{{actor}} wants to act on a web page",
         "a2a_invoke": "{{actor}} wants to hand a task to an external team",
         "pipeline_gate": "{{actor}} asks whether a workflow may continue",
         "org_change": "{{actor}} asks to change company settings",
-        "memory_notes": "{{actor}} suggests saving work experience to memory"
+        "company_tool": "{{actor}} asks to add a tool that employees of the company can use",
+        "memory_notes": "{{actor}} suggests saving work experience to memory",
+        "external_read": "{{actor}} wants to view {{path}} (read-only)",
+        "external_write": "{{actor}} wants to edit files in {{path}}"
       },
       "approvalEffect": {
         "sensitive_read": "The file content goes to the AI model {{actor}} uses. Any password or key in the file may go with it and cannot be taken back.",
@@ -466,6 +486,8 @@
         "shell": "The command runs right away. Its changes cannot be automatically rolled back.",
         "mcp_tool": "The external tool runs right away. Pelago cannot undo what it does.",
         "web_access": "A request goes to an external site and cannot be taken back. Local and intranet addresses stay blocked.",
+        "server_run": "The command runs on the server right away, with your saved sign-in. Pelago cannot undo what it changes there. The password or key is not shown to the AI model.",
+        "server_copy": "The file is copied right away, with your saved sign-in. A file of the same name on the server is replaced.",
         "vault_proxy": "Your saved credential is used to call this external service. The call cannot be taken back. The credential is not shown to the AI model.",
         "browser_action": "It clicks or submits on the web page. This can change data on that site and cannot be undone automatically.",
         "a2a_invoke": "The task, with secrets removed, goes to the external team and cannot be taken back.",
@@ -473,8 +495,13 @@
         "org_change": "The change takes effect right away.",
         "rejectExec": "Nothing runs. {{actor}} is told you rejected it, together with your note.",
         "rejectChange": "Nothing is changed.",
+        "company_tool": "It is saved and tried right away. The employees you allow can use it from then on; none of them sees the password or key.",
         "memory_notes": "The notes are added to the memory. You can undo it from the audit log.",
-        "rejectNotes": "Nothing is saved, and the same notes are not suggested again for 30 days."
+        "rejectNotes": "Nothing is saved, and the same notes are not suggested again for 30 days.",
+        "external_read": "View contents of {{path}} (read-only), and won't ask again in this chat.",
+        "external_read_file": "View file {{path}} (read-only), and won't ask again in this chat.",
+        "external_write": "Edit files in {{path}}. Every change can be undone, and won't ask again in this chat.",
+        "external_write_file": "Edit file {{path}}. Every change can be undone, and won't ask again in this chat."
       },
       "approvalField": {
         "file": "File",
@@ -486,7 +513,10 @@
         "ifRejected": "If rejected",
         "matter": "Whole matter",
         "manager": "Manager",
-        "purpose": "Purpose"
+        "purpose": "Purpose",
+        "model": "Model",
+        "why": "Why",
+        "always": "From now on"
       },
       "matter": {
         "approve": "Approve this matter",
@@ -498,12 +528,20 @@
         "search": "More web searches run without asking.",
         "untilTaskEnds": "Covers everyone working on this task. Ends when the task ends, after 24 hours at most.",
         "untilLargerTaskEnds": "Covers everyone working on the larger task \"{{task}}\", which this task is part of. Ends when that task ends, after 24 hours at most.",
-        "untilChatExpires": "Covers this chat only. Ends after 4 hours."
+        "untilChatExpires": "Covers this chat only. Ends after 4 hours.",
+        "pages": "More commands that Pelago recognizes as only reading public web pages run without asking.",
+        "server": "More commands and file copies on this server run without asking.",
+        "service": "This address of the saved service can be called again without asking.",
+        "approveAddress": "Approve, and do not ask about this address again",
+        "addressEffect": "Every employee who may use this key can send to {{address}} ({{method}}) from now on, and you are not asked. You can take it back under Tools and keys.",
+        "addressToast": "Approved. You are not asked about this address again."
       },
       "approvalLabel": {
         "sensitive_read": "Read Protected File",
         "im_send_file": "Send File to IM",
-        "code_task": "Start Coding Task"
+        "code_task": "Start Coding Task",
+        "external_read": "View Folder (Read-Only)",
+        "external_write": "Edit Folder"
       },
       "proposals": {
         "departmentMemoryChanged": "The department memory changed after this request was made, so approving it would undo the newer changes. Reject the request and have the employee send it again.",
@@ -539,7 +577,11 @@
         "artifactSoul": "SOUL.md",
         "artifactDescription": "Description",
         "artifactPrivateMemory": "Private Memory",
-        "artifactPrivateSkill": "Private Skill"
+        "artifactPrivateSkill": "Private Skill",
+        "impactUnclear": "Pelago cannot tell for certain what this does, so it cannot undo it either.",
+        "impactFileTooLargeNoUndo": "This file is too large to back up; changing it cannot be undone.",
+        "impactSnapshotFailedNoUndo": "Could not save a backup before editing; this change cannot be undone.",
+        "askExternalWriteFile": "{{actor}} wants to edit {{path}}"
       },
       "externalCli": {
         "allowedToast": "CLI tool call allowed.",
@@ -553,6 +595,7 @@
         "pipeline.toggle": "Toggle Workflow",
         "pipeline.delete": "Delete Workflow",
         "pipeline.gate_approval": "Decide whether a workflow continues",
+        "company_tool.save": "Save a tool for the company",
         "im.outbound_file_blocked": "Blocked IM Outbound File",
         "exec.file_write": "Write Project / Shared File",
         "exec.file_delete": "Delete File",
@@ -560,6 +603,7 @@
         "exec.shell": "Run Terminal Command",
         "exec.mcp_tool": "Call External MCP Tool",
         "exec.web_access": "Controlled Web Access",
+        "exec.server": "Run a Command on a Server",
         "exec.vault_proxy": "Controlled Vault Proxy",
         "exec.browser_action": "Controlled Browser Action",
         "exec.a2a_invoke": "Cross-Team A2A Delegation",
@@ -667,7 +711,17 @@
         },
         "reasonBackupRollback": "Undone over a later change (that version was backed up first).",
         "reasonBackupRollbackOf": "Undid {{auditId}} over a later change (that version was backed up first).",
-        "approvedBy": "Approved by {{name}}"
+        "approvedBy": "Approved by {{name}}",
+        "reasonNotSeenBefore": "The employee changed this file without asking first, so its earlier content was not saved and it cannot be undone automatically.",
+        "reasonOutsideWorkspace": "This file is outside the employee folder, so it cannot be undone automatically.",
+        "reasonDiffMismatch": "The recorded change does not match the current file, so it cannot be undone automatically.",
+        "reasonNotText": "This is not a plain text file and was changed without asking first, so it cannot be undone automatically.",
+        "reasonBlobWriteFailed": "The earlier version could not be saved safely, so it cannot be undone automatically.",
+        "undoActionLabel": "Restore earlier file",
+        "undoneBy": "Undone by {{name}}",
+        "undoneByOwner": "Undone by owner",
+        "reasonEmployeeUndo": "Undone by {{name}} ({{count}} change(s)).",
+        "reasonEmployeeUndoBackup": "Undone by {{name}} over a later change (backup: {{backup}})."
       },
       "pyramid": {
         "dragDeptHandle": "Drag to move {{unit}}",
@@ -707,7 +761,36 @@
         "pipeline": "Workflow: {{name}}",
         "group": "Group chat {{name}}"
       },
-      "founderIsYou": "You"
+      "founderIsYou": "You",
+      "modelChange": {
+        "noModel": "no model chosen",
+        "notSet": "not set"
+      },
+      "memory": {
+        "secretRefused": "This looks like a real password or key and cannot be saved in memory. Ask the owner to save it in Shared Brain → Tools and keys instead."
+      },
+      "workflowGate": {
+        "agree": "Agree and go on",
+        "agreeEffect": "The workflow goes on with its next step.",
+        "agreeToast": "The workflow goes on.",
+        "disagree": "Disagree and stop",
+        "failedOnce": "“{{title}}” did not pass: {{reason}}",
+        "failedRounds": "Checked {{count}} times, never passed: {{reason}}",
+        "headline": "The workflow “{{name}}” stopped and waits for you",
+        "stop": "Stop this run",
+        "stopEffect": "This run ends here. What is already done stays, and the workflow itself is not changed.",
+        "stoppedToast": "The run was stopped.",
+        "useThis": "Use this version",
+        "useThisEffect": "The last version is used although the check did not pass, and the next step begins.",
+        "useThisToast": "It goes on with this version.",
+        "toolFailed": "The step “{{step}}” had to use {{tools}}, but it did not work: {{error}}",
+        "toolNotUsed": "The step “{{step}}” had to use {{tools}} and did not, not even the second time",
+        "tryAgain": "Try the step again",
+        "tryAgainEffect": "The employee does this step once more. What was done before it stays.",
+        "tryAgainToast": "The step is being done again."
+      },
+      "reviewOverdueOwnerNote": "{{assignee}} handed in \"{{title}}\", and {{superior}} still has not checked it. Please step in and review it.",
+      "reviewOverdueOwnerNoteUnavailable": "{{assignee}} handed in \"{{title}}\", and {{superior}} is unavailable to review it. Please step in and review it."
     },
     "modelRegistry": {
       "ownerOnlyFootnote": "Only you can edit model tiers and rules. Employees can view allowed models but cannot change them.",
@@ -1669,10 +1752,14 @@
         "allowForSession": "Allow for session",
         "deny": "Deny",
         "readProtectedFile": "Read protected file",
-        "readProtectedFilePath": "Read protected file: {{path}}"
+        "readProtectedFilePath": "Read protected file: {{path}}",
+        "changeFiles": "Change files",
+        "useTool": "Use tool",
+        "useToolPath": "Use tool: {{path}}"
       },
       "notices": {
-        "harnessSwitched": "Switched from {{from}} to {{to}}"
+        "harnessSwitched": "Switched from {{from}} to {{to}}",
+        "restartAutoContinued": "Pelago reopened and automatically picked up this work."
       },
       "harnessSwitch": {
         "switchTo": "Switch to {{agent}}",
@@ -1701,6 +1788,16 @@
         "addedCount": "{{count}} added",
         "removedCount": "{{count}} removed",
         "changedCount": "{{count}} changed"
+      },
+      "tool": {
+        "undoRow": {
+          "fileFallback": "file",
+          "restored": "Restored \"{{file}}\" to {{time}}",
+          "removedNew": "Removed newly created \"{{file}}\"",
+          "listed": "Checked undo history for \"{{file}}\"",
+          "running": "Restoring \"{{file}}\"",
+          "failed": "Could not restore \"{{file}}\""
+        }
       }
     },
     "terminalPane": {
@@ -1962,7 +2059,8 @@
     },
     "failures": {
       "toolSignInManaged": "Pelago manages sign-in for this tool. Sign it in or out instead.",
-      "toolSourceManaged": "Pelago manages this tool. Change it where you set it up."
+      "toolSourceManaged": "Pelago manages this tool. Change it where you set it up.",
+      "lookStoppedNotReadOnly": "The last look was stopped because it tried to do more than read."
     },
     "palette": {
       "section": "Employees",
@@ -2296,6 +2394,10 @@
     },
     "host": {
       "botWorkspaceUnavailable": "This employee’s workspace isn’t available here now, so the page can’t open in it."
+    },
+    "chats": {
+      "finishedTasksGroup": "Finished tasks ({{count}})",
+      "finishedTasksListAria": "Finished task chats"
     }
   },
   "browser": {
@@ -2333,13 +2435,252 @@
   "updates": {
     "card": {
       "availableTitle": "Pelago v{{version}} is available",
-      "downloadingTitle": "Downloading Pelago v{{version}}"
+      "downloadingTitle": "Downloading Pelago v{{version}}",
+      "close": "Close update details",
+      "minimize": "Minimize"
     },
     "installOnQuit": {
       "quit": "Quit Pelago"
+    },
+    "titleBar": {
+      "available": "v{{version}} available",
+      "availableShort": "Update",
+      "downloading": "Downloading {{percent}}%",
+      "ready": "Restart to update",
+      "waiting": "Update waiting",
+      "failed": "Update failed",
+      "openAvailable": "v{{version}} is available. See what is new and update",
+      "open": "Show update",
+      "dismiss": "Do not show this version again"
     }
   },
   "pelago": {
+    "keptSecret": {
+      "password": "Password",
+      "key": "Key",
+      "privateKey": "Private key",
+      "kept": "The password is stored safely. The employee only sees a code.",
+      "undo": "Undo, send it as it is",
+      "pasteFailed": "The password in this text could not be stored safely, so the text is not in the box yet.",
+      "sendFailed": "The password in this message could not be stored safely, so the message was not sent.",
+      "tryAgain": "Try again",
+      "pasteAsIs": "Put it in as it is",
+      "sendAsIs": "Send it as it is"
+    },
+    "companyTool": {
+      "add": "Add a tool",
+      "desc": "Hand it over once, and every employee you allow can use it without seeing the password.",
+      "editServer": "Change the server",
+      "paste": {
+        "label": "Paste what you were given, just as it is",
+        "placeholder": "ssh root@203.0.113.7 -p 22\nPassword: …",
+        "hint": "The login of a server, an address with its key, a curl command, or the settings of a connected tool (MCP)."
+      },
+      "recognized": "Recognized: {{names}}",
+      "unknown": "Pelago does not recognize this. {{name}} can look it up and set it up for you; passwords are taken out first.",
+      "unknownAlone": "Pelago does not recognize this. You can fill in the details yourself.",
+      "byHand": "Nothing to paste?",
+      "byHandServer": "Fill in a server",
+      "byHandOther": "Fill in something else",
+      "handOver": {
+        "button": "Leave it to {{name}}",
+        "preface": "Please register this as a tool of the company, so that everybody can use it. Try it once and tell me what came of it:"
+      },
+      "keepFailed": "The password could not be stored safely. Nothing was sent.",
+      "secretFound": "The password or key was recognized. It is stored encrypted on this computer, and no employee sees it.",
+      "secretAgain": "The address or the account changed. Enter the password or key again: a saved one is never sent to another machine.",
+      "save": "Save and try once",
+      "saving": "Saving and trying…",
+      "saveFailed": "It could not be saved.",
+      "tryFailed": "It could not be tried just now.",
+      "done": "Saved, and it works. Employees can use it from now on.",
+      "doneButFailed": "Saved, but the try did not work.",
+      "tryAgain": "Try again",
+      "tryAgainNamed": "Try again: {{name}}",
+      "change": "Change",
+      "close": "Done",
+      "discardTitle": "Close without saving?",
+      "discardDesc": "What you pasted is not stored anywhere yet.",
+      "kind": {
+        "computer": "Server",
+        "webService": "Web service",
+        "toolServer": "Tool server"
+      },
+      "signIn": {
+        "key": "Private key",
+        "password": "Password"
+      },
+      "fact": {
+        "address": "Address",
+        "account": "Account",
+        "signIn": "Signs in with",
+        "key": "Key",
+        "command": "Runs on this computer",
+        "settings": "Gets"
+      },
+      "keyGoes": {
+        "bearer": "Sent along as “Authorization: Bearer”",
+        "header": "Sent along as “{{name}}”",
+        "query": "In the address, as “{{name}}”",
+        "basic": "As the password of the account “{{name}}”"
+      },
+      "field": {
+        "name": "Name",
+        "port": "Port (usually 22)",
+        "accountGuess": "It was not in the text. Most servers use root.",
+        "method": "Way",
+        "keyGoes": "How the service wants its key",
+        "keyGoesGuess": "It was not in the text. If you are not sure, leave the first one and try it.",
+        "keyName": "What the service calls the key",
+        "howToUse": "How to use it (optional, employees read this)"
+      },
+      "way": {
+        "bearer": "The usual way (Authorization: Bearer)",
+        "header": "Under a name of its own, such as x-api-key",
+        "query": "At the end of the address",
+        "basic": "As account and password"
+      },
+      "secret": {
+        "server": "Password, or the whole private key",
+        "service": "Key of the service",
+        "saved": "Leave it empty to keep the saved one.",
+        "hint": "Stored encrypted on this computer. No employee sees it."
+      },
+      "free": {
+        "server": "This machine is only for employees: do not ask me",
+        "serverHint": "Off: looking around is free, and you are asked once before something is changed.",
+        "service": "Do not ask me before calling this address",
+        "serviceHint": "Off: you are asked before something is sent, and can then allow it for good."
+      },
+      "suggest": {
+        "server": "A server for our work: run programs, build, test and host things here. Keep each task in a folder of its own and clean up afterwards.",
+        "service": "What the service is for, what to send and what comes back.",
+        "tool": "What these tools are for and when to use them.",
+        "take": "Use the suggestion"
+      },
+      "server": {
+        "trust": "I reinstalled it, trust it again"
+      },
+      "problem": {
+        "unreachable": "The server could not be reached. Check the address and the port, and whether the server is running.",
+        "refused": "The server did not accept the account, the password or the key. Check them, then save them again.",
+        "key_unreadable": "The private key could not be read. It is not a complete private key, or its passphrase is missing or wrong.",
+        "one_time_code": "The server asks for a one-time code at every sign-in, which only a person can give. Employees cannot use it.",
+        "host_key_changed": "Another machine answers at this address than before. The password was not sent to it.",
+        "timed_out": "The server did not answer in time.",
+        "changed": "The server was changed or removed in Pelago meanwhile. Try again.",
+        "missing_secret": "No password or key is saved for this server.",
+        "lost": "The connection to the server broke off.",
+        "no_command": "Pelago signed in, but the server runs no command for this account."
+      },
+      "refused": {
+        "address": "Check the address: it has to be complete, start with https:// and hold no password.",
+        "server": "Check the address, the port and the account of the server.",
+        "secret": "The password or key is missing or does not fit. Enter it again.",
+        "words": "Something that looks like a password stands in the name or under “How to use it”. Employees read that; take it out.",
+        "run": "Something in these settings looks like a password that was not recognized. Fill it in yourself, or leave it to an employee.",
+        "gone": "This tool was removed meanwhile. Add it again.",
+        "same": "“{{name}}” has the same address and is in the table already. Change it there, or add this one as well."
+      },
+      "page": {
+        "title": "Tools and keys",
+        "desc": "Servers, web services and accounts that employees may use for their work. Passwords and keys are stored encrypted on this computer; employees and AI models never see them. Bank cards, payment PINs and wallet phrases are not accepted.",
+        "emptyTitle": "No tools yet"
+      },
+      "tell": "Send to {{name}}",
+      "tellHint": "Paste the login or key you were given, and say: register it as a tool of the company",
+      "addMyself": "Add it myself",
+      "nobody": "Nobody yet",
+      "state": {
+        "waiting": "Waiting for your yes",
+        "trying": "Being tried",
+        "works": "Works",
+        "fails": "Does not work",
+        "notTried": "Not tried yet",
+        "off": "Switched off"
+      },
+      "why": {
+        "unreachable": "It cannot be reached.",
+        "passwordRefused": "The password or key is not right.",
+        "keyRefused": "The key is not accepted.",
+        "missing": "The password or key is missing.",
+        "identity": "Another server answers than before.",
+        "timedOut": "It did not answer in time.",
+        "noStart": "It does not start.",
+        "other": "Something went wrong."
+      },
+      "todo": {
+        "unreachableServer": "The server may be switched off, or the address is wrong.",
+        "unreachable": "Check the address and your internet connection.",
+        "passwordRefused": "Enter another one.",
+        "keyRefused": "It may have expired. Enter another one.",
+        "missing": "Enter it once.",
+        "identity": "If you reinstalled it, trust it again. If not, somebody may be standing in between; the password was not sent.",
+        "timedOut": "Try it again in a while.",
+        "noStart": "See the message under Details, or ask an employee to look at it.",
+        "other": "See the message under Details."
+      },
+      "logins": {
+        "title": "Logins that are only stored",
+        "desc": "Employees cannot use these for anything; they are kept for you."
+      },
+      "table": {
+        "title": "Company tools",
+        "empty": "Send {{name}} the login of a server or the key of a service in the chat, and it is set up for everybody. For example: “This is our server: ssh root@203.0.113.7, password … Register it as a tool of the company.” You can also add it yourself.",
+        "emptyAlone": "Add a server or a service with its key once, and every employee you allow can work with it.",
+        "failed": "The list of tools could not be read.",
+        "tool": "Tool",
+        "state": "State",
+        "who": "Who may use it",
+        "addedBy": "Registered by",
+        "lastUse": "Last used",
+        "actions": "Actions",
+        "you": "You",
+        "uses": "{{count}} times in 7 days",
+        "unused": "Not used yet",
+        "asks": "Asks you before changes",
+        "asksNot": "Does not ask you",
+        "review": "Look and confirm",
+        "reviewDesc": "Nothing is saved before you say yes.",
+        "answered": "This was answered already.",
+        "newSecret": "Enter it again",
+        "try": "Try once: {{name}}",
+        "change": "Change: {{name}}",
+        "delete": "Delete: {{name}}",
+        "details": "Details: {{name}}",
+        "detailsShort": "Details",
+        "deleteAsk": "Delete “{{name}}”? Employees cannot use it any more, and its password is deleted.",
+        "open": "See the table of tools",
+        "openAll": "See all tools of the company and their state",
+        "noAskSwitch": "Do not ask me: {{name}}",
+        "askToggleFailed": "Could not update this setting.",
+        "manageStanding": "See what runs without asking"
+      },
+      "sheet": {
+        "title": "Let the company use “{{name}}”?",
+        "changeTitle": "Change the tool “{{name}}” of the company?",
+        "from": "From {{name}}",
+        "what": "What it is",
+        "newName": "New name",
+        "secret": "Password",
+        "secretGoesTo": "Is sent to {{host}} only",
+        "secretToProgram": "Is given to this program on this computer only",
+        "who": "Who may use it",
+        "everyone": "All employees, also those hired later",
+        "asks": "Asks you",
+        "asksNever": "No, employees use it without asking",
+        "asksOnce": "Once before something is changed; looking is free",
+        "asksSend": "Before something is sent",
+        "how": "How to use it",
+        "unknownHost": "The address {{host}} was not in what you pasted. Check it before you agree: your password is sent there.",
+        "approve": "Agree and try it once",
+        "reject": "No",
+        "look": "Look and decide",
+        "approvedToast": "Agreed. It is being saved and tried.",
+        "rejectedToast": "Nothing was saved."
+      },
+      "addAnyway": "Add this one as well"
+    },
     "workNotice": {
       "result": "Report",
       "unfinished": "Not finished",
@@ -2468,30 +2809,30 @@
     },
     "finops": {
       "basis": {
-        "quotaOnly": "Subscription quota",
-        "mixed": "Measured + Estimated",
-        "measured": "Measured API",
-        "measuredTitle": "Measured API",
-        "measuredShort": "Measured",
-        "estimatedApi": "Estimated API",
-        "estimatedTitle": "Estimated API",
-        "estimatedShort": "Est.",
-        "plusEstimated": "+ ~{{usd}} Est.",
-        "unmeteredTitle": "Native Account",
-        "unmeteredSub": "Native sub · $0 API",
-        "unmeteredHeadline": "{{count}} native",
-        "unmeteredShort": "{{count}} native",
-        "unmeteredBadge": "Subscription · unbilled",
-        "unmeteredCount": "{{count}} native unmetered",
+        "quotaOnly": "Subscription usage",
+        "mixed": "Actual + Estimated",
+        "measured": "Actual spend",
+        "measuredTitle": "Actual spend",
+        "measuredShort": "actual",
+        "estimatedApi": "Estimated",
+        "estimatedTitle": "Estimated spend",
+        "estimatedShort": "est.",
+        "plusEstimated": "+ about {{usd}} (est.)",
+        "unmeteredTitle": "Subscription account",
+        "unmeteredSub": "Included in subscription · no extra fee",
+        "unmeteredHeadline": "{{count}} subscription calls",
+        "unmeteredShort": "{{count}} subscription",
+        "unmeteredBadge": "Subscription · no extra fee",
+        "unmeteredCount": "{{count}} subscription calls",
         "unmeteredCallsValue": "{{count}} calls",
         "unmeteredNoteShort": "Subscription · count only",
-        "unmeteredDisclaimer": "External CLIs signed in with a native subscription account run outside Model Routing Center and cannot be billed precisely in USD — tracked separately as unmetered calls.",
+        "unmeteredDisclaimer": "Tools signed in with your own subscription (such as Claude or Codex) are not billed per call, so only call counts are shown here.",
         "free": "Local / Free",
         "localFree": "Local / Free",
         "localFreeTitle": "Local / Free",
-        "localFreeCount": "{{count}} local free",
+        "localFreeCount": "{{count}} free local calls",
         "callsSub": "{{count}} calls",
-        "escalatedCount": "{{count}} escalated"
+        "escalatedCount": "{{count}} switched to stronger model"
       },
       "savings": {
         "singleModelBadge": "Single tier only",
@@ -2619,7 +2960,13 @@
         "modeToggleAria": "Command delivery mode",
         "emptySubmitTip": "Enter a directive above to dispatch",
         "disabledNoMessageTooltip": "Enter a task instruction before dispatching.",
-        "finishSentence": "Finish the sentence first, then send it."
+        "finishSentence": "Finish the sentence first, then send it.",
+        "titleWriteDoc": "Document: ",
+        "titleCollectInfo": "Find out: ",
+        "titlePlanWeek": "Week plan: ",
+        "titleCodeTask": "Code change: ",
+        "titleSummary": "Done today: ",
+        "titleQuickChat": "Who does what: "
       },
       "sampleCardBadge": "Sample card",
       "bento": {
@@ -2703,7 +3050,8 @@
       "clearFilter": "Clear filter",
       "workingSection": "Working",
       "deletedConversationToast": "Deleted \"{{label}}\"",
-      "deletedConversationGeneric": "Conversation deleted"
+      "deletedConversationGeneric": "Conversation deleted",
+      "unreadSr": "new message"
     },
     "topbar": {
       "toggleSidebar": "Toggle company sidebar",
@@ -2782,7 +3130,8 @@
       "engineBuiltIn": "Pelago, with your connected models",
       "recentFiles": "Recent files",
       "recentFilesFailed": "Could not list the files just now.",
-      "recentFilesEmpty": "No files yet. Documents, tables and slides this employee makes appear here."
+      "recentFilesEmpty": "No files yet. Documents, tables and slides this employee makes appear here.",
+      "openChatsLabel": "Active chats"
     },
     "whatsNew": {
       "pill": "What's new",
@@ -2834,6 +3183,10 @@
       "filterUngrounded": "Ungrounded",
       "noMatchingSpans": "No spans match this filter.",
       "notInSource": "Not found in source",
+      "numberDiffers": "The claim says {{claim}}, the source says {{source}}.",
+      "numberNotInSource": "The claim says {{claim}}. This passage of the source has no such number.",
+      "wordNotInSource": "The claim says {{claim}}. This passage of the source does not.",
+      "numberLeftOut": "The source also says {{source}}, which the claim leaves out.",
       "prevSpan": "Previous match",
       "nextSpan": "Next match",
       "showExcerpt": "Excerpt",
@@ -3293,8 +3646,8 @@
         "imChannelsDesc": "Configure Feishu long connection or Telegram Bot polling for zero-public-IP mobile remote control.",
         "a2aTitle": "Cross-Team A2A",
         "a2aDesc": "Expose verified read-only SOP skills and connect external A2A peer teams.",
-        "vaultTitle": "Credential Vault",
-        "vaultDesc": "Store encrypted non-payment API tokens and service credentials in your OS keyring.",
+        "vaultTitle": "Tools and keys",
+        "vaultDesc": "Servers, web services, passwords and keys that employees may use, stored encrypted on this computer.",
         "pipelinesTitle": "Workflows",
         "pipelinesDesc": "Have several employees do a job in fixed steps, with checks and a redo when a check fails.",
         "openWorkspaceCta": "Open →"
@@ -3598,7 +3951,9 @@
         "openEvidence": "See what this result is based on",
         "modelUsedLabel": "Model used: ",
         "modelWithTier": "{{model}} ({{tier}})",
-        "modelTierUpgraded": "upgraded from {{from}} to {{to}}"
+        "modelTierUpgraded": "upgraded from {{from}} to {{to}}",
+        "showDeliverableFileTitle": "Show in folder: {{path}}",
+        "mainModelLabel": "Main model: "
       },
       "role": {
         "chief": "Chief",
@@ -3622,6 +3977,14 @@
       "hotspot": {
         "authorBadge": "Author: {{model}}",
         "reviewerBadge": "Reviewer: {{model}}"
+      },
+      "efficiency": {
+        "kpiAwaitingOwner": "Waiting for your review",
+        "kpiAwaitingReview": "Awaiting review",
+        "awaitingOwnerSub": "{{count}} for you",
+        "awaitingOwnerShort": "{{count}} awaiting your review",
+        "awaitingReviewShort": "{{count}} awaiting review",
+        "barAriaWithReview": "{{name}}: {{accepted}} accepted, {{submitted}} awaiting review, {{active}} active, {{stalled}} stalled, {{failed}} failed"
       }
     },
     "shared": {
@@ -3676,7 +4039,7 @@
         "storagePath": "Local folder",
         "charsShort": "{{count}} chars"
       },
-      "tabVault": "Passwords and keys",
+      "tabVault": "Tools and keys",
       "soul": {
         "saved": "Saved",
         "unsaved": "Unsaved",
@@ -3696,10 +4059,7 @@
         "skillsCount": "{{count}} skills"
       },
       "vault": {
-        "guardKeychain": "OS Keychain sealed",
-        "guardMetadata": "Metadata-only bot ACL",
-        "guardNoPayment": "Payment data blocked",
-        "showingCount": "Showing {{shown}} / {{total}} accounts"
+        "showingCount": "Showing {{shown}} / {{total}}"
       }
     },
     "events": {
@@ -3794,39 +4154,39 @@
       "imBulletPairing": "One-time 6-digit pairing code and strict chat allowlist stored locally.",
       "imBulletNotify": "Push alerts for task completions, errors, and approval cards.",
       "viewReleases": "View Pelago Releases",
-      "standaloneEyebrow": "Pelago Mobile Control",
+      "standaloneEyebrow": "Control from your phone",
       "standaloneTitle": "Control Pelago from your phone.",
       "standaloneLead": "Chat with AI employees and approve actions from Feishu or Telegram with zero public IP, or pair a compatible LAN / Tailscale client directly without an account.",
       "supportedChannelsAria": "Supported mobile control channels",
-      "chipImBridge": "Feishu / Telegram IM Bridge",
+      "chipImBridge": "Use Feishu or Telegram",
       "chipLanPairing": "LAN / Tailscale Direct Pairing",
       "pairLanDevice": "Pair LAN / Tailscale device",
       "settingsStandaloneCopy": "Control Pelago remotely through Feishu or Telegram IM Channels (no public IP or store app required), or pair a compatible client over local LAN / Tailscale below.",
       "sidebarShortcutHiddenToast": "Hidden from sidebar. You can reopen Mobile Companion from Devices or the command palette.",
-      "standaloneLeadImOnly": "Use Feishu or Telegram to chat with AI employees, check their status and approve requests. You need no public IP and no extra phone app.",
-      "chipNoAppInstall": "No Extra Phone App Needed",
+      "standaloneLeadImOnly": "Chat with AI employees, check progress, and approve requests from Feishu or Telegram. No public address or extra phone app needed.",
+      "chipNoAppInstall": "No extra phone app needed",
       "channelFeishu": "Feishu",
       "channelTelegram": "Telegram",
       "imConnectedSummary": "Connected: {{channels}}",
-      "configureImChannelsCta": "Configure Feishu / Telegram IM Channels",
-      "cloudCompatNoteTitle": "Looking for native mobile app QR pairing?",
-      "cloudCompatNoteBody": "Native app QR pairing is only available when optional Cloud Compatibility mode is enabled in Settings → Advanced. Standalone Pelago controls your AI company directly from Feishu or Telegram without installing any extra phone app.",
+      "configureImChannelsCta": "Connect Feishu or Telegram",
+      "cloudCompatNoteTitle": "Want to pair a phone app by QR code?",
+      "cloudCompatNoteBody": "Phone app QR pairing is only available after turning on Cloud Compatibility in Settings → Advanced. Normally you can just use Feishu or Telegram without installing another app.",
       "openAdvancedSettings": "Open Settings → Advanced",
       "quickCommandsTitle": "Phone commands (no model credit used)",
       "cmdBriefing": "Daily briefing",
       "cmdApprovals": "Pending approvals",
       "cmdTo": "Message employee",
       "cmdStatus": "Live team status",
-      "badgeZeroPublicIp": "Zero public IP · Outbound long connection",
-      "badgeLocalAllowlist": "Local 6-digit pairing & chat allowlist",
+      "badgeZeroPublicIp": "No public IP needed · works over normal internet",
+      "badgeLocalAllowlist": "6-digit pairing code · only paired chats can give orders",
       "statusConnected": "Connected",
       "statusConnecting": "Connecting…",
       "statusError": "Needs attention",
       "statusNotConfigured": "Not configured",
       "commandCopied": "Copied {{cmd}}",
-      "protocolFeishu": "WebSocket Long Connection",
-      "protocolTelegram": "Bot API Long Polling",
-      "liveStatusTitle": "Live IM Channel Status",
+      "protocolFeishu": "No public address needed",
+      "protocolTelegram": "No public address needed",
+      "liveStatusTitle": "Connection status",
       "clickToCopyHint": "Click to copy",
       "copyCommandTip": "Copy {{cmd}}",
       "settingsCloudCompatIntro": "Pelago does not ship a standalone mobile APK. For upstream {{client}} Mobile compatibility, install the upstream client from",
@@ -4310,6 +4670,7 @@
       "compactionPersistFailedNotice": "Manual compaction could not be persisted; keeping existing conversation context.",
       "waitingApprovalNotice": "This step needs your approval: {{summary}}.",
       "modelFallback": "The chosen model {{chosen}} is not available right now, so this chat uses {{used}} instead. Check it in Model Routing Center.",
+      "noModelLeft": "The chosen model {{chosen}} is switched off or has no key, and no other model can take over. Turn it on in Model Routing Center, or choose another model for this employee.",
       "serviceBusyRetry": "The model service is busy (HTTP {{status}}); trying again ({{attempt}}/{{total}}).",
       "streamResetRetry": "Model connection dropped before a reply arrived; trying again ({{attempt}}/{{total}}).",
       "waitingApprovalA2aNotice": "Waiting for your approval to give work to the outside team \"{{peer}}\". You can answer on Home.",
@@ -4335,7 +4696,9 @@
       "visionProbeChecking": "Checking if this model can read images…",
       "visionProbeUnsupported": "This model can't read images, so a text description was used instead. You can switch to a model that supports images.",
       "showApprovalCommand": "View command",
-      "hideApprovalCommand": "Hide command"
+      "hideApprovalCommand": "Hide command",
+      "streamCutRetry": "The model connection dropped in the middle of the reply; going on from there ({{attempt}}/{{total}}).",
+      "wentInCircles": "Stopped: the same thing was asked for again and again, and nothing new came of it."
     },
     "modelFabric": {
       "title": "Model Routing Center: your AI models",
@@ -4419,8 +4782,9 @@
         "discardDesc": "Your unsaved address and API keys will be cleared.",
         "discardTitle": "Discard new AI service?",
         "advanced": "Advanced: name, address and sign-in method",
-        "keyRequired": "Enter an API key first. You get it on the {{label}} website, in your account.",
-        "checking": "Saving and checking the connection…"
+        "keyRequired": "Paste an API key first. You get it on the {{label}} website, in your account.",
+        "checking": "Saving and checking the connection…",
+        "keyRequiredCustom": "Paste an API key first, or choose \"No key needed\" above."
       },
       "sheet": {
         "endpointTitle": "Connection",
@@ -5063,10 +5427,10 @@
       "cancelRun": "Cancel",
       "runCanceled": "Workflow run canceled.",
       "approveContinue": "Approve & Continue",
-      "feedbackResume": "Feedback & Retry",
+      "feedbackResume": "Say what to improve, try again",
       "feedbackPlaceholder": "Add instructions or rejection reason...",
       "reject": "Reject",
-      "resume": "Resume",
+      "resume": "Go on",
       "runResumed": "Resumed run.",
       "gateRejected": "Rejected.",
       "reRun": "Re-run",
@@ -5146,7 +5510,8 @@
         "budgetLocked": "Budget locked",
         "completed": "Completed",
         "failed": "Failed",
-        "canceled": "Canceled"
+        "canceled": "Canceled",
+        "waitsForYou": "Waiting for you"
       },
       "importBlueprint": "Import",
       "exportBlueprint": "Export as file",
@@ -5236,12 +5601,12 @@
       "detectedInputsHint": "Detected in steps:",
       "defaultInputsEmpty": "Used when nothing is entered at the start.",
       "defaultInputValuePlaceholder": "Default value",
-      "execAuto": "How it works: choose for me",
-      "execDirectHttp": "How it works: answer only, no tools",
-      "execDelegation": "How it works: as a task, with tools",
-      "execHeadless": "How it works: in the background",
-      "execDirectHttpHint": "Needed to compare models on old runs, or to offer the workflow to other teams.",
-      "execAutoHint": "Pelago picks what fits the step.",
+      "execAuto": "Works as usual, may use tools",
+      "execDirectHttp": "Only writes, no tools",
+      "execDelegation": "As a separate task, may use tools",
+      "execHeadless": "In the background, may use tools",
+      "execDirectHttpHint": "For writing or judging text that is already there. It cannot look anything up or save files.",
+      "execAutoHint": "The employee works on this step as in a chat: looks things up, opens files, uses its tools.",
       "sinksTitle": "When the step is done",
       "sinkAddCard": "Card on Home",
       "sinkAddMemory": "Remember it",
@@ -5272,8 +5637,8 @@
       "outputCopied": "Output copied.",
       "copyFailed": "Could not copy output.",
       "copyOutput": "Copy",
-      "resumedFromCheckpoint": "Resumed run from last completed step.",
-      "resumeFromFailedStep": "Resume from failed step",
+      "resumedFromCheckpoint": "It goes on from the step that failed.",
+      "resumeFromFailedStep": "Go on from the step that failed",
       "retryFailedStep": "Retry failed step",
       "exportMarkdown": "Export .md",
       "exportJson": "Export .json",
@@ -5327,7 +5692,7 @@
       "snapshotDiscardedToast": "Discarded isolated folder snapshot.",
       "isolatedBranchTitle": "Code changes",
       "actions": {
-        "approveWithNote": "Review with note",
+        "approveWithNote": "Answer with a note",
         "gateNotePlaceholder": "Add approval note or rejection reason..."
       },
       "defaultStepTitle": "Step {{n}}",
@@ -5503,9 +5868,9 @@
       "savedCount": "{{count}} saved",
       "noRunsTitle": "No runs yet",
       "emptyTitle": "No workflows yet",
-      "emptyDesc": "A workflow splits a job into steps for your employees to follow. Use a template or build your own.",
-      "composeCustomTitle": "Start from scratch",
-      "composeCustomDesc": "Set the steps yourself: who goes first, who works at the same time, what gets checked and where you approve. You can also import a workflow file someone shared.",
+      "emptyDesc": "Say what you want done regularly, and an employee makes a plan for you to check. You can also start from a template.",
+      "composeCustomTitle": "Something of your own",
+      "composeCustomDesc": "Say in your own words what you want done, and an employee makes a plan for you to check. You can also import a workflow file someone shared.",
       "importJson": "Import file",
       "summarySaved": "Saved",
       "summaryEnabled": "Enabled",
@@ -5563,7 +5928,7 @@
       "runEndedBeforeResume": "Workflow run is no longer waiting for input.",
       "scheduleInputEmpty": "Used only for timed runs, instead of the starting values.",
       "scheduleInputTitle": "Values for timed runs ({{n}})",
-      "sendFeedbackRetry": "Send Feedback & Retry",
+      "sendFeedbackRetry": "Send and try again",
       "sinkImAllChannels": "(All paired channels)",
       "sinkImChannels": "Channels:",
       "sinkImTitle": "Title",
@@ -5604,7 +5969,51 @@
       "branchNotMatched": "The condition is not met, so the steps under \"If not\" run.",
       "factsFound": "{{found}} of {{total}} found in the source",
       "partsFinished": "{{done}} of {{total}} parts finished",
-      "gateExitCodeDetail": "Exit code: {{code}}"
+      "gateExitCodeDetail": "Exit code: {{code}}",
+      "execLabel": "How the employee works on it",
+      "goOnWithNote": "Add a note and go on",
+      "stop": {
+        "asks": "It stopped as planned and waits for your OK",
+        "asksYou": "It stopped as planned and asks you: {{title}}",
+        "budget": "{{name}} has used up the budget",
+        "budgetLocked": "The budget is used up",
+        "canceled": "It was stopped by hand",
+        "canceledOther": "It was stopped",
+        "cost": "It reached its limit of ${{cap}} for one run",
+        "done": "Already done and kept: {{steps}}.",
+        "failedCheck": "The check “{{title}}” did not pass",
+        "failedRounds": "The check was done {{count}} times and never passed",
+        "gone": "Nobody is there for the step “{{title}}”",
+        "interrupted": "Pelago was closed while it was running",
+        "nextAsks": "Look at the result below. Agree and it goes on; disagree and it ends here.",
+        "nextBudget": "Raise the budget of {{name}} or wait until it starts anew, then go on from the step that failed.",
+        "nextBudgetLocked": "Raise the budget, then press “Go on”.",
+        "nextChangeCheck": "Go on from the step that failed to try again, or change what the check asks for.",
+        "nextCost": "Raise the limit in this workflow (“Edit it myself”, More settings), then run it again. It starts from the beginning.",
+        "nextGoOn": "Go on from the step that failed; what is done is not done again.",
+        "nextGone": "Give the step to another employee, then go on from the step that failed.",
+        "nextInterrupted": "Press “Go on”. The step that was under way is done again, finished ones are not.",
+        "nextNoModel": "Connect a model or check the ones you have in Model Routing Center, then go on from the step that failed.",
+        "nextPaused": "Resume {{name}}, then go on from the step that failed. Or give the step to somebody else.",
+        "nextResume": "Press “Go on” whenever you like.",
+        "nextTime": "Go on from the step that failed; it gets its full time again. If this happens often, ask an employee to split that step in two.",
+        "nextWaits": "Use the last version as it is, say what should be better and have it done again, or stop this run.",
+        "nextWaitsOnce": "Use the result as it is, or stop this run.",
+        "noModel": "No AI model was available for this step",
+        "noReason": "The reviewer did not say what is missing.",
+        "noSourceFor": "No source was found for: {{what}}",
+        "nothingDone": "No step was finished yet.",
+        "other": "A step could not be done",
+        "paused": "{{name}} is paused and could not do the step",
+        "pausedByYou": "You paused it",
+        "rejected": "You did not agree, so it was stopped",
+        "runTime": "It took longer than the {{count}} minutes allowed",
+        "stepTime": "A step took longer than allowed and was stopped",
+        "waitsAfterCheck": "A check did not pass, so it waits for you",
+        "waitsAfterRounds": "The check was done {{count}} times and never passed, so it waits for you",
+        "nextToolNotUsed": "Have the step done again, or stop this run. What the employee wrote without the tool is not used.",
+        "toolNotUsed": "A tool that had to be used was not used, so it waits for you"
+      }
     },
     "a2a": {
       "loadFailed": "Could not load cross-team settings.",
@@ -5725,7 +6134,8 @@
         "deployStarterRoles": "Also hire the first employees and team leads",
         "starterRolesHint": "Hires {{count}} employees whose roles are already written.",
         "deployStarterPipelines": "Also add {{count}} ready-made workflows",
-        "starterPipelinesHint": "Run them from the home page with one click. They never start, and cost nothing, unless you run or schedule them."
+        "starterPipelinesHint": "Run them from the home page with one click. They never start, and cost nothing, unless you run or schedule them.",
+        "moreUnits": "{{count}} more"
       },
       "step3": {
         "briefingAndOrgNote": "Start from Briefing to give orders to your Chief of Staff, and open Organization anytime to inspect departments, approvals, and FinOps.",
@@ -5761,6 +6171,10 @@
         "off": "Agents ask you before they run a command. Some also ask before they change a file.",
         "stillOn": "These agents still work without asking, because they have their own setting.",
         "later": "You can change this later in Settings, for all agents or for one agent."
+      },
+      "stepNotDone": "Not done",
+      "step4": {
+        "missingModelSubtitle": "One step left: connect a model, or employees cannot work yet."
       }
     },
     "meta": {
@@ -5796,19 +6210,15 @@
       "title": "Passwords & Keys Vault",
       "encryptedBadge": "Encrypted by OS",
       "auditBtn": "Activity Log",
-      "addBtn": "Add Account",
-      "securitySummary": "Passwords and API keys are encrypted locally on this computer. They are never exported in backups and never shown in plaintext to AI models or tools. Authorized employees can call approved websites through this computer without seeing the secret, and revoking access takes effect immediately. Bank cards, payment PINs, and crypto seed phrases are blocked. Use ${vault:<alias>} in Connected Tools (MCP).",
       "unavailableTitle": "OS encryption is unavailable — Vault locked",
       "unavailableDesc": "Pelago refuses to store personal credentials without OS keychain/DPAPI encryption.",
       "loadFailed": "Could not open passwords and keys.",
       "auditHeading": "Recent Activity (No Secrets Logged)",
       "auditCount": "{{count}} entries",
       "auditEmpty": "No activity recorded yet.",
-      "searchPlaceholder": "Search accounts, aliases, services, or websites…",
+      "searchPlaceholder": "Search by name, address or account…",
       "loading": "Opening local vault…",
-      "emptyFiltered": "No matching credentials found.",
-      "emptyTitle": "No saved accounts or keys yet",
-      "emptyDesc": "Store API keys and service logins encrypted on this computer. Authorize specific departments or employees so they can call services safely without ever seeing your password.",
+      "emptyFiltered": "Nothing matches.",
       "deletedToast": "Deleted “{{name}}”.",
       "deleteFailed": "Delete failed.",
       "cat": {
@@ -5832,8 +6242,6 @@
       },
       "editTitle": "Edit Account or Key",
       "addTitle": "Add Account or Key",
-      "dialogDesc": "Encrypted locally via OS keychain/DPAPI. Never exported in snapshots and never disclosed in plaintext to AI models or tools.",
-      "requiredFields": "Fill in Entry Name, Service, and Account ID.",
       "paymentBlocked": "Bank cards, payment PINs, and crypto seed phrases are not allowed here. Please use a dedicated password manager.",
       "updatedToast": "Credential entry updated.",
       "createdToast": "Credential encrypted and saved locally.",
@@ -5843,11 +6251,9 @@
       "entryLabelPlaceholder": "e.g. GitHub API / Feishu App",
       "serviceLabel": "Platform / Service",
       "servicePlaceholder": "e.g. GitHub / Linear / Notion / Feishu",
-      "loginLabel": "Account / App ID",
       "loginPlaceholder": "e.g. github-bot or cli_app_id",
       "oauthClientIdLabel": "Client ID / App ID",
       "urlLabel": "API Base / Service URL (optional)",
-      "sealedSection": "Encrypted Secrets (Owner-Only, Never Sent to AI)",
       "hide": "Hide",
       "show": "Show",
       "passwordLabel": "API Key / Token / Password",
@@ -5862,7 +6268,6 @@
       "recoveryLabel": "2FA / Recovery Note (optional, non-financial)",
       "recoveryPlaceholder": "e.g. Authenticator app on phone",
       "keepExisting": "Leave blank to keep existing encrypted value",
-      "notesLabel": "General Notes (non-secret)",
       "notesPlaceholder": "e.g. Read-only issue tracking token for engineering",
       "visibilityLabel": "Who Can Use This",
       "visOwnerOnly": "Private (Hidden from all employees)",
@@ -5984,8 +6389,8 @@
       "pickerEmpty": "No proxy-enabled vault credentials yet. Enable Controlled Execution Proxy in Company -> Credential Archive.",
       "mcpRefHint": "Supports {{ref}} placeholders resolved locally per authorized employee.",
       "auditOAuthOk": "OAuth2 token check passed",
-      "presetsTitle": "Quick Service Templates",
-      "presetsHint": "Pick a template to fill in the website domain and test address automatically, then enter your key below.",
+      "presetsTitle": "Which service?",
+      "presetsHint": "Pick one and only the key is left to fill in.",
       "presetGithub": "GitHub API",
       "presetGithubLabel": "GitHub REST / GraphQL API",
       "presetLinear": "Linear GraphQL",
@@ -6034,7 +6439,120 @@
       "probeUrlInvalidError": "Enter a valid HTTPS probe URL without embedded credentials.",
       "probeUrlOutOfScopeError": "Probe URL host and protocol must match Bound Allowed Hosts above.",
       "auditOAuthFail": "OAuth2 token exchange failed",
-      "auditDownload": "Saved {{file}}"
+      "auditDownload": "Saved {{file}}",
+      "presetExa": "Exa search",
+      "presetExaLabel": "Exa web search",
+      "presetTavily": "Tavily search",
+      "presetTavilyLabel": "Tavily web search",
+      "presetKeyApi": "Other web service with a key",
+      "presetKeyApiLabel": "My web service",
+      "dialogShortDesc": "Set up a service once, and every employee you allow can use it without seeing the key.",
+      "visAllBots": "All employees (also those hired later)",
+      "keyHint": "Stays encrypted on this computer. Employees and the AI model never see it.",
+      "privateNotesLabel": "Note for yourself (employees do not see it)",
+      "loginOptionalLabel": "Account / App ID (if there is one)",
+      "moreSettings": "More settings",
+      "nameRequired": "Give it a name.",
+      "accountRequired": "This way of sending the key also needs the account or App ID, under More settings.",
+      "addressRequired": "Check the address of the service: a full https:// address on an allowed website.",
+      "address": {
+        "label": "Address of the service",
+        "incomplete": "Enter the full address, such as https://api.exa.ai/search.",
+        "needsHttps": "The address must start with https://, or the key could be read on its way.",
+        "isPrivate": "This is an address in your own network. Turn on \"Allow local or LAN addresses\" under More settings.",
+        "outside": "This website is not in the list of allowed websites under More settings.",
+        "emptyHint": "From the service’s documentation. Leave it empty to only keep an account or password that no employee uses.",
+        "addHint": "Enter the address employees call. Then you can try it, and they can send to it.",
+        "queryHint": "The part after \"?\" is not saved; employees fill it in for each request.",
+        "readHint": "The key goes to {{host}} only. Employees may read other addresses there too.",
+        "sendHint": "The key goes to {{host}} only. Employees may send to this address, and read others there."
+      },
+      "method": {
+        "label": "How it is used",
+        "get": "Read only (GET)",
+        "post": "Send a request (POST)",
+        "change": "Change something ({{method}})"
+      },
+      "keyWay": {
+        "bearer": "As a Bearer token (most common)",
+        "header": "In a header with its own name",
+        "query": "In the address",
+        "other": "Another way (see More settings)"
+      },
+      "howToUse": {
+        "label": "How to use it (employees see this)",
+        "placeholder": "What the service is for, what to send and what comes back. You can paste an example from its documentation.",
+        "hint": "Employees and the AI model read this text. Never write the key here.",
+        "holdsKey": "The key stands in the text for employees. Take it out; Pelago adds it by itself.",
+        "refused": "The text for employees contains a key or something that looks like one. Take it out; Pelago adds the key by itself."
+      },
+      "noAsk": {
+        "label": "Only a query, no need to ask me each time",
+        "on": "Employees use this address without asking. Files, deleting and other addresses still ask you.",
+        "off": "Employees ask you once for each matter.",
+        "readsNeverAsk": "Reading never asks you. Sending or changing something asks you once for each matter.",
+        "others": "Other addresses that do not ask",
+        "dropped": "(website no longer allowed; removed when you save)",
+        "remove": "Ask again about {{address}}",
+        "addressLabel": "Address that should not ask",
+        "add": "Add",
+        "addInvalid": "Enter a full https:// address on a website this key may be used for.",
+        "needsWrites": "Employees can use it only when \"Allow changes and submissions\" is on under More settings.",
+        "addAnother": "Another address that should not ask"
+      },
+      "noAskBadge": "Runs without asking: {{count}}",
+      "try": {
+        "sampleLabel": "Try it: sample text to send",
+        "queryLabel": "Try it: what to add after \"?\" (optional)",
+        "button": "Try it once",
+        "busy": "Trying…",
+        "hint": "Sends one real request from this computer. The service may count it.",
+        "ok": "It works. The service answered:",
+        "notSent": "Nothing was sent",
+        "unreachable": "The service could not be reached",
+        "unreachableAdvice": "Check the address and your internet connection.",
+        "noKey": "The service did not find a key",
+        "noKeyAdvice": "The key was sent as {{name}}. Check under \"How the key is sent\" what the service calls it.",
+        "wrongKey": "The service did not accept the key",
+        "wrongKeyAdvice": "Check that the key is complete and still valid. If it is, the name may be wrong: it was sent as {{name}}.",
+        "wrongAddress": "There is nothing at this address",
+        "wrongAddressAdvice": "Compare the address with the one in the service’s documentation, letter by letter.",
+        "wrongMethod": "The address is right, but it is used another way",
+        "wrongMethodAdvice": "Switch between \"Send a request\" and \"Read only\" next to the address.",
+        "limit": "The key works, but the service says it has been used too much",
+        "limitAdvice": "Wait a little, or check your plan and credit with the service.",
+        "serviceDown": "The service has a problem of its own (HTTP {{status}})",
+        "serviceDownAdvice": "Try again later. Your settings may be right.",
+        "wrongSample": "The service answered, but it did not understand the sample text",
+        "wrongSampleAdvice": "Address and key seem right. Change the sample text to what the service expects.",
+        "otherAnswer": "The service sent an unexpected answer (HTTP {{status}})"
+      },
+      "searchOffer": {
+        "text": "Only for searching the web? Make {{service}} the search service of all employees instead; then nobody asks you, and nothing is saved here.",
+        "button": "Use it for web search",
+        "needsKey": "Enter the key first.",
+        "done": "All employees now search the web with {{service}}."
+      },
+      "aclAllProxy": "All employees",
+      "aclAll": "Name only · all employees",
+      "auditVisAll": "All employees",
+      "auditStandingAdd": "No longer asks about {{value}}",
+      "auditBasis": {
+        "asked": "you approved it ({{id}})",
+        "matter": "you approved the whole matter ({{id}})",
+        "addressRule": "you allowed this address for good",
+        "chat": "you approved it in the chat",
+        "read": "reading asks nobody",
+        "mode": "your approval mode does not ask about it"
+      },
+      "howTo": {
+        "exa": "Searches the web. POST https://api.exa.ai/search with the header content-type: application/json and the body {\"query\":\"what to look for\",\"numResults\":5}. To get the text of each page too, add \"contents\":{\"text\":{\"maxCharacters\":1000}}. The answer lists the pages under \"results\" with title, url and publishedDate.",
+        "tavily": "Searches the web. POST https://api.tavily.com/search with the header content-type: application/json and the body {\"query\":\"what to look for\",\"max_results\":5}. For news add \"topic\":\"news\". The answer lists the pages under \"results\" with title, url and content.",
+        "github": "Reads repositories, issues and pull requests on GitHub. GET https://api.github.com/repos/OWNER/REPO/issues, or another address of the GitHub REST API. https://api.github.com/graphql takes read-only GraphQL queries.",
+        "linear": "Reads issues and projects in Linear. POST https://api.linear.app/graphql with the header content-type: application/json and a read-only GraphQL query as the body, such as {\"query\":\"query { issues(first: 10) { nodes { identifier title state { name } } } }\"}.",
+        "notion": "Reads pages in Notion. Always send the header Notion-Version: 2022-06-28. GET https://api.notion.com/v1/blocks/PAGE_ID/children reads the content of a page, GET https://api.notion.com/v1/pages/PAGE_ID its properties.",
+        "feishu": "Reads from the Feishu Open Platform as our app: GET an address under https://open.feishu.cn/open-apis, as its documentation says. Pelago gets and renews the access by itself."
+      }
     },
     "modal": {
       "botTemplatesCrash": "Could not open employee creation dialog. Please try again."
@@ -6351,7 +6869,9 @@
       "searxngErrProtocol": "SearXNG URL must start with http:// or https://.",
       "searxngErrCreds": "Do not embed credentials in the URL; use the API key field instead.",
       "searxngErrQuery": "SearXNG base URL must not contain query parameters or fragments.",
-      "searxngErrBlocked": "Blocked for security (cloud metadata or wildcard addresses are not allowed)."
+      "searxngErrBlocked": "Blocked for security (cloud metadata or wildcard addresses are not allowed).",
+      "botRowNoteCodex": "With web access off, or with website rules set, Codex's own web search is off too in chats started from then on. Searching and reading through Pelago follow this at once.",
+      "botRowNoteAntigravity": "Holds for searching and reading through Pelago, and for web calls Antigravity asks about first. Antigravity's own web search sometimes runs without asking; Pelago cannot stop that."
     },
     "browserMv3": {
       "title": "Pelago Chrome/Edge MV3 Extension",
@@ -6838,13 +7358,14 @@
     },
     "chat": {
       "permissionAskDesc": "Asks before it changes a file or runs a command",
-      "permissionAcceptEditsDesc": "Changes files without asking. Asks once per matter before it runs commands or uses external tools",
+      "permissionAcceptEditsDesc": "Changes files without asking. Asks once per matter before it runs commands or changes something with external tools",
       "permissionFullAccessDesc": "Does not ask, except before it reads secrets or deletes something that cannot be restored",
       "foldedFailedTools": "{{count}} not completed",
       "composer": {
         "modelNoImageInput": "The current model can't read images. Switch to a model that supports images, or describe it in text."
       },
-      "fileLinkAria": "{{name}}, file, {{path}}"
+      "fileLinkAria": "{{name}}, file, {{path}}",
+      "waitingForModel": "Waiting for the model to answer…"
     },
     "schedules": {
       "forEmployees": "For an employee",
@@ -6912,7 +7433,8 @@
       "delegationList": "Look at assigned tasks",
       "a2aListPeers": "Look at outside teams",
       "a2aDelegate": "Assign a task to an outside team",
-      "approvalDecide": "Answer an approval request"
+      "approvalDecide": "Answer an approval request",
+      "undoFileChange": "Restore an earlier file"
     },
     "automatic": {
       "tabAll": "All",
@@ -6951,13 +7473,13 @@
       "groupWorkflows": "Workflows",
       "groupRules": "When something happens",
       "groupBriefings": "Briefings",
-      "newQuestion": "When should it run?",
-      "newTask": "At set times",
-      "newTaskHint": "One employee does one thing, for example every morning",
-      "newRule": "When something happens",
-      "newRuleHint": "For example when a task fails or another program sends a notice",
-      "newWorkflow": "In several steps",
-      "newWorkflowHint": "Several employees take turns, with checks and your approval in between",
+      "newQuestion": "What would you like to create?",
+      "newTask": "Scheduled task",
+      "newTaskHint": "At a set time (like a daily report at 9 AM)",
+      "newRule": "Event rule",
+      "newRuleHint": "As soon as something happens (a task failed, another program sends a notice)",
+      "newWorkflow": "Workflow",
+      "newWorkflowHint": "Several steps in order, with someone checking in between",
       "newBriefing": "A daily or weekly briefing",
       "newBriefingHint": "What your employees did, on Home or in your chat app",
       "runsScope": "These are the runs of scheduled tasks. See also:",
@@ -6978,7 +7500,14 @@
       "cancelReminderConfirm": "Cancel reminder",
       "keepReminder": "Keep",
       "reminderChatUnavailable": "The chat for this reminder is no longer available.",
-      "openReminderChatAria": "Open chat for “{{name}}”"
+      "openReminderChatAria": "Open chat for “{{name}}”",
+      "whichWayTitle": "Which one to use when",
+      "whichWayNewTask": "New scheduled task",
+      "whichWayNewRule": "New event rule",
+      "whichWayNewWorkflow": "New workflow",
+      "whichWayOneOff": "For a one-time job, just ask an employee directly in chat.",
+      "whichWayAskChief": "You can also tell {{name}} in one sentence, and they will fill it in for you to confirm.",
+      "whichWayOpenChief": "Open chat"
     },
     "unfinishedWork": {
       "titleWorkflow": "Workflow “{{name}}” did not finish",
@@ -7077,6 +7606,298 @@
       "identityUseNameBtn": "Use this name",
       "identitySavingBtn": "Saving…",
       "identitySaveFailed": "Could not save this name for this project."
+    },
+    "needsYou": {
+      "moreFiles": "{{count}} more",
+      "openInOrganization": "Show on the organization page",
+      "resultRegion": "Result"
+    },
+    "workflows": {
+      "answerFailed": "That did not work. Please try again.",
+      "askChange": "Ask for changes",
+      "beforeConfirm": "Nothing runs by itself before you confirm. A trial does the work once and starts no schedule.",
+      "beforeSave": "It has no set time: it runs when you start it. A trial does the work once.",
+      "change": {
+        "changed": "Changed",
+        "editMyself": "Edit it myself",
+        "new": "New",
+        "nobody": "Nobody is at work who could take this.",
+        "notSent": "The message was not sent. Please try again.",
+        "placeholder": "For example: at 8 instead of 9, and only the 3 most important items",
+        "prefaceActive": "Please change the workflow “{{name}}” and show me the new plan first. The present version goes on until I confirm:",
+        "prefaceDraft": "About your plan for the workflow “{{name}}”: please change this and show me the new plan:",
+        "presentGoesOn": "This changes a workflow you already use. The present version goes on until you confirm.",
+        "question": "What should be different?",
+        "removed": "No longer done: {{steps}}",
+        "sent": "{{name}} has your words and will show you the new plan.",
+        "tell": "Tell an employee what to change",
+        "waiting": "Your changes were passed on. The new plan replaces this one when it is ready.",
+        "whenBefore": "Now: {{when}}"
+      },
+      "confirm": "Confirm and switch on",
+      "confirmSave": "Confirm and save",
+      "consent": {
+        "covered": "Once you confirm, this workflow may use the tools listed above without asking you each time. Other tools still ask first.",
+        "strict": "Your approval settings are strict, so you are still asked before every single use of the tools listed above. A run waits until you answer.",
+        "unknown": "This workflow uses the tools of your own that are listed above."
+      },
+      "discard": "Drop it",
+      "discardQuestion": "Drop this plan?",
+      "enabledToast": "“{{name}}” is on.",
+      "example": {
+        "news": "Daily industry news",
+        "newsWords": "Every workday at 9 in the morning, look up yesterday’s and today’s news about the coffee trade online. Pick the 3 most important items and write a report of at most 300 words as a Word file, with the link to each article. Then have somebody else check the links and the length. Nothing may be invented. Leave out social media posts.",
+        "orders": "Daily orders, with my own tool",
+        "ordersWords": "Every evening at 9, use the tool I added to look up today’s orders. Work out how many items were sold and how much money came in, and write one line for the day into the register with the same tool. Then put a short summary with the three best-selling items on my home page. If the tool does not answer, tell me and do not guess any figures.",
+        "prices": "Monthly price check",
+        "pricesWords": "On the 1st of every month at 10, look up the prices of copy paper, printer ink and bin bags on the websites of our three usual suppliers. Put them side by side in an Excel table and mark the cheapest one. Only look, never order anything. If a website does not open, say so in the table.",
+        "replies": "Answer customers",
+        "repliesWords": "When I give you a message from a customer, first work out whether it is a question, a complaint or a repair. Then write a polite answer of at most 200 words in our name. If it is about a refund or compensation, show it to me first and finish it only after I agree. I start this myself each time."
+      },
+      "hidePlan": "Show the short version",
+      "isChange": "Change to a workflow",
+      "isNew": "New workflow",
+      "keep": "Keep it",
+      "madeBy": "A workflow {{name}} made for you. Please check it.",
+      "madeForYou": "A workflow made for you. Please check it.",
+      "makerLine": "Made by {{name}}",
+      "offline": "This computer is not connected right now. You can answer once it is back.",
+      "openChat": "Open the chat",
+      "home": {
+        "newTitle": "New workflow to check: {{name}}",
+        "changeTitle": "Changed workflow to check: {{name}}",
+        "read": "Read the plan",
+        "steps": "{{count}} steps"
+      },
+      "plan": {
+        "askOwnerAfter": "Then it stops and shows you the result. It goes on once you agree.",
+        "assumptions": "Decided by the employee for you",
+        "assumptionsHint": "You did not say these. Please check them; “Ask for changes” if one is wrong.",
+        "atSameTime": "Done at the same time as the other parts of “{{title}}”.",
+        "cautions": "What everybody has to mind",
+        "changesThings": "Changes or sends something",
+        "checkedBy": "{{name}} checks: {{criteria}}",
+        "costCap": "Spends at most ${{usd}} each time, then it stops",
+        "departmentHead": "The head of the department",
+        "earlierResult": "(the result so far)",
+        "how": "How: {{how}}",
+        "isChecked": "{{name}} checks it",
+        "notComplete": "This workflow has special rules, so only its main steps are listed here. “Edit it myself” shows everything.",
+        "onHome": "The result appears on Home",
+        "onlySometimes": "Only when it is needed: {{title}}.",
+        "otherWorkflow": "Another workflow",
+        "ownTools": "Your own tools",
+        "partnerTeam": "A partner team",
+        "pausedEmployee": "{{name}} (paused)",
+        "project": "(the project)",
+        "questions": "What you fill in before each run",
+        "reportInChat": "After each run you get a short report in the chat",
+        "roundsThenAsk": "At most {{count}} tries. If it still fails, it stops and asks you.",
+        "roundsThenLast": "At most {{count}} tries. If it still fails, the last version is used.",
+        "steps": "Steps",
+        "waitsForYou": "Waits for your OK",
+        "youFillIn": "You fill in before each run: {{what}}"
+      },
+      "planRegion": "The plan",
+      "report": {
+        "done": "Finished",
+        "heading": "Workflow report",
+        "stopped": "Not finished: {{why}}",
+        "title": "Report",
+        "trialHeading": "Report on a trial"
+      },
+      "request": {
+        "addTools": "Add tools",
+        "allPaused": "All your employees are paused. Resume one of them, or choose a new one.",
+        "examples": "Or start from an example and change it:",
+        "fillIn": "Fill it in myself",
+        "help": "Say what to do, with which programs or websites, how, what to mind and how often. Leave out what you are not sure of; the employee will ask you.",
+        "moreTools": "{{count}} more",
+        "noModel": "No AI model is connected yet, so {{name}} cannot answer. What you wrote stays here.",
+        "noOwnTools": "You have not added any tools of your own yet.",
+        "nobody": "Nobody works for you yet. Choose an employee first; what you wrote stays here.",
+        "offline": "This computer is not connected right now. What you wrote stays here until it is back.",
+        "ownTools": "Tools you added; click one to name it:",
+        "ownWords": "Back to my own words",
+        "preface": "Please make a workflow out of this and show me the plan first. Do not switch it on before I confirm:",
+        "question": "What should an employee do for you regularly?",
+        "send": "Send",
+        "toolName": "“{{name}}”",
+        "useTemplate": "Start from a ready-made template",
+        "who": "Who takes it"
+      },
+      "row": {
+        "answered": "The plan “{{name}}” was already answered",
+        "discarded": "You dropped the plan “{{name}}”",
+        "enabled": "You switched on “{{name}}”",
+        "loading": "Reading the plan…",
+        "replaced": "An earlier plan of “{{name}}”; a newer one took its place",
+        "saved": "You saved “{{name}}”",
+        "unread": "The plan could not be read. The computer it is on may be offline.",
+        "unsupported": "A plan for “{{name}}”. This computer runs an older version, so answer the employee here in the chat."
+      },
+      "run": {
+        "answer": "Go there and answer",
+        "open": "See every step"
+      },
+      "savedToast": "“{{name}}” is saved. Start it whenever you like.",
+      "sendTo": "Send to {{name}}",
+      "showAll": "Show all of it",
+      "showLess": "Show less",
+      "showPlan": "Show the whole plan",
+      "theEmployee": "the employee",
+      "tool": {
+        "browser": "Use web pages",
+        "documents": "Make Word / Excel / PPT",
+        "files": "Read and save files",
+        "none": "Writing only",
+        "programs": "Run programs",
+        "web": "Look things up online"
+      },
+      "trial": {
+        "done": "The trial is finished",
+        "running": "The trial is running",
+        "stopped": "The trial stopped: {{why}}",
+        "title": "Trial",
+        "atStep": "{{what}}: {{step}}",
+        "gone": "The trial is no longer on record.",
+        "inputTitle": "Try “{{name}}” once",
+        "loading": "Reading the trial…",
+        "unread": "The trial could not be read."
+      },
+      "tryAgain": "Try it once more",
+      "tryOnce": "Try it once first",
+      "unread": "Workflows that wait for you could not be read.",
+      "used": {
+        "failed": "{{count}} of them failed",
+        "failedWhy": "{{count}} of them failed: {{reason}}",
+        "missing": "“{{name}}” had to be used in this step, but it never was. Do not rely on this result.",
+        "times": "{{count}} times",
+        "title": "Tools used"
+      },
+      "waiting": "Waiting for you",
+      "when": {
+        "byHand": "Only when you start it yourself",
+        "daily": "Every day at {{times}}",
+        "hourly": "Every hour, on the hour",
+        "hourlyAt": "Every hour, {{minute}} minutes past",
+        "monthly": "On day {{days}} of every month at {{times}}",
+        "next": "{{when}}, next: {{time}}",
+        "weekly": "Every {{days}} at {{times}}",
+        "workdays": "Every workday at {{times}}",
+        "zone": "{{when}} (time in {{zone}})"
+      }
+    },
+    "restartCheck": {
+      "inboxTitle": "Found {{count}} item(s) to check after restart",
+      "inboxHint": "Click to expand details and handle each item",
+      "expand": "Expand",
+      "collapse": "Collapse",
+      "gotIt": "Got it",
+      "details": "Details",
+      "hideDetails": "Hide details",
+      "dismissFailed": "Could not mark this item right now.",
+      "action": {
+        "openRule": "Open rule",
+        "openTask": "Open task",
+        "openWorkflow": "Open workflow",
+        "openRun": "Open run",
+        "openTeam": "Open team",
+        "openEmployee": "Open employee",
+        "openSettings": "Open settings",
+        "openApproval": "Open approval"
+      },
+      "subject": {
+        "eventRule": "Event rule “{{name}}”",
+        "automation": "Automation “{{name}}”",
+        "scheduledTask": "Scheduled task “{{name}}”",
+        "workflow": "Workflow “{{name}}”",
+        "workflowRun": "Workflow run “{{name}}”",
+        "department": "Department “{{name}}”",
+        "employee": "Employee “{{name}}”",
+        "delegation": "Delegated task “{{name}}”",
+        "approval": "Approval request “{{name}}”"
+      },
+      "problem": {
+        "eventRuleMissingEmployee": "The assigned employee is gone, so nobody will handle it when triggered.",
+        "eventRuleMissingDepartment": "The target department is gone, so it cannot route to anyone when triggered.",
+        "eventRuleMissingWorkflow": "The workflow it starts is gone, so triggering it will fail.",
+        "eventRuleMissingAutomation": "The task it starts is gone, so triggering it will fail.",
+        "automationMissingEmployee": "The employee assigned to run it is gone, so it will not run.",
+        "scheduledTaskMissingEmployee": "The employee assigned to run it is gone, so it will not run on schedule.",
+        "workflowStepMissingEmployee": "Step “{{step}}” points to an employee who is gone, so the workflow will stop there.",
+        "workflowStepMissingDepartment": "Step “{{step}}” points to a department that is gone, so the workflow will stop there.",
+        "workflowStepMissingWorkflow": "Step “{{step}}” calls a sub-workflow that is gone, so the workflow will fail there.",
+        "workflowOwnerMissingEmployee": "The workflow owner is gone, so automatic runs may fail to start.",
+        "departmentMissingHead": "Its department head is gone, so reports and approvals will no longer go to them.",
+        "departmentMissingParent": "Its parent department is gone, so the team structure needs to be updated.",
+        "reportingMissingManager": "Their manager is gone, so reports and approvals will come straight to you instead.",
+        "reportingMissingDepartment": "Their department is gone, so they need to be assigned to another department.",
+        "stuckDelegationMissingSession": "Still marked in progress, but its chat is gone, so it will not move forward on its own.",
+        "stuckDelegationMissingEmployee": "Still marked in progress, but the assigned employee was deleted.",
+        "stuckDelegationPausedEmployee": "Still marked in progress, but {{employee}} is paused and will not continue until resumed.",
+        "stuckWorkflowRun": "Still marked running, but nothing is driving it after this restart.",
+        "dbIntegrityFailed": "Some saved records appear damaged and may fail to open or save. Back up soon.",
+        "dbForeignKeyFailed": "Some linked records no longer match up, so certain lists or actions may fail.",
+        "dbSchemaNewer": "This data was created by a newer version of Pelago and may not work properly until you update.",
+        "staleWorkflowGateApproval": "This workflow has already ended, so approving this request will have no effect."
+      },
+      "dbArea": {
+        "company-org": "Company and team records",
+        "pipelines": "Workflow records",
+        "artifacts": "Deliverable records",
+        "cards": "Home card records",
+        "model-routing": "Model usage records",
+        "search-index": "History search index",
+        "session-journal": "Chat history",
+        "profile-state": "App settings data",
+        "orchestration": "Task coordination records",
+        "bot-runtime": "Employee activity records",
+        "other": "Local data file"
+      }
+    },
+    "standing": {
+      "trigger": "Don't ask about this again",
+      "confirmRegion": "Confirm allowing this without asking",
+      "confirmYes": "Yes, don't ask again",
+      "confirmNo": "Keep asking",
+      "confirmWorkBot": "From now on, {{name}} can run commands and scripts in their own folder without asking. Sending things out, installing software, reading passwords, and deletes that cannot be undone still ask you, and so does work right after reading an outside web page or email.",
+      "confirmWorkAll": "From now on, all employees can run commands and scripts in their own folders without asking. Sending things out, installing software, reading passwords, and deletes that cannot be undone still ask you, and so does work right after reading an outside web page or email.",
+      "confirmToolAllOne": "From now on, all employees can use “{{tool}}” in “{{server}}” without asking.",
+      "confirmToolAllServer": "From now on, all employees can use “{{server}}” without asking. What the tool itself marks as deleting still asks you.",
+      "confirmToolBotOne": "From now on, {{name}} can use “{{tool}}” in “{{server}}” without asking.",
+      "confirmToolBotServer": "From now on, {{name}} can use “{{server}}” without asking. What the tool itself marks as deleting still asks you.",
+      "confirmService": "From now on, employees who may use this key can send to {{address}} ({{method}}) without asking. You can take it back anytime.",
+      "approvedToast": "Approved. You will not be asked about this kind of thing again.",
+      "title": "Allowed without asking",
+      "empty": "When you choose “Don't ask about this again” on an approval or turn off asking for a tool, it appears here so you can take it back anytime.",
+      "loading": "Loading what you allowed…",
+      "loadFailed": "Could not load what you allowed.",
+      "whoAll": "All employees",
+      "whatWork": "Run commands and scripts in their own folder",
+      "whatToolOne": "Use “{{tool}}” in “{{server}}”",
+      "whatToolServer": "Use any tool in “{{server}}”",
+      "whatService": "Call “{{name}}” ({{address}})",
+      "whatServer": "Work on server “{{name}}”",
+      "allowedAt": "Allowed {{when}}",
+      "allowedEarlier": "Allowed earlier",
+      "usedLast": "Last used {{when}} · {{count}} times",
+      "usedCountOnly": "Used {{count}} times",
+      "unused": "Not used yet",
+      "revoke": "Take back",
+      "revokeAria": "Take back: {{who}} — {{what}}",
+      "revokedToast": "Taken back. Pelago will ask you about this again.",
+      "revokeFailed": "Could not take this back. Please try again.",
+      "employeeCountLink": "{{count}} allowed without asking"
+    },
+    "notifications": {
+      "automationResult": {
+        "title": "{{bot}} · {{automation}}",
+        "fallbackTitle": "Scheduled task",
+        "finishedBody": "New result arrived.",
+        "couldNotFinishWithReason": "Couldn't finish: {{reason}}",
+        "couldNotFinish": "This task couldn't finish."
+      }
     }
   },
   "crashReport": {

@@ -10,26 +10,18 @@ import {
   matchGovernedOwnAutomationCommand
 } from './pelago-direct-bot-automation-command'
 import { matchGovernedBotModelOrConfigureCommand } from './pelago-direct-bot-model-command'
+import { matchGovernedToolCommand } from './pelago-direct-engine-commands'
 import { isSafeLocalGitCommitCommand } from './pelago-direct-git-commit-command'
+import {
+  DELEGATION_ACCEPT_SPEC,
+  REPORT_SPEC
+} from './pelago-direct-delegation-report-specs'
 import {
   matchGovernedWorkspaceOrOrchestrationCommand,
   matchIsolatedWorkerCheckTokens,
-  type GovernedFlagSpec as FlagSpec
+  type GovernedFlagSpec as FlagSpec,
+  type GovernedParsedToken
 } from './pelago-direct-worker-command'
-
-const REPORT_SPEC: FlagSpec = {
-  valueFlags: new Set([
-    '--delegation',
-    '--id',
-    '--task',
-    '--summary',
-    '--result-json',
-    '--artifacts',
-    '--deliverables',
-    '--deliverable'
-  ]),
-  boolFlags: new Set(['--json'])
-}
 
 const ARTIFACT_SHOW_SPEC: FlagSpec = {
   valueFlags: new Set(['--artifact-id']),
@@ -60,6 +52,7 @@ const DISPATCH_SPEC: FlagSpec = {
     '--grant',
     '--tier',
     '--specialty',
+    '--timeout',
     '--timeout-minutes',
     '--max-revisions'
   ]),
@@ -153,7 +146,7 @@ const BOT_ITEM_SUB_SPECS: Readonly<
 const DELEGATION_SUB_SPECS: Readonly<Record<string, FlagSpec>> = {
   list: DELEGATION_LIST_SPEC,
   show: DELEGATION_SHOW_SPEC,
-  accept: DELEGATION_MUTATE_SPEC,
+  accept: DELEGATION_ACCEPT_SPEC,
   reject: DELEGATION_MUTATE_SPEC,
   cancel: DELEGATION_MUTATE_SPEC
 }
@@ -163,9 +156,13 @@ function matchGovernedCommand(
   allowDelegationOps: boolean
 ): boolean {
   const tokens = parseGovernedTokens(rawCommand)
-  if (!tokens || tokens.length < 3) {
-    return false
-  }
+  return tokens !== null && matchGovernedTokens(tokens, allowDelegationOps)
+}
+
+export function matchGovernedTokens(
+  tokens: readonly GovernedParsedToken[],
+  allowDelegationOps: boolean
+): boolean {
   const [bin, group, sub] = tokens
   if (!bin || !group || !sub || bin.wasQuoted || group.wasQuoted || sub.wasQuoted) {
     return false
@@ -193,6 +190,9 @@ function matchGovernedCommand(
   }
   if (!allowDelegationOps) {
     return false
+  }
+  if (matchGovernedToolCommand(tokens)) {
+    return true
   }
   if (sub.text === 'dispatch') {
     return validateFlags(tokens, 3, DISPATCH_SPEC, true)

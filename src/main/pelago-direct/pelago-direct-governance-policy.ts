@@ -1,44 +1,32 @@
 // Execution-layer Company Governance Mode (A/B/C) classifier & TOCTOU fingerprint helper for Pelago Direct.
 import { createHash } from 'node:crypto'
-import type { PelagoExecutionGovernanceAction } from '../../shared/ztc-bots/pelago-governance-contract'
 import type { PelagoGovernancePolicy } from '../../shared/ztc-bots/pelago-org-schema'
 import type { PelagoWebAccessPolicy } from '../../shared/ztc-bots/pelago-web-access-policy'
 import type { ReadOnlySessionMode } from '../bots/bot-look-around-policy'
+import type { ExternalWriteScope } from '../bots/owner-named-places/owner-named-write-policy'
 import { isGitCommitShellCommand } from '../bots/pelago-org/pelago-exec-git-rollback'
 import { classifyA2aDelegateGovernanceGate } from './pelago-direct-a2a-governance'
-import {
-  isSafeIsolatedWorkerCheckCommand,
-  isSafeSingleGovernedBotCommand,
-  isSafeSingleStructuredWorkerCommand
-} from './pelago-direct-bot-report-command'
-import {
-  BOT_COMMAND_REWRITE_REASON,
-  isRewritableBotCommand,
-  workflowCommandRedirect
-} from './pelago-direct-bot-command-rewrite'
+import { isSafeIsolatedWorkerCheckCommand, isSafeSingleStructuredWorkerCommand } from './pelago-direct-bot-report-command'
+import { isGovernedBotCommand } from './pelago-direct-bot-text-file'
+import { ownFileMove } from './pelago-direct-own-file-moves'
+import { employeeToolCommandPathRefusal } from './pelago-direct-engine-commands'
+import { botCommandRewriteReason, companyToolCommandRedirect, workflowCommandRedirect } from './pelago-direct-bot-command-rewrite'
 import { classifyBrowserActionGovernanceGate } from './pelago-direct-browser-governance'
 import {
-  isOwnFileDeleteCommand,
-  OWN_FILE_DELETE_REDIRECT_REASON
-} from './pelago-direct-file-delete-command'
-import { plainLookRedirectReason } from './pelago-direct-file-read-command'
-import { type DirectReadScope, isEmployeeHome, readableFolders } from './pelago-direct-plain-read'
+  buildShellGovernanceProposal,
+  type ExecutionGovernanceDecision
+} from './pelago-direct-governance-shell-proposal'
+import { publicWebShellRedirectReason } from './pelago-direct-public-web-shell'
 import type { PelagoDirectMcpToolMeta } from './pelago-direct-mcp-schema'
-import { sanitizeMcpSingleLineLabel } from './pelago-direct-mcp-schema'
-import {
-  classifyAutonomousWorkerBuildGate,
-  classifyDirectCollabGovernanceGate,
-  classifySecretReadGovernanceGate
-} from './pelago-direct-governance-rules'
+import { classifyMcpToolGovernanceGate } from './pelago-direct-mcp-readonly'
+import { classifyAutonomousWorkerBuildGate, classifyDirectCollabGovernanceGate, classifySecretReadGovernanceGate } from './pelago-direct-governance-rules'
 import { isStrictReadOnlyShellCommand } from './pelago-direct-readonly-shell'
-import {
-  directFileToolPath,
-  directFileToolVerb,
-  isDirectFileChangeTool
-} from './pelago-direct-file-write-tools'
+import { directFileToolPath, directFileToolVerb, isDirectFileChangeTool } from './pelago-direct-file-write-tools'
 import type { PelagoDirectPermissionMode } from './pelago-direct-tool-definitions'
 import { hasDirectSessionFileWrites } from './pelago-direct-tool-registry'
-import { isOwnCliRead, isRewritableOwnCliRead, OWN_CLI_READ_REWRITE_REASON } from './pelago-direct-own-cli-read'
+import { isShortSleepCommand } from './pelago-cli-command-check'
+import { isFreeCalcOrReadOnlyPython } from './pelago-direct-python-fs-check'
+import { isOwnAgentRead, isOwnCliRead, isRewritableOwnCliRead, OWN_CLI_READ_REWRITE_REASON } from './pelago-direct-own-cli-read'
 import { classifyVaultProxyGovernanceGate } from './pelago-direct-vault-governance'
 import { classifyWebAccessGovernanceGate } from './pelago-direct-web-governance'
 import {
@@ -46,60 +34,11 @@ import {
   isSensitiveWorkerBuildScriptPath
 } from './pelago-direct-worker-checks'
 
-export { isStrictReadOnlyShellCommand }
+export { buildShellGovernanceProposal, isStrictReadOnlyShellCommand, type ExecutionGovernanceDecision }
 
 function readStr(args: Record<string, unknown>, key: string): string {
   const v = args[key]
   return typeof v === 'string' ? v.trim() : ''
-}
-
-export type ExecutionGovernanceDecision =
-  | { mode: 'pass' }
-  | { mode: 'deny'; reason: string }
-  | {
-      mode: 'governance_proposal'
-      action: PelagoExecutionGovernanceAction
-      targetId: string
-      summary: string
-      irreversible: boolean
-      impactSummary: string
-      preview: string
-    }
-
-function buildShellGovernanceProposal(
-  rawCmd: string,
-  isIsolatedCommit: boolean,
-  scope: DirectReadScope
-): ExecutionGovernanceDecision {
-  const redirect = plainLookRedirectReason(rawCmd, { ...scope, folders: readableFolders(scope) })
-  if (redirect) {
-    return { mode: 'deny', reason: redirect }
-  }
-  if (isEmployeeHome(scope.launchDirectory) && isOwnFileDeleteCommand(rawCmd, scope)) {
-    return { mode: 'deny', reason: OWN_FILE_DELETE_REDIRECT_REASON }
-  }
-  if (isIsolatedCommit) {
-    return {
-      mode: 'governance_proposal',
-      action: 'exec.git_commit',
-      targetId: rawCmd.slice(0, 120),
-      summary: 'Commit code changes in isolated branch',
-      irreversible: false,
-      impactSummary:
-        'Creates a local commit on the isolated branch (can be safely reverted via Audit Rollback; never pushes to main).',
-      preview: rawCmd
-    }
-  }
-  return {
-    mode: 'governance_proposal',
-    action: 'exec.shell',
-    targetId: rawCmd.slice(0, 120),
-    summary: `Run terminal command: ${rawCmd.slice(0, 96)}`,
-    irreversible: true,
-    impactSummary:
-      'Terminal commands may have arbitrary side effects and cannot be automatically rolled back.',
-    preview: rawCmd
-  }
 }
 
 /** Computes a deterministic SHA-256 fingerprint pinning tool call args, target path, and prior file hash. */
@@ -133,8 +72,12 @@ export function classifyExecutionGovernanceGate(input: {
   sessionId?: string
   launchDirectory?: string
   readonlyAllowedDirs?: readonly string[]
+  readonlyAllowedFiles?: readonly string[]
   subordinateHomes?: readonly string[]
   writableAllowedDirs?: readonly string[]
+  externalWriteScope?: ExternalWriteScope
+  sessionTempDirs?: readonly string[]
+  canReadOwnAgentSession?: (targetSessionId: string) => boolean
   governancePolicy: PelagoGovernancePolicy
   permissionMode: PelagoDirectPermissionMode
   isCompanyBot: boolean
@@ -149,6 +92,8 @@ export function classifyExecutionGovernanceGate(input: {
   vaultSecrets?: readonly string[]
   platform?: NodeJS.Platform
   readOnlyMode?: ReadOnlySessionMode | null
+  /** The employee runs on Antigravity or Codex: it has no native tools a refusal could send it to. */
+  onOtherEngine?: boolean
 }): ExecutionGovernanceDecision {
   // Engineering Mode personal IDE chats are governed by standard user IDE controls, not Company bot governance.
   if (!input.isCompanyBot) {
@@ -175,6 +120,11 @@ export function classifyExecutionGovernanceGate(input: {
   if (secretReadDecision) {
     return secretReadDecision
   }
+  if (input.toolName === 'undo_file_change') {
+    return input.actsForOwner
+      ? { mode: 'pass' }
+      : { mode: 'deny', reason: 'Execution tool "undo_file_change" is blocked on external/untrusted triggers (requires verified owner provenance).' }
+  }
 
   const isMcp = Boolean(input.mcpMeta)
   const isMutatingFs = isDirectFileChangeTool(input.toolName)
@@ -199,6 +149,16 @@ export function classifyExecutionGovernanceGate(input: {
     }
   }
 
+  // In every mode: what it would save could never work.
+  const shellCmd = isShell ? readStr(input.args, 'command') : ''
+  const reason =
+    isShell &&
+    (companyToolCommandRedirect(shellCmd, input.onOtherEngine === true) ??
+      employeeToolCommandPathRefusal(shellCmd, input))
+  if (reason) {
+    return { mode: 'deny', reason }
+  }
+
   // Mode B (autonomous): isolated workers editing build/test/hook scripts still require Gate 1 approval unless `full-access`.
   if (input.governancePolicy === 'autonomous') {
     return classifyAutonomousWorkerBuildGate({
@@ -215,29 +175,15 @@ export function classifyExecutionGovernanceGate(input: {
     return collabDecision
   }
 
-  // MCP / External tool calls: NEVER trust untrusted server `readOnlyHint` to bypass Mode C or Mode A!
+  // Owner-registered host tool servers run read-only queries directly in balanced/autonomous; strict & non-owner always ask/block.
   if (isMcp && input.mcpMeta) {
-    const safeServer = sanitizeMcpSingleLineLabel(input.mcpMeta.serverName, 64) || 'mcp'
-    const label = `${safeServer}/${input.mcpMeta.displayToolName}`
-    if (input.governancePolicy === 'approval' || input.permissionMode !== 'full-access') {
-      let argsText = ''
-      try {
-        argsText = JSON.stringify(input.args)
-      } catch {
-        argsText = '(unserializable arguments)'
-      }
-      return {
-        mode: 'governance_proposal',
-        action: 'exec.mcp_tool',
-        targetId: label,
-        summary: `Call external MCP tool ${label}`,
-        irreversible: true,
-        impactSummary:
-          'External MCP/extension side effects cannot be automatically rolled back by Pelago.',
-        preview: argsText
-      }
-    }
-    return { mode: 'pass' }
+    return classifyMcpToolGovernanceGate({
+      mcpMeta: input.mcpMeta,
+      args: input.args,
+      actsForOwner: input.actsForOwner,
+      governancePolicy: input.governancePolicy,
+      permissionMode: input.permissionMode
+    })
   }
 
   // File writes, edits & deletes
@@ -276,23 +222,28 @@ export function classifyExecutionGovernanceGate(input: {
 
   // Shell commands (`run_shell`)
   const rawCmd = readStr(input.args, 'command')
+  const rawCwd = readStr(input.args, 'cwd') || undefined
   if (
     !rawCmd ||
-    isStrictReadOnlyShellCommand(rawCmd, { actsForOwner: input.actsForOwner }) ||
-    isOwnCliRead(rawCmd, input)
+    isStrictReadOnlyShellCommand(rawCmd, { ...input, cwd: rawCwd }) ||
+    isOwnCliRead(rawCmd, { ...input, secrets: input.vaultSecrets }) ||
+    isOwnAgentRead(rawCmd, input) ||
+    isShortSleepCommand(rawCmd) ||
+    isFreeCalcOrReadOnlyPython(rawCmd, { ...input, cwd: rawCwd })
   ) {
     return { mode: 'pass' }
   }
-  const redirect =
-    workflowCommandRedirect(rawCmd, input.sessionId) ??
-    (isRewritableOwnCliRead(rawCmd, input) ? OWN_CLI_READ_REWRITE_REASON : null)
+  const redirect = input.onOtherEngine
+    ? null
+    : (workflowCommandRedirect(rawCmd, input.sessionId) ??
+      (isRewritableOwnCliRead(rawCmd, input) ? OWN_CLI_READ_REWRITE_REASON : null))
   if (redirect) {
     return { mode: 'deny', reason: redirect }
   }
   const isIsolatedCommit =
     isGitCommitShellCommand(rawCmd) && Boolean(input.isIsolatedGitWorktree)
   if (input.governancePolicy === 'approval') {
-    return buildShellGovernanceProposal(rawCmd, isIsolatedCommit, input)
+    return buildShellGovernanceProposal(rawCmd, isIsolatedCommit, input, readStr(input.args, 'cwd') || undefined)
   }
   const sessionHasFileWrites =
     input.hasSessionFileWrites === true ||
@@ -303,15 +254,20 @@ export function classifyExecutionGovernanceGate(input: {
     (!isIsolatedWorkerTestExecutionCommand(rawCmd) ||
       (input.permissionMode !== 'ask' && !sessionHasFileWrites))
   if (
-    isSafeSingleGovernedBotCommand(rawCmd) ||
+    isGovernedBotCommand(rawCmd, input) ||
+    ownFileMove(rawCmd, readStr(input.args, 'cwd') || undefined, { ...input, isBotSession: input.isCompanyBot && !input.isStructuredWorkerSession }) !== null ||
     (input.isStructuredWorkerSession && isSafeSingleStructuredWorkerCommand(rawCmd)) ||
     allowWorkerCheck ||
     input.permissionMode === 'full-access'
   ) {
     return { mode: 'pass' }
   }
-  if (isRewritableBotCommand(rawCmd)) {
-    return { mode: 'deny', reason: BOT_COMMAND_REWRITE_REASON }
+  const rewrite = input.onOtherEngine
+    ? null
+    : (botCommandRewriteReason(rawCmd, input) ??
+      publicWebShellRedirectReason(rawCmd, { ...input, secrets: input.vaultSecrets }, false))
+  if (rewrite) {
+    return { mode: 'deny', reason: rewrite }
   }
-  return buildShellGovernanceProposal(rawCmd, isIsolatedCommit, input)
+  return buildShellGovernanceProposal(rawCmd, isIsolatedCommit, input, readStr(input.args, 'cwd') || undefined)
 }

@@ -10,6 +10,7 @@ import {
   dropTabThroughLayoutOwner,
   type TabDropCompletion
 } from '../../../runtime/workspace-layout/commands/tab-group-layout-owner-commands'
+import { getFoldedFinishedTaskTabIds } from '../model/folded-finished-task-tabs-registry'
 
 type TabMovePaneColumnState = Pick<
   ReturnType<typeof useAppStore.getState>,
@@ -36,10 +37,13 @@ function canMoveTabToNewPaneColumnFromState(
     if (!group) {
       return false
     }
-    // A group needs two server-owned tabs to split; desktop-only tabs cannot populate the server’s new group.
+    // A group needs two visible server-owned tabs to split; folded or desktop-only tabs do not count.
+    const foldedIds = getFoldedFinishedTaskTabIds(worktreeId, groupId)
+    const visibleOrder =
+      foldedIds.size === 0 ? group.tabOrder : group.tabOrder.filter((id) => !foldedIds.has(id))
     return (
       !isDesktopCreatedTabInFrameDrawnServerWorkspace(worktreeId, unifiedTabId) &&
-      serverTabCount(worktreeId, group.tabOrder) > 1
+      serverTabCount(worktreeId, visibleOrder) > 1
     )
   }
   return false

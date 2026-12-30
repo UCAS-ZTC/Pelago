@@ -74,6 +74,23 @@ describe('PelagoSidebarRosterRows empty departments', () => {
     expect(onAddEmployee).toHaveBeenCalledWith('dept-qa', 'Quality Assurance')
   })
 
+  it('marks a chat with news also when something waits for the owner there', () => {
+    const row = (isActive: boolean) => (
+      <PelagoSidebarBotRow
+        bot={makeBot('b-chief', 'Chief', { role: 'chief' })}
+        terms={resolvePelagoOrgTerminology(undefined)}
+        isActive={isActive}
+        needsYouCount={2}
+        isUnread
+        onOpen={vi.fn()}
+      />
+    )
+    const { rerender } = render(row(false))
+    expect(screen.getByRole('button', { name: /Chief.*new message.*2.*needs attention/ })).toBeTruthy()
+    rerender(row(true))
+    expect(screen.queryByRole('button', { name: /new message/ })).toBeNull()
+  })
+
   it('keeps the compact header + action for non-empty departments', () => {
     const onAddEmployee = vi.fn()
     render(

@@ -5,7 +5,10 @@ import type { PelagoDepartmentRecord } from '../../../shared/ztc-bots/pelago-dep
 import { effectiveBotAuthority } from '../../../shared/ztc-bots/pelago-org-authority'
 import type { PelagoGovernancePolicy } from '../../../shared/ztc-bots/pelago-org-schema'
 import { listSubtreeBotIds, resolveDynamicOrgBotTarget } from '../../../shared/ztc-bots/pelago-org-tree'
-import type { PelagoPipelineDefinition } from '../../../shared/ztc-bots/pelago-pipeline-contract'
+import type {
+  PelagoPipelineDefinition,
+  PelagoPipelineRun
+} from '../../../shared/ztc-bots/pelago-pipeline-contract'
 import type { PipelineTransitiveSecurityScope } from './pelago-pipeline-security-scope'
 
 export function isPipelineAuthorizedForBot(input: {
@@ -120,4 +123,48 @@ export function assertBotAuthorizedForPipelineRun(input: {
     }
   }
   return { botCanManageEventRules }
+}
+
+export type PelagoPipelineRunControl = 'pause' | 'resume' | 'cancel'
+
+const RUN_CONTROL_REFUSALS: Readonly<Record<PelagoPipelineRunControl, string>> = {
+  pause: 'Only the owner can pause a running SOP pipeline.',
+  resume: 'Only the owner can resume a paused SOP pipeline.',
+  cancel: 'Only the owner can cancel a running SOP pipeline.'
+}
+
+/** Whether this employee started the run themselves; a schedule and a parent workflow run in their name too. */
+export function employeeStartedRun(
+  run: Pick<PelagoPipelineRun, 'initiatedByBotId' | 'triggerKind'>,
+  botId: string
+): boolean {
+  return run.triggerKind === 'bot' && run.initiatedByBotId === botId
+}
+
+/** An employee may stop, pause and go on with a run they started. What a run asks its owner stays the
+ *  owner's: going on past a refused check, a used-up number of tries or a cancellation is an answer. */
+export function assertEmployeeMayControlRun(input: {
+  bot: Pick<Bot, 'id' | 'paused'> | null
+  actsForOwner: boolean
+  run: PelagoPipelineRun
+  control: PelagoPipelineRunControl
+}): void {
+  const { bot, run, control } = input
+  if (!bot || bot.paused || !input.actsForOwner || !employeeStartedRun(run, bot.id)) {
+    throw new Error(RUN_CONTROL_REFUSALS[control])
+  }
+  if (control !== 'resume') {
+    return
+  }
+  if (run.status === 'canceled') {
+    throw new Error('This run was canceled. Start a new run instead.')
+  }
+  const waitsForOwner =
+    (run.status === 'input-required' &&
+      run.pausedReason !== 'owner_paused' &&
+      run.pausedReason !== 'interrupted') ||
+    (run.status === 'failed' && /^Gate rejected\b/.test(run.errorMessage ?? ''))
+  if (waitsForOwner) {
+    throw new Error('This run waits for the owner: only they can answer it, on the workflow page.')
+  }
 }

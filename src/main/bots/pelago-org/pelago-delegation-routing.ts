@@ -1,11 +1,12 @@
-// Delegation three-tier auto-routing & failure auto-escalation helpers (isolated session binding + SQLite metadata).
+// Which model a task runs on: the employee's own. Starts its session and says so in the task's record.
 import { randomUUID } from 'node:crypto'
 import type { Bot } from '../../../shared/bot-types'
 import { OWNER_ACTS_FOR } from '../../../shared/bots/bot-acts-for'
 import type { ModelFabricSelection } from '../../../shared/model-fabric/model-fabric-schemas'
-import type {
-  PelagoDelegationRecord,
-  PelagoDelegationRoutingMeta
+import {
+  MAIN_AGENT_ROUTING_SOURCE,
+  type PelagoDelegationRecord,
+  type PelagoDelegationRoutingMeta
 } from '../../../shared/ztc-bots/pelago-delegation-contract'
 import { inferLocalTaskHint } from '../../../shared/ztc-bots/pelago-model-policy-hints'
 import type {
@@ -19,16 +20,12 @@ import {
 } from '../../native-chat/agent-session-wire/journal-ingress/pelago-turn-routing-cache'
 import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
 import { startBotSession } from '../bot-chat-session'
-import {
-  resolveAutoEscalationRoute,
-  resolveTaskRouteForBot,
-  type ResolvedTaskRoute
-} from '../pelago-model-routing/pelago-auto-routing'
+import { mayRetryOnMainAgent } from '../pelago-model-routing/pelago-auto-escalation'
+import { resolveTaskRouteForBot } from '../pelago-model-routing/pelago-auto-routing'
 
 export type DelegationSessionRouteBinding = {
   bot: Bot
   modelFabric?: ModelFabricSelection
-  turnModelId?: string
   routingHint?: TurnRoutingHint
   meta: PelagoDelegationRoutingMeta
 }
@@ -52,32 +49,30 @@ export function inferDelegationTaskKind(input: {
   return 'delegation_general'
 }
 
-function buildDelegationRoutingMeta(
+/** The task as the assignee takes it on: on the program and model it already runs on. */
+function mainAgentMeta(
   taskKind: 'delegation_code' | 'delegation_general',
-  resolved: ResolvedTaskRoute,
-  opts: {
-    requestedTier?: PelagoRoutableTier
-    requestedSpecialty?: PelagoModelSpecialty
-    escalatedFromTier?: PelagoRoutableTier
-    escalationCount?: number
-  }
+  bot: Bot,
+  asked: { tier?: PelagoRoutableTier; specialty?: PelagoModelSpecialty },
+  escalationCount: number
 ): PelagoDelegationRoutingMeta {
-  const { decision, routingHint } = resolved
+  const model = bot.modelFabric?.modelId ?? bot.launch?.model
   return {
     taskKind,
-    ...(opts.requestedTier ? { requestedTier: opts.requestedTier } : {}),
-    ...(opts.requestedSpecialty ? { requestedSpecialty: opts.requestedSpecialty } : {}),
-    tier: decision.tier,
-    agent: decision.agent,
-    ...(decision.providerId ? { providerId: decision.providerId } : {}),
-    ...(decision.model ? { model: decision.model } : {}),
-    routingSource: routingHint.routingSource ?? 'auto-route',
-    ...(routingHint.routingReason ? { routingReason: routingHint.routingReason } : {}),
-    ...(opts.escalatedFromTier ? { escalatedFromTier: opts.escalatedFromTier } : {}),
-    ...(opts.escalationCount !== undefined ? { escalationCount: opts.escalationCount } : {})
+    ...(asked.tier ? { requestedTier: asked.tier } : {}),
+    ...(asked.specialty ? { requestedSpecialty: asked.specialty } : {}),
+    agent: bot.agent,
+    ...(bot.modelFabric ? { providerId: bot.modelFabric.providerId } : {}),
+    ...(model ? { model } : {}),
+    routingSource: MAIN_AGENT_ROUTING_SOURCE,
+    escalationCount
   }
 }
 
+/**
+ * A task goes to the employee itself, so it runs on the employee's own program and model. A tier or
+ * specialty named with the task says which sub-agents fit it (see the directive), never who answers.
+ */
 export async function resolvePelagoDelegationRoute(
   runtime: OrcaRuntimeService,
   target: Bot,
@@ -88,81 +83,54 @@ export async function resolvePelagoDelegationRoute(
     title: string
     body: string
   }
-): Promise<DelegationSessionRouteBinding | null> {
+): Promise<DelegationSessionRouteBinding> {
   const taskKind = inferDelegationTaskKind(input)
-  const hint = !input.tier
-    ? inferLocalTaskHint({ text: `${input.title}\n${input.body}` })
-    : null
-  const inferredDelegationTier =
-    !input.tier && taskKind === 'delegation_general' && hint?.tierSource === 'heuristic'
-      ? hint.inferredTier
-      : undefined
-  const resolved = await resolveTaskRouteForBot(runtime, target, {
+  const main = mainAgentMeta(taskKind, target, input, 0)
+  const limited = await resolveTaskRouteForBot(runtime, target, {
+    role: 'main',
     taskKind,
-    tier: input.tier,
-    ...(inferredDelegationTier ? { inferredTier: inferredDelegationTier } : {}),
-    specialty: input.specialty,
     actsForOwner: true,
-    requiresTools: true,
-    textHint: `${input.title}\n${input.body}`
+    requiresTools: true
   })
-  if (!resolved) {
-    return null
+  if (!limited) {
+    return { bot: target, meta: main }
   }
+  const { decision, routingHint } = limited
   return {
-    bot: resolved.routedBot,
-    modelFabric: resolved.modelFabric,
-    turnModelId: resolved.turnModelId,
-    routingHint: resolved.routingHint,
-    meta: buildDelegationRoutingMeta(taskKind, resolved, {
-      requestedTier: input.tier,
-      requestedSpecialty: input.specialty,
-      escalationCount: 0
-    })
+    bot: limited.routedBot,
+    modelFabric: limited.modelFabric,
+    routingHint,
+    meta: {
+      ...main,
+      tier: decision.tier,
+      ...(decision.providerId ? { providerId: decision.providerId } : {}),
+      ...(decision.model ? { model: decision.model } : {}),
+      routingSource: routingHint.routingSource ?? 'policy',
+      ...(routingHint.routingReason ? { routingReason: routingHint.routingReason } : {})
+    }
   }
 }
 
-export async function resolvePelagoDelegationEscalation(
+/** One more try after a failure or a stall, by the same employee on the same model; `null` for none. */
+export async function resolvePelagoDelegationRetry(
   runtime: OrcaRuntimeService,
   target: Bot,
   record: PelagoDelegationRecord,
-  errorText: string,
-  trigger: 'failure' | 'rework_rejected' = 'failure'
+  errorText: string
 ): Promise<DelegationSessionRouteBinding | null> {
-  const currentMeta = record.routing
-  const taskKind =
-    currentMeta?.taskKind ??
-    inferDelegationTaskKind({ title: record.title, body: record.body })
-  const currentTier: PelagoRoutableTier = currentMeta?.tier ?? 'balanced'
-  const escalationCount = currentMeta?.escalationCount ?? 0
-  const resolved = await resolveAutoEscalationRoute(runtime, target, {
-    taskKind,
-    currentTier,
-    escalationCount,
-    actsForOwner: true,
-    errorText,
-    trigger,
-    specialty: currentMeta?.requestedSpecialty,
-    requiresTools: true,
-    failedAgent: (currentMeta?.agent as Bot['agent'] | undefined) ?? target.agent,
-    failedProviderId: currentMeta?.providerId ?? target.modelFabric?.providerId,
-    failedModel: currentMeta?.model ?? target.modelFabric?.modelId ?? target.launch?.model
-  })
-  if (!resolved) {
+  const before = record.routing
+  const tried = before?.escalationCount ?? 0
+  if (!(await mayRetryOnMainAgent(runtime, target, { tried, errorText }))) {
     return null
   }
-  return {
-    bot: resolved.routedBot,
-    modelFabric: resolved.modelFabric,
-    turnModelId: resolved.turnModelId,
-    routingHint: resolved.routingHint,
-    meta: buildDelegationRoutingMeta(taskKind, resolved, {
-      requestedTier: currentMeta?.requestedTier,
-      requestedSpecialty: currentMeta?.requestedSpecialty,
-      escalatedFromTier: currentTier,
-      escalationCount: escalationCount + 1
-    })
-  }
+  const binding = await resolvePelagoDelegationRoute(runtime, target, {
+    ...(before?.taskKind ? { taskKind: before.taskKind } : {}),
+    ...(before?.requestedTier ? { tier: before.requestedTier } : {}),
+    ...(before?.requestedSpecialty ? { specialty: before.requestedSpecialty } : {}),
+    title: record.title,
+    body: record.body
+  })
+  return { ...binding, meta: { ...binding.meta, escalationCount: tried + 1 } }
 }
 
 export async function startRoutedSubordinateSession(

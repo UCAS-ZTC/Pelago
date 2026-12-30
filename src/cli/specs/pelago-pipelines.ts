@@ -1,5 +1,6 @@
 // CLI command specs for `bot pipeline` (SOP pipelines, runs, controls, and model-swap eval).
 import { CLI_GLOBAL_FLAGS as GLOBAL_FLAGS } from '../../shared/cli/cli-argument-boundary'
+import { smallestPipelineDefinition } from '../../shared/ztc-bots/pelago-workflow-examples'
 import type { CommandSpec } from '../discovery/command-spec'
 
 export const PELAGO_PIPELINE_COMMAND_SPECS: CommandSpec[] = [
@@ -19,9 +20,53 @@ export const PELAGO_PIPELINE_COMMAND_SPECS: CommandSpec[] = [
   },
   {
     path: ['bot', 'pipeline', 'upsert'],
-    summary: 'Create or update an SOP pipeline definition from JSON file or stdin',
+    summary: 'Create or update a workflow from its full definition (branches, parallel steps, commands)',
     usage: 'orca bot pipeline upsert --file <path|-> [--reason <why>] [--json]',
-    allowedFlags: [...GLOBAL_FLAGS, 'file', 'reason']
+    allowedFlags: [...GLOBAL_FLAGS, 'file', 'reason'],
+    notes: [
+      'For steps one after another, checks and a schedule use `orca bot pipeline create` instead.',
+      `The smallest definition that runs: ${JSON.stringify(smallestPipelineDefinition())}`,
+      'What an employee saves waits for the owner as a plan.'
+    ]
+  },
+  {
+    path: ['bot', 'pipeline', 'create'],
+    summary: 'Hand in the whole plan of a workflow, new or changed; it waits for the owner’s yes',
+    usage: 'orca bot pipeline create (--file <path|-> | --example) [--json]',
+    allowedFlags: [...GLOBAL_FLAGS, 'file', 'example'],
+    booleanFlags: ['example'],
+    notes: [
+      '`--example` prints a small whole plan to start from.',
+      'To change a plan or workflow of yours, add its "pipeline_id".'
+    ]
+  },
+  {
+    path: ['bot', 'pipeline', 'confirm'],
+    summary: 'Switch a waiting plan on; an employee only after the owner said yes to it in the chat',
+    usage: 'orca bot pipeline confirm <pipeline-id> --revision <n> [--json]',
+    allowedFlags: [...GLOBAL_FLAGS, 'pipeline-id', 'revision'],
+    positionalArgs: ['pipeline-id']
+  },
+  {
+    path: ['bot', 'pipeline', 'try'],
+    summary: 'Run a waiting plan once without switching it on, after the owner asked for it',
+    usage: 'orca bot pipeline try <pipeline-id> --revision <n> [--json]',
+    allowedFlags: [...GLOBAL_FLAGS, 'pipeline-id', 'revision'],
+    positionalArgs: ['pipeline-id']
+  },
+  {
+    path: ['bot', 'pipeline', 'discard'],
+    summary: 'Drop a waiting plan',
+    usage: 'orca bot pipeline discard <pipeline-id> --revision <n> [--json]',
+    allowedFlags: [...GLOBAL_FLAGS, 'pipeline-id', 'revision'],
+    positionalArgs: ['pipeline-id']
+  },
+  {
+    path: ['bot', 'pipeline', 'tools'],
+    summary: 'Show the tools the owner added that an employee can use, with what each can do',
+    usage: 'orca bot pipeline tools <employee> [--json]',
+    allowedFlags: [...GLOBAL_FLAGS, 'employee'],
+    positionalArgs: ['employee']
   },
   {
     path: ['bot', 'pipeline', 'remove'],

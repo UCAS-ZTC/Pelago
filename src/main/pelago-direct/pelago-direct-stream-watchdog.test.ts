@@ -248,9 +248,9 @@ describe('W1-03 Dual-Layer Event-Loop-Aware Stream Watchdog', () => {
     const err = await caught
     expect(err).toBeInstanceOf(DirectStreamWatchdogError)
     expect((err as DirectStreamWatchdogError).code).toBe('keepalive_dead_socket')
-    // Partial assistant row was finalized cleanly in `finally` with interrupted marker (P2-6)!
+    // The part that arrived stays as it was written; the turn says in a row of its own that it broke off.
     expect(JSON.stringify(appended)).toContain('Partial streamed text')
-    expect(JSON.stringify(appended)).toContain('[Stream interrupted before completion]')
+    expect(JSON.stringify(appended)).not.toContain('interrupted before completion')
     expect(JSON.stringify(appended)).toContain('"state":"completed"')
   })
 

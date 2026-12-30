@@ -221,6 +221,21 @@ export function findCommandSpec(
   return specs.find((spec) => specPaths(spec).some((candidate) => matches(candidate, commandPath)))
 }
 
+/** The command in front of words it does not take: `bot doc read a.docx` is `bot doc read`, not an unknown command. */
+function commandBeforeStrayWords(specs: CommandSpec[], commandPath: string[]): CommandSpec | undefined {
+  for (let length = commandPath.length - 1; length > 0; length -= 1) {
+    const path = commandPath.slice(0, length)
+    if (isCommandGroup(specs, path)) {
+      return undefined
+    }
+    const spec = findCommandSpec(specs, path)
+    if (spec) {
+      return spec
+    }
+  }
+  return undefined
+}
+
 export function validateCommandAndFlags(specs: CommandSpec[], parsed: ParsedArgs): void {
   const spec = findCommandSpec(specs, parsed.commandPath)
   if (!spec) {
@@ -235,6 +250,16 @@ export function validateCommandAndFlags(specs: CommandSpec[], parsed: ParsedArgs
           suggestions: [],
           nextSteps: [`Run \`${command} ${path} --help\` to list its commands.`]
         }
+      )
+    }
+    const known = commandBeforeStrayWords(specs, parsed.commandPath)
+    if (known) {
+      const command = resolveInvokedCliCommand()
+      const stray = parsed.commandPath.slice(known.path.length).join(' ').slice(0, 120)
+      throw new RuntimeClientError(
+        'invalid_argument',
+        `\`${command} ${known.path.join(' ')}\` exists, but takes no value without a switch in front: ${stray}`,
+        { suggestions: [known.path.join(' ')], nextSteps: [`Usage: ${known.usage}`] }
       )
     }
     throw new RuntimeClientError(

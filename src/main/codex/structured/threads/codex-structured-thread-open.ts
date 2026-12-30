@@ -20,11 +20,18 @@ import {
   readCodexSandboxPolicy,
   type CodexSandboxPolicy
 } from '../launch/codex-structured-sandbox-policy'
+import {
+  forkCodexThreadToProvider,
+  isCodexProviderMoveRefusal,
+  resumedOnAnotherCodexProvider
+} from './codex-thread-provider-move'
 
 export type CodexOpenedThread = {
   threadId: string
   reportedPermissionMode?: string | null
   supersededThreadId?: string
+  /** This thread is a fork of that one, made because the chat moved to another model provider. */
+  forkedFromThreadId?: string
   thread?: Record<string, unknown>
   historyMode?: 'legacy' | 'paginated'
   model?: string
@@ -94,6 +101,8 @@ export async function openCodexThread(
     permissionPolicy?: CodexStructuredPermissionPolicy
     /** Avoid a duplicate base prompt caused by switching models on the first turn. */
     model?: string
+    /** Set for a model of the Model Routing Center; a thread saved with another provider is forked to it. */
+    modelProvider?: string
     threadConfig?: Record<string, unknown>
     commandEnv?: Record<string, string>
     developerInstructions?: string
@@ -127,14 +136,32 @@ export async function openCodexThread(
     )
   }
   let supersededThreadId: string | undefined
+  let forkedFromThreadId: string | undefined
   let opened: unknown
   if (!resumeThreadId) {
     opened = await startThread()
   } else {
-    // Omitting model preserves the resumed thread's model, provider and effort.
+    // Omitting model preserves the resumed thread's model, provider and effort. A chat on the Model Routing
+    // Center goes on under the name of the model it runs on now.
     const resumeParams = {
       threadId: resumeThreadId,
-      ...threadSettings
+      ...threadSettings,
+      ...(launch.modelProvider && launch.model ? { model: launch.model } : {})
+    }
+    const fork = (loaded: boolean): Promise<unknown> => {
+      throwIfSignalAborted(signal)
+      forkedFromThreadId = resumeThreadId
+      return forkCodexThreadToProvider(
+        connection,
+        {
+          threadId: resumeThreadId,
+          threadSettings,
+          ...(launch.model ? { model: launch.model } : {}),
+          ...(launch.modelProvider ? { modelProvider: launch.modelProvider } : {}),
+          loaded
+        },
+        timeoutMs
+      )
     }
     const requestResume = (): Promise<unknown> => {
       throwIfSignalAborted(signal)
@@ -164,6 +191,9 @@ export async function openCodexThread(
           await waitForCodexWriterRelease(resumeThreadId, signal)
           return resume()
         }
+        if (isCodexProviderMoveRefusal(error, launch.modelProvider)) {
+          return fork(false)
+        }
         throw error
       })
     // An archived thread was saved, so it is never replaced by a new one.
@@ -188,6 +218,9 @@ export async function openCodexThread(
           })
         return resume()
       })
+      if (resumedOnAnotherCodexProvider(opened, launch.modelProvider)) {
+        opened = await fork(true)
+      }
     } catch (error) {
       throwIfSignalAborted(signal)
       if (isCodexActiveWriterError(error, resumeThreadId)) {
@@ -219,7 +252,12 @@ export async function openCodexThread(
   if (!threadId) {
     throw new Error('codex app-server did not name the thread it opened')
   }
-  if (supersededThreadId === undefined && resumeThreadId && threadId !== resumeThreadId) {
+  if (
+    supersededThreadId === undefined &&
+    forkedFromThreadId === undefined &&
+    resumeThreadId &&
+    threadId !== resumeThreadId
+  ) {
     throw new Error(`codex app-server resumed ${threadId} instead of ${resumeThreadId}`)
   }
   const result = opened as Record<string, unknown>
@@ -227,7 +265,9 @@ export async function openCodexThread(
     typeof result.thread === 'object' && result.thread !== null
       ? (result.thread as Record<string, unknown>)
       : {}
-  const model = nonEmptyString(result.model)
+  // Codex keeps the old name of a thread that is open already, whatever the resume asked for. Each turn names
+  // the model from here, so the chat goes on under the right one.
+  const model = (launch.modelProvider ? launch.model : undefined) ?? nonEmptyString(result.model)
   const effort = nonEmptyString(result.reasoningEffort)
   const serviceTierKnown = Object.hasOwn(result, 'serviceTier')
   const serviceTier = nonEmptyString(result.serviceTier)
@@ -236,6 +276,7 @@ export async function openCodexThread(
     threadId,
     reportedPermissionMode: reportedCodexPermissionMode(result),
     ...(supersededThreadId === undefined ? {} : { supersededThreadId }),
+    ...(forkedFromThreadId === undefined ? {} : { forkedFromThreadId }),
     thread,
     ...(thread.historyMode === 'legacy' || thread.historyMode === 'paginated'
       ? { historyMode: thread.historyMode }

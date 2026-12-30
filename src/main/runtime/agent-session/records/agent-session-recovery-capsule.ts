@@ -25,6 +25,7 @@ import {
   writeAutomaticRestartLedger
 } from './agent-session-recovery-automatic-ledger'
 import {
+  filterSupersededRecoveryRecords,
   publishRecoveryCapsuleState,
   readRecoveryCapsuleState
 } from './agent-session-recovery-capsule-file'
@@ -105,7 +106,8 @@ export class AgentSessionRecoveryCapsule {
     sessionIds: readonly string[] | undefined,
     operationId: string,
     now: number,
-    automatic = false
+    automatic = false,
+    automaticWorkKeys?: ReadonlyMap<string, string>
   ): Promise<AgentSessionResumeMarker[]> {
     return withFileTransactionLock(this.filePath, async () => {
       const state = await this.readState()
@@ -123,7 +125,13 @@ export class AgentSessionRecoveryCapsule {
       const next = entries.map((entry) =>
         entry.state === 'pending' &&
         (requested === null || requested.has(entry.marker.sessionId)) &&
-        (!ledger || automaticallyContinuable(ledger, entry.marker, now))
+        (!ledger ||
+          automaticallyContinuable(
+            ledger,
+            entry.marker,
+            now,
+            automaticWorkKeys?.get(entry.marker.sessionId)
+          ))
           ? reserve(entry.marker)
           : entry
       )
@@ -142,7 +150,7 @@ export class AgentSessionRecoveryCapsule {
         // Unrecorded, an automatic reservation is undone: a later launch must not take it again.
         await writeAutomaticRestartLedger(
           this.filePath,
-          recordAutomaticContinuations(ledger, selected, now)
+          recordAutomaticContinuations(ledger, selected, now, automaticWorkKeys)
         ).catch(async (error: unknown) => {
           await this.publish({ entries, failed }, now, state.dismissedAt)
           throw error
@@ -263,25 +271,13 @@ export class AgentSessionRecoveryCapsule {
     return withFileTransactionLock(this.filePath, async () => {
       const state = await this.readState()
       const { entries, failed } = normalizeState(state, now)
-      const keptEntries = entries.filter(
-        (entry) =>
-          entry.state !== 'pending' ||
-          !superseded.some(
-            (gone) =>
-              gone.failedAt === undefined &&
-              gone.sessionId === entry.marker.sessionId &&
-              gone.recordedAt === entry.marker.recordedAt
-          )
-      )
-      const keptFailures = failed.filter(
-        (failure) =>
-          !superseded.some(
-            (gone) =>
-              gone.sessionId === failure.marker.sessionId && gone.failedAt === failure.failedAt
-          )
-      )
-      if (keptEntries.length !== entries.length || keptFailures.length !== failed.length) {
-        await this.publish({ entries: keptEntries, failed: keptFailures }, now, state.dismissedAt)
+      const filtered = filterSupersededRecoveryRecords(entries, failed, superseded)
+      if (filtered.changed) {
+        await this.publish(
+          { entries: filtered.entries, failed: filtered.failed },
+          now,
+          state.dismissedAt
+        )
       }
     })
   }

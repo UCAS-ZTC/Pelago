@@ -216,7 +216,7 @@ export class ImBridgeChatRouter {
           }
           return
         }
-        if (event.type !== 'completion') {
+        if (event.type !== 'completion' || event.completion.automationResult) {
           return
         }
         void runKeyedSerializedOperation(this.completionQueues, event.completion.sessionId, () =>

@@ -3,6 +3,7 @@ import type { AgentSessionRecord } from '../../shared/agent-session/lifecycle/ag
 import type { Bot } from '../../shared/bot-types'
 import type { PelagoDepartmentRecord } from '../../shared/ztc-bots/pelago-department-schema'
 import { toolFreeSession, type ReadOnlySessionMode } from '../bots/bot-look-around-policy'
+import type { ExternalWriteScope } from '../bots/owner-named-places/owner-named-write-policy'
 import { botSessionPreamble, resolveBotPromptOrgTier } from '../bots/bot-preamble'
 import {
   appendRegisteredWorkspacesSection,
@@ -27,8 +28,10 @@ import { discoverPelagoDirectSkills } from './pelago-direct-skills'
 export type DirectStandingInstructionsSnapshot = {
   standingInstructions: string | null
   readonlyAllowedDirs?: readonly string[]
+  readonlyAllowedFiles?: readonly string[]
   subordinateHomes?: readonly string[]
   writableAllowedDirs?: readonly string[]
+  externalWriteScope?: ExternalWriteScope
   readonlyAllowedWorkspaces?: readonly RegisteredReadableWorkspace[]
 }
 
@@ -41,14 +44,18 @@ export function resolveStandingInstructionsSnapshot(
 ): {
   standingInstructions: string | null
   readonlyAllowedDirs: readonly string[] | undefined
+  readonlyAllowedFiles: readonly string[] | undefined
   writableAllowedDirs: readonly string[] | undefined
+  externalWriteScope: ExternalWriteScope | undefined
   readonlyAllowedWorkspaces: readonly RegisteredReadableWorkspace[] | undefined
 } {
   if (typeof refreshed === 'string') {
     return {
       standingInstructions: refreshed,
       readonlyAllowedDirs: fallbackDirs,
+      readonlyAllowedFiles: undefined,
       writableAllowedDirs: fallbackWritableDirs,
+      externalWriteScope: undefined,
       readonlyAllowedWorkspaces: fallbackWorkspaces
     }
   }
@@ -56,14 +63,18 @@ export function resolveStandingInstructionsSnapshot(
     return {
       standingInstructions: refreshed.standingInstructions,
       readonlyAllowedDirs: refreshed.readonlyAllowedDirs ?? fallbackDirs,
+      readonlyAllowedFiles: refreshed.readonlyAllowedFiles,
       writableAllowedDirs: refreshed.writableAllowedDirs ?? fallbackWritableDirs,
+      externalWriteScope: refreshed.externalWriteScope,
       readonlyAllowedWorkspaces: refreshed.readonlyAllowedWorkspaces ?? fallbackWorkspaces
     }
   }
   return {
     standingInstructions: fallbackInstructions,
     readonlyAllowedDirs: fallbackDirs,
+    readonlyAllowedFiles: undefined,
     writableAllowedDirs: fallbackWritableDirs,
+    externalWriteScope: undefined,
     readonlyAllowedWorkspaces: fallbackWorkspaces
   }
 }
@@ -90,6 +101,9 @@ export async function refreshDirectStandingInstructions(args: {
   listBots?: () => readonly Bot[]
   listDepartments?: () => Promise<readonly PelagoDepartmentRecord[]>
   listRegisteredWorkspaces?: () => Promise<readonly RegisteredReadableWorkspace[]>
+  resolveSessionExtraReadPlaces?: (
+    sessionId: string
+  ) => Promise<{ dirs: string[]; files: string[]; writeScope?: ExternalWriteScope }>
   readUiLanguage?: () => string | undefined
   botsRoot?: string
 }): Promise<DirectStandingInstructionsSnapshot> {
@@ -113,6 +127,8 @@ export async function refreshDirectStandingInstructions(args: {
   let readonlyAllowedDirs: readonly string[] = personaUnavailable
     ? []
     : (args.fallbackReadonlyAllowedDirs ?? [])
+  let readonlyAllowedFiles: readonly string[] = []
+  let externalWriteScope: ExternalWriteScope | undefined
   let writableAllowedDirs: readonly string[] = isBotHomeSession
     ? (args.fallbackWritableAllowedDirs ?? [])
     : []
@@ -165,6 +181,15 @@ export async function refreshDirectStandingInstructions(args: {
         split.readonlyDirs,
         subordinateHomes
       )
+      // Owner-named & chat-approved places update runtime sandbox allowlists ONLY (never the cached prompt prefix).
+      if (readOnlyMode === null && args.resolveSessionExtraReadPlaces) {
+        const extra = await args
+          .resolveSessionExtraReadPlaces(args.sessionId)
+          .catch(() => ({ dirs: [], files: [] as string[], writeScope: undefined }))
+        readonlyAllowedDirs = mergeUniqueAllowedDirs(readonlyAllowedDirs, extra.dirs)
+        readonlyAllowedFiles = extra.files
+        externalWriteScope = extra.writeScope
+      }
     } else {
       writableAllowedDirs = []
     }
@@ -211,8 +236,10 @@ export async function refreshDirectStandingInstructions(args: {
             readonlyAllowedWorkspaces
           ),
           readonlyAllowedDirs,
+          readonlyAllowedFiles,
           subordinateHomes,
           writableAllowedDirs,
+          ...(externalWriteScope ? { externalWriteScope } : {}),
           readonlyAllowedWorkspaces
         }
       }
@@ -222,8 +249,10 @@ export async function refreshDirectStandingInstructions(args: {
     return {
       standingInstructions: args.fallbackStandingInstructions,
       readonlyAllowedDirs,
+      readonlyAllowedFiles,
       subordinateHomes,
       writableAllowedDirs,
+      ...(externalWriteScope ? { externalWriteScope } : {}),
       readonlyAllowedWorkspaces
     }
   }

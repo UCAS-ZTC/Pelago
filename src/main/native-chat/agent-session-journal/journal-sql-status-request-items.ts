@@ -1,6 +1,11 @@
 import type { JournalSqlScope } from './journal-sql-scope'
 import type { AgentJournalRenderItem } from '../../../shared/agent-session/journal/agent-session-journal-types'
+import { actionableAutomationResultNoteOf } from '../../../shared/bots/bot-automation-result-notification'
 import { compareJournalStatusPositions, type JournalStatusItem } from './journal-status-items'
+import {
+  AUTOMATION_RESULT_ITEM_ID_END,
+  AUTOMATION_RESULT_ITEM_ID_START
+} from './journal-sql-status-items'
 
 const PAGE = 128
 
@@ -31,10 +36,21 @@ export function sqlHasStatusRequestItem(scope: JournalSqlScope): boolean {
     }
     const last = rows.at(-1)
     if (rows.length < PAGE || !last) {
-      return false
+      break
     }
     after = Number(last.ordinal)
   }
+  const automationRows = scope.db
+    .prepare(`SELECT payload_json FROM journal_items
+      WHERE session_id=? AND epoch=? AND hidden=0 AND kind='status' AND item_id>=? AND item_id<?`)
+    .all(...scope.prefix, AUTOMATION_RESULT_ITEM_ID_START, AUTOMATION_RESULT_ITEM_ID_END)
+  for (const row of automationRows) {
+    const item = scope.decode<AgentJournalRenderItem>(scope.examined(row).payload_json)
+    if (actionableAutomationResultNoteOf(item.body) !== null) {
+      return true
+    }
+  }
+  return false
 }
 
 /** Failure eligibility precedes the current-item join and render ordering. */

@@ -11,11 +11,18 @@ const mocks = vi.hoisted(() => ({
   accessRequests: [] as { hostId: string; requestId: string }[],
   needsYouMap: new Map<string, number>(),
   listProviders: vi.fn(),
+  openModelConnect: vi.fn(),
+  showNeedsYou: true,
+  showSuggestions: false,
   headerProps: null as null | {
     pendingApprovalCount: number
     activeDelegationCount: number
     waitingForModelCount?: number
   }
+}))
+
+vi.mock('@/components/settings/navigation/open-model-connect-dialog', () => ({
+  openPelagoModelConnectDialog: mocks.openModelConnect
 }))
 
 vi.mock('@/pelago-shell/pelago-topbar-context', () => ({
@@ -69,7 +76,13 @@ vi.mock('./PelagoHomeBentoSideStack', () => ({
   PelagoHomeBentoSideStack: () => <div data-testid="side-stack" />
 }))
 vi.mock('./PelagoNeedsYouInbox', () => ({
-  PelagoNeedsYouInbox: () => <div data-testid="needs-you-inbox" />
+  PelagoNeedsYouInbox: () => (mocks.showNeedsYou ? <div data-testid="needs-you-inbox" /> : null)
+}))
+vi.mock('./PelagoEmployeeSuggestions', () => ({
+  PelagoEmployeeSuggestions: ({ className }: { className?: string }) =>
+    mocks.showSuggestions ? (
+      <section data-testid="employee-suggestions" className={className} />
+    ) : null
 }))
 vi.mock('./PelagoSystemStatusStrip', () => ({
   PelagoSystemStatusStrip: () => <div data-testid="status-strip" />
@@ -147,6 +160,9 @@ beforeEach(() => {
   mocks.accessRequests = []
   mocks.needsYouMap = new Map()
   mocks.headerProps = null
+  mocks.showNeedsYou = true
+  mocks.showSuggestions = false
+  mocks.openModelConnect.mockReset()
   mocks.listProviders.mockReset().mockRejectedValue(new Error('offline'))
 })
 
@@ -268,13 +284,52 @@ describe('PelagoHomeBentoView isSereneIdle vs PelagoNeedsYouInbox', () => {
     renderBento(makeOrgState({ delegations, departments }))
     expect(screen.getByTestId('efficiency-card')).toBeTruthy()
   })
+  it('places Needs You before employee suggestions in DOM/single-column order while preserving wide 2-column grid and leaving no empty blocks', () => {
+    mocks.showSuggestions = true
+    mocks.needsYouMap = new Map([['bot-1', 1]])
+    const { container, unmount } = renderBento()
+
+    const topGrid = container.querySelector('[data-pelago-home-top-grid]') as HTMLElement
+    const rightStack = container.querySelector('[data-pelago-home-right-stack]') as HTMLElement
+    const askChief = screen.getByTestId('ask-chief')
+    const inbox = screen.getByTestId('needs-you-inbox')
+    const suggestions = screen.getByTestId('employee-suggestions')
+
+    // Single-column visual order matches DOM/keyboard/screen-reader order without CSS order hacks.
+    expect(askChief.compareDocumentPosition(inbox) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(inbox.compareDocumentPosition(suggestions) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    for (const el of [topGrid, ...Array.from(topGrid.children)]) {
+      expect(el.className).not.toMatch(/\border-/)
+    }
+
+    // Wide two-column grid geometry stays intact (left 8 cols: Ask Chief + Suggestions, right 4 cols spanning 2 rows: Inbox + Status).
+    expect(topGrid.className).toContain('@[68rem]/rail-page:grid-cols-12')
+    expect(topGrid.className).toContain('@[68rem]/rail-page:grid-rows-[auto_1fr]')
+    expect(rightStack.className).toContain('@[68rem]/rail-page:col-span-4')
+    expect(rightStack.className).toContain('@[68rem]/rail-page:col-start-9')
+    expect(rightStack.className).toContain('@[68rem]/rail-page:row-span-2')
+    expect(suggestions.className).toContain('@[68rem]/rail-page:col-span-8')
+    expect(suggestions.className).toContain('@[68rem]/rail-page:row-start-2')
+    unmount()
+
+    // When nothing needs you and there are no suggestions, no empty wrapper box is left behind.
+    mocks.showNeedsYou = false
+    mocks.showSuggestions = false
+    mocks.needsYouMap = new Map([['bot-1', 1]])
+    const emptyCheck = renderBento()
+    const cleanGrid = emptyCheck.container.querySelector('[data-pelago-home-top-grid]') as HTMLElement
+    const cleanRight = emptyCheck.container.querySelector('[data-pelago-home-right-stack]') as HTMLElement
+    expect(cleanGrid.children).toHaveLength(2)
+    expect(cleanRight.children).toHaveLength(1)
+    expect(cleanRight.firstElementChild?.getAttribute('data-testid')).toBe('status-strip')
+  })
 })
 
 describe('PelagoHomeBentoView without a usable AI model', () => {
   const step = (container: HTMLElement) =>
     container.querySelector('[data-pelago-connect-model-step]')
 
-  it('names the missing step with a button to do it, until a usable model exists', async () => {
+  it('names the missing step and opens the direct connect-model dialog without navigating to Model Routing Center', async () => {
     mocks.listProviders.mockResolvedValue({ providers: [], routeGroups: [] })
     const onOpenModelRegistry = vi.fn()
     const { container, unmount } = renderBento(
@@ -286,7 +341,8 @@ describe('PelagoHomeBentoView without a usable AI model', () => {
     await waitFor(() => expect(step(container)).not.toBeNull())
     expect(mocks.headerProps?.waitingForModelCount).toBe(1)
     fireEvent.click(screen.getByRole('button', { name: 'Connect a model' }))
-    expect(onOpenModelRegistry).toHaveBeenCalled()
+    expect(mocks.openModelConnect).toHaveBeenCalledWith({ kind: 'local' })
+    expect(onOpenModelRegistry).not.toHaveBeenCalled()
     unmount()
 
     mocks.listProviders.mockResolvedValue({

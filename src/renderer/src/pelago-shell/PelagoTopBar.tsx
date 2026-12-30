@@ -26,6 +26,7 @@ import { PelagoIdeCommandCenter } from './PelagoIdeCommandCenter'
 import { PelagoIdeWorkspaceSwitcher } from './PelagoIdeWorkspaceSwitcher'
 import { PelagoTopBarSearchAndReleaseControls } from './PelagoTopBarSearchAndReleaseControls'
 import { PelagoTopBarSubNav } from './PelagoTopBarSubNav'
+import { PelagoTopBarUpdateItem } from './PelagoTopBarUpdateItem'
 import { setPelagoProjectsTreeOpen, usePelagoProjectsTreeOpen } from './pelago-shell-preferences'
 import { useActiveIdeWorkspaceLabel, type PelagoTopBarBudget } from './pelago-topbar-context'
 import { buildPelagoTopBarSubNav, resolvePelagoTopBarTitle } from './use-pelago-topbar-tabs'
@@ -136,7 +137,7 @@ export function PelagoTopBar({
   })
 
   const subNav = buildPelagoTopBarSubNav({ activeView, ztcSection, sharedHubTab, isWebClient, t })
-  const { showFullWhatsNew, showFullSearch, showWideHost, showEngineeringLabel, extraRightReserve, showInlineSubNav } = budget
+  const { showFullWhatsNew, showFullSearch, showWideHost, showEngineeringLabel, updateItemSize, extraRightReserve, showInlineSubNav } = budget
 
   const setProjectsTree = (next: boolean) => {
     if (next && !useAppStore.getState().sidebarOpen) {
@@ -311,10 +312,12 @@ export function PelagoTopBar({
               />
             ) : null}
 
+            {updateItemSize ? <PelagoTopBarUpdateItem size={updateItemSize} /> : null}
+
             {!(isEngineeringMode && isCodeProjectView) ? (
               <PelagoTopBarSearchAndReleaseControls
                 appVersion={appVersion}
-                showWhatsNewPill={showWhatsNewPill && !isEngineeringMode}
+                showWhatsNewPill={showWhatsNewPill && !isEngineeringMode && !updateItemSize}
                 showFullWhatsNew={showFullWhatsNew}
                 showFullSearch={showFullSearch && !isEngineeringMode}
                 onOpenWhatsNew={onOpenWhatsNew}

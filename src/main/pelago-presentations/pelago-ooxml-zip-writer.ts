@@ -1,11 +1,23 @@
-// Zero-dependency pure-TS OOXML ZIP archive writer using `node:zlib` (DEFLATE + CRC-32).
+// Zero-dependency pure-TS OOXML ZIP archive writer using `node:zlib` (DEFLATE + CRC-32 + raw passthrough).
+import { extname } from 'node:path'
 import { crc32, deflateRawSync } from 'node:zlib'
+import {
+  isUnparsedOoxmlBinaryEntry,
+  PELAGO_OOXML_MAX_COMPRESSED_BYTES,
+  PELAGO_OOXML_MAX_TOTAL_UNCOMPRESSED_BYTES,
+  PELAGO_OOXML_MAX_XML_TOTAL_UNCOMPRESSED_BYTES
+} from '../pelago-grounding/pelago-ooxml-zip-limits'
 
-export type OoxmlZipInputEntry = {
-  path: string
-  data: string | Uint8Array
-  compress?: boolean
+export type OoxmlZipRawPayload = {
+  method: number
+  crc32: number
+  compressedBytes: Uint8Array
+  uncompressedSize: number
 }
+
+export type OoxmlZipInputEntry =
+  | { path: string; data: string | Uint8Array; compress?: boolean; raw?: undefined }
+  | { path: string; raw: OoxmlZipRawPayload; data?: undefined; compress?: undefined }
 
 type PreparedZipEntry = {
   nameBuf: Buffer
@@ -65,19 +77,37 @@ export function buildOoxmlZipBuffer(
     seen.add(lowerKey)
 
     const nameBuf = Buffer.from(cleanPath, 'utf8')
-    const rawBuf =
-      typeof entry.data === 'string'
-        ? Buffer.from(entry.data, 'utf8')
-        : Buffer.isBuffer(entry.data)
-          ? entry.data
-          : Buffer.from(entry.data.buffer, entry.data.byteOffset, entry.data.byteLength)
+    let crc: number
+    let method: number
+    let payload: Buffer
+    let uncompressedSize: number
 
-    const crc = crc32(rawBuf) >>> 0
-    const shouldCompress = entry.compress !== false && rawBuf.byteLength > 64
-    const deflated = shouldCompress ? deflateRawSync(rawBuf, { level: 6 }) : rawBuf
-    const useDeflate = shouldCompress && deflated.byteLength < rawBuf.byteLength
-    const payload = useDeflate ? deflated : rawBuf
-    const method = useDeflate ? 8 : 0
+    if (entry.raw) {
+      if (entry.raw.method !== 0 && entry.raw.method !== 8) {
+        throw new Error(`Unsupported raw ZIP method (${entry.raw.method}) for "${cleanPath}".`)
+      }
+      crc = entry.raw.crc32 >>> 0
+      method = entry.raw.method
+      const rawComp = entry.raw.compressedBytes
+      payload = Buffer.isBuffer(rawComp)
+        ? rawComp
+        : Buffer.from(rawComp.buffer, rawComp.byteOffset, rawComp.byteLength)
+      uncompressedSize = entry.raw.uncompressedSize
+    } else {
+      const rawBuf =
+        typeof entry.data === 'string'
+          ? Buffer.from(entry.data, 'utf8')
+          : Buffer.isBuffer(entry.data)
+            ? entry.data
+            : Buffer.from(entry.data.buffer, entry.data.byteOffset, entry.data.byteLength)
+      crc = crc32(rawBuf) >>> 0
+      const shouldCompress = entry.compress !== false && rawBuf.byteLength > 64
+      const deflated = shouldCompress ? deflateRawSync(rawBuf, { level: 6 }) : rawBuf
+      const useDeflate = shouldCompress && deflated.byteLength < rawBuf.byteLength
+      payload = useDeflate ? deflated : rawBuf
+      method = useDeflate ? 8 : 0
+      uncompressedSize = rawBuf.byteLength
+    }
 
     const localHeader = Buffer.alloc(30)
     localHeader.writeUInt32LE(LOCAL_FILE_HEADER_SIG, 0)
@@ -88,7 +118,7 @@ export function buildOoxmlZipBuffer(
     localHeader.writeUInt16LE(dosDate, 12)
     localHeader.writeUInt32LE(crc, 14)
     localHeader.writeUInt32LE(payload.byteLength, 18)
-    localHeader.writeUInt32LE(rawBuf.byteLength, 22)
+    localHeader.writeUInt32LE(uncompressedSize, 22)
     localHeader.writeUInt16LE(nameBuf.byteLength, 26)
     localHeader.writeUInt16LE(0, 28)
 
@@ -97,7 +127,7 @@ export function buildOoxmlZipBuffer(
       method,
       crc,
       compressed: payload,
-      uncompressedSize: rawBuf.byteLength,
+      uncompressedSize,
       localHeaderOffset: offset
     })
 
@@ -141,5 +171,63 @@ export function buildOoxmlZipBuffer(
   eocd.writeUInt16LE(0, 20)
   chunks.push(eocd)
 
-  return Buffer.concat(chunks)
+  return Buffer.concat(chunks, offset + centralDirSize + 22)
+}
+
+export type OoxmlStoredPackageEntry = {
+  path: string
+  raw?: OoxmlZipRawPayload
+  bytes?: Uint8Array
+  dirty: boolean
+  deleted: boolean
+}
+
+/** Validates XML/total/compressed size budgets and serializes mutable package entries with zero-copy raw passthrough. */
+export function buildBoundedOfficePackageZip(args: {
+  entries: Iterable<OoxmlStoredPackageEntry>
+  kindLabel: string
+  binaryExts: ReadonlySet<string>
+  now?: Date
+  onLimitError: (message: string) => Error
+}): Buffer {
+  const zipEntries: OoxmlZipInputEntry[] = []
+  let totalUncompressed = 0
+  let totalXmlUncompressed = 0
+  for (const entry of args.entries) {
+    if (entry.deleted) {
+      continue
+    }
+    const uncompSize =
+      !entry.dirty && entry.raw ? entry.raw.uncompressedSize : (entry.bytes?.byteLength ?? 0)
+    totalUncompressed += uncompSize
+    if (totalUncompressed > PELAGO_OOXML_MAX_TOTAL_UNCOMPRESSED_BYTES) {
+      throw args.onLimitError(
+        `Edited ${args.kindLabel} exceeds the ${PELAGO_OOXML_MAX_TOTAL_UNCOMPRESSED_BYTES} byte uncompressed size limit.`
+      )
+    }
+    if (!isUnparsedOoxmlBinaryEntry(entry.path)) {
+      totalXmlUncompressed += uncompSize
+      if (totalXmlUncompressed > PELAGO_OOXML_MAX_XML_TOTAL_UNCOMPRESSED_BYTES) {
+        throw args.onLimitError(
+          `Edited ${args.kindLabel} exceeds the ${PELAGO_OOXML_MAX_XML_TOTAL_UNCOMPRESSED_BYTES} byte XML size limit.`
+        )
+      }
+    }
+    if (!entry.dirty && entry.raw) {
+      zipEntries.push({ path: entry.path, raw: entry.raw })
+    } else {
+      zipEntries.push({
+        path: entry.path,
+        data: entry.bytes ?? new Uint8Array(0),
+        compress: !args.binaryExts.has(extname(entry.path).toLowerCase())
+      })
+    }
+  }
+  const out = buildOoxmlZipBuffer(zipEntries, args.now ?? new Date())
+  if (out.byteLength > PELAGO_OOXML_MAX_COMPRESSED_BYTES) {
+    throw args.onLimitError(
+      `Edited ${args.kindLabel} is ${out.byteLength} bytes; the limit is ${PELAGO_OOXML_MAX_COMPRESSED_BYTES}. Use smaller images.`
+    )
+  }
+  return out
 }

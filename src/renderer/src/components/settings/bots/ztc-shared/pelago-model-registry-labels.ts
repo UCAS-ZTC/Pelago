@@ -54,9 +54,9 @@ export function pelagoTierSlotHint(
 ): string {
   switch (tier) {
     case 'economy':
-      return t('ztc.modelRegistry.slot.economyHint', 'Summaries, routine checks, memory cleanup, and sorting')
+      return t('ztc.modelRegistry.slot.economyHint', 'Drafts, summaries, bulk reading, and memory cleanup')
     case 'balanced':
-      return t('ztc.modelRegistry.slot.balancedHint', 'Everyday chats, writing, and standard tasks')
+      return t('ztc.modelRegistry.slot.balancedHint', 'Writing, research, and standard tasks')
     case 'frontier':
       return t('ztc.modelRegistry.slot.frontierHint', 'Hard coding, deep troubleshooting, and complex reasoning')
   }
@@ -97,7 +97,7 @@ export function pelagoBillingLabel(t: Translate, kind: PelagoBillingKind): strin
 export function pelagoRoutingModeLabel(t: Translate, mode: PelagoRoutingMode): string {
   switch (mode) {
     case 'fixed':
-      return t('ztc.modelRegistry.routingMode.fixed', 'Fixed model')
+      return t('ztc.modelRegistry.routingMode.fixed', 'No sub-agents')
     case 'policy':
       return t('ztc.modelRegistry.routingMode.policy', 'Follow tier rules')
     case 'autonomous':

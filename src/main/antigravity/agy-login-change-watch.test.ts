@@ -1,4 +1,4 @@
-import { chmod, mkdtemp, mkdir, rm, writeFile } from 'node:fs/promises'
+import { chmod, mkdtemp, mkdir, rm, stat, symlink, utimes, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
@@ -545,3 +545,80 @@ it('does not bump directLoginRevision for external writes while an Orca saved ac
     follow.release()
   }
 })
+
+it('detects same-size in-place token overwrites even when inode, size, and mtime are unchanged', async () => {
+  const tokenPath = join(tempHome, '.gemini', 'antigravity-cli', 'antigravity-oauth-token')
+  const fixedTime = new Date(FIXED_NOW)
+  const accountA = tokenPayload({ accessToken: 'tok-1', refreshToken: 'ref-a', subject: 'acct-a' })
+  const accountB = tokenPayload({ accessToken: 'tok-2', refreshToken: 'ref-b', subject: 'acct-b' })
+  const refreshedB = tokenPayload({
+    accessToken: 'tok-3',
+    refreshToken: 'ref-b',
+    subject: 'acct-b'
+  })
+  expect(Buffer.byteLength(accountB)).toBe(Buffer.byteLength(accountA))
+  expect(Buffer.byteLength(refreshedB)).toBe(Buffer.byteLength(accountA))
+
+  await writePrivateToken(tokenPath, accountA)
+  await utimes(tokenPath, fixedTime, fixedTime)
+  const before = await stat(tokenPath)
+
+  const revisions: number[] = []
+  const follow = followAgyLoginChanges((rev) => revisions.push(rev))
+  try {
+    await follow.ready
+    await writePrivateToken(tokenPath, accountB)
+    await utimes(tokenPath, fixedTime, fixedTime)
+    const afterSwitch = await stat(tokenPath)
+    expect(afterSwitch.ino).toBe(before.ino)
+    expect(afterSwitch.size).toBe(before.size)
+    expect(afterSwitch.mtimeMs).toBe(before.mtimeMs)
+
+    await vi.waitFor(() => expect(revisions.length).toBeGreaterThanOrEqual(1), { timeout: 3_000 })
+    expect(agyDirectLoginRevision()).toBe(1)
+
+    // Same-size, same-mtime OAuth token refresh still notifies Settings without bumping direct login.
+    const countAfterSwitch = revisions.length
+    await writePrivateToken(tokenPath, refreshedB)
+    await utimes(tokenPath, fixedTime, fixedTime)
+    const afterRefresh = await stat(tokenPath)
+    expect(afterRefresh.ino).toBe(before.ino)
+    expect(afterRefresh.size).toBe(before.size)
+    expect(afterRefresh.mtimeMs).toBe(before.mtimeMs)
+
+    await vi.waitFor(() => expect(revisions.length).toBeGreaterThan(countAfterSwitch), {
+      timeout: 3_000
+    })
+    expect(agyDirectLoginRevision()).toBe(1)
+  } finally {
+    follow.release()
+  }
+})
+
+it.skipIf(process.platform === 'win32')(
+  'treats a broken token symlink as unreadable rather than signed out',
+  async () => {
+    const tokenPath = join(tempHome, '.gemini', 'antigravity-cli', 'antigravity-oauth-token')
+    const stores = agyLoginStores(tempHome)
+    const fileStore = stores.find((s) => !s.keychain)!
+
+    await writePrivateToken(
+      tokenPath,
+      tokenPayload({ accessToken: 'tok-1', refreshToken: 'ref-a', subject: 'acct-a' })
+    )
+    await publishAgyLoginStoreChange(await readAgyLoginStoreSnapshot(fileStore), () => true)
+    expect(agyDirectSharedServerRevision()).toBe(0)
+
+    await rm(tokenPath)
+    await symlink(join(tempHome, 'missing-target'), tokenPath)
+    const broken = await readAgyLoginStoreSnapshot(fileStore)
+    expect(broken).toEqual({
+      contents: 'unreadable',
+      grantId: null,
+      readable: false,
+      uncertain: false
+    })
+    await publishAgyLoginStoreChange(broken, () => true)
+    expect(agyDirectSharedServerRevision()).toBe(0)
+  }
+)

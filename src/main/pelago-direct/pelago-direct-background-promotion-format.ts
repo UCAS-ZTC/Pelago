@@ -17,6 +17,8 @@ const PROMOTABLE_DIRECT_TOOLS: ReadonlySet<string> = new Set([
   'web_fetch',
   'web_search',
   'vault_http_request',
+  'server_run',
+  'server_copy',
   'extract_grounded'
 ])
 
@@ -87,7 +89,7 @@ export function buildPromotedJobLabel(
     return ''
   }
   const detail =
-    toolName === 'run_shell'
+    toolName === 'run_shell' || toolName === 'server_run'
       ? pickStr('command')
       : toolName === 'a2a_delegate'
         ? `${pickStr('peer_id')}: ${pickStr('prompt')}`.replace(/^:\s*/, '')

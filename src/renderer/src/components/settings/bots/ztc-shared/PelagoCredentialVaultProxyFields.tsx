@@ -20,9 +20,9 @@ import {
   type PelagoVaultSecretSlot
 } from '../../../../../../shared/ztc-bots/pelago-credential-vault-proxy'
 import { PelagoCredentialVaultOAuthFields } from './PelagoCredentialVaultOAuthFields'
-import {
+import type {
   validateAndBuildVaultProxyPayload,
-  type VaultProxyFormState
+  VaultProxyFormState
 } from './pelago-credential-vault-proxy-state'
 
 export {
@@ -38,22 +38,16 @@ export {
 
 export function PelagoCredentialVaultProxyFields({
   state,
-  hasEffectivePrimary,
-  hasEffectiveSecondary,
+  check,
   onChange,
   testSection
 }: {
   state: VaultProxyFormState
-  hasEffectivePrimary: boolean
-  hasEffectiveSecondary: boolean
+  check: ReturnType<typeof validateAndBuildVaultProxyPayload>
   onChange: (patch: Partial<VaultProxyFormState>) => void
   testSection?: React.ReactNode
 }): React.JSX.Element {
   const t = useTranslate()
-  const check = validateAndBuildVaultProxyPayload(state, {
-    hasPrimary: hasEffectivePrimary,
-    hasSecondary: hasEffectiveSecondary
-  })
   const trimmedAlias = check.alias ?? ''
   const isOAuth = isOAuth2VaultAuthScheme(state.authScheme)
   const isDual = state.authScheme === 'dual_header'
@@ -66,9 +60,7 @@ export function PelagoCredentialVaultProxyFields({
     : null
 
   const previewSlot =
-    state.authScheme === 'oauth2_refresh_token' ||
-    state.secretSlot === 'secondarySecret' ||
-    (!hasEffectivePrimary && hasEffectiveSecondary)
+    state.authScheme === 'oauth2_refresh_token' || state.secretSlot === 'secondarySecret'
       ? 'secondary'
       : 'secret'
   const handleSchemeChange = (nextScheme: PelagoVaultAuthScheme) => {
@@ -243,60 +235,54 @@ export function PelagoCredentialVaultProxyFields({
             ) : null}
           </div>
 
-          {state.authScheme === 'header' || state.authScheme === 'query' || isDual ? (
+          {state.authScheme === 'header' || isDual ? (
             <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-              <div className="flex min-w-0 flex-col gap-1">
-                <Label htmlFor="vault-header-name">
-                  {state.authScheme === 'query'
-                    ? t('pelago.vault.customQueryLabel', 'Query Parameter Name')
-                    : isDual
-                      ? t('pelago.vault.primaryHeaderLabel', 'Primary Header Name')
-                      : t('pelago.vault.customHeaderLabel', 'Header Name')}
-                </Label>
-                <Input
-                  id="vault-header-name"
-                  variant="code"
-                  density="compact"
-                  maxLength={64}
-                  aria-invalid={check.missingProxyHeader || check.invalidProxyHeader}
-                  value={state.headerName}
-                  onChange={(e) => onChange({ headerName: e.target.value })}
-                  placeholder={state.authScheme === 'query' ? 'api_key' : 'X-API-Key'}
-                />
-                {check.missingProxyHeader ? (
-                  <p className="text-3xs text-destructive">
-                    {t('pelago.vault.proxyHeaderRequired', 'Specify the header or query parameter name for this injection mode.')}
-                  </p>
-                ) : check.invalidProxyHeader ? (
-                  <p className="text-3xs text-destructive">
-                    {state.authScheme === 'query'
-                      ? t('pelago.vault.invalidQueryParamError', 'Invalid query parameter name (use letters, digits, dots, hyphens, or underscores).')
-                      : t('pelago.vault.invalidHeaderNameError', 'Invalid or forbidden custom HTTP header name (use letters, digits, hyphens, or underscores; Host/Cookie are forbidden).')}
-                  </p>
-                ) : null}
-              </div>
-              {state.authScheme !== 'query' ? (
+              {isDual ? (
                 <div className="flex min-w-0 flex-col gap-1">
-                  <Label htmlFor="vault-header-prefix">
-                    {t('pelago.vault.headerPrefixLabel', 'Value Prefix (optional)')}
+                  <Label htmlFor="vault-header-name">
+                    {t('pelago.vault.primaryHeaderLabel', 'Primary Header Name')}
                   </Label>
                   <Input
-                    id="vault-header-prefix"
+                    id="vault-header-name"
                     variant="code"
                     density="compact"
-                    maxLength={48}
-                    aria-invalid={check.invalidPrimaryPrefix}
-                    value={state.headerPrefix}
-                    onChange={(e) => onChange({ headerPrefix: e.target.value })}
-                    placeholder="Token "
+                    maxLength={64}
+                    aria-invalid={check.missingProxyHeader || check.invalidProxyHeader}
+                    value={state.headerName}
+                    onChange={(e) => onChange({ headerName: e.target.value })}
+                    placeholder="X-API-Key"
                   />
-                  {check.invalidPrimaryPrefix ? (
+                  {check.missingProxyHeader ? (
                     <p className="text-3xs text-destructive">
-                      {t('pelago.vault.invalidHeaderPrefixError', 'Header prefix must be at most 48 characters with no control characters.')}
+                      {t('pelago.vault.proxyHeaderRequired', 'Specify the header or query parameter name for this injection mode.')}
+                    </p>
+                  ) : check.invalidProxyHeader ? (
+                    <p className="text-3xs text-destructive">
+                      {t('pelago.vault.invalidHeaderNameError', 'Invalid or forbidden custom HTTP header name (use letters, digits, hyphens, or underscores; Host/Cookie are forbidden).')}
                     </p>
                   ) : null}
                 </div>
               ) : null}
+              <div className="flex min-w-0 flex-col gap-1">
+                <Label htmlFor="vault-header-prefix">
+                  {t('pelago.vault.headerPrefixLabel', 'Value Prefix (optional)')}
+                </Label>
+                <Input
+                  id="vault-header-prefix"
+                  variant="code"
+                  density="compact"
+                  maxLength={48}
+                  aria-invalid={check.invalidPrimaryPrefix}
+                  value={state.headerPrefix}
+                  onChange={(e) => onChange({ headerPrefix: e.target.value })}
+                  placeholder="Token "
+                />
+                {check.invalidPrimaryPrefix ? (
+                  <p className="text-3xs text-destructive">
+                    {t('pelago.vault.invalidHeaderPrefixError', 'Header prefix must be at most 48 characters with no control characters.')}
+                  </p>
+                ) : null}
+              </div>
             </div>
           ) : null}
 

@@ -16,6 +16,11 @@ import {
 } from '../../../shared/agent-status/contracts/agent-status-field-normalization'
 import { isQuietBotResult, stripQuietBotMarker } from '../../../shared/bot-quiet-result'
 import {
+  actionableAutomationResultNoteOf,
+  formatAutomationResultPreviewLine,
+  latestBesideResult
+} from '../../../shared/bots/bot-automation-result-notification'
+import {
   readAgentSessionFailureFact,
   type AgentSessionFailureFact
 } from '../../../shared/agent-session/failures/agent-session-failure'
@@ -85,10 +90,12 @@ export function readJournalSqlRequestStatus(
   }
   const commands = commandTurnsByBody(bodyOf)
   let latestRequest: StructuredAgentSessionLatestRequest | null = null
+  let result: StructuredAgentSessionLatestRequest | null = null
   for (const { item } of newestCandidates(
     selects({ kind: 'turns', root: true, floor }),
     selects({ kind: 'users', unknown: true, floor }),
-    state.failedItems(floor)
+    state.failedItems(floor),
+    selects({ kind: 'automation-results', floor })
   )) {
     const submission = order.inputForItem(item.itemId)
     const current =
@@ -110,16 +117,20 @@ export function readJournalSqlRequestStatus(
       },
       commands
     )
-    if (candidate !== undefined) {
+    if (candidate?.kind === 'automation-result') {
+      result ??= candidate
+    } else if (candidate !== undefined) {
       latestRequest = candidate
       break
     }
   }
+  latestRequest = latestBesideResult(result, latestRequest)
   let assistant = ''
   let assistantRow: JournalStatusItem | undefined
   for (const row of newestCandidates(
     selects({ kind: 'assistant-prose', floor }),
-    selects({ kind: 'users', floor })
+    selects({ kind: 'users', floor }),
+    selects({ kind: 'automation-results', floor })
   )) {
     const { item } = row
     if (
@@ -127,6 +138,15 @@ export function readJournalSqlRequestStatus(
       codexBrowserCompletionTitle(item) !== null
     ) {
       continue
+    }
+    if (item.body.kind === 'status') {
+      const note = actionableAutomationResultNoteOf(item.body)
+      if (!note) {
+        continue
+      }
+      assistant = formatAutomationResultPreviewLine(note)
+      assistantRow = row
+      break
     }
     assistant = latestStructuredAgentSessionAssistantMessage([item], bodyOf)
     assistantRow = row
@@ -201,6 +221,9 @@ export function readJournalSqlTurnFailure(
   floor: number,
   latestRequest: StructuredAgentSessionLatestRequest | null
 ): AgentSessionFailureFact | undefined {
+  if (latestRequest?.kind === 'automation-result') {
+    return undefined
+  }
   if (latestRequest?.kind === 'refused-send') {
     const submission = state
       .statusInputs()

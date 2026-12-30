@@ -1,15 +1,10 @@
 // Inverted-index windowed LCS fuzzy token alignment with density & numeric integrity gates.
 import type { PelagoAlignmentStatus } from '../../shared/ztc-bots/pelago-verified-artifact-contract'
-import {
-  hasNegationIntegrity,
-  hasNumericIntegrity,
-  type GroundingToken
-} from './pelago-grounding-tokenizer'
+import { passesFactGate, type FactGate } from './pelago-grounding-fact-gate'
+import type { GroundingToken } from './pelago-grounding-tokenizer'
 import type { AlignmentResult, SourceAlignmentIndex } from './pelago-word-aligner'
-import {
-  hasCleanLeadingNegationBoundary,
-  hasCleanNumericUnitBoundary
-} from './pelago-word-aligner-boundary'
+import { hasCleanNumericUnitBoundary } from './pelago-word-aligner-boundary'
+import { computeWindowLcsBounds, computeWindowLcsLength } from './pelago-word-aligner-lcs'
 
 export const FUZZY_ALIGNMENT_MIN_THRESHOLD = 0.75
 export const FUZZY_ALIGNMENT_MIN_DENSITY = 1 / 3
@@ -17,89 +12,8 @@ const MAX_LCS_WINDOW_TOKENS = 240
 const MAX_CANDIDATE_STARTS = 48
 const MAX_POSTING_LIST_LEN = 400
 const MAX_CLAIM_DP_CELLS = 600_000
-
-/** Fast 2-row rolling LCS length check (O(n) memory) used to skip non-qualifying windows before backtracking. */
-function computeWindowLcsLength(
-  srcTokens: readonly GroundingToken[],
-  winStart: number,
-  winLen: number,
-  extTokens: readonly GroundingToken[]
-): number {
-  const m = extTokens.length
-  const n = winLen
-  let prev = new Uint16Array(n + 1)
-  let curr = new Uint16Array(n + 1)
-  for (let i = 1; i <= m; i += 1) {
-    const extNorm = extTokens[i - 1]!.norm
-    curr[0] = 0
-    for (let j = 1; j <= n; j += 1) {
-      if (extNorm === srcTokens[winStart + j - 1]!.norm) {
-        curr[j] = prev[j - 1]! + 1
-      } else {
-        const up = prev[j]!
-        const left = curr[j - 1]!
-        curr[j] = up >= left ? up : left
-      }
-    }
-    const tmp = prev
-    prev = curr
-    curr = tmp
-  }
-  return prev[n]!
-}
-
-function computeWindowLcsBounds(
-  srcTokens: readonly GroundingToken[],
-  winStart: number,
-  winLen: number,
-  extTokens: readonly GroundingToken[]
-): { lcsLen: number; firstMatched: number; lastMatched: number } {
-  const m = extTokens.length
-  const n = winLen
-  const cols = n + 1
-  const dp = new Uint16Array((m + 1) * cols)
-
-  for (let i = 1; i <= m; i += 1) {
-    const extNorm = extTokens[i - 1]!.norm
-    const row = i * cols
-    const prevRow = (i - 1) * cols
-    for (let j = 1; j <= n; j += 1) {
-      if (extNorm === srcTokens[winStart + j - 1]!.norm) {
-        dp[row + j] = dp[prevRow + j - 1]! + 1
-      } else {
-        const up = dp[prevRow + j]!
-        const left = dp[row + j - 1]!
-        dp[row + j] = up >= left ? up : left
-      }
-    }
-  }
-
-  const lcsLen = dp[m * cols + n]!
-  if (lcsLen === 0) {
-    return { lcsLen: 0, firstMatched: -1, lastMatched: -1 }
-  }
-
-  let i = m
-  let j = n
-  let firstMatched = -1
-  let lastMatched = -1
-  while (i > 0 && j > 0) {
-    if (extTokens[i - 1]!.norm === srcTokens[winStart + j - 1]!.norm) {
-      const srcIdx = winStart + j - 1
-      if (lastMatched === -1) {
-        lastMatched = srcIdx
-      }
-      firstMatched = srcIdx
-      i -= 1
-      j -= 1
-    } else if (dp[(i - 1) * cols + j]! >= dp[i * cols + (j - 1)]!) {
-      i -= 1
-    } else {
-      j -= 1
-    }
-  }
-  return { lcsLen, firstMatched, lastMatched }
-}
+// The second look only explains a refusal, so it gets a smaller share of the work.
+const MAX_EXPLANATION_DP_CELLS = 200_000
 
 function collectCandidateWindowStarts(
   index: SourceAlignmentIndex,
@@ -167,12 +81,17 @@ function collectCandidateWindowStarts(
   return [...starts].toSorted((a, b) => a - b)
 }
 
-/** Tier 3 fuzzy alignment: bounded windowed LCS guarded by threshold >= 0.75, density >= 1/3, and numeric integrity. */
+/**
+ * Tier 3 fuzzy alignment: bounded windowed LCS guarded by threshold >= 0.75, density >= 1/3, and the fact gate.
+ * `anyNumber` only looks for the passage whose number the claim changed; the gate still rejects that passage.
+ */
 export function findFuzzyLcsMatch(
   index: SourceAlignmentIndex,
   extTokens: readonly GroundingToken[],
-  extractionText: string,
-  tokenCursor: number
+  gate: FactGate,
+  tokenCursor: number,
+  anyNumber = false,
+  claimIndexMap?: readonly number[]
 ): AlignmentResult | null {
   const m = extTokens.length
   if (m < 2 || m > MAX_LCS_WINDOW_TOKENS) {
@@ -201,6 +120,7 @@ export function findFuzzyLcsMatch(
   } | null = null
 
   const minLcsNeeded = Math.ceil(m * FUZZY_ALIGNMENT_MIN_THRESHOLD)
+  const maxCells = anyNumber ? MAX_EXPLANATION_DP_CELLS : MAX_CLAIM_DP_CELLS
   let dpCellsSpent = 0
 
   for (const winStart of candidateStarts) {
@@ -212,52 +132,44 @@ export function findFuzzyLcsMatch(
       continue
     }
     const cellCost = m * winLen
-    if (dpCellsSpent + cellCost > MAX_CLAIM_DP_CELLS) {
+    if (dpCellsSpent + cellCost > maxCells) {
       break
     }
     dpCellsSpent += cellCost
-    const quickLcs = computeWindowLcsLength(index.tokens, winStart, winLen, extTokens)
-    if (quickLcs < minLcsNeeded) {
+    const window = { tokens: index.tokens, start: winStart, length: winLen, anyNumber }
+    if (computeWindowLcsLength(window, extTokens) < minLcsNeeded) {
       continue
     }
-    const { lcsLen, firstMatched, lastMatched } = computeWindowLcsBounds(
-      index.tokens,
-      winStart,
-      winLen,
+    for (const { lcsLen, firstMatched, lastMatched, pairs } of computeWindowLcsBounds(
+      window,
       extTokens
-    )
-    if (firstMatched === -1 || lastMatched === -1) {
-      continue
-    }
-    const ratio = lcsLen / m
-    if (ratio < FUZZY_ALIGNMENT_MIN_THRESHOLD) {
-      continue
-    }
-    const spanTokenLen = lastMatched - firstMatched + 1
-    const density = lcsLen / spanTokenLen
-    if (density < FUZZY_ALIGNMENT_MIN_DENSITY) {
-      continue
-    }
-    const charStart = index.tokens[firstMatched]!.start
-    const charEnd = index.tokens[lastMatched]!.end
-    const matchedText = index.sourceText.slice(charStart, charEnd)
-    if (
-      !hasCleanNumericUnitBoundary(index.sourceText, charStart, charEnd) ||
-      !hasNumericIntegrity(extractionText, matchedText) ||
-      !hasNegationIntegrity(extractionText, matchedText) ||
-      !hasCleanLeadingNegationBoundary(index.sourceText, charStart, charEnd, extractionText)
-    ) {
-      continue
-    }
-    const afterCursor = firstMatched >= tokenCursor
-    const better =
-      !best ||
-      ratio > best.score + 0.001 ||
-      (Math.abs(ratio - best.score) <= 0.001 &&
-        (density > best.density + 0.01 ||
-          (Math.abs(density - best.density) <= 0.01 && afterCursor && !best.afterCursor)))
-    if (better) {
-      best = { score: ratio, density, firstIdx: firstMatched, lastIdx: lastMatched, afterCursor }
+    )) {
+      const ratio = lcsLen / m
+      const density = lcsLen / (lastMatched - firstMatched + 1)
+      if (ratio < FUZZY_ALIGNMENT_MIN_THRESHOLD || density < FUZZY_ALIGNMENT_MIN_DENSITY) {
+        continue
+      }
+      const charStart = index.tokens[firstMatched]!.start
+      const charEnd = index.tokens[lastMatched]!.end
+      const matchedPairs = claimIndexMap
+        ? pairs.map(([cIdx, sIdx]) => [claimIndexMap[cIdx]!, sIdx] as const)
+        : pairs
+      if (
+        !passesFactGate(gate, index, charStart, charEnd, { ratio, isQuote: false, matchedPairs }) ||
+        !hasCleanNumericUnitBoundary(index.sourceText, charStart, charEnd)
+      ) {
+        continue
+      }
+      const afterCursor = firstMatched >= tokenCursor
+      const better =
+        !best ||
+        ratio > best.score + 0.001 ||
+        (Math.abs(ratio - best.score) <= 0.001 &&
+          (density > best.density + 0.01 ||
+            (Math.abs(density - best.density) <= 0.01 && afterCursor && !best.afterCursor)))
+      if (better) {
+        best = { score: ratio, density, firstIdx: firstMatched, lastIdx: lastMatched, afterCursor }
+      }
     }
   }
 
@@ -268,13 +180,15 @@ export function findFuzzyLcsMatch(
   const charEnd = index.tokens[best.lastIdx]!.end
   const matchedText = index.sourceText.slice(charStart, charEnd)
   const status: PelagoAlignmentStatus =
-    best.score === 1 && best.lastIdx - best.firstIdx + 1 > m ? 'greater' : 'fuzzy'
+    !claimIndexMap && best.score === 1 && best.lastIdx - best.firstIdx + 1 > m ? 'greater' : 'fuzzy'
   return {
     charStart,
     charEnd,
     matchedText,
     alignmentStatus: status,
-    confidence: Number((status === 'greater' ? 0.92 : best.score * 0.9).toFixed(3)),
+    confidence: Number(
+      (status === 'greater' ? 0.92 : best.score * (claimIndexMap ? 0.85 : 0.9)).toFixed(3)
+    ),
     nextTokenCursor: best.lastIdx + 1
   }
 }

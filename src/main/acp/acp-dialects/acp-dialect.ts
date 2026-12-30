@@ -224,6 +224,9 @@ export type AcpDialect = {
   /** A second `session/prompt` sent while one runs steers it in place without `session/cancel`;
    *  requires the agent to reply to the active prompt before emitting the steered prompt's updates. */
   promptSteers?: true
+  /** After a refused permission ends a prompt silently with `end_turn`, send an internal
+   *  continuation prompt in the same Pelago turn so the agent can proceed or report status. */
+  continueAfterRefusal?: true
   /** Calls still running at a prompt's end were backgrounded, and the agent later resumes work
    *  unprompted to report them; that work arrives with no open turn. */
   reactiveWakeups?: true
@@ -237,6 +240,8 @@ export type AcpDialect = {
   wakesOnBackgroundExit?: true
   /** Older releases than `version` run, but the chat warns with `notice`. */
   outdatedBelow?: { version: string; notice: AgentSessionHostStatusPresentation }
+  /** What a permission card says about a call, when the agent's own title says too little. */
+  approvalWords?: (input: unknown) => { title: string; detail: string } | undefined
   /** Normalize before reading tools: rawOutput.stdout and rawOutput.exitCode. */
   normalizeToolUpdate?(update: ToolCallUpdate): ToolCallUpdate
   toolName?(update: ToolCallUpdate): string | undefined

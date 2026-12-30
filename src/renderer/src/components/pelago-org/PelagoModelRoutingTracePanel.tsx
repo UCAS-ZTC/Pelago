@@ -39,7 +39,7 @@ export function PelagoModelRoutingTracePanel({
           className="min-w-0 rounded-lg border border-border/80 bg-muted/20 px-2.5 py-2"
         >
           <p className="text-3xs text-muted-foreground">
-            {t('pelago.finops.basis.measuredTitle', 'Measured API')}
+            {t('pelago.finops.basis.measuredTitle', 'Actual spend')}
           </p>
           <p className="mt-0.5 text-xs font-semibold text-foreground tabular-nums">
             {formatFinopsUsd(data.measuredCostUsd)}
@@ -54,7 +54,7 @@ export function PelagoModelRoutingTracePanel({
           className="min-w-0 rounded-lg border border-border/80 bg-muted/20 px-2.5 py-2"
         >
           <p className="text-3xs text-muted-foreground">
-            {t('pelago.finops.basis.estimatedTitle', 'Estimated API')}
+            {t('pelago.finops.basis.estimatedTitle', 'Estimated spend')}
           </p>
           <p className="mt-0.5 text-xs font-semibold text-foreground tabular-nums">
             ~{formatFinopsUsd(data.estimatedCostUsd)}
@@ -69,7 +69,7 @@ export function PelagoModelRoutingTracePanel({
           className="min-w-0 rounded-lg border border-border/80 bg-muted/20 px-2.5 py-2"
         >
           <p className="text-3xs text-muted-foreground">
-            {t('pelago.finops.basis.unmeteredTitle', 'Native Account')}
+            {t('pelago.finops.basis.unmeteredTitle', 'Subscription account')}
           </p>
           <p className="mt-0.5 text-xs font-semibold text-foreground tabular-nums">
             {t('pelago.finops.basis.unmeteredCallsValue', '{{count}} calls', {
@@ -101,7 +101,7 @@ export function PelagoModelRoutingTracePanel({
           <span>
             {t(
               'pelago.finops.basis.unmeteredDisclaimer',
-              'External CLIs signed in with a native subscription account run outside Model Routing Center and cannot be billed precisely in USD — tracked separately as unmetered calls.'
+              'Tools signed in with your own subscription (such as Claude or Codex) are not billed per call, so only call counts are shown here.'
             )}
           </span>
         </div>
@@ -184,11 +184,11 @@ export function PelagoModelRoutingTracePanel({
                     : (botNameById?.get(entry.botId) ?? entry.botId)
               const costLabel =
                 entry.costBasis === 'measured'
-                  ? `${formatFinopsUsd(entry.costUsd)} ${t('pelago.finops.basis.measuredShort', 'Measured')}`
+                  ? `${formatFinopsUsd(entry.costUsd)} ${t('pelago.finops.basis.measuredShort', 'actual')}`
                   : entry.costBasis === 'estimated'
-                    ? `~${formatFinopsUsd(entry.costUsd)} ${t('pelago.finops.basis.estimatedShort', 'Est.')}`
+                    ? `~${formatFinopsUsd(entry.costUsd)} ${t('pelago.finops.basis.estimatedShort', 'est.')}`
                     : entry.costBasis === 'unmetered'
-                      ? t('pelago.finops.basis.unmeteredBadge', 'Subscription · unbilled')
+                      ? t('pelago.finops.basis.unmeteredBadge', 'Subscription · no extra fee')
                       : t('pelago.finops.basis.localFree', 'Local / Free')
               return (
                 <div

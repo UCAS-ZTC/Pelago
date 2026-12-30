@@ -165,7 +165,7 @@ describe('Pelago v0.1.20 Source Grounding & OOXML Stress Fixes', () => {
     expect(extracted.text).toContain('18.5%')
     expect(extracted.text).toContain('¥1,250.50')
     expect(extracted.text).toContain('Group Header\tGroup Header')
-    expect(extracted.text).toContain('[formula: =SUM(B2:B3)]')
+    expect(extracted.text).toContain('1250.685 (=SUM(B2:B3))')
     expect(alignClaimToSource(extracted.text, '18.5%').alignmentStatus).toBe('exact')
   })
 

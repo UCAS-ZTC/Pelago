@@ -8,6 +8,7 @@ import {
   assertControlledBrowserUrlSyntactic,
   normalizeBrowserElementRef
 } from './pelago-direct-browser-guard'
+import { withSavedPicture } from './pelago-direct-browser-picture'
 import {
   executeControlledBrowserAction,
   type ControlledBrowserActionRequest,
@@ -241,7 +242,8 @@ export async function execDirectControlledBrowserTool(
         ctx.modelFabricService?.store,
         ctx.supportsVision
       )
-      if (!supportsVision) {
+      // A model without eyes can still save the picture for the owner.
+      if (!supportsVision && !readStr(args, 'save_as')) {
         return {
           text: injectBrowserProfileHeader(
             formatDowngradedImagePlaceholder('image/png', ctx.supportsVision, 'browser_screenshot'),
@@ -262,5 +264,9 @@ export async function execDirectControlledBrowserTool(
     ctx.supportsVision
   )
   const response = await executeControlledBrowserAction(request)
-  return formatOutcome(name, response, supportsVision, refUsed, profileId)
+  const outcome = formatOutcome(name, response, supportsVision, refUsed, profileId)
+  const saveAs = name === 'browser_screenshot' ? readStr(args, 'save_as') : ''
+  return saveAs
+    ? withSavedPicture(outcome, saveAs, response.ok ? response.image : undefined, ctx)
+    : outcome
 }

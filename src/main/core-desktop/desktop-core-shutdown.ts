@@ -28,6 +28,7 @@ import { shutdownWatchersOnce } from '../startup/quit/filesystem-watcher-quit-sh
 const GROK_HOOK_CLEANUP_DEADLINE_MS = 2_000
 // Allow pack-refs time to terminate and unlink its lock.
 const REF_MAINTENANCE_QUIT_DEADLINE_MS = 2_000
+const MODEL_ROUTES_CLOSE_DEADLINE_MS = 3_000
 
 /** Native steps that sit between core steps today; each runs synchronously at its point. */
 export type DesktopCoreShutdownNative = {
@@ -155,7 +156,12 @@ export function beginDesktopCoreShutdown(
   // Chat teardown reads background work afterward; clearing status loses subagent/command-only resume offers.
   agentHookServer.stop({ keepStatus: true })
   botToolRelay.close()
-  closeHostModelFabricService()
+  // Not before the chats have stopped: an employee in the middle of an answer would lose its model, and the turn would
+  // count as failed. Only a turn that was cut goes on at the next start.
+  const modelRoutesClose = settleWithinMs(
+    structuredAgentSessionShutdown,
+    MODEL_ROUTES_CLOSE_DEADLINE_MS
+  ).then(() => closeHostModelFabricService())
   const grokHookCleanup = cleanUpGrokHooksOnWindows()
   // Dispose relay timers and wsl.exe children explicitly rather than rely on pipe teardown.
   disposeLoadedWslHookRelays()
@@ -265,6 +271,7 @@ export function beginDesktopCoreShutdown(
     { name: 'ref-maintenance', promise: refMaintenanceShutdown },
     { name: 'codex-backfill-recovery', promise: codexBackfillRecoveryShutdown },
     { name: 'structured-agent-session', promise: structuredAgentSessionShutdown },
+    { name: 'model-routes', promise: modelRoutesClose },
     { name: 'usage-cache', promise: usageCacheFlush },
     { name: 'notification-dismissals', promise: notificationDismissalClose },
     { name: 'bots-host', promise: botsHostShutdown },

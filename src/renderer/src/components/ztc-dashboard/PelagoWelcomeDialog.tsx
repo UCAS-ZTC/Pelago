@@ -1,39 +1,32 @@
 // Unified 4-step Pelago AI Company onboarding wizard (Theme -> Models -> Blueprint -> Launch) replacing dual startup modals.
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Sparkles } from 'lucide-react'
 import {
   setPelagoExperienceMode,
   usePelagoExperienceMode
 } from '@/app-shell/appearance/pelago-experience-mode-store'
 import { isWebClientLocation } from '@/app-shell/platform/web-client-location'
 import { useLatchedOpen } from '@/app-shell/root-surfaces/use-latched-open'
-import { Badge } from '@/components/ui/badge'
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle
-} from '@/components/ui/dialog'
+import { Dialog, DialogContent } from '@/components/ui/dialog'
 import { useSystemPrefersDark } from '@/hooks/theme/use-system-prefers-dark'
 import { useTranslate } from '@/i18n/use-translate'
 import { useDetectedAgents } from '@/lib/agent-session/launch/inventory/useDetectedAgents'
 import { useBots } from '@/lib/bot-catalog'
 import { useModelFabricProviders } from '@/components/bots/use-model-fabric-providers'
 import { ownBotHost, useLiveBotHosts } from '@/lib/bot-hosts'
-import { isModelFabricReady } from '@/pelago-shell/pelago-ide-agent-readiness'
+import {
+  isModelFabricProviderReady,
+  isModelFabricReady
+} from '@/pelago-shell/pelago-ide-agent-readiness'
 import { useAppStore } from '@/store/index'
 import { usePluginThemes } from '@/store/plugins/appearance/plugin-themes'
 import {
+  countUserAddedHostRepos,
   filterWelcomeInstalledAgents,
   resolveWelcomeDefaultBotAgent
 } from './pelago-welcome-default-agent'
 import { resetPelagoWelcomeActivationOptions } from './pelago-welcome-starter-options'
-import {
-  getRepoExecutionHostId,
-  toRuntimeExecutionHostId
-} from '../../../../shared/execution-host/execution-host'
+import { toRuntimeExecutionHostId } from '../../../../shared/execution-host/execution-host'
 import {
   DEFAULT_PELAGO_ORG_TERMINOLOGY_PRESET,
   getPresetOrgTerminology
@@ -56,15 +49,15 @@ import {
   type PelagoBuiltinTerminologyPreset
 } from './PelagoWelcomeBlueprintStep'
 import {
-  PelagoWelcomeStepPills,
   PelagoWelcomeWizardFooter,
-  resolvePelagoWelcomeSubtitle,
+  PelagoWelcomeWizardHeader,
   TERMINOLOGY_LABEL_KEY,
   usePelagoAutoWelcomeState,
   type PelagoWizardStep
 } from './PelagoWelcomeChrome'
 import { PelagoWelcomeEnvironmentStep } from './PelagoWelcomeEnvironmentStep'
 import { PelagoWelcomeLaunchStep } from './PelagoWelcomeLaunchStep'
+import { PelagoWelcomeModelConnect } from './PelagoWelcomeModelConnect'
 import { PelagoWelcomeThemeStep, resolveActiveThemeSummaryLabel } from './PelagoWelcomeThemeStep'
 import { usePelagoWelcomeActions } from './use-pelago-welcome-actions'
 import type { ZtcCardsRuntimeTarget } from './ztc-cards-client'
@@ -154,7 +147,7 @@ export function PelagoWelcomeDialog({
     [detected.detectedIds, settings]
   )
   const repoCount = useMemo(
-    () => repos.filter((repo) => getRepoExecutionHostId(repo) === resolvedHostId).length,
+    () => countUserAddedHostRepos(repos, resolvedHostId),
     [repos, resolvedHostId]
   )
   const allBots = useBots(open)
@@ -196,7 +189,12 @@ export function PelagoWelcomeDialog({
     () => new Set(fabricProviders.map((p) => p.id)),
     [fabricProviders]
   )
+  const [addFabricOpen, setAddFabricOpen] = useState(false)
   const hasReadyFabric = isModelFabricReady(fabricProviders, fabricRouteGroups)
+  const hasReadyModel = hasReadyFabric || installedAgents.length > 0
+  const readyServiceLabel =
+    fabricProviders.find(isModelFabricProviderReady)?.label ??
+    (hasReadyFabric ? (fabricProviders.find((p) => p.enabled)?.label ?? null) : null)
   const defaultBotAgent = useMemo(
     () => resolveWelcomeDefaultBotAgent(installedAgents, settings),
     [installedAgents, settings]
@@ -234,8 +232,6 @@ export function PelagoWelcomeDialog({
     actions.setStepError(null)
     onStepChange(next)
   }
-
-  const subtitle = resolvePelagoWelcomeSubtitle(step, t)
 
   const themeLabel = resolveActiveThemeSummaryLabel(settings, t, pluginThemes, systemPrefersDark)
   const blueprintLabel = selectedBlueprint
@@ -284,17 +280,13 @@ export function PelagoWelcomeDialog({
         data-pelago-welcome-wizard=""
         className="flex max-h-[calc(100dvh-3rem)] flex-col overflow-hidden sm:max-w-3xl"
       >
-        <DialogHeader className="shrink-0 text-left">
-          <div className="flex flex-wrap items-center justify-between gap-2 pr-8">
-            <Badge variant="secondary">
-              <Sparkles className="size-3" />
-              <span>{t('ztc.onboarding.badge4', 'Quick Start · 4 Steps')}</span>
-            </Badge>
-            <PelagoWelcomeStepPills step={step} busy={actions.busy} onSelectStep={goToStep} />
-          </div>
-          <DialogTitle>{t('ztc.commandCenter.onboarding.title', 'Welcome to Pelago')}</DialogTitle>
-          <DialogDescription>{subtitle}</DialogDescription>
-        </DialogHeader>
+        <PelagoWelcomeWizardHeader
+          step={step}
+          busy={actions.busy}
+          modelReady={hasReadyModel}
+          onSelectStep={goToStep}
+          onConnectModel={() => setAddFabricOpen(true)}
+        />
 
         <div className="scrollbar-sleek min-h-0 flex-1 overflow-y-auto pr-1">
           {step === 1 ? (
@@ -319,6 +311,7 @@ export function PelagoWelcomeDialog({
             hasReadyFabric={hasReadyFabric}
             fabricProviderIds={fabricProviderIds}
             fabricTarget={resolvedTarget}
+            onConnectModel={() => setAddFabricOpen(true)}
             onFabricProviderAdded={() => {
               reloadFabricProviders()
               void detected.refresh()
@@ -348,7 +341,7 @@ export function PelagoWelcomeDialog({
             chiefBot={chiefBot}
             repoCount={repoCount}
             defaultBotAgent={defaultBotAgent}
-            modelServiceLabel={fabricProviders.find((p) => p.enabled)?.label ?? null}
+            modelServiceLabel={readyServiceLabel}
             chiefName={chiefName}
             onChiefNameChange={(v) => {
               setChiefNameOverride(v)
@@ -384,6 +377,16 @@ export function PelagoWelcomeDialog({
             onFinish={() => void actions.handleLaunch()}
           />
         </div>
+        <PelagoWelcomeModelConnect
+          open={open && addFabricOpen}
+          onOpenChange={setAddFabricOpen}
+          existingIds={fabricProviderIds}
+          target={resolvedTarget}
+          onChanged={() => {
+            reloadFabricProviders()
+            void detected.refresh()
+          }}
+        />
       </DialogContent>
     </Dialog>
   )

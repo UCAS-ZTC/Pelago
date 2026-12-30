@@ -13,11 +13,14 @@ import {
 import { memoryNotesOf } from '../../shared/ztc-bots/pelago-memory-notes'
 import {
   pelagoApprovalRequestKind,
+  pelagoExternalReadGrant,
+  pelagoExternalWriteGrant,
   pelagoSensitiveReadPath
 } from '../../shared/ztc-bots/pelago-approval-request-kind'
 import { scrubDirectToolText } from '../pelago-direct/pelago-direct-output-sanitizer'
 import type { ImApprovalCardAction, ImRenderedCardPayload } from './im-bridge-card-renderers'
 import { sanitizeImInlineText } from './im-bridge-command-format'
+import { formatImExternalGrantSummary } from './im-bridge-external-grant-copy'
 import { imCopy, type ImBridgeLocale } from './im-bridge-i18n'
 import { imSensitiveReadCopy } from './im-bridge-sensitive-read-copy'
 
@@ -66,12 +69,23 @@ export function buildGovernanceProposalCard(input: {
   const { proposal, secrets, resolvedBanner, desktopOnly, awaitingRetryNote } = input
   const copy = imCopy(input.locale)
   const actor = sanitizeImInlineText(scrubDirectToolText(proposal.actorBotName, secrets), 64)
-  const sensitiveRead =
-    pelagoApprovalRequestKind(proposal) === 'sensitive_read'
-      ? imSensitiveReadCopy(input.locale)
-      : null
+  const requestKind = pelagoApprovalRequestKind(proposal)
+  const sensitiveRead = requestKind === 'sensitive_read' ? imSensitiveReadCopy(input.locale) : null
+  const externalGrant =
+    requestKind === 'external_read'
+      ? pelagoExternalReadGrant(proposal)
+      : requestKind === 'external_write'
+        ? pelagoExternalWriteGrant(proposal)
+        : null
+  const externalSummary = externalGrant
+    ? formatImExternalGrantSummary(
+        requestKind === 'external_write' ? 'write' : 'read',
+        externalGrant,
+        input.locale
+      )
+    : null
   // The stored reason of a protected read is fixed English; its warning line says the same.
-  const reason = proposal.reason && !sensitiveRead
+  const reason = proposal.reason && !sensitiveRead && !externalGrant
     ? sanitizeImInlineText(scrubDirectToolText(proposal.reason, secrets), 280)
     : ''
   let parsedPayload: Record<string, unknown> | null = null
@@ -88,6 +102,7 @@ export function buildGovernanceProposalCard(input: {
   const summary = sanitizeImInlineText(
     scrubDirectToolText(
       sensitiveRead?.summary(pelagoSensitiveReadPath(proposal)) ??
+        externalSummary ??
         // Why, in the employee's own words; the command itself stands below.
         (str('purpose') || proposal.summary),
       secrets
@@ -95,7 +110,8 @@ export function buildGovernanceProposalCard(input: {
     300
   )
   const isIrreversible =
-    parsedPayload?.irreversible === true || isPelagoIrreversibleGovernanceAction(proposal.action)
+    !externalGrant &&
+    (parsedPayload?.irreversible === true || isPelagoIrreversibleGovernanceAction(proposal.action))
   const isHumanApproval =
     input.isHumanApproval ??
     (proposal.action === 'pipeline.gate_approval' && str('pausedReason') !== 'gate_escalated')

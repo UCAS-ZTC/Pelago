@@ -14,6 +14,7 @@ import {
   isReferencedByScheduledPipeline,
   isReferencedByTrustedToolEventRule
 } from '../../../bots/pelago-pipelines/pelago-pipeline-security-scope'
+import { handInWorkflowDefinition } from '../../../bots/pelago-pipelines/pelago-workflow-draft-save'
 import { defineMethod, InvalidArgumentError, type RpcContext } from '../core'
 import { assertHostDesktopOwner } from './bots-caller-gates'
 
@@ -94,24 +95,15 @@ export const PELAGO_PIPELINE_SCHEDULE_METHODS = [
         pipelineBotTargets: scope.botTargets
       })
 
-      if (gate.verdict === 'propose') {
-        const proposal = await context.runtime.pelagoOrg.createProposal({
-          actorBotId: gate.actorBot.id,
-          actorBotName: gate.actorBot.name,
-          authorizedByBotId: gate.authorizedByBotId,
-          delegationId: gate.delegationId,
-          action: 'pipeline.upsert',
-          targetId: existing.pipelineId,
-          summary: `${params.schedule?.enabled ? `Schedule (${params.schedule.cron})` : 'Update/clear schedule for'} SOP pipeline "${existing.name}"`,
-          reason: params.reason ?? null,
-          payloadJson: JSON.stringify({
-            schedulePatch: true,
-            pipelineId: existing.pipelineId,
-            expectedVersion: existing.version,
-            schedule: params.schedule
-          })
+      // An employee changes when it runs like anything else of it: as a plan the owner confirms.
+      if (gate.actorBot) {
+        const draft = await handInWorkflowDefinition(context.runtime, {
+          definition: { ...existing, version: existing.version + 1, schedule: params.schedule },
+          existing,
+          bot: gate.actorBot,
+          sessionId: resolveCallerBotFromRpc(context, params).verifiedSessionId ?? null
         })
-        return { pipeline: existing, nextRunAt: null, proposed: true, proposal }
+        return { pipeline: existing, nextRunAt: null, proposed: true, draft }
       }
 
       const updated = await context.runtime.pelagoPipelines
@@ -121,10 +113,10 @@ export const PELAGO_PIPELINE_SCHEDULE_METHODS = [
       const nextRunAt = context.runtime.pelagoPipelines.scheduler.getNextRunAt(params.pipelineId)
       await context.runtime.pelagoOrg.recordAudit({
         actorKind: gate.actorKind,
-        actorBotId: gate.actorBot?.id ?? null,
-        actorBotName: gate.actorBot?.name ?? null,
-        authorizedByBotId: gate.authorizedByBotId,
-        delegationId: gate.delegationId,
+        actorBotId: null,
+        actorBotName: null,
+        authorizedByBotId: null,
+        delegationId: null,
         action: 'pipeline.upsert',
         targetId: existing.pipelineId,
         summary: `${params.schedule?.enabled ? `Scheduled (${params.schedule.cron})` : 'Disabled schedule for'} SOP pipeline "${existing.name}"`,

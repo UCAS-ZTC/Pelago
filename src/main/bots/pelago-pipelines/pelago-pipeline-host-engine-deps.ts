@@ -11,8 +11,11 @@ import {
 } from './pelago-pipeline-host-gate-sinks'
 import { extractStructuredTurnResult } from './pelago-pipeline-host-wiring'
 import { runPelagoRemoteAgentStep } from './pelago-pipeline-remote-driver'
+import { callsOfStep, closeStepSession, openStepRecord, openStepSession } from './pelago-pipeline-tool-record'
+import { reportWorkflowRun } from './pelago-workflow-run-reporter'
 import { executePipelineAgentStep } from './pelago-pipeline-step-driver'
 import { resolvePipelineRunWorkspaceContext } from './pelago-pipeline-workspace-binding'
+import { aggregateEvalCases } from './pelago-pipeline-eval-metrics'
 import type { PelagoPipelinesRemote } from './pelago-pipelines-ops'
 
 export function buildPelagoPipelineEngineDeps(args: {
@@ -28,6 +31,7 @@ export function buildPelagoPipelineEngineDeps(args: {
       resolvePipelineRunWorkspaceContext(args.runtime(), run, def, options),
     executeAgentStep: async (ctx, node, stepExecId, evalRoot) => {
       const runtime = args.runtime()
+      openStepRecord(stepExecId)
       return executePipelineAgentStep({
         runtime, run: ctx.run, node, stepExecId, evalRoot,
         departments: runtime.pelagoOrg.listDepartmentsCached(),
@@ -35,10 +39,17 @@ export function buildPelagoPipelineEngineDeps(args: {
         onPromptRendered: async (renderedPrompt) => {
           await args.store().updateStepExecutionStatus(stepExecId, ['submitted', 'working'], { renderedPrompt }).catch(() => undefined)
         },
-        preRegisterSession: (sessionId, botId, isIso) => args.engine().registerStepSession(ctx.run.runId, sessionId, botId, isIso),
-        unregisterSession: (sessionId) => args.engine().unregisterStepSession(sessionId),
+        preRegisterSession: (sessionId, botId, isIso) => {
+          args.engine().registerStepSession(ctx.run.runId, sessionId, botId, isIso)
+          openStepSession(sessionId, { stepExecId, runId: ctx.run.runId, nodeId: node.id, botId })
+        },
+        unregisterSession: (sessionId) => {
+          args.engine().unregisterStepSession(sessionId)
+          closeStepSession(sessionId)
+        },
         onSessionBound: async (sessionId, botId, isIso) => {
           args.engine().registerStepSession(ctx.run.runId, sessionId, botId, isIso)
+          openStepSession(sessionId, { stepExecId, runId: ctx.run.runId, nodeId: node.id, botId })
           await args.store().updateStepExecutionStatus(stepExecId, ['submitted', 'working'], { sessionId, botId })
         },
         waitForSessionTurn: (botId, sessionId, timeoutMs, signal) =>
@@ -63,6 +74,8 @@ export function buildPelagoPipelineEngineDeps(args: {
       applyHostPipelineSinks(args.runtime(), ctx, node, evalRoot, stepArtifactIds, stepVerification),
     emitEvent: (ev) => args.runtime().ztcEvents.engine.emit(ev),
     onRunSettled: (run) => args.runtime().ztcEvents.onPipelineRunSettled(run),
+    onRunEnded: (run) => reportWorkflowRun(args.runtime(), run),
+    callsOfStep,
     canBotInvokePrivilegedPipeline: async (botId, scope) => {
       const bot = args.runtime().bots.list().find((b) => b.id === botId)
       if (!bot || bot.paused) {
@@ -177,4 +190,42 @@ export function forwardBotTurnEventToPipelineEngine(
     structuredResult: extractStructuredTurnResult(envelope.result),
     error: errMsg
   })
+}
+
+/** Marks orphaned model-swap evaluation reports from a prior host run as failed. */
+export async function recoverStalePipelineEvalReports(args: {
+  store: PelagoPipelinesRemote
+  hasActiveEval: (evalId: string) => boolean
+  notify: () => void
+  now: number
+  reason: string
+}): Promise<number> {
+  const recent = await args.store.listEvalReports(undefined, 50)
+  let recovered = 0
+  for (const report of recent) {
+    if (
+      (report.status !== 'submitted' && report.status !== 'working') ||
+      args.hasActiveEval(report.evalId)
+    ) {
+      continue
+    }
+    const updatedCases = report.cases.map((c) =>
+      c.candidateStatus === 'submitted' || c.candidateStatus === 'working'
+        ? { ...c, candidateStatus: 'failed' as const, errorMessage: c.errorMessage ?? args.reason }
+        : c
+    )
+    await args.store.saveEvalReport({
+      ...report,
+      status: 'failed',
+      cases: updatedCases,
+      aggregate: aggregateEvalCases(updatedCases),
+      updatedAt: args.now,
+      settledAt: args.now
+    })
+    recovered += 1
+  }
+  if (recovered > 0) {
+    args.notify()
+  }
+  return recovered
 }

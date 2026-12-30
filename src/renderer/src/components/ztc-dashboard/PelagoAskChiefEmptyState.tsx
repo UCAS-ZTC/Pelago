@@ -5,6 +5,7 @@ import { useTranslate } from '@/i18n/use-translate'
 import { useAppStore } from '@/store/index'
 import { isGitRepoKind } from '../../../../shared/repository/repo-kind'
 import type { ZtcDashboardSection } from '@/store/slices/ui/ui-slice-contract-core'
+import { askChiefStarters } from './pelago-ask-chief-starters'
 import type { AskChiefDraftMode } from './pelago-dashboard-session-storage'
 
 export function PelagoAskChiefPausedBanner({
@@ -50,66 +51,7 @@ export function PelagoAskChiefQuickChips({
   const t = useTranslate()
   // The home folder is always listed as a project; only a Git one holds code.
   const hasProject = useAppStore((state) => state.repos.some(isGitRepoKind))
-  const quickPrompts: readonly { id: string; mode: AskChiefDraftMode; label: string; prompt: string }[] = [
-    {
-      id: 'write-document',
-      mode: 'dispatch',
-      label: t('pelago.home.askChief.chipWriteDocShort', 'Write a document'),
-      prompt: t(
-        'pelago.home.askChief.chipWriteDoc',
-        'Please write a document for me about: '
-      )
-    },
-    {
-      id: 'collect-information',
-      mode: 'dispatch',
-      label: t('pelago.home.askChief.chipCollectInfoShort', 'Collect information'),
-      prompt: t(
-        'pelago.home.askChief.chipCollectInfo',
-        'Please collect information, sum it up in short points and name the sources. I want to know: '
-      )
-    },
-    {
-      id: 'plan-week',
-      mode: 'dispatch',
-      label: t('pelago.home.askChief.chipPlanWeekShort', 'Plan my week'),
-      prompt: t(
-        'pelago.home.askChief.chipPlanWeek',
-        'Please plan my week and list what to do first each day. I need to finish: '
-      )
-    },
-    ...(hasProject
-      ? [
-        {
-          id: 'code-task',
-          mode: 'dispatch' as const,
-          label: t('pelago.home.askChief.chipCodeTaskShort', 'Change code and test it'),
-          prompt: t(
-            'pelago.home.askChief.chipCodeTask',
-            'Assign engineering to implement the requested fix on an isolated branch, run tests, and report the diff for review.'
-          )
-        }
-        ]
-      : []),
-    {
-      id: 'summary',
-      mode: 'dispatch',
-      label: t('pelago.home.askChief.chipSummaryShort', 'What was done today'),
-      prompt: t(
-        'ztc.home.askChief.chipSummary',
-        'Sum up what each employee did today and list anything that is stuck.'
-      )
-    },
-    {
-      id: 'quick-chat',
-      mode: 'chat',
-      label: t('pelago.home.askChief.chipQuickChatShort', 'Who is doing what'),
-      prompt: t(
-        'pelago.home.askChief.chipQuickChat',
-        'Briefly tell me what each employee is currently responsible for and whether anyone is idle.'
-      )
-    }
-  ]
+  const quickPrompts = askChiefStarters(t).filter((entry) => hasProject || entry.id !== 'code-task')
 
   return (
     <div className="flex flex-wrap items-center gap-1.5">

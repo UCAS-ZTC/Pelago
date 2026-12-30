@@ -44,7 +44,8 @@ export const STRUCTURED_AGENT_SESSION_UPDATE_RECOVERY_METHODS = [
     name: 'agentSession.updateRecoverySnapshot',
     permission: 'workspace',
     params: AgentSessionUpdateRecoverySnapshotParams,
-    handler: async (): Promise<{ snapshot: UpdateQuitRecoverySnapshot | null }> => {
+    handler: async (_params, ctx): Promise<{ snapshot: UpdateQuitRecoverySnapshot | null }> => {
+      await ctx.runtime?.structuredAgentSessionLaunchContinuation?.waitForReservationIfStarted?.()
       const snapshot = await readUpdateQuitRecoverySnapshot()
       return { snapshot }
     }

@@ -2,9 +2,10 @@
 import { toast } from 'sonner'
 import { agentSessionWriteNoticeText } from '@/components/native-chat/messages/notices/agent-session-write-notice-text'
 import type { ZtcSharedRuntimeTarget } from '@/components/settings/bots/ztc-shared/ztc-shared-bot-client'
-import { openModelRoutingCenter } from '@/components/settings/navigation/open-model-routing-center'
+import { openPelagoModelConnectDialog } from '@/components/settings/navigation/open-model-connect-dialog'
 import { checkWelcomeModelFabricReady } from '@/components/ztc-dashboard/pelago-welcome-starter-options'
 import { translate } from '@/i18n/i18n'
+import { botHostTarget } from '@/lib/bot-hosts'
 import { RuntimeRpcCallError } from '@/runtime/rpc/calls/runtime-rpc-result'
 import {
   readAgentSessionFailureFact,
@@ -14,7 +15,7 @@ import { structuredAgentSessionRejectionParts } from '../../../../shared/agent-s
 import type { Bot } from '../../../../shared/bot-types'
 import { botAgentLabel, botErrorMessage } from './bot-presentation'
 
-type SendingBot = Pick<Bot, 'agent'>
+type SendingBot = Pick<Bot, 'agent'> & Partial<Pick<Bot, 'hostId'>>
 
 function rejectionOf(error: unknown): AgentSessionFailureFact | undefined {
   const data = error instanceof RuntimeRpcCallError ? error.response.error.data : undefined
@@ -30,13 +31,13 @@ export function connectModelFirstText(): string {
   )
 }
 
-function toastConnectModelFirst(): void {
+function toastConnectModelFirst(target?: ZtcSharedRuntimeTarget): void {
   toast.warning(connectModelFirstText(), {
     id: 'connect-model-first',
     duration: 15_000,
     action: {
       label: translate('pelago.connectModel.action', 'Connect a model'),
-      onClick: openModelRoutingCenter
+      onClick: () => openPelagoModelConnectDialog(target)
     }
   })
 }
@@ -55,7 +56,7 @@ export async function stopSendWithoutModel(
   if (bot.agent !== 'pelago-direct' || (await checkWelcomeModelFabricReady(target)) !== false) {
     return false
   }
-  toastConnectModelFirst()
+  toastConnectModelFirst(target)
   return true
 }
 
@@ -77,7 +78,7 @@ export function botSendFailureText(error: unknown, bot: SendingBot): string {
 
 export function toastBotSendFailure(error: unknown, bot: SendingBot): void {
   if (lacksModel(rejectionOf(error), bot)) {
-    toastConnectModelFirst()
+    toastConnectModelFirst(bot.hostId ? botHostTarget(bot.hostId) : undefined)
     return
   }
   toast.error(botSendFailureText(error, bot))

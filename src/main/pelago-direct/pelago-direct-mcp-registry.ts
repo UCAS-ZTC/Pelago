@@ -1,7 +1,7 @@
 // Live Host + Bot-private MCP bridge registry & default launch-server loader for Pelago Direct sessions.
 import { createHash } from 'node:crypto'
 import type { BotToolServer } from '../../shared/bot-tools'
-import type { Bot } from '../../shared/bot-types'
+import type { Bot, BotAgent } from '../../shared/bot-types'
 import { mcpServerWorkspaceKeyOf } from '../../shared/mcp-servers/mcp-servers'
 import { ztcBotHostMcpEnabled } from '../../shared/ztc-bot-host-mcp-default'
 import { botHomeFolder } from '../bots/bot-home'
@@ -55,6 +55,9 @@ export function buildDirectMcpTurnCatalog(
         return { tools, metaByName, failedServers, extraSecrets }
       }
       const meta = buildPelagoDirectMcpToolMeta({
+        serverId: handle.serverId,
+        serverTitle: handle.serverTitle,
+        serverSource: handle.source,
         serverName: server.name,
         serverDigest: handle.digest,
         rawTool,
@@ -86,6 +89,9 @@ export function rebuildDirectMcpServerToolOwners(
       return
     }
     const meta = buildPelagoDirectMcpToolMeta({
+      serverId: handle.serverId,
+      serverTitle: handle.serverTitle,
+      serverSource: handle.source,
       serverName,
       serverDigest: handle.digest,
       rawTool,
@@ -99,6 +105,7 @@ export function rebuildDirectMcpServerToolOwners(
 export type PelagoDirectMcpLaunchSnapshot = {
   servers: BotToolServer[]
   serverIds?: ReadonlyMap<string, string | null>
+  serverTitles?: ReadonlyMap<string, string>
   serverSources?: ReadonlyMap<string, 'host' | 'bot'>
   sharedProcesses: ReadonlyMap<string, string>
   digests: Record<string, string>
@@ -162,10 +169,14 @@ function digestBotPrivateServer(server: BotToolServer, snapshot: BotToolsSnapsho
 export async function defaultLoadDirectMcpLaunchServers(args: {
   bot: Bot | null
   worktreeId: string | null
+  /** Whose list: servers may be meant for some programs only. */
+  agent?: BotAgent
 }): Promise<PelagoDirectMcpLaunchSnapshot> {
+  const agent = args.agent ?? 'pelago-direct'
   const hostFolder = mcpHostListFolder()
   const servers: BotToolServer[] = []
   const serverIds = new Map<string, string | null>()
+  const serverTitles = new Map<string, string>()
   const serverSources = new Map<string, 'host' | 'bot'>()
   const sharedProcesses = new Map<string, string>()
   const digests: Record<string, string> = {}
@@ -191,23 +202,30 @@ export async function defaultLoadDirectMcpLaunchServers(args: {
   // 2. Host-shared MCP servers from Settings -> MCP Servers (only when allowed on the bot).
   if (!args.bot || ztcBotHostMcpEnabled(args.bot.hostMcpServers)) {
     const workspace = args.bot
-      ? ('any' as const)
+      ? { botId: args.bot.id }
       : { key: args.worktreeId ? mcpServerWorkspaceKeyOf(args.worktreeId) : null }
     const excludeIds = args.bot?.disabledHostMcpIds
     const sharedHostSnapshot = readBotToolsSnapshot(hostFolder)
     const readHostOnce = () => sharedHostSnapshot
     const [res, entryRes] = await Promise.all([
       mcpServersWithDigestsForLaunch(
-        'pelago-direct',
+        agent,
         workspace,
         hostFolder,
         readHostOnce,
         excludeIds
       ),
-      mcpServerEntriesForLaunch('pelago-direct', workspace, hostFolder, readHostOnce, excludeIds)
+      mcpServerEntriesForLaunch(agent, workspace, hostFolder, readHostOnce, excludeIds)
     ])
     const hostIds = new Map<string, string | null>(
       entryRes.entries.map((entry) => [entry.server.name, entry.id])
+    )
+    const hostEntries = botToolEntries(await sharedHostSnapshot)
+    const hostTitles = new Map<string, string>(
+      hostEntries.map(({ server, extras }) => [
+        server.name,
+        typeof extras.title === 'string' && extras.title ? extras.title : server.name
+      ])
     )
     for (const server of res.servers) {
       if (takenNames.has(server.name)) {
@@ -216,6 +234,10 @@ export async function defaultLoadDirectMcpLaunchServers(args: {
       takenNames.add(server.name)
       servers.push(server)
       serverIds.set(server.name, hostIds.get(server.name) ?? null)
+      const title = hostTitles.get(server.name)
+      if (title) {
+        serverTitles.set(server.name, title)
+      }
       serverSources.set(server.name, 'host')
       if (Object.hasOwn(res.digests, server.name)) {
         digests[server.name] = res.digests[server.name]!
@@ -227,5 +249,5 @@ export async function defaultLoadDirectMcpLaunchServers(args: {
     }
   }
 
-  return { servers, serverIds, serverSources, sharedProcesses, digests, hostFolder }
+  return { servers, serverIds, serverTitles, serverSources, sharedProcesses, digests, hostFolder }
 }

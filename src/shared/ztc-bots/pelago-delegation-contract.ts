@@ -44,11 +44,37 @@ export const PELAGO_TERMINAL_DELEGATION_STATUSES: readonly PelagoDelegationStatu
 export const PELAGO_DELEGATION_NOTIFY_POLICIES = ['each', 'batch_all', 'fail_fast_cancel'] as const
 export type PelagoDelegationNotifyPolicy = (typeof PELAGO_DELEGATION_NOTIFY_POLICIES)[number]
 
+export const PELAGO_DELEGATION_MAX_SHARED_FILES = 5
+export const PELAGO_DELEGATION_MAX_SHARED_FILE_BYTES = 20 * 1024 * 1024
+
+export type PelagoDelegationSharedFile = {
+  /** Collision-safe filename stored inside `<assigneeHome>/received/<delegationId>/`. */
+  name: string
+  /** Absolute path to the copied file inside the assignee's workspace. */
+  path: string
+  /** Byte size of the copied regular file. */
+  sizeBytes: number
+  /** Original basename from the issuer when renamed on collision. */
+  sourceName?: string
+  /** Original source path on the issuer side (used to rewrite prompts on retry/restart). */
+  sourcePath?: string
+}
+
+export type PelagoDelegationSkippedSharedFile = {
+  path: string
+  reason: string
+}
+
+/** The task ran on the employee's own program and model; nothing chose another one. */
+export const MAIN_AGENT_ROUTING_SOURCE = 'main-agent'
+
 export type PelagoDelegationRoutingMeta = {
   taskKind: 'delegation_code' | 'delegation_general'
+  /** What the issuer suggested for the assignee's sub-agents. */
   requestedTier?: PelagoRoutableTier
   requestedSpecialty?: PelagoModelSpecialty
-  tier: PelagoRoutableTier
+  /** Known only when a limit or an older version chose the model. */
+  tier?: PelagoRoutableTier
   agent: BotAgent | string
   providerId?: string
   model?: string
@@ -68,6 +94,17 @@ export type PelagoDelegationRevisionEntry = {
   sessionId?: string | null
   settledAt?: number | null
   rejectedAt: number
+}
+
+export type PelagoDelegationReviewWatchState = {
+  /** Bot id currently responsible for reviewing, or `'owner'` once escalated to the human owner. */
+  currentTarget: string
+  /** Timestamp when the current target was reminded or escalated to. */
+  lastNotifiedAt: number
+  /** Current stage of submitted-review nudging. */
+  stage: 'reminded' | 'escalated' | 'owner_notified'
+  /** Every target already notified (`botId` or `'owner'`) so each level is notified at most once. */
+  notifiedTargets: string[]
 }
 
 export type PelagoDelegationRecord = {
@@ -101,7 +138,13 @@ export type PelagoDelegationRecord = {
   createdAt: number
   updatedAt: number
   settledAt: number | null
+  batchNotifiedAt?: number | null
   revisionStartedAt?: number | null
+  reviewWatch?: PelagoDelegationReviewWatchState | null
+  sharedFiles?: PelagoDelegationSharedFile[]
+  sharedFilesCleanedAt?: number | null
+  skippedSharedFiles?: PelagoDelegationSkippedSharedFile[]
+  interimNotifiedRevision?: number | null
 }
 
 export const PelagoDelegationDispatchParams = lazyZodSchema(() =>
@@ -126,6 +169,17 @@ export const PelagoDelegationDispatchParams = lazyZodSchema(() =>
       tier: z.enum(PELAGO_ROUTABLE_TIERS).optional(),
       specialty: z.enum(PELAGO_MODEL_SPECIALTIES).optional(),
       taskKind: z.enum(['delegation_code', 'delegation_general']).optional(),
+      sharedFiles: z
+        .array(
+          z
+            .string()
+            .trim()
+            .min(1)
+            .max(512)
+            .refine((p) => !/[\0\r\n]/.test(p), 'Shared file path cannot contain control characters.')
+        )
+        .max(PELAGO_DELEGATION_MAX_SHARED_FILES)
+        .optional(),
       ...pelagoBotCallerFields()
     })
     .refine(
@@ -151,6 +205,7 @@ export const PelagoDelegationReportParams = lazyZodSchema(() =>
       )
       .max(20)
       .optional(),
+    checks: z.array(z.string().max(4_000)).max(50).optional(),
     ...pelagoBotCallerFields()
   })
 )
@@ -166,13 +221,49 @@ export const PelagoDelegationEscalateParams = lazyZodSchema(() => {
   })
 })
 
+export type PelagoDelegationBatchSkipReason =
+  | 'not_issued_by_caller'
+  | 'in_progress'
+  | 'already_accepted'
+  | 'failed'
+  | 'canceled'
+  | 'escalated'
+  | 'stalled'
+  | 'state_changed'
+
+export type PelagoDelegationBatchSkippedItem = {
+  delegationId: string
+  status: PelagoDelegationStatus
+  reasonCode: PelagoDelegationBatchSkipReason
+  reason: string
+}
+
+export type PelagoDelegationBatchAcceptResult = {
+  batchId: string
+  acceptedCount: number
+  skippedCount: number
+  accepted: PelagoDelegationRecord[]
+  skipped: PelagoDelegationBatchSkippedItem[]
+}
+
 export const PelagoDelegationActionParams = lazyZodSchema(() =>
-  z.strictObject({
-    delegationId: z.string().min(1),
-    action: z.enum(['accept', 'reject', 'cancel']),
-    feedback: z.string().trim().max(8_000).optional(),
-    ...pelagoBotCallerFields()
-  })
+  z
+    .strictObject({
+      delegationId: z.string().min(1).optional(),
+      batchId: z.string().trim().min(1).max(64).optional(),
+      action: z.enum(['accept', 'reject', 'cancel']),
+      feedback: z.string().trim().max(8_000).optional(),
+      note: z.string().trim().max(1_000).optional(),
+      ...pelagoBotCallerFields()
+    })
+    .refine(
+      (p) => Boolean(p.delegationId) !== Boolean(p.batchId),
+      'Provide either delegationId or batchId, not both.'
+    )
+    .refine(
+      (p) => !p.batchId || p.action === 'accept',
+      'Batch action is only supported for "accept".'
+    )
 )
 
 export const PelagoDelegationListParams = lazyZodSchema(() =>

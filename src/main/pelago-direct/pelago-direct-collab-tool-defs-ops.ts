@@ -1,121 +1,165 @@
 // Pipeline & Shared Memory flat 4-dialect-safe JSON schemas for Pelago Direct native collaboration tools.
 import type { ModelFabricIrTool } from '../model-fabric/model-fabric-ir-types'
 
+const OWN_TOOLS_SCHEMA = {
+  type: 'array',
+  description:
+    "Tools the owner added themselves (see pipeline_list tools_of). The owner's yes covers exactly the operations named here.",
+  items: {
+    type: 'object',
+    properties: {
+      kind: { type: 'string', enum: ['mcp', 'skill', 'program'] },
+      name: { type: 'string', description: 'As it is installed.' },
+      purpose: { type: 'string', description: 'What the step uses it for.' },
+      operations: {
+        type: 'array',
+        description: 'For mcp: the operations the step may call.',
+        items: { type: 'string' }
+      },
+      must_use: {
+        type: 'boolean',
+        description: 'The step is not done without it (default: when the task names it).'
+      }
+    },
+    required: ['name', 'purpose']
+  }
+} as const
+
 export const PELAGO_DIRECT_PIPELINE_AND_MEMORY_TOOLS: readonly ModelFabricIrTool[] = [
   {
     name: 'pipeline_list',
-    description: 'List configured SOP Pipelines available to trigger on this host.',
+    description:
+      'List the workflows you can start, or, with `tools_of`, the tools the owner added that this colleague can use (servers with their operations, and skills). Look there before a plan names one.',
     inputSchema: {
       type: 'object',
       properties: {
-        enabled_only: { type: 'boolean', description: 'Return only enabled pipelines (default true).' }
+        enabled_only: { type: 'boolean', description: 'Return only enabled workflows (default true).' },
+        tools_of: { type: 'string', description: 'An employee name, yours included.' }
       }
     }
   },
   {
     name: 'pipeline_create',
     description:
-      'Create or update a multi-step company workflow (hand-offs between employees, check-and-rework loops, owner approval pauses, shared Home card, cron schedule, and optional immediate test run). Use this when multiple employees hand off work or a step needs checking and rework; for a simple timed reminder by one employee, use the automation schedule command instead.',
+      "Hand in the whole plan of a multi-step workflow, new or changed. The owner sees it as a card and nothing runs before they say yes. Use it when several employees hand work on, a step needs checking, or work with the owner's own tools comes back regularly; for a simple timed reminder use the automation schedule command. Ask the owner back at most once, only for what you cannot do without, all questions in one message; put everything else you decided into `assumptions`.",
     inputSchema: {
       type: 'object',
       properties: {
-        name: { type: 'string', description: 'Short workflow name.' },
-        description: {
+        pipeline_id: {
           type: 'string',
-          description: 'Optional one-sentence summary of what this workflow does.'
+          description: 'Only to change a plan or workflow of yours: its id.'
         },
+        name: { type: 'string', description: 'Short workflow name.' },
+        goal: { type: 'string', description: 'What the owner gets out of it, in one or two sentences.' },
         steps: {
           type: 'array',
-          description: 'Ordered list of 1 to 8 workflow steps.',
+          description: '1 to 8 steps in order.',
           items: {
             type: 'object',
             properties: {
-              employee: {
-                type: 'string',
-                description: 'Name of the employee doing this step (write your own name if it is you).'
+              employee: { type: 'string', description: 'Name of who does it (your own if it is you).' },
+              title: { type: 'string', description: 'Short step title.' },
+              task: { type: 'string', description: 'What to do, written to that employee.' },
+              how: { type: 'string', description: "How to do it, in the owner's words where they gave any." },
+              tools: {
+                type: 'array',
+                description:
+                  'What it needs: web, browser, files, documents (Word, Excel, PPT, PDF), programs; or only "none" when it just writes or judges text that is already there.',
+                items: {
+                  type: 'string',
+                  enum: ['web', 'browser', 'files', 'documents', 'programs', 'none']
+                }
               },
-              task: {
-                type: 'string',
-                description: 'Clear task instructions written for that employee.'
-              },
-              title: {
-                type: 'string',
-                description: 'Optional short step title; generated from task if omitted.'
+              own_tools: OWN_TOOLS_SCHEMA,
+              cautions: {
+                type: 'array',
+                description: 'What to mind in this step.',
+                items: { type: 'string' }
               },
               review: {
                 type: 'object',
-                description: 'Optional check-and-rework loop for this step.',
+                description: 'Who checks it and sends it back.',
                 properties: {
-                  employee: {
-                    type: 'string',
-                    description: 'Name of the employee checking the output.'
+                  employee: { type: 'string', description: 'Name of who checks.' },
+                  criteria: { type: 'string', description: 'What is checked, point by point.' },
+                  own_tools: {
+                    ...OWN_TOOLS_SCHEMA,
+                    description: "The owner's own tools the one who checks calls themself, in the same form."
                   },
-                  criteria: {
-                    type: 'string',
-                    description: 'Clear pass criteria checked item by item.'
-                  },
-                  max_rounds: {
-                    type: 'integer',
-                    description: 'Maximum total attempts (1 to 5, default 3).'
-                  },
+                  max_rounds: { type: 'integer', description: 'Tries in all, 1 to 5 (default 3).' },
                   if_still_failing: {
                     type: 'string',
                     enum: ['ask_owner', 'use_last'],
-                    description:
-                      'After max_rounds still fail: `ask_owner` (default, pause for owner) or `use_last` (keep last draft).'
+                    description: 'After the last try: wait for the owner (default) or keep the last draft.'
                   }
                 },
                 required: ['employee', 'criteria']
               },
               ask_owner_after: {
                 type: 'boolean',
-                description: 'Pause for owner approval after this step before continuing (default false).'
+                description: 'Wait for the owner before the next step (default false).'
               }
             },
             required: ['employee', 'task']
           }
         },
-        questions: {
+        cautions: {
           type: 'array',
-          description:
-            'Optional up to 4 short field names the owner fills in before each run (e.g. "Shop Name").',
+          description: 'What to mind in every step.',
           items: { type: 'string' }
         },
-        show_on_home: {
-          type: 'boolean',
-          description:
-            'Put the result of the last step on a card on the Home page (default true). It happens by itself: add no step for it.'
+        assumptions: {
+          type: 'array',
+          description: 'What the owner did not say and you decided.',
+          items: { type: 'string' }
+        },
+        questions: {
+          type: 'array',
+          description: 'Up to 4 short field names the owner fills in before each run.',
+          items: { type: 'string' }
         },
         schedule: {
           type: 'string',
-          description: 'Optional 5-field cron schedule in local timezone (e.g. "0 9 * * 1-5").'
-        },
-        run_now: {
-          type: 'boolean',
           description:
-            'Start a trial run right after saving (default false). Set it when the owner wants to see it work; then wait for the result with pipeline_run_status.'
+            'When it runs: a 5-field cron (e.g. "0 9 * * 1-5"), or "manual" when somebody starts it.'
+        },
+        timezone: { type: 'string', description: "IANA name; default this computer's." },
+        show_on_home: {
+          type: 'boolean',
+          description: 'Show the last result on a card on Home (default true); needs no step of its own.'
+        },
+        report_in_chat: {
+          type: 'boolean',
+          description: 'A short report in this chat after each run (default true); needs no step of its own.'
         }
       },
-      required: ['name', 'steps']
+      required: ['name', 'goal', 'steps', 'assumptions', 'schedule']
     }
   },
   {
     name: 'pipeline_run',
-    description: 'Trigger an SOP Pipeline run (subject to host security scope and authority checks).',
+    description:
+      'Start a workflow; pause, resume or cancel a run you started; or pass on what the owner answered to a plan you handed in (`confirm_plan`, `try_plan`, `discard_plan`), only after they answered.',
     inputSchema: {
       type: 'object',
       properties: {
-        pipeline_id: { type: 'string', description: 'Target SOP pipeline ID.' },
+        action: {
+          type: 'string',
+          enum: ['start', 'pause', 'resume', 'cancel', 'confirm_plan', 'try_plan', 'discard_plan'],
+          description: 'Default start.'
+        },
+        pipeline_id: { type: 'string', description: 'To start it, or for an answer to its plan.' },
+        run_id: { type: 'string', description: 'To pause, resume or cancel.' },
+        revision: { type: 'integer', description: 'For an answer: the revision the owner answered.' },
         input_json: {
           type: 'string',
-          description: 'Optional JSON object string containing pipeline input parameters.'
+          description: 'For start: JSON object with the values the workflow asks for.'
         },
         worktree_id: {
           type: 'string',
-          description: 'Optional target git worktree ID to bind to the pipeline run.'
+          description: 'For start: optional git worktree to work in.'
         }
-      },
-      required: ['pipeline_id']
+      }
     }
   },
   {

@@ -33,6 +33,10 @@ import {
   inspectPelagoSqliteDatabases,
   reclaimPelagoSqliteDatabases
 } from '../../sqlite/pelago-storage-reclaim-worker'
+import {
+  checkPelagoSqliteDatabaseHealth,
+  type SqliteHealthCheckOptions
+} from '../../sqlite/pelago-sqlite-health-check'
 import type { PelagoDiscoveredDatabase } from '../../sqlite/pelago-storage-discovery'
 import type {
   BotsDbStoreName,
@@ -167,6 +171,14 @@ function openStorage(_path: string): OpenStore {
           store.shrinkMemory()
         }
         return { found: true, value: reclaimPelagoSqliteDatabases(entries) }
+      }
+      if (op === 'healthCheck') {
+        const entry = args[0] as PelagoDiscoveredDatabase | undefined
+        if (!entry) {
+          return { found: false }
+        }
+        const options = (args[1] as SqliteHealthCheckOptions | undefined) ?? {}
+        return { found: true, value: checkPelagoSqliteDatabaseHealth(entry, options) }
       }
       return { found: false }
     },

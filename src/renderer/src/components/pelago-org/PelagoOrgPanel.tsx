@@ -13,7 +13,7 @@ import {
   normalizeExecutionHostId
 } from '../../../../shared/execution-host/execution-host'
 import { PelagoDepartmentEditorDialog } from './PelagoDepartmentEditorDialog'
-import { PelagoGovernancePolicyCard } from './PelagoGovernancePolicyCard'
+import { PelagoGovernancePolicySection } from './PelagoGovernancePolicySection'
 import { PelagoOrgChartCanvas } from './PelagoOrgChartCanvas'
 import { PelagoOrgCompactStrip } from './PelagoOrgCompactStrip'
 import { PelagoOrgGovernanceRail } from './PelagoOrgGovernanceRail'
@@ -259,16 +259,16 @@ export function PelagoOrgPanel({
         />
       ) : null}
 
-      {policyExpanded ? (
-        <PelagoGovernancePolicyCard
-          hostId={hostId}
-          target={target}
-          policy={resolvedPolicy}
-          timeoutMinutes={timeoutMinutes}
-          chiefGroupTriage={chiefGroupTriage}
-          onSaved={onRefresh}
-        />
-      ) : null}
+      <PelagoGovernancePolicySection
+        expanded={policyExpanded}
+        onOpenPolicy={() => setPolicyExpanded(true)}
+        hostId={hostId}
+        target={target}
+        policy={resolvedPolicy}
+        timeoutMinutes={timeoutMinutes}
+        chiefGroupTriage={chiefGroupTriage}
+        onSaved={onRefresh}
+      />
 
       <div
         className={cn(

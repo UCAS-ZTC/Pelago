@@ -1,6 +1,9 @@
-// Native editable OOXML PowerPoint Chart part builder (bar, column, line, pie) + slide graphicFrame helper.
+// Native editable OOXML PowerPoint Chart part builder (bar, column, line, pie) + embedded workbook + slide graphicFrame helper.
 import type { PelagoPresentationThemePalette } from '../../shared/pelago-presentations/pelago-presentation-themes'
+import { valueAxisScalingXml } from '../pelago-office-files/pelago-chart-scale'
 import type { PelagoPresentationChartSpec } from '../../shared/pelago-presentations/pelago-presentation-types'
+import { columnLetters } from '../pelago-office-files/pelago-xlsx-cells'
+import { buildXlsxFromSheets } from '../pelago-office-files/pelago-xlsx-writer'
 import { escapeXml, inchesToEmu, type BoxRect } from './pelago-pptx-xml-helpers'
 
 function buildCategoryCacheXml(categories: readonly string[]): string {
@@ -11,7 +14,7 @@ function buildCategoryCacheXml(categories: readonly string[]): string {
 }
 
 function buildValueCacheXml(values: readonly number[], colIndex: number): string {
-  const colLetter = String.fromCharCode(66 + Math.min(24, colIndex))
+  const colLetter = columnLetters(colIndex + 1)
   const pts = values
     .map((val, idx) => `<c:pt idx="${idx}"><c:v>${Number.isFinite(val) ? val : 0}</c:v></c:pt>`)
     .join('')
@@ -26,7 +29,7 @@ function buildSeriesXml(
   return chart.series
     .map((series, idx) => {
       const color = series.color ?? palette.chartPalette[idx % palette.chartPalette.length] ?? palette.accent
-      const colLetter = String.fromCharCode(66 + Math.min(24, idx))
+      const colLetter = columnLetters(idx + 1)
       const txXml = `<c:tx><c:strRef><c:f>Sheet1!$${colLetter}$1</c:f><c:strCache><c:ptCount val="1"/><c:pt idx="0"><c:v>${escapeXml(series.name)}</c:v></c:pt></c:strCache></c:strRef></c:tx>`
       const spPrXml =
         chart.chartType === 'line'
@@ -73,12 +76,16 @@ function buildDataLabelsXml(showValues: boolean, isPie: boolean): string {
   ].join('')
 }
 
-function buildAxisXml(palette: PelagoPresentationThemePalette, valueAxisTitle?: string): string {
+function buildAxisXml(palette: PelagoPresentationThemePalette, chart: PelagoPresentationChartSpec): string {
   const font = escapeXml(palette.bodyFontFace)
   const muted = escapeXml(palette.muted)
   const border = escapeXml(palette.border)
-  const valTitleXml = valueAxisTitle
-    ? `<c:title><c:tx><c:rich><a:bodyPr/><a:lstStyle/><a:p><a:r><a:rPr lang="en-US" sz="1000" b="1"><a:solidFill><a:srgbClr val="${muted}"/></a:solidFill><a:latin typeface="${font}"/></a:rPr><a:t>${escapeXml(valueAxisTitle)}</a:t></a:r></a:p></c:rich></c:tx><c:overlay val="0"/></c:title>`
+  const scaling = valueAxisScalingXml(
+    chart.chartType !== 'line',
+    chart.series.flatMap((s) => s.values)
+  )
+  const valTitleXml = chart.valueAxisTitle
+    ? `<c:title><c:tx><c:rich><a:bodyPr/><a:lstStyle/><a:p><a:r><a:rPr lang="en-US" sz="1000" b="1"><a:solidFill><a:srgbClr val="${muted}"/></a:solidFill><a:latin typeface="${font}"/></a:rPr><a:t>${escapeXml(chart.valueAxisTitle)}</a:t></a:r></a:p></c:rich></c:tx><c:overlay val="0"/></c:title>`
     : ''
 
   return [
@@ -90,7 +97,7 @@ function buildAxisXml(palette: PelagoPresentationThemePalette, valueAxisTitle?: 
     '<c:crossAx val="1002"/><c:crosses val="autoZero"/><c:auto val="1"/><c:lblAlgn val="ctr"/>',
     '</c:catAx>',
     '<c:valAx>',
-    '<c:axId val="1002"/><c:scaling><c:orientation val="minMax"/></c:scaling><c:delete val="0"/><c:axPos val="l"/>',
+    `<c:axId val="1002"/>${scaling}<c:delete val="0"/><c:axPos val="l"/>`,
     `<c:majorGridlines><c:spPr><a:ln w="6350"><a:solidFill><a:srgbClr val="${border}"/></a:solidFill></a:ln></c:spPr></c:majorGridlines>`,
     valTitleXml,
     '<c:numFmt formatCode="General" sourceLinked="1"/><c:tickLblPos val="nextTo"/>',
@@ -104,7 +111,8 @@ function buildAxisXml(palette: PelagoPresentationThemePalette, valueAxisTitle?: 
 /** Compiles a native editable PowerPoint OOXML chart part (`ppt/charts/chartN.xml`). */
 export function buildNativeChartXml(
   chart: PelagoPresentationChartSpec,
-  palette: PelagoPresentationThemePalette
+  palette: PelagoPresentationThemePalette,
+  options: { externalDataRelId?: string } = {}
 ): string {
   const font = escapeXml(palette.bodyFontFace)
   const fg = escapeXml(palette.foreground)
@@ -121,7 +129,7 @@ export function buildNativeChartXml(
       seriesXml,
       buildDataLabelsXml(showValues, false),
       '<c:marker val="1"/><c:axId val="1001"/><c:axId val="1002"/></c:lineChart>',
-      buildAxisXml(palette, chart.valueAxisTitle)
+      buildAxisXml(palette, chart)
     ].join('')
   } else {
     const barDir = chart.chartType === 'bar' ? 'bar' : 'col'
@@ -130,7 +138,7 @@ export function buildNativeChartXml(
       seriesXml,
       buildDataLabelsXml(showValues, false),
       '<c:gapWidth val="80"/><c:axId val="1001"/><c:axId val="1002"/></c:barChart>',
-      buildAxisXml(palette, chart.valueAxisTitle)
+      buildAxisXml(palette, chart)
     ].join('')
   }
 
@@ -142,14 +150,69 @@ export function buildNativeChartXml(
     ? `<c:legend><c:legendPos val="b"/><c:overlay val="0"/><c:txPr><a:bodyPr/><a:lstStyle/><a:p><a:pPr><a:defRPr sz="1000"><a:solidFill><a:srgbClr val="${escapeXml(palette.muted)}"/></a:solidFill><a:latin typeface="${font}"/></a:defRPr></a:pPr></a:p></c:txPr></c:legend>`
     : ''
 
+  const externalDataXml = options.externalDataRelId
+    ? `<c:externalData r:id="${escapeXml(options.externalDataRelId)}"><c:autoUpdate val="0"/></c:externalData>`
+    : ''
+
   return [
     '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>',
     '<c:chartSpace xmlns:c="http://schemas.openxmlformats.org/drawingml/2006/chart" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">',
     '<c:date1904 val="0"/><c:lang val="en-US"/><c:roundedCorners val="1"/>',
     `<c:chart>${titleXml}<c:plotArea><c:layout/>${plotInner}</c:plotArea>${legendXml}<c:plotVisOnly val="1"/></c:chart>`,
     `<c:spPr><a:solidFill><a:srgbClr val="${escapeXml(palette.surface)}"/></a:solidFill><a:ln w="9525"><a:solidFill><a:srgbClr val="${escapeXml(palette.border)}"/></a:solidFill></a:ln></c:spPr>`,
+    externalDataXml,
     '</c:chartSpace>'
   ].join('')
+}
+
+/** Builds the embedded Excel `.xlsx` workbook matching `Sheet1` references in `buildNativeChartXml`. */
+export function buildChartEmbeddedWorkbook(chart: PelagoPresentationChartSpec): Buffer {
+  const headerRow: (string | number)[] = ['', ...chart.series.map((s) => s.name)]
+  const dataRows = chart.categories.map((cat, rIdx) => [
+    cat,
+    ...chart.series.map((s) => {
+      const v = s.values[rIdx]
+      return typeof v === 'number' && Number.isFinite(v) ? v : 0
+    })
+  ])
+  return buildXlsxFromSheets([{ name: 'Sheet1', rows: [headerRow, ...dataRows], header: true }]).bytes
+}
+
+/** Builds `ppt/charts/_rels/chartN.xml.rels` linking a chart to its own embedded Excel workbook. */
+export function buildChartWorkbookRelsXml(chartIndex: number): string {
+  return (
+    '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+    '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' +
+    `<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/package" Target="../embeddings/Microsoft_Excel_Worksheet${chartIndex}.xlsx"/>` +
+    '</Relationships>'
+  )
+}
+
+/** Builds all ZIP entries and Content_Types Override lines for one compiled chart (+ optional embedded workbook). */
+export function buildCompiledChartPackageParts(chartEntry: {
+  index: number
+  xml: string
+  workbookBytes?: Buffer
+}): {
+  override: string
+  entries: { path: string; data: string | Uint8Array; compress?: boolean }[]
+  hasWorkbook: boolean
+} {
+  const cIdx = chartEntry.index
+  const entries: { path: string; data: string | Uint8Array; compress?: boolean }[] = [
+    { path: `ppt/charts/chart${cIdx}.xml`, data: chartEntry.xml }
+  ]
+  if (chartEntry.workbookBytes) {
+    entries.push(
+      { path: `ppt/charts/_rels/chart${cIdx}.xml.rels`, data: buildChartWorkbookRelsXml(cIdx) },
+      { path: `ppt/embeddings/Microsoft_Excel_Worksheet${cIdx}.xlsx`, data: chartEntry.workbookBytes, compress: false }
+    )
+  }
+  return {
+    override: `<Override PartName="/ppt/charts/chart${cIdx}.xml" ContentType="application/vnd.openxmlformats-officedocument.drawingml.chart+xml"/>`,
+    entries,
+    hasWorkbook: Boolean(chartEntry.workbookBytes)
+  }
 }
 
 /** Builds the `<p:graphicFrame>` referencing an embedded native OOXML chart relationship ID. */

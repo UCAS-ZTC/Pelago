@@ -4,21 +4,22 @@ import {
   ChevronDown,
   ChevronUp,
   ExternalLink,
-  RotateCcw,
   XCircle
 } from 'lucide-react'
-import CommentMarkdown from '@/components/comment-markdown/CommentMarkdown'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
-import { Textarea } from '@/components/ui/textarea'
 import { useTranslate, type Translate } from '@/i18n/use-translate'
-import { botChatPreviewText } from '../../../../shared/bots/bot-chat-preview-text'
+import { cn } from '@/lib/class-names'
 import type { PelagoDelegationRecord } from '../../../../shared/ztc-bots/pelago-delegation-contract'
 import type { PelagoDelegationGrantScope } from '../../../../shared/ztc-bots/pelago-org-schema'
 import type { ZtcEvidenceRef } from '../../../../shared/ztc-bots/pelago-verified-artifact-contract'
-import { PelagoDelegationDeliverablesStrip } from './PelagoDelegationDeliverablesStrip'
-import { formatLocalizedDelegationNote } from './pelago-delegation-localized-messages'
+import { PelagoDelegationReport } from './PelagoDelegationReport'
+import { PelagoDelegationReworkButton } from './PelagoDelegationReworkButton'
+import {
+  canAcceptDelegation,
+  canSendBackDelegation,
+  type PelagoDelegationAction
+} from './use-pelago-delegation-actions'
 
 const GRANT_FALLBACKS: Record<PelagoDelegationGrantScope, string> = {
   manage_own_rules: 'Own Event Rules',
@@ -71,15 +72,13 @@ export function PelagoDelegationRow({
   canOpenLocalFile = false,
   busy,
   expanded,
-  reworkOpen,
-  reworkFeedback,
+  highlighted = false,
+  rowRef,
   onToggleExpand,
   onOpenSession,
   onAction,
   onInspectArtifact,
-  onCodeAccepted,
-  onReworkOpenChange,
-  onReworkFeedbackChange
+  onCodeAccepted
 }: {
   item: PelagoDelegationRecord
   issuerName: string
@@ -87,23 +86,18 @@ export function PelagoDelegationRow({
   canOpenLocalFile?: boolean
   busy: boolean
   expanded: boolean
-  reworkOpen: boolean
-  reworkFeedback: string
+  highlighted?: boolean
+  rowRef?: (el: HTMLDivElement | null) => void
   onToggleExpand: () => void
   onOpenSession: () => void
-  onAction: (action: 'accept' | 'reject' | 'cancel', feedback?: string) => void
+  /** True once the host took the action. */
+  onAction: (action: PelagoDelegationAction, feedback?: string) => Promise<boolean>
   onInspectArtifact?: (evidence: ZtcEvidenceRef) => void
   onCodeAccepted?: () => void
-  onReworkOpenChange: (open: boolean) => void
-  onReworkFeedbackChange: (value: string) => void
 }): React.JSX.Element {
   const t = useTranslate()
-  const canAccept = item.status === 'submitted' || item.status === 'escalated'
-  const canReject =
-    item.status === 'submitted' ||
-    item.status === 'stalled' ||
-    ((item.status === 'escalated' || item.status === 'failed') &&
-      item.revisionCount < item.maxRevisions)
+  const canAccept = canAcceptDelegation(item)
+  const canReject = canSendBackDelegation(item)
   const canCancel =
     item.status === 'assigned' ||
     item.status === 'in_progress' ||
@@ -119,17 +113,16 @@ export function PelagoDelegationRow({
         ? t('ztc.org.delegation.notifyPolicies.batch_all', 'Report when all are done')
         : t('ztc.org.delegation.notifyPolicies.each', 'Report each one')
 
-  const summary = formatLocalizedDelegationNote(t, item.summary)
-  const routing = item.routing
-  const routingTierLabel = (tier: 'economy' | 'balanced' | 'frontier'): string =>
-    tier === 'economy'
-      ? t('ztc.modelRegistry.tier.economy', 'Economy')
-      : tier === 'frontier'
-        ? t('ztc.modelRegistry.tier.frontier', 'Frontier')
-        : t('ztc.modelRegistry.tier.balanced', 'Balanced')
-
   return (
-    <div className="flex shrink-0 min-w-0 flex-col gap-1.5 overflow-hidden rounded-lg border border-border/70 bg-muted/15 p-2.5">
+    <div
+      ref={rowRef}
+      data-pelago-delegation-id={item.delegationId}
+      data-pelago-delegation-highlighted={highlighted ? 'true' : undefined}
+      className={cn(
+        'flex shrink-0 min-w-0 flex-col gap-1.5 overflow-hidden rounded-lg border border-border/70 bg-muted/15 p-2.5 transition-colors',
+        highlighted && 'border-primary/60 bg-primary/[0.06] ring-2 ring-primary/50'
+      )}
+    >
       <div className="flex min-w-0 flex-wrap items-start justify-between gap-1.5">
         <div className="flex min-w-0 max-w-full flex-wrap items-center gap-1.5">
           <Badge variant={statusVariant(item.status)} className="max-w-full">
@@ -186,59 +179,25 @@ export function PelagoDelegationRow({
               size="xs"
               variant="outline"
               disabled={busy}
-              onClick={() => onAction('accept')}
+              onClick={() => void onAction('accept')}
             >
               <CheckCircle2 className="size-3 shrink-0" aria-hidden />
               <span>{t('ztc.org.delegation.accept', 'Accept')}</span>
             </Button>
           ) : null}
           {canReject ? (
-            <Popover open={reworkOpen} onOpenChange={onReworkOpenChange}>
-              <PopoverTrigger asChild>
-                <Button size="xs" variant="outline" disabled={busy}>
-                  <RotateCcw className="size-3 shrink-0" aria-hidden />
-                  <span>{t('ztc.org.delegation.rework', 'Request Rework')}</span>
-                </Button>
-              </PopoverTrigger>
-              <PopoverContent align="end" className="w-80 max-w-[calc(100vw-2rem)]">
-                <div className="flex flex-col gap-2 p-3">
-                  <div className="text-xs font-semibold text-foreground">
-                    {t('ztc.org.delegation.reworkTitle', 'Request Rework ({{next}}/{{max}})', {
-                      next: item.revisionCount + 1,
-                      max: item.maxRevisions
-                    })}
-                  </div>
-                  <Textarea
-                    rows={3}
-                    value={reworkFeedback}
-                    onChange={(e) => onReworkFeedbackChange(e.target.value)}
-                    placeholder={t(
-                      'ztc.org.delegation.reworkPlaceholder',
-                      'Explain what needs revision or what acceptance check failed…'
-                    )}
-                  />
-                  <div className="flex justify-end gap-1.5">
-                    <Button size="xs" variant="ghost" onClick={() => onReworkOpenChange(false)}>
-                      {t('ztc.cards.cancel', 'Cancel')}
-                    </Button>
-                    <Button
-                      size="xs"
-                      disabled={busy || !reworkFeedback.trim()}
-                      onClick={() => onAction('reject', reworkFeedback.trim())}
-                    >
-                      {t('ztc.org.delegation.reworkSubmit', 'Send Rework')}
-                    </Button>
-                  </div>
-                </div>
-              </PopoverContent>
-            </Popover>
+            <PelagoDelegationReworkButton
+              item={item}
+              busy={busy}
+              onSend={(feedback) => onAction('reject', feedback)}
+            />
           ) : null}
           {canCancel ? (
             <Button
               size="xs"
               variant="ghost"
               disabled={busy}
-              onClick={() => onAction('cancel')}
+              onClick={() => void onAction('cancel')}
             >
               <XCircle className="size-3 shrink-0" aria-hidden />
               <span>
@@ -272,110 +231,13 @@ export function PelagoDelegationRow({
           : ''}
       </div>
 
-      {summary && expanded ? (
-        <CommentMarkdown
-          content={summary}
-          className="min-w-0 break-words text-xs text-foreground/90"
-        />
-      ) : summary ? (
-        <p className="line-clamp-2 min-w-0 break-words text-xs text-foreground/90">
-          {botChatPreviewText(summary) || summary}
-        </p>
-      ) : null}
-
-      <PelagoDelegationDeliverablesStrip
-        resultJson={item.resultJson}
-        assigneeBotId={item.assigneeBotId}
-        taskTitle={item.title}
-        delegationStatus={item.status}
+      <PelagoDelegationReport
+        item={item}
         expanded={expanded}
         canOpenLocalFile={canOpenLocalFile}
         onInspectArtifact={onInspectArtifact}
         onCodeAccepted={onCodeAccepted}
       />
-
-      {item.lastError ? (
-        <p
-          className={
-            expanded
-              ? 'min-w-0 break-words text-xs whitespace-pre-wrap text-destructive'
-              : 'line-clamp-2 min-w-0 break-words text-xs text-destructive'
-          }
-        >
-          {formatLocalizedDelegationNote(t, item.lastError)}
-        </p>
-      ) : null}
-
-      {expanded ? (
-        <div className="mt-1 flex min-w-0 flex-col gap-1.5 border-t border-border/60 pt-2 text-2xs">
-          <div className="min-w-0 break-words">
-            <span className="font-medium text-muted-foreground">
-              {t('ztc.org.delegation.bodyLabel', 'Directive: ')}
-            </span>
-            <span className="whitespace-pre-wrap text-foreground">{item.body}</span>
-          </div>
-          {item.acceptanceCriteria ? (
-            <div className="min-w-0 break-words">
-              <span className="font-medium text-muted-foreground">
-                {t('ztc.org.delegation.criteriaLabel', 'Criteria: ')}
-              </span>
-              <span className="text-foreground">{item.acceptanceCriteria}</span>
-            </div>
-          ) : null}
-          {item.feedback ? (
-            <div className="min-w-0 break-words">
-              <span className="font-medium text-muted-foreground">
-                {t('ztc.org.delegation.feedbackLabel', 'Feedback: ')}
-              </span>
-              <span className="text-foreground">
-                {formatLocalizedDelegationNote(t, item.feedback)}
-              </span>
-            </div>
-          ) : null}
-          {routing ? (
-            <div className="min-w-0 break-words" title={routing.routingReason || undefined}>
-              <span className="font-medium text-muted-foreground">
-                {t('pelago.org.delegation.modelUsedLabel', 'Model used: ')}
-              </span>
-              <span className="text-foreground">
-                {(() => {
-                  const tierText = routing.escalatedFromTier
-                    ? t(
-                        'pelago.org.delegation.modelTierUpgraded',
-                        'upgraded from {{from}} to {{to}}',
-                        {
-                          from: routingTierLabel(routing.escalatedFromTier),
-                          to: routingTierLabel(routing.tier)
-                        }
-                      )
-                    : routingTierLabel(routing.tier)
-                  return routing.model
-                    ? t('pelago.org.delegation.modelWithTier', '{{model}} ({{tier}})', {
-                        model: routing.model,
-                        tier: tierText
-                      })
-                    : tierText
-                })()}
-              </span>
-            </div>
-          ) : null}
-          <details className="min-w-0 text-muted-foreground">
-            <summary className="cursor-pointer select-none">
-              {t('ztc.org.proposals.rawRecord', 'Raw record (for troubleshooting)')}
-            </summary>
-            <div className="mt-1 flex min-w-0 flex-col gap-1 font-mono text-3xs">
-              <span className="break-all select-text">
-                {[item.delegationId, item.batchId].filter(Boolean).join(' \u00b7 ')}
-              </span>
-              {item.resultJson ? (
-                <pre className="scrollbar-sleek max-h-36 overflow-auto whitespace-pre-wrap break-all rounded-md bg-background/80 p-2 text-foreground">
-                  {item.resultJson}
-                </pre>
-              ) : null}
-            </div>
-          </details>
-        </div>
-      ) : null}
     </div>
   )
 }

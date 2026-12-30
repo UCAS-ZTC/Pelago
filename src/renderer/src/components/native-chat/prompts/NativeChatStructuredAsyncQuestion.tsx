@@ -17,6 +17,7 @@ import {
 import { createNativeChatAnswerGivenBackHook } from '../../../../../shared/native-chat/input/questions/use-native-chat-answer-given-back'
 import { nativeChatAnswerSendIntent } from '../../../../../shared/native-chat/input/composer/native-chat-follow-up-behavior'
 import type { NativeChatStructuredComposerTransport } from '../composer/submit/native-chat-structured-composer-transport'
+import { useNativeChatEmployeeHere } from '../secrets/use-native-chat-employee-here'
 import { NativeChatQuestionCard } from './NativeChatQuestionCard'
 import type { NativeChatLiveSession } from '../session/terminal/read/native-chat-live-session-contract'
 import { useNativeChatAsyncQuestions } from './use-native-chat-async-questions'
@@ -46,7 +47,8 @@ export function NativeChatStructuredAsyncQuestion({
   sendFollowUp,
   queuedCards,
   submissions = NO_SUBMISSIONS,
-  working = false
+  working = false,
+  keepSecretsEnabled = false
 }: {
   paneKey: string
   /** The host's saved Skip; absent on a host that keeps none. */
@@ -60,6 +62,7 @@ export function NativeChatStructuredAsyncQuestion({
   queuedCards?: readonly Pick<QueuedMessageCard, 'messageId' | 'text' | 'hold'>[]
   submissions?: readonly AgentJournalSubmission[]
   working?: boolean
+  keepSecretsEnabled?: boolean
 }): React.JSX.Element | null {
   // Kept with the chat tab: a chat released mid-send returns still holding its answer. Each rewind starts a
   // new scope, so only the newest few settled ones are kept.
@@ -93,6 +96,7 @@ export function NativeChatStructuredAsyncQuestion({
       key={promptKey}
       prompt={prompt}
       memoryKey={`async-question:${promptKey}`}
+      keepSecretsEnabled={keepSecretsEnabled}
       isSubmitting={answerPending || (operation?.promptKey === promptKey && !givenBack)}
       onAnswer={(selections) => {
         const current: PromptAnswerOperation = { promptKey, inFlight: true }
@@ -131,13 +135,28 @@ export function NativeChatStructuredAsyncQuestion({
 function NativeChatHostAsyncQuestion({
   target,
   sessionId,
+  tabId,
   ...props
-}: Omit<React.ComponentProps<typeof NativeChatStructuredAsyncQuestion>, 'skip'> & {
+}: Omit<
+  React.ComponentProps<typeof NativeChatStructuredAsyncQuestion>,
+  'skip' | 'keepSecretsEnabled'
+> & {
   target: RuntimeClientTarget
   sessionId: string
+  tabId: string
 }): React.JSX.Element | null {
   const skip = useStructuredAgentSessionAsyncQuestionSkip(target, sessionId)
-  return <NativeChatStructuredAsyncQuestion {...props} skip={skip} />
+  const keepSecretsEnabled = useNativeChatEmployeeHere(tabId, {
+    runtime: target.kind === 'local' ? 'local' : 'remote',
+    worktreeId: undefined
+  })
+  return (
+    <NativeChatStructuredAsyncQuestion
+      {...props}
+      skip={skip}
+      keepSecretsEnabled={keepSecretsEnabled}
+    />
+  )
 }
 
 export function nativeChatStructuredAsyncQuestion(
@@ -158,6 +177,7 @@ export function nativeChatStructuredAsyncQuestion(
     <NativeChatHostAsyncQuestion
       target={props.target}
       sessionId={sessionId}
+      tabId={props.tabId}
       paneKey={chatPaneKey(sessionId)}
       session={session}
       submissions={controller.submissions}

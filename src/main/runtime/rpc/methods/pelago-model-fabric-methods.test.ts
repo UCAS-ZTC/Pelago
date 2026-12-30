@@ -4,6 +4,7 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { homedir, tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { initDataPath } from '../../../persistence/loading-store/user-data-path'
 import { setAppEnvironment } from '../../../../shared/app-lifecycle/app-environment'
 import { setSecretStore } from '../../../../shared/secure-storage/secret-store'
 import { closeHostModelFabricService, getHostModelFabricService } from '../../../model-fabric/model-fabric-host-singleton'
@@ -84,6 +85,9 @@ beforeEach(() => {
     exit: () => {},
     getAppMetrics: () => []
   })
+  // Files that ran before in the same worker leave their data folder and their service behind.
+  initDataPath()
+  closeHostModelFabricService()
 })
 
 afterEach(async () => {

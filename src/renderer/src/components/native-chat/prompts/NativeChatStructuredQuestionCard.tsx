@@ -17,7 +17,8 @@ export function NativeChatStructuredQuestionCard({
   answerInputRef,
   memoryKey,
   recoveryTarget,
-  joinedAbove
+  joinedAbove,
+  keepSecretsEnabled
 }: {
   questions: readonly AgentJournalQuestion[]
   /** This prompt's occurrence in its chat, so a half-made answer survives a released view. */
@@ -30,6 +31,7 @@ export function NativeChatStructuredQuestionCard({
   shouldFocus?: boolean
   answerInputRef?: RefObject<HTMLTextAreaElement | null>
   joinedAbove?: React.ReactNode
+  keepSecretsEnabled?: boolean
 }): React.JSX.Element {
   const card = structuredQuestionCard(questions)
   return (
@@ -51,6 +53,7 @@ export function NativeChatStructuredQuestionCard({
       shouldFocus={shouldFocus}
       answerInputRef={answerInputRef}
       joinedAbove={joinedAbove}
+      keepSecretsEnabled={keepSecretsEnabled}
     />
   )
 }

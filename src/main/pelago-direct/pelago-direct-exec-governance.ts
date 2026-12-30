@@ -1,29 +1,30 @@
 // Host runtime bridge connecting Pelago Direct execution tools to Company Governance proposals, snapshots & audit logs.
-import { randomUUID } from 'node:crypto'
-import type { PelagoExecProposalPayload } from '../../shared/ztc-bots/pelago-governance-contract'
-import { registerExecutionApprovalWaiter } from '../bots/pelago-org/pelago-exec-approval-registry'
 import {
   findMatterGrant,
   resolveApprovalMatter
 } from '../bots/pelago-org/pelago-matter-approval-grants'
-import { approveIfMatterIsApproved } from '../bots/pelago-org/pelago-matter-late-approval'
-import { scheduledTaskOfChat } from '../bots/pelago-org/pelago-unattended-work'
+import { loadRuntimeApprovedExternalReadPlaces } from '../bots/owner-named-places/approved-external-read-places'
+import { loadRuntimeApprovedExternalWritePlaces } from '../bots/owner-named-places/approved-external-write-places'
+import { matchStandingPermissionForCall } from '../bots/pelago-org/pelago-standing-permissions'
 import {
   capturePostGitCommitAnchor,
   capturePreGitCommitAnchor,
   isGitCommitShellCommand
 } from '../bots/pelago-org/pelago-exec-git-rollback'
+import { buildRecoveredPreMutationFileSnapshot } from '../bots/pelago-org/pelago-exec-snapshot-blobs'
 import {
   capturePostMutationFileState,
   capturePreMutationFileSnapshot
 } from '../bots/pelago-org/pelago-exec-snapshot-store'
+import { executeEmployeeFileUndo } from '../bots/pelago-org/pelago-employee-file-undo'
+import { workflowApprovalOfCall } from '../bots/pelago-pipelines/pelago-workflow-tool-approval'
 import type { OrcaRuntimeService } from '../runtime/orca-runtime'
+import { requestExecutionApprovalOnHost } from './pelago-direct-exec-approval-request'
 import {
   approvingManagerOf,
-  boundWithTruncationMarker,
   classifyExecutionFileZoneKind,
-  employeeNameOf,
   mergeGovernanceSecrets,
+  noUndoReason,
   resolveActiveGovernanceDelegationId,
   resolveGovernanceActorInfo,
   scrubGovernanceAuditValue,
@@ -32,6 +33,7 @@ import {
 } from './pelago-direct-exec-governance-helpers'
 import { collectActiveModelFabricVaultSecrets } from './pelago-direct-model-catalog'
 import { scrubDirectToolText } from './pelago-direct-output-sanitizer'
+import { canEmployeeReadAgentSession } from './pelago-direct-own-agent-read'
 
 export type { PelagoDirectExecutionGovernanceBridge } from './pelago-direct-exec-governance-helpers'
 
@@ -53,123 +55,19 @@ export function createPelagoDirectExecutionGovernanceBridge(
       return found && findMatterGrant({ ...found, scopeKey: matterScope.key, governancePolicy })
     },
 
-    requestApproval: async (input) => {
-      if (input.signal?.aborted) {
-        return { approved: false, interrupted: true, note: 'Session ended before approval.' }
-      }
-      const actor = resolveGovernanceActorInfo(runtime, input.sessionId, input.botId)
-      const [delegationId, vaultSecrets, foundMatter] = await Promise.all([
-        resolveActiveGovernanceDelegationId(runtime, input.sessionId),
-        collectActiveModelFabricVaultSecrets().catch(() => []),
-        input.matterScope ? resolveApprovalMatter(runtime, input.sessionId) : null
-      ])
-      if (input.signal?.aborted) {
-        return { approved: false, interrupted: true, note: 'Session ended before approval.' }
-      }
-      const scheduledTask = delegationId ? null : scheduledTaskOfChat(runtime, input.sessionId, actor.botId)
-      const matter =
-        input.matterScope && foundMatter
-          ? {
-              matterKey: foundMatter.matterKey,
-              ...(foundMatter.taskKey ? { taskKey: foundMatter.taskKey } : {}),
-              scopeKey: input.matterScope.key,
-              governancePolicy: input.governancePolicy
-            }
-          : undefined
-      const secrets = mergeGovernanceSecrets(vaultSecrets, input.extraSecrets)
-      const scrubLine = (s: string, maxLen: number) => scrubDirectToolText(s, secrets).slice(0, maxLen)
-      const scrubBounded = (s: string, maxLen: number) =>
-        boundWithTruncationMarker(scrubDirectToolText(s, secrets), maxLen)
-      const proposalId = `P-${randomUUID().slice(0, 8)}`
-      const payload: PelagoExecProposalPayload = {
-        kind: 'exec_approval',
-        action: input.action,
-        toolName: input.toolName,
-        sessionId: input.sessionId,
-        ...(input.targetPath ? { targetPath: scrubLine(input.targetPath, 500) } : {}),
-        ...(input.displayPath ? { displayPath: scrubLine(input.displayPath, 260) } : {}),
-        ...(input.command ? { command: scrubBounded(input.command, 16_000) } : {}),
-        ...(input.cwd ? { cwd: scrubLine(input.cwd, 260) } : {}),
-        ...(input.purpose ? { purpose: scrubLine(input.purpose.replace(/\s+/g, ' ').trim(), 240) } : {}),
-        ...(input.mcpServer ? { mcpServer: scrubLine(input.mcpServer, 80) } : {}),
-        ...(input.mcpTool ? { mcpTool: scrubLine(input.mcpTool, 120) } : {}),
-        ...(input.url ? { url: scrubLine(input.url, 500) } : {}),
-        ...(input.query ? { query: scrubLine(input.query, 300) } : {}),
-        ...(input.domain ? { domain: scrubLine(input.domain, 160) } : {}),
-        ...(input.vaultEntryId ? { vaultEntryId: scrubLine(input.vaultEntryId, 80) } : {}),
-        ...(input.vaultEntryLabel ? { vaultEntryLabel: scrubLine(input.vaultEntryLabel, 120) } : {}),
-        ...(input.httpMethod ? { httpMethod: scrubLine(input.httpMethod, 16) } : {}),
-        ...(input.peerId ? { peerId: scrubLine(input.peerId, 120) } : {}),
-        ...(input.peerName ? { peerName: scrubLine(input.peerName, 120) } : {}),
-        ...(input.skillId ? { skillId: scrubLine(input.skillId, 120) } : {}),
-        argsPreview: scrubBounded(input.argsPreview, 1200),
-        ...(input.diffPreview
-          ? { diffPreview: scrubBounded(input.diffPreview, input.action === 'exec.a2a_invoke' ? 16_000 : 2400) }
-          : input.action === 'exec.a2a_invoke' && input.argsPreview.length > 1200
-            ? { diffPreview: scrubBounded(input.argsPreview, 16_000) }
-            : {}),
-        irreversible: input.irreversible,
-        impactSummary: scrubLine(input.impactSummary, 400),
-        fingerprint: input.fingerprint,
-        ...(input.priorSha256 !== undefined ? { priorSha256: input.priorSha256 } : {}),
-        governancePolicy: input.governancePolicy,
-        ...(input.matterScope && matter ? { matterScope: input.matterScope.kind } : {}),
-        ...(scheduledTask ? { scheduledTask: scrubLine(scheduledTask, 160) } : {}),
-        ...(matter && foundMatter?.largerTaskTitle
-          ? { matterTaskTitle: scrubLine(foundMatter.largerTaskTitle, 160) }
-          : {})
-      }
+    workflowApprovalOf: (input) => workflowApprovalOfCall(runtime, input),
 
-      // Register waiter SYNCHRONOUSLY BEFORE inserting into SQLite so an immediate decide/reject never deadlocks.
-      const waiter = registerExecutionApprovalWaiter({
-        proposalId,
-        sessionId: input.sessionId,
-        botId: actor.botId,
-        delegationId,
-        action: input.action,
-        fingerprint: input.fingerprint,
-        ...(matter ? { matter } : {}),
-        signal: input.signal
-      })
+    standingPermissionOf: (input) => matchStandingPermissionForCall(runtime, input),
 
-      try {
-        const asked = await runtime.pelagoOrg.createProposal({
-          proposalId,
-          actorBotId: actor.botId,
-          actorBotName: actor.botName,
-          delegationId,
-          action: input.action,
-          targetId: scrubLine(input.targetId, 180),
-          summary: scrubLine(input.summary, 240),
-          reason: scrubLine(input.impactSummary, 300),
-          payloadJson: JSON.stringify(payload)
-        })
-        input.onAsked?.(employeeNameOf(runtime, asked?.approverBotId), proposalId)
-      } catch (err) {
-        waiter.cancel()
-        throw err
-      }
+    canReadOwnAgentSession: (input) => canEmployeeReadAgentSession(runtime, input),
 
-      if (matter) {
-        await approveIfMatterIsApproved(runtime, proposalId, matter)
-      }
+    approvedExternalReadPlaces: (sessionId) =>
+      loadRuntimeApprovedExternalReadPlaces(runtime, sessionId),
 
-      const decision = await waiter.promise
-      if (decision.interrupted) {
-        const closed = await runtime.pelagoOrg
-          .decideProposal(
-            proposalId,
-            'rejected',
-            decision.note ?? 'Session ended before approval.',
-            { silent: true }
-          )
-          .catch(() => null)
-        if (closed) {
-          runtime.pelagoOrg.notifyProposalDecided(closed)
-        }
-      }
-      return { ...decision, proposalId, managerName: employeeNameOf(runtime, decision.managerBotId) }
-    },
+    approvedExternalWritePlaces: (sessionId) =>
+      loadRuntimeApprovedExternalWritePlaces(runtime, sessionId),
+
+    requestApproval: (input) => requestExecutionApprovalOnHost(runtime, input),
 
     capturePreFileSnapshot: async (input) => {
       try {
@@ -181,6 +79,22 @@ export function createPelagoDirectExecutionGovernanceBridge(
           worktreeId: zone.worktreeId,
           isMainWorktree: zone.isMainWorktree,
           readOnlyHashOnly: input.readOnlyHashOnly
+        })
+      } catch {
+        return null
+      }
+    },
+
+    captureRecoveredFileSnapshot: async (input) => {
+      try {
+        const zone = await classifyExecutionFileZoneKind(runtime, input)
+        return await buildRecoveredPreMutationFileSnapshot({
+          absPath: input.absPath,
+          displayPath: input.displayPath,
+          zoneKind: zone.zoneKind,
+          worktreeId: zone.worktreeId,
+          isMainWorktree: zone.isMainWorktree,
+          recovered: input.recovered
         })
       } catch {
         return null
@@ -206,7 +120,11 @@ export function createPelagoDirectExecutionGovernanceBridge(
             ? { diffPreview: scrubDirectToolText(input.diffPreview, secrets).slice(0, 2000) }
             : {})
         })
-        const prefix = input.approvedProposalId ? `[Approved ${input.approvedProposalId}] ` : ''
+        const prefix = input.approvedProposalId
+          ? `[Approved ${input.approvedProposalId}] `
+          : input.standingPermission
+            ? `[Standing ${input.standingPermission.id}] `
+            : ''
         const verb = input.op === 'delete' ? 'Deleted' : input.op === 'create' ? 'Created' : 'Updated'
         const safePath = scrubDirectToolText(input.displayPath, secrets).slice(0, 180)
         await runtime.pelagoOrg.recordAudit({
@@ -218,19 +136,28 @@ export function createPelagoDirectExecutionGovernanceBridge(
           action: input.action,
           targetId: safePath,
           summary: `${prefix}${verb} ${safePath}`,
-          reason:
-            input.before?.snapshotOmittedReason === 'main_worktree'
-              ? 'Main worktree change (irreversible)'
-              : input.before?.irreversible
-                ? 'Snapshot exceeded 2 MB limit (irreversible)'
-                : null,
+          reason: noUndoReason(input.before),
           beforeJson: input.before ? JSON.stringify(input.before) : null,
-          afterJson: JSON.stringify(after)
+          afterJson: JSON.stringify({
+            ...after,
+            sessionId: input.sessionId,
+            ...(input.turnId ? { turnId: input.turnId } : {}),
+            ...(input.callId ? { callId: input.callId } : {}),
+            ...(input.movePeerPath ? { movePeerPath: input.movePeerPath } : {}),
+            ...(input.standingPermission
+              ? {
+                  basis: `standing:${input.standingPermission.id}`,
+                  standingPermissionId: input.standingPermission.id
+                }
+              : {})
+          })
         })
       } catch {
         // Non-fatal audit logging must never break tool output.
       }
     },
+
+    undoFileChange: (input) => executeEmployeeFileUndo(runtime, input),
 
     capturePreGitCommit: async ({ command, worktreeId, cwd }) => {
       if (!worktreeId || !isGitCommitShellCommand(command)) {
@@ -256,7 +183,11 @@ export function createPelagoDirectExecutionGovernanceBridge(
           collectActiveModelFabricVaultSecrets().catch(() => [])
         ])
         const secrets = mergeGovernanceSecrets(vaultSecrets, input.extraSecrets)
-        const prefix = input.approvedProposalId ? `[Approved ${input.approvedProposalId}] ` : ''
+        const prefix = input.approvedProposalId
+          ? `[Approved ${input.approvedProposalId}] `
+          : input.standingPermission
+            ? `[Standing ${input.standingPermission.id}] `
+            : ''
         const safeSubject = scrubDirectToolText(after.commitSubject, secrets).slice(0, 140)
         const safeCommand = after.command
           ? scrubDirectToolText(after.command, secrets).slice(0, 240)
@@ -275,7 +206,13 @@ export function createPelagoDirectExecutionGovernanceBridge(
           afterJson: JSON.stringify({
             ...after,
             commitSubject: safeSubject,
-            ...(safeCommand ? { command: safeCommand } : {})
+            ...(safeCommand ? { command: safeCommand } : {}),
+            ...(input.standingPermission
+              ? {
+                  basis: `standing:${input.standingPermission.id}`,
+                  standingPermissionId: input.standingPermission.id
+                }
+              : {})
           })
         })
         return true
@@ -292,10 +229,18 @@ export function createPelagoDirectExecutionGovernanceBridge(
           collectActiveModelFabricVaultSecrets().catch(() => [])
         ])
         const secrets = mergeGovernanceSecrets(vaultSecrets, input.extraSecrets)
-        const prefix = input.approvedProposalId ? `[Approved ${input.approvedProposalId}] ` : ''
+        const prefix = input.approvedProposalId
+          ? `[Approved ${input.approvedProposalId}] `
+          : input.standingPermission
+            ? `[Standing ${input.standingPermission.id}] `
+            : ''
         const safeDetails: Record<string, unknown> = { irreversible: true }
         for (const [k, v] of Object.entries(input.details)) {
           safeDetails[k] = scrubGovernanceAuditValue(v, secrets, 0)
+        }
+        if (input.standingPermission) {
+          safeDetails.basis = `standing:${input.standingPermission.id}`
+          safeDetails.standingPermissionId = input.standingPermission.id
         }
         await runtime.pelagoOrg.recordAudit({
           actorKind: 'bot',
@@ -306,7 +251,9 @@ export function createPelagoDirectExecutionGovernanceBridge(
           action: input.action,
           targetId: scrubDirectToolText(input.targetId, secrets).slice(0, 180),
           summary: `${prefix}${scrubDirectToolText(input.summary, secrets).slice(0, 200)}`,
-          reason: 'Irreversible external execution action',
+          reason: input.standingPermission
+            ? `Allowed by standing permission ${input.standingPermission.id}`
+            : 'Irreversible external execution action',
           beforeJson: null,
           afterJson: JSON.stringify(safeDetails)
         })

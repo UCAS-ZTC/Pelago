@@ -29,7 +29,6 @@ export function buildExtractAuditAlertRoot(
             botTarget: roles.analyst ?? '$chief',
             executionMode: 'delegation',
             personaMode: 'inherit',
-            tier: 'balanced',
             outputMode: 'text',
             outputKey: 'gatheredAuditSource',
             promptTemplate: t(
@@ -52,8 +51,7 @@ export function buildExtractAuditAlertRoot(
             kind: 'agent_step',
             title: t('pelago.pipelines.bp.audit.extractTitle', 'Pull out figures'),
             botTarget: roles.analyst ?? '$chief',
-            executionMode: 'auto',
-            tier: 'balanced',
+            executionMode: 'direct_http',
             outputMode: 'verified_artifact',
             outputKey: 'audit',
             promptTemplate: t('pelago.pipelines.bp.audit.extractPrompt', 'Find the key figures about "{{input.topic}}" in the source, and anything that looks wrong. Quote each one word for word. {{loop.feedback}}'),
@@ -99,7 +97,6 @@ export function buildExtractAuditAlertRoot(
         title: t('pelago.pipelines.bp.audit.publishTitle', 'Publish the result and notify'),
         botTarget: roles.analyst ?? '$chief',
         executionMode: 'direct_http',
-        tier: 'economy',
         outputMode: 'json',
         promptTemplate: t('pelago.pipelines.bp.audit.publishPrompt', 'These figures were checked against the source and approved: {{prev.summary}}\nWrite the result for the owner of the company. Return strict JSON {"status": "warn" | "ok", "summary": "..."}: "warn" when anything looks wrong, else "ok". "summary" is plain Markdown for a reader without technical knowledge: first the conclusion in one sentence, then a table of the figures, then what looks wrong (or that nothing does). No code and no technical words in it.'),
         sinks: [

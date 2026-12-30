@@ -7,6 +7,7 @@ import type { AcpStructuredConnection } from '../process/acp-structured-connecti
 import type { AcpStructuredLane } from '../journal/acp-structured-lane'
 import type { AgentJournalAnsweredTurnIdentity } from '../../../shared/agent-session/journal/agent-session-journal-types'
 import type { ContentBlock } from '../generated/acp-protocol.generated'
+import type { AcpRefusalContinuationController } from './acp-refusal-continuation'
 
 export type AcpDispatchSettlement = { clientMessageId: string } & (
   | {
@@ -43,4 +44,6 @@ export type AcpStructuredTurnsDeps = {
   onCancelTimeout?: (reason: string) => void
   /** The agent had no model for the prompt, which it may word like a sign-in failure. */
   modelRefusal?: (error: AcpAgentError) => SubmissionRejectionFact | undefined
+  /** Continues a turn in place when the dialect ends silently after a permission refusal. */
+  refusalContinuation?: AcpRefusalContinuationController
 }

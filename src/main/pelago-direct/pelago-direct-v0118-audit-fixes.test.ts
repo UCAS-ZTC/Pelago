@@ -582,7 +582,8 @@ describe('Pelago Direct standing instructions UI language passthrough', () => {
       lookAround: {
         botOfLook: () => null,
         botOfTidyUp: () => null,
-        lookTurnIsQuiet: () => false
+        lookTurnIsQuiet: () => false,
+        update: vi.fn()
       },
       turnReplied: vi.fn()
     })

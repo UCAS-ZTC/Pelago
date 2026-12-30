@@ -41,6 +41,8 @@ export type BotAutomationSessions = {
       beforeDelivery?: () => boolean
       /** Recorded before the conversation starts. */
       actsFor: BotConversationActsFor
+      /** Silences the background run's own turn-end alert when Home Chat owns the result. */
+      quietTurnEnd?: boolean
     }
   ): Promise<BotRunSend>
   /** One of the bot's chats by its id from `orca bot chats`; when it is gone, the bot's Chat with
@@ -161,14 +163,23 @@ export function createBotAutomationDispatcher(
   return async ({ automation, run, target, gate }) => {
     const turns = await results.watch()
     const asker = run.event ? automationEventAsker(run.event, target.bot.members) : null
+    const now = Date.now()
     const text =
       automation.once?.by !== undefined && run.trigger === 'scheduled'
         ? automationDeadlinePrompt(
             automation.prompt,
             automation.once.by,
-            Boolean(automation.on?.length)
+            Boolean(automation.on?.length),
+            { now, timezone: automation.timezone }
           )
-        : automationRunPrompt(automation.prompt, run.event, asker)
+        : automationRunPrompt(
+            automation.prompt,
+            run.event,
+            asker,
+            run.trigger === 'scheduled'
+              ? { scheduledFor: run.scheduledFor, now, timezone: automation.timezone }
+              : undefined
+          )
     const automationRun = captureAutomationRunMessage(automation, run, text, asker)
     const { runsIn } = target
     const chosenChat = automation.bot?.chat?.sessionId
@@ -287,7 +298,8 @@ export function createBotAutomationDispatcher(
                     // Its owner: the event is content, whoever made the automation.
                     actsFor: [...OWNER_ACTS_FOR],
                     ...(run.triggeredBy ? { triggeredBy: run.triggeredBy } : {})
-                  }
+                  },
+                  ...(saved === 'chat' ? { quietTurnEnd: true } : {})
                 })
     } catch (error) {
       // The run already took this launch: its turn watch reports the refused send.

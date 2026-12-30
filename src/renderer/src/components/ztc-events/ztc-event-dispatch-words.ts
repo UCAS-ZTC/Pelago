@@ -17,9 +17,9 @@ const SUMMARIES: readonly (readonly [RegExp, Words])[] = [
     (_match, t) => t('ztc.events.did.alreadyDone', 'This rule already ran for the same event.')
   ],
   [
-    /^cooldown_active \((\d+)ms\)$/,
+    /^cooldown_active \((\d+)ms\)/,
     (match, t) =>
-      t('ztc.events.did.justDone', 'The same thing was handled a moment ago, so nothing was done for {{seconds}} seconds.', {
+      t('ztc.events.did.justDone', 'This rule ran less than {{seconds}} seconds ago, so it did nothing this time. To run it anyway, choose Run again.', {
         seconds: Math.round(Number(match[1]) / 1000)
       })
   ],
@@ -55,6 +55,11 @@ const ERRORS: readonly (readonly [RegExp, Words])[] = [
   [
     /^Pipeline not found/,
     (_match, t) => t('ztc.events.did.workflowGone', 'That workflow is no longer here. Choose another one in the rule.')
+  ],
+  [
+    /^Card "[\s\S]+" has no chart yet\./,
+    (_match, t) =>
+      t('ztc.events.did.noChart', 'That card has no chart yet. Ask an employee to add one, or choose another card in the rule.')
   ],
   [
     /^Target bot not found: /,

@@ -17,6 +17,7 @@ import { botChatGone } from '../runtime/integrations/automations/runtime-automat
 import { isBotGroupMemberSession } from '../../shared/bots/bot-group'
 import { sendBotGroupAutomationRun } from './bot-group-automation-run'
 import { runtimeBotGroups } from './bot-group-runtime'
+import { markQuietAutomationRunSession } from './bot-quiet-automation-runs'
 
 export type BotAutomationSessionDependencies = {
   chats: Pick<ReturnType<typeof botChatSessions>, 'sendToChat' | 'sendToSession'>
@@ -80,17 +81,24 @@ export function botAutomationSessions(
   return {
     startConversation: async (
       bot,
-      { text, title, sessionId: named, run, actsFor, beforeFirstMessage, beforeDelivery }
+      { text, title, sessionId: named, run, actsFor, beforeFirstMessage, beforeDelivery, quietTurnEnd }
     ) => {
       const clientMessageId = run?.messageId ?? randomUUID()
+      const preSessionId = quietTurnEnd ? (named ?? randomUUID()) : named
+      if (quietTurnEnd && preSessionId) {
+        markQuietAutomationRunSession(preSessionId)
+      }
       const sessionId = await deps.startSession(
         bot,
         title,
         { text, clientMessageId, ...(run ? { run } : {}) },
         actsFor,
-        named,
+        preSessionId,
         ...(beforeFirstMessage || beforeDelivery ? [{ beforeFirstMessage, beforeDelivery }] : [])
       )
+      if (quietTurnEnd) {
+        markQuietAutomationRunSession(sessionId)
+      }
       return {
         sessionId,
         clientMessageId,

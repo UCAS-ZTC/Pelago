@@ -41,7 +41,9 @@ export function useNativeChatBlindReview({
       sessionKey: effectiveKey
     })
       .then((res) => {
-        if (cancelled) return
+        if (cancelled) {
+          return
+        }
         const payload = res as { enabled?: boolean } | null | undefined
         if (payload?.enabled === true) {
           blindReviewOverrideByScope.set(effectiveKey, true)
@@ -62,8 +64,12 @@ export function useNativeChatBlindReview({
       setOverride(next)
       // Persist to main-process session blind-review registry for both structured and PTY sessions.
       const keys = new Set<string>([effectiveKey])
-      if (sessionId) keys.add(sessionId)
-      if (terminalId) keys.add(terminalId)
+      if (sessionId) {
+        keys.add(sessionId)
+      }
+      if (terminalId) {
+        keys.add(terminalId)
+      }
       for (const key of keys) {
         void callRuntimeRpc(ownBotHost().target, 'agentSession.setBlindReview', {
           sessionKey: key,

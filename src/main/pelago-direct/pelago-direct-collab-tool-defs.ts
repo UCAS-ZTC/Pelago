@@ -9,6 +9,7 @@ import type { PelagoDirectInteractionMode } from './pelago-direct-tool-definitio
 import { defaultDirectToolRegistry } from './pelago-direct-tool-registry'
 import { PELAGO_DIRECT_PIPELINE_AND_MEMORY_TOOLS } from './pelago-direct-collab-tool-defs-ops'
 import { PELAGO_DIRECT_APPROVAL_TOOL } from './pelago-direct-collab-tool-defs-approval'
+import { canBotSeeCompanyOverview, PELAGO_DIRECT_COMPANY_TOOLS } from './pelago-direct-collab-tool-defs-company'
 import { PELAGO_DIRECT_TEAMMATE_TOOLS } from './pelago-direct-collab-tool-defs-teammate'
 import {
   isPelagoDirectA2aToolName,
@@ -35,7 +36,7 @@ export const PELAGO_DIRECT_COLLAB_TOOL_NAMES = [
   'delegation_dispatch', 'delegation_report', 'delegation_escalate', 'delegation_action',
   'delegation_list', 'approval_decide', 'teammate_send', 'teammate_reply', 'dashboard_card_upsert',
   'pipeline_list', 'pipeline_create', 'pipeline_run', 'pipeline_run_status',
-  'shared_memory_read', 'shared_memory_write', 'im_send_file', 'draft_email',
+  'shared_memory_read', 'shared_memory_write', 'im_send_file', 'draft_email', 'company_tool_add', 'company_overview',
   ...PELAGO_DIRECT_DEV_AND_ARTIFACT_TOOL_NAMES,
   ...PELAGO_DIRECT_A2A_TOOL_NAMES,
   ...PELAGO_DIRECT_SUBORDINATE_TOOL_NAMES
@@ -96,19 +97,24 @@ export const PELAGO_DIRECT_COLLAB_TOOLS: readonly ModelFabricIrTool[] = [
         notify_policy: {
           type: 'string',
           enum: ['each', 'batch_all', 'fail_fast_cancel'],
-          description: 'When to wake you: `each`, `batch_all`, or `fail_fast_cancel`.'
+          description: 'When to wake you: `each`, `batch_all` (interim review as each arrives plus Batch Complete), or `fail_fast_cancel`.'
+        },
+        shared_files: {
+          type: 'array',
+          description: 'Optional readable file paths (up to 5, <= 20 MB each) copied to the assignee under received/<delegationId>/ to share one gathered dataset across tasks.',
+          items: { type: 'string' }
         },
         tier: {
           type: 'string',
           enum: [...PELAGO_ROUTABLE_TIERS],
-          description: 'Optional preferred model tier hint for the subordinate.'
+          description: 'Optional: the tier that suits the sub-agents of the subordinate. The subordinate itself works on its own model.'
         },
         task_kind: {
           type: 'string',
           enum: ['delegation_code', 'delegation_general'],
           description: 'Optional routing task kind (`delegation_code` for coding/debugging, `delegation_general` for non-code tasks).'
         },
-        specialty: { type: 'string', description: 'Optional task specialty hint.' },
+        specialty: { type: 'string', description: 'Optional: the specialty that suits the sub-agents of the subordinate.' },
         timeout_minutes: { type: 'integer', description: 'Optional stall timeout in minutes.' }
       },
       required: ['to_bot', 'title', 'body']
@@ -132,6 +138,11 @@ export const PELAGO_DIRECT_COLLAB_TOOLS: readonly ModelFabricIrTool[] = [
         deliverable_paths: {
           type: 'array',
           description: 'Optional absolute paths of deliverable files written into your workspace or Shared Deliverable Workspaces.',
+          items: { type: 'string' }
+        },
+        checks: {
+          type: 'array',
+          description: 'Optional list of checks you ran and their outcomes (one sentence each, max 12).',
           items: { type: 'string' }
         },
         artifact_ids: {
@@ -165,22 +176,17 @@ export const PELAGO_DIRECT_COLLAB_TOOLS: readonly ModelFabricIrTool[] = [
   },
   {
     name: 'delegation_action',
-    description: 'Accept, reject (with rework feedback), or cancel a subordinate delegation.',
+    description: 'Accept, reject (with rework feedback), or cancel a delegation, or batch-accept reported delegations you issued (`action: "accept"` with `batch_id`).',
     inputSchema: {
       type: 'object',
       properties: {
-        delegation_id: { type: 'string', description: 'Target delegation ID (`D-...`).' },
-        action: {
-          type: 'string',
-          enum: ['accept', 'reject', 'cancel'],
-          description: 'Settlement action to take.'
-        },
-        feedback: {
-          type: 'string',
-          description: 'Rework feedback (required when rejecting) or cancellation reason.'
-        }
+        delegation_id: { type: 'string', description: 'Target delegation ID (`D-...`). Pass either `delegation_id` or `batch_id`.' },
+        batch_id: { type: 'string', description: 'Batch ID to accept all reported delegations you issued (only with `action: "accept"`).' },
+        action: { type: 'string', enum: ['accept', 'reject', 'cancel'], description: 'Settlement action to take.' },
+        note: { type: 'string', description: 'Optional short note on what you checked when accepting.' },
+        feedback: { type: 'string', description: 'Rework feedback (required when rejecting) or cancellation reason.' }
       },
-      required: ['delegation_id', 'action']
+      required: ['action']
     }
   },
   {
@@ -196,11 +202,12 @@ export const PELAGO_DIRECT_COLLAB_TOOLS: readonly ModelFabricIrTool[] = [
     }
   },
   PELAGO_DIRECT_APPROVAL_TOOL,
+  ...PELAGO_DIRECT_COMPANY_TOOLS,
   ...PELAGO_DIRECT_TEAMMATE_TOOLS,
   {
     name: 'dashboard_card_upsert',
     description:
-      'Create or update a live executive Briefing Dashboard card visible to the owner on the Company Mode Home page.',
+      'Create or update a live executive Briefing Dashboard card visible to the owner on the Company Mode Home page. It writes text and metrics; for a chart, add points to the saved card with the shell command `pelago bot card patch <card-id> --series <id> --x <label> --y <num> --create-chart`. Saving a card again replaces all of it, its charts too.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -269,6 +276,8 @@ export function selectDirectCollabToolsForSession(input: {
   interactionMode: PelagoDirectInteractionMode
   /** False: no file can go to a chat app, so the tool for it would only fail. */
   hasChatApp?: boolean
+  /** Live subordinate check from host org tree (overrides role default for `company_overview`). */
+  hasSubordinates?: boolean
 }): readonly ModelFabricIrTool[] {
   if (
     !input.hasCollabServices ||
@@ -292,18 +301,14 @@ export function selectDirectCollabToolsForSession(input: {
   const policy = input.policy ?? 'balanced'
   const auth = effectiveBotAuthority(input.bot, policy)
   const canManageSubs = auth.manageSubordinates
+  const canSeeOverview = canBotSeeCompanyOverview(input.bot, auth.role, canManageSubs, input.hasSubordinates)
 
   return PELAGO_DIRECT_COLLAB_TOOLS.filter((tool) => {
     const name = tool.name as PelagoDirectCollabToolName
-    if (readOnlyOnly && !READ_ONLY_COLLAB_TOOLS.has(name)) {
-      return false
-    }
-    if (MANAGER_ONLY_COLLAB_TOOLS.has(name) && !canManageSubs) {
-      return false
-    }
-    if (name === 'pipeline_create' && !auth.manageScopedEventRules) {
-      return false
-    }
+    if (readOnlyOnly && !READ_ONLY_COLLAB_TOOLS.has(name)) { return false }
+    if (name === 'company_overview') { return canSeeOverview }
+    if (MANAGER_ONLY_COLLAB_TOOLS.has(name) && !canManageSubs) { return false }
+    if (name === 'pipeline_create' && !auth.manageScopedEventRules) { return false }
     return name !== 'im_send_file' || input.hasChatApp !== false
   })
 }

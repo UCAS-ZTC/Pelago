@@ -2,6 +2,7 @@ import type { AgentJournalCursor } from '../journal/agent-session-journal-identi
 import type { AgentJournalTurnOutcome } from '../../agent-status/lifecycle/agent-turn-outcome'
 import type { AgentSessionExecutionLocation } from '../lifecycle/agent-session-record'
 import type { AgentSessionFailureFact } from '../failures/agent-session-failure'
+import type { AutomationResultNote } from '../../bots/bot-automation-result-note'
 
 // Turn completion feed: the per-turn EDGE beside the status feed's STATE.
 
@@ -27,6 +28,8 @@ export type AgentSessionTurnCompletion = {
   quiet?: true
   /** Explicit sync reason: `'reset'` must never trigger turn-completion notifications or side-effects. */
   reason?: 'reset' | 'turn-end'
+  /** Set when this edge represents an automation-result note arriving in a bot's Home Chat. */
+  automationResult?: AutomationResultNote
 }
 
 /** Emit one host-commit edge per newly pending prompt, usually mid-turn; pending revisions retain identity and emit nothing. */

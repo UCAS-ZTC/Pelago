@@ -74,7 +74,10 @@ export class DocxInlineWriter {
   unusableLinks = 0
   private readonly linkIds = new Map<string, string>()
 
-  constructor(private readonly definitions: ReadonlyMap<string, Definition>) {}
+  constructor(
+    private readonly definitions: ReadonlyMap<string, Definition>,
+    private readonly renderInlineImage?: (url: string, alt: string, node: PhrasingContent) => string | null
+  ) {}
 
   text(value: string, style: RunStyle = {}): string {
     this.plainText += value
@@ -113,8 +116,14 @@ export class DocxInlineWriter {
           : this.render(node.children, style)
       }
       case 'image':
-      case 'imageReference':
-        return this.text(node.alt ?? '', style)
+        return this.renderInlineImage?.(node.url, node.alt ?? '', node) ?? this.text(node.alt ?? '', style)
+      case 'imageReference': {
+        const definition = this.definitions.get(node.identifier)
+        return (
+          (definition ? this.renderInlineImage?.(definition.url, node.alt ?? '', node) : null) ??
+          this.text(node.alt ?? '', style)
+        )
+      }
       case 'footnoteReference':
         return this.text(`[${node.label ?? node.identifier}]`, style)
       default:

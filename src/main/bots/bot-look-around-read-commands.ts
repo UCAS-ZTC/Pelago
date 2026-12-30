@@ -11,6 +11,7 @@ export const READ_COMMANDS: Record<string, readonly (readonly string[])[]> = {
     ['bot', 'connectors'],
     ['bot', 'tools'],
     ['bot', 'list'],
+    ['bot', 'overview'],
     ['bot', 'chats'],
     ['bot', 'item', 'list'],
     ['bot', 'item', 'show'],
@@ -18,6 +19,7 @@ export const READ_COMMANDS: Record<string, readonly (readonly string[])[]> = {
     ['bot', 'card', 'show'],
     ['bot', 'artifact', 'list'],
     ['bot', 'artifact', 'show'],
+    ['bot', 'doc', 'read'],
     ['bot', 'shared-memory', 'list'],
     ['bot', 'shared-memory', 'search'],
     ['bot', 'shared-memory', 'topic-read'],
@@ -66,6 +68,9 @@ export const READ_COMMANDS: Record<string, readonly (readonly string[])[]> = {
     ['linear', 'team', 'members'],
     ['linear', 'team', 'states'],
     ['status'],
+    // The commands Pelago has, and the names of the tool servers without their addresses.
+    ['agent-context'],
+    ['mcp', 'list'],
     ['agent', 'installed'],
     ['agent', 'models'],
     ['host', 'list'],
@@ -84,12 +89,19 @@ export const READ_COMMANDS: Record<string, readonly (readonly string[])[]> = {
   gh: [
     ['pr', 'view'],
     ['pr', 'list'],
+    ['pr', 'status'],
     ['pr', 'checks'],
     ['pr', 'diff'],
     ['issue', 'view'],
     ['issue', 'list'],
+    ['issue', 'status'],
     ['run', 'view'],
-    ['run', 'list']
+    ['run', 'list'],
+    ['workflow', 'list'],
+    ['workflow', 'view'],
+    ['release', 'list'],
+    ['release', 'view'],
+    ['repo', 'view']
   ],
   git: [['log'], ['diff'], ['status'], ['branch'], ['rev-parse'], ['ls-files']]
 }
