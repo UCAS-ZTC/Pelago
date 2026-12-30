@@ -16,6 +16,7 @@ import type { PelagoPipelineRunControl } from '../bots/pelago-pipelines/pelago-p
 import type { WorkflowDraftAnswer } from '../bots/pelago-pipelines/pelago-workflow-draft-answer'
 import type { CreateCollabPipelineInput } from './pelago-direct-collab-pipeline-create-args'
 import type { RecordCollabAutomationRunResultInput } from './pelago-direct-collab-tool-defs-automation'
+import type { PelagoDirectExtraCollabServices } from './pelago-direct-collab-services-extra'
 
 export type PelagoDirectCollabCaller = {
   sessionId: string
@@ -29,7 +30,7 @@ export type PelagoDirectCollabMetricInput = {
   trend?: 'up' | 'down' | 'flat'
 }
 
-export type PelagoDirectCollabServices = {
+export type PelagoDirectCollabServices = PelagoDirectExtraCollabServices & {
   readGovernancePolicy: () => Promise<PelagoGovernancePolicy>
   readWebAccessPolicy?: (bot?: { webAccessEnabled?: boolean } | null) => Promise<PelagoWebAccessPolicy>
   executionGovernance?: PelagoDirectExecutionGovernanceBridge

@@ -106,7 +106,27 @@ export function evaluatePipelineGovernanceAccess(params: {
     return { verdict: 'propose', ...authMeta, authorizedByBotId: null, delegationId: null }
   }
 
+  // "Every Monday, sum up this file": a plan with steps for nobody but its author, asked for by the owner in this
+  // chat. It is only handed in; nothing is saved or runs before the owner says yes to it.
+  const targets = request.pipelineBotTargets ?? []
+  const ownName = bot.name.trim().toLowerCase()
+  const nameIsUnique = bots.filter((b) => b.name.trim().toLowerCase() === ownName).length === 1
+  const isForThemselves =
+    targets.length > 0 &&
+    targets.every((t) => t === bot.id || (nameIsUnique && t.trim().toLowerCase() === ownName)) &&
+    (!request.pipelineOwnerBotId || request.pipelineOwnerBotId === bot.id) &&
+    (request.pipelineExistingOwnerBotId === undefined ||
+      request.pipelineExistingOwnerBotId === bot.id)
+  if (
+    request.action === 'pipeline.upsert' &&
+    isPlainRequest &&
+    isForThemselves &&
+    (!hasShared || request.pipelineSharesOnlyCards === true)
+  ) {
+    return { verdict: 'propose', ...authMeta, authorizedByBotId: null, delegationId: null }
+  }
+
   return deny(
-    `${bot.name} is not authorized to modify this SOP pipeline. Escalate to Chief of Staff or Owner.`
+    `${bot.name} is not authorized to set up or change this workflow. You may hand in a plan of your own when the owner asks for it in this chat and every step is yours, without commands, files or messages to others. For anything else, ask your manager or the Chief of Staff.`
   )
 }

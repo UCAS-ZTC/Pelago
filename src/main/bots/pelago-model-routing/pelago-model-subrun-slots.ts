@@ -136,6 +136,7 @@ export type BotModelSubrunInput = {
 }
 
 export type BotModelSubrunResult = {
+  runId?: string
   sessionId: string
   agent: BotAgent
   providerId?: string
@@ -144,7 +145,7 @@ export type BotModelSubrunResult = {
   tier: PelagoRoutableTier
   specialty?: PelagoModelSpecialty
   depth: number
-  status: 'started' | 'completed' | 'failed' | 'timeout'
+  status: 'started' | 'completed' | 'failed' | 'timeout' | 'canceled'
   summary?: string
   modifiedFiles?: string[]
   durationMs: number
@@ -152,10 +153,12 @@ export type BotModelSubrunResult = {
   fallbackUsed: boolean
   cappedByExternal: boolean
   permissionSteppedDown: boolean
+  autoNotify?: boolean
   warning?: string
 }
 
 export function formatSubrunResult(args: {
+  runId?: string
   sessionId: string
   decision: ModelRouteResolution
   depth: number
@@ -166,9 +169,17 @@ export function formatSubrunResult(args: {
   modifiedFiles?: string[]
   escalatedFrom?: PelagoRoutableTier
   fallbackUsed?: boolean
+  autoNotify?: boolean
 }): BotModelSubrunResult {
   const { decision } = args
+  const summary =
+    args.summary !== undefined
+      ? args.summary
+      : args.status === 'started' && args.autoNotify
+        ? `Started async model subtask ${args.runId ?? args.sessionId}. Pelago will notify you automatically when it finishes.`
+        : undefined
   return {
+    ...(args.runId ? { runId: args.runId } : {}),
     sessionId: args.sessionId,
     agent: decision.agent,
     ...(decision.providerId ? { providerId: decision.providerId } : {}),
@@ -178,7 +189,7 @@ export function formatSubrunResult(args: {
     ...(decision.specialty ? { specialty: decision.specialty } : {}),
     depth: args.depth,
     status: args.status,
-    ...(args.summary !== undefined ? { summary: args.summary } : {}),
+    ...(summary !== undefined ? { summary } : {}),
     ...(args.modifiedFiles !== undefined ? { modifiedFiles: args.modifiedFiles } : {}),
     durationMs: Date.now() - args.startedAt,
     ...(args.escalatedFrom ? { escalatedFrom: args.escalatedFrom } : {}),
@@ -186,6 +197,7 @@ export function formatSubrunResult(args: {
     cappedByExternal: decision.cappedByExternal,
     permissionSteppedDown:
       decision.permissionStepDownRequired && args.botPermissionMode === 'full-access',
+    ...(args.autoNotify ? { autoNotify: true } : {}),
     ...(decision.warning ? { warning: decision.warning } : {})
   }
 }

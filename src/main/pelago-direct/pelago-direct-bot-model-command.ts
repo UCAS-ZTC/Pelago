@@ -59,9 +59,21 @@ const BOT_CONFIGURE_SPEC: FlagSpec = {
   boolFlags: new Set(['--dry-run', '--json'])
 }
 
+const BOT_MODEL_RUNS_SPEC: FlagSpec = {
+  valueFlags: new Set(['--id', '--status', '--limit', '--bot']),
+  boolFlags: new Set(['--json'])
+}
+
+const BOT_MODEL_STOP_SPEC: FlagSpec = {
+  valueFlags: new Set(['--id', '--bot']),
+  boolFlags: new Set(['--json'])
+}
+
 const BOT_MODEL_SUB_SPECS: Readonly<Record<string, FlagSpec>> = {
   catalog: BOT_MODEL_CATALOG_SPEC,
   run: BOT_MODEL_RUN_SPEC,
+  runs: BOT_MODEL_RUNS_SPEC,
+  stop: BOT_MODEL_STOP_SPEC,
   switch: BOT_MODEL_SWITCH_SPEC
 }
 

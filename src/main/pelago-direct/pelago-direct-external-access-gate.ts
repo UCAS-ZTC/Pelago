@@ -4,6 +4,7 @@ import type {
   PelagoExternalWriteGrant
 } from '../../shared/ztc-bots/pelago-governance-contract'
 import type { PelagoGovernancePolicy } from '../../shared/ztc-bots/pelago-org-schema'
+import type { OwnerSaidSoApproval } from '../bots/pelago-org/pelago-owner-said-so'
 import type { WorkflowCallApproval } from '../bots/pelago-pipelines/pelago-workflow-tool-approval'
 import {
   evaluateExternalReadAccess,
@@ -42,6 +43,8 @@ export type ExecutionGateResult =
       workflowApproval?: WorkflowCallApproval
       /** A persistent standing permission covered this call; no sheet was asked for. */
       standingPermission?: StandingPermissionApproval
+      /** The owner's verified words for this matter approved this boundary action without asking. */
+      ownerSaidSo?: OwnerSaidSoApproval
       governancePolicy: PelagoGovernancePolicy
       pinnedVaultApproval?: PinnedVaultApprovalState | null
       pinnedBrowserTarget?: ControlledBrowserPinnedTargetExpectation | null

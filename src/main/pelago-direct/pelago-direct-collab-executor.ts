@@ -18,11 +18,9 @@ import {
   reqBoundedStr
 } from './pelago-direct-collab-executor-dev'
 import { parseManagerAnswer } from './pelago-direct-collab-approval-args'
-import { executeDirectCompanyCollabTool, type addCompanyToolFor } from './pelago-direct-collab-company-tool'
-import {
-  executeDirectA2aCollabTool,
-  executeDirectAutomationCollabTool
-} from './pelago-direct-collab-tool-defs-automation'
+import { executeDirectAutomationCollabTool } from './pelago-direct-collab-tool-defs-automation'
+import { executeDirectExtraCollabTool } from './pelago-direct-collab-executor-extra'
+import { type addCompanyToolFor, executeDirectCompanyCollabTool } from './pelago-direct-collab-company-tool'
 import { executeDirectPipelineCollabTool } from './pelago-direct-collab-pipeline-tool'
 import {
   isPelagoDirectA2aToolName,
@@ -130,6 +128,14 @@ export async function executeDirectCollabTool(
         if (!ctx.services.decideApproval) { throw new Error('Approvals are unavailable in this session.') }
         result = await ctx.services.decideApproval(caller, parseManagerAnswer(args))
         break
+      case 'approval_request':
+      case 'model_runs':
+      case 'model_stop': {
+        const extraOut = await executeDirectExtraCollabTool(name, args, caller, { services: ctx.services, signal: ctx.signal, onNotice: ctx.onNotice })
+        result = extraOut.result
+        untrustedSourceLabel = extraOut.untrustedSourceLabel
+        break
+      }
       case 'delegation_list':
         result = await ctx.services.listDelegations(caller, {
           batchId: optBoundedStr(args, 'batch_id', 80),
@@ -248,20 +254,21 @@ export async function executeDirectCollabTool(
         break
       case 'a2a_list_peers':
       case 'a2a_delegate': {
-        const out = await executeDirectA2aCollabTool(name, args, caller, {
+        const extraOut = await executeDirectExtraCollabTool(name, args, caller, {
           services: ctx.services,
-          secrets: ctx.secrets,
           interactionMode: ctx.interactionMode,
+          secrets: ctx.secrets,
           pinnedA2aAnchor: ctx.pinnedA2aAnchor,
-          signal: ctx.signal
+          signal: ctx.signal,
+          onNotice: ctx.onNotice
         })
-        result = out.result
-        untrustedSourceLabel = out.untrustedSourceLabel
+        result = extraOut.result
+        untrustedSourceLabel = extraOut.untrustedSourceLabel
         break
       }
     }
     if (
-      (name === 'pipeline_create' || name === 'company_tool_add' || name === 'company_overview') &&
+      (name === 'pipeline_create' || name === 'company_tool_add' || name === 'company_overview' || name === 'approval_request') &&
       typeof result.text === 'string'
     ) {
       return { text: scrub(result.text), isError: false }

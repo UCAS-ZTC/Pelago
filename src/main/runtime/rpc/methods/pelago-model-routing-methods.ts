@@ -40,6 +40,7 @@ import {
   findPelagoBotBySelector,
   PELAGO_MODEL_BOT_ACTION_METHODS
 } from './pelago-model-bot-actions-methods'
+import { PELAGO_MODEL_SUBRUN_RPC_METHODS } from './pelago-model-subrun-rpc-methods'
 import {
   PELAGO_MODEL_CLEAR_LEDGER_METHOD,
   PELAGO_MODEL_FINOPS_METHOD
@@ -294,6 +295,7 @@ export const PELAGO_MODEL_ROUTING_METHODS = [
   }),
 
   ...PELAGO_MODEL_BOT_ACTION_METHODS,
+  ...PELAGO_MODEL_SUBRUN_RPC_METHODS,
   PELAGO_MODEL_FINOPS_METHOD,
   PELAGO_MODEL_CLEAR_LEDGER_METHOD
 ]

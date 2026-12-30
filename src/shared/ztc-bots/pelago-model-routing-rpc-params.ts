@@ -17,6 +17,7 @@ import {
   PelagoModelPolicySchema,
   PelagoModelPricingSchema
 } from './pelago-model-registry-schema'
+import { PELAGO_MODEL_SUBRUN_STATUSES } from './pelago-model-subrun-types'
 
 const CONTROL_CHAR_RE = /\p{Cc}/u
 const noControl = (label: string) => (v: string) => {
@@ -202,6 +203,28 @@ export const PelagoModelBotSwitchParams = lazyZodSchema(() => {
       .min(1)
       .max(320)
       .refine(noControl('reason'), 'Reason cannot contain control characters.'),
+    callerSessionId,
+    botToken
+  })
+})
+
+export const PelagoModelBotRunsParams = lazyZodSchema(() => {
+  const { callerSessionId, botToken } = pelagoBotCallerFields()
+  return z.strictObject({
+    botId: z.string().min(1).optional(),
+    id: z.string().trim().min(1).max(160).optional(),
+    status: z.enum(PELAGO_MODEL_SUBRUN_STATUSES).optional(),
+    limit: z.number().int().min(1).max(50).optional(),
+    callerSessionId,
+    botToken
+  })
+})
+
+export const PelagoModelBotStopParams = lazyZodSchema(() => {
+  const { callerSessionId, botToken } = pelagoBotCallerFields()
+  return z.strictObject({
+    botId: z.string().min(1).optional(),
+    id: z.string().trim().min(1).max(160),
     callerSessionId,
     botToken
   })

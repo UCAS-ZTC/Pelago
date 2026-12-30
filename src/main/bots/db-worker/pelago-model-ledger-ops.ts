@@ -27,7 +27,12 @@ export const PELAGO_MODEL_LEDGER_OPS = [
   'deleteCacheAffinityByProvider',
   'deleteCacheAffinityByKey',
   'deleteCacheAffinityByScopePrefix',
-  'deleteCacheAffinityExpired'
+  'deleteCacheAffinityExpired',
+  'upsertModelSubrun',
+  'getModelSubrun',
+  'listModelSubruns',
+  'markModelSubrunsDelivered',
+  'markRunningModelSubrunsInterrupted'
 ] as const satisfies readonly (keyof PelagoModelLedgerStore)[]
 
 export type PelagoModelLedgerOp = (typeof PELAGO_MODEL_LEDGER_OPS)[number]

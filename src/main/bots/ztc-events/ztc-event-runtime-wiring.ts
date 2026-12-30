@@ -19,6 +19,7 @@ import { isPipelinePrivilegedForEvent } from './ztc-event-bot-emit-guard'
 import { wakeBotFromZtcEvent } from './ztc-event-bot-wake'
 import { runEventPipelineRoute, runSandboxedEventCommand } from './ztc-event-command-runner'
 import { refreshShippedRulesOnStartup } from './ztc-event-default-triage'
+import { reconcileModelSubrunsOnStartup } from '../pelago-model-routing/pelago-model-subrun-wake'
 import { ZtcEventEngine } from './ztc-event-engine'
 import {
   buildAutomationFinishedEvent,
@@ -153,6 +154,9 @@ export class ZtcEventsHost {
     void refreshShippedRulesOnStartup(this.engine, () => this.hasActiveStore(), () => this.deps.runtime().bots.list())
     void this.deps.runtime().pelagoOrg.reconcileOnStartup()
     void this.deps.runtime().pelagoPipelines.start()
+    void reconcileModelSubrunsOnStartup(this.deps.runtime()).catch((error: unknown) => {
+      console.warn('[pelago-models] startup subrun recovery failed', error)
+    })
     void this.webhook.startIfEnabled().catch((error: unknown) => {
       console.warn('[ztc-events] failed to auto-start local webhook listener', error)
     })

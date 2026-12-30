@@ -45,6 +45,7 @@ const ACTION_FALLBACKS: Record<PelagoGovernanceAction, string> = {
   'pipeline.gate_approval': 'Decide whether an SOP pipeline continues',
   'company_tool.save': 'Save a tool for the company',
   'automation.limits.update': 'Relax Scheduled Task Limits',
+  'approval.matter_request': 'Skip a step or use an outside tool',
   'im.outbound_file_blocked': 'Blocked IM Outbound File',
   'exec.file_write': 'Write Project / Shared File',
   'exec.file_delete': 'Delete File',

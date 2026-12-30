@@ -7,7 +7,7 @@ import {
 } from '../../../../shared/ztc-bots/ztc-shared-bot-contract'
 import { botOfCaller } from '../../../bots/bot-of-caller'
 import {
-  authorizePelagoGovernance, isLocalHumanCliCaller, resolveCallerBotFromRpc
+  authorizePelagoGovernance, resolveCallerBotFromRpc
 } from '../../../bots/pelago-org/pelago-governance-runtime-auth'
 import { assertNoSecretsInStagedWrite } from '../../../bots/pelago-org/pelago-subordinate-fs-safe'
 import {
@@ -37,10 +37,9 @@ export const ZTC_BOTS_SHARED_MEMORY_METHODS = [
     handler: async (params, context) => {
       context.runtime.bots.assertEnabled()
       const resolved = resolveCallerBotFromRpc(context, params)
-      const isHumanCli = isLocalHumanCliCaller(context, params, resolved)
-      if (resolved.isAgent && !isHumanCli && !resolved.callerBot) {
+      if (resolved.isAgent && !resolved.callerBot) {
         throw new InvalidArgumentError(
-          'Only the desktop owner, local CLI, or a verified Pelago bot can add shared memory facts.'
+          'Only the desktop owner or a verified Pelago bot can add shared memory facts.'
         )
       }
       const gate = await authorizePelagoGovernance(context, params, {

@@ -3,6 +3,7 @@ import {
   findMatterGrant,
   resolveApprovalMatter
 } from '../bots/pelago-org/pelago-matter-approval-grants'
+import { checkRuntimeOwnerSaidSo } from '../bots/pelago-org/pelago-owner-said-so'
 import { loadRuntimeApprovedExternalReadPlaces } from '../bots/owner-named-places/approved-external-read-places'
 import { loadRuntimeApprovedExternalWritePlaces } from '../bots/owner-named-places/approved-external-write-places'
 import { matchStandingPermissionForCall } from '../bots/pelago-org/pelago-standing-permissions'
@@ -58,6 +59,8 @@ export function createPelagoDirectExecutionGovernanceBridge(
     workflowApprovalOf: (input) => workflowApprovalOfCall(runtime, input),
 
     standingPermissionOf: (input) => matchStandingPermissionForCall(runtime, input),
+
+    ownerSaidSoOf: (input) => checkRuntimeOwnerSaidSo(runtime, input),
 
     canReadOwnAgentSession: (input) => canEmployeeReadAgentSession(runtime, input),
 
@@ -124,7 +127,9 @@ export function createPelagoDirectExecutionGovernanceBridge(
           ? `[Approved ${input.approvedProposalId}] `
           : input.standingPermission
             ? `[Standing ${input.standingPermission.id}] `
-            : ''
+            : input.ownerSaidSo
+              ? `[Owner message ${input.ownerSaidSo.messageId}] `
+              : ''
         const verb = input.op === 'delete' ? 'Deleted' : input.op === 'create' ? 'Created' : 'Updated'
         const safePath = scrubDirectToolText(input.displayPath, secrets).slice(0, 180)
         await runtime.pelagoOrg.recordAudit({
@@ -136,7 +141,11 @@ export function createPelagoDirectExecutionGovernanceBridge(
           action: input.action,
           targetId: safePath,
           summary: `${prefix}${verb} ${safePath}`,
-          reason: noUndoReason(input.before),
+          reason:
+            noUndoReason(input.before) ??
+            (input.ownerSaidSo
+              ? `Allowed by owner message ${input.ownerSaidSo.messageId} in session ${input.ownerSaidSo.sessionId}`
+              : null),
           beforeJson: input.before ? JSON.stringify(input.before) : null,
           afterJson: JSON.stringify({
             ...after,
@@ -149,7 +158,15 @@ export function createPelagoDirectExecutionGovernanceBridge(
                   basis: `standing:${input.standingPermission.id}`,
                   standingPermissionId: input.standingPermission.id
                 }
-              : {})
+              : input.ownerSaidSo
+                ? {
+                    basis: `owner_message:${input.ownerSaidSo.messageId}`,
+                    ownerSaidSo: {
+                      ...input.ownerSaidSo,
+                      excerpt: scrubDirectToolText(input.ownerSaidSo.excerpt, secrets).slice(0, 120)
+                    }
+                  }
+                : {})
           })
         })
       } catch {
@@ -233,7 +250,9 @@ export function createPelagoDirectExecutionGovernanceBridge(
           ? `[Approved ${input.approvedProposalId}] `
           : input.standingPermission
             ? `[Standing ${input.standingPermission.id}] `
-            : ''
+            : input.ownerSaidSo
+              ? `[Owner message ${input.ownerSaidSo.messageId}] `
+              : ''
         const safeDetails: Record<string, unknown> = { irreversible: true }
         for (const [k, v] of Object.entries(input.details)) {
           safeDetails[k] = scrubGovernanceAuditValue(v, secrets, 0)
@@ -241,6 +260,12 @@ export function createPelagoDirectExecutionGovernanceBridge(
         if (input.standingPermission) {
           safeDetails.basis = `standing:${input.standingPermission.id}`
           safeDetails.standingPermissionId = input.standingPermission.id
+        } else if (input.ownerSaidSo) {
+          safeDetails.basis = `owner_message:${input.ownerSaidSo.messageId}`
+          safeDetails.ownerSaidSo = {
+            ...input.ownerSaidSo,
+            excerpt: scrubDirectToolText(input.ownerSaidSo.excerpt, secrets).slice(0, 120)
+          }
         }
         await runtime.pelagoOrg.recordAudit({
           actorKind: 'bot',
@@ -253,7 +278,9 @@ export function createPelagoDirectExecutionGovernanceBridge(
           summary: `${prefix}${scrubDirectToolText(input.summary, secrets).slice(0, 200)}`,
           reason: input.standingPermission
             ? `Allowed by standing permission ${input.standingPermission.id}`
-            : 'Irreversible external execution action',
+            : input.ownerSaidSo
+              ? `Allowed by owner message ${input.ownerSaidSo.messageId} in session ${input.ownerSaidSo.sessionId}`
+              : 'Irreversible external execution action',
           beforeJson: null,
           afterJson: JSON.stringify(safeDetails)
         })

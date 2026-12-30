@@ -120,7 +120,7 @@ const PUBLISHERS = new Set([
   ...TASK_RUNNERS, 'cargo', 'twine', 'poetry', 'uv', 'docker', 'podman', 'gem', 'dotnet', 'nuget', 'mvn', 'hf',
   'huggingface-cli'
 ])
-const PUBLISH_VERB_RE = /^(?:publish\w*|unpublish|push|upload|register|login|adduser|token|deploy|download)(?:$|:)/i
+const PUBLISH_VERB_RE = /^(?:publish\w*|unpublish|deprecate|owner|access|push|upload|register|login|adduser|token|deploy|download)(?:$|:)/i
 /** `docs:deploy`, `deploy-prod`, `release`; `build:release` only builds. */
 const PUBLISH_NAME_RE = /(?:^|[-_:.])(?:publish|unpublish|deploy)(?:$|[-_:.])|^(?:release|upload)(?:$|:)/i
 const CHECKING_NAME_RE = /test|spec|check|lint/i
@@ -139,7 +139,13 @@ function publishes({ program, args }: ShellCommand): boolean {
     const script = named[0] ?? ''
     return !/\s/.test(script) && isPublishName(programName(script).replace(/\.\w+$/, ''))
   }
-  if (isPublishName(program) || (/^(?:docker|podman)$/.test(program) && args.some((arg) => /^(?:--push|-H|--host(?:=|$)|--context(?:=|$)|push|login)$/.test(arg)))) {
+  if (
+    isPublishName(program) ||
+    (/^(?:docker|podman)$/.test(program) &&
+      args.some((arg) =>
+        /^(?:--push|-H|--host(?:=|$)|--context(?:=|$)|push|login|up|down|rm|rmi|remove|destroy|prune)$/.test(arg)
+      ))
+  ) {
     return true
   }
   if (!PUBLISHERS.has(program)) {

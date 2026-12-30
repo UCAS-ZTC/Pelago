@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { translate } from '@/i18n/i18n'
 import pelagoEn from '../../../../shared/i18n/pelago-en.json'
 import pelagoZhHant from '../../../../shared/i18n/pelago-zh-Hant.json'
@@ -33,6 +33,9 @@ function renderRow(
       onDecide={onDecide}
     />
   )
+  act(() => {
+    vi.advanceTimersByTime(1_050)
+  })
   return { ...view, onDecide }
 }
 
@@ -70,7 +73,13 @@ function memorySheet(
   })
 }
 
-afterEach(cleanup)
+beforeEach(() => {
+  vi.useFakeTimers()
+})
+afterEach(() => {
+  cleanup()
+  vi.useRealTimers()
+})
 
 describe('PelagoApprovalRequestRow', () => {
   it('says what a command is for before it shows the command', () => {
@@ -122,7 +131,7 @@ describe('PelagoApprovalRequestRow', () => {
         irreversible: true
       })
     )
-    expect(screen.getByText('Ops Lead wants to run a command')).toBeTruthy()
+    expect(screen.getByText('Ops Lead asks to go ahead with a step')).toBeTruthy()
     expect(container.querySelector('pre')?.textContent).toBe('npm run deploy')
     expect(screen.getByText('/srv/app')).toBeTruthy()
     expect(container.querySelector('[data-pelago-irreversible-badge]')).not.toBeNull()

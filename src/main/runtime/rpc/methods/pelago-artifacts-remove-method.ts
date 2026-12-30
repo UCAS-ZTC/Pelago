@@ -13,7 +13,7 @@ export const PELAGO_ARTIFACTS_REMOVE_METHOD = defineMethod({
   params: PelagoArtifactRemoveParams,
   handler: async (params, context) => {
     const resolved = requireArtifactCaller(context, params, 'pelago.artifacts.remove')
-    if (!resolved.isAgentCaller && !resolved.isHumanCli) {
+    if (!resolved.isAgentCaller) {
       assertHostDesktopOwner(
         context,
         'Only the desktop owner or producing bot can remove verified artifacts.'

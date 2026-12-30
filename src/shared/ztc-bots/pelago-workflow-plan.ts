@@ -108,12 +108,23 @@ export type PelagoWorkflowDraft = {
   updatedAt: number
 }
 
+export const PELAGO_WORKFLOW_CONFIRM_SOURCES = [
+  'chat_card',
+  'automations_page',
+  'home_dialog',
+  'cli',
+  'employee_chat'
+] as const
+export type PelagoWorkflowConfirmSource = (typeof PELAGO_WORKFLOW_CONFIRM_SOURCES)[number]
+export type PelagoWorkflowUiConfirmSource = 'chat_card' | 'automations_page' | 'home_dialog'
+
 export const PELAGO_WORKFLOW_DRAFT_METHODS = {
   list: 'pelago.pipelines.drafts.list',
   get: 'pelago.pipelines.drafts.get',
   /** Runs this revision once; nothing is switched on and no schedule starts. */
   trial: 'pelago.pipelines.drafts.trial',
   confirm: 'pelago.pipelines.drafts.confirm',
+  undoConfirm: 'pelago.pipelines.drafts.undoConfirm',
   discard: 'pelago.pipelines.drafts.discard'
 } as const
 
@@ -121,8 +132,19 @@ export type PelagoWorkflowDraftListResult = { drafts: PelagoWorkflowDraft[] }
 /** `draft: null`: it was confirmed or discarded meanwhile. */
 export type PelagoWorkflowDraftGetResult = { draft: PelagoWorkflowDraft | null }
 export type PelagoWorkflowDraftAnswerParams = { pipelineId: string; revision: number }
+export type PelagoWorkflowDraftConfirmParams = PelagoWorkflowDraftAnswerParams & {
+  confirmSource?: PelagoWorkflowUiConfirmSource
+}
 export type PelagoWorkflowDraftTrialResult = { runId: string }
-export type PelagoWorkflowDraftConfirmResult = { pipeline: PelagoPipelineDefinition }
+export type PelagoWorkflowDraftConfirmResult = {
+  pipeline: PelagoPipelineDefinition
+  confirmedAt?: number
+  undoDeadlineAt?: number
+}
+export type PelagoWorkflowDraftUndoConfirmResult = {
+  restored: true
+  draft: PelagoWorkflowDraft
+}
 
 /** On the chat row that shows a draft in the conversation it was made in. */
 export type PelagoWorkflowDraftNotice = { pipelineId: string; revision: number; name: string }

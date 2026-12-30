@@ -1,21 +1,24 @@
-// Extracts bounded pre/post workspace file changes recorded for `exec.shell` governance audits.
+// Extracts bounded pre/post workspace file changes recorded for `exec.shell` governance audit entries.
 import type { PelagoExecShellWorkspaceChanges } from '../../../../shared/ztc-bots/pelago-governance-contract'
 
-export function extractShellWorkspaceChanges(
-  afterJson: string | null
-): PelagoExecShellWorkspaceChanges | null {
-  if (!afterJson) {
+function parseJsonObject(raw: string | null | undefined): Record<string, unknown> | null {
+  if (!raw) {
     return null
   }
-  let after: Record<string, unknown> | null = null
   try {
-    const parsed = JSON.parse(afterJson) as unknown
-    after = parsed && typeof parsed === 'object' && !Array.isArray(parsed)
+    const parsed = JSON.parse(raw) as unknown
+    return parsed && typeof parsed === 'object' && !Array.isArray(parsed)
       ? (parsed as Record<string, unknown>)
       : null
   } catch {
     return null
   }
+}
+
+export function extractShellWorkspaceChanges(
+  afterJson: string | null
+): PelagoExecShellWorkspaceChanges | null {
+  const after = parseJsonObject(afterJson)
   const raw = after?.workspaceChanges
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
     return null

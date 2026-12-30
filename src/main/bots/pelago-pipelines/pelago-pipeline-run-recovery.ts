@@ -5,6 +5,7 @@ import {
   ensureRecoveredApprovalProposal,
   findPendingApprovalStepForRecovery
 } from './pelago-pipeline-recovery-helpers'
+import { revokeMatterRequestGrantsForPipelineRun } from '../pelago-org/pelago-matter-request-grants'
 import { findUpdateInterruptedPipelineRun } from '../../runtime/recovery/update-quit-recovery-snapshot'
 import type { PipelineControlContext } from './pelago-pipeline-run-controls'
 import { PipelinePauseSignal } from './pelago-pipeline-signals'
@@ -77,6 +78,7 @@ export async function cancelPipelineRun(
     return store.getRun(runId)
   }
   const { run: canceled, previousCursor } = result
+  revokeMatterRequestGrantsForPipelineRun(runId)
   ctx.activeControllers.get(runId)?.abort(new Error(msg))
   ctx.activeControllers.delete(runId)
   if (previousCursor.pendingApprovalProposalId) {

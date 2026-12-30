@@ -3,7 +3,9 @@ import { PELAGO_ROUTABLE_TIERS } from '../../shared/ztc-bots/pelago-model-regist
 import type { ModelFabricIrTool } from '../model-fabric/model-fabric-ir-types'
 import { defaultDirectToolRegistry } from './pelago-direct-tool-registry'
 import { PELAGO_DIRECT_PIPELINE_AND_MEMORY_TOOLS } from './pelago-direct-collab-tool-defs-ops'
-import { PELAGO_DIRECT_APPROVAL_TOOL } from './pelago-direct-collab-tool-defs-approval'
+import { PELAGO_DIRECT_DASHBOARD_CARD_TOOL } from './pelago-direct-collab-tool-defs-cards'
+import { PELAGO_DIRECT_APPROVAL_TOOLS } from './pelago-direct-collab-tool-defs-approval'
+import { PELAGO_DIRECT_MODEL_SUBRUN_TOOLS } from './pelago-direct-collab-tool-defs-model'
 import { PELAGO_DIRECT_COMPANY_TOOLS } from './pelago-direct-collab-tool-defs-company'
 import { PELAGO_DIRECT_TEAMMATE_TOOLS } from './pelago-direct-collab-tool-defs-teammate'
 import {
@@ -36,7 +38,7 @@ export {
 
 export const PELAGO_DIRECT_COLLAB_TOOL_NAMES = [
   'delegation_dispatch', 'delegation_report', 'delegation_escalate', 'delegation_action',
-  'delegation_list', 'approval_decide', 'teammate_send', 'teammate_reply', 'dashboard_card_upsert',
+  'delegation_list', 'approval_decide', 'approval_request', 'model_runs', 'model_stop', 'teammate_send', 'teammate_reply', 'dashboard_card_upsert',
   'pipeline_list', 'pipeline_create', 'pipeline_run', 'pipeline_run_status',
   'shared_memory_read', 'shared_memory_write', 'im_send_file', 'draft_email', 'company_tool_add', 'company_overview',
   ...PELAGO_DIRECT_DEV_AND_ARTIFACT_TOOL_NAMES,
@@ -201,63 +203,11 @@ export const PELAGO_DIRECT_COLLAB_TOOLS: readonly ModelFabricIrTool[] = [
       }
     }
   },
-  PELAGO_DIRECT_APPROVAL_TOOL,
+  ...PELAGO_DIRECT_APPROVAL_TOOLS,
+  ...PELAGO_DIRECT_MODEL_SUBRUN_TOOLS,
   ...PELAGO_DIRECT_COMPANY_TOOLS,
   ...PELAGO_DIRECT_TEAMMATE_TOOLS,
-  {
-    name: 'dashboard_card_upsert',
-    description:
-      'Create or update a live executive Briefing Dashboard card visible to the owner on the Company Mode Home page. It writes text and metrics; for a chart, add points to the saved card with the shell command `pelago bot card patch <card-id> --series <id> --x <label> --y <num> --create-chart`. Saving a card again replaces all of it, its charts too.',
-    inputSchema: {
-      type: 'object',
-      properties: {
-        card_id: {
-          type: 'string',
-          description: 'Stable slug ID matching `[a-z0-9][a-z0-9_-]{0,63}` (e.g. `q4-executive-brief`).'
-        },
-        title: { type: 'string', description: 'Clear card title.' },
-        subtitle: { type: 'string', description: 'Optional short subtitle or timestamp context.' },
-        status: {
-          type: 'string',
-          enum: ['ok', 'warn', 'error', 'info', 'neutral'],
-          description: 'Visual status tone (default `info`).'
-        },
-        markdown: {
-          type: 'string',
-          description: 'Structured Markdown summary body rendered inside the card.'
-        },
-        metrics: {
-          type: 'array',
-          description: 'Optional KPI metrics displayed as compact tiles.',
-          items: {
-            type: 'object',
-            properties: {
-              label: { type: 'string', description: 'Metric label.' },
-              value: { type: 'string', description: 'Formatted metric value.' },
-              delta: { type: 'string', description: 'Optional delta string (e.g. `+12%`).' },
-              trend: { type: 'string', enum: ['up', 'down', 'flat'] }
-            },
-            required: ['label', 'value']
-          }
-        },
-        tags: {
-          type: 'array',
-          description: 'Optional short topic tags (up to 6).',
-          items: { type: 'string' }
-        },
-        shared: {
-          type: 'boolean',
-          description: 'Publish into shared company briefing feed instead of only your employee scope.'
-        },
-        span: {
-          type: 'integer',
-          enum: [1, 2],
-          description: 'Card column width: `1` (normal) or `2` (wide).'
-        }
-      },
-      required: ['card_id', 'title']
-    }
-  },
+  PELAGO_DIRECT_DASHBOARD_CARD_TOOL,
   ...PELAGO_DIRECT_PIPELINE_AND_MEMORY_TOOLS,
   ...PELAGO_DIRECT_DEV_AND_ARTIFACT_TOOLS,
   ...PELAGO_DIRECT_A2A_TOOLS,

@@ -1,4 +1,5 @@
 // Process-wide in-memory waiter registry bridging suspended execution tool calls to durable governance proposals.
+import type { PelagoApprovalBoundary } from '../../../shared/ztc-bots/pelago-approval-boundary'
 import type { PelagoGovernanceAction } from '../../../shared/ztc-bots/pelago-governance-contract'
 import type { StandingOfferGrant } from '../../pelago-direct/pelago-direct-standing-approval'
 import type { VaultStandingCallRequest } from '../pelago-vault/pelago-credential-vault-owner-words'
@@ -8,6 +9,8 @@ import {
   findPendingProposalIdsForMatter,
   findPendingProposalIdsForStandingOffer,
   findPendingProposalIdsForVaultCall,
+  hasPendingSubscriberForDelegation,
+  hasPendingSubscriberForSessions,
   matchesJoinableProposal,
   type ExecutionApprovalDecision,
   type ExecutionApprovalWaiterHandle,
@@ -118,6 +121,7 @@ export function registerExecutionApprovalWaiter(input: {
   fingerprint: string
   callKey?: string
   matter?: ApprovalMatter
+  boundary?: PelagoApprovalBoundary
   vaultCall?: VaultStandingCallRequest
   standingOffer?: StandingOfferGrant
   ready?: Promise<PendingExecutionReady>
@@ -145,6 +149,7 @@ export function registerExecutionApprovalWaiter(input: {
     ...(input.callKey ? { callKey: input.callKey } : {}),
     createdAt: Date.now(),
     ...(input.matter ? { matter: input.matter } : {}),
+    ...(input.boundary ? { boundary: input.boundary } : {}),
     ...(input.vaultCall ? { vaultCall: input.vaultCall } : {}),
     ...(input.standingOffer ? { standingOffer: input.standingOffer } : {}),
     ...(input.ready ? { ready: input.ready } : {}),
@@ -166,16 +171,23 @@ export function joinExecutionApprovalWaiter(input: {
   delegationId?: string | null
   action: PelagoGovernanceAction
   matter?: ApprovalMatter
+  boundary?: PelagoApprovalBoundary
   callKey?: string
   signal?: AbortSignal
 }): (ExecutionApprovalWaiterHandle & {
   ready?: Promise<PendingExecutionReady>
   alreadyWaitingInSession: boolean
 }) | null {
-  if (!input.matter || !input.callKey || input.signal?.aborted) {
+  if (!input.matter || (!input.callKey && !input.boundary) || input.signal?.aborted) {
     return null
   }
-  const criteria = { botId: input.botId, action: input.action, matter: input.matter, callKey: input.callKey }
+  const criteria = {
+    botId: input.botId,
+    action: input.action,
+    matter: input.matter,
+    ...(input.callKey ? { callKey: input.callKey } : {}),
+    ...(input.boundary ? { boundary: input.boundary } : {})
+  }
   for (const proposal of waitersByProposalId.values()) {
     if (!matchesJoinableProposal(proposal, criteria)) {
       continue
@@ -269,31 +281,12 @@ export function pendingProposalIdsForStandingOffer(grant: StandingOfferGrant): s
 
 /** True when any session in `sessionIds` currently has an execution tool call paused for Founder approval. */
 export function hasPendingExecutionApprovalForSession(sessionIdOrIds: string | readonly string[]): boolean {
-  if (waitersByProposalId.size === 0) {
-    return false
-  }
-  const set = typeof sessionIdOrIds === 'string' ? new Set([sessionIdOrIds]) : new Set(sessionIdOrIds)
-  for (const proposal of waitersByProposalId.values()) {
-    for (const sub of proposal.subscribers.values()) {
-      if (set.has(sub.sessionId)) {
-        return true
-      }
-    }
-  }
-  return false
+  return waitersByProposalId.size > 0 && hasPendingSubscriberForSessions(waitersByProposalId.values(), sessionIdOrIds)
 }
 
 /** True when `delegationId` currently has an execution tool call paused for Founder approval. */
 export function hasPendingExecutionApprovalForDelegation(delegationId: string): boolean {
-  if (!delegationId || waitersByProposalId.size === 0) {
-    return false
-  }
-  for (const proposal of waitersByProposalId.values()) {
-    if (proposal.delegationId === delegationId || Array.from(proposal.subscribers.values()).some((s) => s.delegationId === delegationId)) {
-      return true
-    }
-  }
-  return false
+  return Boolean(delegationId) && waitersByProposalId.size > 0 && hasPendingSubscriberForDelegation(waitersByProposalId.values(), delegationId)
 }
 
 /** Cancels all pending execution approval waiters bound to a closed/aborted session and returns their proposal IDs. */

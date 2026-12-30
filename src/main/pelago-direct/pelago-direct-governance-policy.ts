@@ -71,7 +71,7 @@ export function computeExecutionApprovalFingerprint(input: {
 export function classifyExecutionGovernanceGate(input: {
   toolName: string
   args: Record<string, unknown>
-  sessionId?: string
+  sessionId?: string; actorBotId?: string
   turnId?: string
   launchDirectory?: string
   readonlyAllowedDirs?: readonly string[]

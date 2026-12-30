@@ -9,6 +9,11 @@ import { evaluateExternalWriteAccess } from '../bots/owner-named-places/external
 import { normalizeComparablePath } from '../bots/owner-named-places/owner-named-write-policy'
 import { extractBrowserActionProposalFields } from './pelago-direct-browser-governance'
 import type { PelagoDirectExecutionGovernanceBridge } from './pelago-direct-exec-governance-helpers'
+import {
+  formatExternalGrantProposalCopy,
+  resolveExternalDeletePreApproval
+} from './pelago-direct-external-delete-approval'
+export { formatExternalGrantProposalCopy }
 import { applyDirectHashlineEditsToText, readDirectPriorForWrite } from './pelago-direct-file-io'
 import { directFileToolVerb } from './pelago-direct-file-write-tools'
 import { buildPreApprovalFileDiffPreview } from './pelago-direct-tool-exec-audit-preview'
@@ -139,7 +144,10 @@ export async function askExternalReadSheet(args: {
     browserFields: extractBrowserActionProposalFields(call.name, parsedArgs, ctx.sessionId),
     diffPreview: undefined,
     matterScope: null,
-    externalReadGrant: grant
+    externalReadGrant: grant,
+    boundary: 'outside_folder',
+    boundaryTarget: grant.path,
+    boundaryDetail: { actionKind: 'outside_folder_read', target: grant.path }
   })
   const approval = await requestExecutionApprovalWithNotices({
     bridge,
@@ -204,6 +212,9 @@ export async function askExternalWriteOrDeleteSheet(args: {
   const diffPreview = isDelete
     ? undefined
     : await buildPreApprovalFileDiffPreview(call.name, parsedArgs, canonicalPath, displayPath)
+  const { deleteMatter, priorProposalId, ownerSaidSo } = await resolveExternalDeletePreApproval({
+    isDelete, canonicalPath, displayPath, ctx, bridge, governancePolicy
+  })
   const { waitNotice, request } = buildExecutionApprovalRequest({
     call, parsedArgs, ctx, actorBotId, decision, governancePolicy,
     mcpMeta: undefined,
@@ -211,12 +222,18 @@ export async function askExternalWriteOrDeleteSheet(args: {
     preApprovalSnap: preSnap,
     preGitCheck: null, precheckedVault: null, server: null, precheckedA2a: null,
     browserFields: extractBrowserActionProposalFields(call.name, parsedArgs, ctx.sessionId),
-    diffPreview, matterScope: null,
-    externalWriteGrant: effectiveGrant ?? null
+    diffPreview, matterScope: deleteMatter,
+    externalWriteGrant: effectiveGrant ?? null,
+    boundary: isDelete ? 'lasting_delete' : 'outside_folder',
+    boundaryTarget: effectiveGrant?.path ?? displayPath,
+    boundaryDetail: { actionKind: isDelete ? 'lasting_delete' : 'outside_folder_write', target: effectiveGrant?.path ?? displayPath }
   })
-  const approval = await requestExecutionApprovalWithNotices({
-    bridge, ctx, decision, waitNotice, request, precheckedA2a: null
-  })
+  const approval =
+    (priorProposalId ? { approved: true as const, proposalId: priorProposalId } : null) ??
+    (ownerSaidSo ? { approved: true as const } : null) ??
+    (await requestExecutionApprovalWithNotices({
+      bridge, ctx, decision, waitNotice, request, precheckedA2a: null
+    }))
   if (approval.interrupted || ctx.signal.aborted) {
     return { kind: 'interrupted', message: approval.note || 'Execution canceled while waiting for approval.' }
   }
@@ -251,44 +268,11 @@ export async function askExternalWriteOrDeleteSheet(args: {
   return {
     kind: 'approved',
     approvedProposalId: approval.proposalId,
+    ...(ownerSaidSo ? { ownerSaidSo } : {}),
     ...(effectiveGrant ? { grantedExternalWrite: effectiveGrant } : {}),
     ...(!effectiveGrant && !isDelete ? { grantedOneShotWritePath: canonicalPath } : {}),
     ...(isDelete ? { grantedOneShotDeletePath: canonicalPath } : {}),
     preCapturedFileTarget: { absPath: canonicalPath, displayPath, before: preSnap },
     governancePolicy
   }
-}
-
-/** Formats summary & impact copy for chat-scoped `externalReadGrant` / `externalWriteGrant` proposals. */
-export function formatExternalGrantProposalCopy(
-  extRead?: PelagoExternalReadGrant | null,
-  extWrite?: PelagoExternalWriteGrant | null
-): {
-  extGrant: PelagoExternalReadGrant | undefined
-  extWriteGrant: PelagoExternalWriteGrant | undefined
-  hasExtGrant: boolean
-  summary: string | null
-  impact: string | null
-} {
-  const extGrant = extRead ?? undefined
-  const extWriteGrant = !extGrant ? (extWrite ?? undefined) : undefined
-  const summary = extGrant
-    ? extGrant.kind === 'file'
-      ? `View file ${extGrant.path} (read-only)`
-      : `View folder ${extGrant.path} (read-only)`
-    : extWriteGrant
-      ? extWriteGrant.kind === 'file'
-        ? `Edit file ${extWriteGrant.path}`
-        : `Edit files in ${extWriteGrant.path}`
-      : null
-  const impact = extGrant
-    ? extGrant.kind === 'file'
-      ? `View file ${extGrant.path} (read-only), and won't ask again in this chat.`
-      : `View contents of ${extGrant.path} (read-only), and won't ask again in this chat.`
-    : extWriteGrant
-      ? extWriteGrant.kind === 'file'
-        ? `Edit file ${extWriteGrant.path}. Every change can be undone, and won't ask again in this chat.`
-        : `Edit files in ${extWriteGrant.path}. Every change can be undone, and won't ask again in this chat.`
-      : null
-  return { extGrant, extWriteGrant, hasExtGrant: Boolean(extGrant || extWriteGrant), summary, impact }
 }

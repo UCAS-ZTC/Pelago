@@ -201,6 +201,8 @@ export function extractGovernanceDetailHint(
       return cleanSnippet(readNestedObject(payload, 'draft')?.name) ?? target
     case 'automation.limits.update':
       return cleanSnippet(payload?.automationName) ?? extractQuotedName(strippedSummary) ?? target
+    case 'approval.matter_request':
+      return cleanSnippet(payload?.displayTarget, 72) ?? cleanSnippet(payload?.what, 72) ?? target
     case 'im.outbound_file_blocked': {
       const fileName = cleanSnippet(after?.fileName, 64) ?? extractQuotedName(strippedSummary) ?? target
       const category = cleanSnippet(after?.category, 32)

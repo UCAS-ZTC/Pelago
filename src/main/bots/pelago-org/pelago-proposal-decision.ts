@@ -282,7 +282,9 @@ async function decideAndApplyPelagoProposalLocked(
   }
   if (
     input.decision === 'rejected' &&
-    (isPelagoExecutionGovernanceAction(decided.action) || decided.action === 'company_tool.save')
+    (isPelagoExecutionGovernanceAction(decided.action) ||
+      decided.action === 'company_tool.save' ||
+      decided.action === 'approval.matter_request')
   ) {
     resolveExecutionApprovalWaiter(decided.proposalId, {
       approved: false,

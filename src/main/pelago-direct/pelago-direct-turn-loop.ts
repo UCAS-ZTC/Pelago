@@ -9,11 +9,12 @@ import { readMalformedFrameCount } from '../model-fabric/model-fabric-sse-usage'
 import { rememberSessionExecutedModel } from '../native-chat/agent-session-wire/journal-ingress/pelago-turn-routing-cache'
 import { addDirectIrUsage } from './pelago-direct-journal-input'
 import { scrubDirectToolText } from './pelago-direct-output-sanitizer'
-import {
-  prependDirectReferencePointerCards,
-  scheduleDirectTurnThreadBriefUpdate
-} from './pelago-direct-reference-tool'
+import { scheduleDirectTurnThreadBriefUpdate } from './pelago-direct-reference-tool'
 import { MAX_STEERING_EXTRA_ITERATIONS } from './pelago-direct-steering'
+import {
+  markDirectSessionTurnActive,
+  markDirectSessionTurnInactive
+} from './pelago-direct-subrun-inbox'
 import {
   streamDirectIteration,
   type DirectStreamIterationResult
@@ -39,7 +40,10 @@ import {
   checkDirectTurnBudgetHardLock
 } from './pelago-direct-turn-loop-completion'
 import { createCirclesWatch } from './pelago-direct-circles-watch'
-import { prepareDirectTurnLoopState } from './pelago-direct-turn-loop-setup'
+import {
+  enrichDirectTurnUserParts,
+  prepareDirectTurnLoopState
+} from './pelago-direct-turn-loop-setup'
 import { createDirectStreamResetRetry } from './pelago-direct-stream-reset-retry'
 import { streamDirectWithRecovery } from './pelago-direct-turn-recovery'
 
@@ -52,16 +56,7 @@ export type {
 export async function runPelagoDirectTurnLoop(
   params: PelagoDirectTurnParams
 ): Promise<PelagoDirectTurnResult> {
-  const allowedWorkspaceRoots = [
-    params.launchDirectory, ...(params.writableAllowedDirs ?? []),
-    ...(params.readonlyAllowedDirs ?? []), ...(params.readonlyAllowedWorkspaces?.map((w) => w.rootPath) ?? [])
-  ].filter(Boolean)
-  const enrichedUserParts = await prependDirectReferencePointerCards({
-    sessionId: params.sessionId,
-    messageId: params.turnScope.kind === 'turn' ? params.turnScope.turnItemId : params.sessionId,
-    userParts: params.userParts,
-    ctx: { sessionId: params.sessionId, launchDirectory: params.launchDirectory, allowedWorkspaceRoots, workspaceId: params.worktreeId ?? null, callerBotId: params.botId ?? null, actsForOwner: params.actsForOwner === true, vaultSecrets: params.vaultSecrets ?? [] }
-  }).catch(() => params.userParts)
+  const enrichedUserParts = await enrichDirectTurnUserParts(params)
   const messages: ModelFabricIrMessage[] = [
     ...params.history.map((m) => ({ role: m.role, parts: [...m.parts] })),
     { role: 'user', parts: [...enrichedUserParts] }
@@ -94,6 +89,7 @@ export async function runPelagoDirectTurnLoop(
     failure?: AgentSessionFailureFact
   ): PelagoDirectTurnResult => buildOutcome('failed', iterations, { errorMessage, failure })
 
+  markDirectSessionTurnActive(params.sessionId)
   try {
     const prepared = await prepareDirectTurnLoopState(params)
     if (!prepared.ok) {
@@ -303,6 +299,7 @@ export async function runPelagoDirectTurnLoop(
 
     return failed(effectiveMaxIterations, `Stopped after the ${effectiveMaxIterations} steps that were asked for.`)
   } finally {
+    markDirectSessionTurnInactive(params.sessionId)
     params.steering?.seal()
     params.sink.setActivity?.(null)
   }

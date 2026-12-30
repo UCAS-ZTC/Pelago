@@ -5,6 +5,7 @@ import {
 } from '../../shared/ztc-bots/pelago-controlled-browser-contract'
 import type { PelagoGovernancePolicy } from '../../shared/ztc-bots/pelago-org-schema'
 import type { PelagoWebAccessPolicy } from '../../shared/ztc-bots/pelago-web-access-policy'
+import { hasMatterOutsideToolGrant } from '../bots/pelago-org/pelago-matter-request-grants'
 import {
   assertControlledBrowserUrlSyntactic,
   normalizeBrowserElementRef
@@ -51,6 +52,7 @@ export function classifyBrowserActionGovernanceGate(input: {
   toolName: string
   args: Record<string, unknown>
   sessionId?: string
+  actorBotId?: string
   governancePolicy: PelagoGovernancePolicy
   actsForOwner: boolean
   webAccessPolicy?: PelagoWebAccessPolicy
@@ -65,7 +67,16 @@ export function classifyBrowserActionGovernanceGate(input: {
       reason: `Controlled browser tool "${input.toolName}" is blocked on external/untrusted triggers (requires verified owner provenance).`
     }
   }
-  if (input.webAccessPolicy && !input.webAccessPolicy.enabled) {
+  if (
+    input.webAccessPolicy &&
+    !input.webAccessPolicy.enabled &&
+    !hasMatterOutsideToolGrant({
+      actorBotId: input.actorBotId,
+      sessionId: input.sessionId,
+      targetKind: 'tool_browser',
+      governancePolicy: input.governancePolicy
+    })
+  ) {
     return {
       mode: 'deny',
       reason: 'Controlled built-in browser is disabled for this employee by company/employee policy.'
@@ -146,6 +157,8 @@ export function extractBrowserActionProposalFields(
 ): {
   url?: string
   domain?: string
+  elementLabel?: string
+  elementRole?: string
   priorAnchor?: string
   pinnedTarget?: ControlledBrowserPinnedTargetExpectation
 } {
@@ -161,12 +174,16 @@ export function extractBrowserActionProposalFields(
   const peek = sessionId ? peekControlledBrowserTarget(sessionId, ref) : null
   const url = peek?.currentUrl || ''
   const domain = url ? safeBrowserDomainOf(url) : ''
+  const elementLabel = peek?.element?.label?.trim() || undefined
+  const elementRole = peek?.element?.role?.trim() || undefined
   const pinnedTarget = buildPinnedBrowserTarget(toolName, args, sessionId) ?? undefined
   const priorAnchor =
     url && peek?.element ? `${url}#${ref ?? ''}:${peek.element.tag}:${peek.element.label}` : undefined
   return {
     ...(url ? { url } : {}),
     ...(domain ? { domain } : {}),
+    ...(elementLabel ? { elementLabel } : {}),
+    ...(elementRole ? { elementRole } : {}),
     ...(priorAnchor ? { priorAnchor } : {}),
     ...(pinnedTarget ? { pinnedTarget } : {})
   }

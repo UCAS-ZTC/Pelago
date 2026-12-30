@@ -10,13 +10,13 @@ import type { ReadOnlySessionMode } from '../bots/bot-look-around-policy'
 import type { ModelFabricIrTool } from '../model-fabric/model-fabric-ir-types'
 import { canBotSeeCompanyOverview } from './pelago-direct-collab-tool-defs-company'
 import { PELAGO_DIRECT_A2A_TOOLS } from './pelago-direct-collab-tool-defs-a2a'
+import { PELAGO_DIRECT_APPROVAL_REQUEST_TOOL } from './pelago-direct-collab-tool-defs-approval'
 import { PELAGO_DIRECT_DEV_AND_ARTIFACT_TOOLS } from './pelago-direct-collab-tool-defs-dev'
+import { PELAGO_DIRECT_MODEL_SUBRUN_TOOLS } from './pelago-direct-collab-tool-defs-model'
 import {
-  optBoundedInt,
   optBoundedStr,
   optEnum,
   optStrArray,
-  parseOptionalJsonObject,
   reqBoundedStr
 } from './pelago-direct-collab-executor-dev'
 import type { PelagoDirectCollabCaller, PelagoDirectCollabServices } from './pelago-direct-collab-types'
@@ -99,50 +99,6 @@ export async function executeDirectAutomationCollabTool(
   })
 }
 
-export async function executeDirectA2aCollabTool(
-  name: 'a2a_list_peers' | 'a2a_delegate',
-  args: Record<string, unknown>,
-  caller: PelagoDirectCollabCaller,
-  ctx: {
-    services: PelagoDirectCollabServices
-    secrets: readonly string[]
-    interactionMode?: string
-    pinnedA2aAnchor?: string | null
-    signal?: AbortSignal
-  }
-): Promise<{ result: Record<string, unknown>; untrustedSourceLabel?: string }> {
-  if (name === 'a2a_list_peers') {
-    if (!ctx.services.listA2aPeers) {
-      throw new Error('Cross-team A2A service is unavailable in this session.')
-    }
-    return ctx.services.listA2aPeers(
-      caller,
-      {
-        refreshPeerId: optBoundedStr(args, 'refresh_peer_id', 120),
-        interactionMode: ctx.interactionMode,
-        secrets: ctx.secrets
-      },
-      ctx.signal
-    )
-  }
-  if (!ctx.services.delegateA2a) {
-    throw new Error('Cross-team A2A service is unavailable in this session.')
-  }
-  return ctx.services.delegateA2a(
-    caller,
-    {
-      peerId: reqBoundedStr(args, 'peer_id', 120),
-      prompt: reqBoundedStr(args, 'prompt', 16_000),
-      skillId: optBoundedStr(args, 'skill_id', 120),
-      context: parseOptionalJsonObject(args.context_json, 'context_json'),
-      timeoutSeconds: optBoundedInt(args, 'timeout_seconds', 5, 180),
-      secrets: ctx.secrets,
-      expectedToctouAnchor: ctx.pinnedA2aAnchor
-    },
-    ctx.signal
-  )
-}
-
 const READ_ONLY_COLLAB_TOOLS = defaultDirectToolRegistry.namesByPredicate(
   (d) => d.readOnlyCollab === true
 )
@@ -184,9 +140,12 @@ export function selectDirectCollabTools(
     if (!input.hasBoundPersona) {
       return []
     }
-    return [...PELAGO_DIRECT_DEV_AND_ARTIFACT_TOOLS, ...PELAGO_DIRECT_A2A_TOOLS].filter((tool) =>
-      readOnlyOnly ? READ_ONLY_COLLAB_TOOLS.has(tool.name) : true
-    )
+    return [
+      ...PELAGO_DIRECT_DEV_AND_ARTIFACT_TOOLS,
+      ...PELAGO_DIRECT_A2A_TOOLS,
+      PELAGO_DIRECT_APPROVAL_REQUEST_TOOL,
+      ...PELAGO_DIRECT_MODEL_SUBRUN_TOOLS
+    ].filter((tool) => (readOnlyOnly ? READ_ONLY_COLLAB_TOOLS.has(tool.name) : true))
   }
   const policy = input.policy ?? 'balanced'
   const auth = effectiveBotAuthority(input.bot, policy)
@@ -210,9 +169,6 @@ export function selectDirectCollabTools(
       return canSeeOverview
     }
     if (MANAGER_ONLY_COLLAB_TOOLS.has(name) && !canManageSubs) {
-      return false
-    }
-    if (name === 'pipeline_create' && !auth.manageScopedEventRules) {
       return false
     }
     return name !== 'im_send_file' || input.hasChatApp !== false

@@ -15,6 +15,7 @@ import {
   precheckCollabA2aDelegate
 } from './pelago-direct-collab-a2a-ops'
 import { decideCollabApproval } from './pelago-direct-collab-approval-tool'
+import { createPelagoDirectExtraCollabServices } from './pelago-direct-collab-services-extra'
 import { getCollabCompanyOverview } from './pelago-direct-collab-company-tool'
 import { inspectCollabArtifacts } from './pelago-direct-collab-artifact-ops'
 import {
@@ -153,6 +154,7 @@ export function createPelagoDirectCollabServices(
       actOnCollabDelegation(runtime, await requireVerifiedOwnerBot(runtime, caller), input),
     decideApproval: async (caller, input) =>
       decideCollabApproval(runtime, await requireVerifiedOwnerBot(runtime, caller), input),
+    ...createPelagoDirectExtraCollabServices(runtime, requireVerifiedOwnerBot),
     listDelegations: async (caller, input) =>
       listCollabDelegations(runtime, await requireVerifiedOwnerBot(runtime, caller), input),
     sendTeammateMessage: async (caller, input) =>

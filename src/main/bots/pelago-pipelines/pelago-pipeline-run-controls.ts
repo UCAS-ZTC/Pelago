@@ -9,6 +9,7 @@ import {
   expireApprovalRunIfTimedOut,
   findEnclosingLoopId
 } from './pelago-pipeline-approval-timeout'
+import { revokeMatterRequestGrantsForPipelineRun } from '../pelago-org/pelago-matter-request-grants'
 import type { PelagoPipelineEngineDeps } from './pelago-pipeline-engine'
 import {
   applyPersistedCostCapForResume,
@@ -266,6 +267,7 @@ export async function decidePipelineGate(
     })
   )?.run
   if (rejected) {
+    revokeMatterRequestGrantsForPipelineRun(runId)
     if (prevProposalId) {
       await ctx.deps
         .settleApprovalProposal?.(prevProposalId, 'rejected', note)

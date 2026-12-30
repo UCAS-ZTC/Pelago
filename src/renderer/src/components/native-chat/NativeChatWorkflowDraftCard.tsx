@@ -2,10 +2,11 @@
 // it is answered or a newer plan took its place, the card is one quiet line.
 import { useContext } from 'react'
 import { RefreshCw, Workflow } from 'lucide-react'
+import { PelagoWorkflowConfirmedRow } from '@/components/pelago-workflows/PelagoWorkflowConfirmedRow'
 import { PelagoWorkflowDraftBody } from '@/components/pelago-workflows/PelagoWorkflowDraftBody'
 import { useWorkflowDraft } from '@/components/pelago-workflows/use-workflow-draft'
 import {
-  answeredHere,
+  useAnsweredWorkflowRecord,
   type WorkflowDraftOutcome
 } from '@/components/pelago-workflows/use-workflow-draft-card'
 import { Button } from '@/components/ui/button'
@@ -43,7 +44,7 @@ function QuietLine({
   children
 }: {
   timestamp: number | null
-  children: string
+  children: React.ReactNode
 }): React.JSX.Element {
   return (
     <NativeChatEventRow icon={<Workflow aria-hidden className="size-3.5" />} timestamp={timestamp}>
@@ -67,6 +68,7 @@ export function NativeChatWorkflowDraftCard({
   const bots = useBots().filter((bot) => bot.hostId === hostId)
   const { pipelineId, revision, name } = notice
   const { reading, refresh } = useWorkflowDraft({ hostId, target, pipelineId })
+  const answered = useAnsweredWorkflowRecord(hostId, pipelineId, revision)
 
   if (reading.status === 'unsupported') {
     return (
@@ -80,17 +82,25 @@ export function NativeChatWorkflowDraftCard({
     )
   }
   if (reading.status === 'ready' && reading.draft?.revision !== revision) {
+    const confirmedHere =
+      !(reading.draft && reading.draft.revision > revision) &&
+      answered &&
+      (answered.outcome === 'enabled' || answered.outcome === 'saved')
     return (
       <QuietLine timestamp={timestamp}>
-        {reading.draft && reading.draft.revision > revision
-          ? t(
-              'pelago.workflows.row.replaced',
-              'An earlier plan of “{{name}}”; a newer one took its place',
-              {
-                name
-              }
-            )
-          : answeredWords(answeredHere(hostId, pipelineId, revision), name, t)}
+        {reading.draft && reading.draft.revision > revision ? (
+          t(
+            'pelago.workflows.row.replaced',
+            'An earlier plan of “{{name}}”; a newer one took its place',
+            {
+              name
+            }
+          )
+        ) : confirmedHere ? (
+          <PelagoWorkflowConfirmedRow record={answered} target={target} onUndone={refresh} />
+        ) : (
+          answeredWords(answered?.outcome ?? null, name, t)
+        )}
       </QuietLine>
     )
   }
@@ -124,6 +134,7 @@ export function NativeChatWorkflowDraftCard({
             hostId={hostId}
             target={target}
             bots={bots}
+            confirmSource="chat_card"
             sendHere={chat ? chat.send : undefined}
             onAnswered={refresh}
             layout={({ plan, answers }) => (

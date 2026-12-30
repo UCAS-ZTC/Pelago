@@ -15,6 +15,12 @@ import {
 import { readApprovalNotice } from './pelago-approval-notice-text'
 import { readDelegationNotice } from './pelago-delegation-notice-text'
 import { nextFence, type PelagoNoticeText, quotedCode, readFence } from './pelago-notice-text'
+import {
+  MODEL_SUBRUN_UPDATE_SOURCE,
+  readModelSubrunNotice
+} from './pelago-subrun-notice-text'
+
+export { MODEL_SUBRUN_UPDATE_SOURCE }
 
 /** What the host writes as `memorySource` on these messages; no client can send one. */
 export const DELEGATION_UPDATE_SOURCE = 'Delegation update'
@@ -53,6 +59,7 @@ export type PelagoWorkNoticeOrigin =
   | 'event'
   | 'approval'
   | 'outcome'
+  | 'subrun'
 
 /** What the view keeps on a message's source; its words are read from the message's own text. */
 export type PelagoWorkNoticeMark = Readonly<{
@@ -92,6 +99,9 @@ function originOf(body: NoticeBody): PelagoWorkNoticeOrigin | null {
   }
   if (memorySource === AUTOMATION_OUTCOME_FOLLOWUP_SOURCE) {
     return 'outcome'
+  }
+  if (memorySource === MODEL_SUBRUN_UPDATE_SOURCE) {
+    return 'subrun'
   }
   return PIPELINE_SOURCE_RE.test(memorySource) ? 'pipeline' : null
 }
@@ -170,6 +180,8 @@ function readNotice(text: string, origin: PelagoWorkNoticeOrigin): PelagoNoticeT
       return readApprovalNotice(text)
     case 'outcome':
       return { kind: 'update', names: [], text }
+    case 'subrun':
+      return readModelSubrunNotice(text)
     case 'pipeline':
       return null
   }
@@ -229,7 +241,7 @@ export function pelagoWorkNotice(
       ? undefined
       : {
           mark: {
-            kind: origin === 'delegation' || origin === 'outcome' ? 'update' : origin,
+            kind: origin === 'delegation' || origin === 'subrun' || origin === 'outcome' ? 'update' : origin,
             origin
           },
           senders: []

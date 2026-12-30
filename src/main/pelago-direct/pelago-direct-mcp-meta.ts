@@ -4,6 +4,7 @@ import {
   REPLY_ONLY_REFUSAL,
   type ReadOnlySessionMode
 } from '../bots/bot-look-around-policy'
+import type { OwnerSaidSoApproval } from '../bots/pelago-org/pelago-owner-said-so'
 import type { WorkflowCallApproval } from '../bots/pelago-pipelines/pelago-workflow-tool-approval'
 import type { PelagoDirectExecutionGovernanceBridge } from './pelago-direct-exec-governance-helpers'
 import {
@@ -29,12 +30,14 @@ export type ExecutionAuditApprovalGrant = {
   approvedProposalId?: string
   workflowApproval?: WorkflowCallApproval
   standingPermission?: StandingPermissionApproval
+  ownerSaidSo?: OwnerSaidSoApproval
 }
 
 export function normalizeExecutionAuditGrant(
   approvedProposalIdOrGrant?: string | ExecutionAuditApprovalGrant,
   workflowApprovalArg?: WorkflowCallApproval,
-  standingPermissionArg?: StandingPermissionApproval
+  standingPermissionArg?: StandingPermissionApproval,
+  ownerSaidSoArg?: OwnerSaidSoApproval
 ): ExecutionAuditApprovalGrant {
   if (typeof approvedProposalIdOrGrant === 'object' && approvedProposalIdOrGrant !== null) {
     return approvedProposalIdOrGrant
@@ -42,7 +45,8 @@ export function normalizeExecutionAuditGrant(
   return {
     approvedProposalId: approvedProposalIdOrGrant,
     workflowApproval: workflowApprovalArg,
-    standingPermission: standingPermissionArg
+    standingPermission: standingPermissionArg,
+    ownerSaidSo: ownerSaidSoArg
   }
 }
 
@@ -182,6 +186,7 @@ export async function recordMcpToolPostAudit(input: {
   approvedProposalId?: string
   workflowApproval?: WorkflowCallApproval
   standingPermission?: StandingPermissionApproval
+  ownerSaidSo?: OwnerSaidSoApproval
   secrets: readonly string[]
   outcome: { isError: boolean; interrupted?: boolean }
 }): Promise<void> {
@@ -204,6 +209,7 @@ export async function recordMcpToolPostAudit(input: {
     },
     approvedProposalId: input.approvedProposalId,
     standingPermission: input.standingPermission,
+    ownerSaidSo: input.ownerSaidSo,
     extraSecrets: input.secrets
   })
 }

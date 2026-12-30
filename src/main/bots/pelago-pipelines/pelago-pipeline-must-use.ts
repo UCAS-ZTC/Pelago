@@ -8,6 +8,10 @@ import type { PelagoWorkflowToolUse } from '../../../shared/ztc-bots/pelago-work
 import { runAgentStepWithRetry } from './pelago-pipeline-approval-timeout'
 import { PipelinePauseSignal } from './pelago-pipeline-signals'
 import type { StepDriverOutcome } from './pelago-pipeline-step-driver'
+import {
+  findMatterRequestGrant,
+  recordSessionGateBlock
+} from '../pelago-org/pelago-matter-request-grants'
 
 /** Programs write a server's name in their own way: `my.shop` is `my_shop` in some. */
 const sameName = (a: string, b: string): boolean => {
@@ -68,8 +72,34 @@ export async function runAgentStepWithItsTools(
   if (missing.length === 0) {
     return first
   }
+  const skipGrant = ctx.run.actsForOwner
+    ? findMatterRequestGrant({
+        pipelineRunId: ctx.run.runId,
+        boundary: 'skip_step',
+        targetKind: 'pipeline_must_use_tools',
+        canonicalTarget: `${ctx.run.runId}:${node.id}`
+      })
+    : null
+  if (skipGrant) {
+    await deps.appendTrajectory({
+      runId: ctx.run.runId,
+      stepExecId: stepRecord.stepExecId,
+      nodeId: node.id,
+      iteration,
+      kind: 'gate_evaluated',
+      summary: `"${node.title}" required-tool check skipped under approved exception (${skipGrant.proposalId}).`,
+      data: { skipped: true, approvalId: skipGrant.proposalId }
+    })
+    return first
+  }
   // Without the server's own words: the employee has read them, and they are no instruction.
   const reason = `The tool ${named(missing)} was not used successfully.`
+  recordSessionGateBlock(
+    stepRecord.sessionId ?? undefined,
+    'pipeline_must_use_tools',
+    `${ctx.run.runId}:${node.id}`,
+    reason
+  )
   await deps.appendTrajectory({
     runId: ctx.run.runId,
     stepExecId: stepRecord.stepExecId,
