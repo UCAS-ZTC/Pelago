@@ -170,7 +170,7 @@ export async function recordPostExecutionAudit(
     const op =
       call.name === 'delete_file'
         ? 'delete'
-        : call.name === 'edit_file'
+        : call.name === 'edit_file' || (call.name === 'edit_spreadsheet' && pre.fileTarget.before?.existed)
           ? 'edit'
           : pre.fileTarget.before?.existed
             ? 'overwrite'

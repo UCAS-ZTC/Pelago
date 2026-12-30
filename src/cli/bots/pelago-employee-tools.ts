@@ -21,9 +21,10 @@ const OFFICE_TOOLS: ReadonlyMap<string, readonly [PelagoEmployeeTool, 'path' | '
     ['.pptx', ['generate_presentation', 'output_path']]
   ])
 
-/** Extension -> native tool dispatch table for `pelago bot doc edit`; `.xlsx` hooks in here. */
+/** The tool that changes a file of this kind, for `pelago bot doc edit`. */
 export const OFFICE_EDIT_TOOLS = new Map<string, PelagoEmployeeTool>([
-  ['.docx', 'edit_document']
+  ['.docx', 'edit_document'],
+  ['.xlsx', 'edit_spreadsheet']
 ])
 
 const DECISIONS: ReadonlyMap<string, string> = new Map([
@@ -157,11 +158,7 @@ export const PELAGO_EMPLOYEE_TOOL_HANDLERS: Record<string, CommandHandler> = {
     }
     const tool = OFFICE_EDIT_TOOLS.get(ext)
     if (!tool) {
-      throw invalid(
-        ext === '.xlsx'
-          ? 'Editing .xlsx files via bot doc edit is not wired yet.'
-          : '--file must end in .docx or .xlsx.'
-      )
+      throw invalid('--file must end in .docx or .xlsx.')
     }
     required(flags, 'changes')
     const saveAs = text(flags, 'save-as')

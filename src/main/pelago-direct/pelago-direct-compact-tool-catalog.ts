@@ -25,6 +25,7 @@ const COMPACT_CORE_TOOL_NAMES = new Set([
   // Owners ask for a change more often than for something new; who does not see it takes the file apart by script.
   'edit_document',
   'create_spreadsheet',
+  'edit_spreadsheet',
   'web_search',
   'delegation_report',
   'teammate_reply'
@@ -45,6 +46,8 @@ const COMPACT_CORE_DESCRIPTIONS: Readonly<Record<string, string>> = {
     'Edit an existing Word document (.docx) in place or save to save_as while preserving untouched parts byte-for-byte; no Python or shell needed. Pass path and an ordered changes array: {"replace":"old","with":"new","all":true?} (cross-run, **bold** allowed), {"delete":"unique text"} (paragraph/table row), {"insert_after":"unique text"|"start"|"end","markdown":"..."}, {"picture":1|"name/alt","width":"7cm"|"height":"5cm"|"replace_with":"img.jpg"|"delete":true}, {"layout":{font_size,line_spacing,space_after,first_line_indent,align,heading_align,margins,page,header,footer,page_numbers}}. Check picture numbers with read_file first.',
   create_spreadsheet:
     'Create a finished Excel workbook (.xlsx); no Python or shell needed. Supports common Excel formulas, title (string/list), header, filter, total_rows, number_formats (numbers & dates like yyyy-mm-dd), column_widths, wrap_columns, and charts (column/bar/line/pie). Formulas & chart ranges use final Excel row numbers (1 title line -> header row 2, data starts row 3). Example: {"name":"Sales","title":"Dec Daily Sales","rows":[["Date","Revenue"],["2026-12-01",1200],["2026-12-02",1500],["Total","=SUM(B3:B4)"]],"filter":true,"total_rows":1,"number_formats":[{"column":"A","format":"yyyy-mm-dd"},{"column":"B","format":"#,##0.00"}],"charts":[{"type":"line","title":"Trend","categories":"A3:A4","series":[{"name":"Revenue","values":"B3:B4"}]}]}.',
+  edit_spreadsheet:
+    'Edit an existing Excel workbook (.xlsx) in place or with save_as; no Python or shell needed. Preserves untouched styles, charts, images, comments, filters, and frozen panes byte-for-byte. Ordered changes: cell, range, insert_rows, append_rows (before total row), delete_rows, insert_column, delete_column, rename_sheet, add_sheet, number_format, column_width, title. Formulas, totals, filters and charts move along. Example changes: [{"sheet":"Days","append_rows":[["2026-12-30",5,"=B9*2"]]},{"insert_column":"F","header":"Note","values":["ok"]},{"cell":"B5","value":12},{"delete_rows":[6]}].',
   web_search: 'Search public web sources and return cited snippets.',
   delegation_report: 'Submit your task progress or final deliverable summary to your manager.',
   teammate_reply: 'Reply directly in-process to an incoming teammate orchestration message by message_id.'

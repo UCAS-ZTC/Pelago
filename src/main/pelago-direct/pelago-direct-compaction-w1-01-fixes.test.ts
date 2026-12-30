@@ -86,7 +86,7 @@ describe('W1-01 Fixes: P0-01 Live Wiring, P0-02 Watermark, P0-03 Injection, P1-1
     const sentRequests: ModelFabricIrRequest[] = []
     const economyCalls: string[] = []
     const notices: string[] = []
-    const bigToolOutput = 'Detailed server trace payload line for calibration and compaction.\n'.repeat(300)
+    const bigToolOutput = 'Detailed server trace payload line for calibration and compaction.\n'.repeat(260)
 
     // Pre-populate 5 earlier tool pairs (so L1 clears oldest 2 >= 8K while protecting last 3) plus prose turns.
     const history: ModelFabricIrMessage[] = [

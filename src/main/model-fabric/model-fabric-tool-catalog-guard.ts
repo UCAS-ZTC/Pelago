@@ -21,6 +21,7 @@ const PRIORITY_CORE_TOOL_NAMES = new Set<string>([
   'create_document',
   'edit_document',
   'create_spreadsheet',
+  'edit_spreadsheet',
   'web_search',
   'delegation_report',
   'teammate_reply',

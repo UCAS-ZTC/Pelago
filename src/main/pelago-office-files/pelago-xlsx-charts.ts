@@ -180,6 +180,7 @@ function parseAnchorCell(place: string, contextLabel: string): { row: number; co
 /** Validates and compiles all charts on one worksheet into DrawingML XML parts and reports. */
 export function buildSheetCharts(args: {
   sheetIndex: number
+  sheetNumber?: number
   sheets: readonly WorkbookSheet[]
   formulas: ReadonlyMap<string, FormulaCell>
   drawingNumber: number
@@ -271,7 +272,7 @@ export function buildSheetCharts(args: {
     })
   })
 
-  const sheetNum = sheetIndex + 1
+  const sheetNum = args.sheetNumber ?? sheetIndex + 1
   return {
     drawingPath: `xl/drawings/drawing${drawingNumber}.xml`,
     drawingXml: `${OFFICE_XML_HEADER}<xdr:wsDr xmlns:xdr="${XDR_NS}" xmlns:a="${DRAWING_NS}">${anchors.join('')}</xdr:wsDr>`,

@@ -94,6 +94,23 @@ it('says what the content of a file means for each tool', () => {
   })
   expect(() => argsFromFile('edit_document', 'not-json')).toThrow('JSON')
   expect(argsFromFile('vault_http_request', '{"url":"u"}')).toEqual({ url: 'u' })
+  expect(argsFromFile('edit_spreadsheet', '[{"cell":"B2","value":99}]')).toEqual({
+    changes: [{ cell: 'B2', value: 99 }]
+  })
+  expect(argsFromFile('edit_spreadsheet', '{"changes":[{"cell":"B2","value":99}],"save_as":"out.xlsx"}')).toEqual({
+    // Where the file goes stands in the command, whose paths are checked.
+    changes: [{ cell: 'B2', value: 99 }]
+  })
   expect(() => argsFromFile('create_spreadsheet', 'a,b')).toThrow('JSON')
+  expect(() => argsFromFile('edit_spreadsheet', 'a,b')).toThrow('JSON')
   expect(() => argsFromFile('approval_decide', 'x')).toThrow()
+})
+
+it('edits an existing Excel workbook through runEmployeeTool with undo audit', async () => {
+  await writeFile(join(bench.home, 'rows.json'), '[{"name":"A","rows":[["Item","Amt"],["North",100],["Total","=SUM(B2:B2)"]]}]')
+  expect(await run('create_spreadsheet', { path: 'sales.xlsx' }, 'rows.json')).toMatchObject({ isError: false })
+  await writeFile(join(bench.home, 'edits.json'), '[{"append_rows":[["South",250]]}]')
+  const edited = await run('edit_spreadsheet', { path: 'sales.xlsx' }, 'edits.json')
+  expect(edited).toMatchObject({ isError: false, text: expect.stringContaining('350') })
+  expect(bench.audits).toHaveLength(2)
 })

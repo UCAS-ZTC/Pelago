@@ -515,23 +515,30 @@ describe('edit_document on Pelago-generated .docx files', () => {
           positionals: []
         } as never)
       ).rejects.toThrow(/Macro-enabled/i)
-      await expect(
+      const run = (file: string) =>
         handler({
           client: { call: callSpy } as never,
           cwd: dir,
-          flags: new Map([['file', 'sheet.xlsx'], ['changes', 'edits.json']]),
+          flags: new Map([['file', file], ['changes', 'edits.json']]),
           json: false,
           positionals: []
         } as never)
-      ).rejects.toThrow(/\.xlsx/i)
+      await run('sheet.xlsx')
+      expect(callSpy).toHaveBeenLastCalledWith(
+        PELAGO_EMPLOYEE_TOOL_RUN_METHOD,
+        expect.objectContaining({ tool: 'edit_spreadsheet', args: { path: join(dir, 'sheet.xlsx') } }),
+        expect.any(Object)
+      )
+      await expect(run('notes.txt')).rejects.toThrow(/\.docx or \.xlsx/i)
     } finally {
       logSpy.mockRestore()
     }
 
     // Compact catalog, search keywords, alias healing, and CLI --help.
     const full = toolsForDirectMode(null, 'default')
-    const expanded = createCompactToolController(full).expand({ query: '\u4fee\u6539 Word \u6587\u6863' })
-    expect(expanded.activated).toContain('edit_document')
+    // There from the start: who does not see it takes the file apart with a script.
+    const shown = createCompactToolController(full).getActiveTools().map(({ name }) => name)
+    expect(shown).toEqual(expect.arrayContaining(['edit_document', 'edit_spreadsheet']))
     expect(healDirectToolCall({ name: 'edit_word', argsJson: '{"path":"a.docx","changes":[]}' }, full).name).toBe(
       'edit_document'
     )

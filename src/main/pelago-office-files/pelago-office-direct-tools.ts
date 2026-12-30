@@ -17,15 +17,20 @@ import { formatCreateDocumentExactPagesHint } from './pelago-docx-exact-pages-re
 import { buildDocxFromMarkdown, parseDocxMarkdown } from './pelago-docx-writer'
 import { editDocumentPreviewText, execDirectEditDocument } from './pelago-docx-direct-tool'
 import { readOfficePath, writeOfficeFile } from './pelago-office-file-output'
-
-export { execDirectEditDocument }
 import { OfficeInputError } from './pelago-office-xml'
+import {
+  execDirectEditSpreadsheet,
+  formatEditSpreadsheetPreview
+} from './pelago-xlsx-edit-direct-tool'
+import { editXlsxWorkbook, type XlsxEditResult } from './pelago-xlsx-editor'
 import {
   buildXlsxFromSheets,
   type XlsxFormulaReport,
   type XlsxResult,
   type XlsxSheetReport
 } from './pelago-xlsx-writer'
+
+export { editXlsxWorkbook, execDirectEditDocument, execDirectEditSpreadsheet, type XlsxEditResult }
 
 const MAX_REPORTED_FORMULAS = 60
 const MAX_REPORTED_PROBLEMS = 10
@@ -211,6 +216,9 @@ export function officeFilePreviewText(
   if (toolName === 'edit_document') {
     return editDocumentPreviewText(args)
   }
+  if (toolName === 'edit_spreadsheet') {
+    return formatEditSpreadsheetPreview(args)
+  }
   if (toolName !== 'create_spreadsheet' || !Array.isArray(args.sheets)) {
     return null
   }
@@ -231,3 +239,10 @@ export function officeFilePreviewText(
     })
     .join('\n')
 }
+
+export const OFFICE_TOOL_EXECUTORS = {
+  create_document: execDirectCreateDocument,
+  edit_document: execDirectEditDocument,
+  create_spreadsheet: execDirectCreateSpreadsheet,
+  edit_spreadsheet: execDirectEditSpreadsheet
+} as const

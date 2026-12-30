@@ -30,6 +30,7 @@ const FILE_MUTATING_TOOL_NAMES = new Set([
   'create_document',
   'edit_document',
   'create_spreadsheet',
+  'edit_spreadsheet',
   'delete_file',
   'replace_file_content',
   'multi_replace_file_content',
