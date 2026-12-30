@@ -12,7 +12,7 @@ describe('when a rule acts, in words', () => {
     const when = failureTriageRule('system', wording).routes[0]!.when
     expect(say(when)).toEqual({
       kind: 'expr',
-      text: '条件：还没有通知过别人，并且不是系统控制专员自己出的错'
+      text: '条件：还没有通知过别人，并且是真的出错（不是没活可干或在等你处理），并且不是系统控制专员自己出的错'
     })
     expect(say(failureTriageRule('gone', wording).routes[0]!.when).text).toContain('不是这位员工自己出的错')
   })

@@ -1,4 +1,5 @@
 import { classifyProviderError } from '@/components/native-chat/messages/diagnostics/provider-error-classification'
+import { formatLocalizedDelegationNote } from '@/components/pelago-org/pelago-delegation-localized-messages'
 import { translate } from '@/i18n/i18n'
 import {
   AUTOMATION_RUN_FAILURE_COPY as EN,
@@ -243,7 +244,7 @@ function blockedAgentText(reason: string, agentLabel: string | undefined): strin
 function modelServiceErrorText(error: string): string {
   const status = MODEL_SERVICE_ERROR.exec(error)
   const headline = status ? classifyProviderError(error, translate)?.headline : null
-  return headline ? `${headline} (HTTP ${status?.[1]})` : error
+  return headline ? `${headline} (HTTP ${status?.[1]})` : formatLocalizedDelegationNote(translate, error)
 }
 
 /** Old records and older hosts omit the code; newer hosts may send unknown codes. Both show `error`. */

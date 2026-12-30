@@ -6,6 +6,7 @@ import type { CommandSpec } from '../discovery/command-spec'
 export const PELAGO_PIPELINE_COMMAND_SPECS: CommandSpec[] = [
   {
     path: ['bot', 'pipeline', 'list'],
+    aliases: [['pipeline', 'list']],
     summary: 'List declarative SOP pipelines configured on this host',
     usage: 'orca bot pipeline list [--enabled] [--json]',
     allowedFlags: [...GLOBAL_FLAGS, 'enabled'],
@@ -13,6 +14,7 @@ export const PELAGO_PIPELINE_COMMAND_SPECS: CommandSpec[] = [
   },
   {
     path: ['bot', 'pipeline', 'show'],
+    aliases: [['pipeline', 'show']],
     summary: 'Show a pipeline definition including steps, 0-token gates, and guardrails',
     usage: 'orca bot pipeline show <pipeline-id> [--json]',
     allowedFlags: [...GLOBAL_FLAGS, 'pipeline-id'],

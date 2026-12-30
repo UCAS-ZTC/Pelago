@@ -70,9 +70,9 @@ export const BUILTIN_DIRECT_TOOL_DESCRIPTORS: readonly DirectToolDescriptor[] = 
   { name: 'delegation_escalate', accessKind: 'collab', compactCategory: 'collaboration', untrustedOutput: false },
   { name: 'delegation_action', accessKind: 'collab', compactCategory: 'collaboration', untrustedOutput: false, managerOnly: true },
   { name: 'approval_decide', accessKind: 'collab', compactCategory: 'collaboration', untrustedOutput: false, managerOnly: true },
-  ...['approval_request', 'model_stop'].map(
-    (name) => ({ name, accessKind: 'collab', compactCategory: 'collaboration', untrustedOutput: false }) as const
-  ),
+  // Core: an employee who cannot see it writes the request into the answer as text, and nobody is asked.
+  { name: 'approval_request', accessKind: 'collab', compactCategory: 'core', untrustedOutput: false },
+  { name: 'model_stop', accessKind: 'collab', compactCategory: 'collaboration', untrustedOutput: false },
   { name: 'model_runs', accessKind: 'collab', compactCategory: 'collaboration', untrustedOutput: true, readOnlyCollab: true },
   { name: 'delegation_list', accessKind: 'collab', compactCategory: 'collaboration', untrustedOutput: false, readOnlyCollab: true },
   { name: 'teammate_send', accessKind: 'collab', compactCategory: 'collaboration', untrustedOutput: false },

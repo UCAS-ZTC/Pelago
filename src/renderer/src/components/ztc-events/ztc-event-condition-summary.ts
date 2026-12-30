@@ -67,6 +67,15 @@ function knownLeafWords({ path, op, value }: Leaf, names: Names, t: Translate): 
   ) {
     return t('pelago.events.condition.notHandled', 'nobody has been told yet')
   }
+  if (
+    path === 'payload.outcome' &&
+    op === 'not_in' &&
+    Array.isArray(value) &&
+    value.length > 0 &&
+    value.every((entry) => entry === 'needs_owner' || entry === 'nothing_to_do')
+  ) {
+    return t('pelago.events.condition.realFailure', 'it is a real failure, not a run without work or one waiting for you')
+  }
   if (path === 'payload.botId' && (op === '!=' || op === '=') && typeof value === 'string') {
     const name = names.get(value)?.name
     if (op === '!=') {

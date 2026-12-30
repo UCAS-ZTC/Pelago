@@ -6,17 +6,22 @@ function isAbsolutePosixOrWin(path: string): boolean {
   return path.startsWith('/') || /^[a-z]:\//i.test(path)
 }
 
-function withinFolder(path: string, folder: string): boolean {
+function withinFolder(path: string, folder: string, platform?: NodeJS.Platform): boolean {
   const root = posix.normalize(folder.trim().replaceAll('\\', '/')).replace(/\/+$/, '')
-  const [a, b] = [path.toLowerCase(), root.toLowerCase()]
-  return b !== '' && (a === b || a.startsWith(`${b}/`))
+  if (!root) {
+    return false
+  }
+  const fold = (platform ?? process.platform) === 'win32' || /^[a-z]:\//i.test(path) || /^[a-z]:\//i.test(root)
+  const [a, b] = fold ? [path.toLowerCase(), root.toLowerCase()] : [path, root]
+  return a === b || a.startsWith(`${b}/`)
 }
 
 /** The full POSIX-normalized path a word names from `folder`, when it lies inside `folders`; else null. */
 export function pathInFolders(
   word: string,
   folder: string,
-  folders: readonly string[]
+  folders: readonly string[],
+  platform?: NodeJS.Platform
 ): string | null {
   if (
     /^~|^[\\/]{2}|[*?[\]]/.test(word) ||
@@ -30,5 +35,5 @@ export function pathInFolders(
   const path = posix.normalize(
     isAbsolutePosixOrWin(slashed) ? slashed : `${folder.replaceAll('\\', '/')}/${slashed}`
   )
-  return folders.some((entry) => withinFolder(path, entry)) ? path : null
+  return folders.some((entry) => withinFolder(path, entry, platform)) ? path : null
 }

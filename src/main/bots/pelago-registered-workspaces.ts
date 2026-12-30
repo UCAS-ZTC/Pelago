@@ -11,6 +11,7 @@ import { folderWorkspaceKey } from '../../shared/workspace/identity/workspace-sc
 import { isDescendantOrEqual } from '../filesystem/local-file-io/filesystem-path-containment'
 import { realpathAcrossWslDriveMount, windowsFsPath } from '../wsl/filesystem/wsl-unc-drive-fs-path'
 import { botHomeFolder, botsRootFolder, isBotsProjectGroup } from './bot-home'
+import { isDisallowedRegisteredProjectPath } from './pelago-registered-project-filter'
 
 export {
   appendRegisteredWorkspacesSection,
@@ -34,6 +35,8 @@ export type RegisteredWorkspaceWorktreeRow = {
   displayName?: string
   branch?: string
   hostId?: string | null
+  connectionId?: string | null
+  executionHostId?: string | null
   isArchived?: boolean
 }
 
@@ -63,6 +66,8 @@ export type CollectRegisteredWorkspacesInput = {
   repos?: readonly RepoLike[]
   worktrees?: readonly RegisteredWorkspaceWorktreeRow[]
   botsRoot?: string | null
+  homeDir?: string | null
+  userDataDirs?: readonly string[]
 }
 
 function safeDefaultBotsRoot(): string | null {
@@ -158,12 +163,19 @@ export async function collectRegisteredNonBotWorkspaces(
     }
   }
   const botsProjectGroupIds = new Set<string>()
-  if (resolvedBotsRoot) {
-    for (const group of input.projectGroups ?? []) {
-      if (isBotsProjectGroup(group, resolvedBotsRoot)) {
-        botsProjectGroupIds.add(group.id)
-      }
+  const remoteProjectGroupIds = new Set<string>()
+  for (const group of input.projectGroups ?? []) {
+    if (group.connectionId) {
+      remoteProjectGroupIds.add(group.id)
     }
+    if (resolvedBotsRoot && isBotsProjectGroup(group, resolvedBotsRoot)) {
+      botsProjectGroupIds.add(group.id)
+    }
+  }
+  const filterOpts = {
+    botsRoot: resolvedBotsRoot,
+    ...(input.homeDir !== undefined ? { homeDir: input.homeDir } : {}),
+    ...(input.userDataDirs !== undefined ? { userDataDirs: input.userDataDirs } : {})
   }
   const excludedRoots = await buildExcludedRoots(
     input,
@@ -182,12 +194,22 @@ export async function collectRegisteredNonBotWorkspaces(
     if (!trimmed || !isAbsolute(trimmed)) {
       return
     }
+    if (isDisallowedRegisteredProjectPath(trimmed, filterOpts)) {
+      return
+    }
     const lexicalAbs = resolve(windowsFsPath(trimmed))
-    if (overlapsExcludedRoot(lexicalAbs, lexicalAbs, excludedRoots)) {
+    if (
+      isDisallowedRegisteredProjectPath(lexicalAbs, filterOpts) ||
+      overlapsExcludedRoot(lexicalAbs, lexicalAbs, excludedRoots)
+    ) {
       return
     }
     const realAbs = await resolveExistingDirRealpath(lexicalAbs)
-    if (!realAbs || overlapsExcludedRoot(lexicalAbs, realAbs, excludedRoots)) {
+    if (
+      !realAbs ||
+      isDisallowedRegisteredProjectPath(realAbs, filterOpts) ||
+      overlapsExcludedRoot(lexicalAbs, realAbs, excludedRoots)
+    ) {
       return
     }
     const key = dedupeKey(realAbs)
@@ -202,7 +224,9 @@ export async function collectRegisteredNonBotWorkspaces(
       folder.isArchived ||
       folder.orcadRetained ||
       excludedFolderIds.has(folder.id) ||
-      (folder.projectGroupId && botsProjectGroupIds.has(folder.projectGroupId)) ||
+      (folder.projectGroupId &&
+        (botsProjectGroupIds.has(folder.projectGroupId) ||
+          remoteProjectGroupIds.has(folder.projectGroupId))) ||
       isRemoteHost(folder.connectionId, folder.executionHostId)
     ) {
       continue
@@ -214,7 +238,10 @@ export async function collectRegisteredNonBotWorkspaces(
     })
   }
   for (const wt of input.worktrees ?? []) {
-    if (!wt.isArchived && !isRemoteHost(null, wt.hostId)) {
+    if (
+      !wt.isArchived &&
+      !isRemoteHost(wt.connectionId, wt.executionHostId ?? wt.hostId)
+    ) {
       await tryAdd(wt.path, {
         worktreeId: wt.id,
         kind: 'worktree',

@@ -4257,7 +4257,8 @@
         "matches": "{{field}} matches {{value}}",
         "and": ", and ",
         "or": ", or ",
-        "when": "Only if {{conditions}}"
+        "when": "Only if {{conditions}}",
+        "realFailure": "it is a real failure, not a run without work or one waiting for you"
       }
     },
     "mobile": {

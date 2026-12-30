@@ -81,7 +81,11 @@ export function employeeOfSession(
 type Folders = Required<
   Pick<
     DirectToolDispatchContext,
-    'readonlyAllowedDirs' | 'readonlyAllowedFiles' | 'subordinateHomes' | 'writableAllowedDirs'
+    | 'readonlyAllowedDirs'
+    | 'registeredProjectDirs'
+    | 'readonlyAllowedFiles'
+    | 'subordinateHomes'
+    | 'writableAllowedDirs'
   >
 > &
   Pick<DirectToolDispatchContext, 'externalWriteScope'>
@@ -105,6 +109,7 @@ async function foldersOf(
   if (isIsolatedStep || !actsForOwner) {
     return {
       readonlyAllowedDirs: skills,
+      registeredProjectDirs: [],
       readonlyAllowedFiles: [],
       subordinateHomes: [],
       writableAllowedDirs: []
@@ -141,6 +146,7 @@ async function foldersOf(
         extraPlaces.dirs
       )
     ],
+    registeredProjectDirs: includeSessionExtraPlaces ? projects.map((p) => p.rootPath) : [],
     readonlyAllowedFiles: extraPlaces.files,
     subordinateHomes,
     writableAllowedDirs: [...shared.writableDirs],

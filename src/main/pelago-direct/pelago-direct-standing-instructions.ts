@@ -155,9 +155,7 @@ export async function refreshDirectStandingInstructions(args: {
     }
     if (isBotHomeSession && liveBot !== null && !liveBot.paused && args.actsForOwner === true) {
       if (args.listRegisteredWorkspaces) {
-        readonlyAllowedWorkspaces = await args
-          .listRegisteredWorkspaces()
-          .catch(() => args.fallbackReadonlyAllowedWorkspaces ?? [])
+        readonlyAllowedWorkspaces = await args.listRegisteredWorkspaces().catch(() => [])
         readonlyAllowedDirs = mergeReadonlyAllowedDirs(readonlyAllowedDirs, readonlyAllowedWorkspaces)
       }
       const departments = args.listDepartments ? await args.listDepartments().catch(() => []) : []

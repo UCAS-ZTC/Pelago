@@ -285,7 +285,7 @@ export function buildPelagoDirectTurnLoopParams(input: {
     ...(input.liveSubordinateHomes?.length ? { subordinateHomes: input.liveSubordinateHomes } : {}),
     ...(input.liveWritableAllowedDirs?.length ? { writableAllowedDirs: input.liveWritableAllowedDirs } : {}),
     ...(input.liveExternalWriteScope ? { externalWriteScope: input.liveExternalWriteScope } : {}),
-    ...(input.liveReadonlyAllowedWorkspaces?.length ? { readonlyAllowedWorkspaces: input.liveReadonlyAllowedWorkspaces } : {}),
+    ...(input.liveReadonlyAllowedWorkspaces?.length ? { readonlyAllowedWorkspaces: input.liveReadonlyAllowedWorkspaces } : {}), ...(args.listRegisteredWorkspaces ? { listRegisteredWorkspaces: args.listRegisteredWorkspaces } : {}),
     ...(liveReadonlyFiles.length > 0 || (args.steering && input.actsForOwner) ? { readonlyAllowedFiles: liveReadonlyFiles } : {}),
     ...(accessors.getBotToolsToken ? { getBotToolsToken: accessors.getBotToolsToken } : {}),
     ...(input.allowedTiers ? { allowedTiers: input.allowedTiers } : {}),

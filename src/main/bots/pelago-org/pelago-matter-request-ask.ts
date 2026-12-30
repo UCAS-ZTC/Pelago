@@ -153,6 +153,12 @@ export async function requestMatterApprovalForEmployee(
     ...(scheduledTask ? { scheduledTask: scrubDirectToolText(scheduledTask, secrets).slice(0, 160) } : {}),
     ...(verified.gateKind ? { gateKind: verified.gateKind } : {}),
     ...(verified.missedCheck ? { missedCheck: verified.missedCheck } : {}),
+    ...(verified.workflowName
+      ? { workflowName: scrubDirectToolText(verified.workflowName, secrets).slice(0, 160) }
+      : {}),
+    ...(verified.stepInstructions
+      ? { stepInstructions: scrubDirectToolText(verified.stepInstructions, secrets).slice(0, 1500) }
+      : {}),
     governancePolicy,
     ...(verified.ownerOnlyApproval ? { ownerOnlyApproval: true } : {})
   }
