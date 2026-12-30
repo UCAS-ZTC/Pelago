@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Check, FlaskConical, Loader2, PencilLine } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { useActionSettleGuard } from '@/hooks/use-action-settle-guard'
 import { useTranslate } from '@/i18n/use-translate'
 import { PelagoWorkflowChangeBox } from './PelagoWorkflowChangeBox'
 import { usesOwnTools } from './pelago-workflow-own-tools'
@@ -76,6 +77,10 @@ export function PelagoWorkflowDraftAnswers({
   const scheduled = draft.plan.schedule !== null
   const canAsk = inChat || contact !== null
   const buttons = useRef<HTMLDivElement>(null)
+  const settleGuard = useActionSettleGuard({
+    resetKey: `${draft.pipelineId}:${draft.revision}`,
+    enabled: !off
+  })
   const close = (): void => {
     setAsking(null)
     // The button that opened the box is there again only after the next paint.
@@ -102,7 +107,7 @@ export function PelagoWorkflowDraftAnswers({
     )
   }
   return (
-    <div className="flex w-full min-w-0 flex-col gap-2">
+    <div ref={settleGuard.containerRef} className="flex w-full min-w-0 flex-col gap-2">
       {usesOwnTools(draft.plan) ? (
         <p data-workflow-tool-consent="" className="text-xs leading-relaxed text-foreground">
           {asksEveryCall === null
@@ -130,7 +135,15 @@ export function PelagoWorkflowDraftAnswers({
         </p>
       ) : null}
       <div ref={buttons} className="flex min-w-0 flex-wrap items-center gap-1.5">
-        <Button type="button" size="sm" disabled={off} onClick={() => void card.confirm()}>
+        <Button
+          type="button"
+          size="sm"
+          disabled={off}
+          aria-disabled={settleGuard.guarded || undefined}
+          data-action-guarded={settleGuard.guarded ? 'true' : undefined}
+          onKeyDown={settleGuard.guardKeyDown}
+          onClick={settleGuard.guardClick(() => void card.confirm())}
+        >
           {busy === 'confirm' ? (
             <Loader2 className="size-3.5 animate-spin motion-reduce:animate-none" aria-hidden />
           ) : (

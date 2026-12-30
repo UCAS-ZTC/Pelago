@@ -70,6 +70,10 @@ export const APPROVAL_EFFECT_COPY: Record<ApprovalEffectKey, string> = {
   memory_notes: 'The notes are added to the memory. You can undo it from the audit log.',
   company_tool:
     'It is saved and tried right away. The employees you allow can use it from then on; none of them sees the password or key.',
+  skip_step:
+    'This single step may be skipped on this task only. The exception ends as soon as the task ends.',
+  outside_tool:
+    '{{actor}} may use this tool for this task only. The access ends as soon as the task ends; secrets remain protected.',
   org_change: 'The change takes effect right away.'
 }
 
@@ -91,7 +95,9 @@ const LABEL_COPY: Partial<Record<PelagoApprovalRequestKind, string>> = {
   external_read: 'View Folder (Read-Only)',
   external_write: 'Edit Folder',
   im_send_file: 'Send File to IM',
-  code_task: 'Start Coding Task'
+  code_task: 'Start Coding Task',
+  skip_step: 'Skip Step',
+  outside_tool: 'Use Outside Tool'
 }
 
 const FILE_KINDS: ReadonlySet<PelagoApprovalRequestKind> = new Set([
@@ -289,7 +295,7 @@ export function describeApproval(
         actor,
         ...(externalGrant ? { path: externalGrant.path } : {})
       }),
-    rejectEffect: gate ? gate.rejectEffect : isExec
+    rejectEffect: gate ? gate.rejectEffect : isExec || kind === 'skip_step' || kind === 'outside_tool'
       ? t(
           'ztc.org.approvalEffect.rejectExec',
           'Nothing runs. {{actor}} is told you rejected it, together with your note.',

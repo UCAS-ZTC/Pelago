@@ -34,6 +34,7 @@ function isPrivilegedGovernanceMutationForBrowser(request: PelagoGovernanceReque
     case 'pipeline.delete':
     case 'pipeline.gate_approval':
     case 'company_tool.save':
+    case 'approval.matter_request':
     case 'bot.org.assign':
     case 'bot.configure':
     case 'bot.private_memory.write':
@@ -135,7 +136,12 @@ export function isLocalHumanCliCaller(
   callerFields: { callerSessionId?: string; botToken?: string },
   resolved: PelagoResolvedCaller
 ): boolean {
-  if (resolved.isBotCli || getContextBotCliAuth(context) !== null || Boolean(context.plugin)) {
+  if (
+    resolved.isBotCli ||
+    getContextBotCliAuth(context) !== null ||
+    Boolean(context.plugin) ||
+    (context.callerScope !== undefined && context.callerScope.kind !== 'owner')
+  ) {
     return false
   }
   return (

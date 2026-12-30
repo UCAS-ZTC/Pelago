@@ -159,5 +159,8 @@ export function isStrictModeNativeEquivalentCommand(command: string): boolean {
       action.text === 'show'
     )
   }
+  if (sub.text === 'model') {
+    return action.text === 'runs' || action.text === 'stop'
+  }
   return sub.text === 'pipeline' && action.text === 'run'
 }

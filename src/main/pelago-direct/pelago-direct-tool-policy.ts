@@ -142,7 +142,7 @@ export function classifyDirectToolPolicy(
     interactionMode: PelagoDirectInteractionMode
     readOnlyMode: ReadOnlySessionMode | null
     alwaysAllowed: ReadonlySet<string>
-    sessionId?: string; launchDirectory?: string; readonlyAllowedDirs?: readonly string[]; readonlyAllowedFiles?: readonly string[]; subordinateHomes?: readonly string[]; writableAllowedDirs?: readonly string[]; externalWriteScope?: ExternalWriteScope; sessionTempDirs?: readonly string[]; canReadOwnAgentSession?: (targetSessionId: string) => boolean
+    sessionId?: string; botId?: string; launchDirectory?: string; readonlyAllowedDirs?: readonly string[]; readonlyAllowedFiles?: readonly string[]; subordinateHomes?: readonly string[]; writableAllowedDirs?: readonly string[]; externalWriteScope?: ExternalWriteScope; sessionTempDirs?: readonly string[]; canReadOwnAgentSession?: (targetSessionId: string) => boolean
     secrets?: readonly string[]
     platform?: NodeJS.Platform
     mcpToolMeta?: ReadonlyMap<string, PelagoDirectMcpToolMeta>
@@ -167,7 +167,7 @@ export function classifyDirectToolPolicy(
     if (ctx.readOnlyMode === 'look-around' && toolName !== 'company_overview') { return { decision: 'deny', reason: LOOK_AROUND_REFUSAL } }
     const canUseInSession =
       ctx.isBotSession === true ||
-      (ctx.hasBoundPersona === true && (isPelagoDirectDevAndArtifactToolName(toolName) || toolName === 'a2a_list_peers' || toolName === 'a2a_delegate'))
+      (ctx.hasBoundPersona === true && (isPelagoDirectDevAndArtifactToolName(toolName) || toolName === 'a2a_list_peers' || toolName === 'a2a_delegate' || toolName === 'approval_request' || toolName === 'model_runs' || toolName === 'model_stop'))
     if (!ctx.hasCollabServices || !canUseInSession || ctx.actsForOwner !== true) {
       return { decision: 'deny', reason: `Native collaboration tool "${toolName}" requires an owner-acting company employee home session.` }
     }

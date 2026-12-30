@@ -14,6 +14,12 @@ import {
   appendUserPartsToIrMessages,
   foldSteeringMessagesIntoIr
 } from './pelago-direct-steering'
+import {
+  drainDirectInTurnSubruns,
+  formatDirectInTurnSubrunsForModelContext,
+  hasPendingDirectInTurnSubruns
+} from './pelago-direct-subrun-inbox'
+import { markSubrunsDelivered } from '../bots/pelago-model-routing/pelago-model-subrun-registry'
 import type { DirectStreamIterationResult } from './pelago-direct-stream-iteration'
 import { evaluateZeroBodyCompletion } from './pelago-direct-turn-loop-completion'
 import type { PelagoDirectTurnParams } from './pelago-direct-turn-loop-helpers'
@@ -145,6 +151,18 @@ export async function injectSafeBoundarySteersAndBackgroundResults(args: {
       injectedCompletions = completed.length
     }
   }
+  const completedSubruns = drainDirectInTurnSubruns(params.sessionId)
+  if (completedSubruns.length > 0) {
+    const formatted = formatDirectInTurnSubrunsForModelContext(completedSubruns)
+    if (formatted) {
+      appendUserPartsToIrMessages(messages, [{ kind: 'text', text: formatted }])
+      injectedCompletions += completedSubruns.length
+      await markSubrunsDelivered(
+        completedSubruns.map((entry) => entry.runId),
+        'delivered_in_turn'
+      )
+    }
+  }
   let injectedSteers = 0
   if (params.steering?.hasPending()) {
     const folded = await foldSteeringMessagesIntoIr({
@@ -193,7 +211,7 @@ export async function resolveZeroToolStepWithSteering(args: {
   maxIterations: number
 }): Promise<ZeroToolStepDecision> {
   const { params, iterOut, messages } = args
-  if (params.steering?.hasPending()) {
+  if (params.steering?.hasPending() || hasPendingDirectInTurnSubruns(params.sessionId)) {
     appendStreamedAssistantStep(iterOut, messages)
     await injectSafeBoundarySteersAndBackgroundResults({ params, messages })
     return { action: 'steer_continue' }

@@ -32,3 +32,33 @@ export const PELAGO_DIRECT_APPROVAL_TOOL: ModelFabricIrTool = {
     required: ['proposal_id', 'decision']
   }
 }
+
+export const PELAGO_DIRECT_APPROVAL_REQUEST_TOOL: ModelFabricIrTool = {
+  name: 'approval_request',
+  description:
+    'Ask your manager (or the owner) for a one-task exception: either to skip a blocking workflow/grounding/review step (`skip-step`) or to use an outside tool/service/server blocked by your permissions (`use-tool`). Never use this for hard safety boundaries (reading secrets, bypassing DLP/sandbox, changing governance mode, or non-owner triggers).',
+  inputSchema: {
+    type: 'object',
+    properties: {
+      kind: {
+        type: 'string',
+        enum: ['skip-step', 'use-tool'],
+        description: '`skip-step` asks to skip a blocking step/gate on this task; `use-tool` asks to use a blocked tool, saved service, server, MCP server, or partner team for this task.'
+      },
+      what: {
+        type: 'string',
+        description: 'Exact name or ID of the blocking step/gate or blocked tool/service/server.'
+      },
+      why: {
+        type: 'string',
+        description: 'Brief explanation of why this task needs the exception.'
+      }
+    },
+    required: ['kind', 'what', 'why']
+  }
+}
+
+export const PELAGO_DIRECT_APPROVAL_TOOLS: readonly ModelFabricIrTool[] = [
+  PELAGO_DIRECT_APPROVAL_TOOL,
+  PELAGO_DIRECT_APPROVAL_REQUEST_TOOL
+]

@@ -16,6 +16,8 @@ export type BotRunFields = {
   images?: readonly { path: string }[]
   /** The prompt's message id; an automation run's is derived from the run so a restart finds its turn. */
   messageId?: string
+  /** Delivery mode: `'queue'` waits for an idle chat (default); `'now'` injects into an active turn. */
+  delivery?: 'queue' | 'now'
   /** Asked synchronously right before the prompt is sent; false withdraws it. */
   beforeDelivery?: () => boolean
   /** The chat's journal took the prompt, so it runs even if the run's launch limit ends now. */

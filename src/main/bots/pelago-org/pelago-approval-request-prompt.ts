@@ -12,6 +12,16 @@ const textOf = (value: unknown): string =>
   typeof value === 'string' && value.trim() ? value.trim() : ''
 
 function askedWork(payload: Record<string, unknown> | null, summary: string): string {
+  if (payload?.kind === 'matter_request') {
+    const what = textOf(payload.displayTarget) || textOf(payload.what) || summary
+    const why = textOf(payload.why)
+    const boundary = payload.boundary === 'outside_tool' ? 'use an outside tool' : 'skip a step'
+    return [
+      `Request to ${boundary}: ${what}`,
+      ...(why ? [`Reason: ${why}`] : []),
+      'Scope: valid only for this single step/tool on this current task; expires when the task ends.'
+    ].join('\n')
+  }
   const command = textOf(payload?.command)
   const path = textOf(payload?.displayPath)
   const asked = [

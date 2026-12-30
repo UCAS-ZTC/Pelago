@@ -146,6 +146,19 @@ const SAMPLES: Readonly<Record<string, ParitySample>> = {
     nativeArgs: { id: 'P-1', decision: 'approve' },
     cliCommand: () => 'pelago bot approval decide --id P-1 --decision approve'
   },
+  approval_request: {
+    nativeArgs: { kind: 'skip_step', what: 'verify', why: 'User asked to skip verification' },
+    cliCommand: () =>
+      'pelago bot approval request --kind skip-step --what verify --why "User asked to skip verification"'
+  },
+  model_runs: {
+    nativeArgs: {},
+    cliCommand: () => 'pelago bot model runs --json'
+  },
+  model_stop: {
+    nativeArgs: { id: 'msub_1' },
+    cliCommand: () => 'pelago bot model stop --id msub_1 --json'
+  },
   teammate_send: {
     nativeArgs: { to: 'bot:Ben', subject: 'Hi', body: 'Hello' },
     cliCommand: () => 'pelago orchestration send --to bot:Ben --type question --subject Hi --body Hello'

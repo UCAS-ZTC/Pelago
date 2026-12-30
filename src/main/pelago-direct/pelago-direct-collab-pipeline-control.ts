@@ -56,7 +56,12 @@ export async function answerCollabWorkflowPlan(
   const by = { kind: 'employee' as const, bot: callerBot, sessionId }
   switch (answer) {
     case 'confirm': {
-      const pipeline = await confirmWorkflowDraft(runtime, { pipelineId, revision, by })
+      const pipeline = await confirmWorkflowDraft(runtime, {
+        pipelineId,
+        revision,
+        by,
+        source: 'employee_chat'
+      })
       return {
         ok: true,
         pipelineId,

@@ -19,7 +19,7 @@ function buildExternalSharedToolLines(orgTier: BotPromptOrgTier = 'flat'): strin
       : `- Automation pipelines: \`${cli} bot pipeline create\` hands in the plan of a workflow, \`${cli} bot pipeline list\`, \`${cli} bot pipeline run\` and \`${cli} bot pipeline status\` find, start, control and follow one.`,
     `- Result-driven Event Engine: return structured JSON for downstream event rules via \`${cli} bot return --data '<json>'\` or a trailing \`\`\`orca-result JSON block, or emit custom events via \`${cli} event emit <type> --payload '<json>'\`.`,
     governanceLine,
-    `- Sub-agents on other models: see the models you may use via \`${cli} bot model catalog\`; hand a part of your work to one via \`${cli} bot model run [--tier economy|balanced|frontier] [--specialty <tag>] --prompt "..."\` (several at once with \`--async\`; without \`--tier\` your department's rules pick the model).`
+    `- Sub-agents on other models: see the models you may use via \`${cli} bot model catalog\`; hand a part of your work to one via \`${cli} bot model run [--tier economy|balanced|frontier] [--specialty <tag>] --prompt "..."\` (several at once with \`--async\` — Pelago wakes you automatically when the batch finishes, no polling needed; without \`--tier\` your department's rules pick the model). Check progress or results via \`${cli} bot model runs [--id <id>]\`, and cancel via \`${cli} bot model stop --id <id>\`.`
   ]
 }
 
@@ -54,7 +54,7 @@ function buildDirectSharedToolLines(orgTier: BotPromptOrgTier = 'flat'): string[
     orgTier === 'member'
       ? `- Automation pipelines: inspect available company workflows with \`pipeline_list\`.`
       : `- Automation pipelines: \`pipeline_create\` hands in the plan of a workflow, \`pipeline_list\`, \`pipeline_run\` and \`pipeline_run_status\` find, start, control and follow one.`,
-    `- Result-driven Event Engine & Sub-agents: emit custom events via \`${cli} event emit <type> --payload '<json>'\` or return a trailing \`\`\`orca-result JSON block; hand a part of your work to a sub-agent on another model via ONE standalone command: \`${cli} bot model catalog\`, \`${cli} bot model run [--tier economy|balanced|frontier] [--specialty <tag>] --prompt "..."\` (without \`--tier\` your department's rules pick the model).`
+    `- Result-driven Event Engine & Sub-agents: emit custom events via \`${cli} event emit <type> --payload '<json>'\` or return a trailing \`\`\`orca-result JSON block; hand a part of your work to a sub-agent on another model via ONE standalone command: \`${cli} bot model catalog\`, \`${cli} bot model run [--tier economy|balanced|frontier] [--specialty <tag>] [--async] --prompt "..."\` (async subtasks wake you automatically when finished; without \`--tier\` your department's rules pick the model). Inspect or stop your own subtasks with native tools \`model_runs\` and \`model_stop\`.`
   ]
 }
 

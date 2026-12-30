@@ -11,8 +11,10 @@ type NativeChatApprovalOptionProps = {
   urlRequest: boolean
   quiet: boolean
   disabled: boolean
+  guarded?: boolean
   sending: boolean
-  onClick: () => void
+  onKeyDown?: React.KeyboardEventHandler<HTMLButtonElement>
+  onClick: React.MouseEventHandler<HTMLButtonElement>
 }
 
 export function NativeChatApprovalOption({
@@ -22,18 +24,24 @@ export function NativeChatApprovalOption({
   urlRequest,
   quiet,
   disabled,
+  guarded = false,
   sending,
+  onKeyDown,
   onClick
 }: NativeChatApprovalOptionProps): React.JSX.Element {
   return (
     <button
       type="button"
       data-native-chat-prompt-card-focus-target={primary || undefined}
+      data-action-guarded={guarded ? 'true' : undefined}
       aria-describedby={primary ? describedBy : undefined}
+      aria-disabled={guarded || undefined}
       disabled={disabled}
+      onKeyDown={onKeyDown}
       onClick={onClick}
       className={cn(
         'rounded-md transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50',
+        guarded && 'opacity-80',
         quiet ? 'h-6 px-2.5 text-xs font-medium' : 'px-4 py-1.5 text-sm font-semibold',
         primary
           ? 'bg-primary text-primary-foreground hover:bg-primary/90'

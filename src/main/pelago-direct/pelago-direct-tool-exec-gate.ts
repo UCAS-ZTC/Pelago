@@ -100,7 +100,7 @@ export async function evaluateExecutionGovernanceGate(
   const decision = onServer ?? classifyExecutionGovernanceGate({
     toolName: call.name,
     args: parsedArgs,
-    sessionId: ctx.sessionId,
+    sessionId: ctx.sessionId, actorBotId,
     launchDirectory: ctx.launchDirectory,
     readonlyAllowedDirs: ctx.readonlyAllowedDirs,
     readonlyAllowedFiles: ctx.readonlyAllowedFiles,

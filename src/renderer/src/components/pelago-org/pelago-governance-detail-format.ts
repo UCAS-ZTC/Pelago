@@ -1,9 +1,6 @@
 // Pure detail-hint & shell workspace-change extractors for pelago-governance-format.ts.
 import type { Translate } from '@/i18n/use-translate'
-import type {
-  PelagoExecShellWorkspaceChanges,
-  PelagoGovernanceAction
-} from '../../../../shared/ztc-bots/pelago-governance-contract'
+import type { PelagoGovernanceAction } from '../../../../shared/ztc-bots/pelago-governance-contract'
 
 const QUOTED_TOKEN_RE = /"([^"\n]{1,64})"/
 /** The summary of a suggested note, as `pelago-combat-memory-proposals.ts` writes it. */
@@ -202,6 +199,8 @@ export function extractGovernanceDetailHint(
     }
     case 'company_tool.save':
       return cleanSnippet(readNestedObject(payload, 'draft')?.name) ?? target
+    case 'approval.matter_request':
+      return cleanSnippet(payload?.displayTarget, 72) ?? cleanSnippet(payload?.what, 72) ?? target
     case 'im.outbound_file_blocked': {
       const fileName = cleanSnippet(after?.fileName, 64) ?? extractQuotedName(strippedSummary) ?? target
       const category = cleanSnippet(after?.category, 32)
@@ -284,31 +283,4 @@ export function extractGovernanceDetailHint(
   }
 }
 
-/** Extracts bounded pre/post workspace file changes recorded for `exec.shell` audit entries. */
-export function extractShellWorkspaceChanges(
-  afterJson: string | null
-): PelagoExecShellWorkspaceChanges | null {
-  const after = parseGovernanceJsonObject(afterJson)
-  const raw = after?.workspaceChanges
-  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
-    return null
-  }
-  const rec = raw as Record<string, unknown>
-  const toPaths = (v: unknown) =>
-    Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string' && x.length > 0) : []
-  const created = toPaths(rec.created)
-  const modified = toPaths(rec.modified)
-  const deleted = toPaths(rec.deleted)
-  const totalChanged =
-    typeof rec.totalChanged === 'number' && Number.isFinite(rec.totalChanged)
-      ? Math.max(0, Math.floor(rec.totalChanged))
-      : created.length + modified.length + deleted.length
-  return {
-    created,
-    modified,
-    deleted,
-    totalChanged,
-    ...(rec.listTruncated === true ? { listTruncated: true } : {}),
-    ...(rec.scanTruncated === true ? { scanTruncated: true } : {})
-  }
-}
+export { extractShellWorkspaceChanges } from './pelago-governance-shell-changes'

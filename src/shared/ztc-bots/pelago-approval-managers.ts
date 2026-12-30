@@ -34,6 +34,9 @@ export function managerMayAnswer(request: ManagedRequest, policy: PelagoGovernan
   if (request.action === 'department.memory.set') {
     return payload?.op === 'append' && memoryNotesOf(payload).length > 0
   }
+  if (request.action === 'approval.matter_request' && payload?.kind === 'matter_request') {
+    return payload.ownerOnlyApproval !== true
+  }
   const kind = pelagoApprovalRequestKind(request)
   const inDelegatedOrScheduledWork =
     Boolean(request.delegationId) || typeof payload?.scheduledTask === 'string'

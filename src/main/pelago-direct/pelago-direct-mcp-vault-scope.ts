@@ -59,6 +59,7 @@ export function serializeVaultCallerScopeKey(scope: VaultProxyCallerScope): stri
 export function computeLiveBotVaultScope(input: {
   bot: Bot | null
   actsForOwner: boolean
+  sessionId?: string
   departments?: readonly PelagoDepartmentRecord[]
   allowLocalDesktopOwner?: boolean
 }): VaultProxyCallerScope {
@@ -86,7 +87,13 @@ export function computeLiveBotVaultScope(input: {
       : selfDeptId
         ? [selfDeptId]
         : []
-  return { botId: input.bot.id, botName: input.bot.name, departmentIds, isLocalDesktopOwner: false }
+  return {
+    botId: input.bot.id,
+    botName: input.bot.name,
+    ...(input.sessionId ? { sessionId: input.sessionId } : {}),
+    departmentIds,
+    isLocalDesktopOwner: false
+  }
 }
 
 /** Creates a live per-call Vault ACL scope resolver that fails closed whenever a bound bot/persona/worker is missing or paused. */
@@ -94,6 +101,7 @@ export function createDirectTurnVaultScopeResolver(input: {
   readBot?: () => Bot | null
   fallbackBot: Bot | null
   initialBotId: string | null
+  sessionId?: string
   isBotHomeSession: boolean
   hasBoundPersona: boolean
   isStructuredWorkerSession: boolean
@@ -128,6 +136,7 @@ export function createDirectTurnVaultScopeResolver(input: {
     return computeLiveBotVaultScope({
       bot: scopedBot,
       actsForOwner: liveOwnerOk,
+      sessionId: input.sessionId,
       departments: liveDepts,
       allowLocalDesktopOwner: isPureLocalPersonalChat
     })

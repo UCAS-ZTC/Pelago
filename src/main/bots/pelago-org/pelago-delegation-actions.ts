@@ -18,6 +18,7 @@ import {
   resolveSuperiorTargetForDelegation
 } from './pelago-delegation-wake'
 import { notifyMaxRevisionsEscalation } from './pelago-delegation-escalate'
+import { revokeMatterRequestGrantsForDelegation } from './pelago-matter-request-grants'
 export { escalatePelagoDelegation } from './pelago-delegation-escalate'
 export {
   handleUnavailableSubordinate,
@@ -140,6 +141,7 @@ export async function actOnPelagoDelegation(
         `Cannot ${input.action} delegation ${record.delegationId} from status "${record.status}".`
       )
     }
+    revokeMatterRequestGrantsForDelegation(settled.delegationId)
     await withdrawStaleWakes(settled)
     if (settled.parentDelegationId) {
       await store.touchDelegationActivity(settled.parentDelegationId, now)
@@ -213,6 +215,7 @@ export async function actOnPelagoDelegation(
       REJECTABLE_STATUSES
     )
     if (!escalated) { throw new Error(`Delegation ${record.delegationId} state changed concurrently.`) }
+    revokeMatterRequestGrantsForDelegation(escalated.delegationId)
     await withdrawStaleWakes(escalated)
     deps.notifyChanged()
     await deps.syncDelegationBriefingCard?.(escalated).catch(() => undefined)

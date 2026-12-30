@@ -6,6 +6,7 @@ import { mcpServerWorkspaceKeyOf } from '../../shared/mcp-servers/mcp-servers'
 import { ztcBotHostMcpEnabled } from '../../shared/ztc-bot-host-mcp-default'
 import { botHomeFolder } from '../bots/bot-home'
 import { botToolEntries, readBotToolsSnapshot, type BotToolsSnapshot } from '../bots/bot-tools-file'
+import { listMatterOutsideToolGrants } from '../bots/pelago-org/pelago-matter-request-grants'
 import { subscribePelagoVaultChanges } from '../bots/pelago-vault/pelago-credential-vault-store'
 import { mcpHostListFolder } from '../mcp-servers/mcp-host-list-folder'
 import {
@@ -169,6 +170,7 @@ function digestBotPrivateServer(server: BotToolServer, snapshot: BotToolsSnapsho
 export async function defaultLoadDirectMcpLaunchServers(args: {
   bot: Bot | null
   worktreeId: string | null
+  sessionId?: string
   /** Whose list: servers may be meant for some programs only. */
   agent?: BotAgent
 }): Promise<PelagoDirectMcpLaunchSnapshot> {
@@ -199,12 +201,23 @@ export async function defaultLoadDirectMcpLaunchServers(args: {
     }
   }
 
-  // 2. Host-shared MCP servers from Settings -> MCP Servers (only when allowed on the bot).
-  if (!args.bot || ztcBotHostMcpEnabled(args.bot.hostMcpServers)) {
+  // 2. Host-shared MCP servers from Settings -> MCP Servers (or task-scoped granted servers).
+  const grantedMcpIds =
+    args.bot && args.sessionId
+      ? new Set(
+          listMatterOutsideToolGrants({
+            actorBotId: args.bot.id,
+            sessionId: args.sessionId,
+            targetKind: 'tool_mcp'
+          }).map((g) => g.canonicalTarget)
+        )
+      : new Set<string>()
+  const hostMcpAllowed = !args.bot || ztcBotHostMcpEnabled(args.bot.hostMcpServers)
+  if (hostMcpAllowed || grantedMcpIds.size > 0) {
     const workspace = args.bot
       ? { botId: args.bot.id }
       : { key: args.worktreeId ? mcpServerWorkspaceKeyOf(args.worktreeId) : null }
-    const excludeIds = args.bot?.disabledHostMcpIds
+    const excludeIds = args.bot?.disabledHostMcpIds?.filter((id) => !grantedMcpIds.has(id))
     const sharedHostSnapshot = readBotToolsSnapshot(hostFolder)
     const readHostOnce = () => sharedHostSnapshot
     const [res, entryRes] = await Promise.all([
@@ -231,9 +244,13 @@ export async function defaultLoadDirectMcpLaunchServers(args: {
       if (takenNames.has(server.name)) {
         continue
       }
+      const resolvedId = hostIds.get(server.name) ?? null
+      if (!hostMcpAllowed && (!resolvedId || !grantedMcpIds.has(resolvedId))) {
+        continue
+      }
       takenNames.add(server.name)
       servers.push(server)
-      serverIds.set(server.name, hostIds.get(server.name) ?? null)
+      serverIds.set(server.name, resolvedId)
       const title = hostTitles.get(server.name)
       if (title) {
         serverTitles.set(server.name, title)

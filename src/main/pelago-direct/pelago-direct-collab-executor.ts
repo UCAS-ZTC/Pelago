@@ -15,10 +15,10 @@ import {
   optEnum,
   optStrArray,
   parseMetrics,
-  parseOptionalJsonObject,
   reqBoundedStr
 } from './pelago-direct-collab-executor-dev'
 import { parseManagerAnswer } from './pelago-direct-collab-approval-args'
+import { executeDirectExtraCollabTool } from './pelago-direct-collab-executor-extra'
 import { type addCompanyToolFor, executeDirectCompanyCollabTool } from './pelago-direct-collab-company-tool'
 import { executeDirectPipelineCollabTool } from './pelago-direct-collab-pipeline-tool'
 import {
@@ -127,6 +127,14 @@ export async function executeDirectCollabTool(
         if (!ctx.services.decideApproval) { throw new Error('Approvals are unavailable in this session.') }
         result = await ctx.services.decideApproval(caller, parseManagerAnswer(args))
         break
+      case 'approval_request':
+      case 'model_runs':
+      case 'model_stop': {
+        const extraOut = await executeDirectExtraCollabTool(name, args, caller, { services: ctx.services, signal: ctx.signal, onNotice: ctx.onNotice })
+        result = extraOut.result
+        untrustedSourceLabel = extraOut.untrustedSourceLabel
+        break
+      }
       case 'delegation_list':
         result = await ctx.services.listDelegations(caller, {
           batchId: optBoundedStr(args, 'batch_id', 80),
@@ -240,47 +248,23 @@ export async function executeDirectCollabTool(
       case 'governance_matrix':
         result = await executeDirectSubordinateCollabTool(name, args, caller, ctx.services)
         break
-      case 'a2a_list_peers': {
-        if (!ctx.services.listA2aPeers) {
-          throw new Error('Cross-team A2A service is unavailable in this session.')
-        }
-        const out = await ctx.services.listA2aPeers(
-          caller,
-          {
-            refreshPeerId: optBoundedStr(args, 'refresh_peer_id', 120),
-            interactionMode: ctx.interactionMode,
-            secrets: ctx.secrets
-          },
-          ctx.signal
-        )
-        result = out.result
-        untrustedSourceLabel = out.untrustedSourceLabel
-        break
-      }
+      case 'a2a_list_peers':
       case 'a2a_delegate': {
-        if (!ctx.services.delegateA2a) {
-          throw new Error('Cross-team A2A service is unavailable in this session.')
-        }
-        const out = await ctx.services.delegateA2a(
-          caller,
-          {
-            peerId: reqBoundedStr(args, 'peer_id', 120),
-            prompt: reqBoundedStr(args, 'prompt', 16_000),
-            skillId: optBoundedStr(args, 'skill_id', 120),
-            context: parseOptionalJsonObject(args.context_json, 'context_json'),
-            timeoutSeconds: optBoundedInt(args, 'timeout_seconds', 5, 180),
-            secrets: ctx.secrets,
-            expectedToctouAnchor: ctx.pinnedA2aAnchor
-          },
-          ctx.signal
-        )
-        result = out.result
-        untrustedSourceLabel = out.untrustedSourceLabel
+        const extraOut = await executeDirectExtraCollabTool(name, args, caller, {
+          services: ctx.services,
+          interactionMode: ctx.interactionMode,
+          secrets: ctx.secrets,
+          pinnedA2aAnchor: ctx.pinnedA2aAnchor,
+          signal: ctx.signal,
+          onNotice: ctx.onNotice
+        })
+        result = extraOut.result
+        untrustedSourceLabel = extraOut.untrustedSourceLabel
         break
       }
     }
     if (
-      (name === 'pipeline_create' || name === 'company_tool_add' || name === 'company_overview') &&
+      (name === 'pipeline_create' || name === 'company_tool_add' || name === 'company_overview' || name === 'approval_request') &&
       typeof result.text === 'string'
     ) {
       return { text: scrub(result.text), isError: false }

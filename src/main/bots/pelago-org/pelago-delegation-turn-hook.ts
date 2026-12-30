@@ -18,16 +18,14 @@ import {
   collectAndTrackDelegationCodeDeliveries,
   hasPendingDelegationWork,
   maybePersistFullDelegationReport,
-  retryFailedSubordinateTurn,
   stripServerOnlyReportResultKeys
 } from './pelago-delegation-turn-helpers'
+import { maybeAcceptDelegationWithReviewSkipGrant } from './pelago-delegation-review-skip'
+import { settleFailedSubordinateTurn } from './pelago-delegation-turn-failure'
 import {
   RECOVERABLE_DELEGATION_STATUSES,
   REPORTABLE_DELEGATION_STATUSES,
-  abortBatchSiblingsOnFailFast,
-  notifyBatchBarrierIfComplete,
-  notifySuperiorOnDelegationSettlement,
-  wakeDelegationSuperior
+  notifySuperiorOnDelegationSettlement
 } from './pelago-delegation-wake'
 
 export type SubordinateTurnFinishedInput = {
@@ -97,6 +95,11 @@ export async function reportPelagoDelegationLocked(
   const persistedPath = await maybePersistFullDelegationReport(deps, record, safeSummary, vaultSecrets)
   if (persistedPath) {
     resultPayload = { ...resultPayload, fullReportPath: persistedPath }
+  }
+  const skipped = await maybeAcceptDelegationWithReviewSkipGrant({ deps, record, summary: safeSummary, resultPayload, autoCaptured: false, deliverySessionId, allowedStatuses, now })
+  if (skipped) {
+    if (record.assigneeSessionId && input.callerSessionId === record.assigneeSessionId) { reportedMidTurnSessions.add(record.assigneeSessionId) }
+    return skipped
   }
   const resetInterim =
     replacedAutoCaptured && record.notifyPolicy === 'batch_all' && record.batchNotifiedAt === null
@@ -175,50 +178,14 @@ export async function handleSubordinateTurnFinished(
     : []
 
   if (input.outcome !== 'success') {
-    const errorText =
-      scrubDirectToolText(input.assistantText?.trim() ?? '', vaultSecrets).slice(0, 600) ||
-      `Subordinate turn ended with outcome "${input.outcome}".`
-    const retried = await retryFailedSubordinateTurn(deps, record, errorText, now)
-    if (retried.handled) {
-      return retried.record
-    }
-    const failed = await store.updateDelegation(
-      record.delegationId,
-      { status: 'failed', lastError: errorText, settledAt: now, lastActivityAt: now },
-      now,
-      RECOVERABLE_DELEGATION_STATUSES
-    )
-    if (!failed) {
-      return null
-    }
-    if (failed.parentDelegationId) {
-      await store.touchDelegationActivity(failed.parentDelegationId, now)
-    }
-    deps.notifyChanged()
-    await deps.syncDelegationBriefingCard?.(failed).catch(() => undefined)
-    await deps.emitEvent({
-      type: 'delegation.failed',
-      source: `bot:${record.assigneeBotId}`,
-      subject: record.delegationId,
-      actorBotId: record.assigneeBotId,
-      payload: {
-        delegationId: record.delegationId,
-        batchId: record.batchId,
-        issuerBotId: record.issuerBotId,
-        outcome: input.outcome
-      },
-      result: { ok: false, status: 'failed', error: errorText }
+    return settleFailedSubordinateTurn({
+      deps,
+      record,
+      outcome: input.outcome,
+      assistantText: input.assistantText,
+      vaultSecrets,
+      now
     })
-    await abortBatchSiblingsOnFailFast(deps, failed, errorText, now)
-    const barrierStatus = await notifyBatchBarrierIfComplete(deps, failed, now)
-    if (
-      barrierStatus !== 'fired' &&
-      barrierStatus !== 'deferred' &&
-      !(barrierStatus === 'already_notified' && failed.revisionCount === 0)
-    ) {
-      await wakeDelegationSuperior(deps, failed, 'failed', errorText)
-    }
-    return failed
   }
 
   if (await hasPendingDelegationWork(deps, record.delegationId, input.sessionId)) {

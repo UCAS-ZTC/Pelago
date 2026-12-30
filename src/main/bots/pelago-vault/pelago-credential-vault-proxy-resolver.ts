@@ -1,5 +1,6 @@
 // Live ACL resolution, alias lookup, and change notification for Controlled Vault Execution Proxy (P3-2).
 import type { PelagoCredentialVaultSummary } from '../../../shared/ztc-bots/pelago-credential-vault-schema'
+import { hasMatterOutsideToolGrant } from '../pelago-org/pelago-matter-request-grants'
 import { toVaultSummary } from './pelago-credential-vault-helpers'
 import { PelagoCredentialVaultError, type StoredVaultEntry } from './pelago-credential-vault-io'
 
@@ -7,6 +8,7 @@ export type VaultProxyCallerScope = {
   botId: string | null
   /** For the record of who used it. */
   botName?: string
+  sessionId?: string
   departmentIds: readonly string[]
   /** True ONLY for direct desktop-owner personal chats (non-bot sessions). */
   isLocalDesktopOwner?: boolean
@@ -72,28 +74,49 @@ export function findVaultEntryByRef(
 }
 
 export function isCallerAuthorizedForVaultEntry(
-  entry: Pick<StoredVaultEntry, 'visibility' | 'authorizedDepartmentIds' | 'authorizedBotIds'>,
+  entry: Pick<StoredVaultEntry, 'visibility' | 'authorizedDepartmentIds' | 'authorizedBotIds'> & {
+    id?: string
+    computer?: StoredVaultEntry['computer']
+  },
   scope: VaultProxyCallerScope
 ): boolean {
   if (scope.botId === null) {
     return scope.isLocalDesktopOwner === true
   }
+  const hasScopedMatterGrant = (): boolean => {
+    if (!scope.sessionId || !entry.id) {
+      return false
+    }
+    const grant = hasMatterOutsideToolGrant({
+      actorBotId: scope.botId ?? undefined,
+      sessionId: scope.sessionId,
+      targetKind: entry.computer ? 'tool_server' : 'tool_vault',
+      canonicalTarget: entry.id
+    })
+    if (!grant) {
+      return false
+    }
+    // Owner-only vault credentials may NEVER be lent by a manager; only direct owner approval applies.
+    return entry.visibility !== 'owner_only' || grant.approvedByBotId === null
+  }
   if (entry.visibility === 'owner_only') {
-    return false
+    return hasScopedMatterGrant()
   }
   // Also employees who are hired later.
   if (entry.visibility === 'all_bots') {
     return true
   }
   if (entry.visibility === 'bots') {
-    return entry.authorizedBotIds.includes(scope.botId)
+    return entry.authorizedBotIds.includes(scope.botId) || hasScopedMatterGrant()
   }
   if (entry.visibility === 'departments') {
-    if (scope.departmentIds.length === 0) {
-      return false
+    if (scope.departmentIds.length > 0) {
+      const deptSet = new Set(scope.departmentIds)
+      if (entry.authorizedDepartmentIds.some((deptId) => deptSet.has(deptId))) {
+        return true
+      }
     }
-    const deptSet = new Set(scope.departmentIds)
-    return entry.authorizedDepartmentIds.some((deptId) => deptSet.has(deptId))
+    return hasScopedMatterGrant()
   }
   return false
 }

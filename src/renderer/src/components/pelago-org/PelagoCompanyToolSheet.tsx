@@ -1,6 +1,7 @@
 // The one sheet on which the owner lets an employee save a tool: what it is, where the password goes, who may use it.
 import { AlertTriangle, Check, Loader2, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { useActionSettleGuard, type ActionSettleGuard } from '@/hooks/use-action-settle-guard'
 import { useIntlLocale, useTranslate } from '@/i18n/use-translate'
 import {
   companyToolFacts,
@@ -67,17 +68,24 @@ export function PelagoCompanyToolSheet({
   ask,
   rootRef,
   busyDecision,
+  settleGuard: externalGuard,
   onDecide
 }: {
   item: PelagoGovernanceProposalRecord
   ask: CompanyToolAsk
   rootRef: React.Ref<HTMLDivElement>
   busyDecision: 'approved' | 'rejected' | null
+  settleGuard?: ActionSettleGuard
   onDecide: (decision: 'approved' | 'rejected') => void
 }): React.JSX.Element {
   const t = useTranslate()
   const locale = useIntlLocale()
   const busy = busyDecision !== null
+  const ownGuard = useActionSettleGuard({
+    resetKey: item.proposalId,
+    enabled: !busy && !externalGuard
+  })
+  const settleGuard = externalGuard ?? ownGuard
   const { request } = ask
   return (
     <div
@@ -130,7 +138,15 @@ export function PelagoCompanyToolSheet({
         ))}
       </dl>
       <div className="flex flex-wrap items-center gap-1">
-        <Button type="button" size="xs" disabled={busy} onClick={() => onDecide('approved')}>
+        <Button
+          type="button"
+          size="xs"
+          disabled={busy}
+          aria-disabled={settleGuard.guarded || undefined}
+          data-action-guarded={settleGuard.guarded ? 'true' : undefined}
+          onKeyDown={settleGuard.guardKeyDown}
+          onClick={settleGuard.guardClick(() => onDecide('approved'))}
+        >
           {busyDecision === 'approved' ? (
             <Loader2 className="size-3 animate-spin motion-reduce:animate-none" aria-hidden />
           ) : (
@@ -143,7 +159,10 @@ export function PelagoCompanyToolSheet({
           size="xs"
           variant="outline"
           disabled={busy}
-          onClick={() => onDecide('rejected')}
+          aria-disabled={settleGuard.guarded || undefined}
+          data-action-guarded={settleGuard.guarded ? 'true' : undefined}
+          onKeyDown={settleGuard.guardKeyDown}
+          onClick={settleGuard.guardClick(() => onDecide('rejected'))}
         >
           {busyDecision === 'rejected' ? (
             <Loader2 className="size-3 animate-spin motion-reduce:animate-none" aria-hidden />

@@ -99,16 +99,23 @@ describe('a workflow that waits for its owner', () => {
   })
 
   it('switches it on, and says so', async () => {
-    host.answer['pelago.pipelines.drafts.confirm'] = () => ({ pipeline: savedDefinition() })
-    show([draft()])
-    const button = await screen.findByRole('button', { name: 'Confirm and switch on' })
-    host.answer[LIST] = () => ({ drafts: [] })
-    fireEvent.click(button)
-    await waitFor(() => expect(screen.queryByRole('article')).toBeNull())
-    expect(called('pelago.pipelines.drafts.confirm')).toEqual([
-      { pipelineId: 'wf-news', revision: 1 }
-    ])
-    expect(host.toast.success).toHaveBeenCalledWith('“Coffee news” is on.')
+    vi.useFakeTimers()
+    try {
+      host.answer['pelago.pipelines.drafts.confirm'] = () => ({ pipeline: savedDefinition() })
+      show([draft()])
+      await vi.advanceTimersByTimeAsync(1_100)
+      const button = screen.getByRole('button', { name: 'Confirm and switch on' })
+      host.answer[LIST] = () => ({ drafts: [] })
+      fireEvent.click(button)
+      await vi.advanceTimersByTimeAsync(0)
+      expect(screen.queryByRole('article')).toBeNull()
+      expect(called('pelago.pipelines.drafts.confirm')).toEqual([
+        { pipelineId: 'wf-news', revision: 1, confirmSource: 'automations_page' }
+      ])
+      expect(host.toast.success).toHaveBeenCalledWith('“Coffee news” is on.')
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it('says "save" for one without a set time, and that it runs when started by hand', async () => {
@@ -119,18 +126,23 @@ describe('a workflow that waits for its owner', () => {
   })
 
   it('keeps the card and tells why when the answer was not taken', async () => {
-    host.answer['pelago.pipelines.drafts.confirm'] = () => {
-      throw new Error('The plan changed meanwhile.')
-    }
-    show([draft()])
-    fireEvent.click(await screen.findByRole('button', { name: 'Confirm and switch on' }))
-    await waitFor(() =>
+    vi.useFakeTimers()
+    try {
+      host.answer['pelago.pipelines.drafts.confirm'] = () => {
+        throw new Error('The plan changed meanwhile.')
+      }
+      show([draft()])
+      await vi.advanceTimersByTimeAsync(1_100)
+      fireEvent.click(screen.getByRole('button', { name: 'Confirm and switch on' }))
+      await vi.advanceTimersByTimeAsync(0)
       expect(host.toast.error).toHaveBeenCalledWith('The plan changed meanwhile.')
-    )
-    expect(
-      screen.getByRole('button', { name: 'Confirm and switch on' }).hasAttribute('disabled')
-    ).toBe(false)
-    expect(called(LIST).length).toBeGreaterThan(1)
+      expect(
+        screen.getByRole('button', { name: 'Confirm and switch on' }).hasAttribute('disabled')
+      ).toBe(false)
+      expect(called(LIST).length).toBeGreaterThan(1)
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it('tries it once and shows how the trial went, with its files and tools', async () => {

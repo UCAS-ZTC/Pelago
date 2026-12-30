@@ -40,8 +40,10 @@ export async function executeGateStepNode(
     ctx.run.dryRunSinks === true &&
     ctx.run.triggerKind === 'eval_replay'
   const needsHumanPause = isHumanApproval && !isSimulatedHumanApproval
+  const isApprovedSkip = gateResult.skipped === true && gateResult.simulated !== true
   const isSimulatedSkip =
-    gateResult.skipped === true || (gateResult.simulated === true && !isHumanApproval)
+    !isApprovedSkip && (gateResult.skipped === true || (gateResult.simulated === true && !isHumanApproval))
+  const isSkipped = isApprovedSkip || isSimulatedSkip
   const vaultSecrets = await collectActiveModelFabricVaultSecrets().catch(() => [])
   const scrub = (raw: string): string => scrubDirectToolText(raw, vaultSecrets)
   let renderedGatePrompt: string | null = null
@@ -66,7 +68,7 @@ export async function executeGateStepNode(
     attempt: 1,
     status: needsHumanPause
       ? 'input-required'
-      : gateResult.passed || isSimulatedSkip
+      : gateResult.passed || isSkipped
         ? 'completed'
         : 'failed',
     executionMode: 'gate',
@@ -78,6 +80,7 @@ export async function executeGateStepNode(
     renderedPrompt: renderedGatePrompt,
     output: gateResult.capturedJson ?? {
       passed: gateResult.passed,
+      ...(isApprovedSkip ? { skipped: true, approved: true } : {}),
       ...(isSimulatedSkip ? { simulated: true, skipped: true } : {}),
       ...(isSimulatedHumanApproval ? { simulated: true, decision: gateResult.decision ?? 'approved' } : {}),
       reason: gateResult.reason
@@ -85,8 +88,8 @@ export async function executeGateStepNode(
     artifactIds: [],
     verification: ctx.lastVerification,
     gateResult,
-    feedback: gateResult.passed || isSimulatedSkip ? null : safeReason,
-    errorMessage: gateResult.passed || isSimulatedSkip || needsHumanPause ? null : safeReason,
+    feedback: gateResult.passed || isSkipped ? null : safeReason,
+    errorMessage: gateResult.passed || isSkipped || needsHumanPause ? null : safeReason,
     costUsd: 0,
     startedAt,
     finishedAt: needsHumanPause ? null : finishedAt,
@@ -106,17 +109,20 @@ export async function executeGateStepNode(
         ? gateResult.passed
           ? 'PASSED (simulated approval)'
           : 'REJECTED (simulated)'
-        : isSimulatedSkip
-          ? 'SKIPPED (simulated)'
-          : gateResult.passed
-            ? 'PASSED'
-            : needsHumanPause
-              ? 'WAITING APPROVAL'
-              : 'MISSED'
+        : isApprovedSkip
+          ? 'SKIPPED (approved)'
+          : isSimulatedSkip
+            ? 'SKIPPED (simulated)'
+            : gateResult.passed
+              ? 'PASSED'
+              : needsHumanPause
+                ? 'WAITING APPROVAL'
+                : 'MISSED'
     } — ${gateResult.reason}`,
     data: {
       gateKind: node.gate.kind,
       passed: gateResult.passed,
+      ...(isApprovedSkip ? { skipped: true, approved: true } : {}),
       ...(isSimulatedSkip ? { simulated: true, skipped: true } : {}),
       ...(isSimulatedHumanApproval ? { simulated: true, simulatedApproval: true } : {}),
       ungroundedTexts: gateResult.ungroundedTexts
@@ -143,7 +149,7 @@ export async function executeGateStepNode(
     })
   }
 
-  if (gateResult.passed || isSimulatedSkip) {
+  if (gateResult.passed || isSkipped) {
     if (!inLoop) {
       if (!ctx.run.cursor.completedNodeIds.includes(node.id)) {
         ctx.run.cursor.completedNodeIds.push(node.id)

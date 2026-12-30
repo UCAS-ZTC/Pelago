@@ -16,6 +16,8 @@ export type WorkMessageRouting = {
   messageId?: string
   /** What the chat reads to know Pelago wrote it; must be one `pelago-work-notice.ts` knows. */
   source?: string
+  /** `'now'` steers an active turn; defaults to `'queue'`. */
+  delivery?: 'queue' | 'now'
 }
 
 type TurnRoute = { executionOptions?: Record<string, string>; routingHint?: TurnRoutingHint }
@@ -58,7 +60,8 @@ export async function sendWorkMessageToBot(
   const turnRoute = await turnRouteFor(runtime, bot, routing)
   const runFields = {
     memorySource: routing?.source ?? DELEGATION_UPDATE_SOURCE,
-    ...(routing?.messageId ? { messageId: routing.messageId } : {})
+    ...(routing?.messageId ? { messageId: routing.messageId } : {}),
+    ...(routing?.delivery ? { delivery: routing.delivery } : {})
   }
   // Deliver directly to the bound session unless it is a group room (which rejects person-origin injects).
   if (sessionId && !botGroupRoomOfSession(runtime, sessionId)) {
