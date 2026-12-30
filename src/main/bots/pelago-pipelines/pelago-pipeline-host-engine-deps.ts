@@ -197,6 +197,7 @@ export function forwardBotTurnEventToPipelineEngine(
           : undefined
   engine.onSessionTurnSettled({
     sessionId,
+    ...(typeof envelope.payload.turnId === 'string' ? { turnId: envelope.payload.turnId } : {}),
     ok,
     text,
     structuredResult: extractStructuredTurnResult(envelope.result),

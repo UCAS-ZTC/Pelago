@@ -231,6 +231,7 @@ export class ZtcEventsHost {
     const turnOk = !failed && (input.outcome === '' || input.outcome === 'success')
     runtime.pelagoPipelines?.engine?.onSessionTurnSettled?.({
       sessionId: input.sessionId,
+      turnId: input.turnId,
       ok: turnOk,
       text: fullAssistantText,
       structuredResult: explicit ?? fenced,

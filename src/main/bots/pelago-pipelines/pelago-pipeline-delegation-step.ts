@@ -36,7 +36,7 @@ import {
 import { PIPELINE_SESSION_TIMED_OUT_RE } from './pelago-pipeline-session-waiters'
 import { buildFailedPipelineStepError } from './pelago-pipeline-step-failure'
 import type { StepDriverOutcome, StepSessionWaiter } from './pelago-pipeline-step-driver'
-import { scrubStructuredValue } from './pelago-pipeline-step-prompt'
+import { askInsteadOfGuessingNote, scrubStructuredValue } from './pelago-pipeline-step-prompt'
 import {
   collectPipelineStepCodeDelivery,
   type PelagoPipelineWorkspaceContext
@@ -140,7 +140,7 @@ export async function executeDelegationPipelineStep(args: {
       ...(workspaceOverride ? { workspaceOverride } : {}),
       ...(sessionRoute.modelFabric !== undefined ? { modelFabric: sessionRoute.modelFabric } : {}),
       message: {
-        text: prompt,
+        text: `${prompt}\n\n${askInsteadOfGuessingNote(sessionRoute.bot.agent)}`,
         clientMessageId: `pelago-pipe-${stepExecId}-${randomUUID().slice(0, 8)}`,
         run: { memorySource: pipelineStepSource(run.pipelineName) }
       }

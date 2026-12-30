@@ -136,7 +136,7 @@ export async function deliverUpwardAnswerToAsker(args: {
       })
       if (sent.delivered) {
         if (behindTurn) {
-          markAnswerBehindTurn(deps, origSessionId)
+          markAnswerBehindTurn(origSessionId)
         }
         if (tainted && sent.sessionId) {
           markNextTurnReadExternalContent(sent.sessionId)

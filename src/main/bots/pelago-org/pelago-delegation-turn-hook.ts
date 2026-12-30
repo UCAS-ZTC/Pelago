@@ -183,7 +183,7 @@ export async function handleSubordinateTurnFinished(
   reportedMidTurnSessions: Set<string>,
   input: SubordinateTurnFinishedInput
 ): Promise<PelagoDelegationRecord | null> {
-  const answerIsNext = takeAnswerBehindTurn(deps, input.sessionId)
+  const answerIsNext = takeAnswerBehindTurn(input.sessionId)
   // If this turn already submitted via `report()` and was immediately rejected before ending,
   // skip auto-harvesting this finishing turn so the queued rework turn runs cleanly.
   if (reportedMidTurnSessions.delete(input.sessionId)) {
