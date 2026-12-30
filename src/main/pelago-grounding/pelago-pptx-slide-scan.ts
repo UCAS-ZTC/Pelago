@@ -1,6 +1,10 @@
 // Pure zero-dependency PPTX slide inventory scanner (pictures, tables, notes) shared by read_file & edit_presentation.
 import { posix } from 'node:path'
 import { extractXmlAttr, scanXmlElements, stripXmlElements } from './pelago-ooxml-xml-scan'
+import { extractSlideGraphicFrameChart, type PptxChartSummary } from './pelago-pptx-chart-scan'
+
+export type { PptxChartSeriesSummary, PptxChartSummary } from './pelago-pptx-chart-scan'
+export { MAX_PPTX_CHART_DISPLAY_POINTS } from './pelago-pptx-chart-scan'
 
 const EMU_PER_CM = 360_000
 const FALLBACK_TAGS = new Set(['Fallback'])
@@ -42,6 +46,12 @@ export type PptxTableSummary = {
 export type PptxSlideInventory = {
   pictures: PptxPictureSummary[]
   tables: PptxTableSummary[]
+  charts: PptxChartSummary[]
+}
+
+export type PptxSlideScanOptions = {
+  slidePath?: string
+  readPartXml?: (partPath: string) => string | null
 }
 
 function roundCm(emu: number): number {
@@ -229,7 +239,8 @@ function walkShapeContainer(
   relTargets: ReadonlyMap<string, string>,
   scaleX: number,
   scaleY: number,
-  into: PptxSlideInventory
+  into: PptxSlideInventory,
+  options?: PptxSlideScanOptions
 ): void {
   scanXmlElements(innerXml, SHAPE_CONTAINER_TAGS, (el) => {
     if (!el.inner) {
@@ -244,34 +255,40 @@ function walkShapeContainer(
       const tbl = extractTableMeta(el.inner)
       if (tbl) {
         into.tables.push({ index: into.tables.length + 1, ...tbl })
+      } else {
+        const ch = extractSlideGraphicFrameChart(el.inner, relTargets, options)
+        if (ch) {
+          into.charts.push({ index: into.charts.length + 1, ...ch })
+        }
       }
     } else if (el.localName === 'grpSp') {
       const grpScale = readGroupScale(el.inner)
-      walkShapeContainer(el.inner, relTargets, scaleX * grpScale.scaleX, scaleY * grpScale.scaleY, into)
+      walkShapeContainer(el.inner, relTargets, scaleX * grpScale.scaleX, scaleY * grpScale.scaleY, into, options)
     }
   })
 }
 
-/** Scans pictures (#1..#N) and tables (#1..#M) on a slide in exact document order, entering groups. */
+/** Scans pictures (#1..#N), tables (#1..#M), and charts (#1..#K) on a slide in exact document order. */
 export function scanPptxSlideInventory(
   slideXml: string,
-  slideRelsXml?: string | null
+  slideRelsXml?: string | null,
+  options?: PptxSlideScanOptions
 ): PptxSlideInventory {
-  const out: PptxSlideInventory = { pictures: [], tables: [] }
+  const out: PptxSlideInventory = { pictures: [], tables: [], charts: [] }
   const clean = stripXmlElements(slideXml, FALLBACK_TAGS)
   const relTargets = parseRelTargets(slideRelsXml)
   let foundSpTree = false
   scanXmlElements(clean, SP_TREE_TAGS, (tree) => {
     if (tree.inner) {
       foundSpTree = true
-      walkShapeContainer(tree.inner, relTargets, 1, 1, out)
+      walkShapeContainer(tree.inner, relTargets, 1, 1, out, options)
     }
     return false
   })
   if (!foundSpTree) {
-    walkShapeContainer(clean, relTargets, 1, 1, out)
+    walkShapeContainer(clean, relTargets, 1, 1, out, options)
   }
   return out
 }
 
-export { formatPptxSlideExtras } from './pelago-pptx-slide-format'
+export { formatPptxSlideChartLines, formatPptxSlideExtras } from './pelago-pptx-slide-format'

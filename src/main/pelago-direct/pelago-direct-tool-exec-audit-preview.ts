@@ -116,3 +116,14 @@ export async function buildPreApprovalFileDiffPreview(
   }
   return undefined
 }
+
+/** Emits a pre-edit notice when an auto-allowed file edit targets a file too large to snapshot for undo. */
+export function emitOversizedNoUndoNoticeIfNeeded(
+  gateKind: string,
+  omittedReason: string | null | undefined,
+  emitNotice?: (message: string) => void
+): void {
+  if (gateKind !== 'approved' && omittedReason === 'exceeds_max_bytes') {
+    emitNotice?.('This file is too large to back up; changing it cannot be undone.')
+  }
+}

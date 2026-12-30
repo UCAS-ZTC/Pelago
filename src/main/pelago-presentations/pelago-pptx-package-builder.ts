@@ -8,6 +8,7 @@ import {
 } from '../../shared/pelago-presentations/pelago-presentation-themes'
 import type { PelagoPresentationSpec } from '../../shared/pelago-presentations/pelago-presentation-types'
 import { buildOoxmlZipBuffer, type OoxmlZipInputEntry } from './pelago-ooxml-zip-writer'
+import { buildCompiledChartPackageParts } from './pelago-pptx-chart-xml'
 import {
   compileSlideToOoxml,
   type ResolvedSlideMediaAsset
@@ -150,6 +151,7 @@ export function compilePresentationToPptxBuffer(
   let nextChartIndex = 1
   let nextMediaIndex = 1
   let tableCount = 0
+  let hasEmbeddedXlsx = false
 
   for (let i = 0; i < spec.slides.length; i += 1) {
     const slide = spec.slides[i]!
@@ -182,13 +184,10 @@ export function compilePresentationToPptxBuffer(
       { path: `ppt/notesSlides/_rels/notesSlide${slideNum}.xml.rels`, data: compiled.notesRelsXml }
     )
     if (compiled.chartEntry) {
-      overrides.push(
-        `<Override PartName="/ppt/charts/chart${compiled.chartEntry.index}.xml" ContentType="application/vnd.openxmlformats-officedocument.drawingml.chart+xml"/>`
-      )
-      entries.push({
-        path: `ppt/charts/chart${compiled.chartEntry.index}.xml`,
-        data: compiled.chartEntry.xml
-      })
+      const chartParts = buildCompiledChartPackageParts(compiled.chartEntry)
+      overrides.push(chartParts.override)
+      entries.push(...chartParts.entries)
+      hasEmbeddedXlsx ||= chartParts.hasWorkbook
       nextChartIndex += 1
     }
     if (compiled.mediaEntry) {
@@ -209,6 +208,7 @@ export function compilePresentationToPptxBuffer(
     '<Default Extension="png" ContentType="image/png"/>',
     '<Default Extension="jpeg" ContentType="image/jpeg"/>',
     '<Default Extension="svg" ContentType="image/svg+xml"/>',
+    hasEmbeddedXlsx ? '<Default Extension="xlsx" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"/>' : '',
     overrides.join(''),
     '</Types>'
   ].join('')

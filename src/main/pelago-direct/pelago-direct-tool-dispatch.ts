@@ -36,6 +36,7 @@ import {
   capturePreExecutionAuditState,
   evaluateExecutionGovernanceGate
 } from './pelago-direct-tool-exec-gate'
+import { emitOversizedNoUndoNoticeIfNeeded } from './pelago-direct-tool-exec-audit-preview'
 import { classifyDirectToolPolicy } from './pelago-direct-tool-policy'
 import {
   executeDirectAskUserQuestion,
@@ -255,6 +256,7 @@ async function runDirectToolCall(
       isAuthorizedSharedDeliverableMutation,
       execGate.kind === 'approved' ? execGate : undefined
     )
+    emitOversizedNoUndoNoticeIfNeeded(execGate.kind, preAudit.fileTarget?.before?.snapshotOmittedReason, ctx.emitApprovalWaitNotice)
 
     const mcpMeta = ctx.mcpToolMeta?.get(call.name)
     if (mcpMeta) {

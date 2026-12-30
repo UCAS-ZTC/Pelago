@@ -122,11 +122,50 @@ export function removeDeletedSlideFromCustShows(presXml: string, deletedRId: str
   return applySpanEdits(presXml, showEdits)
 }
 
+/** Keeps full-deck `<p:custShow>` lists synchronized when a new slide is inserted. */
+export function syncCustShowsOnAddSlide(
+  presXml: string,
+  priorSlideRIds: readonly string[],
+  anchorRId: string,
+  newRId: string,
+  position: 'after' | 'before'
+): string {
+  const custShowLst = findElementSpans(presXml, new Set(['custShowLst']))[0]
+  if (!custShowLst || priorSlideRIds.length === 0) {
+    return presXml
+  }
+  const shows = findDirectChildSpans(presXml, custShowLst.openEnd, custShowLst.closeStart).filter(
+    (c) => c.localName === 'custShow'
+  )
+  const edits: XmlTextEdit[] = []
+  for (const show of shows) {
+    const sldLst = findDirectChildSpans(presXml, show.openEnd, show.closeStart).find(
+      (c) => c.localName === 'sldLst'
+    )
+    if (!sldLst) {
+      continue
+    }
+    const slds = findDirectChildSpans(presXml, sldLst.openEnd, sldLst.closeStart).filter(
+      (c) => c.localName === 'sld'
+    )
+    const present = new Set(slds.map((s) => (extractXmlAttr(s.attrs, 'r:id') ?? '').trim()))
+    if (!priorSlideRIds.every((id) => present.has(id))) {
+      continue
+    }
+    const anchor = slds.find((s) => (extractXmlAttr(s.attrs, 'r:id') ?? '').trim() === anchorRId)
+    const tag = `<p:sld r:id="${escapeOfficeXml(newRId)}"/>`
+    const at = anchor ? (position === 'before' ? anchor.start : anchor.end) : sldLst.closeStart
+    edits.push({ start: at, end: at, replacement: tag })
+  }
+  return edits.length > 0 ? applySpanEdits(presXml, edits) : presXml
+}
+
 export function updateSectionLst(
   presXml: string,
   op:
     | { kind: 'delete'; slideId: string }
     | { kind: 'insert_after'; anchorSlideId: string; newSlideId: string }
+    | { kind: 'insert_before'; anchorSlideId: string; newSlideId: string }
     | { kind: 'move'; movedSlideId: string; anchorSlideId: string; position: 'after' | 'before' }
 ): string {
   const secLst = findElementSpans(presXml, new Set(['sectionLst']))[0]
@@ -150,10 +189,10 @@ export function updateSectionLst(
     }
   }
 
-  if (op.kind === 'insert_after' || op.kind === 'move') {
-    const insertId = op.kind === 'insert_after' ? op.newSlideId : op.movedSlideId
+  if (op.kind === 'insert_after' || op.kind === 'insert_before' || op.kind === 'move') {
+    const insertId = op.kind === 'move' ? op.movedSlideId : op.newSlideId
     const anchorId = op.anchorSlideId
-    const pos = op.kind === 'move' ? op.position : 'after'
+    const pos = op.kind === 'move' ? op.position : op.kind === 'insert_before' ? 'before' : 'after'
     const newTag = `<${prefix}sldId id="${escapeOfficeXml(insertId)}"/>`
     const anchor = findElementSpans(chunk, new Set(['sldId'])).find(
       (el) => (extractXmlAttr(el.attrs, 'id') ?? '').trim() === anchorId

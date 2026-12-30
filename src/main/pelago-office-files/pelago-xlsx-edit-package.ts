@@ -1,7 +1,10 @@
 // Workbook package loading and byte-preserving ZIP assembly (including calcChain removal).
 import { extractXmlAttr } from '../pelago-grounding/pelago-ooxml-xml-scan'
 import {
+  isUnparsedOoxmlBinaryEntry,
   PELAGO_OOXML_MAX_COMPRESSED_BYTES,
+  PELAGO_OOXML_MAX_TOTAL_UNCOMPRESSED_BYTES,
+  PELAGO_OOXML_MAX_XML_TOTAL_UNCOMPRESSED_BYTES,
   type OoxmlZipReader
 } from '../pelago-grounding/pelago-ooxml-zip'
 import { parseExcelWorkbookDateStyles } from '../pelago-grounding/pelago-xlsx-dates'
@@ -136,7 +139,7 @@ export function loadEditWorkbookState(
   }
 }
 
-/** Rebuilds the `.xlsx` ZIP preserving every unmodified entry byte-for-byte and deleting `calcChain.xml`. */
+/** Rebuilds the `.xlsx` ZIP streaming unmodified entries raw (zero recompression) and deleting `calcChain.xml`. */
 export function buildEditedWorkbookZip(args: {
   zip: OoxmlZipReader
   state: EditWorkbookState
@@ -147,15 +150,15 @@ export function buildEditedWorkbookZip(args: {
   now?: Date
 }): { bytes: Buffer; removedCalcChain: boolean } {
   const { zip, state, wbXmlOrig, wbRelsOrig, ctXmlOrig, needsFullCalcOnLoad } = args
-  const origEntries = new Map<string, { path: string; bytes: Uint8Array }>()
+  const origEntries = new Map<string, OoxmlZipInputEntry>()
   for (const entryPath of zip.listEntries()) {
-    const bytes = zip.readEntryBytes(entryPath)
-    if (bytes) { origEntries.set(entryPath.toLowerCase(), { path: entryPath, bytes }) }
+    const raw = zip.readRawEntry(entryPath)
+    if (raw) { origEntries.set(entryPath.toLowerCase(), { path: raw.path, raw }) }
   }
   const setXmlPart = (partPath: string, xml: string): void => {
     const key = partPath.toLowerCase()
     const existingPath = origEntries.get(key)?.path ?? partPath
-    origEntries.set(key, { path: existingPath, bytes: Buffer.from(xml, 'utf8') })
+    origEntries.set(key, { path: existingPath, data: Buffer.from(xml, 'utf8') })
   }
 
   for (const added of state.addedSheets) {
@@ -261,10 +264,30 @@ export function buildEditedWorkbookZip(args: {
   if (wbRelsDirty) { setXmlPart('xl/_rels/workbook.xml.rels', wbRels) }
   if (ctDirty) { setXmlPart('[Content_Types].xml', ctXml) }
 
-  const zipEntries: OoxmlZipInputEntry[] = [...origEntries.values()].map(({ path, bytes }) => ({
-    path,
-    data: bytes
-  }))
+  const zipEntries: OoxmlZipInputEntry[] = [...origEntries.values()]
+  let totalUncomp = 0
+  let totalXmlUncomp = 0
+  for (const entry of zipEntries) {
+    const size = entry.raw
+      ? entry.raw.uncompressedSize
+      : typeof entry.data === 'string'
+        ? Buffer.byteLength(entry.data, 'utf8')
+        : entry.data.byteLength
+    totalUncomp += size
+    if (totalUncomp > PELAGO_OOXML_MAX_TOTAL_UNCOMPRESSED_BYTES) {
+      throw new OfficeInputError(
+        `Edited workbook exceeds the ${PELAGO_OOXML_MAX_TOTAL_UNCOMPRESSED_BYTES} byte uncompressed size limit.`
+      )
+    }
+    if (!isUnparsedOoxmlBinaryEntry(entry.path)) {
+      totalXmlUncomp += size
+      if (totalXmlUncomp > PELAGO_OOXML_MAX_XML_TOTAL_UNCOMPRESSED_BYTES) {
+        throw new OfficeInputError(
+          `Edited workbook exceeds the ${PELAGO_OOXML_MAX_XML_TOTAL_UNCOMPRESSED_BYTES} byte XML size limit.`
+        )
+      }
+    }
+  }
   const bytes = buildOoxmlZipBuffer(zipEntries, args.now ?? new Date())
   if (bytes.byteLength > PELAGO_OOXML_MAX_COMPRESSED_BYTES) {
     throw new OfficeInputError(

@@ -82,67 +82,62 @@ export const PELAGO_DIRECT_PRESENTATION_TOOLS: readonly ModelFabricIrTool[] = [
   {
     name: 'edit_presentation',
     description:
-      'Edit an existing PowerPoint (.pptx) presentation in place or save as a copy via save_as while preserving untouched slides, masters, themes, animations, transitions, and media byte-for-byte—no Python or shell needed. Validates all changes before writing once. Supports an ordered array of changes: 1) {"slide"?:3, "replace":"old", "with":"new", "all"?:true} (cross-run text replace preserving style across textboxes, tables, grouped shapes, and notes; omit slide to search all slides); 2) {"delete_slide":5}, {"move_slide":5, "to":2}, {"duplicate_slide":2} (inserts copy as slide 3 so later changes can edit it; cleans sections/custom shows/unreferenced parts on delete); 3) {"slide":3, "picture":1|"name", "replace_with":"img.jpg", "fit"?:"crop"|"contain"} (keeps exact position and box size; default "crop" uses proportional center-crop via a:srcRect, "contain" uses proportional letterboxing via a:fillRect) or {"slide":3, "picture":1|"name", "delete":true} (cleans timing spTgt references so PowerPoint stays repair-free); 4) {"slide":3, "set_title":"..."}, {"slide":3, "bullets":["..."]}, {"slide":3, "notes":"..."}; 5) {"slide":3, "table":1, "cell":"B2", "value":"..."}. Read the deck with read_file first to see slide numbers, picture numbers/names, table sizes, and notes.',
+      'Edit an existing .pptx in place or save a copy via save_as; untouched slides, masters, themes, animations, and media stay byte-identical. All changes are validated before writing once. Ordered changes: 1) {"slide"?:3,"replace":"old","with":"new","all"?:true} (cross-run across boxes, tables, groups, notes); 2) {"add_slide":{"after":5|"end","title":"...","bullets"?:[...],"notes"?:...,"layout"?:...}} (inherits deck layout/style), {"delete_slide":5}, {"move_slide":5,"to":2}, {"duplicate_slide":2}; 3) {"slide":3,"add_picture":"img.jpg","place"?:"right"|"left"|"bottom"|"full"|"center","alt"?:...} (keeps aspect ratio; auto fills empty placeholder/open space/right; shrinks body box without overlap), {"slide":3,"picture":1|"name","replace_with":"img.jpg","fit"?:"crop"|"contain"} or {"delete":true}; 4) {"slide":3,"set_title":"..."}, {"slide":3,"bullets":[...]}, {"slide":3,"notes":"..."}; 5) {"slide":3,"table":1,"cell":"B2","value":"..."}; 6) {"slide":4,"chart":1,"set":{"Series":{"Dec":1400}}} or {"slide":4,"chart":1,"categories":[...],"series":[{"name":"...","values":[...]}]} (column/bar/line/area/pie/doughnut; updates chart & embedded Excel). Read with read_file first.',
     inputSchema: {
       type: 'object',
       properties: {
-        path: {
-          type: 'string',
-          description: 'Existing .pptx file path (workspace-relative or authorized folder).'
-        },
+        path: { type: 'string', description: 'Existing .pptx path.' },
         changes: {
           type: 'array',
           description:
-            'Ordered list of edit objects applied atomically: replace, delete_slide, move_slide, duplicate_slide, picture (replace_with/delete), set_title, bullets, notes, or table cell edit.',
+            'Atomic edit list: replace, add_slide, delete_slide, move_slide, duplicate_slide, add_picture, picture, set_title, bullets, notes, table+cell, or chart.',
           items: {
             type: 'object',
             properties: {
               slide: { type: 'integer', description: '1-based slide number (optional for replace).' },
-              replace: { type: 'string', description: 'Exact text to find across runs.' },
+              replace: { type: 'string', description: 'Exact text to find.' },
               with: { type: 'string', description: 'Replacement text.' },
-              all: { type: 'boolean', description: 'Replace every match when true.' },
-              delete_slide: { type: 'integer', description: '1-based slide number to delete.' },
-              move_slide: { type: 'integer', description: '1-based slide number to move.' },
-              to: { type: 'integer', description: '1-based destination position for move_slide.' },
-              duplicate_slide: {
-                type: 'integer',
-                description: '1-based slide number to duplicate (inserted right after it).'
+              all: { type: 'boolean', description: 'Replace every match.' },
+              add_slide: {
+                type: 'object',
+                description: '{after: n|"end", title, bullets?, notes?, layout?}.'
               },
+              delete_slide: { type: 'integer', description: 'Slide number to delete.' },
+              move_slide: { type: 'integer', description: 'Slide number to move.' },
+              to: { type: 'integer', description: 'Destination slide number for move_slide.' },
+              duplicate_slide: { type: 'integer', description: 'Slide number to duplicate after itself.' },
+              add_picture: { type: 'string', description: 'Local PNG/JPG path to insert.' },
+              place: {
+                type: 'string',
+                enum: ['right', 'left', 'bottom', 'full', 'center'],
+                description: 'Target area for add_picture (omit for auto).'
+              },
+              alt: { type: 'string', description: 'Alt text for add_picture.' },
               picture: {
                 anyOf: [{ type: 'integer' }, { type: 'string' }],
-                description: '1-based picture number on the slide from read_file, or picture name/alt/filename.'
+                description: '1-based picture number, name, alt, or filename.'
               },
-              replace_with: {
-                type: 'string',
-                description: 'Local PNG/JPG path to replace the picture while keeping position and box size.'
-              },
-              fit: {
-                type: 'string',
-                enum: ['crop', 'contain'],
-                description:
-                  'Aspect-ratio fit inside the existing box: "crop" (default, proportional center-crop via a:srcRect) or "contain" (proportional letterbox via a:fillRect).'
-              },
-              delete: { type: 'boolean', description: 'Set true with "picture" to delete the picture.' },
-              set_title: { type: 'string', description: 'New title text for the slide.' },
-              bullets: {
+              replace_with: { type: 'string', description: 'Replacement PNG/JPG path.' },
+              fit: { type: 'string', enum: ['crop', 'contain'], description: 'Fit inside box ("crop" default).' },
+              delete: { type: 'boolean', description: 'Set true with "picture" to delete.' },
+              set_title: { type: 'string', description: 'New slide title.' },
+              bullets: { type: 'array', items: { type: 'string' }, description: 'Replacement bullet items.' },
+              notes: { type: 'string', description: 'Replacement speaker notes.' },
+              table: { type: 'integer', description: '1-based table number.' },
+              cell: { type: 'string', description: 'A1 cell address (e.g. "B2").' },
+              value: { anyOf: [{ type: 'string' }, { type: 'number' }], description: 'New cell value.' },
+              chart: { type: 'integer', description: '1-based chart number.' },
+              set: { type: 'object', description: 'Partial chart update: {seriesNameOrNum: {category: number}}.' },
+              categories: { type: 'array', items: { type: 'string' }, description: 'Replacement chart categories.' },
+              series: {
                 type: 'array',
-                items: { type: 'string' },
-                description: 'Replacement bullet items for the slide body placeholder (inherits first item format).'
-              },
-              notes: { type: 'string', description: 'Replacement speaker notes text for the slide.' },
-              table: { type: 'integer', description: '1-based table number on the slide (optional if only one).' },
-              cell: { type: 'string', description: 'A1 cell address such as "B2".' },
-              value: {
-                anyOf: [{ type: 'string' }, { type: 'number' }],
-                description: 'New cell text or number value.'
+                items: { type: 'object' },
+                description: 'Replacement chart series: [{name, values}].'
               }
             }
           }
         },
-        save_as: {
-          type: 'string',
-          description: 'Optional output .pptx path; omit to update "path" in place.'
-        }
+        save_as: { type: 'string', description: 'Optional output .pptx path.' }
       },
       required: ['path', 'changes']
     }

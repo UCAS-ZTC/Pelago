@@ -12,7 +12,7 @@ import {
 import { openOoxmlZipArchive } from './pelago-ooxml-zip'
 import type { DocumentPageLineRange } from './pelago-pdf-page-ranges'
 import { extractPptxNotesLines, resolveSlideNotesPath } from './pelago-pptx-notes-helper'
-import { scanPptxSlideInventory } from './pelago-pptx-slide-scan'
+import { formatPptxSlideChartLines, scanPptxSlideInventory } from './pelago-pptx-slide-scan'
 
 export const PPTX_MEDIA_TYPE =
   'application/vnd.openxmlformats-officedocument.presentationml.presentation'
@@ -232,7 +232,18 @@ export function extractPptxGroundingSource(
 
     const slidePath = slidePaths[sIdx]!
     const slideRelsPath = `${posix.dirname(slidePath)}/_rels/${posix.basename(slidePath)}.rels`
-    const inventory = scanPptxSlideInventory(cleanSlideXml, zip.readXmlEntry(slideRelsPath))
+    const inventory = scanPptxSlideInventory(cleanSlideXml, zip.readXmlEntry(slideRelsPath), {
+      slidePath,
+      readPartXml: (p) => zip.readXmlEntry(p)
+    })
+    if (canEmit && inventory.charts.length > 0) {
+      for (const cl of formatPptxSlideChartLines(inventory.charts)) {
+        if (!pushLine(sanitizeSlideLine(cl))) {
+          canEmit = false
+          break
+        }
+      }
+    }
     const notesPath = resolveSlideNotesPath(zip, slidePath)
     const notesXml = notesPath ? zip.readXmlEntry(notesPath) : null
     const notesLines = notesXml
@@ -249,6 +260,7 @@ export function extractPptxGroundingSource(
       title: firstTitle,
       pictures: inventory.pictures,
       tables: inventory.tables,
+      charts: inventory.charts,
       hasNotes: notesLines.length > 0
     })
     if (inRange && outLines.length >= lineStart) {

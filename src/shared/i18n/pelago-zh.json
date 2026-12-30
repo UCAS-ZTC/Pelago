@@ -3339,7 +3339,8 @@
         "artifactDescription": "一句话简介",
         "artifactPrivateMemory": "私有记忆",
         "artifactPrivateSkill": "私有技能",
-        "impactUnclear": "Pelago 无法确定这个操作会做什么，所以也无法撤销它。"
+        "impactUnclear": "Pelago 无法确定这个操作会做什么，所以也无法撤销它。",
+        "impactFileTooLargeNoUndo": "这个文件太大，改了不能撤销。"
       },
       "externalCli": {
         "allowedToast": "已放行该外部 CLI 工具调用。",

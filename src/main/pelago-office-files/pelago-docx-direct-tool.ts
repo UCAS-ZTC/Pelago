@@ -1,4 +1,5 @@
 // Runs `edit_document` for Pelago Direct and `pelago bot doc edit` (same function, same rules).
+import { BLOB_SNAPSHOT_MAX_BYTES } from '../bots/pelago-org/pelago-exec-snapshot-blobs'
 import type {
   DirectToolExecutionOutput,
   DirectToolRunContext
@@ -49,13 +50,18 @@ export async function execDirectEditDocument(
     images: loadedImages.assets
   })
   const saved = await writeOfficeFile(ctx, saveAsPath ?? sourcePath, result.bytes)
+  const noUndoNote =
+    saveAsPath === undefined && source.bytes.byteLength > BLOB_SNAPSHOT_MAX_BYTES
+      ? '\nNote: This file is too large to back up; changing it cannot be undone.'
+      : ''
   return {
-    text: formatDocxEditReport({
-      displayPath: saved.displayPath,
-      savedAsNew: saveAsPath !== undefined && saved.created,
-      result,
-      shrunkCount: loadedImages.shrunkCount
-    }),
+    text:
+      formatDocxEditReport({
+        displayPath: saved.displayPath,
+        savedAsNew: saveAsPath !== undefined && saved.created,
+        result,
+        shrunkCount: loadedImages.shrunkCount
+      }) + noUndoNote,
     isError: false
   }
 }

@@ -4,6 +4,9 @@ import { decodeXmlEntities, scanXmlElements, stripXmlElements } from '../pelago-
 import { extractPptxNotesLines } from '../pelago-grounding/pelago-pptx-notes-helper'
 import { scanPptxSlideInventory } from '../pelago-grounding/pelago-pptx-slide-scan'
 import type { DocxImageAsset } from '../pelago-office-files/pelago-docx-image-codec'
+import { applyPptxAddPicture } from './pelago-pptx-edit-add-picture'
+import { applyPptxAddSlide } from './pelago-pptx-edit-add-slide'
+import { applyPptxChartEdit } from './pelago-pptx-edit-chart'
 import { applyPptxSetBullets, applyPptxSetNotes, applyPptxSetTitle } from './pelago-pptx-edit-content'
 import { PptxPackage, relsPathForPart } from './pelago-pptx-edit-package'
 import {
@@ -59,7 +62,10 @@ function buildUpdatedDeckMap(pkg: PptxPackage, label: string): string {
       }
       return true
     })
-    const inventory = scanPptxSlideInventory(slideXml, pkg.readXml(relsPathForPart(ref.partPath)))
+    const inventory = scanPptxSlideInventory(slideXml, pkg.readXml(relsPathForPart(ref.partPath)), {
+      slidePath: ref.partPath,
+      readPartXml: (p) => pkg.readXml(p)
+    })
     const notesPath = pkg.resolveSlideNotesPath(ref.partPath)
     const notesXml = notesPath ? pkg.readXml(notesPath) : null
     const notesLines = notesXml ? extractPptxNotesLines(notesXml, extractSimpleParagraph, 200) : []
@@ -68,6 +74,7 @@ function buildUpdatedDeckMap(pkg: PptxPackage, label: string): string {
       title: firstTitle,
       pictures: inventory.pictures,
       tables: inventory.tables,
+      charts: inventory.charts,
       hasNotes: notesLines.length > 0
     }
   })
@@ -107,6 +114,15 @@ export function editPptxBytes(
         break
       case 'picture':
         applied.push(`${n}. ${applyPptxPictureChange(pkg, n, ch, loadedImages)}`)
+        break
+      case 'add_picture':
+        applied.push(`${n}. ${applyPptxAddPicture(pkg, n, ch, loadedImages)}`)
+        break
+      case 'add_slide':
+        applied.push(`${n}. ${applyPptxAddSlide(pkg, n, ch.add_slide)}`)
+        break
+      case 'chart':
+        applied.push(`${n}. ${applyPptxChartEdit(pkg, n, ch)}`)
         break
       case 'set_title':
         applied.push(`${n}. ${applyPptxSetTitle(pkg, n, ch.slide, ch.set_title)}`)

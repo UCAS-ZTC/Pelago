@@ -12,6 +12,7 @@ import {
 import { formatXlsxSheetExtrasLines, type XlsxExtractedChart } from './pelago-xlsx-sheet-extras'
 import {
   formatPptxSlideExtras,
+  type PptxChartSummary,
   type PptxPictureSummary,
   type PptxTableSummary
 } from './pelago-pptx-slide-scan'
@@ -40,6 +41,7 @@ export type PptxSlideSummary = {
   title: string
   pictures?: readonly PptxPictureSummary[]
   tables?: readonly PptxTableSummary[]
+  charts?: readonly PptxChartSummary[]
   hasNotes?: boolean
 }
 

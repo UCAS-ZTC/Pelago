@@ -41,6 +41,19 @@ describe('localizePelagoDirectTurnNotice (W0-01 compact tools count localization
     }
   })
 
+  it('localizes oversized file no-undo warning across all three locales', () => {
+    const text = 'This file is too large to back up; changing it cannot be undone.'
+    expect(localizePelagoDirectTurnNotice(text, makeTranslator(enOverlay) as never)).toBe(
+      enOverlay.ztc.org.proposals.impactFileTooLargeNoUndo
+    )
+    expect(localizePelagoDirectTurnNotice(text, makeTranslator(zhOverlay) as never)).toBe(
+      '\u8fd9\u4e2a\u6587\u4ef6\u592a\u5927\uff0c\u6539\u4e86\u4e0d\u80fd\u64a4\u9500\u3002'
+    )
+    expect(localizePelagoDirectTurnNotice(text, makeTranslator(zhHantOverlay) as never)).toBe(
+      zhHantOverlay.ztc.org.proposals.impactFileTooLargeNoUndo
+    )
+  })
+
   it('localizes "(37 tools available)" compact mode notices into zh, zh-Hant, and en', () => {
     const rawNotice =
       'Compact tool mode enabled for group/gm (37 tools available): loaded 9 core tools with on-demand expansion.'

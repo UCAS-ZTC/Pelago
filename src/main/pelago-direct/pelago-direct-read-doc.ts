@@ -13,8 +13,10 @@ import {
   isPdfFilePath,
   isPptxFilePath,
   isXlsxFilePath,
+  PELAGO_ARTIFACT_MAX_PDF_BYTES,
   readGroundedDocumentFile
 } from '../pelago-grounding/pelago-document-source-parser'
+import { PELAGO_OOXML_MAX_COMPRESSED_BYTES } from '../pelago-grounding/pelago-ooxml-zip'
 import type { PdfVisionOcrContext } from '../pelago-grounding/pelago-pdf-vision-ocr'
 import {
   getSessionWorkspaceBridge,
@@ -140,11 +142,14 @@ export async function execDirectReadFile(
     }
     let parsedDoc: Awaited<ReturnType<typeof readGroundedDocumentFile>>
     if (isRemoteBridge && bridge) {
+      const remoteMaxBytes = isPdfFilePath(targetPath)
+        ? PELAGO_ARTIFACT_MAX_PDF_BYTES
+        : PELAGO_OOXML_MAX_COMPRESSED_BYTES
       try {
         parsedDoc = await withTempRemoteDocumentFile(
           bridge,
           rawPath,
-          MAX_DIRECT_READ_FILE_BYTES,
+          remoteMaxBytes,
           ctx.signal,
           (tempPath, remoteDisplay) => {
             displayPath = remoteDisplay

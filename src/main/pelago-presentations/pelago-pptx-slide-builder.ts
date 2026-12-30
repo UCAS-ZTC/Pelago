@@ -28,7 +28,7 @@ export type CompiledSlideBundle = {
   slideRelsXml: string
   notesXml: string
   notesRelsXml: string
-  chartEntry?: { index: number; xml: string }
+  chartEntry?: { index: number; xml: string; workbookBytes?: Buffer }
   mediaEntry?: {
     filename: string
     extension: ResolvedSlideMediaAsset['extension']
@@ -139,14 +139,14 @@ export function compileSlideToOoxml(args: {
     }
   }
 
-  const registerChart = (xml: string): string => {
+  const registerChart = (xml: string, workbookBytes?: Buffer): string => {
     const relId = `rId${rels.length + 1}`
     rels.push({
       id: relId,
       type: 'http://schemas.openxmlformats.org/officeDocument/2006/relationships/chart',
       target: `../charts/chart${args.nextChartIndex}.xml`
     })
-    chartEntry = { index: args.nextChartIndex, xml }
+    chartEntry = { index: args.nextChartIndex, xml, ...(workbookBytes ? { workbookBytes } : {}) }
     return relId
   }
 

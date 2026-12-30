@@ -174,7 +174,10 @@ export function buildExecutionApprovalRequest(args: {
         : precheckedA2a
           ? `Delegate cross-team A2A task to ${precheckedA2a.peerName}${precheckedA2a.skillId ? ` (${precheckedA2a.skillId})` : ''}`
           : decision.summary,
-      impactSummary: decision.impactSummary,
+      impactSummary:
+        preApprovalSnap?.snapshotOmittedReason === 'exceeds_max_bytes'
+          ? 'This file is too large to back up; changing it cannot be undone.'
+          : decision.impactSummary,
       irreversible: decision.irreversible || preApprovalSnap?.irreversible === true,
       ...(resolvedFile
         ? { targetPath: resolvedFile.absPath, displayPath: resolvedFile.displayPath }

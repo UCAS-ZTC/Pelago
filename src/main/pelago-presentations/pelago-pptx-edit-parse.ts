@@ -1,5 +1,13 @@
 // Upfront validator and normalizer for `edit_presentation` changes arrays.
 import { OfficeInputError } from '../pelago-office-files/pelago-office-xml'
+import type { PptxAddPictureChange } from './pelago-pptx-edit-add-picture'
+import type { PptxAddSlideChange } from './pelago-pptx-edit-add-slide'
+import type { PptxChartEditChange } from './pelago-pptx-edit-chart'
+import {
+  parseAddPictureChange,
+  parseAddSlideChange,
+  parseChartEditChange
+} from './pelago-pptx-edit-parse-ext'
 import type { PptxPictureChange, PptxPictureFitMode } from './pelago-pptx-edit-pictures'
 import type { PptxTableCellChange } from './pelago-pptx-edit-table'
 
@@ -11,6 +19,9 @@ export type PptxEditChange =
   | { kind: 'move_slide'; move_slide: number; to: number }
   | { kind: 'duplicate_slide'; duplicate_slide: number }
   | ({ kind: 'picture' } & PptxPictureChange)
+  | PptxAddPictureChange
+  | PptxAddSlideChange
+  | PptxChartEditChange
   | { kind: 'set_title'; slide: number; set_title: string }
   | { kind: 'bullets'; slide: number; bullets: string[] }
   | { kind: 'notes'; slide: number; notes: string }
@@ -59,6 +70,9 @@ export function parseEditPresentationChanges(raw: unknown): PptxEditChange[] {
       'move_slide',
       'duplicate_slide',
       'picture',
+      'add_picture',
+      'add_slide',
+      'chart',
       'set_title',
       'bullets',
       'notes',
@@ -66,8 +80,18 @@ export function parseEditPresentationChanges(raw: unknown): PptxEditChange[] {
     ].filter((k) => Object.hasOwn(obj, k))
     if (opKeys.length !== 1) {
       throw new OfficeInputError(
-        `Change #${n}: specify exactly one operation ("replace", "delete_slide", "move_slide", "duplicate_slide", "picture", "set_title", "bullets", "notes", or "table"+"cell").`
+        `Change #${n}: specify exactly one operation ("replace", "add_slide", "delete_slide", "move_slide", "duplicate_slide", "add_picture", "picture", "set_title", "bullets", "notes", "chart", or "table"+"cell").`
       )
+    }
+
+    if (Object.hasOwn(obj, 'add_picture')) {
+      return parseAddPictureChange(obj, n)
+    }
+    if (Object.hasOwn(obj, 'add_slide')) {
+      return parseAddSlideChange(obj, n)
+    }
+    if (Object.hasOwn(obj, 'chart')) {
+      return parseChartEditChange(obj, n)
     }
 
     if (Object.hasOwn(obj, 'replace')) {
@@ -206,12 +230,14 @@ export function parseEditPresentationChanges(raw: unknown): PptxEditChange[] {
   })
 }
 
-/** Collects every external local image path referenced by `picture.replace_with`. */
+/** Collects every external local image path referenced by `picture.replace_with` or `add_picture`. */
 export function collectEditPresentationImagePaths(changes: readonly PptxEditChange[]): string[] {
   const urls: string[] = []
   for (const ch of changes) {
     if (ch.kind === 'picture' && ch.replace_with) {
       urls.push(ch.replace_with)
+    } else if (ch.kind === 'add_picture') {
+      urls.push(ch.add_picture)
     }
   }
   return urls

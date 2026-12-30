@@ -1,15 +1,11 @@
-// Safe in-memory OOXML (.docx) package loader/writer with byte-for-byte retention of untouched parts.
-import { extname } from 'node:path'
+// Safe in-memory OOXML (.docx) package loader/writer streaming untouched parts raw without recompression.
 import {
   assertSafeOoxmlXml,
   openOoxmlZipArchive,
-  PELAGO_OOXML_MAX_COMPRESSED_BYTES,
-  PELAGO_OOXML_MAX_TOTAL_UNCOMPRESSED_BYTES
+  type OoxmlZipRawEntry,
+  type OoxmlZipReader
 } from '../pelago-grounding/pelago-ooxml-zip'
-import {
-  buildOoxmlZipBuffer,
-  type OoxmlZipInputEntry
-} from '../pelago-presentations/pelago-ooxml-zip-writer'
+import { buildBoundedOfficePackageZip } from '../pelago-presentations/pelago-ooxml-zip-writer'
 import {
   appendRelToRelsXml,
   ensureDefaultContentTypeXml,
@@ -33,7 +29,9 @@ const OFFICE_DOC_REL_SUFFIX = '/officeDocument'
 
 type StoredEntry = {
   path: string
-  bytes: Uint8Array
+  raw?: OoxmlZipRawEntry
+  bytes?: Uint8Array
+  dirty: boolean
   deleted: boolean
 }
 
@@ -52,13 +50,15 @@ function decodeXmlBuffer(raw: Uint8Array, entryName: string): string {
   return xml
 }
 
-/** Mutable in-memory OOXML package that retains untouched entries byte-for-byte. */
+/** Mutable in-memory OOXML package that streams untouched entries raw without recompression. */
 export class DocxPackage {
   readonly mainPartPath: string
+  private readonly zip: OoxmlZipReader | null
   private readonly order: string[] = []
   private readonly entries = new Map<string, StoredEntry>()
 
-  private constructor(mainPartPath: string, initial: StoredEntry[]) {
+  private constructor(zip: OoxmlZipReader | null, mainPartPath: string, initial: StoredEntry[]) {
+    this.zip = zip
     this.mainPartPath = mainPartPath
     for (const entry of initial) {
       const key = entry.path.toLowerCase()
@@ -71,11 +71,9 @@ export class DocxPackage {
     let zip: ReturnType<typeof openOoxmlZipArchive>
     try {
       zip = openOoxmlZipArchive(rawBytes, label)
+      zip.assertAllEntriesSafe()
     } catch (error) {
       throw new OfficeInputError(error instanceof Error ? error.message : String(error))
-    }
-    if (!zip.validateAllEntriesSafe()) {
-      throw new OfficeInputError(`Word file "${label}" exceeds safe uncompressed size limits and cannot be edited.`)
     }
     const names = zip.listEntries()
     if (names.some((name) => MACRO_PART_RE.test(name))) {
@@ -85,35 +83,45 @@ export class DocxPackage {
     }
     const initial: StoredEntry[] = []
     for (const name of names) {
-      const bytes = zip.readEntryBytes(name)
-      if (bytes) {
-        initial.push({ path: name, bytes, deleted: false })
+      const raw = zip.readRawEntry(name)
+      if (raw) {
+        initial.push({ path: raw.path, raw, dirty: false, deleted: false })
       }
     }
     const ctEntry = initial.find((e) => e.path.toLowerCase() === '[content_types].xml')
-    if (ctEntry && MACRO_CONTENT_TYPE_RE.test(decodeXmlBuffer(ctEntry.bytes, ctEntry.path))) {
-      throw new OfficeInputError(
-        `"${label}" is macro-enabled and cannot be edited safely. Save it as a standard .docx file in Word first.`
-      )
+    if (ctEntry) {
+      const ctBytes = zip.readEntryBytes(ctEntry.path)
+      if (ctBytes) {
+        ctEntry.bytes = ctBytes
+        if (MACRO_CONTENT_TYPE_RE.test(decodeXmlBuffer(ctBytes, ctEntry.path))) {
+          throw new OfficeInputError(
+            `"${label}" is macro-enabled and cannot be edited safely. Save it as a standard .docx file in Word first.`
+          )
+        }
+      }
     }
     let mainPartPath = 'word/document.xml'
     const rootRels = initial.find((e) => e.path.toLowerCase() === '_rels/.rels')
     if (rootRels) {
-      const docRel = parseOoxmlRels(decodeXmlBuffer(rootRels.bytes, rootRels.path)).find((r) =>
-        r.type.endsWith(OFFICE_DOC_REL_SUFFIX)
-      )
-      if (docRel) {
-        const resolved = normalizePartPath(docRel.target).toLowerCase()
-        const match = initial.find((e) => e.path.toLowerCase() === resolved)
-        if (match) {
-          mainPartPath = match.path
+      const relBytes = zip.readEntryBytes(rootRels.path)
+      if (relBytes) {
+        rootRels.bytes = relBytes
+        const docRel = parseOoxmlRels(decodeXmlBuffer(relBytes, rootRels.path)).find((r) =>
+          r.type.endsWith(OFFICE_DOC_REL_SUFFIX)
+        )
+        if (docRel) {
+          const resolved = normalizePartPath(docRel.target).toLowerCase()
+          const match = initial.find((e) => e.path.toLowerCase() === resolved)
+          if (match) {
+            mainPartPath = match.path
+          }
         }
       }
     }
     if (!initial.some((e) => e.path.toLowerCase() === mainPartPath.toLowerCase())) {
       throw new OfficeInputError(`"${label}" is not a valid Word .docx document (missing ${mainPartPath}).`)
     }
-    return new DocxPackage(mainPartPath, initial)
+    return new DocxPackage(zip, mainPartPath, initial)
   }
 
   hasPart(path: string): boolean {
@@ -130,7 +138,16 @@ export class DocxPackage {
 
   readBytes(path: string): Uint8Array | null {
     const entry = this.entries.get(normalizePartPath(path).toLowerCase())
-    return entry && !entry.deleted ? entry.bytes : null
+    if (!entry || entry.deleted) {
+      return null
+    }
+    if (entry.bytes === undefined && this.zip) {
+      const inflated = this.zip.readEntryBytes(entry.path)
+      if (inflated) {
+        entry.bytes = inflated
+      }
+    }
+    return entry.bytes ?? null
   }
 
   readXml(path: string): string | null {
@@ -144,15 +161,20 @@ export class DocxPackage {
     const nextBytes = Buffer.from(xml, 'utf8')
     const existing = this.entries.get(key)
     if (existing) {
-      if (!existing.deleted && Buffer.compare(existing.bytes, nextBytes) === 0) {
-        return
+      if (!existing.deleted) {
+        const cur = this.readBytes(existing.path)
+        if (cur && Buffer.compare(cur, nextBytes) === 0) {
+          return
+        }
       }
       existing.bytes = nextBytes
+      existing.raw = undefined
+      existing.dirty = true
       existing.deleted = false
       return
     }
     this.order.push(key)
-    this.entries.set(key, { path: clean, bytes: nextBytes, deleted: false })
+    this.entries.set(key, { path: clean, bytes: nextBytes, dirty: true, deleted: false })
   }
 
   writeBytes(path: string, bytes: Uint8Array): void {
@@ -161,11 +183,13 @@ export class DocxPackage {
     const existing = this.entries.get(key)
     if (existing) {
       existing.bytes = bytes
+      existing.raw = undefined
+      existing.dirty = true
       existing.deleted = false
       return
     }
     this.order.push(key)
-    this.entries.set(key, { path: clean, bytes, deleted: false })
+    this.entries.set(key, { path: clean, bytes, dirty: true, deleted: false })
   }
 
   deletePart(path: string): void {
@@ -289,33 +313,14 @@ export class DocxPackage {
     return false
   }
 
-  /** Builds the updated ZIP buffer while preserving every untouched entry's exact payload bytes. */
+  /** Builds the updated ZIP buffer streaming untouched entries raw without recompression. */
   toBuffer(now: Date = new Date()): Buffer {
-    const zipEntries: OoxmlZipInputEntry[] = []
-    let totalUncompressed = 0
-    for (const key of this.order) {
-      const entry = this.entries.get(key)
-      if (!entry || entry.deleted) {
-        continue
-      }
-      totalUncompressed += entry.bytes.byteLength
-      if (totalUncompressed > PELAGO_OOXML_MAX_TOTAL_UNCOMPRESSED_BYTES) {
-        throw new OfficeInputError(
-          `Edited Word document exceeds the ${PELAGO_OOXML_MAX_TOTAL_UNCOMPRESSED_BYTES} byte uncompressed size limit.`
-        )
-      }
-      zipEntries.push({
-        path: entry.path,
-        data: entry.bytes,
-        compress: !BINARY_EXTS.has(extname(entry.path).toLowerCase())
-      })
-    }
-    const out = buildOoxmlZipBuffer(zipEntries, now)
-    if (out.byteLength > PELAGO_OOXML_MAX_COMPRESSED_BYTES) {
-      throw new OfficeInputError(
-        `Edited Word document is ${out.byteLength} bytes; the limit is ${PELAGO_OOXML_MAX_COMPRESSED_BYTES}. Use smaller images.`
-      )
-    }
-    return out
+    return buildBoundedOfficePackageZip({
+      entries: this.order.map((k) => this.entries.get(k)!).filter(Boolean),
+      kindLabel: 'Word document',
+      binaryExts: BINARY_EXTS,
+      now,
+      onLimitError: (msg) => new OfficeInputError(msg)
+    })
   }
 }

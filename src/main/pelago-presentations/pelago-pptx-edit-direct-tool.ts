@@ -1,4 +1,5 @@
 // Pelago Direct executor and pre-approval preview formatter for `edit_presentation` (shared with CLI `bot doc edit`).
+import { BLOB_SNAPSHOT_MAX_BYTES } from '../bots/pelago-org/pelago-exec-snapshot-blobs'
 import { isENOENT } from '../filesystem/local-file-io/filesystem-path-containment'
 import type {
   DirectToolExecutionOutput,
@@ -47,13 +48,18 @@ export async function execDirectEditPresentation(
     images: loadedImages.assets
   })
   const saved = await writeOfficeFile(ctx, saveAsPath ?? sourcePath, result.bytes)
+  const noUndoNote =
+    saveAsPath === undefined && source.bytes.byteLength > BLOB_SNAPSHOT_MAX_BYTES
+      ? '\nNote: This file is too large to back up; changing it cannot be undone.'
+      : ''
   return {
-    text: formatPptxEditReport({
-      displayPath: saved.displayPath,
-      savedAsNew: saveAsPath !== undefined && saved.created,
-      result,
-      shrunkCount: loadedImages.shrunkCount
-    }),
+    text:
+      formatPptxEditReport({
+        displayPath: saved.displayPath,
+        savedAsNew: saveAsPath !== undefined && saved.created,
+        result,
+        shrunkCount: loadedImages.shrunkCount
+      }) + noUndoNote,
     isError: false
   }
 }
@@ -85,6 +91,17 @@ export function formatEditPresentationPreview(args: Record<string, unknown>): st
       lines.push(`${idx + 1}. Move slide ${obj.move_slide} -> position ${String(obj.to ?? '')}`)
     } else if (typeof obj.duplicate_slide === 'number') {
       lines.push(`${idx + 1}. Duplicate slide ${obj.duplicate_slide}`)
+    } else if (obj.add_slide && typeof obj.add_slide === 'object' && !Array.isArray(obj.add_slide)) {
+      const s = obj.add_slide as Record<string, unknown>
+      lines.push(
+        `${idx + 1}. Add slide after ${String(s.after ?? 'end')}: "${String(s.title ?? '').slice(0, 60)}"`
+      )
+    } else if (typeof obj.add_picture === 'string') {
+      const place = typeof obj.place === 'string' ? ` (${obj.place})` : ''
+      lines.push(`${idx + 1}. ${slidePrefix}Add picture ${obj.add_picture}${place}`)
+    } else if (typeof obj.chart === 'number') {
+      const mode = Object.hasOwn(obj, 'set') ? 'update values' : 'replace data'
+      lines.push(`${idx + 1}. ${slidePrefix}Chart #${obj.chart}: ${mode}`)
     } else if (Object.hasOwn(obj, 'picture')) {
       const action = obj.delete
         ? 'delete'

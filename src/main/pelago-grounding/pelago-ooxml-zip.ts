@@ -1,19 +1,39 @@
 // Hardened zero-dependency pure-TS OOXML ZIP reader using `node:zlib` (Zip-Bomb, traversal & XXE guarded).
 import { crc32, inflateRawSync } from 'node:zlib'
 import { isEncryptedOle2OfficeBuffer } from './pelago-document-source-constants'
+import {
+  assertOoxmlEntriesBudget,
+  assertSafeOoxmlXml,
+  decodeOoxmlXmlBytes,
+  findEndOfCentralDirectory,
+  isSuspiciousOoxmlRatio,
+  isUnparsedOoxmlBinaryEntry,
+  maxUncompressedBytesForOoxmlEntry,
+  normalizeZipEntryName,
+  PELAGO_OOXML_MAX_BINARY_ENTRY_UNCOMPRESSED_BYTES,
+  PELAGO_OOXML_MAX_COMPRESSED_BYTES,
+  PELAGO_OOXML_MAX_ENTRIES,
+  PELAGO_OOXML_MAX_ENTRY_UNCOMPRESSED_BYTES,
+  PELAGO_OOXML_MAX_INFLATE_RATIO,
+  PELAGO_OOXML_MAX_TOTAL_UNCOMPRESSED_BYTES,
+  PELAGO_OOXML_MAX_XML_TOTAL_UNCOMPRESSED_BYTES,
+  validateOoxmlEntriesBudget
+} from './pelago-ooxml-zip-limits'
 
-export const PELAGO_OOXML_MAX_COMPRESSED_BYTES = 10 * 1024 * 1024
-export const PELAGO_OOXML_MAX_ENTRIES = 2048
-export const PELAGO_OOXML_MAX_ENTRY_UNCOMPRESSED_BYTES = 16 * 1024 * 1024
-export const PELAGO_OOXML_MAX_TOTAL_UNCOMPRESSED_BYTES = 48 * 1024 * 1024
-export const PELAGO_OOXML_MAX_INFLATE_RATIO = 500
+export {
+  assertSafeOoxmlXml,
+  isUnparsedOoxmlBinaryEntry,
+  PELAGO_OOXML_MAX_BINARY_ENTRY_UNCOMPRESSED_BYTES,
+  PELAGO_OOXML_MAX_COMPRESSED_BYTES,
+  PELAGO_OOXML_MAX_ENTRIES,
+  PELAGO_OOXML_MAX_ENTRY_UNCOMPRESSED_BYTES,
+  PELAGO_OOXML_MAX_INFLATE_RATIO,
+  PELAGO_OOXML_MAX_TOTAL_UNCOMPRESSED_BYTES,
+  PELAGO_OOXML_MAX_XML_TOTAL_UNCOMPRESSED_BYTES
+}
 
-const EOCD_SIGNATURE = 0x06054b50
 const CENTRAL_DIR_SIGNATURE = 0x02014b50
 const LOCAL_HEADER_SIGNATURE = 0x04034b50
-const MAX_EOCD_SEARCH = 65_557
-const UNSAFE_ENTRY_RE = /[\p{Cc}]|^[\\/]|^[A-Za-z]:/u
-const XML_DOCTYPE_OR_ENTITY_RE = /<!(?:DOCTYPE|ENTITY)\b/i
 
 type ZipEntryMeta = {
   name: string
@@ -24,63 +44,24 @@ type ZipEntryMeta = {
   localHeaderOffset: number
 }
 
-function normalizeZipEntryName(raw: string): string {
-  const cleaned = raw.replace(/\\/g, '/')
-  if (!cleaned || UNSAFE_ENTRY_RE.test(cleaned)) {
-    throw new Error(`Unsafe ZIP entry name rejected: "${raw.slice(0, 64)}"`)
-  }
-  const segments = cleaned.split('/')
-  if (segments.some((s) => s === '..' || s === '.')) {
-    throw new Error(`Path traversal ZIP entry rejected: "${raw.slice(0, 64)}"`)
-  }
-  return cleaned
-}
-
-function findEndOfCentralDirectory(buf: Buffer): number {
-  const minOffset = Math.max(0, buf.byteLength - MAX_EOCD_SEARCH)
-  for (let i = buf.byteLength - 22; i >= minOffset; i -= 1) {
-    if (buf.readUInt32LE(i) === EOCD_SIGNATURE) {
-      const commentLen = buf.readUInt16LE(i + 20)
-      if (i + 22 + commentLen === buf.byteLength) {
-        return i
-      }
-    }
-  }
-  return -1
-}
-
-/** Rejects XML DTD / ENTITY declarations so untrusted OOXML files cannot perform XXE or entity expansion. */
-export function assertSafeOoxmlXml(xml: string, entryName: string): void {
-  if (XML_DOCTYPE_OR_ENTITY_RE.test(xml)) {
-    throw new Error(`OOXML entry "${entryName}" contains forbidden DOCTYPE/ENTITY declarations.`)
-  }
+export type OoxmlZipRawEntry = {
+  path: string
+  method: number
+  crc32: number
+  compressedSize: number
+  uncompressedSize: number
+  /** Zero-copy view of the compressed payload bytes inside the source ZIP buffer. */
+  compressedBytes: Uint8Array
 }
 
 export type OoxmlZipReader = {
   hasEntry: (entryPath: string) => boolean
   listEntries: () => string[]
   validateAllEntriesSafe: () => boolean
+  assertAllEntriesSafe: () => void
+  readRawEntry: (entryPath: string) => OoxmlZipRawEntry | null
   readEntryBytes: (entryPath: string) => Uint8Array | null
   readXmlEntry: (entryPath: string) => string | null
-}
-
-function decodeOoxmlXmlBytes(rawBytes: Uint8Array): string {
-  if (rawBytes.byteLength >= 3 && rawBytes[0] === 0xef && rawBytes[1] === 0xbb && rawBytes[2] === 0xbf) {
-    return new TextDecoder('utf-8', { fatal: false }).decode(rawBytes.subarray(3))
-  }
-  if (rawBytes.byteLength >= 2 && rawBytes[0] === 0xff && rawBytes[1] === 0xfe) {
-    return new TextDecoder('utf-16le', { fatal: false }).decode(rawBytes.subarray(2))
-  }
-  if (rawBytes.byteLength >= 2 && rawBytes[0] === 0xfe && rawBytes[1] === 0xff) {
-    return new TextDecoder('utf-16be', { fatal: false }).decode(rawBytes.subarray(2))
-  }
-  if (rawBytes.byteLength >= 4 && rawBytes[0] === 0x3c && rawBytes[1] === 0x00 && rawBytes[3] === 0x00) {
-    return new TextDecoder('utf-16le', { fatal: false }).decode(rawBytes)
-  }
-  if (rawBytes.byteLength >= 4 && rawBytes[0] === 0x00 && rawBytes[1] === 0x3c && rawBytes[2] === 0x00) {
-    return new TextDecoder('utf-16be', { fatal: false }).decode(rawBytes)
-  }
-  return new TextDecoder('utf-8', { fatal: false }).decode(rawBytes)
 }
 
 /** Parses a local OOXML ZIP buffer with strict central-directory validation and bounded lazy inflation. */
@@ -175,6 +156,7 @@ export function openOoxmlZipArchive(data: Uint8Array, label = 'document'): Ooxml
   }
 
   let totalDecompressed = 0
+  let totalXmlDecompressed = 0
   let totalCompressedRead = 0
   const entryRanges: { start: number; end: number; name: string }[] = []
 
@@ -226,33 +208,54 @@ export function openOoxmlZipArchive(data: Uint8Array, label = 'document'): Ooxml
     }
   }
 
+  const readRawEntry = (entryPath: string): OoxmlZipRawEntry | null => {
+    const clean = entryPath.replace(/\\/g, '/').replace(/^\/+/, '').toLowerCase()
+    const meta = entries.get(clean)
+    if (!meta) {
+      return null
+    }
+    const { dataStart, dataEnd } = locateEntrySlice(meta)
+    return {
+      path: meta.name,
+      method: meta.method,
+      crc32: meta.crc32,
+      compressedSize: meta.compressedSize,
+      uncompressedSize: meta.uncompressedSize,
+      compressedBytes: buf.subarray(dataStart, dataEnd)
+    }
+  }
+
   const readEntryBytes = (entryPath: string): Uint8Array | null => {
     const clean = entryPath.replace(/\\/g, '/').replace(/^\/+/, '').toLowerCase()
     const meta = entries.get(clean)
     if (!meta) {
       return null
     }
-    if (meta.uncompressedSize > PELAGO_OOXML_MAX_ENTRY_UNCOMPRESSED_BYTES) {
-      throw new Error(
-        `OOXML entry "${meta.name}" exceeds ${PELAGO_OOXML_MAX_ENTRY_UNCOMPRESSED_BYTES} uncompressed bytes.`
-      )
+    const isBinary = isUnparsedOoxmlBinaryEntry(meta.name)
+    const entryCap = maxUncompressedBytesForOoxmlEntry(meta.name)
+    if (meta.uncompressedSize > entryCap) {
+      throw new Error(`OOXML entry "${meta.name}" exceeds ${entryCap} uncompressed bytes.`)
     }
-    if (
-      meta.uncompressedSize > 65_536 &&
-      (meta.compressedSize === 0 ||
-        meta.uncompressedSize / meta.compressedSize > PELAGO_OOXML_MAX_INFLATE_RATIO)
-    ) {
+    if (isSuspiciousOoxmlRatio(meta.uncompressedSize, meta.compressedSize)) {
       throw new Error(`Suspicious compression ratio (possible Zip-Bomb) in "${meta.name}".`)
     }
-    const remainingBudget = PELAGO_OOXML_MAX_TOTAL_UNCOMPRESSED_BYTES - totalDecompressed
-    if (remainingBudget <= 0 || meta.uncompressedSize > remainingBudget) {
+    const remainingTotal = PELAGO_OOXML_MAX_TOTAL_UNCOMPRESSED_BYTES - totalDecompressed
+    if (remainingTotal <= 0 || meta.uncompressedSize > remainingTotal) {
       throw new Error(
         `Total decompressed OOXML budget (${PELAGO_OOXML_MAX_TOTAL_UNCOMPRESSED_BYTES} bytes) exceeded.`
       )
     }
+    const remainingXml = PELAGO_OOXML_MAX_XML_TOTAL_UNCOMPRESSED_BYTES - totalXmlDecompressed
+    if (!isBinary && (remainingXml <= 0 || meta.uncompressedSize > remainingXml)) {
+      throw new Error(
+        `Total decompressed OOXML XML budget (${PELAGO_OOXML_MAX_XML_TOTAL_UNCOMPRESSED_BYTES} bytes) exceeded.`
+      )
+    }
     const { dataStart, dataEnd } = locateEntrySlice(meta)
     const payload = buf.subarray(dataStart, dataEnd)
-    const maxOut = Math.min(PELAGO_OOXML_MAX_ENTRY_UNCOMPRESSED_BYTES, remainingBudget)
+    const maxOut = isBinary
+      ? Math.min(entryCap, remainingTotal)
+      : Math.min(entryCap, remainingTotal, remainingXml)
     let rawBytes: Buffer
     if (meta.method === 0) {
       if (payload.byteLength > maxOut) {
@@ -273,11 +276,12 @@ export function openOoxmlZipArchive(data: Uint8Array, label = 'document'): Ooxml
       throw new Error(`CRC-32 integrity check failed for OOXML entry "${meta.name}".`)
     }
     totalDecompressed += rawBytes.byteLength
+    if (!isBinary) {
+      totalXmlDecompressed += rawBytes.byteLength
+    }
     totalCompressedRead += Math.max(1, payload.byteLength)
     if (
-      (rawBytes.byteLength > 65_536 &&
-        (payload.byteLength === 0 ||
-          rawBytes.byteLength / payload.byteLength > PELAGO_OOXML_MAX_INFLATE_RATIO)) ||
+      isSuspiciousOoxmlRatio(rawBytes.byteLength, payload.byteLength) ||
       (totalDecompressed > 256 * 1024 &&
         totalDecompressed / totalCompressedRead > PELAGO_OOXML_MAX_INFLATE_RATIO)
     ) {
@@ -300,16 +304,9 @@ export function openOoxmlZipArchive(data: Uint8Array, label = 'document'): Ooxml
     hasEntry: (entryPath) =>
       entries.has(entryPath.replace(/\\/g, '/').replace(/^\/+/, '').toLowerCase()),
     listEntries: () => [...entries.values()].map((e) => e.name),
-    validateAllEntriesSafe: () => {
-      let sumUncomp = 0
-      for (const m of entries.values()) {
-        sumUncomp += m.uncompressedSize
-        if (m.uncompressedSize > PELAGO_OOXML_MAX_ENTRY_UNCOMPRESSED_BYTES || sumUncomp > PELAGO_OOXML_MAX_TOTAL_UNCOMPRESSED_BYTES) {
-          return false
-        }
-      }
-      return true
-    },
+    validateAllEntriesSafe: () => validateOoxmlEntriesBudget(entries.values()),
+    assertAllEntriesSafe: () => assertOoxmlEntriesBudget(entries.values(), label),
+    readRawEntry,
     readEntryBytes,
     readXmlEntry
   }

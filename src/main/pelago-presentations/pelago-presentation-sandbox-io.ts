@@ -16,13 +16,14 @@ import {
   type DirectReadSandboxOptions,
   type DirectWriteSandboxOptions
 } from '../pelago-direct/pelago-direct-path-sandbox'
+import { PELAGO_OOXML_MAX_COMPRESSED_BYTES } from '../pelago-grounding/pelago-ooxml-zip'
 import { MAX_DOCX_RAW_IMAGE_BYTES } from '../pelago-office-files/pelago-docx-image-transform'
 import { getRuntimeDesktopSurface } from '../runtime/construction/runtime-desktop-surface'
 import { windowsFsPath } from '../wsl/filesystem/wsl-unc-drive-fs-path'
 import { validateSafeSvgContent } from './pelago-presentation-lint-helpers'
 import { loadSlidePicture, readSvgSize, type ResolvedSlideMediaAsset } from './pelago-pptx-slide-picture'
 
-export const MAX_PPTX_FILE_BYTES = 16 * 1024 * 1024
+export const MAX_PPTX_FILE_BYTES = PELAGO_OOXML_MAX_COMPRESSED_BYTES
 export const MAX_SLIDE_MEDIA_BYTES = 4 * 1024 * 1024
 
 function buildReadFlags(): number {

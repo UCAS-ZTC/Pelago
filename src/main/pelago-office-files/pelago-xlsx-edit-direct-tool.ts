@@ -1,6 +1,7 @@
 // Pelago Direct executor and pre-approval preview formatter for `edit_spreadsheet` (shared with CLI `bot doc edit`).
 import { readFile, stat } from 'node:fs/promises'
 import { extname } from 'node:path'
+import { BLOB_SNAPSHOT_MAX_BYTES } from '../bots/pelago-org/pelago-exec-snapshot-blobs'
 import { isENOENT } from '../filesystem/local-file-io/filesystem-path-containment'
 import { resolveSandboxedReadPath } from '../pelago-direct/pelago-direct-path-sandbox'
 import type {
@@ -184,8 +185,12 @@ export async function execDirectEditSpreadsheet(
   })
   const writeTarget = rawSaveAs ?? rawPath
   const saved = await writeOfficeFile(ctx, writeTarget, result.bytes)
+  const noUndoNote =
+    rawSaveAs === undefined && originalBytes.byteLength > BLOB_SNAPSHOT_MAX_BYTES
+      ? '\nNote: This file is too large to back up; changing it cannot be undone.'
+      : ''
   return {
-    text: formatEditReport(saved.displayPath, Boolean(rawSaveAs), readResolved.displayPath, result),
+    text: formatEditReport(saved.displayPath, Boolean(rawSaveAs), readResolved.displayPath, result) + noUndoNote,
     isError: false
   }
 }

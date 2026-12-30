@@ -570,7 +570,8 @@
         "artifactDescription": "Description",
         "artifactPrivateMemory": "Private Memory",
         "artifactPrivateSkill": "Private Skill",
-        "impactUnclear": "Pelago cannot tell for certain what this does, so it cannot undo it either."
+        "impactUnclear": "Pelago cannot tell for certain what this does, so it cannot undo it either.",
+        "impactFileTooLargeNoUndo": "This file is too large to back up; changing it cannot be undone."
       },
       "externalCli": {
         "allowedToast": "CLI tool call allowed.",

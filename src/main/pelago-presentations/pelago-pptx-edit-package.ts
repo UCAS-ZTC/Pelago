@@ -1,9 +1,6 @@
-// Safe in-memory OOXML (.pptx) package loader/writer retaining untouched parts byte-for-byte.
-import { extname, posix } from 'node:path'
-import {
-  PELAGO_OOXML_MAX_COMPRESSED_BYTES,
-  PELAGO_OOXML_MAX_TOTAL_UNCOMPRESSED_BYTES
-} from '../pelago-grounding/pelago-ooxml-zip'
+// Safe in-memory OOXML (.pptx) package loader/writer streaming untouched parts raw without recompression.
+import { posix } from 'node:path'
+import type { OoxmlZipReader } from '../pelago-grounding/pelago-ooxml-zip'
 import {
   appendRelToRelsXml,
   ensureDefaultContentTypeXml,
@@ -17,12 +14,14 @@ import {
   type DocxRelEntry
 } from '../pelago-office-files/pelago-docx-package-rels'
 import { OFFICE_REL_NS, OfficeInputError } from '../pelago-office-files/pelago-office-xml'
-import { buildOoxmlZipBuffer, type OoxmlZipInputEntry } from './pelago-ooxml-zip-writer'
+import { buildBoundedOfficePackageZip } from './pelago-ooxml-zip-writer'
 import {
   decodePptxXmlBuffer,
+  extractFirstSlideTitle,
   extractPresentationSlideRefs,
   loadValidatedPptxEntries,
   ownerPathForRelsPart,
+  syncPptxAppXmlCounts,
   type PptxSlideRef,
   type StoredPptxEntry
 } from './pelago-pptx-edit-package-helpers'
@@ -42,14 +41,16 @@ const BINARY_EXTS = new Set([
   '.mp4', '.m4a', '.mp3', '.wav', '.zip', '.xlsx', '.docx', '.bin'
 ])
 
-/** Mutable in-memory PowerPoint OOXML package keeping untouched parts byte-for-byte identical. */
+/** Mutable in-memory PowerPoint OOXML package streaming untouched parts raw without recompression. */
 export class PptxPackage {
   readonly mainPartPath: string
+  private readonly zip: OoxmlZipReader | null
   private readonly order: string[] = []
   private readonly entries = new Map<string, StoredPptxEntry>()
   private readonly everUsedPaths = new Set<string>()
 
-  private constructor(mainPartPath: string, initial: StoredPptxEntry[]) {
+  private constructor(zip: OoxmlZipReader | null, mainPartPath: string, initial: StoredPptxEntry[]) {
+    this.zip = zip
     this.mainPartPath = mainPartPath
     for (const entry of initial) {
       const key = entry.path.toLowerCase()
@@ -60,8 +61,8 @@ export class PptxPackage {
   }
 
   static open(rawBytes: Uint8Array, label = 'presentation.pptx'): PptxPackage {
-    const { mainPartPath, initial } = loadValidatedPptxEntries(rawBytes, label)
-    const pkg = new PptxPackage(mainPartPath, initial)
+    const { zip, mainPartPath, initial } = loadValidatedPptxEntries(rawBytes, label)
+    const pkg = new PptxPackage(zip, mainPartPath, initial)
     if (pkg.listSlides().length === 0) {
       throw new OfficeInputError(
         `"${label}" is not a valid PowerPoint .pptx presentation (no slides found in presentation.xml).`
@@ -84,7 +85,16 @@ export class PptxPackage {
 
   readBytes(path: string): Uint8Array | null {
     const entry = this.entries.get(normalizePartPath(path).toLowerCase())
-    return entry && !entry.deleted ? entry.bytes : null
+    if (!entry || entry.deleted) {
+      return null
+    }
+    if (entry.bytes === undefined && this.zip) {
+      const inflated = this.zip.readEntryBytes(entry.path)
+      if (inflated) {
+        entry.bytes = inflated
+      }
+    }
+    return entry.bytes ?? null
   }
 
   readXml(path: string): string | null {
@@ -98,16 +108,21 @@ export class PptxPackage {
     const nextBytes = Buffer.from(xml, 'utf8')
     const existing = this.entries.get(key)
     if (existing) {
-      if (!existing.deleted && Buffer.compare(existing.bytes, nextBytes) === 0) {
-        return
+      if (!existing.deleted) {
+        const cur = this.readBytes(existing.path)
+        if (cur && Buffer.compare(cur, nextBytes) === 0) {
+          return
+        }
       }
       existing.bytes = nextBytes
+      existing.raw = undefined
+      existing.dirty = true
       existing.deleted = false
       this.everUsedPaths.add(key)
       return
     }
     this.order.push(key)
-    this.entries.set(key, { path: clean, bytes: nextBytes, deleted: false })
+    this.entries.set(key, { path: clean, bytes: nextBytes, dirty: true, deleted: false })
     this.everUsedPaths.add(key)
   }
 
@@ -117,12 +132,14 @@ export class PptxPackage {
     const existing = this.entries.get(key)
     if (existing) {
       existing.bytes = bytes
+      existing.raw = undefined
+      existing.dirty = true
       existing.deleted = false
       this.everUsedPaths.add(key)
       return
     }
     this.order.push(key)
-    this.entries.set(key, { path: clean, bytes, deleted: false })
+    this.entries.set(key, { path: clean, bytes, dirty: true, deleted: false })
     this.everUsedPaths.add(key)
   }
 
@@ -276,39 +293,22 @@ export class PptxPackage {
     }
     const slides = this.listSlides()
     const notesCount = slides.filter((s) => this.resolveSlideNotesPath(s.partPath) !== null).length
-    let next = appXml.replace(/<Slides>\d+<\/Slides>/, `<Slides>${slides.length}</Slides>`)
-    next = next.replace(/<Notes>\d+<\/Notes>/, `<Notes>${notesCount}</Notes>`)
+    const slideTitles = slides.map((s) =>
+      extractFirstSlideTitle(this.readXml(s.partPath) ?? '', `Slide ${s.slideNumber}`)
+    )
+    const next = syncPptxAppXmlCounts(appXml, slides.length, notesCount, slideTitles)
     if (next !== appXml) {
       this.writeXml('docProps/app.xml', next)
     }
   }
 
   toBuffer(now: Date = new Date()): Buffer {
-    const zipEntries: OoxmlZipInputEntry[] = []
-    let totalUncompressed = 0
-    for (const key of this.order) {
-      const entry = this.entries.get(key)
-      if (!entry || entry.deleted) {
-        continue
-      }
-      totalUncompressed += entry.bytes.byteLength
-      if (totalUncompressed > PELAGO_OOXML_MAX_TOTAL_UNCOMPRESSED_BYTES) {
-        throw new OfficeInputError(
-          `Edited PowerPoint presentation exceeds the ${PELAGO_OOXML_MAX_TOTAL_UNCOMPRESSED_BYTES} byte uncompressed size limit.`
-        )
-      }
-      zipEntries.push({
-        path: entry.path,
-        data: entry.bytes,
-        compress: !BINARY_EXTS.has(extname(entry.path).toLowerCase())
-      })
-    }
-    const out = buildOoxmlZipBuffer(zipEntries, now)
-    if (out.byteLength > PELAGO_OOXML_MAX_COMPRESSED_BYTES) {
-      throw new OfficeInputError(
-        `Edited PowerPoint presentation is ${out.byteLength} bytes; the limit is ${PELAGO_OOXML_MAX_COMPRESSED_BYTES}. Use smaller images.`
-      )
-    }
-    return out
+    return buildBoundedOfficePackageZip({
+      entries: this.order.map((k) => this.entries.get(k)!).filter(Boolean),
+      kindLabel: 'PowerPoint presentation',
+      binaryExts: BINARY_EXTS,
+      now,
+      onLimitError: (msg) => new OfficeInputError(msg)
+    })
   }
 }

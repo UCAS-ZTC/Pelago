@@ -38,5 +38,11 @@ export function otherEngineReason(reason: string, t: Translate): string | null {
       'Pelago cannot tell for certain what this does, so it cannot undo it either.'
     )
   }
+  if (/^This file is too large to back up; changing it cannot be undone\.$/i.test(reason)) {
+    return t(
+      'ztc.org.proposals.impactFileTooLargeNoUndo',
+      'This file is too large to back up; changing it cannot be undone.'
+    )
+  }
   return null
 }

@@ -10,7 +10,11 @@ import { resolveActivePelagoGroupContext } from '../bots/pelago-org/pelago-group
 import { findRegisteredWorkspaceForPath } from '../bots/pelago-registered-workspaces'
 import { isDescendantOrEqual } from '../filesystem/local-file-io/filesystem-path-containment'
 import type { ModelFabricRuntimeService } from '../model-fabric/model-fabric-runtime-service'
-import { readGroundedDocumentFile } from '../pelago-grounding/pelago-document-source-parser'
+import {
+  PELAGO_ARTIFACT_MAX_PDF_BYTES,
+  readGroundedDocumentFile
+} from '../pelago-grounding/pelago-document-source-parser'
+import { maxRemoteOfficeOrPdfBytes } from '../pelago-grounding/pelago-ooxml-zip-limits'
 import {
   extractGroundedWithModelFabric,
   verifyClaimsDeterministically
@@ -159,7 +163,10 @@ export async function execDirectExtractGrounded(
     let resolvedTargetPath: string
     if (bridge && bridge.kind !== 'local') {
       const remoteRes = await withTempRemoteDocumentFile(
-        bridge, rawFilePath, PELAGO_ARTIFACT_MAX_SOURCE_BYTES, ctx.signal,
+        bridge,
+        rawFilePath,
+        maxRemoteOfficeOrPdfBytes(rawFilePath, PELAGO_ARTIFACT_MAX_PDF_BYTES, PELAGO_ARTIFACT_MAX_SOURCE_BYTES),
+        ctx.signal,
         async (tempPath, remoteDisplay) => ({
           doc: await readGroundedDocumentFile(tempPath, remoteDisplay, PELAGO_ARTIFACT_MAX_SOURCE_BYTES, undefined, parseOpts),
           displayPath: remoteDisplay

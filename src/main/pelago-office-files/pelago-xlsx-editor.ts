@@ -99,11 +99,9 @@ export function editXlsxWorkbook(
   let zip: OoxmlZipReader
   try {
     zip = openOoxmlZipArchive(data, label)
+    zip.assertAllEntriesSafe()
   } catch (error) {
     throw new OfficeInputError(error instanceof Error ? error.message : String(error))
-  }
-  if (!zip.validateAllEntriesSafe()) {
-    throw new OfficeInputError(`"${label}" exceeds safe uncompressed size limits and cannot be edited.`)
   }
   const ctXmlOrig = zip.readXmlEntry('[Content_Types].xml')
   assertNotMacroWorkbook(zip, ctXmlOrig, label)

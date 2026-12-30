@@ -80,6 +80,12 @@ export function localizePelagoDirectTurnNotice(
   if (trimmed === 'The automatic summary could not be saved. This turn can continue, but later turns may need to summarize again.') {
     return t('pelago.direct.autoSummarySaveFailed', trimmed)
   }
+  if (trimmed === 'This file is too large to back up; changing it cannot be undone.') {
+    return t(
+      'ztc.org.proposals.impactFileTooLargeNoUndo',
+      'This file is too large to back up; changing it cannot be undone.'
+    )
+  }
   if (UPSTREAM_STREAM_RESET_RE.test(trimmed)) {
     return t(
       'pelago.direct.upstreamStreamReset',
