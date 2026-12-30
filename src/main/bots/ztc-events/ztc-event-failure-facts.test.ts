@@ -11,13 +11,39 @@ import {
   turnFailureOwner,
   turnFailureResult
 } from './ztc-event-failure-facts'
-import { emitLocalGitChangedToZtcEvents, isUserInitiatedTurnInSnapshot } from './ztc-event-producers'
+import {
+  emitLocalGitChangedToZtcEvents,
+  isUserInitiatedTurnInSnapshot,
+  startFailureReason
+} from './ztc-event-producers'
 
 const runtimeWith = (...runs: Partial<AutomationRun>[]) => ({
   listAutomationRuns: () => runs as AutomationRun[]
 })
 
 describe('failure facts', () => {
+  it('says why a program never started, as its row in the chat has it', async () => {
+    // The keys as they stood in a real chat.
+    const body = {
+      kind: 'status' as const,
+      text: "Pelago couldn't prepare Codex to start.",
+      failure: { kind: 'launchPreparationFailed', detail: { text: 'Model "big" is disabled.', audience: 'log' } }
+    }
+    const asked: string[] = []
+    const reads = {
+      itemDetail: async (itemId: string) => {
+        asked.push(itemId)
+        return itemId.endsWith('1798598911548-14e0') ? ({ body } as never) : null
+      }
+    }
+    expect(await startFailureReason(reads, 'orca:1798598911548-14e0')).toBe(
+      'Pelago couldn\'t prepare Codex to start. Model "big" is disabled.'
+    )
+    expect(asked).toEqual(['orca:start-failure%3A1798598911548-14e0'])
+    expect(await startFailureReason(reads, 'orca:another')).toBeUndefined()
+    expect(await startFailureReason(reads, '019-codex-turn')).toBeUndefined()
+  })
+
   it('always gives a reason or says where to look', () => {
     expect(turnFailureResult(false, { sessionId: 's' })).toEqual({})
     expect(turnFailureResult(true, { sessionId: 's', assistantText: ' HTTP 502 ' }).error).toBe('HTTP 502')

@@ -1,5 +1,10 @@
 // Thin producer hooks wiring Orca automations, bot turns, workers, git, and PR checks into ZtcEventEngine.
-import type { AgentJournalSnapshot } from '../../../shared/agent-session/journal/agent-session-journal-types'
+import { structuredAgentSessionStartFailureRowIdentity } from '../../../shared/agent-session/failures/structured-agent-session-start-failure-row-key'
+import { agentJournalItemKey } from '../../../shared/agent-session/journal/agent-session-journal-item-key'
+import type {
+  AgentJournalRenderItem,
+  AgentJournalSnapshot
+} from '../../../shared/agent-session/journal/agent-session-journal-types'
 import type { Bot } from '../../../shared/bot-types'
 import { BoundedMap } from '../../../shared/collections/bounded-map'
 import { isFinalAutomationRunStatus } from '../../../shared/automations/history/automation-run'
@@ -81,6 +86,23 @@ export function isUserInitiatedTurnInSnapshot(
   return Boolean(opener && typedInOrcaByPerson(opener, personSendsOf(snapshot.submissions)))
 }
 
+/** A turn whose program never started has no rows of its own; the row of the failed start says why, and in its
+ *  details what the host met. Without it whoever looks into the failure is told that no reason was recorded. */
+export async function startFailureReason(
+  reads: { itemDetail(itemId: string): Promise<Pick<AgentJournalRenderItem, 'body'> | null> },
+  turnId: string
+): Promise<string | undefined> {
+  const startKey = /^orca:(.+)$/.exec(turnId)?.[1]
+  const body = startKey
+    ? (await reads.itemDetail(agentJournalItemKey(structuredAgentSessionStartFailureRowIdentity(startKey))))?.body
+    : undefined
+  if (body?.kind !== 'status') {
+    return undefined
+  }
+  const detail = body.failure && 'detail' in body.failure ? body.failure.detail?.text : undefined
+  return [body.text, detail].filter(Boolean).join(' ') || undefined
+}
+
 /** Emits `bot.turn.completed` or `bot.turn.failed` after a bot turn finishes. */
 export function emitBotTurnEndedToZtcEvents(
   runtime: OrcaRuntimeService,
@@ -99,9 +121,8 @@ export function emitBotTurnEndedToZtcEvents(
       let userInitiated = false
       try {
         const host = await requireStructuredHost(runtime)
-        const { snapshot } = await (
-          await host.journalReads(sessionId)
-        ).operationWindow({
+        const reads = await host.journalReads(sessionId)
+        const { snapshot } = await reads.operationWindow({
           turnIds: [turnId],
           withoutTurnAhead: true,
           withoutToolOutput: true
@@ -130,6 +151,9 @@ export function emitBotTurnEndedToZtcEvents(
             (turnRow?.body.kind === 'turn' && turnRow.body.state !== 'completed'))
         ) {
           assistantText = botTurnFailureText(turnItems) ?? undefined
+        }
+        if (!assistantText && !turnRow && outcome === 'failure') {
+          assistantText = await startFailureReason(reads, turnId)
         }
       } catch {
         // Optional text extraction; Tier 1 explicit return & Tier 3 metadata still run.
