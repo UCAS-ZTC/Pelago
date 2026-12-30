@@ -45,8 +45,11 @@ const REFUSED_ARGUMENTS: Record<string, (word: string) => boolean> = {
   orca: (word) =>
     /^--(join|download|out|offer)/.test(word) ||
     CLI_GLOBAL_VALUE_FLAGS.some((flag) => word === `--${flag}` || word.startsWith(`--${flag}=`)),
-  // Bundled short flags (`-iXPOST`, `-if`) count: any single-dash word naming X, f or F.
-  gh: (word) => /^--(method|input|field|raw-field)/.test(word) || /^-[^-]*[XfF]/.test(word),
+  // Bundled short flags (`-iXPOST`, `-if`, `-ofile`) count: reject write/request/output/download/watch flags.
+  gh: (word) =>
+    /^--(method|input|field|raw-field|output|out|file|dir|clobber|download|archive|watch|hostname)(?:=|$)/.test(
+      word
+    ) || /^-[^-]*[XfFoD]/.test(word),
   // Output files, external programs, repo redirection, outside-workspace paths, object/pathspec colon syntax, and sensitive files.
   git: (word) =>
     word.startsWith('-c') ||
@@ -73,11 +76,17 @@ const REFUSED_LOOK_AROUND_GIT_LOG_FLAG_RE =
 const GITHUB_REPO = /^(?:github\.com\/)?[A-Za-z0-9._-]+\/[A-Za-z0-9._-]+$/
 /** The only URLs gh may take. */
 const GITHUB_URL = /^https:\/\/github\.com\//
+const GH_REPO_VIEW_VALUE_FLAGS = new Set([
+  '-b', '--branch', '-q', '--jq', '-t', '--template', '--json', '-R', '--repo'
+])
 
 /** gh reads only github.com, by allow-list: any other repo or URL is a host gh would contact. */
-function ghStaysOnGitHub(args: readonly string[]): boolean {
+function ghStaysOnGitHub(args: readonly string[], subPath: readonly string[]): boolean {
   return args.every((word, index) => {
     const previous = args[index - 1]
+    if ((word === '-R' || word === '--repo') && args[index + 1] === undefined) {
+      return false
+    }
     if (previous === '-R' || previous === '--repo') {
       return GITHUB_REPO.test(word)
     }
@@ -89,6 +98,17 @@ function ghStaysOnGitHub(args: readonly string[]): boolean {
       word === '--web' ||
       word.startsWith('--web=') ||
       (/^-[^-]*[Rw]/.test(word) && word !== '-R')
+    ) {
+      return false
+    }
+    // `gh repo view [HOST/]OWNER/REPO` accepts a positional host without `-R`, including after `--`.
+    if (
+      subPath[0] === 'repo' &&
+      !word.startsWith('-') &&
+      !GH_REPO_VIEW_VALUE_FLAGS.has(previous ?? '') &&
+      (word.includes('/') || word.includes(':')) &&
+      !word.includes('://') &&
+      !GITHUB_REPO.test(word)
     ) {
       return false
     }
@@ -166,7 +186,7 @@ function partRefusal(part: string, shell: LookAroundShell): string | null {
   if (name === 'orca bot chats' && cliPositionalWords(args).includes('open')) {
     return notARead('"orca bot chats open" changes which tabs are open')
   }
-  if (program === 'gh' && !ghStaysOnGitHub(args)) {
+  if (program === 'gh' && !ghStaysOnGitHub(args, path)) {
     return notARead(`"${name}" may only read github.com, without --web`)
   }
   if (path[0] === 'branch' && !args.every((word) => GIT_BRANCH_LISTING.has(word))) {

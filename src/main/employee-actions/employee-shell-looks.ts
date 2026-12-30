@@ -2,6 +2,7 @@
 // model to a file tool instead; another engine has no such tool here, and its request can only be allowed or
 // refused. So the command itself is allowed to run, and is read far more strictly than a hint would need.
 import { posix } from 'node:path'
+import type { PelagoWebAccessPolicy } from '../../shared/ztc-bots/pelago-web-access-policy'
 import type { ReadOnlySessionMode } from '../bots/bot-look-around-policy'
 import { isShortSleepCommand } from '../pelago-direct/pelago-cli-command-check'
 import { isPureCalculation } from '../pelago-direct/pelago-direct-pure-calculation'
@@ -25,7 +26,12 @@ import {
   isProtectedDirectRead,
   readableFolders
 } from '../pelago-direct/pelago-direct-plain-read'
-import { isStrictReadOnlyShellCommand, PRINTING_CMDS } from '../pelago-direct/pelago-direct-readonly-shell'
+import { splitReadOnlyChain, splitTrailingPlainFilters } from '../pelago-direct/pelago-direct-readonly-chain'
+import {
+  isStrictReadOnlyShellCommand,
+  parseStrictReadOnlyGitCommand,
+  PRINTING_CMDS
+} from '../pelago-direct/pelago-direct-readonly-shell'
 import { isPlainFilter } from './employee-shell-filters'
 import { extractLookPathWords, showsGitFileContents } from './employee-shell-look-switches'
 import { searchedPlaces } from './employee-shell-searches'
@@ -33,6 +39,8 @@ import { searchedPlaces } from './employee-shell-searches'
 type LookScope = DirectReadScope & {
   platform?: NodeJS.Platform
   readOnlyMode?: ReadOnlySessionMode | null
+  webAccessPolicy?: PelagoWebAccessPolicy
+  secrets?: readonly string[]
   extraShadowNames?: readonly string[]
 }
 
@@ -93,8 +101,20 @@ function lookPart(
   if (ownCliFiles !== null) {
     return { folder, paths: ownCliFiles }
   }
+  const parsedGit = parseStrictReadOnlyGitCommand(part, {
+    ...scope,
+    actsForOwner: true,
+    cwd: folder,
+    allowGitDashC: scope.readOnlyMode !== 'look-around'
+  })
+  if (parsedGit) {
+    if (showsGitFileContents(part)) {
+      return null
+    }
+    return { folder, paths: [parsedGit.targetDir ?? folder] }
+  }
   if (
-    isStrictReadOnlyShellCommand(part, { actsForOwner: true }) ||
+    (!/^git(?:\.exe)?(?:\s|$)/i.test(part.trim()) && isStrictReadOnlyShellCommand(part, { actsForOwner: true })) ||
     isShortSleepCommand(part) ||
     isPureCalculation(part, folder, undefined, scope.extraShadowNames)
   ) {
@@ -175,12 +195,15 @@ export function shellLook(command: string, cwd: string | undefined, scope: LookS
   if (folder === null) {
     return null
   }
-  const parts = command.split(/;|&&|\r?\n/).map((part) => part.trim())
+  const parts = splitReadOnlyChain(command)
+  if (!parts) {
+    return null
+  }
   const seen: string[] = []
   let at: string = folder
-  for (const part of parts.filter((entry, index) => entry !== '' || index < parts.length - 1)) {
-    const [view = '', ...filters] = withoutHarmlessRedirects(part).split('|').map((entry) => entry.trim())
-    const look = filters.every((filter) => isPlainFilter(filter)) ? lookPart(view, at, scope) : null
+  for (const part of parts) {
+    const split = splitTrailingPlainFilters(part)
+    const look = split ? lookPart(split.view, at, scope) : null
     if (!look) {
       return null
     }

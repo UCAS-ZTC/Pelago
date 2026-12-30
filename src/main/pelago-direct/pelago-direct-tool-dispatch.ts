@@ -3,14 +3,12 @@ import { repeatVerdict } from './pelago-direct-repeat-guard'
 import { randomUUID } from 'node:crypto'
 import type { AgentJournalToolCallItem } from '../../shared/agent-session/journal/agent-session-journal-types'
 import type { NativeChatWebSearchResult } from '../../shared/native-chat/tools/native-chat-tool-identity'
-import {
-  isPelagoControlledBrowserMutatingTool,
-  isPelagoControlledBrowserToolName
-} from '../../shared/ztc-bots/pelago-controlled-browser-contract'
+import { isPelagoControlledBrowserMutatingTool } from '../../shared/ztc-bots/pelago-controlled-browser-contract'
 import { REPLY_ONLY_REFUSAL } from '../bots/bot-look-around-policy'
 import { runWithIdeAskBrowserToctouPin } from './pelago-direct-browser-policy'
 import type { ControlledBrowserPinnedTargetExpectation } from './pelago-direct-browser-port'
 import { isPelagoDirectCollabToolName } from './pelago-direct-collab-tool-defs'
+import { needsLiveWebPolicyForDirectCall } from './pelago-direct-gh-read'
 import { ENABLE_TOOLS_TOOL_NAME } from './pelago-direct-compact-tools'
 import {
   buildDirectJournalIdentity,
@@ -47,7 +45,6 @@ import {
   type PinnedVaultApprovalState
 } from './pelago-direct-vault-precheck'
 import { isPelagoDirectVaultProxyToolName } from './pelago-direct-vault-tool-defs'
-import { isPelagoDirectWebToolName } from './pelago-direct-web-tool-defs'
 
 import { dispatchDirectPtcBatchToolCall } from './ptc/pelago-direct-ptc-dispatch'
 import { PTC_TOOL_NAME } from './ptc/pelago-direct-ptc-types'
@@ -141,8 +138,7 @@ async function runDirectToolCall(
   }
 
   const isBotSession = ctx.isBotHomeSession === true
-  const needsLiveWebPolicy =
-    isPelagoDirectWebToolName(call.name) || isPelagoControlledBrowserToolName(call.name)
+  const needsLiveWebPolicy = needsLiveWebPolicyForDirectCall(call.name, parsed.value)
   const liveWebAccessPolicy =
     needsLiveWebPolicy && ctx.getWebAccessPolicy
       ? await ctx

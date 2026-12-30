@@ -20,8 +20,8 @@ import {
 } from './pelago-direct-bot-command-rewrite'
 import { classifyBrowserActionGovernanceGate } from './pelago-direct-browser-governance'
 import { ownFileDeleteRedirect } from './pelago-direct-file-delete-command'
-import { plainLookRedirectReason } from './pelago-direct-file-read-command'
-import { type DirectReadScope, isEmployeeHome, readableFolders } from './pelago-direct-plain-read'
+import { plainLookRedirectReason, type PlainLookScope } from './pelago-direct-file-read-command'
+import { isEmployeeHome, readableFolders } from './pelago-direct-plain-read'
 import type { PelagoDirectMcpToolMeta } from './pelago-direct-mcp-schema'
 import { classifyMcpToolGovernanceGate } from './pelago-direct-mcp-readonly'
 import {
@@ -70,12 +70,12 @@ export type ExecutionGovernanceDecision =
 export function buildShellGovernanceProposal(
   rawCmd: string,
   isIsolatedCommit: boolean,
-  scope: DirectReadScope & { onOtherEngine?: boolean },
+  scope: Omit<PlainLookScope, 'folders'> & { onOtherEngine?: boolean; vaultSecrets?: readonly string[] },
   cwd?: string
 ): ExecutionGovernanceDecision {
   const redirect = scope.onOtherEngine
     ? null
-    : plainLookRedirectReason(rawCmd, { ...scope, folders: readableFolders(scope) })
+    : plainLookRedirectReason(rawCmd, { ...scope, folders: readableFolders(scope), secrets: scope.vaultSecrets })
   if (redirect) {
     return { mode: 'deny', reason: redirect }
   }
@@ -282,13 +282,14 @@ export function classifyExecutionGovernanceGate(input: {
 
   // Shell commands (`run_shell`)
   const rawCmd = readStr(input.args, 'command')
+  const rawCwd = readStr(input.args, 'cwd') || undefined
   if (
     !rawCmd ||
-    isStrictReadOnlyShellCommand(rawCmd, { actsForOwner: input.actsForOwner }) ||
-    isOwnCliRead(rawCmd, input) ||
+    isStrictReadOnlyShellCommand(rawCmd, { ...input, cwd: rawCwd }) ||
+    isOwnCliRead(rawCmd, { ...input, secrets: input.vaultSecrets }) ||
     isOwnAgentRead(rawCmd, input) ||
     isShortSleepCommand(rawCmd) ||
-    isPureCalculation(rawCmd, input.launchDirectory, readStr(input.args, 'cwd'))
+    isPureCalculation(rawCmd, input.launchDirectory, rawCwd)
   ) {
     return { mode: 'pass' }
   }

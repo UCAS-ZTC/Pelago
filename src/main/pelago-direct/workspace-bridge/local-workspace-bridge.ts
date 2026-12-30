@@ -222,6 +222,10 @@ export class LocalWorkspaceBridge implements DirectWorkspaceBridge {
       signal: args.signal,
       baseEnv: args.baseEnv,
       vaultSecrets: args.vaultSecrets,
+      readonlyAllowedDirs: args.readonlyAllowedDirs,
+      writableAllowedDirs: args.writableAllowedDirs,
+      subordinateHomes: args.subordinateHomes,
+      actsForOwner: args.actsForOwner,
       rtkOutputCompression: args.rtkOutputCompression,
       rtkFinopsLedger: args.rtkFinopsLedger,
       botId: args.botId

@@ -89,12 +89,17 @@ export const READ_COMMANDS: Record<string, readonly (readonly string[])[]> = {
   gh: [
     ['pr', 'view'],
     ['pr', 'list'],
+    ['pr', 'status'],
     ['pr', 'checks'],
     ['pr', 'diff'],
     ['issue', 'view'],
     ['issue', 'list'],
+    ['issue', 'status'],
     ['run', 'view'],
-    ['run', 'list']
+    ['run', 'list'],
+    ['release', 'list'],
+    ['release', 'view'],
+    ['repo', 'view']
   ],
   git: [['log'], ['diff'], ['status'], ['branch'], ['rev-parse'], ['ls-files']]
 }
