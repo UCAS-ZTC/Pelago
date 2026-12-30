@@ -27,6 +27,8 @@ export type VerifiedMatterRequestTarget = {
   pipelineRunId: string | null
   gateKind?: PelagoPipelineGateSpec['kind']
   missedCheck?: string
+  workflowName?: string
+  stepInstructions?: string
   ownerOnlyApproval?: boolean
 }
 

@@ -222,6 +222,7 @@ export async function verifyBlockingPipelineSkipTarget(
           pipelineRunId: run.runId,
           gateKind: node.gate.kind,
           missedCheck: missedCheckTextForGate(node.gate.kind),
+          workflowName: def.name,
           ownerOnlyApproval
         }
         if (matchesGate) {
@@ -252,6 +253,8 @@ export async function verifyBlockingPipelineSkipTarget(
           displayTarget: `Required tool check on step "${node.title}"`,
           delegationId,
           pipelineRunId: run.runId,
+          workflowName: def.name,
+          stepInstructions: node.promptTemplate,
           missedCheck:
             'Skips verifying that the required tool was actually called before finishing this step.'
         }

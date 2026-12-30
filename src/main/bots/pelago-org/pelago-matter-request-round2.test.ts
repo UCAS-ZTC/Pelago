@@ -302,6 +302,13 @@ describe('skip-step asked for in the employee\'s own words', () => {
       expect(created).toHaveLength(1)
       const payload = JSON.parse(created[0]!.payloadJson) as PelagoMatterRequestPayload
       expect(payload.canonicalTarget).toBe('prun_s1:s1')
+      // A manager who never saw this workflow reads what the step was told to do.
+      const asked = buildApprovalRequestPrompt(
+        { ...created[0]!, actorBotName: 'Alice', targetId: 'x', summary: '', decisionNote: null } as never,
+        null
+      )
+      expect(asked).toContain('Task: workflow "Workflow wf_tools"')
+      expect(asked).toContain('Register the takings')
     }
   )
 
