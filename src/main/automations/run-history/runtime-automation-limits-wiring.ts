@@ -2,13 +2,13 @@
 // watchdog cancellation, owner notifications, and clearing needs_owner guards on owner chat reply.
 import type { Automation } from '../../../shared/automations/automation-definition'
 import type { AutomationRun } from '../../../shared/automations/history/automation-run'
-import { computeAgentSessionPayloadFingerprint } from '../../../shared/agent-session/lifecycle/operations/agent-session-mutation-envelope'
 import { chatPaneKey } from '../../../shared/agent-session/view/structured-agent-session-projection'
 import { structuredAgentSessionSendTurn } from '../../../shared/structured-agent-session-send-turn'
 import { folderWorkspaceKey } from '../../../shared/workspace/identity/workspace-scope'
 import { runtimeBotOwnerNotice } from '../../bots/bot-could-not-finish'
 import { observeStructuredSend } from '../../native-chat/agent-session-wire/delivery/structured-agent-session-send-observation'
 import type { StructuredAgentSessionHost } from '../../native-chat/agent-session-wire/host/structured-agent-session-host'
+import { stopStructuredSessionAsHost } from '../../native-chat/agent-session-wire/host/structured-agent-session-host-stop'
 import { getStructuredAgentSessionHost } from '../../native-chat/agent-session-wire/host/structured-agent-session-registry'
 import type { Store } from '../../persistence/loading-store/store'
 import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
@@ -106,10 +106,6 @@ export function createRuntimeAutomationLimitsWiring(input: {
       if (!host) {
         return
       }
-      const record = host.deps.store.getRecord(sessionId)
-      if (!record) {
-        return
-      }
       const isSharedHomeChat = runtime.bots
         .list()
         .some((entry) => entry.chatSessionId === sessionId)
@@ -125,19 +121,7 @@ export function createRuntimeAutomationLimitsWiring(input: {
           return
         }
       }
-      const envelope = {
-        sessionId,
-        clientOperationId: `automation-watchdog-cancel:${sessionId}:${Date.now()}`,
-        expectedRuntimeFence: record.lease.runtimeFence,
-        payloadFingerprint: computeAgentSessionPayloadFingerprint({
-          method: 'agentSession.cancel',
-          sessionId,
-          fields: {}
-        })
-      }
-      await host
-        .cancel({ callerKey: 'pelago-automation-watchdog', clientKind: 'runtime' }, { envelope })
-        .catch(() => {})
+      await stopStructuredSessionAsHost(host, sessionId, 'pelago-automation-watchdog')
     },
     markDispatchResult: async (result) => {
       const service = getService()

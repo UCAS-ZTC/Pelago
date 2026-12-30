@@ -13,8 +13,8 @@ export {
 import { resumePersistedEmergencyStopReplayOnStartup } from './automation-emergency-stop-resume'
 import { isFinalAutomationRunStatus } from '../../../shared/automations/history/automation-run'
 import { automationRunFailure } from '../../../shared/automations/history/automation-run-failure-copy'
-import { computeAgentSessionPayloadFingerprint } from '../../../shared/agent-session/lifecycle/operations/agent-session-mutation-envelope'
 import type { ZtcEventEnvelope } from '../../../shared/ztc-events/ztc-event-types'
+import { stopStructuredSessionAsHost } from '../../native-chat/agent-session-wire/host/structured-agent-session-host-stop'
 import { getStructuredAgentSessionHost } from '../../native-chat/agent-session-wire/host/structured-agent-session-registry'
 import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
 import { isHostShuttingDown } from '../../startup/quit/host-shutdown-state'
@@ -51,10 +51,6 @@ async function cancelStructuredSessionSafely(
   if (!host) {
     return
   }
-  const record = host.deps.store.getRecord(sessionId)
-  if (!record) {
-    return
-  }
   const isSharedHomeChat = runtime.bots
     .list()
     .some((entry) => entry.chatSessionId === sessionId)
@@ -65,19 +61,7 @@ async function cancelStructuredSessionSafely(
       return
     }
   }
-  const envelope = {
-    sessionId,
-    clientOperationId: `emergency-stop-cancel:${sessionId}:${Date.now()}`,
-    expectedRuntimeFence: record.lease.runtimeFence,
-    payloadFingerprint: computeAgentSessionPayloadFingerprint({
-      method: 'agentSession.cancel',
-      sessionId,
-      fields: {}
-    })
-  }
-  await host
-    .cancel({ callerKey: 'pelago-emergency-stop', clientKind: 'runtime' }, { envelope })
-    .catch(() => {})
+  await stopStructuredSessionAsHost(host, sessionId, 'pelago-emergency-stop')
 }
 
 /** Stops currently running automatic runs while leaving owner chats and face-to-face delegations untouched. */

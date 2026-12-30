@@ -12,7 +12,12 @@ export class AutomationRunNotFoundError extends Error {
   }
 }
 
-const PROTECTED_TERMINAL_ERROR_CODES = new Set(['runCostCapExceeded', 'runDurationCapExceeded'])
+/** Ended by a limit or by somebody: what the agent still says afterwards does not turn it into a success. */
+const PROTECTED_TERMINAL_ERROR_CODES = new Set([
+  'runCostCapExceeded',
+  'runDurationCapExceeded',
+  'stopped'
+])
 
 export function isProtectedLimitFailure(run: Pick<AutomationRun, 'status' | 'errorCode'>): boolean {
   return run.status === 'dispatch_failed' && PROTECTED_TERMINAL_ERROR_CODES.has(run.errorCode ?? '')
@@ -45,7 +50,8 @@ export function guardAutomationRunUpdate(
   if (
     isFinalAutomationRunStatus(previous.status) &&
     (!isFinalAutomationRunStatus(result.status) ||
-      (previous.error === AUTOMATION_RUN_CANCELLED_ERROR && result.status !== previous.status))
+      ((previous.error === AUTOMATION_RUN_CANCELLED_ERROR || isProtectedLimitFailure(previous)) &&
+        result.status !== previous.status))
   ) {
     return { ignored: markAutomationRunResultIgnored(previous) }
   }
