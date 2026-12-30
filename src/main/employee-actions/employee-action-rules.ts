@@ -15,6 +15,7 @@ import {
   OWN_CLI_READ_REWRITE_REASON
 } from '../pelago-direct/pelago-direct-own-cli-read'
 import { ownFileMove } from '../pelago-direct/pelago-direct-own-file-moves'
+import { ownFilesOfPatternDelete } from '../pelago-direct/pelago-direct-own-pattern-delete'
 import { formatAllowedFoldersRefusal } from '../pelago-direct/pelago-direct-path-refusal'
 import type { DirectReadScope } from '../pelago-direct/pelago-direct-plain-read'
 import type { PelagoDirectPermissionMode } from '../pelago-direct/pelago-direct-tool-definitions'
@@ -218,9 +219,12 @@ function judgeCommand(
   if (rewrite) {
     return [{ answer: 'refuse', reason: rewrite }]
   }
-  const deleted = deletedOwnFiles(command, action.cwd, scope)
+  const deleted =
+    ownFilesOfPatternDelete(command, action.cwd, scope) ?? deletedOwnFiles(command, action.cwd, scope)
   if (deleted) {
-    return judgePaths(deleted, 'delete_file', scope)
+    return deleted.length === 0
+      ? [{ answer: 'pass', opens: [] }]
+      : judgePaths(deleted, 'delete_file', scope)
   }
   const isElsewhere =
     action.cwd !== undefined &&

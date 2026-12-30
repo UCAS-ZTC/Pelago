@@ -1,6 +1,7 @@
 // Shell commands that delete a few ordinary files of the employee's own (`rm notes.md`). A shell delete cannot
 // be undone and must be approved; `delete_file` saves the content first, so the model is sent there.
 import { needsSingleApproval } from './pelago-direct-matter-scope'
+import { ownFilesOfPatternDelete } from './pelago-direct-own-pattern-delete'
 import { type DirectReadScope, isPlainEmployeeFile } from './pelago-direct-plain-read'
 
 /** Only where a command starts: `npm rm left-pad` and `git rm --cached x` delete something else. */
@@ -43,5 +44,20 @@ export function isOwnFileDeleteCommand(command: string, scope: DirectReadScope):
   )
 }
 
-export const OWN_FILE_DELETE_REDIRECT_REASON =
+const OWN_FILE_DELETE_REDIRECT_REASON =
   'Nothing was run. Delete files with the delete_file tool, one call per file: it saves the content first, so an ordinary file needs no owner approval. Run any other part of this command on its own.'
+
+/** What to do in place of such a command; null when the owner has to be asked about it. */
+export function ownFileDeleteRedirect(
+  command: string,
+  cwd: string | undefined,
+  scope: DirectReadScope
+): string | null {
+  const files = ownFilesOfPatternDelete(command, cwd, scope)
+  if (files) {
+    return files.length === 0
+      ? 'Nothing was run: no file of yours has such a name, so there is nothing to delete.'
+      : `${OWN_FILE_DELETE_REDIRECT_REASON} These are the files: ${files.join(', ')}`
+  }
+  return isOwnFileDeleteCommand(command, scope) ? OWN_FILE_DELETE_REDIRECT_REASON : null
+}

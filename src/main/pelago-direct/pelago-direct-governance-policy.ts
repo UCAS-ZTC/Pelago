@@ -19,10 +19,7 @@ import {
   workflowCommandRedirect
 } from './pelago-direct-bot-command-rewrite'
 import { classifyBrowserActionGovernanceGate } from './pelago-direct-browser-governance'
-import {
-  isOwnFileDeleteCommand,
-  OWN_FILE_DELETE_REDIRECT_REASON
-} from './pelago-direct-file-delete-command'
+import { ownFileDeleteRedirect } from './pelago-direct-file-delete-command'
 import { plainLookRedirectReason } from './pelago-direct-file-read-command'
 import { type DirectReadScope, isEmployeeHome, readableFolders } from './pelago-direct-plain-read'
 import type { PelagoDirectMcpToolMeta } from './pelago-direct-mcp-schema'
@@ -73,7 +70,8 @@ export type ExecutionGovernanceDecision =
 export function buildShellGovernanceProposal(
   rawCmd: string,
   isIsolatedCommit: boolean,
-  scope: DirectReadScope & { onOtherEngine?: boolean }
+  scope: DirectReadScope & { onOtherEngine?: boolean },
+  cwd?: string
 ): ExecutionGovernanceDecision {
   const redirect = scope.onOtherEngine
     ? null
@@ -81,8 +79,10 @@ export function buildShellGovernanceProposal(
   if (redirect) {
     return { mode: 'deny', reason: redirect }
   }
-  if (!scope.onOtherEngine && isEmployeeHome(scope.launchDirectory) && isOwnFileDeleteCommand(rawCmd, scope)) {
-    return { mode: 'deny', reason: OWN_FILE_DELETE_REDIRECT_REASON }
+  const ownDelete =
+    scope.onOtherEngine || !isEmployeeHome(scope.launchDirectory) ? null : ownFileDeleteRedirect(rawCmd, cwd, scope)
+  if (ownDelete) {
+    return { mode: 'deny', reason: ownDelete }
   }
   if (isIsolatedCommit) {
     return {
@@ -302,7 +302,7 @@ export function classifyExecutionGovernanceGate(input: {
   const isIsolatedCommit =
     isGitCommitShellCommand(rawCmd) && Boolean(input.isIsolatedGitWorktree)
   if (input.governancePolicy === 'approval') {
-    return buildShellGovernanceProposal(rawCmd, isIsolatedCommit, input)
+    return buildShellGovernanceProposal(rawCmd, isIsolatedCommit, input, readStr(input.args, 'cwd') || undefined)
   }
   const sessionHasFileWrites =
     input.hasSessionFileWrites === true ||
@@ -325,5 +325,5 @@ export function classifyExecutionGovernanceGate(input: {
   if (rewrite) {
     return { mode: 'deny', reason: rewrite }
   }
-  return buildShellGovernanceProposal(rawCmd, isIsolatedCommit, input)
+  return buildShellGovernanceProposal(rawCmd, isIsolatedCommit, input, readStr(input.args, 'cwd') || undefined)
 }
