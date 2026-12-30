@@ -6,7 +6,8 @@ import type { PelagoDepartmentRecord } from '../../../shared/ztc-bots/pelago-dep
 import {
   batchInterimScopeKey,
   buildBatchInterimWakeMessageId,
-  buildPelagoBatchInterimReviewPrompt
+  buildPelagoBatchInterimReviewPrompt,
+  resolveHasSuperiorForDelegation
 } from './pelago-delegation-batch-interim-prompt'
 import {
   DELEGATION_BATCH_INLINE_SUMMARY_CHARS,
@@ -17,7 +18,7 @@ import {
 import type { PelagoSupervisorDeps } from './pelago-delegation-supervisor-types'
 import {
   ACTIVE_DELEGATION_STATUS_SET,
-  notifyBatchBarrierIfComplete,
+  notifyBatchBarrierIfCompleteUnlocked,
   resolveSuperiorTargetForDelegation
 } from './pelago-delegation-wake'
 import { resolveLiveHashesForBatchWake } from './pelago-deliverable-checks-flow'
@@ -31,6 +32,14 @@ export {
 } from './pelago-delegation-batch-interim-prompt'
 
 const batchInterimLocks = new Map<string, Promise<void>>()
+
+/** Serializes all interim-review and batch-barrier operations for a single batch scope. */
+export function runBatchScopeLocked<T>(
+  scope: { batchId: string; issuerBotId: string | null; parentDelegationId: string | null },
+  fn: () => Promise<T>
+): Promise<T> {
+  return runKeyedSerializedOperation(batchInterimLocks, batchInterimScopeKey(scope), fn)
+}
 
 export async function persistOverflowSummaries(
   deps: PelagoSupervisorDeps,
@@ -80,7 +89,7 @@ async function flushBatchScopeInterimReviewLocked(
   deps: PelagoSupervisorDeps,
   scope: { batchId: string; issuerBotId: string | null; parentDelegationId: string | null },
   now: number,
-  options?: { filterBotId?: string }
+  options?: { filterBotId?: string; correctedIds?: ReadonlySet<string> }
 ): Promise<boolean> {
   const store = deps.store()
   const siblings = await store.listBatchDelegations(scope)
@@ -96,8 +105,16 @@ async function flushBatchScopeInterimReviewLocked(
     (expectedCount > 0 && siblings.length < expectedCount) ||
     siblings.some((item) => ACTIVE_DELEGATION_STATUS_SET.has(item.status))
   if (!stillIncomplete) {
-    await notifyBatchBarrierIfComplete(deps, siblings[0]!, now)
-    return false
+    if (options?.filterBotId) {
+      const bots = deps.listBots()
+      const departments = deps.listDepartments ? await deps.listDepartments() : undefined
+      const target = resolveSuperiorTargetForDelegation(bots, siblings[0]!, departments)
+      if (target.bot?.id !== options.filterBotId) {
+        return false
+      }
+    }
+    const status = await notifyBatchBarrierIfCompleteUnlocked(deps, siblings[0]!, now)
+    return status === 'fired'
   }
   const pending = siblings.filter(
     (item) =>
@@ -139,6 +156,13 @@ async function flushBatchScopeInterimReviewLocked(
   const claimedInput = claimInput.filter((item) => claimedSet.has(item.delegationId))
   const enriched = await persistOverflowSummaries(deps, claimedItems, bots, departments, now)
   const botsById = new Map(bots.map((bot) => [bot.id, bot.name]))
+  const hasSuperior = await resolveHasSuperiorForDelegation(
+    deps,
+    bots,
+    target.bot,
+    departments,
+    scope.parentDelegationId
+  )
   const prompt = buildPelagoBatchInterimReviewPrompt({
     batchId: scope.batchId,
     pendingItems: enriched,
@@ -146,6 +170,8 @@ async function flushBatchScopeInterimReviewLocked(
     expectedCount: expectedCount > 0 ? expectedCount : null,
     botsById,
     useNativeCollabTools: target.bot.agent === 'pelago-direct',
+    hasSuperior,
+    correctedIds: options?.correctedIds,
     liveHashesByDelegationId: await resolveLiveHashesForBatchWake(enriched)
   })
   const messageId = buildBatchInterimWakeMessageId(scope, enriched, now)
@@ -176,7 +202,8 @@ async function flushBatchScopeInterimReviewLocked(
 export async function notifyOrQueueBatchInterimReview(
   deps: PelagoSupervisorDeps,
   delegation: PelagoDelegationRecord,
-  now: number
+  now: number,
+  options?: { correctedIds?: ReadonlySet<string> }
 ): Promise<boolean> {
   if (
     delegation.notifyPolicy !== 'batch_all' ||
@@ -192,27 +219,29 @@ export async function notifyOrQueueBatchInterimReview(
     issuerBotId: delegation.issuerBotId,
     parentDelegationId: delegation.parentDelegationId
   }
-  return runKeyedSerializedOperation(batchInterimLocks, batchInterimScopeKey(scope), () =>
-    flushBatchScopeInterimReviewLocked(deps, scope, now)
+  return runBatchScopeLocked(scope, () =>
+    flushBatchScopeInterimReviewLocked(deps, scope, now, { correctedIds: options?.correctedIds })
   )
 }
 
-/** Flushes any deferred/coalesced `batch_all` interim reviews once the superior is idle (on turn end or watchdog sweep). */
+/** Flushes deferred/coalesced `batch_all` interim reviews AND deferred `Batch Complete` wakes once idle. */
 export async function flushPendingBatchInterimReviews(
   deps: PelagoSupervisorDeps,
   now: number,
   options?: { botId?: string }
 ): Promise<number> {
-  const candidates = await Promise.resolve(
-    deps.store().listPendingBatchInterimCandidates()
-  ).catch(() => [])
-  if (candidates.length === 0) {
-    return 0
-  }
+  const store = deps.store()
+  const [candidates, pendingScopes] = await Promise.all([
+    Promise.resolve(store.listPendingBatchInterimCandidates()).catch(() => []),
+    Promise.resolve(store.listPendingBatchScopes(now)).catch(() => [])
+  ])
   const scopes = new Map<
     string,
     { batchId: string; issuerBotId: string | null; parentDelegationId: string | null }
   >()
+  for (const scope of pendingScopes) {
+    scopes.set(batchInterimScopeKey(scope), scope)
+  }
   for (const item of candidates) {
     if (!item.batchId) {
       continue
@@ -225,8 +254,8 @@ export async function flushPendingBatchInterimReviews(
     scopes.set(batchInterimScopeKey(scope), scope)
   }
   let flushed = 0
-  for (const [key, scope] of scopes) {
-    const sent = await runKeyedSerializedOperation(batchInterimLocks, key, () =>
+  for (const scope of scopes.values()) {
+    const sent = await runBatchScopeLocked(scope, () =>
       flushBatchScopeInterimReviewLocked(deps, scope, now, { filterBotId: options?.botId })
     ).catch(() => false)
     if (sent) {

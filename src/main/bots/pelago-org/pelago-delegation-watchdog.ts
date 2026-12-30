@@ -2,6 +2,10 @@
 import type { PelagoDelegationRecord } from '../../../shared/ztc-bots/pelago-delegation-contract'
 import { scrubDirectToolText } from '../../pelago-direct/pelago-direct-output-sanitizer'
 import { buildPelagoDirectivePrompt, buildPelagoRetryNote } from './pelago-delegation-prompts'
+import {
+  type BatchIncompleteReminders,
+  sweepAbandonedIncompleteBatches
+} from './pelago-delegation-batch-incomplete'
 import { flushPendingBatchInterimReviews } from './pelago-delegation-batch-interim'
 import { sweepExpiredDelegationSharedFiles } from './pelago-delegation-shared-files-cleanup'
 import type { PelagoSupervisorDeps } from './pelago-delegation-supervisor'
@@ -25,7 +29,8 @@ import {
 export async function sweepStalledPelagoDelegations(
   deps: PelagoSupervisorDeps,
   now: number,
-  withDelegationLock?: <T>(delegationId: string, fn: () => Promise<T>) => Promise<T>
+  withDelegationLock?: <T>(delegationId: string, fn: () => Promise<T>) => Promise<T>,
+  reminders: BatchIncompleteReminders = new Map()
 ): Promise<PelagoDelegationRecord[]> {
   const store = deps.store()
   const candidates = await store.listStallCandidates(now)
@@ -163,6 +168,7 @@ export async function sweepStalledPelagoDelegations(
       const barrierStatus = await notifyBatchBarrierIfComplete(deps, stalled, now)
       if (
         barrierStatus !== 'fired' &&
+        barrierStatus !== 'deferred' &&
         !(barrierStatus === 'already_notified' && stalled.revisionCount === 0)
       ) {
         await wakeDelegationSuperior(deps, stalled, 'stalled', stallReason)
@@ -173,6 +179,9 @@ export async function sweepStalledPelagoDelegations(
     deps.notifyChanged()
   }
   await flushPendingBatchInterimReviews(deps, now)
+  await sweepAbandonedIncompleteBatches(deps, now, reminders, (d, del, ts) =>
+    notifyBatchBarrierIfComplete(d, del, ts, { allowIncompleteTimeout: true })
+  )
   await sweepSubmittedPelagoDelegations(deps, now, withDelegationLock)
   await sweepExpiredDelegationSharedFiles(deps, now)
   return updated
@@ -204,6 +213,11 @@ export async function handleUnavailableSubordinate(
       continue
     }
     changed += 1
+    if (escalated.assigneeSessionId && deps.cancelSessionTurn) {
+      await deps
+        .cancelSessionTurn(escalated.assigneeSessionId, escalated.delegationId)
+        .catch(() => undefined)
+    }
     if (escalated.parentDelegationId) {
       await store.touchDelegationActivity(escalated.parentDelegationId, now)
     }
@@ -220,6 +234,7 @@ export async function handleUnavailableSubordinate(
     const barrierStatus = await notifyBatchBarrierIfComplete(deps, escalated, now)
     if (
       barrierStatus !== 'fired' &&
+      barrierStatus !== 'deferred' &&
       !(barrierStatus === 'already_notified' && escalated.revisionCount === 0)
     ) {
       await wakeDelegationSuperior(deps, escalated, 'escalated', safeReason)
@@ -228,5 +243,6 @@ export async function handleUnavailableSubordinate(
   if (changed > 0) {
     deps.notifyChanged()
   }
+  await flushPendingBatchInterimReviews(deps, now)
   await sweepSubmittedPelagoDelegations(deps, now, undefined, { onlyTargetBotId: botId })
 }

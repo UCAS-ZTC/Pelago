@@ -127,9 +127,11 @@ export function buildPelagoBatchInterimReviewPrompt(args: {
   expectedCount?: number | null
   botsById: ReadonlyMap<string, string>
   useNativeCollabTools?: boolean
+  hasSuperior?: boolean
+  correctedIds?: ReadonlySet<string>
   liveHashesByDelegationId?: ReadonlyMap<string, ReadonlyMap<string, CurrentFileHashResult>>
 }): string {
-  const { batchId, pendingItems, allSiblings, botsById, useNativeCollabTools } = args
+  const { batchId, pendingItems, allSiblings, botsById, useNativeCollabTools, hasSuperior } = args
   const totalCount = Math.max(allSiblings.length, args.expectedCount ?? 0)
   const activeSiblings = allSiblings.filter((item) => ACTIVE_DELEGATION_STATUS_SET.has(item.status))
   const undispatchedCount = Math.max(0, totalCount - allSiblings.length)
@@ -162,9 +164,13 @@ export function buildPelagoBatchInterimReviewPrompt(args: {
       ? `${rawBody.slice(0, DELEGATION_BATCH_INLINE_SUMMARY_CHARS)}\u2026${deliverables.fullReportPath ? `\n(truncated — full report saved at ${deliverables.fullReportPath})` : '\n(truncated)'}`
       : rawBody
     const refLines = formatItemDeliverableLines(item.resultJson)
+    const correctedLine = args.correctedIds?.has(item.delegationId)
+      ? ['  Note: Formal report replacing the earlier auto-captured summary.']
+      : []
     return [
       `- **${item.delegationId}** (${who} \u00b7 ${tag}): ${inlineUntrusted(item.title)}`,
       fenceQuotedText(bodyText),
+      ...correctedLine,
       ...refLines,
       ...formatDeliverableChecksPromptLines({
         delegation: item,
@@ -175,19 +181,25 @@ export function buildPelagoBatchInterimReviewPrompt(args: {
   })
   const settleAction = useNativeCollabTools
     ? pendingItems.length === 1
-      ? `call native tool \`delegation_action\` with \`delegation_id: "${pendingItems[0]!.delegationId}"\` and \`action: "accept" | "reject"\` (include \`feedback\` when rejecting)`
-      : 'settle each item above via native tool `delegation_action` (`delegation_id`, `action: "accept" | "reject"`, include `feedback` when rejecting)'
+      ? `call native tool \`delegation_action\` with \`delegation_id: "${pendingItems[0]!.delegationId}"\` and \`action: "accept" | "reject"\` (optional \`note\` when accepting; \`feedback\` when rejecting)`
+      : 'settle each item above via native tool `delegation_action` (`delegation_id`, `action: "accept" | "reject"`, optional `note` when accepting; `feedback` when rejecting)'
     : pendingItems.length === 1
-      ? `run \`${BOT_ORCA_CLI} bot delegation accept --id ${pendingItems[0]!.delegationId}\` or \`${BOT_ORCA_CLI} bot delegation reject --id ${pendingItems[0]!.delegationId} --feedback "..."\``
-      : `settle each item above via \`${BOT_ORCA_CLI} bot delegation accept --id <D-xxx>\` or \`${BOT_ORCA_CLI} bot delegation reject --id <D-xxx> --feedback "..."\``
+      ? `run \`${BOT_ORCA_CLI} bot delegation accept --id ${pendingItems[0]!.delegationId} [--note "<what you checked>"]\` or \`${BOT_ORCA_CLI} bot delegation reject --id ${pendingItems[0]!.delegationId} --feedback "..."\``
+      : `settle each item above via \`${BOT_ORCA_CLI} bot delegation accept --id <D-xxx> [--note "<what you checked>"]\` or \`${BOT_ORCA_CLI} bot delegation reject --id <D-xxx> --feedback "..."\``
+  const holdRule = hasSuperior
+    ? 'The batch is NOT complete yet — do NOT report the parent task upward yet; wait for Batch Complete.'
+    : 'The batch is NOT complete yet — do NOT deliver a final answer to the owner yet; wait for Batch Complete.'
+  const quietTail = hasSuperior
+    ? `after settling, end your turn with only \`${BOT_QUIET_MARKER}\`.`
+    : `after settling, end your turn with only \`${BOT_QUIET_MARKER}\` unless you need input from the owner.`
   return [
     `[Pelago Batch Interim Review \u00b7 Batch ${inlineUntrusted(batchId)} \u00b7 ${settledCount}/${totalCount} \u00b7 ${idList} \u00b7 ${whoList}]`,
     `Progress: ${settledCount} of ${totalCount} tasks in batch "${inlineUntrusted(batchId)}" have arrived${progressSuffix}. Still in progress: ${stillWorking}.`,
-    `Review ${pendingItems.length === 1 ? 'this deliverable' : 'these deliverables'} now (accept or reject for rework). The batch is NOT complete yet — do NOT deliver a final answer to the owner yet; wait for the Batch Complete notice.`,
+    `Review ${pendingItems.length === 1 ? 'this deliverable' : 'these deliverables'} now (accept or reject for rework). ${holdRule}`,
     '',
     ...rows,
     '',
-    `Next actions: ${settleAction}. Do not deliver to the owner yet; after settling, end your turn with only \`${BOT_QUIET_MARKER}\` unless you need input from the owner.`
+    `Next actions: ${settleAction}; ${quietTail}`
   ].join('\n')
 }
 

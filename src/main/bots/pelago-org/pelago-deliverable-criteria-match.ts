@@ -90,9 +90,10 @@ function formatByteSize(bytes: number): string {
 
 export function formatDeliverableFileFactLine(
   fact: PelagoDeliverableFileFact,
-  vaultSecrets?: readonly string[]
+  vaultSecrets?: readonly string[],
+  displayName?: string
 ): string {
-  const name = scrubPromptLine(fact.name, vaultSecrets)
+  const name = scrubPromptLine(displayName ?? fact.name, vaultSecrets)
   if (!fact.readable) {
     return `- File ${name}: could not read file (${scrubPromptLine(fact.readError ?? 'unreadable', vaultSecrets)})`
   }
@@ -229,8 +230,15 @@ export function evaluateDeliverableFileDrift(
     const liveReadError = live && !live.ok ? live.error : undefined
     const latestAcceptance = ledger.acceptances.findLast((acc) => Object.hasOwn(acc.fileHashes, key))
     const acceptedHash = latestAcceptance?.fileHashes[key]
-    const latestCheckHash = ledger.reportChecks.findLast((chk) => Boolean(chk.fileHashes[key]))
-      ?.fileHashes[key]
+    const latestCheck = ledger.reportChecks.findLast((chk) => Boolean(chk.fileHashes[key]))
+    const latestCheckHash = latestCheck?.fileHashes[key]
+    const acceptedCurrentAfterCheck = Boolean(
+      latestAcceptance &&
+        acceptedHash &&
+        currentSha256 &&
+        acceptedHash === currentSha256 &&
+        (!latestCheck || latestAcceptance.acceptedAt >= latestCheck.recordedAt)
+    )
 
     let changedAfterCheckOrAccept = false
     let oldHashForWarning: string | undefined
@@ -240,7 +248,12 @@ export function evaluateDeliverableFileDrift(
     } else if (fact.sha256 && currentSha256 && fact.sha256 !== currentSha256) {
       changedAfterCheckOrAccept = true
       oldHashForWarning = fact.sha256
-    } else if (latestCheckHash && currentSha256 && latestCheckHash !== currentSha256) {
+    } else if (
+      latestCheckHash &&
+      currentSha256 &&
+      latestCheckHash !== currentSha256 &&
+      !acceptedCurrentAfterCheck
+    ) {
       changedAfterCheckOrAccept = true
       oldHashForWarning = latestCheckHash
     }

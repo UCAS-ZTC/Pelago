@@ -15,6 +15,7 @@ import { buildPelagoSuperiorWakePrompt } from './pelago-delegation-prompts'
 import { targetReportsToSuperiorBot } from './pelago-delegation-batch-interim-prompt'
 import type { PelagoSupervisorDeps } from './pelago-delegation-supervisor-types'
 import { buildDelegationWakeMessageId } from './pelago-delegation-wake-guard'
+import { resolveLiveHashesForDelegationWake } from './pelago-deliverable-checks-flow'
 import type { PelagoOrgRemote } from './pelago-org-ops'
 
 const OWNER_NOTE_KEY = 'ztc.org.reviewOverdueOwnerNote'
@@ -189,9 +190,11 @@ export async function escalateReviewToSuperiorOrOwner(args: {
     const parentDel = claimed.parentDelegationId
       ? await store.getDelegation(claimed.parentDelegationId).catch(() => null)
       : null
+    const liveHashes = await resolveLiveHashesForDelegationWake(claimed)
     const prompt = buildPelagoSuperiorWakePrompt(claimed, assigneeName, 'review_escalated', detail, {
       useNativeCollabTools: nextSuperior.agent === 'pelago-direct',
-      hasSuperior: targetReportsToSuperiorBot(bots, nextSuperior, departments, parentDel)
+      hasSuperior: targetReportsToSuperiorBot(bots, nextSuperior, departments, parentDel),
+      liveHashes
     })
     await deps.sendToBotSession(nextSuperior, null, prompt, { messageId })
     await deps.emitEvent({

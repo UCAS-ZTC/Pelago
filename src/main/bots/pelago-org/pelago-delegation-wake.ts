@@ -1,4 +1,4 @@
-// Superior wake routing and Fan-Out / Fan-In batch barrier notifications for Pelago delegations.
+// Superior wake routing and delegation settlement notifications (re-exporting batch barrier helpers).
 import type { Bot } from '../../../shared/bot-types'
 import {
   PELAGO_TERMINAL_DELEGATION_STATUSES,
@@ -8,22 +8,30 @@ import {
 import type { PelagoDepartmentRecord } from '../../../shared/ztc-bots/pelago-department-schema'
 import { resolveEscalationTargetBot } from '../../../shared/ztc-bots/pelago-org-tree'
 import {
-  buildPelagoBatchCompletePrompt,
   buildPelagoSuperiorWakePrompt,
   type PelagoSuperiorWakeKind
 } from './pelago-delegation-prompts'
 import type { PelagoSupervisorDeps } from './pelago-delegation-supervisor'
 import { recordInitialFallbackReviewWatch } from './pelago-delegation-review-watchdog'
 import { buildDelegationWakeMessageId } from './pelago-delegation-wake-guard'
-import {
-  resolveLiveHashesForBatchWake,
-  resolveLiveHashesForDelegationWake
-} from './pelago-deliverable-checks-flow'
+import { resolveLiveHashesForDelegationWake } from './pelago-deliverable-checks-flow'
 import {
   notifyOrQueueBatchInterimReview,
-  persistOverflowSummaries,
   resolveHasSuperiorForDelegation
 } from './pelago-delegation-batch-interim'
+import {
+  abortBatchSiblingsOnFailFast,
+  notifyBatchBarrierIfComplete,
+  notifyBatchBarrierIfCompleteUnlocked,
+  type PelagoBatchBarrierStatus
+} from './pelago-delegation-batch-barrier'
+
+export {
+  abortBatchSiblingsOnFailFast,
+  notifyBatchBarrierIfComplete,
+  notifyBatchBarrierIfCompleteUnlocked,
+  type PelagoBatchBarrierStatus
+}
 
 export const ACTIVE_DELEGATION_STATUS_SET = new Set<PelagoDelegationStatus>([
   'assigned',
@@ -43,6 +51,10 @@ export const REPORTABLE_DELEGATION_STATUSES: readonly PelagoDelegationStatus[] =
   ...RECOVERABLE_DELEGATION_STATUSES,
   'failed'
 ]
+
+export function isBatchDelegationPolicy(policy: PelagoDelegationRecord['notifyPolicy']): boolean {
+  return policy === 'batch_all' || policy === 'fail_fast_cancel'
+}
 
 /** Resolves the live superior bot AND safe target sessionId (never forwards a deleted/paused issuer's sessionId). */
 export function resolveSuperiorTargetForDelegation(
@@ -108,7 +120,13 @@ export async function wakeDelegationSuperior(
     .catch(() => undefined)
   const assignee = bots.find((entry) => entry.id === effectiveDelegation.assigneeBotId)
   const liveHashes = await resolveLiveHashesForDelegationWake(effectiveDelegation)
-  const hasSuperior = await resolveHasSuperiorForDelegation(deps, bots, target.bot, departments, effectiveDelegation.parentDelegationId)
+  const hasSuperior = await resolveHasSuperiorForDelegation(
+    deps,
+    bots,
+    target.bot,
+    departments,
+    effectiveDelegation.parentDelegationId
+  )
   const prompt = buildPelagoSuperiorWakePrompt(
     effectiveDelegation,
     assignee?.name ?? effectiveDelegation.assigneeBotId,
@@ -122,171 +140,49 @@ export async function wakeDelegationSuperior(
   }
 }
 
-export function isBatchDelegationPolicy(policy: PelagoDelegationRecord['notifyPolicy']): boolean {
-  return policy === 'batch_all' || policy === 'fail_fast_cancel'
-}
-
-/**
- * True zero-token batch circuit-breaker: when a `fail_fast_cancel` delegation fails or escalates,
- * cancels all still-active siblings in the same issuer/parent batch scope and interrupts their live turns.
- */
-export async function abortBatchSiblingsOnFailFast(
-  deps: PelagoSupervisorDeps,
-  trigger: PelagoDelegationRecord,
-  reason: string,
-  now = Date.now()
-): Promise<number> {
-  if (trigger.notifyPolicy !== 'fail_fast_cancel' || !trigger.batchId) {
-    return 0
-  }
-  const store = deps.store()
-  const siblings = await store.listBatchDelegations({
-    batchId: trigger.batchId,
-    issuerBotId: trigger.issuerBotId,
-    parentDelegationId: trigger.parentDelegationId
-  })
-  const cancelNote = `Batch fail-fast circuit-breaker triggered by ${trigger.delegationId}: ${reason.slice(0, 200)}`
-  let canceledCount = 0
-  for (const sib of siblings) {
-    if (
-      sib.delegationId === trigger.delegationId ||
-      !RECOVERABLE_DELEGATION_STATUSES.includes(sib.status)
-    ) {
-      continue
-    }
-    const canceled = await store.updateDelegation(
-      sib.delegationId,
-      { status: 'canceled', feedback: cancelNote, settledAt: now, lastActivityAt: now },
-      now,
-      RECOVERABLE_DELEGATION_STATUSES
-    )
-    if (!canceled) {
-      continue
-    }
-    canceledCount += 1
-    if (canceled.assigneeSessionId && deps.cancelSessionTurn) {
-      await deps
-        .cancelSessionTurn(canceled.assigneeSessionId, canceled.delegationId)
-        .catch(() => undefined)
-    }
-    await deps.syncDelegationBriefingCard?.(canceled).catch(() => undefined)
-    await deps.emitEvent({
-      type: 'delegation.canceled',
-      source: `batch:${trigger.batchId}`,
-      subject: canceled.delegationId,
-      actorBotId: trigger.assigneeBotId,
-      payload: {
-        delegationId: canceled.delegationId,
-        batchId: trigger.batchId,
-        assigneeBotId: canceled.assigneeBotId,
-        failFastBy: trigger.delegationId
-      },
-      result: { ok: false, status: 'canceled', reason: cancelNote }
-    })
-  }
-  if (canceledCount > 0) {
-    deps.notifyChanged()
-  }
-  return canceledCount
-}
-
-export type PelagoBatchBarrierStatus = 'fired' | 'already_notified' | 'pending' | 'not_batch'
-
-/** Atomically checks & fires the batch barrier once all scoped siblings have settled. */
-export async function notifyBatchBarrierIfComplete(
-  deps: PelagoSupervisorDeps,
-  delegation: PelagoDelegationRecord,
-  now = Date.now()
-): Promise<PelagoBatchBarrierStatus> {
-  if (!isBatchDelegationPolicy(delegation.notifyPolicy) || !delegation.batchId) {
-    return 'not_batch'
-  }
-  const scope = {
-    batchId: delegation.batchId,
-    issuerBotId: delegation.issuerBotId,
-    parentDelegationId: delegation.parentDelegationId
-  }
-  const store = deps.store()
-  const siblings = await store.listBatchDelegations(scope)
-  const expectedCount = siblings.reduce(
-    (max, item) =>
-      typeof item.expectedCount === 'number' && item.expectedCount > max ? item.expectedCount : max,
-    0
-  )
-  const failFastTriggered =
-    siblings.some((item) => item.notifyPolicy === 'fail_fast_cancel') &&
-    siblings.some((item) => item.status === 'failed' || item.status === 'escalated')
-  if (
-    siblings.length === 0 ||
-    (expectedCount > 0 && siblings.length < expectedCount && !failFastTriggered) ||
-    siblings.some((item) => ACTIVE_DELEGATION_STATUS_SET.has(item.status))
-  ) {
-    return 'pending'
-  }
-  const claimed = await store.claimBatchNotification({ ...scope, now })
-  if (!claimed) {
-    return 'already_notified'
-  }
-  await deps.emitEvent({
-    type: 'delegation.batch.completed',
-    source: `batch:${delegation.batchId}`,
-    subject: delegation.batchId,
-    actorBotId: delegation.assigneeBotId,
-    payload: {
-      batchId: delegation.batchId,
-      total: siblings.length,
-      delegationIds: siblings.map((item) => item.delegationId)
-    },
-    result: {
-      ok: siblings.every((item) => item.status === 'submitted' || item.status === 'accepted'),
-      total: siblings.length
-    }
-  })
-  const bots = deps.listBots()
-  const departments = deps.listDepartments ? await deps.listDepartments() : undefined
-  const target = resolveSuperiorTargetForDelegation(bots, delegation, departments)
-  if (!target.bot) {
-    return 'fired'
-  }
-  const botsById = new Map(bots.map((bot) => [bot.id, bot.name]))
-  const enrichedSiblings = await persistOverflowSummaries(deps, siblings, bots, departments, now)
-  await deps.withdrawQueuedBatchInterimWakes?.(target.bot, target.sessionId, delegation.batchId).catch(() => undefined)
-  const hasSuperior = await resolveHasSuperiorForDelegation(deps, bots, target.bot, departments, delegation.parentDelegationId)
-  const liveHashesByDelegationId = await resolveLiveHashesForBatchWake(enrichedSiblings)
-  await deps.sendToBotSession(
-    target.bot,
-    target.sessionId,
-    buildPelagoBatchCompletePrompt(delegation.batchId, enrichedSiblings, botsById, {
-      useNativeCollabTools: target.bot.agent === 'pelago-direct',
-      liveHashesByDelegationId,
-      hasSuperior
-    })
-  )
-  return 'fired'
-}
-
 export async function notifySuperiorOnDelegationSettlement(
   deps: PelagoSupervisorDeps,
   delegation: PelagoDelegationRecord,
   now = Date.now(),
-  options?: { previousStatus?: PelagoDelegationStatus; replacedAutoCaptured?: boolean }
+  options?: {
+    previousStatus?: PelagoDelegationStatus
+    replacedAutoCaptured?: boolean
+    wasBatchNotifiedBefore?: boolean
+  }
 ): Promise<void> {
   if (delegation.status === 'submitted' && delegation.issuerBotId !== null) {
     deps.armWatchdog?.()
   }
   if (isBatchDelegationPolicy(delegation.notifyPolicy) && delegation.batchId) {
     const barrierStatus = await notifyBatchBarrierIfComplete(deps, delegation, now)
+    if (barrierStatus === 'deferred') {
+      return
+    }
     if (
       barrierStatus === 'pending' &&
       delegation.notifyPolicy === 'batch_all' &&
       delegation.status === 'submitted'
     ) {
-      // The superior may be looking at the summary Pelago took by itself; the employee's own report replaces it.
-      await (options?.replacedAutoCaptured && delegation.interimNotifiedRevision === delegation.revisionCount
-        ? wakeDelegationSuperior(deps, delegation, 'corrected_report', delegation.summary ?? '(no summary)')
-        : notifyOrQueueBatchInterimReview(deps, delegation, now))
+      await notifyOrQueueBatchInterimReview(
+        deps,
+        delegation,
+        now,
+        options?.replacedAutoCaptured
+          ? { correctedIds: new Set([delegation.delegationId]) }
+          : undefined
+      )
     } else if (barrierStatus === 'already_notified' && delegation.status === 'submitted') {
-      // A formal report that comes after the batch was closed is told as an addition, not swallowed.
+      const fresh = await Promise.resolve(deps.store().getDelegation(delegation.delegationId)).catch(
+        () => null
+      )
+      // Skip spurious late_recovery when a concurrent same-ms sibling already included this row in Batch Complete.
+      const includedInConcurrentBatch =
+        !options?.replacedAutoCaptured &&
+        options?.wasBatchNotifiedBefore === false &&
+        fresh?.batchNotifiedAt !== null
+      if (includedInConcurrentBatch) {
+        return
+      }
       await wakeDelegationSuperior(
         deps,
         delegation,

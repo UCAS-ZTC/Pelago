@@ -195,7 +195,11 @@ export function rollupDeliverableChecksLedger(args: {
   const seenDelegations = new Set<string>(positiveDescendants.map((d) => d.delegationId))
   const extraMatches: PelagoDelegationRecord[] = []
   for (const candidate of args.sameIssuerAccepted ?? []) {
-    if (candidate.status !== 'accepted' || seenDelegations.has(candidate.delegationId)) {
+    if (
+      candidate.status !== 'accepted' ||
+      seenDelegations.has(candidate.delegationId) ||
+      (minEpoch !== null && (candidate.settledAt ?? candidate.updatedAt) < minEpoch)
+    ) {
       continue
     }
     const candLedger = parseDeliverableChecksLedger(candidate.resultJson)

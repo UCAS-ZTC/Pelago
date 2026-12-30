@@ -163,7 +163,7 @@ export function formatSharedReferenceFilesPromptLines(
     .map((f) => `- ${inlineUntrusted(f.path, 512).replaceAll('`', "'")} (${formatByteSize(f.sizeBytes)})`)
     .join('\n')
   return [
-    `Shared Reference Files (already gathered by ${who} and copied into your workspace — use directly, do not re-query the same data; if anything looks wrong or incomplete, mention it in your report; you may pass these files on when dispatching subtasks):`,
+    `Shared Reference Files (already gathered by ${who}; fixed snapshot at dispatch time — later edits to the originals will not appear here; do not re-query the same data; if anything looks wrong or stale, mention it in your report; pass these files on when dispatching subtasks):`,
     fenceQuotedText(list)
   ]
 }

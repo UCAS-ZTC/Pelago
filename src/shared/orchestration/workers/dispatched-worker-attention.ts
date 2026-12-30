@@ -30,11 +30,11 @@ export function isCoordinatorOnlyNews(
 const DELEGATION_HEADER_RE =
   /^\[Pelago (?:Directive|Rework Request|auto-escalation|Approval Request)\b([^\]]*)/i
 const DELEGATION_ORIGIN_RE = /\bFrom:\s*(\S[^\]]*)$/i
-/** Interim batch reviews are never a final owner delivery, even for a top-level manager. */
-const BATCH_INTERIM_REVIEW_HEADER_RE = /^\[Pelago Batch Interim Review\b/i
+/** Interim batch reviews and incomplete-batch reminders are never a final owner delivery, even for a top-level manager. */
+const BATCH_INTERIM_REVIEW_HEADER_RE = /^\[Pelago Batch (?:Interim Review|Incomplete)\b/i
 /** Superior wakes tagged `Internal` belong to a manager who itself reports to another bot. */
 const INTERNAL_SUPERIOR_WAKE_HEADER_RE =
-  /^\[Pelago (?:Delegation (?:REPORTED|AUTO_CAPTURED|FAILED|STALLED|ESCALATED)|Auto-Captured Report|Corrected Report|Late Batch Recovery|Review Reminder|Review Escalation|Batch Complete|Batch Fail-Fast Aborted|Escalation)\b[^\]\r\n]*\u00b7\s*Internal\b/i
+  /^\[Pelago (?:Delegation (?:REPORTED|AUTO_CAPTURED|FAILED|STALLED|ESCALATED)|Auto-Captured Report|Corrected Report|Late Batch Recovery|Review Reminder|Review Escalation|Batch Complete|Batch Fail-Fast Aborted|Batch Incomplete|Escalation)\b[^\]\r\n]*\u00b7\s*Internal\b/i
 
 /**
  * True when a chat prompt is a delegation turn a superior bot sent, an employee's request to its manager,

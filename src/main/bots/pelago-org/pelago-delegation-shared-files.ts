@@ -4,6 +4,7 @@ import { constants as fsConstants } from 'node:fs'
 import { lstat, mkdir, open, rename, unlink } from 'node:fs/promises'
 import { basename, extname, isAbsolute, join, resolve } from 'node:path'
 import type { Bot } from '../../../shared/bot-types'
+import { clampUtf8TextPrefix } from '../../../shared/text/utf8-byte-limits'
 import {
   PELAGO_DELEGATION_MAX_SHARED_FILES,
   PELAGO_DELEGATION_MAX_SHARED_FILE_BYTES,
@@ -76,9 +77,12 @@ async function allocateUniqueFilename(
   usedLower: Set<string>
 ): Promise<string> {
   const ext = extname(preferred)
-  const stem = ext && preferred.length > ext.length ? preferred.slice(0, -ext.length) : preferred
+  const rawStem = ext && preferred.length > ext.length ? preferred.slice(0, -ext.length) : preferred
+  // Reserve headroom for `-999` collision suffixes so UTF-8 component length stays <= 248 bytes on Linux/macOS/Windows.
+  const maxStemBytes = Math.max(16, 240 - Buffer.byteLength(ext, 'utf8'))
+  const stem = clampUtf8TextPrefix(rawStem, maxStemBytes).trim() || 'file'
   for (let suffix = 1; suffix <= 999; suffix += 1) {
-    const candidate = suffix === 1 ? preferred : `${stem}-${suffix}${ext}`
+    const candidate = suffix === 1 ? `${stem}${ext}` : `${stem}-${suffix}${ext}`
     const lower = candidate.toLowerCase()
     if (usedLower.has(lower)) {
       continue

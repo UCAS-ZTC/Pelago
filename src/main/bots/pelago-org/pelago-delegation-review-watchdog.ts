@@ -9,6 +9,7 @@ import { targetReportsToSuperiorBot } from './pelago-delegation-batch-interim-pr
 import { escalateReviewToSuperiorOrOwner } from './pelago-delegation-review-escalation'
 import type { PelagoSupervisorDeps } from './pelago-delegation-supervisor-types'
 import { buildDelegationWakeMessageId } from './pelago-delegation-wake-guard'
+import { resolveLiveHashesForDelegationWake } from './pelago-deliverable-checks-flow'
 
 /** Wait before reminding an idle superior who has not accepted or rejected a submitted delegation. */
 export const SUBMITTED_REVIEW_REMIND_MS = 10 * 60_000
@@ -87,7 +88,11 @@ export async function sweepSubmittedPelagoDelegations(
       ) {
         return
       }
-      if (fresh.notifyPolicy !== 'each' && !fresh.batchNotifiedAt) {
+      if (
+        fresh.notifyPolicy !== 'each' &&
+        !fresh.batchNotifiedAt &&
+        fresh.interimNotifiedRevision === null
+      ) {
         return
       }
       const watch = fresh.reviewWatch ?? null
@@ -156,6 +161,7 @@ export async function sweepSubmittedPelagoDelegations(
         const parentDel = claimed.parentDelegationId
           ? await store.getDelegation(claimed.parentDelegationId).catch(() => null)
           : null
+        const liveHashes = await resolveLiveHashesForDelegationWake(claimed)
         const prompt = buildPelagoSuperiorWakePrompt(
           claimed,
           assigneeName,
@@ -163,7 +169,8 @@ export async function sweepSubmittedPelagoDelegations(
           detail,
           {
             useNativeCollabTools: currentBot.agent === 'pelago-direct',
-            hasSuperior: targetReportsToSuperiorBot(bots, currentBot, departments, parentDel)
+            hasSuperior: targetReportsToSuperiorBot(bots, currentBot, departments, parentDel),
+            liveHashes
           }
         )
         await deps.sendToBotSession(currentBot, targetSessionId, prompt, { messageId })

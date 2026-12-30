@@ -8,6 +8,7 @@ import type {
   PelagoDelegationStatus
 } from '../../../shared/ztc-bots/pelago-delegation-contract'
 import { effectiveBotAuthority } from '../../../shared/ztc-bots/pelago-org-authority'
+import { isOrgAncestor } from '../../../shared/ztc-bots/pelago-org-tree'
 import { actOnPelagoDelegation } from './pelago-delegation-actions'
 import type { PelagoSupervisorDeps } from './pelago-delegation-supervisor-types'
 
@@ -49,6 +50,9 @@ export async function acceptPelagoDelegationBatch(
     throw new Error('Missing batchId.')
   }
   if (input.callerBot) {
+    if (input.callerBot.paused) {
+      throw new Error(`Paused bot "${input.callerBot.name}" cannot accept batch ${batchId}.`)
+    }
     const { policy } = await deps.readPolicy()
     if (!effectiveBotAuthority(input.callerBot, policy).manageSubordinates) {
       throw new Error(
@@ -56,6 +60,8 @@ export async function acceptPelagoDelegationBatch(
       )
     }
   }
+  const bots = deps.listBots()
+  const departments = deps.listDepartments ? await deps.listDepartments() : undefined
   const rows = (await deps.store().listDelegations({ batchId, limit: 200 })).toSorted(
     (a, b) => a.createdAt - b.createdAt
   )
@@ -67,15 +73,22 @@ export async function acceptPelagoDelegationBatch(
   const skipped: PelagoDelegationBatchSkippedItem[] = []
 
   for (const row of rows) {
-    // Only accept delegations issued by this caller (bots cannot batch-accept another issuer's tasks).
+    // Accept delegations issued by this caller, or issued by a paused/deleted subordinate when caller is an org ancestor.
     if (input.callerBot && row.issuerBotId !== input.callerBot.id) {
-      skipped.push({
-        delegationId: row.delegationId,
-        status: row.status,
-        reasonCode: 'not_issued_by_caller',
-        reason: 'not issued by you'
-      })
-      continue
+      const issuer = row.issuerBotId ? bots.find((b) => b.id === row.issuerBotId) : null
+      const fallbackAuthorized =
+        row.issuerBotId !== null &&
+        (!issuer || issuer.paused) &&
+        isOrgAncestor(bots, input.callerBot.id, row.assigneeBotId, departments)
+      if (!fallbackAuthorized) {
+        skipped.push({
+          delegationId: row.delegationId,
+          status: row.status,
+          reasonCode: 'not_issued_by_caller',
+          reason: 'not issued by you'
+        })
+        continue
+      }
     }
     if (row.status !== 'submitted') {
       const { reasonCode, reason } = skipReasonForStatus(row.status)

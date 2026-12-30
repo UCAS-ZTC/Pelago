@@ -137,6 +137,7 @@ export class PelagoOrgHost {
       console.warn('[pelago-org] subordinate turn supervision failed', error)
     })
     if (input.outcome !== 'superseded') {
+      await this.supervisor.onIssuerTurnFinished(input).catch(() => 0)
       await this.supervisor.flushPendingBatchInterimReviews({ botId: input.botId }).catch(() => 0)
     }
   }
@@ -262,7 +263,7 @@ export class PelagoOrgHost {
   upsertDepartment = (input: PelagoDepartmentUpsertRowInput) => this.mutateDepartments((store) => store.upsertDepartment(input))
   deleteDepartment = (deptId: string) => this.mutateDepartments((store) => store.deleteDepartment(deptId))
   onBotDeleted = async (botId: string, botName?: string) => {
-    if (botName) { await this.onBotUnavailable(botId, `${botName} was deleted.`).catch(() => {}) }
+    await this.onBotUnavailable(botId, botName ? `${botName} was deleted.` : 'Employee was deleted.').catch(() => {})
     if (await this.hasActiveStore()) {
       await this.mutateDepartments((store) => store.clearDepartmentHeadBot(botId))
       await this.standing.removeForBot(botId).catch(() => 0)
