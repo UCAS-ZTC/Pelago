@@ -431,11 +431,13 @@ describe('Item 3: self-owned resource removal & undo with host authority checks'
     const defs: PelagoPipelineDefinition[] = [
       makeDef('pipe-own-unused', 'bot-a', 'bot-a'),
       makeDef('pipe-own-used', 'bot-a', 'bot-a'),
+      makeDef('pipe-own-waiting', 'bot-a', 'bot-a'),
       makeDef('pipe-bob', 'bot-b', 'bot-b')
     ]
     const runsByPipeline: Record<string, { status: string; initiatedByBotId: string | null }[]> = {
       'pipe-own-unused': [],
       'pipe-own-used': [{ status: 'completed', initiatedByBotId: 'bot-b' }],
+      'pipe-own-waiting': [{ status: 'input-required', initiatedByBotId: 'bot-a' }],
       'pipe-bob': []
     }
     const deletedIds: string[] = []
@@ -483,6 +485,13 @@ describe('Item 3: self-owned resource removal & undo with host authority checks'
     expect(resUsed.removed).toBe(false)
     expect(resUsed.proposed).toBe(true)
     expect(resUsed.proposal?.action).toBe('pipeline.delete')
+
+    // A run of it waits for an answer right now -> asks as well
+    const resWaiting = (await deleteMethod.handler(
+      { pipelineId: 'pipe-own-waiting' } as never,
+      ctxA
+    )) as { removed: boolean; proposed: boolean }
+    expect(resWaiting).toMatchObject({ removed: false, proposed: true })
 
     // 3. Another bot's workflow -> refused
     await expect(

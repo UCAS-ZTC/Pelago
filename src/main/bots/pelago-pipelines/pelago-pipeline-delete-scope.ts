@@ -2,6 +2,7 @@
 // (referenced as a subpipeline, referenced by any event rule, exposed via A2A, scheduled,
 // targeting other employees, or having active / other-initiated runs). Fails closed on lookup error.
 import type { PelagoPipelineDefinition } from '../../../shared/ztc-bots/pelago-pipeline-contract'
+import type { PelagoTaskState } from '../../../shared/ztc-bots/pelago-verified-artifact-contract'
 import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
 import {
   analyzePipelineSecurityScope,
@@ -32,7 +33,8 @@ export async function inspectPipelineMutationScope(
   return { scope, exposedByA2a, eventRules, hasSchedule }
 }
 
-const ACTIVE_RUN_STATUSES = new Set(['submitted', 'working', 'input_required', 'paused'])
+/** `input-required` also covers a run that is paused or waits for an approval. */
+const ACTIVE_RUN_STATUSES: ReadonlySet<PelagoTaskState> = new Set(['submitted', 'working', 'input-required'])
 
 export async function isPipelineUsedByOthers(args: {
   runtime: Pick<OrcaRuntimeService, 'bots' | 'pelagoPipelines'>
