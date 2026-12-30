@@ -85,6 +85,7 @@ export type DirectToolDispatchContext = DirectReadSandboxOptions &
     allowedTiers?: readonly PelagoRoutableTier[]
     activeSelection?: ModelFabricSelectionRef
     supportsVision?: boolean
+    imageOutputMode?: 'inline' | 'text-only-cli'
     overflowBaseDir?: string
     webAccessPolicy?: PelagoWebAccessPolicy
     getWebAccessPolicy?: () => Promise<PelagoWebAccessPolicy>

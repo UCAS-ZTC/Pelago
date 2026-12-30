@@ -15,9 +15,9 @@ import {
 } from './workspace-bridge/direct-workspace-bridge'
 import {
   formatDirectReadLine,
-  MAX_DIRECT_READ_FILE_BYTES,
-  readDirectRegularTextFile
+  MAX_DIRECT_READ_FILE_BYTES
 } from './pelago-direct-file-io'
+import { readDirectPlainOrImageFile } from './pelago-direct-read-image'
 import { DIRECT_LLM_RESULT_BYTES } from './pelago-direct-output-sanitizer'
 import { resolveSessionOverflowReadPath } from './pelago-direct-overflow-store'
 import { resolveSandboxedReadPath } from './pelago-direct-path-sandbox'
@@ -226,31 +226,24 @@ export async function execDirectReadFile(
       }
     }
   } else {
-    if (isRemoteBridge && bridge) {
-      try {
-        const res = await bridge.readTextFile(rawPath, {
-          maxBytes: MAX_DIRECT_READ_FILE_BYTES,
-          signal: ctx.signal
-        })
-        content = res.text
-        displayPath = res.displayPath
-      } catch (err) {
-        if (ctx.readonlyAllowedDirs?.length || ctx.readonlyAllowedFiles?.length) {
-          const allowed = await resolveSandboxedReadPath(ctx.launchDirectory, rawPath, {
-            readonlyAllowedDirs: ctx.readonlyAllowedDirs,
-            readonlyAllowedFiles: ctx.readonlyAllowedFiles,
-            actsForOwner: ctx.actsForOwner
-          })
-          displayPath = allowed.displayPath
-          isExternalReadonly = true
-          content = await readDirectRegularTextFile(allowed.targetPath, allowed.displayPath)
-        } else {
-          throw err
-        }
-      }
-    } else {
-      content = await readDirectRegularTextFile(targetPath, displayPath)
+    const plainOrImage = await readDirectPlainOrImageFile({
+      rawPath,
+      targetPath,
+      displayPath,
+      isRemoteBridge,
+      bridge,
+      isExternalReadonly,
+      overflowUntrustedLabel,
+      outlineOnly,
+      ctx,
+      resolveUntrustedLabel: (dp, tp, ext) => resolveReadUntrustedLabel(dp, tp, false, ext)
+    })
+    if (plainOrImage.kind === 'image') {
+      return plainOrImage.output
     }
+    content = plainOrImage.content
+    displayPath = plainOrImage.displayPath
+    isExternalReadonly = plainOrImage.isExternalReadonly
     if (outlineOnly) {
       const lines = content ? content.split(/\r?\n/) : []
       const headings = lines

@@ -149,7 +149,8 @@ export async function runEmployeeTool(
   const dispatchCtx: DirectToolDispatchContext = {
     ...ctx,
     onOtherEngine: false,
-    ...(input.tool === 'browser_screenshot' ? { supportsVision: true } : {})
+    ...(input.tool === 'browser_screenshot' ? { supportsVision: true } : {}),
+    ...(input.tool === 'read_file' ? { imageOutputMode: 'text-only-cli' as const } : {})
   }
   const outcome = await dispatchDirectToolCall(
     {

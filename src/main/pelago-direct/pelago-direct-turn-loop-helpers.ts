@@ -23,6 +23,7 @@ import type { DirectStreamIterationResult } from './pelago-direct-stream-iterati
 import { dispatchDirectToolCall } from './pelago-direct-tool-dispatch'
 import { toolsForDirectMode } from './pelago-direct-tool-policy'
 import { healDirectToolCall } from './pelago-direct-tool-schema-repair'
+import { capRecentToolResultImages } from './pelago-direct-turn-images'
 import type { PelagoDirectTurnParams, PelagoDirectTurnResult } from './pelago-direct-turn-loop-types'
 import { resolveDirectModelSupportsVision } from './pelago-direct-vision-gate'
 
@@ -217,7 +218,11 @@ export async function executeDirectIterationTools(input: {
       return 'interrupted'
     }
     resultParts.push(dispatched.part)
+    if (dispatched.part.kind === 'tool_result' && dispatched.part.images?.length) {
+      capRecentToolResultImages([{ role: 'user', parts: resultParts }])
+    }
   }
   messages.push({ role: 'user', parts: resultParts })
+  capRecentToolResultImages(messages)
   return 'continue'
 }

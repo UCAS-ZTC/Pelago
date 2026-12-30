@@ -53,7 +53,7 @@ export const PELAGO_DIRECT_TOOLS: readonly ModelFabricIrTool[] = [
   {
     name: 'read_file',
     description:
-      'Read a text/document file (including PDF with automatic Vision OCR for scanned pages, DOCX, XLSX, PPTX, CSV/TSV) inside the workspace or an authorized project/attachment. DOCX reports page/word/structure counts and XLSX reports cell addresses, formulas, values, and formats—read the file directly to check page counts or formulas, no script needed. Long documents automatically include a Document Map (TOC/pages/worksheets) and support targeted slicing via start_page/end_page, sheet_name, start_line/end_line, or outline_only.',
+      'Read a text, document, or image file (including PNG/JPG/GIF/WebP pictures with size and orientation, PDF with automatic Vision OCR for scanned pages, DOCX, XLSX, PPTX, CSV/TSV) inside the workspace or an authorized project/attachment. DOCX reports page/word/structure counts and XLSX reports cell addresses, formulas, values, and formats—read the file directly to check page counts, formulas, or image size, no script needed. Long documents automatically include a Document Map (TOC/pages/worksheets) and support targeted slicing via start_page/end_page, sheet_name, start_line/end_line, or outline_only.',
     inputSchema: {
       type: 'object',
       properties: {

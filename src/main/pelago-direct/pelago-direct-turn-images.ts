@@ -5,9 +5,9 @@ import {
   isUnsupportedToolsError
 } from './pelago-direct-error-recovery'
 
-const MAX_LIVE_TURN_TOOL_IMAGES = 2
+export const MAX_LIVE_TURN_TOOL_IMAGES = 2
 
-/** Keeps at most the 2 most recent tool-result screenshots in a live turn, preserving older text outputs. */
+/** Keeps at most the 2 most recent tool-result images in a live turn, preserving older text outputs. */
 export function capRecentToolResultImages(messages: ModelFabricIrMessage[]): void {
   const refs: { msgIdx: number; partIdx: number }[] = []
   for (let m = 0; m < messages.length; m += 1) {
@@ -29,7 +29,7 @@ export function capRecentToolResultImages(messages: ModelFabricIrMessage[]): voi
       const { images: _dropped, ...rest } = part
       messages[msgIdx]!.parts[partIdx] = {
         ...rest,
-        text: `${rest.text}\n[older screenshot omitted to keep context compact]`
+        text: `${rest.text}\n[older image omitted to keep context compact]`
       }
     }
   }
@@ -45,7 +45,7 @@ export function stripAllToolResultImages(messages: ModelFabricIrMessage[]): bool
         const { images: _dropped, ...rest } = part
         msg.parts[i] = {
           ...rest,
-          text: `${rest.text}\n[screenshot omitted: active model does not support images in tool results]`
+          text: `${rest.text}\n[image omitted: active model does not support images in tool results]`
         }
         stripped = true
       }

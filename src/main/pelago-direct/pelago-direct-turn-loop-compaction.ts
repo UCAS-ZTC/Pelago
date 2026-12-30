@@ -74,9 +74,7 @@ export async function applyDirectIterationCompaction(args: {
   pinnedCurrentTurnIndex: number
   emittedLiveCompaction: boolean
 }> {
-  if (args.iteration > 1) {
-    capRecentToolResultImages(args.messages)
-  }
+  capRecentToolResultImages(args.messages)
   const iterBudget = computeDirectContextBudget({
     contextWindowTokens: args.activeWindowTokens,
     systemPrompts: args.iterSystem,
