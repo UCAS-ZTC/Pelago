@@ -94,15 +94,22 @@ export function buildPelagoHierarchyCommandHints(input: {
   }
 
   if (auth.manageSubordinates && (selfOrg.role === 'chief' || selfOrg.role === 'lead')) {
+    const chiefDirectMode = selfOrg.role === 'chief' && policy !== 'approval'
+    const writeBehaviorNote = chiefDirectMode
+      ? `applies \`soul\` / \`description\` directly with rollback when ${inlineUntrusted(terms.ownerLabel)} asks in chat without external reads (asks once otherwise); \`private_memory\` / \`private_skill\` always stage for ${inlineUntrusted(terms.ownerLabel)} approval`
+      : `writes a staged candidate version immediately (live file stays unchanged until ${inlineUntrusted(terms.ownerLabel)} approves)`
     if (useNativeCollab) {
       hints.push(
-        `- **Inspect & edit subordinates (Native Tools)**: Call \`subordinate_inspect\` (\`bot\`, optional \`include_memory\`, \`include_skills\`, \`skill\`, \`topic\`) for direct read access; call \`subordinate_write\` (\`bot\`, \`target: "soul" | "description" | "private_memory" | "private_skill"\`, \`content\`, optional \`mode: "replace" | "append"\`, \`topic\`, \`skill\`, \`reason\`, \`dry_run\`, \`expected_base_sha256\`) to write a staged candidate version immediately (live file stays unchanged until ${inlineUntrusted(terms.ownerLabel)} approves); call \`governance_matrix\` (optional \`bot\`) to inspect live permissions.`,
+        `- **Inspect & edit subordinates (Native Tools)**: Call \`subordinate_inspect\` (\`bot\`, optional \`include_memory\`, \`include_skills\`, \`skill\`, \`topic\`) for direct read access; call \`subordinate_write\` (\`bot\`, \`target: "soul" | "description" | "private_memory" | "private_skill"\`, \`content\`, optional \`mode: "replace" | "append"\`, \`topic\`, \`skill\`, \`reason\`, \`dry_run\`, \`expected_base_sha256\`) — ${writeBehaviorNote}; call \`governance_matrix\` (optional \`bot\`) to inspect live permissions.`,
         `- **Configure subordinate model & flags**: \`${BOT_ORCA_CLI} bot configure --bot <subordinate> [--agent <agent>] [--model <model|none>] [--inherit-soul true|false] [--inherit-memory true|false] [--inherit-skills true|false] [--paused true|false] [--dry-run]\`.`
       )
     } else {
+      const editTitle = chiefDirectMode
+        ? 'Edit subordinates (direct on clean owner chat for configure; staged for private memory/skills)'
+        : 'Edit subordinates (staged write -> approve to activate)'
       hints.push(
         `- **Inspect subordinates (direct read)**: \`${BOT_ORCA_CLI} bot inspect --bot <subordinate> [--include-memory] [--include-skills] [--skill <slug>] [--topic <slug>]\`.`,
-        `- **Edit subordinates (staged write -> approve to activate)**: \`${BOT_ORCA_CLI} bot configure --bot <subordinate> [--agent <agent>] [--model <model|none>] [--description "<one-line role>"] [--soul "<md>" | --append-soul "<rule>"] [--inherit-soul true|false] [--paused true|false] [--dry-run]\`, \`${BOT_ORCA_CLI} bot memory-write --bot <subordinate> (--text "<md>" | --append "<md>") [--topic <slug>] [--dry-run]\`, \`${BOT_ORCA_CLI} bot skill-write --bot <subordinate> --skill <slug> --text "<md>" [--dry-run]\`.`,
+        `- **${editTitle}**: \`${BOT_ORCA_CLI} bot configure --bot <subordinate> [--agent <agent>] [--model <model|none>] [--description "<one-line role>"] [--soul "<md>" | --append-soul "<rule>"] [--inherit-soul true|false] [--paused true|false] [--dry-run]\`, \`${BOT_ORCA_CLI} bot memory-write --bot <subordinate> (--text "<md>" | --append "<md>") [--topic <slug>] [--dry-run]\`, \`${BOT_ORCA_CLI} bot skill-write --bot <subordinate> --skill <slug> --text "<md>" [--dry-run]\`.`,
         `- **Live governance permission matrix**: \`${BOT_ORCA_CLI} bot governance matrix [--bot <subordinate>]\`.`
       )
     }
@@ -117,7 +124,9 @@ export function buildPelagoHierarchyCommandHints(input: {
     const createNote =
       policy === 'approval' || !auth.allowAutoCreateSubordinates
         ? ' (queues for owner approval under active governance policy)'
-        : ''
+        : selfOrg.role === 'chief'
+          ? ' (runs directly when asked in chat without external reads; asks once otherwise)'
+          : ''
     hints.push(
       `- **Onboard subordinates**: \`${BOT_ORCA_CLI} bot create --name "<name>" --purpose "<one sentence>" [--role member|lead] [--dept <dept>] [--agent <agent>]\`${createNote}.`
     )
@@ -127,7 +136,9 @@ export function buildPelagoHierarchyCommandHints(input: {
     const modeNote =
       policy === 'approval'
         ? ' (Owner approval policy is active: global edits queue for one-click owner approval.)'
-        : ''
+        : selfOrg.role === 'chief'
+          ? ' (Runs directly with rollback when the owner asks directly in chat without external reads; asks once in scheduled/delegated tasks or after reading external web/email.)'
+          : ''
     hints.push(
       `- **Manage Departments & Channels**: \`${BOT_ORCA_CLI} bot dept list|create|update|delete|assign|sync-channel (...)\` (auto-syncs department channels once >=2 members belong to a department)${modeNote}`,
       `- **Configure Team Shared Hub**: \`${BOT_ORCA_CLI} bot shared-soul get|set (--text "..." | --append "...")\`, \`${BOT_ORCA_CLI} bot shared-defaults get|set (...)\`, \`${BOT_ORCA_CLI} bot org tree|assign (...)\`${modeNote}`

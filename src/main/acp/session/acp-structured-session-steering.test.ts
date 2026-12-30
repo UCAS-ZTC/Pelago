@@ -350,6 +350,7 @@ describe('ACP orchestration mail steering', () => {
     await chat.finish('cancelled')
     const next = await chat.request(PROMPT, 1)
     expect(next.params).toEqual({ sessionId: SESSION, prompt: [{ type: 'text', text: MAIL_TEXT }] })
+    chat.agent.say(SESSION, 'Handled mail.')
     chat.agent.reply(next, { stopReason: 'end_turn' })
     await eventually(async () => {
       expect(await chat.submissions(draft)).toMatchObject([{ dispatchState: 'accepted' }])
@@ -600,6 +601,7 @@ describe('ACP idle confirmation', () => {
 
   it('keeps an agent while a call runs inside an unprompted wakeup turn', async () => {
     const chat = await openChat(undefined, 'cursor', { dialect: ANTIGRAVITY_ACP_DIALECT })
+    chat.agent.say(SESSION, 'Ready.')
     await chat.finish()
     expect(chat.adapter.confirmIdle(HOST_TEST_SESSION)).toBeUndefined()
     chat.agent.notify('session/update', {
@@ -673,10 +675,7 @@ describe('OMP human steering', () => {
     const prompt = await chat.request(PROMPT, 1)
     expect(prompt.params).toEqual({ sessionId: SESSION, prompt: [{ type: 'text', text }] })
     if (reply) {
-      chat.agent.notify('session/update', {
-        sessionId: SESSION,
-        update: { sessionUpdate: 'agent_message_chunk', content: { type: 'text', text: reply } }
-      })
+      chat.agent.say(SESSION, reply)
     }
     chat.agent.reply(prompt, { stopReason: 'end_turn', usage: OMP_TURN2_USAGE })
     await eventually(async () => {
@@ -733,7 +732,7 @@ describe('OMP human steering', () => {
       }
       await chat.request(CANCEL)
       await chat.finish('cancelled')
-      await finishSecondPrompt(chat, draft, text)
+      await finishSecondPrompt(chat, draft, text, 'STEP2_OK')
       expect(chat.methods()).toEqual(
         supported ? [PROMPT, EXTENSION, CANCEL, PROMPT] : [PROMPT, CANCEL, PROMPT]
       )
@@ -772,7 +771,7 @@ describe('OMP human steering', () => {
         expect(chat.methods()).toEqual([PROMPT, EXTENSION])
         await chat.finish('end_turn', OMP_TURN1_USAGE)
       }
-      await finishSecondPrompt(chat, draft, text)
+      await finishSecondPrompt(chat, draft, text, 'STEP2_OK')
       expect(chat.methods()).toEqual([PROMPT, EXTENSION, PROMPT])
       const [t1, t2] = await chat.endedTurns(2)
       expect(t1).toMatchObject({ state: 'completed', outcome: 'success' })

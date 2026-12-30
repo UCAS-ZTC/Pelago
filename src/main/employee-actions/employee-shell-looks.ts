@@ -5,6 +5,7 @@ import type { PelagoWebAccessPolicy } from '../../shared/ztc-bots/pelago-web-acc
 import type { ReadOnlySessionMode } from '../bots/bot-look-around-policy'
 import { isShortSleepCommand } from '../pelago-direct/pelago-cli-command-check'
 import { matchCatalogHostCommand } from '../pelago-direct/pelago-cli-host-command'
+import { judgeOwnCliChain } from '../pelago-direct/pelago-direct-governed-chain'
 import { isPureCalculation } from '../pelago-direct/pelago-direct-pure-calculation'
 import { readOnlyPythonCommandOpens } from '../pelago-direct/pelago-direct-python-fs-check'
 import {
@@ -43,7 +44,11 @@ import {
   pathInFolders,
   resolveLookTarget
 } from './employee-shell-look-paths'
-import { extractLookPathWords, showsGitFileContents } from './employee-shell-look-switches'
+import {
+  extractLookPathWords,
+  showsGitFileContents,
+  withSafePsFilterPatterns
+} from './employee-shell-look-switches'
 import { searchedPlaces } from './employee-shell-searches'
 
 export { pathInFolders }
@@ -114,7 +119,7 @@ function lookPart(
       return { folder, paths: pyOpens }
     }
   }
-  const tokens = tokenizeStrictSingleCommand(withReadableDrivePaths(part)) ?? []
+  const tokens = tokenizeStrictSingleCommand(withReadableDrivePaths(withSafePsFilterPatterns(part))) ?? []
   const [first, ...rest] = tokens
   if (!first || first.wasQuoted) {
     return null
@@ -250,9 +255,19 @@ export function isFilteredOwnView(command: string, scope: LookScope): boolean {
 const withoutHarmlessRedirects = (command: string): string =>
   command.replace(/\s2>(?:&1|\/dev\/null|\$null)(?=\s|\||$)/g, '')
 
-/** One of Pelago's own commands that the host checks itself when it arrives, as it does for the tool of the same
- *  name: a report, a message to a colleague, starting a workflow, sending a file. */
+/** Pelago's own commands that the host checks itself when they arrive, as it does for the tools of the same
+ *  names: a report, a message to a colleague, starting a workflow, sending a file. One or several in a line. */
 export function hostGovernedCommand(
+  command: string,
+  scope: LookScope
+): { opens: string[]; strictModeAllowed: boolean } | null {
+  return (
+    singleHostGovernedCommand(command, scope) ??
+    judgeOwnCliChain(command, scope, (part) => singleHostGovernedCommand(part, scope))
+  )
+}
+
+function singleHostGovernedCommand(
   command: string,
   scope: LookScope
 ): { opens: string[]; strictModeAllowed: boolean } | null {

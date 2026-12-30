@@ -110,7 +110,7 @@ export function splitTrailingPlainFilters(
 ): { view: string; filters: string[]; hadPipe: boolean } | null {
   const redirectRe = options?.allowWindowsNul
     ? /[ \t]+2>\s?(?:&1|\/dev\/null|\$null|nul)$/i
-    : /[ \t]+2>(?:&1|\/dev\/null|\$null)$/i
+    : /[ \t]+2>\s?(?:&1|\/dev\/null|\$null)$/i
   const pipeParts: string[] = []
   let start = 0
   let quote: "'" | '"' | null = null

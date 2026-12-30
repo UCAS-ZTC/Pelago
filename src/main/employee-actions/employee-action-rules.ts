@@ -16,6 +16,7 @@ import { readOnlyPythonCommandOpens } from '../pelago-direct/pelago-direct-pytho
 import { formatAllowedFoldersRefusal } from '../pelago-direct/pelago-direct-path-refusal'
 import { type DirectReadScope, pathMatchesAllowedFile } from '../pelago-direct/pelago-direct-plain-read'
 import { publicWebShellRedirectReason } from '../pelago-direct/pelago-direct-public-web-shell'
+import { classifyPelagoBrowserCliWebGate } from '../pelago-direct/pelago-cli-browser-web-gate'
 import type { PelagoDirectPermissionMode } from '../pelago-direct/pelago-direct-tool-definitions'
 import { classifyDirectToolPolicy } from '../pelago-direct/pelago-direct-tool-policy'
 import type { EmployeeAction } from './employee-action'
@@ -23,9 +24,11 @@ import { verdictsForExternalToolCheck, type ExternalEmployeeVerdict } from './em
 import { ownDeletesOf } from './employee-own-deletes'
 import { mcpMetaForEmployeeTool } from './employee-action-mcp-meta'
 import { resolveOwnShellFileWrite } from './employee-shell-file-write'
+import { canPreflightReadOnlyGitContent } from './employee-git-readonly-preflight'
 import { filteredOwnViewOpens, hostGovernedCommand, lookAtCompanyData, pathInFolders, shellLook, showsFilesOfGit } from './employee-shell-looks'
 
 export type EmployeeActionScope = DirectReadScope & {
+  botId?: string
   sessionId?: string
   turnId?: string
   governancePolicy: PelagoGovernancePolicy
@@ -65,8 +68,10 @@ export type EmployeeActionVerdict =
   | { answer: 'ask-in-chat'; call?: EmployeeToolCall }
   /** Outside workspace + shared folders: evaluated uniformly by external read/write/delete rules. */
   | ExternalEmployeeVerdict
+  /** Read-only `git diff`/`show`/`log` whose touched files must be preflight-checked without a shell. */
+  | { answer: 'git-content-check'; command: string; cwd?: string; purpose?: string }
   /** Nothing the rules can judge; the owner sees the request as it came. */
-  | { answer: 'ask-as-is'; label: string; detail: string; command?: string }
+  | { answer: 'ask-as-is'; label: string; detail: string; command?: string; purpose?: string }
 
 function judgeCall(
   call: EmployeeToolCall,
@@ -76,6 +81,7 @@ function judgeCall(
   const ordinaryWorkCache = new Map<string, OrdinaryWorkShellAssessment>()
   const gate: ExecutionGovernanceDecision = classifyExecutionGovernanceGate({
     ...scope,
+    actorBotId: scope.botId,
     toolName: call.tool,
     args: call.args,
     isCompanyBot: true,
@@ -118,7 +124,8 @@ function judgeCommand(
   allowShellFileWrite = true
 ): readonly EmployeeActionVerdict[] {
   const command = action.command.trim()
-  const asItIs = { answer: 'ask-as-is', label: command, detail: command, command } as const
+  const purposeField = action.purpose ? { purpose: action.purpose } : {}
+  const asItIs = { answer: 'ask-as-is', label: command, detail: command, command, ...purposeField } as const
   const shellWrite = allowShellFileWrite ? resolveOwnShellFileWrite(command, action.cwd, scope) : null
   if (shellWrite && (!shellWrite.restCommand || !hasSensitiveCommandScriptContent(command, scope, action.cwd))) {
     const writeVerdicts = judgePaths([shellWrite.path], 'write_file', scope)
@@ -149,15 +156,18 @@ function judgeCommand(
     return [verdict.answer === 'pass' ? { ...verdict, writes } : verdict]
   }
   const showsFiles = !scope.isIsolatedStep && showsFilesOfGit(command)
+  if (showsFiles && canPreflightReadOnlyGitContent(command, action.cwd, scope)) {
+    return [{ answer: 'git-content-check', command, ...(action.cwd ? { cwd: action.cwd } : {}), ...purposeField }]
+  }
   const look = showsFiles ? null : shellLook(command, action.cwd, scope)
   const filteredView = look ? null : filteredOwnViewOpens(command, scope)
   if (look || filteredView) {
     return [{ answer: 'pass', opens: look ?? filteredView ?? [] }]
   }
   const webRead = publicWebShellRedirectReason(command, scope, true)
-  if (webRead) {
-    return [{ answer: 'refuse', reason: webRead }]
-  }
+  if (webRead) { return [{ answer: 'refuse', reason: webRead }] }
+  const browserCli = classifyPelagoBrowserCliWebGate(command, { ...scope, actsForOwner: true, onOtherEngine: true })
+  if (browserCli?.kind === 'deny') { return [{ answer: 'refuse', reason: browserCli.reason }] }
   const companyData = lookAtCompanyData(command, action.cwd, scope)
   if (companyData !== null) {
     const reason = formatAllowedFoldersRefusal({
@@ -225,7 +235,7 @@ function judgeCommand(
     ? [asItIs]
     : [
         judgeCall(
-          { tool: 'run_shell', args: { command, ...(action.cwd ? { cwd: action.cwd } : {}) } },
+          { tool: 'run_shell', args: { command, ...(action.cwd ? { cwd: action.cwd } : {}), ...purposeField } },
           scope,
           action.cwd ? [action.cwd] : []
         )

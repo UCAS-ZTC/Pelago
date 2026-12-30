@@ -172,9 +172,15 @@ describe('D1 hard safety floor & reality checks', () => {
       targetId: normalPayload.displayTarget,
       actorBotId: ALICE.id,
       payloadJson: JSON.stringify(normalPayload),
-      delegationId: null
+      delegationId: 'del-1'
     }
     expect(managerMayAnswer(req, 'balanced')).toBe(true)
+    // The owner asked for it in the employee's own chat: no manager knows about it, so the owner is asked at once.
+    expect(managerMayAnswer({ ...req, delegationId: null }, 'balanced')).toBe(false)
+    for (const work of [{ scheduledTask: 'Morning news' }, { pipelineRunId: 'prun_1' }]) {
+      const inside = { ...req, delegationId: null, payloadJson: JSON.stringify({ ...normalPayload, ...work }) }
+      expect(managerMayAnswer(inside, 'balanced')).toBe(true)
+    }
     expect(managersForRequest({ request: req, bots: [CHIEF, ALICE], departments: [], policy: 'balanced' }).map((b) => b.id)).toEqual(['chief'])
     expect(managerMayAnswer(req, 'approval')).toBe(false)
     expect(managersForRequest({ request: req, bots: [CHIEF, ALICE], departments: [], policy: 'approval' })).toEqual([])
@@ -620,7 +626,48 @@ describe('D1 real connected outside tools & safety invariants', () => {
         webAccessPolicy: disabledWeb
       })
     ).toMatchObject({ mode: 'deny' })
-    // Browser is NOT unlocked by a `tool_web` grant!
+    // Round 5 C.5: One unified `tool_web` grant unlocks built-in browser navigation (`browser_open`) too,
+    // while mutating click/type actions remain separately gated!
+    expect(
+      classifyBrowserDirectToolPolicy(
+        'browser_open',
+        { url: 'https://example.com' },
+        {
+          permissionMode: 'ask',
+          interactionMode: 'default',
+          alwaysAllowed: new Set(),
+          sessionId: 'sess-w',
+          botId: ALICE.id,
+          actsForOwner: true,
+          webAccessPolicy: disabledWeb
+        }
+      )
+    ).toEqual({ decision: 'allow' })
+    expect(
+      classifyBrowserActionGovernanceGate({
+        toolName: 'browser_open',
+        args: { url: 'https://example.com' },
+        sessionId: 'sess-w',
+        actorBotId: ALICE.id,
+        governancePolicy: 'balanced',
+        actsForOwner: true,
+        webAccessPolicy: disabledWeb
+      })
+    ).toEqual({ mode: 'pass' })
+
+    // Task end revokes the unified web + browser grant immediately.
+    revokeMatterRequestGrantsForDelegation('D-web')
+    expect(
+      classifyWebAccessGovernanceGate({
+        toolName: 'web_fetch',
+        args: { url: 'https://example.com' },
+        sessionId: 'sess-w',
+        actorBotId: ALICE.id,
+        governancePolicy: 'balanced',
+        actsForOwner: true,
+        webAccessPolicy: disabledWeb
+      })
+    ).toMatchObject({ mode: 'deny' })
     expect(
       classifyBrowserDirectToolPolicy(
         'browser_open',
@@ -636,45 +683,6 @@ describe('D1 real connected outside tools & safety invariants', () => {
         }
       )
     ).toMatchObject({ decision: 'deny' })
-
-    recordMatterRequestGrant({
-      proposalId: 'P-br',
-      actorBotId: ALICE.id,
-      sessionId: 'sess-w',
-      matterKey: 'chat:sess-w',
-      delegationId: 'D-web',
-      pipelineRunId: null,
-      boundary: 'outside_tool',
-      targetKind: 'tool_browser',
-      canonicalTarget: 'browser',
-      governancePolicy: 'balanced',
-      approvedByBotId: CHIEF.id
-    })
-    expect(
-      classifyBrowserActionGovernanceGate({
-        toolName: 'browser_open',
-        args: { url: 'https://example.com' },
-        sessionId: 'sess-w',
-        actorBotId: ALICE.id,
-        governancePolicy: 'balanced',
-        actsForOwner: true,
-        webAccessPolicy: disabledWeb
-      })
-    ).toEqual({ mode: 'pass' })
-
-    // Task end revokes both grants immediately.
-    revokeMatterRequestGrantsForDelegation('D-web')
-    expect(
-      classifyWebAccessGovernanceGate({
-        toolName: 'web_fetch',
-        args: { url: 'https://example.com' },
-        sessionId: 'sess-w',
-        actorBotId: ALICE.id,
-        governancePolicy: 'balanced',
-        actsForOwner: true,
-        webAccessPolicy: disabledWeb
-      })
-    ).toMatchObject({ mode: 'deny' })
   })
 
   it('unlocks a specific unauthorized vault service or saved server, and keeps owner_only restricted to owner approval', () => {

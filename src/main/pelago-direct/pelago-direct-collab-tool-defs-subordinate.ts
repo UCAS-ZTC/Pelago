@@ -52,7 +52,7 @@ export const PELAGO_DIRECT_SUBORDINATE_TOOLS: readonly ModelFabricIrTool[] = [
   {
     name: 'subordinate_write',
     description:
-      'Write a complete staged update to a subordinate SOUL.md, one-line roster description, private MEMORY.md/topic, or private SKILL.md. The written version is staged immediately into founder approval and activates atomically upon approval (live file stays unchanged while pending). Supports dry_run preview.',
+      'Update a subordinate SOUL.md, one-line roster description, private MEMORY.md/topic, or private SKILL.md. For the Chief of Staff on a direct owner chat turn without external reads (in balanced or autonomous mode), `soul` and `description` apply directly with 1-click audit rollback; otherwise (scheduled/delegated/after external reads, Team Leads, approval mode, or `private_memory`/`private_skill`) the version is staged for founder approval. Supports dry_run preview.',
     inputSchema: {
       type: 'object',
       properties: {

@@ -194,7 +194,7 @@ export function makeDirectToolResult(
   secrets: readonly string[],
   images?: readonly ModelFabricIrImagePart[],
   maxBytes?: number
-): DirectToolDispatchOutcome {
+): Extract<DirectToolDispatchOutcome, { kind: 'result' }> {
   return {
     kind: 'result',
     part: {

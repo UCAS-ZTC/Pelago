@@ -37,6 +37,11 @@ export const PELAGO_SYSTEM_NOTE_WORDS = {
     '工作结束了，但没有留下文字结果。',
     '工作結束了，但沒有留下文字結果。'
   ],
+  emptyAnswer: [
+    'Only thought about it this time, without writing an answer.',
+    '这次只想了想，没有写出回答。',
+    '這次只想了想，沒有寫出回答。'
+  ],
   noReason: [
     'It failed, and no reason was recorded. Open the chat to see where it stopped.',
     '失败了，没有记录原因。打开对话可以看到停在哪里。',
@@ -74,6 +79,8 @@ const READERS: readonly (readonly [PelagoSystemNoteId, RegExp, ...string[]])[] =
   ['reworkNotSent', /^Failed to deliver rework prompt: ([\s\S]+)$/, 'reason'],
   ['reworkRequested', /^Rework requested\.$/],
   ['noOutput', /^\(Subordinate finished its turn without producing text output\.\)$/],
+  ['emptyAnswer', /^Only thought about it this time, without writing an answer\.$/],
+  ['emptyAnswer', /^reasoning_only_empty_response:/i],
   ['noReason', /^(?:Subordinate|Bot) turn ended with outcome "[^"]*"\.$/],
   ['noReason', /^The turn failed and no reason was recorded\. Open chat \S+ to see how it ended\.$/],
   ['workerFailed', /^Background worker \S+ failed \([^)]*\)\.$/],

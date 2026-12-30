@@ -253,16 +253,18 @@ export const PELAGO_DEPARTMENT_HANDLERS: Record<string, CommandHandler> = {
 
   'bot dept sync-channel': async ({ flags, client, json }) => {
     const existing = await requireDept(flags, client)
-    const res = await callBots<{ channelSync: { status: string; groupId: string | null } }>(
-      client,
-      'bots.org.departments.syncChannel',
-      { deptId: existing.deptId, ...pelagoCliBotCaller() }
-    )
-    printResult(
-      res,
-      json,
-      ({ channelSync }) =>
-        `Department "${existing.name}" channel sync: ${channelSync.status}${channelSync.groupId ? ` (id=${channelSync.groupId})` : ''}.`
+    const res = await callBots<
+      ApprovalResult<{ channelSync?: { status: string; groupId: string | null } }>
+    >(client, 'bots.org.departments.syncChannel', {
+      deptId: existing.deptId,
+      ...pelagoCliBotCaller()
+    })
+    printResult(res, json, (val) =>
+      approvalText(
+        val,
+        'Queued department channel sync for owner approval',
+        `Department "${existing.name}" channel sync: ${val.channelSync?.status ?? 'done'}${val.channelSync?.groupId ? ` (id=${val.channelSync.groupId})` : ''}.`
+      )
     )
   },
 

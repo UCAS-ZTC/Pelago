@@ -12,6 +12,11 @@ import {
   type PelagoMatterRequestPayload
 } from '../../../shared/ztc-bots/pelago-matter-request-contract'
 import { collectActiveModelFabricVaultSecrets } from '../../pelago-direct/pelago-direct-model-catalog'
+import {
+  approvalDecisionNotice,
+  buildApprovalNoticeMetadata,
+  managerWaitNotice
+} from '../../pelago-direct/pelago-direct-exec-approval-notices'
 import { scrubDirectToolText } from '../../pelago-direct/pelago-direct-output-sanitizer'
 import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
 import { InvalidArgumentError } from '../../runtime/rpc/core'
@@ -28,6 +33,7 @@ import {
 } from './pelago-matter-request-grants'
 import { matterRequestHardFloorRefusal } from './pelago-matter-request-safety'
 import { verifyMatterRequestTarget } from './pelago-matter-request-verify'
+import { scheduledTaskOfChat } from './pelago-unattended-work'
 
 export type MatterRequestAsker = {
   bot: Bot
@@ -49,6 +55,19 @@ function normalizeKind(raw: string): PelagoMatterRequestKind {
     return cleaned
   }
   throw new InvalidArgumentError('kind must be "skip-step" or "use-tool".')
+}
+
+/** Unreadable run records leave the request with the owner. */
+function readScheduledTask(
+  runtime: OrcaRuntimeService,
+  sessionId: string,
+  botId: string
+): string | null {
+  try {
+    return scheduledTaskOfChat(runtime, sessionId, botId)
+  } catch {
+    return null
+  }
 }
 
 export async function requestMatterApprovalForEmployee(
@@ -113,6 +132,9 @@ export async function requestMatterApprovalForEmployee(
   const secrets = await collectActiveModelFabricVaultSecrets().catch(() => [])
   const cleanWhat = scrubDirectToolText(what, secrets).slice(0, 200)
   const cleanWhy = scrubDirectToolText(why, secrets).slice(0, 400)
+  const scheduledTask = verified.delegationId
+    ? null
+    : readScheduledTask(runtime, mainSessionId, asker.bot.id)
   const payload: PelagoMatterRequestPayload = {
     kind: 'matter_request',
     requestKind: kind,
@@ -128,6 +150,7 @@ export async function requestMatterApprovalForEmployee(
     ...(matter.taskKey ? { taskKey: matter.taskKey } : {}),
     delegationId: verified.delegationId,
     pipelineRunId: verified.pipelineRunId,
+    ...(scheduledTask ? { scheduledTask: scrubDirectToolText(scheduledTask, secrets).slice(0, 160) } : {}),
     ...(verified.gateKind ? { gateKind: verified.gateKind } : {}),
     ...(verified.missedCheck ? { missedCheck: verified.missedCheck } : {}),
     governancePolicy,
@@ -149,8 +172,9 @@ export async function requestMatterApprovalForEmployee(
     ...(asker.signal ? { signal: asker.signal } : {})
   })
 
+  let created: PelagoGovernanceProposalRecord | undefined
   try {
-    await runtime.pelagoOrg.createProposal({
+    created = await runtime.pelagoOrg.createProposal({
       proposalId,
       actorBotId: asker.bot.id,
       actorBotName: asker.bot.name,
@@ -166,28 +190,59 @@ export async function requestMatterApprovalForEmployee(
     throw error
   }
 
-  const tell = (state: PelagoApprovalNotice['state'], text: string): void =>
-    asker.onNotice?.(`${text} (${PELAGO_MATTER_REQUEST_ACTION}): ${summary}.`, {
-      proposalId,
-      state,
-      purpose: cleanWhy
-    })
-  tell('waiting', 'Waiting for approval')
+  const boundaryTarget =
+    verified.targetKind === 'tool_web' || verified.targetKind === 'tool_browser'
+      ? 'web'
+      : /"([^"]+)"/.exec(verified.displayTarget)?.[1]?.trim() || verified.displayTarget
+  const noticeMeta = buildApprovalNoticeMetadata({
+    purpose: cleanWhy,
+    boundary: verified.boundary,
+    boundaryTarget,
+    boundaryDetail: {
+      actionKind: verified.boundary === 'skip_step' ? 'skip_step' : 'outside_tool',
+      target: boundaryTarget
+    },
+    extraSecrets: secrets
+  })
+  const waitingManagerName = created?.approverBotId
+    ? (runtime.bots.list().find((b) => b.id === created.approverBotId)?.name ?? created.approverBotId)
+    : null
+  const waitText = waitingManagerName
+    ? managerWaitNotice(waitingManagerName, { action: PELAGO_MATTER_REQUEST_ACTION, summary })
+    : `Waiting for Founder approval (${PELAGO_MATTER_REQUEST_ACTION}): ${summary}.`
+  asker.onNotice?.(waitText, { proposalId, state: 'waiting', ...noticeMeta })
 
   const answer = await waiter.promise
-  const approverLabel = answer.managerBotId
-    ? `Your manager ${runtime.bots.list().find((b) => b.id === answer.managerBotId)?.name ?? answer.managerBotId}`
-    : 'The owner'
+  const deciderName = answer.managerBotId
+    ? (runtime.bots.list().find((b) => b.id === answer.managerBotId)?.name ?? answer.managerBotId)
+    : undefined
+  const approverLabel = deciderName ? `Your manager ${deciderName}` : 'The owner'
 
   if (answer.interrupted) {
     return `Your request (${proposalId}) was interrupted before a decision was made.`
   }
+  const decidedText = approvalDecisionNotice({
+    approved: answer.approved,
+    managerName: deciderName,
+    action: PELAGO_MATTER_REQUEST_ACTION,
+    summary
+  })
   if (!answer.approved) {
-    tell('rejected', 'Rejected')
+    asker.onNotice?.(decidedText, {
+      proposalId,
+      state: 'rejected',
+      ...(deciderName ? { deciderName } : {}),
+      ...noticeMeta
+    })
     const reasonSuffix = answer.note?.trim() ? `: ${answer.note.trim()}` : ' (no reason given)'
     throw new Error(`${approverLabel} rejected your request (${proposalId})${reasonSuffix}.`)
   }
-  tell('approved', 'Approved')
+  asker.onNotice?.(decidedText, {
+    proposalId,
+    state: 'approved',
+    ...(deciderName ? { deciderName } : {}),
+    ...noticeMeta
+  })
   const noteSuffix = answer.note?.trim() ? ` Note: ${answer.note.trim()}.` : ''
   return `${approverLabel} approved your request (${proposalId}) for ${verified.displayTarget}.${noteSuffix} Valid only for this step/tool on the current task; expires when the task ends.`
 }

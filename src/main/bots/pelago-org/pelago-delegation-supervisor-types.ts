@@ -118,6 +118,8 @@ export type PelagoSupervisorDeps = {
     vaultSecrets: readonly string[],
     options?: { sinceAt?: number }
   ) => Promise<PelagoCodeDeliverySummary[]>
+  /** Collects file paths written directly in the subordinate's own session journal. */
+  collectSessionWrittenFiles?: (sessionId: string) => Promise<readonly string[]>
   trackDeliveryPullRequests?: (input: {
     text?: string
     deliveries: readonly PelagoCodeDeliverySummary[]

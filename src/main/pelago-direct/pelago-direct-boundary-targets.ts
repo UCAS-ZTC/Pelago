@@ -11,6 +11,7 @@ import {
 import {
   hasDynamicShellToken,
   parseGitPushCommand,
+  type GitPushParseOptions,
   type ParsedCommandTarget
 } from './pelago-direct-boundary-git-delete'
 import { extractUrlHost, parseHttpNetworkTarget } from './pelago-direct-boundary-http'
@@ -188,9 +189,10 @@ export function parseOutwardCommandTarget(
   cmd: ShellCommand,
   gitContext?: GitPushRepoContext | null,
   launchDirectory?: string,
-  cwd?: string
+  cwd?: string,
+  gitOptions?: GitPushParseOptions
 ): ParsedCommandTarget | null {
-  const push = parseGitPushCommand(cmd, gitContext, launchDirectory, cwd)
+  const push = parseGitPushCommand(cmd, gitContext, launchDirectory, cwd, gitOptions)
   if (push) {
     return {
       actionKind: 'git_push',

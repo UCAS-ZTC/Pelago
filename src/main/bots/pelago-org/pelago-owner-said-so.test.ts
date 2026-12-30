@@ -262,7 +262,8 @@ function makeTurnItem(
 ): AgentJournalRenderItem {
   return {
     sequence: observedAt,
-    itemId: turnId,
+    // As stored: the row of a turn has a key of its own, which is not the turn's id.
+    itemId: `legacy:codex:chat:turn-lifecycle%3A${turnId}`,
     observedAt,
     turnScope: { kind: 'thread' },
     body: {

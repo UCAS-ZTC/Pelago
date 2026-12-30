@@ -27,6 +27,7 @@ describe('notes Pelago writes about delegated work', () => {
     ['Exceeded maximum rework revisions (3).', '已经返工 3 次，仍然没有通过。'],
     ['Session start failed: 没有可用的模型', '任务没能开始：没有可用的模型'],
     ['(Subordinate finished its turn without producing text output.)', '工作结束了，但没有留下文字结果。'],
+    ['Only thought about it this time, without writing an answer.', '这次只想了想，没有写出回答。'],
     ['Subordinate turn ended with outcome "failure".', '失败了，没有记录原因。打开对话可以看到停在哪里。'],
     ['上游数据缺失', '上游数据缺失']
   ])('%s', (stored, shown) => {

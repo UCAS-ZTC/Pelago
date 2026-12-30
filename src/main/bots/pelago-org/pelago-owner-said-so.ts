@@ -10,6 +10,7 @@ import {
   type PelagoDelegationRecord
 } from '../../../shared/ztc-bots/pelago-delegation-contract'
 import type { PelagoGovernancePolicy } from '../../../shared/ztc-bots/pelago-org-schema'
+import { readAgentJournalTurn } from '../../../shared/agent-session/lifecycle/records/agent-session-turn-record'
 import type { JournalSqlReads } from '../../native-chat/agent-session-journal/journal-sql-reads'
 import { getStructuredAgentSessionHost } from '../../native-chat/agent-session-wire/host/structured-agent-session-registry'
 import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
@@ -154,7 +155,8 @@ async function readSessionOwnerMessages(
   let candidateItems: AgentJournalRenderItem[] = []
   if (options.turnId) {
     const targetTurn = snapshot.items.find(
-      (item) => isRootTurnRecord(item) && item.itemId === options.turnId
+      (item) =>
+        isRootTurnRecord(item) && readAgentJournalTurn(item.body)?.turnId === options.turnId
     )
     if (!targetTurn) {
       // Never borrow an earlier turn's owner message when the current turn record is absent.

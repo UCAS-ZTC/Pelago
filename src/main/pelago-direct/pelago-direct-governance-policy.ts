@@ -28,6 +28,7 @@ import type { PelagoDirectPermissionMode } from './pelago-direct-tool-definition
 import { hasDirectSessionFileWrites } from './pelago-direct-tool-registry'
 import { isShortSleepCommand } from './pelago-cli-command-check'
 import { isPelagoBotRunResultShellCommand } from './pelago-cli-host-command'
+import { classifyPelagoBrowserCliWebGate } from './pelago-cli-browser-web-gate'
 import { isFreeCalcOrReadOnlyPython } from './pelago-direct-python-fs-check'
 import { isOwnAgentRead, isOwnCliRead, isRewritableOwnCliRead, OWN_CLI_READ_REWRITE_REASON } from './pelago-direct-own-cli-read'
 import { classifyVaultProxyGovernanceGate } from './pelago-direct-vault-governance'
@@ -166,6 +167,8 @@ export function classifyExecutionGovernanceGate(input: {
   if (reason) {
     return { mode: 'deny', reason }
   }
+  const browserCli = isShell ? classifyPelagoBrowserCliWebGate(shellCmd, { ...input, botId: input.actorBotId }) : null
+  if (browserCli?.kind === 'deny') { return { mode: 'deny', reason: browserCli.reason } }
 
   // Mode B (autonomous): isolated workers editing build/test/hook scripts still require Gate 1 approval unless `full-access`.
   if (input.governancePolicy === 'autonomous') {

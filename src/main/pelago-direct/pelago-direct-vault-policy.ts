@@ -2,6 +2,7 @@
 import { createHash } from 'node:crypto'
 import type { PelagoWebAccessPolicy } from '../../shared/ztc-bots/pelago-web-access-policy'
 import { hasMatterOutsideToolGrant } from '../bots/pelago-org/pelago-matter-request-grants'
+import { webAccessDisabledReason } from './pelago-cli-browser-web-gate'
 import type {
   PelagoDirectInteractionMode,
   PelagoDirectPermissionMode
@@ -37,6 +38,7 @@ export function classifyWebAndVaultDirectToolPolicy(
     actsForOwner?: boolean
     vaultProxyEnabled?: boolean
     webAccessPolicy?: PelagoWebAccessPolicy
+    onOtherEngine?: boolean
   }
 ): DirectToolPolicyVerdict | null {
   if (isPelagoDirectWebToolName(toolName)) {
@@ -53,7 +55,7 @@ export function classifyWebAndVaultDirectToolPolicy(
     ) {
       return {
         decision: 'deny',
-        reason: 'Controlled web access is disabled for this employee by company/employee policy.'
+        reason: webAccessDisabledReason({ subject: 'web', useCliCommand: ctx.onOtherEngine === true })
       }
     }
     return { decision: 'allow' }

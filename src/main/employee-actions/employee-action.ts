@@ -5,7 +5,7 @@ import type { PelagoDirectMcpToolMeta } from '../pelago-direct/pelago-direct-mcp
 import type { DirectReadScope } from '../pelago-direct/pelago-direct-plain-read'
 
 export type EmployeeAction =
-  | { kind: 'command'; command: string; cwd?: string }
+  | { kind: 'command'; command: string; cwd?: string; purpose?: string }
   | { kind: 'read'; paths: readonly string[] }
   | { kind: 'write'; paths: readonly string[]; emptiesFile?: boolean }
   | { kind: 'delete'; paths: readonly string[] }

@@ -15,10 +15,6 @@ import {
   type ConnectorBotPostAnswer,
   type ConnectorTurnFor
 } from '../../shared/connectors/connector-cloud-contract'
-import {
-  formatOrcaSessionAddress,
-  isOrcaSessionId
-} from '../../shared/agent-session/identity/orca-session-address'
 import { capAnswer } from '../connector-cloud/connector-snapshot'
 import type { ConnectorResult } from '../connector-cloud/connector-cloud-request'
 import type { ConnectorBotPostBody } from '../connector-cloud/connector-replies'
@@ -30,12 +26,14 @@ import {
   type BotOwnerNoticeDeps
 } from './bot-could-not-finish'
 import { quietBotResultText } from '../../shared/bot-quiet-result'
-import { structuredAgentSessionRefusalLine } from '../../shared/agent-session/requests/structured-agent-session-turn-failure'
-import { tuiAgentDisplayName } from '../../shared/agent-launch/catalog/tui-agent-display-names'
 import { ANSWERED_TOGETHER_NOTICE } from '../../shared/automations/history/automation-run-answered-together'
 import * as resultNote from './bot-run-result-note'
 import { resultPlaceValue } from '../automations/bot-automation-place-refs'
-import type { BotRunUnavailable, BotTurnEnd } from './bot-run-turn-watch'
+import {
+  resolveBotRunFailure,
+  type BotRunUnavailable,
+  type BotTurnEnd
+} from './bot-run-turn-watch'
 import {
   hostNotSignedIn,
   serverSignInSteps,
@@ -98,26 +96,6 @@ export type BotRunResult = {
   }
 }
 
-/** The run's conversation as the Chat shows the sender of its result. */
-function runSender(sessionId: string, name: string): AgentMessageSource {
-  return {
-    kind: 'agent',
-    senders: isOrcaSessionId(sessionId)
-      ? [
-          {
-            party: {
-              address: formatOrcaSessionAddress(sessionId),
-              terminalHandle: null,
-              orcaSessionId: sessionId
-            },
-            name
-          }
-        ]
-      : [],
-    orchestration: null
-  }
-}
-
 const COPY = {
   failed: (outcome: string) => `The bot's turn ended without finishing (${outcome}).`,
   chatResult: (automation: string, message: string) => `Result of "${automation}":\n\n${message}`,
@@ -157,19 +135,25 @@ export async function deliverBotRunResult(
   if ('unavailable' in ended) {
     return { status: 'dispatch_failed', error: COPY.unavailable[ended.unavailable] }
   }
-  if (ended.outcome === 'cancellation') { return resultNote.leaveStopped(deps, result) }
-  if (ended.outcome !== 'success') {
-    const error = COPY.failed(ended.outcome)
-    const why =
-      ended.error ??
-      structuredAgentSessionRefusalLine(ended.refusal, tuiAgentDisplayName(bot.agent) ?? undefined)
+  if (ended.outcome === 'cancellation') {
+    return resultNote.leaveStopped(deps, result)
+  }
+  const failure = resolveBotRunFailure(ended, bot.agent, COPY.failed)
+  if (failure) {
+    const { error, why } = failure
     // When the Home Chat note carries the failure, Home Chat owns unread and notification (no duplicate banner).
     const noted = await resultNote.leaveFailure(deps, result, ended.message.trim() || why || error)
     if (!noted) {
       const silencedRun = target.runsIn === 'new' && target.resultsTo === 'chat'
       const body = BOT_COULD_NOT_FINISH_COPY.turnEnded(automation.name)
       const notice = { title: BOT_COULD_NOT_FINISH_COPY.title(bot.name), body }
-      notifyBotCouldNotFinish(deps, bot, automation, silencedRun ? notice : { ...notice, phone: false }, result.sessionId)
+      notifyBotCouldNotFinish(
+        deps,
+        bot,
+        automation,
+        silencedRun ? notice : { ...notice, phone: false },
+        result.sessionId
+      )
     }
     return { status: 'dispatch_failed', error: why ?? error }
   }
@@ -215,7 +199,7 @@ export async function deliverBotRunResult(
       await deps.sendToChat(
         bot,
         COPY.chatResult(automation.name, message),
-        runSender(result.sessionId, automation.name)
+        resultNote.runSender(result.sessionId, automation.name)
       )
       return completed
     } catch (error) {

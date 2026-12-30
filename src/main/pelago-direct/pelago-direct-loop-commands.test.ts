@@ -61,7 +61,7 @@ describe('a text without quotes around it', () => {
     'pelago bot dispatch --to Ben --title "The list" --body "Make the list"',
     'pelago bot dispatch --to Ben --title "The list" --body Make the list; git push',
     'pelago bot dispatch --to Ben --title "The list" --body Make the list | tee x',
-    'pelago bot create --name Ben --purpose Make the list'
+    'pelago bot create --offer --name Ben --purpose Make the list'
   ])('is not what stops this one: %s', (command) => {
     expect(botCommandRewriteReason(command, scope)).toBeNull()
   })
@@ -80,7 +80,7 @@ describe('a switch that is not there', () => {
     'pelago bot item set 3 --file a.png',
     'pelago bot item add --title "x" --description-file .env',
     'pelago bot doc write --file C:/elsewhere/a.docx --from a.md',
-    'pelago bot create --name Ben --style x',
+    'pelago bot create --offer --name Ben --style x',
     'git status --style x'
   ])('is not what stops this one: %s', (command) => {
     expect(botCommandRewriteReason(command, scope)).toBeNull()

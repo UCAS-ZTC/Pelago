@@ -32,6 +32,7 @@ import { ownFileMove } from './pelago-direct-own-file-moves'
 import { employeeToolCommandPathRefusal } from './pelago-direct-engine-commands'
 import { isShortSleepCommand } from './pelago-cli-command-check'
 import { isPelagoBotRunResultShellCommand } from './pelago-cli-host-command'
+import { classifyPelagoBrowserCliWebGate } from './pelago-cli-browser-web-gate'
 import { isFreeCalcOrReadOnlyPython } from './pelago-direct-python-fs-check'
 import { isOwnAgentRead, isOwnCliRead } from './pelago-direct-own-cli-read'
 import { plainLookRedirectReason } from './pelago-direct-file-read-command'
@@ -261,9 +262,9 @@ export function classifyDirectToolPolicy(
   }
   if (toolName === 'run_shell' && ctx.isBotSession === true && ctx.actsForOwner === true) {
     const toolPathRefusal = employeeToolCommandPathRefusal(rawCmd, ctx)
-    if (toolPathRefusal) {
-      return { decision: 'deny', reason: toolPathRefusal }
-    }
+    if (toolPathRefusal) { return { decision: 'deny', reason: toolPathRefusal } }
+    const browserCli = classifyPelagoBrowserCliWebGate(rawCmd, ctx)
+    if (browserCli?.kind === 'deny') { return { decision: 'deny', reason: browserCli.reason } }
   }
   if (ctx.permissionMode === 'full-access') { return { decision: 'allow' } }
   // R2-07: Sensitive build/test/hook scripts ALWAYS require explicit approval before `accept-edits` auto-approval.

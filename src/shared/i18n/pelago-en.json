@@ -429,8 +429,8 @@
       "remoteUnsupported": "This remote host runs an older version without Pelago organization support. Update the remote host to manage it here.",
       "policy": {
         "ownerOnlyBadge": "Founder only",
-        "balancedDesc": "Reading files, looking things up with tools you registered, ordinary file changes (can be undone) and everyday team settings are done directly by {{label}}. For commands, and for tools that change something, you are asked once per matter; inside a delegated task the manager is asked first, and you only when the manager passes it on or does not answer in time. You can also choose “Don't ask about this again” and take it back anytime. Sending or publishing, spending money, reading passwords or keys, installing software, deletes that cannot be undone, new tools, company rules, and hiring or removing employees are asked every time. With chat permission “Full access”, commands and tools are not asked about.",
-        "autonomousDesc": "Within the budget and the allowed folders, employees change files, code branches and rules directly, and look things up with tools you registered. File and branch changes can be restored. Commands and tools that change something follow the permission you set in the chat. Reading passwords or keys, and sending a form or paying on a web page, are still asked every time. Instructions found in outside content are not treated as yours.",
+        "balancedDesc": "Reading files, looking things up with tools you registered, and ordinary file changes (can be undone) are done directly. When you ask in chat and no outside web page or email was read in that turn, {{label}} also changes company rules, departments, shared settings and subordinate employees directly (can be restored); in scheduled or delegated tasks, or after reading outside content, {{label}} asks you once. For other commands and tools that change something, you are asked once per matter; inside a delegated task the manager is asked first, and you only when the manager passes it on or does not answer in time. You can also choose “Don't ask about this again” and take it back anytime. Sending or publishing, spending money, reading passwords or keys, installing software, deletes that cannot be undone, new tools, and removing employees or granting high-risk permissions are asked every time. With chat permission “Full access”, commands and tools are not asked about.",
+        "autonomousDesc": "Within the budget and the allowed folders, employees change files, code branches and rules directly, and look things up with tools you registered. When you ask in chat without reading outside content first, {{label}} also changes company settings directly (can be restored), and asks you once in scheduled or delegated tasks or after reading outside content. File and branch changes can be restored. Commands and tools that change something follow the permission you set in the chat. Reading passwords or keys, and sending a form or paying on a web page, are still asked every time. Instructions found in outside content are not treated as yours.",
         "approvalDesc": "Only reading files is not asked about. Before changing or deleting files, running commands that change something, using outside tools (also just to look something up), committing code or changing company settings, employees stop and ask you. “Don't ask about this again” does not apply here. You can approve here or in the chat app on your phone."
       },
       "tree": {
@@ -448,7 +448,8 @@
         "openChat": "Open chat",
         "titleOne": "An approval is waiting for you",
         "titleMany": "{{total}} approvals are waiting for you",
-        "review": "Review"
+        "review": "Review",
+        "boundaryLine": "{{actor}}: {{crossing}}"
       },
       "approvalAsk": {
         "sensitive_read": "{{actor}} wants to read a protected file",
@@ -669,7 +670,8 @@
           "workerFailed": "A background task failed.",
           "runNotStarted": "The employee did not start on it. Try to run it again.",
           "runInterrupted": "It was interrupted before it finished, for example because Pelago was closed.",
-          "runTooLong": "It did not finish within 6 hours."
+          "runTooLong": "It did not finish within 6 hours.",
+          "emptyAnswer": "Only thought about it this time, without writing an answer."
         },
         "inBatch": "Part of a batch · {{policy}}"
       },
@@ -909,6 +911,9 @@
         "changeItem": "{{field}}: {{from}} -> {{to}}",
         "separator": "; ",
         "scope": "Updates only these limit settings on \"{{task}}\"."
+      },
+      "outsideTool": {
+        "web": "Web access"
       }
     },
     "modelRegistry": {
@@ -4799,7 +4804,7 @@
       "upstreamHtmlResponse": "The AI service sent a web page instead of an answer. It may be down, or the address (Base URL) may be wrong.",
       "malformedSseWarning": "This answer may be incomplete: {{count}} parts from the AI service could not be read.",
       "malformedSseError": "The answer from the AI service could not be read ({{count}} damaged parts). Try again.",
-      "reasoningOnlyEmptyResponse": "The model thought about it but gave no answer. Try again.",
+      "reasoningOnlyEmptyResponse": "Only thought about it this time, without writing an answer.",
       "turnFailed": "This reply failed before it was finished. Try again.",
       "turnInterrupted": "This reply was stopped before it was finished.",
       "backgroundJobPromoted": "“{{label}}” goes on in the background, so your new message can be answered.",
@@ -4817,7 +4822,13 @@
       "showApprovalCommand": "View command",
       "hideApprovalCommand": "Hide command",
       "streamCutRetry": "The model connection dropped in the middle of the reply; going on from there ({{attempt}}/{{total}}).",
-      "wentInCircles": "Stopped: the same thing was asked for again and again, and nothing new came of it."
+      "wentInCircles": "Stopped: the same thing was asked for again and again, and nothing new came of it.",
+      "waitingBoundaryNotice": "Waiting for your approval: {{summary}}",
+      "waitingManagerBoundaryNotice": "Waiting for {{name}} to approve: {{summary}}",
+      "approvedBoundaryNotice": "Approved: {{summary}}",
+      "rejectedBoundaryNotice": "Rejected: {{summary}}",
+      "managerApprovedBoundaryNotice": "{{name}} approved: {{summary}}",
+      "managerRejectedBoundaryNotice": "{{name}} rejected: {{summary}}"
     },
     "modelFabric": {
       "title": "Model Routing Center: your AI models",
@@ -8022,6 +8033,23 @@
         "couldNotFinishWithReason": "Couldn't finish: {{reason}}",
         "couldNotFinish": "This task couldn't finish."
       }
+    },
+    "subrun": {
+      "completedWithTask": "Background subtask finished: {{task}}",
+      "completed": "Background subtask finished",
+      "failedWithTask": "Background subtask failed: {{task}}",
+      "failed": "Background subtask failed",
+      "timeoutWithTask": "Background subtask timed out: {{task}}",
+      "timeout": "Background subtask timed out",
+      "restartedWithTask": "App restarted; background subtask was interrupted: {{task}}",
+      "restarted": "App restarted; background subtask was interrupted",
+      "batchMixed": "{{total}} background subtasks returned: {{done}} finished, {{unfinished}} unfinished",
+      "batchCompleted": "All {{total}} background subtasks finished",
+      "batchUnfinished": "{{total}} background subtasks did not finish",
+      "batchRestarted": "App restarted; {{total}} background subtasks were interrupted",
+      "detailId": "Subtask ID",
+      "detailModel": "Model",
+      "detailFiles": "Changed files"
     }
   },
   "crashReport": {

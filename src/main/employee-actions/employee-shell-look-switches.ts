@@ -13,7 +13,29 @@ const PATH_TYPES = new Set(['leaf', 'container', 'any'])
 const HASH_ALGS = new Set(['sha1', 'sha256', 'sha384', 'sha512', 'md5'])
 const ENCODINGS = new Set(['utf8', 'utf8nobom', 'ascii', 'unicode', 'utf32', 'bigendianunicode', 'default', 'oem'])
 const SMALL_INT_RE = /^\d{1,5}$/
-const DEPTH_INT_RE = /^[0-5]$/
+const DEPTH_INT_RE = /^(?:[0-9]|1[0-9]|20)$/
+const PS_FILTER_FLAGS = new Set(['-filter', '-include', '-exclude'])
+const SAFE_PS_FILTER_PATTERN_RE = /^[A-Za-z0-9._*?, -]{1,120}$/
+
+function isSafePsFilterPattern(value: string): boolean {
+  return (
+    SAFE_PS_FILTER_PATTERN_RE.test(value) &&
+    !value.includes('..') &&
+    !value.startsWith('-')
+  )
+}
+
+/** Quotes simple unquoted glob tokens right after PowerShell `-Filter`/`-Include`/`-Exclude` (e.g. `-Filter *.md`). */
+export function withSafePsFilterPatterns(command: string): string {
+  if (!/^(?:get-childitem|gci|dir)(?:\.exe)?(?:\s|$)/i.test(command.trim())) {
+    return command
+  }
+  return command.replace(
+    /(\s-(?:filter|include|exclude)\s+)([A-Za-z0-9._*?, -]*[*?][A-Za-z0-9._*?,-]*)(?=\s|$)/gi,
+    (_match, flag: string, pat: string) =>
+      pat.includes('..') ? `${flag}${pat}` : `${flag}"${pat}"`
+  )
+}
 
 const LS_SHORT_RE = /^-[aAlh1trSFd]+$/
 const LS_LONG = new Set(['--all', '--almost-all', '--human-readable', '--reverse', '--directory', '--color=never'])
@@ -72,11 +94,17 @@ function isSafeSwitch(
       if (low === '-depth') {
         return next && !next.wasQuoted && DEPTH_INT_RE.test(next.text) ? { matched: true, consumeNext: true } : null
       }
+      if (PS_FILTER_FLAGS.has(low)) {
+        return next && isSafePsFilterPattern(next.text) ? { matched: true, consumeNext: true } : null
+      }
       return DIR_FLAGS.has(low) ? { matched: true, consumeNext: false } : null
     case 'gci':
     case 'get-childitem':
       if (low === '-depth') {
         return next && !next.wasQuoted && DEPTH_INT_RE.test(next.text) ? { matched: true, consumeNext: true } : null
+      }
+      if (PS_FILTER_FLAGS.has(low)) {
+        return next && isSafePsFilterPattern(next.text) ? { matched: true, consumeNext: true } : null
       }
       return GCI_FLAGS.has(low) ? { matched: true, consumeNext: false } : null
     case 'tree':
@@ -183,7 +211,7 @@ const GIT_DIRSTAT_FLAG_RE = /^--dirstat(?:=[a-z0-9,]+)?$/
 const GIT_CONTENT_FLAG_RE =
   /^(?:-[puUWcm]|--patch(?:-[a-z-]+)?|--unified(?:=.*)?|-U\d*|--word-diff(?:[-=].*)?|--raw|--cc|--function-context|-L|-S.*|-G.*|--pickaxe(?:-[a-z-]+)?(?:=.*)?|--ext-diff|--textconv|-O.*|--orderfile(?:=.*)?|--format(?:=.*)?|--pretty=(?:format|tformat):.*|-[a-z0-9]*[puUW][a-z0-9]*)$/
 const GIT_LOG_EXTRA_CONTENT_RE = /^-[a-z0-9]*[cm][a-z0-9]*$/
-const HEX_SHA_RE = /^[0-9a-f]{4,64}$/i
+const SAFE_COMMIT_HEAD_RE = /^HEAD(?:[~^]\d*)*$/
 
 function isGitMetadataOnlyFlag(arg: string): boolean {
   return GIT_METADATA_ONLY_FLAGS.has(arg) || GIT_DIRSTAT_FLAG_RE.test(arg)
@@ -249,10 +277,12 @@ export function showsGitFileContents(command: string): boolean {
       const hasMetadataOnly = beforeDd.some(isGitMetadataOnlyFlag)
       const hasContentFlag = beforeDd.some((arg) => GIT_CONTENT_FLAG_RE.test(arg))
       const hasColonSpec = beforeDd.some((arg) => !arg.startsWith('-') && arg.includes(':'))
-      const hexPositionalCount = beforeDd.filter((arg) => !arg.startsWith('-') && HEX_SHA_RE.test(arg)).length
-      // `git show --stat <blob_sha>` ignores `--stat` and prints the full blob plaintext;
-      // `git diff --stat/--shortstat/--dirstat <sha1> <sha2>` only emits summary metadata.
-      const blobRisk = sub === 'show' && hexPositionalCount > 0
+      const hasNonHeadPositional = beforeDd.some(
+        (arg) => !arg.startsWith('-') && !SAFE_COMMIT_HEAD_RE.test(arg)
+      )
+      // `git show --stat <blob_sha|blob_tag>` ignores `--stat` and prints the full blob plaintext;
+      // only plain `HEAD` refs are guaranteed commits without inspecting git objects.
+      const blobRisk = sub === 'show' && hasNonHeadPositional
       if (!hasMetadataOnly || hasContentFlag || hasColonSpec || blobRisk) {
         return true
       }

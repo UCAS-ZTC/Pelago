@@ -23,6 +23,10 @@ export type PelagoGovernanceRequest = {
   existingEventRuleCreatorBotId?: string | null
   /** True when the request tries to modify `governancePolicy` or elevate high-risk authority. */
   touchesPrivilegePolicy?: boolean
+  /** True when `shared_memory.edit` takes away notes instead of adding or rewriting some. */
+  removesSharedMemory?: boolean
+  /** True when `department.delete` also deletes the department's channel, whose messages cannot be brought back. */
+  deletesChannel?: boolean
   /** True when `bot.org.assign` alters a bot's department assignment. */
   touchesDepartment?: boolean
   /** True when `bot.org.assign` changes the role of a bot currently holding `lead` or department head. */
@@ -93,6 +97,8 @@ export type PelagoGovernanceEvalInput = {
   turnActsForOwner: boolean
   /** The owner wrote this turn's message: no scheduled task and no task from a manager is under way. */
   ownerIsAsking?: boolean
+  /** True when the session (or a sub-agent) read untrusted external web/email content during this turn. */
+  turnReadExternalContent?: boolean
   bots: readonly Bot[]
   departments?: readonly PelagoDepartmentRecord[]
   policy: PelagoGovernancePolicy

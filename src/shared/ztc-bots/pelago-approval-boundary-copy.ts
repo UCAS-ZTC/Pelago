@@ -81,6 +81,21 @@ export function makeApprovalLocaleTranslate(locale: ApprovalCopyLocale = 'en'): 
   }
 }
 
+const WEB_OUTSIDE_TOOL_TARGET_RE =
+  /^(?:web|browser|controlled web access(?:\s*\([^)]*\))?|controlled built-in browser|web_search|web_fetch|web_read|browser_open)$/i
+
+function localizeOutsideToolTarget(
+  rawTarget: string | undefined,
+  t: ApprovalTranslateFn
+): string | undefined {
+  if (!rawTarget) {
+    return undefined
+  }
+  return WEB_OUTSIDE_TOOL_TARGET_RE.test(rawTarget.trim())
+    ? t('ztc.org.outsideTool.web', BOUNDARY_SHEET_WORDS['ztc.org.outsideTool.web']![0])
+    : rawTarget
+}
+
 export function formatBoundaryCrossing(
   detail: PelagoApprovalBoundaryDetail | null,
   boundary: PelagoApprovalBoundary | null,
@@ -91,7 +106,9 @@ export function formatBoundaryCrossing(
     actionKind: boundary ? DEFAULT_ACTION_FOR_BOUNDARY[boundary] : 'workspace_work',
     ...(fallbackTarget ? { target: fallbackTarget } : {})
   }
-  const target = effective.target ?? fallbackTarget ?? undefined
+  const rawTarget = effective.target ?? fallbackTarget ?? undefined
+  const target =
+    effective.actionKind === 'outside_tool' ? localizeOutsideToolTarget(rawTarget, t) : rawTarget
   if (effective.actionKind === 'git_push') {
     if (effective.fileCount && target && effective.branch) {
       return t(
@@ -170,6 +187,9 @@ function formatScopeSentence(
 function requestedName(payload: Record<string, unknown> | null): string | null {
   if (payload?.kind !== 'matter_request') {
     return null
+  }
+  if (payload.targetKind === 'tool_web' || payload.targetKind === 'tool_browser') {
+    return 'web'
   }
   const stored = typeof payload.displayTarget === 'string' ? payload.displayTarget : ''
   const asked = typeof payload.what === 'string' ? payload.what.trim() : ''

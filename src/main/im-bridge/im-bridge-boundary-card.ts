@@ -33,7 +33,7 @@ export function buildImBoundaryGovernanceCard(input: {
     `**${four.whoLabel}**: ${clean(four.who, 64)}`,
     `**${four.matterLabel}**: ${clean(four.matter, 160)}`,
     `**${four.crossingLabel}**: ${clean(four.crossing, 240)}`,
-    `**${four.reasonLabel}**: ${clean(four.reason, 280)}`,
+    ...(four.hasEmployeeReason ? [`**${four.reasonLabel}**: ${clean(four.reason, 280)}`] : []),
     `**${four.scopeLabel}**: ${clean(four.scope, 240)}`
   ]
   if (input.isIrreversible && !input.resolvedBanner) {

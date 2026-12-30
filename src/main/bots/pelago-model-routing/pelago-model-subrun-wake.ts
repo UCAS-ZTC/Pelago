@@ -84,13 +84,17 @@ export function buildModelSubrunWakePrompt(
       : `All ${records.length} async model subtasks in this batch have finished. Review the combined results below and continue your task.`
 
   const sections = records.map((rec) => {
+    const taskLine = rec.promptPreview?.trim()
+      ? `Task: ${inlineUntrusted(rec.promptPreview, 120)}`
+      : null
     const filesLine =
       rec.modifiedFiles.length > 0
         ? `Modified files: ${rec.modifiedFiles.map((f) => inlineUntrusted(f, 200)).join(', ')}`
         : null
     const body = rec.summary?.trim() || rec.errorMessage?.trim() || '(no output)'
     return [
-      `Subtask ${rec.runId} · ${rec.status} · ${inlineUntrusted(modelTagOf(rec), 120)} [${rec.tier}]`,
+      `Subtask ${rec.runId} \u00b7 ${rec.status} \u00b7 ${inlineUntrusted(modelTagOf(rec), 120)} [${rec.tier}]`,
+      ...(taskLine ? [taskLine] : []),
       ...(filesLine ? [filesLine] : []),
       fenceQuotedText(body)
     ].join('\n')

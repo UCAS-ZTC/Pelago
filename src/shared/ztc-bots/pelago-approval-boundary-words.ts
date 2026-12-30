@@ -181,6 +181,7 @@ export const BOUNDARY_SHEET_WORDS: Record<string, TrilingualEntry> = {
   'ztc.org.boundaryCross.outsideFolderWrite': ['Edit files outside the workspace', '修改工作目录之外的文件', '修改工作目錄之外的檔案'],
   'ztc.org.boundaryCross.outsideToolTarget': ['Use tool outside permissions: {{target}}', '使用权限之外的工具：{{target}}', '使用權限之外的工具：{{target}}'],
   'ztc.org.boundaryCross.outsideTool': ['Use a tool outside permissions', '使用权限之外的工具', '使用權限之外的工具'],
+  'ztc.org.outsideTool.web': ['Web access', '联网', '聯網'],
   'ztc.org.boundaryCross.installPackageTarget': ['Install software package: {{target}}', '安装软件包：{{target}}', '安裝套件：{{target}}'],
   'ztc.org.boundaryCross.installPackage': ['Install a new software package', '安装新的软件包', '安裝新的套件'],
   'ztc.org.boundaryCross.systemChangeTarget': ['Change system settings or other processes: {{target}}', '改动系统设置或其他进程：{{target}}', '改動系統設定或其他行程：{{target}}'],

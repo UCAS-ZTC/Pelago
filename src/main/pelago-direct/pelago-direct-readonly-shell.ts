@@ -28,6 +28,7 @@ import {
   buildSafeReadOnlyGitArgvFromParsed,
   safeReadOnlyGitConfigPrefix
 } from './pelago-direct-readonly-git-argv'
+import { isSafeReadOnlyGetCommand } from './pelago-direct-readonly-ps'
 
 export { READONLY_GIT_NEGATIVE_PATHSPECS, safeReadOnlyGitConfigPrefix }
 
@@ -291,6 +292,9 @@ export function isStrictReadOnlyShellCommand(
       )
     }
   }
+  if (isSafeReadOnlyGetCommand(trimmed, options?.actsForOwner !== false)) {
+    return true
+  }
   return parseStrictReadOnlyGitCommand(trimmed, options) !== null
 }
 
@@ -306,6 +310,8 @@ export function buildSafeReadOnlyGitArgv(
     resolvedTargetDir?: string
     /** Custom `[filter "<name>"]` drivers discovered in the repo config to neutralize via `-c`. */
     disableFilters?: readonly string[]
+    /** Additional negative pathspecs (e.g. files renamed from protected secrets). */
+    extraNegativePathspecs?: readonly string[]
   }
 ): string[] | null {
   const parsed = parseStrictReadOnlyGitCommand(command, { ...options, skipRepoConfigCheck: true })

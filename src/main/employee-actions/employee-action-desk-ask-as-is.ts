@@ -10,6 +10,7 @@ import {
   buildShellGovernanceProposal,
   type ExecutionGovernanceDecision
 } from '../pelago-direct/pelago-direct-governance-policy'
+import type { PelagoDirectMcpToolMeta } from '../pelago-direct/pelago-direct-mcp-schema'
 import type { DirectToolDispatchContext } from '../pelago-direct/pelago-direct-tool-dispatch-helpers'
 import { buildExecutionApprovalRequest } from '../pelago-direct/pelago-direct-tool-exec-proposal'
 import type { EmployeeActionRequest } from './employee-action'
@@ -24,7 +25,10 @@ export function buildAskAsIsProposal(
   engine: string
 ): { call: EmployeeToolCall; decision: Proposal; server?: string } {
   if (verdict.command !== undefined && verdict.command !== '') {
-    const call = { tool: 'run_shell', args: { command: verdict.command } }
+    const call = {
+      tool: 'run_shell',
+      args: { command: verdict.command, ...(verdict.purpose ? { purpose: verdict.purpose } : {}) }
+    }
     const decision = buildShellGovernanceProposal(verdict.command, false, { onOtherEngine: true })
     if (decision.mode === 'governance_proposal') {
       return { call, decision }
@@ -59,7 +63,9 @@ export function describeAskAsIsAction(action: EmployeeActionRequest['action']): 
     answer: 'ask-as-is',
     label: action.kind === 'command' ? action.command : `${action.kind} ${detail}`,
     detail,
-    ...(action.kind === 'command' ? { command: action.command } : {})
+    ...(action.kind === 'command'
+      ? { command: action.command, ...(action.purpose ? { purpose: action.purpose } : {}) }
+      : {})
   }
 }
 
@@ -99,19 +105,7 @@ export async function buildAskAsIsApprovalSheet(input: {
     actorBotId: ctx.botId,
     decision,
     governancePolicy,
-    mcpMeta: server
-      ? {
-          qualifiedName: call.tool,
-          serverName: server,
-          serverDigest: '',
-          rawToolName: call.tool,
-          displayToolName: call.tool,
-          description: '',
-          readOnlyHint: false,
-          destructiveHint: true,
-          irTool: { name: call.tool, description: '', inputSchema: { type: 'object' } }
-        }
-      : undefined,
+    mcpMeta: askAsIsFallbackMcpMeta(server, call.tool),
     resolvedFile: null,
     preApprovalSnap: null,
     preGitCheck: null,
@@ -129,4 +123,22 @@ export async function buildAskAsIsApprovalSheet(input: {
       : { actionKind: 'unclear' }
   })
   return { call, decision, waitNotice: built.waitNotice, sheet: built.request }
+}
+
+/** Synthesizes fallback MCP metadata for an unclassified other-engine action sheet. */
+export function askAsIsFallbackMcpMeta(server: string | undefined, toolName: string): PelagoDirectMcpToolMeta | undefined {
+  if (!server) {
+    return undefined
+  }
+  return {
+    qualifiedName: toolName,
+    serverName: server,
+    serverDigest: '',
+    rawToolName: toolName,
+    displayToolName: toolName,
+    description: '',
+    readOnlyHint: false,
+    destructiveHint: true,
+    irTool: { name: toolName, description: '', inputSchema: { type: 'object' } }
+  }
 }

@@ -2,6 +2,7 @@
 // `end_turn` silently after a rejection, and formats an internal continuation prompt so the model
 // can proceed with remaining work or explain where things stand within the same open turn.
 import { BoundedMap } from '../../../shared/collections/bounded-map'
+import { hasVisibleAnswerText } from '../../../shared/agent-session/lifecycle/empty-answer-guard'
 import type { EmployeeAction } from '../../employee-actions/employee-action'
 import { AFTER_REFUSAL_LINES, refusedStepLine } from '../../employee-actions/employee-refusal-words'
 import type { AcpDialect } from '../acp-dialects/acp-dialect'
@@ -158,7 +159,7 @@ export function createAcpRefusalContinuation(input: {
         activeClientMessageId === null ||
         update.sessionUpdate !== 'agent_message_chunk' ||
         update.content.type !== 'text' ||
-        update.content.text.trim().length === 0
+        !hasVisibleAnswerText(update.content.text)
       ) {
         return
       }

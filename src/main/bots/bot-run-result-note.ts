@@ -1,5 +1,10 @@
 // An automation run's result as a note in its bot's Chat: the person sees it, the bot reads it later.
 
+import type { AgentMessageSource } from '../../shared/agent-session/journal/agent-session-message-source'
+import {
+  formatOrcaSessionAddress,
+  isOrcaSessionId
+} from '../../shared/agent-session/identity/orca-session-address'
 import type { OrcaRuntimeService } from '../runtime/orca-runtime'
 import type { AutomationBotTarget } from '../../shared/automations/automation-definition'
 import { hasAutomationSchedule } from '../../shared/automation-event-triggers'
@@ -17,6 +22,26 @@ import { writeStructuredAgentSessionOrcaNote } from '../native-chat/agent-sessio
 import { requireStructuredHost, type runtimeBotChats } from './bot-chat-session'
 import type { Bot } from '../../shared/bot-types'
 import type { BotRunResult } from './bot-run-results'
+
+/** The run's conversation as the Chat shows the sender of its result. */
+export function runSender(sessionId: string, name: string): AgentMessageSource {
+  return {
+    kind: 'agent',
+    senders: isOrcaSessionId(sessionId)
+      ? [
+          {
+            party: {
+              address: formatOrcaSessionAddress(sessionId),
+              terminalHandle: null,
+              orcaSessionId: sessionId
+            },
+            name
+          }
+        ]
+      : [],
+    orchestration: null
+  }
+}
 
 export type BotRunNoteDependencies = {
   /** An Orca note in the bot's Chat: the agent reads it only with the person's next message. */

@@ -100,6 +100,7 @@ const isFields = (value: unknown): value is Fields =>
 const keyOf = (name: string): string => name.toLowerCase().replace(/[^a-z]/g, '')
 const COMMAND_KEYS = new Set(['command', 'commandline', 'cmd', 'script'])
 const CWD_KEYS = new Set(['cwd', 'workingdirectory', 'workingdir', 'workdir'])
+const PURPOSE_KEYS = new Set(['purpose', 'reason', 'description', 'justification', 'explanation'])
 const PATH_KEYS = new Set(
   ('path paths file files filepath filename targetfile absolutepath directory directorypath dir ' +
     'searchpath searchdirectory source src destination dest oldpath newpath from to uri').split(' ')
@@ -169,7 +170,7 @@ function pathsOf(facts: AcpCallFacts, inputs: readonly Fields[]): string[] | nul
 
 function commandOf(
   inputs: readonly Fields[]
-): { command: string; cwd?: string } | 'none' | 'unclear' {
+): { command: string; cwd?: string; purpose?: string } | 'none' | 'unclear' {
   const commands = new Set(inputs.flatMap((input) => values(input, COMMAND_KEYS)))
   const folders = new Set(inputs.flatMap((input) => values(input, CWD_KEYS)))
   const isList = inputs.some((input) =>
@@ -180,7 +181,16 @@ function commandOf(
   }
   const [command] = commands
   const [cwd] = folders
-  return command === undefined ? 'none' : { command, ...(cwd === undefined ? {} : { cwd }) }
+  if (command === undefined) {
+    return 'none'
+  }
+  const rawPurpose = inputs.flatMap((input) => values(input, PURPOSE_KEYS)).at(-1)?.trim()
+  const purpose = rawPurpose && rawPurpose !== command.trim() ? rawPurpose : undefined
+  return {
+    command,
+    ...(cwd === undefined ? {} : { cwd }),
+    ...(purpose ? { purpose } : {})
+  }
 }
 
 function mcpOf(facts: AcpCallFacts, inputs: readonly Fields[]): EmployeeAction | null {

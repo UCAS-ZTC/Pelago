@@ -11,11 +11,7 @@ import { parseSafeLocalGitCommitCommandSteps } from './pelago-direct-git-commit-
 import { scrubDirectToolText } from './pelago-direct-output-sanitizer'
 import { resolveSandboxedDirPath } from './pelago-direct-path-sandbox'
 import { readOnlyPythonCommandOpens, stripUntrustedPythonEnv } from './pelago-direct-python-fs-check'
-import { inspectReadOnlyGitRepoSync } from './pelago-direct-readonly-git-repo'
-import {
-  buildSafeReadOnlyGitArgv,
-  parseStrictReadOnlyGitCommand
-} from './pelago-direct-readonly-shell'
+import { resolveSafeDirectReadOnlyGitArgs } from './pelago-direct-readonly-git-inspect'
 import {
   compressPostScrubShellOutput,
   recordRtkCompressionToFinopsLedger,
@@ -198,36 +194,25 @@ export async function runDirectSandboxedShell(args: {
   if (readOnlyPythonCommandOpens(command, { ...gitScope, env }) !== null) {
     stripUntrustedPythonEnv(env)
   }
-  const parsedReadOnlyGit = directCli
+  const readOnlyGit = directCli
     ? null
-    : parseStrictReadOnlyGitCommand(command, { ...gitScope, skipRepoConfigCheck: true })
-  let safeReadOnlyGitArgs: string[] | null = null
-  if (parsedReadOnlyGit) {
-    let resolvedTargetDir: string | undefined
-    if (parsedReadOnlyGit.targetDir) {
-      resolvedTargetDir = (
-        await resolveSandboxedDirPath(args.launchDirectory, parsedReadOnlyGit.targetDir, gitScope)
-      ).dirPath
+    : await resolveSafeDirectReadOnlyGitArgs(command, dirPath, gitScope)
+  if (readOnlyGit?.kind === 'refused') {
+    return {
+      exitCode: 1,
+      signal: null,
+      timedOut: false,
+      outputTruncated: false,
+      stdout: '',
+      stderr: readOnlyGit.reason,
+      combinedText: `${readOnlyGit.reason}\nexit_code=1`,
+      isError: true
     }
-    const inspectDir = resolvedTargetDir ?? dirPath
-    const inspectRoot = parsedReadOnlyGit.matchedRoot ?? args.launchDirectory
-    const inspectRoots = parsedReadOnlyGit.allowedRoots ?? [args.launchDirectory]
-    const repoInfo = inspectReadOnlyGitRepoSync(inspectDir, inspectRoot, inspectRoots, {
-      isExplicitC: Boolean(resolvedTargetDir)
-    })
-    if (!repoInfo.gitBoundarySafe || repoInfo.hasInclude) {
-      throw new Error('Refusing read-only Git command on a repository with unsafe .git boundary or include directives.')
-    }
-    safeReadOnlyGitArgs = buildSafeReadOnlyGitArgv(command, {
-      ...gitScope,
-      ...(resolvedTargetDir ? { resolvedTargetDir } : {}),
-      disableFilters: repoInfo.filterNames
-    })
   }
   const invocation = directCli
     ? directCli
-    : safeReadOnlyGitArgs
-      ? { program: await resolveTrustedSystemGitProgram(env), args: safeReadOnlyGitArgs, env }
+    : readOnlyGit
+      ? { program: await resolveTrustedSystemGitProgram(env), args: readOnlyGit.args, env }
       : { ...(await resolveShellInvocation(command)), env }
 
   const res = await runProcess(
