@@ -253,13 +253,29 @@ export async function recordRecoveredFileChanges(
         snapshotOmittedReason: 'blob_write_failed'
       }
     const diffPatch = buildDiffPreview(resolved.displayPath, recovered, live)
+    const rawPeer =
+      mutation.evidence?.kind === 'codex_move_dest'
+        ? mutation.evidence.srcPath
+        : mutation.evidence?.kind === 'codex_move_src'
+          ? mutation.evidence.destPath
+          : undefined
+    const movePeerPath = rawPeer
+      ? isAbsolute(rawPeer)
+        ? resolve(windowsFsPath(rawPeer))
+        : resolve(windowsFsPath(ctx.launchDirectory), rawPeer)
+      : undefined
     await recordPostExecutionAudit(
       call,
       { path: mutation.rawPath },
       ctx,
       {
         ...(options?.approvedProposalId ? { approvedProposalId: options.approvedProposalId } : {}),
-        fileTarget: { absPath: resolved.absPath, displayPath: resolved.displayPath, before }
+        fileTarget: {
+          absPath: resolved.absPath,
+          displayPath: resolved.displayPath,
+          before,
+          ...(movePeerPath ? { movePeerPath } : {})
+        }
       },
       { isError: false, ...(diffPatch ? { diffPatch } : {}) }
     )

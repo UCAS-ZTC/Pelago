@@ -48,6 +48,7 @@ import { isHostControlledBrowserAvailable } from './pelago-direct-browser-port'
 import { classifyBrowserDirectToolPolicy } from './pelago-direct-browser-policy'
 import { PELAGO_DIRECT_VAULT_TOOLS, isPelagoDirectVaultToolName } from './pelago-direct-vault-tool-defs'
 import { classifyWebAndVaultDirectToolPolicy } from './pelago-direct-vault-governance'
+import { classifyUndoFileDirectToolPolicy } from './pelago-direct-undo-tool-def'
 
 export {
   isSafeIsolatedWorkerCheckCommand,
@@ -245,6 +246,7 @@ export function classifyDirectToolPolicy(
   if (ctx.interactionMode === 'plan' || ctx.interactionMode === 'ask') {
     return readOnlyInteractionRefusal(ctx.interactionMode, `Tool "${toolName}"`)
   }
+  if (toolName === 'undo_file_change') { return classifyUndoFileDirectToolPolicy(args, ctx) }
   const rawPath = directFileToolPath(toolName, args)
   const rawCmd = readStr(args, 'command')
   const rawCwd = readStr(args, 'cwd')

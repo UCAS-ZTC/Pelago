@@ -3,6 +3,8 @@ import type { Translate } from '@/i18n/use-translate'
 
 export function pelagoToolWords(toolName: string, t: Translate): string | null {
   switch (toolName.trim().toLowerCase()) {
+    case 'undo_file_change':
+      return t('pelago.toolWords.undoFileChange', 'Restore an earlier file')
     case 'im_send_file':
       return t('pelago.toolWords.imSendFile', 'Send a file to a chat app')
     case 'vault_http_request':

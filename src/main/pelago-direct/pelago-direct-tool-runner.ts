@@ -22,26 +22,19 @@ import { execDirectControlledBrowserTool } from './pelago-direct-browser-executo
 import type { PelagoBrowserAuditMeta } from './pelago-direct-browser-governance'
 import type { ControlledBrowserPinnedTargetExpectation } from './pelago-direct-browser-port'
 import { execDirectExtractGrounded } from './pelago-direct-extract-tool'
-import {
-  execDirectResolveReference,
-  type DirectReferenceResolverFn
-} from './pelago-direct-reference-tool'
-import {
-  execDirectGeneratePresentation,
-  execDirectVerifyPresentation
-} from '../pelago-presentations/pelago-presentation-direct-tools'
+import { execDirectResolveReference, type DirectReferenceResolverFn } from './pelago-direct-reference-tool'
+import { execDirectGeneratePresentation, execDirectVerifyPresentation } from '../pelago-presentations/pelago-presentation-direct-tools'
 import { execDirectEditPresentation } from '../pelago-presentations/pelago-pptx-edit-direct-tool'
 import { OFFICE_TOOL_EXECUTORS } from '../pelago-office-files/pelago-office-direct-tools'
+import type { PelagoDirectExecutionGovernanceBridge } from './pelago-direct-exec-governance-helpers'
+import { execDirectUndoFileChange } from './pelago-direct-undo-tool-def'
 import { officeToolInsteadOfText } from './pelago-direct-file-write-tools'
 import { memoryRewriteRefusal } from './pelago-direct-own-memory-guard'
 import { execDirectGrep, execDirectListFiles } from './pelago-direct-search-tools'
 import type { PelagoDirectToolName } from './pelago-direct-tool-definitions'
 import { execDirectWebFetch, execDirectWebSearch } from './pelago-direct-web-executor'
 import type { PelagoWebAuditMeta } from './pelago-direct-web-governance'
-import {
-  execDirectVaultHttpRequest,
-  execDirectVaultListCredentials
-} from './pelago-direct-vault-executor'
+import { execDirectVaultHttpRequest, execDirectVaultListCredentials } from './pelago-direct-vault-executor'
 import { execDirectServerTool } from './pelago-direct-server-executor'
 import type { PelagoVaultProxyAuditMeta } from './pelago-direct-vault-governance'
 import type { PinnedVaultApprovalState } from './pelago-direct-vault-precheck'
@@ -65,7 +58,9 @@ export type DirectToolExecutionOutput = {
 export type DirectToolRunContext = {
   launchDirectory: string
   sessionId: string
+  turnId?: string
   botId?: string
+  undoFileChange?: PelagoDirectExecutionGovernanceBridge['undoFileChange']
   actsForOwner?: boolean
   readOnlyMode?: ReadOnlySessionMode | null
   isStructuredWorkerSession?: boolean
@@ -251,6 +246,7 @@ const DIRECT_SANDBOXED_TOOL_EXECUTORS = {
   write_file: (args, ctx) => execWriteFile(args, ctx),
   edit_file: (args, ctx) => execEditFile(args, ctx),
   delete_file: (args, ctx) => execDeleteFile(args, ctx),
+  undo_file_change: (args, ctx) => execDirectUndoFileChange(args, ctx),
   extract_grounded: (args, ctx) => execDirectExtractGrounded(args, ctx),
   resolve_reference: (args, ctx, secrets) => execDirectResolveReference(args, ctx, secrets),
   generate_presentation: (args, ctx) => execDirectGeneratePresentation(args, ctx),

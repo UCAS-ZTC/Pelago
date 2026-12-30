@@ -147,6 +147,14 @@ export type PelagoExecFileAfterSnapshot = {
   sha256: string | null
   byteLength: number
   diffPreview?: string
+  sessionId?: string
+  turnId?: string
+  callId?: string
+  movePeerPath?: string
+  isUndo?: boolean
+  undoOfAuditIds?: string[]
+  restoredToAt?: number
+  backupDisplayPath?: string
 }
 
 export type PelagoExecGitBeforeSnapshot = {

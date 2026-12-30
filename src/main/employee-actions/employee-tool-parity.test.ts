@@ -73,6 +73,7 @@ it('tells the other engines about them, and Pelago Direct not', () => {
       'bot doc write',
       'bot doc edit',
       'bot doc check',
+      'bot doc undo',
       'bot web read',
       'bot browser open',
       'bot browser scroll',
@@ -90,5 +91,6 @@ it('tells the other engines about them, and Pelago Direct not', () => {
   expect(directRules).not.toContain('bot doc read')
   expect(directRules).not.toContain('bot doc write')
   expect(directRules).not.toContain('bot doc edit')
+  expect(directRules).not.toContain('bot doc undo')
   expect(directRules).not.toContain('bot browser open')
 })

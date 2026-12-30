@@ -1,6 +1,17 @@
 // Words people and models use for a file type when they look for the tool that makes it. A search such as
 // "spreadsheet xlsx excel create table" holds words no description has, so one of these is enough.
 const KEYWORDS_BY_TOOL: Readonly<Record<string, readonly string[]>> = {
+  undo_file_change: [
+    'undo',
+    'revert',
+    'restore',
+    'rollback',
+    '\u64a4\u9500',
+    '\u64a4\u56de',
+    '\u6062\u590d',
+    '\u8fd8\u539f',
+    '\u56de\u9000'
+  ],
   create_document: ['word', 'docx', '\u6587\u6863', '\u6587\u6a94', '\u6587\u4ef6\u6a94'],
   edit_document: [
     'word',

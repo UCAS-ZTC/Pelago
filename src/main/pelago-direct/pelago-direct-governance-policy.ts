@@ -6,35 +6,20 @@ import type { PelagoWebAccessPolicy } from '../../shared/ztc-bots/pelago-web-acc
 import type { ReadOnlySessionMode } from '../bots/bot-look-around-policy'
 import { isGitCommitShellCommand } from '../bots/pelago-org/pelago-exec-git-rollback'
 import { classifyA2aDelegateGovernanceGate } from './pelago-direct-a2a-governance'
-import {
-  isSafeIsolatedWorkerCheckCommand,
-  isSafeSingleStructuredWorkerCommand
-} from './pelago-direct-bot-report-command'
+import { isSafeIsolatedWorkerCheckCommand, isSafeSingleStructuredWorkerCommand } from './pelago-direct-bot-report-command'
 import { isGovernedBotCommand } from './pelago-direct-bot-text-file'
 import { ownFileMove } from './pelago-direct-own-file-moves'
 import { employeeToolCommandPathRefusal } from './pelago-direct-engine-commands'
-import {
-  botCommandRewriteReason,
-  companyToolCommandRedirect,
-  workflowCommandRedirect
-} from './pelago-direct-bot-command-rewrite'
+import { botCommandRewriteReason, companyToolCommandRedirect, workflowCommandRedirect } from './pelago-direct-bot-command-rewrite'
 import { classifyBrowserActionGovernanceGate } from './pelago-direct-browser-governance'
 import { ownFileDeleteRedirect } from './pelago-direct-file-delete-command'
 import { plainLookRedirectReason, type PlainLookScope } from './pelago-direct-file-read-command'
 import { isEmployeeHome, readableFolders } from './pelago-direct-plain-read'
 import type { PelagoDirectMcpToolMeta } from './pelago-direct-mcp-schema'
 import { classifyMcpToolGovernanceGate } from './pelago-direct-mcp-readonly'
-import {
-  classifyAutonomousWorkerBuildGate,
-  classifyDirectCollabGovernanceGate,
-  classifySecretReadGovernanceGate
-} from './pelago-direct-governance-rules'
+import { classifyAutonomousWorkerBuildGate, classifyDirectCollabGovernanceGate, classifySecretReadGovernanceGate } from './pelago-direct-governance-rules'
 import { isStrictReadOnlyShellCommand } from './pelago-direct-readonly-shell'
-import {
-  directFileToolPath,
-  directFileToolVerb,
-  isDirectFileChangeTool
-} from './pelago-direct-file-write-tools'
+import { directFileToolPath, directFileToolVerb, isDirectFileChangeTool } from './pelago-direct-file-write-tools'
 import type { PelagoDirectPermissionMode } from './pelago-direct-tool-definitions'
 import { hasDirectSessionFileWrites } from './pelago-direct-tool-registry'
 import { isShortSleepCommand } from './pelago-cli-command-check'
@@ -184,6 +169,11 @@ export function classifyExecutionGovernanceGate(input: {
   const secretReadDecision = classifySecretReadGovernanceGate(input)
   if (secretReadDecision) {
     return secretReadDecision
+  }
+  if (input.toolName === 'undo_file_change') {
+    return input.actsForOwner
+      ? { mode: 'pass' }
+      : { mode: 'deny', reason: 'Execution tool "undo_file_change" is blocked on external/untrusted triggers (requires verified owner provenance).' }
   }
 
   const isMcp = Boolean(input.mcpMeta)

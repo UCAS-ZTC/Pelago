@@ -24,6 +24,7 @@ const BUILTIN_DIRECT_TOOL_DESCRIPTORS: readonly DirectToolDescriptor[] = [
   { name: 'write_file', accessKind: 'edit', compactCategory: 'core', untrustedOutput: false },
   { name: 'edit_file', accessKind: 'edit', compactCategory: 'core', untrustedOutput: false },
   { name: 'delete_file', accessKind: 'delete', compactCategory: 'files_extra', untrustedOutput: false },
+  { name: 'undo_file_change', accessKind: 'edit', compactCategory: 'core', untrustedOutput: false },
   { name: 'run_shell', accessKind: 'shell', compactCategory: 'core', untrustedOutput: false },
   { name: 'run_batch_script', accessKind: 'batch', compactCategory: 'files_extra', untrustedOutput: false },
   { name: 'ask_user_question', accessKind: 'question', compactCategory: 'files_extra', untrustedOutput: false },

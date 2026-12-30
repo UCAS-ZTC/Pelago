@@ -9,6 +9,7 @@ import {
   type PelagoDirectCollabToolName
 } from './pelago-direct-collab-tool-defs'
 import { directFileToolPath, isDirectFileChangeTool } from './pelago-direct-file-write-tools'
+import { finalizeDirectUndoAndHint } from './pelago-direct-undo-tool-def'
 import { shellDefaultUntrustedLabel } from './pelago-direct-python-fs-check'
 import type { PelagoDirectMcpToolMeta } from './pelago-direct-mcp-schema'
 import type { PendingDirectToolCall } from './pelago-direct-stream-iteration'
@@ -210,6 +211,7 @@ export async function dispatchDirectSandboxedToolCall(args: {
       webAccessPolicy: postWaitWebPolicy,
       governancePolicy,
       vaultSecrets: liveCtx.secrets,
+      undoFileChange: liveCtx.pelagoDirectCollab?.executionGovernance?.undoFileChange,
       ...(pinnedVaultApproval ? { pinnedVaultApproval } : {}),
       ...(pinnedBrowserTarget ? { pinnedBrowserTarget } : {})
     })
@@ -270,13 +272,14 @@ export async function dispatchDirectSandboxedToolCall(args: {
     vaultAuditMeta: executed.vaultAuditMeta,
     browserAuditMeta: executed.browserAuditMeta
   })
+  const resultText = finalizeDirectUndoAndHint(toolName, parsedArgs, executed, liveCtx, preAudit)
   if (liveCtx.signal.aborted) {
     emitToolRow('failed', executed.text || 'Tool call interrupted.', 'interrupted')
     return { kind: 'interrupted' }
   }
   emitToolRow(
     executed.isError ? 'failed' : 'completed',
-    executed.text,
+    resultText,
     undefined,
     executed.webSearchResults,
     executed.untrustedSourceLabel
@@ -286,7 +289,7 @@ export async function dispatchDirectSandboxedToolCall(args: {
     return makeFencedUntrustedToolResultWithOverflow(
       call,
       executed.untrustedSourceLabel,
-      executed.text,
+      resultText,
       executed.isError,
       liveCtx,
       executed.images
@@ -294,7 +297,7 @@ export async function dispatchDirectSandboxedToolCall(args: {
   }
   return makeDirectToolResultWithOverflow(
     call,
-    executed.text,
+    resultText,
     executed.isError,
     liveCtx,
     executed.images

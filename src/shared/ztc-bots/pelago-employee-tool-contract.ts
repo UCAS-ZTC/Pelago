@@ -21,6 +21,7 @@ export const PELAGO_EMPLOYEE_TOOLS = [
   'generate_presentation',
   'edit_presentation',
   'verify_presentation',
+  'undo_file_change',
   'draft_email',
   'a2a_list_peers',
   'a2a_delegate',
