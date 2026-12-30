@@ -76,7 +76,12 @@ export const PelagoPresentationSpecSchema = lazyZodSchema(() => {
   })
 
   const mediaSchema = z.object({
-    kind: z.enum(['png', 'svg']),
+    // A photo is a picture file like a PNG; its content decides how it is stored.
+    kind: z.preprocess(
+      (value) =>
+        typeof value === 'string' && /^(?:jpe?g|image|photo|picture)$/i.test(value) ? 'png' : value,
+      z.enum(['png', 'svg'])
+    ),
     path: z.string().trim().min(1).max(512).optional(),
     svg: z.string().min(1).max(512_000).optional(),
     altText: z.string().trim().min(1).max(240),

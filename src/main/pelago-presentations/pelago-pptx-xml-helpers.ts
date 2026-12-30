@@ -76,6 +76,10 @@ export function buildTextBoxXml(args: {
   const { shapeId, name, rect, paragraphs } = args
   const padEmu = inchesToEmu(args.padIn ?? 0.08)
   const geom = args.rounded ? 'roundRect' : 'rect'
+  // Why: without a number every corner is a sixth of the card's shorter side, so big cards look like pills.
+  const corners = args.rounded
+    ? `<a:gd name="adj" fmla="val ${Math.round(Math.min(0.5, 0.12 / Math.min(rect.w, rect.h)) * 100_000)}"/>`
+    : ''
   const fillXml = args.fillHex
     ? `<a:solidFill><a:srgbClr val="${escapeXml(args.fillHex)}"/></a:solidFill>`
     : '<a:noFill/>'
@@ -124,7 +128,7 @@ export function buildTextBoxXml(args: {
     `<p:nvSpPr><p:cNvPr id="${shapeId}" name="${escapeXml(name)}"/><p:cNvSpPr txBox="1"/><p:nvPr/></p:nvSpPr>`,
     '<p:spPr>',
     `<a:xfrm><a:off x="${inchesToEmu(rect.x)}" y="${inchesToEmu(rect.y)}"/><a:ext cx="${inchesToEmu(rect.w)}" cy="${inchesToEmu(rect.h)}"/></a:xfrm>`,
-    `<a:prstGeom prst="${geom}"><a:avLst/></a:prstGeom>`,
+    `<a:prstGeom prst="${geom}"><a:avLst>${corners}</a:avLst></a:prstGeom>`,
     fillXml,
     lineXml,
     '</p:spPr>',

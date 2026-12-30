@@ -18,12 +18,9 @@ import {
   formatCitationFooterText,
   type BoxRect
 } from './pelago-pptx-xml-helpers'
+import { fitPictureInRect, type ResolvedSlideMediaAsset } from './pelago-pptx-slide-picture'
 
-export type ResolvedSlideMediaAsset = {
-  extension: 'png' | 'svg'
-  bytes: Uint8Array
-  altText: string
-}
+export type { ResolvedSlideMediaAsset } from './pelago-pptx-slide-picture'
 
 export type CompiledSlideBundle = {
   slideNumber: number
@@ -32,7 +29,11 @@ export type CompiledSlideBundle = {
   notesXml: string
   notesRelsXml: string
   chartEntry?: { index: number; xml: string }
-  mediaEntry?: { filename: string; extension: 'png' | 'svg'; bytes: Uint8Array }
+  mediaEntry?: {
+    filename: string
+    extension: ResolvedSlideMediaAsset['extension']
+    bytes: Uint8Array
+  }
 }
 
 type SlideRel = { id: string; type: string; target: string }
@@ -58,7 +59,11 @@ export function compileSlideToOoxml(args: {
   nextMediaIndex: number
   resolvedMedia?: ResolvedSlideMediaAsset
 }): CompiledSlideBundle {
-  const { slide, slideNumber, totalSlides, spec, palette, resolvedMedia } = args
+  const { slide, slideNumber, totalSlides, spec, resolvedMedia } = args
+  // Why: text in the slide's own colours must stay readable on the cards too.
+  const palette = slide.overrides?.background
+    ? { ...args.palette, surface: slide.overrides.background }
+    : args.palette
   const dims = PELAGO_SLIDE_DIMENSIONS[spec.aspectRatio]
   const scaleX = dims.widthIn / 13.333
   const sx = (v: number) => Number((v * scaleX).toFixed(3))
@@ -101,15 +106,38 @@ export function compileSlideToOoxml(args: {
       target: `../media/${filename}`
     })
     mediaEntry = { filename, extension: resolvedMedia.extension, bytes: resolvedMedia.bytes }
+    const caption = slide.media?.caption
+    const place = fitPictureInRect(
+      caption ? { ...rect, h: rect.h - 0.45 } : rect,
+      resolvedMedia.size
+    )
     shapes.push(
       buildPictureXml({
         shapeId: nextId(),
         name: `media-${slide.id}`,
         altText: resolvedMedia.altText,
         relId,
-        rect
+        rect: place
       })
     )
+    if (caption) {
+      shapes.push(
+        buildTextBoxXml({
+          shapeId: nextId(),
+          name: 'media-caption',
+          rect: { x: rect.x, y: place.y + place.h + 0.05, w: rect.w, h: 0.4 },
+          paragraphs: [
+            {
+              text: caption,
+              fontFace: palette.bodyFontFace,
+              fontSizePt: 12,
+              color: slide.overrides?.foreground ?? palette.muted,
+              align: 'ctr'
+            }
+          ]
+        })
+      )
+    }
   }
 
   const registerChart = (xml: string): string => {
