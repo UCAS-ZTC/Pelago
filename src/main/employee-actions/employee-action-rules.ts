@@ -19,7 +19,8 @@ import { ownFileMove } from '../pelago-direct/pelago-direct-own-file-moves'
 import { ownFilesOfPatternDelete } from '../pelago-direct/pelago-direct-own-pattern-delete'
 import { isPureCalculation, nodeSumRedirectReason } from '../pelago-direct/pelago-direct-pure-calculation'
 import { formatAllowedFoldersRefusal } from '../pelago-direct/pelago-direct-path-refusal'
-import type { DirectReadScope } from '../pelago-direct/pelago-direct-plain-read'
+import { type DirectReadScope, pathMatchesAllowedFile } from '../pelago-direct/pelago-direct-plain-read'
+import { publicWebShellRedirectReason } from '../pelago-direct/pelago-direct-public-web-shell'
 import type { PelagoDirectPermissionMode } from '../pelago-direct/pelago-direct-tool-definitions'
 import { classifyDirectToolPolicy } from '../pelago-direct/pelago-direct-tool-policy'
 import type { EmployeeAction } from './employee-action'
@@ -166,6 +167,11 @@ function judgeCommand(
   if (look || filteredView) {
     return [{ answer: 'pass', opens: look ?? filteredView ?? [] }]
   }
+  const webRead =
+    scope.governancePolicy === 'approval' ? null : publicWebShellRedirectReason(command, scope, true)
+  if (webRead) {
+    return [{ answer: 'refuse', reason: webRead }]
+  }
   const companyData = lookAtCompanyData(command, action.cwd, scope)
   if (companyData !== null) {
     const reason = formatAllowedFoldersRefusal({
@@ -255,7 +261,8 @@ function judgePaths(
       ? [...writableFolders(scope), ...(scope.readonlyAllowedDirs ?? [])]
       : writableFolders(scope)
   return paths.map((path) =>
-    pathInFolders(path, scope.launchDirectory ?? '', folders) === null
+    pathInFolders(path, scope.launchDirectory ?? '', folders) === null &&
+    (tool !== 'read_file' || pathMatchesAllowedFile(path, scope) === null)
       ? { answer: 'ask-as-is', label: `${LABEL[tool]} ${path}`, detail: path }
       : judgeCall({ tool, args: { path } }, scope, [path])
   )

@@ -1,7 +1,6 @@
 // Shell commands that only look, or that only run one of Pelago's own governed commands. Pelago Direct sends its
 // model to a file tool instead; another engine has no such tool here, and its request can only be allowed or
 // refused. So the command itself is allowed to run, and is read far more strictly than a hint would need.
-import { posix } from 'node:path'
 import type { PelagoWebAccessPolicy } from '../../shared/ztc-bots/pelago-web-access-policy'
 import type { ReadOnlySessionMode } from '../bots/bot-look-around-policy'
 import { isShortSleepCommand } from '../pelago-direct/pelago-cli-command-check'
@@ -21,20 +20,31 @@ import {
 import { isOwnAgentRead, ownCliReadFiles } from '../pelago-direct/pelago-direct-own-cli-read'
 import {
   type DirectReadScope,
-  hasUnsafeWindowsSegment,
   isPlainEmployeeFile,
-  isProtectedDirectRead,
-  readableFolders
+  isProtectedDirectRead
 } from '../pelago-direct/pelago-direct-plain-read'
 import { splitReadOnlyChain, splitTrailingPlainFilters } from '../pelago-direct/pelago-direct-readonly-chain'
+import {
+  checkExistenceTargetInScope,
+  parseStrictExistenceCommand
+} from '../pelago-direct/pelago-direct-readonly-existence'
 import {
   isStrictReadOnlyShellCommand,
   parseStrictReadOnlyGitCommand,
   PRINTING_CMDS
 } from '../pelago-direct/pelago-direct-readonly-shell'
 import { isPlainFilter } from './employee-shell-filters'
+import {
+  isPathWithinFolder as within,
+  lookFolders,
+  ownAndSharedFolders,
+  pathInFolders,
+  resolveLookTarget
+} from './employee-shell-look-paths'
 import { extractLookPathWords, showsGitFileContents } from './employee-shell-look-switches'
 import { searchedPlaces } from './employee-shell-searches'
+
+export { pathInFolders }
 
 type LookScope = DirectReadScope & {
   platform?: NodeJS.Platform
@@ -49,41 +59,6 @@ const LISTS = new Set(['ls', 'dir', 'gci', 'get-childitem', 'tree', 'gi', 'get-i
 const ITEM_PROBES = new Set(['gi', 'get-item', 'test-path', 'resolve-path', 'stat'])
 const SHOWS = new Set(['cat', 'type', 'gc', 'get-content', 'head', 'tail', 'get-filehash', 'format-hex', 'wc'])
 const GOES = new Set(['cd', 'set-location'])
-
-function isAbsolute(path: string): boolean {
-  return path.startsWith('/') || /^[a-z]:\//i.test(path)
-}
-
-function within(path: string, folder: string): boolean {
-  const root = posix.normalize(folder.trim().replaceAll('\\', '/')).replace(/\/+$/, '')
-  const [a, b] = [path.toLowerCase(), root.toLowerCase()]
-  return b !== '' && (a === b || a.startsWith(`${b}/`))
-}
-
-/** The full path a word names from `folder`, when it lies in a folder the employee may use; else null. */
-export function pathInFolders(
-  word: string,
-  folder: string,
-  folders: readonly string[]
-): string | null {
-  // `env:TOKEN`, `~/x`, `\\server\share`, `//server/share`, wildcards (`*`, `?`, `[...]`), trailing dots, reserved devices, and short names are unsafe.
-  if (
-    /^~|^[\\/]{2}|[*?[\]]/.test(word) ||
-    word.replace(/^[a-z]:(?=[\\/])/i, '').includes(':') ||
-    /(?:^|[\\/])\.\.(?:$|[\\/])/.test(word) ||
-    hasUnsafeWindowsSegment(word.replace(/^[a-z]:/i, '').replace(/[\\/]+$/, ''))
-  ) {
-    return null
-  }
-  const slashed = word.replaceAll('\\', '/')
-  const path = posix.normalize(isAbsolute(slashed) ? slashed : `${folder.replaceAll('\\', '/')}/${slashed}`)
-  return folders.some((entry) => within(path, entry)) ? path : null
-}
-
-/** Folders a look may name: the employee's own, the shared ones, and those below a manager. */
-function lookFolders(scope: LookScope): string[] {
-  return [scope.launchDirectory ?? '', ...readableFolders(scope)]
-}
 
 /** Git shows what stood in a file, also in one that holds a secret. Pelago Direct leaves those files out when it
  *  runs the command; a command another engine runs cannot be changed. */
@@ -120,6 +95,13 @@ function lookPart(
   ) {
     return { folder, paths: [] }
   }
+  const existence = parseStrictExistenceCommand(part)
+  if (existence) {
+    const resolved = resolveLookTarget(existence.targetPath, folder, scope, true)
+    const matchedRoot = resolved ? (lookFolders(scope).find((dir) => within(resolved, dir)) ?? null) : null
+    const safePath = checkExistenceTargetInScope(existence, resolved, matchedRoot, scope)
+    return safePath ? { folder, paths: [safePath] } : null
+  }
   const tokens = tokenizeStrictSingleCommand(withReadableDrivePaths(part)) ?? []
   const [first, ...rest] = tokens
   if (!first || first.wasQuoted) {
@@ -128,7 +110,7 @@ function lookPart(
   const searched = searchedPlaces(tokens)
   if (searched !== null) {
     const folders = lookFolders(scope)
-    const places = searched.map((word) => pathInFolders(word, folder, folders))
+    const places = searched.map((word) => resolveLookTarget(word, folder, scope, true))
     // One of these folders as a whole holds nothing the search would show that may not be seen.
     const mayBeSearched = (path: string): boolean =>
       folders.some((entry) => within(entry.replaceAll('\\', '/'), path)) || !isProtectedDirectRead(path, scope)
@@ -148,7 +130,8 @@ function lookPart(
     return null
   }
   const folders = lookFolders(scope)
-  const paths = words.map((word) => pathInFolders(word, folder, folders))
+  const allowFiles = SHOWS.has(program) || ITEM_PROBES.has(program)
+  const paths = words.map((word) => resolveLookTarget(word, folder, scope, allowFiles))
   if (paths.some((path) => path === null)) {
     return null
   }
@@ -294,8 +277,9 @@ export function deletedOwnFiles(
   if (words.some((word) => word.startsWith('-') || word.includes(','))) {
     return null
   }
-  const folder = pathInFolders(cwd ?? '.', scope.launchDirectory ?? '', lookFolders(scope))
-  const paths = folder === null ? [] : words.map((word) => pathInFolders(word, folder, lookFolders(scope)))
+  const ownFolders = ownAndSharedFolders(scope)
+  const folder = pathInFolders(cwd ?? '.', scope.launchDirectory ?? '', ownFolders)
+  const paths = folder === null ? [] : words.map((word) => pathInFolders(word, folder, ownFolders))
   return words.length > 0 &&
     paths.length === words.length &&
     paths.every((path) => path !== null && isPlainEmployeeFile(path, scope))

@@ -76,6 +76,12 @@ export function isPelagoIrreversibleGovernanceAction(action: PelagoGovernanceAct
  *  one saved server. */
 export type PelagoMatterScopeKind = 'work' | 'tool' | 'site' | 'search' | 'pages' | 'service' | 'server'
 
+/** Read-only external location granted for the remainder of this chat once approved. */
+export type PelagoExternalReadGrant = {
+  kind: 'dir' | 'file'
+  path: string
+}
+
 export type PelagoExecProposalPayload = {
   kind: 'exec_approval'
   action: PelagoExecutionGovernanceAction
@@ -117,6 +123,8 @@ export type PelagoExecProposalPayload = {
   matterTaskTitle?: string
   /** The scheduled task it was asked in, when nobody is in that chat; a manager may answer it. */
   scheduledTask?: string
+  /** Set when approving this pure-read request grants read-only access to one external folder or file for this chat. */
+  externalReadGrant?: PelagoExternalReadGrant
 }
 
 export type PelagoExecFileBeforeSnapshot = {

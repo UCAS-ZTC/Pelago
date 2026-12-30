@@ -7,6 +7,7 @@ import { getProfileUserDataPath } from '../../orca-profiles/profile-storage-path
 import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
 import { loadedBotGroupHomeFolderIds } from '../bot-group-runtime'
 import { botHomeFolder } from '../bot-home'
+import { resolveRuntimeSessionExtraReadPlaces } from '../owner-named-places/approved-external-read-places'
 import { createRuntimeHandedDeliverableWorkResolver } from '../pelago-handed-deliverables'
 import {
   collectRuntimeRegisteredNonBotWorkspaces,
@@ -28,11 +29,16 @@ export async function resolveRuntimeIssuerSharedFileReadScope(
   readonlyAllowedFiles?: readonly string[]
 ): Promise<IssuerSharedFileReadScope> {
   const launchDirectory = botHomeFolder(issuerBot)
-  const [departments, projects] = await Promise.all([
+  const [departments, projects, extraPlaces] = await Promise.all([
     runtime.pelagoOrg.listDepartments().catch(() => []),
     collectRuntimeRegisteredNonBotWorkspaces(runtime, {
       botGroupHomeFolderIds: loadedBotGroupHomeFolderIds(runtime)
-    }).catch(() => [])
+    }).catch(() => []),
+    issuerSessionId
+      ? resolveRuntimeSessionExtraReadPlaces(runtime, issuerSessionId, { actsForOwner: true }).catch(
+          () => ({ dirs: [], files: [] })
+        )
+      : Promise.resolve({ dirs: [], files: [] })
   ])
   const [zones, subordinateHomes] = await Promise.all([
     resolveSharedDeliverableZonesForBot({
@@ -63,6 +69,9 @@ export async function resolveRuntimeIssuerSharedFileReadScope(
       // No open profile path in isolated test runtimes.
     }
   }
+  const mergedReadonlyFiles = [
+    ...new Set([...(readonlyAllowedFiles ?? []), ...extraPlaces.files])
+  ]
   return {
     launchDirectory,
     actsForOwner: true,
@@ -71,12 +80,13 @@ export async function resolveRuntimeIssuerSharedFileReadScope(
         mergeReadonlyAllowedDirs([], projects),
         shared.readonlyDirs,
         subordinateHomes,
-        scratchDirs
+        scratchDirs,
+        extraPlaces.dirs
       )
     ],
     subordinateHomes,
     writableAllowedDirs: [...shared.writableDirs],
     ...(scratchDirs.length > 0 ? { sessionTempDirs: scratchDirs } : {}),
-    ...(readonlyAllowedFiles?.length ? { readonlyAllowedFiles } : {})
+    ...(mergedReadonlyFiles.length > 0 ? { readonlyAllowedFiles: mergedReadonlyFiles } : {})
   }
 }

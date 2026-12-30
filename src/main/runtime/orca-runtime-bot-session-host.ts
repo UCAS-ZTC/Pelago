@@ -13,6 +13,7 @@ import { isStructuredAttentionMuted } from './agent-session/lifecycle/structured
 import { readHostBotWorkspacePlace } from '../bots/bot-workspace-place'
 import { loadedBotGroupHomeFolderIds } from '../bots/bot-group-runtime'
 import { collectRuntimeRegisteredNonBotWorkspaces } from '../bots/pelago-registered-workspaces'
+import { resolveRuntimeSessionExtraReadPlaces } from '../bots/owner-named-places/approved-external-read-places'
 import { canBotReadArtifact } from '../bots/pelago-artifacts/pelago-artifact-access'
 import {
   LOCAL_EXECUTION_HOST_ID,
@@ -80,6 +81,8 @@ export abstract class OrcaRuntimeWithBotSessionHost extends OrcaRuntimeWithBots 
             botGroupHomeFolderIds: loadedBotGroupHomeFolderIds(rt)
           })
         },
+        resolveSessionExtraReadPlaces: (sessionId) =>
+          resolveRuntimeSessionExtraReadPlaces(runtime, sessionId, { actsForOwner: true }),
         saveVerifiedArtifact: (artifact) =>
           // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: concrete runtime subclass owns pelagoArtifacts.
           (this as unknown as OrcaRuntimeService).pelagoArtifacts.save(artifact),

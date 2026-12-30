@@ -1,6 +1,7 @@
 // Sandboxed executors for Pelago Direct file, search & shell tools (zero Electron / raw child_process).
 import { textFileRefusal } from './pelago-direct-bot-text-file'
 import { ghUntrustedSourceLabel } from './pelago-direct-gh-read'
+import { publicWebShellUntrustedSourceLabel } from './pelago-direct-public-web-shell'
 import { describeTextLength } from './pelago-direct-text-length'
 import type { DirectToolDiff } from './pelago-direct-file-io'
 import { execDirectReadFile } from './pelago-direct-read-doc'
@@ -241,7 +242,8 @@ async function execRunShell(
     rtkFinopsLedger: ctx.rtkFinopsLedger,
     botId: ctx.botId
   })
-  const untrustedSourceLabel = ghUntrustedSourceLabel(command)
+  const untrustedSourceLabel =
+    ghUntrustedSourceLabel(command) ?? publicWebShellUntrustedSourceLabel(command)
   return { text: res.combinedText, isError: res.isError, ...(untrustedSourceLabel ? { untrustedSourceLabel } : {}) }
 }
 

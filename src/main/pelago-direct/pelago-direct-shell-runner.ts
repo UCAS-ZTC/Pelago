@@ -214,6 +214,13 @@ export async function runDirectSandboxedShell(args: {
     if (!repoInfo.gitBoundarySafe || repoInfo.hasInclude) {
       throw new Error('Refusing read-only Git command on a repository with unsafe .git boundary or include directives.')
     }
+    if (
+      parsedReadOnlyGit.sub === 'remote' &&
+      parsedReadOnlyGit.rest.length > 0 &&
+      (!repoInfo.hasCheckedConfig || repoInfo.hasRemoteCredentials)
+    ) {
+      throw new Error('Refusing verbose git remote output because remote URLs may contain credentials.')
+    }
     safeReadOnlyGitArgs = buildSafeReadOnlyGitArgv(command, {
       ...gitScope,
       ...(resolvedTargetDir ? { resolvedTargetDir } : {}),

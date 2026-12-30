@@ -6,6 +6,7 @@ import {
 } from '../../shared/ztc-bots/pelago-web-access-policy'
 import type { ReadOnlySessionMode } from '../bots/bot-look-around-policy'
 import { isPelagoDirectWebToolName } from './pelago-direct-web-tool-defs'
+import { commandInvokesPublicWebClient } from './pelago-direct-public-web-shell'
 import { containsOutboundSecret } from './pelago-direct-web-url-guard'
 
 export type GhReadAccessScope = {
@@ -57,7 +58,9 @@ export function needsLiveWebPolicyForDirectCall(
   return (
     isPelagoDirectWebToolName(toolName) ||
     isPelagoControlledBrowserToolName(toolName) ||
-    (toolName === 'run_shell' && typeof args.command === 'string' && commandInvokesGh(args.command))
+    (toolName === 'run_shell' &&
+      typeof args.command === 'string' &&
+      (commandInvokesGh(args.command) || commandInvokesPublicWebClient(args.command)))
   )
 }
 

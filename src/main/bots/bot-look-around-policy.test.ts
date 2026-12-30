@@ -155,7 +155,9 @@ const POWERSHELL: readonly (readonly [string, string])[] = [
   ["orca bot suggest --title 'Ship it!' --why 'x' --ask 'x'", 'cmd.exe reads & | < > ^ % !'],
   ["orca slack check 'foo,--join'", 'cmd.exe splits a value at , or ;'],
   ["orca slack check 'foo;--join'", 'cmd.exe splits a value at , or ;'],
-  ["gh pr list --json 'number,title'", 'cmd.exe splits a value at , or ;'],
+  ["gh pr list --json 'number,--web'", 'cmd.exe splits a value at , or ;'],
+  ["gh pr list --json 'number,title'", ALLOW],
+  ['gh run list -R owner/repo --limit 20 --json status,conclusion,name', ALLOW],
   ["gh pr list --search 'is:open draft' --json 'number, title'", ALLOW],
   // Curly quotes close PowerShell strings; these dashes read as `-`.
   ["gh pr view 'x’; Remove-Item f; ‘y'", 'a curly quote or dash ("’"'],

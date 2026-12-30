@@ -10,9 +10,23 @@ import { tokenizeStrictSingleCommand } from './pelago-direct-command-tokenizer'
 import { countingReason } from './pelago-direct-count-command'
 import { ownFileDeleteRedirect } from './pelago-direct-file-delete-command'
 import { isOwnCliRead } from './pelago-direct-own-cli-read'
-import { type DirectReadScope, isEmployeeHome } from './pelago-direct-plain-read'
+import {
+  type DirectReadScope,
+  isEmployeeHome,
+  isProtectedDirectRead,
+  pathMatchesAllowedFile
+} from './pelago-direct-plain-read'
 import { isPureCalculation, nodeSumRedirectReason } from './pelago-direct-pure-calculation'
+import {
+  isInsideLookFolders,
+  resolveReadableCdTarget,
+  resolveScopeLookDirs
+} from './pelago-direct-file-read-scope'
 import { splitReadOnlyChain, splitTrailingPlainFilters } from './pelago-direct-readonly-chain'
+import {
+  checkExistenceTargetInScope,
+  parseStrictExistenceCommand
+} from './pelago-direct-readonly-existence'
 import {
   isStrictReadOnlyShellCommand,
   parseStrictReadOnlyGitCommand,
@@ -44,33 +58,36 @@ const CMD_SWITCH_RE = /^\/[a-z]$/i
 /** ripgrep can start a program of the caller's choice. */
 const PROGRAM_FLAG_RE = /^--(?:pre|hostname-bin)(?:$|=)/i
 
-function isInsideFolders(arg: string, folders: readonly string[]): boolean {
-  const path = posix.normalize(arg)
-  if (path.split('/').includes('..')) {
-    return false
-  }
-  if (!path.startsWith('/') && !/^[a-z]:/i.test(path)) {
-    // `env:TOKEN` is no file.
-    return !path.includes(':')
-  }
-  const folded = path.toLowerCase()
-  return folders.some((folder) => {
-    const root = posix
-      .normalize(folder.trim().replaceAll('\\', '/'))
-      .replace(/\/+$/, '')
-      .toLowerCase()
-    return root !== '' && (folded === root || folded.startsWith(`${root}/`))
-  })
-}
-
 /** The file tool that does the same job; null when the command is anything other than one plain read inside
- *  the workspace or a shared folder. A match is never run, so slashes and globs are folded only to
- *  recognise the command. */
+ *  the workspace or an authorized read-only folder/file. */
 export function directFileToolForReadCommand(
   command: string,
   launchDirectory?: string,
-  sharedFolders: readonly string[] = []
+  sharedFolders: readonly string[] = [],
+  options?: { readonlyAllowedFiles?: readonly string[]; externalOnlySet?: ReadonlySet<string>; scope?: DirectReadScope }
 ): DirectFileReadTool | null {
+  const folders = launchDirectory ? [launchDirectory, ...sharedFolders] : sharedFolders
+  const exist = parseStrictExistenceCommand(command)
+  if (exist) {
+    const slashed = exist.targetPath.replaceAll('\\', '/')
+    const isAbs = slashed.startsWith('/') || /^[a-z]:\//i.test(slashed)
+    const resolved = posix.normalize(
+      isAbs ? slashed : launchDirectory ? `${launchDirectory.replaceAll('\\', '/')}/${slashed}` : slashed
+    )
+    const inDir = isInsideLookFolders(resolved, folders, options?.externalOnlySet)
+    const matchedFile = !inDir && options?.scope ? pathMatchesAllowedFile(exist.targetPath, options.scope) : null
+    if (inDir || matchedFile) {
+      const target = matchedFile ?? resolved
+      const matchedRoot = inDir
+        ? (folders.find((f) => {
+            const r = posix.normalize(f.trim().replaceAll('\\', '/')).replace(/\/+$/, '').toLowerCase()
+            return target.toLowerCase() === r || target.toLowerCase().startsWith(`${r}/`)
+          }) ?? null)
+        : null
+      return checkExistenceTargetInScope(exist, target, matchedRoot, options?.scope ?? {}) ? 'list_files' : null
+    }
+    return null
+  }
   const tokens = tokenizeStrictSingleCommand(
     command.trim().replaceAll('\\', '/').replace(/[*?]/g, '_')
   )
@@ -79,23 +96,32 @@ export function directFileToolForReadCommand(
   if (!tokens || !tool) {
     return null
   }
-  const folders = launchDirectory ? [launchDirectory, ...sharedFolders] : sharedFolders
-  const plain = tokens
-    .slice(1)
-    .every(
-      ({ text }) =>
-        !PROGRAM_FLAG_RE.test(text) &&
-        (CMD_SWITCH_RE.test(text) || isInsideFolders(text, folders))
-    )
+  const allowFiles = tool === 'read_file' || name === 'test-path' || name === 'gi' || name === 'get-item'
+  const fileScope: DirectReadScope | null =
+    allowFiles && (options?.readonlyAllowedFiles?.length || options?.scope?.readonlyAllowedFiles?.length)
+      ? {
+          ...options?.scope,
+          readonlyAllowedFiles: options?.readonlyAllowedFiles ?? options?.scope?.readonlyAllowedFiles
+        }
+      : null
+  const plain = tokens.slice(1).every(({ text }) => {
+    if (PROGRAM_FLAG_RE.test(text)) {
+      return false
+    }
+    if (CMD_SWITCH_RE.test(text)) {
+      return true
+    }
+    if (isInsideLookFolders(text, folders, options?.externalOnlySet)) {
+      return true
+    }
+    return Boolean(fileScope && pathMatchesAllowedFile(text, fileScope) !== null && !isProtectedDirectRead(text, fileScope))
+  })
   return plain ? tool : null
 }
 
 export function directFileToolRedirectReason(tool: DirectFileReadTool): string {
   return `Nothing was run. Reading workspace files needs no shell and no owner approval: call the ${tool} tool instead (list_files for folders, read_file for one file, grep to search).`
 }
-
-/** Changes nothing and tells nothing: the way people start or label a row of commands. */
-const FILLER_COMMANDS: ReadonlySet<string> = new Set(['cd', 'set-location', ...PRINTING_CMDS])
 
 /** Recognizes `git [-C <allowedDir>] remote -v|--verbose` and returns the safe `remote` command without `-v`. */
 function safeGitRemoteWithoutVerbose(part: string, scope: PlainLookScope): string | null {
@@ -122,12 +148,12 @@ function safeGitRemoteWithoutVerbose(part: string, scope: PlainLookScope): strin
   return parseStrictReadOnlyGitCommand(withoutFlag, scope) !== null ? withoutFlag : null
 }
 
-function isStandaloneReadPart(view: string, scope: PlainLookScope): boolean {
+function isStandaloneReadPart(view: string, scope: PlainLookScope & { cwd?: string }): boolean {
   return (
     isStrictReadOnlyShellCommand(view, scope) ||
     isOwnCliRead(view, scope) ||
     (scope.actsForOwner !== false &&
-      (isShortSleepCommand(view) || isPureCalculation(view, scope.launchDirectory)))
+      (isShortSleepCommand(view) || isPureCalculation(view, scope.cwd ?? scope.launchDirectory)))
   )
 }
 
@@ -138,6 +164,8 @@ export function chainedReadsRedirectReason(command: string, scope: PlainLookScop
   if (!parts || parts.length < 2) {
     return null
   }
+  const { dirs, externalOnlySet } = resolveScopeLookDirs(scope)
+  let currentCwd = scope.launchDirectory
   const alone: string[] = []
   const withTool: string[] = []
   for (const rawPart of parts) {
@@ -146,24 +174,38 @@ export function chainedReadsRedirectReason(command: string, scope: PlainLookScop
       return null
     }
     const { view, filters, hadPipe } = split
-    const tool = directFileToolForReadCommand(view, scope.launchDirectory, scope.folders)
+    const cdTarget = resolveReadableCdTarget(view, currentCwd, dirs, externalOnlySet)
+    if (cdTarget !== null) {
+      currentCwd = cdTarget
+      continue
+    }
+    const partScope = currentCwd && currentCwd !== scope.launchDirectory ? { ...scope, cwd: currentCwd } : scope
+    const tool = directFileToolForReadCommand(view, currentCwd, dirs, {
+      readonlyAllowedFiles: scope.readonlyAllowedFiles,
+      externalOnlySet,
+      scope
+    })
     if (tool) {
       const display = hadPipe ? `${view} | ${filters.join(' | ')}` : view
       withTool.push(`${tool} for \`${display}\``)
       continue
     }
-    const remoteSafe = safeGitRemoteWithoutVerbose(view, scope)
+    const fillerTok = tokenizeStrictSingleCommand(withReadableDrivePaths(view))?.[0]
+    if (fillerTok && !fillerTok.wasQuoted && PRINTING_CMDS.has(fillerTok.text.toLowerCase())) {
+      continue
+    }
+    if (isStandaloneReadPart(view, partScope)) {
+      const label =
+        currentCwd && currentCwd !== scope.launchDirectory && /^git(?:\.exe)?\s+(?!-C\b)/i.test(view)
+          ? view.replace(/^(git(?:\.exe)?)\s+/i, `$1 -C "${currentCwd}" `)
+          : view
+      alone.push(`\`${label}\``)
+      continue
+    }
+    const remoteSafe = safeGitRemoteWithoutVerbose(view, partScope)
     if (remoteSafe) {
       // Its addresses may carry a password; the names are enough to go on with.
       alone.push(`\`${remoteSafe}\``)
-      continue
-    }
-    const fillerTok = tokenizeStrictSingleCommand(withReadableDrivePaths(view))?.[0]
-    if (fillerTok && !fillerTok.wasQuoted && FILLER_COMMANDS.has(fillerTok.text.toLowerCase())) {
-      continue
-    }
-    if (isStandaloneReadPart(view, scope)) {
-      alone.push(`\`${view}\``)
       continue
     }
     if (!split.hadPipe && isEmployeeHome(scope.launchDirectory) && ownFileDeleteRedirect(view, undefined, scope)) {
@@ -202,9 +244,14 @@ function filteredSingleReadRedirectReason(command: string, scope: PlainLookScope
 
 /** How to look without a shell and without asking, for one plain look or a row of them; null for anything else. */
 export function plainLookRedirectReason(command: string, scope: PlainLookScope): string | null {
+  const { dirs, externalOnlySet } = resolveScopeLookDirs(scope)
   const single = splitTrailingPlainFilters(command.trim(), { allowWindowsNul: true })
   const tool = single
-    ? directFileToolForReadCommand(single.view, scope.launchDirectory, scope.folders)
+    ? directFileToolForReadCommand(single.view, scope.launchDirectory, dirs, {
+        readonlyAllowedFiles: scope.readonlyAllowedFiles,
+        externalOnlySet,
+        scope
+      })
     : null
   return tool
     ? directFileToolRedirectReason(tool)

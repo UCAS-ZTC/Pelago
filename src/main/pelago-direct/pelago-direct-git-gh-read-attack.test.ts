@@ -435,6 +435,9 @@ describe('gh attacks, web policy gating, untrusted fencing, and unchanged limits
       'gh release view v1.0',
       'gh repo view',
       'gh repo view pelago/sample-shop --json nameWithOwner',
+      'gh run list -R pelago/sample-shop --limit 20 --json status,conclusion,name',
+      'gh workflow list -R pelago/sample-shop',
+      'gh api repos/pelago/sample-shop/pulls',
       'gh pr list -R github.com/pelago/sample-shop --state open 2>&1'
     ]) {
       expect(isOwnCliRead(ok, scope), `should allow: ${ok}`).toBe(true)
@@ -445,8 +448,9 @@ describe('gh attacks, web policy gating, untrusted fencing, and unchanged limits
       'gh pr list --web',
       'gh pr view 12 -w',
       'gh pr checks 12 --watch',
-      'gh api repos/pelago/sample-shop/pulls',
       'gh api -X POST repos/pelago/sample-shop/issues',
+      'gh api graphql',
+      'gh api -f title=x repos/pelago/sample-shop/issues',
       'gh pr merge 12',
       'gh pr create --title x --body y',
       'gh pr comment 12 --body hi',

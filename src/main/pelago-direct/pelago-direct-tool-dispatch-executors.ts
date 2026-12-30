@@ -10,6 +10,7 @@ import {
 } from './pelago-direct-collab-tool-defs'
 import { directFileToolPath, isDirectFileChangeTool } from './pelago-direct-file-write-tools'
 import { ghUntrustedSourceLabel } from './pelago-direct-gh-read'
+import { publicWebShellUntrustedSourceLabel } from './pelago-direct-public-web-shell'
 import type { PelagoDirectMcpToolMeta } from './pelago-direct-mcp-schema'
 import type { PendingDirectToolCall } from './pelago-direct-stream-iteration'
 import type { PelagoDirectToolName } from './pelago-direct-tool-definitions'
@@ -224,7 +225,8 @@ export async function dispatchDirectSandboxedToolCall(args: {
     toolName === 'web_fetch' || toolName === 'web_search' || toolName === 'vault_http_request' || toolName.startsWith('server_') || toolName.startsWith('browser_')
       ? `External ${toolName} output`
       : toolName === 'run_shell' && typeof parsedArgs.command === 'string'
-        ? ghUntrustedSourceLabel(parsedArgs.command)
+        ? (ghUntrustedSourceLabel(parsedArgs.command) ??
+          publicWebShellUntrustedSourceLabel(parsedArgs.command))
         : undefined
   const sandboxStep = await executeWithDirectBackgroundPromotion({
     call,

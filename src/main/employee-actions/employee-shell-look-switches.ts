@@ -2,6 +2,10 @@
 import { withReadableDrivePaths } from '../pelago-direct/pelago-direct-command-quotes'
 import { tokenizeStrictSingleCommand } from '../pelago-direct/pelago-direct-command-tokenizer'
 import { splitReadOnlyChain } from '../pelago-direct/pelago-direct-readonly-chain'
+import {
+  extractGitLogFormatBody,
+  isSafeGitLogFormatValue
+} from '../pelago-direct/pelago-direct-readonly-git-subcommands'
 import type { GovernedParsedToken } from '../pelago-direct/pelago-direct-worker-command'
 
 const ERROR_ACTIONS = new Set(['silentlycontinue', 'ignore', 'stop', 'continue'])
@@ -175,10 +179,26 @@ export function extractLookPathWords(
 }
 
 const GIT_METADATA_ONLY_FLAGS = new Set(['--stat', '--shortstat', '--numstat', '--name-only', '--name-status'])
+const GIT_DIRSTAT_FLAG_RE = /^--dirstat(?:=[a-z0-9,]+)?$/
 const GIT_CONTENT_FLAG_RE =
   /^(?:-[puUWcm]|--patch(?:-[a-z-]+)?|--unified(?:=.*)?|-U\d*|--word-diff(?:[-=].*)?|--raw|--cc|--function-context|-L|-S.*|-G.*|--pickaxe(?:-[a-z-]+)?(?:=.*)?|--ext-diff|--textconv|-O.*|--orderfile(?:=.*)?|--format(?:=.*)?|--pretty=(?:format|tformat):.*|-[a-z0-9]*[puUW][a-z0-9]*)$/
 const GIT_LOG_EXTRA_CONTENT_RE = /^-[a-z0-9]*[cm][a-z0-9]*$/
 const HEX_SHA_RE = /^[0-9a-f]{4,64}$/i
+
+function isGitMetadataOnlyFlag(arg: string): boolean {
+  return GIT_METADATA_ONLY_FLAGS.has(arg) || GIT_DIRSTAT_FLAG_RE.test(arg)
+}
+
+function isSafeLogFormatArg(arg: string, next: string | undefined): { safe: boolean; consumeNext: boolean } {
+  const inline = extractGitLogFormatBody(arg)
+  if (inline !== null) {
+    return { safe: isSafeGitLogFormatValue(inline), consumeNext: false }
+  }
+  if (arg === '--format' && next !== undefined) {
+    return { safe: isSafeGitLogFormatValue(next), consumeNext: true }
+  }
+  return { safe: false, consumeNext: false }
+}
 
 const GIT_GLOBAL_VALUE_FLAGS = new Set([
   '-C', '-c', '--git-dir', '--work-tree', '--namespace', '--config-env', '--attr-source', '--super-prefix'
@@ -218,26 +238,39 @@ export function showsGitFileContents(command: string): boolean {
     if (!/^git(?:\.exe)?\s/i.test(part)) {
       continue
     }
-    const tokens = tokenizeStrictSingleCommand(withReadableDrivePaths(part))
+    const tokens = tokenizeStrictSingleCommand(withReadableDrivePaths(part), {
+      allowGitFormatQuotes: true
+    })
     const args = tokens ? tokens.slice(1).map((t) => t.text) : part.split(/\s+/).slice(1)
     const { sub, rest } = gitSubcommandAndRest(args)
     if (sub === 'diff' || sub === 'show') {
       const ddIdx = rest.indexOf('--')
       const beforeDd = ddIdx === -1 ? rest : rest.slice(0, ddIdx)
-      const hasMetadataOnly = beforeDd.some((arg) => GIT_METADATA_ONLY_FLAGS.has(arg))
+      const hasMetadataOnly = beforeDd.some(isGitMetadataOnlyFlag)
       const hasContentFlag = beforeDd.some((arg) => GIT_CONTENT_FLAG_RE.test(arg))
       const hasColonSpec = beforeDd.some((arg) => !arg.startsWith('-') && arg.includes(':'))
       const hexPositionalCount = beforeDd.filter((arg) => !arg.startsWith('-') && HEX_SHA_RE.test(arg)).length
-      // `git show --stat <blob_sha>` ignores `--stat` and prints the full blob plaintext.
-      const blobRisk = sub === 'show' ? hexPositionalCount > 0 : hexPositionalCount >= 2
+      // `git show --stat <blob_sha>` ignores `--stat` and prints the full blob plaintext;
+      // `git diff --stat/--shortstat/--dirstat <sha1> <sha2>` only emits summary metadata.
+      const blobRisk = sub === 'show' && hexPositionalCount > 0
       if (!hasMetadataOnly || hasContentFlag || hasColonSpec || blobRisk) {
         return true
       }
     } else if (sub === 'log') {
       const ddIdx = rest.indexOf('--')
       const beforeDd = ddIdx === -1 ? rest : rest.slice(0, ddIdx)
-      if (beforeDd.some((arg) => GIT_CONTENT_FLAG_RE.test(arg) || GIT_LOG_EXTRA_CONTENT_RE.test(arg))) {
-        return true
+      for (let i = 0; i < beforeDd.length; i += 1) {
+        const arg = beforeDd[i]!
+        const safeFmt = isSafeLogFormatArg(arg, beforeDd[i + 1])
+        if (safeFmt.safe) {
+          if (safeFmt.consumeNext) {
+            i += 1
+          }
+          continue
+        }
+        if (GIT_CONTENT_FLAG_RE.test(arg) || GIT_LOG_EXTRA_CONTENT_RE.test(arg)) {
+          return true
+        }
       }
     }
   }
