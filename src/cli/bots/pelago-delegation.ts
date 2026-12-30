@@ -4,6 +4,7 @@ import { handleBotDelegationAccept } from './pelago-delegation-batch-format'
 import { parseReportChecksFlags } from './pelago-report-checks-flag'
 import {
   formatCliDelegationListRow,
+  formatCliSkippedSharedFilesSuffix,
   parseDispatchSharedFilesFlag
 } from './pelago-delegation-shared-files-cli'
 import {
@@ -158,7 +159,7 @@ export const PELAGO_DELEGATION_HANDLERS: Record<string, CommandHandler> = {
       res,
       json,
       ({ delegation }) =>
-        `Dispatched ${delegation.delegationId} -> ${delegation.assigneeBotId} (${delegation.title}) [notify=${delegation.notifyPolicy}${delegation.sharedFiles?.length ? ` files=${delegation.sharedFiles.length}` : ''}].`
+        `Dispatched ${delegation.delegationId} -> ${delegation.assigneeBotId} (${delegation.title}) [notify=${delegation.notifyPolicy}${delegation.sharedFiles?.length ? ` files=${delegation.sharedFiles.length}` : ''}].${formatCliSkippedSharedFilesSuffix(delegation)}`
     )
   },
 
@@ -283,7 +284,7 @@ export const PELAGO_DELEGATION_HANDLERS: Record<string, CommandHandler> = {
     printResult(res, json, ({ delegation }) =>
       delegation.status === 'escalated'
         ? `Delegation ${delegation.delegationId} exceeded max revisions and was escalated.`
-        : `Requested rework (${delegation.revisionCount}/${delegation.maxRevisions}) for ${delegation.delegationId}.`
+        : `Requested rework (${delegation.revisionCount}/${delegation.maxRevisions}) for ${delegation.delegationId}.${formatCliSkippedSharedFilesSuffix(delegation)}`
     )
   },
 

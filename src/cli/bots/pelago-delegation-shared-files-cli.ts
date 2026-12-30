@@ -39,3 +39,12 @@ export function formatCliDelegationListRow(item: PelagoDelegationRecord): string
   const filesText = item.sharedFiles.map((file) => file.path).join(', ')
   return `${base}  files=${filesText}`
 }
+
+/** Appends any unattached referenced-file note to CLI dispatch/reject output. */
+export function formatCliSkippedSharedFilesSuffix(item: PelagoDelegationRecord): string {
+  if (!item.skippedSharedFiles || item.skippedSharedFiles.length === 0) {
+    return ''
+  }
+  const list = item.skippedSharedFiles.map((s) => `${s.path} (${s.reason})`).join('; ')
+  return ` Referenced file(s) not attached: ${list}.`
+}

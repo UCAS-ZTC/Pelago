@@ -29,6 +29,8 @@ import {
   stageAndRecordDispatchSharedFiles,
   sweepExpiredDelegationSharedFiles
 } from './pelago-delegation-shared-files-cleanup'
+import { prepareHandedWorkAutoCarry } from './pelago-handed-file-carry'
+import { mayContainFileReference } from './pelago-handed-file-refs'
 import { findReportableDelegationBySession } from './pelago-handoff-delegation'
 import {
   handleSubordinateTurnFinished,
@@ -106,6 +108,26 @@ export class PelagoDelegationSupervisor {
       }
     }
     const validatedShared = await prepareDispatchSharedFiles(this.deps, input)
+    const carryPlan =
+      validatedShared.length > 0 ||
+      mayContainFileReference([input.title, input.body, input.acceptanceCriteria])
+        ? await prepareHandedWorkAutoCarry({
+            fields: {
+              title: input.title,
+              body: input.body,
+              acceptanceCriteria: input.acceptanceCriteria
+            },
+            issuerBot: input.issuerBot,
+            issuerSessionId: input.issuerSessionId,
+            assigneeBot: target,
+            botsRoot: this.deps.botsRoot,
+            bots,
+            departments,
+            resolveReadScope: this.deps.resolveIssuerReadScope,
+            explicitValidated: validatedShared,
+            readonlyAllowedFiles: input.readonlyAllowedFiles
+          })
+        : null
     let created = await store.createDelegation(
       {
         batchId: input.batchId?.trim() || null,
@@ -126,7 +148,15 @@ export class PelagoDelegationSupervisor {
       },
       this.now()
     )
-    created = await stageAndRecordDispatchSharedFiles(this.deps, created, target, validatedShared, this.now())
+    const sourcesToStage = carryPlan ? carryPlan.sourcesToStage : validatedShared
+    created = await stageAndRecordDispatchSharedFiles(
+      this.deps,
+      created,
+      target,
+      sourcesToStage,
+      this.now()
+    )
+    const rewritten = carryPlan ? carryPlan.applyRewrites(created.sharedFiles ?? []) : null
 
     let sessionId: string
     try {
@@ -134,7 +164,19 @@ export class PelagoDelegationSupervisor {
       sessionId = await this.deps.startSubordinateSession(
         target,
         buildPelagoDirectivePrompt(created, input.issuerBot, {
-          useNativeCollabTools: effectiveAgent === 'pelago-direct'
+          useNativeCollabTools: effectiveAgent === 'pelago-direct',
+          ...(rewritten
+            ? {
+                display: {
+                  title: rewritten.title ?? created.title,
+                  body: rewritten.body ?? created.body,
+                  acceptanceCriteria:
+                    created.acceptanceCriteria === null
+                      ? null
+                      : (rewritten.acceptanceCriteria ?? created.acceptanceCriteria)
+                }
+              }
+            : {})
         }),
         route
       )
@@ -184,7 +226,9 @@ export class PelagoDelegationSupervisor {
       payload: { delegationId: active.delegationId, batchId: active.batchId, assigneeBotId: target.id, assigneeName: target.name, title: active.title },
       result: { status: 'in_progress', delegationId: active.delegationId }
     })
-    return active
+    return carryPlan && carryPlan.skipped.length > 0
+      ? { ...active, skippedSharedFiles: carryPlan.skipped }
+      : active
   }
 
   /** Explicit subordinate completion report (`orca bot report`). */
@@ -268,6 +312,9 @@ export class PelagoDelegationSupervisor {
     )
   flushPendingBatchInterimReviews = (options?: { botId?: string }) =>
     flushPendingBatchInterimReviews(this.deps, this.now(), options)
-  sweepExpiredSharedFiles = (now = this.now()) =>
-    sweepExpiredDelegationSharedFiles(this.deps, now)
+  sweepExpiredSharedFiles = async (now = this.now()) => {
+    const delegations = await sweepExpiredDelegationSharedFiles(this.deps, now)
+    const peer = (await this.deps.sweepExpiredPeerHandoffSharedFiles?.(now).catch(() => 0)) ?? 0
+    return delegations + peer
+  }
 }

@@ -296,6 +296,7 @@ export async function stageDelegationSharedFiles(args: {
         name: uniqueName,
         path: copied.path,
         sizeBytes: copied.sizeBytes,
+        sourcePath: source.targetPath,
         ...(uniqueName !== source.sourceName ? { sourceName: source.sourceName } : {})
       })
     }

@@ -14,6 +14,7 @@ import {
 } from './pelago-delegation-batch-complete-prompt'
 import { formatSharedReferenceFilesPromptLines } from './pelago-delegation-shared-files-cleanup'
 import type { CurrentFileHashResult } from './pelago-deliverable-file-facts'
+import { rewriteTextFromStagedSharedFiles } from './pelago-handed-file-refs'
 
 export { buildPelagoBatchCompletePrompt }
 
@@ -52,8 +53,25 @@ export function buildPelagoRetryNote(what: string): string {
 export function buildPelagoDirectivePrompt(
   record: PelagoDelegationRecord,
   issuer: Bot | null,
-  options?: { useNativeCollabTools?: boolean }
+  options?: {
+    useNativeCollabTools?: boolean
+    issuerHome?: string | null
+    display?: { title?: string; body?: string; acceptanceCriteria?: string | null }
+  }
 ): string {
+  const activeFiles = record.sharedFilesCleanedAt ? undefined : record.sharedFiles
+  const title =
+    options?.display?.title ??
+    rewriteTextFromStagedSharedFiles(record.title, activeFiles, options?.issuerHome)
+  const body =
+    options?.display?.body ??
+    rewriteTextFromStagedSharedFiles(record.body, activeFiles, options?.issuerHome)
+  const criteria =
+    options?.display && 'acceptanceCriteria' in options.display
+      ? options.display.acceptanceCriteria
+      : record.acceptanceCriteria === null
+        ? null
+        : rewriteTextFromStagedSharedFiles(record.acceptanceCriteria, activeFiles, options?.issuerHome)
   const reportLines = options?.useNativeCollabTools
     ? [
         `When done, save deliverable files in your Shared Deliverable Workspace and call \`delegation_report\` with \`delegation_id: "${record.delegationId}"\`, a concise \`summary\`, and optional \`deliverable_paths\` / \`checks\` / \`artifact_ids\`.`,
@@ -63,19 +81,19 @@ export function buildPelagoDirectivePrompt(
         `When done, save deliverable files in your Shared Deliverable Workspace and report in ONE standalone command (no \`&&\` or \`;\`; no double quotes inside single quotes): \`${BOT_ORCA_CLI} bot report --delegation ${record.delegationId} (--summary "<deliverable>" | --summary-file <path>) [--deliverables "<abs-path1,abs-path2>"] [--checks "a; b" | --checks-file <path>] [--artifacts "<art_id1,art_id2>"]\``,
         `If blocked, escalate upward: \`${BOT_ORCA_CLI} bot escalate --delegation ${record.delegationId} --reason "<blocker>"\``
       ]
-  const sharedFileLines = formatSharedReferenceFilesPromptLines(record.sharedFiles, issuer)
+  const sharedFileLines = formatSharedReferenceFilesPromptLines(activeFiles, issuer)
   return [
     `[Pelago Directive · Delegation ${record.delegationId} · ${delegationOriginTag(issuer)}]`,
-    `Title: ${inlineUntrusted(record.title)}`,
-    ...(record.acceptanceCriteria
-      ? [`Acceptance Criteria: ${inlineUntrusted(record.acceptanceCriteria)}`]
+    `Title: ${inlineUntrusted(title)}`,
+    ...(criteria
+      ? [`Acceptance Criteria: ${inlineUntrusted(criteria)}`]
       : []),
     ...(record.grantScopes.length > 0
       ? [`Temporary Config Grants (scoped to this delegation): ${record.grantScopes.join(', ')}`]
       : []),
     ...subAgentHintLines(record),
     '',
-    fenceQuotedText(record.body),
+    fenceQuotedText(body),
     ...(sharedFileLines.length > 0 ? ['', ...sharedFileLines] : []),
     '',
     ...reportLines,

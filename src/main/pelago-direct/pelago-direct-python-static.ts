@@ -5,7 +5,11 @@ import {
   PY_OBJECT_ATTRS
 } from './pelago-direct-python-allowlist'
 import type { PyExpr } from './pelago-direct-python-ast'
-import { joinStaticPaths, type ValInfo } from './pelago-direct-python-calls'
+import {
+  joinStaticPaths,
+  PY_OWN_DELETE_OS_SYMS,
+  type ValInfo
+} from './pelago-direct-python-calls'
 
 const VALUE_MOD_CONSTS = new Set([
   'pi', 'e', 'tau', 'inf', 'nan', 'ascii_letters', 'ascii_lowercase', 'ascii_uppercase',
@@ -92,7 +96,8 @@ export function evalStaticListInEnv(
 export function evalAttrAccess(
   expr: Extract<PyExpr, { kind: 'attr' }>,
   allowCallbackRef: boolean,
-  evalExpr: (e: PyExpr, cb?: boolean) => ValInfo | null
+  evalExpr: (e: PyExpr, cb?: boolean) => ValInfo | null,
+  allowOwnFileDelete = false
 ): ValInfo | null {
   if (expr.attr.includes('__') && expr.attr !== '__version__') { return null }
   const base = evalExpr(expr.obj, true)
@@ -102,7 +107,8 @@ export function evalAttrAccess(
     if (base.mod === 'sys' && expr.attr === 'stdout') { return { kind: 'obj', objKind: 'sys_stdout' } }
     if (base.mod === 'PIL' && expr.attr === 'Image') { return { kind: 'module', mod: 'PIL.Image' } }
     if (base.mod === 'xml.etree' && expr.attr === 'ElementTree') { return { kind: 'module', mod: 'xml.etree.ElementTree' } }
-    if (!PY_ALLOWED_MODULES[base.mod]?.has(expr.attr)) { return null }
+    const isAllowedDelete = allowOwnFileDelete && base.mod === 'os' && PY_OWN_DELETE_OS_SYMS.has(expr.attr)
+    if (!PY_ALLOWED_MODULES[base.mod]?.has(expr.attr) && !isAllowedDelete) { return null }
     if (expr.attr === '__version__' || expr.attr === 'version' || /^[A-Z0-9_]+$/.test(expr.attr) || VALUE_MOD_CONSTS.has(expr.attr)) {
       return { kind: 'obj', objKind: 'generic' }
     }

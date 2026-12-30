@@ -24,11 +24,14 @@ export type CallCheckHost = {
   evalExpr: (expr: PyExpr, allowCallbackRef?: boolean) => ValInfo | null
   evalStaticStrings: (expr: PyExpr) => string[] | null
   addOpen: (paths: readonly string[], kind: PythonReadAccessKind) => boolean
+  addDelete?: (paths: readonly string[]) => boolean
   markImport: () => void
   markXml: () => void
   useSleep: () => boolean
   userFns: ReadonlySet<string>
 }
+
+export const PY_OWN_DELETE_OS_SYMS: ReadonlySet<string> = new Set(['remove', 'unlink'])
 
 /** A function handed to another one: whoever calls it, no check sees its arguments, so it must open nothing. */
 export function evalCallback(expr: PyExpr, host: CallCheckHost): ValInfo | null {
@@ -151,6 +154,13 @@ function checkFileOpeningModuleCall(
       const paths = args.length === 0 ? ['.'] : host.evalExpr(args[0]!) ? host.evalStaticStrings(args[0]!) : null
       return paths && host.addOpen(paths, 'listdir') ? { kind: 'obj', objKind: 'generic', isSeq: true } : null
     }
+    if ((sym === 'remove' || sym === 'unlink') && host.addDelete) {
+      if (args.length > 1 || kwargs.some((k) => k.name !== 'path')) { return null }
+      const pathExpr = args[0] ?? getKwarg(kwargs, 'path')
+      if (!pathExpr || (args[0] && getKwarg(kwargs, 'path')) || !host.evalExpr(pathExpr)) { return null }
+      const paths = host.evalStaticStrings(pathExpr)
+      return paths && host.addDelete(paths) ? { kind: 'obj', objKind: 'generic' } : null
+    }
     return sym === 'getcwd' && args.length === 0 && kwargs.length === 0
       ? { kind: 'obj', objKind: 'generic', isSeq: true }
       : null
@@ -219,7 +229,8 @@ export function checkModuleSymbolCall(
   kwargs: readonly PyKwarg[],
   host: CallCheckHost
 ): ValInfo | null {
-  if (hasDuplicateKwargs(kwargs) || !PY_ALLOWED_MODULES[mod]?.has(sym)) { return null }
+  const allowedDeleteSym = Boolean(host.addDelete) && mod === 'os' && PY_OWN_DELETE_OS_SYMS.has(sym)
+  if (hasDuplicateKwargs(kwargs) || (!PY_ALLOWED_MODULES[mod]?.has(sym) && !allowedDeleteSym)) { return null }
   const fileCall = checkFileOpeningModuleCall(mod, sym, args, kwargs, host)
   if (fileCall !== undefined) { return fileCall }
   if (mod === 're' && RE_PATTERN_FUNCS.has(sym)) {

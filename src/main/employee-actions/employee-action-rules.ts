@@ -17,6 +17,7 @@ import {
 import { countingReason } from '../pelago-direct/pelago-direct-count-command'
 import { ownFileMove } from '../pelago-direct/pelago-direct-own-file-moves'
 import { ownFilesOfPatternDelete } from '../pelago-direct/pelago-direct-own-pattern-delete'
+import { ownFilesOfScriptDelete } from '../pelago-direct/pelago-direct-script-delete'
 import { isPureCalculation, nodeSumRedirectReason } from '../pelago-direct/pelago-direct-pure-calculation'
 import { readOnlyPythonCommandOpens } from '../pelago-direct/pelago-direct-python-fs-check'
 import { formatAllowedFoldersRefusal } from '../pelago-direct/pelago-direct-path-refusal'
@@ -208,14 +209,27 @@ function judgeCommand(
   if (hint) {
     return [{ answer: 'refuse', reason: hint }]
   }
+  const scriptDelete = ownFilesOfScriptDelete(command, action.cwd, scope)
   const deleted =
-    ownFilesOfPatternDelete(command, action.cwd, scope) ?? deletedOwnFiles(command, action.cwd, scope)
+    ownFilesOfPatternDelete(command, action.cwd, scope) ??
+    deletedOwnFiles(command, action.cwd, scope) ??
+    scriptDelete?.files ??
+    null
   if (deleted) {
     if (deleted.length === 0) {
       const folder = pathInFolders(action.cwd ?? '.', scope.launchDirectory ?? '', [scope.launchDirectory ?? ''])
-      return folder ? [{ answer: 'pass', opens: [folder] }] : [asItIs]
+      const opens = scriptDelete
+        ? [...new Set([...(folder ? [folder] : []), ...scriptDelete.opens])]
+        : folder
+          ? [folder]
+          : []
+      return folder ? [{ answer: 'pass', opens }] : [asItIs]
     }
-    return judgePaths(deleted, 'delete_file', scope)
+    const deleteVerdicts = judgePaths(deleted, 'delete_file', scope)
+    const extraReads = scriptDelete?.opens.filter((p) => !deleted.includes(p)) ?? []
+    return extraReads.length > 0
+      ? [...deleteVerdicts, { answer: 'pass', opens: extraReads }]
+      : deleteVerdicts
   }
   const isElsewhere =
     action.cwd !== undefined &&

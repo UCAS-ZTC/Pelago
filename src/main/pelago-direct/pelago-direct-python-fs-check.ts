@@ -44,12 +44,12 @@ export type ReadOnlyPythonCommandScope = DirectReadScope & {
 const IDENTITY_FILE_RE = /(?:^|[\\/])(?:bot\.json|(?:soul|agents|claude)\.md)(?:[. ]*)$/i
 const XML_ENTITY_RE = /<!(?:DOCTYPE|ENTITY)\b/i
 
-function allAllowedReadFolders(scope: DirectReadScope): string[] {
+export function allAllowedReadFolders(scope: DirectReadScope): string[] {
   if (scope.actsForOwner !== true || !scope.launchDirectory) { return [] }
   return [...new Set([scope.launchDirectory, ...readableFolders(scope), ...(scope.readonlyAllowedDirs ?? [])])]
 }
 
-function findMatchedRoot(resolvedPosix: string, folders: readonly string[]): string | null {
+export function findMatchedRoot(resolvedPosix: string, folders: readonly string[]): string | null {
   const lower = resolvedPosix.toLowerCase()
   for (const folder of folders) {
     const norm = posix.normalize(folder.trim().replaceAll('\\', '/')).replace(/\/+$/, '').toLowerCase()
@@ -79,7 +79,7 @@ function resolveLogicalTarget(
   return { resolvedPosix, matchedRoot }
 }
 
-function checkTargetSync(
+export function checkReadOnlyPythonTargetSync(
   target: PythonScriptOpenTarget,
   effectiveCwd: string,
   allowedFolders: readonly string[],
@@ -139,7 +139,7 @@ export function readOnlyPythonCommandOpens(
 
   const opens: string[] = []
   for (const target of analyzed.targets) {
-    const okPath = checkTargetSync(target, effectiveCwd, allowedFolders, scope, analyzed.usesXml)
+    const okPath = checkReadOnlyPythonTargetSync(target, effectiveCwd, allowedFolders, scope, analyzed.usesXml)
     if (okPath === null) { return null }
     if (!opens.includes(okPath)) { opens.push(okPath) }
   }

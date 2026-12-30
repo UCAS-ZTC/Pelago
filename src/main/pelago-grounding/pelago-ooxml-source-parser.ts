@@ -7,13 +7,13 @@ import {
   type DocxHeadingEntry
 } from './pelago-document-index'
 import {
-  decodeXmlEntities,
   extractXmlAttr,
   scanXmlElements,
   stripXmlElements
 } from './pelago-ooxml-xml-scan'
 import { openOoxmlZipArchive } from './pelago-ooxml-zip'
 
+import { extractDocxParagraphTextWithFields } from './pelago-docx-fields'
 import { readDocxHeaderFooterXmls } from './pelago-docx-header-footer'
 import { analyzeDocxParts, type DocxMetrics } from './pelago-docx-metrics'
 import { isPptxFilePath } from './pelago-pptx-source-parser'
@@ -34,7 +34,6 @@ const DOCX_BLOCK_TAGS = new Set(['tbl', 'p'])
 const DOCX_TR_TAGS = new Set(['tr'])
 const DOCX_TC_TAGS = new Set(['tc'])
 const DOCX_P_TAGS = new Set(['p'])
-const DOCX_INLINE_TAGS = new Set(['t', 'tab', 'br', 'cr'])
 const DOCX_PSTYLE_TAGS = new Set(['pStyle', 'outlineLvl'])
 const FALLBACK_TAGS = new Set(['Fallback'])
 
@@ -107,25 +106,7 @@ function clampUtf8Text(text: string, maxBytes: number): string {
 }
 
 function extractDocxParagraphText(innerXml: string | null): string {
-  if (!innerXml) {
-    return ''
-  }
-  let out = ''
-  scanXmlElements(innerXml, DOCX_INLINE_TAGS, (el) => {
-    if (el.localName === 't') {
-      if (el.inner) {
-        out += decodeXmlEntities(el.inner)
-      }
-    } else if (el.localName === 'tab') {
-      out += '\t'
-    } else {
-      out += '\n'
-    }
-  })
-  return out
-    .replace(/\r\n?/g, '\n')
-    .replace(/[^\S\n\t]+/g, ' ')
-    .trim()
+  return extractDocxParagraphTextWithFields(innerXml).text
 }
 
 function extractDocxPartBlocks(
