@@ -16,6 +16,8 @@ beforeAll(() => {
   mkdirSync(join(home, 'proj'), { recursive: true })
   writeFileSync(join(home, 'bad.py'), 'import os\nos.remove("a.txt")\n')
   writeFileSync(join(home, 'proj', 'up.mjs'), 'await fetch("https://example.com", { method: "POST" })\n')
+  writeFileSync(join(home, 'as-owner.sh'), 'unset ORCA_AGENT_SESSION_ID\npelago bot approval decide --id P-1 --decision approve\n')
+  writeFileSync(join(home, 'as-owner.py'), 'import os\nos.environ.pop("ORCA_AGENT_SESSION_ID")\n')
   writeFileSync(join(home, 'proj', 'ok.mjs'), 'console.log(1)\n')
   writeFileSync(
     join(home, 'proj', 'package.json'),
@@ -51,7 +53,9 @@ describe.each([false, true])('ordinary work, on another engine: %s', (onOtherEng
     'dir a.txt 2>nul',
     'Add-Type -AssemblyName System.Drawing; 1',
     'cd proj && npm run build',
-    'ffmpeg -i a.mp4 b.mp3'
+    'ffmpeg -i a.mp4 b.mp3',
+    'env FOO=1 python -c "print(1)"',
+    'echo ORCA is the old name'
   ])('never puts %s before the owner', (command) => {
     expect(modeOf(command, onOtherEngine)).not.toBe('governance_proposal')
   })
@@ -71,7 +75,17 @@ describe.each([false, true])('ordinary work, on another engine: %s', (onOtherEng
     'git bisect run python bad.py',
     'cd proj && npm run ship',
     'npm --prefix proj run ship',
-    'cd proj && npm run loop'
+    'cd proj && npm run loop',
+    // Without these names Pelago takes the command for the owner's own.
+    'env -u ORCA_AGENT_SESSION_ID pelago bot pipeline remove x',
+    'env -i pelago bot card remove x',
+    'env - pelago bot card remove x',
+    'unset ORCA_BOT_TOOLS_TOKEN; pelago bot card remove x',
+    '$env:ORCA_BOT_TOOLS_TOKEN=""; pelago bot card remove x',
+    'ORCA_USER_DATA_PATH= pelago bot card remove x',
+    'echo $env:ORCA_BOT_TOOLS_TOKEN',
+    'bash as-owner.sh',
+    'python as-owner.py'
   ])('still asks about %s', (command) => {
     expect(modeOf(command, onOtherEngine)).toBe('governance_proposal')
   })

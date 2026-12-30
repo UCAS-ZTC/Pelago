@@ -9,6 +9,10 @@ import type { PelagoGovernancePolicy } from '../../shared/ztc-bots/pelago-org-sc
 import { botOfSession } from '../bots/bot-session-tabs'
 import type { RecoveredPreFileState } from '../bots/pelago-org/pelago-exec-snapshot-blobs'
 import type { EmployeeFileUndoInput, EmployeeFileUndoResult } from '../bots/pelago-org/pelago-employee-file-undo-types'
+import type {
+  OwnerSaidSoApproval,
+  OwnerSaidSoCheckInput
+} from '../bots/pelago-org/pelago-owner-said-so'
 import { pelagoCompanyExportsDir } from '../bots/pelago-shared-deliverables'
 import type { WorkflowCallApproval } from '../bots/pelago-pipelines/pelago-workflow-tool-approval'
 import { pelagoPipelineSnapshotsRoot } from '../bots/pelago-pipelines/pelago-pipeline-folder-snapshot'
@@ -97,6 +101,9 @@ export type PelagoDirectExecutionGovernanceBridge = {
     governancePolicy: PelagoGovernancePolicy
   }) => Promise<StandingPermissionApproval | null>
 
+  /** Checks whether the owner's verified words for this matter already approved this boundary action. */
+  ownerSaidSoOf?: (input: OwnerSaidSoCheckInput) => Promise<OwnerSaidSoApproval | null>
+
   capturePreFileSnapshot: (input: {
     absPath: string
     displayPath: string
@@ -131,6 +138,7 @@ export type PelagoDirectExecutionGovernanceBridge = {
     diffPreview?: string
     approvedProposalId?: string
     standingPermission?: StandingPermissionApproval
+    ownerSaidSo?: OwnerSaidSoApproval
     extraSecrets?: readonly string[]
   }) => Promise<void>
 
@@ -149,6 +157,7 @@ export type PelagoDirectExecutionGovernanceBridge = {
     command: string
     approvedProposalId?: string
     standingPermission?: StandingPermissionApproval
+    ownerSaidSo?: OwnerSaidSoApproval
     extraSecrets?: readonly string[]
   }) => Promise<boolean>
 
@@ -163,6 +172,7 @@ export type PelagoDirectExecutionGovernanceBridge = {
     details: Record<string, unknown>
     approvedProposalId?: string
     standingPermission?: StandingPermissionApproval
+    ownerSaidSo?: OwnerSaidSoApproval
     extraSecrets?: readonly string[]
   }) => Promise<void>
 

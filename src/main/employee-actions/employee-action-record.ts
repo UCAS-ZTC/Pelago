@@ -1,6 +1,7 @@
 // Puts what an employee on another engine did into the same record as Pelago Direct's work, with an undo where
 // the earlier content was saved before the engine went on or verified from the engine's diff against the live file.
 import { BoundedMap } from '../../shared/collections/bounded-map'
+import type { OwnerSaidSoApproval } from '../bots/pelago-org/pelago-owner-said-so'
 import type { WorkflowCallApproval } from '../bots/pelago-pipelines/pelago-workflow-tool-approval'
 import type { StandingPermissionApproval } from '../pelago-direct/pelago-direct-standing-approval'
 import type { PreExecutionAuditState } from '../pelago-direct/pelago-direct-tool-exec-audit'
@@ -27,6 +28,7 @@ export type RecordedCall = EmployeeToolCall & {
   approvedProposalId?: string
   workflowApproval?: WorkflowCallApproval
   standingPermission?: StandingPermissionApproval
+  ownerSaidSo?: OwnerSaidSoApproval
   preAudit?: PreExecutionAuditState
 }
 
@@ -155,7 +157,8 @@ export function createEmployeeActionRecord(ports: EmployeeActionDeskPorts): {
           shared.isAuthorizedSharedDeliverableMutation,
           call.approvedProposalId,
           call.workflowApproval,
-          call.standingPermission
+          call.standingPermission,
+          call.ownerSaidSo
         ).catch(() => ({}))
         prepared.push({ call, pre })
       }

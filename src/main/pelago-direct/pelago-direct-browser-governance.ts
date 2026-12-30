@@ -157,6 +157,8 @@ export function extractBrowserActionProposalFields(
 ): {
   url?: string
   domain?: string
+  elementLabel?: string
+  elementRole?: string
   priorAnchor?: string
   pinnedTarget?: ControlledBrowserPinnedTargetExpectation
 } {
@@ -172,12 +174,16 @@ export function extractBrowserActionProposalFields(
   const peek = sessionId ? peekControlledBrowserTarget(sessionId, ref) : null
   const url = peek?.currentUrl || ''
   const domain = url ? safeBrowserDomainOf(url) : ''
+  const elementLabel = peek?.element?.label?.trim() || undefined
+  const elementRole = peek?.element?.role?.trim() || undefined
   const pinnedTarget = buildPinnedBrowserTarget(toolName, args, sessionId) ?? undefined
   const priorAnchor =
     url && peek?.element ? `${url}#${ref ?? ''}:${peek.element.tag}:${peek.element.label}` : undefined
   return {
     ...(url ? { url } : {}),
     ...(domain ? { domain } : {}),
+    ...(elementLabel ? { elementLabel } : {}),
+    ...(elementRole ? { elementRole } : {}),
     ...(priorAnchor ? { priorAnchor } : {}),
     ...(pinnedTarget ? { pinnedTarget } : {})
   }

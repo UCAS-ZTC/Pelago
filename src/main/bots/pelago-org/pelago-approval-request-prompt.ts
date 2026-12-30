@@ -1,6 +1,7 @@
 // What a manager reads when an employee's request is theirs to answer.
 import type { BotAgent } from '../../../shared/bot-types'
 import { fenceQuotedText, inlineUntrusted } from '../../../shared/quoted-text-fence'
+import { formatApprovalFourLinesForLocale } from '../../../shared/ztc-bots/pelago-approval-boundary-copy'
 import { parsePelagoApprovalPayload } from '../../../shared/ztc-bots/pelago-approval-request-kind'
 import type { PelagoGovernanceProposalRecord } from '../../../shared/ztc-bots/pelago-governance-contract'
 import { BOT_ORCA_CLI } from '../bot-cli-command'
@@ -11,7 +12,12 @@ const MAX_ASKED_CHARS = 6_000
 const textOf = (value: unknown): string =>
   typeof value === 'string' && value.trim() ? value.trim() : ''
 
-function askedWork(payload: Record<string, unknown> | null, summary: string): string {
+function askedWork(
+  payload: Record<string, unknown> | null,
+  summary: string,
+  actorName: string,
+  taskTitle: string | null
+): string {
   if (payload?.kind === 'matter_request') {
     const what = textOf(payload.displayTarget) || textOf(payload.what) || summary
     const why = textOf(payload.why)
@@ -26,6 +32,26 @@ function askedWork(payload: Record<string, unknown> | null, summary: string): st
   }
   const command = textOf(payload?.command)
   const path = textOf(payload?.displayPath)
+  const four = formatApprovalFourLinesForLocale({ actorName, payload, taskTitle }, 'en')
+  if (four) {
+    const details = [
+      command,
+      ...(path && !command ? [path] : []),
+      ...(textOf(payload?.cwd) ? [`(in ${textOf(payload?.cwd)})`] : []),
+      ...(textOf(payload?.diffPreview) ? ['', textOf(payload?.diffPreview)] : [])
+    ].filter(Boolean)
+    const asked = [
+      `${four.whoLabel}: ${four.who}`,
+      `${four.matterLabel}: ${four.matter}`,
+      `${four.crossingLabel}: ${four.crossing}`,
+      `${four.reasonLabel}: ${four.reason}`,
+      `${four.scopeLabel}: ${four.scope}`,
+      ...(details.length > 0 ? ['', 'Details:', ...details] : [])
+    ].join('\n')
+    return asked.length > MAX_ASKED_CHARS
+      ? `${asked.slice(0, MAX_ASKED_CHARS)}\n(cut short; pass it up if you need the rest)`
+      : asked
+  }
   const asked = [
     command || summary,
     ...(path && !command ? [path] : []),
@@ -49,7 +75,7 @@ export function buildApprovalRequestPrompt(
   const isNotes = notes.length > 0
   const about = isNotes
     ? `Department: ${inlineUntrusted(textOf(payload?.name) || proposal.targetId)}`
-    : `Task: ${inlineUntrusted(taskTitle ?? (textOf(payload?.scheduledTask) || 'the task you know them to work on'))}`
+    : `Task: ${inlineUntrusted(taskTitle ?? (textOf(payload?.scheduledTask) || textOf(payload?.matterTitle) || 'the task you know them to work on'))}`
   const asked = isNotes
     ? notes
         .map((note, index) => {
@@ -58,7 +84,7 @@ export function buildApprovalRequestPrompt(
           return `${index + 1}. ${note.text}${words ? ` (${words})` : ''}`
         })
         .join('\n')
-    : askedWork(payload, proposal.summary)
+    : askedWork(payload, proposal.summary, proposal.actorBotName, taskTitle)
   const comment = proposal.decisionNote?.trim()
   const byTool = managerAgent === 'pelago-direct'
   const passUp = byTool ? 'pass_up' : 'pass-up'

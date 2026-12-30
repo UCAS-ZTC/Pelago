@@ -35,6 +35,8 @@ export async function resolveApprovalMatter(
 ): Promise<{
   matterKey: string
   taskKey?: string
+  /** Title of the employee's own active delegation, when in a delegated task. */
+  ownTaskTitle?: string
   /** Set when the matter is a larger task than the one this session was given. */
   largerTaskTitle?: string
 } | null> {
@@ -56,6 +58,7 @@ export async function resolveApprovalMatter(
     return {
       matterKey: `task:${current.delegationId}`,
       taskKey: `own:${own.delegationId}`,
+      ...(own.title?.trim() ? { ownTaskTitle: own.title.trim() } : {}),
       ...(current === own ? {} : { largerTaskTitle: current.title })
     }
   } catch {

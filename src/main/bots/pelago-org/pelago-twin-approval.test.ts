@@ -323,7 +323,8 @@ describe('one sheet for twin approval requests', () => {
     await vi.waitFor(() => expect(sheetB!.status).toBe('rejected'))
   })
 
-  it('opens a separate sheet when parameters differ so approve-once only releases the exact call', async () => {
+  it('opens a separate sheet when parameters differ in approval mode so approve-once only releases the exact call', async () => {
+    policy = 'approval'
     const mainSession = 'twin-main-diff-args'
     const subSession = 'twin-sub-diff-args'
     recordChildDepth(subSession, 1, mainSession)
@@ -363,7 +364,7 @@ describe('one sheet for twin approval requests', () => {
     const subSession = 'twin-sub-no-matter'
     recordChildDepth(subSession, 1, mainSession)
 
-    const rmArgs = { command: 'rm -rf out' }
+    const rmArgs = { command: 'rm -rf SOUL.md' }
     const rmCall = { callId: 'c', name: 'run_shell', argsJson: JSON.stringify(rmArgs) }
     const r1 = evaluateExecutionGovernanceGate(rmCall, rmArgs, directCtx(mainSession), false)
     const r2 = evaluateExecutionGovernanceGate(rmCall, rmArgs, directCtx(subSession), false)

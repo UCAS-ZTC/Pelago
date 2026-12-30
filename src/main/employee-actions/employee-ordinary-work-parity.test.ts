@@ -238,14 +238,14 @@ describe('ordinary work parity across Pelago Direct, Antigravity, and Codex', ()
     expect(await runAllThree(cmd), `ask: ${cmd}`).toEqual({ direct: 'runs', agy: 'runs', codex: 'runs' })
   })
 
-  it.each(SENSITIVE_COMMANDS)('still asks standalone on all 3 engines for sensitive command/script: %s', async (cmd) => {
+  it.each(SENSITIVE_COMMANDS)('still asks on all 3 engines for sensitive command/script, never as part of ordinary work: %s', async (cmd) => {
     bench.setPolicy('balanced')
     const before = bench.sheets.length
     expect(await runAllThree(cmd), cmd).toEqual({ direct: 'sheet', agy: 'sheet', codex: 'sheet' })
     const created = bench.sheets.slice(before)
     expect(created).toHaveLength(3)
     for (const sheet of created) {
-      expect(sheet.matter, `standalone (matter=null) for ${cmd}`).toBeNull()
+      expect(sheet.matter ?? 'none', `a yes to ordinary work must not cover ${cmd}`).not.toBe('work')
     }
   })
 
@@ -274,11 +274,11 @@ describe('ordinary work parity across Pelago Direct, Antigravity, and Codex', ()
         expect(sheet.matter, `opaque matter=work for ${cmd}`).toBe('work')
       }
     }
-    // Sensitive script stays standalone (matter: null) even while tainted.
+    // A yes to ordinary work does not cover a sensitive script.
     const beforeSens = bench.sheets.length
     expect(await runAllThree('python bad_subprocess.py')).toEqual({ direct: 'sheet', agy: 'sheet', codex: 'sheet' })
     for (const sheet of bench.sheets.slice(beforeSens)) {
-      expect(sheet.matter).toBeNull()
+      expect(sheet.matter ?? 'none').not.toBe('work')
     }
 
     // Moving to a fresh untainted turn restores untainted pass behavior.

@@ -300,8 +300,7 @@ export async function evaluateExecutionGovernanceGate(
     resolvedFile,
     preApprovalSnap,
     preGitCheck,
-    shellCwd,
-    preApprovalScriptPins
+    shellCwd, preApprovalScriptPins
   })
   if (!toctou.ok) {
     return { kind: 'deny', reason: toctou.reason }
@@ -312,6 +311,7 @@ export async function evaluateExecutionGovernanceGate(
     approvedProposalId: approval.proposalId,
     ...(standing?.workflowApproval ? { workflowApproval: standing.workflowApproval } : {}),
     ...(standing?.standingPermission ? { standingPermission: standing.standingPermission } : {}),
+    ...(standing?.ownerSaidSo ? { ownerSaidSo: standing.ownerSaidSo } : {}),
     governancePolicy,
     ...(preApprovalScriptPins.length > 0 ? { scriptPins: preApprovalScriptPins } : {}),
     ...(toctou.pinnedVaultApproval ? { pinnedVaultApproval: withApprovalBasis(toctou.pinnedVaultApproval, standing, approval.proposalId) } : {}),

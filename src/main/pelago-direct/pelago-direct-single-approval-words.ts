@@ -43,6 +43,11 @@ export const SINGLE_APPROVAL_WORDS: readonly RegExp[] = [
   /\b(?:import\s+(?:[\w.,\s]+,\s*)?socket\b|from\s+socket\s+import\b|socket\.(?:socket|create_connection|create_server|connect|sendto)\b|__import__\s*\(\s*['"](?:socket|smtplib|paramiko|ftplib|http|urllib)['"])/i,
   /\b(?:http\.client|xmlrpc\.client|(?:net|tls)['"]?\)?\.(?:connect|createConnection)\s*\(|dgram['"]?\)?\.createSocket\s*\(|new\s+WebSocket\s*\(|webbrowser\.open)\b/i,
   anywhere('install-module|install-package|install-script'),
+  // The names that tell Pelago which employee is calling. Without them a command counts as the owner's own.
+  /\b(?:ORCA|PELAGO)_(?!CLI_COMMAND\b)[A-Z][A-Z_]{2,}\b/,
+  /\b(?:ANTIGRAVITY_CONVERSATION_ID|CODEX_THREAD_ID)\b/,
+  /\benv\s+(?:\S+\s+)*?(?:-\w*[iu]\w*|--ignore-environment|--unset(?:=\S*)?|-)(?=\s)/,
+  /-UseNewEnvironment\b/i,
   // Hidden or generated commands
   anywhere('iex|invoke-expression|mshta|rundll32|regsvr32'),
   // Loading one of these libraries of Windows runs nothing; Add-Type with source text compiles and runs it.

@@ -7,6 +7,7 @@ import {
 } from '../bots/owner-named-places/external-write-evaluate'
 import { extractBrowserActionProposalFields } from '../pelago-direct/pelago-direct-browser-governance'
 import { grantEmployeeCliOneShotWrite } from '../pelago-direct/pelago-direct-external-access-sheets'
+import { resolveExternalDeletePreApproval } from '../pelago-direct/pelago-direct-external-delete-approval'
 import type { DirectToolDispatchContext } from '../pelago-direct/pelago-direct-tool-dispatch-helpers'
 import type { PreExecutionAuditState } from '../pelago-direct/pelago-direct-tool-exec-audit'
 import {
@@ -112,7 +113,9 @@ export async function handleExternalEmployeeActions(input: {
           decision, governancePolicy, mcpMeta: undefined, resolvedFile: null,
           preApprovalSnap: null, preGitCheck: null, precheckedVault: null, server: null,
           precheckedA2a: null, browserFields: extractBrowserActionProposalFields('run_shell', {}, ctx.sessionId),
-          diffPreview: undefined, matterScope: null, externalReadGrant: readEval.grant
+          diffPreview: undefined, matterScope: null, externalReadGrant: readEval.grant,
+          boundary: 'outside_folder', boundaryTarget: readEval.grant.path,
+          boundaryDetail: { actionKind: 'outside_folder_read', target: readEval.grant.path }
         })
         const approval = await requestExecutionApprovalWithNotices({
           bridge, ctx, decision, waitNotice, request: sheet, precheckedA2a: null
@@ -202,17 +205,26 @@ export async function handleExternalEmployeeActions(input: {
             : 'A pre-write snapshot will be captured so this file change can be rolled back in 1 click.',
         preview: isCliCommand ? verdict.command! : evalRes.displayPath
       }
+      const { deleteMatter, priorProposalId, ownerSaidSo } = await resolveExternalDeletePreApproval({
+        isDelete, canonicalPath: evalRes.canonicalPath, displayPath: evalRes.displayPath, ctx, bridge, governancePolicy
+      })
       const { waitNotice, request: sheet } = buildExecutionApprovalRequest({
         call: pending(sheetCall), parsedArgs: sheetCall.args, ctx, actorBotId: ctx.botId,
         decision, governancePolicy, mcpMeta: undefined,
         resolvedFile: { ok: true, absPath: evalRes.canonicalPath, displayPath: evalRes.displayPath },
         preApprovalSnap: preSnap, preGitCheck: null, precheckedVault: null, server: null,
         precheckedA2a: null, browserFields: extractBrowserActionProposalFields('run_shell', {}, ctx.sessionId),
-        diffPreview: undefined, matterScope: null, externalWriteGrant
+        diffPreview: undefined, matterScope: deleteMatter, externalWriteGrant,
+        boundary: isDelete ? 'lasting_delete' : 'outside_folder',
+        boundaryTarget: externalWriteGrant?.path ?? evalRes.displayPath,
+        boundaryDetail: { actionKind: isDelete ? 'lasting_delete' : 'outside_folder_write', target: externalWriteGrant?.path ?? evalRes.displayPath }
       })
-      const approval = await requestExecutionApprovalWithNotices({
-        bridge, ctx, decision, waitNotice, request: sheet, precheckedA2a: null
-      })
+      const approval =
+        (priorProposalId ? { approved: true as const, proposalId: priorProposalId } : null) ??
+        (ownerSaidSo ? { approved: true as const } : null) ??
+        (await requestExecutionApprovalWithNotices({
+          bridge, ctx, decision, waitNotice, request: sheet, precheckedA2a: null
+        }))
       if (approval.interrupted || !approval.approved) {
         return {
           kind: 'answer',
@@ -264,9 +276,11 @@ export async function handleExternalEmployeeActions(input: {
         recorded.push({
           ...nativeCall,
           approvedProposalId: approval.proposalId,
+          ...(ownerSaidSo ? { ownerSaidSo } : {}),
           preAudit: {
             ...preAudit,
-            ...(approval.proposalId ? { approvedProposalId: approval.proposalId } : {})
+            ...(approval.proposalId ? { approvedProposalId: approval.proposalId } : {}),
+            ...(ownerSaidSo ? { ownerSaidSo } : {})
           }
         })
       }

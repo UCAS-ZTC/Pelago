@@ -1,5 +1,6 @@
 // Company Governance Mode (A/B/C) classification, TOCTOU verification, and audit logging for `a2a_delegate`.
 import type { PelagoGovernancePolicy } from '../../shared/ztc-bots/pelago-org-schema'
+import type { OwnerSaidSoApproval } from '../bots/pelago-org/pelago-owner-said-so'
 import type { PelagoDirectExecutionGovernanceBridge } from './pelago-direct-exec-governance-helpers'
 import type { ExecutionGovernanceDecision } from './pelago-direct-governance-policy'
 import type { PelagoDirectA2aPrecheckSuccess } from './pelago-direct-collab-a2a-ops'
@@ -128,6 +129,7 @@ export async function recordA2aDelegatePostAudit(input: {
   toolName: string
   args: Record<string, unknown>
   approvedProposalId?: string
+  ownerSaidSo?: OwnerSaidSoApproval
   secrets: readonly string[]
   a2aMeta?: PelagoA2aAuditMeta
   outcome: { isError: boolean; interrupted?: boolean }
@@ -169,6 +171,7 @@ export async function recordA2aDelegatePostAudit(input: {
       ...(input.outcome.interrupted ? { interrupted: true } : {})
     },
     approvedProposalId: input.approvedProposalId,
+    ownerSaidSo: input.ownerSaidSo,
     extraSecrets: input.secrets
   })
   return true
