@@ -3860,6 +3860,9 @@
         "workspaceWork": "繼續執行這一步",
         "serverChangeTarget": "在伺服器 {{target}} 上做改動",
         "serverChange": "在已儲存的伺服器上做改動"
+      },
+      "outsideTool": {
+        "web": "聯網"
       }
     },
     "rail": {
@@ -11655,6 +11658,23 @@
         "couldNotFinishWithReason": "未能完成：{{reason}}",
         "couldNotFinish": "這項任務未能完成。"
       }
+    },
+    "subrun": {
+      "completedWithTask": "背景子任務做完了：{{task}}",
+      "completed": "背景子任務做完了",
+      "failedWithTask": "背景子任務失敗了：{{task}}",
+      "failed": "背景子任務失敗了",
+      "timeoutWithTask": "背景子任務逾時了：{{task}}",
+      "timeout": "背景子任務逾時了",
+      "restartedWithTask": "應用重啟，背景子任務中斷了：{{task}}",
+      "restarted": "應用重啟，背景子任務中斷了",
+      "batchMixed": "{{total}} 個背景子任務有結果了：{{done}} 個做完，{{unfinished}} 個沒做完",
+      "batchCompleted": "{{total}} 個背景子任務都做完了",
+      "batchUnfinished": "{{total}} 個背景子任務沒做完",
+      "batchRestarted": "應用重啟，{{total}} 個背景子任務中斷了",
+      "detailId": "任務編號",
+      "detailModel": "模型",
+      "detailFiles": "改動的檔案"
     }
   },
   "crashReport": {

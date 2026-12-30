@@ -6,7 +6,7 @@ import {
 } from '../../../../shared/agent-session/journal/agent-session-journal-schemas'
 import { AgentJournalSubmissionSchema } from '../../../../shared/agent-session/journal/agent-session-journal-submission-schema'
 import { AgentSessionFailureFactSchema } from '../../../../shared/agent-session/failures/agent-session-failure-fact-schema'
-import { PelagoApprovalNoticeSchema } from '../../../../shared/agent-session/journal/pelago-approval-notice'
+import { PelagoApprovalNoticeWireSchema } from '../../../../shared/agent-session/journal/pelago-approval-notice'
 import { PelagoWorkflowRunReportSchema } from '../../../../shared/ztc-bots/pelago-workflow-notice-rows'
 import type { AgentSessionFailureFact } from '../../../../shared/agent-session/failures/agent-session-failure'
 import type {
@@ -173,7 +173,7 @@ const block = lazyZodSchema(() =>
           handoffModifiedFiles: z.array(z.string()).optional()
         })
         .optional(),
-      approvalNotice: PelagoApprovalNoticeSchema.optional(),
+      approvalNotice: PelagoApprovalNoticeWireSchema.optional(),
       // Read from a status line's frame when it is shown; never written into a message.
       workflowDraft: z
         .object({ pipelineId: z.string(), revision: z.number(), name: z.string() })
@@ -270,6 +270,7 @@ export const storedItemBody = lazyZodSchema(() =>
     questionBody,
     statusBody.extend({
       ...storedBotStatusNotes,
+      approvalNotice: PelagoApprovalNoticeWireSchema.optional(),
       failure: storedFailureFact.optional(),
       turnLifecycle: turnBody.omit({ kind: true }).optional()
     }),

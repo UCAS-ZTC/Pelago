@@ -211,7 +211,7 @@ const GIT_DIRSTAT_FLAG_RE = /^--dirstat(?:=[a-z0-9,]+)?$/
 const GIT_CONTENT_FLAG_RE =
   /^(?:-[puUWcm]|--patch(?:-[a-z-]+)?|--unified(?:=.*)?|-U\d*|--word-diff(?:[-=].*)?|--raw|--cc|--function-context|-L|-S.*|-G.*|--pickaxe(?:-[a-z-]+)?(?:=.*)?|--ext-diff|--textconv|-O.*|--orderfile(?:=.*)?|--format(?:=.*)?|--pretty=(?:format|tformat):.*|-[a-z0-9]*[puUW][a-z0-9]*)$/
 const GIT_LOG_EXTRA_CONTENT_RE = /^-[a-z0-9]*[cm][a-z0-9]*$/
-const HEX_SHA_RE = /^[0-9a-f]{4,64}$/i
+const SAFE_COMMIT_HEAD_RE = /^HEAD(?:[~^]\d*)*$/
 
 function isGitMetadataOnlyFlag(arg: string): boolean {
   return GIT_METADATA_ONLY_FLAGS.has(arg) || GIT_DIRSTAT_FLAG_RE.test(arg)
@@ -277,10 +277,12 @@ export function showsGitFileContents(command: string): boolean {
       const hasMetadataOnly = beforeDd.some(isGitMetadataOnlyFlag)
       const hasContentFlag = beforeDd.some((arg) => GIT_CONTENT_FLAG_RE.test(arg))
       const hasColonSpec = beforeDd.some((arg) => !arg.startsWith('-') && arg.includes(':'))
-      const hexPositionalCount = beforeDd.filter((arg) => !arg.startsWith('-') && HEX_SHA_RE.test(arg)).length
-      // `git show --stat <blob_sha>` ignores `--stat` and prints the full blob plaintext;
-      // `git diff --stat/--shortstat/--dirstat <sha1> <sha2>` only emits summary metadata.
-      const blobRisk = sub === 'show' && hexPositionalCount > 0
+      const hasNonHeadPositional = beforeDd.some(
+        (arg) => !arg.startsWith('-') && !SAFE_COMMIT_HEAD_RE.test(arg)
+      )
+      // `git show --stat <blob_sha|blob_tag>` ignores `--stat` and prints the full blob plaintext;
+      // only plain `HEAD` refs are guaranteed commits without inspecting git objects.
+      const blobRisk = sub === 'show' && hasNonHeadPositional
       if (!hasMetadataOnly || hasContentFlag || hasColonSpec || blobRisk) {
         return true
       }

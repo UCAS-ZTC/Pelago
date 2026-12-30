@@ -4,6 +4,7 @@ import { DEFAULT_ZTC_SHARED_BOT_DEFAULTS } from '../../shared/ztc-bots/ztc-share
 import type { PelagoWebAccessPolicy } from '../../shared/ztc-bots/pelago-web-access-policy'
 import type { PelagoExtractionMethod } from '../../shared/ztc-bots/pelago-verified-artifact-contract'
 import { hasMatterOutsideToolGrant } from '../bots/pelago-org/pelago-matter-request-grants'
+import { webAccessDisabledReason } from './pelago-cli-browser-web-gate'
 import type { PdfTextExtractorFn } from '../pelago-grounding/pelago-document-source-parser'
 import type { DocumentPageLineRange } from '../pelago-grounding/pelago-tabular-source-parser'
 import { scrubDirectToolText } from './pelago-direct-output-sanitizer'
@@ -72,7 +73,7 @@ export async function execDirectWebSearch(
     !policy.enabled &&
     !hasMatterOutsideToolGrant({ actorBotId: ctx.botId, sessionId: ctx.sessionId, targetKind: 'tool_web', governancePolicy: ctx.governancePolicy })
   ) {
-    return { text: 'Controlled web search is disabled for this employee by company/employee policy.', isError: true }
+    return { text: webAccessDisabledReason({ subject: 'web_search' }), isError: true }
   }
   const query = typeof args.query === 'string' ? args.query.trim() : ''
   if (!query) {
@@ -125,7 +126,7 @@ export async function execDirectWebFetch(
     !policy.enabled &&
     !hasMatterOutsideToolGrant({ actorBotId: ctx.botId, sessionId: ctx.sessionId, targetKind: 'tool_web', governancePolicy: ctx.governancePolicy })
   ) {
-    return { text: 'Controlled webpage reading is disabled for this employee by company/employee policy.', isError: true }
+    return { text: webAccessDisabledReason({ subject: 'web_fetch' }), isError: true }
   }
   const rawUrl = typeof args.url === 'string' ? args.url.trim() : ''
   if (!rawUrl) {

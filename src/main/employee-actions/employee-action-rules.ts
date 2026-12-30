@@ -16,6 +16,7 @@ import { readOnlyPythonCommandOpens } from '../pelago-direct/pelago-direct-pytho
 import { formatAllowedFoldersRefusal } from '../pelago-direct/pelago-direct-path-refusal'
 import { type DirectReadScope, pathMatchesAllowedFile } from '../pelago-direct/pelago-direct-plain-read'
 import { publicWebShellRedirectReason } from '../pelago-direct/pelago-direct-public-web-shell'
+import { classifyPelagoBrowserCliWebGate } from '../pelago-direct/pelago-cli-browser-web-gate'
 import type { PelagoDirectPermissionMode } from '../pelago-direct/pelago-direct-tool-definitions'
 import { classifyDirectToolPolicy } from '../pelago-direct/pelago-direct-tool-policy'
 import type { EmployeeAction } from './employee-action'
@@ -27,6 +28,7 @@ import { canPreflightReadOnlyGitContent } from './employee-git-readonly-prefligh
 import { filteredOwnViewOpens, hostGovernedCommand, lookAtCompanyData, pathInFolders, shellLook, showsFilesOfGit } from './employee-shell-looks'
 
 export type EmployeeActionScope = DirectReadScope & {
+  botId?: string
   sessionId?: string
   turnId?: string
   governancePolicy: PelagoGovernancePolicy
@@ -79,6 +81,7 @@ function judgeCall(
   const ordinaryWorkCache = new Map<string, OrdinaryWorkShellAssessment>()
   const gate: ExecutionGovernanceDecision = classifyExecutionGovernanceGate({
     ...scope,
+    actorBotId: scope.botId,
     toolName: call.tool,
     args: call.args,
     isCompanyBot: true,
@@ -162,9 +165,9 @@ function judgeCommand(
     return [{ answer: 'pass', opens: look ?? filteredView ?? [] }]
   }
   const webRead = publicWebShellRedirectReason(command, scope, true)
-  if (webRead) {
-    return [{ answer: 'refuse', reason: webRead }]
-  }
+  if (webRead) { return [{ answer: 'refuse', reason: webRead }] }
+  const browserCli = classifyPelagoBrowserCliWebGate(command, { ...scope, actsForOwner: true, onOtherEngine: true })
+  if (browserCli?.kind === 'deny') { return [{ answer: 'refuse', reason: browserCli.reason }] }
   const companyData = lookAtCompanyData(command, action.cwd, scope)
   if (companyData !== null) {
     const reason = formatAllowedFoldersRefusal({

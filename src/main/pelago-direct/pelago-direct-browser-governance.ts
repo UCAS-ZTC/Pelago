@@ -6,6 +6,7 @@ import {
 import type { PelagoGovernancePolicy } from '../../shared/ztc-bots/pelago-org-schema'
 import type { PelagoWebAccessPolicy } from '../../shared/ztc-bots/pelago-web-access-policy'
 import { hasMatterOutsideToolGrant } from '../bots/pelago-org/pelago-matter-request-grants'
+import { webAccessDisabledReason } from './pelago-cli-browser-web-gate'
 import {
   assertControlledBrowserUrlSyntactic,
   normalizeBrowserElementRef
@@ -57,6 +58,7 @@ export function classifyBrowserActionGovernanceGate(input: {
   actsForOwner: boolean
   webAccessPolicy?: PelagoWebAccessPolicy
   vaultSecrets?: readonly string[]
+  onOtherEngine?: boolean
 }): ExecutionGovernanceDecision | null {
   if (!isPelagoControlledBrowserToolName(input.toolName)) {
     return null
@@ -79,7 +81,7 @@ export function classifyBrowserActionGovernanceGate(input: {
   ) {
     return {
       mode: 'deny',
-      reason: 'Controlled built-in browser is disabled for this employee by company/employee policy.'
+      reason: webAccessDisabledReason({ subject: 'browser', useCliCommand: input.onOtherEngine === true })
     }
   }
   if (input.toolName === 'browser_open') {

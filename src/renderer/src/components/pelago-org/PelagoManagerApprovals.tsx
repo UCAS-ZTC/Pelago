@@ -7,6 +7,7 @@ import type { PelagoDelegationRecord } from '../../../../shared/ztc-bots/pelago-
 import type { PelagoGovernanceProposalRecord } from '../../../../shared/ztc-bots/pelago-governance-contract'
 import type { OrgTreeNode } from '../../../../shared/ztc-bots/pelago-org-tree'
 import { PelagoApprovalRequestRow } from './PelagoApprovalRequestRow'
+import { approvalFourLines } from './pelago-approval-boundary-ui'
 import { approvalHeadline } from './pelago-approval-copy'
 import { formatGovernanceDateTime } from './pelago-governance-format'
 import type { PelagoOrgRpcTarget } from './pelago-org-client'
@@ -64,14 +65,15 @@ export function PelagoManagerApprovals({
           )}
         </p>
       </div>
-      {approvals.map((item) =>
-        openIds.has(item.proposalId) ? (
+      {approvals.map((item) => {
+        const taskTitle =
+          delegations?.find((entry) => entry.delegationId === item.delegationId)?.title ?? null
+        const four = approvalFourLines(item, taskTitle, t)
+        return openIds.has(item.proposalId) ? (
           <PelagoApprovalRequestRow
             key={item.proposalId}
             item={item}
-            taskTitle={
-              delegations?.find((entry) => entry.delegationId === item.delegationId)?.title ?? null
-            }
+            taskTitle={taskTitle}
             canApproveMatter={target.kind === 'local'}
             busyDecision={decisions.busyDecision(item.proposalId)}
             note={decisions.note(item.proposalId)}
@@ -86,6 +88,16 @@ export function PelagoManagerApprovals({
           >
             <div className="min-w-0 flex-1 basis-40">
               <div className="break-words text-xs text-foreground">{approvalHeadline(item, t)}</div>
+              {four ? (
+                <div className="mt-0.5 break-words text-2xs text-foreground/90">
+                  {four.crossing}
+                </div>
+              ) : null}
+              {four?.hasEmployeeReason ? (
+                <div className="mt-0.5 line-clamp-2 break-words text-2xs text-muted-foreground">
+                  {four.reason}
+                </div>
+              ) : null}
               <div className="mt-0.5 text-2xs text-muted-foreground tabular-nums">
                 {t('ztc.org.managerApprovals.waitingFor', 'Waiting for {{name}}', {
                   name:
@@ -106,7 +118,7 @@ export function PelagoManagerApprovals({
             </Button>
           </div>
         )
-      )}
+      })}
     </section>
   )
 }

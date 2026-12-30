@@ -310,6 +310,8 @@ export function buildSafeReadOnlyGitArgv(
     resolvedTargetDir?: string
     /** Custom `[filter "<name>"]` drivers discovered in the repo config to neutralize via `-c`. */
     disableFilters?: readonly string[]
+    /** Additional negative pathspecs (e.g. files renamed from protected secrets). */
+    extraNegativePathspecs?: readonly string[]
   }
 ): string[] | null {
   const parsed = parseStrictReadOnlyGitCommand(command, { ...options, skipRepoConfigCheck: true })

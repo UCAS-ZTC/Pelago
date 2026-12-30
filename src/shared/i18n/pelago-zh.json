@@ -3860,6 +3860,9 @@
         "workspaceWork": "继续执行这一步",
         "serverChangeTarget": "在服务器 {{target}} 上做改动",
         "serverChange": "在已保存的服务器上做改动"
+      },
+      "outsideTool": {
+        "web": "联网"
       }
     },
     "rail": {
@@ -11655,6 +11658,23 @@
         "couldNotFinishWithReason": "没能完成：{{reason}}",
         "couldNotFinish": "这项任务没能完成。"
       }
+    },
+    "subrun": {
+      "completedWithTask": "后台子任务做完了：{{task}}",
+      "completed": "后台子任务做完了",
+      "failedWithTask": "后台子任务失败了：{{task}}",
+      "failed": "后台子任务失败了",
+      "timeoutWithTask": "后台子任务超时了：{{task}}",
+      "timeout": "后台子任务超时了",
+      "restartedWithTask": "应用重启，后台子任务中断了：{{task}}",
+      "restarted": "应用重启，后台子任务中断了",
+      "batchMixed": "{{total}} 个后台子任务有结果了：{{done}} 个做完，{{unfinished}} 个没做完",
+      "batchCompleted": "{{total}} 个后台子任务都做完了",
+      "batchUnfinished": "{{total}} 个后台子任务没做完",
+      "batchRestarted": "应用重启，{{total}} 个后台子任务中断了",
+      "detailId": "任务编号",
+      "detailModel": "模型",
+      "detailFiles": "改动的文件"
     }
   },
   "crashReport": {

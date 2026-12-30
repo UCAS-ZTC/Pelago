@@ -4,6 +4,7 @@ import {
   type PelagoControlledBrowserToolName
 } from '../../shared/ztc-bots/pelago-controlled-browser-contract'
 import { hasMatterOutsideToolGrant } from '../bots/pelago-org/pelago-matter-request-grants'
+import { webAccessDisabledReason } from './pelago-cli-browser-web-gate'
 import type { PelagoBrowserAuditMeta } from './pelago-direct-browser-governance'
 import {
   assertControlledBrowserUrlSyntactic,
@@ -151,7 +152,7 @@ export async function execDirectControlledBrowserTool(
     })
   ) {
     return {
-      text: 'Controlled built-in browser is disabled for this employee by company/employee policy.',
+      text: webAccessDisabledReason({ subject: 'browser' }),
       isError: true
     }
   }

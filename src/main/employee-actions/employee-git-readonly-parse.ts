@@ -206,11 +206,12 @@ export function validateBeforeDdArgs(sub: string, subArgs: readonly GovernedPars
 export function buildExcludeGuidance(
   originalView: string,
   hasDd: boolean,
-  sensitiveFiles: readonly string[]
+  sensitiveFiles: readonly string[],
+  useTopPrefix = false
 ): string {
   const listed = sensitiveFiles.slice(0, 5)
   const suffix = sensitiveFiles.length > 5 ? ` (+${sensitiveFiles.length - 5} more)` : ''
-  const excludes = listed.map((file) => `':!${file}'`)
+  const excludes = listed.map((file) => (useTopPrefix ? `':(top,exclude)${file}'` : `':!${file}'`))
   const altExcludes = listed.map((file) => `':(exclude)${file}'`)
   const trimmedView = originalView.trim().replace(TRAILING_STDERR_RE, '').trim()
   const example = hasDd

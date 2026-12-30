@@ -6,6 +6,7 @@ import {
   type PelagoWebAccessPolicy
 } from '../../shared/ztc-bots/pelago-web-access-policy'
 import { hasMatterOutsideToolGrant } from '../bots/pelago-org/pelago-matter-request-grants'
+import { webAccessDisabledReason } from './pelago-cli-browser-web-gate'
 import type { PelagoDirectExecutionGovernanceBridge } from './pelago-direct-exec-governance-helpers'
 import type { ExecutionGovernanceDecision } from './pelago-direct-governance-policy'
 import {
@@ -55,6 +56,7 @@ export function classifyWebAccessGovernanceGate(input: {
   actsForOwner: boolean
   webAccessPolicy?: PelagoWebAccessPolicy
   vaultSecrets?: readonly string[]
+  onOtherEngine?: boolean
 }): ExecutionGovernanceDecision | null {
   if (!isPelagoDirectWebToolName(input.toolName)) {
     return null
@@ -77,7 +79,7 @@ export function classifyWebAccessGovernanceGate(input: {
   ) {
     return {
       mode: 'deny',
-      reason: 'Controlled web access is disabled for this employee by company/employee policy.'
+      reason: webAccessDisabledReason({ subject: 'web', useCliCommand: input.onOtherEngine === true })
     }
   }
   // Reject invalid args, SSRF, domain, or secret violations BEFORE creating any Mode C approval proposal.

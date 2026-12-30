@@ -49,6 +49,52 @@ export const PelagoApprovalNoticeSchema = lazyZodSchema(() =>
   })
 )
 
+/** Open wire/replay schema for durable append-only journals: allows unknown or overlong optional
+ *  fields through replay/storage while `readPelagoApprovalNotice` drops only invalid optional fields. */
+export const PelagoApprovalNoticeWireSchema = lazyZodSchema(() =>
+  z.object({
+    proposalId: z.string(),
+    state: z.enum(['waiting', 'approved', 'rejected']),
+    deciderName: z.unknown().optional(),
+    purpose: z.unknown().optional(),
+    boundary: z.unknown().optional(),
+    boundaryTarget: z.unknown().optional(),
+    boundaryDetail: z
+      .object({
+        actionKind: z.unknown().optional(),
+        target: z.unknown().optional(),
+        branch: z.unknown().optional(),
+        fileCount: z.unknown().optional(),
+        detail: z.unknown().optional()
+      })
+      .nullable()
+      .optional()
+  })
+)
+
+/** Lenient reader for durable append-only journals: drops unrecognized or overlong optional fields
+ *  without making historical or forward-version rows unreadable. */
+export const StoredPelagoApprovalNoticeSchema = lazyZodSchema(() =>
+  z.object({
+    proposalId: z.string().min(1),
+    state: z.enum(['waiting', 'approved', 'rejected']),
+    deciderName: z.string().min(1).optional().catch(undefined),
+    purpose: z.string().min(1).max(PELAGO_APPROVAL_NOTICE_PURPOSE_MAX_CHARS).optional().catch(undefined),
+    boundary: z.enum(PELAGO_APPROVAL_BOUNDARIES).optional().catch(undefined),
+    boundaryTarget: z.string().min(1).max(PELAGO_APPROVAL_NOTICE_PURPOSE_MAX_CHARS).optional().catch(undefined),
+    boundaryDetail: z
+      .object({
+        actionKind: z.enum(PELAGO_BOUNDARY_ACTION_KINDS),
+        target: z.string().min(1).max(PELAGO_APPROVAL_NOTICE_PURPOSE_MAX_CHARS).optional().catch(undefined),
+        branch: z.string().min(1).max(120).optional().catch(undefined),
+        fileCount: z.number().int().positive().optional().catch(undefined),
+        detail: z.string().min(1).max(PELAGO_APPROVAL_NOTICE_PURPOSE_MAX_CHARS).optional().catch(undefined)
+      })
+      .optional()
+      .catch(undefined)
+  })
+)
+
 export function normalizePelagoApprovalNoticePurpose(
   raw: string | undefined
 ): string | undefined {
@@ -63,6 +109,6 @@ export function normalizePelagoApprovalNoticePurpose(
 }
 
 export function readPelagoApprovalNotice(value: unknown): PelagoApprovalNotice | undefined {
-  const parsed = PelagoApprovalNoticeSchema.safeParse(value)
+  const parsed = StoredPelagoApprovalNoticeSchema.safeParse(value)
   return parsed.success ? parsed.data : undefined
 }

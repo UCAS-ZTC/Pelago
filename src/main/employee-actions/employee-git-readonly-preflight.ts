@@ -1,19 +1,15 @@
 // Host-side read-only preflight for `git diff`/`show`/`log` on non-Direct engines (Antigravity, Codex).
-// Runs `git --name-only -z` directly (no shell, hooks/ext-diff/textconv/pager disabled, timeout + cap)
-// so clean commands pass, secret-touching ones are refused with pathspec guidance, and uncertain ones ask.
-import { execFile } from 'node:child_process'
+// Uses direct no-shell `--name-status -z` inspection + commit-only object verification so clean commands
+// pass, secret/renamed-secret ones are refused with pathspec guidance, and uncertain ones ask the owner.
 import { resolve } from 'node:path'
-import { promisify } from 'node:util'
-import { isSensitiveWorkspaceSecretPath } from '../pelago-direct/pelago-direct-path-sandbox'
-import { type DirectReadScope, isProtectedDirectRead } from '../pelago-direct/pelago-direct-plain-read'
+import type { DirectReadScope } from '../pelago-direct/pelago-direct-plain-read'
 import { splitReadOnlyChain, splitTrailingPlainFilters } from '../pelago-direct/pelago-direct-readonly-chain'
-import { safeReadOnlyGitConfigPrefix } from '../pelago-direct/pelago-direct-readonly-git-argv'
+import { inspectReadOnlyGitContentFiles } from '../pelago-direct/pelago-direct-readonly-git-inspect'
 import { inspectReadOnlyGitRepoSync, resolveReadOnlyGitTargetDir } from '../pelago-direct/pelago-direct-readonly-git-repo'
 import { isUnsafeGitArg } from '../pelago-direct/pelago-direct-readonly-git-rules'
 import type { EmployeeActionVerdict } from './employee-action-rules'
 import {
   buildExcludeGuidance,
-  HEX_SHA_RE,
   isSafeGitExcludePathspec,
   parseLeadingDashCAndSub,
   tokenizeGitContentView,
@@ -21,12 +17,6 @@ import {
 } from './employee-git-readonly-parse'
 import { showsGitFileContents } from './employee-shell-look-switches'
 import { shellLook } from './employee-shell-looks'
-
-const execFileAsync = promisify(execFile)
-
-const PREFLIGHT_TIMEOUT_MS = 3_000
-const PREFLIGHT_MAX_BUFFER = 512 * 1024
-const PREFLIGHT_MAX_FILES = 2_000
 
 export type GitContentPreflightResult =
   | { kind: 'pass'; opens: string[] }
@@ -69,50 +59,6 @@ export function canPreflightReadOnlyGitContent(
   return hasContentGit
 }
 
-async function execGitNoShell(argv: readonly string[], timeoutMs = PREFLIGHT_TIMEOUT_MS): Promise<string | null> {
-  try {
-    const { stdout } = await execFileAsync('git', [...argv], {
-      timeout: timeoutMs,
-      maxBuffer: PREFLIGHT_MAX_BUFFER,
-      windowsHide: true,
-      env: {
-        ...process.env,
-        GIT_TERMINAL_PROMPT: '0',
-        GIT_PAGER: 'cat',
-        GIT_EXTERNAL_DIFF: ''
-      }
-    })
-    return stdout
-  } catch {
-    return null
-  }
-}
-
-async function verifyHexRefsAreCommits(
-  beforeDd: readonly string[],
-  prefix: readonly string[],
-  targetDir: string
-): Promise<boolean> {
-  const candidates = new Set<string>()
-  for (const arg of beforeDd) {
-    if (arg.startsWith('-')) {
-      continue
-    }
-    for (const part of arg.split(/\.{2,3}/)) {
-      if (part && HEX_SHA_RE.test(part)) {
-        candidates.add(part)
-      }
-    }
-  }
-  for (const sha of candidates) {
-    const kind = await execGitNoShell([...prefix, '-C', targetDir, 'cat-file', '-t', sha], 2_000)
-    if (kind?.trim() !== 'commit') {
-      return false
-    }
-  }
-  return true
-}
-
 async function preflightSingleGitView(
   rawView: string,
   cwd: string | undefined,
@@ -146,7 +92,7 @@ async function preflightSingleGitView(
     resolved.allowedRoots,
     { isExplicitC: dashCDirs.length > 0 }
   )
-  if (!repoSafety.safe || !repoSafety.hasCheckedConfig) {
+  if (!repoSafety.safe || !repoSafety.hasCheckedConfig || !repoSafety.repoRoot) {
     return { kind: 'ask' }
   }
   if (subArgs.some((tok) => !tok.text.startsWith('-') && tok.text.includes(':'))) {
@@ -160,46 +106,30 @@ async function preflightSingleGitView(
       return { kind: 'ask' }
     }
   }
-  const prefix = safeReadOnlyGitConfigPrefix(scope.platform ?? process.platform, repoSafety.filterNames)
-  const beforeTexts = subArgs.map((t) => t.text)
-  if (!(await verifyHexRefsAreCommits(beforeTexts, prefix, resolved.targetDir))) {
+  const inspection = await inspectReadOnlyGitContentFiles({
+    sub,
+    beforeDd: subArgs.map((t) => t.text),
+    afterDd: tokenized.afterDd.map((t) => t.text),
+    hasDd: tokenized.hasDd,
+    targetDir: resolved.targetDir,
+    repoRoot: repoSafety.repoRoot,
+    filterNames: repoSafety.filterNames,
+    scope
+  })
+  if (inspection.kind === 'uncertain') {
     return { kind: 'ask' }
   }
-  const fromDd = tokenized.hasDd ? ['--', ...tokenized.afterDd.map((t) => t.text)] : []
-  const subSpecific =
-    sub === 'diff'
-      ? ['diff', '--no-ext-diff', '--no-textconv', ...beforeTexts, '--name-only', '-z', ...fromDd]
-      : [sub, '--no-ext-diff', '--no-textconv', ...beforeTexts, '--format=', '-m', '--name-only', '-z', ...fromDd]
-  const stdout = await execGitNoShell([...prefix, '-C', resolved.targetDir, ...subSpecific])
-  if (stdout === null) {
-    return { kind: 'ask' }
-  }
-  const files = stdout
-    .split('\0')
-    .map((entry) => entry.replace(/^\r?\n+|\r?\n+$/g, ''))
-    .filter((entry) => entry.length > 0)
-  if (files.length > PREFLIGHT_MAX_FILES) {
-    return { kind: 'ask' }
-  }
-  const sensitive: string[] = []
-  const seenSensitive = new Set<string>()
-  for (const relPath of files) {
-    const absPath = resolve(resolved.targetDir, relPath)
-    if (isSensitiveWorkspaceSecretPath(relPath) || isProtectedDirectRead(absPath, scope)) {
-      const key = relPath.toLowerCase()
-      if (!seenSensitive.has(key)) {
-        seenSensitive.add(key)
-        sensitive.push(relPath)
-      }
+  if (inspection.sensitiveFiles.length > 0) {
+    const useTopPrefix = inspection.baseDir === repoSafety.repoRoot && resolved.targetDir !== repoSafety.repoRoot
+    return {
+      kind: 'refuse',
+      reason: buildExcludeGuidance(rawView, tokenized.hasDd, inspection.sensitiveFiles, useTopPrefix)
     }
-  }
-  if (sensitive.length > 0) {
-    return { kind: 'refuse', reason: buildExcludeGuidance(rawView, tokenized.hasDd, sensitive) }
   }
   return { kind: 'pass', opens: [resolved.targetDir] }
 }
 
-/** Runs direct no-shell `--name-only -z` preflight across a read-only git content command (or chain). */
+/** Runs direct no-shell `--name-status -z` preflight across a read-only git content command (or chain). */
 export async function preflightReadOnlyGitContent(
   command: string,
   cwd: string | undefined,

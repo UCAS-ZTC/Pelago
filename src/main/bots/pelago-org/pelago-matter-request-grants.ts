@@ -81,6 +81,19 @@ function grantKey(input: {
   ])
 }
 
+function targetKindsMatch(
+  grantKind: PelagoMatterRequestTargetKind,
+  queryKind: PelagoMatterRequestTargetKind
+): boolean {
+  if (grantKind === queryKind) {
+    return true
+  }
+  // One unified web-access grant covers search, webpage reading, built-in browser navigation, and `pelago tab`.
+  return (
+    (grantKind === 'tool_web' || grantKind === 'tool_browser') &&
+    (queryKind === 'tool_web' || queryKind === 'tool_browser')
+  )
+}
 function pruneExpired(now: number): void {
   for (const [k, grant] of grants) {
     if (grant.expiresAt <= now) {
@@ -135,7 +148,7 @@ export function findMatterRequestGrant(
     if (grant.expiresAt <= now) {
       continue
     }
-    if (grant.boundary !== query.boundary || grant.targetKind !== query.targetKind) {
+    if (grant.boundary !== query.boundary || !targetKindsMatch(grant.targetKind, query.targetKind)) {
       continue
     }
     if (query.actorBotId && grant.actorBotId !== query.actorBotId) {
@@ -270,7 +283,7 @@ export function listMatterOutsideToolGrants(
     if (grant.expiresAt <= now) {
       continue
     }
-    if (grant.boundary !== 'outside_tool' || grant.targetKind !== query.targetKind) {
+    if (grant.boundary !== 'outside_tool' || !targetKindsMatch(grant.targetKind, query.targetKind)) {
       continue
     }
     if (query.actorBotId && grant.actorBotId !== query.actorBotId) {

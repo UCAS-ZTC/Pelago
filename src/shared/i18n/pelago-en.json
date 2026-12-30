@@ -888,6 +888,9 @@
         "workspaceWork": "Go ahead with this step",
         "serverChangeTarget": "Make changes on server {{target}}",
         "serverChange": "Make changes on a saved server"
+      },
+      "outsideTool": {
+        "web": "Web access"
       }
     },
     "modelRegistry": {
@@ -8006,6 +8009,23 @@
         "couldNotFinishWithReason": "Couldn't finish: {{reason}}",
         "couldNotFinish": "This task couldn't finish."
       }
+    },
+    "subrun": {
+      "completedWithTask": "Background subtask finished: {{task}}",
+      "completed": "Background subtask finished",
+      "failedWithTask": "Background subtask failed: {{task}}",
+      "failed": "Background subtask failed",
+      "timeoutWithTask": "Background subtask timed out: {{task}}",
+      "timeout": "Background subtask timed out",
+      "restartedWithTask": "App restarted; background subtask was interrupted: {{task}}",
+      "restarted": "App restarted; background subtask was interrupted",
+      "batchMixed": "{{total}} background subtasks returned: {{done}} finished, {{unfinished}} unfinished",
+      "batchCompleted": "All {{total}} background subtasks finished",
+      "batchUnfinished": "{{total}} background subtasks did not finish",
+      "batchRestarted": "App restarted; {{total}} background subtasks were interrupted",
+      "detailId": "Subtask ID",
+      "detailModel": "Model",
+      "detailFiles": "Changed files"
     }
   },
   "crashReport": {

@@ -10,7 +10,7 @@ import {
 import { approvalRequestLabel } from '../../../pelago-org/pelago-approval-copy'
 import { labelGovernanceAction } from '../../../pelago-org/pelago-governance-format'
 
-const APPROVAL_WAIT_RE = /^Waiting for Founder approval \(([^)]+)\): ([\s\S]+?)\.$/
+const APPROVAL_WAIT_RE = /^Waiting for (?:Founder )?approval \(([^)]+)\): ([\s\S]+?)\.$/
 const MANAGER_WAIT_RE = /^Waiting for manager "([^"\n]+)" to approve \(([^)]+)\): ([\s\S]+?)\.$/
 const APPROVAL_WAIT_A2A_RE =
   /^Waiting for Founder approval before delegating to external A2A peer "(.+?)"(?: \((.+?)\))?\. Check Home Briefing, Org Governance, or IM\.$/
@@ -107,6 +107,29 @@ function resolveApprovalSummary(
       t
     )
     return { summary: crossing, ...(command ? { command } : {}), isBoundary: true }
+  }
+  if (action === 'approval.matter_request') {
+    const skipMatch = /^Skip\s+([\s\S]+)$/i.exec(rawSummary)
+    if (skipMatch?.[1]) {
+      const target = /"([^"]+)"/.exec(skipMatch[1])?.[1]?.trim() || skipMatch[1].trim()
+      return {
+        summary: formatBoundaryCrossing({ actionKind: 'skip_step', target }, 'skip_step', target, t),
+        isBoundary: true
+      }
+    }
+    const useMatch = /^Use\s+([\s\S]+?)(?:\s+for this task)?$/i.exec(rawSummary)
+    if (useMatch?.[1]) {
+      const target = /"([^"]+)"/.exec(useMatch[1])?.[1]?.trim() || useMatch[1].trim()
+      return {
+        summary: formatBoundaryCrossing(
+          { actionKind: 'outside_tool', target },
+          'outside_tool',
+          target,
+          t
+        ),
+        isBoundary: true
+      }
+    }
   }
   const cleanedPurpose = cleanPurposeSummary(outcome?.purpose)
   if (cleanedPurpose) {
