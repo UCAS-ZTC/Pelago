@@ -10,7 +10,8 @@ import { isPdfHeader } from '../im-bridge/im-bridge-attachments'
 import {
   applyVaultAuthInjection,
   assertVaultTargetUrlAllowed,
-  sanitizeCallerProxyHeaders
+  sanitizeCallerProxyHeaders,
+  withJsonBodyType
 } from './pelago-direct-vault-http-guard'
 import {
   executePinnedVaultSingleHop,
@@ -100,7 +101,7 @@ export async function guardedVaultHttpRequest(
     baseVaultSecrets: baseSecretList,
     forbiddenLoopbackPorts: input.forbiddenLoopbackPorts
   })
-  const safeCallerHeaders = sanitizeCallerProxyHeaders(
+  let safeCallerHeaders = sanitizeCallerProxyHeaders(
     input.callerHeaders,
     input.proxy,
     baseSecretList,
@@ -127,6 +128,7 @@ export async function guardedVaultHttpRequest(
     if (initialBodyBytes.byteLength > VAULT_PROXY_MAX_REQUEST_BODY_BYTES) {
       throw new Error(`Request body exceeds ${VAULT_PROXY_MAX_REQUEST_BODY_BYTES} byte limit.`)
     }
+    safeCallerHeaders = withJsonBodyType(safeCallerHeaders, input.bodyText)
   }
 
   const controller = new AbortController()
