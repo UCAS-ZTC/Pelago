@@ -134,6 +134,32 @@ it('puts a result just handed in on top with its file, and accepts it from there
   expect(screen.queryByRole('dialog')).toBeNull()
 })
 
+it('puts what waits to be accepted on top, newest first, however much was finished since', () => {
+  const task = (title: string, at: number, status: 'submitted' | 'accepted') => {
+    const { delegationId } = store().createDelegation(
+      { issuerBotId: null, assigneeBotId: 'ada', title, body: 'x' },
+      at
+    )
+    store().updateDelegation(
+      delegationId,
+      { status, summary: 'Done.', ...(status === 'accepted' ? { settledAt: at } : {}) },
+      at
+    )
+  }
+  task('Waits longer', NOW - 7_200_000, 'submitted')
+  task('Waits', NOW - 3_600_000, 'submitted')
+  for (let index = 0; index < 30; index += 1) {
+    task(`Finished ${index}`, NOW - 60_000 + index, 'accepted')
+  }
+  const rows = [...show().querySelectorAll('[data-pelago-briefing-result-row]')].map(
+    (row) => row.textContent
+  )
+  for (const [index, title] of ['Waits', 'Waits longer', 'Finished 29', 'Finished 28'].entries()) {
+    expect(rows[index]).toContain(title)
+  }
+  expect(rows[0]).not.toContain('Waits longer')
+})
+
 it('calls text that is no file what it is, without a file mark', () => {
   const card = show()
   const file = card.querySelector<HTMLElement>('[data-pelago-briefing-result-file]')!

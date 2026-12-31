@@ -144,6 +144,7 @@ export function PelagoBriefingOverviewSection({
       {showEfficiency && orgState ? (
         <PelagoDepartmentEfficiencyCard
           hostId={hostId}
+          target={target}
           departments={orgState.departments ?? []}
           bots={bots}
           delegations={orgState.delegations}

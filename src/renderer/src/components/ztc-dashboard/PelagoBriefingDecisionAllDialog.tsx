@@ -32,8 +32,13 @@ import {
   type BriefingDecisionsLeft
 } from './pelago-briefing-decisions-model'
 import type { PelagoNeedsYouItem } from './pelago-needs-you-inbox-items'
+import { usePelagoNeedsYouTriageActions } from './use-pelago-needs-you-triage-actions'
 
 const DIALOG_BATCH_SIZE = 30
+
+function isResultToRead(item: PelagoNeedsYouItem): boolean {
+  return item.kind === 'delegation' && item.tier === 'items'
+}
 
 export function PelagoBriefingDecisionAllDialog({
   open,
@@ -42,7 +47,6 @@ export function PelagoBriefingDecisionAllDialog({
   counts,
   left,
   quietItems,
-  progressItemCount,
   hostId,
   target,
   botNameById,
@@ -62,9 +66,7 @@ export function PelagoBriefingDecisionAllDialog({
   onPauseBotSchedulesToday,
   onResumeBotSchedulesToday,
   onAnswerQuestion,
-  onSnoozeItem,
-  onSettleItem,
-  onSettleAll
+  refreshBotItems
 }: {
   open: boolean
   initialFilter: BriefingDecisionFilter
@@ -73,7 +75,6 @@ export function PelagoBriefingDecisionAllDialog({
   /** Counted by the host and not read yet. */
   left: BriefingDecisionsLeft
   quietItems: readonly PelagoNeedsYouItem[]
-  progressItemCount: number
   hostId: ExecutionHostId
   target: PelagoOrgRpcTarget
   botNameById: ReadonlyMap<string, string>
@@ -102,9 +103,7 @@ export function PelagoBriefingDecisionAllDialog({
   onPauseBotSchedulesToday: (botId: string, dayKey: string, sourceAutomationId: string) => void
   onResumeBotSchedulesToday: (botId: string, dayKey: string) => void
   onAnswerQuestion: (questionId: string, text: string) => Promise<boolean>
-  onSnoozeItem: (item: PelagoNeedsYouItem) => void
-  onSettleItem: (item: PelagoNeedsYouItem) => void
-  onSettleAll: () => void
+  refreshBotItems: () => Promise<void>
 }): React.JSX.Element | null {
   const t = useTranslate()
   const [filter, setFilter] = useState<BriefingDecisionFilter>(initialFilter)
@@ -124,7 +123,16 @@ export function PelagoBriefingDecisionAllDialog({
     () => filterBriefingDecisionEntries(entries, filter, left),
     [entries, filter, left]
   )
-  const shown = filtered.slice(0, visibleLimit)
+  const shown = useMemo(() => filtered.slice(0, visibleLimit), [filtered, visibleLimit])
+  // Only results, and only those in the list: a question is never waved away together with them.
+  const listedResults = useMemo(
+    () => (open ? shown.map(({ item }) => item) : []).filter(isResultToRead),
+    [open, shown]
+  )
+  const { settleAllProgressItems, settleSingleItem, snoozeItem } = usePelagoNeedsYouTriageActions({
+    progressItems: listedResults,
+    refreshBotItems
+  })
   const remaining = Math.max(0, counts[filter] - shown.length)
   const goesOn = decisionListToContinue(filter, left)
   const canShowMore = filtered.length > shown.length || goesOn !== null
@@ -193,12 +201,12 @@ export function PelagoBriefingDecisionAllDialog({
               )
             })}
           </div>
-          {progressItemCount > 0 ? (
-            <Button type="button" size="xs" variant="ghost" onClick={onSettleAll}>
+          {listedResults.length > 0 ? (
+            <Button type="button" size="xs" variant="ghost" onClick={settleAllProgressItems}>
               <CheckCheck className="size-3.5" aria-hidden />
               <span>
-                {t('pelago.triage.settleAll', 'Settle all ({{count}})', {
-                  count: progressItemCount
+                {t('pelago.triage.settleListed', 'Mark listed results as read ({{count}})', {
+                  count: listedResults.length
                 })}
               </span>
             </Button>
@@ -258,6 +266,7 @@ export function PelagoBriefingDecisionAllDialog({
                     canOpenLocalFile={target.kind === 'local'}
                     canOpenEngineeringReview={hostId === LOCAL_EXECUTION_HOST_ID}
                     canApproveMatter={hostId === LOCAL_EXECUTION_HOST_ID}
+                    answersHere
                     onFocusRow={() => {}}
                     onActivate={() => onActivateItem(item)}
                     onDecideProposal={onDecideProposal}
@@ -270,8 +279,8 @@ export function PelagoBriefingDecisionAllDialog({
                     onResolveAutomationNeedsOwner={onResolveAutomationNeedsOwner}
                     onPauseBotSchedulesToday={onPauseBotSchedulesToday}
                     onResumeBotSchedulesToday={onResumeBotSchedulesToday}
-                    onSnoozeItem={onSnoozeItem}
-                    onSettleItem={onSettleItem}
+                    onSnoozeItem={(entry) => void snoozeItem(entry)}
+                    onSettleItem={settleSingleItem}
                   />
                 )
               )}

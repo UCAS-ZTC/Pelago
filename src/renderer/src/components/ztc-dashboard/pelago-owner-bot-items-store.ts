@@ -1,6 +1,6 @@
 // The employees' own matters that wait for the owner, read once per host for every place that shows or counts them.
-import { useMemo } from 'react'
-import { readBotItemsNeedingOwner } from '@/lib/bot-catalog-snapshot'
+import { useMemo, useSyncExternalStore } from 'react'
+import { readBotItemsNeedingOwner, subscribeToBotChanges } from '@/lib/bot-catalog-snapshot'
 import { botTarget } from '@/lib/bot-hosts'
 import { callRuntimeRpc } from '@/runtime/rpc/calls/runtime-rpc-call'
 import type { Bot } from '../../../../shared/bot-types'
@@ -26,6 +26,19 @@ function asking(bots: readonly Bot[], hostId: ExecutionHostId): Bot[] {
   return bots.filter(
     (bot) => bot.hostId === hostId && !bot.paused && readBotItemsNeedingOwner(bot) !== 0
   )
+}
+
+function askingKey(bots: readonly Bot[], hostId: ExecutionHostId): string {
+  return asking(bots, hostId)
+    .map((bot) => `${bot.id}:${readBotItemsNeedingOwner(bot) ?? '?'}`)
+    .join('\0')
+}
+
+/** The matters all of them have together; a number that is not known yet counts as none. */
+function countsOf(key: string): number {
+  return key
+    .split('\0')
+    .reduce((sum, entry) => sum + (Number(entry.slice(entry.lastIndexOf(':') + 1)) || 0), 0)
 }
 
 const store = createHostSharedRead<OwnerBotItems, Question>({
@@ -67,32 +80,17 @@ export function useOwnerBotItems(
   bots: readonly Bot[],
   enabled: boolean
 ): HostSharedView<OwnerBotItems> {
-  const question = useMemo<Question>(
-    () => ({
-      key: asking(bots, hostId)
-        .map((bot) => `${bot.id}:${readBotItemsNeedingOwner(bot) ?? '?'}`)
-        .join('\0'),
-      bots
-    }),
-    [bots, hostId]
-  )
+  // The counts change without a new list of employees.
+  const readKey = (): string => askingKey(bots, hostId)
+  const key = useSyncExternalStore(subscribeToBotChanges, readKey, readKey)
+  const question = useMemo<Question>(() => ({ key, bots }), [bots, key])
   const view = store.useRead(hostId, question, enabled)
   return useMemo(
     () =>
       view.value || !enabled
         ? view
-        : {
-            ...view,
-            value: {
-              entries: [],
-              unread: asking(bots, hostId).reduce(
-                (sum, bot) => sum + (readBotItemsNeedingOwner(bot) ?? 0),
-                0
-              ),
-              error: null
-            }
-          },
-    [bots, enabled, hostId, view]
+        : { ...view, value: { entries: [], unread: countsOf(key), error: null } },
+    [enabled, key, view]
   )
 }
 

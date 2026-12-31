@@ -304,6 +304,7 @@ export function PelagoOrgOpsDock({
       {hasEfficiency && efficiencyOpen ? (
         <PelagoDepartmentEfficiencyCard
           hostId={hostId}
+          target={target}
           departments={departments}
           bots={bots}
           delegations={delegations}

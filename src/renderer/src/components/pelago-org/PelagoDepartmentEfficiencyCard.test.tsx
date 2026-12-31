@@ -5,6 +5,11 @@ import type { Bot } from '../../../../shared/bot-types'
 import type { PelagoDelegationRecord } from '../../../../shared/ztc-bots/pelago-delegation-contract'
 import type { PelagoDepartmentRecord } from '../../../../shared/ztc-bots/pelago-department-schema'
 
+vi.mock('@/runtime/rpc/calls/runtime-rpc-call', () => ({
+  callRuntimeRpc: async () => {
+    throw new Error('older host')
+  }
+}))
 vi.mock('./pelago-org-display', () => ({
   departmentAccentBarClass: () => 'bg-primary',
   usePelagoOrgTerminology: () => ({ departmentLabel: 'Department' })
@@ -12,6 +17,7 @@ vi.mock('./pelago-org-display', () => ({
 
 import { computeDepartmentEfficiency } from './pelago-department-efficiency'
 import { PelagoDepartmentEfficiencyCard } from './PelagoDepartmentEfficiencyCard'
+import { resetTaskTalliesForTests, talliesOfTasks } from './pelago-task-tallies-store'
 
 const DEPARTMENTS: PelagoDepartmentRecord[] = [
   {
@@ -73,7 +79,10 @@ function makeDelegation(
   }
 }
 
-afterEach(cleanup)
+afterEach(() => {
+  cleanup()
+  resetTaskTalliesForTests()
+})
 
 describe('computeDepartmentEfficiency & PelagoDepartmentEfficiencyCard submitted review separation', () => {
   it('separates submitted tasks from active and distinguishes owner-reviewed vs manager-reviewed tasks while keeping totals exact', () => {
@@ -87,7 +96,12 @@ describe('computeDepartmentEfficiency & PelagoDepartmentEfficiencyCard submitted
       makeDelegation('canceled-1', 'canceled')
     ]
 
-    const summary = computeDepartmentEfficiency(DEPARTMENTS, BOTS, delegations, 'Unassigned')
+    const summary = computeDepartmentEfficiency(
+      DEPARTMENTS,
+      BOTS,
+      talliesOfTasks(delegations),
+      'Unassigned'
+    )
     expect(summary.total).toBe(31)
     expect(summary.accepted).toBe(26)
     expect(summary.submitted).toBe(4)
@@ -123,6 +137,7 @@ describe('computeDepartmentEfficiency & PelagoDepartmentEfficiencyCard submitted
     const first = render(
       <PelagoDepartmentEfficiencyCard
         hostId="local"
+        target={{ kind: 'local' }}
         departments={DEPARTMENTS}
         bots={BOTS}
         delegations={ownerOnly}
@@ -145,6 +160,7 @@ describe('computeDepartmentEfficiency & PelagoDepartmentEfficiencyCard submitted
     const second = render(
       <PelagoDepartmentEfficiencyCard
         hostId="local"
+        target={{ kind: 'local' }}
         departments={DEPARTMENTS}
         bots={BOTS}
         delegations={managerOnly}
@@ -165,6 +181,7 @@ describe('computeDepartmentEfficiency & PelagoDepartmentEfficiencyCard submitted
     const third = render(
       <PelagoDepartmentEfficiencyCard
         hostId="local"
+        target={{ kind: 'local' }}
         departments={DEPARTMENTS}
         bots={BOTS}
         delegations={mixed}

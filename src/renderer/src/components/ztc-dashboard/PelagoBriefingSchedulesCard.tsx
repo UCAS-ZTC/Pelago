@@ -33,12 +33,21 @@ const schedules = createHostSharedRead<Automation[], { target: ZtcCardsRuntimeTa
 
 export const resetSchedulesForTests = schedules.resetForTests
 
-/** What runs next first, one-time reminders too, then what is switched off. A reminder that has fired is over. */
-export function shownSchedules(automations: readonly Automation[]): Automation[] {
-  const nextAt = (entry: Automation): number => automationNextRunAt(entry) ?? Infinity
+/**
+ * What runs next first, one-time reminders too, then what is switched off. A reminder that has fired is over.
+ * `switchedOffHere`: tasks just switched off, with the time they would have run; they keep that place.
+ */
+export function shownSchedules(
+  automations: readonly Automation[],
+  switchedOffHere: ReadonlyMap<string, number> = new Map()
+): Automation[] {
+  const nextAt = (entry: Automation): number =>
+    automationNextRunAt(entry) ?? switchedOffHere.get(entry.id) ?? Infinity
   return automations
     .filter((entry) =>
-      entry.enabled ? automationNextRunAt(entry) !== null : hasAutomationSchedule(entry)
+      entry.enabled
+        ? automationNextRunAt(entry) !== null
+        : hasAutomationSchedule(entry) || switchedOffHere.has(entry.id)
     )
     .toSorted((a, b) =>
       nextAt(a) === nextAt(b) ? a.name.localeCompare(b.name) : nextAt(a) - nextAt(b)
@@ -61,10 +70,15 @@ export function PelagoBriefingSchedulesCard({
   const question = useMemo(() => ({ target }), [target])
   const { value, loading, error } = schedules.useRead(hostId, question, !offline)
   const [switchingId, setSwitchingId] = useState<string | null>(null)
-  const list = useMemo(() => shownSchedules(value ?? []), [value])
+  const [switchedOffHere, setSwitchedOffHere] = useState<ReadonlyMap<string, number>>(new Map())
+  const list = useMemo(() => shownSchedules(value ?? [], switchedOffHere), [switchedOffHere, value])
 
   const switchOn = (automation: Automation, enabled: boolean): void => {
     setSwitchingId(automation.id)
+    const wouldRunAt = automationNextRunAt(automation)
+    if (!enabled && wouldRunAt !== null) {
+      setSwitchedOffHere((before) => new Map(before).set(automation.id, wouldRunAt))
+    }
     void updateAutomationForTarget(automation, { enabled }, target)
       .then(() => schedules.refresh(hostId))
       .catch((failure: unknown) => {

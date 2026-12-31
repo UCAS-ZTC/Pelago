@@ -7,13 +7,20 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { useTranslate } from '@/i18n/use-translate'
 import { cn } from '@/lib/class-names'
 import type { Bot } from '../../../../shared/bot-types'
+import {
+  LOCAL_EXECUTION_HOST_ID,
+  normalizeExecutionHostId
+} from '../../../../shared/execution-host/execution-host'
 import type { PelagoDelegationRecord } from '../../../../shared/ztc-bots/pelago-delegation-contract'
 import type { PelagoDepartmentRecord } from '../../../../shared/ztc-bots/pelago-department-schema'
 import {
   computeDepartmentEfficiency,
   type DepartmentEfficiencyRow
 } from './pelago-department-efficiency'
+import { averageTimeWords } from './pelago-average-time-words'
+import type { PelagoOrgRpcTarget } from './pelago-org-client'
 import { departmentAccentBarClass, usePelagoOrgTerminology } from './pelago-org-display'
+import { useTaskTallies } from './pelago-task-tallies-store'
 
 const BAR_VIEW_WIDTH = 240
 const BAR_HEIGHT = 10
@@ -103,14 +110,17 @@ function StackedEfficiencyBarSvg({
 
 export function PelagoDepartmentEfficiencyCard({
   hostId,
+  target,
   departments,
   bots,
   delegations,
   onOpenOrgChart
 }: {
   hostId: string
+  target: PelagoOrgRpcTarget
   departments: readonly PelagoDepartmentRecord[]
   bots: readonly Bot[]
+  /** The newest tasks the window has; the host counts them all. */
   delegations: readonly PelagoDelegationRecord[]
   onOpenOrgChart?: () => void
 }): React.JSX.Element {
@@ -118,9 +128,14 @@ export function PelagoDepartmentEfficiencyCard({
   const terms = usePelagoOrgTerminology(undefined, hostId)
   const unassignedLabel = t('ztc.org.efficiency.unassignedRow', 'Employees without a department')
 
+  const { tallies, loading } = useTaskTallies(
+    normalizeExecutionHostId(hostId) ?? LOCAL_EXECUTION_HOST_ID,
+    target,
+    delegations
+  )
   const summary = useMemo(
-    () => computeDepartmentEfficiency(departments, bots, delegations, unassignedLabel),
-    [bots, delegations, departments, unassignedLabel]
+    () => computeDepartmentEfficiency(departments, bots, tallies ?? [], unassignedLabel),
+    [bots, departments, tallies, unassignedLabel]
   )
 
   const hasManagerReview = summary.submitted > summary.submittedForOwner
@@ -190,7 +205,7 @@ export function PelagoDepartmentEfficiencyCard({
       <CardContent>
         <div className="@container flex flex-col gap-3">
           <div className="grid grid-cols-2 gap-2 @xl:grid-cols-3 @2xl:grid-cols-5">
-            {kpis.map((kpi) => (
+            {(tallies === null ? [] : kpis).map((kpi) => (
               <div
                 key={kpi.id}
                 data-efficiency-kpi={kpi.id}
@@ -209,7 +224,16 @@ export function PelagoDepartmentEfficiencyCard({
             ))}
           </div>
 
-          {summary.total === 0 ? (
+          {tallies === null ? (
+            <p className="text-2xs text-muted-foreground">
+              {loading
+                ? t('pelago.org.efficiency.counting', 'Counting the tasks…')
+                : t(
+                    'pelago.org.efficiency.notCounted',
+                    'There are no totals: only the newest tasks are known here.'
+                  )}
+            </p>
+          ) : summary.total === 0 ? (
             <div className="rounded-md border border-dashed border-border px-3 py-4 text-center text-2xs text-muted-foreground">
               {t(
                 'ztc.org.efficiency.empty',
@@ -303,11 +327,7 @@ export function PelagoDepartmentEfficiencyCard({
                           </span>
                         ) : null}
                         {row.avgCycleMinutes !== null ? (
-                          <span>
-                            {t('ztc.org.efficiency.avgCycleShort', '{{min}} min on average', {
-                              min: row.avgCycleMinutes
-                            })}
-                          </span>
+                          <span>{averageTimeWords(row.avgCycleMinutes, t)}</span>
                         ) : null}
                       </div>
                     </div>

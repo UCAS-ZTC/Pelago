@@ -232,8 +232,11 @@ export async function queryBriefingRecentRuns(
   const evtDoneCount = evtItems.filter((item) => item.outcome === 'done').length
   const evtFailedCount = evtItems.filter((item) => item.outcome === 'failed').length
 
+  // Results to accept come first, so that a busy day never pushes them off the page.
+  const waits = (item: UnifiedRunItem): number =>
+    Number(item.kind === 'delegation' && item.outcome === 'needs_owner')
   const mergedRuns = [...autoRes.items, ...pipeRes.items, ...delRes.items, ...evtItems].sort(
-    compareUnifiedRunsDesc
+    (a, b) => waits(b) - waits(a) || compareUnifiedRunsDesc(a, b)
   )
   const pageItems = mergedRuns.slice(0, limit)
   await enrichUnifiedRunsPage(runtime, pageItems, scope, now)

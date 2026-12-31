@@ -4284,6 +4284,10 @@
         "reviewerBadge": "Reviewer: {{model}}"
       },
       "efficiency": {
+        "avgHours": "{{hours}} hr on average",
+        "avgDays": "{{days}} d on average",
+        "counting": "Counting the tasks…",
+        "notCounted": "There are no totals: only the newest tasks are known here.",
         "kpiAwaitingOwner": "Waiting for your review",
         "kpiAwaitingReview": "Awaiting review",
         "awaitingOwnerSub": "{{count}} for you",
@@ -7613,6 +7617,7 @@
       "tierAttentionCount": "Decisions ({{count}})",
       "tierItemsCount": "Updates ({{count}})",
       "settleAll": "Settle all ({{count}})",
+      "settleListed": "Mark listed results as read ({{count}})",
       "settleAllTooltip": "Settle all non-blocking updates without touching approvals or decisions (Ctrl/Cmd+Shift+S)",
       "settledAllToast": "Settled {{count}} update(s); decisions preserved.",
       "settledOneToast": "Marked update as read.",

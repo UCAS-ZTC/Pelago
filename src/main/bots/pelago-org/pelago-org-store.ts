@@ -62,7 +62,7 @@ import * as questionQ from './pelago-delegation-question-queries'
 import * as emergencyStopQ from './pelago-automation-emergency-stop-queries'
 import { listDelegationsKeysetRows, type PelagoDelegationsKeysetFilter } from './pelago-delegation-keyset-queries'
 import { queryBriefingFinishedDelegationsRow, type PelagoBriefingDelegationsFilter } from './pelago-delegation-finished-queries'
-import { readDelegationStateRows, readOwnerWaitingRow, type OwnerWaitingFilter } from './pelago-owner-waiting-queries'
+import { readDelegationStateRows, readOwnerWaitingRow, readTaskTallyRows, type OwnerWaitingFilter } from './pelago-owner-waiting-queries'
 import * as toolTicketQ from './pelago-tool-ticket-queries'
 import { runPelagoOrgMigrations } from './pelago-org-migrations'
 
@@ -223,6 +223,7 @@ export class PelagoOrgStore {
   listDelegationsKeyset = (filter: PelagoDelegationsKeysetFilter = {}) => listDelegationsKeysetRows(this.db, filter)
   queryBriefingDelegations = (filter: PelagoBriefingDelegationsFilter) => queryBriefingFinishedDelegationsRow(this.db, filter)
   readOwnerWaiting = (filter: OwnerWaitingFilter) => readOwnerWaitingRow(this.db, filter)
+  readTaskTallies = () => readTaskTallyRows(this.db)
   readDelegationStates = (ids: readonly string[]) => readDelegationStateRows(this.db, ids)
   readBotDelegationChatStates = (botId: string): BotDelegationChatStates => readBotDelegationChatStatesRow(this.db, botId)
   listBatchDelegations = (scope: { batchId: string; issuerBotId: string | null; parentDelegationId: string | null }) => listBatchDelegationsRow(this.db, scope)

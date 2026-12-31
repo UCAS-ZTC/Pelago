@@ -281,6 +281,43 @@ describe('Briefing Home completion-time SQLite service, index migrations, and ar
     }
   })
 
+  it('hands over what waits to be accepted before what is finished, however much was finished since', async () => {
+    const now = Date.UTC(2026, 11, 31, 10)
+    const org = PelagoOrgStore.open(join(dir, 'pelago-org.sqlite'))
+    const pipelines = PelagoPipelinesStore.open(join(dir, 'bot-pipelines.sqlite'))
+    const events = ZtcEventsStore.open(join(dir, 'ztc-events.sqlite'))
+    const artifacts = PelagoArtifactsStore.open(join(dir, 'bot-artifacts.sqlite'))
+    const task = (title: string, at: number, status: 'submitted' | 'accepted', summary = 'Done.') => {
+      const { delegationId } = org.createDelegation(
+        { assigneeBotId: 'bot-fin', title, body: 'x' },
+        at
+      )
+      const settledAt = status === 'accepted' ? { settledAt: at } : {}
+      org.updateDelegation(delegationId, { status, summary, ...settledAt }, at)
+    }
+    try {
+      task('Waits', now - 5 * HOUR, 'submitted')
+      for (let index = 0; index < 30; index += 1) {
+        task(`Finished ${index}`, now - HOUR + index, 'accepted')
+        task(`Patrol ${index}`, now - HOUR + index, 'submitted', 'HEARTBEAT_OK')
+      }
+      const briefing = await queryBriefingRecentRuns(
+        makeRuntimeStub({ org, pipelines, events, artifacts }),
+        null,
+        { sinceMs: now - DAY, untilMs: now, limit: 25, now }
+      )
+      expect(briefing.items).toHaveLength(25)
+      expect(briefing.items.slice(0, 2).map((item) => item.title)).toEqual(['Waits', 'Finished 29'])
+      expect(briefing.doneCount).toBe(30)
+      expect(briefing.countsExact).toBe(true)
+    } finally {
+      org.dispose()
+      pipelines.dispose()
+      events.dispose()
+      artifacts.dispose()
+    }
+  })
+
   it('upgrades v12 org, v1 pipelines, and v1 events databases transactionally and uses completion-time indexes in EXPLAIN QUERY PLAN', () => {
     const orgPath = join(dir, 'upgrade-org.sqlite')
     const pipePath = join(dir, 'upgrade-pipe.sqlite')

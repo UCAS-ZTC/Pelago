@@ -91,6 +91,19 @@ describe('the spending chart', () => {
     expect(labels).toEqual(['This week Mon: 20', 'This week Today: 160'])
   })
 
+  it('puts a bar that stands alone right over the name of its day', () => {
+    measured = { w: 560, h: 400 }
+    const container = draw()
+    const middles = [...container.querySelectorAll('rect')].map(
+      (bar) => Number(bar.getAttribute('x')) + Number(bar.getAttribute('width')) / 2
+    )
+    const names = ['Mon', 'Today'].map((day) =>
+      Number([...container.querySelectorAll('text')].find((text) => text.textContent === day)!.getAttribute('x'))
+    )
+    expect(middles[0]).toBeCloseTo(names[0]!, 5)
+    expect(middles[1]).toBeCloseTo(names[1]!, 5)
+  })
+
   // What a browser's layout does with it still has to be seen in the real app.
   it('takes every new size, larger and smaller, and never holds its box open', () => {
     measured = { w: 600, h: 520 }

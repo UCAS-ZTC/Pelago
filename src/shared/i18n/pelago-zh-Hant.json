@@ -7916,6 +7916,10 @@
         "reviewerBadge": "覆核：{{model}}"
       },
       "efficiency": {
+        "avgHours": "平均 {{hours}} 小時完成",
+        "avgDays": "平均 {{days}} 天完成",
+        "counting": "正在統計任務…",
+        "notCounted": "這裡只知道最近的任務，所以沒有總數。",
         "kpiAwaitingOwner": "等你驗收",
         "kpiAwaitingReview": "等驗收",
         "awaitingOwnerSub": "其中 {{count}} 個等你",
@@ -11245,6 +11249,7 @@
       "tierAttentionCount": "等你決定 ({{count}})",
       "tierItemsCount": "最新進展 ({{count}})",
       "settleAll": "全部標為已讀 ({{count}})",
+      "settleListed": "把列出的結果標為已讀（{{count}}）",
       "settleAllTooltip": "把最新進展全部標為已讀，等你決定的事會留著 (Ctrl/Cmd+Shift+S)",
       "settledAllToast": "已把 {{count}} 則進展標為已讀，等你決定的事還在。",
       "settledOneToast": "已將該進展標記為已讀。",
