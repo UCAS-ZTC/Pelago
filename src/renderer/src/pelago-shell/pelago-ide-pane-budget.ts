@@ -26,9 +26,10 @@ import { setPelagoProjectsTreeOpen } from './pelago-shell-preferences'
 
 export { computePelagoIdeWidthBudget, IDE_COMPACT_VIEWPORT_MAX_WIDTH }
 
-let activeLeftSidebarToggleHandler: (() => void) | null = null
+let activeLeftSidebarToggleHandler: (() => boolean) | null = null
 
-export function registerPelagoLeftSidebarToggle(handler: () => void): () => void {
+/** The handler answers whether it had anything on screen to toggle. */
+export function registerPelagoLeftSidebarToggle(handler: () => boolean): () => void {
   activeLeftSidebarToggleHandler = handler
   return () => {
     if (activeLeftSidebarToggleHandler === handler) {
@@ -38,11 +39,7 @@ export function registerPelagoLeftSidebarToggle(handler: () => void): () => void
 }
 
 export function invokePelagoLeftSidebarToggle(): boolean {
-  if (!activeLeftSidebarToggleHandler) {
-    return false
-  }
-  activeLeftSidebarToggleHandler()
-  return true
+  return activeLeftSidebarToggleHandler?.() ?? false
 }
 
 export function usePelagoIdeWidthBudget(
@@ -227,8 +224,16 @@ export function usePelagoShellChromeActions({
     setPelagoSidebarMode(sidebarMode === 'expanded' ? 'rail' : 'expanded')
   }
 
-  const toggleSidebarRef = useRef(handleToggleSidebar)
-  toggleSidebarRef.current = handleToggleSidebar
+  const toggleShownSidebar = (): boolean => {
+    // Beside a rail page the editor's own left pane is hidden; the caller brings the workspace list back instead.
+    if (!narrowMode && isEngineeringMode && useAppStore.getState().activeView !== 'terminal') {
+      return false
+    }
+    handleToggleSidebar()
+    return true
+  }
+  const toggleSidebarRef = useRef(toggleShownSidebar)
+  toggleSidebarRef.current = toggleShownSidebar
   useEffect(() => registerPelagoLeftSidebarToggle(() => toggleSidebarRef.current()), [])
 
   const handleToggleNarrowIdeSheet = (side: 'left' | 'right') => {
