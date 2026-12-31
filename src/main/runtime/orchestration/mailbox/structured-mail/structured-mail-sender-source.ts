@@ -250,7 +250,9 @@ export function structuredMailBatchSource(input: StructuredMailSourceInput): {
               {
                 messageId: entry.message.id,
                 runId: entry.message.run_id,
-                from: entry.message.from_handle
+                from: entry.message.from_handle,
+                ...(entry.message.reply_to ? { replyTo: entry.message.reply_to } : {}),
+                ...(entry.message.thread_id ? { threadId: entry.message.thread_id } : {})
               }
             ],
             ...(input.itemOwner ? { itemOwner: input.itemOwner } : {})
@@ -269,7 +271,9 @@ export function structuredMailBatchSource(input: StructuredMailSourceInput): {
       messages: input.batch.map((message) => ({
         messageId: message.id,
         runId: message.run_id,
-        from: message.from_handle
+        from: message.from_handle,
+        ...(message.reply_to ? { replyTo: message.reply_to } : {}),
+        ...(message.thread_id ? { threadId: message.thread_id } : {})
       })),
       ...(input.itemOwner ? { itemOwner: input.itemOwner } : {})
     }

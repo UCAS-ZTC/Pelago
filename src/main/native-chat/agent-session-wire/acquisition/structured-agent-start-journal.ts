@@ -1,4 +1,5 @@
 import type { AgentJournalOrcaCardItem } from '../../../../shared/agent-journal-orca-card-items'
+import { isColleagueAskFrame } from '../../../../shared/ztc-bots/pelago-colleague-ask-row'
 import {
   AGENT_JOURNAL_THREAD_SCOPE,
   type AgentJournalPlainStatusItem
@@ -38,8 +39,11 @@ function orcaCardMessageId(entry: AgentJournalOrcaCardItem | OrcaStatusLine): st
   }
 }
 
-function isBotOwnItemNote(entry: AgentJournalOrcaCardItem | OrcaStatusLine): boolean {
-  return !('messageId' in entry) && entry.kind === 'bot-item-note' && entry.by === 'bot'
+function joinsRunningTurn(entry: AgentJournalOrcaCardItem | OrcaStatusLine): boolean {
+  if ('messageId' in entry) {
+    return isColleagueAskFrame(entry.body.providerFrame)
+  }
+  return entry.kind === 'bot-item-note' && entry.by === 'bot'
 }
 
 export type AgentStartDestination = { sessionId: string; epoch: string; contextId: string | null }
@@ -104,8 +108,8 @@ export function structuredAgentStartJournal(
       clientMessageId: orcaCardMessageId(entry)
     }
     const body = 'messageId' in entry ? entry.body : entry
-    // The bot's own item write joins the turn running it, so its adds in one turn draw as one row.
-    const turnScope: AgentJournalTurnScope = isBotOwnItemNote(entry)
+    // The bot's own item write and colleague-ask markers join the turn running them.
+    const turnScope: AgentJournalTurnScope = joinsRunningTurn(entry)
       ? await runningTurnScope(sessionId)
       : AGENT_JOURNAL_THREAD_SCOPE
     const result = await journal.appendSteps(

@@ -25,6 +25,7 @@ import {
   hasPendingExecutionApprovalForSession
 } from './pelago-exec-approval-registry'
 import { syncOwnerDelegationBriefingCard } from './pelago-delegation-briefing-card'
+import { appendColleagueAskRow } from './pelago-colleague-ask-chat-row'
 import {
   resolvePelagoDelegationRetry,
   resolvePelagoDelegationRoute,
@@ -301,6 +302,7 @@ export function buildPelagoSupervisorDeps(input: {
           collectVaultSecrets: () => collectActiveModelFabricVaultSecrets().catch(() => [])
         },
         delegation
-      )
+      ),
+    recordColleagueAsk: (sessionId, notice) => appendColleagueAskRow(sessionId, notice)
   }
 }

@@ -200,6 +200,7 @@ export function formatDeliverableChecksPromptLines(args: {
     }
   }
   const subordinateChecks: string[] = []
+  let hasCurrentSubordinateChecks = false
   const addCheck = (entry: PelagoDeliverableCheckEntry): void => {
     const match = entryMatchesCurrentFiles(entry.fileHashes, currentByKey)
     if (match === 'stale' && Object.keys(entry.fileHashes).every((k) => currentCheckKeys.has(k))) {
@@ -210,6 +211,7 @@ export function formatDeliverableChecksPromptLines(args: {
       return
     }
     if (match !== 'stale') {
+      hasCurrentSubordinateChecks = true
       items.filter((i) => !NEGATIVE_CHECK_RE.test(i)).forEach((i) => positiveMatchingTexts.push(i))
     }
     subordinateChecks.push(
@@ -241,7 +243,11 @@ export function formatDeliverableChecksPromptLines(args: {
     }
   }
 
-  const uncheckedSection: string[] = ['Not checked by anybody yet:']
+  const uncheckedHeading =
+    hasCurrentSubordinateChecks && !hasAnyChanged
+      ? 'Still to be judged by you (original acceptance criteria; compare against the checks above):'
+      : 'Not checked by anybody yet:'
+  const uncheckedSection: string[] = [uncheckedHeading]
   if (hasAnyChanged) {
     uncheckedSection.push(
       `- Re-check changed file(s): ${changedStates.map((s) => scrub(labelOf(s))).join(', ')}`

@@ -14,6 +14,7 @@ import { nativeChatUsageLimitNoticeBlock } from '../../conversation/slots/native
 import { usageLimitNoticeCopyText } from '../../usage/native-chat-usage-limit-copy-text'
 import { readWholeAgentSessionFailureFact } from '../../../../../../shared/agent-session/failures/agent-session-failure'
 import { agentSessionFailureDetailText } from '../../../../../../shared/agent-session/failures/agent-session-failure-quoted-detail'
+import { formatColleagueMergedCopyText } from '../rows/native-chat-colleague-copy-text'
 
 /** The copy text of the transcript row drawing `messageId`, or null when no row draws it. */
 export function nativeChatSlotCopyText(
@@ -21,7 +22,13 @@ export function nativeChatSlotCopyText(
   messageId: string
 ): string | null {
   const slot = slots.find((entry) => entry.kind === 'message' && entry.message.id === messageId)
-  return slot?.kind === 'message' && slot.drawsMessage ? nativeChatRowCopyText(slot.message) : null
+  if (slot?.kind !== 'message' || !slot.drawsMessage) {
+    return null
+  }
+  const base = nativeChatRowCopyText(slot.message)
+  return slot.colleagueThread
+    ? formatColleagueMergedCopyText(base, slot.colleagueThread, translate)
+    : base
 }
 
 /** What "Copy message" copies for a row drawing `message`. */

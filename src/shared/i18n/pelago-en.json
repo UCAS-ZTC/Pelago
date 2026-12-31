@@ -8174,6 +8174,24 @@
       "ariaMetricUsed": "{{window}} {{percent}}% used",
       "settingTitle": "Show model quota",
       "settingDesc": "Show the compact model quota card at the bottom of the left sidebar."
+    },
+    "colleagueReply": {
+      "kind": {
+        "reply": "Reply",
+        "help": "Needs help",
+        "failed": "Not completed",
+        "corrected": "Correction"
+      },
+      "afterReply": "After reply",
+      "waitingFor": "Waiting for {{name}} to reply…",
+      "continuing": "Continuing:",
+      "expand": "Show more",
+      "collapse": "Show less",
+      "spokenReply": "Reply from {{name}}",
+      "spokenHelp": "Help request from {{name}}",
+      "spokenFailed": "Unfinished update from {{name}}",
+      "spokenCorrected": "Corrected report from {{name}}",
+      "jumpToOrigin": "Jump to original message: {{preview}}"
     }
   },
   "crashReport": {

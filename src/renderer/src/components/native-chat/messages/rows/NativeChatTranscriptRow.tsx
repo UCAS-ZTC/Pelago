@@ -62,6 +62,8 @@ export type NativeChatTranscriptRowContext = {
   onScrollMessageToTop: (element: HTMLElement) => void
   readerAtEnd: () => boolean
   onRevealDiff: (target: NativeChatDiffTarget) => void
+  highlightedMessageId?: string | null
+  onJumpToMessage?: (messageId: string) => void
 }
 
 /**
@@ -195,12 +197,14 @@ export const NativeChatTranscriptRow = memo(function NativeChatTranscriptRow({
     ) : (
       bar
     )
+  const highlighted = context.highlightedMessageId === message.id
   const row = (
     // The negative margin shortens the measured row, which is what moves the next one up.
     // A row that holds its response's actions keeps the gap whole: they stay in flow above the
     // agent's next step (`actionsHang` is unset there), which then sits a full gap below them.
     // So does a row the "New" line follows, so the line sits the same full gap below any row.
     <div
+      data-native-chat-highlighted={highlighted ? 'true' : undefined}
       className={cn(
         'flex flex-col gap-5',
         slot.continuesTurn &&
@@ -209,7 +213,9 @@ export const NativeChatTranscriptRow = memo(function NativeChatTranscriptRow({
           '-mb-3',
         // Into the row gap (gap-5) all but the one-line rows' own gap (gap-1.5,
         // NATIVE_CHAT_ACTIVITY_ROW_GAP_PX).
-        joinsActivityAbove && '-mt-3.5'
+        joinsActivityAbove && '-mt-3.5',
+        highlighted &&
+          'rounded-xl bg-accent/35 ring-2 ring-primary/50 transition-colors duration-300 motion-reduce:transition-none'
       )}
     >
       {newRowsMarker?.place === 'above-row' ? marker : null}
@@ -279,6 +285,10 @@ export const NativeChatTranscriptRow = memo(function NativeChatTranscriptRow({
           }
           foldedTools={slot.foldedTools === true}
           workRun={workRun}
+          colleagueThread={slot.colleagueThread}
+          colleagueOriginLink={slot.colleagueOriginLink}
+          turnExpanded={expanded === true}
+          onJumpToMessage={context.onJumpToMessage}
         />
       )}
       {newRowsMarker?.place === 'above-turn-bar' ? marker : null}

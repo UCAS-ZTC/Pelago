@@ -51,6 +51,8 @@ import { nativeChatBotIntroTurn, nativeChatShownRows } from './native-chat-quiet
 import { nativeChatUndrawnAnswerSlots } from './native-chat-undrawn-quiet-answers'
 import { extractTurnBrowserTakeovers, type BrowserOwnerTakeoverInfo } from '../../../pelago-evidence/PelagoBrowserOwnerLoginBanner'
 import type { Translate } from '../../../../i18n/use-translate'
+import { applyColleagueRepliesToSlots } from './native-chat-colleague-slots'
+import type { NativeChatColleagueOriginLink, NativeChatColleagueThread } from './native-chat-colleague-thread-types'
 
 export type NativeChatTranscriptSlot = NativeChatMessageSlot | NativeChatSubagentHeadSlot
 
@@ -120,6 +122,10 @@ export type NativeChatMessageSlot = {
   itemNotes?: readonly NativeChatMessage[]
   /** Opens on an activity row right below the slot before's: drawn 4 px below it, not a row gap below. */
   followsActivity?: boolean
+  /** Colleague replies, waiting indicators, and inline continuations attached to this message. */
+  colleagueThread?: NativeChatColleagueThread
+  /** Clickable jump-quote back to the originating message when another turn intervened in between. */
+  colleagueOriginLink?: NativeChatColleagueOriginLink
 }
 
 const NO_SUBAGENT_HEADS: readonly NativeChatSubagentHead[] = []
@@ -277,9 +283,10 @@ export function buildNativeChatTranscript(
     }
   }
   pushHeadsBefore(undefined)
-  const drawn = nativeChatBotItemNoteClusters(
-    nativeChatTranscriptWorkRuns(slots, typography),
-    typography
+  const drawn = applyColleagueRepliesToSlots(
+    nativeChatBotItemNoteClusters(nativeChatTranscriptWorkRuns(slots, typography), typography),
+    input,
+    messages
   )
   // One action holder per turn: its last drawn response with words, else (when folding hid them)
   // its last drawn image response. Tools and thoughts never hold them.
@@ -301,8 +308,9 @@ export function buildNativeChatTranscript(
       continue
     }
     if (
-      !slot.message.blocks.some(isImageOperation) &&
-      nativeChatAgentRowWords(slot.message, t).length > 0
+      (!slot.message.blocks.some(isImageOperation) &&
+        nativeChatAgentRowWords(slot.message, t).length > 0) ||
+      slot.colleagueThread !== undefined
     ) {
       lastWordsByTurn.set(slot.turnKey, slot)
     } else if (nativeChatAgentRowHasImages(slot.message, t)) {

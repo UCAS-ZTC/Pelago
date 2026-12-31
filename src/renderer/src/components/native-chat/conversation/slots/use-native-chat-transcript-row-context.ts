@@ -30,7 +30,9 @@ export function useNativeChatTranscriptRowContext({
   onOpenSubagent,
   onScrollMessageToTop,
   readerAtEnd,
-  onRevealDiff
+  onRevealDiff,
+  highlightedMessageId,
+  onJumpToMessage
 }: NativeChatTranscriptRowContextInput): NativeChatTranscriptRowContext {
   return useMemo<NativeChatTranscriptRowContext>(
     () => ({
@@ -53,7 +55,9 @@ export function useNativeChatTranscriptRowContext({
       onOpenSubagent,
       onScrollMessageToTop,
       readerAtEnd,
-      onRevealDiff
+      onRevealDiff,
+      highlightedMessageId,
+      onJumpToMessage
     }),
     [
       agent,
@@ -74,7 +78,9 @@ export function useNativeChatTranscriptRowContext({
       readerAtEnd,
       taskListPredecessors,
       onOpenSubagent,
-      onToggleExpandedTurn
+      onToggleExpandedTurn,
+      highlightedMessageId,
+      onJumpToMessage
     ]
   )
 }

@@ -195,7 +195,8 @@ describe('Scenario 1: normal 4-tier whole job with shared files, interim review,
     expect(wake3.prompt).toContain('Accepted by 业务主管')
     expect(wake3.prompt).toContain('已复核收入表数值与底稿一致')
     expect(wake3.prompt).toContain('已复核简报页数与核心数字')
-    expect(wake3.prompt).toContain('Not checked by anybody yet:')
+    expect(wake3.prompt).toContain('Still to be judged by you')
+    expect(wake3.prompt).not.toContain('Not checked by anybody yet:')
     expect(wake3.prompt).toContain('结论贴合老板年度策略')
 
     // Chief accepts parent task.
