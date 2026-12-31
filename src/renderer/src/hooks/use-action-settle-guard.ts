@@ -115,10 +115,9 @@ export function useActionSettleGuard({
     setAppearGuarded(true)
     appearTimerRef.current = setTimeout(() => {
       appearTimerRef.current = null
-      if (Date.now() >= appearUntilRef.current) {
-        appearUntilRef.current = 0
-        setAppearGuarded(false)
-      }
+      // Not checked against the clock: a timer may fire a millisecond early, and no other would come to free the button.
+      appearUntilRef.current = 0
+      setAppearGuarded(false)
     }, delayMs)
   }, [delayMs, enabled])
 
