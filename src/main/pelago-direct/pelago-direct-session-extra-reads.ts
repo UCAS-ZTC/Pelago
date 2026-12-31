@@ -19,7 +19,6 @@ import {
   setSessionCalibrationState
 } from './pelago-direct-context-usage'
 import { resolveTurnReadonlyAttachedFiles } from './pelago-direct-local-commands'
-import { sanitizeMcpSingleLineLabel } from './pelago-direct-mcp-schema'
 
 export function buildDirectEndedLifecycleEvent(args: {
   sessionId: string
@@ -73,7 +72,6 @@ export async function mergeSessionExtraReadPlaces(args: {
 export function emitTurnStartupNotices(args: {
   personaUnavailable: boolean
   warnings: readonly string[]
-  failedServers: readonly string[]
   emitNotice: (text: string) => void
 }): void {
   if (args.personaUnavailable) {
@@ -83,11 +81,6 @@ export function emitTurnStartupNotices(args: {
   }
   if (args.warnings.length > 0) {
     args.emitNotice(args.warnings.join(' '))
-  }
-  if (args.failedServers.length > 0) {
-    args.emitNotice(
-      `Host MCP server(s) unavailable for this turn: ${args.failedServers.map((n) => sanitizeMcpSingleLineLabel(n, 64)).join(', ')}`
-    )
   }
 }
 

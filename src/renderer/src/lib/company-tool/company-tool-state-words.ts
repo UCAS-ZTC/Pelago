@@ -13,6 +13,8 @@ export function toolStateWords(state: PelagoCompanyToolState, t: Translate): str
       return t('pelago.companyTool.state.waiting', 'Waiting for your yes')
     case 'trying':
       return t('pelago.companyTool.state.trying', 'Being tried')
+    case 'starting':
+      return t('pelago.companyTool.state.starting', 'Still starting')
     case 'works':
       return t('pelago.companyTool.state.works', 'Works')
     case 'fails':
@@ -72,6 +74,16 @@ export function toolProblemWords(
       return {
         what: t('pelago.companyTool.why.noStart', 'It does not start.'),
         todo: t('pelago.companyTool.todo.noStart', 'See the message under Details, or ask an employee to look at it.')
+      }
+    case 'sign_in_needed':
+      return {
+        what: t('pelago.companyTool.why.signIn', 'It needs you to sign in.'),
+        todo: t('pelago.companyTool.todo.signIn', 'Sign in once in your browser. Employees can use it afterwards.')
+      }
+    case 'not_running':
+      return {
+        what: t('pelago.companyTool.why.notRunning', 'The program is not open on this computer.'),
+        todo: t('pelago.companyTool.todo.notRunning', 'Open it and it connects by itself.')
       }
     case 'other':
       return {

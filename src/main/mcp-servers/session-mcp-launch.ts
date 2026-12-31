@@ -13,11 +13,11 @@ import { onMcpHostListSignInChanged } from './mcp-host-list-sign-in'
 import { botToolRelay, type BotToolRelay } from '../bots/tool-relay/bot-tool-relay'
 import {
   mcpHostListAtEpoch,
-  mcpServersWithDigestsForLaunch,
   type McpHostListRead,
   type McpLaunchWorkspace
 } from './mcp-host-list-launch'
 import { mcpHostListFolder } from './mcp-host-list-folder'
+import { readyMcpServersForLaunch } from './mcp-launch-ready-servers'
 import { botHostMcpAccess, excludeKeyOf, syncHostLaunchBaseline } from './bot-host-mcp-access'
 import { ztcBotHostMcpEnabled } from '../../shared/ztc-bot-host-mcp-default'
 import { SessionMcpTools, type SessionHostMcpServers } from './session-mcp-tools'
@@ -58,18 +58,21 @@ async function hostServersFor(
   workspace: McpLaunchWorkspace,
   given: string | undefined,
   read?: (folder: string, epoch: number) => ReturnType<McpHostListRead>,
-  excludeIds?: readonly string[]
+  excludeIds?: readonly string[],
+  /** The servers the running session has; what they do now takes none of them away. */
+  had?: readonly string[]
 ): Promise<HostRead | undefined> {
   try {
     const folder = given ?? mcpHostListFolder()
     // Read before the list: a write in between makes this launch look stale, never current.
     const epoch = botToolsEpoch(folder)
-    const { servers, sharedProcesses, digests } = await mcpServersWithDigestsForLaunch(
+    const { servers, sharedProcesses, digests } = await readyMcpServersForLaunch(
       agent,
       workspace,
       folder,
       read ? (listFolder) => read(listFolder, epoch) : undefined,
-      excludeIds
+      excludeIds,
+      { had }
     )
     return {
       host: { folder, servers, sharedProcesses },
@@ -259,7 +262,7 @@ export async function sessionLaunchToolsChanged(
     host.workspace,
     host.folder,
     mcpHostListAtEpoch,
-    effectiveExcludes
+    effectiveExcludes, Object.keys(host.digests)
   )
   if (!now) {
     // The list can't be read now: the next turn compares again, so a change isn't lost.
@@ -334,7 +337,7 @@ async function compareHostServers(
     host.workspace,
     host.folder,
     mcpHostListAtEpoch,
-    excludeIds
+    excludeIds, Object.keys(host.digests)
   )
   if (!now) {
     return null

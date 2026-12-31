@@ -1,0 +1,66 @@
+// How a connected tool is doing right now, as employees and the command line read it: always with the reason, so that
+// nobody has to try its address to find out.
+import type { PelagoCompanyToolProblem, PelagoCompanyToolState } from './pelago-company-tool'
+
+export type PelagoToolReach = {
+  state: Extract<PelagoCompanyToolState, 'works' | 'starting' | 'fails' | 'not_tried'>
+  problem?: PelagoCompanyToolProblem
+  /** What the last try said, without passwords and keys. */
+  detail?: string
+  /** When that was found out (epoch ms). */
+  checkedAt?: number
+  /** Nobody reached or used it for a week, so it is asked only once a day and when somebody wants it. */
+  resting?: true
+}
+
+const PROBLEMS: Readonly<Record<PelagoCompanyToolProblem, string>> = {
+  sign_in_needed: 'needs a sign-in by the owner',
+  not_running: 'not running: the program is not open on this computer',
+  secret_missing: 'its key is missing',
+  secret_refused: 'its key was refused',
+  unreachable: 'cannot be reached',
+  timed_out: 'did not answer in time',
+  does_not_start: 'does not start',
+  identity_changed: 'another server answers than before',
+  other: 'does not work'
+}
+
+/** For employees, in English as everything Pelago tells them. */
+export function toolReachEnglish(reach: PelagoToolReach | undefined): string {
+  switch (reach?.state) {
+    case 'works':
+      return 'works'
+    case 'starting':
+      return 'still starting, joins by itself'
+    case 'fails': {
+      const why = PROBLEMS[reach.problem ?? 'other']
+      const detail = reach.detail && reach.problem !== 'sign_in_needed' ? `: ${reach.detail}` : ''
+      const at = reach.checkedAt === undefined ? '' : ` (checked ${new Date(reach.checkedAt).toISOString()})`
+      return `${why}${detail}${at}${reach.resting ? ', unused for a week, so it is tried only when wanted' : ''}`
+    }
+    default:
+      return 'not tried yet'
+  }
+}
+
+/** What helps, for the employee who wanted it. */
+export function toolReachNextStep(reach: PelagoToolReach, options: { isOwnerTold: boolean }): string {
+  if (reach.state === 'starting') {
+    return 'Go on with something else; its tools appear by themselves when it is ready.'
+  }
+  switch (reach.problem) {
+    case 'sign_in_needed':
+      return `${
+        options.isOwnerTold
+          ? 'The owner has a sign-in button in this chat now and signs in themselves in the browser; you are told when it is done.'
+          : 'Run `pelago bot tools connect <name>` to bring the owner a sign-in button.'
+      } Say in one sentence what you need it for. Never sign in for them and do not call its address yourself.`
+    case 'not_running':
+      return 'Ask the owner to open the program; it then connects by itself.'
+    case 'secret_missing':
+    case 'secret_refused':
+      return 'The owner enters its key in Settings, Connected tools.'
+    default:
+      return 'Tell the owner this reason if they ask; do not call its address yourself.'
+  }
+}

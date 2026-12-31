@@ -27,6 +27,7 @@ import type { BotWorkspacePlace } from '../../shared/bots/bot-spawned-agent-mute
 import { listeningClients } from './orchestration/federation/client-asks/client-ask-listeners'
 import { createPelagoDirectCollabServices } from '../pelago-direct/pelago-direct-collab-services'
 import { createRuntimeEmployeeActionDesk } from '../employee-actions/employee-action-runtime'
+import { installToolSignInFollowUp } from '../bots/pelago-company-tools/pelago-tool-sign-in-done'
 import { installToolEntrance } from '../pelago-tools/entrance/tool-entrance-runtime'
 import { OrcaRuntimeWithBots } from './orca-runtime-bots'
 
@@ -57,6 +58,7 @@ export abstract class OrcaRuntimeWithBotSessionHost extends OrcaRuntimeWithBots 
     const runtime = this as unknown as OrcaRuntimeService
     const collab = createPelagoDirectCollabServices(runtime)
     installToolEntrance(runtime)
+    installToolSignInFollowUp(runtime)
     companyToolStates().onChange(() => runtime.notifyBotsChanged?.({ kinds: ['settings'] }))
     return {
       owedItemAttachmentUploads: (stateDirectory: string, root: string) =>

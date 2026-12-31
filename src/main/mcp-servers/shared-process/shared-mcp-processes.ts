@@ -22,6 +22,7 @@ import {
 } from '../../bots/pelago-company-tools/pelago-company-tool-use'
 import { commandWithSavedKeys, savedKeysStamp } from '../../bots/tool-relay/bot-tool-relay-saved-keys'
 import { sharedMcpProcessServers, type McpCommandServer } from '../mcp-shared-process-servers'
+import { toolFolder } from '../mcp-server-folder'
 import {
   answerNoSession,
   answerParseError,
@@ -88,13 +89,13 @@ type Deps = {
 
 const fingerprintOf = (server: McpCommandServer): string =>
   createHash('sha256')
-    .update(JSON.stringify([server.command, server.args, server.env ?? {}]))
+    .update(JSON.stringify([server.command, server.args, server.env ?? {}, ...(server.cwd ? [server.cwd] : [])]))
     .digest('hex')
 
 const fingerprintWithKeys = async (server: McpCommandServer, serverId: string): Promise<string> =>
   `${fingerprintOf(server)}${await savedKeysStamp(server, serverId)}`
 
-/** The user's login-shell environment with the server's own env over it, run from the home folder. */
+/** The user's login-shell environment with the server's own env over it, run from its folder or the home folder. */
 async function prepareLaunch(
   listed: McpCommandServer,
   serverId: string
@@ -121,7 +122,7 @@ async function prepareLaunch(
   if (!program) {
     throw new Error(`${server.command} wasn’t found on this computer`)
   }
-  return { program, args: server.args, env: withServer, cwd, holdsKeys: server !== listed }
+  return { program, args: server.args, env: withServer, cwd: server.cwd ? await toolFolder(server.cwd) : cwd, holdsKeys: server !== listed }
 }
 
 export class SharedMcpProcesses {

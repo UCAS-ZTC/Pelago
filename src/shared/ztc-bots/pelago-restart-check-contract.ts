@@ -66,7 +66,7 @@ export type PelagoRestartCheckActionTarget =
   | { kind: 'accounts_settings' }
   | { kind: 'model_routing' }
   | { kind: 'employee_settings'; botId: string; place?: 'connectors' }
-  | { kind: 'company_tools'; subTab: 'mcp' | 'providers' | 'vault' }
+  | { kind: 'company_tools'; subTab: 'mcp' | 'providers' | 'vault'; toolId?: string }
 
 export type PelagoRestartCheckFinding = {
   /** Stable logical identifier for this item across restarts. */
@@ -83,6 +83,8 @@ export type PelagoRestartCheckFinding = {
   stepName?: string | null
   /** Optional count when several employees or tasks share one merged finding. */
   affectedCount?: number | null
+  /** Since when nobody could reach a tool that nobody used for a week either: sign in to it or switch it off. */
+  restsSince?: number | null
   /** Optional database category for localized plain-language labels on DB findings. */
   dbArea?: PelagoStorageDatabaseCategory | null
   actionTarget: PelagoRestartCheckActionTarget

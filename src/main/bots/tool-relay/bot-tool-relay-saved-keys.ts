@@ -4,6 +4,7 @@ import { createHash } from 'node:crypto'
 import { parseVaultRefTokens } from '../../../shared/ztc-bots/pelago-credential-vault-proxy'
 import {
   noteServerError,
+  noteSignInNeeded,
   watchRelayed as watchUpstream
 } from '../pelago-company-tools/pelago-company-tool-use'
 import { hasToolServerVaultRefs, toolServerTexts } from '../../../shared/ztc-bots/pelago-tool-server-refs'
@@ -57,6 +58,9 @@ export async function withSavedKeys(
   { owner, scope, folder, credentialId }: Target
 ): Promise<BotToolCredentialAnswer> {
   if (answer.kind !== 'ready') {
+    if (answer.kind === 'sign-in-needed' && scope === 'host') {
+      void noteSignInNeeded(folder, credentialId)
+    }
     return answer
   }
   const texts = { name: 'tool', url: answer.url, headers: answer.headers }

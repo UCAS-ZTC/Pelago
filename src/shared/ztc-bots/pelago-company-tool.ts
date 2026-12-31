@@ -98,7 +98,9 @@ export const PelagoCompanyToolDraftSchema = lazyZodSchema(() =>
           by: z.literal('command'),
           command: line(1_000),
           args: z.array(z.string().max(2_000)).max(64),
-          env: z.record(line(128), textWithCodes()).optional()
+          env: z.record(line(128), textWithCodes()).optional(),
+          /** The folder it starts in, for a program that reads its settings there. */
+          cwd: line(1_000).optional()
         })
       ])
     })
@@ -153,6 +155,8 @@ export const PELAGO_COMPANY_TOOL_STATES = [
   /** An employee handed it in and the owner has not answered. */
   'waiting_for_owner',
   'trying',
+  /** On its way: a first start may fetch a package. It joins by itself. */
+  'starting',
   /** The last try or the last use went well. */
   'works',
   'fails',
@@ -170,6 +174,10 @@ export const PELAGO_COMPANY_TOOL_PROBLEMS = [
   'identity_changed',
   'timed_out',
   'does_not_start',
+  /** Its address asks for a sign-in in the browser, which only the owner makes. */
+  'sign_in_needed',
+  /** A program on this computer that is not open. */
+  'not_running',
   'other'
 ] as const
 export type PelagoCompanyToolProblem = (typeof PELAGO_COMPANY_TOOL_PROBLEMS)[number]

@@ -57,6 +57,11 @@ describe('lines Pelago writes into a chat', () => {
     ).toBe('公司设置不允许在这里使用 big，这个聊天改用 small。')
   })
 
+  it('reads the line earlier versions wrote at the start of every turn', () => {
+    const line = 'Host MCP server(s) unavailable for this turn: consensus, bitbrowser, notion'
+    expect(localizePelagoDirectTurnNotice(line, t)).toBe('当时没接上：Consensus, Bitbrowser, Notion。没用到就不用管。')
+  })
+
   it('leaves everything else alone', () => {
     expect(localizePelagoChatLine('Look around the shop and tell me', t)).toBeNull()
     expect(localizePelagoChatLine('Model subtask', t)).toBeNull()

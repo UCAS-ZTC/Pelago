@@ -25,6 +25,7 @@ import { mcpServerSettingsOf as settingsOf } from './mcp-host-list-launch'
 import { classifyAddedBotTool } from '../bots/tool-oauth/bot-tool-owned-sign-in'
 import { mcpHostListFolder } from './mcp-host-list-folder'
 import { McpServersError, nameTaken, serverGone } from './mcp-servers-error'
+import { withCheckedFolder } from './mcp-server-folder'
 import { assertNotFromPlugin } from './mcp-plugin-server-mark'
 import {
   agentFilesOf,
@@ -141,7 +142,7 @@ export async function updateMcpServer(
   const before = await entryById(folder, id)
   assertNotFromPlugin(before.extras)
   const savedBefore = withSavedBotToolHeaders(folder, before.server)
-  const resolved = resolveBotToolInput(input, savedBefore)
+  const resolved = await withCheckedFolder(resolveBotToolInput(input, savedBefore))
   const noHeaders = 'url' in resolved && Object.keys(resolved.headers ?? {}).length === 0
   const urlChanged =
     'url' in resolved && !('url' in before.server && before.server.url === resolved.url)

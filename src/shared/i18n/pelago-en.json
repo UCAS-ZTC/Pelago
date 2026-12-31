@@ -2745,7 +2745,8 @@
         "works": "Works",
         "fails": "Does not work",
         "notTried": "Not tried yet",
-        "off": "Switched off"
+        "off": "Switched off",
+        "starting": "Still starting"
       },
       "why": {
         "unreachable": "It cannot be reached.",
@@ -2755,7 +2756,9 @@
         "identity": "Another server answers than before.",
         "timedOut": "It did not answer in time.",
         "noStart": "It does not start.",
-        "other": "Something went wrong."
+        "other": "Something went wrong.",
+        "notRunning": "The program is not open on this computer.",
+        "signIn": "It needs you to sign in."
       },
       "todo": {
         "unreachableServer": "The server may be switched off, or the address is wrong.",
@@ -2766,7 +2769,9 @@
         "identity": "If you reinstalled it, trust it again. If not, somebody may be standing in between; the password was not sent.",
         "timedOut": "Try it again in a while.",
         "noStart": "See the message under Details, or ask an employee to look at it.",
-        "other": "See the message under Details."
+        "other": "See the message under Details.",
+        "notRunning": "Open it and it connects by itself.",
+        "signIn": "Sign in once in your browser. Employees can use it afterwards."
       },
       "logins": {
         "title": "Logins that are only stored",
@@ -7666,7 +7671,9 @@
     "mcp": {
       "lostLoginDetail": "Pelago can’t find this tool’s saved sign-in or key on this computer. Sign in again, or enter its key again, in Pelago.",
       "unreadableLoginDetail": "Pelago can’t open this tool’s saved sign-in or key on this computer. Sign in again, or enter its key again, in Connected Tools.",
-      "emptyHint": "Once you connect a tool (MCP), employees can use it directly—for example, querying databases or working with design software. Click \"Add tool\" to get started."
+      "emptyHint": "Once you connect a tool (MCP), employees can use it directly—for example, querying databases or working with design software. Click \"Add tool\" to get started.",
+      "folderHint": "Only for a tool that reads its settings from a folder. Leave it empty otherwise.",
+      "folder": "Folder it starts in"
     },
     "chat": {
       "permissionAskDesc": "Asks before it changes a file or runs a command",
@@ -7856,7 +7863,7 @@
       "policyModel": "The company settings do not allow {{chosen}} here, so this chat uses {{used}}.",
       "policyNoModel": "The company settings do not allow {{chosen}}, and no other connected model is allowed. Change this in Model Routing Center.",
       "employeeAway": "This chat’s employee is paused or gone, so Pelago asks you before every step.",
-      "toolsAway": "These connected tools could not be reached this time: {{names}}",
+      "toolsAway": "Not connected at that time: {{names}}. This matters only if one of them was needed.",
       "tooManyImages": "Only {{count}} images can be sent at once, so the others were left out."
     },
     "suggestions": {
@@ -8363,6 +8370,23 @@
     "taskDone": {
       "title": "{{name}} finished: {{title}}",
       "open": "See result"
+    },
+    "toolNeeds": {
+      "signIn": "{{name}} needs you to sign in.",
+      "timedOut": "{{name}} did not answer in time.",
+      "noStartWhy": "{{name}} does not start: {{why}}",
+      "other": "{{name}} does not work.",
+      "keyMissing": "{{name}} has no key yet.",
+      "unreachable": "{{name}} cannot be reached.",
+      "starting": "{{name}} is still starting and connects by itself.",
+      "noStart": "{{name}} does not start.",
+      "toSignIn": "Sign in",
+      "identity": "Another server answers for {{name}} than before.",
+      "notRunning": "{{name}} is not open. Open it and it connects by itself.",
+      "otherWhy": "{{name}} does not work: {{why}}",
+      "keyRefused": "{{name}} does not accept its key.",
+      "openSettings": "Open settings",
+      "signedIn": "You are signed in to {{name}}."
     }
   },
   "crashReport": {

@@ -95,7 +95,7 @@ async function tryToolServer(
   const { server } = entry
   const signIn = 'url' in server && server.credential ? readBotToolOAuth(listFolder, server.credential) : null
   if (signIn && !signIn.record.tokens) {
-    return { ok: false, words: words.signIn, problem: 'secret_missing' }
+    return { ok: false, words: words.signIn, problem: 'sign_in_needed' }
   }
   try {
     const handle = await connect({
@@ -120,7 +120,8 @@ async function tryToolServer(
   } catch (error) {
     const detail = oneLine(error instanceof Error ? error.message : '')
     const problem = error instanceof DirectMcpConnectError ? error.problem : null
-    return { ok: false, words: words.serverFailed(detail), problem: problem ?? 'other', detail }
+    const said = problem === 'sign_in_needed' ? words.signIn : words.serverFailed(detail)
+    return { ok: false, words: said, problem: problem ?? 'other', detail }
   }
 }
 

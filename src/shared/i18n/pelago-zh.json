@@ -6377,7 +6377,8 @@
         "works": "可以用",
         "fails": "用不了",
         "notTried": "还没试过",
-        "off": "已关闭"
+        "off": "已关闭",
+        "starting": "还在启动"
       },
       "why": {
         "unreachable": "连不上。",
@@ -6387,7 +6388,9 @@
         "identity": "服务器换过了。",
         "timedOut": "太久没有回应。",
         "noStart": "启动不了。",
-        "other": "出错了。"
+        "other": "出错了。",
+        "notRunning": "这个程序没有在本机打开。",
+        "signIn": "它需要你登录。"
       },
       "todo": {
         "unreachableServer": "服务器可能关机了，或者地址不对。",
@@ -6398,7 +6401,9 @@
         "identity": "如果是你重装的，重新信任就行。如果不是，可能有人冒充它；密码没有发出去。",
         "timedOut": "过一会儿再试。",
         "noStart": "看「详情」里的报错，或者让员工看看。",
-        "other": "请看「详情」。"
+        "other": "请看「详情」。",
+        "notRunning": "打开它就会自动接上。",
+        "signIn": "在浏览器里登录一次，之后员工就能用。"
       },
       "logins": {
         "title": "只是存着的账号密码",
@@ -11298,7 +11303,9 @@
     "mcp": {
       "lostLoginDetail": "Pelago 在本机未找到该工具已保存的登录信息或密钥，请在 Pelago 中重新登录或重新填写密钥。",
       "unreadableLoginDetail": "Pelago 无法在这台电脑上读取该工具已保存的登录信息或密钥，请在「连接的工具」里重新登录或重新填写密钥。",
-      "emptyHint": "连接工具（MCP）后，员工就能直接用它干活，例如查数据库、读写文档或操作设计软件。点右侧「添加工具」开始连接。"
+      "emptyHint": "连接工具（MCP）后，员工就能直接用它干活，例如查数据库、读写文档或操作设计软件。点右侧「添加工具」开始连接。",
+      "folder": "在哪个文件夹里启动",
+      "folderHint": "只有要从某个文件夹读取设置的工具才需要填，其他留空。"
     },
     "chat": {
       "permissionAskDesc": "改文件或执行命令前先问你",
@@ -11488,7 +11495,7 @@
       "policyModel": "公司设置不允许在这里使用 {{chosen}}，这个聊天改用 {{used}}。",
       "policyNoModel": "公司设置不允许使用 {{chosen}}，已接入的其他模型也都不允许。请在「模型路由中心」调整。",
       "employeeAway": "这个聊天的员工已被暂停或已不在，所以每一步都会先问你。",
-      "toolsAway": "这次连不上这些已接入的工具：{{names}}",
+      "toolsAway": "当时没接上：{{names}}。没用到就不用管。",
       "tooManyImages": "一次最多发 {{count}} 张图片，多出来的没有发送。"
     },
     "suggestions": {
@@ -11995,6 +12002,23 @@
     "taskDone": {
       "title": "{{name}} 做好了：{{title}}",
       "open": "看结果"
+    },
+    "toolNeeds": {
+      "timedOut": "{{name}} 没有及时回应。",
+      "other": "{{name}} 用不了。",
+      "unreachable": "{{name}} 连不上。",
+      "starting": "{{name}} 还在启动，稍后自动接上。",
+      "toSignIn": "去登录",
+      "notRunning": "{{name}} 没有打开，打开后会自动接上。",
+      "keyRefused": "{{name}} 不接受现在的密钥。",
+      "openSettings": "打开设置",
+      "signIn": "{{name}} 需要登录。",
+      "noStartWhy": "{{name}} 启动不了：{{why}}",
+      "keyMissing": "{{name}} 还没有填密钥。",
+      "noStart": "{{name}} 启动不了。",
+      "identity": "{{name}} 换了一台服务器在回应。",
+      "otherWhy": "{{name}} 用不了：{{why}}",
+      "signedIn": "{{name}} 已登录。"
     }
   },
   "crashReport": {

@@ -56,6 +56,8 @@ export const COMPANY_OVERVIEW_COPY_ZH_HANT: CompanyOverviewCopy = {
     identity_changed: '伺服器身分已變更',
     timed_out: '連線逾時',
     does_not_start: '啟動失敗',
+    sign_in_needed: '需要登入',
+    not_running: '沒有開啟',
     other: '出錯了'
   },
   duration: {

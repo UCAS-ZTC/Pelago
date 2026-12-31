@@ -3,6 +3,7 @@
 import * as z from 'zod'
 import type { BotToolSignInStatus } from './bot-tool-sign-in'
 import type { BotAgent } from './bot-types'
+import type { PelagoToolReach } from './ztc-bots/pelago-tool-reach'
 import { englishTranslate, type CopyTranslate } from './i18n/english-translate'
 import { lazyZodSchema } from './schema/lazy-zod-schema'
 
@@ -56,6 +57,12 @@ const Executable = lazyZodSchema(() =>
     'Enter one executable path'
   )
 )
+const Folder = lazyZodSchema(() =>
+  Text.pipe(z.string().min(1).max(1024)).refine(
+    (value) => value.trim() === value && !/[\r\n]/.test(value),
+    'Enter one folder'
+  )
+)
 export const BotToolServerSchema = lazyZodSchema(() =>
   z.union([
     z.object({
@@ -80,7 +87,9 @@ export const BotToolServerSchema = lazyZodSchema(() =>
       name: BotToolName,
       command: Executable,
       args: z.array(Text).max(64),
-      env: z.record(z.string().regex(BOT_TOOL_ENV_NAME_PATTERN), Text).optional()
+      env: z.record(z.string().regex(BOT_TOOL_ENV_NAME_PATTERN), Text).optional(),
+      /** The folder it starts in; a server of the host's list only. Absent: the home folder. */
+      cwd: Folder.optional()
     })
   ])
 )
@@ -112,7 +121,8 @@ export const BotToolInputSchema = lazyZodSchema(() =>
       name: BotToolName,
       command: Executable,
       args: z.array(Text).max(64),
-      env: Secrets
+      env: Secrets,
+      cwd: Folder.optional()
     })
   ])
 )
@@ -161,7 +171,7 @@ export type BotToolDetails = {
         headers: BotToolMaskedSecret[]
         allowPrivateNetwork?: boolean
       }
-    | { command: string; args: string[]; env: BotToolMaskedSecret[] }
+    | { command: string; args: string[]; env: BotToolMaskedSecret[]; cwd?: string }
   )
 }
 export type BotToolContext = {
@@ -183,10 +193,15 @@ export type BotOwnTool = {
   signIn?: BotToolSignInStatus
   /** Its saved key is missing or doesn't open on this computer, and its server offers no sign-in. */
   keyMissing?: true
+  /** How it is doing; absent while nothing is known. */
+  reach?: PelagoToolReach
 }
 
 /** A tool the bot gets from its owner's own config; read-only here. */
 export type BotInheritedTool = { name: string; plugin?: true }
+
+/** What came of asking for a tool of the host's list: how it is doing, and whether the owner was asked in the chat. */
+export type BotToolBrought = { name: string; reach: PelagoToolReach; told: boolean }
 
 /** A host-level MCP server shared from Settings -> MCP Servers (optionally muted on this bot). */
 export type BotHostSharedTool = {
@@ -194,6 +209,8 @@ export type BotHostSharedTool = {
   name: string
   detail: string
   disabled?: true
+  /** How it is doing; absent from an older host. */
+  reach?: PelagoToolReach
 }
 
 export type BotTools = {

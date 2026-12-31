@@ -29,6 +29,7 @@ import { formatMcpLaunchArgs, parseMcpLaunchArgs } from './mcp-server-launch-arg
 import { mcpServerTitle } from './mcp-server-words'
 import { showMcpServerChangeToast } from './mcp-server-change-toast'
 import { McpServerSharedProcessDisclosure } from './McpServerSharedProcessDisclosure'
+import { McpServerFolderField } from './McpServerFolderField'
 import { McpPrivateNetworkToggle } from './McpPrivateNetworkToggle'
 
 function Field({
@@ -65,6 +66,7 @@ export function McpServerLaunchGroup({
   onSaved?: (updated: McpServerView) => void
 }): React.JSX.Element {
   const t = useTranslate()
+  const folderId = useId()
   const [details, setDetails] = useState<McpServerDetails | null>(null)
   const [draft, setDraft] = useState<BotToolDraft | null>(null)
   const [allowPrivateNetwork, setAllowPrivateNetwork] = useState(false)
@@ -336,6 +338,7 @@ export function McpServerLaunchGroup({
                   </div>
                 )}
               </Field>
+              <McpServerFolderField id={folderId} value={draft.cwd ?? ''} onChange={(cwd) => setDraft({ ...draft, cwd })} />
               <Field label={t('settings.mcpServers.launch.env', 'Environment')}>
                 {() => (
                   <BotToolSecretRows

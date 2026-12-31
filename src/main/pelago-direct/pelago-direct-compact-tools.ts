@@ -46,10 +46,13 @@ export type PelagoDirectCompactToolController = {
   isActive: (toolName: string) => boolean
   expand: (args: Record<string, unknown>) => CompactToolExpansionResult
   autoActivateIfAuthorized: (toolName: string) => boolean
+  /** Tools of a server that became ready after the turn began. */
+  admit: (tools: readonly ModelFabricIrTool[]) => void
 }
 
 function buildEnableToolsDefinition(
-  deferredByCategory: ReadonlyMap<CompactToolCategory, readonly ModelFabricIrTool[]>
+  deferredByCategory: ReadonlyMap<CompactToolCategory, readonly ModelFabricIrTool[]>,
+  missing: readonly string[]
 ): ModelFabricIrTool {
   const categories = [...deferredByCategory.keys()]
   const summary = categories
@@ -69,7 +72,11 @@ function buildEnableToolsDefinition(
   return {
     name: ENABLE_TOOLS_TOOL_NAME,
     // Every name stands here: an employee who saw "generate_presentation,+2" told the owner that a deck cannot be changed.
-    description: `Load more of your tools; look here before you say that you cannot do something. Categories: ${summary}.`,
+    description: `Load more of your tools; look here before you say that you cannot do something. Categories: ${summary}.${
+      missing.length > 0
+        ? ` Your owner's tools ${missing.join(', ')} are not there now: name one in "query" only when the task needs it, to have it tried again or learn why.`
+        : ''
+    }`,
     inputSchema: {
       type: 'object',
       properties: {
@@ -97,7 +104,9 @@ function buildEnableToolsDefinition(
  */
 export function createCompactToolController(
   allAuthorizedTools: readonly ModelFabricIrTool[],
-  persistedUnlockedNames?: Set<string>
+  persistedUnlockedNames?: Set<string>,
+  /** The owner's tool servers that are not there, by name. */
+  missingServers: readonly string[] = []
 ): PelagoDirectCompactToolController {
   const authorizedByName = new Map<string, ModelFabricIrTool>()
   const authorizedList: ModelFabricIrTool[] = []
@@ -144,8 +153,8 @@ export function createCompactToolController(
 
   // Built ONCE from the initial deferrable catalog so its schema/position never mutates and breaks Prompt Cache.
   const fixedEnableToolsDef =
-    initialDeferredByCategory.size > 0
-      ? buildEnableToolsDefinition(initialDeferredByCategory)
+    initialDeferredByCategory.size > 0 || missingServers.length > 0
+      ? buildEnableToolsDefinition(initialDeferredByCategory, missingServers)
       : null
 
   const computeRemainingByCategory = (): Map<CompactToolCategory, ModelFabricIrTool[]> => {
@@ -201,6 +210,17 @@ export function createCompactToolController(
       return tools
     },
     autoActivateIfAuthorized: (toolName: string) => appendAuthorized(toolName),
+    admit: (tools) => {
+      for (const tool of tools.filter(({ name }) => !authorizedByName.has(name))) {
+        authorizedByName.set(tool.name, tool)
+        authorizedList.push(tool)
+        authorizedLowerNames.add(tool.name.toLowerCase())
+      }
+      const own = authorizedList.filter(({ name }) => classifyCompactToolCategory(name) === 'mcp')
+      if (own.length <= MAX_OWN_TOOLS_AT_START) {
+        tools.forEach(({ name }) => appendAuthorized(name))
+      }
+    },
     expand: (args: Record<string, unknown>): CompactToolExpansionResult => {
       const rawCats = Array.isArray(args.categories)
         ? args.categories

@@ -21,6 +21,7 @@ import { isToolServerAllowedWithoutAsking } from '../pelago-org/pelago-standing-
 import type { StoredStandingPermission } from '../pelago-org/pelago-standing-permission-queries'
 import { companyToolContext, type CompanyToolContext } from './pelago-company-tool-context'
 import { isSecretName } from './pelago-company-tool-secrets'
+import { titleOfToolEntry } from './pelago-company-tool-title'
 import { companyToolStates, type CompanyToolRef, type CompanyToolStates, type CompanyToolStatus } from './pelago-company-tool-state'
 
 type ForWhom = PelagoCompanyToolRow['forWhom']
@@ -120,8 +121,7 @@ export function placeOfServer(server: BotToolServer): string {
   return botToolDetail({ ...server, args })
 }
 
-export const titleOfServer = ({ extras, server }: Pick<HostEntry, 'extras' | 'server'>): string =>
-  typeof extras.title === 'string' && extras.title ? extras.title : server.name
+export const titleOfServer = titleOfToolEntry
 
 function lineOfServer(
   entry: HostEntry,

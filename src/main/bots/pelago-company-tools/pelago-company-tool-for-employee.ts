@@ -7,7 +7,8 @@ import { companyToolStates, type CompanyToolRef, type CompanyToolStatus } from '
 import { listedToolServers } from './pelago-company-tool-use'
 
 export type EmployeeToolState = {
-  state: 'works' | 'fails' | 'not_tried'
+  state: 'works' | 'starting' | 'fails' | 'not_tried'
+  /** Why it fails, with what the last try said. */
   problem?: string
   since?: string
   /** Who used it last, for an owner who asks. */
@@ -16,7 +17,7 @@ export type EmployeeToolState = {
 }
 
 const shown = ({ state, problem, detail, checkedAt, lastUse, recentUses }: CompanyToolStatus): EmployeeToolState => ({
-  state: state === 'works' || state === 'fails' ? state : 'not_tried',
+  state: state === 'works' || state === 'fails' || state === 'starting' ? state : 'not_tried',
   ...(state === 'fails' ? { problem: [problem, detail].filter(Boolean).join(': ') } : {}),
   ...(checkedAt === null ? {} : { since: new Date(checkedAt).toISOString() }),
   ...(lastUse

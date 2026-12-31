@@ -22,6 +22,8 @@ export type RecordedCompanyToolStatus = {
   state: PelagoCompanyToolRow['state']
   problem: PelagoCompanyToolProblem | null
   checkedAt: number | null
+  /** Nobody could reach it since then and nobody used it for a week. */
+  restsSince?: number | null
 }
 
 export type CompanyToolsCheckDeps = {
@@ -107,7 +109,12 @@ export async function collectCompanyToolFindings(
         if (!failed) {
           continue
         }
-        if (!item.missingKey && (rec?.problem === 'unreachable' || rec?.problem === 'timed_out')) {
+        const restsSince = item.ref.kind === 'tool_server' ? (rec?.restsSince ?? null) : null
+        if (restsSince === null && rec?.problem === 'not_running') {
+          // A program the owner opens when they need it is nothing to repair.
+          continue
+        }
+        if (!item.missingKey && restsSince === null && (rec?.problem === 'unreachable' || rec?.problem === 'timed_out')) {
           sawUnchecked = true
           continue
         }
@@ -118,14 +125,16 @@ export async function collectCompanyToolFindings(
               ? 'company_tool_server_failed'
               : 'company_tool_api_failed'
         const subTab: 'mcp' | 'vault' = item.ref.kind === 'tool_server' ? 'mcp' : 'vault'
-        const problemTag = item.missingKey ? 'secret_missing' : (rec?.problem ?? 'fails')
+        // One that rests is listed once: its mark stays the same for as long as nobody reaches it.
+        const problemTag = item.missingKey ? 'secret_missing' : restsSince === null ? (rec?.problem ?? 'fails') : 'rests'
         addFinding({
           id: `tool:${item.ref.kind}:${item.ref.id}`,
           fingerprint: restartCheckFingerprint([kind, item.ref.id, problemTag]),
           category: 'company_tool',
           kind,
           subjectName: item.name,
-          actionTarget: { kind: 'company_tools', subTab },
+          ...(restsSince === null ? {} : { restsSince }),
+          actionTarget: { kind: 'company_tools', subTab, ...(subTab === 'mcp' ? { toolId: item.ref.id } : {}) },
           detectedAt: now
         })
       }
@@ -157,7 +166,7 @@ export async function collectCompanyToolFindings(
           category: 'company_tool',
           kind: 'company_tool_mcp_failed',
           subjectName: nameById.get(id) ?? sanitizeRestartCheckText(id, 60),
-          actionTarget: { kind: 'company_tools', subTab: 'mcp' },
+          actionTarget: { kind: 'company_tools', subTab: 'mcp', toolId: id },
           detectedAt: now
         })
       }

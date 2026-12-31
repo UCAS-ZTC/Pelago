@@ -36,6 +36,8 @@ import {
   readTargetBot,
   rejectVaultRefInBotPrivateTool
 } from './bots-tools-target'
+import { bringHostTool } from './bots-tools-bring'
+import { giveLateSignInTo } from '../../../bots/tool-oauth/bot-tool-late-sign-in'
 export { botToolServerOf } from './bots-tools-target'
 
 const botToolSignInFolder = (botId: string): string =>
@@ -190,7 +192,7 @@ export const BOT_TOOLS_METHODS = [
           ? resolveBotToolInput(params.config)
           : botToolServerOf(params.source, params.name)
       rejectVaultRefInBotPrivateTool(
-        'url' in given ? { headers: given.headers } : { env: given.env }
+        'url' in given ? { headers: given.headers } : { env: given.env, cwd: given.cwd }
       )
       const cli = await botToolsHome(context.runtime, bot)
       const tool = await ownedSignIn.addSortedBotTool(cli, given, context.signal)
@@ -238,7 +240,7 @@ export const BOT_TOOLS_METHODS = [
     handler: async (params, context) => {
       const bot = mutationTargetBot(params, context)
       rejectVaultRefInBotPrivateTool(
-        'url' in params.config ? { headers: params.config.headers } : { env: params.config.env }
+        'url' in params.config ? { headers: params.config.headers } : { env: params.config.env, cwd: params.config.cwd }
       )
       const cli = await botToolsHome(context.runtime, bot)
       const server = await botToolsHost.updateBotTool(
@@ -270,9 +272,11 @@ export const BOT_TOOLS_METHODS = [
     params: BotToolTarget,
     handler: async (params, context) => {
       const bot = mutationTargetBot(params, context)
+      await giveLateSignInTo(botHomeFolder(bot), params.name)
       const owned = await ownedSignIn.connectOwnedBotTool(botHomeFolder(bot), params.name, context)
       return (
         owned ??
+        (await bringHostTool(bot, params.name, context.pairedDeviceId === undefined ? params.callerSessionId : undefined)) ??
         (await botSignIn.connectBotTool(bot.id, params.name, () =>
           botToolsHome(context.runtime, bot)
         ))

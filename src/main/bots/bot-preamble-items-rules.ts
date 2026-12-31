@@ -153,11 +153,9 @@ export function buildCloudCompatRuleLines(
   }
 }
 
-function mcpToolsLine(agent: BotAgent): string {
+function mcpToolsLine(): string {
   const cli = BOT_ORCA_CLI
-  return agent === 'pelago-direct'
-    ? `- MCP servers: \`${cli} bot tools\` lists yours and your owner's; \`${cli} bot tools add <url-or-cmd>\` adds one. Stdio and API-key/header HTTP MCP servers work directly in Pelago Direct (use \`/mcp\` for status or reconnect); browser OAuth login is supported on external CLI agents only.`
-    : `- MCP servers: \`${cli} bot tools\` lists servers, \`${cli} bot tools add <url-or-cmd>\` adds one. If it signs in in a browser, run \`${cli} bot tools connect <name>\` and share the login link.`
+  return `- MCP servers: \`${cli} bot tools\` lists yours and your owner's and says how each is doing and why (never call its address to find out); \`${cli} bot tools add <url-or-cmd>\` adds one. If one needs a sign-in or is missing, \`${cli} bot tools connect <name>\` tries it again and shows your owner a sign-in button here; they sign in themselves and you are told when it is done.`
 }
 
 export function buildBotToolLines(
@@ -194,7 +192,7 @@ export function buildBotToolLines(
       : useTools
         ? `- Automations & reminders: check \`${cli} automations trigger-options --bot <name>\` first (not needed for \`--once --in 10m\`), then call \`automation_create\` / \`automation_edit\` (put multiple times in one task — never create multiple duplicate tasks; optional \`trial: true\` -> \`automation_trial_accept\`; \`run_result\` during scheduled runs). Guide: \`${cli} skills get orca-cli --reference automations\`.`
         : `- Automations & reminders: run \`${cli} automations trigger-options --bot <name>\` first (not needed for \`--once --in 10m\`), then \`${cli} automations create --bot <name> ...\` (put multiple times in one task — never create multiple duplicate tasks; optional \`--trial\` -> \`${cli} automations trial-accept <id>\`; \`${cli} bot run-result\` during scheduled runs). Guide: \`${cli} skills get orca-cli --reference automations\`.`,
-    mcpToolsLine(agent),
+    mcpToolsLine(),
     ...cloud.googleComposio,
     `- Teammates, chats & bot import: \`${cli} bot list\`, \`${cli} bot chats [--bot <name>]\`; taking over a bot from another app: \`${cli} skills get orca-cli --reference bot-import\`.`,
     ...buildBotCreateToolLine(orgTier),

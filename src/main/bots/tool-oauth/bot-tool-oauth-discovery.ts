@@ -36,6 +36,8 @@ export type BotToolDiscoveryOptions = {
   fetch?: OAuthFetch
   /** An already-saved tool's server: a 400/403 refusal without OAuth metadata is key-only (`unsupported`), not `unavailable`. */
   clientRefusalIsUnsupported?: boolean
+  /** Only an address that refuses to answer without a sign-in needs one: a server in use that answers is left as it is. */
+  onlyWhenRefused?: boolean
 }
 
 const PROBE_DEADLINE_MS = 15_000
@@ -202,6 +204,9 @@ export async function discoverBotToolAuth(
     if (!open && answer.status !== 401 && !clientRefusal) {
       // A 404, a refusal or a web page is not an MCP server answering without a sign-in.
       return { kind: 'unavailable' }
+    }
+    if (open && options.onlyWhenRefused) {
+      return { kind: 'none' }
     }
     // Some apps list tools to anyone and ask for a sign-in only when one runs: metadata decides.
     const server = await findAuthServer(

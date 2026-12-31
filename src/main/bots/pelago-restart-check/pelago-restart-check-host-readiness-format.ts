@@ -97,7 +97,7 @@ export function formatExtraRestartCheckFindingHost(
       : name
   return {
     subject: place === 'plain' ? plain : fillReadinessCopy(copy.subjects[place], { name }),
-    problem: fillReadinessCopy(copy.problems[problemKeyOf(kind, count, related)], {
+    problem: fillReadinessCopy(copy.problems[finding.restsSince ? 'company_tool_mcp_rests' : problemKeyOf(kind, count, related)], {
       count,
       who: related || name,
       tool: related,

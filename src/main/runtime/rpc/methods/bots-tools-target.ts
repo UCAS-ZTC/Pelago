@@ -25,7 +25,11 @@ export function botToolServerOf(source: string, name?: string): BotToolServer {
 export function rejectVaultRefInBotPrivateTool(config: {
   env?: Record<string, string> | readonly { value?: string }[]
   headers?: Record<string, string> | readonly { value?: string }[]
+  cwd?: string
 }): void {
+  if (config.cwd) {
+    throw new InvalidArgumentError('Only a tool of the whole company can start in a folder of its own.')
+  }
   const extract = (
     src: Record<string, string> | readonly { value?: string }[] | undefined
   ): (string | undefined)[] =>

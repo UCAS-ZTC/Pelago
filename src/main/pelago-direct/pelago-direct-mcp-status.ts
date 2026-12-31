@@ -3,6 +3,7 @@ import type { Transport } from '@modelcontextprotocol/sdk/shared/transport.js'
 import type { BotToolServer } from '../../shared/bot-tools'
 import type { Bot } from '../../shared/bot-types'
 import { ztcBotHostMcpEnabled } from '../../shared/ztc-bot-host-mcp-default'
+import type { PelagoCompanyToolProblem } from '../../shared/ztc-bots/pelago-company-tool'
 import { ztcIsHostMcpDisabledForBot } from '../../shared/ztc-bots/ztc-bot-shared-defaults'
 import { botHomeFolder } from '../bots/bot-home'
 import { hasMatterOutsideToolGrant } from '../bots/pelago-org/pelago-matter-request-grants'
@@ -17,6 +18,7 @@ import {
   connectPelagoDirectMcpServer,
   type PelagoDirectMcpServerHandle
 } from './pelago-direct-mcp-client'
+import { connectTimeoutOf, DirectMcpConnectError } from './pelago-direct-mcp-connect-parts'
 import type { PelagoDirectMcpLaunchSnapshot } from './pelago-direct-mcp-registry'
 import { scrubDirectToolText } from './pelago-direct-output-sanitizer'
 
@@ -111,6 +113,8 @@ export async function connectDirectMcpServerBatch(input: {
   readActsForOwner: () => boolean
   handles: Map<string, PelagoDirectMcpServerHandle>
   lastFailedErrors: Map<string, string>
+  /** What each failure said about the server. */
+  lastProblems?: Map<string, PelagoCompanyToolProblem | null>
   createTransport?: (server: BotToolServer) => Promise<Transport>
 }): Promise<string[]> {
   const failedServers: string[] = []
@@ -169,6 +173,7 @@ export async function connectDirectMcpServerBatch(input: {
           callerVaultScope: input.callerVaultScope,
           vaultStore: input.vaultStore,
           signal: input.signal,
+          connectTimeoutMs: connectTimeoutOf(server, input.snapshot.sharedProcesses.has(server.name)),
           createTransport: input.createTransport
         })
       })
@@ -202,9 +207,11 @@ export async function connectDirectMcpServerBatch(input: {
           }
           input.handles.set(server.name, handle)
           input.lastFailedErrors.delete(server.name)
+          input.lastProblems?.delete(server.name)
         }
-      } else {
+      } else if (!input.signal?.aborted) {
         failedServers.push(server.name)
+        input.lastProblems?.set(server.name, res.reason instanceof DirectMcpConnectError ? res.reason.problem : null)
         const msg = scrubDirectToolText(
           res.reason instanceof Error ? res.reason.message : String(res.reason),
           input.vaultSecrets
