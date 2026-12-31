@@ -6,11 +6,8 @@ import { appendAutomationsPageEntry } from './automations-page-history'
 export function createUiViewActions(set: UISliceSet, get: UISliceGet): Partial<UISlice> {
   return {
     openActivityPage: () => {
-      set((state) => ({
-        activeView: 'activity',
-        previousViewBeforeActivity:
-          state.activeView === 'activity' ? state.previousViewBeforeActivity : state.activeView
-      }))
+      // The legacy Orca Activity view was replaced by Pelago Briefing.
+      get().openZtcDashboardPage('cards')
     },
     closeActivityPage: () =>
       set((state) => ({

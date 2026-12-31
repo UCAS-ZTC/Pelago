@@ -23,6 +23,7 @@ import {
   setPelagoIdeLeftTab
 } from './pelago-ide-layout-store'
 import { switchPelagoWorkspaceTier } from './pelago-mode-workspace-memory'
+import { PelagoShellMoreMenu } from './PelagoShellMoreMenu'
 
 export function PelagoEngineeringNarrowDrawer({
   appVersion,
@@ -33,7 +34,8 @@ export function PelagoEngineeringNarrowDrawer({
   isWebClient,
   onAfterNavigate,
   onOpenProjectsTree,
-  onOpenWhatsNew
+  onOpenWhatsNew,
+  onOpenFeedback
 }: {
   appVersion: string
   activeView: TopLevelView
@@ -44,6 +46,7 @@ export function PelagoEngineeringNarrowDrawer({
   onAfterNavigate?: () => void
   onOpenProjectsTree: () => void
   onOpenWhatsNew: () => void
+  onOpenFeedback?: () => void
 }): React.JSX.Element {
   const t = useTranslate()
   const pluginsSurfaceEnabled = useAppStore(
@@ -240,6 +243,16 @@ export function PelagoEngineeringNarrowDrawer({
           <Settings className="size-4 shrink-0" aria-hidden />
           <span className="truncate">{t('pelago.nav.settings', 'Settings')}</span>
         </button>
+
+        <PelagoShellMoreMenu
+          appVersion={appVersion}
+          side="top"
+          align="start"
+          triggerLabel={t('pelago.sidebar.moreAria', 'Help and shell options')}
+          onAfterNavigate={onAfterNavigate}
+          onOpenWhatsNew={onOpenWhatsNew}
+          onOpenFeedback={onOpenFeedback}
+        />
       </div>
     </aside>
   )

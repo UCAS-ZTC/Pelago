@@ -142,19 +142,29 @@ export function NoChatAgentsNotice({
           store.openZtcDashboardPage('shared', { sharedTab: 'models' })
         }}
       >
-        <Trans
-          i18n={i18n}
-          defaults={t(
-            'components.onboarding.agentStep.noAgentsForChat',
-            '<em>No agents found on your PATH.</em> Chat UI works with {{agents}}. Install one, or continue and add an agent later.',
-            {
-              agents: new Intl.ListFormat(i18n.language, { type: 'conjunction' }).format(
-                chatAgentLabels
-              )
-            }
-          )}
-          components={emphasis}
-        />{' '}
+        {chatAgentLabels.length > 0 ? (
+          <>
+            <Trans
+              i18n={i18n}
+              defaults={t(
+                'components.onboarding.agentStep.noAgentsForChat',
+                '<em>No agents found on your PATH.</em> Chat UI works with {{agents}}. Install one, or continue and add an agent later.',
+                {
+                  agents: new Intl.ListFormat(i18n.language, { type: 'conjunction' }).format(
+                    chatAgentLabels
+                  )
+                }
+              )}
+              components={emphasis}
+            />{' '}
+          </>
+        ) : (
+          <>
+            <span className="font-medium text-foreground">
+              {t('pelago.direct.noChatAgentAvailable', 'No AI service or chat tool is ready yet.')}
+            </span>{' '}
+          </>
+        )}
         {t(
           'pelago.direct.noCliHint',
           'No CLI installed? Add an API key, Ollama, or local compatible gateway in Model Routing Center to chat right away with Pelago Direct.'

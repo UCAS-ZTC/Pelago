@@ -1,12 +1,14 @@
 // Engineering IDE titlebar right controls: 3-Pane Layout toggles (Left / Bottom / Right), Settings gear, and "Company Mode ↗" pill.
-import { ArrowUpRight, PanelBottom, PanelLeft, PanelRight, Settings } from 'lucide-react'
+import { Activity, ArrowUpRight, PanelBottom, PanelLeft, PanelRight, Settings } from 'lucide-react'
 import { usePelagoPublishedAttention } from '@/components/app-rail/use-pelago-rail-attention'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { useTranslate } from '@/i18n/use-translate'
 import { cn } from '@/lib/class-names'
+import { useFocusedChatWorkers } from '@/lib/focused-chat-workers'
 import { keepPaneFocusPressProps } from '@/lib/overlay-interaction/focus-keeping-press'
 import { useAppStore } from '@/store/index'
 import { formatPelagoIdeBottomTerminalShortcut } from '../../../shared/keybindings/pelago-ide-shortcuts'
+import { PelagoShellMoreMenu } from './PelagoShellMoreMenu'
 import {
   setPelagoIdeBottomOpen,
   setPelagoIdeLeftOpen,
@@ -19,14 +21,17 @@ import {
 import { switchPelagoWorkspaceTier } from './pelago-mode-workspace-memory'
 
 export function PelagoEngineeringTopBarStrip({
+  appVersion,
   isCodeProjectView,
   showLabel,
   narrowMode = false,
   narrowIdeSheet = null,
   leftPaneButtonRef,
   onOpenCodeWorkspace,
-  onToggleNarrowIdeSheet
+  onToggleNarrowIdeSheet,
+  onOpenWhatsNew
 }: {
+  appVersion?: string
   isCodeProjectView: boolean
   showLabel: boolean
   narrowMode?: boolean
@@ -34,14 +39,29 @@ export function PelagoEngineeringTopBarStrip({
   leftPaneButtonRef?: (node: HTMLButtonElement | null) => void
   onOpenCodeWorkspace: () => void
   onToggleNarrowIdeSheet?: (side: 'left' | 'right') => void
+  onOpenWhatsNew?: () => void
 }): React.JSX.Element {
   const t = useTranslate()
   const attention = usePelagoPublishedAttention()
   const ideLayout = usePelagoIdeLayout()
   const hasActiveWorkspace = useAppStore((s) => Boolean(s.activeWorktreeId))
+  const rightSidebarOpen = useAppStore((s) => s.rightSidebarOpen)
+  const rightSidebarTab = useAppStore((s) => s.rightSidebarTab)
+  const focusedWorkers = useFocusedChatWorkers(isCodeProjectView && hasActiveWorkspace)
+  const workersActive = rightSidebarOpen && rightSidebarTab === 'bot-activity'
   const runningCount = attention.activeDelegations + attention.workingAgents
   const needsCount = attention.homeNeedsYou
   const workspacePanelsUnavailable = isCodeProjectView && !hasActiveWorkspace
+
+  const handleToggleChatWorkers = (): void => {
+    const store = useAppStore.getState()
+    if (store.rightSidebarOpen && store.rightSidebarTab === 'bot-activity') {
+      store.setRightSidebarOpen(false)
+      return
+    }
+    store.setRightSidebarTab('bot-activity')
+    store.setRightSidebarOpen(true)
+  }
 
   const handleLeftPaneClick = (): void => {
     if (!isCodeProjectView) {
@@ -246,6 +266,37 @@ export function PelagoEngineeringTopBarStrip({
         </Tooltip>
       </div>
 
+      {focusedWorkers.workers.length > 0 ? (
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <button
+              type="button"
+              data-pelago-eng-action="chat-workers"
+              aria-pressed={workersActive}
+              aria-label={t('pelago.ide.chatWorkersAria', 'Running workers ({{count}})', {
+                count: focusedWorkers.workers.length
+              })}
+              {...keepPaneFocusPressProps}
+              onClick={handleToggleChatWorkers}
+              className={cn(
+                'inline-flex h-6 cursor-pointer items-center gap-1 rounded-md border border-sidebar-border px-1.5 text-3xs font-medium tabular-nums transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring',
+                workersActive
+                  ? 'bg-sidebar-accent text-sidebar-accent-foreground shadow-2xs'
+                  : 'text-sidebar-foreground/75 hover:bg-sidebar-accent/60 hover:text-sidebar-foreground'
+              )}
+            >
+              <Activity className="size-3 shrink-0" aria-hidden />
+              <span>{focusedWorkers.workers.length}</span>
+            </button>
+          </TooltipTrigger>
+          <TooltipContent side="bottom" sideOffset={4}>
+            {t('pelago.ide.chatWorkersAria', 'Running workers ({{count}})', {
+              count: focusedWorkers.workers.length
+            })}
+          </TooltipContent>
+        </Tooltip>
+      ) : null}
+
       <Tooltip>
         <TooltipTrigger asChild>
           <button
@@ -262,6 +313,13 @@ export function PelagoEngineeringTopBarStrip({
           {t('pelago.nav.settings', 'Settings')}
         </TooltipContent>
       </Tooltip>
+
+      <PelagoShellMoreMenu
+        appVersion={appVersion}
+        side="bottom"
+        align="end"
+        onOpenWhatsNew={onOpenWhatsNew}
+      />
 
       {showLabel ? (
         companyPill

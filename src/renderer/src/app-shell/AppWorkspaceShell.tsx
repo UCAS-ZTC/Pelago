@@ -208,7 +208,7 @@ function ActivePage({ layout }: { layout: AppChromeLayout }): React.JSX.Element 
       {activeView === 'space' ? <WorkspaceSpacePage /> : null}
       {activeView === 'mobile' ? <MobilePage /> : null}
       {activeView === 'plugins' ? <PluginsPage /> : null}
-      {activeView === 'ztc-dashboard' ? <ZtcDashboardPage /> : null}
+      {activeView === 'ztc-dashboard' || activeView === 'activity' ? <ZtcDashboardPage /> : null}
       {activeView === 'terminal' && creationLayoutActive && activePendingCreationId ? (
         <PendingCreationSurface
           creationId={activePendingCreationId}

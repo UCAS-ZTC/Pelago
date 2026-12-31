@@ -139,6 +139,13 @@ export function AppRail({
     if (index === -1) {
       return
     }
+    // The account button is last, so ArrowDown opens its menu (Radix's trigger key) instead of wrapping to the top.
+    if (
+      event.key === 'ArrowDown' &&
+      items[index]?.getAttribute(APP_RAIL_ITEM_ATTRIBUTE) === 'account'
+    ) {
+      return
+    }
     const next = nextAppRailFocusIndex(event.key, index, items.length)
     if (next === null) {
       return

@@ -6,6 +6,7 @@ import {
   setPelagoSidebarMode,
   type PelagoSidebarMode
 } from './pelago-atelier-preferences'
+import { subscribePelagoContextDrawerOpen } from './pelago-context-drawer-events'
 import {
   setPelagoIdeLeftOpen,
   setPelagoIdeLeftTab,
@@ -126,6 +127,7 @@ export function usePelagoShellChromeActions({
     showContextDrawer: boolean
     drawerOpen: boolean
     showNarrowProjectsTree: boolean
+    showNarrowRightSidebar?: boolean
   }) => void
 } {
   const [rawNarrowIdeSheet, setNarrowIdeSheet] = useState<'left' | 'right' | null>(null)
@@ -152,6 +154,21 @@ export function usePelagoShellChromeActions({
         setNarrowIdeSheet(next)
       }),
     [narrowIdeSheet, narrowMode, setDrawerOpen, setNarrowContextDrawerOpen, showCursorIdeChrome]
+  )
+
+  useEffect(
+    () =>
+      subscribePelagoContextDrawerOpen(() => {
+        if (narrowMode) {
+          setDrawerOpen(false)
+          setNarrowIdeSheet(null)
+          setPelagoProjectsTreeOpen(false)
+          setNarrowContextDrawerOpen(true)
+          return
+        }
+        setPelagoDrawerOverride('open')
+      }),
+    [narrowMode, setDrawerOpen, setNarrowContextDrawerOpen]
   )
 
   const handleManualSidebarMode = (next: PelagoSidebarMode) => {
@@ -262,11 +279,14 @@ export function usePelagoShellChromeActions({
       showContextDrawer: boolean
       drawerOpen: boolean
       showNarrowProjectsTree: boolean
+      showNarrowRightSidebar?: boolean
     }) => {
       if (narrowIdeSheet !== null) {
         setNarrowIdeSheet(null)
       } else if (flags.showContextDrawer) {
         setNarrowContextDrawerOpen(false)
+      } else if (flags.showNarrowRightSidebar) {
+        useAppStore.getState().setRightSidebarOpen(false)
       } else if (flags.drawerOpen) {
         setDrawerOpen(false)
       } else if (flags.showNarrowProjectsTree) {

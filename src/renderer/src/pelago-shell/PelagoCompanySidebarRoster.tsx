@@ -17,6 +17,7 @@ import {
   usePelagoSidebarEmployeeActions
 } from './PelagoSidebarEmployeeInspectorSheet'
 import { PelagoSidebarBotRow, type PelagoRosterGroup } from './PelagoSidebarRosterRows'
+import { usePelagoRovingNav } from './use-pelago-roving-nav'
 
 export function PelagoCompanySidebarPinnedNav({
   primaryItems,
@@ -32,45 +33,57 @@ export function PelagoCompanySidebarPinnedNav({
   onSearchChange: (value: string) => void
 }): React.JSX.Element {
   const t = useTranslate()
+  const { toolbarRef, tabStopId, onKeyDownCapture, onFocus } = usePelagoRovingNav(primaryItems)
   return (
     <div className="shrink-0 border-b border-sidebar-border/60 px-2.5 pt-1.5 pb-2">
-      <nav className="flex flex-col gap-0.5" aria-label={t('pelago.sidebar.primaryAria', 'Main')}>
-        {primaryItems.map((item) => {
-          const Icon = item.icon
-          return (
-            <button
-              key={item.id}
-              type="button"
-              data-pelago-nav={item.id}
-              aria-current={item.active ? 'page' : undefined}
-              onClick={item.onClick}
-              className={cn(
-                'flex h-8 w-full items-center gap-2.5 rounded-lg px-2.5 text-left text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring',
-                item.active
-                  ? 'bg-sidebar-accent text-sidebar-accent-foreground shadow-2xs ring-1 ring-border/75'
-                  : 'text-sidebar-foreground/85 hover:bg-sidebar-accent/60 hover:text-sidebar-foreground'
-              )}
-            >
-              <Icon className="size-3.5 shrink-0 opacity-85" aria-hidden />
-              <span className="min-w-0 flex-1 truncate">{item.label}</span>
-              <SidebarShortcutKbd index={badgeIndexById?.get(`nav:${item.id}`)} />
-              {item.badge ? (
-                <Badge variant="secondary">{item.badge}</Badge>
-              ) : item.meta ? (
-                <span
-                  className={cn(
-                    'text-3xs tabular-nums',
-                    item.active
-                      ? 'text-sidebar-accent-foreground/90'
-                      : 'text-sidebar-foreground/75'
-                  )}
-                >
-                  {item.meta}
-                </span>
-              ) : null}
-            </button>
-          )
-        })}
+      <nav aria-label={t('pelago.sidebar.primaryAria', 'Main')}>
+        <div
+          ref={toolbarRef}
+          role="toolbar"
+          aria-orientation="vertical"
+          aria-label={t('pelago.sidebar.primaryAria', 'Main')}
+          className="flex flex-col gap-0.5"
+          onKeyDownCapture={onKeyDownCapture}
+          onFocus={onFocus}
+        >
+          {primaryItems.map((item) => {
+            const Icon = item.icon
+            return (
+              <button
+                key={item.id}
+                type="button"
+                data-pelago-nav={item.id}
+                aria-current={item.active ? 'page' : undefined}
+                tabIndex={tabStopId === item.id ? 0 : -1}
+                onClick={item.onClick}
+                className={cn(
+                  'flex h-8 w-full items-center gap-2.5 rounded-lg px-2.5 text-left text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring',
+                  item.active
+                    ? 'bg-sidebar-accent text-sidebar-accent-foreground shadow-2xs ring-1 ring-border/75'
+                    : 'text-sidebar-foreground/85 hover:bg-sidebar-accent/60 hover:text-sidebar-foreground'
+                )}
+              >
+                <Icon className="size-3.5 shrink-0 opacity-85" aria-hidden />
+                <span className="min-w-0 flex-1 truncate">{item.label}</span>
+                <SidebarShortcutKbd index={badgeIndexById?.get(`nav:${item.id}`)} />
+                {item.badge ? (
+                  <Badge variant="secondary">{item.badge}</Badge>
+                ) : item.meta ? (
+                  <span
+                    className={cn(
+                      'text-3xs tabular-nums',
+                      item.active
+                        ? 'text-sidebar-accent-foreground/90'
+                        : 'text-sidebar-foreground/75'
+                    )}
+                  >
+                    {item.meta}
+                  </span>
+                ) : null}
+              </button>
+            )
+          })}
+        </div>
       </nav>
 
       {showSearch ? (

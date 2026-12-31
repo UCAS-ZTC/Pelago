@@ -7,6 +7,12 @@ import WorkspaceKanbanDrawer from '@/components/sidebar/workspace-board/surface/
 import { useWorkspaceBoardPanel } from '@/components/sidebar/workspace-board/surface/useWorkspaceBoardPanel'
 import { useTranslate } from '@/i18n/use-translate'
 import { setPelagoIdeNarrowLeftSheetOpen, type PelagoIdeLeftTab } from './pelago-ide-layout-store'
+import { PelagoBotSettingsSheetHost } from './PelagoBotSettingsSheetHost'
+import { PelagoRestartConfirmDialog } from './PelagoShellMoreMenu'
+import {
+  subscribePelagoAppRestart,
+  subscribePelagoFeedbackDialog
+} from './pelago-shell-more-actions'
 import { markPelagoWhatsNewSeen, OPEN_PELAGO_WHATS_NEW_EVENT } from './pelago-shell-preferences'
 import { usePelagoStatusBarRendered } from './PelagoStatusBarHost'
 import { LazyPelagoIdeAgentPanel, LazyPelagoIdeExplorerSidebar } from './PelagoShellLazySlots'
@@ -286,6 +292,8 @@ export function PelagoShellDialogs({
   onFeedbackOpenChange: (open: boolean) => void
 }): React.JSX.Element {
   const isEngineeringMode = usePelagoWorkspaceTier() === 'pro'
+  const [restartConfirmOpen, setRestartConfirmOpen] = useState(false)
+
   useEffect(() => {
     const onOpen = () => {
       markPelagoWhatsNewSeen(appVersion)
@@ -294,6 +302,12 @@ export function PelagoShellDialogs({
     window.addEventListener(OPEN_PELAGO_WHATS_NEW_EVENT, onOpen)
     return () => window.removeEventListener(OPEN_PELAGO_WHATS_NEW_EVENT, onOpen)
   }, [appVersion, onWhatsNewOpenChange])
+
+  useEffect(() => subscribePelagoFeedbackDialog(() => onFeedbackOpenChange(true)), [
+    onFeedbackOpenChange
+  ])
+
+  useEffect(() => subscribePelagoAppRestart(() => setRestartConfirmOpen(true)), [])
 
   return (
     <>
@@ -325,6 +339,13 @@ export function PelagoShellDialogs({
           </Suspense>
         </RecoverableRenderErrorBoundary>
       ) : null}
+      {restartConfirmOpen ? (
+        <PelagoRestartConfirmDialog
+          open={restartConfirmOpen}
+          onOpenChange={setRestartConfirmOpen}
+        />
+      ) : null}
+      <PelagoBotSettingsSheetHost />
       {/* Engineering Mode unmounts WorktreeSidebar; host WorkspaceKanbanDrawer so workspace.openBoard still works. */}
       {isEngineeringMode ? <PelagoIdeWorkspaceBoardHost /> : null}
     </>

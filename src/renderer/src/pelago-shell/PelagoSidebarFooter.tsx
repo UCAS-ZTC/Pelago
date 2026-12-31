@@ -1,5 +1,5 @@
 // Compact bottom footer inside PelagoCompanySidebar: conditional Quotas pill, Mobile link, status bar mode/style popover, Settings, and Help menu.
-import { Code2, Gauge, Layers, LifeBuoy, MoreHorizontal, Settings, Smartphone, Sparkles } from 'lucide-react'
+import { Code2, Gauge, Settings, Smartphone } from 'lucide-react'
 import {
   exitPelagoZenMode,
   usePelagoExperienceMode,
@@ -7,12 +7,9 @@ import {
 } from '@/app-shell/appearance/pelago-experience-mode-store'
 import { switchPelagoWorkspaceTier } from './pelago-mode-workspace-memory'
 import { navigateFromRail } from '@/components/app-rail/app-rail-navigation'
-import { openPelagoSupportAssistant } from '@/components/pelago-support/pelago-support-events'
-import { openPelagoWelcomeWizard } from '@/components/ztc-dashboard/pelago-onboarding-preferences'
 import {
   DropdownMenu,
   DropdownMenuContent,
-  DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuRadioGroup,
   DropdownMenuRadioItem,
@@ -24,6 +21,7 @@ import { useTranslate } from '@/i18n/use-translate'
 import { cn } from '@/lib/class-names'
 import { useAppStore } from '@/store/index'
 import type { ExecutionHostId } from '../../../shared/execution-host/execution-host'
+import { PelagoShellMoreMenu } from './PelagoShellMoreMenu'
 import { PelagoSidebarQuotasPill } from './PelagoSidebarQuotasPill'
 import {
   setPelagoStatusBarStyle,
@@ -251,94 +249,16 @@ export function PelagoSidebarFooter({
             <Settings className="size-3.5" aria-hidden />
           </button>
 
-          <DropdownMenu modal={false}>
-            <DropdownMenuTrigger asChild>
-              <button
-                type="button"
-                aria-label={t('pelago.sidebar.moreAria', 'Help and shell options')}
-                title={t('pelago.sidebar.moreAria', 'Help and shell options')}
-                className="inline-flex size-6 items-center justify-center rounded-md text-sidebar-foreground/75 transition-colors hover:bg-sidebar-accent/60 hover:text-sidebar-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring"
-              >
-                <MoreHorizontal className="size-3.5" aria-hidden />
-              </button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent
-              side="top"
-              align="start"
-              collisionPadding={{ top: 8, bottom: 32, left: 8, right: 8 }}
-            >
-              <DropdownMenuItem
-                onSelect={() => {
-                  onAfterNavigate?.()
-                  onOpenWhatsNew()
-                }}
-              >
-                <Sparkles className="size-3.5" aria-hidden />
-                <span>{`v${appVersion} · ${t('pelago.whatsNew.pill', "What's new")}`}</span>
-              </DropdownMenuItem>
-              <DropdownMenuItem
-                onSelect={() => {
-                  onAfterNavigate?.()
-                  openPelagoWelcomeWizard(1)
-                }}
-              >
-                <span>{t('ztc.commandCenter.guide.replayWelcome', 'Replay Welcome Tour')}</span>
-              </DropdownMenuItem>
-              <DropdownMenuItem
-                data-pelago-open-support-menu=""
-                onSelect={() => {
-                  onAfterNavigate?.()
-                  openPelagoSupportAssistant('chat')
-                }}
-              >
-                <LifeBuoy className="size-3.5" aria-hidden />
-                <span>{t('pelago.support.dialogTitle', 'Pelago Troubleshooting Assistant')}</span>
-              </DropdownMenuItem>
-              <DropdownMenuItem
-                onSelect={() => {
-                  onAfterNavigate?.()
-                  onOpenFeedback()
-                }}
-              >
-                <span>
-                  {t('auto.components.sidebar.SidebarFeedbackDialog.0eb643f07f', 'Send Feedback')}
-                </span>
-              </DropdownMenuItem>
-              {showRailOptions && onChangeSidebarMode ? (
-                <>
-                  <DropdownMenuSeparator />
-                  <DropdownMenuItem onSelect={() => onChangeSidebarMode('rail')}>
-                    <span>{t('pelago.sidebar.collapseToRail', 'Collapse to avatar rail')}</span>
-                  </DropdownMenuItem>
-                  <DropdownMenuItem onSelect={() => onChangeSidebarMode('hidden')}>
-                    <span>{t('pelago.sidebar.hideSidebar', 'Hide sidebar')}</span>
-                  </DropdownMenuItem>
-                </>
-              ) : null}
-              <DropdownMenuSeparator />
-              <DropdownMenuItem
-                data-pelago-toggle-tier-menu=""
-                onSelect={() => {
-                  onAfterNavigate?.()
-                  switchPelagoWorkspaceTier(workspaceTier === 'pro' ? 'simple' : 'pro')
-                }}
-              >
-                {workspaceTier === 'pro' ? (
-                  <>
-                    <Sparkles className="size-3.5" aria-hidden />
-                    <span>{t('pelago.shell.switchCompanyMode', 'Switch to Company Mode')}</span>
-                  </>
-                ) : (
-                  <>
-                    <Layers className="size-3.5" aria-hidden />
-                    <span>
-                      {t('pelago.shell.switchEngineeringMode', 'Switch to Engineering Mode')}
-                    </span>
-                  </>
-                )}
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
+          <PelagoShellMoreMenu
+            appVersion={appVersion}
+            side="top"
+            align="start"
+            showRailOptions={showRailOptions}
+            onChangeSidebarMode={onChangeSidebarMode}
+            onAfterNavigate={onAfterNavigate}
+            onOpenWhatsNew={onOpenWhatsNew}
+            onOpenFeedback={onOpenFeedback}
+          />
         </div>
       </div>
     </div>

@@ -282,9 +282,10 @@ export function BotSettingsView({
         ref={showScreen}
         onPaste={onPaste}
         onKeyDown={(event) => {
-          // The panel takes Escape only from inside itself; dialogs and menus are portaled outside it.
+          // The panel takes Escape only when not owned by a Sheet host's sheetControlRef.
           if (
             host !== 'panel' ||
+            sheetControlRef ||
             event.key !== 'Escape' ||
             isImeOwnedKeyboardEvent(event) ||
             isInsideInlineEscapeScope(event.target) ||

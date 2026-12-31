@@ -16,8 +16,10 @@ import {
   readSidebarScrollTop,
   writeSidebarScrollTop
 } from './pelago-sidebar-scale-state'
+import { PelagoShellMoreMenu } from './PelagoShellMoreMenu'
 import { PelagoSidebarQuotasPill } from './PelagoSidebarQuotasPill'
 import { PelagoSidebarRailBotButton } from './PelagoSidebarRosterRows'
+import { usePelagoRovingNav, usePelagoSidebarUnmountFocusHandoff } from './use-pelago-roving-nav'
 
 export type PelagoPrimaryNavItem = {
   id: string
@@ -50,6 +52,7 @@ export function PelagoCompanySidebarRail({
   onOpenMobile,
   onOpenSettings,
   onOpenWhatsNew,
+  onOpenFeedback,
   onSwitchEngineering,
   onExpand
 }: {
@@ -73,11 +76,15 @@ export function PelagoCompanySidebarRail({
   onOpenMobile: () => void
   onOpenSettings: () => void
   onOpenWhatsNew: () => void
+  onOpenFeedback?: () => void
   onSwitchEngineering: () => void
   onExpand: () => void
 }): React.JSX.Element {
   const t = useTranslate()
+  const railRef = useRef<HTMLElement | null>(null)
   const scrollRef = useRef<HTMLDivElement | null>(null)
+  const { toolbarRef, tabStopId, onKeyDownCapture, onFocus } = usePelagoRovingNav(primaryItems)
+  usePelagoSidebarUnmountFocusHandoff(railRef, true)
   useLayoutEffect(() => {
     const el = scrollRef.current
     if (el) {
@@ -91,6 +98,7 @@ export function PelagoCompanySidebarRail({
 
   return (
     <aside
+      ref={railRef}
       data-pelago-company-sidebar=""
       data-pelago-sidebar-mode="rail"
       aria-label={t('pelago.sidebar.aria', 'Company workspace navigation')}
@@ -124,43 +132,51 @@ export function PelagoCompanySidebarRail({
       </div>
 
       <div className="flex w-full shrink-0 flex-col items-center gap-1 px-2 pt-1.5 pb-1">
-        <nav
-          className="flex flex-col items-center gap-1"
-          aria-label={t('pelago.sidebar.primaryAria', 'Main')}
-        >
-          {primaryItems.map((item) => {
-            const Icon = item.icon
-            return (
-              <Tooltip key={item.id}>
-                <TooltipTrigger asChild>
-                  <button
-                    type="button"
-                    data-pelago-nav={item.id}
-                    aria-label={item.label}
-                    aria-current={item.active ? 'page' : undefined}
-                    onClick={item.onClick}
-                    className={cn(
-                      'relative flex size-9 items-center justify-center rounded-xl transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring',
-                      item.active
-                        ? 'bg-sidebar-accent text-sidebar-accent-foreground shadow-2xs ring-1 ring-border/80'
-                        : 'text-sidebar-foreground/80 hover:bg-sidebar-accent/65 hover:text-sidebar-foreground'
-                    )}
-                  >
-                    <Icon className="size-4" aria-hidden />
-                    {item.badge ? (
-                      <span
-                        aria-hidden
-                        className="absolute top-0.5 right-0.5 size-2 rounded-full bg-primary"
-                      />
-                    ) : null}
-                  </button>
-                </TooltipTrigger>
-                <TooltipContent side="right" sideOffset={8}>
-                  {item.label}
-                </TooltipContent>
-              </Tooltip>
-            )
-          })}
+        <nav aria-label={t('pelago.sidebar.primaryAria', 'Main')}>
+          <div
+            ref={toolbarRef}
+            role="toolbar"
+            aria-orientation="vertical"
+            aria-label={t('pelago.sidebar.primaryAria', 'Main')}
+            className="flex flex-col items-center gap-1"
+            onKeyDownCapture={onKeyDownCapture}
+            onFocus={onFocus}
+          >
+            {primaryItems.map((item) => {
+              const Icon = item.icon
+              return (
+                <Tooltip key={item.id}>
+                  <TooltipTrigger asChild>
+                    <button
+                      type="button"
+                      data-pelago-nav={item.id}
+                      aria-label={item.label}
+                      aria-current={item.active ? 'page' : undefined}
+                      tabIndex={tabStopId === item.id ? 0 : -1}
+                      onClick={item.onClick}
+                      className={cn(
+                        'relative flex size-9 items-center justify-center rounded-xl transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring',
+                        item.active
+                          ? 'bg-sidebar-accent text-sidebar-accent-foreground shadow-2xs ring-1 ring-border/80'
+                          : 'text-sidebar-foreground/80 hover:bg-sidebar-accent/65 hover:text-sidebar-foreground'
+                      )}
+                    >
+                      <Icon className="size-4" aria-hidden />
+                      {item.badge ? (
+                        <span
+                          aria-hidden
+                          className="absolute top-0.5 right-0.5 size-2 rounded-full bg-primary"
+                        />
+                      ) : null}
+                    </button>
+                  </TooltipTrigger>
+                  <TooltipContent side="right" sideOffset={8}>
+                    {item.label}
+                  </TooltipContent>
+                </Tooltip>
+              )
+            })}
+          </div>
         </nav>
 
         <div className="mt-1 h-px w-7 shrink-0 bg-sidebar-border" />
@@ -318,6 +334,14 @@ export function PelagoCompanySidebarRail({
             {t('pelago.nav.settings', 'Settings')}
           </TooltipContent>
         </Tooltip>
+        <PelagoShellMoreMenu
+          appVersion={appVersion}
+          side="right"
+          align="end"
+          triggerClassName="size-8 rounded-xl"
+          onOpenWhatsNew={onOpenWhatsNew}
+          onOpenFeedback={onOpenFeedback}
+        />
       </div>
     </aside>
   )
