@@ -19,6 +19,7 @@ export function useUnifiedRunsHosts(hostLabelById?: ReadonlyMap<string, string>)
 } {
   const liveBotHosts = useLiveBotHosts()
   const runtimeEnvironments = useAppStore((s) => s.runtimeEnvironments)
+  // oxlint-disable-next-line app-store-performance/no-whole-hot-map-selector -- the page lists the runs of every connected computer.
   const runtimeStatusByEnvironmentId = useAppStore((s) => s.runtimeStatusByEnvironmentId)
 
   return useMemo(() => {

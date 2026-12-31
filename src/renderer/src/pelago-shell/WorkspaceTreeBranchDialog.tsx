@@ -25,6 +25,7 @@ export function WorkspaceTreeBranchDialog({
   onClose: () => void
 }): React.JSX.Element {
   const t = useTranslate()
+  // oxlint-disable-next-line app-store-performance/no-whole-hot-map-selector -- a branch may be checked out in any workspace; the dialog is open for a moment only.
   const worktreesByRepo = useAppStore(selectWorktreesByRepo)
   const workspacesMap = useMemo(() => getIndexedWorktreeMap(worktreesByRepo), [worktreesByRepo])
   const picker = useBranchPicker({

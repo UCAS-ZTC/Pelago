@@ -55,7 +55,6 @@ describe('PelagoCompanySidebar keyboard roving focus and unmount handoff (Y03, Y
             groups={[]}
             activeBotId={null}
             appVersion="0.1.30"
-            statusBarRendered
             mode="expanded"
             onOpenWhatsNew={vi.fn()}
             onOpenFeedback={vi.fn()}
@@ -96,7 +95,6 @@ describe('PelagoCompanySidebar keyboard roving focus and unmount handoff (Y03, Y
           groups={[]}
           activeBotId={null}
           appVersion="0.1.30"
-          statusBarRendered
           mode="rail"
           onOpenWhatsNew={vi.fn()}
           onOpenFeedback={vi.fn()}
@@ -133,7 +131,6 @@ describe('PelagoCompanySidebar keyboard roving focus and unmount handoff (Y03, Y
               groups={[]}
               activeBotId={null}
               appVersion="0.1.30"
-              statusBarRendered
               mode="expanded"
               onOpenWhatsNew={vi.fn()}
               onOpenFeedback={vi.fn()}
@@ -157,7 +154,6 @@ describe('PelagoCompanySidebar keyboard roving focus and unmount handoff (Y03, Y
             groups={[]}
             activeBotId={null}
             appVersion="0.1.30"
-            statusBarRendered
             mode="rail"
             onOpenWhatsNew={vi.fn()}
             onOpenFeedback={vi.fn()}

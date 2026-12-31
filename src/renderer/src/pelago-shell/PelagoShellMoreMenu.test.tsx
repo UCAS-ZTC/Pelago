@@ -66,10 +66,8 @@ describe('Pelago shell Help and More menu across expanded, rail, and engineering
     render(
       <TooltipProvider>
         <PelagoSidebarFooter
-          hostId={LOCAL_EXECUTION_HOST_ID}
           activeView="ztc-dashboard"
           appVersion="0.1.30"
-          statusBarRendered
           onOpenWhatsNew={vi.fn()}
           onOpenFeedback={vi.fn()}
         />
@@ -125,7 +123,6 @@ describe('Pelago shell Help and More menu across expanded, rail, and engineering
           activeGroupRoomId={null}
           needsYouByBotId={new Map()}
           unreadByBotKey={new Map()}
-          statusBarRendered
           macTrafficLightClearance={false}
           onOpenBot={vi.fn()}
           onOpenGroup={vi.fn()}
