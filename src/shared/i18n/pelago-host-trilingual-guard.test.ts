@@ -6,6 +6,7 @@ import { describe, expect, it } from 'vitest'
 import { COMPANY_TOOL_WORDS } from '../../main/bots/pelago-company-tools/pelago-company-tool-words'
 import { COMPANY_OVERVIEW_COPY } from '../../main/bots/pelago-org/pelago-company-overview-copy'
 import { DELEGATION_PROGRESS_COPY } from '../../main/bots/pelago-org/pelago-delegation-progress-copy'
+import { RESTART_CHECK_READINESS_COPY } from '../../main/bots/pelago-restart-check/pelago-restart-check-host-readiness-tables'
 import { RESTART_CHECK_HOST_COPY } from '../../main/bots/pelago-restart-check/pelago-restart-check-host-tables'
 import { pelagoDigestLabels } from '../ztc-bots/pelago-operating-digest-words'
 import { SIMPLE_WORKFLOW_COPY } from '../ztc-bots/pelago-simple-workflow-copy'
@@ -37,6 +38,7 @@ const VERIFIED_TRILINGUAL_INLINE_FILES = new Set<string>([
   'src/main/bots/pelago-org/pelago-department-charter-ai.ts',
   'src/main/bots/pelago-org/pelago-operating-digest-labels.ts',
   'src/main/bots/pelago-org/pelago-operating-digest-prompt.ts',
+  'src/main/bots/pelago-restart-check/pelago-restart-check-host-readiness-tables.ts',
   'src/main/bots/pelago-restart-check/pelago-restart-check-host-tables.ts'
 ])
 
@@ -133,6 +135,7 @@ describe('Host-side trilingual copy guard', () => {
       ['COMPANY_OVERVIEW_COPY', COMPANY_OVERVIEW_COPY],
       ['DELEGATION_PROGRESS_COPY', DELEGATION_PROGRESS_COPY],
       ['RESTART_CHECK_HOST_COPY', RESTART_CHECK_HOST_COPY],
+      ['RESTART_CHECK_READINESS_COPY', RESTART_CHECK_READINESS_COPY],
       ['COMPANY_TOOL_WORDS', COMPANY_TOOL_WORDS],
       ['SIMPLE_WORKFLOW_COPY', SIMPLE_WORKFLOW_COPY],
       [

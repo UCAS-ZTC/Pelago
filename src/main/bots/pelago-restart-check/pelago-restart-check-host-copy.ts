@@ -9,9 +9,11 @@ import type {
 } from '../../../shared/ztc-bots/pelago-restart-check-contract'
 import type { PelagoStorageDatabaseCategory } from '../../../shared/ztc-bots/pelago-storage-reclaim-contract'
 import {
-  EXTRA_UNCHECKED_SOURCES,
   formatExtraActionHintHost,
-  formatExtraRestartCheckFindingHost,
+  formatExtraRestartCheckFindingHost
+} from './pelago-restart-check-host-readiness-format'
+import {
+  RESTART_CHECK_READINESS_COPY,
   type ExtraRestartCheckFindingKind
 } from './pelago-restart-check-host-readiness-tables'
 import {
@@ -138,7 +140,7 @@ export function formatRestartCheckUncheckedLabelsHost(
   locale: PelagoDigestLocale = 'en'
 ): string[] {
   const copy = RESTART_CHECK_HOST_COPY[locale]
-  const extraSources = EXTRA_UNCHECKED_SOURCES[locale]
+  const extraSources = RESTART_CHECK_READINESS_COPY[locale].uncheckedSources
   const labels = new Set<string>()
   for (const part of uncheckedParts) {
     if (part.source === 'databases') {
