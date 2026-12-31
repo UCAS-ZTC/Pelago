@@ -208,13 +208,13 @@ export function createRuntimeAutomationService(input: {
               const sentByRun = Boolean(
                 store.listAutomations().find((entry) => entry.id === run?.automationId)?.bot
               )
-              const { observeAutomationChatRun } =
+              const { observeWholeAutomationChatRun } =
                 await import('./observation/runtime-chat-run-observer')
               if (sentByRun) {
                 const recovery = await import('./observation/self-sent-run-restart-recovery')
                 await recovery.sendRunPromptKeptAtRestart(runtime, run, options.signal)
               }
-              return await observeAutomationChatRun(runtime, run, options.signal, sentByRun)
+              return await observeWholeAutomationChatRun(runtime, run, options.signal, sentByRun)
             } catch (error) {
               if (options.signal.aborted) {
                 throw error

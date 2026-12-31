@@ -46,7 +46,7 @@ export function botTurnEnded(
   ended?: TurnEndedVerdict
 ): void {
   changeModelAfterTurn(sessionId)
-  toolEntranceTurnEnded(runtime, sessionId, ended)
+  toolEntranceTurnEnded(runtime, sessionId, turnId, ended)
   const settleDownstream = (): void => {
     void flushPendingModelSubrunWakesForSession(runtime, sessionId).catch(() => undefined)
     emitBotTurnEndedToZtcEvents(runtime, sessionId, turnId, ended)
@@ -162,7 +162,7 @@ export function botSessionHooks(runtime: OrcaRuntimeService): BotSessionHooks {
     turnEnded: (sessionId, turnId, ended) => botTurnEnded(runtime, sessionId, turnId, ended),
     turnReplied: (sessionId, turnId) => botTurnReplied(runtime, sessionId, turnId),
     requestFailed: (failure) => {
-      toolEntranceTurnEnded(runtime, failure.sessionId, failure)
+      toolEntranceTurnEnded(runtime, failure.sessionId, undefined, failure)
       const settleFailedDownstream = (): void => {
         void flushPendingModelSubrunWakesForSession(runtime, failure.sessionId).catch(() => undefined)
         void runtime.pelagoOrg.onBotRequestFailed(failure)

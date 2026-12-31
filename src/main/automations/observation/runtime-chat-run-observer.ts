@@ -10,6 +10,7 @@ import {
   readAgentJournalTurn,
   readAgentJournalTurnOutcome
 } from '../../../shared/agent-session/lifecycle/records/agent-session-turn-record'
+import { nextToolResultMessage } from '../../pelago-tools/entrance/tool-entrance-runtime'
 import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
 import { getStructuredAgentSessionHost } from '../../native-chat/agent-session-wire/host/structured-agent-session-registry'
 import { readAutomationRunReceipt } from '../launch/automation-run-receipt'
@@ -17,13 +18,31 @@ import { automationRunOperationId } from '../launch/automation-run-operation'
 import type { AutomationRunCompletionObservation } from './run-completion-watcher'
 import { tuiAgentDisplayName } from '../../../shared/agent-launch/catalog/tui-agent-display-names'
 
+/** As `observeAutomationChatRun`, and on while a request of the run waits for a yes: the turn its result opens still
+ *  belongs to the run. */
+export async function observeWholeAutomationChatRun(
+  ...[runtime, run, signal, sentByRun]: Parameters<typeof observeAutomationChatRun>
+): Promise<AutomationRunCompletionObservation> {
+  let observed = await observeAutomationChatRun(runtime, run, signal, sentByRun)
+  while (observed.status === 'completed' && run.chatSessionId && !signal.aborted) {
+    const next = await nextToolResultMessage(run.chatSessionId, run.dispatchedAt ?? run.createdAt)
+    if (next?.sessionId !== run.chatSessionId) {
+      break
+    }
+    observed = await observeAutomationChatRun(runtime, run, signal, sentByRun, next.clientMessageId)
+  }
+  return observed
+}
+
 /** `sentByRun`: the run sent its prompt into an existing or new chat itself, under its run-derived
  *  message id, rather than through a launch that leaves a receipt. */
 export async function observeAutomationChatRun(
   runtime: OrcaRuntimeService,
   run: AutomationRun,
   signal: AbortSignal,
-  sentByRun = false
+  sentByRun = false,
+  /** The run goes on in the turn this message opened. */
+  continuedBy?: string
 ): Promise<AutomationRunCompletionObservation> {
   await runtime.ensureStructuredAgentSessionHost()
   const host = getStructuredAgentSessionHost()
@@ -34,9 +53,11 @@ export async function observeAutomationChatRun(
   const receipt = readAutomationRunReceipt(store, run)
   const agent =
     tuiAgentDisplayName(store.getConversation(run.chatSessionId)?.provider ?? 'Agent') ?? 'Agent'
-  const messageId = sentByRun
-    ? automationRunOperationId(run, 'run-message')
-    : receipt?.kind === 'chat' && receipt.sessionId === run.chatSessionId && receipt.accepted
+  const messageId = continuedBy
+    ? continuedBy
+    : sentByRun
+      ? automationRunOperationId(run, 'run-message')
+      : receipt?.kind === 'chat' && receipt.sessionId === run.chatSessionId && receipt.accepted
       ? receipt.messageId
       : null
   if (!messageId) {

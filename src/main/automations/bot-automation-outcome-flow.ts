@@ -11,6 +11,7 @@ import { folderWorkspaceKey } from '../../shared/workspace/identity/workspace-sc
 import type { BotRunCompletion } from '../bots/bot-run-results'
 import type { BotRunSend, BotTurnEnd, BotTurnWatch } from '../bots/bot-run-turn-watch'
 import { runtimeBotOwnerNotice } from '../bots/bot-could-not-finish'
+import { nextToolResultMessage } from '../pelago-tools/entrance/tool-entrance-runtime'
 import type { OrcaRuntimeService } from '../runtime/orca-runtime'
 import { automationNeedsNoticeText } from './automation-owner-notice-text'
 import type { BotAutomationSessions } from './bot-automation-launch'
@@ -34,6 +35,8 @@ export type BotAutomationOutcomeHooks = {
     sinceMs: number
     reported?: readonly { name: string; path: string }[]
   }) => Promise<{ name: string; path: string }[]>
+  /** The message that opens the run's next turn while a request of it waits for a yes; null when none is open. */
+  nextResultMessage?: (sessionId: string, since: number) => Promise<BotRunSend | null>
   /** Called when a run settles with `outcome === 'needs_owner'` to persist the daily pause & notify once. */
   onNeedsOwner?: (input: {
     automation: Automation
@@ -185,6 +188,7 @@ export function createRuntimeAutomationOutcomeHooks(
   const notice = runtimeBotOwnerNotice(runtime)
   return {
     enabled: true,
+    nextResultMessage: nextToolResultMessage,
     collectDeliverables: (input) => collectAutomationRunDeliverables(runtime, input),
     onNeedsOwner: async ({ automation, run, bot, sessionId, summary, needs, fromExternalTrigger }) => {
       const dayKey = automationDayKey(automation.timezone, Date.now())
@@ -214,6 +218,35 @@ export function createRuntimeAutomationOutcomeHooks(
 }
 
 export { registerActiveAutomationRun, unregisterActiveAutomationRun }
+
+/** A turn that ended only to wait for a yes is not the end of the run: the turn its result opens is, and what the
+ *  employee said about the run before that counts no more. */
+async function endOfRunTurns(
+  first: BotTurnEnd,
+  input: {
+    run: AutomationRun
+    send: BotRunSend
+    now: number
+    outcomeHooks?: BotAutomationOutcomeHooks
+    watchFresh: () => Promise<BotTurnWatch>
+    gateOpen: () => boolean
+  }
+): Promise<BotTurnEnd> {
+  let ended = first
+  while (!('unavailable' in ended) && ended.outcome === 'success' && input.gateOpen()) {
+    const next = await input.outcomeHooks?.nextResultMessage?.(input.send.sessionId, input.now)
+    if (!next || !input.gateOpen()) {
+      break
+    }
+    consumeRecordedAutomationRunResult(input.run.id)
+    const after = await (await input.watchFresh()).next(next)
+    if ('unavailable' in after) {
+      break
+    }
+    ended = after
+  }
+  return ended
+}
 
 /** Watches a bot automation run's turn, settles outcome/follow-up when enabled, and cleans up registration. */
 export function runBotAutomationWatch(input: {
@@ -254,6 +287,7 @@ export function runBotAutomationWatch(input: {
   })
   return input.turns
     .next(input.send)
+    .then((ended) => endOfRunTurns(ended, input))
     .then((ended) => {
       if (!input.gateOpen()) {
         return { status: 'dispatch_failed' as const, error: input.withdrawnError() }

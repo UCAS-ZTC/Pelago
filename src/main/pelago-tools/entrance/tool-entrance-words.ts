@@ -1,5 +1,6 @@
 // What the employee is told by the tool entrance itself, in the words the engines understood in the trial.
 import { fenceQuotedText, inlineUntrusted } from '../../../shared/quoted-text-fence'
+import { TOOL_ENTRANCE_SERVER } from '../../../shared/ztc-bots/pelago-tool-entrance'
 import { toolResultNoticeHeader } from '../../../shared/ztc-bots/pelago-tool-result-notice-text'
 import type { ToolTicketRow } from './tool-tickets'
 
@@ -17,9 +18,13 @@ export function waitingWords(answer: {
     ...(answer.joined ? ['It is the same request as before; it was not started a second time.'] : []),
     'This answer means "no result yet", not "failed". Do not send the request again and do not look for another way to do it.',
     'Its result comes into this chat by itself as a message. Go on with parts that do not depend on it. If there are none, say in one sentence what you wait for and end your turn now: Pelago knows that the task is not finished, nothing is lost, and the result starts you again.',
-    'Do not wait with sleep, timeout or echo commands, do not poll, and do not report the task as done or failed because of it.'
+    'Do not wait with sleep, timeout or echo commands, do not poll, and do not report the task or a scheduled run as done, failed or nothing to do because of it: report only when the result is there.'
   ].join('\n')
 }
+
+/** Once per chat and tool, below the answer of a command: a chat from before the entrance keeps its old instructions. */
+export const callItDirectlyHint = (tool: string): string =>
+  `[Pelago: in this chat you can call the tool \`${tool}\` of the tool server \`${TOOL_ENTRANCE_SERVER}\` directly. Use it next time instead of this command; no quoting and no file for long text.]`
 
 /** For a command that does nothing but let time pass while a request is open. */
 export const WAIT_COMMAND_REFUSAL =

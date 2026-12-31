@@ -8,6 +8,7 @@ import { folderWorkspaceKey } from '../../../shared/workspace/identity/workspace
 import { runtimeBotOwnerNotice } from '../../bots/bot-could-not-finish'
 import { observeStructuredSend } from '../../native-chat/agent-session-wire/delivery/structured-agent-session-send-observation'
 import type { StructuredAgentSessionHost } from '../../native-chat/agent-session-wire/host/structured-agent-session-host'
+import { stopToolRequestsOfSession } from '../../pelago-tools/entrance/tool-entrance-runtime'
 import { stopStructuredSessionAsHost } from '../../native-chat/agent-session-wire/host/structured-agent-session-host-stop'
 import { getStructuredAgentSessionHost } from '../../native-chat/agent-session-wire/host/structured-agent-session-registry'
 import type { Store } from '../../persistence/loading-store/store'
@@ -121,6 +122,7 @@ export function createRuntimeAutomationLimitsWiring(input: {
           return
         }
       }
+      stopToolRequestsOfSession(sessionId)
       await stopStructuredSessionAsHost(host, sessionId, 'pelago-automation-watchdog')
     },
     markDispatchResult: async (result) => {

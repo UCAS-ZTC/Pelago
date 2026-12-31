@@ -1,4 +1,5 @@
 // Event-driven session settlement waiter registry for tool-capable pipeline steps (0 polling, race-safe buffering).
+import { isTurnWaitingForToolResult } from '../../pelago-tools/entrance/tool-entrance-runtime'
 import { hasPendingExecutionApprovalForSession } from '../pelago-org/pelago-exec-approval-registry'
 import { takeAnswerBehindTurn } from '../pelago-org/pelago-delegation-answer-behind-turn'
 import { hasOpenPipelineQuestionForSession } from '../pelago-org/pelago-delegation-question-session-state'
@@ -192,10 +193,15 @@ export class PipelineSessionWaiterRegistry {
     if (input.turnId !== undefined && this.askingTurns.get(input.sessionId) === input.turnId) {
       return
     }
-    // Keep the workflow step waiting when the employee stopped its turn solely to await a question answer.
+    // Keep the workflow step waiting when the employee stopped its turn solely to await a question answer, or a yes.
     // An answer that came before that turn ended already waits in the chat and opens the next one.
     const answerIsNext = takeAnswerBehindTurn(input.sessionId)
-    if (input.ok && (answerIsNext || hasOpenPipelineQuestionForSession(input.sessionId))) {
+    if (
+      input.ok &&
+      (answerIsNext ||
+        hasOpenPipelineQuestionForSession(input.sessionId) ||
+        isTurnWaitingForToolResult(input.sessionId, input.turnId))
+    ) {
       if (input.turnId !== undefined) {
         this.askingTurns.set(input.sessionId, input.turnId)
       }

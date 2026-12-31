@@ -50,7 +50,7 @@ describe('an open request of the tool entrance', () => {
   it('ends when somebody stops the turn, in that chat only', () => {
     openRequest('chat-1')
     openRequest('chat-2')
-    toolEntranceTurnEnded(runtime, 'chat-1', { outcome: 'cancellation' })
+    toolEntranceTurnEnded(runtime, 'chat-1', 'turn-1', { outcome: 'cancellation' })
     expect(signals.get('chat-1')?.aborted).toBe(true)
     expect(signals.get('chat-2')?.aborted).toBe(false)
     expect(deliver).not.toHaveBeenCalled()
@@ -60,7 +60,7 @@ describe('an open request of the tool entrance', () => {
     'goes on when the turn ends otherwise (%s)',
     (outcome) => {
       openRequest('chat-1')
-      toolEntranceTurnEnded(runtime, 'chat-1', outcome ? { outcome } : undefined)
+      toolEntranceTurnEnded(runtime, 'chat-1', 'turn-1', outcome ? { outcome } : undefined)
       expect(signals.get('chat-1')?.aborted).toBe(false)
       expect(deliver).toHaveBeenCalledTimes(1)
     }

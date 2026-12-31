@@ -4,6 +4,7 @@ import {
   PelagoEmployeeToolRunParams
 } from '../../../../shared/ztc-bots/pelago-employee-tool-contract'
 import { runEmployeeToolRequest } from '../../../employee-actions/employee-tool-request'
+import { withDirectToolHint } from '../../../pelago-tools/entrance/tool-entrance-hint'
 import { resolveCallerBotFromRpc } from '../../../bots/pelago-org/pelago-governance-runtime-auth'
 import { defineMethod, InvalidArgumentError } from '../core'
 import { assertNonBrowserNonPluginCaller } from './rpc-caller-identity-gates'
@@ -20,7 +21,7 @@ export const BOT_EMPLOYEE_TOOL_METHOD = defineMethod({
       throw new InvalidArgumentError('This command works only in a chat of an active employee.')
     }
     try {
-      return await runEmployeeToolRequest(runtime, {
+      const result = await runEmployeeToolRequest(runtime, {
         bot: callerBot,
         sessionId: verifiedSessionId,
         tool: params.tool,
@@ -28,6 +29,7 @@ export const BOT_EMPLOYEE_TOOL_METHOD = defineMethod({
         ...(params.from ? { from: params.from } : {}),
         signal: context.signal ?? new AbortController().signal
       })
+      return { ...result, text: withDirectToolHint(verifiedSessionId, params.tool, result.text) }
     } catch (error) {
       throw new InvalidArgumentError(error instanceof Error ? error.message : String(error))
     }

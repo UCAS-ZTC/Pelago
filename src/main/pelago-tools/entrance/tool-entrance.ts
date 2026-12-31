@@ -35,6 +35,7 @@ export type ToolEntrancePorts = {
   hasOpenSheet: (sessionId: string) => boolean
   onSheetsChanged: (sessionId: string, listener: (hasOpen: boolean) => void) => () => void
   onDeferredSettled: (row: ToolTicketRow) => void
+  onClosed?: () => void
   answerWithinMs?: number
 }
 
@@ -50,6 +51,7 @@ export class ToolEntrance {
       store: ports.tickets,
       hasOpenSheet: ports.hasOpenSheet,
       onDeferredSettled: ports.onDeferredSettled,
+      ...(ports.onClosed ? { onClosed: ports.onClosed } : {}),
       answerWithinMs: ports.answerWithinMs ?? ANSWER_WITHIN_MS
     })
   }

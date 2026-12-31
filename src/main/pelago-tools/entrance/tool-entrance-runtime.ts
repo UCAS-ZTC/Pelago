@@ -14,9 +14,19 @@ import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
 import { deliverToolResults } from './tool-entrance-delivery'
 import { ToolEntrance } from './tool-entrance'
 import { entranceToolsFor } from './tool-entrance-tools'
+import { ToolResultTurns, type ResultMessage } from './tool-result-turns'
 import type { ToolTicketRow } from './tool-tickets'
 
-let installed: { runtime: OrcaRuntimeService; entrance: ToolEntrance } | null = null
+type Installed = {
+  runtime: OrcaRuntimeService
+  entrance: ToolEntrance
+  resultTurns: ToolResultTurns
+  /** Requests an earlier run of the app left open, until their chats were told. */
+  leftOpen: Map<string, ToolTicketRow>
+  readLeftOpen: () => Promise<void>
+}
+
+let installed: Installed | null = null
 
 export function installToolEntrance(runtime: OrcaRuntimeService): ToolEntrance {
   if (installed?.runtime === runtime) {
@@ -40,9 +50,27 @@ export function installToolEntrance(runtime: OrcaRuntimeService): ToolEntrance {
     },
     hasOpenSheet: (sessionId) => hasPendingExecutionApprovalForSession(sessionId),
     onSheetsChanged: onExecutionApprovalPendingChanged,
-    onDeferredSettled: (row) => void deliver(runtime, row.sessionId, false)
+    onDeferredSettled: (row) => void deliver(runtime, row.sessionId, false),
+    onClosed: () => resultTurns.changed()
   })
-  installed = { runtime, entrance }
+  const leftOpen = new Map<string, ToolTicketRow>()
+  let reading: Promise<void> | undefined
+  const readLeftOpen = (): Promise<void> =>
+    (reading ??= runtime.pelagoOrg.listUndeliveredToolTickets().then((rows) => {
+      // One this run opened meanwhile is not left over.
+      const own = new Set(entrance.tickets.openSessions().flatMap((id) => entrance.tickets.openOf(id)).map((row) => row.ticketId))
+      for (const row of rows.filter((entry) => !own.has(entry.ticketId))) {
+        leftOpen.set(row.ticketId, row)
+      }
+    }))
+  const resultTurns = new ToolResultTurns({
+    list: (sessionId) => [
+      ...entrance.tickets.openOf(sessionId),
+      ...[...leftOpen.values()].filter((row) => row.sessionId === sessionId)
+    ],
+    ready: readLeftOpen
+  })
+  installed = { runtime, entrance, resultTurns, leftOpen, readLeftOpen }
   botToolRelay.toolEntrance = entrance
   return entrance
 }
@@ -57,7 +85,12 @@ function deliver(runtime: OrcaRuntimeService, sessionId: string, turnHasEnded: b
         runtime,
         sessionId,
         () => tickets.undelivered(sessionId),
-        (ticketId) => tickets.delivered(ticketId),
+        async (row, message) => {
+          if (message) {
+            installed?.resultTurns.messageSent(row.ticketId, row, message)
+          }
+          await tickets.delivered(row.ticketId)
+        },
         { turnHasEnded }
       ).catch((error: unknown) => console.warn('[tool-entrance] a result was not delivered', error))
     : Promise.resolve()
@@ -68,14 +101,29 @@ function deliver(runtime: OrcaRuntimeService, sessionId: string, turnHasEnded: b
 export function toolEntranceTurnEnded(
   runtime: OrcaRuntimeService,
   sessionId: string,
+  turnId: string | undefined,
   ended?: { outcome?: AgentTurnOutcome }
 ): void {
   if (ended?.outcome === 'cancellation') {
     toolEntrance()?.tickets.stopWhere((row) => row.sessionId === sessionId)
     return
   }
+  if (turnId !== undefined) {
+    installed?.resultTurns.turnEnded(sessionId, turnId)
+  }
   void deliver(runtime, sessionId, true)
 }
+
+/** Whether that turn ended only to wait for a request at the entrance: its end is then no result. */
+export const isTurnWaitingForToolResult = (sessionId: string, turnId: string | undefined): boolean =>
+  installed?.resultTurns.isUnfinished(sessionId, turnId) === true
+
+/** The message that opens the turn in which work of the chat goes on, once an open request has its result; null when
+ *  nothing the chat asked at or after `since` is open. */
+export const nextToolResultMessage = async (
+  sessionId: string,
+  since: number
+): Promise<ResultMessage | null> => (await installed?.resultTurns.next(sessionId, since)) ?? null
 
 /** Work that was taken back or whose chat is stopped, also when its turn was already over. */
 export function stopToolRequestsOfSession(sessionId: string): void {
@@ -97,19 +145,21 @@ export async function stopAutomaticToolRequests(runtime: OrcaRuntimeService): Pr
 
 /** Requests an earlier run of the app left open: each chat is told once what is known about them. */
 export async function reconcileToolEntranceOnStartup(runtime: OrcaRuntimeService): Promise<void> {
-  const bySession = new Map<string, ToolTicketRow[]>()
-  for (const row of await runtime.pelagoOrg.listUndeliveredToolTickets()) {
-    bySession.set(row.sessionId, [...(bySession.get(row.sessionId) ?? []), row])
-  }
-  for (const [sessionId, rows] of bySession) {
-    const left = new Map(rows.map((row) => [row.ticketId, row]))
+  installToolEntrance(runtime)
+  const { leftOpen, readLeftOpen, resultTurns } = installed!
+  await readLeftOpen()
+  for (const sessionId of new Set([...leftOpen.values()].map((row) => row.sessionId))) {
     await deliverToolResults(
       runtime,
       sessionId,
-      () => [...left.values()],
-      async (ticketId) => {
-        left.delete(ticketId)
-        await runtime.pelagoOrg.store().markToolTicketDelivered(ticketId)
+      () => [...leftOpen.values()].filter((row) => row.sessionId === sessionId),
+      async (row, message) => {
+        if (message) {
+          resultTurns.messageSent(row.ticketId, row, message)
+        }
+        leftOpen.delete(row.ticketId)
+        resultTurns.changed()
+        await runtime.pelagoOrg.store().markToolTicketDelivered(row.ticketId)
       },
       { isAfterRestart: true }
     ).catch((error: unknown) => console.warn('[tool-entrance] an open request was not reported', error))

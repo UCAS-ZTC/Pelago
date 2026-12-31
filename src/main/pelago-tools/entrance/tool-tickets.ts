@@ -85,6 +85,8 @@ export class ToolTickets {
       hasOpenSheet: (sessionId: string) => boolean
       /** The result of a request whose call was already answered is there. */
       onDeferredSettled: (row: ToolTicketRow) => void
+      /** A request is no longer open: delivered, answered in its call, or stopped. */
+      onClosed?: () => void
       /** Below the shortest limit of the engines (180 s), with room for the way back. */
       answerWithinMs: number
     }
@@ -151,6 +153,13 @@ export class ToolTickets {
     return [...new Set([...this.open.values()].map((ticket) => ticket.row.sessionId))]
   }
 
+  /** The chat's requests whose result has not reached the employee. */
+  openOf(sessionId: string): ToolTicketRow[] {
+    return [...this.open.values()]
+      .map((ticket) => ticket.row)
+      .filter((row) => row.sessionId === sessionId)
+  }
+
   /** Results no call and no message brought to the employee yet. */
   undelivered(sessionId: string): ToolTicketRow[] {
     return [...this.open.values()]
@@ -164,6 +173,7 @@ export class ToolTickets {
         this.open.delete(key)
       }
     }
+    this.ports.onClosed?.()
     await this.ports.store.markDelivered(ticketId).catch(warn)
   }
 
@@ -267,6 +277,7 @@ export class ToolTickets {
     if (this.open.get(ticket.key) === ticket) {
       this.open.delete(ticket.key)
     }
+    this.ports.onClosed?.()
   }
 
   private async save(row: ToolTicketRow): Promise<void> {
