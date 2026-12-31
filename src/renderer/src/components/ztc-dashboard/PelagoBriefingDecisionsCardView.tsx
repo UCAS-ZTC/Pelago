@@ -22,7 +22,8 @@ import {
   type BriefingDecisionCategory,
   type BriefingDecisionCounts,
   type BriefingDecisionEntry,
-  type BriefingDecisionFilter
+  type BriefingDecisionFilter,
+  type BriefingDecisionsLeft
 } from './pelago-briefing-decisions-model'
 import type { PelagoNeedsYouItem } from './pelago-needs-you-inbox-items'
 
@@ -44,6 +45,7 @@ export function PelagoBriefingDecisionsCardView({
   counts,
   quietItems = EMPTY_QUIET_ITEMS,
   filter,
+  left,
   offline = false,
   hasLoaded = true,
   loading,
@@ -59,6 +61,7 @@ export function PelagoBriefingDecisionsCardView({
   counts: BriefingDecisionCounts
   quietItems?: readonly PelagoNeedsYouItem[]
   filter: BriefingDecisionFilter
+  left?: BriefingDecisionsLeft
   offline?: boolean
   hasLoaded?: boolean
   loading: boolean
@@ -73,8 +76,8 @@ export function PelagoBriefingDecisionsCardView({
   const t = useTranslate()
   const [quietExpanded, setQuietExpanded] = useState(false)
   const filtered = useMemo(
-    () => filterBriefingDecisionEntries(entries, filter),
-    [entries, filter]
+    () => filterBriefingDecisionEntries(entries, filter, left),
+    [entries, filter, left]
   )
   const visible = filtered.slice(0, HOME_DECISIONS_MAX_VISIBLE)
   const title = t('pelago.briefing.decisions.title', 'Needs your decision')
@@ -276,8 +279,12 @@ export function PelagoBriefingDecisionsCardView({
                     </div>
                     <div className="mt-1 flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground @[64rem]/briefing-board:text-[13px] @[80rem]/briefing-board:text-sm">
                       <span className={cn('shrink-0', toneClass)}>{entry.categoryLabel}</span>
-                      <span aria-hidden>·</span>
-                      <span className="truncate">{entry.who}</span>
+                      {entry.who ? (
+                        <>
+                          <span aria-hidden>·</span>
+                          <span className="truncate">{entry.who}</span>
+                        </>
+                      ) : null}
                       <span aria-hidden>·</span>
                       <span className="shrink-0 tabular-nums">{entry.ago}</span>
                     </div>
@@ -285,7 +292,7 @@ export function PelagoBriefingDecisionsCardView({
                   <Button
                     type="button"
                     size="sm"
-                    variant={entry.category === 'stuck' ? 'theme-accent' : 'outline'}
+                    variant={entry.category === 'stuck' ? 'accent' : 'outline'}
                     className="min-h-[34px] shrink-0 @[40rem]:min-w-[80px]"
                     aria-label={`${entry.primaryActionLabel}, ${entry.item.title}`}
                     onClick={() => onOpenItem(entry.item)}

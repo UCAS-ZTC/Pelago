@@ -24,10 +24,12 @@ import { PelagoNeedsYouQuietFold } from './PelagoNeedsYouQuietFold'
 import { PelagoNeedsYouRow } from './PelagoNeedsYouRow'
 import { PelagoRestartCheckInboxRow } from './PelagoRestartCheckInboxRow'
 import {
+  decisionListToContinue,
   filterBriefingDecisionEntries,
   type BriefingDecisionCounts,
   type BriefingDecisionEntry,
-  type BriefingDecisionFilter
+  type BriefingDecisionFilter,
+  type BriefingDecisionsLeft
 } from './pelago-briefing-decisions-model'
 import type { PelagoNeedsYouItem } from './pelago-needs-you-inbox-items'
 
@@ -38,6 +40,7 @@ export function PelagoBriefingDecisionAllDialog({
   initialFilter,
   entries,
   counts,
+  left,
   quietItems,
   progressItemCount,
   hostId,
@@ -46,6 +49,7 @@ export function PelagoBriefingDecisionAllDialog({
   busyIds,
   delegationBusyIds,
   onOpenChange,
+  onLoadMore,
   onActivateItem,
   onNavigateSection,
   onRefreshOrg,
@@ -66,6 +70,8 @@ export function PelagoBriefingDecisionAllDialog({
   initialFilter: BriefingDecisionFilter
   entries: readonly BriefingDecisionEntry[]
   counts: BriefingDecisionCounts
+  /** Counted by the host and not read yet. */
+  left: BriefingDecisionsLeft
   quietItems: readonly PelagoNeedsYouItem[]
   progressItemCount: number
   hostId: ExecutionHostId
@@ -74,6 +80,7 @@ export function PelagoBriefingDecisionAllDialog({
   busyIds: ReadonlySet<string>
   delegationBusyIds: ReadonlySet<string>
   onOpenChange: (open: boolean) => void
+  onLoadMore: (list: 'stuck' | 'results') => void
   onActivateItem: (item: PelagoNeedsYouItem) => void
   onNavigateSection: (section: ZtcDashboardSection) => void
   onRefreshOrg: () => Promise<void>
@@ -114,11 +121,13 @@ export function PelagoBriefingDecisionAllDialog({
   }
 
   const filtered = useMemo(
-    () => filterBriefingDecisionEntries(entries, filter),
-    [entries, filter]
+    () => filterBriefingDecisionEntries(entries, filter, left),
+    [entries, filter, left]
   )
   const shown = filtered.slice(0, visibleLimit)
-  const remaining = Math.max(0, filtered.length - shown.length)
+  const remaining = Math.max(0, counts[filter] - shown.length)
+  const goesOn = decisionListToContinue(filter, left)
+  const canShowMore = filtered.length > shown.length || goesOn !== null
 
   if (!open) {
     return null
@@ -147,7 +156,7 @@ export function PelagoBriefingDecisionAllDialog({
           <DialogDescription>
             {t(
               'pelago.briefing.decisions.allDialogDesc',
-              'Sorted by category and longest waiting first.'
+              'Sorted by category, longest waiting first; finished tasks last, newest first.'
             )}
           </DialogDescription>
         </DialogHeader>
@@ -269,13 +278,19 @@ export function PelagoBriefingDecisionAllDialog({
             </ul>
           )}
 
-          {remaining > 0 ? (
+          {remaining > 0 && canShowMore ? (
             <div className="flex justify-center py-2">
               <Button
                 type="button"
                 size="xs"
                 variant="outline"
-                onClick={() => setVisibleLimit((prev) => prev + DIALOG_BATCH_SIZE)}
+                onClick={() => {
+                  const next = visibleLimit + DIALOG_BATCH_SIZE
+                  setVisibleLimit(next)
+                  if (next > filtered.length && goesOn) {
+                    onLoadMore(goesOn)
+                  }
+                }}
               >
                 {t('pelago.briefing.decisions.loadMore', 'Show more ({{remaining}} left)', {
                   remaining

@@ -22,6 +22,7 @@ import {
   looksLikeDailyBriefingRun,
   normalizeFilePathKey,
   pickPrimaryDeliverable,
+  recentRunOutcome,
   type BriefingRecentResultRow
 } from './pelago-briefing-recent-results-helpers'
 
@@ -101,7 +102,8 @@ export function buildBriefingRecentResults({
   let fallbackFailed = 0
 
   for (const run of unifiedRuns) {
-    if ((run.outcome !== 'done' && run.outcome !== 'failed') || !inRange(run.occurredAt)) {
+    const outcome = recentRunOutcome(run)
+    if (!outcome || !inRange(run.occurredAt)) {
       continue
     }
     if (seenRunIds.has(run.id)) {
@@ -153,14 +155,14 @@ export function buildBriefingRecentResults({
       who,
       occurredAt: run.occurredAt,
       timeText: formatTime(run.occurredAt),
-      outcome: run.outcome,
+      outcome,
       deliverable,
       unifiedRun: run,
       ...(linkedDelegation ? { delegation: linkedDelegation } : {})
     })
-    if (run.outcome === 'done') {
+    if (outcome === 'done') {
       fallbackDone += 1
-    } else {
+    } else if (outcome === 'failed') {
       fallbackFailed += 1
     }
   }

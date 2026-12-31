@@ -135,4 +135,27 @@ describe('R1-21 PelagoCardsSection per-card ErrorBoundary isolation', () => {
     )
     expect(onRefreshCards).toHaveBeenCalledTimes(1)
   })
+
+  it('shows a few cards at first and the rest on demand', () => {
+    const cards = Array.from({ length: 40 }, (_, index) => makeCard(`c${index}`, `Card ${index}`))
+    render(
+      <PelagoCardsSection
+        hostId="local"
+        target={{ kind: 'local' }}
+        botNameById={new Map()}
+        ownerFilter="all"
+        showOverview={false}
+        cards={cards}
+        filteredCards={cards}
+        error={null}
+        removingDemo={false}
+        onRefreshCards={vi.fn(async () => {})}
+        onRemoveDemoCards={vi.fn()}
+        onSelectDrillDown={vi.fn()}
+      />
+    )
+    expect(screen.getAllByTestId(/^card-ok-/)).toHaveLength(6)
+    fireEvent.click(screen.getByRole('button', { name: 'Show more (34 left)' }))
+    expect(screen.getAllByTestId(/^card-ok-/)).toHaveLength(12)
+  })
 })

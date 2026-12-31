@@ -11,6 +11,7 @@ import type { PelagoOperatingDigestMode } from '../../../../shared/ztc-bots/ztc-
 import type { ZtcCardRecord } from '../../../../shared/ztc-cards/ztc-card-types'
 import { PelagoDepartmentEfficiencyCard } from '../pelago-org/PelagoDepartmentEfficiencyCard'
 import type { PelagoOrgStateSnapshot } from '../pelago-org/pelago-org-client'
+import { PelagoBriefingSchedulesCard } from './PelagoBriefingSchedulesCard'
 import { PelagoCardsSection } from './PelagoCardsSection'
 import { PelagoEmployeeSuggestions } from './PelagoEmployeeSuggestions'
 import { PelagoHomeBentoSideStack } from './PelagoHomeBentoSideStack'
@@ -137,6 +138,7 @@ export function PelagoBriefingOverviewSection({
 
   return (
     <div data-pelago-home-overview="" className="flex flex-col gap-4">
+      <PelagoBriefingSchedulesCard hostId={hostId} target={target} offline={offline} />
       <PelagoEmployeeSuggestions hostId={hostId} bots={bots} offline={offline} />
 
       {showEfficiency && orgState ? (

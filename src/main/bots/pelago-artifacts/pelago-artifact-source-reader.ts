@@ -1,7 +1,10 @@
 // Async confined source-file reader for Pelago Verified Artifacts (zero sync fs, UNC/ADS/symlink/TOCTOU safe).
 import { basename, isAbsolute, relative, resolve } from 'node:path'
 import { folderWorkspaceKey } from '../../../shared/workspace/identity/workspace-scope'
-import { PELAGO_ARTIFACT_MAX_SOURCE_BYTES } from '../../../shared/ztc-bots/pelago-verified-artifact-contract'
+import {
+  INLINE_TEXT_SOURCE_LABEL,
+  PELAGO_ARTIFACT_MAX_SOURCE_BYTES
+} from '../../../shared/ztc-bots/pelago-verified-artifact-contract'
 import { assertWindowsUsableEntryName } from '../../filesystem/windows-entry-name'
 import { assertNoSymlinkBetween } from '../../pelago-direct/pelago-direct-path-primitives'
 import { hasSensitiveExternalRelativePath } from '../../pelago-direct/pelago-direct-readonly-allowlist'
@@ -115,7 +118,7 @@ export async function resolveArtifactSourceInput(args: {
     }
     return {
       kind: 'inline_text',
-      label: sourceLabel?.trim() || 'inline-text',
+      label: sourceLabel?.trim() || INLINE_TEXT_SOURCE_LABEL,
       text: normalizedText,
       ...(worktreeId ? { worktreeId } : {})
     }

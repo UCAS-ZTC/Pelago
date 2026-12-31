@@ -162,7 +162,12 @@ export function NativeChatMessageList({
   })
   const lifecycleWorking = subagentId === null && session.transcriptLifecycle?.state === 'working'
   const { measureContent, typography } = useNativeChatRowTypography(contentRef)
-  const colleagueReplies = useNativeChatColleagueReplyConfig(turnBot, session.sessionId, subagentId)
+  const colleagueReplies = useNativeChatColleagueReplyConfig(
+    turnBot,
+    session.sessionId,
+    subagentId,
+    saved
+  )
   const {
     slots: allSlots,
     liveLine,

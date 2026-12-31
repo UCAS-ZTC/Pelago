@@ -44,9 +44,8 @@ const SINGLE_WAKE_BADGES: Readonly<
   'Delegation AUTO_CAPTURED': { badge: 'reply' },
   'Delegation FAILED': { badge: 'failed' },
   'Delegation STALLED': { badge: 'failed' },
-  'Delegation ESCALATED': { badge: 'help' },
-  'Review Reminder': { badge: 'help' },
-  'Review Escalation': { badge: 'help' }
+  // "Review Reminder" and "Review Escalation" are Pelago's own words about a report that came before.
+  'Delegation ESCALATED': { badge: 'help' }
 }
 
 export function rawColleagueMessageText(blocks: readonly NativeChatBlock[]): string {

@@ -306,7 +306,7 @@ export function PelagoBriefingSpendCardView({
               >
                 {t(
                   'pelago.briefing.spend.subscriptionExtraLine',
-                  'Plus {{count}} subscription calls, not billed in USD',
+                  'Your subscription was used {{count}} times, not counted in dollars',
                   { count: viewModel.thisWeekUnmeteredCalls }
                 )}
               </p>
@@ -354,6 +354,7 @@ export function PelagoBriefingSpendCardView({
                 compact
                 fillHeight
                 niceTicks
+                hideZeroBars
                 height={200}
                 valuePrefix="$"
                 formatValue={formatFinopsUsd}

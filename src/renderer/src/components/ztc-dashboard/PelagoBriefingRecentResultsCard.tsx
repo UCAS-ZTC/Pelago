@@ -7,12 +7,14 @@ import { PelagoEvidenceDrawer } from '@/components/pelago-evidence/PelagoEvidenc
 import { useTranslate, type Translate } from '@/i18n/use-translate'
 import { openLocalDeliverableOrReveal } from '@/lib/safe-deliverable-file-open'
 import { useAppStore } from '@/store/index'
+import type { UnifiedRunItem } from '../../../../shared/automations/unified-run-history'
 import type { Bot } from '../../../../shared/bot-types'
 import type { ExecutionHostId } from '../../../../shared/execution-host/execution-host'
 import type { PelagoDelegationRecord } from '../../../../shared/ztc-bots/pelago-delegation-contract'
 import type { ZtcEvidenceRef } from '../../../../shared/ztc-bots/pelago-verified-artifact-contract'
 import type { ZtcCardRecord } from '../../../../shared/ztc-cards/ztc-card-types'
 import { PelagoDelegationResultDialog } from '../pelago-org/PelagoDelegationResultDialog'
+import { cannotReadSingleTasks, fetchPelagoDelegation } from '../pelago-org/pelago-delegation-read-client'
 import { requestPelagoOrgRailNavigation } from '../pelago-org/pelago-org-rail-navigation'
 import type { PelagoOrgRpcTarget } from '../pelago-org/pelago-org-client'
 import { usePelagoDelegationActions } from '../pelago-org/use-pelago-delegation-actions'
@@ -111,6 +113,33 @@ export function PelagoBriefingRecentResultsCard({
   } | null>(null)
   const delegationActions = usePelagoDelegationActions(target, onRefreshOrg)
 
+  const openRun = async (run: UnifiedRunItem): Promise<void> => {
+    if (run.openTarget.kind === 'delegation') {
+      try {
+        const task = await fetchPelagoDelegation(run.openTarget.delegationId, target)
+        if (task) {
+          setOpenDelegation(task)
+          return
+        }
+      } catch (error) {
+        // An older host can only show the page the task is on.
+        if (!cannotReadSingleTasks(error)) {
+          toast.error(t('pelago.briefing.results.openFailed', 'Could not open this result. Try again.'))
+          return
+        }
+      }
+    }
+    openUnifiedRunItem(run, {
+      bots,
+      rows: [],
+      setPageView: () => {},
+      selectAutomationRow: () => {},
+      setPendingAutomationRunNavigation: (nav) =>
+        useAppStore.getState().setPendingAutomationRunNavigation(nav),
+      setIsDetailOpen: () => {}
+    })
+  }
+
   const handleOpenRow = (row: BriefingRecentResultRow) => {
     if (row.source === 'daily_briefing' && row.briefingCard) {
       setOpenDigestCard(row.briefingCard)
@@ -131,15 +160,7 @@ export function PelagoBriefingRecentResultsCard({
       return
     }
     if (row.unifiedRun) {
-      openUnifiedRunItem(row.unifiedRun, {
-        bots,
-        rows: [],
-        setPageView: () => {},
-        selectAutomationRow: () => {},
-        setPendingAutomationRunNavigation: (nav) =>
-          useAppStore.getState().setPendingAutomationRunNavigation(nav),
-        setIsDetailOpen: () => {}
-      })
+      void openRun(row.unifiedRun)
     }
   }
 

@@ -3,6 +3,7 @@ import type { NativeChatMessage } from '../../../../../../shared/native-chat/nat
 import { parseColleagueRepliesFromMessage } from '../../../../../../shared/ztc-bots/pelago-colleague-mail-parse'
 import { deriveNativeChatRowContent } from '../../../../../../shared/native-chat/transcript/row-content/native-chat-row-content'
 import { isQuietBotResult } from '../../../../../../shared/bot-quiet-result'
+import { nativeChatReviewReminder } from '../../messages/rows/NativeChatReviewReminderRow'
 import type {
   NativeChatMessageSlot,
   NativeChatTranscriptSlot
@@ -89,6 +90,10 @@ export type FuzzDrawnSnapshot = {
   standaloneNoticeIds: Set<string>
   quotes: { sourceMessageId: string; refId: string | null; body: string; superseded?: boolean }[]
   invalidThreadAnchors: string[]
+  /** Pelago's own reminders, drawn as rows of their own. */
+  reminderIds: string[]
+  waitingRefIds: string[]
+  canceledRefIds: string[]
 }
 
 function bump(map: Map<string, number>, key: string): void {
@@ -165,7 +170,10 @@ export function inspectFuzzDrawnTranscript(
     toolCounts: new Map(),
     standaloneNoticeIds: new Set(),
     quotes: [],
-    invalidThreadAnchors: []
+    invalidThreadAnchors: [],
+    reminderIds: [],
+    waitingRefIds: [],
+    canceledRefIds: []
   }
   for (const slot of slots) {
     if (slot.kind !== 'message') {
@@ -186,6 +194,9 @@ export function inspectFuzzDrawnTranscript(
       continue
     }
     if (message.role === 'user' && message.from) {
+      if (nativeChatReviewReminder(message)) {
+        out.reminderIds.push(message.id)
+      }
       if (parseColleagueRepliesFromMessage(message).length > 0) {
         out.standaloneNoticeIds.add(message.id)
       }
@@ -220,6 +231,8 @@ export function inspectFuzzDrawnTranscript(
         )
       }
       if (slot.colleagueThread) {
+        out.waitingRefIds.push(...slot.colleagueThread.pending.map((ask) => ask.refId))
+        out.canceledRefIds.push(...(slot.colleagueThread.canceled ?? []).map((ask) => ask.refId))
         const turnExpanded = slot.turnKey ? expandedTurnKeys.has(slot.turnKey) : false
         for (const entry of slot.colleagueThread.entries) {
           if (entry.kind === 'quote') {

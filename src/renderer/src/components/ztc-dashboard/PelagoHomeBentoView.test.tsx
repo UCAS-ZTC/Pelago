@@ -8,7 +8,7 @@ import type { PelagoOrgStateSnapshot } from '../pelago-org/pelago-org-client'
 
 const mocks = vi.hoisted(() => ({
   dashboardCards: [] as { bucket: string; paneKey: string }[],
-  accessRequests: [] as { hostId: string; requestId: string }[],
+  accessRequests: [] as unknown[],
   needsYouMap: new Map<string, number>(),
   listProviders: vi.fn(),
   openModelConnect: vi.fn(),
@@ -58,8 +58,9 @@ vi.mock('@/components/dashboard/snapshot/useLiveDashboardSnapshot', () => ({
 vi.mock('@/components/activity/inbox/use-live-access-requests', () => ({
   useLiveAccessRequests: () => mocks.accessRequests
 }))
-vi.mock('../pelago-org/pelago-team-sidebar-sorting', () => ({
-  useHostBotNeedsYouMap: () => mocks.needsYouMap
+vi.mock('@/lib/bot-catalog-snapshot', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  readBotItemsNeedingOwner: (bot: Bot) => mocks.needsYouMap.get(bot.id) ?? 0
 }))
 vi.mock('@/components/settings/bots/ztc-shared/pelago-model-fabric-client', () => ({
   listModelFabricProviders: mocks.listProviders
@@ -173,6 +174,8 @@ vi.mock('../pelago-org/PelagoDepartmentEfficiencyCard', () => ({
 }))
 
 import { PelagoHomeBentoView } from './PelagoHomeBentoView'
+import { resetOwnerBotItemsForTests } from './pelago-owner-bot-items-store'
+import { resetOwnerWaitingForTests } from './pelago-owner-waiting-store'
 
 const SAMPLE_BOT = {
   id: 'bot-1',
@@ -272,6 +275,8 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup()
+  resetOwnerBotItemsForTests()
+  resetOwnerWaitingForTests()
 })
 
 describe('PelagoHomeBentoView three-card Briefing Home vs serene idle, loading guard, and capsule parity', () => {
@@ -347,7 +352,16 @@ describe('PelagoHomeBentoView three-card Briefing Home vs serene idle, loading g
   })
 
   it('never hides the Decisions card when a host access request is pending', () => {
-    mocks.accessRequests = [{ hostId: 'local', requestId: 'req-1' }]
+    mocks.accessRequests = [
+      {
+        hostId: 'local',
+        requestId: 'req-1',
+        botId: 'bot-1',
+        source: 'slack',
+        createdAt: 1,
+        requester: { name: 'Alice' }
+      }
+    ]
     const { container } = renderBento()
     expect(container.querySelector('[data-pelago-home-bento="active"]')).not.toBeNull()
     expect(screen.getByTestId('briefing-decisions-card')).toBeTruthy()
@@ -411,6 +425,19 @@ describe('PelagoHomeBentoView three-card Briefing Home vs serene idle, loading g
 
   it('excludes quiet-folded HEARTBEAT_OK submitted delegations from Briefing header pending count', () => {
     const org = makeOrgState({
+      pendingProposals: [
+        {
+          proposalId: 'P-1',
+          actorBotId: 'bot-1',
+          actorBotName: 'Chief',
+          action: 'bot.configure',
+          targetId: 'bot-1',
+          summary: 'Change',
+          payloadJson: '{}',
+          status: 'pending',
+          createdAt: 1
+        } as unknown as PelagoOrgStateSnapshot['pendingProposals'][number]
+      ],
       delegations: [
         {
           delegationId: 'D-real',

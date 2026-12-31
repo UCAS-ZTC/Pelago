@@ -3,6 +3,7 @@ import {
   AlertTriangle,
   CheckCircle2,
   ChevronRight,
+  CircleDot,
   FileSpreadsheet,
   FileText,
   FolderCheck,
@@ -13,9 +14,21 @@ import {
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { useTranslate } from '@/i18n/use-translate'
+import { cn } from '@/lib/class-names'
+import { INLINE_TEXT_SOURCE_LABEL } from '../../../../shared/ztc-bots/pelago-verified-artifact-contract'
 import type { BriefingRecentResultRow } from './pelago-briefing-recent-results-model'
 
 const HOME_RESULTS_MAX_VISIBLE = 5
+
+/** Names, times and states take what they need; the task's title gets the rest. */
+const RESULT_COLUMNS =
+  '@[45.625rem]:grid-cols-[minmax(0,2fr)_6.5rem_7rem_5rem_minmax(0,1fr)]'
+
+const OUTCOME_LOOK = {
+  done: { tone: 'text-status-success', Icon: CheckCircle2 },
+  failed: { tone: 'text-destructive', Icon: XCircle },
+  review: { tone: 'text-primary', Icon: CircleDot }
+} as const
 
 function isSpreadsheetFile(name: string): boolean {
   const lower = name.toLowerCase()
@@ -192,7 +205,12 @@ export function PelagoBriefingRecentResultsCardView({
         </div>
       ) : (
         <div data-pelago-briefing-card-state="ready" className="flex flex-1 flex-col pb-1.5">
-          <div className="hidden min-h-[34px] grid-cols-[minmax(0,1.33fr)_minmax(0,0.57fr)_minmax(0,0.67fr)_minmax(0,0.53fr)_minmax(0,1.2fr)] items-center gap-3 text-xs text-muted-foreground @[45.625rem]:grid @[80rem]/briefing-board:text-[13px]">
+          <div
+            className={cn(
+              'hidden min-h-[34px] items-center gap-3 text-xs text-muted-foreground @[45.625rem]:grid @[80rem]/briefing-board:text-[13px]',
+              RESULT_COLUMNS
+            )}
+          >
             <span>{t('pelago.briefing.results.col.task', 'Task')}</span>
             <span>{t('pelago.briefing.results.col.employee', 'Employee')}</span>
             <span>{t('pelago.briefing.results.col.time', 'Time')}</span>
@@ -202,24 +220,31 @@ export function PelagoBriefingRecentResultsCardView({
 
           <ul className="flex flex-1 flex-col divide-y divide-border border-t border-border">
             {visible.map((row) => {
-              const done = row.outcome === 'done'
+              const { tone, Icon: OutcomeIcon } = OUTCOME_LOOK[row.outcome]
+              const isText = row.deliverable?.name === INLINE_TEXT_SOURCE_LABEL
               const FileIcon =
                 row.deliverable && isSpreadsheetFile(row.deliverable.name)
                   ? FileSpreadsheet
                   : FileText
+              const fileName = isText
+                ? t('pelago.briefing.results.inlineText', 'Text')
+                : (row.deliverable?.name ?? '')
               const deliverableLabel = row.deliverable
                 ? row.deliverable.fileCount && row.deliverable.fileCount > 1
                   ? t('pelago.briefing.results.multiFileLabel', '{{name}} ({{count}} files)', {
-                      name: row.deliverable.name,
+                      name: fileName,
                       count: row.deliverable.fileCount
                     })
-                  : row.deliverable.name
+                  : fileName
                 : null
               return (
                 <li
                   key={row.id}
                   data-pelago-briefing-result-row={row.id}
-                  className="grid min-h-[56px] min-w-0 flex-1 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 gap-y-1 py-2.5 @[45.625rem]:grid-cols-[minmax(0,1.33fr)_minmax(0,0.57fr)_minmax(0,0.67fr)_minmax(0,0.53fr)_minmax(0,1.2fr)] @[45.625rem]:gap-3"
+                  className={cn(
+                    'grid min-h-[56px] min-w-0 flex-1 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 gap-y-1 py-2.5 @[45.625rem]:gap-3',
+                    RESULT_COLUMNS
+                  )}
                 >
                   <button
                     type="button"
@@ -239,21 +264,19 @@ export function PelagoBriefingRecentResultsCardView({
                   </span>
 
                   <span
-                    className={
-                      done
-                        ? 'inline-flex items-center justify-end gap-1 whitespace-nowrap text-xs text-status-success @[45.625rem]:justify-start @[64rem]/briefing-board:text-[13px] @[80rem]/briefing-board:text-sm'
-                        : 'inline-flex items-center justify-end gap-1 whitespace-nowrap text-xs text-destructive @[45.625rem]:justify-start @[64rem]/briefing-board:text-[13px] @[80rem]/briefing-board:text-sm'
-                    }
-                  >
-                    {done ? (
-                      <CheckCircle2 className="size-3.5 shrink-0" aria-hidden />
-                    ) : (
-                      <XCircle className="size-3.5 shrink-0" aria-hidden />
+                    data-pelago-briefing-result-outcome={row.outcome}
+                    className={cn(
+                      'inline-flex items-center justify-end gap-1 whitespace-nowrap text-xs @[45.625rem]:justify-start @[64rem]/briefing-board:text-[13px] @[80rem]/briefing-board:text-sm',
+                      tone
                     )}
+                  >
+                    <OutcomeIcon className="size-3.5 shrink-0" aria-hidden />
                     <span>
-                      {done
+                      {row.outcome === 'done'
                         ? t('pelago.briefing.results.statusDone', 'Done')
-                        : t('pelago.briefing.results.statusFailed', 'Failed')}
+                        : row.outcome === 'failed'
+                          ? t('pelago.briefing.results.statusFailed', 'Failed')
+                          : t('pelago.briefing.results.statusReview', 'To accept')}
                     </span>
                   </span>
 
@@ -273,7 +296,7 @@ export function PelagoBriefingRecentResultsCardView({
                         onClick={() => onOpenDeliverable(row)}
                         className="inline-flex min-w-0 max-w-full cursor-pointer items-center gap-1.5 rounded-sm text-left text-xs text-primary transition-colors hover:underline focus-visible:outline-2 focus-visible:outline-ring @[64rem]/briefing-board:text-[13px] @[80rem]/briefing-board:text-sm"
                       >
-                        <FileIcon className="size-4 shrink-0" aria-hidden />
+                        {isText ? null : <FileIcon className="size-4 shrink-0" aria-hidden />}
                         <span className="truncate">{deliverableLabel}</span>
                       </button>
                     ) : (

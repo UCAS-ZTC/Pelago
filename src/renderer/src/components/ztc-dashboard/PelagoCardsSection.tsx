@@ -1,4 +1,5 @@
 // Live Cards grid with pinned/regular zones, zone-local custom ordering, digest footer, and legacy demo cleanup.
+import { useState } from 'react'
 import { LayoutDashboard, Loader2, Pin, RotateCcw, Trash2 } from 'lucide-react'
 import { lazyWithRetry } from '@/app-shell/startup/lazy-with-retry'
 import { RecoverableRenderErrorBoundary } from '@/components/error-boundaries/RecoverableRenderErrorBoundary'
@@ -35,6 +36,9 @@ const LazyZtcLiveOverviewGrid = lazyWithRetry(
     })),
   { reloadKey: 'pelago-cards-live-overview' }
 )
+
+/** Every task given leaves a card; all of them at once made a page of many screens. */
+const CARDS_AT_ONCE = 6
 
 export const LEGACY_DEMO_CARD_ID = 'ztc-demo-command-metrics'
 export const PLAYBOOK_SAMPLE_CARD_TAG = 'playbook-sample'
@@ -98,6 +102,7 @@ export function PelagoCardsSection({
   onSelectDrillDown: (active: ActiveDrillDown) => void
 }): React.JSX.Element | null {
   const t = useTranslate()
+  const [shownCards, setShownCards] = useState(CARDS_AT_ONCE)
   const {
     orderedFilteredCards,
     pinnedCards,
@@ -150,7 +155,7 @@ export function PelagoCardsSection({
         data-pelago-cards-zone={zone}
         className={resolveAdaptiveCardsGridClass(zoneCards, companionSlotActive)}
       >
-        {zoneCards.map((card, index) => {
+        {(zone === 'regular' ? zoneCards.slice(0, shownCards) : zoneCards).map((card, index) => {
           const cardKey = pelagoCardKey(card)
           const digestPeriod =
             card.ownerBotId === ZTC_CARD_SHARED_OWNER_ID ? isPelagoDigestCardId(card.cardId) : null
@@ -359,6 +364,20 @@ export function PelagoCardsSection({
                 </div>
               ) : null}
               {renderZoneGrid('regular', regularCards)}
+              {regularCards.length > shownCards ? (
+                <Button
+                  type="button"
+                  size="xs"
+                  variant="outline"
+                  className="self-center"
+                  data-pelago-cards-show-more=""
+                  onClick={() => setShownCards(shownCards + CARDS_AT_ONCE)}
+                >
+                  {t('pelago.cards.showMore', 'Show more ({{count}} left)', {
+                    count: regularCards.length - shownCards
+                  })}
+                </Button>
+              ) : null}
             </section>
           ) : null}
         </div>

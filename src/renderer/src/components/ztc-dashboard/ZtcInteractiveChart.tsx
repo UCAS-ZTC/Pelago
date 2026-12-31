@@ -10,10 +10,12 @@ import type {
 } from '../../../../shared/ztc-cards/ztc-card-types'
 import { ZtcCartesianChartSvg, type CartesianHoverState } from './ZtcCartesianChartSvg'
 import {
+  axisLabelWidthPx,
   chartSeriesColor,
   computeLinearScale,
   computeNiceCurrencyScale,
-  formatAxisNumber
+  formatAxisNumber,
+  pickAxisLabelIndices
 } from './ZtcChartGeometry'
 import { ZtcPieChartView } from './ZtcPieChartView'
 
@@ -60,6 +62,7 @@ export function ZtcInteractiveChart({
   hideHeaderHint = false,
   fillHeight = false,
   niceTicks = false,
+  hideZeroBars = false,
   series,
   onSelectPoint
 }: {
@@ -78,8 +81,10 @@ export function ZtcInteractiveChart({
   hideHeaderHint?: boolean
   /** Stretches the SVG viewBox 1:1 with the parent flex box via ResizeObserver so bars grow with card height. */
   fillHeight?: boolean
-  /** Uses clean round 0-based 4-tick steps (e.g. $0 / $10 / $20 / $30). */
+  /** Uses clean round 0-based steps (e.g. $0 / $10 / $20 / $30). */
   niceTicks?: boolean
+  /** A day with nothing draws nothing, instead of a sliver that looks like a little. */
+  hideZeroBars?: boolean
   series: readonly ZtcChartSeries[]
   onSelectPoint?: (selection: ZtcChartSelection) => void
 }): React.JSX.Element {
@@ -205,28 +210,14 @@ export function ZtcInteractiveChart({
   )
 
   const xLabelIndices = useMemo(() => {
-    const stride = Math.max(1, Math.ceil(categories.length / Math.max(2, Math.floor(plotW / 56))))
-    const picked: number[] = []
-    for (let idx = 0; idx < categories.length; idx++) {
-      if (idx % stride === 0) {
-        picked.push(idx)
-      }
-    }
-    const lastIdx = categories.length - 1
-    if (lastIdx > 0 && picked.at(-1) !== lastIdx) {
-      const prevIdx = picked.at(-1) ?? 0
-      const pos = (i: number) =>
-        chartType === 'bar' || chartType === 'stacked-bar'
-          ? pad.left + (i + 0.5) * (plotW / Math.max(1, categories.length))
-          : categories.length > 1
-            ? pad.left + i * (plotW / (categories.length - 1))
-            : pad.left + plotW / 2
-      if (pos(lastIdx) - pos(prevIdx) >= 36) {
-        picked.push(lastIdx)
-      }
-    }
-    return picked
-  }, [categories.length, chartType, pad.left, plotW])
+    const bars = chartType === 'bar' || chartType === 'stacked-bar'
+    return pickAxisLabelIndices({
+      categories,
+      gapPx: plotW / Math.max(1, bars ? categories.length : categories.length - 1),
+      ...(fillHeight ? { labelPx: axisLabelWidthPx(categories, 12) } : {}),
+      mustShow: highlightCategory
+    })
+  }, [categories, chartType, fillHeight, highlightCategory, plotW])
 
   const primary = visibleSeries[0]
   const hasData = visibleSeries.some(({ entry }) => entry.points.length > 0)
@@ -365,6 +356,7 @@ export function ZtcInteractiveChart({
               formatValue={formatValue}
               highlightCategory={highlightCategory}
               fillHeight={fillHeight}
+              hideZeroBars={hideZeroBars}
               categories={categories}
               xLabelIndices={xLabelIndices}
               visibleSeries={visibleSeries}

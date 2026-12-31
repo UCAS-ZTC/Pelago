@@ -1,5 +1,5 @@
 // Aggregates cross-app Needs-You items (Governance Approvals, Delegations, Access Requests, Bot Items, Live Coding Agents).
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useMemo } from 'react'
 import { useLiveAccessRequests } from '@/components/activity/inbox/use-live-access-requests'
 import { useLiveDashboardSnapshot } from '@/components/dashboard/snapshot/useLiveDashboardSnapshot'
 import type { PelagoPipelinesRpcTarget } from '@/components/pelago-pipelines/pelago-pipelines-client'
@@ -9,44 +9,46 @@ import {
   type WorkflowDraftsState
 } from '@/components/pelago-workflows/pelago-workflow-drafts-store'
 import { useIntlLocale, useTranslate } from '@/i18n/use-translate'
-import { readBotItemsNeedingOwner } from '@/lib/bot-catalog-snapshot'
-import { botTarget } from '@/lib/bot-hosts'
-import { onBotsChanged } from '@/lib/bots-changed-window-event'
 import { useNow } from '@/lib/window-activity/use-now'
-import { runWithFinally } from '@/lib/run-with-finally'
-import { callRuntimeRpc } from '@/runtime/rpc/calls/runtime-rpc-call'
 import type { DashboardCard } from '../../../../shared/agent-status/presentation/dashboard-snapshot'
 import type { Bot } from '../../../../shared/bot-types'
-import type { BotItem } from '../../../../shared/bots/bot-items'
 import type { ExecutionHostId } from '../../../../shared/execution-host/execution-host'
+import type { PelagoOwnerWaiting } from '../../../../shared/ztc-bots/pelago-owner-waiting-contract'
 import type { PelagoOrgStateSnapshot } from '../pelago-org/pelago-org-client'
-import {
-  buildPelagoNeedsYouItems,
-  type BotNeedsYouEntry,
-  type PelagoNeedsYouItem
-} from './pelago-needs-you-inbox-items'
+import type { BotNeedsYouEntry } from './pelago-needs-you-inbox-filter'
+import { buildPelagoNeedsYouItems, type PelagoNeedsYouItem } from './pelago-needs-you-inbox-items'
+import { refreshOwnerBotItems, useOwnerBotItems } from './pelago-owner-bot-items-store'
+import { useOwnerWaiting } from './pelago-owner-waiting-store'
 
 export type { PelagoNeedsYouItem } from './pelago-needs-you-inbox-items'
 
-const BOT_FETCH_BATCH_SIZE = 6
+const NO_ENTRIES: BotNeedsYouEntry[] = []
 
 export function usePelagoNeedsYouInbox({
   hostId,
   target,
   bots,
-  orgState
+  orgState,
+  enabled = true
 }: {
   hostId: ExecutionHostId
-  /** Without it, proposed workflows are not listed. */
+  /** Without it, proposed workflows are not listed and waiting tasks are those among the newest ones. */
   target?: PelagoPipelinesRpcTarget
   bots: readonly Bot[]
   orgState: PelagoOrgStateSnapshot | null
+  enabled?: boolean
 }): {
   items: PelagoNeedsYouItem[]
   dashboardCards: readonly DashboardCard[]
   botItemsLoading: boolean
   botItemsError: string | null
+  /** Matters whose employee's list could not be read. */
+  unreadBotItems: number
   workflowDraftsStatus: WorkflowDraftsState['status']
+  /** The host's count and pages of waiting tasks; null while unknown and on older hosts. */
+  waiting: PelagoOwnerWaiting | null
+  waitingLoading: boolean
+  waitingError: boolean
   refreshBotItems: () => Promise<void>
   refreshWorkflowDrafts: () => Promise<void>
 } {
@@ -54,133 +56,75 @@ export function usePelagoNeedsYouInbox({
   const dashboard = useLiveDashboardSnapshot()
   const accessRequests = useLiveAccessRequests()
   const intlLocale = useIntlLocale()
-  const { drafts: workflowDrafts, status: workflowDraftsStatus } = useWorkflowDrafts({ hostId, target })
-  const [botNeedsYou, setBotNeedsYou] = useState<BotNeedsYouEntry[]>([])
-  const [botItemsLoading, setBotItemsLoading] = useState(false)
-  const [botItemsError, setBotItemsError] = useState<string | null>(null)
-  const seqRef = useRef(0)
-  const activeHostIdRef = useRef(hostId)
-  const botsRef = useRef(bots)
-  useLayoutEffect(() => {
-    activeHostIdRef.current = hostId
-    botsRef.current = bots
-  }, [bots, hostId])
+  const { drafts: workflowDrafts, status: workflowDraftsStatus } = useWorkflowDrafts({
+    hostId,
+    target,
+    enabled
+  })
+  const botItems = useOwnerBotItems(hostId, bots, enabled)
+  const ownerWaiting = useOwnerWaiting(hostId, target, enabled)
+  const waiting = ownerWaiting.value?.waiting ?? null
+  const botNeedsYou = botItems.value?.entries ?? NO_ENTRIES
 
   const liveBotById = useMemo(() => new Map(bots.map((b) => [b.id, b])), [bots])
   const botNameById = useMemo(() => new Map(bots.map((b) => [b.id, b.name])), [bots])
-
-  // Key on active (non-paused) bots that may actually have needs_you items so paused bots match rail attention counts.
-  const candidateBotsKey = useMemo(
-    () =>
-      bots
-        .filter((bot) => !bot.paused && readBotItemsNeedingOwner(bot) !== 0)
-        .map((bot) => `${bot.id}:${readBotItemsNeedingOwner(bot) ?? '?'}`)
-        .join('\0'),
-    [bots]
+  const waitingDelegations = useMemo(
+    () => (waiting ? [...waiting.stuck, ...waiting.results, ...waiting.quiet] : undefined),
+    [waiting]
   )
 
-  const refreshBotItems = useCallback(async () => {
-    const seq = ++seqRef.current
-    const currentBots = botsRef.current.filter(
-      (bot) => bot.hostId === hostId && !bot.paused && readBotItemsNeedingOwner(bot) !== 0
-    )
-    if (currentBots.length === 0) {
-      setBotNeedsYou([])
-      setBotItemsError(null)
-      setBotItemsLoading(false)
-      return
-    }
-    setBotItemsLoading(true)
-    setBotItemsError(null)
-    await runWithFinally(
-      async () => {
-        const collected: BotNeedsYouEntry[] = []
-        let firstError: string | null = null
-        for (let i = 0; i < currentBots.length; i += BOT_FETCH_BATCH_SIZE) {
-          if (seq !== seqRef.current || activeHostIdRef.current !== hostId) {
-            return
-          }
-          const batch = currentBots.slice(i, i + BOT_FETCH_BATCH_SIZE)
-          const results = await Promise.all(
-            batch.map(async (bot) => {
-              try {
-                const res = await callRuntimeRpc<{ items: BotItem[] }>(
-                  botTarget(bot),
-                  'bots.items.owner.list',
-                  { botId: bot.id, summary: true }
-                )
-                return {
-                  entries: res.items
-                    .filter((item) => item.status === 'needs_you')
-                    .map((item) => ({ bot, item })),
-                  error: null as string | null
-                }
-              } catch (err) {
-                return {
-                  entries: [] as BotNeedsYouEntry[],
-                  error: err instanceof Error ? err.message : String(err)
-                }
-              }
-            })
-          )
-          for (const result of results) {
-            collected.push(...result.entries)
-            if (!firstError && result.error) {
-              firstError = result.error
-            }
-          }
-        }
-        if (seq !== seqRef.current || activeHostIdRef.current !== hostId) {
-          return
-        }
-        setBotNeedsYou(collected)
-        setBotItemsError(firstError)
-      },
-      () => {
-        if (seq === seqRef.current && activeHostIdRef.current === hostId) {
-          setBotItemsLoading(false)
-        }
-      }
-    )
-  }, [hostId])
-
+  const refreshBotItems = useCallback(() => refreshOwnerBotItems(hostId), [hostId])
   const reloadWorkflowDrafts = useCallback(
     () => (target ? refreshWorkflowDrafts(hostId) : Promise.resolve()),
     [hostId, target]
   )
 
-  useEffect(() => {
-    setBotNeedsYou([])
-    setBotItemsError(null)
-    void refreshBotItems()
-    return onBotsChanged(() => void refreshBotItems(), hostId, { kinds: ['items'] })
-  }, [candidateBotsKey, hostId, refreshBotItems])
-
   const minute = useNow(60_000)
   const items = useMemo<PelagoNeedsYouItem[]>(
     () =>
-      buildPelagoNeedsYouItems({
-        hostId,
-        orgState,
-        accessRequests,
-        botNeedsYou,
-        dashboardCards: dashboard.cards,
-        workflowDrafts,
-        liveBotById,
-        botNameById,
-        t,
-        intlLocale,
-        now: minute
-      }),
-    [accessRequests, botNameById, botNeedsYou, dashboard.cards, hostId, intlLocale, liveBotById, minute, orgState, t, workflowDrafts]
+      enabled
+        ? buildPelagoNeedsYouItems({
+            hostId,
+            orgState,
+            accessRequests,
+            botNeedsYou,
+            dashboardCards: dashboard.cards,
+            workflowDrafts,
+            waitingDelegations,
+            liveBotById,
+            botNameById,
+            t,
+            intlLocale,
+            now: minute
+          })
+        : [],
+    [
+      accessRequests,
+      botNameById,
+      botNeedsYou,
+      dashboard.cards,
+      enabled,
+      hostId,
+      intlLocale,
+      liveBotById,
+      minute,
+      orgState,
+      t,
+      waitingDelegations,
+      workflowDrafts
+    ]
   )
 
   return {
     items,
     dashboardCards: dashboard.cards,
-    botItemsLoading,
-    botItemsError,
+    botItemsLoading: botItems.loading,
+    botItemsError: botItems.value?.error ?? null,
+    unreadBotItems: botItems.value?.unread ?? 0,
     workflowDraftsStatus,
+    waiting,
+    waitingLoading: ownerWaiting.loading,
+    waitingError: Boolean(ownerWaiting.error),
     refreshBotItems,
     refreshWorkflowDrafts: reloadWorkflowDrafts
   }

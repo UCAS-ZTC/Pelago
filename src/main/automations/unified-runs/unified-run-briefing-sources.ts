@@ -16,6 +16,7 @@ import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
 import { normalizeArtifactPathKey } from './unified-run-briefing-artifacts'
 import { computeConsecutiveFailingSchedules } from './unified-run-briefing-stats'
 import { mapAutomationRunToUnified, mapEventDispatchToUnified } from './unified-run-mappers'
+import { readWakeOutcomes } from './unified-run-wake-outcomes'
 import { isUnifiedItemVisibleInScope, type UnifiedRunCallerScope } from './unified-run-scope'
 
 export const BRIEFING_ARTIFACTS_SCAN_LIMIT = 200
@@ -28,6 +29,16 @@ export type TaggedBriefingEvent = {
 
 export function isFinalBriefingOutcome(outcome: UnifiedRunItem['outcome']): boolean {
   return outcome === 'done' || outcome === 'failed'
+}
+
+const PASSES_ON: ReadonlySet<string> = new Set(['notify_im', 'emit_event', 'run_automation'])
+
+/** A notice that arrived is no finished work, and an automation it started has a row of its own. */
+function onlyPassedOn(
+  dispatch: { actionKind: string },
+  outcome: UnifiedRunItem['outcome']
+): boolean {
+  return outcome === 'done' && PASSES_ON.has(dispatch.actionKind)
 }
 
 export function resolveAutomationRunFinishedAt(run: ReadonlyAutomationRun): number {
@@ -191,23 +202,26 @@ export async function collectBriefingArtifactsAndEvents(input: {
     })
   ])
 
+  const wakeOutcomes = await readWakeOutcomes(eventsRes.rows)
   const ruleById = new Map(eventsRes.rules.map((r) => [r.id, r] as const))
   const eventCandidates: TaggedBriefingEvent[] = []
   const spawnedPipeIds: string[] = []
   const linkedSessionIds: string[] = []
 
   for (const dsp of eventsRes.rows) {
-    if (typeof dsp.metadata?.sessionId === 'string' && dsp.metadata.sessionId) {
-      linkedSessionIds.push(dsp.metadata.sessionId)
-    }
     const mapped = mapEventDispatchToUnified({
       dispatch: dsp,
       rule: ruleById.get(dsp.ruleId),
       botNameById: input.botNameById,
       scrub: input.scope.scrub,
-      translate: input.translate
+      translate: input.translate,
+      wakeOutcomes
     })
-    if (!isUnifiedItemVisibleInScope(mapped, input.scope) || !isFinalBriefingOutcome(mapped.outcome)) {
+    if (
+      !isUnifiedItemVisibleInScope(mapped, input.scope) ||
+      !isFinalBriefingOutcome(mapped.outcome) ||
+      onlyPassedOn(dsp, mapped.outcome)
+    ) {
       continue
     }
     const finishedAt = dsp.finishedAt > 0 ? dsp.finishedAt : dsp.startedAt
@@ -220,6 +234,10 @@ export async function collectBriefingArtifactsAndEvents(input: {
         : null
     if (spawnedPipeId) {
       spawnedPipeIds.push(spawnedPipeId)
+    }
+    // Files made in an employee's main chat are mostly not this trigger's; hiding them all would lose real results.
+    if (dsp.metadata?.target === 'new_chat' && typeof dsp.metadata.sessionId === 'string') {
+      linkedSessionIds.push(dsp.metadata.sessionId)
     }
     eventCandidates.push({ item: { ...mapped, occurredAt: finishedAt }, spawnedPipeId })
   }

@@ -17,6 +17,7 @@ import type { ZtcEventRule } from '../../../shared/ztc-events/ztc-event-types'
 import { parseDelegationDeliverables } from '../../bots/pelago-org/pelago-delegation-deliverables'
 import type { ZtcEventDispatchWithContext } from '../../bots/ztc-events/ztc-events-dispatch-keyset'
 import { getStructuredAgentSessionHost } from '../../native-chat/agent-session-wire/host/structured-agent-session-registry'
+import { wakeMessageOf } from './unified-run-wake-outcomes'
 
 export type TextScrubber = (text: string) => string
 
@@ -147,10 +148,10 @@ export function mapDelegationToUnified(input: {
 }
 
 /**
- * Derives the real outcome of a `wake_bot` event dispatch from the woken chat session.
- * Never marks a wake_bot dispatch as `done` just because the wake message was delivered.
+ * Dispatches of older versions did not note their message, so their own turn cannot be found. A chat opened by the
+ * trigger is at least about nothing else.
  */
-function resolveWakeBotSessionOutcome(
+function outcomeOfOpenedChat(
   sessionId: string | undefined,
   startedAt: number
 ): UnifiedRunOutcome {
@@ -208,6 +209,8 @@ export function mapEventDispatchToUnified(input: {
   botNameById: ReadonlyMap<string, string>
   scrub: TextScrubber
   translate?: UnifiedRunTranslate
+  /** From `readWakeOutcomes`, by dispatch id. */
+  wakeOutcomes?: ReadonlyMap<string, UnifiedRunOutcome>
 }): UnifiedRunItem {
   const { dispatch: dsp, rule, botNameById, scrub } = input
   const t = input.translate ?? englishTranslate
@@ -233,7 +236,10 @@ export function mapEventDispatchToUnified(input: {
         : rawStatus === 'skipped'
           ? 'skipped'
           : dsp.actionKind === 'wake_bot'
-            ? resolveWakeBotSessionOutcome(metaSessionId, dsp.startedAt)
+            ? (input.wakeOutcomes?.get(dsp.dispatchId) ??
+              (meta.target === 'new_chat' && !wakeMessageOf(dsp)
+                ? outcomeOfOpenedChat(metaSessionId, dsp.startedAt)
+                : 'unspecified'))
             : 'done'
   const durationMs =
     dsp.finishedAt >= dsp.startedAt && !asyncPending && outcome !== 'running'

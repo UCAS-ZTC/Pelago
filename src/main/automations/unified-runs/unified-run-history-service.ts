@@ -33,6 +33,7 @@ import {
   mapEventDispatchToUnified,
   mapPipelineRunToUnified
 } from './unified-run-mappers'
+import { createWakeDispatchReader } from './unified-run-wake-outcomes'
 import {
   collectUnifiedRedactionSecrets,
   isUnifiedItemVisibleInScope,
@@ -229,13 +230,15 @@ export async function queryUnifiedRunHistory(
   const evtPromise = (async () => {
     const rules = await runtime.ztcEvents.engine.listRules().catch(() => [])
     const ruleById = new Map(rules.map((r) => [r.id, r] as const))
+    const wakes = createWakeDispatchReader(runtime.ztcEvents)
     const toTagged = (dsp: Awaited<ReturnType<typeof runtime.ztcEvents.listDispatchesKeyset>>[number]): TaggedEvt | null => {
       const item = mapEventDispatchToUnified({
         dispatch: dsp,
         rule: ruleById.get(dsp.ruleId),
         botNameById,
         scrub: scope.scrub,
-        translate
+        translate,
+        wakeOutcomes: wakes.outcomes
       })
       if (!isUnifiedItemVisibleInScope(item, scope)) {
         return null
@@ -246,7 +249,7 @@ export async function queryUnifiedRunHistory(
           : null
       return { item, spawnedPipeId }
     }
-    const todayRows = await runtime.ztcEvents.listDispatchesKeyset({ sinceMs: todayStartMs, untilMs: now, limit: 500 })
+    const todayRows = await wakes.list({ sinceMs: todayStartMs, untilMs: now, limit: 500 })
     const todayTagged: TaggedEvt[] = []
     for (const row of todayRows) {
       const t = toTagged(row)
@@ -262,7 +265,7 @@ export async function queryUnifiedRunHistory(
         prefix: 'evt',
         sinceMs,
         untilMs,
-        fetchChunk: (bounds) => runtime.ztcEvents.listDispatchesKeyset(bounds),
+        fetchChunk: (bounds) => wakes.list(bounds),
         rawKey: (d) => ({ time: d.startedAt, id: d.dispatchId }),
         mapAndFilter: (d) => {
           const t = toTagged(d)

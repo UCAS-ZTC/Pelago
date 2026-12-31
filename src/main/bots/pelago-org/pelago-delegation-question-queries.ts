@@ -191,7 +191,7 @@ export function listDelegationQuestionsRow(
     }
   }
   const where = clauses.length > 0 ? `WHERE ${clauses.join(' AND ')}` : ''
-  const cap = Math.max(1, Math.min(200, filter.limit ?? 100))
+  const cap = Math.max(1, Math.min(1_000, filter.limit ?? 100))
   return db
     .prepare(`SELECT * FROM pelago_delegation_questions ${where} ORDER BY created_at DESC LIMIT ?`)
     .all(...params, cap)

@@ -5,6 +5,7 @@ import type {
   PelagoGovernanceProposalRecord,
   PelagoProposalStatus
 } from '../../../shared/ztc-bots/pelago-governance-contract'
+import { MAX_OWNER_PROPOSALS } from '../../../shared/ztc-bots/pelago-owner-waiting-contract'
 import { hasTableColumn } from '../../sqlite/open-wal-database'
 import type SyncDatabase from '../../sqlite/sync-database'
 import { proposalRowToRecord } from './pelago-org-rows'
@@ -125,7 +126,7 @@ export function listOwnerProposalRows(
     .prepare(
       "SELECT * FROM pelago_governance_proposals WHERE status = 'pending' AND approver_bot_id IS NULL ORDER BY created_at DESC LIMIT ?"
     )
-    .all(Math.max(1, Math.min(200, limit)))
+    .all(Math.max(1, Math.min(MAX_OWNER_PROPOSALS, limit)))
     .map(proposalRowToRecord)
 }
 

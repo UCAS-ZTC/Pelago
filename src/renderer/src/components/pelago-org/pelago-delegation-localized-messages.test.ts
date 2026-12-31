@@ -29,6 +29,8 @@ describe('notes Pelago writes about delegated work', () => {
     ['(Subordinate finished its turn without producing text output.)', '工作结束了，但没有留下文字结果。'],
     ['Only thought about it this time, without writing an answer.', '这次只想了想，没有写出回答。'],
     ['Subordinate turn ended with outcome "failure".', '失败了，没有记录原因。打开对话可以看到停在哪里。'],
+    ['Agent pelago-direct failure.', '失败了，没有记录原因。打开对话可以看到停在哪里。'],
+    ['Agent codex interruption.', '还没做完就中断了，例如 Pelago 被关闭。'],
     ['上游数据缺失', '上游数据缺失']
   ])('%s', (stored, shown) => {
     expect(formatLocalizedDelegationNote(t, stored)).toBe(shown)

@@ -9,7 +9,7 @@ export type PelagoTriageLocalState = {
   settledIds: string[]
 }
 
-type Snapshot = {
+export type PelagoTriageSnapshot = {
   snoozedUntilById: ReadonlyMap<string, number>
   settledItemIds: ReadonlySet<string>
 }
@@ -44,7 +44,7 @@ function readStorage(): PelagoTriageLocalState {
   }
 }
 
-function buildSnapshot(state: PelagoTriageLocalState): Snapshot {
+function buildSnapshot(state: PelagoTriageLocalState): PelagoTriageSnapshot {
   return {
     snoozedUntilById: new Map(Object.entries(state.snoozedUntilById)),
     settledItemIds: new Set(state.settledIds)
@@ -52,7 +52,7 @@ function buildSnapshot(state: PelagoTriageLocalState): Snapshot {
 }
 
 let rawState: PelagoTriageLocalState = readStorage()
-let currentSnapshot: Snapshot = buildSnapshot(rawState)
+let currentSnapshot: PelagoTriageSnapshot = buildSnapshot(rawState)
 
 function persistAndEmit(next: PelagoTriageLocalState): void {
   rawState = next
@@ -114,7 +114,7 @@ export function resetPelagoTriageStoreForTests(): void {
   persistAndEmit({ snoozedUntilById: {}, settledIds: [] })
 }
 
-export function usePelagoTriageLocalState(): Snapshot {
+export function usePelagoTriageLocalState(): PelagoTriageSnapshot {
   return useSyncExternalStore(
     (cb) => {
       listeners.add(cb)

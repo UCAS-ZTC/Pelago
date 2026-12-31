@@ -98,7 +98,7 @@ export function PelagoBriefingDailySpendDialog({
                         ? ''
                         : [
                             row.thisWeekUnmeteredCalls > 0
-                              ? t('pelago.briefing.spend.table.subCalls', '{{count}} subscription', {
+                              ? t('pelago.briefing.spend.table.subCalls', 'Subscription used {{count}} times', {
                                   count: row.thisWeekUnmeteredCalls
                                 })
                               : null,
@@ -120,7 +120,7 @@ export function PelagoBriefingDailySpendDialog({
               {viewModel.subscriptionOnly
                 ? t(
                     'pelago.briefing.spend.subscriptionOnlyLine',
-                    '{{count}} subscription calls, not billed in USD',
+                    'Your subscription was used {{count}} times, not counted in dollars',
                     { count: viewModel.thisWeekUnmeteredCalls }
                   )
                 : t('pelago.briefing.spend.legacyTotalLine', 'Last 7 days total: {{usd}}', {
@@ -133,7 +133,7 @@ export function PelagoBriefingDailySpendDialog({
             <p className="text-xs text-muted-foreground">
               {t(
                 'pelago.briefing.spend.subscriptionExtraLine',
-                'Plus {{count}} subscription calls, not billed in USD',
+                'Your subscription was used {{count}} times, not counted in dollars',
                 { count: viewModel.thisWeekUnmeteredCalls }
               )}
             </p>

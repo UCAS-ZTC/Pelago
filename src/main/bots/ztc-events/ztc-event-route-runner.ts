@@ -38,7 +38,13 @@ export type ZtcEventActionExecutorDeps = {
     event: ZtcEventEnvelope
   }) => Promise<
     | string
-    | { summary: string; botId?: string; sessionId?: string; target?: 'chat' | 'new_chat' }
+    | {
+        summary: string
+        botId?: string
+        sessionId?: string
+        target?: 'chat' | 'new_chat'
+        messageId?: string
+      }
   >
   runAutomation: (automationId: string) => Promise<string>
   runCommand: (input: {
@@ -118,6 +124,7 @@ export async function executeZtcEventRoute(
         metadata = {
           ...(outcome.botId ? { botId: outcome.botId } : {}),
           ...(outcome.sessionId ? { sessionId: outcome.sessionId } : {}),
+          ...(outcome.messageId ? { messageId: outcome.messageId } : {}),
           target: outcome.target ?? wakeTarget
         }
       }

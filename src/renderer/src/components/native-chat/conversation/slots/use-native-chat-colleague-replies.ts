@@ -2,66 +2,44 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useBots } from '@/lib/bot-catalog'
 import { isBotGroupMemberSession } from '../../../../../../shared/bots/bot-group'
-import { usePelagoOrgState } from '@/components/pelago-org/use-pelago-org-state'
-import {
-  PELAGO_ACTIVE_DELEGATION_STATUSES,
-  PELAGO_TERMINAL_DELEGATION_STATUSES
-} from '../../../../../../shared/ztc-bots/pelago-delegation-contract'
+import type { NativeChatMessage } from '../../../../../../shared/native-chat/native-chat-types'
 import type { BotChatIdentity } from '../../../bots/use-bot-chat-identity'
+import { readMessageColleagueFacts } from './native-chat-colleague-message-facts'
 import type { NativeChatColleagueRepliesConfig } from './native-chat-colleague-thread-types'
+import { useDelegationStates } from './use-delegation-states'
 
 const JUMP_HIGHLIGHT_MS = 1800
 
-/** Work this chat handed out, by id: open while being done, canceled when explicitly canceled, else over. */
-function useDelegationStatesById(
-  sessionId: string | null | undefined,
-  enabled: boolean
-): {
-  delegationOpenById: ReadonlyMap<string, boolean>
-  canceledDelegationIds: ReadonlySet<string>
-} {
-  const { state } = usePelagoOrgState({ enabled })
-  // A key of words, so a refresh that changed nothing here does not rebuild the transcript.
-  const key = enabled
-    ? (state?.delegations ?? [])
-        .filter((entry) => entry.issuerSessionId === sessionId)
-        .flatMap((entry) => {
-          if (PELAGO_ACTIVE_DELEGATION_STATUSES.includes(entry.status)) {
-            return [`${entry.delegationId} open`]
-          }
-          if (entry.status === 'canceled') {
-            return [`${entry.delegationId} canceled`]
-          }
-          return PELAGO_TERMINAL_DELEGATION_STATUSES.includes(entry.status)
-            ? [`${entry.delegationId} over`]
-            : []
-        })
-        .sort()
-        .join('\n')
-    : ''
+/** The tasks this chat handed out, oldest first, as one string that stays the same while an answer streams. */
+function useAskedDelegationIds(messages: readonly NativeChatMessage[], enabled: boolean): string {
   return useMemo(() => {
-    const delegationOpenById = new Map<string, boolean>()
-    const canceledDelegationIds = new Set<string>()
-    for (const line of key ? key.split('\n') : []) {
-      const [id, word] = line.split(' ')
-      delegationOpenById.set(id!, word === 'open')
-      if (word === 'canceled') {
-        canceledDelegationIds.add(id!)
+    if (!enabled) {
+      return ''
+    }
+    const ids = new Set<string>()
+    for (const message of messages) {
+      const refId = readMessageColleagueFacts(message).askNotice?.refId
+      if (refId?.startsWith('D-')) {
+        ids.add(refId)
       }
     }
-    return { delegationOpenById, canceledDelegationIds }
-  }, [key])
+    return [...ids].join(' ')
+  }, [enabled, messages])
 }
 
 /** Enables colleague-reply thread merging only on 1-on-1 employee chats (never group rooms or subagents). */
 export function useNativeChatColleagueReplyConfig(
   turnBot: BotChatIdentity | null | undefined,
   sessionId: string | null | undefined,
-  subagentId: string | null
+  subagentId: string | null,
+  messages: readonly NativeChatMessage[]
 ): NativeChatColleagueRepliesConfig {
   const enabled = Boolean(turnBot) && subagentId === null && !isBotGroupMemberSession(sessionId)
   const bots = useBots(enabled)
-  const { delegationOpenById, canceledDelegationIds } = useDelegationStatesById(sessionId, enabled)
+  const { delegationOpenById, canceledDelegationIds } = useDelegationStates(
+    useAskedDelegationIds(messages, enabled),
+    enabled
+  )
   const botNameById = useMemo<ReadonlyMap<string, string> | undefined>(() => {
     if (!enabled || bots.length === 0) {
       return undefined

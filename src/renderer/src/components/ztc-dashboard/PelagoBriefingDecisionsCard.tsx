@@ -1,24 +1,24 @@
 // Connected container for Briefing Home Card 1 ("Needs your decision") wiring live hooks and full action dialogs.
-import { useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { useTranslate } from '@/i18n/use-translate'
-import { useNow } from '@/lib/window-activity/use-now'
 import type { ZtcDashboardSection } from '@/store/slices/ui/ui-slice-contract-core'
 import type { Bot } from '../../../../shared/bot-types'
 import type { ExecutionHostId } from '../../../../shared/execution-host/execution-host'
-import { partitionAttentionTriage } from '../../../../shared/ztc-bots/pelago-attention-triage'
 import type { PelagoOrgRpcTarget, PelagoOrgStateSnapshot } from '../pelago-org/pelago-org-client'
 import { usePelagoDelegationActions } from '../pelago-org/use-pelago-delegation-actions'
 import { PelagoBriefingDecisionAllDialog } from './PelagoBriefingDecisionAllDialog'
 import { PelagoBriefingDecisionItemDialog } from './PelagoBriefingDecisionItemDialog'
 import { PelagoBriefingDecisionsCardView } from './PelagoBriefingDecisionsCardView'
-import {
-  buildBriefingDecisionEntries,
-  type BriefingDecisionFilter
-} from './pelago-briefing-decisions-model'
+import type { BriefingDecisionFilter } from './pelago-briefing-decisions-model'
 import { activatePelagoNeedsYouItem } from './pelago-needs-you-inbox-actions'
-import { usePelagoTriageLocalState } from './pelago-triage-snooze-store'
-import { usePelagoNeedsYouInbox, type PelagoNeedsYouItem } from './use-pelago-needs-you-inbox'
+import type { PelagoNeedsYouItem } from './pelago-needs-you-inbox-items'
+import {
+  forgetOwnerWaitingPages,
+  loadMoreOwnerWaiting,
+  refreshOwnerWaiting
+} from './pelago-owner-waiting-store'
 import { usePelagoNeedsYouOrgActions } from './use-pelago-needs-you-org-actions'
+import { usePelagoOwnerDecisions } from './use-pelago-owner-decisions'
 import { usePelagoNeedsYouTriageActions } from './use-pelago-needs-you-triage-actions'
 
 export { PelagoBriefingDecisionsCardView } from './PelagoBriefingDecisionsCardView'
@@ -47,85 +47,80 @@ export function PelagoBriefingDecisionsCard({
   onRefreshOrg: () => Promise<void>
 }): React.JSX.Element {
   const t = useTranslate()
-  const now = useNow(60_000)
-  const botNameById = useMemo(() => new Map(bots.map((b) => [b.id, b.name])), [bots])
+  const { inbox, partitioned, entries, counts, left, botNameById } = usePelagoOwnerDecisions({
+    hostId,
+    target,
+    bots,
+    orgState
+  })
   const {
     items,
     dashboardCards,
     botItemsLoading,
     botItemsError,
+    waitingLoading,
+    waitingError,
     workflowDraftsStatus,
     refreshBotItems,
     refreshWorkflowDrafts
-  } = usePelagoNeedsYouInbox({ hostId, target, bots, orgState })
-
-  const triageLocal = usePelagoTriageLocalState()
-  const partitioned = useMemo(
-    () =>
-      partitionAttentionTriage(items, {
-        settledItemIds: triageLocal.settledItemIds,
-        snoozedUntilById: triageLocal.snoozedUntilById
-      }),
-    [items, triageLocal.settledItemIds, triageLocal.snoozedUntilById]
-  )
-  const visibleItems = useMemo(
-    () => [...partitioned.attention, ...partitioned.items],
-    [partitioned.attention, partitioned.items]
-  )
-  const { entries, counts } = useMemo(
-    () => buildBriefingDecisionEntries({ items: visibleItems, botNameById, now, t }),
-    [botNameById, now, t, visibleItems]
-  )
+  } = inbox
   const [filter, setFilter] = useState<BriefingDecisionFilter>('all')
   const [allOpen, setAllOpen] = useState(false)
-  const [focusedId, setFocusedId] = useState<string | null>(null)
+  const [focused, setFocused] = useState<PelagoNeedsYouItem | null>(null)
 
   const { settleAllProgressItems, settleSingleItem, snoozeItem } = usePelagoNeedsYouTriageActions({
     progressItems: partitioned.items,
     refreshBotItems
   })
-  const delegationActions = usePelagoDelegationActions(target, onRefreshOrg)
-  const orgActions = usePelagoNeedsYouOrgActions({ hostId, orgState, target, onRefreshOrg })
+  const refreshDecisions = useCallback(async () => {
+    await Promise.all([onRefreshOrg(), refreshOwnerWaiting(hostId)])
+  }, [hostId, onRefreshOrg])
+  const delegationActions = usePelagoDelegationActions(target, refreshDecisions)
+  const orgActions = usePelagoNeedsYouOrgActions({
+    hostId,
+    orgState,
+    target,
+    onRefreshOrg: refreshDecisions
+  })
 
   useEffect(() => {
     if (refreshSeq > 0) {
       void refreshBotItems()
       void refreshWorkflowDrafts()
+      void refreshOwnerWaiting(hostId)
     }
-  }, [refreshBotItems, refreshSeq, refreshWorkflowDrafts])
+  }, [hostId, refreshBotItems, refreshSeq, refreshWorkflowDrafts])
 
   const openPlace = (item: PelagoNeedsYouItem) => {
     void activatePelagoNeedsYouItem({ item, hostId, bots, dashboardCards, onNavigateSection, t })
   }
 
+  /** A request for access and a coding session have places of their own; all else is settled right here. */
+  const opensHere = (item: PelagoNeedsYouItem): boolean =>
+    item.kind !== 'access-request' && item.kind !== 'agent-session'
+
   const openItem = (item: PelagoNeedsYouItem) => {
-    if (
-      item.kind === 'delegation' ||
-      item.kind === 'workflow-draft' ||
-      item.kind === 'approval' ||
-      item.kind === 'delegation-question' ||
-      item.kind === 'external-cli-ask' ||
-      item.kind === 'automation-needs-owner' ||
-      item.kind === 'restart-check'
-    ) {
-      setFocusedId(item.id)
-      return
+    if (opensHere(item)) {
+      setFocused(item)
+    } else {
+      openPlace(item)
     }
-    openPlace(item)
   }
 
-  const focusedItem = focusedId ? (items.find((entry) => entry.id === focusedId) ?? null) : null
+  const current = focused ? (items.find((entry) => entry.id === focused.id) ?? null) : null
+  // An employee's matter that was settled meanwhile stays open and says so.
+  const focusedItem = current ?? (focused?.kind === 'bot-item' ? focused : null)
   const combinedError =
     orgError ??
     botItemsError ??
-    (workflowDraftsStatus === 'error'
+    (waitingError || workflowDraftsStatus === 'error'
       ? t('pelago.briefing.decisions.loadFailed', 'Could not load pending decisions')
       : null)
   const hasLoaded = orgState !== null || counts.all > 0
-  const loading = !offline && ((orgLoading && orgState === null) || botItemsLoading)
+  const loading = !offline && ((orgLoading && orgState === null) || botItemsLoading || waitingLoading)
 
   const handleRetry = () => {
-    void Promise.all([onRefreshOrg(), refreshBotItems(), refreshWorkflowDrafts()])
+    void Promise.all([refreshDecisions(), refreshBotItems(), refreshWorkflowDrafts()])
   }
 
   return (
@@ -135,6 +130,7 @@ export function PelagoBriefingDecisionsCard({
         counts={counts}
         quietItems={partitioned.quiet}
         filter={filter}
+        left={left}
         offline={offline}
         hasLoaded={hasLoaded}
         loading={loading}
@@ -149,16 +145,17 @@ export function PelagoBriefingDecisionsCard({
 
       <PelagoBriefingDecisionItemDialog
         item={focusedItem}
+        settled={current === null}
         hostId={hostId}
         target={target}
         bots={bots}
         botNameById={botNameById}
         busyIds={orgActions.busyIds}
         delegationBusyIds={delegationActions.busyIds}
-        onClose={() => setFocusedId(null)}
+        onClose={() => setFocused(null)}
         onOpenPlace={openPlace}
         onNavigateSection={onNavigateSection}
-        onRefreshOrg={onRefreshOrg}
+        onRefreshOrg={refreshDecisions}
         onDecideProposal={orgActions.decideProposal}
         onResolveCliAsk={orgActions.resolveCliAsk}
         onAnswerQuestion={orgActions.answerDelegationQuestion}
@@ -173,6 +170,7 @@ export function PelagoBriefingDecisionsCard({
         initialFilter={filter}
         entries={entries}
         counts={counts}
+        left={left}
         quietItems={partitioned.quiet}
         progressItemCount={partitioned.items.length}
         hostId={hostId}
@@ -180,17 +178,21 @@ export function PelagoBriefingDecisionsCard({
         botNameById={botNameById}
         busyIds={orgActions.busyIds}
         delegationBusyIds={delegationActions.busyIds}
-        onOpenChange={setAllOpen}
-        onActivateItem={(item) => {
-          if (item.kind === 'delegation' || item.kind === 'workflow-draft') {
-            setFocusedId(item.id)
-          } else {
-            setAllOpen(false)
-            openPlace(item)
+        onOpenChange={(open) => {
+          setAllOpen(open)
+          if (!open) {
+            forgetOwnerWaitingPages(hostId)
           }
         }}
+        onLoadMore={(list) => void loadMoreOwnerWaiting(hostId, list)}
+        onActivateItem={(item) => {
+          if (!opensHere(item)) {
+            setAllOpen(false)
+          }
+          openItem(item)
+        }}
         onNavigateSection={onNavigateSection}
-        onRefreshOrg={onRefreshOrg}
+        onRefreshOrg={refreshDecisions}
         onDecideProposal={(id, decision, screenAskId, scope) =>
           void orgActions.decideProposal(id, decision, screenAskId, scope)
         }

@@ -47,11 +47,11 @@ vi.mock('@/lib/bot-hosts', () => ({
   botTarget: (bot: Bot) =>
     bot.hostId === LOCAL_EXECUTION_HOST_ID
       ? { kind: 'local' as const }
-      : { kind: 'ssh' as const, targetId: 'remote-1' },
+      : { kind: 'environment' as const, environmentId: 'remote-1' },
   ownBotHost: () => ({ hostId: LOCAL_EXECUTION_HOST_ID, target: { kind: 'local' as const } }),
   useLiveBotHosts: () => [
     { hostId: LOCAL_EXECUTION_HOST_ID, target: { kind: 'local' as const } },
-    { hostId: REMOTE_HOST_ID, target: { kind: 'ssh' as const, targetId: 'remote-1' } }
+    { hostId: REMOTE_HOST_ID, target: { kind: 'environment' as const, environmentId: 'remote-1' } }
   ]
 }))
 vi.mock('@/lib/bots-changed-window-event', () => ({
@@ -69,6 +69,9 @@ vi.mock('@/components/ztc-dashboard/use-pelago-host-selection', () => ({
 
 import { draft } from '../pelago-workflows/workflow-plan.test-fixture'
 import { usePelagoRailAttention } from '../app-rail/use-pelago-rail-attention'
+import { resetPelagoOrgStateForTests } from '../pelago-org/use-pelago-org-state'
+import { resetOwnerBotItemsForTests } from './pelago-owner-bot-items-store'
+import { resetOwnerWaitingForTests } from './pelago-owner-waiting-store'
 import { usePelagoNeedsYouInbox } from './use-pelago-needs-you-inbox'
 
 function makeBot(id: string, hostId: ExecutionHostId, paused = false): Bot {
@@ -118,9 +121,24 @@ function makeCard(
   }
 }
 
+const proposal = (proposalId: string) => ({
+  proposalId,
+  actorBotId: 'bot-local-active',
+  actorBotName: 'Alpha',
+  action: 'bot.configure',
+  targetId: 'bot-local-active',
+  summary: 'Update soul',
+  payloadJson: '{}',
+  status: 'pending',
+  createdAt: 50
+})
+
 afterEach(cleanup)
 beforeEach(() => {
   vi.clearAllMocks()
+  resetPelagoOrgStateForTests()
+  resetOwnerBotItemsForTests()
+  resetOwnerWaitingForTests()
   mocks.selectedHostId = LOCAL_EXECUTION_HOST_ID
   mocks.dashboardCards = [
     makeCard('local-attn', 'attention', LOCAL_EXECUTION_HOST_ID),
@@ -158,22 +176,26 @@ beforeEach(() => {
     ['bot-remote-active', 3]
   ])
   mocks.callRuntimeRpc.mockImplementation(
-    async (_target: unknown, _method: string, params: { botId: string }) => ({
-      items: [
-        {
-          uid: `u-${params.botId}`,
-          number: 1,
-          title: `Need owner for ${params.botId}`,
-          status: 'needs_you',
-          lastActivityAt: 300
-        }
-      ]
-    })
+    async (_target: unknown, method: string, params: { botId: string }) =>
+      method === 'bots.items.owner.list'
+        ? {
+            items: Array.from(
+              { length: mocks.needsOwnerByBotId.get(params.botId) ?? 0 },
+              (_, index) => ({
+                uid: `u-${params.botId}-${index}`,
+                number: index + 1,
+                title: `Need owner for ${params.botId}`,
+                status: 'needs_you',
+                lastActivityAt: 300
+              })
+            )
+          }
+        : {}
   )
   mocks.fetchPelagoOrgState.mockImplementation(async (target: { kind: string }) =>
     target.kind === 'local'
-      ? { pendingProposals: [{ proposalId: 'p-local' }], delegations: [] }
-      : { pendingProposals: [{ proposalId: 'p-r1' }, { proposalId: 'p-r2' }], delegations: [] }
+      ? { pendingProposals: [proposal('p-local')], delegations: [] }
+      : { pendingProposals: [proposal('p-r1'), proposal('p-r2')], delegations: [] }
   )
 })
 
@@ -181,14 +203,7 @@ describe('usePelagoNeedsYouInbox & usePelagoRailAttention parity (P3-57)', () =>
   it('scopes dashboard attention cards, access requests, org proposals, and active (non-paused) bot items to the active host identically in inbox and rail', async () => {
     const localOrgState = {
       pendingProposals: [
-        {
-          proposalId: 'p-local',
-          actorBotId: 'bot-local-active',
-          actorBotName: 'Alpha',
-          action: 'bot.configure',
-          summary: 'Update soul',
-          createdAt: 50
-        }
+        proposal('p-local')
       ],
       delegations: []
     } as unknown as PelagoOrgStateSnapshot
@@ -243,7 +258,9 @@ describe('usePelagoNeedsYouInbox & usePelagoRailAttention parity (P3-57)', () =>
     mocks.accessRequests = []
     mocks.fetchPelagoOrgState.mockResolvedValueOnce({
       pendingProposals: [],
-      pendingExternalCliAsks: [{ askId: 'cli-zero-1' }],
+      pendingExternalCliAsks: [
+        { askId: 'cli-zero-1', title: 'Bash', toolName: 'Bash', createdAt: 1, screenAskId: 's' }
+      ],
       delegations: []
     })
 
@@ -260,7 +277,7 @@ describe('usePelagoNeedsYouInbox & usePelagoRailAttention parity (P3-57)', () =>
     mocks.dashboardCards = []
     mocks.accessRequests = []
     mocks.fetchPelagoOrgState.mockResolvedValueOnce({
-      pendingProposals: [{ proposalId: 'p-1' }],
+      pendingProposals: [proposal('p-1')],
       pendingExternalCliAsks: [],
       delegations: [
         { delegationId: 'd-real', status: 'submitted', title: 'Q3 Report', summary: 'Q3 ready' },

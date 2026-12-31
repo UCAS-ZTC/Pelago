@@ -6,6 +6,7 @@ import {
   type UnifiedRunItem
 } from '../../../shared/automations/unified-run-history'
 import type { Bot } from '../../../shared/bot-types'
+import { delegationAsksOwner } from '../../../shared/ztc-bots/pelago-owner-attention'
 import { englishTranslate } from '../../../shared/i18n/english-translate'
 import { readZtcSharedDefaults } from '../../bots/ztc-shared/ztc-shared-defaults-and-skills'
 import { getRuntimeDesktopSurface } from '../../runtime/construction/runtime-desktop-surface'
@@ -188,13 +189,14 @@ export async function queryBriefingRecentRuns(
             delegationAssigneeBotId: del.assigneeBotId,
             delegationIssuerBotId: del.issuerBotId
           }) ||
-          !isFinalBriefingOutcome(base.outcome)
+          !(isFinalBriefingOutcome(base.outcome) || delegationAsksOwner(del, now))
         ) {
           continue
         }
         mapped.push({ ...base, occurredAt: del.settledAt ?? del.updatedAt })
       }
-      if (callerBot && queryRes.doneCount + queryRes.failedCount > queryRes.items.length) {
+      const finished = queryRes.items.filter((del) => del.status !== 'submitted').length
+      if (callerBot && queryRes.doneCount + queryRes.failedCount > finished) {
         countsExact = false
       }
       return {

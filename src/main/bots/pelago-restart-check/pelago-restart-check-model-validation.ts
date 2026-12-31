@@ -1,6 +1,7 @@
 // Shared Model Routing Center selection validator reused across employees, scheduled tasks, and workflows.
 // Only confirmed missing/disabled providers, disabled route groups, or explicitly disabled models count as broken;
 // unlisted/custom models on an enabled provider count as `unchecked_unlisted` (never false-positive broken).
+import { formatCompactModelLabel } from '../../../shared/agent-session/journal/pelago-message-attribution'
 import type { Automation } from '../../../shared/automations/automation-definition'
 import type { Bot } from '../../../shared/bot-types'
 import type { ModelFabricSelectionRef } from '../../../shared/model-fabric/model-fabric-identifiers'
@@ -17,6 +18,13 @@ export type ModelRoutingCheckVerdict =
   | { status: 'ok'; label: string }
   | { status: 'broken'; reason: 'provider_unavailable' | 'route_group_unavailable' | 'model_disabled'; label: string }
   | { status: 'unchecked_unlisted'; label: string }
+
+/** The name the chats show under an answer: the model's own, without the service and its path. */
+function modelNameForReaders(provider: ModelFabricProvider | undefined, modelId: string): string {
+  const wanted = modelId.toLowerCase()
+  const listed = provider?.models.find((entry) => entry.id.trim().toLowerCase() === wanted)
+  return listed?.displayName?.trim() || formatCompactModelLabel(modelId) || provider?.label || ''
+}
 
 /**
  * Single source of truth for verifying a Model Routing Center selection across employees,
@@ -40,7 +48,7 @@ export function evaluateModelRoutingSelection(
   }
 
   const provider = providersById.get(providerId)
-  const label = provider ? `${provider.label || provider.id} / ${modelId}` : `${providerId}/${modelId}`
+  const label = modelNameForReaders(provider, modelId)
   if (!provider || !provider.enabled) {
     return { status: 'broken', reason: 'provider_unavailable', label }
   }

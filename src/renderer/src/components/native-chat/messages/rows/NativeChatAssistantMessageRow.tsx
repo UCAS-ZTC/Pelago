@@ -77,8 +77,6 @@ export function NativeChatAssistantMessageRow({
   const isSystem = message.role === 'system'
   // The same words slot construction chooses the turn's action holder by; Copy needs them.
   const words = nativeChatAgentRowWords(message, t)
-  const copyMarkdown = formatColleagueMergedCopyText(words, colleagueThread, t)
-  const speechMarkdown = formatColleagueMergedSpeechText(words, colleagueThread, t)
   const lastContinuation = colleagueThread?.entries.findLast(
     (entry) => entry.kind === 'continuation' && entry.continuation.timestamp !== null
   )
@@ -94,6 +92,9 @@ export function NativeChatAssistantMessageRow({
     inAutomationTurn: props.inAutomationTurn === true,
     inActingTurn: props.inActingTurn === true
   })
+  const ownWords = colleagueThread && quiet.quiet ? '' : words
+  const copyMarkdown = formatColleagueMergedCopyText(ownWords, colleagueThread, t)
+  const speechMarkdown = formatColleagueMergedSpeechText(ownWords, colleagueThread, t)
   const shownWords = withLegacyNativeChatIdeasAsList(
     inBotChat ? withoutResultBlock(quiet.words) : quiet.words
   )
@@ -147,7 +148,8 @@ export function NativeChatAssistantMessageRow({
           streaming={streaming}
         />
       ) : null}
-      {quiet.nothingToReport ? (
+      {/* What a colleague answered, or is still asked, stands right below: there is something to report. */}
+      {quiet.nothingToReport && !colleagueThread ? (
         <p className="text-xs text-chat-foreground-faint">
           {t('bots.chat.nothingToReport', 'Nothing to report')}
         </p>

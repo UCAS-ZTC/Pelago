@@ -136,6 +136,7 @@ type GeneratedScenario = {
   isWorking: boolean
   botNameById: Map<string, string>
   delegationOpenById: Map<string, boolean>
+  canceledDelegationIds: Set<string>
   summary: string[]
 }
 
@@ -149,6 +150,7 @@ function generateScenario(seed: number): GeneratedScenario {
   > = {}
   const botNameById = new Map<string, string>(COLLEAGUES.map((c) => [c.id, c.name]))
   const delegationOpenById = new Map<string, boolean>()
+  const canceledDelegationIds = new Set<string>()
   const summary: string[] = []
   const openAsks: OpenAsk[] = []
   let seq = 1
@@ -310,7 +312,8 @@ function generateScenario(seed: number): GeneratedScenario {
         blocks.push(...nextToolCall(`step_${seq}`))
       }
       if (blocks.length === 0) {
-        blocks.push({ type: 'text', text: `PROSE_${turnKey}_${seq}` })
+        // Told to say nothing until the colleague answers, an employee ends with the quiet marker.
+        blocks.push({ type: 'text', text: opts.allowAsk && rng.chance(0.5) ? 'NO_REPLY' : `PROSE_${turnKey}_${seq}` })
       }
       push(
         makeFuzzTextMsg(`a_${seq}`, 'assistant', blocks, seq++),
@@ -389,6 +392,34 @@ function generateScenario(seed: number): GeneratedScenario {
       })
       completedByTurn[qId] = { startedAt: FUZZ_T0 + seq * 1_000, workedSeconds: 10, thinking: false }
       lastTurnKey = qId
+      continue
+    }
+
+    // Pelago reminds the asker of a report: its own words, never the colleague's
+    const reported = openAsks.filter((a) => a.kind === 'delegation' && a.answeredCount > 0)
+    if (reported.length > 0 && rng.chance(0.12)) {
+      const target = rng.pick(reported)
+      const head = rng.chance(0.5) ? 'Review Reminder' : 'Review Escalation'
+      const rId = `r_${seq}`
+      const text = [
+        `[Pelago ${head} \u00b7 ${target.refId} \u00b7 ${target.colleagueName}]`,
+        `Task: ${target.title}`,
+        '',
+        '<<<',
+        `${target.colleagueName} handed in this work 10 minutes ago and it is still waiting for your review.`,
+        '',
+        'Summary:',
+        `REMINDED_${target.refId}`,
+        '>>>'
+      ].join('\n')
+      push(makeFuzzDelegationWake(rId, text, seq++), rId, `reminder(${head},${target.refId})`)
+      emitEmployeeWorkAndProse(rId, {
+        allowToolOnly: false,
+        allowAsk: false,
+        allowSameTurnReply: false
+      })
+      completedByTurn[rId] = { startedAt: FUZZ_T0 + seq * 1_000, workedSeconds: 8, thinking: false }
+      lastTurnKey = rId
       continue
     }
 
@@ -495,6 +526,14 @@ function generateScenario(seed: number): GeneratedScenario {
     lastTurnKey = uId
   }
 
+  // The host knows some of the unanswered tasks as canceled, whoever canceled them and however long ago.
+  for (const ask of openAsks) {
+    if (ask.kind === 'delegation' && !ask.legacy && ask.answeredCount === 0 && rng.chance(0.4)) {
+      canceledDelegationIds.add(ask.refId)
+      delegationOpenById.set(ask.refId, false)
+    }
+  }
+
   const isWorking = lastTurnKey !== undefined && rng.chance(0.25)
   if (isWorking && lastTurnKey) {
     delete completedByTurn[lastTurnKey]
@@ -515,6 +554,7 @@ function generateScenario(seed: number): GeneratedScenario {
     isWorking,
     botNameById,
     delegationOpenById,
+    canceledDelegationIds,
     summary
   }
 }
@@ -544,7 +584,8 @@ function assertConservation(
     colleagueReplies: {
       enabled: true,
       botNameById: scenario.botNameById,
-      delegationOpenById: scenario.delegationOpenById
+      delegationOpenById: scenario.delegationOpenById,
+      canceledDelegationIds: scenario.canceledDelegationIds
     }
   }).slots
 
@@ -617,6 +658,16 @@ function assertConservation(
     }
   }
 
+  if (JSON.stringify(on.reminderIds) !== JSON.stringify(off.reminderIds)) {
+    errors.push(`Reminders changed: off=${off.reminderIds.join()} vs on=${on.reminderIds.join()}`)
+  }
+  for (const refId of scenario.canceledDelegationIds) {
+    const said = on.canceledRefIds.filter((entry) => entry === refId).length
+    if (said !== 1 || on.waitingRefIds.includes(refId)) {
+      errors.push(`Canceled ${refId} is said ${said} time(s), waiting=${on.waitingRefIds.join()}`)
+    }
+  }
+
   if (errors.length > 0) {
     throw new Error(
       `Seed ${scenario.seed} failed (${modeLabel}):\n- ${errors.join('\n- ')}\nSequence:\n${scenario.summary.join('\n')}`
@@ -654,7 +705,8 @@ describe('colleague-reply ironclad conservation fuzz (2000 seeds)', () => {
           colleagueReplies: {
             enabled: true,
             botNameById: scenario.botNameById,
-            delegationOpenById: scenario.delegationOpenById
+            delegationOpenById: scenario.delegationOpenById,
+            canceledDelegationIds: scenario.canceledDelegationIds
           },
           colleagueThreadIndex
         }).slots

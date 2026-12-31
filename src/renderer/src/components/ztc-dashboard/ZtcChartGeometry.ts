@@ -58,9 +58,13 @@ export function computeLinearScale(
   }
 }
 
+const NICE_STEPS = [1, 2, 2.5, 5, 10] as const
+/** Three to five gaps: enough lines to read a bar by, few enough to stay quiet. */
+const NICE_GAPS = [3, 4, 5] as const
+
 /**
- * Computes clean round 0-based 4-tick currency steps (e.g. $0 / $10 / $20 / $30 for max $24)
- * so spend comparison charts never show fractional gridlines like $8.64 / $17.28.
+ * Round 0-based currency lines whose top sits as close above the highest bar as round steps allow
+ * ($0 / $10 / $20 / $30 for $24, up to $200 and not $300 for $160).
  */
 export function computeNiceCurrencyScale(
   values: readonly number[]
@@ -70,18 +74,62 @@ export function computeNiceCurrencyScale(
   if (rawMax <= 0) {
     return { min: 0, max: 3, ticks: [0, 1, 2, 3] }
   }
-  const targetStep = (rawMax * 1.05) / 3
-  const exp = Math.floor(Math.log10(targetStep))
-  const mag = 10 ** exp
-  const norm = targetStep / mag
-  const niceNorm = norm <= 1 ? 1 : norm <= 2 ? 2 : norm <= 2.5 ? 2.5 : norm <= 5 ? 5 : 10
-  const step = Math.round(niceNorm * mag * 10_000) / 10_000
-  const max = Math.round(step * 3 * 10_000) / 10_000
-  return {
-    min: 0,
-    max,
-    ticks: [0, step, Math.round(step * 2 * 10_000) / 10_000, max]
+  const needed = rawMax * 1.05
+  const round = (value: number): number => Math.round(value * 10_000) / 10_000
+  let best = { step: Infinity, gaps: 0 }
+  for (const gaps of NICE_GAPS) {
+    const mag = 10 ** Math.floor(Math.log10(needed / gaps))
+    const nice = NICE_STEPS.find((candidate) => candidate * mag * gaps >= needed) ?? 10
+    const step = nice * mag
+    if (step * gaps < best.step * best.gaps - 1e-9 || best.gaps === 0) {
+      best = { step, gaps }
+    }
   }
+  const ticks = Array.from({ length: best.gaps + 1 }, (_, index) => round(best.step * index))
+  return { min: 0, max: ticks.at(-1)!, ticks }
+}
+
+const LABEL_AIR_PX = 12
+const MIN_LABEL_GAP_PX = 36
+
+/** Which categories get their name under the axis. `mustShow` keeps its name however narrow the chart is. */
+export function pickAxisLabelIndices({
+  categories,
+  gapPx,
+  labelPx = 56,
+  mustShow
+}: {
+  categories: readonly string[]
+  /** Distance between two neighbouring categories. */
+  gapPx: number
+  labelPx?: number
+  mustShow?: string
+}): number[] {
+  const stride = Math.max(1, Math.ceil(labelPx / Math.max(1, gapPx) - 1e-6))
+  const picked = categories.map((_, index) => index).filter((index) => index % stride === 0)
+  const add = (index: number): void => {
+    if (index < 0 || picked.includes(index)) {
+      return
+    }
+    const clash = picked.filter((other) => Math.abs(other - index) * gapPx < MIN_LABEL_GAP_PX)
+    clash.forEach((other) => picked.splice(picked.indexOf(other), 1))
+    picked.push(index)
+  }
+  const last = categories.length - 1
+  if (last > 0 && (last - (picked.at(-1) ?? 0)) * gapPx >= MIN_LABEL_GAP_PX) {
+    add(last)
+  }
+  if (mustShow !== undefined) {
+    add(categories.indexOf(mustShow))
+  }
+  return picked.toSorted((a, b) => a - b)
+}
+
+/** Room a name takes at the axis' font size; Chinese characters are as wide as they are high. */
+export function axisLabelWidthPx(labels: readonly string[], fontSize: number): number {
+  const width = (label: string): number =>
+    [...label].reduce((sum, char) => sum + (char.charCodeAt(0) > 0x2e7f ? 1 : 0.6), 0) * fontSize
+  return Math.min(56, Math.max(0, ...labels.map(width)) + LABEL_AIR_PX)
 }
 
 export function formatAxisNumber(value: number): string {

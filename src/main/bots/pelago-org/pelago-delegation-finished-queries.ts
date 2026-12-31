@@ -75,10 +75,15 @@ export function queryBriefingFinishedDelegationsRow(
     AND (status != 'rejected' OR settled_at IS NOT NULL)
   `
 
+  // A result handed in to the owner is news as well, though not finished before they accept it.
   const items = db
     .prepare(
       `SELECT * FROM pelago_delegations
-       WHERE ${baseWhere}
+       WHERE COALESCE(settled_at, updated_at) >= ?
+         AND COALESCE(settled_at, updated_at) <= ?
+         AND (+status IN ('accepted', 'failed')
+              OR (+status = 'rejected' AND settled_at IS NOT NULL)
+              OR (+status = 'submitted' AND issuer_bot_id IS NULL))
        ORDER BY COALESCE(settled_at, updated_at) DESC, delegation_id DESC
        LIMIT ?`
     )

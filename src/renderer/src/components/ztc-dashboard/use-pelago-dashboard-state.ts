@@ -22,6 +22,7 @@ import {
   readDashboardFilters,
   writeDashboardFilters
 } from './pelago-dashboard-session-storage'
+import { showHomeCardsRequest } from './pelago-home-requests'
 import { usePelagoHostSelection } from './use-pelago-host-selection'
 import { removeZtcCard, useZtcCards } from './ztc-cards-client'
 
@@ -99,6 +100,8 @@ export function usePelagoDashboardState(section: ZtcDashboardSection) {
   useEffect(() => {
     writeDashboardFilters(activeHost.hostId, { ownerFilter, tagFilter, search, showOverview })
   }, [activeHost.hostId, ownerFilter, search, showOverview, tagFilter])
+
+  useEffect(() => showHomeCardsRequest.listen(() => setShowOverview(false)), [])
 
   const botNameById = useMemo(() => new Map(bots.map((bot) => [bot.id, bot.name])), [bots])
   const chiefBot = useMemo(

@@ -20,14 +20,17 @@ import {
 import { PelagoApprovalRequestRow } from '../pelago-org/PelagoApprovalRequestRow'
 import { PelagoDelegationQuestionForm } from '../pelago-org/PelagoDelegationQuestionForm'
 import { PelagoDelegationResultDialog } from '../pelago-org/PelagoDelegationResultDialog'
+import { workflowGateAsk } from '../pelago-org/pelago-workflow-gate-ask'
 import type { PelagoApprovalScope, PelagoOrgRpcTarget } from '../pelago-org/pelago-org-client'
 import type { PelagoDelegationAction } from '../pelago-org/use-pelago-delegation-actions'
 import { PelagoWorkflowDraftDialog } from '../pelago-workflows/PelagoWorkflowDraftDialog'
+import { PelagoBriefingBotItemDialog } from './PelagoBriefingBotItemDialog'
 import { PelagoBriefingDecisionSecondaryDialogs } from './PelagoBriefingDecisionSecondaryDialogs'
 import type { PelagoNeedsYouItem } from './pelago-needs-you-inbox-items'
 
 export function PelagoBriefingDecisionItemDialog({
   item,
+  settled = false,
   hostId,
   target,
   bots,
@@ -47,6 +50,8 @@ export function PelagoBriefingDecisionItemDialog({
   onResumeBotSchedulesToday
 }: {
   item: PelagoNeedsYouItem | null
+  /** It no longer waits for the owner; shown as last read. */
+  settled?: boolean
   hostId: ExecutionHostId
   target: PelagoOrgRpcTarget
   bots: readonly Bot[]
@@ -94,6 +99,10 @@ export function PelagoBriefingDecisionItemDialog({
     return null
   }
 
+  if (item.kind === 'bot-item') {
+    return <PelagoBriefingBotItemDialog entry={item} settled={settled} onClose={onClose} />
+  }
+
   if (item.kind === 'delegation') {
     return (
       <PelagoDelegationResultDialog
@@ -136,8 +145,15 @@ export function PelagoBriefingDecisionItemDialog({
           className="flex max-h-[calc(100dvh-3rem)] flex-col overflow-hidden sm:max-w-2xl"
         >
           <DialogHeader className="shrink-0">
-            <DialogTitle>{t('pelago.briefing.decisions.approvalDialogTitle', 'Review approval request')}</DialogTitle>
-            <DialogDescription>{item.subtitle}</DialogDescription>
+            <DialogTitle>
+              {workflowGateAsk(item.proposal, t)
+                ? t('pelago.briefing.decisions.workflowDialogTitle', 'A workflow waits for you')
+                : t('pelago.briefing.decisions.approvalDialogTitle', 'Review approval request')}
+            </DialogTitle>
+            {/* The request below says all of it; twice the same long reason only pushes the buttons away. */}
+            <DialogDescription className="sr-only">
+              {t('pelago.briefing.decisions.approvalDialogDesc', 'Read the request, then decide.')}
+            </DialogDescription>
           </DialogHeader>
           <div className="scrollbar-sleek flex min-h-0 flex-1 flex-col overflow-y-auto">
             <PelagoApprovalRequestRow

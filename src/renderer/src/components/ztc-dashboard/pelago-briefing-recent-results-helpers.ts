@@ -29,7 +29,8 @@ export type BriefingRecentResultRow = {
   who: string
   occurredAt: number
   timeText: string
-  outcome: 'done' | 'failed'
+  /** `review`: handed in, waiting for the owner to accept it. */
+  outcome: 'done' | 'failed' | 'review'
   deliverable: BriefingRecentDeliverable | null
   unifiedRun?: UnifiedRunItem
   artifact?: PelagoVerifiedArtifactSummary
@@ -123,6 +124,14 @@ export function pickPrimaryDeliverable(
     }
   }
   return null
+}
+
+/** Null for runs that are no news on Home. */
+export function recentRunOutcome(run: UnifiedRunItem): BriefingRecentResultRow['outcome'] | null {
+  if (run.outcome === 'done' || run.outcome === 'failed') {
+    return run.outcome
+  }
+  return run.outcome === 'needs_owner' && run.kind === 'delegation' ? 'review' : null
 }
 
 export function looksLikeDailyBriefingRun(

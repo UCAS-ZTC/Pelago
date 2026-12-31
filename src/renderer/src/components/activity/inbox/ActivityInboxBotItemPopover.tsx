@@ -89,6 +89,7 @@ export function ActivityInboxBotItemPopoverFrame({
   renderAnchor: (controlsId: string, anchorRef: React.Ref<HTMLDivElement>) => React.ReactNode
   children: (commentRef: React.RefObject<BotItemCommentBoxHandle | null>) => React.ReactNode
 }): React.JSX.Element {
+  const t = useTranslate()
   const contentId = useId()
   const anchorRef = useRef<HTMLDivElement | null>(null)
   const paneRef = useRef<HTMLDivElement | null>(null)
@@ -164,6 +165,11 @@ export function ActivityInboxBotItemPopoverFrame({
           paneRef={paneRef}
           commentRef={commentRef}
           canOpenInBot={canOpenInBot}
+          openInBotHint={
+            getShortcutPlatform() === 'darwin'
+              ? t('activityInbox.openInBotMacHint', 'Open in bot (⌘-click)')
+              : t('activityInbox.openInBotOtherHint', 'Open in bot (Ctrl-click)')
+          }
           onClose={closeFromInside}
           onOpenInBot={openInBot}
         >
@@ -174,11 +180,13 @@ export function ActivityInboxBotItemPopoverFrame({
   )
 }
 
-function ActivityInboxBotItemPopoverPane({
+/** The pane around an open item; Home shows the same one in a dialog. */
+export function ActivityInboxBotItemPopoverPane({
   bot,
   paneRef,
   commentRef,
   canOpenInBot,
+  openInBotHint,
   onClose,
   onOpenInBot,
   children
@@ -187,17 +195,14 @@ function ActivityInboxBotItemPopoverPane({
   paneRef: React.RefObject<HTMLDivElement | null>
   commentRef: React.RefObject<BotItemCommentBoxHandle | null>
   canOpenInBot: boolean
+  /** What a click elsewhere would do instead; absent where there is no such click. */
+  openInBotHint?: string
   onClose: () => void
   onOpenInBot: () => void
   children: (commentRef: React.RefObject<BotItemCommentBoxHandle | null>) => React.ReactNode
 }): React.JSX.Element {
   const t = useTranslate()
   const offline = useBotHostOffline(bot.hostId)
-  const openShortcutHint =
-    getShortcutPlatform() === 'darwin'
-      ? t('activityInbox.openInBotMacHint', 'Open in bot (⌘-click)')
-      : t('activityInbox.openInBotOtherHint', 'Open in bot (Ctrl-click)')
-
   useEffect(() => {
     const pane = paneRef.current
     return pane
@@ -228,7 +233,7 @@ function ActivityInboxBotItemPopoverPane({
           </span>
         ) : null}
         {canOpenInBot ? (
-          <Button variant="ghost-muted" size="xs" onClick={onOpenInBot} title={openShortcutHint}>
+          <Button variant="ghost-muted" size="xs" onClick={onOpenInBot} title={openInBotHint}>
             <span>{t('activityInbox.openInBot', 'Open in bot')}</span>
             <ExternalLink className="size-3" aria-hidden />
           </Button>

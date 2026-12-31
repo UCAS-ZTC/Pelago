@@ -98,8 +98,7 @@ export function PelagoHomeBentoView(props: PelagoHomeBentoViewProps): React.JSX.
     offline,
     bots,
     orgState,
-    pendingApprovalCount,
-    minute
+    pendingApprovalCount
   })
   const { featuredPipelines, startingIds, handleRunOneClick, handleFocusRun } =
     usePelagoStarterPipelinesRunner({

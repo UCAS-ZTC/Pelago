@@ -5,6 +5,7 @@ import type { Translate } from '@/i18n/use-translate'
 import { reviewAccessRequest } from '@/lib/bot-access-requests'
 import { openBotHomeTab } from '@/lib/bot-catalog'
 import { openBotAutomation } from '@/components/bots/bot-automation-open'
+import { openBotItem } from '@/components/bots/items/bot-item-open'
 import type { ZtcDashboardSection } from '@/store/slices/ui/ui-slice-contract-core'
 import type { DashboardCard } from '../../../../shared/agent-status/presentation/dashboard-snapshot'
 import type { Bot } from '../../../../shared/bot-types'
@@ -69,7 +70,10 @@ export async function activatePelagoNeedsYouItem(args: {
   if (item.kind === 'bot-item') {
     try {
       const opened = await openBotHomeTab(item.bot)
-      if (!opened) {
+      if (opened) {
+        // The chat alone does not show what is asked.
+        openBotItem(item.bot, item.item.uid)
+      } else {
         toast.error(
           t('ztc.home.askChief.openChatFailed', 'Could not open {{name}}’s chat right now.', {
             name: item.bot.name

@@ -1414,6 +1414,11 @@ import {
   ZtcSharedSkillsImportParams
 } from '../ztc-bots/pelago-org-rpc-params'
 import {
+  PelagoDelegationGetParams,
+  PelagoDelegationStatesParams,
+  PelagoOwnerWaitingParams
+} from '../ztc-bots/pelago-owner-waiting-contract'
+import {
   PelagoPipelineDeleteParams,
   PelagoPipelineDetectTestCommandParams,
   PelagoPipelineEvalApplyParams,
@@ -1775,10 +1780,12 @@ export const RPC_PARAMS_BY_METHOD = {
   'bots.delegation.ask': PelagoDelegationAskParams,
   'bots.delegation.dispatch': PelagoDelegationDispatchParams,
   'bots.delegation.escalate': PelagoDelegationEscalateParams,
+  'bots.delegation.get': PelagoDelegationGetParams,
   'bots.delegation.list': PelagoDelegationListParams,
   'bots.delegation.progress': PelagoDelegationProgressParams,
   'bots.delegation.questions': PelagoDelegationQuestionsListParams,
   'bots.delegation.report': PelagoDelegationReportParams,
+  'bots.delegation.states': PelagoDelegationStatesParams,
   'bots.delete': BotDelete,
   'bots.employeeTool.run': PelagoEmployeeToolRunParams,
   'bots.files.recent': BotRecentFilesParams,
@@ -1853,6 +1860,7 @@ export const RPC_PARAMS_BY_METHOD = {
   'bots.org.governance.matrix': PelagoGovernanceMatrixParams,
   'bots.org.groupMeta.set': PelagoGroupMetaSetParams,
   'bots.org.hotspotTeamProposal': PelagoHotspotTeamProposalParams,
+  'bots.org.ownerWaiting': PelagoOwnerWaitingParams,
   'bots.org.proposals.decide': PelagoProposalDecideParams,
   'bots.org.state': PelagoOrgStateParams,
   'bots.org.subordinate.inspect': PelagoSubordinateInspectParams,

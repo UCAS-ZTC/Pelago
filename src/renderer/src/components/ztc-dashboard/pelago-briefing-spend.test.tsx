@@ -101,7 +101,7 @@ describe('Briefing Home Spend & Anomalies card', () => {
     expect(container.querySelector('[data-pelago-spend-week]')?.textContent).toBe('$14.00')
     expect(container.querySelector('[data-pelago-spend-delta]')?.textContent).toContain('$4.00 more')
     expect(container.querySelector('[data-pelago-spend-subscription-line]')?.textContent).toContain(
-      '18 subscription calls'
+      'used 18 times'
     )
     expect(container.querySelector('[data-pelago-spend-unpriced-note]')?.textContent).toContain(
       '2 calls had no model price set'
@@ -171,7 +171,7 @@ describe('Briefing Home Spend & Anomalies card', () => {
     expect(container.querySelector('[data-pelago-spend-today]')?.textContent).toBe('—')
     expect(container.querySelector('[data-pelago-spend-week]')?.textContent).toBe('—')
     expect(container.querySelector('[data-pelago-spend-subscription-line]')?.textContent).toContain(
-      '9 subscription calls'
+      'used 9 times'
     )
   })
 
@@ -303,7 +303,7 @@ describe('Briefing Home Spend & Anomalies card', () => {
       expect(container.querySelector('[data-pelago-spend-week]')?.textContent).toBe('$21.50')
     )
     expect(container.querySelector('[data-pelago-spend-subscription-line]')?.textContent).toContain(
-      '3 subscription calls'
+      'used 3 times'
     )
     unmount()
 

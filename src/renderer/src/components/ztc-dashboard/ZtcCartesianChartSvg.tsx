@@ -35,6 +35,7 @@ export function ZtcCartesianChartSvg({
   formatValue,
   highlightCategory,
   fillHeight = false,
+  hideZeroBars = false,
   categories,
   xLabelIndices,
   visibleSeries,
@@ -56,6 +57,7 @@ export function ZtcCartesianChartSvg({
   formatValue?: (val: number) => string
   highlightCategory?: string
   fillHeight?: boolean
+  hideZeroBars?: boolean
   categories: readonly string[]
   xLabelIndices: readonly number[]
   visibleSeries: readonly { entry: ZtcChartSeries; color: string }[]
@@ -139,7 +141,7 @@ export function ZtcCartesianChartSvg({
             let negAcc = 0
             return visibleSeries.map(({ entry, color }, sIdx) => {
               const pt = entry.points.find((p) => p.x === cat)
-              if (!pt) {
+              if (!pt || (hideZeroBars && pt.y === 0)) {
                 return null
               }
               const barW = chartType === 'stacked-bar' ? stackedBarW : groupedBarW

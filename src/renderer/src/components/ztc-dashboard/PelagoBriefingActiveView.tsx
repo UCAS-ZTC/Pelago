@@ -13,7 +13,10 @@ import type { ZtcCardRecord } from '../../../../shared/ztc-cards/ztc-card-types'
 import type { UseAutomationEmergencyStopResult } from '../automations/emergency-stop/use-automation-emergency-stop'
 import type { PelagoOrgStateSnapshot } from '../pelago-org/pelago-org-client'
 import { PelagoAskChiefCapsule } from './PelagoAskChiefCapsule'
-import { PelagoBriefingEmergencyStopButton } from './PelagoBriefingEmergencyStopButton'
+import {
+  canStopAutomaticRuns,
+  PelagoBriefingEmergencyStopButton
+} from './PelagoBriefingEmergencyStopButton'
 import { PelagoBriefingOverviewSection } from './PelagoBriefingOverviewSection'
 import { PelagoBriefingThreeCardsBoard } from './PelagoBriefingThreeCardsBoard'
 import { PelagoConnectModelStep } from './PelagoConnectModelStep'
@@ -135,6 +138,9 @@ export function PelagoBriefingActiveView({
   onRunOneClick: (pipeline: PelagoPipelineDefinition) => void
   onFocusRun: (runId: string) => void
 }): React.JSX.Element {
+  const stopButton = canStopAutomaticRuns(emergencyStop) ? (
+    <PelagoBriefingEmergencyStopButton controller={emergencyStop} offline={offline} />
+  ) : null
   return (
     <div
       data-pelago-home-bento="active"
@@ -153,16 +159,14 @@ export function PelagoBriefingActiveView({
           refreshBusy={refreshBusy}
           briefingDateText={briefingDateText}
           digestSlot={showOverview ? digestMenu : undefined}
-          emergencyStopSlot={
-            <PelagoBriefingEmergencyStopButton controller={emergencyStop} offline={offline} />
-          }
+          emergencyStopSlot={stopButton}
           onToggleOverview={onToggleOverview}
           onRefresh={onRefreshHome}
         />
       ) : (
         <div className="flex flex-wrap items-center justify-end gap-2">
           {showOverview ? digestMenu : null}
-          <PelagoBriefingEmergencyStopButton controller={emergencyStop} offline={offline} />
+          {stopButton}
         </div>
       )}
 

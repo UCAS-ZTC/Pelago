@@ -5,6 +5,7 @@ import { isPairedWebClientWindow } from '@/app-shell/chrome/desktop-window-chrom
 import type { AppChromeLayout } from '@/app-shell/chrome/use-app-chrome-layout'
 import { PelagoRailAttentionPublisher } from '@/components/app-rail/use-pelago-rail-attention'
 import { RecoverableRenderErrorBoundary } from '@/components/error-boundaries/RecoverableRenderErrorBoundary'
+import { PelagoTaskResultNotice } from '@/components/pelago-org/PelagoTaskResultNotice'
 import { cn } from '@/lib/class-names'
 import { PelagoNarrowIdeSheets, PelagoNarrowSidebarDrawer, PelagoShellDialogs } from './PelagoNarrowOverlays'
 import { PelagoPrimarySidebarSlot } from './PelagoPrimarySidebarSlot'
@@ -229,7 +230,13 @@ export function PelagoWorkspaceShell({
       <PelagoTopBarMountedContext.Provider value={!layout.zenMode}>
         <PelagoTopBarSlotsContext.Provider value={topBarSlots}>
           <PelagoHostOrgContext.Provider value={shell.orgContextValue}>
-            <PelagoRailAttentionPublisher />
+            <RecoverableRenderErrorBoundary
+              boundaryId="pelago.owner-attention" surface="sidebar" compact
+              resetKey={activeHost.hostId} fallback={() => null}
+            >
+              <PelagoRailAttentionPublisher />
+              <PelagoTaskResultNotice />
+            </RecoverableRenderErrorBoundary>
             <div
               data-pelago-shell="company-desk"
               data-pelago-tier={workspaceTier}

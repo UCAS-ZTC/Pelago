@@ -3802,7 +3802,7 @@
         "useThisEffect": "雖然檢查沒有通過，仍然用最後一版，接著做下一步。",
         "useThisToast": "已用現在這版，流程繼續。",
         "toolFailed": "「{{step}}」這一步必須用 {{tools}}，但沒有成功：{{error}}",
-        "toolNotUsed": "「{{step}}」這一步必須用 {{tools}}，但做了兩次都沒有用",
+        "toolNotUsed": "「{{step}}」這一步要用 {{tools}}，員工做了兩次都沒有使用它",
         "tryAgain": "再試一次",
         "tryAgainEffect": "員工把這一步再做一次。前面已經做完的會保留。",
         "tryAgainToast": "正在重做這一步。"
@@ -6472,7 +6472,9 @@
       "event": "自動觸發",
       "update": "工作動態",
       "fromYou": "你",
-      "approval": "請示"
+      "approval": "請示",
+      "reviewReminder": "提醒：{{name}} 交的「{{title}}」還沒有檢查",
+      "reviewPassedUp": "{{name}} 交的「{{title}}」一直沒有人檢查，所以轉到了這裡"
     },
     "drafts": {
       "conflictTitle": "磁碟內容已更新 — 已保留你的草稿",
@@ -7568,7 +7570,7 @@
           "justNow": "剛剛",
           "minutes": "{{count}} 分鐘前"
         },
-        "allDialogDesc": "依類型排列，同類中等候最久的在前。",
+        "allDialogDesc": "按類型排列，等得最久的在前；做好的任務在最後，新的在前。",
         "allDialogTitle": "全部等我拍板（{{count}}）",
         "approvalDialogTitle": "處理核准申請",
         "category": {
@@ -7588,12 +7590,13 @@
           "all": "全部"
         },
         "title": "等我拍板",
-        "viewAll": "檢視全部"
+        "viewAll": "檢視全部",
+        "botItemDialogDesc": "看看 {{name}} 問了什麼，直接在這裡回答。",
+        "noLongerWaiting": "這件事已經處理好了，不用你再回答。",
+        "workflowDialogTitle": "工作流程等你決定",
+        "approvalDialogDesc": "看完申請再決定。"
       },
       "emergencyStop": {
-        "allPaused": "自動執行已停止",
-        "readFailed": "無法讀取執行狀態",
-        "resumeAll": "恢復",
         "stopLabel": "停止自動執行"
       },
       "results": {
@@ -7621,7 +7624,10 @@
         "timeToday": "今天 {{time}}",
         "timeYesterday": "昨天 {{time}}",
         "title": "昨天至今",
-        "multiFileLabel": "{{name}} 等 {{count}} 個檔案"
+        "multiFileLabel": "{{name}} 等 {{count}} 個檔案",
+        "openFailed": "沒能開啟這個結果，請再試一次。",
+        "inlineText": "文字內容",
+        "statusReview": "待驗收"
       },
       "spend": {
         "allEstimatedNote": "金額依用量估算，實際以服務商帳單為準。",
@@ -7665,12 +7671,12 @@
         "noAnomalies": "沒有異常",
         "openFullModels": "前往模型路由中心看完整帳單",
         "partialEstimatedNote": "其中約 {{usd}} 為估算金額。",
-        "subscriptionExtraLine": "另有 {{count}} 次包月使用，不計金額",
-        "subscriptionOnlyLine": "共有 {{count}} 次包月使用，不計金額",
+        "subscriptionExtraLine": "包月方案用了 {{count}} 次，不計金額",
+        "subscriptionOnlyLine": "包月方案用了 {{count}} 次，不計金額",
         "table": {
           "day": "日期",
           "notes": "說明",
-          "subCalls": "{{count}} 次包月",
+          "subCalls": "包月方案用了 {{count}} 次",
           "unpricedCalls": "{{count}} 次未設價"
         },
         "thisWeek": "本週",
@@ -7681,6 +7687,15 @@
       "offline": {
         "empty": "目前已離線，連上後顯示",
         "cachedNotice": "目前已離線，顯示上次讀取的資料"
+      },
+      "schedules": {
+        "title": "定時任務",
+        "all": "全部 {{count}} 個",
+        "open": "自動化",
+        "empty": "還沒有定時任務。",
+        "off": "已關閉",
+        "switchAria": "按時執行 {{name}}",
+        "switchFailed": "沒能切換，請再試一次。"
       }
     },
     "warroom": {
@@ -8331,7 +8346,8 @@
       "clearFilters": "清空篩選",
       "removeCard": "移除卡片",
       "removeFailed": "移除卡片失敗。",
-      "renderErrorTitle": "卡片算繪異常"
+      "renderErrorTitle": "卡片算繪異常",
+      "showMore": "繼續顯示（還有 {{count}} 張）"
     },
     "digest": {
       "askChiefBtn": "問{{label}}接下來做什麼",
@@ -11975,6 +11991,10 @@
         "notStarted": "{{name}} 的對話沒有啟動，還沒看到這條訊息。",
         "notStartedReason": "{{name}} 的對話沒有啟動（{{reason}}），還沒看到這條訊息。"
       }
+    },
+    "taskDone": {
+      "title": "{{name}} 做好了：{{title}}",
+      "open": "看結果"
     }
   },
   "crashReport": {

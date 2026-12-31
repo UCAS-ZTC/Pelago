@@ -2,6 +2,7 @@ import { memo, useRef } from 'react'
 import type { AgentSessionAccountKind } from '../../../../../../shared/agent-session/failures/agent-session-availability'
 import type { NativeChatRewindSurface } from '../actions/use-native-chat-rewind-host'
 import type { NativeChatForkRowAction } from '../actions/use-native-chat-fork'
+import { nativeChatReviewReminder, NativeChatReviewReminderRow } from './NativeChatReviewReminderRow'
 import { NativeChatUserMessageRow } from './NativeChatUserMessageRow'
 import { NativeChatAgentMessageCard } from './NativeChatAgentMessageCard'
 import { NativeChatAssistantMessageRow } from './NativeChatAssistantMessageRow'
@@ -254,6 +255,15 @@ function MessageRowContent(props: MessageRowProps): React.JSX.Element | null {
           note={message.botItemNote}
           timestamp={message.timestamp ?? undefined}
         />
+      </div>
+    )
+  }
+
+  const reminder = nativeChatReviewReminder(message)
+  if (reminder) {
+    return (
+      <div ref={rowRef} data-native-chat-message-id={message.id}>
+        <NativeChatReviewReminderRow reminder={reminder} timestamp={message.timestamp} messageId={message.id} />
       </div>
     )
   }

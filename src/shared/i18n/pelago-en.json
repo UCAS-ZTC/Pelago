@@ -2840,7 +2840,9 @@
       "event": "Automatic",
       "update": "Work update",
       "fromYou": "You",
-      "approval": "Asks to approve"
+      "approval": "Asks to approve",
+      "reviewReminder": "Reminder: “{{title}}” from {{name}} still waits for a check",
+      "reviewPassedUp": "Nobody has checked “{{title}}” from {{name}} yet, so it came here"
     },
     "drafts": {
       "conflictTitle": "Content changed on disk — your draft was preserved",
@@ -3936,7 +3938,7 @@
           "justNow": "Just now",
           "minutes": "{{count}} min ago"
         },
-        "allDialogDesc": "Sorted by category and longest waiting first.",
+        "allDialogDesc": "Sorted by category, longest waiting first; finished tasks last, newest first.",
         "allDialogTitle": "All pending decisions ({{count}})",
         "approvalDialogTitle": "Review approval request",
         "category": {
@@ -3956,12 +3958,13 @@
           "all": "All"
         },
         "title": "Needs your decision",
-        "viewAll": "View all"
+        "viewAll": "View all",
+        "botItemDialogDesc": "Read what {{name}} asks and answer here.",
+        "noLongerWaiting": "This is settled; nothing waits for you here.",
+        "workflowDialogTitle": "A workflow waits for you",
+        "approvalDialogDesc": "Read the request, then decide."
       },
       "emergencyStop": {
-        "allPaused": "Automation stopped",
-        "readFailed": "Could not read run status",
-        "resumeAll": "Resume",
         "stopLabel": "Stop automatic runs"
       },
       "results": {
@@ -3989,7 +3992,10 @@
         "timeToday": "Today {{time}}",
         "timeYesterday": "Yesterday {{time}}",
         "title": "Yesterday to today",
-        "multiFileLabel": "{{name}} ({{count}} files)"
+        "multiFileLabel": "{{name}} ({{count}} files)",
+        "openFailed": "Could not open this result. Try again.",
+        "inlineText": "Text",
+        "statusReview": "To accept"
       },
       "spend": {
         "allEstimatedNote": "Estimated from token counts (actual provider billing unavailable).",
@@ -4033,12 +4039,12 @@
         "noAnomalies": "No anomalies",
         "openFullModels": "Open full bill in Model Routing Center",
         "partialEstimatedNote": "Includes about {{usd}} estimated from token counts.",
-        "subscriptionExtraLine": "Plus {{count}} subscription calls, not billed in USD",
-        "subscriptionOnlyLine": "{{count}} subscription calls, not billed in USD",
+        "subscriptionExtraLine": "Your subscription was used {{count}} times, not counted in dollars",
+        "subscriptionOnlyLine": "Your subscription was used {{count}} times, not counted in dollars",
         "table": {
           "day": "Day",
           "notes": "Notes",
-          "subCalls": "{{count}} subscription",
+          "subCalls": "Subscription used {{count}} times",
           "unpricedCalls": "{{count}} unpriced"
         },
         "thisWeek": "This week",
@@ -4049,6 +4055,15 @@
       "offline": {
         "empty": "Offline — will appear when reconnected",
         "cachedNotice": "Offline — showing last loaded data"
+      },
+      "schedules": {
+        "title": "Scheduled tasks",
+        "all": "All {{count}}",
+        "open": "Automations",
+        "empty": "No scheduled tasks yet.",
+        "off": "Off",
+        "switchAria": "Run {{name}} on schedule",
+        "switchFailed": "Could not switch this task. Try again."
       }
     },
     "warroom": {
@@ -4699,7 +4714,8 @@
       "clearFilters": "Clear filters",
       "removeCard": "Remove card",
       "removeFailed": "Failed to remove card.",
-      "renderErrorTitle": "Card render error"
+      "renderErrorTitle": "Card render error",
+      "showMore": "Show more ({{count}} left)"
     },
     "digest": {
       "askChiefBtn": "Ask {{label}} what to do next",
@@ -8343,6 +8359,10 @@
         "notStarted": "{{name}}'s chat did not start, so this message has not been read yet.",
         "notStartedReason": "{{name}}'s chat did not start ({{reason}}), so this message has not been read yet."
       }
+    },
+    "taskDone": {
+      "title": "{{name}} finished: {{title}}",
+      "open": "See result"
     }
   },
   "crashReport": {

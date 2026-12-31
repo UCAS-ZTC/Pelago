@@ -17,7 +17,8 @@ import {
   PelagoBriefingDecisionsCard,
   PelagoBriefingDecisionsCardView
 } from './PelagoBriefingDecisionsCard'
-import { PelagoBriefingEmergencyStopButton } from './PelagoBriefingEmergencyStopButton'
+import { AutomationEmergencyStopBanner } from '../automations/emergency-stop/AutomationEmergencyStopBanner'
+import { canStopAutomaticRuns } from './PelagoBriefingEmergencyStopButton'
 import {
   buildBriefingDecisionEntries,
   classifyBriefingDecision
@@ -649,71 +650,36 @@ describe('Briefing Home Decisions card ("Needs your decision")', () => {
     expect(container.querySelector('[data-pelago-briefing-offline-cached]')).not.toBeNull()
     expect(container.querySelectorAll('[data-pelago-briefing-decision-row]')).toHaveLength(1)
 
-    // Emergency stop header button: with banner visible, stopped state shows ONLY Resume (no duplicated status text).
-    const baseStatus = {
-      stopped: true,
-      unreadable: false,
-      unreadableReason: null,
-      stoppedAt: now,
-      stoppedByKind: 'owner' as const,
-      stoppedByBotId: null,
-      stoppedByName: 'Founder',
-      reason: null,
-      resumedAt: null,
-      updatedAt: now,
-      heldCount: 0,
-      heldEventsCount: 0,
-      heldOnceCount: 0,
-      heldItems: [],
-      replayingHeld: false
-    }
-    const headerOnly = render(
-      <PelagoBriefingEmergencyStopButton
-        offline={false}
-        bannerVisible
-        controller={{
-          status: baseStatus,
-          loading: false,
-          saving: false,
-          refresh: vi.fn(async () => {}),
-          stopAll: vi.fn(async () => true),
-          resumeAll: vi.fn(async () => true)
-        }}
-      />
-    )
-    expect(headerOnly.container.textContent?.trim()).toBe('Resume')
-    expect(headerOnly.container.textContent).not.toContain('Automation stopped')
-
-    headerOnly.rerender(
-      <PelagoBriefingEmergencyStopButton
-        offline={false}
-        bannerVisible={false}
-        controller={{
-          status: baseStatus,
-          loading: false,
-          saving: false,
-          refresh: vi.fn(async () => {}),
-          stopAll: vi.fn(async () => true),
-          resumeAll: vi.fn(async () => true)
-        }}
-      />
-    )
-    expect(headerOnly.container.textContent).toContain('Automation stopped')
-    expect(headerOnly.container.textContent).toContain('Resume')
-
-    headerOnly.rerender(
-      <PelagoBriefingEmergencyStopButton
-        offline={false}
-        controller={{
-          status: { ...baseStatus, unreadable: true },
-          loading: false,
-          saving: false,
-          refresh: vi.fn(async () => {}),
-          stopAll: vi.fn(async () => true),
-          resumeAll: vi.fn(async () => true)
-        }}
-      />
-    )
-    expect(headerOnly.container.textContent).toContain('Could not read run status')
+    // While automatic runs are stopped, the banner says so and holds the one button to resume.
+    const controller = (stopped: boolean, unreadable = false) => ({
+      status: {
+        stopped,
+        unreadable,
+        unreadableReason: null,
+        stoppedAt: now,
+        stoppedByKind: 'owner' as const,
+        stoppedByBotId: null,
+        stoppedByName: 'Founder',
+        reason: null,
+        resumedAt: null,
+        updatedAt: now,
+        heldCount: 0,
+        heldEventsCount: 0,
+        heldOnceCount: 0,
+        heldItems: [],
+        replayingHeld: false
+      },
+      loading: false,
+      saving: false,
+      refresh: vi.fn(async () => {}),
+      stopAll: vi.fn(async () => true),
+      resumeAll: vi.fn(async () => true)
+    })
+    expect(canStopAutomaticRuns(controller(true))).toBe(false)
+    expect(canStopAutomaticRuns(controller(true, true))).toBe(false)
+    expect(canStopAutomaticRuns(controller(false))).toBe(true)
+    cleanup()
+    render(<AutomationEmergencyStopBanner controller={controller(true)} />)
+    expect(screen.getAllByRole('button', { name: 'Resume' })).toHaveLength(1)
   })
 })

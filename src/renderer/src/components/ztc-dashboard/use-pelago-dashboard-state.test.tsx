@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { renderHook } from '@testing-library/react'
+import { act, renderHook } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import type { Bot } from '../../../../shared/bot-types'
 import { LOCAL_EXECUTION_HOST_ID } from '../../../../shared/execution-host/execution-host'
@@ -34,6 +34,7 @@ vi.mock('../pelago-org/pelago-org-client', () => ({
   usePelagoOrgState: () => ({ state: null, refresh: vi.fn() })
 }))
 
+import { usePelagoCompanySidebarNav } from '@/pelago-shell/use-pelago-company-sidebar-nav'
 import { usePelagoDashboardState } from './use-pelago-dashboard-state'
 
 function makeBot(id: string, name: string, paused: boolean, role: 'chief' | 'member'): Bot {
@@ -77,5 +78,33 @@ describe('usePelagoDashboardState chiefBot paused fallback (P1-24)', () => {
     const { result } = renderHook(() => usePelagoDashboardState('cards'))
     expect(result.current.chiefBot?.id).toBe('chief-active')
     expect(result.current.chiefBot?.paused).toBe(false)
+  })
+})
+
+describe('the way back to the three cards', () => {
+  it('leads out of "Tasks & schedules" when Briefing is clicked again', () => {
+    mocks.bots = []
+    const { result } = renderHook(() => usePelagoDashboardState('cards'))
+    act(() => result.current.setShowOverview(true))
+    expect(result.current.showOverview).toBe(true)
+    const { result: nav } = renderHook(() =>
+      usePelagoCompanySidebarNav({
+        activeView: 'ztc-dashboard',
+        ztcSection: 'cards',
+        ztcSharedHubTab: 'memory',
+        repoCount: 0,
+        activeBotId: null,
+        resolvedActiveGroupId: null,
+        homeNeedsYou: 0,
+        teamPendingApprovals: 0,
+        stableWorkingBots: [],
+        flatSortedBots: [],
+        shortcutsEnabled: false,
+        runNav: (go) => go({ openZtcDashboardPage: vi.fn() } as never),
+        openBotNav: vi.fn()
+      })
+    )
+    act(() => nav.current.primaryItems.find((item) => item.id === 'briefing')!.onClick())
+    expect(result.current.showOverview).toBe(false)
   })
 })
