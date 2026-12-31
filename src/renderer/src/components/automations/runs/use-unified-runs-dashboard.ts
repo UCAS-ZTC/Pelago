@@ -1,7 +1,11 @@
 // Multi-host keyset-paginated data hook for the Unified Run History page (drop-free merge across own + remote hosts).
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { ownBotHost, useLiveBotHosts, type BotHost } from '@/lib/bot-hosts'
+import type { BotHost } from '@/lib/bot-hosts'
 import { callRuntimeRpc } from '@/runtime/rpc/calls/runtime-rpc-call'
+import {
+  useUnifiedRunsHosts,
+  type UnifiedRunsHostOption
+} from './use-unified-runs-hosts'
 import {
   compareUnifiedRunsDesc,
   emptyUnifiedRunTodaySummary,
@@ -22,6 +26,7 @@ export type UnifiedRunsFilterState = {
   botId: string | 'all'
   outcome: UnifiedRunOutcome | 'all'
   timeRange: UnifiedRunTimeRange
+  hostId?: string | 'all'
   query: string
 }
 
@@ -42,6 +47,7 @@ type HostStreamState = {
 
 export type UseUnifiedRunsDashboardResult = {
   items: UnifiedRunItem[]
+  hostOptions: UnifiedRunsHostOption[]
   todaySummary: UnifiedRunTodaySummary
   sourceErrors: UnifiedRunsHostError[]
   loading: boolean
@@ -155,10 +161,14 @@ export function useUnifiedRunsDashboard({
   hostLabelById?: ReadonlyMap<string, string>
   reloadToken: number
 }): UseUnifiedRunsDashboardResult {
-  const liveHosts = useLiveBotHosts()
+  const { hosts: allHosts, hostOptions } = useUnifiedRunsHosts(hostLabelById)
+  const selectedHostId = filters.hostId ?? 'all'
   const hosts = useMemo(
-    () => (liveHosts.length > 0 ? liveHosts : [ownBotHost()]),
-    [liveHosts]
+    () =>
+      selectedHostId !== 'all'
+        ? allHosts.filter((host) => host.hostId === selectedHostId)
+        : allHosts,
+    [allHosts, selectedHostId]
   )
   const hostsKey = useMemo(() => hosts.map((h) => h.hostId).join('|'), [hosts])
   const hostLabelRef = useRef(hostLabelById)
@@ -177,13 +187,17 @@ export function useUnifiedRunsDashboard({
   const seenKeysRef = useRef<Set<string>>(new Set())
   const genRef = useRef(0)
   const filtersRef = useRef(filters)
+  const hostsRef = useRef(hosts)
+  const allHostsCountRef = useRef(allHosts.length)
   // Before the effect that reads them.
   useEffect(() => {
     hostLabelRef.current = hostLabelById
     filtersRef.current = filters
-  }, [filters, hostLabelById])
+    hostsRef.current = hosts
+    allHostsCountRef.current = allHosts.length
+  }, [allHosts.length, filters, hostLabelById, hosts])
 
-  const filterKey = `${filters.kind}|${filters.botId}|${filters.outcome}|${filters.timeRange}|${filters.query.trim()}`
+  const filterKey = `${filters.kind}|${filters.botId}|${filters.outcome}|${filters.timeRange}|${selectedHostId}|${filters.query.trim()}`
 
   useEffect(() => {
     if (!enabled) {
@@ -192,9 +206,10 @@ export function useUnifiedRunsDashboard({
     const gen = ++genRef.current
     const currentFilters = filtersRef.current
     const labelMap = hostLabelRef.current
-    const streams: HostStreamState[] = hosts.map((host) => ({
+    const multiHost = allHostsCountRef.current > 1
+    const streams: HostStreamState[] = hostsRef.current.map((host) => ({
       host,
-      hostLabel: hosts.length > 1 ? labelMap?.get(host.hostId) ?? host.hostId : undefined,
+      hostLabel: multiHost ? labelMap?.get(host.hostId) ?? host.hostId : undefined,
       buffer: [],
       nextCursor: null,
       exhausted: false,
@@ -223,7 +238,7 @@ export function useUnifiedRunsDashboard({
           setLoading(false)
         }
       })
-  }, [enabled, filterKey, hosts, hostsKey, reloadToken, localRefreshSeq])
+  }, [enabled, filterKey, hostsKey, reloadToken, localRefreshSeq])
 
   const loadMore = useCallback(() => {
     if (!enabled || loading || loadingMore) {
@@ -267,6 +282,7 @@ export function useUnifiedRunsDashboard({
 
   return {
     items,
+    hostOptions,
     todaySummary,
     sourceErrors,
     loading,

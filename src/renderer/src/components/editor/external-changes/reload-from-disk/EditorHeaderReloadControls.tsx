@@ -19,7 +19,8 @@ export const EDITOR_ACTIONS_TRIGGER_ATTR = 'data-editor-actions-trigger'
 export function useEditorHeaderReloadControls(
   activeFile: OpenFile,
   headerRef: RefObject<HTMLDivElement | null>,
-  onReloadFromDisk: ((ui?: EditorReloadUi) => void) | undefined
+  onReloadFromDisk: ((ui?: EditorReloadUi) => void) | undefined,
+  reloadFocusScopeRef?: RefObject<HTMLElement | null>
 ): { headerControls: React.ReactNode; menuItem: React.ReactNode } {
   const t = useTranslate()
   // Edit and Markdown preview tabs in every view (incl. Changes), so the icon never shifts the toggle.
@@ -38,10 +39,11 @@ export function useEditorHeaderReloadControls(
     () =>
       onReloadFromDisk?.({
         announce: setStatus,
-        // The header's panel also holds this tab's conflict banner.
-        focusScope: headerRef.current?.parentElement ?? null
+        // When hosted in IDE breadcrumbs, the conflict banner lives inside EditorPanelShell rather than headerRef's parent.
+        focusScope: reloadFocusScopeRef?.current ?? headerRef.current?.parentElement ?? null,
+        triggerScope: headerRef.current
       }),
-    [headerRef, onReloadFromDisk]
+    [headerRef, onReloadFromDisk, reloadFocusScopeRef]
   )
   const fileId = activeFile.id
   // The reload found the file gone and the tab turned into its deleted state; the outcome announces it.

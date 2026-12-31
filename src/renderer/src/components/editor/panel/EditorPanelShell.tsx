@@ -1,4 +1,5 @@
-import { createContext, Suspense, useContext, type JSX, type Ref } from 'react'
+import { createContext, Suspense, useContext, useRef, type JSX, type Ref } from 'react'
+import { useComposedRefs } from 'radix-ui/internal'
 import { useAppStore } from '@/store/index'
 import { findFirstIndexedWorktree } from '@/lib/workspace/ownership/worktree-runtime-owner-index'
 import type { OpenFile } from '@/store/slices/editor/types/open-file'
@@ -112,8 +113,10 @@ export function EditorPanelShell({
   markdownAnnotationsEnabled
 }: EditorPanelShellProps): JSX.Element {
   const headerHost = useContext(EditorHeaderHostContext)
+  const shellRef = useRef<HTMLDivElement>(null)
+  const composedPanelRef = useComposedRefs(panelRef, shellRef)
   return (
-    <div ref={panelRef} className="flex flex-col flex-1 min-w-0 min-h-0">
+    <div ref={composedPanelRef} className="flex flex-col flex-1 min-w-0 min-h-0">
       {shouldShowEditorPanelHeader(activeFile, model.isCombinedDiff) && (
         <EditorPanelHeader
           activeFile={activeFile}
@@ -153,6 +156,7 @@ export function EditorPanelShell({
           onReloadFromDisk={onReloadFromDisk}
           hostInBreadcrumbs={headerHost.hostInBreadcrumbs}
           hostedPortalContainer={headerHost.container}
+          reloadFocusScopeRef={shellRef}
         />
       )}
       <Suspense fallback={<EditorLoadingFallback />}>

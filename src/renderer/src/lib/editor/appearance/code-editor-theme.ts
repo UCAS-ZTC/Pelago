@@ -153,16 +153,18 @@ function builtInEditorColors(
   return builtInPalette === 'classic' ? CLASSIC_EDITOR_COLORS[base] : NEBULA_AURA_EDITOR_COLORS[base]
 }
 
-/** A saved choice's theme; null follows the app, also for a disabled, removed, or built-in Nebula plugin. */
+/** A saved choice's theme; null follows the app. Keeps cross-mode/Classic Nebula Aura overrides intact. */
 export function findCodeEditorTheme(
   choice: CodeEditorThemeChoice | null | undefined,
-  themes: readonly PluginThemeRegistration[]
+  themes: readonly PluginThemeRegistration[],
+  builtInPalette: 'archipelago' | 'classic' = 'archipelago'
 ): ThemeBase | PluginThemeRegistration | null {
   if (choice === 'light' || choice === 'dark') {
     return choice
   }
-  if (resolveCanonicalBuiltInNebulaSelection(choice)) {
-    return null
+  const canonicalNebula = resolveCanonicalBuiltInNebulaSelection(choice)
+  if (canonicalNebula && builtInPalette !== 'classic') {
+    return canonicalNebula.base
   }
   return themes.find((theme) => theme.id === choice) ?? null
 }

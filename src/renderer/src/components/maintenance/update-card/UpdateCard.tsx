@@ -2,6 +2,9 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import type { ChangelogData } from '../../../../../shared/updater/update-status-types'
 import type { RetainedUpdateTarget } from '../../../store/slices/ui/retained-update-target'
 import { usePrefersReducedMotion } from '@/hooks/theme/usePrefersReducedMotion'
+import { usePelagoExperienceMode } from '@/app-shell/appearance/pelago-experience-mode-store'
+import { PelagoTopBarUpdateItem } from '@/pelago-shell/PelagoTopBarUpdateItem'
+import { usePelagoUpdateItemKind } from '@/pelago-shell/pelago-update-item-model'
 import { useAppStore } from '../../../store/index'
 import { Card } from '../../ui/card'
 import { useTranslate } from '@/i18n/use-translate'
@@ -18,10 +21,13 @@ import { cn } from '@/lib/class-names'
 
 export function UpdateCard(): React.JSX.Element | null {
   const t = useTranslate()
+  const activeView = useAppStore((state) => state.activeView)
+  const experienceMode = usePelagoExperienceMode()
+  const zenChromeHidden = experienceMode === 'zen' && activeView !== 'settings'
+  const updateItemKind = usePelagoUpdateItemKind()
   const status = useAppStore((state) => state.updateStatus)
   const changelog: ChangelogData | null = useAppStore((state) => state.updateChangelog)
   const detailsOpen = useAppStore((state) => state.updateDetailsOpen)
-  const setDetailsOpen = useAppStore((state) => state.setUpdateDetailsOpen)
   const dismissUpdate = useAppStore((state) => state.dismissUpdate)
   const collapsed = useAppStore((state) => state.updateCardCollapsed)
   const setCollapsed = useAppStore((state) => state.setUpdateCardCollapsed)
@@ -140,6 +146,15 @@ export function UpdateCard(): React.JSX.Element | null {
       collapsed
     })
   ) {
+    // In Zen Mode both the top bar and status bar are hidden; keep a compact floating pill so
+    // background available updates and minimized download/ready/error cards remain reachable.
+    if (zenChromeHidden && updateItemKind !== null) {
+      return (
+        <div className="self-end">
+          <PelagoTopBarUpdateItem size="compact" />
+        </div>
+      )
+    }
     return null
   }
 
@@ -150,12 +165,7 @@ export function UpdateCard(): React.JSX.Element | null {
   const handleClose = (): void => {
     setExiting(false)
     focusUpdateItem()
-    if (status.source) {
-      // Main keeps a picked build pinned, and its own checks paused, until the offer is given up.
-      dismissUpdate()
-    } else {
-      setDetailsOpen(false)
-    }
+    dismissUpdate()
   }
   const handleEnableHttp1Compatibility = (): void => {
     if (compatibilityRelaunching) {

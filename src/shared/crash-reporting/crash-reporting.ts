@@ -121,6 +121,7 @@ export type CrashReportCopySubmissionFailure = {
 export type CrashReportCopyDiagnosticsArgs = {
   reportId?: string
   notes?: string
+  includeDiagnosticLogs?: boolean
   submissionFailure?: CrashReportCopySubmissionFailure
 }
 

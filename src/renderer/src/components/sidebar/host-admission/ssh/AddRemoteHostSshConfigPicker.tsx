@@ -68,8 +68,8 @@ export function AddRemoteHostSshConfigPicker({
         </DialogTitle>
         <DialogDescription>
           {t(
-            'auto.components.sidebar.AddRemoteHostDialog.sshConfigPickerImportDescription',
-            'Pick a host to connect immediately, or add every new host to Pelago’s host list.'
+            'auto.components.sidebar.AddRemoteHostDialog.sshConfigPickerPrefillDescription',
+            'Pick a host to fill in the form, or add every new host to Pelago’s host list.'
           )}
         </DialogDescription>
       </DialogHeader>
@@ -156,7 +156,7 @@ export function AddRemoteHostSshConfigPicker({
               <li key={host.alias}>
                 <button
                   type="button"
-                  disabled={picksDisabled}
+                  disabled={picksDisabled || host.alreadyInOrca}
                   className={cn(
                     'flex w-full items-start justify-between gap-3 px-3 py-2.5 text-left',
                     'hover:bg-accent focus-visible:bg-accent focus-visible:outline-none',

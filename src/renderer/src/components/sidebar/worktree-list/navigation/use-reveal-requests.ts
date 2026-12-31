@@ -3,7 +3,7 @@ import { useConfirmationDialog } from '@/components/dismiss/confirmation/confirm
 import { translate } from '@/i18n/i18n'
 import { useAppStore } from '@/store/index'
 import {
-  SCROLL_TO_CURRENT_WORKSPACE_REVEAL_REQUEST_EVENT,
+  registerScrollToCurrentWorkspaceRevealListener,
   type ScrollToCurrentWorkspaceRevealRequestDetail
 } from '@/lib/workspace/navigation/scroll-to-current-workspace-status'
 import type { FolderWorkspace } from '../../../../../../shared/folder-workspaces/folder-workspace-types'
@@ -212,16 +212,8 @@ export function useSidebarRevealRequests(args: {
     ]
   )
 
-  useEffect(() => {
-    window.addEventListener(
-      SCROLL_TO_CURRENT_WORKSPACE_REVEAL_REQUEST_EVENT,
-      handleRevealCurrentWorkspaceRequest
-    )
-    return () => {
-      window.removeEventListener(
-        SCROLL_TO_CURRENT_WORKSPACE_REVEAL_REQUEST_EVENT,
-        handleRevealCurrentWorkspaceRequest
-      )
-    }
-  }, [handleRevealCurrentWorkspaceRequest])
+  useEffect(
+    () => registerScrollToCurrentWorkspaceRevealListener(handleRevealCurrentWorkspaceRequest),
+    [handleRevealCurrentWorkspaceRequest]
+  )
 }

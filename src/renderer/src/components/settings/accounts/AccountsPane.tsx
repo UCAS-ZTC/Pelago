@@ -213,7 +213,11 @@ export function AccountsPane({
     codexAllowed && !isRemoteAccountScope && accountRuntime.runtime === 'host'
   useEffect(() => {
     if (!shouldWatchCodexSync) { return }
-    return watchCodexConfigSyncStatus(setCodexConfigSync)
+    const stop = watchCodexConfigSyncStatus(setCodexConfigSync)
+    return () => {
+      stop()
+      setCodexConfigSync(null)
+    }
   }, [shouldWatchCodexSync, activeCodexAccountId, codexAccountsLoaded])
   const effectiveCodexConfigSync = shouldWatchCodexSync ? codexConfigSync : null
   const codexConfigSyncWarning = getCodexConfigSyncWarning(effectiveCodexConfigSync)

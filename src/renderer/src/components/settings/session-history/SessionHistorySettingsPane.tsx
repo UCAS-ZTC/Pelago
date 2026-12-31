@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { Info } from 'lucide-react'
 import { hasAnyEnabledExternalAgents } from '../../../../../shared/agent-launch/catalog/pelago-external-agent-policy'
 import type { GlobalSettings } from '../../../../../shared/settings/global-settings-types'
@@ -11,21 +11,15 @@ import {
   LOCAL_EXECUTION_HOST_ID,
   toRuntimeExecutionHostId
 } from '../../../../../shared/execution-host/execution-host'
-import { folderWorkspaceKey } from '../../../../../shared/workspace/identity/workspace-scope'
-import { isWorktreeRetiredByRemoval } from '../../../../../shared/worktree/removal/removal-visibility'
 import { returnToTerminalView } from '@/components/app-rail/app-rail-navigation'
-import { isBotOrGroupHomeWorkspace } from '@/components/app-rail/pelago-code-workspace-switch'
 import { canShowRightSidebarForView } from '@/components/right-sidebar/visibility/right-sidebar-visibility'
 import { Button } from '@/components/ui/button'
 import { Label } from '@/components/ui/label'
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
 import { translateLocalExecutionHostLabel } from '@/runtime/hosts/display/execution-host-label'
 import { isWebClientLocation } from '@/app-shell/platform/web-client-location'
 import { translate } from '@/i18n/i18n'
 import { useIntlLocale, useTranslate } from '@/i18n/use-translate'
-import { useBots } from '@/lib/bot-catalog'
 import { useAppStore } from '@/store/index'
-import { selectFolderWorkspaces } from '@/store/workspaces/catalog/workspace-record-fields'
 import { SettingsRow } from '../form-controls/SettingsFormControls'
 import { SettingsGroup } from '../section-layout/SettingsGroup'
 import { SessionSearchAdvancedSection } from './SessionSearchAdvancedSection'
@@ -61,30 +55,6 @@ export function SessionHistorySettingsPane({
   const closeSettingsPage = useAppStore((state) => state.closeSettingsPage)
   const markFeatureTipsSeen = useAppStore((state) => state.markFeatureTipsSeen)
   const hasExternalAgents = hasAnyEnabledExternalAgents(settings.pelagoEnabledExternalAgents)
-  const bots = useBots()
-  const worktreesByRepo = useAppStore((state) => state.worktreesByRepo)
-  const folderWorkspaces = useAppStore(selectFolderWorkspaces)
-  const hasCodeWorktree = useMemo(() => {
-    const hasGitWorktree = Object.values(worktreesByRepo ?? {})
-      .flat()
-      .some((wt) => !wt.isArchived && !isWorktreeRetiredByRemoval(wt))
-    if (hasGitWorktree) {
-      return true
-    }
-    const botHomeKeys = new Set<string>()
-    for (const bot of bots) {
-      if (bot.folderWorkspaceId) {
-        botHomeKeys.add(folderWorkspaceKey(bot.folderWorkspaceId))
-      }
-    }
-    return folderWorkspaces.some((folder) => {
-      if (folder.isArchived || folder.orcadRetained) {
-        return false
-      }
-      const key = folderWorkspaceKey(folder.id)
-      return !botHomeKeys.has(key) && !isBotOrGroupHomeWorkspace(key, null)
-    })
-  }, [bots, folderWorkspaces, worktreesByRepo])
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [refresh, setRefresh] = useState(0)
@@ -211,13 +181,7 @@ export function SessionHistorySettingsPane({
         : sessionSearchCheckingMessage(t)
   }
 
-  const hasIndexedSessions = (localStatus?.filesIndexed ?? 0) > 0
-  const canOpenInSidebar = hasCodeWorktree || bots.length > 0 || hasIndexedSessions
-
   const handleOpenInSidebar = (): void => {
-    if (!canOpenInSidebar) {
-      return
-    }
     closeSettingsPage()
     if (!canShowRightSidebarForView(useAppStore.getState().activeView)) {
       returnToTerminalView(useAppStore)
@@ -312,29 +276,9 @@ export function SessionHistorySettingsPane({
             'Type what you remember, or ask an agent: “find the session where we fixed the login timeout.”'
           )}
           control={
-            canOpenInSidebar ? (
-              <Button type="button" variant="outline" size="sm" onClick={handleOpenInSidebar}>
-                {t('sessionHistory.settings.open', 'Open')}
-              </Button>
-            ) : (
-              <TooltipProvider>
-                <Tooltip>
-                  <TooltipTrigger asChild>
-                    <span className="inline-flex">
-                      <Button type="button" variant="outline" size="sm" disabled>
-                        {t('sessionHistory.settings.open', 'Open')}
-                      </Button>
-                    </span>
-                  </TooltipTrigger>
-                  <TooltipContent side="left" sideOffset={6} className="max-w-xs">
-                    {t(
-                      'pelago.sessionHistory.noCodeWorktreeTooltip',
-                      'Start a Pelago Direct conversation or add a project first to browse Session History in the right sidebar.'
-                    )}
-                  </TooltipContent>
-                </Tooltip>
-              </TooltipProvider>
-            )
+            <Button type="button" variant="outline" size="sm" onClick={handleOpenInSidebar}>
+              {t('sessionHistory.settings.open', 'Open')}
+            </Button>
           }
         />
       )}

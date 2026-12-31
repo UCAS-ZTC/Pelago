@@ -28,10 +28,14 @@ const BANNER_FOCUS_FRAMES = 10
 function pointAtConflictBanner(
   fileId: string,
   scope: HTMLElement | null,
+  triggerScope: HTMLElement | null = null,
   framesLeft = BANNER_FOCUS_FRAMES
 ): void {
-  // Only the pane the reload started in, and only while the user is still in it.
-  if (!scope?.isConnected || !scope.contains(document.activeElement)) {
+  // Only the pane the reload started in, and only while focus stays in the pane or its hosted header trigger.
+  const active = document.activeElement
+  const inReloadPane =
+    scope?.contains(active) || Boolean(triggerScope?.isConnected && triggerScope.contains(active))
+  if (!scope?.isConnected || !inReloadPane) {
     return
   }
   const banner = scope.querySelector<HTMLElement>(
@@ -39,7 +43,9 @@ function pointAtConflictBanner(
   )
   if (!banner) {
     if (framesLeft > 0) {
-      requestAnimationFrame(() => pointAtConflictBanner(fileId, scope, framesLeft - 1))
+      requestAnimationFrame(() =>
+        pointAtConflictBanner(fileId, scope, triggerScope, framesLeft - 1)
+      )
     }
     return
   }
@@ -56,6 +62,8 @@ function pointAtConflictBanner(
 export type EditorReloadUi = {
   announce: (message: string) => void
   focusScope: HTMLElement | null
+  /** Optional hosted header container (e.g. IDE breadcrumb portal) that holds focus during click. */
+  triggerScope?: HTMLElement | null
 }
 
 type ReloadFeedbackOptions = EditorReloadDeps & {
@@ -63,6 +71,8 @@ type ReloadFeedbackOptions = EditorReloadDeps & {
   announce?: (message: string) => void
   /** The pane whose conflict banner a click may focus; absent for the palette. */
   focusScope?: HTMLElement | null
+  /** Hosted header container whose focus counts as still being in the reload pane. */
+  triggerScope?: HTMLElement | null
 }
 
 /** The user-facing reload: one run per file, toasts for outcomes that change nothing visible. */
@@ -115,7 +125,7 @@ function showReloadFeedback(
       toast(translate('editor.reloadFromDisk.noChanges', 'No changes on disk'), { id, description })
       return
     case 'conflict-shown':
-      pointAtConflictBanner(fileId, options.focusScope ?? null)
+      pointAtConflictBanner(fileId, options.focusScope ?? null, options.triggerScope ?? null)
       return
     case 'conflict-elsewhere': {
       const { sourceTab } = outcome

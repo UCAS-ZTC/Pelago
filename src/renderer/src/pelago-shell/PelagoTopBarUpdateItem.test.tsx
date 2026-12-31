@@ -57,7 +57,7 @@ describe('update item in the title bar', () => {
     expect(card()).toBeNull()
   })
 
-  it('opens the card with the note on running work, moves the keyboard there and back', () => {
+  it('opens the card with the note on running work, moves the keyboard there and remembers dismissal on close', () => {
     receive(available)
     item()!.focus()
     fireEvent.click(item()!)
@@ -65,13 +65,20 @@ describe('update item in the title bar', () => {
     expect(card()!.textContent).toContain("won't be interrupted during the update")
     fireEvent.keyDown(card()!, { key: 'Escape' })
     expect(card()).toBeNull()
-    expect(document.activeElement).toBe(item())
-    expect(setUi).not.toHaveBeenCalled()
+    expect(setUi).toHaveBeenCalledWith({ dismissedUpdateVersion: '0.2.1' })
+    expect(item()).toBeNull()
 
-    fireEvent.click(item()!)
-    fireEvent.click(screen.getByRole('button', { name: 'Close update details' }))
+    setUi.mockClear()
+    receive({ ...available, version: '0.2.2' })
+    fireEvent.click(
+      screen.getByRole('button', { name: 'v0.2.2 is available. See what is new and update' })
+    )
+    fireEvent.click(screen.getByRole('button', { name: 'Dismiss update' }))
     expect(card()).toBeNull()
-    expect(item()).toBeTruthy()
+    expect(setUi).toHaveBeenCalledWith({ dismissedUpdateVersion: '0.2.2' })
+    expect(
+      screen.queryByRole('button', { name: 'v0.2.2 is available. See what is new and update' })
+    ).toBeNull()
   })
 
   it('stays away for a version the reader put to rest, and comes back for the next one', () => {
@@ -92,7 +99,7 @@ describe('update item in the title bar', () => {
     receive({ state: 'checking', userInitiated: true })
     receive(available)
     expect(card()).toBeTruthy()
-    fireEvent.click(screen.getByRole('button', { name: 'Close update details' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Dismiss update' }))
     expect(card()).toBeNull()
     expect(item()).toBeNull()
   })

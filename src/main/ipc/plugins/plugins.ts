@@ -85,11 +85,8 @@ export function registerPluginHandlers(
   }
   const { contentPacks } = pluginService
   handleContentPacks('plugins:listLanguagePacks', () => contentPacks.languagePacks.list())
-  handleContentPacks('plugins:listThemes', () =>
-    contentPacks.themes
-      .list()
-      .filter((theme) => !isRedundantBuiltInNebulaPluginTheme(theme.id, theme.pluginKey))
-  )
+  // Renderer filters built-in Nebula duplicates dynamically by active palette so Classic users can still choose them.
+  handleContentPacks('plugins:listThemes', () => contentPacks.themes.list())
   handleContentPacks('plugins:listTerminalThemes', () =>
     contentPacks.terminalThemes
       .list()

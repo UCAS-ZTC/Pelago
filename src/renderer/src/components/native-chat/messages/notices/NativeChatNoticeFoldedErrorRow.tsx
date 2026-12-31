@@ -108,7 +108,11 @@ export function resolveFoldedNoticeError(args: {
       ? { ...rawFolded, suggestRetry: true }
       : rawFolded
   const frameText = args.block.providerFrame
-    ? `${args.block.providerFrame.provider}: ${args.block.providerFrame.payload.head}${args.block.providerFrame.payload.truncated ? '\n…' : ''}`
+    ? `${args.block.providerFrame.provider}: ${
+        args.block.providerFrame.payload.truncated
+          ? `${args.t('components.native-chat.notices.truncatedResponse', 'Provider response truncated (original size: {{bytes}} bytes).', { bytes: args.block.providerFrame.payload.byteLength })}\n`
+          : ''
+      }${args.block.providerFrame.payload.head}${args.block.providerFrame.payload.truncated ? '\n…' : ''}`
     : undefined
   if (
     folded.details === null &&
@@ -132,7 +136,8 @@ export function NativeChatNoticeFoldedErrorRow({
   failure,
   messageId,
   agentName,
-  onRetry
+  onRetry,
+  continueAction
 }: {
   view: FoldedNoticeErrorView
   block: NativeChatTextBlock
@@ -140,6 +145,7 @@ export function NativeChatNoticeFoldedErrorRow({
   messageId: string | undefined
   agentName: string | undefined
   onRetry: (() => void) | undefined
+  continueAction?: React.ReactNode
 }): React.JSX.Element {
   return (
     <div
@@ -153,7 +159,8 @@ export function NativeChatNoticeFoldedErrorRow({
       <NativeChatFoldedErrorCard
         folded={view.folded}
         extraDetails={view.frameText}
-        onRetry={onRetry}
+        onRetry={continueAction ? undefined : onRetry}
+        primaryAction={continueAction}
         showModelRouting={view.showModelRouting}
       />
       <NativeChatSetupButton failureKind={block.failure?.kind} rowId={messageId} />

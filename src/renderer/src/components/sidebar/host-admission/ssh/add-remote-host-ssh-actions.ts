@@ -22,6 +22,7 @@ import type {
   SshTargetCreateInput
 } from '../../../../../../shared/remote-runtime/ssh/ssh-types'
 import { isDuplicateSshTarget, type SshTargetIdentity } from './ssh-target-duplicate'
+import { normalizeSshConfigHostListResult } from './ssh-config-host-list-normalize'
 
 const errorText = (error: unknown, fallback: string): string =>
   error instanceof Error ? error.message : fallback
@@ -174,8 +175,9 @@ export async function loadSshConfigHostsForPicker(
   query?: SshConfigHostListArgs
 ): Promise<{ ok: true; result: SshConfigHostListResult } | { ok: false; error: string }> {
   try {
-    const r = await ssh.listConfigHosts(query)
-    if (!r || !Array.isArray(r.hosts)) {
+    const listed: unknown = await ssh.listConfigHosts(query)
+    const result = normalizeSshConfigHostListResult(listed)
+    if (!result) {
       throw new Error(
         t(
           'auto.components.sidebar.AddRemoteHostDialog.sshConfigPickerInvalidResponse',
@@ -183,7 +185,7 @@ export async function loadSshConfigHostsForPicker(
         )
       )
     }
-    return { ok: true, result: r }
+    return { ok: true, result }
   } catch (error) {
     return {
       ok: false,

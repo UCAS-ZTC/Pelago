@@ -2,11 +2,20 @@ import type * as Monaco from 'monaco-editor'
 import type { IToken } from 'shiki/textmate'
 import type { CuratedShikiLanguageInfo } from '../syntax-highlighting/curated-shiki-languages'
 import {
+  buildBuiltInNebulaMonacoThemeData,
+  PELAGO_MONACO_THEME_DARK,
+  PELAGO_MONACO_THEME_LIGHT
+} from '../editor/appearance/code-editor-theme'
+import {
   MARKDOWN_THEMABLE_SCOPES,
   MARKDOWN_TOKEN_PREFIX
 } from '../editor/appearance/plugin-monaco-token-rules'
 import { COLD_GRAMMAR_LINE_ATTEMPTS } from '../syntax-highlighting/textmate-core'
-import { loadBuiltInMarkdownRules, matchesPrefix } from './markdown-monaco-theme-rules'
+import {
+  loadBuiltInMarkdownRules,
+  matchesPrefix,
+  withBuiltInMarkdownRules
+} from './markdown-monaco-theme-rules'
 import { createTokensProvider, loadEditorCore } from './textmate-token-provider'
 
 type MonacoModule = {
@@ -58,8 +67,8 @@ export async function createMarkdownTokensProvider(
     { default: markdownGrammars },
     { default: yamlGrammars },
     { CURATED_SHIKI_LANGUAGES },
-    { rules: darkRules },
-    { rules: lightRules }
+    darkBuiltIn,
+    lightBuiltIn
   ] = await Promise.all([
     loadEditorCore(),
     import('shiki/langs/markdown.mjs'),
@@ -68,10 +77,12 @@ export async function createMarkdownTokensProvider(
     loadBuiltInMarkdownRules('dark'),
     loadBuiltInMarkdownRules('light')
   ])
+  const darkRules = darkBuiltIn.rules
+  const lightRules = lightBuiltIn.rules
   // Why: frontmatter embeds YAML at the document start, with no fence label to trigger a lazy load.
   await editorCore.core.loadLanguage(...markdownGrammars, ...yamlGrammars)
 
-  // Why: Orca's editors all use the built-in theme names; redefining them keeps every setTheme caller unchanged.
+  // Why: redefine both Monaco defaults and Pelago's static Nebula themes so every built-in editor gets Markdown fallback rules.
   monaco.editor.defineTheme('vs-dark', {
     base: 'vs-dark',
     inherit: true,
@@ -79,6 +90,14 @@ export async function createMarkdownTokensProvider(
     colors: {}
   })
   monaco.editor.defineTheme('vs', { base: 'vs', inherit: true, rules: lightRules, colors: {} })
+  monaco.editor.defineTheme(
+    PELAGO_MONACO_THEME_DARK,
+    withBuiltInMarkdownRules(buildBuiltInNebulaMonacoThemeData('dark'), darkBuiltIn)
+  )
+  monaco.editor.defineTheme(
+    PELAGO_MONACO_THEME_LIGHT,
+    withBuiltInMarkdownRules(buildBuiltInNebulaMonacoThemeData('light'), lightBuiltIn)
+  )
   const mapScopes = createScopeMapper(
     new Set([
       ...[...darkRules, ...lightRules].map((rule) =>

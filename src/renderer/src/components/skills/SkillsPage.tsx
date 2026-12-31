@@ -21,9 +21,9 @@ import {
 } from './catalog/skills-page-states'
 import { SkillsPageDialogs } from './SkillsPageDialogs'
 import { useSkillsPageScan } from './use-skills-page-scan'
-import { RAIL_PAGE_GUTTER_X, RailPage, RailPageScroll } from '@/components/rail-page/RailPage'
+import { RailPage, RailPageScroll } from '@/components/rail-page/RailPage'
 import { RailPageRefreshButton } from '@/components/rail-page/RailPageHeader'
-import { cn } from '@/lib/class-names'
+import { SkillsHubCanvasView } from './SkillsHubCanvasView'
 import { usePelagoTopBarMounted } from '@/pelago-shell/pelago-topbar-context'
 import { scannedSkillSourceCount, summarizeSkillSources } from './catalog/skill-source-inventory'
 import { useSkillDiscoveryHostLabel } from './catalog/use-skill-discovery-host-label'
@@ -317,52 +317,41 @@ export default function SkillsPage(): React.JSX.Element {
 
   if (isHubCanvas) {
     return (
-      <main
-        data-skills-page-hub-canvas="true"
-        className="flex h-full min-h-0 min-w-0 flex-1 flex-col bg-background text-foreground [--rail-page-gutter:24px] @max-[40rem]/rail-page:[--rail-page-gutter:16px]"
-      >
-        <RailPageScroll as="section" className="scrollbar-sleek flex min-h-0 flex-1 flex-col overflow-y-auto">
-          <div
-            className={cn(
-              'mx-auto flex min-h-full w-full max-w-[min(108rem,100%)] min-w-0 shrink-0 grow flex-col gap-3.5 py-4',
-              RAIL_PAGE_GUTTER_X
-            )}
-            data-skills-page-list="true"
-          >
-            {selectionHeader ?? (
-              <SkillsHubToolbar
-                view={effectiveView}
-                filters={filters}
-                agentOptions={agentOptions}
-                sourceCounts={sourceCounts}
-                sourceEntries={sourceEntries}
-                scannedSourceCount={scannedSkillSourceCount(sourceEntries)}
-                hostLabel={local ? null : hostLabel}
-                totalCount={totalCount}
-                resultCount={visibleSkills.length}
-                linkCount={ownedShares.shares.length}
-                linkCountKnown={!ownedShares.loading && !ownedShares.error}
-                refreshing={refreshing}
-                deleteSupported={deleteFlow.supported}
-                deleteUnsupportedReason={deleteFlow.unsupportedReason}
-                cloudCompatEnabled={cloudCompatEnabled}
-                onRefresh={refresh}
-                onStartShare={() => startSelection('share')}
-                onStartDelete={() => startSelection('delete')}
-                onInstallFromLink={openInstallDialog}
-                onCreateLocalSkill={local ? () => openCreateLocalSkill('project') : undefined}
-                onManageInstalls={() => setManagementOpen(true)}
-                onOpenSharedLinks={openSharedLinks}
-                onSelectSource={selectSource}
-                onFiltersChange={setFilters}
-              />
-            )}
-            {statusBands}
-            {listBody}
-          </div>
-        </RailPageScroll>
-        {dialogs}
-      </main>
+      <SkillsHubCanvasView
+        header={
+          selectionHeader ?? (
+            <SkillsHubToolbar
+              view={effectiveView}
+              filters={filters}
+              agentOptions={agentOptions}
+              sourceCounts={sourceCounts}
+              sourceEntries={sourceEntries}
+              scannedSourceCount={scannedSkillSourceCount(sourceEntries)}
+              hostLabel={local ? null : hostLabel}
+              totalCount={totalCount}
+              resultCount={visibleSkills.length}
+              linkCount={ownedShares.shares.length}
+              linkCountKnown={!ownedShares.loading && !ownedShares.error}
+              refreshing={refreshing}
+              deleteSupported={deleteFlow.supported}
+              deleteUnsupportedReason={deleteFlow.unsupportedReason}
+              cloudCompatEnabled={cloudCompatEnabled}
+              onRefresh={refresh}
+              onStartShare={() => startSelection('share')}
+              onStartDelete={() => startSelection('delete')}
+              onInstallFromLink={openInstallDialog}
+              onCreateLocalSkill={local ? () => openCreateLocalSkill('project') : undefined}
+              onManageInstalls={() => setManagementOpen(true)}
+              onOpenSharedLinks={openSharedLinks}
+              onSelectSource={selectSource}
+              onFiltersChange={setFilters}
+            />
+          )
+        }
+        statusBands={statusBands}
+        listBody={listBody}
+        dialogs={dialogs}
+      />
     )
   }
 

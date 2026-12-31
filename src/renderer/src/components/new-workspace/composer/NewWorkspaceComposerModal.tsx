@@ -196,9 +196,10 @@ function QuickTabBody({
       defaultTuiAgent: settings?.defaultTuiAgent,
       detectedAgentIds: cardProps.detectedAgentIds,
       offeredAgentIds: rawOfferedAgentIds,
-      disabledTuiAgents: observation.preferencesInherited
+      preferredDisabledTuiAgents: observation.preferencesInherited
         ? settings?.disabledTuiAgents
         : observation.preferences.disabledTuiAgents,
+      overrideDisabledTuiAgents: observation.preferences.disabledTuiAgents,
       pelagoEnabledExternalAgents: settings?.pelagoEnabledExternalAgents ?? [],
       quickAgentOverride,
       choicePending

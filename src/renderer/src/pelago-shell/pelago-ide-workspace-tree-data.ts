@@ -17,7 +17,13 @@ import type { PublicKnownRuntimeEnvironment } from '../../../shared/remote-runti
 import type { RuntimeClientTarget } from '../../../shared/remote-runtime/host-catalog/runtime-client-target'
 import type { Repo } from '../../../shared/repository/repo-types'
 import { getRenderableFolderWorkspaces } from '../../../shared/sidebar-list/folders/folder-workspace-lanes'
+import {
+  getHostScopedWorktreeLineageInputs,
+  getWorktreeLineageAncestors
+} from '../../../shared/sidebar-list/lineage/worktree-lineage-projection'
+import { getWorktreeLineageGroupKey } from '../../../shared/sidebar-list/sections/group-keys'
 import { folderWorkspaceKey } from '../../../shared/workspace/identity/workspace-scope'
+import type { WorktreeLineage } from '../../../shared/worktree/lineage-types'
 import { isWorktreeRetiredByRemoval } from '../../../shared/worktree/removal/removal-visibility'
 import type { Worktree } from '../../../shared/worktree/types'
 import {
@@ -28,6 +34,8 @@ import {
 export type TreeWorktreeNode = {
   wt: Worktree
   branchLabel: string
+  /** A name somebody gave it, when it says more than the branch and the project do. */
+  ownName: string | null
   hostId: ExecutionHostId
   active: boolean
 }
@@ -110,6 +118,12 @@ export function resolveRuntimeTargetFor(
   return { kind: 'local' }
 }
 
+function ownWorkspaceName(wt: Worktree, repo: Repo): string | null {
+  const name = wt.displayName.trim()
+  const known = [stripBranchPrefix(wt.branch || ''), repo.displayName]
+  return name && !known.includes(name) ? name : null
+}
+
 export function buildWorkspaceTreeSections(args: {
   repos: readonly Repo[]
   worktrees: readonly Worktree[]
@@ -121,6 +135,9 @@ export function buildWorkspaceTreeSections(args: {
   activeWorktreeId: string | null
   activeExecutionHostId: ExecutionHostId | null
   hostLabels: { local: string; wsl: string; ssh: string; server: string }
+  visibleWorktreeIds?: ReadonlySet<string> | null
+  collapsedGroups?: ReadonlySet<string>
+  worktreeLineageById?: Readonly<Record<string, WorktreeLineage>>
 }): EnvSection[] {
   const byEnv = new Map<ExecutionHostId, EnvSection>()
   const ensureSection = (envId: ExecutionHostId): EnvSection => {
@@ -151,21 +168,49 @@ export function buildWorkspaceTreeSections(args: {
     const parsedHost = parseExecutionHostId(repoHostId)
     const nestedSsh = parsedHost?.kind === 'runtime' ? normalizeHostPart(repo.connectionId) : null
     const expectedNested = nestedSsh ? `ssh:${nestedSsh}` : null
-    const repoWorktrees = args.worktrees
+    const hostWorktrees = args.worktrees.filter((wt) => {
+      if (
+        wt.isArchived ||
+        isWorktreeRetiredByRemoval(wt) ||
+        !repoMatchesHostIdentity(repo, wt.repoId, repoHostId) ||
+        !worktreeMatchesHost(wt, repoHostId)
+      ) {
+        return false
+      }
+      if (
+        parsedHost?.kind === 'runtime' &&
+        (expectedNested ? wt.hostId !== expectedNested : wt.hostId && wt.hostId !== repoHostId)
+      ) {
+        return false
+      }
+      return true
+    })
+    const lineageInputs =
+      args.collapsedGroups && args.collapsedGroups.size > 0 && args.worktreeLineageById
+        ? getHostScopedWorktreeLineageInputs(hostWorktrees, args.worktreeLineageById, repoHostId)
+        : null
+    const repoWorktrees = hostWorktrees
       .filter((wt) => {
         if (
-          wt.isArchived ||
-          isWorktreeRetiredByRemoval(wt) ||
-          !repoMatchesHostIdentity(repo, wt.repoId, repoHostId) ||
-          !worktreeMatchesHost(wt, repoHostId)
+          args.visibleWorktreeIds &&
+          wt.id !== args.activeWorktreeId &&
+          !args.visibleWorktreeIds.has(wt.id)
         ) {
           return false
         }
-        if (
-          parsedHost?.kind === 'runtime' &&
-          (expectedNested ? wt.hostId !== expectedNested : wt.hostId && wt.hostId !== repoHostId)
-        ) {
-          return false
+        if (lineageInputs && args.collapsedGroups) {
+          const ancestors = getWorktreeLineageAncestors(
+            wt,
+            lineageInputs.lineageById,
+            lineageInputs.worktreeMap
+          )
+          if (
+            ancestors.some((ancestor) =>
+              args.collapsedGroups!.has(getWorktreeLineageGroupKey(ancestor))
+            )
+          ) {
+            return false
+          }
         }
         return true
       })
@@ -187,6 +232,7 @@ export function buildWorkspaceTreeSections(args: {
         wt,
         hostId: repoHostId,
         branchLabel: stripBranchPrefix(wt.branch || wt.displayName) || wt.displayName,
+        ownName: ownWorkspaceName(wt, repo),
         active:
           wt.id === args.activeWorktreeId &&
           (!args.activeExecutionHostId || repoHostId === args.activeExecutionHostId)
