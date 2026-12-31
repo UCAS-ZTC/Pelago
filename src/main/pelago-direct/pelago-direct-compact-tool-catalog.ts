@@ -21,11 +21,7 @@ export const HANDWRITTEN_COMPACT_CORE_TOOL_NAMES = [
   'grep',
   'write_file',
   'edit_file',
-  'run_shell',
-  'delegation_report',
-  // Who does not see it hands in a guess or a placeholder instead of asking.
-  'delegation_ask',
-  'teammate_reply'
+  'run_shell'
 ] as const
 
 const COMPACT_CORE_TOOL_NAMES = new Set<string>(
@@ -35,12 +31,7 @@ const COMPACT_CORE_TOOL_NAMES = new Set<string>(
     handwritten: HANDWRITTEN_COMPACT_CORE_TOOL_NAMES,
     insertBefore: {
       read_file: 'list_files',
-      undo_file_change: 'run_shell',
-      create_document: 'delegation_report',
-      edit_document: 'delegation_report',
-      create_spreadsheet: 'delegation_report',
-      edit_spreadsheet: 'delegation_report',
-      web_search: 'delegation_report'
+      undo_file_change: 'run_shell'
     }
   })
 )
@@ -51,11 +42,7 @@ export const HANDWRITTEN_COMPACT_CORE_DESCRIPTIONS: Readonly<Record<string, stri
   write_file: 'Create or overwrite a UTF-8 file in workspace or shared deliverables.',
   edit_file:
     'Edit an existing file via exact old_text/new_text OR content-anchored hashline_edits (replace/insert_after/delete using LINE#HASH from read_file).',
-  run_shell: 'Run a shell command inside the workspace directory.',
-  delegation_report: 'Submit your task progress or final deliverable summary to your manager.',
-  delegation_ask:
-    'Ask whoever gave you this task when something is missing or unclear; never hand in a guess or a placeholder.',
-  teammate_reply: 'Reply directly in-process to an incoming teammate orchestration message by message_id.'
+  run_shell: 'Run a shell command inside the workspace directory.'
 }
 
 const COMPACT_CORE_DESCRIPTIONS: Readonly<Record<string, string>> = mergeOrderedRecord({
@@ -64,12 +51,7 @@ const COMPACT_CORE_DESCRIPTIONS: Readonly<Record<string, string>> = mergeOrdered
   handwritten: Object.entries(HANDWRITTEN_COMPACT_CORE_DESCRIPTIONS),
   insertBefore: {
     read_file: 'list_files',
-    undo_file_change: 'run_shell',
-    create_document: 'delegation_report',
-    edit_document: 'delegation_report',
-    create_spreadsheet: 'delegation_report',
-    edit_spreadsheet: 'delegation_report',
-    web_search: 'delegation_report'
+    undo_file_change: 'run_shell'
   }
 })
 

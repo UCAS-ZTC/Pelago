@@ -1,4 +1,4 @@
-// Pipeline & Shared Memory flat 4-dialect-safe JSON schemas for Pelago Direct native collaboration tools.
+// Pipeline flat 4-dialect-safe JSON schemas for Pelago Direct native collaboration tools.
 import type { ModelFabricIrTool } from '../model-fabric/model-fabric-ir-types'
 
 const OWN_TOOLS_SCHEMA = {
@@ -173,60 +173,6 @@ export const PELAGO_DIRECT_PIPELINE_AND_MEMORY_TOOLS: readonly ModelFabricIrTool
         pipeline_id: { type: 'string', description: 'Optional filter by pipeline ID when listing runs.' },
         limit: { type: 'integer', description: 'Maximum runs to list (default 10, max 25).' }
       }
-    }
-  },
-  {
-    name: 'shared_memory_read',
-    description: 'Read or search Company Shared Memory (`company`) or your authorized Department Shared Memory (`department`).',
-    inputSchema: {
-      type: 'object',
-      properties: {
-        scope: {
-          type: 'string',
-          enum: ['company', 'department'],
-          description: 'Memory scope to read.'
-        },
-        department_id: {
-          type: 'string',
-          description: 'Department ID (required when `scope` is `department`; defaults to your own department).'
-        },
-        query: {
-          type: 'string',
-          description: 'Optional keyword search query (supported for `company` scope).'
-        }
-      },
-      required: ['scope']
-    }
-  },
-  {
-    name: 'shared_memory_write',
-    description:
-      'Add or propose an update to Company Shared Memory or Department Shared Memory (strictly obeys company governance policy and creates an owner approval proposal when required).',
-    inputSchema: {
-      type: 'object',
-      properties: {
-        scope: {
-          type: 'string',
-          enum: ['company', 'department'],
-          description: 'Target memory scope.'
-        },
-        mode: {
-          type: 'string',
-          enum: ['append', 'replace'],
-          description: '`append` adds a fact/bullet (recommended); `replace` replaces department memory text.'
-        },
-        text: { type: 'string', description: 'Memory fact or Markdown note to record.' },
-        department_id: {
-          type: 'string',
-          description: 'Department ID when `scope` is `department` (defaults to your own department).'
-        },
-        reason: { type: 'string', description: 'Short explanation of why this memory update is useful.' },
-        artifact_id: {
-          type: 'string',
-          description: 'Optional VerifiedArtifact ID (`art_...`) backing this company memory fact.'
-        }
-      },
-      required: ['scope', 'text']
     }
   }
 ]

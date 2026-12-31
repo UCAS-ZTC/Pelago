@@ -6,7 +6,7 @@ import {
   optStrArray,
   reqBoundedStr
 } from './pelago-direct-collab-executor-dev'
-import type { PelagoDirectQuestionToolName } from './pelago-direct-collab-tool-defs-questions'
+import type { PelagoDirectQuestionToolName } from '../pelago-tools'
 import type { PelagoDirectCollabCaller, PelagoDirectCollabServices } from './pelago-direct-collab-types'
 
 export async function askCollabDelegationQuestion(

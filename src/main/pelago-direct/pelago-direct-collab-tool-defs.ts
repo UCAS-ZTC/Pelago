@@ -5,31 +5,23 @@ import {
   cardIrToolsForGroup,
   cardToolNamesForGroup,
   isPelagoDirectA2aToolName,
+  isPelagoDirectSubordinateToolName,
   type CardToolNameInGroup
 } from '../pelago-tools'
 import { defaultDirectToolRegistry } from './pelago-direct-tool-registry'
 import { PELAGO_DIRECT_PIPELINE_AND_MEMORY_TOOLS } from './pelago-direct-collab-tool-defs-ops'
-import { PELAGO_DIRECT_DASHBOARD_CARD_TOOL } from './pelago-direct-collab-tool-defs-cards'
 import { PELAGO_DIRECT_MODEL_SUBRUN_TOOLS } from './pelago-direct-collab-tool-defs-model'
-import { PELAGO_DIRECT_TEAMMATE_TOOLS } from './pelago-direct-collab-tool-defs-teammate'
 import {
-  isPelagoDirectDevAndArtifactToolName,
-  PELAGO_DIRECT_DEV_AND_ARTIFACT_TOOL_NAMES,
-  PELAGO_DIRECT_DEV_AND_ARTIFACT_TOOLS
+  HANDWRITTEN_DEV_AND_ARTIFACT_TOOL_NAMES,
+  HANDWRITTEN_DEV_AND_ARTIFACT_TOOLS,
+  isPelagoDirectDevAndArtifactToolName
 } from './pelago-direct-collab-tool-defs-dev'
 import {
-  isPelagoDirectSubordinateToolName,
-  PELAGO_DIRECT_SUBORDINATE_TOOL_NAMES,
-  PELAGO_DIRECT_SUBORDINATE_TOOLS
-} from './pelago-direct-collab-tool-defs-subordinate'
-import {
-  PELAGO_DIRECT_QUESTION_TOOL_NAMES,
-  PELAGO_DIRECT_QUESTION_TOOLS
-} from './pelago-direct-collab-tool-defs-questions'
+  PELAGO_DIRECT_AUTOMATION_MANAGE_TOOL_NAMES,
+  PELAGO_DIRECT_AUTOMATION_MANAGE_TOOLS
+} from './pelago-direct-collab-tool-defs-automation-manage'
 import {
   isPelagoDirectAutomationToolName,
-  PELAGO_DIRECT_AUTOMATION_TOOL_NAMES,
-  PELAGO_DIRECT_AUTOMATION_TOOLS,
   selectDirectCollabTools
 } from './pelago-direct-collab-tool-defs-automation'
 export {
@@ -40,14 +32,14 @@ export {
 }
 
 export const HANDWRITTEN_COLLAB_TOOL_NAMES = [
-  'delegation_report', 'delegation_escalate', 'delegation_action',
-  'delegation_list', ...PELAGO_DIRECT_QUESTION_TOOL_NAMES,
-  'model_runs', 'model_stop', 'teammate_send', 'teammate_reply', 'dashboard_card_upsert',
-  'pipeline_list', 'pipeline_create', 'pipeline_run', 'pipeline_run_status',
-  'shared_memory_read', 'shared_memory_write',
-  ...PELAGO_DIRECT_DEV_AND_ARTIFACT_TOOL_NAMES,
-  ...PELAGO_DIRECT_SUBORDINATE_TOOL_NAMES,
-  ...PELAGO_DIRECT_AUTOMATION_TOOL_NAMES
+  'model_runs',
+  'model_stop',
+  'pipeline_list',
+  'pipeline_create',
+  'pipeline_run',
+  'pipeline_run_status',
+  ...HANDWRITTEN_DEV_AND_ARTIFACT_TOOL_NAMES,
+  ...PELAGO_DIRECT_AUTOMATION_MANAGE_TOOL_NAMES
 ] as const
 
 export type PelagoDirectCollabToolName =
@@ -59,15 +51,33 @@ export const PELAGO_DIRECT_COLLAB_TOOL_NAMES = mergeOrderedNames<PelagoDirectCol
   generated: cardToolNamesForGroup('collab'),
   handwritten: HANDWRITTEN_COLLAB_TOOL_NAMES,
   insertBefore: {
-    delegation_dispatch: 'delegation_report',
+    delegation_dispatch: 'model_runs',
+    delegation_report: 'model_runs',
+    delegation_escalate: 'model_runs',
+    delegation_action: 'model_runs',
+    delegation_list: 'model_runs',
+    delegation_ask: 'model_runs',
+    delegation_answer: 'model_runs',
+    delegation_progress: 'model_runs',
     approval_decide: 'model_runs',
     approval_request: 'model_runs',
+    teammate_send: 'pipeline_list',
+    teammate_reply: 'pipeline_list',
+    dashboard_card_upsert: 'pipeline_list',
+    shared_memory_read: 'draft_email',
+    shared_memory_write: 'draft_email',
     im_send_file: 'draft_email',
-    draft_email: 'workspace_list',
-    company_tool_add: 'workspace_list',
-    company_overview: 'workspace_list',
-    a2a_list_peers: 'subordinate_inspect',
-    a2a_delegate: 'subordinate_inspect'
+    draft_email: 'company_tool_add',
+    company_tool_add: 'code_task_start',
+    company_overview: 'code_task_start',
+    workspace_list: 'code_task_start',
+    artifact_inspect: 'automation_create',
+    a2a_list_peers: 'automation_create',
+    a2a_delegate: 'automation_create',
+    subordinate_inspect: 'automation_create',
+    subordinate_write: 'automation_create',
+    governance_matrix: 'automation_create',
+    run_result: 'automation_create'
   }
 })
 
@@ -86,95 +96,10 @@ export function isReadOnlyDirectCollabToolName(name: string): boolean {
 
 /** Hand-written native collaboration tools not yet migrated to tool cards. */
 export const HANDWRITTEN_COLLAB_TOOLS: readonly ModelFabricIrTool[] = [
-  {
-    name: 'delegation_report',
-    description:
-      'Submit your completed deliverable report upward for an assigned delegation. Prefer this native tool over shell commands.',
-    inputSchema: {
-      type: 'object',
-      properties: {
-        delegation_id: {
-          type: 'string',
-          description: 'Optional delegation ID (`D-...`); defaults to the active delegation bound to this session.'
-        },
-        summary: {
-          type: 'string',
-          description: 'Concise, clear deliverable summary (multiline & quotes supported).'
-        },
-        deliverable_paths: {
-          type: 'array',
-          description: 'Optional absolute paths of deliverable files written into your workspace or Shared Deliverable Workspaces.',
-          items: { type: 'string' }
-        },
-        checks: {
-          type: 'array',
-          description: 'Optional list of checks you ran and their outcomes (one sentence each, max 12).',
-          items: { type: 'string' }
-        },
-        artifact_ids: {
-          type: 'array',
-          description: 'Optional VerifiedArtifact IDs (`art_...`) produced by `extract_grounded` or received from subordinates.',
-          items: { type: 'string' }
-        }
-      },
-      required: ['summary']
-    }
-  },
-  {
-    name: 'delegation_escalate',
-    description: 'Escalate a blocker or warning upward to your direct manager or owner.',
-    inputSchema: {
-      type: 'object',
-      properties: {
-        delegation_id: {
-          type: 'string',
-          description: 'Optional delegation ID (`D-...`) currently blocked.'
-        },
-        reason: { type: 'string', description: 'Clear explanation of the blocker and what is needed.' },
-        severity: {
-          type: 'string',
-          enum: ['warn', 'blocker'],
-          description: 'Escalation severity (default `blocker`).'
-        }
-      },
-      required: ['reason']
-    }
-  },
-  {
-    name: 'delegation_action',
-    description: 'Accept, reject (with rework feedback), or cancel a delegation, or batch-accept reported delegations you issued (`action: "accept"` with `batch_id`).',
-    inputSchema: {
-      type: 'object',
-      properties: {
-        delegation_id: { type: 'string', description: 'Target delegation ID (`D-...`). Pass either `delegation_id` or `batch_id`.' },
-        batch_id: { type: 'string', description: 'Batch ID to accept all reported delegations you issued (only with `action: "accept"`).' },
-        action: { type: 'string', enum: ['accept', 'reject', 'cancel'], description: 'Settlement action to take.' },
-        note: { type: 'string', description: 'Optional short note on what you checked when accepting.' },
-        feedback: { type: 'string', description: 'Rework feedback (required when rejecting) or cancellation reason.' }
-      },
-      required: ['action']
-    }
-  },
-  {
-    name: 'delegation_list',
-    description: 'List delegations visible to you (assigned to you, issued by you, or within your reporting tree).',
-    inputSchema: {
-      type: 'object',
-      properties: {
-        batch_id: { type: 'string', description: 'Optional batch ID filter.' },
-        active_only: { type: 'boolean', description: 'Return only active/in-progress delegations.' },
-        limit: { type: 'integer', description: 'Maximum rows to return (default 20, max 50).' }
-      }
-    }
-  },
-  ...PELAGO_DIRECT_QUESTION_TOOLS,
   ...PELAGO_DIRECT_MODEL_SUBRUN_TOOLS,
-  ...PELAGO_DIRECT_TEAMMATE_TOOLS,
-  PELAGO_DIRECT_DASHBOARD_CARD_TOOL,
   ...PELAGO_DIRECT_PIPELINE_AND_MEMORY_TOOLS,
-  ...PELAGO_DIRECT_DEV_AND_ARTIFACT_TOOLS,
-  ...PELAGO_DIRECT_SUBORDINATE_TOOLS,
-  ...PELAGO_DIRECT_AUTOMATION_TOOLS
+  ...HANDWRITTEN_DEV_AND_ARTIFACT_TOOLS,
+  ...PELAGO_DIRECT_AUTOMATION_MANAGE_TOOLS
 ]
 
 export const PELAGO_DIRECT_COLLAB_TOOLS: readonly ModelFabricIrTool[] = mergeOrderedItems({
@@ -183,15 +108,33 @@ export const PELAGO_DIRECT_COLLAB_TOOLS: readonly ModelFabricIrTool[] = mergeOrd
   handwritten: HANDWRITTEN_COLLAB_TOOLS,
   getKey: (tool) => tool.name,
   insertBefore: {
-    delegation_dispatch: 'delegation_report',
+    delegation_dispatch: 'model_runs',
+    delegation_report: 'model_runs',
+    delegation_escalate: 'model_runs',
+    delegation_action: 'model_runs',
+    delegation_list: 'model_runs',
+    delegation_ask: 'model_runs',
+    delegation_answer: 'model_runs',
+    delegation_progress: 'model_runs',
     approval_decide: 'model_runs',
     approval_request: 'model_runs',
-    company_tool_add: 'teammate_send',
-    company_overview: 'teammate_send',
+    company_tool_add: 'pipeline_list',
+    company_overview: 'pipeline_list',
+    teammate_send: 'pipeline_list',
+    teammate_reply: 'pipeline_list',
+    dashboard_card_upsert: 'pipeline_list',
+    shared_memory_read: 'draft_email',
+    shared_memory_write: 'draft_email',
     im_send_file: 'draft_email',
-    draft_email: 'workspace_list',
-    a2a_list_peers: 'subordinate_inspect',
-    a2a_delegate: 'subordinate_inspect'
+    draft_email: 'code_task_start',
+    workspace_list: 'code_task_start',
+    artifact_inspect: 'automation_create',
+    a2a_list_peers: 'automation_create',
+    a2a_delegate: 'automation_create',
+    subordinate_inspect: 'automation_create',
+    subordinate_write: 'automation_create',
+    governance_matrix: 'automation_create',
+    run_result: 'automation_create'
   }
 })
 

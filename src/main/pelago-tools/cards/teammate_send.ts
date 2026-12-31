@@ -1,11 +1,13 @@
-// Flat 4-dialect-safe JSON schemas for native in-process peer messaging (`teammate_send`, `teammate_reply`).
-import type { ModelFabricIrTool } from '../model-fabric/model-fabric-ir-types'
+import { TEAMMATE_SEND_SHARED_CARD } from '../../../shared/pelago-tools/cards/teammate_send'
+import type { PelagoToolCard } from '../tool-card-types'
 
-export const PELAGO_DIRECT_TEAMMATE_TOOLS: readonly ModelFabricIrTool[] = [
-  {
-    name: 'teammate_send',
+export const TEAMMATE_SEND_CARD = {
+  ...TEAMMATE_SEND_SHARED_CARD,
+  group: 'collab' as const,
+  model: {
     description:
       'Ask a peer or cross-department colleague (`question` or peer `handoff`) in-process; assign work to subordinates with `delegation_dispatch` instead (a subordinate `handoff` without `new_chat` is automatically tracked as a formal delegation). Never use run_shell with `pelago orchestration send`.',
+    compactDescription: null,
     inputSchema: {
       type: 'object',
       properties: {
@@ -23,25 +25,26 @@ export const PELAGO_DIRECT_TEAMMATE_TOOLS: readonly ModelFabricIrTool[] = [
         }
       },
       required: ['to_bot', 'kind', 'body']
-    }
+    },
+    searchKeywords: [] as const
   },
-  {
-    name: 'teammate_reply',
-    description:
-      'Reply directly in-process to an incoming teammate orchestration message by its message_id (`msg_...`). Always use this native tool to answer peer questions or handoffs — NEVER use run_shell with `orchestration reply`.',
-    inputSchema: {
-      type: 'object',
-      properties: {
-        message_id: {
-          type: 'string',
-          description: 'The exact orchestration message id (e.g. msg_...) to reply to.'
-        },
-        body: {
-          type: 'string',
-          description: 'Concise reply body for the requesting teammate.'
-        }
-      },
-      required: ['message_id', 'body']
-    }
-  }
-]
+  descriptor: {
+    accessKind: 'collab' as const,
+    compactCategory: 'collaboration' as const,
+    untrustedOutput: false,
+    managerOnly: false,
+    readOnlyCollab: false
+  },
+  aliases: {
+    names: [] as const,
+    noFuzzyTarget: false
+  },
+  cliTier: 'routine' as const,
+  fromFile: null,
+  delegationActivity: null,
+  backgroundPromotion: {
+    promotable: true,
+    labelMode: 'default' as const
+  },
+  toolWordsTranslations: null
+} satisfies PelagoToolCard

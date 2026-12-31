@@ -3,6 +3,7 @@ import { A2A_DELEGATE_CARD } from './cards/a2a_delegate'
 import { A2A_LIST_PEERS_CARD } from './cards/a2a_list_peers'
 import { APPROVAL_DECIDE_CARD } from './cards/approval_decide'
 import { APPROVAL_REQUEST_CARD } from './cards/approval_request'
+import { ARTIFACT_INSPECT_CARD } from './cards/artifact_inspect'
 import { AUTOMATION_EMERGENCY_STOP_CARD } from './cards/automation_emergency_stop'
 import { BROWSER_CLICK_CARD } from './cards/browser_click'
 import { BROWSER_OPEN_CARD } from './cards/browser_open'
@@ -14,35 +15,64 @@ import { COMPANY_OVERVIEW_CARD } from './cards/company_overview'
 import { COMPANY_TOOL_ADD_CARD } from './cards/company_tool_add'
 import { CREATE_DOCUMENT_CARD } from './cards/create_document'
 import { CREATE_SPREADSHEET_CARD } from './cards/create_spreadsheet'
+import { DASHBOARD_CARD_UPSERT_CARD } from './cards/dashboard_card_upsert'
+import { DELEGATION_ACTION_CARD } from './cards/delegation_action'
+import { DELEGATION_ANSWER_CARD } from './cards/delegation_answer'
+import { DELEGATION_ASK_CARD } from './cards/delegation_ask'
 import { DELEGATION_DISPATCH_CARD } from './cards/delegation_dispatch'
+import { DELEGATION_ESCALATE_CARD } from './cards/delegation_escalate'
+import { DELEGATION_LIST_CARD } from './cards/delegation_list'
+import { DELEGATION_PROGRESS_CARD } from './cards/delegation_progress'
+import { DELEGATION_REPORT_CARD } from './cards/delegation_report'
 import { DRAFT_EMAIL_CARD } from './cards/draft_email'
 import { EDIT_DOCUMENT_CARD } from './cards/edit_document'
 import { EDIT_PRESENTATION_CARD } from './cards/edit_presentation'
 import { EDIT_SPREADSHEET_CARD } from './cards/edit_spreadsheet'
 import { GENERATE_PRESENTATION_CARD } from './cards/generate_presentation'
+import { GOVERNANCE_MATRIX_CARD } from './cards/governance_matrix'
 import { IM_SEND_FILE_CARD } from './cards/im_send_file'
 import { READ_FILE_CARD } from './cards/read_file'
 import { RESOLVE_REFERENCE_CARD } from './cards/resolve_reference'
 import { RUN_HISTORY_CARD } from './cards/run_history'
+import { RUN_RESULT_CARD } from './cards/run_result'
 import { SERVER_COPY_CARD } from './cards/server_copy'
 import { SERVER_RUN_CARD } from './cards/server_run'
+import { SHARED_MEMORY_READ_CARD } from './cards/shared_memory_read'
+import { SHARED_MEMORY_WRITE_CARD } from './cards/shared_memory_write'
+import { SUBORDINATE_INSPECT_CARD } from './cards/subordinate_inspect'
+import { SUBORDINATE_WRITE_CARD } from './cards/subordinate_write'
+import { TEAMMATE_REPLY_CARD } from './cards/teammate_reply'
+import { TEAMMATE_SEND_CARD } from './cards/teammate_send'
 import { UNDO_FILE_CHANGE_CARD } from './cards/undo_file_change'
 import { VAULT_HTTP_REQUEST_CARD } from './cards/vault_http_request'
 import { VAULT_LIST_CREDENTIALS_CARD } from './cards/vault_list_credentials'
 import { VERIFY_PRESENTATION_CARD } from './cards/verify_presentation'
 import { WEB_FETCH_CARD } from './cards/web_fetch'
 import { WEB_SEARCH_CARD } from './cards/web_search'
+import { WORKSPACE_LIST_CARD } from './cards/workspace_list'
 import type { PelagoToolCard, PelagoToolGroup } from './tool-card-types'
 
 export {
   A2A_DELEGATE_CARD,
   A2A_LIST_PEERS_CARD,
   APPROVAL_REQUEST_CARD,
+  ARTIFACT_INSPECT_CARD,
   AUTOMATION_EMERGENCY_STOP_CARD,
+  DASHBOARD_CARD_UPSERT_CARD,
+  DELEGATION_ANSWER_CARD,
+  DELEGATION_ASK_CARD,
+  DELEGATION_PROGRESS_CARD,
+  GOVERNANCE_MATRIX_CARD,
   READ_FILE_CARD,
   RESOLVE_REFERENCE_CARD,
   RUN_HISTORY_CARD,
-  UNDO_FILE_CHANGE_CARD
+  RUN_RESULT_CARD,
+  SUBORDINATE_INSPECT_CARD,
+  SUBORDINATE_WRITE_CARD,
+  TEAMMATE_REPLY_CARD,
+  TEAMMATE_SEND_CARD,
+  UNDO_FILE_CHANGE_CARD,
+  WORKSPACE_LIST_CARD
 }
 
 export const TOOL_CARDS = [
@@ -70,13 +100,31 @@ export const TOOL_CARDS = [
   SERVER_RUN_CARD,
   SERVER_COPY_CARD,
   DELEGATION_DISPATCH_CARD,
+  DELEGATION_REPORT_CARD,
+  DELEGATION_ESCALATE_CARD,
+  DELEGATION_ACTION_CARD,
+  DELEGATION_LIST_CARD,
+  DELEGATION_ASK_CARD,
+  DELEGATION_ANSWER_CARD,
+  DELEGATION_PROGRESS_CARD,
   APPROVAL_DECIDE_CARD,
   APPROVAL_REQUEST_CARD,
   COMPANY_TOOL_ADD_CARD,
   COMPANY_OVERVIEW_CARD,
+  TEAMMATE_SEND_CARD,
+  TEAMMATE_REPLY_CARD,
+  DASHBOARD_CARD_UPSERT_CARD,
+  SHARED_MEMORY_READ_CARD,
+  SHARED_MEMORY_WRITE_CARD,
   IM_SEND_FILE_CARD,
+  WORKSPACE_LIST_CARD,
+  ARTIFACT_INSPECT_CARD,
   A2A_LIST_PEERS_CARD,
   A2A_DELEGATE_CARD,
+  SUBORDINATE_INSPECT_CARD,
+  SUBORDINATE_WRITE_CARD,
+  GOVERNANCE_MATRIX_CARD,
+  RUN_RESULT_CARD,
   RUN_HISTORY_CARD,
   AUTOMATION_EMERGENCY_STOP_CARD
 ] as const

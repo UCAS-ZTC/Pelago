@@ -28,7 +28,7 @@ function put(tier: PelagoCliCommandTier, prefix: string, leaves: string): void {
 put('view', '', 'status agent-context')
 put('view', 'host', 'list')
 put('view', 'project', 'list setups')
-put('view', 'repo', 'list show search-refs')
+put('view', 'repo', 'show search-refs')
 put('view', 'worktree', 'list show ps current')
 put('view', 'reference', 'list find')
 put('view', 'skills', 'list get installed')
@@ -41,16 +41,14 @@ put('view', 'automations', 'list show runs trigger-options')
 put('view', 'event', 'log trace')
 put('view', 'event rules', 'list')
 put('view', 'event webhook', 'status')
-put('view', 'bot', 'list chats connectors tools inspect')
+put('view', 'bot', 'list chats connectors tools')
 put('view', 'bot work', 'list')
 put('view', 'bot org', 'tree')
-put('view', 'bot governance', 'matrix')
 put('view', 'bot dept', 'list memory-get memory-search')
-put('view', 'bot delegation', 'list')
 put('view', 'bot item', 'list show')
 put('view', 'bot card', 'list show')
-put('view', 'bot artifact', 'list show')
-put('view', 'bot shared-memory', 'list search topic-read history')
+put('view', 'bot artifact', 'list')
+put('view', 'bot shared-memory', 'list topic-read history')
 put('view', 'bot shared-soul', 'get')
 put('view', 'bot shared-defaults', 'get')
 put('view', 'bot model', 'catalog runs')
@@ -62,20 +60,20 @@ put('view', 'linear project', 'list')
 put('view', 'linear team', 'list members states labels')
 
 // Tier 2: employee's own everyday actions (host RBAC and policies still enforce who may do what).
-put('routine', 'bot', 'report escalate suggest memory-write skill-write')
+put('routine', 'bot', 'suggest skill-write')
 put('routine', 'bot item', 'add set comment done cancel')
-put('routine', 'bot card', 'upsert patch')
+put('routine', 'bot card', 'patch')
 put('routine', 'bot artifact', 'extract verify')
-put('routine', 'bot shared-memory', 'add topic-write')
+put('routine', 'bot shared-memory', 'topic-write')
 put('routine', 'bot dept', 'memory-add memory-set')
 put('routine', 'bot pipeline', 'upsert create confirm try discard run pause resume cancel')
 put('routine', 'bot model', 'stop')
-put('routine', 'bot delegation', 'accept reject cancel ask answer progress')
-put('routine', 'orchestration', 'send reply task-update worker-start check')
+put('routine', 'bot delegation', 'reject cancel')
+put('routine', 'orchestration', 'task-update worker-start check')
 
 // Tier 3: host-governed employee commands (the host RPC enforces self-ownership, org scope, or matter approval).
 put('host', 'automations', 'create edit remove run cancel-run trial-accept')
-put('host', 'bot', 'configure create return run-result')
+put('host', 'bot', 'configure create return')
 put('host', 'bot memory', 'forget')
 put('host', 'bot org', 'assign')
 put('host', 'bot dept', 'create update delete assign sync-channel memory-forget')
@@ -193,17 +191,32 @@ export const PELAGO_CLI_COMMAND_TIERS: Readonly<Record<string, PelagoCliCommandT
     handwritten: Object.entries(HANDWRITTEN_CLI_COMMAND_TIERS),
     allowSharedGeneratedKeys: true,
     insertBefore: {
+      'repo list': 'repo show',
       'bot overview': 'bot chats',
       'bot runs': 'bot chats',
+      'bot inspect': 'bot work list',
+      'bot governance matrix': 'bot dept list',
+      'bot delegation list': 'bot item list',
+      'bot artifact show': 'bot shared-memory list',
+      'bot shared-memory search': 'bot shared-memory topic-read',
       'bot vault list': 'bot doc read',
       'bot a2a list': 'bot doc read',
       'bot doc read': 'orchestration worker-show',
       'bot doc check': 'orchestration worker-show',
       'bot ref show': 'bot browser snapshot',
       'bot browser snapshot': 'orchestration worker-show',
+      'bot report': 'bot dispatch',
+      'bot escalate': 'bot dispatch',
       'bot dispatch': 'bot suggest',
+      'bot memory-write': 'bot skill-write',
+      'bot card upsert': 'bot card patch',
+      'bot shared-memory add': 'bot shared-memory topic-write',
       'bot approval decide': 'bot model stop',
       'bot approval request': 'bot model stop',
+      'bot delegation accept': 'bot delegation reject',
+      'bot delegation ask': 'bot doc write',
+      'bot delegation answer': 'bot doc write',
+      'bot delegation progress': 'bot doc write',
       'bot doc write': 'orchestration send',
       'bot doc edit': 'orchestration send',
       'bot doc undo': 'orchestration send',
@@ -212,6 +225,9 @@ export const PELAGO_CLI_COMMAND_TIERS: Readonly<Record<string, PelagoCliCommandT
       'bot browser open': 'orchestration send',
       'bot browser scroll': 'orchestration send',
       'bot browser screenshot': 'orchestration send',
+      'orchestration send': 'orchestration task-update',
+      'orchestration reply': 'orchestration task-update',
+      'bot run-result': 'bot memory forget',
       'bot emergency-stop': 'bot memory forget',
       'bot im send-file': 'bot vault request',
       'bot vault request': 'bot company-tool add',

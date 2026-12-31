@@ -1,6 +1,6 @@
 # Pelago Tool Cards
 
-Each migrated built-in tool (33 so far: all `office`, `presentation`, `web`, `browser`, `vault`, `server`, `a2a`, `approval`, `company`, and `runs` tools, plus `read_file`, `undo_file_change`, `resolve_reference`, `draft_email`, `delegation_dispatch`, and `im_send_file`) has one plain-data card split by process boundary:
+Each migrated built-in tool (51 so far: all `office`, `presentation`, `web`, `browser`, `vault`, `server`, `a2a`, `approval`, `company`, `runs`, `delegation`, `teammate`, `subordinate`, `shared_memory`, and `dashboard_card` tools, plus `read_file`, `undo_file_change`, `resolve_reference`, `draft_email`, `im_send_file`, `run_result`, `workspace_list`, and `artifact_inspect`) has one plain-data card split by process boundary:
 
 - `src/shared/pelago-tools/cards/<tool>.ts` (`PelagoToolSharedCard`): renderer/CLI/mobile-safe metadata (icon category, activity name, i18n tool-words key, line-label spec, CLI command, `PELAGO_EMPLOYEE_TOOLS` flag, approval kind/copy). Shared approval copy lives in `src/shared/pelago-tools/shared-approval-specs.ts`. Never imports `src/main`.
 - `src/main/pelago-tools/cards/<tool>.ts` (`PelagoToolCard`): spreads its shared card and adds model description/schema, compact description/keywords, `DirectToolDescriptor`, aliases/no-fuzzy, CLI command tier, `--from` spec, delegation progress phrase key, background promotion, and trilingual tool-word verification strings. Shared description/keyword fragments live in `src/main/pelago-tools/cards/shared-snippets.ts`.
@@ -12,13 +12,13 @@ Cards hold **what a tool is**, never **how it runs** (execution, approval logic,
 Target end state: **1 card + 1 executor function**. Today, adding one new employee tool requires:
 
 1. **Card data (4 files — 2 card files + 2 barrel registrations):**
-   - Create `src/shared/pelago-tools/cards/<tool>.ts` and register it in `src/shared/pelago-tools/index.ts`.
+   - Create `src/shared/pelago-tools/cards/<tool>.ts` and register it in `src/shared/pelago-tools/card-registry.ts`.
    - Create `src/main/pelago-tools/cards/<tool>.ts` and register it in `src/main/pelago-tools/card-registry.ts`.
    - Why 2+2 instead of 1: renderer/CLI bundles cannot import `src/main`, and static barrels keep Vite/esbuild bundling deterministic without filesystem scanning.
 2. **Executor (1–2 files):**
    - Implement the executor and register it in `DIRECT_SANDBOXED_TOOL_EXECUTORS` (`src/main/pelago-direct/pelago-direct-tool-runner.ts`) or `executeDirectCollabTool` (`pelago-direct-collab-executor.ts`).
 
-The declarative metadata tables (model definitions for all migrated groups `office`/`presentation`/`web`/`browser`/`vault`/`server`/`collab`, descriptors, compact catalog/keywords, aliases/no-fuzzy, `PELAGO_NATIVE_TOOL_COMMANDS`, `pelago-cli-command-tiers`, icons, activity words, line labels, `pelagoToolWords`, delegation activity, background promotion, approval copy for card-owned kinds, `argsFromFile`, and `PELAGO_EMPLOYEE_TOOLS` — now 100% card-generated) pick up the new card automatically. Legacy `office`, `presentation`, `web`, `browser`, `read_file`, `vault`, `server`, `a2a`, and `approval` def files have been deleted and replaced by exports from `src/main/pelago-tools/index.ts`.
+The declarative metadata tables (model definitions for all migrated groups `office`/`presentation`/`web`/`browser`/`vault`/`server`/`collab`, descriptors, compact catalog/keywords, aliases/no-fuzzy, `PELAGO_NATIVE_TOOL_COMMANDS`, `pelago-cli-command-tiers`, icons, activity words, line labels, `pelagoToolWords`, delegation activity, background promotion, approval copy for card-owned kinds, `argsFromFile`, and `PELAGO_EMPLOYEE_TOOLS` — now 100% card-generated) pick up the new card automatically. Legacy `office`, `presentation`, `web`, `browser`, `read_file`, `vault`, `server`, `a2a`, `approval`, `questions`, `teammate`, `subordinate`, and `cards` def files have been deleted and replaced by exports from `src/main/pelago-tools/index.ts`.
 
 ## Remaining places still touched today (and why)
 
@@ -29,5 +29,5 @@ The declarative metadata tables (model definitions for all migrated groups `offi
 
 ## Guards
 
-- `src/main/pelago-tools/tool-tables-snapshot.test.ts` & `tool-tables-snapshot-round3.test.ts`: byte-for-byte baseline snapshots of all tool tables and edge cases (order included).
+- `src/main/pelago-tools/tool-tables-snapshot.test.ts`, `-round2`, `-round3`, and `-round4`: byte-for-byte baseline snapshots of all tool tables and edge cases (order included).
 - `src/main/pelago-tools/tool-cards-integrity.test.ts`: fails on any card/hand-written overlap, missing generated entry, conflicting shared approval copy, or `Object.prototype` lookup leak.

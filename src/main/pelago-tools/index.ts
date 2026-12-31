@@ -7,12 +7,24 @@ import {
   A2A_DELEGATE_CARD,
   A2A_LIST_PEERS_CARD,
   APPROVAL_REQUEST_CARD,
+  ARTIFACT_INSPECT_CARD,
+  DASHBOARD_CARD_UPSERT_CARD,
+  DELEGATION_ANSWER_CARD,
+  DELEGATION_ASK_CARD,
+  DELEGATION_PROGRESS_CARD,
+  GOVERNANCE_MATRIX_CARD,
   READ_FILE_CARD,
   RESOLVE_REFERENCE_CARD,
+  RUN_RESULT_CARD,
+  SUBORDINATE_INSPECT_CARD,
+  SUBORDINATE_WRITE_CARD,
+  TEAMMATE_REPLY_CARD,
+  TEAMMATE_SEND_CARD,
   TOOL_CARD_BY_NAME,
   TOOL_CARD_NAMES,
   TOOL_CARDS,
   UNDO_FILE_CHANGE_CARD,
+  WORKSPACE_LIST_CARD,
   type AUTOMATION_EMERGENCY_STOP_CARD,
   type CardToolName,
   type CardToolNameInGroup,
@@ -62,6 +74,12 @@ export const PELAGO_DIRECT_UNDO_FILE_TOOL: ModelFabricIrTool = cardIrTool(UNDO_F
 export const PELAGO_DIRECT_REFERENCE_TOOL: ModelFabricIrTool = cardIrTool(RESOLVE_REFERENCE_CARD)
 export const PELAGO_DIRECT_APPROVAL_REQUEST_TOOL: ModelFabricIrTool =
   cardIrTool(APPROVAL_REQUEST_CARD)
+export const PELAGO_DIRECT_DASHBOARD_CARD_TOOL: ModelFabricIrTool =
+  cardIrTool(DASHBOARD_CARD_UPSERT_CARD)
+export const PELAGO_DIRECT_RUN_RESULT_TOOL: ModelFabricIrTool = cardIrTool(RUN_RESULT_CARD)
+export const PELAGO_DIRECT_WORKSPACE_LIST_TOOL: ModelFabricIrTool = cardIrTool(WORKSPACE_LIST_CARD)
+export const PELAGO_DIRECT_ARTIFACT_INSPECT_TOOL: ModelFabricIrTool =
+  cardIrTool(ARTIFACT_INSPECT_CARD)
 
 export type PelagoDirectOfficeToolName = CardToolNameInGroup<'office'>
 export const PELAGO_DIRECT_OFFICE_TOOL_NAMES: readonly PelagoDirectOfficeToolName[] =
@@ -136,6 +154,42 @@ const PELAGO_DIRECT_A2A_TOOL_SET: ReadonlySet<string> = new Set(PELAGO_DIRECT_A2
 
 export function isPelagoDirectA2aToolName(name: string): name is PelagoDirectA2aToolName {
   return PELAGO_DIRECT_A2A_TOOL_SET.has(name)
+}
+
+const QUESTION_TOOL_CARDS = [
+  DELEGATION_ASK_CARD,
+  DELEGATION_ANSWER_CARD,
+  DELEGATION_PROGRESS_CARD
+] as const
+export type PelagoDirectQuestionToolName = (typeof QUESTION_TOOL_CARDS)[number]['name']
+export const PELAGO_DIRECT_QUESTION_TOOL_NAMES: readonly PelagoDirectQuestionToolName[] =
+  QUESTION_TOOL_CARDS.map((card) => card.name)
+export const PELAGO_DIRECT_QUESTION_TOOLS: readonly ModelFabricIrTool[] =
+  QUESTION_TOOL_CARDS.map(cardIrTool)
+
+const TEAMMATE_TOOL_CARDS = [TEAMMATE_SEND_CARD, TEAMMATE_REPLY_CARD] as const
+export const PELAGO_DIRECT_TEAMMATE_TOOLS: readonly ModelFabricIrTool[] =
+  TEAMMATE_TOOL_CARDS.map(cardIrTool)
+
+const SUBORDINATE_TOOL_CARDS = [
+  SUBORDINATE_INSPECT_CARD,
+  SUBORDINATE_WRITE_CARD,
+  GOVERNANCE_MATRIX_CARD
+] as const
+export type PelagoDirectSubordinateToolName = (typeof SUBORDINATE_TOOL_CARDS)[number]['name']
+export const PELAGO_DIRECT_SUBORDINATE_TOOL_NAMES: readonly PelagoDirectSubordinateToolName[] =
+  SUBORDINATE_TOOL_CARDS.map((card) => card.name)
+export const PELAGO_DIRECT_SUBORDINATE_TOOLS: readonly ModelFabricIrTool[] =
+  SUBORDINATE_TOOL_CARDS.map(cardIrTool)
+
+const PELAGO_DIRECT_SUBORDINATE_TOOL_SET: ReadonlySet<string> = new Set(
+  PELAGO_DIRECT_SUBORDINATE_TOOL_NAMES
+)
+
+export function isPelagoDirectSubordinateToolName(
+  name: string
+): name is PelagoDirectSubordinateToolName {
+  return PELAGO_DIRECT_SUBORDINATE_TOOL_SET.has(name)
 }
 
 export type PelagoDirectRunsToolName =
