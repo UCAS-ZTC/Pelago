@@ -100,9 +100,9 @@ describe('Pelago shell Help and More menu across expanded, rail, and engineering
     openDropdownTrigger(moreTrigger)
     fireEvent.click(await screen.findByRole('menuitem', { name: 'Restart Pelago' }))
 
-    // Restart must ask first and explain that running tasks keep going.
+    // Restart must ask first and say what happens to work in progress.
     expect(mocks.restartApp).not.toHaveBeenCalled()
-    expect(await screen.findByText(/Tasks already running will keep going/i)).toBeTruthy()
+    expect(await screen.findByText(/Work in progress stops/i)).toBeTruthy()
 
     fireEvent.click(screen.getByRole('button', { name: 'Restart Pelago' }))
     await waitFor(() => {
