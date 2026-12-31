@@ -27,6 +27,8 @@ export const ToolRecordSchema = lazyZodSchema(() =>
     // Files of earlier versions lack these.
     okAt: z.number().nullable().default(null),
     failingSince: z.number().nullable().default(null),
+    /** How long its program took at its last start, until it was there or had failed. */
+    startMs: z.number().nullable().default(null),
     waiting: z.array(z.object({ botId: z.string(), sessionId: z.string() })).default([])
   })
 )
@@ -34,7 +36,7 @@ export type ToolRecord = z.infer<typeof ToolRecordSchema>
 
 export const emptyToolRecord = (): ToolRecord => ({
   ok: null, problem: null, detail: null, checkedAt: null, lastUse: null, uses: {}, addedBy: null, addedAt: null,
-  okAt: null, failingSince: null, waiting: []
+  okAt: null, failingSince: null, startMs: null, waiting: []
 })
 
 export function readToolRecord(value: unknown): ToolRecord | null {

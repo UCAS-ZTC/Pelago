@@ -17,12 +17,7 @@ import {
   McpServerUpdate,
   McpServersList
 } from '../../../../shared/rpc-contract/mcp-servers-params'
-import { botToolsEpoch } from '../../../bots/bot-tools-revision'
-import {
-  cancelHostListHealthChecks,
-  joinHostListHealthCheck
-} from '../../../mcp-servers/mcp-host-list-health-checks'
-import { giveLateSignIns } from '../../../bots/tool-oauth/bot-tool-late-sign-in'
+import { cancelHostListHealthChecks } from '../../../mcp-servers/mcp-host-list-health-checks'
 import { resolveBotToolInput } from '../../../bots/bot-tool-details'
 import {
   readMcpHostList,
@@ -34,7 +29,6 @@ import {
   updateMcpServer
 } from '../../../mcp-servers/mcp-host-list'
 import { addMcpServers } from '../../../mcp-servers/mcp-host-list-add'
-import { mcpHostListFolder } from '../../../mcp-servers/mcp-host-list-folder'
 import { withMcpAgentProblems } from '../../../mcp-servers/mcp-agent-problems'
 import { mcpServerConnection } from '../../../mcp-servers/mcp-server-connection'
 import { removeHostToolServer } from '../../../bots/pelago-company-tools/pelago-company-tool-rollback'
@@ -48,7 +42,7 @@ import {
   onHost,
   problemsClient
 } from './mcp-servers-auth'
-import { resolveHostMcpServerProblems } from './mcp-servers-problems'
+import { checkHostMcpServers } from './mcp-servers-problems'
 import {
   agentMcpImportHost,
   copyAgentMcpServer,
@@ -144,30 +138,7 @@ export const MCP_SERVER_METHODS = [
     params: McpServerProblems,
     handler: (params, context) => {
       assertHostMcpOwner(context)
-      return onHost(context, async () => {
-        const remote = params.scope === 'remote'
-        const folder = mcpHostListFolder()
-        // A chat's tray checks only its own servers, so it starts none it doesn't list.
-        const only = params.ids ? new Set(params.ids) : null
-        await giveLateSignIns(folder, only)
-        // One check per agent, scope and list write (epoch) at a time; falls back to safe local
-        // config validation on pure Pelago Direct hosts when no external CLI probe is available.
-        const problems = await joinHostListHealthCheck(
-          `${params.agent ?? 'auto'}\0${remote ? 'remote' : 'all'}\0${only ? [...only].sort().join(',') : '*'}\0${botToolsEpoch(folder)}`,
-          problemsClient(context, params.requestId),
-          context.signal,
-          (signal) =>
-            resolveHostMcpServerProblems({
-              runtime: context.runtime,
-              requestedAgent: params.agent,
-              remote,
-              only,
-              folder,
-              signal
-            })
-        )
-        return { problems }
-      })
+      return onHost(context, () => checkHostMcpServers(params, context))
     }
   }),
   defineMethod({

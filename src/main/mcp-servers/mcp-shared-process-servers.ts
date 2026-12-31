@@ -72,30 +72,46 @@ async function readSharedServers(folder: string): Promise<ReadonlyMap<string, Mc
   return servers
 }
 
-/** One folder's, the host list's in practice: another folder's read replaces it. */
-let sharedServersRead: {
-  folder: string
-  cache: IntegrationStateFileCache<ReadonlyMap<string, McpCommandServer>>
-} | null = null
-
-/**
- * The host list's shared command servers, by id. Every relay request asks, so the list is read
- * again only once its file changes.
- */
-export function sharedMcpProcessServers(
-  folder = mcpHostListFolder()
-): Promise<ReadonlyMap<string, McpCommandServer>> {
-  if (sharedServersRead?.folder !== folder) {
-    sharedServersRead = {
-      folder,
-      cache: createIntegrationStateFileCache({
-        filePath: () => botToolsPath(folder),
-        readFromDisk: () => readSharedServers(folder)
-      })
+/** Every command server of the list, by id; an id two entries hold names neither. */
+async function readCommandServers(folder: string): Promise<ReadonlyMap<string, McpCommandServer>> {
+  const servers = new Map<string, McpCommandServer>()
+  const twice = new Set<string>()
+  for (const { server, extras } of await entriesOf(folder)) {
+    if (typeof extras.id !== 'string' || !ID_PATTERN.test(extras.id)) {
+      continue
+    }
+    if (servers.has(extras.id)) {
+      twice.add(extras.id)
+    } else if (!('url' in server)) {
+      servers.set(extras.id, server)
     }
   }
-  return sharedServersRead.cache.get()
+  return new Map([...servers].filter(([id]) => !twice.has(id)))
 }
+
+type ServersRead = (folder?: string) => Promise<ReadonlyMap<string, McpCommandServer>>
+
+/** Every relay request asks, so the list is read again only once its file changes. Kept for one folder, the host
+ *  list's in practice: another folder's read replaces it. */
+function readOncePerChange(readFromDisk: (folder: string) => Promise<ReadonlyMap<string, McpCommandServer>>): ServersRead {
+  let kept: { folder: string; cache: IntegrationStateFileCache<ReadonlyMap<string, McpCommandServer>> } | null = null
+  return (folder = mcpHostListFolder()) => {
+    if (kept?.folder !== folder) {
+      kept = {
+        folder,
+        cache: createIntegrationStateFileCache({
+          filePath: () => botToolsPath(folder),
+          readFromDisk: () => readFromDisk(folder)
+        })
+      }
+    }
+    return kept.cache.get()
+  }
+}
+
+/** The host list's shared command servers, by id. */
+export const sharedMcpProcessServers = readOncePerChange(readSharedServers)
+export const mcpCommandServers = readOncePerChange(readCommandServers)
 
 /** The command server with `id` while it's set to share one process; null otherwise. */
 export async function sharedMcpProcessServer(

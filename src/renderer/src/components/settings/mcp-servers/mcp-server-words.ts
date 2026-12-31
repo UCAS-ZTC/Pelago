@@ -5,6 +5,8 @@ import { botToolSignInUnreadable } from '../../../../../shared/bot-tool-sign-in'
 import type { McpAgentProblem, McpServer } from '../../../../../shared/mcp-servers/mcp-servers'
 import { getAgentLabel } from '@/lib/agent-catalog/agent-catalog'
 import { isTuiAgent } from '../../../../../shared/agent-launch/catalog/tui-agent-config'
+import type { PelagoCompanyToolProblem } from '../../../../../shared/ztc-bots/pelago-company-tool'
+import { toolProblemWords } from '@/lib/company-tool/company-tool-state-words'
 import type { McpWorkspacesSummary } from './mcp-server-workspace-choice'
 
 export { mcpServerTitle } from '@/lib/mcp-server-title'
@@ -74,6 +76,14 @@ export function localizeMcpProblemDetail(
   return formatted
 }
 
+/** As the table of company tools says it. What the tool itself said goes before what helps in general. */
+function reasonWords(why: PelagoCompanyToolProblem, detail: string | undefined, t: Translate): string {
+  const { what, todo } = toolProblemWords(why, 'tool_server', t)
+  return why === 'does_not_start' || why === 'other' || why === 'program_missing'
+    ? [what, formatProblemDetail(detail)].filter(Boolean).join(' ')
+    : `${what} ${todo}`
+}
+
 export type McpRowStatus = {
   label: string
   /** success: no dot; attention: amber; failed: red. */
@@ -115,6 +125,9 @@ export function mcpServerStatus(
       tone: 'attention',
       replacesLine: false
     }
+  }
+  if (problem?.kind === 'failed' && problem.why) {
+    return { label: reasonWords(problem.why, problem.detail, t), tone: 'failed', replacesLine: true }
   }
   if (problem?.kind === 'failed') {
     const detail = localizeMcpProblemDetail(problem.detail, t)

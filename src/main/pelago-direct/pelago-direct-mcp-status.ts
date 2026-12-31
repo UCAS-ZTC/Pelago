@@ -24,6 +24,9 @@ import { scrubDirectToolText } from './pelago-direct-output-sanitizer'
 
 const MAX_CONCURRENT_CONNECTS = 6
 
+/** `detail`: words of the tool itself. */
+export type DirectMcpFailure = { problem: PelagoCompanyToolProblem | null; detail?: string }
+
 export function assertDirectMcpBotGrantLive(input: {
   disposed: boolean
   signal?: AbortSignal
@@ -114,7 +117,7 @@ export async function connectDirectMcpServerBatch(input: {
   handles: Map<string, PelagoDirectMcpServerHandle>
   lastFailedErrors: Map<string, string>
   /** What each failure said about the server. */
-  lastProblems?: Map<string, PelagoCompanyToolProblem | null>
+  lastProblems?: Map<string, DirectMcpFailure>
   createTransport?: (server: BotToolServer) => Promise<Transport>
 }): Promise<string[]> {
   const failedServers: string[] = []
@@ -173,7 +176,7 @@ export async function connectDirectMcpServerBatch(input: {
           callerVaultScope: input.callerVaultScope,
           vaultStore: input.vaultStore,
           signal: input.signal,
-          connectTimeoutMs: connectTimeoutOf(server, input.snapshot.sharedProcesses.has(server.name)),
+          connectTimeoutMs: connectTimeoutOf(server),
           createTransport: input.createTransport
         })
       })
@@ -211,7 +214,10 @@ export async function connectDirectMcpServerBatch(input: {
         }
       } else if (!input.signal?.aborted) {
         failedServers.push(server.name)
-        input.lastProblems?.set(server.name, res.reason instanceof DirectMcpConnectError ? res.reason.problem : null)
+        const { problem, detail } =
+          res.reason instanceof DirectMcpConnectError ? res.reason : { problem: null, detail: undefined }
+        const said = detail && scrubDirectToolText(detail, input.vaultSecrets).slice(0, 300)
+        input.lastProblems?.set(server.name, { problem, ...(said ? { detail: said } : {}) })
         const msg = scrubDirectToolText(
           res.reason instanceof Error ? res.reason.message : String(res.reason),
           input.vaultSecrets

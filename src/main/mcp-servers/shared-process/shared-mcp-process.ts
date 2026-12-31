@@ -9,6 +9,8 @@ import { signalProcessTree } from '@orca/process-host/process-tree-termination'
 import {
   SHARED_MCP_CALL_TIMEOUT_MS as CALL_TIMEOUT_MS,
   SHARED_MCP_START_TIMEOUT_MS as START_TIMEOUT_MS,
+  followChildEnd,
+  outcomeOf,
   SharedMcpStartFailed,
   terminateSharedMcpChildTree,
   type SharedMcpHandleOutcome
@@ -28,7 +30,7 @@ import {
   type Result
 } from '@modelcontextprotocol/sdk/types.js'
 import type { RequestHandlerExtra } from '@modelcontextprotocol/sdk/shared/protocol.js'
-import { ChildStdioMcpTransport, logChildStderr, type SharedMcpLaunch } from './child-stdio-mcp-transport'
+import { ChildStdioMcpTransport, type SharedMcpLaunch } from './child-stdio-mcp-transport'
 import { answerNoSession, answerSessionGone, cut } from './shared-mcp-http-answers'
 import { SharedMcpResourceSubscriptions } from './shared-mcp-resource-subscriptions'
 import { abortAll, initializeChild, McpPeer, minLoggingLevel } from './shared-mcp-peer'
@@ -109,7 +111,7 @@ export class SharedMcpProcess {
       const session = this.sessions.get(sessionId)
       if (session) {
         await serveAgentSession(session, req, res, body, () => this.stopped, normalize)
-        return !cut(res) && res.statusCode < 400 ? 'served' : 'rejected'
+        return outcomeOf(res, this.stopped)
       }
       answerSessionGone(res)
       return 'rejected'
@@ -149,11 +151,16 @@ export class SharedMcpProcess {
         void session.server.close()
         return 'rejected'
       }
-      return !cut(res) && res.statusCode < 400 ? 'served' : 'rejected'
+      return outcomeOf(res, this.stopped)
     } finally {
       this.waiting -= 1
       this.stopIfUnused()
     }
+  }
+
+  /** The child answered and runs. */
+  get isReady(): boolean {
+    return this.child !== null && !this.stopped
   }
 
   private startFailure: { error: unknown } | null = null
@@ -180,6 +187,7 @@ export class SharedMcpProcess {
   }
 
   private async start(prepare: () => Promise<SharedMcpLaunch>): Promise<void> {
+    let reasonOf = async (error: unknown): Promise<unknown> => error
     try {
       const launch = await prepare()
       if (this.stopped) {
@@ -197,7 +205,7 @@ export class SharedMcpProcess {
       })
       this.process = child
       this.exited = new Promise((resolve) => child.once('close', () => resolve()))
-      logChildStderr(this.name, child, launch.holdsKeys)
+      reasonOf = followChildEnd(this.name, child, launch, this.exited)
       child.once('error', (error) => {
         console.warn(`[mcp-servers] ${this.name}'s shared process failed to start`, error.message)
       })
@@ -217,8 +225,9 @@ export class SharedMcpProcess {
       if (this.stopRequested) {
         return
       }
-      this.startFailure = { error }
-      throw error
+      const reason = await reasonOf(error)
+      this.startFailure = { error: reason }
+      throw reason
     }
   }
 

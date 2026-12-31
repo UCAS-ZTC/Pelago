@@ -8,6 +8,8 @@ import { connectDirectMcpServerBatch } from './pelago-direct-mcp-status'
 
 /** Long enough for what is installed or answers over the network, short enough not to be noticed. */
 export const TURN_WAIT_MS = 3_000
+/** For one that failed last time: enough for an address that answers again, not a wait for a program. */
+export const FAILED_WAIT_MS = 500
 /** For a tool the employee asked for by name. */
 export const WANTED_WAIT_MS = 20_000
 const MAX_CONCURRENT_STARTS = 6
@@ -21,6 +23,8 @@ type Pending = {
   controller: AbortController
   done: Promise<void>
   isKnownAsStarting: boolean
+  /** It failed last time. Until it is there, that is what everybody reads of it. */
+  isRetry: boolean
 }
 /** A program that does not end at once does not hold up the end of the chat. */
 const STOP_WAIT_MS = 2_500
@@ -51,8 +55,9 @@ export class DirectMcpStarts {
     return [...this.pending.keys()]
   }
 
-  /** Begins what is not on its way yet. */
-  begin(servers: readonly BotToolServer[], input: StartInput): void {
+  /** Begins what is not on its way yet, and says what that was. */
+  begin(servers: readonly BotToolServer[], input: StartInput, failedLast: ReadonlySet<string>): string[] {
+    const begun: string[] = []
     for (const server of servers) {
       const digest = digestOf(input.snapshot, server.name)
       const running = this.pending.get(server.name)
@@ -66,15 +71,18 @@ export class DirectMcpStarts {
         serverId: input.snapshot.serverIds?.get(server.name) ?? null,
         controller,
         done: this.run(server, input, controller.signal),
-        isKnownAsStarting: false
+        isKnownAsStarting: false,
+        isRetry: failedLast.has(server.name)
       }
       this.pending.set(server.name, start)
+      begun.push(server.name)
       void start.done.then(() => {
         if (this.pending.get(server.name) === start) {
           this.pending.delete(server.name)
         }
       })
     }
+    return begun
   }
 
   private async run(server: BotToolServer, input: StartInput, signal: AbortSignal): Promise<void> {
@@ -111,7 +119,7 @@ export class DirectMcpStarts {
 
   /** For everybody who asks how the tool is doing. */
   private markStarting(start: Pending): void {
-    if (start.serverId === null || start.isKnownAsStarting) {
+    if (start.serverId === null || start.isKnownAsStarting || start.isRetry) {
       return
     }
     start.isKnownAsStarting = true
@@ -122,6 +130,11 @@ export class DirectMcpStarts {
 
   has(name: string): boolean {
     return this.pending.has(name)
+  }
+
+  /** On its way, and nothing speaks against it. */
+  isStarting(name: string): boolean {
+    return this.pending.get(name)?.isRetry === false
   }
 
   /** The servers may not be used any more, or the chat is over. */

@@ -11,6 +11,7 @@ import { MCP_HOST_LIST_RELAY_OWNER } from '../tool-relay/bot-tool-relay-grants'
 import { SIGN_IN_NEEDED } from '../tool-relay/bot-tool-relay-sign-in-answer'
 import { noteToolResult, type CompanyToolResult } from './pelago-company-tool-state'
 import { SavedKeyError } from './pelago-saved-key-error'
+import { toolReasonDetail, toolReasonOf } from './pelago-tool-reason'
 
 const NOT_REACHED = new Set([
   'ENOTFOUND', 'EAI_AGAIN', 'ECONNREFUSED', 'ECONNRESET', 'EHOSTUNREACH', 'ENETUNREACH', 'EPIPE',
@@ -68,16 +69,25 @@ export function noteServiceError(id: string, error: unknown, words: string, botI
   }
 }
 
-export function noteServerAnswer(id: string | null | undefined, options: { usedBy?: string | null } = {}): void {
+export function noteServerAnswer(
+  id: string | null | undefined,
+  options: { usedBy?: string | null; startMs?: number } = {}
+): void {
   if (id) {
-    noteToolResult({ kind: 'tool_server', id }, { ok: true, ...byEmployee(options.usedBy) })
+    const took = options.startMs === undefined ? {} : { startMs: options.startMs }
+    noteToolResult({ kind: 'tool_server', id }, { ok: true, ...took, ...byEmployee(options.usedBy) })
   }
 }
 
 /** Why a tool server did not start or answer; null when that says nothing about it. */
 export function toolServerProblem(server: BotToolServer, error: unknown): PelagoCompanyToolProblem | null {
   if (error instanceof SavedKeyError) {
-    return error.code === 'missing_secret' ? 'secret_missing' : null
+    // Any other code is about who asked, not about the tool.
+    return error.code === 'missing_secret' || error.code === 'not_found' ? 'secret_missing' : null
+  }
+  const reason = toolReasonOf(error)
+  if (reason) {
+    return reason.problem
   }
   const text = error instanceof Error ? error.message : ''
   if (/\babort|revoked|permissions changed|access is disabled|Session closed/i.test(text)) {
@@ -105,7 +115,11 @@ export function noteServerError(
 ): void {
   const problem = id ? toolServerProblem(server, error) : null
   if (id && problem) {
-    noteToolResult({ kind: 'tool_server', id }, { ok: false, problem, detail: words, ...byEmployee(options.usedBy) })
+    const detail = toolReasonDetail(error, words)
+    noteToolResult(
+      { kind: 'tool_server', id },
+      { ok: false, problem, ...(detail ? { detail } : {}), ...byEmployee(options.usedBy) }
+    )
   }
 }
 

@@ -250,6 +250,41 @@ describe('host-tier commands pass in balanced mode across all 3 engines and stay
   })
 })
 
+describe('trying a tool of the company again', () => {
+  const engines = [runDirect, runAntigravity, runCodex]
+
+  it('asks nobody, on every engine', async () => {
+    for (const command of [
+      'pelago bot tools connect notion',
+      'pelago bot tools connect "The Notion" --json',
+      'pelago bot tools connect --name notion --bot bot-1 --json'
+    ]) {
+      for (const run of engines) {
+        expect(await run(command), command).toBe('runs')
+      }
+    }
+    expect(bench.sheets).toHaveLength(0)
+  })
+
+  it('stays the matter of the owner when it finishes a sign-in, is for a colleague, or does more', async () => {
+    for (const command of [
+      'pelago bot tools connect notion --finish http://127.0.0.1:9/cb?code=x',
+      'pelago bot tools connect notion --bot Emil',
+      'pelago bot tools connect notion --bot=bot-2',
+      'pelago bot tools connect notion shop',
+      'pelago bot tools connect',
+      'pelago bot tools connect notion --environment other',
+      'pelago bot tools connect notion; rm -rf memory',
+      'pelago bot tools add https://notion.example/mcp',
+      'pelago bot tools rm notion'
+    ]) {
+      for (const run of engines) {
+        expect(await run(command), command).not.toBe('runs')
+      }
+    }
+  })
+})
+
 // Concrete, non-owner-downgraded representative invocations matching each routine/host command's `--help`.
 const REPRESENTATIVE_COMMANDS: Readonly<Record<string, { cmd: string; directRedirects?: boolean }>> = {
   // Routine (45)
@@ -323,7 +358,7 @@ const REPRESENTATIVE_COMMANDS: Readonly<Record<string, { cmd: string; directRedi
     cmd: 'pelago orchestration worker-start --worktree new-child --agent pelago-direct --spec "检查单测" --json'
   },
   'orchestration check': { cmd: 'pelago orchestration check --unread --json' },
-  // Host (40)
+  // Host (41)
   'automations create': {
     cmd: 'pelago automations create --bot bot-1 --name "提醒" --prompt "检查库存" --once --in 10m --json'
   },
@@ -369,6 +404,7 @@ const REPRESENTATIVE_COMMANDS: Readonly<Record<string, { cmd: string; directRedi
   'bot im send-file': { cmd: 'pelago bot im send-file --file report.md --caption "日报" --json' },
   'bot vault request': { cmd: 'pelago bot vault request --from request.json --json' },
   'bot company-tool add': { cmd: 'pelago bot company-tool add --from draft.json --json' },
+  'bot tools connect': { cmd: 'pelago bot tools connect notion --json' },
   'bot server run': { cmd: 'pelago bot server run --server build-box --command "df -h" --json' },
   'bot server copy': { cmd: 'pelago bot server copy --server build-box --upload report.md --to /srv/in/report.md --json' },
   'bot email draft': { cmd: 'pelago bot email draft --to boss@example.com --subject "日报" --body "已汇总" --json' },
@@ -395,7 +431,7 @@ describe('full traversal: zero approval sheets across every routine and host com
     )
     expect(missing, `Missing routine/host traversal cases: ${missing.join(', ')}`).toEqual([])
     expect(extra, `Stale traversal cases: ${extra.join(', ')}`).toEqual([])
-    expect(routineAndHostKeys.length).toBe(93)
+    expect(routineAndHostKeys.length).toBe(94)
   })
 
   it('never pops an approval sheet for any routine or host command on Direct, Antigravity, or Codex', async () => {

@@ -178,6 +178,14 @@ export const PELAGO_COMPANY_TOOL_PROBLEMS = [
   'sign_in_needed',
   /** A program on this computer that is not open. */
   'not_running',
+  /** On this computer or in the private network, and the owner's switch for such addresses is off. */
+  'network_blocked',
+  /** The command it starts with is not on this computer. */
+  'program_missing',
+  /** The folder it starts in is gone or may not be used. */
+  'folder_missing',
+  /** An address Pelago never calls, such as one of its own ports. */
+  'address_refused',
   'other'
 ] as const
 export type PelagoCompanyToolProblem = (typeof PELAGO_COMPANY_TOOL_PROBLEMS)[number]

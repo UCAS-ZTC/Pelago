@@ -41,16 +41,27 @@ const json = (res: ServerResponse, status: number, value: unknown, headers: Reco
   res.end(JSON.stringify(value))
 }
 
-/** An MCP server at an address. With `wantsSignIn` it answers 401 and names itself as the place to sign in. */
-export async function startHttpToolServer(tool: string, { wantsSignIn = false, port = 0 } = {}) {
+/** An MCP server at an address. With `wantsSignIn` it answers 401 and names itself as the place to sign in; with
+ *  `refuses` it answers 401 and nothing else, as for a wrong key; with `isSilent` it never answers. */
+export async function startHttpToolServer(
+  tool: string,
+  { wantsSignIn = false, refuses = false, isSilent = false, port = 0 } = {}
+) {
   let base = ''
   let calls = 0
   const server = createServer((req, res) => {
     void bodyOf(req).then((body) => {
       const path = (req.url ?? '').split('?')[0]
-      if (path === '/.well-known/oauth-protected-resource/mcp') {
+      if (isSilent) {
+        return
+      }
+      if (refuses) {
+        json(res, 401, { error: 'unauthorized' })
+        return
+      }
+      if (wantsSignIn && path === '/.well-known/oauth-protected-resource/mcp') {
         json(res, 200, { resource: `${base}/mcp`, authorization_servers: [base] })
-      } else if (path === '/.well-known/oauth-authorization-server') {
+      } else if (wantsSignIn && path === '/.well-known/oauth-authorization-server') {
         json(res, 200, {
           issuer: base,
           authorization_endpoint: `${base}/authorize`,
@@ -99,8 +110,9 @@ export async function closedAddress(): Promise<{ url: string; port: number }> {
   return { url, port }
 }
 
-/** A command named `npx`, as a package runner is, that starts after `delayMs` and writes a line for each start. */
-export function writeRunner(dir: string, tool: string, { delayMs = 0, endsWith = '' } = {}) {
+/** A command named `npx`, as a package runner is, that starts after `delayMs` and writes a line for each start. With
+ *  `endsWith` it says that and ends, `endsAfterMs` later. `script` is the same program for `node`. */
+export function writeRunner(dir: string, tool: string, { delayMs = 0, endsWith = '', endsAfterMs = 0 } = {}) {
   const folder = join(dir, `runner-${tool}`)
   mkdirSync(folder, { recursive: true })
   const log = join(folder, 'starts.txt')
@@ -109,7 +121,10 @@ export function writeRunner(dir: string, tool: string, { delayMs = 0, endsWith =
   writeFileSync(
     script,
     `require('node:fs').appendFileSync(${JSON.stringify(log)}, process.cwd() + '\\n')
-if (${JSON.stringify(endsWith)}) { console.error(${JSON.stringify(endsWith)}); process.exit(1) }
+if (${JSON.stringify(endsWith)}) {
+  const end = () => { console.error(${JSON.stringify(endsWith)}); process.exit(1) }
+  void (${endsAfterMs} > 0 ? setTimeout(end, ${endsAfterMs}) : end())
+}
 const answer = ${answerOf.toString()}
 setTimeout(() => {
   require('node:readline').createInterface({ input: process.stdin }).on('line', (line) => {
@@ -128,7 +143,20 @@ setTimeout(() => {
   )
   chmodSync(command, 0o755)
   const starts = (): string[] => readFileSync(log, 'utf8').split('\n').filter(Boolean)
-  return { command, starts }
+  return { command, script, starts, plain: { command: process.execPath, args: [script] } }
+}
+
+/** One call of a tool, as the program of another engine makes it. */
+export async function callToolOverHttp(url: string, headers: Record<string, string>, tool: string): Promise<string> {
+  const { Client } = await import('@modelcontextprotocol/sdk/client/index.js')
+  const { StreamableHTTPClientTransport } = await import('@modelcontextprotocol/sdk/client/streamableHttp.js')
+  const client = new Client({ name: 'agent', version: '1' }, { capabilities: {} })
+  await client.connect(new StreamableHTTPClientTransport(new URL(url), { requestInit: { headers } }))
+  try {
+    return JSON.stringify(await client.callTool({ name: tool, arguments: {} }))
+  } finally {
+    await client.close()
+  }
 }
 
 export type ToolReachBench = ReturnType<typeof openToolReachBench>

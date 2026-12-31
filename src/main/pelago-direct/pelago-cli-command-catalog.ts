@@ -177,6 +177,9 @@ export function resolvePelagoCliCommand(args: readonly string[]): ResolvedPelago
     if (key === 'bot card upsert' && rest.some((word) => word === '--pin' || word.startsWith('--pin='))) {
       tier = 'owner'
     }
+    if (key === 'bot tools connect' && rest.some((word) => word === '--finish' || word.startsWith('--finish='))) {
+      tier = 'owner'
+    }
     if (key === 'bot create' && rest.some((word) => BOT_CREATE_OWNER_FLAG_RE.test(word))) {
       tier = 'owner'
     }

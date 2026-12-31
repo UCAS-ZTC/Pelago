@@ -22,6 +22,11 @@ const PROBLEMS: Readonly<Record<PelagoCompanyToolProblem, string>> = {
   timed_out: 'did not answer in time',
   does_not_start: 'does not start',
   identity_changed: 'another server answers than before',
+  network_blocked:
+    'blocked: its address is on this computer or in the private network, and the switch "Allow private / LAN network access" is off',
+  program_missing: 'does not start: its program was not found on this computer',
+  folder_missing: 'does not start: the folder it starts in is missing or may not be used',
+  address_refused: 'has an address that Pelago does not call',
   other: 'does not work'
 }
 
@@ -60,6 +65,14 @@ export function toolReachNextStep(reach: PelagoToolReach, options: { isOwnerTold
     case 'secret_missing':
     case 'secret_refused':
       return 'The owner enters its key in Settings, Connected tools.'
+    case 'network_blocked':
+      return 'Tell the owner: open Settings, Connected tools, this tool, turn on "Allow private / LAN network access" and save. Do not call its address yourself.'
+    case 'program_missing':
+      return 'Tell the owner to install the program, or to correct the command in Settings, Connected tools.'
+    case 'folder_missing':
+      return 'Tell the owner to correct the folder in Settings, Connected tools, this tool.'
+    case 'address_refused':
+      return 'Tell the owner to correct the address in Settings, Connected tools, this tool.'
     default:
       return 'Tell the owner this reason if they ask; do not call its address yourself.'
   }

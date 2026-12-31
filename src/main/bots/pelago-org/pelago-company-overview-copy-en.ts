@@ -59,6 +59,10 @@ export const COMPANY_OVERVIEW_COPY_EN: CompanyOverviewCopy = {
     does_not_start: 'failed to start',
     sign_in_needed: 'needs sign-in',
     not_running: 'not open on this computer',
+    network_blocked: 'blocked, because access to the private network is off',
+    program_missing: 'its program is missing',
+    folder_missing: 'its folder is missing',
+    address_refused: 'its address cannot be used',
     other: 'something went wrong'
   },
   duration: {

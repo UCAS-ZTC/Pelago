@@ -282,6 +282,86 @@ describe('a tool that takes its time to start', () => {
   })
 })
 
+describe('a plain program that takes its time', () => {
+  it('gets as long as one that a package runner fetches, and no turn waits for it twice', async () => {
+    const slow = writeRunner(bench.dir, 'slow_look', { delayMs: 17_000 })
+    await bench.list([{ name: 'slow-node', ...slow.plain }])
+    const chat = chatOf({ turnWaitMs: 1_500 })
+    expect(await chat.turn()).toMatchObject({ startingServers: ['slow-node'] })
+    chat.bridge.endTurn()
+    const began = Date.now()
+    expect(await chat.turn()).toMatchObject({ startingServers: ['slow-node'], failedServers: [] })
+    expect(Date.now() - began).toBeLessThan(1_000)
+    chat.bridge.endTurn()
+
+    await vi.waitFor(() => expect(chat.bridge.presence.starting).toEqual([]), { timeout: 30_000, interval: 200 })
+    expect(await reachOf('slow-node')).toMatchObject({ state: 'works' })
+    expect(names((await chat.turn()).tools)).toEqual(['mcp__slow-node__slow_look'])
+    expect(slow.starts()).toHaveLength(1)
+  }, 60_000)
+
+  it('that fails in the end says so, and is tried again without a turn waiting for it', async () => {
+    const slow = writeRunner(bench.dir, 'nothing', { delayMs: 60_000, endsWith: 'Error: no licence', endsAfterMs: 3_000 })
+    await bench.list([{ name: 'slow-node', ...slow.plain }])
+    const chat = chatOf({ turnWaitMs: 2_000, wantedWaitMs: 100 })
+    await chat.turn()
+    chat.bridge.endTurn()
+    expect(await reachOf('slow-node')).toMatchObject({ state: 'starting' })
+    await vi.waitFor(() => expect(chat.bridge.presence.starting).toEqual([]), { timeout: 10_000 })
+    expect(await reachOf('slow-node')).toMatchObject({ state: 'fails', problem: 'does_not_start', detail: 'Error: no licence' })
+
+    const began = Date.now()
+    const turn = await chat.turn()
+    expect(Date.now() - began).toBeLessThan(1_500)
+    expect(turn).toMatchObject({ startingServers: [], failedServers: ['slow-node'] })
+    // It is on its way again, and what is known of it still holds.
+    await vi.waitFor(() => expect(slow.starts()).toHaveLength(2))
+    expect(await reachOf('slow-node')).toMatchObject({ state: 'fails', detail: 'Error: no licence' })
+    expect(await chat.ask('slow-node')).toMatch(/does not start: Error: no licence/)
+  }, 30_000)
+
+  it('an address keeps its short limit', async () => {
+    const silent = await serve('look_up', { isSilent: true })
+    await bench.list([http('silent', silent.url)])
+    const chat = chatOf({ turnWaitMs: 100 })
+    await chat.turn()
+    chat.bridge.endTurn()
+    await vi.waitFor(() => expect(chat.bridge.presence.starting).toEqual([]), { timeout: 20_000, interval: 200 })
+    expect(await reachOf('silent')).toMatchObject({ state: 'fails', problem: 'timed_out' })
+  }, 30_000)
+})
+
+const GONE = process.platform === 'win32' ? 'C:/gone/server.exe' : '/gone/server'
+
+describe('a tool of this computer while such addresses are switched off', () => {
+  it('names the switch, for the owner and for the employee', async () => {
+    const local = await serve('open_page')
+    await bench.list([{ name: 'bit-window', url: local.url, transport: 'http' }])
+    setToolNoticeLanguage(() => 'zh')
+    const chat = chatOf()
+    await chat.turn()
+    expect(await chat.ask('bit window')).toMatch(
+      /switch "Allow private \/ LAN network access" is off.* Tell the owner: open Settings, Connected tools/
+    )
+    expect(chat.rows.map(({ text }) => text)).toEqual([
+      'The bit-window 的地址在本机或内网里，请在设置里打开「允许访问局域网或内网地址」'
+    ])
+    expect(await reachOf('bit-window')).toMatchObject({ problem: 'network_blocked' })
+    expect(await reachOf('bit-window')).not.toHaveProperty('detail')
+  })
+
+  it.each([
+    ['a program that is not there', { command: 'no-such-tool-server-98765', args: ['x'] }, 'program_missing', 'no-such-tool-server-98765'],
+    ['a path where nothing lies', { command: GONE, args: [] }, 'program_missing', GONE],
+    ['a program that ends without a word', { command: process.execPath, args: ['-e', '0'] }, 'does_not_start', undefined]
+  ])('%s gives a reason without words of Pelago in it', async (_kind, command, problem, detail) => {
+    await bench.list([{ name: 'gone', ...command }])
+    await chatOf().turn()
+    const reach = await reachOf('gone')
+    expect([reach.problem, reach.detail]).toEqual([problem, detail])
+  })
+})
+
 describe('a tool nobody reached or used for a week', () => {
   const DAY = 24 * 60 * 60_000
 

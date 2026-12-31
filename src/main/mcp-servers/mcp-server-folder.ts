@@ -5,9 +5,14 @@ import { isAbsolute, resolve } from 'node:path'
 import type { BotToolServer } from '../../shared/bot-tools'
 import { isForbiddenOwnerNamedPath } from '../bots/owner-named-places/owner-named-path-policy'
 import { explainForbiddenOwnerNamedPath } from '../bots/owner-named-places/owner-named-write-policy'
+import { ToolReasonError } from '../bots/pelago-company-tools/pelago-tool-reason'
 import { windowsFsPath } from '../wsl/filesystem/wsl-unc-drive-fs-path'
 
-export class ToolFolderError extends Error {}
+export class ToolFolderError extends ToolReasonError {
+  constructor(message: string) {
+    super(message, 'folder_missing')
+  }
+}
 
 /** The folder as it is, or why it cannot be used, in words for the owner. */
 export async function toolFolder(given: string): Promise<string> {

@@ -3,6 +3,7 @@
 import * as z from 'zod'
 import type { BotToolSignInStatus } from './bot-tool-sign-in'
 import type { BotAgent } from './bot-types'
+import type { PelagoCompanyToolProblem } from './ztc-bots/pelago-company-tool'
 import type { PelagoToolReach } from './ztc-bots/pelago-tool-reach'
 import { englishTranslate, type CopyTranslate } from './i18n/english-translate'
 import { lazyZodSchema } from './schema/lazy-zod-schema'
@@ -181,7 +182,12 @@ export type BotToolContext = {
 }
 
 /** What a row says is wrong; a working tool shows nothing. */
-export type BotToolProblem = { kind: 'sign-in' | 'failed' | 'unconfirmed'; detail?: string }
+export type BotToolProblem = {
+  kind: 'sign-in' | 'failed' | 'unconfirmed'
+  detail?: string
+  /** What is wrong, where the host knows it: every window says it in its own language. */
+  why?: PelagoCompanyToolProblem
+}
 
 export type BotOwnTool = {
   name: string

@@ -48,6 +48,10 @@ const TEXT: Readonly<Record<PelagoDigestLocale, Words>> = {
     unreachable: (name) => `${name} 连不上`,
     timed_out: (name) => `${name} 没有及时回应`,
     identity_changed: (name) => `${name} 的服务器换了身份`,
+    network_blocked: (name) => `${name} 的地址在本机或内网里，请在设置里打开「允许访问局域网或内网地址」`,
+    program_missing: (name, detail) => `这台电脑上找不到 ${name} 的程序${detail && `：${detail}`}`,
+    folder_missing: (name) => `${name} 要在一个文件夹里启动，但这个文件夹找不到或不能用`,
+    address_refused: (name) => `${name} 的地址不能用，请换一个`,
     does_not_start: (name, detail) => `${name} 启动不了${detail && `：${detail}`}`,
     other: (name, detail) => `${name} 用不了${detail && `：${detail}`}`
   },
@@ -60,6 +64,10 @@ const TEXT: Readonly<Record<PelagoDigestLocale, Words>> = {
     unreachable: (name) => `${name} 連不上`,
     timed_out: (name) => `${name} 沒有及時回應`,
     identity_changed: (name) => `${name} 的伺服器換了身分`,
+    network_blocked: (name) => `${name} 的位址在本機或內網裡，請在設定裡開啟「允許存取區域網路或內網位址」`,
+    program_missing: (name, detail) => `這台電腦上找不到 ${name} 的程式${detail && `：${detail}`}`,
+    folder_missing: (name) => `${name} 要在一個資料夾裡啟動，但這個資料夾找不到或不能用`,
+    address_refused: (name) => `${name} 的位址不能用，請換一個`,
     does_not_start: (name, detail) => `${name} 啟動不了${detail && `：${detail}`}`,
     other: (name, detail) => `${name} 用不了${detail && `：${detail}`}`
   },
@@ -72,6 +80,11 @@ const TEXT: Readonly<Record<PelagoDigestLocale, Words>> = {
     unreachable: (name) => `${name} cannot be reached`,
     timed_out: (name) => `${name} did not answer in time`,
     identity_changed: (name) => `Another server answers for ${name} than before`,
+    network_blocked: (name) =>
+      `${name} is on this computer or in your private network. Turn on \u201cAllow private / LAN network access\u201d in its settings`,
+    program_missing: (name, detail) => `The program of ${name} was not found on this computer${detail && `: ${detail}`}`,
+    folder_missing: (name) => `The folder ${name} starts in is missing or may not be used`,
+    address_refused: (name) => `The address of ${name} cannot be used. Enter another one`,
     does_not_start: (name, detail) => `${name} does not start${detail && `: ${detail}`}`,
     other: (name, detail) => `${name} does not work${detail && `: ${detail}`}`
   }

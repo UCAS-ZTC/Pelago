@@ -114,6 +114,7 @@
       "status": {
         "ready": "連線已驗證",
         "notChecked": "尚未檢查",
+        "couldNotCheck": "這次沒能檢查，不知道它能不能用。",
         "startFailed": "無法在 {{host}} 上啟動"
       },
       "remove": {
@@ -6393,7 +6394,11 @@
         "noStart": "啟動不了。",
         "other": "出錯了。",
         "notRunning": "這個程式沒有在本機開啟。",
-        "signIn": "它需要你登入。"
+        "signIn": "它需要你登入。",
+        "netBlocked": "它的位址在本機或內網裡。",
+        "noProgram": "這台電腦上找不到它的程式。",
+        "noFolder": "它要在一個資料夾裡啟動，但這個資料夾找不到或不能用。",
+        "badAddress": "它的位址不能用。"
       },
       "todo": {
         "unreachableServer": "伺服器可能關機了，或者位址不對。",
@@ -6406,7 +6411,11 @@
         "noStart": "看「詳情」裡的報錯，或者讓員工看看。",
         "other": "請看「詳情」。",
         "notRunning": "開啟它就會自動接上。",
-        "signIn": "在瀏覽器裡登入一次，之後員工就能用。"
+        "signIn": "在瀏覽器裡登入一次，之後員工就能用。",
+        "netBlocked": "在它的設定裡開啟「允許存取區域網路或內網位址」並儲存。",
+        "noProgram": "請安裝這個程式，或者改正命令。",
+        "noFolder": "在它的設定裡換一個資料夾。",
+        "badAddress": "請換一個位址。"
       },
       "logins": {
         "title": "只是存著的帳號密碼",
@@ -12026,7 +12035,12 @@
       "noStart": "{{name}} 啟動不了。",
       "identity": "{{name}} 換了一台伺服器在回應。",
       "otherWhy": "{{name}} 用不了：{{why}}",
-      "signedIn": "{{name}} 已登入。"
+      "signedIn": "{{name}} 已登入。",
+      "netBlocked": "{{name}} 的位址在本機或內網裡。請在設定裡開啟「允許存取區域網路或內網位址」。",
+      "noProgramWhy": "這台電腦上找不到 {{name}} 的程式：{{why}}",
+      "noProgram": "這台電腦上找不到 {{name}} 的程式。",
+      "noFolder": "{{name}} 要在一個資料夾裡啟動，但這個資料夾找不到或不能用。",
+      "badAddress": "{{name}} 的位址不能用，請換一個。"
     }
   },
   "crashReport": {

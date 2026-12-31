@@ -10896,6 +10896,10 @@
         "host"
       ],
       [
+        "bot tools connect",
+        "host"
+      ],
+      [
         "bot pipeline remove",
         "host"
       ],
@@ -11093,10 +11097,6 @@
       ],
       [
         "bot tools rm",
-        "owner"
-      ],
-      [
-        "bot tools connect",
         "owner"
       ],
       [

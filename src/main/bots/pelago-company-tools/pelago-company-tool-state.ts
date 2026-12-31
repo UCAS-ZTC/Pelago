@@ -34,6 +34,8 @@ export type CompanyToolResult = {
   detail?: string
   /** Set for a use by an employee, not for a try. */
   use?: { botId: string; name: string }
+  /** Of a program that was started: how long it took until it was there or had failed. */
+  startMs?: number
 }
 
 const WRITE_AFTER_MS = 2_000
@@ -88,6 +90,7 @@ export class CompanyToolStates {
       record.checkedAt = at
       record.okAt = result.ok ? at : record.okAt
       record.failingSince = result.ok ? null : (record.failingSince ?? at)
+      record.startMs = result.startMs ?? record.startMs
       if (result.use) {
         const day = dayOf(at)
         record.lastUse = { at, employee: result.use.name, ok: result.ok }
@@ -209,6 +212,12 @@ export class CompanyToolStates {
         isLeftAlone: rests && now - (checkedAt ?? 0) < DAY_MS
       }
     })
+  }
+
+  /** How long each took to start last time; null for one nobody timed. */
+  async startTimesOf(tools: readonly CompanyToolRef[]): Promise<(number | null)[]> {
+    await this.load()
+    return tools.map((tool) => this.records.get(keyOf(tool))?.startMs ?? null)
   }
 
   private stateOf(key: string, record: ToolRecord): PelagoCompanyToolRow['state'] {

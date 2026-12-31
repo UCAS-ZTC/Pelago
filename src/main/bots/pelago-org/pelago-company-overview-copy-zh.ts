@@ -58,6 +58,10 @@ export const COMPANY_OVERVIEW_COPY_ZH: CompanyOverviewCopy = {
     does_not_start: '启动失败',
     sign_in_needed: '需要登录',
     not_running: '没有打开',
+    network_blocked: '没有允许访问内网地址',
+    program_missing: '找不到它的程序',
+    folder_missing: '找不到它的文件夹',
+    address_refused: '地址不能用',
     other: '出错了'
   },
   duration: {

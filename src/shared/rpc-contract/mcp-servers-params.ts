@@ -56,6 +56,8 @@ export const McpServerProblems = lazyZodSchema(() =>
     scope: z.enum(['all', 'remote']).optional(),
     /** Check only these servers (a chat's own); all of the list's when absent. */
     ids: z.array(ServerId).max(256).optional(),
+    /** Start or call each of `ids` now, as when the owner presses "Check connection". */
+    ask: z.boolean().optional(),
     requestId: ProblemsRequestId.optional()
   })
 )

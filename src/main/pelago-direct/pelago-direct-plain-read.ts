@@ -14,6 +14,8 @@ const SHARED_READONLY_FOLDER_RE =
 export type DirectReadScope = {
   /** The session's workspace root. */
   launchDirectory?: string
+  /** The employee whose session it is. */
+  botId?: string
   /** False for external triggers, which keep the full path rules. */
   actsForOwner?: boolean
   /** Folders the host granted this session for reading only. */
@@ -39,6 +41,7 @@ export type DirectReadScope = {
 export function pickDirectReadScope(ctx: DirectReadScope): DirectReadScope {
   return {
     launchDirectory: ctx.launchDirectory,
+    botId: ctx.botId,
     actsForOwner: ctx.actsForOwner,
     readonlyAllowedDirs: ctx.readonlyAllowedDirs,
     readonlyAllowedFiles: ctx.readonlyAllowedFiles,
@@ -110,11 +113,8 @@ export function allLookFolders(scope: DirectReadScope): string[] {
         ]
   for (const raw of candidates) {
     const clean = raw ? posixPath(raw) : ''
-    if (!clean) {
-      continue
-    }
     const key = clean.toLowerCase()
-    if (!seen.has(key)) {
+    if (clean && !seen.has(key)) {
       seen.add(key)
       out.push(clean)
     }
