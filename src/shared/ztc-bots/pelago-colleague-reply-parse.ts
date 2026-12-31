@@ -14,6 +14,8 @@ export type ParsedColleagueReply = Readonly<{
   badge: ColleagueReplyBadgeKind
   /** True when a corrected formal report supersedes an earlier quote for the same `refId`. */
   replacesEarlier: boolean
+  /** True when the body is a host-written unanswered/failed bot-request notice (upgraded if a real reply arrives later). */
+  isSystemUnanswered?: boolean
   colleagueName: string
   colleagueBotId: string | null
   botAvatar: string | null

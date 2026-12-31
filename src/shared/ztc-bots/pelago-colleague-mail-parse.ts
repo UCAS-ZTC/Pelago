@@ -1,6 +1,7 @@
 // Parses colleague mail-notice replies (teammate_send / orchestration send --type question).
 // Security invariant: replyTo and threadId come strictly from host-written orchestration metadata,
 // never from untrusted colleague message text; internal `botAnswer` JSON payload is excluded.
+// Incoming new requests from colleagues (`botRequest` payload or non-reply mail) are never parsed as replies.
 import type {
   AgentMessageSender,
   AgentMessageSource,
@@ -13,9 +14,15 @@ import {
   rawColleagueMessageText,
   type ParsedColleagueReply
 } from './pelago-colleague-reply-parse'
+import {
+  isColleagueUnansweredNoticeText,
+  readColleagueUnansweredNote
+} from './pelago-colleague-unanswered-note'
+
+const REPLY_PREFIX_RE = /^(?:[ \t]*re:[ \t]*)+/i
 
 function stripReplyPrefixes(subject: string): string {
-  return subject.replace(/^(?:[ \t]*re:[ \t]*)+/i, '').trim()
+  return subject.replace(REPLY_PREFIX_RE, '').trim()
 }
 
 function sliceMailRange(
@@ -47,23 +54,72 @@ function mailSenderFor(
   return from.senders.find((sender) => sender.party.address === address) ?? from.senders[0]
 }
 
+function readHostPayloadFlags(
+  rawText: string,
+  member: OrchestrationMailMessage,
+  limit: number,
+  shortened: boolean
+): { isIncomingRequest: boolean; isBotAnswer: boolean } {
+  let rawPayload = ''
+  if (member.content?.payload) {
+    rawPayload = sliceMailRange(rawText, member.content.payload, limit, shortened).trim()
+  } else {
+    const line = rawText
+      .split('\n')
+      .find((entry) => entry.startsWith('[Payload: ') || entry.startsWith('Payload: '))
+    if (line) {
+      rawPayload = line
+        .replace(/^\[?Payload:\s*/, '')
+        .replace(/\]$/, '')
+        .trim()
+    }
+  }
+  if (!rawPayload) {
+    return { isIncomingRequest: false, isBotAnswer: false }
+  }
+  try {
+    const parsed: unknown = JSON.parse(rawPayload)
+    if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+      const hasAnswer = 'botAnswer' in parsed
+      const hasRequest = 'botRequest' in parsed
+      return { isIncomingRequest: hasRequest && !hasAnswer, isBotAnswer: hasAnswer }
+    }
+  } catch {
+    // Truncated payload: fall back to structural key prefix check on the host-written JSON.
+    const hasAnswer = rawPayload.includes('"botAnswer"')
+    const hasRequest = rawPayload.includes('"botRequest"')
+    return { isIncomingRequest: hasRequest && !hasAnswer, isBotAnswer: hasAnswer }
+  }
+  return { isIncomingRequest: false, isBotAnswer: false }
+}
+
 function extractMailMemberText(
   rawText: string,
   member: OrchestrationMailMessage,
   shortened: boolean
-): { subject: string; body: string } {
+): {
+  subject: string
+  hasReplySubject: boolean
+  body: string
+  isIncomingRequest: boolean
+  isBotAnswer: boolean
+} {
   const limit = shortened && rawText.endsWith('\u2026') ? rawText.length - 1 : rawText.length
+  const payloadFlags = readHostPayloadFlags(rawText, member, limit, shortened)
   if (member.content) {
     const rawSubject = sliceMailRange(rawText, member.content.subject, limit, shortened)
+    const hasReplySubject = REPLY_PREFIX_RE.test(rawSubject)
     const subject = rawSubject ? stripReplyPrefixes(rawSubject) : ''
     // Deliberately exclude `member.content.payload` (carries internal botAnswer guidance JSON).
     const rawBody = sliceMailRange(rawText, member.content.body, limit, shortened)
     const body = cleanColleagueBodyWords(rawBody)
-    return { subject, body: body || subject }
+    return { subject, hasReplySubject, body: body || subject, ...payloadFlags }
   }
   const lines = rawText.split('\n')
   const subjectLine = lines.find((line) => line.startsWith('Subject: '))
-  const subject = subjectLine ? stripReplyPrefixes(subjectLine.slice('Subject: '.length)) : ''
+  const rawSubject = subjectLine ? subjectLine.slice('Subject: '.length) : ''
+  const hasReplySubject = REPLY_PREFIX_RE.test(rawSubject)
+  const subject = rawSubject ? stripReplyPrefixes(rawSubject) : ''
   const filtered = lines.filter(
     (line) =>
       !/^\u2500{4,}/.test(line) &&
@@ -71,14 +127,11 @@ function extractMailMemberText(
       !line.startsWith('[Reply: ') &&
       !line.startsWith('[Agent mail.') &&
       !line.startsWith('[Orca: ') &&
+      !line.startsWith('[Payload: ') &&
       !line.startsWith('Payload: ')
   )
   const body = cleanColleagueBodyWords(filtered.join('\n'))
-  return { subject, body: body || subject }
-}
-
-function isUnansweredMailNotice(body: string): boolean {
-  return /^(?:Your (?:question|handoff) to |No answer came back|Couldn't reach )/.test(body.trim())
+  return { subject, hasReplySubject, body: body || subject, ...payloadFlags }
 }
 
 /** Parses colleague replies from either a delegation work-notice or a teammate mail-notice message. */
@@ -117,8 +170,18 @@ export function parseColleagueRepliesFromMessage(
       if (sender?.relation === 'worker' || member.from.startsWith('dispatch:')) {
         continue
       }
-      const { subject, body } = extractMailMemberText(rawText, member, message.shortened === true)
-      const refId = member.replyTo ?? member.threadId ?? null
+      const extracted = extractMailMemberText(rawText, member, message.shortened === true)
+      // An incoming new question/handoff from a colleague is never a reply to our turn.
+      if (extracted.isIncomingRequest) {
+        continue
+      }
+      const unansweredNote = readColleagueUnansweredNote(extracted.body)
+      const isUnanswered = unansweredNote !== null || isColleagueUnansweredNoticeText(extracted.body)
+      const refId = member.replyTo ?? member.threadId ?? unansweredNote?.refId ?? null
+      // Without host reply metadata, accept only explicit replies (botAnswer, Re: subject, or host unanswered notice).
+      if (!refId && !extracted.isBotAnswer && !extracted.hasReplySubject && !isUnanswered) {
+        continue
+      }
       const secondaryRefId =
         member.replyTo && member.threadId && member.threadId !== member.replyTo
           ? member.threadId
@@ -126,14 +189,15 @@ export function parseColleagueRepliesFromMessage(
       replies.push({
         refId,
         secondaryRefId,
-        badge: isUnansweredMailNotice(body) ? 'failed' : 'reply',
+        badge: isUnanswered ? 'failed' : 'reply',
         replacesEarlier: false,
+        ...(isUnanswered ? { isSystemUnanswered: true } : {}),
         colleagueName: sender?.name ?? member.from,
         colleagueBotId: null,
         botAvatar: sender?.botAvatar ?? null,
-        taskTitle: subject,
-        body,
-        subject,
+        taskTitle: extracted.subject,
+        body: extracted.body,
+        subject: extracted.subject,
         sourceKind: 'mail'
       })
     }

@@ -11818,7 +11818,27 @@
       "spokenHelp": "{{name}} 的求助",
       "spokenFailed": "{{name}} 没做成的回报",
       "spokenCorrected": "{{name}} 的更正",
-      "jumpToOrigin": "跳到原消息：{{preview}}"
+      "jumpToOrigin": "跳到原消息：{{preview}}",
+      "superseded": "已更正，见下方",
+      "canceled": "已取消，不再等 {{name}}",
+      "imagePlaceholder": "[图片]",
+      "unanswered": {
+        "endedQuestion": "{{name}} 没有回答这个问题。",
+        "endedHandoff": "{{name}} 没有接下这件事。",
+        "endedHandoffKept": "{{name}} 已看到交接但还没有回复，这件事仍由 {{name}} 处理。",
+        "failed": "{{name}} 出错了，没有回答：{{reason}}",
+        "failedNoReason": "{{name}} 出错了，没有回答。",
+        "failedContinues": "{{name}} 因错误暂停，额度恢复后会自动继续处理。",
+        "failedContinuesReason": "{{name}} 因错误暂停（{{reason}}），额度恢复后会自动继续处理。",
+        "paused": "{{name}} 在看到前已被暂停。",
+        "deleted": "{{name}} 在看到前已被删除。",
+        "newChat": "{{name}} 在看到前开启了新对话。",
+        "withdrawn": "这件事在 {{name}} 看到前已被撤回。",
+        "chatDeleted": "{{name}} 的对话在看到前已被删除。",
+        "unpaired": "{{name}} 所在的电脑在回复前已断开连接。",
+        "notStarted": "{{name}} 的对话没有启动，还没看到这条消息。",
+        "notStartedReason": "{{name}} 的对话没有启动（{{reason}}），还没看到这条消息。"
+      }
     }
   },
   "crashReport": {

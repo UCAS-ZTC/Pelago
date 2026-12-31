@@ -13,6 +13,20 @@ import {
 } from './pelago-colleague-ask-row'
 import { isWordlessProviderFrame } from '../native-chat/transcript/notices/native-chat-provider-frame-summary'
 import { DELEGATION_UPDATE_SOURCE } from './pelago-work-notice'
+import {
+  COLLEAGUE_UNANSWERED_EN_DEFAULTS,
+  localizeColleagueUnansweredNote,
+  readColleagueUnansweredNote
+} from './pelago-colleague-unanswered-note'
+import {
+  BOT_REQUEST_DROP_REASONS,
+  botRequestUnansweredText
+} from '../../main/bots/bot-request-unanswered'
+import { botRequestNotStartedText } from '../../main/bots/bot-request-pending-view'
+import type { BotRequestRecord } from '../../main/bots/bot-request-view'
+import enCatalog from '../i18n/pelago-en.json'
+import zhCatalog from '../i18n/pelago-zh.json'
+import zhHantCatalog from '../i18n/pelago-zh-Hant.json'
 
 describe('pelago-colleague-ask-row', () => {
   it('writes a wordless provider frame that survives schema validation and hides on older clients', () => {
@@ -337,5 +351,156 @@ describe('parseColleagueRepliesFromMessage', () => {
       })
     ).toHaveLength(1)
     expect(DELEGATION_UPDATE_SOURCE).toBe('Delegation update')
+  })
+
+  it('rejects incoming unsolicited colleague botRequest mail and plain non-reply mail', () => {
+    const incomingText = [
+      'Subject: Quick check',
+      'Are you busy today?',
+      '[Payload: {"botRequest":{"from":"Codex 4","kind":"question: answer it"}}]',
+      '[Reply: pelago bot send]'
+    ].join('\n')
+    const incoming = parseColleagueRepliesFromMessage({
+      role: 'user',
+      blocks: [{ type: 'text', text: incomingText }],
+      from: {
+        kind: 'agent',
+        senders: [
+          {
+            party: { address: 'bot:codex4', terminalHandle: null, orcaSessionId: null },
+            name: 'Codex 4',
+            bot: true,
+            relation: 'none'
+          }
+        ],
+        orchestration: {
+          message: 'mail-notice',
+          mailbox: 'bot:self',
+          dispatchId: null,
+          messages: [{ messageId: 'm-new-1', runId: 'r-1', from: 'bot:codex4' }]
+        }
+      }
+    })
+    expect(incoming).toEqual([])
+
+    const plainNonReply = parseColleagueRepliesFromMessage({
+      role: 'user',
+      blocks: [{ type: 'text', text: 'Subject: Hello\nJust checking in.' }],
+      from: {
+        kind: 'agent',
+        senders: [
+          {
+            party: { address: 'bot:codex4', terminalHandle: null, orcaSessionId: null },
+            name: 'Codex 4',
+            bot: true,
+            relation: 'none'
+          }
+        ],
+        orchestration: {
+          message: 'mail-notice',
+          mailbox: 'bot:self',
+          dispatchId: null,
+          messages: [{ messageId: 'm-new-2', runId: 'r-2', from: 'bot:codex4' }]
+        }
+      }
+    })
+    expect(plainNonReply).toEqual([])
+  })
+
+  it('recognizes every host-written bot-request unanswered and not-started notice as failed with trilingual copy', () => {
+    const makeRecord = (purpose: 'question' | 'handoff', fromWorker = false): BotRequestRecord => ({
+      fromBotId: 'bot-lead',
+      fromBotName: 'Lead',
+      ...(fromWorker ? { fromWorker: true } : {}),
+      toBotId: 'bot-helper',
+      toBotName: 'Helper 7',
+      purpose,
+      depth: 1,
+      askers: [{ kind: 'owner' }],
+      request: 'Check tea',
+      conversation: null
+    })
+
+    const cases: string[] = [
+      botRequestUnansweredText(makeRecord('question'), 'ended'),
+      botRequestUnansweredText(makeRecord('handoff', true), 'ended'),
+      botRequestUnansweredText(makeRecord('handoff', false), 'ended'),
+      botRequestUnansweredText(makeRecord('question'), 'failed'),
+      botRequestUnansweredText(makeRecord('question'), 'failed', 'rate limited'),
+      botRequestUnansweredText(makeRecord('question'), 'failed-continues'),
+      botRequestUnansweredText(makeRecord('question'), 'failed-continues', 'quota exceeded'),
+      ...BOT_REQUEST_DROP_REASONS.map((why) =>
+        botRequestUnansweredText(makeRecord('question'), why)
+      ),
+      botRequestNotStartedText(
+        makeRecord('question'),
+        { id: 'msg_notstart_1', subject: 'Tea?' },
+        { card: false }
+      ),
+      botRequestNotStartedText(
+        makeRecord('handoff'),
+        { id: 'msg_notstart_2', subject: 'Build report' },
+        { card: true, reason: 'auth expired' }
+      )
+    ]
+
+    const translateWith =
+      (catalog: Record<string, string>) =>
+      (key: string, fallback: string, params?: Record<string, string>) => {
+        const suffix = key.split('.').at(-1)!
+        const template = catalog[suffix] ?? fallback
+        return template.replace(/\{\{(\w+)\}\}/g, (_m, k: string) => params?.[k] ?? '')
+      }
+    const enT = translateWith(enCatalog.pelago.colleagueReply.unanswered)
+    const zhT = translateWith(zhCatalog.pelago.colleagueReply.unanswered)
+    const hantT = translateWith(zhHantCatalog.pelago.colleagueReply.unanswered)
+
+    // Catalog parity for all unanswered notice keys.
+    expect(enCatalog.pelago.colleagueReply.unanswered).toEqual(COLLEAGUE_UNANSWERED_EN_DEFAULTS)
+
+    for (const noticeBody of cases) {
+      const note = readColleagueUnansweredNote(noticeBody)
+      expect(note, `unrecognized notice: ${noticeBody}`).not.toBeNull()
+      const zhText = localizeColleagueUnansweredNote(zhT, noticeBody)
+      const hantText = localizeColleagueUnansweredNote(hantT, noticeBody)
+      const enText = localizeColleagueUnansweredNote(enT, noticeBody)
+      expect(zhText).not.toContain('ended its turn')
+      expect(zhText).not.toContain('so do it yourself')
+      expect(hantText).not.toContain('ended its turn')
+      expect(enText).not.toContain('so do it yourself')
+
+      const parsed = parseColleagueRepliesFromMessage({
+        role: 'user',
+        blocks: [{ type: 'text', text: `Subject: Re: Tea?\n${noticeBody}` }],
+        from: {
+          kind: 'agent',
+          senders: [
+            {
+              party: { address: 'bot:helper', terminalHandle: null, orcaSessionId: null },
+              name: 'Helper 7',
+              bot: true,
+              relation: 'none'
+            }
+          ],
+          orchestration: {
+            message: 'mail-notice',
+            mailbox: 'bot:lead',
+            dispatchId: null,
+            messages: [
+              {
+                messageId: 'm-unans',
+                runId: 'r-unans',
+                from: 'bot:helper',
+                ...(note?.refId ? {} : { threadId: 'msg_ask_1' })
+              }
+            ]
+          }
+        }
+      })
+      expect(parsed).toHaveLength(1)
+      expect(parsed[0]!.badge).toBe('failed')
+      expect(parsed[0]!.isSystemUnanswered).toBe(true)
+      expect(parsed[0]!.refId).toBe(note?.refId ?? 'msg_ask_1')
+    }
   })
 })

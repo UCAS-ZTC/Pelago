@@ -42,6 +42,9 @@ export function nativeChatSlotJournalPosition(
       for (const work of entry.continuation.workMessages) {
         bump(work.journalPosition)
       }
+      for (const row of entry.continuation.messages ?? []) {
+        bump(row.journalPosition)
+      }
     }
   }
   return newest
@@ -69,8 +72,13 @@ function rowSize(slot: NativeChatTranscriptSlot): number {
   const thread = JSON.stringify(
     slot.colleagueThread.entries.map((entry) =>
       entry.kind === 'quote'
-        ? [entry.quote.quoteKey, entry.quote.badge, entry.quote.body]
-        : [entry.continuation.turnKey, entry.continuation.message?.blocks ?? null]
+        ? [entry.quote.quoteKey, entry.quote.badge, entry.quote.body, entry.quote.superseded === true]
+        : [
+            entry.continuation.turnKey,
+            entry.continuation.messages?.map((row) => row.blocks) ??
+              entry.continuation.message?.blocks ??
+              null
+          ]
     )
   ).length
   return base + thread

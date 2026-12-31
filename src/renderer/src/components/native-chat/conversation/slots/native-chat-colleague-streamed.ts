@@ -12,7 +12,10 @@ export type ColleagueSlotPlace = {
 export function indexColleagueSlotMembers(
   slot: NativeChatMessageSlot,
   at: number,
-  index: Map<string, { at: number; inRun: boolean; member?: number; inColleagueEntry?: number; inColleagueWork?: number }>
+  index: Map<
+    string,
+    { at: number; inRun: boolean; member?: number; inColleagueEntry?: number; inColleagueWork?: number }
+  >
 ): void {
   const thread = slot.colleagueThread
   if (!thread) {
@@ -36,6 +39,15 @@ export function indexColleagueSlotMembers(
           inRun: false,
           inColleagueEntry: entryIndex,
           inColleagueWork: workIndex
+        })
+      }
+    }
+    for (const row of entry.continuation.messages ?? []) {
+      if (!index.has(row.id)) {
+        index.set(row.id, {
+          at,
+          inRun: false,
+          inColleagueEntry: entryIndex
         })
       }
     }
@@ -65,13 +77,26 @@ export function withStreamedColleagueContinuation(
   } else if (cont.workMessages.includes(before)) {
     nextWork = cont.workMessages.map((item) => (item === before ? current : item))
   }
-  if (nextMessage === cont.message && nextWork === cont.workMessages) {
+  let nextMessages = cont.messages
+  if (cont.messages && cont.messages.includes(before)) {
+    nextMessages = cont.messages.map((item) => (item === before ? current : item))
+  }
+  if (
+    nextMessage === cont.message &&
+    nextWork === cont.workMessages &&
+    nextMessages === cont.messages
+  ) {
     return null
   }
   const entries = thread.entries.slice()
   entries[entryIndex] = {
     kind: 'continuation',
-    continuation: { ...cont, message: nextMessage, workMessages: nextWork }
+    continuation: {
+      ...cont,
+      message: nextMessage,
+      workMessages: nextWork,
+      ...(nextMessages ? { messages: nextMessages } : {})
+    }
   }
   return { ...slot, colleagueThread: { ...thread, entries } }
 }

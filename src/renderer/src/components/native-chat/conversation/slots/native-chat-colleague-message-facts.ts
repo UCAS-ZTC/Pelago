@@ -21,11 +21,13 @@ export type MessageColleagueFacts = Readonly<{
   askNotice: PelagoColleagueAskNotice | null
   peerAskCard: BotRequestCard | null
   legacyDispatches: readonly LegacyToolDispatchHint[]
+  canceledRefIds: readonly string[]
   replies: readonly ParsedColleagueReply[]
   isContextClear: boolean
   isDisallowedOrigin: boolean
   isHumanPrompt: boolean
   plainProse: string
+  hasImages: boolean
 }>
 
 const DISALLOWED_WORK_ORIGINS = new Set([
@@ -38,9 +40,11 @@ const DISALLOWED_WORK_ORIGINS = new Set([
   'tool'
 ])
 const DISALLOWED_WORK_KINDS = new Set(['assigned', 'redo'])
-const DELEGATION_ID_GLOBAL_RE = /\b(D-[0-9a-zA-Z-]{4,})\b/g
+const REF_ID_GLOBAL_RE = /\b((?:D-[0-9a-zA-Z-]{4,})|(?:msg_[0-9a-zA-Z_-]{4,}))\b/g
 const SHELL_TOOL_NAMES = new Set(['run_shell', 'bash', 'shell', 'exec_command', 'execute_command'])
-const SHELL_DISPATCH_RE = /\b(?:bot\s+dispatch|orchestration\s+send)\b/i
+const SHELL_DISPATCH_RE = /\b(?:bot\s+(?:dispatch|delegation\s+create)|orchestration\s+send)\b/i
+const SHELL_CANCEL_RE = /\bbot\s+delegation\s+cancel\b/i
+const SHELL_ID_RE = /--id\s+(?:"([^"]+)"|'([^']+)'|(\S+))/i
 const SHELL_TO_RE = /(?:--to|--bot)\s+(?:"([^"]+)"|'([^']+)'|(\S+))/i
 const SHELL_TITLE_RE = /(?:--title|--subject)\s+(?:"([^"]+)"|'([^']+)'|(\S+))/i
 
@@ -62,18 +66,29 @@ function stripBotPrefix(value: string | null): string | null {
   return value.replace(/^bot:/i, '').replace(/^dept:/i, '').trim() || null
 }
 
-function readToolDispatchHints(message: NativeChatMessage): readonly LegacyToolDispatchHint[] {
+function readToolActivityHints(message: NativeChatMessage): {
+  dispatches: readonly LegacyToolDispatchHint[]
+  canceledRefIds: readonly string[]
+} {
   if (message.role !== 'assistant' && message.role !== 'tool') {
-    return []
+    return { dispatches: [], canceledRefIds: [] }
   }
-  const hints: LegacyToolDispatchHint[] = []
+  const dispatches: LegacyToolDispatchHint[] = []
+  const canceledRefIds: string[] = []
   const resultIdsByCallId = new Map<string, string[]>()
+  const erroredCallIds = new Set<string>()
   const anonymousResultIds: string[] = []
   for (const block of message.blocks) {
-    if (block.type !== 'tool-result' || block.isError) {
+    if (block.type !== 'tool-result') {
       continue
     }
-    const found = [...block.output.matchAll(DELEGATION_ID_GLOBAL_RE)].map((match) => match[1]!)
+    if (block.isError) {
+      if (block.callId) {
+        erroredCallIds.add(block.callId)
+      }
+      continue
+    }
+    const found = [...block.output.matchAll(REF_ID_GLOBAL_RE)].map((match) => match[1]!)
     if (found.length === 0) {
       continue
     }
@@ -93,28 +108,47 @@ function readToolDispatchHints(message: NativeChatMessage): readonly LegacyToolD
         ? (block.input as Record<string, unknown>)
         : null
     const ids = (block.callId ? resultIdsByCallId.get(block.callId) : undefined) ?? []
+    const callFailed = block.state === 'failed' || (block.callId ? erroredCallIds.has(block.callId) : false)
     if (name === 'delegation_dispatch' || name === 'teammate_send') {
       const target = stripBotPrefix(asString(input?.to_bot) ?? asString(input?.to))
       const title = asString(input?.title) ?? asString(input?.subject)
-      hints.push({ target, title, delegationIds: ids })
+      dispatches.push({ target, title, delegationIds: ids })
+      continue
+    }
+    if (name === 'delegation_action' && !callFailed && asString(input?.action) === 'cancel') {
+      const id = asString(input?.delegation_id) ?? asString(input?.delegationId)
+      if (id) {
+        canceledRefIds.push(id)
+      }
       continue
     }
     if (SHELL_TOOL_NAMES.has(name)) {
       const cmd = asString(input?.command) ?? asString(input?.cmd)
-      if (!cmd || !SHELL_DISPATCH_RE.test(cmd)) {
+      if (!cmd) {
+        continue
+      }
+      if (!callFailed && SHELL_CANCEL_RE.test(cmd)) {
+        const idMatch = SHELL_ID_RE.exec(cmd)
+        const id = (idMatch?.[1] ?? idMatch?.[2] ?? idMatch?.[3] ?? '').trim()
+        if (id) {
+          canceledRefIds.push(id)
+        }
+        continue
+      }
+      if (!SHELL_DISPATCH_RE.test(cmd)) {
         continue
       }
       const toMatch = SHELL_TO_RE.exec(cmd)
       const titleMatch = SHELL_TITLE_RE.exec(cmd)
       const target = stripBotPrefix(toMatch?.[1] ?? toMatch?.[2] ?? toMatch?.[3] ?? null)
       const title = (titleMatch?.[1] ?? titleMatch?.[2] ?? titleMatch?.[3] ?? null)?.trim() ?? null
-      hints.push({ target, title, delegationIds: ids })
+      dispatches.push({ target, title, delegationIds: ids })
     }
   }
-  if (hints.length === 0 && anonymousResultIds.length > 0) {
-    hints.push({ target: null, title: null, delegationIds: anonymousResultIds })
+  if (anonymousResultIds.length > 0) {
+    dispatches.push({ target: null, title: null, delegationIds: anonymousResultIds })
   }
-  return hints
+  return { dispatches, canceledRefIds }
 }
 
 function readPeerAskCard(message: NativeChatMessage): BotRequestCard | null {
@@ -164,15 +198,18 @@ export function readMessageColleagueFacts(message: NativeChatMessage): MessageCo
     message.asker === undefined &&
     message.orcaNotice === undefined &&
     message.unsent !== true
+  const toolHints = readToolActivityHints(message)
   const facts: MessageColleagueFacts = {
     askNotice: colleagueAskNoticeOfMessage(message) ?? null,
     peerAskCard: readPeerAskCard(message),
-    legacyDispatches: readToolDispatchHints(message),
+    legacyDispatches: toolHints.dispatches,
+    canceledRefIds: toolHints.canceledRefIds,
     replies: parseColleagueRepliesFromMessage(message),
     isContextClear: isNativeChatContextClear(message),
     isDisallowedOrigin,
     isHumanPrompt,
-    plainProse: extractPlainProse(message)
+    plainProse: extractPlainProse(message),
+    hasImages: message.blocks.some((block) => block.type === 'image-ref')
   }
   factsCache.set(message, facts)
   return facts

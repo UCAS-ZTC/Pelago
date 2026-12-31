@@ -2,37 +2,39 @@ import { useLayoutEffect, useRef } from 'react'
 import type { Virtualizer } from '@tanstack/react-virtual'
 import { UNSEEN_SCROLL_PX } from './use-native-chat-scroll-margin'
 
+type DrawnRow = Readonly<{ key: string; start: number }>
+
 type DrawnRows = {
   keys: readonly string[]
-  rows: readonly { key: string; start: number }[]
+  /** Previous layout positions so fast scrolls across unmounted rows still resolve the vanished anchor. */
+  measurements: readonly DrawnRow[]
   offset: number | null
+}
+
+/** Matches TanStack Virtual's anchor lookup: last row at or above `offset`, else the first row
+ *  (needed when `scrollMargin > 0` puts row 0 below `offset = 0`, as in bot chats with older history). */
+function anchorRowAt(measurements: readonly DrawnRow[], offset: number): DrawnRow | undefined {
+  return measurements.findLast((row) => row.start <= offset) ?? measurements[0]
 }
 
 /**
  * Where to scroll when a list change dropped the virtualizer's anchor. It anchors only on the row at
  * the top of the viewport, by key, so folding that row away (a turn settling once its prompt loads)
- * leaves the offset on unrelated rows. Keep the next remaining row where the reader saw it; when it
- * was below the viewport, put the new row that opens it (the folded turn's prompt) at the top.
+ * or merging a seam colleague reply into a newly prepended origin turn leaves the offset on unrelated
+ * rows (often `scrollTop = 0`). Keep the next remaining row where the reader saw it; when it was
+ * below the viewport, put the new row that opens it at the top.
  */
 function fallbackAnchorOffset(
   previous: DrawnRows,
   keys: readonly string[],
   virtualizer: Virtualizer<HTMLDivElement, Element>,
   renderOffset: number,
+  effectiveOffset: number,
   currentOffset: number,
   viewportHeight: number
 ): number | null {
-  // The row topping the last drawn viewport is the virtualizer's anchor; still listed, it resolved.
-  // Dropped, the render-time offset is still in the old layout and inside that row, unless a scroll
-  // crossed a row since the last commit.
-  const drawnOffset = previous.offset
-  const top =
-    drawnOffset === null ? undefined : previous.rows.findLast((row) => row.start <= drawnOffset)
-  if (
-    !top ||
-    keys.includes(top.key) ||
-    top !== previous.rows.findLast((row) => row.start <= renderOffset)
-  ) {
+  const top = anchorRowAt(previous.measurements, renderOffset)
+  if (!top || keys.includes(top.key)) {
     return null
   }
   const listed = new Set(keys)
@@ -42,8 +44,8 @@ function fallbackAnchorOffset(
     return null
   }
   const survivorIndex = keys.indexOf(survivor)
-  const drawnStart = previous.rows.find((row) => row.key === survivor)?.start
-  const viewportOffset = drawnStart === undefined ? viewportHeight : drawnStart - renderOffset
+  const drawnStart = previous.measurements.find((row) => row.key === survivor)?.start
+  const viewportOffset = drawnStart === undefined ? viewportHeight : drawnStart - effectiveOffset
   // Materialize the new layout before reading its measurements.
   virtualizer.getTotalSize()
   if (viewportOffset < viewportHeight) {
@@ -79,8 +81,7 @@ export function useNativeChatFallbackAnchor({
     const previous = drawnRef.current
     const container = scrollRef.current
     const currentOffset = virtualizer.scrollOffset
-    // The virtualizer anchors only when the count or an edge key changes; skip jumps still
-    // settling and scroll writes it has yet to hear of.
+    // The virtualizer anchors only when the count or an edge key changes; skip jumps still settling.
     if (
       previous &&
       (previous.keys.length !== itemKeys.length ||
@@ -91,14 +92,18 @@ export function useNativeChatFallbackAnchor({
       renderOffset !== null &&
       currentOffset !== null &&
       container.clientHeight > 0 &&
-      !isAlignPending() &&
-      Math.abs(container.scrollTop - currentOffset) <= UNSEEN_SCROLL_PX
+      !isAlignPending()
     ) {
+      const effectiveOffset =
+        Math.abs(container.scrollTop - currentOffset) <= UNSEEN_SCROLL_PX
+          ? renderOffset
+          : container.scrollTop
       const target = fallbackAnchorOffset(
         previous,
         itemKeys,
         virtualizer,
         renderOffset,
+        effectiveOffset,
         currentOffset,
         container.clientHeight
       )
@@ -107,11 +112,13 @@ export function useNativeChatFallbackAnchor({
         virtualizer.scrollToOffset(target)
       }
     }
+    const source =
+      virtualizer.measurementsCache.length === itemKeys.length
+        ? virtualizer.measurementsCache
+        : virtualizer.getVirtualItems()
     drawnRef.current = {
       keys: itemKeys,
-      rows: virtualizer
-        .getVirtualItems()
-        .map((item) => ({ key: String(item.key), start: item.start })),
+      measurements: source.map((item) => ({ key: String(item.key), start: item.start })),
       offset: virtualizer.scrollOffset
     }
   })
