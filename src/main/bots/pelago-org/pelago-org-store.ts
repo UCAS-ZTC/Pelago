@@ -66,9 +66,10 @@ import * as deferredEventsQ from './pelago-automation-deferred-events-queries'
 import * as questionQ from './pelago-delegation-question-queries'
 import * as emergencyStopQ from './pelago-automation-emergency-stop-queries'
 import { listDelegationsKeysetRows, type PelagoDelegationsKeysetFilter } from './pelago-delegation-keyset-queries'
+import * as toolTicketQ from './pelago-tool-ticket-queries'
 import { runPelagoOrgMigrations } from './pelago-org-migrations'
 
-export const PELAGO_ORG_SCHEMA_VERSION = 11
+export const PELAGO_ORG_SCHEMA_VERSION = 12
 export const PELAGO_ORG_WRITE_FLOOR = 5
 
 const ORG_PRUNE_EVERY_WRITES = 100
@@ -310,4 +311,9 @@ export class PelagoOrgStore {
     emergencyStopQ.listPendingDeferredEventsByReasonPrefixRow(this.db, reasonPrefix)
   markDeferredEventsReplayedByIds = (ids: readonly number[], now = Date.now()) =>
     this.write(() => emergencyStopQ.markDeferredEventsReplayedByIdsRow(this.db, ids, now))
+  saveToolTicket = (row: Parameters<typeof toolTicketQ.saveToolTicketRow>[1]) => this.write(() => toolTicketQ.saveToolTicketRow(this.db, row))
+  markToolTicketDelivered = (ticketId: string, now = Date.now()) => this.write(() => toolTicketQ.markToolTicketDeliveredRow(this.db, ticketId, now))
+  listUndeliveredToolTickets = () => toolTicketQ.listUndeliveredToolTicketRows(this.db)
+  saveToolEntranceKey = (input: toolTicketQ.ToolEntranceKeyRow & { keyHash: string }, now = Date.now()) => this.write(() => toolTicketQ.saveToolEntranceKeyRow(this.db, input, now))
+  findToolEntranceKey = (keyHash: string) => toolTicketQ.findToolEntranceKeyRow(this.db, keyHash)
 }

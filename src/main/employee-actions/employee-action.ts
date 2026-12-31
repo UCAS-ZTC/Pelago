@@ -26,7 +26,13 @@ export type EmployeeAction =
   /** Several of the above in one request, answered together. */
   | { kind: 'several'; actions: readonly EmployeeAction[] }
   /** The request does not say for certain what it does. */
-  | { kind: 'unclear'; label: string; detail: string }
+  | {
+      kind: 'unclear'
+      label: string
+      detail: string
+      /** The MCP server it is about, when that much is certain. */
+      server?: string
+    }
 
 export type EmployeeActionRequest = {
   sessionId: string

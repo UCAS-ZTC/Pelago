@@ -17,6 +17,7 @@ import type { ZtcEventEnvelope } from '../../../shared/ztc-events/ztc-event-type
 import { stopStructuredSessionAsHost } from '../../native-chat/agent-session-wire/host/structured-agent-session-host-stop'
 import { getStructuredAgentSessionHost } from '../../native-chat/agent-session-wire/host/structured-agent-session-registry'
 import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
+import { stopAutomaticToolRequests } from '../../pelago-tools/entrance/tool-entrance-runtime'
 import { isHostShuttingDown } from '../../startup/quit/host-shutdown-state'
 import { collectAutomationRunRelatedSessions } from '../run-history/automation-run-watchdog'
 import { getActiveAutomationRunHandle } from '../run-history/automation-run-result-registry'
@@ -132,6 +133,7 @@ export async function stopRunningAutomaticWork(
     // Optional module in slim test harnesses.
   }
 
+  await stopAutomaticToolRequests(runtime)
   return { automations, pipelines, lookAround, tidyUp }
 }
 

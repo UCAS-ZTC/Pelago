@@ -11,6 +11,23 @@ import { agentOwnMcpConfig } from './agent-own-mcp-server-names'
 import { SIGN_IN_NEEDED } from '../bots/tool-relay/bot-tool-relay-sign-in-answer'
 
 const delivered = new BoundedMap<string, ReadonlySet<string>>({ maxEntries: 2_000 })
+/** Chats that got Pelago's own tool entrance at their last launch, and under which name. */
+const entrances = new BoundedMap<string, string>({ maxEntries: 2_000 })
+
+/** Whether `server`, as the chat's engine names it, is Pelago's own tool entrance and no other server. */
+export function isSessionToolEntrance(sessionId: string, server: string): boolean {
+  return entrances.peek(sessionId) === server
+}
+
+function noteEntrance(sessionId: string, tools: SessionMcpTools): SessionMcpTools {
+  if (tools.entrance === null) {
+    entrances.delete(sessionId)
+  } else {
+    entrances.set(sessionId, tools.entrance)
+  }
+  return tools
+}
+
 /** Chats whose agent ignores a session's servers: no host-list edit is theirs. */
 const ignoring = new BoundedMap<string, true>({ maxEntries: 2_000 })
 
@@ -49,9 +66,9 @@ export async function deliverHostMcpServers(
     readonly string[] | { own: readonly string[]; bridged?: readonly string[] }
   >
 ): Promise<SessionMcpTools> {
-  if (tools.hostNames.size === 0) {
+  if (tools.hostNames.size === 0 && tools.entrance === null) {
     delivered.set(sessionId, tools.hostNames)
-    return tools
+    return noteEntrance(sessionId, tools)
   }
   const read = await ownNames()
   const own = 'own' in read ? read.own : read
@@ -70,7 +87,7 @@ export async function deliverHostMcpServers(
     )
   }
   delivered.set(sessionId, new Set([...kept.hostNames, ...bridged]))
-  return kept
+  return noteEntrance(sessionId, kept)
 }
 
 /** The delivered host server names for `sessionId` without refreshing LRU order. */

@@ -23,6 +23,7 @@ import type { BotWorkspacePlace } from '../../shared/bots/bot-spawned-agent-mute
 import { listeningClients } from './orchestration/federation/client-asks/client-ask-listeners'
 import { createPelagoDirectCollabServices } from '../pelago-direct/pelago-direct-collab-services'
 import { createRuntimeEmployeeActionDesk } from '../employee-actions/employee-action-runtime'
+import { installToolEntrance } from '../pelago-tools/entrance/tool-entrance-runtime'
 import { OrcaRuntimeWithBots } from './orca-runtime-bots'
 
 /** The bot side of the structured chat host and phone attention, layered on the bots it reads. */
@@ -51,6 +52,7 @@ export abstract class OrcaRuntimeWithBotSessionHost extends OrcaRuntimeWithBots 
     // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: concrete runtime subclass is OrcaRuntimeService.
     const runtime = this as unknown as OrcaRuntimeService
     const collab = createPelagoDirectCollabServices(runtime)
+    installToolEntrance(runtime)
     companyToolStates().onChange(() => runtime.notifyBotsChanged?.({ kinds: ['settings'] }))
     return {
       owedItemAttachmentUploads: (stateDirectory: string, root: string) =>

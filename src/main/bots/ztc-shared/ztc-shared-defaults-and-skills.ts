@@ -108,6 +108,7 @@ export function normalizeZtcSharedDefaults(
     operatingDigestSchedule: normalizeOperatingDigestSchedule(raw?.operatingDigestSchedule),
     combatMemoryAutoEnabled: raw?.combatMemoryAutoEnabled !== false,
     combatMemoryDaytimeCatchup: raw?.combatMemoryDaytimeCatchup !== false,
+    toolEntranceEnabled: raw?.toolEntranceEnabled === true,
     orgTerminology: normalizeOrgTerminology(raw?.orgTerminology)
   }
 }

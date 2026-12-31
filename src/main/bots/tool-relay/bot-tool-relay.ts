@@ -21,18 +21,12 @@ import * as answers from './bot-tool-relay-sign-in-answer'
 import { streamRelayUpstreamResponse } from './bot-tool-relay-tools-list-response'
 import * as savedKeys from './bot-tool-relay-saved-keys'
 import * as upstreamClient from './bot-tool-relay-upstream'
+import { serveToolEntrance, type RelayedToolEntrance } from './bot-tool-relay-entrance'
 
 /** Why a call was aborted: the agent hung up, or the tool, its sign-in or the bot went. */
 const AGENT_LEFT = Symbol('agent left')
 const CREDENTIAL_ENDED = Symbol('credential ended')
 
-type Forwarded = {
-  owner: string
-  scope: keyof grants.RelayFolders
-  folder: string
-  credentialId: string
-  normalizeArrayItems: boolean
-}
 const credentialKey = (folder: string, credentialId: string) => `${folder}\0${credentialId}`
 const SESSION_ENDED = 'This tool’s session ended. Start a new one.'
 
@@ -50,6 +44,8 @@ export class BotToolRelay {
   private readonly problems = new BoundedMap<string, string>({ maxEntries: 1_000 })
   private readonly admission = new RelayAdmission()
   private readonly hostBlocks = new BotHostMcpBlocklist()
+  /** Pelago's own tools for employees of other engines, set by the host that has them. */
+  toolEntrance: RelayedToolEntrance | null = null
 
   constructor(
     private readonly fetchUpstream: upstreamClient.RelayFetch,
@@ -179,6 +175,9 @@ export class BotToolRelay {
       if (!this.kept.answers(req, res, this.port) || req.headers.origin !== undefined) {
         throw new RelayRefusal(403, 'Not allowed.')
       }
+      if (await serveToolEntrance({ entrance: this.toolEntrance, kept: this.kept, admission: this.admission }, req, res, AGENT_LEFT)) {
+        return
+      }
       const match = grants.relayToolPath(req.url ?? '')
       if (!match) {
         throw new RelayRefusal(404, 'Not found.')
@@ -271,7 +270,7 @@ export class BotToolRelay {
   private async forward(
     req: IncomingMessage,
     res: ServerResponse,
-    { owner, scope, folder, credentialId, normalizeArrayItems }: Forwarded,
+    { owner, scope, folder, credentialId, normalizeArrayItems }: grants.RelayForwarded,
     signal: AbortSignal
   ): Promise<void> {
     const body = req.method === 'POST' ? await readBody(req) : undefined

@@ -12,6 +12,7 @@ import type {
 } from '../../../shared/ztc-events/ztc-event-types'
 import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
 import { resumeEmergencyStopReplayOnStartup } from '../../automations/emergency-stop/automation-emergency-stop-actions'
+import { reconcileToolEntranceOnStartup } from '../../pelago-tools/entrance/tool-entrance-runtime'
 import { reconcileModelSubrunsOnStartup } from '../pelago-model-routing/pelago-model-subrun-wake'
 import { refreshShippedRulesOnStartup } from './ztc-event-default-triage'
 import type { ZtcLocalWebhookServer } from './ztc-local-webhook'
@@ -238,6 +239,9 @@ export function startZtcEventsBackgroundServices(input: {
     })
   void reconcileModelSubrunsOnStartup(input.runtime).catch((error: unknown) => {
     console.warn('[pelago-models] startup subrun recovery failed', error)
+  })
+  void reconcileToolEntranceOnStartup(input.runtime).catch((error: unknown) => {
+    console.warn('[tool-entrance] startup recovery failed', error)
   })
   void input.webhook.startIfEnabled().catch((error: unknown) => {
     console.warn('[ztc-events] failed to auto-start local webhook listener', error)

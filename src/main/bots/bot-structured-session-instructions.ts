@@ -1,4 +1,5 @@
 // Session instruction assembly for bot-home and IDE-persona sessions, extracted from bot-structured-session-wiring.ts.
+import { toolEntranceSection } from '../pelago-tools/entrance/tool-entrance-instructions'
 import type { AgentSessionRecord } from '../../shared/agent-session/lifecycle/agent-session-record'
 import type { Bot } from '../../shared/bot-types'
 import type { BotChatRow } from '../../shared/bots/bot-chat-row'
@@ -168,7 +169,12 @@ export async function resolveWiredBotSessionInstructions(args: {
     sessionId: record.sessionId,
     departments
   }).catch(() => [])
-  const withShared = appendSharedDeliverablesSection(withRoster, sharedZones)
+  const withShared = [
+    appendSharedDeliverablesSection(withRoster, sharedZones),
+    await toolEntranceSection(record.provider)
+  ]
+    .filter(Boolean)
+    .join('\n\n')
   return appendRegisteredWorkspacesSection(
     withShared,
     await listRegisteredWorkspaces().catch(() => [])

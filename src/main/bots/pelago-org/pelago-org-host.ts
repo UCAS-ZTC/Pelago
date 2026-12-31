@@ -173,6 +173,7 @@ export class PelagoOrgHost {
   listAudits = async (limit = 50) => ((await this.hasActiveStore()) ? this.store().listAudits(limit) : [])
   listFileAudits = async (limit = 1000, fileName = '') => ((await this.hasActiveStore()) ? this.store().listFileAudits(limit, fileName) : [])
   listFileAuditsBy = async (botId: string, limit = 50) => ((await this.hasActiveStore()) ? this.store().listFileAuditsBy(botId, limit) : [])
+  listUndeliveredToolTickets = async () => ((await this.hasActiveStore()) ? this.store().listUndeliveredToolTickets() : [])
   getAudit = async (id: string) => ((await this.hasActiveStore()) ? this.store().getAudit(id) : null)
   markAuditRolledBack = (id: string) => this.notifySaved(() => this.store().markAuditRolledBack(id))
   onProposalEvent(listener: (event: PelagoProposalLifecycleEvent) => void): () => void {
@@ -292,8 +293,7 @@ export class PelagoOrgHost {
     (await this.hasActiveStore()) ? this.store().listGroupMeta() : []
   getGroupMeta = async (id: string): Promise<PelagoGroupMetaRecord | null> =>
     (await this.hasActiveStore()) ? this.store().getGroupMeta(id) : null
-  upsertGroupMeta = (input: PelagoGroupMetaUpsertRowInput) =>
-    this.notifySaved(() => this.store().upsertGroupMeta(input))
+  upsertGroupMeta = (input: PelagoGroupMetaUpsertRowInput) => this.notifySaved(() => this.store().upsertGroupMeta(input))
   upsertGroupMetaWithPurposePrecondition = async (input: PelagoGroupMetaUpsertRowInput, expectedSig: string) => {
     const res = await this.store().upsertGroupMetaWithPurposePrecondition(input, expectedSig)
     if (res.ok) { this.deps.notify() }

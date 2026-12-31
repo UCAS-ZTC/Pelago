@@ -243,11 +243,13 @@ export function readCodexEmployeeAction(
       return {
         itemId: only?.[0] ?? '',
         action:
-          action ??
-          unclear(
-            readString(params, 'message') ?? 'Use a tool',
-            readRecord(params._meta).tool_params ?? params.message
-          )
+          action ?? {
+            ...unclear(
+              readString(params, 'message') ?? 'Use a tool',
+              readRecord(params._meta).tool_params ?? params.message
+            ),
+            ...(server ? { server } : {})
+          }
       }
     }
     default:

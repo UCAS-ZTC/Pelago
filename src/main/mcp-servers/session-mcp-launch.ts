@@ -18,7 +18,7 @@ import {
   type McpLaunchWorkspace
 } from './mcp-host-list-launch'
 import { mcpHostListFolder } from './mcp-host-list-folder'
-import { botHostMcpAccess } from './bot-host-mcp-access'
+import { botHostMcpAccess, excludeKeyOf } from './bot-host-mcp-access'
 import { ztcBotHostMcpEnabled } from '../../shared/ztc-bot-host-mcp-default'
 import { SessionMcpTools, type SessionHostMcpServers } from './session-mcp-tools'
 
@@ -111,6 +111,8 @@ export async function sessionMcpLaunchTools(
     isHostMcpEnabled?: () => boolean
     /** Live check for per-bot muted host MCP server IDs right before granting. */
     getDisabledHostMcpIds?: () => readonly string[] | undefined
+    /** The path of the chat's own tool entrance; null where the employee keeps to the commands. */
+    entrancePath?: (chat: { sessionId: string; botId: string; engine: string }) => Promise<string | null>
   } = {}
 ): Promise<{ tools: SessionMcpTools; launched: SessionLaunchedTools | null }> {
   const relay = deps.relay ?? botToolRelay
@@ -158,11 +160,20 @@ export async function sessionMcpLaunchTools(
     }
     // A list it can't read keeps the token's reach, so the bot's running chats keep theirs.
     const host = stillEnabled ? (read?.host ?? botHostMcpAccess(true, deps.hostFolder)) : undefined
+    const entrancePath = record.sessionId
+      ? await deps
+          .entrancePath?.({ sessionId: record.sessionId, botId: bot.id, engine: record.provider })
+          .catch((error: unknown) => {
+            console.warn('[tool-entrance] this chat starts without it', error)
+            return null
+          })
+      : null
     const tools = await SessionMcpTools.for(
       relay,
       {
         bot: { botId: bot.id, folder: launchDirectory },
         agent: record.provider,
+        ...(entrancePath ? { entrancePath } : {}),
         ...keep,
         ...(hostGen === undefined ? {} : { hostRevocationGeneration: hostGen })
       },
@@ -216,16 +227,6 @@ export function sessionLaunchToolsOutdated(launched: SessionLaunchedTools): bool
  * makes an edit not this session's. The list is Orca's own file, so it's reread only after Orca
  * wrote or signed in to it; an edit that isn't this session's moves the recorded epoch on instead.
  */
-function excludeKeyOf(ids: readonly string[] | undefined): string {
-  if (!ids?.length) {
-    return ''
-  }
-  return [...ids]
-    .map((id) => id.trim().toLowerCase())
-    .sort()
-    .join('\0')
-}
-
 export async function sessionLaunchToolsChanged(
   launched: SessionLaunchedTools,
   delivered: ReadonlySet<string> | 'ignored' | undefined,
