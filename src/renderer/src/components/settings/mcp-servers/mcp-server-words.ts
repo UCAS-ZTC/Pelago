@@ -3,16 +3,11 @@ import type { Translate } from '@/i18n/use-translate'
 import type { BotToolProblem } from '../../../../../shared/bot-tools'
 import { botToolSignInUnreadable } from '../../../../../shared/bot-tool-sign-in'
 import type { McpAgentProblem, McpServer } from '../../../../../shared/mcp-servers/mcp-servers'
-import { MCP_SERVER_CATALOG } from '../../../../../shared/mcp-servers/mcp-server-catalog'
-import { botToolTitle } from '../../../../../shared/bots/bot-tool-labels'
 import { getAgentLabel } from '@/lib/agent-catalog/agent-catalog'
 import { isTuiAgent } from '../../../../../shared/agent-launch/catalog/tui-agent-config'
 import type { McpWorkspacesSummary } from './mcp-server-workspace-choice'
 
-/** linear → Linear (the catalog's own name), my-tool → My tool. */
-export function mcpServerTitle(name: string): string {
-  return MCP_SERVER_CATALOG.find((entry) => entry.id === name)?.name ?? botToolTitle(name)
-}
+export { mcpServerTitle } from '@/lib/mcp-server-title'
 
 /** The address without its scheme, or the command line. */
 export function mcpServerLine(server: Pick<McpServer, 'detail' | 'transport'>): string {

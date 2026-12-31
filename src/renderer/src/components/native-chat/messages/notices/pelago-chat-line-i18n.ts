@@ -1,7 +1,7 @@
 // Lines Pelago writes into an employee's chat (a step given to another model, looking around, tidying up).
 // They are saved in English, which agents and older versions read; people read them in their own language.
 import type { Translate } from '@/i18n/use-translate'
-import { mcpServerTitle } from '@/components/settings/mcp-servers/mcp-server-words'
+import { mcpServerTitle } from '@/lib/mcp-server-title'
 import { botCodedText } from '../../../../../../shared/bots/bot-failure-copy'
 import { nextFence } from '../../../../../../shared/ztc-bots/pelago-notice-text'
 
