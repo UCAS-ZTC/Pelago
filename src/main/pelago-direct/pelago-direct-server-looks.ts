@@ -29,6 +29,17 @@ const JOURNAL_FLAGS =
 const SYSTEMCTL_FLAGS = /^(?:-l|-a|-n|-n\d+|--(?:no-pager|all|full|failed|plain|lines=\d+|type=[\w,]+|state=[\w,]+))$/
 const DOCKER_FLAGS = /^(?:-[aqns]|-n\d+|--(?:all|quiet|size|no-trunc|tail|tail=\d+|since|since=\S+|no-stream|timestamps))$/
 
+/** Without brackets, `<`, `>`, `|`, `@` and `getline` an awk program cannot start a program, write a file or open another. */
+const AWK_PRINTS_RE = /^(?!.*\b(?:getline|ENVIRON|ARGV|PROCINFO)\b)[\p{L}\p{N}_\s{}$"'=:;,+*/%!&.~^\\-]*\{[\p{L}\p{N}_\s{}$"'=:;,+*/%!&.~^\\-]*$/u
+
+/** A server is Linux: what stands in single quotes there is the program and nothing else. */
+const AWK_RE = /^awk(?:[ \t]+-F[ \t]*(?:'[^']{1,8}'|"[^"$`\\]{1,8}"|[,:]))?[ \t]+'([^']*)'((?:[ \t]+[\w./~][\w./~-]*)*)$/
+
+function isAwkLook(command: string): boolean {
+  const [, program = '', files = ''] = AWK_RE.exec(command) ?? []
+  return AWK_PRINTS_RE.test(program) && !files.split(/[ \t]+/).some(isSecretServerPath)
+}
+
 const LOOKS: ReadonlyMap<string, Rule> = new Map<string, Rule>([
   ...'cd ls cat head tail wc stat df du free uptime uname id who w last nproc lscpu lsblk groups arch readlink realpath md5sum sha256sum echo cut'
     .split(' ')
@@ -81,7 +92,7 @@ const HARMLESS_REDIRECT_RE = /(?:\s+2>\s?(?:\/dev\/null|&1))+\s*$/
 
 function isLook(part: string): boolean {
   const plain = part.replace(HARMLESS_REDIRECT_RE, '').trim()
-  if (isStrictReadOnlyShellCommand(plain)) {
+  if (isStrictReadOnlyShellCommand(plain) || isAwkLook(plain)) {
     return true
   }
   const [program, ...rest] = tokenizeStrictSingleCommand(plain)?.map(({ text }) => text) ?? []
