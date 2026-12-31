@@ -29,7 +29,7 @@ import { ACTIVE_DELEGATION_STATUSES } from '../pelago-org/pelago-org-pyramid-met
 import { useBotsWaitingForModel } from '../bots/use-bots-waiting-for-model'
 import { useWorkflowDrafts } from '../pelago-workflows/pelago-workflow-drafts-store'
 import { useHostBotNeedsYouMap } from '../pelago-org/pelago-team-sidebar-sorting'
-import { PelagoAskChiefBar } from './PelagoAskChiefBar'
+import { PelagoAskChiefCapsule } from './PelagoAskChiefCapsule'
 import { AutomationEmergencyStopBanner } from '../automations/emergency-stop/AutomationEmergencyStopBanner'
 import { PelagoBriefingScheduleDialog } from './PelagoBriefingScheduleDialog'
 import { PelagoCardsSection } from './PelagoCardsSection'
@@ -319,7 +319,7 @@ export function PelagoHomeBentoView(props: {
       {mainBody ?? (
         <div
           data-pelago-home-bento="active"
-          className="mx-auto flex w-full max-w-[min(108rem,100%)] flex-col gap-4"
+          className="mx-auto flex w-full max-w-[min(108rem,100%)] flex-col gap-4 pb-16"
         >
       {isCompanyDesk ? (
         <PelagoBriefingHeader
@@ -351,12 +351,6 @@ export function PelagoHomeBentoView(props: {
             : 'grid grid-cols-1 gap-3.5'
         }
       >
-        <div className={hasAnyActivity ? `${topLeftClass} @[68rem]/rail-page:row-start-1` : topLeftClass}>
-          <PelagoAskChiefBar
-            key={`chief:${hostId}`} hostId={hostId} chiefBot={chiefBot} target={target}
-            onNavigateSection={onNavigateSection} onDispatched={onRefreshOrg}
-          />
-        </div>
         {hasAnyActivity ? (
           <div
             data-pelago-home-right-stack=""
@@ -403,6 +397,10 @@ export function PelagoHomeBentoView(props: {
           {bots.length > 0 ? <PelagoHomeBentoSideStack {...sideStackProps} layout="row" /> : null}
         </>
       )}
+      <PelagoAskChiefCapsule
+        key={`chief:${hostId}`} hostId={hostId} chiefBot={chiefBot} target={target} offline={offline}
+        onNavigateSection={onNavigateSection} onDispatched={onRefreshOrg}
+      />
         </div>
       )}
       {scheduleDialog}

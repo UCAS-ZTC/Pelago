@@ -9,7 +9,6 @@ const INTERNAL_TERMS =
 
 function firstUseWords(catalog: typeof zh | typeof zhHant): string[] {
   return [
-    catalog.ztc.home.askChief.dispatchPlaceholder,
     catalog.ztc.onboarding.step1.subtitle,
     catalog.ztc.onboarding.focus.teamDesc
   ]
@@ -17,7 +16,9 @@ function firstUseWords(catalog: typeof zh | typeof zhHant): string[] {
 
 function sharedWords(catalog: typeof en | typeof zh | typeof zhHant): string[] {
   return [
-    catalog.pelago.home.askChief.modeDispatchHint,
+    catalog.pelago.home.askChief.capsulePlaceholder,
+    catalog.pelago.home.askChief.noChiefCapsule,
+    catalog.pelago.home.askChief.pausedCapsule,
     catalog.pelago.onboarding.step2.subtitle,
     catalog.w35.quickInit.title,
     catalog.w35.quickInit.desc

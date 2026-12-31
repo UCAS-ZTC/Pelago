@@ -63,8 +63,8 @@ vi.mock('@/pelago-shell/PelagoBriefingEmptyAndHeader', () => ({
     return <div data-testid="briefing-header" data-pending={props.pendingApprovalCount} />
   }
 }))
-vi.mock('./PelagoAskChiefBar', () => ({
-  PelagoAskChiefBar: () => <div data-testid="ask-chief" />
+vi.mock('./PelagoAskChiefCapsule', () => ({
+  PelagoAskChiefCapsule: () => <div data-testid="ask-chief-capsule" />
 }))
 vi.mock('./PelagoCardsSection', () => ({
   PelagoCardsSection: () => <div data-testid="cards-section" />
@@ -291,18 +291,18 @@ describe('PelagoHomeBentoView isSereneIdle vs PelagoNeedsYouInbox', () => {
 
     const topGrid = container.querySelector('[data-pelago-home-top-grid]') as HTMLElement
     const rightStack = container.querySelector('[data-pelago-home-right-stack]') as HTMLElement
-    const askChief = screen.getByTestId('ask-chief')
+    const capsule = screen.getByTestId('ask-chief-capsule')
     const inbox = screen.getByTestId('needs-you-inbox')
     const suggestions = screen.getByTestId('employee-suggestions')
 
-    // Single-column visual order matches DOM/keyboard/screen-reader order without CSS order hacks.
-    expect(askChief.compareDocumentPosition(inbox) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    // Floating capsule stays outside the Bento top grid while inbox precedes employee suggestions.
+    expect(topGrid.contains(capsule)).toBe(false)
     expect(inbox.compareDocumentPosition(suggestions) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     for (const el of [topGrid, ...Array.from(topGrid.children)]) {
       expect(el.className).not.toMatch(/\border-/)
     }
 
-    // Wide two-column grid geometry stays intact (left 8 cols: Ask Chief + Suggestions, right 4 cols spanning 2 rows: Inbox + Status).
+    // Wide two-column grid geometry stays intact (right 4 cols spanning 2 rows: Inbox + Status; left 8 cols: Suggestions).
     expect(topGrid.className).toContain('@[68rem]/rail-page:grid-cols-12')
     expect(topGrid.className).toContain('@[68rem]/rail-page:grid-rows-[auto_1fr]')
     expect(rightStack.className).toContain('@[68rem]/rail-page:col-span-4')
@@ -319,7 +319,7 @@ describe('PelagoHomeBentoView isSereneIdle vs PelagoNeedsYouInbox', () => {
     const emptyCheck = renderBento()
     const cleanGrid = emptyCheck.container.querySelector('[data-pelago-home-top-grid]') as HTMLElement
     const cleanRight = emptyCheck.container.querySelector('[data-pelago-home-right-stack]') as HTMLElement
-    expect(cleanGrid.children).toHaveLength(2)
+    expect(cleanGrid.children).toHaveLength(1)
     expect(cleanRight.children).toHaveLength(1)
     expect(cleanRight.firstElementChild?.getAttribute('data-testid')).toBe('status-strip')
   })
