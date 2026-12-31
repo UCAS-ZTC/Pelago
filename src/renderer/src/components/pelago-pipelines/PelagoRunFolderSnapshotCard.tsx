@@ -121,8 +121,9 @@ export function PelagoRunFolderSnapshotCard({
 
       <div className="flex flex-wrap items-center gap-2 font-mono text-3xs text-muted-foreground tabular-nums">
         <span>
-          {t('pelago.pipelines.changedFilesCount', '{{n}} changed file(s)', {
-            n: activeDiff.changedFileCount
+          {t('pelago.pipelines.changedFilesCount', '{{count}} files changed', {
+            count: activeDiff.changedFileCount,
+            defaultValue_one: '{{count}} file changed'
           })}
         </span>
         {activeDiff.changedFileCount > 0 ? (

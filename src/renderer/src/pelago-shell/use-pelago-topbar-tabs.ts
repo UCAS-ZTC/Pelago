@@ -39,7 +39,7 @@ export function resolvePelagoTopBarTitle({
     }
     if (ztcSection === 'shared') {
       if (sharedHubTab === 'models') {
-        return t('pelago.nav.models', 'Models & Keys')
+        return t('pelago.nav.models', 'Model Routing Center')
       }
       return t('pelago.nav.sharedBrain', 'Shared Brain')
     }

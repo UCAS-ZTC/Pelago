@@ -184,8 +184,9 @@ export function PelagoRunTrajectoryPanel({
               <span>${run.totalCostUsd.toFixed(4)}</span>
               {gatesPassed > 0 ? (
                 <span>
-                  {t('pelago.pipelines.gatesPassedCount', '{{n}} checks passed', {
-                    n: gatesPassed
+                  {t('pelago.pipelines.gatesPassedCount', '{{count}} checks passed', {
+                    count: gatesPassed,
+                    defaultValue_one: '{{count}} check passed'
                   })}
                 </span>
               ) : null}

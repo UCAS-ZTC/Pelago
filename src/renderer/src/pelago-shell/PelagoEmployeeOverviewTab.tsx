@@ -280,7 +280,7 @@ export function PelagoEmployeeOverviewTab({
               })
             }
           >
-            <span>{t('ztc.home.bento.openModels', 'Model Registry')}</span>
+            <span>{t('ztc.home.bento.openModels', 'Model Routing Center')}</span>
           </Button>
         </div>
       </section>
@@ -294,7 +294,8 @@ export function PelagoEmployeeOverviewTab({
           {hasCalls && finops ? (
             <span className="font-normal normal-case tabular-nums">
               {t('ztc.home.bento.callsCount', '{{count}} model calls', {
-                count: finops.totalCalls
+                count: finops.totalCalls,
+                defaultValue_one: '{{count}} model call'
               })}
             </span>
           ) : null}

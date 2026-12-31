@@ -165,7 +165,12 @@ export async function evaluateGroundingGate(
     reasonCode: passed ? 'grounding_passed' : 'grounding_failed',
     reasonParams: passed
       ? { pct, grounded: agg.groundedCount, total: agg.totalClaims }
-      : { detail },
+      : {
+          detail,
+          total: agg.totalClaims,
+          ungrounded: agg.ungroundedCount,
+          ...(gate.minGroundingRate === undefined ? {} : { minRate: gate.minGroundingRate })
+        },
     ...(agg.ungroundedTexts.length > 0 ? { ungroundedTexts: agg.ungroundedTexts } : {}),
     ...(agg.numberMismatches ? { numberMismatches: agg.numberMismatches } : {}),
     ...(staleSources.length > 0 ? { staleSources } : {}),

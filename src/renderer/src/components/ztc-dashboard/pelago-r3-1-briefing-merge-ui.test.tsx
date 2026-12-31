@@ -159,7 +159,7 @@ describe('R3-1 Home Ask Chief, Briefing Actions & Local Branch Merge UI', () => 
       />
     )
 
-    const textarea = screen.getByLabelText(/What should Chief of Staff do\?/i)
+    const textarea = screen.getByLabelText(/What should the Chief of Staff do\?/i)
     expect(textarea.tagName).toBe('TEXTAREA')
 
     fireEvent.change(textarea, { target: { value: '第一行需求\n第二行测试要求' } })
@@ -449,7 +449,7 @@ describe('R3-1 Home Ask Chief, Briefing Actions & Local Branch Merge UI', () => 
       />
     )
 
-    const textarea1 = screen.getByLabelText(/What should Chief of Staff do\?/i) as HTMLTextAreaElement
+    const textarea1 = screen.getByLabelText(/What should the Chief of Staff do\?/i) as HTMLTextAreaElement
     fireEvent.change(textarea1, { target: { value: '生成今日运营汇总' } })
     fireEvent.click(screen.getByRole('button', { name: /^Send$/i }))
 
@@ -464,7 +464,7 @@ describe('R3-1 Home Ask Chief, Briefing Actions & Local Branch Merge UI', () => 
         onDispatched={vi.fn(async () => undefined)}
       />
     )
-    const textarea2 = screen.getByLabelText(/What should Chief of Staff do\?/i) as HTMLTextAreaElement
+    const textarea2 = screen.getByLabelText(/What should the Chief of Staff do\?/i) as HTMLTextAreaElement
     expect(textarea2.value).toBe('')
     resolveRpc({ delegationId: 'del-race' })
     await waitFor(() => {
@@ -483,7 +483,7 @@ describe('R3-1 Home Ask Chief, Briefing Actions & Local Branch Merge UI', () => 
         onDispatched={vi.fn(async () => undefined)}
       />
     )
-    const textarea3 = screen.getByLabelText(/What should Chief of Staff do\?/i) as HTMLTextAreaElement
+    const textarea3 = screen.getByLabelText(/What should the Chief of Staff do\?/i) as HTMLTextAreaElement
     fireEvent.change(textarea3, { target: { value: '需要重试的指令' } })
     fireEvent.click(screen.getByRole('button', { name: /^Send$/i }))
     await waitFor(() => {

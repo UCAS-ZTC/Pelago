@@ -5,13 +5,14 @@ import { WifiOff } from 'lucide-react'
 import { useKeepFloatingTerminalTriggerClear } from '@/components/floating-terminal/trigger/floating-terminal-trigger-keep-clear'
 import { KeptSecretsNoticeBar } from '@/components/kept-secrets/KeptSecretsNoticeBar'
 import { useRailPageRoot } from '@/components/rail-page/RailPage'
-import { useTranslate } from '@/i18n/use-translate'
+import { useIntlLocale, useTranslate } from '@/i18n/use-translate'
 import { cn } from '@/lib/class-names'
 import { useFloatingDrag } from '@/lib/overlay-interaction/floating-drag/use-floating-drag'
 import { isImeOwnedKeyboardEvent } from '@/lib/text-input/ime/ime-composition-keyboard-event'
 import { ImeTextarea } from '@/lib/text-input/ime/ime-text-field'
 import type { ZtcDashboardSection } from '@/store/slices/ui/ui-slice-contract-core'
 import type { Bot } from '../../../../shared/bot-types'
+import { orgRoleInSentence } from '../../../../shared/ztc-bots/pelago-org-term-words'
 import type { PelagoOrgRpcTarget } from '../pelago-org/pelago-org-client'
 import { usePelagoOrgTerminology } from '../pelago-org/pelago-org-display'
 import {
@@ -62,6 +63,7 @@ export function PelagoAskChiefCapsule({
   onDispatched
 }: PelagoAskChiefCapsuleProps): React.JSX.Element {
   const t = useTranslate()
+  const intlLocale = useIntlLocale()
   const terms = usePelagoOrgTerminology(undefined, hostId)
   const railPageRootRef = useRailPageRoot()
   const effectiveBoundsRef = boundsRef ?? railPageRootRef
@@ -208,8 +210,9 @@ export function PelagoAskChiefCapsule({
         'Drag to move, double-click to return to bottom center, or use arrow keys'
       )
 
+  const chiefInSentence = orgRoleInSentence(terms.chiefLabel, chiefBot?.name, intlLocale)
   const inputLabel = t('pelago.home.askChief.capsulePlaceholder', 'What should {{label}} do?', {
-    label: terms.chiefLabel
+    label: chiefInSentence
   })
   const placeholderText = offline ? offlineSendReason : inputLabel
   const sendDisabled = submitting || offline || (prompt.trim().length === 0 && !keptSecrets.busy)
@@ -224,7 +227,7 @@ export function PelagoAskChiefCapsule({
   const showCollapsedPreview = mode === 'active' && !expanded && prompt.length > 0
   const showOfflineBanner = mode === 'active' && offline && prompt.trim().length > 0
   const capsuleAria = t('pelago.home.askChief.capsuleAria', 'Assign a task to {{label}}', {
-    label: terms.chiefLabel
+    label: chiefInSentence
   })
 
   const handleCapsulePointerDown = (event: React.PointerEvent<HTMLElement>): void => {

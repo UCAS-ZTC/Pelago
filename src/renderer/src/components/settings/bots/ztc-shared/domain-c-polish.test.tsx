@@ -42,7 +42,7 @@ describe('Domain C fixes (C-05, C-07, C-10, C-13, C-15, C-16)', () => {
         onScheduleRoutine={vi.fn()}
       />
     )
-    const askBtn = screen.getByRole('button', { name: 'Ask Commander what to do next' })
+    const askBtn = screen.getByRole('button', { name: 'Ask the Commander what to do next' })
     expect((askBtn as HTMLButtonElement).disabled).toBe(true)
     expect(askBtn.getAttribute('title')).toContain('Jarvis is paused')
     expect(askBtn.getAttribute('title')).toContain('Commander')
@@ -133,7 +133,7 @@ describe('Domain C fixes (C-05, C-07, C-10, C-13, C-15, C-16)', () => {
   it('[C-13/C-15/C-16] localizes evidence alignment statuses, resolves Models topbar title, and adds Chinese Artifact keywords to Cmd+J', () => {
     expect(alignmentStatusLabel('exact', fakeT)).toBe('Exact')
     expect(alignmentStatusLabel('fuzzy', fakeT)).toBe('Fuzzy')
-    expect(alignmentStatusLabel('ungrounded', fakeT)).toBe('Ungrounded')
+    expect(alignmentStatusLabel('ungrounded', fakeT)).toBe('Not in the source')
 
     expect(
       resolvePelagoTopBarTitle({
@@ -146,7 +146,7 @@ describe('Domain C fixes (C-05, C-07, C-10, C-13, C-15, C-16)', () => {
         activeIdeWorkspaceLabel: null,
         t: fakeT
       })
-    ).toBe('Models & Keys')
+    ).toBe('Model Routing Center')
 
     expect(
       resolvePelagoTopBarTitle({

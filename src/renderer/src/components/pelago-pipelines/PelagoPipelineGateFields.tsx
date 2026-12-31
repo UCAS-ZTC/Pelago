@@ -233,7 +233,7 @@ export function PelagoPipelineGateFields({
           </label>
           <label className="flex flex-col gap-1">
             <span className="text-3xs text-muted-foreground">
-              {t('pelago.pipelines.maxUngrounded', 'Max Ungrounded Claims')}
+              {t('pelago.pipelines.maxUngrounded', 'Claims allowed that are not in the source')}
             </span>
             <Input
               density="compact"

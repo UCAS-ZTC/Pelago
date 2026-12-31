@@ -389,7 +389,7 @@ export function PelagoSourceHighlightViewer({
         <p className="text-2xs text-muted-foreground">
           {t(
             'pelago.evidence.noGroundedPassage',
-            'No grounded passage available for this selection.'
+            'The source has no passage that matches this.'
           )}
         </p>
       )}

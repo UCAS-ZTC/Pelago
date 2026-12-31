@@ -207,6 +207,8 @@ function waitingWords(
       }
       const rounds = loopId ? (run.cursor.loopIterations[loopId] ?? 0) : 0
       const check = steps.findLast((step) => step.gateResult && !step.gateResult.passed)
+      const feedback = run.cursor.lastFeedback ?? check?.gateResult?.reason ?? ''
+      const found = check?.feedback && feedback.includes(check.feedback) ? check.gateResult : null
       return {
         what:
           rounds > 1
@@ -219,7 +221,7 @@ function waitingWords(
                 'pelago.pipelines.stop.waitsAfterCheck',
                 'A check did not pass, so it waits for you'
               ),
-        why: workflowCheckReason(run.cursor.lastFeedback ?? check?.gateResult?.reason ?? '', t),
+        why: workflowCheckReason(feedback, t, found),
         next: loopId
           ? t(
               'pelago.pipelines.stop.nextWaits',

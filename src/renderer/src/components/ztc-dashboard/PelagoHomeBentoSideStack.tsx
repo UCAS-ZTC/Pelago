@@ -3,13 +3,14 @@ import { useMemo } from 'react'
 import { ArrowRight, Building2, Coins, Crown } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { useTranslate } from '@/i18n/use-translate'
+import { useIntlLocale, useTranslate } from '@/i18n/use-translate'
 import { cn } from '@/lib/class-names'
 import type { ZtcDashboardSection } from '@/store/slices/ui/ui-slice-contract-core'
 import type { Bot } from '../../../../shared/bot-types'
 import { buildDepartmentTreeNodes } from '../../../../shared/ztc-bots/pelago-department-tree'
 import { delegationBriefingCardId } from '../../../../shared/ztc-bots/pelago-delegation-contract'
 import type { PelagoRoutableTier } from '../../../../shared/ztc-bots/pelago-model-registry-schema'
+import { orgTermForCount } from '../../../../shared/ztc-bots/pelago-org-term-words'
 import type { PelagoOrgRpcTarget, PelagoOrgStateSnapshot } from '../pelago-org/pelago-org-client'
 import { departmentAccentBarClass, usePelagoOrgTerminology } from '../pelago-org/pelago-org-display'
 import { ACTIVE_DELEGATION_STATUSES } from '../pelago-org/pelago-org-pyramid-metrics'
@@ -58,6 +59,7 @@ export function PelagoHomeBentoSideStack({
   onOpenModelRegistry: () => void
 }): React.JSX.Element {
   const t = useTranslate()
+  const intlLocale = useIntlLocale()
   const terms = usePelagoOrgTerminology(orgState?.orgTerminology, hostId)
   const departments = useMemo(() => orgState?.departments ?? [], [orgState?.departments])
   const deptTree = useMemo(() => buildDepartmentTreeNodes(departments, bots), [departments, bots])
@@ -260,10 +262,10 @@ export function PelagoHomeBentoSideStack({
 
         <div className="flex items-center justify-between gap-2">
           <span className="text-3xs text-muted-foreground tabular-nums">
-            {t('ztc.org.pyramid.counts', '{{unit}}: {{depts}} · {{member}}: {{bots}}', {
-              unit: terms.departmentLabel,
+            {t('ztc.org.pyramid.counts', '{{depts}} {{unit}} · {{bots}} {{member}}', {
+              unit: orgTermForCount(terms.departmentLabel, departments.length, intlLocale),
               depts: departments.length,
-              member: terms.memberLabel,
+              member: orgTermForCount(terms.memberLabel, bots.length, intlLocale),
               bots: bots.length
             })}
           </span>
@@ -374,12 +376,13 @@ export function PelagoHomeBentoSideStack({
             <span className="text-3xs text-muted-foreground tabular-nums">
               {hasRealFinops && finops
                 ? t('ztc.home.bento.callsCount', '{{count}} model calls', {
-                    count: finops.totalCalls
+                    count: finops.totalCalls,
+                    defaultValue_one: '{{count}} model call'
                   })
                 : null}
             </span>
             <Button type="button" size="xs" variant="ghost" onClick={onOpenModelRegistry}>
-              <span>{t('ztc.home.bento.openModels', 'Model Registry')}</span>
+              <span>{t('ztc.home.bento.openModels', 'Model Routing Center')}</span>
               <ArrowRight className="size-3" aria-hidden />
             </Button>
           </div>

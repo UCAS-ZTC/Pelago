@@ -1,6 +1,7 @@
 // Words the errors of a workflow run for its owner; an unknown error stays as it is.
 import { formatLocalizedGateReason } from './pelago-pipeline-gate-reason-messages'
 import type { MessageTranslate } from './pelago-message-translate'
+import { workflowCheckReason } from './pelago-pipeline-feedback-words'
 
 function formatRunErrorInternal(t: MessageTranslate, errorMessage: string, depth: number): string {
   const trimmed = errorMessage.trim()
@@ -89,7 +90,7 @@ function formatRunErrorInternal(t: MessageTranslate, errorMessage: string, depth
   const loopExhausted = /^Loop "([\s\S]+?)" exhausted (\d+) iterations: ([\s\S]*)$/.exec(trimmed)
   if (loopExhausted) {
     const rawFeedback = loopExhausted[3]!.trim()
-    const feedback = rawFeedback ? formatLocalizedGateReason(t, { reason: rawFeedback }) : ''
+    const feedback = rawFeedback ? workflowCheckReason(rawFeedback, t) : ''
     return t(
       'pelago.pipelines.runError.loopExhausted',
       'Loop "{{title}}" exhausted {{max}} iterations: {{feedback}}',
@@ -151,12 +152,12 @@ function formatRunErrorInternal(t: MessageTranslate, errorMessage: string, depth
     return noModelInCeiling[2]
       ? t(
           'pelago.pipelines.runError.noModelInTierCeilingBudgetLocked',
-          'No healthy model you allow is available within the limit "{{ceiling}}", because the budget now allows only the economy tier. Check Model Tiers & Routing in Models & Routing.',
+          'No healthy model you allow is available within the limit "{{ceiling}}", because the budget now allows only the economy tier. Check Model Tiers & Routing in Model Routing Center.',
           { ceiling: noModelInCeiling[1]! }
         )
       : t(
           'pelago.pipelines.runError.noModelInTierCeiling',
-          'No healthy model you allow is available within the limit "{{ceiling}}". Check Model Tiers & Routing in Models & Routing.',
+          'No healthy model you allow is available within the limit "{{ceiling}}". Check Model Tiers & Routing in Model Routing Center.',
           { ceiling: noModelInCeiling[1]! }
         )
   }

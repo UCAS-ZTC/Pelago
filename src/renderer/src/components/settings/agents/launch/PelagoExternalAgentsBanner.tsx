@@ -62,7 +62,7 @@ export function PelagoExternalAgentsBanner({
       <div className="flex shrink-0 flex-wrap items-center gap-1.5">
         <Button type="button" size="xs" variant="secondary" onClick={handleOpenModels}>
           <Layers className="size-3.5" aria-hidden />
-          <span>{t('pelago.settings.externalAgents.openModelsBtn', 'Models & Keys')}</span>
+          <span>{t('pelago.settings.externalAgents.openModelsBtn', 'Open Model Routing Center')}</span>
           <ArrowUpRight className="size-3" aria-hidden />
         </Button>
         {enabledCount > 0 ? (

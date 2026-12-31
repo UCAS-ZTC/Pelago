@@ -242,8 +242,9 @@ export function PelagoPipelineBlueprintImportDialog({
                 <div className="flex flex-wrap items-center gap-1">
                   <Badge variant="outline">
                     <span className="font-mono tabular-nums">
-                      {t('pelago.pipelines.nodeCountBadge', '{{n}} nodes', {
-                        n: countPipelineNodes(parsed.file.pipeline.rootNode)
+                      {t('pelago.pipelines.nodeCountBadge', '{{count}} nodes', {
+                        count: countPipelineNodes(parsed.file.pipeline.rootNode),
+                        defaultValue_one: '{{count}} node'
                       })}
                     </span>
                   </Badge>

@@ -170,7 +170,7 @@ export function PelagoWelcomeEnvironmentStep({
               )
             : t(
                 'pelago.onboarding.directZeroCliNote',
-                'Paste the key of an AI service, or use Ollama on this computer. You can change this later under Models & Keys on the left.'
+                'Paste the key of an AI service, or use Ollama on this computer. You can change this later under Model Routing Center on the left.'
               )}
         </p>
 

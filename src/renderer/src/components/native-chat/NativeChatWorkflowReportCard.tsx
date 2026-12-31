@@ -1,5 +1,6 @@
 // After a workflow has run: how it ended, in the chat the workflow was made in.
 import { Workflow } from 'lucide-react'
+import { quotedFactsWords } from '@/components/pelago-pipelines/pelago-quoted-facts-words'
 import { endedRunWords } from '@/components/pelago-pipelines/pelago-run-stop-words'
 import { PelagoWorkflowRunFacts } from '@/components/pelago-workflows/PelagoWorkflowRunFacts'
 import { openWorkflowRun } from '@/components/pelago-workflows/pelago-workflow-run-open'
@@ -49,7 +50,7 @@ export function NativeChatWorkflowReportCard({
               : t('pelago.workflows.report.done', 'Finished')
           }
           why={ended?.why}
-          result={report.result}
+          result={report.result ? quotedFactsWords(report.result, t) : null}
           files={report.files}
           uses={report.toolsUsed}
           canOpenLocalFile={target.kind === 'local'}

@@ -35,8 +35,8 @@ export function PelagoEvidenceFilterBar({
       {(
         [
           ['all', t('ztc.commandCenter.filterAll', 'All'), counts.all],
-          ['grounded', t('pelago.evidence.filterGrounded', 'Grounded'), counts.grounded],
-          ['ungrounded', t('pelago.evidence.filterUngrounded', 'Ungrounded'), counts.ungrounded]
+          ['grounded', t('pelago.evidence.filterGrounded', 'In the source'), counts.grounded],
+          ['ungrounded', t('pelago.evidence.filterUngrounded', 'Not in the source'), counts.ungrounded]
         ] as const
       ).map(([id, label, count]) => (
         <button

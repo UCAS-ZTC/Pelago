@@ -1,4 +1,5 @@
 // Shared runtime execution, trajectory, and model-swap eval contracts for Pelago SOP Pipelines.
+import type { ZtcEventPredicateOp } from '../ztc-events/ztc-event-types'
 import type { PelagoWorkflowToolUse } from './pelago-workflow-plan'
 import type { PelagoRoutableTier } from './pelago-model-registry-schema'
 import type {
@@ -22,6 +23,16 @@ export type PelagoPipelineModelOverride = {
   modelSpec?: string
 }
 
+/** A condition of a check that did not hold, with what was found instead. */
+export type PelagoPipelineFailedCondition = {
+  path: string
+  op: ZtcEventPredicateOp
+  value?: unknown
+  /** Left out when it is long or not a single value. */
+  actual?: string | number | boolean
+  missing?: true
+}
+
 export type PelagoPipelineGateResult = {
   gateKind: PelagoPipelineGateSpec['kind']
   passed: boolean
@@ -30,6 +41,8 @@ export type PelagoPipelineGateResult = {
   reason: string
   reasonCode?: string
   reasonParams?: Record<string, string | number>
+  /** `json_path`: every entry had to hold; of several conditions in one entry, one was enough. */
+  failedConditions?: PelagoPipelineFailedCondition[][]
   ungroundedTexts?: string[]
   /** Which of `ungroundedTexts` differ from the source only by a number, unit or negating word. */
   numberMismatches?: PelagoNumberMismatch[]
