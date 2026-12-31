@@ -76,20 +76,11 @@ export function formatActiveToolLabel(descriptor: NativeChatActiveToolDescriptor
 }
 
 export const HANDWRITTEN_FRIENDLY_BUILTIN_TOOL_NAMES: Readonly<Record<string, string>> = {
-  workspace_list: 'Workspaces',
   code_task_start: 'Isolated Code Task',
   code_branch_inspect: 'Branch Diff',
-  artifact_inspect: 'Verified Evidence',
-  delegation_report: 'Delegation Report',
-  delegation_ask: 'Ask Question',
-  delegation_answer: 'Answer Question',
-  delegation_progress: 'Update Progress',
-  run_result: 'Run Result',
   automation_create: 'Create Scheduled Task',
   automation_edit: 'Edit Scheduled Task',
-  automation_trial_accept: 'Enable Trialed Task',
-  delegation_action: 'Delegation Review',
-  delegation_list: 'Delegations'
+  automation_trial_accept: 'Enable Trialed Task'
 }
 
 const FRIENDLY_BUILTIN_TOOL_NAMES: Readonly<Record<string, string>> = mergeOrderedRecord({
@@ -106,7 +97,14 @@ const FRIENDLY_BUILTIN_TOOL_NAMES: Readonly<Record<string, string>> = mergeOrder
     server_copy: 'web_search',
     web_search: 'workspace_list',
     web_fetch: 'workspace_list',
-    delegation_dispatch: 'delegation_report',
+    workspace_list: 'code_task_start',
+    artifact_inspect: 'delegation_dispatch',
+    delegation_dispatch: 'automation_create',
+    delegation_report: 'automation_create',
+    delegation_ask: 'automation_create',
+    delegation_answer: 'automation_create',
+    delegation_progress: 'automation_create',
+    run_result: 'automation_create',
     run_history: 'delegation_action',
     automation_emergency_stop: 'delegation_action'
   }

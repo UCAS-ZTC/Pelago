@@ -28,6 +28,8 @@ export const SPREADSHEET_KEYWORDS = [
 export const SERVER_NAME_FIELD_DESCRIPTION =
   'Name, alias or id of the server from vault_list_credentials.'
 
+export const SUBORDINATE_BOT_FIELD_DESCRIPTION = 'Subordinate employee name or bot ID.'
+
 export const PRESENTATION_KEYWORDS = [
   'powerpoint',
   'pptx',

@@ -8,7 +8,7 @@ import {
 } from '../../../cli/orchestration/messages/handoff-delegation-view'
 import { botRulesSections } from '../bot-preamble'
 import { buildPelagoOrgRosterSection } from '../ztc-shared/pelago-org-preamble'
-import { PELAGO_DIRECT_TEAMMATE_TOOLS } from '../../pelago-direct/pelago-direct-collab-tool-defs-teammate'
+import { PELAGO_DIRECT_TEAMMATE_TOOLS } from '../../pelago-tools'
 import type * as RecipientRouting from '../../runtime/rpc/methods/orchestration/messaging/recipient-routing'
 import {
   buildDelegationWakeMessageId,

@@ -56,6 +56,20 @@ import {
 } from '../pelago-direct/pelago-direct-background-promotion-format'
 import { PELAGO_DIRECT_PIPELINE_AND_MEMORY_TOOLS } from '../pelago-direct/pelago-direct-collab-tool-defs-ops'
 import {
+  PELAGO_DIRECT_AUTOMATION_TOOL_NAMES,
+  PELAGO_DIRECT_AUTOMATION_TOOLS
+} from '../pelago-direct/pelago-direct-collab-tool-defs-automation'
+import {
+  PELAGO_DIRECT_AUTOMATION_MANAGE_TOOL_NAMES,
+  PELAGO_DIRECT_AUTOMATION_MANAGE_TOOLS
+} from '../pelago-direct/pelago-direct-collab-tool-defs-automation-manage'
+import {
+  HANDWRITTEN_DEV_AND_ARTIFACT_TOOL_NAMES,
+  HANDWRITTEN_DEV_AND_ARTIFACT_TOOLS,
+  PELAGO_DIRECT_DEV_AND_ARTIFACT_TOOL_NAMES,
+  PELAGO_DIRECT_DEV_AND_ARTIFACT_TOOLS
+} from '../pelago-direct/pelago-direct-collab-tool-defs-dev'
+import {
   HANDWRITTEN_COLLAB_TOOL_NAMES,
   HANDWRITTEN_COLLAB_TOOLS,
   PELAGO_DIRECT_COLLAB_TOOL_NAMES,
@@ -94,12 +108,19 @@ import {
   PELAGO_DIRECT_A2A_TOOLS,
   PELAGO_DIRECT_APPROVAL_REQUEST_TOOL,
   PELAGO_DIRECT_BROWSER_TOOLS,
+  PELAGO_DIRECT_DASHBOARD_CARD_TOOL,
   PELAGO_DIRECT_OFFICE_TOOL_NAMES,
   PELAGO_DIRECT_OFFICE_TOOLS,
   PELAGO_DIRECT_PRESENTATION_TOOL_NAMES,
   PELAGO_DIRECT_PRESENTATION_TOOLS,
+  PELAGO_DIRECT_QUESTION_TOOL_NAMES,
+  PELAGO_DIRECT_QUESTION_TOOLS,
+  PELAGO_DIRECT_RUN_RESULT_TOOL,
   PELAGO_DIRECT_SERVER_TOOL_NAMES,
   PELAGO_DIRECT_SERVER_TOOLS,
+  PELAGO_DIRECT_SUBORDINATE_TOOL_NAMES,
+  PELAGO_DIRECT_SUBORDINATE_TOOLS,
+  PELAGO_DIRECT_TEAMMATE_TOOLS,
   PELAGO_DIRECT_VAULT_TOOL_NAMES,
   PELAGO_DIRECT_VAULT_TOOLS,
   PELAGO_DIRECT_WEB_TOOL_NAMES,
@@ -176,13 +197,31 @@ describe('tool cards integrity: zero overlap and complete generation', () => {
       'server_run',
       'server_copy',
       'delegation_dispatch',
+      'delegation_report',
+      'delegation_escalate',
+      'delegation_action',
+      'delegation_list',
+      'delegation_ask',
+      'delegation_answer',
+      'delegation_progress',
       'approval_decide',
       'approval_request',
       'company_tool_add',
       'company_overview',
+      'teammate_send',
+      'teammate_reply',
+      'dashboard_card_upsert',
+      'shared_memory_read',
+      'shared_memory_write',
       'im_send_file',
+      'workspace_list',
+      'artifact_inspect',
       'a2a_list_peers',
       'a2a_delegate',
+      'subordinate_inspect',
+      'subordinate_write',
+      'governance_matrix',
+      'run_result',
       'run_history',
       'automation_emergency_stop'
     ])
@@ -260,6 +299,26 @@ describe('tool cards integrity: zero overlap and complete generation', () => {
         'PELAGO_DIRECT_PIPELINE_AND_MEMORY_TOOLS',
         CARD_NAMES,
         PELAGO_DIRECT_PIPELINE_AND_MEMORY_TOOLS.map((t) => t.name)
+      ],
+      [
+        'HANDWRITTEN_DEV_AND_ARTIFACT_TOOL_NAMES',
+        CARD_NAMES,
+        HANDWRITTEN_DEV_AND_ARTIFACT_TOOL_NAMES
+      ],
+      [
+        'HANDWRITTEN_DEV_AND_ARTIFACT_TOOLS',
+        CARD_NAMES,
+        HANDWRITTEN_DEV_AND_ARTIFACT_TOOLS.map((t) => t.name)
+      ],
+      [
+        'PELAGO_DIRECT_AUTOMATION_MANAGE_TOOL_NAMES',
+        CARD_NAMES,
+        PELAGO_DIRECT_AUTOMATION_MANAGE_TOOL_NAMES
+      ],
+      [
+        'PELAGO_DIRECT_AUTOMATION_MANAGE_TOOLS',
+        CARD_NAMES,
+        PELAGO_DIRECT_AUTOMATION_MANAGE_TOOLS.map((t) => t.name)
       ],
       ['HANDWRITTEN_COMPACT_CORE_TOOL_NAMES', CARD_NAMES, HANDWRITTEN_COMPACT_CORE_TOOL_NAMES],
       [
@@ -370,6 +429,41 @@ describe('tool cards integrity: zero overlap and complete generation', () => {
         'PELAGO_DIRECT_APPROVAL_REQUEST_TOOL',
         ['approval_request'],
         [PELAGO_DIRECT_APPROVAL_REQUEST_TOOL.name]
+      ),
+      ...findMissingGeneratedViolations(
+        'PELAGO_DIRECT_QUESTION_TOOLS',
+        PELAGO_DIRECT_QUESTION_TOOL_NAMES,
+        PELAGO_DIRECT_QUESTION_TOOLS.map((t) => t.name)
+      ),
+      ...findMissingGeneratedViolations(
+        'PELAGO_DIRECT_TEAMMATE_TOOLS',
+        ['teammate_send', 'teammate_reply'],
+        PELAGO_DIRECT_TEAMMATE_TOOLS.map((t) => t.name)
+      ),
+      ...findMissingGeneratedViolations(
+        'PELAGO_DIRECT_SUBORDINATE_TOOLS',
+        PELAGO_DIRECT_SUBORDINATE_TOOL_NAMES,
+        PELAGO_DIRECT_SUBORDINATE_TOOLS.map((t) => t.name)
+      ),
+      ...findMissingGeneratedViolations(
+        'PELAGO_DIRECT_DASHBOARD_CARD_TOOL',
+        ['dashboard_card_upsert'],
+        [PELAGO_DIRECT_DASHBOARD_CARD_TOOL.name]
+      ),
+      ...findMissingGeneratedViolations(
+        'PELAGO_DIRECT_RUN_RESULT_TOOL',
+        ['run_result'],
+        [PELAGO_DIRECT_RUN_RESULT_TOOL.name]
+      ),
+      ...findMissingGeneratedViolations(
+        'PELAGO_DIRECT_DEV_AND_ARTIFACT_TOOLS',
+        PELAGO_DIRECT_DEV_AND_ARTIFACT_TOOL_NAMES,
+        PELAGO_DIRECT_DEV_AND_ARTIFACT_TOOLS.map((t) => t.name)
+      ),
+      ...findMissingGeneratedViolations(
+        'PELAGO_DIRECT_AUTOMATION_TOOLS',
+        PELAGO_DIRECT_AUTOMATION_TOOL_NAMES,
+        PELAGO_DIRECT_AUTOMATION_TOOLS.map((t) => t.name)
       ),
       ...findMissingGeneratedViolations(
         'PELAGO_DIRECT_SERVER_TOOLS',

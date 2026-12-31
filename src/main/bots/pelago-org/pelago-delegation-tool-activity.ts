@@ -167,20 +167,11 @@ function describePelagoCliCommand(rawCommand: string, copy: DelegationProgressCo
 export const HANDWRITTEN_DIRECT_DELEGATION_ACTIVITY: Readonly<
   Record<string, PelagoToolDelegationActivitySpec>
 > = {
-  delegation_action: { kind: 'simple', copyKey: 'toolDispatch' },
-  delegation_report: { kind: 'simple', copyKey: 'toolReport' },
-  delegation_ask: { kind: 'simple', copyKey: 'toolAsk' },
-  delegation_answer: { kind: 'simple', copyKey: 'toolAnswer' },
-  delegation_list: { kind: 'simple', copyKey: 'toolCheckProgress' },
   extract_grounded: { kind: 'simple', copyKey: 'toolVerifyFacts' },
-  artifact_inspect: { kind: 'simple', copyKey: 'toolVerifyFacts' },
-  dashboard_card_upsert: { kind: 'simple', copyKey: 'toolCard' },
   pipeline_list: { kind: 'simple', copyKey: 'toolWorkflow' },
   pipeline_create: { kind: 'simple', copyKey: 'toolWorkflow' },
   pipeline_run: { kind: 'simple', copyKey: 'toolWorkflow' },
-  pipeline_run_status: { kind: 'simple', copyKey: 'toolWorkflow' },
-  shared_memory_read: { kind: 'simple', copyKey: 'toolNotes' },
-  shared_memory_write: { kind: 'simple', copyKey: 'toolNotes' }
+  pipeline_run_status: { kind: 'simple', copyKey: 'toolWorkflow' }
 }
 
 function applyDelegationActivitySpec(

@@ -36,36 +36,18 @@ export const HANDWRITTEN_DIRECT_TOOL_DESCRIPTORS: readonly DirectToolDescriptor[
   { name: 'run_batch_script', accessKind: 'batch', compactCategory: 'files_extra', untrustedOutput: false },
   { name: 'ask_user_question', accessKind: 'question', compactCategory: 'files_extra', untrustedOutput: false },
   { name: 'extract_grounded', accessKind: 'read_only', compactCategory: 'web_research', untrustedOutput: true },
-  // Native collaboration, pipeline, memory, dev-code & A2A tools
-  { name: 'delegation_report', accessKind: 'collab', compactCategory: 'core', untrustedOutput: false },
-  { name: 'run_result', accessKind: 'collab', compactCategory: 'collaboration', untrustedOutput: false },
+  // Native collaboration, pipeline & dev-code tools not yet migrated to tool cards
   { name: 'automation_create', accessKind: 'collab', compactCategory: 'collaboration', untrustedOutput: false },
   { name: 'automation_edit', accessKind: 'collab', compactCategory: 'collaboration', untrustedOutput: false },
   { name: 'automation_trial_accept', accessKind: 'collab', compactCategory: 'collaboration', untrustedOutput: false },
-  { name: 'delegation_escalate', accessKind: 'collab', compactCategory: 'collaboration', untrustedOutput: false },
-  { name: 'delegation_ask', accessKind: 'collab', compactCategory: 'core', untrustedOutput: false },
-  { name: 'delegation_answer', accessKind: 'collab', compactCategory: 'collaboration', untrustedOutput: false },
-  { name: 'delegation_progress', accessKind: 'collab', compactCategory: 'collaboration', untrustedOutput: false },
-  { name: 'delegation_action', accessKind: 'collab', compactCategory: 'collaboration', untrustedOutput: false, managerOnly: true },
   { name: 'model_stop', accessKind: 'collab', compactCategory: 'collaboration', untrustedOutput: false },
   { name: 'model_runs', accessKind: 'collab', compactCategory: 'collaboration', untrustedOutput: true, readOnlyCollab: true },
-  { name: 'delegation_list', accessKind: 'collab', compactCategory: 'collaboration', untrustedOutput: false, readOnlyCollab: true },
-  { name: 'teammate_send', accessKind: 'collab', compactCategory: 'collaboration', untrustedOutput: false },
-  { name: 'teammate_reply', accessKind: 'collab', compactCategory: 'core', untrustedOutput: false },
-  { name: 'dashboard_card_upsert', accessKind: 'collab', compactCategory: 'collaboration', untrustedOutput: false },
   { name: 'pipeline_list', accessKind: 'collab', compactCategory: 'pipelines', untrustedOutput: false, readOnlyCollab: true },
   { name: 'pipeline_create', accessKind: 'collab', compactCategory: 'pipelines', untrustedOutput: false },
   { name: 'pipeline_run', accessKind: 'collab', compactCategory: 'pipelines', untrustedOutput: false },
   { name: 'pipeline_run_status', accessKind: 'collab', compactCategory: 'pipelines', untrustedOutput: false, readOnlyCollab: true },
-  { name: 'shared_memory_read', accessKind: 'collab', compactCategory: 'collaboration', untrustedOutput: false, readOnlyCollab: true },
-  { name: 'shared_memory_write', accessKind: 'collab', compactCategory: 'collaboration', untrustedOutput: false },
-  { name: 'workspace_list', accessKind: 'collab', compactCategory: 'dev_code', untrustedOutput: false, readOnlyCollab: true },
   { name: 'code_task_start', accessKind: 'collab', compactCategory: 'dev_code', untrustedOutput: false },
-  { name: 'code_branch_inspect', accessKind: 'collab', compactCategory: 'dev_code', untrustedOutput: false, readOnlyCollab: true },
-  { name: 'artifact_inspect', accessKind: 'collab', compactCategory: 'dev_code', untrustedOutput: false, readOnlyCollab: true },
-  { name: 'subordinate_inspect', accessKind: 'collab', compactCategory: 'collaboration', untrustedOutput: false, managerOnly: true, readOnlyCollab: true },
-  { name: 'subordinate_write', accessKind: 'collab', compactCategory: 'collaboration', untrustedOutput: false, managerOnly: true },
-  { name: 'governance_matrix', accessKind: 'collab', compactCategory: 'collaboration', untrustedOutput: false, readOnlyCollab: true }
+  { name: 'code_branch_inspect', accessKind: 'collab', compactCategory: 'dev_code', untrustedOutput: false, readOnlyCollab: true }
 ]
 
 export const BUILTIN_DIRECT_TOOL_DESCRIPTORS: readonly DirectToolDescriptor[] = mergeOrderedItems({
@@ -99,13 +81,25 @@ export const BUILTIN_DIRECT_TOOL_DESCRIPTORS: readonly DirectToolDescriptor[] = 
     browser_scroll: 'delegation_report',
     browser_screenshot: 'delegation_report',
     delegation_dispatch: 'delegation_report',
+    delegation_report: 'automation_create',
+    run_result: 'automation_create',
     run_history: 'delegation_escalate',
     automation_emergency_stop: 'delegation_escalate',
+    delegation_escalate: 'delegation_action',
+    delegation_ask: 'delegation_action',
+    delegation_answer: 'delegation_action',
+    delegation_progress: 'delegation_action',
+    delegation_action: 'model_stop',
     approval_decide: 'model_stop',
     approval_request: 'model_stop',
+    delegation_list: 'pipeline_list',
+    teammate_send: 'pipeline_list',
+    teammate_reply: 'pipeline_list',
+    dashboard_card_upsert: 'pipeline_list',
+    shared_memory_read: 'draft_email',
+    shared_memory_write: 'draft_email',
     im_send_file: 'draft_email',
-    draft_email: 'workspace_list',
-    a2a_list_peers: 'subordinate_inspect',
-    a2a_delegate: 'subordinate_inspect'
+    draft_email: 'code_task_start',
+    workspace_list: 'code_task_start'
   }
 })

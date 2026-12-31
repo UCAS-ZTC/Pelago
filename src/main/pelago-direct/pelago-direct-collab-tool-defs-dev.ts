@@ -1,15 +1,28 @@
 // Coding, Workspace & Verified Artifact flat 4-dialect-safe JSON schemas for Pelago Direct native tools.
+import { mergeOrderedItems, mergeOrderedNames } from '../../shared/pelago-tools'
 import type { ModelFabricIrTool } from '../model-fabric/model-fabric-ir-types'
+import {
+  PELAGO_DIRECT_ARTIFACT_INSPECT_TOOL,
+  PELAGO_DIRECT_WORKSPACE_LIST_TOOL
+} from '../pelago-tools'
 
-export const PELAGO_DIRECT_DEV_AND_ARTIFACT_TOOL_NAMES = [
-  'workspace_list',
+export const HANDWRITTEN_DEV_AND_ARTIFACT_TOOL_NAMES = [
   'code_task_start',
-  'code_branch_inspect',
-  'artifact_inspect'
+  'code_branch_inspect'
 ] as const
 
 export type PelagoDirectDevAndArtifactToolName =
-  (typeof PELAGO_DIRECT_DEV_AND_ARTIFACT_TOOL_NAMES)[number]
+  | 'workspace_list'
+  | 'artifact_inspect'
+  | (typeof HANDWRITTEN_DEV_AND_ARTIFACT_TOOL_NAMES)[number]
+
+export const PELAGO_DIRECT_DEV_AND_ARTIFACT_TOOL_NAMES =
+  mergeOrderedNames<PelagoDirectDevAndArtifactToolName>({
+    tableName: 'PELAGO_DIRECT_DEV_AND_ARTIFACT_TOOL_NAMES',
+    generated: ['workspace_list', 'artifact_inspect'],
+    handwritten: HANDWRITTEN_DEV_AND_ARTIFACT_TOOL_NAMES,
+    insertBefore: { workspace_list: 'code_task_start' }
+  })
 
 const DEV_AND_ARTIFACT_TOOL_SET: ReadonlySet<string> = new Set(
   PELAGO_DIRECT_DEV_AND_ARTIFACT_TOOL_NAMES
@@ -21,23 +34,8 @@ export function isPelagoDirectDevAndArtifactToolName(
   return DEV_AND_ARTIFACT_TOOL_SET.has(name)
 }
 
-/** Four flat JSON-schema tools (no oneOf/anyOf/allOf/$ref) for native coding, workspace, and evidence workflows. */
-export const PELAGO_DIRECT_DEV_AND_ARTIFACT_TOOLS: readonly ModelFabricIrTool[] = [
-  {
-    name: 'workspace_list',
-    description:
-      'List all owner-registered code repositories and local project workspaces available on this host (with repo ID, name, kind, default branch, and active isolated worktrees). Prefer this native tool over shell commands.',
-    inputSchema: {
-      type: 'object',
-      properties: {
-        kind: {
-          type: 'string',
-          enum: ['all', 'repo', 'folder'],
-          description: 'Filter by workspace kind: `all` (default), `repo` (Git repositories), or `folder` (local folders).'
-        }
-      }
-    }
-  },
+/** Hand-written coding tools not yet migrated to tool cards. */
+export const HANDWRITTEN_DEV_AND_ARTIFACT_TOOLS: readonly ModelFabricIrTool[] = [
   {
     name: 'code_task_start',
     description:
@@ -96,38 +94,15 @@ export const PELAGO_DIRECT_DEV_AND_ARTIFACT_TOOLS: readonly ModelFabricIrTool[] 
         }
       }
     }
-  },
-  {
-    name: 'artifact_inspect',
-    description:
-      'List, inspect, or re-verify persisted Verified Artifacts (`art_...`) you are authorized to access (including subordinate deliverables under your supervision).',
-    inputSchema: {
-      type: 'object',
-      properties: {
-        action: {
-          type: 'string',
-          enum: ['list', 'get', 'verify'],
-          description: '`list` recent authorized artifacts, `get` full claims/quotes for one artifact, or `verify` source freshness & grounding status.'
-        },
-        artifact_id: {
-          type: 'string',
-          description: 'Target Verified Artifact ID (`art_...`); required for `get` and `verify`.'
-        },
-        verdict: {
-          type: 'string',
-          enum: ['verified', 'partial', 'ungrounded', 'unverified'],
-          description: 'Optional verdict filter when `action` is `list`.'
-        },
-        limit: {
-          type: 'integer',
-          description: 'Maximum artifacts to return when `action` is `list` (default 15, max 40).'
-        },
-        include_claims: {
-          type: 'boolean',
-          description: 'Include full claim-level evidence quotes when `action` is `get` or `verify` (default true).'
-        }
-      },
-      required: ['action']
-    }
   }
 ]
+
+/** Four flat JSON-schema tools (no oneOf/anyOf/allOf/$ref) for native coding, workspace, and evidence workflows. */
+export const PELAGO_DIRECT_DEV_AND_ARTIFACT_TOOLS: readonly ModelFabricIrTool[] =
+  mergeOrderedItems({
+    tableName: 'PELAGO_DIRECT_DEV_AND_ARTIFACT_TOOLS',
+    generated: [PELAGO_DIRECT_WORKSPACE_LIST_TOOL, PELAGO_DIRECT_ARTIFACT_INSPECT_TOOL],
+    handwritten: HANDWRITTEN_DEV_AND_ARTIFACT_TOOLS,
+    getKey: (tool) => tool.name,
+    insertBefore: { workspace_list: 'code_task_start' }
+  })
