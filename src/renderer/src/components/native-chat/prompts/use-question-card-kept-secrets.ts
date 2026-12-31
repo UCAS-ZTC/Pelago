@@ -1,6 +1,6 @@
 // Kept-secrets hook for multi-step NativeChatQuestionCard: protects typed and pasted custom answers,
 // including bare secret answers when the question asks for a password, passphrase, key, or token.
-import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useSyncExternalStore } from 'react'
+import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { useTranslate } from '@/i18n/use-translate'
 import { useLatestHandler } from '@/lib/use-latest-handler'
 import {
@@ -59,6 +59,7 @@ export function useQuestionCardKeptSecrets(args: {
   handlePaste: React.ClipboardEventHandler<HTMLTextAreaElement>
   guardSubmit: (selections: number[][], otherSnapshot: string[], deliver: (safeOther: string[]) => void) => void
   notice: KeptSecretsNotice | null
+  submitting: boolean
 } {
   const {
     prompt, index, otherText, freeTextInputs, memoryKey, recoveryTarget, enabled,
@@ -76,6 +77,13 @@ export function useQuestionCardKeptSecrets(args: {
   const mountedScopeRef = useRef<string | null>(scopeKey)
   const pendingSubmitRef = useRef<PendingSubmit | null>(null)
   const lastSubmitRef = useRef<PendingSubmit | null>(null)
+  const pasteBusyRef = useRef(false)
+  const submittingRef = useRef(false)
+  const [submitting, setSubmitting] = useState(false)
+  const setSubmittingState = useCallback((next: boolean): void => {
+    submittingRef.current = next
+    if (mountedScopeRef.current === scopeKey) { setSubmitting(next) }
+  }, [scopeKey])
   const isTypedChosen = useLatestHandler(typedAnswerChosen)
   const applyStepOther = useLatestHandler(setOtherAt)
   const applyAllOther = useLatestHandler((next: string[]) => {
@@ -95,6 +103,8 @@ export function useQuestionCardKeptSecrets(args: {
     return () => {
       mountedScopeRef.current = null
       pendingSubmitRef.current = null
+      pasteBusyRef.current = false
+      submittingRef.current = false
       if (isEphemeral) {
         clearKeptSecretsScope(scopeKey)
       }
@@ -119,11 +129,16 @@ export function useQuestionCardKeptSecrets(args: {
 
   const runGuardSubmit = useLatestHandler(
     (selections: number[][], otherSnapshot: string[], deliver: (safeOther: string[]) => void): void => {
+      if (submittingRef.current) { return }
       lastSubmitRef.current = { selections, deliver }
       if (!enabled) { deliver(otherSnapshot); return }
       const now = readKeptSecrets(scopeKey)
-      if (now.busy) { pendingSubmitRef.current = { selections, deliver }; return }
-      if (now.failed?.at === 'paste') { return }
+      if (pasteBusyRef.current) {
+        pendingSubmitRef.current = { selections, deliver }
+        setSubmittingState(true)
+        return
+      }
+      if (now.busy || now.failed?.at === 'paste') { return }
       const { stepFinds, secrets, hosts } = scanQuestionStepSecrets({
         questions: prompt.questions,
         otherSnapshot,
@@ -135,9 +150,16 @@ export function useQuestionCardKeptSecrets(args: {
         deliver(otherSnapshot)
         return
       }
+      setSubmittingState(true)
       changeKeptSecrets(scopeKey, { busy: true, failed: null })
-      const fail = (): void => changeKeptSecrets(scopeKey, { busy: false, failed: { at: 'send' } })
+      const fail = (): void => {
+        pendingSubmitRef.current = null
+        setSubmittingState(false)
+        changeKeptSecrets(scopeKey, { busy: false, failed: { at: 'send' } })
+      }
       void keepSecretsAsMarks(secrets, hosts, t, defaultKeptSecretsClient).then((marks) => {
+        pendingSubmitRef.current = null
+        setSubmittingState(false)
         if (mountedScopeRef.current !== scopeKey) {
           dropMarks(marks)
           changeKeptSecrets(scopeKey, { busy: false })
@@ -184,10 +206,14 @@ export function useQuestionCardKeptSecrets(args: {
       const found = findSecretsInQuestionAnswer(qText, pasted)
       const secrets = secretsOf(found, readKeptSecrets(scopeKey).asIs)
       if (secrets.length === 0) { insertIntoStep(step, pasted, selection); return }
+      pasteBusyRef.current = true
       changeKeptSecrets(scopeKey, { busy: true, failed: null })
       void keepSecretsAsMarks(secrets, found.hosts, t, defaultKeptSecretsClient).then(
         (marks) => {
+          pasteBusyRef.current = false
           if (mountedScopeRef.current !== scopeKey) {
+            pendingSubmitRef.current = null
+            submittingRef.current = false
             dropMarks(marks)
             changeKeptSecrets(scopeKey, { busy: false })
             return
@@ -203,10 +229,13 @@ export function useQuestionCardKeptSecrets(args: {
           })
           const waiting = pendingSubmitRef.current
           pendingSubmitRef.current = null
+          setSubmittingState(false)
           if (waiting) { runGuardSubmit(waiting.selections, nextAll, waiting.deliver) }
         },
         () => {
+          pasteBusyRef.current = false
           pendingSubmitRef.current = null
+          setSubmittingState(false)
           changeKeptSecrets(scopeKey, { busy: false, failed: { at: 'paste', text: pasted, selection, step } })
         }
       )
@@ -281,5 +310,5 @@ export function useQuestionCardKeptSecrets(args: {
     [dismiss, pasteAgain, sendAgain, state, t, undo]
   )
 
-  return { handlePaste, guardSubmit: runGuardSubmit, notice }
+  return { handlePaste, guardSubmit: runGuardSubmit, notice, submitting }
 }

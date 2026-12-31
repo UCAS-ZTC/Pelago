@@ -7,14 +7,10 @@ import {
   type PelagoSidebarMode
 } from './pelago-atelier-preferences'
 import {
-  isPelagoIdeDedicatedEditorActive,
-  requestPelagoIdeNarrowSheet,
-  setPelagoIdeBottomTab,
   setPelagoIdeLeftOpen,
   setPelagoIdeLeftTab,
   subscribePelagoIdeNarrowSheetRequests,
   togglePelagoIdeLeftOpen,
-  togglePelagoIdeRightAgentOpen,
   type PelagoIdeLayoutState
 } from './pelago-ide-layout-store'
 import {
@@ -92,49 +88,6 @@ export function usePelagoIdeWidthBudget(
   return computePelagoIdeWidthBudget(ideLayout, viewportWidth, reservedWidth)
 }
 
-/** Routes RightSidebar/Explorer/Search/Git/Checks/Ports shortcuts to the 4-pane Engineering IDE when active. */
-export function runPelagoIdeSidebarCommand(
-  command: 'right' | 'explorer' | 'search' | 'source-control' | 'checks' | 'ports',
-  worktreeId: string | null
-): boolean {
-  if (!isPelagoIdeDedicatedEditorActive(worktreeId)) {
-    return false
-  }
-  if (command === 'right') {
-    togglePelagoIdeRightAgentOpen()
-  } else if (command === 'search') {
-    useAppStore.getState().showRightSidebarSearch()
-    setPelagoIdeLeftTab('search')
-  } else if (command === 'explorer' || command === 'source-control') {
-    setPelagoIdeLeftTab(command)
-    requestPelagoIdeNarrowSheet('left')
-  } else {
-    setPelagoIdeBottomTab(command)
-  }
-  return true
-}
-
-export function wrapPelagoIdeSidebarAction(
-  command: string,
-  worktreeId: string | null,
-  fallback: () => void
-): () => void {
-  return () => {
-    if (
-      (command === 'right' ||
-        command === 'explorer' ||
-        command === 'search' ||
-        command === 'source-control' ||
-        command === 'checks' ||
-        command === 'ports') &&
-      runPelagoIdeSidebarCommand(command, worktreeId)
-    ) {
-      return
-    }
-    fallback()
-  }
-}
-
 export function usePelagoShellChromeActions({
   narrowMode,
   zenMode = false,
@@ -177,6 +130,8 @@ export function usePelagoShellChromeActions({
 } {
   const [rawNarrowIdeSheet, setNarrowIdeSheet] = useState<'left' | 'right' | null>(null)
   const narrowIdeSheet = narrowMode && showCursorIdeChrome ? rawNarrowIdeSheet : null
+  const shownSheetRef = useRef(narrowIdeSheet)
+  shownSheetRef.current = narrowIdeSheet
 
   useLayoutEffect(() => {
     if (!narrowMode || zenMode || !showCursorIdeChrome) {
@@ -186,16 +141,17 @@ export function usePelagoShellChromeActions({
 
   useEffect(
     () =>
-      subscribePelagoIdeNarrowSheetRequests((side) => {
+      subscribePelagoIdeNarrowSheetRequests((side, mode) => {
         if (!narrowMode || !showCursorIdeChrome) {
           return
         }
-        if (side !== null) {
+        const next = mode === 'toggle' && shownSheetRef.current === side ? null : side
+        if (next !== null) {
           setDrawerOpen(false)
           setNarrowContextDrawerOpen(false)
           setPelagoProjectsTreeOpen(false)
         }
-        setNarrowIdeSheet(side)
+        setNarrowIdeSheet(next)
       }),
     [narrowMode, setDrawerOpen, setNarrowContextDrawerOpen, showCursorIdeChrome]
   )
@@ -225,8 +181,12 @@ export function usePelagoShellChromeActions({
   }
 
   const toggleShownSidebar = (): boolean => {
-    // Beside a rail page the editor's own left pane is hidden; the caller brings the workspace list back instead.
-    if (!narrowMode && isEngineeringMode && useAppStore.getState().activeView !== 'terminal') {
+    const activeView = useAppStore.getState().activeView
+    // On Settings (desktop sidebar is hidden) or beside a rail page in Engineering Mode, let the caller return to Workspaces.
+    if (
+      !narrowMode &&
+      (activeView === 'settings' || (isEngineeringMode && activeView !== 'terminal'))
+    ) {
       return false
     }
     handleToggleSidebar()

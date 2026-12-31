@@ -26,10 +26,11 @@ import {
   readBotToolsSnapshot
 } from '../bots/bot-tools-file'
 import { mcpServerSettingsOf as settingsOf } from './mcp-host-list-launch'
+import { hostToolAudienceOf } from './mcp-host-list-audience'
 import type { BotToolEntry } from '../bots/bot-tool-entry-extras'
 import { classifyAddedBotTool } from '../bots/tool-oauth/bot-tool-owned-sign-in'
 import { mcpHostListFolder } from './mcp-host-list-folder'
-import { McpServersError } from './mcp-servers-error'
+import { McpServersError, nameTaken, serverGone } from './mcp-servers-error'
 import { assertNotFromPlugin, pluginViewOf } from './mcp-plugin-server-mark'
 import { lazyZodSchema } from '../../shared/schema/lazy-zod-schema'
 
@@ -38,12 +39,8 @@ const ID_PATTERN = /^[A-Za-z0-9_-]{8,64}$/
 
 export type HostEntry = BotToolEntry & { id: string }
 
-const gone = (): McpServersError =>
-  new McpServersError('mcp_server_gone', 'This server is no longer on this host.')
-export const nameTaken = (name: string): McpServersError =>
-  new McpServersError('mcp_server_name_taken', `This host already has a server named ${name}.`)
-
 function viewOf(entry: HostEntry, { signIn, ...tool }: BotOwnTool): McpServer {
+  const forWhom = hostToolAudienceOf(entry.extras)
   return {
     ...settingsOf(entry.extras),
     id: entry.id,
@@ -52,6 +49,7 @@ function viewOf(entry: HostEntry, { signIn, ...tool }: BotOwnTool): McpServer {
     transport: 'url' in entry.server ? 'http' : 'command',
     remote: tool.remote,
     ...(signIn ? { signIn } : {}),
+    ...(forWhom.who !== 'everyone' ? { forWhom } : {}),
     ...pluginViewOf(entry.extras)
   }
 }
@@ -104,7 +102,7 @@ export function agentFilesOf(file: Readonly<Record<string, unknown>>): McpAgentF
 export async function entryById(folder: string, id: string): Promise<HostEntry> {
   const entry = (await readHostEntries(folder)).entries.find((candidate) => candidate.id === id)
   if (!entry) {
-    throw gone()
+    throw serverGone()
   }
   return entry
 }
@@ -123,7 +121,7 @@ export async function storedViews(folder: string, ids: readonly string[]): Promi
   const entries = ids.map((id) => {
     const entry = byId.get(id)
     if (!entry) {
-      throw gone()
+      throw serverGone()
     }
     return entry
   })
@@ -216,7 +214,7 @@ export async function updateMcpServer(
     (entries) => {
       const previous = entries.find((entry) => entry.id === id)
       if (!previous) {
-        throw gone()
+        throw serverGone()
       }
       assertNotFromPlugin(previous.extras)
       if (serverVersion(folder, previous.server) !== version) {
@@ -248,7 +246,7 @@ export async function removeMcpServer(id: string, folder = mcpHostListFolder()):
   await changeHostEntries(folder, (entries) => {
     const entry = entries.find((candidate) => candidate.id === id)
     if (!entry) {
-      throw gone()
+      throw serverGone()
     }
     assertNotFromPlugin(entry.extras)
     return entries.filter((candidate) => candidate !== entry)
@@ -263,7 +261,7 @@ async function changeMcpServerExtras(
 ): Promise<McpServer> {
   await changeHostEntries(folder, (entries) => {
     if (!entries.some((entry) => entry.id === id)) {
-      throw gone()
+      throw serverGone()
     }
     return entries.map((entry) =>
       entry.id === id ? { ...entry, extras: { ...change(entry), id } } : entry

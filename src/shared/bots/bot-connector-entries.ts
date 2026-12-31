@@ -208,11 +208,11 @@ export function botConnectorEntries<Connection extends ComposioSignIn, Tool exte
       )
     }
   }
-  if (ztcBotGoogleEnabled(bot.google) && facts.google) {
+  if (ztcBotGoogleEnabled(bot.google) && facts.google && facts.google.emails.length > 0) {
     const { emails } = facts.google
     // One row for every account, so it names none unless another row is also Google.
     add(
-      { kind: 'google', key: 'google', needsOwner: emails.length === 0 },
+      { kind: 'google', key: 'google', needsOwner: false },
       { service: 'Google', hints: [emails.join(', ')] }
     )
   }

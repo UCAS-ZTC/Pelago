@@ -1,3 +1,4 @@
+import { botTarget } from '@/lib/bot-hosts'
 import { useBotHostHas } from '@/lib/bot-host-status'
 import { BOTS_CONNECTORS_RUNTIME_CAPABILITY } from '../../../../shared/bot-runtime-capabilities'
 import {
@@ -16,6 +17,7 @@ import { GitHubIcon } from '../icons/GitHubIcon'
 import { GoogleIcon } from '../icons/GoogleIcon'
 import { LinearIcon } from '../icons/LinearIcon'
 import { SlackIcon } from '../icons/SlackIcon'
+import { useGoogleHost } from './google/google-connect-client'
 import { useWebhooksConnector } from './webhooks/use-webhooks-connector'
 
 export type BotConnector = {
@@ -83,12 +85,19 @@ export function useBotConnectorAvailable(
 }
 
 /** The same test the bot's Connectors settings use, for connectors a bot's own record shows. */
-export function connectorAdded(bot: Bot, id: BotConnector['id']): boolean {
+export function connectorAdded(
+  bot: Bot,
+  id: BotConnector['id'],
+  options?: { googleHasAccounts?: boolean }
+): boolean {
   return (
     (id === 'slack' && botSlackApps(bot).length > 0) ||
     (id === 'linear' && botLinearWorkspaces(bot).length > 0) ||
     (id === 'github' && bot.github !== null) ||
-    (id === 'google' && ztcBotGoogleEnabled(bot.google))
+    (id === 'google' &&
+      (options?.googleHasAccounts !== undefined
+        ? ztcBotGoogleEnabled(bot.google) && options.googleHasAccounts
+        : Boolean(bot.google)))
   )
 }
 
@@ -107,6 +116,9 @@ export function useBotConnectorState(bot: Bot): {
   )
   const accountAvailable = useBotConnectorAvailable(bot.hostId)
   const webhooks = useWebhooksConnector(bot, cloudCompatEnabled)
+  const googleHost = useGoogleHost(botTarget(bot), ztcBotGoogleEnabled(bot.google))
+  const googleHasAccounts =
+    googleHost.status === 'ready' ? googleHost.google.accounts.length > 0 : undefined
   // Slack, Linear and GitHub set up on the bot's host; an older one can't from here.
   const setUpHere = useBotHostHas(bot.hostId, BOTS_CONNECTORS_RUNTIME_CAPABILITY)
   return {
@@ -128,7 +140,9 @@ export function useBotConnectorState(bot: Bot): {
       if (!cloudCompatEnabled && isCloudOnlyBotConnector(connector.id)) {
         return false
       }
-      return connector.id === 'webhooks' ? webhooks === 'added' : connectorAdded(bot, connector.id)
+      return connector.id === 'webhooks'
+        ? webhooks === 'added'
+        : connectorAdded(bot, connector.id, { googleHasAccounts })
     }
   }
 }

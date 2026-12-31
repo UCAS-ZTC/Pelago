@@ -25,9 +25,9 @@ import { StatusBarUsageFormatSetting } from './StatusBarUsageFormatSetting'
 const ENGINEERING_ONLY_STATUS_BAR_ITEMS = new Set<StatusBarItem>([
   'resource-usage',
   'ports',
-  'git-blame',
-  'ssh'
+  'git-blame'
 ])
+const ENGINEERING_OR_COMPACT_STATUS_BAR_ITEMS = new Set<StatusBarItem>(['ssh'])
 
 export function AppearanceStatusBarSection({
   settings,
@@ -51,18 +51,24 @@ export function AppearanceStatusBarSection({
   const setStatusBarUsageFormat = useAppStore((state) => state.setStatusBarUsageFormat)
   const rawVisibleStatusBarToggles = useAvailableStatusBarToggles(getStatusBarToggles())
   const engineeringOnlyHint = t(
+    'pelago.settings.statusBarEngineeringOnlyHint',
+    'Only takes effect in Engineering Mode.'
+  )
+  const engineeringOrCompactHint = t(
     'pelago.settings.statusBarEngineeringHint',
     'Shown in Engineering Mode or Compact Bar.'
   )
   const visibleStatusBarToggles = isCompanyMode
-    ? rawVisibleStatusBarToggles.map((toggle) =>
-        ENGINEERING_ONLY_STATUS_BAR_ITEMS.has(toggle.id)
-          ? {
-              ...toggle,
-              toggleDescription: `${toggle.toggleDescription} (${engineeringOnlyHint})`
-            }
+    ? rawVisibleStatusBarToggles.map((toggle) => {
+        const hint = ENGINEERING_ONLY_STATUS_BAR_ITEMS.has(toggle.id)
+          ? engineeringOnlyHint
+          : ENGINEERING_OR_COMPACT_STATUS_BAR_ITEMS.has(toggle.id)
+            ? engineeringOrCompactHint
+            : null
+        return hint
+          ? { ...toggle, toggleDescription: `${toggle.toggleDescription} (${hint})` }
           : toggle
-      )
+      })
     : rawVisibleStatusBarToggles
   const usagePercentageDisplayEntry = getUsagePercentageDisplayEntry()
   const statusBarUsageFormatEntry = getStatusBarUsageFormatEntry()

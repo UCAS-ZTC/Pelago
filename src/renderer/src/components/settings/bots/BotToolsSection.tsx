@@ -250,7 +250,11 @@ export function BotToolsSection({ bot }: { bot: Bot }): React.JSX.Element {
         {asksBySheet(bot.agent) ? <BotWebAccessRow bot={bot} /> : null}
         {/* Present only from a host that serves MCP servers. */}
         {tools?.hostMcpServers !== undefined ? (
-          <BotHostMcpServersRow bot={bot} enabled={tools.hostMcpServers} />
+          <BotHostMcpServersRow
+            bot={bot}
+            enabled={tools.hostMcpServers}
+            hostShared={tools.hostShared}
+          />
         ) : null}
         <ComposioToolRow bot={bot} />
         {tools

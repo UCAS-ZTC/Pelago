@@ -977,6 +977,9 @@
       "sidebar": {
         "channelMetaLoadFailed": "Could not load channel settings right now."
       }
+    },
+    "hostMcp": {
+      "restrictedToOthers": "Limited to other teams or employees"
     }
   },
   "auto": {
@@ -3836,7 +3839,8 @@
       "pip": {
         "enableTitle": "Non-stealing PiP employee monitor",
         "enableDesc": "Show compact bottom-right live previews with Emergency Stop and Take Over controls while an AI employee automates a browser or desktop task."
-      }
+      },
+      "statusBarEngineeringOnlyHint": "Only takes effect in Engineering Mode."
     },
     "cmdJ": {
       "statusBarAlwaysTitle": "Status Bar: Always Show Status Strip",
@@ -7281,7 +7285,8 @@
       "platformMac": "macOS local desktop control",
       "platformWindows": "Windows desktop UI automation",
       "statusDisabled": "Disabled",
-      "statusEnabled": "Enabled"
+      "statusEnabled": "Enabled",
+      "platformOther": "Desktop automation"
     },
     "deepLink": {
       "botAccessRequestBlocked": "Enable Cloud Compatibility in Settings → Advanced to review cloud bot access requests.",
@@ -8128,6 +8133,12 @@
       "detailId": "Subtask ID",
       "detailModel": "Model",
       "detailFiles": "Changed files"
+    },
+    "nativeChat": {
+      "composer": {
+        "referenceCount_one": "{{count}} reference",
+        "referenceCount_other": "{{count}} references"
+      }
     }
   },
   "crashReport": {
