@@ -184,7 +184,7 @@ export function PelagoCompanySidebarRail({
         ref={scrollRef}
         data-pelago-sidebar-scroll=""
         onScroll={(event) => writeSidebarScrollTop(hostId, 'rail', event.currentTarget.scrollTop)}
-        className="scrollbar-sleek flex min-h-0 w-full flex-1 flex-col items-center gap-1.5 overflow-y-auto px-2 py-2"
+        className="scrollbar-sleek flex min-h-0 w-full flex-1 flex-col items-center gap-1.5 overflow-x-hidden overflow-y-auto px-2 py-2"
       >
         <div className="flex flex-col items-center gap-1.5">
           {bots.map((bot) => (

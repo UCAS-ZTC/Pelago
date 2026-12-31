@@ -64,8 +64,8 @@ export function PelagoUsageRosterPanelContent({
           actionsAvailable={actionsAvailable}
           providers={controller.rosterProviders}
           display={controller.usagePercentageDisplay}
-          statusBarUsageMode={controller.statusBarUsageMode}
-          onStatusBarUsageModeChange={controller.setStatusBarUsageMode}
+          // Every pool with its own number: one summary would name a pool that nobody works with.
+          statusBarUsageMode="verbose"
           isRefreshing={controller.isRefreshing || controller.anyFetching}
           onRefresh={controller.handleRefresh}
           onOpenProvider={controller.handleOpenProviderAccounts}

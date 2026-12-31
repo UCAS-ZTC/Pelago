@@ -64,12 +64,21 @@ vi.mock('./pelago-stage-geometry', () => ({
 vi.mock('@/components/status-bar/usage/UsageRosterPanel', () => ({
   UsageRosterPanel: ({
     providers,
-    display
+    display,
+    statusBarUsageMode,
+    onStatusBarUsageModeChange
   }: {
     providers: readonly ProviderRateLimits[]
     display: string
+    statusBarUsageMode: string
+    onStatusBarUsageModeChange?: unknown
   }) => (
-    <div data-testid="mock-usage-roster-panel" data-display={display}>
+    <div
+      data-testid="mock-usage-roster-panel"
+      data-display={display}
+      data-mode={statusBarUsageMode}
+      data-has-picker={String(onStatusBarUsageModeChange !== undefined)}
+    >
       {providers.map((p) => p.provider).join(',')}
     </div>
   )
@@ -331,6 +340,9 @@ describe('PelagoSidebarQuotaCard — 8 states, sorting, popover, hide/restore, r
     expect(document.querySelector('[data-pelago-quota-more-count]')?.textContent).toContain('2 more')
     // Popover renders UsageRosterPanel with matching "used" display + Visible services submenu.
     expect(screen.getByTestId('mock-usage-roster-panel').getAttribute('data-display')).toBe('used')
+    // The details always list every pool, whatever the engineering bar is set to.
+    expect(screen.getByTestId('mock-usage-roster-panel').getAttribute('data-mode')).toBe('verbose')
+    expect(screen.getByTestId('mock-usage-roster-panel').getAttribute('data-has-picker')).toBe('false')
     expect(document.querySelector('[data-pelago-quota-visible-services]')).not.toBeNull()
 
     // Short window (height <= 600px): only header + 1 tightest row (Claude).

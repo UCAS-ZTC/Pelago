@@ -153,7 +153,8 @@ export function UsageRosterPanel({
   providers: ProviderRateLimits[]
   display: UsagePercentageDisplay
   statusBarUsageMode: StatusBarUsageMode
-  onStatusBarUsageModeChange: (mode: StatusBarUsageMode) => void
+  /** Without it the panel keeps its form and shows no picker. */
+  onStatusBarUsageModeChange?: (mode: StatusBarUsageMode) => void
   isRefreshing: boolean
   onRefresh: () => void
   onOpenProvider: (provider: ProviderId) => void
@@ -208,36 +209,38 @@ export function UsageRosterPanel({
         <UsageDisplayToggle asMenuItem />
       </div>
       {/* Keep the density picker in the popover so both usage modes are discoverable. */}
-      <div className="px-3.5 pb-2.5">
-        <SettingsSegmentedControl<StatusBarUsageMode>
-          value={statusBarUsageMode}
-          onChange={onStatusBarUsageModeChange}
-          ariaLabel={t(
-            'auto.components.status.bar.UsageRosterPanel.footerDetailAria',
-            'Usage footer detail'
-          )}
-          size="sm"
-          equalWidth
-          options={[
-            {
-              value: 'verbose',
-              label: t('auto.components.status.bar.UsageRosterPanel.detailed', 'Detailed'),
-              tooltip: t(
-                'auto.components.status.bar.UsageRosterPanel.detailedTooltip',
-                'Full usage with bars, labels, and percentages'
-              )
-            },
-            {
-              value: 'compact',
-              label: t('auto.components.status.bar.UsageRosterPanel.compact', 'Compact'),
-              tooltip: t(
-                'auto.components.status.bar.UsageRosterPanel.compactTooltip',
-                'Condensed usage: one summary per provider'
-              )
-            }
-          ]}
-        />
-      </div>
+      {onStatusBarUsageModeChange ? (
+        <div className="px-3.5 pb-2.5">
+          <SettingsSegmentedControl<StatusBarUsageMode>
+            value={statusBarUsageMode}
+            onChange={onStatusBarUsageModeChange}
+            ariaLabel={t(
+              'auto.components.status.bar.UsageRosterPanel.footerDetailAria',
+              'Usage footer detail'
+            )}
+            size="sm"
+            equalWidth
+            options={[
+              {
+                value: 'verbose',
+                label: t('auto.components.status.bar.UsageRosterPanel.detailed', 'Detailed'),
+                tooltip: t(
+                  'auto.components.status.bar.UsageRosterPanel.detailedTooltip',
+                  'Full usage with bars, labels, and percentages'
+                )
+              },
+              {
+                value: 'compact',
+                label: t('auto.components.status.bar.UsageRosterPanel.compact', 'Compact'),
+                tooltip: t(
+                  'auto.components.status.bar.UsageRosterPanel.compactTooltip',
+                  'Condensed usage: one summary per provider'
+                )
+              }
+            ]}
+          />
+        </div>
+      ) : null}
       <div className="border-t border-border/70" />
       {sorted.map((p) => {
         const hasAnyWindow = hasUsageData(p)
