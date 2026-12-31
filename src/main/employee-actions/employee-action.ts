@@ -124,6 +124,8 @@ export type EmployeeActionResult = Pick<
   isReadOnlyUnlessAsked?: boolean
   /** Per-file diffs reported by the engine for this completed call, used to recover before-content. */
   fileChanges?: readonly EmployeeFileChangeEvidence[]
+  /** Lets the engine's model know what was seen after the call ended. */
+  tell?: (notice: string) => void
 }
 
 export type EmployeeActionDesk = {

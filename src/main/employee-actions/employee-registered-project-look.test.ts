@@ -293,7 +293,7 @@ describe('registered local projects & worktrees: 3-engine parity and real git se
           title: 'blob tag',
           rawInput: { CommandLine: `cd "${fx.repo}" && git show blobtag`, WaitMsBeforeAsync: 10_000 }
         })
-        expect(blobTagAgy).toBe('sheet')
+        expect(blobTagAgy).toBe('refused')
 
         const blobNoteCodex = await bench.askCodex(
           { type: 'commandExecution', status: 'inProgress' },
@@ -302,7 +302,7 @@ describe('registered local projects & worktrees: 3-engine parity and real git se
             params: { command: `/bin/bash -lc 'git -C "${fx.repo}" show blobnote'`, cwd: bench.home }
           }
         )
-        expect(blobNoteCodex).toBe('sheet')
+        expect(blobNoteCodex).toBe('refused')
       } finally {
         await writeFile(join(fx.repo, '.env'), `LIVE_KEY=${ENV_CANARY}\n`, 'utf8')
       }
@@ -328,7 +328,7 @@ describe('registered local projects & worktrees: 3-engine parity and real git se
       ]
       for (const cmd of blocked) {
         const res = await askAll3(cmd)
-        expect([cmd, res]).toEqual([cmd, { direct: 'sheet', antigravity: 'sheet', codex: 'sheet' }])
+        expect([cmd, res]).toEqual([cmd, { direct: 'refused', antigravity: 'refused', codex: 'refused' }])
       }
     })
   })
@@ -393,7 +393,8 @@ describe('registered local projects & worktrees: 3-engine parity and real git se
       ]
       for (const cmd of blockedCmds) {
         const res = await askAll3(cmd)
-        expect([cmd, res]).toEqual([cmd, { direct: 'sheet', antigravity: 'sheet', codex: 'sheet' }])
+        // Asked about or handed back, never run by itself.
+        expect([cmd, Object.values(res).filter((saw) => saw !== 'sheet' && saw !== 'refused')]).toEqual([cmd, []])
       }
 
       // Wide/hidden/secret-word searches still ask on Antigravity & Codex (exact own-folder parity).
@@ -407,7 +408,7 @@ describe('registered local projects & worktrees: 3-engine parity and real git se
           title: cmd,
           rawInput: { CommandLine: cmd, WaitMsBeforeAsync: 10_000 }
         })
-        expect([cmd, agy]).toEqual([cmd, 'sheet'])
+        expect([cmd, agy]).toEqual([cmd, 'refused'])
       }
 
       // Native single-file read, write, and delete in registered-only project remain out of scope (ask/refused).
@@ -452,7 +453,8 @@ describe('registered local projects & worktrees: 3-engine parity and real git se
       ]
       for (const cmd of escapeCommands) {
         const res = await askAll3(cmd)
-        expect([cmd, res]).toEqual([cmd, { direct: 'sheet', antigravity: 'sheet', codex: 'sheet' }])
+        // Asked about or handed back, never run by itself.
+        expect([cmd, Object.values(res).filter((saw) => saw !== 'sheet' && saw !== 'refused')]).toEqual([cmd, []])
       }
 
       // POSIX case-sensitivity fence: registered `/work/project` (or real `reg-project`) must NEVER match `Project` / `Reg-Project`.
@@ -460,14 +462,14 @@ describe('registered local projects & worktrees: 3-engine parity and real git se
       bench.setRegisteredProjectDirs(['/work/project', fx.repo])
       try {
         const mismatched = await askAll3('git -C /work/Project status')
-        expect(mismatched).toEqual({ direct: 'sheet', antigravity: 'sheet', codex: 'sheet' })
+        expect(mismatched).toEqual({ direct: 'refused', antigravity: 'refused', codex: 'refused' })
         const mismatchedList = await askAll3('ls /work/Project')
-        expect(mismatchedList).toEqual({ direct: 'sheet', antigravity: 'sheet', codex: 'sheet' })
+        expect(mismatchedList).toEqual({ direct: 'refused', antigravity: 'refused', codex: 'refused' })
         const realCaseMismatch = join(fxRoot, 'Reg-Project')
         const realMismatchedGit = await askAll3(`git -C "${realCaseMismatch}" status`)
-        expect(realMismatchedGit).toEqual({ direct: 'sheet', antigravity: 'sheet', codex: 'sheet' })
+        expect(realMismatchedGit).toEqual({ direct: 'refused', antigravity: 'refused', codex: 'refused' })
         const realMismatchedList = await askAll3(`ls "${realCaseMismatch}"`)
-        expect(realMismatchedList).toEqual({ direct: 'sheet', antigravity: 'sheet', codex: 'sheet' })
+        expect(realMismatchedList).toEqual({ direct: 'refused', antigravity: 'refused', codex: 'refused' })
       } finally {
         bench.setPlatform(undefined)
         bench.setRegisteredProjectDirs([

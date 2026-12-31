@@ -344,7 +344,7 @@ describe('pelago-direct-own-file-moves', () => {
               rawInput: { CommandLine: cmd, WaitMsBeforeAsync: 10_000 }
             }),
             cmd
-          ).toBe('sheet')
+          ).toBe('refused')
         }
       } finally {
         await bench.dispose()
@@ -358,6 +358,7 @@ describe('pelago-direct-own-file-moves', () => {
         await mkdir(shared, { recursive: true })
         const src = join(shared, '2027-01-04春节后盘点表.xlsx')
         await writeFile(src, 'xlsx')
+        bench.ownSharedFiles.add(src)
         bench.setWritableAllowedDirs([shared])
 
         for (const perm of ['accept-edits', 'ask'] as const) {

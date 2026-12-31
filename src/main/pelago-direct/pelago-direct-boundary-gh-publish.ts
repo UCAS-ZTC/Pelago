@@ -42,13 +42,20 @@ export function parseGhPublicPublishTarget(input: {
       .filter(Boolean)
     const desc = readFlagValue(cmd.args, '-d', '--desc')
     const what = fileArgs.length > 0 ? fileArgs.join(', ') : desc && !hasDynamicShellToken(desc) ? desc : ''
-    const where = isPublic ? `${platformName} Gist (public)` : `${platformName} Gist`
+    const where = `${platformName} Gist`
+    // The owner may already have asked for just this; a listing for everybody is another matter.
+    const isNamed = !isPublic && fileArgs.length > 0 && !cmd.args.some(hasDynamicShellToken)
     return {
       actionKind: 'publish',
-      displayTarget: what ? `${what} -> ${where}` : where,
-      scopeDest: null,
-      aliases: [],
-      ownerSaidSoAllowed: false
+      displayTarget: where,
+      ...(what ? { detail: what } : {}),
+      scopeDest: isNamed ? `gist:${fileArgs.join('|').toLowerCase()}` : null,
+      aliases: [where, 'gist'],
+      requiredDestinations: [
+        ...fileArgs.map((primary) => ({ primary })),
+        { primary: where, aliases: ['gist', platformName] }
+      ],
+      ownerSaidSoAllowed: isNamed
     }
   }
 

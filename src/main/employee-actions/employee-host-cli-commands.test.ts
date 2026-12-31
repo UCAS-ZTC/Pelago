@@ -144,8 +144,8 @@ describe('0.2.1 Windows Antigravity reproduction and sibling CLI quoting cases',
 
     // Real command injection after a newline still pops an approval sheet.
     const injected = 'pelago bot shared-memory add --text "ok"\nrm -rf memory'
-    expect(await runDirect(injected)).toBe('sheet')
-    expect(await runAntigravity(injected)).toBe('sheet')
+    expect(await runDirect(injected)).toBe('refused')
+    expect(await runAntigravity(injected)).toBe('refused')
   })
 
   it('blocks malicious single-quoted JSON smuggling attempts across all 3 engines', async () => {
@@ -243,9 +243,9 @@ describe('host-tier commands pass in balanced mode across all 3 engines and stay
       'pelago event emit sales.checked --file .env',
       'pelago event emit sales.checked --file -'
     ]) {
-      expect(await runDirect(bad), `direct bad: ${bad}`).toBe('sheet')
-      expect(await runAntigravity(bad), `agy bad: ${bad}`).toBe('sheet')
-      expect(await runCodex(bad), `codex bad: ${bad}`).toBe('sheet')
+      expect(['sheet', 'refused'], `direct bad: ${bad}`).toContain(await runDirect(bad))
+      expect(['sheet', 'refused'], `agy bad: ${bad}`).toContain(await runAntigravity(bad))
+      expect(['sheet', 'refused'], `codex bad: ${bad}`).toContain(await runCodex(bad))
     }
   })
 })

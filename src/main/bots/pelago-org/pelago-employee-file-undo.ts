@@ -178,6 +178,7 @@ async function applyFileRestoreOp(
       callId: undoCallId,
       ...(movePeerPath ? { movePeerPath } : {}),
       isUndo: true,
+      ...(selectedBatch.some(({ after }) => after.isObserved) ? { isObserved: true } : {}),
       undoOfAuditIds: undoneIds,
       restoredToAt: targetAudit.record.createdAt,
       ...(hasConflict ? { conflictOverride: true } : {}),

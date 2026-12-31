@@ -18,7 +18,8 @@ import {
   parsePositiveOrderClause,
   parseStrictDeleteClause
 } from './pelago-owner-said-so-grammar'
-import { matchQuestionPairedRelativeDelete } from './pelago-owner-said-so-questions'
+import { matchQuestionPairedRelativeDelete, questionLists } from './pelago-owner-said-so-questions'
+import { ownerNamedServerWork, type OwnerServerWork } from './pelago-owner-said-so-server'
 
 export { hasNegationOrHoldOrQuestion, stripQuotedAndCodeBlocks }
 
@@ -67,6 +68,7 @@ export type OwnerSaidSoActionRequest = {
   isPayment?: boolean
   isLastingDelete?: boolean
   gitPush?: OwnerSaidSoGitPushSpec
+  serverWork?: OwnerServerWork
 }
 
 export type OwnerSaidSoApproval = {
@@ -250,11 +252,17 @@ export function matchOwnerSaidSo(
     ) {
       continue
     }
-    const matched = clauses.some(
-      (_, idx) =>
-        clauseSatisfiesRequest(clauses, idx, masked, request) && !wantsWordBeforeOrder(clauses, idx)
-    )
+    const matched = request.serverWork
+      ? ownerNamedServerWork(masked, request.serverWork)
+      : clauses.some(
+          (_, idx) =>
+            clauseSatisfiesRequest(clauses, idx, masked, request) && !wantsWordBeforeOrder(clauses, idx)
+        )
     if (!matched) {
+      // What was said before the question is settled by the answer to it.
+      if (request.isLastingDelete && msg.questionContext && questionLists(msg.questionContext, request)) {
+        return null
+      }
       continue
     }
     return {

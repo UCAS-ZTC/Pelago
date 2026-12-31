@@ -100,7 +100,7 @@ function replaceWithBoundary(text: string, token: string, placeholder: string): 
   const escaped = escapeRegex(trimmed)
   const re = /^[A-Za-z0-9@._/:+-]+$/.test(trimmed)
     ? new RegExp(
-        `${/^[A-Za-z0-9_]/.test(trimmed) ? '(^|[^A-Za-z0-9_@.-])' : '(^|\\s|["\'`(\\[]|\\u300c|\\u300e)'}${escaped}${/[A-Za-z0-9_]$/.test(trimmed) ? '(?=$|[^A-Za-z0-9_@.-])' : '(?=$|\\s|["\'`),.!?;:\\]]|\\u3002|\\uff0c|\\u300d|\\u300f)'}`,
+        `${/^[A-Za-z0-9_]/.test(trimmed) ? '(^|[^A-Za-z0-9_@.-])' : '(^|\\s|["\'`(\\[]|\\u300c|\\u300e)'}${escaped}${/[A-Za-z0-9_]$/.test(trimmed) ? '(?=$|[^A-Za-z0-9_@.-]|\\.(?:\\s|$))' : '(?=$|\\s|["\'`),.!?;:\\]]|\\u3002|\\uff0c|\\u300d|\\u300f)'}`,
         'gi'
       )
     : new RegExp(`()${escaped}`, 'gi')

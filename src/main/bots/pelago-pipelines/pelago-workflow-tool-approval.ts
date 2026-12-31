@@ -23,7 +23,7 @@ export async function workflowApprovalOfCall(
   runtime: Pick<OrcaRuntimeService, 'pelagoPipelines'>,
   call: {
     sessionId: string
-    /** From `matterScopeForRequest`: null there, and never asked here, for what the server calls destructive. */
+    /** From `classifyMcpApprovalBoundary`: null there, and never asked here, for what the server calls destructive. */
     matterKey: string
     readOnlyHint: boolean
     governancePolicy: PelagoGovernancePolicy

@@ -295,9 +295,10 @@ describe('sheet offer, scope for_good, audit basis, RPC, vault merge, and asksFi
 
   it('puts offer on eligible sheets, honors desktop-only for_good, auto-approves covered sheets, and logs standing audit basis', async () => {
     const runtime = makeRuntime()
-    const runShell = (sessionId: string, command: string, botId = 'bot-1') => {
-      const args = { command }
-      // Isolated workers open work sheets in balanced mode, exercising standing permission offers & for_good.
+    // A workflow step that changes how its project is built is the one kind of work still asked about.
+    const change = (sessionId: string, file: string, botId = 'bot-1') =>
+      run(sessionId, botId, 'write_file', { path: file, content: '{}' })
+    const run = (sessionId: string, botId: string, name: string, args: Record<string, unknown>) => {
       const ctx = makeCtx(runtime, {
         sessionId,
         botId,
@@ -305,17 +306,17 @@ describe('sheet offer, scope for_good, audit basis, RPC, vault merge, and asksFi
         isStructuredWorkerSession: true,
         permissionMode: 'ask' as const
       })
-      const call = { callId: `c-${command}`, name: 'run_shell', argsJson: JSON.stringify(args) }
+      const call = { callId: `c-${JSON.stringify(args)}`, name, argsJson: JSON.stringify(args) }
       return { ctx, call, args, gate: evaluateExecutionGovernanceGate(call, args, ctx as never, false) }
     }
 
-    const first = runShell('chat-1', 'npm run build')
-    const sibling = runShell('chat-1', 'npm test')
-    const otherBot = runShell('chat-2', 'npm run lint', 'bot-2')
-    const risky = runShell('chat-1', 'git push origin main')
+    const first = change('chat-1', 'package.json')
+    const sibling = change('chat-1', 'Makefile')
+    const otherBot = change('chat-2', 'tsconfig.json', 'bot-2')
+    const risky = run('chat-1', 'bot-1', 'run_shell', { command: 'git push origin main' })
     const pending = await waitPending(4)
 
-    const buildSheet = pending.find((p) => p.targetId === 'npm run build')!
+    const buildSheet = pending.find((p) => p.targetId === 'package.json')!
     const riskySheet = pending.find((p) => p.targetId === 'git push origin main')!
     expect(JSON.parse(buildSheet.payloadJson).offer).toEqual({
       bot: { id: 'bot-1', name: 'Nora' },
@@ -364,14 +365,14 @@ describe('sheet offer, scope for_good, audit basis, RPC, vault merge, and asksFi
     await expect(sibling.gate).resolves.toMatchObject({ kind: 'approved' })
     expect(notifySpy).toHaveBeenCalledWith({ kinds: ['settings'] })
     const stillWaiting = await orgHost.listProposals('pending', 50)
-    expect(stillWaiting.map((p) => p.targetId).sort()).toEqual(['git push origin main', 'npm run lint'])
+    expect(stillWaiting.map((p) => p.targetId).sort()).toEqual(['git push origin main', 'tsconfig.json'])
     for (const p of stillWaiting) {
       await decideAndApplyPelagoProposal(runtime, { proposalId: p.proposalId, decision: 'rejected' })
     }
     await Promise.all([otherBot.gate, risky.gate])
 
     // Subsequent call runs without asking AND records the standing permission basis in audit!
-    const next = runShell('chat-1', 'python build.py')
+    const next = change('chat-1', 'package.json')
     const nextRes = await next.gate
     expect(nextRes).toMatchObject({ kind: 'approved', standingPermission: { what: { kind: 'work' } } })
     const standingId = nextRes.kind === 'approved' ? nextRes.standingPermission!.id : ''
@@ -395,7 +396,7 @@ describe('sheet offer, scope for_good, audit basis, RPC, vault merge, and asksFi
     // External-event-triggered workflow: standing permission does NOT apply AND sheet has no offer.
     runTriggerKind = 'event'
     openStepSession('step-session', { stepExecId: 'se-1', runId: 'run-1', nodeId: 'n1', botId: 'bot-1' })
-    const eventRun = runShell('step-session', 'python build.py')
+    const eventRun = change('step-session', 'package.json')
     const [eventSheet] = await waitPending(1)
     expect(JSON.parse(eventSheet!.payloadJson).offer).toBeUndefined()
     await decideAndApplyPelagoProposal(runtime, { proposalId: eventSheet!.proposalId, decision: 'rejected' })
@@ -529,20 +530,20 @@ describe('sheet offer, scope for_good, audit basis, RPC, vault merge, and asksFi
 
   it('does not auto-approve a tainted work sheet when approving another work sheet for_good', async () => {
     const runtime = makeRuntime()
-    const runOne = (sessionId: string, command: string) => {
-      const args = { command }
+    const runOne = (sessionId: string, path: string) => {
+      const args = { path, content: '{}' }
       const ctx = makeCtx(runtime, { sessionId, isStructuredWorkerSession: true, permissionMode: 'ask' as const })
-      const call = { callId: `c-${sessionId}`, name: 'run_shell', argsJson: JSON.stringify(args) }
+      const call = { callId: `c-${sessionId}`, name: 'write_file', argsJson: JSON.stringify(args) }
       return evaluateExecutionGovernanceGate(call, args, ctx as never, false)
     }
 
-    const clean = runOne('chat-1', 'npm run build')
-    const tainted = runOne('chat-tainted', 'npm test')
+    const clean = runOne('chat-1', 'package.json')
+    const tainted = runOne('chat-tainted', 'Makefile')
     const pending = await waitPending(2)
     markTurnReadExternalContent('chat-tainted', 'turn-1')
 
-    const cleanSheet = pending.find((p) => p.targetId === 'npm run build')!
-    const taintedSheet = pending.find((p) => p.targetId === 'npm test')!
+    const cleanSheet = pending.find((p) => p.targetId === 'package.json')!
+    const taintedSheet = pending.find((p) => p.targetId === 'Makefile')!
     await decideAndApplyPelagoProposal(runtime, {
       proposalId: cleanSheet.proposalId,
       decision: 'approved',
@@ -628,10 +629,8 @@ describe('sheet offer, scope for_good, audit basis, RPC, vault merge, and asksFi
     const ctx = makeCtx(runtime, { mcpToolMeta: new Map([[secretMeta.qualifiedName, secretMeta]]) })
     const call = { callId: 'c-secret', name: secretMeta.qualifiedName, argsJson: '{}' }
     const gate = evaluateExecutionGovernanceGate(call, {}, ctx as never, false)
-    const [sheet] = await waitPending(1)
-    expect(JSON.parse(sheet!.payloadJson).offer).toBeUndefined()
-    await decideAndApplyPelagoProposal(runtime, { proposalId: sheet!.proposalId, decision: 'rejected' })
-    await expect(gate).resolves.toMatchObject({ kind: 'deny' })
+    await expect(gate).resolves.toMatchObject({ kind: 'deny', reason: expect.stringContaining('with or without a yes') })
+    await waitPending(0)
   })
 
   it('propagates org DB read errors in listAllStandingPermissions while tolerating vault read errors', async () => {

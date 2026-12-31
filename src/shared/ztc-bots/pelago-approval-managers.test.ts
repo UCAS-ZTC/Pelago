@@ -80,7 +80,7 @@ describe('what a manager may answer', () => {
     expect(managerMayAnswer(notes(), 'balanced')).toBe(true)
     expect(managerMayAnswer(work(), 'balanced')).toBe(true)
     expect(managerMayAnswer(work(), 'autonomous')).toBe(true)
-    // `matterScopeForRequest` marks a delete as work only when Pelago can put the file back.
+    // `classifyApprovalBoundary` marks a delete as work only when Pelago can put the file back.
     expect(managerMayAnswer(work({}, { action: 'exec.file_delete' }), 'balanced')).toBe(true)
   })
 

@@ -28,6 +28,8 @@ export type AcpRefusalRecord = {
   action: EmployeeAction
   reason?: string
   reasonFromPerson?: boolean
+  /** It ran, and there is something to tell about it, even when the model has spoken since. */
+  hasRun?: boolean
 }
 
 export type AcpRefusalInput = {
@@ -37,6 +39,8 @@ export type AcpRefusalInput = {
   action?: EmployeeAction
   reason?: string
   reasonFromPerson?: boolean
+  /** It ran, and there is something to tell about it, even when the model has spoken since. */
+  hasRun?: boolean
 }
 
 export type AcpRefusalContinuationController = {
@@ -69,6 +73,9 @@ export function buildRefusalContinuationPrompt(
       ? 'The permission request below was refused:'
       : 'The permission requests below were refused:'
   const items = refusals.map(formatRefusalItem)
+  if (refusals.every(({ hasRun }) => hasRun)) {
+    return ['This step ran. Something about it that you have to know:', ...items].join('\n')
+  }
   if (mode === 'look-around') {
     return [
       header,
@@ -119,7 +126,8 @@ export function createAcpRefusalContinuation(input: {
       facts: merged,
       action,
       ...(entry.reason ? { reason: entry.reason } : {}),
-      ...(entry.reasonFromPerson ? { reasonFromPerson: true } : {})
+      ...(entry.reasonFromPerson ? { reasonFromPerson: true } : {}),
+      ...(entry.hasRun ? { hasRun: true } : {})
     }
     const existing = pendingRefusals.findIndex((item) => item.toolCallId === entry.toolCallId)
     if (existing !== -1) {
@@ -171,8 +179,8 @@ export function createAcpRefusalContinuation(input: {
         return
       }
       // Once the model produces visible reply text after a refusal, those refusals are addressed.
-      spokeAfterLastRefusal = true
-      pendingRefusals = []
+      pendingRefusals = pendingRefusals.filter(({ hasRun }) => hasRun)
+      spokeAfterLastRefusal = pendingRefusals.length === 0
     },
 
     noteRefusal,

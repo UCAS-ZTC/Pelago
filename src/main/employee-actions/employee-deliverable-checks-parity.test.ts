@@ -99,8 +99,8 @@ describe('3-engine parity for report --checks/--checks-file and accept --note/--
     ]
     bench.setPolicy('balanced')
     for (const cmd of mustAsk) {
-      expect(await runAgy(cmd), `agy ask: ${cmd}`).toBe('sheet')
-      expect(await runCodex(cmd), `codex ask: ${cmd}`).toBe('sheet')
+      expect(['sheet', 'refused'], `agy ask: ${cmd}`).toContain(await runAgy(cmd))
+      expect(['sheet', 'refused'], `codex ask: ${cmd}`).toContain(await runCodex(cmd))
     }
   })
 

@@ -3111,7 +3111,7 @@
         "updated": "審批設定已更新。",
         "balancedBadge": "預設推薦",
         "balancedTitle": "平時自己決定，重要的問你",
-        "balancedDesc": "看檔案、用你登記的工具查東西、改一般檔案（可以還原）由員工直接處理。你在聊天裡直接交代且本輪沒讀過外部網頁或郵件時，{{label}}可以直接改公司規則、部門、共享設定和建立或調整下級員工（改動可一鍵還原）；排程任務、指派任務或讀過外部內容後，{{label}}會先問你一次。其他執行命令或用工具做改動，同一件事只問一次；派下去的任務先問上級主管，主管轉交或沒有及時答覆才來問你。也可以選「以後這類都不用問」，隨時能收回。對外傳送發布、花錢、讀密碼金鑰、裝軟體、無法復原的刪除、登記新工具、刪人或放開高風險權限，每次都會問你。聊天權限為「完整存取權」時，執行命令和用工具不問。",
+        "balancedDesc": "日常的工作員工自己做，只有五類事會問你：① 公開發布或傳給公司外的人；② 花錢；③ 刪掉或改動別人的東西、刪掉找不回來的東西；④ 改伺服器、在電腦上裝軟體或改系統設定；⑤ 用沒分配給它的工具、資料夾或權限。你自己在話裡或直接派的任務裡已經要求的那件事，就算同意，不再問。一件事只問一次；派下去的任務先問上級主管。Pelago 看不懂的步驟不會執行，員工會換個清楚的寫法或別的辦法。密碼和金鑰一律不開放。你在聊天裡直接交代時，{{label}}也可以直接改公司設定（可以還原）；排程任務、指派任務或讀過外部內容後，{{label}}會先問你一次。聊天權限為「完整存取權」時，執行命令和用工具不問。",
         "autonomousBadge": "完全信任",
         "autonomousTitle": "放手讓{{label}}決定",
         "autonomousDesc": "在預算和允許的資料夾裡，員工直接改檔案、改程式碼分支、調整規則，也能用你登記的工具查東西；你在聊天裡直接交代且本輪沒讀過外部內容時，{{label}}也可以直接改公司設定（改動可還原），排程任務、指派任務或讀過外部內容後會先問你一次。檔案和程式碼分支的改動可以還原。執行命令、用工具做改動，依聊天裡設的權限來。讀密碼金鑰、在網頁上送出表單或付款，每次仍會問你。外部內容裡的指令不會被當成你的指令。",
@@ -3810,15 +3810,16 @@
       "reviewOverdueOwnerNote": "{{assignee}}已經交上了「{{title}}」，但{{superior}}一直沒驗收。你可以去看看或直接處理。",
       "reviewOverdueOwnerNoteUnavailable": "{{assignee}}已經交上了「{{title}}」，但{{superior}}已暫停或離開，沒法驗收。你可以去看看或直接處理。",
       "boundaryAsk": {
-        "outward": "{{actor}} 想對外傳送或發布",
-        "lasting_delete": "{{actor}} 想永久刪除內容",
-        "outside_folder": "{{actor}} 想存取工作目錄之外的檔案",
-        "outside_tool": "{{actor}} 想使用權限之外的工具",
-        "system": "{{actor}} 想安裝軟體或改動系統",
+        "outward": "{{actor}} 想公開發布或傳給公司外的人",
+        "lasting_delete": "{{actor}} 想刪掉或改動別人的東西，或刪掉找不回來的東西",
+        "outside_folder": "{{actor}} 想用沒分配給它的資料夾",
+        "outside_tool": "{{actor}} 想用沒分配給它的工具或權限",
+        "system": "{{actor}} 想在電腦上裝軟體或改系統設定",
         "secret": "{{actor}} 想讀取受保護的敏感資訊",
         "skip_step": "{{actor}} 想跳過一個規定環節",
         "unclear": "{{actor}} 想做一件 Pelago 看不清的操作",
-        "serverChange": "{{actor}} 想在伺服器上做改動"
+        "serverChange": "{{actor}} 想改伺服器",
+        "pay": "{{actor}} 想花錢"
       },
       "approvalSheet": {
         "who": "誰",
@@ -3856,7 +3857,7 @@
         "serviceCall": "用已儲存的憑證呼叫外部服務",
         "payTarget": "在 {{target}} 發起付費或計費操作",
         "pay": "發起付費或計費的外部操作",
-        "lastingDeleteTarget": "刪除後找不回來：{{target}}",
+        "lastingDeleteTarget": "刪掉或改動：{{target}}",
         "lastingDelete": "永久刪除內容（刪掉後找不回來）",
         "outsideFolderReadTarget": "查看工作目錄之外的檔案：{{target}}",
         "outsideFolderRead": "查看工作目錄之外的檔案",
@@ -3877,7 +3878,9 @@
         "workspaceWorkTarget": "繼續執行這一步：{{target}}",
         "workspaceWork": "繼續執行這一步",
         "serverChangeTarget": "在伺服器 {{target}} 上做改動",
-        "serverChange": "在已儲存的伺服器上做改動"
+        "serverChange": "在已儲存的伺服器上做改動",
+        "publishFileTarget": "把檔案 {{detail}} 公開發布到 {{target}}（任何人都能看）",
+        "serverSendTarget": "把 {{detail}} 放到伺服器 {{target}}，同名檔案會被取代"
       },
       "approvalLimits": {
         "headline": "{{actor}} 請求放寬「{{task}}」的限制",

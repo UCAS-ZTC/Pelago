@@ -78,9 +78,9 @@ describe('cross-engine security boundaries for git -C, chains, and gh', () => {
       writeFileSync(join(bench.project, '.git', 'config'), cfg, 'utf8')
       const res = await askAllThree(cmd)
       expect(res, `poisoned ${label} must require approval on all 3 engines`).toEqual({
-        direct: 'sheet',
-        antigravity: 'sheet',
-        codex: 'sheet'
+        direct: 'refused',
+        antigravity: 'refused',
+        codex: 'refused'
       })
     }
 
@@ -92,7 +92,7 @@ describe('cross-engine security boundaries for git -C, chains, and gh', () => {
       '[core]\n\tfsmonitor = /tmp/evil.sh\n',
       'utf8'
     )
-    expect(await askAllThree(cmd)).toEqual({ direct: 'sheet', antigravity: 'sheet', codex: 'sheet' })
+    expect(await askAllThree(cmd)).toEqual({ direct: 'refused', antigravity: 'refused', codex: 'refused' })
 
     // Symlink target inside project pointing outside allowed roots
     rmSync(join(bench.project, '.git', 'modules'), { recursive: true, force: true })
@@ -101,9 +101,9 @@ describe('cross-engine security boundaries for git -C, chains, and gh', () => {
     execFileSync('git', ['init', '-q'], { cwd: outsideRepo, stdio: 'pipe' })
     symlinkSync(outsideRepo, join(bench.project, 'sub-link'), 'dir')
     expect(await askAllThree(`git -C ${join(bench.project, 'sub-link')} status`)).toEqual({
-      direct: 'sheet',
-      antigravity: 'sheet',
-      codex: 'sheet'
+      direct: 'refused',
+      antigravity: 'refused',
+      codex: 'refused'
     })
   })
 
@@ -113,20 +113,20 @@ describe('cross-engine security boundaries for git -C, chains, and gh', () => {
     bench.setWebAccessPolicy({ enabled: false, allowedDomains: [], blockedDomains: [] })
     for (const cmd of cmds) {
       expect(await askAllThree(cmd), `web disabled: ${cmd}`).toEqual({
-        direct: 'sheet',
-        antigravity: 'sheet',
-        codex: 'sheet'
+        direct: 'refused',
+        antigravity: 'refused',
+        codex: 'refused'
       })
     }
 
     bench.setWebAccessPolicy({ enabled: true, allowedDomains: [], blockedDomains: ['github.com'] })
-    expect(await askAllThree('gh pr list')).toEqual({ direct: 'sheet', antigravity: 'sheet', codex: 'sheet' })
+    expect(await askAllThree('gh pr list')).toEqual({ direct: 'refused', antigravity: 'refused', codex: 'refused' })
 
     bench.setWebAccessPolicy({ enabled: true, allowedDomains: [], blockedDomains: ['api.github.com'] })
-    expect(await askAllThree('gh pr list')).toEqual({ direct: 'sheet', antigravity: 'sheet', codex: 'sheet' })
+    expect(await askAllThree('gh pr list')).toEqual({ direct: 'refused', antigravity: 'refused', codex: 'refused' })
 
     bench.setWebAccessPolicy({ enabled: true, allowedDomains: ['docs.python.org'], blockedDomains: [] })
-    expect(await askAllThree('gh pr list')).toEqual({ direct: 'sheet', antigravity: 'sheet', codex: 'sheet' })
+    expect(await askAllThree('gh pr list')).toEqual({ direct: 'refused', antigravity: 'refused', codex: 'refused' })
 
     bench.setWebAccessPolicy({ enabled: true, allowedDomains: ['github.com', 'api.github.com'], blockedDomains: [] })
     for (const cmd of cmds) {

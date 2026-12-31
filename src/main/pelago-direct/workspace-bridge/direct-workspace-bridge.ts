@@ -303,3 +303,12 @@ export function applyTextEditReplacement(
 }
 
 export { withTempRemoteDocumentFile } from './remote-temp-document-file'
+
+/** An empty folder, or only no file of that name: an employee tells its owner which. */
+export function noFilesText(folder: string, query: string | undefined, present: number, sharedFolders: readonly string[] = []): string {
+  if (present === 0) {
+    return `No files found under ${folder}. (Directory is currently empty; do not use run_shell ls/dir to re-check.)`
+  }
+  const elsewhere = sharedFolders.length > 0 ? ` The shared folders are searched by giving one as path: ${sharedFolders.join(', ')}.` : ''
+  return `No file under ${folder} has "${query}" in its name; there are ${present} other files.${elsewhere}`
+}

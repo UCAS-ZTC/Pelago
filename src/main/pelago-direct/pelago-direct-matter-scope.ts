@@ -1,6 +1,5 @@
 // Which requests one "approve this matter" answer may cover. Everything not recognized here is asked one by one.
 import type {
-  PelagoExecutionGovernanceAction,
   PelagoExecFileBeforeSnapshot,
   PelagoMatterScopeKind
 } from '../../shared/ztc-bots/pelago-governance-contract'
@@ -8,15 +7,9 @@ import type { PelagoGovernancePolicy } from '../../shared/ztc-bots/pelago-org-sc
 import { programNeedsAnswer } from './pelago-direct-command-programs'
 import { reachesProtectedPlace } from './pelago-direct-command-reach'
 import { commandReadings, type CommandReading } from './pelago-direct-command-words'
-import { isSensitiveOrDestructiveMcpTool } from './pelago-direct-mcp-readonly'
 import type { PelagoDirectMcpToolMeta } from './pelago-direct-mcp-schema'
-import { isWebPageRead } from './pelago-direct-web-page-read'
 import { isPlainOwnHomeFile } from './pelago-direct-own-delete-parse'
-import {
-  type DirectReadScope,
-  isProtectedPlace
-} from './pelago-direct-plain-read'
-import { inspectCommandScripts } from './pelago-direct-script-inspect'
+import type { DirectReadScope } from './pelago-direct-plain-read'
 import { SINGLE_APPROVAL_WORDS } from './pelago-direct-single-approval-words'
 
 export { SINGLE_APPROVAL_WORDS }
@@ -71,67 +64,6 @@ export function mcpMatterKey(
   meta: Pick<PelagoDirectMcpToolMeta, 'serverDigest' | 'serverName' | 'rawToolName'>
 ): string {
   return JSON.stringify(['tool', meta.serverDigest, meta.serverName, meta.rawToolName])
-}
-
-/** The scope one approval of this request may cover, or null when it always stands alone. */
-export function matterScopeForRequest(input: {
-  toolName: string
-  action: PelagoExecutionGovernanceAction
-  command: string
-  /** Folder the command runs in, when the employee named one. */
-  cwd?: string
-  domain?: string
-  mcpMeta?: PelagoDirectMcpToolMeta
-  /** From the check of the saved key; absent for a call that always stands alone. */
-  vaultMatterKey?: string
-  serverMatterKey?: string
-  filePath: string | null
-  fileIrreversible: boolean
-  scope: DirectReadScope
-}): MatterScope | null {
-  if (input.scope.actsForOwner !== true) {
-    return null
-  }
-  if (input.mcpMeta) {
-    return isSensitiveOrDestructiveMcpTool(input.mcpMeta)
-      ? null
-      : { kind: 'tool', key: mcpMatterKey(input.mcpMeta) }
-  }
-  switch (input.action) {
-    case 'exec.shell':
-    case 'exec.git_commit':
-      if (input.toolName === 'code_task_start') {
-        return { kind: 'work', key: 'work' }
-      }
-      if (input.toolName !== 'run_shell') {
-        return null
-      }
-      return !needsSingleApproval(input.command, input.scope, input.cwd) &&
-        inspectCommandScripts(input.command, input.scope, input.cwd).status !== 'sensitive'
-        ? { kind: 'work', key: 'work' }
-        : isWebPageRead(input.command)
-          ? { kind: 'pages', key: 'pages' }
-          : null
-    case 'exec.file_write':
-    case 'exec.file_delete':
-      return input.filePath === null ||
-        input.fileIrreversible ||
-        EMPLOYEE_IDENTITY_FILE_RE.test(input.filePath) ||
-        isProtectedPlace(input.filePath, input.scope)
-        ? null
-        : { kind: 'work', key: 'work' }
-    case 'exec.web_access':
-      if (input.toolName === 'web_search') {
-        return { kind: 'search', key: 'search' }
-      }
-      return input.domain ? { kind: 'site', key: `site:${input.domain.toLowerCase()}` } : null
-    case 'exec.vault_proxy':
-      return input.vaultMatterKey ? { kind: 'service', key: input.vaultMatterKey } : null
-    case 'exec.server':
-      return input.serverMatterKey ? { kind: 'server', key: input.serverMatterKey } : null
-    default:
-      return null
-  }
 }
 
 /** Deleting an ordinary file the employee may already overwrite, when its content is already saved for undo. */

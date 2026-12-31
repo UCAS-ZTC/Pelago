@@ -42,6 +42,7 @@ import {
   noteSandboxedExternalRead
 } from './pelago-direct-turn-external-reads'
 import type { PinnedVaultApprovalState } from './pelago-direct-vault-precheck'
+import { settleSharedAfterCommand } from './pelago-direct-shared-watch'
 
 export { makeDirectToolResult }
 
@@ -208,8 +209,8 @@ export async function dispatchDirectSandboxedToolCall(args: {
           .getWebAccessPolicy()
           .catch(() => ({ enabled: false, allowedDomains: [], blockedDomains: [] }))
       : liveCtx.webAccessPolicy
-  const runSandboxed = (jobSignal: AbortSignal): Promise<DirectToolExecutionOutput> =>
-    executeDirectSandboxedTool(toolName, parsedArgs, {
+  const runSandboxed = async (jobSignal: AbortSignal): Promise<DirectToolExecutionOutput> => {
+    const out = await executeDirectSandboxedTool(toolName, parsedArgs, {
       ...liveCtx,
       signal: jobSignal,
       webAccessPolicy: postWaitWebPolicy,
@@ -221,6 +222,9 @@ export async function dispatchDirectSandboxedToolCall(args: {
       ...(pinnedBrowserTarget ? { pinnedBrowserTarget } : {}),
       ...(scriptPins?.length ? { scriptPins } : {})
     })
+    const notice = await settleSharedAfterCommand(preAudit, liveCtx, call.callId)
+    return notice ? { ...out, text: `${notice}\n\n${out.text}` } : out
+  }
   const approvedSensitivePaths = collectApprovedSensitiveReadPaths(toolName, parsedArgs, liveCtx)
   const invokeSandboxed = (jobSignal: AbortSignal) => {
     noteSandboxedExternalRead(toolName, parsedArgs, liveCtx)

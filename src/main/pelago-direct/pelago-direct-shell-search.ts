@@ -2,7 +2,7 @@
 import type { ShellCommand } from './pelago-direct-command-words'
 
 const SEARCH_PROGS = new Set(['rg', 'grep', 'egrep', 'fgrep'])
-const UNSAFE_SEARCH_FLAG_RE = /^(?:-[a-z]*[vLR][a-z]*|--invert-match|--follow|--dereference-recursive|--hidden|--no-ignore|--pre(?:=|$)|--hostname-bin(?:=|$)|-[a-z]*u[a-z]*u)$/i
+const UNSAFE_SEARCH_FLAG_RE = /^(?:-[a-zA-Z]*[vLR][a-zA-Z]*|--invert-match|--follow|--dereference-recursive|--hidden|--no-ignore|--pre(?:=|$)|--hostname-bin(?:=|$)|-[a-zA-Z]*u[a-zA-Z]*u)$/
 const SEARCH_SECRET_WORD_RE = /pass|pwd|secret|token|credential|key|auth|bearer|private|\u5bc6|\u53e3\u4ee4/iu
 const SEARCH_PLAIN_EXTS = new Set(
   'md mdx markdown rst adoc csv tsv html htm css scss less vue svelte ts tsx mts cts js jsx mjs cjs typescript javascript py python go rs rust java kt kotlin swift c h cc cpp hpp cs csharp rb ruby php sql'.split(' ')
@@ -45,6 +45,14 @@ function patternsForPipedText(cmd: ShellCommand): string[] | null {
   return operands.length > 0 ? null : patterns
 }
 
+/** `-l`, `-c`, `-rnc`: no line of a file. `-C` shows the lines around, and what follows `-e` or rg's `-r` is a value. */
+function printsNamesOnly(program: string, flag: string): boolean {
+  return (
+    /^--(?:files-with-matches|count|count-matches)$/.test(flag) ||
+    (program === 'rg' ? /^-[abhinopqswxzFHIPSUN]*[lc]/ : /^-[abhinoqrswxyzEFGHIPUZ]*[lc]/).test(flag)
+  )
+}
+
 /** Blocks wide/recursive `grep`/`rg` searches that can leak `.env`, `bot.json`, `SOUL.md`, or secret lines. */
 export function isUnsafeShellSearch(cmd: ShellCommand): boolean {
   if (!SEARCH_PROGS.has(cmd.program)) { return false }
@@ -60,7 +68,7 @@ export function isUnsafeShellSearch(cmd: ShellCommand): boolean {
     if (!a.startsWith('-')) { pos.push(a); continue }
     if (UNSAFE_SEARCH_FLAG_RE.test(a) || (cmd.program !== 'rg' && /^-[a-z]*S[a-z]*$/.test(a))) { return true }
     if (a === '--files' && cmd.program === 'rg') { listsFiles = true; continue }
-    if (/^-[a-z]*[lc][a-z]*$|^--(?:files-with-matches|count|count-matches)$/i.test(a)) { namesOnly = true; continue }
+    if (printsNamesOnly(cmd.program, a)) { namesOnly = true; continue }
     if (a === '-g' || a === '--glob' || a === '-t' || a === '--type') {
       const val = args[i + 1] ?? ''
       i += 1

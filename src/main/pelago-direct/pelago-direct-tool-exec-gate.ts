@@ -1,13 +1,12 @@
 // Execution-layer governance approval gate & TOCTOU verifier for Pelago Direct.
 import type { PelagoGovernancePolicy } from '../../shared/ztc-bots/pelago-org-schema'
-import { runA2aDelegatePrecheck } from './pelago-direct-a2a-governance'
-import type { PelagoDirectA2aPrecheckSuccess } from './pelago-direct-collab-a2a-ops'
 import {
   evaluateExternalAccessGovernanceGate,
   type ExecutionGateResult
 } from './pelago-direct-external-access-gate'
 import { isDirectFileChangeTool } from './pelago-direct-file-write-tools'
 import { classifyExecutionGovernanceGate } from './pelago-direct-governance-policy'
+import { shellSheet } from './pelago-direct-governance-shell-proposal'
 import { resolveSandboxedDirPath } from './pelago-direct-path-sandbox'
 import { pickDirectReadScope } from './pelago-direct-plain-read'
 import { isRestorablePlainDelete } from './pelago-direct-matter-scope'
@@ -18,6 +17,7 @@ import {
 } from './pelago-direct-ordinary-work'
 import { PAUSED_EMPLOYEE_TOOL_REASON } from './pelago-direct-paused-employee'
 import { precheckSharedFileCreationGate } from './pelago-direct-shared-file-guard'
+import { isOwnSharedDelete, judgeSharedShellFiles } from './pelago-direct-shared-shell-gate'
 import { readFailureReason } from './pelago-direct-read-precheck'
 import type { PendingDirectToolCall } from './pelago-direct-stream-iteration'
 import {
@@ -36,13 +36,9 @@ import {
   resolveAutonomousPassGate,
   resolveOrRequestExecutionApproval
 } from './pelago-direct-standing-call-scope'
+import { precheckVaultAndPartner } from './pelago-direct-tool-exec-prechecks'
 import { refusalWords } from './pelago-direct-tool-exec-proposal'
 import { verifyPostApprovalExecutionToctou } from './pelago-direct-tool-exec-toctou'
-import {
-  precheckAndAuditVaultProxy,
-  type VaultProxyPrecheckSuccess
-} from './pelago-direct-vault-precheck'
-import { isPelagoDirectVaultProxyToolName } from '../pelago-tools'
 import { isTestOfOwnWorkflow } from './pelago-direct-workflow-tests'
 
 export type { ExecutionGateResult }
@@ -95,6 +91,11 @@ export async function evaluateExecutionGovernanceGate(
   }
   const sharedFileGate = await precheckSharedFileCreationGate(call, parsedArgs, ctx, bridge)
   if (sharedFileGate) { return sharedFileGate }
+  const shared =
+    call.name === 'run_shell'
+      ? await judgeSharedShellFiles(readDirectArgStr(parsedArgs, 'command'), readDirectArgStr(parsedArgs, 'cwd') || undefined, ctx)
+      : null
+  if (shared?.refusal) { return { kind: 'deny', reason: shared.refusal } }
   let isIsolatedGitWorktree = false
   let preGitCheck: Awaited<ReturnType<NonNullable<typeof bridge>['capturePreGitCommit']>> = null
   const shellCwd =
@@ -110,7 +111,7 @@ export async function evaluateExecutionGovernanceGate(
   }
   const ordinaryWorkCache = options?.ordinaryWorkCache ?? new Map<string, OrdinaryWorkShellAssessment>()
   const { server, onServer } = await serverGate(call.name, parsedArgs, ctx, governancePolicy)
-  const decision = onServer ?? classifyExecutionGovernanceGate({
+  const classified = onServer ?? classifyExecutionGovernanceGate({
     ...pickDirectReadScope(ctx),
     toolName: call.name,
     args: parsedArgs,
@@ -135,6 +136,10 @@ export async function evaluateExecutionGovernanceGate(
     onOtherEngine: ctx.onOtherEngine,
     ordinaryWorkCache
   })
+  const decision =
+    classified.mode === 'pass' && shared && shared.others.length > 0 && governancePolicy === 'balanced' && ctx.permissionMode !== 'full-access'
+      ? shellSheet(readDirectArgStr(parsedArgs, 'command'))
+      : classified
 
   if (decision.mode === 'pass') {
     if (isActorPaused()) {
@@ -194,33 +199,11 @@ export async function evaluateExecutionGovernanceGate(
     return { kind: 'deny', reason: `Nothing was read. ${readFailure}` }
   }
 
-  let precheckedVault: VaultProxyPrecheckSuccess | null = null
-  if (isPelagoDirectVaultProxyToolName(call.name)) {
-    const pre = await precheckAndAuditVaultProxy({
-      args: parsedArgs,
-      ctx: { ...ctx, vaultSecrets: ctx.secrets },
-      baseSecrets: ctx.secrets,
-      auditReason: 'precheck_denied',
-      actorBotId: ctx.botId ?? ctx.initialBotId ?? undefined
-    })
-    if (!pre.ok) {
-      return { kind: 'deny', reason: pre.reason }
-    }
-    precheckedVault = pre
+  const prechecked = await precheckVaultAndPartner(call.name, parsedArgs, ctx)
+  if (!prechecked.ok) {
+    return { kind: 'deny', reason: prechecked.reason }
   }
-  let precheckedA2a: PelagoDirectA2aPrecheckSuccess | null = null
-  if (call.name === 'a2a_delegate') {
-    const pre = await runA2aDelegatePrecheck({
-      collab: ctx.pelagoDirectCollab,
-      sessionId: ctx.sessionId,
-      parsedArgs,
-      secrets: ctx.secrets
-    })
-    if (!pre.ok) {
-      return { kind: 'deny', reason: pre.reason }
-    }
-    precheckedA2a = pre.pre
-  }
+  const { precheckedVault, precheckedA2a } = prechecked
 
   const resolvedResult = isDirectFileChangeTool(call.name)
     ? await resolveFileTargetForAudit(call.name, parsedArgs, ctx)
@@ -247,7 +230,10 @@ export async function evaluateExecutionGovernanceGate(
     (isAuthorizedSharedDeliverableMutation || resolvedFile?.isExternalOwnerPlace
       ? resolvedFile?.absPath
       : resolvedFile?.displayPath) ?? null
-  if (isRestorablePlainDelete({ toolName: call.name, governancePolicy, filePath, snapshot: preApprovalSnap, scope: ctx })) {
+  const isOwnShared =
+    isAuthorizedSharedDeliverableMutation && governancePolicy === 'balanced' &&
+    (await isOwnSharedDelete(call.name, resolvedFile?.absPath, preApprovalSnap, ctx))
+  if (isOwnShared || isRestorablePlainDelete({ toolName: call.name, governancePolicy, filePath, snapshot: preApprovalSnap, scope: ctx })) {
     return isActorPaused() ? { kind: 'deny', reason: PAUSED_EMPLOYEE_TOOL_REASON } : { kind: 'approved', governancePolicy }
   }
   const preApprovalScriptPins =
@@ -268,7 +254,8 @@ export async function evaluateExecutionGovernanceGate(
     server,
     precheckedA2a,
     filePath,
-    shellCwd
+    shellCwd,
+    shared
   })
 
   if (approval.interrupted || ctx.signal.aborted) {

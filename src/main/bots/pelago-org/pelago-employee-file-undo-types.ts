@@ -160,6 +160,9 @@ export function describeAuditActionVerb(audit: ParsedFileAudit): string {
   if (audit.after.isUndo) {
     return audit.after.op === 'delete' ? 'Removed via undo' : 'Restored via undo'
   }
+  if (audit.after.isObserved) {
+    return 'Changed while a command ran'
+  }
   switch (audit.after.op) {
     case 'create':
       return 'Created'

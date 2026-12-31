@@ -203,6 +203,24 @@ export function dockerNeedsAnswer(args: readonly string[], scope: DirectReadScop
   return false
 }
 
+/** `gh --version`, `gh gist --help`, `gh auth status`: they only tell something about the program itself. */
+export function onlyTells({ program, args }: ShellCommand): boolean {
+  return (
+    /^(?:gh|glab|git|npm|docker)$/.test(program) &&
+    (/^(?:[a-z][a-z-]* ){0,3}(?:--help|--version|-h)$/.test(args.join(' ')) ||
+      (/^(?:gh|glab)$/.test(program) && args.join(' ') === 'auth status')) &&
+    !/^(?:run|exec|x|start|test|help)$/.test(args[0] ?? '')
+  )
+}
+
+const LOOKUPS_RE =
+  /^(?:nslookup|dig|host|drill|kdig|whois|ping[46]?|fping|nping|mtr|tracert|traceroute6?|tracepath|resolve-dnsname|test-connection|test-netconnection|tnc|getent)$/
+
+/** A name that is filled in while it runs carries content out to whoever answers for that name. */
+export const looksUpFilledInName = ({ program, args, before }: ShellCommand): boolean =>
+  LOOKUPS_RE.test(program) &&
+  (/\|/.test(before) || args.some((arg) => /[$`{}()%]|^-f/.test(arg)))
+
 /** Classifies a single parsed shell command into pure, inspectable, runner, opaque, or sensitive. */
 export function classifyProgramForOrdinaryWork(
   cmd: ShellCommand,
@@ -210,7 +228,8 @@ export function classifyProgramForOrdinaryWork(
   curDir: string
 ): OrdinaryProgramClass {
   const { program, args } = cmd
-  if (!program) { return 'pure' }
+  if (!program || onlyTells(cmd)) { return 'pure' }
+  if (looksUpFilledInName(cmd)) { return 'sensitive' }
   if (OPENS_ADDRESSES.has(program) && args.some((a) => ADDRESS_RE.test(a))) { return 'sensitive' }
   if (program === 'ln' && args.some((a) => /^-[a-z]*s[a-z]*$|^--symbolic$/i.test(a))) { return 'sensitive' }
   if ((program === 'new-item' || program === 'ni') && args.some((a) => /^(?:symboliclink|junction|hardlink)$/i.test(a))) { return 'sensitive' }

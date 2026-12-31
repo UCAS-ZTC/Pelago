@@ -1,8 +1,11 @@
 // When work on a server is asked about, and what the sheet and the audit say of it.
+import { posix } from 'node:path'
 import type { PelagoGovernancePolicy } from '../../shared/ztc-bots/pelago-org-schema'
 import type { PelagoDirectExecutionGovernanceBridge } from './pelago-direct-exec-governance-helpers'
 import type { ExecutionGovernanceDecision } from './pelago-direct-governance-policy'
 import { checkServerCall, type ServerCall, type ServerWork } from './pelago-direct-server-check'
+import type { OwnerSaidSoActionRequest } from '../bots/pelago-org/pelago-owner-said-so-rules'
+import { plainServerSteps } from './pelago-direct-server-looks'
 import { isServerToolName } from '../pelago-tools'
 import type { DirectToolDispatchContext } from './pelago-direct-tool-dispatch-helpers'
 import type { DirectToolPolicyVerdict } from './pelago-direct-tool-policy'
@@ -79,6 +82,29 @@ export function serverMatterKey(
   return call && policy !== 'approval'
     ? `server:${JSON.stringify([call.entryId, call.computer.host.toLowerCase(), call.computer.port, call.computer.user])}`
     : undefined
+}
+
+export const sentFileWords = ({ from, to }: { from: string; to: string }): string =>
+  `${from.split(/[\\/]/).at(-1)} \u2192 ${to}`
+
+/** What the owner's own words would have to name for this change to be theirs already. */
+export function serverOwnerRequest(call: ServerCall | null): OwnerSaidSoActionRequest | null {
+  const work = call?.work
+  if (!call || !work || work.do === 'fetch' || (work.do === 'run' && work.input !== undefined)) {
+    return null
+  }
+  const sent = work.do === 'send' ? work.from.split(/[\\/]/).at(-1)! : ''
+  const steps =
+    work.do === 'run'
+      ? plainServerSteps(work.command, work.folder)
+      : [{ verb: 'send' as const, names: [...new Set([sent, posix.basename(work.to)])], paths: [work.to] }]
+  return steps && {
+    boundary: 'system',
+    actionKind: 'server_change',
+    destination: call.name,
+    requiredDestinations: steps.flatMap(({ names }) => names).map((primary) => ({ primary })),
+    serverWork: { server: [call.name], steps }
+  }
 }
 
 export function serverProposalFields(call: ServerCall) {

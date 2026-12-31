@@ -205,14 +205,20 @@ async function readSessionOwnerMessages(
   return [...verified, ...questionAnswers].sort((a, b) => (a.observedAt ?? 0) - (b.observedAt ?? 0))
 }
 
+/** A task the owner wrote and handed over in person, in the words the host saved. A chat it came from means that a
+ *  program wrote it, and an issuer or a parent that an employee passed it on. */
+function ownerTaskMessage(own: PelagoDelegationRecord | null, sessionId: string): OwnerVerifiedMessage[] {
+  if (!own || own.issuerBotId !== null || own.parentDelegationId || own.issuerSessionId) {
+    return []
+  }
+  const text = [own.title, own.body, own.acceptanceCriteria ?? ''].join('\n').trim()
+  return text ? [{ messageId: own.delegationId, sessionId, text, observedAt: own.createdAt }] : []
+}
+
 async function findTopmostDelegation(
-  sessionId: string,
+  own: PelagoDelegationRecord | null,
   deps: OwnerSaidSoDeps
 ): Promise<PelagoDelegationRecord | null> {
-  if (!deps.findActiveDelegation) {
-    return null
-  }
-  const own = await deps.findActiveDelegation(sessionId).catch(() => null)
   if (!own) {
     return null
   }
@@ -234,16 +240,17 @@ export async function collectVerifiedOwnerMessagesForMatter(
   turnId?: string
 ): Promise<OwnerVerifiedMessage[]> {
   const mainSessionId = mainSessionOf(sessionId)
+  const own = (await deps.findActiveDelegation?.(mainSessionId).catch(() => null)) ?? null
   const [ownMsgs, topmost, answeredQuestions] = await Promise.all([
     readSessionOwnerMessages(mainSessionId, deps, { turnId }),
-    findTopmostDelegation(mainSessionId, deps),
+    findTopmostDelegation(own, deps),
     deps.listAnsweredDelegationQuestions?.(mainSessionId).catch(() => []) ?? Promise.resolve([])
   ])
   const delegationQuestionMsgs = extractVerifiedDelegationQuestionAnswers(
     answeredQuestions,
     mainSessionId
   )
-  const combinedOwn = [...ownMsgs, ...delegationQuestionMsgs].sort(
+  const combinedOwn = [...ownerTaskMessage(own, mainSessionId), ...ownMsgs, ...delegationQuestionMsgs].sort(
     (a, b) => (a.observedAt ?? 0) - (b.observedAt ?? 0)
   )
   const issuerSessionId = topmost?.issuerSessionId?.trim() || null

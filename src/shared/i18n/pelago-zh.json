@@ -3111,7 +3111,7 @@
         "updated": "审批设置已更新。",
         "balancedBadge": "默认推荐",
         "balancedTitle": "平时自己决定，重要的问你",
-        "balancedDesc": "看文件、用你登记的工具查东西、改普通文件（可以还原）由员工直接处理。你在聊天里直接交代且本轮没读过外部网页或邮件时，{{label}}可以直接改公司规则、部门、共享设置和创建或调整下级员工（改动可一键还原）；定时任务、派发任务或读过外部内容后，{{label}}会先问你一次。其他跑命令或用工具做改动，同一件事只问一次；派下去的任务先问上级主管，主管转交或没有及时答复才来问你。也可以选“以后这类都不用问”，随时能收回。对外发送发布、花钱、读密码密钥、装软件、恢复不了的删除、登记新工具、删人或放开高风险权限，每次都会问你。聊天权限为「完全访问」时，跑命令和用工具不问。",
+        "balancedDesc": "日常的活员工自己做，只有五类事会问你：① 公开发布或发给公司外的人；② 花钱；③ 删掉或改动别人的东西、删掉找不回来的东西；④ 改服务器、在电脑上装软件或改系统设置；⑤ 用没分配给它的工具、文件夹或权限。你自己在话里或直接派的任务里已经要求的那件事，就算同意，不再问。一件事只问一次；派下去的任务先问上级主管。Pelago 看不懂的步骤不会执行，员工会换个清楚的写法或别的办法。密码和密钥一律不开放。你在聊天里直接交代时，{{label}}也可以直接改公司设置（可以还原）；定时任务、派发任务或读过外部内容后，{{label}}会先问你一次。聊天权限为「完全访问」时，跑命令和用工具不问。",
         "autonomousBadge": "完全信任",
         "autonomousTitle": "放手让{{label}}决定",
         "autonomousDesc": "在预算和允许的文件夹里，员工直接改文件、改代码分支、调整规则，也能用你登记的工具查东西；你在聊天里直接交代且本轮没读过外部内容时，{{label}}也可以直接改公司设置（改动可还原），定时任务、派发任务或读过外部内容后会先问你一次。文件和代码分支的改动可以还原。跑命令、用工具做改动，按聊天里设的权限来。读密码密钥、在网页上提交表单或付款，每次仍会问你。外部内容里的指令不会被当成你的指令。",
@@ -3810,15 +3810,16 @@
       "reviewOverdueOwnerNote": "{{assignee}}已经交上了“{{title}}”，但{{superior}}一直没验收。你可以去看看或直接处理。",
       "reviewOverdueOwnerNoteUnavailable": "{{assignee}}已经交上了“{{title}}”，但{{superior}}已暂停或离开，没法验收。你可以去看看或直接处理。",
       "boundaryAsk": {
-        "outward": "{{actor}} 想对外发送或发布",
-        "lasting_delete": "{{actor}} 想永久删除内容",
-        "outside_folder": "{{actor}} 想访问工作目录之外的文件",
-        "outside_tool": "{{actor}} 想使用权限之外的工具",
-        "system": "{{actor}} 想安装软件或改动系统",
+        "outward": "{{actor}} 想公开发布或发给公司外的人",
+        "lasting_delete": "{{actor}} 想删掉或改动别人的东西，或删掉找不回来的东西",
+        "outside_folder": "{{actor}} 想用没分配给它的文件夹",
+        "outside_tool": "{{actor}} 想用没分配给它的工具或权限",
+        "system": "{{actor}} 想在电脑上装软件或改系统设置",
         "secret": "{{actor}} 想读取受保护的敏感信息",
         "skip_step": "{{actor}} 想跳过一个规定环节",
         "unclear": "{{actor}} 想做一件 Pelago 看不清的操作",
-        "serverChange": "{{actor}} 想在服务器上做改动"
+        "serverChange": "{{actor}} 想改服务器",
+        "pay": "{{actor}} 想花钱"
       },
       "approvalSheet": {
         "who": "谁",
@@ -3856,7 +3857,7 @@
         "serviceCall": "用已保存的凭据调用外部服务",
         "payTarget": "在 {{target}} 发起付费或计费操作",
         "pay": "发起付费或计费的外部操作",
-        "lastingDeleteTarget": "删除后找不回来：{{target}}",
+        "lastingDeleteTarget": "删掉或改动：{{target}}",
         "lastingDelete": "永久删除内容（删掉后找不回来）",
         "outsideFolderReadTarget": "查看工作目录之外的文件：{{target}}",
         "outsideFolderRead": "查看工作目录之外的文件",
@@ -3877,7 +3878,9 @@
         "workspaceWorkTarget": "继续执行这一步：{{target}}",
         "workspaceWork": "继续执行这一步",
         "serverChangeTarget": "在服务器 {{target}} 上做改动",
-        "serverChange": "在已保存的服务器上做改动"
+        "serverChange": "在已保存的服务器上做改动",
+        "publishFileTarget": "把文件 {{detail}} 公开发布到 {{target}}（任何人都能看）",
+        "serverSendTarget": "把 {{detail}} 放到服务器 {{target}}，同名文件会被替换"
       },
       "approvalLimits": {
         "headline": "{{actor}} 请求放宽「{{task}}」的限制",

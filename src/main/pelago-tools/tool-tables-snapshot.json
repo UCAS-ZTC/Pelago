@@ -22396,23 +22396,23 @@
       "headlineCopy": [
         [
           "outward",
-          "{{actor}} wants to send or publish outside"
+          "{{actor}} wants to publish or send something outside the company"
         ],
         [
           "lasting_delete",
-          "{{actor}} wants to delete something permanently"
+          "{{actor}} wants to delete or change what belongs to others or cannot be brought back"
         ],
         [
           "outside_folder",
-          "{{actor}} wants to access files outside its workspace"
+          "{{actor}} wants to use a folder it was not given"
         ],
         [
           "outside_tool",
-          "{{actor}} wants to use a tool outside its permissions"
+          "{{actor}} wants to use a tool or right it was not given"
         ],
         [
           "system",
-          "{{actor}} wants to install software or change the system"
+          "{{actor}} wants to install software or change system settings"
         ],
         [
           "secret",
@@ -22431,41 +22431,41 @@
         [
           "outward",
           [
-            "{{actor}} wants to send or publish outside",
-            "{{actor}} 想对外发送或发布",
-            "{{actor}} 想對外傳送或發布"
+            "{{actor}} wants to publish or send something outside the company",
+            "{{actor}} 想公开发布或发给公司外的人",
+            "{{actor}} 想公開發布或傳給公司外的人"
           ]
         ],
         [
           "lasting_delete",
           [
-            "{{actor}} wants to delete something permanently",
-            "{{actor}} 想永久删除内容",
-            "{{actor}} 想永久刪除內容"
+            "{{actor}} wants to delete or change what belongs to others or cannot be brought back",
+            "{{actor}} 想删掉或改动别人的东西，或删掉找不回来的东西",
+            "{{actor}} 想刪掉或改動別人的東西，或刪掉找不回來的東西"
           ]
         ],
         [
           "outside_folder",
           [
-            "{{actor}} wants to access files outside its workspace",
-            "{{actor}} 想访问工作目录之外的文件",
-            "{{actor}} 想存取工作目錄之外的檔案"
+            "{{actor}} wants to use a folder it was not given",
+            "{{actor}} 想用没分配给它的文件夹",
+            "{{actor}} 想用沒分配給它的資料夾"
           ]
         ],
         [
           "outside_tool",
           [
-            "{{actor}} wants to use a tool outside its permissions",
-            "{{actor}} 想使用权限之外的工具",
-            "{{actor}} 想使用權限之外的工具"
+            "{{actor}} wants to use a tool or right it was not given",
+            "{{actor}} 想用没分配给它的工具或权限",
+            "{{actor}} 想用沒分配給它的工具或權限"
           ]
         ],
         [
           "system",
           [
-            "{{actor}} wants to install software or change the system",
-            "{{actor}} 想安装软件或改动系统",
-            "{{actor}} 想安裝軟體或改動系統"
+            "{{actor}} wants to install software or change system settings",
+            "{{actor}} 想在电脑上装软件或改系统设置",
+            "{{actor}} 想在電腦上裝軟體或改系統設定"
           ]
         ],
         [
@@ -22505,9 +22505,17 @@
         [
           "ztc.org.boundaryAsk.serverChange",
           [
-            "{{actor}} wants to make changes on a server",
-            "{{actor}} 想在服务器上做改动",
-            "{{actor}} 想在伺服器上做改動"
+            "{{actor}} wants to change a server",
+            "{{actor}} 想改服务器",
+            "{{actor}} 想改伺服器"
+          ]
+        ],
+        [
+          "ztc.org.boundaryAsk.pay",
+          [
+            "{{actor}} wants to spend money",
+            "{{actor}} 想花钱",
+            "{{actor}} 想花錢"
           ]
         ],
         [
@@ -22865,9 +22873,25 @@
         [
           "ztc.org.boundaryCross.lastingDeleteTarget",
           [
-            "Cannot be restored after deleting: {{target}}",
-            "删除后找不回来：{{target}}",
-            "刪除後找不回來：{{target}}"
+            "Delete or change: {{target}}",
+            "删掉或改动：{{target}}",
+            "刪掉或改動：{{target}}"
+          ]
+        ],
+        [
+          "ztc.org.boundaryCross.publishFileTarget",
+          [
+            "Publish the file {{detail}} on {{target}} (anyone can see it)",
+            "把文件 {{detail}} 公开发布到 {{target}}（任何人都能看）",
+            "把檔案 {{detail}} 公開發布到 {{target}}（任何人都能看）"
+          ]
+        ],
+        [
+          "ztc.org.boundaryCross.serverSendTarget",
+          [
+            "Put {{detail}} on the server {{target}}; a file of the same name there is replaced",
+            "把 {{detail}} 放到服务器 {{target}}，同名文件会被替换",
+            "把 {{detail}} 放到伺服器 {{target}}，同名檔案會被取代"
           ]
         ],
         [

@@ -364,8 +364,9 @@ describe('one sheet for twin approval requests', () => {
     const subSession = 'twin-sub-no-matter'
     recordChildDepth(subSession, 1, mainSession)
 
-    const rmArgs = { command: 'rm -rf SOUL.md' }
-    const rmCall = { callId: 'c', name: 'run_shell', argsJson: JSON.stringify(rmArgs) }
+    const rmArgs = { path: 'SOUL.md' }
+    writeFileSync(join(home, 'SOUL.md'), 'who I am')
+    const rmCall = { callId: 'c', name: 'delete_file', argsJson: JSON.stringify(rmArgs) }
     const r1 = evaluateExecutionGovernanceGate(rmCall, rmArgs, directCtx(mainSession), false)
     const r2 = evaluateExecutionGovernanceGate(rmCall, rmArgs, directCtx(subSession), false)
     const rmOpen = await waitPending(2)

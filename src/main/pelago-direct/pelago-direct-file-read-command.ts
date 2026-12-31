@@ -101,7 +101,8 @@ export function directFileToolForReadCommand(
   )
   const name = tokens?.[0]?.text.toLowerCase().replace(/\.exe$/, '')
   const tool = name ? TOOL_BY_COMMAND.get(name) : undefined
-  if (!tokens || !tool || !name) {
+  // The grep tool shows lines and does not count them.
+  if (!tokens || !tool || !name || (tool === 'grep' && tokens.some(({ text }) => /^(?:-[hinrw]*c[hinrw]*|--count)$/.test(text)))) {
     return null
   }
   const isRegisteredListOrSearch = (DIR_LIST_CMDS.has(name) || tool === 'grep') && Boolean(options?.listSearchDirs)
@@ -252,7 +253,8 @@ export function chainedReadsRedirectReason(command: string, scope: PlainLookScop
       alone.push(`\`${remoteSafe}\``)
       continue
     }
-    if (!split.hadPipe && isEmployeeHome(scope.launchDirectory) && ownFileDeleteRedirect(view, undefined, scope)) {
+    // delete_file starts from the employee's own folder, wherever the command has gone.
+    if (!split.hadPipe && currentCwd === scope.launchDirectory && isEmployeeHome(scope.launchDirectory) && ownFileDeleteRedirect(view, undefined, scope)) {
       withTool.push(`delete_file, once per file, for \`${view}\``)
       continue
     }

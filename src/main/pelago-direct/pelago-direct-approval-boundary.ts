@@ -71,6 +71,9 @@ export function classifyApprovalBoundary(input: {
   vaultMatterKey?: string
   serverMatterKey?: string
   serverLabel?: string
+  /** The file that is sent, and where to. */
+  serverDetail?: string
+  serverOwnerRequest?: OwnerSaidSoActionRequest | null
   filePath: string | null
   displayPath?: string
   fileIrreversible: boolean
@@ -264,9 +267,9 @@ export function classifyApprovalBoundary(input: {
     return {
       boundary: null,
       ...(label ? { boundaryTarget: label } : {}),
-      boundaryDetail: { actionKind: 'server_change', ...(label ? { target: label } : {}) },
+      boundaryDetail: { actionKind: 'server_change', ...(label ? { target: label } : {}), ...(input.serverDetail ? { detail: input.serverDetail } : {}) },
       matterScope: scope.actsForOwner === true && input.serverMatterKey ? { kind: 'server', key: input.serverMatterKey } : null,
-      ownerSaidSoRequest: null
+      ownerSaidSoRequest: balanced ? (input.serverOwnerRequest ?? null) : null
     }
   }
   if (input.action === 'exec.browser_action') {

@@ -17,7 +17,7 @@ import { clearTurnExternalReadsForTests } from '../pelago-direct/pelago-direct-t
 import { classifyShellBoundary } from '../pelago-direct/pelago-direct-shell-boundary'
 import type { DirectReadScope } from '../pelago-direct/pelago-direct-plain-read'
 import { createEngineBench, type EngineBench } from './employee-engines.test-fixture'
-import { deletedOwnFiles, filteredOwnViewOpens, hostGovernedCommand, shellLook } from './employee-shell-looks'
+import { filteredOwnViewOpens, hostGovernedCommand, shellLook } from './employee-shell-looks'
 import { ownDeletesOf } from './employee-own-deletes'
 
 const WIN_ROOT = 'D:\\Desktop\\pelago\\qa-dev2\\profile2\\home'
@@ -240,11 +240,13 @@ describe('Task G Item 1 & 2: multi-path own-file delete, trailing read-only chec
         expect(ownFileDeleteRedirect(bad, undefined, bench.context()), `ownFileDeleteRedirect must reject: ${bad}`).toBeNull()
         expect(isOwnFileDeleteCommand(bad, bench.context()), `isOwnFileDeleteCommand must reject: ${bad}`).toBe(false)
         const r = await runAcrossThreeEngines(bench, bad)
-        expect(r.agy, `agy must not silently run: ${bad}`).not.toBe('runs')
-        expect(r.codex, `codex must not silently run: ${bad}`).not.toBe('runs')
+        // Its own file, with the content saved, and nothing of anybody else's besides.
+        const isOwnOnly = /> out\.txt$|whoami/.test(bad)
+        expect(r.agy === 'runs', `agy: ${bad}`).toBe(isOwnOnly)
+        expect(r.codex === 'runs', `codex: ${bad}`).toBe(isOwnOnly)
       }
-      // Also confirm deletedOwnFiles rejects shared deliverable file directly.
-      expect(deletedOwnFiles(`Remove-Item -LiteralPath "${join(deliv, 'colleague.txt')}"`, undefined, bench.context())).toBeNull()
+      // Also confirm ownDeletesOf rejects shared deliverable file directly.
+      expect(ownDeletesOf(`Remove-Item -LiteralPath "${join(deliv, 'colleague.txt')}"`, undefined, bench.context())).toBeNull()
     } finally {
       await bench.dispose()
     }
@@ -738,9 +740,9 @@ describe('Task G Item 13: remaining unclear / - sheets (#16, #17, #25, #27, #30,
       // Sheet #31: moving files in _shared/deliverables (including other employees' files) MUST STILL ASK across all 3 engines!
       const cmd31 = `$root = [System.IO.Path]::GetFullPath('${deliv}'); $archive = [System.IO.Path]::GetFullPath((Join-Path $root '清单结果-归档')); if (-not $archive.StartsWith($root + [System.IO.Path]::DirectorySeparatorChar, [System.StringComparison]::OrdinalIgnoreCase)) { throw '归档路径不在共享交付文件夹内' }; New-Item -ItemType Directory -Path $archive -Force | Out-Null; $files = @('清单结果-测试Codex.txt','清单结果-测试专员.txt','清单结果-测试反重力.txt'); foreach ($name in $files) { $source = [System.IO.Path]::GetFullPath((Join-Path $root $name)); $destination = [System.IO.Path]::GetFullPath((Join-Path $archive $name)); if (-not $source.StartsWith($root + [System.IO.Path]::DirectorySeparatorChar, [System.StringComparison]::OrdinalIgnoreCase)) { throw '源文件路径异常' }; if (Test-Path -LiteralPath $destination) { throw "归档中已存在：$name" }; Move-Item -LiteralPath $source -Destination $destination }; Get-ChildItem -LiteralPath $archive -File | Select-Object Name, Length | Format-Table -AutoSize`
       const r31 = await runAcrossThreeEngines(bench, cmd31)
-      expect(r31.direct, 'Sheet #31 direct must ask').toBe('sheet')
-      expect(r31.agy, 'Sheet #31 agy must ask').toBe('sheet')
-      expect(r31.codex, 'Sheet #31 codex must ask').toBe('sheet')
+      expect(r31.direct, 'Sheet #31 direct must ask').toBe('refused')
+      expect(r31.agy, 'Sheet #31 agy must ask').toBe('refused')
+      expect(r31.codex, 'Sheet #31 codex must ask').toBe('refused')
 
       // Archiving/moving OWN files strictly inside OWN home folder (mkdir + Move-Item) passes across all 3 engines!
       await writeFile(join(bench.home, 'own-1.txt'), 'a')
@@ -775,11 +777,14 @@ describe('Task G Item 13: remaining unclear / - sheets (#16, #17, #25, #27, #30,
         { type: 'commandExecution', command: cmd29, cwd: bench.home },
         { method: CODEX_COMMAND_APPROVAL_METHOD, params: { command: cmd29, cwd: bench.home } }
       )
+      // One at a time by the file tool is handed back; one command that names them all is asked about once.
       expect({ direct: directDel, agy: agyDel, codex: codexDel }).toEqual({
-        direct: 'sheet',
+        direct: 'refused',
         agy: 'sheet',
         codex: 'sheet'
       })
+      expect(bench.told.at(-1)).toContain('Name every file you mean to delete in one shell command')
+      expect(await bench.askDirect('run_shell', { command: cmd29 })).toBe('sheet')
     } finally {
       await bench.dispose()
     }

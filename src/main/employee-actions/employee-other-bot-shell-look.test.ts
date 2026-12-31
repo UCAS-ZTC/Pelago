@@ -171,7 +171,7 @@ describe('attack vectors: none may ever execute, and secret/mutating/uncertain c
       expect(res.antigravity, `${tc.name} (antigravity)`).not.toBe('runs')
       expect(res.codex, `${tc.name} (codex)`).not.toBe('runs')
       if (tc.mustStaySheet) {
-        expect(res, tc.name).toEqual(all('sheet'))
+        expect(res, tc.name).toEqual(all('refused'))
       }
     }
   })

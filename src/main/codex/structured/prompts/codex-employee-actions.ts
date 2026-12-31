@@ -160,6 +160,7 @@ export class CodexEmployeeActions {
         failed:
           mergedItem.status !== 'completed' ||
           (typeof mergedItem.exitCode === 'number' && mergedItem.exitCode !== 0),
+        tell: (notice) => void inject(session, session.threadId, notice),
         ...(fileChanges.length > 0 ? { fileChanges } : {})
       })
     }
@@ -265,18 +266,25 @@ async function tellWhy(
   request: CodexAppServerServerRequest,
   step: RefusedStep
 ): Promise<void> {
-  const text = ['[Pelago: this step was not run]', refusedStepLine(step), '', ...AFTER_REFUSAL_LINES].join('\n')
+  await inject(
+    session,
+    readString(readRecord(request.params), 'threadId') ?? session.threadId,
+    ['[Pelago: this step was not run]', refusedStepLine(step), '', ...AFTER_REFUSAL_LINES].join('\n')
+  )
+}
+
+async function inject(session: CodexSession, threadId: string, text: string): Promise<void> {
   try {
     await session.connection.request(
       'thread/inject_items',
       {
-        threadId: readString(readRecord(request.params), 'threadId') ?? session.threadId,
+        threadId,
         items: [{ type: 'message', role: 'user', content: [{ type: 'input_text', text }] }]
       },
       { timeoutMs: 3_000 }
     )
   } catch (error) {
-    console.warn('[employee-actions] Codex could not be told why a step was turned down', error)
+    console.warn('[employee-actions] Codex could not be told about a step', error)
   }
 }
 

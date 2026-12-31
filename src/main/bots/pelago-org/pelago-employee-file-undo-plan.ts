@@ -223,6 +223,12 @@ export async function planEmployeeFileUndo(
     }
   }
   const conflictSummary = conflictReasons.length > 0 ? conflictReasons.join('; and ') : null
+  if (conflictSummary && selectedBatch.some(({ after }) => after.isObserved)) {
+    return reply(
+      `Cannot undo ${target.displayPath}: it was ${conflictSummary}. That newer work may be the owner's or a colleague's, so it stays. Leave the file alone and save yours under another name.`,
+      true
+    )
+  }
   if (conflictSummary && !input.evenIfChanged) {
     const targetTime = formatUndoClockTime(targetAudit.record.createdAt)
     return reply(

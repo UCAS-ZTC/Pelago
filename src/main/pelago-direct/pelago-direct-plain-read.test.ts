@@ -13,7 +13,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { collectApprovedSensitiveReadPaths } from './pelago-direct-background-promotion-dispatch'
 import { classifyExecutionGovernanceGate } from './pelago-direct-governance-policy'
 import { isPlainEmployeeFile } from './pelago-direct-plain-read'
-import { matterScopeForRequest } from './pelago-direct-matter-scope'
+import { matterScopeForRequest } from './pelago-direct-matter-scope.test-fixture'
 import {
   resolveSandboxedReadPath,
   resolveSandboxedWritePath,

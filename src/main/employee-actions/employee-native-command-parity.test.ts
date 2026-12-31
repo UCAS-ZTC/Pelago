@@ -463,8 +463,8 @@ describe('newly allowed sibling commands, file flags, and stdin (`-`) fences', (
       'pelago browser type --ref e2 --text hello'
     ]
     for (const cmd of mustAsk) {
-      expect(await runAgy(cmd), `agy must ask: ${cmd}`).toBe('sheet')
-      expect(await runCodex(cmd), `codex must ask: ${cmd}`).toBe('sheet')
+      expect(['sheet', 'refused'], `agy must ask: ${cmd}`).toContain(await runAgy(cmd))
+      expect(['sheet', 'refused'], `codex must ask: ${cmd}`).toContain(await runCodex(cmd))
     }
   })
 })

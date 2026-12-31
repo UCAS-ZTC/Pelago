@@ -10,28 +10,28 @@ export type TrilingualEntry = readonly [en: string, zh: string, zhHant: string]
 export const BOUNDARY_HEADLINE_WORDS: Record<PelagoApprovalBoundary, TrilingualEntry> = {
   outward: [
     PELAGO_BOUNDARY_HEADLINE_COPY.outward,
-    '{{actor}} 想对外发送或发布',
-    '{{actor}} 想對外傳送或發布'
+    '{{actor}} 想公开发布或发给公司外的人',
+    '{{actor}} 想公開發布或傳給公司外的人'
   ],
   lasting_delete: [
     PELAGO_BOUNDARY_HEADLINE_COPY.lasting_delete,
-    '{{actor}} 想永久删除内容',
-    '{{actor}} 想永久刪除內容'
+    '{{actor}} 想删掉或改动别人的东西，或删掉找不回来的东西',
+    '{{actor}} 想刪掉或改動別人的東西，或刪掉找不回來的東西'
   ],
   outside_folder: [
     PELAGO_BOUNDARY_HEADLINE_COPY.outside_folder,
-    '{{actor}} 想访问工作目录之外的文件',
-    '{{actor}} 想存取工作目錄之外的檔案'
+    '{{actor}} 想用没分配给它的文件夹',
+    '{{actor}} 想用沒分配給它的資料夾'
   ],
   outside_tool: [
     PELAGO_BOUNDARY_HEADLINE_COPY.outside_tool,
-    '{{actor}} 想使用权限之外的工具',
-    '{{actor}} 想使用權限之外的工具'
+    '{{actor}} 想用没分配给它的工具或权限',
+    '{{actor}} 想用沒分配給它的工具或權限'
   ],
   system: [
     PELAGO_BOUNDARY_HEADLINE_COPY.system,
-    '{{actor}} 想安装软件或改动系统',
-    '{{actor}} 想安裝軟體或改動系統'
+    '{{actor}} 想在电脑上装软件或改系统设置',
+    '{{actor}} 想在電腦上裝軟體或改系統設定'
   ],
   secret: [
     PELAGO_BOUNDARY_HEADLINE_COPY.secret,
@@ -56,11 +56,8 @@ export const BOUNDARY_SHEET_WORDS: Record<string, TrilingualEntry> = {
     '{{actor}} 请你确认一步操作',
     '{{actor}} 請你確認一步操作'
   ],
-  'ztc.org.boundaryAsk.serverChange': [
-    '{{actor}} wants to make changes on a server',
-    '{{actor}} 想在服务器上做改动',
-    '{{actor}} 想在伺服器上做改動'
-  ],
+  'ztc.org.boundaryAsk.serverChange': ['{{actor}} wants to change a server', '{{actor}} 想改服务器', '{{actor}} 想改伺服器'],
+  'ztc.org.boundaryAsk.pay': ['{{actor}} wants to spend money', '{{actor}} 想花钱', '{{actor}} 想花錢'],
   'ztc.org.approvalSheet.who': ['Who', '谁', '誰'],
   'ztc.org.approvalSheet.matter': ['For', '为了哪件事', '為了哪件事'],
   'ztc.org.approvalSheet.crossing': ['Wants to cross', '想越过什么', '想越過什麼'],
@@ -173,7 +170,9 @@ export const BOUNDARY_SHEET_WORDS: Record<string, TrilingualEntry> = {
   'ztc.org.boundaryCross.serverChange': ['Make changes on a saved server', '在已保存的服务器上做改动', '在已儲存的伺服器上做改動'],
   'ztc.org.boundaryCross.payTarget': ['Make a paid or billable action on {{target}}', '在 {{target}} 发起付费或计费操作', '在 {{target}} 發起付費或計費操作'],
   'ztc.org.boundaryCross.pay': ['Make a paid or billable external action', '发起付费或计费的外部操作', '發起付費或計費的外部操作'],
-  'ztc.org.boundaryCross.lastingDeleteTarget': ['Cannot be restored after deleting: {{target}}', '删除后找不回来：{{target}}', '刪除後找不回來：{{target}}'],
+  'ztc.org.boundaryCross.lastingDeleteTarget': ['Delete or change: {{target}}', '删掉或改动：{{target}}', '刪掉或改動：{{target}}'],
+  'ztc.org.boundaryCross.publishFileTarget': ['Publish the file {{detail}} on {{target}} (anyone can see it)', '把文件 {{detail}} 公开发布到 {{target}}（任何人都能看）', '把檔案 {{detail}} 公開發布到 {{target}}（任何人都能看）'],
+  'ztc.org.boundaryCross.serverSendTarget': ['Put {{detail}} on the server {{target}}; a file of the same name there is replaced', '把 {{detail}} 放到服务器 {{target}}，同名文件会被替换', '把 {{detail}} 放到伺服器 {{target}}，同名檔案會被取代'],
   'ztc.org.boundaryCross.lastingDelete': ['Delete permanently (cannot be restored)', '永久删除内容（删掉后找不回来）', '永久刪除內容（刪掉後找不回來）'],
   'ztc.org.boundaryCross.outsideFolderReadTarget': ['View outside workspace (read-only): {{target}}', '查看工作目录之外的文件：{{target}}', '查看工作目錄之外的檔案：{{target}}'],
   'ztc.org.boundaryCross.outsideFolderRead': ['View files outside the workspace (read-only)', '查看工作目录之外的文件', '查看工作目錄之外的檔案'],
@@ -220,4 +219,16 @@ export const BOUNDARY_ACTION_KEYS: Record<
   skip_step: ['ztc.org.boundaryCross.skipStepTarget', 'ztc.org.boundaryCross.skipStep'],
   unclear: ['ztc.org.boundaryCross.unclearTarget', 'ztc.org.boundaryCross.unclear'],
   workspace_work: ['ztc.org.boundaryCross.workspaceWorkTarget', 'ztc.org.boundaryCross.workspaceWork']
+}
+
+/** For an action whose file is known besides the place it goes to. */
+export const BOUNDARY_DETAIL_KEYS: Partial<Record<PelagoBoundaryActionKind, string>> = {
+  publish: 'ztc.org.boundaryCross.publishFileTarget',
+  server_change: 'ztc.org.boundaryCross.serverSendTarget'
+}
+
+/** Headlines named by what is done, where the boundary alone says too little. */
+export const ACTION_HEADLINE_KEYS: Partial<Record<PelagoBoundaryActionKind, string>> = {
+  server_change: 'ztc.org.boundaryAsk.serverChange',
+  pay: 'ztc.org.boundaryAsk.pay'
 }

@@ -44,6 +44,8 @@ export type ParsedCommandTarget = {
   /** Distinguishes `gh`/`glab` PR, issue, and release actions from `git push` for owner-said-so matching. */
   ghSubAction?: 'pr' | 'issue' | 'release'
   displayTarget?: string
+  /** What goes there, such as a file by its name. */
+  detail?: string
   scopeDest: string | null
   aliases: string[]
   requiredDestinations?: readonly OwnerSaidSoDestinationTarget[]

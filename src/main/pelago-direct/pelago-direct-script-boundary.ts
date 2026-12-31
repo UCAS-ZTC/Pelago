@@ -218,8 +218,12 @@ export function checkShellCommandsBoundary(
       const rawArg = fileArgs[i]!
       const writeOnly = isMut || (isCopy && fileArgs.length >= 2 && i === fileArgs.length - 1)
       // PowerShell comma-joined lists (`'a','b'` -> `a,b`) reach here as one token; validate every item!
-      const parts = rawArg.includes(',') ? [rawArg, ...rawArg.split(',').map((p) => p.trim()).filter(Boolean)] : [rawArg]
+      const items = rawArg.split(',').map((p) => p.trim()).filter(Boolean)
+      const isList = items.length > 1 && items.every((item) => /^(?:[a-z]:)?[\\/]/i.test(item))
+      const parts = items.length > 1 && !isList ? [rawArg, ...items] : items.length === 1 ? [rawArg] : items
       for (const arg of parts) {
+        // `HEAD~1` is a revision, no short name of a file.
+        if (cmd.program === 'git' && /^[\w./@-]+[~^]\d*$/.test(arg)) { continue }
         if (isOwnOrdinarySqliteDbArg(cmd.program, arg, curDir, scope)) { continue }
         if (isSensitiveOrOutsidePathText(arg, curDir, scope, { writeOnly, strictPathArg: isMut || isCopy })) {
           return 'outside_or_protected_arg'

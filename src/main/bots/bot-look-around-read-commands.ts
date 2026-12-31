@@ -1,4 +1,5 @@
 // The commands that only read: what a look may run, and what needs nobody's approval in an owner's chat.
+import { cliHelpPath } from '../../shared/cli/cli-argument-boundary'
 
 /** Read-only commands, by program then subcommand words; the subcommand must come first. Each is whole:
  *  what follows it are its own arguments, never a further subcommand, which could write; for the ones in
@@ -111,26 +112,5 @@ export const READ_COMMANDS: Record<string, readonly (readonly string[])[]> = {
 /** Commands that list when they stand alone, while a word after them names one that changes something. */
 export const READS_ONLY_ALONE: ReadonlySet<string> = new Set(['orca bot tools'])
 
-/** These hand the words after them to another program or open what they name. Any other group prints its help or,
- *  when there is no such group, says so. */
-const GROUPS_FOR_ANOTHER_PROGRAM: ReadonlySet<string> = new Set([
-  'claude-teams',
-  'agent-teams-tmux',
-  'open-url'
-])
-
-/** `orca bot item --help` (with optional `--json`) or `orca help bot item`: prints help and runs nothing. */
-export function asksForCliHelp(words: readonly string[]): boolean {
-  const withoutJson = words.filter((word) => word !== '--json')
-  const path =
-    withoutJson[0] === 'help'
-      ? withoutJson.slice(1)
-      : withoutJson.at(-1) === '--help'
-        ? withoutJson.slice(0, -1)
-        : null
-  return (
-    path !== null &&
-    (path.length === 0 || !GROUPS_FOR_ANOTHER_PROGRAM.has(path[0]!)) &&
-    path.every((word) => /^[a-z][a-z-]*$/.test(word))
-  )
-}
+/** `orca bot item --help`, `-h`, `-help` or `help`, or `orca help bot item`: prints help and runs nothing. */
+export const asksForCliHelp = (words: readonly string[]): boolean => cliHelpPath(words) !== null
