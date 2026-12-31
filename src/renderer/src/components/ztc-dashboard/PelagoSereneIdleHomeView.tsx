@@ -4,7 +4,7 @@ import type { ZtcDashboardSection } from '@/store/slices/ui/ui-slice-contract-co
 import type { Bot } from '../../../../shared/bot-types'
 import type { ExecutionHostId } from '../../../../shared/execution-host/execution-host'
 import type { PelagoOrgStateSnapshot } from '../pelago-org/pelago-org-client'
-import { PelagoAskChiefBar } from './PelagoAskChiefBar'
+import { PelagoAskChiefCapsule } from './PelagoAskChiefCapsule'
 import { PelagoConnectModelStep } from './PelagoConnectModelStep'
 import { PelagoEmployeeSuggestions } from './PelagoEmployeeSuggestions'
 import { PelagoHomeBentoSideStack } from './PelagoHomeBentoSideStack'
@@ -56,7 +56,7 @@ export function PelagoSereneIdleHomeView({
   return (
     <div
       data-pelago-home-bento="quiet"
-      className="mx-auto flex w-full max-w-5xl flex-col gap-6 pt-[min(10vh,72px)] pb-10"
+      className="mx-auto flex w-full max-w-5xl flex-col gap-6 pt-[min(10vh,72px)] pb-16"
     >
       <PelagoBriefingHeader
         hostId={hostId}
@@ -79,11 +79,12 @@ export function PelagoSereneIdleHomeView({
       />
       {emergencyStopBanner}
       {unfinishedWork.notice}
-      <PelagoAskChiefBar
+      <PelagoAskChiefCapsule
         key={`chief:${hostId}`}
         hostId={hostId}
         chiefBot={chiefBot}
         target={target}
+        offline={offline}
         onNavigateSection={onNavigateSection}
         onDispatched={onRefreshOrg}
       />

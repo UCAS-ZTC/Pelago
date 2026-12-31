@@ -1,4 +1,4 @@
-// Active Briefing Home stage: header, compact essential notices, untouched Ask Chief bar, and 3-card board or overview.
+// Active Briefing Home stage: header, compact essential notices, floating Ask Chief capsule, and 3-card board or overview.
 import { PelagoBriefingHeader } from '@/pelago-shell/PelagoBriefingEmptyAndHeader'
 import type { ZtcDashboardSection } from '@/store/slices/ui/ui-slice-contract-core'
 import type { Bot } from '../../../../shared/bot-types'
@@ -12,7 +12,7 @@ import type { PelagoOperatingDigestMode } from '../../../../shared/ztc-bots/ztc-
 import type { ZtcCardRecord } from '../../../../shared/ztc-cards/ztc-card-types'
 import type { UseAutomationEmergencyStopResult } from '../automations/emergency-stop/use-automation-emergency-stop'
 import type { PelagoOrgStateSnapshot } from '../pelago-org/pelago-org-client'
-import { PelagoAskChiefBar } from './PelagoAskChiefBar'
+import { PelagoAskChiefCapsule } from './PelagoAskChiefCapsule'
 import { PelagoBriefingEmergencyStopButton } from './PelagoBriefingEmergencyStopButton'
 import { PelagoBriefingOverviewSection } from './PelagoBriefingOverviewSection'
 import { PelagoBriefingThreeCardsBoard } from './PelagoBriefingThreeCardsBoard'
@@ -138,7 +138,7 @@ export function PelagoBriefingActiveView({
   return (
     <div
       data-pelago-home-bento="active"
-      className="mx-auto flex min-h-0 w-full max-w-[min(108rem,100%)] flex-1 flex-col gap-4"
+      className="mx-auto flex min-h-0 w-full max-w-[min(108rem,100%)] flex-1 flex-col gap-4 pb-16"
     >
       {isCompanyDesk ? (
         <PelagoBriefingHeader
@@ -171,11 +171,12 @@ export function PelagoBriefingActiveView({
       {unfinishedWorkNotice}
       {teamOpsBanner}
 
-      <PelagoAskChiefBar
+      <PelagoAskChiefCapsule
         key={`chief:${hostId}`}
         hostId={hostId}
         chiefBot={chiefBot}
         target={target}
+        offline={offline}
         onNavigateSection={onNavigateSection}
         onDispatched={onRefreshOrg}
       />

@@ -1,4 +1,4 @@
-// Async submit executor for PelagoAskChiefBar (Assign Task delegation or Direct Chat open + send).
+// Async submit executor for PelagoAskChiefCapsule (Assign Task delegation or Direct Chat open + send).
 import { toast } from 'sonner'
 import type { Translate } from '@/i18n/use-translate'
 import { openBotHomeTab } from '@/lib/bot-catalog'

@@ -59,7 +59,7 @@ function makeBot(id: string, name: string, paused: boolean, role: 'chief' | 'mem
 }
 
 describe('usePelagoDashboardState chiefBot paused fallback (P1-24)', () => {
-  it('falls back to a paused chief bot so PelagoAskChiefBar can render its paused banner & Resume CTA', () => {
+  it('falls back to a paused chief bot so the home capsule can show its paused state and Resume button', () => {
     mocks.bots = [
       makeBot('chief-1', 'Atlas', true, 'chief'),
       makeBot('member-1', 'Worker', false, 'member')
