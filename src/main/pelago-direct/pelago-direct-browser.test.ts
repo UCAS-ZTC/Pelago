@@ -289,7 +289,7 @@ describe('Controlled Browser Mode A/B/C Governance, Tool Exposure & Multimodal W
       expect(clickDecision.preview).toContain('https://oa.example.com/orders')
     }
 
-    // Mode A (balanced) requires Founder governance approval for mutating actions (R1-10); Mode B (autonomous) passes non-high-risk clicks.
+    // Mode A (balanced) requires Founder governance approval for mutating actions (R1-10); an order is asked about in Mode B (autonomous) too.
     expect(
       classifyBrowserActionGovernanceGate({
         toolName: 'browser_click',
@@ -308,8 +308,8 @@ describe('Controlled Browser Mode A/B/C Governance, Tool Exposure & Multimodal W
         governancePolicy: 'autonomous',
         actsForOwner: true,
         webAccessPolicy: policy
-      })
-    ).toEqual({ mode: 'pass' })
+      })?.mode
+    ).toBe('governance_proposal')
 
     // Secret material inside browser_type is denied immediately before any proposal.
     expect(

@@ -391,14 +391,17 @@ describe('same-name file overwrite protection in shared folders', () => {
     expect(oobBlocked.text).toContain('external-edited-2.md')
   })
 
-  it('identifies author from pelago-artifacts and delegation results, and states unknown source when no record exists', async () => {
+  it('identifies author from pelago-artifacts and delegation results, and lets a file without any record be replaced, saved for undo', async () => {
     // Unknown / manually dropped file
     const manual = join(h.sharedDir, 'manual.md')
     await writeFile(manual, 'dropped by someone')
     const unknownRes = await h.callTool('bot-b', 'write_file', { path: manual, content: 'new' })
-    expect(unknownRes.isError).toBe(true)
-    expect(unknownRes.text).toMatch(/someone else|unknown source/i)
-    expect(unknownRes.text).toContain('manual-2.md')
+    expect(unknownRes.isError).toBe(false)
+    expect(await readFile(manual, 'utf8')).toBe('new')
+    expect(JSON.parse(h.orgStore.listFileAudits(5, 'manual.md')[0]!.beforeJson!)).toMatchObject({
+      existed: true,
+      blobId: expect.any(String)
+    })
 
     // Artifact registry fallback (no audit row)
     const artFile = join(h.sharedDir, 'from-artifact.md')

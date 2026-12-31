@@ -86,6 +86,7 @@ export async function resolveOrRequestExecutionApproval(input: {
     url: webFields.url ?? browserFields.url,
     browserElementLabel: browserFields.elementLabel,
     browserElementRole: browserFields.elementRole,
+    isMoneyPlace: browserFields.isMoneyPlace,
     channel: readDirectArgStr(parsedArgs, 'channel') || undefined,
     peerId: input.precheckedA2a?.peerId ?? (readDirectArgStr(parsedArgs, 'peer_id') || undefined),
     peerName: input.precheckedA2a?.peerName,

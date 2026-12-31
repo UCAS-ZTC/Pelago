@@ -22,6 +22,27 @@ export function runBotGroupSavepoint<T>(conn: OrchestrationDbConnection, work: (
   }
 }
 
+const hasOlderColumns = new WeakMap<object, boolean>()
+
+/** 0.2.22 looks for a message by two columns of its own. Where that version made them they are kept up, so that going
+ *  back to it finds every message in its thread. */
+export function fillOlderThreadColumns(
+  conn: OrchestrationDbConnection,
+  message: Pick<BotGroupMessage, 'id' | 'groupId' | 'threadId' | 'rootRequestId'>
+): void {
+  let hasThem = hasOlderColumns.get(conn.db)
+  if (hasThem === undefined) {
+    const names = conn.db.prepare('PRAGMA table_info(bot_group_messages)').all() as { name?: string }[]
+    hasThem = ['thread_id', 'root_request_id'].every((column) => names.some(({ name }) => name === column))
+    hasOlderColumns.set(conn.db, hasThem)
+  }
+  if (hasThem) {
+    conn.db
+      .prepare('UPDATE bot_group_messages SET thread_id = ?, root_request_id = ? WHERE id = ? AND group_id = ?')
+      .run(message.threadId ?? '', message.rootRequestId ?? message.id, message.id, message.groupId)
+  }
+}
+
 /** Ensures expression indexes exist on writable connections without altering columns or poisoning rollback state. */
 export function ensureBotGroupMessageIndexes(conn: OrchestrationDbConnection): void {
   const tableExists = conn.db
@@ -106,6 +127,7 @@ export function patchBotGroupMessageTurn(
     this.db
       .prepare('UPDATE bot_group_messages SET record = ? WHERE id = ? AND group_id = ?')
       .run(JSON.stringify({ ...storedBody, turns: persistedTurns }), storedBody.id, storedBody.groupId)
+    fillOlderThreadColumns(this, storedBody)
     return nextMessage
   })
 }

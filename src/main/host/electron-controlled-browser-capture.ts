@@ -3,6 +3,7 @@ import {
   assertControlledBrowserUrlSyntactic,
   sanitizeControlledBrowserSingleLine
 } from '../pelago-direct/pelago-direct-browser-guard'
+import { pageSpeaksOfMoney } from '../pelago-direct/pelago-direct-browser-money'
 import type {
   ControlledBrowserActionRequest,
   ControlledBrowserActionResponse
@@ -97,6 +98,12 @@ export async function captureControlledBrowserSnapshot(
       ? [{ label: sanitizeControlledBrowserSingleLine(el.label, 60), value: el.fieldValue }]
       : []
   )
+  page.hasMoneyWords =
+    raw.hasMoneyWords === true ||
+    pageSpeaksOfMoney(
+      [raw.contentText, ...raw.elements.flatMap(({ label, options: choices }) => [label, ...(choices ?? [])])],
+      [...raw.iframeSrcs, ...subtreeFrameUrls]
+    )
   return {
     ok: true,
     currentUrl: finalUrl,

@@ -13,6 +13,7 @@ import {
   normalizeBrowserElementRef
 } from './pelago-direct-browser-guard'
 import { isBrowserLook, isHighRiskIrreversibleBrowserAction } from './pelago-direct-browser-look'
+import { isMoneyPlace, maySendOrder } from './pelago-direct-browser-money'
 import {
   buildPinnedBrowserTarget,
   classifyBrowserDirectToolPolicy,
@@ -109,7 +110,7 @@ export function classifyBrowserActionGovernanceGate(input: {
   if (!precheck.ok) {
     return { mode: 'deny', reason: precheck.reason }
   }
-  const highRiskAction = isHighRiskIrreversibleBrowserAction({
+  const highRiskAction = maySendOrder(input.toolName, input.args, precheck.peek) || isHighRiskIrreversibleBrowserAction({
     toolName: input.toolName,
     args: input.args,
     elementLabel: precheck.peek.element?.label,
@@ -169,6 +170,7 @@ export function extractBrowserActionProposalFields(
   domain?: string
   elementLabel?: string
   elementRole?: string
+  isMoneyPlace?: boolean
   priorAnchor?: string
   pinnedTarget?: ControlledBrowserPinnedTargetExpectation
 } {
@@ -194,6 +196,7 @@ export function extractBrowserActionProposalFields(
     ...(domain ? { domain } : {}),
     ...(elementLabel ? { elementLabel } : {}),
     ...(elementRole ? { elementRole } : {}),
+    ...(peek && isMoneyPlace(peek) ? { isMoneyPlace: true } : {}),
     ...(priorAnchor ? { priorAnchor } : {}),
     ...(pinnedTarget ? { pinnedTarget } : {})
   }

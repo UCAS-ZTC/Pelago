@@ -30,6 +30,7 @@ export type BotBrowserPageState = {
   challengeDetected: boolean
   elementsByRef: Map<string, ControlledBrowserElementPreview>
   filledIn: readonly ControlledBrowserFilledField[]
+  hasMoneyWords: boolean
   blockedMainError: string | null
   acceptingPopup: boolean
   pendingPopupUrl: string | null
@@ -114,7 +115,7 @@ export function createOffscreenBotBrowserPage(
   const state: BotBrowserPageState = {
     sessionId: request.sessionId, ...(request.profileId ? { profileId: request.profileId } : {}), partition,
     win, wcId, lastUsedAt: Date.now(), inFlight: 0, disposed: false,
-    currentUrl: '', pageTitle: '', challengeDetected: false, elementsByRef: new Map(), filledIn: [],
+    currentUrl: '', pageTitle: '', challengeDetected: false, elementsByRef: new Map(), filledIn: [], hasMoneyWords: false,
     blockedMainError: null, acceptingPopup: false, pendingPopupUrl: null, blockedPopupNotice: null, blockedAssetHosts: new Set(),
     abortActiveLoad: null, opChain: Promise.resolve(),
     disposeController: new AbortController(),

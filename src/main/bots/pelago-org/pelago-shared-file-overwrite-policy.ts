@@ -10,6 +10,7 @@ import {
   type OwnerVerifiedMessage
 } from './pelago-owner-said-so'
 import {
+  type AuditedAuthor,
   hydrateAuthorName,
   isSoleAuthor,
   readLiveFileMeta,
@@ -26,6 +27,8 @@ import {
   type SharedFileAuthorInfo,
   type SharedFileOverwriteDecision
 } from './pelago-shared-file-overwrite-rules'
+
+import { isStandingOrderFor } from './pelago-shared-file-standing-order'
 
 export { suggestFreeSiblingFileName }
 export type { SharedFileAuthorInfo, SharedFileOverwriteDecision }
@@ -102,7 +105,7 @@ export async function evaluateSharedFileWriteGuard(
   }
 
   let auditReadFailed = false
-  let auditLookup: { author: SharedFileAuthorInfo | null; modifiedOutOfBand: boolean } = {
+  let auditLookup: AuditedAuthor = {
     author: null,
     modifiedOutOfBand: false
   }
@@ -146,6 +149,7 @@ export async function evaluateSharedFileWriteGuard(
   }
   // Its own file, which somebody else may have changed since: not its own to replace.
   const isOwnNoMore = auditLookup.modifiedOutOfBand && author?.botId === input.callerBotId
+  const isOwnChangedSince = auditLookup.leftBy?.botId === input.callerBotId
   const effectiveAuthor = isOwnNoMore ? UNKNOWN_SHARED_FILE_AUTHOR : (author ?? UNKNOWN_SHARED_FILE_AUTHOR)
 
   if (!input.forceNewOnly) {
@@ -181,6 +185,14 @@ export async function evaluateSharedFileWriteGuard(
         note: 'Note: could not read delegation records to verify ownership, so this replaced the existing file.'
       }
     }
+    // Nobody is on record for it, as for what an employee handed in before 0.2.23 with a plain command. What stands
+    // there is saved, so it has to be readable.
+    if (!author && !auditLookup.modifiedOutOfBand && live.sha256 !== null) {
+      return { kind: 'allow', reason: 'no_record' }
+    }
+    if (isOwnChangedSince && (await isStandingOrderFor(runtime, input.sessionId, input.absPath))) {
+      return { kind: 'allow', reason: 'standing_order' }
+    }
   }
 
   const suggestedFileName = await suggestFreeSiblingFileName(input.absPath, input.reservedPathKeys)
@@ -194,7 +206,8 @@ export async function evaluateSharedFileWriteGuard(
       suggestedFileName,
       toolName: input.toolName,
       invokedViaEmployeeCli: input.invokedViaEmployeeCli,
-      isNativeOtherEngineWrite: input.isNativeOtherEngineWrite
+      isNativeOtherEngineWrite: input.isNativeOtherEngineWrite,
+      ...(isOwnChangedSince ? { changedSince: auditLookup.leftBy?.writtenAt ?? null } : {})
     })
   }
 }

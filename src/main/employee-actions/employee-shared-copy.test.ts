@@ -340,7 +340,12 @@ describe.each(COMPANY_ENGINES)('the shared folder on %s', (engine) => {
     await mkdir(join(bench.homes.alice, 'set'))
     await mkdir(join(S, 'set'))
     await writeFile(join(bench.homes.alice, 'set', 'plan.txt'), 'alice')
-    await writeFile(join(S, 'set', 'plan.txt'), 'somebody')
+    await bench.tool(
+      'Pelago Direct',
+      'write_file',
+      { path: join(S, 'set', 'plan.txt'), content: 'somebody' },
+      'bob'
+    )
     const { ran, text } = await bench.run(engine, `cp -r set "${S}"`)
     expect(ran).toBe(false)
     expect(text).toContain('plan-2.txt')

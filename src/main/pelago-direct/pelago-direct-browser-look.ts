@@ -2,6 +2,7 @@
 // acting on the site. Opening an address never asks, so a click that does no more than that does not either.
 import type { PelagoWebAccessPolicy } from '../../shared/ztc-bots/pelago-web-access-policy'
 import { isHarmlessBrowserControl } from './pelago-direct-browser-boundary'
+import { isMoneyPlace, labelPays } from './pelago-direct-browser-money'
 import { assertControlledBrowserUrlSyntactic } from './pelago-direct-browser-guard'
 import type {
   ControlledBrowserElementPreview,
@@ -43,12 +44,12 @@ export function isHighRiskIrreversibleBrowserAction(input: {
     return true
   }
   const combined = `${input.elementLabel ?? ''} ${input.elementRole ?? ''}`.trim()
-  return combined.length > 0 && HIGH_RISK_ACTION_RE.test(combined)
+  return combined.length > 0 && (HIGH_RISK_ACTION_RE.test(combined) || labelPays(combined))
 }
 
 /** A label that names something to do, not something to read. Headlines are longer and may use the same words. */
 function namesAnAction(label: string): boolean {
-  if (ACTION_WORDS_ZH_RE.test(label)) {
+  if (ACTION_WORDS_ZH_RE.test(label) || (/[\u0080-\uffff]/.test(label) && labelPays(label))) {
     return label.replace(/\s/g, '').length <= LONGEST_BUTTON_LIKE_LABEL_ZH
   }
   if (label.length > LONGEST_BUTTON_LIKE_LABEL) {
@@ -121,9 +122,11 @@ export function isBrowserLook(input: {
   if (!element) {
     return false
   }
+  // Every form may be the order there, also one that calls itself a search.
+  const isAtCheckout = isMoneyPlace(input.peek)
   if (input.toolName === 'browser_type') {
     const isSearchBox = element.inputType === 'search' || element.role === 'searchbox'
-    return input.args.submit === true ? isSearchBox : onlyFillsIn(element)
+    return input.args.submit === true ? isSearchBox && !isAtCheckout : onlyFillsIn(element)
   }
   const label = element.label.trim()
   if (input.toolName !== 'browser_click' || !label || namesAnAction(label)) {
@@ -134,6 +137,7 @@ export function isBrowserLook(input: {
   }
   // "Next" below a filled-in form sends it.
   return (
+    !(isAtCheckout && element.isInForm === true) &&
     isHarmlessBrowserControl({ toolName: input.toolName, args: input.args, elementLabel: label }) &&
     (!filledIn?.length || SEARCH_LABEL_RE.test(label))
   )

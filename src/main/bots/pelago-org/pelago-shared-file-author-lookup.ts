@@ -5,6 +5,7 @@ import { lstat, readFile } from 'node:fs/promises'
 import { basename, dirname, extname, join, resolve } from 'node:path'
 import { clampUtf8TextPrefix } from '../../../shared/text/utf8-byte-limits'
 import type { PelagoDelegationRecord } from '../../../shared/ztc-bots/pelago-delegation-contract'
+import type { PelagoGovernanceAuditRecord } from '../../../shared/ztc-bots/pelago-governance-contract'
 import { isENOENT } from '../../filesystem/local-file-io/filesystem-path-containment'
 import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
 import { windowsFsPath } from '../../wsl/filesystem/wsl-unc-drive-fs-path'
@@ -95,6 +96,25 @@ export async function readLiveFileMeta(
   }
 }
 
+export type AuditedAuthor = {
+  author: SharedFileAuthorInfo | null
+  modifiedOutOfBand: boolean
+  /** Who left it as it was before somebody changed it whom no record names. */
+  leftBy?: SharedFileAuthorInfo
+}
+
+function authorOfRecord(runtime: OrcaRuntimeService, record: PelagoGovernanceAuditRecord): SharedFileAuthorInfo {
+  const botId = record.actorBotId ?? null
+  return {
+    botId,
+    actorName: record.actorBotName ?? lookupBotName(runtime, botId),
+    actorKind: record.actorKind === 'owner' ? 'owner' : botId ? 'bot' : 'unknown',
+    writtenAt: record.createdAt,
+    delegationId: record.delegationId ?? null,
+    source: 'audit'
+  }
+}
+
 /**
  * Whose content stands there. A change somebody only saw keeps the file theirs who had it before, though nobody can say
  * who made the change (`modifiedOutOfBand`); an undo gives it back to whoever wrote what was brought back.
@@ -104,7 +124,7 @@ export function resolveAuthorFromAudits(
   audits: readonly Awaited<ReturnType<OrcaRuntimeService['pelagoOrg']['listFileAudits']>>[number][],
   absPath: string,
   liveSha256: string | null
-): { author: SharedFileAuthorInfo | null; modifiedOutOfBand: boolean } {
+): AuditedAuthor {
   let sha256 = liveSha256
   let isBroughtBack = false
   let modifiedOutOfBand = false
@@ -125,7 +145,8 @@ export function resolveAuthorFromAudits(
     }
     // If live bytes no longer match the recorded post-write hash, do not misattribute out-of-band edits to the earlier author.
     if (parsed.after.sha256 && sha256 && parsed.after.sha256 !== sha256) {
-      return { author: null, modifiedOutOfBand: true }
+      const left = parsed.after.isObserved || parsed.after.isUndo ? undefined : authorOfRecord(runtime, record)
+      return { author: null, modifiedOutOfBand: true, ...(left ? { leftBy: left } : {}) }
     }
     if (parsed.after.isUndo) {
       isBroughtBack = true
@@ -136,19 +157,8 @@ export function resolveAuthorFromAudits(
       modifiedOutOfBand = true
       continue
     }
-    const botId = record.actorBotId ?? null
-    const actorKind = record.actorKind === 'owner' ? 'owner' : botId ? 'bot' : 'unknown'
-    return {
-      modifiedOutOfBand,
-      author: {
-        botId,
-        actorName: record.actorBotName ?? lookupBotName(runtime, botId),
-        actorKind,
-        writtenAt: record.createdAt,
-        delegationId: record.delegationId ?? null,
-        source: 'audit'
-      }
-    }
+    const author = authorOfRecord(runtime, record)
+    return { author, modifiedOutOfBand, ...(modifiedOutOfBand ? { leftBy: author } : {}) }
   }
   return { author: null, modifiedOutOfBand }
 }

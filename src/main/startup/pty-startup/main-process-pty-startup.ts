@@ -29,7 +29,7 @@ import {
   resolveAgentWorkspaceExecutionHostId,
   retireRestoredStatusesWithDeadTerminals
 } from '../../agent-hooks/observations/restored-status-dead-terminal-sweep'
-import { startFirstWindowStartupServices } from './first-window-startup-services'
+import { startFirstWindowStartupServices, withFirstWindowTimeout } from './first-window-startup-services'
 import { logStartupMilestone } from '../diagnostics/startup-diagnostics'
 import type { WindowsDesktopStartupServices } from '../shell-environment/windows-desktop-shell-path-startup'
 import type { RuntimeWorktreeLifecycleEvent } from '../../runtime/workspaces/lifecycle/worktree-lifecycle-event'
@@ -260,7 +260,7 @@ export function startTerminalRuntimeStartupServicesIfNeeded(): WindowsDesktopSta
     console.error('[agent-hooks] Failed to start local hook server:', error)
   })
   return {
-    firstWindowReady: hookReady,
+    firstWindowReady: withFirstWindowTimeout(hookReady),
     localPtyReady: Promise.resolve(),
     localPtyProviderReady: Promise.resolve()
   }

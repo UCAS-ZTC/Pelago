@@ -15,6 +15,7 @@ import { assessOrdinaryWorkShellCommand } from './pelago-direct-ordinary-work'
 import type { DirectReadScope } from './pelago-direct-plain-read'
 import { namesServerSecret, serverWorkKind } from './pelago-direct-server-looks'
 import { hasTurnReadExternalContent } from './pelago-direct-turn-external-reads'
+import { isOwnWorkCommand } from './pelago-direct-unclear-command'
 
 export type OwnerMatterScope = DirectReadScope & {
   readOnlyMode?: ReadOnlySessionMode | null
@@ -69,6 +70,9 @@ export function decidedWithoutTheOwner(
   }
   if (request.toolName !== 'run_shell') {
     return null
+  }
+  if (isOwnWorkCommand(request.command, request.cwd, scope)) {
+    return { approved: true }
   }
   const work = assessOrdinaryWorkShellCommand(request.command ?? '', {
     ...scope,

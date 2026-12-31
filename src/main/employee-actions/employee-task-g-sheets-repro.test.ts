@@ -510,15 +510,15 @@ describe('Task G Item 9: event rules CLI help, inline --description, and --file 
   })
 })
 
-describe('Task G Item 11: browser form "Submit order" when owner asked to submit vs real payment/unasked', () => {
-  it('Sheets #1-#3: allows "Submit order" on httpbin.org when owner asked to fill and submit the form, and blocks pay/buy/unasked/wrong-site', async () => {
+describe('Task G Item 11: a form the owner asked to submit, an order nobody named, and forms nobody asked for', () => {
+  it('sends the form on the owner\u2019s words, and asks for an order, another site or a form they held back', async () => {
     const scope = winScope(WIN_CODEX)
     const submitClassified = classifyApprovalBoundary({
       toolName: 'browser_click',
       action: 'exec.browser_action',
       domain: 'httpbin.org',
       url: 'https://httpbin.org/forms/post',
-      browserElementLabel: 'Submit order',
+      browserElementLabel: 'Submit',
       browserElementRole: 'button',
       filePath: null,
       fileIrreversible: false,
@@ -544,7 +544,7 @@ describe('Task G Item 11: browser form "Submit order" when owner asked to submit
     expect(matchOwnerSaidSo(ownerMessages, submitClassified.ownerSaidSoRequest!)).not.toBeNull()
 
     // Adversarial: real payment/checkout/buy buttons MUST stay `pay` with ownerSaidSoRequest: null!
-    for (const payLabel of ['Pay now', 'Checkout', 'Buy now', 'Place order', 'Confirm order', '立即付款', '提交订单', '确认下单']) {
+    for (const payLabel of ['Submit order', 'Pay now', 'Checkout', 'Buy now', 'Place order', 'Confirm order', '立即付款', '提交订单', '确认下单']) {
       const payRes = classifyApprovalBoundary({
         toolName: 'browser_click',
         action: 'exec.browser_action',
@@ -561,14 +561,14 @@ describe('Task G Item 11: browser form "Submit order" when owner asked to submit
       expect(payRes.ownerSaidSoRequest, payLabel).toBeNull()
     }
 
-    // "Submit order" at a shop's checkout spends money: the owner's "submit the form" is no yes to that.
+    // "Submit" at a shop's checkout may spend money: the owner's "submit the form" is no yes to that.
     for (const url of ['https://shop.example.com/checkout', 'https://shop.example.com/cart?step=2', 'https://pay.example.com/form']) {
       const atCheckout = classifyApprovalBoundary({
         toolName: 'browser_click',
         action: 'exec.browser_action',
         domain: new URL(url).hostname,
         url,
-        browserElementLabel: 'Submit order',
+        browserElementLabel: 'Submit',
         browserElementRole: 'button',
         filePath: null,
         fileIrreversible: false,

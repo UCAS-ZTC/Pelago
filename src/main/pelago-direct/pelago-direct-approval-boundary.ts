@@ -19,11 +19,8 @@ import type { PelagoDirectMcpToolMeta } from './pelago-direct-mcp-schema'
 import type { MatterScope } from './pelago-direct-matter-scope'
 import { isPlainOwnHomeFile } from './pelago-direct-own-delete-parse'
 import { type DirectReadScope, isEmployeeHome, isProtectedPlace } from './pelago-direct-plain-read'
-import {
-  classifyShellBoundary,
-  type InspectCommandScriptsFn,
-  type InspectedCommandScript
-} from './pelago-direct-shell-boundary'
+import type { InspectCommandScriptsFn, InspectedCommandScript } from './pelago-direct-shell-boundary'
+import { classifyShellMatter } from './pelago-direct-unclear-command'
 
 export type { InspectCommandScriptsFn, InspectedCommandScript }
 
@@ -61,8 +58,7 @@ export function classifyApprovalBoundary(input: {
   url?: string
   browserElementLabel?: string
   browserElementRole?: string
-  elementLabel?: string
-  elementRole?: string
+  isMoneyPlace?: boolean
   channel?: string
   peerId?: string
   peerName?: string
@@ -166,7 +162,7 @@ export function classifyApprovalBoundary(input: {
     if (input.toolName !== 'run_shell') {
       return { boundary: 'unclear', boundaryDetail: { actionKind: 'unclear' }, matterScope: null, ownerSaidSoRequest: null }
     }
-    return classifyShellBoundary({
+    return classifyShellMatter({
       command: input.command ?? '',
       cwd: input.cwd,
       scope,
@@ -278,8 +274,9 @@ export function classifyApprovalBoundary(input: {
       args: input.args,
       domain: input.domain,
       url: input.url,
-      elementLabel: input.browserElementLabel ?? input.elementLabel,
-      elementRole: input.browserElementRole ?? input.elementRole,
+      elementLabel: input.browserElementLabel,
+      elementRole: input.browserElementRole,
+      isMoneyPlace: input.isMoneyPlace,
       balanced
     })
   }

@@ -18,6 +18,7 @@ import {
   parsePositiveOrderClause,
   parseStrictDeleteClause
 } from './pelago-owner-said-so-grammar'
+import { ownerNamedCommand } from './pelago-owner-said-so-command'
 import { matchQuestionPairedRelativeDelete, questionLists } from './pelago-owner-said-so-questions'
 import { ownerNamedServerWork, type OwnerServerWork } from './pelago-owner-said-so-server'
 
@@ -69,6 +70,8 @@ export type OwnerSaidSoActionRequest = {
   isLastingDelete?: boolean
   gitPush?: OwnerSaidSoGitPushSpec
   serverWork?: OwnerServerWork
+  /** A command that has no other name than itself: the owner has to have written it out. */
+  commandLine?: string
 }
 
 export type OwnerSaidSoApproval = {
@@ -238,6 +241,10 @@ export function matchOwnerSaidSo(
         ...(request.destination ? { destination: request.destination } : {})
       }
     }
+    const byCommand = request.commandLine ? ownerNamedCommand(clean, request.commandLine) : false
+    if (byCommand === null) {
+      return null
+    }
     const masked = maskInlineQuotes(clean, targetTokens)
     const clauses = splitIntoClauses(masked)
     if (hasTargetExclusionOrReservation(clauses, targetTokens)) {
@@ -252,12 +259,16 @@ export function matchOwnerSaidSo(
     ) {
       continue
     }
-    const matched = request.serverWork
-      ? ownerNamedServerWork(masked, request.serverWork)
-      : clauses.some(
-          (_, idx) =>
-            clauseSatisfiesRequest(clauses, idx, masked, request) && !wantsWordBeforeOrder(clauses, idx)
-        )
+    const isOrdered = (): boolean =>
+      clauses.some(
+        (_, idx) =>
+          clauseSatisfiesRequest(clauses, idx, masked, request) && !wantsWordBeforeOrder(clauses, idx)
+      )
+    const matched =
+      byCommand ||
+      (request.serverWork
+        ? ownerNamedServerWork(masked, request.serverWork)
+        : !request.commandLine && isOrdered())
     if (!matched) {
       // What was said before the question is settled by the answer to it.
       if (request.isLastingDelete && msg.questionContext && questionLists(msg.questionContext, request)) {

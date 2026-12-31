@@ -7,6 +7,7 @@ import { meantPelagoCommands } from './pelago-cli-command-catalog'
 import { isShell } from './pelago-direct-command-nesting'
 import { reachesProtectedPlace } from './pelago-direct-command-reach'
 import { commandReadings, type ShellCommand } from './pelago-direct-command-words'
+import { type HandBackLook, type HandBackRow, plainWordRows } from './pelago-direct-hand-back-plain-words'
 import { allLookFolders, type DirectReadScope, sharedReadFolders } from './pelago-direct-plain-read'
 import { looksUpFilledInName } from './pelago-direct-program-classes'
 import { EMPLOYEE_IDENTITY_PATH_RE } from './pelago-direct-script-boundary'
@@ -107,18 +108,8 @@ function placeReason(word: string, scope: DirectReadScope): Reason {
   }
 }
 
-type Look = {
-  command: string
-  commands: readonly ShellCommand[]
-  scope: DirectReadScope
-  cwd?: string
-}
-/** `when` gives the part it is about, or true when the reason needs none. */
-type Row = {
-  when: (look: Look) => string | boolean | null | undefined
-  what: string
-  how: string | ((look: Look) => string)
-}
+type Look = HandBackLook
+type Row = HandBackRow
 
 /** What is unclear, and how to write it. The first row that fits is told; `{}` stands for the part. */
 const TABLE: readonly Row[] = [
@@ -145,6 +136,7 @@ const TABLE: readonly Row[] = [
   }
 ]
 const TABLE_AFTER_PLACES: readonly Row[] = [
+  ...plainWordRows(PASSWORDS),
   {
     when: ({ commands }) =>
       commands.some((part) => wordsOf(part).some((named) => EMPLOYEE_IDENTITY_PATH_RE.test(named))),

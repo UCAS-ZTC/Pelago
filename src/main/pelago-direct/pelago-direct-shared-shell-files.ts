@@ -1,12 +1,18 @@
 // Which files in the company's shared folders a shell command puts there, replaces or takes away: `cp a.txt S/`,
 // `Move-Item S/a.txt S/old/`, `rm S/a.txt`, `echo x > S/a.txt`. Read from the disk as it is before the command runs.
-import { lstatSync, readdirSync } from 'node:fs'
 import { basename, dirname, join, resolve } from 'node:path'
 import { isPathWithinFolderCaseAware } from '../bots/pelago-registered-project-filter'
-import { windowsFsPath } from '../wsl/filesystem/wsl-unc-drive-fs-path'
 import { commandReadings, type ShellCommand } from './pelago-direct-command-words'
+import { ownFilesReplacedBy } from './pelago-direct-own-folder-work'
 import { isPlainOwnHomeFile } from './pelago-direct-own-delete-parse'
 import { type DirectReadScope, isEmployeeHome } from './pelago-direct-plain-read'
+import {
+  filesBelow,
+  hasWildcard,
+  isFolderInUse,
+  kindOf,
+  namesLike
+} from './pelago-direct-shared-folder-listing'
 import { outputsOf } from './pelago-direct-shared-shell-outputs'
 
 export type SharedShellFiles = {
@@ -16,9 +22,9 @@ export type SharedShellFiles = {
   takes: string[]
   /** Files there that are changed in place or added to, as an editing tool does. */
   edits: string[]
-  /** The employee's own working files that it deletes in its own folder. */
+  /** The employee's own working files that it deletes in its own folder, or puts back to an earlier state. */
   ownDeletes: string[]
-  /** A folder with too many files, or a name that is known only while it runs. */
+  /** A folder with too many files or one that cannot be read, or a name that is known only while it runs. */
   hasUnknown: boolean
 }
 
@@ -26,13 +32,12 @@ const COPIES = new Set(['cp', 'copy', 'copy-item', 'cpi', 'xcopy', 'robocopy', '
 const MOVES = new Set(['mv', 'move', 'move-item', 'mi'])
 const RENAMES = new Set(['ren', 'rename-item', 'rni'])
 const DELETES = new Set(['rm', 'del', 'erase', 'unlink', 'remove-item', 'ri', 'rmdir', 'rd'])
-/** These put the content of a folder straight into the target, never the folder itself. */
+/** These put the content of a folder straight into the target, never the folder itself; so does `cp -r x/.`. */
 const COPIES_CONTENT = new Set(['xcopy', 'robocopy'])
 const ENTERS = new Set(['cd', 'chdir', 'pushd', 'sl', 'set-location', 'push-location'])
 const TARGET_FLAG_RE = /^(?:-des[a-z]*|-newn[a-z]*|-t|--target-directory)$/i
 const PATH_FLAG_RE = /^-(?:path|literalpath|filepath)$/i
 const VALUE_FLAG_RE = /^-(?:filter|include|exclude|erroraction|ea|encoding|value|width)$/i
-const MAX_FILES = 200
 
 type Named = { from: string[]; to: string | null }
 
@@ -75,14 +80,6 @@ function namedPaths({ program, args }: ShellCommand): Named {
   }
 }
 
-function kindOf(path: string): 'file' | 'folder' | 'none' {
-  try {
-    return lstatSync(windowsFsPath(path)).isDirectory() ? 'folder' : 'file'
-  } catch {
-    return 'none'
-  }
-}
-
 /** `> x` puts a new file in its place; `>> x` and `< x` do not. A name that was filled in counts when any `>` does. */
 function replaces(command: string, target: string): boolean {
   const before = command.split(target).slice(0, -1)
@@ -109,38 +106,12 @@ export function sharedShellFiles(
   const edits = new Set<string>()
   const ownDeletes = new Set<string>()
   let hasUnknown = false
+  const isInside = isPathWithinFolderCaseAware
   const isShared = (path: string): boolean =>
-    !isPathWithinFolderCaseAware(path, home) &&
-    folders.some((folder) => isPathWithinFolderCaseAware(path, folder))
-
-  /** Every file in a folder, by its place below it. */
-  const filesBelow = (folder: string, below = ''): string[] => {
-    const found: string[] = []
-    for (const entry of readdirSync(windowsFsPath(join(folder, below)), { withFileTypes: true })) {
-      const place = join(below, entry.name)
-      found.push(...(entry.isDirectory() ? filesBelow(folder, place) : [place]))
-      if (found.length > MAX_FILES) {
-        break
-      }
-    }
-    return found
-  }
-  const expanded = (path: string): string[] => {
-    const name = basename(path)
-    if (!/[*?]/.test(name) || kindOf(dirname(path)) !== 'folder') {
-      return [path]
-    }
-    const pattern = new RegExp(
-      `^${name
-        .replace(/[.+^${}()|[\]\\]/g, '\\$&')
-        .replace(/\*/g, '.*')
-        .replace(/\?/g, '.')}$`,
-      'i'
-    )
-    return readdirSync(windowsFsPath(dirname(path)))
-      .filter((entry) => pattern.test(entry))
-      .map((entry) => join(dirname(path), entry))
-  }
+    !isInside(path, home) && folders.some((folder) => isInside(path, folder))
+  /** Whether the names in this folder can be files of the employee's own or lead to a shared one. */
+  const isNear = (folder: string): boolean =>
+    isInside(folder, home) || folders.some((one) => isInside(folder, one) || isInside(one, folder))
 
   for (const { commands } of commandReadings(command)) {
     let folder = resolve(home, cwd ?? '.')
@@ -163,45 +134,55 @@ export function sharedShellFiles(
         words.flatMap((word) => placeOf(word) ?? []).filter(isShared)
       sharedOf(outputs.writes).forEach((place) => puts.add(place))
       sharedOf(outputs.edits).forEach((place) => edits.add(place))
-      hasUnknown ||= sharedOf(outputs.unpacksInto === null ? [] : [outputs.unpacksInto]).some(
-        (place) => kindOf(place) === 'folder' && readdirSync(windowsFsPath(place)).length > 0
-      )
+      const { unpacksInto } = outputs
+      hasUnknown ||= sharedOf(unpacksInto === null ? [] : [unpacksInto]).some(isFolderInUse)
+      ownFilesReplacedBy(part, folder, scope).forEach((file) => ownDeletes.add(file))
       const isMove = MOVES.has(program) || RENAMES.has(program)
       const { from, to } = namedPaths(part)
       if (!COPIES.has(program) && !isMove && !DELETES.has(program)) {
         continue
       }
       const target = to === null ? null : placeOf(to)
-      const targetIsFolder = target !== null && (kindOf(target) === 'folder' || /[\\/]$/.test(to!))
+      const targetIsFolder =
+        target !== null && (kindOf(target) === 'folder' || /[\\/]$/.test(to!))
+      const takesAway = isMove || DELETES.has(program)
       for (const word of from) {
         const place = placeOf(word)
         if (place === null) {
           hasUnknown ||= target !== null && isShared(target)
           continue
         }
-        for (const source of expanded(place)) {
-          const isFolder = kindOf(source) === 'folder'
-          const files = isFolder ? filesBelow(source) : ['']
-          const isTooMany = files.length > MAX_FILES
-          if (
-            DELETES.has(program) &&
-            kindOf(source) === 'file' &&
-            isPlainOwnHomeFile(source, scope)
-          ) {
+        const goesToShared = target !== null && isShared(target)
+        // Nothing else is read: `rm -rf /` is no reason to walk through the whole disk.
+        const matters = goesToShared || RENAMES.has(program) || (takesAway && isNear(dirname(place)))
+        const sources = !hasWildcard(place) ? [place] : matters ? namesLike(place) : []
+        hasUnknown ||= sources === null
+        for (const source of sources ?? []) {
+          const kind = kindOf(source)
+          const isFolder = kind === 'folder'
+          const isTaken = takesAway && isShared(source)
+          const base = RENAMES.has(program) ? join(dirname(source), basename(to ?? '')) : target
+          const isPut = base !== null && !DELETES.has(program) && isShared(base)
+          if (DELETES.has(program) && kind === 'file' && isPlainOwnHomeFile(source, scope)) {
             ownDeletes.add(source)
           }
-          if ((isMove || DELETES.has(program)) && isShared(source)) {
-            hasUnknown ||= isTooMany
-            files.forEach((file) => takes.add(join(source, file)))
+          if (!isTaken && !isPut) {
+            continue
           }
-          const base = RENAMES.has(program) ? join(dirname(source), basename(to ?? '')) : target
-          if (base !== null && !DELETES.has(program) && isShared(base)) {
+          const files = isFolder ? filesBelow(source) : ['']
+          if (isTaken) {
+            hasUnknown ||= files === null
+            files?.forEach((file) => takes.add(join(source, file)))
+          }
+          if (isPut) {
             const into =
-              targetIsFolder && !RENAMES.has(program) && !(isFolder && COPIES_CONTENT.has(program))
-            const place = into ? join(base, basename(source)) : base
+              targetIsFolder &&
+              !RENAMES.has(program) &&
+              !(isFolder && (COPIES_CONTENT.has(program) || /(?:^|[\\/])\.$/.test(word)))
+            const put = into ? join(base, basename(source)) : base
             // Nothing can be in the way in a folder that is not there yet.
-            hasUnknown ||= isTooMany && kindOf(place) !== 'none'
-            files.slice(0, MAX_FILES).forEach((file) => puts.add(join(place, file)))
+            hasUnknown ||= files === null && kindOf(put) !== 'none'
+            ;(files ?? ['']).forEach((file) => puts.add(join(put, file)))
           }
         }
       }

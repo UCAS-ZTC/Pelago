@@ -72,7 +72,7 @@ const ACTION_NEG_STEMS: Partial<Record<PelagoBoundaryActionKind, string>> = {
   browser_act: '(?:\\u63d0\\u4ea4|\\u9012\\u4ea4|\\u905e\\u4ea4|\\bsubmit(?:ting)?\\b)',
   a2a_send: '(?:\\u53d1|\\u767c|\\u4ea4\\u7ed9|\\u4ea4\\u7d66|\\u59d4\\u6d3e|\\u8f6c\\u4ea4|\\u8f49\\u4ea4|\\b(?:send|delegate|hand\\s+(?:off|over))\\b)',
   service_call: '(?:\\u8c03\\u7528|\\u547c\\u53eb|\\u53d1|\\u767c|\\u63d0\\u4ea4|\\b(?:call|send|post|submit)\\b)',
-  pay: '(?:\\u4ed8|\\u652f\\u4ed8|\\u6263\\u6b3e|\\u4e0b\\u5355|\\u4e0b\\u55ae|\\u8d2d\\u4e70|\\u8cfc\\u8cb7|\\u5145\\u503c|\\u7eed\\u8d39|\\u7e8c\\u8cbb|\\b(?:pay|purchase|buy|charge|subscribe|checkout)\\b)',
+  pay: '(?:\\u4ed8|\\u652f\\u4ed8|\\u6263\\u6b3e|\\u4e0b\\u5355|\\u4e0b\\u55ae|\\u8d2d\\u4e70|\\u8cfc\\u8cb7|\\u5145\\u503c|\\u7eed\\u8d39|\\u7e8c\\u8cbb|\\u8ba2\\u5355|\\u8a02\\u55ae|\\u8ba2\\u8d2d|\\u8a02\\u8cfc|\\u9884\\u8ba2|\\u9810\\u8a02|\\u6350\\u6b3e|\\b(?:pay|purchase|buy|charge|subscribe|checkout|order|book|donate)\\b)',
   lasting_delete: '(?:\\u5220|\\u522a|\\u6e05\\u7a7a|\\u6e05\\u9664|\\u79fb\\u9664|\\u9500\\u6bc1|\\u92b7\\u6bc0|\\u4e22\\u5f03|\\u4e1f\\u68c4|\\b(?:delete|remove|rm|wipe|purge|erase|drop|discard)\\b)',
   install_package: '(?:\\u5b89\\u88c5|\\u5b89\\u88dd|\\u88c5|\\u88dd|\\u5f15\\u5165|\\u5347\\u7ea7|\\u5347\\u7d1a|\\b(?:install|upgrade)\\b)',
   server_change:

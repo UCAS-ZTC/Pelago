@@ -29,19 +29,30 @@ export type SharedWatch = {
 export type SharedOutcome = { changed: string[]; changedWithoutCopy: string[] }
 
 const MAX_NOTED = 2000
+const MAX_FOLDERS = 1000
 const MAX_SAVED = 20
 /** Without its name in the command a file is saved only when that is quick. */
 const SMALL_FILE_BYTES = 2 * 1024 * 1024
 /** Within this time a change of the employee's own file, by a command that names it, is taken for the command's. */
 const QUICK_MS = 10_000
 
-async function noteFolders(folders: readonly string[]): Promise<Map<string, Noted>> {
+/** `isWhole`: every folder could be read, so what is not among them is not there. */
+async function noteFolders(
+  folders: readonly string[]
+): Promise<{ noted: Map<string, Noted>; isWhole: boolean }> {
   const noted = new Map<string, Noted>()
   const open = [...folders]
-  while (open.length > 0 && noted.size < MAX_NOTED) {
-    const folder = open.shift()!
+  let isWhole = true
+  for (let visited = 0; visited < open.length; visited += 1) {
+    if (visited >= MAX_FOLDERS || noted.size >= MAX_NOTED) {
+      return { noted, isWhole: false }
+    }
+    const folder = open[visited]!
     const entries = await readdir(windowsFsPath(folder), { withFileTypes: true }).catch(
-      (): Dirent[] => []
+      (): Dirent[] => {
+        isWhole = false
+        return []
+      }
     )
     open.push(
       ...entries.filter((entry) => entry.isDirectory()).map((entry) => join(folder, entry.name))
@@ -61,7 +72,7 @@ async function noteFolders(folders: readonly string[]): Promise<Map<string, Note
       }
     })
   }
-  return noted
+  return { noted, isWhole: isWhole && noted.size < MAX_NOTED }
 }
 
 /** The command and the scripts it starts, as far as they can be read. */
@@ -88,7 +99,10 @@ export async function watchSharedFolders(
     return null
   }
   const since = Date.now()
-  const [noted, text] = await Promise.all([noteFolders(folders), textsOf(command, cwd, ctx)])
+  const [{ noted }, text] = await Promise.all([
+    noteFolders(folders),
+    textsOf(command, cwd, ctx)
+  ])
   const expected = new Set(known.map(({ absPath }) => canonicalSharedGuardKey(absPath)))
   const isFolderNamed = folders.some((folder) => text.includes(basename(folder).toLowerCase()))
   const isNamed = ({ path }: Noted): boolean => text.includes(basename(path).toLowerCase())
@@ -109,7 +123,8 @@ export async function watchSharedFolders(
         const found = await inspect?.(lookAt(path, ctx)).catch(() => null)
         saved.set(key, {
           ...file,
-          isOwn: found?.kind === 'allow',
+          // A file without any record is the employee's to write when the command names it, like with `cp`.
+          isOwn: found?.kind === 'allow' && (found.reason !== 'no_record' || isNamed(noted.get(key)!)),
           ...(found?.kind === 'block'
             ? { author: found.author.actorName, freeName: found.suggestedFileName }
             : {})
@@ -155,7 +170,7 @@ export async function settleSharedAfterCommand(
     return null
   }
   const isQuick = Date.now() - watch.since <= QUICK_MS
-  const now = await noteFolders(ctx.writableAllowedDirs ?? [])
+  const { noted: now, isWhole } = await noteFolders(ctx.writableAllowedDirs ?? [])
   const outcome: SharedOutcome = { changed: [], changedWithoutCopy: [] }
   const lines: string[] = []
   for (const [key, { path, stamp }] of watch.noted) {
@@ -163,7 +178,7 @@ export async function settleSharedAfterCommand(
     if (
       watch.expected.has(key) ||
       now.get(key)?.stamp === stamp ||
-      (isGone && now.size >= MAX_NOTED) ||
+      (isGone && !isWhole) ||
       isWrittenByOthers(key, watch.since, ctx.botId ?? ctx.initialBotId ?? undefined)
     ) {
       continue

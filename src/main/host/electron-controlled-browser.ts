@@ -174,7 +174,8 @@ export const electronControlledBrowserBridge: ControlledBrowserHostBridge = {
       pageTitle: page.pageTitle,
       challengeDetected: page.challengeDetected,
       element: ref ? (page.elementsByRef.get(ref) ?? null) : null,
-      filledIn: page.filledIn
+      filledIn: page.filledIn,
+      hasMoneyWords: page.hasMoneyWords
     }
   },
 

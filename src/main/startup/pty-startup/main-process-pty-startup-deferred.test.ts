@@ -122,4 +122,26 @@ describe('deferred PTY startup shellPath gate, eager agentHookServer, and admin 
     // agentHookServer must not be started twice when on-demand PTY startup runs.
     expect(mocks.agentHookStart).toHaveBeenCalledTimes(1)
   })
+
+  it('opens the window after twelve seconds when the hook server never answers', async () => {
+    vi.resetModules()
+    vi.useFakeTimers()
+    try {
+      mocks.agentHookStart.mockImplementationOnce(() => new Promise<void>(() => {}))
+      const mod = await import('./main-process-pty-startup')
+      const stateMod = await import('../main-process-state')
+      stateMod.mainProcessState.store = null
+      stateMod.mainProcessState.isServeMode = false
+      let isReady = false
+      void mod.startTerminalRuntimeStartupServicesIfNeeded().firstWindowReady.then(() => {
+        isReady = true
+      })
+      await vi.advanceTimersByTimeAsync(11_900)
+      expect(isReady).toBe(false)
+      await vi.advanceTimersByTimeAsync(200)
+      expect(isReady).toBe(true)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
 })
