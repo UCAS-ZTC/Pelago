@@ -44,6 +44,7 @@ import type {
 import { testOrcaSessionId } from '../../shared/agent-session/identity/orca-session-address-test-fixture'
 import type { BotRequestRecord } from './bot-request-view'
 import { TerminalHostCapError } from '../../shared/terminal/pty/lifecycle/terminal-host-cap-refusal'
+import { TOOL_RESULT_SOURCE } from '../../shared/ztc-bots/pelago-tool-result-notice-text'
 import { exposeUtcTimestamp } from '../runtime/orchestration/db/utc-timestamp'
 
 // How a request another agent sent ends back at its asker: the chat's real journal says which turn
@@ -54,6 +55,10 @@ const live = vi.hoisted((): { reads: unknown } => ({ reads: null }))
 vi.mock('./bot-session-tabs', async (original) => ({
   ...(await original<typeof SessionTabs>()),
   botOfSession: () => ({ id: 'helper' })
+}))
+vi.mock('../pelago-tools/entrance/tool-entrance-runtime', async (original) => ({
+  ...(await original<Record<string, unknown>>()),
+  isTurnWaitingForToolResult: (_sessionId: string, turnId: string) => turnId === 'turn-waits'
 }))
 vi.mock('./bot-chat-session', async (original) => ({
   ...(await original<typeof ChatSession>()),
@@ -204,9 +209,9 @@ function send(
   id: string,
   messageId: string,
   scoped: AgentJournalItemIdentity | null,
-  answered: { turn: AgentJournalItemIdentity; via: AgentJournalTurnJoin }
+  answered: { turn: AgentJournalItemIdentity; via: AgentJournalTurnJoin },
+  body: AgentJournalMessageItem = mail(id, messageId)
 ): void {
-  const body = mail(id, messageId)
   transaction(() =>
     applyJournalDomainSubmission(
       journalDb,
@@ -438,6 +443,24 @@ it('a turn woken by a worker report settles the acting turn before it, never one
 
   await settleBotRequestTurn(runtime(), 'chat', 'turn-r', { outcome: 'success' })
   expect([r1, r2].map((id) => db.getBotRequestOutcome(id))).toEqual(['unanswered', null])
+})
+
+it('a turn that ended to wait for a yes keeps the request open; the turn its result opens settles it', async () => {
+  const id = request('restart the server')
+  send('m1', id, null, { turn: TURN_A, via: 'start' })
+  turn('turn-a', 'm1', 'success')
+  await settleBotRequestTurn(runtime(), 'chat', 'turn-waits', { outcome: 'success' })
+  expect(db.getBotRequestOutcome(id)).toBeNull()
+
+  send('result', 'none', null, { turn: TURN_R, via: 'start' }, {
+    kind: 'message',
+    role: 'user',
+    blocks: [{ type: 'text', text: 'The request you were waiting for is done.' }],
+    memorySource: TOOL_RESULT_SOURCE
+  })
+  turn('turn-r', 'result', 'success')
+  await settleBotRequestTurn(runtime(), 'chat', 'turn-r', { outcome: 'success' })
+  expect(db.getBotRequestOutcome(id)).toBe('unanswered')
 })
 
 // A send the chat's agent never started for (the M4 stall: every start hung, so Orca stopped it)
