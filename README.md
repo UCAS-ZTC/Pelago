@@ -10,7 +10,7 @@
 
 同时让几个 AI 干活时，你得在聊天窗口之间传话、盯着谁卡住了、自己检查每份结果；Pelago 在你的电脑上把它们组织成一家公司：你交代任务，AI 员工分工、执行、检查，再把结果交给你。
 
-- **一句话派活**：告诉幕僚长（负责统筹的 AI 员工）要做什么，它分给合适的员工，检查后向你汇报。
+- **一句话派活**：告诉幕僚长（负责统筹的 AI 员工，软件里默认叫“总裁助理”，称呼可以改）要做什么，它分给合适的员工，检查后向你汇报。
 - **少被打断**：默认只有对外发布、花钱、删改别人的东西等五种事需要你同意。
 - **重复的工作自动做**：存成工作流程或定时任务，检查不合格就退回重做。
 - **直接处理文件**：员工可以读写 Word、Excel、PowerPoint，也可以改代码、跑测试。
@@ -20,7 +20,7 @@
 <p align="center">
   <img src="docs/assets/readme/pelago-ui-briefing.png" alt="Pelago 首页“简报”" width="100%" />
   <br />
-  首页“简报”。图为早期版本；0.2.23 起首页改为“等我拍板”“昨天至今”“花费与异常”三张卡，底部有给幕僚长派活的输入条。
+  首页“简报”：等我拍板的事、昨天至今的结果、花费，底部的输入条用来给幕僚长派活（示例公司）。
 </p>
 
 <div align="center">
@@ -103,7 +103,13 @@ macOS 和 Linux 没有安装包，只能[从源码运行](#从源码运行)。
 
 ## 界面
 
-以下截图来自早期版本，部分名称和布局已经改变。界面有浅色和深色主题，支持简体中文、繁體中文和 English。
+图中是一家示例公司，数据都是编的。界面有浅色和深色主题，支持简体中文、繁體中文和 English。
+
+<p align="center">
+  <img src="docs/assets/readme/pelago-ui-chat.png" alt="和幕僚长的聊天" width="100%" />
+  <br />
+  <strong>聊天</strong>：幕僚长问了同事，回复引用在提问的那条消息里，最后交出 Word 文件
+</p>
 
 <table>
   <tr>
@@ -122,12 +128,12 @@ macOS 和 Linux 没有安装包，只能[从源码运行](#从源码运行)。
     <td width="50%" valign="top">
       <img src="docs/assets/readme/pelago-ui-sop-pipeline.png" alt="Pelago 工作流程" width="100%" />
       <br />
-      <strong>工作流程</strong>：右侧是一次运行，第一轮没通过检查，退回重做后通过（示例数据）
+      <strong>工作流程</strong>：右侧是一次运行，第一轮没通过检查，退回重做后通过
     </td>
     <td width="50%" valign="top">
       <img src="docs/assets/readme/pelago-ui-evidence.png" alt="Pelago 来源核对" width="100%" />
       <br />
-      <strong>来源核对</strong>：原文是 18.5%，写成 81.5% 的一条被标红（示例数据）
+      <strong>来源核对</strong>：原文是 18.5%，写成 81.5% 的一条被标红
     </td>
   </tr>
 </table>

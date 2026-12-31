@@ -10,7 +10,7 @@
 
 When you have several AI agents at work, you end up passing messages between chat windows, watching for the one that is stuck and checking every result yourself; Pelago organizes them as a company on your own computer: you give the task, and the AI employees divide it up, do it, check it and bring you the result.
 
-- **Assign work in one sentence.** Tell the chief of staff (the AI employee who coordinates) what you need. It picks the right employees, checks their work and reports back.
+- **Assign work in one sentence.** Tell the chief of staff (the AI employee who coordinates; the app says “Executive Coordinator” until you choose another title) what you need. It picks the right employees, checks their work and reports back.
 - **Fewer interruptions.** By default only five kinds of matter need your approval, such as publishing, spending money or deleting what belongs to others.
 - **Automate recurring work.** Save it as a workflow or a scheduled task. Work that fails a check goes back to be redone.
 - **Work on real files.** Employees read and write Word, Excel and PowerPoint files, change code and run tests.
@@ -18,9 +18,9 @@ When you have several AI agents at work, you end up passing messages between cha
 - **Keep data on your computer.** Chats, memory and keys are stored locally.
 
 <p align="center">
-  <img src="docs/assets/readme/pelago-ui-briefing.png" alt="Pelago home page, called Briefing" width="100%" />
+  <img src="docs/assets/readme/pelago-ui-briefing.en.png" alt="Pelago home page, called Briefing" width="100%" />
   <br />
-  The home page, called Briefing, in an early version with the Chinese interface. Since 0.2.23 it has three cards (“Needs your decision”, “Yesterday to today”, “Spend & anomalies”) and an input bar at the bottom for giving work to the chief of staff.
+  The home page, called Briefing: what needs your decision, results since yesterday, spending, and an input bar for giving work to the chief of staff (demo company).
 </p>
 
 <div align="center">
@@ -103,31 +103,37 @@ Includes a file browser, code editor, terminal, Git and an AI coding assistant. 
 
 ## Screenshots
 
-These screenshots show the Chinese interface of early versions; some names and layouts have changed. Pelago has light and dark themes and is available in English, Simplified Chinese and Traditional Chinese.
+The pictures show a demo company with made-up data. Pelago has light and dark themes and is available in English, Simplified Chinese and Traditional Chinese.
+
+<p align="center">
+  <img src="docs/assets/readme/pelago-ui-chat.en.png" alt="A chat with the chief of staff" width="100%" />
+  <br />
+  <strong>Chat</strong>: the chief of staff asked a colleague, whose reply is quoted in the message that asked, and hands over a Word file
+</p>
 
 <table>
   <tr>
     <td width="50%" valign="top">
-      <img src="docs/assets/readme/pelago-ui-org.png" alt="Pelago organization chart" width="100%" />
+      <img src="docs/assets/readme/pelago-ui-org.en.png" alt="Pelago organization chart" width="100%" />
       <br />
       <strong>Organization</strong>: departments, employees and reporting lines
     </td>
     <td width="50%" valign="top">
-      <img src="docs/assets/readme/pelago-ui-shared-brain.png" alt="Pelago Shared Brain" width="100%" />
+      <img src="docs/assets/readme/pelago-ui-shared-brain.en.png" alt="Pelago Shared Brain" width="100%" />
       <br />
       <strong>Shared Brain</strong>: rules that every employee should remember
     </td>
   </tr>
   <tr>
     <td width="50%" valign="top">
-      <img src="docs/assets/readme/pelago-ui-sop-pipeline.png" alt="Pelago workflows" width="100%" />
+      <img src="docs/assets/readme/pelago-ui-sop-pipeline.en.png" alt="Pelago workflows" width="100%" />
       <br />
-      <strong>Workflows</strong>: on the right, a run that failed its first check, was redone and then passed (sample data)
+      <strong>Workflows</strong>: on the right, a run that failed its first check, was redone and then passed
     </td>
     <td width="50%" valign="top">
-      <img src="docs/assets/readme/pelago-ui-evidence.png" alt="Pelago source checking" width="100%" />
+      <img src="docs/assets/readme/pelago-ui-evidence.en.png" alt="Pelago source checking" width="100%" />
       <br />
-      <strong>Source checking</strong>: the original says 18.5%, so the statement with 81.5% is marked red (sample data)
+      <strong>Source checking</strong>: the original says 18.5%, so the statement with 81.5% is marked red
     </td>
   </tr>
 </table>
