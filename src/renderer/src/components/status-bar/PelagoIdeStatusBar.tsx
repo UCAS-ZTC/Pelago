@@ -175,7 +175,7 @@ export function PelagoIdeStatusBar({
         className="relative flex h-6 min-h-[24px] shrink-0 items-center justify-between gap-2 overflow-clip border-t border-border bg-sidebar pr-3 text-xs whitespace-nowrap select-none [overflow-clip-margin:3px]"
         onContextMenuCapture={onContextMenuCapture}
       >
-        <div className="flex min-w-0 flex-1 items-center gap-2">
+        <div className="flex shrink-0 items-center gap-2">
           <PelagoIdeStatusBarRemoteMenu
             busyKey={busyKey}
             setBusyKey={setBusyKey}
@@ -252,6 +252,10 @@ export function PelagoIdeStatusBar({
             </span>
           </button>
 
+        </div>
+
+        {/* Takes what is left, and gives way first when the window is narrow. */}
+        <div className="flex min-w-0 flex-1 items-center overflow-hidden">
           {controller.hasEnabledExternalUsageProviders ? (
             <StatusBarUsageArea controller={controller} />
           ) : null}
