@@ -27,6 +27,81 @@ export abstract class RuntimeSessionTabsInventoryPublication extends OrcaRuntime
     )
   }
 
+  /** Open chat tabs in a bot's home with main-known pin and active-tab markers for safe retention sweeps. */
+  async listBotHomeChatTabStates(worktreeId: string): Promise<{
+    tabs: { tabId: string; sessionId: string; title: string; isActive: boolean; isPinned: boolean }[]
+    activeSessionIds: string[]
+    pinnedSessionIds: string[]
+  }> {
+    this.hydrateHeadlessMobileSessionTabsFromWorkspaceSession(worktreeId, {
+      allowAttachedWindow: true,
+      onlyRuntimeOwnedTerminals: true
+    })
+    this.hydrateHeadlessMobileSessionTabsFromWorkspaceSession(worktreeId)
+    const snapshot = await this.getMobileSessionTabsForWorktree(worktreeId, undefined, {
+      includeAgentSenders: false
+    })
+    const session = this.getWorkspaceSessionForWorktree(worktreeId)
+    const activeTabIds = new Set<string>()
+    if (snapshot.activeTabId) {
+      activeTabIds.add(snapshot.activeTabId)
+    }
+    for (const group of snapshot.tabGroups ?? []) {
+      if (group.activeTabId) {
+        activeTabIds.add(group.activeTabId)
+      }
+    }
+    const savedActive = session?.activeTabIdByWorktree?.[worktreeId]
+    if (savedActive) {
+      activeTabIds.add(savedActive)
+    }
+    for (const group of session?.tabGroups?.[worktreeId] ?? []) {
+      if (group.activeTabId) {
+        activeTabIds.add(group.activeTabId)
+      }
+    }
+    for (const byWorktree of Object.values(this.clientSessionTabSelections.serialize())) {
+      const sel = byWorktree[worktreeId]
+      if (sel?.activeTabId) {
+        activeTabIds.add(sel.activeTabId)
+      }
+    }
+    const pinnedTabIds = new Set<string>()
+    const pinnedSessionIds = new Set<string>()
+    const activeSessionIds = new Set<string>()
+    for (const savedTab of session?.unifiedTabs?.[worktreeId] ?? []) {
+      if (savedTab.contentType !== 'agent-session') {
+        continue
+      }
+      if (savedTab.isPinned === true) {
+        pinnedTabIds.add(savedTab.id)
+        pinnedSessionIds.add(savedTab.entityId)
+      }
+      if (activeTabIds.has(savedTab.id)) {
+        activeSessionIds.add(savedTab.entityId)
+      }
+    }
+    const tabs = snapshot.tabs.flatMap((tab) => {
+      if (tab.type !== 'agent-session') {
+        return []
+      }
+      const isActive = tab.isActive || activeTabIds.has(tab.id)
+      const isPinned = pinnedTabIds.has(tab.id) || pinnedSessionIds.has(tab.sessionId)
+      if (isActive) {
+        activeSessionIds.add(tab.sessionId)
+      }
+      if (isPinned) {
+        pinnedSessionIds.add(tab.sessionId)
+      }
+      return [{ tabId: tab.id, sessionId: tab.sessionId, title: tab.title, isActive, isPinned }]
+    })
+    return {
+      tabs,
+      activeSessionIds: [...activeSessionIds],
+      pinnedSessionIds: [...pinnedSessionIds]
+    }
+  }
+
   protected waitForSessionTabsInventoryPublication(signal?: AbortSignal): Promise<void> {
     if (this.getAuthoritativeSessionTabsInventoryEpoch() !== null) {
       return Promise.resolve()

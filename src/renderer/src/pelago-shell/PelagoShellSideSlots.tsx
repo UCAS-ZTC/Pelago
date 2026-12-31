@@ -45,7 +45,9 @@ export function usePelagoOverlayRightSidebarReserve(
   return useAppStore((s) =>
     !narrowMode &&
     s.rightSidebarOpen &&
-    (s.rightSidebarTab === 'vault' || (!hasBotOrGroup && s.rightSidebarTab === 'bot-activity'))
+    (s.rightSidebarTab === 'vault' ||
+      (hasBotOrGroup && s.rightSidebarTab === 'bot-chats') ||
+      (!hasBotOrGroup && s.rightSidebarTab === 'bot-activity'))
       ? s.rightSidebarWidth + (s.activityBarPosition === 'side' ? 40 : 0)
       : 0
   )

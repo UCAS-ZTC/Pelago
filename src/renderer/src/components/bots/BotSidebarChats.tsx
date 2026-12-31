@@ -30,8 +30,7 @@ import { BotSidebarOlderToggle } from './BotSidebarOlderChats'
 import { FinishedTaskChatsSection } from './FinishedTaskChatsToggle'
 import { RoutineRunChatsSection } from './RoutineRunChatsSection'
 import {
-  splitBotSidebarFinishedTasks,
-  splitBotSidebarRoutineRuns,
+  splitBotSidebarFoldedChats,
   useFinishedTaskFoldContext
 } from './use-finished-task-chats'
 import {
@@ -150,13 +149,9 @@ export function BotSidebarChats({
     [reveal, revealWorker]
   )
   const foldCtx = useFinishedTaskFoldContext(bot, chats)
-  const { active: nonFinishedViews, finishedTasks: finishedViews } = useMemo(
-    () => splitBotSidebarFinishedTasks(view.chats, chats, foldCtx),
+  const { active: activeViews, finishedTasks: finishedViews, routineGroups } = useMemo(
+    () => splitBotSidebarFoldedChats(view.chats, chats, foldCtx),
     [view.chats, chats, foldCtx]
-  )
-  const { active: activeViews, routineGroups } = useMemo(
-    () => splitBotSidebarRoutineRuns(nonFinishedViews, chats, foldCtx),
-    [nonFinishedViews, chats, foldCtx]
   )
   const { recent, older } = useBotSidebarOlderChats({
     bot,

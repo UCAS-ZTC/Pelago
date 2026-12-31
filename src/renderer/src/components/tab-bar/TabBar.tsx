@@ -82,8 +82,13 @@ function TabBarInner(props: TabBarProps): React.JSX.Element {
     () => findPinnedHomeTabId(projectedItems.orderedItems, homeBotFor),
     [projectedItems.orderedItems, homeBotFor]
   )
-  const { visibleOrderedItems, foldedFinishedTasks, onSelectFinishedTask } =
-    useTabBarFinishedTaskFolding({
+  const {
+    visibleOrderedItems,
+    foldedFinishedTasks,
+    archivedCount,
+    onSelectFinishedTask,
+    onOpenArchivedChats
+  } = useTabBarFinishedTaskFolding({
       bot,
       worktreeId,
       groupId: runtime.resolvedGroupId,
@@ -206,7 +211,9 @@ function TabBarInner(props: TabBarProps): React.JSX.Element {
       bot,
       botGroup,
       foldedFinishedTasks,
-      onSelectFinishedTask
+      archivedFinishedCount: archivedCount,
+      onSelectFinishedTask,
+      onOpenArchivedChats
     },
     t
   )

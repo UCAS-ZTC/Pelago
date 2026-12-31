@@ -44,6 +44,10 @@ import type {
   AgentListPublication,
   AgentPaneActivityChange
 } from '../../../../shared/agent-status/presentation/agent-list-status'
+import type {
+  ArchivedChatTabCloseReply,
+  ArchivedChatTabCloseRequest
+} from '../../../../shared/workspace-layout/client-views/session-tab-close'
 
 export type RuntimeNotifier = {
   automationsChanged?(payload: {
@@ -150,6 +154,10 @@ export type RuntimeNotifier = {
   /** `userInitiated` lets a chat tab move the window to another worktree. */
   focusEditorTab?(tabId: string, worktreeId: string, options?: { userInitiated: true }): void
   closeSessionTab?(tabId: string, worktreeId: string): void | Promise<void>
+  /** Closes an archived chat tab only after verifying live pin, active, and unsent-draft state. */
+  closeArchivedChatTab?(
+    request: Omit<ArchivedChatTabCloseRequest, 'requestId'>
+  ): Promise<Omit<ArchivedChatTabCloseReply, 'requestId'>>
   moveSessionTab?(worktreeId: string, move: RuntimeMobileSessionTabMove): void
   /** The window moves a client's pane to a new tab, since it owns the layout; rejects when it cannot answer. */
   movePaneToNewTab?(

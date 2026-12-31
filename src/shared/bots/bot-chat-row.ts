@@ -32,6 +32,8 @@ export type BotChatRow = {
   finishedTask?: BotChatRowFinishedTask
   /** Set when this chat belongs to a finished scheduled or event-triggered run. */
   routineRun?: BotChatRowRoutineRun
+  /** True when this folded finished-task or routine-run chat has been quiet for at least 7 days. */
+  archived?: true
 }
 
 /** Why one of a bot's chats takes no mail, from the delivery check's own refusal. */

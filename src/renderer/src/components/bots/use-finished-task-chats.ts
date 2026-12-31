@@ -1,4 +1,4 @@
-// Shared renderer state for folding finished-task chats: active tabs, pinned tabs, and 24h speech expiry.
+// Shared renderer state for folding and archiving finished-task and routine-run chats.
 import { useCallback, useMemo } from 'react'
 import { useShallow } from 'zustand/react/shallow'
 import { useNowSnapshot } from '@/lib/window-activity/use-now'
@@ -6,7 +6,12 @@ import { useAppStore } from '@/store'
 import type { Bot } from '../../../../shared/bot-types'
 import type { BotChatTreeChat } from '../../../../shared/bots/bot-chat-tree'
 import {
-  nextFinishedTaskFoldExpiry,
+  archivedChatExpiryAt,
+  isArchivedChat,
+  partitionBotChatsWithArchive
+} from '../../../../shared/bots/bot-archived-chats'
+import {
+  finishedTaskSpokenGraceUntil,
   partitionFinishedTaskChats,
   shouldFoldFinishedTaskChat,
   type FinishedTaskFoldContext
@@ -37,7 +42,53 @@ export function indexChatsBySessionId(
   return byId
 }
 
-/** Splits sidebar chat views into active vs folded finished tasks, merging non-closed historical finished chats. */
+function makeHistoricalSidebarView(chat: BotChatTreeChat): BotSidebarChatView<Worktree> {
+  return {
+    chat,
+    foldable: false,
+    open: false,
+    trailing: chat.lastActiveAt > 0 ? { kind: 'time', at: chat.lastActiveAt } : null,
+    lines: [],
+    paging: null,
+    steps: 0
+  }
+}
+
+/**
+ * Single-pass sidebar split into active chats, non-archived finished tasks, non-archived
+ * per-task routine groups, and the archived count (merging untabbed historical chats).
+ */
+export function splitBotSidebarFoldedChats(
+  views: readonly BotSidebarChatView<Worktree>[],
+  allChats: readonly BotChatTreeChat[],
+  foldCtx: FinishedTaskFoldContext
+): {
+  active: BotSidebarChatView<Worktree>[]
+  finishedTasks: BotSidebarChatView<Worktree>[]
+  routineGroups: RoutineRunTaskGroup<BotSidebarChatView<Worktree>>[]
+  archivedCount: number
+} {
+  const listedIds = new Set(views.map((chatView) => chatView.chat.chatId))
+  const combined: BotSidebarChatView<Worktree>[] = [...views]
+  for (const chat of allChats) {
+    if (
+      !listedIds.has(chat.chatId) &&
+      !chat.closed &&
+      (shouldFoldFinishedTaskChat(chat, foldCtx) || shouldFoldRoutineRunChat(chat, foldCtx))
+    ) {
+      combined.push(makeHistoricalSidebarView(chat))
+    }
+  }
+  const split = partitionBotChatsWithArchive(combined, (chatView) => chatView.chat, foldCtx)
+  return {
+    active: split.active,
+    finishedTasks: split.finishedTasks,
+    routineGroups: split.routineGroups,
+    archivedCount: split.archived.length
+  }
+}
+
+/** Splits sidebar chat views into active vs non-archived folded finished tasks. */
 export function splitBotSidebarFinishedTasks(
   views: readonly BotSidebarChatView<Worktree>[],
   allChats: readonly BotChatTreeChat[],
@@ -47,30 +98,30 @@ export function splitBotSidebarFinishedTasks(
   const listedIds = new Set(views.map((chatView) => chatView.chat.chatId))
   const extraFinished: BotSidebarChatView<Worktree>[] = []
   for (const chat of allChats) {
-    if (!listedIds.has(chat.chatId) && !chat.closed && shouldFoldFinishedTaskChat(chat, foldCtx)) {
-      extraFinished.push({
-        chat,
-        foldable: false,
-        open: false,
-        trailing: chat.lastActiveAt > 0 ? { kind: 'time', at: chat.lastActiveAt } : null,
-        lines: [],
-        paging: null,
-        steps: 0
-      })
+    if (
+      !listedIds.has(chat.chatId) &&
+      !chat.closed &&
+      shouldFoldFinishedTaskChat(chat, foldCtx) &&
+      !isArchivedChat(chat, foldCtx)
+    ) {
+      extraFinished.push(makeHistoricalSidebarView(chat))
     }
   }
+  const visibleFinished = split.finishedTasks.filter(
+    (chatView) => !isArchivedChat(chatView.chat, foldCtx)
+  )
   if (extraFinished.length === 0) {
-    return split
+    return { active: split.active, finishedTasks: visibleFinished }
   }
   const merged = partitionFinishedTaskChats(
-    [...split.finishedTasks, ...extraFinished],
+    [...visibleFinished, ...extraFinished],
     (chatView) => chatView.chat,
     foldCtx
   ).finishedTasks
   return { active: split.active, finishedTasks: merged }
 }
 
-/** Splits sidebar chat views into active vs folded per-task routine run groups, including untabbed clean runs. */
+/** Splits sidebar chat views into active vs non-archived per-task routine run groups. */
 export function splitBotSidebarRoutineRuns(
   views: readonly BotSidebarChatView<Worktree>[],
   allChats: readonly BotChatTreeChat[],
@@ -81,25 +132,22 @@ export function splitBotSidebarRoutineRuns(
 } {
   const split = partitionRoutineRunChats(views, (chatView) => chatView.chat, foldCtx)
   const listedIds = new Set(views.map((chatView) => chatView.chat.chatId))
+  const visibleItems = split.routineGroups
+    .flatMap((group) => group.items)
+    .filter((chatView) => !isArchivedChat(chatView.chat, foldCtx))
   const extraRoutine: BotSidebarChatView<Worktree>[] = []
   for (const chat of allChats) {
-    if (!listedIds.has(chat.chatId) && !chat.closed && shouldFoldRoutineRunChat(chat, foldCtx)) {
-      extraRoutine.push({
-        chat,
-        foldable: false,
-        open: false,
-        trailing: chat.lastActiveAt > 0 ? { kind: 'time', at: chat.lastActiveAt } : null,
-        lines: [],
-        paging: null,
-        steps: 0
-      })
+    if (
+      !listedIds.has(chat.chatId) &&
+      !chat.closed &&
+      shouldFoldRoutineRunChat(chat, foldCtx) &&
+      !isArchivedChat(chat, foldCtx)
+    ) {
+      extraRoutine.push(makeHistoricalSidebarView(chat))
     }
   }
-  if (extraRoutine.length === 0) {
-    return split
-  }
   const merged = partitionRoutineRunChats(
-    [...split.routineGroups.flatMap((g) => g.items), ...extraRoutine],
+    [...visibleItems, ...extraRoutine],
     (chatView) => chatView.chat,
     foldCtx
   ).routineGroups
@@ -107,10 +155,10 @@ export function splitBotSidebarRoutineRuns(
 }
 
 /**
- * Computes live folding context for a bot's finished-task chats:
+ * Computes live folding & archiving context for a bot's chats:
  * - `activeSessionIds`: tabs the owner is currently viewing (across split groups in this bot's desk)
  * - `pinnedSessionIds`: tabs explicitly pinned by the owner
- * - `now`: advances only while at least one finished-task chat has an unexpired 24h post-speech window
+ * - `now`: advances only when a 24h post-speech window or 7-day archive threshold actually crosses
  */
 export function useFinishedTaskFoldContext(
   bot: Pick<Bot, 'hostId' | 'folderWorkspaceId'> | null,
@@ -191,9 +239,13 @@ export function useFinishedTaskFoldContext(
   const expiryTimes = useMemo(() => {
     const times: number[] = []
     for (const chat of chats) {
-      const next = nextFinishedTaskFoldExpiry([chat], Number.NEGATIVE_INFINITY)
-      if (next !== null) {
-        times.push(next)
+      const speechUntil = finishedTaskSpokenGraceUntil(chat)
+      if (speechUntil !== null) {
+        times.push(speechUntil)
+      }
+      const archiveAt = archivedChatExpiryAt(chat)
+      if (archiveAt !== null) {
+        times.push(archiveAt)
       }
     }
     times.sort((a, b) => a - b)
@@ -223,7 +275,13 @@ export function useFinishedTaskFoldContext(
     countExpired,
     countExpired(0) < expiryTimes.length
   )
-  const now = expiredCount === 0 ? 0 : expiryTimes[expiredCount - 1]!
+  // Step `now` only across actual fold/archive boundaries so memoized partitions stay stable between ticks.
+  const now =
+    expiredCount > 0
+      ? expiryTimes[expiredCount - 1]!
+      : expiryTimes.length > 0
+        ? Math.max(1, expiryTimes[0]! - 1)
+        : 1
 
   return useMemo(
     () => ({ now, activeSessionIds, pinnedSessionIds }),

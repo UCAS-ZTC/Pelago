@@ -64,8 +64,15 @@ export function computePelagoBaseVisibility(input: {
     !hasBotOrGroup &&
     layout.rightSidebarOpen === true &&
     layout.rightSidebarTab === 'bot-activity'
+  const showBotChatsRightSidebar =
+    hasBotOrGroup &&
+    layout.rightSidebarOpen === true &&
+    layout.rightSidebarTab === 'bot-chats'
   const rightSidebarAllowed =
-    (!isEngineeringMode && !hasBotOrGroup) || showVaultRightSidebar || showWorkersRightSidebar
+    (!isEngineeringMode && !hasBotOrGroup) ||
+    showVaultRightSidebar ||
+    showWorkersRightSidebar ||
+    showBotChatsRightSidebar
   const showDesktopRightSidebar = !narrowMode && rightSidebarAllowed
   const showNarrowRightSidebar =
     narrowMode && !layout.zenMode && layout.rightSidebarOpen === true && rightSidebarAllowed
