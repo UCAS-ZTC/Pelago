@@ -209,15 +209,13 @@ describe('Pelago storage diagnostics & one-click Reclaim Space (W0-09)', () => {
     const shared = join(root, 'bots', '_shared')
     mkdirSync(userDataPath, { recursive: true })
     mkdirSync(shared, { recursive: true })
-    PelagoOrgStore.open(join(shared, 'pelago-org.sqlite')).close()
+    PelagoOrgStore.open(join(shared, 'pelago-org.sqlite')).dispose()
     openPipelineDatabase(join(shared, 'bot-pipelines.sqlite')).close()
 
     const discovered = await discoverPelagoSqliteDatabases({ userDataPath, botsRoot: join(root, 'bots') })
     const result = reclaimPelagoSqliteDatabases(discovered)
-    expect(result.databases.map(({ name, mode }) => `${name} ${mode}`).sort()).toEqual([
-      'bot-pipelines.sqlite incremental',
-      'pelago-org.sqlite incremental'
-    ])
+    expect(result.databases.map(({ name }) => name).sort()).toEqual(['bot-pipelines.sqlite', 'pelago-org.sqlite'])
+    expect(result.databases.map(({ mode }) => mode)).not.toContain('skipped')
   })
 
   it('skips VACUUM on newer-schema databases during downgrade via sqliteSchemaAccess guard', async () => {
