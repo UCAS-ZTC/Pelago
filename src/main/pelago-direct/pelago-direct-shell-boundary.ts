@@ -287,9 +287,14 @@ export function classifyShellBoundary(input: {
     primary.boundary === 'outside_tool'
       ? primary.boundary
       : null
+  const uniqueTargets = new Set(findings.map((f) => f.target ?? ''))
+  const target =
+    (uniform || (uniqueBoundaries.size === 1 && uniqueTargets.size === 1)) && primary.target
+      ? primary.target
+      : undefined
   return {
     boundary: uniqueBoundaries.size === 1 ? primary.boundary : 'unclear',
-    ...(uniform && primary.target ? { boundaryTarget: primary.target } : {}),
+    ...(target ? { boundaryTarget: target } : {}),
     boundaryDetail: uniqueBoundaries.size === 1 ? primary.detail : { actionKind: 'unclear' },
     matterScope: balanced && uniform && scopeKind ? { kind: scopeKind, key: primary.scopeKey! } : null,
     ownerSaidSoRequest: balanced && uniform ? (primary.ownerRequest ?? null) : null

@@ -5,6 +5,7 @@ import { matchGovernedCollabCommand } from './pelago-direct-bot-collab-commands'
 import { matchGovernedTokens, isSafeSingleGovernedBotCommand } from './pelago-direct-bot-report-command'
 import { parseGovernedTokens } from './pelago-direct-command-tokenizer'
 import { employeeToolCommandFiles } from './pelago-direct-engine-commands'
+import { matchGovernedEventRuleFileCommand } from './pelago-direct-event-rule-file'
 import { judgeOwnCliChain, splitOwnCliChain } from './pelago-direct-governed-chain'
 import { ownFileMove } from './pelago-direct-own-file-moves'
 import {
@@ -77,6 +78,9 @@ function isSingleGovernedBotCommand(command: string, scope: DirectReadScope): bo
   if (matchCatalogHostCommand(command, scope) !== null) {
     return true
   }
+  if (matchGovernedEventRuleFileCommand(command, scope) !== null) {
+    return true
+  }
   const toolFiles = employeeToolCommandFiles(command, scope)
   if (toolFiles !== undefined) {
     return toolFiles !== null
@@ -108,7 +112,8 @@ export async function textFileRefusal(
   })
   const collabOpens = [
     ...(matchGovernedCollabCommand(command, scope, { includeOtherEngineOnly: false })?.opens ?? []),
-    ...(matchCatalogHostCommand(command, scope)?.opens ?? [])
+    ...(matchCatalogHostCommand(command, scope)?.opens ?? []),
+    ...(matchGovernedEventRuleFileCommand(command, scope)?.opens ?? [])
   ]
   const readPaths = [
     ...(ownTextFilesOf(command, scope) ?? []),

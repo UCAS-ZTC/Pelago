@@ -96,7 +96,8 @@ export function directFileToolForReadCommand(
     return null
   }
   const tokens = tokenizeStrictSingleCommand(
-    command.trim().replaceAll('\\', '/').replace(/[*?]/g, '_')
+    command.trim().replaceAll('\\', '/').replace(/[*?]/g, '_'),
+    { allowQuotedCommaLists: true }
   )
   const name = tokens?.[0]?.text.toLowerCase().replace(/\.exe$/, '')
   const tool = name ? TOOL_BY_COMMAND.get(name) : undefined

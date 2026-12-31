@@ -12,7 +12,7 @@ import { callsPelagoTools } from './pelago-calls-tools'
 
 /** The same for every employee; it stands in every prompt, so it stays this short. */
 const WORKFLOW_PLAN_RULE =
-  'Ask back at most once, only for what you cannot do without, all questions in one message; what you decide yourself goes into `assumptions`. Then say in two or three plain sentences what will happen and that it waits for the owner\'s yes; it is not active before that.'
+  'Ask back at most once, only for what you cannot do without, all questions in one message; what you decide yourself goes into `assumptions`. Then say in two or three plain sentences what will happen and that it waits for the owner\'s yes; it is not active before that. If refused, tell the owner plainly — never quietly switch to a scheduled task.'
 
 function buildLiveGovernanceMatrixSummary(
   self: Bot,

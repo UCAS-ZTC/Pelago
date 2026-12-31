@@ -1,12 +1,10 @@
 // Permission, read-only (`reply-only`/`look-around`) & plan policy classifier for Pelago Direct tools.
 import {
-  codexCommandShells,
   LOOK_AROUND_REFUSAL,
-  lookAroundCommandRefusal,
   REPLY_ONLY_REFUSAL,
-  runsOnlyOwnCliOrGh,
   type ReadOnlySessionMode
 } from '../bots/bot-look-around-policy'
+import { classifyLookAroundDirectToolPolicy } from './pelago-direct-look-around-policy'
 import type { ModelFabricIrTool } from '../model-fabric/model-fabric-ir-types'
 import type { PelagoDirectMcpToolMeta } from './pelago-direct-mcp-schema'
 import { classifyMcpDirectToolPolicy } from './pelago-direct-mcp-meta'
@@ -36,6 +34,7 @@ import { classifyPelagoBrowserCliWebGate } from './pelago-cli-browser-web-gate'
 import { isFreeCalcOrReadOnlyPython } from './pelago-direct-python-fs-check'
 import { isOwnAgentRead, isOwnCliRead, ownCliJsonRedirectToNewFile } from './pelago-direct-own-cli-read'
 import { plainLookRedirectReason } from './pelago-direct-file-read-command'
+import { isOwnSessionOverflowFilePathSync } from './pelago-direct-overflow-check'
 import { type DirectReadScope, isOwnFreeWrite, isOwnWorkingFile, isProtectedDirectRead, readableFolders } from './pelago-direct-plain-read'
 import { publicWebShellRedirectReason } from './pelago-direct-public-web-shell'
 import { isStrictReadOnlyShellCommand } from './pelago-direct-readonly-shell'
@@ -143,6 +142,7 @@ export function classifyDirectToolPolicy(
   args: Record<string, unknown>,
   ctx: DirectReadScope & {
     permissionMode: PelagoDirectPermissionMode
+    overflowBaseDir?: string
     interactionMode: PelagoDirectInteractionMode
     readOnlyMode: ReadOnlySessionMode | null
     alwaysAllowed: ReadonlySet<string>
@@ -186,27 +186,7 @@ export function classifyDirectToolPolicy(
   if (!isPelagoDirectToolName(toolName)) { return { decision: 'deny', reason: `Unknown tool "${toolName}".` } }
   if (ctx.readOnlyMode === 'reply-only') { return { decision: 'deny', reason: REPLY_ONLY_REFUSAL } }
   if (ctx.readOnlyMode === 'look-around') {
-    if (STRICT_READ_ONLY_TOOLS.has(toolName)) {
-      const readPath = toolName === 'read_file' ? readStr(args, 'path') : ''
-      if (readPath && isProtectedDirectRead(readPath, ctx)) {
-        return { decision: 'deny', reason: `Refusing to read sensitive credential file "${readPath}" in look-around mode.` }
-      }
-      return { decision: 'allow' }
-    }
-    if (toolName === 'run_shell') {
-      const cmd = readStr(args, 'command')
-      if (!cmd) { return { decision: 'deny', reason: 'Shell command cannot be empty.' } }
-      // Git stays with the stricter rules; the CLI and gh are held to the look's own allow-list below.
-      if (!isStrictReadOnlyShellCommand(cmd, { actsForOwner: ctx.actsForOwner !== false }) && !(ctx.actsForOwner !== false && runsOnlyOwnCliOrGh(cmd))) {
-        return { decision: 'deny', reason: `${LOOK_AROUND_REFUSAL} (command is not an allowed read-only shell command)` }
-      }
-      for (const shell of codexCommandShells(ctx.platform)) {
-        const refusal = lookAroundCommandRefusal(cmd, shell)
-        if (refusal !== null) { return { decision: 'deny', reason: `${LOOK_AROUND_REFUSAL} (${refusal})` } }
-      }
-      return { decision: 'allow' }
-    }
-    return { decision: 'deny', reason: LOOK_AROUND_REFUSAL }
+    return classifyLookAroundDirectToolPolicy(toolName, args, STRICT_READ_ONLY_TOOLS, ctx)
   }
   if (ctx.interactionMode === 'ask' && isPelagoDirectVaultToolName(toolName)) { return readOnlyInteractionRefusal('ask', `Tool "${toolName}"`) }
   const webOrVaultVerdict = classifyWebAndVaultDirectToolPolicy(toolName, args, ctx)
@@ -224,7 +204,11 @@ export function classifyDirectToolPolicy(
         : toolName === 'extract_grounded'
           ? readStr(args, 'file_path')
           : ''
-    if (readPath && isProtectedDirectRead(readPath, ctx)) {
+    if (
+      readPath &&
+      !(toolName === 'read_file' && isOwnSessionOverflowFilePathSync(ctx.sessionId, readPath, ctx.overflowBaseDir)) &&
+      isProtectedDirectRead(readPath, ctx)
+    ) {
       if (ctx.actsForOwner === false) {
         return { decision: 'deny', reason: `Refusing to read sensitive credential file "${readPath}" on an external/untrusted trigger.` }
       }

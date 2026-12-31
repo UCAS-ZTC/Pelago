@@ -65,22 +65,54 @@ export function parseDeleteCommandTarget(
   if (!DELETE_PROGS.has(cmd.program)) {
     return null
   }
+  const pushPathValue = (rawVal: string): void => {
+    const cleaned = rawVal.trim().replace(/,+$/, '')
+    if (!cleaned) {
+      return
+    }
+    // Split comma-joined paths (`'a','b'` -> `a,b`) when no spaces separate them.
+    if (cleaned.includes(',') && /[\\/]/.test(cleaned)) {
+      for (const piece of cleaned.split(',')) {
+        const part = piece.trim()
+        if (part) {
+          paths.push(part)
+        }
+      }
+      return
+    }
+    paths.push(cleaned)
+  }
   const paths: string[] = []
   for (let i = 0; i < cmd.args.length; i += 1) {
     const arg = cmd.args[i]!
     if (/^-(?:path|literalpath)$/i.test(arg) && cmd.args[i + 1]) {
-      paths.push(cmd.args[i + 1]!)
-      i += 1
+      let j = i + 1
+      while (j < cmd.args.length) {
+        const nextArg = cmd.args[j]!
+        if (
+          nextArg.startsWith('-') ||
+          (/^(?:del|rd|rmdir|erase)$/i.test(cmd.program) && nextArg.startsWith('/'))
+        ) {
+          break
+        }
+        pushPathValue(nextArg)
+        const hadTrailingComma = nextArg.trimEnd().endsWith(',')
+        j += 1
+        if (!hadTrailingComma) {
+          break
+        }
+      }
+      i = j - 1
       continue
     }
     if (arg === '--') {
-      paths.push(...cmd.args.slice(i + 1))
+      cmd.args.slice(i + 1).forEach(pushPathValue)
       break
     }
     if (arg.startsWith('-') || (/^(?:del|rd|rmdir|erase)$/i.test(cmd.program) && arg.startsWith('/'))) {
       continue
     }
-    paths.push(arg)
+    pushPathValue(arg)
   }
   if (paths.length === 0 || paths.some(hasDynamicShellToken)) {
     return { actionKind: 'lasting_delete', scopeDest: null, aliases: [], ownerSaidSoAllowed: false }

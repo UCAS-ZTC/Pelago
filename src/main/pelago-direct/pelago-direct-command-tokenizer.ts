@@ -35,6 +35,7 @@ export function tokenizeStrictSingleCommand(
     allowDoubleQuoteEscapes?: boolean
     allowGitFormatQuotes?: boolean
     allowSingleQuotedJson?: boolean
+    allowQuotedCommaLists?: boolean
   }
 ): ParsedToken[] | null {
   if (!raw || raw.length > MAX_BOT_COMMAND_CHARS || FORBIDDEN_UNIVERSAL_CHARS_RE.test(raw)) {
@@ -54,9 +55,11 @@ export function tokenizeStrictSingleCommand(
   let singleQuoteStartOffset = -1
   let singleQuoteNeedsJsonCheck = false
   let sawEscapedQuote = false
+  let expectAfterComma = false
   const allowDqEscapes = options?.allowDoubleQuoteEscapes === true
   const allowGitFormat = options?.allowGitFormatQuotes === true
   const allowSingleQuotedJson = options?.allowSingleQuotedJson === true
+  const allowQuotedCommaLists = options?.allowQuotedCommaLists === true
   const isGitFormatToken = (): boolean =>
     allowGitFormat &&
     (GIT_FORMAT_QUOTE_PREFIX_RE.test(current) ||
@@ -144,8 +147,35 @@ export function tokenizeStrictSingleCommand(
         tokenQuoted = false
         firstQuoteOffset = -1
         closedQuoteInToken = false
+        expectAfterComma = false
       }
       continue
+    }
+    if (allowQuotedCommaLists && ch === ',') {
+      if (expectAfterComma) {
+        return null
+      }
+      if (inToken) {
+        if (tokenQuoted) {
+          tokens.push({ text: current, wasQuoted: true, firstQuoteOffset })
+          current = ''
+          inToken = false
+          tokenQuoted = false
+          firstQuoteOffset = -1
+          closedQuoteInToken = false
+          expectAfterComma = true
+          continue
+        }
+        // Leave unquoted commas (e.g. `Get-ChildItem -LiteralPath memory,plans`) inside the raw token
+        // so callers that explicitly allow unquoted comma lists handle them while strict callers reject `,`.
+      } else {
+        const prev = tokens.at(-1)
+        if (!prev || tokens.length < 2 || !prev.wasQuoted) {
+          return null
+        }
+        expectAfterComma = true
+        continue
+      }
     }
     if (closedQuoteInToken) {
       return null
@@ -164,6 +194,7 @@ export function tokenizeStrictSingleCommand(
         singleQuoteNeedsJsonCheck = false
       }
       inToken = true
+      expectAfterComma = false
       if (!tokenQuoted) {
         tokenQuoted = true
         firstQuoteOffset = current.length
@@ -173,10 +204,14 @@ export function tokenizeStrictSingleCommand(
     if (FORBIDDEN_UNQUOTED_CHARS_RE.test(ch)) {
       return null
     }
+    if (expectAfterComma) {
+      return null
+    }
     current += ch
     inToken = true
+    expectAfterComma = false
   }
-  if (quote !== null) {
+  if (quote !== null || expectAfterComma) {
     return null
   }
   if (sawEscapedQuote && !isSafeUnderPowerShellRawQuotes(raw)) {

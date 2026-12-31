@@ -107,7 +107,7 @@ export const RESTART_CHECK_READINESS_COPY: Readonly<Record<PelagoDigestLocale, R
       summary: 'Found {{issues}} issue(s) and {{unchecked}} unchecked area(s).',
       issues: 'Needs attention:',
       dismissed: '({{count}} previously acknowledged item(s) hidden.)',
-      unchecked: 'Unchecked:',
+      unchecked: 'Unchecked (you must tell the owner these areas could not be checked):',
       line: '- {{subject}}: {{problem}} ({{fix}})'
     }
   },
@@ -165,7 +165,7 @@ export const RESTART_CHECK_READINESS_COPY: Readonly<Record<PelagoDigestLocale, R
       summary: '发现 {{issues}} 处问题，{{unchecked}} 项没查成。',
       issues: '需要处理：',
       dismissed: '另有 {{count}} 条已点“知道了”的提醒暂未显示。',
-      unchecked: '没查成的项目：',
+      unchecked: '没查成的项目（回复老板时必须明确告诉老板以下内容没能检查）：',
       line: '- {{subject}}：{{problem}}（{{fix}}）'
     }
   },
@@ -223,7 +223,7 @@ export const RESTART_CHECK_READINESS_COPY: Readonly<Record<PelagoDigestLocale, R
       summary: '發現 {{issues}} 處問題，{{unchecked}} 項沒查成。',
       issues: '需要處理：',
       dismissed: '另有 {{count}} 條已點「知道了」的提醒暫未顯示。',
-      unchecked: '沒查成的項目：',
+      unchecked: '沒查成的項目（回覆老闆時必須明確告訴老闆以下內容沒能檢查）：',
       line: '- {{subject}}：{{problem}}（{{fix}}）'
     }
   }

@@ -119,9 +119,15 @@ const GROUPS_FOR_ANOTHER_PROGRAM: ReadonlySet<string> = new Set([
   'open-url'
 ])
 
-/** `orca bot item --help` or `orca help bot item`: it prints how to use a command and runs nothing. */
+/** `orca bot item --help` (with optional `--json`) or `orca help bot item`: prints help and runs nothing. */
 export function asksForCliHelp(words: readonly string[]): boolean {
-  const path = words[0] === 'help' ? words.slice(1) : words.at(-1) === '--help' ? words.slice(0, -1) : null
+  const withoutJson = words.filter((word) => word !== '--json')
+  const path =
+    withoutJson[0] === 'help'
+      ? withoutJson.slice(1)
+      : withoutJson.at(-1) === '--help'
+        ? withoutJson.slice(0, -1)
+        : null
   return (
     path !== null &&
     (path.length === 0 || !GROUPS_FOR_ANOTHER_PROGRAM.has(path[0]!)) &&

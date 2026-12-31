@@ -3,6 +3,10 @@ import { JS_OPTIONS } from './pelago-direct-command-installers'
 import { namedArguments, type ShellCommand } from './pelago-direct-command-words'
 import type { GitPushRepoContext } from './pelago-direct-git-push-context'
 import {
+  formatGhPublishDisplay,
+  parseGhPublicPublishTarget
+} from './pelago-direct-boundary-gh-publish'
+import {
   hasDynamicShellToken,
   parseRepoUrlInfo,
   type ParsedCommandTarget
@@ -99,6 +103,10 @@ export function parseGhGlabTarget(
   if (GH_DESTRUCTIVE_SUB.has(sub2) || (sub1 === 'repo' && sub2 === 'delete')) {
     return { boundaryOverride: 'lasting_delete', actionKind: 'lasting_delete', displayTarget: display, scopeDest: null, aliases: [], ownerSaidSoAllowed: false }
   }
+  const publicPublish = parseGhPublicPublishTarget({ cmd, sub1, sub2, displayBase, display })
+  if (publicPublish) {
+    return publicPublish
+  }
   const hasVisibilityEdit = sub2 === 'edit' && cmd.args.some((a) => /^--visibility(?:=|$)/i.test(a))
   const isWorkflowRun = sub1 === 'workflow' && (sub2 === 'run' || sub2 === 'disable' || sub2 === 'enable')
   if (GH_DANGEROUS_TOP.has(sub1) || GH_STANDALONE_SUB.has(sub2) || hasVisibilityEdit || isWorkflowRun) {
@@ -108,8 +116,10 @@ export function parseGhGlabTarget(
   if (!GH_SCOPED_PAIRS.has(pair)) {
     return { boundaryOverride: 'unclear', actionKind: 'unclear', displayTarget: display, scopeDest: null, aliases: [], ownerSaidSoAllowed: false }
   }
+  const isPublishPair = sub1 === 'release' || pair === 'pr:create' || pair === 'mr:create'
+  const pairDisplay = formatGhPublishDisplay(cmd, sub1, sub2, displayBase, display)
   if (rawFlagRepo !== undefined && !flagRepo) {
-    return { actionKind: sub1 === 'release' ? 'publish' : 'web_send', displayTarget: display, scopeDest: null, aliases: [], ownerSaidSoAllowed: false }
+    return { actionKind: isPublishPair ? 'publish' : 'web_send', displayTarget: pairDisplay, scopeDest: null, aliases: [], ownerSaidSoAllowed: false }
   }
   const ghSubAction: 'pr' | 'issue' | 'release' =
     sub1 === 'release' ? 'release' : sub1 === 'issue' ? 'issue' : 'pr'
@@ -123,9 +133,9 @@ export function parseGhGlabTarget(
       ...(rawFlagRepo && rawFlagRepo !== flagRepo ? [rawFlagRepo] : [])
     ]
     return {
-      actionKind: sub1 === 'release' ? 'publish' : 'web_send',
+      actionKind: isPublishPair ? 'publish' : 'web_send',
       ghSubAction,
-      displayTarget: display,
+      displayTarget: pairDisplay,
       scopeDest: `${cmd.program}:${pair}:${repoKey}`,
       aliases: exactAliases,
       requiredDestinations: [{ primary: flagRepo, aliases: exactAliases }],
@@ -133,9 +143,9 @@ export function parseGhGlabTarget(
     }
   }
   return {
-    actionKind: sub1 === 'release' ? 'publish' : 'web_send',
+    actionKind: isPublishPair ? 'publish' : 'web_send',
     ghSubAction,
-    displayTarget: display,
+    displayTarget: pairDisplay,
     scopeDest: `${cmd.program}:${pair}:${repoKey}`,
     aliases: [host, cmd.program === 'gh' ? 'github' : 'gitlab', ...(repo ? [repo, repo.split('/').at(-1) ?? ''] : [])].filter(Boolean),
     isSingleDefaultDestination: false

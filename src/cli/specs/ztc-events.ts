@@ -1,5 +1,6 @@
 // CLI command specs for `orca event` and `orca bot return`.
 import { CLI_GLOBAL_FLAGS as GLOBAL_FLAGS } from '../../shared/cli/cli-argument-boundary'
+import { ZTC_BUILT_IN_EVENT_TYPES } from '../../shared/ztc-events/ztc-event-types'
 import type { CommandSpec } from '../discovery/command-spec'
 
 export const ZTC_EVENT_COMMAND_SPECS: CommandSpec[] = [
@@ -42,9 +43,9 @@ export const ZTC_EVENT_COMMAND_SPECS: CommandSpec[] = [
   },
   {
     path: ['event', 'rules', 'upsert'],
-    summary: 'Create or update an event routing rule from a JSON file/stdin or inline flags',
+    summary: 'Create or update an event routing rule using inline flags (recommended)',
     usage:
-      'orca event rules upsert (--file <path|-> | --name <str> --on <types> --wake-bot <bot|$manager|$chief> --prompt <tpl> [--when <path=val>] [--id <id>]) [--cooldown <seconds>] [--reason <why>] [--json]',
+      'orca event rules upsert --name <str> --on <types> --wake-bot <bot|$manager|$chief> --prompt <tpl> [--description <str>] [--when <path=val>] [--id <id>] [--cooldown <seconds>] [--reason <why>] [--json]',
     allowedFlags: [
       ...GLOBAL_FLAGS,
       'file',
@@ -59,6 +60,8 @@ export const ZTC_EVENT_COMMAND_SPECS: CommandSpec[] = [
       'reason'
     ],
     notes: [
+      'Prefer inline flags (`--name`, `--on`, `--wake-bot`, `--prompt`, `--description`, `--when`) rather than `--file`.',
+      `Built-in event types: ${ZTC_BUILT_IN_EVENT_TYPES.join(', ')}.`,
       'A new rule waits 30 seconds before it runs again for the same subject; events in between are recorded with the reason, but nothing is done. Events that name no subject share one wait per event type, so give each matter its own --subject when you emit it.',
       '--cooldown <seconds> sets another wait (0 for none, 86400 at most); in a JSON file it is "cooldownMs", in milliseconds. Updating a rule without it keeps the wait the rule has.'
     ]

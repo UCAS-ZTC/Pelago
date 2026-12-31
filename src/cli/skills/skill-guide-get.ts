@@ -109,12 +109,20 @@ async function servedReferences(
   return references.filter((reference) => reference.markdown.trim().length > 0)
 }
 
+const REFERENCE_ALIASES: Readonly<Record<string, Readonly<Record<string, string>>>> = {
+  'orca-cli': {
+    pipelines: 'employee-ops',
+    workflows: 'employee-ops'
+  }
+}
+
 async function requireReference(
   guide: BundledSkillGuide,
   requested: string,
   gate: HostGate
 ): Promise<BundledSkillGuideReference> {
-  const selector = normalizeReferenceSelector(requested)
+  const rawSelector = normalizeReferenceSelector(requested)
+  const selector = REFERENCE_ALIASES[guide.name]?.[rawSelector] ?? rawSelector
   const match = requireReferences(guide).find((reference) => reference.name === selector)
   if (!match) {
     const available = (await servedReferences(guide, gate))

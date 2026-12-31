@@ -41,7 +41,7 @@ function isAwkLook(command: string): boolean {
 }
 
 const LOOKS: ReadonlyMap<string, Rule> = new Map<string, Rule>([
-  ...'cd ls cat head tail wc stat df du free uptime uname id who w last nproc lscpu lsblk groups arch readlink realpath md5sum sha256sum echo cut'
+  ...'cd ls cat head tail wc stat cmp od df du free uptime uname id who w last nproc lscpu lsblk groups arch readlink realpath md5sum sha256sum echo cut'
     .split(' ')
     .map((name) => [name, any] as const),
   // Through a whole folder it would also open the files that hold passwords.
@@ -90,9 +90,58 @@ function partsOf(command: string): string[] | null {
 /** Errors thrown away or put with the output; a redirect into any other place is a change. */
 const HARMLESS_REDIRECT_RE = /(?:\s+2>\s?(?:\/dev\/null|&1))+\s*$/
 
+/** Safe Linux `stat` format value (`%s`, `%s %Y %n`, `%s\n`, etc.) with zero expansion or shell syntax. */
+const SAFE_STAT_FORMAT_RE = /^['"]?[%a-zA-Z0-9 _.:/\\,()[\]#+-]{1,120}['"]?$/
+const STAT_FORMAT_FLAG_RE = /^-(?:c|f)$|^--(?:format|printf)$/
+
+/** Allows Linux `stat` with `-c`/`--format`/`--printf` format specifiers (which contain `%`) on non-secret paths. */
+function isStatLook(command: string): boolean {
+  if (!/^stat(?:[ \t]+|$)/.test(command) || /[`$<>|;&\r\n]/.test(command)) {
+    return false
+  }
+  const stripped = command.replace(
+    /([ \t]+(?:-[cf]|--(?:format|printf))(?:[ \t]+|=))(?:'([^'\r\n]{1,120})'|"([^"$\x60\\\r\n]{1,120})"|([^ \t'"\r\n]{1,120}))/g,
+    (full, prefix: string, sq?: string, dq?: string, bare?: string) => {
+      const fmt = sq ?? dq ?? bare ?? ''
+      if (!SAFE_STAT_FORMAT_RE.test(fmt)) {
+        return full
+      }
+      return `${prefix}fmt`
+    }
+  )
+  const tokens = tokenizeStrictSingleCommand(stripped)?.map(({ text }) => text) ?? []
+  if (tokens[0] !== 'stat' || tokens.length < 2) {
+    return false
+  }
+  const rest = tokens.slice(1)
+  for (let i = 0; i < rest.length; i += 1) {
+    const arg = rest[i]!
+    if (STAT_FORMAT_FLAG_RE.test(arg)) {
+      if (rest[i + 1] !== 'fmt') {
+        return false
+      }
+      i += 1
+      continue
+    }
+    if (/^--(?:format|printf)=fmt$/.test(arg)) {
+      continue
+    }
+    if (arg.startsWith('-')) {
+      if (!/^-(?:L|t|x|f)$|^--(?:dereference|terse|file-system)$/.test(arg)) {
+        return false
+      }
+      continue
+    }
+    if (isSecretServerPath(arg)) {
+      return false
+    }
+  }
+  return true
+}
+
 function isLook(part: string): boolean {
   const plain = part.replace(HARMLESS_REDIRECT_RE, '').trim()
-  if (isStrictReadOnlyShellCommand(plain) || isAwkLook(plain)) {
+  if (isStrictReadOnlyShellCommand(plain) || isAwkLook(plain) || isStatLook(plain)) {
     return true
   }
   const [program, ...rest] = tokenizeStrictSingleCommand(plain)?.map(({ text }) => text) ?? []

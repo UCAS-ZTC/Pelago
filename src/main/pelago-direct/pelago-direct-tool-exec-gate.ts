@@ -115,6 +115,7 @@ export async function evaluateExecutionGovernanceGate(
     toolName: call.name,
     args: parsedArgs,
     sessionId: ctx.sessionId, turnId: ctx.turnId, actorBotId,
+    overflowBaseDir: ctx.overflowBaseDir,
     externalWriteScope: ctx.externalWriteScope,
     canReadOwnAgentSession: resolveOwnAgentReadCheck(ctx),
     governancePolicy,
@@ -240,10 +241,10 @@ export async function evaluateExecutionGovernanceGate(
         readOnlyHashOnly: call.name !== 'delete_file'
       })
     : null
-  // Relative to the folder, so an employee home behind a link still counts as their own. In a coding session only
-  // the full path shows that a file lies in a shared folder.
+  // Keep own-home paths relative so a symlinked employee home still counts as their own,
+  // while shared deliverables and external owner places always pass their full path so delete/boundary checks see they are outside own home.
   const filePath =
-    (isAuthorizedSharedDeliverableMutation && ctx.isBotHomeSession !== true
+    (isAuthorizedSharedDeliverableMutation || resolvedFile?.isExternalOwnerPlace
       ? resolvedFile?.absPath
       : resolvedFile?.displayPath) ?? null
   if (isRestorablePlainDelete({ toolName: call.name, governancePolicy, filePath, snapshot: preApprovalSnap, scope: ctx })) {

@@ -31,13 +31,14 @@ Use a workflow for recurring work with three or more steps that build on each ot
 
 - **Native tools**: `pipeline_list`, `pipeline_create`, `pipeline_run`, `pipeline_run_status`. Ordinary members may hand in a plan only when every step is theirs (for others' work, ask your manager).
 - **CLI commands**: `ORCA bot pipeline list`, `ORCA bot pipeline create --file <path|->` (`--example` prints a small plan; `ORCA bot pipeline tools <employee>` lists tools), `ORCA bot pipeline run`, `ORCA bot pipeline status`, `ORCA bot pipeline confirm|try|discard <id> --revision <n>`.
-- **Confirmation protocol**: Ask back at most once, only for what you cannot do without, all questions in one message; put choices you make yourself into `assumptions`. Then summarize in two or three plain sentences what will happen and state that it waits for your owner's confirmation (it is not active before then).
+- **Confirmation protocol**: Ask back at most once, only for what you cannot do without, all questions in one message; put choices you make yourself into `assumptions`. Then summarize in two or three plain sentences what will happen and state that it waits for your owner's confirmation (it is not active before then). If workflow creation is refused, tell your owner plainly — never quietly replace it with a scheduled task or other workaround.
 
 ## Result-driven Event Engine
 
 - When finishing an automation or workflow task that feeds downstream event rules, return structured JSON via a trailing `orca-result` fenced code block (or `ORCA bot return --data '<json>'` on CLI).
 - Emit custom events via `ORCA event emit <type> --payload '<json>'`.
-- Managers with scoped event-rule permission can manage rules via `ORCA event rules upsert (--file <json> | --id <id> --name "..." --on <type> --wake-bot <target> --prompt "...")`, `ORCA event rules toggle --id <id> --enabled true|false`, and `ORCA event rules remove <id>` (Chief wake targets include `$chief` and `dept:Name`; Leads stay within `$manager`, `$dept_head`, or subtree bots).
+- Managers with scoped event-rule permission can manage rules using inline flags (recommended; do not use `--file`): `ORCA event rules upsert --name "<name>" --on <type> --wake-bot <target> --prompt "<tpl>" [--description "<desc>"] [--when "<path=value>"] [--id <id>] [--cooldown <seconds>] --json`, `ORCA event rules toggle --id <id> --enabled true|false`, and `ORCA event rules remove <id>` (Chief wake targets include `$chief` and `dept:Name`; Leads stay within `$manager`, `$dept_head`, or subtree bots).
+- **Available built-in event types**: `automation.completed`, `automation.failed`, `worker.done`, `worker.failed`, `bot.turn.completed`, `bot.turn.failed`, `bot.item.changed`, `card.action`, `bot.custom`, `delegation.assigned`, `delegation.reported`, `delegation.failed`, `delegation.escalated`, `delegation.rejected`, `delegation.stalled`, `delegation.accepted`, `delegation.canceled`, `delegation.batch.completed`, `local.git.changed`, `local.pr.checks_finished`, `local.webhook`, `pipeline.run.started`, `pipeline.run.completed`, `pipeline.run.failed`, `pipeline.run.paused`, `pipeline.run.canceled`, `pipeline.step.completed`, `pipeline.gate.failed`.
 
 ## Sub-agents on other models
 

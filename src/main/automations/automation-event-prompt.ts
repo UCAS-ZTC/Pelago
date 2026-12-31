@@ -168,7 +168,7 @@ function lateRunLine(
   const tellUser =
     'Briefly mention in your message to the user when it was originally scheduled and that it is arriving late.'
   if (kind === 'reminder') {
-    return `[Pelago: this reminder was originally scheduled for ${scheduledText} and is running ${delayText} late (now ${nowText}). ${tellUser} This is the only run.]`
+    return `[Pelago: this reminder was originally scheduled for ${scheduledText} and is running ${delayText} late (now ${nowText}). ${tellUser} Write the actual reminder content itself (not meta-status like "reminded" or "marked done"). This is the only run.]`
   }
   if (kind === 'deadline') {
     return `[Pelago: the deadline ${scheduledText} passed before the event you were waiting for, and this run is starting ${delayText} late (now ${nowText}). ${tellUser} This is the wait's only run.]`
@@ -254,7 +254,7 @@ export function automationDeadlinePrompt(
   }
   const line = waitedForEvent
     ? `[Orca: the deadline ${new Date(by).toISOString()} came before the event you were waiting for. This is the wait's only run.]`
-    : `[Orca: it is ${new Date(by).toISOString()}, the time you were asked to act at. This is the only run.]`
+    : `[Orca: it is ${new Date(by).toISOString()}, the time you were asked to act at. Write the actual reminder content itself (not meta-status like "reminded" or "marked done"). This is the only run.]`
   return [prompt, '', line].join('\n')
 }
 

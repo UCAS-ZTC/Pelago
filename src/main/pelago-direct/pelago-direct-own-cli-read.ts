@@ -7,6 +7,7 @@ import {
   runsOnlyOwnCli,
   runsOnlyOwnCliOrGh
 } from '../bots/bot-look-around-policy'
+import { unwrapShell } from '../bots/bot-look-around-shell-syntax'
 import { matchCatalogViewCommand, stripShortWaitPrefix } from './pelago-cli-command-check'
 import { canUseReadOnlyGh } from './pelago-direct-gh-read'
 import { isSafeGhApiReadCommand } from './pelago-direct-gh-api-read'
@@ -29,7 +30,8 @@ export function ownCliReadFiles(raw: string, scope: OwnCliReadScope): string[] |
   if (scope.actsForOwner !== true) {
     return null
   }
-  const command = stripShortWaitPrefix(raw)
+  const unwrapped = unwrapShell(raw)
+  const command = stripShortWaitPrefix(unwrapped)
   if (isSafeGhApiReadCommand(command, scope) || isReadOnlyGhSearchOrChain(command, scope)) {
     return []
   }
@@ -49,7 +51,7 @@ export function ownCliReadFiles(raw: string, scope: OwnCliReadScope): string[] |
   if (scope.readOnlyMode === 'look-around') {
     return null
   }
-  return matchCatalogViewCommand(raw, scope)?.opens ?? null
+  return matchCatalogViewCommand(unwrapped, scope)?.opens ?? null
 }
 
 /** Whether every part of the command only views, in every shell it may run in. `gh` contacts GitHub

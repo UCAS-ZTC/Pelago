@@ -9,8 +9,7 @@ import { isSafeAntigravityConversationId, resolveAntigravityBrainDir } from './a
 
 type ScratchRecord = Pick<AgentSessionRecord, 'provider' | 'providerHandleChain' | 'accountHome'>
 
-/** Returns the Antigravity scratch folder for this exact conversation, or null for any other engine/session. */
-export function resolveAntigravityConversationScratchDir(
+function resolveAntigravityConversationDir(
   record: ScratchRecord | null | undefined,
   providerSessionId?: string | null,
   fallbackHome?: string
@@ -34,5 +33,25 @@ export function resolveAntigravityConversationScratchDir(
       ? { GEMINI_HOME: record.accountHome.path }
       : {}
   const brainDir = resolveAntigravityBrainDir({ args, env }, fallbackHome)
-  return join(brainDir, conversationId, 'scratch')
+  return join(brainDir, conversationId)
+}
+
+/** Returns the Antigravity scratch folder for this exact conversation, or null for any other engine/session. */
+export function resolveAntigravityConversationScratchDir(
+  record: ScratchRecord | null | undefined,
+  providerSessionId?: string | null,
+  fallbackHome?: string
+): string | null {
+  const convDir = resolveAntigravityConversationDir(record, providerSessionId, fallbackHome)
+  return convDir ? join(convDir, 'scratch') : null
+}
+
+/** Returns the Antigravity tool-step output folder (`.../.system_generated/steps`) for this exact conversation. */
+export function resolveAntigravityConversationStepsDir(
+  record: ScratchRecord | null | undefined,
+  providerSessionId?: string | null,
+  fallbackHome?: string
+): string | null {
+  const convDir = resolveAntigravityConversationDir(record, providerSessionId, fallbackHome)
+  return convDir ? join(convDir, '.system_generated', 'steps') : null
 }
