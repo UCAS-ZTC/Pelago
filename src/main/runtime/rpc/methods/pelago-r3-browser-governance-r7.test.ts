@@ -33,7 +33,7 @@ const mocks = vi.hoisted(() => ({
   gmailSearch: vi.fn(async () => ({ messages: [] })),
   driveShare: vi.fn(async () => ({ shared: true })),
   postConnectorAction: vi.fn(async () => ({ ok: true, value: { ok: true, result: {} } })),
-  readBotTurn: vi.fn(async () => ({ turn: null as { askers?: unknown[]; wokenAt?: unknown } | null, conversation: null as unknown })),
+  readBotTurn: vi.fn(async () => ({ turn: { askers: [{ kind: 'owner' }], requestIds: [] } as { askers?: unknown[]; wokenAt?: unknown; requestIds?: string[] } | null, conversation: null as unknown })),
   sshMutations: {
     add: vi.fn(() => ({ target: { id: 'ssh-1', label: 't', host: 'h' }, repoReadoptions: [] })),
     update: vi.fn(() => ({ id: 'ssh-1', label: 't', host: 'h' })),
@@ -335,7 +335,7 @@ function makeCtx(profile: CallerProfile, runtime = makeRuntime()): RpcContext {
 afterEach(() => {
   setRuntimeDesktopSurface(null)
   vi.clearAllMocks()
-  mocks.readBotTurn.mockResolvedValue({ turn: null, conversation: null })
+  mocks.readBotTurn.mockResolvedValue({ turn: { askers: [{ kind: 'owner' }], requestIds: [] }, conversation: null })
   while (tempDirs.length > 0) {
     rmSync(tempDirs.pop()!, { recursive: true, force: true })
   }
@@ -587,7 +587,7 @@ describe('R7-02: google.* & bots.googleSetup.* transport botCliAuth fail-closed 
     await expect(
       gmailSearch.handler({ query: 'ok', account: 'bot@x.com' } as never, makeCtx('bot-1-cli', rtScoped))
     ).rejects.toThrow(/does not act for your owner/i)
-    mocks.readBotTurn.mockResolvedValue({ turn: null, conversation: null })
+    mocks.readBotTurn.mockResolvedValue({ turn: { askers: [{ kind: 'owner' }], requestIds: [] }, conversation: null })
 
     // 5. look-around, tidy-up, shared-tool-process, paired-agent, paired-browser, plugin, missing-caller blocked.
     const rtOn = makeRuntime({ bot1: { google: true } })

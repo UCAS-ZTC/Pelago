@@ -7,6 +7,7 @@ import {
 import type { BotGroup, BotGroupLatest } from '../../../../../shared/bots/bot-group'
 import { withoutClearedRoster } from '../../../../bots/bot-group-store-tables'
 import type { OrchestrationDbConnection } from '../orchestration-db'
+import { BOT_GROUP_PENDING_RELAYS_SCHEMA_SQL } from './bot-group-pending-relays-db'
 import {
   appendBotGroupMessage,
   bindBotGroupWorker,
@@ -103,6 +104,9 @@ export function ensureBotGroupTables(this: OrchestrationDbConnection): boolean {
     CREATE INDEX IF NOT EXISTS bot_group_messages_room ON bot_group_messages(group_id, sequence);
     CREATE INDEX IF NOT EXISTS bot_group_messages_thread
       ON bot_group_messages(group_id, coalesce(json_extract(record, '$.threadId'), ''), sequence);
+    CREATE INDEX IF NOT EXISTS bot_group_messages_root
+      ON bot_group_messages(group_id, coalesce(json_extract(record, '$.threadId'), ''), coalesce(json_extract(record, '$.rootRequestId'), id), sequence);
+    ${BOT_GROUP_PENDING_RELAYS_SCHEMA_SQL}
     CREATE TABLE IF NOT EXISTS bot_group_sidebar (group_id TEXT PRIMARY KEY, sidebar_order INTEGER, latest TEXT);
     CREATE TABLE IF NOT EXISTS bot_group_remote_asks (request_id TEXT PRIMARY KEY, message_id TEXT NOT NULL);
     CREATE INDEX IF NOT EXISTS bot_group_remote_asks_message ON bot_group_remote_asks(message_id);
@@ -243,6 +247,7 @@ export function deleteBotGroup(this: OrchestrationDbConnection, groupId: string)
       `DELETE FROM bot_group_operations WHERE message_id IN (${ofGroup})`,
       `DELETE FROM bot_group_remote_asks WHERE message_id IN (${ofGroup})`,
       'DELETE FROM bot_group_pending WHERE group_id = ?',
+      'DELETE FROM bot_group_pending_relays WHERE group_id = ?',
       'DELETE FROM bot_group_messages WHERE group_id = ?',
       'DELETE FROM bot_group_sidebar WHERE group_id = ?',
       'DELETE FROM bot_groups WHERE id = ?'

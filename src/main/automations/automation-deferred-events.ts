@@ -83,6 +83,7 @@ export function buildServiceTriggerRunContext(input: {
         hasBotDispatcher: input.hasBotDispatcher,
         target
       }),
+    isEmergencyStopped: () => input.limits.isEmergencyStopped(),
     checkScheduledGuards: (automation, now, scheduledFor, trigger) =>
       input.limits.checkScheduledGuards(automation, now, scheduledFor, trigger),
     enqueueDeferredEvent: (automation, event, reason) =>

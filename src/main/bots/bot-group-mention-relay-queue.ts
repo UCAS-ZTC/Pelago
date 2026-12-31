@@ -1,19 +1,20 @@
-// Bounded deferred @mention relay queue, root-batch precedence, and cleanup/recovery helpers.
-import type { Bot } from '../../shared/bot-types'
-import type { BotGroupMessage, BotGroupTurn } from '../../shared/bots/bot-group'
-import { startsBotGroupRequest } from '../../shared/bots/bot-group-schema'
+// Durable SQLite-backed deferred @mention relay queue with mirrored in-memory map.
+import type { BotGroupTurn } from '../../shared/bots/bot-group'
 import {
-  collectRootRequestMessages,
-  type MentionCandidate
-} from './bot-group-mention-handoff-guard'
+  deleteBotGroupPendingRelayIds,
+  deleteExpiredBotGroupPendingRelays,
+  listBotGroupPendingRelays,
+  pendingMentionRelayRowId,
+  upsertBotGroupPendingRelay,
+  type StoredPendingMentionRelay
+} from '../runtime/orchestration/db/bot-groups/bot-group-pending-relays-db'
+import type { MentionCandidate } from './bot-group-mention-handoff-guard'
 import type { GroupMemberReply } from './bot-group-mention-text'
 import type { BotGroupRuntime, PendingMentionRelay } from './bot-group-runtime'
 
-/** Maximum lifetime for an undrained deferred @mention relay before automatic eviction. */
+/** Explicit cleanup TTL when callers invoke `pruneExpiredPendingMentionRelays`. */
 export const PENDING_MENTION_RELAY_TTL_MS = 30 * 60 * 1_000
-/** Maximum distinct `(groupId, threadId, rootRequestId)` relay buckets kept in memory. */
 export const MAX_PENDING_MENTION_RELAY_KEYS = 256
-/** Maximum queued relays per root request bucket. */
 export const MAX_PENDING_MENTION_RELAYS_PER_KEY = 32
 
 export type PendingMentionRelayWithFanout = PendingMentionRelay & {
@@ -50,18 +51,59 @@ export function getPendingMentionRelayMap(
   return map
 }
 
-const relayKey = (groupId: string, threadId: string | undefined, rootRequestId: string) =>
+export function getRelayDbConn(groups: BotGroupRuntime) {
+  const store = groups.store as { rawDatabase?: () => ReturnType<BotGroupRuntime['store']['rawDatabase']> } | undefined
+  const db = store?.rawDatabase?.() ?? null
+  return db ? { db } : null
+}
+
+export const relayKey = (groupId: string, threadId: string | undefined, rootRequestId: string) =>
   `${groupId}\0${threadId ?? ''}\0${rootRequestId}`
 
-/** Evicts expired relays and bounds map cardinality so orphaned entries never leak memory. */
+export function toPendingMentionRelay(row: StoredPendingMentionRelay): PendingMentionRelayWithFanout {
+  return {
+    groupId: row.groupId,
+    threadId: row.threadId,
+    rootRequestId: row.rootRequestId,
+    rootSequence: row.rootSequence,
+    fromBotId: row.fromBotId,
+    fromBotName: row.fromBotName,
+    fromOperationId: row.fromOperationId,
+    targetBotId: row.targetBotId,
+    mentionStart: row.mentionStart,
+    reply: { full: row.reply.full, saved: row.reply.saved },
+    completedAt: row.completedAt,
+    ...(row.fanoutParentOpId ? { fanoutParentOpId: row.fanoutParentOpId } : {}),
+    ...(row.fromDispatcher ? { fromDispatcher: true } : {})
+  }
+}
+
+function syncMirrorBucket(
+  groups: BotGroupRuntime,
+  groupId: string,
+  threadId: string | undefined,
+  rootRequestId: string,
+  entries: PendingMentionRelayWithFanout[]
+): void {
+  const map = getPendingMentionRelayMap(groups)
+  const key = relayKey(groupId, threadId, rootRequestId)
+  if (entries.length === 0) {
+    map.delete(key)
+  } else {
+    map.set(key, entries)
+  }
+}
+
+/** Explicitly removes relays older than `PENDING_MENTION_RELAY_TTL_MS` from SQLite and the mirror map. */
 export function pruneExpiredPendingMentionRelays(
   groups: BotGroupRuntime,
   now = Date.now()
 ): void {
-  const map = getPendingMentionRelayMap(groups)
-  if (map.size === 0) {
-    return
+  const conn = getRelayDbConn(groups)
+  if (conn) {
+    deleteExpiredBotGroupPendingRelays(conn, now - PENDING_MENTION_RELAY_TTL_MS)
   }
+  const map = getPendingMentionRelayMap(groups)
   for (const [key, list] of map) {
     const fresh = list.filter((entry) => now - entry.completedAt <= PENDING_MENTION_RELAY_TTL_MS)
     if (fresh.length === 0) {
@@ -69,13 +111,6 @@ export function pruneExpiredPendingMentionRelays(
     } else if (fresh.length !== list.length) {
       map.set(key, fresh)
     }
-  }
-  while (map.size > MAX_PENDING_MENTION_RELAY_KEYS) {
-    const oldestKey = map.keys().next().value
-    if (oldestKey === undefined) {
-      break
-    }
-    map.delete(oldestKey)
   }
 }
 
@@ -97,19 +132,22 @@ export function queuePendingMentionRelaysLocked(
     return
   }
   const now = Date.now()
-  pruneExpiredPendingMentionRelays(groups, now)
+  const conn = getRelayDbConn(groups)
   const map = getPendingMentionRelayMap(groups)
   const key = relayKey(input.groupId, input.threadId, input.rootRequestId)
-  const list = map.get(key) ?? []
+  const existing = conn
+    ? listBotGroupPendingRelays(conn, {
+        groupId: input.groupId,
+        threadId: input.threadId,
+        rootRequestId: input.rootRequestId
+      }).map(toPendingMentionRelay)
+    : [...(map.get(key) ?? [])]
+
   for (const target of input.targets) {
-    if (list.some((r) => r.fromBotId === input.turn.botId && r.targetBotId === target.id)) {
+    if (existing.some((r) => r.fromBotId === input.turn.botId && r.targetBotId === target.id)) {
       continue
     }
-    if (list.length >= MAX_PENDING_MENTION_RELAYS_PER_KEY) {
-      const dropIndex = list.findIndex((r) => !r.fanoutParentOpId && r.fromDispatcher !== true)
-      list.splice(dropIndex === -1 ? 0 : dropIndex, 1)
-    }
-    list.push({
+    const entry: PendingMentionRelayWithFanout = {
       groupId: input.groupId,
       threadId: input.threadId,
       rootRequestId: input.rootRequestId,
@@ -123,12 +161,69 @@ export function queuePendingMentionRelaysLocked(
       completedAt: now,
       ...(input.fanoutParentOpId ? { fanoutParentOpId: input.fanoutParentOpId } : {}),
       ...(input.fromDispatcher ? { fromDispatcher: true } : {})
-    })
+    }
+    if (conn) {
+      upsertBotGroupPendingRelay(conn, entry)
+    }
+    existing.push(entry)
   }
-  // Refresh key insertion order so active rooms stay newest during capacity eviction.
-  map.delete(key)
-  map.set(key, list)
-  pruneExpiredPendingMentionRelays(groups, now)
+  syncMirrorBucket(groups, input.groupId, input.threadId, input.rootRequestId, existing)
+}
+
+export function peekPendingMentionRelaysForTarget(
+  groups: BotGroupRuntime,
+  groupId: string,
+  threadId: string | undefined,
+  rootRequestId: string,
+  targetBotId: string
+): PendingMentionRelayWithFanout[] {
+  const conn = getRelayDbConn(groups)
+  if (conn) {
+    return listBotGroupPendingRelays(conn, { groupId, threadId, rootRequestId, targetBotId }).map(
+      toPendingMentionRelay
+    )
+  }
+  const list = getPendingMentionRelayMap(groups).get(relayKey(groupId, threadId, rootRequestId))
+  return list ? list.filter((entry) => entry.targetBotId === targetBotId) : []
+}
+
+export function deletePendingMentionRelaysLocked(
+  groups: BotGroupRuntime,
+  input: {
+    groupId: string
+    threadId: string | undefined
+    rootRequestId: string
+    relays: readonly PendingMentionRelayWithFanout[]
+  }
+): void {
+  if (input.relays.length === 0) {
+    return
+  }
+  const ids = input.relays.map((r) => pendingMentionRelayRowId(r.fromOperationId, r.targetBotId))
+  const idSet = new Set(ids)
+  const conn = getRelayDbConn(groups)
+  if (conn) {
+    deleteBotGroupPendingRelayIds(conn, ids)
+    const remaining = listBotGroupPendingRelays(conn, {
+      groupId: input.groupId,
+      threadId: input.threadId,
+      rootRequestId: input.rootRequestId
+    }).map(toPendingMentionRelay)
+    syncMirrorBucket(groups, input.groupId, input.threadId, input.rootRequestId, remaining)
+    return
+  }
+  const key = relayKey(input.groupId, input.threadId, input.rootRequestId)
+  const list = getPendingMentionRelayMap(groups).get(key)
+  if (!list) {
+    return
+  }
+  syncMirrorBucket(
+    groups,
+    input.groupId,
+    input.threadId,
+    input.rootRequestId,
+    list.filter((entry) => !idSet.has(pendingMentionRelayRowId(entry.fromOperationId, entry.targetBotId)))
+  )
 }
 
 export function takePendingMentionRelaysForTarget(
@@ -138,22 +233,15 @@ export function takePendingMentionRelaysForTarget(
   rootRequestId: string,
   targetBotId: string
 ): PendingMentionRelayWithFanout[] {
-  pruneExpiredPendingMentionRelays(groups)
-  const map = getPendingMentionRelayMap(groups)
-  const key = relayKey(groupId, threadId, rootRequestId)
-  const list = map.get(key)
-  if (!list || list.length === 0) {
-    return []
-  }
-  const matched: PendingMentionRelayWithFanout[] = []
-  const remaining: PendingMentionRelayWithFanout[] = []
-  for (const entry of list) {
-    ;(entry.targetBotId === targetBotId ? matched : remaining).push(entry)
-  }
-  if (remaining.length === 0) {
-    map.delete(key)
-  } else {
-    map.set(key, remaining)
+  const matched = peekPendingMentionRelaysForTarget(
+    groups,
+    groupId,
+    threadId,
+    rootRequestId,
+    targetBotId
+  )
+  if (matched.length > 0) {
+    deletePendingMentionRelaysLocked(groups, { groupId, threadId, rootRequestId, relays: matched })
   }
   return matched
 }
@@ -165,166 +253,15 @@ export function hasPendingMentionRelaysForTarget(
   rootRequestId: string,
   targetBotId: string
 ): boolean {
-  pruneExpiredPendingMentionRelays(groups)
-  const map = getPendingMentionRelayMap(groups)
-  const list = map.get(relayKey(groupId, threadId, rootRequestId))
-  return Boolean(list?.some((entry) => entry.targetBotId === targetBotId))
-}
-
-/**
- * Removes all queued relays targeting `targetBotId` under the specified room/thread/root scope
- * and returns distinct affected `fanoutParentOpId` descriptors so callers can unblock convergence.
- */
-export function dropPendingMentionRelaysForTargetLocked(
-  groups: BotGroupRuntime,
-  filter: {
-    groupId: string
-    threadId?: string
-    allThreads?: boolean
-    rootRequestId?: string
-    targetBotId: string
-  }
-): DroppedRelayFanoutRef[] {
-  pruneExpiredPendingMentionRelays(groups)
-  const map = getPendingMentionRelayMap(groups)
-  const affectedByOp = new Map<string, DroppedRelayFanoutRef>()
-  const inspectKey = (key: string) => {
-    const list = map.get(key)
-    if (!list || list.length === 0) {
-      return
-    }
-    const remaining: PendingMentionRelayWithFanout[] = []
-    for (const entry of list) {
-      const matchesScope =
-        entry.groupId === filter.groupId &&
-        (filter.allThreads === true || entry.threadId === filter.threadId) &&
-        (filter.rootRequestId === undefined || entry.rootRequestId === filter.rootRequestId)
-      if (matchesScope && entry.targetBotId === filter.targetBotId) {
-        if (entry.fanoutParentOpId && !affectedByOp.has(entry.fanoutParentOpId)) {
-          affectedByOp.set(entry.fanoutParentOpId, {
-            groupId: entry.groupId,
-            threadId: entry.threadId,
-            rootRequestId: entry.rootRequestId,
-            rootSequence: entry.rootSequence,
-            fanoutParentOpId: entry.fanoutParentOpId
-          })
-        }
-      } else {
-        remaining.push(entry)
-      }
-    }
-    if (remaining.length === 0) {
-      map.delete(key)
-    } else if (remaining.length !== list.length) {
-      map.set(key, remaining)
-    }
-  }
-
-  if (filter.rootRequestId !== undefined && filter.allThreads !== true) {
-    inspectKey(relayKey(filter.groupId, filter.threadId, filter.rootRequestId))
-  } else {
-    for (const key of map.keys()) {
-      inspectKey(key)
-    }
-  }
-  return [...affectedByOp.values()]
-}
-
-/** Clears all queued relays for a room/thread (whole-room stop) or entire group (group deletion). */
-export function clearPendingMentionRelaysForRoomLocked(
-  groups: BotGroupRuntime,
-  groupId: string,
-  threadId?: string,
-  allThreads = false
-): void {
-  const map = getPendingMentionRelayMap(groups)
-  const prefix = allThreads ? `${groupId}\0` : `${groupId}\0${threadId ?? ''}\0`
-  for (const key of map.keys()) {
-    if (key.startsWith(prefix)) {
-      map.delete(key)
-    }
-  }
-}
-
-/**
- * Returns true when at least one live deferred relay belonging to `fanoutParentOpId` is still
- * queued waiting for an unsettled sibling's initial turn to finish before dispatching.
- */
-export function hasPendingMentionRelaysForFanoutParent(
-  groups: BotGroupRuntime,
-  input: {
-    groupId: string
-    threadId: string | undefined
-    rootRequestId: string
-    fanoutParentOpId: string
-    relatedMessages: readonly BotGroupMessage[]
-    bots: readonly Bot[]
-    active: (botId: string) => boolean
-  }
-): boolean {
-  pruneExpiredPendingMentionRelays(groups)
-  const map = getPendingMentionRelayMap(groups)
-  const list = map.get(relayKey(input.groupId, input.threadId, input.rootRequestId))
-  if (!list || list.length === 0) {
-    return false
-  }
-  const unsettledBotIds = new Set<string>()
-  for (const entry of input.relatedMessages) {
-    for (const t of entry.turns) {
-      if (
-        t.handedOff === undefined &&
-        t.error === undefined &&
-        t.reply === undefined &&
-        !t.revoked
-      ) {
-        unsettledBotIds.add(t.botId)
-      }
-    }
-  }
-  return list.some(
-    (entry) =>
-      entry.fanoutParentOpId === input.fanoutParentOpId &&
-      unsettledBotIds.has(entry.targetBotId) &&
-      input.active(entry.targetBotId) &&
-      input.bots.find((b) => b.id === entry.targetBotId)?.paused !== true
+  return (
+    peekPendingMentionRelaysForTarget(groups, groupId, threadId, rootRequestId, targetBotId).length >
+    0
   )
 }
 
-/** Checks whether a fan-out parent has zero remaining live deferred relays waiting on other siblings. */
-export function canConvergeFanoutWithoutPendingRelays(
-  groups: BotGroupRuntime,
-  input: {
-    groupId: string
-    threadId: string | undefined
-    rootRequestId: string
-    rootSequence: number
-    fanoutParentOpId: string
-  }
-): boolean {
-  const root = groups.store.message(input.rootRequestId)
-  if (!root || !startsBotGroupRequest(root)) {
-    return true
-  }
-  const room = groups.store.room(input.groupId, input.threadId)
-  const bots = groups.runtime.bots.list()
-  const relatedMessages = collectRootRequestMessages(
-    groups.store,
-    input.groupId,
-    input.threadId,
-    input.rootRequestId,
-    input.rootSequence,
-    root
-  )
-  return !hasPendingMentionRelaysForFanoutParent(groups, {
-    groupId: input.groupId,
-    threadId: input.threadId,
-    rootRequestId: input.rootRequestId,
-    fanoutParentOpId: input.fanoutParentOpId,
-    relatedMessages,
-    bots,
-    active: (botId) =>
-      room.members.some(
-        (m) => m.botId === botId && (m.stoppedThroughSequence ?? 0) < input.rootSequence
-      )
-  })
-}
+export {
+  canConvergeFanoutWithoutPendingRelays,
+  clearPendingMentionRelaysForRoomLocked,
+  dropPendingMentionRelaysForTargetLocked,
+  hasPendingMentionRelaysForFanoutParent
+} from './bot-group-mention-relay-fanout-check'

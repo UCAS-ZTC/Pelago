@@ -20,21 +20,20 @@ import {
   maybeSpillEarlyReplyLocked,
   resolveFanoutClarificationSettlement,
   resolveRootBatchRelayPrecedence,
-  selectHighestPriorityDeferredRelay,
   settleSynthesisLockedTurn
 } from './bot-group-mention-handoff-helpers'
 import {
   appendAllHandoffNoticesLocked,
   collectActiveUnsettledBotIds,
   collectClarificationAllowedBotIds,
-  dispatchDeferredMentionRelayLocked,
   hasPendingMentionRelaysForFanoutParent,
   markHandedOffAtomic,
+  peekPendingMentionRelaysForTarget,
   persistMentionHandoffsLocked,
   queuePendingMentionRelaysLocked,
-  takePendingMentionRelaysForTarget,
   type TurnSettlementMeta
 } from './bot-group-mention-relay'
+import { drainDeferredMentionRelaysLocked } from './bot-group-mention-relay-drain'
 import { blankMarkdownCode, type GroupMemberReply } from './bot-group-mention-text'
 import type { BotGroupRuntime } from './bot-group-runtime'
 import { reserveGroupTurns } from './bot-group-turn-reservation'
@@ -110,7 +109,7 @@ export async function handOffGroupMentions(
       currentMessage.turns.length > 1
 
     const pendingRelaysForSelf = speakerActive
-      ? takePendingMentionRelaysForTarget(groups, groupId, threadId, rootRequestId, turn.botId)
+      ? peekPendingMentionRelaysForTarget(groups, groupId, threadId, rootRequestId, turn.botId)
       : []
     const { relaySenders, supersededRelaySenders } = await resolveRootBatchRelayPrecedence({
       rawMentions,
@@ -146,19 +145,18 @@ export async function handOffGroupMentions(
     const { currentHops, totalHandoffs, relatedMessages } = handoffState
     const activeUnsettledBotIds = collectActiveUnsettledBotIds(relatedMessages, turn.botId, fanoutParentOpId)
 
-    const drainRelays = async (excludedFromBotIds?: ReadonlySet<string>): Promise<BotGroupMessage[]> => {
-      const eligible = excludedFromBotIds && excludedFromBotIds.size > 0
-        ? pendingRelaysForSelf.filter((r) => !excludedFromBotIds.has(r.fromBotId))
-        : pendingRelaysForSelf
-      const latestRelay = selectHighestPriorityDeferredRelay(eligible)
-      if (!latestRelay) { return [] }
-      const nextMsg = await dispatchDeferredMentionRelayLocked(groups, {
-        room, bots, threadId, relay: latestRelay, handoffState, active: (id) => active(id)
+    const drainRelays = (excludedFromBotIds?: ReadonlySet<string>): Promise<BotGroupMessage[]> =>
+      drainDeferredMentionRelaysLocked(groups, {
+        groupId,
+        threadId,
+        rootRequestId,
+        room,
+        bots,
+        pendingRelaysForSelf,
+        handoffState,
+        active: (id) => active(id),
+        excludedFromBotIds
       })
-      if (!nextMsg) { return [] }
-      groups.changed(groupId)
-      return [nextMsg]
-    }
     const convergeIfBranchDone = async (excludedFromBotIds?: ReadonlySet<string>): Promise<BotGroupMessage[]> => {
       if (!fanoutParentOpId) { return drainRelays(excludedFromBotIds) }
       if (
@@ -226,7 +224,8 @@ export async function handOffGroupMentions(
     const deferredFanoutParentOpId =
       fanoutParentOpId ??
       (speakerIsDispatcher && totalDispatcherTargets >= 2 ? turn.operationId : undefined)
-    if (selection.deferredActiveTargets.length > 0) {
+    const queueDeferred = () => {
+      if (selection.deferredActiveTargets.length === 0) { return }
       queuePendingMentionRelaysLocked(groups, {
         groupId,
         threadId,
@@ -271,6 +270,7 @@ export async function handOffGroupMentions(
     const settleWithoutTargets = async (): Promise<BotGroupMessage[]> => {
       groups.store.transaction(() => {
         markHandedOffAtomic(groups, message.id, turn.operationId, [], undefined, undefined, reply.saved, settlementMeta)
+        queueDeferred()
         emitNotices()
       })
       if (noticed || settlementMeta.clarificationNeeded || settlementMeta.fullReplyPath) { groups.changed(groupId) }
@@ -292,7 +292,7 @@ export async function handOffGroupMentions(
     const stored = persistMentionHandoffsLocked(groups, {
       messageId: message.id, currentMessage, turn, reply, groupId, threadId, rootRequestId, rootSequence,
       targets, turns, contexts, named, nextHops, childFanoutParentOpId,
-      peerClosureTargetIds, peerClarificationAskTargetIds, settlementMeta, emitNotices
+      peerClosureTargetIds, peerClarificationAskTargetIds, settlementMeta, emitNotices, queueDeferred
     })
     groups.changed(groupId)
     return [...stored, ...(await drainRelays(suppressedRelays))]

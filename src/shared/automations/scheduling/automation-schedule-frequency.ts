@@ -154,32 +154,44 @@ export function exceedsMaxRunsPerHourFromInputs(input: {
     return { hour, minute }
   }
 
-  if (times.length > 0) {
-    const preset = triggers.length === 1 ? triggers[0]!.toLowerCase() : 'daily'
-    const isPreset =
-      triggers.length === 0 ||
-      preset === 'daily' ||
-      preset === 'weekdays' ||
-      preset === 'weekly' ||
-      preset === 'hourly'
-    if (isPreset) {
-      const dow = preset === 'weekdays' ? '1-5' : preset === 'weekly' ? '1' : '*'
-      for (const rawTime of times) {
-        const parsed = timeToCronMinuteHour(rawTime)
-        if (!parsed) {
-          continue
-        }
-        expanded.push(
-          preset === 'hourly'
-            ? `${parsed.minute} * * * *`
-            : `${parsed.minute} ${parsed.hour} * * ${dow}`
-        )
+  const PRESET_NAMES = new Set(['daily', 'weekdays', 'weekly', 'hourly'])
+  const expandPresetWithTimes = (presetName: string, rawTimes: readonly string[]): void => {
+    const dow = presetName === 'weekdays' ? '1-5' : presetName === 'weekly' ? '1' : '*'
+    for (const rawTime of rawTimes) {
+      const parsed = timeToCronMinuteHour(rawTime)
+      if (!parsed) {
+        continue
       }
+      expanded.push(
+        presetName === 'hourly'
+          ? `${parsed.minute} * * * *`
+          : `${parsed.minute} ${parsed.hour} * * ${dow}`
+      )
+    }
+  }
+
+  if (times.length === 0) {
+    expanded.push(...triggers)
+  } else if (triggers.length === 0) {
+    expandPresetWithTimes('daily', times)
+  } else if (triggers.length === 1) {
+    const preset = triggers[0]!.toLowerCase()
+    if (PRESET_NAMES.has(preset)) {
+      expandPresetWithTimes(preset, times)
     } else {
-      expanded.push(...triggers)
+      expanded.push(triggers[0]!)
     }
   } else {
-    expanded.push(...triggers)
+    // Multiple triggers with times: keep every non-preset trigger verbatim so high-frequency crons are never dropped.
+    triggers.forEach((raw, idx) => {
+      const preset = raw.toLowerCase()
+      if (PRESET_NAMES.has(preset)) {
+        const paired = times.length === triggers.length ? [times[idx]!] : times
+        expandPresetWithTimes(preset, paired)
+      } else {
+        expanded.push(raw)
+      }
+    })
   }
 
   return exceedsMaxRunsPerHour(expanded, maxPerHour)

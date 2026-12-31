@@ -10,7 +10,6 @@ import {
   readAgentJournalTurn,
   readAgentJournalTurnOutcome
 } from '../../../shared/agent-session/lifecycle/records/agent-session-turn-record'
-import { nextToolResultMessage } from '../../pelago-tools/entrance/tool-entrance-runtime'
 import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
 import { getStructuredAgentSessionHost } from '../../native-chat/agent-session-wire/host/structured-agent-session-registry'
 import { readAutomationRunReceipt } from '../launch/automation-run-receipt'
@@ -18,21 +17,10 @@ import { automationRunOperationId } from '../launch/automation-run-operation'
 import type { AutomationRunCompletionObservation } from './run-completion-watcher'
 import { tuiAgentDisplayName } from '../../../shared/agent-launch/catalog/tui-agent-display-names'
 
-/** As `observeAutomationChatRun`, and on while a request of the run waits for a yes: the turn its result opens still
- *  belongs to the run. */
-export async function observeWholeAutomationChatRun(
-  ...[runtime, run, signal, sentByRun]: Parameters<typeof observeAutomationChatRun>
-): Promise<AutomationRunCompletionObservation> {
-  let observed = await observeAutomationChatRun(runtime, run, signal, sentByRun)
-  while (observed.status === 'completed' && run.chatSessionId && !signal.aborted) {
-    const next = await nextToolResultMessage(run.chatSessionId, run.dispatchedAt ?? run.createdAt)
-    if (next?.sessionId !== run.chatSessionId) {
-      break
-    }
-    observed = await observeAutomationChatRun(runtime, run, signal, sentByRun, next.clientMessageId)
-  }
-  return observed
-}
+const LONGEST_TURN_MS = 6 * 60 * 60 * 1000
+const LATE_READ_MS = 60_000
+
+export { observeWholeAutomationChatRun } from './runtime-chat-run-whole'
 
 /** `sentByRun`: the run sent its prompt into an existing or new chat itself, under its run-derived
  *  message id, rather than through a launch that leaves a receipt. */
@@ -67,6 +55,14 @@ export async function observeAutomationChatRun(
     }
   }
   const sessionId = run.chatSessionId
+  // The time a request waited for a yes is not the employee's: the turn after it has its own six hours. A run taken up
+  // late, after a restart, still gets the time to read what is already there.
+  const deadlineMs = continuedBy
+    ? LONGEST_TURN_MS
+    : Math.max(
+        LATE_READ_MS,
+        (run.dispatchedAt ?? run.createdAt) + LONGEST_TURN_MS - Date.now()
+      )
   return new Promise((resolve, reject) => {
     let release: (() => void) | undefined
     let stopTurnEnds: (() => void) | undefined
@@ -107,7 +103,7 @@ export async function observeAutomationChatRun(
           status: 'dispatch_failed',
           error: `${agent} did not report a result within 6 hours. Open the chat before running again.`
         }),
-      Math.max(1, (run.dispatchedAt ?? run.createdAt) + 6 * 60 * 60 * 1000 - Date.now())
+      deadlineMs
     )
     // Keys and reads start when called, so a later turn id cannot change an earlier hint's answer.
     const interest = async (): Promise<string> => {

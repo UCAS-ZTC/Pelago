@@ -59,21 +59,21 @@ describe('BotGroupStore O(1) reverse index, SQLite composite indexes & protected
 
     const roomPlan = db
       .prepare(
-        'EXPLAIN QUERY PLAN SELECT sequence, record FROM bot_group_messages WHERE group_id = ? AND thread_id = ? AND sequence < ? ORDER BY sequence DESC LIMIT ?'
+        "EXPLAIN QUERY PLAN SELECT sequence, record FROM bot_group_messages WHERE group_id = ? AND coalesce(json_extract(record, '$.threadId'), '') = ? AND sequence < ? ORDER BY sequence DESC LIMIT ?"
       )
       .all('g-idx', 't1', Number.MAX_SAFE_INTEGER, 40)
       .map((r) => String((r as { detail?: unknown }).detail ?? ''))
       .join(' ')
-    expect(roomPlan).toContain('idx_bot_group_messages_room_thread_seq')
+    expect(roomPlan).toContain('bot_group_messages_thread')
 
     const rootPlan = db
       .prepare(
-        'EXPLAIN QUERY PLAN SELECT sequence, record FROM bot_group_messages WHERE group_id = ? AND thread_id = ? AND root_request_id = ? ORDER BY sequence ASC'
+        "EXPLAIN QUERY PLAN SELECT sequence, record FROM bot_group_messages WHERE group_id = ? AND coalesce(json_extract(record, '$.threadId'), '') = ? AND coalesce(json_extract(record, '$.rootRequestId'), id) = ? ORDER BY sequence ASC"
       )
       .all('g-idx', 't1', 'root-idx')
       .map((r) => String((r as { detail?: unknown }).detail ?? ''))
       .join(' ')
-    expect(rootPlan).toContain('idx_bot_group_messages_root_lookup')
+    expect(rootPlan).toContain('bot_group_messages_root')
 
     expect(store.roomMessages('g-idx', 't1', 10).map((m) => m.id)).toEqual(['root-idx', 'child-idx'])
     expect(store.rootMessages('g-idx', 't1', 'root-idx').map((m) => m.id)).toEqual([

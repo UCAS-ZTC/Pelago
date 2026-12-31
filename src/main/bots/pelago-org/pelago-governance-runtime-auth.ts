@@ -68,7 +68,10 @@ export function resolveCallerBotFromRpc(
 ): PelagoResolvedCaller {
   const { runtime } = context
   const botCliAuth = getContextBotCliAuth(context)
-  const isAgent = Boolean(botCliAuth || (context.caller && isAgentRpcCaller(context.caller)))
+  const isBotCliScope = context.callerScope?.kind === 'bot-cli'
+  const isAgent = Boolean(
+    botCliAuth || isBotCliScope || (context.caller && isAgentRpcCaller(context.caller))
+  )
   if (!isAgent) {
     return { isAgent: false, callerBot: null, verifiedSessionId: undefined }
   }
@@ -102,7 +105,7 @@ export function resolveCallerBotFromRpc(
     }
   }
 
-  const isBotCli = Boolean(botCliAuth)
+  const isBotCli = Boolean(botCliAuth || isBotCliScope)
   const sessionBot = sessionId
     ? resolveBotForZtcEventSession(runtime, sessionId, context.pairedDeviceId)
     : null
@@ -167,7 +170,7 @@ export async function authorizePelagoGovernance(
   request: PelagoGovernanceRequest
 ): Promise<Exclude<PelagoGovernanceDecision, { verdict: 'deny' }>> {
   const { runtime } = context
-  if (!context.caller || Boolean(context.plugin)) {
+  if (!context.caller || Boolean(context.plugin) || context.callerScope?.kind === 'plugin') {
     throw new InvalidArgumentError('Governance-protected actions require a verified desktop or bot caller.')
   }
   if (

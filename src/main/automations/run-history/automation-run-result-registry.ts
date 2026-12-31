@@ -14,6 +14,7 @@ import {
 } from '../../../shared/automations/history/automation-run-outcome'
 import { mainSessionOf } from '../../bots/pelago-model-routing/pelago-model-subrun-slots'
 import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
+import { clearAutomationRunWatchStateForTests } from './automation-run-watch-state'
 
 export { collectAutomationRunDeliverables } from './automation-run-deliverables'
 
@@ -167,6 +168,7 @@ export function clearAutomationRunResultRegistryForTests(): void {
   activeByRunId.clear()
   activeBySessionId.clear()
   recordedByRunId.clear()
+  clearAutomationRunWatchStateForTests()
 }
 
 function normalizeDeliverablePaths(paths?: readonly string[]): AutomationRunDeliverable[] {

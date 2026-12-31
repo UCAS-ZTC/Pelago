@@ -177,7 +177,7 @@ export async function runScheduledTidyUpTick(input: {
   bots
     .filter((bot) => tidyUpOfferedNow(bot, tidyUpState(input.deps.store.get(bot.id)), now))
     .forEach((bot) => input.change(bot.id, (state) => tidyUpOfferedNow(bot, state, now)))
-  const { botDue, nightlyDue, dueBots } = resolveDueTidyUpTick({
+  const { botDue, nightlyDue } = resolveDueTidyUpTick({
     bots,
     now,
     powerSettled: input.deps.power.settled(),
@@ -186,10 +186,24 @@ export async function runScheduledTidyUpTick(input: {
     isNightlyTickDue: input.deps.isNightlyTickDue
   })
   if ((botDue || nightlyDue) && (await input.deps.power.checkFullWake())) {
-    if (botDue) {
-      dueBots.forEach((bot) => input.startScheduled(bot))
+    if (input.deps.isEmergencyStopped && (await input.deps.isEmergencyStopped().catch(() => true))) {
+      return
     }
-    if (nightlyDue) {
+    // Re-evaluate eligibility after awaiting full wake so tidyNow, pause, or busy state never races.
+    const freshNow = input.deps.now()
+    const freshBots = input.deps.bots()
+    const fresh = resolveDueTidyUpTick({
+      bots: freshBots,
+      now: freshNow,
+      powerSettled: input.deps.power.settled(),
+      isDueBot: (bot) => input.scheduledMayStart(bot, freshNow),
+      hasNightlyTick: Boolean(input.deps.onNightlyTick),
+      isNightlyTickDue: input.deps.isNightlyTickDue
+    })
+    if (fresh.botDue) {
+      fresh.dueBots.forEach((bot) => input.startScheduled(bot))
+    }
+    if (fresh.nightlyDue) {
       input.deps.onNightlyTick?.()
     }
   }

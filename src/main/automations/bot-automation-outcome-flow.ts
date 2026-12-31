@@ -4,6 +4,8 @@ import type { Automation } from '../../shared/automations/automation-definition'
 import { automationDayKey } from '../../shared/automations/automation-limits'
 import type { AutomationRun } from '../../shared/automations/history/automation-run'
 import type { AutomationRunOutcome } from '../../shared/automations/history/automation-run-outcome'
+import { hasVisibleAnswerText } from '../../shared/agent-session/lifecycle/empty-answer-guard'
+import { isQuietBotResult } from '../../shared/bot-quiet-result'
 import type { Bot } from '../../shared/bot-types'
 import { AUTOMATION_OUTCOME_FOLLOWUP_SOURCE } from '../../shared/ztc-bots/pelago-work-notice'
 import { chatPaneKey } from '../../shared/agent-session/view/structured-agent-session-projection'
@@ -36,7 +38,11 @@ export type BotAutomationOutcomeHooks = {
     reported?: readonly { name: string; path: string }[]
   }) => Promise<{ name: string; path: string }[]>
   /** The message that opens the run's next turn while a request of it waits for a yes; null when none is open. */
-  nextResultMessage?: (sessionId: string, since: number) => Promise<BotRunSend | null>
+  nextResultMessage?: (
+    sessionId: string,
+    since: number,
+    signal?: AbortSignal
+  ) => Promise<BotRunSend | null>
   /** Called when a run settles with `outcome === 'needs_owner'` to persist the daily pause & notify once. */
   onNeedsOwner?: (input: {
     automation: Automation
@@ -106,7 +112,12 @@ export async function settleBotAutomationOutcome(input: {
   let recorded = peekRecordedAutomationRunResult(run.id)
   let followupSent: true | undefined
 
-  if (!recorded && ended.message.trim() !== '' && input.gateOpen()) {
+  if (
+    !recorded &&
+    !isQuietBotResult(ended.message) &&
+    hasVisibleAnswerText(ended.message) &&
+    input.gateOpen()
+  ) {
     followupSent = true
     let followWatch: BotTurnWatch | null = null
     try {
@@ -218,101 +229,4 @@ export function createRuntimeAutomationOutcomeHooks(
 }
 
 export { registerActiveAutomationRun, unregisterActiveAutomationRun }
-
-/** A turn that ended only to wait for a yes is not the end of the run: the turn its result opens is, and what the
- *  employee said about the run before that counts no more. */
-async function endOfRunTurns(
-  first: BotTurnEnd,
-  input: {
-    run: AutomationRun
-    send: BotRunSend
-    now: number
-    outcomeHooks?: BotAutomationOutcomeHooks
-    watchFresh: () => Promise<BotTurnWatch>
-    gateOpen: () => boolean
-  }
-): Promise<BotTurnEnd> {
-  let ended = first
-  while (!('unavailable' in ended) && ended.outcome === 'success' && input.gateOpen()) {
-    const next = await input.outcomeHooks?.nextResultMessage?.(input.send.sessionId, input.now)
-    if (!next || !input.gateOpen()) {
-      break
-    }
-    consumeRecordedAutomationRunResult(input.run.id)
-    const after = await (await input.watchFresh()).next(next)
-    if ('unavailable' in after) {
-      break
-    }
-    ended = after
-  }
-  return ended
-}
-
-/** Watches a bot automation run's turn, settles outcome/follow-up when enabled, and cleans up registration. */
-export function runBotAutomationWatch(input: {
-  turns: BotTurnWatch
-  send: BotRunSend
-  automation: Automation
-  run: AutomationRun
-  bot: Bot
-  now: number
-  outcomeHooks?: BotAutomationOutcomeHooks
-  sessions: Pick<BotAutomationSessions, 'sendToSession' | 'release'>
-  watchFresh: () => Promise<BotTurnWatch>
-  gateOpen: () => boolean
-  releaseOwnChat: boolean
-  deliver: (
-    ended: BotTurnEnd,
-    outcomeMeta?: {
-      outcome?: AutomationRunOutcome
-      outcomeSummary?: string
-      outcomeNeeds?: string
-      deliverables?: { name: string; path: string }[]
-      outcomeFollowupSent?: true
-      outcomeFromExternalTrigger?: boolean
-    }
-  ) => Promise<BotRunCompletion>
-  withdrawnError: () => string
-}): Promise<BotRunCompletion> {
-  registerActiveAutomationRun({
-    runId: input.run.id,
-    automationId: input.automation.id,
-    automationName: input.automation.name,
-    botId: input.bot.id,
-    sessionId: input.send.sessionId,
-    startedAt: input.now,
-    clientMessageId: input.send.clientMessageId,
-    fingerprint: input.send.fingerprint,
-    ...(input.run.trial === true ? { trial: true } : {})
-  })
-  return input.turns
-    .next(input.send)
-    .then((ended) => endOfRunTurns(ended, input))
-    .then((ended) => {
-      if (!input.gateOpen()) {
-        return { status: 'dispatch_failed' as const, error: input.withdrawnError() }
-      }
-      if (!input.outcomeHooks?.enabled) {
-        return input.deliver(ended)
-      }
-      return settleBotAutomationOutcome({
-        hooks: input.outcomeHooks,
-        automation: input.automation,
-        run: input.run,
-        bot: input.bot,
-        sessionId: input.send.sessionId,
-        startedAt: input.now,
-        ended,
-        sessions: input.sessions,
-        watchFresh: input.watchFresh,
-        gateOpen: input.gateOpen,
-        deliver: input.deliver
-      })
-    })
-    .finally(() => {
-      unregisterActiveAutomationRun(input.run.id)
-      if (input.releaseOwnChat) {
-        void input.sessions.release(input.send.sessionId)
-      }
-    })
-}
+export { runBotAutomationWatch } from './bot-automation-run-watch'

@@ -46,6 +46,8 @@ export type AutomationTriggerRunContext = {
   /** The automation's dispatch lane; the operation must not dispatch itself. */
   inLane<T>(automationId: string, operation: () => Promise<T>): Promise<T>
   describeRefusal(target: AutomationRunTargetResult): Promise<AutomationRunFailure | null>
+  /** True when global emergency stop is active or unreadable (fail-closed). */
+  isEmergencyStopped?(): Promise<boolean>
   /** Overlap (scheduled only), needs_owner pause, bot daily pause, and daily cost cap checks. */
   checkScheduledGuards?(
     automation: Automation,
@@ -86,7 +88,26 @@ export async function runScheduledOccurrence(
   automation: Automation,
   now: number
 ): Promise<void> {
+  // Global emergency stop holds repeating schedules silently before grace, refusal, or nextRunAt updates.
+  if (ctx.isEmergencyStopped && (await ctx.isEmergencyStopped())) {
+    return
+  }
   const scheduledFor = ctx.store.getLatestAutomationOccurrence(automation, now)
+  let precheckedGuard: AutomationRunFailure | null | undefined
+  if (!ctx.isEmergencyStopped && ctx.checkScheduledGuards) {
+    precheckedGuard = await ctx.checkScheduledGuards(
+      automation,
+      now,
+      scheduledFor ?? undefined,
+      'scheduled'
+    )
+    if (
+      precheckedGuard?.errorCode === 'emergencyStop' ||
+      precheckedGuard?.errorCode === 'emergencyStopUnreadable'
+    ) {
+      return
+    }
+  }
   if (scheduledFor === null) {
     await ctx.runs.advanceNextRun(automation.id, now)
     return
@@ -134,7 +155,10 @@ export async function runScheduledOccurrence(
 
   // Overlap prevention (default ON), needs_owner pause, bot daily pause, and daily cost cap.
   if (!refusal && ctx.checkScheduledGuards) {
-    const guardFailure = await ctx.checkScheduledGuards(automation, now, scheduledFor, 'scheduled')
+    const guardFailure =
+      precheckedGuard !== undefined
+        ? precheckedGuard
+        : await ctx.checkScheduledGuards(automation, now, scheduledFor, 'scheduled')
     if (guardFailure) {
       if (
         guardFailure.errorCode === 'emergencyStop' ||
@@ -290,25 +314,15 @@ async function admitEvent(
     return { run: repeated }
   }
   if (!refusal && ctx.checkScheduledGuards) {
-    // Event triggers NEVER skip for overlap; pauses and daily cost caps defer & replay later.
+    // Event triggers NEVER skip for overlap; pauses, daily cost caps, and unreadable guard/ledger fail closed.
     const guardFailure = await ctx.checkScheduledGuards(automation, Date.now(), undefined, 'event')
     if (guardFailure) {
       if (replay) {
         return null
       }
-      const kept = await ctx.enqueueDeferredEvent?.(
-        automation,
-        event,
-        guardFailure.errorCode ?? 'guard'
-      )
-      // Nobody said to hold it, Pelago only cannot read whether somebody did: with no place to keep it, it runs.
-      const onlyUnreadable =
-        guardFailure.errorCode === 'guardStateUnavailable' ||
-        guardFailure.errorCode === 'costLedgerUnavailable'
-      if (kept !== false || !onlyUnreadable) {
-        return {
-          run: await recordGuardSkip(ctx.runs, automation, scheduledFor, guardFailure, event)
-        }
+      await ctx.enqueueDeferredEvent?.(automation, event, guardFailure.errorCode ?? 'guard')
+      return {
+        run: await recordGuardSkip(ctx.runs, automation, scheduledFor, guardFailure, event)
       }
     }
   }

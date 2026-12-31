@@ -119,6 +119,10 @@ export async function runOnceDue(
     if (ctx.isOnceHeldForSequentialReplay && (await ctx.isOnceHeldForSequentialReplay(automation.id))) {
       return null
     }
+    if (ctx.isEmergencyStopped && (await ctx.isEmergencyStopped())) {
+      await ctx.enqueueDeferredOnce?.(automation, dueAt)
+      return null
+    }
     const target = ctx.resolveTarget(automation)
     const refusal = await ctx.describeRefusal(target)
     // A refused deadline run claims nothing, so the next tick tries again.
