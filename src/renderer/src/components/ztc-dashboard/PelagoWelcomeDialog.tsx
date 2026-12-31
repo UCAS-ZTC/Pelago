@@ -5,7 +5,6 @@ import {
   setPelagoExperienceMode,
   usePelagoExperienceMode
 } from '@/app-shell/appearance/pelago-experience-mode-store'
-import { isWebClientLocation } from '@/app-shell/platform/web-client-location'
 import { useLatchedOpen } from '@/app-shell/root-surfaces/use-latched-open'
 import { Dialog, DialogContent } from '@/components/ui/dialog'
 import { useSystemPrefersDark } from '@/hooks/theme/use-system-prefers-dark'
@@ -13,7 +12,6 @@ import { useTranslate } from '@/i18n/use-translate'
 import { useDetectedAgents } from '@/lib/agent-session/launch/inventory/useDetectedAgents'
 import { useBots } from '@/lib/bot-catalog'
 import { useModelFabricProviders } from '@/components/bots/use-model-fabric-providers'
-import { ownBotHost, useLiveBotHosts } from '@/lib/bot-hosts'
 import {
   isModelFabricProviderReady,
   isModelFabricReady
@@ -26,17 +24,12 @@ import {
   resolveWelcomeDefaultBotAgent
 } from './pelago-welcome-default-agent'
 import { resetPelagoWelcomeActivationOptions } from './pelago-welcome-starter-options'
-import { toRuntimeExecutionHostId } from '../../../../shared/execution-host/execution-host'
 import {
   DEFAULT_PELAGO_ORG_TERMINOLOGY_PRESET,
   getPresetOrgTerminology
 } from '../../../../shared/ztc-bots/pelago-org-terminology'
 import { findChiefBot } from '../../../../shared/ztc-bots/pelago-org-tree'
 import { usePelagoOrgTerminology } from '../pelago-org/pelago-org-display'
-import {
-  captureThemeLookSettings,
-  type ThemeLookSettings
-} from '../onboarding/onboarding-theme-look-settings'
 import type { PelagoCompanyBlueprintId } from './pelago-company-blueprints'
 import {
   PELAGO_ONBOARDING_VERSION,
@@ -55,11 +48,17 @@ import {
   usePelagoAutoWelcomeState,
   type PelagoWizardStep
 } from './PelagoWelcomeChrome'
+import {
+  PelagoWelcomeAuxiliaryDialogs,
+  resolveWelcomePrimaryCtaLabel,
+  usePelagoWelcomeThemeBaseline,
+  useResolvedWelcomeHost
+} from './PelagoWelcomeAuxiliaryDialogs'
 import { PelagoWelcomeEnvironmentStep } from './PelagoWelcomeEnvironmentStep'
 import { PelagoWelcomeLaunchStep } from './PelagoWelcomeLaunchStep'
-import { PelagoWelcomeModelConnect } from './PelagoWelcomeModelConnect'
 import { PelagoWelcomeThemeStep, resolveActiveThemeSummaryLabel } from './PelagoWelcomeThemeStep'
 import { usePelagoWelcomeActions } from './use-pelago-welcome-actions'
+import { usePelagoWelcomeSubmitShortcut } from './use-pelago-welcome-shortcuts'
 import type { ZtcCardsRuntimeTarget } from './ztc-cards-client'
 
 export { PELAGO_ONBOARDING_VERSION }
@@ -94,17 +93,7 @@ export function PelagoWelcomeDialog({
   const experienceMode = usePelagoExperienceMode()
   const suspendingForChildRef = useRef(false)
 
-  const liveHosts = useLiveBotHosts()
-  const localHost = ownBotHost()
-  const fallbackHost =
-    isWebClientLocation() || !liveHosts.some((h) => h.hostId === localHost.hostId)
-      ? (liveHosts[0] ?? localHost)
-      : localHost
-  const resolvedHostId =
-    target?.kind === 'environment'
-      ? toRuntimeExecutionHostId(target.environmentId)
-      : fallbackHost.hostId
-  const resolvedTarget: ZtcCardsRuntimeTarget = target ?? fallbackHost.target
+  const { resolvedHostId, resolvedTarget } = useResolvedWelcomeHost(target)
 
   useEffect(() => {
     if (open) {
@@ -114,23 +103,7 @@ export function PelagoWelcomeDialog({
     }
   }, [open, resolvedHostId])
 
-  const [themeBaseline, setThemeBaseline] = useState<{
-    sessionOpen: boolean
-    snapshot: ThemeLookSettings | null
-  }>(() => ({
-    sessionOpen: open,
-    snapshot: open && settings ? captureThemeLookSettings(settings) : null
-  }))
-  if (open && (!themeBaseline.sessionOpen || (themeBaseline.snapshot === null && settings))) {
-    setThemeBaseline({
-      sessionOpen: true,
-      snapshot: settings ? captureThemeLookSettings(settings) : null
-    })
-  } else if (!open && themeBaseline.sessionOpen) {
-    setThemeBaseline({ sessionOpen: false, snapshot: null })
-  }
-  const activeThemeBaseline =
-    themeBaseline.snapshot ?? (open && settings ? captureThemeLookSettings(settings) : null)
+  const activeThemeBaseline = usePelagoWelcomeThemeBaseline(open, settings)
 
   const detectionTarget = useMemo(
     () =>
@@ -190,6 +163,10 @@ export function PelagoWelcomeDialog({
     [fabricProviders]
   )
   const [addFabricOpen, setAddFabricOpen] = useState(false)
+  const [skipConfirmOpen, setSkipConfirmOpen] = useState(false)
+  if (!open && skipConfirmOpen) {
+    setSkipConfirmOpen(false)
+  }
   const hasReadyFabric = isModelFabricReady(fabricProviders, fabricRouteGroups)
   const hasReadyModel = hasReadyFabric || installedAgents.length > 0
   const readyServiceLabel =
@@ -233,6 +210,17 @@ export function PelagoWelcomeDialog({
     onStepChange(next)
   }
 
+  usePelagoWelcomeSubmitShortcut({
+    enabled: open && !actions.busy && !addFabricOpen && !skipConfirmOpen,
+    onSubmit: () => {
+      if (step < 4) {
+        goToStep((step + 1) as PelagoWizardStep)
+      } else {
+        void actions.handleLaunch()
+      }
+    }
+  })
+
   const themeLabel = resolveActiveThemeSummaryLabel(settings, t, pluginThemes, systemPrefersDark)
   const blueprintLabel = selectedBlueprint
     ? t(selectedBlueprint.titleKey, selectedBlueprint.titleFallback)
@@ -254,13 +242,11 @@ export function PelagoWelcomeDialog({
     }
   }
 
-  const primaryCtaLabel = selectedBlueprint
-    ? t('ztc.onboarding.launch.deployAndEnter', 'Launch Company')
-    : primaryFocus === 'code'
-      ? t('ztc.onboarding.step3.enterCode', 'Open Code Workbench')
-      : primaryFocus === 'team'
-        ? t('ztc.onboarding.step3.enterTeam', 'Open Team Space')
-        : t('ztc.onboarding.step3.enterHome', 'Start using Pelago')
+  const primaryCtaLabel = resolveWelcomePrimaryCtaLabel({
+    hasBlueprint: Boolean(selectedBlueprint),
+    primaryFocus,
+    t
+  })
 
   return (
     <Dialog
@@ -277,6 +263,12 @@ export function PelagoWelcomeDialog({
         busy={actions.busy}
         // Coming back from the browser with a copied key often starts with a click beside the guide.
         onInteractOutside={(event) => event.preventDefault()}
+        onEscapeKeyDown={(event) => {
+          event.preventDefault()
+          if (!actions.busy && !addFabricOpen && !skipConfirmOpen) {
+            setSkipConfirmOpen(true)
+          }
+        }}
         data-pelago-welcome-wizard=""
         className="flex max-h-[calc(100dvh-3rem)] flex-col overflow-hidden sm:max-w-3xl"
       >
@@ -377,14 +369,21 @@ export function PelagoWelcomeDialog({
             onFinish={() => void actions.handleLaunch()}
           />
         </div>
-        <PelagoWelcomeModelConnect
-          open={open && addFabricOpen}
-          onOpenChange={setAddFabricOpen}
+        <PelagoWelcomeAuxiliaryDialogs
+          open={open}
+          addFabricOpen={addFabricOpen}
+          onAddFabricOpenChange={setAddFabricOpen}
           existingIds={fabricProviderIds}
           target={resolvedTarget}
-          onChanged={() => {
+          onModelChanged={() => {
             reloadFabricProviders()
             void detected.refresh()
+          }}
+          skipConfirmOpen={skipConfirmOpen}
+          onSkipConfirmOpenChange={setSkipConfirmOpen}
+          onConfirmSkip={() => {
+            setSkipConfirmOpen(false)
+            actions.markSeenAndClose('dismissed')
           }}
         />
       </DialogContent>

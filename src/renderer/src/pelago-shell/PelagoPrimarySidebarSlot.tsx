@@ -73,6 +73,7 @@ export function PelagoPrimarySidebarSlot({
         onAfterNavigate={onAfterNavigate}
         onOpenProjectsTree={handleOpenProjectsTree}
         onOpenWhatsNew={onOpenWhatsNew}
+        onOpenFeedback={onOpenFeedback}
       />
     )
   }

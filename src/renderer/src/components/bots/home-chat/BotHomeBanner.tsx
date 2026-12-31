@@ -1,13 +1,19 @@
 // The chat pill always shows avatar + name (no tooltip needed); header containers at most 260 CSS px wide hide it entirely.
 import { useTranslate } from '@/i18n/use-translate'
+import { setPelagoDrawerOverride } from '@/pelago-shell/pelago-atelier-preferences'
+import { requestPelagoContextDrawerOpen } from '@/pelago-shell/pelago-context-drawer-events'
 import { useAppStore } from '@/store'
 import type { Bot } from '../../../../../shared/bot-types'
 import type { BotOnHost } from '@/lib/bot-hosts'
 import { BotAvatar } from '../BotAvatar'
 import './bot-home-banner.css'
 
-/** The chat is on its bot’s page, so this opens that bot’s Activity panel. */
+/** The chat is on its bot’s page, so this opens that bot’s context drawer (or legacy Activity panel). */
 function openBotActivityPanel(): void {
+  setPelagoDrawerOverride('open')
+  if (requestPelagoContextDrawerOpen({ tab: 'overview' })) {
+    return
+  }
   const { setRightSidebarTab, setRightSidebarOpen } = useAppStore.getState()
   setRightSidebarTab('bot-activity')
   setRightSidebarOpen(true)

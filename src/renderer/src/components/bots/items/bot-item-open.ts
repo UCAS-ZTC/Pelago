@@ -3,6 +3,7 @@
 import { useEffect, useSyncExternalStore } from 'react'
 import { botRefKey, callBotRpc, type BotRef } from '@/lib/bot-hosts'
 import { readHostBots } from '@/lib/bot-catalog-snapshot'
+import { requestPelagoContextDrawerOpen } from '@/pelago-shell/pelago-context-drawer-events'
 import { RuntimeRpcCallError } from '@/runtime/rpc/calls/runtime-rpc-result'
 import { useAppStore } from '@/store'
 import type { Bot } from '../../../../../shared/bot-types'
@@ -20,8 +21,10 @@ function announce(): void {
 
 export function openBotItem(bot: BotRef, uid: string): void {
   request = { bot: botRefKey(bot), uid }
-  useAppStore.getState().setRightSidebarTab('bot-activity')
-  useAppStore.getState().setRightSidebarOpen(true)
+  if (!requestPelagoContextDrawerOpen({ tab: 'item' })) {
+    useAppStore.getState().setRightSidebarTab('bot-activity')
+    useAppStore.getState().setRightSidebarOpen(true)
+  }
   announce()
 }
 
@@ -72,6 +75,12 @@ export function hasPendingBotItemOpenRequest(bot: BotRef): boolean {
 function subscribe(listener: () => void): () => void {
   listeners.add(listener)
   return () => listeners.delete(listener)
+}
+
+/** Non-consuming reactive peek so drawers can switch to their Items tab before the panel consumes the request. */
+export function useHasPendingBotItemOpenRequest(bot: BotRef): boolean {
+  const pending = useSyncExternalStore(subscribe, () => request)
+  return pending !== null && pending.bot === botRefKey(bot)
 }
 
 /** Takes the ask for an item of `bot`, once, and hands its uid to `open`. */

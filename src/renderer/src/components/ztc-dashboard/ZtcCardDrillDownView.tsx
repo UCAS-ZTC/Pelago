@@ -4,7 +4,7 @@ import { ArrowLeft, ExternalLink } from 'lucide-react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { useTranslate } from '@/i18n/use-translate'
-import { useBots } from '@/lib/bot-catalog'
+import { openBotHome, useBots } from '@/lib/bot-catalog'
 import { openAppHttpLink } from '@/lib/browser/navigation/app-http-link-open'
 import { cn } from '@/lib/class-names'
 import { hasVisibleOverlay } from '@/lib/overlay-interaction/visible-overlay'
@@ -103,6 +103,7 @@ export function ZtcCardDrillDownView({
         toast.error(t('ztc.cards.locateItemFailed', 'Could not locate target bot item.'))
         return
       }
+      openBotHome(bot)
       openBotItem(bot, uid)
       return
     }

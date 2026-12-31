@@ -6920,7 +6920,8 @@
       "recentFiles": "最近的文件",
       "recentFilesFailed": "暂时列不出文件，请稍后再看。",
       "recentFilesEmpty": "还没有文件。这位员工做的文档、表格和幻灯片会出现在这里。",
-      "openChatsLabel": "当前聊天"
+      "openChatsLabel": "当前聊天",
+      "openSettings": "员工设置"
     },
     "whatsNew": {
       "pill": "更新说明",
@@ -6955,7 +6956,8 @@
       "switchEngineeringTip": "切换到编码 IDE（公司员工任务将在后台继续运行）",
       "contextDrawerFallbackTitle": "侧栏详情加载异常",
       "topbarFallback": "顶栏加载异常",
-      "contextDrawerFallbackDesc": "当前工作区与终端仍在正常运行，可重试或关闭此侧栏。"
+      "contextDrawerFallbackDesc": "当前工作区与终端仍在正常运行，可重试或关闭此侧栏。",
+      "rightSidebarAria": "工作区侧栏"
     },
     "evidence": {
       "badgeVerified": "已核验{{ratio}}",
@@ -7313,7 +7315,8 @@
       },
       "folderSnapshot": {
         "noChangesToRollbackTooltip": "上次保存后没有改动，不用恢复。"
-      }
+      },
+      "chatWorkersAria": "正在运行的协作者（{{count}}）"
     },
     "inlineRewrite": {
       "contextMenu": "AI 行内改写…",
@@ -7667,7 +7670,8 @@
       "fileZoneDepartmentNamed": "部门文件 · {{name}}",
       "fileZoneTranscripts": "完整回复",
       "fileSpillTranscriptTag": "完整回复",
-      "fullReplySavedNotice": "完整回复已保存至 {{path}}"
+      "fullReplySavedNotice": "完整回复已保存至 {{path}}",
+      "tabItems": "事项"
     },
     "quotaBar": {
       "styleTitle": "额度状态条形态",
@@ -8556,7 +8560,8 @@
       "approvedBoundaryNotice": "已批准：{{summary}}",
       "rejectedBoundaryNotice": "已驳回：{{summary}}",
       "managerApprovedBoundaryNotice": "{{name}} 已批准：{{summary}}",
-      "managerRejectedBoundaryNotice": "{{name}} 已驳回：{{summary}}"
+      "managerRejectedBoundaryNotice": "{{name}} 已驳回：{{summary}}",
+      "noChatAgentAvailable": "还没有可用的 AI 服务或聊天工具。"
     },
     "modelFabric": {
       "title": "模型路由中心：已接入的 AI 模型",
@@ -11798,6 +11803,14 @@
         "referenceCount_one": "{{count}} 条引用",
         "referenceCount_other": "{{count}} 条引用"
       }
+    },
+    "help": {
+      "docs": "使用文档",
+      "github": "GitHub 主页",
+      "restartConfirmTitle": "重启 Pelago？",
+      "restartConfirmDesc": "正在做的事会停下。重新打开后，点“恢复”就能接着做。",
+      "restarting": "正在重启 Pelago…",
+      "restartFailed": "无法重启 Pelago。"
     }
   },
   "crashReport": {

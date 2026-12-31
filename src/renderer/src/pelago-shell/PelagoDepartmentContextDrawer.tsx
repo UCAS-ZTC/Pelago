@@ -1,16 +1,14 @@
-// Collapsible 3-tab right-hand context drawer (Team | Memory | Files) for War Room group channels.
-import { useId, useMemo, useRef, useState } from 'react'
-import { BookOpen, Hash, UserPlus, Users, X } from 'lucide-react'
-import { toast } from 'sonner'
+// Collapsible 4-tab right-hand context drawer (Team | Items | Memory | Files) for War Room group channels.
+import { useEffect, useId, useMemo, useRef, useState } from 'react'
+import { BookOpen, Hash, X } from 'lucide-react'
 import { navigateFromRail } from '@/components/app-rail/app-rail-navigation'
-import { BotAvatar } from '@/components/bots/BotAvatar'
+import { useHasPendingBotItemOpenRequest } from '@/components/bots/items/bot-item-open'
 import { LazyBotGroupMembersDialog } from '@/components/bots/lazy-bot-dialogs'
 import { usePelagoOrgTerminology } from '@/components/pelago-org/pelago-org-display'
 import { setSharedPelagoHostId } from '@/components/ztc-dashboard/use-pelago-host-selection'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { useTranslate } from '@/i18n/use-translate'
-import { openBotHomeTab } from '@/lib/bot-catalog'
 import { useBotHostOffline } from '@/lib/bot-host-views'
 import { cn } from '@/lib/class-names'
 import { useAppStore } from '@/store/index'
@@ -22,14 +20,15 @@ import type {
   PelagoGroupMetaRecord
 } from '../../../shared/ztc-bots/pelago-department-schema'
 import { listDepartmentSubtreeBotIds } from '../../../shared/ztc-bots/pelago-department-subtree'
+import { PelagoDepartmentMembersSection } from './PelagoDepartmentMembersSection'
+import { PelagoDepartmentItemsTab } from './PelagoDrawerItemsViews'
 import {
   PelagoDepartmentMemoryTab,
   PelagoDepartmentWorkspaceTab
 } from './PelagoDepartmentSecondaryTabs'
-import { buildPelagoSidebarRoleSubtitle } from './pelago-sidebar-roster-grouping'
 
-type DrawerTabId = 'dept' | 'memory' | 'workspace'
-const TAB_ORDER: readonly DrawerTabId[] = ['dept', 'memory', 'workspace']
+type DrawerTabId = 'dept' | 'items' | 'memory' | 'workspace'
+const TAB_ORDER: readonly DrawerTabId[] = ['dept', 'items', 'memory', 'workspace']
 const EMPTY_REMOTE_MEMBERS: readonly BotGroupRemoteMember[] = []
 
 export function PelagoDepartmentContextDrawer({
@@ -62,6 +61,13 @@ export function PelagoDepartmentContextDrawer({
   const [managing, setManaging] = useState(false)
   const offline = useBotHostOffline(group.hostId)
   const terms = usePelagoOrgTerminology(undefined, group.hostId)
+  const hasPendingItemOpen = useHasPendingBotItemOpenRequest(group)
+
+  useEffect(() => {
+    if (hasPendingItemOpen) {
+      setActiveTab('items')
+    }
+  }, [hasPendingItemOpen])
 
   const linkedDept = useMemo(
     () => departments.find((entry) => entry.linkedGroupId === group.id) ?? null,
@@ -128,6 +134,7 @@ export function PelagoDepartmentContextDrawer({
 
   const tabs: { id: DrawerTabId; label: string }[] = [
     { id: 'dept', label: t('pelago.warroom.tabDept', 'Team') },
+    { id: 'items', label: t('pelago.warroom.tabItems', 'Items') },
     { id: 'memory', label: t('pelago.desk.tabMemory', 'Memory') },
     { id: 'workspace', label: t('pelago.warroom.tabArtifacts', 'Files') }
   ]
@@ -163,7 +170,7 @@ export function PelagoDepartmentContextDrawer({
           <div
             role="tablist"
             aria-label={t('pelago.warroom.tabsAria', 'Channel context sections')}
-            className="grid min-w-0 flex-1 grid-cols-3 gap-0.5 rounded-lg bg-muted/60 p-0.5"
+            className="grid min-w-0 flex-1 grid-cols-4 gap-0.5 rounded-lg bg-muted/60 p-0.5"
           >
             {tabs.map((tab, index) => {
               const selected = activeTab === tab.id
@@ -177,7 +184,11 @@ export function PelagoDepartmentContextDrawer({
                   type="button"
                   role="tab"
                   aria-selected={selected}
-                  aria-controls={tab.id !== 'workspace' || selected ? `${baseId}-panel-${tab.id}` : undefined}
+                  aria-controls={
+                    (tab.id !== 'workspace' && tab.id !== 'items') || selected
+                      ? `${baseId}-panel-${tab.id}`
+                      : undefined
+                  }
                   tabIndex={selected ? 0 : -1}
                   onClick={() => setActiveTab(tab.id)}
                   onKeyDown={(event) => onTabKeyDown(event, index)}
@@ -253,122 +264,16 @@ export function PelagoDepartmentContextDrawer({
                 </div>
               </section>
 
-              <section className="space-y-2">
-                <div className="flex items-center justify-between gap-2 text-3xs font-semibold uppercase tracking-wider text-muted-foreground">
-                  <span className="inline-flex items-center gap-1.5">
-                    <Users className="size-3" aria-hidden />
-                    <span>{t('pelago.warroom.membersTitle', 'Channel Members')}</span>
-                  </span>
-                  <span className="tabular-nums">{totalCount}</span>
-                </div>
-                <div className="space-y-1.5 rounded-xl border border-border/80 bg-background/60 p-2.5">
-                  {totalCount === 0 ? (
-                    <p className="px-1 py-1 text-2xs text-muted-foreground">
-                      {t('bots.groups.panel.noMembers', 'No bots in this group')}
-                    </p>
-                  ) : (
-                    <>
-                      {memberEntries.map(({ botId, bot, invited }) =>
-                        bot ? (
-                          <button
-                            key={bot.id}
-                            type="button"
-                            onClick={() => {
-                              void openBotHomeTab(bot)
-                                .then((opened) => {
-                                  if (opened) {
-                                    onAfterNavigate?.()
-                                  }
-                                })
-                                .catch((error: unknown) =>
-                                  toast.error(
-                                    error instanceof Error ? error.message : String(error)
-                                  )
-                                )
-                            }}
-                            className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left transition-colors hover:bg-accent hover:text-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                          >
-                            <BotAvatar bot={bot} className="size-6 shrink-0 rounded-lg text-2xs" />
-                            <span className="min-w-0 flex-1">
-                              <span className="block truncate text-xs font-medium text-foreground">
-                                {bot.name}
-                              </span>
-                              <span className="block truncate text-3xs text-muted-foreground">
-                                {buildPelagoSidebarRoleSubtitle(bot, terms)}
-                              </span>
-                            </span>
-                            {invited ? (
-                              <Badge variant="outline" className="shrink-0">
-                                {t('pelago.warroom.invitedCollaborator', 'Invited')}
-                              </Badge>
-                            ) : null}
-                            {bot.paused ? (
-                              <Badge variant="outline" className="shrink-0">
-                                {t('pelago.desk.paused', 'Paused')}
-                              </Badge>
-                            ) : null}
-                          </button>
-                        ) : (
-                          <div
-                            key={botId}
-                            className="flex items-center gap-2 rounded-lg px-2 py-1.5 text-2xs text-muted-foreground"
-                          >
-                            <span className="flex size-6 shrink-0 items-center justify-center rounded-lg bg-muted text-3xs">
-                              ?
-                            </span>
-                            <span className="truncate">
-                              {t('pelago.warroom.unavailableMember', 'Unavailable employee')}
-                            </span>
-                          </div>
-                        )
-                      )}
-                      {remoteMembers.map((member) => (
-                        <div
-                          key={`${member.environmentId}:${member.botId}`}
-                          className="flex items-center gap-2 rounded-lg px-2 py-1.5"
-                        >
-                          <BotAvatar
-                            bot={{
-                              id: member.botId,
-                              hostId: `runtime:${member.environmentId}`,
-                              name: member.name,
-                              avatar: member.avatar,
-                              avatarColor: member.avatarColor,
-                              avatarOutfit: member.avatarOutfit
-                            }}
-                            className="size-6 shrink-0 rounded-lg text-2xs"
-                          />
-                          <span className="min-w-0 flex-1">
-                            <span className="block truncate text-xs font-medium text-foreground">
-                              {member.name}
-                            </span>
-                            <span className="block truncate text-3xs text-muted-foreground">
-                              {member.computer}
-                            </span>
-                          </span>
-                          {deptSubtreeBotIds !== null ? (
-                            <Badge variant="outline" className="shrink-0">
-                              {t('pelago.warroom.invitedCollaborator', 'Invited')}
-                            </Badge>
-                          ) : null}
-                        </div>
-                      ))}
-                    </>
-                  )}
-                  <div className="pt-1">
-                    <Button
-                      type="button"
-                      size="xs"
-                      variant="outline"
-                      disabled={offline}
-                      onClick={() => setManaging(true)}
-                    >
-                      <UserPlus className="size-3" aria-hidden />
-                      <span>{t('bots.groups.manageMembersMenu', 'Manage members…')}</span>
-                    </Button>
-                  </div>
-                </div>
-              </section>
+              <PelagoDepartmentMembersSection
+                memberEntries={memberEntries}
+                remoteMembers={remoteMembers}
+                totalCount={totalCount}
+                hasDeptSubtreeSync={deptSubtreeBotIds !== null}
+                terms={terms}
+                offline={offline}
+                onManageMembers={() => setManaging(true)}
+                onAfterNavigate={onAfterNavigate}
+              />
         </div>
 
         {/* Keep Memory panel mounted across drawer tab switches so unsaved memory/purpose edits are never lost. */}
@@ -382,6 +287,18 @@ export function PelagoDepartmentContextDrawer({
         >
           <PelagoDepartmentMemoryTab group={group} linkedDept={linkedDept} groupMeta={groupMeta} groupMetaLoaded={groupMetaLoaded} offline={offline} onJump={jumpTo} />
         </div>
+
+        {activeTab === 'items' ? (
+          <div
+            id={`${baseId}-panel-items`}
+            role="tabpanel"
+            aria-labelledby={`${baseId}-tab-items`}
+            tabIndex={0}
+            className="flex min-h-0 flex-1 flex-col overflow-hidden focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+          >
+            <PelagoDepartmentItemsTab group={group} />
+          </div>
+        ) : null}
 
         {activeTab === 'workspace' ? (
           <div

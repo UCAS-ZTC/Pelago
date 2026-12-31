@@ -1,12 +1,11 @@
 // Pelago v0.0.7 native Executive Atelier shell framing always-mounted TerminalWorkbenchContainer & active pages in an inset floating stage.
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useRef, useState } from 'react'
 import { usePelagoWorkspaceTier } from '@/app-shell/appearance/pelago-experience-mode-store'
 import { isPairedWebClientWindow } from '@/app-shell/chrome/desktop-window-chrome'
 import type { AppChromeLayout } from '@/app-shell/chrome/use-app-chrome-layout'
 import { PelagoRailAttentionPublisher } from '@/components/app-rail/use-pelago-rail-attention'
 import { RecoverableRenderErrorBoundary } from '@/components/error-boundaries/RecoverableRenderErrorBoundary'
 import { cn } from '@/lib/class-names'
-import { useAppStore } from '@/store/index'
 import { PelagoNarrowIdeSheets, PelagoNarrowSidebarDrawer, PelagoShellDialogs } from './PelagoNarrowOverlays'
 import { PelagoPrimarySidebarSlot } from './PelagoPrimarySidebarSlot'
 import {
@@ -16,12 +15,16 @@ import {
   PelagoStageWorkbenchSlot,
   PelagoTopBarErrorFallback
 } from './PelagoShellLazySlots'
-import { PelagoDesktopRightSidebarSlot, PelagoProjectsTreeSlots } from './PelagoShellSideSlots'
-import { setPelagoIdeDedicatedEditorWorktree, usePelagoIdeKeepAliveTarget, usePelagoIdeLayout } from './pelago-ide-layout-store'
+import {
+  PelagoProjectsTreeSlots,
+  PelagoRightSidebarSlots,
+  usePelagoOverlayRightSidebarReserve,
+  usePelagoShellWorktreeSync
+} from './PelagoShellSideSlots'
+import { usePelagoIdeKeepAliveTarget, usePelagoIdeLayout } from './pelago-ide-layout-store'
 import { resolvePelagoIdeAgentPanelMount } from './pelago-ide-editor-continuity'
 import { usePelagoIdeWidthBudget, usePelagoShellChromeActions } from './pelago-ide-pane-budget'
 import { computePelagoBaseVisibility, computePelagoStageMetrics } from './pelago-ide-shell-visibility'
-import { recordActiveRecentWorkspaceFromStore } from './pelago-recent-workspaces'
 import { usePelagoStatusBarRendered } from './PelagoStatusBarHost'
 import { usePelagoShellStatusBarLayout } from './pelago-sidebar-dock-slot'
 import {
@@ -102,11 +105,7 @@ export function PelagoWorkspaceShell({
   const hasBotOrGroup = activeBot !== null || activeGroup !== null
   const keepAliveTarget = usePelagoIdeKeepAliveTarget()
   const showVaultRightSidebar = layout.rightSidebarOpen && layout.rightSidebarTab === 'vault'
-  const vaultRightSidebarReservePx = useAppStore((s) =>
-    s.rightSidebarOpen && s.rightSidebarTab === 'vault'
-      ? s.rightSidebarWidth + (s.activityBarPosition === 'side' ? 40 : 0)
-      : 0
-  )
+  const overlayRightSidebarReservePx = usePelagoOverlayRightSidebarReserve(hasBotOrGroup, narrowMode)
   const vis = computePelagoBaseVisibility({
     layout,
     isEngineeringMode,
@@ -122,7 +121,7 @@ export function PelagoWorkspaceShell({
   const ideWidths = usePelagoIdeWidthBudget(
     ideLayout,
     vis.showCursorIdeLayout && !narrowMode,
-    showVaultRightSidebar && !narrowMode ? vaultRightSidebarReservePx : 0
+    overlayRightSidebarReservePx
   )
   const {
     narrowIdeSheet,
@@ -148,30 +147,24 @@ export function PelagoWorkspaceShell({
     vis.showWelcomeHub ||
     keepAliveTarget !== null
 
-  useLayoutEffect(() => {
-    setPelagoIdeDedicatedEditorWorktree(
-      vis.showDedicatedIdeEditor ? activeWorktreeId : null,
-      vis.isEngineeringCodeView,
-      vis.showDedicatedIdeEditor ? activeHost.hostId : null
-    )
-    return () => setPelagoIdeDedicatedEditorWorktree(null, false)
-  }, [activeHost.hostId, activeWorktreeId, vis.isEngineeringCodeView, vis.showDedicatedIdeEditor])
+  usePelagoShellWorktreeSync({
+    activeHostId: activeHost.hostId,
+    activeWorktreeId,
+    hasBotOrGroup,
+    isEngineeringCodeView: vis.isEngineeringCodeView,
+    showDedicatedIdeEditor: vis.showDedicatedIdeEditor
+  })
 
-  useEffect(() => {
-    if (activeWorktreeId && !hasBotOrGroup) {
-      recordActiveRecentWorkspaceFromStore(activeWorktreeId, activeHost.hostId)
-    }
-  }, [activeHost.hostId, activeWorktreeId, hasBotOrGroup])
-
+  const hasAnyNarrowOverlay =
+    drawerOpen || vis.showNarrowProjectsTree || vis.showContextDrawer || vis.showNarrowRightSidebar || narrowIdeSheet !== null
   useNarrowShellEscape({
-    enabled:
-      narrowMode &&
-      (drawerOpen || vis.showNarrowProjectsTree || vis.showContextDrawer || narrowIdeSheet !== null),
+    enabled: narrowMode && hasAnyNarrowOverlay,
     onEscape: () =>
       handleNarrowEscape({
         showContextDrawer: vis.showContextDrawer,
         drawerOpen,
-        showNarrowProjectsTree: vis.showNarrowProjectsTree
+        showNarrowProjectsTree: vis.showNarrowProjectsTree,
+        showNarrowRightSidebar: vis.showNarrowRightSidebar
       })
   })
 
@@ -354,7 +347,7 @@ export function PelagoWorkspaceShell({
                       activePage={activePage}
                     />
 
-                    {isEngineeringMode ? null : floatingToggle}
+                    {floatingToggle}
                     {vis.showInlineContextDrawer ? (
                       <PelagoContextDrawerBoundarySlot
                         {...contextDrawerProps}
@@ -396,11 +389,14 @@ export function PelagoWorkspaceShell({
                       onClose={() => setNarrowContextDrawerOpen(false)}
                     />
                   ) : null}
-                  {vis.showDesktopRightSidebar && rightSidebar ? (
-                    <PelagoDesktopRightSidebarSlot maxWidth={rightSidebarMaxWidth} siblingReservePx={siblingReservePx}>
-                      {rightSidebar}
-                    </PelagoDesktopRightSidebarSlot>
-                  ) : null}
+                  <PelagoRightSidebarSlots
+                    showDesktop={vis.showDesktopRightSidebar}
+                    showNarrow={vis.showNarrowRightSidebar}
+                    maxWidth={rightSidebarMaxWidth}
+                    siblingReservePx={siblingReservePx}
+                  >
+                    {rightSidebar}
+                  </PelagoRightSidebarSlots>
                 </div>
               </div>
 

@@ -1,7 +1,8 @@
 // Overview tab panel (identity, reporting line, model toolkit, real 7-day FinOps) for PelagoEmployeeContextDrawer.
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Coins, Cpu, Crown, GitBranch } from 'lucide-react'
+import { Coins, Cpu, Crown, GitBranch, Settings } from 'lucide-react'
 import { BotAvatar } from '@/components/bots/BotAvatar'
+import { openBotSettings } from '@/components/bots/bot-settings-open'
 import { PelagoEmployeeStandingLink } from '@/components/pelago-org/PelagoEmployeeStandingLink'
 import type { PelagoOrgRpcTarget } from '@/components/pelago-org/pelago-org-client'
 import { requestPelagoOrgStandingNavigation } from '@/components/pelago-org/pelago-org-rail-navigation'
@@ -132,7 +133,20 @@ export function PelagoEmployeeOverviewTab({
       <section className="flex items-start gap-3 rounded-xl border border-border/80 bg-muted/20 p-3">
         <BotAvatar bot={bot} className="size-10 shrink-0 rounded-xl text-sm" />
         <div className="min-w-0 flex-1 space-y-1">
-          <div className="truncate text-sm font-semibold text-foreground">{bot.name}</div>
+          <div className="flex items-center justify-between gap-1.5">
+            <div className="truncate text-sm font-semibold text-foreground">{bot.name}</div>
+            <Button
+              type="button"
+              size="icon-xs"
+              variant="ghost"
+              data-pelago-employee-settings=""
+              aria-label={t('pelago.desk.openSettings', 'Employee settings')}
+              title={t('pelago.desk.openSettings', 'Employee settings')}
+              onClick={() => openBotSettings(bot.id)}
+            >
+              <Settings className="size-3.5" aria-hidden />
+            </Button>
+          </div>
           {meta.subtitle ? (
             <div className="truncate text-2xs text-muted-foreground">{meta.subtitle}</div>
           ) : null}

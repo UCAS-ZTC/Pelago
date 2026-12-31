@@ -3275,7 +3275,8 @@
       "recentFiles": "Recent files",
       "recentFilesFailed": "Could not list the files just now.",
       "recentFilesEmpty": "No files yet. Documents, tables and slides this employee makes appear here.",
-      "openChatsLabel": "Active chats"
+      "openChatsLabel": "Active chats",
+      "openSettings": "Employee settings"
     },
     "whatsNew": {
       "pill": "What's new",
@@ -3310,7 +3311,8 @@
       "switchEngineeringTip": "Switch to Coding IDE (Company tasks keep running in background)",
       "contextDrawerFallbackTitle": "Details panel error",
       "topbarFallback": "Top bar error",
-      "contextDrawerFallbackDesc": "Your active workspace and terminal remain running. Retry or close this drawer."
+      "contextDrawerFallbackDesc": "Your active workspace and terminal remain running. Retry or close this drawer.",
+      "rightSidebarAria": "Workspace side panel"
     },
     "evidence": {
       "badgeVerified": "Verified{{ratio}}",
@@ -3668,7 +3670,8 @@
       },
       "folderSnapshot": {
         "noChangesToRollbackTooltip": "Workspace matches the snapshot baseline; there are no changes to roll back."
-      }
+      },
+      "chatWorkersAria": "Running workers ({{count}})"
     },
     "inlineRewrite": {
       "contextMenu": "AI Inline Rewrite…",
@@ -4022,7 +4025,8 @@
       "fileZoneDepartmentNamed": "Department · {{name}}",
       "fileZoneTranscripts": "Full Transcripts",
       "fileSpillTranscriptTag": "Full transcript",
-      "fullReplySavedNotice": "Full reply saved to {{path}}"
+      "fullReplySavedNotice": "Full reply saved to {{path}}",
+      "tabItems": "Items"
     },
     "quotaBar": {
       "styleTitle": "Quota bar style",
@@ -4911,7 +4915,8 @@
       "approvedBoundaryNotice": "Approved: {{summary}}",
       "rejectedBoundaryNotice": "Rejected: {{summary}}",
       "managerApprovedBoundaryNotice": "{{name}} approved: {{summary}}",
-      "managerRejectedBoundaryNotice": "{{name}} rejected: {{summary}}"
+      "managerRejectedBoundaryNotice": "{{name}} rejected: {{summary}}",
+      "noChatAgentAvailable": "No AI service or chat tool is ready yet."
     },
     "modelFabric": {
       "title": "Model Routing Center: your AI models",
@@ -8153,6 +8158,14 @@
         "referenceCount_one": "{{count}} reference",
         "referenceCount_other": "{{count}} references"
       }
+    },
+    "help": {
+      "docs": "Docs",
+      "github": "GitHub",
+      "restartConfirmTitle": "Restart Pelago?",
+      "restartConfirmDesc": "Work in progress stops. After Pelago opens again, press Resume to go on with it.",
+      "restarting": "Restarting Pelago…",
+      "restartFailed": "Couldn't restart Pelago."
     }
   },
   "crashReport": {
