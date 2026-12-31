@@ -23,6 +23,7 @@ import type { ExternalWriteScope } from './owner-named-places/owner-named-write-
 import type { KnownPairedBotRoster } from './paired-bot-rosters'
 import { buildPelagoEmployeeIdePersona } from './pelago-employee-ide-persona'
 import { botSessionAgent, resolveBotPromptOrgTier } from './bot-preamble'
+import { resolveBotPromptCapabilities } from './bot-prompt-capabilities'
 import {
   appendRegisteredWorkspacesSection,
   type RegisteredReadableWorkspace
@@ -124,6 +125,7 @@ export async function resolveWiredBotSessionInstructions(args: {
   turnContext: BotTurnContext
   listDepartments?: () => Promise<readonly PelagoDepartmentRecord[]>
   listRegisteredWorkspaces: () => Promise<readonly RegisteredReadableWorkspace[]>
+  listRepos?: () => readonly Repo[]
   readUiLanguage: () => string | undefined
   readCloudCompat?: () => boolean
   readSessionActsForOwner?: (sessionId: string) => boolean
@@ -139,6 +141,7 @@ export async function resolveWiredBotSessionInstructions(args: {
     turnContext,
     listDepartments,
     listRegisteredWorkspaces,
+    listRepos,
     readUiLanguage,
     readCloudCompat,
     readSessionActsForOwner
@@ -156,6 +159,14 @@ export async function resolveWiredBotSessionInstructions(args: {
   }
   const departments = listDepartments ? await listDepartments().catch(() => []) : []
   const orgTier = resolveBotPromptOrgTier(homeBot, allBots, departments)
+  const cloudCompat = readCloudCompat?.()
+  const repos = listRepos ? listRepos() : undefined
+  const capabilities = await resolveBotPromptCapabilities({
+    bot: homeBot,
+    departments,
+    cloudCompat,
+    ...(repos !== undefined ? { repos } : {})
+  }).catch(() => undefined)
   const base = await botSessionInstructions(
     turnContext,
     [homeBot],
@@ -164,7 +175,8 @@ export async function resolveWiredBotSessionInstructions(args: {
     linkedSkills,
     undefined,
     orgTier,
-    readCloudCompat?.()
+    cloudCompat,
+    capabilities
   )
   const withRoster = await appendZtcTeamRoster(
     base,
@@ -172,7 +184,9 @@ export async function resolveWiredBotSessionInstructions(args: {
     allBots,
     listDepartments ? async () => departments : undefined,
     readUiLanguage(),
-    botSessionAgent(homeBot.agent, record.provider)
+    botSessionAgent(homeBot.agent, record.provider),
+    true,
+    capabilities?.hasGitRepos
   )
   if (!withRoster || !readSessionActsForOwner?.(record.sessionId)) {
     return withRoster

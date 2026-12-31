@@ -138,6 +138,7 @@ export async function buildPelagoOrgRosterSection(input: {
   policy: PelagoGovernancePolicy
   fs: Pick<BotHomeFilesystem, 'readText'>
   botsRoot: string
+  hasGitRepos?: boolean
 }): Promise<string | null> {
   const {
     selfBotId,
@@ -173,7 +174,7 @@ export async function buildPelagoOrgRosterSection(input: {
             : `Delegate or consult teammates directly with \`${BOT_ORCA_CLI} orchestration send --to bot:<name> --type question|handoff\` or \`@Name\` in Department / Squad channels.`
       out.push('## Team Roster (Teammates on this computer)', '', ...lines, '', rosterHint)
     }
-    if (self) {
+    if (self && input.hasGitRepos !== false) {
       if (out.length > 0) {
         out.push('')
       }

@@ -182,6 +182,7 @@ export function botStructuredSessionWiring(
         },
         listDepartments: deps.listDepartments,
         listRegisteredWorkspaces,
+        listRepos: () => deps.store().getRepos(),
         readUiLanguage,
         readCloudCompat,
         readSessionActsForOwner: deps.readSessionActsForOwner

@@ -22,6 +22,18 @@ const WORKTREE_PS_SPEC: GovernedFlagSpec = {
   boolFlags: new Set(['--json'])
 }
 
+const SKILLS_LIST_SPEC: GovernedFlagSpec = {
+  valueFlags: new Set([]),
+  boolFlags: new Set(['--json'])
+}
+
+const SKILLS_GET_SPEC: GovernedFlagSpec = {
+  valueFlags: new Set(['--reference']),
+  boolFlags: new Set(['--references', '--full', '--json'])
+}
+
+const SKILL_TOPIC_TOKEN_RE = /^[a-z0-9][a-z0-9-]{0,63}$/
+
 // Isolated-worktree-only `orchestration worker-start`: strictly excludes `--spec-file`, `--terminal`,
 // `--on`, `--setup`, `--setup-source`, and requires `--worktree new-child|new-top-level` + `--agent pelago-direct`.
 const ORCHESTRATION_WORKER_START_SPEC: GovernedFlagSpec = {
@@ -159,6 +171,21 @@ export function matchGovernedWorkspaceOrOrchestrationCommand(
     }
     if (group.text === 'worktree' && sub.text === 'ps') {
       return validateFlags(tokens, 3, WORKTREE_PS_SPEC, true)
+    }
+    if (group.text === 'skills' && sub.text === 'list') {
+      return validateFlags(tokens, 3, SKILLS_LIST_SPEC, true)
+    }
+    if (group.text === 'skills' && sub.text === 'get') {
+      const topic = tokens[3]
+      if (!topic || !SKILL_TOPIC_TOKEN_RE.test(topic.text)) {
+        return false
+      }
+      if (!validateFlags(tokens, 4, SKILLS_GET_SPEC, true)) {
+        return false
+      }
+      return extractFlagValues(tokens, 4, '--reference').every((ref) =>
+        SKILL_TOPIC_TOKEN_RE.test(ref)
+      )
     }
   }
   if (group.text !== 'orchestration') {
