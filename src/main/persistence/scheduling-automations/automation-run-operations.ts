@@ -5,11 +5,13 @@ import {
   isFinalAutomationRunStatus,
   type AutomationDispatchResult,
   type AutomationRun,
-  type AutomationRunTrigger,
-  type ReadonlyAutomationRun
+  type AutomationRunTrigger
 } from '../../../shared/automations/history/automation-run'
 import { markAutomationRunResultIgnored } from './automation-run-ignored-results'
-import { mergeAutomationRunOutcomeFields } from './automation-run-outcome-fields'
+import {
+  mergeAutomationRunOutcomeFields,
+  stripAutomationRunOutcomeFields
+} from './automation-run-outcome-fields'
 import {
   guardAutomationRunUpdate,
   isProtectedLimitFailure,
@@ -24,10 +26,6 @@ import {
   nextAutomationRunNumber,
   pruneAutomationRuns
 } from '../../../shared/automations/history/automation-run-retention'
-import {
-  compareAutomationRunsNewestFirst,
-  paginateAutomationRuns
-} from '../../../shared/automations/history/automation-run-cursor'
 import { foldOccurrence, touchAutomation } from './automation-run-occurrence-folding'
 import {
   normalizeAutomationPrecheckResult,
@@ -55,46 +53,11 @@ export type AutomationRunOperations = {
   getWorkspaceDisplayName: (workspaceId: string | null | undefined) => string | null
 }
 
-function normalizedNewestFirst(runs: readonly AutomationRun[]): readonly ReadonlyAutomationRun[] {
-  return runs
-    .map((run) => ({
-      ...run,
-      precheckResult: normalizeAutomationPrecheckResult(run.precheckResult)
-    }))
-    .sort(compareAutomationRunsNewestFirst)
-}
-
-export function listAutomationRuns(state: PersistedState, automationId?: string) {
-  const runs = state.automationRuns ?? []
-  return normalizedNewestFirst(
-    automationId ? runs.filter((run) => run.automationId === automationId) : runs
-  )
-}
-
-/** Each named automation's runs, newest first, from one pass over the run history. */
-export function listAutomationRunsByAutomation(
-  state: PersistedState,
-  automationIds: readonly string[]
-) {
-  const wanted = new Set(automationIds)
-  if (wanted.size === 0) {
-    return new Map<string, readonly ReadonlyAutomationRun[]>()
-  }
-  const grouped = Map.groupBy(
-    (state.automationRuns ?? []).filter((run) => wanted.has(run.automationId)),
-    (run) => run.automationId
-  )
-  return new Map([...grouped].map(([id, runs]) => [id, normalizedNewestFirst(runs)]))
-}
-
-export function listAutomationRunsPage(
-  state: PersistedState,
-  automationId: string | undefined,
-  limit = 100,
-  cursor?: string
-) {
-  return paginateAutomationRuns(listAutomationRuns(state, automationId), limit, cursor)
-}
+export {
+  listAutomationRuns,
+  listAutomationRunsByAutomation,
+  listAutomationRunsPage
+} from './automation-run-queries'
 
 const DEFERRED_GUARD_SKIP_CODES = new Set([
   'needsOwnerPausedToday',
@@ -244,12 +207,13 @@ export function updateAutomationRun(
   const { previous } = guarded
   const now = Date.now()
   const { errorCode: _code, errorParams: _params, ...current } = previous
+  const currentWithoutOutcome = stripAutomationRunOutcomeFields(current)
   const workspaceId = result.workspaceId ?? current.workspaceId
   const workspaceDisplayName = Object.hasOwn(result, 'workspaceDisplayName')
     ? normalizeAutomationRunWorkspaceDisplayName(result.workspaceDisplayName ?? null)
     : null
   const updated: AutomationRun = {
-    ...current,
+    ...currentWithoutOutcome,
     status: result.status,
     sessionKind: result.sessionKind ?? current.sessionKind,
     chatSessionId: Object.hasOwn(result, 'chatSessionId')

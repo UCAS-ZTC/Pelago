@@ -11,20 +11,19 @@ import type { AgentChatPermissionChoice } from '../../../../shared/agent-launch/
 import type { AgentSessionRecord } from '../../../../shared/agent-session/lifecycle/agent-session-record'
 import type { StructuredAgentDefinition } from '../../../native-chat/agent-session-wire/providers/structured-agent-definition'
 import type { StructuredAgentCommandSettings } from '../../../native-chat/agent-launch/structured-agent-command-resolution'
-import {
-  createNativeChatVisualsDelivery,
-  type NativeChatVisualsLaunch,
-  type PrepareNativeChatVisuals
+import type {
+  NativeChatVisualsLaunch,
+  PrepareNativeChatVisuals
 } from '../../../native-chat/conversation-files/native-chat-visuals-delivery'
 import { resolveAgentSessionLaunchDirectory } from './agent-session-launch-directory'
 import {
   admitStructuredLaunchRecord as admittedRecord,
   type StructuredLaunchAdmissionStore
 } from './structured-agent-launch-admission'
-import type { StructuredAgentAdapterContext } from '../installation/structured-agent-runtime-registration-types'
 import {
   sealStructuredSessionChildAsync,
-  STRUCTURED_CHILD_ENV_TO_DELETE
+  STRUCTURED_CHILD_ENV_TO_DELETE,
+  type StructuredChildCliAuthMode
 } from '../environment/structured-session-child-env'
 import { type LinkedSkills, NO_LINKED_SKILLS } from '../../../native-chat/native-chat-skill-roots'
 import {
@@ -57,6 +56,8 @@ export type StructuredAgentLaunchSources = {
   refreshAfterMissingProgram?: (askedAt: number) => Promise<void>
   /** How a session may only read (a bot's look-around or tidy-up); absent or null: it isn't. */
   readOnlySession?: (sessionId: string) => ReadOnlySessionMode | null
+  /** Authoritative main-process check: true when a session belongs to an employee (bot home, persona, group, pipeline, or read-only). Absent fails closed to bot isolation. */
+  isBotSession?: (record: AgentSessionRecord) => boolean
   /** Work every launch of this session waits for, read-only ones too; a rejection stops the launch. */
   prepareLaunch?: (record: AgentSessionRecord, launchDirectory: string) => Promise<void>
   /** Optional per-session Model Fabric loopback env overlay applied right before child sealing. */
@@ -279,11 +280,21 @@ export function composeStructuredLaunch<L>(
             resolveFabric(admittedRecord(definition, sources.store, identity.sessionId), spawnToken)
         : undefined,
       async (merged, managed) => {
+        const record = admittedRecord(definition, sources.store, identity.sessionId)
+        const cliAuthMode: StructuredChildCliAuthMode =
+          !sources.isBotSession ||
+          !record.location.workspaceId ||
+          Boolean(record.personaBotId) ||
+          (sources.readOnlySession?.(record.sessionId) ?? null) !== null ||
+          sources.isBotSession(record)
+            ? 'bot'
+            : 'workspace'
         const child = await sealStructuredSessionChildAsync({
           sessionId: identity.sessionId,
           spawnToken,
           env: merged.env,
           inheritedEnvToDelete: merged.inheritedEnvToDelete,
+          cliAuthMode,
           ...(cliRuntimeCommand ? { cliRuntimeCommand } : {})
         })
         admittedRecord(definition, sources.store, identity.sessionId)
@@ -319,50 +330,4 @@ export function composeStructuredLaunchRead<L>(
   }
 }
 
-/** The shared launch inputs of the runtime an agent's adapter is built in. */
-export function structuredAgentLaunchSources(
-  context: Pick<StructuredAgentAdapterContext, 'deps' | 'store' | 'environment'>
-): StructuredAgentLaunchSources {
-  const { deps } = context
-  return {
-    store: context.store,
-    resolveWorkspacePath: deps.resolveWorkspacePath,
-    resolveBaseEnvironment: context.environment.resolveBaseEnvironment,
-    resolveAgentEnvironment: context.environment.resolveAgentEnvironment,
-    refreshAfterMissingProgram: context.environment.refreshAfterMissingProgram,
-    ...(deps.resolveAgentLaunchEnv ? { resolveAgentLaunchEnv: deps.resolveAgentLaunchEnv } : {}),
-    ...(deps.resolveAgentCommandSettings
-      ? { resolveCommandSettings: deps.resolveAgentCommandSettings }
-      : {}),
-    ...(deps.resolveSessionInstructions
-      ? { resolveInstructions: deps.resolveSessionInstructions }
-      : {}),
-    ...(deps.readOnlySession ? { readOnlySession: deps.readOnlySession } : {}),
-    ...(deps.resolveSessionToolServers
-      ? { resolveToolServers: deps.resolveSessionToolServers }
-      : {}),
-    ...(deps.prepareSessionLaunch ? { prepareLaunch: deps.prepareSessionLaunch } : {}),
-    ...(deps.resolveSessionModelFabricEnv
-      ? { resolveSessionModelFabricEnv: deps.resolveSessionModelFabricEnv }
-      : {}),
-    ...(deps.isSessionModelFabricEnabled
-      ? { isSessionModelFabricEnabled: deps.isSessionModelFabricEnabled }
-      : {}),
-    ...(deps.resolveSessionLinkedSkills
-      ? { resolveLinkedSkills: deps.resolveSessionLinkedSkills }
-      : {}),
-    ...(deps.reportSessionLinkedSkills
-      ? { reportLinkedSkills: deps.reportSessionLinkedSkills }
-      : {}),
-    // Wired by the real hosts only, so a test runtime never loads the bundled skill.
-    ...(deps.nativeChatVisuals
-      ? {
-          prepareVisuals: createNativeChatVisualsDelivery({
-            stateDirectory: deps.stateDirectory,
-            logger: deps.logger,
-            isEnabled: deps.nativeChatVisuals.isEnabled
-          })
-        }
-      : {})
-  }
-}
+export { structuredAgentLaunchSources } from './structured-agent-launch-sources'

@@ -2175,7 +2175,8 @@
       "nameIt": "Name the channel",
       "items": {
         "emptyTitle": "No items from this channel yet"
-      }
+      },
+      "leadFirst": "Lead answers first"
     },
     "chat": {
       "mentionPlaceholder": "Message or instruct, @ to mention teammates or files, / for commands"

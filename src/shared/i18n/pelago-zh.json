@@ -4827,7 +4827,8 @@
         "settings": "频道成员设置…",
         "noMembers": "此频道中还没有 AI 员工"
       },
-      "renameThreadNeedsHostUpdate": "需要先更新 {{host}} 上的 Pelago，才能重命名话题"
+      "renameThreadNeedsHostUpdate": "需要先更新 {{host}} 上的 Pelago，才能重命名话题",
+      "leadFirst": "负责人先接并分派"
     },
     "agentSwitch": {
       "losslessDescription": "{{name}} 的主聊天将原地切换至 {{agent}}，完整保留对话记录与上下文。",

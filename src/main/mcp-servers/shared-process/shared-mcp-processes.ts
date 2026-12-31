@@ -178,7 +178,19 @@ export class SharedMcpProcesses {
     }
     const { isInitializeRequest, SharedMcpProcess, SharedMcpStartFailed } =
       await loadSharedMcpRuntimeModules()
-    const fingerprint = await fingerprintWithKeys(server, serverId)
+    let fingerprint: string
+    try {
+      fingerprint = await fingerprintWithKeys(server, serverId)
+    } catch (error) {
+      this.running.get(key)?.stop()
+      noteServerError(serverId, server, error, wordsOf(error))
+      if (res.headersSent) {
+        res.destroy()
+      } else {
+        answerUnavailable(req, res, body)
+      }
+      return true
+    }
     // Read after the last await before start(), so concurrent first initializes share one child.
     let process = this.running.get(key)
     if (process && process.fingerprint !== fingerprint) {
@@ -207,11 +219,11 @@ export class SharedMcpProcesses {
       process = this.start(key, serverId, server, fingerprint, SharedMcpProcess)
     }
     try {
-      const isServed = await process.handle(req, res, parsed, normalizeArrayItems)
-      if (isServed) {
+      const outcome = await process.handle(req, res, parsed, normalizeArrayItems)
+      if (outcome === 'served') {
         noteServerAnswer(serverId, { usedBy: owner ? callerOf(owner, body) : null })
       }
-      return isServed
+      return outcome !== 'retry'
     } catch (error) {
       if (error instanceof SharedMcpStartFailed) {
         // Every agent waiting on that start lands here; the first records it. One a newer start
@@ -248,7 +260,18 @@ export class SharedMcpProcesses {
       }
       const serverId = key.slice(prefix.length)
       const server = servers.get(serverId)
-      if (!server || (await fingerprintWithKeys(server, serverId)) !== process.fingerprint) {
+      if (!server) {
+        process.stop()
+        continue
+      }
+      let fingerprint: string
+      try {
+        fingerprint = await fingerprintWithKeys(server, serverId)
+      } catch {
+        process.stop()
+        continue
+      }
+      if (fingerprint !== process.fingerprint) {
         process.stop()
       }
     }

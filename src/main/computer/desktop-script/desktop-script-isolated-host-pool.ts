@@ -1,6 +1,5 @@
 // Per-channel SHA-1 isolated Windows serve-host pool & WinRT PNG OCR fallback helper for DesktopScriptProviderClient.
 import {
-  normalizeVisualRefs,
   runWindowsWinRtOcrFromPngBuffer,
   shouldTriggerOcrFallback
 } from '../../computer-use/ocr-visual-fallback'
@@ -49,6 +48,9 @@ export async function maybeEnrichWindowsVisualRefs(
     return response
   }
   const snap = response.snapshot
+  if (snap.ocrUsed === true) {
+    return response
+  }
   if (Array.isArray(snap.visualRefs) && snap.visualRefs.length > 0) {
     return response
   }
@@ -66,9 +68,19 @@ export async function maybeEnrichWindowsVisualRefs(
   const languages = Array.isArray(params.ocrLanguages)
     ? params.ocrLanguages.filter((l): l is string => typeof l === 'string' && l.length > 0)
     : undefined
+  const coordinateScale =
+    typeof snap.screenshotScale === 'number' &&
+    Number.isFinite(snap.screenshotScale) &&
+    snap.screenshotScale > 0 &&
+    snap.screenshotScale < 1
+      ? 1 / snap.screenshotScale
+      : undefined
   const visualRefs = await runWindowsWinRtOcrFromPngBuffer(
     Buffer.from(snap.screenshotBase64, 'base64'),
-    { languages }
+    {
+      languages,
+      ...(coordinateScale !== undefined ? { coordinateScale } : {})
+    }
   )
   if (visualRefs.length === 0) {
     return response
@@ -78,7 +90,7 @@ export async function maybeEnrichWindowsVisualRefs(
     snapshot: {
       ...snap,
       ocrUsed: true,
-      visualRefs: normalizeVisualRefs(visualRefs, { defaultSource: 'winrt-ocr' })
+      visualRefs
     }
   }
 }

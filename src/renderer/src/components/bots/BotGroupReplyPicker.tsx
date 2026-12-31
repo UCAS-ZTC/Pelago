@@ -1,7 +1,9 @@
 import { botFailureMessage } from './bot-presentation'
 import { translate } from '@/i18n/i18n'
 import { callBotGroupRpc } from '@/lib/bot-group-rpc'
+import { botTarget } from '@/lib/bot-hosts'
 import { useTranslate } from '@/i18n/use-translate'
+import { usePelagoOrgState } from '@/components/pelago-org/pelago-org-client'
 import { useState } from 'react'
 import { ChevronDown, Check } from 'lucide-react'
 import { Button } from '@/components/ui/button'
@@ -29,12 +31,18 @@ export function BotGroupReplyPicker({
   const bots = useBots().filter(
     (bot) => bot.hostId === group.hostId && group.members.some((member) => member.botId === bot.id)
   )
+  const org = usePelagoOrgState({
+    hostId: group.hostId,
+    target: botTarget(group)
+  })
+  const leadFirstTriage = org.state?.chiefGroupTriage !== false
   const mode = group.replyMode
   const label = formatBotGroupAudience(
     botGroupDraftAudience(draft, group, bots),
     group,
     bots,
-    translate
+    translate,
+    { leadFirstTriage }
   )
   const choose = async (replyMode: BotGroupReplyMode) => {
     try {
@@ -98,7 +106,9 @@ export function BotGroupReplyPicker({
             >
               <span className="flex-1 text-left">
                 {kind === 'all'
-                  ? t('bots.groups.allBots', 'All bots')
+                  ? leadFirstTriage
+                    ? t('bots.groups.leadFirst', 'Lead answers first')
+                    : t('bots.groups.allBots', 'All bots')
                   : t('bots.groups.onlyWhenMentioned', 'Only when mentioned')}
               </span>
               {mode.kind === kind ? <Check className="size-4" /> : null}

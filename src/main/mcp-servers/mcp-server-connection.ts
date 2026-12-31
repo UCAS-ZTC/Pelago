@@ -233,14 +233,24 @@ export async function mcpServerConnection(
   ) {
     return { on: false }
   }
-  const viaRelay = async (address: (origin: string) => string) => {
-    // Re-check owner, opt-in, and revocation generation right before granting so a delete or disable wins.
+  const recheckCaller = () => {
     const latest = callerTarget(runtime, caller)
     if (
       latest.relayOwner !== relayOwner ||
       (hostGen !== undefined && relay.hostRevocationGeneration?.(latest.relayOwner) !== hostGen)
     ) {
       throw notForCaller('This bot no longer uses this host’s MCP servers.')
+    }
+    if (ztcIsHostMcpDisabledForBot(caller.id, server.name, latest.disabledHostMcpIds)) {
+      return null
+    }
+    return latest
+  }
+  const viaRelay = async (address: (origin: string) => string): Promise<McpServerConnection> => {
+    // Re-check owner, opt-in, per-bot disablement, and revocation generation right before granting.
+    const latest = recheckCaller()
+    if (!latest) {
+      return { on: false }
     }
     const { origin, token } = await relay.grant(
       latest.relayOwner,
@@ -261,6 +271,9 @@ export async function mcpServerConnection(
     if ((await sharedMcpProcessServer(caller.id, folder))?.name === server.name) {
       return viaRelay((origin) => relayProcessUrl(origin, caller.id))
     }
+    if (!recheckCaller()) {
+      return { on: false }
+    }
     const hasSecretEnv = Object.keys(server.env ?? {}).length > 0
     const hasVaultArgs =
       hasVaultRefToken(server.command) || server.args.some((arg) => hasVaultRefToken(arg))
@@ -272,6 +285,9 @@ export async function mcpServerConnection(
     return { on: true, command: server.command, args: server.args, env: server.env ?? {} }
   }
   if (!server.credential) {
+    if (!recheckCaller()) {
+      return { on: false }
+    }
     // Header values live in the credential store; one still in the file was never moved, so it
     // never launches (as SessionMcpTools refuses it).
     return Object.keys(server.headers ?? {}).length > 0

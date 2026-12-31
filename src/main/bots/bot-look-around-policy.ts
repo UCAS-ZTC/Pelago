@@ -1,6 +1,5 @@
 // What a look-around run may do: read. Enforced where tools are called and where Orca's own
 // commands are answered, never by asking the model. Anything not listed is refused.
-import type { ConnectorActionArgs } from '../../shared/connector-action-contract'
 import { CLI_BOOLEAN_FLAGS, CLI_GLOBAL_VALUE_FLAGS } from '../../shared/cli/cli-argument-boundary'
 import { isSensitiveWorkspaceSecretPath } from '../pelago-direct/pelago-direct-tool-registry'
 import { asksForCliHelp, READ_COMMANDS, READS_ONLY_ALONE } from './bot-look-around-read-commands'
@@ -39,8 +38,60 @@ export function toolFreeSession(mode: ReadOnlySessionMode | null): boolean {
 
 export const REPLY_ONLY_REFUSAL = 'A tidy-up only replies: everything it needs is in its prompt.'
 
+const GIT_COLON_VALUE_FLAGS = new Set([
+  '--since',
+  '--after',
+  '--until',
+  '--before',
+  '--grep',
+  '--author',
+  '--committer',
+  '--format',
+  '--pretty'
+])
+const GIT_COLON_VALUE_FLAG_PREFIX_RE =
+  /^--(?:since|after|until|before|grep|author|committer|format|pretty)=/
+const GIT_COPY_DETECT_FLAG_RE = /^-C(?:\d+%?)?$/
+
+function isRefusedGitArgument(
+  word: string,
+  index: number,
+  allArgs: readonly string[],
+  subcommand: string | undefined
+): boolean {
+  const allowsCopyDetect =
+    (subcommand === 'diff' || subcommand === 'log') && GIT_COPY_DETECT_FLAG_RE.test(word)
+  if (
+    word.startsWith('-c') ||
+    (word.startsWith('-C') && !allowsCopyDetect) ||
+    /^-[^-]*o/.test(word) ||
+    /^--(output|exec|ext-diff|textconv|upload-pack|receive-pack|no-index|git-dir|work-tree)(?:=|$)/.test(
+      word
+    )
+  ) {
+    return true
+  }
+  const previous = allArgs[index - 1] ?? ''
+  const isColonValueFlag =
+    GIT_COLON_VALUE_FLAG_PREFIX_RE.test(word) || GIT_COLON_VALUE_FLAGS.has(previous)
+  if (!isColonValueFlag && word.includes(':')) {
+    return true
+  }
+  return (
+    (!isColonValueFlag && (word.startsWith('/') || word.startsWith('\\\\') || /^[A-Za-z]:/.test(word))) ||
+    word === '~' ||
+    word.startsWith('~/') ||
+    word.startsWith('~\\') ||
+    /(?:^|[\\/]|:[\\/]?)\.\.(?:$|[\\/])/.test(word) ||
+    isSensitiveWorkspaceSecretPath(word)
+  )
+}
+
 /** Arguments that make an otherwise-read command write, run something, or send something. */
-const REFUSED_ARGUMENTS: Record<string, (word: string) => boolean> = {
+const REFUSED_ARGUMENTS: Record<
+  string,
+  (word: string, index: number, allArgs: readonly string[], subcommand: string | undefined) => boolean
+> = {
   // Joining a channel, saving a downloaded file, showing a Connect card, and reaching another Orca.
   orca: (word) =>
     /^--(join|download|out|offer)/.test(word) ||
@@ -51,26 +102,11 @@ const REFUSED_ARGUMENTS: Record<string, (word: string) => boolean> = {
       word
     ) || /^-[^-]*[XfFoD]/.test(word),
   // Output files, external programs, repo redirection, outside-workspace paths, object/pathspec colon syntax, and sensitive files.
-  git: (word) =>
-    word.startsWith('-c') ||
-    word.startsWith('-C') ||
-    /^-[^-]*o/.test(word) ||
-    /^--(output|exec|ext-diff|textconv|upload-pack|receive-pack|no-index|git-dir|work-tree)(?:=|$)/.test(
-      word
-    ) ||
-    word.includes(':') ||
-    word.startsWith('/') ||
-    word.startsWith('\\\\') ||
-    /^[A-Za-z]:/.test(word) ||
-    word === '~' ||
-    word.startsWith('~/') ||
-    word.startsWith('~\\') ||
-    /(?:^|[\\/]|:[\\/]?)\.\.(?:$|[\\/])/.test(word) ||
-    isSensitiveWorkspaceSecretPath(word)
+  git: isRefusedGitArgument
 }
 
 const REFUSED_LOOK_AROUND_GIT_LOG_FLAG_RE =
-  /^(?:-[^-]*[puUWmL]|--(?:patch|patch-with-stat|patch-with-raw|unified|word-diff|cc|function-context|raw|full-diff|pickaxe-all|format|pretty)(?:=|$)|-[SG])/
+  /^(?:-[^-]*[puUWmL]|--(?:patch|patch-with-stat|patch-with-raw|unified|word-diff|cc|function-context|raw|full-diff|pickaxe-all)(?:=|$)|-[SG])/
 
 /** The only repo values gh may take: `owner/repo`, or `github.com/owner/repo`. */
 const GITHUB_REPO = /^(?:github\.com\/)?[A-Za-z0-9._-]+\/[A-Za-z0-9._-]+$/
@@ -176,7 +212,7 @@ function partRefusal(part: string, shell: LookAroundShell): string | null {
   }
   const name = [program, ...path].join(' ')
   const args = rest.slice(path.length)
-  const refused = args.find((word) => REFUSED_ARGUMENTS[program]?.(word) === true)
+  const refused = args.find((word, index) => REFUSED_ARGUMENTS[program]?.(word, index, args, path[0]) === true)
   if (refused !== undefined) {
     return notARead(`"${refused}" makes "${name}" more than a read`)
   }
@@ -230,101 +266,11 @@ export function lookAroundCommandAllowed(
   return lookAroundCommandRefusal(command, shell) === null
 }
 
-/** Claude tools that only read, or only look up other tools. */
-const READ_TOOLS: ReadonlySet<string> = new Set([
-  'Read',
-  'Grep',
-  'Glob',
-  'LS',
-  'TodoWrite',
-  'ToolSearch'
-])
-
-/** Claude's shell tools; PowerShell is Claude Code's shell on Windows. */
-const SHELL_TOOLS: ReadonlyMap<string, LookAroundShell> = new Map([
-  ['Bash', 'bash'],
-  ['PowerShell', 'powershell']
-])
-
-export type LookAroundToolDecision = { decision: 'allow' } | { decision: 'deny'; reason: string }
-
-/** The shells a Codex command may run in here: on Windows that is PowerShell, or Bash under WSL
- *  or Git Bash, so a command must pass both. */
-export function codexCommandShells(
-  platform: NodeJS.Platform = process.platform
-): readonly LookAroundShell[] {
-  return platform === 'win32' ? ['powershell', 'bash'] : ['bash']
-}
-
-/** The one answer to a shell command, for Claude's shell tools and Codex's approvals alike: it
- *  must be reads in every shell it may run in. */
-export function lookAroundShellDecision(
-  command: unknown,
-  shells: readonly LookAroundShell[]
-): LookAroundToolDecision {
-  for (const shell of shells) {
-    const refusal =
-      typeof command === 'string'
-        ? lookAroundCommandRefusal(command, shell)
-        : notARead('the command is missing')
-    if (refusal !== null) {
-      return { decision: 'deny', reason: refusal }
-    }
-  }
-  return { decision: 'allow' }
-}
-
-/** Claude's PreToolUse answer: an explicit allow, so a read never waits on a prompt nobody sees;
- *  a refusal names what was refused, so the model doesn't retry variants of it. */
-export function lookAroundToolDecision(toolName: string, input: unknown): LookAroundToolDecision {
-  if (READ_TOOLS.has(toolName)) {
-    if (typeof input === 'object' && input !== null) {
-      const rec = input as Record<string, unknown>
-      const pathVal =
-        typeof rec.file_path === 'string'
-          ? rec.file_path
-          : typeof rec.path === 'string'
-            ? rec.path
-            : ''
-      if (pathVal && isSensitiveWorkspaceSecretPath(pathVal)) {
-        return {
-          decision: 'deny',
-          reason: `Looking around refuses to read sensitive credential file "${pathVal}".`
-        }
-      }
-    }
-    return { decision: 'allow' }
-  }
-  const shell = SHELL_TOOLS.get(toolName)
-  if (shell && typeof input === 'object' && input !== null && 'command' in input) {
-    return lookAroundShellDecision(input.command, [shell])
-  }
-  // MCP tools, writes, web fetches, subagents and anything new.
-  return {
-    decision: 'deny',
-    reason: `Looking around can only read: the ${toolName} tool isn't allowed. Reads run through Read, Grep, Glob, Bash or PowerShell; suggest anything else as a next step instead.`
-  }
-}
-
-/** A second guard for Claude: tools the CLI never offers this run. */
-export const LOOK_AROUND_DISALLOWED_TOOLS = [
-  'Write',
-  'Edit',
-  'MultiEdit',
-  'NotebookEdit',
-  'WebFetch',
-  'WebSearch',
-  'Task',
-  'Agent'
-] as const
-
-/** connector.act from a look-around run: only reads, never joining a channel or downloading a file. */
-export function lookAroundConnectorVerbAllowed(verb: string, args: ConnectorActionArgs): boolean {
-  if (verb === 'check') {
-    return args.join !== true
-  }
-  if (verb === 'read') {
-    return args.download === undefined
-  }
-  return verb === 'find' || verb === 'capabilities' || verb === 'places'
-}
+export {
+  codexCommandShells,
+  LOOK_AROUND_DISALLOWED_TOOLS,
+  lookAroundConnectorVerbAllowed,
+  lookAroundShellDecision,
+  lookAroundToolDecision,
+  type LookAroundToolDecision
+} from './bot-look-around-tool-decisions'

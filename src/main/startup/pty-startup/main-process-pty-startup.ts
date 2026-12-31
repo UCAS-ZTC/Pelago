@@ -115,16 +115,45 @@ async function sweepRestoredStatusesAgainstLocalPtys(): Promise<void> {
   await state.core.runtime?.sidebarFacts?.reconcileSortStampTiers(provider)
 }
 
-export function startTerminalRuntimeStartupServices(): WindowsDesktopStartupServices {
+let agentHookServerStartPromise: Promise<void> | null = null
+
+function ensureAgentHookServerStarted(): Promise<void> {
+  if (agentHookServerStartPromise) {
+    return agentHookServerStartPromise
+  }
   // One inventory read serves hook acquisition and tmux status.
   agentHookServer.setTmuxManagedPtyResolver(
     createLocalTmuxManagedPtyResolver(installLocalHookRootEvidence(agentHookServer))
   )
+  const settings = state.store?.getSettings()
+  logStartupMilestone('startup-service-start', { service: 'agent-hook-server' })
+  // #11217: IDS resets of loopback POSTs otherwise silently stale all agent status; log/track transport interference.
+  agentHookServer.setTransportInterferenceListener((report) => {
+    track('agent_hook_transport_blocked', { count: report.count })
+  })
+  const startPromise = agentHookServer
+    .start({
+      statusHooksEnabled: isAgentStatusHooksEnabled(settings),
+      env: app.isPackaged ? 'production' : 'development',
+      // Hooks read this file at invocation to reach the new process after restart; namespace dev worktrees sharing orca-dev.
+      userDataPath: app.getPath('userData'),
+      endpointNamespace: state.devAgentHookEndpointNamespace
+    })
+    .then(() => {
+      logStartupMilestone('startup-service-done', { service: 'agent-hook-server' })
+    })
+  agentHookServerStartPromise = startPromise
+  return startPromise
+}
+
+export function startTerminalRuntimeStartupServices(): WindowsDesktopStartupServices {
   logStartupMilestone('first-window-startup-services-start')
   const startupServices = startFirstWindowStartupServices({
     // Desktop/serve must adopt the persistent provider before terminals or renderers exist.
     startDaemonPtyProvider: async (signal) => {
       logStartupMilestone('startup-service-start', { service: 'daemon-pty-provider' })
+      // On-demand startup can trigger before shell PATH hydration finishes; wait first so daemon inherits hydrated PATH.
+      await state.shellPathReady.catch(() => {})
       // Only GUI macOS daemons follow login-session death; serve must survive SSH disconnect.
       await initDaemonPtyProvider(signal, {
         macosLoginSessionWatch: process.platform === 'darwin' && !state.isServeMode,
@@ -170,22 +199,7 @@ export function startTerminalRuntimeStartupServices(): WindowsDesktopStartupServ
       logStartupMilestone('startup-service-done', { service: 'daemon-pty-provider' })
     },
     // Restored PTYs need live ORCA_AGENT_HOOK_* endpoint state before reconnecting.
-    startAgentHookServer: async () => {
-      const settings = state.store?.getSettings()
-      logStartupMilestone('startup-service-start', { service: 'agent-hook-server' })
-      // #11217: IDS resets of loopback POSTs otherwise silently stale all agent status; log/track transport interference.
-      agentHookServer.setTransportInterferenceListener((report) => {
-        track('agent_hook_transport_blocked', { count: report.count })
-      })
-      await agentHookServer.start({
-        statusHooksEnabled: isAgentStatusHooksEnabled(settings),
-        env: app.isPackaged ? 'production' : 'development',
-        // Hooks read this file at invocation to reach the new process after restart; namespace dev worktrees sharing orca-dev.
-        userDataPath: app.getPath('userData'),
-        endpointNamespace: state.devAgentHookEndpointNamespace
-      })
-      logStartupMilestone('startup-service-done', { service: 'agent-hook-server' })
-    },
+    startAgentHookServer: async () => ensureAgentHookServerStarted(),
     onDaemonError: (error) => {
       // Daemon failure silently loses persistence via local PTY fallback; retain fleet-level diagnostics.
       const reason = error instanceof Error ? error.message : String(error)
@@ -242,8 +256,11 @@ export function startTerminalRuntimeStartupServicesIfNeeded(): WindowsDesktopSta
   }
   localPtyStartupDeferred = true
   logStartupMilestone('first-window-startup-services-deferred')
+  const hookReady = ensureAgentHookServerStarted().catch((error: unknown) => {
+    console.error('[agent-hooks] Failed to start local hook server:', error)
+  })
   return {
-    firstWindowReady: Promise.resolve(),
+    firstWindowReady: hookReady,
     localPtyReady: Promise.resolve(),
     localPtyProviderReady: Promise.resolve()
   }

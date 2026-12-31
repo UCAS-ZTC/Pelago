@@ -1,10 +1,9 @@
 // Unified workspace file & command bridge contract + session registry + POSIX containment helpers.
-import { mkdtemp, rm, writeFile } from 'node:fs/promises'
-import { tmpdir } from 'node:os'
-import { join, posix } from 'node:path'
+import { posix } from 'node:path'
 import { createTwoFilesPatch } from 'diff'
 import type { PelagoGovernancePolicy } from '../../../shared/ztc-bots/pelago-org-schema'
 import type { ReadOnlySessionMode } from '../../bots/bot-look-around-policy'
+import type { StructuredChildCliAuthMode } from '../../runtime/agent-session/environment/structured-session-child-env'
 import type { ExternalWriteScope } from '../../bots/owner-named-places/owner-named-write-policy'
 import type { DirectToolDiff } from '../pelago-direct-file-io'
 import type { DirectHashlineEditResult } from '../pelago-direct-hashline-file-io'
@@ -62,6 +61,7 @@ export type DirectBridgeRunCommandArgs = {
   sessionId: string
   spawnToken?: string
   botToolsToken?: string
+  cliAuthMode?: StructuredChildCliAuthMode
   stripAmbientOrcaAuth?: boolean
   baseEnv?: Readonly<Record<string, string | undefined>>
   vaultSecrets?: readonly string[]
@@ -301,22 +301,4 @@ export function applyTextEditReplacement(
   }
 }
 
-/** Downloads a remote rich document to an isolated temp file for local parsing, then deletes it immediately. */
-export async function withTempRemoteDocumentFile<T>(
-  bridge: DirectWorkspaceBridge,
-  rawPath: string,
-  maxBytes: number,
-  signal: AbortSignal | undefined,
-  fn: (localTempPath: string, displayPath: string) => Promise<T>
-): Promise<T> {
-  const { buffer, displayPath } = await bridge.readBinaryFile(rawPath, { maxBytes, signal })
-  const dir = await mkdtemp(join(tmpdir(), 'pelago-remote-doc-'))
-  const safeBase = (displayPath.split('/').pop() ?? 'document').replace(/[^A-Za-z0-9._-]/g, '_')
-  const tempPath = join(dir, safeBase || 'document')
-  try {
-    await writeFile(tempPath, buffer, { mode: 0o600 })
-    return await fn(tempPath, displayPath)
-  } finally {
-    await rm(dir, { recursive: true, force: true }).catch(() => undefined)
-  }
-}
+export { withTempRemoteDocumentFile } from './remote-temp-document-file'

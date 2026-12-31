@@ -93,6 +93,8 @@ export type StructuredAgentSessionRuntimeDeps = StructuredAgentSessionTransportO
   ) => Promise<string | null>
   /** See `StructuredAgentLaunchSources.readOnlySession`. */
   readOnlySession?: (sessionId: string) => ReadOnlySessionMode | null
+  /** See `StructuredAgentLaunchSources.isBotSession`. */
+  isBotSession?: (record: AgentSessionRecord) => boolean
   /** See `StructuredAgentLaunchSources.prepareLaunch`. */
   prepareSessionLaunch?: (record: AgentSessionRecord, launchDirectory: string) => Promise<void>
   /** Optional per-session Model Fabric loopback env overlay (desktop & remote `orcad`). */

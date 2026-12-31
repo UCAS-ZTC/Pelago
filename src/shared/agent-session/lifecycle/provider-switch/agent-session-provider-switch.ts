@@ -12,7 +12,6 @@ import {
 } from '../../conversation-context/agent-session-provider-context'
 import {
   isValidModelFabricSelection,
-  modelFabricSelectionsEqual,
   type ModelFabricSelectionRef
 } from '../../../model-fabric/model-fabric-identifiers'
 import {
@@ -54,6 +53,8 @@ export type AgentSessionPendingProviderSwitch = {
   requestedAt: number
   resumePooledHandle?: boolean
   replaceOptions?: boolean
+  forceRestart?: boolean
+  outgoingModelFabricActive?: boolean
   routingSource?: PelagoRoutingSource
   routingReason?: string
   tier?: PelagoRoutingTier
@@ -186,6 +187,9 @@ export function isAgentSessionPendingProviderSwitch(
     isOptionalText(pending.permissionMode, MAX_OPTION_KEY_OR_VALUE) &&
     (pending.resumePooledHandle === undefined || typeof pending.resumePooledHandle === 'boolean') &&
     (pending.replaceOptions === undefined || typeof pending.replaceOptions === 'boolean') &&
+    (pending.forceRestart === undefined || typeof pending.forceRestart === 'boolean') &&
+    (pending.outgoingModelFabricActive === undefined ||
+      typeof pending.outgoingModelFabricActive === 'boolean') &&
     isOptionalRouting(pending)
   )
 }
@@ -252,41 +256,10 @@ export function isAgentSessionProviderHandoff(
   )
 }
 
-export function pendingProviderSwitchSummary(
-  pending: AgentSessionPendingProviderSwitch | undefined
-): AgentSessionPendingProviderSwitchSummary | undefined {
-  if (!pending) {
-    return undefined
-  }
-  return {
-    agent: pending.provider,
-    ...(pending.options?.model ? { model: pending.options.model } : {}),
-    ...(pending.options?.effort ? { effort: pending.options.effort } : {}),
-    ...(pending.options?.fastMode ? { fastMode: pending.options.fastMode } : {}),
-    ...(pending.options?.serviceTier ? { serviceTier: pending.options.serviceTier } : {}),
-    ...(pending.modelFabric !== undefined ? { modelFabric: pending.modelFabric } : {})
-  }
-}
-
-export function agentSessionPendingProviderSwitchEqual(
-  a: AgentSessionPendingProviderSwitchSummary | undefined,
-  b: AgentSessionPendingProviderSwitchSummary | undefined
-): boolean {
-  if (a === b) {
-    return true
-  }
-  if (!a || !b) {
-    return false
-  }
-  return (
-    a.agent === b.agent &&
-    a.model === b.model &&
-    a.effort === b.effort &&
-    a.fastMode === b.fastMode &&
-    a.serviceTier === b.serviceTier &&
-    modelFabricSelectionsEqual(a.modelFabric, b.modelFabric)
-  )
-}
+export {
+  agentSessionPendingProviderSwitchEqual,
+  pendingProviderSwitchSummary
+} from './agent-session-pending-switch-summary'
 
 export function hasValidOptionalProviderSwitchFields(record: {
   pendingProviderSwitch?: unknown

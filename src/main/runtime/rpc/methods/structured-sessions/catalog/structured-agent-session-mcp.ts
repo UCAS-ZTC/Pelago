@@ -57,9 +57,11 @@ export const STRUCTURED_AGENT_SESSION_MCP_METHODS = [
         operation.action === 'reconnect' && changes
           ? refuseRemovedOrcaReconnect(sessionId, operation.server, changes)
           : null
-      const workspaceKey = isBot
-        ? ('any' as const)
-        : mcpServerWorkspaceKeyOf(saved.location.workspaceId)
+      const workspaceKey = bot
+        ? ({ botId: bot.id } as const)
+        : isBot
+          ? ({ botId: '' } as const)
+          : mcpServerWorkspaceKeyOf(saved.location.workspaceId)
       const answer: AgentSessionMcpResult = refused
         ? refused
         : starting && operation.action === 'status'
@@ -98,6 +100,7 @@ export const STRUCTURED_AGENT_SESSION_MCP_METHODS = [
         ...(bot
           ? {
               bot: {
+                id: bot.id,
                 folder: botHomeFolder(bot),
                 hostMcpServers: ztcBotHostMcpEnabled(bot.hostMcpServers),
                 disabledHostMcpIds: bot.disabledHostMcpIds

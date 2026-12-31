@@ -5,6 +5,7 @@ import { runProcess } from '@orca/process-host'
 import { getAppEnvironment, hasAppEnvironment } from '../../shared/app-lifecycle/app-environment'
 import type { PelagoGovernancePolicy } from '../../shared/ztc-bots/pelago-org-schema'
 import type { ReadOnlySessionMode } from '../bots/bot-look-around-policy'
+import type { StructuredChildCliAuthMode } from '../runtime/agent-session/environment/structured-session-child-env'
 import { decodeWindowsShellOutput } from '../windows/windows-shell-output-decoding'
 import { windowsFsPath } from '../wsl/filesystem/wsl-unc-drive-fs-path'
 import { parseSafeGovernedCliCommandArgv } from './pelago-direct-bot-report-command'
@@ -122,6 +123,7 @@ export async function runDirectSandboxedShell(args: {
   sessionId: string
   spawnToken?: string
   botToolsToken?: string
+  cliAuthMode?: StructuredChildCliAuthMode
   stripAmbientOrcaAuth?: boolean
   command: string
   cwd?: string
@@ -176,6 +178,7 @@ export async function runDirectSandboxedShell(args: {
     sessionId: args.sessionId,
     spawnToken: stripAuth ? undefined : args.spawnToken,
     botToolsToken: stripAuth ? undefined : sessionBotToken,
+    cliAuthMode: stripAuth ? 'bot' : args.cliAuthMode,
     baseEnv: args.baseEnv,
     vaultSecrets: secrets
   })

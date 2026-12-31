@@ -1,5 +1,6 @@
 import { conversationActsForOwner } from '../bots/bot-conversation-owner'
 import { botGroupSessionMembershipCurrent } from '../bots/bot-group-session-access'
+import { botOfSession } from '../bots/bot-session-tabs'
 import type { OrcaRuntimeService } from './orca-runtime'
 import { sessionRepliesInSlack } from '../external-conversations/external-conversation-links'
 import { createBotLookupIndex } from '../../shared/bots/bot-lookup-index'
@@ -115,7 +116,10 @@ export abstract class OrcaRuntimeWithBotSessionHost extends OrcaRuntimeWithBots 
           }
           return verifiedOwner ? artifact : null
         },
-        readSessionActsForOwner: (sessionId) => conversationActsForOwner(runtime, sessionId)
+        readSessionActsForOwner: (sessionId) => conversationActsForOwner(runtime, sessionId),
+        isSessionBotOwned: (sessionId) =>
+          botOfSession(this.bots, sessionId) !== null ||
+          Boolean(runtime.pelagoPipelines?.getBoundBotIdForSession?.(sessionId))
       }),
       assertQueuedMessageAllowed: (sessionId: string, messageId: string) =>
         this.assertStructuredQueuedMessageAllowed(sessionId, messageId),

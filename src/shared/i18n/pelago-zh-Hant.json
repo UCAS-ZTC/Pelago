@@ -4827,7 +4827,8 @@
         "settings": "頻道成員設定…",
         "noMembers": "此頻道中還沒有 AI 員工"
       },
-      "renameThreadNeedsHostUpdate": "需要先更新 {{host}} 上的 Pelago，才能重新命名話題"
+      "renameThreadNeedsHostUpdate": "需要先更新 {{host}} 上的 Pelago，才能重新命名話題",
+      "leadFirst": "負責人先接並分派"
     },
     "agentSwitch": {
       "losslessDescription": "{{name}} 的主聊天將原地切換至 {{agent}}，完整保留對話紀錄與上下文。",

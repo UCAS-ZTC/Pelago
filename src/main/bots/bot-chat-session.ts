@@ -16,6 +16,7 @@ import {
   type StructuredSessionTurnOutcome
 } from '../runtime/orchestration/turn-delivery/send-agent-turn'
 import {
+  clearSessionTurnRouting,
   rememberColdSendTurnRouting,
   type TurnRoutingHint
 } from '../native-chat/agent-session-wire/journal-ingress/pelago-turn-routing-cache'
@@ -166,26 +167,36 @@ export function botChatSessions(deps: BotChatDependencies) {
     const writable = host.deps.store.requireWritableRecord(sessionId)
     const fence = writable.lease.runtimeFence
     const isRunning = (host as { agentRunning?: (id: string) => boolean }).agentRunning?.(sessionId) === true
-    if (turnRoute?.routingHint && !isRunning) {
-      rememberColdSendTurnRouting(sessionId, writable.provider, turnRoute.routingHint, fence)
+    const seededColdRouting = Boolean(turnRoute?.routingHint && !isRunning)
+    if (seededColdRouting) {
+      rememberColdSendTurnRouting(sessionId, writable.provider, turnRoute!.routingHint, fence)
     }
-    const outcome = await sendAgentTurn({
-      kind: 'structured-session',
-      host: turnHost,
-      sessionId,
-      callerKey: `bot-chat:${botId}`,
-      turn: {
-        body,
-        ...(from ? {} : { personsMessage: true }),
-        operationId,
-        expectedRuntimeFence: fence,
-        delivery: run?.delivery ?? 'queue',
-        ...(turnRoute?.executionOptions ? { executionOptions: turnRoute.executionOptions } : {}),
-        // Asked again once a mutation queued ahead of it lets the send run.
-        ...(run?.beforeDelivery ? { beforeRun: () => assertBotRunWanted(run) } : {}),
-        ...botRunAdmission(run, () => assertBotRunWanted(run), sessionId, operationId, body)
+    let outcome: StructuredSessionTurnOutcome
+    try {
+      outcome = await sendAgentTurn({
+        kind: 'structured-session',
+        host: turnHost,
+        sessionId,
+        callerKey: `bot-chat:${botId}`,
+        turn: {
+          body,
+          ...(from ? {} : { personsMessage: true }),
+          operationId,
+          expectedRuntimeFence: fence,
+          delivery: run?.delivery ?? 'queue',
+          ...(turnRoute?.executionOptions ? { executionOptions: turnRoute.executionOptions } : {}),
+          // Asked again once a mutation queued ahead of it lets the send run.
+          ...(run?.beforeDelivery ? { beforeRun: () => assertBotRunWanted(run) } : {}),
+          ...botRunAdmission(run, () => assertBotRunWanted(run), sessionId, operationId, body)
+        }
+      })
+    } catch (error) {
+      if (seededColdRouting) {
+        clearSessionTurnRouting(sessionId, fence)
+        clearSessionTurnRouting(sessionId, fence + 1)
       }
-    })
+      throw error
+    }
     return { sessionId, outcome, fingerprint: agentSessionSendBodyFingerprint(sessionId, body) }
   }
 

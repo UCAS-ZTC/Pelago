@@ -141,11 +141,21 @@ export async function sessionMcpLaunchTools(
           bot.disabledHostMcpIds
         )
       : undefined
-    // Re-check opt-in, exclusions, and revocation right before granting so a concurrent mute/disable cannot slip through.
-    const stillEnabled =
+    const entrancePath = record.sessionId
+      ? await deps
+          .entrancePath?.({ sessionId: record.sessionId, botId: bot.id, engine: record.provider })
+          .catch((error: unknown) => {
+            console.warn('[tool-entrance] this chat starts without it', error)
+            return null
+          })
+      : null
+    // Re-check opt-in, exclusions, and revocation right before granting (after async entrancePath)
+    // so a concurrent mute/disable cannot slip through.
+    const isStillEnabled = (): boolean =>
       hostMcpEnabled &&
       (deps.isHostMcpEnabled ? deps.isHostMcpEnabled() : true) &&
       (hostGen === undefined || relay.hostRevocationGeneration?.(bot.id) === hostGen)
+    let stillEnabled = isStillEnabled()
     if (stillEnabled && deps.getDisabledHostMcpIds) {
       const liveExcludes = deps.getDisabledHostMcpIds()
       if (excludeKeyOf(liveExcludes) !== excludeKeyOf(bot.disabledHostMcpIds)) {
@@ -156,18 +166,11 @@ export async function sessionMcpLaunchTools(
           undefined,
           liveExcludes
         )
+        stillEnabled = isStillEnabled()
       }
     }
     // A list it can't read keeps the token's reach, so the bot's running chats keep theirs.
     const host = stillEnabled ? (read?.host ?? botHostMcpAccess(true, deps.hostFolder)) : undefined
-    const entrancePath = record.sessionId
-      ? await deps
-          .entrancePath?.({ sessionId: record.sessionId, botId: bot.id, engine: record.provider })
-          .catch((error: unknown) => {
-            console.warn('[tool-entrance] this chat starts without it', error)
-            return null
-          })
-      : null
     const tools = await SessionMcpTools.for(
       relay,
       {

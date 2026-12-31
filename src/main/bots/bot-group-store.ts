@@ -221,14 +221,17 @@ export class BotGroupStore {
     this.backend.runBotGroupTransaction(() => {
       const current = this.backend.getBotGroupMessage(messageId)
       if (!current) { return }
+      let matched = false
       let changed = false
       const turns = current.turns.map((turn) => {
         if (turn.operationId !== operationId) { return turn }
+        matched = true
         const next = updater(turn, current)
         if (!next) { return turn }
         changed = true
         return next
       })
+      if (!matched) { result = current; return }
       const extra = messagePatch?.(current) ?? null
       if (!changed && !extra) { result = current; return }
       const nextMessage: BotGroupMessage = { ...current, ...extra, turns }

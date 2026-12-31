@@ -206,9 +206,16 @@ export function registerDaemonManagementHandlers(
     killedSessionIds: string[]
     listingIncomplete?: boolean
   }> => {
-      const adapters = getDaemonAdapters()
+      let adapters = getDaemonAdapters()
       if (adapters.length === 0 && isLocalPtyStartupDeferred()) {
-        return { killedCount: 0, remainingCount: 0, killedSessionIds: [] }
+        if (isHoldingForNewerProtocolDaemon()) {
+          return { killedCount: 0, remainingCount: 0, killedSessionIds: [], listingIncomplete: true }
+        }
+        if (!hasLiveLocalDaemonProcess()) {
+          return { killedCount: 0, remainingCount: 0, killedSessionIds: [] }
+        }
+        await ensureTerminalRuntimeStartupServices().localPtyProviderReady
+        adapters = getDaemonAdapters()
       }
       // Exclude panes respawned after the user requested killAll.
       const { sessions: initial, unlistedVersions } = await listSessionsOfEveryAdapter(adapters)
@@ -295,8 +302,15 @@ export function registerDaemonManagementHandlers(
   trustedIpc.handle('pty:management:restart', 'main-only', async (): Promise<{ success: boolean }> => {
     try {
       if (isLocalPtyStartupDeferred()) {
+        const hadLiveDaemon = hasLiveLocalDaemonProcess()
         await ensureTerminalRuntimeStartupServices().localPtyProviderReady
-        return { success: getDaemonProvider() !== null }
+        if (getDaemonProvider() === null) {
+          return { success: false }
+        }
+        if (hadLiveDaemon) {
+          await restartDaemon()
+        }
+        return { success: true }
       }
       await restartDaemon()
       return { success: true }

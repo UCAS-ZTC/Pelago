@@ -118,6 +118,7 @@ export class BotTidyUpRunner {
       // Full-wake checks run only when a run is due (at most once per tick on macOS).
       await runScheduledTidyUpTick({
         deps: this.deps,
+        pruneUnsettled: () => this.unsettled.prune(this.deps.turnRunning),
         closeAbandoned: (bots, now) => this.closeAbandoned(bots, now),
         change: (botId, next) => this.change(botId, next),
         scheduledMayStart: (bot, now) => this.scheduledMayStart(bot, now),

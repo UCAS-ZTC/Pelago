@@ -271,14 +271,17 @@ export function formatBotGroupAudience(
   audience: ReturnType<typeof botGroupDraftAudience>,
   group: Room,
   bots: readonly Named[],
-  t: BotGroupLabelTranslate
+  t: BotGroupLabelTranslate,
+  options?: { leadFirstTriage?: boolean }
 ): string {
   if (audience === 'invalid') {
     return t('bots.groups.correctMention', 'Correct mention')
   }
   const { ids } = audience
   if (!audience.addressed && group.replyMode.kind === 'all') {
-    return t('bots.groups.allBots', 'All bots')
+    return options?.leadFirstTriage
+      ? t('bots.groups.leadFirst', 'Lead answers first')
+      : t('bots.groups.allBots', 'All bots')
   }
   if (ids.length === 0) {
     return t('bots.groups.onlyWhenMentioned', 'Only when mentioned')

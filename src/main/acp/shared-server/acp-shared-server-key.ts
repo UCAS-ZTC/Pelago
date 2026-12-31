@@ -139,16 +139,20 @@ export async function acpSharedServerSpec(input: {
   for (const key of PER_CHAT_ENV_KEYS) {
     delete env[key]
   }
+  const rawUserDataPath = env.ORCA_USER_DATA_PATH ?? ''
+  const appUserDataPath = hasAppEnvironment() ? getAppEnvironment().getPath('userData') : null
+  const isWorkspaceAuth = Boolean(appUserDataPath && rawUserDataPath === appUserDataPath)
+  const cliAuthPartition = isWorkspaceAuth ? 'workspace' : rawUserDataPath || 'isolated'
   if (input.sharedToolProvider) {
     env[ORCA_SHARED_TOOL_PROCESS_PROVIDER_ENV] = input.sharedToolProvider
-    // Pin the shared server's base profile to a shared-tool-process bot-cli token so it neither
-    // binds to the first chat's revocable session token nor falls back to the owner runtime profile.
-    if (hasAppEnvironment()) {
-      const userDataPath = getAppEnvironment().getPath('userData')
-      const sharedProfile = provisionBotCliRuntimeProfile(userDataPath, null)
+    // Pin non-workspace shared servers to a shared-tool-process bot-cli token so they neither
+    // bind to the first chat's revocable session token nor fall back to the owner runtime profile;
+    // normal workspace chats already share the host userData profile and stay partitioned separately.
+    if (appUserDataPath && !isWorkspaceAuth) {
+      const sharedProfile = provisionBotCliRuntimeProfile(appUserDataPath, null)
       env.ORCA_USER_DATA_PATH = sharedProfile
         ? sharedProfile.profileDir
-        : getBotCliDeniedProfileDir(userDataPath)
+        : getBotCliDeniedProfileDir(appUserDataPath)
     }
   }
   const envToDelete = [...new Set([...(launch.envToDelete ?? []), ...PER_CHAT_ENV_KEYS])].sort()
@@ -162,6 +166,7 @@ export async function acpSharedServerSpec(input: {
         cwd,
         env: sortedEnv,
         envToDelete,
+        cliAuthPartition,
         accountKey: input.accountKey ?? null,
         authSignature: input.authSignature ?? null,
         ...(input.loginRevision === undefined ? {} : { loginRevision: input.loginRevision })

@@ -74,6 +74,8 @@ export type BotStructuredSessionWiringDeps = {
     }
   ) => Promise<PelagoVerifiedArtifact | null>
   readSessionActsForOwner?: (sessionId: string) => boolean
+  /** True when a session belongs to any bot chat, group member, or bound pipeline session. */
+  isSessionBotOwned?: (sessionId: string) => boolean
 }
 
 export type BotStructuredSessionWiringResult = Required<
@@ -90,6 +92,7 @@ export type BotStructuredSessionWiringResult = Required<
     | 'readOnlySession'
     | 'quietTurnEnd'
     | 'isBotHome'
+    | 'isBotSession'
   >
 > &
   ReturnType<typeof createBotModelFabricSessionWiring> &

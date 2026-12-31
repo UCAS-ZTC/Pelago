@@ -14,7 +14,7 @@ export function registerRuntimeEnvironmentSubscriptionHandlers(
   const trustedIpc = createTrustedIpcRegistrar(ipcMain)
   trustedIpc.handle(
     'runtimeEnvironments:subscribe',
-    'main-only',
+    'main-and-space',
     (event, subscribe: RuntimeEnvironmentSubscribeArgs) =>
       subscribeRuntimeEnvironmentForDocument(args, electronDocumentEndpoint(event), subscribe)
   )

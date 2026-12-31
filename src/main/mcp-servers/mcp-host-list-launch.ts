@@ -196,10 +196,15 @@ async function launchEntries(
   const snapshot = await read(folder)
   const all = botToolEntries(snapshot)
   const botId =
-    workspace === 'any' ? null : 'botId' in workspace ? workspace.botId : workspace.personaBotId
-  const isForCaller = botId
-    ? await Promise.all(all.map(({ extras }) => isHostToolFor(extras, botId)))
-    : all.map(() => true)
+    workspace === 'any'
+      ? null
+      : 'botId' in workspace
+        ? workspace.botId
+        : (workspace.personaBotId ?? null)
+  const isForCaller =
+    botId !== null
+      ? await Promise.all(all.map(({ extras }) => isHostToolFor(extras, botId)))
+      : all.map(() => true)
   return {
     snapshot,
     all,
