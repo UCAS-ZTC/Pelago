@@ -26,6 +26,8 @@ it.each([
     () =>
       `python -c "import re,io,collections;t=io.open(r'${file}',encoding='utf-8').read();print(collections.Counter(re.findall('in_[a-z]+',t)))"`
   ],
+  ['a list of the folder', () => `ls -R ${bench.chatScratchDir}`],
+  ['a list of the folder on Windows', () => `Get-ChildItem "${bench.chatScratchDir}" -Recurse -File | ForEach-Object { $_.FullName }`],
   ['a search', () => `grep -c in_progress ${file}`],
   ['a look', () => `head -20 ${file}`]
 ])('%s asks nobody', async (_name, command) => {

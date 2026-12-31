@@ -93,7 +93,8 @@ export function reachesProtectedPlace(
   const { scope, solid, original } = solidFolders(givenScope)
   const inEmployeeHome = isEmployeeHome(scope.launchDirectory)
   const home = scope.launchDirectory ? trimmedFolder(scope.launchDirectory) : ''
-  const ownFolders = [home, ...sharedReadFolders(scope)].map((folder) => folder.toLowerCase())
+  const scratch = scope.actsForOwner === false ? [] : (scope.sessionTempDirs ?? []).map(trimmedFolder)
+  const ownFolders = [home, ...sharedReadFolders(scope), ...scratch].map((folder) => folder.toLowerCase())
 
   const isUnknown = (place: string): boolean => UNKNOWN_PLACE_RE.test(place)
   const isInHome = (place: string): boolean =>

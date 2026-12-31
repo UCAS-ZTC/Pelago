@@ -223,7 +223,8 @@ export async function runEmployeeTool(
   }
   const outcome = await dispatchDirectToolCall(
     {
-      callId: `employee-tool:${randomUUID()}`,
+      // Also the name of the file a long result is kept in, which a model has to copy without a slip.
+      callId: `result-${randomUUID().slice(0, 8)}`,
       name: input.tool,
       argsJson: JSON.stringify({ ...fromFile, ...input.args })
     },
