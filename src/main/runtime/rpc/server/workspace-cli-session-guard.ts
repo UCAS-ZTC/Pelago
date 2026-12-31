@@ -4,6 +4,7 @@ import type { Bot } from '../../../../shared/bot-types'
 import { isBotGroupMemberSession } from '../../../../shared/bots/bot-group'
 import { botOfHomeWorkspace } from '../../../../shared/bots/bot-homes'
 import { BotGroupStore } from '../../../bots/bot-group-store'
+import { isBotGroupStoreBackend } from '../../../bots/bot-group-store-backend'
 import { botOfSession } from '../../../bots/bot-session-tabs'
 import { getStructuredAgentSessionHost } from '../../../native-chat/agent-session-wire/host/structured-agent-session-registry'
 import { canonicalOrcaSessionId } from '../../orchestration/addressing/session-lineage/canonical-orca-session-id'
@@ -115,18 +116,16 @@ function tryReadOrchestrationDb(
 }
 
 function isGroupMemberInDb(db: OrchestrationDbLike | null, sessionId: string): boolean {
-  if (!db) {
+  // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the guard below only looks for the group tables' own reader.
+  const source = db as ConstructorParameters<typeof BotGroupStore>[0] | null
+  if (!source || !isBotGroupStoreBackend(source)) {
     return false
   }
   try {
-    // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: guarded by try/catch; full OrchestrationDb provides the SQLite backend for BotGroupStore.
-    return (
-      new BotGroupStore(db as ConstructorParameters<typeof BotGroupStore>[0]).memberOf(
-        sessionId
-      ) !== undefined
-    )
+    return new BotGroupStore(source).memberOf(sessionId) !== null
   } catch {
-    return false
+    // Unreadable groups: nobody can say that this is an ordinary chat.
+    return true
   }
 }
 

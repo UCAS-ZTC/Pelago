@@ -135,7 +135,7 @@ export abstract class OrcaRuntimeWithBotSessionHost extends OrcaRuntimeWithBots 
           try {
             const db = runtime.getOrchestrationDb()
             return (
-              new BotGroupStore(db).memberOf(sessionId) !== undefined ||
+              new BotGroupStore(db).memberOf(sessionId) !== null ||
               isStructuredWorkerSession(sessionId, db, { requireDb: true })
             )
           } catch {
