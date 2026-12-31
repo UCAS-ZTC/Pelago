@@ -22,7 +22,7 @@ import type { CodexSubagentExecutions } from '../background-work/codex-subagent-
 import type { CodexDispatchEchoes } from '../turns/codex-structured-dispatch-echo'
 import type { CodexJournalTranslator } from '../journal/codex-structured-journal-contracts'
 import { codexProviderHandleLink } from '../acquisition/codex-structured-owner-identity'
-import { openCodexThread } from '../threads/codex-structured-thread-open'
+import { openToldCodexThread } from '../threads/codex-thread-news'
 import { codexOpenCatchUps } from '../threads/codex-structured-thread-catch-up'
 import { withCodexSkillRootsThreadConfig } from '../launch/codex-structured-skill-roots'
 import { codexReadOnlyMcpOff } from '../prompts/codex-structured-read-only'
@@ -120,9 +120,9 @@ export async function openCodexStructuredSession(
     ...(launch.visuals ? { [NATIVE_CHAT_SCRATCH_DIR_ENV]: launch.visuals.folder } : {})
   }
   const opened = await waitForPromiseWithSignal(
-    openCodexThread(
+    openToldCodexThread(
       connection,
-      { ...threadLaunch, commandEnv },
+      { ...threadLaunch, commandEnv, sessionId, desk: deps.employeeActions },
       // Long rollout/MCP setup relies on the host ceiling and cancellation unless a timeout is supplied.
       deps.requestTimeoutMs ?? null,
       openInput.signal

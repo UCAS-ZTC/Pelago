@@ -316,4 +316,6 @@ export class PelagoOrgStore {
   listUndeliveredToolTickets = () => toolTicketQ.listUndeliveredToolTicketRows(this.db)
   saveToolEntranceKey = (input: toolTicketQ.ToolEntranceKeyRow & { keyHash: string }, now = Date.now()) => this.write(() => toolTicketQ.saveToolEntranceKeyRow(this.db, input, now))
   findToolEntranceKey = (keyHash: string) => toolTicketQ.findToolEntranceKeyRow(this.db, keyHash)
+  readToolEntranceTold = (sessionId: string) => toolTicketQ.readToolEntranceToldRow(this.db, sessionId)
+  saveToolEntranceTold = (sessionId: string, told: string) => this.write(() => toolTicketQ.saveToolEntranceToldRow(this.db, sessionId, told))
 }

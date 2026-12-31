@@ -140,6 +140,8 @@ export type EmployeeActionDesk = {
     folder: string
     signal: AbortSignal
   }) => Promise<DirectReadScope | null>
+  /** What a chat whose engine keeps its first instructions has to be told since; null when there is nothing new. */
+  toolNews?: (sessionId: string, isNewChat: boolean) => Promise<{ text: string; told: () => Promise<void> } | null>
   /** Routes a built-in engine ask-user prompt to the delegator/owner during an active delegation or workflow step. */
   askDelegator?: (input: {
     sessionId: string

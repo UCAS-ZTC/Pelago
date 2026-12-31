@@ -33,6 +33,11 @@ describe('open tool requests in the company database', () => {
       store.saveToolEntranceKey({ sessionId: 'chat-1', botId: 'ada', keyHash: 'two' })
       expect(store.findToolEntranceKey('one')).toBeNull()
       expect(store.findToolEntranceKey('two')).toEqual({ sessionId: 'chat-1', botId: 'ada' })
+      expect(store.readToolEntranceTold('chat-1')).toBeNull()
+      store.saveToolEntranceTold('chat-1', 'five tools')
+      // A new address of the same chat does not make it forget.
+      store.saveToolEntranceKey({ sessionId: 'chat-1', botId: 'ada', keyHash: 'three' })
+      expect(store.readToolEntranceTold('chat-1')).toBe('five tools')
     } finally {
       store.dispose()
     }

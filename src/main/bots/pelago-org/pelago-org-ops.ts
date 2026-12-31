@@ -94,7 +94,9 @@ export const PELAGO_ORG_OPS = [
   'markToolTicketDelivered',
   'listUndeliveredToolTickets',
   'saveToolEntranceKey',
-  'findToolEntranceKey'
+  'findToolEntranceKey',
+  'readToolEntranceTold',
+  'saveToolEntranceTold'
 ] as const satisfies readonly (keyof PelagoOrgStore)[]
 
 export type PelagoOrgOp = (typeof PELAGO_ORG_OPS)[number]

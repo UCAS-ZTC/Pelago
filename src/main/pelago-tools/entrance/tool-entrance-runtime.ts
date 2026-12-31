@@ -1,5 +1,7 @@
 // The host's tool entrance, bound to its employees, their chats and the company's database.
 import { getAppEnvironment, hasAppEnvironment } from '../../../shared/app-lifecycle/app-environment'
+import { TOOL_ENTRANCE_SERVER } from '../../../shared/ztc-bots/pelago-tool-entrance'
+import { isSessionToolEntrance } from '../../mcp-servers/session-host-mcp-delivery'
 import type { AgentTurnOutcome } from '../../../shared/agent-status/lifecycle/agent-turn-outcome'
 import { isAutomaticSessionOrigin } from '../../automations/emergency-stop/automation-emergency-stop-session-origin'
 import {
@@ -13,9 +15,12 @@ import { runEmployeeToolRequest } from '../../employee-actions/employee-tool-req
 import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
 import { deliverToolResults } from './tool-entrance-delivery'
 import { ToolEntrance } from './tool-entrance'
+import { updatedToolInstructions } from './tool-entrance-instructions'
 import { entranceToolsFor } from './tool-entrance-tools'
 import { ToolResultTurns, type ResultMessage } from './tool-result-turns'
 import type { ToolTicketRow } from './tool-tickets'
+
+export type ToolNews = { text: string; told: () => Promise<void> }
 
 type Installed = {
   runtime: OrcaRuntimeService
@@ -164,4 +169,23 @@ export async function reconcileToolEntranceOnStartup(runtime: OrcaRuntimeService
       { isAfterRestart: true }
     ).catch((error: unknown) => console.warn('[tool-entrance] an open request was not reported', error))
   }
+}
+
+/** What a chat that keeps its old instructions has to be told about these tools; null when it knows, or has none.
+ *  `isNewChat`: it was just begun with today's instructions. */
+export async function toolNewsForChat(sessionId: string, isNewChat: boolean): Promise<ToolNews | null> {
+  if (!installed || !isSessionToolEntrance(sessionId, TOOL_ENTRANCE_SERVER)) {
+    return null
+  }
+  const store = installed.runtime.pelagoOrg.store()
+  const text = updatedToolInstructions()
+  if ((await store.readToolEntranceTold(sessionId)) === text) {
+    return null
+  }
+  const told = async (): Promise<void> => void (await store.saveToolEntranceTold(sessionId, text))
+  if (isNewChat) {
+    await told()
+    return null
+  }
+  return { text, told }
 }

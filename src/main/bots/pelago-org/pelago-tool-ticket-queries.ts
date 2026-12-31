@@ -24,6 +24,7 @@ CREATE TABLE IF NOT EXISTS pelago_tool_entrance_keys (
   session_id TEXT PRIMARY KEY,
   key_hash TEXT NOT NULL UNIQUE,
   bot_id TEXT NOT NULL,
+  told TEXT,
   created_at INTEGER NOT NULL
 );
 `
@@ -108,4 +109,16 @@ export function findToolEntranceKeyRow(db: SyncDatabase, keyHash: string): ToolE
     .prepare('SELECT session_id, bot_id FROM pelago_tool_entrance_keys WHERE key_hash = ?')
     .get(keyHash) as Record<string, unknown> | undefined
   return row ? { sessionId: String(row.session_id), botId: String(row.bot_id) } : null
+}
+
+/** What the chat was last told about these tools; null for nothing yet. */
+export function readToolEntranceToldRow(db: SyncDatabase, sessionId: string): string | null {
+  const row = db
+    .prepare('SELECT told FROM pelago_tool_entrance_keys WHERE session_id = ?')
+    .get(sessionId) as { told?: unknown } | undefined
+  return typeof row?.told === 'string' ? row.told : null
+}
+
+export function saveToolEntranceToldRow(db: SyncDatabase, sessionId: string, told: string): void {
+  db.prepare('UPDATE pelago_tool_entrance_keys SET told = ? WHERE session_id = ?').run(told, sessionId)
 }
