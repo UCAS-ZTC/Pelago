@@ -15,6 +15,7 @@ import {
   relayToolUrl
 } from '../bots/tool-relay/bot-tool-relay'
 import { relayProcessUrl } from '../bots/tool-relay/bot-tool-relay-grants'
+import { toolFolder } from '../mcp-servers/mcp-server-folder'
 import { ChildStdioMcpTransport } from '../mcp-servers/shared-process/child-stdio-mcp-transport'
 import {
   isAwsImdsIpv6,
@@ -31,6 +32,7 @@ import {
   createGuardedMcpHttpFetch,
   resolveDirectMcpStdioProgram
 } from './pelago-direct-mcp-env-http'
+import { createChildWords } from './pelago-direct-mcp-child-words'
 import {
   resolveDirectMcpVaultBindings,
   type BoundMcpVaultEntry
@@ -111,6 +113,8 @@ export type DirectMcpTransportContext = {
 export type DirectMcpTransportResult = {
   transport: Transport
   child?: ChildProcessWithoutNullStreams
+  /** What its error output says about its end, cleaned of keys. */
+  childSaid?: () => string | null
   relayToken?: string
   boundVaultBindings: BoundMcpVaultEntry[]
   vaultRevision: number
@@ -266,7 +270,7 @@ export async function createDirectMcpTransport(
 
   const effectiveStdioEnv = vaultBindings.hasVaultRefs ? vaultBindings.stdioEnv : server.env
   const env = await buildSealedDirectMcpStdioEnv(effectiveStdioEnv, ctx.vaultSecrets, undefined, vaultBindings.vaultInjectedEnvKeys)
-  const cwd = homedir()
+  const cwd = server.cwd ? await toolFolder(server.cwd) : homedir()
   const program = await resolveDirectMcpStdioProgram(server.command, env, cwd)
   if (ctx.signal?.aborted) { throw new Error('Aborted before spawning MCP stdio server.') }
   ctx.verifyBeforeGrant?.()
@@ -285,12 +289,13 @@ export async function createDirectMcpTransport(
     ctx.onProcessError?.(safeMsg)
   })
   let stderrBuf = ''
+  const words = createChildWords()
   const flushStderrLines = (final = false): void => {
     const parts = stderrBuf.split(/\r?\n/)
     stderrBuf = final ? '' : (parts.pop() ?? '').slice(0, 4096)
     for (const rawLine of parts) {
       const line = scrubChildLine(rawLine).trim().slice(0, 300)
-      if (line) { console.warn(`[pelago-direct-mcp:${server.name}] ${line}`) }
+      if (line) { words.note(line); console.warn(`[pelago-direct-mcp:${server.name}] ${line}`) }
     }
   }
   child.stderr.on('data', (chunk: Buffer) => {
@@ -299,7 +304,7 @@ export async function createDirectMcpTransport(
   })
   child.stderr.on('end', () => flushStderrLines(true))
   return {
-    transport: new ChildStdioMcpTransport(child), child,
+    transport: new ChildStdioMcpTransport(child), child, childSaid: words.reason,
     boundVaultBindings: vaultBindings.boundVaultBindings, vaultRevision: vaultBindings.vaultRevision,
     vaultScopeKey: vaultBindings.vaultScopeKey, injectedVaultSecrets: vaultBindings.injectedSecrets, basicLogins: vaultBindings.basicLogins
   }

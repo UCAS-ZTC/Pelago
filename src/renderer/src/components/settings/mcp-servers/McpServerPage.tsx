@@ -29,6 +29,7 @@ import { useMcpHostWorkspaces, useMcpHostWorkspacesCatalog } from './use-mcp-hos
 import {
   mcpServerLine,
   mcpServerNeedsSignIn,
+  mcpServerOffersSignIn,
   mcpServerStatus,
   mcpServerTitle,
   mcpServerUnreadable
@@ -52,7 +53,7 @@ function SignInRow({
   onSignIn: () => void
 }): React.JSX.Element {
   const t = useTranslate()
-  const needs = mcpServerNeedsSignIn(server)
+  const needs = !server.signIn || mcpServerNeedsSignIn(server)
   const unreadable = mcpServerUnreadable(server)
   return (
     <SettingsGroup>
@@ -312,7 +313,7 @@ export function McpServerPage({
           </p>
         </div>
       </div>
-      {server.signIn ? (
+      {server.signIn || mcpServerOffersSignIn(server, problems[server.id]) ? (
         <SignInRow
           target={target}
           hostName={hostName}

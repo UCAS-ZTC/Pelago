@@ -92,14 +92,17 @@ export const COMPANY_TOOL_ADD_CARD = {
             run: {
               type: 'object',
               description:
-                'tool_server: by url with url and headers, or by command with command, args and env. Put the code where the key belongs, such as {"x-api-key":"k3f9a2b7"}.',
+                'tool_server: by url with url and headers, or by command with command, args, env and maybe cwd. Put the code where the key belongs, such as {"x-api-key":"k3f9a2b7"}.',
               properties: {
                 by: { type: 'string', enum: ['url', 'command'] },
                 url: { type: 'string' },
                 headers: { type: 'object' },
                 command: text('The program alone, such as npx.'),
                 args: { type: 'array', items: { type: 'string' } },
-                env: { type: 'object' }
+                env: { type: 'object' },
+                cwd: text(
+                  'Only for a program that reads its settings from the folder it starts in: the full path of that folder, the same for every employee.'
+                )
               },
               required: ['by']
             }

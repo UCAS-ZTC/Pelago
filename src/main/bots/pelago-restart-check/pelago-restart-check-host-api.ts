@@ -18,6 +18,7 @@ import { sharedBotToolHealthCheck } from '../bot-tool-health-checks'
 import { readBotToolServers } from '../bot-tools-file'
 import { botToolProblems } from '../bot-tools-host'
 import { botToolsEpoch } from '../bot-tools-revision'
+import { giveLateSignIns } from '../tool-oauth/bot-tool-late-sign-in'
 import { companyToolStates } from '../pelago-company-tools/pelago-company-tool-state'
 import { readLiveRateLimitState } from '../pelago-model-routing/pelago-model-catalog-aggregator'
 import { pelagoOrgStoreFile } from '../pelago-org/pelago-org-ops'
@@ -178,6 +179,7 @@ function createRuntimeServiceEntry(runtime: OrcaRuntimeService): RuntimeEntry {
           readRecordedToolStates: (refs) => companyToolStates().recordedStatusOf(refs),
           checkHostRemoteMcpProblems: async (sig) => {
             const folder = mcpHostListFolder()
+            await giveLateSignIns(folder)
             return joinHostListHealthCheck(
               `auto\0remote\0*\0${botToolsEpoch(folder)}`,
               'pelago-restart-check',

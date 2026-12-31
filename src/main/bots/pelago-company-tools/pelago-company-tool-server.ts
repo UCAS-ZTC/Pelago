@@ -23,6 +23,7 @@ import { newBotToolCredentialId, readBotToolCredential } from '../bot-tool-crede
 import type { BotToolNewCredential } from '../bot-tools-file'
 import { classifyAddedBotTool } from '../tool-oauth/bot-tool-owned-sign-in'
 import { changeHostEntries, readHostEntries, type HostEntry } from '../../mcp-servers/mcp-host-list'
+import { withCheckedFolder } from '../../mcp-servers/mcp-server-folder'
 import { pluginMarkOf } from '../../mcp-servers/mcp-plugin-server-mark'
 import { isForbiddenVaultInjectionEnvKey } from '../../pelago-direct/pelago-direct-mcp-vault-scope'
 import type { CompanyToolContext } from './pelago-company-tool-context'
@@ -57,8 +58,10 @@ export function withStoredHeaders(server: BotToolServer, folder: string): BotToo
 function serverOf(draft: Draft, before: BotToolServer | null): BotToolServer {
   const { run } = draft
   if (run.by === 'command') {
-    const env = run.env ?? (before && 'command' in before && before.command === run.command ? before.env : undefined)
-    return { name: 'tool', command: run.command, args: run.args, ...(env ? { env } : {}) }
+    const same = before && 'command' in before && before.command === run.command ? before : undefined
+    const env = run.env ?? same?.env
+    const cwd = run.cwd ?? same?.cwd
+    return { name: 'tool', command: run.command, args: run.args, ...(env ? { env } : {}), ...(cwd ? { cwd } : {}) }
   }
   const isSameHost = before && 'url' in before && new URL(bareUrl(before.url)).host === new URL(bareUrl(run.url)).host
   const headers = run.headers ?? (isSameHost ? before.headers : undefined)
@@ -82,7 +85,9 @@ async function planned(draft: Draft, { listFolder, store }: CompanyToolContext):
     throw new PelagoCompanyToolError('id', 'this server belongs to a plugin and is changed there.')
   }
   const before = entry && withStoredHeaders(entry.server, listFolder)
-  const server = serverOf(draft, before)
+  const server = await withCheckedFolder(serverOf(draft, before)).catch((error: unknown) => {
+    throw new PelagoCompanyToolError('run.cwd', error instanceof Error ? error.message : 'this folder cannot be used.')
+  })
   const codes = [...codesOf(draft).keys()]
   const url = 'url' in server ? new URL(bareUrl(server.url)) : null
   const holdsKey = codes.length > 0 || hasToolServerVaultRefs(server)

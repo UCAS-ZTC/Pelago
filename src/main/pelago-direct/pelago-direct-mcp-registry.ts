@@ -20,11 +20,21 @@ import {
   type PelagoDirectMcpToolMeta
 } from './pelago-direct-mcp-schema'
 
+/** Lives as long as its turn: a server that is ready later adds its tools at the end. */
 export type PelagoDirectMcpTurnSnapshot = {
   tools: readonly PelagoDirectMcpToolMeta[]
   metaByName: ReadonlyMap<string, PelagoDirectMcpToolMeta>
+  /** Not there and not on their way. */
   failedServers: readonly string[]
+  /** Still starting; they may join while the turn runs. */
+  startingServers?: readonly string[]
   extraSecrets: readonly string[]
+}
+
+export type LiveTurn = PelagoDirectMcpTurnSnapshot & {
+  tools: PelagoDirectMcpToolMeta[]
+  metaByName: Map<string, PelagoDirectMcpToolMeta>
+  extraSecrets: string[]
 }
 
 export function buildDirectMcpTurnCatalog(
@@ -33,7 +43,7 @@ export function buildDirectMcpTurnCatalog(
   toolOwners: Map<string, { serverName: string; rawToolName: string }>,
   vaultSecrets: readonly string[],
   failedServers: readonly string[]
-): PelagoDirectMcpTurnSnapshot {
+): LiveTurn {
   const extraSet = new Set<string>()
   for (const h of handles.values()) {
     for (const sec of h.extraSecrets) {
@@ -73,18 +83,20 @@ export function buildDirectMcpTurnCatalog(
   return { tools, metaByName, failedServers, extraSecrets }
 }
 
-/** Rebuilds `toolOwners` entries for one freshly reconnected server without clobbering sibling servers. */
+/** Adds the tools of one server that connected later, to `toolOwners` and to the running turn, after what is there. */
 export function rebuildDirectMcpServerToolOwners(
   serverName: string,
   handle: PelagoDirectMcpServerHandle | undefined,
   toolOwners: Map<string, { serverName: string; rawToolName: string }>,
-  vaultSecrets: readonly string[]
+  vaultSecrets: readonly string[],
+  turn: LiveTurn | null = null
 ): void {
-  if (!handle || !handle.isAlive()) {
+  if (!handle || !handle.isAlive() || [...toolOwners.values()].some((owner) => owner.serverName === serverName)) {
     return
   }
-  const allSecrets = [...vaultSecrets, ...handle.extraSecrets]
+  const secrets = [...vaultSecrets, ...handle.extraSecrets]
   const usedNames = new Set<string>(toolOwners.keys())
+  turn?.extraSecrets.push(...handle.extraSecrets)
   for (const rawTool of handle.tools) {
     if (toolOwners.size >= PELAGO_DIRECT_MAX_MCP_TOOLS_TOTAL) {
       return
@@ -97,8 +109,10 @@ export function rebuildDirectMcpServerToolOwners(
       serverDigest: handle.digest,
       rawTool,
       usedNames,
-      secrets: allSecrets
+      secrets
     })
+    turn?.tools.push(meta)
+    turn?.metaByName.set(meta.qualifiedName, meta)
     toolOwners.set(meta.qualifiedName, { serverName, rawToolName: rawTool.name })
   }
 }

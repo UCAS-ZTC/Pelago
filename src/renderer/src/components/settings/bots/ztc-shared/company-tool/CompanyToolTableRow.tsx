@@ -7,8 +7,10 @@ import { CompanyToolState } from '@/components/company-tool/CompanyToolState'
 import { findToolServerStandingPermission } from '@/components/pelago-org/pelago-standing-client'
 import { Button } from '@/components/ui/button'
 import { Switch } from '@/components/ui/switch'
+import { openMcpServersSettings } from '@/components/settings/navigation/open-mcp-servers-settings'
 import { useIntlLocale, useTranslate } from '@/i18n/use-translate'
 import { formatUiRelativeTime } from '@/i18n/relative-time-format'
+import { ownBotHost } from '@/lib/bot-hosts'
 import { cn } from '@/lib/class-names'
 import { companyToolKindWords } from '@/lib/company-tool/company-tool-words'
 import { toolUsersWords } from '@/lib/company-tool/company-tool-state-words'
@@ -148,6 +150,11 @@ export function CompanyToolTableRow({
         {tool.state === 'fails' && needsSecret ? (
           <Button type="button" size="xs" variant="outline" disabled={isBusy} onClick={onEdit}>
             {t('pelago.companyTool.table.newSecret', 'Enter it again')}
+          </Button>
+        ) : null}
+        {tool.state === 'fails' && tool.problem === 'sign_in_needed' ? (
+          <Button type="button" size="xs" variant="outline" onClick={() => openMcpServersSettings(ownBotHost().target, tool.id)}>
+            {t('pelago.toolNeeds.toSignIn', 'Sign in')}
           </Button>
         ) : null}
         {tool.state === 'fails' && tool.problem === 'identity_changed' && entry?.computer ? (

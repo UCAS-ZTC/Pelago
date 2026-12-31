@@ -53,7 +53,7 @@ export function useCompanyToolRows(enabled = true): CompanyToolRows {
   }, [enabled, reload])
 
   // A try ends by itself; its end is not missed even when no word of it comes.
-  const isTrying = enabled && read.rows?.some(({ state }) => state === 'trying') === true
+  const isTrying = enabled && read.rows?.some(({ state }) => state === 'trying' || state === 'starting') === true
   const { readAt } = read
   useEffect(() => {
     if (!isTrying) {

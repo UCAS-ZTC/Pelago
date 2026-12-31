@@ -7,7 +7,6 @@ import type {
 import type { BotToolServer } from '../../shared/bot-tools'
 import type { Bot } from '../../shared/bot-types'
 import type { PelagoDepartmentRecord } from '../../shared/ztc-bots/pelago-department-schema'
-import type { ReadOnlySessionMode } from '../bots/bot-look-around-policy'
 import type { PelagoCredentialVaultStore } from '../bots/pelago-vault/pelago-credential-vault-store'
 import { botToolRelay } from '../bots/tool-relay/bot-tool-relay'
 import type { PelagoDirectMcpServerHandle } from './pelago-direct-mcp-client'
@@ -17,22 +16,26 @@ import {
   rebuildDirectMcpServerToolOwners,
   registerDirectMcpBridge,
   unregisterDirectMcpBridge,
+  type LiveTurn,
   type PelagoDirectMcpLaunchSnapshot,
   type PelagoDirectMcpTurnSnapshot
 } from './pelago-direct-mcp-registry'
 import {
   buildDirectMcpStatusResult,
   closeVaultBoundDirectMcpHandles,
-  connectDirectMcpServerBatch,
   isDirectMcpBotAccessDenied,
   pruneStaleDirectMcpHandles
 } from './pelago-direct-mcp-status'
+import { emptySnap, type DirectMcpSessionContext } from './pelago-direct-mcp-session-context'
+import { DirectMcpPresence, type DirectMcpPresencePorts } from './pelago-direct-mcp-presence'
+import type { StartInput } from './pelago-direct-mcp-starts'
 import { verifyDirectMcpHandleBeforeCall } from './pelago-direct-mcp-call-guard'
 import {
   computeLiveBotVaultScope,
   serializeVaultCallerScopeKey
 } from './pelago-direct-mcp-vault-scope'
 
+export type { DirectMcpSessionContext } from './pelago-direct-mcp-session-context'
 export {
   invalidatePelagoDirectMcpForBot,
   invalidatePelagoDirectMcpForVaultBindings,
@@ -42,7 +45,7 @@ export {
 
 const IDLE_CLOSE_MS = 5 * 60_000
 
-export type PelagoDirectMcpBridgeDeps = {
+export type PelagoDirectMcpBridgeDeps = DirectMcpPresencePorts & {
   loadLaunchServers?: (args: {
     bot: Bot | null
     worktreeId: string | null
@@ -54,31 +57,13 @@ export type PelagoDirectMcpBridgeDeps = {
   initialBotId?: string | null
 }
 
-export type DirectMcpSessionContext = {
-  sessionId?: string
-  bot: Bot | null
-  readBot?: () => Bot | null
-  actsForOwner?: boolean
-  readActsForOwner?: () => boolean
-  listDepartments?: () => Promise<readonly PelagoDepartmentRecord[]>
-  worktreeId: string | null
-  readOnlyMode: ReadOnlySessionMode | null
-  vaultSecrets?: readonly string[]
-  signal?: AbortSignal
-}
-
-const emptySnap = (): PelagoDirectMcpTurnSnapshot => ({
-  tools: [],
-  metaByName: new Map(),
-  failedServers: [],
-  extraSecrets: []
-})
-
 /** Manages authorized Host & Bot-private MCP connections for one Pelago Direct session with zero idle overhead. */
 export class PelagoDirectMcpBridge {
   private readonly handles = new Map<string, PelagoDirectMcpServerHandle>()
-  private readonly lastFailedErrors = new Map<string, string>()
   private readonly toolOwners = new Map<string, { serverName: string; rawToolName: string }>()
+  /** Which servers are there, on their way or missing. */
+  readonly presence: DirectMcpPresence
+  private turn: { live: LiveTurn; vaultSecrets: readonly string[] } | null = null
   private idleTimer: ReturnType<typeof setTimeout> | null = null
   private disposed = false
   private activeTurns = 0
@@ -92,6 +77,7 @@ export class PelagoDirectMcpBridge {
 
   constructor(private readonly deps: PelagoDirectMcpBridgeDeps = {}) {
     this._boundBotId = deps.initialBotId ?? null
+    this.presence = new DirectMcpPresence(this.handles, (name) => this.joinTurn(name), deps)
     registerDirectMcpBridge(this)
   }
 
@@ -116,6 +102,14 @@ export class PelagoDirectMcpBridge {
     this.idleTimer.unref()
   }
 
+  /** A server is ready that the running turn did not wait for. */
+  private joinTurn(name: string): void {
+    if (this.turn) {
+      rebuildDirectMcpServerToolOwners(name, this.handles.get(name), this.toolOwners, this.turn.vaultSecrets, this.turn.live)
+    }
+    this.scheduleIdleClose()
+  }
+
   private enqueue<T>(fn: () => Promise<T>): Promise<T> {
     const run = this.opChain.then(fn, fn)
     this.opChain = run.then(() => undefined, () => undefined)
@@ -124,9 +118,10 @@ export class PelagoDirectMcpBridge {
 
   private async closeAllHandles(): Promise<void> {
     this.clearIdleTimer()
+    this.turn = null
+    await this.presence.stop()
     const current = [...this.handles.values()]
     this.handles.clear()
-    this.lastFailedErrors.clear()
     this.toolOwners.clear()
     await Promise.allSettled(current.map((h) => h.close()))
   }
@@ -149,7 +144,20 @@ export class PelagoDirectMcpBridge {
   /** Must be called in the turn `finally` block paired with `prepareForTurn`. */
   endTurn(): void {
     this.activeTurns = Math.max(0, this.activeTurns - 1)
-    if (this.activeTurns === 0) { this.scheduleIdleClose() }
+    if (this.activeTurns === 0) { this.turn = null; this.scheduleIdleClose() }
+  }
+
+  private startInput(
+    input: DirectMcpSessionContext,
+    now: Pick<StartInput, 'snapshot' | 'latestBot' | 'initialBotId' | 'hostRevGen' | 'callerVaultScope'>
+  ): StartInput {
+    return {
+      ...now, sessionId: input.sessionId, vaultSecrets: input.vaultSecrets ?? [], vaultStore: this.deps.vaultStore,
+      isDisposed: () => this.disposed,
+      readLiveBot: () => this.liveReadBot?.() ?? null, readActsForOwner: () => this.liveReadActsForOwner?.() ?? true,
+      handles: this.handles, lastFailedErrors: this.presence.lastFailedErrors, lastProblems: this.presence.lastProblems,
+      createTransport: this.deps.createTransport
+    }
   }
 
   private bindContext(input: DirectMcpSessionContext, preserveActiveTurnOwner = false): { initialBotId: string | null; hostRevGen: number | undefined } {
@@ -174,6 +182,7 @@ export class PelagoDirectMcpBridge {
     this.activeTurns += 1
     this.clearIdleTimer()
     return this.enqueue(async () => {
+      this.turn = null
       const { initialBotId, hostRevGen } = this.bindContext(input)
       const latestBot = this.liveReadBot?.() ?? input.bot
       const ownerOk = this.liveReadActsForOwner?.() ?? true
@@ -195,24 +204,17 @@ export class PelagoDirectMcpBridge {
       const vaultSecrets = input.vaultSecrets ?? []
       const callerVaultScope = await this.resolveLiveCallerScope(latestBot, ownerOk)
       await pruneStaleDirectMcpHandles(this.handles, snapshot, serializeVaultCallerScopeKey(callerVaultScope))
-      const toConnect = snapshot.servers.filter((s) => !this.handles.has(s.name))
-      const failedServers = await connectDirectMcpServerBatch({
-        servers: toConnect, snapshot, latestBot, initialBotId, hostRevGen, sessionId: input.sessionId, vaultSecrets, callerVaultScope,
-        vaultStore: this.deps.vaultStore, signal: input.signal, isDisposed: () => this.disposed,
-        readLiveBot: () => this.liveReadBot?.() ?? null, readActsForOwner: () => this.liveReadActsForOwner?.() ?? true,
-        handles: this.handles, lastFailedErrors: this.lastFailedErrors, createTransport: this.deps.createTransport
-      })
+      const start = this.startInput(input, { snapshot, latestBot, initialBotId, hostRevGen, callerVaultScope })
+      await this.presence.startForTurn(start, input.signal)
       if (this.disposed || input.signal?.aborted) {
         await this.closeAllHandles()
         return emptySnap()
       }
-      return buildDirectMcpTurnCatalog(
-        snapshot.servers,
-        this.handles,
-        this.toolOwners,
-        vaultSecrets,
-        failedServers
-      )
+      const { failed, starting } = this.presence
+      const live = buildDirectMcpTurnCatalog(snapshot.servers, this.handles, this.toolOwners, vaultSecrets, failed)
+      this.turn = { live, vaultSecrets }
+      void this.presence.tellStopped().catch(() => undefined)
+      return Object.assign(live, { startingServers: starting })
     })
   }
 
@@ -250,17 +252,12 @@ export class PelagoDirectMcpBridge {
             this.toolOwners.delete(qualified)
           }
         }
-        this.lastFailedErrors.delete(operation.server)
+        this.presence.lastFailedErrors.delete(operation.server)
         if (target) {
           const callerVaultScope = await this.resolveLiveCallerScope(latestBot, ownerOk)
-          await connectDirectMcpServerBatch({
-            servers: [target], snapshot, latestBot, initialBotId, hostRevGen, sessionId: input.sessionId,
-            vaultSecrets: input.vaultSecrets ?? [], callerVaultScope, vaultStore: this.deps.vaultStore,
-            signal: input.signal, isDisposed: () => this.disposed,
-            readLiveBot: () => this.liveReadBot?.() ?? null, readActsForOwner: () => this.liveReadActsForOwner?.() ?? true,
-            handles: this.handles, lastFailedErrors: this.lastFailedErrors, createTransport: this.deps.createTransport
-          })
-          rebuildDirectMcpServerToolOwners(operation.server, this.handles.get(operation.server), this.toolOwners, input.vaultSecrets ?? [])
+          const start = this.startInput(input, { snapshot, latestBot, initialBotId, hostRevGen, callerVaultScope })
+          await this.presence.restart(target, start, input.signal)
+          rebuildDirectMcpServerToolOwners(operation.server, this.handles.get(operation.server), this.toolOwners, input.vaultSecrets ?? [], this.turn?.live)
           if (this.activeTurns === 0) {
             this.scheduleIdleClose()
           }
@@ -269,7 +266,8 @@ export class PelagoDirectMcpBridge {
       return buildDirectMcpStatusResult({
         snapshot,
         handles: this.handles,
-        lastFailedErrors: this.lastFailedErrors
+        lastFailedErrors: this.presence.lastFailedErrors,
+        starting: this.presence.starting
       })
     })
   }
@@ -302,6 +300,7 @@ export class PelagoDirectMcpBridge {
     }
     this.activeCalls += 1
     this.clearIdleTimer()
+    this.presence.noteUse(owner.serverName)
     try { return await handle.callTool(owner.rawToolName, args, signal) }
     finally {
       this.activeCalls = Math.max(0, this.activeCalls - 1)

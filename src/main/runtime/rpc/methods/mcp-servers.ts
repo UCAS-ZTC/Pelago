@@ -22,6 +22,7 @@ import {
   cancelHostListHealthChecks,
   joinHostListHealthCheck
 } from '../../../mcp-servers/mcp-host-list-health-checks'
+import { giveLateSignIns } from '../../../bots/tool-oauth/bot-tool-late-sign-in'
 import { resolveBotToolInput } from '../../../bots/bot-tool-details'
 import {
   readMcpHostList,
@@ -144,15 +145,15 @@ export const MCP_SERVER_METHODS = [
     handler: (params, context) => {
       assertHostMcpOwner(context)
       return onHost(context, async () => {
-        const agentKey = params.agent ?? 'auto'
         const remote = params.scope === 'remote'
         const folder = mcpHostListFolder()
         // A chat's tray checks only its own servers, so it starts none it doesn't list.
         const only = params.ids ? new Set(params.ids) : null
+        await giveLateSignIns(folder, only)
         // One check per agent, scope and list write (epoch) at a time; falls back to safe local
         // config validation on pure Pelago Direct hosts when no external CLI probe is available.
         const problems = await joinHostListHealthCheck(
-          `${agentKey}\0${remote ? 'remote' : 'all'}\0${only ? [...only].sort().join(',') : '*'}\0${botToolsEpoch(folder)}`,
+          `${params.agent ?? 'auto'}\0${remote ? 'remote' : 'all'}\0${only ? [...only].sort().join(',') : '*'}\0${botToolsEpoch(folder)}`,
           problemsClient(context, params.requestId),
           context.signal,
           (signal) =>

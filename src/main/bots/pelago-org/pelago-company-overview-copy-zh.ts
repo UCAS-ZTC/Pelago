@@ -56,6 +56,8 @@ export const COMPANY_OVERVIEW_COPY_ZH: CompanyOverviewCopy = {
     identity_changed: '服务器身份已变更',
     timed_out: '连接超时',
     does_not_start: '启动失败',
+    sign_in_needed: '需要登录',
+    not_running: '没有打开',
     other: '出错了'
   },
   duration: {

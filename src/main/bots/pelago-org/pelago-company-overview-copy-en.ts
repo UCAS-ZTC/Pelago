@@ -57,6 +57,8 @@ export const COMPANY_OVERVIEW_COPY_EN: CompanyOverviewCopy = {
     identity_changed: 'server identity changed',
     timed_out: 'connection timed out',
     does_not_start: 'failed to start',
+    sign_in_needed: 'needs sign-in',
+    not_running: 'not open on this computer',
     other: 'something went wrong'
   },
   duration: {

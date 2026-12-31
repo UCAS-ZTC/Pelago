@@ -14,6 +14,7 @@ import type {
   ModelFabricIrTool
 } from '../model-fabric/model-fabric-ir-types'
 import type { ModelFabricRuntimeService } from '../model-fabric/model-fabric-runtime-service'
+import { emptySnap } from './pelago-direct-mcp-session-context'
 import type { PelagoDirectMcpToolMeta } from './pelago-direct-mcp-schema'
 import { buildPelagoDirectTurnSecurityCallbacks } from './pelago-direct-turn-security-callbacks'
 import {
@@ -65,12 +66,7 @@ export async function collectPelagoDirectTurnPrepInputs(input: {
           vaultSecrets: input.vaultSecrets,
           signal: args.controller.signal
         }))
-      : Promise.resolve({
-          tools: [],
-          metaByName: new Map(),
-          failedServers: [],
-          extraSecrets: []
-        }),
+      : Promise.resolve(emptySnap()),
     args.refreshStandingInstructions
       ? args.refreshStandingInstructions(actsForOwner).catch(() => null)
       : Promise.resolve(null)
@@ -175,6 +171,7 @@ export function buildPelagoDirectTurnLoopParams(input: {
   webAccessPolicy: PelagoWebAccessPolicy
   checkBudgetHardLocked?: PelagoDirectTurnParams['checkBudgetHardLocked']
   mcpTools: readonly PelagoDirectMcpToolMeta[]
+  mcpSecrets: readonly string[]
   imageOpts?: Parameters<typeof resolveDirectUserMessageParts>[1]
   readonlyAllowedFilesMutable?: string[]
 }): PelagoDirectTurnParams {
@@ -256,7 +253,7 @@ export function buildPelagoDirectTurnLoopParams(input: {
     isEnded: args.isEnded, rtkOutputCompression: args.rtkOutputCompression ?? true,
     rtkFinopsLedger: args.rtkFinopsLedger !== undefined ? args.rtkFinopsLedger : getHostModelLedgerRemote(),
     ...(assembled.hasExposedMcp && args.mcpBridge
-      ? { mcpTools: input.mcpTools, callMcpTool: (name, toolArgs, signal) => args.mcpBridge!.callTool(name, toolArgs, signal) }
+      ? { mcpTools: input.mcpTools, mcpSecrets: input.mcpSecrets, missingTools: args.mcpBridge.presence, callMcpTool: (name, toolArgs, signal) => args.mcpBridge!.callTool(name, toolArgs, signal) }
       : {})
   }
 }

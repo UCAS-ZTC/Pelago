@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { _resetSecretStoreForTests, setSecretStore } from '../../shared/secure-storage/secret-store'
 import { useBotToolCredentialsRoot } from '../bots/bot-tool-credentials'
 import { changeBotToolEntries, writeBotToolServers } from '../bots/bot-tools-file'
+import { noteToolResult } from '../bots/pelago-company-tools/pelago-company-tool-state'
 import { setMcpServerAgentEnabled } from './mcp-host-list'
 import { deliverHostMcpServers, sessionHostMcpDelivered } from './session-host-mcp-delivery'
 import {
@@ -98,6 +99,10 @@ describe('the MCP servers a chat launches with', () => {
     })
     expect(chat.tools.env).toEqual({ ORCA_MCP_TOKEN: 'the-token' })
 
+    // An employee's chat gets a server that a package runner starts once it is known to start.
+    for (const id of ['id-linear-1', 'id-postgres-1', 'id-notion-1']) {
+      noteToolResult({ kind: 'tool_server', id }, { ok: true })
+    }
     const botFolder = tempDir('bot-home-')
     const own = { name: 'notion', command: 'npx', args: ['bot-notion'] }
     await writeBotToolServers(botFolder, [own])

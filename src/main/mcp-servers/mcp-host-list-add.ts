@@ -10,6 +10,7 @@ import {
   type HostEntry
 } from './mcp-host-list'
 import { mcpHostListFolder } from './mcp-host-list-folder'
+import { withCheckedFolder } from './mcp-server-folder'
 import { nameTaken } from './mcp-servers-error'
 
 /**
@@ -46,7 +47,7 @@ export async function addMcpServers(
   for (const server of given) {
     signal?.throwIfAborted()
     try {
-      sorted.push(await classifyAddedBotTool(server, signal))
+      sorted.push(await classifyAddedBotTool(await withCheckedFolder(server), signal))
     } catch (error) {
       if (signal?.aborted || given.length === 1) {
         throw error

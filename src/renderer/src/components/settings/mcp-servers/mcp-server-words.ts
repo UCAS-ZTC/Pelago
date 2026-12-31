@@ -92,6 +92,11 @@ export function mcpServerNeedsSignIn(server: McpServer): boolean {
   return server.signIn !== undefined && server.signIn.state !== 'signed-in'
 }
 
+/** As above, and one saved before its address was asked what it needs: the first press gives it Orca's sign-in. */
+export function mcpServerOffersSignIn(server: McpServer, problem: BotToolProblem | undefined): boolean {
+  return mcpServerNeedsSignIn(server) || (!server.signIn && problem?.kind === 'sign-in')
+}
+
 export function mcpServerUnreadable(server: McpServer): boolean {
   return botToolSignInUnreadable(server.signIn)
 }

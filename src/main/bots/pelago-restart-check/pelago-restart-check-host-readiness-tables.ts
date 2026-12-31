@@ -33,6 +33,7 @@ export type ReadinessProblemKey =
   | 'employee_model_missing_many'
   | 'employee_provider_no_key_many'
   | 'employee_tool_sign_in_required_unnamed'
+  | 'company_tool_mcp_rests'
 
 export type ReadinessCopyTable = {
   unnamed: string
@@ -94,6 +95,7 @@ export const RESTART_CHECK_READINESS_COPY: Readonly<Record<PelagoDigestLocale, R
       employee_provider_no_key: 'no usable key, so "{{who}}" cannot send requests',
       employee_provider_no_key_many: 'no usable key, affecting {{count}} employees',
       company_tool_mcp_failed: 'failed its check or needs sign-in, so employees cannot use it',
+      company_tool_mcp_rests: 'nobody could reach it for a week and nobody used it; sign in to it or switch it off',
       company_tool_api_failed: 'missing key or failed its last check, so calls will fail',
       company_tool_server_failed: 'missing login or failed its last check, so employees cannot connect',
       company_tool_google_disconnected: 'account disconnected; sign in again so employees can use it',
@@ -152,6 +154,7 @@ export const RESTART_CHECK_READINESS_COPY: Readonly<Record<PelagoDigestLocale, R
       employee_provider_no_key: '没有可用密钥，员工「{{who}}」发不出请求',
       employee_provider_no_key_many: '没有可用密钥，影响 {{count}} 位员工',
       company_tool_mcp_failed: '上次检查失败或需要重新登录，员工暂时用不了',
+      company_tool_mcp_rests: '一周以来连不上，也没人用过；登录它，或者停用',
       company_tool_api_failed: '缺少密钥或上次检查失败，员工调不通',
       company_tool_server_failed: '缺少登录信息或上次连接失败，员工连不上',
       company_tool_google_disconnected: '账号已断开，重新登录后员工才能继续用',
@@ -210,6 +213,7 @@ export const RESTART_CHECK_READINESS_COPY: Readonly<Record<PelagoDigestLocale, R
       employee_provider_no_key: '沒有可用金鑰，員工「{{who}}」發不出請求',
       employee_provider_no_key_many: '沒有可用金鑰，影響 {{count}} 位員工',
       company_tool_mcp_failed: '上次檢查失敗或需要重新登入，員工暫時用不了',
+      company_tool_mcp_rests: '一週以來連不上，也沒人用過；登入它，或者停用',
       company_tool_api_failed: '缺少金鑰或上次檢查失敗，員工呼叫會失敗',
       company_tool_server_failed: '缺少登入資訊或上次連線失敗，員工連不上',
       company_tool_google_disconnected: '帳號已斷開，重新登入後員工才能繼續用',

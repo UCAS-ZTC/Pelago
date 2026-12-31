@@ -24,8 +24,9 @@ export type McpLaunchServers = {
 
 const sharedId = ({ server, extras }: BotToolEntry): string | null =>
   !('url' in server) &&
-  // With a saved key it always is: only Orca puts the key in, so no agent starts it by itself.
-  (extras.sharedProcess === true || hasToolServerVaultRefs(server)) &&
+  // With a saved key it always is: only Orca puts the key in, so no agent starts it by itself. With a folder of its
+  // own too: not every agent can start a server elsewhere than where the agent works.
+  (extras.sharedProcess === true || server.cwd !== undefined || hasToolServerVaultRefs(server)) &&
   typeof extras.id === 'string' &&
   ID_PATTERN.test(extras.id)
     ? extras.id

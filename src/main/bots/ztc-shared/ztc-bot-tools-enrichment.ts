@@ -29,6 +29,9 @@ import { mcpHostListFolder } from '../../mcp-servers/mcp-host-list-folder'
 import { mcpServerEntriesForLaunch } from '../../mcp-servers/mcp-host-list-launch'
 import { botToolsPath } from '../bot-tools-path'
 import type { BotToolsHome } from '../bot-tools-home'
+import { companyToolStates } from '../pelago-company-tools/pelago-company-tool-state'
+import { ownToolId } from '../pelago-company-tools/pelago-company-tool-use'
+import type { PelagoToolReach } from '../../../shared/ztc-bots/pelago-tool-reach'
 import { readCodexInheritedToolNames } from '../bot-tools-codex'
 
 function toMcpConfigAgent(agent: string): McpConfigAgent | null {
@@ -76,6 +79,20 @@ export async function readZtcBotInheritedTools(cli: BotToolsHome): Promise<BotIn
   }
 }
 
+/** How each is doing; undefined for one nothing is known of. */
+async function reachOfTools(ids: readonly (string | null)[]): Promise<(PelagoToolReach | undefined)[]> {
+  const known = await companyToolStates()
+    .reachOf(ids.map((id) => ({ kind: 'tool_server', id: id ?? '' })))
+    .catch(() => [])
+  return ids.map((_id, index) => {
+    if (!known[index] || (known[index].state === 'not_tried' && known[index].checkedAt === undefined)) {
+      return undefined
+    }
+    const { okAt: _okAt, isLeftAlone: _left, ...reach } = known[index]
+    return reach
+  })
+}
+
 /**
  * Reads the host's Settings -> MCP Servers entries available to `agent` (across all workspaces),
  * annotated with whether each server is muted on this bot via `disabledHostMcpIds`.
@@ -92,10 +109,12 @@ export async function readZtcBotHostSharedTools(
   }
   try {
     const { entries } = await mcpServerEntriesForLaunch(agent, botId ? { botId } : 'any', folder)
-    return entries.map(({ id, server }) => ({
+    const reach = await reachOfTools(entries.map(({ id }) => id))
+    return entries.map(({ id, server }, index) => ({
       id,
       name: server.name,
       detail: redactedBotToolDetail(server),
+      ...(reach[index] ? { reach: reach[index] } : {}),
       ...(ztcIsHostMcpDisabledForBot(id, server.name, disabledHostMcpIds)
         ? { disabled: true as const }
         : {})
@@ -117,8 +136,10 @@ export async function enrichZtcBotToolsList(
     undefined,
     bot.id
   )
+  const reach = await reachOfTools(tools.own.map(({ name }) => ownToolId(bot.id, name)))
   return {
     ...tools,
+    own: tools.own.map((tool, index) => (reach[index] ? { ...tool, reach: reach[index] } : tool)),
     hostMcpServers,
     hostShared,
     ...(bot.disabledHostMcpIds?.length ? { disabledHostMcpIds: bot.disabledHostMcpIds } : {})

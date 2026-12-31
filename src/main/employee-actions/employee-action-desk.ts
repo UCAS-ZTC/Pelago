@@ -91,7 +91,7 @@ export function createEmployeeActionDesk(ports: EmployeeActionDeskPorts): Employ
     const employee = ports.employeeOf(sessionId)
     for (const part of employee ? partsOf(action) : []) {
       if (employee && part.kind === 'tool' && !part.isMaybeOther) {
-        void noteEngineToolCall({ botId: employee.bot.id, server: part.server, failed })
+        void noteEngineToolCall({ botId: employee.bot.id, sessionId, server: part.server, failed })
       }
     }
   }

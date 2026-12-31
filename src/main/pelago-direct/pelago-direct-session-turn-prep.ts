@@ -170,6 +170,8 @@ export async function assembleTurnToolsAndBudget(input: {
   selection: { providerId: string; modelId: string }
   modelFabricService: ModelFabricRuntimeService
   mcpTools: readonly PelagoDirectMcpToolMeta[]
+  /** Tool servers that are not there; one may join while the turn runs. */
+  missingServers?: readonly string[]
   webAccessPolicy: PelagoWebAccessPolicy
   governancePolicy: PelagoGovernancePolicy
   liveBot: Bot | null
@@ -200,7 +202,7 @@ export async function assembleTurnToolsAndBudget(input: {
             narrowedWindow <= COMPACT_TOOLS_CONTEXT_THRESHOLD_TOKENS
         }
       : rawContextProfile
-  const hasExposedMcp = args.interactionMode === 'default' && mcpTools.length > 0
+  const hasExposedMcp = args.interactionMode === 'default' && mcpTools.length + (input.missingServers?.length ?? 0) > 0
   const hasWebAccess = webAccessPolicy.enabled && args.readOnlyMode === null && input.actsForOwner
   const hasVaultProxy =
     args.readOnlyMode === null && input.actsForOwner && !input.personaUnavailable
@@ -252,7 +254,7 @@ export async function assembleTurnToolsAndBudget(input: {
     ? new Set([...(args.unlockedCompactTools ?? []), 'run_result'])
     : args.unlockedCompactTools
   const compactToolController = compactToolsActive
-    ? createCompactToolController(allAuthorizedTools, unlockedCompactTools)
+    ? createCompactToolController(allAuthorizedTools, unlockedCompactTools, hasExposedMcp ? input.missingServers : [])
     : undefined
   const activeTurnTools = toolsDisabled
     ? []
