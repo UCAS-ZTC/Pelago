@@ -25,6 +25,7 @@ import { PelagoDeskPaneActions, PelagoDeskSessionPill } from './PelagoDeskTopBar
 import { PelagoEngineeringTopBarStrip } from './PelagoEngineeringTopBarStrip'
 import { PelagoIdeCommandCenter } from './PelagoIdeCommandCenter'
 import { PelagoIdeWorkspaceSwitcher } from './PelagoIdeWorkspaceSwitcher'
+import { PelagoSidebarQuotaCard } from './PelagoSidebarQuotaCard'
 import { PelagoTopBarSearchAndReleaseControls } from './PelagoTopBarSearchAndReleaseControls'
 import { PelagoTopBarSubNav } from './PelagoTopBarSubNav'
 import { PelagoTopBarUpdateItem } from './PelagoTopBarUpdateItem'
@@ -238,6 +239,10 @@ export function PelagoTopBar({
                 {pageTitle}
               </h1>
             )}
+
+            {!isEngineeringMode && activeView !== 'settings' && (!sidebarVisible || narrowMode) ? (
+              <PelagoSidebarQuotaCard variant="topbar" />
+            ) : null}
 
             {activeBot && activeBot.agent !== 'pelago-direct' ? (
               <Badge variant="outline">{getAgentLabel(activeBot.agent)}</Badge>

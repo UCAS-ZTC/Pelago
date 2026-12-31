@@ -6,7 +6,6 @@ import {
   setPelagoWorkspaceTier
 } from '@/app-shell/appearance/pelago-experience-mode-store'
 import { TooltipProvider } from '@/components/ui/tooltip'
-import { setPelagoStatusBarStyle } from '@/pelago-shell/pelago-atelier-preferences'
 import { useAppStore } from '@/store/index'
 import { createEmptyRateLimitState } from '../../../../shared/agent-usage/rate-limits/rate-limit-state-factory'
 import type { ProviderRateLimits } from '../../../../shared/agent-usage/rate-limits/rate-limit-types'
@@ -72,7 +71,6 @@ describe('Engineering Mode status bar segments, wheel scrolling, and trigger def
     segmentMocks.pairedWebClient = false
     useAppStore.setState(initialStoreState, true)
     setPelagoWorkspaceTier('pro')
-    setPelagoStatusBarStyle('dock')
   })
 
   afterEach(() => {
@@ -189,9 +187,8 @@ describe('Engineering Mode status bar segments, wheel scrolling, and trigger def
     expect(result.current?.showFloatingTerminalToggle).toBe(true)
   })
 
-  it('marks Engineering-only switches clearly in Company Mode Settings and avoids dead Remote Hosts toggle in standalone Company Mode menu', () => {
+  it('marks Engineering-only switches clearly in Company Mode Settings and allows Remote Hosts toggle without switching modes', () => {
     setPelagoWorkspaceTier('simple')
-    setPelagoStatusBarStyle('floating')
     const settings = {
       ...getDefaultSettings('/tmp/pelago'),
       pelagoEnabledExternalAgents: []
@@ -209,7 +206,7 @@ describe('Engineering Mode status bar segments, wheel scrolling, and trigger def
       </TooltipProvider>
     )
 
-    // Resource Manager, Ports, and Git Blame only appear in Engineering Mode (not Compact Bar).
+    // Resource Manager, Ports, and Git Blame only appear in Engineering Mode.
     expect(screen.getAllByText(/Only takes effect in Engineering Mode/i).length).toBeGreaterThanOrEqual(3)
 
     cleanup()
@@ -227,6 +224,19 @@ describe('Engineering Mode status bar segments, wheel scrolling, and trigger def
     )
     fireEvent.click(screen.getByRole('menuitemcheckbox', { name: 'Remote Hosts' }))
     expect(useAppStore.getState().statusBarItems).toContain('ssh')
+    expect(getEffectivePelagoWorkspaceTier()).toBe('simple')
+
+    // Engineering-only items still promote to Engineering Mode when turned on.
+    useAppStore.setState({ statusBarItems: [] })
+    cleanup()
+    const { result: fresh } = renderHook(() => useStatusBarController(false))
+    render(
+      <TooltipProvider>
+        <StatusBarVisibilityMenu controller={{ ...fresh.current!, menuOpen: true }} />
+      </TooltipProvider>
+    )
+    fireEvent.click(screen.getByRole('menuitemcheckbox', { name: /Ports/i }))
+    expect(useAppStore.getState().statusBarItems).toContain('ports')
     expect(getEffectivePelagoWorkspaceTier()).toBe('pro')
   })
 })

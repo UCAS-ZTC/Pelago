@@ -1,4 +1,4 @@
-// Persisted Pelago v0.0.7 Executive Atelier preferences: 3-state sidebar, monogram avatars, configurable quota bar, drawer auto-mode, and built-in palette.
+// Persisted Pelago Executive Atelier preferences: 3-state sidebar, monogram avatars, drawer auto-mode, and built-in palette.
 import { useSyncExternalStore } from 'react'
 
 export {
@@ -17,22 +17,17 @@ export {
 
 export type PelagoSidebarMode = 'expanded' | 'rail' | 'hidden'
 export type PelagoAvatarStyle = 'monogram' | 'mascot'
-export type PelagoStatusBarStyle = 'dock' | 'floating' | 'compact'
 export type PelagoDrawerOverride = 'auto' | 'open' | 'closed'
 
 const SIDEBAR_MODE_KEY = 'pelago.companySidebarMode.v1'
 const LEGACY_SIDEBAR_OPEN_KEY = 'pelago.companySidebarOpen.v1'
 const AVATAR_STYLE_KEY = 'pelago.avatarStyle.v1'
-const STATUS_BAR_STYLE_KEY = 'pelago.statusBarStyle.v1'
-const STATUS_BAR_QUIET_META_KEY = 'pelago.statusBarQuietMeta.v1'
 const DRAWER_OVERRIDE_KEY = 'pelago.employeeDrawerOverride.v1'
 
 const TRACKED_KEYS = new Set([
   SIDEBAR_MODE_KEY,
   LEGACY_SIDEBAR_OPEN_KEY,
   AVATAR_STYLE_KEY,
-  STATUS_BAR_STYLE_KEY,
-  STATUS_BAR_QUIET_META_KEY,
   DRAWER_OVERRIDE_KEY
 ])
 
@@ -42,8 +37,6 @@ let storageBound = false
 
 let cachedSidebarMode: PelagoSidebarMode | null = null
 let cachedAvatarStyle: PelagoAvatarStyle | null = null
-let cachedStatusBarStyle: PelagoStatusBarStyle | null = null
-let cachedQuietMeta: boolean | null = null
 let cachedDrawerOverride: PelagoDrawerOverride | null = null
 
 function readStorage(key: string): string | null {
@@ -83,17 +76,6 @@ function parseAvatarStyle(raw: string | null): PelagoAvatarStyle {
   return raw === 'monogram' ? 'monogram' : 'mascot'
 }
 
-function parseStatusBarStyle(raw: string | null): PelagoStatusBarStyle {
-  if (raw === 'floating' || raw === 'compact') {
-    return raw
-  }
-  return 'dock'
-}
-
-function parseQuietMeta(raw: string | null): boolean {
-  return raw !== '0'
-}
-
 function parseDrawerOverride(raw: string | null): PelagoDrawerOverride {
   if (raw === 'open' || raw === 'closed') {
     return raw
@@ -107,8 +89,6 @@ function onStorage(event: StorageEvent): void {
   }
   cachedSidebarMode = parseSidebarMode()
   cachedAvatarStyle = parseAvatarStyle(readStorage(AVATAR_STYLE_KEY))
-  cachedStatusBarStyle = parseStatusBarStyle(readStorage(STATUS_BAR_STYLE_KEY))
-  cachedQuietMeta = parseQuietMeta(readStorage(STATUS_BAR_QUIET_META_KEY))
   cachedDrawerOverride = parseDrawerOverride(readStorage(DRAWER_OVERRIDE_KEY))
   notify()
 }
@@ -126,8 +106,6 @@ function subscribe(listener: Listener): () => void {
       storageBound = false
       cachedSidebarMode = null
       cachedAvatarStyle = null
-      cachedStatusBarStyle = null
-      cachedQuietMeta = null
       cachedDrawerOverride = null
     }
   }
@@ -168,42 +146,6 @@ export function setPelagoAvatarStyle(next: PelagoAvatarStyle): void {
 
 export function usePelagoAvatarStyle(): PelagoAvatarStyle {
   return useSyncExternalStore(subscribe, getPelagoAvatarStyle, () => 'mascot')
-}
-
-export function getPelagoStatusBarStyle(): PelagoStatusBarStyle {
-  cachedStatusBarStyle ??= parseStatusBarStyle(readStorage(STATUS_BAR_STYLE_KEY))
-  return cachedStatusBarStyle
-}
-
-export function setPelagoStatusBarStyle(next: PelagoStatusBarStyle): void {
-  if (getPelagoStatusBarStyle() === next) {
-    return
-  }
-  cachedStatusBarStyle = next
-  writeStorage(STATUS_BAR_STYLE_KEY, next)
-  notify()
-}
-
-export function usePelagoStatusBarStyle(): PelagoStatusBarStyle {
-  return useSyncExternalStore(subscribe, getPelagoStatusBarStyle, () => 'dock')
-}
-
-export function getPelagoStatusBarQuietMeta(): boolean {
-  cachedQuietMeta ??= parseQuietMeta(readStorage(STATUS_BAR_QUIET_META_KEY))
-  return cachedQuietMeta
-}
-
-export function setPelagoStatusBarQuietMeta(quiet: boolean): void {
-  if (getPelagoStatusBarQuietMeta() === quiet) {
-    return
-  }
-  cachedQuietMeta = quiet
-  writeStorage(STATUS_BAR_QUIET_META_KEY, quiet ? '1' : '0')
-  notify()
-}
-
-export function usePelagoStatusBarQuietMeta(): boolean {
-  return useSyncExternalStore(subscribe, getPelagoStatusBarQuietMeta, () => true)
 }
 
 export function getPelagoDrawerOverride(): PelagoDrawerOverride {

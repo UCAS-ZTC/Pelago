@@ -17,7 +17,6 @@ export function PelagoPrimarySidebarSlot({
   sidebarMode,
   projectsTreeOpen,
   appVersion,
-  statusBarRendered,
   hostId,
   bots,
   groups,
@@ -38,7 +37,6 @@ export function PelagoPrimarySidebarSlot({
   sidebarMode: PelagoSidebarMode
   projectsTreeOpen: boolean
   appVersion: string
-  statusBarRendered: boolean
   hostId: ExecutionHostId
   bots: readonly Bot[]
   groups: readonly BotGroup[]
@@ -88,7 +86,6 @@ export function PelagoPrimarySidebarSlot({
       activeBotId={activeBot && activeBot.hostId === hostId ? activeBot.id : null}
       activeGroupId={activeGroup && activeGroup.hostId === hostId ? activeGroup.id : null}
       appVersion={appVersion}
-      statusBarRendered={statusBarRendered}
       mode={inDrawer ? 'expanded' : sidebarMode === 'rail' ? 'rail' : 'expanded'}
       isEngineeringMode={isEngineeringMode}
       isFullScreen={layout.isFullScreen}

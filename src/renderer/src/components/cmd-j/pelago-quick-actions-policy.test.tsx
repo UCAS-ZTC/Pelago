@@ -17,7 +17,6 @@ import { getDefaultSettings } from '../../../../shared/orca-profiles/constants'
 import type { GlobalSettings } from '../../../../shared/settings/global-settings-types'
 import { getPelagoExperienceModeQuickActions } from './pelago-experience-mode-quick-actions'
 import { getPelagoNavigationQuickActions } from './pelago-navigation-quick-actions'
-import { getPelagoQuotaStyleQuickActions } from './pelago-quota-quick-actions'
 import type { CmdJQuickActionContext } from './quick-action-context'
 
 vi.mock('@/pelago-shell/PelagoAppearanceShellControls', () => ({
@@ -145,38 +144,25 @@ describe('[P1-13] Ctrl+K quick actions & Appearance Status Bar Plan A / Company 
     expect(useAppStore.getState().activeView).toBe('automations')
   })
 
-  it('omits Sidebar Quotas Pill copy in pelago-statusbar-hidden when pelagoEnabledExternalAgents is empty', () => {
+  it('exposes clean Show/Hide Model Quota commands without legacy 3-style or Quotas Pill actions', async () => {
     const actions = getPelagoExperienceModeQuickActions()
-    const hideAction = actions.find((a) => a.id === 'pelago-statusbar-hidden')!
-    expect(hideAction.title).not.toMatch(/Sidebar Quotas Pill/i)
+    expect(actions.find((a) => a.id === 'pelago-statusbar-projects')).toBeUndefined()
+    expect(actions.some((a) => a.id.startsWith('pelago-statusbar-style-'))).toBe(false)
+
+    const showAction = actions.find((a) => a.id === 'pelago-quota-show')!
+    const hideAction = actions.find((a) => a.id === 'pelago-quota-hide')!
+    expect(showAction.title).toBe('Show Model Quota')
+    expect(hideAction.title).toBe('Hide Model Quota')
     expect(hideAction.description).not.toMatch(/Quotas pill/i)
+    expect(showAction.description).not.toMatch(/Dock|Floating Pill|Compact Bar/i)
 
-    useAppStore.setState((state) => ({
-      settings: state.settings
-        ? { ...state.settings, pelagoEnabledExternalAgents: ['claude'] }
-        : state.settings
-    }))
-    expect(hideAction.title).toMatch(/Sidebar Quotas Pill/i)
-  })
-
-  it('labels quota style actions as Company Mode Status Bar and refuses to silently switch out of Engineering Mode', async () => {
-    const actions = getPelagoQuotaStyleQuickActions()
-    for (const action of actions) {
-      expect(action.title).toMatch(/^Company Mode Status Bar:/i)
-    }
-
-    setPelagoWorkspaceTier('pro')
-    const dockAction = actions.find((a) => a.id === 'pelago-statusbar-style-dock')!
-    expect(dockAction.isAvailable(makeContext())).toEqual({
-      available: false,
-      reason: 'client-action-unsupported'
+    Object.assign(window, {
+      api: { ui: { set: vi.fn().mockResolvedValue(undefined) } }
     })
-    const result = await dockAction.run(makeContext())
-    expect(result).toEqual({ status: 'unavailable', reason: 'client-action-unsupported' })
-    expect(getEffectivePelagoWorkspaceTier()).toBe('pro')
-
-    setPelagoWorkspaceTier('simple')
-    expect(dockAction.isAvailable(makeContext())).toEqual({ available: true })
+    await hideAction.run(makeContext())
+    expect(useAppStore.getState().statusBarVisible).toBe(false)
+    await showAction.run(makeContext())
+    expect(useAppStore.getState().statusBarVisible).toBe(true)
   })
 
   it('hides usage percentage/format controls when no external agents are enabled and marks engineering-only toggles in Company Mode', () => {
@@ -189,7 +175,8 @@ describe('[P1-13] Ctrl+K quick actions & Appearance Status Bar Plan A / Company 
     )
     expect(screen.queryByText(/Usage percentages/i)).toBeNull()
     expect(screen.queryByText(/Usage format/i)).toBeNull()
-    expect(screen.getAllByText(/Shown in Engineering Mode or Compact Bar/i).length).toBeGreaterThan(0)
+    expect(screen.getAllByText(/Only takes effect in Engineering Mode/i).length).toBeGreaterThan(0)
+    expect(screen.queryByText(/Shown in Engineering Mode or Compact Bar/i)).toBeNull()
 
     const settingsOn = {
       ...getDefaultSettings('/tmp/pelago-test'),
@@ -197,12 +184,12 @@ describe('[P1-13] Ctrl+K quick actions & Appearance Status Bar Plan A / Company 
     }
     setPelagoWorkspaceTier('pro')
     rerender(<AppearanceStatusBarSection settings={settingsOn} forceVisiblePrimary />)
-    expect(screen.queryByText(/Shown in Engineering Mode or Compact Bar/i)).toBeNull()
+    expect(screen.queryByText(/Only takes effect in Engineering Mode/i)).toBeNull()
     expect(screen.getByText(/Usage percentages/i)).toBeTruthy()
     expect(screen.getByText(/Usage format/i)).toBeTruthy()
   })
 
-  it('[Bug #8] refreshes Cmd+J actionResults copy when pelagoEnabledExternalAgents toggles', () => {
+  it('keeps pelago-quota-hide registered in Cmd+J palette targets', () => {
     function PaletteProbe({ settings }: { settings: GlobalSettings }): React.JSX.Element {
       const targets = useWorktreeJumpPaletteProjectTargets({
         settings,
@@ -225,7 +212,7 @@ describe('[P1-13] Ctrl+K quick actions & Appearance Status Bar Plan A / Company 
         groupHostIdByGroupId: new Map(),
         defaultHostId: 'local'
       } as never)
-      const hideAction = targets.actionResults.find((a) => a.id === 'pelago-statusbar-hidden')
+      const hideAction = targets.actionResults.find((a) => a.id === 'pelago-quota-hide')
       return <div data-testid="hide-title">{hideAction?.title ?? ''}</div>
     }
 
@@ -235,15 +222,7 @@ describe('[P1-13] Ctrl+K quick actions & Appearance Status Bar Plan A / Company 
       pelagoEnabledExternalAgents: []
     }
     useAppStore.setState({ settings: offSettings })
-    const { rerender } = render(<PaletteProbe settings={offSettings} />)
-    expect(screen.getByTestId('hide-title').textContent).not.toMatch(/Sidebar Quotas Pill/i)
-
-    const onSettings: GlobalSettings = {
-      ...offSettings,
-      pelagoEnabledExternalAgents: ['claude']
-    }
-    useAppStore.setState({ settings: onSettings })
-    rerender(<PaletteProbe settings={onSettings} />)
-    expect(screen.getByTestId('hide-title').textContent).toMatch(/Sidebar Quotas Pill/i)
+    render(<PaletteProbe settings={offSettings} />)
+    expect(screen.getByTestId('hide-title').textContent).toBe('Hide Model Quota')
   })
 })

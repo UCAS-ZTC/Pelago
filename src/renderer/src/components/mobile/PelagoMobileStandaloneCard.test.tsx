@@ -4,19 +4,13 @@ import { resolve } from 'node:path'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { ImBridgeSnapshot } from '../../../../shared/im-bridge/im-bridge-schemas'
-
-vi.mock('@/components/status-bar/composition/StatusBarVisibilityMenu', () => ({
-  StatusBarVisibilityMenu: () => null
-}))
-
-import { PelagoSidebarDockCard } from '@/pelago-shell/PelagoSidebarDockCard'
 import { PelagoMobileImBridgeAside, StandaloneMobileIntro } from './PelagoMobileStandaloneCard'
 
 afterEach(() => {
   cleanup()
 })
 
-describe('[R1-51] Mobile standalone page single CTA, copyable commands & compact dock label', () => {
+describe('[R1-51] Mobile standalone page single CTA & copyable commands', () => {
   it('shows a single primary Configure IM CTA and live status + copyable 0-token commands in the aside', () => {
     const writeText = vi.fn(async () => undefined)
     Object.defineProperty(navigator, 'clipboard', {
@@ -58,29 +52,6 @@ describe('[R1-51] Mobile standalone page single CTA, copyable commands & compact
     const briefingBtn = screen.getByRole('button', { name: /\/briefing/i })
     fireEvent.click(briefingBtn)
     expect(writeText).toHaveBeenCalledWith('/briefing')
-  })
-
-  it('uses compact "Models" label on PelagoSidebarDockCard with full tooltip title', () => {
-    render(
-      <PelagoSidebarDockCard
-        controller={{
-          showFloatingTerminalToggle: false,
-          showFloatingWorkspaceAttentionDot: false,
-          onToggleFloatingTerminal: vi.fn(),
-          isCompact: false,
-          menuOpen: false,
-          setMenuOpen: vi.fn(),
-          menuPoint: { x: 0, y: 0 },
-          setStatusBarVisible: vi.fn()
-        } as never}
-        quietMeta
-        onContextMenuCapture={vi.fn()}
-      />
-    )
-    const pill = document.querySelector('[data-pelago-model-fabric-pill]') as HTMLButtonElement
-    expect(pill).not.toBeNull()
-    expect(pill.textContent?.trim()).toBe('Models')
-    expect(pill.title).toContain('Model Routing')
   })
 
   it('uses plain human wording on the mobile page without networking jargon while preserving pairing security meaning', () => {

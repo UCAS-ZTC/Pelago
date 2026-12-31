@@ -171,10 +171,15 @@ export function normalizeLoadedUiState(
   ) {
     markNeedsSave()
   }
+  // The older versions saved 'used' for everybody, chosen or not.
+  const turnsToRemaining = parsed.ui?.usagePercentageShowsRemaining !== true
+  if (turnsToRemaining) {
+    markNeedsSave()
+  }
   // Only upgraded profiles on the new default need the usage-display notice.
   const percentageNoticeDismissed = resolveUsagePercentageDisplayChangeNoticeDismissed({
     rawDismissed: parsed.ui?.usagePercentageDisplayChangeNoticeDismissed,
-    rawUsagePercentageDisplay: parsed.ui?.usagePercentageDisplay,
+    rawUsagePercentageDisplay: turnsToRemaining ? 'remaining' : parsed.ui?.usagePercentageDisplay,
     isExistingProfile: isExistingPersistedProfile({
       repoCount: parsed.repos?.length ?? 0,
       onboardingClosedAt: normalizedOnboarding.closedAt,
@@ -218,6 +223,8 @@ export function normalizeLoadedUiState(
     rightSidebarTab: normalizeRightSidebarTab(parsed.ui?.rightSidebarTab),
     rightSidebarExplorerView,
     setupGuideSidebarDismissed,
+    ...(turnsToRemaining ? { usagePercentageDisplay: 'remaining' as const } : {}),
+    usagePercentageShowsRemaining: true,
     usagePercentageDisplayChangeNoticeDismissed,
     statusBarCompactChangeNoticeDismissed,
     setupGuideBrowserMilestoneMigrated:

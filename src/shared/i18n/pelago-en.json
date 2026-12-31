@@ -3195,7 +3195,8 @@
       "workingSection": "Working",
       "deletedConversationToast": "Deleted \"{{label}}\"",
       "deletedConversationGeneric": "Conversation deleted",
-      "unreadSr": "new message"
+      "unreadSr": "new message",
+      "onlineCount": "{{count}} online"
     },
     "topbar": {
       "toggleSidebar": "Toggle company sidebar",
@@ -3285,24 +3286,6 @@
       "browseThemes": "Explore Themes",
       "openWizard": "Setup Wizard",
       "openGitHub": "Full bilingual release notes on GitHub"
-    },
-    "quotas": {
-      "pillLabel": "Model Quotas",
-      "showBar": "Show bar",
-      "lowCount": "{{count}} low",
-      "activeCount": "{{count}} active",
-      "check": "Inspect"
-    },
-    "statusBarMode": {
-      "title": "Model quota status bar",
-      "description": "Show remaining quotas for all 12 AI model providers always, only in Projects, or hide behind the sidebar Quotas pill.",
-      "menuAria": "Model quota bar visibility",
-      "always": "Always show",
-      "projectsOnly": "Projects only",
-      "hidden": "Hidden",
-      "descriptionEnabled_one": "Show remaining quotas for your {{count}} enabled AI model provider always, only in Projects, or hide behind the sidebar Quotas pill.",
-      "descriptionEnabled_other": "Show remaining quotas for your {{count}} enabled AI model providers always, only in Projects, or hide behind the sidebar Quotas pill.",
-      "descriptionStandalone": "Show the bottom status bar always, only in Projects, or hide it. External provider quotas and the sidebar Quotas pill appear once external CLI agents are enabled in Settings → Agents."
     },
     "shell": {
       "switchClassic": "Switch to Classic Rail",
@@ -3749,7 +3732,6 @@
       "appearance": {
         "appIconDescWindows": "Choose the app icon shown in the taskbar and window switcher."
       },
-      "statusBarEngineeringHint": "Shown in Engineering Mode or Compact Bar.",
       "linear": {
         "description": "How Linear works in Pelago, setup checklist, agent skill, and example prompts.",
         "notConnectedTitle": "Connect Linear to enable the Linear skill",
@@ -3856,33 +3838,14 @@
       "statusBarEngineeringOnlyHint": "Only takes effect in Engineering Mode."
     },
     "cmdJ": {
-      "statusBarAlwaysTitle": "Status Bar: Always Show Status Strip",
-      "statusBarAlwaysDesc": "Keep the configurable bottom status bar (Dock, Floating Pill, or Compact Bar) visible across all views.",
-      "statusBarProjectsTitle": "Status Bar: Show in Projects Only",
-      "statusBarProjectsDesc": "Hide the bottom bar on Briefing, Employee Desk, and Org Chart; access quotas from the sidebar pill.",
-      "statusBarHiddenTitle": "Status Bar: Hide (Use Sidebar Quotas Pill)",
-      "statusBarHiddenDesc": "Hide the bottom bar everywhere and keep a quiet Quotas pill at the bottom of the company sidebar.",
       "toggleShellTitle": "Toggle Shell Layout (Company Desk / Classic Rail)",
       "toggleShellDesc": "Switch between the list of employees on the left and a narrow column of icons.",
       "whatsNewTitle": "Open What's New (Release Highlights)",
       "whatsNewDesc": "View bundled bilingual Pelago release notes offline.",
-      "quotaStyleDockTitle": "Quota Bar Style: Capsule Dock",
-      "quotaStyleDockDesc": "Render active model and status indicators as elevated rounded pills along the bottom tray.",
-      "quotaStyleFloatingTitle": "Quota Bar Style: Floating Pill",
-      "quotaStyleFloatingDesc": "Float a compact frosted quota capsule at the bottom-left with zero bottom bar height.",
-      "quotaStyleCompactTitle": "Quota Bar Style: Compact Bar",
-      "quotaStyleCompactDesc": "Use the classic high-density 24px full-width model quota status bar.",
-      "statusBarHiddenSimpleTitle": "Status Bar: Hide Bottom Bar",
-      "statusBarHiddenSimpleDesc": "Hide the bottom status bar everywhere. Re-enable anytime from View → Appearance or Ctrl+K.",
-      "statusBarProjectsSimpleDesc": "Hide the bottom bar on Briefing, Employee Desk, and Org Chart; show it only in coding Projects.",
-      "companyStatusBarDockTitle": "Company Mode Status Bar: Capsule Dock",
-      "companyStatusBarFloatingTitle": "Company Mode Status Bar: Floating Pill",
-      "companyStatusBarCompactTitle": "Company Mode Status Bar: Compact Bar",
-      "quotaStyleCompactStandaloneDesc": "Use the classic high-density 24px full-width status bar.",
-      "quotaStyleDockCountDesc_one": "Render {{count}} enabled provider quota as elevated rounded pills along the bottom tray.",
-      "quotaStyleDockCountDesc_other": "Render {{count}} enabled provider quotas as elevated rounded pills along the bottom tray.",
-      "quotaStyleDockStandaloneDesc": "Render the Company Mode status bar as elevated rounded pills along the bottom tray (external quotas appear after opting into CLI agents in Settings → Agents).",
-      "quotaStyleFloatingStandaloneDesc": "Float a compact frosted status capsule at the bottom-left with zero bottom bar height."
+      "quotaShowTitle": "Show Model Quota",
+      "quotaShowDesc": "Show the compact model quota card at the bottom of the left sidebar.",
+      "quotaHideTitle": "Hide Model Quota",
+      "quotaHideDesc": "Hide the model quota card. Turn it back on anytime in Settings → Appearance."
     },
     "founder": {
       "pendingApproval": "Name change submitted for governance approval.",
@@ -4029,37 +3992,9 @@
       "tabItems": "Items"
     },
     "quotaBar": {
-      "styleTitle": "Quota bar style",
-      "styleDesc": "Choose how the Company Desk bottom status strip appears (dock tray, floating capsule, or compact bar).",
-      "styleDock": "Capsule Dock",
-      "styleFloating": "Floating Pill",
-      "styleCompact": "Compact Bar",
-      "badgeRecommended": "Default",
-      "badgeCompactHeight": "0px bar",
-      "badgeDense": "Dense",
-      "quietTitle": "Collapse idle status items",
-      "quietDesc": "Hide local host and idle all-clear badges in Dock mode when nothing needs your attention.",
-      "unitToggleAria": "Quota percentage display: {{label}}",
-      "unitRemaining": "Show remaining %",
-      "unitUsed": "Show used %",
-      "inactiveHint": "Selecting a style activates Company Mode so changes appear immediately.",
       "modelFabric": "Model Routing Center",
-      "activeBots": "{{count}} ready",
-      "workingBots": "{{working}} working · {{total}} online",
-      "delegationsActive": "{{count}} collaborating",
-      "delegationsIdle": "0 collaborating",
-      "workspacesCount": "{{count}} workspaces",
-      "approvalsCount": "{{count}} approvals",
-      "diskSpace": "Disk Space",
-      "pulseAria": "Company live status",
-      "openOrgTip": "Open Organization Chart",
-      "openInboxTip": "Open Briefing & Needs-You Inbox",
-      "openWorkspacesTip": "Switch to Project Workspaces",
       "openModelsTip": "Open Model Routing & Tier Policy",
-      "quickCommandTip": "Open quick search & commands",
-      "modelFabricDockShort": "Models",
-      "styleDescEnabled": "Choose how the {{count}}-provider model quota strip sits inside Company Desk (dock tray, floating capsule, or compact bar).",
-      "styleDescStandalone": "Choose how the Company Desk status bar sits along the bottom (dock tray, floating capsule, or compact bar). External provider quotas appear once you enable external CLI agents in Settings → Agents."
+      "activeBots": "{{count}} ready"
     },
     "org": {
       "viewModeAria": "Organization view mode",
@@ -8166,6 +8101,42 @@
       "restartConfirmDesc": "Work in progress stops. After Pelago opens again, press Resume to go on with it.",
       "restarting": "Restarting Pelago…",
       "restartFailed": "Couldn't restart Pelago."
+    },
+    "quotaCard": {
+      "titleRemaining": "Remaining",
+      "titleUsed": "Used quota",
+      "titleEmpty": "Model quota",
+      "groupAria": "Model quota",
+      "topbarEntry": "Quota",
+      "moreCount": "{{count}} more",
+      "moreActionsAria": "More quota actions",
+      "hideAction": "Hide model quota",
+      "hiddenToast": "Model quota hidden. Turn it back on in Settings → Appearance.",
+      "openSettings": "Settings",
+      "visibleServices": "Visible services",
+      "exhaustedShort": "Limit reached",
+      "runningLow": "Running low",
+      "loading": "Loading…",
+      "unavailable": "Unavailable",
+      "retry": "Retry",
+      "retrying": "Retrying…",
+      "signedOut": "Signed out",
+      "signIn": "Sign in",
+      "payAsYouGo": "Pay as you go",
+      "balanceLabel": "Balance",
+      "insufficientBalance": "Insufficient balance",
+      "emptyText": "No model services yet",
+      "addService": "Add service",
+      "resetsNow": "Resets now",
+      "resetsTodayShort": "Resets {{time}}",
+      "resetsAtTitle": "Resets at {{time}}",
+      "viewQuota": "View model quota",
+      "alertLow": "View model quota, {{name}} running low",
+      "alertExhausted": "View model quota, {{name}} limit reached",
+      "ariaMetricRemaining": "{{window}} {{percent}}% remaining",
+      "ariaMetricUsed": "{{window}} {{percent}}% used",
+      "settingTitle": "Show model quota",
+      "settingDesc": "Show the compact model quota card at the bottom of the left sidebar."
     }
   },
   "crashReport": {

@@ -254,6 +254,7 @@ export const UiUpdateFields = lazyZodSchema(() =>
       mobileEmulatorAgentSetupDismissed: z.boolean().optional(),
       projectOrderManualDefaultNoticeDismissed: z.boolean().optional(),
       usagePercentageDisplayChangeNoticeDismissed: z.boolean().optional(),
+      usagePercentageShowsRemaining: z.boolean().optional(),
       statusBarCompactChangeNoticeDismissed: z.boolean().optional(),
       usageEmptyStateDismissed: z.boolean().optional(),
       pluginsAlphaNoticeDismissed: z.boolean().optional(),

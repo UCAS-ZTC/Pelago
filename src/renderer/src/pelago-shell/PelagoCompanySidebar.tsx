@@ -66,7 +66,6 @@ export function PelagoCompanySidebar({
   activeBotId,
   activeGroupId,
   appVersion,
-  statusBarRendered,
   mode = 'expanded',
   isEngineeringMode = false,
   isFullScreen = false,
@@ -85,7 +84,6 @@ export function PelagoCompanySidebar({
   activeBotId: string | null
   activeGroupId?: string | null
   appVersion: string
-  statusBarRendered: boolean
   mode?: 'expanded' | 'rail'
   isEngineeringMode?: boolean
   isFullScreen?: boolean
@@ -236,7 +234,6 @@ export function PelagoCompanySidebar({
         activeGroupRoomId={resolvedActiveGroupId}
         needsYouByBotId={needsYouByBotId}
         unreadByBotKey={unreadByBotKey}
-        statusBarRendered={statusBarRendered}
         isEngineeringMode={isEngineeringMode}
         macTrafficLightClearance={macInset}
         onOpenBot={(bot) =>
@@ -379,12 +376,9 @@ export function PelagoCompanySidebar({
       </div>
 
       <PelagoSidebarFooter
-        hostId={hostId}
         activeView={activeView}
         appVersion={appVersion}
-        statusBarRendered={statusBarRendered}
         showRailOptions={!inDrawer && Boolean(onChangeMode)}
-        enableSidebarDockSlot={!inDrawer && !isEngineeringMode && mode === 'expanded'}
         onChangeSidebarMode={onChangeMode}
         onAfterNavigate={onAfterNavigate}
         onOpenWhatsNew={onOpenWhatsNew}

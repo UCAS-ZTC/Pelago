@@ -157,6 +157,7 @@ export const UI_STATE_GLOBAL_FIELDS = [
   'mobileEmulatorAgentSetupDismissed',
   'projectOrderManualDefaultNoticeDismissed',
   'usagePercentageDisplayChangeNoticeDismissed',
+  'usagePercentageShowsRemaining',
   'statusBarCompactChangeNoticeDismissed',
   'usageEmptyStateDismissed',
   'pluginsAlphaNoticeDismissed',

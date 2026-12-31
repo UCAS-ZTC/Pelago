@@ -615,102 +615,55 @@
   background-color: color-mix(in srgb, var(--card) 88%, transparent);
 }
 
-/* Rounded capsule chip styling for Company Desk's default Model Quota Dock (mirrors rules onto off-layout measuring spans for exact collapse math). */
-[data-pelago-status-bar='dock'] [data-usage-unit],
-[data-pelago-status-bar='dock'] [data-measure-unit] {
-  display: none;
-}
-
-[data-pelago-status-bar='dock'] [data-usage-row] {
-  gap: 6px;
-}
-
-[data-pelago-status-bar='dock'] [data-usage-trigger] {
-  gap: 6px;
-  padding: 0;
-}
-
-[data-pelago-status-bar='dock']
-  :is(
-    [data-usage-trigger] > :not(.sr-only):not([data-usage-unit]):not([data-usage-overflow]),
-    [data-measure-chip]
-  ) {
-  display: inline-flex;
-  height: 24px;
-  align-items: center;
-  border-radius: 9999px;
-  border: 1px solid color-mix(in srgb, var(--border) 70%, transparent);
-  background-color: color-mix(in srgb, var(--muted) 60%, var(--card));
-  padding-inline: 10px;
-  box-shadow: none;
-}
-
-[data-pelago-status-bar='dock']
-  :is([data-usage-trigger] > [data-usage-overflow], [data-measure-more] > [data-usage-overflow]) {
-  display: inline-grid;
-  height: 24px;
-  border-radius: 9999px;
-  border: 1px solid color-mix(in srgb, var(--border) 70%, transparent);
-  background-color: color-mix(in srgb, var(--muted) 60%, var(--card));
-  padding-inline: 10px;
-  box-shadow: none;
-}
-
-[data-pelago-status-bar='dock'] [data-usage-trigger]:hover > :not(.sr-only):not([data-usage-unit]) {
-  background-color: color-mix(in srgb, var(--accent) 75%, var(--card));
-}
-
-[data-pelago-status-bar='dock'] [data-usage-refresh] {
-  display: inline-flex;
-  width: 24px;
-  height: 24px;
-  align-items: center;
-  justify-content: center;
-  border-radius: 9999px;
-  border: 1px solid color-mix(in srgb, var(--border) 70%, transparent);
-  background-color: color-mix(in srgb, var(--muted) 60%, var(--card));
-}
-
-[data-pelago-status-bar='dock'] [data-usage-refresh]:hover:not(:disabled) {
-  background-color: var(--accent);
-}
-
-[data-pelago-status-bar='dock']
-  [data-usage-row]
-  > button:not([data-usage-trigger]):not([data-usage-refresh]) {
-  height: 24px;
-  border-radius: 9999px;
-  border: 1px solid color-mix(in srgb, var(--border) 70%, transparent);
-  background-color: color-mix(in srgb, var(--muted) 60%, var(--card));
-  padding-inline: 10px;
-}
-
-:is(
-    [data-pelago-status-bar='dock'],
-    [data-pelago-status-bar='floating'],
-    [data-pelago-status-bar='sidebar-dock']
-  )
-  :is([data-workspace-cleanup-chip], [data-status-bar-attention]) {
-  margin-inline-start: 0;
-}
-
+/* Company Mode sidebar model quota card tokens & rules (all colors derived from design-system variables). */
 :root {
+  --pelago-quota-warn: color-mix(in srgb, var(--git-decoration-deleted) 68%, var(--foreground));
+  --pelago-quota-track: color-mix(in srgb, var(--border) 75%, var(--card));
   --pelago-floating-bar-reserve: 0px;
   --pelago-status-bar-height: 0px;
 }
 
-:root:has([data-pelago-status-bar='dock']) {
-  --pelago-status-bar-height: 42px;
+.pelago-quota-card {
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  background-color: var(--card);
+  color: var(--card-foreground);
+  padding: 4px 10px 7px;
+  max-height: 150px;
 }
 
-:root:has([data-pelago-status-bar='simple']),
+.pelago-quota-card:focus-within {
+  border-color: var(--ring);
+}
+
+.pelago-quota-warn-text {
+  color: var(--pelago-quota-warn);
+}
+
+.pelago-quota-track {
+  height: 3px;
+  border-radius: 2px;
+  overflow: hidden;
+  background-color: var(--pelago-quota-track);
+}
+
+.pelago-quota-fill {
+  height: 100%;
+  border-radius: inherit;
+  background-color: var(--chart-1);
+}
+
+.pelago-quota-fill-warn {
+  background-color: var(--pelago-quota-warn);
+}
+
+[data-pelago-sidebar-aux-row] [data-workspace-cleanup-chip],
+[data-pelago-sidebar-attention-slot] [data-status-bar-attention] {
+  margin-inline-start: 0;
+}
+
 :root:has([data-pelago-status-bar='pro']) {
   --pelago-status-bar-height: 24px;
-}
-
-/* Publish floating-capsule reserve on :root too so body-portaled pills (e.g. ConnectorSetupPill) clear it. */
-:root:has([data-pelago-shell='company-desk'][data-pelago-floating-bar]) {
-  --pelago-floating-bar-reserve: 2.75rem;
 }
 
 /* Align Windows/Linux fixed window caption controls and root offset with Company Desk TopBar height (44px in Company Mode, 38px in Engineering Mode). */
@@ -733,8 +686,6 @@
   height: 38px;
 }
 
-:root[data-reduce-effects] [data-pelago-status-bar='floating'],
-:root[data-reduce-effects] [data-pelago-dock-island],
 :root[data-reduce-effects] [data-pelago-org-zoom-pill],
 :root[data-reduce-effects] [data-bot-server-outage] > [role='status'] {
   background-color: var(--card);
@@ -753,70 +704,6 @@
 :root[data-reduce-effects] :is(thead.sticky, [role='row'][aria-rowindex='1'].sticky) {
   background-color: var(--muted);
   backdrop-filter: none;
-}
-
-/* Keep bottom interactive footers (docked composer, approval/question/outage cards, prompt strips) clear of the optional bottom-left floating quota capsule. */
-[data-pelago-shell='company-desk'][data-pelago-floating-bar] [data-native-chat-dock] {
-  padding-bottom: 2.75rem;
-  --pelago-floating-bar-reserve: 0px;
-}
-
-[data-pelago-shell='company-desk'][data-pelago-floating-bar]
-  :is(.native-chat-composer-gutter, .native-chat-prompt-gutter):not([data-native-chat-dock] *) {
-  padding-bottom: var(--pelago-floating-bar-reserve, 0px);
-}
-
-/* Avoid double bottom reserve when a docked composer already sits inside [data-native-chat-dock]. */
-[data-pelago-shell='company-desk'][data-pelago-floating-bar]
-  [data-native-chat-dock]
-  .native-chat-composer-gutter {
-  padding-bottom: 1rem;
-}
-
-/* Transcript jump-to-latest above an active dock already clears the bottom floating capsule via the dock itself. */
-[data-pelago-shell='company-desk'][data-pelago-floating-bar]
-  [data-native-chat-root]:has([data-native-chat-dock])
-  [data-native-chat-jump-latest]:not([data-native-chat-subagent-sheet] *),
-[data-pelago-shell='company-desk'][data-pelago-floating-bar]
-  [data-native-chat-dock-transcript]:has(~ [data-native-chat-dock]) {
-  --pelago-floating-bar-reserve: 0px;
-}
-
-/* Non-docked approval/question cards, prompt strips & outage cards rendered outside [data-native-chat-dock]. */
-[data-pelago-shell='company-desk'][data-pelago-floating-bar]
-  :is(
-    [data-native-chat-approval-card],
-    [data-native-chat-question-card],
-    [data-native-chat-prompt-strip]
-  ):not([data-native-chat-dock] *) {
-  margin-bottom: var(--pelago-floating-bar-reserve, 0px);
-}
-
-[data-pelago-shell='company-desk'][data-pelago-floating-bar]
-  [data-bot-server-outage]:not([data-native-chat-dock] *) {
-  bottom: calc(0.75rem + var(--pelago-floating-bar-reserve, 0px));
-}
-
-[data-pelago-shell='company-desk'][data-pelago-floating-bar]
-  .rail-page-scroll-region
-  > :last-child {
-  padding-bottom: calc(var(--pelago-floating-bar-reserve, 0px) + 0.5rem);
-}
-
-[data-pelago-shell='company-desk'][data-pelago-floating-bar] [data-pelago-org-unassigned-dock] {
-  padding-bottom: var(--pelago-floating-bar-reserve, 0px);
-}
-
-[data-pelago-shell='company-desk'][data-pelago-floating-bar] [data-pelago-org-zoom-pill] {
-  bottom: calc(0.75rem + var(--pelago-floating-bar-reserve, 0px));
-}
-
-@media (max-width: 899px) {
-  [data-pelago-shell='company-desk'][data-pelago-floating-bar]
-    .settings-view-shell
-    [data-pelago-settings-domain-footer] {
-    padding-bottom: var(--pelago-floating-bar-reserve, 0px);
-  }
 }
 
 /* Atelier floating-stage framing for Mobile Companion (preserves pairing flow, white QR quiet-zone, and Classic Rail styles). */

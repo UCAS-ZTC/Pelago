@@ -1,11 +1,17 @@
-// Settings -> Appearance controls for Pelago's avatar style, built-in palette, and 3-mode model quota status bar.
+// Settings -> Appearance controls for Pelago's avatar style, built-in palette, and model quota card visibility.
+import {
+  exitPelagoZenMode,
+  usePelagoExperienceMode
+} from '@/app-shell/appearance/pelago-experience-mode-store'
 import {
   SettingsRow,
-  SettingsSegmentedControl
+  SettingsSegmentedControl,
+  SettingsSwitchRow
 } from '@/components/settings/form-controls/SettingsFormControls'
 import {
   PELAGO_AVATAR_STYLE_KEYWORDS,
-  PELAGO_PALETTE_KEYWORDS
+  PELAGO_PALETTE_KEYWORDS,
+  PELAGO_QUOTA_MODE_KEYWORDS
 } from '@/components/settings/appearance/pelago-appearance-search'
 import { SearchableSetting } from '@/components/settings/section-layout/SearchableSetting'
 import { useTranslate } from '@/i18n/use-translate'
@@ -19,7 +25,7 @@ import {
   type PelagoAvatarStyle,
   type PelagoBuiltInPalette
 } from './pelago-atelier-preferences'
-import { PelagoQuotaBarConfigurator } from './PelagoQuotaBarConfigurator'
+import { setPelagoQuotaVisible, usePelagoQuotaVisible } from './pelago-shell-preferences'
 
 export function PelagoShellLayoutSetting({
   forceVisible
@@ -111,5 +117,38 @@ export function PelagoShellLayoutSetting({
 }
 
 export function PelagoStatusBarModeSetting(): React.JSX.Element {
-  return <PelagoQuotaBarConfigurator />
+  const t = useTranslate()
+  const experienceMode = usePelagoExperienceMode()
+  const quotaVisible = usePelagoQuotaVisible()
+  const storeVisible = useAppStore((s) => s.statusBarVisible)
+  const checked = storeVisible && quotaVisible
+
+  const title = t('pelago.quotaCard.settingTitle', 'Show model quota')
+  const description = t(
+    'pelago.quotaCard.settingDesc',
+    'Show the compact model quota card at the bottom of the left sidebar.'
+  )
+
+  const handleToggle = () => {
+    const next = !checked
+    if (next && experienceMode === 'zen') {
+      exitPelagoZenMode()
+    }
+    setPelagoQuotaVisible(next)
+  }
+
+  return (
+    <SearchableSetting
+      title={title}
+      description={description}
+      keywords={PELAGO_QUOTA_MODE_KEYWORDS}
+    >
+      <SettingsSwitchRow
+        label={title}
+        description={description}
+        checked={checked}
+        onChange={handleToggle}
+      />
+    </SearchableSetting>
+  )
 }

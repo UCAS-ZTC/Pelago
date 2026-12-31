@@ -17,7 +17,7 @@ import {
   writeSidebarScrollTop
 } from './pelago-sidebar-scale-state'
 import { PelagoShellMoreMenu } from './PelagoShellMoreMenu'
-import { PelagoSidebarQuotasPill } from './PelagoSidebarQuotasPill'
+import { PelagoSidebarQuotaCard } from './PelagoSidebarQuotaCard'
 import { PelagoSidebarRailBotButton } from './PelagoSidebarRosterRows'
 import { usePelagoRovingNav, usePelagoSidebarUnmountFocusHandoff } from './use-pelago-roving-nav'
 
@@ -43,7 +43,6 @@ export function PelagoCompanySidebarRail({
   activeGroupRoomId,
   needsYouByBotId,
   unreadByBotKey,
-  statusBarRendered,
   isEngineeringMode = false,
   macTrafficLightClearance,
   onOpenBot,
@@ -67,7 +66,6 @@ export function PelagoCompanySidebarRail({
   activeGroupRoomId: string | null
   needsYouByBotId: ReadonlyMap<string, number>
   unreadByBotKey: ReadonlyMap<string, boolean>
-  statusBarRendered: boolean
   isEngineeringMode?: boolean
   macTrafficLightClearance: boolean
   onOpenBot: (bot: Bot) => void
@@ -252,7 +250,7 @@ export function PelagoCompanySidebarRail({
       </div>
 
       <div className="flex w-full shrink-0 flex-col items-center gap-1 border-t border-sidebar-border/70 py-2">
-        {!statusBarRendered ? <PelagoSidebarQuotasPill hostId={hostId} compact /> : null}
+        {!isEngineeringMode ? <PelagoSidebarQuotaCard variant="rail" /> : null}
         {!isEngineeringMode ? (
           <Tooltip>
             <TooltipTrigger asChild>

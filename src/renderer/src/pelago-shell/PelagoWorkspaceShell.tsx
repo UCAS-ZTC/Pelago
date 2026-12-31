@@ -26,7 +26,6 @@ import { resolvePelagoIdeAgentPanelMount } from './pelago-ide-editor-continuity'
 import { usePelagoIdeWidthBudget, usePelagoShellChromeActions } from './pelago-ide-pane-budget'
 import { computePelagoBaseVisibility, computePelagoStageMetrics } from './pelago-ide-shell-visibility'
 import { usePelagoStatusBarRendered } from './PelagoStatusBarHost'
-import { usePelagoShellStatusBarLayout } from './pelago-sidebar-dock-slot'
 import {
   useActiveWorktreeHasVisibleBrowserPane, useCompanySidebarTreeAutoCollapse, useNarrowShellDrawers,
   useNarrowShellEscape, useNarrowShellViewport, useSyncFitPanesOnGeometryChange, useWideDrawerViewport
@@ -36,7 +35,7 @@ import {
   PelagoTopBarSlotsContext, usePelagoTopBarSlotState
 } from './pelago-topbar-context'
 import { PelagoTopBar } from './PelagoTopBar'
-import { setPelagoDrawerOverride, usePelagoDrawerOverride, usePelagoSidebarMode, usePelagoStatusBarStyle } from './pelago-atelier-preferences'
+import { setPelagoDrawerOverride, usePelagoDrawerOverride, usePelagoSidebarMode } from './pelago-atelier-preferences'
 import { markPelagoWhatsNewSeen, setPelagoProjectsTreeOpen, usePelagoAppVersion, usePelagoProjectsTreeOpen, usePelagoWhatsNewSeenVersion } from './pelago-shell-preferences'
 import { usePelagoShellContext } from './use-pelago-shell-context'
 
@@ -71,7 +70,6 @@ export function PelagoWorkspaceShell({
   const [feedbackOpen, setFeedbackOpen] = useState(false)
 
   const statusBarRendered = usePelagoStatusBarRendered()
-  const statusBarStyle = usePelagoStatusBarStyle()
   const workspaceTier = usePelagoWorkspaceTier()
   const isEngineeringMode = workspaceTier === 'pro'
   const ideLayout = usePelagoIdeLayout()
@@ -168,13 +166,6 @@ export function PelagoWorkspaceShell({
       })
   })
 
-  const { isSidebarDocked, showFloatingBar, barKey } = usePelagoShellStatusBarLayout({
-    statusBarRendered,
-    workspaceTier,
-    statusBarStyle,
-    showDesktopSidebar: vis.showDesktopSidebar,
-    sidebarMode
-  })
   const { isFramedStage, needsLeftStageMargin, siblingReservePx, rightSidebarMaxWidth, fitGeometryKey } =
     computePelagoStageMetrics({
       visibility: vis,
@@ -185,7 +176,7 @@ export function PelagoWorkspaceShell({
       ideLayout,
       ideLeftWidth: ideWidths.leftWidth,
       hasAgentPanelMounted: agentPanelMount !== null,
-      barKey
+      ideStatusBarRendered: isEngineeringMode && statusBarRendered
     })
   useSyncFitPanesOnGeometryChange(fitGeometryKey, layout.terminalWorkbenchVisible)
   useCompanySidebarTreeAutoCollapse({
@@ -210,7 +201,7 @@ export function PelagoWorkspaceShell({
       <PelagoPrimarySidebarSlot
         inDrawer={inDrawer} isEngineeringMode={isEngineeringMode} isWebClient={isWebClient}
         layout={layout} sidebarMode={sidebarMode} projectsTreeOpen={projectsTreeOpen}
-        appVersion={appVersion} statusBarRendered={statusBarRendered} hostId={activeHost.hostId}
+        appVersion={appVersion} hostId={activeHost.hostId}
         bots={shell.hostBots} groups={shell.hostGroups} departments={shell.primaryDepartments}
         deptNameById={shell.deptNameById} activeBot={activeBot} activeGroup={activeGroup}
         onAfterNavigate={inDrawer ? closeAllNarrowDrawers : undefined}
@@ -243,7 +234,6 @@ export function PelagoWorkspaceShell({
               data-pelago-shell="company-desk"
               data-pelago-tier={workspaceTier}
               data-pelago-has-topbar={!layout.zenMode ? '' : undefined}
-              data-pelago-floating-bar={showFloatingBar ? '' : undefined}
               data-pelago-web-client={isWebClient ? '' : undefined}
               className="relative flex min-h-0 flex-1 flex-row overflow-hidden bg-sidebar"
               style={layout.leftSidebarStyle}
@@ -325,10 +315,7 @@ export function PelagoWorkspaceShell({
                       'relative flex min-h-0 min-w-0 flex-1 flex-row overflow-clip bg-background',
                       isFramedStage &&
                         cn(
-                          'sm:mr-2 sm:border sm:border-border sm:shadow-xs',
-                          !statusBarRendered || showFloatingBar || isSidebarDocked
-                            ? 'sm:mb-2'
-                            : 'sm:mb-1.5',
+                          'sm:mr-2 sm:mb-2 sm:border sm:border-border sm:shadow-xs',
                           !hasVisibleBrowserPane && 'sm:rounded-xl'
                         ),
                       !isEngineeringMode && needsLeftStageMargin && 'sm:ml-2'

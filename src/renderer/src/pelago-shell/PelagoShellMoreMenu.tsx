@@ -2,14 +2,17 @@
 import {
   BookOpen,
   ExternalLink,
+  Focus,
   Github,
-  Layers,
   LifeBuoy,
   MoreHorizontal,
   RotateCw,
   Sparkles
 } from 'lucide-react'
-import { usePelagoWorkspaceTier } from '@/app-shell/appearance/pelago-experience-mode-store'
+import {
+  togglePelagoZenMode,
+  usePelagoWorkspaceTier
+} from '@/app-shell/appearance/pelago-experience-mode-store'
 import { openPelagoSupportAssistant } from '@/components/pelago-support/pelago-support-events'
 import { openHelpLink } from '@/components/sidebar/chrome/help-link-open'
 import { Button } from '@/components/ui/button'
@@ -193,24 +196,28 @@ export function PelagoShellMoreMenu({
         ) : null}
         <DropdownMenuSeparator />
         <DropdownMenuItem
-          data-pelago-toggle-tier-menu=""
+          data-pelago-toggle-zen-menu=""
           onSelect={() => {
             onAfterNavigate?.()
-            switchPelagoWorkspaceTier(workspaceTier === 'pro' ? 'simple' : 'pro')
+            togglePelagoZenMode()
           }}
         >
-          {workspaceTier === 'pro' ? (
-            <>
-              <Sparkles className="size-3.5" aria-hidden />
-              <span>{t('pelago.shell.switchCompanyMode', 'Switch to Company Mode')}</span>
-            </>
-          ) : (
-            <>
-              <Layers className="size-3.5" aria-hidden />
-              <span>{t('pelago.shell.switchEngineeringMode', 'Switch to Engineering Mode')}</span>
-            </>
-          )}
+          <Focus className="size-3.5" aria-hidden />
+          <span>{t('ztc.mode.zenTitle', 'Zen Focus')}</span>
         </DropdownMenuItem>
+        {/* Company Mode has its own button for the way over. */}
+        {workspaceTier === 'pro' ? (
+          <DropdownMenuItem
+            data-pelago-toggle-tier-menu=""
+            onSelect={() => {
+              onAfterNavigate?.()
+              switchPelagoWorkspaceTier('simple')
+            }}
+          >
+            <Sparkles className="size-3.5" aria-hidden />
+            <span>{t('pelago.shell.switchCompanyMode', 'Switch to Company Mode')}</span>
+          </DropdownMenuItem>
+        ) : null}
       </DropdownMenuContent>
     </DropdownMenu>
   )
