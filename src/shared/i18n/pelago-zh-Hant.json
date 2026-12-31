@@ -3016,7 +3016,9 @@
         "inheritSoulMemory": "新員工預設使用公司約定和共享記憶",
         "inheritSoulMemoryDesc": "新員工會自動遵守公司約定，也會記得共享記憶。",
         "inheritSkills": "新員工預設使用共享技能",
-        "inheritSkillsDesc": "新員工會自動用上全部共享技能。"
+        "inheritSkillsDesc": "新員工會自動用上全部共享技能。",
+        "toolEntrance": "Codex 和 Antigravity 員工直接使用 Pelago 的工具",
+        "toolEntranceDesc": "不再拼指令，直接呼叫工具。等你核准時先停下，你核准後自動接著做。已開啟的聊天下次啟動時生效。"
       },
       "perBot": {
         "groupTitle": "和全公司共享的內容",

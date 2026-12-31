@@ -178,6 +178,7 @@ export const ZtcSharedBotDefaultsInputSchema = lazyZodSchema(() =>
     linkAllLocalProjects: z.boolean().optional(),
     defaultGoogleEnabled: z.boolean().optional(),
     defaultHostMcpEnabled: z.boolean().optional(),
+    toolEntranceEnabled: z.boolean().optional(),
     defaultWebAccessEnabled: z.boolean().optional(),
     webAccessAllowedDomains: z
       .array(z.string().min(1).max(255))

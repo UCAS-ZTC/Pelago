@@ -44,7 +44,14 @@ export function installToolEntrance(runtime: OrcaRuntimeService): ToolEntrance {
     employeeOf: (sessionId) => employeeOfSession(runtime, sessionId),
     toolsOf: (employee) => entranceToolsFor(runtime, employee),
     run: ({ employee, sessionId, tool, args, signal }) =>
-      runEmployeeToolRequest(runtime, { bot: employee.bot, sessionId, tool, args, signal }),
+      runEmployeeToolRequest(runtime, {
+        bot: employee.bot,
+        sessionId,
+        tool,
+        args,
+        isDirectCall: true,
+        signal
+      }),
     keys: {
       save: (row) => store().saveToolEntranceKey(row),
       find: (keyHash) => store().findToolEntranceKey(keyHash)

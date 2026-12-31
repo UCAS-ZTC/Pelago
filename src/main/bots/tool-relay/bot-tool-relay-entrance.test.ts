@@ -144,6 +144,18 @@ describe('the tool entrance on the relay', () => {
     expect(run).not.toHaveBeenCalled()
   })
 
+  it('hands a picture over as a picture', async () => {
+    run.mockResolvedValueOnce({
+      text: 'photo.png, 20 x 10',
+      isError: false,
+      images: [{ mediaType: 'image/png', data: 'iVBORw0=' }]
+    })
+    expect((await send(await door(), 'tools/call', search)).body.result.content).toEqual([
+      { type: 'text', text: 'photo.png, 20 x 10' },
+      { type: 'image', mimeType: 'image/png', data: 'iVBORw0=' }
+    ])
+  })
+
   it('answers a long call in time and tells the employee not to send it again', async () => {
     relay.toolEntrance = newEntrance({ run: () => new Promise(() => {}), answerWithinMs: 20 })
     const { isError, content } = (await send(await door(), 'tools/call', search)).body.result
