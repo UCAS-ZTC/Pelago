@@ -63,6 +63,28 @@ it('offers the sign-in, and nothing more once the owner has signed in', () => {
   expect(screen.queryByRole('button')).toBeNull()
 })
 
+it('keeps the plug beside its words, however narrow the chat is', () => {
+  const { container } = show('does_not_start', "Error: Cannot find the settings file 'components.json'")
+  const line = container.querySelector('svg')!.parentElement!
+  expect(line.textContent).toContain('Notion 启动不了')
+  expect(line.className.split(' ')).toContain('flex')
+  expect(line.className.split(' ')).not.toContain('flex-wrap')
+  // Only what comes after the words may go to a line of its own.
+  expect(line.contains(screen.getByRole('button', { name: '打开设置' }))).toBe(false)
+})
+
+it.each([
+  ['network_blocked', undefined, 'Notion 的地址在本机或内网里。请在设置里打开「允许访问局域网或内网地址」。'],
+  ['program_missing', 'shop-mcp', '这台电脑上找不到 Notion 的程序：shop-mcp'],
+  ['folder_missing', undefined, 'Notion 要在一个文件夹里启动，但这个文件夹找不到或不能用。'],
+  ['address_refused', undefined, 'Notion 的地址不能用，请换一个。']
+])('words the reasons of Pelago itself in the language of the window: %s', (need, detail, words) => {
+  show(need, detail)
+  expect(screen.getByText(words)).toBeTruthy()
+  fireEvent.click(screen.getByRole('button', { name: '打开设置' }))
+  expect(page.open).toHaveBeenCalledWith(expect.anything(), 'tool-1')
+})
+
 it('says what comes by itself without a button, and leads to the settings otherwise', () => {
   const { unmount } = show('not_running')
   expect(screen.getByText('Notion 没有打开，打开后会自动接上。')).toBeTruthy()

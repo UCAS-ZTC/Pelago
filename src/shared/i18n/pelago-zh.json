@@ -114,6 +114,7 @@
       "status": {
         "ready": "连接已验证",
         "notChecked": "尚未检查",
+        "couldNotCheck": "这次没能检查，不知道它能不能用。",
         "startFailed": "无法在 {{host}} 上启动"
       },
       "remove": {
@@ -6393,7 +6394,11 @@
         "noStart": "启动不了。",
         "other": "出错了。",
         "notRunning": "这个程序没有在本机打开。",
-        "signIn": "它需要你登录。"
+        "signIn": "它需要你登录。",
+        "netBlocked": "它的地址在本机或内网里。",
+        "noProgram": "这台电脑上找不到它的程序。",
+        "noFolder": "它要在一个文件夹里启动，但这个文件夹找不到或不能用。",
+        "badAddress": "它的地址不能用。"
       },
       "todo": {
         "unreachableServer": "服务器可能关机了，或者地址不对。",
@@ -6406,7 +6411,11 @@
         "noStart": "看「详情」里的报错，或者让员工看看。",
         "other": "请看「详情」。",
         "notRunning": "打开它就会自动接上。",
-        "signIn": "在浏览器里登录一次，之后员工就能用。"
+        "signIn": "在浏览器里登录一次，之后员工就能用。",
+        "netBlocked": "在它的设置里打开「允许访问局域网或内网地址」并保存。",
+        "noProgram": "请安装这个程序，或者改正命令。",
+        "noFolder": "在它的设置里换一个文件夹。",
+        "badAddress": "请换一个地址。"
       },
       "logins": {
         "title": "只是存着的账号密码",
@@ -12021,7 +12030,12 @@
       "noStart": "{{name}} 启动不了。",
       "identity": "{{name}} 换了一台服务器在回应。",
       "otherWhy": "{{name}} 用不了：{{why}}",
-      "signedIn": "{{name}} 已登录。"
+      "signedIn": "{{name}} 已登录。",
+      "netBlocked": "{{name}} 的地址在本机或内网里。请在设置里打开「允许访问局域网或内网地址」。",
+      "noProgramWhy": "这台电脑上找不到 {{name}} 的程序：{{why}}",
+      "noProgram": "这台电脑上找不到 {{name}} 的程序。",
+      "noFolder": "{{name}} 要在一个文件夹里启动，但这个文件夹找不到或不能用。",
+      "badAddress": "{{name}} 的地址不能用，请换一个。"
     }
   },
   "crashReport": {

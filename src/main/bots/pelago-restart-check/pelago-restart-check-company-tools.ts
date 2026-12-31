@@ -156,8 +156,9 @@ export async function collectCompanyToolFindings(
       )
       for (const [id, problem] of Object.entries(remoteProblems)) {
         if (problem?.kind !== 'sign-in') {
-          // This computer may just be offline, as right after waking up: nobody can say the tool is broken.
-          sawUnchecked ||= problem?.kind === 'failed'
+          // This computer may just be offline, as right after waking up: nobody can say the tool is broken. A program
+          // the owner has not opened was asked and is nothing to repair.
+          sawUnchecked ||= problem?.kind === 'failed' && problem.why !== 'not_running'
           continue
         }
         addFinding({

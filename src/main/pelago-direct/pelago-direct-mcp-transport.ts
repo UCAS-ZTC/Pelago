@@ -15,6 +15,7 @@ import {
   relayToolUrl
 } from '../bots/tool-relay/bot-tool-relay'
 import { relayProcessUrl } from '../bots/tool-relay/bot-tool-relay-grants'
+import { ToolReasonError } from '../bots/pelago-company-tools/pelago-tool-reason'
 import { toolFolder } from '../mcp-servers/mcp-server-folder'
 import { ChildStdioMcpTransport } from '../mcp-servers/shared-process/child-stdio-mcp-transport'
 import {
@@ -254,11 +255,18 @@ export async function createDirectMcpTransport(
       }
     }
     if (Object.keys(server.headers ?? {}).length > 0) {
-      throw new Error(`MCP server "${server.name}" has unmigrated inline headers; migrate credentials in Settings -> MCP Servers.`)
+      throw new ToolReasonError(
+        `MCP server "${server.name}" has unmigrated inline headers; migrate credentials in Settings -> MCP Servers.`,
+        'secret_missing'
+      )
     }
     const parsed = new URL(server.url)
-    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') { throw new Error(`Unsupported MCP URL protocol "${parsed.protocol}".`) }
-    if (parsed.username || parsed.password) { throw new Error('MCP URL cannot embed credentials.') }
+    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+      throw new ToolReasonError(`Unsupported MCP URL protocol "${parsed.protocol}".`, 'address_refused')
+    }
+    if (parsed.username || parsed.password) {
+      throw new ToolReasonError('MCP URL cannot embed credentials.', 'address_refused')
+    }
     const allowPrivateNetwork = shouldAllowPrivateMcpNetwork(parsed, { server, allowPrivateNetwork: ctx.allowPrivateNetwork })
     return {
       ...baseResult(),

@@ -1,6 +1,7 @@
 // Antigravity and Codex reach a tool server without a saved key by themselves. Pelago hears that a call failed, not
 // why, and not that a server did not start. Then it asks the server itself, so its state in the owner's table is true.
 import { mcpHostListFolder } from '../../mcp-servers/mcp-host-list-folder'
+import { isGivenOut } from '../../mcp-servers/mcp-slow-starters'
 import { toolCallerName } from '../../mcp-servers/tool-caller-scope'
 import { getHostPelagoCredentialVaultStore } from '../pelago-vault/pelago-credential-vault-store'
 import type { CompanyToolContext } from './pelago-company-tool-context'
@@ -49,7 +50,7 @@ async function ask(id: string, listFolder: string, ports: Ports, use?: CompanyTo
 
 const ownWay = async (listFolder: string, isNamed: (name: string) => boolean): Promise<string[]> =>
   (await listedToolServers(listFolder).catch(() => []))
-    .filter((entry) => isNamed(entry.server.name) && !isRelayed(entry))
+    .filter((entry) => isNamed(entry.server.name) && !isRelayed(entry) && !isGivenOut(idOfToolServer(entry)))
     .flatMap((entry) => idOfToolServer(entry) ?? [])
 
 /** The employee called a tool of a server that turns out not to be there: its chat is told why, once. */

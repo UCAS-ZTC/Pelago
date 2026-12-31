@@ -3,16 +3,7 @@
 // stops being shared, or it's removed. Checked against the host list on every request, so an edit
 // made anywhere (another client, a plugin sync, the file itself) applies on the next one.
 import { createHash } from 'node:crypto'
-import { homedir } from 'node:os'
-import { isAbsolute, resolve as resolvePath } from 'node:path'
 import type { IncomingMessage, ServerResponse } from 'node:http'
-import { dropInheritedOrcaIdentityEnv } from '../../ipc/pty/host-env/inherited-orca-identity-env'
-import { resolveCommandOnLocalPath } from '../../ipc/command-path/command-path-resolver'
-import {
-  hostShellEnvironment,
-  structuredAgentBaseEnvironment
-} from '../../runtime/agent-session/environment/structured-agent-shell-environment'
-import { overlayEnvironmentVariables } from '../../../shared/shell/launch/environment-overlay'
 import { RelayRefusal } from '../../bots/tool-relay/bot-tool-relay-requests'
 import { answerUnavailable } from '../../bots/tool-relay/bot-tool-relay-sign-in-answer'
 import {
@@ -20,9 +11,9 @@ import {
   noteServerAnswer,
   noteServerError
 } from '../../bots/pelago-company-tools/pelago-company-tool-use'
-import { commandWithSavedKeys, savedKeysStamp } from '../../bots/tool-relay/bot-tool-relay-saved-keys'
-import { sharedMcpProcessServers, type McpCommandServer } from '../mcp-shared-process-servers'
-import { toolFolder } from '../mcp-server-folder'
+import { savedKeysStamp } from '../../bots/tool-relay/bot-tool-relay-saved-keys'
+import type { McpCommandServer } from '../mcp-shared-process-servers'
+import { serversRunOnce } from '../mcp-slow-starters'
 import {
   answerNoSession,
   answerParseError,
@@ -30,6 +21,7 @@ import {
   cut as isCut
 } from './shared-mcp-http-answers'
 import type { isInitializeRequest as IsInitializeRequestFn } from '@modelcontextprotocol/sdk/types.js'
+import { prepareSharedMcpLaunch } from './shared-mcp-launch'
 import type { SharedMcpLaunch, SharedMcpProcess, SharedMcpStartFailed } from './shared-mcp-process'
 
 type SharedMcpRuntimeModules = {
@@ -95,36 +87,6 @@ const fingerprintOf = (server: McpCommandServer): string =>
 const fingerprintWithKeys = async (server: McpCommandServer, serverId: string): Promise<string> =>
   `${fingerprintOf(server)}${await savedKeysStamp(server, serverId)}`
 
-/** The user's login-shell environment with the server's own env over it, run from its folder or the home folder. */
-async function prepareLaunch(
-  listed: McpCommandServer,
-  serverId: string
-): Promise<SharedMcpLaunch> {
-  const server = await commandWithSavedKeys(listed, serverId)
-  const env = structuredAgentBaseEnvironment({
-    shellEnv: await hostShellEnvironment(),
-    policy: { inheritAll: true, names: [] }
-  })
-  // It serves every session, so it carries none's identity.
-  dropInheritedOrcaIdentityEnv(env)
-  // Case-insensitive on Windows, so the server's `Path` replaces the shell's `PATH`.
-  const withServer = overlayEnvironmentVariables(env, server.env ?? {}, process.platform)
-  const cwd = homedir()
-  const expanded =
-    server.command.startsWith('~/') ||
-    (process.platform === 'win32' && server.command.startsWith('~\\'))
-      ? resolvePath(cwd, server.command.slice(2))
-      : server.command
-  // A relative path (`./bin/server`) is from the home folder it runs in, as an agent's is from its workspace.
-  const command =
-    isAbsolute(expanded) || !/[\\/]/.test(expanded) ? expanded : resolvePath(cwd, expanded)
-  const program = await resolveCommandOnLocalPath(command, { env: withServer, cwd })
-  if (!program) {
-    throw new Error(`${server.command} wasn’t found on this computer`)
-  }
-  return { program, args: server.args, env: withServer, cwd: server.cwd ? await toolFolder(server.cwd) : cwd, holdsKeys: server !== listed }
-}
-
 export class SharedMcpProcesses {
   private readonly running = new Map<string, SharedMcpProcess>()
   /** A server's failed start while its window lasts, which removes it. */
@@ -135,8 +97,8 @@ export class SharedMcpProcesses {
 
   constructor(deps: Partial<Deps> = {}) {
     this.deps = {
-      servers: sharedMcpProcessServers,
-      prepare: prepareLaunch,
+      servers: serversRunOnce,
+      prepare: prepareSharedMcpLaunch,
       ...deps
     }
   }
@@ -221,7 +183,8 @@ export class SharedMcpProcesses {
     }
     try {
       const outcome = await process.handle(req, res, parsed, normalizeArrayItems)
-      if (outcome === 'served') {
+      // An event stream of its own (GET) ends without saying anything about the server.
+      if (outcome === 'served' && req.method === 'POST') {
         noteServerAnswer(serverId, { usedBy: owner ? callerOf(owner, body) : null })
       }
       return outcome !== 'retry'
@@ -243,6 +206,11 @@ export class SharedMcpProcesses {
       }
       return true
     }
+  }
+
+  /** Whether a new session of the server is answered at once. */
+  isReady(folder: string, serverId: string): boolean {
+    return this.running.get(`${folder}\0${serverId}`)?.isReady === true
   }
 
   /** Stops the children of servers in `folder` that are gone, no longer shared or changed. */

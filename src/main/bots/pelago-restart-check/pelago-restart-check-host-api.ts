@@ -180,7 +180,7 @@ function createRuntimeServiceEntry(runtime: OrcaRuntimeService): RuntimeEntry {
           checkHostRemoteMcpProblems: async (sig) => {
             const folder = mcpHostListFolder()
             await giveLateSignIns(folder)
-            return joinHostListHealthCheck(
+            const { problems } = await joinHostListHealthCheck(
               `auto\0remote\0*\0${botToolsEpoch(folder)}`,
               'pelago-restart-check',
               sig,
@@ -194,6 +194,7 @@ function createRuntimeServiceEntry(runtime: OrcaRuntimeService): RuntimeEntry {
                   signal: innerSignal
                 })
             )
+            return problems
           },
           listGoogleAccounts: async () => {
             const google = getGoogleConnect()

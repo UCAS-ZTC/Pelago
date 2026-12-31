@@ -8,6 +8,7 @@ import { botToolRelay } from '../bots/tool-relay/bot-tool-relay'
 import { companyToolStates, noteToolResult } from '../bots/pelago-company-tools/pelago-company-tool-state'
 import { forgetToolServerLooksForTests } from '../bots/pelago-company-tools/pelago-company-tool-watch'
 import {
+  callToolOverHttp,
   idOf,
   nextRound,
   openToolReachBench,
@@ -18,6 +19,8 @@ import {
 import { forgetLateSignInAnswersForTests } from '../bots/tool-oauth/bot-tool-late-sign-in'
 import { mcpServerSignInKey } from './mcp-host-list-sign-in'
 import { listMcpServers, mcpServerDetails, updateMcpServer } from './mcp-host-list'
+import { readyMcpServersForLaunch } from './mcp-launch-ready-servers'
+import { sharedMcpProcesses } from './shared-process/shared-mcp-processes'
 import { sessionLaunchToolsChanged, sessionLaunchToolsOutdated, sessionMcpLaunchTools } from './session-mcp-launch'
 
 let bench: ToolReachBench
@@ -31,6 +34,7 @@ beforeEach(() => {
 })
 afterEach(() => {
   setToolCallerDirectory(null)
+  sharedMcpProcesses.close()
   botToolRelay.close()
   bench.close()
 })
@@ -62,6 +66,16 @@ async function rpc(url: string, headers: Record<string, string>, method: string)
   return (await send({ jsonrpc: '2.0', id: 2, method }, session)).text()
 }
 
+it('a plain program nobody timed yet turns out to be slow: it is started ahead and joins', async () => {
+  const slow = writeRunner(bench.dir, 'slow_look', { delayMs: 8_500 })
+  await bench.list([{ name: 'slow-node', ...slow.plain }])
+  const first = await readyMcpServersForLaunch('codex', { botId: bench.bot.id }, bench.listFolder, undefined, [], { waitMs: 100 })
+  expect(first.servers).toEqual([])
+  const ready = () => readyMcpServersForLaunch('codex', { botId: bench.bot.id }, bench.listFolder, undefined, [], { waitMs: 100 })
+  await vi.waitFor(async () => expect((await ready()).servers).toHaveLength(1), { timeout: 30_000, interval: 500 })
+  expect((await ready()).sharedProcesses.get('slow-node')).toBe(idOf('slow-node'))
+}, 40_000)
+
 describe.each(['antigravity', 'codex'])('a chat on %s', (engine) => {
   it('begins without a tool that is slow, and takes it in with its next turn', async () => {
     const slow = writeRunner(bench.dir, 'add_block', { delayMs: 4_000 })
@@ -84,6 +98,44 @@ describe.each(['antigravity', 'codex'])('a chat on %s', (engine) => {
     const slow = writeRunner(bench.dir, 'add_block', { delayMs: 4_000 })
     await bench.list([{ name: 'react-bits', command: slow.command, args: ['shadcn', 'mcp'] }])
     expect((await launch(engine)).tools.servers.map(({ name }) => name)).toEqual(['react-bits'])
+  }, 20_000)
+
+  it('begins without a plain program that is slow, keeps it running for all, and takes it in', async () => {
+    const slow = writeRunner(bench.dir, 'slow_look', { delayMs: 4_000 })
+    await bench.list([{ name: 'slow-node', ...slow.plain }])
+    const id = idOf('slow-node')
+    // As its last start showed: longer than Codex waits for a server of its own.
+    noteToolResult({ kind: 'tool_server', id }, { ok: true, startMs: 20_000 })
+    const began = Date.now()
+    const first = await launch(engine)
+    expect(Date.now() - began).toBeLessThan(3_900)
+    expect(first.tools.servers).toEqual([])
+    const reach = async () => (await companyToolStates().reachOf([{ kind: 'tool_server', id }]))[0]
+    expect(await reach()).toMatchObject({ state: 'starting' })
+
+    await vi.waitFor(() => expect(sessionLaunchToolsOutdated(first.launched!)).toBe(true), { timeout: 10_000 })
+    expect(await sessionLaunchToolsChanged(first.launched!, new Set())).toBe(true)
+    const again = Date.now()
+    const [given] = (await launch(engine)).tools.servers
+    if (!given || !('url' in given)) {
+      throw new Error('Pelago runs it.')
+    }
+    expect(await callToolOverHttp(given.url, given.headers ?? {}, 'slow_look')).toContain('slow_look done')
+    expect(Date.now() - again).toBeLessThan(2_000)
+    expect(slow.starts()).toHaveLength(1)
+  }, 30_000)
+
+  it('gets a plain program that starts at once by its own command, also when it does not work', async () => {
+    const quick = writeRunner(bench.dir, 'look_up')
+    const broken = writeRunner(bench.dir, 'nothing', { endsWith: 'Error: no licence' })
+    await bench.list([{ name: 'quick', ...quick.plain }, { name: 'broken', ...broken.plain }])
+    expect((await launch(engine)).tools.servers).toEqual([
+      { name: 'quick', ...quick.plain },
+      { name: 'broken', ...broken.plain }
+    ])
+    // Its start was timed once and is known from now on.
+    await launch(engine)
+    expect([quick.starts().length, broken.starts().length]).toEqual([1, 1])
   }, 20_000)
 
   it('keeps a tool that it has when the tool fails once', async () => {

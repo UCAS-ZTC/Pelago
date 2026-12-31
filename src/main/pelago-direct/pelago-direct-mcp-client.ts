@@ -87,6 +87,9 @@ export async function connectPelagoDirectMcpServer(
     import('@modelcontextprotocol/sdk/types.js')
   ])
   let alive = true
+  const began = Date.now()
+  const startMs = (): { startMs?: number } =>
+    'url' in ctx.server || ctx.sharedProcessId ? {} : { startMs: Date.now() - began }
   const source = ctx.source ?? 'host'
   const notedId =
     source === 'host' ? (ctx.serverId ?? null) : ctx.relayOwner ? ownToolId(ctx.relayOwner, ctx.server.name) : null
@@ -97,7 +100,8 @@ export async function connectPelagoDirectMcpServer(
         listFolder: source === 'host' ? ctx.hostFolder : ctx.botFolder,
         notedId,
         isRelayed,
-        isStopped: ctx.signal?.aborted === true
+        isStopped: ctx.signal?.aborted === true,
+        ...startMs()
       },
       error,
       words
@@ -184,8 +188,8 @@ export async function connectPelagoDirectMcpServer(
   const connectGuard = buildCombinedSignal(connectTimeout, ctx.signal)
   try {
     await client.connect(transport, { signal: connectGuard.signal, timeout: connectTimeout })
-    const tools = await listServerToolsBounded(client, connectGuard.signal)
-    noteServerAnswer(seenId)
+    const tools = await listServerToolsBounded(client, connectGuard.signal, connectTimeout)
+    noteServerAnswer(seenId, startMs())
     return {
       serverId: ctx.serverId ?? null,
       ...(ctx.serverTitle ? { serverTitle: ctx.serverTitle } : {}),

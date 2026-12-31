@@ -2018,6 +2018,9 @@
       },
       "refresh": "Refresh",
       "backToList": "Back to connected tools",
+      "status": {
+        "couldNotCheck": "It could not be checked just now, so nobody knows whether it works."
+      },
       "connection": {
         "allowPrivateNetwork": "Allow private / LAN network access",
         "allowPrivateNetworkHint": "Turn on only if an internal address points to your private network (such as 10.x, 192.168.x, or Tailscale). Cloud metadata addresses stay blocked."
@@ -2761,7 +2764,11 @@
         "noStart": "It does not start.",
         "other": "Something went wrong.",
         "notRunning": "The program is not open on this computer.",
-        "signIn": "It needs you to sign in."
+        "signIn": "It needs you to sign in.",
+        "netBlocked": "Its address is on this computer or in your private network.",
+        "noProgram": "Its program was not found on this computer.",
+        "noFolder": "The folder it starts in is missing or may not be used.",
+        "badAddress": "Its address cannot be used."
       },
       "todo": {
         "unreachableServer": "The server may be switched off, or the address is wrong.",
@@ -2774,7 +2781,11 @@
         "noStart": "See the message under Details, or ask an employee to look at it.",
         "other": "See the message under Details.",
         "notRunning": "Open it and it connects by itself.",
-        "signIn": "Sign in once in your browser. Employees can use it afterwards."
+        "signIn": "Sign in once in your browser. Employees can use it afterwards.",
+        "netBlocked": "Turn on “Allow private / LAN network access” in its settings and save.",
+        "noProgram": "Install the program, or correct the command.",
+        "noFolder": "Choose another folder in its settings.",
+        "badAddress": "Enter another address."
       },
       "logins": {
         "title": "Logins that are only stored",
@@ -8389,7 +8400,12 @@
       "otherWhy": "{{name}} does not work: {{why}}",
       "keyRefused": "{{name}} does not accept its key.",
       "openSettings": "Open settings",
-      "signedIn": "You are signed in to {{name}}."
+      "signedIn": "You are signed in to {{name}}.",
+      "netBlocked": "{{name}} is on this computer or in your private network. Turn on “Allow private / LAN network access” in its settings.",
+      "noProgramWhy": "The program of {{name}} was not found on this computer: {{why}}",
+      "noProgram": "The program of {{name}} was not found on this computer.",
+      "noFolder": "The folder {{name}} starts in is missing or may not be used.",
+      "badAddress": "The address of {{name}} cannot be used. Enter another one."
     }
   },
   "crashReport": {

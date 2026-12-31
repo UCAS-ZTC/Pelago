@@ -7,10 +7,20 @@ import {
   type BotToolsFolder,
   type BotToolsHome
 } from '../../../bots/bot-tools-host'
+import { botToolsEpoch } from '../../../bots/bot-tools-revision'
+import { giveLateSignIns } from '../../../bots/tool-oauth/bot-tool-late-sign-in'
 import { isLocalMcpCommandRunnable } from '../../../bots/bot-tools-local-validation'
 import { MCP_HOST_LIST_RELAY_OWNER } from '../../../bots/tool-relay/bot-tool-relay'
+import { readHostEntries } from '../../../mcp-servers/mcp-host-list'
+import { askToolServers, lookAtListedServers, type HostListCheck } from '../../../mcp-servers/mcp-host-list-ask'
+import { mcpHostListFolder } from '../../../mcp-servers/mcp-host-list-folder'
+import { joinHostListHealthCheck } from '../../../mcp-servers/mcp-host-list-health-checks'
 import { mcpServerProblemTargets } from '../../../mcp-servers/mcp-host-list-launch'
 import type { OrcaRuntimeService } from '../../orca-runtime'
+import type { z } from 'zod'
+import type { McpServerProblems } from '../../../../shared/rpc-contract/mcp-servers-params'
+import type { RpcContext } from '../core'
+import { problemsClient } from './mcp-servers-auth'
 import { toolsHomeFor } from './bots-tools'
 
 function mapProblemsById(
@@ -40,6 +50,7 @@ export type ResolveHostMcpServerProblemsDeps = {
   toolsHomeFor?: typeof toolsHomeFor
   botToolProblems?: typeof botToolProblems
   isCommandRunnable?: typeof isLocalMcpCommandRunnable
+  look?: typeof lookAtListedServers
 }
 
 export async function resolveHostMcpServerProblems({
@@ -58,10 +69,11 @@ export async function resolveHostMcpServerProblems({
   folder: string
   signal: AbortSignal
   deps?: ResolveHostMcpServerProblemsDeps
-}): Promise<Record<string, BotToolProblem>> {
+}): Promise<HostListCheck> {
   const resolveHome = deps?.toolsHomeFor ?? toolsHomeFor
   const checkProblems = deps?.botToolProblems ?? botToolProblems
   const checkRunnable = deps?.isCommandRunnable ?? isLocalMcpCommandRunnable
+  const look = deps?.look ?? lookAtListedServers
   const folderSpec: BotToolsFolder = {
     botId: MCP_HOST_LIST_RELAY_OWNER,
     folder,
@@ -72,17 +84,22 @@ export async function resolveHostMcpServerProblems({
   const runLocalFallback = async (
     targetAgent: 'claude' | 'codex' | 'pelago-direct',
     excludeIds?: ReadonlySet<string>
-  ): Promise<Record<string, BotToolProblem>> => {
+  ): Promise<HostListCheck> => {
     const { ids, names } = await mcpServerProblemTargets(targetAgent, only, folder)
     const scopedNames = excludeIds
       ? new Set([...names].filter((name) => !excludeIds.has(ids.get(name) ?? '')))
       : names
     if (scopedNames.size === 0) {
-      return {}
+      return { problems: {}, answered: [] }
     }
     const localHome: BotToolsHome = { ...folderSpec, agent: 'pelago-direct' }
     const byName = await checkProblems(localHome, { remote, signal, only: scopedNames })
-    return mapProblemsById(byName, ids)
+    // That read the settings only. What the server itself says comes from asking it.
+    const listed = (await readHostEntries(folder)).entries.filter(
+      ({ server }) => scopedNames.has(server.name) && !Object.hasOwn(byName, server.name) && (!remote || 'url' in server)
+    )
+    const { problems, answered } = await look(listed, { listFolder: folder, signal })
+    return { problems: { ...problems, ...mapProblemsById(byName, ids) }, answered }
   }
 
   let home: BotToolsHome | null = null
@@ -117,11 +134,45 @@ export async function resolveHostMcpServerProblems({
     throw error
   }
 
+  // The program of that agent says what fails, not which of the others answered.
   if (requestedAgent !== undefined) {
-    return cliProblems
+    return { problems: cliProblems, answered: [] }
   }
   // Also validate servers enabled only for pelago-direct (disabled for claude) via local checks.
   const checkedIds = new Set(ids.values())
-  const directOnlyProblems = await runLocalFallback('pelago-direct', checkedIds)
-  return { ...directOnlyProblems, ...cliProblems }
+  const directOnly = await runLocalFallback('pelago-direct', checkedIds)
+  return { problems: { ...directOnly.problems, ...cliProblems }, answered: directOnly.answered }
+}
+
+/** What the owner's window or phone gets for `mcpServers.problems`. One check per question and list write (epoch) at a
+ *  time, shared by all who ask meanwhile. */
+export async function checkHostMcpServers(
+  params: z.infer<typeof McpServerProblems>,
+  context: RpcContext
+): Promise<HostListCheck> {
+  const remote = params.scope === 'remote'
+  const folder = mcpHostListFolder()
+  // A chat's tray checks only its own servers, so it starts none it doesn't list.
+  const only = params.ids ? new Set(params.ids) : null
+  await giveLateSignIns(folder, only)
+  const ids = only ? [...only].sort() : null
+  const client = problemsClient(context, params.requestId)
+  const key = (kind: string): string => `${kind}\0${ids ? ids.join(',') : '*'}\0${botToolsEpoch(folder)}`
+  if (params.ask && ids) {
+    return joinHostListHealthCheck(key('ask'), client, context.signal, (signal) =>
+      askToolServers(ids, { listFolder: folder, signal })
+    )
+  }
+  // The check-up after a start shares this key when it asks for the same.
+  const kind = `${params.agent ?? 'auto'}\0${remote ? 'remote' : 'all'}`
+  return joinHostListHealthCheck(key(kind), client, context.signal, (signal) =>
+    resolveHostMcpServerProblems({
+      runtime: context.runtime,
+      requestedAgent: params.agent,
+      remote,
+      only,
+      folder,
+      signal
+    })
+  )
 }

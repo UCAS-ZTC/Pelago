@@ -33,6 +33,23 @@ function whyWords({ need, detail }: PelagoToolNeeds, name: string, t: Translate)
       return t('pelago.toolNeeds.timedOut', '{{name}} did not answer in time.', { name })
     case 'identity_changed':
       return t('pelago.toolNeeds.identity', 'Another server answers for {{name}} than before.', { name })
+    case 'network_blocked':
+      return t(
+        'pelago.toolNeeds.netBlocked',
+        '{{name}} is on this computer or in your private network. Turn on “Allow private / LAN network access” in its settings.',
+        { name }
+      )
+    case 'program_missing':
+      return detail
+        ? t('pelago.toolNeeds.noProgramWhy', 'The program of {{name}} was not found on this computer: {{why}}', {
+            name,
+            why: detail
+          })
+        : t('pelago.toolNeeds.noProgram', 'The program of {{name}} was not found on this computer.', { name })
+    case 'folder_missing':
+      return t('pelago.toolNeeds.noFolder', 'The folder {{name}} starts in is missing or may not be used.', { name })
+    case 'address_refused':
+      return t('pelago.toolNeeds.badAddress', 'The address of {{name}} cannot be used. Enter another one.', { name })
     case 'does_not_start':
       return detail
         ? t('pelago.toolNeeds.noStartWhy', '{{name}} does not start: {{why}}', { name, why: detail })
@@ -58,8 +75,10 @@ function Line({
 }): React.JSX.Element {
   return (
     <div className="flex min-w-0 flex-wrap items-center gap-2 text-sm text-chat-foreground-faint">
-      <Plug aria-hidden className="size-3.5 shrink-0" />
-      <span className="min-w-0 [overflow-wrap:anywhere]">{words}</span>
+      <span className="flex min-w-0 items-start gap-2">
+        <Plug aria-hidden className="mt-[0.2em] size-3.5 shrink-0" />
+        <span className="min-w-0 [overflow-wrap:anywhere]">{words}</span>
+      </span>
       {action}
       {timestamp === null ? null : <NativeChatMessageTimestamp timestamp={timestamp} />}
     </div>

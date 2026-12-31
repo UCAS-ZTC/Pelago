@@ -15,6 +15,7 @@ import {
   isBlockedSecretEnvName,
   matchesActiveSecret
 } from './pelago-direct-shell-runner'
+import { ToolReasonError } from '../bots/pelago-company-tools/pelago-tool-reason'
 import { isForbiddenVaultInjectionEnvKey } from './pelago-direct-mcp-vault-scope'
 import { isPrivateOrLoopbackHostname } from '../../shared/ztc-bots/pelago-credential-vault-proxy'
 import { stripBracketsAndZone } from '../model-fabric/model-fabric-ip-parsing'
@@ -147,14 +148,23 @@ export function createGuardedMcpHttpFetch(options?: {
     const bare = stripBracketsAndZone(parsed.hostname).toLowerCase().replace(/\.+$/, '')
     const isLoopback = bare === 'localhost' || bare.endsWith('.localhost') || isLoopbackIp(bare)
     if (isLoopback && !allowPrivateNetwork) {
-      throw new Error('MCP request to loopback host is blocked unless private network access is enabled.')
+      throw new ToolReasonError(
+        'MCP request to loopback host is blocked unless private network access is enabled.',
+        'network_blocked'
+      )
     }
     const portNum = parsed.port ? Number.parseInt(parsed.port, 10) : parsed.protocol === 'https:' ? 443 : 80
     if (isLoopback && forbiddenLoopbackPorts?.has(portNum)) {
-      throw new Error('MCP request to Pelago internal control-plane loopback port is blocked.')
+      throw new ToolReasonError(
+        'MCP request to Pelago internal control-plane loopback port is blocked.',
+        'address_refused'
+      )
     }
     if (enforceHttpsForPublic && !isPrivateOrLoopbackHostname(bare) && parsed.protocol !== 'https:') {
-      throw new Error('Vault-authenticated MCP requests to public hosts require https://.')
+      throw new ToolReasonError(
+        'Vault-authenticated MCP requests to public hosts require https://.',
+        'address_refused'
+      )
     }
     const methodRaw = (
       init?.method ?? (input instanceof Request ? input.method : 'GET')
@@ -190,7 +200,10 @@ export function createGuardedMcpHttpFetch(options?: {
     })
     if (rejectRedirects && res.status >= 300 && res.status < 400) {
       await res.body?.cancel().catch(() => undefined)
-      throw new Error(`MCP upstream redirect (${res.status}) blocked to protect injected vault credentials.`)
+      throw new ToolReasonError(
+        `MCP upstream redirect (${res.status}) blocked to protect injected vault credentials.`,
+        'address_refused'
+      )
     }
     return capResponseBodyBytes(res, MAX_HTTP_RESPONSE_BYTES)
   }
@@ -209,11 +222,14 @@ export async function resolveDirectMcpStdioProgram(
     trimmed.startsWith('~/') || trimmed.startsWith('~\\')
       ? join(homedir(), trimmed.slice(2))
       : trimmed
-  if (isAbsolute(expanded)) {
-    return resolvePath(expanded)
-  }
-  if (expanded.includes('/') || expanded.includes('\\')) {
-    return resolvePath(cwd, expanded)
+  const missing = (): ToolReasonError =>
+    new ToolReasonError(`MCP stdio command "${expanded}" was not found on PATH.`, 'program_missing', expanded)
+  if (isAbsolute(expanded) || expanded.includes('/') || expanded.includes('\\')) {
+    const path = resolvePath(cwd, expanded)
+    if (!(await resolveCommandOnLocalPath(path, { env, cwd }))) {
+      throw missing()
+    }
+    return path
   }
   // Omit `cwd` on Windows for bare commands so files in `%USERPROFILE%` cannot hijack PATH binaries.
   const resolved = await resolveCommandOnLocalPath(expanded, {
@@ -221,7 +237,7 @@ export async function resolveDirectMcpStdioProgram(
     ...(process.platform === 'win32' ? {} : { cwd })
   })
   if (!resolved) {
-    throw new Error(`MCP stdio command "${expanded}" was not found on PATH.`)
+    throw missing()
   }
   return resolved
 }

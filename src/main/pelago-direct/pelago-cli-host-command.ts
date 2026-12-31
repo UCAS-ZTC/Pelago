@@ -9,6 +9,7 @@ import {
 } from './pelago-cli-company-settings-specs'
 import { parseGovernedTokens, validateGovernedFlags } from './pelago-direct-command-tokenizer'
 import type { DirectReadScope } from './pelago-direct-plain-read'
+import { toolCallerName } from '../mcp-servers/tool-caller-scope'
 import type { GovernedFlagSpec, GovernedParsedToken } from './pelago-direct-worker-command'
 
 const spec = (values: string, switches = ''): GovernedFlagSpec => ({
@@ -16,12 +17,20 @@ const spec = (values: string, switches = ''): GovernedFlagSpec => ({
   boolFlags: new Set(`json ${switches}`.trim().split(' ').map((name) => `--${name}`))
 })
 
-type HostPositionalKind = 'card-id' | 'artifact-id' | 'workflow-id' | 'event-type' | 'topic-name'
+type HostPositionalKind =
+  | 'card-id'
+  | 'artifact-id'
+  | 'workflow-id'
+  | 'event-type'
+  | 'topic-name'
+  | 'tool-name'
 
 type HostCommandSpec = {
   key: string
   flags: GovernedFlagSpec
   positional?: HostPositionalKind
+  /** Runs freely only with exactly one name, and only for the employee that runs it. */
+  oneNameForItself?: true
 }
 
 const CARD_ID_RE = /^[A-Za-z0-9][A-Za-z0-9_.:-]{0,79}$/
@@ -69,6 +78,16 @@ const BOT_THREE_WORD_HOST_SPECS: ReadonlyMap<string, HostCommandSpec> = new Map<
       key: 'bot card remove',
       flags: spec('card-id bot', 'shared'),
       positional: 'card-id'
+    }
+  ],
+  [
+    // Tries a tool of the company again, and brings the owner a sign-in button. The owner signs in, never the employee.
+    'tools connect',
+    {
+      key: 'bot tools connect',
+      flags: spec('name bot'),
+      positional: 'tool-name',
+      oneNameForItself: true
     }
   ],
   [
@@ -162,9 +181,27 @@ function isValidPositional(kind: HostPositionalKind, token: GovernedParsedToken)
       return WORKFLOW_ID_RE.test(token.text)
     case 'event-type':
       return EVENT_TYPE_RE.test(token.text) && !token.text.includes('..')
+    case 'tool-name':
+      return token.text.trim().length > 0 && token.text.length <= 200
     case 'topic-name':
       return TOPIC_NAME_RE.test(token.text) && !token.text.includes('..')
   }
+}
+
+function valuesOf(tokens: readonly GovernedParsedToken[], flag: string): string[] {
+  return tokens.flatMap(({ text }, index) =>
+    text === flag ? [tokens[index + 1]?.text ?? ''] : text.startsWith(`${flag}=`) ? [text.slice(flag.length + 1)] : []
+  )
+}
+
+function isOneNameForItself(
+  positional: GovernedParsedToken | null,
+  flags: readonly GovernedParsedToken[],
+  botId: string | undefined
+): boolean {
+  const names = [...(positional ? [positional.text] : []), ...valuesOf(flags, '--name')]
+  const own = botId === undefined ? [] : [botId, toolCallerName(botId)]
+  return names.length === 1 && valuesOf(flags, '--bot').every((bot) => own.includes(bot))
 }
 
 function resolveHostSpec(
@@ -240,6 +277,10 @@ export function matchCatalogHostCommand(
     startIdx += 1
   }
   if (!validateGovernedFlags(tokens, startIdx, entry.flags, true)) {
+    return null
+  }
+  const positional = startIdx > flagStartIdx ? tokens[flagStartIdx]! : null
+  if (entry.oneNameForItself && !isOneNameForItself(positional, tokens.slice(startIdx), scope.botId)) {
     return null
   }
   const argWords = tokens.slice(startIdx).map((tok) => tok.text)

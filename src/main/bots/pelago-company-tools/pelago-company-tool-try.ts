@@ -7,20 +7,21 @@ import {
   connectPelagoDirectMcpServer,
   DirectMcpConnectError
 } from '../../pelago-direct/pelago-direct-mcp-client'
+import { connectTimeoutOf } from '../../pelago-direct/pelago-direct-mcp-connect-parts'
 import { runVaultConnectivityTest } from '../../pelago-direct/pelago-direct-vault-connectivity'
 import { readBotToolOAuth } from '../bot-tool-credentials'
 import { tryComputer } from '../pelago-computers/pelago-computer-try'
 import type { CompanyToolContext } from './pelago-company-tool-context'
 import { companyToolStates, noteToolResult, type CompanyToolResult } from './pelago-company-tool-state'
 import { connectionProblem } from './pelago-company-tool-use'
+import { toolNeedsText } from '../../../shared/ztc-bots/pelago-tool-needs-row'
+import { titleOfToolEntry } from './pelago-company-tool-title'
 import { COMPANY_TOOL_WORDS } from './pelago-company-tool-words'
 
 export type CompanyToolTried = { ok: boolean; words: string }
 /** `detail`: what came back, as it came, for the table. */
 type Found = CompanyToolTried & { problem?: PelagoCompanyToolProblem; detail?: string }
 
-/** `npx` and its like fetch a package at the first start. */
-const START_TIMEOUT_MS = 90_000
 const MAX_NAMES = 12
 const MAX_WHY = 200
 
@@ -107,7 +108,7 @@ async function tryToolServer(
       callerVaultScope: { botId: null, departmentIds: [], isLocalDesktopOwner: true },
       vaultStore: store,
       vaultSecrets: await store.listAllSecretValues(),
-      connectTimeoutMs: START_TIMEOUT_MS,
+      connectTimeoutMs: connectTimeoutOf(server),
       ...(signal ? { signal } : {})
     })
     const names = handle.tools.map(({ name }) => name)
@@ -118,10 +119,18 @@ async function tryToolServer(
       ? { ok: false, words: words.noTools, problem: 'other' }
       : { ok: true, words: words.tools(names.length, shown), detail: shown }
   } catch (error) {
-    const detail = oneLine(error instanceof Error ? error.message : '')
-    const problem = error instanceof DirectMcpConnectError ? error.problem : null
-    const said = problem === 'sign_in_needed' ? words.signIn : words.serverFailed(detail)
-    return { ok: false, words: said, problem: problem ?? 'other', detail }
+    const known = error instanceof DirectMcpConnectError
+    const problem = (known ? error.problem : null) ?? 'other'
+    const detail = oneLine(known ? (error.detail ?? '') : error instanceof Error ? error.message : '')
+    if (problem === 'sign_in_needed') {
+      return { ok: false, words: words.signIn, problem }
+    }
+    // Where nothing was said, or only the name of a program, Pelago's own words tell more.
+    const said =
+      detail && problem !== 'program_missing'
+        ? words.serverFailed(detail)
+        : toolNeedsText({ serverId: id, name: titleOfToolEntry(entry), need: problem, detail }, locale)
+    return { ok: false, words: said, problem, detail }
   }
 }
 
@@ -150,6 +159,10 @@ export async function tryCompanyTool(
       : kind === 'web_service'
         ? tryService(id, context, all)
         : tryToolServer(id, context, all))
+    if (context.signal?.aborted) {
+      // Nobody waited for the answer; that says nothing about the tool.
+      return { ok, words }
+    }
     noteToolResult({ id, kind }, { ok, ...(problem ? { problem } : {}), ...(detail ? { detail } : {}), ...(use ? { use } : {}) })
     return { ok, words }
   } finally {

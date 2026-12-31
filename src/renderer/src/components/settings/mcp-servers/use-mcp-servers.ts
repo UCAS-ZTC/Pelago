@@ -10,8 +10,9 @@ import { getRuntimeTargetHostId } from '@/runtime/rpc/targets/runtime-client-tar
 import {
   cancelMcpServerProblems,
   discoverMcpServers,
+  checkMcpServers,
   readMcpServerList,
-  readMcpServerProblems,
+  type McpServerCheck,
   type McpServerList
 } from '@/runtime/mcp-servers/mcp-servers-client'
 import { botToolErrorMessage } from '@/components/bots/bot-tools-client'
@@ -25,7 +26,8 @@ export type McpServersState = {
   checkingProblems: boolean
   reload: () => void
   refresh: () => void
-  checkProblems: (ids?: readonly string[]) => Promise<Record<string, BotToolProblem> | null>
+  /** With `ids` each of them is asked now; without, the page reads what the host can say of all. Null: no answer. */
+  checkProblems: (ids?: readonly string[]) => Promise<McpServerCheck | null>
 }
 
 type HostScopedState = {
@@ -136,16 +138,17 @@ export function useMcpServers(target: RuntimeClientTarget, withChecks = false): 
   }, [readList])
 
   const checkProblems = useCallback(
-    async (ids?: readonly string[]): Promise<Record<string, BotToolProblem> | null> => {
+    async (ids?: readonly string[]): Promise<McpServerCheck | null> => {
       cancelActiveProblemsCheck()
       const requestId = newMcpProblemsRequestId()
       problemsRequestRef.current = { host, requestId }
       setCheckingProblems(true)
-      return readMcpServerProblems(host, {
-        ...(ids ? { ids } : {}),
+      return checkMcpServers(host, {
+        ...(ids ? { ids, ask: true } : {}),
         requestId
       })
-        .then((found) => {
+        .then((check) => {
+          const found = check.problems
           if (mountedRef.current && problemsRequestRef.current?.requestId === requestId) {
             problemsRequestRef.current = null
             setState((prev) => {
@@ -163,7 +166,7 @@ export function useMcpServers(target: RuntimeClientTarget, withChecks = false): 
               }
               return { ...base, hostId, problems: nextProblems }
             })
-            return found
+            return check
           }
           return null
         })
