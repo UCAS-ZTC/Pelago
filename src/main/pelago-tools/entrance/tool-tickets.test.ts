@@ -72,6 +72,15 @@ describe('a request at the tool entrance', () => {
     expect(tickets.hasOpen('chat-1')).toBe(false)
   })
 
+  it('whose late result has a picture says how to see it', async () => {
+    const answer = tickets.call(request())
+    await later(LIMIT)
+    await answer
+    runs[0]!.end({ ...ok('photo.png'), images: [{ mediaType: 'image/png', data: 'AA==' }] })
+    await later(0)
+    expect(saved.at(-1)?.resultText).toMatch(/^photo\.png\n.*once more/)
+  })
+
   it('sent again while the first is open joins it, whatever the order of its fields', async () => {
     const first = tickets.call(request())
     await later(LIMIT)

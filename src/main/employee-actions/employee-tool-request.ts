@@ -24,6 +24,8 @@ export type EmployeeToolRequest = {
   tool: PelagoEmployeeTool | ToolEntranceTool
   args: Record<string, unknown>
   from?: string
+  /** Called as a tool at the entrance, not as a command. */
+  isDirectCall?: boolean
   signal: AbortSignal
 }
 
@@ -38,7 +40,7 @@ const LOOK_AROUND_TOOLS: ReadonlySet<PelagoEmployeeTool | ToolEntranceTool> = ne
 
 export async function runEmployeeToolRequest(
   runtime: OrcaRuntimeService,
-  { bot, sessionId, tool, args, from, signal }: EmployeeToolRequest
+  { bot, sessionId, tool, args, from, isDirectCall, signal }: EmployeeToolRequest
 ): Promise<PelagoEmployeeToolRunResult> {
   const isLookAround = runtime.lookAround.botOfLook(sessionId) !== null
   const isLookAroundAllowedTool = isLookAround && LOOK_AROUND_TOOLS.has(tool)
@@ -99,6 +101,7 @@ export async function runEmployeeToolRequest(
       tool,
       args,
       ...(from ? { from } : {}),
+      ...(isDirectCall ? { isDirectCall } : {}),
       signal
     }
   )

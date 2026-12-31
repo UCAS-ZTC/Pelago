@@ -1,6 +1,7 @@
 // The tool entrance's side of MCP: JSON-RPC over plain HTTP answers, without sessions or event streams, which is all
 // that Antigravity and Codex need for tools.
 import type { IncomingMessage, ServerResponse } from 'node:http'
+import type { PelagoEmployeeToolRunResult } from '../../../shared/ztc-bots/pelago-employee-tool-contract'
 import { TOOL_ENTRANCE_SERVER } from '../../../shared/ztc-bots/pelago-tool-entrance'
 import { ENTRANCE_INSTRUCTIONS } from './tool-entrance-words'
 
@@ -18,7 +19,7 @@ export type EntranceMcpTool = {
   annotations?: { readOnlyHint: boolean }
 }
 
-export type EntranceToolAnswer = { text: string; isError: boolean }
+export type EntranceToolAnswer = PelagoEmployeeToolRunResult
 
 export type EntranceMcpPorts = {
   version: string
@@ -70,7 +71,17 @@ async function resultOf(
       }
       const answer = await ports.call(name, args)
       return answer
-        ? done({ content: [{ type: 'text', text: answer.text }], isError: answer.isError })
+        ? done({
+            content: [
+              { type: 'text', text: answer.text },
+              ...(answer.images ?? []).map(({ mediaType, data }) => ({
+                type: 'image',
+                mimeType: mediaType,
+                data
+              }))
+            ],
+            isError: answer.isError
+          })
         : failed(id, INVALID_PARAMS, 'There is no such tool here.')
     }
     default:

@@ -30,6 +30,6 @@ export async function toolEntranceSection(engine: string): Promise<string | null
 /** For a chat whose engine keeps the instructions it began with. */
 export const updatedToolInstructions = (): string =>
   [
-    `[Pelago: your instructions were updated. Some of Pelago's own tools are now real tools of the tool server \`${TOOL_ENTRANCE_SERVER}\` in your tool list, as far as your role has them: ${NAMES}. Where one of them does the job, call it instead of the matching \`pelago bot\` command named in your earlier instructions. A note further up that tool namespaces were removed is out of date.`,
+    `[Pelago: your instructions were updated. Some of Pelago's own tools are now real tools of the tool server \`${TOOL_ENTRANCE_SERVER}\` in your tool list, as far as your role has them: ${NAMES}. Where one of them does the job, call it instead of the matching \`pelago bot\` command named in your earlier instructions. If that tool server is not in your list, use the commands. A note further up that tool namespaces were removed is out of date.`,
     `${WAITING}]`
   ].join(' ')

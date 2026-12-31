@@ -353,7 +353,9 @@
         "teamRosterDesc": "Helps every employee know teammate names and specialties for @mentions and handoffs.",
         "googleDefaultDesc": "New employees automatically share signed-in local Google services (Gmail / Calendar / Drive).",
         "inheritSoulMemoryDesc": "New employees automatically follow company rules and read shared memories.",
-        "inheritSkillsDesc": "New employees automatically use all skills in the company shared folder."
+        "inheritSkillsDesc": "New employees automatically use all skills in the company shared folder.",
+        "toolEntrance": "Codex and Antigravity employees use Pelago's tools directly",
+        "toolEntranceDesc": "They call a tool instead of typing a command. While something waits for your approval they stop, and go on by themselves once you approve. Open chats change over the next time they start."
       },
       "deptMemoriesEmpty": "No {{unit}} yet. Create one in Organization, or pick a ready-made company structure in Playbooks.",
       "memory": {

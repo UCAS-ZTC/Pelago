@@ -59,4 +59,9 @@ export const PelagoEmployeeToolRunParams = lazyZodSchema(() =>
   })
 )
 
-export type PelagoEmployeeToolRunResult = { text: string; isError: boolean }
+/** `images`: only where the employee calls the tool itself; a command prints text. */
+export type PelagoEmployeeToolRunResult = {
+  text: string
+  isError: boolean
+  images?: readonly { mediaType: string; data: string }[]
+}

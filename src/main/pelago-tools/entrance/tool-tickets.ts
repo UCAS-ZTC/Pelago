@@ -55,6 +55,8 @@ type Ticket = {
 
 const STOPPED: PelagoEmployeeToolRunResult = { text: 'Stopped before it was done.', isError: true }
 const MAX_KEPT_RESULT_CHARS = 60_000
+const PICTURE_NOT_SENT =
+  '\n[Pelago: a message cannot carry the picture. Call the tool once more to see it.]'
 
 function canonical(value: unknown): unknown {
   if (Array.isArray(value)) {
@@ -257,7 +259,7 @@ export class ToolTickets {
     ticket.row = {
       ...ticket.row,
       phase: 'settled',
-      resultText: result.text.slice(0, MAX_KEPT_RESULT_CHARS),
+      resultText: `${result.text.slice(0, MAX_KEPT_RESULT_CHARS)}${result.images?.length ? PICTURE_NOT_SENT : ''}`,
       isError: result.isError
     }
     await this.save(ticket.row)

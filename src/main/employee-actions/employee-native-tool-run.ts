@@ -209,6 +209,8 @@ export async function runEmployeeTool(
     tool: PelagoEmployeeTool | ToolEntranceTool
     args: Record<string, unknown>
     from?: string
+    /** Called as a tool at the entrance, not as a command: hints name parameters, and pictures are shown. */
+    isDirectCall?: boolean
     signal: AbortSignal
   }
 ): Promise<PelagoEmployeeToolRunResult> {
@@ -236,9 +238,11 @@ export async function runEmployeeTool(
   const dispatchCtx: DirectToolDispatchContext = {
     ...ctx,
     onOtherEngine: false,
-    invokedViaEmployeeCli: true,
-    ...(input.tool === 'browser_screenshot' ? { supportsVision: true } : {}),
-    ...(input.tool === 'read_file' ? { imageOutputMode: 'text-only-cli' as const } : {})
+    invokedViaEmployeeCli: !input.isDirectCall,
+    ...(input.isDirectCall || input.tool === 'browser_screenshot' ? { supportsVision: true } : {}),
+    ...(input.tool === 'read_file' && !input.isDirectCall
+      ? { imageOutputMode: 'text-only-cli' as const }
+      : {})
   }
   const outcome = await dispatchDirectToolCall(
     {
@@ -251,5 +255,14 @@ export async function runEmployeeTool(
   if (outcome.kind === 'interrupted' || outcome.part.kind !== 'tool_result') {
     return { text: 'Stopped before it was done.', isError: true }
   }
-  return { text: outcome.part.text, isError: outcome.part.isError === true }
+  const images = input.isDirectCall
+    ? (outcome.part.images ?? []).flatMap(({ mediaType, data }) =>
+        mediaType && data ? [{ mediaType, data }] : []
+      )
+    : []
+  return {
+    text: outcome.part.text,
+    isError: outcome.part.isError === true,
+    ...(images.length > 0 ? { images } : {})
+  }
 }
