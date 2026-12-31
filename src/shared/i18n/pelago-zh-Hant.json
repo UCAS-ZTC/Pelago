@@ -6833,7 +6833,8 @@
       "workingSection": "正在處理",
       "deletedConversationToast": "已刪除「{{label}}」",
       "deletedConversationGeneric": "已刪除對話",
-      "unreadSr": "有新訊息"
+      "unreadSr": "有新訊息",
+      "onlineCount": "{{count}} 人線上"
     },
     "topbar": {
       "toggleSidebar": "摺疊/展開公司側欄",
@@ -6922,24 +6923,6 @@
       "browseThemes": "瀏覽主題",
       "openWizard": "啟動精靈",
       "openGitHub": "在 GitHub 查看完整雙語更新日誌"
-    },
-    "quotas": {
-      "pillLabel": "模型額度",
-      "showBar": "顯示狀態列",
-      "lowCount": "{{count}} 項偏低",
-      "activeCount": "{{count}} 家上線",
-      "check": "查看"
-    },
-    "statusBarMode": {
-      "title": "底部模型額度狀態列",
-      "description": "設定底部狀態列的顯示策略：全視圖常駐、僅專案工作區顯示，或隱藏。",
-      "menuAria": "模型額度狀態列顯示模式",
-      "always": "始終顯示",
-      "projectsOnly": "僅專案視圖",
-      "hidden": "隱藏",
-      "descriptionEnabled_one": "設定 {{count}} 家已啟用 AI 模型廠商剩餘額度的顯示方式：永遠顯示、僅於專案檢視顯示，或收納於側邊欄額度膠囊中。",
-      "descriptionEnabled_other": "設定 {{count}} 家已啟用 AI 模型廠商剩餘額度的顯示方式：永遠顯示、僅於專案檢視顯示，或收納於側邊欄額度膠囊中。",
-      "descriptionStandalone": "設定底部狀態列的顯示方式：永遠顯示、僅在專案檢視顯示，或隱藏。在「設定 → AI 程式」中啟用外部工具後，會顯示外部額度與側邊欄額度按鈕。"
     },
     "shell": {
       "switchClassic": "切換回經典窄圖示軌",
@@ -7384,7 +7367,6 @@
       "appearance": {
         "appIconDescWindows": "選擇工作列與視窗切換器中顯示的應用程式圖示。"
       },
-      "statusBarEngineeringHint": "僅在工程模式或緊湊狀態列中顯示。",
       "linear": {
         "description": "Linear 在 Pelago 中的用法、設定清單、技能與提示範例。",
         "notConnectedTitle": "連接 Linear 以啟用 Linear 技能",
@@ -7491,33 +7473,14 @@
       "statusBarEngineeringOnlyHint": "僅在工程模式有效。"
     },
     "cmdJ": {
-      "statusBarAlwaysTitle": "狀態列：始終顯示底部狀態列",
-      "statusBarAlwaysDesc": "在所有視圖保留底部狀態列（膠囊 Dock / 懸浮膠囊 / 緊湊列），隨時查看目前工作區與已啟用模型狀態。",
-      "statusBarProjectsTitle": "狀態列：僅在專案工作區顯示",
-      "statusBarProjectsDesc": "簡報、員工工位與組織圖隱藏狀態列，透過左欄底部膠囊隨時查看額度。",
-      "statusBarHiddenTitle": "狀態列：隱藏（改用左欄額度膠囊）",
-      "statusBarHiddenDesc": "全視圖隱藏底部狀態列，保留左欄底部「模型額度」膠囊一鍵展開。",
       "toggleShellTitle": "切換殼層佈局（公司工作台 / 經典圖示軌）",
       "toggleShellDesc": "在左側的員工清單和一欄窄圖示之間切換。",
       "whatsNewTitle": "查看本版更新說明（What’s New）",
       "whatsNewDesc": "離線瀏覽內建的中英雙語 Pelago 版本變更摘要。",
-      "quotaStyleDockTitle": "額度列形態：圓角膠囊 Dock",
-      "quotaStyleDockDesc": "在底部外托盤以圓角懸浮膠囊呈現目前工作區與已啟用模型狀態。",
-      "quotaStyleFloatingTitle": "額度列形態：懸浮磨砂膠囊",
-      "quotaStyleFloatingDesc": "左下角懸浮毛玻璃額度膠囊，不佔用底部縱向高度。",
-      "quotaStyleCompactTitle": "額度列形態：經典緊湊列",
-      "quotaStyleCompactDesc": "使用高密度 24px 經典通欄模型額度狀態列。",
-      "statusBarHiddenSimpleTitle": "狀態列：隱藏底部狀態列",
-      "statusBarHiddenSimpleDesc": "在所有頁面隱藏底部狀態列，可隨時透過「檢視 → 外觀」或 Ctrl+K 重新開啟。",
-      "statusBarProjectsSimpleDesc": "在簡報、員工工位與組織架構頁隱藏底部列，僅在程式碼專案中顯示。",
-      "companyStatusBarDockTitle": "公司模式狀態列：膠囊托盤",
-      "companyStatusBarFloatingTitle": "公司模式狀態列：懸浮膠囊",
-      "companyStatusBarCompactTitle": "公司模式狀態列：緊湊底列",
-      "quotaStyleCompactStandaloneDesc": "使用經典高密度 24px 全寬底部狀態列。",
-      "quotaStyleDockCountDesc_one": "將 {{count}} 家已啟用廠商的模型額度以懸浮圓角膠囊呈現於底部托盤。",
-      "quotaStyleDockCountDesc_other": "將 {{count}} 家已啟用廠商的模型額度以懸浮圓角膠囊呈現於底部托盤。",
-      "quotaStyleDockStandaloneDesc": "將公司模式狀態列以懸浮圓角膠囊顯示在底部（在「設定 → AI 程式」中啟用外部工具後，會自動顯示對應額度）。",
-      "quotaStyleFloatingStandaloneDesc": "在左下角以精巧霧面懸浮膠囊顯示狀態，不佔用底部列高度。"
+      "quotaShowTitle": "顯示模型額度",
+      "quotaShowDesc": "在左側欄底部顯示簡潔的模型額度卡片。",
+      "quotaHideTitle": "隱藏模型額度",
+      "quotaHideDesc": "隱藏模型額度卡片，可隨時在 設定 → 外觀 重新開啟。"
     },
     "founder": {
       "pendingApproval": "改名已提交，等待批准。",
@@ -7663,37 +7626,9 @@
       "fullReplySavedNotice": "完整回覆已儲存至 {{path}}"
     },
     "quotaBar": {
-      "styleTitle": "額度狀態列形態",
-      "styleDesc": "自由選擇底部狀態列在公司工作台中的顯示形態（圓角膠囊 Dock、懸浮磨砂膠囊或經典緊湊列）。",
-      "styleDock": "圓角膠囊 Dock",
-      "styleFloating": "懸浮磨砂膠囊",
-      "styleCompact": "經典緊湊列",
-      "badgeRecommended": "預設推薦",
-      "badgeCompactHeight": "省縱向高度",
-      "badgeDense": "高密度",
-      "quietTitle": "摺疊閒置噪點項",
-      "quietDesc": "在 Dock 模式下，無待辦或未連線遠端主機時自動隱藏「本機」與「一切就緒」標籤。",
-      "unitToggleAria": "額度百分比口徑：{{label}}",
-      "unitRemaining": "顯示剩餘 %",
-      "unitUsed": "顯示已用 %",
-      "inactiveHint": "選擇任一形態將切換至公司模式，變更立即生效。",
       "modelFabric": "模型路由中心",
-      "styleDescEnabled": "選擇 {{count}} 家已啟用模型廠商的額度列在公司工作台中的顯示樣式（底部托盤、懸浮膠囊或緊湊列）。",
-      "styleDescStandalone": "選擇公司工作台底部狀態列的顯示樣式（底部托盤、懸浮膠囊或緊湊列）。在「設定 → AI 程式」中啟用外部工具後，這裡會顯示對應額度。",
-      "activeBots": "{{count}} 員工就緒",
-      "workingBots": "{{working}} 執行中 · {{total}} 線上",
-      "delegationsActive": "{{count}} 協作中",
-      "delegationsIdle": "暫無協作",
-      "workspacesCount": "{{count}} 工作區",
-      "approvalsCount": "{{count}} 待核准",
-      "diskSpace": "磁碟空間",
-      "pulseAria": "公司即時狀態",
-      "openOrgTip": "開啟組織架構",
-      "openInboxTip": "開啟簡報與待辦收件匣",
-      "openWorkspacesTip": "切換至專案工作區",
       "openModelsTip": "開啟模型路由與分級策略",
-      "quickCommandTip": "開啟快速搜尋與命令",
-      "modelFabricDockShort": "模型路由中心"
+      "activeBots": "{{count}} 員工就緒"
     },
     "org": {
       "viewModeAria": "組織架構檢視模式",
@@ -11787,6 +11722,42 @@
         "referenceCount_one": "{{count}} 條引用",
         "referenceCount_other": "{{count}} 條引用"
       }
+    },
+    "quotaCard": {
+      "titleRemaining": "剩餘額度",
+      "titleUsed": "已用額度",
+      "titleEmpty": "模型額度",
+      "groupAria": "模型額度",
+      "topbarEntry": "額度",
+      "moreCount": "還有 {{count}} 個",
+      "moreActionsAria": "更多額度操作",
+      "hideAction": "隱藏模型額度",
+      "hiddenToast": "模型額度已隱藏，可在 設定 → 外觀 中重新開啟。",
+      "openSettings": "設定",
+      "visibleServices": "顯示的服務",
+      "exhaustedShort": "已用完",
+      "runningLow": "即將用完",
+      "loading": "讀取中…",
+      "unavailable": "讀不到",
+      "retry": "重試",
+      "retrying": "重試中…",
+      "signedOut": "未登入",
+      "signIn": "去登入",
+      "payAsYouGo": "按量付費",
+      "balanceLabel": "餘額",
+      "insufficientBalance": "餘額不足",
+      "emptyText": "還沒有模型服務",
+      "addService": "新增服務",
+      "resetsNow": "即將恢復",
+      "resetsTodayShort": "{{time}} 恢復",
+      "resetsAtTitle": "{{time}} 恢復",
+      "viewQuota": "查看模型額度",
+      "alertLow": "查看模型額度，{{name}} 即將用完",
+      "alertExhausted": "查看模型額度，{{name}} 已用完",
+      "ariaMetricRemaining": "{{window}} 剩餘 {{percent}}%",
+      "ariaMetricUsed": "{{window}} 已用 {{percent}}%",
+      "settingTitle": "顯示模型額度",
+      "settingDesc": "在左側欄底部顯示簡潔的模型額度卡片。"
     }
   },
   "crashReport": {

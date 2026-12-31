@@ -10,8 +10,8 @@ import { useAppStore } from '@/store/index'
 import {
   setPelagoIdeDedicatedEditorWorktree
 } from '@/pelago-shell/pelago-ide-layout-store'
-import { PelagoQuotaBarConfigurator } from '@/pelago-shell/PelagoQuotaBarConfigurator'
-import { getPelagoQuotaStyleQuickActions } from '@/components/cmd-j/pelago-quota-quick-actions'
+import { PelagoStatusBarModeSetting } from '@/pelago-shell/PelagoAppearanceShellControls'
+import { getPelagoExperienceModeQuickActions } from '@/components/cmd-j/pelago-experience-mode-quick-actions'
 import { AppRail } from '@/components/app-rail/AppRail'
 import { PelagoDomainSubBar } from '@/components/app-rail/PelagoDomainSubBar'
 import {
@@ -240,21 +240,21 @@ describe('W2-A [二.9] Render-time cloud quarantine, descriptions, quota copy, e
     const accounts = buildCapabilitySettingsSections(navOptions).find((s) => s.id === 'accounts')
     expect(accounts?.description).not.toContain('MiniMax')
 
-    const { rerender } = render(<PelagoQuotaBarConfigurator />)
+    render(<PelagoStatusBarModeSetting />)
+    expect(screen.getByRole('switch', { name: 'Show model quota' })).toBeTruthy()
     expect(document.body.textContent).not.toContain('12-provider')
     expect(document.body.textContent).not.toContain('all 12 AI model providers')
     expect(document.body.textContent).not.toContain('hide behind the sidebar Quotas pill')
 
-    const standaloneActions = getPelagoQuotaStyleQuickActions()
-    expect(standaloneActions[0]?.description).not.toContain('12-provider')
+    for (const action of getPelagoExperienceModeQuickActions()) {
+      expect(action.description ?? '').not.toContain('12-provider')
+      expect(action.title).not.toContain('Capsule Dock')
+    }
 
-    useAppStore.setState({ settings: makeSettings({ pelagoEnabledExternalAgents: ['claude'] }) })
-    rerender(<PelagoQuotaBarConfigurator />)
-    expect(document.body.textContent).toContain('1-provider')
-    expect(document.body.textContent).toContain('hide behind the sidebar Quotas pill')
-    expect(getPelagoQuotaStyleQuickActions()[0]?.description).toContain('1 enabled provider')
-
-    for (const entry of getPelagoQuotaBarSearchEntries()) {
+    const searchEntries = getPelagoQuotaBarSearchEntries()
+    expect(searchEntries).toHaveLength(1)
+    expect(searchEntries[0]?.title).toBe('Show model quota')
+    for (const entry of searchEntries) {
       expect(entry.description ?? '').not.toContain('12-provider')
     }
   })

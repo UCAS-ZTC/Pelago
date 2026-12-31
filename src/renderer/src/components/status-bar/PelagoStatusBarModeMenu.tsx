@@ -11,7 +11,6 @@ import {
 } from 'lucide-react'
 import {
   usePelagoExperienceMode,
-  usePelagoWorkspaceTier,
   type PelagoExperienceMode
 } from '@/app-shell/appearance/pelago-experience-mode-store'
 import { switchPelagoExperienceModeWithContinuity } from '@/pelago-shell/pelago-mode-workspace-memory'
@@ -30,10 +29,6 @@ import {
 } from '@/components/ui/dropdown-menu'
 import { cn } from '@/lib/class-names'
 import { useTranslate } from '@/i18n/use-translate'
-import {
-  setPelagoStatusBarStyle,
-  usePelagoStatusBarStyle
-} from '@/pelago-shell/pelago-atelier-preferences'
 import { useAppStore } from '@/store/index'
 import { STATUS_BAR_CONTEXT_MENU_EXEMPT_PROPS } from './composition/status-bar-context-menu-policy'
 
@@ -50,8 +45,6 @@ export function PelagoStatusBarModeMenu({
 }): React.JSX.Element {
   const t = useTranslate()
   const mode = usePelagoExperienceMode()
-  const workspaceTier = usePelagoWorkspaceTier()
-  const quotaStyle = usePelagoStatusBarStyle()
 
   const modeLabel =
     mode === 'pro'
@@ -170,32 +163,6 @@ export function PelagoStatusBarModeMenu({
             </DropdownMenuRadioItem>
           ))}
         </DropdownMenuRadioGroup>
-        {workspaceTier === 'simple' ? (
-          <>
-            <DropdownMenuSeparator />
-            <DropdownMenuLabel>
-              {t('pelago.quotaBar.styleTitle', 'Quota bar style')}
-            </DropdownMenuLabel>
-            <DropdownMenuRadioGroup
-              value={quotaStyle}
-              onValueChange={(value) => {
-                if (value === 'dock' || value === 'floating' || value === 'compact') {
-                  setPelagoStatusBarStyle(value)
-                }
-              }}
-            >
-              <DropdownMenuRadioItem value="dock" indicator="check">
-                {t('pelago.quotaBar.styleDock', 'Capsule Dock')}
-              </DropdownMenuRadioItem>
-              <DropdownMenuRadioItem value="floating" indicator="check">
-                {t('pelago.quotaBar.styleFloating', 'Floating Pill')}
-              </DropdownMenuRadioItem>
-              <DropdownMenuRadioItem value="compact" indicator="check">
-                {t('pelago.quotaBar.styleCompact', 'Compact Bar')}
-              </DropdownMenuRadioItem>
-            </DropdownMenuRadioGroup>
-          </>
-        ) : null}
         <DropdownMenuSeparator />
         {showFloatingTerminalToggle ? (
           <DropdownMenuItem

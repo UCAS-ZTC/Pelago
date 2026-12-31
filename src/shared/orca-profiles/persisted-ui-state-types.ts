@@ -229,6 +229,8 @@ export type PersistedUIState = {
   projectOrderManualDefaultNoticeDismissed?: boolean
   /** One-shot notice that usage meters show percent used, not remaining; absent resolves on load (new profiles dismissed, upgraded see it once). */
   usagePercentageDisplayChangeNoticeDismissed?: boolean
+  /** The saved display was turned to what is left once; a later choice of the owner stays. */
+  usagePercentageShowsRemaining?: boolean
   /** One-time Compact notice; load decides eligibility before filling missing preferences. */
   statusBarCompactChangeNoticeDismissed?: boolean
   /** Retired Alpha banner dismissal; kept because a paired client from an older build may still send it. */

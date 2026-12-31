@@ -93,7 +93,7 @@ export function computePelagoStageMetrics(input: {
   ideLayout: PelagoIdeLayoutState
   ideLeftWidth: number
   hasAgentPanelMounted: boolean
-  barKey: string
+  ideStatusBarRendered: boolean
 }): {
   isFramedStage: boolean
   needsLeftStageMargin: boolean
@@ -110,7 +110,7 @@ export function computePelagoStageMetrics(input: {
     ideLayout,
     ideLeftWidth,
     hasAgentPanelMounted,
-    barKey
+    ideStatusBarRendered
   } = input
   const isFramedStage = !layout.zenMode && !isEngineeringMode
   const needsLeftStageMargin =
@@ -130,7 +130,7 @@ export function computePelagoStageMetrics(input: {
   const ideFitKey = visibility.showCursorIdeChrome
     ? `${visibility.showCursorIdeLayout}:${ideLayout.leftOpen}:${ideLayout.leftWidth}|${ideLayout.bottomOpen}:${ideLayout.bottomTab}:${ideLayout.bottomHeight}:${ideLayout.bottomMaximized}|${ideLayout.rightAgentOpen}:${ideLayout.rightAgentWidth}`
     : 'off'
-  const fitGeometryKey = `${visibility.showDesktopSidebar ? sidebarMode : 'hidden'}|${visibility.showInlineProjectsTree}|${visibility.showInlineContextDrawer}|${visibility.showDesktopRightSidebar}|${layout.zenMode}|${isEngineeringMode}|${ideFitKey}|${barKey}`
+  const fitGeometryKey = `${visibility.showDesktopSidebar ? sidebarMode : 'hidden'}|${visibility.showInlineProjectsTree}|${visibility.showInlineContextDrawer}|${visibility.showDesktopRightSidebar}|${layout.zenMode}|${isEngineeringMode}|${ideFitKey}|${ideStatusBarRendered}`
 
   return {
     isFramedStage,

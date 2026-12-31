@@ -1,107 +1,87 @@
-// Compact bottom footer inside PelagoCompanySidebar: conditional Quotas pill, Mobile link, status bar mode/style popover, Settings, and Help menu.
-import { Code2, Gauge, Layers, LifeBuoy, MoreHorizontal, Settings, Smartphone, Sparkles } from 'lucide-react'
+// Compact bottom footer inside PelagoCompanySidebar: conditional cleanup/remote status row, model quota card, and bottom utility row.
+import React from 'react'
 import {
-  exitPelagoZenMode,
-  usePelagoExperienceMode,
+  Code2,
+  Focus,
+  LifeBuoy,
+  MoreHorizontal,
+  Settings,
+  Smartphone,
+  Sparkles
+} from 'lucide-react'
+import {
+  togglePelagoZenMode,
   usePelagoWorkspaceTier
 } from '@/app-shell/appearance/pelago-experience-mode-store'
-import { switchPelagoWorkspaceTier } from './pelago-mode-workspace-memory'
+import { lazyWithRetry } from '@/app-shell/startup/lazy-with-retry'
 import { navigateFromRail } from '@/components/app-rail/app-rail-navigation'
 import { openPelagoSupportAssistant } from '@/components/pelago-support/pelago-support-events'
+import { WorkspaceCleanupStatusChip } from '@/components/workspace-cleanup/removal/run/WorkspaceCleanupStatusChip'
 import { openPelagoWelcomeWizard } from '@/components/ztc-dashboard/pelago-onboarding-preferences'
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
-  DropdownMenuLabel,
-  DropdownMenuRadioGroup,
-  DropdownMenuRadioItem,
   DropdownMenuSeparator,
   DropdownMenuTrigger
 } from '@/components/ui/dropdown-menu'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { useTranslate } from '@/i18n/use-translate'
 import { cn } from '@/lib/class-names'
+import { useFloatingWorkspaceShortcutLabel } from '@/lib/keyboard/with-shortcut-hint'
 import { useAppStore } from '@/store/index'
-import type { ExecutionHostId } from '../../../shared/execution-host/execution-host'
-import { PelagoSidebarQuotasPill } from './PelagoSidebarQuotasPill'
-import {
-  setPelagoStatusBarStyle,
-  usePelagoStatusBarStyle,
-  type PelagoStatusBarStyle
-} from './pelago-atelier-preferences'
-import {
-  setPelagoStatusBarMode,
-  usePelagoStatusBarMode,
-  type PelagoStatusBarMode
-} from './pelago-shell-preferences'
-import { registerPelagoSidebarDockSlot } from './pelago-sidebar-dock-slot'
+import { selectFloatingWorkspaceHasUnread } from '@/store/workspaces/floating/floating-workspace-unread-selector'
+import { isOwnedSshTargetId } from '../../../shared/execution-host/execution-host'
+import { isListedRemoteServer } from '../../../shared/remote-runtime/host-catalog/runtime-environments'
+import { switchPelagoWorkspaceTier } from './pelago-mode-workspace-memory'
+import { DockFloatingTerminalButton } from './PelagoQuotaDockPills'
+import { PelagoSidebarQuotaCard } from './PelagoSidebarQuotaCard'
+
+const SshStatusSegment = lazyWithRetry(() =>
+  import('@/components/status-bar/host-connections/SshStatusSegment').then((module) => ({
+    default: module.SshStatusSegment
+  }))
+)
 
 export function PelagoSidebarFooter({
-  hostId,
   activeView,
   appVersion,
-  statusBarRendered,
   showRailOptions = false,
-  enableSidebarDockSlot = false,
   onChangeSidebarMode,
   onAfterNavigate,
   onOpenWhatsNew,
   onOpenFeedback
 }: {
-  hostId: ExecutionHostId
   activeView: string
   appVersion: string
-  statusBarRendered: boolean
   showRailOptions?: boolean
-  enableSidebarDockSlot?: boolean
   onChangeSidebarMode?: (next: 'expanded' | 'rail' | 'hidden') => void
   onAfterNavigate?: () => void
   onOpenWhatsNew: () => void
   onOpenFeedback: () => void
 }): React.JSX.Element {
   const t = useTranslate()
-  const experienceMode = usePelagoExperienceMode()
   const workspaceTier = usePelagoWorkspaceTier()
-  const statusBarMode = usePelagoStatusBarMode()
-  const statusBarStyle = usePelagoStatusBarStyle()
+  const statusBarItems = useAppStore((s) => s.statusBarItems)
+  const sshTargetLabels = useAppStore((s) => s.sshTargetLabels)
+  const runtimeEnvironments = useAppStore((s) => s.runtimeEnvironments)
+  const floatingTerminalEnabled = useAppStore((s) => s.settings?.floatingTerminalEnabled === true)
+  const floatingTerminalTriggerLocation = useAppStore(
+    (s) => s.settings?.floatingTerminalTriggerLocation ?? 'status-bar'
+  )
+  const floatingWorkspacePanelOpen = useAppStore((s) => s.floatingWorkspacePanelOpen)
+  const hasFloatingUnread = useAppStore(selectFloatingWorkspaceHasUnread)
+  const floatingTerminalShortcut = useFloatingWorkspaceShortcutLabel('floatingTerminal.toggle')
 
-  const modeChoices: { value: PelagoStatusBarMode; label: string }[] = [
-    { value: 'always', label: t('pelago.statusBarMode.always', 'Always show') },
-    { value: 'projects-only', label: t('pelago.statusBarMode.projectsOnly', 'Projects only') },
-    { value: 'hidden', label: t('pelago.statusBarMode.hidden', 'Hidden') }
-  ]
-
-  const styleChoices: { value: PelagoStatusBarStyle; label: string }[] = [
-    { value: 'dock', label: t('pelago.quotaBar.styleDock', 'Capsule Dock') },
-    { value: 'floating', label: t('pelago.quotaBar.styleFloating', 'Floating Pill') },
-    { value: 'compact', label: t('pelago.quotaBar.styleCompact', 'Compact Bar') }
-  ]
-
-  const chooseStatusBarMode = (mode: PelagoStatusBarMode) => {
-    setPelagoStatusBarMode(mode)
-    if (mode !== 'hidden') {
-      if (experienceMode === 'zen') {
-        exitPelagoZenMode()
-      }
-      if (!useAppStore.getState().statusBarVisible) {
-        useAppStore.getState().setStatusBarVisible(true)
-      }
-    }
-  }
-
-  const chooseStatusBarStyle = (next: PelagoStatusBarStyle) => {
-    setPelagoStatusBarStyle(next)
-    if (workspaceTier !== 'simple') {
-      switchPelagoWorkspaceTier('simple')
-    }
-    if (statusBarMode === 'hidden') {
-      setPelagoStatusBarMode('always')
-    }
-    if (!useAppStore.getState().statusBarVisible) {
-      useAppStore.getState().setStatusBarVisible(true)
-    }
-  }
+  const hasRemoteHosts =
+    runtimeEnvironments.some(isListedRemoteServer) ||
+    Array.from(sshTargetLabels.keys()).some((id) => !isOwnedSshTargetId(id))
+  const showSshSegment = statusBarItems.includes('ssh') && hasRemoteHosts
+  const showFloatingTerminalButton =
+    floatingTerminalEnabled && floatingTerminalTriggerLocation === 'status-bar'
+  const floatingTerminalActionLabel = floatingWorkspacePanelOpen
+    ? t('auto.components.status.bar.floatingWorkspace.minimize', 'Minimize Floating Workspace')
+    : t('auto.components.status.bar.floatingWorkspace.show', 'Show Floating Workspace')
 
   const openMobile = () => {
     navigateFromRail(() => {
@@ -116,14 +96,20 @@ export function PelagoSidebarFooter({
 
   return (
     <div className="flex shrink-0 flex-col gap-2 border-t border-sidebar-border/45 p-2">
-      {enableSidebarDockSlot ? (
-        <div
-          ref={registerPelagoSidebarDockSlot}
-          data-pelago-sidebar-dock-slot=""
-          className="empty:hidden"
-        />
-      ) : null}
-      {!statusBarRendered ? <PelagoSidebarQuotasPill hostId={hostId} /> : null}
+      <div
+        data-pelago-sidebar-aux-row=""
+        className="flex flex-wrap items-center gap-1.5 px-1 empty:hidden"
+      >
+        <WorkspaceCleanupStatusChip />
+        {showSshSegment ? (
+          <React.Suspense fallback={null}>
+            <SshStatusSegment />
+          </React.Suspense>
+        ) : null}
+      </div>
+
+      <PelagoSidebarQuotaCard variant="card" />
+
       <div className="flex items-center justify-between gap-1">
         <div className="flex min-w-0 items-center gap-1">
           <button
@@ -177,60 +163,14 @@ export function PelagoSidebarFooter({
         </div>
 
         <div className="flex shrink-0 items-center gap-0.5">
-          <DropdownMenu modal={false}>
-            <DropdownMenuTrigger asChild>
-              <button
-                type="button"
-                data-pelago-statusbar-menu=""
-                aria-label={t('pelago.statusBarMode.menuAria', 'Model quota bar visibility')}
-                title={t('pelago.statusBarMode.menuAria', 'Model quota bar visibility')}
-                className="inline-flex size-6 items-center justify-center rounded-md text-sidebar-foreground/65 transition-colors hover:bg-sidebar-accent/60 hover:text-sidebar-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring"
-              >
-                <Gauge className="size-3.5" aria-hidden />
-              </button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent
-              side="top"
-              align="start"
-              collisionPadding={{ top: 8, bottom: 32, left: 8, right: 8 }}
-            >
-              <DropdownMenuLabel>
-                {t('pelago.statusBarMode.title', 'Model quota status bar')}
-              </DropdownMenuLabel>
-              <DropdownMenuRadioGroup
-                value={statusBarMode}
-                onValueChange={(value) => {
-                  if (value === 'always' || value === 'projects-only' || value === 'hidden') {
-                    chooseStatusBarMode(value)
-                  }
-                }}
-              >
-                {modeChoices.map((choice) => (
-                  <DropdownMenuRadioItem key={choice.value} value={choice.value} indicator="check">
-                    <span>{choice.label}</span>
-                  </DropdownMenuRadioItem>
-                ))}
-              </DropdownMenuRadioGroup>
-              <DropdownMenuSeparator />
-              <DropdownMenuLabel>
-                {t('pelago.quotaBar.styleTitle', 'Quota bar style')}
-              </DropdownMenuLabel>
-              <DropdownMenuRadioGroup
-                value={statusBarStyle}
-                onValueChange={(value) => {
-                  if (value === 'dock' || value === 'floating' || value === 'compact') {
-                    chooseStatusBarStyle(value)
-                  }
-                }}
-              >
-                {styleChoices.map((choice) => (
-                  <DropdownMenuRadioItem key={choice.value} value={choice.value} indicator="check">
-                    <span>{choice.label}</span>
-                  </DropdownMenuRadioItem>
-                ))}
-              </DropdownMenuRadioGroup>
-            </DropdownMenuContent>
-          </DropdownMenu>
+          {showFloatingTerminalButton ? (
+            <DockFloatingTerminalButton
+              actionLabel={floatingTerminalActionLabel}
+              shortcut={floatingTerminalShortcut}
+              showAttentionDot={!floatingWorkspacePanelOpen && hasFloatingUnread}
+              variant="dock"
+            />
+          ) : null}
 
           <button
             type="button"
@@ -317,26 +257,27 @@ export function PelagoSidebarFooter({
               ) : null}
               <DropdownMenuSeparator />
               <DropdownMenuItem
-                data-pelago-toggle-tier-menu=""
+                data-pelago-toggle-zen-menu=""
                 onSelect={() => {
                   onAfterNavigate?.()
-                  switchPelagoWorkspaceTier(workspaceTier === 'pro' ? 'simple' : 'pro')
+                  togglePelagoZenMode()
                 }}
               >
-                {workspaceTier === 'pro' ? (
-                  <>
-                    <Sparkles className="size-3.5" aria-hidden />
-                    <span>{t('pelago.shell.switchCompanyMode', 'Switch to Company Mode')}</span>
-                  </>
-                ) : (
-                  <>
-                    <Layers className="size-3.5" aria-hidden />
-                    <span>
-                      {t('pelago.shell.switchEngineeringMode', 'Switch to Engineering Mode')}
-                    </span>
-                  </>
-                )}
+                <Focus className="size-3.5" aria-hidden />
+                <span>{t('ztc.mode.zenTitle', 'Zen Focus')}</span>
               </DropdownMenuItem>
+              {workspaceTier === 'pro' ? (
+                <DropdownMenuItem
+                  data-pelago-toggle-tier-menu=""
+                  onSelect={() => {
+                    onAfterNavigate?.()
+                    switchPelagoWorkspaceTier('simple')
+                  }}
+                >
+                  <Sparkles className="size-3.5" aria-hidden />
+                  <span>{t('pelago.shell.switchCompanyMode', 'Switch to Company Mode')}</span>
+                </DropdownMenuItem>
+              ) : null}
             </DropdownMenuContent>
           </DropdownMenu>
         </div>

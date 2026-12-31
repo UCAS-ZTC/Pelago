@@ -1,16 +1,17 @@
-// Cmd+J quick actions for switching Pelago's Two-Tier Experience Modes (Company / Engineering + Zen Focus).
+// Cmd+J quick actions for switching Pelago's Two-Tier Experience Modes (Company / Engineering + Zen Focus) and model quota card visibility.
 import { Compass, Focus, Gauge, Layers, Sparkles } from 'lucide-react'
-import { hasAnyEnabledExternalAgents } from '../../../../shared/agent-launch/catalog/pelago-external-agent-policy'
-import { togglePelagoZenMode } from '@/app-shell/appearance/pelago-experience-mode-store'
+import {
+  exitPelagoZenMode,
+  getPelagoExperienceMode,
+  togglePelagoZenMode
+} from '@/app-shell/appearance/pelago-experience-mode-store'
 import { switchPelagoExperienceModeWithContinuity } from '@/pelago-shell/pelago-mode-workspace-memory'
 import { openPelagoWelcomeWizard } from '@/components/ztc-dashboard/pelago-onboarding-preferences'
 import { translate } from '@/i18n/i18n'
 import {
   openPelagoWhatsNewSheet,
-  setPelagoStatusBarMode
+  setPelagoQuotaVisible
 } from '@/pelago-shell/pelago-shell-preferences'
-import { useAppStore } from '@/store/index'
-import { getPelagoQuotaStyleQuickActions } from './pelago-quota-quick-actions'
 import type { CmdJQuickAction } from './quick-actions'
 
 export function getPelagoExperienceModeQuickActions(): CmdJQuickAction[] {
@@ -153,12 +154,12 @@ export function getPelagoExperienceModeQuickActions(): CmdJQuickAction[] {
       }
     },
     {
-      id: 'pelago-statusbar-always',
+      id: 'pelago-quota-show',
       kind: 'action',
-      title: translate('pelago.cmdJ.statusBarAlwaysTitle', 'Status Bar: Always Show Status Strip'),
+      title: translate('pelago.cmdJ.quotaShowTitle', 'Show Model Quota'),
       description: translate(
-        'pelago.cmdJ.statusBarAlwaysDesc',
-        'Keep the configurable bottom status bar (Dock, Floating Pill, or Compact Bar) visible across all views.'
+        'pelago.cmdJ.quotaShowDesc',
+        'Show the compact model quota card at the bottom of the left sidebar.'
       ),
       icon: Gauge,
       verbKeywords: [
@@ -166,91 +167,52 @@ export function getPelagoExperienceModeQuickActions(): CmdJQuickAction[] {
         'bar',
         'quota',
         'usage',
-        'always',
+        'show',
         '状态栏',
         '额度',
-        '常驻',
+        '模型额度',
+        '显示',
         '狀態列',
-        '額度'
+        '額度',
+        '顯示'
       ],
       isAvailable: () => ({ available: true }),
       run: async () => {
-        setPelagoStatusBarMode('always')
-        useAppStore.getState().setStatusBarVisible(true)
+        if (getPelagoExperienceMode() === 'zen') {
+          exitPelagoZenMode()
+        }
+        setPelagoQuotaVisible(true)
         return { status: 'ok' }
       }
     },
     {
-      id: 'pelago-statusbar-projects',
+      id: 'pelago-quota-hide',
       kind: 'action',
-      title: translate('pelago.cmdJ.statusBarProjectsTitle', 'Status Bar: Show in Projects Only'),
-      get description() {
-        return hasAnyEnabledExternalAgents(
-          useAppStore.getState().settings?.pelagoEnabledExternalAgents
-        )
-          ? translate(
-              'pelago.cmdJ.statusBarProjectsDesc',
-              'Hide the bottom bar on Briefing, Employee Desk, and Org Chart; access quotas from the sidebar pill.'
-            )
-          : translate(
-              'pelago.cmdJ.statusBarProjectsSimpleDesc',
-              'Hide the bottom bar on Briefing, Employee Desk, and Org Chart; show it only in coding Projects.'
-            )
-      },
+      title: translate('pelago.cmdJ.quotaHideTitle', 'Hide Model Quota'),
+      description: translate(
+        'pelago.cmdJ.quotaHideDesc',
+        'Hide the model quota card. Turn it back on anytime in Settings → Appearance.'
+      ),
       icon: Gauge,
       verbKeywords: [
         'status',
         'bar',
+        'hide',
         'quota',
-        'projects',
+        '隐藏',
         '状态栏',
         '额度',
-        '项目',
+        '模型额度',
+        '隱藏',
         '狀態列',
         '額度'
       ],
       isAvailable: () => ({ available: true }),
       run: async () => {
-        setPelagoStatusBarMode('projects-only')
-        useAppStore.getState().setStatusBarVisible(true)
+        setPelagoQuotaVisible(false)
         return { status: 'ok' }
       }
     },
-    {
-      id: 'pelago-statusbar-hidden',
-      kind: 'action',
-      get title() {
-        return hasAnyEnabledExternalAgents(
-          useAppStore.getState().settings?.pelagoEnabledExternalAgents
-        )
-          ? translate(
-              'pelago.cmdJ.statusBarHiddenTitle',
-              'Status Bar: Hide (Use Sidebar Quotas Pill)'
-            )
-          : translate('pelago.cmdJ.statusBarHiddenSimpleTitle', 'Status Bar: Hide Bottom Bar')
-      },
-      get description() {
-        return hasAnyEnabledExternalAgents(
-          useAppStore.getState().settings?.pelagoEnabledExternalAgents
-        )
-          ? translate(
-              'pelago.cmdJ.statusBarHiddenDesc',
-              'Hide the bottom bar everywhere and keep a quiet Quotas pill at the bottom of the company sidebar.'
-            )
-          : translate(
-              'pelago.cmdJ.statusBarHiddenSimpleDesc',
-              'Hide the bottom status bar everywhere. Re-enable anytime from View → Appearance or Ctrl+K.'
-            )
-      },
-      icon: Gauge,
-      verbKeywords: ['status', 'bar', 'hide', 'quota', '隐藏', '状态栏', '额度', '隱藏', '狀態列'],
-      isAvailable: () => ({ available: true }),
-      run: async () => {
-        setPelagoStatusBarMode('hidden')
-        return { status: 'ok' }
-      }
-    },
-    ...getPelagoQuotaStyleQuickActions(),
     {
       id: 'pelago-open-whats-new',
       kind: 'action',

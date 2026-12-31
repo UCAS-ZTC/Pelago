@@ -162,6 +162,16 @@ describe('existing-profile default cohorts', () => {
     expect(createStore().getSettings().showMobileButton).toBe(false)
   })
 
+  it('shows what is left of a quota, once for a saved profile, and then keeps what the owner chooses', async () => {
+    writeDataFile({ ...legacyProfile({ theme: 'dark' }), ui: { usagePercentageDisplay: 'used' } })
+    const existing = createStore()
+    expect(existing.getUI().usagePercentageDisplay).toBe('remaining')
+    existing.updateUI({ usagePercentageDisplay: 'used' })
+    await existing.flushAsync()
+    await closeTestStores()
+    expect(createStore().getUI().usagePercentageDisplay).toBe('used')
+  })
+
   it('deletes Orca chats with their workspace only for new profiles or an earlier opt-in', async () => {
     expect(createStore().getSettings().deleteOrcaChatsWithWorkspace).toBe(true)
     await closeTestStores()
@@ -424,7 +434,8 @@ describe('existing-profile default cohorts', () => {
         worktreeCardsIntroNoticeSeen: introSeen,
         worktreeCardsUpdateNoticeSeen: false,
         statusBarCompactChangeNoticeDismissed: compactDismissed,
-        usagePercentageDisplayChangeNoticeDismissed: !compactDismissed
+        // Its news, that the numbers say what was used, is no longer true.
+        usagePercentageDisplayChangeNoticeDismissed: true
       }
       writeDataFile({
         ...legacyProfile({ experimentalNewWorktreeCardStyle: newCards }),

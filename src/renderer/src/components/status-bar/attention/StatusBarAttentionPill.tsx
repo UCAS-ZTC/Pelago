@@ -1,8 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react'
-import { AlertCircle, CheckCircle2, Download, Loader2, RotateCcw } from 'lucide-react'
-import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
-import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
-import { useTranslate, type Translate } from '@/i18n/use-translate'
+import { Popover, PopoverContent } from '@/components/ui/popover'
+import { useTranslate } from '@/i18n/use-translate'
 import { useAppStore } from '@/store/index'
 import { agentCliUpdateHostTarget } from '@/store/slices/runtime-host-updates/agent-cli-updates'
 import { agentCliUpdateStartable } from '../../../../../shared/agent-launch/installation/agent-cli-update-runs'
@@ -20,111 +18,12 @@ import {
   type AttentionHostRow,
   type AttentionPopoverActions
 } from './StatusBarAttentionPopover'
+import {
+  StatusBarAttentionTrigger,
+  type StatusBarAttentionVariant
+} from './StatusBarAttentionTrigger'
 import { useStatusBarAttention, type AttentionHost } from './use-status-bar-attention'
 import type { RestartContinueAdmission } from '../../native-chat-recovery/offers/native-chat-restart-action-turn'
-
-function headlineIcon(headline: AttentionHeadline): React.ReactNode {
-  switch (headline.kind) {
-    case 'resume':
-      return <RotateCcw className="size-3" />
-    case 'resuming':
-      return <Loader2 className="size-3 animate-spin motion-reduce:animate-none" />
-    case 'failed':
-      return <AlertCircle className="size-3 text-status-warning-text" />
-    case 'resumed':
-      return <CheckCircle2 className="size-3 text-status-success" />
-    case 'updates':
-      return <Download className="size-3" />
-  }
-}
-
-function headlineLabel(headline: AttentionHeadline): string {
-  return headline.kind === 'resuming'
-    ? `${headline.done}/${headline.total}`
-    : String(headline.count)
-}
-
-function headlineAria(headline: AttentionHeadline, t: Translate): string {
-  switch (headline.kind) {
-    case 'resume':
-      return t(
-        'auto.components.status.bar.NativeChatResumeStatusSegment.labelCount',
-        '{{count}} agents to resume',
-        {
-          count: headline.count,
-          defaultValue_one: '{{count}} agent to resume'
-        }
-      )
-    case 'resuming':
-      return t(
-        'auto.components.status.bar.NativeChatResumeStatusSegment.resumingProgressLabel',
-        'Resuming agents {{value0}}/{{value1}}',
-        { value0: headline.done, value1: headline.total }
-      )
-    case 'failed':
-      // Why: an unconfirmed agent may still be working, so it is never called failed.
-      return headline.unconfirmed
-        ? t(
-            'auto.components.status.bar.NativeChatResumeStatusSegment.checkLabelCount',
-            '{{count}} agents to check',
-            {
-              count: headline.count,
-              defaultValue_one: '{{count}} agent to check'
-            }
-          )
-        : t(
-            'auto.components.status.bar.NativeChatResumeStatusSegment.chatsFailedLabel',
-            '{{count}} agents failed to resume',
-            {
-              count: headline.count,
-              defaultValue_one: '{{count}} agent failed to resume'
-            }
-          )
-    case 'resumed':
-      return t(
-        'auto.components.status.bar.NativeChatResumeStatusSegment.resumedLabelCount',
-        '{{count}} agents resumed',
-        { count: headline.count, defaultValue_one: '{{count}} agent resumed' }
-      )
-    case 'updates':
-      return updatesAria(headline.count, headline.attention, t)
-  }
-}
-
-/** Names the failure itself: "1 update needs attention", never "1 update, more waiting". */
-function updatesAria(count: number, attention: number, t: Translate): string {
-  if (attention >= count) {
-    return t('statusBar.attention.updatesNeedAttention', '{{count}} updates need attention', {
-      count,
-      defaultValue_one: '{{count}} update needs attention'
-    })
-  }
-  const updates = t('statusBar.attention.updatesCount', '{{count}} updates', {
-    count,
-    defaultValue_one: '{{count}} update'
-  })
-  if (attention === 0) {
-    return updates
-  }
-  return t('statusBar.attention.updatesWithAttention', '{{updates}}, {{attention}}', {
-    updates,
-    attention: t('statusBar.attention.needAttention', '{{count}} need attention', {
-      count: attention,
-      defaultValue_one: '{{count}} needs attention'
-    })
-  })
-}
-
-/** The pill's spoken name. The dot on an agent count means other items wait; on updates it
- *  means some of those updates need the person, which the updates wording already says. */
-function attentionPillAria(headline: AttentionHeadline, dot: boolean, t: Translate): string {
-  const label = headlineAria(headline, t)
-  return dot && headline.kind !== 'updates'
-    ? t('statusBar.attention.ariaWithMore', '{{headline}}, more waiting', {
-        headline: label
-      })
-    : label
-}
 
 export type StatusBarAttentionInput = Readonly<{
   hosts: readonly AttentionHostRow[]
@@ -172,13 +71,17 @@ function OpenablePill({
   headline,
   dot,
   handlers,
-  align = 'end'
+  align = 'end',
+  side = 'top',
+  variant = 'pill'
 }: {
   input: StatusBarAttentionInput
   headline: AttentionHeadline
   dot: boolean
   handlers: StatusBarAttentionHandlers
   align?: 'start' | 'end'
+  side?: 'top' | 'bottom' | 'right'
+  variant?: StatusBarAttentionVariant
 }): React.JSX.Element {
   const t = useTranslate()
   const [open, setOpen] = useState(false)
@@ -246,11 +149,6 @@ function OpenablePill({
     onUpdateCli: handlers.onUpdateCli,
     onUpdateAllClis: handlers.onUpdateAllClis
   }
-  const aria = attentionPillAria(headline, dot, t)
-  const tooltip =
-    headline.kind === 'updates'
-      ? t('statusBar.attention.updates', 'Updates')
-      : t('statusBar.attention.agents', 'Agents')
   return (
     <Popover
       open={open}
@@ -262,38 +160,14 @@ function OpenablePill({
       }}
     >
       {/* Always controlled; it stays closed while the popover is open, so the two never overlap. */}
-      <Tooltip open={tooltipOpen && !open} onOpenChange={setTooltipOpen}>
-        <TooltipTrigger asChild>
-          <PopoverTrigger asChild>
-            <button
-              type="button"
-              data-status-bar-attention=""
-              {...STATUS_BAR_CONTEXT_MENU_EXEMPT_PROPS}
-              // Why -ms-1: keeps the strip's 12px item gap rather than the bar's 16px.
-              className="-ms-1 inline-flex h-[18px] shrink-0 cursor-pointer items-center gap-1 rounded-full bg-foreground/[0.06] px-1.5 text-muted-foreground transition-colors hover:bg-foreground/10 hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring data-[state=open]:bg-foreground/10"
-              aria-label={aria}
-            >
-              <span className="relative inline-flex">
-                {headlineIcon(headline)}
-                {dot ? (
-                  // Why: warning-text, not warning, keeps 3:1 against the light bar.
-                  <span
-                    aria-hidden
-                    data-attention-dot=""
-                    className="pointer-events-none absolute -end-0.5 -top-0.5 size-1.5 rounded-full bg-status-warning-text ring-1 ring-[var(--bg-titlebar,var(--card))]"
-                  />
-                ) : null}
-              </span>
-              <span className="text-2xs tabular-nums text-foreground">
-                {headlineLabel(headline)}
-              </span>
-            </button>
-          </PopoverTrigger>
-        </TooltipTrigger>
-        <TooltipContent side="top" sideOffset={6}>
-          {tooltip}
-        </TooltipContent>
-      </Tooltip>
+      <StatusBarAttentionTrigger
+        headline={headline}
+        dot={dot}
+        variant={variant}
+        open={open}
+        tooltipOpen={tooltipOpen}
+        onTooltipOpenChange={setTooltipOpen}
+      />
       <PopoverContent
         ref={contentRef}
         tabIndex={-1}
@@ -313,7 +187,7 @@ function OpenablePill({
           }
         }}
         {...STATUS_BAR_CONTEXT_MENU_EXEMPT_PROPS}
-        side="top"
+        side={side}
         align={align}
         sideOffset={6}
         collisionPadding={{ top: 8, bottom: 32, left: 8, right: 8 }}
@@ -342,18 +216,30 @@ function OpenablePill({
 export function StatusBarAttentionPillPresenter({
   input,
   handlers,
-  align = 'end'
+  align = 'end',
+  side = 'top',
+  variant = 'pill'
 }: {
   input: StatusBarAttentionInput
   handlers: StatusBarAttentionHandlers
   align?: 'start' | 'end'
+  side?: 'top' | 'bottom' | 'right'
+  variant?: StatusBarAttentionVariant
 }): React.JSX.Element | null {
   const { headline, dot } = summarizeAttention(
     input.hosts.map((host) => host.summary),
     input.cliFact ? [...input.notices, input.cliFact] : input.notices
   )
   return headline ? (
-    <OpenablePill input={input} headline={headline} dot={dot} handlers={handlers} align={align} />
+    <OpenablePill
+      input={input}
+      headline={headline}
+      dot={dot}
+      handlers={handlers}
+      align={align}
+      side={side}
+      variant={variant}
+    />
   ) : null
 }
 
@@ -414,9 +300,13 @@ export function attentionHandlers(
 
 /** Replaces the resume and update status items. */
 export function StatusBarAttentionPill({
-  align = 'end'
+  align = 'end',
+  side = 'top',
+  variant = 'pill'
 }: {
   align?: 'start' | 'end'
+  side?: 'top' | 'bottom' | 'right'
+  variant?: StatusBarAttentionVariant
 } = {}): React.JSX.Element | null {
   const attention = useStatusBarAttention()
   return (
@@ -424,6 +314,8 @@ export function StatusBarAttentionPill({
       input={attention}
       handlers={attentionHandlers(attention.hosts, attention.cliGroups)}
       align={align}
+      side={side}
+      variant={variant}
     />
   )
 }

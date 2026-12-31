@@ -19,7 +19,6 @@ import { AgentIcon } from '@/components/agent/icons/AgentIcon'
 import { ClaudeIcon, MiniMaxIcon, OpenAIIcon, OpenCodeGoIcon } from '../accounts/provider-icons'
 import { useTranslate } from '@/i18n/use-translate'
 import { usePelagoWorkspaceTier } from '@/app-shell/appearance/pelago-experience-mode-store'
-import { usePelagoStatusBarStyle } from '@/pelago-shell/pelago-atelier-preferences'
 import { switchPelagoWorkspaceTier } from '@/pelago-shell/pelago-mode-workspace-memory'
 import { isStatusBarItemAvailable, isZcodeStatusBarItemAvailable } from './status-bar-agent-gating'
 import type { StatusBarController } from './use-status-bar-controller'
@@ -31,13 +30,10 @@ export function StatusBarVisibilityMenu({
 }): React.JSX.Element {
   const t = useTranslate()
   const isSimpleMode = usePelagoWorkspaceTier() === 'simple'
-  const statusBarStyle = usePelagoStatusBarStyle()
   const proBadgeLabel = t('ztc.statusBar.proBadge', 'Pro')
   const {
     detectedAgentIds,
     enabledExternalAgents,
-    hasEnabledExternalUsageProviders,
-    hasVisibleUsageMeters,
     menuOpen,
     menuPoint,
     ownerUsage,
@@ -46,10 +42,6 @@ export function StatusBarVisibilityMenu({
     statusBarItems,
     toggleStatusBarItem
   } = controller
-  const sshShownInSimpleSurface =
-    statusBarStyle === 'compact' ||
-    (statusBarStyle === 'dock' && (hasEnabledExternalUsageProviders || hasVisibleUsageMeters))
-  const sshRequiresProSwitch = isSimpleMode && !sshShownInSimpleSurface
   // Plugins moved here from its status bar icon; with the app rail on it lives on the rail instead.
   const showPlugins =
     useAppStore((s) => shouldShowPluginsStatusSegment(s.settings)) && !isPairedWebClientWindow()
@@ -230,19 +222,12 @@ export function StatusBarVisibilityMenu({
         <DropdownMenuCheckboxItem
           checked={statusBarItems.includes('ssh')}
           onCheckedChange={() => {
-            if (sshRequiresProSwitch) {
-              toggleProStatusBarItem('ssh', 'ssh')
-              return
-            }
             recordFeatureInteraction('ssh')
             toggleStatusBarItem('ssh')
           }}
         >
           <Server className="size-3.5" />
           {t('auto.components.status.bar.StatusBar.24ac89df1a', 'Remote Hosts')}
-          {sshRequiresProSwitch ? (
-            <DropdownMenuShortcut aria-hidden="true">{proBadgeLabel}</DropdownMenuShortcut>
-          ) : null}
         </DropdownMenuCheckboxItem>
         <DropdownMenuCheckboxItem
           checked={statusBarItems.includes('resource-usage')}

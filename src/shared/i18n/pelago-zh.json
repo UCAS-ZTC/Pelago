@@ -6833,7 +6833,8 @@
       "workingSection": "正在处理",
       "deletedConversationToast": "已删除「{{label}}」",
       "deletedConversationGeneric": "已删除对话",
-      "unreadSr": "有新消息"
+      "unreadSr": "有新消息",
+      "onlineCount": "{{count}} 人在线"
     },
     "topbar": {
       "toggleSidebar": "折叠/展开公司侧栏",
@@ -6922,24 +6923,6 @@
       "browseThemes": "浏览主题",
       "openWizard": "启动向导",
       "openGitHub": "在 GitHub 查看完整双语更新日志"
-    },
-    "quotas": {
-      "pillLabel": "模型额度",
-      "showBar": "显示状态栏",
-      "lowCount": "{{count}} 项偏低",
-      "activeCount": "{{count}} 家在线",
-      "check": "查看"
-    },
-    "statusBarMode": {
-      "title": "底部模型额度状态条",
-      "description": "设置底部状态条的显示策略：全视图常驻、仅项目工作区显示，或隐藏。",
-      "menuAria": "模型额度状态条显示模式",
-      "always": "始终显示",
-      "projectsOnly": "仅项目视图",
-      "hidden": "隐藏",
-      "descriptionEnabled_one": "设置 {{count}} 家已启用 AI 模型厂商剩余额度的展示方式：始终显示、仅在项目视图显示，或收纳于侧边栏额度胶囊中。",
-      "descriptionEnabled_other": "设置 {{count}} 家已启用 AI 模型厂商剩余额度的展示方式：始终显示、仅在项目视图显示，或收纳于侧边栏额度胶囊中。",
-      "descriptionStandalone": "设置底部状态栏的展示方式：始终显示、仅在项目视图显示，或隐藏。在「设置 → AI 程序」中启用外部工具后，会显示外部额度与侧边栏额度按钮。"
     },
     "shell": {
       "switchClassic": "切换回经典窄图标轨",
@@ -7384,7 +7367,6 @@
       "appearance": {
         "appIconDescWindows": "选择任务栏和窗口切换器中显示的应用图标。"
       },
-      "statusBarEngineeringHint": "仅在工程模式或紧凑状态栏中显示。",
       "linear": {
         "description": "Linear 在 Pelago 中的用法、设置清单、技能与提示示例。",
         "notConnectedTitle": "连接 Linear 以启用 Linear 技能",
@@ -7491,33 +7473,14 @@
       "statusBarEngineeringOnlyHint": "仅在工程模式有效。"
     },
     "cmdJ": {
-      "statusBarAlwaysTitle": "状态栏：始终显示底部状态条",
-      "statusBarAlwaysDesc": "在所有视图保留底部状态条（胶囊 Dock / 悬浮胶囊 / 紧凑条），随时查看当前工作区与已启用模型状态。",
-      "statusBarProjectsTitle": "状态栏：仅在项目工作区显示",
-      "statusBarProjectsDesc": "简报、员工工位与组织图隐藏状态条，通过左栏底部胶囊随时查看额度。",
-      "statusBarHiddenTitle": "状态栏：隐藏（改用左栏额度胶囊）",
-      "statusBarHiddenDesc": "全视图隐藏底部状态条，保留左栏底部「模型额度」胶囊一键展开。",
       "toggleShellTitle": "切换壳层布局（公司工作台 / 经典图标轨）",
       "toggleShellDesc": "在左侧的员工列表和一列窄图标之间切换。",
       "whatsNewTitle": "查看本版更新说明（What’s New）",
       "whatsNewDesc": "离线浏览内置的中英双语 Pelago 版本变更摘要。",
-      "quotaStyleDockTitle": "额度条形态：圆角胶囊 Dock",
-      "quotaStyleDockDesc": "在底部外托盘以圆角悬浮胶囊呈现当前工作区与已启用模型状态。",
-      "quotaStyleFloatingTitle": "额度条形态：悬浮磨砂胶囊",
-      "quotaStyleFloatingDesc": "左下角悬浮毛玻璃额度胶囊，不占用底部纵向高度。",
-      "quotaStyleCompactTitle": "额度条形态：经典紧凑条",
-      "quotaStyleCompactDesc": "使用高密度 24px 经典通栏模型额度状态条。",
-      "statusBarHiddenSimpleTitle": "状态栏：隐藏底部状态栏",
-      "statusBarHiddenSimpleDesc": "在所有页面隐藏底部状态栏，可随时通过「视图 → 外观」或 Ctrl+K 重新开启。",
-      "statusBarProjectsSimpleDesc": "在简报、员工工位和组织架构页隐藏底部栏，仅在代码项目中显示。",
-      "companyStatusBarDockTitle": "公司模式状态栏：胶囊托盘",
-      "companyStatusBarFloatingTitle": "公司模式状态栏：悬浮胶囊",
-      "companyStatusBarCompactTitle": "公司模式状态栏：紧凑底栏",
-      "quotaStyleCompactStandaloneDesc": "使用经典高密度 24px 全宽底部状态栏。",
-      "quotaStyleDockCountDesc_one": "将 {{count}} 家已启用厂商的模型额度以悬浮圆角胶囊呈现于底部托盘。",
-      "quotaStyleDockCountDesc_other": "将 {{count}} 家已启用厂商的模型额度以悬浮圆角胶囊呈现于底部托盘。",
-      "quotaStyleDockStandaloneDesc": "将公司模式状态栏以悬浮圆角胶囊显示在底部（在「设置 → AI 程序」中启用外部工具后，会自动显示对应额度）。",
-      "quotaStyleFloatingStandaloneDesc": "在左下角以紧凑磨砂悬浮胶囊展示状态，不占用底部栏高度。"
+      "quotaShowTitle": "显示模型额度",
+      "quotaShowDesc": "在左侧栏底部显示简洁的模型额度卡片。",
+      "quotaHideTitle": "隐藏模型额度",
+      "quotaHideDesc": "隐藏模型额度卡片，可随时在 设置 → 外观 重新开启。"
     },
     "founder": {
       "pendingApproval": "改名已提交，等待批准。",
@@ -7663,37 +7626,9 @@
       "fullReplySavedNotice": "完整回复已保存至 {{path}}"
     },
     "quotaBar": {
-      "styleTitle": "额度状态条形态",
-      "styleDesc": "自由选择底部状态条在公司工作台中的展示形态（圆角胶囊 Dock、悬浮磨砂胶囊或经典紧凑条）。",
-      "styleDock": "圆角胶囊 Dock",
-      "styleFloating": "悬浮磨砂胶囊",
-      "styleCompact": "经典紧凑条",
-      "badgeRecommended": "默认推荐",
-      "badgeCompactHeight": "省纵向高度",
-      "badgeDense": "高密度",
-      "quietTitle": "折叠空闲噪点项",
-      "quietDesc": "在 Dock 模式下，无待办或未连接远端主机时自动隐藏「本地」与「一切就绪」标签。",
-      "unitToggleAria": "额度百分比口径：{{label}}",
-      "unitRemaining": "显示剩余 %",
-      "unitUsed": "显示已用 %",
-      "inactiveHint": "选择任一形态将切换至公司模式，改动立即生效。",
       "modelFabric": "模型路由中心",
-      "styleDescEnabled": "选择 {{count}} 家已启用模型厂商的额度条在公司工作台中的展示样式（底部托盘、悬浮胶囊或紧凑栏）。",
-      "styleDescStandalone": "选择公司工作台底部状态栏的展示样式（底部托盘、悬浮胶囊或紧凑栏）。在「设置 → AI 程序」中启用外部工具后，这里会显示对应额度。",
-      "activeBots": "{{count}} 员工就绪",
-      "workingBots": "{{working}} 执行中 · {{total}} 在线",
-      "delegationsActive": "{{count}} 协作中",
-      "delegationsIdle": "暂无协作",
-      "workspacesCount": "{{count}} 工作区",
-      "approvalsCount": "{{count}} 待审批",
-      "diskSpace": "磁盘空间",
-      "pulseAria": "公司实时状态",
-      "openOrgTip": "打开组织架构",
-      "openInboxTip": "打开简报与待办收件箱",
-      "openWorkspacesTip": "切换至项目工作区",
       "openModelsTip": "打开模型路由与分级策略",
-      "quickCommandTip": "打开快速搜索与命令",
-      "modelFabricDockShort": "模型路由中心"
+      "activeBots": "{{count}} 员工就绪"
     },
     "org": {
       "viewModeAria": "组织架构视图模式",
@@ -11787,6 +11722,42 @@
         "referenceCount_one": "{{count}} 条引用",
         "referenceCount_other": "{{count}} 条引用"
       }
+    },
+    "quotaCard": {
+      "titleRemaining": "剩余额度",
+      "titleUsed": "已用额度",
+      "titleEmpty": "模型额度",
+      "groupAria": "模型额度",
+      "topbarEntry": "额度",
+      "moreCount": "还有 {{count}} 个",
+      "moreActionsAria": "更多额度操作",
+      "hideAction": "隐藏模型额度",
+      "hiddenToast": "模型额度已隐藏，可在 设置 → 外观 中重新开启。",
+      "openSettings": "设置",
+      "visibleServices": "显示的服务",
+      "exhaustedShort": "已用完",
+      "runningLow": "即将用完",
+      "loading": "读取中…",
+      "unavailable": "读不到",
+      "retry": "重试",
+      "retrying": "重试中…",
+      "signedOut": "没登录",
+      "signIn": "去登录",
+      "payAsYouGo": "按量付费",
+      "balanceLabel": "余额",
+      "insufficientBalance": "余额不足",
+      "emptyText": "还没有模型服务",
+      "addService": "添加服务",
+      "resetsNow": "即将恢复",
+      "resetsTodayShort": "{{time}} 恢复",
+      "resetsAtTitle": "{{time}} 恢复",
+      "viewQuota": "查看模型额度",
+      "alertLow": "查看模型额度，{{name}} 即将用完",
+      "alertExhausted": "查看模型额度，{{name}} 已用完",
+      "ariaMetricRemaining": "{{window}} 剩余 {{percent}}%",
+      "ariaMetricUsed": "{{window}} 已用 {{percent}}%",
+      "settingTitle": "显示模型额度",
+      "settingDesc": "在左侧栏底部显示简洁的模型额度卡片。"
     }
   },
   "crashReport": {
