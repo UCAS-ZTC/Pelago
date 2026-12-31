@@ -1,4 +1,5 @@
 // One employee, one folder and one stand-in for the owner's desk, asked by each engine in its own way.
+import { nativeChatScratchFolderFor } from '../native-chat/conversation-files/native-chat-scratch-folder'
 import { mkdir, mkdtemp, realpath, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -51,6 +52,9 @@ export async function createEngineBench() {
   await mkdir(join(home, 'memory'), { recursive: true })
   await mkdir(project, { recursive: true })
   await mkdir(scratchDir, { recursive: true })
+  /** The folder Pelago gives every chat, inside its own data folder. */
+  const chatScratchDir = nativeChatScratchFolderFor(join(root, '.orca'), 'chat-1')
+  await mkdir(chatScratchDir, { recursive: true })
   for (const name of ['notes.md', 'draft.md', 'SOUL.md', 'MEMORY.md', '.env', 'memory/a.md']) {
     await writeFile(join(home, name), `text of ${name}`)
   }
@@ -197,8 +201,14 @@ export async function createEngineBench() {
     context: async (_employee, input) => ({
       ...context(),
       ...(input.providerSessionId === 'agy-1'
-        ? { sessionTempDirs: [scratchDir], readonlyAllowedDirs: [...readonlyAllowedDirs, scratchDir] }
-        : {}),
+        ? {
+            sessionTempDirs: [scratchDir, chatScratchDir],
+            readonlyAllowedDirs: [...readonlyAllowedDirs, scratchDir, chatScratchDir]
+          }
+        : {
+            sessionTempDirs: [chatScratchDir],
+            readonlyAllowedDirs: [...readonlyAllowedDirs, chatScratchDir]
+          }),
       permissionMode: input.permission === 'ask' ? 'ask' : permission,
       onOtherEngine: true,
       signal: input.signal
@@ -266,6 +276,7 @@ export async function createEngineBench() {
     project,
     root,
     scratchDir,
+    chatScratchDir,
     bot,
     desk,
     sheets,

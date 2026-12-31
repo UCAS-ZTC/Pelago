@@ -357,5 +357,11 @@ export function isProtectedDirectRead(rawPath: string, scope: DirectReadScope = 
 
 /** True for a place where a command or a change needs an answer of its own, also when reading there is fine. */
 export function isProtectedPlace(rawPath: string, scope: DirectReadScope): boolean {
-  return isSensitiveWorkspaceSecretPath(rawPath) && !isPlainEmployeeFile(rawPath, scope)
+  const scratch = scope.actsForOwner === false ? [] : (scope.sessionTempDirs ?? []).map(posixPath)
+  return (
+    isSensitiveWorkspaceSecretPath(rawPath) &&
+    !isPlainEmployeeFile(rawPath, scope) &&
+    // The chat's own temporary folder lies in Pelago's data folder, which is protected as a whole.
+    !(scratch.length > 0 && isPlainFileIn(rawPath, scope, scratch))
+  )
 }

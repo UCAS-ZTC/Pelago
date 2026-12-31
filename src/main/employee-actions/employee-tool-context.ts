@@ -299,6 +299,8 @@ export async function employeeToolContext(
     ...(scratchDirs.length > 0
       ? {
           sessionTempDirs: scratchDirs,
+          // A result too long for the answer is kept where the employee may look into it with any program.
+          overflowBaseDir: chatScratchDir(input.sessionId) ?? undefined,
           readonlyAllowedDirs: [...mergeUniqueAllowedDirs(folders.readonlyAllowedDirs, scratchDirs)]
         }
       : {})
