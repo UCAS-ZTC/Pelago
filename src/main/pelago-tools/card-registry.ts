@@ -4,13 +4,18 @@ import { A2A_LIST_PEERS_CARD } from './cards/a2a_list_peers'
 import { APPROVAL_DECIDE_CARD } from './cards/approval_decide'
 import { APPROVAL_REQUEST_CARD } from './cards/approval_request'
 import { ARTIFACT_INSPECT_CARD } from './cards/artifact_inspect'
+import { AUTOMATION_CREATE_CARD } from './cards/automation_create'
+import { AUTOMATION_EDIT_CARD } from './cards/automation_edit'
 import { AUTOMATION_EMERGENCY_STOP_CARD } from './cards/automation_emergency_stop'
+import { AUTOMATION_TRIAL_ACCEPT_CARD } from './cards/automation_trial_accept'
 import { BROWSER_CLICK_CARD } from './cards/browser_click'
 import { BROWSER_OPEN_CARD } from './cards/browser_open'
 import { BROWSER_SCREENSHOT_CARD } from './cards/browser_screenshot'
 import { BROWSER_SCROLL_CARD } from './cards/browser_scroll'
 import { BROWSER_SNAPSHOT_CARD } from './cards/browser_snapshot'
 import { BROWSER_TYPE_CARD } from './cards/browser_type'
+import { CODE_BRANCH_INSPECT_CARD } from './cards/code_branch_inspect'
+import { CODE_TASK_START_CARD } from './cards/code_task_start'
 import { COMPANY_OVERVIEW_CARD } from './cards/company_overview'
 import { COMPANY_TOOL_ADD_CARD } from './cards/company_tool_add'
 import { CREATE_DOCUMENT_CARD } from './cards/create_document'
@@ -28,9 +33,16 @@ import { DRAFT_EMAIL_CARD } from './cards/draft_email'
 import { EDIT_DOCUMENT_CARD } from './cards/edit_document'
 import { EDIT_PRESENTATION_CARD } from './cards/edit_presentation'
 import { EDIT_SPREADSHEET_CARD } from './cards/edit_spreadsheet'
+import { EXTRACT_GROUNDED_CARD } from './cards/extract_grounded'
 import { GENERATE_PRESENTATION_CARD } from './cards/generate_presentation'
 import { GOVERNANCE_MATRIX_CARD } from './cards/governance_matrix'
 import { IM_SEND_FILE_CARD } from './cards/im_send_file'
+import { MODEL_RUNS_CARD } from './cards/model_runs'
+import { MODEL_STOP_CARD } from './cards/model_stop'
+import { PIPELINE_CREATE_CARD } from './cards/pipeline_create'
+import { PIPELINE_LIST_CARD } from './cards/pipeline_list'
+import { PIPELINE_RUN_CARD } from './cards/pipeline_run'
+import { PIPELINE_RUN_STATUS_CARD } from './cards/pipeline_run_status'
 import { READ_FILE_CARD } from './cards/read_file'
 import { RESOLVE_REFERENCE_CARD } from './cards/resolve_reference'
 import { RUN_HISTORY_CARD } from './cards/run_history'
@@ -57,12 +69,24 @@ export {
   A2A_LIST_PEERS_CARD,
   APPROVAL_REQUEST_CARD,
   ARTIFACT_INSPECT_CARD,
+  AUTOMATION_CREATE_CARD,
+  AUTOMATION_EDIT_CARD,
   AUTOMATION_EMERGENCY_STOP_CARD,
+  AUTOMATION_TRIAL_ACCEPT_CARD,
+  CODE_BRANCH_INSPECT_CARD,
+  CODE_TASK_START_CARD,
   DASHBOARD_CARD_UPSERT_CARD,
   DELEGATION_ANSWER_CARD,
   DELEGATION_ASK_CARD,
   DELEGATION_PROGRESS_CARD,
+  EXTRACT_GROUNDED_CARD,
   GOVERNANCE_MATRIX_CARD,
+  MODEL_RUNS_CARD,
+  MODEL_STOP_CARD,
+  PIPELINE_CREATE_CARD,
+  PIPELINE_LIST_CARD,
+  PIPELINE_RUN_CARD,
+  PIPELINE_RUN_STATUS_CARD,
   READ_FILE_CARD,
   RESOLVE_REFERENCE_CARD,
   RUN_HISTORY_CARD,
@@ -77,6 +101,7 @@ export {
 
 export const TOOL_CARDS = [
   READ_FILE_CARD,
+  EXTRACT_GROUNDED_CARD,
   CREATE_DOCUMENT_CARD,
   EDIT_DOCUMENT_CARD,
   CREATE_SPREADSHEET_CARD,
@@ -109,15 +134,23 @@ export const TOOL_CARDS = [
   DELEGATION_PROGRESS_CARD,
   APPROVAL_DECIDE_CARD,
   APPROVAL_REQUEST_CARD,
+  MODEL_RUNS_CARD,
+  MODEL_STOP_CARD,
   COMPANY_TOOL_ADD_CARD,
   COMPANY_OVERVIEW_CARD,
   TEAMMATE_SEND_CARD,
   TEAMMATE_REPLY_CARD,
   DASHBOARD_CARD_UPSERT_CARD,
+  PIPELINE_LIST_CARD,
+  PIPELINE_CREATE_CARD,
+  PIPELINE_RUN_CARD,
+  PIPELINE_RUN_STATUS_CARD,
   SHARED_MEMORY_READ_CARD,
   SHARED_MEMORY_WRITE_CARD,
   IM_SEND_FILE_CARD,
   WORKSPACE_LIST_CARD,
+  CODE_TASK_START_CARD,
+  CODE_BRANCH_INSPECT_CARD,
   ARTIFACT_INSPECT_CARD,
   A2A_LIST_PEERS_CARD,
   A2A_DELEGATE_CARD,
@@ -125,6 +158,9 @@ export const TOOL_CARDS = [
   SUBORDINATE_WRITE_CARD,
   GOVERNANCE_MATRIX_CARD,
   RUN_RESULT_CARD,
+  AUTOMATION_CREATE_CARD,
+  AUTOMATION_EDIT_CARD,
+  AUTOMATION_TRIAL_ACCEPT_CARD,
   RUN_HISTORY_CARD,
   AUTOMATION_EMERGENCY_STOP_CARD
 ] as const

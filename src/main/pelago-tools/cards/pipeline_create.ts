@@ -1,5 +1,5 @@
-// Pipeline flat 4-dialect-safe JSON schemas for Pelago Direct native collaboration tools.
-import type { ModelFabricIrTool } from '../model-fabric/model-fabric-ir-types'
+import { PIPELINE_CREATE_SHARED_CARD } from '../../../shared/pelago-tools/cards/pipeline_create'
+import type { PelagoToolCard } from '../tool-card-types'
 
 const OWN_TOOLS_SCHEMA = {
   type: 'array',
@@ -25,23 +25,13 @@ const OWN_TOOLS_SCHEMA = {
   }
 } as const
 
-export const PELAGO_DIRECT_PIPELINE_AND_MEMORY_TOOLS: readonly ModelFabricIrTool[] = [
-  {
-    name: 'pipeline_list',
-    description:
-      'List the workflows you can start, or, with `tools_of`, the tools the owner added that this colleague can use (servers with their operations, and skills). Look there before a plan names one.',
-    inputSchema: {
-      type: 'object',
-      properties: {
-        enabled_only: { type: 'boolean', description: 'Return only enabled workflows (default true).' },
-        tools_of: { type: 'string', description: 'An employee name, yours included.' }
-      }
-    }
-  },
-  {
-    name: 'pipeline_create',
+export const PIPELINE_CREATE_CARD = {
+  ...PIPELINE_CREATE_SHARED_CARD,
+  group: 'collab' as const,
+  model: {
     description:
       "Hand in the whole plan of a multi-step workflow, new or changed. The owner sees it as a card and nothing runs before they say yes. Use it when several employees hand work on, a step needs checking, or work with the owner's own tools comes back regularly; for a simple timed reminder use the automation schedule command. Ask the owner back at most once, only for what you cannot do without, all questions in one message; put everything else you decided into `assumptions`.",
+    compactDescription: null,
     inputSchema: {
       type: 'object',
       properties: {
@@ -50,17 +40,26 @@ export const PELAGO_DIRECT_PIPELINE_AND_MEMORY_TOOLS: readonly ModelFabricIrTool
           description: 'Only to change a plan or workflow of yours: its id.'
         },
         name: { type: 'string', description: 'Short workflow name.' },
-        goal: { type: 'string', description: 'What the owner gets out of it, in one or two sentences.' },
+        goal: {
+          type: 'string',
+          description: 'What the owner gets out of it, in one or two sentences.'
+        },
         steps: {
           type: 'array',
           description: '1 to 8 steps in order.',
           items: {
             type: 'object',
             properties: {
-              employee: { type: 'string', description: 'Name of who does it (your own if it is you).' },
+              employee: {
+                type: 'string',
+                description: 'Name of who does it (your own if it is you).'
+              },
               title: { type: 'string', description: 'Short step title.' },
               task: { type: 'string', description: 'What to do, written to that employee.' },
-              how: { type: 'string', description: "How to do it, in the owner's words where they gave any." },
+              how: {
+                type: 'string',
+                description: "How to do it, in the owner's words where they gave any."
+              },
               tools: {
                 type: 'array',
                 description:
@@ -84,13 +83,15 @@ export const PELAGO_DIRECT_PIPELINE_AND_MEMORY_TOOLS: readonly ModelFabricIrTool
                   criteria: { type: 'string', description: 'What is checked, point by point.' },
                   own_tools: {
                     ...OWN_TOOLS_SCHEMA,
-                    description: "The owner's own tools the one who checks calls themself, in the same form."
+                    description:
+                      "The owner's own tools the one who checks calls themself, in the same form."
                   },
                   max_rounds: { type: 'integer', description: 'Tries in all, 1 to 5 (default 3).' },
                   if_still_failing: {
                     type: 'string',
                     enum: ['ask_owner', 'use_last'],
-                    description: 'After the last try: wait for the owner (default) or keep the last draft.'
+                    description:
+                      'After the last try: wait for the owner (default) or keep the last draft.'
                   }
                 },
                 required: ['employee', 'criteria']
@@ -126,53 +127,36 @@ export const PELAGO_DIRECT_PIPELINE_AND_MEMORY_TOOLS: readonly ModelFabricIrTool
         timezone: { type: 'string', description: "IANA name; default this computer's." },
         show_on_home: {
           type: 'boolean',
-          description: 'Show the last result on a card on Home (default true); needs no step of its own.'
+          description:
+            'Show the last result on a card on Home (default true); needs no step of its own.'
         },
         report_in_chat: {
           type: 'boolean',
-          description: 'A short report in this chat after each run (default true); needs no step of its own.'
+          description:
+            'A short report in this chat after each run (default true); needs no step of its own.'
         }
       },
       required: ['name', 'goal', 'steps', 'assumptions', 'schedule']
-    }
+    },
+    searchKeywords: [] as const
   },
-  {
-    name: 'pipeline_run',
-    description:
-      'Start a workflow; pause, resume or cancel a run you started; or pass on what the owner answered to a plan you handed in (`confirm_plan`, `try_plan`, `discard_plan`), only after they answered.',
-    inputSchema: {
-      type: 'object',
-      properties: {
-        action: {
-          type: 'string',
-          enum: ['start', 'pause', 'resume', 'cancel', 'confirm_plan', 'try_plan', 'discard_plan'],
-          description: 'Default start.'
-        },
-        pipeline_id: { type: 'string', description: 'To start it, or for an answer to its plan.' },
-        run_id: { type: 'string', description: 'To pause, resume or cancel.' },
-        revision: { type: 'integer', description: 'For an answer: the revision the owner answered.' },
-        input_json: {
-          type: 'string',
-          description: 'For start: JSON object with the values the workflow asks for.'
-        },
-        worktree_id: {
-          type: 'string',
-          description: 'For start: optional git worktree to work in.'
-        }
-      }
-    }
+  descriptor: {
+    accessKind: 'collab' as const,
+    compactCategory: 'pipelines' as const,
+    untrustedOutput: false,
+    managerOnly: false,
+    readOnlyCollab: false
   },
-  {
-    name: 'pipeline_run_status',
-    description: 'Look at one workflow run (`run_id`), with its result once it has finished, or at the recent runs you started. To tell the owner how a run went, wait for it with `wait_seconds` instead of looking again and again.',
-    inputSchema: {
-      type: 'object',
-      properties: {
-        run_id: { type: 'string', description: 'Specific pipeline run ID to inspect.' },
-        wait_seconds: { type: 'integer', description: 'With run_id: wait up to this long (max 120) for the run to finish or to need somebody.' },
-        pipeline_id: { type: 'string', description: 'Optional filter by pipeline ID when listing runs.' },
-        limit: { type: 'integer', description: 'Maximum runs to list (default 10, max 25).' }
-      }
-    }
-  }
-]
+  aliases: {
+    names: [] as const,
+    noFuzzyTarget: false
+  },
+  cliTier: 'routine' as const,
+  fromFile: null,
+  delegationActivity: { kind: 'simple' as const, copyKey: 'toolWorkflow' as const },
+  backgroundPromotion: {
+    promotable: false,
+    labelMode: 'default' as const
+  },
+  toolWordsTranslations: null
+} satisfies PelagoToolCard

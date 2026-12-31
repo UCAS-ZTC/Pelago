@@ -1,0 +1,2766 @@
+{
+  "standaloneDefs": {
+    "extractGroundedTool": {
+      "name": "extract_grounded",
+      "description": "Extract or deterministically verify structured facts grounded to exact UTF-16 character offsets and line numbers in a workspace file, inline text, or a saved web_fetch snapshot artifact (via artifact_id), persisting a claim-verified VerifiedArtifact.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "file_path": {
+            "type": "string",
+            "description": "Workspace-relative source file path, or absolute path inside an authorized read-only project workspace / attachment."
+          },
+          "start_page": {
+            "type": "integer",
+            "description": "Optional 1-based start page/slide when grounding a specific slice of a long PDF/PPTX file_path."
+          },
+          "end_page": {
+            "type": "integer",
+            "description": "Optional 1-based end page/slide when grounding a specific slice of a long PDF/PPTX file_path."
+          },
+          "sheet_name": {
+            "type": "string",
+            "description": "Optional worksheet name when grounding a specific sheet of an XLSX file_path."
+          },
+          "text": {
+            "type": "string",
+            "description": "Inline source text (alternative to file_path and artifact_id)."
+          },
+          "artifact_id": {
+            "type": "string",
+            "description": "Artifact ID returned by web_fetch (or an existing authorized artifact) to verify key claims & numbers directly against its archived snapshot (alternative to file_path and text)."
+          },
+          "source_label": {
+            "type": "string",
+            "description": "Optional display label for the source."
+          },
+          "title": {
+            "type": "string",
+            "description": "Short artifact title."
+          },
+          "instructions": {
+            "type": "string",
+            "description": "What structured facts to extract from the source."
+          },
+          "classes": {
+            "type": "array",
+            "description": "Optional list of target extractionClass names (e.g. [\"metric\",\"risk\"]).",
+            "items": {
+              "type": "string"
+            }
+          },
+          "claims": {
+            "type": "array",
+            "description": "Optional pre-extracted claims for 0-token deterministic alignment (skips extra LLM call).",
+            "items": {
+              "type": "object",
+              "properties": {
+                "extractionClass": {
+                  "type": "string"
+                },
+                "extractionText": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "extractionText"
+              ]
+            }
+          },
+          "strict_grounding": {
+            "type": "boolean",
+            "description": "Drop ungrounded claims instead of annotating them (default false)."
+          },
+          "passes": {
+            "type": "integer",
+            "description": "Extraction passes: 1 (default) or 2."
+          },
+          "model_spec": {
+            "type": "string",
+            "description": "Optional providerId@model override."
+          }
+        }
+      }
+    },
+    "pipelineTools": [
+      {
+        "name": "pipeline_list",
+        "description": "List the workflows you can start, or, with `tools_of`, the tools the owner added that this colleague can use (servers with their operations, and skills). Look there before a plan names one.",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "enabled_only": {
+              "type": "boolean",
+              "description": "Return only enabled workflows (default true)."
+            },
+            "tools_of": {
+              "type": "string",
+              "description": "An employee name, yours included."
+            }
+          }
+        }
+      },
+      {
+        "name": "pipeline_create",
+        "description": "Hand in the whole plan of a multi-step workflow, new or changed. The owner sees it as a card and nothing runs before they say yes. Use it when several employees hand work on, a step needs checking, or work with the owner's own tools comes back regularly; for a simple timed reminder use the automation schedule command. Ask the owner back at most once, only for what you cannot do without, all questions in one message; put everything else you decided into `assumptions`.",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "pipeline_id": {
+              "type": "string",
+              "description": "Only to change a plan or workflow of yours: its id."
+            },
+            "name": {
+              "type": "string",
+              "description": "Short workflow name."
+            },
+            "goal": {
+              "type": "string",
+              "description": "What the owner gets out of it, in one or two sentences."
+            },
+            "steps": {
+              "type": "array",
+              "description": "1 to 8 steps in order.",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "employee": {
+                    "type": "string",
+                    "description": "Name of who does it (your own if it is you)."
+                  },
+                  "title": {
+                    "type": "string",
+                    "description": "Short step title."
+                  },
+                  "task": {
+                    "type": "string",
+                    "description": "What to do, written to that employee."
+                  },
+                  "how": {
+                    "type": "string",
+                    "description": "How to do it, in the owner's words where they gave any."
+                  },
+                  "tools": {
+                    "type": "array",
+                    "description": "What it needs: web, browser, files, documents (Word, Excel, PPT, PDF), programs; or only \"none\" when it just writes or judges text that is already there.",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "web",
+                        "browser",
+                        "files",
+                        "documents",
+                        "programs",
+                        "none"
+                      ]
+                    }
+                  },
+                  "own_tools": {
+                    "type": "array",
+                    "description": "Tools the owner added themselves (see pipeline_list tools_of). The owner's yes covers exactly the operations named here.",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "kind": {
+                          "type": "string",
+                          "enum": [
+                            "mcp",
+                            "skill",
+                            "program"
+                          ]
+                        },
+                        "name": {
+                          "type": "string",
+                          "description": "As it is installed."
+                        },
+                        "purpose": {
+                          "type": "string",
+                          "description": "What the step uses it for."
+                        },
+                        "operations": {
+                          "type": "array",
+                          "description": "For mcp: the operations the step may call.",
+                          "items": {
+                            "type": "string"
+                          }
+                        },
+                        "must_use": {
+                          "type": "boolean",
+                          "description": "The step is not done without it (default: when the task names it)."
+                        }
+                      },
+                      "required": [
+                        "name",
+                        "purpose"
+                      ]
+                    }
+                  },
+                  "cautions": {
+                    "type": "array",
+                    "description": "What to mind in this step.",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "review": {
+                    "type": "object",
+                    "description": "Who checks it and sends it back.",
+                    "properties": {
+                      "employee": {
+                        "type": "string",
+                        "description": "Name of who checks."
+                      },
+                      "criteria": {
+                        "type": "string",
+                        "description": "What is checked, point by point."
+                      },
+                      "own_tools": {
+                        "type": "array",
+                        "description": "The owner's own tools the one who checks calls themself, in the same form.",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "kind": {
+                              "type": "string",
+                              "enum": [
+                                "mcp",
+                                "skill",
+                                "program"
+                              ]
+                            },
+                            "name": {
+                              "type": "string",
+                              "description": "As it is installed."
+                            },
+                            "purpose": {
+                              "type": "string",
+                              "description": "What the step uses it for."
+                            },
+                            "operations": {
+                              "type": "array",
+                              "description": "For mcp: the operations the step may call.",
+                              "items": {
+                                "type": "string"
+                              }
+                            },
+                            "must_use": {
+                              "type": "boolean",
+                              "description": "The step is not done without it (default: when the task names it)."
+                            }
+                          },
+                          "required": [
+                            "name",
+                            "purpose"
+                          ]
+                        }
+                      },
+                      "max_rounds": {
+                        "type": "integer",
+                        "description": "Tries in all, 1 to 5 (default 3)."
+                      },
+                      "if_still_failing": {
+                        "type": "string",
+                        "enum": [
+                          "ask_owner",
+                          "use_last"
+                        ],
+                        "description": "After the last try: wait for the owner (default) or keep the last draft."
+                      }
+                    },
+                    "required": [
+                      "employee",
+                      "criteria"
+                    ]
+                  },
+                  "ask_owner_after": {
+                    "type": "boolean",
+                    "description": "Wait for the owner before the next step (default false)."
+                  }
+                },
+                "required": [
+                  "employee",
+                  "task"
+                ]
+              }
+            },
+            "cautions": {
+              "type": "array",
+              "description": "What to mind in every step.",
+              "items": {
+                "type": "string"
+              }
+            },
+            "assumptions": {
+              "type": "array",
+              "description": "What the owner did not say and you decided.",
+              "items": {
+                "type": "string"
+              }
+            },
+            "questions": {
+              "type": "array",
+              "description": "Up to 4 short field names the owner fills in before each run.",
+              "items": {
+                "type": "string"
+              }
+            },
+            "schedule": {
+              "type": "string",
+              "description": "When it runs: a 5-field cron (e.g. \"0 9 * * 1-5\"), or \"manual\" when somebody starts it."
+            },
+            "timezone": {
+              "type": "string",
+              "description": "IANA name; default this computer's."
+            },
+            "show_on_home": {
+              "type": "boolean",
+              "description": "Show the last result on a card on Home (default true); needs no step of its own."
+            },
+            "report_in_chat": {
+              "type": "boolean",
+              "description": "A short report in this chat after each run (default true); needs no step of its own."
+            }
+          },
+          "required": [
+            "name",
+            "goal",
+            "steps",
+            "assumptions",
+            "schedule"
+          ]
+        }
+      },
+      {
+        "name": "pipeline_run",
+        "description": "Start a workflow; pause, resume or cancel a run you started; or pass on what the owner answered to a plan you handed in (`confirm_plan`, `try_plan`, `discard_plan`), only after they answered.",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "action": {
+              "type": "string",
+              "enum": [
+                "start",
+                "pause",
+                "resume",
+                "cancel",
+                "confirm_plan",
+                "try_plan",
+                "discard_plan"
+              ],
+              "description": "Default start."
+            },
+            "pipeline_id": {
+              "type": "string",
+              "description": "To start it, or for an answer to its plan."
+            },
+            "run_id": {
+              "type": "string",
+              "description": "To pause, resume or cancel."
+            },
+            "revision": {
+              "type": "integer",
+              "description": "For an answer: the revision the owner answered."
+            },
+            "input_json": {
+              "type": "string",
+              "description": "For start: JSON object with the values the workflow asks for."
+            },
+            "worktree_id": {
+              "type": "string",
+              "description": "For start: optional git worktree to work in."
+            }
+          }
+        }
+      },
+      {
+        "name": "pipeline_run_status",
+        "description": "Look at one workflow run (`run_id`), with its result once it has finished, or at the recent runs you started. To tell the owner how a run went, wait for it with `wait_seconds` instead of looking again and again.",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "run_id": {
+              "type": "string",
+              "description": "Specific pipeline run ID to inspect."
+            },
+            "wait_seconds": {
+              "type": "integer",
+              "description": "With run_id: wait up to this long (max 120) for the run to finish or to need somebody."
+            },
+            "pipeline_id": {
+              "type": "string",
+              "description": "Optional filter by pipeline ID when listing runs."
+            },
+            "limit": {
+              "type": "integer",
+              "description": "Maximum runs to list (default 10, max 25)."
+            }
+          }
+        }
+      }
+    ],
+    "devAndArtifactToolNames": [
+      "workspace_list",
+      "code_task_start",
+      "code_branch_inspect",
+      "artifact_inspect"
+    ],
+    "devAndArtifactTools": [
+      {
+        "name": "workspace_list",
+        "description": "List all owner-registered code repositories and local project workspaces available on this host (with repo ID, name, kind, default branch, and active isolated worktrees). Prefer this native tool over shell commands.",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "enum": [
+                "all",
+                "repo",
+                "folder"
+              ],
+              "description": "Filter by workspace kind: `all` (default), `repo` (Git repositories), or `folder` (local folders)."
+            }
+          }
+        }
+      },
+      {
+        "name": "code_task_start",
+        "description": "Launch an isolated Git worktree coding worker (`pelago-direct`) on a new child branch of a registered Git repository. Fully supports multi-line Chinese/Unicode specifications without shell escaping. After calling this tool, end your turn; Pelago automatically wakes you when the isolated worker finishes and attaches its branch, diff stats, and check results.",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "repo": {
+              "type": "string",
+              "description": "Registered Git repository name, ID, or path (discover via `workspace_list` first)."
+            },
+            "spec": {
+              "type": "string",
+              "description": "Full multi-line coding specification, acceptance criteria, and test/build verification commands for the isolated worker."
+            },
+            "title": {
+              "type": "string",
+              "description": "Optional concise task title shown on the isolated worktree and supervision card (<= 120 chars)."
+            },
+            "base_branch": {
+              "type": "string",
+              "description": "Optional base branch/ref to branch from (defaults to the repository default branch)."
+            },
+            "branch_name": {
+              "type": "string",
+              "description": "Optional short worktree/branch name hint."
+            }
+          },
+          "required": [
+            "repo",
+            "spec"
+          ]
+        }
+      },
+      {
+        "name": "code_branch_inspect",
+        "description": "Inspect an isolated code branch or worker dispatch (status, branch name, base ref, changed files, added/removed lines, verification check results, and optional bounded unified diff preview).",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "worktree_id": {
+              "type": "string",
+              "description": "Optional worktree ID to inspect; omit to inspect the latest isolated branch started by your session."
+            },
+            "dispatch_id": {
+              "type": "string",
+              "description": "Optional worker dispatch ID returned by `code_task_start`."
+            },
+            "include_diff_preview": {
+              "type": "boolean",
+              "description": "Include a bounded, secret-scrubbed unified diff preview (default false)."
+            },
+            "max_diff_chars": {
+              "type": "integer",
+              "description": "Maximum characters for the unified diff preview when enabled (default 6000, max 16000)."
+            }
+          }
+        }
+      },
+      {
+        "name": "artifact_inspect",
+        "description": "List, inspect, or re-verify persisted Verified Artifacts (`art_...`) you are authorized to access (including subordinate deliverables under your supervision).",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "action": {
+              "type": "string",
+              "enum": [
+                "list",
+                "get",
+                "verify"
+              ],
+              "description": "`list` recent authorized artifacts, `get` full claims/quotes for one artifact, or `verify` source freshness & grounding status."
+            },
+            "artifact_id": {
+              "type": "string",
+              "description": "Target Verified Artifact ID (`art_...`); required for `get` and `verify`."
+            },
+            "verdict": {
+              "type": "string",
+              "enum": [
+                "verified",
+                "partial",
+                "ungrounded",
+                "unverified"
+              ],
+              "description": "Optional verdict filter when `action` is `list`."
+            },
+            "limit": {
+              "type": "integer",
+              "description": "Maximum artifacts to return when `action` is `list` (default 15, max 40)."
+            },
+            "include_claims": {
+              "type": "boolean",
+              "description": "Include full claim-level evidence quotes when `action` is `get` or `verify` (default true)."
+            }
+          },
+          "required": [
+            "action"
+          ]
+        }
+      }
+    ],
+    "modelRunsTool": {
+      "name": "model_runs",
+      "description": "List your own model subtasks (running, completed, failed, canceled) or inspect one subtask by id to check progress and read its full result.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Optional subtask id (e.g. msub_...) or child session id to inspect in detail."
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "running",
+              "completed",
+              "failed",
+              "timeout",
+              "canceled"
+            ],
+            "description": "Optional status filter when listing subtasks."
+          },
+          "limit": {
+            "type": "integer",
+            "description": "Maximum number of recent subtasks to return (1-50, default 20)."
+          }
+        }
+      }
+    },
+    "modelStopTool": {
+      "name": "model_stop",
+      "description": "Cancel one of your own running async model subtasks by id.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The subtask id (e.g. msub_...) or child session id to stop."
+          }
+        },
+        "required": [
+          "id"
+        ]
+      }
+    },
+    "modelSubrunTools": [
+      {
+        "name": "model_runs",
+        "description": "List your own model subtasks (running, completed, failed, canceled) or inspect one subtask by id to check progress and read its full result.",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "description": "Optional subtask id (e.g. msub_...) or child session id to inspect in detail."
+            },
+            "status": {
+              "type": "string",
+              "enum": [
+                "running",
+                "completed",
+                "failed",
+                "timeout",
+                "canceled"
+              ],
+              "description": "Optional status filter when listing subtasks."
+            },
+            "limit": {
+              "type": "integer",
+              "description": "Maximum number of recent subtasks to return (1-50, default 20)."
+            }
+          }
+        }
+      },
+      {
+        "name": "model_stop",
+        "description": "Cancel one of your own running async model subtasks by id.",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "description": "The subtask id (e.g. msub_...) or child session id to stop."
+            }
+          },
+          "required": [
+            "id"
+          ]
+        }
+      }
+    ],
+    "automationManageToolNames": [
+      "automation_create",
+      "automation_edit",
+      "automation_trial_accept"
+    ],
+    "automationManageTools": [
+      {
+        "name": "automation_create",
+        "description": "Create one of your own scheduled tasks or reminders. For the same task at multiple times, pass `times` or `triggers` on ONE task instead of creating multiple copies. Pass `trial: true` to save paused and run one real trial first before enabling.",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "name": {
+              "type": "string",
+              "description": "Short plain-language task name."
+            },
+            "prompt": {
+              "type": "string",
+              "description": "Instructions to execute each time the task runs."
+            },
+            "trigger": {
+              "type": "string",
+              "description": "Schedule preset (`daily`, `weekdays`, `weekly`, `hourly`), 5-field cron, or RRULE."
+            },
+            "triggers": {
+              "type": "array",
+              "description": "1 to 24 schedule rules on this single task (presets, 5-field crons, or RRULEs).",
+              "items": {
+                "type": "string"
+              }
+            },
+            "times": {
+              "type": "array",
+              "description": "1 to 24 HH:MM times (24-hour clock) combined with `trigger` preset (e.g. `[\"09:30\", \"12:00\", \"18:45\"]`).",
+              "items": {
+                "type": "string"
+              }
+            },
+            "day": {
+              "type": "integer",
+              "description": "Day of week for `weekly` preset (0 = Sunday .. 6 = Saturday, default 1 = Monday)."
+            },
+            "timezone": {
+              "type": "string",
+              "description": "Optional IANA timezone (e.g. Asia/Shanghai)."
+            },
+            "once": {
+              "type": "boolean",
+              "description": "Set true for a one-time reminder (pair with `in` or `by`)."
+            },
+            "in": {
+              "type": "string",
+              "description": "Relative delay for `once: true` (e.g. `10m`, `2h`, `1h30m`)."
+            },
+            "by": {
+              "type": "string",
+              "description": "ISO timestamp deadline for `once: true`."
+            },
+            "trial": {
+              "type": "boolean",
+              "description": "When true, save paused and run one real trial immediately so the owner can review the result before enabling."
+            },
+            "runs_in": {
+              "type": "string",
+              "enum": [
+                "new",
+                "chat"
+              ],
+              "description": "Where each run executes (`new` fresh conversation, or `chat` Home Chat)."
+            },
+            "results_to": {
+              "type": "string",
+              "enum": [
+                "chat",
+                "none"
+              ],
+              "description": "Where results are posted (`chat` default, or `none`)."
+            },
+            "max_run_cost_usd": {
+              "type": "number",
+              "description": "Optional per-run cost cap in USD."
+            },
+            "max_daily_cost_usd": {
+              "type": "number",
+              "description": "Optional daily cost cap in USD."
+            },
+            "max_run_duration_minutes": {
+              "type": "integer",
+              "description": "Optional per-run time cap in minutes."
+            },
+            "prevent_overlap": {
+              "type": "boolean",
+              "description": "Prevent overlapping scheduled runs (default true)."
+            },
+            "reason": {
+              "type": "string",
+              "description": "Optional reason when requesting limit changes."
+            }
+          },
+          "required": [
+            "name",
+            "prompt"
+          ]
+        }
+      },
+      {
+        "name": "automation_edit",
+        "description": "Edit one of your own scheduled tasks (including updating multiple times via `times` or `triggers`). Pass `trial: true` on an already-running task to trial staged changes while the current schedule keeps running until the owner accepts.",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "description": "Automation ID to edit."
+            },
+            "name": {
+              "type": "string",
+              "description": "Updated task name."
+            },
+            "prompt": {
+              "type": "string",
+              "description": "Updated task prompt."
+            },
+            "trigger": {
+              "type": "string",
+              "description": "Updated preset, 5-field cron, or RRULE."
+            },
+            "triggers": {
+              "type": "array",
+              "description": "Updated list of 1 to 24 schedule rules on this task.",
+              "items": {
+                "type": "string"
+              }
+            },
+            "times": {
+              "type": "array",
+              "description": "Updated list of 1 to 24 HH:MM times paired with `trigger`.",
+              "items": {
+                "type": "string"
+              }
+            },
+            "day": {
+              "type": "integer",
+              "description": "Updated weekday (0..6) for `weekly`."
+            },
+            "timezone": {
+              "type": "string",
+              "description": "Updated IANA timezone."
+            },
+            "enabled": {
+              "type": "boolean",
+              "description": "Enable or pause the task."
+            },
+            "trial": {
+              "type": "boolean",
+              "description": "When true, trial these changes once without interrupting the live schedule until the owner accepts."
+            },
+            "max_run_cost_usd": {
+              "type": "number",
+              "description": "Updated per-run cost cap in USD."
+            },
+            "max_daily_cost_usd": {
+              "type": "number",
+              "description": "Updated daily cost cap in USD."
+            },
+            "max_run_duration_minutes": {
+              "type": "integer",
+              "description": "Updated per-run time cap in minutes."
+            },
+            "prevent_overlap": {
+              "type": "boolean",
+              "description": "Updated overlap prevention setting."
+            },
+            "reason": {
+              "type": "string",
+              "description": "Optional reason when requesting limit changes."
+            }
+          },
+          "required": [
+            "id"
+          ]
+        }
+      },
+      {
+        "name": "automation_trial_accept",
+        "description": "Activate a finished trial on one of your own scheduled tasks AFTER you showed the owner the trial result and the owner confirmed in this chat (e.g. said \"yes\" / \"可以\").",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "description": "Automation ID whose finished trial the owner confirmed."
+            }
+          },
+          "required": [
+            "id"
+          ]
+        }
+      }
+    ],
+    "automationToolNames": [
+      "run_result",
+      "automation_create",
+      "automation_edit",
+      "automation_trial_accept"
+    ],
+    "automationTools": [
+      {
+        "name": "run_result",
+        "description": "Report the outcome of the active scheduled or event-triggered automation run before finishing. Only available during a scheduled/event run.",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "result": {
+              "type": "string",
+              "enum": [
+                "done",
+                "nothing",
+                "needs-owner"
+              ],
+              "description": "`done` when you completed the task, `nothing` when there was nothing to do, or `needs-owner` when the owner must take action before this task should run again today."
+            },
+            "summary": {
+              "type": "string",
+              "description": "One concise plain-language sentence stating what happened."
+            },
+            "needs": {
+              "type": "string",
+              "description": "When `result` is `needs-owner`, clearly state what the owner needs to do so the task can continue."
+            },
+            "deliverables": {
+              "type": "array",
+              "description": "Optional paths of files created or updated during this run.",
+              "items": {
+                "type": "string"
+              }
+            },
+            "run_id": {
+              "type": "string",
+              "description": "Optional active automation run ID; defaults to the current session run."
+            }
+          },
+          "required": [
+            "result",
+            "summary"
+          ]
+        }
+      },
+      {
+        "name": "automation_create",
+        "description": "Create one of your own scheduled tasks or reminders. For the same task at multiple times, pass `times` or `triggers` on ONE task instead of creating multiple copies. Pass `trial: true` to save paused and run one real trial first before enabling.",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "name": {
+              "type": "string",
+              "description": "Short plain-language task name."
+            },
+            "prompt": {
+              "type": "string",
+              "description": "Instructions to execute each time the task runs."
+            },
+            "trigger": {
+              "type": "string",
+              "description": "Schedule preset (`daily`, `weekdays`, `weekly`, `hourly`), 5-field cron, or RRULE."
+            },
+            "triggers": {
+              "type": "array",
+              "description": "1 to 24 schedule rules on this single task (presets, 5-field crons, or RRULEs).",
+              "items": {
+                "type": "string"
+              }
+            },
+            "times": {
+              "type": "array",
+              "description": "1 to 24 HH:MM times (24-hour clock) combined with `trigger` preset (e.g. `[\"09:30\", \"12:00\", \"18:45\"]`).",
+              "items": {
+                "type": "string"
+              }
+            },
+            "day": {
+              "type": "integer",
+              "description": "Day of week for `weekly` preset (0 = Sunday .. 6 = Saturday, default 1 = Monday)."
+            },
+            "timezone": {
+              "type": "string",
+              "description": "Optional IANA timezone (e.g. Asia/Shanghai)."
+            },
+            "once": {
+              "type": "boolean",
+              "description": "Set true for a one-time reminder (pair with `in` or `by`)."
+            },
+            "in": {
+              "type": "string",
+              "description": "Relative delay for `once: true` (e.g. `10m`, `2h`, `1h30m`)."
+            },
+            "by": {
+              "type": "string",
+              "description": "ISO timestamp deadline for `once: true`."
+            },
+            "trial": {
+              "type": "boolean",
+              "description": "When true, save paused and run one real trial immediately so the owner can review the result before enabling."
+            },
+            "runs_in": {
+              "type": "string",
+              "enum": [
+                "new",
+                "chat"
+              ],
+              "description": "Where each run executes (`new` fresh conversation, or `chat` Home Chat)."
+            },
+            "results_to": {
+              "type": "string",
+              "enum": [
+                "chat",
+                "none"
+              ],
+              "description": "Where results are posted (`chat` default, or `none`)."
+            },
+            "max_run_cost_usd": {
+              "type": "number",
+              "description": "Optional per-run cost cap in USD."
+            },
+            "max_daily_cost_usd": {
+              "type": "number",
+              "description": "Optional daily cost cap in USD."
+            },
+            "max_run_duration_minutes": {
+              "type": "integer",
+              "description": "Optional per-run time cap in minutes."
+            },
+            "prevent_overlap": {
+              "type": "boolean",
+              "description": "Prevent overlapping scheduled runs (default true)."
+            },
+            "reason": {
+              "type": "string",
+              "description": "Optional reason when requesting limit changes."
+            }
+          },
+          "required": [
+            "name",
+            "prompt"
+          ]
+        }
+      },
+      {
+        "name": "automation_edit",
+        "description": "Edit one of your own scheduled tasks (including updating multiple times via `times` or `triggers`). Pass `trial: true` on an already-running task to trial staged changes while the current schedule keeps running until the owner accepts.",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "description": "Automation ID to edit."
+            },
+            "name": {
+              "type": "string",
+              "description": "Updated task name."
+            },
+            "prompt": {
+              "type": "string",
+              "description": "Updated task prompt."
+            },
+            "trigger": {
+              "type": "string",
+              "description": "Updated preset, 5-field cron, or RRULE."
+            },
+            "triggers": {
+              "type": "array",
+              "description": "Updated list of 1 to 24 schedule rules on this task.",
+              "items": {
+                "type": "string"
+              }
+            },
+            "times": {
+              "type": "array",
+              "description": "Updated list of 1 to 24 HH:MM times paired with `trigger`.",
+              "items": {
+                "type": "string"
+              }
+            },
+            "day": {
+              "type": "integer",
+              "description": "Updated weekday (0..6) for `weekly`."
+            },
+            "timezone": {
+              "type": "string",
+              "description": "Updated IANA timezone."
+            },
+            "enabled": {
+              "type": "boolean",
+              "description": "Enable or pause the task."
+            },
+            "trial": {
+              "type": "boolean",
+              "description": "When true, trial these changes once without interrupting the live schedule until the owner accepts."
+            },
+            "max_run_cost_usd": {
+              "type": "number",
+              "description": "Updated per-run cost cap in USD."
+            },
+            "max_daily_cost_usd": {
+              "type": "number",
+              "description": "Updated daily cost cap in USD."
+            },
+            "max_run_duration_minutes": {
+              "type": "integer",
+              "description": "Updated per-run time cap in minutes."
+            },
+            "prevent_overlap": {
+              "type": "boolean",
+              "description": "Updated overlap prevention setting."
+            },
+            "reason": {
+              "type": "string",
+              "description": "Optional reason when requesting limit changes."
+            }
+          },
+          "required": [
+            "id"
+          ]
+        }
+      },
+      {
+        "name": "automation_trial_accept",
+        "description": "Activate a finished trial on one of your own scheduled tasks AFTER you showed the owner the trial result and the owner confirmed in this chat (e.g. said \"yes\" / \"可以\").",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "description": "Automation ID whose finished trial the owner confirmed."
+            }
+          },
+          "required": [
+            "id"
+          ]
+        }
+      }
+    ]
+  },
+  "groupPredicates": [
+    {
+      "name": "automation_create",
+      "isDirect": false,
+      "isCollab": true,
+      "isReadOnlyCollab": false,
+      "isDevAndArtifact": false,
+      "isAutomation": true
+    },
+    {
+      "name": "automation_edit",
+      "isDirect": false,
+      "isCollab": true,
+      "isReadOnlyCollab": false,
+      "isDevAndArtifact": false,
+      "isAutomation": true
+    },
+    {
+      "name": "automation_trial_accept",
+      "isDirect": false,
+      "isCollab": true,
+      "isReadOnlyCollab": false,
+      "isDevAndArtifact": false,
+      "isAutomation": true
+    },
+    {
+      "name": "pipeline_list",
+      "isDirect": false,
+      "isCollab": true,
+      "isReadOnlyCollab": true,
+      "isDevAndArtifact": false,
+      "isAutomation": false
+    },
+    {
+      "name": "pipeline_create",
+      "isDirect": false,
+      "isCollab": true,
+      "isReadOnlyCollab": false,
+      "isDevAndArtifact": false,
+      "isAutomation": false
+    },
+    {
+      "name": "pipeline_run",
+      "isDirect": false,
+      "isCollab": true,
+      "isReadOnlyCollab": false,
+      "isDevAndArtifact": false,
+      "isAutomation": false
+    },
+    {
+      "name": "pipeline_run_status",
+      "isDirect": false,
+      "isCollab": true,
+      "isReadOnlyCollab": true,
+      "isDevAndArtifact": false,
+      "isAutomation": false
+    },
+    {
+      "name": "model_runs",
+      "isDirect": false,
+      "isCollab": true,
+      "isReadOnlyCollab": true,
+      "isDevAndArtifact": false,
+      "isAutomation": false
+    },
+    {
+      "name": "model_stop",
+      "isDirect": false,
+      "isCollab": true,
+      "isReadOnlyCollab": false,
+      "isDevAndArtifact": false,
+      "isAutomation": false
+    },
+    {
+      "name": "code_task_start",
+      "isDirect": false,
+      "isCollab": true,
+      "isReadOnlyCollab": false,
+      "isDevAndArtifact": true,
+      "isAutomation": false
+    },
+    {
+      "name": "code_branch_inspect",
+      "isDirect": false,
+      "isCollab": true,
+      "isReadOnlyCollab": true,
+      "isDevAndArtifact": true,
+      "isAutomation": false
+    },
+    {
+      "name": "extract_grounded",
+      "isDirect": true,
+      "isCollab": false,
+      "isReadOnlyCollab": false,
+      "isDevAndArtifact": false,
+      "isAutomation": false
+    },
+    {
+      "name": "list_files",
+      "isDirect": true,
+      "isCollab": false,
+      "isReadOnlyCollab": false,
+      "isDevAndArtifact": false,
+      "isAutomation": false
+    },
+    {
+      "name": "model_run",
+      "isDirect": false,
+      "isCollab": false,
+      "isReadOnlyCollab": false,
+      "isDevAndArtifact": false,
+      "isAutomation": false
+    },
+    {
+      "name": "unknown_tool",
+      "isDirect": false,
+      "isCollab": false,
+      "isReadOnlyCollab": false,
+      "isDevAndArtifact": false,
+      "isAutomation": false
+    }
+  ],
+  "compactAndCategory": [
+    {
+      "name": "model_runs",
+      "category": "collaboration",
+      "compactTool": {
+        "name": "model_runs",
+        "description": "List your own model subtasks (running, completed, failed, canceled) or inspect one subtask by id to check progress and r",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "status": {
+              "type": "string",
+              "enum": [
+                "running",
+                "completed",
+                "failed",
+                "timeout",
+                "canceled"
+              ]
+            },
+            "limit": {
+              "type": "integer"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "model_stop",
+      "category": "collaboration",
+      "compactTool": {
+        "name": "model_stop",
+        "description": "Cancel one of your own running async model subtasks by id.",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "id"
+          ]
+        }
+      }
+    },
+    {
+      "name": "pipeline_list",
+      "category": "pipelines",
+      "compactTool": {
+        "name": "pipeline_list",
+        "description": "List the workflows you can start, or, with `tools_of`, the tools the owner added that this colleague can use (servers wi",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "enabled_only": {
+              "type": "boolean"
+            },
+            "tools_of": {
+              "type": "string"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "pipeline_create",
+      "category": "pipelines",
+      "compactTool": {
+        "name": "pipeline_create",
+        "description": "Hand in the whole plan of a multi-step workflow, new or changed.",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "pipeline_id": {
+              "type": "string"
+            },
+            "name": {
+              "type": "string"
+            },
+            "goal": {
+              "type": "string"
+            },
+            "steps": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "employee": {
+                    "type": "string"
+                  },
+                  "title": {
+                    "type": "string"
+                  },
+                  "task": {
+                    "type": "string"
+                  },
+                  "how": {
+                    "type": "string"
+                  },
+                  "tools": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "web",
+                        "browser",
+                        "files",
+                        "documents",
+                        "programs",
+                        "none"
+                      ]
+                    }
+                  },
+                  "own_tools": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "kind": {
+                          "type": "string",
+                          "enum": [
+                            "mcp",
+                            "skill",
+                            "program"
+                          ]
+                        },
+                        "name": {
+                          "type": "string",
+                          "description": "As it is installed."
+                        },
+                        "purpose": {
+                          "type": "string",
+                          "description": "What the step uses it for."
+                        },
+                        "operations": {
+                          "type": "array",
+                          "description": "For mcp: the operations the step may call.",
+                          "items": {
+                            "type": "string"
+                          }
+                        },
+                        "must_use": {
+                          "type": "boolean",
+                          "description": "The step is not done without it (default: when the task names it)."
+                        }
+                      },
+                      "required": [
+                        "name",
+                        "purpose"
+                      ]
+                    }
+                  },
+                  "cautions": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "review": {
+                    "type": "object",
+                    "properties": {
+                      "employee": {
+                        "type": "string",
+                        "description": "Name of who checks."
+                      },
+                      "criteria": {
+                        "type": "string",
+                        "description": "What is checked, point by point."
+                      },
+                      "own_tools": {
+                        "type": "array",
+                        "description": "The owner's own tools the one who checks calls themself, in the same form.",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "kind": {
+                              "type": "string",
+                              "enum": [
+                                "mcp",
+                                "skill",
+                                "program"
+                              ]
+                            },
+                            "name": {
+                              "type": "string",
+                              "description": "As it is installed."
+                            },
+                            "purpose": {
+                              "type": "string",
+                              "description": "What the step uses it for."
+                            },
+                            "operations": {
+                              "type": "array",
+                              "description": "For mcp: the operations the step may call.",
+                              "items": {
+                                "type": "string"
+                              }
+                            },
+                            "must_use": {
+                              "type": "boolean",
+                              "description": "The step is not done without it (default: when the task names it)."
+                            }
+                          },
+                          "required": [
+                            "name",
+                            "purpose"
+                          ]
+                        }
+                      },
+                      "max_rounds": {
+                        "type": "integer",
+                        "description": "Tries in all, 1 to 5 (default 3)."
+                      },
+                      "if_still_failing": {
+                        "type": "string",
+                        "enum": [
+                          "ask_owner",
+                          "use_last"
+                        ],
+                        "description": "After the last try: wait for the owner (default) or keep the last draft."
+                      }
+                    },
+                    "required": [
+                      "employee",
+                      "criteria"
+                    ]
+                  },
+                  "ask_owner_after": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "employee",
+                  "task"
+                ]
+              }
+            },
+            "cautions": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "assumptions": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "questions": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "schedule": {
+              "type": "string"
+            },
+            "timezone": {
+              "type": "string"
+            },
+            "show_on_home": {
+              "type": "boolean"
+            },
+            "report_in_chat": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "name",
+            "goal",
+            "steps",
+            "assumptions",
+            "schedule"
+          ]
+        }
+      }
+    },
+    {
+      "name": "pipeline_run",
+      "category": "pipelines",
+      "compactTool": {
+        "name": "pipeline_run",
+        "description": "Start a workflow; pause, resume or cancel a run you started; or pass on what the owner answered to a plan you handed in ",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "action": {
+              "type": "string",
+              "enum": [
+                "start",
+                "pause",
+                "resume",
+                "cancel",
+                "confirm_plan",
+                "try_plan",
+                "discard_plan"
+              ]
+            },
+            "pipeline_id": {
+              "type": "string"
+            },
+            "run_id": {
+              "type": "string"
+            },
+            "revision": {
+              "type": "integer"
+            },
+            "input_json": {
+              "type": "string"
+            },
+            "worktree_id": {
+              "type": "string"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "pipeline_run_status",
+      "category": "pipelines",
+      "compactTool": {
+        "name": "pipeline_run_status",
+        "description": "Look at one workflow run (`run_id`), with its result once it has finished, or at the recent runs you started.",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "run_id": {
+              "type": "string"
+            },
+            "wait_seconds": {
+              "type": "integer"
+            },
+            "pipeline_id": {
+              "type": "string"
+            },
+            "limit": {
+              "type": "integer"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "code_task_start",
+      "category": "dev_code",
+      "compactTool": {
+        "name": "code_task_start",
+        "description": "Launch an isolated Git worktree coding worker (`pelago-direct`) on a new child branch of a registered Git repository.",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "repo": {
+              "type": "string"
+            },
+            "spec": {
+              "type": "string"
+            },
+            "title": {
+              "type": "string"
+            },
+            "base_branch": {
+              "type": "string"
+            },
+            "branch_name": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "repo",
+            "spec"
+          ]
+        }
+      }
+    },
+    {
+      "name": "code_branch_inspect",
+      "category": "dev_code",
+      "compactTool": {
+        "name": "code_branch_inspect",
+        "description": "Inspect an isolated code branch or worker dispatch (status, branch name, base ref, changed files, added/removed lines, v",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "worktree_id": {
+              "type": "string"
+            },
+            "dispatch_id": {
+              "type": "string"
+            },
+            "include_diff_preview": {
+              "type": "boolean"
+            },
+            "max_diff_chars": {
+              "type": "integer"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "automation_create",
+      "category": "collaboration",
+      "compactTool": {
+        "name": "automation_create",
+        "description": "Create one of your own scheduled tasks or reminders.",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "name": {
+              "type": "string"
+            },
+            "prompt": {
+              "type": "string"
+            },
+            "trigger": {
+              "type": "string"
+            },
+            "triggers": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "times": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "day": {
+              "type": "integer"
+            },
+            "timezone": {
+              "type": "string"
+            },
+            "once": {
+              "type": "boolean"
+            },
+            "in": {
+              "type": "string"
+            },
+            "by": {
+              "type": "string"
+            },
+            "trial": {
+              "type": "boolean"
+            },
+            "runs_in": {
+              "type": "string",
+              "enum": [
+                "new",
+                "chat"
+              ]
+            },
+            "results_to": {
+              "type": "string",
+              "enum": [
+                "chat",
+                "none"
+              ]
+            },
+            "max_run_cost_usd": {
+              "type": "number"
+            },
+            "max_daily_cost_usd": {
+              "type": "number"
+            },
+            "max_run_duration_minutes": {
+              "type": "integer"
+            },
+            "prevent_overlap": {
+              "type": "boolean"
+            },
+            "reason": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "name",
+            "prompt"
+          ]
+        }
+      }
+    },
+    {
+      "name": "automation_edit",
+      "category": "collaboration",
+      "compactTool": {
+        "name": "automation_edit",
+        "description": "Edit one of your own scheduled tasks (including updating multiple times via `times` or `triggers`).",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "name": {
+              "type": "string"
+            },
+            "prompt": {
+              "type": "string"
+            },
+            "trigger": {
+              "type": "string"
+            },
+            "triggers": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "times": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "day": {
+              "type": "integer"
+            },
+            "timezone": {
+              "type": "string"
+            },
+            "enabled": {
+              "type": "boolean"
+            },
+            "trial": {
+              "type": "boolean"
+            },
+            "max_run_cost_usd": {
+              "type": "number"
+            },
+            "max_daily_cost_usd": {
+              "type": "number"
+            },
+            "max_run_duration_minutes": {
+              "type": "integer"
+            },
+            "prevent_overlap": {
+              "type": "boolean"
+            },
+            "reason": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "id"
+          ]
+        }
+      }
+    },
+    {
+      "name": "automation_trial_accept",
+      "category": "collaboration",
+      "compactTool": {
+        "name": "automation_trial_accept",
+        "description": "Activate a finished trial on one of your own scheduled tasks AFTER you showed the owner the trial result and the owner c",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "id"
+          ]
+        }
+      }
+    },
+    {
+      "name": "extract_grounded",
+      "category": "web_research",
+      "compactTool": {
+        "name": "extract_grounded",
+        "description": "Extract or deterministically verify structured facts grounded to exact UTF-16 character offsets and line numbers in a wo",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "file_path": {
+              "type": "string"
+            },
+            "start_page": {
+              "type": "integer"
+            },
+            "end_page": {
+              "type": "integer"
+            },
+            "sheet_name": {
+              "type": "string"
+            },
+            "text": {
+              "type": "string"
+            },
+            "artifact_id": {
+              "type": "string"
+            },
+            "source_label": {
+              "type": "string"
+            },
+            "title": {
+              "type": "string"
+            },
+            "instructions": {
+              "type": "string"
+            },
+            "classes": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "claims": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "extractionClass": {
+                    "type": "string"
+                  },
+                  "extractionText": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "extractionText"
+                ]
+              }
+            },
+            "strict_grounding": {
+              "type": "boolean"
+            },
+            "passes": {
+              "type": "integer"
+            },
+            "model_spec": {
+              "type": "string"
+            }
+          }
+        }
+      }
+    }
+  ],
+  "nonCardedDirectToolsPreserved": [
+    {
+      "name": "list_files",
+      "isDirect": true,
+      "descriptor": {
+        "name": "list_files",
+        "accessKind": "strict_read_only",
+        "compactCategory": "core",
+        "untrustedOutput": false
+      },
+      "noFuzzy": false,
+      "promotable": false
+    },
+    {
+      "name": "grep",
+      "isDirect": true,
+      "descriptor": {
+        "name": "grep",
+        "accessKind": "strict_read_only",
+        "compactCategory": "core",
+        "untrustedOutput": false
+      },
+      "noFuzzy": false,
+      "promotable": false
+    },
+    {
+      "name": "write_file",
+      "isDirect": true,
+      "descriptor": {
+        "name": "write_file",
+        "accessKind": "edit",
+        "compactCategory": "core",
+        "untrustedOutput": false
+      },
+      "noFuzzy": true,
+      "promotable": false
+    },
+    {
+      "name": "edit_file",
+      "isDirect": true,
+      "descriptor": {
+        "name": "edit_file",
+        "accessKind": "edit",
+        "compactCategory": "core",
+        "untrustedOutput": false
+      },
+      "noFuzzy": true,
+      "promotable": false
+    },
+    {
+      "name": "delete_file",
+      "isDirect": true,
+      "descriptor": {
+        "name": "delete_file",
+        "accessKind": "delete",
+        "compactCategory": "files_extra",
+        "untrustedOutput": false
+      },
+      "noFuzzy": true,
+      "promotable": false
+    },
+    {
+      "name": "run_shell",
+      "isDirect": true,
+      "descriptor": {
+        "name": "run_shell",
+        "accessKind": "shell",
+        "compactCategory": "core",
+        "untrustedOutput": false
+      },
+      "noFuzzy": true,
+      "promotable": true
+    },
+    {
+      "name": "run_batch_script",
+      "isDirect": true,
+      "descriptor": {
+        "name": "run_batch_script",
+        "accessKind": "batch",
+        "compactCategory": "files_extra",
+        "untrustedOutput": false
+      },
+      "noFuzzy": false,
+      "promotable": false
+    },
+    {
+      "name": "ask_user_question",
+      "isDirect": true,
+      "descriptor": {
+        "name": "ask_user_question",
+        "accessKind": "question",
+        "compactCategory": "files_extra",
+        "untrustedOutput": false
+      },
+      "noFuzzy": false,
+      "promotable": false
+    }
+  ],
+  "approvalKindsAndCopy": {
+    "extractGroundedSensitiveRead": "sensitive_read",
+    "codeTaskStartKind": "code_task",
+    "automationLimitsKind": "automation_limits",
+    "pipelineGateKind": "pipeline_gate",
+    "askCopyEntries": [
+      [
+        "sensitive_read",
+        "{{actor}} wants to read a protected file"
+      ],
+      [
+        "external_read",
+        "{{actor}} wants to view {{path}} (read-only)"
+      ],
+      [
+        "external_write",
+        "{{actor}} wants to edit files in {{path}}"
+      ],
+      [
+        "im_send_file",
+        "{{actor}} wants to send a file to an IM chat"
+      ],
+      [
+        "code_task",
+        "{{actor}} wants to start a coding task"
+      ],
+      [
+        "build_script",
+        "{{actor}} wants to change a build, test, or hook script"
+      ],
+      [
+        "file_write",
+        "{{actor}} wants to change a file"
+      ],
+      [
+        "file_delete",
+        "{{actor}} wants to delete a file"
+      ],
+      [
+        "git_commit",
+        "{{actor}} wants to commit code on an isolated branch"
+      ],
+      [
+        "shell",
+        "{{actor}} asks to go ahead with a step"
+      ],
+      [
+        "mcp_tool",
+        "{{actor}} wants to use an external tool"
+      ],
+      [
+        "web_access",
+        "{{actor}} wants to access the web"
+      ],
+      [
+        "vault_proxy",
+        "{{actor}} wants to use a saved credential with an external service"
+      ],
+      [
+        "server_run",
+        "{{actor}} wants to run a command on a server"
+      ],
+      [
+        "server_copy",
+        "{{actor}} wants to copy a file from or to a server"
+      ],
+      [
+        "browser_action",
+        "{{actor}} wants to act on a web page"
+      ],
+      [
+        "a2a_invoke",
+        "{{actor}} wants to hand a task to an external team"
+      ],
+      [
+        "pipeline_gate",
+        "{{actor}} asks whether a workflow may continue"
+      ],
+      [
+        "memory_notes",
+        "{{actor}} suggests saving work experience to memory"
+      ],
+      [
+        "company_tool",
+        "{{actor}} asks to add a tool that employees of the company can use"
+      ],
+      [
+        "automation_limits",
+        "{{actor}} asks to relax limits on a scheduled task"
+      ],
+      [
+        "skip_step",
+        "{{actor}} asks to skip a step for this task"
+      ],
+      [
+        "outside_tool",
+        "{{actor}} asks to use an outside tool for this task"
+      ],
+      [
+        "org_change",
+        "{{actor}} asks to change company settings"
+      ]
+    ],
+    "effectCopyEntries": [
+      [
+        "sensitive_read",
+        "The file content goes to the AI model {{actor}} uses. Any password or key in the file may go with it and cannot be taken back."
+      ],
+      [
+        "external_read",
+        "View contents of {{path}} (read-only), and won't ask again in this chat."
+      ],
+      [
+        "external_read_file",
+        "View file {{path}} (read-only), and won't ask again in this chat."
+      ],
+      [
+        "external_write",
+        "Edit files in {{path}}. Every change can be undone, and won't ask again in this chat."
+      ],
+      [
+        "external_write_file",
+        "Edit file {{path}}. Every change can be undone, and won't ask again in this chat."
+      ],
+      [
+        "im_send_file",
+        "The file is sent to the IM chat right away. Pelago cannot recall it."
+      ],
+      [
+        "code_task",
+        "A coding worker edits files and runs tests on a new isolated branch. The main branch is not changed directly."
+      ],
+      [
+        "build_script",
+        "The script is changed. Scripts like this can run automatically later, so check the change first."
+      ],
+      [
+        "file_write",
+        "The file is changed. A snapshot is saved first, so you can restore it from the audit log."
+      ],
+      [
+        "file_write_final",
+        "The file is changed and cannot be restored automatically."
+      ],
+      [
+        "file_delete",
+        "The file is deleted. A snapshot is saved first, so you can restore it from the audit log."
+      ],
+      [
+        "file_delete_final",
+        "The file is deleted and cannot be restored automatically."
+      ],
+      [
+        "git_commit",
+        "One local commit is made on the isolated branch. Nothing is pushed to main, and you can undo it from the audit log."
+      ],
+      [
+        "shell",
+        "The command runs right away. Its changes cannot be automatically rolled back."
+      ],
+      [
+        "mcp_tool",
+        "The external tool runs right away. Pelago cannot undo what it does."
+      ],
+      [
+        "web_access",
+        "A request goes to an external site and cannot be taken back. Local and intranet addresses stay blocked."
+      ],
+      [
+        "vault_proxy",
+        "Your saved credential is used to call this external service. The call cannot be taken back. The credential is not shown to the AI model."
+      ],
+      [
+        "server_run",
+        "The command runs on the server right away, with your saved sign-in. Pelago cannot undo what it changes there. The password or key is not shown to the AI model."
+      ],
+      [
+        "server_copy",
+        "The file is copied right away, with your saved sign-in. A file of the same name on the server is replaced."
+      ],
+      [
+        "browser_action",
+        "It clicks or submits on the web page. This can change data on that site and cannot be undone automatically."
+      ],
+      [
+        "a2a_invoke",
+        "The task, with secrets removed, goes to the external team and cannot be taken back."
+      ],
+      [
+        "pipeline_gate",
+        "The pipeline continues with its next step."
+      ],
+      [
+        "memory_notes",
+        "The notes are added to the memory. You can undo it from the audit log."
+      ],
+      [
+        "company_tool",
+        "It is saved and tried right away. The employees you allow can use it from then on; none of them sees the password or key."
+      ],
+      [
+        "automation_limits",
+        "The scheduled task limits are updated as requested. You can undo this from the audit log."
+      ],
+      [
+        "skip_step",
+        "This single step may be skipped on this task only. The exception ends as soon as the task ends."
+      ],
+      [
+        "outside_tool",
+        "{{actor}} may use this tool for this task only. The access ends as soon as the task ends; secrets remain protected."
+      ],
+      [
+        "org_change",
+        "The change takes effect right away."
+      ]
+    ]
+  },
+  "delegationActivityDirect": [
+    [
+      "automation_create",
+      {
+        "en": "Using automation_create",
+        "zh": "正在用 automation_create",
+        "zh-Hant": "正在使用 automation_create"
+      }
+    ],
+    [
+      "automation_edit",
+      {
+        "en": "Using automation_edit",
+        "zh": "正在用 automation_edit",
+        "zh-Hant": "正在使用 automation_edit"
+      }
+    ],
+    [
+      "automation_trial_accept",
+      {
+        "en": "Using automation_trial_accept",
+        "zh": "正在用 automation_trial_accept",
+        "zh-Hant": "正在使用 automation_trial_accept"
+      }
+    ],
+    [
+      "pipeline_list",
+      {
+        "en": "Working on a workflow",
+        "zh": "正在处理工作流",
+        "zh-Hant": "正在處理工作流"
+      }
+    ],
+    [
+      "pipeline_create",
+      {
+        "en": "Working on a workflow",
+        "zh": "正在处理工作流",
+        "zh-Hant": "正在處理工作流"
+      }
+    ],
+    [
+      "pipeline_run",
+      {
+        "en": "Working on a workflow",
+        "zh": "正在处理工作流",
+        "zh-Hant": "正在處理工作流"
+      }
+    ],
+    [
+      "pipeline_run_status",
+      {
+        "en": "Working on a workflow",
+        "zh": "正在处理工作流",
+        "zh-Hant": "正在處理工作流"
+      }
+    ],
+    [
+      "model_runs",
+      {
+        "en": "Using model_runs",
+        "zh": "正在用 model_runs",
+        "zh-Hant": "正在使用 model_runs"
+      }
+    ],
+    [
+      "model_stop",
+      {
+        "en": "Using model_stop",
+        "zh": "正在用 model_stop",
+        "zh-Hant": "正在使用 model_stop"
+      }
+    ],
+    [
+      "code_task_start",
+      {
+        "en": "Using code_task_start",
+        "zh": "正在用 code_task_start",
+        "zh-Hant": "正在使用 code_task_start"
+      }
+    ],
+    [
+      "code_branch_inspect",
+      {
+        "en": "Using code_branch_inspect",
+        "zh": "正在用 code_branch_inspect",
+        "zh-Hant": "正在使用 code_branch_inspect"
+      }
+    ],
+    [
+      "extract_grounded",
+      {
+        "en": "Verifying facts and sources",
+        "zh": "正在核对事实和数据",
+        "zh-Hant": "正在核對事實和資料"
+      }
+    ]
+  ],
+  "lineLabelSamples": [
+    [
+      "automation_create",
+      [
+        {
+          "input": {
+            "name": "Morning brief",
+            "prompt": "Summarize",
+            "trigger": "daily"
+          },
+          "running": {
+            "verb": null,
+            "target": "{\"name\":\"Morning brief\",\"prompt\":\"Summarize\",\"trigger\":\"daily\"}",
+            "title": "{\"name\":\"Morning brief\",\"prompt\":\"Summarize\",\"trigger\":\"daily\"}",
+            "command": false,
+            "filePath": null,
+            "fullCommand": null,
+            "commandDetail": null,
+            "commandLanguage": null
+          },
+          "completed": {
+            "verb": null,
+            "target": "{\"name\":\"Morning brief\",\"prompt\":\"Summarize\",\"trigger\":\"daily\"}",
+            "title": "{\"name\":\"Morning brief\",\"prompt\":\"Summarize\",\"trigger\":\"daily\"}",
+            "command": false,
+            "filePath": null,
+            "fullCommand": null,
+            "commandDetail": null,
+            "commandLanguage": null
+          },
+          "failed": {
+            "verb": null,
+            "target": "{\"name\":\"Morning brief\",\"prompt\":\"Summarize\",\"trigger\":\"daily\"}",
+            "title": "{\"name\":\"Morning brief\",\"prompt\":\"Summarize\",\"trigger\":\"daily\"}",
+            "command": false,
+            "filePath": null,
+            "fullCommand": null,
+            "commandDetail": null,
+            "commandLanguage": null
+          }
+        }
+      ]
+    ],
+    [
+      "automation_edit",
+      [
+        {
+          "input": {
+            "id": "auto_1",
+            "enabled": false
+          },
+          "running": {
+            "verb": null,
+            "target": "{\"id\":\"auto_1\",\"enabled\":false}",
+            "title": "{\"id\":\"auto_1\",\"enabled\":false}",
+            "command": false,
+            "filePath": null,
+            "fullCommand": null,
+            "commandDetail": null,
+            "commandLanguage": null
+          },
+          "completed": {
+            "verb": null,
+            "target": "{\"id\":\"auto_1\",\"enabled\":false}",
+            "title": "{\"id\":\"auto_1\",\"enabled\":false}",
+            "command": false,
+            "filePath": null,
+            "fullCommand": null,
+            "commandDetail": null,
+            "commandLanguage": null
+          },
+          "failed": {
+            "verb": null,
+            "target": "{\"id\":\"auto_1\",\"enabled\":false}",
+            "title": "{\"id\":\"auto_1\",\"enabled\":false}",
+            "command": false,
+            "filePath": null,
+            "fullCommand": null,
+            "commandDetail": null,
+            "commandLanguage": null
+          }
+        }
+      ]
+    ],
+    [
+      "automation_trial_accept",
+      [
+        {
+          "input": {
+            "id": "auto_1"
+          },
+          "running": {
+            "verb": null,
+            "target": "{\"id\":\"auto_1\"}",
+            "title": "{\"id\":\"auto_1\"}",
+            "command": false,
+            "filePath": null,
+            "fullCommand": null,
+            "commandDetail": null,
+            "commandLanguage": null
+          },
+          "completed": {
+            "verb": null,
+            "target": "{\"id\":\"auto_1\"}",
+            "title": "{\"id\":\"auto_1\"}",
+            "command": false,
+            "filePath": null,
+            "fullCommand": null,
+            "commandDetail": null,
+            "commandLanguage": null
+          },
+          "failed": {
+            "verb": null,
+            "target": "{\"id\":\"auto_1\"}",
+            "title": "{\"id\":\"auto_1\"}",
+            "command": false,
+            "filePath": null,
+            "fullCommand": null,
+            "commandDetail": null,
+            "commandLanguage": null
+          }
+        }
+      ]
+    ],
+    [
+      "pipeline_list",
+      [
+        {
+          "input": {
+            "enabled_only": true
+          },
+          "running": {
+            "verb": null,
+            "target": "{\"enabled_only\":true}",
+            "title": "{\"enabled_only\":true}",
+            "command": false,
+            "filePath": null,
+            "fullCommand": null,
+            "commandDetail": null,
+            "commandLanguage": null
+          },
+          "completed": {
+            "verb": null,
+            "target": "{\"enabled_only\":true}",
+            "title": "{\"enabled_only\":true}",
+            "command": false,
+            "filePath": null,
+            "fullCommand": null,
+            "commandDetail": null,
+            "commandLanguage": null
+          },
+          "failed": {
+            "verb": null,
+            "target": "{\"enabled_only\":true}",
+            "title": "{\"enabled_only\":true}",
+            "command": false,
+            "filePath": null,
+            "fullCommand": null,
+            "commandDetail": null,
+            "commandLanguage": null
+          }
+        }
+      ]
+    ],
+    [
+      "pipeline_create",
+      [
+        {
+          "input": {
+            "name": "Weekly digest",
+            "goal": "Send summary",
+            "schedule": "manual"
+          },
+          "running": {
+            "verb": null,
+            "target": "{\"name\":\"Weekly digest\",\"goal\":\"Send summary\",\"schedule\":\"manual\"}",
+            "title": "{\"name\":\"Weekly digest\",\"goal\":\"Send summary\",\"schedule\":\"manual\"}",
+            "command": false,
+            "filePath": null,
+            "fullCommand": null,
+            "commandDetail": null,
+            "commandLanguage": null
+          },
+          "completed": {
+            "verb": null,
+            "target": "{\"name\":\"Weekly digest\",\"goal\":\"Send summary\",\"schedule\":\"manual\"}",
+            "title": "{\"name\":\"Weekly digest\",\"goal\":\"Send summary\",\"schedule\":\"manual\"}",
+            "command": false,
+            "filePath": null,
+            "fullCommand": null,
+            "commandDetail": null,
+            "commandLanguage": null
+          },
+          "failed": {
+            "verb": null,
+            "target": "{\"name\":\"Weekly digest\",\"goal\":\"Send summary\",\"schedule\":\"manual\"}",
+            "title": "{\"name\":\"Weekly digest\",\"goal\":\"Send summary\",\"schedule\":\"manual\"}",
+            "command": false,
+            "filePath": null,
+            "fullCommand": null,
+            "commandDetail": null,
+            "commandLanguage": null
+          }
+        }
+      ]
+    ],
+    [
+      "pipeline_run",
+      [
+        {
+          "input": {
+            "action": "start",
+            "pipeline_id": "pipe_1"
+          },
+          "running": {
+            "verb": null,
+            "target": "{\"action\":\"start\",\"pipeline_id\":\"pipe_1\"}",
+            "title": "{\"action\":\"start\",\"pipeline_id\":\"pipe_1\"}",
+            "command": false,
+            "filePath": null,
+            "fullCommand": null,
+            "commandDetail": null,
+            "commandLanguage": null
+          },
+          "completed": {
+            "verb": null,
+            "target": "{\"action\":\"start\",\"pipeline_id\":\"pipe_1\"}",
+            "title": "{\"action\":\"start\",\"pipeline_id\":\"pipe_1\"}",
+            "command": false,
+            "filePath": null,
+            "fullCommand": null,
+            "commandDetail": null,
+            "commandLanguage": null
+          },
+          "failed": {
+            "verb": null,
+            "target": "{\"action\":\"start\",\"pipeline_id\":\"pipe_1\"}",
+            "title": "{\"action\":\"start\",\"pipeline_id\":\"pipe_1\"}",
+            "command": false,
+            "filePath": null,
+            "fullCommand": null,
+            "commandDetail": null,
+            "commandLanguage": null
+          }
+        }
+      ]
+    ],
+    [
+      "pipeline_run_status",
+      [
+        {
+          "input": {
+            "run_id": "run_1"
+          },
+          "running": {
+            "verb": null,
+            "target": "{\"run_id\":\"run_1\"}",
+            "title": "{\"run_id\":\"run_1\"}",
+            "command": false,
+            "filePath": null,
+            "fullCommand": null,
+            "commandDetail": null,
+            "commandLanguage": null
+          },
+          "completed": {
+            "verb": null,
+            "target": "{\"run_id\":\"run_1\"}",
+            "title": "{\"run_id\":\"run_1\"}",
+            "command": false,
+            "filePath": null,
+            "fullCommand": null,
+            "commandDetail": null,
+            "commandLanguage": null
+          },
+          "failed": {
+            "verb": null,
+            "target": "{\"run_id\":\"run_1\"}",
+            "title": "{\"run_id\":\"run_1\"}",
+            "command": false,
+            "filePath": null,
+            "fullCommand": null,
+            "commandDetail": null,
+            "commandLanguage": null
+          }
+        }
+      ]
+    ],
+    [
+      "model_runs",
+      [
+        {
+          "input": {
+            "status": "running"
+          },
+          "running": {
+            "verb": null,
+            "target": "{\"status\":\"running\"}",
+            "title": "{\"status\":\"running\"}",
+            "command": false,
+            "filePath": null,
+            "fullCommand": null,
+            "commandDetail": null,
+            "commandLanguage": null
+          },
+          "completed": {
+            "verb": null,
+            "target": "{\"status\":\"running\"}",
+            "title": "{\"status\":\"running\"}",
+            "command": false,
+            "filePath": null,
+            "fullCommand": null,
+            "commandDetail": null,
+            "commandLanguage": null
+          },
+          "failed": {
+            "verb": null,
+            "target": "{\"status\":\"running\"}",
+            "title": "{\"status\":\"running\"}",
+            "command": false,
+            "filePath": null,
+            "fullCommand": null,
+            "commandDetail": null,
+            "commandLanguage": null
+          }
+        }
+      ]
+    ],
+    [
+      "model_stop",
+      [
+        {
+          "input": {
+            "id": "msub_1"
+          },
+          "running": {
+            "verb": null,
+            "target": "{\"id\":\"msub_1\"}",
+            "title": "{\"id\":\"msub_1\"}",
+            "command": false,
+            "filePath": null,
+            "fullCommand": null,
+            "commandDetail": null,
+            "commandLanguage": null
+          },
+          "completed": {
+            "verb": null,
+            "target": "{\"id\":\"msub_1\"}",
+            "title": "{\"id\":\"msub_1\"}",
+            "command": false,
+            "filePath": null,
+            "fullCommand": null,
+            "commandDetail": null,
+            "commandLanguage": null
+          },
+          "failed": {
+            "verb": null,
+            "target": "{\"id\":\"msub_1\"}",
+            "title": "{\"id\":\"msub_1\"}",
+            "command": false,
+            "filePath": null,
+            "fullCommand": null,
+            "commandDetail": null,
+            "commandLanguage": null
+          }
+        }
+      ]
+    ],
+    [
+      "code_task_start",
+      [
+        {
+          "input": {
+            "repo": "pelago",
+            "title": "Fix parser",
+            "spec": "Fix edge case"
+          },
+          "running": {
+            "verb": "subagent",
+            "target": "Fix parser",
+            "title": "Fix parser",
+            "command": false,
+            "filePath": null,
+            "fullCommand": null,
+            "commandDetail": null,
+            "commandLanguage": null
+          },
+          "completed": {
+            "verb": "subagent",
+            "target": "Fix parser",
+            "title": "Fix parser",
+            "command": false,
+            "filePath": null,
+            "fullCommand": null,
+            "commandDetail": null,
+            "commandLanguage": null
+          },
+          "failed": {
+            "verb": "subagent",
+            "target": "Fix parser",
+            "title": "Fix parser",
+            "command": false,
+            "filePath": null,
+            "fullCommand": null,
+            "commandDetail": null,
+            "commandLanguage": null
+          }
+        }
+      ]
+    ],
+    [
+      "code_branch_inspect",
+      [
+        {
+          "input": {
+            "worktree_id": "wt_1",
+            "include_diff_preview": true
+          },
+          "running": {
+            "verb": "editing",
+            "target": "{\"worktree_id\":\"wt_1\",\"include_diff_preview\":true}",
+            "title": "{\"worktree_id\":\"wt_1\",\"include_diff_preview\":true}",
+            "command": false,
+            "filePath": null,
+            "fullCommand": null,
+            "commandDetail": null,
+            "commandLanguage": null
+          },
+          "completed": {
+            "verb": "edited",
+            "target": "{\"worktree_id\":\"wt_1\",\"include_diff_preview\":true}",
+            "title": "{\"worktree_id\":\"wt_1\",\"include_diff_preview\":true}",
+            "command": false,
+            "filePath": null,
+            "fullCommand": null,
+            "commandDetail": null,
+            "commandLanguage": null
+          },
+          "failed": {
+            "verb": "triedEdit",
+            "target": "{\"worktree_id\":\"wt_1\",\"include_diff_preview\":true}",
+            "title": "{\"worktree_id\":\"wt_1\",\"include_diff_preview\":true}",
+            "command": false,
+            "filePath": null,
+            "fullCommand": null,
+            "commandDetail": null,
+            "commandLanguage": null
+          }
+        }
+      ]
+    ],
+    [
+      "extract_grounded",
+      [
+        {
+          "input": {
+            "file_path": "docs/report.md",
+            "title": "Q4 figures"
+          },
+          "running": {
+            "verb": "searching",
+            "target": "docs/report.md",
+            "title": "docs/report.md",
+            "command": false,
+            "filePath": null,
+            "fullCommand": null,
+            "commandDetail": null,
+            "commandLanguage": null
+          },
+          "completed": {
+            "verb": "searched",
+            "target": "docs/report.md",
+            "title": "docs/report.md",
+            "command": false,
+            "filePath": null,
+            "fullCommand": null,
+            "commandDetail": null,
+            "commandLanguage": null
+          },
+          "failed": {
+            "verb": "triedSearch",
+            "target": "docs/report.md",
+            "title": "docs/report.md",
+            "command": false,
+            "filePath": null,
+            "fullCommand": null,
+            "commandDetail": null,
+            "commandLanguage": null
+          }
+        }
+      ]
+    ]
+  ],
+  "promotedLabelEdgeCases": {
+    "code_task_start_title": "code_task_start(Fix parser)",
+    "code_task_start_empty": "code_task_start",
+    "pipeline_run_id": "pipeline_run(pipe_daily)",
+    "pipeline_run_empty": "pipeline_run",
+    "extract_grounded_file": "extract_grounded(Q4 Report)",
+    "extract_grounded_onlyFile": "extract_grounded(docs/q4.pdf)",
+    "extract_grounded_empty": "extract_grounded"
+  },
+  "boundPersonaSelection": {
+    "defaultMode": [
+      "workspace_list",
+      "code_task_start",
+      "code_branch_inspect",
+      "artifact_inspect",
+      "a2a_list_peers",
+      "a2a_delegate",
+      "approval_request",
+      "model_runs",
+      "model_stop"
+    ],
+    "askMode": [
+      "workspace_list",
+      "code_branch_inspect",
+      "artifact_inspect",
+      "a2a_list_peers",
+      "model_runs"
+    ]
+  }
+}

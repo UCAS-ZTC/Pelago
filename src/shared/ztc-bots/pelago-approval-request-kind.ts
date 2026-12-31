@@ -71,7 +71,6 @@ export const HANDWRITTEN_APPROVAL_ASK_COPY: Record<
 > = {
   external_read: '{{actor}} wants to view {{path}} (read-only)',
   external_write: '{{actor}} wants to edit files in {{path}}',
-  code_task: '{{actor}} wants to start a coding task',
   build_script: '{{actor}} wants to change a build, test, or hook script',
   file_delete: '{{actor}} wants to delete a file',
   git_commit: '{{actor}} wants to commit code on an isolated branch',
@@ -79,7 +78,6 @@ export const HANDWRITTEN_APPROVAL_ASK_COPY: Record<
   mcp_tool: '{{actor}} wants to use an external tool',
   pipeline_gate: '{{actor}} asks whether a workflow may continue',
   memory_notes: '{{actor}} suggests saving work experience to memory',
-  automation_limits: '{{actor}} asks to relax limits on a scheduled task',
   skip_step: '{{actor}} asks to skip a step for this task',
   outside_tool: '{{actor}} asks to use an outside tool for this task',
   org_change: '{{actor}} asks to change company settings'
@@ -99,6 +97,7 @@ export const PELAGO_APPROVAL_ASK_COPY: Record<PelagoApprovalRequestKind, string>
     insertBefore: {
       sensitive_read: 'external_read',
       im_send_file: 'code_task',
+      code_task: 'build_script',
       file_write: 'file_delete',
       web_access: 'browser_action',
       vault_proxy: 'browser_action',
@@ -106,7 +105,8 @@ export const PELAGO_APPROVAL_ASK_COPY: Record<PelagoApprovalRequestKind, string>
       server_copy: 'browser_action',
       browser_action: 'pipeline_gate',
       a2a_invoke: 'pipeline_gate',
-      company_tool: 'automation_limits'
+      company_tool: 'automation_limits',
+      automation_limits: 'skip_step'
     }
   })
 

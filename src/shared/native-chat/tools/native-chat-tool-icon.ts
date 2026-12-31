@@ -72,14 +72,8 @@ export const HANDWRITTEN_CATEGORY_BY_ROW_WORD: readonly (readonly [
   // Claude's tool names, which its lane renders verbatim.
   ['grep', 'search'],
   ['glob', 'search'],
-  // Pelago Direct built-in tools.
+  // Pelago Direct built-in tools not migrated to tool cards.
   ['list_files', 'listFiles'],
-  ['extract_grounded', 'search'],
-  ['code_task_start', 'subAgentActivity'],
-  ['code_branch_inspect', 'fileChange'],
-  ['automation_create', 'todoList'],
-  ['automation_edit', 'todoList'],
-  ['automation_trial_accept', 'todoList'],
   // Claude Task lasts through child execution; Codex spawn_agent returns at launch, so only its roster represents ongoing work.
   ['task', 'subAgentActivity'],
   // Claude's transcript alias of Task.
@@ -102,6 +96,7 @@ const CATEGORY_BY_ROW_WORD = new Map<string, NativeChatToolCategory>(
     handwritten: HANDWRITTEN_CATEGORY_BY_ROW_WORD,
     insertBefore: {
       read_file: 'list_files',
+      extract_grounded: 'generate_presentation',
       generate_presentation: 'create_document',
       edit_presentation: 'create_document',
       verify_presentation: 'create_document',
@@ -118,6 +113,8 @@ const CATEGORY_BY_ROW_WORD = new Map<string, NativeChatToolCategory>(
       server_copy: 'workspace_list',
       im_send_file: 'workspace_list',
       workspace_list: 'code_task_start',
+      code_task_start: 'artifact_inspect',
+      code_branch_inspect: 'artifact_inspect',
       artifact_inspect: 'delegation_dispatch',
       delegation_dispatch: 'automation_create',
       delegation_report: 'automation_create',
@@ -125,6 +122,9 @@ const CATEGORY_BY_ROW_WORD = new Map<string, NativeChatToolCategory>(
       delegation_answer: 'automation_create',
       delegation_progress: 'automation_create',
       run_result: 'automation_create',
+      automation_create: 'run_history',
+      automation_edit: 'run_history',
+      automation_trial_accept: 'run_history',
       run_history: 'delegation_action',
       automation_emergency_stop: 'delegation_action',
       delegation_action: 'browser_open',

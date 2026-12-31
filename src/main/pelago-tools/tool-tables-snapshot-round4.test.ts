@@ -20,17 +20,15 @@ import {
   PELAGO_DIRECT_AUTOMATION_TOOLS
 } from '../pelago-direct/pelago-direct-collab-tool-defs-automation'
 import {
-  isPelagoDirectDevAndArtifactToolName,
-  PELAGO_DIRECT_DEV_AND_ARTIFACT_TOOL_NAMES,
-  PELAGO_DIRECT_DEV_AND_ARTIFACT_TOOLS
-} from '../pelago-direct/pelago-direct-collab-tool-defs-dev'
-import {
   buildCompactIrTool,
   classifyCompactToolCategory
 } from '../pelago-direct/pelago-direct-compact-tool-catalog'
 import {
+  isPelagoDirectDevAndArtifactToolName,
   isPelagoDirectSubordinateToolName,
   PELAGO_DIRECT_DASHBOARD_CARD_TOOL,
+  PELAGO_DIRECT_DEV_AND_ARTIFACT_TOOL_NAMES,
+  PELAGO_DIRECT_DEV_AND_ARTIFACT_TOOLS,
   PELAGO_DIRECT_QUESTION_TOOL_NAMES,
   PELAGO_DIRECT_QUESTION_TOOLS,
   PELAGO_DIRECT_SUBORDINATE_TOOL_NAMES,

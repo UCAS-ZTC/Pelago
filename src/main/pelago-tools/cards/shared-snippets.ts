@@ -30,6 +30,9 @@ export const SERVER_NAME_FIELD_DESCRIPTION =
 
 export const SUBORDINATE_BOT_FIELD_DESCRIPTION = 'Subordinate employee name or bot ID.'
 
+export const AUTOMATION_LIMIT_REASON_DESCRIPTION =
+  'Optional reason when requesting limit changes.'
+
 export const PRESENTATION_KEYWORDS = [
   'powerpoint',
   'pptx',

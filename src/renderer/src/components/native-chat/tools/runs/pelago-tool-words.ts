@@ -6,13 +6,7 @@ import {
   type PelagoToolWordsSpec
 } from '../../../../../../shared/pelago-tools'
 
-export const HANDWRITTEN_PELAGO_TOOL_WORDS: Readonly<Record<string, PelagoToolWordsSpec>> = {
-  code_task_start: { key: 'pelago.toolWords.codeTaskStart', defaultValue: 'Start a separate coding task' },
-  code_branch_inspect: { key: 'pelago.toolWords.codeBranchInspect', defaultValue: 'Look at the changes on a branch' },
-  automation_create: { key: 'pelago.toolWords.automationCreate', defaultValue: 'Create a scheduled task' },
-  automation_edit: { key: 'pelago.toolWords.automationEdit', defaultValue: 'Edit a scheduled task' },
-  automation_trial_accept: { key: 'pelago.toolWords.automationTrialAccept', defaultValue: 'Enable a trialed task' }
-}
+export const HANDWRITTEN_PELAGO_TOOL_WORDS: Readonly<Record<string, PelagoToolWordsSpec>> = {}
 
 const PELAGO_TOOL_WORDS_BY_NAME: Readonly<Record<string, PelagoToolWordsSpec>> = mergeOrderedRecord({
   tableName: 'PELAGO_TOOL_WORDS_BY_NAME',
@@ -26,6 +20,8 @@ const PELAGO_TOOL_WORDS_BY_NAME: Readonly<Record<string, PelagoToolWordsSpec>> =
     web_search: 'workspace_list',
     web_fetch: 'workspace_list',
     workspace_list: 'code_task_start',
+    code_task_start: 'artifact_inspect',
+    code_branch_inspect: 'artifact_inspect',
     artifact_inspect: 'delegation_dispatch',
     delegation_dispatch: 'automation_create',
     delegation_report: 'automation_create',
@@ -33,6 +29,9 @@ const PELAGO_TOOL_WORDS_BY_NAME: Readonly<Record<string, PelagoToolWordsSpec>> =
     delegation_answer: 'automation_create',
     delegation_progress: 'automation_create',
     run_result: 'automation_create',
+    automation_create: 'run_history',
+    automation_edit: 'run_history',
+    automation_trial_accept: 'run_history',
     run_history: 'delegation_action',
     automation_emergency_stop: 'delegation_action',
     approval_decide: 'delegation_list'

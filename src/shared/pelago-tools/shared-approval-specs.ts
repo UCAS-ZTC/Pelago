@@ -37,5 +37,11 @@ export const SHARED_APPROVAL_SPECS = {
     askCopy: '{{actor}} wants to act on a web page',
     effectCopy:
       'It clicks or submits on the web page. This can change data on that site and cannot be undone automatically.'
+  },
+  automation_limits: {
+    kind: 'automation_limits',
+    askCopy: '{{actor}} asks to relax limits on a scheduled task',
+    effectCopy:
+      'The scheduled task limits are updated as requested. You can undo this from the audit log.'
   }
 } as const satisfies Record<string, PelagoToolApprovalSpec>

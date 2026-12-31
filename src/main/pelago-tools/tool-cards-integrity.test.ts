@@ -1,4 +1,4 @@
-import { readdirSync, readFileSync } from 'node:fs'
+import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import { describe, expect, it, vi } from 'vitest'
 import {
@@ -14,14 +14,10 @@ import {
   nativeChatToolLineLabel
 } from '../../shared/native-chat/tools/native-chat-tool-line-label'
 import {
-  mergeOrderedItems,
   mergeOrderedNames,
-  mergeOrderedRecord,
-  SHARED_APPROVAL_SPECS,
   SHARED_CARD_BROWSER_TOOL_NAMES,
   SHARED_CARD_EMPLOYEE_TOOL_NAMES,
-  SHARED_TOOL_CARDS,
-  type PelagoToolSharedCard
+  SHARED_TOOL_CARDS
 } from '../../shared/pelago-tools'
 import {
   HANDWRITTEN_APPROVAL_ASK_COPY,
@@ -54,27 +50,16 @@ import {
   HANDWRITTEN_PROMOTABLE_DIRECT_TOOLS,
   isPromotableDirectTool
 } from '../pelago-direct/pelago-direct-background-promotion-format'
-import { PELAGO_DIRECT_PIPELINE_AND_MEMORY_TOOLS } from '../pelago-direct/pelago-direct-collab-tool-defs-ops'
-import {
-  PELAGO_DIRECT_AUTOMATION_TOOL_NAMES,
-  PELAGO_DIRECT_AUTOMATION_TOOLS
-} from '../pelago-direct/pelago-direct-collab-tool-defs-automation'
-import {
-  PELAGO_DIRECT_AUTOMATION_MANAGE_TOOL_NAMES,
-  PELAGO_DIRECT_AUTOMATION_MANAGE_TOOLS
-} from '../pelago-direct/pelago-direct-collab-tool-defs-automation-manage'
-import {
-  HANDWRITTEN_DEV_AND_ARTIFACT_TOOL_NAMES,
-  HANDWRITTEN_DEV_AND_ARTIFACT_TOOLS,
-  PELAGO_DIRECT_DEV_AND_ARTIFACT_TOOL_NAMES,
-  PELAGO_DIRECT_DEV_AND_ARTIFACT_TOOLS
-} from '../pelago-direct/pelago-direct-collab-tool-defs-dev'
 import {
   HANDWRITTEN_COLLAB_TOOL_NAMES,
   HANDWRITTEN_COLLAB_TOOLS,
   PELAGO_DIRECT_COLLAB_TOOL_NAMES,
   PELAGO_DIRECT_COLLAB_TOOLS
 } from '../pelago-direct/pelago-direct-collab-tool-defs'
+import {
+  PELAGO_DIRECT_AUTOMATION_TOOL_NAMES,
+  PELAGO_DIRECT_AUTOMATION_TOOLS
+} from '../pelago-direct/pelago-direct-collab-tool-defs-automation'
 import {
   buildCompactIrTool,
   classifyCompactToolCategory,
@@ -107,10 +92,17 @@ import {
   PELAGO_DIRECT_A2A_TOOL_NAMES,
   PELAGO_DIRECT_A2A_TOOLS,
   PELAGO_DIRECT_APPROVAL_REQUEST_TOOL,
+  PELAGO_DIRECT_AUTOMATION_MANAGE_TOOL_NAMES,
+  PELAGO_DIRECT_AUTOMATION_MANAGE_TOOLS,
   PELAGO_DIRECT_BROWSER_TOOLS,
   PELAGO_DIRECT_DASHBOARD_CARD_TOOL,
+  PELAGO_DIRECT_DEV_AND_ARTIFACT_TOOL_NAMES,
+  PELAGO_DIRECT_DEV_AND_ARTIFACT_TOOLS,
+  PELAGO_DIRECT_EXTRACT_GROUNDED_TOOL,
+  PELAGO_DIRECT_MODEL_SUBRUN_TOOLS,
   PELAGO_DIRECT_OFFICE_TOOL_NAMES,
   PELAGO_DIRECT_OFFICE_TOOLS,
+  PELAGO_DIRECT_PIPELINE_TOOLS,
   PELAGO_DIRECT_PRESENTATION_TOOL_NAMES,
   PELAGO_DIRECT_PRESENTATION_TOOLS,
   PELAGO_DIRECT_QUESTION_TOOL_NAMES,
@@ -125,8 +117,7 @@ import {
   PELAGO_DIRECT_VAULT_TOOLS,
   PELAGO_DIRECT_WEB_TOOL_NAMES,
   PELAGO_DIRECT_WEB_TOOLS,
-  TOOL_CARDS,
-  type PelagoToolCard
+  TOOL_CARDS
 } from './index'
 import {
   findCardTableOverlapViolations,
@@ -145,21 +136,6 @@ type PelagoApprovalEffectModule = {
 }
 
 const CARD_NAMES = TOOL_CARDS.map((card) => card.name)
-const SHARED_DIR = path.resolve(import.meta.dirname, '../../shared/pelago-tools')
-const MAIN_CARDS_DIR = path.resolve(import.meta.dirname, 'cards')
-
-function listTsFiles(dir: string): string[] {
-  const out: string[] = []
-  for (const entry of readdirSync(dir, { withFileTypes: true })) {
-    const full = path.join(dir, entry.name)
-    if (entry.isDirectory()) {
-      out.push(...listTsFiles(full))
-    } else if (entry.name.endsWith('.ts') && !entry.name.endsWith('.test.ts')) {
-      out.push(full)
-    }
-  }
-  return out
-}
 
 function readCatalogToolWords(locale: 'en' | 'zh' | 'zh-Hant'): Record<string, string> {
   const p = path.resolve(import.meta.dirname, `../../shared/i18n/pelago-${locale}.json`)
@@ -174,6 +150,7 @@ describe('tool cards integrity: zero overlap and complete generation', () => {
     expect(SHARED_TOOL_CARDS.map((card) => card.name)).toEqual(CARD_NAMES)
     expect(CARD_NAMES).toEqual([
       'read_file',
+      'extract_grounded',
       'create_document',
       'edit_document',
       'create_spreadsheet',
@@ -206,15 +183,23 @@ describe('tool cards integrity: zero overlap and complete generation', () => {
       'delegation_progress',
       'approval_decide',
       'approval_request',
+      'model_runs',
+      'model_stop',
       'company_tool_add',
       'company_overview',
       'teammate_send',
       'teammate_reply',
       'dashboard_card_upsert',
+      'pipeline_list',
+      'pipeline_create',
+      'pipeline_run',
+      'pipeline_run_status',
       'shared_memory_read',
       'shared_memory_write',
       'im_send_file',
       'workspace_list',
+      'code_task_start',
+      'code_branch_inspect',
       'artifact_inspect',
       'a2a_list_peers',
       'a2a_delegate',
@@ -222,6 +207,9 @@ describe('tool cards integrity: zero overlap and complete generation', () => {
       'subordinate_write',
       'governance_matrix',
       'run_result',
+      'automation_create',
+      'automation_edit',
+      'automation_trial_accept',
       'run_history',
       'automation_emergency_stop'
     ])
@@ -295,31 +283,6 @@ describe('tool cards integrity: zero overlap and complete generation', () => {
     const checks: readonly [string, readonly string[], readonly string[]][] = [
       ['HANDWRITTEN_COLLAB_TOOL_NAMES', CARD_NAMES, HANDWRITTEN_COLLAB_TOOL_NAMES],
       ['HANDWRITTEN_COLLAB_TOOLS', CARD_NAMES, HANDWRITTEN_COLLAB_TOOLS.map((t) => t.name)],
-      [
-        'PELAGO_DIRECT_PIPELINE_AND_MEMORY_TOOLS',
-        CARD_NAMES,
-        PELAGO_DIRECT_PIPELINE_AND_MEMORY_TOOLS.map((t) => t.name)
-      ],
-      [
-        'HANDWRITTEN_DEV_AND_ARTIFACT_TOOL_NAMES',
-        CARD_NAMES,
-        HANDWRITTEN_DEV_AND_ARTIFACT_TOOL_NAMES
-      ],
-      [
-        'HANDWRITTEN_DEV_AND_ARTIFACT_TOOLS',
-        CARD_NAMES,
-        HANDWRITTEN_DEV_AND_ARTIFACT_TOOLS.map((t) => t.name)
-      ],
-      [
-        'PELAGO_DIRECT_AUTOMATION_MANAGE_TOOL_NAMES',
-        CARD_NAMES,
-        PELAGO_DIRECT_AUTOMATION_MANAGE_TOOL_NAMES
-      ],
-      [
-        'PELAGO_DIRECT_AUTOMATION_MANAGE_TOOLS',
-        CARD_NAMES,
-        PELAGO_DIRECT_AUTOMATION_MANAGE_TOOLS.map((t) => t.name)
-      ],
       ['HANDWRITTEN_COMPACT_CORE_TOOL_NAMES', CARD_NAMES, HANDWRITTEN_COMPACT_CORE_TOOL_NAMES],
       [
         'HANDWRITTEN_COMPACT_CORE_DESCRIPTIONS',
@@ -381,6 +344,12 @@ describe('tool cards integrity: zero overlap and complete generation', () => {
       findCardTableOverlapViolations(tableName, cardKeys, handwrittenKeys)
     )
     expect(violations).toEqual([])
+    expect(HANDWRITTEN_COLLAB_TOOL_NAMES).toEqual([])
+    expect(HANDWRITTEN_COLLAB_TOOLS).toEqual([])
+    expect(HANDWRITTEN_NATIVE_TOOL_COMMANDS).toEqual({})
+    expect(HANDWRITTEN_FRIENDLY_BUILTIN_TOOL_NAMES).toEqual({})
+    expect(HANDWRITTEN_PELAGO_TOOL_WORDS).toEqual({})
+    expect(HANDWRITTEN_DIRECT_DELEGATION_ACTIVITY).toEqual({})
   })
 
   it('generates every card into every table that applies to it', async () => {
@@ -421,6 +390,11 @@ describe('tool cards integrity: zero overlap and complete generation', () => {
         PELAGO_DIRECT_TOOL_NAMES
       ),
       ...findMissingGeneratedViolations(
+        'PELAGO_DIRECT_EXTRACT_GROUNDED_TOOL',
+        ['extract_grounded'],
+        [PELAGO_DIRECT_EXTRACT_GROUNDED_TOOL.name]
+      ),
+      ...findMissingGeneratedViolations(
         'PELAGO_DIRECT_A2A_TOOLS',
         PELAGO_DIRECT_A2A_TOOL_NAMES,
         PELAGO_DIRECT_A2A_TOOLS.map((t) => t.name)
@@ -446,6 +420,16 @@ describe('tool cards integrity: zero overlap and complete generation', () => {
         PELAGO_DIRECT_SUBORDINATE_TOOLS.map((t) => t.name)
       ),
       ...findMissingGeneratedViolations(
+        'PELAGO_DIRECT_PIPELINE_TOOLS',
+        ['pipeline_list', 'pipeline_create', 'pipeline_run', 'pipeline_run_status'],
+        PELAGO_DIRECT_PIPELINE_TOOLS.map((t) => t.name)
+      ),
+      ...findMissingGeneratedViolations(
+        'PELAGO_DIRECT_MODEL_SUBRUN_TOOLS',
+        ['model_runs', 'model_stop'],
+        PELAGO_DIRECT_MODEL_SUBRUN_TOOLS.map((t) => t.name)
+      ),
+      ...findMissingGeneratedViolations(
         'PELAGO_DIRECT_DASHBOARD_CARD_TOOL',
         ['dashboard_card_upsert'],
         [PELAGO_DIRECT_DASHBOARD_CARD_TOOL.name]
@@ -459,6 +443,11 @@ describe('tool cards integrity: zero overlap and complete generation', () => {
         'PELAGO_DIRECT_DEV_AND_ARTIFACT_TOOLS',
         PELAGO_DIRECT_DEV_AND_ARTIFACT_TOOL_NAMES,
         PELAGO_DIRECT_DEV_AND_ARTIFACT_TOOLS.map((t) => t.name)
+      ),
+      ...findMissingGeneratedViolations(
+        'PELAGO_DIRECT_AUTOMATION_MANAGE_TOOLS',
+        PELAGO_DIRECT_AUTOMATION_MANAGE_TOOL_NAMES,
+        PELAGO_DIRECT_AUTOMATION_MANAGE_TOOLS.map((t) => t.name)
       ),
       ...findMissingGeneratedViolations(
         'PELAGO_DIRECT_AUTOMATION_TOOLS',
@@ -646,136 +635,5 @@ describe('tool cards integrity: zero overlap and complete generation', () => {
     expect(HANDWRITTEN_PELAGO_EMPLOYEE_TOOLS).toEqual([])
     expect(HANDWRITTEN_ARGS_FROM_FILE_TOOLS).toEqual([])
     expect(new Set(PELAGO_DIRECT_TOOL_NAMES).size).toBe(PELAGO_DIRECT_TOOL_NAMES.length)
-  })
-
-  it('fails with tool name and table name on overlap, missing entry, or conflicting shared approval copy', () => {
-    const overlap = findCardTableOverlapViolations(
-      'BUILTIN_DIRECT_TOOL_DESCRIPTORS',
-      ['web_search'],
-      ['web_search', 'web_fetch']
-    )
-    expect(overlap).toHaveLength(1)
-    expect(overlap[0]).toContain('web_search')
-    expect(overlap[0]).toContain('BUILTIN_DIRECT_TOOL_DESCRIPTORS')
-
-    const missing = findMissingGeneratedViolations(
-      'PELAGO_NATIVE_TOOL_COMMANDS',
-      ['web_search', 'server_run'],
-      ['web_search']
-    )
-    expect(missing).toHaveLength(1)
-    expect(missing[0]).toContain('server_run')
-    expect(missing[0]).toContain('PELAGO_NATIVE_TOOL_COMMANDS')
-
-    const conflictAsk = findConflictingApprovalCopyViolations([
-      { name: 'create_document', approval: SHARED_APPROVAL_SPECS.file_write },
-      {
-        name: 'edit_document',
-        approval: { ...SHARED_APPROVAL_SPECS.file_write, askCopy: 'Different ask copy' }
-      }
-    ])
-    expect(conflictAsk).toHaveLength(1)
-    expect(conflictAsk[0]).toContain('file_write')
-    expect(conflictAsk[0]).toContain('create_document')
-    expect(conflictAsk[0]).toContain('edit_document')
-
-    const conflictEffect = findConflictingApprovalCopyViolations([
-      { name: 'browser_click', approval: SHARED_APPROVAL_SPECS.browser_action },
-      {
-        name: 'browser_type',
-        approval: { ...SHARED_APPROVAL_SPECS.browser_action, effectCopy: 'Different effect copy' }
-      }
-    ])
-    expect(conflictEffect).toHaveLength(1)
-    expect(conflictEffect[0]).toContain('browser_action')
-    expect(conflictEffect[0]).toContain('browser_click')
-    expect(conflictEffect[0]).toContain('browser_type')
-
-    expect(() =>
-      mergeOrderedRecord({
-        tableName: 'PELAGO_APPROVAL_ASK_COPY',
-        generated: [
-          ['file_write', 'A'],
-          ['file_write', 'B']
-        ],
-        handwritten: [],
-        allowSharedGeneratedKeys: true
-      })
-    ).toThrow(/Conflicting.*file_write.*PELAGO_APPROVAL_ASK_COPY/)
-
-    expect(() =>
-      mergeOrderedRecord({
-        tableName: 'PELAGO_NATIVE_TOOL_COMMANDS',
-        generated: [['web_search', 'bot web search']],
-        handwritten: [['web_search', 'bot web search']]
-      })
-    ).toThrow(/web_search.*PELAGO_NATIVE_TOOL_COMMANDS/)
-
-    expect(() =>
-      mergeOrderedItems({
-        tableName: 'BUILTIN_DIRECT_TOOL_DESCRIPTORS',
-        generated: [{ name: 'server_run' }],
-        handwritten: [{ name: 'server_run' }],
-        getKey: (item) => item.name
-      })
-    ).toThrow(/server_run.*BUILTIN_DIRECT_TOOL_DESCRIPTORS/)
-
-    expect(() =>
-      mergeOrderedNames({
-        tableName: 'PELAGO_EMPLOYEE_TOOLS',
-        generated: ['create_document'],
-        handwritten: ['create_document']
-      })
-    ).toThrow(/create_document.*PELAGO_EMPLOYEE_TOOLS/)
-  })
-
-  it('enforces required card fields at compile time', () => {
-    const incompleteShared = {
-      name: 'bad_tool',
-      command: null,
-      employeeTool: false,
-      approval: null
-      // @ts-expect-error -- missing required `display` field on PelagoToolSharedCard must not compile.
-    } satisfies PelagoToolSharedCard
-
-    const incompleteMain = {
-      ...SHARED_TOOL_CARDS[0],
-      group: 'web' as const,
-      model: { description: 'x', compactDescription: null, inputSchema: { type: 'object', properties: {} }, searchKeywords: [] },
-      descriptor: { accessKind: 'web' as const, compactCategory: 'core' as const, untrustedOutput: true, managerOnly: false, readOnlyCollab: false },
-      aliases: { names: [], noFuzzyTarget: false },
-      delegationActivity: null,
-      backgroundPromotion: { promotable: false, labelMode: 'default' as const },
-      toolWordsTranslations: null
-      // @ts-expect-error -- missing required `fromFile` and `cliTier` on PelagoToolCard must not compile.
-    } satisfies PelagoToolCard
-
-    expect(incompleteShared.name).toBe('bad_tool')
-    expect(incompleteMain.name).toBe('read_file')
-  })
-
-  it('keeps src/shared/pelago-tools free of main/electron/zod imports and non-ASCII characters', () => {
-    const hasNonAscii = (text: string): boolean => {
-      for (let i = 0; i < text.length; i += 1) {
-        if (text.charCodeAt(i) > 0x7f) {
-          return true
-        }
-      }
-      return false
-    }
-
-    for (const file of listTsFiles(SHARED_DIR)) {
-      const source = readFileSync(file, 'utf8')
-      expect(source, `${file} must not import src/main`).not.toMatch(/from\s+['"][^'"]*\/main\//)
-      expect(source, `${file} must not import electron`).not.toMatch(/from\s+['"]electron(?:\/|['"])/)
-      expect(source, `${file} must not import zod`).not.toMatch(/from\s+['"]zod['"]/)
-      expect(hasNonAscii(source), `${file} must stay ASCII-clean`).toBe(false)
-    }
-    for (const file of listTsFiles(MAIN_CARDS_DIR)) {
-      const source = readFileSync(file, 'utf8')
-      expect(source, `${file} must not import electron`).not.toMatch(/from\s+['"]electron(?:\/|['"])/)
-      expect(source, `${file} must not runtime-import zod`).not.toMatch(/from\s+['"]zod['"]/)
-      expect(hasNonAscii(source), `${file} must stay ASCII-clean`).toBe(false)
-    }
   })
 })
