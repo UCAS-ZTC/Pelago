@@ -89,7 +89,12 @@ export const PELAGO_ORG_OPS = [
   'writeAutomationEmergencyStop',
   'setAutomationEmergencyStopReplaying',
   'listPendingDeferredEventsByReasonPrefix',
-  'markDeferredEventsReplayedByIds'
+  'markDeferredEventsReplayedByIds',
+  'saveToolTicket',
+  'markToolTicketDelivered',
+  'listUndeliveredToolTickets',
+  'saveToolEntranceKey',
+  'findToolEntranceKey'
 ] as const satisfies readonly (keyof PelagoOrgStore)[]
 
 export type PelagoOrgOp = (typeof PELAGO_ORG_OPS)[number]

@@ -11,6 +11,7 @@ import type {
   PelagoEmployeeTool,
   PelagoEmployeeToolRunResult
 } from '../../shared/ztc-bots/pelago-employee-tool-contract'
+import type { ToolEntranceTool } from '../../shared/ztc-bots/pelago-tool-entrance'
 import {
   FileTooLargeError,
   readLocalFileBounded
@@ -44,7 +45,10 @@ function parsed(text: string): Record<string, unknown> | unknown[] {
 }
 
 /** What the content of the file means for each tool. */
-export function argsFromFile(tool: PelagoEmployeeTool, text: string): Record<string, unknown> {
+export function argsFromFile(
+  tool: PelagoEmployeeTool | ToolEntranceTool,
+  text: string
+): Record<string, unknown> {
   switch (tool) {
     case 'create_document':
       return { markdown: text }
@@ -155,7 +159,7 @@ async function readFrom(path: string, ctx: DirectToolDispatchContext): Promise<s
  *  from a CLI command there is no chat card, so step down to balanced to show an owner approval sheet instead. */
 function withSheetForInteractiveTool(
   ctx: DirectToolDispatchContext,
-  tool: PelagoEmployeeTool
+  tool: PelagoEmployeeTool | ToolEntranceTool
 ): DirectToolDispatchContext {
   const collab = ctx.pelagoDirectCollab
   const needsSheet =
@@ -187,7 +191,7 @@ export async function runEmployeeTool(
     interactionMode?: 'default' | 'plan' | 'ask'
     actsForOwner?: boolean
     readOnlyMode?: ReadOnlySessionMode | null
-    tool: PelagoEmployeeTool
+    tool: PelagoEmployeeTool | ToolEntranceTool
     args: Record<string, unknown>
     from?: string
     signal: AbortSignal

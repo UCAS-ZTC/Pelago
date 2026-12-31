@@ -11,6 +11,15 @@ export type RelayFolders = { bot?: string; host?: string }
 /** Whom a token was granted to: a bot, or every other session (`MCP_HOST_LIST_RELAY_OWNER`). */
 export type RelayGrant = { owner: string; folders: RelayFolders }
 
+/** One admitted call on its way to a tool's own server. */
+export type RelayForwarded = {
+  owner: string
+  scope: keyof RelayFolders
+  folder: string
+  credentialId: string
+  normalizeArrayItems: boolean
+}
+
 /** The one owner every non-bot session's grant is under; it never names a bot (bot ids are UUIDs). */
 export const MCP_HOST_LIST_RELAY_OWNER = 'mcp-host-list'
 

@@ -20,3 +20,14 @@ export function botHostMcpAccess(
     return undefined
   }
 }
+
+/** A bot's muted host servers as one comparable text, whatever their order and case. */
+export function excludeKeyOf(ids: readonly string[] | undefined): string {
+  if (!ids?.length) {
+    return ''
+  }
+  return [...ids]
+    .map((id) => id.trim().toLowerCase())
+    .sort()
+    .join('\0')
+}

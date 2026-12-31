@@ -47,6 +47,7 @@ import { isNativeLocalLocation } from '../../shared/execution-host/execution-hos
 import { mintPelagoDirectBotIdentityTools } from '../pelago-direct/pelago-direct-bot-token'
 import { createStoreRegisteredWorkspacesLister } from './pelago-registered-workspaces'
 import { isQuietAutomationRunSession } from './bot-quiet-automation-runs'
+import { toolEntrance } from '../pelago-tools/entrance/tool-entrance-runtime'
 
 /** The agents that reload a watched skills folder mid-chat (checked on Claude 2.1.319, Codex 0.163). */
 const LIVE_SKILLS_PROVIDERS = new Set(['claude', 'codex'])
@@ -242,7 +243,8 @@ export function botStructuredSessionWiring(
         relays,
         ...(spawnToken ? { spawnToken } : {}),
         isHostMcpEnabled: () => ztcBotHostMcpEnabled(homeBotOfRecord(record)?.hostMcpServers),
-        getDisabledHostMcpIds: () => homeBotOfRecord(record)?.disabledHostMcpIds
+        getDisabledHostMcpIds: () => homeBotOfRecord(record)?.disabledHostMcpIds,
+        entrancePath: async (chat) => (await toolEntrance()?.pathFor(chat)) ?? null
       })
       void (launched
         ? launchedTools.set(record.sessionId, launched)

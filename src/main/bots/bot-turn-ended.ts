@@ -30,6 +30,7 @@ import { createBotIdleItemChatRouter } from './bot-idle-item-chat'
 import { noteBotGroupMemberReply } from './bot-group-latest'
 import { emitBotTurnEndedToZtcEvents } from './ztc-events/ztc-event-producers'
 import { changeModelAfterTurn } from './pelago-model-routing/pelago-session-model-stand-in'
+import { toolEntranceTurnEnded } from '../pelago-tools/entrance/tool-entrance-runtime'
 import { flushPendingModelSubrunWakesForSession } from './pelago-model-routing/pelago-model-subrun-wake'
 import {
   ensurePelagoModelRuntimeHooks,
@@ -45,6 +46,7 @@ export function botTurnEnded(
   ended?: TurnEndedVerdict
 ): void {
   changeModelAfterTurn(sessionId)
+  toolEntranceTurnEnded(runtime, sessionId, ended)
   const settleDownstream = (): void => {
     void flushPendingModelSubrunWakesForSession(runtime, sessionId).catch(() => undefined)
     emitBotTurnEndedToZtcEvents(runtime, sessionId, turnId, ended)
@@ -160,6 +162,7 @@ export function botSessionHooks(runtime: OrcaRuntimeService): BotSessionHooks {
     turnEnded: (sessionId, turnId, ended) => botTurnEnded(runtime, sessionId, turnId, ended),
     turnReplied: (sessionId, turnId) => botTurnReplied(runtime, sessionId, turnId),
     requestFailed: (failure) => {
+      toolEntranceTurnEnded(runtime, failure.sessionId, failure)
       const settleFailedDownstream = (): void => {
         void flushPendingModelSubrunWakesForSession(runtime, failure.sessionId).catch(() => undefined)
         void runtime.pelagoOrg.onBotRequestFailed(failure)

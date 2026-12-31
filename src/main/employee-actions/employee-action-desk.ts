@@ -47,6 +47,7 @@ import {
   type EmployeeToolCall,
   judgeEmployeeAction
 } from './employee-action-rules'
+import { isEntranceCall } from './employee-entrance-calls'
 import { isRepeatOfTurn } from './employee-repeats'
 import { wasGivenBefore, withApprovalMeta, withInstalledTools } from './employee-standing-yes'
 import type { EmployeeSession } from './employee-tool-context'
@@ -60,6 +61,8 @@ export type EmployeeActionDeskPorts = {
     employee: EmployeeSession,
     name: { server: string; tool: string }
   ) => Promise<PelagoDirectMcpToolMeta | null>
+  /** Whether the chat's server of that name is Pelago's own tool entrance. */
+  isEntrance?: (sessionId: string, server: string) => boolean
   readScope?: EmployeeActionDesk['readScope']
   askDelegator?: EmployeeActionDesk['askDelegator']
 }
@@ -77,6 +80,9 @@ const pending = (call: EmployeeToolCall) => ({
 export function createEmployeeActionDesk(ports: EmployeeActionDeskPorts): EmployeeActionDesk {
   const record = createEmployeeActionRecord(ports)
   const externalReads = createEmployeeExternalReadTracker(ports)
+
+  const atEntrance = (sessionId: string, action: EmployeeActionRequest['action']): boolean =>
+    isEntranceCall(action, ports.isEntrance && ((server) => ports.isEntrance!(sessionId, server)))
 
   /** Another engine calls some of the owner's tool servers by itself. */
   const noteToolUses = ({ sessionId, action, failed }: EmployeeActionResult): void => {
@@ -158,6 +164,9 @@ export function createEmployeeActionDesk(ports: EmployeeActionDeskPorts): Employ
     noteSessionTurn(request.sessionId, request.turnId)
     const employee = ports.employeeOf(request.sessionId)
     const isTrial = isActiveAutomationTrialSession(request.sessionId)
+    if (employee && atEntrance(request.sessionId, request.action)) {
+      return employee.bot.paused ? refuse(PAUSED_EMPLOYEE_TOOL_REASON) : ALLOW
+    }
     // Full access skips the desk except during pre-launch trials, where outward/pay/irreversible actions must still ask.
     if (!employee || (request.permission === 'full-access' && !isTrial)) {
       return IN_CHAT
@@ -289,6 +298,9 @@ export function createEmployeeActionDesk(ports: EmployeeActionDeskPorts): Employ
     answer,
     toolServerFailed: (server) => void noteServerNotStarted(server),
     ended: (result) => {
+      if (atEntrance(result.sessionId, result.action)) {
+        return
+      }
       externalReads.onEnded(result)
       noteToolUses(result)
       record.ended(result)
