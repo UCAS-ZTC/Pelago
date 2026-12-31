@@ -1,5 +1,5 @@
 // Reactive hook for the Home "Yesterday to Today" card with coalesced visibility refresh, midnight rollover, and stale-while-revalidate.
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useTranslate } from '@/i18n/use-translate'
 import { runWithFinally } from '@/lib/run-with-finally'
 import { useNowSnapshot } from '@/lib/window-activity/use-now'
@@ -131,7 +131,9 @@ export function usePelagoBriefingRecentResults({
   const seqRef = useRef(0)
   const mountedRef = useRef(true)
   const hasLoadedRef = useRef(hasLoaded)
-  hasLoadedRef.current = hasLoaded
+  useLayoutEffect(() => {
+    hasLoadedRef.current = hasLoaded
+  }, [hasLoaded])
 
   useEffect(() => {
     mountedRef.current = true

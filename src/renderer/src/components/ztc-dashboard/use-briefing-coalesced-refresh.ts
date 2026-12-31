@@ -1,5 +1,5 @@
 // Coalesced, visibility-gated background refresh driver for Briefing Home data hooks.
-import { useCallback, useEffect, useRef } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef } from 'react'
 import { onBotsChanged } from '@/lib/bots-changed-window-event'
 import {
   createCoalescedPollRunner,
@@ -37,10 +37,12 @@ export function useBriefingCoalescedRefresh({
   scheduleImmediate: (options?: { force?: boolean }) => void
 } {
   const refreshRef = useRef(refresh)
-  refreshRef.current = refresh
-
   const enabledRef = useRef(enabled)
-  enabledRef.current = enabled
+  // Before the effects below read them.
+  useLayoutEffect(() => {
+    refreshRef.current = refresh
+    enabledRef.current = enabled
+  })
 
   const runnerRef = useRef<CoalescedPollRunner | null>(null)
   const debounceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)

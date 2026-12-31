@@ -1,5 +1,5 @@
 // Reactive local-day FinOps loader for Home Spend & Anomalies with coalesced visibility refresh, midnight rollover, and stale-while-revalidate.
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import {
   fetchPelagoModelFinopsDaily,
   fetchPelagoModelFinopsSummary
@@ -85,7 +85,9 @@ export function usePelagoBriefingSpend({
   const seqRef = useRef(0)
   const mountedRef = useRef(true)
   const hasLoadedRef = useRef(hasLoaded)
-  hasLoadedRef.current = hasLoaded
+  useLayoutEffect(() => {
+    hasLoadedRef.current = hasLoaded
+  }, [hasLoaded])
 
   useEffect(() => {
     mountedRef.current = true
