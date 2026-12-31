@@ -66,6 +66,10 @@ import {
   PELAGO_DIRECT_OFFICE_TOOLS,
   PELAGO_DIRECT_PRESENTATION_TOOLS,
   PELAGO_DIRECT_READ_FILE_TOOL,
+  PELAGO_DIRECT_SERVER_TOOL_NAMES,
+  PELAGO_DIRECT_SERVER_TOOLS,
+  PELAGO_DIRECT_VAULT_TOOL_NAMES,
+  PELAGO_DIRECT_VAULT_TOOLS,
   PELAGO_DIRECT_WEB_TOOL_NAMES,
   PELAGO_DIRECT_WEB_TOOLS
 } from './index'
@@ -82,10 +86,6 @@ import {
 import { matchesDirectToolKeyword } from '../pelago-direct/pelago-direct-compact-tool-keywords'
 import { createCompactToolController } from '../pelago-direct/pelago-direct-compact-tools'
 import {
-  PELAGO_DIRECT_SERVER_TOOL_NAMES,
-  PELAGO_DIRECT_SERVER_TOOLS
-} from '../pelago-direct/pelago-direct-server-tool-defs'
-import {
   HIGH_RISK_TOOL_PARAMETERS,
   NO_FUZZY_TOOL_TARGETS,
   resolveDirectToolName,
@@ -99,10 +99,6 @@ import {
 import { BUILTIN_DIRECT_TOOL_DESCRIPTORS } from '../pelago-direct/pelago-direct-tool-descriptors'
 import { toolsForDirectMode } from '../pelago-direct/pelago-direct-tool-policy'
 import { defaultDirectToolRegistry } from '../pelago-direct/pelago-direct-tool-registry'
-import {
-  PELAGO_DIRECT_VAULT_TOOL_NAMES,
-  PELAGO_DIRECT_VAULT_TOOLS
-} from '../pelago-direct/pelago-direct-vault-tool-defs'
 
 type SimpleTranslate = (key: string, fallback: string) => string
 

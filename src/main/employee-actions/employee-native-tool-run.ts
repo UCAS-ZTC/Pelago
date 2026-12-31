@@ -45,11 +45,7 @@ function parsed(text: string): Record<string, unknown> | unknown[] {
   return value as Record<string, unknown> | unknown[]
 }
 
-export const HANDWRITTEN_ARGS_FROM_FILE_TOOLS = [
-  'a2a_delegate',
-  'server_copy',
-  'company_tool_add'
-] as const
+export const HANDWRITTEN_ARGS_FROM_FILE_TOOLS = [] as const
 
 function applyFromFileSpec(
   spec: PelagoToolFromFileSpec,
@@ -83,7 +79,7 @@ function applyFromFileSpec(
     }
     case 'json_object_or_wrap': {
       const value = parsed(text)
-      if (!Array.isArray(value) && spec.field in value) {
+      if (!Array.isArray(value) && Object.hasOwn(value, spec.field)) {
         return spec.mergeIfFieldPresent ? value : { [spec.field]: value[spec.field] }
       }
       return { [spec.field]: value }
@@ -97,29 +93,10 @@ export function argsFromFile(
   text: string
 ): Record<string, unknown> {
   const card = TOOL_CARD_BY_NAME.get(tool)
-  if (card) {
-    if (!card.fromFile) {
-      throw new Error(`"${tool}" takes nothing from a file.`)
-    }
-    return applyFromFileSpec(card.fromFile, text)
+  if (!card?.fromFile) {
+    throw new Error(`"${tool}" takes nothing from a file.`)
   }
-  switch (tool) {
-    case 'a2a_delegate':
-      return { prompt: text }
-    case 'server_copy': {
-      const value = parsed(text)
-      if (Array.isArray(value)) {
-        throw new Error('The file given with --from must hold one request as a JSON object.')
-      }
-      return value
-    }
-    case 'company_tool_add': {
-      const value = parsed(text)
-      return !Array.isArray(value) && 'draft' in value ? { draft: value.draft } : { draft: value }
-    }
-    default:
-      throw new Error(`"${tool}" takes nothing from a file.`)
-  }
+  return applyFromFileSpec(card.fromFile, text)
 }
 
 /** Reads the file as the employee may read files with O_NOFOLLOW + bounded fd read, never following symlinks. */

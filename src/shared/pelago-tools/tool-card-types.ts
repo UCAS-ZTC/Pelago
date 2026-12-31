@@ -66,6 +66,29 @@ export type PelagoToolLineLabelSpec =
       readonly fallbackTarget: string
       readonly verbs: PelagoToolLineLabelVerbs
     }
+  | {
+      readonly kind: 'server_copy'
+      readonly serverKey: PelagoToolTextInputKey
+      readonly fromKey: PelagoToolTextInputKey
+      readonly toKey: PelagoToolTextInputKey
+      readonly verbs: PelagoToolLineLabelVerbs
+    }
+  | {
+      readonly kind: 'basename_channel'
+      readonly pathKey: PelagoToolTextInputKey
+      readonly fallbackName: string
+      readonly channelKey: PelagoToolTextInputKey
+      readonly channelLabels: Readonly<Record<string, string>>
+      readonly defaultChannelLabel: string
+      readonly verbs: PelagoToolLineLabelVerbs
+    }
+  | {
+      readonly kind: 'peer_skill'
+      readonly prefix: string
+      readonly peerKey: string
+      readonly skillKey: string
+      readonly verbs: PelagoToolLineLabelVerbs
+    }
 
 export type PelagoToolDisplaySpec = {
   readonly iconCategory: NativeChatToolCategory | null

@@ -25,7 +25,8 @@ import {
 } from '../../shared/pelago-tools'
 import {
   HANDWRITTEN_APPROVAL_ASK_COPY,
-  PELAGO_APPROVAL_ASK_COPY
+  PELAGO_APPROVAL_ASK_COPY,
+  pelagoApprovalRequestKind
 } from '../../shared/ztc-bots/pelago-approval-request-kind'
 import { PELAGO_CONTROLLED_BROWSER_TOOL_NAMES } from '../../shared/ztc-bots/pelago-controlled-browser-contract'
 import {
@@ -71,12 +72,6 @@ import {
   matchesDirectToolKeyword
 } from '../pelago-direct/pelago-direct-compact-tool-keywords'
 import {
-  HANDWRITTEN_SERVER_TOOL_NAMES,
-  HANDWRITTEN_SERVER_TOOLS,
-  PELAGO_DIRECT_SERVER_TOOL_NAMES,
-  PELAGO_DIRECT_SERVER_TOOLS
-} from '../pelago-direct/pelago-direct-server-tool-defs'
-import {
   HANDWRITTEN_NO_FUZZY_TOOL_TARGETS,
   HANDWRITTEN_SAFE_TOOL_NAME_ALIASES,
   NO_FUZZY_TOOL_TARGETS,
@@ -93,19 +88,20 @@ import {
 } from '../pelago-direct/pelago-direct-tool-descriptors'
 import { defaultDirectToolRegistry } from '../pelago-direct/pelago-direct-tool-registry'
 import {
-  HANDWRITTEN_VAULT_TOOL_NAMES,
-  HANDWRITTEN_VAULT_TOOLS,
-  PELAGO_DIRECT_VAULT_TOOL_NAMES,
-  PELAGO_DIRECT_VAULT_TOOLS
-} from '../pelago-direct/pelago-direct-vault-tool-defs'
-import {
   cardCliCommandTierEntries,
   cardToolAliasEntries,
+  PELAGO_DIRECT_A2A_TOOL_NAMES,
+  PELAGO_DIRECT_A2A_TOOLS,
+  PELAGO_DIRECT_APPROVAL_REQUEST_TOOL,
   PELAGO_DIRECT_BROWSER_TOOLS,
   PELAGO_DIRECT_OFFICE_TOOL_NAMES,
   PELAGO_DIRECT_OFFICE_TOOLS,
   PELAGO_DIRECT_PRESENTATION_TOOL_NAMES,
   PELAGO_DIRECT_PRESENTATION_TOOLS,
+  PELAGO_DIRECT_SERVER_TOOL_NAMES,
+  PELAGO_DIRECT_SERVER_TOOLS,
+  PELAGO_DIRECT_VAULT_TOOL_NAMES,
+  PELAGO_DIRECT_VAULT_TOOLS,
   PELAGO_DIRECT_WEB_TOOL_NAMES,
   PELAGO_DIRECT_WEB_TOOLS,
   TOOL_CARDS,
@@ -175,9 +171,20 @@ describe('tool cards integrity: zero overlap and complete generation', () => {
       'browser_scroll',
       'browser_screenshot',
       'resolve_reference',
+      'vault_list_credentials',
       'vault_http_request',
       'server_run',
-      'delegation_dispatch'
+      'server_copy',
+      'delegation_dispatch',
+      'approval_decide',
+      'approval_request',
+      'company_tool_add',
+      'company_overview',
+      'im_send_file',
+      'a2a_list_peers',
+      'a2a_delegate',
+      'run_history',
+      'automation_emergency_stop'
     ])
   })
 
@@ -187,6 +194,21 @@ describe('tool cards integrity: zero overlap and complete generation', () => {
     )
     for (const tricky of ['constructor', 'toString', 'valueOf', '__proto__']) {
       expect(pelagoToolWords(tricky, (_key, fallback) => fallback)).toBeNull()
+      expect(nativeChatToolCategory(tricky)).toBeNull()
+      expect(
+        nativeChatToolLineLabel({
+          type: 'tool-call',
+          name: 'im_send_file',
+          input: { path: 'report.pdf', channel: tricky },
+          state: 'completed'
+        }).target
+      ).toBe('report.pdf \u2192 IM')
+      expect(
+        pelagoApprovalRequestKind({
+          // oxlint-disable-next-line typescript/consistent-type-assertions -- intentionally testing untrusted runtime action string.
+          action: tricky as never
+        })
+      ).toBe('org_change')
       expect(
         describeLatestToolCall({ type: 'tool-call', name: tricky, input: undefined, state: 'running' })
       ).toBe(tricky)
@@ -232,10 +254,6 @@ describe('tool cards integrity: zero overlap and complete generation', () => {
     )
 
     const checks: readonly [string, readonly string[], readonly string[]][] = [
-      ['HANDWRITTEN_SERVER_TOOL_NAMES', CARD_NAMES, HANDWRITTEN_SERVER_TOOL_NAMES],
-      ['HANDWRITTEN_SERVER_TOOLS', CARD_NAMES, HANDWRITTEN_SERVER_TOOLS.map((t) => t.name)],
-      ['HANDWRITTEN_VAULT_TOOL_NAMES', CARD_NAMES, HANDWRITTEN_VAULT_TOOL_NAMES],
-      ['HANDWRITTEN_VAULT_TOOLS', CARD_NAMES, HANDWRITTEN_VAULT_TOOLS.map((t) => t.name)],
       ['HANDWRITTEN_COLLAB_TOOL_NAMES', CARD_NAMES, HANDWRITTEN_COLLAB_TOOL_NAMES],
       ['HANDWRITTEN_COLLAB_TOOLS', CARD_NAMES, HANDWRITTEN_COLLAB_TOOLS.map((t) => t.name)],
       [
@@ -342,6 +360,26 @@ describe('tool cards integrity: zero overlap and complete generation', () => {
         'PELAGO_DIRECT_TOOL_NAMES',
         TOOL_CARDS.filter((c) => c.group !== 'collab').map((c) => c.name),
         PELAGO_DIRECT_TOOL_NAMES
+      ),
+      ...findMissingGeneratedViolations(
+        'PELAGO_DIRECT_A2A_TOOLS',
+        PELAGO_DIRECT_A2A_TOOL_NAMES,
+        PELAGO_DIRECT_A2A_TOOLS.map((t) => t.name)
+      ),
+      ...findMissingGeneratedViolations(
+        'PELAGO_DIRECT_APPROVAL_REQUEST_TOOL',
+        ['approval_request'],
+        [PELAGO_DIRECT_APPROVAL_REQUEST_TOOL.name]
+      ),
+      ...findMissingGeneratedViolations(
+        'PELAGO_DIRECT_SERVER_TOOLS',
+        TOOL_CARDS.filter((c) => c.group === 'server').map((c) => c.name),
+        PELAGO_DIRECT_SERVER_TOOLS.map((t) => t.name)
+      ),
+      ...findMissingGeneratedViolations(
+        'PELAGO_DIRECT_VAULT_TOOLS',
+        TOOL_CARDS.filter((c) => c.group === 'vault' || c.group === 'server').map((c) => c.name),
+        PELAGO_DIRECT_VAULT_TOOLS.map((t) => t.name)
       ),
       ...findMissingGeneratedViolations(
         'PELAGO_CONTROLLED_BROWSER_TOOL_NAMES',
@@ -461,6 +499,42 @@ describe('tool cards integrity: zero overlap and complete generation', () => {
         })
         expect(line.target, `lineLabel "${card.name}"`).toBe('box: uptime')
       }
+      if (card.display.lineLabel.kind === 'server_copy') {
+        const line = nativeChatToolLineLabel({
+          type: 'tool-call',
+          name: card.name,
+          input: { server: 'box', from: 'a.csv', to: '/srv/a.csv' },
+          state: 'completed'
+        })
+        expect(line.target, `lineLabel "${card.name}"`).toBe('box: a.csv \u2192 /srv/a.csv')
+      }
+      if (card.display.lineLabel.kind === 'basename_channel') {
+        const line = nativeChatToolLineLabel({
+          type: 'tool-call',
+          name: card.name,
+          input: { path: 'out/report.pdf', channel: 'feishu' },
+          state: 'completed'
+        })
+        expect(line.target, `lineLabel "${card.name}"`).toBe('report.pdf \u2192 Feishu')
+      }
+      if (card.display.lineLabel.kind === 'peer_skill') {
+        const line = nativeChatToolLineLabel({
+          type: 'tool-call',
+          name: card.name,
+          input: { peer_id: 'partner-1', skill_id: 'summarize' },
+          state: 'completed'
+        })
+        expect(line.target, `lineLabel "${card.name}"`).toBe('A2A \u00b7 partner-1 (summarize)')
+      }
+      if (card.display.lineLabel.kind === 'static_target') {
+        const line = nativeChatToolLineLabel({
+          type: 'tool-call',
+          name: card.name,
+          input: {},
+          state: 'completed'
+        })
+        expect(line.target, `lineLabel "${card.name}"`).toBe(card.display.lineLabel.target)
+      }
       if (card.employeeTool && card.fromFile !== null) {
         const sample =
           card.fromFile.kind === 'json_object' ||
@@ -475,6 +549,8 @@ describe('tool cards integrity: zero overlap and complete generation', () => {
     }
 
     expect(violations).toEqual([])
+    expect(HANDWRITTEN_PELAGO_EMPLOYEE_TOOLS).toEqual([])
+    expect(HANDWRITTEN_ARGS_FROM_FILE_TOOLS).toEqual([])
     expect(new Set(PELAGO_DIRECT_TOOL_NAMES).size).toBe(PELAGO_DIRECT_TOOL_NAMES.length)
   })
 

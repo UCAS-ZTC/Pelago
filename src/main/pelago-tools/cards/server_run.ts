@@ -1,5 +1,6 @@
 import { SERVER_RUN_SHARED_CARD } from '../../../shared/pelago-tools/cards/server_run'
 import type { PelagoToolCard } from '../tool-card-types'
+import { SERVER_NAME_FIELD_DESCRIPTION } from './shared-snippets'
 
 export const SERVER_RUN_DEFAULT_SECONDS = 120
 export const SERVER_RUN_MAX_SECONDS = 600
@@ -16,7 +17,7 @@ export const SERVER_RUN_CARD = {
       properties: {
         server: {
           type: 'string',
-          description: 'Name, alias or id of the server from vault_list_credentials.'
+          description: SERVER_NAME_FIELD_DESCRIPTION
         },
         command: { type: 'string', description: 'Shell command, as typed on that server.' },
         folder: { type: 'string', description: 'Optional folder on the server to run it in.' },

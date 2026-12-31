@@ -7,8 +7,6 @@ import {
 } from '../../../../../../shared/pelago-tools'
 
 export const HANDWRITTEN_PELAGO_TOOL_WORDS: Readonly<Record<string, PelagoToolWordsSpec>> = {
-  im_send_file: { key: 'pelago.toolWords.imSendFile', defaultValue: 'Send a file to a chat app' },
-  vault_list_credentials: { key: 'pelago.toolWords.vaultListCredentials', defaultValue: 'See which keys are saved' },
   workspace_list: { key: 'pelago.toolWords.workspaceList', defaultValue: 'Look at the workspaces' },
   code_task_start: { key: 'pelago.toolWords.codeTaskStart', defaultValue: 'Start a separate coding task' },
   code_branch_inspect: { key: 'pelago.toolWords.codeBranchInspect', defaultValue: 'Look at the changes on a branch' },
@@ -21,13 +19,8 @@ export const HANDWRITTEN_PELAGO_TOOL_WORDS: Readonly<Record<string, PelagoToolWo
   automation_create: { key: 'pelago.toolWords.automationCreate', defaultValue: 'Create a scheduled task' },
   automation_edit: { key: 'pelago.toolWords.automationEdit', defaultValue: 'Edit a scheduled task' },
   automation_trial_accept: { key: 'pelago.toolWords.automationTrialAccept', defaultValue: 'Enable a trialed task' },
-  run_history: { key: 'pelago.toolWords.runHistory', defaultValue: 'Look at automatic run history' },
-  automation_emergency_stop: { key: 'pelago.toolWords.automationEmergencyStop', defaultValue: 'Stop or resume automatic runs' },
   delegation_action: { key: 'pelago.toolWords.delegationAction', defaultValue: 'Review a report' },
-  approval_decide: { key: 'pelago.toolWords.approvalDecide', defaultValue: 'Answer an approval request' },
-  delegation_list: { key: 'pelago.toolWords.delegationList', defaultValue: 'Look at assigned tasks' },
-  a2a_list_peers: { key: 'pelago.toolWords.a2aListPeers', defaultValue: 'Look at outside teams' },
-  a2a_delegate: { key: 'pelago.toolWords.a2aDelegate', defaultValue: 'Assign a task to an outside team' }
+  delegation_list: { key: 'pelago.toolWords.delegationList', defaultValue: 'Look at assigned tasks' }
 }
 
 const PELAGO_TOOL_WORDS_BY_NAME: Readonly<Record<string, PelagoToolWordsSpec>> = mergeOrderedRecord({
@@ -36,10 +29,15 @@ const PELAGO_TOOL_WORDS_BY_NAME: Readonly<Record<string, PelagoToolWordsSpec>> =
   handwritten: Object.entries(HANDWRITTEN_PELAGO_TOOL_WORDS),
   insertBefore: {
     undo_file_change: 'im_send_file',
+    im_send_file: 'vault_http_request',
     vault_http_request: 'vault_list_credentials',
+    vault_list_credentials: 'web_search',
     web_search: 'workspace_list',
     web_fetch: 'workspace_list',
-    delegation_dispatch: 'delegation_report'
+    delegation_dispatch: 'delegation_report',
+    run_history: 'delegation_action',
+    automation_emergency_stop: 'delegation_action',
+    approval_decide: 'delegation_list'
   }
 })
 

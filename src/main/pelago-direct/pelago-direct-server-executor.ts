@@ -18,7 +18,7 @@ import {
 } from '../bots/pelago-vault/pelago-credential-vault-store'
 import { checkServerCall, type ServerCall } from './pelago-direct-server-check'
 import { serverCallAsks, serverWorkWords } from './pelago-direct-server-governance'
-import type { PelagoDirectServerToolName } from './pelago-direct-server-tool-defs'
+import type { PelagoDirectServerToolName } from '../pelago-tools'
 import type { DirectToolExecutionOutput, DirectToolRunContext } from './pelago-direct-tool-runner'
 import { resolveVaultDownloadTarget, writeVaultDownload } from './pelago-direct-vault-download'
 import {

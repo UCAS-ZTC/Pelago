@@ -10,11 +10,11 @@ import {
   PELAGO_DIRECT_READ_FILE_TOOL,
   PELAGO_DIRECT_REFERENCE_TOOL,
   PELAGO_DIRECT_UNDO_FILE_TOOL,
+  PELAGO_DIRECT_VAULT_TOOL_NAMES,
   PELAGO_DIRECT_WEB_TOOL_NAMES
 } from '../pelago-tools'
 import { RESOLVE_REFERENCE_TOOL_NAME } from './pelago-direct-reference-tool'
 import { UNDO_FILE_CHANGE_TOOL_NAME } from './pelago-direct-undo-tool-def'
-import { PELAGO_DIRECT_VAULT_TOOL_NAMES } from './pelago-direct-vault-tool-defs'
 import { PELAGO_DIRECT_PTC_TOOL } from './ptc/pelago-direct-ptc-tool-def'
 
 export type PelagoDirectInteractionMode = NonNullable<

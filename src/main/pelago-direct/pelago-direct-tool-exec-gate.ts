@@ -41,7 +41,7 @@ import {
   precheckAndAuditVaultProxy,
   type VaultProxyPrecheckSuccess
 } from './pelago-direct-vault-precheck'
-import { isPelagoDirectVaultProxyToolName } from './pelago-direct-vault-tool-defs'
+import { isPelagoDirectVaultProxyToolName } from '../pelago-tools'
 import { isTestOfOwnWorkflow } from './pelago-direct-workflow-tests'
 
 export type { ExecutionGateResult }

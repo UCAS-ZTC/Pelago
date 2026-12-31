@@ -11,11 +11,9 @@ const MAX_PROMOTED_JOB_LABEL_CHARS = 120
 
 export const HANDWRITTEN_PROMOTABLE_DIRECT_TOOLS = [
   'run_shell',
-  'a2a_delegate',
   'code_task_start',
   'pipeline_run',
   'teammate_send',
-  'server_copy',
   'extract_grounded'
 ] as const
 
@@ -25,11 +23,13 @@ const PROMOTABLE_DIRECT_TOOLS: ReadonlySet<string> = new Set(
     generated: cardPromotableToolNames(),
     handwritten: HANDWRITTEN_PROMOTABLE_DIRECT_TOOLS,
     insertBefore: {
+      a2a_delegate: 'delegation_dispatch',
       delegation_dispatch: 'code_task_start',
       web_fetch: 'web_search',
-      web_search: 'server_copy',
-      vault_http_request: 'server_copy',
-      server_run: 'server_copy'
+      web_search: 'extract_grounded',
+      vault_http_request: 'extract_grounded',
+      server_run: 'extract_grounded',
+      server_copy: 'extract_grounded'
     }
   })
 )
@@ -104,7 +104,7 @@ export function buildPromotedJobLabel(
   const detail =
     labelMode === 'command' || toolName === 'run_shell'
       ? pickStr('command')
-      : labelMode === 'a2a_delegate' || toolName === 'a2a_delegate'
+      : labelMode === 'a2a_delegate'
         ? `${pickStr('peer_id')}: ${pickStr('prompt')}`.replace(/^:\s*/, '')
         : labelMode === 'delegation_dispatch'
           ? `${pickStr('to_bot')}: ${pickStr('title')}`.replace(/^:\s*/, '')

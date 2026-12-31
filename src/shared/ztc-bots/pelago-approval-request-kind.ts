@@ -71,18 +71,14 @@ export const HANDWRITTEN_APPROVAL_ASK_COPY: Record<
 > = {
   external_read: '{{actor}} wants to view {{path}} (read-only)',
   external_write: '{{actor}} wants to edit files in {{path}}',
-  im_send_file: '{{actor}} wants to send a file to an IM chat',
   code_task: '{{actor}} wants to start a coding task',
   build_script: '{{actor}} wants to change a build, test, or hook script',
   file_delete: '{{actor}} wants to delete a file',
   git_commit: '{{actor}} wants to commit code on an isolated branch',
   shell: '{{actor}} asks to go ahead with a step',
   mcp_tool: '{{actor}} wants to use an external tool',
-  server_copy: '{{actor}} wants to copy a file from or to a server',
-  a2a_invoke: '{{actor}} wants to hand a task to an external team',
   pipeline_gate: '{{actor}} asks whether a workflow may continue',
   memory_notes: '{{actor}} suggests saving work experience to memory',
-  company_tool: '{{actor}} asks to add a tool that employees of the company can use',
   automation_limits: '{{actor}} asks to relax limits on a scheduled task',
   skip_step: '{{actor}} asks to skip a step for this task',
   outside_tool: '{{actor}} asks to use an outside tool for this task',
@@ -102,11 +98,15 @@ export const PELAGO_APPROVAL_ASK_COPY: Record<PelagoApprovalRequestKind, string>
     allowSharedGeneratedKeys: true,
     insertBefore: {
       sensitive_read: 'external_read',
+      im_send_file: 'code_task',
       file_write: 'file_delete',
-      web_access: 'server_copy',
-      vault_proxy: 'server_copy',
-      server_run: 'server_copy',
-      browser_action: 'a2a_invoke'
+      web_access: 'browser_action',
+      vault_proxy: 'browser_action',
+      server_run: 'browser_action',
+      server_copy: 'browser_action',
+      browser_action: 'pipeline_gate',
+      a2a_invoke: 'pipeline_gate',
+      company_tool: 'automation_limits'
     }
   })
 
@@ -195,7 +195,9 @@ export function pelagoApprovalRequestKind(
   if (payload?.source === 'combat_memory_consolidation') {
     return 'memory_notes'
   }
-  return KIND_BY_ACTION[request.action] ?? 'org_change'
+  return Object.hasOwn(KIND_BY_ACTION, request.action)
+    ? (KIND_BY_ACTION[request.action] ?? 'org_change')
+    : 'org_change'
 }
 
 /** The protected file's own path, without the internal `secret_read:` prefix. */

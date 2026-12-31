@@ -3,7 +3,7 @@ import type { PelagoGovernancePolicy } from '../../shared/ztc-bots/pelago-org-sc
 import type { PelagoDirectExecutionGovernanceBridge } from './pelago-direct-exec-governance-helpers'
 import type { ExecutionGovernanceDecision } from './pelago-direct-governance-policy'
 import { checkServerCall, type ServerCall, type ServerWork } from './pelago-direct-server-check'
-import { isServerToolName } from './pelago-direct-server-tool-defs'
+import { isServerToolName } from '../pelago-tools'
 import type { DirectToolDispatchContext } from './pelago-direct-tool-dispatch-helpers'
 import type { DirectToolPolicyVerdict } from './pelago-direct-tool-policy'
 import type { PelagoVaultProxyAuditMeta } from './pelago-direct-vault-governance'

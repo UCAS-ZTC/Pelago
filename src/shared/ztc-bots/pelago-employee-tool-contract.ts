@@ -9,19 +9,7 @@ import {
 import { lazyZodSchema } from '../schema/lazy-zod-schema'
 import { pelagoBotCallerFields } from './pelago-governance-contract'
 
-export const HANDWRITTEN_PELAGO_EMPLOYEE_TOOLS = [
-  'approval_decide',
-  'approval_request',
-  'im_send_file',
-  'vault_list_credentials',
-  'company_tool_add',
-  'company_overview',
-  'run_history',
-  'automation_emergency_stop',
-  'server_copy',
-  'a2a_list_peers',
-  'a2a_delegate'
-] as const
+export const HANDWRITTEN_PELAGO_EMPLOYEE_TOOLS = [] as const
 
 export type PelagoEmployeeTool =
   | SharedCardEmployeeToolName
@@ -32,8 +20,17 @@ export const PELAGO_EMPLOYEE_TOOLS = mergeOrderedNames<PelagoEmployeeTool>({
   generated: SHARED_CARD_EMPLOYEE_TOOL_NAMES,
   handwritten: HANDWRITTEN_PELAGO_EMPLOYEE_TOOLS,
   insertBefore: {
+    approval_decide: 'im_send_file',
+    approval_request: 'im_send_file',
+    im_send_file: 'vault_list_credentials',
+    vault_list_credentials: 'company_tool_add',
     vault_http_request: 'company_tool_add',
-    server_run: 'server_copy',
+    company_tool_add: 'run_history',
+    company_overview: 'run_history',
+    run_history: 'server_run',
+    automation_emergency_stop: 'server_run',
+    server_run: 'read_file',
+    server_copy: 'read_file',
     read_file: 'a2a_list_peers',
     create_document: 'a2a_list_peers',
     edit_document: 'a2a_list_peers',
@@ -43,7 +40,9 @@ export const PELAGO_EMPLOYEE_TOOLS = mergeOrderedNames<PelagoEmployeeTool>({
     edit_presentation: 'a2a_list_peers',
     verify_presentation: 'a2a_list_peers',
     undo_file_change: 'a2a_list_peers',
-    draft_email: 'a2a_list_peers'
+    draft_email: 'a2a_list_peers',
+    a2a_list_peers: 'web_search',
+    a2a_delegate: 'web_search'
   }
 })
 

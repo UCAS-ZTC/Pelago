@@ -23,7 +23,7 @@ import type { ServerCall } from './pelago-direct-server-check'
 import { serverAnchor, serverProposalFields } from './pelago-direct-server-governance'
 import { extractVaultProxyProposalFields } from './pelago-direct-vault-governance'
 import type { VaultProxyPrecheckSuccess } from './pelago-direct-vault-precheck'
-import { isPelagoDirectVaultProxyToolName } from './pelago-direct-vault-tool-defs'
+import { isPelagoDirectVaultProxyToolName } from '../pelago-tools'
 import {
   approvalDecisionNotice,
   buildApprovalNoticeMetadata,

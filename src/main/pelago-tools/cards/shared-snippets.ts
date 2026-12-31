@@ -25,6 +25,9 @@ export const SPREADSHEET_KEYWORDS = [
   '\u8a66\u7b97\u8868'
 ] as const
 
+export const SERVER_NAME_FIELD_DESCRIPTION =
+  'Name, alias or id of the server from vault_list_credentials.'
+
 export const PRESENTATION_KEYWORDS = [
   'powerpoint',
   'pptx',

@@ -67,19 +67,13 @@ function phaseVerb<T extends NativeChatToolRowVerb>(
   return phase.failed ? verbs.failed : null
 }
 
-export const HANDWRITTEN_LINE_LABEL_TOOLS = [
-  'a2a_delegate',
-  'a2a_list_peers',
-  'server_copy',
-  'vault_list_credentials',
-  'im_send_file',
-  'webfetch'
-] as const
+export const HANDWRITTEN_LINE_LABEL_TOOLS = ['webfetch'] as const
 
 function applyCardLineLabel(
   spec: Exclude<PelagoToolLineLabelSpec, { kind: 'category_default' }>,
   input: unknown,
   fallbackTarget: string,
+  filePath: string | null,
   phase: { running: boolean; completed: boolean; failed: boolean }
 ): { verb: NativeChatToolRowVerb | null; target: string; title: string } {
   switch (spec.kind) {
@@ -144,6 +138,41 @@ function applyCardLineLabel(
       const target = label ? `${spec.labeledPrefix} (${label})` : spec.fallbackTarget
       return { verb: phaseVerb(phase, spec.verbs), target, title: target }
     }
+    case 'server_copy': {
+      const server = nativeChatToolInputText(input, spec.serverKey) ?? ''
+      const from = nativeChatToolInputText(input, spec.fromKey) ?? ''
+      const to = nativeChatToolInputText(input, spec.toKey) ?? ''
+      const work = `${from} \u2192 ${to}`
+      const target = `${server}: ${summarizeToolInput(work)}`
+      return { verb: phaseVerb(phase, spec.verbs), target, title: target }
+    }
+    case 'basename_channel': {
+      const rawPath = nativeChatToolInputText(input, spec.pathKey) ?? filePath ?? ''
+      const base = rawPath.split(/[\\/]/).findLast((part) => part.length > 0) || spec.fallbackName
+      const ch = nativeChatToolInputText(input, spec.channelKey)
+      const chLabel =
+        ch && Object.hasOwn(spec.channelLabels, ch)
+          ? spec.channelLabels[ch]!
+          : spec.defaultChannelLabel
+      const target = `${base} \u2192 ${chLabel}`
+      return { verb: phaseVerb(phase, spec.verbs), target, title: target }
+    }
+    case 'peer_skill': {
+      const inputObj =
+        input && typeof input === 'object' ? (input as Record<string, unknown>) : null
+      const rawPeer =
+        inputObj && Object.hasOwn(inputObj, spec.peerKey) ? inputObj[spec.peerKey] : undefined
+      const rawSkill =
+        inputObj && Object.hasOwn(inputObj, spec.skillKey) ? inputObj[spec.skillKey] : undefined
+      const peerId = typeof rawPeer === 'string' ? rawPeer.trim() : ''
+      const skillId = typeof rawSkill === 'string' ? rawSkill.trim() : ''
+      const target = peerId
+        ? skillId
+          ? `${spec.prefix} ${peerId} (${skillId})`
+          : `${spec.prefix} ${peerId}`
+        : fallbackTarget
+      return { verb: phaseVerb(phase, spec.verbs), target, title: target }
+    }
   }
 }
 
@@ -179,7 +208,7 @@ export function nativeChatToolLineLabel(
   const cardLineLabel = SHARED_TOOL_CARD_BY_NAME.get(call.name.trim().toLowerCase())?.display
     .lineLabel
   if (cardLineLabel && cardLineLabel.kind !== 'category_default') {
-    const applied = applyCardLineLabel(cardLineLabel, call.input, target, phase)
+    const applied = applyCardLineLabel(cardLineLabel, call.input, target, filePath, phase)
     return {
       verb: applied.verb,
       target: applied.target,
@@ -219,54 +248,13 @@ export function nativeChatToolLineLabel(
     }
     target = filePath?.split(/[\\/]/).findLast((part) => part.length > 0) ?? target
   } else if (category === 'subAgentActivity') {
-    const lowerName = call.name.trim().toLowerCase()
-    if (lowerName === 'a2a_delegate') {
-      const inputObj =
-        call.input && typeof call.input === 'object' ? (call.input as Record<string, unknown>) : null
-      const peerId = typeof inputObj?.peer_id === 'string' ? inputObj.peer_id.trim() : ''
-      const skillId = typeof inputObj?.skill_id === 'string' ? inputObj.skill_id.trim() : ''
-      target = peerId
-        ? skillId
-          ? `A2A · ${peerId} (${skillId})`
-          : `A2A · ${peerId}`
-        : target
-      title = target
-      verb = phaseVerb(phase, { running: 'running', completed: 'ran', failed: 'triedEdit' })
-    } else {
-      verb = 'subagent'
-      target = nativeChatToolInputText(call.input, 'description') ?? target
-      title = target
-    }
+    verb = 'subagent'
+    target = nativeChatToolInputText(call.input, 'description') ?? target
+    title = target
   } else if (category === 'search') {
     verb = phaseVerb(phase, { running: 'searching', completed: 'searched', failed: 'triedSearch' })
   } else if (category === 'listFiles') {
-    if (call.name.trim().toLowerCase() === 'a2a_list_peers') {
-      target = 'External A2A Peers'
-      title = target
-    }
     verb = phaseVerb(phase, { running: 'listing', completed: 'listed', failed: 'triedList' })
-  } else if (category === 'mcpToolCall') {
-    const lowerName = call.name.trim().toLowerCase()
-    if (lowerName === 'server_copy') {
-      const text = (key: 'server' | 'from' | 'to'): string =>
-        nativeChatToolInputText(call.input, key) ?? ''
-      const work = `${text('from')} \u2192 ${text('to')}`
-      target = `${text('server')}: ${summarizeToolInput(work)}`
-      title = target
-      verb = phaseVerb(phase, { running: 'running', completed: 'ran', failed: 'triedEdit' })
-    } else if (lowerName === 'vault_list_credentials') {
-      target = 'Credential Archive'
-      title = 'Credential Archive'
-      verb = phaseVerb(phase, { running: 'listing', completed: 'listed', failed: 'triedList' })
-    } else if (lowerName === 'im_send_file') {
-      const rawPath = nativeChatToolInputText(call.input, 'path') ?? filePath ?? ''
-      const base = rawPath.split(/[\\/]/).findLast((part) => part.length > 0) || 'file'
-      const ch = nativeChatToolInputText(call.input, 'channel')
-      const chLabel = ch === 'feishu' ? 'Feishu' : ch === 'telegram' ? 'Telegram' : 'IM'
-      target = `${base} → ${chLabel}`
-      title = target
-      verb = phaseVerb(phase, { running: 'running', completed: 'ran', failed: 'triedEdit' })
-    }
   } else if (category === 'webSearch') {
     const lowerName = call.name.trim().toLowerCase()
     if (lowerName === 'webfetch') {
