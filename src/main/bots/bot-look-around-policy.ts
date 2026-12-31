@@ -38,20 +38,50 @@ export function toolFreeSession(mode: ReadOnlySessionMode | null): boolean {
 
 export const REPLY_ONLY_REFUSAL = 'A tidy-up only replies: everything it needs is in its prompt.'
 
-const GIT_COLON_VALUE_FLAGS = new Set([
+const GIT_LOG_DATE_VALUE_FLAGS = new Set(['--since', '--after', '--until', '--before'])
+const GIT_LOG_SEPARATE_COLON_VALUE_FLAGS = new Set([
   '--since',
   '--after',
   '--until',
   '--before',
   '--grep',
   '--author',
-  '--committer',
-  '--format',
-  '--pretty'
+  '--committer'
 ])
-const GIT_COLON_VALUE_FLAG_PREFIX_RE =
-  /^--(?:since|after|until|before|grep|author|committer|format|pretty)=/
+const GIT_LOG_INLINE_COLON_VALUE_FLAG_RE =
+  /^(--(?:since|after|until|before|grep|author|committer|format|pretty))=(.*)$/
 const GIT_COPY_DETECT_FLAG_RE = /^-C(?:\d+%?)?$/
+
+function separateLogFlagForArg(
+  allArgs: readonly string[],
+  targetIndex: number,
+  subcommand: string | undefined
+): string | null {
+  if (subcommand !== 'log') {
+    return null
+  }
+  for (let i = 0; i < targetIndex; i += 1) {
+    const arg = allArgs[i]!
+    if (arg === '--') {
+      return null
+    }
+    if (GIT_LOG_SEPARATE_COLON_VALUE_FLAGS.has(arg)) {
+      if (i + 1 === targetIndex) {
+        return arg
+      }
+      i += 1
+    }
+  }
+  return null
+}
+
+function allowsColonInGitLogValue(flag: string, value: string): boolean {
+  if (GIT_LOG_DATE_VALUE_FLAGS.has(flag)) {
+    // Date values only need colons inside clock/offset digits (e.g. 2026-12-01T00:00:00+08:00), never HEAD:x.
+    return !value.replace(/\d:\d/g, '').includes(':')
+  }
+  return true
+}
 
 function isRefusedGitArgument(
   word: string,
@@ -71,14 +101,18 @@ function isRefusedGitArgument(
   ) {
     return true
   }
-  const previous = allArgs[index - 1] ?? ''
-  const isColonValueFlag =
-    GIT_COLON_VALUE_FLAG_PREFIX_RE.test(word) || GIT_COLON_VALUE_FLAGS.has(previous)
-  if (!isColonValueFlag && word.includes(':')) {
+  const inlineMatch = subcommand === 'log' ? GIT_LOG_INLINE_COLON_VALUE_FLAG_RE.exec(word) : null
+  const separateFlag = inlineMatch ? null : separateLogFlagForArg(allArgs, index, subcommand)
+  const colonAllowed = inlineMatch
+    ? allowsColonInGitLogValue(inlineMatch[1]!, inlineMatch[2]!)
+    : separateFlag !== null && allowsColonInGitLogValue(separateFlag, word)
+  if (!colonAllowed && word.includes(':')) {
     return true
   }
   return (
-    (!isColonValueFlag && (word.startsWith('/') || word.startsWith('\\\\') || /^[A-Za-z]:/.test(word))) ||
+    word.startsWith('/') ||
+    word.startsWith('\\\\') ||
+    /^[A-Za-z]:/.test(word) ||
     word === '~' ||
     word.startsWith('~/') ||
     word.startsWith('~\\') ||

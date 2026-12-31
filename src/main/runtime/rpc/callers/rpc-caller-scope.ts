@@ -8,7 +8,7 @@ export type RpcCallerScope =
   /** Delegated phones inherit at most their paired desktop's scope, which never includes pairing-admin. */
   | { kind: 'mobile'; delegated?: boolean }
   | { kind: 'runtime-paired'; grants: readonly RuntimeDeviceGrant[]; browser?: true }
-  /** Transport-sealed bot/agent CLI and shared tool processes: workspace only, never host/account/settings/skills/desktop/pairing admin. */
+  /** Transport-sealed bot/agent CLI, shared tool processes, and workspace code chats: workspace only (+ desktop-control for workspace chats); never host/account/settings/skills/pairing admin. */
   | { kind: 'bot-cli'; sessionKind: BotCliAuthSession['kind'] }
   /** In-process plugin host RPC bridge: workspace only, never host/account/settings/skills/desktop/pairing admin. */
   | { kind: 'plugin' }
@@ -25,14 +25,30 @@ export const SHARED_TOOL_PROCESS_RPC_CALLER_SCOPE: RpcCallerScope = {
   sessionKind: 'shared-tool-process'
 }
 
+export const WORKSPACE_CLI_RPC_CALLER_SCOPE: RpcCallerScope = {
+  kind: 'bot-cli',
+  sessionKind: 'workspace'
+}
+
 export const PLUGIN_RPC_CALLER_SCOPE: RpcCallerScope = { kind: 'plugin' }
 
 export function botCliRpcCallerScope(sessionKind: BotCliAuthSession['kind']): RpcCallerScope {
-  return sessionKind === 'session' ? BOT_CLI_RPC_CALLER_SCOPE : SHARED_TOOL_PROCESS_RPC_CALLER_SCOPE
+  if (sessionKind === 'session') {
+    return BOT_CLI_RPC_CALLER_SCOPE
+  }
+  if (sessionKind === 'workspace') {
+    return WORKSPACE_CLI_RPC_CALLER_SCOPE
+  }
+  return SHARED_TOOL_PROCESS_RPC_CALLER_SCOPE
 }
 
 export const BOT_CLI_RPC_CALLER_PERMISSIONS: ReadonlySet<RpcMethodPermission> = new Set([
   'workspace'
+])
+
+export const WORKSPACE_CLI_RPC_CALLER_PERMISSIONS: ReadonlySet<RpcMethodPermission> = new Set([
+  'workspace',
+  'desktop-control'
 ])
 
 // Remote UI needs settings/accounts/skills/SSH/updates; workspace already runs host-user commands (rpc-method-permission.ts).
@@ -79,7 +95,11 @@ export function denyRpcMethodForCaller(
     return null
   }
   if (scope.kind === 'bot-cli') {
-    return BOT_CLI_RPC_CALLER_PERMISSIONS.has(permission)
+    const allowed =
+      scope.sessionKind === 'workspace'
+        ? WORKSPACE_CLI_RPC_CALLER_PERMISSIONS
+        : BOT_CLI_RPC_CALLER_PERMISSIONS
+    return allowed.has(permission)
       ? null
       : `Method '${methodName}' requires '${permission}', which is not available to sealed bot/agent CLI sessions.`
   }

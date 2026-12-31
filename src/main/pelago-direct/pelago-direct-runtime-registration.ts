@@ -35,6 +35,10 @@ function createPelagoDirectAdapter(
       const rec = context.store.getRecord(sessionId)
       return rec !== null && context.deps.hasOpenDispatch(rec) === true
     },
+    isWorkspaceCliAuthEligible: (sessionId: string) => {
+      const rec = context.store.getRecord(sessionId)
+      return Boolean(rec && sources.isBotSession && !sources.isBotSession(rec))
+    },
     readGlobalDefaultModelFabric: context.deps.readGlobalDefaultModelFabric,
     resolveBotBudget: (bot) =>
       context.deps.resolveEffectiveBotBudget

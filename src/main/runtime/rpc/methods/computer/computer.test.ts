@@ -71,6 +71,43 @@ describe('Computer Use RPC isolation, local toggle & Pelago branding', () => {
     expect(mocks.callComputerSidecarAction).not.toHaveBeenCalled()
   })
 
+  it('allows kind:workspace desktop-control ONLY when computerUseEnabled is true while keeping shared-tool-process blocked', async () => {
+    const listApps = findMethod('computer.listApps')
+    const click = findMethod('computer.click')
+
+    const wsDisabledCtx = {
+      runtime: {
+        requireStore: () => ({ getSettings: () => ({ computerUseEnabled: false }) })
+      }
+    }
+    attachBotCliAuthToContext(wsDisabledCtx, { kind: 'workspace', sessionId: null })
+    await expect(listApps.handler({} as never, wsDisabledCtx as never)).rejects.toThrow(
+      /Settings > Computer Use/i
+    )
+    expect(mocks.callComputerSidecarListApps).not.toHaveBeenCalled()
+
+    const wsEnabledCtx = {
+      runtime: {
+        requireStore: () => ({ getSettings: () => ({ computerUseEnabled: true }) })
+      }
+    }
+    attachBotCliAuthToContext(wsEnabledCtx, { kind: 'workspace', sessionId: null })
+    await expect(listApps.handler({} as never, wsEnabledCtx as never)).resolves.toEqual({ apps: [] })
+    await expect(click.handler({} as never, wsEnabledCtx as never)).resolves.toEqual({ ok: true })
+    expect(mocks.callComputerSidecarListApps).toHaveBeenCalledTimes(1)
+    expect(mocks.callComputerSidecarAction).toHaveBeenCalledTimes(1)
+
+    const stpEnabledCtx = {
+      runtime: {
+        requireStore: () => ({ getSettings: () => ({ computerUseEnabled: true }) })
+      }
+    }
+    attachBotCliAuthToContext(stpEnabledCtx, { kind: 'shared-tool-process', sessionId: null })
+    await expect(listApps.handler({} as never, stpEnabledCtx as never)).rejects.toThrow(
+      /Bot CLI sessions are not authorized/i
+    )
+  })
+
   it('enforces local computerUseEnabled toggle and allows authorized owner callers when enabled', async () => {
     const listApps = findMethod('computer.listApps')
     const disabledCtx = {

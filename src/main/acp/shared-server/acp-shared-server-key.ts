@@ -14,7 +14,11 @@ import {
   ORCA_SHARED_TOOL_PROCESS_PROVIDER_ENV
 } from '../../../shared/agent-session/lifecycle/launch/agent-session-caller-env'
 import { getBotCliDeniedProfileDir } from '../../runtime/agent-session/environment/structured-session-child-env'
-import { provisionBotCliRuntimeProfile } from '../../runtime/rpc/server/bot-cli-auth-tokens'
+import {
+  getWorkspaceCliProfileDir,
+  normalizeUserDataKey,
+  provisionBotCliRuntimeProfile
+} from '../../runtime/rpc/server/bot-cli-auth-tokens'
 import { withLoopbackNoProxy } from '../../mcp-servers/session-mcp-tools'
 import type { StructuredAgentSessionLogger } from '../../native-chat/agent-session-wire/host/structured-agent-session-logger'
 import {
@@ -141,13 +145,18 @@ export async function acpSharedServerSpec(input: {
   }
   const rawUserDataPath = env.ORCA_USER_DATA_PATH ?? ''
   const appUserDataPath = hasAppEnvironment() ? getAppEnvironment().getPath('userData') : null
-  const isWorkspaceAuth = Boolean(appUserDataPath && rawUserDataPath === appUserDataPath)
+  const workspaceProfileDir = appUserDataPath ? getWorkspaceCliProfileDir(appUserDataPath) : null
+  const isWorkspaceAuth = Boolean(
+    workspaceProfileDir &&
+      rawUserDataPath &&
+      normalizeUserDataKey(rawUserDataPath) === normalizeUserDataKey(workspaceProfileDir)
+  )
   const cliAuthPartition = isWorkspaceAuth ? 'workspace' : rawUserDataPath || 'isolated'
   if (input.sharedToolProvider) {
     env[ORCA_SHARED_TOOL_PROCESS_PROVIDER_ENV] = input.sharedToolProvider
     // Pin non-workspace shared servers to a shared-tool-process bot-cli token so they neither
     // bind to the first chat's revocable session token nor fall back to the owner runtime profile;
-    // normal workspace chats already share the host userData profile and stay partitioned separately.
+    // normal workspace chats already share the isolated workspace token profile and stay partitioned separately.
     if (appUserDataPath && !isWorkspaceAuth) {
       const sharedProfile = provisionBotCliRuntimeProfile(appUserDataPath, null)
       env.ORCA_USER_DATA_PATH = sharedProfile

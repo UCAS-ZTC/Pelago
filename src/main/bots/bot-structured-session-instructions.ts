@@ -11,6 +11,7 @@ import type { PelagoDepartmentRecord } from '../../shared/ztc-bots/pelago-depart
 import type { PelagoVerifiedArtifact } from '../../shared/ztc-bots/pelago-verified-artifact-contract'
 import type { TurnEndedVerdict } from '../native-chat/agent-session-wire/structured-agent-session-turn-context'
 import type { StructuredAgentSessionRuntimeDeps } from '../runtime/agent-session/installation/structured-agent-session-runtime-contract'
+import type { SessionPartyReader } from '../runtime/orchestration/addressing/session-party-reader'
 import type { BotTurnNoteRead } from './bot-active-work'
 import type { BotController } from './bot-controller'
 import type { BotLookAroundStore } from './bot-look-around-store'
@@ -74,8 +75,13 @@ export type BotStructuredSessionWiringDeps = {
     }
   ) => Promise<PelagoVerifiedArtifact | null>
   readSessionActsForOwner?: (sessionId: string) => boolean
-  /** True when a session belongs to any bot chat, group member, or bound pipeline session. */
+  /** True when a session belongs to any bot chat, group member, structured worker, or pipeline session. */
   isSessionBotOwned?: (sessionId: string) => boolean
+  /** Durable orchestration DB accessor for verifying persisted structured coding workers across restarts. */
+  getOrchestrationDb?: () =>
+    | (Partial<Pick<SessionPartyReader, 'getWorkerTerminalResourceByProcessIncarnation'>> &
+        Pick<SessionPartyReader, 'hasRecordedStructuredWorkerSession'>)
+    | null
 }
 
 export type BotStructuredSessionWiringResult = Required<

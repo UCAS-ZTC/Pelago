@@ -50,8 +50,7 @@ export async function createAutomationWithLimitGovernance(input: {
   const wantsOverlapOffAsAgent =
     !plugin &&
     createInput.preventOverlap === false &&
-    (Boolean(resolvedCaller?.isAgent && resolvedCaller.callerBot) ||
-      botCliAuth?.kind === 'session')
+    (Boolean(resolvedCaller?.isAgent && resolvedCaller.callerBot) || botCliAuth !== null)
 
   if (wantsOverlapOffAsAgent && !resolvedCaller?.callerBot) {
     await maybeProposeAutomationLimitLoosening(context, {
@@ -177,8 +176,7 @@ export async function updateAutomationWithLimitGovernance(input: {
       const botCliAuth = getContextBotCliAuth(context)
       const resolvedCaller = resolveCallerBotFromRpc(context, { callerSessionId: caller })
       const isAgentMutation =
-        Boolean(resolvedCaller.isAgent && resolvedCaller.callerBot) ||
-        botCliAuth?.kind === 'session'
+        Boolean(resolvedCaller.isAgent && resolvedCaller.callerBot) || botCliAuth !== null
       if (isAgentMutation) {
         if (!resolvedCaller.callerBot) {
           await maybeProposeAutomationLimitLoosening(context, {

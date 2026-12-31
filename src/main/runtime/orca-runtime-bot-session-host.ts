@@ -1,6 +1,9 @@
 import { conversationActsForOwner } from '../bots/bot-conversation-owner'
+import { isBotGroupMemberSession } from '../../shared/bots/bot-group'
+import { BotGroupStore } from '../bots/bot-group-store'
 import { botGroupSessionMembershipCurrent } from '../bots/bot-group-session-access'
 import { botOfSession } from '../bots/bot-session-tabs'
+import { isStructuredWorkerSession } from './rpc/server/workspace-cli-session-guard'
 import type { OrcaRuntimeService } from './orca-runtime'
 import { sessionRepliesInSlack } from '../external-conversations/external-conversation-links'
 import { createBotLookupIndex } from '../../shared/bots/bot-lookup-index'
@@ -117,9 +120,28 @@ export abstract class OrcaRuntimeWithBotSessionHost extends OrcaRuntimeWithBots 
           return verifiedOwner ? artifact : null
         },
         readSessionActsForOwner: (sessionId) => conversationActsForOwner(runtime, sessionId),
-        isSessionBotOwned: (sessionId) =>
-          botOfSession(this.bots, sessionId) !== null ||
-          Boolean(runtime.pelagoPipelines?.getBoundBotIdForSession?.(sessionId))
+        getOrchestrationDb: () => runtime.getOrchestrationDb(),
+        isSessionBotOwned: (sessionId) => {
+          if (
+            isBotGroupMemberSession(sessionId) ||
+            botOfSession(this.bots, sessionId) !== null ||
+            this.bots.list().some((bot) => bot.chatSessionId === sessionId) ||
+            Boolean(runtime.pelagoPipelines?.getBoundBotIdForSession?.(sessionId)) ||
+            runtime.pelagoPipelines?.hasActivePipelinesForSession?.(sessionId) === true ||
+            runtime.pelagoPipelines?.isIsolatedWorktreeSession?.(sessionId) === true
+          ) {
+            return true
+          }
+          try {
+            const db = runtime.getOrchestrationDb()
+            return (
+              new BotGroupStore(db).memberOf(sessionId) !== undefined ||
+              isStructuredWorkerSession(sessionId, db, { requireDb: true })
+            )
+          } catch {
+            return true
+          }
+        }
       }),
       assertQueuedMessageAllowed: (sessionId: string, messageId: string) =>
         this.assertStructuredQueuedMessageAllowed(sessionId, messageId),

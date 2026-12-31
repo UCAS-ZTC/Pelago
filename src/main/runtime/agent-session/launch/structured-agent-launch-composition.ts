@@ -1,6 +1,8 @@
 // Compose shared admission, cwd, environment, visuals and child sealing; agent parts add only agent-specific inputs and never set cwd/sealed env.
 
+import { isBotGroupMemberSession } from '../../../../shared/bots/bot-group'
 import { toolFreeSession, type ReadOnlySessionMode } from '../../../bots/bot-look-around-policy'
+import { resolveStructuredWorkerIdentityForSession } from '../../orchestration/terminal-authority/structured-sessions/structured-worker-authority'
 import { SessionMcpTools } from '../../../mcp-servers/session-mcp-tools'
 import {
   pinProviderRelayFront,
@@ -286,6 +288,8 @@ export function composeStructuredLaunch<L>(
           !record.location.workspaceId ||
           Boolean(record.personaBotId) ||
           (sources.readOnlySession?.(record.sessionId) ?? null) !== null ||
+          isBotGroupMemberSession(record.sessionId) ||
+          resolveStructuredWorkerIdentityForSession(record.sessionId, null) !== null ||
           sources.isBotSession(record)
             ? 'bot'
             : 'workspace'

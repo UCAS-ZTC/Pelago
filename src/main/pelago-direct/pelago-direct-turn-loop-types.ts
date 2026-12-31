@@ -53,6 +53,7 @@ export type PelagoDirectTurnParams = DirectReadSandboxOptions &
     initialBotId?: string | null
     isBotHomeSession?: boolean
     hasBoundPersona?: boolean
+    isWorkspaceCliAuthEligible?: boolean
     isStructuredWorkerSession?: boolean
     getIsStructuredWorkerSession?: () => boolean
     actsForOwner?: boolean

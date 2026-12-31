@@ -128,7 +128,7 @@ export async function resolveCardOwner(
   // Fail closed: never trust caller-supplied callerSessionId without a transport-verified botCliAuth session token.
   let callerBot: Bot | null = null
   if (botCliAuth !== null) {
-    if (botCliAuth.kind === 'shared-tool-process') {
+    if (botCliAuth.kind !== 'session') {
       throw new InvalidArgumentError(
         'Dashboard card operations require a verified per-session bot identity.'
       )

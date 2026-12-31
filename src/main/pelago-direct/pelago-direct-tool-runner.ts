@@ -70,6 +70,7 @@ export type DirectToolRunContext = {
   readOnlyMode?: ReadOnlySessionMode | null
   isStructuredWorkerSession?: boolean
   isBotHomeSession?: boolean
+  isWorkspaceCliAuthEligible?: boolean
   hasBoundPersona?: boolean
   governancePolicy?: PelagoGovernancePolicy
   worktreeId?: string | null
@@ -223,6 +224,7 @@ async function execRunShell(
     ctx.isStructuredWorkerSession === true && !isSafeSingleStructuredWorkerCommand(command)
   const cliAuthMode: StructuredChildCliAuthMode =
     !stripAmbientOrcaAuth &&
+    ctx.isWorkspaceCliAuthEligible === true &&
     ctx.isBotHomeSession === false &&
     !ctx.botId &&
     !ctx.initialBotId &&

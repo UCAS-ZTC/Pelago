@@ -9,6 +9,7 @@ import { sessionCallerOf } from '../../../../../../orchestration/addressing/orch
 import { OrchestrationError } from '../../../../../../orchestration/orchestration-error'
 import type { RpcContext } from '../../../../../core'
 import { getContextBotCliAuth } from '../../../../../server/bot-cli-auth-tokens'
+import { isRestrictedNonWorkspaceSession } from '../../../../../server/workspace-cli-session-guard'
 import { resolveBotForBotCliSession } from '../../../../bots-caller-gates'
 import type { WorkerFollowUp } from '../../follow-up/worker-follow-up-placement'
 
@@ -37,6 +38,15 @@ export function assertWorkerStartBotCallerAuthorized(
     )
   }
   const callerSessionId = sessionCallerOf(orchestrationCaller)?.sessionId
+  if (botCliAuth?.kind === 'workspace') {
+    if (!callerSessionId || isRestrictedNonWorkspaceSession(runtime as never, callerSessionId)) {
+      throw new OrchestrationError(
+        'consumer_fenced',
+        'Workspace CLI sessions cannot start coding workers without their own non-employee workspace session or while impersonating a restricted session. No effects were applied.',
+        { effectsApplied: false }
+      )
+    }
+  }
   if (
     botCliAuth?.kind === 'session' &&
     callerSessionId !== undefined &&

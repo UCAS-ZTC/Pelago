@@ -23,7 +23,7 @@ export function resolveSessionIdForRead(
   refusal: string
 ): { botCliAuth: ReturnType<typeof getContextBotCliAuth>; sessionId: string | undefined } {
   const botCliAuth = getContextBotCliAuth(context)
-  if (botCliAuth?.kind === 'shared-tool-process') {
+  if (botCliAuth !== null && botCliAuth.kind !== 'session') {
     throw new InvalidArgumentError(refusal)
   }
   const explicit =
@@ -135,7 +135,7 @@ export async function readableBotIdsForList(
 ): Promise<ReadonlySet<string> | null> {
   const { runtime } = context
   const botCliAuth = getContextBotCliAuth(context)
-  if (botCliAuth?.kind === 'shared-tool-process') {
+  if (botCliAuth !== null && botCliAuth.kind !== 'session') {
     return new Set()
   }
   if (context.caller?.kind === 'paired-device' && context.caller.agent === true) {

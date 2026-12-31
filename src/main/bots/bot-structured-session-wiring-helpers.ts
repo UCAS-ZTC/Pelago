@@ -3,6 +3,7 @@ import type { AgentSessionRecord } from '../../shared/agent-session/lifecycle/ag
 import type { Bot } from '../../shared/bot-types'
 import { isBotGroupMemberSession } from '../../shared/bots/bot-group'
 import { NO_LINKED_SKILLS, type LinkedSkills } from '../native-chat/native-chat-skill-roots'
+import { isStructuredWorkerSession } from '../runtime/rpc/server/workspace-cli-session-guard'
 import type { BotStructuredSessionWiringDeps } from './bot-structured-session-instructions'
 
 /** The agents that reload a watched skills folder mid-chat (checked on Claude 2.1.319, Codex 0.163). */
@@ -43,16 +44,31 @@ export function createBotLinkedSkillsResolvers(input: {
 
 export function isBotOwnedStructuredSession(
   record: Pick<AgentSessionRecord, 'sessionId' | 'location' | 'personaBotId'>,
-  deps: Pick<BotStructuredSessionWiringDeps, 'lookAround' | 'isSessionBotOwned'>,
+  deps: Pick<
+    BotStructuredSessionWiringDeps,
+    'lookAround' | 'isSessionBotOwned' | 'getOrchestrationDb'
+  >,
   hasHomeBot: (workspaceId: string) => boolean
 ): boolean {
-  return (
+  if (
     !record.location.workspaceId ||
     hasHomeBot(record.location.workspaceId) ||
     Boolean(record.personaBotId) ||
     deps.lookAround.botOfLook(record.sessionId) !== null ||
     deps.lookAround.botOfTidyUp(record.sessionId) !== null ||
     isBotGroupMemberSession(record.sessionId) ||
-    deps.isSessionBotOwned?.(record.sessionId) === true
-  )
+    !deps.isSessionBotOwned ||
+    deps.isSessionBotOwned(record.sessionId) === true
+  ) {
+    return true
+  }
+  if (!deps.getOrchestrationDb) {
+    return true
+  }
+  try {
+    const db = deps.getOrchestrationDb()
+    return isStructuredWorkerSession(record.sessionId, db, { requireDb: true })
+  } catch {
+    return true
+  }
 }

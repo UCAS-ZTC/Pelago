@@ -169,16 +169,13 @@ export async function runScheduledTidyUpTick(input: {
   scheduledMayStart: (bot: Bot, now: number) => boolean
   startScheduled: (bot: Bot) => void
 }): Promise<void> {
-  const hasDeps = typeof input.deps.now === 'function' && typeof input.deps.bots === 'function'
-  const now = hasDeps ? input.deps.now() : Date.now()
-  const bots = hasDeps ? input.deps.bots() : []
-  if (hasDeps) {
-    input.pruneUnsettled?.()
-    input.closeAbandoned(bots, now)
-    bots
-      .filter((bot) => tidyUpOfferedNow(bot, tidyUpState(input.deps.store.get(bot.id)), now))
-      .forEach((bot) => input.change(bot.id, (state) => tidyUpOfferedNow(bot, state, now)))
-  }
+  const now = input.deps.now()
+  const bots = input.deps.bots()
+  input.pruneUnsettled?.()
+  input.closeAbandoned(bots, now)
+  bots
+    .filter((bot) => tidyUpOfferedNow(bot, tidyUpState(input.deps.store.get(bot.id)), now))
+    .forEach((bot) => input.change(bot.id, (state) => tidyUpOfferedNow(bot, state, now)))
   if (input.deps.isEmergencyStopped && (await input.deps.isEmergencyStopped().catch(() => true))) {
     return
   }
@@ -216,17 +213,14 @@ export async function runScheduledTidyUpTick(input: {
 
 /** Runs look-around tick maintenance before emergency-stop checks so abandoned runs still close. */
 export function prepareLookAroundTick(input: {
-  now: (() => number) | undefined
-  bots: (() => readonly Bot[]) | undefined
+  now: () => number
+  bots: () => readonly Bot[]
   pruneUnsettled: () => void
   closeAbandoned: (bots: readonly Bot[], now: number) => void
 }): { now: number; bots: readonly Bot[] } {
-  const hasDeps = typeof input.now === 'function' && typeof input.bots === 'function'
-  const now = hasDeps ? input.now!() : Date.now()
-  const bots = hasDeps ? input.bots!() : []
-  if (hasDeps) {
-    input.pruneUnsettled()
-    input.closeAbandoned(bots, now)
-  }
+  const now = input.now()
+  const bots = input.bots()
+  input.pruneUnsettled()
+  input.closeAbandoned(bots, now)
   return { now, bots }
 }
