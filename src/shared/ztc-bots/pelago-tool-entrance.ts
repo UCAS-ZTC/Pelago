@@ -15,3 +15,8 @@ export type ToolEntranceTool = SharedCardToolName
 
 export const isToolEntranceTool = (name: unknown): name is ToolEntranceTool =>
   TOOL_ENTRANCE_TOOLS.some((tool) => tool === name)
+
+/** The tool a call on that server is, as the chat shows it: like the same tool of Pelago Direct, not as a tool server's. */
+export function toolEntranceToolOf(server: unknown, tool: unknown): ToolEntranceTool | null {
+  return server === TOOL_ENTRANCE_SERVER && isToolEntranceTool(tool) ? tool : null
+}

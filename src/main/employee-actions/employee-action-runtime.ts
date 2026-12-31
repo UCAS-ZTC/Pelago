@@ -1,6 +1,7 @@
 // Binds the desk to this host: its employees, their chats and their tools.
 import { randomUUID } from 'node:crypto'
 import { AGENT_SESSION_TURN_NOTICE_PRESENTATION } from '../../shared/agent-session/journal/agent-session-turn-notice'
+import { toolEntrance } from '../pelago-tools/entrance/tool-entrance-runtime'
 import { isSessionToolEntrance } from '../mcp-servers/session-host-mcp-delivery'
 import { routeBuiltInEmployeeQuestion } from '../bots/pelago-org/pelago-delegation-native-ask'
 import { getStructuredAgentSessionHost } from '../native-chat/agent-session-wire/host/structured-agent-session-registry'
@@ -51,6 +52,7 @@ export function createRuntimeEmployeeActionDesk(deps: EmployeeToolContextDeps): 
       }),
     installedTool: tools.find,
     isEntrance: isSessionToolEntrance,
+    hasOpenRequest: (sessionId) => toolEntrance()?.tickets.hasOpen(sessionId) === true,
     readScope: ({ sessionId, folder }) =>
       employeeLookAroundReadScope(deps.runtime, sessionId, folder),
     askDelegator: (input) => routeBuiltInEmployeeQuestion(deps.runtime, input)

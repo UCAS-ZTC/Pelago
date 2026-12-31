@@ -47,7 +47,7 @@ import {
   type EmployeeToolCall,
   judgeEmployeeAction
 } from './employee-action-rules'
-import { isEntranceCall } from './employee-entrance-calls'
+import { isEntranceCall, isUselessWait, WAIT_COMMAND_REFUSAL } from './employee-entrance-calls'
 import { isRepeatOfTurn } from './employee-repeats'
 import { wasGivenBefore, withApprovalMeta, withInstalledTools } from './employee-standing-yes'
 import type { EmployeeSession } from './employee-tool-context'
@@ -63,6 +63,8 @@ export type EmployeeActionDeskPorts = {
   ) => Promise<PelagoDirectMcpToolMeta | null>
   /** Whether the chat's server of that name is Pelago's own tool entrance. */
   isEntrance?: (sessionId: string, server: string) => boolean
+  /** A request of the chat at that entrance is open and its result will come by itself. */
+  hasOpenRequest?: (sessionId: string) => boolean
   readScope?: EmployeeActionDesk['readScope']
   askDelegator?: EmployeeActionDesk['askDelegator']
 }
@@ -166,6 +168,9 @@ export function createEmployeeActionDesk(ports: EmployeeActionDeskPorts): Employ
     const isTrial = isActiveAutomationTrialSession(request.sessionId)
     if (employee && atEntrance(request.sessionId, request.action)) {
       return employee.bot.paused ? refuse(PAUSED_EMPLOYEE_TOOL_REASON) : ALLOW
+    }
+    if (isUselessWait(request.action, () => ports.hasOpenRequest?.(request.sessionId) === true)) {
+      return refuse(WAIT_COMMAND_REFUSAL)
     }
     // Full access skips the desk except during pre-launch trials, where outward/pay/irreversible actions must still ask.
     if (!employee || (request.permission === 'full-access' && !isTrial)) {

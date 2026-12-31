@@ -1,11 +1,13 @@
-// Brings results of requests whose call was already answered into the employee's chat. It never breaks into a running
-// turn: neither engine takes a message without being steered by it, so it waits for the turn's end.
+// Brings results of requests whose call was already answered into the employee's chat. Codex takes a message into its
+// running turn and works on; Antigravity would have to drop the turn for it, so there it waits for the turn's end.
 import { runKeyedSerializedOperation } from '../../../shared/concurrency/keyed-serialized-operations'
 import { TOOL_RESULT_SOURCE } from '../../../shared/ztc-bots/pelago-tool-result-notice-text'
 import { isRuntimeEmergencyStopped } from '../../automations/emergency-stop/automation-emergency-stop-gate'
 import { isAutomaticSessionOrigin } from '../../automations/emergency-stop/automation-emergency-stop-session-origin'
 import { requireStructuredHost } from '../../bots/bot-structured-host'
 import { sendWorkMessageToBot } from '../../bots/pelago-org/pelago-work-message'
+import type { StructuredAgentSessionHost } from '../../native-chat/agent-session-wire/host/structured-agent-session-host'
+import { markTurnReadExternalContent } from '../../pelago-direct/pelago-direct-turn-external-reads'
 import { chatIsIdle } from '../../external-conversations/external-conversation-chat'
 import { defaultDirectToolRegistry } from '../../pelago-direct/pelago-direct-tool-registry'
 import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
@@ -17,6 +19,14 @@ const queues = new Map<string, Promise<void>>()
 
 const readsOutside = (tool: string): boolean =>
   defaultDirectToolRegistry.get(tool)?.untrustedOutput !== false
+
+/** A chat that shows a card of its own waits for a person first. */
+function takesMessagesWhileWorking(host: StructuredAgentSessionHost, sessionId: string): boolean {
+  const work = host.publishedWork(sessionId)
+  return (
+    host.deps.store.getRecord(sessionId)?.provider === 'codex' && !work?.actionablePrompts.length
+  )
+}
 
 /** `delivered` is told about each row that needs no further try. */
 export function deliverToolResults(
@@ -32,11 +42,10 @@ export function deliverToolResults(
     if (pending.length === 0) {
       return
     }
-    if (!options.turnHasEnded) {
-      const host = await requireStructuredHost(runtime).catch(() => null)
-      if (host && !chatIsIdle(host, sessionId)) {
-        return
-      }
+    const host = await requireStructuredHost(runtime).catch(() => null)
+    const isRunning = !options.turnHasEnded && host !== null && !chatIsIdle(host, sessionId)
+    if (isRunning && !takesMessagesWhileWorking(host, sessionId)) {
+      return
     }
     if ((await isRuntimeEmergencyStopped(runtime)) && (await isAutomaticSessionOrigin(runtime, sessionId))) {
       return
@@ -50,6 +59,10 @@ export function deliverToolResults(
       if (bot.paused) {
         continue
       }
+      const isOutside = row.phase === 'settled' && readsOutside(row.tool)
+      if (isRunning && isOutside) {
+        markTurnReadExternalContent(sessionId)
+      }
       const sent = await sendWorkMessageToBot(
         runtime,
         bot,
@@ -58,8 +71,8 @@ export function deliverToolResults(
         {
           source: TOOL_RESULT_SOURCE,
           messageId: mintAgentSessionOperationId(Date.now()),
-          delivery: 'queue',
-          ...(row.phase === 'settled' && readsOutside(row.tool) ? { readExternalContent: true } : {})
+          delivery: isRunning ? 'now' : 'queue',
+          ...(isOutside ? { readExternalContent: true } : {})
         }
       )
       if (sent.delivered) {

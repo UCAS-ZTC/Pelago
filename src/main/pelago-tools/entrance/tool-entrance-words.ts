@@ -16,9 +16,14 @@ export function waitingWords(answer: {
     `${state} (request ${answer.ticketId})`,
     ...(answer.joined ? ['It is the same request as before; it was not started a second time.'] : []),
     'This answer means "no result yet", not "failed". Do not send the request again and do not look for another way to do it.',
-    'Its result comes into this chat by itself as a message. Go on with parts that do not depend on it; if there are none, say in one sentence what you wait for and end your turn.'
+    'Its result comes into this chat by itself as a message. Go on with parts that do not depend on it. If there are none, say in one sentence what you wait for and end your turn now: Pelago knows that the task is not finished, nothing is lost, and the result starts you again.',
+    'Do not wait with sleep, timeout or echo commands, do not poll, and do not report the task as done or failed because of it.'
   ].join('\n')
 }
+
+/** For a command that does nothing but let time pass while a request is open. */
+export const WAIT_COMMAND_REFUSAL =
+  'There is no need to wait with a command: the result of your open request comes into this chat by itself. Go on with other parts, or say in one sentence what you wait for and end your turn now. Nothing is lost by that.'
 
 export const ENTRANCE_OFF_WORDS =
   'These tools are switched off here at the moment. Use the matching `pelago bot ...` command instead.'

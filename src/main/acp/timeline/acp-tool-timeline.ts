@@ -182,9 +182,9 @@ export class AcpToolTimeline {
         ? join.scope === undefined || join.scope.kind === 'thread'
         : this.owners.isLive(turn)
     const update = dialect.normalizeToolUpdate?.(raw) ?? raw
-    const previous = this.tools.get(update.toolCallId)
-    const held = this.whole.get(update.toolCallId)
-    const input = update.rawInput === undefined ? held?.input : update.rawInput
+    const [previous, held] = [this.tools.get(raw.toolCallId), this.whole.get(raw.toolCallId)]
+    const given = update.rawInput === undefined ? held?.input : update.rawInput
+    const { tool: ownTool, args: input } = dialect.pelagoToolCall?.(given) ?? { args: given }
     const suppliedOutput = outputText(update)
     const output = suppliedOutput ?? held?.output
     const exitCode = rawExitCodeSchema.safeParse(update.rawOutput).data?.exitCode
@@ -197,7 +197,7 @@ export class AcpToolTimeline {
             ? 'running'
             : (previous?.body.state ?? 'running')
     if (state === 'running' && retain) {
-      this.whole.set(update.toolCallId, { input, output })
+      this.whole.set(update.toolCallId, { input: given, output })
     } else {
       this.whole.delete(update.toolCallId)
     }
@@ -205,7 +205,7 @@ export class AcpToolTimeline {
       kind: 'tool-call',
       callId: update.toolCallId,
       name:
-        dialect.toolName?.(update) ??
+        ownTool ?? dialect.toolName?.(update) ??
         update.name ??
         previous?.body.name ??
         update.title ??

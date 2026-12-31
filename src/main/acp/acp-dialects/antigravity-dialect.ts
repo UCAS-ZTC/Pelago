@@ -1,3 +1,4 @@
+import { toolEntranceToolOf } from '../../../shared/ztc-bots/pelago-tool-entrance'
 import { z } from 'zod'
 import { lazyZodSchema } from '../../../shared/schema/lazy-zod-schema'
 import { legacyAgentSessionQuestionAnswers } from '../../../shared/agent-session/requests/prompts/agent-session-question-answer'
@@ -157,6 +158,12 @@ const mcpCallSchema = lazyZodSchema(() =>
 )
 const commandSchema = lazyZodSchema(() => z.looseObject({ command: z.string().min(1) }))
 
+function pelagoToolCall(rawInput: unknown): { tool: string; args: unknown } | null {
+  const call = mcpCallSchema.safeParse(rawInput).data
+  const tool = call ? toolEntranceToolOf(call.ServerName, call.ToolName) : null
+  return tool ? { tool, args: call?.Arguments ?? {} } : null
+}
+
 /** agy's own title is the bare command, or "MCP Tool list_orders" without the server or what it is asked. */
 function approvalWords(input: unknown): { title: string; detail: string } | undefined {
   const mcp = mcpCallSchema.safeParse(input).data
@@ -260,6 +267,7 @@ export const ANTIGRAVITY_ACP_DIALECT: AcpDialect = {
   // Older releases end the turn while subagents run; before 1.5.10 results wait for a prompt (#52194).
   outdatedBelow: { version: '1.5.15', notice: 'antigravity-outdated' },
   normalizeToolUpdate,
+  pelagoToolCall,
   approvalWords,
   promptErrorDetail,
   sessionLost: (error, sessionId) => {

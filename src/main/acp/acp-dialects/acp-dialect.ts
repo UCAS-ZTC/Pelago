@@ -247,6 +247,8 @@ export type AcpDialect = {
   approvalWords?: (input: unknown) => { title: string; detail: string } | undefined
   /** Normalize before reading tools: rawOutput.stdout and rawOutput.exitCode. */
   normalizeToolUpdate?(update: ToolCallUpdate): ToolCallUpdate
+  /** A call of one of Pelago's own tools at the tool entrance, from what the agent says it was given. */
+  pelagoToolCall?(rawInput: unknown): { tool: string; args: unknown } | null
   toolName?(update: ToolCallUpdate): string | undefined
   toolBackgroundTasks?(
     update: ToolCallUpdate,
