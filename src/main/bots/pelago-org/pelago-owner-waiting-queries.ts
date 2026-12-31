@@ -11,7 +11,8 @@ import {
 import {
   DELEGATION_STATES_MAX_IDS,
   type PelagoDelegationState,
-  type PelagoOwnerWaiting
+  type PelagoOwnerWaiting,
+  type PelagoTaskTally
 } from '../../../shared/ztc-bots/pelago-owner-waiting-contract'
 import type SyncDatabase from '../../sqlite/sync-database'
 import { delegationRowToRecord } from './pelago-org-rows'
@@ -120,6 +121,32 @@ export function readOwnerWaitingRow(
     quiet: readRecords(db, quiet.slice(0, MAX_QUIET_ROWS)),
     nextAt
   }
+}
+
+export function readTaskTallyRows(db: SyncDatabase): PelagoTaskTally[] {
+  return db
+    .prepare(
+      `SELECT assignee_bot_id, status, COALESCE(issuer_bot_id, '') = '' AS from_owner,
+              COUNT(*) AS tasks,
+              SUM(revision_count) AS reworks,
+              SUM(status = 'accepted' AND COALESCE(settled_at >= created_at, 0)) AS timed_tasks,
+              SUM(CASE WHEN status = 'accepted' AND settled_at >= created_at
+                       THEN settled_at - created_at ELSE 0 END) AS timed_ms
+       FROM pelago_delegations
+       WHERE status != 'canceled'
+       GROUP BY assignee_bot_id, status, from_owner`
+    )
+    .all()
+    .map((row) => ({
+      assigneeBotId: String(row.assignee_bot_id),
+      // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: stored from validated PelagoDelegationStatus.
+      status: String(row.status) as PelagoDelegationStatus,
+      fromOwner: Number(row.from_owner) === 1,
+      tasks: Number(row.tasks),
+      reworks: Number(row.reworks),
+      timedTasks: Number(row.timed_tasks),
+      timedMs: Number(row.timed_ms)
+    }))
 }
 
 /** Ids nobody knows (another host's, or long removed) are left out. */

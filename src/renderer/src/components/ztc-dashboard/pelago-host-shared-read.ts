@@ -134,8 +134,13 @@ export function createHostSharedRead<T, A>(options: {
       useEffect(() => {
         first.current = args
         const host = hosts.get(hostId)
-        if (enabled && host && !options.sameQuestion(host.args, args)) {
-          host.args = args
+        if (!enabled || !host || host.args === args) {
+          return
+        }
+        const asksAnother = !options.sameQuestion(host.args, args)
+        // Kept even for the same question: a later notice or refresh reads with them.
+        host.args = args
+        if (asksAnother) {
           void refreshHost(host)
         }
       }, [args, enabled, hostId])

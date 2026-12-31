@@ -102,3 +102,44 @@ it('does not say there are none when they could not be read', async () => {
   expect(await screen.findByText('Could not load scheduled tasks.')).toBeTruthy()
   expect(screen.queryByText('No scheduled tasks yet.')).toBeNull()
 })
+
+it('leaves a task that was switched off where it is, until the page is left', async () => {
+  const start = Date.now()
+  host.automations = [
+    ...Array.from({ length: 6 }, (_, index) => task(String(index), { nextRunAt: start + (index + 2) * 60_000 })),
+    task('reminder', { ...EVENT_ONLY_SCHEDULE, once: { by: start + 60_000 } } as Partial<Automation>)
+  ]
+  host.update.mockImplementation(async (automation: Automation, { enabled }: { enabled: boolean }) => {
+    host.automations = (host.automations as Automation[]).map((entry) =>
+      entry.id === automation.id ? { ...entry, enabled } : entry
+    )
+  })
+  const { container, unmount } = show()
+  const ids = () =>
+    [...container.querySelectorAll('[data-pelago-briefing-schedule]')].map((row) =>
+      row.getAttribute('data-pelago-briefing-schedule')
+    )
+  await waitFor(() => expect(ids()).toEqual(['reminder', '0', '1', '2', '3']))
+  for (const name of ['reminder', '1']) {
+    fireEvent.click(screen.getByRole('switch', { name: `Run Task ${name} on schedule` }))
+    await waitFor(() =>
+      expect(
+        screen.queryByRole('switch', { name: `Run Task ${name} on schedule`, checked: false })
+      ).not.toBeNull()
+    )
+    expect(ids()).toEqual(['reminder', '0', '1', '2', '3'])
+  }
+  expect(screen.getAllByText('Off')).toHaveLength(2)
+
+  // Switched on again right there.
+  fireEvent.click(screen.getByRole('switch', { name: 'Run Task 1 on schedule' }))
+  await waitFor(() => expect(screen.getAllByText('Off')).toHaveLength(1))
+  expect(ids()).toEqual(['reminder', '0', '1', '2', '3'])
+
+  unmount()
+  const again = show().container
+  await waitFor(() =>
+    expect(again.querySelectorAll('[data-pelago-briefing-schedule]')).toHaveLength(5)
+  )
+  expect(again.querySelector('[data-pelago-briefing-schedule="reminder"]')).toBeNull()
+})

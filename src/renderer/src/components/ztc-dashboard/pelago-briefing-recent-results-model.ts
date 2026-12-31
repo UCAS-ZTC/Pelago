@@ -256,7 +256,11 @@ export function buildBriefingRecentResults({
     extraDone += built.groupCount
   }
 
-  rows.sort((a, b) => b.occurredAt - a.occurredAt || a.id.localeCompare(b.id))
+  // What waits for the owner's word stays in sight, however much was finished since.
+  const waits = (row: BriefingRecentResultRow): number => Number(row.outcome === 'review')
+  rows.sort(
+    (a, b) => waits(b) - waits(a) || b.occurredAt - a.occurredAt || a.id.localeCompare(b.id)
+  )
 
   if (serverCounts) {
     return {

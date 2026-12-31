@@ -1,10 +1,10 @@
 // Pure per-department delegation delivery & efficiency aggregation for PelagoDepartmentEfficiencyCard.
 import type { Bot } from '../../../../shared/bot-types'
-import type { PelagoDelegationRecord } from '../../../../shared/ztc-bots/pelago-delegation-contract'
 import type {
   PelagoDepartmentAccent,
   PelagoDepartmentRecord
 } from '../../../../shared/ztc-bots/pelago-department-schema'
+import type { PelagoTaskTally } from '../../../../shared/ztc-bots/pelago-owner-waiting-contract'
 
 export type DepartmentEfficiencyRow = {
   id: string
@@ -21,8 +21,6 @@ export type DepartmentEfficiencyRow = {
   active: number
   stalled: number
   failed: number
-  autoCapturedCount: number
-  settledForAutoCount: number
   reworkCount: number
   avgCycleMinutes: number | null
 }
@@ -37,7 +35,6 @@ export type DepartmentEfficiencySummary = {
   active: number
   stalled: number
   failed: number
-  autoCapturedPct: number | null
   reworkCount: number
 }
 
@@ -46,7 +43,7 @@ const UNASSIGNED_KEY = '__unassigned__'
 export function computeDepartmentEfficiency(
   departments: readonly PelagoDepartmentRecord[],
   bots: readonly Bot[],
-  delegations: readonly PelagoDelegationRecord[],
+  tallies: readonly PelagoTaskTally[],
   unassignedLabel: string
 ): DepartmentEfficiencySummary {
   const validDeptIds = new Set(departments.map((d) => d.deptId))
@@ -89,8 +86,6 @@ export function computeDepartmentEfficiency(
     active: 0,
     stalled: 0,
     failed: 0,
-    autoCapturedCount: 0,
-    settledForAutoCount: 0,
     reworkCount: 0,
     avgCycleMinutes: null,
     cycleSumMs: 0,
@@ -112,61 +107,41 @@ export function computeDepartmentEfficiency(
   let active = 0
   let stalled = 0
   let failed = 0
-  let autoCapturedCount = 0
-  let settledForAutoCount = 0
   let reworkCount = 0
 
-  for (const del of delegations) {
-    if (del.status === 'canceled') {
-      continue
-    }
-    const key = botDeptKey.get(del.assigneeBotId) ?? UNASSIGNED_KEY
+  for (const tally of tallies) {
+    const { status, tasks } = tally
+    const key = botDeptKey.get(tally.assigneeBotId) ?? UNASSIGNED_KEY
     let bucket = buckets.get(key)
     if (!bucket) {
       bucket = makeBucket(UNASSIGNED_KEY, unassignedLabel, 'muted', true, Number.MAX_SAFE_INTEGER)
       buckets.set(UNASSIGNED_KEY, bucket)
     }
-    bucket.total += 1
-    total += 1
-    if (del.revisionCount > 0) {
-      bucket.reworkCount += del.revisionCount
-      reworkCount += del.revisionCount
-    }
-    if (del.status === 'accepted') {
-      bucket.accepted += 1
-      accepted += 1
-      bucket.settledForAutoCount += 1
-      settledForAutoCount += 1
-      if (del.autoCaptured) {
-        bucket.autoCapturedCount += 1
-        autoCapturedCount += 1
+    bucket.total += tasks
+    total += tasks
+    bucket.reworkCount += tally.reworks
+    reworkCount += tally.reworks
+    if (status === 'accepted') {
+      bucket.accepted += tasks
+      accepted += tasks
+      bucket.cycleSumMs += tally.timedMs
+      bucket.cycleCount += tally.timedTasks
+    } else if (status === 'submitted') {
+      bucket.submitted += tasks
+      submitted += tasks
+      if (tally.fromOwner) {
+        bucket.submittedForOwner += tasks
+        submittedForOwner += tasks
       }
-      if (del.settledAt !== null && del.settledAt >= del.createdAt) {
-        bucket.cycleSumMs += del.settledAt - del.createdAt
-        bucket.cycleCount += 1
-      }
-    } else if (del.status === 'submitted') {
-      bucket.submitted += 1
-      submitted += 1
-      if (!del.issuerBotId) {
-        bucket.submittedForOwner += 1
-        submittedForOwner += 1
-      }
-      bucket.settledForAutoCount += 1
-      settledForAutoCount += 1
-      if (del.autoCaptured) {
-        bucket.autoCapturedCount += 1
-        autoCapturedCount += 1
-      }
-    } else if (del.status === 'stalled') {
-      bucket.stalled += 1
-      stalled += 1
-    } else if (del.status === 'failed' || del.status === 'escalated') {
-      bucket.failed += 1
-      failed += 1
+    } else if (status === 'stalled') {
+      bucket.stalled += tasks
+      stalled += tasks
+    } else if (status === 'failed' || status === 'escalated') {
+      bucket.failed += tasks
+      failed += tasks
     } else {
-      bucket.active += 1
-      active += 1
+      bucket.active += tasks
+      active += tasks
     }
   }
 
@@ -185,8 +160,6 @@ export function computeDepartmentEfficiency(
     }))
 
   const maxRowTotal = rows.reduce((max, row) => Math.max(max, row.total), 0)
-  const autoCapturedPct =
-    settledForAutoCount > 0 ? Math.round((autoCapturedCount / settledForAutoCount) * 100) : null
 
   return {
     rows,
@@ -198,7 +171,6 @@ export function computeDepartmentEfficiency(
     active,
     stalled,
     failed,
-    autoCapturedPct,
     reworkCount
   }
 }

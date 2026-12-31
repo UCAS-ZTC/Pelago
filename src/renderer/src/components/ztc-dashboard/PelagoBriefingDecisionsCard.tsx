@@ -19,7 +19,6 @@ import {
 } from './pelago-owner-waiting-store'
 import { usePelagoNeedsYouOrgActions } from './use-pelago-needs-you-org-actions'
 import { usePelagoOwnerDecisions } from './use-pelago-owner-decisions'
-import { usePelagoNeedsYouTriageActions } from './use-pelago-needs-you-triage-actions'
 
 export { PelagoBriefingDecisionsCardView } from './PelagoBriefingDecisionsCardView'
 
@@ -68,10 +67,6 @@ export function PelagoBriefingDecisionsCard({
   const [allOpen, setAllOpen] = useState(false)
   const [focused, setFocused] = useState<PelagoNeedsYouItem | null>(null)
 
-  const { settleAllProgressItems, settleSingleItem, snoozeItem } = usePelagoNeedsYouTriageActions({
-    progressItems: partitioned.items,
-    refreshBotItems
-  })
   const refreshDecisions = useCallback(async () => {
     await Promise.all([onRefreshOrg(), refreshOwnerWaiting(hostId)])
   }, [hostId, onRefreshOrg])
@@ -172,7 +167,6 @@ export function PelagoBriefingDecisionsCard({
         counts={counts}
         left={left}
         quietItems={partitioned.quiet}
-        progressItemCount={partitioned.items.length}
         hostId={hostId}
         target={target}
         botNameById={botNameById}
@@ -214,9 +208,7 @@ export function PelagoBriefingDecisionsCard({
           void orgActions.resumeBotSchedulesToday(botId, dayKey)
         }
         onAnswerQuestion={orgActions.answerDelegationQuestion}
-        onSnoozeItem={(item) => void snoozeItem(item)}
-        onSettleItem={settleSingleItem}
-        onSettleAll={() => void settleAllProgressItems()}
+        refreshBotItems={refreshBotItems}
       />
     </>
   )

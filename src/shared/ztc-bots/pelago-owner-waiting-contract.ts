@@ -3,6 +3,8 @@ import * as z from 'zod'
 import { lazyZodSchema } from '../schema/lazy-zod-schema'
 import type { PelagoDelegationRecord, PelagoDelegationStatus } from './pelago-delegation-contract'
 
+/** The window's state of the company holds no more tasks than these; with fewer, it holds them all. */
+export const ORG_STATE_NEWEST_TASKS = 100
 export const OWNER_WAITING_MAX_ROWS = 2_000
 export const OWNER_WAITING_MAX_HIDDEN = 500
 export const DELEGATION_STATES_MAX_IDS = 200
@@ -44,6 +46,19 @@ export type PelagoOwnerWaiting = {
   quiet: PelagoDelegationRecord[]
   /** When a task starts to wait for the owner, or stops being put off, although nothing is written then. */
   nextAt: number | null
+}
+
+/** All tasks the host knows of one employee in one state, added up; canceled ones are left out. */
+export type PelagoTaskTally = {
+  assigneeBotId: string
+  status: PelagoDelegationStatus
+  /** Given by the owner, not by an employee. */
+  fromOwner: boolean
+  tasks: number
+  reworks: number
+  /** Accepted tasks whose time from start to end is known, and those times together. */
+  timedTasks: number
+  timedMs: number
 }
 
 export type PelagoDelegationState = { delegationId: string; status: PelagoDelegationStatus }

@@ -39,6 +39,16 @@ export const PELAGO_OWNER_WAITING_METHODS = [
   }),
 
   defineMethod({
+    name: 'bots.delegation.tallies',
+    permission: 'workspace',
+    params: null,
+    handler: async (_params, context) => {
+      assertBotManagementOwner(context, REFUSAL)
+      return { tallies: await context.runtime.pelagoOrg.taskReads.tallies() }
+    }
+  }),
+
+  defineMethod({
     name: 'bots.delegation.get',
     permission: 'workspace',
     params: PelagoDelegationGetParams,

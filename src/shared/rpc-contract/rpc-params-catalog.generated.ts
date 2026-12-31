@@ -1786,6 +1786,7 @@ export const RPC_PARAMS_BY_METHOD = {
   'bots.delegation.questions': PelagoDelegationQuestionsListParams,
   'bots.delegation.report': PelagoDelegationReportParams,
   'bots.delegation.states': PelagoDelegationStatesParams,
+  'bots.delegation.tallies': null,
   'bots.delete': BotDelete,
   'bots.employeeTool.run': PelagoEmployeeToolRunParams,
   'bots.files.recent': BotRecentFilesParams,

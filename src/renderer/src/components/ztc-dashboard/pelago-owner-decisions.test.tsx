@@ -227,6 +227,37 @@ describe('how many matters wait', () => {
     expect(screen.queryByText('Menu')).toBeNull()
   })
 
+  it('marks as read exactly the results the list shows, and says how many', async () => {
+    for (let index = 0; index < 40; index += 1) {
+      handIn(`Result ${index}`, 1_000 + index)
+    }
+    for (let index = 0; index < 25; index += 1) {
+      handIn(`Failed ${index}`, 500 + index, 'failed')
+    }
+    const card = show()
+    await waitFor(() => expect(total(card)).toBe('65'))
+    fireEvent.click(card.querySelector('[data-pelago-decisions-view-all]')!)
+    const dialog = await screen.findByRole('dialog')
+    const listed = () => within(dialog).queryAllByText(/^Result \d+$/)
+    expect(listed()).toHaveLength(5)
+    expect(within(dialog).queryByRole('button', { name: /\(30\)/ })).toBeNull()
+    fireEvent.click(
+      within(dialog).getByRole('button', { name: 'Mark listed results as read (5)' })
+    )
+    await waitFor(() => expect(total(card)).toBe('60'))
+
+    // The key does the same as the button, and nothing once the list is closed.
+    fireEvent.click(within(dialog).getByRole('button', { name: /^Needs approval/ }))
+    await waitFor(() => expect(listed()).toHaveLength(30))
+    fireEvent.keyDown(window, { key: 'S', ctrlKey: true, shiftKey: true })
+    await waitFor(() => expect(total(card)).toBe('30'))
+    fireEvent.keyDown(dialog, { key: 'Escape' })
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    fireEvent.keyDown(window, { key: 'S', ctrlKey: true, shiftKey: true })
+    await new Promise((resolve) => setTimeout(resolve, 50))
+    expect(total(card)).toBe('30')
+  })
+
   it('counts among the newest tasks on an older host, and says so when nothing could be read', async () => {
     host.older = true
     handIn('Poster', 1_000)
@@ -323,6 +354,23 @@ describe("an employee's own matter", () => {
     expect((await within(dialog).findAllByText('Which model should he use?')).length).toBeGreaterThan(0)
     expect(dialog.querySelector('textarea, [contenteditable="true"]')).not.toBeNull()
     expect(dialog.querySelector('[data-pelago-briefing-bot-item-settled]')).toBeNull()
+  })
+
+  it('is called a reply in the full list as well, and is not marked as read with the results', async () => {
+    host.items = [item]
+    handIn('Poster', 1_000)
+    const card = show()
+    await waitFor(() => expect(total(card)).toBe('2'))
+    fireEvent.click(card.querySelector('[data-pelago-decisions-view-all]')!)
+    const dialog = await screen.findByRole('dialog')
+    expect(within(dialog).queryByRole('button', { name: 'Open Bot' })).toBeNull()
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Mark listed results as read (1)' }))
+    await waitFor(() => expect(total(card)).toBe('1'))
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Reply' }))
+    await waitFor(() =>
+      expect(document.querySelector('[data-pelago-briefing-bot-item-dialog]')).not.toBeNull()
+    )
+    expect(navigated).not.toHaveBeenCalled()
   })
 
   it('says so when the matter is gone', async () => {

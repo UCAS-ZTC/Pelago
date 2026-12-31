@@ -276,6 +276,7 @@ export function PelagoOrgGovernanceRail({
             {hasEfficiency ? (
               <PelagoDepartmentEfficiencyCard
                 hostId={hostId}
+                target={target}
                 departments={departments}
                 bots={bots}
                 delegations={delegations}

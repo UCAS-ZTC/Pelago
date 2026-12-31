@@ -1,5 +1,6 @@
 // Completion-time indexed SQLite queries and artifact-linkage checks for Briefing Home delegations.
 import type { PelagoDelegationRecord } from '../../../shared/ztc-bots/pelago-delegation-contract'
+import { delegationAsksOwner } from '../../../shared/ztc-bots/pelago-owner-attention'
 import type SyncDatabase from '../../sqlite/sync-database'
 import { delegationRowToRecord } from './pelago-org-rows'
 
@@ -7,6 +8,9 @@ export const PELAGO_DELEGATION_FINISHED_INDEX_SQL = `
 CREATE INDEX IF NOT EXISTS idx_pelago_del_finished_at
   ON pelago_delegations (COALESCE(settled_at, updated_at) DESC, delegation_id DESC);
 `
+
+/** Read before patrols that report "nothing to do" are left out. */
+const MAX_SUBMITTED_READ = 200
 
 export type PelagoBriefingDelegationsFilter = {
   sinceMs: number
@@ -75,20 +79,27 @@ export function queryBriefingFinishedDelegationsRow(
     AND (status != 'rejected' OR settled_at IS NOT NULL)
   `
 
-  // A result handed in to the owner is news as well, though not finished before they accept it.
-  const items = db
-    .prepare(
-      `SELECT * FROM pelago_delegations
-       WHERE COALESCE(settled_at, updated_at) >= ?
-         AND COALESCE(settled_at, updated_at) <= ?
-         AND (+status IN ('accepted', 'failed')
-              OR (+status = 'rejected' AND settled_at IS NOT NULL)
-              OR (+status = 'submitted' AND issuer_bot_id IS NULL))
-       ORDER BY COALESCE(settled_at, updated_at) DESC, delegation_id DESC
-       LIMIT ?`
-    )
-    .all(filter.sinceMs, filter.untilMs, limit)
-    .map(delegationRowToRecord)
+  const newest = (where: string, count: number): PelagoDelegationRecord[] =>
+    db
+      .prepare(
+        `SELECT * FROM pelago_delegations
+         WHERE ${where}
+         ORDER BY COALESCE(settled_at, updated_at) DESC, delegation_id DESC
+         LIMIT ?`
+      )
+      .all(filter.sinceMs, filter.untilMs, count)
+      .map(delegationRowToRecord)
+  // A result handed in to the owner is news as well, though not finished before they accept it. Read apart, so that
+  // neither list takes the other's room.
+  const waiting = newest(
+    `COALESCE(settled_at, updated_at) >= ?
+     AND COALESCE(settled_at, updated_at) <= ?
+     AND +status = 'submitted' AND issuer_bot_id IS NULL`,
+    MAX_SUBMITTED_READ
+  )
+    .filter((task) => delegationAsksOwner(task, filter.untilMs))
+    .slice(0, limit)
+  const items = [...waiting, ...newest(baseWhere, limit)]
 
   const countsRow = db
     .prepare(

@@ -132,16 +132,21 @@ export function ZtcCartesianChartSvg({
             )
             const groupedBarW = Math.min(fillHeight ? 18 : 40, rawBarW)
             const stackedBarW = Math.min(48, availW)
+            // A bar that is left out leaves no gap: the others stand in the middle over the label.
+            const drawnSeries = hideZeroBars
+              ? visibleSeries.filter(({ entry }) => entry.points.find((p) => p.x === cat)?.y)
+              : visibleSeries
+            const drawnCount = Math.max(1, drawnSeries.length)
             const totalGroupW =
               chartType === 'stacked-bar'
                 ? stackedBarW
-                : groupedBarW * seriesCount + gap * Math.max(0, seriesCount - 1)
+                : groupedBarW * drawnCount + gap * (drawnCount - 1)
             const groupStart = pad.left + catIdx * slotW + (slotW - totalGroupW) / 2
             let posAcc = 0
             let negAcc = 0
-            return visibleSeries.map(({ entry, color }, sIdx) => {
+            return drawnSeries.map(({ entry, color }, sIdx) => {
               const pt = entry.points.find((p) => p.x === cat)
-              if (!pt || (hideZeroBars && pt.y === 0)) {
+              if (!pt) {
                 return null
               }
               const barW = chartType === 'stacked-bar' ? stackedBarW : groupedBarW

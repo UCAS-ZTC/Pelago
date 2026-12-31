@@ -167,5 +167,8 @@ describe('what the window may ask', () => {
     await expect(
       method('bots.delegation.states').handler(params, context({ caller: undefined }))
     ).rejects.toThrow(/Only the owner/)
+    await expect(
+      method('bots.delegation.tallies').handler(undefined, context({ plugin: { id: 'p' } }))
+    ).rejects.toThrow(/Only the owner/)
   })
 })
