@@ -183,5 +183,10 @@ describe('bots.connector.offer', () => {
         { ...context, runtime: standaloneRuntime } as never
       )
     ).rejects.toThrow(/disabled in standalone Pelago/i)
+    const google = await BOT_CONNECTOR_OFFER_METHOD.handler(
+      { callerSessionId: 'session-1', source: 'google' },
+      { ...context, runtime: standaloneRuntime } as never
+    )
+    expect(google).toMatchObject({ offered: true })
   })
 })
