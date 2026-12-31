@@ -217,12 +217,16 @@ export async function switchStructuredAgentSessionProvider(
           throw error
         }
         const stagePending = async (latest: AgentSessionRecord) => {
+          const outgoingFabric =
+            Boolean(params.outgoingModelFabricActive) ||
+            isRecordModelFabricActive(context.deps, sessionId, latest)
           const pending: AgentSessionPendingProviderSwitch = {
             provider: params.agent,
             accountHome,
             ...(cleanOptions ? { options: cleanOptions } : {}),
             ...(permissionMode ? { permissionMode } : {}),
             ...(params.resumePooledHandle ? { resumePooledHandle: true } : {}),
+            ...(outgoingFabric ? { outgoingModelFabricActive: true } : {}),
             ...(params.routingSource ? { routingSource: params.routingSource } : {}),
             ...(safeReason ? { routingReason: safeReason } : {}),
             ...(params.tier ? { tier: params.tier } : {}),

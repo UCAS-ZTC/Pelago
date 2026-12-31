@@ -6,44 +6,24 @@ import {
 } from '../../../../shared/agent-session/lifecycle/empty-answer-guard'
 import { agentJournalItemKey } from '../../../../shared/agent-session/journal/agent-session-journal-item-key'
 import type { AgentJournalTurnScope } from '../../../../shared/agent-session/journal/agent-session-journal-turn-scope'
-import type { JournalLifecycleIdentityMutationInput } from '../../../native-chat/agent-session-journal/writing/journal-lifecycle-mutation'
 import { CODEX_USER_INPUT_METHOD } from '../prompts/codex-prompt-registry'
 import {
   buildCodexEmptyAnswerErrorRow,
-  observeCodexEmptyAnswerNotification,
-  type CodexEmptyAnswerObservedState
+  observeCodexEmptyAnswerNotification
 } from './codex-empty-answer-observer'
+import {
+  createTrackedEmptyAnswerTurn,
+  type CodexEmptyAnswerCompletionVerdict,
+  type TrackedEmptyAnswerTurn
+} from './codex-empty-answer-carry-state'
 import type { CodexEmptyAnswerContext } from './codex-structured-journal-contracts'
 import type { CodexJournalRequestOrigin } from './codex-structured-journal-translation-turn-state'
 import { codexTurnLifecycleIdentity } from './codex-structured-journal-translation-turns'
 
-type TrackedTurn = CodexEmptyAnswerObservedState & {
-  originalTurnId: string
-  boundContinuationTurnId: string | null
-  awaitingContinuation: boolean
-  retriesUsed: number
-  startedAt?: number
-  requestOrigin?: CodexJournalRequestOrigin
-}
-
-export type CodexEmptyAnswerCompletionVerdict =
-  | {
-      action: 'ok'
-      journalTurnId: string
-      savedStartedAt?: number
-      savedRequestOrigin?: CodexJournalRequestOrigin
-    }
-  | { action: 'nudge'; originalTurnId: string; prompt: string }
-  | {
-      action: 'fail'
-      journalTurnId: string
-      errorRow: JournalLifecycleIdentityMutationInput
-      savedStartedAt?: number
-      savedRequestOrigin?: CodexJournalRequestOrigin
-    }
+export type { CodexEmptyAnswerCompletionVerdict } from './codex-empty-answer-carry-state'
 
 export class CodexEmptyAnswerCarry {
-  private current: TrackedTurn | null = null
+  private current: TrackedEmptyAnswerTurn | null = null
 
   constructor(
     private readonly deps: {
@@ -79,6 +59,35 @@ export class CodexEmptyAnswerCarry {
   bindContinuationTurn(providerTurnId: string): void {
     if (this.current?.awaitingContinuation) {
       this.current.boundContinuationTurnId = providerTurnId
+    }
+  }
+
+  peekAbandonedHeld(
+    threadId: string,
+    providerTurnId: string,
+    ownedByUserDispatch: boolean
+  ): {
+    threadId: string
+    originalTurnId: string
+    startedAt?: number
+    requestOrigin?: CodexJournalRequestOrigin
+  } | null {
+    if (
+      threadId !== this.deps.primaryThreadId() ||
+      !this.current?.awaitingContinuation ||
+      this.current.threadId !== threadId
+    ) {
+      return null
+    }
+    const boundMatches = this.current.boundContinuationTurnId === providerTurnId
+    if (!ownedByUserDispatch || boundMatches) {
+      return null
+    }
+    return {
+      threadId: this.current.threadId,
+      originalTurnId: this.current.originalTurnId,
+      ...(this.current.startedAt !== undefined ? { startedAt: this.current.startedAt } : {}),
+      ...(this.current.requestOrigin ? { requestOrigin: this.current.requestOrigin } : {})
     }
   }
 
@@ -206,9 +215,6 @@ export class CodexEmptyAnswerCarry {
     const savedRequestOrigin = tracked?.requestOrigin ?? input.requestOrigin
     const ctx = this.deps.context?.() ?? null
     if (!ctx || !tracked || input.threadId !== this.deps.primaryThreadId() || input.isKeptTurn) {
-      if (tracked) {
-        this.current = null
-      }
       return {
         action: 'ok',
         journalTurnId,
@@ -247,7 +253,6 @@ export class CodexEmptyAnswerCarry {
       ctx.requestContinuation(tracked.originalTurnId, decision.prompt)
       return { action: 'nudge', originalTurnId: tracked.originalTurnId, prompt: decision.prompt }
     }
-    this.current = null
     if (decision.action === 'fail') {
       return {
         action: 'fail',
@@ -270,25 +275,22 @@ export class CodexEmptyAnswerCarry {
     }
   }
 
+  /** Clears completion tracking only once the journal sink has admitted the terminal settlement. */
+  consumeCompletion(threadId: string, providerTurnId: string): void {
+    if (
+      this.current &&
+      this.current.threadId === threadId &&
+      this.current.activeProviderTurnId === providerTurnId
+    ) {
+      this.current = null
+    }
+  }
+
   clear(): void {
     this.current = null
   }
 
   private resetForTurn(threadId: string, providerTurnId: string): void {
-    this.current = {
-      threadId,
-      originalTurnId: providerTurnId,
-      activeProviderTurnId: providerTurnId,
-      boundContinuationTurnId: null,
-      awaitingContinuation: false,
-      retriesUsed: 0,
-      hasVisibleTextAfterLastTool: false,
-      hasReasoning: false,
-      endedWithNonTextResult: false,
-      sawCompaction: false,
-      hasFailure: false,
-      seenItems: new Set(),
-      nonTextItems: new Map()
-    }
+    this.current = createTrackedEmptyAnswerTurn(threadId, providerTurnId)
   }
 }

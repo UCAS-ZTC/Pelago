@@ -40,7 +40,10 @@ import {
 } from '../../../../../../src/shared/native-chat/input/questions/native-chat-ask-row'
 import { MobileNativeChatSubagentGroup } from './MobileNativeChatSubagentGroup'
 import { MobileNativeChatBackgroundTaskRun } from './MobileNativeChatBackgroundTaskRun'
-import { withoutBackgroundTaskRows } from '../../../../../../src/shared/native-chat/input/task-lists/native-chat-background-task-row'
+import {
+  isFoldableSettledCommandTaskBlock,
+  withoutBackgroundTaskRows
+} from '../../../../../../src/shared/native-chat/input/task-lists/native-chat-background-task-row'
 import { ToolRun } from '../tool-results/MobileNativeChatToolRun'
 import type { MobileNativeChatMessageProps } from './mobile-native-chat-message-props'
 import { stylesSheet } from './mobile-native-chat-message-styles'
@@ -73,6 +76,7 @@ function MobileNativeChatMessageImpl({
   workRun,
   joinsWorkRun = false,
   foldedAway = false,
+  foldedTools = false,
   openReasoning,
   structuredActivityUi = false,
   reasoningIsLive = false,
@@ -97,8 +101,8 @@ function MobileNativeChatMessageImpl({
   const { asks, unansweredAsks, work: ownTools } = nativeChatAskRunBlocks(blocksOfTools)
   const { openActions: openSheet } = useContext(MobileNativeChatRowOverlaysContext)
   const run = useMemo(() => (workRun ? nativeChatWorkRunEntries(workRun) : null), [workRun])
-  const tools = run?.blocks ?? ownTools
-  const asides = useMobileNativeChatRunAsides(run, {
+  const tools = foldedTools ? [] : (run?.blocks ?? ownTools)
+  const asides = useMobileNativeChatRunAsides(foldedTools ? null : run, {
     fontScale,
     live: activeTurnIsWorking === true,
     openReasoning,
@@ -107,15 +111,18 @@ function MobileNativeChatMessageImpl({
   })
   // Asks and prose read no files, so the run's own blocks or this message's give the same images.
   const viewedImages = useMemo(
-    () => nativeChatToolRunViewedImages(run?.blocks ?? message.blocks),
-    [run, message.blocks]
+    () => (foldedTools ? [] : nativeChatToolRunViewedImages(run?.blocks ?? message.blocks)),
+    [foldedTools, run, message.blocks]
   )
   // Task rows replace their plain-text twins, which the host writes for readers without task blocks.
-  const { backgroundTasks } = deriveNativeChatRowContent(message.blocks)
+  const { backgroundTasks: allBackgroundTasks } = deriveNativeChatRowContent(message.blocks)
+  const backgroundTasks = foldedTools
+    ? allBackgroundTasks.filter((task) => !isFoldableSettledCommandTaskBlock(task))
+    : allBackgroundTasks
   const drawnProse = isReasoning
     ? []
     : withoutSubagentGroupTwins(
-        backgroundTasks.length > 0 ? withoutBackgroundTaskRows(prose) : prose
+        allBackgroundTasks.length > 0 ? withoutBackgroundTaskRows(prose) : prose
       )
   const isSystem = message.role === 'system'
   const [firstProse] = drawnProse

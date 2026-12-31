@@ -7,6 +7,7 @@ import { foldBotItemNotes } from '../../../../../../src/shared/bots/bot-item-not
 import type { NativeChatMessage } from '../../../../../../src/shared/native-chat/native-chat-types'
 import { nativeChatReasoningDisclosureKey } from '../../../../../../src/shared/native-chat/transcript/row-content/native-chat-reasoning-row'
 import { mobileLiveLineGate, type LiveLineExtras } from './mobile-native-chat-live-line-gate'
+import { buildMobileNativeChatTurnRow } from './mobile-native-chat-turn-row-builder'
 import {
   nativeChatLiveLine,
   type NativeChatLiveLine
@@ -21,7 +22,6 @@ import {
   type NativeChatTurnJournal
 } from '../../../../../../src/shared/native-chat/transcript/turns/native-chat-turn-membership'
 import { nativeChatMessagesWaitingBehindLiveTurn } from '../../../../../../src/shared/native-chat/transcript/turns/native-chat-messages-waiting-behind-live-turn'
-import { NATIVE_CHAT_STREAMING_ID } from '../../../../../../src/shared/native-chat/transcript/streaming/native-chat-streaming'
 import type { NativeChatResolvedPrompt } from '../../../../../../src/shared/native-chat/input/questions/native-chat-resolution-receipt'
 import { useMobileNativeChatTranscriptRows } from './use-mobile-native-chat-transcript-rows'
 import type { MobileNativeChatRunPresentation } from '../projection/mobile-native-chat-run-descriptors'
@@ -217,56 +217,41 @@ export function useMobileNativeChatTurnDisclosure({
     [waiting.listMessages]
   )
   const resolveRow = useCallback(
-    (listIndex: number, message: NativeChatMessage): MobileNativeChatTurnRow => {
-      const index = waiting.indexById?.get(message.id) ?? listIndex
-      const turnKey = turnKeys[index]
-      const bar = turnKey === undefined ? undefined : bars.get(turnKey)
-      const turnStatus =
-        enabled && turnKey !== undefined && bar?.index === index && !quiet?.turns.has(turnKey)
-          ? turnKey === activeTurnKey
-            ? active
-            : (completedByTurn[turnKey] ?? null)
-          : null
-      return {
-        turnDiff: summaries.get(message.id),
-        turnStatus,
-        ...(bar?.above === true && turnStatus !== null ? { turnStatusAbove: true } : {}),
-        turnExpanded: turnKey ? expandedTurnIds.has(turnKey) : false,
-        // Pass row keys to one stable handler; per-row closures defeat memoization and render-time ref caches can leak discarded state.
-        turnKey: turnKey && fold.foldableTurnKeys.has(turnKey) ? turnKey : undefined,
-        ...(turnKey === message.id ? { opensTurn: true as const } : {}),
-        ...(turnKey !== undefined && answers.automationTurns.has(turnKey)
-          ? { inAutomationTurn: true as const }
-          : {}),
-        ...(turnKey !== undefined && answers.actingTurns.has(turnKey)
-          ? { inActingTurn: true as const }
-          : {}),
-        // A bot's answer that drew only its marker keeps just its turn's bar, as a folded row does.
-        ...(fold.foldedRows.has(index) || answers.undrawnRows.has(index)
-          ? { foldedAway: true }
-          : {}),
-        // Without a user boundary, session working state remains authoritative; bridge chat knows only its synthetic stream row is live.
-        activeTurnIsWorking: enabled
-          ? inLiveWorkingTurn(index)
-          : isWorking && message.id === NATIVE_CHAT_STREAMING_ID,
-        trailingRun:
-          index === trailingRunIndex ||
-          (workRuns.heads.get(index)?.includes(rows[trailingRunIndex]!) ?? false),
-        ...(workRuns.heads.has(index)
-          ? { workRun: workRuns.heads.get(index), openReasoning: expandedReasoning }
-          : {}),
-        ...(workRuns.joined.has(index) ? { joinsWorkRun: true } : {}),
-        ...(activityJoins.has(index) ? { activityJoin: activityJoins.get(index) } : {}),
-        mayStillGrow: !lineYields && message.id === latestAssistantId,
-        reasoningIsLive: message.id === liveReasoningId,
-        reasoningExpanded:
-          message.role === 'reasoning' &&
-          expandedReasoning.has(nativeChatReasoningDisclosureKey(message.id)),
+    (listIndex: number, message: NativeChatMessage): MobileNativeChatTurnRow =>
+      buildMobileNativeChatTurnRow({
+        listIndex,
+        message,
+        indexById: waiting.indexById,
+        turnKeys,
+        bars,
+        enabled,
+        quietTurns: quiet?.turns,
+        activeTurnKey,
+        active,
+        completedByTurn,
+        summaries,
+        expandedTurnIds,
+        foldableTurnKeys: fold.foldableTurnKeys,
+        foldedRows: fold.foldedRows,
+        foldedToolRows: fold.foldedToolRows,
+        undrawnRows: answers.undrawnRows,
+        automationTurns: answers.automationTurns,
+        actingTurns: answers.actingTurns,
+        inLiveWorkingTurn,
+        isWorking,
+        trailingRunIndex,
+        rows,
+        workRunHeads: workRuns.heads,
+        workRunJoined: workRuns.joined,
+        activityJoins,
+        lineYields,
+        latestAssistantId,
+        liveReasoningId,
+        expandedReasoning,
         onToggleReasoning: toggleReasoning,
-        userMessageOpen: message.role === 'user' && openUserMessages.has(message.id),
+        openUserMessages,
         onToggleUserMessage: toggleUserMessage
-      }
-    },
+      }),
     [
       turnKeys,
       answers,

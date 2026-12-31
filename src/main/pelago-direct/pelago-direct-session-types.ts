@@ -47,6 +47,7 @@ export type PelagoDirectSessionDeps = {
   initialBotId?: string | null
   isBotHomeSession?: boolean
   isActiveStructuredWorkerSession?: (sessionId: string) => boolean
+  isWorkspaceCliAuthEligible?: () => boolean
   botToolsToken?: string
   readActsForOwner?: () => boolean
   resolveBotBudget?: (bot: Bot) => Promise<PelagoModelBudget | undefined>
@@ -89,6 +90,7 @@ export type PelagoDirectAdapterDeps = {
   readBotForSession?: (sessionId: string, record: AgentSessionRecord | null) => Bot | null
   isBotHome?: (workspaceId: string) => boolean
   isActiveStructuredWorkerSession?: (sessionId: string) => boolean
+  isWorkspaceCliAuthEligible?: (sessionId: string) => boolean
   readGlobalDefaultModelFabric?: () => ModelFabricSelectionRef | null
   resolveBotBudget?: (bot: Bot) => Promise<PelagoModelBudget | undefined>
   resolveBotAllowedTiers?: (bot: Bot, actsForOwner?: boolean) => Promise<readonly PelagoRoutableTier[]>
@@ -156,6 +158,7 @@ export type RunPelagoDirectSessionTurnParams = {
   initialBotId?: string | null
   isBotHomeSession?: boolean
   isActiveStructuredWorkerSession?: (sessionId: string) => boolean
+  isWorkspaceCliAuthEligible?: () => boolean
   readRecord?: () => AgentSessionRecord | null
   botToolsToken?: string
   readBot?: () => Bot | null

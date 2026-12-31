@@ -108,6 +108,39 @@ export function hasUtf16Bom(buf: Buffer): boolean {
   return isLeBom || isBeBom
 }
 
+/**
+ * Trims incomplete trailing bytes caused by a fixed byte-limit prefix read:
+ * - UTF-16 BOM: drops a trailing odd byte and any split high surrogate code unit.
+ * - UTF-8: drops 1..3 trailing bytes of a split multibyte sequence when the prefix is valid UTF-8.
+ */
+export function trimIncompleteTrailingTextBytes(buf: Buffer, truncated: boolean): Buffer {
+  if (!truncated || buf.byteLength === 0) {
+    return buf
+  }
+  if (hasUtf16Bom(buf)) {
+    const isLeBom = buf[0] === 0xff && buf[1] === 0xfe
+    let end = buf.byteLength - ((buf.byteLength - 2) % 2)
+    if (end >= 4) {
+      const lastUnit = isLeBom ? buf.readUInt16LE(end - 2) : buf.readUInt16BE(end - 2)
+      if (lastUnit >= 0xd800 && lastUnit <= 0xdbff) {
+        end -= 2
+      }
+    }
+    return end === buf.byteLength ? buf : buf.subarray(0, end)
+  }
+  if (isUtf8(buf)) {
+    return buf
+  }
+  const maxTrim = Math.min(3, buf.byteLength - 1)
+  for (let trim = 1; trim <= maxTrim; trim += 1) {
+    const candidate = buf.subarray(0, buf.byteLength - trim)
+    if (isUtf8(candidate)) {
+      return candidate
+    }
+  }
+  return buf
+}
+
 export function tryDecodeUtf16WithBomMeta(
   buf: Buffer
 ): { content: string; encoding: 'utf-16le' | 'utf-16be' } | null {

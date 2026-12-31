@@ -5,10 +5,16 @@ import type { IncomingMessage, ServerResponse } from 'node:http'
 import type { ChildProcessWithoutNullStreams } from 'node:child_process'
 import { spawnProcess } from '@orca/process-host'
 import type { PipedProcessSpec } from '@orca/process-host/process-spec'
+import { signalProcessTree } from '@orca/process-host/process-tree-termination'
 import {
-  forceTerminateProcessTree,
-  signalProcessTree
-} from '@orca/process-host/process-tree-termination'
+  SHARED_MCP_CALL_TIMEOUT_MS as CALL_TIMEOUT_MS,
+  SHARED_MCP_START_TIMEOUT_MS as START_TIMEOUT_MS,
+  SharedMcpStartFailed,
+  terminateSharedMcpChildTree,
+  type SharedMcpHandleOutcome
+} from './shared-mcp-process-lifecycle'
+
+export { SharedMcpStartFailed, type SharedMcpHandleOutcome } from './shared-mcp-process-lifecycle'
 import {
   isInitializeRequest,
   LoggingMessageNotificationSchema,
@@ -36,19 +42,6 @@ import {
 
 /** What starts the child: an absolute program, its args and env, run in the user's home. */
 export type { SharedMcpLaunch }
-
-// `npx -y` fetches the package on its first run.
-const START_TIMEOUT_MS = 120_000
-// Each agent keeps its own (shorter) limit; this only stops a call nobody is waiting on any more.
-const CALL_TIMEOUT_MS = 30 * 60_000
-const STOP_GRACE_MS = 2_000
-
-/** The child couldn't be started, or didn't answer initialize. */
-export class SharedMcpStartFailed extends Error {
-  constructor(readonly reason: unknown) {
-    super(reason instanceof Error ? reason.message : String(reason))
-  }
-}
 
 export class SharedMcpProcess {
   /** Settles once the child answered initialize; rejects when it couldn't start. */
@@ -105,23 +98,28 @@ export class SharedMcpProcess {
    * One agent request; `body` is the parsed POST body. An unknown session id gets 404, so its agent
    * starts over. False when it stopped while an initialize waited, unanswered, for a new one.
    */
-  async handle(req: IncomingMessage, res: ServerResponse, body: unknown, normalize?: boolean) {
+  async handle(
+    req: IncomingMessage,
+    res: ServerResponse,
+    body: unknown,
+    normalize?: boolean
+  ): Promise<SharedMcpHandleOutcome> {
     const sessionId = req.headers['mcp-session-id']
     if (typeof sessionId === 'string') {
       const session = this.sessions.get(sessionId)
       if (session) {
         await serveAgentSession(session, req, res, body, () => this.stopped, normalize)
-      } else {
-        answerSessionGone(res)
+        return !cut(res) && res.statusCode < 400 ? 'served' : 'rejected'
       }
-      return true
+      answerSessionGone(res)
+      return 'rejected'
     }
     if (req.method !== 'POST' || !isInitializeRequest(body)) {
       answerNoSession(res)
-      return true
+      return 'rejected'
     }
     if (this.stopped) {
-      return false
+      return 'retry'
     }
     // Held until its session is in, so the last other session ending meanwhile can't stop the child.
     this.waiting += 1
@@ -130,7 +128,7 @@ export class SharedMcpProcess {
         await this.ready
       } catch (error) {
         if (this.stopRequested && !this.startFailure) {
-          return false
+          return 'retry'
         }
         throw new SharedMcpStartFailed(error)
       }
@@ -138,18 +136,20 @@ export class SharedMcpProcess {
         throw new SharedMcpStartFailed(this.startFailure.error)
       }
       if (this.stopped || !this.child) {
-        return false
+        return 'retry'
       }
       // An agent that gave up while the child started opens no session.
-      if (!cut(res)) {
-        const session = await this.open(this.child)
-        await serveAgentSession(session, req, res, body, () => this.stopped, normalize)
-        if (session.transport.sessionId === undefined) {
-          // The initialize was refused, so no session started.
-          void session.server.close()
-        }
+      if (cut(res)) {
+        return 'rejected'
       }
-      return true
+      const session = await this.open(this.child)
+      await serveAgentSession(session, req, res, body, () => this.stopped, normalize)
+      if (session.transport.sessionId === undefined) {
+        // The initialize was refused, so no session started.
+        void session.server.close()
+        return 'rejected'
+      }
+      return !cut(res) && res.statusCode < 400 ? 'served' : 'rejected'
     } finally {
       this.waiting -= 1
       this.stopIfUnused()
@@ -175,13 +175,7 @@ export class SharedMcpProcess {
     this.sessions.clear()
     void this.client.close()
     // The whole tree, even once the root exited: a wrapper such as `npx` can leave its server behind.
-    const child = this.process
-    if (child) {
-      void signalProcessTree(child, now ? 'SIGKILL' : 'SIGTERM')
-      if (!now) {
-        setTimeout(() => void forceTerminateProcessTree(child), STOP_GRACE_MS).unref()
-      }
-    }
+    terminateSharedMcpChildTree(this.process, now)
     this.onStopped(this)
   }
 

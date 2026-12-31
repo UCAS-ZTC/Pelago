@@ -44,6 +44,22 @@ type OutcomeFields = Pick<
   | 'outcomeFromExternalTrigger'
 >
 
+/** Returns a shallow copy of `current` without outcome fields so explicit `null` clears replace them. */
+export function stripAutomationRunOutcomeFields<T extends Partial<OutcomeFields>>(
+  current: T
+): Omit<T, keyof OutcomeFields> {
+  const {
+    outcome: _o,
+    outcomeSummary: _os,
+    outcomeNeeds: _on,
+    deliverables: _d,
+    outcomeFollowupSent: _of,
+    outcomeFromExternalTrigger: _oe,
+    ...rest
+  } = current
+  return rest
+}
+
 /** Preserves already-recorded outcome fields across follow-up writes such as usage attribution. */
 export function mergeAutomationRunOutcomeFields(
   current: AutomationRun,

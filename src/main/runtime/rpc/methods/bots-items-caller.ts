@@ -43,7 +43,7 @@ function claimedSession(
   const botCliAuth = getContextBotCliAuth(context)
   const explicit =
     context.pairedDeviceId === undefined ? callerSessionId?.trim() || undefined : undefined
-  if (botCliAuth?.kind === 'shared-tool-process') {
+  if (botCliAuth !== null && botCliAuth.kind !== 'session') {
     return undefined
   }
   if (botCliAuth?.kind === 'session') {
@@ -65,7 +65,7 @@ export function assertItemsReadCaller(
   assertNonBrowserNonPluginCaller(context, "Run this from a bot's chat.")
   const { runtime } = context
   const botCliAuth = getContextBotCliAuth(context)
-  if (botCliAuth?.kind === 'shared-tool-process') {
+  if (botCliAuth !== null && botCliAuth.kind !== 'session') {
     throw new InvalidArgumentError("Run this from a bot's chat.")
   }
   const sessionId = claimedSession(params.callerSessionId, context)

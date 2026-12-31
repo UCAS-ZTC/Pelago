@@ -57,9 +57,24 @@ export function assertLocalComputerUseEnabled(
   }
 }
 
-/** Refuses unauthorized host desktop control calls originating from isolated bot-cli sessions. */
-export function assertComputerUseCallerAuthorized(context?: object): void {
-  if (getContextBotCliAuth(context) !== null) {
+/** Refuses unauthorized host desktop control calls originating from isolated employee/worker/shared-tool bot-cli sessions. */
+export function assertComputerUseCallerAuthorized(
+  context?: { callerScope?: { kind?: string; sessionKind?: string } } & object
+): void {
+  const botCliAuth = getContextBotCliAuth(context)
+  if (botCliAuth !== null) {
+    if (botCliAuth.kind !== 'workspace') {
+      throw new RuntimeClientError(
+        'computer_use_forbidden',
+        'Bot CLI sessions are not authorized to invoke host Computer Use desktop control.'
+      )
+    }
+    return
+  }
+  if (
+    context?.callerScope?.kind === 'bot-cli' &&
+    context.callerScope.sessionKind !== 'workspace'
+  ) {
     throw new RuntimeClientError(
       'computer_use_forbidden',
       'Bot CLI sessions are not authorized to invoke host Computer Use desktop control.'

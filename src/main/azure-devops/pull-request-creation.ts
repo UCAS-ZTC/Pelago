@@ -33,6 +33,23 @@ export function isAzureDevOpsReviewCreationAuthenticated(): boolean {
   return Boolean(config.pat || config.accessToken)
 }
 
+export async function isAzureDevOpsReviewCreationAuthenticatedForRepo(
+  repoPath: string,
+  connectionId: string | null
+): Promise<boolean> {
+  await ensureAzureDevOpsCredentialLoaded()
+  const config = getAzureDevOpsAuthConfig()
+  if (!config.pat && !config.accessToken) {
+    return false
+  }
+  const repo = await getAzureDevOpsRepoRef(repoPath, connectionId)
+  if (!repo) {
+    return true
+  }
+  const baseUrl = resolveAzureDevOpsGitApiBaseUrl(repo)
+  return Object.keys(azureDevOpsAuthHeadersForBaseUrl(baseUrl, config)).length > 0
+}
+
 function apiUrl(repo: AzureDevOpsRepoRef, path: string): URL {
   const baseUrl = resolveAzureDevOpsGitApiBaseUrl(repo)
   const url = new URL(`${baseUrl.replace(/\/+$/, '')}${path}`)
@@ -96,7 +113,7 @@ function classifyCreateError(error: unknown): CreateHostedReviewResult {
       ok: false,
       code: 'auth_required',
       error:
-        'Create PR failed: Azure DevOps is not authenticated. Next step: set PELAGO_AZURE_DEVOPS_TOKEN (or ORCA_AZURE_DEVOPS_TOKEN) in this environment.',
+        'Create PR failed: Azure DevOps is not authenticated. Next step: set PELAGO_AZURE_DEVOPS_TOKEN (or ORCA_AZURE_DEVOPS_TOKEN), and for self-hosted Azure DevOps Server configure PELAGO_AZURE_DEVOPS_API_BASE_URL (apiBaseUrl).',
       reason: 'auth_required'
     }
   }

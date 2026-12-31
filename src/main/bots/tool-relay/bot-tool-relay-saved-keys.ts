@@ -11,6 +11,7 @@ import {
   sharedMcpProcessServer,
   type McpCommandServer
 } from '../../mcp-servers/mcp-shared-process-servers'
+import { isHostToolFor } from '../../mcp-servers/mcp-host-list-audience'
 import { toolCallerScope } from '../../mcp-servers/tool-caller-scope'
 import { resolveDirectMcpVaultBindings } from '../../pelago-direct/pelago-direct-mcp-vault'
 import { botToolEntries, readBotToolsSnapshot } from '../bot-tools-file'
@@ -31,6 +32,18 @@ const scopeOf = async (relayOwner: string): Promise<VaultProxyCallerScope> =>
 const refused = (error: unknown): RelayRefusal =>
   new RelayRefusal(403, error instanceof Error ? error.message : 'This tool\u2019s saved key cannot be used.')
 
+async function assertHostEntryAllowedForRelayOwner(
+  relayOwner: string,
+  extras: Readonly<Record<string, unknown>> | undefined
+): Promise<void> {
+  if (relayOwner === MCP_HOST_LIST_RELAY_OWNER || !extras) {
+    return
+  }
+  if (!(await isHostToolFor(extras, relayOwner))) {
+    throw new RelayRefusal(403, 'This employee is not authorized to use this tool.')
+  }
+}
+
 type Target = {
   owner: string
   scope: keyof RelayFolders
@@ -47,12 +60,19 @@ export async function withSavedKeys(
     return answer
   }
   const texts = { name: 'tool', url: answer.url, headers: answer.headers }
+  const needsEntry =
+    hasToolServerVaultRefs(texts) || (scope === 'host' && owner !== MCP_HOST_LIST_RELAY_OWNER)
+  const entry = needsEntry
+    ? botToolEntries(await readBotToolsSnapshot(folder)).find(
+        ({ server }) => 'url' in server && server.credential === credentialId
+      )
+    : undefined
+  if (scope === 'host') {
+    await assertHostEntryAllowedForRelayOwner(owner, entry?.extras)
+  }
   if (!hasToolServerVaultRefs(texts)) {
     return answer
   }
-  const entry = botToolEntries(await readBotToolsSnapshot(folder)).find(
-    ({ server }) => 'url' in server && server.credential === credentialId
-  )
   try {
     const { httpUrl, httpHeaders } = await resolveDirectMcpVaultBindings({
       server: { ...texts, name: entry?.server.name ?? texts.name },
@@ -85,6 +105,12 @@ export async function assertMayUseSavedKeys(
   folder: string,
   serverId: string
 ): Promise<void> {
+  if (relayOwner !== MCP_HOST_LIST_RELAY_OWNER) {
+    const entry = botToolEntries(await readBotToolsSnapshot(folder)).find(
+      ({ extras }) => extras.id === serverId
+    )
+    await assertHostEntryAllowedForRelayOwner(relayOwner, entry?.extras)
+  }
   const server = await sharedMcpProcessServer(serverId, folder)
   if (!server || !hasToolServerVaultRefs(server)) {
     return

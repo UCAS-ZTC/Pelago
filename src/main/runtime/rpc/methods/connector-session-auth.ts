@@ -21,7 +21,7 @@ export function assertConnectorBotSessionCaller(
     throw onNotBotSession(refusal)
   }
   const botCliAuth = getContextBotCliAuth(context)
-  if (botCliAuth?.kind === 'shared-tool-process') {
+  if (botCliAuth !== null && botCliAuth.kind !== 'session') {
     throw onNotBotSession(refusal)
   }
   if (botCliAuth?.kind === 'session' && !sameSession(botCliAuth.sessionId, sessionId)) {
@@ -42,7 +42,7 @@ export function assertConnectorReplyCaller(
     throw new Error('not_a_cloud_conversation')
   }
   const botCliAuth = getContextBotCliAuth(context)
-  if (botCliAuth?.kind === 'shared-tool-process') {
+  if (botCliAuth !== null && botCliAuth.kind !== 'session') {
     throw new Error('not_a_cloud_conversation')
   }
   if (botCliAuth?.kind === 'session') {

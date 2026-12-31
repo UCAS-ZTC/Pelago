@@ -446,7 +446,6 @@ describe('R1-15 Centralized IPC sender trust matrix & high-privilege IPC enforce
       'notebook:installIpykernel',
       'plugins:install',
       'plugins:remove',
-      'runtimeEnvironments:call',
       'runtimeEnvironments:addFromPairingCode',
       'runtimeEnvironments:verifyAndAddFromPairingCode',
       'runtimeEnvironments:addPortForward',
@@ -486,20 +485,24 @@ describe('R1-15 Centralized IPC sender trust matrix & high-privilege IPC enforce
       }
     }
 
-    // worktrees:remove & previewNestedRemoval allow main and trusted Space window (DeleteWorktreeDialog),
-    // while strictly rejecting popout, subframe, and webview!
-    for (const ch of ['worktrees:remove', 'worktrees:previewNestedRemoval']) {
+    // worktrees:remove, previewNestedRemoval & runtimeEnvironments:call allow main and trusted Space
+    // window while strictly rejecting popout, subframe, and webview!
+    for (const [ch, sampleArgs] of [
+      ['worktrees:remove', { worktreeId: 'r1::/tmp/w' }],
+      ['worktrees:previewNestedRemoval', { worktreeId: 'r1::/tmp/w' }],
+      ['runtimeEnvironments:call', { selector: 'missing-env', method: 'status.get' }]
+    ] as const) {
       const handler = state.ipcHandlers.get(ch)!
       expect(handler, `handler registered for ${ch}`).toBeTypeOf('function')
       for (const bad of [webview, subframe, popout]) {
         await expect(
-          Promise.resolve().then(() => handler(bad, { worktreeId: 'r1::/tmp/w' })),
+          Promise.resolve().then(() => handler(bad, sampleArgs)),
           `${ch} rejects bad sender`
         ).rejects.toThrow(/Unauthorized IPC sender/)
       }
       // Trusted Space window passes the sender-trust gate (reaches domain error, NOT Unauthorized IPC sender).
       await expect(
-        Promise.resolve().then(() => handler(space, { worktreeId: 'r1::/tmp/w' }))
+        Promise.resolve().then(() => handler(space, sampleArgs))
       ).rejects.not.toThrow(/Unauthorized IPC sender/)
     }
   })

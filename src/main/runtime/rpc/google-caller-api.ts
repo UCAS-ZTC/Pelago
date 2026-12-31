@@ -46,7 +46,7 @@ export function resolveGoogleCallerIdentity(
     throw new InvalidArgumentError(GOOGLE_OWNER_ONLY)
   }
   const botCliAuth = getContextBotCliAuth(context)
-  if (botCliAuth?.kind === 'shared-tool-process') {
+  if (botCliAuth !== null && botCliAuth.kind !== 'session') {
     throw new InvalidArgumentError(GOOGLE_OWNER_ONLY)
   }
   if (botCliAuth?.kind === 'session') {
@@ -152,7 +152,7 @@ export function resolveGoogleStatusAccess(
     throw new InvalidArgumentError(GOOGLE_OWNER_ONLY)
   }
   const botCliAuth = getContextBotCliAuth(context)
-  if (botCliAuth?.kind === 'shared-tool-process') {
+  if (botCliAuth !== null && botCliAuth.kind !== 'session') {
     throw new InvalidArgumentError(GOOGLE_OWNER_ONLY)
   }
   if (botCliAuth?.kind === 'session') {

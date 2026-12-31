@@ -227,6 +227,7 @@ export class LocalWorkspaceBridge implements DirectWorkspaceBridge {
       sessionId: args.sessionId,
       spawnToken: args.spawnToken,
       botToolsToken: args.botToolsToken,
+      cliAuthMode: args.cliAuthMode,
       stripAmbientOrcaAuth: args.stripAmbientOrcaAuth,
       command: args.command,
       cwd: args.cwd,

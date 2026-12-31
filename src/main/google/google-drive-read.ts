@@ -85,7 +85,14 @@ async function fileText(
         "Orca couldn't read text from this PDF. Save it with --download instead."
       )
     })
-    return { text: pdf.text, source: `PDF text, ${pdf.pages} page${pdf.pages === 1 ? '' : 's'}` }
+    const pagesLabel = `PDF text, ${pdf.pages} page${pdf.pages === 1 ? '' : 's'}`
+    if (pdf.truncated) {
+      return {
+        text: `${pdf.text}\n\n[PDF text truncated before the end of the document. Save the full file with \`orca drive read ${file.id} --download\`.]`,
+        source: `${pagesLabel} (truncated)`
+      }
+    }
+    return { text: pdf.text, source: pagesLabel }
   }
   if (TEXT_TYPES.test(file.mimeType)) {
     const { data } = await bytes(mediaUrl(file.id))

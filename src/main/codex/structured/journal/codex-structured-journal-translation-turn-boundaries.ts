@@ -33,7 +33,10 @@ import type { CodexRowAttribution } from '../background-work/codex-subagent-link
 import type { CodexJournalCommandTurn } from './codex-journal-command-turn'
 import { recordCodexCommandTurnClaim } from '../turns/codex-command-turn-claim'
 import type { CodexEmptyAnswerCarry } from './codex-empty-answer-carry'
-import { settleCodexHeldEmptyAnswerTurn } from './codex-empty-answer-settlement'
+import {
+  settleCodexHeldRecord,
+  type CodexHeldEmptyAnswerRecord
+} from './codex-empty-answer-settlement'
 import { completeCodexJournalTurnBoundary } from './codex-turn-boundary-completion'
 
 type TurnBoundaryEvent = {
@@ -99,12 +102,18 @@ export class CodexJournalTurnBoundaries {
     const opener = command
       ? null
       : this.replyOpener(event.threadId, turnId, event.dispatchSequenceAtReceipt)
+    const abandonedHeld = command
+      ? null
+      : (this.deps.emptyAnswer?.peekAbandonedHeld(event.threadId, turnId, opener !== null) ?? null)
+    if (abandonedHeld) {
+      const heldAdmission = this.settleHeldRecord(event.sessionId, abandonedHeld, 'abort', startedAt)
+      if (!heldAdmission.accepted) {
+        return heldAdmission
+      }
+    }
     const emptyStart = command
       ? null
       : (this.deps.emptyAnswer?.onTurnStarted(event.threadId, turnId, opener !== null) ?? null)
-    if (emptyStart?.abandonedHeld) {
-      this.settleHeldRecord(event.sessionId, emptyStart.abandonedHeld, 'abort', startedAt)
-    }
     if (emptyStart?.carried) {
       this.deps.activeTurns.remember(
         event.threadId,
@@ -221,41 +230,35 @@ export class CodexJournalTurnBoundaries {
     if (!held || held.threadId !== threadId) {
       return
     }
-    this.deps.emptyAnswer?.clear()
-    this.settleHeldRecord(sessionId, held, mode, completedAt)
+    const admission = this.settleHeldRecord(sessionId, held, mode, completedAt)
+    if (admission.accepted) {
+      this.deps.emptyAnswer?.clear()
+    }
   }
 
   private settleHeldRecord(
     sessionId: string,
-    held: {
-      threadId: string
-      originalTurnId: string
-      hasReasoning?: boolean
-      startedAt?: number
-      requestOrigin?: CodexJournalRequestOrigin
-    },
+    held: CodexHeldEmptyAnswerRecord,
     mode: 'fail' | 'abort',
     completedAt: number
-  ): void {
-    settleCodexHeldEmptyAnswerTurn({
-      sink: this.deps.sink,
-      items: this.deps.items,
-      pendingPrompts: this.deps.pendingPrompts,
-      attributionFor: this.deps.attributionFor,
-      recentTurns: this.recentTurns,
-      contextUsage: this.deps.contextUsage,
-      resetActivity: this.deps.resetActivity,
-      buildLifecycle: (t, id, state, outcome, at, sAt, req) =>
-        this.settled(t, id, { state, outcome, completedAt: at }, sAt, req),
+  ): CodexJournalTranslationAdmission {
+    return settleCodexHeldRecord(
+      {
+        sink: this.deps.sink,
+        items: this.deps.items,
+        pendingPrompts: this.deps.pendingPrompts,
+        attributionFor: this.deps.attributionFor,
+        recentTurns: this.recentTurns,
+        contextUsage: this.deps.contextUsage,
+        resetActivity: this.deps.resetActivity,
+        buildLifecycle: (t, id, state, outcome, at, sAt, req) =>
+          this.settled(t, id, { state, outcome, completedAt: at }, sAt, req)
+      },
       sessionId,
-      threadId: held.threadId,
-      originalTurnId: held.originalTurnId,
+      held,
       mode,
-      hasReasoning: mode === 'fail' && held.hasReasoning === true,
-      completedAt,
-      savedStartedAt: held.startedAt,
-      savedRequestOrigin: held.requestOrigin
-    })
+      completedAt
+    )
   }
 
   /** Keep terminal state and outcome together when revising the remembered turn. */

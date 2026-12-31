@@ -98,10 +98,10 @@ function registerSharingHandlers(runtime: OrcaRuntimeService, discover: SkillSha
       }
     })
   })
-  handleCloudSkillIpc(runtime, 'skills:cancelShare', (_event, id: unknown) => {
+  handleMainWindowSkillIpc('skills:cancelShare', (_event, id: unknown) => {
     preparations.cancel(z.string().uuid().parse(id))
   })
-  handleCloudSkillIpc(runtime, 'skills:releaseShare', async (_event, id: unknown) => {
+  handleMainWindowSkillIpc('skills:releaseShare', async (_event, id: unknown) => {
     await preparations.release(z.string().uuid().parse(id))
   })
 }
@@ -245,7 +245,7 @@ function registerCloudInstallHandlers(runtime: OrcaRuntimeService): void {
         )
     })
   )
-  handleCloudSkillIpc(runtime, 'skills:cancelInstall', async (_event, value: unknown) => {
+  handleMainWindowSkillIpc('skills:cancelInstall', async (_event, value: unknown) => {
     const input = z
       .object({
         operationId: z.string().min(1).max(128),

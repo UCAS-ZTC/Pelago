@@ -3,13 +3,10 @@
 // agent), and takes them back out when the server goes, is turned off for the agent, or the consent
 // is withdrawn. Entries another Orca or the user owns are never touched.
 import { mkdir, writeFile } from 'node:fs/promises'
-import { homedir } from 'node:os'
-import { dirname, join } from 'node:path'
-import { getAppEnvironment } from '../../../shared/app-lifecycle/app-environment'
+import { dirname } from 'node:path'
 import { errnoCodeOrUnknown } from '../../../shared/errors/errno-code'
 import { isBlankFileContent } from '../../../shared/file-content/blank-file-content'
 import { MCP_FILE_AGENTS, type McpFileAgent } from '../../../shared/mcp-servers/mcp-servers'
-import { thisAppOrcaCliLauncher } from '../../cli/launchers/this-app-orca-cli-launcher'
 import {
   readAgentConfigBackupText,
   readAgentConfigText,
@@ -23,8 +20,6 @@ import {
   type AgentMcpConfigContext
 } from '../agent-configs/agent-mcp-config-locations'
 import { readMcpHostList } from '../mcp-host-list'
-import { mcpHostListFolder } from '../mcp-host-list-folder'
-import { onMcpHostListChanged } from '../mcp-host-list-changes'
 import {
   mcpAgentFileEntry,
   mcpAgentFileEntryName,
@@ -33,7 +28,7 @@ import {
   mcpHostServerNameOfEntry,
   type McpAgentFileEntry
 } from './mcp-agent-file-entry'
-import { McpAgentFileLedger } from './mcp-agent-file-ledger'
+import type { McpAgentFileLedger } from './mcp-agent-file-ledger'
 import {
   hasMcpServersTable,
   hasOwnJsonEntries,
@@ -64,6 +59,24 @@ export type McpAgentFileSyncDeps = {
 
 export async function syncMcpAgentFiles(deps: McpAgentFileSyncDeps): Promise<void> {
   const agents = deps.isAgentEnabled ? MCP_FILE_AGENTS.filter(deps.isAgentEnabled) : MCP_FILE_AGENTS
+  const enabledSet = new Set<McpFileAgent>(agents)
+  for (const [path, record] of Object.entries((await deps.ledger.read()).files)) {
+    if (enabledSet.has(record.agent)) {
+      continue
+    }
+    const [location] = await agentMcpConfigLocations(record.agent, deps.context)
+    const format = location?.format ?? (path.endsWith('.toml') ? 'toml' : 'json')
+    const edit: McpAgentFileEdit = {
+      agent: record.agent,
+      format,
+      markers: mcpAgentFileMarkers(deps.userDataPath)
+    }
+    try {
+      await syncFile(path, edit, new Map(), deps)
+    } catch (error) {
+      deps.log(`[mcp-servers] couldn't clean up ${record.agent}'s MCP file: ${String(error)}`)
+    }
+  }
   if (agents.length === 0) {
     return
   }
@@ -293,46 +306,4 @@ async function publish(
     : await writeAgentConfigIfUnchanged(path, next, current)
 }
 
-export function startMcpAgentFileSync(options?: {
-  isAgentEnabled?: (agent: McpFileAgent) => boolean
-  onPolicyChanged?: (listener: () => void) => () => void
-}): () => void {
-  const folder = mcpHostListFolder()
-  const userDataPath = getAppEnvironment().getPath('userData')
-  const launcher = thisAppOrcaCliLauncher(userDataPath)
-  const deps = (): McpAgentFileSyncDeps => ({
-    folder,
-    userDataPath,
-    launcher,
-    context: { homeDir: homedir(), env: process.env, platform: process.platform },
-    ledger: new McpAgentFileLedger(join(folder, '.orca', 'agent-files-ledger.json')),
-    log: (message) => console.warn(message),
-    ...(options?.isAgentEnabled ? { isAgentEnabled: options.isAgentEnabled } : {})
-  })
-  let running = false
-  let again = false
-  const run = async (): Promise<void> => {
-    if (running) {
-      again = true
-      return
-    }
-    running = true
-    try {
-      do {
-        again = false
-        await syncMcpAgentFiles(deps()).catch((error: unknown) =>
-          console.warn('[mcp-servers] couldn’t sync agents’ MCP files:', error)
-        )
-      } while (again)
-    } finally {
-      running = false
-    }
-  }
-  const stopList = onMcpHostListChanged(() => void run())
-  const stopPolicy = options?.onPolicyChanged?.(() => void run())
-  void run()
-  return () => {
-    stopList()
-    stopPolicy?.()
-  }
-}
+export { startMcpAgentFileSync } from './mcp-agent-file-sync-runner'

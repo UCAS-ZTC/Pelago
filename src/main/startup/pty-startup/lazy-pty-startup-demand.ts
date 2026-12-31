@@ -30,6 +30,7 @@ import type { Store } from '../../persistence/loading-store/store'
 import { installProviderProcessHost } from '../../provider-process/provider-process-spawn'
 import { installProviderRelayRoute } from '../../provider-relay/app-provider-relays'
 import type { WindowsDesktopStartupServices } from '../shell-environment/windows-desktop-shell-path-startup'
+import { RESTART_LOCAL_TERMINALS_ARG } from '../../windows/windows-administrator-restart'
 
 function isProcessAlive(pid: number): boolean {
   try {
@@ -92,7 +93,11 @@ function hasPersistedLocalTerminalState(store: Store | null): boolean {
 }
 
 export function hasEagerLocalTerminalDemand(store: Store | null, isServeMode: boolean): boolean {
-  if (isServeMode || process.env.ORCA_EAGER_PTY_DAEMON === '1') {
+  if (
+    isServeMode ||
+    process.env.ORCA_EAGER_PTY_DAEMON === '1' ||
+    process.argv.includes(RESTART_LOCAL_TERMINALS_ARG)
+  ) {
     return true
   }
   if (hasPersistedLocalTerminalState(store)) {

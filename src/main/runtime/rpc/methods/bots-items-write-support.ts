@@ -47,7 +47,7 @@ export function writerOf(params: { callerSessionId?: string }, context: RpcConte
   )
   context.runtime.bots.assertEnabled()
   const botCliAuth = getContextBotCliAuth(context)
-  if (botCliAuth?.kind === 'shared-tool-process') {
+  if (botCliAuth !== null && botCliAuth.kind !== 'session') {
     throw new BotItemError(
       'invalid_argument',
       "Only a bot writes items, from one of its own chats. Run this from the bot's chat."

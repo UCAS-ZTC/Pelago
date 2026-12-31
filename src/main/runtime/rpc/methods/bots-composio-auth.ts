@@ -48,7 +48,7 @@ export function assertOwnerOrSelfBotForComposio(
     'Only the owner or the bot itself can manage its Composio apps.'
   )
   const botCliAuth = getContextBotCliAuth(context)
-  if (botCliAuth?.kind === 'shared-tool-process') {
+  if (botCliAuth !== null && botCliAuth.kind !== 'session') {
     throw new InvalidArgumentError(
       'Only the owner or the bot itself can manage its Composio apps.'
     )

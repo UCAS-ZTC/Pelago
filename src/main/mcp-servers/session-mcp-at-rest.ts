@@ -2,21 +2,18 @@
 // or an agent with no `/mcp` of its own. Orca knows what its next launch gets from the host list,
 // and the agent's own servers from its config files.
 import { homedir } from 'node:os'
-import { join, resolve } from 'node:path'
-import { onBotToolSignInChanged } from '../bots/bot-tool-sign-in-changed'
+import { join } from 'node:path'
 import {
   isLegacyAgentSessionAccountHome,
   type AgentSessionAccountHome
 } from '../../shared/agent-session/lifecycle/accounts/agent-session-account-home'
 import type {
-  AgentSessionMcpOrcaServer,
   AgentSessionMcpResult,
   AgentSessionMcpServer,
   AgentSessionMcpServerStatus
 } from '../../shared/agent-session/options/protocol/agent-session-mcp'
 import { ORCA_MCP_SOURCE } from '../../shared/agent-session/view/agent-session-mcp-server-presentation'
 import { acpLaunchSpecFor } from '../acp/launch/acp-launch-registry'
-import { botOwnTools } from '../bots/bot-tools-file'
 import {
   readZtcAtRestLaunchEntries,
   type ZtcKnownMcpBot
@@ -26,10 +23,11 @@ import { readOmpMcpServers } from '../omp/omp-mcp-servers'
 import { agentOwnMcpConfig } from './agent-own-mcp-server-names'
 import type { AgentMcpConfigName } from './agent-configs/agent-mcp-config-read'
 import { isMcpAgentBlocked } from './mcp-agent-problems'
-import { botToolsEpoch } from '../bots/bot-tools-revision'
 import { mcpHostListFolder } from './mcp-host-list-folder'
-import { mcpHostListAtEpoch, mcpServerEntriesForLaunch } from './mcp-host-list-launch'
-import { peekSessionHostMcpDelivered, sessionHostMcpDelivered } from './session-host-mcp-delivery'
+import { sessionHostMcpDelivered } from './session-host-mcp-delivery'
+import { orcaMetaByName, readSignInsByName } from './session-mcp-at-rest-meta'
+
+export { readRunningOrcaMcpMeta } from './session-mcp-at-rest-meta'
 
 export type KnownMcpLaunch = {
   sessionId: string
@@ -174,14 +172,16 @@ async function orcaRows(
   if (isMcpAgentBlocked(launch.agent) || acpLaunchSpecFor(launch.agent)?.botToolsOff) {
     return []
   }
-  const folder = mcpHostListFolder()
-  const { botOwn, entries } = await readZtcAtRestLaunchEntries(launch, folder, status)
   const delivered = launch.running ? sessionHostMcpDelivered(launch.sessionId) : undefined
-  if (
-    botOwn?.skipHost ||
-    delivered === 'ignored' ||
-    (delivered?.size === 0 && bridged.size === 0)
-  ) {
+  if (delivered === 'ignored') {
+    return []
+  }
+  const folder = mcpHostListFolder()
+  const skipHost = delivered?.size === 0 && bridged.size === 0
+  const { botOwn, entries } = await readZtcAtRestLaunchEntries(launch, folder, status, {
+    skipHost
+  })
+  if (botOwn?.skipHost || skipHost) {
     return botOwn?.rows ?? []
   }
   const servers = entries.map(({ server }) => server)
@@ -205,104 +205,6 @@ async function orcaRows(
     ...(orcaMeta.get(name) ? { orca: orcaMeta.get(name) } : {})
   }))
   return botOwn ? [...botOwn.rows, ...hostRows] : hostRows
-}
-
-type SignInCache = {
-  folder: string
-  epoch: number
-  key: string
-  signIns: ReadonlyMap<string, ReturnType<typeof botOwnTools>[number]['signIn']>
-}
-let signInCache: SignInCache | null = null
-let signInSubscribed = false
-
-function readSignInsByName(
-  servers: Parameters<typeof botOwnTools>[0],
-  folder: string
-): ReadonlyMap<string, ReturnType<typeof botOwnTools>[number]['signIn']> {
-  const withCreds = servers.filter((server) => 'credential' in server && server.credential)
-  if (withCreds.length === 0) {
-    return new Map()
-  }
-  if (!signInSubscribed) {
-    signInSubscribed = true
-    onBotToolSignInChanged((changedFolder) => {
-      if (signInCache && resolve(signInCache.folder) === changedFolder) {
-        signInCache = null
-      }
-    })
-  }
-  const epoch = botToolsEpoch(folder)
-  const key = withCreds
-    .map((server) => `${server.name}:${'credential' in server ? (server.credential ?? '') : ''}`)
-    .join('\0')
-  if (signInCache?.folder === folder && signInCache.epoch === epoch && signInCache.key === key) {
-    return signInCache.signIns
-  }
-  const signIns = new Map(botOwnTools(withCreds, folder).map(({ name, signIn }) => [name, signIn]))
-  signInCache = { folder, epoch, key, signIns }
-  return signIns
-}
-
-function orcaMetaByName(
-  entries: Awaited<ReturnType<typeof mcpServerEntriesForLaunch>>['entries'],
-  signIns: ReadonlyMap<string, ReturnType<typeof botOwnTools>[number]['signIn']>
-): ReadonlyMap<string, AgentSessionMcpOrcaServer> {
-  return new Map(
-    entries.flatMap(({ id, server }): [string, AgentSessionMcpOrcaServer][] =>
-      id
-        ? [
-            [
-              server.name,
-              {
-                id,
-                url: 'url' in server ? server.url : null,
-                signsIn: signIns.get(server.name) !== undefined
-              }
-            ]
-          ]
-        : []
-    )
-  )
-}
-
-/**
- * Orca metadata (id, url, signsIn) for each host server `sessionId` got in `result`, so a running
- * chat's `/mcp` tray can offer Orca's Sign in flow directly on Orca-OAuth rows.
- */
-export async function readRunningOrcaMcpMeta(
-  sessionId: string,
-  agent: string,
-  workspaceKey: string | null | 'any',
-  result: AgentSessionMcpResult
-): Promise<ReadonlyMap<string, AgentSessionMcpOrcaServer> | undefined> {
-  const names = peekSessionHostMcpDelivered(sessionId)
-  if (result.status !== 'ok' || !names || names.size === 0) {
-    return undefined
-  }
-  const matched = new Set(
-    result.servers.filter((server) => names.has(server.name)).map((server) => server.name)
-  )
-  if (matched.size === 0) {
-    return undefined
-  }
-  const folder = mcpHostListFolder()
-  const epoch = botToolsEpoch(folder)
-  const { entries } = await mcpServerEntriesForLaunch(
-    agent,
-    workspaceKey === 'any' ? 'any' : { key: workspaceKey },
-    folder,
-    (listFolder) => mcpHostListAtEpoch(listFolder, epoch)
-  )
-  const shown = entries.filter(({ server }) => matched.has(server.name))
-  if (shown.length === 0) {
-    return undefined
-  }
-  const signIns = readSignInsByName(
-    shown.map(({ server }) => server),
-    folder
-  )
-  return orcaMetaByName(shown, signIns)
 }
 
 function ownRow(

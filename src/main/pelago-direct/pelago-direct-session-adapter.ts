@@ -107,6 +107,7 @@ export class PelagoDirectSessionAdapter implements StructuredAgentRuntimeAdapter
         readBot,
         initialBotId,
         isBotHomeSession,
+        isWorkspaceCliAuthEligible: () => this.deps.isWorkspaceCliAuthEligible?.(id) === true,
         ...(botToolsToken ? { botToolsToken } : {}),
         ...(checkUploadClaimed
           ? { isAttachmentUploadClaimed: (uploadId: string) => checkUploadClaimed(id, uploadId) }

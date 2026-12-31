@@ -126,6 +126,7 @@ export async function enrichZtcBotToolsList(
 }
 
 export type ZtcKnownMcpBot = {
+  id?: string
   folder: string
   hostMcpServers: boolean
   disabledHostMcpIds?: readonly string[]
@@ -182,14 +183,15 @@ export async function readZtcAtRestBotOwn(
 export async function readZtcAtRestLaunchEntries(
   launch: { agent: string; workspaceId: string; bot?: ZtcKnownMcpBot },
   folder: string,
-  status: AgentSessionMcpServerStatus
+  status: AgentSessionMcpServerStatus,
+  options?: { skipHost?: boolean }
 ) {
   const botOwn = await readZtcAtRestBotOwn(launch.bot, status)
-  if (botOwn?.skipHost) {
+  if (botOwn?.skipHost || options?.skipHost) {
     return { botOwn, entries: [] }
   }
   const workspace = launch.bot
-    ? ('any' as const)
+    ? { botId: launch.bot.id ?? '' }
     : { key: mcpServerWorkspaceKeyOf(launch.workspaceId) }
   const { entries } = await mcpServerEntriesForLaunch(
     launch.agent,

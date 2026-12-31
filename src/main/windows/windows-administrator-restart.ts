@@ -6,7 +6,7 @@ import { getBundledLauncherPath } from '../cli/packaged-assets/bundled-cli-launc
 import { getWindowsAdministratorStatus } from './windows-administrator-status'
 import { BACKGROUND_OPEN_ARG } from '../../shared/app-lifecycle/launch/background-open-argv'
 
-const RESTART_LOCAL_TERMINALS_ARG = '--orca-restart-local-terminals-as-administrator'
+export const RESTART_LOCAL_TERMINALS_ARG = '--orca-restart-local-terminals-as-administrator'
 
 export function getWindowsAdministratorRelaunchOptions(): Electron.RelaunchOptions | undefined {
   if (

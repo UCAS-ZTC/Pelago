@@ -163,6 +163,7 @@ export function completeCodexJournalTurnBoundary(input: {
     reuse: input.commands.settlementReuse(event.threadId, turnId)
   })
   if (admission.accepted) {
+    input.emptyAnswer?.consumeCompletion(event.threadId, turnId)
     if (turnLifecycle) {
       input.recentTurns.remember(
         event.threadId,

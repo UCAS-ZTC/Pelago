@@ -70,7 +70,7 @@ export function whose(
   const { runtime } = context
   runtime.bots.assertEnabled()
   const botCliAuth = getContextBotCliAuth(context)
-  if (botCliAuth?.kind === 'shared-tool-process') {
+  if (botCliAuth !== null && botCliAuth.kind !== 'session') {
     throw new InvalidArgumentError('Only the owner or the bot itself can manage Google setup.')
   }
   if (botCliAuth?.kind === 'session') {

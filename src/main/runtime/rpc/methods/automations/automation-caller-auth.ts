@@ -5,6 +5,7 @@ import { LOOK_AROUND_REFUSAL, REPLY_ONLY_REFUSAL } from '../../../../bots/bot-lo
 import { getStructuredAgentSessionHost } from '../../../../native-chat/agent-session-wire/host/structured-agent-session-registry'
 import { InvalidArgumentError, type RpcContext } from '../../core'
 import { getContextBotCliAuth } from '../../server/bot-cli-auth-tokens'
+import { isRestrictedNonWorkspaceSession } from '../../server/workspace-cli-session-guard'
 import {
   assertHumanOwner,
   isPairedBrowserCaller,
@@ -27,6 +28,36 @@ function checkReadOnlySession(
   if (runtime.lookAround?.botOfLook?.(sessionId)) {
     throw new InvalidArgumentError(LOOK_AROUND_REFUSAL)
   }
+}
+
+/** An ordinary code chat keeps automations of its own; those of an employee are none of its business. */
+function assertWorkspaceChatMayChangeAutomation(
+  context: RpcContext,
+  options: {
+    callerSessionId?: string
+    automationId?: string
+    expectedOwner?: AutomationOwnerPrecondition
+    hasBotTarget?: boolean
+  }
+): string {
+  const sessionId = options.callerSessionId?.trim()
+  const chat = sessionId
+    ? getStructuredAgentSessionHost()?.deps?.store?.getConversation(sessionId)
+    : undefined
+  if (
+    !sessionId ||
+    !chat?.location?.workspaceId ||
+    isRestrictedNonWorkspaceSession(context.runtime, sessionId)
+  ) {
+    throw new InvalidArgumentError(AUTOMATION_MUTATION_REFUSAL)
+  }
+  const existing = options.automationId
+    ? context.runtime.showAutomation(options.automationId, options.expectedOwner)
+    : null
+  if (options.hasBotTarget || existing?.bot) {
+    throw new InvalidArgumentError('A code chat cannot create or change the automations of an employee.')
+  }
+  return sessionId
 }
 
 /**
@@ -57,7 +88,10 @@ export function assertAutomationMutationCaller(
     throw new InvalidArgumentError(AUTOMATION_MUTATION_REFUSAL)
   }
   const botCliAuth = getContextBotCliAuth(context)
-  if (botCliAuth?.kind === 'shared-tool-process') {
+  if (botCliAuth?.kind === 'workspace') {
+    return assertWorkspaceChatMayChangeAutomation(context, options)
+  }
+  if (botCliAuth !== null && botCliAuth.kind !== 'session') {
     throw new InvalidArgumentError(AUTOMATION_MUTATION_REFUSAL)
   }
 

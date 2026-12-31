@@ -4,6 +4,7 @@ import { isPelagoExecutionGovernanceAction } from '../../../shared/ztc-bots/pela
 import { InvalidArgumentError, type RpcContext } from '../../runtime/rpc/core'
 import { isAgentRpcCaller } from '../../runtime/rpc/callers/rpc-caller-identity'
 import { getContextBotCliAuth } from '../../runtime/rpc/server/bot-cli-auth-tokens'
+import { isRestrictedNonWorkspaceSession } from '../../runtime/rpc/server/workspace-cli-session-guard'
 import { BOT_TOKEN_ENDED, botOfToken } from '../bot-of-caller'
 import { botTurnFor } from '../bot-turn-for'
 import { resolveBotForZtcEventSession } from '../ztc-events/ztc-event-producers'
@@ -102,6 +103,27 @@ export function resolveCallerBotFromRpc(
       isBotCli: true,
       callerBot: transportBot,
       verifiedSessionId: transportBot ? botCliAuth.sessionId : undefined
+    }
+  }
+
+  // Non-session transport tokens (`workspace` / `shared-tool-process`) can NEVER claim an employee botToken
+  // or impersonate an employee, group member, pipeline step, or structured coding worker session.
+  if (botCliAuth !== null) {
+    if (callerFields.botToken) {
+      throw new InvalidArgumentError(
+        'Workspace or shared tool CLI sessions cannot use a company employee botToken.'
+      )
+    }
+    if (sessionId && isRestrictedNonWorkspaceSession(runtime as never, sessionId)) {
+      throw new InvalidArgumentError(
+        'Workspace or shared tool CLI sessions cannot impersonate an employee, group member, or structured worker session.'
+      )
+    }
+    return {
+      isAgent: true,
+      isBotCli: true,
+      callerBot: null,
+      verifiedSessionId: undefined
     }
   }
 

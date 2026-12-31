@@ -9,8 +9,7 @@ import type { AgentSessionRecord } from '../../../../../shared/agent-session/lif
 import { ORCA_AGENT_SESSION_ID_ENV } from '../../../../../shared/agent-session/lifecycle/launch/agent-session-caller-env'
 import {
   isOrcaSessionId,
-  type OrcaSessionId,
-  parseOrcaSessionAddress
+  type OrcaSessionId
 } from '../../../../../shared/agent-session/identity/orca-session-address'
 import { ORCA_SESSION_ADDRESS_PREFIX } from '../../../../../shared/agent-session/identity/orca-session-address-prefix'
 import { ORCHESTRATION_SESSION_CALLER_ERROR_CODES as CODES } from '../../../../../shared/orchestration/orchestration-session-caller-codes'
@@ -21,12 +20,7 @@ import type {
 } from '../../../orchestration/addressing/orchestration-caller-identity'
 import { OrchestrationError } from '../../../orchestration/orchestration-error'
 import { canonicalOrcaSessionId } from '../../../orchestration/addressing/session-lineage/canonical-orca-session-id'
-import type { OrchestrationDb } from '../../../orchestration/db/orchestration-db'
-import {
-  resolveDeclaredCallerParty,
-  resolveOrcaSessionParty,
-  resolveOrchestrationParty
-} from '../../../orchestration/addressing/orchestration-party'
+import { resolveOrcaSessionParty } from '../../../orchestration/addressing/orchestration-party'
 import { lookupOrcaAgentSession } from '../../../orchestration/mailbox/routing/structured-session-mail-address'
 import { conversationRecordReader } from '../../../orchestration/addressing/session-lineage/structured-session-lineage'
 import type { AgentSessionRecordStore } from '../../../agent-session/records/agent-session-record-store'
@@ -36,9 +30,13 @@ import { BOT_ITEM_WRITE_METHOD_NAMES } from '../../../../../shared/bots/bot-item
 import { CONNECTOR_POST_METHOD_NAMES } from '../../../../../shared/connector-action-contract'
 import type { RpcRequest } from '../../core'
 import { getActiveBotCliAuth, type BotCliAuthSession } from '../../server/bot-cli-auth-tokens'
-import { BACKGROUND_WAKE_SENDER } from '../../../../../shared/orchestration/mailbox/background-wake-sender'
-import { isOwnBackgroundWakeSend } from '../../../orchestration/mailbox/senders/own-background-wake'
+import { workspaceOrchestrationImpersonationReason } from '../../server/workspace-cli-session-guard'
 import type { OrchestrationCallerField } from '../../methods/orchestration/access/orchestration-method-access'
+import {
+  bindDeclaredCaller,
+  bindDeclaredSessionAddress,
+  declaredSessionAddress
+} from './orchestration-declared-caller'
 
 export type OrchestrationRequestRoute = {
   /** Set only by the paired WebSocket route: the request came from another host's client. */
@@ -95,19 +93,6 @@ export function needsOrchestrationCallerResolution(
   )
 }
 
-function declaredSessionAddress(
-  request: RpcRequest,
-  name: OrchestrationCallerField | undefined
-): string | undefined {
-  const params: unknown = request.params
-  if (!name || !params || typeof params !== 'object' || Array.isArray(params)) {
-    return undefined
-  }
-  const values: Record<string, unknown> = { ...params }
-  const declared = values[name]
-  return typeof declared === 'string' && parseOrcaSessionAddress(declared) ? declared : undefined
-}
-
 /** Only for a request `needsOrchestrationCallerResolution` accepts. Throws the refusal, if any. */
 export async function resolveOrchestrationSessionCaller(
   runtime: OrcaRuntimeService,
@@ -125,6 +110,17 @@ export async function resolveOrchestrationSessionCaller(
     )
   }
   const evidence = request.orchestrationCompatibilityEvidence
+  if (botCliAuth?.kind === 'workspace') {
+    const refusal = workspaceOrchestrationImpersonationReason(runtime as never, {
+      isSessionOnlyMethod: SESSION_CALLER_METHODS.has(request.method),
+      agentSessionId: evidence?.agentSessionId,
+      params: request.params,
+      callerField
+    })
+    if (refusal) {
+      throw new OrchestrationError('consumer_fenced', refusal, NO_EFFECTS)
+    }
+  }
   if (
     botCliAuth?.kind === 'session' &&
     evidence?.agentSessionId !== undefined &&
@@ -256,76 +252,6 @@ function assertSessionCanAct(sessionId: string, record: AgentSessionRecord, meth
   throw new OrchestrationError(
     CODES.notLive,
     `Agent session ${sessionId} ${reason} No effects were applied.`,
-    NO_EFFECTS
-  )
-}
-
-/** A request with no session id that declares an `orca_session_id:` caller: a worker's is its handle. */
-function bindDeclaredSessionAddress(
-  db: OrchestrationDb,
-  request: RpcRequest,
-  name: OrchestrationCallerField | undefined
-): RpcRequest {
-  const declared = declaredSessionAddress(request, name)
-  const params: unknown = request.params
-  if (!name || declared === undefined || !params || typeof params !== 'object') {
-    return request
-  }
-  const party = resolveDeclaredCallerParty(declared, db)
-  return { ...request, params: { ...params, [name]: party.address } }
-}
-
-/** Whether a declared caller names this session: any spelling that resolves to its party. */
-function declaredNamesCaller(
-  declared: unknown,
-  caller: OrchestrationSessionCaller,
-  db: OrchestrationDb
-): boolean {
-  if (typeof declared !== 'string') {
-    return false
-  }
-  if (isOrcaSessionId(declared)) {
-    return canonicalOrcaSessionId(declared) === caller.orcaSessionId
-  }
-  try {
-    return resolveOrchestrationParty(declared, db).address === caller.address
-  } catch {
-    return false
-  }
-}
-
-/** The declared caller, if any, must name this session; it is then replaced by its address. */
-function bindDeclaredCaller(
-  name: OrchestrationCallerField | undefined,
-  { method, params }: Pick<RpcRequest, 'method' | 'params'>,
-  caller: OrchestrationSessionCaller,
-  db: OrchestrationDb
-): unknown {
-  if (!name || !params || typeof params !== 'object' || Array.isArray(params)) {
-    return params
-  }
-  const values: Record<string, unknown> = { ...params }
-  const declared = values[name]
-  // The session's own background job waking it: still this caller, but sent as Orca's wake.
-  if (method === 'orchestration.send' && isOwnBackgroundWakeSend(values, caller, db)) {
-    values[name] = BACKGROUND_WAKE_SENDER
-    return values
-  }
-  if (declared !== undefined && !declaredNamesCaller(declared, caller, db)) {
-    throw consumerFenced(caller, String(declared))
-  }
-  // Check restart fallback may use only the session's own pane key.
-  if (values.terminalPaneKey !== undefined && values.terminalPaneKey !== caller.paneKey) {
-    throw consumerFenced(caller, `pane ${String(values.terminalPaneKey)}`)
-  }
-  values[name] = caller.address
-  return values
-}
-
-function consumerFenced(caller: OrchestrationSessionCaller, declared: string): OrchestrationError {
-  return new OrchestrationError(
-    'consumer_fenced',
-    `This caller is agent session ${caller.sessionId} and cannot act as ${declared}. No effects were applied.`,
     NO_EFFECTS
   )
 }

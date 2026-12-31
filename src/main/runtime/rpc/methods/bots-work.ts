@@ -17,7 +17,7 @@ function callerOf(callerSessionId: string | undefined, context: RpcContext): str
   const botCliAuth = getContextBotCliAuth(context)
   const explicit =
     context.pairedDeviceId === undefined ? callerSessionId?.trim() || undefined : undefined
-  if (botCliAuth?.kind === 'shared-tool-process') {
+  if (botCliAuth !== null && botCliAuth.kind !== 'session') {
     throw new InvalidArgumentError("Run this from a bot's chat.")
   }
   if (botCliAuth?.kind === 'session') {
