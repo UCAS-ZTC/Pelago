@@ -6928,7 +6928,8 @@
       "recentFilesFailed": "暂时列不出文件，请稍后再看。",
       "recentFilesEmpty": "还没有文件。这位员工做的文档、表格和幻灯片会出现在这里。",
       "openChatsLabel": "当前聊天",
-      "openSettings": "员工设置"
+      "openSettings": "员工设置",
+      "tabChats": "对话"
     },
     "whatsNew": {
       "pill": "更新说明",

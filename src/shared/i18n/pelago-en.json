@@ -3283,7 +3283,8 @@
       "recentFilesFailed": "Could not list the files just now.",
       "recentFilesEmpty": "No files yet. Documents, tables and slides this employee makes appear here.",
       "openChatsLabel": "Active chats",
-      "openSettings": "Employee settings"
+      "openSettings": "Employee settings",
+      "tabChats": "Chats"
     },
     "whatsNew": {
       "pill": "What's new",

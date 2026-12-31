@@ -4,7 +4,7 @@ import type { Bot } from '../../../shared/bot-types'
 import type { BotSettingsPlace } from '@/components/bots/bot-settings-open'
 
 export type PelagoContextDrawerOpenIntent = {
-  tab?: 'overview' | 'item'
+  tab?: 'overview' | 'item' | 'chats'
 }
 
 type DrawerOpenListener = (intent: PelagoContextDrawerOpenIntent) => void
@@ -23,6 +23,42 @@ export function requestPelagoContextDrawerOpen(
   }
   drawerOpenListeners.forEach((listener) => listener(intent))
   return true
+}
+
+let chatsTabBotId: string | null = null
+const chatsTabListeners = new Set<() => void>()
+
+function setChatsTabBotId(botId: string | null): void {
+  if (chatsTabBotId !== botId) {
+    chatsTabBotId = botId
+    chatsTabListeners.forEach((listener) => listener())
+  }
+}
+
+/** Opens the drawer on this employee's chats; false where no drawer lives. The request waits for a
+ *  drawer that is still closed or shows another employee. */
+export function requestPelagoDrawerChats(botId: string): boolean {
+  setChatsTabBotId(botId)
+  if (requestPelagoContextDrawerOpen({ tab: 'chats' })) {
+    return true
+  }
+  setChatsTabBotId(null)
+  return false
+}
+
+export function clearPelagoDrawerChatsRequest(): void {
+  setChatsTabBotId(null)
+}
+
+/** Whether somebody asked for this employee's chats and no drawer has shown them yet. */
+export function usePelagoDrawerChatsRequested(botId: string): boolean {
+  return useSyncExternalStore(
+    (listener) => {
+      chatsTabListeners.add(listener)
+      return () => chatsTabListeners.delete(listener)
+    },
+    () => chatsTabBotId === botId
+  )
 }
 
 export type PelagoBotSettingsSheetRequest = {

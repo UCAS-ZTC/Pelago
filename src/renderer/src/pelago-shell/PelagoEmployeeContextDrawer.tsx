@@ -1,7 +1,8 @@
-// Collapsible 3-tab right-hand dossier drawer (Overview | Memory | Workspace) for an AI employee's desk.
-import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
+// Collapsible 4-tab right-hand dossier drawer (Overview | Chats | Memory | Workspace) for an AI employee's desk.
+import { lazy, Suspense, useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 import { X } from 'lucide-react'
 import { navigateFromRail } from '@/components/app-rail/app-rail-navigation'
+import { BotChatsSkeleton } from '@/components/bots/BotChatsSkeleton'
 import { useBotItemOpenRequest } from '@/components/bots/items/bot-item-open'
 import type { PelagoOrgRpcTarget } from '@/components/pelago-org/pelago-org-client'
 import {
@@ -21,11 +22,19 @@ import { listDirectReports, normalizeBotOrg } from '../../../shared/ztc-bots/pel
 import { PelagoEmployeeItemDetailView } from './PelagoDrawerItemsViews'
 import { PelagoEmployeeOverviewTab } from './PelagoEmployeeOverviewTab'
 import { PelagoEmployeeMemoryTab, PelagoEmployeeWorkspaceTab } from './PelagoEmployeeSecondaryTabs'
-import { subscribePelagoContextDrawerOpen } from './pelago-context-drawer-events'
+import {
+  clearPelagoDrawerChatsRequest,
+  subscribePelagoContextDrawerOpen,
+  usePelagoDrawerChatsRequested
+} from './pelago-context-drawer-events'
 
-type DrawerTabId = 'overview' | 'memory' | 'workspace'
+const BotChatsTab = lazy(() =>
+  import('@/components/bots/BotChatsPanel').then((module) => ({ default: module.BotChatsTab }))
+)
 
-const TAB_ORDER: readonly DrawerTabId[] = ['overview', 'memory', 'workspace']
+type DrawerTabId = 'overview' | 'chats' | 'memory' | 'workspace'
+
+const TAB_ORDER: readonly DrawerTabId[] = ['overview', 'chats', 'memory', 'workspace']
 
 export function PelagoEmployeeContextDrawer({
   bot,
@@ -71,6 +80,15 @@ export function PelagoEmployeeContextDrawer({
     []
   )
 
+  const chatsRequested = usePelagoDrawerChatsRequested(bot.id)
+  useEffect(() => {
+    if (chatsRequested) {
+      setOpenItemUid(null)
+      setActiveTab('chats')
+      clearPelagoDrawerChatsRequest()
+    }
+  }, [chatsRequested])
+
   const departmentName = useMemo(() => {
     if (org.department) {
       return org.department
@@ -113,6 +131,7 @@ export function PelagoEmployeeContextDrawer({
 
   const tabs: { id: DrawerTabId; label: string }[] = [
     { id: 'overview', label: t('pelago.desk.tabOverview', 'Profile') },
+    { id: 'chats', label: t('pelago.desk.tabChats', 'Chats') },
     { id: 'memory', label: t('pelago.desk.tabMemory', 'Memory') },
     { id: 'workspace', label: t('pelago.desk.tabWorkspace', 'Files') }
   ]
@@ -147,7 +166,7 @@ export function PelagoEmployeeContextDrawer({
         <div
           role="tablist"
           aria-label={t('pelago.desk.drawerTitle', 'Employee Desk')}
-          className="grid min-w-0 flex-1 grid-cols-3 gap-0.5 rounded-lg bg-muted/60 p-0.5"
+          className="grid min-w-0 flex-1 grid-cols-4 gap-0.5 rounded-lg bg-muted/60 p-0.5"
         >
           {tabs.map((tab, index) => {
             const selected = activeTab === tab.id
@@ -198,6 +217,17 @@ export function PelagoEmployeeContextDrawer({
           offline={offline}
           onBack={() => setOpenItemUid(null)}
         />
+      ) : activeTab === 'chats' ? (
+        <div
+          id={`${baseId}-panel`}
+          role="tabpanel"
+          aria-labelledby={`${baseId}-tab-chats`}
+          className="flex min-h-0 flex-1 flex-col"
+        >
+          <Suspense fallback={<BotChatsSkeleton toolbar />}>
+            <BotChatsTab key={bot.id} bot={bot} />
+          </Suspense>
+        </div>
       ) : (
         <div
           id={`${baseId}-panel`}

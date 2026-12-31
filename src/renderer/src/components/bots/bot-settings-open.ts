@@ -3,7 +3,8 @@ import { openBotHome, readBots } from '@/lib/bot-catalog'
 import { folderWorkspaceKey } from '../../../../shared/workspace/identity/workspace-scope'
 import {
   isPelagoBotSettingsSheetHosted,
-  openPelagoBotSettingsSheet
+  openPelagoBotSettingsSheet,
+  requestPelagoDrawerChats
 } from '@/pelago-shell/pelago-context-drawer-events'
 import { botConnectorRowKey, openBotConnectorPage } from './bot-connector-page'
 import type { Bot } from '../../../../shared/bot-types'
@@ -78,12 +79,15 @@ export function openBotConnectorsTab(bot: Bot, entryKey?: string): boolean {
   return true
 }
 
-/** Opens the bot's page with its Chats panel showing; false when its page can't open. */
+/** Opens the bot's page with its chats showing, in the employee drawer where there is one; false when its page can't open. */
 export function openBotChatsTab(bot: Bot): boolean {
   const state = useAppStore.getState()
   const alreadyOnBotHome = state.activeWorktreeId === folderWorkspaceKey(bot.folderWorkspaceId)
   if (!alreadyOnBotHome && !openBotHome(bot)) {
     return false
+  }
+  if (requestPelagoDrawerChats(bot.id)) {
+    return true
   }
   const { setRightSidebarTab, setRightSidebarOpen } = useAppStore.getState()
   setRightSidebarTab('bot-chats')

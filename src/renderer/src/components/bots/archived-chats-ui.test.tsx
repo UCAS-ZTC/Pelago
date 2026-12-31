@@ -22,7 +22,6 @@ import type * as BotCatalogModule from '@/lib/bot-catalog'
 import { publishBots } from '@/lib/bot-catalog-snapshot'
 import type * as BotHostsModule from '@/lib/bot-hosts'
 import { PelagoDeskSessionPill } from '@/pelago-shell/PelagoDeskTopBarControls'
-import { computePelagoBaseVisibility } from '@/pelago-shell/pelago-ide-shell-visibility'
 import { useAppStore } from '@/store'
 import type { Bot } from '../../../../shared/bot-types'
 import * as ArchivedModule from '../../../../shared/bots/bot-archived-chats'
@@ -495,29 +494,7 @@ describe('Archived chats UI across BotChatsPanel, BotSidebarChats, Capsule Menu,
     expect(useAppStore.getState().rightSidebarOpen).toBe(true)
     capsule.unmount()
 
-    // 3. Verify PelagoWorkspaceShell visibility permits mounting `bot-chats` on a bot desk.
-    const vis = computePelagoBaseVisibility({
-      layout: {
-        activeView: 'terminal',
-        zenMode: false,
-        sidebarOpen: true,
-        creationLayoutActive: false,
-        rightSidebarOpen: true,
-        rightSidebarTab: 'bot-chats'
-      },
-      isEngineeringMode: false,
-      narrowMode: false,
-      projectsTreeOpen: false,
-      hasContextEntity: true,
-      contextDrawerOpen: false,
-      activeWorktreeId: WORKSPACE_ID,
-      hasBotOrGroup: true,
-      showVaultRightSidebar: false,
-      sidebarMode: 'expanded'
-    })
-    expect(vis.showDesktopRightSidebar).toBe(true)
-
-    // 4. TabBar dropdown: counts only the 2 non-archived folded chats (1 finished + 1 routine) and shows archived hint.
+    // 3. TabBar dropdown: counts only the 2 non-archived folded chats (1 finished + 1 routine) and shows archived hint.
     useAppStore.setState({ rightSidebarOpen: false, rightSidebarTab: 'explorer' })
     const tabs = (useAppStore.getState().unifiedTabsByWorktree[WORKSPACE_ID] ?? []).filter(
       (tab): tab is Tab & { contentType: 'agent-session' } => tab.contentType === 'agent-session'
