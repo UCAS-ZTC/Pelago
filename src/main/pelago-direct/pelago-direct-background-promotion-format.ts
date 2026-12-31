@@ -9,12 +9,7 @@ export const MAX_PROMOTED_JOB_OUTPUT_BYTES = 64 * 1024
 export const MAX_PROMOTED_JOB_MODEL_INJECT_BYTES = 16 * 1024
 const MAX_PROMOTED_JOB_LABEL_CHARS = 120
 
-export const HANDWRITTEN_PROMOTABLE_DIRECT_TOOLS = [
-  'run_shell',
-  'code_task_start',
-  'pipeline_run',
-  'extract_grounded'
-] as const
+export const HANDWRITTEN_PROMOTABLE_DIRECT_TOOLS = ['run_shell'] as const
 
 const PROMOTABLE_DIRECT_TOOLS: ReadonlySet<string> = new Set(
   mergeOrderedNames({
@@ -24,11 +19,13 @@ const PROMOTABLE_DIRECT_TOOLS: ReadonlySet<string> = new Set(
     insertBefore: {
       a2a_delegate: 'delegation_dispatch',
       delegation_dispatch: 'code_task_start',
+      code_task_start: 'pipeline_run',
+      pipeline_run: 'teammate_send',
       teammate_send: 'web_fetch',
       web_fetch: 'web_search',
-      web_search: 'extract_grounded',
-      vault_http_request: 'extract_grounded',
-      server_run: 'extract_grounded',
+      web_search: 'vault_http_request',
+      vault_http_request: 'server_run',
+      server_run: 'server_copy',
       server_copy: 'extract_grounded'
     }
   })

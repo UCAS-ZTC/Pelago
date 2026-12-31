@@ -75,13 +75,7 @@ export function formatActiveToolLabel(descriptor: NativeChatActiveToolDescriptor
     .replaceAll('{{toolName}}', descriptor.toolName)
 }
 
-export const HANDWRITTEN_FRIENDLY_BUILTIN_TOOL_NAMES: Readonly<Record<string, string>> = {
-  code_task_start: 'Isolated Code Task',
-  code_branch_inspect: 'Branch Diff',
-  automation_create: 'Create Scheduled Task',
-  automation_edit: 'Edit Scheduled Task',
-  automation_trial_accept: 'Enable Trialed Task'
-}
+export const HANDWRITTEN_FRIENDLY_BUILTIN_TOOL_NAMES: Readonly<Record<string, string>> = {}
 
 const FRIENDLY_BUILTIN_TOOL_NAMES: Readonly<Record<string, string>> = mergeOrderedRecord({
   tableName: 'FRIENDLY_BUILTIN_TOOL_NAMES',
@@ -98,6 +92,8 @@ const FRIENDLY_BUILTIN_TOOL_NAMES: Readonly<Record<string, string>> = mergeOrder
     web_search: 'workspace_list',
     web_fetch: 'workspace_list',
     workspace_list: 'code_task_start',
+    code_task_start: 'artifact_inspect',
+    code_branch_inspect: 'artifact_inspect',
     artifact_inspect: 'delegation_dispatch',
     delegation_dispatch: 'automation_create',
     delegation_report: 'automation_create',
@@ -105,6 +101,9 @@ const FRIENDLY_BUILTIN_TOOL_NAMES: Readonly<Record<string, string>> = mergeOrder
     delegation_answer: 'automation_create',
     delegation_progress: 'automation_create',
     run_result: 'automation_create',
+    automation_create: 'run_history',
+    automation_edit: 'run_history',
+    automation_trial_accept: 'run_history',
     run_history: 'delegation_action',
     automation_emergency_stop: 'delegation_action'
   }

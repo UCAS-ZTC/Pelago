@@ -21,7 +21,7 @@ import { setStructuredAgentSessionHost } from '../native-chat/agent-session-wire
 import { inspectCollabArtifacts } from './pelago-direct-collab-artifact-ops'
 import { executeDirectCollabTool } from './pelago-direct-collab-executor'
 import { selectDirectCollabToolsForSession } from './pelago-direct-collab-tool-defs'
-import { PELAGO_DIRECT_DEV_AND_ARTIFACT_TOOLS } from './pelago-direct-collab-tool-defs-dev'
+import { PELAGO_DIRECT_DEV_AND_ARTIFACT_TOOLS } from '../pelago-tools'
 import type { PelagoDirectCollabServices } from './pelago-direct-collab-types'
 import { classifyDirectToolPolicy } from './pelago-direct-tool-policy'
 

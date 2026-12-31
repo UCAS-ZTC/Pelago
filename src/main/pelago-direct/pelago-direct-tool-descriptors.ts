@@ -26,7 +26,7 @@ export type DirectToolDescriptor = {
 }
 
 export const HANDWRITTEN_DIRECT_TOOL_DESCRIPTORS: readonly DirectToolDescriptor[] = [
-  // Core sandboxed file, search, shell, question & grounding tools
+  // Core sandboxed file, search, shell & question tools (not carded: Pelago Direct / engine-owned)
   { name: 'list_files', accessKind: 'strict_read_only', compactCategory: 'core', untrustedOutput: false },
   { name: 'grep', accessKind: 'strict_read_only', compactCategory: 'core', untrustedOutput: false },
   { name: 'write_file', accessKind: 'edit', compactCategory: 'core', untrustedOutput: false },
@@ -34,20 +34,7 @@ export const HANDWRITTEN_DIRECT_TOOL_DESCRIPTORS: readonly DirectToolDescriptor[
   { name: 'delete_file', accessKind: 'delete', compactCategory: 'files_extra', untrustedOutput: false },
   { name: 'run_shell', accessKind: 'shell', compactCategory: 'core', untrustedOutput: false },
   { name: 'run_batch_script', accessKind: 'batch', compactCategory: 'files_extra', untrustedOutput: false },
-  { name: 'ask_user_question', accessKind: 'question', compactCategory: 'files_extra', untrustedOutput: false },
-  { name: 'extract_grounded', accessKind: 'read_only', compactCategory: 'web_research', untrustedOutput: true },
-  // Native collaboration, pipeline & dev-code tools not yet migrated to tool cards
-  { name: 'automation_create', accessKind: 'collab', compactCategory: 'collaboration', untrustedOutput: false },
-  { name: 'automation_edit', accessKind: 'collab', compactCategory: 'collaboration', untrustedOutput: false },
-  { name: 'automation_trial_accept', accessKind: 'collab', compactCategory: 'collaboration', untrustedOutput: false },
-  { name: 'model_stop', accessKind: 'collab', compactCategory: 'collaboration', untrustedOutput: false },
-  { name: 'model_runs', accessKind: 'collab', compactCategory: 'collaboration', untrustedOutput: true, readOnlyCollab: true },
-  { name: 'pipeline_list', accessKind: 'collab', compactCategory: 'pipelines', untrustedOutput: false, readOnlyCollab: true },
-  { name: 'pipeline_create', accessKind: 'collab', compactCategory: 'pipelines', untrustedOutput: false },
-  { name: 'pipeline_run', accessKind: 'collab', compactCategory: 'pipelines', untrustedOutput: false },
-  { name: 'pipeline_run_status', accessKind: 'collab', compactCategory: 'pipelines', untrustedOutput: false, readOnlyCollab: true },
-  { name: 'code_task_start', accessKind: 'collab', compactCategory: 'dev_code', untrustedOutput: false },
-  { name: 'code_branch_inspect', accessKind: 'collab', compactCategory: 'dev_code', untrustedOutput: false, readOnlyCollab: true }
+  { name: 'ask_user_question', accessKind: 'question', compactCategory: 'files_extra', untrustedOutput: false }
 ]
 
 export const BUILTIN_DIRECT_TOOL_DESCRIPTORS: readonly DirectToolDescriptor[] = mergeOrderedItems({
@@ -81,8 +68,11 @@ export const BUILTIN_DIRECT_TOOL_DESCRIPTORS: readonly DirectToolDescriptor[] = 
     browser_scroll: 'delegation_report',
     browser_screenshot: 'delegation_report',
     delegation_dispatch: 'delegation_report',
-    delegation_report: 'automation_create',
-    run_result: 'automation_create',
+    delegation_report: 'run_result',
+    run_result: 'delegation_escalate',
+    automation_create: 'delegation_escalate',
+    automation_edit: 'delegation_escalate',
+    automation_trial_accept: 'delegation_escalate',
     run_history: 'delegation_escalate',
     automation_emergency_stop: 'delegation_escalate',
     delegation_escalate: 'delegation_action',
@@ -92,14 +82,8 @@ export const BUILTIN_DIRECT_TOOL_DESCRIPTORS: readonly DirectToolDescriptor[] = 
     delegation_action: 'model_stop',
     approval_decide: 'model_stop',
     approval_request: 'model_stop',
-    delegation_list: 'pipeline_list',
-    teammate_send: 'pipeline_list',
-    teammate_reply: 'pipeline_list',
-    dashboard_card_upsert: 'pipeline_list',
-    shared_memory_read: 'draft_email',
-    shared_memory_write: 'draft_email',
-    im_send_file: 'draft_email',
-    draft_email: 'code_task_start',
-    workspace_list: 'code_task_start'
+    model_stop: 'model_runs',
+    model_runs: 'delegation_list',
+    draft_email: 'workspace_list'
   }
 })

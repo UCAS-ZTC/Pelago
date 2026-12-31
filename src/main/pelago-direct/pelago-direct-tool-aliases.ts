@@ -10,13 +10,12 @@ import {
 
 export { HIGH_RISK_TOOL_PARAMETERS, SAFE_ARG_KEY_ALIASES }
 
-/** Hand-written destructive/side-effecting tools not yet migrated to tool cards. */
+/** Hand-written destructive/side-effecting tools not migrated to tool cards (Pelago Direct core). */
 export const HANDWRITTEN_NO_FUZZY_TOOL_TARGETS = [
   'delete_file',
   'run_shell',
   'write_file',
-  'edit_file',
-  'code_task_start'
+  'edit_file'
 ] as const
 
 /** Destructive or side-effecting tools that must NEVER be fuzzy-guessed via edit-distance typo matching. */
@@ -26,17 +25,18 @@ export const NO_FUZZY_TOOL_TARGETS: ReadonlySet<string> = new Set(
     generated: cardNoFuzzyToolTargets(),
     handwritten: HANDWRITTEN_NO_FUZZY_TOOL_TARGETS,
     insertBefore: {
-      create_document: 'delegation_dispatch',
-      edit_document: 'delegation_dispatch',
-      create_spreadsheet: 'delegation_dispatch',
-      edit_spreadsheet: 'delegation_dispatch',
-      edit_presentation: 'delegation_dispatch',
-      vault_http_request: 'delegation_dispatch',
-      server_run: 'delegation_dispatch',
-      server_copy: 'delegation_dispatch',
-      im_send_file: 'delegation_dispatch',
+      create_document: 'browser_click',
+      edit_document: 'browser_click',
+      create_spreadsheet: 'browser_click',
+      edit_spreadsheet: 'browser_click',
+      edit_presentation: 'browser_click',
+      vault_http_request: 'browser_click',
+      server_run: 'browser_click',
+      server_copy: 'browser_click',
+      im_send_file: 'a2a_delegate',
       a2a_delegate: 'delegation_dispatch',
-      delegation_dispatch: 'code_task_start'
+      delegation_dispatch: 'code_task_start',
+      code_task_start: 'browser_click'
     }
   })
 )

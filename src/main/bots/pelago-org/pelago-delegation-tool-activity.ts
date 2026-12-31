@@ -166,13 +166,7 @@ function describePelagoCliCommand(rawCommand: string, copy: DelegationProgressCo
 
 export const HANDWRITTEN_DIRECT_DELEGATION_ACTIVITY: Readonly<
   Record<string, PelagoToolDelegationActivitySpec>
-> = {
-  extract_grounded: { kind: 'simple', copyKey: 'toolVerifyFacts' },
-  pipeline_list: { kind: 'simple', copyKey: 'toolWorkflow' },
-  pipeline_create: { kind: 'simple', copyKey: 'toolWorkflow' },
-  pipeline_run: { kind: 'simple', copyKey: 'toolWorkflow' },
-  pipeline_run_status: { kind: 'simple', copyKey: 'toolWorkflow' }
-}
+> = {}
 
 function applyDelegationActivitySpec(
   spec: PelagoToolDelegationActivitySpec,

@@ -1,7 +1,9 @@
 // Argument parser and dispatcher for Pelago Direct's native coding, workspace, and artifact tools.
 import type { PelagoVerificationVerdict } from '../../shared/ztc-bots/pelago-verified-artifact-contract'
-import type { PelagoDirectDevAndArtifactToolName } from './pelago-direct-collab-tool-defs-dev'
-import type { PelagoDirectSubordinateToolName } from '../pelago-tools'
+import type {
+  PelagoDirectDevAndArtifactToolName,
+  PelagoDirectSubordinateToolName
+} from '../pelago-tools'
 import type {
   PelagoDirectCollabCaller,
   PelagoDirectCollabMetricInput,

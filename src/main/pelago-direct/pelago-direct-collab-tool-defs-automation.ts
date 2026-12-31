@@ -11,11 +11,13 @@ import type { ModelFabricIrTool } from '../model-fabric/model-fabric-ir-types'
 import {
   PELAGO_DIRECT_A2A_TOOLS,
   PELAGO_DIRECT_APPROVAL_REQUEST_TOOL,
+  PELAGO_DIRECT_AUTOMATION_MANAGE_TOOL_NAMES,
+  PELAGO_DIRECT_AUTOMATION_MANAGE_TOOLS,
+  PELAGO_DIRECT_DEV_AND_ARTIFACT_TOOLS,
+  PELAGO_DIRECT_MODEL_SUBRUN_TOOLS,
   PELAGO_DIRECT_RUN_RESULT_TOOL
 } from '../pelago-tools'
 import { canBotSeeCompanyOverview } from './pelago-direct-collab-tool-defs-company'
-import { PELAGO_DIRECT_DEV_AND_ARTIFACT_TOOLS } from './pelago-direct-collab-tool-defs-dev'
-import { PELAGO_DIRECT_MODEL_SUBRUN_TOOLS } from './pelago-direct-collab-tool-defs-model'
 import {
   optBoundedStr,
   optEnum,
@@ -25,8 +27,6 @@ import {
 import type { PelagoDirectCollabCaller, PelagoDirectCollabServices } from './pelago-direct-collab-types'
 import type { PelagoDirectInteractionMode } from './pelago-direct-tool-definitions'
 import {
-  PELAGO_DIRECT_AUTOMATION_MANAGE_TOOL_NAMES,
-  PELAGO_DIRECT_AUTOMATION_MANAGE_TOOLS,
   parseDirectAutomationCreateArgs,
   parseDirectAutomationEditArgs
 } from './pelago-direct-collab-tool-defs-automation-manage'

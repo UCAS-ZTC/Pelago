@@ -2,20 +2,7 @@
 // Kept pure and runtime-safe so both engine parity rules and feature-parity checks share one source of truth.
 import { cardNativeToolCommandEntries, mergeOrderedRecord } from '../pelago-tools'
 
-export const HANDWRITTEN_NATIVE_TOOL_COMMANDS: Readonly<Record<string, string>> = {
-  extract_grounded: 'bot artifact verify',
-  model_runs: 'bot model runs',
-  model_stop: 'bot model stop',
-  pipeline_list: 'bot pipeline list',
-  pipeline_create: 'bot pipeline create',
-  pipeline_run: 'bot pipeline run',
-  pipeline_run_status: 'bot pipeline status',
-  code_task_start: 'orchestration worker-start',
-  code_branch_inspect: 'orchestration worker-show',
-  automation_create: 'automations create',
-  automation_edit: 'automations edit',
-  automation_trial_accept: 'automations trial-accept'
-}
+export const HANDWRITTEN_NATIVE_TOOL_COMMANDS: Readonly<Record<string, string>> = {}
 
 export const PELAGO_NATIVE_TOOL_COMMANDS: Readonly<Record<string, string>> = mergeOrderedRecord({
   tableName: 'PELAGO_NATIVE_TOOL_COMMANDS',
@@ -25,50 +12,12 @@ export const PELAGO_NATIVE_TOOL_COMMANDS: Readonly<Record<string, string>> = mer
     resolve_reference: 'generate_presentation',
     generate_presentation: 'create_document',
     edit_presentation: 'create_document',
-    create_document: 'vault_list_credentials',
-    edit_document: 'vault_list_credentials',
-    create_spreadsheet: 'vault_list_credentials',
-    edit_spreadsheet: 'vault_list_credentials',
-    verify_presentation: 'vault_list_credentials',
-    undo_file_change: 'vault_list_credentials',
-    web_search: 'vault_list_credentials',
-    web_fetch: 'vault_list_credentials',
-    vault_list_credentials: 'company_tool_add',
-    vault_http_request: 'company_tool_add',
+    vault_list_credentials: 'browser_open',
+    vault_http_request: 'browser_open',
     company_tool_add: 'server_run',
     company_overview: 'server_run',
     server_run: 'browser_open',
     server_copy: 'browser_open',
-    browser_open: 'model_runs',
-    browser_snapshot: 'model_runs',
-    browser_click: 'model_runs',
-    browser_type: 'model_runs',
-    browser_scroll: 'model_runs',
-    browser_screenshot: 'model_runs',
-    delegation_dispatch: 'model_runs',
-    delegation_report: 'model_runs',
-    delegation_escalate: 'model_runs',
-    delegation_action: 'model_runs',
-    delegation_list: 'model_runs',
-    delegation_ask: 'model_runs',
-    delegation_answer: 'model_runs',
-    delegation_progress: 'model_runs',
-    approval_decide: 'model_runs',
-    approval_request: 'model_runs',
-    teammate_send: 'pipeline_list',
-    teammate_reply: 'pipeline_list',
-    dashboard_card_upsert: 'pipeline_list',
-    shared_memory_read: 'draft_email',
-    shared_memory_write: 'draft_email',
-    im_send_file: 'draft_email',
-    draft_email: 'code_task_start',
-    workspace_list: 'code_task_start',
-    artifact_inspect: 'automation_create',
-    a2a_list_peers: 'automation_create',
-    a2a_delegate: 'automation_create',
-    subordinate_inspect: 'automation_create',
-    subordinate_write: 'automation_create',
-    governance_matrix: 'automation_create',
-    run_result: 'automation_create'
+    draft_email: 'workspace_list'
   }
 })
