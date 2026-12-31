@@ -1629,6 +1629,7 @@ const ORCA_CLI_ORG_GOVERNANCE_REFERENCE_MARKDOWN = [
   "  - Department memory: `shared_memory_read` / `shared_memory_write` (`scope: \"department\"`, `department_id`) or `ORCA bot dept memory-get|memory-set --dept <dept-id>`.",
   "  - Shared Hub & Org lines: `ORCA bot shared-soul get|set`, `ORCA bot shared-defaults get|set`, `ORCA bot shared-memory forget|undo|topic-delete`, `ORCA bot org tree|assign`.",
   "- **Approvals**:",
+  "  - Under `balanced` policy the owner is asked about five things only: publishing or sending to people outside; spending money; deleting or changing what belongs to others or cannot be brought back; changing a server, installing software or changing system settings; using a tool, folder or right that was not given. The owner's own words that already ask for it are the yes. Everything else runs, or comes back with how to write it plainly.",
   "  - Decide an approval routed to you as a manager: `approval_decide` / `ORCA bot approval decide --id <P-...> --decision approve|reject|pass-up`.",
   "  - Request a one-task exception (skip a blocking step or use a blocked tool/service/server): `approval_request` (`kind: \"skip-step\" | \"use-tool\"`, `what`, `why`) / `ORCA bot approval request --kind skip-step|use-tool --what <step-or-tool> --why \"<reason>\"`.",
   "- **Emergency stop all automatic runs**:",

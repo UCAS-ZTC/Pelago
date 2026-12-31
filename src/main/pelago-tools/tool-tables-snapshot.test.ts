@@ -256,7 +256,9 @@ function runArgsFromFileSample(tool: (typeof PELAGO_EMPLOYEE_TOOLS)[number], tex
   try {
     return { ok: true as const, value: argsFromFile(tool, text) }
   } catch (error) {
-    return { ok: false as const, error: error instanceof Error ? error.message : String(error) }
+    const words = error instanceof Error ? error.message : String(error)
+    // What follows are the words of the JSON parser, which Node and Bun put differently.
+    return { ok: false as const, error: words.replace(/(is not valid JSON): [\s\S]*$/, '$1') }
   }
 }
 
