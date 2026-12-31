@@ -1,11 +1,12 @@
 // Collapsed "Finished tasks (N)" dropdown placed in a bot desk's top tab bar.
 import { useId, useState } from 'react'
-import { CheckCircle2, ChevronDown } from 'lucide-react'
+import { Archive, CheckCircle2, ChevronDown } from 'lucide-react'
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuLabel,
+  DropdownMenuSeparator,
   DropdownMenuTrigger
 } from '@/components/ui/dropdown-menu'
 import { formatUiShortTimeAgo } from '@/i18n/short-time-ago'
@@ -23,10 +24,14 @@ export type FoldedFinishedTaskTabEntry = {
 
 export function FinishedTaskTabsDropdown({
   entries,
-  onSelect
+  archivedCount = 0,
+  onSelect,
+  onOpenArchivedChats
 }: {
   entries: readonly FoldedFinishedTaskTabEntry[]
+  archivedCount?: number
   onSelect: (entry: FoldedFinishedTaskTabEntry) => void
+  onOpenArchivedChats?: () => void
 }): React.JSX.Element | null {
   const t = useTranslate()
   const [open, setOpen] = useState(false)
@@ -88,6 +93,22 @@ export function FinishedTaskTabsDropdown({
             )
           })}
         </div>
+        {archivedCount > 0 && onOpenArchivedChats ? (
+          <>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem
+              data-tab-bar-archived-hint=""
+              onSelect={() => onOpenArchivedChats()}
+            >
+              <Archive className="size-3.5 shrink-0 text-muted-foreground" aria-hidden />
+              <span className="min-w-0 flex-1 truncate text-xs text-muted-foreground">
+                {t('bots.chats.archivedMenuHint', '{{count}} archived — View in Chats', {
+                  count: archivedCount
+                })}
+              </span>
+            </DropdownMenuItem>
+          </>
+        ) : null}
       </DropdownMenuContent>
     </DropdownMenu>
   )

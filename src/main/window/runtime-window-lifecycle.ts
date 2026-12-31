@@ -17,6 +17,7 @@ import type { OrcaRuntimeService } from '../runtime/orca-runtime'
 import { registerRendererDocumentNavigation } from './security/renderer-document-navigation'
 import { createRuntimeRendererNotificationSender } from './renderer-relays/runtime-renderer-notification-sender'
 import { requestSessionTabCloseFromRenderer } from './renderer-relays/session-tab-close-request-relay'
+import { requestArchivedChatTabCloseFromRenderer } from './renderer-relays/archived-chat-tab-close-relay'
 import { requestTerminalPaneMoveFromRenderer } from './renderer-relays/terminal-pane-move-request-relay'
 import { revealTerminalPaneInWindow } from './renderer-relays/terminal-pane-reveal-relay'
 import { requestTerminalTabCloseFromRenderer } from './renderer-relays/terminal-tab-close-request-relay'
@@ -197,6 +198,7 @@ export function registerRuntimeWindowLifecycle(
       send('ui:focusEditorTab', { tabId, worktreeId, ...options }),
     closeSessionTab: (tabId, worktreeId) =>
       requestSessionTabCloseFromRenderer(mainWindow, tabId, worktreeId),
+    closeArchivedChatTab: (request) => requestArchivedChatTabCloseFromRenderer(mainWindow, request),
     moveSessionTab: (worktreeId: string, move: RuntimeMobileSessionTabMove) =>
       send('ui:moveSessionTab', { worktreeId, ...move }),
     movePaneToNewTab: (move) => requestTerminalPaneMoveFromRenderer(mainWindow, move),

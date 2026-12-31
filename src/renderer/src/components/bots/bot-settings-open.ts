@@ -1,5 +1,6 @@
 import { useAppStore } from '@/store'
 import { openBotHome, readBots } from '@/lib/bot-catalog'
+import { folderWorkspaceKey } from '../../../../shared/workspace/identity/workspace-scope'
 import {
   isPelagoBotSettingsSheetHosted,
   openPelagoBotSettingsSheet
@@ -73,6 +74,19 @@ export function openBotConnectorsTab(bot: Bot, entryKey?: string): boolean {
   }
   const { setRightSidebarTab, setRightSidebarOpen } = useAppStore.getState()
   setRightSidebarTab('bot-connectors')
+  setRightSidebarOpen(true)
+  return true
+}
+
+/** Opens the bot's page with its Chats panel showing; false when its page can't open. */
+export function openBotChatsTab(bot: Bot): boolean {
+  const state = useAppStore.getState()
+  const alreadyOnBotHome = state.activeWorktreeId === folderWorkspaceKey(bot.folderWorkspaceId)
+  if (!alreadyOnBotHome && !openBotHome(bot)) {
+    return false
+  }
+  const { setRightSidebarTab, setRightSidebarOpen } = useAppStore.getState()
+  setRightSidebarTab('bot-chats')
   setRightSidebarOpen(true)
   return true
 }

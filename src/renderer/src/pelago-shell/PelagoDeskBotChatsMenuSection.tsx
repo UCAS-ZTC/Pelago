@@ -1,6 +1,7 @@
 // Active chats and default-collapsed "Finished tasks (N)" group inside PelagoDeskSessionPill's dropdown.
 import { useId, useMemo, useState } from 'react'
 import {
+  Archive,
   ChevronRight,
   FileText,
   MessageSquarePlus,
@@ -15,6 +16,7 @@ import {
   DropdownMenuSeparator
 } from '@/components/ui/dropdown-menu'
 import { openBotSession } from '@/components/bots/bot-session-open'
+import { openBotChatsTab } from '@/components/bots/bot-settings-open'
 import { useBotNewChatLaunch } from '@/components/bots/use-bot-new-chat-launch'
 import { indexChatsBySessionId } from '@/components/bots/use-finished-task-chats'
 import { useRevokeToolPermissions } from '@/components/native-chat/pane/actions/use-revoke-tool-permissions'
@@ -28,14 +30,11 @@ import { useAppStore } from '@/store/index'
 import type { Bot } from '../../../shared/bot-types'
 import { botChatOffersDelete, type BotChatTreeChat } from '../../../shared/bots/bot-chat-tree'
 import {
-  partitionFinishedTaskChats,
   shouldFoldFinishedTaskChat,
   type FinishedTaskFoldContext
 } from '../../../shared/bots/bot-finished-task-chats'
-import {
-  partitionRoutineRunChats,
-  shouldFoldRoutineRunChat
-} from '../../../shared/bots/bot-routine-run-chats'
+import { shouldFoldRoutineRunChat } from '../../../shared/bots/bot-routine-run-chats'
+import { partitionBotChatsWithArchive } from '../../../shared/bots/bot-archived-chats'
 import type { ExecutionHostId } from '../../../shared/execution-host/execution-host'
 import type { Tab } from '../../../shared/workspace-layout/tab-groups/tab-types'
 import { PelagoDeskBotChatRow } from './PelagoDeskBotChatRow'
@@ -177,14 +176,11 @@ export function PelagoDeskBotChatsMenuSection({
       ),
     [bot.hostId, chats, pendingDeletedKeys]
   )
-  const { active: nonFinishedChats, finishedTasks } = useMemo(
-    () => partitionFinishedTaskChats(openChats, (chat) => chat, foldCtx),
+  const { active: activeChats, finishedTasks, routineGroups, archived } = useMemo(
+    () => partitionBotChatsWithArchive(openChats, (chat) => chat, foldCtx),
     [openChats, foldCtx]
   )
-  const { active: activeChats, routineGroups } = useMemo(
-    () => partitionRoutineRunChats(nonFinishedChats, (chat) => chat, foldCtx),
-    [nonFinishedChats, foldCtx]
-  )
+  const archivedCount = archived.length
 
   const solePassiveChat =
     activeChats.length === 1 &&
@@ -194,7 +190,8 @@ export function PelagoDeskBotChatsMenuSection({
   if (
     (activeChats.length === 0 || solePassiveChat) &&
     finishedTasks.length === 0 &&
-    routineGroups.length === 0
+    routineGroups.length === 0 &&
+    archivedCount === 0
   ) {
     return null
   }
@@ -363,6 +360,24 @@ export function PelagoDeskBotChatsMenuSection({
           </div>
         )
       })}
+      {archivedCount > 0 ? (
+        <>
+          <DropdownMenuSeparator />
+          <DropdownMenuItem
+            data-pelago-desk-archived-hint=""
+            onSelect={() => {
+              openBotChatsTab(bot)
+            }}
+          >
+            <Archive className="size-3.5 shrink-0 text-muted-foreground" aria-hidden />
+            <span className="min-w-0 flex-1 truncate text-xs text-muted-foreground">
+              {t('bots.chats.archivedMenuHint', '{{count}} archived — View in Chats', {
+                count: archivedCount
+              })}
+            </span>
+          </DropdownMenuItem>
+        </>
+      ) : null}
       <DropdownMenuSeparator />
     </>
   )

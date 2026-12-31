@@ -5562,7 +5562,12 @@
       "finishedTasksGroup": "已完成的任務（{{count}}）",
       "finishedTasksListAria": "已完成的任務聊天",
       "routineTaskGroup": "{{task}}（{{count}}）",
-      "routineTaskGroupAria": "{{task}} 的執行對話"
+      "routineTaskGroupAria": "{{task}} 的執行對話",
+      "archivedGroup": "已歸檔（{{count}}）",
+      "archivedListAria": "已歸檔的對話",
+      "archivedShowMore": "再顯示 {{count}} 個（還有 {{remaining}} 個）",
+      "archivedShowRemaining": "顯示剩餘 {{count}} 個",
+      "archivedMenuHint": "已歸檔 {{count}} 個，在對話頁查看"
     },
     "settingsView": {
       "memoryFiles_one": "{{count}} 個檔案",

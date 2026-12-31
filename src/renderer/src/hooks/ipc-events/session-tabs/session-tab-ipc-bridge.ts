@@ -22,6 +22,7 @@ import {
 import { resolveBrowserSessionTabTarget } from '../browser/browser-session-tab-target'
 import { resolveWindowTabIdForHostTab } from './host-session-tab-target'
 import { moveTerminalPaneToNewTabForClient } from '@/components/terminal-pane/layout/detach/terminal-pane-move-request-routing'
+import { registerArchivedChatTabCloseHandler } from './archived-chat-tab-close-handler'
 
 export function registerSessionTabIpcBridge(unsubs: (() => void)[]): void {
   unsubs.push(
@@ -148,6 +149,7 @@ export function registerSessionTabIpcBridge(unsubs: (() => void)[]): void {
   )
 
   registerTerminalPaneMoveRequests(unsubs)
+  registerArchivedChatTabCloseHandler(unsubs)
 }
 
 /** Moves a client's pane in this window, which owns the layout, and answers main with the result. */

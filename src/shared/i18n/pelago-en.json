@@ -2541,7 +2541,12 @@
       "finishedTasksGroup": "Finished tasks ({{count}})",
       "finishedTasksListAria": "Finished task chats",
       "routineTaskGroup": "{{task}} ({{count}})",
-      "routineTaskGroupAria": "{{task}} runs"
+      "routineTaskGroupAria": "{{task}} runs",
+      "archivedGroup": "Archived ({{count}})",
+      "archivedListAria": "Archived chats",
+      "archivedShowMore": "Show {{count}} more ({{remaining}} left)",
+      "archivedShowRemaining": "Show {{count}} more",
+      "archivedMenuHint": "{{count}} archived — View in Chats"
     }
   },
   "browser": {

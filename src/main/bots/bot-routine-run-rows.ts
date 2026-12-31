@@ -5,6 +5,7 @@ import { latestLiveAgentStatusRowsByPaneKey } from '../../shared/agent-status/li
 import type { Bot } from '../../shared/bot-types'
 import type { BotChatRow } from '../../shared/bots/bot-chat-row'
 import { shouldFoldRoutineRunChat } from '../../shared/bots/bot-routine-run-chats'
+import { isArchivedChat } from '../../shared/bots/bot-archived-chats'
 import { createCanonicalOrcaSessionResolver } from '../runtime/orchestration/addressing/session-lineage/canonical-orca-session-id'
 import type { AgentSessionRecordReader } from '../runtime/orchestration/addressing/session-lineage/structured-session-lineage'
 import type { OrcaRuntimeService } from '../runtime/orca-runtime'
@@ -89,20 +90,17 @@ export async function annotateBotChatRowsWithRoutineRuns(
         : statusRow?.state === 'working'
           ? ('replying' as const)
           : ('idle' as const)
-    const folded =
-      !row.closed &&
-      shouldFoldRoutineRunChat(
-        {
-          chatId: row.id,
-          ...(liveSessionId && liveSessionId !== row.id ? { liveSessionId } : {}),
-          home: row.home,
-          self: row.self,
-          live,
-          lastActiveAt: row.lastActivityAt,
-          routineRun: rr
-        },
-        { now }
-      )
+    const candidate = {
+      chatId: row.id,
+      ...(liveSessionId && liveSessionId !== row.id ? { liveSessionId } : {}),
+      home: row.home,
+      self: row.self,
+      live,
+      lastActiveAt: row.lastActivityAt,
+      routineRun: rr
+    }
+    const folded = !row.closed && shouldFoldRoutineRunChat(candidate, { now })
+    const archived = !row.closed && isArchivedChat(candidate, { now })
     return {
       ...row,
       routineRun: {
@@ -112,7 +110,8 @@ export async function annotateBotChatRowsWithRoutineRuns(
         runId: rr.runId,
         finishedAt: rr.finishedAt,
         folded
-      }
+      },
+      ...(archived ? { archived: true as const } : {})
     }
   })
 }
