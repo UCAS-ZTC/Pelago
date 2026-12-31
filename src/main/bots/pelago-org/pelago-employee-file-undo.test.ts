@@ -384,10 +384,10 @@ describe('Conflict detection (owner, other chat, other employee) & even_if_chang
     await writeFile(sharedFile, 'v0 baseline', 'utf8')
 
     const ctxA = h.makeDirectCtx(runtime, h.bots[0]!, h.homeA, { turnId: 't1' })
-    await runDirectTool(ctxA, 'write_file', { path: sharedFile, content: 'v1 Nora' })
+    await runDirectTool(ctxA, 'edit_file', { path: sharedFile, old_text: 'v0 baseline', new_text: 'v1 Nora' })
 
     const ctxB = h.makeDirectCtx(runtime, h.bots[1]!, h.homeB, { turnId: 't2' })
-    await runDirectTool(ctxB, 'write_file', { path: sharedFile, content: 'v2 Liam' })
+    await runDirectTool(ctxB, 'edit_file', { path: sharedFile, old_text: 'v1 Nora', new_text: 'v2 Liam' })
 
     const ctxAUndo = h.makeDirectCtx(runtime, h.bots[0]!, h.homeA, { turnId: 't3' })
     const blocked = await runDirectTool(ctxAUndo, 'undo_file_change', { path: sharedFile })
@@ -409,7 +409,7 @@ describe('Conflict detection (owner, other chat, other employee) & even_if_chang
     await writeFile(sharedFile, 'v0', 'utf8')
 
     const ctxB = h.makeDirectCtx(runtime, h.bots[1]!, h.homeB, { turnId: 't1' })
-    await runDirectTool(ctxB, 'write_file', { path: sharedFile, content: 'v1 Liam' })
+    await runDirectTool(ctxB, 'edit_file', { path: sharedFile, old_text: 'v0', new_text: 'v1 Liam' })
 
     const ctxA = h.makeDirectCtx(runtime, h.bots[0]!, h.homeA, { turnId: 't2' })
     const res = await runDirectTool(ctxA, 'undo_file_change', { path: sharedFile, even_if_changed: true })

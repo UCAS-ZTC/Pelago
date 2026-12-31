@@ -26,6 +26,7 @@ import {
   type PreExecutionAuditState
 } from './pelago-direct-tool-exec-gate'
 import { withApprovedSensitiveReadPath } from './pelago-direct-path-sandbox'
+import { bindSharedFileWriteInspector } from './pelago-direct-shared-file-guard'
 import {
   executeDirectSandboxedTool,
   type DirectToolExecutionOutput
@@ -215,6 +216,7 @@ export async function dispatchDirectSandboxedToolCall(args: {
       governancePolicy,
       vaultSecrets: liveCtx.secrets,
       undoFileChange: liveCtx.pelagoDirectCollab?.executionGovernance?.undoFileChange,
+      inspectSharedFileWrite: bindSharedFileWriteInspector(liveCtx.pelagoDirectCollab?.executionGovernance),
       ...(pinnedVaultApproval ? { pinnedVaultApproval } : {}),
       ...(pinnedBrowserTarget ? { pinnedBrowserTarget } : {}),
       ...(scriptPins?.length ? { scriptPins } : {})

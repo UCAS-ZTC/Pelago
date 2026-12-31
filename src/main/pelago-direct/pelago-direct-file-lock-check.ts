@@ -1,7 +1,7 @@
 // Office lock-file (~$ / .~lock.*#) and read-only attribute checks with plain-language messages.
 import { lstat } from 'node:fs/promises'
 import { basename, dirname, extname, join } from 'node:path'
-import { writeFileDurable } from '../filesystem/durable-file-write'
+import { writeFileDurableOrExclusive } from './pelago-direct-exclusive-file-write'
 import { isENOENT } from '../filesystem/local-file-io/filesystem-path-containment'
 import { windowsFsPath } from '../wsl/filesystem/wsl-unc-drive-fs-path'
 import type { DirectWriteSandboxOptions } from './pelago-direct-writable-allowlist'
@@ -163,10 +163,11 @@ export async function writeFileDurableWithLockCheck(
   tmpPath: string,
   fsTarget: string,
   displayPath: string,
-  data: string | Uint8Array
+  data: string | Uint8Array,
+  exclusive = false
 ): Promise<void> {
   try {
-    await writeFileDurable(tmpPath, fsTarget, data)
+    await writeFileDurableOrExclusive(tmpPath, fsTarget, data, exclusive)
   } catch (error) {
     if (error instanceof FriendlyFileLockError) {
       throw error

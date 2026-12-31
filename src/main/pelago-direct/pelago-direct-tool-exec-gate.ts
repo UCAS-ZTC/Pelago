@@ -17,6 +17,7 @@ import {
   type OrdinaryWorkShellAssessment
 } from './pelago-direct-ordinary-work'
 import { PAUSED_EMPLOYEE_TOOL_REASON } from './pelago-direct-paused-employee'
+import { precheckSharedFileCreationGate } from './pelago-direct-shared-file-guard'
 import { readFailureReason } from './pelago-direct-read-precheck'
 import type { PendingDirectToolCall } from './pelago-direct-stream-iteration'
 import {
@@ -92,6 +93,8 @@ export async function evaluateExecutionGovernanceGate(
   if (externalGate) {
     return isActorPaused() ? { kind: 'deny', reason: PAUSED_EMPLOYEE_TOOL_REASON } : externalGate
   }
+  const sharedFileGate = await precheckSharedFileCreationGate(call, parsedArgs, ctx, bridge)
+  if (sharedFileGate) { return sharedFileGate }
   let isIsolatedGitWorktree = false
   let preGitCheck: Awaited<ReturnType<NonNullable<typeof bridge>['capturePreGitCommit']>> = null
   const shellCwd =

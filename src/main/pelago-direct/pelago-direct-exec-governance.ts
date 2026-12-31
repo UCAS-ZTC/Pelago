@@ -18,6 +18,7 @@ import {
   capturePreMutationFileSnapshot
 } from '../bots/pelago-org/pelago-exec-snapshot-store'
 import { executeEmployeeFileUndo } from '../bots/pelago-org/pelago-employee-file-undo'
+import { evaluateSharedFileWriteGuard } from '../bots/pelago-org/pelago-shared-file-overwrite-policy'
 import { workflowApprovalOfCall } from '../bots/pelago-pipelines/pelago-workflow-tool-approval'
 import type { OrcaRuntimeService } from '../runtime/orca-runtime'
 import { requestExecutionApprovalOnHost } from './pelago-direct-exec-approval-request'
@@ -175,6 +176,8 @@ export function createPelagoDirectExecutionGovernanceBridge(
     },
 
     undoFileChange: (input) => executeEmployeeFileUndo(runtime, input),
+
+    inspectSharedFileWrite: (input) => evaluateSharedFileWriteGuard(runtime, input),
 
     capturePreGitCommit: async ({ command, worktreeId, cwd }) => {
       if (!worktreeId || !isGitCommitShellCommand(command)) {

@@ -77,7 +77,7 @@ it('reads patches from the item they were announced with', () => {
       {
         kind: 'several',
         actions: [
-          { kind: 'write', paths: ['/h/b.md'] },
+          { kind: 'write', paths: ['/h/b.md'], wholeFile: true },
           { kind: 'delete', paths: ['/h/a.md'] }
         ]
       },

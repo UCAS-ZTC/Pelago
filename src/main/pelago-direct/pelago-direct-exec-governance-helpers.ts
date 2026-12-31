@@ -11,8 +11,13 @@ import type { RecoveredPreFileState } from '../bots/pelago-org/pelago-exec-snaps
 import type { EmployeeFileUndoInput, EmployeeFileUndoResult } from '../bots/pelago-org/pelago-employee-file-undo-types'
 import type {
   OwnerSaidSoApproval,
-  OwnerSaidSoCheckInput
+  OwnerSaidSoCheckInput,
+  OwnerVerifiedMessage
 } from '../bots/pelago-org/pelago-owner-said-so'
+import type {
+  SharedFileOverwriteDecision,
+  SharedFileWriteInspectInput
+} from '../bots/pelago-org/pelago-shared-file-overwrite-policy'
 import { pelagoCompanyExportsDir } from '../bots/pelago-shared-deliverables'
 import type { WorkflowCallApproval } from '../bots/pelago-pipelines/pelago-workflow-tool-approval'
 import { pelagoPipelineSnapshotsRoot } from '../bots/pelago-pipelines/pelago-pipeline-folder-snapshot'
@@ -186,6 +191,17 @@ export type PelagoDirectExecutionGovernanceBridge = {
 
   /** Chat-approved writable external folders/files persisted on approved proposals for `sessionId`. */
   approvedExternalWritePlaces?: (sessionId: string) => Promise<{ dirs: string[]; files: string[] }>
+
+  /** Evaluates whether a whole-file creation tool may write into a shared folder without clobbering another employee's file. */
+  inspectSharedFileWrite?: (
+    input: SharedFileWriteInspectInput
+  ) => Promise<SharedFileOverwriteDecision>
+
+  /** Optional verified owner-message reader override used when checking explicit overwrite instructions. */
+  readVerifiedOwnerMessages?: (
+    sessionId: string,
+    turnId?: string
+  ) => Promise<OwnerVerifiedMessage[]>
 }
 
 export function resolveGovernanceActorInfo(

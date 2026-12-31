@@ -29,7 +29,7 @@ import { isOrdinaryWorkShellCommand, type OrdinaryWorkShellAssessment } from './
 import { isSafeIsolatedWorkerCheckCommand, isSafeSingleStructuredWorkerCommand } from './pelago-direct-bot-report-command'
 import { isGovernedBotCommand } from './pelago-direct-bot-text-file'
 import { ownFileMove } from './pelago-direct-own-file-moves'
-import { employeeToolCommandPathRefusal } from './pelago-direct-engine-commands'
+import { directBotShellPathRefusal } from './pelago-direct-engine-commands'
 import { isShortSleepCommand } from './pelago-cli-command-check'
 import { isPelagoBotRunResultShellCommand } from './pelago-cli-host-command'
 import { classifyPelagoBrowserCliWebGate } from './pelago-cli-browser-web-gate'
@@ -260,7 +260,7 @@ export function classifyDirectToolPolicy(
     }
   }
   if (toolName === 'run_shell' && ctx.isBotSession === true && ctx.actsForOwner === true) {
-    const toolPathRefusal = employeeToolCommandPathRefusal(rawCmd, ctx)
+    const toolPathRefusal = directBotShellPathRefusal(rawCmd, rawCwd || undefined, ctx)
     if (toolPathRefusal) { return { decision: 'deny', reason: toolPathRefusal } }
     const browserCli = classifyPelagoBrowserCliWebGate(rawCmd, ctx)
     if (browserCli?.kind === 'deny') { return { decision: 'deny', reason: browserCli.reason } }

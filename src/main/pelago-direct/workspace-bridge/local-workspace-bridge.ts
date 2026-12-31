@@ -111,7 +111,7 @@ export class LocalWorkspaceBridge implements DirectWorkspaceBridge {
     opts?.signal?.throwIfAborted()
     await verifyDirectTargetBeforeMutate(realRoot, fsTarget)
     const written = prior.status === 'text' ? withLineEndingsOf(prior.text, content) : content
-    await writeFileDurableWithLockCheck(buildDirectTmpWritePath(fsTarget), fsTarget, displayPath, written)
+    await writeFileDurableWithLockCheck(buildDirectTmpWritePath(fsTarget), fsTarget, displayPath, written, opts?.exclusiveCreate === true)
     const diff =
       prior.status === 'opaque'
         ? undefined

@@ -197,6 +197,6 @@ async function doWork(
   const target = await resolveVaultDownloadTarget(work.to, ctx, { mustBeNew: true })
   const bytes = await onServer(signal, (client) => fetchFile(client, { from: work.from, signal }))
   await checkFetched(bytes, basename(target.targetPath), secrets)
-  await writeVaultDownload(target, bytes)
+  await writeVaultDownload(target, bytes, true)
   return { text: scrub(`Copied ${work.from} (${bytes.byteLength} bytes) to ${target.targetPath}.`), isError: false }
 }

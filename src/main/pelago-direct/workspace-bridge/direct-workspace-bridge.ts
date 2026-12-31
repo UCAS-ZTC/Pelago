@@ -37,6 +37,7 @@ export type DirectBridgeWriteOptions = {
   signal?: AbortSignal
   writableAllowedDirs?: readonly string[]
   externalWriteScope?: ExternalWriteScope
+  exclusiveCreate?: boolean
 }
 
 export type DirectBridgeListArgs = {

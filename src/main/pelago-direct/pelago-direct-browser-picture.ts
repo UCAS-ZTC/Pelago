@@ -1,6 +1,7 @@
 // Saves a picture of the controlled browser as a file, for the built-in tool and its command alike.
 import { writeFile } from 'node:fs/promises'
 import { ensureSandboxedParentDir, resolveSandboxedWritePath } from './pelago-direct-path-sandbox'
+import { checkNewOnlySharedDeliverableCollision } from './pelago-direct-shared-file-guard'
 import type { DirectToolExecutionOutput, DirectToolRunContext } from './pelago-direct-tool-runner'
 
 type BrowserPicture = { mediaType: string; data: string }
@@ -25,7 +26,8 @@ async function savePicture(
   } catch (error) {
     // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: only `code` is read, and it may be absent.
     if ((error as NodeJS.ErrnoException).code === 'EEXIST') {
-      throw new Error('there is a file of that name already. Choose another name.', { cause: error })
+      const collision = await checkNewOnlySharedDeliverableCollision(resolved.targetPath, 'browser_screenshot', ctx)
+      throw new Error(collision ?? 'there is a file of that name already. Choose another name.', { cause: error })
     }
     throw error
   }

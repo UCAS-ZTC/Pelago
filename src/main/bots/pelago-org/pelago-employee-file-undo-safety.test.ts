@@ -176,8 +176,8 @@ describe('Restart, missing snapshots, symlinks, casing/Unicode, and shared/depar
     await writeFile(deptFile, 'dept v0', 'utf8')
 
     const t1 = h.makeDirectCtx(runtime, h.bots[0]!, h.homeA, { turnId: 'turn-1' })
-    await runDirectTool(t1, 'write_file', { path: sharedFile, content: 'shared v1' })
-    await runDirectTool(t1, 'write_file', { path: deptFile, content: 'dept v1' })
+    await runDirectTool(t1, 'edit_file', { path: sharedFile, old_text: 'shared v0', new_text: 'shared v1' })
+    await runDirectTool(t1, 'edit_file', { path: deptFile, old_text: 'dept v0', new_text: 'dept v1' })
 
     const t2 = h.makeDirectCtx(runtime, h.bots[0]!, h.homeA, { turnId: 'turn-2' })
     expect((await runDirectTool(t2, 'undo_file_change', { path: sharedFile })).isError).toBe(false)
@@ -205,12 +205,12 @@ describe('Delegation undo, permissions, strict-mode zero approval, edge cases, a
       sessionId: 'chat-bot-sub-del1',
       turnId: 'sub-turn-1'
     })
-    await runDirectTool(subCtx, 'write_file', { path: delFile, content: 'sub edit 1' })
+    await runDirectTool(subCtx, 'edit_file', { path: delFile, old_text: 'before delegation', new_text: 'sub edit 1' })
     const subCtx2 = h.makeDirectCtx(runtime, h.bots[2]!, h.homeSub, {
       sessionId: 'chat-bot-sub-del1',
       turnId: 'sub-turn-2'
     })
-    await runDirectTool(subCtx2, 'write_file', { path: delFile, content: 'sub edit 2' })
+    await runDirectTool(subCtx2, 'edit_file', { path: delFile, old_text: 'sub edit 1', new_text: 'sub edit 2' })
     expect(h.getStore().listFileAudits(5)[0]?.delegationId).toBe(del.delegationId)
 
     const mgrCtx = h.makeDirectCtx(runtime, h.bots[0]!, h.homeA, {
@@ -227,7 +227,7 @@ describe('Delegation undo, permissions, strict-mode zero approval, edge cases, a
       sessionId: 'chat-bot-sub-other',
       turnId: 'sub-own-1'
     })
-    await runDirectTool(subOwnCtx, 'write_file', { path: otherFile, content: 'sub independent' })
+    await runDirectTool(subOwnCtx, 'edit_file', { path: otherFile, old_text: 'v0', new_text: 'sub independent' })
     const mgrRefused = await runDirectTool(mgrCtx, 'undo_file_change', { path: otherFile })
     expect(mgrRefused.isError).toBe(true)
     expect(await readFile(otherFile, 'utf8')).toBe('sub independent')
@@ -326,7 +326,7 @@ describe('Delegation undo, permissions, strict-mode zero approval, edge cases, a
       sessionId: 'chat-bot-grand-d2',
       turnId: 'grand-t1'
     })
-    await runDirectTool(grandCtx, 'write_file', { path: sharedFile, content: 'v1 by grandchild' })
+    await runDirectTool(grandCtx, 'edit_file', { path: sharedFile, old_text: 'v0 chain', new_text: 'v1 by grandchild' })
 
     const topCtx = h.makeDirectCtx(runtime, h.bots[0]!, h.homeA, { sessionId: 'chat-bot-a-1', turnId: 'top-t2' })
     expect((await runDirectTool(topCtx, 'undo_file_change', { path: sharedFile })).isError).toBe(false)
@@ -461,9 +461,9 @@ describe('Delegation undo, permissions, strict-mode zero approval, edge cases, a
     const sharedFile = join(h.sharedDir, 'interleaved.txt')
     await writeFile(sharedFile, 'v0', 'utf8')
 
-    await runDirectTool(h.makeDirectCtx(runtime, h.bots[0]!, h.homeA, { turnId: 'a1' }), 'write_file', { path: sharedFile, content: 'v1 Nora' })
-    await runDirectTool(h.makeDirectCtx(runtime, h.bots[1]!, h.homeB, { turnId: 'b1' }), 'write_file', { path: sharedFile, content: 'v2 Liam' })
-    await runDirectTool(h.makeDirectCtx(runtime, h.bots[0]!, h.homeA, { turnId: 'a2' }), 'write_file', { path: sharedFile, content: 'v3 Nora' })
+    await runDirectTool(h.makeDirectCtx(runtime, h.bots[0]!, h.homeA, { turnId: 'a1' }), 'edit_file', { path: sharedFile, old_text: 'v0', new_text: 'v1 Nora' })
+    await runDirectTool(h.makeDirectCtx(runtime, h.bots[1]!, h.homeB, { turnId: 'b1' }), 'edit_file', { path: sharedFile, old_text: 'v1 Nora', new_text: 'v2 Liam' })
+    await runDirectTool(h.makeDirectCtx(runtime, h.bots[0]!, h.homeA, { turnId: 'a2' }), 'edit_file', { path: sharedFile, old_text: 'v2 Liam', new_text: 'v3 Nora' })
 
     const ctxAUndo = h.makeDirectCtx(runtime, h.bots[0]!, h.homeA, { turnId: 'a3' })
     const crossBlocked = await runDirectTool(ctxAUndo, 'undo_file_change', { path: sharedFile, steps: 2 })

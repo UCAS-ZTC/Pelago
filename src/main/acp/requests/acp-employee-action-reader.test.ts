@@ -101,13 +101,18 @@ it('reads the two ways agy names one Windows file as one, and leaves such a fold
       content: [{ type: 'diff', path, oldText: 'one\n', newText: 'NEW\n' }]
     })
   const onWindows = written('D:\\work\\old.txt', '/D:/work/old.txt')
-  expect(readAcpEmployeeAction(onWindows)).toEqual({ kind: 'write', paths: ['D:\\work\\old.txt'] })
+  expect(readAcpEmployeeAction(onWindows)).toEqual({
+    kind: 'write',
+    paths: ['D:\\work\\old.txt'],
+    wholeFile: true
+  })
   expect(acpCallFileChanges(onWindows)).toMatchObject([{ path: 'D:/work/old.txt', oldText: 'one\n' }])
   if (process.platform !== 'win32') {
     const elsewhere = written('/work/old.txt', '/D:/work/old.txt')
     expect(readAcpEmployeeAction(elsewhere)).toEqual({
       kind: 'write',
-      paths: ['/work/old.txt', '/D:/work/old.txt']
+      paths: ['/work/old.txt', '/D:/work/old.txt'],
+      wholeFile: true
     })
   }
 })
