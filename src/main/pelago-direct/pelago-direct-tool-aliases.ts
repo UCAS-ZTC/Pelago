@@ -1,67 +1,47 @@
 // Curated tool-name & argument-name alias tables, high-risk parameter redlines & typo matching (W1-02).
+import { mergeOrderedNames, mergeOrderedRecord } from '../../shared/pelago-tools'
 import type { ModelFabricIrTool } from '../model-fabric/model-fabric-ir-types'
+import { cardNoFuzzyToolTargets, cardToolAliasEntries } from '../pelago-tools'
+import {
+  HIGH_RISK_COMPOUND_TOKENS,
+  HIGH_RISK_TOOL_PARAMETERS,
+  SAFE_ARG_KEY_ALIASES
+} from './pelago-direct-tool-alias-tables'
 
-/**
- * SECURITY REDLINE: High-risk/destructive parameter names that MUST NEVER be auto-guessed,
- * fuzzy-renamed into, coerced from strings into truthy flags, or auto-filled with defaults.
- */
-export const HIGH_RISK_TOOL_PARAMETERS: ReadonlySet<string> = new Set([
-  'command',
-  'url',
-  'delete',
-  'force',
-  'overwrite',
-  'rm',
-  'path',
-  'save_as',
-  'cwd',
-  'submit',
-  'method'
-])
+export { HIGH_RISK_TOOL_PARAMETERS, SAFE_ARG_KEY_ALIASES }
 
-/** Token-level high-risk terms matched inside compound snake_case / kebab-case / camelCase keys. */
-const HIGH_RISK_COMPOUND_TOKENS: ReadonlySet<string> = new Set([
-  'command',
-  'cmd',
-  'url',
-  'uri',
-  'endpoint',
-  'delete',
-  'force',
-  'overwrite',
-  'rm',
-  'path',
-  'save_as',
-  'cwd',
-  'workdir',
-  'submit',
-  'method',
-  'destroy',
-  'purge',
-  'drop'
-])
-
-/** Destructive or side-effecting tools that must NEVER be fuzzy-guessed via edit-distance typo matching. */
-export const NO_FUZZY_TOOL_TARGETS: ReadonlySet<string> = new Set([
+/** Hand-written destructive/side-effecting tools not yet migrated to tool cards. */
+export const HANDWRITTEN_NO_FUZZY_TOOL_TARGETS = [
   'delete_file',
   'run_shell',
   'write_file',
   'edit_file',
-  'create_document',
   'edit_document',
   'create_spreadsheet',
   'edit_spreadsheet',
   'edit_presentation',
-  'vault_http_request',
-  'server_run',
   'server_copy',
   'im_send_file',
   'a2a_delegate',
-  'delegation_dispatch',
   'code_task_start',
   'browser_click',
   'browser_type'
-])
+] as const
+
+/** Destructive or side-effecting tools that must NEVER be fuzzy-guessed via edit-distance typo matching. */
+export const NO_FUZZY_TOOL_TARGETS: ReadonlySet<string> = new Set(
+  mergeOrderedNames({
+    tableName: 'NO_FUZZY_TOOL_TARGETS',
+    generated: cardNoFuzzyToolTargets(),
+    handwritten: HANDWRITTEN_NO_FUZZY_TOOL_TARGETS,
+    insertBefore: {
+      create_document: 'edit_document',
+      vault_http_request: 'server_copy',
+      server_run: 'server_copy',
+      delegation_dispatch: 'code_task_start'
+    }
+  })
+)
 const TOOL_NAMESPACE_RE = /^[A-Za-z0-9_-]+(?:[:./][A-Za-z0-9_-]+)*[:./]([A-Za-z0-9_-]+)$/
 
 export const normalizeToolIdent = (raw: string): string =>
@@ -91,8 +71,8 @@ export function isNoFuzzyToolTarget(toolName: string): boolean {
   return NO_FUZZY_TOOL_TARGETS.has(lower) || lower.startsWith('mcp__')
 }
 
-/** Curated safe tool-name aliases (normalized -> candidate Pelago Direct tool names). */
-export const SAFE_TOOL_NAME_ALIASES: Readonly<Record<string, readonly string[]>> = {
+/** Hand-written safe tool-name aliases not yet migrated to tool cards. */
+export const HANDWRITTEN_SAFE_TOOL_NAME_ALIASES: Readonly<Record<string, readonly string[]>> = {
   read: ['read_file'],
   viewfile: ['read_file'],
   openfile: ['read_file'],
@@ -103,9 +83,6 @@ export const SAFE_TOOL_NAME_ALIASES: Readonly<Record<string, readonly string[]>>
   writetofile: ['write_file'],
   createfile: ['write_file'],
   savefile: ['write_file'],
-  createdocx: ['create_document'],
-  createword: ['create_document'],
-  createworddocument: ['create_document'],
   editdocx: ['edit_document'],
   editword: ['edit_document'],
   editworddocument: ['edit_document'],
@@ -146,68 +123,26 @@ export const SAFE_TOOL_NAME_ALIASES: Readonly<Record<string, readonly string[]>>
   searchcontent: ['grep'],
   searchtext: ['grep'],
   findinfiles: ['grep'],
-  searchweb: ['web_search'],
-  googlesearch: ['web_search'],
   fetch: ['web_fetch'],
   fetchurl: ['web_fetch'],
   askuser: ['ask_user_question'],
   askquestion: ['ask_user_question']
 }
 
-/**
- * Curated safe argument-name aliases (normalized -> candidate schema property names).
- * NEVER maps into high-risk/destructive targets (`command`, `url`, `delete`, `force`, `overwrite`, `rm`, `path`, `cwd`, `submit`, `method`).
- */
-export const SAFE_ARG_KEY_ALIASES: Readonly<Record<string, readonly string[]>> = {
-  startline: ['start_line'],
-  fromline: ['start_line'],
-  offset: ['start_line'],
-  endline: ['end_line'],
-  toline: ['end_line'],
-  startpage: ['start_page'],
-  endpage: ['end_page'],
-  sheetname: ['sheet_name'],
-  sheet: ['sheet_name'],
-  outlineonly: ['outline_only'],
-  exactpages: ['exact_pages'],
-  maxresults: ['max_results'],
-  maxcount: ['max_results'],
-  limit: ['max_results'],
-  headlimit: ['max_results'],
-  casesensitive: ['case_sensitive'],
-  globpattern: ['glob', 'pattern'],
-  filepattern: ['glob'],
-  include: ['glob'],
-  searchpattern: ['pattern'],
-  regexp: ['pattern'],
-  search: ['pattern', 'query', 'old_text'],
-  keyword: ['query', 'pattern'],
-  timeout: ['timeout_ms'],
-  contents: ['content'],
-  content: ['markdown'],
-  body: ['content', 'markdown'],
-  text: ['content', 'text', 'markdown'],
-  oldstring: ['old_text'],
-  oldstr: ['old_text'],
-  original: ['old_text'],
-  originalstring: ['old_text'],
-  searchtext: ['old_text'],
-  find: ['old_text'],
-  before: ['old_text'],
-  newstring: ['new_text'],
-  newstr: ['new_text'],
-  replacement: ['new_text'],
-  replacementstring: ['new_text'],
-  replacetext: ['new_text'],
-  after: ['new_text'],
-  updated: ['new_text'],
-  all: ['replace_all'],
-  global: ['replace_all'],
-  edits: ['hashline_edits'],
-  lineedits: ['hashline_edits'],
-  usehashline: ['hashline'],
-  hashlines: ['hashline']
-}
+/** Curated safe tool-name aliases (normalized -> candidate Pelago Direct tool names). */
+export const SAFE_TOOL_NAME_ALIASES: Readonly<Record<string, readonly string[]>> =
+  mergeOrderedRecord({
+    tableName: 'SAFE_TOOL_NAME_ALIASES',
+    generated: cardToolAliasEntries(),
+    handwritten: Object.entries(HANDWRITTEN_SAFE_TOOL_NAME_ALIASES),
+    insertBefore: {
+      createdocx: 'editdocx',
+      createword: 'editdocx',
+      createworddocument: 'editdocx',
+      searchweb: 'fetch',
+      googlesearch: 'fetch'
+    }
+  })
 
 export function isBoundedEditDistanceOne(a: string, b: string): boolean {
   if (a === b) {

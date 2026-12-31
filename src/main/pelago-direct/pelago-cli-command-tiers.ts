@@ -6,18 +6,21 @@
 // - `owner`: hiring/firing/editing people, company rules/shared settings, tools/secrets, approvals,
 //   outbound actions, publishing, spending, installs, terminal/desktop/Chrome/emulator control, and anything uncertain.
 
+import { mergeOrderedRecord } from '../../shared/pelago-tools'
+import { cardCliCommandTierEntries } from '../pelago-tools'
+
 export type PelagoCliCommandTier = 'view' | 'routine' | 'host' | 'owner'
 
-const tiers: Record<string, PelagoCliCommandTier> = {}
+const handwrittenTiers: Record<string, PelagoCliCommandTier> = {}
 
 function put(tier: PelagoCliCommandTier, prefix: string, leaves: string): void {
   const base = prefix ? `${prefix} ` : ''
   for (const leaf of leaves.trim().split(/\s+/).filter(Boolean)) {
     const key = leaf === '.' ? prefix : `${base}${leaf}`
-    if (Object.hasOwn(tiers, key)) {
+    if (Object.hasOwn(handwrittenTiers, key)) {
       throw new Error(`Duplicate Pelago CLI command classification: ${key}`)
     }
-    tiers[key] = tier
+    handwrittenTiers[key] = tier
   }
 }
 
@@ -64,7 +67,7 @@ put('view', 'linear project', 'list')
 put('view', 'linear team', 'list members states labels')
 
 // Tier 2: employee's own everyday actions (host RBAC and policies still enforce who may do what).
-put('routine', 'bot', 'report escalate dispatch suggest memory-write skill-write')
+put('routine', 'bot', 'report escalate suggest memory-write skill-write')
 put('routine', 'bot item', 'add set comment done cancel')
 put('routine', 'bot card', 'upsert patch')
 put('routine', 'bot artifact', 'extract verify')
@@ -74,8 +77,8 @@ put('routine', 'bot pipeline', 'upsert create confirm try discard run pause resu
 put('routine', 'bot approval', 'decide request')
 put('routine', 'bot model', 'stop')
 put('routine', 'bot delegation', 'accept reject cancel ask answer progress')
-put('routine', 'bot doc', 'write edit undo')
-put('routine', 'bot web', 'search read')
+put('routine', 'bot doc', 'edit undo')
+put('routine', 'bot web', 'read')
 put('routine', 'bot browser', 'open scroll screenshot')
 put('routine', 'orchestration', 'send reply task-update worker-start check')
 
@@ -93,9 +96,8 @@ put('host', 'bot artifact', 'remove')
 put('host', 'bot card', 'remove')
 put('host', 'bot pipeline', 'remove schedule')
 put('host', 'bot im', 'send-file')
-put('host', 'bot vault', 'request')
 put('host', 'bot company-tool', 'add')
-put('host', 'bot server', 'run copy')
+put('host', 'bot server', 'copy')
 put('host', 'bot email', 'draft')
 put('host', 'bot a2a', 'delegate')
 put('host', 'bot browser', 'click type')
@@ -196,7 +198,23 @@ put('owner', 'worktree', 'activate rm create set')
 put('owner', 'event', 'replay')
 put('owner', 'event webhook', 'enable disable')
 
-export const PELAGO_CLI_COMMAND_TIERS: Readonly<Record<string, PelagoCliCommandTier>> = tiers
+export const HANDWRITTEN_CLI_COMMAND_TIERS: Readonly<Record<string, PelagoCliCommandTier>> =
+  handwrittenTiers
+
+export const PELAGO_CLI_COMMAND_TIERS: Readonly<Record<string, PelagoCliCommandTier>> =
+  mergeOrderedRecord({
+    tableName: 'PELAGO_CLI_COMMAND_TIERS',
+    generated: cardCliCommandTierEntries(),
+    handwritten: Object.entries(HANDWRITTEN_CLI_COMMAND_TIERS),
+    allowSharedGeneratedKeys: true,
+    insertBefore: {
+      'bot dispatch': 'bot suggest',
+      'bot doc write': 'bot doc edit',
+      'bot web search': 'bot web read',
+      'bot vault request': 'bot company-tool add',
+      'bot server run': 'bot server copy'
+    }
+  })
 
 /** Every alias declared in `src/cli/specs`, mapped to its canonical command key. */
 export const PELAGO_CLI_COMMAND_ALIASES: Readonly<Record<string, string>> = {
@@ -225,12 +243,18 @@ export const PELAGO_CLI_COMMAND_ALIASES: Readonly<Record<string, string>> = {
 
 function buildCommandGroups(): Set<string> {
   const groups = new Set<string>()
-  const allKeys = [...Object.keys(tiers), ...Object.keys(PELAGO_CLI_COMMAND_ALIASES)]
+  const allKeys = [
+    ...Object.keys(PELAGO_CLI_COMMAND_TIERS),
+    ...Object.keys(PELAGO_CLI_COMMAND_ALIASES)
+  ]
   for (const key of allKeys) {
     const parts = key.split(' ')
     for (let len = 1; len < parts.length; len += 1) {
       const prefix = parts.slice(0, len).join(' ')
-      if (!Object.hasOwn(tiers, prefix) && !Object.hasOwn(PELAGO_CLI_COMMAND_ALIASES, prefix)) {
+      if (
+        !Object.hasOwn(PELAGO_CLI_COMMAND_TIERS, prefix) &&
+        !Object.hasOwn(PELAGO_CLI_COMMAND_ALIASES, prefix)
+      ) {
         groups.add(prefix)
       }
     }

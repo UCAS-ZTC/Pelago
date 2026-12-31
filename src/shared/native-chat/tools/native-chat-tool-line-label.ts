@@ -1,3 +1,4 @@
+import { SHARED_TOOL_CARD_BY_NAME, type PelagoToolLineLabelSpec } from '../../pelago-tools'
 import { nativeChatCommandLanguage } from './native-chat-command-language'
 import { isNativeChatFileCountPath } from './native-chat-edit-patch-files'
 import { nativeChatToolCategory } from './native-chat-tool-icon'
@@ -66,6 +67,58 @@ function phaseVerb<T extends NativeChatToolRowVerb>(
   return phase.failed ? verbs.failed : null
 }
 
+export const HANDWRITTEN_LINE_LABEL_TOOLS = [
+  'a2a_delegate',
+  'a2a_list_peers',
+  'server_copy',
+  'vault_list_credentials',
+  'im_send_file',
+  'webfetch',
+  'web_fetch',
+  'browser_open',
+  'browser_snapshot',
+  'browser_click',
+  'browser_type',
+  'browser_scroll',
+  'browser_screenshot'
+] as const
+
+function applyCardLineLabel(
+  spec: Exclude<PelagoToolLineLabelSpec, { kind: 'category_default' }>,
+  input: unknown,
+  fallbackTarget: string,
+  phase: { running: boolean; completed: boolean; failed: boolean }
+): { verb: NativeChatToolRowVerb | null; target: string; title: string } {
+  if (spec.kind === 'vault_http') {
+    const rawUrl = nativeChatToolInputText(input, spec.urlKey) ?? fallbackTarget
+    const ref = nativeChatToolInputText(input, spec.refKey)
+    const method = (nativeChatToolInputText(input, spec.methodKey) ?? 'GET').toUpperCase()
+    let safeUrl =
+      (rawUrl.replace(/^[a-z][a-z\d+.-]*:\/\//i, '').split(/[?#]/)[0] ?? rawUrl).replace(
+        /^[^/]*@/,
+        ''
+      )
+    try {
+      const parsed = new URL(rawUrl)
+      safeUrl = `${parsed.host}${parsed.pathname === '/' ? '' : parsed.pathname}`
+    } catch {
+      // Keep stripped fallback when URL is partial.
+    }
+    const obj = input && typeof input === 'object' ? (input as Record<string, unknown>) : null
+    const uploads = obj?.[spec.uploadFilesKey]
+    const hasUploads = Array.isArray(uploads) && uploads.length > 0
+    const saveVal = obj?.[spec.saveToKey]
+    const hasDownload = typeof saveVal === 'string' && saveVal.trim().length > 0
+    const suffix = `${hasUploads ? ' [upload]' : ''}${hasDownload ? ' [download]' : ''}`
+    const target = ref ? `${method} ${safeUrl}${suffix} (${ref})` : `${method} ${safeUrl}${suffix}`
+    return { verb: phaseVerb(phase, spec.verbs), target, title: safeUrl }
+  }
+  const server = nativeChatToolInputText(input, spec.serverKey) ?? ''
+  const cmd = nativeChatToolInputText(input, spec.commandKey) ?? ''
+  const target = `${server}: ${summarizeToolInput(cmd)}`
+  return { verb: phaseVerb(phase, spec.verbs), target, title: target }
+}
+
 /** What a tool row says: the verb for its category and state, and the target it names. */
 export function nativeChatToolLineLabel(
   call: NativeChatToolCallBlock,
@@ -94,6 +147,22 @@ export function nativeChatToolLineLabel(
     !(call.name === 'Diff' && isNativeChatFileCountPath(display.filePath))
       ? display.filePath
       : null
+
+  const cardLineLabel = SHARED_TOOL_CARD_BY_NAME.get(call.name.trim().toLowerCase())?.display
+    .lineLabel
+  if (cardLineLabel && cardLineLabel.kind !== 'category_default') {
+    const applied = applyCardLineLabel(cardLineLabel, call.input, target, phase)
+    return {
+      verb: applied.verb,
+      target: applied.target,
+      title: applied.title,
+      command,
+      filePath,
+      fullCommand,
+      commandDetail,
+      commandLanguage
+    }
+  }
 
   if (command) {
     fullCommand = nativeChatFullCommand(call.input)
@@ -150,39 +219,10 @@ export function nativeChatToolLineLabel(
     verb = phaseVerb(phase, { running: 'listing', completed: 'listed', failed: 'triedList' })
   } else if (category === 'mcpToolCall') {
     const lowerName = call.name.trim().toLowerCase()
-    if (lowerName === 'vault_http_request') {
-      const rawUrl = nativeChatToolInputText(call.input, 'url') ?? target
-      const ref = nativeChatToolInputText(call.input, 'credential_ref')
-      const method = (nativeChatToolInputText(call.input, 'method') ?? 'GET').toUpperCase()
-      let safeUrl =
-        (rawUrl.replace(/^[a-z][a-z\d+.-]*:\/\//i, '').split(/[?#]/)[0] ?? rawUrl).replace(
-          /^[^/]*@/,
-          ''
-        )
-      try {
-        const parsed = new URL(rawUrl)
-        safeUrl = `${parsed.host}${parsed.pathname === '/' ? '' : parsed.pathname}`
-      } catch {
-        // Keep stripped fallback when URL is partial.
-      }
-      const hasUploads =
-        call.input &&
-        typeof call.input === 'object' &&
-        Array.isArray((call.input as Record<string, unknown>).upload_files) &&
-        ((call.input as Record<string, unknown>).upload_files as unknown[]).length > 0
-      const hasDownload = Boolean(
-        call.input &&
-          typeof call.input === 'object' &&
-          typeof (call.input as Record<string, unknown>).save_response_to === 'string' &&
-          String((call.input as Record<string, unknown>).save_response_to).trim().length > 0
-      )
-      const suffix = `${hasUploads ? ' [upload]' : ''}${hasDownload ? ' [download]' : ''}`
-      target = ref ? `${method} ${safeUrl}${suffix} (${ref})` : `${method} ${safeUrl}${suffix}`
-      title = safeUrl
-      verb = phaseVerb(phase, { running: 'fetching', completed: 'fetched', failed: 'triedFetch' })
-    } else if (lowerName === 'server_run' || lowerName === 'server_copy') {
-      const text = (key: 'server' | 'command' | 'from' | 'to'): string => nativeChatToolInputText(call.input, key) ?? ''
-      const work = lowerName === 'server_run' ? text('command') : `${text('from')} → ${text('to')}`
+    if (lowerName === 'server_copy') {
+      const text = (key: 'server' | 'from' | 'to'): string =>
+        nativeChatToolInputText(call.input, key) ?? ''
+      const work = `${text('from')} \u2192 ${text('to')}`
       target = `${text('server')}: ${summarizeToolInput(work)}`
       title = target
       verb = phaseVerb(phase, { running: 'running', completed: 'ran', failed: 'triedEdit' })

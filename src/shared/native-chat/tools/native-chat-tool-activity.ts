@@ -1,5 +1,6 @@
 // Shared tool activity/copy for direct English mobile rows and desktop i18n fallbacks.
 
+import { cardActivityNameEntries, mergeOrderedRecord } from '../../pelago-tools'
 import { createToolInputDisplay } from './native-chat-tool-summary'
 import { isToolCallBlock, type NativeChatBlock } from '../native-chat-types'
 
@@ -74,21 +75,17 @@ export function formatActiveToolLabel(descriptor: NativeChatActiveToolDescriptor
     .replaceAll('{{toolName}}', descriptor.toolName)
 }
 
-const FRIENDLY_BUILTIN_TOOL_NAMES: Readonly<Record<string, string>> = {
+export const HANDWRITTEN_FRIENDLY_BUILTIN_TOOL_NAMES: Readonly<Record<string, string>> = {
   im_send_file: 'IM File Send',
-  vault_http_request: 'Vault Proxy',
   vault_list_credentials: 'Credential Archive',
   company_tool_add: 'Company Tool',
   company_overview: 'Company Overview',
-  server_run: 'Server',
   server_copy: 'Server File',
-  web_search: 'Web Search',
   web_fetch: 'Web Fetch',
   workspace_list: 'Workspaces',
   code_task_start: 'Isolated Code Task',
   code_branch_inspect: 'Branch Diff',
   artifact_inspect: 'Verified Evidence',
-  delegation_dispatch: 'Dispatch Delegation',
   delegation_report: 'Delegation Report',
   delegation_ask: 'Ask Question',
   delegation_answer: 'Answer Question',
@@ -105,6 +102,18 @@ const FRIENDLY_BUILTIN_TOOL_NAMES: Readonly<Record<string, string>> = {
   a2a_list_peers: 'Cross-Team A2A Peers',
   a2a_delegate: 'Cross-Team A2A Delegate'
 }
+
+const FRIENDLY_BUILTIN_TOOL_NAMES: Readonly<Record<string, string>> = mergeOrderedRecord({
+  tableName: 'FRIENDLY_BUILTIN_TOOL_NAMES',
+  generated: cardActivityNameEntries(),
+  handwritten: Object.entries(HANDWRITTEN_FRIENDLY_BUILTIN_TOOL_NAMES),
+  insertBefore: {
+    vault_http_request: 'vault_list_credentials',
+    server_run: 'server_copy',
+    web_search: 'web_fetch',
+    delegation_dispatch: 'delegation_report'
+  }
+})
 
 /** Tense-free command/tool arguments; surrounding activity text carries state so this never claims a just-finished call still runs.
  *  `ownToolWords` gives Pelago's own tools their name in the reader's language. */

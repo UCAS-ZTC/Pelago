@@ -1,5 +1,7 @@
 // Types and pure formatting helpers for Pelago Direct foreground-to-background task promotion.
+import { mergeOrderedNames } from '../../shared/pelago-tools'
 import { untrustedContent } from '../../shared/quoted-text-fence'
+import { cardPromotableToolNames, TOOL_CARD_BY_NAME } from '../pelago-tools'
 import { boundUtf8HeadTail, scrubDirectToolText } from './pelago-direct-output-sanitizer'
 
 export const MAX_PROMOTED_JOBS_PER_SESSION = 32
@@ -7,20 +9,30 @@ export const MAX_PROMOTED_JOB_OUTPUT_BYTES = 64 * 1024
 export const MAX_PROMOTED_JOB_MODEL_INJECT_BYTES = 16 * 1024
 const MAX_PROMOTED_JOB_LABEL_CHARS = 120
 
-const PROMOTABLE_DIRECT_TOOLS: ReadonlySet<string> = new Set([
+export const HANDWRITTEN_PROMOTABLE_DIRECT_TOOLS = [
   'run_shell',
   'a2a_delegate',
-  'delegation_dispatch',
   'code_task_start',
   'pipeline_run',
   'teammate_send',
   'web_fetch',
-  'web_search',
-  'vault_http_request',
-  'server_run',
   'server_copy',
   'extract_grounded'
-])
+] as const
+
+const PROMOTABLE_DIRECT_TOOLS: ReadonlySet<string> = new Set(
+  mergeOrderedNames({
+    tableName: 'PROMOTABLE_DIRECT_TOOLS',
+    generated: cardPromotableToolNames(),
+    handwritten: HANDWRITTEN_PROMOTABLE_DIRECT_TOOLS,
+    insertBefore: {
+      delegation_dispatch: 'code_task_start',
+      web_search: 'server_copy',
+      vault_http_request: 'server_copy',
+      server_run: 'server_copy'
+    }
+  })
+)
 
 export type PromotedBackgroundJobStatus = 'running' | 'completed' | 'failed'
 
@@ -88,12 +100,13 @@ export function buildPromotedJobLabel(
     }
     return ''
   }
+  const labelMode = TOOL_CARD_BY_NAME.get(toolName)?.backgroundPromotion.labelMode
   const detail =
-    toolName === 'run_shell' || toolName === 'server_run'
+    labelMode === 'command' || toolName === 'run_shell'
       ? pickStr('command')
-      : toolName === 'a2a_delegate'
+      : labelMode === 'a2a_delegate' || toolName === 'a2a_delegate'
         ? `${pickStr('peer_id')}: ${pickStr('prompt')}`.replace(/^:\s*/, '')
-        : toolName === 'delegation_dispatch'
+        : labelMode === 'delegation_dispatch'
           ? `${pickStr('to_bot')}: ${pickStr('title')}`.replace(/^:\s*/, '')
           : pickStr('title', 'url', 'query', 'file_path', 'path', 'pipeline_id', 'to_bot')
   const cleanDetail = detail ? sanitizeLabelText(detail, secrets) : ''

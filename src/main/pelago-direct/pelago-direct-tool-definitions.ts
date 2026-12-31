@@ -6,6 +6,8 @@ import { PELAGO_DIRECT_READ_FILE_TOOL } from './pelago-direct-read-file-tool-def
 import { PELAGO_DIRECT_PRESENTATION_TOOLS } from '../pelago-presentations/pelago-presentation-tool-defs'
 import { PELAGO_DIRECT_OFFICE_TOOL_NAMES, PELAGO_DIRECT_OFFICE_TOOLS } from '../pelago-office-files/pelago-office-tool-defs'
 import { PELAGO_DIRECT_UNDO_FILE_TOOL, UNDO_FILE_CHANGE_TOOL_NAME } from './pelago-direct-undo-tool-def'
+import { PELAGO_DIRECT_VAULT_TOOL_NAMES } from './pelago-direct-vault-tool-defs'
+import { PELAGO_DIRECT_WEB_TOOL_NAMES } from './pelago-direct-web-tool-defs'
 import { PELAGO_DIRECT_PTC_TOOL } from './ptc/pelago-direct-ptc-tool-def'
 
 export type PelagoDirectInteractionMode = NonNullable<
@@ -30,12 +32,8 @@ export const PELAGO_DIRECT_TOOL_NAMES = [
   'edit_presentation',
   'verify_presentation',
   ...PELAGO_DIRECT_OFFICE_TOOL_NAMES,
-  'web_search',
-  'web_fetch',
-  'vault_list_credentials',
-  'vault_http_request',
-  'server_run',
-  'server_copy',
+  ...PELAGO_DIRECT_WEB_TOOL_NAMES,
+  ...PELAGO_DIRECT_VAULT_TOOL_NAMES,
   'browser_open',
   'browser_snapshot',
   'browser_click',

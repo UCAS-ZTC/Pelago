@@ -1,6 +1,9 @@
 // Words people and models use for a file type when they look for the tool that makes it. A search such as
 // "spreadsheet xlsx excel create table" holds words no description has, so one of these is enough.
-const KEYWORDS_BY_TOOL: Readonly<Record<string, readonly string[]>> = {
+import { mergeOrderedRecord } from '../../shared/pelago-tools'
+import { cardCompactKeywordEntries } from '../pelago-tools'
+
+export const HANDWRITTEN_DIRECT_TOOL_KEYWORDS: Readonly<Record<string, readonly string[]>> = {
   undo_file_change: [
     'undo',
     'revert',
@@ -12,7 +15,6 @@ const KEYWORDS_BY_TOOL: Readonly<Record<string, readonly string[]>> = {
     '\u8fd8\u539f',
     '\u56de\u9000'
   ],
-  create_document: ['word', 'docx', '\u6587\u6863', '\u6587\u6a94', '\u6587\u4ef6\u6a94'],
   edit_document: [
     'word',
     'docx',
@@ -77,6 +79,13 @@ const KEYWORDS_BY_TOOL: Readonly<Record<string, readonly string[]>> = {
     '\u6539ppt'
   ]
 }
+
+const KEYWORDS_BY_TOOL: Readonly<Record<string, readonly string[]>> = mergeOrderedRecord({
+  tableName: 'KEYWORDS_BY_TOOL',
+  generated: cardCompactKeywordEntries(),
+  handwritten: Object.entries(HANDWRITTEN_DIRECT_TOOL_KEYWORDS),
+  insertBefore: { create_document: 'edit_document' }
+})
 
 /** `query` is in lower case. A Latin word must stand by itself: "password" does not ask for Word. */
 export function matchesDirectToolKeyword(toolName: string, query: string): boolean {

@@ -1,24 +1,21 @@
 // Shared name-only mapping from Pelago Direct native tool names to their governed Pelago CLI commands.
 // Kept pure and runtime-safe so both engine parity rules and feature-parity checks share one source of truth.
+import { cardNativeToolCommandEntries, mergeOrderedRecord } from '../pelago-tools'
 
-export const PELAGO_NATIVE_TOOL_COMMANDS: Readonly<Record<string, string>> = {
+export const HANDWRITTEN_NATIVE_TOOL_COMMANDS: Readonly<Record<string, string>> = {
   extract_grounded: 'bot artifact verify',
   resolve_reference: 'bot ref show',
   generate_presentation: 'bot doc write',
   edit_presentation: 'bot doc edit',
-  create_document: 'bot doc write',
   edit_document: 'bot doc edit',
   create_spreadsheet: 'bot doc write',
   edit_spreadsheet: 'bot doc edit',
   verify_presentation: 'bot doc check',
   undo_file_change: 'bot doc undo',
-  web_search: 'bot web search',
   web_fetch: 'bot web read',
   vault_list_credentials: 'bot vault list',
-  vault_http_request: 'bot vault request',
   company_tool_add: 'bot company-tool add',
   company_overview: 'bot overview',
-  server_run: 'bot server run',
   server_copy: 'bot server copy',
   browser_open: 'bot browser open',
   browser_snapshot: 'bot browser snapshot',
@@ -26,7 +23,6 @@ export const PELAGO_NATIVE_TOOL_COMMANDS: Readonly<Record<string, string>> = {
   browser_type: 'bot browser type',
   browser_scroll: 'bot browser scroll',
   browser_screenshot: 'bot browser screenshot',
-  delegation_dispatch: 'bot dispatch',
   delegation_report: 'bot report',
   delegation_escalate: 'bot escalate',
   delegation_action: 'bot delegation accept',
@@ -65,3 +61,16 @@ export const PELAGO_NATIVE_TOOL_COMMANDS: Readonly<Record<string, string>> = {
   run_history: 'bot runs',
   automation_emergency_stop: 'bot emergency-stop'
 }
+
+export const PELAGO_NATIVE_TOOL_COMMANDS: Readonly<Record<string, string>> = mergeOrderedRecord({
+  tableName: 'PELAGO_NATIVE_TOOL_COMMANDS',
+  generated: cardNativeToolCommandEntries(),
+  handwritten: Object.entries(HANDWRITTEN_NATIVE_TOOL_COMMANDS),
+  insertBefore: {
+    create_document: 'edit_document',
+    web_search: 'web_fetch',
+    vault_http_request: 'company_tool_add',
+    server_run: 'server_copy',
+    delegation_dispatch: 'delegation_report'
+  }
+})

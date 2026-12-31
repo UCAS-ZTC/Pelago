@@ -1,4 +1,6 @@
 // Declarative built-in and collaboration tool metadata table for `DirectToolRegistry`.
+import { mergeOrderedItems } from '../../shared/pelago-tools'
+import { cardDirectToolDescriptors } from '../pelago-tools'
 import type { CompactToolCategory } from './pelago-direct-compact-tool-catalog'
 
 export type DirectToolAccessKind =
@@ -23,7 +25,7 @@ export type DirectToolDescriptor = {
   readonly readOnlyCollab?: boolean
 }
 
-export const BUILTIN_DIRECT_TOOL_DESCRIPTORS: readonly DirectToolDescriptor[] = [
+export const HANDWRITTEN_DIRECT_TOOL_DESCRIPTORS: readonly DirectToolDescriptor[] = [
   // Core sandboxed file, search, shell, question & grounding tools
   { name: 'read_file', accessKind: 'strict_read_only', compactCategory: 'core', untrustedOutput: false },
   { name: 'list_files', accessKind: 'strict_read_only', compactCategory: 'core', untrustedOutput: false },
@@ -39,16 +41,14 @@ export const BUILTIN_DIRECT_TOOL_DESCRIPTORS: readonly DirectToolDescriptor[] = 
   { name: 'resolve_reference', accessKind: 'strict_read_only', compactCategory: 'files_extra', untrustedOutput: true },
   { name: 'generate_presentation', accessKind: 'edit', compactCategory: 'files_extra', untrustedOutput: false },
   { name: 'edit_presentation', accessKind: 'edit', compactCategory: 'files_extra', untrustedOutput: false },
-  { name: 'create_document', accessKind: 'edit', compactCategory: 'core', untrustedOutput: false },
   { name: 'edit_document', accessKind: 'edit', compactCategory: 'core', untrustedOutput: false },
   { name: 'create_spreadsheet', accessKind: 'edit', compactCategory: 'core', untrustedOutput: false },
   { name: 'edit_spreadsheet', accessKind: 'edit', compactCategory: 'core', untrustedOutput: false },
   { name: 'verify_presentation', accessKind: 'read_only', compactCategory: 'web_research', untrustedOutput: false },
   // Web research tools
-  { name: 'web_search', accessKind: 'web', compactCategory: 'core', untrustedOutput: true },
   { name: 'web_fetch', accessKind: 'web', compactCategory: 'web_research', untrustedOutput: true },
   // Credential vault proxy tools
-  ...['vault_list_credentials', 'vault_http_request', 'server_run', 'server_copy'].map(
+  ...['vault_list_credentials', 'server_copy'].map(
     (name) => ({ name, accessKind: 'vault', compactCategory: 'vault', untrustedOutput: true }) as const
   ),
   { name: 'company_tool_add', accessKind: 'collab', compactCategory: 'vault', untrustedOutput: false },
@@ -61,7 +61,6 @@ export const BUILTIN_DIRECT_TOOL_DESCRIPTORS: readonly DirectToolDescriptor[] = 
   { name: 'browser_scroll', accessKind: 'browser', compactCategory: 'browser', untrustedOutput: true },
   { name: 'browser_screenshot', accessKind: 'browser', compactCategory: 'browser', untrustedOutput: true },
   // Native collaboration, pipeline, memory, dev-code & A2A tools
-  { name: 'delegation_dispatch', accessKind: 'collab', compactCategory: 'collaboration', untrustedOutput: false, managerOnly: true },
   { name: 'delegation_report', accessKind: 'collab', compactCategory: 'core', untrustedOutput: false },
   { name: 'run_result', accessKind: 'collab', compactCategory: 'collaboration', untrustedOutput: false },
   { name: 'automation_create', accessKind: 'collab', compactCategory: 'collaboration', untrustedOutput: false },
@@ -101,3 +100,17 @@ export const BUILTIN_DIRECT_TOOL_DESCRIPTORS: readonly DirectToolDescriptor[] = 
   { name: 'subordinate_write', accessKind: 'collab', compactCategory: 'collaboration', untrustedOutput: false, managerOnly: true },
   { name: 'governance_matrix', accessKind: 'collab', compactCategory: 'collaboration', untrustedOutput: false, readOnlyCollab: true }
 ]
+
+export const BUILTIN_DIRECT_TOOL_DESCRIPTORS: readonly DirectToolDescriptor[] = mergeOrderedItems({
+  tableName: 'BUILTIN_DIRECT_TOOL_DESCRIPTORS',
+  generated: cardDirectToolDescriptors(),
+  handwritten: HANDWRITTEN_DIRECT_TOOL_DESCRIPTORS,
+  getKey: (descriptor) => descriptor.name,
+  insertBefore: {
+    create_document: 'edit_document',
+    web_search: 'web_fetch',
+    vault_http_request: 'server_copy',
+    server_run: 'server_copy',
+    delegation_dispatch: 'delegation_report'
+  }
+})

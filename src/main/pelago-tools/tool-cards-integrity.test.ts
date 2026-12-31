@@ -1,0 +1,504 @@
+import { readdirSync, readFileSync } from 'node:fs'
+import path from 'node:path'
+import { describe, expect, it, vi } from 'vitest'
+import {
+  describeLatestToolCall,
+  HANDWRITTEN_FRIENDLY_BUILTIN_TOOL_NAMES
+} from '../../shared/native-chat/tools/native-chat-tool-activity'
+import {
+  HANDWRITTEN_CATEGORY_BY_ROW_WORD,
+  nativeChatToolCategory
+} from '../../shared/native-chat/tools/native-chat-tool-icon'
+import {
+  HANDWRITTEN_LINE_LABEL_TOOLS,
+  nativeChatToolLineLabel
+} from '../../shared/native-chat/tools/native-chat-tool-line-label'
+import {
+  mergeOrderedItems,
+  mergeOrderedNames,
+  mergeOrderedRecord,
+  SHARED_CARD_EMPLOYEE_TOOL_NAMES,
+  SHARED_TOOL_CARDS,
+  type PelagoToolSharedCard
+} from '../../shared/pelago-tools'
+import {
+  HANDWRITTEN_APPROVAL_ASK_COPY,
+  PELAGO_APPROVAL_ASK_COPY
+} from '../../shared/ztc-bots/pelago-approval-request-kind'
+import {
+  HANDWRITTEN_PELAGO_EMPLOYEE_TOOLS,
+  PELAGO_EMPLOYEE_TOOLS
+} from '../../shared/ztc-bots/pelago-employee-tool-contract'
+import {
+  HANDWRITTEN_NATIVE_TOOL_COMMANDS,
+  PELAGO_NATIVE_TOOL_COMMANDS
+} from '../../shared/ztc-bots/pelago-native-tool-commands'
+import {
+  describeJournalToolActivity,
+  HANDWRITTEN_DIRECT_DELEGATION_ACTIVITY
+} from '../bots/pelago-org/pelago-delegation-tool-activity'
+import {
+  argsFromFile,
+  HANDWRITTEN_ARGS_FROM_FILE_TOOLS
+} from '../employee-actions/employee-native-tool-run'
+import {
+  HANDWRITTEN_CLI_COMMAND_TIERS,
+  PELAGO_CLI_COMMAND_TIERS
+} from '../pelago-direct/pelago-cli-command-tiers'
+import {
+  HANDWRITTEN_PROMOTABLE_DIRECT_TOOLS,
+  isPromotableDirectTool
+} from '../pelago-direct/pelago-direct-background-promotion-format'
+import {
+  HANDWRITTEN_COLLAB_TOOL_NAMES,
+  HANDWRITTEN_COLLAB_TOOLS,
+  PELAGO_DIRECT_COLLAB_TOOL_NAMES,
+  PELAGO_DIRECT_COLLAB_TOOLS
+} from '../pelago-direct/pelago-direct-collab-tool-defs'
+import {
+  buildCompactIrTool,
+  classifyCompactToolCategory,
+  HANDWRITTEN_COMPACT_CORE_DESCRIPTIONS,
+  HANDWRITTEN_COMPACT_CORE_TOOL_NAMES
+} from '../pelago-direct/pelago-direct-compact-tool-catalog'
+import {
+  HANDWRITTEN_DIRECT_TOOL_KEYWORDS,
+  matchesDirectToolKeyword
+} from '../pelago-direct/pelago-direct-compact-tool-keywords'
+import {
+  HANDWRITTEN_SERVER_TOOL_NAMES,
+  HANDWRITTEN_SERVER_TOOLS,
+  PELAGO_DIRECT_SERVER_TOOL_NAMES,
+  PELAGO_DIRECT_SERVER_TOOLS
+} from '../pelago-direct/pelago-direct-server-tool-defs'
+import {
+  HANDWRITTEN_NO_FUZZY_TOOL_TARGETS,
+  HANDWRITTEN_SAFE_TOOL_NAME_ALIASES,
+  NO_FUZZY_TOOL_TARGETS,
+  SAFE_TOOL_NAME_ALIASES
+} from '../pelago-direct/pelago-direct-tool-aliases'
+import { PELAGO_DIRECT_TOOL_NAMES } from '../pelago-direct/pelago-direct-tool-definitions'
+import {
+  BUILTIN_DIRECT_TOOL_DESCRIPTORS,
+  HANDWRITTEN_DIRECT_TOOL_DESCRIPTORS
+} from '../pelago-direct/pelago-direct-tool-descriptors'
+import { defaultDirectToolRegistry } from '../pelago-direct/pelago-direct-tool-registry'
+import {
+  HANDWRITTEN_VAULT_TOOL_NAMES,
+  HANDWRITTEN_VAULT_TOOLS,
+  PELAGO_DIRECT_VAULT_TOOL_NAMES,
+  PELAGO_DIRECT_VAULT_TOOLS
+} from '../pelago-direct/pelago-direct-vault-tool-defs'
+import {
+  HANDWRITTEN_WEB_TOOL_NAMES,
+  HANDWRITTEN_WEB_TOOLS,
+  PELAGO_DIRECT_WEB_TOOL_NAMES,
+  PELAGO_DIRECT_WEB_TOOLS
+} from '../pelago-direct/pelago-direct-web-tool-defs'
+import {
+  HANDWRITTEN_OFFICE_TOOL_NAMES,
+  HANDWRITTEN_OFFICE_TOOLS,
+  PELAGO_DIRECT_OFFICE_TOOL_NAMES,
+  PELAGO_DIRECT_OFFICE_TOOLS
+} from '../pelago-office-files/pelago-office-tool-defs'
+import {
+  cardCliCommandTierEntries,
+  cardToolAliasEntries,
+  TOOL_CARDS,
+  type PelagoToolCard
+} from './index'
+import {
+  findCardTableOverlapViolations,
+  findMissingGeneratedViolations
+} from './tool-cards-integrity'
+
+type PelagoToolWordsModule = {
+  HANDWRITTEN_PELAGO_TOOL_WORDS: Readonly<Record<string, { key: string; defaultValue: string }>>
+  pelagoToolWords: (toolName: string, t: (key: string, fallback: string) => string) => string | null
+}
+
+type PelagoApprovalEffectModule = {
+  HANDWRITTEN_APPROVAL_EFFECT_COPY: Readonly<Record<string, string>>
+  APPROVAL_EFFECT_COPY: Readonly<Record<string, string>>
+}
+
+const CARD_NAMES = TOOL_CARDS.map((card) => card.name)
+const SHARED_DIR = path.resolve(import.meta.dirname, '../../shared/pelago-tools')
+const MAIN_CARDS_DIR = path.resolve(import.meta.dirname, 'cards')
+
+function listTsFiles(dir: string): string[] {
+  const out: string[] = []
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    const full = path.join(dir, entry.name)
+    if (entry.isDirectory()) {
+      out.push(...listTsFiles(full))
+    } else if (entry.name.endsWith('.ts') && !entry.name.endsWith('.test.ts')) {
+      out.push(full)
+    }
+  }
+  return out
+}
+
+function readCatalogToolWords(locale: 'en' | 'zh' | 'zh-Hant'): Record<string, string> {
+  const p = path.resolve(import.meta.dirname, `../../shared/i18n/pelago-${locale}.json`)
+  const parsed = JSON.parse(readFileSync(p, 'utf8')) as {
+    pelago: { toolWords: Record<string, string> }
+  }
+  return parsed.pelago.toolWords
+}
+
+describe('tool cards integrity: zero overlap and complete generation', () => {
+  it('keeps SHARED_TOOL_CARDS and TOOL_CARDS aligned in names and order', () => {
+    expect(SHARED_TOOL_CARDS.map((card) => card.name)).toEqual(CARD_NAMES)
+    expect(CARD_NAMES).toEqual([
+      'create_document',
+      'web_search',
+      'vault_http_request',
+      'server_run',
+      'delegation_dispatch'
+    ])
+  })
+
+  it('takes a tool name that is also a word of JavaScript for an unknown tool', async () => {
+    const { pelagoToolWords } = await vi.importActual<PelagoToolWordsModule>(
+      '../../renderer/src/components/native-chat/tools/runs/pelago-tool-words'
+    )
+    expect(pelagoToolWords('constructor', (_key, fallback) => fallback)).toBeNull()
+  })
+
+  it('has zero overlap between tool cards and every hand-written table', async () => {
+    const toolWordsPath = '../../renderer/src/components/native-chat/tools/runs/pelago-tool-words'
+    const approvalEffectPath =
+      '../../renderer/src/components/pelago-org/pelago-approval-effect-copy'
+    const { HANDWRITTEN_PELAGO_TOOL_WORDS } =
+      await vi.importActual<PelagoToolWordsModule>(toolWordsPath)
+    const { HANDWRITTEN_APPROVAL_EFFECT_COPY } =
+      await vi.importActual<PelagoApprovalEffectModule>(approvalEffectPath)
+
+    const cardAliases = cardToolAliasEntries().map(([alias]) => alias)
+    const cardCliCommands = cardCliCommandTierEntries().map(([cmd]) => cmd)
+    const cardApprovalKinds = SHARED_TOOL_CARDS.flatMap((card) =>
+      card.approval ? [card.approval.kind] : []
+    )
+
+    const checks: readonly [string, readonly string[], readonly string[]][] = [
+      ['HANDWRITTEN_OFFICE_TOOL_NAMES', CARD_NAMES, HANDWRITTEN_OFFICE_TOOL_NAMES],
+      ['HANDWRITTEN_OFFICE_TOOLS', CARD_NAMES, HANDWRITTEN_OFFICE_TOOLS.map((t) => t.name)],
+      ['HANDWRITTEN_WEB_TOOL_NAMES', CARD_NAMES, HANDWRITTEN_WEB_TOOL_NAMES],
+      ['HANDWRITTEN_WEB_TOOLS', CARD_NAMES, HANDWRITTEN_WEB_TOOLS.map((t) => t.name)],
+      ['HANDWRITTEN_SERVER_TOOL_NAMES', CARD_NAMES, HANDWRITTEN_SERVER_TOOL_NAMES],
+      ['HANDWRITTEN_SERVER_TOOLS', CARD_NAMES, HANDWRITTEN_SERVER_TOOLS.map((t) => t.name)],
+      ['HANDWRITTEN_VAULT_TOOL_NAMES', CARD_NAMES, HANDWRITTEN_VAULT_TOOL_NAMES],
+      ['HANDWRITTEN_VAULT_TOOLS', CARD_NAMES, HANDWRITTEN_VAULT_TOOLS.map((t) => t.name)],
+      ['HANDWRITTEN_COLLAB_TOOL_NAMES', CARD_NAMES, HANDWRITTEN_COLLAB_TOOL_NAMES],
+      ['HANDWRITTEN_COLLAB_TOOLS', CARD_NAMES, HANDWRITTEN_COLLAB_TOOLS.map((t) => t.name)],
+      ['HANDWRITTEN_COMPACT_CORE_TOOL_NAMES', CARD_NAMES, HANDWRITTEN_COMPACT_CORE_TOOL_NAMES],
+      [
+        'HANDWRITTEN_COMPACT_CORE_DESCRIPTIONS',
+        CARD_NAMES,
+        Object.keys(HANDWRITTEN_COMPACT_CORE_DESCRIPTIONS)
+      ],
+      [
+        'HANDWRITTEN_DIRECT_TOOL_KEYWORDS',
+        CARD_NAMES,
+        Object.keys(HANDWRITTEN_DIRECT_TOOL_KEYWORDS)
+      ],
+      [
+        'HANDWRITTEN_DIRECT_TOOL_DESCRIPTORS',
+        CARD_NAMES,
+        HANDWRITTEN_DIRECT_TOOL_DESCRIPTORS.map((d) => d.name)
+      ],
+      ['HANDWRITTEN_NO_FUZZY_TOOL_TARGETS', CARD_NAMES, HANDWRITTEN_NO_FUZZY_TOOL_TARGETS],
+      [
+        'HANDWRITTEN_SAFE_TOOL_NAME_ALIASES',
+        cardAliases,
+        Object.keys(HANDWRITTEN_SAFE_TOOL_NAME_ALIASES)
+      ],
+      [
+        'HANDWRITTEN_NATIVE_TOOL_COMMANDS',
+        CARD_NAMES,
+        Object.keys(HANDWRITTEN_NATIVE_TOOL_COMMANDS)
+      ],
+      ['HANDWRITTEN_CLI_COMMAND_TIERS', cardCliCommands, Object.keys(HANDWRITTEN_CLI_COMMAND_TIERS)],
+      [
+        'HANDWRITTEN_CATEGORY_BY_ROW_WORD',
+        CARD_NAMES,
+        HANDWRITTEN_CATEGORY_BY_ROW_WORD.map(([word]) => word)
+      ],
+      [
+        'HANDWRITTEN_FRIENDLY_BUILTIN_TOOL_NAMES',
+        CARD_NAMES,
+        Object.keys(HANDWRITTEN_FRIENDLY_BUILTIN_TOOL_NAMES)
+      ],
+      ['HANDWRITTEN_LINE_LABEL_TOOLS', CARD_NAMES, HANDWRITTEN_LINE_LABEL_TOOLS],
+      ['HANDWRITTEN_PELAGO_TOOL_WORDS', CARD_NAMES, Object.keys(HANDWRITTEN_PELAGO_TOOL_WORDS)],
+      [
+        'HANDWRITTEN_DIRECT_DELEGATION_ACTIVITY',
+        CARD_NAMES,
+        Object.keys(HANDWRITTEN_DIRECT_DELEGATION_ACTIVITY)
+      ],
+      ['HANDWRITTEN_PROMOTABLE_DIRECT_TOOLS', CARD_NAMES, HANDWRITTEN_PROMOTABLE_DIRECT_TOOLS],
+      ['HANDWRITTEN_APPROVAL_ASK_COPY', cardApprovalKinds, Object.keys(HANDWRITTEN_APPROVAL_ASK_COPY)],
+      [
+        'HANDWRITTEN_APPROVAL_EFFECT_COPY',
+        cardApprovalKinds,
+        Object.keys(HANDWRITTEN_APPROVAL_EFFECT_COPY)
+      ],
+      ['HANDWRITTEN_ARGS_FROM_FILE_TOOLS', CARD_NAMES, HANDWRITTEN_ARGS_FROM_FILE_TOOLS],
+      ['HANDWRITTEN_PELAGO_EMPLOYEE_TOOLS', CARD_NAMES, HANDWRITTEN_PELAGO_EMPLOYEE_TOOLS]
+    ]
+
+    const violations = checks.flatMap(([tableName, cardKeys, handwrittenKeys]) =>
+      findCardTableOverlapViolations(tableName, cardKeys, handwrittenKeys)
+    )
+    expect(violations).toEqual([])
+  })
+
+  it('generates every card into every table that applies to it', async () => {
+    const toolWordsPath = '../../renderer/src/components/native-chat/tools/runs/pelago-tool-words'
+    const approvalEffectPath =
+      '../../renderer/src/components/pelago-org/pelago-approval-effect-copy'
+    const { pelagoToolWords } = await vi.importActual<PelagoToolWordsModule>(toolWordsPath)
+    const { APPROVAL_EFFECT_COPY } =
+      await vi.importActual<PelagoApprovalEffectModule>(approvalEffectPath)
+
+    const allModelToolNames = [
+      ...PELAGO_DIRECT_OFFICE_TOOLS,
+      ...PELAGO_DIRECT_WEB_TOOLS,
+      ...PELAGO_DIRECT_SERVER_TOOLS,
+      ...PELAGO_DIRECT_VAULT_TOOLS,
+      ...PELAGO_DIRECT_COLLAB_TOOLS
+    ].map((t) => t.name)
+    const allGroupNameLists = [
+      ...PELAGO_DIRECT_OFFICE_TOOL_NAMES,
+      ...PELAGO_DIRECT_WEB_TOOL_NAMES,
+      ...PELAGO_DIRECT_SERVER_TOOL_NAMES,
+      ...PELAGO_DIRECT_VAULT_TOOL_NAMES,
+      ...PELAGO_DIRECT_COLLAB_TOOL_NAMES
+    ]
+
+    const violations: string[] = [
+      ...findMissingGeneratedViolations('MODEL_TOOL_DEFINITIONS', CARD_NAMES, allModelToolNames),
+      ...findMissingGeneratedViolations('MODEL_TOOL_NAMES', CARD_NAMES, allGroupNameLists),
+      ...findMissingGeneratedViolations(
+        'PELAGO_DIRECT_TOOL_NAMES',
+        TOOL_CARDS.filter((c) => c.group !== 'collab').map((c) => c.name),
+        PELAGO_DIRECT_TOOL_NAMES
+      ),
+      ...findMissingGeneratedViolations(
+        'BUILTIN_DIRECT_TOOL_DESCRIPTORS',
+        CARD_NAMES,
+        BUILTIN_DIRECT_TOOL_DESCRIPTORS.map((d) => d.name)
+      ),
+      ...findMissingGeneratedViolations(
+        'DirectToolRegistry',
+        CARD_NAMES,
+        defaultDirectToolRegistry.list().map((d) => d.name)
+      ),
+      ...findMissingGeneratedViolations(
+        'NO_FUZZY_TOOL_TARGETS',
+        TOOL_CARDS.filter((c) => c.aliases.noFuzzyTarget).map((c) => c.name),
+        [...NO_FUZZY_TOOL_TARGETS]
+      ),
+      ...findMissingGeneratedViolations(
+        'SAFE_TOOL_NAME_ALIASES',
+        cardToolAliasEntries().map(([alias]) => alias),
+        Object.keys(SAFE_TOOL_NAME_ALIASES)
+      ),
+      ...findMissingGeneratedViolations(
+        'PELAGO_NATIVE_TOOL_COMMANDS',
+        TOOL_CARDS.filter((c) => c.command !== null).map((c) => c.name),
+        Object.keys(PELAGO_NATIVE_TOOL_COMMANDS)
+      ),
+      ...findMissingGeneratedViolations(
+        'PELAGO_CLI_COMMAND_TIERS',
+        cardCliCommandTierEntries().map(([cmd]) => cmd),
+        Object.keys(PELAGO_CLI_COMMAND_TIERS)
+      ),
+      ...findMissingGeneratedViolations(
+        'PELAGO_EMPLOYEE_TOOLS',
+        SHARED_CARD_EMPLOYEE_TOOL_NAMES,
+        PELAGO_EMPLOYEE_TOOLS
+      ),
+      ...findMissingGeneratedViolations(
+        'PELAGO_APPROVAL_ASK_COPY',
+        SHARED_TOOL_CARDS.flatMap((c) => (c.approval ? [c.approval.kind] : [])),
+        Object.keys(PELAGO_APPROVAL_ASK_COPY)
+      ),
+      ...findMissingGeneratedViolations(
+        'APPROVAL_EFFECT_COPY',
+        SHARED_TOOL_CARDS.flatMap((c) => (c.approval ? [c.approval.kind] : [])),
+        Object.keys(APPROVAL_EFFECT_COPY)
+      )
+    ]
+
+    const enWords = readCatalogToolWords('en')
+    const zhWords = readCatalogToolWords('zh')
+    const zhHantWords = readCatalogToolWords('zh-Hant')
+
+    for (const card of TOOL_CARDS) {
+      if (card.command !== null) {
+        expect(card.cliTier, `cliTier missing for "${card.name}"`).not.toBeNull()
+      }
+      expect(classifyCompactToolCategory(card.name), `compactCategory "${card.name}"`).toBe(
+        card.descriptor.compactCategory
+      )
+      if (card.model.compactDescription !== null) {
+        const compact = buildCompactIrTool({
+          name: card.name,
+          description: card.model.description,
+          inputSchema: card.model.inputSchema
+        })
+        expect(compact.description, `COMPACT_CORE_DESCRIPTIONS "${card.name}"`).toBe(
+          card.model.compactDescription
+        )
+      }
+      for (const kw of card.model.searchKeywords) {
+        expect(matchesDirectToolKeyword(card.name, kw), `KEYWORDS_BY_TOOL "${card.name}" (${kw})`).toBe(
+          true
+        )
+      }
+      expect(nativeChatToolCategory(card.name), `CATEGORY_BY_ROW_WORD "${card.name}"`).toBe(
+        card.display.iconCategory
+      )
+      expect(isPromotableDirectTool(card.name), `PROMOTABLE_DIRECT_TOOLS "${card.name}"`).toBe(
+        card.backgroundPromotion.promotable
+      )
+      if (card.display.activityName !== null) {
+        expect(
+          describeLatestToolCall({ type: 'tool-call', name: card.name, input: undefined, state: 'running' }),
+          `FRIENDLY_BUILTIN_TOOL_NAMES "${card.name}"`
+        ).toBe(card.display.activityName)
+      }
+      if (card.display.toolWords !== null) {
+        expect(card.toolWordsTranslations, `toolWordsTranslations "${card.name}"`).not.toBeNull()
+        const resolved = pelagoToolWords(card.name, (_k, fallback) => fallback)
+        expect(resolved, `pelagoToolWords "${card.name}"`).toBe(card.display.toolWords.defaultValue)
+        const shortKey = card.display.toolWords.key.replace('pelago.toolWords.', '')
+        expect(enWords[shortKey], `en catalog "${card.name}"`).toBe(card.toolWordsTranslations?.en)
+        expect(zhWords[shortKey], `zh catalog "${card.name}"`).toBe(card.toolWordsTranslations?.zh)
+        expect(zhHantWords[shortKey], `zh-Hant catalog "${card.name}"`).toBe(
+          card.toolWordsTranslations?.['zh-Hant']
+        )
+      }
+      if (card.delegationActivity !== null) {
+        const phrase = describeJournalToolActivity(
+          { kind: 'tool-call', name: card.name, input: {}, state: 'running', observedAt: 1 },
+          'en'
+        )
+        expect(phrase, `delegationActivity "${card.name}"`).not.toBe(`Using ${card.name}`)
+      }
+      if (card.display.lineLabel.kind === 'server_command') {
+        const line = nativeChatToolLineLabel({
+          type: 'tool-call',
+          name: card.name,
+          input: { server: 'box', command: 'uptime' },
+          state: 'completed'
+        })
+        expect(line.target, `lineLabel "${card.name}"`).toBe('box: uptime')
+      }
+      if (card.employeeTool && card.fromFile !== null) {
+        const sample = card.fromFile.kind === 'json_object' ? '{"ok":true}' : 'sample text'
+        expect(() => argsFromFile(card.name as (typeof PELAGO_EMPLOYEE_TOOLS)[number], sample)).not.toThrow()
+      }
+    }
+
+    expect(violations).toEqual([])
+    expect(new Set(PELAGO_DIRECT_TOOL_NAMES).size).toBe(PELAGO_DIRECT_TOOL_NAMES.length)
+  })
+
+  it('fails with tool name and table name on overlap or missing generated entry', () => {
+    const overlap = findCardTableOverlapViolations(
+      'BUILTIN_DIRECT_TOOL_DESCRIPTORS',
+      ['web_search'],
+      ['web_search', 'web_fetch']
+    )
+    expect(overlap).toHaveLength(1)
+    expect(overlap[0]).toContain('web_search')
+    expect(overlap[0]).toContain('BUILTIN_DIRECT_TOOL_DESCRIPTORS')
+
+    const missing = findMissingGeneratedViolations(
+      'PELAGO_NATIVE_TOOL_COMMANDS',
+      ['web_search', 'server_run'],
+      ['web_search']
+    )
+    expect(missing).toHaveLength(1)
+    expect(missing[0]).toContain('server_run')
+    expect(missing[0]).toContain('PELAGO_NATIVE_TOOL_COMMANDS')
+
+    expect(() =>
+      mergeOrderedRecord({
+        tableName: 'PELAGO_NATIVE_TOOL_COMMANDS',
+        generated: [['web_search', 'bot web search']],
+        handwritten: [['web_search', 'bot web search']]
+      })
+    ).toThrow(/web_search.*PELAGO_NATIVE_TOOL_COMMANDS/)
+
+    expect(() =>
+      mergeOrderedItems({
+        tableName: 'BUILTIN_DIRECT_TOOL_DESCRIPTORS',
+        generated: [{ name: 'server_run' }],
+        handwritten: [{ name: 'server_run' }],
+        getKey: (item) => item.name
+      })
+    ).toThrow(/server_run.*BUILTIN_DIRECT_TOOL_DESCRIPTORS/)
+
+    expect(() =>
+      mergeOrderedNames({
+        tableName: 'PELAGO_EMPLOYEE_TOOLS',
+        generated: ['create_document'],
+        handwritten: ['create_document']
+      })
+    ).toThrow(/create_document.*PELAGO_EMPLOYEE_TOOLS/)
+  })
+
+  it('enforces required card fields at compile time', () => {
+    const incompleteShared = {
+      name: 'bad_tool',
+      command: null,
+      employeeTool: false,
+      approval: null
+      // @ts-expect-error -- missing required `display` field on PelagoToolSharedCard must not compile.
+    } satisfies PelagoToolSharedCard
+
+    const incompleteMain = {
+      ...SHARED_TOOL_CARDS[0],
+      group: 'web' as const,
+      model: { description: 'x', compactDescription: null, inputSchema: { type: 'object', properties: {} }, searchKeywords: [] },
+      descriptor: { accessKind: 'web' as const, compactCategory: 'core' as const, untrustedOutput: true, managerOnly: false, readOnlyCollab: false },
+      aliases: { names: [], noFuzzyTarget: false },
+      delegationActivity: null,
+      backgroundPromotion: { promotable: false, labelMode: 'default' as const },
+      toolWordsTranslations: null
+      // @ts-expect-error -- missing required `fromFile` and `cliTier` on PelagoToolCard must not compile.
+    } satisfies PelagoToolCard
+
+    expect(incompleteShared.name).toBe('bad_tool')
+    expect(incompleteMain.name).toBe('create_document')
+  })
+
+  it('keeps src/shared/pelago-tools free of main/electron/zod imports and non-ASCII characters', () => {
+    const hasNonAscii = (text: string): boolean => {
+      for (let i = 0; i < text.length; i += 1) {
+        if (text.charCodeAt(i) > 0x7f) {
+          return true
+        }
+      }
+      return false
+    }
+
+    for (const file of listTsFiles(SHARED_DIR)) {
+      const source = readFileSync(file, 'utf8')
+      expect(source, `${file} must not import src/main`).not.toMatch(/from\s+['"][^'"]*\/main\//)
+      expect(source, `${file} must not import electron`).not.toMatch(/from\s+['"]electron(?:\/|['"])/)
+      expect(source, `${file} must not import zod`).not.toMatch(/from\s+['"]zod['"]/)
+      expect(hasNonAscii(source), `${file} must stay ASCII-clean`).toBe(false)
+    }
+    for (const file of listTsFiles(MAIN_CARDS_DIR)) {
+      const source = readFileSync(file, 'utf8')
+      expect(source, `${file} must not import electron`).not.toMatch(/from\s+['"]electron(?:\/|['"])/)
+      expect(source, `${file} must not runtime-import zod`).not.toMatch(/from\s+['"]zod['"]/)
+      expect(hasNonAscii(source), `${file} must stay ASCII-clean`).toBe(false)
+    }
+  })
+})

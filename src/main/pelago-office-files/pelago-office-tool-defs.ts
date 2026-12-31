@@ -1,48 +1,39 @@
 // Schemas of the Pelago Direct tools that make Word and Excel files.
+import { mergeOrderedItems, mergeOrderedNames } from '../../shared/pelago-tools'
 import type { ModelFabricIrTool } from '../model-fabric/model-fabric-ir-types'
+import {
+  cardIrToolsForGroup,
+  cardToolNamesForGroup,
+  type CardToolNameInGroup
+} from '../pelago-tools'
 
 const PATH_DESCRIPTION =
   'path, relative to the workspace or absolute inside an authorized Shared Deliverable Workspace, an owner-named file, or a new file inside an owner-named folder. Folders are created as needed; an existing file is replaced (other non-forbidden paths ask the owner once).'
 
-const DOCUMENT_EXAMPLE =
-  '---\\nfont_size: 12\\nline_spacing: 1.5\\nspace_after: 6\\nmargins: 2.5\\npage_numbers: true\\n---\\n# Title\\n\\nBody text.'
-
 const SPREADSHEET_EXAMPLE =
   '{"name":"Sales","title":"Dec Daily Sales","rows":[["Date","Revenue"],["2026-12-01",1200],["2026-12-02",1500],["Total","=SUM(B3:B4)"]],"filter":true,"total_rows":1,"number_formats":[{"column":"A","format":"yyyy-mm-dd"},{"column":"B","format":"#,##0.00"}],"charts":[{"type":"line","title":"Trend","categories":"A3:A4","series":[{"name":"Revenue","values":"B3:B4"}]}]}'
 
-export const PELAGO_DIRECT_OFFICE_TOOL_NAMES = [
-  'create_document',
+export const HANDWRITTEN_OFFICE_TOOL_NAMES = [
   'edit_document',
   'create_spreadsheet',
   'edit_spreadsheet'
 ] as const
 
+export type PelagoDirectOfficeToolName =
+  | CardToolNameInGroup<'office'>
+  | (typeof HANDWRITTEN_OFFICE_TOOL_NAMES)[number]
+
+export const PELAGO_DIRECT_OFFICE_TOOL_NAMES = mergeOrderedNames<PelagoDirectOfficeToolName>({
+  tableName: 'PELAGO_DIRECT_OFFICE_TOOL_NAMES',
+  generated: cardToolNamesForGroup('office'),
+  handwritten: HANDWRITTEN_OFFICE_TOOL_NAMES,
+  insertBefore: { create_document: 'edit_document' }
+})
+
 const EDIT_SPREADSHEET_EXAMPLE =
   '[{"insert_column":"D","header":"Note","values":["By bag"]},{"append_rows":[["2026-12-30",1200,10,"New"]]},{"cell":"B5","value":1350}]'
 
-export const PELAGO_DIRECT_OFFICE_TOOLS: readonly ModelFabricIrTool[] = [
-  {
-    name: 'create_document',
-    description:
-      `Create a Word document (.docx) from Markdown—no Python, shell command or other program is needed. Supports headings, bold, italic, lists, check boxes (- [ ] item), tables, links, quotes, code, local PNG/JPG images (![caption](path), or ![caption](path){width=8cm}; at most half a page high by themselves; a phone photo is turned upright and made smaller for you), page breaks (<!-- pagebreak -->), and optional layout settings in a leading --- block (font_size pt 8-36, line_spacing 1-3, space_after pt 0-72, first_line_indent chars 0-8, align left|center|right|justify, heading_align left|center, margins cm 0.5-6, page A4|Letter portrait|landscape, header, footer, page_numbers true|false). Example: ${DOCUMENT_EXAMPLE} To change only layout, add or update the top settings on the same Markdown and write again—the wording stays unchanged. Reports actual layout, page estimate, page fill ratio, and word counts; check existing files with read_file instead of a script.`,
-    inputSchema: {
-      type: 'object',
-      properties: {
-        path: { type: 'string', description: `.docx ${PATH_DESCRIPTION}` },
-        markdown: {
-          type: 'string',
-          description:
-            'The whole text of the document as Markdown, optionally starting with a --- layout block. Local PNG/JPG images use ![caption](path) or ![caption](path){width=8cm}.'
-        },
-        title: {
-          type: 'string',
-          description:
-            'Optional title, shown centered above the text. Leave it out when the text starts with its own "# " heading.'
-        }
-      },
-      required: ['path', 'markdown']
-    }
-  },
+export const HANDWRITTEN_OFFICE_TOOLS: readonly ModelFabricIrTool[] = [
   {
     name: 'edit_document',
     description:
@@ -229,3 +220,11 @@ export const PELAGO_DIRECT_OFFICE_TOOLS: readonly ModelFabricIrTool[] = [
     }
   }
 ]
+
+export const PELAGO_DIRECT_OFFICE_TOOLS: readonly ModelFabricIrTool[] = mergeOrderedItems({
+  tableName: 'PELAGO_DIRECT_OFFICE_TOOLS',
+  generated: cardIrToolsForGroup('office'),
+  handwritten: HANDWRITTEN_OFFICE_TOOLS,
+  getKey: (tool) => tool.name,
+  insertBefore: { create_document: 'edit_document' }
+})

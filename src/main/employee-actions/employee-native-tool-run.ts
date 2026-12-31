@@ -18,6 +18,7 @@ import {
 import { PathSandboxError, resolveSandboxedReadPath } from '../pelago-direct/pelago-direct-path-sandbox'
 import { dispatchDirectToolCall } from '../pelago-direct/pelago-direct-tool-dispatch'
 import type { DirectToolDispatchContext } from '../pelago-direct/pelago-direct-tool-dispatch-helpers'
+import { TOOL_CARD_BY_NAME, type PelagoToolFromFileSpec } from '../pelago-tools'
 import { windowsFsPath } from '../wsl/filesystem/wsl-unc-drive-fs-path'
 import { approvalNoticeWriter } from './employee-action-runtime'
 import {
@@ -43,11 +44,71 @@ function parsed(text: string): Record<string, unknown> | unknown[] {
   return value as Record<string, unknown> | unknown[]
 }
 
+export const HANDWRITTEN_ARGS_FROM_FILE_TOOLS = [
+  'edit_document',
+  'web_fetch',
+  'browser_open',
+  'browser_type',
+  'draft_email',
+  'a2a_delegate',
+  'create_spreadsheet',
+  'edit_spreadsheet',
+  'generate_presentation',
+  'edit_presentation',
+  'server_copy',
+  'company_tool_add'
+] as const
+
+function applyFromFileSpec(
+  spec: PelagoToolFromFileSpec,
+  text: string
+): Record<string, unknown> {
+  switch (spec.kind) {
+    case 'raw_text':
+      return { [spec.field]: text }
+    case 'trimmed_text':
+      return { [spec.field]: text.trim() }
+    case 'first_line_text':
+      return { [spec.field]: (text.trim().split(/\r?\n/, 1)[0] ?? '').trim() }
+    case 'json_object': {
+      const value = parsed(text)
+      if (Array.isArray(value)) {
+        throw new Error('The file given with --from must hold one request as a JSON object.')
+      }
+      return value
+    }
+    case 'json_array_or_field': {
+      const value = parsed(text)
+      if (Array.isArray(value)) {
+        return { [spec.field]: value }
+      }
+      return {
+        [spec.field]: value[spec.field],
+        ...(spec.copyTrueBoolField && value[spec.copyTrueBoolField] === true
+          ? { [spec.copyTrueBoolField]: true }
+          : {})
+      }
+    }
+    case 'json_object_or_wrap': {
+      const value = parsed(text)
+      if (!Array.isArray(value) && spec.field in value) {
+        return spec.mergeIfFieldPresent ? value : { [spec.field]: value[spec.field] }
+      }
+      return { [spec.field]: value }
+    }
+  }
+}
+
 /** What the content of the file means for each tool. */
 export function argsFromFile(tool: PelagoEmployeeTool, text: string): Record<string, unknown> {
+  const card = TOOL_CARD_BY_NAME.get(tool)
+  if (card) {
+    if (!card.fromFile) {
+      throw new Error(`"${tool}" takes nothing from a file.`)
+    }
+    return applyFromFileSpec(card.fromFile, text)
+  }
   switch (tool) {
-    case 'create_document':
-      return { markdown: text }
     case 'edit_document': {
       const value = parsed(text)
       return Array.isArray(value) ? { changes: value } : { changes: value.changes }
@@ -57,8 +118,6 @@ export function argsFromFile(tool: PelagoEmployeeTool, text: string): Record<str
       return { url: (text.trim().split(/\r?\n/, 1)[0] ?? '').trim() }
     case 'browser_type':
       return { value: text }
-    case 'web_search':
-      return { query: text.trim() }
     case 'draft_email':
       return { body: text }
     case 'a2a_delegate':
@@ -85,8 +144,6 @@ export function argsFromFile(tool: PelagoEmployeeTool, text: string): Record<str
       const value = parsed(text)
       return Array.isArray(value) ? { changes: value } : { changes: value.changes }
     }
-    case 'vault_http_request':
-    case 'server_run':
     case 'server_copy': {
       const value = parsed(text)
       if (Array.isArray(value)) {

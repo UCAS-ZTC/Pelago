@@ -1,14 +1,30 @@
 // The two tools an employee works on a saved server with.
+import { mergeOrderedItems, mergeOrderedNames } from '../../shared/pelago-tools'
 import type { ModelFabricIrTool } from '../model-fabric/model-fabric-ir-types'
+import {
+  cardIrToolsForGroup,
+  cardToolNamesForGroup,
+  type CardToolNameInGroup
+} from '../pelago-tools'
+export { SERVER_RUN_DEFAULT_SECONDS, SERVER_RUN_MAX_SECONDS } from '../pelago-tools/cards/server_run'
 
-export const SERVER_RUN_DEFAULT_SECONDS = 120
-export const SERVER_RUN_MAX_SECONDS = 600
+export const HANDWRITTEN_SERVER_TOOL_NAMES = ['server_copy'] as const
 
-export const PELAGO_DIRECT_SERVER_TOOL_NAMES = ['server_run', 'server_copy'] as const
-export type PelagoDirectServerToolName = (typeof PELAGO_DIRECT_SERVER_TOOL_NAMES)[number]
+export type PelagoDirectServerToolName =
+  | CardToolNameInGroup<'server'>
+  | (typeof HANDWRITTEN_SERVER_TOOL_NAMES)[number]
+
+export const PELAGO_DIRECT_SERVER_TOOL_NAMES = mergeOrderedNames<PelagoDirectServerToolName>({
+  tableName: 'PELAGO_DIRECT_SERVER_TOOL_NAMES',
+  generated: cardToolNamesForGroup('server'),
+  handwritten: HANDWRITTEN_SERVER_TOOL_NAMES,
+  insertBefore: { server_run: 'server_copy' }
+})
+
+const PELAGO_DIRECT_SERVER_TOOL_SET: ReadonlySet<string> = new Set(PELAGO_DIRECT_SERVER_TOOL_NAMES)
 
 export function isServerToolName(name: string): name is PelagoDirectServerToolName {
-  return name === 'server_run' || name === 'server_copy'
+  return PELAGO_DIRECT_SERVER_TOOL_SET.has(name)
 }
 
 const SERVER = {
@@ -16,29 +32,7 @@ const SERVER = {
   description: 'Name, alias or id of the server from vault_list_credentials.'
 }
 
-export const PELAGO_DIRECT_SERVER_TOOLS: readonly ModelFabricIrTool[] = [
-  {
-    name: 'server_run',
-    description:
-      'Run one command on a server your owner saved, over SSH. Pelago signs in itself; you never see or need the password. Each call starts a new shell. Returns exit code, output and errors. For work longer than timeout_seconds start it in the background (nohup ... > job.log 2>&1 &) and look at its log later.',
-    inputSchema: {
-      type: 'object',
-      properties: {
-        server: SERVER,
-        command: { type: 'string', description: 'Shell command, as typed on that server.' },
-        folder: { type: 'string', description: 'Optional folder on the server to run it in.' },
-        timeout_seconds: {
-          type: 'integer',
-          description: `The command is ended after this time (default ${SERVER_RUN_DEFAULT_SECONDS}, at most ${SERVER_RUN_MAX_SECONDS}).`
-        },
-        input: {
-          type: 'string',
-          description: 'Optional text the command reads as its input, such as the content for "cat > file".'
-        }
-      },
-      required: ['server', 'command']
-    }
-  },
+export const HANDWRITTEN_SERVER_TOOLS: readonly ModelFabricIrTool[] = [
   {
     name: 'server_copy',
     description:
@@ -58,3 +52,11 @@ export const PELAGO_DIRECT_SERVER_TOOLS: readonly ModelFabricIrTool[] = [
     }
   }
 ]
+
+export const PELAGO_DIRECT_SERVER_TOOLS: readonly ModelFabricIrTool[] = mergeOrderedItems({
+  tableName: 'PELAGO_DIRECT_SERVER_TOOLS',
+  generated: cardIrToolsForGroup('server'),
+  handwritten: HANDWRITTEN_SERVER_TOOLS,
+  getKey: (tool) => tool.name,
+  insertBefore: { server_run: 'server_copy' }
+})

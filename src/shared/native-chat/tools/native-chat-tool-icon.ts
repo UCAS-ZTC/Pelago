@@ -1,6 +1,7 @@
 import { mcpToolIdentity, type NativeChatMcpIdentity } from './native-chat-tool-identity'
 /** Share category glyphs across lifecycle states; change tone/failure marks only, preserving identity.
  * Glyphs are decorative: render the identifying tool word alongside them, never alone. */
+import { cardIconCategoryEntries, mergeOrderedEntries } from '../../pelago-tools'
 import { EDIT_TOOL_NAMES } from './native-chat-diff'
 import { isCommandToolName } from './native-chat-tool-activity'
 import { toolInputCommand } from './native-chat-tool-summary'
@@ -54,9 +55,11 @@ export const NATIVE_CHAT_TOOL_ICON_NAMES: Record<NativeChatToolCategory, NativeC
   other: 'wrench'
 }
 
-/** Classify rendered row words, not protocol types; reuse shared edit/command sets.
- * Map avoids truthy inherited object keys such as __proto__. */
-const CATEGORY_BY_ROW_WORD = new Map<string, NativeChatToolCategory>([
+/** Hand-written row-word icon categories not yet migrated to tool cards. */
+export const HANDWRITTEN_CATEGORY_BY_ROW_WORD: readonly (readonly [
+  string,
+  NativeChatToolCategory
+])[] = [
   // Codex's classified shell rows.
   ['read', 'read'],
   ['search', 'search'],
@@ -76,23 +79,19 @@ const CATEGORY_BY_ROW_WORD = new Map<string, NativeChatToolCategory>([
   ['generate_presentation', 'fileChange'],
   ['edit_presentation', 'fileChange'],
   ['verify_presentation', 'search'],
-  ['create_document', 'fileChange'],
   ['edit_document', 'fileChange'],
   ['create_spreadsheet', 'fileChange'],
   ['edit_spreadsheet', 'fileChange'],
   ['undo_file_change', 'fileChange'],
   ['vault_list_credentials', 'mcpToolCall'],
-  ['vault_http_request', 'mcpToolCall'],
   ['company_tool_add', 'mcpToolCall'],
   ['company_overview', 'listFiles'],
-  ['server_run', 'mcpToolCall'],
   ['server_copy', 'mcpToolCall'],
   ['im_send_file', 'mcpToolCall'],
   ['workspace_list', 'listFiles'],
   ['code_task_start', 'subAgentActivity'],
   ['code_branch_inspect', 'fileChange'],
   ['artifact_inspect', 'search'],
-  ['delegation_dispatch', 'subAgentActivity'],
   ['delegation_report', 'todoList'],
   ['delegation_ask', 'todoList'],
   ['delegation_answer', 'todoList'],
@@ -125,9 +124,24 @@ const CATEGORY_BY_ROW_WORD = new Map<string, NativeChatToolCategory>([
   ['todowrite', 'todoList'],
   ['update_plan', 'todoList'],
   ['web search', 'webSearch'],
-  ['websearch', 'webSearch'],
-  ['web_search', 'webSearch']
-])
+  ['websearch', 'webSearch']
+]
+
+/** Classify rendered row words, not protocol types; reuse shared edit/command sets.
+ * Map avoids truthy inherited object keys such as __proto__. */
+const CATEGORY_BY_ROW_WORD = new Map<string, NativeChatToolCategory>(
+  mergeOrderedEntries({
+    tableName: 'CATEGORY_BY_ROW_WORD',
+    generated: cardIconCategoryEntries(),
+    handwritten: HANDWRITTEN_CATEGORY_BY_ROW_WORD,
+    insertBefore: {
+      create_document: 'edit_document',
+      vault_http_request: 'company_tool_add',
+      server_run: 'server_copy',
+      delegation_dispatch: 'delegation_report'
+    }
+  })
+)
 
 /** Use edit-only names: isEditToolName also admits command inputs that quote patches, which remain shell activity. */
 const EDIT_ROW_WORDS = new Set([...EDIT_TOOL_NAMES].map((name) => name.toLowerCase()))

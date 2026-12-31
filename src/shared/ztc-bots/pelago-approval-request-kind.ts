@@ -1,5 +1,10 @@
 // What a pending approval really asks for. The stored governance action is a policy bucket, so several
 // different requests share one (a protected-file read is filed under `exec.vault_proxy`).
+import {
+  cardApprovalAskEntries,
+  mergeOrderedRecord,
+  type SharedCardApprovalKind
+} from '../pelago-tools'
 import type {
   PelagoExternalReadGrant,
   PelagoExternalWriteGrant,
@@ -60,22 +65,20 @@ const KIND_BY_ACTION: Partial<Record<PelagoGovernanceAction, PelagoApprovalReque
   'automation.limits.update': 'automation_limits'
 }
 
-/** One plain sentence per request; i18n key `ztc.org.approvalAsk.<kind>`. */
-export const PELAGO_APPROVAL_ASK_COPY: Record<PelagoApprovalRequestKind, string> = {
+export const HANDWRITTEN_APPROVAL_ASK_COPY: Record<
+  Exclude<PelagoApprovalRequestKind, SharedCardApprovalKind>,
+  string
+> = {
   sensitive_read: '{{actor}} wants to read a protected file',
   external_read: '{{actor}} wants to view {{path}} (read-only)',
   external_write: '{{actor}} wants to edit files in {{path}}',
   im_send_file: '{{actor}} wants to send a file to an IM chat',
   code_task: '{{actor}} wants to start a coding task',
   build_script: '{{actor}} wants to change a build, test, or hook script',
-  file_write: '{{actor}} wants to change a file',
   file_delete: '{{actor}} wants to delete a file',
   git_commit: '{{actor}} wants to commit code on an isolated branch',
   shell: '{{actor}} asks to go ahead with a step',
   mcp_tool: '{{actor}} wants to use an external tool',
-  web_access: '{{actor}} wants to access the web',
-  vault_proxy: '{{actor}} wants to use a saved credential with an external service',
-  server_run: '{{actor}} wants to run a command on a server',
   server_copy: '{{actor}} wants to copy a file from or to a server',
   browser_action: '{{actor}} wants to act on a web page',
   a2a_invoke: '{{actor}} wants to hand a task to an external team',
@@ -87,6 +90,25 @@ export const PELAGO_APPROVAL_ASK_COPY: Record<PelagoApprovalRequestKind, string>
   outside_tool: '{{actor}} asks to use an outside tool for this task',
   org_change: '{{actor}} asks to change company settings'
 }
+
+/** One plain sentence per request; i18n key `ztc.org.approvalAsk.<kind>`. */
+export const PELAGO_APPROVAL_ASK_COPY: Record<PelagoApprovalRequestKind, string> =
+  mergeOrderedRecord<PelagoApprovalRequestKind, string>({
+    tableName: 'PELAGO_APPROVAL_ASK_COPY',
+    generated: cardApprovalAskEntries(),
+    // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: keys are Exclude<PelagoApprovalRequestKind, SharedCardApprovalKind>.
+    handwritten: Object.entries(HANDWRITTEN_APPROVAL_ASK_COPY) as readonly (readonly [
+      PelagoApprovalRequestKind,
+      string
+    ])[],
+    allowSharedGeneratedKeys: true,
+    insertBefore: {
+      file_write: 'file_delete',
+      web_access: 'server_copy',
+      vault_proxy: 'server_copy',
+      server_run: 'server_copy'
+    }
+  })
 
 export function parsePelagoApprovalPayload(
   raw: string | null | undefined
