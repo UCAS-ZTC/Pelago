@@ -3,7 +3,7 @@ import type { ControlledBrowserPinnedTargetExpectation } from '../pelago-direct/
 import {
   SENSITIVE_PAYMENT_OTP_DOM_HELPERS_JS,
   SHARED_CONTROLLED_BROWSER_DOM_HELPERS_JS
-} from './electron-controlled-browser-scripts'
+} from './electron-controlled-browser-dom-helpers'
 
 export type RawActionResult = {
   ok: boolean

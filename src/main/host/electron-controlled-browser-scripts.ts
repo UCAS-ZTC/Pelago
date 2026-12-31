@@ -5,9 +5,10 @@ import {
   sanitizeControlledBrowserMultiline,
   sanitizeControlledBrowserSingleLine
 } from '../pelago-direct/pelago-direct-browser-guard'
-import { SHARED_CONTROLLED_BROWSER_DOM_HELPERS_JS } from './electron-controlled-browser-dom-helpers'
-
-export { SHARED_CONTROLLED_BROWSER_DOM_HELPERS_JS }
+import {
+  SENSITIVE_PAYMENT_OTP_DOM_HELPERS_JS,
+  SHARED_CONTROLLED_BROWSER_DOM_HELPERS_JS
+} from './electron-controlled-browser-dom-helpers'
 
 export const CONTROLLED_BROWSER_ISOLATED_WORLD_ID = 998
 const MAX_INTERACTIVE_REFS = 160
@@ -34,26 +35,6 @@ export type RawDomSnapshotElement = {
   isPaymentField?: boolean
   isOtpField?: boolean
 }
-
-/** Shared isolated-world payment card / CVV and OTP / 2FA input detectors (ASCII-safe Unicode escapes). */
-export const SENSITIVE_PAYMENT_OTP_DOM_HELPERS_JS = `
-  const PAYMENT_AC_RE = /(?:^|\\s)(?:cc-number|cc-csc|cc-exp|cc-exp-month|cc-exp-year|cc-name|cc-type)(?:\\s|$)/i;
-  const PAYMENT_META_RE = /(?:\\bcc[-_]?(?:num(?:ber)?|csc|exp|name|type)\\b|\\b(?:cvv|cvc|card[-_\\s]?num(?:ber)?|credit[-_\\s]?card|debit[-_\\s]?card|bank[-_\\s]?card|payment[-_\\s]?password)\\b|\\u94f6\\u884c\\u5361|\\u5361\\u53f7|\\u5b89\\u5168\\u7801|\\u652f\\u4ed8\\u5bc6\\u7801)/i;
-  const OTP_AC_RE = /(?:^|\\s)one-time-code(?:\\s|$)/i;
-  const OTP_META_RE = /(?:\\bone[-_]?time[-_]?code\\b|\\b(?:otp|totp|2fa|mfa|sms[-_\\s]?code|verification[-_\\s]?code|auth(?:entication)?[-_\\s]?code|security[-_\\s]?code)\\b|\\u77ed\\u4fe1\\u9a8c\\u8bc1\\u7801|\\u52a8\\u6001\\u7801|\\u52a8\\u6001\\u9a8c\\u8bc1\\u7801|\\u9a8c\\u8bc1\\u7801)/i;
-  const isPaymentControl = (el, label) => {
-    if (!el || el.nodeType !== 1) return false;
-    const ac = String(el.getAttribute('autocomplete') || '').toLowerCase();
-    if (PAYMENT_AC_RE.test(ac)) return true;
-    return PAYMENT_META_RE.test(elementMetaForCaptcha(el, label));
-  };
-  const isOtpControl = (el, label) => {
-    if (!el || el.nodeType !== 1) return false;
-    const ac = String(el.getAttribute('autocomplete') || '').toLowerCase();
-    if (OTP_AC_RE.test(ac)) return true;
-    return OTP_META_RE.test(elementMetaForCaptcha(el, label));
-  };
-`
 
 export type RawDomSnapshotResult = {
   title: string
