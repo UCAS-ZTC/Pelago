@@ -39,9 +39,17 @@ const mocks = vi.hoisted(() => ({
     openZtcDashboardPage: vi.fn()
   },
   floatingUnread: false,
-  attentionVisible: false
+  attentionVisible: false,
+  ownServiceReady: false
 }))
 
+vi.mock('@/components/bots/use-model-fabric-providers', () => ({
+  useModelFabricProviders: () => ({ providers: [], routeGroups: [], known: true })
+}))
+vi.mock('./pelago-ide-agent-readiness', async (original) => ({
+  ...(await original<object>()),
+  isModelFabricReady: () => mocks.ownServiceReady
+}))
 vi.mock('sonner', () => ({
   toast: { info: mocks.toastInfo, error: vi.fn(), success: vi.fn() }
 }))
@@ -338,6 +346,12 @@ describe('PelagoSidebarQuotaCard — 8 states, sorting, popover, hide/restore, r
     rerender(view('read'))
     expect(screen.getByText('No model services yet')).toBeTruthy()
     expect(document.querySelector('[data-pelago-quota-add-service]')).toBeTruthy()
+
+    mocks.ownServiceReady = true
+    rerender(view('own service'))
+    expect(screen.getByText('No quota info for your services')).toBeTruthy()
+    expect(document.querySelector('[data-pelago-quota-add-service]')).toBeNull()
+    mocks.ownServiceReady = false
   })
 
   it('shows top 3 + "2 more" for 5 services, collapses to 1 row on short windows (<=600px), and syncs Used vs Remaining in card & popover', () => {

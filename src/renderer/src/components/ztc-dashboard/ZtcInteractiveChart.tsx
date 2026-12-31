@@ -347,30 +347,33 @@ export function ZtcInteractiveChart({
       ) : !isPie ? (
         <div
           ref={fillHeight ? plotWrapRef : undefined}
-          className={fillHeight ? 'min-h-[140px] flex-1' : undefined}
+          className={fillHeight ? 'relative min-h-[140px] flex-1' : undefined}
         >
-          <ZtcCartesianChartSvg
-            title={title}
-            chartType={chartType}
-            vbWidth={vbWidth}
-            vbHeight={vbHeight}
-            pad={pad}
-            plotW={plotW}
-            plotH={plotH}
-            xLabel={xLabel}
-            unit={unit}
-            valuePrefix={valuePrefix}
-            formatValue={formatValue}
-            highlightCategory={highlightCategory}
-            fillHeight={fillHeight}
-            categories={categories}
-            xLabelIndices={xLabelIndices}
-            visibleSeries={visibleSeries}
-            scale={scale}
-            hovered={hovered}
-            onHover={setHovered}
-            onSelect={triggerSelect}
-          />
+          {/* Out of the flow: a drawing that counts towards the box it is measured from makes both grow without end. */}
+          <div className={fillHeight ? 'absolute inset-0' : undefined}>
+            <ZtcCartesianChartSvg
+              title={title}
+              chartType={chartType}
+              vbWidth={vbWidth}
+              vbHeight={vbHeight}
+              pad={pad}
+              plotW={plotW}
+              plotH={plotH}
+              xLabel={xLabel}
+              unit={unit}
+              valuePrefix={valuePrefix}
+              formatValue={formatValue}
+              highlightCategory={highlightCategory}
+              fillHeight={fillHeight}
+              categories={categories}
+              xLabelIndices={xLabelIndices}
+              visibleSeries={visibleSeries}
+              scale={scale}
+              hovered={hovered}
+              onHover={setHovered}
+              onSelect={triggerSelect}
+            />
+          </div>
         </div>
       ) : null}
 

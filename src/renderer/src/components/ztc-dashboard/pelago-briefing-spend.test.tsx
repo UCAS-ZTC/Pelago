@@ -120,6 +120,29 @@ describe('Briefing Home Spend & Anomalies card', () => {
     expect(document.querySelector('[data-pelago-briefing-daily-spend-dialog]')).not.toBeNull()
   })
 
+  it('keeps the drawing out of the height it is fitted to, so the page does not grow without end', () => {
+    const viewModel = buildBriefingSpendViewModel({
+      dailyData: { days: makeBuckets([1, 1, 1, 1, 1, 1, 1], [1, 2, 3, 0, 0, 0, 0]), budgetAlerts: [], generatedAt: 0 },
+      fallbackSummary: null,
+      todayWeekdayIndex: 2,
+      failingSchedules: [],
+      t: T_PASSTHROUGH as never
+    })
+    const { container } = render(
+      <PelagoBriefingSpendCardView
+        viewModel={viewModel}
+        loading={false}
+        error={null}
+        onOpenDailyDetails={() => {}}
+        onClickAnomaly={() => {}}
+        onRetry={() => {}}
+      />
+    )
+    const frame = container.querySelector('[data-pelago-spend-chart] svg[role="img"]')?.parentElement
+    expect(frame?.className).toContain('absolute')
+    expect(frame?.parentElement?.className).toContain('relative')
+  })
+
   it('never displays subscription-only usage as $0.00', () => {
     const days = makeBuckets([0, 0, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0, 0], {
       8: { unmeteredCalls: 9, totalCalls: 9 }

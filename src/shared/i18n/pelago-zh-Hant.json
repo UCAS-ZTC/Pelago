@@ -11935,7 +11935,8 @@
       "ariaMetricRemaining": "{{window}} 剩餘 {{percent}}%",
       "ariaMetricUsed": "{{window}} 已用 {{percent}}%",
       "settingTitle": "顯示模型額度",
-      "settingDesc": "在左側欄底部顯示簡潔的模型額度卡片。"
+      "settingDesc": "在左側欄底部顯示簡潔的模型額度卡片。",
+      "noQuotaNote": "已接入的服務沒有額度資訊"
     },
     "colleagueReply": {
       "kind": {

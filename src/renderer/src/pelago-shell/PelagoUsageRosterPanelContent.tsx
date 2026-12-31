@@ -45,10 +45,12 @@ function getAvailableUsageProviders(
 export function PelagoUsageRosterPanelContent({
   controller,
   onAddService,
+  emptyNote = null,
   onOpenSettings
 }: {
   controller: PelagoStatusBarController
   onAddService?: () => void
+  emptyNote?: string | null
   onOpenSettings?: () => void
 }): React.JSX.Element {
   const t = useTranslate()
@@ -133,9 +135,9 @@ export function PelagoUsageRosterPanelContent({
           <p className="text-xs text-muted-foreground">
             {reading
               ? t('pelago.quotaCard.loading', 'Loading…')
-              : t('pelago.quotaCard.emptyText', 'No model services yet')}
+              : (emptyNote ?? t('pelago.quotaCard.emptyText', 'No model services yet'))}
           </p>
-          {onAddService && !reading ? (
+          {onAddService && !reading && emptyNote === null ? (
             <DropdownMenuItem
               data-pelago-quota-popover-add=""
               onSelect={onAddService}

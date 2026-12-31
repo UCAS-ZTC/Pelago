@@ -8303,7 +8303,8 @@
       "ariaMetricRemaining": "{{window}} {{percent}}% remaining",
       "ariaMetricUsed": "{{window}} {{percent}}% used",
       "settingTitle": "Show model quota",
-      "settingDesc": "Show the compact model quota card at the bottom of the left sidebar."
+      "settingDesc": "Show the compact model quota card at the bottom of the left sidebar.",
+      "noQuotaNote": "No quota info for your services"
     },
     "colleagueReply": {
       "kind": {

@@ -235,6 +235,7 @@ export function PelagoQuotaCardView({
   model,
   display,
   isReading = false,
+  emptyNote = null,
   isRefreshing,
   actionsMenuOpen,
   onActionsMenuOpenChange,
@@ -250,6 +251,8 @@ export function PelagoQuotaCardView({
   display: UsagePercentageDisplay
   /** The first reading is under way: no rows yet does not mean there is no service. */
   isReading?: boolean
+  /** Said instead of asking for a service when connected ones simply have no quota. */
+  emptyNote?: string | null
   isRefreshing: boolean
   actionsMenuOpen: boolean
   onActionsMenuOpenChange: (open: boolean) => void
@@ -339,16 +342,18 @@ export function PelagoQuotaCardView({
           className="flex h-[35px] items-center justify-between gap-2"
         >
           <span className="min-w-0 truncate text-xs text-muted-foreground">
-            {t('pelago.quotaCard.emptyText', 'No model services yet')}
+            {emptyNote ?? t('pelago.quotaCard.emptyText', 'No model services yet')}
           </span>
-          <button
-            type="button"
-            data-pelago-quota-add-service=""
-            onClick={onAddService}
-            className="inline-flex h-[26px] shrink-0 cursor-pointer items-center rounded-md bg-primary px-2 text-xs font-semibold text-primary-foreground transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-1 motion-reduce:transition-none"
-          >
-            {t('pelago.quotaCard.addService', 'Add service')}
-          </button>
+          {emptyNote === null ? (
+            <button
+              type="button"
+              data-pelago-quota-add-service=""
+              onClick={onAddService}
+              className="inline-flex h-[26px] shrink-0 cursor-pointer items-center rounded-md bg-primary px-2 text-xs font-semibold text-primary-foreground transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-1 motion-reduce:transition-none"
+            >
+              {t('pelago.quotaCard.addService', 'Add service')}
+            </button>
+          ) : null}
         </div>
       ) : (
         model.visibleRows.map((row) => (

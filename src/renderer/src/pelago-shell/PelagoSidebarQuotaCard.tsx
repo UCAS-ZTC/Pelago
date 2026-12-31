@@ -27,6 +27,7 @@ import { useMediaQueryMatch } from './pelago-stage-geometry'
 import { PelagoUsageRosterPanelContent } from './PelagoUsageRosterPanelContent'
 import { quotaIsBeingRead, readingOfPoolsInUse } from './pelago-quota-pools'
 import { useQuotaAgents, useQuotaEmployees } from './use-quota-agents'
+import { useQuotaEmptyNote } from './use-quota-empty-note'
 
 export type PelagoQuotaEntryVariant = 'card' | 'rail' | 'topbar'
 
@@ -77,6 +78,7 @@ function PelagoQuotaEntryEmpty({
 }): React.JSX.Element {
   const t = useTranslate()
   const intlLocale = useIntlLocale()
+  const emptyNote = useQuotaEmptyNote()
   const [detailsOpen, setDetailsOpen] = useState(false)
   const [actionsMenuOpen, setActionsMenuOpen] = useState(false)
   const placement = popoverPlacementFor(variant)
@@ -127,7 +129,7 @@ function PelagoQuotaEntryEmpty({
           {t('pelago.quotaCard.titleEmpty', 'Model quota')}
         </div>
         <p className="text-xs text-muted-foreground">
-          {t('pelago.quotaCard.emptyText', 'No model services yet')}
+          {emptyNote ?? t('pelago.quotaCard.emptyText', 'No model services yet')}
         </p>
         <DropdownMenuItem
           data-pelago-quota-popover-add=""
@@ -162,6 +164,7 @@ function PelagoQuotaEntryEmpty({
         <PelagoQuotaCardView
           model={emptyModel}
           display="remaining"
+          emptyNote={emptyNote}
           isRefreshing={false}
           actionsMenuOpen={actionsMenuOpen}
           onActionsMenuOpenChange={handleActionsOpenChange}
@@ -206,6 +209,7 @@ function PelagoQuotaEntryLive({
   const t = useTranslate()
   const intlLocale = useIntlLocale()
   const controller = useStatusBarController(false)
+  const emptyNote = useQuotaEmptyNote()
   const isShortWindow = useMediaQueryMatch(SHORT_WINDOW_HEIGHT_QUERY, false)
   const [actionsMenuOpen, setActionsMenuOpen] = useState(false)
 
@@ -285,6 +289,7 @@ function PelagoQuotaEntryLive({
     >
       <PelagoUsageRosterPanelContent
         controller={controller}
+        emptyNote={emptyNote}
         onAddService={handleAddService}
         onOpenSettings={handleOpenSettings}
       />
@@ -301,6 +306,7 @@ function PelagoQuotaEntryLive({
         <PelagoQuotaCardView
           model={model}
           display={controller.usagePercentageDisplay}
+          emptyNote={emptyNote}
           isReading={
             controller.anyFetching ||
             quotaIsBeingRead(controller.enabledExternalAgents, controller.ownerUsage.rateLimits)

@@ -26,6 +26,7 @@ import {
   CapsuleSendButton
 } from './PelagoAskChiefCapsuleParts'
 import { useAskChiefCapsuleActions } from './use-ask-chief-capsule-actions'
+import { useCapsuleNoticeClearance } from './use-capsule-notice-clearance'
 import './pelago-ask-chief-capsule.css'
 
 const CAPSULE_EDGE_INSET_PX = 12
@@ -194,6 +195,7 @@ export function PelagoAskChiefCapsule({
 
   const placed = drag.left !== null && drag.bottom !== null
   useKeepFloatingTerminalTriggerClear(shellRef, placed, { observeStyle: true })
+  useCapsuleNoticeClearance(shellRef, `${drag.left} ${drag.bottom} ${drag.dragging}`)
 
   const avatarAria = chiefBot
     ? t(
