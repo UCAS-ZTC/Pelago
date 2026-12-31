@@ -59,7 +59,8 @@ const runCodex = (command: string): Promise<Outcome> =>
     {
       method: 'item/commandExecution/requestApproval',
       params: {
-        command: `pwsh.exe -Command "${command.replaceAll('\\', '\\\\').replaceAll('"', '\\"')}"`,
+        // As a POSIX shell would need it written, which is how Codex joins the words.
+        command: `pwsh.exe -Command "${command.replace(/[\\"$\x60]/g, '\\$&')}"`,
         cwd: bench.home
       }
     }

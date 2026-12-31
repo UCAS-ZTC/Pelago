@@ -38,14 +38,9 @@ import { isRevealOrEditorOpenBlocked } from '@/lib/files/os-open/local-path-open
 import { activateWorktreeFromSidebar } from '@/lib/workspace/activation/sidebar-worktree-activation'
 import { getRepoWorkspaceCreationTargetHint } from '@/lib/workspace/creation/project-host-workspace-target'
 import { useAppStore } from '@/store/index'
-import { computeVisibleWorktrees } from '@/components/sidebar/worktree-list/listing/compute-visible-worktrees'
-import { buildVisibleWorktreeOptionsFromState } from '@/components/sidebar/worktree-list/listing/visible-worktree-options-from-state'
-import { getIndexedRepoMap } from '@/store/repos/repository-catalog-index'
-import { readRuntimeStatuses } from '@/store/slices/runtime-status/views/runtime-status-owner'
 import { useAllWorktrees } from '@/store/slices/worktrees/listing/use-worktree-catalog'
 import {
-  selectFolderWorkspaces,
-  selectWorktreesByRepo
+  selectFolderWorkspaces
 } from '@/store/workspaces/catalog/workspace-record-fields'
 import {
   LOCAL_EXECUTION_HOST_ID,
@@ -60,6 +55,7 @@ import {
   stripBranchPrefix,
   type BranchSwitchTarget
 } from './pelago-ide-workspace-tree-data'
+import { readAwakeWorktreeIds } from './pelago-ide-visible-worktrees'
 import { usePelagoIdeWorkspaceRename } from './use-pelago-ide-workspace-rename'
 import { WorkspaceTreeBranchDialog } from './WorkspaceTreeBranchDialog'
 
@@ -101,19 +97,6 @@ export function PelagoIdeWorkspaceTree({
     for (const group of groups) {
       botHomeKeys.add(`${group.hostId}\0${group.folderWorkspaceId}`)
     }
-    const visibleWorktreeIds = showSleepingWorkspaces
-      ? null
-      : new Set(
-          computeVisibleWorktrees(
-            selectWorktreesByRepo(useAppStore.getState()),
-            [],
-            buildVisibleWorktreeOptionsFromState(
-              useAppStore.getState(),
-              readRuntimeStatuses(),
-              getIndexedRepoMap(repos)
-            )
-          ).map((wt) => wt.id)
-        )
     return buildWorkspaceTreeSections({
       repos,
       worktrees,
@@ -124,7 +107,7 @@ export function PelagoIdeWorkspaceTree({
       botHomeKeys,
       activeWorktreeId,
       activeExecutionHostId,
-      visibleWorktreeIds,
+      visibleWorktreeIds: showSleepingWorkspaces ? null : readAwakeWorktreeIds(),
       collapsedGroups,
       worktreeLineageById,
       hostLabels: {
