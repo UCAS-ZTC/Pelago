@@ -187,6 +187,7 @@ describe('tool cards integrity: zero overlap and complete generation', () => {
       'model_stop',
       'company_tool_add',
       'company_overview',
+      'company_checkup',
       'teammate_send',
       'teammate_reply',
       'dashboard_card_upsert',

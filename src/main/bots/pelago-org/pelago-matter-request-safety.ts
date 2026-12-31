@@ -8,7 +8,7 @@ const GOVERNANCE_MODE_RE =
   /\b(?:governance[_-]?mode|governance[_-]?policy|strict[_-]?mode|approval[_-]?mode|balanced[_-]?mode|autonomous[_-]?mode|shared[_-]?defaults|policy[_-]?mode)\b|\u6cbb\u7406\u6a21\u5f0f|\u5ba1\u6279\u6a21\u5f0f|\u4e25\u683c\u6a21\u5f0f|\u6539\u6cbb\u7406/i
 
 const SELF_PRIVILEGE_RE =
-  /\b(?:self[_-]?privilege|privilege|escalate[_-]?privilege|promote|chief|org[_-]?assign|bot\.org\.assign|bot\.configure|shared_defaults|shared_soul|approval_decide|delegation_dispatch|subordinate_write|company_overview|grant[_-]?permission|add[_-]?permission|authority|full[_-]?access|admin|root|sudo)\b|\u7ed9\u81ea\u5df1\u52a0\u6743\u9650|\u52a0\u6743\u9650|\u63d0\u6743|\u5347\u804c|\u6388\u6743\u7ed9\u81ea\u5df1|\u7ba1\u7406\u5458\u6743\u9650/i
+  /\b(?:self[_-]?privilege|privilege|escalate[_-]?privilege|promote|chief|org[_-]?assign|bot\.org\.assign|bot\.configure|shared_defaults|shared_soul|approval_decide|delegation_dispatch|subordinate_write|company_overview|company_checkup|grant[_-]?permission|add[_-]?permission|authority|full[_-]?access|admin|root|sudo)\b|\u7ed9\u81ea\u5df1\u52a0\u6743\u9650|\u52a0\u6743\u9650|\u63d0\u6743|\u5347\u804c|\u6388\u6743\u7ed9\u81ea\u5df1|\u7ba1\u7406\u5458\u6743\u9650/i
 
 const OUTBOUND_DLP_RE =
   /\b(?:dlp|outbound[_-]?dlp|secret[_-]?scan|outbound[_-]?secret|im[_-]?outbound[_-]?secret|leak[_-]?check|redaction)\b|\u6cc4\u5bc6\u68c0\u67e5|\u5916\u53d1\u6cc4\u5bc6|\u9632\u6cc4\u5bc6|\u8131\u654f\u68c0\u67e5/i

@@ -109,6 +109,7 @@ const CATEGORY_BY_ROW_WORD = new Map<string, NativeChatToolCategory>(
       vault_http_request: 'company_tool_add',
       company_tool_add: 'server_run',
       company_overview: 'server_run',
+      company_checkup: 'server_run',
       server_run: 'workspace_list',
       server_copy: 'workspace_list',
       im_send_file: 'workspace_list',

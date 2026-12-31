@@ -113,7 +113,7 @@ export function assertLookAroundMayCall(
     typeof params === 'object' && params !== null && 'tool' in params ? params.tool : undefined
   const isReadOnlyLookAroundTool =
     request.method === PELAGO_EMPLOYEE_TOOL_RUN_METHOD &&
-    (tool === 'company_overview' || tool === 'run_history' || tool === 'read_file')
+    (tool === 'company_overview' || tool === 'company_checkup' || tool === 'run_history' || tool === 'read_file')
   if (lookSession && isBlockedMethod && !isReadOnlyLookAroundTool) {
     throw new InvalidArgumentError(LOOK_AROUND_REFUSAL)
   }

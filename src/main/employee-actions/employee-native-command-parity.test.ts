@@ -113,6 +113,10 @@ const SAMPLES: Readonly<Record<string, ParitySample>> = {
     nativeArgs: {},
     cliCommand: () => 'pelago bot overview --json'
   },
+  company_checkup: {
+    nativeArgs: {},
+    cliCommand: () => 'pelago bot checkup --json'
+  },
   server_run: {
     nativeArgs: { server: 'build-box', command: 'uptime' },
     cliCommand: () => 'pelago bot server run --server build-box --command uptime'

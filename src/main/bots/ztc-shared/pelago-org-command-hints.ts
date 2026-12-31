@@ -91,6 +91,9 @@ export function buildPelagoHierarchyCommandHints(input: {
   if (selfOrg.role === 'chief') {
     hints.push(
       useNativeCollab
+        ? `- **Pre-work company check-up (Native Tool)**: Call \`company_checkup\` (optional \`refresh: true\`; read-only, zero model quota, no approval needed) when ${inlineUntrusted(terms.ownerLabel)} asks whether local employees, company databases, shared tools, or scheduled tasks/workflows are ready to work.`
+        : `- **Pre-work company check-up**: Run \`${BOT_ORCA_CLI} bot checkup [--refresh]\` (read-only, zero model quota, no approval needed) when ${inlineUntrusted(terms.ownerLabel)} asks whether local employees, company databases, shared tools, or scheduled tasks/workflows are ready to work.`,
+      useNativeCollab
         ? `- **Emergency stop all automatic runs (Native Tool)**: Call \`automation_emergency_stop\` (\`action: "status" | "stop" | "resume"\`) to stop all scheduled tasks, event triggers, scheduled/event workflows, and scheduled briefings. You may stop anytime when needed; you may resume only when ${inlineUntrusted(terms.ownerLabel)} asks you directly in chat.`
         : `- **Emergency stop all automatic runs**: Run \`${BOT_ORCA_CLI} bot emergency-stop --action status|stop|resume [--keep-running] [--held sequential|discard] [--reason "<why>"]\`. You may stop anytime when needed; you may resume only when ${inlineUntrusted(terms.ownerLabel)} asks you directly in chat.`
     )

@@ -192,6 +192,7 @@ export const PELAGO_CLI_COMMAND_TIERS: Readonly<Record<string, PelagoCliCommandT
     insertBefore: {
       'repo list': 'repo show',
       'bot overview': 'bot chats',
+      'bot checkup': 'bot chats',
       'bot runs': 'bot chats',
       'bot inspect': 'bot work list',
       'bot governance matrix': 'bot dept list',

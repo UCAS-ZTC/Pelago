@@ -219,6 +219,7 @@ export async function executeDirectCollabTool(
       }
       case 'company_tool_add':
       case 'company_overview':
+      case 'company_checkup':
         result = await executeDirectCompanyCollabTool(name, args, caller, ctx)
         break
       case 'im_send_file':

@@ -11629,7 +11629,14 @@
         "openTeam": "打开团队",
         "openEmployee": "打开员工",
         "openSettings": "打开设置",
-        "openApproval": "打开审批"
+        "openApproval": "打开审批",
+        "openAgents": "去安装查看",
+        "openAccounts": "去登录",
+        "openModelRouting": "打开模型路由中心",
+        "openEmployeeSettings": "打开员工设置",
+        "openSharedTools": "打开共用工具",
+        "openServices": "重新登录",
+        "openTools": "查看工具"
       },
       "subject": {
         "eventRule": "事件规则「{{name}}」",
@@ -11640,7 +11647,11 @@
         "department": "部门「{{name}}」",
         "employee": "员工「{{name}}」",
         "delegation": "委派任务「{{name}}」",
-        "approval": "审批单「{{name}}」"
+        "approval": "审批单「{{name}}」",
+        "modelRouting": "模型路由中心",
+        "externalTool": "外部工具「{{name}}」",
+        "webService": "共用接口「{{name}}」",
+        "sharedServer": "共用服务器「{{name}}」"
       },
       "problem": {
         "eventRuleMissingEmployee": "指派的员工已不在，触发时不会有人处理。",
@@ -11664,7 +11675,26 @@
         "dbIntegrityFailed": "检测到数据损坏，部分记录可能读不出来或存不进去，建议尽快备份。",
         "dbForeignKeyFailed": "部分关联记录对不上，个别列表或操作可能会出错。",
         "dbSchemaNewer": "这份数据来自更新版本的 Pelago，当前版本可能没法正常读写，建议升级后再用。",
-        "staleWorkflowGateApproval": "这个流程已经结束，这张审批批了也没用。"
+        "staleWorkflowGateApproval": "这个流程已经结束，这张审批批了也没用。",
+        "automationMissingModel": "选用的模型已停用或不在模型路由中心，到点会失败。",
+        "automationInvalidNextRun": "算不出下次执行时间，到点不会启动。",
+        "workflowStepMissingModel": "步骤「{{step}}」选用的模型已停用或不在模型路由中心，跑到这里会失败。",
+        "workflowInvalidNextRun": "算不出下次定时时间，不会按计划启动。",
+        "pausedEmployeeBlocksWork": "已暂停，名下 {{count}} 项定时任务或工作流暂时不会跑。",
+        "employeeProgramMissingMany": "没安装，影响 {{count}} 位员工干活。",
+        "employeeProgramMissingOne": "没安装，员工「{{employee}}」没法干活。",
+        "employeeNotSignedInMany": "没登录，影响 {{count}} 位员工。",
+        "employeeNotSignedInOne": "没登录，员工「{{employee}}」没法干活。",
+        "employeeModelMissingMany": "模型已停用或删除，影响 {{count}} 位员工。",
+        "employeeModelMissingOne": "模型已停用或删除，员工「{{employee}}」没法干活。",
+        "employeeProviderNoKeyMany": "没有可用密钥，影响 {{count}} 位员工。",
+        "employeeProviderNoKeyOne": "没有可用密钥，员工「{{employee}}」发不出请求。",
+        "companyToolMcpFailed": "上次检查失败或需要重新登录，员工暂时用不了。",
+        "companyToolApiFailed": "缺少密钥或上次检查失败，员工调不通。",
+        "companyToolServerFailed": "缺少登录信息或上次连接失败，员工连不上。",
+        "companyToolGoogleDisconnected": "账号已断开，重新登录后员工才能继续用。",
+        "employeeToolSignInRequiredNamed": "外部工具「{{tool}}」需要重新登录，目前用不了。",
+        "employeeToolSignInRequired": "绑定的外部工具需要重新登录，目前用不了。"
       },
       "dbArea": {
         "company-org": "公司与团队数据",

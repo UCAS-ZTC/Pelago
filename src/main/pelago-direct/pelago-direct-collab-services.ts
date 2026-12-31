@@ -16,7 +16,10 @@ import {
 } from './pelago-direct-collab-a2a-ops'
 import { decideCollabApproval } from './pelago-direct-collab-approval-tool'
 import { createPelagoDirectExtraCollabServices } from './pelago-direct-collab-services-extra'
-import { getCollabCompanyOverview } from './pelago-direct-collab-company-tool'
+import {
+  getCollabCompanyCheckup,
+  getCollabCompanyOverview
+} from './pelago-direct-collab-company-tool'
 import { inspectCollabArtifacts } from './pelago-direct-collab-artifact-ops'
 import {
   notifyCollabWorkspaceFileChanged,
@@ -207,6 +210,7 @@ export function createPelagoDirectCollabServices(
       return { text: await addCompanyToolForEmployee(runtime, { bot, sessionId: caller.sessionId, ...how }, draft) }
     },
     getCompanyOverview: (caller) => getCollabCompanyOverview(runtime, caller),
+    getCompanyCheckup: (caller, input) => getCollabCompanyCheckup(runtime, caller, input),
     runPipeline: async (caller, input) =>
       runCollabPipeline(
         runtime,

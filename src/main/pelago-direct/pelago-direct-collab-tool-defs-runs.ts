@@ -23,6 +23,7 @@ export const READY_TEXT_TOOLS: ReadonlySet<string> = new Set([
   'pipeline_create',
   'company_tool_add',
   'company_overview',
+  'company_checkup',
   'approval_request',
   'run_history',
   'automation_emergency_stop'

@@ -16,6 +16,7 @@ export const PELAGO_NATIVE_TOOL_COMMANDS: Readonly<Record<string, string>> = mer
     vault_http_request: 'browser_open',
     company_tool_add: 'server_run',
     company_overview: 'server_run',
+    company_checkup: 'server_run',
     server_run: 'browser_open',
     server_copy: 'browser_open',
     draft_email: 'workspace_list'

@@ -1852,6 +1852,7 @@
         "draft_email",
         "company_tool_add",
         "company_overview",
+        "company_checkup",
         "workspace_list",
         "code_task_start",
         "code_branch_inspect",
@@ -2466,6 +2467,19 @@
           "inputSchema": {
             "type": "object",
             "properties": {}
+          }
+        },
+        {
+          "name": "company_checkup",
+          "description": "Read or refresh the local company pre-work check-up report (Chief of Staff only, read-only, no approval needed, spends zero model quota): checks active local employees, shared company external tools, broken references/schedules/workflows, stuck work, and company SQLite databases. Reports active issues and any unchecked areas truthfully.",
+          "inputSchema": {
+            "type": "object",
+            "properties": {
+              "refresh": {
+                "type": "boolean",
+                "description": "Run a fresh check-up now instead of returning the latest cached result."
+              }
+            }
           }
         },
         {
@@ -5572,6 +5586,22 @@
           }
         },
         {
+          "name": "company_checkup",
+          "category": "collaboration",
+          "compactTool": {
+            "name": "company_checkup",
+            "description": "Read or refresh the local company pre-work check-up report (Chief of Staff only, read-only, no approval needed, spends z",
+            "inputSchema": {
+              "type": "object",
+              "properties": {
+                "refresh": {
+                  "type": "boolean"
+                }
+              }
+            }
+          }
+        },
+        {
           "name": "teammate_send",
           "category": "collaboration",
           "compactTool": {
@@ -6783,7 +6813,7 @@
       ],
       "initialController": {
         "initialToolCount": 16,
-        "totalAuthorizedToolCount": 71,
+        "totalAuthorizedToolCount": 72,
         "initialDeferredCategories": [
           "files_extra",
           "web_research",
@@ -7433,7 +7463,7 @@
           },
           {
             "name": "enable_tools",
-            "description": "Load more of your tools; look here before you say that you cannot do something. Categories: files_extra(delete_file,ask_user_question,resolve_reference,generate_presentation,edit_presentation,run_batch_script); web_research(extract_grounded,verify_presentation,web_fetch); browser(browser_open,browser_snapshot,browser_click,browser_type,browser_scroll,browser_screenshot); vault(vault_list_credentials,vault_http_request,server_run,server_copy,company_tool_add); collaboration(delegation_dispatch,delegation_escalate,delegation_action,delegation_list,delegation_answer,delegation_progress,approval_decide,model_runs,model_stop,company_overview,teammate_send,dashboard_card_upsert,shared_memory_read,shared_memory_write,im_send_file,draft_email,subordinate_inspect,subordinate_write,governance_matrix,run_result,automation_create,automation_edit,automation_trial_accept,run_history,automation_emergency_stop); pipelines(pipeline_list,pipeline_create,pipeline_run,pipeline_run_status); dev_code(workspace_list,code_task_start,code_branch_inspect,artifact_inspect); a2a(a2a_list_peers,a2a_delegate).",
+            "description": "Load more of your tools; look here before you say that you cannot do something. Categories: files_extra(delete_file,ask_user_question,resolve_reference,generate_presentation,edit_presentation,run_batch_script); web_research(extract_grounded,verify_presentation,web_fetch); browser(browser_open,browser_snapshot,browser_click,browser_type,browser_scroll,browser_screenshot); vault(vault_list_credentials,vault_http_request,server_run,server_copy,company_tool_add); collaboration(delegation_dispatch,delegation_escalate,delegation_action,delegation_list,delegation_answer,delegation_progress,approval_decide,model_runs,model_stop,company_overview,company_checkup,teammate_send,dashboard_card_upsert,shared_memory_read,shared_memory_write,im_send_file,draft_email,subordinate_inspect,subordinate_write,governance_matrix,run_result,automation_create,automation_edit,automation_trial_accept,run_history,automation_emergency_stop); pipelines(pipeline_list,pipeline_create,pipeline_run,pipeline_run_status); dev_code(workspace_list,code_task_start,code_branch_inspect,artifact_inspect); a2a(a2a_list_peers,a2a_delegate).",
             "inputSchema": {
               "type": "object",
               "properties": {
@@ -7599,6 +7629,7 @@
         "model_stop",
         "company_tool_add",
         "company_overview",
+        "company_checkup",
         "teammate_send",
         "teammate_reply",
         "dashboard_card_upsert",
@@ -7645,6 +7676,7 @@
         "delegation_list",
         "model_runs",
         "company_overview",
+        "company_checkup",
         "pipeline_list",
         "pipeline_run_status",
         "shared_memory_read",
@@ -7673,6 +7705,7 @@
         "delegation_list",
         "model_runs",
         "company_overview",
+        "company_checkup",
         "pipeline_list",
         "pipeline_run_status",
         "shared_memory_read",
@@ -7706,6 +7739,7 @@
         "model_stop",
         "company_tool_add",
         "company_overview",
+        "company_checkup",
         "teammate_send",
         "teammate_reply",
         "dashboard_card_upsert",
@@ -7810,6 +7844,7 @@
         "delegation_list",
         "model_runs",
         "company_overview",
+        "company_checkup",
         "pipeline_list",
         "pipeline_run_status",
         "shared_memory_read",
@@ -7983,6 +8018,14 @@
       },
       {
         "name": "company_overview",
+        "accessKind": "collab",
+        "compactCategory": "collaboration",
+        "untrustedOutput": false,
+        "managerOnly": true,
+        "readOnlyCollab": true
+      },
+      {
+        "name": "company_checkup",
         "accessKind": "collab",
         "compactCategory": "collaboration",
         "untrustedOutput": false,
@@ -8430,6 +8473,14 @@
       },
       {
         "name": "company_overview",
+        "accessKind": "collab",
+        "compactCategory": "collaboration",
+        "untrustedOutput": false,
+        "managerOnly": true,
+        "readOnlyCollab": true
+      },
+      {
+        "name": "company_checkup",
         "accessKind": "collab",
         "compactCategory": "collaboration",
         "untrustedOutput": false,
@@ -9474,6 +9525,10 @@
         "bot overview"
       ],
       [
+        "company_checkup",
+        "bot checkup"
+      ],
+      [
         "server_run",
         "bot server run"
       ],
@@ -9826,6 +9881,13 @@
         {
           "by": "command",
           "command": "bot overview"
+        }
+      ],
+      [
+        "company_checkup",
+        {
+          "by": "command",
+          "command": "bot checkup"
         }
       ],
       [
@@ -10292,6 +10354,10 @@
       ],
       [
         "bot overview",
+        "view"
+      ],
+      [
+        "bot checkup",
         "view"
       ],
       [
@@ -13034,6 +13100,13 @@
         }
       ],
       [
+        "company_checkup",
+        {
+          "category": "listFiles",
+          "icon": "folder"
+        }
+      ],
+      [
         "teammate_send",
         {
           "category": null,
@@ -13701,6 +13774,13 @@
         {
           "emptyInput": "Company Overview",
           "jsonInput": "Company Overview"
+        }
+      ],
+      [
+        "company_checkup",
+        {
+          "emptyInput": "Company Check-up",
+          "jsonInput": "Company Check-up"
         }
       ],
       [
@@ -16149,6 +16229,48 @@
         ]
       ],
       [
+        "company_checkup",
+        [
+          {
+            "input": {
+              "path": "docs/report.md",
+              "query": "sample",
+              "url": "https://example.com/a"
+            },
+            "running": {
+              "verb": "listing",
+              "target": "sample",
+              "title": "sample",
+              "command": false,
+              "filePath": null,
+              "fullCommand": null,
+              "commandDetail": null,
+              "commandLanguage": null
+            },
+            "completed": {
+              "verb": "listed",
+              "target": "sample",
+              "title": "sample",
+              "command": false,
+              "filePath": null,
+              "fullCommand": null,
+              "commandDetail": null,
+              "commandLanguage": null
+            },
+            "failed": {
+              "verb": "triedList",
+              "target": "sample",
+              "title": "sample",
+              "command": false,
+              "filePath": null,
+              "fullCommand": null,
+              "commandDetail": null,
+              "commandLanguage": null
+            }
+          }
+        ]
+      ],
+      [
         "teammate_send",
         [
           {
@@ -18203,6 +18325,10 @@
         null
       ],
       [
+        "company_checkup",
+        null
+      ],
+      [
         "teammate_send",
         null
       ],
@@ -18799,6 +18925,7 @@
         "toolAnswer": "Answering a question",
         "toolCheckProgress": "Checking task progress",
         "toolOverview": "Checking company overview",
+        "toolCheckup": "Running company pre-work check-up",
         "toolVerifyFacts": "Verifying facts and sources",
         "toolCard": "Updating a briefing card",
         "toolWorkflow": "Working on a workflow",
@@ -18847,6 +18974,7 @@
         "toolAnswer": "正在回复问题",
         "toolCheckProgress": "正在查看任务进展",
         "toolOverview": "正在查看公司概览",
+        "toolCheckup": "正在做开工前体检",
         "toolVerifyFacts": "正在核对事实和数据",
         "toolCard": "正在更新简报卡",
         "toolWorkflow": "正在处理工作流",
@@ -18895,6 +19023,7 @@
         "toolAnswer": "正在回覆問題",
         "toolCheckProgress": "正在查看任務進展",
         "toolOverview": "正在查看公司概覽",
+        "toolCheckup": "正在做開工前體檢",
         "toolVerifyFacts": "正在核對事實和資料",
         "toolCard": "正在更新簡報卡",
         "toolWorkflow": "正在處理工作流",
@@ -19676,6 +19805,23 @@
           "zh-Hant": {
             "plain": "正在查看公司概覽",
             "withFile": "正在查看公司概覽"
+          }
+        }
+      ],
+      [
+        "company_checkup",
+        {
+          "en": {
+            "plain": "Running company pre-work check-up",
+            "withFile": "Running company pre-work check-up"
+          },
+          "zh": {
+            "plain": "正在做开工前体检",
+            "withFile": "正在做开工前体检"
+          },
+          "zh-Hant": {
+            "plain": "正在做開工前體檢",
+            "withFile": "正在做開工前體檢"
           }
         }
       ],
@@ -20663,6 +20809,24 @@
           "zh-Hant": {
             "plain": "正在查看公司概覽",
             "withFile": "正在查看公司概覽"
+          }
+        }
+      ],
+      [
+        "company_checkup",
+        "bot checkup",
+        {
+          "en": {
+            "plain": "Running company pre-work check-up",
+            "withFile": "Running company pre-work check-up"
+          },
+          "zh": {
+            "plain": "正在做开工前体检",
+            "withFile": "正在做开工前体检"
+          },
+          "zh-Hant": {
+            "plain": "正在做開工前體檢",
+            "withFile": "正在做開工前體檢"
           }
         }
       ],
@@ -21676,6 +21840,10 @@
       ],
       [
         "company_overview",
+        false
+      ],
+      [
+        "company_checkup",
         false
       ],
       [
@@ -24147,6 +24315,31 @@
       }
     ],
     [
+      "company_checkup",
+      {
+        "markdown": {
+          "ok": false,
+          "error": "\"company_checkup\" takes nothing from a file."
+        },
+        "jsonObject": {
+          "ok": false,
+          "error": "\"company_checkup\" takes nothing from a file."
+        },
+        "jsonArray": {
+          "ok": false,
+          "error": "\"company_checkup\" takes nothing from a file."
+        },
+        "urlLines": {
+          "ok": false,
+          "error": "\"company_checkup\" takes nothing from a file."
+        },
+        "invalidJson": {
+          "ok": false,
+          "error": "\"company_checkup\" takes nothing from a file."
+        }
+      }
+    ],
+    [
       "run_history",
       {
         "markdown": {
@@ -24987,6 +25180,7 @@
       "vault_http_request",
       "company_tool_add",
       "company_overview",
+      "company_checkup",
       "run_history",
       "automation_emergency_stop",
       "server_run",
@@ -25100,6 +25294,24 @@
           "json",
           "pairing-code",
           "environment"
+        ]
+      },
+      {
+        "path": [
+          "bot",
+          "checkup"
+        ],
+        "summary": "Read or refresh the local company pre-work check-up report (Chief of Staff only, read-only, zero model quota)",
+        "usage": "pelago bot checkup [--refresh] [--json]",
+        "allowedFlags": [
+          "help",
+          "json",
+          "pairing-code",
+          "environment",
+          "refresh"
+        ],
+        "booleanFlags": [
+          "refresh"
         ]
       },
       {

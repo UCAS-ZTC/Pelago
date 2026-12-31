@@ -12,6 +12,7 @@ export const READ_COMMANDS: Record<string, readonly (readonly string[])[]> = {
     ['bot', 'tools'],
     ['bot', 'list'],
     ['bot', 'overview'],
+    ['bot', 'checkup'],
     ['bot', 'runs'],
     ['bot', 'chats'],
     ['bot', 'item', 'list'],

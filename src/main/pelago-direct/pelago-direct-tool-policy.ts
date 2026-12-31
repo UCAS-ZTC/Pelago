@@ -170,7 +170,7 @@ export function classifyDirectToolPolicy(
   }
   if (isPelagoDirectCollabToolName(toolName)) {
     if (ctx.readOnlyMode === 'reply-only') { return { decision: 'deny', reason: REPLY_ONLY_REFUSAL } }
-    if (ctx.readOnlyMode === 'look-around' && toolName !== 'company_overview' && toolName !== 'run_history') { return { decision: 'deny', reason: LOOK_AROUND_REFUSAL } }
+    if (ctx.readOnlyMode === 'look-around' && toolName !== 'company_overview' && toolName !== 'company_checkup' && toolName !== 'run_history') { return { decision: 'deny', reason: LOOK_AROUND_REFUSAL } }
     const canUseInSession =
       ctx.isBotSession === true ||
       (ctx.hasBoundPersona === true && (isPelagoDirectDevAndArtifactToolName(toolName) || toolName === 'a2a_list_peers' || toolName === 'a2a_delegate' || toolName === 'approval_request' || toolName === 'model_runs' || toolName === 'model_stop'))

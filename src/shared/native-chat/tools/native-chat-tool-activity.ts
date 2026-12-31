@@ -87,6 +87,7 @@ const FRIENDLY_BUILTIN_TOOL_NAMES: Readonly<Record<string, string>> = mergeOrder
     vault_list_credentials: 'company_tool_add',
     company_tool_add: 'server_run',
     company_overview: 'server_run',
+    company_checkup: 'server_run',
     server_run: 'web_search',
     server_copy: 'web_search',
     web_search: 'workspace_list',

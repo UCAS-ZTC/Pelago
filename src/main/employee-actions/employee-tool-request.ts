@@ -34,6 +34,7 @@ export class EmployeeToolRequestRefusal extends Error {}
 
 const LOOK_AROUND_TOOLS: ReadonlySet<PelagoEmployeeTool | ToolEntranceTool> = new Set([
   'company_overview',
+  'company_checkup',
   'run_history',
   'read_file'
 ])
