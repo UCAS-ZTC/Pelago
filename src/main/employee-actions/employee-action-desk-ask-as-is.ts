@@ -1,4 +1,5 @@
 // Fallback "ask as is" proposal builders and external-read grant inference for non-Direct engines.
+import type { PelagoApprovalBoundary, PelagoBoundaryActionKind } from '../../shared/ztc-bots/pelago-approval-boundary'
 import type { PelagoExternalReadGrant } from '../../shared/ztc-bots/pelago-governance-contract'
 import type { PelagoGovernancePolicy } from '../../shared/ztc-bots/pelago-org-schema'
 import {
@@ -116,14 +117,20 @@ export async function buildAskAsIsApprovalSheet(input: {
     diffPreview: undefined,
     matterScope: null,
     externalReadGrant,
-    boundary: externalReadGrant ? 'outside_folder' : 'unclear',
-    ...(externalReadGrant ? { boundaryTarget: externalReadGrant.path } : {}),
-    boundaryDetail: externalReadGrant
-      ? { actionKind: 'outside_folder_read', target: externalReadGrant.path }
-      : { actionKind: 'unclear' }
+    ...(externalReadGrant
+      ? asked('outside_folder', 'outside_folder_read', externalReadGrant.path)
+      : verdict.isTool && verdict.label.trim()
+        ? asked('outside_tool', 'outside_tool', `${request.engine}: ${call.tool}`)
+        : asked('unclear', 'unclear'))
   })
   return { call, decision, waitNotice: built.waitNotice, sheet: built.request }
 }
+
+const asked = (boundary: PelagoApprovalBoundary, actionKind: PelagoBoundaryActionKind, target?: string) => ({
+  boundary,
+  ...(target ? { boundaryTarget: target } : {}),
+  boundaryDetail: { actionKind, ...(target ? { target } : {}) }
+})
 
 /** Synthesizes fallback MCP metadata for an unclassified other-engine action sheet. */
 export function askAsIsFallbackMcpMeta(server: string | undefined, toolName: string): PelagoDirectMcpToolMeta | undefined {

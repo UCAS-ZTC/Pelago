@@ -14,6 +14,7 @@ import {
   applyTextEditReplacement,
   assertProtectedRemoteWorkspacePath,
   computeBridgeDiff,
+  noFilesText,
   normalizeRuntimeWorkspaceRoot,
   resolveRuntimeWorkspacePath,
   type DirectBridgeGrepArgs,
@@ -197,13 +198,11 @@ export class RuntimeEnvironmentWorkspaceBridge implements DirectWorkspaceBridge 
     const query = args.query?.trim().toLowerCase()
     const limit = Math.min(MAX_LIST_RESULTS, Math.max(1, args.maxResults ?? DEFAULT_LIST_RESULTS))
     const listed = await this.callRpc<RuntimeFileListResult>('files.list', { worktree: this.worktreeSelector }, RUNTIME_RPC_TIMEOUT_MS, opts?.signal)
-    const all = listed.files
-      .map((f) => f.relativePath.replaceAll('\\', '/'))
-      .filter((rel) => (!prefix || rel.startsWith(prefix)) && (!query || rel.toLowerCase().includes(query)))
-      .toSorted()
+    const present = listed.files.map((f) => f.relativePath.replaceAll('\\', '/')).filter((rel) => !prefix || rel.startsWith(prefix))
+    const all = present.filter((rel) => !query || rel.toLowerCase().includes(query)).toSorted()
     const shown = all.slice(0, limit)
     if (shown.length === 0) {
-      return { text: `No files found under ${subDir}. (Directory is currently empty; do not use run_shell ls/dir to re-check.)`, isError: false }
+      return { text: noFilesText(subDir, query, present.length), isError: false }
     }
     const extra = all.length > limit ? `\n… (${all.length - limit} more files omitted)` : ''
     return { text: `Files under ${subDir} (${shown.length}/${all.length}):\n${shown.join('\n')}${extra}`, isError: false }

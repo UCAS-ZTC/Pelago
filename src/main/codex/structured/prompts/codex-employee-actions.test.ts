@@ -92,6 +92,22 @@ it('reports what ended, and that an unasked command could change nothing', () =>
   )
 })
 
+it('passes on to the model what was put right after a command', async () => {
+  const { actions, session, ended, request } = bench()
+  const item = { id: 'i1', type: 'commandExecution', command: 'python over.py' }
+  actions.observe('chat-1', session, 'item/started', { item })
+  actions.observe('chat-1', session, 'item/completed', { item: { ...item, status: 'completed', exitCode: 0 } })
+  ended.mock.calls[0]![0].tell('Its earlier content was put back.')
+  await expect.poll(() => request.mock.calls.length).toBe(1)
+  expect(request.mock.calls[0]!.slice(0, 2)).toEqual([
+    'thread/inject_items',
+    {
+      threadId: 't1',
+      items: [{ type: 'message', role: 'user', content: [{ type: 'input_text', text: 'Its earlier content was put back.' }] }]
+    }
+  ])
+})
+
 it('reports unasked fileChange items in accept-edits as writable with merged diffs and deduplicates completions', () => {
   const { actions, session, ended } = bench()
   Object.assign(session, {

@@ -11,6 +11,7 @@ import {
 } from './pelago-owner-said-so'
 import {
   hydrateAuthorName,
+  isSoleAuthor,
   readLiveFileMeta,
   resolveAuthorFromArtifacts,
   resolveAuthorFromAudits,
@@ -39,6 +40,8 @@ export type SharedFileWriteInspectInput = {
   isNativeOtherEngineWrite?: boolean
   /** When true (e.g. screenshot/download `mustBeNew`), existing files are always blocked with rich author + free name. */
   forceNewOnly?: boolean
+  /** Before a file is taken away: only its one and only author counts, by the records of who wrote it. */
+  forceSoleAuthor?: boolean
   inFlightOrRecentAuthor?: SharedFileAuthorInfo | null
   reservedPathKeys?: ReadonlySet<string>
   readVerifiedOwnerMessages?: (sessionId: string, turnId?: string) => Promise<OwnerVerifiedMessage[]>
@@ -86,6 +89,18 @@ export async function evaluateSharedFileWriteGuard(
     return { kind: 'allow', reason: 'not_existing' }
   }
 
+  if (input.forceSoleAuthor) {
+    const audits = await runtime.pelagoOrg.listFileAudits(2000, basename(input.absPath)).catch(() => [])
+    const { author, modifiedOutOfBand } = resolveAuthorFromAudits(runtime, audits, input.absPath, live.sha256)
+    if (
+      author?.botId === input.callerBotId && !modifiedOutOfBand &&
+      isSoleAuthor(audits, input.absPath, input.callerBotId, live.sha256)
+    ) {
+      return { kind: 'allow', reason: 'self_authored' }
+    }
+    return { kind: 'block', message: '', suggestedFileName: '', author: author ?? UNKNOWN_SHARED_FILE_AUTHOR }
+  }
+
   let auditReadFailed = false
   let auditLookup: { author: SharedFileAuthorInfo | null; modifiedOutOfBand: boolean } = {
     author: null,
@@ -129,7 +144,9 @@ export async function evaluateSharedFileWriteGuard(
   if (!author && !auditLookup.modifiedOutOfBand && inFlightAuthor) {
     author = inFlightAuthor
   }
-  const effectiveAuthor = author ?? UNKNOWN_SHARED_FILE_AUTHOR
+  // Its own file, which somebody else may have changed since: not its own to replace.
+  const isOwnNoMore = auditLookup.modifiedOutOfBand && author?.botId === input.callerBotId
+  const effectiveAuthor = isOwnNoMore ? UNKNOWN_SHARED_FILE_AUTHOR : (author ?? UNKNOWN_SHARED_FILE_AUTHOR)
 
   if (!input.forceNewOnly) {
     if (effectiveAuthor.botId !== null && effectiveAuthor.botId === input.callerBotId) {

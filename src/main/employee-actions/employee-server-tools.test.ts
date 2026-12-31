@@ -400,11 +400,26 @@ describe('files', () => {
     expect([...server.files.keys()]).toEqual(['/srv/deploy.sh', '/srv/app.py', '/srv/index.html'])
   })
 
-  it('from the server ask when their name says they hold a secret', async () => {
+  it('from the server never come when their name says they hold a secret, and nobody is asked', async () => {
     await save({ use: 'ask' })
     server.files.set('/root/.ssh/id_rsa', Buffer.from('x'))
-    await fetch('/root/.ssh/id_rsa', 'harmless.txt')
+    expect(await fetch('/root/.ssh/id_rsa', 'harmless.txt')).toMatch(/with or without a yes/)
+    expect(await run('cat /root/.ssh/id_rsa')).toMatch(/with or without a yes/)
+    expect(existsSync(join(bench.home, 'harmless.txt'))).toBe(false)
+    expect(bench.sheets).toEqual([])
+  })
+
+  it('are put on a server after one question that names the file, or none when the owner asked for it', async () => {
+    await save({ use: 'ask' }, { label: 'Shop box' })
+    writeFileSync(join(bench.home, 'list.json'), '{}')
+    await send('list.json', '/srv/list.json')
     expect(bench.sheets).toHaveLength(1)
+    bench.setOwnerWords([{ messageId: 'm', sessionId: 's', text: 'Put list.json on the other server.' }])
+    await send('list.json', '/srv/list.json')
+    expect(bench.sheets).toHaveLength(2)
+    bench.setOwnerWords([{ messageId: 'm', sessionId: 's', text: 'Put list.json on Shop box.' }])
+    await send('list.json', '/srv/list.json')
+    expect(bench.sheets).toHaveLength(2)
   })
 })
 

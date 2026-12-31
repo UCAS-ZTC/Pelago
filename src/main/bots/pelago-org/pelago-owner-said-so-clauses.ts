@@ -12,7 +12,7 @@ export const QUOTED_PLACEHOLDER = '\uE002Q\uE002'
 const QUESTION_RE = new RegExp(
   [
     '[?\\uff1f]',
-    '(?:\\u8981\\u4e0d\\u8981|\\u662f\\u5426|\\u80fd\\u4e0d\\u80fd|\\u53ef\\u4e0d\\u53ef\\u4ee5|\\u884c\\u4e0d\\u884c|\\u597d\\u4e0d\\u597d|\\u503c\\u4e0d\\u503c\\u5f97|\\u8be5\\u4e0d\\u8be5|\\u8a72\\u4e0d\\u8a72|\\u5e94\\u4e0d\\u5e94\\u8be5|\\u61c9\\u4e0d\\u61c9\\u8a72|\\u4f60\\u600e\\u4e48\\u770b|\\u4f60\\u600e\\u9ebc\\u770b|\\u4f60\\u89c9\\u5f97|\\u4f60\\u89ba\\u5f97|\\u4f60\\u8ba4\\u4e3a|\\u4f60\\u8a8d\\u70ba|\\u662f\\u4e0d\\u662f\\u8be5|\\u662f\\u4e0d\\u662f\\u8a72|\\u4e0d\\u786e\\u5b9a|\\u4e0d\\u78ba\\u5b9a|\\u62ff\\u4e0d\\u51c6|\\u62ff\\u4e0d\\u6e96|\\u518d\\u60f3\\u60f3|\\u518d\\u8003\\u8651|\\u518d\\u8003\\u616e|\\u518d\\u8bf4|\\u518d\\u8aaa|\\u5417|\\u55ce)',
+    '(?:\\u8981\\u4e0d\\u8981|\\u662f\\u5426(?!\\u4e00\\u6837|\\u4e00\\u6a23|\\u76f8\\u540c|\\u4e00\\u81f4|\\u6210\\u529f|\\u6b63\\u786e|\\u6b63\\u78ba)|\\u80fd\\u4e0d\\u80fd|\\u53ef\\u4e0d\\u53ef\\u4ee5|\\u884c\\u4e0d\\u884c|\\u597d\\u4e0d\\u597d|\\u503c\\u4e0d\\u503c\\u5f97|\\u8be5\\u4e0d\\u8be5|\\u8a72\\u4e0d\\u8a72|\\u5e94\\u4e0d\\u5e94\\u8be5|\\u61c9\\u4e0d\\u61c9\\u8a72|\\u4f60\\u600e\\u4e48\\u770b|\\u4f60\\u600e\\u9ebc\\u770b|\\u4f60\\u89c9\\u5f97|\\u4f60\\u89ba\\u5f97|\\u4f60\\u8ba4\\u4e3a|\\u4f60\\u8a8d\\u70ba|\\u662f\\u4e0d\\u662f\\u8be5|\\u662f\\u4e0d\\u662f\\u8a72|\\u4e0d\\u786e\\u5b9a|\\u4e0d\\u78ba\\u5b9a|\\u62ff\\u4e0d\\u51c6|\\u62ff\\u4e0d\\u6e96|\\u518d\\u60f3\\u60f3|\\u518d\\u8003\\u8651|\\u518d\\u8003\\u616e|\\u518d\\u8bf4|\\u518d\\u8aaa|\\u5417|\\u55ce)',
     '\\b(?:should\\s+(?:i|we|you)|do\\s+you\\s+think|what\\s+do\\s+you\\s+think|how\\s+do\\s+i|would\\s+it\\s+be|whether\\s+to|maybe|perhaps|not\\s+sure|unsure|wonder(?:ing)?\\s+if)\\b'
   ].join('|'),
   'i'
@@ -75,6 +75,8 @@ const ACTION_NEG_STEMS: Partial<Record<PelagoBoundaryActionKind, string>> = {
   pay: '(?:\\u4ed8|\\u652f\\u4ed8|\\u6263\\u6b3e|\\u4e0b\\u5355|\\u4e0b\\u55ae|\\u8d2d\\u4e70|\\u8cfc\\u8cb7|\\u5145\\u503c|\\u7eed\\u8d39|\\u7e8c\\u8cbb|\\b(?:pay|purchase|buy|charge|subscribe|checkout)\\b)',
   lasting_delete: '(?:\\u5220|\\u522a|\\u6e05\\u7a7a|\\u6e05\\u9664|\\u79fb\\u9664|\\u9500\\u6bc1|\\u92b7\\u6bc0|\\u4e22\\u5f03|\\u4e1f\\u68c4|\\b(?:delete|remove|rm|wipe|purge|erase|drop|discard)\\b)',
   install_package: '(?:\\u5b89\\u88c5|\\u5b89\\u88dd|\\u88c5|\\u88dd|\\u5f15\\u5165|\\u5347\\u7ea7|\\u5347\\u7d1a|\\b(?:install|upgrade)\\b)',
+  server_change:
+    '(?:\\u590d\\u5236|\\u8907\\u88fd|\\u62f7|\\u4f20|\\u50b3|\\u653e|\\u79fb|\\u6539|\\u5efa|\\u91cd\\u542f|\\u91cd\\u555f|\\b(?:copy|upload|put|send|move|rename|restart|create)\\b)',
   system_change: '(?:\\u91cd\\u542f|\\u91cd\\u555f|\\u505c\\u6b62|\\u6740|\\u6bba|\\u5173\\u95ed|\\u95dc\\u9589|\\b(?:restart|stop|kill)\\b)'
 }
 
@@ -117,7 +119,7 @@ export function textMentionsToken(text: string, token: string): boolean {
       ? '(?:^|[^A-Za-z0-9_@.-])'
       : '(?:^|\\s|["\'`(\\[]|\\u300c|\\u300e)'
     const endBound = /[A-Za-z0-9_]$/.test(trimmed)
-      ? '(?=$|[^A-Za-z0-9_@.-])'
+      ? '(?=$|[^A-Za-z0-9_@.-]|\\.(?:\\s|$))'
       : '(?=$|\\s|["\'`),.!?;:\\]]|\\u3002|\\uff0c|\\u300d|\\u300f)'
     return new RegExp(`${startBound}${escaped}${endBound}`, 'i').test(text)
   }

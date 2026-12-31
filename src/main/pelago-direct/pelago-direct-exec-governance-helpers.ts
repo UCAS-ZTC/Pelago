@@ -137,6 +137,8 @@ export type PelagoDirectExecutionGovernanceBridge = {
     botId?: string
     action: 'exec.file_write' | 'exec.file_delete'
     op: 'create' | 'overwrite' | 'edit' | 'delete'
+    /** It changed while a command ran; whether that command did it is not known. */
+    isObserved?: boolean
     absPath: string
     displayPath: string
     before: PelagoExecFileBeforeSnapshot | null

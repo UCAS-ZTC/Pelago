@@ -72,7 +72,11 @@ export function refusalWords(answer: {
   proposalId?: string
   managerName?: string | null
   note?: string | null
+  handedBack?: string
 }): string {
+  if (answer.handedBack) {
+    return answer.handedBack
+  }
   const who = answer.managerName ? `Your manager ${answer.managerName}` : 'The owner'
   const id = answer.proposalId ? ` (${answer.proposalId})` : ''
   return `${who} rejected this request${id}${answer.note ? `: ${answer.note}` : ''}.`

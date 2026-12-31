@@ -8,6 +8,7 @@ import type { DirectReadScope } from './pelago-direct-plain-read'
 import {
   awkNeedsAnswer,
   dockerNeedsAnswer,
+  onlyTells,
   sedNeedsAnswer,
   sqliteNeedsAnswer,
   tarNeedsAnswer
@@ -246,6 +247,9 @@ function rgNeedsAnswer(args: readonly string[]): boolean {
 export function programNeedsAnswer(command: ShellCommand, scope: DirectReadScope = {}, cwd?: string): boolean {
   let current: ShellCommand | null = command
   for (let depth = 0; current && depth < 4; depth += 1) {
+    if (onlyTells(current)) {
+      return false
+    }
     if (
       ALWAYS_ASK.has(current.program) ||
       (PELAGO_CLI_PROGRAMS.has(current.program) && !isCatalogFreePelagoInCompound(current, scope)) ||

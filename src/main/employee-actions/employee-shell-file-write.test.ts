@@ -151,7 +151,7 @@ describe('single-quoted PowerShell here-string and POSIX heredoc file-write reco
       `@'\nprint(1)\n'@ | Set-Content -LiteralPath $target`
     ]
     for (const cmd of mustAsk) {
-      expect(await runCodexRaw(cmd), `must ask: ${cmd}`).toBe('sheet')
+      expect(await runCodexRaw(cmd), `must ask: ${cmd}`).toBe('refused')
     }
 
     // Own-folder writes that are not single-quoted shell file writes still bypass resolveOwnShellFileWrite

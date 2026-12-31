@@ -133,3 +133,19 @@ export function findCliCommandIndex(
   }
   return -1
 }
+
+/** These hand the words after them to another program or open what they name. Any other group prints its help or,
+ *  when there is no such group, says so. */
+const GROUPS_FOR_ANOTHER_PROGRAM: ReadonlySet<string> = new Set(['claude-teams', 'agent-teams-tmux', 'open-url'])
+const HELP_WORDS: ReadonlySet<string> = new Set(['--help', '-h', '-help', 'help'])
+
+/** The command whose help is asked for, on every level and however it is written; null when it is no such question. */
+export function cliHelpPath(words: readonly string[]): string[] | null {
+  const said = words.filter((word) => word !== '--json')
+  const path = said[0] === 'help' ? said.slice(1) : HELP_WORDS.has(said.at(-1) ?? '') ? said.slice(0, -1) : null
+  return path !== null &&
+    !GROUPS_FOR_ANOTHER_PROGRAM.has(path[0] ?? '') &&
+    path.every((word) => /^[a-z][a-z-]*$/.test(word))
+    ? path
+    : null
+}

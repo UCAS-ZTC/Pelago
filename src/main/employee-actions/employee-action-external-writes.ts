@@ -44,7 +44,7 @@ export function verdictsForExternalToolCheck(
   }))
 }
 
-const pending = (call: EmployeeToolCall) => ({
+export const pending = (call: EmployeeToolCall) => ({
   callId: `employee-action:${randomUUID()}`,
   name: call.tool,
   argsJson: JSON.stringify(call.args)

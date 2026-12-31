@@ -271,9 +271,9 @@ describe('Requirement 5 & Requirement 6: extra commands and unchanged security m
       codex: 'runs'
     })
     expect(await askAll3('gh pr list --author @me --state open')).toEqual({
-      direct: 'sheet',
-      antigravity: 'sheet',
-      codex: 'sheet'
+      direct: 'refused',
+      antigravity: 'refused',
+      codex: 'refused'
     })
 
     // Read-only `gh ... 2>&1 || gh search prs ... 2>&1` chains pass on all 3 engines when GitHub is allowed.
@@ -293,14 +293,14 @@ describe('Requirement 5 & Requirement 6: extra commands and unchanged security m
       'gh search prs --state open --web',
       'gh pr list --state open 2>&1 || rm -rf .'
     ]) {
-      expect([bad, await askAll3(bad)]).toEqual([bad, { direct: 'sheet', antigravity: 'sheet', codex: 'sheet' }])
+      expect([bad, await askAll3(bad)]).toEqual([bad, { direct: 'refused', antigravity: 'refused', codex: 'refused' }])
     }
 
     bench.setWebAccessPolicy({ enabled: true, allowedDomains: [], blockedDomains: ['github.com'] })
     expect(await askAll3('gh pr list --state open 2>&1 || gh search prs --state open 2>&1')).toEqual({
-      direct: 'sheet',
-      antigravity: 'sheet',
-      codex: 'sheet'
+      direct: 'refused',
+      antigravity: 'refused',
+      codex: 'refused'
     })
     bench.setWebAccessPolicy({ enabled: true, allowedDomains: [], blockedDomains: [] })
     bench.setPlatform(undefined)

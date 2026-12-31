@@ -280,16 +280,16 @@ describe('Node delete attacks and protected-target boundaries', () => {
       // Forbidden target (SOUL.md) still asks owner across all engines in balanced mode.
       bench.setPolicy('balanced')
       const badCmd = `python -c "import os; os.remove('SOUL.md')"`
-      expect(await bench.askDirect('run_shell', { command: badCmd })).toBe('sheet')
+      expect(await bench.askDirect('run_shell', { command: badCmd })).toBe('refused')
       expect(
         await bench.askAcp({ kind: 'execute', title: badCmd, rawInput: { CommandLine: badCmd, WaitMsBeforeAsync: 10_000 } })
-      ).toBe('sheet')
+      ).toBe('refused')
       expect(
         await bench.askCodex(
           { type: 'commandExecution', status: 'inProgress' },
           { method: 'item/commandExecution/requestApproval', params: { command: badCmd, cwd: bench.home } }
         )
-      ).toBe('sheet')
+      ).toBe('refused')
     } finally {
       await bench.dispose()
     }

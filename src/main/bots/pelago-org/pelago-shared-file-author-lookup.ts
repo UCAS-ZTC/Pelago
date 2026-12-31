@@ -95,31 +95,51 @@ export async function readLiveFileMeta(
   }
 }
 
+/**
+ * Whose content stands there. A change somebody only saw keeps the file theirs who had it before, though nobody can say
+ * who made the change (`modifiedOutOfBand`); an undo gives it back to whoever wrote what was brought back.
+ */
 export function resolveAuthorFromAudits(
   runtime: OrcaRuntimeService,
   audits: readonly Awaited<ReturnType<OrcaRuntimeService['pelagoOrg']['listFileAudits']>>[number][],
   absPath: string,
   liveSha256: string | null
 ): { author: SharedFileAuthorInfo | null; modifiedOutOfBand: boolean } {
+  let sha256 = liveSha256
+  let isBroughtBack = false
+  let modifiedOutOfBand = false
   for (const record of audits) {
-    if (record.rolledBackAt !== null) {
+    // What an undo brought back may come from a change that was itself undone.
+    if (record.rolledBackAt !== null && !isBroughtBack) {
       continue
     }
     const parsed = decodeFileAuditSnapshots(record)
     if (!parsed || !sameNormalizedPath(parsed.canonicalPath, absPath)) {
       continue
     }
+    if (isBroughtBack && parsed.after.sha256 !== sha256) {
+      continue
+    }
     if (record.action === 'exec.file_delete' || parsed.after.op === 'delete') {
-      return { author: null, modifiedOutOfBand: false }
+      return { author: null, modifiedOutOfBand }
     }
     // If live bytes no longer match the recorded post-write hash, do not misattribute out-of-band edits to the earlier author.
-    if (parsed.after.sha256 && liveSha256 && parsed.after.sha256 !== liveSha256) {
+    if (parsed.after.sha256 && sha256 && parsed.after.sha256 !== sha256) {
       return { author: null, modifiedOutOfBand: true }
+    }
+    if (parsed.after.isUndo) {
+      isBroughtBack = true
+      continue
+    }
+    if (parsed.after.isObserved) {
+      sha256 = parsed.before.sha256
+      modifiedOutOfBand = true
+      continue
     }
     const botId = record.actorBotId ?? null
     const actorKind = record.actorKind === 'owner' ? 'owner' : botId ? 'bot' : 'unknown'
     return {
-      modifiedOutOfBand: false,
+      modifiedOutOfBand,
       author: {
         botId,
         actorName: record.actorBotName ?? lookupBotName(runtime, botId),
@@ -130,7 +150,33 @@ export function resolveAuthorFromAudits(
       }
     }
   }
-  return { author: null, modifiedOutOfBand: false }
+  return { author: null, modifiedOutOfBand }
+}
+
+/** True when every recorded change since the file was made is this employee's, and it is as they left it. */
+export function isSoleAuthor(
+  audits: Parameters<typeof resolveAuthorFromAudits>[1],
+  absPath: string,
+  botId: string,
+  liveSha256: string | null
+): boolean {
+  let isFirst = true
+  let madeIt = false
+  for (const record of audits) {
+    const parsed = record.rolledBackAt === null ? decodeFileAuditSnapshots(record) : null
+    if (!parsed || !sameNormalizedPath(parsed.canonicalPath, absPath)) {
+      continue
+    }
+    if (parsed.after.op === 'delete') {
+      break
+    }
+    if (record.actorBotId !== botId || (isFirst && (!liveSha256 || parsed.after.sha256 !== liveSha256))) {
+      return false
+    }
+    isFirst = false
+    madeIt = !parsed.before.existed
+  }
+  return madeIt
 }
 
 export async function resolveAuthorFromArtifacts(

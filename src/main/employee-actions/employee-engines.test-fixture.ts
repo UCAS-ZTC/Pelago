@@ -11,6 +11,11 @@ import type {
   PelagoExternalReadGrant,
   PelagoExternalWriteGrant
 } from '../../shared/ztc-bots/pelago-governance-contract'
+import {
+  matchOwnerSaidSo,
+  type OwnerSaidSoCheckInput,
+  type OwnerVerifiedMessage
+} from '../bots/pelago-org/pelago-owner-said-so'
 import type { ExternalWriteScope } from '../bots/owner-named-places/owner-named-write-policy'
 import type { PelagoDirectMcpToolMeta } from '../pelago-direct/pelago-direct-mcp-schema'
 import {
@@ -22,7 +27,7 @@ import { evaluateExecutionGovernanceGate } from '../pelago-direct/pelago-direct-
 import { classifyDirectToolPolicy } from '../pelago-direct/pelago-direct-tool-policy'
 import { pathsStayInside } from './employee-action-places'
 import { createEmployeeActionDesk, type EmployeeActionDeskPorts } from './employee-action-desk'
-import { createAcpAndCodexDrivers } from './employee-engines.test-drivers'
+import { createAcpAndCodexDrivers, inspectSharedFilesAs, savedFile } from './employee-engines.test-drivers'
 
 /** What the person sees: nothing, a sheet, a question in the chat, or the engine is turned down. */
 export type Outcome = 'runs' | 'sheet' | 'chat' | 'refused'
@@ -91,6 +96,9 @@ export async function createEngineBench() {
   const bot = { id: 'bot-1', name: 'Nora', agent: 'antigravity', paused: false } as Bot
 
   const planned = new Set<string>()
+  const told: string[] = []
+  let ownerWords: OwnerVerifiedMessage[] = []
+  const ownSharedFiles = new Set<string>()
   const bridge = {
     isBotActive: () => !bot.paused,
     approvedMatterProposalId: async () => null,
@@ -137,23 +145,13 @@ export async function createEngineBench() {
       displayPath: string
       isExternalOwnerPlace?: boolean
       readOnlyHashOnly?: boolean
-    }): Promise<PelagoExecFileBeforeSnapshot | null> => {
-      if (captureSnapshotOverride) {
-        return captureSnapshotOverride(input)
-      }
-      return {
-        kind: 'exec_file_before',
-        existed: true,
-        path: input.absPath,
-        displayPath: input.displayPath,
-        zoneKind: input.isExternalOwnerPlace ? 'owner_named_place' : 'bot_workspace',
-        sha256: 'a'.repeat(64),
-        byteLength: 3,
-        blobId: 'blob-1'
-      }
-    },
+    }): Promise<PelagoExecFileBeforeSnapshot | null> =>
+      captureSnapshotOverride ? captureSnapshotOverride(input) : savedFile(input),
     recordFileAudit: async (input: { op: string; displayPath: string; before: unknown }) =>
       void audits.push({ kind: input.op, target: input.displayPath, before: input.before }),
+    /** The rules for the owner's own words, with the words this test gives them. */
+    ownerSaidSoOf: async (input: OwnerSaidSoCheckInput) => matchOwnerSaidSo(ownerWords, input.request),
+    inspectSharedFileWrite: inspectSharedFilesAs(ownSharedFiles),
     capturePreGitCommit: async () => null,
     recordGitCommitAudit: async () => false,
     recordIrreversibleAudit: async (input: { action: string; targetId: string; summary: string }) =>
@@ -239,6 +237,7 @@ export async function createEngineBench() {
         isAuthorizedExternalWrite: flags.isAuthorizedExternalWrite
       })
       if (verdict.decision === 'deny') {
+        told.push(verdict.reason)
         return 'refused'
       }
       const gate = await evaluateExecutionGovernanceGate(
@@ -247,6 +246,9 @@ export async function createEngineBench() {
         ctx,
         flags.isAuthorizedSharedDeliverableMutation
       )
+      if (gate.kind === 'deny') {
+        told.push(gate.reason)
+      }
       const postCtx = gate.kind === 'approved' ? applyGrantedExternalAccess(ctx, gate) : ctx
       // The file tools hold to the employee's folders themselves, after every other check.
       const isKeptInside =
@@ -270,7 +272,8 @@ export async function createEngineBench() {
     desk,
     home,
     getPermission: () => permission,
-    watched
+    watched,
+    told
   })
 
   return {
@@ -287,10 +290,14 @@ export async function createEngineBench() {
     context,
     installed,
     planned,
+    told,
     askDirect,
     askAcp,
     askCodex,
     employeeActions,
+    /** Shared files this employee wrote itself; any other is Bob's. */
+    ownSharedFiles,
+    setOwnerWords: (next: OwnerVerifiedMessage[]) => void (ownerWords = next),
     setPolicy: (next: PelagoGovernancePolicy) => void (policy = next),
     setWebAccessPolicy: (next: PelagoWebAccessPolicy) => void (webAccessPolicy = next),
     setPermission: (next: 'ask' | 'accept-edits') => void (permission = next),

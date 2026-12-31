@@ -12,7 +12,6 @@ import { isPureCalculation } from '../pelago-direct/pelago-direct-pure-calculati
 import { readOnlyPythonCommandOpens } from '../pelago-direct/pelago-direct-python-fs-check'
 import { withReadableDrivePaths } from '../pelago-direct/pelago-direct-command-quotes'
 import { tokenizeStrictSingleCommand } from '../pelago-direct/pelago-direct-command-tokenizer'
-import { parseSingleOwnPlainDelete } from '../pelago-direct/pelago-direct-own-delete-parse'
 import { isOwnAgentRead, ownCliReadFiles } from '../pelago-direct/pelago-direct-own-cli-read'
 import {
   hasUnsafeWindowsSegment,
@@ -280,20 +279,6 @@ export function filteredOwnViewOpens(command: string, scope: LookScope): string[
     : null
 }
 
-/** A view by Pelago's own commands, cut to size by a filter that opens no file and writes none. */
-export function isFilteredOwnView(command: string, scope: LookScope): boolean {
-  return filteredOwnViewOpens(command, scope) !== null
-}
-
 /** Errors thrown away or shown with the rest. */
 const withoutHarmlessRedirects = (command: string): string =>
   command.replace(/\s2>(?:&1|\/dev\/null|\$null)(?=\s|\||$)/g, '')
-
-/** The files a command deletes when it does only that, to plain files of the employee's own; else null. */
-export function deletedOwnFiles(
-  command: string,
-  cwd: string | undefined,
-  scope: LookScope
-): string[] | null {
-  return parseSingleOwnPlainDelete(command, cwd, scope)
-}

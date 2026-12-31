@@ -10,7 +10,9 @@ import {
   type PelagoBoundaryActionKind
 } from './pelago-approval-boundary'
 import {
+  ACTION_HEADLINE_KEYS,
   BOUNDARY_ACTION_KEYS,
+  BOUNDARY_DETAIL_KEYS,
   BOUNDARY_HEADLINE_WORDS,
   BOUNDARY_SHEET_WORDS
 } from './pelago-approval-boundary-words'
@@ -68,12 +70,8 @@ export function makeApprovalLocaleTranslate(locale: ApprovalCopyLocale = 'en'): 
   const index = locale === 'zh' ? 1 : locale === 'zh-Hant' ? 2 : 0
   return (key, defaultValue, vars) => {
     if (key.startsWith('ztc.org.boundaryAsk.')) {
-      if (key === 'ztc.org.boundaryAsk.serverChange') {
-        const entry = BOUNDARY_SHEET_WORDS[key]
-        return interpolate(entry ? entry[index] : defaultValue, vars)
-      }
       const boundary = key.slice('ztc.org.boundaryAsk.'.length) as PelagoApprovalBoundary
-      const entry = BOUNDARY_HEADLINE_WORDS[boundary]
+      const entry = BOUNDARY_SHEET_WORDS[key] ?? BOUNDARY_HEADLINE_WORDS[boundary]
       return interpolate(entry ? entry[index] : defaultValue, vars)
     }
     const entry = BOUNDARY_SHEET_WORDS[key] ?? AUTOMATION_LIMITS_APPROVAL_WORDS[key]
@@ -143,10 +141,29 @@ export function formatBoundaryCrossing(
       BOUNDARY_SHEET_WORDS['ztc.org.boundaryCross.gitPush']![0]
     )
   }
+  const detailKey = BOUNDARY_DETAIL_KEYS[effective.actionKind]
+  if (detailKey && target && effective.detail) {
+    return t(detailKey, BOUNDARY_SHEET_WORDS[detailKey]![0], { target, detail: effective.detail })
+  }
   const [withKey, withoutKey] = BOUNDARY_ACTION_KEYS[effective.actionKind]
   return target
     ? t(withKey, BOUNDARY_SHEET_WORDS[withKey]![0], { target })
     : t(withoutKey, BOUNDARY_SHEET_WORDS[withoutKey]![0])
+}
+
+/** What kind of matter it is; null when the payload names none. */
+export function boundaryHeadline(
+  payload: Record<string, unknown> | null,
+  actor: string,
+  t: ApprovalTranslateFn
+): string | null {
+  const boundary = readPelagoApprovalBoundary(payload)
+  const kind = readPelagoApprovalBoundaryDetail(payload)?.actionKind
+  const key = kind && ACTION_HEADLINE_KEYS[kind]
+  if (key) {
+    return t(key, BOUNDARY_SHEET_WORDS[key]![0], { actor })
+  }
+  return boundary ? t(`ztc.org.boundaryAsk.${boundary}`, PELAGO_BOUNDARY_HEADLINE_COPY[boundary], { actor }) : null
 }
 
 function formatScopeSentence(
@@ -218,11 +235,9 @@ export function formatApprovalFourLines(
   }
   const target = readPelagoApprovalBoundaryTarget(input.payload) ?? requestedName(input.payload)
   const actor = input.actorName.trim() || 'AI Employee'
-  const headline = boundary
-    ? t(`ztc.org.boundaryAsk.${boundary}`, PELAGO_BOUNDARY_HEADLINE_COPY[boundary], { actor })
-    : detail?.actionKind === 'server_change'
-      ? t('ztc.org.boundaryAsk.serverChange', '{{actor}} wants to make changes on a server', { actor })
-      : t('ztc.org.approvalAsk.shell', '{{actor}} asks to go ahead with a step', { actor })
+  const headline =
+    boundaryHeadline(input.payload, actor, t) ??
+    t('ztc.org.approvalAsk.shell', '{{actor}} asks to go ahead with a step', { actor })
   const payloadMatter = readPelagoApprovalMatterTitle(input.payload)
   const matter =
     (input.taskTitle?.trim() || payloadMatter) ??

@@ -275,6 +275,10 @@ export function parseOutwardCommandTarget(
 
 /** Parses system/process commands (non-package installs). High-risk system commands always stay single-ask. */
 export function parseSystemCommandTarget(cmd: ShellCommand): ParsedCommandTarget | null {
+  // These show what is there and change nothing; what they show may still be nobody's business.
+  if (/^\/?(?:query|status|list|queryex|is-active)$/i.test(cmd.args[0] ?? '') && /^(?:reg|sc|schtasks|systemctl|launchctl|service)$/.test(cmd.program)) {
+    return { boundaryOverride: 'unclear', actionKind: 'unclear', displayTarget: cmd.program, scopeDest: null, aliases: [], ownerSaidSoAllowed: false }
+  }
   if (SYSTEM_UNSCOPED_PROGS.has(cmd.program) || cmd.program.startsWith('mkfs')) {
     return { actionKind: 'system_change', displayTarget: cmd.program, scopeDest: null, aliases: [], ownerSaidSoAllowed: false }
   }

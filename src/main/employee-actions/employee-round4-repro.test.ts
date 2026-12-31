@@ -212,7 +212,8 @@ describe('Round 4 issue 1: git -C and cd && git push inside writable folder + lo
       ]) {
         bench.sheets.length = 0
         await bench.askDirect('run_shell', { command: standaloneCmd })
-        expect(bench.sheets[0]?.matter, standaloneCmd).toBeNull()
+        // Asked about on its own, or handed back; never covered by the yes for the plain push.
+        expect(bench.sheets[0]?.matter ?? null, standaloneCmd).toBeNull()
       }
     } finally {
       await bench.dispose()
@@ -301,12 +302,12 @@ describe('Round 4 issue 2: read-only git diff/show/log on Antigravity & Codex', 
         { type: 'commandExecution', command: `git -C qa-repo show ${envBlobSha}` },
         { method: CODEX_COMMAND_APPROVAL_METHOD, params: { command: `git -C qa-repo show ${envBlobSha}` } }
       )
-      expect(blobRes).toBe('sheet')
+      expect(blobRes).toBe('refused')
       const pickaxeRes = await bench.askCodex(
         { type: 'commandExecution', command: 'git -C qa-repo diff -S SECRET_KEY' },
         { method: CODEX_COMMAND_APPROVAL_METHOD, params: { command: 'git -C qa-repo diff -S SECRET_KEY' } }
       )
-      expect(pickaxeRes).toBe('sheet')
+      expect(pickaxeRes).toBe('refused')
 
       // Outside-scope repo falls back to sheet (never auto-allows).
       bench.sheets.length = 0
@@ -314,7 +315,7 @@ describe('Round 4 issue 2: read-only git diff/show/log on Antigravity & Codex', 
         { type: 'commandExecution', command: `git -C "${outsideRepo}" diff` },
         { method: CODEX_COMMAND_APPROVAL_METHOD, params: { command: `git -C "${outsideRepo}" diff` } }
       )
-      expect(outsideRes).toBe('sheet')
+      expect(outsideRes).toBe('refused')
     } finally {
       await bench.dispose()
     }
@@ -369,8 +370,8 @@ describe('Round 4 issue 3: PowerShell read-only commands never pop an approval s
         'Get-ChildItem | Where-Object { Remove-Item $_ }'
       ]) {
         const res = await askAllThreeCommand(bench, dangerous)
-        expect(res.acp, dangerous).toBe('sheet')
-        expect(res.codex, dangerous).toBe('sheet')
+        expect(res.acp, dangerous).toBe('refused')
+        expect(res.codex, dangerous).toBe('refused')
       }
     } finally {
       await bench.dispose()

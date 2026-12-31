@@ -1,7 +1,6 @@
 // Answers what an employee on another engine asks before it acts. The rules decide; where they say "ask", the
 // request becomes the same sheet Pelago Direct makes: one for a matter, first to the manager where one may
 // answer, in every place where sheets are shown. The engine waits meanwhile.
-import { randomUUID } from 'node:crypto'
 import { isActiveAutomationTrialSession } from '../automations/run-history/automation-run-result-registry'
 import { noteEngineToolCall, noteServerNotStarted } from '../bots/pelago-company-tools/pelago-company-tool-watch'
 import type { PelagoGovernancePolicy } from '../../shared/ztc-bots/pelago-org-schema'
@@ -37,6 +36,7 @@ import {
 import { createEmployeeExternalReadTracker } from './employee-action-external-reads'
 import {
   handleExternalEmployeeActions,
+  pending,
   type ExternalEmployeeVerdict
 } from './employee-action-external-writes'
 import { checkVerdictPlaces } from './employee-action-places'
@@ -48,6 +48,7 @@ import {
   judgeEmployeeAction
 } from './employee-action-rules'
 import { isEntranceCall, isUselessWait, WAIT_COMMAND_REFUSAL } from './employee-entrance-calls'
+import { sharedFilesOf } from './employee-shared-file-guard'
 import { isRepeatOfTurn } from './employee-repeats'
 import { wasGivenBefore, withApprovalMeta, withInstalledTools } from './employee-standing-yes'
 import type { EmployeeSession } from './employee-tool-context'
@@ -72,12 +73,6 @@ export type EmployeeActionDeskPorts = {
 const IN_CHAT: EmployeeActionAnswer = { kind: 'ask-in-chat' }
 const ALLOW: EmployeeActionAnswer = { kind: 'allow' }
 const refuse = (reason: string): EmployeeActionAnswer => ({ kind: 'refuse', reason })
-
-const pending = (call: EmployeeToolCall) => ({
-  callId: `employee-action:${randomUUID()}`,
-  name: call.tool,
-  argsJson: JSON.stringify(call.args)
-})
 
 export function createEmployeeActionDesk(ports: EmployeeActionDeskPorts): EmployeeActionDesk {
   const record = createEmployeeActionRecord(ports)
@@ -207,7 +202,7 @@ export function createEmployeeActionDesk(ports: EmployeeActionDeskPorts): Employ
       governancePolicy,
       isIsolatedStep: employee.isIsolatedStep
     }
-    const verdicts = await resolveGitContentVerdicts(
+    const judged = await resolveGitContentVerdicts(
       judgeEmployeeAction(action, {
         ...actionScope,
         isAutomationTrial: isTrial,
@@ -216,10 +211,13 @@ export function createEmployeeActionDesk(ports: EmployeeActionDeskPorts): Employ
       }),
       actionScope
     )
-    const refused = verdicts.find((verdict) => verdict.answer === 'refuse')
-    if (refused?.answer === 'refuse') {
-      return refuse(refused.reason)
+    const sharedFiles = await sharedFilesOf(action, ctx)
+    const [turnedDown = sharedFiles.refusal] = judged.flatMap((verdict) => (verdict.answer === 'refuse' ? [verdict.reason] : []))
+    if (turnedDown) {
+      return refuse(turnedDown)
     }
+    const verdicts =
+      sharedFiles.call && governancePolicy !== 'autonomous' ? [{ answer: 'ask' as const, call: sharedFiles.call }] : judged
     const answers = new Set(verdicts.map((verdict) => verdict.answer))
     const asIs = verdicts.find((verdict) => verdict.answer === 'ask-as-is')
     const externalVerdicts = verdicts.filter(

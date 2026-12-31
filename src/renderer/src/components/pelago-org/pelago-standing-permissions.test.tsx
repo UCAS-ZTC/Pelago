@@ -446,7 +446,7 @@ describe('Governance policy copy & employee profile standing link', () => {
       />
     )
     const text = container.textContent ?? ''
-    expect(text).toContain('looking things up with tools you registered')
+    expect(text).toContain('You are asked about five things only')
     expect(text).toContain("Don't ask about this again")
     expect(text).toContain('follow the permission you set in the chat')
     expect(text).toContain('using outside tools (also just to look something up)')

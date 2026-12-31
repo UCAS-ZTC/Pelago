@@ -162,7 +162,7 @@ describe('Pelago Direct ordinary work TOCTOU, matter-scoped taint, and audit', (
     })
   })
 
-  it('asks once per matter for opaque scripts after reading external content, while that yes covers no sensitive script', async () => {
+  it('hands back opaque and sensitive scripts after reading external content, without a sheet', async () => {
     markTurnReadExternalContent('direct-ord-1', 'turn-1')
     const run = (command: string) => {
       const args = { command }
@@ -174,23 +174,11 @@ describe('Pelago Direct ordinary work TOCTOU, matter-scoped taint, and audit', (
     await expect(run('node clean.mjs')).resolves.toMatchObject({ kind: 'pass' })
     expect(proposals).toHaveLength(0)
 
-    // First opaque script asks with matterScope='work'; approving for the matter covers the second opaque script.
-    const firstOpaque = run('python missing_a.py')
-    await vi.waitFor(() => expect(pending()).toHaveLength(1))
-    const sheet1 = pending()[0]!
-    expect(JSON.parse(sheet1.payloadJson).matterScope).toBe('work')
-    await decideAndApplyPelagoProposal(runtime, { proposalId: sheet1.proposalId, decision: 'approved', scope: 'matter' })
-    await expect(firstOpaque).resolves.toMatchObject({ kind: 'approved', approvedProposalId: sheet1.proposalId })
-
-    await expect(run('python huge.py')).resolves.toMatchObject({ kind: 'approved', approvedProposalId: sheet1.proposalId })
-    expect(proposals).toHaveLength(1)
-
-    // A sensitive script still opens a sheet of its own.
-    const sens = run('python bad_sub.py')
-    await vi.waitFor(() => expect(pending()).toHaveLength(1))
-    expect(JSON.parse(pending()[0]!.payloadJson).matterScope ?? 'none').not.toBe('work')
-    await decideAndApplyPelagoProposal(runtime, { proposalId: pending()[0]!.proposalId, decision: 'rejected' })
-    await expect(sens).resolves.toMatchObject({ kind: 'deny' })
+    // What cannot be read to its end is handed back, and so is a script that starts other programs.
+    for (const command of ['python missing_a.py', 'python huge.py', 'python bad_sub.py']) {
+      await expect(run(command)).resolves.toMatchObject({ kind: 'deny', reason: expect.stringContaining('your owner was not asked') })
+    }
+    expect(proposals).toHaveLength(0)
   })
 
   it('runs ordinary script in balanced + ask mode without a sheet or chat prompt and writes full exec.shell audit', async () => {

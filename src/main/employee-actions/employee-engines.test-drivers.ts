@@ -1,8 +1,15 @@
 // ACP (Antigravity) and Codex approval-request test harnesses shared by `employee-engines.test-fixture.ts`.
+import { existsSync } from 'node:fs'
+import type { PelagoExecFileBeforeSnapshot } from '../../shared/ztc-bots/pelago-governance-contract'
+import type {
+  SharedFileOverwriteDecision,
+  SharedFileWriteInspectInput
+} from '../bots/pelago-org/pelago-shared-file-overwrite-policy'
 import type { RequestPermissionRequest } from '../acp/generated/acp-protocol.generated'
 import { AcpEmployeeActions } from '../acp/requests/acp-employee-actions'
 import { acpStructuredPermissionHandler } from '../acp/requests/acp-structured-permission-handler'
 import { AcpStructuredPrompts } from '../acp/requests/acp-structured-prompts'
+import { createAcpRefusalContinuation } from '../acp/turns/acp-refusal-continuation'
 import { ANTIGRAVITY_LAUNCH_SPEC } from '../antigravity/antigravity-acp-launch-spec'
 import { CodexEmployeeActions } from '../codex/structured/prompts/codex-employee-actions'
 import type { CodexSession } from '../codex/structured/session-lifecycle/codex-structured-session-state'
@@ -15,9 +22,16 @@ export function createAcpAndCodexDrivers(deps: {
   home: string
   getPermission: () => 'ask' | 'accept-edits'
   watched: (ask: () => Promise<DriverOutcome>) => Promise<DriverOutcome>
+  /** What the model itself reads after a refusal, in the words that go over the wire. */
+  told?: string[]
 }) {
   let call = 0
-  const employeeActions = new AcpEmployeeActions(deps.desk, 'chat-1', deps.home)
+  const refusals = createAcpRefusalContinuation({ dialect: ANTIGRAVITY_LAUNCH_SPEC.dialect, mode: 'chat' })
+  const employeeActions = new AcpEmployeeActions(deps.desk, 'chat-1', deps.home, (refusal) => {
+    refusals.beginTurn('turn-1')
+    refusals.noteRefusal(refusal)
+    deps.told?.push(refusals.takeContinuation('turn-1') ?? '')
+  })
 
   /** As agy asks: the call is announced with its input, the request names little more than its id. */
   const askAcp = (
@@ -104,7 +118,12 @@ export function createAcpAndCodexDrivers(deps: {
             permissions: { acquiredMode: permission, cwd: deps.home, launchSandboxIntact: true },
             connection: {
               closed: false,
-              request: async () => ({}),
+              request: async (method: string, params: { items?: { content: { text: string }[] }[] }) => {
+                if (method === 'thread/inject_items') {
+                  deps.told?.push(params.items?.[0]?.content[0]?.text ?? '')
+                }
+                return {}
+              },
               respond: (_id: unknown, reply: { decision?: string; action?: string }) => {
                 const outcome: DriverOutcome =
                   reply.decision === 'accept' || reply.action === 'accept' ? 'runs' : 'refused'
@@ -136,3 +155,34 @@ export function createAcpAndCodexDrivers(deps: {
 
   return { employeeActions, askAcp, askCodex }
 }
+
+/** The records of who wrote what in a shared folder: these files are the employee's own, any other is Bob's. */
+export function inspectSharedFilesAs(own: ReadonlySet<string>) {
+  return async ({ absPath }: SharedFileWriteInspectInput): Promise<SharedFileOverwriteDecision> => {
+    const isThere = existsSync(absPath)
+    return !isThere || own.has(absPath)
+      ? { kind: 'allow', reason: isThere ? 'self_authored' : 'not_existing' }
+      : {
+          kind: 'block',
+          message: `"${absPath}" is there already, written by Bob; choose another name such as "x-2.txt".`,
+          suggestedFileName: 'x-2.txt',
+          author: { botId: 'bot-2', actorName: 'Bob', actorKind: 'bot', writtenAt: null, delegationId: null, source: 'audit' }
+        }
+  }
+}
+
+/** A file whose content could be saved. */
+export const savedFile = (input: {
+  absPath: string
+  displayPath: string
+  isExternalOwnerPlace?: boolean
+}): PelagoExecFileBeforeSnapshot => ({
+  kind: 'exec_file_before',
+  existed: true,
+  path: input.absPath,
+  displayPath: input.displayPath,
+  zoneKind: input.isExternalOwnerPlace ? 'owner_named_place' : 'bot_workspace',
+  sha256: 'a'.repeat(64),
+  byteLength: 3,
+  blobId: 'blob-1'
+})

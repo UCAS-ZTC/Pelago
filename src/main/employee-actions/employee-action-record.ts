@@ -27,6 +27,7 @@ import {
   type EmployeeSharedFileGuard
 } from './employee-shared-file-guard'
 import { shellLook } from './employee-shell-looks'
+import { settleSharedAfterCommand } from '../pelago-direct/pelago-direct-shared-watch'
 
 export type RecordedCall = EmployeeToolCall & {
   approvedProposalId?: string
@@ -113,6 +114,12 @@ export function createEmployeeActionRecord(ports: EmployeeActionDeskPorts): {
   }
 
   const recordExpected = async (entry: Expected, result: EmployeeActionResult): Promise<void> => {
+    for (const { pre } of entry.calls) {
+      const notice = await settleSharedAfterCommand(pre, entry.ctx, result.callId)
+      if (notice) {
+        result.tell?.(notice)
+      }
+    }
     if (result.failed && entry.askedInChat) {
       return
     }

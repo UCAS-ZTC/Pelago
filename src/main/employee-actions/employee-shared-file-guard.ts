@@ -9,6 +9,7 @@ import {
   releaseSharedWriteClaim,
   tryAcquireSharedWriteClaim
 } from '../pelago-direct/pelago-direct-shared-file-guard'
+import { judgeSharedShellFiles } from '../pelago-direct/pelago-direct-shared-shell-gate'
 import type { DirectToolDispatchContext } from '../pelago-direct/pelago-direct-tool-dispatch-helpers'
 import {
   partsOf,
@@ -16,6 +17,7 @@ import {
   type EmployeeActionAnswer,
   type EmployeeActionRequest
 } from './employee-action'
+import type { EmployeeToolCall } from './employee-action-rules'
 
 type HeldClaim = { key: string; claimId: string; botId: string }
 
@@ -158,5 +160,22 @@ export function createEmployeeSharedFileGuard(): EmployeeSharedFileGuard {
     ended: (sessionId, callId, failed) => {
       releaseForCall(sessionId, callId, !failed)
     }
+  }
+}
+
+/** Whether a command may touch what it touches in the shared folders; `call` when it takes files away from there. */
+export async function sharedFilesOf(
+  action: EmployeeAction,
+  ctx: DirectToolDispatchContext
+): Promise<{ refusal?: string; call?: EmployeeToolCall }> {
+  if (action.kind !== 'command') {
+    return {}
+  }
+  const { command, cwd, purpose } = action
+  const verdict = await judgeSharedShellFiles(command, cwd, ctx)
+  const takesAway = verdict !== null && verdict.own.length + verdict.others.length > 0
+  return {
+    ...(verdict?.refusal ? { refusal: verdict.refusal } : {}),
+    ...(takesAway ? { call: { tool: 'run_shell', args: { command, ...(cwd ? { cwd } : {}), ...(purpose ? { purpose } : {}) } } } : {})
   }
 }

@@ -98,7 +98,7 @@ describe('4-line approval sheet across Desktop UI, Manager prompt, IM Bridge, an
       />
     )
     const text = container.textContent ?? ''
-    expect(screen.getByText('Ops Lead wants to send or publish outside')).toBeTruthy()
+    expect(screen.getByText('Ops Lead wants to publish or send something outside the company')).toBeTruthy()
     expect(text).toContain('Who')
     expect(text).toContain('Ops Lead')
     expect(text).toContain('For')
@@ -248,10 +248,10 @@ describe('4-line approval sheet across Desktop UI, Manager prompt, IM Bridge, an
       {
         "en": {
           "lasting_delete": {
-            "crossing": "Cannot be restored after deleting: build/out",
+            "crossing": "Delete or change: build/out",
             "crossingLabel": "Wants to cross",
             "hasEmployeeReason": true,
-            "headline": "Ops Lead wants to delete something permanently",
+            "headline": "Ops Lead wants to delete or change what belongs to others or cannot be brought back",
             "matter": "Q4 Launch",
             "matterLabel": "For",
             "reason": "Employee says: Finish launch checklist",
@@ -265,7 +265,7 @@ describe('4-line approval sheet across Desktop UI, Manager prompt, IM Bridge, an
             "crossing": "View outside workspace (read-only): /Users/boss/Reports",
             "crossingLabel": "Wants to cross",
             "hasEmployeeReason": true,
-            "headline": "Ops Lead wants to access files outside its workspace",
+            "headline": "Ops Lead wants to use a folder it was not given",
             "matter": "Q4 Launch",
             "matterLabel": "For",
             "reason": "Employee says: Finish launch checklist",
@@ -279,7 +279,7 @@ describe('4-line approval sheet across Desktop UI, Manager prompt, IM Bridge, an
             "crossing": "Use tool outside permissions: shop-orders/list_orders",
             "crossingLabel": "Wants to cross",
             "hasEmployeeReason": true,
-            "headline": "Ops Lead wants to use a tool outside its permissions",
+            "headline": "Ops Lead wants to use a tool or right it was not given",
             "matter": "Q4 Launch",
             "matterLabel": "For",
             "reason": "Employee says: Finish launch checklist",
@@ -293,7 +293,7 @@ describe('4-line approval sheet across Desktop UI, Manager prompt, IM Bridge, an
             "crossing": "Push 3 files to github.com/acme/site (main)",
             "crossingLabel": "Wants to cross",
             "hasEmployeeReason": true,
-            "headline": "Ops Lead wants to send or publish outside",
+            "headline": "Ops Lead wants to publish or send something outside the company",
             "matter": "Q4 Launch",
             "matterLabel": "For",
             "reason": "Employee says: Finish launch checklist",
@@ -335,7 +335,7 @@ describe('4-line approval sheet across Desktop UI, Manager prompt, IM Bridge, an
             "crossing": "Install software package: dayjs",
             "crossingLabel": "Wants to cross",
             "hasEmployeeReason": true,
-            "headline": "Ops Lead wants to install software or change the system",
+            "headline": "Ops Lead wants to install software or change system settings",
             "matter": "Q4 Launch",
             "matterLabel": "For",
             "reason": "Employee says: Finish launch checklist",
@@ -362,10 +362,10 @@ describe('4-line approval sheet across Desktop UI, Manager prompt, IM Bridge, an
         },
         "zh": {
           "lasting_delete": {
-            "crossing": "删除后找不回来：build/out",
+            "crossing": "删掉或改动：build/out",
             "crossingLabel": "想越过什么",
             "hasEmployeeReason": true,
-            "headline": "Ops Lead 想永久删除内容",
+            "headline": "Ops Lead 想删掉或改动别人的东西，或删掉找不回来的东西",
             "matter": "Q4 Launch",
             "matterLabel": "为了哪件事",
             "reason": "员工称：Finish launch checklist",
@@ -379,7 +379,7 @@ describe('4-line approval sheet across Desktop UI, Manager prompt, IM Bridge, an
             "crossing": "查看工作目录之外的文件：/Users/boss/Reports",
             "crossingLabel": "想越过什么",
             "hasEmployeeReason": true,
-            "headline": "Ops Lead 想访问工作目录之外的文件",
+            "headline": "Ops Lead 想用没分配给它的文件夹",
             "matter": "Q4 Launch",
             "matterLabel": "为了哪件事",
             "reason": "员工称：Finish launch checklist",
@@ -393,7 +393,7 @@ describe('4-line approval sheet across Desktop UI, Manager prompt, IM Bridge, an
             "crossing": "使用权限之外的工具：shop-orders/list_orders",
             "crossingLabel": "想越过什么",
             "hasEmployeeReason": true,
-            "headline": "Ops Lead 想使用权限之外的工具",
+            "headline": "Ops Lead 想用没分配给它的工具或权限",
             "matter": "Q4 Launch",
             "matterLabel": "为了哪件事",
             "reason": "员工称：Finish launch checklist",
@@ -407,7 +407,7 @@ describe('4-line approval sheet across Desktop UI, Manager prompt, IM Bridge, an
             "crossing": "把 3 个文件推送到 github.com/acme/site（main 分支）",
             "crossingLabel": "想越过什么",
             "hasEmployeeReason": true,
-            "headline": "Ops Lead 想对外发送或发布",
+            "headline": "Ops Lead 想公开发布或发给公司外的人",
             "matter": "Q4 Launch",
             "matterLabel": "为了哪件事",
             "reason": "员工称：Finish launch checklist",
@@ -449,7 +449,7 @@ describe('4-line approval sheet across Desktop UI, Manager prompt, IM Bridge, an
             "crossing": "安装软件包：dayjs",
             "crossingLabel": "想越过什么",
             "hasEmployeeReason": true,
-            "headline": "Ops Lead 想安装软件或改动系统",
+            "headline": "Ops Lead 想在电脑上装软件或改系统设置",
             "matter": "Q4 Launch",
             "matterLabel": "为了哪件事",
             "reason": "员工称：Finish launch checklist",
@@ -476,10 +476,10 @@ describe('4-line approval sheet across Desktop UI, Manager prompt, IM Bridge, an
         },
         "zh-Hant": {
           "lasting_delete": {
-            "crossing": "刪除後找不回來：build/out",
+            "crossing": "刪掉或改動：build/out",
             "crossingLabel": "想越過什麼",
             "hasEmployeeReason": true,
-            "headline": "Ops Lead 想永久刪除內容",
+            "headline": "Ops Lead 想刪掉或改動別人的東西，或刪掉找不回來的東西",
             "matter": "Q4 Launch",
             "matterLabel": "為了哪件事",
             "reason": "員工稱：Finish launch checklist",
@@ -493,7 +493,7 @@ describe('4-line approval sheet across Desktop UI, Manager prompt, IM Bridge, an
             "crossing": "查看工作目錄之外的檔案：/Users/boss/Reports",
             "crossingLabel": "想越過什麼",
             "hasEmployeeReason": true,
-            "headline": "Ops Lead 想存取工作目錄之外的檔案",
+            "headline": "Ops Lead 想用沒分配給它的資料夾",
             "matter": "Q4 Launch",
             "matterLabel": "為了哪件事",
             "reason": "員工稱：Finish launch checklist",
@@ -507,7 +507,7 @@ describe('4-line approval sheet across Desktop UI, Manager prompt, IM Bridge, an
             "crossing": "使用權限之外的工具：shop-orders/list_orders",
             "crossingLabel": "想越過什麼",
             "hasEmployeeReason": true,
-            "headline": "Ops Lead 想使用權限之外的工具",
+            "headline": "Ops Lead 想用沒分配給它的工具或權限",
             "matter": "Q4 Launch",
             "matterLabel": "為了哪件事",
             "reason": "員工稱：Finish launch checklist",
@@ -521,7 +521,7 @@ describe('4-line approval sheet across Desktop UI, Manager prompt, IM Bridge, an
             "crossing": "把 3 個檔案推送到 github.com/acme/site（main 分支）",
             "crossingLabel": "想越過什麼",
             "hasEmployeeReason": true,
-            "headline": "Ops Lead 想對外傳送或發布",
+            "headline": "Ops Lead 想公開發布或傳給公司外的人",
             "matter": "Q4 Launch",
             "matterLabel": "為了哪件事",
             "reason": "員工稱：Finish launch checklist",
@@ -563,7 +563,7 @@ describe('4-line approval sheet across Desktop UI, Manager prompt, IM Bridge, an
             "crossing": "安裝套件：dayjs",
             "crossingLabel": "想越過什麼",
             "hasEmployeeReason": true,
-            "headline": "Ops Lead 想安裝軟體或改動系統",
+            "headline": "Ops Lead 想在電腦上裝軟體或改系統設定",
             "matter": "Q4 Launch",
             "matterLabel": "為了哪件事",
             "reason": "員工稱：Finish launch checklist",

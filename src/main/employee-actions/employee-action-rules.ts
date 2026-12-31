@@ -72,7 +72,7 @@ export type EmployeeActionVerdict =
   /** Read-only `git diff`/`show`/`log` whose touched files must be preflight-checked without a shell. */
   | { answer: 'git-content-check'; command: string; cwd?: string; purpose?: string }
   /** Nothing the rules can judge; the owner sees the request as it came. */
-  | { answer: 'ask-as-is'; label: string; detail: string; command?: string; purpose?: string }
+  | { answer: 'ask-as-is'; label: string; detail: string; command?: string; purpose?: string; isTool?: boolean }
 
 function judgeCall(
   call: EmployeeToolCall,
@@ -304,7 +304,8 @@ export function judgeEmployeeAction(
       case 'several':
         return action.actions.flatMap((part) => judgeEmployeeAction(part, scope))
       case 'unclear':
-        return [{ answer: 'ask-as-is', label: action.label, detail: action.detail }]
+        // A tool of the engine's own that nobody gave the employee; not a command told in two ways.
+        return [{ answer: 'ask-as-is', label: action.label, detail: action.detail, isTool: !/"(?:command\w*|cmd|script)"\s*:/i.test(action.detail) }]
     }
   })()
   // A request that names nothing says nothing for certain.

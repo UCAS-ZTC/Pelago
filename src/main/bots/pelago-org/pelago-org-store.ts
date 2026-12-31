@@ -145,9 +145,9 @@ export class PelagoOrgStore {
     return this.db.prepare('SELECT * FROM pelago_governance_audit ORDER BY created_at DESC, rowid DESC LIMIT ?').all(Math.max(1, Math.min(200, limit))).map(auditRowToRecord)
   }
 
-  /** The latest file changes one employee made, newest first. */
+  /** The latest file changes one employee made, newest first; not those it only saw. */
   listFileAuditsBy(botId: string, limit = 50): PelagoGovernanceAuditRecord[] {
-    return this.db.prepare("SELECT * FROM pelago_governance_audit WHERE actor_bot_id = ? AND after_json LIKE '{\"kind\":\"exec_file_after\"%' ORDER BY created_at DESC, rowid DESC LIMIT ?").all(botId, Math.max(1, Math.min(200, limit))).map(auditRowToRecord)
+    return this.db.prepare("SELECT * FROM pelago_governance_audit WHERE actor_bot_id = ? AND after_json LIKE '{\"kind\":\"exec_file_after\"%' AND after_json NOT LIKE '%\"isObserved\":true%' ORDER BY created_at DESC, rowid DESC LIMIT ?").all(botId, Math.max(1, Math.min(200, limit))).map(auditRowToRecord)
   }
 
   /** Recent file write/delete audits across all actors, newest first (rowid breaks same-ms ties). */

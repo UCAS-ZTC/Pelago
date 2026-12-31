@@ -217,7 +217,7 @@ describe('read-only Python corpus & feature parity across Pelago Direct, Antigra
       { type: 'commandExecution', status: 'inProgress', command: cmd, cwd: bench.home },
       { method: 'item/commandExecution/requestApproval', params: { command: cmd, cwd: bench.home } }
     )
-    expect(outcome).toBe('sheet')
+    expect(outcome).toBe('refused')
   })
 
   it('labels Pelago Direct output as untrusted for shared/external/rich/attachment files, matching read_file', async () => {

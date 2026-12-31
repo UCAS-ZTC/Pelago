@@ -360,18 +360,18 @@ describe('read-only python filesystem, path, shell, zip-bomb, XXE, shadowing & m
       `python -c "print(open('SOUL.md').read())"`,
       `python -c "print(open('bot.json').read())"`
     ]) {
-      expect(await bench.askDirect('run_shell', { command: secretCmd }), secretCmd).toBe('sheet')
+      expect(await bench.askDirect('run_shell', { command: secretCmd }), secretCmd).toBe('refused')
       expect(
         await bench.askAcp({ kind: 'execute', title: secretCmd, rawInput: { CommandLine: secretCmd } }),
         secretCmd
-      ).toBe('sheet')
+      ).toBe('refused')
       expect(
         await bench.askCodex(
           { type: 'commandExecution', status: 'inProgress', command: secretCmd, cwd: bench.home },
           { method: 'item/commandExecution/requestApproval', params: { command: secretCmd, cwd: bench.home } }
         ),
         secretCmd
-      ).toBe('sheet')
+      ).toBe('refused')
     }
   })
 })

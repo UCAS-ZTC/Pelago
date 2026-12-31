@@ -158,7 +158,7 @@ describe('Round 5 Part A: read-only git rename, blobtag/blobnote, repo-root rela
           { type: 'commandExecution', command: cmd },
           { method: CODEX_COMMAND_APPROVAL_METHOD, params: { command: cmd } }
         )
-        expect(codex, `blob tag must ask: ${cmd}`).toBe('sheet')
+        expect(codex, `blob tag must ask: ${cmd}`).toBe('refused')
       }
 
       // Control: annotated tag pointing to a clean commit still passes without asking!

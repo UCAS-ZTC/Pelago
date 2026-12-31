@@ -219,7 +219,7 @@ async function runOnAllThreeEngines(
 }
 
 describe('End-to-end acceptance: owner-named places, approve-once persistence, delegation, and 22 real commands across 3 engines', () => {
-  it('pops ZERO approval sheets for all 19 non-script real-world commands on Pelago Direct, Antigravity, and Codex when owner named the linked worktree (and still asks for the 3 scripts)', async () => {
+  it('pops ZERO approval sheets for all 19 non-script real-world commands on Pelago Direct, Antigravity, and Codex when owner named the linked worktree (and hands back the 3 scripts)', async () => {
     const { worktreeDir, singleFile } = createLinkedWorktreeProject()
     const bench = await createEngineBench()
     benches.push(bench)
@@ -290,7 +290,7 @@ describe('End-to-end acceptance: owner-named places, approve-once persistence, d
     expect(await bench.askDirect('write_file', { path: singleFile, content: 'overwrite' })).toBe('runs')
     bench.setExternalWriteScope(undefined)
 
-    // The 3 `python3 -c` / `node -e` network scripts MUST STILL pop sheets (with `web_fetch` hint)
+    // The 3 `python3 -c` / `node -e` network scripts are handed back with the `web_fetch` hint
     for (const cmd of script3) {
       const before = bench.sheets.length
       const out = await bench.askDirect('run_shell', { command: cmd })
@@ -300,9 +300,9 @@ describe('End-to-end acceptance: owner-named places, approve-once persistence, d
         expect(bench.sheets.length).toBe(before)
         continue
       }
-      expect(out, `script must ask: ${cmd}`).toBe('sheet')
-      expect(bench.sheets.length).toBe(before + 1)
-      expect(bench.sheetDetails.at(-1)?.impactSummary).toContain('web_fetch')
+      expect(out, `script must ask: ${cmd}`).toBe('refused')
+      expect(bench.sheets.length).toBe(before)
+      expect(bench.told.at(-1)).toContain(cmd.includes('https.get') ? 'web_fetch' : 'your owner was not asked')
     }
   })
 

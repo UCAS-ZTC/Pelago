@@ -72,11 +72,11 @@ export type PelagoApprovalBoundaryDetail = {
 
 /** One plain-language headline per boundary; i18n key `ztc.org.boundaryAsk.<boundary>`. */
 export const PELAGO_BOUNDARY_HEADLINE_COPY: Record<PelagoApprovalBoundary, string> = {
-  outward: '{{actor}} wants to send or publish outside',
-  lasting_delete: '{{actor}} wants to delete something permanently',
-  outside_folder: '{{actor}} wants to access files outside its workspace',
-  outside_tool: '{{actor}} wants to use a tool outside its permissions',
-  system: '{{actor}} wants to install software or change the system',
+  outward: '{{actor}} wants to publish or send something outside the company',
+  lasting_delete: '{{actor}} wants to delete or change what belongs to others or cannot be brought back',
+  outside_folder: '{{actor}} wants to use a folder it was not given',
+  outside_tool: '{{actor}} wants to use a tool or right it was not given',
+  system: '{{actor}} wants to install software or change system settings',
   secret: '{{actor}} wants to read protected sensitive data',
   skip_step: '{{actor}} wants to skip a required step',
   unclear: '{{actor}} wants to run an action Pelago cannot fully check'

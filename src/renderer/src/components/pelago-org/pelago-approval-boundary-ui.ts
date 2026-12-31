@@ -2,12 +2,11 @@
 import type { Translate } from '@/i18n/use-translate'
 import { proposalActorWords } from '@/lib/pelago-memory-source'
 import {
-  PELAGO_BOUNDARY_HEADLINE_COPY,
-  readPelagoApprovalBoundary,
   readPelagoApprovalBoundaryDetail,
   readPelagoApprovalBoundaryTarget
 } from '../../../../shared/ztc-bots/pelago-approval-boundary'
 import {
+  boundaryHeadline,
   formatApprovalFourLines,
   type PelagoApprovalSheetLines
 } from '../../../../shared/ztc-bots/pelago-approval-boundary-copy'
@@ -75,17 +74,7 @@ export function approvalBoundaryHeadline(
       )
     }
   }
-  const boundary = readPelagoApprovalBoundary(payload)
-  if (boundary) {
-    return t(`ztc.org.boundaryAsk.${boundary}`, PELAGO_BOUNDARY_HEADLINE_COPY[boundary], { actor })
-  }
-  const detail = readPelagoApprovalBoundaryDetail(payload)
-  if (detail?.actionKind === 'server_change') {
-    return t('ztc.org.boundaryAsk.serverChange', '{{actor}} wants to make changes on a server', {
-      actor
-    })
-  }
-  return null
+  return boundaryHeadline(payload, actor, t)
 }
 
 /** Returns the fixed 4-line sheet for proposals with host-inferred boundary metadata, or null for legacy proposals. */
