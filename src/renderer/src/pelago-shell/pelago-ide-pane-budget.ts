@@ -130,8 +130,6 @@ export function usePelagoShellChromeActions({
 } {
   const [rawNarrowIdeSheet, setNarrowIdeSheet] = useState<'left' | 'right' | null>(null)
   const narrowIdeSheet = narrowMode && showCursorIdeChrome ? rawNarrowIdeSheet : null
-  const shownSheetRef = useRef(narrowIdeSheet)
-  shownSheetRef.current = narrowIdeSheet
 
   useLayoutEffect(() => {
     if (!narrowMode || zenMode || !showCursorIdeChrome) {
@@ -145,7 +143,7 @@ export function usePelagoShellChromeActions({
         if (!narrowMode || !showCursorIdeChrome) {
           return
         }
-        const next = mode === 'toggle' && shownSheetRef.current === side ? null : side
+        const next = mode === 'toggle' && narrowIdeSheet === side ? null : side
         if (next !== null) {
           setDrawerOpen(false)
           setNarrowContextDrawerOpen(false)
@@ -153,7 +151,7 @@ export function usePelagoShellChromeActions({
         }
         setNarrowIdeSheet(next)
       }),
-    [narrowMode, setDrawerOpen, setNarrowContextDrawerOpen, showCursorIdeChrome]
+    [narrowIdeSheet, narrowMode, setDrawerOpen, setNarrowContextDrawerOpen, showCursorIdeChrome]
   )
 
   const handleManualSidebarMode = (next: PelagoSidebarMode) => {
