@@ -84,12 +84,18 @@ export async function captureControlledBrowserSnapshot(
         label: sanitizeControlledBrowserSingleLine(el.label, 120),
         ...(el.inputType ? { inputType: el.inputType } : {}),
         ...(el.href ? { href: el.href } : {}),
+        ...(el.isInForm ? { isInForm: true } : {}),
         ...(el.isCaptchaLike ? { isCaptchaLike: true } : {}),
         ...(el.isPassword ? { isPassword: true } : {}),
         ...(el.isPaymentField ? { isPaymentField: true } : {}),
         ...(el.isOtpField ? { isOtpField: true } : {})
       }
     ])
+  )
+  page.filledIn = raw.elements.flatMap((el) =>
+    el.fieldValue
+      ? [{ label: sanitizeControlledBrowserSingleLine(el.label, 60), value: el.fieldValue }]
+      : []
   )
   return {
     ok: true,

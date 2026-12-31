@@ -7,9 +7,9 @@ import {
 import { buildControlledBrowserTypeScript } from '../host/electron-controlled-browser-action-scripts'
 import { buildControlledBrowserSnapshotScript } from '../host/electron-controlled-browser-scripts'
 import { classifyBrowserActionGovernanceGate } from './pelago-direct-browser-governance'
+import { isHighRiskIrreversibleBrowserAction } from './pelago-direct-browser-look'
 import {
   classifyBrowserDirectToolPolicy,
-  isHighRiskIrreversibleBrowserAction,
   isOtpFieldDescriptor,
   isPaymentFieldDescriptor
 } from './pelago-direct-browser-policy'

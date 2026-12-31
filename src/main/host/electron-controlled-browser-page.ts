@@ -5,7 +5,8 @@ import { assertControlledBrowserUrlSyntactic } from '../pelago-direct/pelago-dir
 import type {
   ControlledBrowserActionRequest,
   ControlledBrowserDomainPolicy,
-  ControlledBrowserElementPreview
+  ControlledBrowserElementPreview,
+  ControlledBrowserFilledField
 } from '../pelago-direct/pelago-direct-browser-port'
 import { CONTROLLED_BROWSER_ISOLATED_WORLD_ID } from './electron-controlled-browser-scripts'
 import {
@@ -28,6 +29,7 @@ export type BotBrowserPageState = {
   pageTitle: string
   challengeDetected: boolean
   elementsByRef: Map<string, ControlledBrowserElementPreview>
+  filledIn: readonly ControlledBrowserFilledField[]
   blockedMainError: string | null
   acceptingPopup: boolean
   pendingPopupUrl: string | null
@@ -112,7 +114,7 @@ export function createOffscreenBotBrowserPage(
   const state: BotBrowserPageState = {
     sessionId: request.sessionId, ...(request.profileId ? { profileId: request.profileId } : {}), partition,
     win, wcId, lastUsedAt: Date.now(), inFlight: 0, disposed: false,
-    currentUrl: '', pageTitle: '', challengeDetected: false, elementsByRef: new Map(),
+    currentUrl: '', pageTitle: '', challengeDetected: false, elementsByRef: new Map(), filledIn: [],
     blockedMainError: null, acceptingPopup: false, pendingPopupUrl: null, blockedPopupNotice: null, blockedAssetHosts: new Set(),
     abortActiveLoad: null, opChain: Promise.resolve(),
     disposeController: new AbortController(),

@@ -31,7 +31,7 @@ export async function entranceToolsFor(
     readOnlyMode: null,
     interactionMode: 'default'
   })
-  return toolsForDirectMode(null, 'default', [], collabTools, web?.enabled === true, true, false)
+  return toolsForDirectMode(null, 'default', [], collabTools, web?.enabled === true, true)
     .filter((tool) => isToolEntranceTool(tool.name))
     .map((tool) => ({
       name: tool.name,
