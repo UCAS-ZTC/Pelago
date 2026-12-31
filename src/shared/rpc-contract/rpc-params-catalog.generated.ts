@@ -241,6 +241,7 @@ import {
 import {
   AutomationEmergencyStopGetParams,
   AutomationEmergencyStopSetParams,
+  AutomationUnifiedRunsBriefingRecentParams,
   AutomationUnifiedRunsListParams
 } from './automations/automation-unified-runs-params'
 import {
@@ -1394,6 +1395,7 @@ import {
   PelagoModelBotSwitchParams,
   PelagoModelClearLedgerParams,
   PelagoModelDeleteOverrideParams,
+  PelagoModelFinopsDailyParams,
   PelagoModelFinopsSummaryParams,
   PelagoModelImportOverridesParams,
   PelagoModelPolicyGetParams,
@@ -1704,6 +1706,7 @@ export const RPC_PARAMS_BY_METHOD = {
   'automation.trial.accept': AutomationTrialAccept,
   'automation.trial.discard': AutomationTrialDiscard,
   'automation.trial.run': AutomationTrialRun,
+  'automation.unifiedRuns.briefingRecent': AutomationUnifiedRunsBriefingRecentParams,
   'automation.unifiedRuns.list': AutomationUnifiedRunsListParams,
   'automation.update': AutomationUpdate,
   'bitbucket.connect': BitbucketConnectParams,
@@ -2690,6 +2693,7 @@ export const RPC_PARAMS_BY_METHOD = {
   'pelago.models.catalog': PelagoModelsCatalogParams,
   'pelago.models.clearLedger': PelagoModelClearLedgerParams,
   'pelago.models.deleteOverride': PelagoModelDeleteOverrideParams,
+  'pelago.models.finopsDaily': PelagoModelFinopsDailyParams,
   'pelago.models.finopsSummary': PelagoModelFinopsSummaryParams,
   'pelago.models.importOverrides': PelagoModelImportOverridesParams,
   'pelago.models.policyGet': PelagoModelPolicyGetParams,

@@ -151,7 +151,7 @@ export default function ZtcDashboardPage(): React.JSX.Element {
   return (
     <RailPage>
       {!isTopBarMounted && !isTeam ? pageHeader : null}
-      {isHome && cards.length > 0 ? (
+      {isHome && state.showOverview && cards.length > 0 ? (
         <PelagoBriefingFilterSlot
           inTopBar={isTopBarMounted}
           bots={bots}

@@ -7,6 +7,7 @@ export const PELAGO_ARTIFACTS_OPS = [
   'get',
   'getManySummaries',
   'list',
+  'listInWindow',
   'remove',
   'removeByBot',
   'pruneRetention',

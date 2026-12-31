@@ -1,8 +1,12 @@
 // Typed renderer RPC client for Pelago customizable model classification registry & 3-layer routing policy.
 import { ownBotHost } from '@/lib/bot-hosts'
 import { callRuntimeRpc } from '@/runtime/rpc/calls/runtime-rpc-call'
+import type { PelagoLocalDayRange } from '../../../../../../shared/ztc-bots/pelago-briefing-dates'
 import type { EffectivePelagoModelPolicy } from '../../../../../../shared/ztc-bots/pelago-model-policy-resolution'
-import type { PelagoModelFinopsSummary } from '../../../../../../shared/ztc-bots/pelago-model-finops-types'
+import type {
+  PelagoModelFinopsDailySummary,
+  PelagoModelFinopsSummary
+} from '../../../../../../shared/ztc-bots/pelago-model-finops-types'
 import type {
   PelagoTierHealthAdvisory,
   PelagoTierHealthSummary
@@ -125,6 +129,16 @@ export function fetchPelagoModelFinopsSummary(
   target: ZtcSharedRuntimeTarget = defaultTarget()
 ): Promise<PelagoModelFinopsSummary> {
   return callRuntimeRpc<PelagoModelFinopsSummary>(target, 'pelago.models.finopsSummary', params)
+}
+
+export function fetchPelagoModelFinopsDaily(
+  params: {
+    dayRanges: readonly PelagoLocalDayRange[]
+    scope?: 'all' | 'company' | 'engineering'
+  },
+  target: ZtcSharedRuntimeTarget = defaultTarget()
+): Promise<PelagoModelFinopsDailySummary> {
+  return callRuntimeRpc<PelagoModelFinopsDailySummary>(target, 'pelago.models.finopsDaily', params)
 }
 
 export function clearPelagoModelFinopsLedger(

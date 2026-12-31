@@ -24,6 +24,15 @@ export const AutomationUnifiedRunsListParams = lazyZodSchema(() =>
   })
 )
 
+export const AutomationUnifiedRunsBriefingRecentParams = lazyZodSchema(() =>
+  z.strictObject({
+    sinceMs: z.number().int().min(0),
+    untilMs: z.number().int().min(0).optional(),
+    limit: z.number().int().min(1).max(100).optional(),
+    ...pelagoBotCallerFields()
+  })
+)
+
 export const AutomationEmergencyStopGetParams = lazyZodSchema(() =>
   z.strictObject({
     ...pelagoBotCallerFields()

@@ -62,6 +62,8 @@ CREATE TABLE IF NOT EXISTS pipeline_runs (
 );
 CREATE INDEX IF NOT EXISTS idx_pipeline_runs_status
   ON pipeline_runs (status, updated_at DESC);
+CREATE INDEX IF NOT EXISTS idx_pipeline_runs_finished_at
+  ON pipeline_runs (COALESCE(settled_at, updated_at) DESC, run_id DESC);
 CREATE INDEX IF NOT EXISTS idx_pipeline_runs_pipeline
   ON pipeline_runs (pipeline_id, created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_pipeline_runs_corr

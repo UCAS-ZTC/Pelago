@@ -36,6 +36,10 @@ import {
   type ZtcEventDispatchWithContext,
   type ZtcWakeBotSessionDispatch
 } from './ztc-events-dispatch-keyset'
+import {
+  listFinishedEventDispatchesRows,
+  type ZtcFinishedEventDispatchesFilter
+} from './ztc-events-finished-queries'
 
 export type ZtcEventRuleUpsertInput = {
   id?: string
@@ -302,6 +306,10 @@ export class ZtcEventsStore {
 
   listDispatchesKeyset(filter?: ZtcEventDispatchesKeysetFilter): ZtcEventDispatchWithContext[] {
     return listEventDispatchesKeysetRows(this.db, filter)
+  }
+
+  listFinishedDispatches(filter: ZtcFinishedEventDispatchesFilter): ZtcEventDispatchWithContext[] {
+    return listFinishedEventDispatchesRows(this.db, filter)
   }
 
   listWakeBotNewChatDispatches(botId: string, limit?: number): ZtcWakeBotSessionDispatch[] {

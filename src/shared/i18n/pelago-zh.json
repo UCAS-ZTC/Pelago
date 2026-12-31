@@ -3926,25 +3926,10 @@
       "title": "总控台",
       "askChief": {
         "chipSummary": "汇总各位员工今天做了什么，并列出卡住的事。",
-        "chipEventRule": "配置一条事件规则：任意下级任务失败时立刻通知你。",
-        "chipSharedSoul": "检查公司约定有没有互相矛盾的地方，并给出修改建议。",
         "defaultTaskTitle": "创始人指令",
         "dispatchSuccess": "任务已交给「{{name}}」，做完后会告诉你。",
         "openChatFailed": "暂时无法打开「{{name}}」的对话窗口。",
-        "submitFailed": "向{{label}}发送指令失败。",
-        "noChiefTitle": "尚未指定{{label}}",
-        "noChiefDesc": "指定一位{{label}}后，你可以直接在这里吩咐事情，不用自己分派给每位员工。",
-        "assignChiefBtn": "去指定{{label}}",
         "browseTemplates": "浏览员工模板",
-        "quickJump": "快速跳转",
-        "heading": "直连{{label}} · {{name}}",
-        "modeChat": "对话",
-        "modeDispatch": "事件监管派单",
-        "dispatchPlaceholder": "写下要交给「{{name}}」的任务，做完会向你汇报…",
-        "chatPlaceholder": "用自然语言吩咐「{{name}}」统筹员工、调整事件规则或修改共享大脑…",
-        "inputAria": "向{{label}}下达自然语言指令",
-        "sendDispatch": "立即派单",
-        "sendChat": "发给{{label}}",
         "headingShort": "直连 {{name}}"
       },
       "inbox": {
@@ -6725,16 +6710,11 @@
       "removeLegacyDemoDone": "已移除示例卡片。",
       "removeLegacyDemoFailed": "移除示例卡片失败。",
       "askChief": {
-        "openChatBtn": "打开{{label}}对话",
-        "pausedBadge": "已暂停",
-        "pausedBanner": "{{name}} 已暂停。请先恢复，再派任务或开始对话。",
         "pausedToast": "{{name}} 已暂停，请先恢复再发消息。",
-        "resumeBtn": "恢复运行",
+        "resumeBtn": "恢复",
         "resumedToast": "{{name}} 已恢复工作。",
         "resumeFailed": "没能恢复 {{name}}。",
         "chipSummaryShort": "今天做了什么，卡在哪里",
-        "chipEventRuleShort": "任务失败告警规则",
-        "chipSharedSoulShort": "检查公司约定",
         "sentButOpenFailed": "已发给 {{name}}，但聊天窗口没能打开。",
         "chipCodeTaskShort": "修改代码并测试",
         "chipWriteDocShort": "写一份文档",
@@ -6746,14 +6726,6 @@
         "chipCodeTask": "安排研发工程师在隔离分支完成本次代码修改、运行本地单测并汇总变更记录提交评审。",
         "chipQuickChatShort": "大家在忙什么",
         "chipQuickChat": "简要告诉我目前各位员工都在忙什么，有没有人处于空闲状态。",
-        "modeAssignTask": "交办任务",
-        "modeDirectChat": "直接对话",
-        "modeDispatchHint": "进度和结果会显示在首页，做完后由你确认或要求修改。",
-        "modeChatHint": "直接打开和「{{name}}」的聊天，不会在首页生成任务卡片。",
-        "switchToDispatchHint": "切换为「交办任务」",
-        "sendAssignTask": "派任务",
-        "modeToggleAria": "派任务还是聊天",
-        "emptySubmitTip": "请先写要做什么",
         "disabledNoMessageTooltip": "请先写要做什么。",
         "finishSentence": "请先把这句话补充完整，再发送。",
         "titleWriteDoc": "写文档：",
@@ -6761,7 +6733,17 @@
         "titlePlanWeek": "一周安排：",
         "titleCodeTask": "改代码：",
         "titleSummary": "今天的进展：",
-        "titleQuickChat": "大家在忙什么："
+        "titleQuickChat": "大家在忙什么：",
+        "capsuleAria": "给{{label}}派活",
+        "capsulePlaceholder": "想让{{label}}做什么？",
+        "sendBtnAria": "发送",
+        "avatarMoveAria": "{{name}}，拖动可移动，双击回到底部正中，也可按方向键移动",
+        "avatarMoveAriaNoChief": "拖动可移动，双击回到底部正中，也可按方向键移动",
+        "pausedCapsule": "{{name}}已暂停",
+        "noChiefCapsule": "还没有{{label}}",
+        "addChiefBtn": "添加",
+        "offlineCannotSend": "当前已离线，连上后再发任务。",
+        "offlineCannotResume": "当前已离线，连上后再恢复{{name}}。"
       },
       "sampleCardBadge": "示例卡片",
       "bento": {
@@ -7564,7 +7546,142 @@
       "needsYou": {
         "inspect": "查看详情"
       },
-      "summaryFailedSchedules": "{{bots}} 位员工 · {{failed}} 项自动工作没有完成"
+      "summaryFailedSchedules": "{{bots}} 位员工 · {{failed}} 项自动工作没有完成",
+      "decisions": {
+        "action": {
+          "details": "查看详情",
+          "openSession": "查看会话",
+          "reply": "回复",
+          "reviewPlan": "看方案",
+          "reviewRequest": "查看申请",
+          "reviewResult": "查看结果",
+          "view": "查看"
+        },
+        "actor": {
+          "agent": "编程会话",
+          "schedule": "定时任务",
+          "system": "Pelago"
+        },
+        "ago": {
+          "days": "{{count}} 天前",
+          "hours": "{{count}} 小时前",
+          "justNow": "刚刚",
+          "minutes": "{{count}} 分钟前"
+        },
+        "allDialogDesc": "按类型排列，同类里等得最久的在前。",
+        "allDialogTitle": "全部等我拍板（{{count}}）",
+        "approvalDialogTitle": "处理批准申请",
+        "category": {
+          "approve": "待批准",
+          "reply": "等回复",
+          "stuck": "已卡住"
+        },
+        "categoryEmpty": "这类事项已处理完",
+        "empty": "没有等你拍板的事",
+        "filterAria": "按类型筛选",
+        "loadFailed": "没能读取待办",
+        "loadMore": "继续显示（还有 {{remaining}} 件）",
+        "loading": "正在读取待办…",
+        "openChat": "打开对话",
+        "partialLoadFailed": "没能读取部分待办。",
+        "tab": {
+          "all": "全部"
+        },
+        "title": "等我拍板",
+        "viewAll": "查看全部"
+      },
+      "emergencyStop": {
+        "allPaused": "自动运行已停止",
+        "readFailed": "没能读取运行状态",
+        "resumeAll": "恢复",
+        "stopLabel": "停止自动运行"
+      },
+      "results": {
+        "allResults": "全部结果",
+        "col": {
+          "employee": "员工",
+          "file": "交付文件",
+          "outcome": "结果",
+          "task": "任务",
+          "time": "时间"
+        },
+        "digestDialogSubtitle": "每日简报",
+        "doneCount": "完成 {{count}} 件",
+        "empty": "还没有任务结果",
+        "emptyHint": "任务做完后，可以在这里直接打开文件。",
+        "failedCount": "失败 {{count}} 件",
+        "loadFailed": "没能读取任务结果",
+        "loading": "正在读取任务结果…",
+        "noFileAria": "没有文件",
+        "openFileAria": "打开 {{name}}",
+        "partialLoadFailed": "有些任务结果没能读取",
+        "statusDone": "已完成",
+        "statusFailed": "失败",
+        "systemActor": "Pelago",
+        "timeToday": "今天 {{time}}",
+        "timeYesterday": "昨天 {{time}}",
+        "title": "昨天至今",
+        "multiFileLabel": "{{name}} 等 {{count}} 个文件"
+      },
+      "spend": {
+        "allEstimatedNote": "金额按用量估算，实际以服务商账单为准。",
+        "anomaly": {
+          "budgetCheck": "请到模型路由中心查看预算设置",
+          "budgetNear": "{{name}} 预算快用完了",
+          "budgetReached": "{{name}} 已达到预算上限",
+          "budgetUsedPct": "已用预算 {{pct}}%",
+          "openModels": "模型路由中心",
+          "scheduleFailed": "{{name}} 连续失败 {{count}} 次",
+          "scheduleMeta": "定时任务",
+          "scheduleMetaWithBot": "定时任务 · {{bot}}",
+          "spendSpike": "昨天比前天多花了 {{diff}}",
+          "spendSpikeHonest": "只有每日总额，无法确定是哪项任务。",
+          "viewTask": "查看任务",
+          "yesterdayTasks": "昨天的任务"
+        },
+        "attentionHeading": "需要留意",
+        "dailyDetails": "每日明细",
+        "dailyDialogDesc": "按本地日期统计本周与上周的每日花费（美元）。",
+        "dailyDialogTitle": "每日花费明细",
+        "day": {
+          "fri": "周五",
+          "mon": "周一",
+          "sat": "周六",
+          "sun": "周日",
+          "thu": "周四",
+          "tue": "周二",
+          "wed": "周三"
+        },
+        "deltaFlat": "与上周同期持平",
+        "deltaLess": "比上周同期少 {{diff}}",
+        "deltaMore": "比上周同期多 {{diff}}",
+        "empty": "还没有花费记录",
+        "last7dFallback": "近 7 天",
+        "lastWeek": "上周",
+        "legacyFallbackNote": "当前主机版本仅支持近 7 天合计，更新主机后可查看每日明细。",
+        "legacyTotalLine": "近 7 天合计：{{usd}}",
+        "loadFailed": "没能读取花费与异常",
+        "loading": "正在读取花费与异常…",
+        "noAnomalies": "没有异常",
+        "openFullModels": "去模型路由中心看完整账单",
+        "partialEstimatedNote": "其中约 {{usd}} 为估算金额。",
+        "subscriptionExtraLine": "另有 {{count}} 次包月使用，不计金额",
+        "subscriptionOnlyLine": "共有 {{count}} 次包月使用，不计金额",
+        "table": {
+          "day": "日期",
+          "notes": "说明",
+          "subCalls": "{{count}} 次包月",
+          "unpricedCalls": "{{count}} 次未设价"
+        },
+        "thisWeek": "本周",
+        "title": "花费与异常",
+        "today": "今天",
+        "unpricedHonestNote": "有 {{count}} 次调用未配置模型价格，未计入美元总额。"
+      },
+      "offline": {
+        "empty": "当前已离线，连上后显示",
+        "cachedNotice": "当前已离线，显示上次读取的数据"
+      }
     },
     "warroom": {
       "rosterAria": "频道成员",

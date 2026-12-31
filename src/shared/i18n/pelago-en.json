@@ -118,9 +118,7 @@
       "askChief": {
         "defaultTaskTitle": "Founder directive",
         "chipSummary": "Sum up what each employee did today and list anything that is stuck.",
-        "noChiefDesc": "With a {{label}} you can say what you want here, without handing work to each employee yourself.",
         "browseTemplates": "Browse employee templates",
-        "chatPlaceholder": "Ask \"{{name}}\" to coordinate employees, tune event rules, or update Shared Brain…",
         "headingShort": "Direct {{name}}"
       }
     },
@@ -3080,16 +3078,11 @@
       "removeLegacyDemoDone": "Removed sample card.",
       "removeLegacyDemoFailed": "Failed to remove sample card.",
       "askChief": {
-        "openChatBtn": "Open {{label}} Chat",
-        "pausedBadge": "Paused",
-        "pausedBanner": "{{name}} is paused. Resume first, then hand over a task or start a chat.",
         "pausedToast": "{{name}} is currently paused. Resume first to send directives.",
         "resumeBtn": "Resume",
         "resumedToast": "Resumed {{name}}.",
         "resumeFailed": "Failed to resume {{name}}.",
         "chipSummaryShort": "What was done today",
-        "chipEventRuleShort": "Failure alert rule",
-        "chipSharedSoulShort": "Audit shared instructions",
         "sentButOpenFailed": "Sent to {{name}}, but could not open its chat right now.",
         "chipCodeTaskShort": "Change code and test it",
         "chipWriteDocShort": "Write a document",
@@ -3101,14 +3094,6 @@
         "chipCodeTask": "Assign engineering to implement the requested fix on an isolated branch, run tests, and report the diff for review.",
         "chipQuickChatShort": "Who is doing what",
         "chipQuickChat": "Briefly tell me what each employee is currently responsible for and whether anyone is idle.",
-        "modeAssignTask": "Assign Task",
-        "modeDirectChat": "Direct Chat",
-        "modeDispatchHint": "Progress and results appear on this page. You can accept them there or ask for changes.",
-        "modeChatHint": "Opens {{name}}’s chat window directly for quick Q&A (does not create a Home Briefing task card).",
-        "switchToDispatchHint": "Switch to Assign Task",
-        "sendAssignTask": "Dispatch Task",
-        "modeToggleAria": "Command delivery mode",
-        "emptySubmitTip": "Enter a directive above to dispatch",
         "disabledNoMessageTooltip": "Enter a task instruction before dispatching.",
         "finishSentence": "Finish the sentence first, then send it.",
         "titleWriteDoc": "Document: ",
@@ -3116,7 +3101,17 @@
         "titlePlanWeek": "Week plan: ",
         "titleCodeTask": "Code change: ",
         "titleSummary": "Done today: ",
-        "titleQuickChat": "Who does what: "
+        "titleQuickChat": "Who does what: ",
+        "capsuleAria": "Assign a task to {{label}}",
+        "capsulePlaceholder": "What should {{label}} do?",
+        "sendBtnAria": "Send",
+        "avatarMoveAria": "{{name}}, drag to move, double-click to return to bottom center, or use arrow keys",
+        "avatarMoveAriaNoChief": "Drag to move, double-click to return to bottom center, or use arrow keys",
+        "pausedCapsule": "{{name}} is paused",
+        "noChiefCapsule": "No {{label}} yet",
+        "addChiefBtn": "Add",
+        "offlineCannotSend": "Offline — reconnect before sending a task.",
+        "offlineCannotResume": "Offline — reconnect before resuming {{name}}."
       },
       "sampleCardBadge": "Sample card",
       "bento": {
@@ -3919,7 +3914,142 @@
       "needsYou": {
         "inspect": "Inspect"
       },
-      "summaryFailedSchedules": "{{bots}} ready · Automatic work that did not finish: {{failed}}"
+      "summaryFailedSchedules": "{{bots}} ready · Automatic work that did not finish: {{failed}}",
+      "decisions": {
+        "action": {
+          "details": "View details",
+          "openSession": "Open session",
+          "reply": "Reply",
+          "reviewPlan": "Review plan",
+          "reviewRequest": "Review request",
+          "reviewResult": "Review result",
+          "view": "View"
+        },
+        "actor": {
+          "agent": "Coding session",
+          "schedule": "Scheduled task",
+          "system": "Pelago"
+        },
+        "ago": {
+          "days": "{{count}} d ago",
+          "hours": "{{count}} hr ago",
+          "justNow": "Just now",
+          "minutes": "{{count}} min ago"
+        },
+        "allDialogDesc": "Sorted by category and longest waiting first.",
+        "allDialogTitle": "All pending decisions ({{count}})",
+        "approvalDialogTitle": "Review approval request",
+        "category": {
+          "approve": "Needs approval",
+          "reply": "Waiting for reply",
+          "stuck": "Stuck"
+        },
+        "categoryEmpty": "All caught up in this category",
+        "empty": "Nothing waiting on your decision",
+        "filterAria": "Filter by category",
+        "loadFailed": "Could not load pending decisions",
+        "loadMore": "Show more ({{remaining}} left)",
+        "loading": "Loading pending decisions…",
+        "openChat": "Open chat",
+        "partialLoadFailed": "Some pending items could not be loaded.",
+        "tab": {
+          "all": "All"
+        },
+        "title": "Needs your decision",
+        "viewAll": "View all"
+      },
+      "emergencyStop": {
+        "allPaused": "Automation stopped",
+        "readFailed": "Could not read run status",
+        "resumeAll": "Resume",
+        "stopLabel": "Stop automatic runs"
+      },
+      "results": {
+        "allResults": "All results",
+        "col": {
+          "employee": "Employee",
+          "file": "Deliverable",
+          "outcome": "Result",
+          "task": "Task",
+          "time": "Time"
+        },
+        "digestDialogSubtitle": "Daily briefing",
+        "doneCount": "{{count}} completed",
+        "empty": "No task results yet",
+        "emptyHint": "Finished files will appear here to open directly.",
+        "failedCount": "{{count}} failed",
+        "loadFailed": "Could not load task results",
+        "loading": "Loading task results…",
+        "noFileAria": "No file",
+        "openFileAria": "Open {{name}}",
+        "partialLoadFailed": "Some task results could not be loaded.",
+        "statusDone": "Done",
+        "statusFailed": "Failed",
+        "systemActor": "Pelago",
+        "timeToday": "Today {{time}}",
+        "timeYesterday": "Yesterday {{time}}",
+        "title": "Yesterday to today",
+        "multiFileLabel": "{{name}} ({{count}} files)"
+      },
+      "spend": {
+        "allEstimatedNote": "Estimated from token counts (actual provider billing unavailable).",
+        "anomaly": {
+          "budgetCheck": "Review budget settings in Model Routing Center",
+          "budgetNear": "{{name}} is close to its budget limit",
+          "budgetReached": "{{name}} reached its budget limit",
+          "budgetUsedPct": "{{pct}}% of budget used",
+          "openModels": "Model Routing Center",
+          "scheduleFailed": "{{name}} failed {{count}} times in a row",
+          "scheduleMeta": "Scheduled task",
+          "scheduleMetaWithBot": "Scheduled task · {{bot}}",
+          "spendSpike": "Yesterday cost {{diff}} more than the day before",
+          "spendSpikeHonest": "Daily totals only — cannot tell which task caused it.",
+          "viewTask": "View task",
+          "yesterdayTasks": "Yesterday’s tasks"
+        },
+        "attentionHeading": "Worth checking",
+        "dailyDetails": "Daily breakdown",
+        "dailyDialogDesc": "Local daily totals (USD) comparing this week with last week.",
+        "dailyDialogTitle": "Daily spend breakdown",
+        "day": {
+          "fri": "Fri",
+          "mon": "Mon",
+          "sat": "Sat",
+          "sun": "Sun",
+          "thu": "Thu",
+          "tue": "Tue",
+          "wed": "Wed"
+        },
+        "deltaFlat": "Same as last week so far",
+        "deltaLess": "{{diff}} less than last week so far",
+        "deltaMore": "{{diff}} more than last week so far",
+        "empty": "No spend recorded yet",
+        "last7dFallback": "Last 7 days",
+        "lastWeek": "Last week",
+        "legacyFallbackNote": "This host only reports a 7-day rolling total. Update the host to view daily breakdown.",
+        "legacyTotalLine": "Last 7 days total: {{usd}}",
+        "loadFailed": "Could not load spend and anomalies",
+        "loading": "Loading spend and anomalies…",
+        "noAnomalies": "No anomalies",
+        "openFullModels": "Open full bill in Model Routing Center",
+        "partialEstimatedNote": "Includes about {{usd}} estimated from token counts.",
+        "subscriptionExtraLine": "Plus {{count}} subscription calls, not billed in USD",
+        "subscriptionOnlyLine": "{{count}} subscription calls, not billed in USD",
+        "table": {
+          "day": "Day",
+          "notes": "Notes",
+          "subCalls": "{{count}} subscription",
+          "unpricedCalls": "{{count}} unpriced"
+        },
+        "thisWeek": "This week",
+        "title": "Spend & anomalies",
+        "today": "Today",
+        "unpricedHonestNote": "{{count}} calls had no model price set and are not included in the dollar total."
+      },
+      "offline": {
+        "empty": "Offline — will appear when reconnected",
+        "cachedNotice": "Offline — showing last loaded data"
+      }
     },
     "warroom": {
       "rosterAria": "Channel members",

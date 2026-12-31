@@ -211,6 +211,27 @@ export type PelagoModelFinopsSummary = {
   budgetAlerts: PelagoBotBudgetStatus[]
 }
 
+export type PelagoModelDailySpendBucket = {
+  /** Local calendar key `YYYY-MM-DD`. */
+  dayKey: string
+  measuredCostUsd: number
+  estimatedCostUsd: number
+  measuredCalls: number
+  estimatedCalls: number
+  /** Metered/non-local calls whose model had no pricing table entry (`cost_basis='estimated'`, `cost_usd<=0`). */
+  unpricedCalls: number
+  /** Subscription calls counted without fabricating a `$0` dollar amount. */
+  unmeteredCalls: number
+  localFreeCalls: number
+  totalCalls: number
+}
+
+export type PelagoModelFinopsDailySummary = {
+  days: PelagoModelDailySpendBucket[]
+  budgetAlerts: PelagoBotBudgetStatus[]
+  generatedAt: number
+}
+
 export type PelagoModelUsageEventInput = {
   id: string
   botId: string

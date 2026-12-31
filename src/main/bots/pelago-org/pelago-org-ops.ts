@@ -30,6 +30,7 @@ export const PELAGO_ORG_OPS = [
   'updateDelegation',
   'listDelegations',
   'listDelegationsKeyset',
+  'queryBriefingDelegations',
   'readBotDelegationChatStates',
   'listBatchDelegations',
   'claimBatchNotification',

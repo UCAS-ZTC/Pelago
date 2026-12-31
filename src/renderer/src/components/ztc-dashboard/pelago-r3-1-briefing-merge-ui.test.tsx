@@ -56,7 +56,8 @@ vi.mock('../pelago-org/pelago-org-display', () => ({
   usePelagoOrgTerminology: () => ({ chiefLabel: 'Chief of Staff' })
 }))
 vi.mock('@/pelago-shell/pelago-topbar-context', () => ({
-  usePelagoTopBarMounted: () => true
+  usePelagoTopBarMounted: () => true,
+  usePelagoCompanyDeskMounted: () => true
 }))
 vi.mock('@/pelago-shell/pelago-engineering-review-jump', () => ({
   openWorktreeDiffInEngineeringMode: (...args: unknown[]) =>
@@ -80,7 +81,7 @@ vi.mock('@/store/index', () => {
 })
 
 import { PelagoLocalBranchMergeButton } from '@/pelago-shell/PelagoLocalBranchMergeButton'
-import { PelagoAskChiefBar } from './PelagoAskChiefBar'
+import { PelagoAskChiefCapsule } from './PelagoAskChiefCapsule'
 import { ZtcCardActionButtons } from './ZtcCardActionButtons'
 
 function makeChief(): Bot {
@@ -146,11 +147,11 @@ afterEach(() => {
 })
 
 describe('R3-1 Home Ask Chief, Briefing Actions & Local Branch Merge UI', () => {
-  it('defaults Ask Chief to Assign Task with multi-line textarea, mode hint, and quick-action mode switching', async () => {
+  it('dispatches multi-line tasks from the floating Ask Chief capsule without extra mode chrome', async () => {
     mocks.dispatchPelagoDelegation.mockResolvedValue({ delegationId: 'del-1' })
     const onDispatched = vi.fn(async () => undefined)
     render(
-      <PelagoAskChiefBar
+      <PelagoAskChiefCapsule
         chiefBot={makeChief()}
         target={{ kind: 'local' }}
         onNavigateSection={vi.fn()}
@@ -158,25 +159,11 @@ describe('R3-1 Home Ask Chief, Briefing Actions & Local Branch Merge UI', () => 
       />
     )
 
-    const dispatchTab = screen.getByRole('button', { name: /Assign Task/i, pressed: true })
-    expect(dispatchTab.getAttribute('data-pelago-ask-mode')).toBe('dispatch')
-    expect(screen.getByText(/Progress and results appear on this page/i)).toBeTruthy()
-
-    const textarea = screen.getByLabelText(/Directive for Chief of Staff/i)
+    const textarea = screen.getByLabelText(/What should Chief of Staff do\?/i)
     expect(textarea.tagName).toBe('TEXTAREA')
 
-    // Click quick-chat pill -> switches to chat mode
-    fireEvent.click(screen.getByRole('button', { name: /Who is doing what/i }))
-    expect(screen.getByRole('button', { name: /Direct Chat/i, pressed: true })).toBeTruthy()
-
-    // Typing a multi-line directive in Direct Chat suggests switching back to Assign Task
     fireEvent.change(textarea, { target: { value: '第一行需求\n第二行测试要求' } })
-    const switchBtn = screen.getByRole('button', { name: /Switch to Assign Task/i })
-    fireEvent.click(switchBtn)
-    expect(screen.getByRole('button', { name: /Assign Task/i, pressed: true })).toBeTruthy()
-
-    // Submit dispatches a tracked delegation via distinct "Dispatch Task" button
-    fireEvent.click(screen.getByRole('button', { name: /Dispatch Task/i }))
+    fireEvent.click(screen.getByRole('button', { name: /^Send$/i }))
     await waitFor(() => {
       expect(mocks.dispatchPelagoDelegation).toHaveBeenCalledWith(
         expect.objectContaining({
@@ -453,7 +440,7 @@ describe('R3-1 Home Ask Chief, Briefing Actions & Local Branch Merge UI', () => 
     )
 
     const { unmount } = render(
-      <PelagoAskChiefBar
+      <PelagoAskChiefCapsule
         hostId="local"
         chiefBot={makeChief()}
         target={{ kind: 'local' }}
@@ -462,14 +449,14 @@ describe('R3-1 Home Ask Chief, Briefing Actions & Local Branch Merge UI', () => 
       />
     )
 
-    const textarea1 = screen.getByLabelText(/Directive for Chief of Staff/i) as HTMLTextAreaElement
+    const textarea1 = screen.getByLabelText(/What should Chief of Staff do\?/i) as HTMLTextAreaElement
     fireEvent.change(textarea1, { target: { value: '生成今日运营汇总' } })
-    fireEvent.click(screen.getByRole('button', { name: /Dispatch Task/i }))
+    fireEvent.click(screen.getByRole('button', { name: /^Send$/i }))
 
-    // Simulate Idle -> Active layout transition remounting a fresh PelagoAskChiefBar while RPC is still in flight.
+    // Simulate Idle -> Active layout transition remounting a fresh capsule while RPC is still in flight.
     unmount()
     const { unmount: unmount2 } = render(
-      <PelagoAskChiefBar
+      <PelagoAskChiefCapsule
         hostId="local"
         chiefBot={makeChief()}
         target={{ kind: 'local' }}
@@ -477,7 +464,7 @@ describe('R3-1 Home Ask Chief, Briefing Actions & Local Branch Merge UI', () => 
         onDispatched={vi.fn(async () => undefined)}
       />
     )
-    const textarea2 = screen.getByLabelText(/Directive for Chief of Staff/i) as HTMLTextAreaElement
+    const textarea2 = screen.getByLabelText(/What should Chief of Staff do\?/i) as HTMLTextAreaElement
     expect(textarea2.value).toBe('')
     resolveRpc({ delegationId: 'del-race' })
     await waitFor(() => {
@@ -488,7 +475,7 @@ describe('R3-1 Home Ask Chief, Briefing Actions & Local Branch Merge UI', () => 
     // RPC rejection restores the user's draft so work is never lost.
     mocks.dispatchPelagoDelegation.mockRejectedValueOnce(new Error('network down'))
     render(
-      <PelagoAskChiefBar
+      <PelagoAskChiefCapsule
         hostId="local"
         chiefBot={makeChief()}
         target={{ kind: 'local' }}
@@ -496,35 +483,12 @@ describe('R3-1 Home Ask Chief, Briefing Actions & Local Branch Merge UI', () => 
         onDispatched={vi.fn(async () => undefined)}
       />
     )
-    const textarea3 = screen.getByLabelText(/Directive for Chief of Staff/i) as HTMLTextAreaElement
+    const textarea3 = screen.getByLabelText(/What should Chief of Staff do\?/i) as HTMLTextAreaElement
     fireEvent.change(textarea3, { target: { value: '需要重试的指令' } })
-    fireEvent.click(screen.getByRole('button', { name: /Dispatch Task/i }))
+    fireEvent.click(screen.getByRole('button', { name: /^Send$/i }))
     await waitFor(() => {
       expect(textarea3.value).toBe('需要重试的指令')
       expect(mocks.toastError).toHaveBeenCalledWith('network down')
     })
-  })
-
-  it('[R1-50] deduplicates Ask Chief heading when chiefBot.name matches chiefLabel', () => {
-    const { rerender } = render(
-      <PelagoAskChiefBar
-        chiefBot={{ ...makeChief(), name: 'Chief of Staff' }}
-        target={{ kind: 'local' }}
-        onNavigateSection={vi.fn()}
-        onDispatched={vi.fn(async () => undefined)}
-      />
-    )
-    expect(screen.getByText('Direct Chief of Staff')).toBeTruthy()
-    expect(screen.queryByText(/Chief of Staff · Chief of Staff/)).toBeNull()
-
-    rerender(
-      <PelagoAskChiefBar
-        chiefBot={makeChief()}
-        target={{ kind: 'local' }}
-        onNavigateSection={vi.fn()}
-        onDispatched={vi.fn(async () => undefined)}
-      />
-    )
-    expect(screen.getByText('Direct Chief of Staff · Atlas')).toBeTruthy()
   })
 })

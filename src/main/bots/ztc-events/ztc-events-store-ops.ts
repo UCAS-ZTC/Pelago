@@ -11,7 +11,7 @@ import {
   eventRowToEnvelope
 } from './ztc-events-rows'
 
-export const ZTC_EVENTS_SCHEMA_VERSION = 1
+export const ZTC_EVENTS_SCHEMA_VERSION = 2
 
 export function initializeZtcEventsSchema(db: SyncDatabase): void {
   db.pragma('journal_mode = WAL')
@@ -37,6 +37,9 @@ export function initializeZtcEventsSchema(db: SyncDatabase): void {
       if (!cols.some((col) => col.name === 'created_by_bot_id')) {
         db.exec('ALTER TABLE event_rules ADD COLUMN created_by_bot_id TEXT')
       }
+      db.exec(
+        'CREATE INDEX IF NOT EXISTS idx_event_dispatches_finished_at ON event_dispatches (finished_at DESC, dispatch_id DESC)'
+      )
       db.pragma(`user_version = ${ZTC_EVENTS_SCHEMA_VERSION}`)
       db.exec('COMMIT')
     } catch (err) {

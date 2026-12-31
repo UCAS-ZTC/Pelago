@@ -195,6 +195,24 @@ export class PelagoArtifactsHost {
     return this.store().list(filter)
   }
 
+  async listInWindow(filter: {
+    sinceMs: number
+    untilMs: number
+    limit?: number
+  }): Promise<PelagoVerifiedArtifactSummary[]> {
+    const storePath = pelagoArtifactsStoreFile(getProfileUserDataPath())
+    if (!this.stores.has(storePath)) {
+      const exists = await access(storePath).then(
+        () => true,
+        () => false
+      )
+      if (!exists) {
+        return []
+      }
+    }
+    return this.store().listInWindow(filter)
+  }
+
   async remove(artifactId: string): Promise<boolean> {
     const removed = await this.store().remove(artifactId)
     if (removed) {
