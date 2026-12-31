@@ -41,7 +41,7 @@ put('view', 'automations', 'list show runs trigger-options')
 put('view', 'event', 'log trace')
 put('view', 'event rules', 'list')
 put('view', 'event webhook', 'status')
-put('view', 'bot', 'list overview runs chats connectors tools inspect')
+put('view', 'bot', 'list chats connectors tools inspect')
 put('view', 'bot work', 'list')
 put('view', 'bot org', 'tree')
 put('view', 'bot governance', 'matrix')
@@ -55,8 +55,6 @@ put('view', 'bot shared-soul', 'get')
 put('view', 'bot shared-defaults', 'get')
 put('view', 'bot model', 'catalog runs')
 put('view', 'bot pipeline', 'list show runs status tools')
-put('view', 'bot vault', 'list')
-put('view', 'bot a2a', 'list')
 put('view', 'orchestration', 'worker-show worker-list worker-read inbox task-list')
 put('view', 'slack', 'find read check')
 put('view', 'linear', 'issue search list list-issues')
@@ -71,14 +69,13 @@ put('routine', 'bot artifact', 'extract verify')
 put('routine', 'bot shared-memory', 'add topic-write')
 put('routine', 'bot dept', 'memory-add memory-set')
 put('routine', 'bot pipeline', 'upsert create confirm try discard run pause resume cancel')
-put('routine', 'bot approval', 'decide request')
 put('routine', 'bot model', 'stop')
 put('routine', 'bot delegation', 'accept reject cancel ask answer progress')
 put('routine', 'orchestration', 'send reply task-update worker-start check')
 
 // Tier 3: host-governed employee commands (the host RPC enforces self-ownership, org scope, or matter approval).
 put('host', 'automations', 'create edit remove run cancel-run trial-accept')
-put('host', 'bot', 'configure create return run-result emergency-stop')
+put('host', 'bot', 'configure create return run-result')
 put('host', 'bot memory', 'forget')
 put('host', 'bot org', 'assign')
 put('host', 'bot dept', 'create update delete assign sync-channel memory-forget')
@@ -89,10 +86,6 @@ put('host', 'bot model', 'run switch')
 put('host', 'bot artifact', 'remove')
 put('host', 'bot card', 'remove')
 put('host', 'bot pipeline', 'remove schedule')
-put('host', 'bot im', 'send-file')
-put('host', 'bot company-tool', 'add')
-put('host', 'bot server', 'copy')
-put('host', 'bot a2a', 'delegate')
 put('host', 'event', 'emit')
 put('host', 'event rules', 'upsert toggle remove')
 
@@ -200,11 +193,17 @@ export const PELAGO_CLI_COMMAND_TIERS: Readonly<Record<string, PelagoCliCommandT
     handwritten: Object.entries(HANDWRITTEN_CLI_COMMAND_TIERS),
     allowSharedGeneratedKeys: true,
     insertBefore: {
+      'bot overview': 'bot chats',
+      'bot runs': 'bot chats',
+      'bot vault list': 'bot doc read',
+      'bot a2a list': 'bot doc read',
       'bot doc read': 'orchestration worker-show',
       'bot doc check': 'orchestration worker-show',
       'bot ref show': 'bot browser snapshot',
       'bot browser snapshot': 'orchestration worker-show',
       'bot dispatch': 'bot suggest',
+      'bot approval decide': 'bot model stop',
+      'bot approval request': 'bot model stop',
       'bot doc write': 'orchestration send',
       'bot doc edit': 'orchestration send',
       'bot doc undo': 'orchestration send',
@@ -213,9 +212,14 @@ export const PELAGO_CLI_COMMAND_TIERS: Readonly<Record<string, PelagoCliCommandT
       'bot browser open': 'orchestration send',
       'bot browser scroll': 'orchestration send',
       'bot browser screenshot': 'orchestration send',
+      'bot emergency-stop': 'bot memory forget',
+      'bot im send-file': 'bot vault request',
       'bot vault request': 'bot company-tool add',
+      'bot company-tool add': 'bot server run',
       'bot server run': 'bot server copy',
+      'bot server copy': 'bot email draft',
       'bot email draft': 'bot a2a delegate',
+      'bot a2a delegate': 'bot browser click',
       'bot browser click': 'event emit',
       'bot browser type': 'event emit'
     }

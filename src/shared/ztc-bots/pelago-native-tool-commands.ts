@@ -4,10 +4,6 @@ import { cardNativeToolCommandEntries, mergeOrderedRecord } from '../pelago-tool
 
 export const HANDWRITTEN_NATIVE_TOOL_COMMANDS: Readonly<Record<string, string>> = {
   extract_grounded: 'bot artifact verify',
-  vault_list_credentials: 'bot vault list',
-  company_tool_add: 'bot company-tool add',
-  company_overview: 'bot overview',
-  server_copy: 'bot server copy',
   delegation_report: 'bot report',
   delegation_escalate: 'bot escalate',
   delegation_action: 'bot delegation accept',
@@ -15,8 +11,6 @@ export const HANDWRITTEN_NATIVE_TOOL_COMMANDS: Readonly<Record<string, string>> 
   delegation_ask: 'bot delegation ask',
   delegation_answer: 'bot delegation answer',
   delegation_progress: 'bot delegation progress',
-  approval_decide: 'bot approval decide',
-  approval_request: 'bot approval request',
   model_runs: 'bot model runs',
   model_stop: 'bot model stop',
   teammate_send: 'orchestration send',
@@ -28,22 +22,17 @@ export const HANDWRITTEN_NATIVE_TOOL_COMMANDS: Readonly<Record<string, string>> 
   pipeline_run_status: 'bot pipeline status',
   shared_memory_read: 'bot shared-memory search',
   shared_memory_write: 'bot shared-memory add',
-  im_send_file: 'bot im send-file',
   workspace_list: 'repo list',
   code_task_start: 'orchestration worker-start',
   code_branch_inspect: 'orchestration worker-show',
   artifact_inspect: 'bot artifact show',
-  a2a_list_peers: 'bot a2a list',
-  a2a_delegate: 'bot a2a delegate',
   subordinate_inspect: 'bot inspect',
   subordinate_write: 'bot memory-write',
   governance_matrix: 'bot governance matrix',
   run_result: 'bot run-result',
   automation_create: 'automations create',
   automation_edit: 'automations edit',
-  automation_trial_accept: 'automations trial-accept',
-  run_history: 'bot runs',
-  automation_emergency_stop: 'bot emergency-stop'
+  automation_trial_accept: 'automations trial-accept'
 }
 
 export const PELAGO_NATIVE_TOOL_COMMANDS: Readonly<Record<string, string>> = mergeOrderedRecord({
@@ -62,8 +51,12 @@ export const PELAGO_NATIVE_TOOL_COMMANDS: Readonly<Record<string, string>> = mer
     undo_file_change: 'vault_list_credentials',
     web_search: 'vault_list_credentials',
     web_fetch: 'vault_list_credentials',
+    vault_list_credentials: 'company_tool_add',
     vault_http_request: 'company_tool_add',
-    server_run: 'server_copy',
+    company_tool_add: 'server_run',
+    company_overview: 'server_run',
+    server_run: 'browser_open',
+    server_copy: 'browser_open',
     browser_open: 'delegation_report',
     browser_snapshot: 'delegation_report',
     browser_click: 'delegation_report',
@@ -71,6 +64,11 @@ export const PELAGO_NATIVE_TOOL_COMMANDS: Readonly<Record<string, string>> = mer
     browser_scroll: 'delegation_report',
     browser_screenshot: 'delegation_report',
     delegation_dispatch: 'delegation_report',
-    draft_email: 'workspace_list'
+    approval_decide: 'model_runs',
+    approval_request: 'model_runs',
+    im_send_file: 'draft_email',
+    draft_email: 'workspace_list',
+    a2a_list_peers: 'subordinate_inspect',
+    a2a_delegate: 'subordinate_inspect'
   }
 })

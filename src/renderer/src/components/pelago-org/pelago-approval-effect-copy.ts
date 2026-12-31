@@ -21,7 +21,6 @@ export const HANDWRITTEN_APPROVAL_EFFECT_COPY: Record<
   external_read_file: "View file {{path}} (read-only), and won't ask again in this chat.",
   external_write: "Edit files in {{path}}. Every change can be undone, and won't ask again in this chat.",
   external_write_file: "Edit file {{path}}. Every change can be undone, and won't ask again in this chat.",
-  im_send_file: 'The file is sent to the IM chat right away. Pelago cannot recall it.',
   code_task:
     'A coding worker edits files and runs tests on a new isolated branch. The main branch is not changed directly.',
   build_script:
@@ -33,13 +32,8 @@ export const HANDWRITTEN_APPROVAL_EFFECT_COPY: Record<
     'One local commit is made on the isolated branch. Nothing is pushed to main, and you can undo it from the audit log.',
   shell: 'The command runs right away. Its changes cannot be automatically rolled back.',
   mcp_tool: 'The external tool runs right away. Pelago cannot undo what it does.',
-  server_copy:
-    'The file is copied right away, with your saved sign-in. A file of the same name on the server is replaced.',
-  a2a_invoke: 'The task, with secrets removed, goes to the external team and cannot be taken back.',
   pipeline_gate: 'The pipeline continues with its next step.',
   memory_notes: 'The notes are added to the memory. You can undo it from the audit log.',
-  company_tool:
-    'It is saved and tried right away. The employees you allow can use it from then on; none of them sees the password or key.',
   automation_limits:
     'The scheduled task limits are updated as requested. You can undo this from the audit log.',
   skip_step:
@@ -63,10 +57,14 @@ export const APPROVAL_EFFECT_COPY: Record<ApprovalEffectKey, string> = mergeOrde
   allowSharedGeneratedKeys: true,
   insertBefore: {
     sensitive_read: 'external_read',
+    im_send_file: 'code_task',
     file_write: 'file_write_final',
-    web_access: 'server_copy',
-    vault_proxy: 'server_copy',
-    server_run: 'server_copy',
-    browser_action: 'a2a_invoke'
+    web_access: 'browser_action',
+    vault_proxy: 'browser_action',
+    server_run: 'browser_action',
+    server_copy: 'browser_action',
+    browser_action: 'pipeline_gate',
+    a2a_invoke: 'pipeline_gate',
+    company_tool: 'automation_limits'
   }
 })

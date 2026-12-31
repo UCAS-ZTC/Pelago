@@ -4,20 +4,14 @@ import type { ModelFabricIrTool } from '../model-fabric/model-fabric-ir-types'
 import {
   cardIrToolsForGroup,
   cardToolNamesForGroup,
+  isPelagoDirectA2aToolName,
   type CardToolNameInGroup
 } from '../pelago-tools'
 import { defaultDirectToolRegistry } from './pelago-direct-tool-registry'
 import { PELAGO_DIRECT_PIPELINE_AND_MEMORY_TOOLS } from './pelago-direct-collab-tool-defs-ops'
 import { PELAGO_DIRECT_DASHBOARD_CARD_TOOL } from './pelago-direct-collab-tool-defs-cards'
-import { PELAGO_DIRECT_APPROVAL_TOOLS } from './pelago-direct-collab-tool-defs-approval'
 import { PELAGO_DIRECT_MODEL_SUBRUN_TOOLS } from './pelago-direct-collab-tool-defs-model'
-import { PELAGO_DIRECT_COMPANY_TOOLS } from './pelago-direct-collab-tool-defs-company'
 import { PELAGO_DIRECT_TEAMMATE_TOOLS } from './pelago-direct-collab-tool-defs-teammate'
-import {
-  isPelagoDirectA2aToolName,
-  PELAGO_DIRECT_A2A_TOOL_NAMES,
-  PELAGO_DIRECT_A2A_TOOLS
-} from './pelago-direct-collab-tool-defs-a2a'
 import {
   isPelagoDirectDevAndArtifactToolName,
   PELAGO_DIRECT_DEV_AND_ARTIFACT_TOOL_NAMES,
@@ -38,10 +32,6 @@ import {
   PELAGO_DIRECT_AUTOMATION_TOOLS,
   selectDirectCollabTools
 } from './pelago-direct-collab-tool-defs-automation'
-import {
-  PELAGO_DIRECT_RUNS_TOOL_NAMES,
-  PELAGO_DIRECT_RUNS_TOOLS
-} from './pelago-direct-collab-tool-defs-runs'
 export {
   isPelagoDirectA2aToolName,
   isPelagoDirectAutomationToolName,
@@ -52,14 +42,12 @@ export {
 export const HANDWRITTEN_COLLAB_TOOL_NAMES = [
   'delegation_report', 'delegation_escalate', 'delegation_action',
   'delegation_list', ...PELAGO_DIRECT_QUESTION_TOOL_NAMES,
-  'approval_decide', 'approval_request', 'model_runs', 'model_stop', 'teammate_send', 'teammate_reply', 'dashboard_card_upsert',
+  'model_runs', 'model_stop', 'teammate_send', 'teammate_reply', 'dashboard_card_upsert',
   'pipeline_list', 'pipeline_create', 'pipeline_run', 'pipeline_run_status',
-  'shared_memory_read', 'shared_memory_write', 'im_send_file', 'company_tool_add', 'company_overview',
+  'shared_memory_read', 'shared_memory_write',
   ...PELAGO_DIRECT_DEV_AND_ARTIFACT_TOOL_NAMES,
-  ...PELAGO_DIRECT_A2A_TOOL_NAMES,
   ...PELAGO_DIRECT_SUBORDINATE_TOOL_NAMES,
-  ...PELAGO_DIRECT_AUTOMATION_TOOL_NAMES,
-  ...PELAGO_DIRECT_RUNS_TOOL_NAMES
+  ...PELAGO_DIRECT_AUTOMATION_TOOL_NAMES
 ] as const
 
 export type PelagoDirectCollabToolName =
@@ -72,7 +60,14 @@ export const PELAGO_DIRECT_COLLAB_TOOL_NAMES = mergeOrderedNames<PelagoDirectCol
   handwritten: HANDWRITTEN_COLLAB_TOOL_NAMES,
   insertBefore: {
     delegation_dispatch: 'delegation_report',
-    draft_email: 'company_tool_add'
+    approval_decide: 'model_runs',
+    approval_request: 'model_runs',
+    im_send_file: 'draft_email',
+    draft_email: 'workspace_list',
+    company_tool_add: 'workspace_list',
+    company_overview: 'workspace_list',
+    a2a_list_peers: 'subordinate_inspect',
+    a2a_delegate: 'subordinate_inspect'
   }
 })
 
@@ -173,17 +168,13 @@ export const HANDWRITTEN_COLLAB_TOOLS: readonly ModelFabricIrTool[] = [
     }
   },
   ...PELAGO_DIRECT_QUESTION_TOOLS,
-  ...PELAGO_DIRECT_APPROVAL_TOOLS,
   ...PELAGO_DIRECT_MODEL_SUBRUN_TOOLS,
-  ...PELAGO_DIRECT_COMPANY_TOOLS,
   ...PELAGO_DIRECT_TEAMMATE_TOOLS,
   PELAGO_DIRECT_DASHBOARD_CARD_TOOL,
   ...PELAGO_DIRECT_PIPELINE_AND_MEMORY_TOOLS,
   ...PELAGO_DIRECT_DEV_AND_ARTIFACT_TOOLS,
-  ...PELAGO_DIRECT_A2A_TOOLS,
   ...PELAGO_DIRECT_SUBORDINATE_TOOLS,
-  ...PELAGO_DIRECT_AUTOMATION_TOOLS,
-  ...PELAGO_DIRECT_RUNS_TOOLS
+  ...PELAGO_DIRECT_AUTOMATION_TOOLS
 ]
 
 export const PELAGO_DIRECT_COLLAB_TOOLS: readonly ModelFabricIrTool[] = mergeOrderedItems({
@@ -193,7 +184,14 @@ export const PELAGO_DIRECT_COLLAB_TOOLS: readonly ModelFabricIrTool[] = mergeOrd
   getKey: (tool) => tool.name,
   insertBefore: {
     delegation_dispatch: 'delegation_report',
-    draft_email: 'workspace_list'
+    approval_decide: 'model_runs',
+    approval_request: 'model_runs',
+    company_tool_add: 'teammate_send',
+    company_overview: 'teammate_send',
+    im_send_file: 'draft_email',
+    draft_email: 'workspace_list',
+    a2a_list_peers: 'subordinate_inspect',
+    a2a_delegate: 'subordinate_inspect'
   }
 })
 

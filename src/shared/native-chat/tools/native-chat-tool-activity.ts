@@ -76,11 +76,6 @@ export function formatActiveToolLabel(descriptor: NativeChatActiveToolDescriptor
 }
 
 export const HANDWRITTEN_FRIENDLY_BUILTIN_TOOL_NAMES: Readonly<Record<string, string>> = {
-  im_send_file: 'IM File Send',
-  vault_list_credentials: 'Credential Archive',
-  company_tool_add: 'Company Tool',
-  company_overview: 'Company Overview',
-  server_copy: 'Server File',
   workspace_list: 'Workspaces',
   code_task_start: 'Isolated Code Task',
   code_branch_inspect: 'Branch Diff',
@@ -93,13 +88,8 @@ export const HANDWRITTEN_FRIENDLY_BUILTIN_TOOL_NAMES: Readonly<Record<string, st
   automation_create: 'Create Scheduled Task',
   automation_edit: 'Edit Scheduled Task',
   automation_trial_accept: 'Enable Trialed Task',
-  run_history: 'Run History',
-  automation_emergency_stop: 'Emergency Stop',
   delegation_action: 'Delegation Review',
-  delegation_list: 'Delegations',
-  approval_decide: 'Approval',
-  a2a_list_peers: 'Cross-Team A2A Peers',
-  a2a_delegate: 'Cross-Team A2A Delegate'
+  delegation_list: 'Delegations'
 }
 
 const FRIENDLY_BUILTIN_TOOL_NAMES: Readonly<Record<string, string>> = mergeOrderedRecord({
@@ -107,11 +97,18 @@ const FRIENDLY_BUILTIN_TOOL_NAMES: Readonly<Record<string, string>> = mergeOrder
   generated: cardActivityNameEntries(),
   handwritten: Object.entries(HANDWRITTEN_FRIENDLY_BUILTIN_TOOL_NAMES),
   insertBefore: {
+    im_send_file: 'vault_http_request',
     vault_http_request: 'vault_list_credentials',
-    server_run: 'server_copy',
+    vault_list_credentials: 'company_tool_add',
+    company_tool_add: 'server_run',
+    company_overview: 'server_run',
+    server_run: 'web_search',
+    server_copy: 'web_search',
     web_search: 'workspace_list',
     web_fetch: 'workspace_list',
-    delegation_dispatch: 'delegation_report'
+    delegation_dispatch: 'delegation_report',
+    run_history: 'delegation_action',
+    automation_emergency_stop: 'delegation_action'
   }
 })
 

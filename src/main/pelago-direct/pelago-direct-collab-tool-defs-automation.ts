@@ -8,9 +8,11 @@ import { effectiveBotAuthority } from '../../shared/ztc-bots/pelago-org-authorit
 import type { PelagoGovernancePolicy } from '../../shared/ztc-bots/pelago-org-schema'
 import type { ReadOnlySessionMode } from '../bots/bot-look-around-policy'
 import type { ModelFabricIrTool } from '../model-fabric/model-fabric-ir-types'
+import {
+  PELAGO_DIRECT_A2A_TOOLS,
+  PELAGO_DIRECT_APPROVAL_REQUEST_TOOL
+} from '../pelago-tools'
 import { canBotSeeCompanyOverview } from './pelago-direct-collab-tool-defs-company'
-import { PELAGO_DIRECT_A2A_TOOLS } from './pelago-direct-collab-tool-defs-a2a'
-import { PELAGO_DIRECT_APPROVAL_REQUEST_TOOL } from './pelago-direct-collab-tool-defs-approval'
 import { PELAGO_DIRECT_DEV_AND_ARTIFACT_TOOLS } from './pelago-direct-collab-tool-defs-dev'
 import { PELAGO_DIRECT_MODEL_SUBRUN_TOOLS } from './pelago-direct-collab-tool-defs-model'
 import {

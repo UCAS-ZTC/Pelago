@@ -13,9 +13,11 @@ import {
   isGraphqlEndpointPath
 } from './pelago-direct-vault-graphql'
 import { serverToolPolicy } from './pelago-direct-server-governance'
-import { isServerToolName } from './pelago-direct-server-tool-defs'
-import { isPelagoDirectVaultToolName } from './pelago-direct-vault-tool-defs'
-import { isPelagoDirectWebToolName } from '../pelago-tools'
+import {
+  isPelagoDirectVaultToolName,
+  isPelagoDirectWebToolName,
+  isServerToolName
+} from '../pelago-tools'
 
 function readStr(args: Record<string, unknown>, key: string): string {
   const v = args[key]

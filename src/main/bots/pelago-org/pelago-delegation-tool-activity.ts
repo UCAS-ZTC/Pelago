@@ -172,7 +172,6 @@ export const HANDWRITTEN_DIRECT_DELEGATION_ACTIVITY: Readonly<
   delegation_ask: { kind: 'simple', copyKey: 'toolAsk' },
   delegation_answer: { kind: 'simple', copyKey: 'toolAnswer' },
   delegation_list: { kind: 'simple', copyKey: 'toolCheckProgress' },
-  company_overview: { kind: 'simple', copyKey: 'toolOverview' },
   extract_grounded: { kind: 'simple', copyKey: 'toolVerifyFacts' },
   artifact_inspect: { kind: 'simple', copyKey: 'toolVerifyFacts' },
   dashboard_card_upsert: { kind: 'simple', copyKey: 'toolCard' },
@@ -180,8 +179,6 @@ export const HANDWRITTEN_DIRECT_DELEGATION_ACTIVITY: Readonly<
   pipeline_create: { kind: 'simple', copyKey: 'toolWorkflow' },
   pipeline_run: { kind: 'simple', copyKey: 'toolWorkflow' },
   pipeline_run_status: { kind: 'simple', copyKey: 'toolWorkflow' },
-  im_send_file: { kind: 'simple', copyKey: 'toolSendFile' },
-  server_copy: { kind: 'simple', copyKey: 'toolServer' },
   shared_memory_read: { kind: 'simple', copyKey: 'toolNotes' },
   shared_memory_write: { kind: 'simple', copyKey: 'toolNotes' }
 }

@@ -8,8 +8,11 @@ import { PELAGO_DIRECT_COLLAB_TOOLS } from '../pelago-direct/pelago-direct-colla
 import { isEmployeeToolCommand } from '../pelago-direct/pelago-direct-engine-commands'
 import { PELAGO_DIRECT_TOOLS } from '../pelago-direct/pelago-direct-tool-definitions'
 import { defaultDirectToolRegistry } from '../pelago-direct/pelago-direct-tool-registry'
-import { PELAGO_DIRECT_VAULT_TOOLS } from '../pelago-direct/pelago-direct-vault-tool-defs'
-import { PELAGO_DIRECT_BROWSER_TOOLS, PELAGO_DIRECT_WEB_TOOLS } from '../pelago-tools'
+import {
+  PELAGO_DIRECT_BROWSER_TOOLS,
+  PELAGO_DIRECT_VAULT_TOOLS,
+  PELAGO_DIRECT_WEB_TOOLS
+} from '../pelago-tools'
 import { TOOL_COUNTERPARTS } from './employee-tool-parity'
 
 const NATIVE_TOOLS = new Set([

@@ -16,9 +16,6 @@ export const HANDWRITTEN_NO_FUZZY_TOOL_TARGETS = [
   'run_shell',
   'write_file',
   'edit_file',
-  'server_copy',
-  'im_send_file',
-  'a2a_delegate',
   'code_task_start'
 ] as const
 
@@ -29,13 +26,16 @@ export const NO_FUZZY_TOOL_TARGETS: ReadonlySet<string> = new Set(
     generated: cardNoFuzzyToolTargets(),
     handwritten: HANDWRITTEN_NO_FUZZY_TOOL_TARGETS,
     insertBefore: {
-      create_document: 'server_copy',
-      edit_document: 'server_copy',
-      create_spreadsheet: 'server_copy',
-      edit_spreadsheet: 'server_copy',
-      edit_presentation: 'server_copy',
-      vault_http_request: 'server_copy',
-      server_run: 'server_copy',
+      create_document: 'delegation_dispatch',
+      edit_document: 'delegation_dispatch',
+      create_spreadsheet: 'delegation_dispatch',
+      edit_spreadsheet: 'delegation_dispatch',
+      edit_presentation: 'delegation_dispatch',
+      vault_http_request: 'delegation_dispatch',
+      server_run: 'delegation_dispatch',
+      server_copy: 'delegation_dispatch',
+      im_send_file: 'delegation_dispatch',
+      a2a_delegate: 'delegation_dispatch',
       delegation_dispatch: 'code_task_start'
     }
   })

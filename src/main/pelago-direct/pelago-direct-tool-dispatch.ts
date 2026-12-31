@@ -46,7 +46,7 @@ import {
   runWithIdeAskVaultToctouPin,
   type PinnedVaultApprovalState
 } from './pelago-direct-vault-precheck'
-import { isPelagoDirectVaultProxyToolName } from './pelago-direct-vault-tool-defs'
+import { isPelagoDirectVaultProxyToolName } from '../pelago-tools'
 
 import { dispatchDirectPtcBatchToolCall } from './ptc/pelago-direct-ptc-dispatch'
 import { PTC_TOOL_NAME } from './ptc/pelago-direct-ptc-types'

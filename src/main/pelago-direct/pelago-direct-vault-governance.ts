@@ -10,7 +10,7 @@ import {
   classifyReadOnlyGraphqlRequest,
   isGraphqlEndpointPath
 } from './pelago-direct-vault-graphql'
-import { isPelagoDirectVaultProxyToolName } from './pelago-direct-vault-tool-defs'
+import { isPelagoDirectVaultProxyToolName } from '../pelago-tools'
 import { containsOutboundSecret } from './pelago-direct-web-url-guard'
 
 export { classifyWebAndVaultDirectToolPolicy } from './pelago-direct-vault-policy'
