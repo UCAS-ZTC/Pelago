@@ -69,6 +69,7 @@ describe('an ordinary code chat', () => {
     setStructuredAgentSessionHost({
       deps: {
         store: {
+          listRecords: () => [],
           getConversation: (id: string) =>
             id === 'code-chat'
               ? { location: { workspaceId: 'repo-1::main' } }
