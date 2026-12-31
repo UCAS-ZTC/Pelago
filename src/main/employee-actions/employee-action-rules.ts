@@ -13,7 +13,6 @@ import { countingReason } from '../pelago-direct/pelago-direct-count-command'
 import { ownFileMove } from '../pelago-direct/pelago-direct-own-file-moves'
 import { isPureCalculation, nodeSumRedirectReason } from '../pelago-direct/pelago-direct-pure-calculation'
 import { readOnlyPythonCommandOpens } from '../pelago-direct/pelago-direct-python-fs-check'
-import { formatAllowedFoldersRefusal } from '../pelago-direct/pelago-direct-path-refusal'
 import { type DirectReadScope, pathMatchesAllowedFile } from '../pelago-direct/pelago-direct-plain-read'
 import { publicWebShellRedirectReason } from '../pelago-direct/pelago-direct-public-web-shell'
 import { classifyPelagoBrowserCliWebGate } from '../pelago-direct/pelago-cli-browser-web-gate'
@@ -25,7 +24,8 @@ import { ownDeletesOf } from './employee-own-deletes'
 import { mcpMetaForEmployeeTool } from './employee-action-mcp-meta'
 import { resolveOwnShellFileWrite } from './employee-shell-file-write'
 import { canPreflightReadOnlyGitContent } from './employee-git-readonly-preflight'
-import { filteredOwnViewOpens, hostGovernedCommand, lookAtCompanyData, pathInFolders, shellLook, showsFilesOfGit } from './employee-shell-looks'
+import { filteredOwnViewOpens, hostGovernedCommand, pathInFolders, shellLook, showsFilesOfGit } from './employee-shell-looks'
+import { otherEmployeeFolderShellLookRefusal } from './employee-other-bot-shell-look'
 
 export type EmployeeActionScope = DirectReadScope & {
   botId?: string
@@ -170,15 +170,9 @@ function judgeCommand(
   if (webRead) { return [{ answer: 'refuse', reason: webRead }] }
   const browserCli = classifyPelagoBrowserCliWebGate(command, { ...scope, actsForOwner: true, onOtherEngine: true })
   if (browserCli?.kind === 'deny') { return [{ answer: 'refuse', reason: browserCli.reason }] }
-  const companyData = lookAtCompanyData(command, action.cwd, scope)
-  if (companyData !== null) {
-    const reason = formatAllowedFoldersRefusal({
-      ...scope,
-      rawPath: companyData,
-      access: 'read',
-      launchDirectory: scope.launchDirectory ?? ''
-    })
-    return [{ answer: 'refuse', reason: `Nothing was run. ${reason}` }]
+  const otherBotRefusal = otherEmployeeFolderShellLookRefusal(command, action.cwd, scope)
+  if (otherBotRefusal !== null) {
+    return [{ answer: 'refuse', reason: otherBotRefusal }]
   }
   const toolCheck = inspectEmployeeToolCommandFiles(command, scope)
   if (toolCheck && toolCheck.ok) {

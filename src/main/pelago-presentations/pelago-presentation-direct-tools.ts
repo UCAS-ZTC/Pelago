@@ -171,7 +171,8 @@ export async function execDirectGeneratePresentation(
     outputPath,
     buffer: pipeline.compiled.buffer,
     writableAllowedDirs: ctx.writableAllowedDirs,
-    externalWriteScope: ctx.externalWriteScope
+    externalWriteScope: ctx.externalWriteScope,
+    exclusiveCreate: ctx.exclusiveCreate
   })
 
   const preview: PelagoPresentationPreviewMetadata = {

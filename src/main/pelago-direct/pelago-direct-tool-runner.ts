@@ -34,6 +34,7 @@ import type { OrdinaryWorkScriptPin } from './pelago-direct-ordinary-work'
 import { execDirectUndoFileChange } from './pelago-direct-undo-tool-def'
 import { officeToolInsteadOfText } from './pelago-direct-file-write-tools'
 import { memoryRewriteRefusal } from './pelago-direct-own-memory-guard'
+import { runWithSharedFileCreationGuard } from './pelago-direct-shared-file-guard'
 import { execDirectGrep, execDirectListFiles } from './pelago-direct-search-tools'
 import type { PelagoDirectToolName } from './pelago-direct-tool-definitions'
 import { execDirectWebFetch, execDirectWebSearch } from './pelago-direct-web-executor'
@@ -66,6 +67,8 @@ export type DirectToolRunContext = {
   botId?: string
   initialBotId?: string | null
   undoFileChange?: PelagoDirectExecutionGovernanceBridge['undoFileChange']
+  inspectSharedFileWrite?: PelagoDirectExecutionGovernanceBridge['inspectSharedFileWrite']
+  exclusiveCreate?: boolean
   actsForOwner?: boolean
   readOnlyMode?: ReadOnlySessionMode | null
   isStructuredWorkerSession?: boolean
@@ -135,7 +138,7 @@ function resolveSessionBridge(ctx: DirectToolRunContext) {
 }
 
 function bridgeWriteOpts(ctx: DirectToolRunContext) {
-  return { signal: ctx.signal, writableAllowedDirs: ctx.writableAllowedDirs, externalWriteScope: ctx.externalWriteScope }
+  return { signal: ctx.signal, writableAllowedDirs: ctx.writableAllowedDirs, externalWriteScope: ctx.externalWriteScope, exclusiveCreate: ctx.exclusiveCreate }
 }
 
 async function execWriteFile(
@@ -300,7 +303,9 @@ export async function executeDirectSandboxedTool(
     if (ctx.signal?.aborted) {
       return { text: `Aborted (${name}).`, isError: true }
     }
-    const out = await DIRECT_SANDBOXED_TOOL_EXECUTORS[name](args, ctx, secrets, liveBotToolsToken)
+    const out = await runWithSharedFileCreationGuard(name, args, ctx, (guardedCtx) =>
+      DIRECT_SANDBOXED_TOOL_EXECUTORS[name](args, guardedCtx, secrets, liveBotToolsToken)
+    )
     return name === 'run_shell' ? out : scrubDirectToolOutput(out, secrets)
   } catch (error) {
     const msg = error instanceof Error ? error.message : String(error)

@@ -1,5 +1,6 @@
 // Commands that are, for an employee on another engine, what a native tool is on Pelago Direct: the host runs
 // them for a verified employee turn and holds them to the rules of that tool. Read as strictly as the others.
+import { otherEmployeeFolderShellLookRefusal } from '../employee-actions/employee-other-bot-shell-look'
 import {
   checkPelagoCommandFilePaths,
   type CheckedPelagoCommandPaths
@@ -122,6 +123,22 @@ export function employeeToolCommandPathRefusal(
 ): string | null {
   const checked = inspectEmployeeToolCommandFiles(command, scope)
   return checked && !checked.ok && !checked.askExternal ? checked.reason : null
+}
+
+/** Direct refusal for employee-tool path escapes or read-only shell looks into other employees' private folders. */
+export function directBotShellPathRefusal(
+  command: string,
+  cwd: string | undefined,
+  scope: DirectReadScope & {
+    isStructuredWorkerSession?: boolean
+    isIsolatedStep?: boolean
+    platform?: NodeJS.Platform
+  }
+): string | null {
+  return (
+    employeeToolCommandPathRefusal(command, scope) ??
+    otherEmployeeFolderShellLookRefusal(command, cwd, scope)
+  )
 }
 
 /**

@@ -6,6 +6,7 @@ import type {
   EmployeeFileChangeEvidence
 } from '../../employee-actions/employee-action'
 import type { ToolCallUpdate } from '../generated/acp-protocol.generated'
+import { classifyAcpEditWriteFlags } from './acp-employee-action-write-flags'
 
 export type AcpCallFacts = Pick<
   ToolCallUpdate,
@@ -289,28 +290,13 @@ export function readAcpEmployeeAction(facts: AcpCallFacts): EmployeeAction {
       if (paths.length === 0) {
         return unclear
       }
-      const diffEmpties = (facts.content ?? []).some(
-        (entry) =>
-          entry.type === 'diff' &&
-          entry.newText.trim().length === 0 &&
-          (entry.oldText == null || entry.oldText.trim().length > 0)
-      )
-      const inputEmpties = inputs.some((inp) => {
-        const entries = Object.entries(inp)
-        const hasPartialKey = entries.some(([k]) =>
-          ['oldtext', 'oldstring', 'targetcontent', 'replacementchunks', 'edits'].includes(keyOf(k))
-        )
-        if (hasPartialKey) {
-          return false
-        }
-        return entries.some(
-          ([k, v]) =>
-            ['content', 'codecontent', 'filecontent', 'text', 'newtext'].includes(keyOf(k)) &&
-            typeof v === 'string' &&
-            v.trim().length === 0
-        )
-      })
-      return { kind: 'write', paths, ...(diffEmpties || inputEmpties ? { emptiesFile: true } : {}) }
+      const { emptiesFile, wholeFile } = classifyAcpEditWriteFlags(facts, inputs)
+      return {
+        kind: 'write',
+        paths,
+        ...(emptiesFile ? { emptiesFile: true } : {}),
+        ...(wholeFile ? { wholeFile: true } : {})
+      }
     }
     case 'delete':
       return paths.length > 0 ? { kind: 'delete', paths } : unclear

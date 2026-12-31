@@ -229,6 +229,7 @@ export function createEmployeeActionDesk(ports: EmployeeActionDeskPorts): Employ
     if (!places.ok && places.refusal) {
       return refuse(places.refusal)
     }
+    return record.withSharedWriteGuard(action, request, ctx, async () => {
     const isMixed = answers.has('ask') && answers.has('ask-in-chat')
     if (asIs?.answer === 'ask-as-is' || !places.ok || isMixed) {
       return askAsIs(
@@ -296,6 +297,7 @@ export function createEmployeeActionDesk(ports: EmployeeActionDeskPorts): Employ
     }
     externalReads.onAllowed(request)
     return ALLOW
+    })
   }
 
   return {

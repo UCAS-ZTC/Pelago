@@ -163,11 +163,11 @@ export function codexFileChangeAction(changes: unknown): EmployeeAction {
       ? {
           kind: 'several',
           actions: [
-            { kind: 'write', paths: [moved], ...(emptiesFile ? { emptiesFile: true } : {}) },
+            { kind: 'write', paths: [moved], wholeFile: true, ...(emptiesFile ? { emptiesFile: true } : {}) },
             { kind: 'delete', paths: [path] }
           ]
         }
-      : { kind: 'write', paths: [path], ...(emptiesFile ? { emptiesFile: true } : {}) }
+      : { kind: 'write', paths: [path], ...(type === 'add' ? { wholeFile: true } : {}), ...(emptiesFile ? { emptiesFile: true } : {}) }
   })
   return actions.some((action) => action === null)
     ? unclear('Change files', changes)

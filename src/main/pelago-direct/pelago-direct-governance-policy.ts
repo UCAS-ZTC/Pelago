@@ -10,7 +10,7 @@ import { classifyA2aDelegateGovernanceGate } from './pelago-direct-a2a-governanc
 import { isSafeIsolatedWorkerCheckCommand, isSafeSingleStructuredWorkerCommand } from './pelago-direct-bot-report-command'
 import { isGovernedBotCommand } from './pelago-direct-bot-text-file'
 import { ownFileMove } from './pelago-direct-own-file-moves'
-import { employeeToolCommandPathRefusal } from './pelago-direct-engine-commands'
+import { directBotShellPathRefusal } from './pelago-direct-engine-commands'
 import { botCommandRewriteReason, companyToolCommandRedirect, workflowCommandRedirect } from './pelago-direct-bot-command-rewrite'
 import { classifyBrowserActionGovernanceGate } from './pelago-direct-browser-governance'
 import {
@@ -190,7 +190,7 @@ export function classifyExecutionGovernanceGate(input: DirectReadScope & {
   const reason =
     isShell &&
     (companyToolCommandRedirect(shellCmd, input.onOtherEngine === true) ??
-      employeeToolCommandPathRefusal(shellCmd, input))
+      directBotShellPathRefusal(shellCmd, readStr(input.args, 'cwd') || undefined, input))
   if (reason) {
     return { mode: 'deny', reason }
   }

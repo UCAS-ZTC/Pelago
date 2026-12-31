@@ -6,7 +6,7 @@ import {
   detectLegacyOfficeFormat,
   formatLegacyOfficeConversionHint
 } from '../../shared/ztc-bots/pelago-legacy-office'
-import { writeFileDurable } from '../filesystem/durable-file-write'
+import { checkNewOnlySharedDeliverableCollision, writeFileDurableOrExclusive } from './pelago-direct-shared-file-guard'
 import { assertLocalWriteTargetIsRegularFile } from '../filesystem/local-file-io/local-regular-file-read'
 import {
   IM_MIME_BY_EXT,
@@ -215,17 +215,17 @@ export async function resolveVaultDownloadTarget(
   }
   const exists = options.mustBeNew && (await lstat(windowsFsPath(resolved.targetPath)).then(() => true, () => false))
   if (exists) {
-    throw new Error(`Refusing to overwrite existing file "${resolved.displayPath}"; choose a new file name.`)
+    throw new Error((await checkNewOnlySharedDeliverableCollision(resolved.targetPath, 'vault_http_request', ctx)) ?? `Refusing to overwrite existing file "${resolved.displayPath}"; choose a new file name.`)
   }
   return resolved
 }
 
-export async function writeVaultDownload(resolved: VaultDownloadTarget, bytes: Uint8Array): Promise<void> {
+export async function writeVaultDownload(resolved: VaultDownloadTarget, bytes: Uint8Array, exclusive = false): Promise<void> {
   const fsTarget = windowsFsPath(resolved.targetPath)
   await ensureSandboxedParentDir(resolved.realRoot, fsTarget)
   await assertLocalWriteTargetIsRegularFile(fsTarget)
   await verifyDirectTargetBeforeMutate(resolved.realRoot, fsTarget)
-  await writeFileDurable(buildDirectTmpWritePath(fsTarget), fsTarget, bytes)
+  await writeFileDurableOrExclusive(buildDirectTmpWritePath(fsTarget), fsTarget, bytes, exclusive)
 }
 
 /** Validates, secret-checks, and durably saves a binary Vault Proxy response into deliverables/workspace. */
@@ -298,7 +298,7 @@ export async function saveVaultBinaryResponseToDeliverable(input: {
   }
 
   const resolved = await resolveVaultDownloadTarget(rawTargetPath, input.ctx, { mustBeNew: Boolean(explicitTarget) })
-  await writeVaultDownload(resolved, validated.finalBytes)
+  await writeVaultDownload(resolved, validated.finalBytes, Boolean(explicitTarget))
   return {
     savedPath: resolved.targetPath,
     displayPath: resolved.displayPath,
