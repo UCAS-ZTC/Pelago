@@ -1,6 +1,7 @@
 // Which tools an employee sees at the entrance: the ones Pelago Direct would give the same employee in the same kind of
 // chat, as far as they have moved here. What a call may do is decided at the call, not by this list.
 import { isToolEntranceTool } from '../../../shared/ztc-bots/pelago-tool-entrance'
+import { listSubtreeBotIds } from '../../../shared/ztc-bots/pelago-org-tree'
 import { inlineUntrusted } from '../../../shared/quoted-text-fence'
 import type { EmployeeSession } from '../../employee-actions/employee-tool-context'
 import { createPelagoDirectCollabServices } from '../../pelago-direct/pelago-direct-collab-services'
@@ -14,12 +15,16 @@ const LOOKING_KINDS = new Set(['strict_read_only', 'read_only', 'web'])
 
 export async function entranceToolsFor(
   runtime: OrcaRuntimeService,
-  { bot, isIsolatedStep }: EmployeeSession
+  { bot, isIsolatedStep }: EmployeeSession,
+  sessionId: string
 ): Promise<EntranceMcpTool[]> {
   const collab = createPelagoDirectCollabServices(runtime)
-  const [web, policy] = await Promise.all([
+  const [web, policy, hasChatApp, departments] = await Promise.all([
     collab.readWebAccessPolicy?.(bot).catch(() => undefined),
-    collab.readGovernancePolicy().catch(() => 'approval' as const)
+    collab.readGovernancePolicy().catch(() => 'approval' as const),
+    // What can't be read must not take a tool away.
+    collab.hasChatApp?.().catch(() => true) ?? true,
+    runtime.pelagoOrg.listDepartments().catch(() => [])
   ])
   const collabTools = selectDirectCollabToolsForSession({
     bot,
@@ -29,7 +34,10 @@ export async function entranceToolsFor(
     hasCollabServices: true,
     policy,
     readOnlyMode: null,
-    interactionMode: 'default'
+    interactionMode: 'default',
+    hasChatApp,
+    hasSubordinates: listSubtreeBotIds(runtime.bots.list(), bot.id, departments).length > 0,
+    isAutomationRunSession: collab.isAutomationRunSession?.(sessionId) === true
   })
   return toolsForDirectMode(null, 'default', [], collabTools, web?.enabled === true, true)
     .filter((tool) => isToolEntranceTool(tool.name))

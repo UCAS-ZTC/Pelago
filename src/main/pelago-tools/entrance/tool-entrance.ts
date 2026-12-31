@@ -22,7 +22,7 @@ export type ToolEntrancePorts = {
   isOn: () => Promise<boolean>
   /** The employee whose chat it is; null when it is none, or only reads. */
   employeeOf: (sessionId: string) => EmployeeSession | null
-  toolsOf: (employee: EmployeeSession) => Promise<readonly EntranceMcpTool[]>
+  toolsOf: (employee: EmployeeSession, sessionId: string) => Promise<readonly EntranceMcpTool[]>
   run: (input: {
     employee: EmployeeSession
     sessionId: string
@@ -82,7 +82,9 @@ export class ToolEntrance {
       version: this.ports.version,
       tools: async () => {
         const employee = this.employee(chat)
-        return employee && (await this.ports.isOn()) ? this.ports.toolsOf(employee) : []
+        return employee && (await this.ports.isOn())
+          ? this.ports.toolsOf(employee, chat.sessionId)
+          : []
       },
       call: (name, args) => this.call(chat, name, args, request.signal)
     })

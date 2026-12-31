@@ -38,6 +38,12 @@ const LOOK_AROUND_TOOLS: ReadonlySet<PelagoEmployeeTool | ToolEntranceTool> = ne
   'read_file'
 ])
 
+/** A run that an outside event started also says how it ended; the tool itself notes that it was no owner's turn. */
+const TOOLS_OF_ANY_TURN: ReadonlySet<PelagoEmployeeTool | ToolEntranceTool> = new Set([
+  'read_file',
+  'run_result'
+])
+
 export async function runEmployeeToolRequest(
   runtime: OrcaRuntimeService,
   { bot, sessionId, tool, args, from, isDirectCall, signal }: EmployeeToolRequest
@@ -50,7 +56,7 @@ export async function runEmployeeToolRequest(
   if (turnFor === 'none') {
     throw new EmployeeToolRequestRefusal('This command works only in a chat of an active employee.')
   }
-  if (turnFor !== 'owner' && tool !== 'read_file') {
+  if (turnFor !== 'owner' && !TOOLS_OF_ANY_TURN.has(tool)) {
     throw new EmployeeToolRequestRefusal(
       'This command works only while the employee answers the owner, not somebody else.'
     )

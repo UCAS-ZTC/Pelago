@@ -42,7 +42,7 @@ export function installToolEntrance(runtime: OrcaRuntimeService): ToolEntrance {
     version: hasAppEnvironment() ? getAppEnvironment().getVersion() : '0',
     isOn: async () => (await readZtcSharedDefaults()).toolEntranceEnabled,
     employeeOf: (sessionId) => employeeOfSession(runtime, sessionId),
-    toolsOf: (employee) => entranceToolsFor(runtime, employee),
+    toolsOf: (employee, sessionId) => entranceToolsFor(runtime, employee, sessionId),
     run: ({ employee, sessionId, tool, args, signal }) =>
       runEmployeeToolRequest(runtime, {
         bot: employee.bot,
