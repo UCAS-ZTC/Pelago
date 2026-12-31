@@ -37,6 +37,7 @@ import {
   usePelagoStatusBarMode,
   type PelagoStatusBarMode
 } from './pelago-shell-preferences'
+import { useQuotaAgents } from './use-quota-agents'
 
 const STYLE_ORDER: readonly PelagoStatusBarStyle[] = ['dock', 'floating', 'compact']
 
@@ -85,7 +86,7 @@ export function PelagoQuotaBarConfigurator(): React.JSX.Element {
   const quietMeta = usePelagoStatusBarQuietMeta()
   const experienceMode = usePelagoExperienceMode()
   const workspaceTier = usePelagoWorkspaceTier()
-  const enabledExternalAgents = useAppStore((s) => s.settings?.pelagoEnabledExternalAgents)
+  const enabledExternalAgents = useQuotaAgents()
   const enabledProviderCount = EXTERNAL_STATUS_BAR_USAGE_PROVIDERS.filter((provider) =>
     isStatusBarProviderAllowedByPelagoPolicy(provider, enabledExternalAgents)
   ).length

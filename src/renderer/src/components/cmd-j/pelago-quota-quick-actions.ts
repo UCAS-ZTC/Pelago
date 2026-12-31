@@ -11,11 +11,12 @@ import {
   type PelagoStatusBarStyle
 } from '@/pelago-shell/pelago-atelier-preferences'
 import { setPelagoStatusBarMode } from '@/pelago-shell/pelago-shell-preferences'
+import { readQuotaAgents } from '@/pelago-shell/use-quota-agents'
 import { useAppStore } from '@/store/index'
 import type { CmdJQuickAction } from './quick-actions'
 
 function getEnabledExternalQuotaProviderCount(): number {
-  const enabledExternalAgents = useAppStore.getState().settings?.pelagoEnabledExternalAgents
+  const enabledExternalAgents = readQuotaAgents()
   return EXTERNAL_STATUS_BAR_USAGE_PROVIDERS.filter((provider) =>
     isStatusBarProviderAllowedByPelagoPolicy(provider, enabledExternalAgents)
   ).length

@@ -1,7 +1,7 @@
 // Lightweight portal target registry allowing PelagoQuotaDock to dock seamlessly inside the expanded left sidebar footer (0px wasted bottom bar).
 import { useSyncExternalStore } from 'react'
-import { useAppStore } from '@/store/index'
 import type { PelagoSidebarMode, PelagoStatusBarStyle } from './pelago-atelier-preferences'
+import { useQuotaAgents } from './use-quota-agents'
 
 let currentSlot: HTMLDivElement | null = null
 const listeners = new Set<() => void>()
@@ -49,9 +49,7 @@ export function usePelagoShellStatusBarLayout({
   showDesktopSidebar: boolean
   sidebarMode: PelagoSidebarMode
 }): { isSidebarDocked: boolean; showFloatingBar: boolean; barKey: string } {
-  const hasExternalQuotaProviders = useAppStore(
-    (s) => (s.settings?.pelagoEnabledExternalAgents?.length ?? 0) > 0
-  )
+  const hasExternalQuotaProviders = useQuotaAgents().length > 0
   const isSidebarDocked =
     statusBarRendered &&
     workspaceTier === 'simple' &&

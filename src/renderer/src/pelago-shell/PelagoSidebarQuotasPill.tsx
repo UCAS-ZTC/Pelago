@@ -27,7 +27,6 @@ import {
 import { runtimeRpcTargetForAuthorityKey } from '@/runtime/rpc/targets/runtime-client-target'
 import { useAppStore } from '@/store/index'
 import { hasAnyEnabledExternalAgents } from '../../../shared/agent-launch/catalog/pelago-external-agent-policy'
-import type { TuiAgent } from '../../../shared/agent-launch/catalog/tui-agent'
 import type { ExecutionHostId } from '../../../shared/execution-host/execution-host'
 import {
   setPelagoStatusBarMode,
@@ -35,6 +34,7 @@ import {
   usePelagoStatusBarMode
 } from './pelago-shell-preferences'
 import { PelagoUsageRosterPanelContent } from './PelagoUsageRosterPanelContent'
+import { useQuotaAgents } from './use-quota-agents'
 
 function PelagoShowStatusBarButton({ compact }: { compact: boolean }): React.JSX.Element {
   const t = useTranslate()
@@ -184,8 +184,6 @@ function PelagoSidebarQuotasPillLive({
   )
 }
 
-const EMPTY_EXTERNAL_AGENTS: readonly TuiAgent[] = []
-
 export function PelagoSidebarQuotasPill({
   hostId,
   compact = false
@@ -196,8 +194,7 @@ export function PelagoSidebarQuotasPill({
   // Skip live remote account/WSL subscriptions when hidden or when Plan A has no enabled external agents.
   const statusBarVisible = useAppStore((s) => s.statusBarVisible)
   const statusBarMode = usePelagoStatusBarMode()
-  const rawEnabledExternalAgents = useAppStore((s) => s.settings?.pelagoEnabledExternalAgents)
-  const enabledExternalAgents = rawEnabledExternalAgents ?? EMPTY_EXTERNAL_AGENTS
+  const enabledExternalAgents = useQuotaAgents()
 
   if (!hasAnyEnabledExternalAgents(enabledExternalAgents)) {
     return null

@@ -80,6 +80,8 @@ vi.mock('@/components/status-bar/composition/use-status-bar-controller', () => (
 }))
 
 import { setPelagoWorkspaceTier } from '@/app-shell/appearance/pelago-experience-mode-store'
+import { publishBots } from '@/lib/bot-catalog-snapshot'
+import { makeTestBot } from '../../../shared/bots/bot.test-fixture'
 import {
   getPelagoStatusBarMode,
   setPelagoStatusBarMode,
@@ -223,6 +225,17 @@ describe('Pelago quota dock, sidebar pill, and shell preferences under Plan A', 
     expect(screen.getByRole('button', { name: 'Model Routing Center' })).toBeTruthy()
     expect(screen.queryByRole('button', { name: 'Model Quotas' })).toBeNull()
 
+    const { container } = render(<PelagoSidebarQuotasPill hostId="local" />)
+    expect(container.firstChild).toBeNull()
+  })
+
+  it('offers the quota of a program an employee works with, though no switch in settings is on', () => {
+    publishBots([makeTestBot({ id: 'chief', agent: 'antigravity' })])
+    mocks.storeState.statusBarVisible = false
+    const { unmount } = render(<PelagoSidebarQuotasPill hostId="local" />)
+    expect(screen.getByRole('button', { name: /Model Quotas/i })).toBeTruthy()
+    unmount()
+    publishBots([])
     const { container } = render(<PelagoSidebarQuotasPill hostId="local" />)
     expect(container.firstChild).toBeNull()
   })

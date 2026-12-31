@@ -21,6 +21,7 @@ import { AGY_HOST_SELECTION } from '../../antigravity/agy-account-selection'
 import { createAntigravityAccountUsageRecorder } from '../../rate-limits/providers/antigravity/antigravity-account-usage'
 import { isExternalAgentVisibleInPelago } from '../../../shared/agent-launch/catalog/pelago-external-agent-policy'
 import { resolveProviderUsagePolicy } from './provider-usage-policy'
+import { quotaAgents } from '../../../shared/agent-launch/catalog/quota-agents'
 import { providerLiveUsageAccounts } from './provider-live-usage-accounts'
 import { registerPelagoRateLimitReader } from '../../bots/pelago-model-routing/pelago-model-catalog-aggregator'
 
@@ -54,13 +55,15 @@ export function createProviderAccountServices(
   const initialUI = store.getUI()
   let lastStatusBarVisible = initialUI?.statusBarVisible !== false
   let lastStatusBarItems = initialUI?.statusBarItems
+  const quotaAgentsNow = () =>
+    quotaAgents(store.getSettings().pelagoEnabledExternalAgents, store.getBots())
   rateLimits.setProviderUsagePolicyResolver((provider, context) => {
     const settings = store.getSettings()
     return resolveProviderUsagePolicy(
       provider,
       {
         ...settings,
-        pelagoEnabledExternalAgents: settings.pelagoEnabledExternalAgents ?? []
+        pelagoEnabledExternalAgents: quotaAgentsNow()
       },
       { statusBarVisible: lastStatusBarVisible, statusBarItems: lastStatusBarItems },
       context
@@ -255,6 +258,14 @@ export function createProviderAccountServices(
     lastStatusBarVisible = nextVisible
     lastStatusBarItems = nextItems
     rateLimits.reconcileProviderUsage()
+  })
+  let lastQuotaAgents = quotaAgentsNow().join()
+  store.onBotsChanged(() => {
+    const next = quotaAgentsNow().join()
+    if (next !== lastQuotaAgents) {
+      lastQuotaAgents = next
+      rateLimits.reconcileProviderUsage()
+    }
   })
   rateLimits.setNetworkProxySettingsResolver(() => store.getSettings())
   rateLimits.setInactiveClaudeAccountsResolver(() => {

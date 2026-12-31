@@ -3,7 +3,6 @@ import { useEffect, useRef, useState } from 'react'
 import { useFloatingWorkspaceShortcutLabel } from '@/lib/keyboard/with-shortcut-hint'
 import { useAppStore } from '../../../store/index'
 import { selectFloatingWorkspaceHasUnread } from '../../../store/workspaces/floating/floating-workspace-unread-selector'
-import type { TuiAgent } from '../../../../../shared/agent-launch/catalog/tui-agent'
 import type { ProviderRateLimits } from '../../../../../shared/agent-usage/rate-limits/rate-limit-types'
 import {
   hasAnyEnabledExternalAgents,
@@ -30,8 +29,7 @@ import {
 } from '../usage/use-owner-usage-rate-limits'
 import { isOwnerNotSetUpPlaceholder } from '../usage/owner-usage-rate-limits'
 import { useTranslate } from '@/i18n/use-translate'
-
-const EMPTY_EXTERNAL_AGENTS: readonly TuiAgent[] = []
+import { useQuotaAgents } from '@/pelago-shell/use-quota-agents'
 
 export function useStatusBarController(floatingTerminalOpen: boolean) {
   const localRateLimits = useAppStore((s) => s.rateLimits)
@@ -91,7 +89,7 @@ export function useStatusBarControllerWithOwner(
     window.addEventListener(CLOSE_ALL_CONTEXT_MENUS_EVENT, closeMenu)
     return () => window.removeEventListener(CLOSE_ALL_CONTEXT_MENUS_EVENT, closeMenu)
   }, [])
-  const enabledExternalAgents = settings?.pelagoEnabledExternalAgents ?? EMPTY_EXTERNAL_AGENTS
+  const enabledExternalAgents = useQuotaAgents()
   const hasEnabledExternalUsageProviders = hasAnyEnabledExternalAgents(enabledExternalAgents)
   useEffect(() => {
     if (hasEnabledExternalUsageProviders) {
