@@ -23,7 +23,7 @@ export async function walkThroughFirstUse(app, model) {
   await app.click('启动 AI 公司')
   // The welcome window stays while it hires the team.
   await app.waitUntilGone('快速上手', 120_000)
-  await app.waitForText('直连总裁助理', 60_000)
+  await app.waitForText('等我拍板', 60_000)
   await app.shot('company-started')
 
   const { bots } = await app.call('bots.list')
@@ -32,8 +32,9 @@ export async function walkThroughFirstUse(app, model) {
   }
 
   await app.type('textarea', '请写三句欢迎新同事的话')
-  await app.click('派任务')
-  await app.waitForText(model.replyPrefix, 90_000)
+  await app.click('发送')
+  await app.click('查看结果', 90_000)
+  await app.waitForText(model.replyPrefix)
   await app.click('验收通过', 60_000)
   await waitForTask(app, 'accepted')
   await app.shot('task-accepted')

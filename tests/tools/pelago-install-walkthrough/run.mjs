@@ -136,7 +136,7 @@ async function clean() {
   expect(company.tasks.length === 1, 'the first task was handed in and accepted')
 
   const second = await start(installed.exePath)
-  await second.waitForText('直连总裁助理', 90_000)
+  await second.waitForText('等我拍板', 90_000)
   await second.shot('second-start')
   const kept = await snapshotCompany(second)
   expect(JSON.stringify(kept) === JSON.stringify(company), 'everything is there after a restart')
