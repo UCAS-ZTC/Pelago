@@ -10,6 +10,7 @@ import { PELAGO_MAX_DELEGATION_DEPTH } from '../../../shared/ztc-bots/pelago-org
 import { ancestorBotsOf, findChiefBot } from '../../../shared/ztc-bots/pelago-org-tree'
 import { scrubDirectToolText } from '../../pelago-direct/pelago-direct-output-sanitizer'
 import { getRuntimeDesktopSurface } from '../../runtime/construction/runtime-desktop-surface'
+import { callsPelagoTools } from '../ztc-shared/pelago-calls-tools'
 import { parseDelegationDeliverables } from './pelago-delegation-deliverables'
 import { buildPelagoSuperiorWakePrompt } from './pelago-delegation-prompts'
 import { targetReportsToSuperiorBot } from './pelago-delegation-batch-interim-prompt'
@@ -195,7 +196,7 @@ export async function escalateReviewToSuperiorOrOwner(args: {
       : null
     const liveHashes = await resolveLiveHashesForDelegationWake(claimed)
     const prompt = buildPelagoSuperiorWakePrompt(claimed, assigneeName, 'review_escalated', detail, {
-      useNativeCollabTools: nextSuperior.agent === 'pelago-direct',
+      useNativeCollabTools: callsPelagoTools(nextSuperior.agent),
       hasSuperior: targetReportsToSuperiorBot(bots, nextSuperior, departments, parentDel),
       liveHashes
     })

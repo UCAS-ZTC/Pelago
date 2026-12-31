@@ -55,6 +55,7 @@ export function buildPelagoDirectivePrompt(
   issuer: Bot | null,
   options?: {
     useNativeCollabTools?: boolean
+    fallbackCliReport?: boolean
     issuerHome?: string | null
     display?: { title?: string; body?: string; acceptanceCriteria?: string | null }
   }
@@ -77,7 +78,12 @@ export function buildPelagoDirectivePrompt(
         `When done, save deliverable files in your Shared Deliverable Workspace and call \`delegation_report\` with \`delegation_id: "${record.delegationId}"\`, a concise \`summary\`, and optional \`deliverable_paths\` / \`checks\` / \`artifact_ids\`.`,
         `If something you need is missing (a number, a name, a choice) or unclear, ask first instead of handing in a guess or a placeholder, via \`delegation_ask\` (\`question\`, optional \`options\`), finish any unaffected parts, then pause for the answer — the task stays in progress while you wait.`,
         `To share a brief one-sentence progress update (no invented percentages), call \`delegation_progress\` (\`note\`).`,
-        `Reserve \`delegation_escalate\` (\`delegation_id: "${record.delegationId}"\`, \`reason\`, \`severity: "blocker"\`) for when the task truly cannot continue.`
+        `Reserve \`delegation_escalate\` (\`delegation_id: "${record.delegationId}"\`, \`reason\`, \`severity: "blocker"\`) for when the task truly cannot continue.`,
+        ...(options?.fallbackCliReport
+          ? [
+              `If those tools are missing from your tool list, report with \`${BOT_ORCA_CLI} bot report --delegation ${record.delegationId} --summary "<deliverable>"\`.`
+            ]
+          : [])
       ]
     : [
         `When done, save deliverable files in your Shared Deliverable Workspace and report in ONE standalone command (no \`&&\` or \`;\`; no double quotes inside single quotes): \`${BOT_ORCA_CLI} bot report --delegation ${record.delegationId} (--summary "<deliverable>" | --summary-file <path>) [--deliverables "<abs-path1,abs-path2>"] [--checks "a; b" | --checks-file <path>] [--artifacts "<art_id1,art_id2>"]\``,

@@ -13,6 +13,7 @@ import { folderWorkspaceKey } from '../../shared/workspace/identity/workspace-sc
 import type { BotRunCompletion } from '../bots/bot-run-results'
 import type { BotRunSend, BotTurnEnd, BotTurnWatch } from '../bots/bot-run-turn-watch'
 import { runtimeBotOwnerNotice } from '../bots/bot-could-not-finish'
+import { callsPelagoTools } from '../bots/ztc-shared/pelago-calls-tools'
 import { nextToolResultMessage } from '../pelago-tools/entrance/tool-entrance-runtime'
 import type { OrcaRuntimeService } from '../runtime/orca-runtime'
 import { automationNeedsNoticeText } from './automation-owner-notice-text'
@@ -56,14 +57,14 @@ export type BotAutomationOutcomeHooks = {
 }
 
 export function automationOutcomeInstruction(agent: Bot['agent']): string {
-  if (agent === 'pelago-direct') {
+  if (callsPelagoTools(agent)) {
     return '[Pelago: before you finish this scheduled run, call the `run_result` tool once with `result` ("done" | "nothing" | "needs-owner"), a one-line `summary`, and `needs` if the owner must act.]'
   }
   return '[Pelago: before you finish this scheduled run, run `pelago bot run-result --result done|nothing|needs-owner --summary "<one-line summary>" [--needs "<what the owner must do>"]` once.]'
 }
 
 export function automationOutcomeFollowupPrompt(agent: Bot['agent']): string {
-  if (agent === 'pelago-direct') {
+  if (callsPelagoTools(agent)) {
     return 'You finished this scheduled run without calling `run_result`. Call `run_result` once now with `result` ("done", "nothing", or "needs-owner"), a one-line `summary`, and `needs` if the owner needs to do something.'
   }
   return 'You finished this scheduled run without reporting its outcome. Run `pelago bot run-result --result done|nothing|needs-owner --summary "<one-line summary>" [--needs "<what the owner must do>"]` once now.'

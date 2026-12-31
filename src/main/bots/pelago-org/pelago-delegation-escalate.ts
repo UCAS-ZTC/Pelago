@@ -9,6 +9,7 @@ import {
   markDelegationReadExternalContent
 } from '../../pelago-direct/pelago-direct-turn-external-reads'
 import { BOT_ORCA_CLI } from '../bot-cli-command'
+import { callsPelagoTools } from '../ztc-shared/pelago-calls-tools'
 import { buildPelagoEscalationPrompt } from './pelago-delegation-prompts'
 import { closeAndWithdrawDelegationQuestions } from './pelago-delegation-question-lifecycle'
 import { targetReportsToSuperiorBot } from './pelago-delegation-batch-interim-prompt'
@@ -57,7 +58,7 @@ export async function escalatePelagoDelegation(
   // Scheduled automation without a real delegation has no delegator: avoid waking Chief twice alongside run-result needs-owner.
   if (!record && input.callerSessionId && deps.isScheduledAutomationSession?.(input.callerSessionId)) {
     const how =
-      input.callerBot.agent === 'pelago-direct'
+      callsPelagoTools(input.callerBot.agent)
         ? 'call `run_result` with `result: "needs-owner"` and a short `summary`'
         : `run \`${BOT_ORCA_CLI} bot run-result --result needs-owner --summary "<what needs the owner>"\``
     return {

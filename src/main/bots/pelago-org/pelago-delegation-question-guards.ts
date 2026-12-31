@@ -4,6 +4,7 @@ import type {
   PelagoDelegationQuestionRecord
 } from '../../../shared/ztc-bots/pelago-delegation-question-contract'
 import { BOT_ORCA_CLI } from '../bot-cli-command'
+import { callsPelagoTools } from '../ztc-shared/pelago-calls-tools'
 
 // Fixed list of polite prefixes (Simplified Chinese, Traditional Chinese, English) stripped before exact comparison.
 const POLITE_PREFIX_RE =
@@ -84,7 +85,7 @@ export function detectApprovalRequestInQuestion(
   const kind: 'skip-step' | 'use-tool' = skipHit ? 'skip-step' : 'use-tool'
   const directCmd = `call native tool \`approval_request\` with \`kind: "${kind}"\`, \`what\`, and \`why\``
   const cliCmd = `run \`${BOT_ORCA_CLI} bot approval request --kind ${kind} --what "<step or tool>" --why "<why>"\``
-  const how = agent === 'pelago-direct' ? directCmd : cliCmd
+  const how = callsPelagoTools(agent) ? directCmd : cliCmd
   const reminder = `If you are trying to skip a required step or use a tool outside your permissions, request approval separately (a manager's answer cannot grant approval): ${how}.`
   return {
     kind,

@@ -4,6 +4,7 @@ import type {
   PelagoDelegationRecord,
   PelagoDelegationReviewWatchState
 } from '../../../shared/ztc-bots/pelago-delegation-contract'
+import { callsPelagoTools } from '../ztc-shared/pelago-calls-tools'
 import { buildPelagoSuperiorWakePrompt } from './pelago-delegation-prompts'
 import { targetReportsToSuperiorBot } from './pelago-delegation-batch-interim-prompt'
 import { escalateReviewToSuperiorOrOwner } from './pelago-delegation-review-escalation'
@@ -171,7 +172,7 @@ export async function sweepSubmittedPelagoDelegations(
           'review_reminder',
           detail,
           {
-            useNativeCollabTools: currentBot.agent === 'pelago-direct',
+            useNativeCollabTools: callsPelagoTools(currentBot.agent),
             hasSuperior: targetReportsToSuperiorBot(bots, currentBot, departments, parentDel),
             liveHashes
           }

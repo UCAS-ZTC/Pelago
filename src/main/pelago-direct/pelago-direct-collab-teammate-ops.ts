@@ -16,7 +16,7 @@ import {
 } from '../bots/pelago-org/pelago-handoff-delegation'
 import type { OrcaRuntimeService } from '../runtime/orca-runtime'
 import { canonicalOrcaSessionId } from '../runtime/orchestration/addressing/session-lineage/canonical-orca-session-id'
-import { registerPelagoDirectRecipientPredicate } from '../runtime/orchestration/mailbox/formatting/message-formatting'
+import { registerRecipientAgentResolver } from '../runtime/orchestration/mailbox/formatting/message-formatting'
 import type { RpcContext } from '../runtime/rpc/core'
 import { sendToBot } from '../runtime/rpc/methods/orchestration/messaging/bot-request-send'
 import { ORCHESTRATION_REPLY_METHOD } from '../runtime/rpc/methods/orchestration/messaging/reply-method'
@@ -29,25 +29,25 @@ import { collectActiveModelFabricVaultSecrets } from './pelago-direct-model-cata
 import { scrubDirectToolText } from './pelago-direct-output-sanitizer'
 import type { PelagoDirectCollabCaller } from './pelago-direct-collab-types'
 
-/** Registers the live runtime lookup identifying whether a recipient mailbox/bot runs on `pelago-direct`. */
+/** Registers the live runtime lookup resolving a recipient mailbox/bot's agent id. */
 export function registerPelagoDirectRuntimeRecipientPredicate(runtime: OrcaRuntimeService): void {
-  registerPelagoDirectRecipientPredicate(({ toHandle, botId }) => {
+  registerRecipientAgentResolver(({ toHandle, botId }) => {
     try {
       const bots = runtime.bots?.list?.() ?? []
       if (botId) {
         const byId = bots.find((entry) => entry.id === botId)
         if (byId) {
-          return byId.agent === 'pelago-direct'
+          return byId.agent
         }
       }
       if (!toHandle) {
-        return false
+        return null
       }
       if (toHandle.startsWith('bot:')) {
         const name = toHandle.slice('bot:'.length).trim().toLowerCase()
         const byName = bots.find((entry) => entry.name.trim().toLowerCase() === name)
         if (byName) {
-          return byName.agent === 'pelago-direct'
+          return byName.agent
         }
       }
       const sessionId = toHandle.startsWith('orca_session_id:')
@@ -56,14 +56,14 @@ export function registerPelagoDirectRuntimeRecipientPredicate(runtime: OrcaRunti
           ? toHandle
           : null
       if (!sessionId) {
-        return false
+        return null
       }
       const bySession =
         botOfSession(runtime.bots, sessionId) ??
         bots.find((entry) => entry.chatSessionId === sessionId) ??
         null
       if (bySession) {
-        return bySession.agent === 'pelago-direct'
+        return bySession.agent
       }
       const canonical = isOrcaSessionId(sessionId) ? canonicalOrcaSessionId(sessionId) : sessionId
       const byCanonical =
@@ -73,16 +73,16 @@ export function registerPelagoDirectRuntimeRecipientPredicate(runtime: OrcaRunti
             null)
           : null
       if (byCanonical) {
-        return byCanonical.agent === 'pelago-direct'
+        return byCanonical.agent
       }
       const maybeRecord = (
         runtime as unknown as {
           getAgentSessionRecord?: (id: string) => { provider?: string; agent?: string } | undefined
         }
       ).getAgentSessionRecord?.(sessionId)
-      return maybeRecord?.provider === 'pelago-direct' || maybeRecord?.agent === 'pelago-direct'
+      return maybeRecord?.provider ?? maybeRecord?.agent ?? null
     } catch {
-      return false
+      return null
     }
   })
 }

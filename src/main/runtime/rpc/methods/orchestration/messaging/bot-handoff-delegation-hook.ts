@@ -9,6 +9,7 @@ import {
   buildHandoffDelegationReceipt,
   evaluateTeammateHandoff
 } from '../../../../../bots/pelago-org/pelago-handoff-delegation'
+import { callsPelagoTools } from '../../../../../bots/ztc-shared/pelago-calls-tools'
 import { OrchestrationError } from '../../../../orchestration/orchestration-error'
 import type { RpcContext } from '../../../core'
 import { statusNoteInstead } from './bot-status-note'
@@ -117,7 +118,7 @@ export async function resolveBotHandoffHandling(
       targetBot: target,
       subject: mail.params.subject,
       body: mail.params.body,
-      useNativeCollabTools: acting.bot.agent === 'pelago-direct'
+      useNativeCollabTools: callsPelagoTools(acting.bot.agent)
     })
   } catch (error) {
     if (error instanceof OrchestrationError) {

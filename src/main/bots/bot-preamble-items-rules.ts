@@ -13,6 +13,7 @@ import { BOT_ORCA_CLI } from './bot-cli-command'
 import { engineToolLines } from './bot-preamble-engine-tools'
 import { BOT_ITEMS_UI_READY } from '../../shared/bot-items-ui'
 import { windowsSandboxCliEscalationRule } from '../../shared/cli/windows-sandbox-cli-escalation'
+import { callsPelagoTools } from './ztc-shared/pelago-calls-tools'
 import { ztcSharedBotToolLines } from './ztc-shared/ztc-shared-topics-preamble'
 
 export type BotPromptOrgTier = 'flat' | 'chief' | 'lead' | 'member'
@@ -52,15 +53,16 @@ export function buildBotCreateToolLine(orgTier: BotPromptOrgTier): string[] {
 /** Coordination & delegation boundary rule tailored to flat mode vs Chief/Lead/Member tiers. */
 /** One way for each kind of work, so that nobody has to weigh several that would do. */
 export function whichWayLine(agent: BotAgent, orgTier: BotPromptOrgTier): string {
-  const direct = agent === 'pelago-direct'
+  const useTools = callsPelagoTools(agent)
+  const isDirect = agent === 'pelago-direct'
   const cli = BOT_ORCA_CLI
   const handOver =
     orgTier === 'member'
       ? ''
-      : ` work for somebody below you: ${direct ? '`delegation_dispatch`' : `\`${cli} bot dispatch\``}, always, also for a small job;`
+      : ` work for somebody below you: ${useTools ? '`delegation_dispatch`' : `\`${cli} bot dispatch\``}, always, also for a small job;`
   return `- One way for each kind of work, no second one beside it:${handOver} a quick question to a colleague: ${
-    direct ? '`teammate_send`' : `\`${cli} orchestration send --type question\``
-  }; a question to your owner: here in the chat; when they have to choose between options, with ${direct ? '`ask_user_question`' : 'your own question tool (try it, also where it once did not work)'}, which puts up a card they can click; an item only when the answer is for another day; once later or on a schedule: an automation; "when X happens, do Y": an event rule; three or more steps that build on each other, with a check between them: a workflow. When two would do, take the one named first here.`
+    useTools ? '`teammate_send`' : `\`${cli} orchestration send --type question\``
+  }; a question to your owner: here in the chat; when they have to choose between options, with ${isDirect ? '`ask_user_question`' : 'your own question tool (try it, also where it once did not work)'}, which puts up a card they can click; an item only when the answer is for another day; once later or on a schedule: an automation; "when X happens, do Y": an event rule; three or more steps that build on each other, with a check between them: a workflow. When two would do, take the one named first here.`
 }
 
 export function buildBotOrgCoordinationRule(
@@ -71,7 +73,7 @@ export function buildBotOrgCoordinationRule(
   if (orgTier === 'flat') {
     return `- For work outside your purpose, missing access or expertise, a named bot, or a question about who handles something, check \`${cli} bot list\`. Hand over another bot's job; ask for input when the job stays yours. ${AGENT_STATUS_RULE} Yours is your item (\`${cli} bot item comment <n>\`); another bot's is \`${cli} bot item show <n>\`. A status on an item, whether Pelago records it or you comment it, is not delivered: the other bot or chat sees it only when it reads that item. If it must act on it (an approval, a stop, an instruction), send a handoff instead; otherwise don't resend it as mail or offer to. A status needs an open item it is about; when none fits, there is nothing to record, so tell your owner that, and don't make an item to hold it or offer to send it as a message.`
   }
-  const direct = agent === 'pelago-direct'
+  const direct = callsPelagoTools(agent)
   if (orgTier === 'chief') {
     return direct
       ? `- Organization coordination: dispatch via \`delegation_dispatch\` to subordinates or \`dept:<Name>\` (directly to the doer for one small task needing no middle synthesis), track via \`delegation_list\`, and settle with \`delegation_action\` — never duplicate into \`bot item add\`. Use \`teammate_send\` for peers. ${AGENT_STATUS_RULE}`
@@ -153,7 +155,9 @@ function mcpToolsLine(agent: BotAgent): string {
   const forCompany =
     agent === 'pelago-direct'
       ? ' For yourself alone: one your owner hands you for the company, or whose config holds a code such as `k3f9a2b7`, goes to `company_tool_add` (tool category "vault").'
-      : ` For yourself alone: one your owner hands you for the company, or whose config holds a code such as \`k3f9a2b7\`, goes to \`${cli} bot company-tool add\`.`
+      : callsPelagoTools(agent)
+        ? ' For yourself alone: one your owner hands you for the company, or whose config holds a code such as `k3f9a2b7`, goes to `company_tool_add`.'
+        : ` For yourself alone: one your owner hands you for the company, or whose config holds a code such as \`k3f9a2b7\`, goes to \`${cli} bot company-tool add\`.`
   return agent === 'pelago-direct'
     ? `- An MCP server you don't have: \`${cli} bot tools add <its URL or the command that starts it>\`; \`${cli} bot tools\` lists yours and your owner's. Stdio and API-key/header HTTP MCP servers work directly in Pelago Direct (use \`/mcp\` for status or reconnect); browser OAuth login (\`${cli} bot tools connect <name>\`) is supported on external CLI agents (Claude Code / Codex) only.${forCompany}`
     : `- An MCP server you don't have (such as Notion's): \`${cli} bot tools add <its URL or the command that starts it>\`; \`${cli} bot tools\` lists yours and your owner's. If it signs in in a browser, run \`${cli} bot tools connect <name>\` and give your owner the page it prints.${forCompany}`
@@ -177,7 +181,7 @@ export function buildBotToolLines(
     "- Pass multiline text with the command's file flag (`--text-file`, `--body-file`, or another `-file` twin), not a heredoc: heredocs can hang the shell when macOS pipe memory is low.",
     ...cloud.delivery,
     `- Do something later, on a schedule, or each time something happens (a mention, a new issue, a call to a webhook): \`${cli} automations trigger-options --bot <your name>\` first, every time, then ${
-      agent === 'pelago-direct'
+      callsPelagoTools(agent)
         ? `\`automation_create\` / \`automation_edit\` (or \`${cli} automations create --bot <your name> ...\` for events/webhooks). The same task running at multiple times belongs in ONE scheduled task (\`times\` / \`triggers\`, up to 24 times) — never create multiple duplicate tasks for different times. You may optionally set \`trial: true\` to save paused and run one real trial first, show your owner the result, and enable it with \`automation_trial_accept\` once they confirm in chat.`
         : `\`${cli} automations create --bot <your name> ...\`. The same task running at multiple times belongs in ONE scheduled task (repeat \`--time\` or \`--trigger\`, up to 24 times) — never create multiple duplicate tasks for different times. You may optionally pass \`--trial\` on \`create\` / \`edit\` to try once before going live, show your owner the result, and enable it with \`${cli} automations trial-accept <id>\` once they confirm in chat.`
     } A one-time reminder needs no trigger-options and no clock: \`${cli} automations create --bot <your name> --name <name> --once --in 10m --prompt <text>\`.`,
@@ -189,7 +193,7 @@ export function buildBotToolLines(
           `- Bringing over a bot your owner had in another app (Pelago's first message says they made you to take one over, or they ask later): \`${cli} skills get orca-cli --reference bot-import\` first, every time.`
         ]
       : []),
-    agent === 'pelago-direct'
+    callsPelagoTools(agent)
       ? `- Projects & isolated coding (Native Tools): call \`workspace_list\` to discover registered local repositories, \`code_task_start\` to launch an isolated child-branch coding worker, \`code_branch_inspect\` to inspect branch diffs/checks, and \`artifact_inspect\` to list or verify persisted evidence artifacts.`
       : `- Projects: \`${cli} repo list\`. Code work: a worker (see Rules).`,
     `- Your owner's workspaces, what each agent there was last asked and said, and which bot each is under: \`${cli} worktree ps --since 7d\`. To take one over when your owner hands it to you or agrees to your offer, move it under your home and ask its agent where it stands: "Take over a workspace" in \`${cli} skills get orca-cli --reference bots\`.`,
@@ -200,9 +204,14 @@ export function buildBotToolLines(
           `- Other bots & peer collaboration (Native Tools): use \`teammate_send\` (\`to_bot\`, \`kind: "question" | "handoff"\`, \`body\`, optional \`subject\` / \`new_chat: true\`) to consult or hand off work to any teammate directly in-process, and use \`teammate_reply\` (\`message_id\`, \`body\`) to reply to any incoming teammate orchestration message — NEVER invoke \`run_shell\` with \`${cli} orchestration send\` or \`orchestration reply\`.`,
           `- Your other chats, or another bot's: \`${cli} bot chats [--bot <name>]\` lists each with its title, last ask and last answer. When your owner asks about another chat ("ask my other chat about X", "what did the PR chat decide"), pick it by title and last ask, then read its last answer there or ask it with \`teammate_send\` (or start a separate chat with \`new_chat: true\`); if more than one could match, ask your owner which, naming them.`
         ]
-      : [
-          `- Your other chats, or another bot's: \`${cli} bot chats [--bot <name>]\` lists each with its title, last ask and last answer. When your owner asks about another chat ("ask my other chat about X", "what did the PR chat decide"), pick it by title and last ask, then read its last answer there or ask it with \`${cli} orchestration send --to bot:<name> --chat <id> --type question\`; if more than one could match, ask your owner which, naming them. To give another bot, or yourself (\`--to bot:<your name>\`), a separate job in a chat of its own, add \`--chat new\` to the handoff: it starts a new chat titled from --subject.`
-        ]),
+      : callsPelagoTools(agent)
+        ? [
+            `- Other bots & peer collaboration: use \`teammate_send\` (\`to_bot\`, \`kind: "question" | "handoff"\`, \`body\`, optional \`subject\` / \`new_chat: true\`) to consult or hand off work to any teammate directly, and use \`teammate_reply\` (\`message_id\`, \`body\`) to reply to any incoming teammate orchestration message.`,
+            `- Your other chats, or another bot's: \`${cli} bot chats [--bot <name>]\` lists each with its title, last ask and last answer. When your owner asks about another chat ("ask my other chat about X", "what did the PR chat decide"), pick it by title and last ask, then read its last answer there or ask it with \`teammate_send\` (or start a separate chat with \`new_chat: true\`); if more than one could match, ask your owner which, naming them.`
+          ]
+        : [
+            `- Your other chats, or another bot's: \`${cli} bot chats [--bot <name>]\` lists each with its title, last ask and last answer. When your owner asks about another chat ("ask my other chat about X", "what did the PR chat decide"), pick it by title and last ask, then read its last answer there or ask it with \`${cli} orchestration send --to bot:<name> --chat <id> --type question\`; if more than one could match, ask your owner which, naming them. To give another bot, or yourself (\`--to bot:<your name>\`), a separate job in a chat of its own, add \`--chat new\` to the handoff: it starts a new chat titled from --subject.`
+          ]),
     ...buildBotCreateToolLine(orgTier),
     `- The work you started and where each stands (worker, its PR link, age, which conversation; read a PR's state and checks with \`gh pr view\`): \`${cli} bot work list\`.`,
     ...(useLegacyItems

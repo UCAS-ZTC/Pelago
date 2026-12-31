@@ -2,6 +2,7 @@
 import type { BotAgent } from '../../../shared/bot-types'
 import { BOT_ORCA_CLI } from '../bot-cli-command'
 import type { BotPromptOrgTier } from '../bot-preamble-items-rules'
+import { callsPelagoTools } from './pelago-calls-tools'
 
 function buildExternalSharedToolLines(orgTier: BotPromptOrgTier = 'flat'): string[] {
   const cli = BOT_ORCA_CLI
@@ -101,7 +102,7 @@ export function ztcSharedBotToolLines(
   agent?: BotAgent,
   orgTier: BotPromptOrgTier = 'flat'
 ): readonly string[] {
-  return agent === 'pelago-direct'
+  return callsPelagoTools(agent)
     ? buildDirectSharedToolLines(orgTier)
     : buildExternalSharedToolLines(orgTier)
 }
@@ -110,7 +111,7 @@ export function ztcSharedBotRuleLines(
   agent?: BotAgent,
   orgTier: BotPromptOrgTier = 'flat'
 ): readonly string[] {
-  return agent === 'pelago-direct'
+  return callsPelagoTools(agent)
     ? buildDirectSharedRuleLines(orgTier)
     : buildExternalSharedRuleLines(orgTier)
 }

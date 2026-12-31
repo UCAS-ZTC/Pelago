@@ -20,6 +20,23 @@ import {
   formatBotItemReportHint,
   type BotItemReportFact
 } from '../../../../../shared/bots/bot-item-report-hint'
+import {
+  formatNativeTeammateReplyCall,
+  resolveRecipientReplyMode,
+  type RecipientTeammateReplyMode
+} from './recipient-reply-mode'
+
+export {
+  formatNativeTeammateReplyCall,
+  formatRecipientReplyGuidance,
+  isPelagoDirectRecipient,
+  registerPelagoDirectRecipientPredicate,
+  registerRecipientAgentResolver,
+  resolveRecipientReplyMode,
+  type PelagoDirectRecipientPredicate,
+  type RecipientAgentResolver,
+  type RecipientTeammateReplyMode
+} from './recipient-reply-mode'
 
 // The fields of this host's own bot-request record that name a paired sender, in every shape it
 // has saved them.
@@ -83,41 +100,23 @@ export type MessageFormattingAuthority =
   | 'legacy_recovery_replay'
   | 'legacy_read_only'
 
-export type PelagoDirectRecipientPredicate = (lookup: {
-  toHandle?: string
-  botId?: string
-}) => boolean
-
-let pelagoDirectRecipientPredicate: PelagoDirectRecipientPredicate | null = null
-
-/** Registers a live runtime lookup identifying whether a recipient mailbox/bot runs on `pelago-direct`. */
-export function registerPelagoDirectRecipientPredicate(
-  predicate: PelagoDirectRecipientPredicate | null
-): void {
-  pelagoDirectRecipientPredicate = predicate
-}
-
-/** Returns true when the recipient explicitly or dynamically runs on `pelago-direct`. */
-export function isPelagoDirectRecipient(lookup: {
-  toHandle?: string
-  botId?: string
-  recipientAgent?: string
-}): boolean {
-  if (lookup.recipientAgent !== undefined) {
-    return lookup.recipientAgent === 'pelago-direct'
-  }
-  return pelagoDirectRecipientPredicate?.(lookup) === true
-}
-
-function hasNativeTeammateReplyPayload(payload: string | null | undefined): boolean {
+function nativeTeammateReplyPayloadMode(
+  payload: string | null | undefined
+): Exclude<RecipientTeammateReplyMode, 'cli'> | null {
   if (!payload || !payload.includes('teammate_reply')) {
-    return false
+    return null
   }
   try {
     const parsed = JSON.parse(payload) as { botRequest?: { answer?: unknown } }
-    return typeof parsed?.botRequest?.answer === 'string' && parsed.botRequest.answer.includes('teammate_reply')
+    if (typeof parsed?.botRequest?.answer !== 'string') {
+      return null
+    }
+    if (!parsed.botRequest.answer.includes('teammate_reply')) {
+      return null
+    }
+    return parsed.botRequest.answer.includes('run_shell') ? 'direct' : 'tools'
   } catch {
-    return false
+    return null
   }
 }
 
@@ -225,16 +224,18 @@ export function formatMessageBannerWithContent(
     msg.from_handle !== BOT_ITEM_MAIL_SENDER &&
     !isBackgroundWakeSender(msg.from_handle)
   ) {
-    const useNativeTeammateReply =
-      isPelagoDirectRecipient({
-        toHandle: msg.to_handle,
-        recipientAgent: options.recipientAgent
-      }) ||
-      (options.recipientAgent === undefined && hasNativeTeammateReplyPayload(msg.payload))
-    if (useNativeTeammateReply) {
-      lines.push(
-        `[Reply: call native tool teammate_reply({ message_id: "${msg.id}", body: "..." }) \u2014 NEVER invoke run_shell with orchestration reply]`
-      )
+    const resolvedMode = resolveRecipientReplyMode({
+      toHandle: msg.to_handle,
+      recipientAgent: options.recipientAgent
+    })
+    const nativeMode =
+      resolvedMode !== 'cli'
+        ? resolvedMode
+        : options.recipientAgent === undefined
+          ? nativeTeammateReplyPayloadMode(msg.payload)
+          : null
+    if (nativeMode) {
+      lines.push(`[Reply: ${formatNativeTeammateReplyCall(nativeMode, msg.id, '...')}]`)
     } else {
       const explicitFrom =
         msg.to_handle.startsWith('run:') || msg.to_handle.startsWith('dispatch:')

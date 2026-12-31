@@ -3,6 +3,7 @@ import type { Bot } from '../../../shared/bot-types'
 import { runKeyedSerializedOperation } from '../../../shared/concurrency/keyed-serialized-operations'
 import type { PelagoDelegationRecord } from '../../../shared/ztc-bots/pelago-delegation-contract'
 import type { PelagoDepartmentRecord } from '../../../shared/ztc-bots/pelago-department-schema'
+import { callsPelagoTools } from '../ztc-shared/pelago-calls-tools'
 import {
   batchInterimScopeKey,
   buildBatchInterimWakeMessageId,
@@ -170,7 +171,7 @@ async function flushBatchScopeInterimReviewLocked(
     allSiblings: siblings,
     expectedCount: expectedCount > 0 ? expectedCount : null,
     botsById,
-    useNativeCollabTools: target.bot.agent === 'pelago-direct',
+    useNativeCollabTools: callsPelagoTools(target.bot.agent),
     hasSuperior,
     correctedIds: options?.correctedIds,
     liveHashesByDelegationId: await resolveLiveHashesForBatchWake(enriched)

@@ -3,6 +3,7 @@ import { createHash } from 'node:crypto'
 import type { PelagoDelegationQuestionRecord } from '../../../shared/ztc-bots/pelago-delegation-question-contract'
 import { fenceQuotedText, inlineUntrusted, untrustedContent } from '../../../shared/quoted-text-fence'
 import { BOT_ORCA_CLI } from '../bot-cli-command'
+import { callsPelagoTools } from '../ztc-shared/pelago-calls-tools'
 
 function hex16(text: string): string {
   return createHash('sha256').update(text).digest('hex').slice(0, 16)
@@ -48,7 +49,7 @@ export function buildDelegationQuestionPrompt(args: {
   const { question, askerName, targetAgent, hasSuperior, escalationNote } = args
   const ref = question.delegationId ?? question.pipelineRunId ?? 'workflow'
   const internalTag = hasSuperior ? ' \u00b7 Internal' : ''
-  const useNative = targetAgent === 'pelago-direct'
+  const useNative = callsPelagoTools(targetAgent)
   const answerCmd = useNative
     ? `call native tool \`delegation_answer\` with \`question_id: "${question.questionId}"\` and \`text: "<your answer>"\``
     : `run \`${BOT_ORCA_CLI} bot delegation answer ${question.questionId} --text "<your answer>"\``
@@ -100,7 +101,7 @@ export function buildIssuerCheckInPrompt(args: {
 }): string {
   const { question, issuerLabel, assigneeAgent } = args
   const ref = question.delegationId ?? 'task'
-  const useNative = assigneeAgent === 'pelago-direct'
+  const useNative = callsPelagoTools(assigneeAgent)
   const replyCmd = useNative
     ? `call native tool \`delegation_answer\` with \`question_id: "${question.questionId}"\` and \`text: "<brief answer>"\``
     : `run \`${BOT_ORCA_CLI} bot delegation answer ${question.questionId} --text "<brief answer>"\``

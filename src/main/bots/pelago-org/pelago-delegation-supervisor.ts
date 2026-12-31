@@ -6,6 +6,10 @@ import {
   PELAGO_DEFAULT_DELEGATION_TIMEOUT_MINUTES,
   PELAGO_DEFAULT_MAX_REVISIONS
 } from '../../../shared/ztc-bots/pelago-org-schema'
+import {
+  callsPelagoTools,
+  usesToolEntrancePromptFallback
+} from '../ztc-shared/pelago-calls-tools'
 import { resolveDelegationDispatchTarget } from './pelago-delegation-target'
 import {
   actOnPelagoDelegation,
@@ -153,7 +157,8 @@ export class PelagoDelegationSupervisor extends PelagoDelegationSupervisorBase {
       sessionId = await this.deps.startSubordinateSession(
         target,
         buildPelagoDirectivePrompt(created, input.issuerBot, {
-          useNativeCollabTools: effectiveAgent === 'pelago-direct',
+          useNativeCollabTools: callsPelagoTools(effectiveAgent),
+          fallbackCliReport: usesToolEntrancePromptFallback(effectiveAgent),
           ...(rewritten
             ? {
                 display: {

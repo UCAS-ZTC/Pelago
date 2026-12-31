@@ -6,6 +6,7 @@ import { formatApprovalFourLinesForLocale } from '../../../shared/ztc-bots/pelag
 import { parsePelagoApprovalPayload } from '../../../shared/ztc-bots/pelago-approval-request-kind'
 import type { PelagoGovernanceProposalRecord } from '../../../shared/ztc-bots/pelago-governance-contract'
 import { BOT_ORCA_CLI } from '../bot-cli-command'
+import { callsPelagoTools } from '../ztc-shared/pelago-calls-tools'
 import { memoryNotesOf } from '../../../shared/ztc-bots/pelago-memory-notes'
 
 const MAX_ASKED_CHARS = 6_000
@@ -90,7 +91,7 @@ export function buildApprovalRequestPrompt(
         .join('\n')
     : askedWork(payload, proposal.summary, proposal.actorBotName, taskTitle)
   const comment = proposal.decisionNote?.trim()
-  const byTool = managerAgent === 'pelago-direct'
+  const byTool = callsPelagoTools(managerAgent)
   const passUp = byTool ? 'pass_up' : 'pass-up'
   const note = byTool ? '`note`' : '`--note "..."`'
   const say = (tool: string, flag: string): string => (byTool ? tool : flag)
