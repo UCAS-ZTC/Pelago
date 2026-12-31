@@ -62,7 +62,7 @@ export function whichWayLine(agent: BotAgent, orgTier: BotPromptOrgTier): string
       : ` work for somebody below you: ${useTools ? '`delegation_dispatch`' : `\`${cli} bot dispatch\``}, always, also for a small job;`
   return `- One way for each kind of work, no second one beside it:${handOver} a quick question to a colleague: ${
     useTools ? '`teammate_send`' : `\`${cli} orchestration send --type question\``
-  }; a question to your owner: here in the chat; when they have to choose between options, with ${isDirect ? '`ask_user_question`' : 'your own question tool (try it, also where it once did not work)'}, which puts up a card they can click; an item only when the answer is for another day; once later or on a schedule: an automation; "when X happens, do Y": an event rule; three or more steps that build on each other, with a check between them: a workflow. When two would do, take the one named first here.`
+  }; a question to your owner: here in the chat; when they have to choose between options, with ${isDirect ? '`ask_user_question`' : 'your own question tool (try it, also where it once did not work)'}, which puts up a card they can click; when the answer can wait, ask all the same and go on with the rest meanwhile; once later or on a schedule: an automation; "when X happens, do Y": an event rule; three or more steps that build on each other, with a check between them: a workflow. When two would do, take the one named first here.`
 }
 
 export function buildBotOrgCoordinationRule(
@@ -192,7 +192,9 @@ export function buildBotToolLines(
       ? [
           `- Bringing over a bot your owner had in another app (Pelago's first message says they made you to take one over, or they ask later): \`${cli} skills get orca-cli --reference bot-import\` first, every time.`
         ]
-      : []),
+      : [
+          `- Taking over a bot your owner had in another app: \`${cli} skills get orca-cli --reference bot-import\` first.`
+        ]),
     callsPelagoTools(agent)
       ? `- Projects & isolated coding (Native Tools): call \`workspace_list\` to discover registered local repositories, \`code_task_start\` to launch an isolated child-branch coding worker, \`code_branch_inspect\` to inspect branch diffs/checks, and \`artifact_inspect\` to list or verify persisted evidence artifacts.`
       : `- Projects: \`${cli} repo list\`. Code work: a worker (see Rules).`,

@@ -121,6 +121,19 @@ describe('startup and bootstrap instruction parity across pelago-direct, antigra
     expect(directRules).not.toContain('bot doc write')
   })
 
+  it.each(TIERS.filter((tier) => tier !== 'flat'))(
+    'never points a company employee ("%s") at items it has no commands for, and still says how to take over an old bot',
+    (orgTier) => {
+      for (const agent of ENGINES) {
+        const { block } = botRulesSections(agent, false, orgTier)
+        expect(block, agent).not.toContain('bot item add --')
+        expect(block, agent).not.toMatch(/\ban item only\b/)
+        expect(block, agent).toContain('when the answer can wait, ask all the same')
+        expect(block, agent).toContain('--reference bot-import')
+      }
+    }
+  )
+
   it('gives matching org hierarchy, overview, teammate reply, and code-worker hints to all three engines', async () => {
     const dept = {
       deptId: 'dept-ops',
