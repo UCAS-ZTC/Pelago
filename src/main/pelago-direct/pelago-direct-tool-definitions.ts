@@ -1,13 +1,20 @@
 // Canonical 9 Tier-B tool schemas (4-dialect JSON Schema safe: Anthropic / OpenAI / Responses / Gemini).
 import type { AgentSessionExecutionOptions } from '../../shared/agent-session/options/protocol/agent-session-execution-options'
+import { PELAGO_CONTROLLED_BROWSER_TOOL_NAMES } from '../../shared/ztc-bots/pelago-controlled-browser-contract'
 import type { ModelFabricIrTool } from '../model-fabric/model-fabric-ir-types'
-import { PELAGO_DIRECT_REFERENCE_TOOL } from './pelago-direct-reference-tool'
-import { PELAGO_DIRECT_READ_FILE_TOOL } from './pelago-direct-read-file-tool-def'
-import { PELAGO_DIRECT_PRESENTATION_TOOLS } from '../pelago-presentations/pelago-presentation-tool-defs'
-import { PELAGO_DIRECT_OFFICE_TOOL_NAMES, PELAGO_DIRECT_OFFICE_TOOLS } from '../pelago-office-files/pelago-office-tool-defs'
-import { PELAGO_DIRECT_UNDO_FILE_TOOL, UNDO_FILE_CHANGE_TOOL_NAME } from './pelago-direct-undo-tool-def'
+import {
+  PELAGO_DIRECT_OFFICE_TOOL_NAMES,
+  PELAGO_DIRECT_OFFICE_TOOLS,
+  PELAGO_DIRECT_PRESENTATION_TOOL_NAMES,
+  PELAGO_DIRECT_PRESENTATION_TOOLS,
+  PELAGO_DIRECT_READ_FILE_TOOL,
+  PELAGO_DIRECT_REFERENCE_TOOL,
+  PELAGO_DIRECT_UNDO_FILE_TOOL,
+  PELAGO_DIRECT_WEB_TOOL_NAMES
+} from '../pelago-tools'
+import { RESOLVE_REFERENCE_TOOL_NAME } from './pelago-direct-reference-tool'
+import { UNDO_FILE_CHANGE_TOOL_NAME } from './pelago-direct-undo-tool-def'
 import { PELAGO_DIRECT_VAULT_TOOL_NAMES } from './pelago-direct-vault-tool-defs'
-import { PELAGO_DIRECT_WEB_TOOL_NAMES } from './pelago-direct-web-tool-defs'
 import { PELAGO_DIRECT_PTC_TOOL } from './ptc/pelago-direct-ptc-tool-def'
 
 export type PelagoDirectInteractionMode = NonNullable<
@@ -27,19 +34,12 @@ export const PELAGO_DIRECT_TOOL_NAMES = [
   'run_batch_script',
   'ask_user_question',
   'extract_grounded',
-  'resolve_reference',
-  'generate_presentation',
-  'edit_presentation',
-  'verify_presentation',
+  RESOLVE_REFERENCE_TOOL_NAME,
+  ...PELAGO_DIRECT_PRESENTATION_TOOL_NAMES,
   ...PELAGO_DIRECT_OFFICE_TOOL_NAMES,
   ...PELAGO_DIRECT_WEB_TOOL_NAMES,
   ...PELAGO_DIRECT_VAULT_TOOL_NAMES,
-  'browser_open',
-  'browser_snapshot',
-  'browser_click',
-  'browser_type',
-  'browser_scroll',
-  'browser_screenshot'
+  ...PELAGO_CONTROLLED_BROWSER_TOOL_NAMES
 ] as const
 export type PelagoDirectToolName = (typeof PELAGO_DIRECT_TOOL_NAMES)[number]
 

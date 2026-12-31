@@ -13,7 +13,7 @@ import {
   assertPublicWebUrlSyntactic,
   containsOutboundSecret
 } from './pelago-direct-web-fetch-client'
-import { isPelagoDirectWebToolName } from './pelago-direct-web-tool-defs'
+import { isPelagoDirectWebToolName } from '../pelago-tools'
 
 export type PelagoWebAuditMeta = {
   finalUrl?: string

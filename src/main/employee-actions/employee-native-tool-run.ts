@@ -46,16 +46,7 @@ function parsed(text: string): Record<string, unknown> | unknown[] {
 }
 
 export const HANDWRITTEN_ARGS_FROM_FILE_TOOLS = [
-  'edit_document',
-  'web_fetch',
-  'browser_open',
-  'browser_type',
-  'draft_email',
   'a2a_delegate',
-  'create_spreadsheet',
-  'edit_spreadsheet',
-  'generate_presentation',
-  'edit_presentation',
   'server_copy',
   'company_tool_add'
 ] as const
@@ -113,41 +104,8 @@ export function argsFromFile(
     return applyFromFileSpec(card.fromFile, text)
   }
   switch (tool) {
-    case 'edit_document': {
-      const value = parsed(text)
-      return Array.isArray(value) ? { changes: value } : { changes: value.changes }
-    }
-    case 'web_fetch':
-    case 'browser_open':
-      return { url: (text.trim().split(/\r?\n/, 1)[0] ?? '').trim() }
-    case 'browser_type':
-      return { value: text }
-    case 'draft_email':
-      return { body: text }
     case 'a2a_delegate':
       return { prompt: text }
-    case 'create_spreadsheet': {
-      const value = parsed(text)
-      return Array.isArray(value) ? { sheets: value } : { sheets: value.sheets }
-    }
-    case 'edit_spreadsheet': {
-      const value = parsed(text)
-      if (Array.isArray(value)) {
-        return { changes: value }
-      }
-      return {
-        changes: value.changes,
-        ...(value.allow_ref_errors === true ? { allow_ref_errors: true } : {})
-      }
-    }
-    case 'generate_presentation': {
-      const value = parsed(text)
-      return !Array.isArray(value) && 'spec' in value ? value : { spec: value }
-    }
-    case 'edit_presentation': {
-      const value = parsed(text)
-      return Array.isArray(value) ? { changes: value } : { changes: value.changes }
-    }
     case 'server_copy': {
       const value = parsed(text)
       if (Array.isArray(value)) {

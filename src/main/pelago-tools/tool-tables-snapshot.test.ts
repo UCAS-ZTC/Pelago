@@ -53,9 +53,22 @@ import {
   isPromotableDirectTool
 } from '../pelago-direct/pelago-direct-background-promotion-format'
 import {
-  PELAGO_CONTROLLED_BROWSER_TOOL_NAMES,
-  PELAGO_DIRECT_BROWSER_TOOLS
-} from '../pelago-direct/pelago-direct-browser-tool-defs'
+  isPelagoControlledBrowserMutatingTool,
+  isPelagoControlledBrowserToolName,
+  PELAGO_CONTROLLED_BROWSER_TOOL_NAMES
+} from '../../shared/ztc-bots/pelago-controlled-browser-contract'
+import { PELAGO_DIRECT_REFERENCE_TOOL } from '../pelago-direct/pelago-direct-reference-tool'
+import { PELAGO_DIRECT_UNDO_FILE_TOOL } from '../pelago-direct/pelago-direct-undo-tool-def'
+import {
+  isPelagoDirectWebToolName,
+  PELAGO_DIRECT_BROWSER_TOOLS,
+  PELAGO_DIRECT_OFFICE_TOOL_NAMES,
+  PELAGO_DIRECT_OFFICE_TOOLS,
+  PELAGO_DIRECT_PRESENTATION_TOOLS,
+  PELAGO_DIRECT_READ_FILE_TOOL,
+  PELAGO_DIRECT_WEB_TOOL_NAMES,
+  PELAGO_DIRECT_WEB_TOOLS
+} from './index'
 import {
   PELAGO_DIRECT_COLLAB_TOOL_NAMES,
   PELAGO_DIRECT_COLLAB_TOOLS,
@@ -75,6 +88,7 @@ import {
 import {
   HIGH_RISK_TOOL_PARAMETERS,
   NO_FUZZY_TOOL_TARGETS,
+  resolveDirectToolName,
   SAFE_ARG_KEY_ALIASES,
   SAFE_TOOL_NAME_ALIASES
 } from '../pelago-direct/pelago-direct-tool-aliases'
@@ -89,14 +103,6 @@ import {
   PELAGO_DIRECT_VAULT_TOOL_NAMES,
   PELAGO_DIRECT_VAULT_TOOLS
 } from '../pelago-direct/pelago-direct-vault-tool-defs'
-import {
-  PELAGO_DIRECT_WEB_TOOL_NAMES,
-  PELAGO_DIRECT_WEB_TOOLS
-} from '../pelago-direct/pelago-direct-web-tool-defs'
-import {
-  PELAGO_DIRECT_OFFICE_TOOL_NAMES,
-  PELAGO_DIRECT_OFFICE_TOOLS
-} from '../pelago-office-files/pelago-office-tool-defs'
 
 type SimpleTranslate = (key: string, fallback: string) => string
 
@@ -601,6 +607,115 @@ async function buildSnapshot() {
   }
 }
 
+const ROUND2_SNAPSHOT_PATH = path.resolve(import.meta.dirname, 'tool-tables-snapshot-round2.json')
+
+const ROUND2_EXTRA_KEYWORD_PROBES = [
+  '\u64a4\u56de',
+  '\u6062\u590d',
+  '\u8fd8\u539f',
+  '\u56de\u9000',
+  '\u6539\u6587\u6863',
+  '\u6539\u56fe\u7247',
+  '\u96fb\u5b50\u8868',
+  '\u8a66\u7b97\u8868',
+  '\u6539\u8868',
+  '\u7f16\u8f91\u8868\u683c',
+  '\u4fee\u6539\u8868\u683c',
+  '\u7c21\u5831',
+  '\u6295\u5f71\u7247',
+  '\u6539\u5e7b\u706f\u7247',
+  '\u4fee\u6539\u5e7b\u706f\u7247',
+  '\u4fee\u6539ppt',
+  '\u6539ppt',
+  'wording',
+  'excelerate'
+] as const
+
+const ROUND2_LINE_LABEL_EDGE_CASES: readonly (readonly [string, readonly Record<string, unknown>[]])[] = [
+  ['web_fetch', [{}, { url: 'http://example.com/a?x=1' }]],
+  ['browser_open', [{}, { url: 'http://example.com/p#h' }]],
+  ['browser_snapshot', [{}]],
+  ['browser_click', [{}, { ref: '' }]],
+  ['browser_type', [{ value: 'hello' }, { ref: '', value: 'hello' }]],
+  ['browser_scroll', [{}, { direction: 'up', ref: 'e12' }, { direction: 'top' }]],
+  ['browser_screenshot', [{ label: '' }]]
+]
+
+const ROUND2_ALIAS_PROBES = [
+  'read', 'viewfile', 'openfile', 'getfile', 'showfile', 'cat',
+  'editdocx', 'editword', 'editworddocument', 'modifydocx', 'modifyword',
+  'createexcel', 'createxlsx', 'createworkbook',
+  'editexcel', 'editxlsx', 'editworkbook', 'modifyexcel', 'modifyspreadsheet', 'updatespreadsheet', 'updateexcel',
+  'editpptx', 'editppt', 'editpowerpoint', 'editslides', 'modifypptx', 'modifypresentation', 'updatepresentation',
+  'fetch', 'fetchurl'
+] as const
+
+function buildRound2SupplementalSnapshot() {
+  const allTools = [
+    ...PELAGO_DIRECT_TOOLS,
+    ...PELAGO_DIRECT_WEB_TOOLS,
+    ...PELAGO_DIRECT_BROWSER_TOOLS,
+    ...PELAGO_DIRECT_VAULT_TOOLS,
+    ...PELAGO_DIRECT_COLLAB_TOOLS
+  ]
+  const predicateInputs = [
+    'web_search', 'web_fetch',
+    'browser_open', 'browser_snapshot', 'browser_click', 'browser_type', 'browser_scroll', 'browser_screenshot',
+    'read_file', 'unknown_tool'
+  ]
+  return {
+    standaloneDefs: {
+      readFileTool: PELAGO_DIRECT_READ_FILE_TOOL,
+      undoFileTool: PELAGO_DIRECT_UNDO_FILE_TOOL,
+      referenceTool: PELAGO_DIRECT_REFERENCE_TOOL,
+      presentationTools: PELAGO_DIRECT_PRESENTATION_TOOLS
+    },
+    groupPredicates: predicateInputs.map((name) => ({
+      name,
+      isWeb: isPelagoDirectWebToolName(name),
+      isBrowser: isPelagoControlledBrowserToolName(name),
+      isBrowserMutating: isPelagoControlledBrowserMutatingTool(name)
+    })),
+    extraKeywordMatches: allTools
+      .map((tool) => [
+        tool.name,
+        ROUND2_EXTRA_KEYWORD_PROBES.filter((probe) => matchesDirectToolKeyword(tool.name, probe))
+      ] as const)
+      .filter(([, hits]) => hits.length > 0),
+    lineLabelEdgeCases: ROUND2_LINE_LABEL_EDGE_CASES.map(([name, inputs]) => [
+      name,
+      inputs.map((input) => ({
+        input,
+        running: nativeChatToolLineLabel({ type: 'tool-call', name, input, state: 'running' } satisfies NativeChatToolCallBlock),
+        completed: nativeChatToolLineLabel({ type: 'tool-call', name, input, state: 'completed' } satisfies NativeChatToolCallBlock),
+        failed: nativeChatToolLineLabel({ type: 'tool-call', name, input, state: 'failed' } satisfies NativeChatToolCallBlock)
+      }))
+    ]),
+    argsFromFileEdgeCases: {
+      edit_spreadsheet_allowRefTrue: runArgsFromFileSample(
+        'edit_spreadsheet',
+        '{"changes":[{"cell":"A1","value":1}],"allow_ref_errors":true}'
+      ),
+      edit_spreadsheet_allowRefFalse: runArgsFromFileSample(
+        'edit_spreadsheet',
+        '{"changes":[{"cell":"A1","value":1}],"allow_ref_errors":false}'
+      ),
+      generate_presentation_withSpecKey: runArgsFromFileSample(
+        'generate_presentation',
+        '{"spec":{"title":"Q4"},"strict_grounding":false}'
+      ),
+      browser_type_rawSpaces: runArgsFromFileSample('browser_type', '  keep spaces\nline 2  '),
+      draft_email_rawSpaces: runArgsFromFileSample('draft_email', '  keep spaces\nline 2  '),
+      web_fetch_firstLine: runArgsFromFileSample('web_fetch', '  https://example.com/first  \nhttps://ignored.example'),
+      browser_open_firstLine: runArgsFromFileSample('browser_open', '  https://example.com/first  \nhttps://ignored.example')
+    },
+    aliasResolution: ROUND2_ALIAS_PROBES.map((probe) => [
+      probe,
+      resolveDirectToolName(probe, allTools)
+    ])
+  }
+}
+
 describe('tool tables byte-for-byte snapshot', () => {
   it('matches the pre-migration baseline JSON verbatim (order included)', async () => {
     const actualJson = `${JSON.stringify(await buildSnapshot(), null, 2)}\n`
@@ -609,6 +724,16 @@ describe('tool tables byte-for-byte snapshot', () => {
       return
     }
     const expectedJson = readFileSync(SNAPSHOT_PATH, 'utf8').replace(/\r\n/g, '\n')
+    expect(actualJson).toBe(expectedJson)
+  })
+
+  it('matches the round-2 supplemental baseline JSON verbatim', () => {
+    const actualJson = `${JSON.stringify(buildRound2SupplementalSnapshot(), null, 2)}\n`
+    if (process.env.UPDATE_ROUND2_SNAPSHOT === '1') {
+      writeFileSync(ROUND2_SNAPSHOT_PATH, actualJson, 'utf8')
+      return
+    }
+    const expectedJson = readFileSync(ROUND2_SNAPSHOT_PATH, 'utf8').replace(/\r\n/g, '\n')
     expect(actualJson).toBe(expectedJson)
   })
 })

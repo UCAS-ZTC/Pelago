@@ -17,17 +17,11 @@ export type CompactToolCategory =
   | 'mcp'
 
 export const HANDWRITTEN_COMPACT_CORE_TOOL_NAMES = [
-  'read_file',
   'list_files',
   'grep',
   'write_file',
   'edit_file',
-  'undo_file_change',
   'run_shell',
-  // Owners ask for a change more often than for something new; who does not see it takes the file apart by script.
-  'edit_document',
-  'create_spreadsheet',
-  'edit_spreadsheet',
   'delegation_report',
   // Who does not see it hands in a guess or a placeholder instead of asking.
   'delegation_ask',
@@ -40,29 +34,24 @@ const COMPACT_CORE_TOOL_NAMES = new Set<string>(
     generated: cardCompactCoreToolNames(),
     handwritten: HANDWRITTEN_COMPACT_CORE_TOOL_NAMES,
     insertBefore: {
-      create_document: 'edit_document',
+      read_file: 'list_files',
+      undo_file_change: 'run_shell',
+      create_document: 'delegation_report',
+      edit_document: 'delegation_report',
+      create_spreadsheet: 'delegation_report',
+      edit_spreadsheet: 'delegation_report',
       web_search: 'delegation_report'
     }
   })
 )
 
 export const HANDWRITTEN_COMPACT_CORE_DESCRIPTIONS: Readonly<Record<string, string>> = {
-  read_file:
-    'Read a file, a document (Word, Excel, PowerPoint, PDF) or an image (PNG/JPG/GIF/WebP with size; supports start_line/end_line, hashline: true for LINE#HASH anchors, start_page/end_page, sheet_name, outline_only, and exact_pages: true for local Word .docx page count).',
   list_files: 'List workspace files (optional path, query, max_results).',
   grep: 'Search text or regex in workspace files.',
   write_file: 'Create or overwrite a UTF-8 file in workspace or shared deliverables.',
   edit_file:
     'Edit an existing file via exact old_text/new_text OR content-anchored hashline_edits (replace/insert_after/delete using LINE#HASH from read_file).',
-  undo_file_change:
-    'Undo changes to a file and restore the real earlier bytes from Pelago snapshots instead of manually editing text back. Default undoes the latest owner-message batch; pass steps (N), list: true, or even_if_changed: true (only after owner agrees to overwrite a later edit).',
   run_shell: 'Run a shell command inside the workspace directory.',
-  edit_document:
-    'Edit an existing Word document (.docx) in place or save to save_as while preserving untouched parts byte-for-byte; no Python or shell needed. Pass path and an ordered changes array: {"replace":"old","with":"new","all":true?} (cross-run, **bold** allowed), {"delete":"unique text"} (paragraph/table row), {"insert_after":"unique text"|"start"|"end","markdown":"..."}, {"picture":1|"name/alt","width":"7cm"|"height":"5cm"|"replace_with":"img.jpg"|"delete":true}, {"layout":{font_size,line_spacing,space_after,first_line_indent,align,heading_align,margins,page,header,footer,page_numbers}}. Check picture numbers with read_file first.',
-  create_spreadsheet:
-    'Create a finished Excel workbook (.xlsx); no Python or shell needed. Supports common Excel formulas, title (string/list), header, filter, total_rows, number_formats (numbers & dates like yyyy-mm-dd), column_widths, wrap_columns, and charts (column/bar/line/pie). Formulas & chart ranges use final Excel row numbers (1 title line -> header row 2, data starts row 3). Example: {"name":"Sales","title":"Dec Daily Sales","rows":[["Date","Revenue"],["2026-12-01",1200],["2026-12-02",1500],["Total","=SUM(B3:B4)"]],"filter":true,"total_rows":1,"number_formats":[{"column":"A","format":"yyyy-mm-dd"},{"column":"B","format":"#,##0.00"}],"charts":[{"type":"line","title":"Trend","categories":"A3:A4","series":[{"name":"Revenue","values":"B3:B4"}]}]}.',
-  edit_spreadsheet:
-    'Edit an existing Excel workbook (.xlsx) in place or with save_as; no Python or shell needed. Preserves untouched styles, charts, images, comments, filters, and frozen panes byte-for-byte. Ordered changes: cell, range, insert_rows, append_rows (before total row), delete_rows, insert_column, delete_column, rename_sheet, add_sheet, number_format, column_width, title. Formulas, totals, filters and charts move along. Example changes: [{"sheet":"Days","append_rows":[["2026-12-30",5,"=B9*2"]]},{"insert_column":"F","header":"Note","values":["ok"]},{"cell":"B5","value":12},{"delete_rows":[6]}].',
   delegation_report: 'Submit your task progress or final deliverable summary to your manager.',
   delegation_ask:
     'Ask whoever gave you this task when something is missing or unclear; never hand in a guess or a placeholder.',
@@ -74,7 +63,12 @@ const COMPACT_CORE_DESCRIPTIONS: Readonly<Record<string, string>> = mergeOrdered
   generated: cardCompactCoreDescriptionEntries(),
   handwritten: Object.entries(HANDWRITTEN_COMPACT_CORE_DESCRIPTIONS),
   insertBefore: {
-    create_document: 'edit_document',
+    read_file: 'list_files',
+    undo_file_change: 'run_shell',
+    create_document: 'delegation_report',
+    edit_document: 'delegation_report',
+    create_spreadsheet: 'delegation_report',
+    edit_spreadsheet: 'delegation_report',
     web_search: 'delegation_report'
   }
 })
@@ -164,8 +158,11 @@ function compactSchemaObject(schema: Record<string, unknown>, depth = 0): Record
 
 /** Produces a concise schema copy of a tool while preserving 100% of parameter contracts. */
 export function buildCompactIrTool(tool: ModelFabricIrTool): ModelFabricIrTool {
+  const ownCompact = Object.hasOwn(COMPACT_CORE_DESCRIPTIONS, tool.name)
+    ? COMPACT_CORE_DESCRIPTIONS[tool.name]
+    : undefined
   const shortDesc =
-    COMPACT_CORE_DESCRIPTIONS[tool.name] ??
+    ownCompact ??
     (tool.description ? tool.description.split(/(?<=[.!?\u3002])\s+/u)[0]?.slice(0, 120) : undefined)
   return {
     ...tool,

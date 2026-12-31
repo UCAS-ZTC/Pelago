@@ -19,25 +19,8 @@ export const HANDWRITTEN_PELAGO_EMPLOYEE_TOOLS = [
   'run_history',
   'automation_emergency_stop',
   'server_copy',
-  'read_file',
-  'edit_document',
-  'create_spreadsheet',
-  'edit_spreadsheet',
-  'generate_presentation',
-  'edit_presentation',
-  'verify_presentation',
-  'undo_file_change',
-  'draft_email',
   'a2a_list_peers',
-  'a2a_delegate',
-  'web_fetch',
-  'browser_open',
-  'browser_snapshot',
-  'browser_click',
-  'browser_type',
-  'browser_scroll',
-  'browser_screenshot',
-  'resolve_reference'
+  'a2a_delegate'
 ] as const
 
 export type PelagoEmployeeTool =
@@ -51,8 +34,16 @@ export const PELAGO_EMPLOYEE_TOOLS = mergeOrderedNames<PelagoEmployeeTool>({
   insertBefore: {
     vault_http_request: 'company_tool_add',
     server_run: 'server_copy',
-    create_document: 'edit_document',
-    web_search: 'web_fetch'
+    read_file: 'a2a_list_peers',
+    create_document: 'a2a_list_peers',
+    edit_document: 'a2a_list_peers',
+    create_spreadsheet: 'a2a_list_peers',
+    edit_spreadsheet: 'a2a_list_peers',
+    generate_presentation: 'a2a_list_peers',
+    edit_presentation: 'a2a_list_peers',
+    verify_presentation: 'a2a_list_peers',
+    undo_file_change: 'a2a_list_peers',
+    draft_email: 'a2a_list_peers'
   }
 })
 

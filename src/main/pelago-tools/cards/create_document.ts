@@ -1,8 +1,6 @@
 import { CREATE_DOCUMENT_SHARED_CARD } from '../../../shared/pelago-tools/cards/create_document'
 import type { PelagoToolCard } from '../tool-card-types'
-
-const PATH_DESCRIPTION =
-  'path, relative to the workspace or absolute inside an authorized Shared Deliverable Workspace, an owner-named file, or a new file inside an owner-named folder. Folders are created as needed; an existing file is replaced (other non-forbidden paths ask the owner once).'
+import { OFFICE_CREATE_PATH_DESCRIPTION } from './shared-snippets'
 
 const DOCUMENT_EXAMPLE =
   '---\\nfont_size: 12\\nline_spacing: 1.5\\nspace_after: 6\\nmargins: 2.5\\npage_numbers: true\\n---\\n# Title\\n\\nBody text.'
@@ -17,7 +15,7 @@ export const CREATE_DOCUMENT_CARD = {
     inputSchema: {
       type: 'object',
       properties: {
-        path: { type: 'string', description: `.docx ${PATH_DESCRIPTION}` },
+        path: { type: 'string', description: `.docx ${OFFICE_CREATE_PATH_DESCRIPTION}` },
         markdown: {
           type: 'string',
           description:

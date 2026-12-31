@@ -15,7 +15,6 @@ export const HANDWRITTEN_PROMOTABLE_DIRECT_TOOLS = [
   'code_task_start',
   'pipeline_run',
   'teammate_send',
-  'web_fetch',
   'server_copy',
   'extract_grounded'
 ] as const
@@ -27,6 +26,7 @@ const PROMOTABLE_DIRECT_TOOLS: ReadonlySet<string> = new Set(
     handwritten: HANDWRITTEN_PROMOTABLE_DIRECT_TOOLS,
     insertBefore: {
       delegation_dispatch: 'code_task_start',
+      web_fetch: 'web_search',
       web_search: 'server_copy',
       vault_http_request: 'server_copy',
       server_run: 'server_copy'

@@ -27,39 +27,21 @@ export type DirectToolDescriptor = {
 
 export const HANDWRITTEN_DIRECT_TOOL_DESCRIPTORS: readonly DirectToolDescriptor[] = [
   // Core sandboxed file, search, shell, question & grounding tools
-  { name: 'read_file', accessKind: 'strict_read_only', compactCategory: 'core', untrustedOutput: false },
   { name: 'list_files', accessKind: 'strict_read_only', compactCategory: 'core', untrustedOutput: false },
   { name: 'grep', accessKind: 'strict_read_only', compactCategory: 'core', untrustedOutput: false },
   { name: 'write_file', accessKind: 'edit', compactCategory: 'core', untrustedOutput: false },
   { name: 'edit_file', accessKind: 'edit', compactCategory: 'core', untrustedOutput: false },
   { name: 'delete_file', accessKind: 'delete', compactCategory: 'files_extra', untrustedOutput: false },
-  { name: 'undo_file_change', accessKind: 'edit', compactCategory: 'core', untrustedOutput: false },
   { name: 'run_shell', accessKind: 'shell', compactCategory: 'core', untrustedOutput: false },
   { name: 'run_batch_script', accessKind: 'batch', compactCategory: 'files_extra', untrustedOutput: false },
   { name: 'ask_user_question', accessKind: 'question', compactCategory: 'files_extra', untrustedOutput: false },
   { name: 'extract_grounded', accessKind: 'read_only', compactCategory: 'web_research', untrustedOutput: true },
-  { name: 'resolve_reference', accessKind: 'strict_read_only', compactCategory: 'files_extra', untrustedOutput: true },
-  { name: 'generate_presentation', accessKind: 'edit', compactCategory: 'files_extra', untrustedOutput: false },
-  { name: 'edit_presentation', accessKind: 'edit', compactCategory: 'files_extra', untrustedOutput: false },
-  { name: 'edit_document', accessKind: 'edit', compactCategory: 'core', untrustedOutput: false },
-  { name: 'create_spreadsheet', accessKind: 'edit', compactCategory: 'core', untrustedOutput: false },
-  { name: 'edit_spreadsheet', accessKind: 'edit', compactCategory: 'core', untrustedOutput: false },
-  { name: 'verify_presentation', accessKind: 'read_only', compactCategory: 'web_research', untrustedOutput: false },
-  // Web research tools
-  { name: 'web_fetch', accessKind: 'web', compactCategory: 'web_research', untrustedOutput: true },
   // Credential vault proxy tools
   ...['vault_list_credentials', 'server_copy'].map(
     (name) => ({ name, accessKind: 'vault', compactCategory: 'vault', untrustedOutput: true }) as const
   ),
   { name: 'company_tool_add', accessKind: 'collab', compactCategory: 'vault', untrustedOutput: false },
   { name: 'company_overview', accessKind: 'collab', compactCategory: 'collaboration', untrustedOutput: false, managerOnly: true, readOnlyCollab: true },
-  // Built-in controlled browser tools
-  { name: 'browser_open', accessKind: 'browser', compactCategory: 'browser', untrustedOutput: true },
-  { name: 'browser_snapshot', accessKind: 'browser', compactCategory: 'browser', untrustedOutput: true },
-  { name: 'browser_click', accessKind: 'browser', compactCategory: 'browser', untrustedOutput: true },
-  { name: 'browser_type', accessKind: 'browser', compactCategory: 'browser', untrustedOutput: true },
-  { name: 'browser_scroll', accessKind: 'browser', compactCategory: 'browser', untrustedOutput: true },
-  { name: 'browser_screenshot', accessKind: 'browser', compactCategory: 'browser', untrustedOutput: true },
   // Native collaboration, pipeline, memory, dev-code & A2A tools
   { name: 'delegation_report', accessKind: 'collab', compactCategory: 'core', untrustedOutput: false },
   { name: 'run_result', accessKind: 'collab', compactCategory: 'collaboration', untrustedOutput: false },
@@ -89,7 +71,6 @@ export const HANDWRITTEN_DIRECT_TOOL_DESCRIPTORS: readonly DirectToolDescriptor[
   { name: 'shared_memory_read', accessKind: 'collab', compactCategory: 'collaboration', untrustedOutput: false, readOnlyCollab: true },
   { name: 'shared_memory_write', accessKind: 'collab', compactCategory: 'collaboration', untrustedOutput: false },
   { name: 'im_send_file', accessKind: 'collab', compactCategory: 'collaboration', untrustedOutput: false },
-  { name: 'draft_email', accessKind: 'collab', compactCategory: 'collaboration', untrustedOutput: false },
   { name: 'workspace_list', accessKind: 'collab', compactCategory: 'dev_code', untrustedOutput: false, readOnlyCollab: true },
   { name: 'code_task_start', accessKind: 'collab', compactCategory: 'dev_code', untrustedOutput: false },
   { name: 'code_branch_inspect', accessKind: 'collab', compactCategory: 'dev_code', untrustedOutput: false, readOnlyCollab: true },
@@ -107,10 +88,27 @@ export const BUILTIN_DIRECT_TOOL_DESCRIPTORS: readonly DirectToolDescriptor[] = 
   handwritten: HANDWRITTEN_DIRECT_TOOL_DESCRIPTORS,
   getKey: (descriptor) => descriptor.name,
   insertBefore: {
-    create_document: 'edit_document',
-    web_search: 'web_fetch',
+    read_file: 'list_files',
+    undo_file_change: 'run_shell',
+    resolve_reference: 'generate_presentation',
+    generate_presentation: 'create_document',
+    edit_presentation: 'create_document',
+    create_document: 'vault_list_credentials',
+    edit_document: 'vault_list_credentials',
+    create_spreadsheet: 'vault_list_credentials',
+    edit_spreadsheet: 'vault_list_credentials',
+    verify_presentation: 'vault_list_credentials',
+    web_search: 'vault_list_credentials',
+    web_fetch: 'vault_list_credentials',
     vault_http_request: 'server_copy',
     server_run: 'server_copy',
-    delegation_dispatch: 'delegation_report'
+    browser_open: 'delegation_report',
+    browser_snapshot: 'delegation_report',
+    browser_click: 'delegation_report',
+    browser_type: 'delegation_report',
+    browser_scroll: 'delegation_report',
+    browser_screenshot: 'delegation_report',
+    delegation_dispatch: 'delegation_report',
+    draft_email: 'workspace_list'
   }
 })

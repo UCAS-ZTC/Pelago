@@ -25,7 +25,7 @@ import {
 } from './pelago-direct-vault-precheck'
 import { isPelagoDirectVaultProxyToolName } from './pelago-direct-vault-tool-defs'
 import { classifyWebAccessGovernanceGate } from './pelago-direct-web-governance'
-import { isPelagoDirectWebToolName } from './pelago-direct-web-tool-defs'
+import { isPelagoDirectWebToolName } from '../pelago-tools'
 
 type ExecutionGovernanceBridge = NonNullable<PelagoDirectCollabServices['executionGovernance']>
 

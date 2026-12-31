@@ -61,12 +61,15 @@ export function mergeOrderedItems<T>(options: {
 
   const anchored = new Map<string, T[]>()
   const trailing: T[] = []
-  const handwrittenKeySet = new Set(handwritten.map(getKey))
+  const allKeySet = new Set<string>([
+    ...handwritten.map(getKey),
+    ...dedupedGenerated.map(getKey)
+  ])
 
   for (const item of dedupedGenerated) {
     const key = getKey(item)
-    const anchor = insertBefore[key]
-    if (anchor && handwrittenKeySet.has(anchor)) {
+    const anchor = Object.hasOwn(insertBefore, key) ? insertBefore[key] : undefined
+    if (anchor && anchor !== key && allKeySet.has(anchor)) {
       const bucket = anchored.get(anchor) ?? []
       bucket.push(item)
       anchored.set(anchor, bucket)
@@ -76,14 +79,37 @@ export function mergeOrderedItems<T>(options: {
   }
 
   const merged: T[] = []
-  for (const item of handwritten) {
-    const before = anchored.get(getKey(item))
-    if (before) {
-      merged.push(...before)
+  const emitted = new Set<string>()
+  const visiting = new Set<string>()
+  const emitWithAnchored = (item: T): void => {
+    const key = getKey(item)
+    if (emitted.has(key)) {
+      return
     }
+    if (visiting.has(key)) {
+      throw new Error(`Cyclic insertBefore anchor involving "${key}" in table "${tableName}".`)
+    }
+    visiting.add(key)
+    const before = anchored.get(key)
+    if (before) {
+      for (const child of before) {
+        emitWithAnchored(child)
+      }
+    }
+    visiting.delete(key)
+    emitted.add(key)
     merged.push(item)
   }
-  merged.push(...trailing)
+
+  for (const item of handwritten) {
+    emitWithAnchored(item)
+  }
+  for (const item of trailing) {
+    emitWithAnchored(item)
+  }
+  for (const item of dedupedGenerated) {
+    emitWithAnchored(item)
+  }
   return merged
 }
 

@@ -81,7 +81,6 @@ export const HANDWRITTEN_FRIENDLY_BUILTIN_TOOL_NAMES: Readonly<Record<string, st
   company_tool_add: 'Company Tool',
   company_overview: 'Company Overview',
   server_copy: 'Server File',
-  web_fetch: 'Web Fetch',
   workspace_list: 'Workspaces',
   code_task_start: 'Isolated Code Task',
   code_branch_inspect: 'Branch Diff',
@@ -110,7 +109,8 @@ const FRIENDLY_BUILTIN_TOOL_NAMES: Readonly<Record<string, string>> = mergeOrder
   insertBefore: {
     vault_http_request: 'vault_list_credentials',
     server_run: 'server_copy',
-    web_search: 'web_fetch',
+    web_search: 'workspace_list',
+    web_fetch: 'workspace_list',
     delegation_dispatch: 'delegation_report'
   }
 })
@@ -125,8 +125,11 @@ export function describeLatestToolCall(
   if (isCommand) {
     return preview || toolName
   }
-  const own =
-    ownToolWords?.(toolName) ?? FRIENDLY_BUILTIN_TOOL_NAMES[toolName.trim().toLowerCase()]
+  const normalizedName = toolName.trim().toLowerCase()
+  const friendlyName = Object.hasOwn(FRIENDLY_BUILTIN_TOOL_NAMES, normalizedName)
+    ? FRIENDLY_BUILTIN_TOOL_NAMES[normalizedName]
+    : undefined
+  const own = ownToolWords?.(toolName) ?? friendlyName
   // A name people can read says enough; the raw arguments stay in the opened row.
   const words = own && preview.startsWith('{') ? '' : preview
   return words ? `${own ?? toolName} ${words}` : (own ?? toolName)

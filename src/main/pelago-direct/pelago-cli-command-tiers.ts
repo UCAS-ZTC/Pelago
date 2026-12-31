@@ -57,9 +57,6 @@ put('view', 'bot model', 'catalog runs')
 put('view', 'bot pipeline', 'list show runs status tools')
 put('view', 'bot vault', 'list')
 put('view', 'bot a2a', 'list')
-put('view', 'bot doc', 'read check')
-put('view', 'bot ref', 'show')
-put('view', 'bot browser', 'snapshot')
 put('view', 'orchestration', 'worker-show worker-list worker-read inbox task-list')
 put('view', 'slack', 'find read check')
 put('view', 'linear', 'issue search list list-issues')
@@ -77,9 +74,6 @@ put('routine', 'bot pipeline', 'upsert create confirm try discard run pause resu
 put('routine', 'bot approval', 'decide request')
 put('routine', 'bot model', 'stop')
 put('routine', 'bot delegation', 'accept reject cancel ask answer progress')
-put('routine', 'bot doc', 'edit undo')
-put('routine', 'bot web', 'read')
-put('routine', 'bot browser', 'open scroll screenshot')
 put('routine', 'orchestration', 'send reply task-update worker-start check')
 
 // Tier 3: host-governed employee commands (the host RPC enforces self-ownership, org scope, or matter approval).
@@ -98,9 +92,7 @@ put('host', 'bot pipeline', 'remove schedule')
 put('host', 'bot im', 'send-file')
 put('host', 'bot company-tool', 'add')
 put('host', 'bot server', 'copy')
-put('host', 'bot email', 'draft')
 put('host', 'bot a2a', 'delegate')
-put('host', 'bot browser', 'click type')
 put('host', 'event', 'emit')
 put('host', 'event rules', 'upsert toggle remove')
 
@@ -208,11 +200,24 @@ export const PELAGO_CLI_COMMAND_TIERS: Readonly<Record<string, PelagoCliCommandT
     handwritten: Object.entries(HANDWRITTEN_CLI_COMMAND_TIERS),
     allowSharedGeneratedKeys: true,
     insertBefore: {
+      'bot doc read': 'orchestration worker-show',
+      'bot doc check': 'orchestration worker-show',
+      'bot ref show': 'bot browser snapshot',
+      'bot browser snapshot': 'orchestration worker-show',
       'bot dispatch': 'bot suggest',
-      'bot doc write': 'bot doc edit',
-      'bot web search': 'bot web read',
+      'bot doc write': 'orchestration send',
+      'bot doc edit': 'orchestration send',
+      'bot doc undo': 'orchestration send',
+      'bot web search': 'orchestration send',
+      'bot web read': 'orchestration send',
+      'bot browser open': 'orchestration send',
+      'bot browser scroll': 'orchestration send',
+      'bot browser screenshot': 'orchestration send',
       'bot vault request': 'bot company-tool add',
-      'bot server run': 'bot server copy'
+      'bot server run': 'bot server copy',
+      'bot email draft': 'bot a2a delegate',
+      'bot browser click': 'event emit',
+      'bot browser type': 'event emit'
     }
   })
 

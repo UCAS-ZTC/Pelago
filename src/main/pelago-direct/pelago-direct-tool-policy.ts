@@ -49,8 +49,8 @@ import {
   isIsolatedWorkerTestExecutionCommand,
   isSensitiveWorkerBuildScriptPath
 } from './pelago-direct-worker-checks'
-import { PELAGO_DIRECT_WEB_TOOLS } from './pelago-direct-web-tool-defs'
-import { isPelagoControlledBrowserMutatingTool, PELAGO_DIRECT_BROWSER_TOOLS } from './pelago-direct-browser-tool-defs'
+import { isPelagoControlledBrowserMutatingTool } from '../../shared/ztc-bots/pelago-controlled-browser-contract'
+import { PELAGO_DIRECT_BROWSER_TOOLS, PELAGO_DIRECT_WEB_TOOLS } from '../pelago-tools'
 import { isHostControlledBrowserAvailable } from './pelago-direct-browser-port'
 import { classifyBrowserDirectToolPolicy } from './pelago-direct-browser-policy'
 import { PELAGO_DIRECT_VAULT_TOOLS, isPelagoDirectVaultToolName } from './pelago-direct-vault-tool-defs'

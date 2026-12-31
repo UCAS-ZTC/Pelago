@@ -12,11 +12,11 @@ import {
 } from './pelago-delegation-progress-copy'
 
 const FILE_WRITE_TOOLS = new Set([
-  'write_file', 'edit_file', 'delete_file', 'undo_file_change', 'apply_patch',
+  'write_file', 'edit_file', 'delete_file', 'apply_patch',
   'write', 'edit', 'multiedit', 'notebookedit', 'str_replace', 'str_replace_editor',
   'write_to_file', 'replace_file_content', 'multi_replace_file_content', 'diff'
 ])
-const FILE_READ_TOOLS = new Set(['read_file', 'read', 'view_file', 'resolve_reference'])
+const FILE_READ_TOOLS = new Set(['read', 'view_file'])
 const FILE_SEARCH_TOOLS = new Set(['grep', 'grep_search', 'glob', 'find_by_name', 'search'])
 const FILE_LIST_TOOLS = new Set(['list_files', 'list_dir', 'list'])
 const SHELL_TOOLS = new Set([
@@ -24,14 +24,23 @@ const SHELL_TOOLS = new Set([
   'run_commands', 'run_shell_command', 'shell_command', 'exec_command', 'powershell', 'terminal'
 ])
 const WEB_SEARCH_TOOLS = new Set(['search_web'])
-const WEB_READ_TOOLS = new Set(['web_fetch', 'read_url_content', 'fetch'])
-const BROWSER_TOOLS = new Set([
-  'browser_open', 'browser_snapshot', 'browser_click', 'browser_type',
-  'browser_scroll', 'browser_screenshot', 'open_page'
-])
+const WEB_READ_TOOLS = new Set(['read_url_content', 'fetch'])
+const BROWSER_TOOLS = new Set(['open_page'])
 const HELPER_TOOLS = new Set([
   'spawn_agent', 'send_input', 'followup_task', 'wait_agent', 'spawn_subagent', 'task', 'agent'
 ])
+
+export const HANDWRITTEN_DELEGATION_SET_TOOLS: readonly string[] = [
+  ...FILE_WRITE_TOOLS,
+  ...FILE_READ_TOOLS,
+  ...FILE_SEARCH_TOOLS,
+  ...FILE_LIST_TOOLS,
+  ...SHELL_TOOLS,
+  ...WEB_SEARCH_TOOLS,
+  ...WEB_READ_TOOLS,
+  ...BROWSER_TOOLS,
+  ...HELPER_TOOLS
+]
 const PATH_KEYS = [
   'path', 'file_path', 'filePath', 'target_file', 'filename', 'file',
   'TargetFile', 'AbsolutePath', 'Path', 'DirectoryPath', 'SearchPath', 'notebook_path'
@@ -158,12 +167,6 @@ function describePelagoCliCommand(rawCommand: string, copy: DelegationProgressCo
 export const HANDWRITTEN_DIRECT_DELEGATION_ACTIVITY: Readonly<
   Record<string, PelagoToolDelegationActivitySpec>
 > = {
-  edit_document: { kind: 'with_file', copyKey: 'toolDocEdit', fileCopyKey: 'toolDocEditFile' },
-  create_spreadsheet: { kind: 'simple', copyKey: 'toolSpreadsheet' },
-  edit_spreadsheet: { kind: 'simple', copyKey: 'toolSpreadsheet' },
-  generate_presentation: { kind: 'simple', copyKey: 'toolSlides' },
-  edit_presentation: { kind: 'simple', copyKey: 'toolSlides' },
-  verify_presentation: { kind: 'simple', copyKey: 'toolSlides' },
   delegation_action: { kind: 'simple', copyKey: 'toolDispatch' },
   delegation_report: { kind: 'simple', copyKey: 'toolReport' },
   delegation_ask: { kind: 'simple', copyKey: 'toolAsk' },
@@ -177,7 +180,6 @@ export const HANDWRITTEN_DIRECT_DELEGATION_ACTIVITY: Readonly<
   pipeline_create: { kind: 'simple', copyKey: 'toolWorkflow' },
   pipeline_run: { kind: 'simple', copyKey: 'toolWorkflow' },
   pipeline_run_status: { kind: 'simple', copyKey: 'toolWorkflow' },
-  draft_email: { kind: 'simple', copyKey: 'toolEmail' },
   im_send_file: { kind: 'simple', copyKey: 'toolSendFile' },
   server_copy: { kind: 'simple', copyKey: 'toolServer' },
   shared_memory_read: { kind: 'simple', copyKey: 'toolNotes' },

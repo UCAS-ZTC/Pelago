@@ -17,8 +17,6 @@ export const HANDWRITTEN_APPROVAL_EFFECT_COPY: Record<
   Exclude<ApprovalEffectKey, SharedCardApprovalKind>,
   string
 > = {
-  sensitive_read:
-    'The file content goes to the AI model {{actor}} uses. Any password or key in the file may go with it and cannot be taken back.',
   external_read: "View contents of {{path}} (read-only), and won't ask again in this chat.",
   external_read_file: "View file {{path}} (read-only), and won't ask again in this chat.",
   external_write: "Edit files in {{path}}. Every change can be undone, and won't ask again in this chat.",
@@ -37,8 +35,6 @@ export const HANDWRITTEN_APPROVAL_EFFECT_COPY: Record<
   mcp_tool: 'The external tool runs right away. Pelago cannot undo what it does.',
   server_copy:
     'The file is copied right away, with your saved sign-in. A file of the same name on the server is replaced.',
-  browser_action:
-    'It clicks or submits on the web page. This can change data on that site and cannot be undone automatically.',
   a2a_invoke: 'The task, with secrets removed, goes to the external team and cannot be taken back.',
   pipeline_gate: 'The pipeline continues with its next step.',
   memory_notes: 'The notes are added to the memory. You can undo it from the audit log.',
@@ -66,9 +62,11 @@ export const APPROVAL_EFFECT_COPY: Record<ApprovalEffectKey, string> = mergeOrde
   ])[],
   allowSharedGeneratedKeys: true,
   insertBefore: {
+    sensitive_read: 'external_read',
     file_write: 'file_write_final',
     web_access: 'server_copy',
     vault_proxy: 'server_copy',
-    server_run: 'server_copy'
+    server_run: 'server_copy',
+    browser_action: 'a2a_invoke'
   }
 })

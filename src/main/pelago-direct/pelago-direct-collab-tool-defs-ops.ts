@@ -252,30 +252,5 @@ export const PELAGO_DIRECT_PIPELINE_AND_MEMORY_TOOLS: readonly ModelFabricIrTool
       },
       required: ['path']
     }
-  },
-  {
-    name: 'draft_email',
-    description:
-      'Create a reviewable email draft in Pelago Email Draft-Only Bridge (DLP-checked; autonomous sending is structurally disabled — the human owner reviews and exports/sends externally).',
-    inputSchema: {
-      type: 'object',
-      properties: {
-        to: {
-          type: 'array',
-          description: 'Recipient email addresses (1 to 20).',
-          items: { type: 'string' }
-        },
-        cc: {
-          type: 'array',
-          description: 'Optional CC email addresses.',
-          items: { type: 'string' }
-        },
-        subject: { type: 'string', description: 'Email subject line.' },
-        body: { type: 'string', description: 'Plain-text email draft body (secrets are blocked by outbound DLP).' },
-        in_reply_to: { type: 'string', description: 'Optional RFC Message-ID this draft replies to.' },
-        source_email_id: { type: 'string', description: 'Optional ingested inbox item ID this draft responds to.' }
-      },
-      required: ['to', 'subject', 'body']
-    }
   }
 ]

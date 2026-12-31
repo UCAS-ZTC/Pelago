@@ -40,9 +40,35 @@ export type PelagoToolLineLabelSpec =
       readonly commandKey: PelagoToolTextInputKey
       readonly verbs: PelagoToolLineLabelVerbs
     }
+  | {
+      readonly kind: 'stripped_url'
+      readonly urlKey: PelagoToolTextInputKey
+      readonly verbs: PelagoToolLineLabelVerbs
+    }
+  | {
+      readonly kind: 'static_target'
+      readonly target: string
+      readonly verbs: PelagoToolLineLabelVerbs
+    }
+  | {
+      readonly kind: 'prefixed_field'
+      readonly prefix: string
+      readonly key: PelagoToolTextInputKey
+      readonly fallbackKey?: PelagoToolTextInputKey
+      readonly missingBehavior: 'fallback_target' | 'prefix_only' | 'default_value'
+      readonly defaultValue?: string
+      readonly verbs: PelagoToolLineLabelVerbs
+    }
+  | {
+      readonly kind: 'optional_labeled'
+      readonly key: PelagoToolTextInputKey
+      readonly labeledPrefix: string
+      readonly fallbackTarget: string
+      readonly verbs: PelagoToolLineLabelVerbs
+    }
 
 export type PelagoToolDisplaySpec = {
-  readonly iconCategory: NativeChatToolCategory
+  readonly iconCategory: NativeChatToolCategory | null
   readonly activityName: string | null
   readonly toolWords: PelagoToolWordsSpec | null
   readonly lineLabel: PelagoToolLineLabelSpec

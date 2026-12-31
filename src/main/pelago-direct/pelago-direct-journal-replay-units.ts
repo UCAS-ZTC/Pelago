@@ -19,7 +19,7 @@ import { estimateIrMessageTokens } from './pelago-direct-context-budget'
 import { estimateIrMessageBytes } from './pelago-direct-context-compaction'
 import { boundUtf8HeadTail } from './pelago-direct-output-sanitizer'
 import { isPelagoDirectVaultProxyToolName } from './pelago-direct-vault-tool-defs'
-import { isPelagoDirectWebToolName } from './pelago-direct-web-tool-defs'
+import { isPelagoDirectWebToolName } from '../pelago-tools'
 
 export const DEFAULT_MAX_REPLAY_BYTES = 180 * 1024
 export const PER_MESSAGE_REPLAY_BYTES = 24 * 1024

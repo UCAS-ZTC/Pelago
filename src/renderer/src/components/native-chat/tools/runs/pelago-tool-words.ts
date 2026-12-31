@@ -7,10 +7,8 @@ import {
 } from '../../../../../../shared/pelago-tools'
 
 export const HANDWRITTEN_PELAGO_TOOL_WORDS: Readonly<Record<string, PelagoToolWordsSpec>> = {
-  undo_file_change: { key: 'pelago.toolWords.undoFileChange', defaultValue: 'Restore an earlier file' },
   im_send_file: { key: 'pelago.toolWords.imSendFile', defaultValue: 'Send a file to a chat app' },
   vault_list_credentials: { key: 'pelago.toolWords.vaultListCredentials', defaultValue: 'See which keys are saved' },
-  web_fetch: { key: 'pelago.toolWords.webFetch', defaultValue: 'Open a web page' },
   workspace_list: { key: 'pelago.toolWords.workspaceList', defaultValue: 'Look at the workspaces' },
   code_task_start: { key: 'pelago.toolWords.codeTaskStart', defaultValue: 'Start a separate coding task' },
   code_branch_inspect: { key: 'pelago.toolWords.codeBranchInspect', defaultValue: 'Look at the changes on a branch' },
@@ -37,8 +35,10 @@ const PELAGO_TOOL_WORDS_BY_NAME: Readonly<Record<string, PelagoToolWordsSpec>> =
   generated: cardToolWordEntries(),
   handwritten: Object.entries(HANDWRITTEN_PELAGO_TOOL_WORDS),
   insertBefore: {
+    undo_file_change: 'im_send_file',
     vault_http_request: 'vault_list_credentials',
-    web_search: 'web_fetch',
+    web_search: 'workspace_list',
+    web_fetch: 'workspace_list',
     delegation_dispatch: 'delegation_report'
   }
 })

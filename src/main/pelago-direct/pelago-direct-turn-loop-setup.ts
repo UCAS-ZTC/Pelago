@@ -9,8 +9,7 @@ import { readRememberedTurnRouting } from '../native-chat/agent-session-wire/jou
 import { hasMatterOutsideToolGrant } from '../bots/pelago-org/pelago-matter-request-grants'
 import { withDirectBotTokenSecret } from './pelago-direct-bot-token'
 import { isHostControlledBrowserAvailable } from './pelago-direct-browser-port'
-import { PELAGO_DIRECT_BROWSER_TOOLS } from './pelago-direct-browser-tool-defs'
-import { PELAGO_DIRECT_WEB_TOOLS } from './pelago-direct-web-tool-defs'
+import { PELAGO_DIRECT_BROWSER_TOOLS, PELAGO_DIRECT_WEB_TOOLS } from '../pelago-tools'
 import {
   createCompactToolController,
   type PelagoDirectCompactToolController

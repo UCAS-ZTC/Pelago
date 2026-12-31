@@ -73,14 +73,7 @@ export const HANDWRITTEN_LINE_LABEL_TOOLS = [
   'server_copy',
   'vault_list_credentials',
   'im_send_file',
-  'webfetch',
-  'web_fetch',
-  'browser_open',
-  'browser_snapshot',
-  'browser_click',
-  'browser_type',
-  'browser_scroll',
-  'browser_screenshot'
+  'webfetch'
 ] as const
 
 function applyCardLineLabel(
@@ -89,34 +82,69 @@ function applyCardLineLabel(
   fallbackTarget: string,
   phase: { running: boolean; completed: boolean; failed: boolean }
 ): { verb: NativeChatToolRowVerb | null; target: string; title: string } {
-  if (spec.kind === 'vault_http') {
-    const rawUrl = nativeChatToolInputText(input, spec.urlKey) ?? fallbackTarget
-    const ref = nativeChatToolInputText(input, spec.refKey)
-    const method = (nativeChatToolInputText(input, spec.methodKey) ?? 'GET').toUpperCase()
-    let safeUrl =
-      (rawUrl.replace(/^[a-z][a-z\d+.-]*:\/\//i, '').split(/[?#]/)[0] ?? rawUrl).replace(
-        /^[^/]*@/,
-        ''
-      )
-    try {
-      const parsed = new URL(rawUrl)
-      safeUrl = `${parsed.host}${parsed.pathname === '/' ? '' : parsed.pathname}`
-    } catch {
-      // Keep stripped fallback when URL is partial.
+  switch (spec.kind) {
+    case 'vault_http': {
+      const rawUrl = nativeChatToolInputText(input, spec.urlKey) ?? fallbackTarget
+      const ref = nativeChatToolInputText(input, spec.refKey)
+      const method = (nativeChatToolInputText(input, spec.methodKey) ?? 'GET').toUpperCase()
+      let safeUrl =
+        (rawUrl.replace(/^[a-z][a-z\d+.-]*:\/\//i, '').split(/[?#]/)[0] ?? rawUrl).replace(
+          /^[^/]*@/,
+          ''
+        )
+      try {
+        const parsed = new URL(rawUrl)
+        safeUrl = `${parsed.host}${parsed.pathname === '/' ? '' : parsed.pathname}`
+      } catch {
+        // Keep stripped fallback when URL is partial.
+      }
+      const obj = input && typeof input === 'object' ? (input as Record<string, unknown>) : null
+      const uploads = obj?.[spec.uploadFilesKey]
+      const hasUploads = Array.isArray(uploads) && uploads.length > 0
+      const saveVal = obj?.[spec.saveToKey]
+      const hasDownload = typeof saveVal === 'string' && saveVal.trim().length > 0
+      const suffix = `${hasUploads ? ' [upload]' : ''}${hasDownload ? ' [download]' : ''}`
+      const target = ref ? `${method} ${safeUrl}${suffix} (${ref})` : `${method} ${safeUrl}${suffix}`
+      return { verb: phaseVerb(phase, spec.verbs), target, title: safeUrl }
     }
-    const obj = input && typeof input === 'object' ? (input as Record<string, unknown>) : null
-    const uploads = obj?.[spec.uploadFilesKey]
-    const hasUploads = Array.isArray(uploads) && uploads.length > 0
-    const saveVal = obj?.[spec.saveToKey]
-    const hasDownload = typeof saveVal === 'string' && saveVal.trim().length > 0
-    const suffix = `${hasUploads ? ' [upload]' : ''}${hasDownload ? ' [download]' : ''}`
-    const target = ref ? `${method} ${safeUrl}${suffix} (${ref})` : `${method} ${safeUrl}${suffix}`
-    return { verb: phaseVerb(phase, spec.verbs), target, title: safeUrl }
+    case 'server_command': {
+      const server = nativeChatToolInputText(input, spec.serverKey) ?? ''
+      const cmd = nativeChatToolInputText(input, spec.commandKey) ?? ''
+      const target = `${server}: ${summarizeToolInput(cmd)}`
+      return { verb: phaseVerb(phase, spec.verbs), target, title: target }
+    }
+    case 'stripped_url': {
+      const url = nativeChatToolInputText(input, spec.urlKey) ?? fallbackTarget
+      const target = url.replace(/^[a-z][a-z\d+.-]*:\/\//i, '')
+      return { verb: phaseVerb(phase, spec.verbs), target, title: url }
+    }
+    case 'static_target':
+      return { verb: phaseVerb(phase, spec.verbs), target: spec.target, title: spec.target }
+    case 'prefixed_field': {
+      if (spec.missingBehavior === 'fallback_target') {
+        const val = nativeChatToolInputText(input, spec.key) ?? fallbackTarget
+        const target = `${spec.prefix} ${val}`
+        return { verb: phaseVerb(phase, spec.verbs), target, title: target }
+      }
+      if (spec.missingBehavior === 'prefix_only') {
+        const val = nativeChatToolInputText(input, spec.key) ?? ''
+        const target = val ? `${spec.prefix} ${val}` : spec.prefix
+        return { verb: phaseVerb(phase, spec.verbs), target, title: target }
+      }
+      const primary = nativeChatToolInputText(input, spec.key)
+      const fallback =
+        (spec.fallbackKey ? nativeChatToolInputText(input, spec.fallbackKey) : null) ??
+        spec.defaultValue ??
+        ''
+      const target = primary ? `${spec.prefix} ${primary}` : `${spec.prefix} ${fallback}`
+      return { verb: phaseVerb(phase, spec.verbs), target, title: target }
+    }
+    case 'optional_labeled': {
+      const label = nativeChatToolInputText(input, spec.key)
+      const target = label ? `${spec.labeledPrefix} (${label})` : spec.fallbackTarget
+      return { verb: phaseVerb(phase, spec.verbs), target, title: target }
+    }
   }
-  const server = nativeChatToolInputText(input, spec.serverKey) ?? ''
-  const cmd = nativeChatToolInputText(input, spec.commandKey) ?? ''
-  const target = `${server}: ${summarizeToolInput(cmd)}`
-  return { verb: phaseVerb(phase, spec.verbs), target, title: target }
 }
 
 /** What a tool row says: the verb for its category and state, and the target it names. */
@@ -241,7 +269,7 @@ export function nativeChatToolLineLabel(
     }
   } else if (category === 'webSearch') {
     const lowerName = call.name.trim().toLowerCase()
-    if (lowerName === 'webfetch' || lowerName === 'web_fetch') {
+    if (lowerName === 'webfetch') {
       const url = nativeChatToolInputText(call.input, 'url') ?? target
       target = url.replace(/^[a-z][a-z\d+.-]*:\/\//i, '')
       title = url
@@ -252,39 +280,6 @@ export function nativeChatToolLineLabel(
         completed: 'searchedWeb',
         failed: 'triedSearchWeb'
       })
-    }
-  } else if (category === 'browser') {
-    const lowerName = call.name.trim().toLowerCase()
-    if (lowerName === 'browser_open') {
-      const url = nativeChatToolInputText(call.input, 'url') ?? target
-      target = url.replace(/^[a-z][a-z\d+.-]*:\/\//i, '')
-      title = url
-      verb = phaseVerb(phase, { running: 'fetching', completed: 'fetched', failed: 'triedFetch' })
-    } else if (lowerName === 'browser_snapshot') {
-      target = 'Page structure'
-      title = 'Page structure'
-      verb = phaseVerb(phase, { running: 'reading', completed: 'read', failed: 'triedRead' })
-    } else if (lowerName === 'browser_click') {
-      const ref = nativeChatToolInputText(call.input, 'ref') ?? target
-      target = `browser click ${ref}`
-      title = target
-      verb = phaseVerb(phase, { running: 'running', completed: 'ran', failed: 'triedEdit' })
-    } else if (lowerName === 'browser_type') {
-      const ref = nativeChatToolInputText(call.input, 'ref') ?? ''
-      target = ref ? `browser field ${ref}` : 'browser field'
-      title = target
-      verb = phaseVerb(phase, { running: 'editing', completed: 'edited', failed: 'triedEdit' })
-    } else if (lowerName === 'browser_scroll') {
-      const dir = nativeChatToolInputText(call.input, 'direction') ?? 'down'
-      const ref = nativeChatToolInputText(call.input, 'ref')
-      target = ref ? `browser scroll ${ref}` : `browser scroll ${dir}`
-      title = target
-      verb = phaseVerb(phase, { running: 'running', completed: 'ran', failed: 'triedRead' })
-    } else if (lowerName === 'browser_screenshot') {
-      const label = nativeChatToolInputText(call.input, 'label')
-      target = label ? `Screenshot (${label})` : 'Viewport screenshot'
-      title = target
-      verb = phaseVerb(phase, { running: 'reading', completed: 'read', failed: 'triedRead' })
     }
   }
   return { verb, target, title, command, filePath, fullCommand, commandDetail, commandLanguage }

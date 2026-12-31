@@ -73,16 +73,8 @@ export const HANDWRITTEN_CATEGORY_BY_ROW_WORD: readonly (readonly [
   ['grep', 'search'],
   ['glob', 'search'],
   // Pelago Direct built-in tools.
-  ['read_file', 'read'],
   ['list_files', 'listFiles'],
   ['extract_grounded', 'search'],
-  ['generate_presentation', 'fileChange'],
-  ['edit_presentation', 'fileChange'],
-  ['verify_presentation', 'search'],
-  ['edit_document', 'fileChange'],
-  ['create_spreadsheet', 'fileChange'],
-  ['edit_spreadsheet', 'fileChange'],
-  ['undo_file_change', 'fileChange'],
   ['vault_list_credentials', 'mcpToolCall'],
   ['company_tool_add', 'mcpToolCall'],
   ['company_overview', 'listFiles'],
@@ -107,12 +99,6 @@ export const HANDWRITTEN_CATEGORY_BY_ROW_WORD: readonly (readonly [
   ['approval_decide', 'todoList'],
   ['a2a_list_peers', 'listFiles'],
   ['a2a_delegate', 'subAgentActivity'],
-  ['browser_open', 'browser'],
-  ['browser_snapshot', 'browser'],
-  ['browser_click', 'browser'],
-  ['browser_type', 'browser'],
-  ['browser_scroll', 'browser'],
-  ['browser_screenshot', 'browser'],
   // Claude Task lasts through child execution; Codex spawn_agent returns at launch, so only its roster represents ongoing work.
   ['task', 'subAgentActivity'],
   // Claude's transcript alias of Task.
@@ -120,7 +106,6 @@ export const HANDWRITTEN_CATEGORY_BY_ROW_WORD: readonly (readonly [
   // OpenCode 2.x's name for its task tool.
   ['subagent', 'subAgentActivity'],
   ['webfetch', 'webSearch'],
-  ['web_fetch', 'webSearch'],
   ['todowrite', 'todoList'],
   ['update_plan', 'todoList'],
   ['web search', 'webSearch'],
@@ -135,10 +120,25 @@ const CATEGORY_BY_ROW_WORD = new Map<string, NativeChatToolCategory>(
     generated: cardIconCategoryEntries(),
     handwritten: HANDWRITTEN_CATEGORY_BY_ROW_WORD,
     insertBefore: {
-      create_document: 'edit_document',
+      read_file: 'list_files',
+      generate_presentation: 'create_document',
+      edit_presentation: 'create_document',
+      verify_presentation: 'create_document',
+      create_document: 'vault_list_credentials',
+      edit_document: 'vault_list_credentials',
+      create_spreadsheet: 'vault_list_credentials',
+      edit_spreadsheet: 'vault_list_credentials',
+      undo_file_change: 'vault_list_credentials',
       vault_http_request: 'company_tool_add',
       server_run: 'server_copy',
-      delegation_dispatch: 'delegation_report'
+      delegation_dispatch: 'delegation_report',
+      browser_open: 'task',
+      browser_snapshot: 'task',
+      browser_click: 'task',
+      browser_type: 'task',
+      browser_scroll: 'task',
+      browser_screenshot: 'task',
+      web_fetch: 'todowrite'
     }
   })
 )

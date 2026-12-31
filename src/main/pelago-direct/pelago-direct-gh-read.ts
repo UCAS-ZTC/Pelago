@@ -5,7 +5,7 @@ import {
   type PelagoWebAccessPolicy
 } from '../../shared/ztc-bots/pelago-web-access-policy'
 import type { ReadOnlySessionMode } from '../bots/bot-look-around-policy'
-import { isPelagoDirectWebToolName } from './pelago-direct-web-tool-defs'
+import { isPelagoDirectWebToolName } from '../pelago-tools'
 import { commandInvokesPublicWebClient } from './pelago-direct-public-web-shell'
 import { containsOutboundSecret } from './pelago-direct-web-url-guard'
 

@@ -1,0 +1,1146 @@
+{
+  "standaloneDefs": {
+    "readFileTool": {
+      "name": "read_file",
+      "description": "Read a text, document, or image file (including PNG/JPG/GIF/WebP pictures with size and orientation, PDF with automatic Vision OCR for scanned pages, DOCX, XLSX, PPTX, CSV/TSV) inside the workspace, an authorized project/attachment, or any folder/file the owner named in this chat. DOCX reports page/word/structure counts (pass exact_pages: true on Windows with Word installed for the real paginated page count) and XLSX reports cell addresses, formulas, values, and formats—read the file directly to check page counts, formulas, or image size, no script needed. Long documents automatically include a Document Map (TOC/pages/worksheets) and support targeted slicing via start_page/end_page, sheet_name, start_line/end_line, or outline_only.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "description": "Workspace-relative path, or absolute path inside an authorized read-only project workspace, attachment, or owner-named folder/file."
+          },
+          "start_line": {
+            "type": "integer",
+            "description": "1-based inclusive start line."
+          },
+          "end_line": {
+            "type": "integer",
+            "description": "1-based inclusive end line."
+          },
+          "start_page": {
+            "type": "integer",
+            "description": "Optional 1-based inclusive start page (PDF) or slide (PPTX)."
+          },
+          "end_page": {
+            "type": "integer",
+            "description": "Optional 1-based inclusive end page (PDF) or slide (PPTX)."
+          },
+          "sheet_name": {
+            "type": "string",
+            "description": "Optional worksheet name filter for Excel (.xlsx) workbooks."
+          },
+          "outline_only": {
+            "type": "boolean",
+            "description": "When true, return only the lightweight Document Map (TOC, page count, headings, or sheet dimensions) without full body text."
+          },
+          "exact_pages": {
+            "type": "boolean",
+            "description": "For Word (.docx) files on Windows with Microsoft Word installed, ask local Word hidden and read-only for the exact page count instead of the estimate."
+          },
+          "hashline": {
+            "type": "boolean",
+            "description": "When true, prefix each line with a compact content anchor \"LINE#HASH| content\" (e.g. \"42#a7| const x = 1\") for edit_file hashline_edits."
+          }
+        },
+        "required": [
+          "path"
+        ]
+      }
+    },
+    "undoFileTool": {
+      "name": "undo_file_change",
+      "description": "Undo changes to a file and restore the real earlier bytes from Pelago snapshot storage. Use this whenever the owner asks to undo, revert, restore, or go back to a previous version instead of manually editing text back. Without extra options, restores the file to before the latest owner message batch in this chat. Called again it goes one step further back; redo: true brings back what was undone. Pass steps to revert the last N changes, list: true to view undoable changes, or even_if_changed: true ONLY after the owner explicitly agrees to overwrite a later edit.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "description": "Workspace-relative path, or absolute path inside an authorized Shared Deliverable Workspace."
+          },
+          "steps": {
+            "type": "integer",
+            "description": "Optional number of recent changes to undo (>= 1). Omit to undo the latest owner-message batch."
+          },
+          "list": {
+            "type": "boolean",
+            "description": "When true, list undoable changes for this file (time, who, action, size) without changing disk."
+          },
+          "redo": {
+            "type": "boolean",
+            "description": "When true, bring back what the latest undo of this file took away."
+          },
+          "even_if_changed": {
+            "type": "boolean",
+            "description": "Restore even if the file was modified afterward by someone else or another chat. Use ONLY after the owner explicitly agrees."
+          }
+        },
+        "required": [
+          "path"
+        ]
+      }
+    },
+    "referenceTool": {
+      "name": "resolve_reference",
+      "description": "Resolve a pelago://<kind>/<id> reference URI. By default (full=false) returns a compact <=600-char pointer card; pass full=true to expand the full permission-checked and DLP-scrubbed body on demand.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "uri": {
+            "type": "string",
+            "description": "Canonical pelago://<kind>/<id> URI (kinds: file, bot, chat, sop, approval, task, memory, artifact, cron, worktree, pr, scratch)."
+          },
+          "full": {
+            "type": "boolean",
+            "description": "When true, expand the full permission-checked and secret-scrubbed content (default false: compact <=600-char pointer card)."
+          }
+        },
+        "required": [
+          "uri"
+        ]
+      }
+    },
+    "presentationTools": [
+      {
+        "name": "generate_presentation",
+        "description": "Compile an enterprise, source-grounded PowerPoint (.pptx) presentation using the 4-layer Pelago Presentations pipeline (Design Contract -> 0-Token Preflight & Numeric Grounding Linter -> Pure-Node OOXML Compiler -> Vision-LLM Pixel-Level QA >=85 with bounded auto-repair). Every non-cover slide should include citations referencing verified artifacts or source files.",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "output_path": {
+              "type": "string",
+              "description": "Workspace-relative, authorized Shared Deliverable, or owner-named folder .pptx path (e.g. \"deliverables/q3-review.pptx\")."
+            },
+            "spec": {
+              "type": "object",
+              "description": "The deck: { title, subtitle?, author?, themeId? (\"nebula-aura-light\"|\"nebula-aura-dark\"|\"corporate-clean\"), aspectRatio? (\"16:9\"|\"4:3\"), slides: [{ id, layout, title, subtitle?, bullets?: [\"...\"], speakerNotes?, citations?: [{ claimText, sourceLabel, lineStart?, lineEnd?, artifactId?, spanId? }] }] }. Each layout has its own field: \"kpi-grid\": kpis: [{ label, value, delta?, detail?, tone? (\"positive\"|\"warning\"|\"negative\") }]; \"two-column\": leftColumn and rightColumn: { heading?, bullets }; \"chart\": chart: { chartType (\"bar\"|\"column\"|\"line\"|\"pie\"), title?, categories: [\"...\"], series: [{ name, values: [1] }], showLegend?, showValues?, valueAxisTitle? }; \"table\": table: { headers, rows, highlightRows?, caption? }; \"timeline\": timeline: [{ date, title, detail? }]; \"quote\": quote: { text, attribution }; \"summary\", or \"two-column\" without rightColumn: media: { kind (\"png\" for a PNG or JPG file | \"svg\"), path or svg, altText, caption? }; \"cover\" and \"agenda\" need none. A photo may be used as it comes from the phone, from any folder you may read: Pelago turns it upright and makes it smaller, no script."
+            },
+            "artifact_ids": {
+              "type": "array",
+              "description": "Optional VerifiedArtifact IDs (`art_...`) used for 0-token numeric & citation grounding verification before compilation.",
+              "items": {
+                "type": "string"
+              }
+            },
+            "source_files": {
+              "type": "array",
+              "description": "Optional workspace-relative source document paths to cross-check slide numbers and citations against.",
+              "items": {
+                "type": "string"
+              }
+            },
+            "strict_grounding": {
+              "type": "boolean",
+              "description": "Block compilation on ungrounded numbers or missing citations when artifacts/sources are supplied (default true)."
+            },
+            "run_visual_qa": {
+              "type": "boolean",
+              "description": "Run LibreOffice headless rendering + Vision-LLM 6-slide overlapping pixel QA (>=85 hard gate, bounded auto-repair; degrades cleanly if LibreOffice or a vision model is unavailable). Default true."
+            },
+            "max_repair_passes": {
+              "type": "integer",
+              "description": "Maximum bounded Vision-LLM auto-repair passes (0..3, default 2)."
+            }
+          },
+          "required": [
+            "output_path",
+            "spec"
+          ]
+        }
+      },
+      {
+        "name": "verify_presentation",
+        "description": "Inspect and verify an existing .pptx presentation inside the workspace: validates OOXML ZIP/XML integrity, extracts slides & Source Grounding Trail speaker notes, checks numeric/citation grounding against VerifiedArtifacts or source files, and optionally runs Vision-LLM pixel-level QA (>=85 gate).",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "path": {
+              "type": "string",
+              "description": "Workspace-relative path (or authorized project/deliverable path) to an existing .pptx file."
+            },
+            "artifact_ids": {
+              "type": "array",
+              "description": "Optional VerifiedArtifact IDs (`art_...`) to cross-check slide numbers against.",
+              "items": {
+                "type": "string"
+              }
+            },
+            "source_files": {
+              "type": "array",
+              "description": "Optional workspace source files to verify slide numeric claims against.",
+              "items": {
+                "type": "string"
+              }
+            },
+            "run_visual_qa": {
+              "type": "boolean",
+              "description": "Run LibreOffice + Vision-LLM pixel-level QA on the rendered slides (default false)."
+            }
+          },
+          "required": [
+            "path"
+          ]
+        }
+      },
+      {
+        "name": "edit_presentation",
+        "description": "Edit an existing .pptx in place or save a copy via save_as; untouched slides, masters, themes, animations, and media stay byte-identical. All changes are validated before writing once. Ordered changes: 1) {\"slide\"?:3,\"replace\":\"old\",\"with\":\"new\",\"all\"?:true} (cross-run across boxes, tables, groups, notes); 2) {\"add_slide\":{\"after\":5|\"end\",\"title\":\"...\",\"bullets\"?:[...],\"notes\"?:...,\"layout\"?:...}} (inherits deck layout/style), {\"delete_slide\":5}, {\"move_slide\":5,\"to\":2}, {\"duplicate_slide\":2}; 3) {\"slide\":3,\"add_picture\":\"img.jpg\",\"place\"?:\"right\"|\"left\"|\"bottom\"|\"full\"|\"center\",\"alt\"?:...} (keeps aspect ratio; auto fills empty placeholder/open space/right; shrinks body box without overlap), {\"slide\":3,\"picture\":1|\"name\",\"replace_with\":\"img.jpg\",\"fit\"?:\"crop\"|\"contain\"} or {\"delete\":true}; 4) {\"slide\":3,\"set_title\":\"...\"}, {\"slide\":3,\"bullets\":[...]}, {\"slide\":3,\"notes\":\"...\"}; 5) {\"slide\":3,\"table\":1,\"cell\":\"B2\",\"value\":\"...\"}; 6) {\"slide\":4,\"chart\":1,\"set\":{\"Series\":{\"Dec\":1400}}} or {\"slide\":4,\"chart\":1,\"categories\":[...],\"series\":[{\"name\":\"...\",\"values\":[...]}]} (column/bar/line/area/pie/doughnut; updates chart & embedded Excel). Read with read_file first.",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "path": {
+              "type": "string",
+              "description": "Existing .pptx path (workspace-relative, authorized folder, or any file the owner named in this chat—editable in place with automatic backup)."
+            },
+            "changes": {
+              "type": "array",
+              "description": "Atomic edit list: replace, add_slide, delete_slide, move_slide, duplicate_slide, add_picture, picture, set_title, bullets, notes, table+cell, or chart.",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "slide": {
+                    "type": "integer",
+                    "description": "1-based slide number (optional for replace)."
+                  },
+                  "replace": {
+                    "type": "string",
+                    "description": "Exact text to find."
+                  },
+                  "with": {
+                    "type": "string",
+                    "description": "Replacement text."
+                  },
+                  "all": {
+                    "type": "boolean",
+                    "description": "Replace every match."
+                  },
+                  "add_slide": {
+                    "type": "object",
+                    "description": "{after: n|\"end\", title, bullets?, notes?, layout?}."
+                  },
+                  "delete_slide": {
+                    "type": "integer",
+                    "description": "Slide number to delete."
+                  },
+                  "move_slide": {
+                    "type": "integer",
+                    "description": "Slide number to move."
+                  },
+                  "to": {
+                    "type": "integer",
+                    "description": "Destination slide number for move_slide."
+                  },
+                  "duplicate_slide": {
+                    "type": "integer",
+                    "description": "Slide number to duplicate after itself."
+                  },
+                  "add_picture": {
+                    "type": "string",
+                    "description": "Local PNG/JPG path to insert."
+                  },
+                  "place": {
+                    "type": "string",
+                    "enum": [
+                      "right",
+                      "left",
+                      "bottom",
+                      "full",
+                      "center"
+                    ],
+                    "description": "Target area for add_picture (omit for auto)."
+                  },
+                  "alt": {
+                    "type": "string",
+                    "description": "Alt text for add_picture."
+                  },
+                  "picture": {
+                    "anyOf": [
+                      {
+                        "type": "integer"
+                      },
+                      {
+                        "type": "string"
+                      }
+                    ],
+                    "description": "1-based picture number, name, alt, or filename."
+                  },
+                  "replace_with": {
+                    "type": "string",
+                    "description": "Replacement PNG/JPG path."
+                  },
+                  "fit": {
+                    "type": "string",
+                    "enum": [
+                      "crop",
+                      "contain"
+                    ],
+                    "description": "Fit inside box (\"crop\" default)."
+                  },
+                  "delete": {
+                    "type": "boolean",
+                    "description": "Set true with \"picture\" to delete."
+                  },
+                  "set_title": {
+                    "type": "string",
+                    "description": "New slide title."
+                  },
+                  "bullets": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    },
+                    "description": "Replacement bullet items."
+                  },
+                  "notes": {
+                    "type": "string",
+                    "description": "Replacement speaker notes."
+                  },
+                  "table": {
+                    "type": "integer",
+                    "description": "1-based table number."
+                  },
+                  "cell": {
+                    "type": "string",
+                    "description": "A1 cell address (e.g. \"B2\")."
+                  },
+                  "value": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "number"
+                      }
+                    ],
+                    "description": "New cell value."
+                  },
+                  "chart": {
+                    "type": "integer",
+                    "description": "1-based chart number."
+                  },
+                  "set": {
+                    "type": "object",
+                    "description": "Partial chart update: {seriesNameOrNum: {category: number}}."
+                  },
+                  "categories": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    },
+                    "description": "Replacement chart categories."
+                  },
+                  "series": {
+                    "type": "array",
+                    "items": {
+                      "type": "object"
+                    },
+                    "description": "Replacement chart series: [{name, values}]."
+                  }
+                }
+              }
+            },
+            "save_as": {
+              "type": "string",
+              "description": "Optional output .pptx path."
+            }
+          },
+          "required": [
+            "path",
+            "changes"
+          ]
+        }
+      }
+    ]
+  },
+  "groupPredicates": [
+    {
+      "name": "web_search",
+      "isWeb": true,
+      "isBrowser": false,
+      "isBrowserMutating": false
+    },
+    {
+      "name": "web_fetch",
+      "isWeb": true,
+      "isBrowser": false,
+      "isBrowserMutating": false
+    },
+    {
+      "name": "browser_open",
+      "isWeb": false,
+      "isBrowser": true,
+      "isBrowserMutating": false
+    },
+    {
+      "name": "browser_snapshot",
+      "isWeb": false,
+      "isBrowser": true,
+      "isBrowserMutating": false
+    },
+    {
+      "name": "browser_click",
+      "isWeb": false,
+      "isBrowser": true,
+      "isBrowserMutating": true
+    },
+    {
+      "name": "browser_type",
+      "isWeb": false,
+      "isBrowser": true,
+      "isBrowserMutating": true
+    },
+    {
+      "name": "browser_scroll",
+      "isWeb": false,
+      "isBrowser": true,
+      "isBrowserMutating": false
+    },
+    {
+      "name": "browser_screenshot",
+      "isWeb": false,
+      "isBrowser": true,
+      "isBrowserMutating": false
+    },
+    {
+      "name": "read_file",
+      "isWeb": false,
+      "isBrowser": false,
+      "isBrowserMutating": false
+    },
+    {
+      "name": "unknown_tool",
+      "isWeb": false,
+      "isBrowser": false,
+      "isBrowserMutating": false
+    }
+  ],
+  "extraKeywordMatches": [
+    [
+      "undo_file_change",
+      [
+        "撤回",
+        "恢复",
+        "还原",
+        "回退"
+      ]
+    ],
+    [
+      "generate_presentation",
+      [
+        "簡報",
+        "投影片",
+        "改幻灯片",
+        "修改幻灯片",
+        "修改ppt",
+        "改ppt"
+      ]
+    ],
+    [
+      "edit_presentation",
+      [
+        "簡報",
+        "投影片",
+        "改幻灯片",
+        "修改幻灯片",
+        "修改ppt",
+        "改ppt"
+      ]
+    ],
+    [
+      "create_document",
+      [
+        "改文档"
+      ]
+    ],
+    [
+      "edit_document",
+      [
+        "改文档",
+        "改图片"
+      ]
+    ],
+    [
+      "create_spreadsheet",
+      [
+        "電子表",
+        "試算表",
+        "编辑表格",
+        "修改表格"
+      ]
+    ],
+    [
+      "edit_spreadsheet",
+      [
+        "電子表",
+        "試算表",
+        "改表",
+        "编辑表格",
+        "修改表格"
+      ]
+    ]
+  ],
+  "lineLabelEdgeCases": [
+    [
+      "web_fetch",
+      [
+        {
+          "input": {},
+          "running": {
+            "verb": "fetching",
+            "target": "",
+            "title": "",
+            "command": false,
+            "filePath": null,
+            "fullCommand": null,
+            "commandDetail": null,
+            "commandLanguage": null
+          },
+          "completed": {
+            "verb": "fetched",
+            "target": "",
+            "title": "",
+            "command": false,
+            "filePath": null,
+            "fullCommand": null,
+            "commandDetail": null,
+            "commandLanguage": null
+          },
+          "failed": {
+            "verb": "triedFetch",
+            "target": "",
+            "title": "",
+            "command": false,
+            "filePath": null,
+            "fullCommand": null,
+            "commandDetail": null,
+            "commandLanguage": null
+          }
+        },
+        {
+          "input": {
+            "url": "http://example.com/a?x=1"
+          },
+          "running": {
+            "verb": "fetching",
+            "target": "example.com/a?x=1",
+            "title": "http://example.com/a?x=1",
+            "command": false,
+            "filePath": null,
+            "fullCommand": null,
+            "commandDetail": null,
+            "commandLanguage": null
+          },
+          "completed": {
+            "verb": "fetched",
+            "target": "example.com/a?x=1",
+            "title": "http://example.com/a?x=1",
+            "command": false,
+            "filePath": null,
+            "fullCommand": null,
+            "commandDetail": null,
+            "commandLanguage": null
+          },
+          "failed": {
+            "verb": "triedFetch",
+            "target": "example.com/a?x=1",
+            "title": "http://example.com/a?x=1",
+            "command": false,
+            "filePath": null,
+            "fullCommand": null,
+            "commandDetail": null,
+            "commandLanguage": null
+          }
+        }
+      ]
+    ],
+    [
+      "browser_open",
+      [
+        {
+          "input": {},
+          "running": {
+            "verb": "fetching",
+            "target": "",
+            "title": "",
+            "command": false,
+            "filePath": null,
+            "fullCommand": null,
+            "commandDetail": null,
+            "commandLanguage": null
+          },
+          "completed": {
+            "verb": "fetched",
+            "target": "",
+            "title": "",
+            "command": false,
+            "filePath": null,
+            "fullCommand": null,
+            "commandDetail": null,
+            "commandLanguage": null
+          },
+          "failed": {
+            "verb": "triedFetch",
+            "target": "",
+            "title": "",
+            "command": false,
+            "filePath": null,
+            "fullCommand": null,
+            "commandDetail": null,
+            "commandLanguage": null
+          }
+        },
+        {
+          "input": {
+            "url": "http://example.com/p#h"
+          },
+          "running": {
+            "verb": "fetching",
+            "target": "example.com/p#h",
+            "title": "http://example.com/p#h",
+            "command": false,
+            "filePath": null,
+            "fullCommand": null,
+            "commandDetail": null,
+            "commandLanguage": null
+          },
+          "completed": {
+            "verb": "fetched",
+            "target": "example.com/p#h",
+            "title": "http://example.com/p#h",
+            "command": false,
+            "filePath": null,
+            "fullCommand": null,
+            "commandDetail": null,
+            "commandLanguage": null
+          },
+          "failed": {
+            "verb": "triedFetch",
+            "target": "example.com/p#h",
+            "title": "http://example.com/p#h",
+            "command": false,
+            "filePath": null,
+            "fullCommand": null,
+            "commandDetail": null,
+            "commandLanguage": null
+          }
+        }
+      ]
+    ],
+    [
+      "browser_snapshot",
+      [
+        {
+          "input": {},
+          "running": {
+            "verb": "reading",
+            "target": "Page structure",
+            "title": "Page structure",
+            "command": false,
+            "filePath": null,
+            "fullCommand": null,
+            "commandDetail": null,
+            "commandLanguage": null
+          },
+          "completed": {
+            "verb": "read",
+            "target": "Page structure",
+            "title": "Page structure",
+            "command": false,
+            "filePath": null,
+            "fullCommand": null,
+            "commandDetail": null,
+            "commandLanguage": null
+          },
+          "failed": {
+            "verb": "triedRead",
+            "target": "Page structure",
+            "title": "Page structure",
+            "command": false,
+            "filePath": null,
+            "fullCommand": null,
+            "commandDetail": null,
+            "commandLanguage": null
+          }
+        }
+      ]
+    ],
+    [
+      "browser_click",
+      [
+        {
+          "input": {},
+          "running": {
+            "verb": "running",
+            "target": "browser click ",
+            "title": "browser click ",
+            "command": false,
+            "filePath": null,
+            "fullCommand": null,
+            "commandDetail": null,
+            "commandLanguage": null
+          },
+          "completed": {
+            "verb": "ran",
+            "target": "browser click ",
+            "title": "browser click ",
+            "command": false,
+            "filePath": null,
+            "fullCommand": null,
+            "commandDetail": null,
+            "commandLanguage": null
+          },
+          "failed": {
+            "verb": "triedEdit",
+            "target": "browser click ",
+            "title": "browser click ",
+            "command": false,
+            "filePath": null,
+            "fullCommand": null,
+            "commandDetail": null,
+            "commandLanguage": null
+          }
+        },
+        {
+          "input": {
+            "ref": ""
+          },
+          "running": {
+            "verb": "running",
+            "target": "browser click ",
+            "title": "browser click ",
+            "command": false,
+            "filePath": null,
+            "fullCommand": null,
+            "commandDetail": null,
+            "commandLanguage": null
+          },
+          "completed": {
+            "verb": "ran",
+            "target": "browser click ",
+            "title": "browser click ",
+            "command": false,
+            "filePath": null,
+            "fullCommand": null,
+            "commandDetail": null,
+            "commandLanguage": null
+          },
+          "failed": {
+            "verb": "triedEdit",
+            "target": "browser click ",
+            "title": "browser click ",
+            "command": false,
+            "filePath": null,
+            "fullCommand": null,
+            "commandDetail": null,
+            "commandLanguage": null
+          }
+        }
+      ]
+    ],
+    [
+      "browser_type",
+      [
+        {
+          "input": {
+            "value": "hello"
+          },
+          "running": {
+            "verb": "editing",
+            "target": "browser field",
+            "title": "browser field",
+            "command": false,
+            "filePath": null,
+            "fullCommand": null,
+            "commandDetail": null,
+            "commandLanguage": null
+          },
+          "completed": {
+            "verb": "edited",
+            "target": "browser field",
+            "title": "browser field",
+            "command": false,
+            "filePath": null,
+            "fullCommand": null,
+            "commandDetail": null,
+            "commandLanguage": null
+          },
+          "failed": {
+            "verb": "triedEdit",
+            "target": "browser field",
+            "title": "browser field",
+            "command": false,
+            "filePath": null,
+            "fullCommand": null,
+            "commandDetail": null,
+            "commandLanguage": null
+          }
+        },
+        {
+          "input": {
+            "ref": "",
+            "value": "hello"
+          },
+          "running": {
+            "verb": "editing",
+            "target": "browser field",
+            "title": "browser field",
+            "command": false,
+            "filePath": null,
+            "fullCommand": null,
+            "commandDetail": null,
+            "commandLanguage": null
+          },
+          "completed": {
+            "verb": "edited",
+            "target": "browser field",
+            "title": "browser field",
+            "command": false,
+            "filePath": null,
+            "fullCommand": null,
+            "commandDetail": null,
+            "commandLanguage": null
+          },
+          "failed": {
+            "verb": "triedEdit",
+            "target": "browser field",
+            "title": "browser field",
+            "command": false,
+            "filePath": null,
+            "fullCommand": null,
+            "commandDetail": null,
+            "commandLanguage": null
+          }
+        }
+      ]
+    ],
+    [
+      "browser_scroll",
+      [
+        {
+          "input": {},
+          "running": {
+            "verb": "running",
+            "target": "browser scroll down",
+            "title": "browser scroll down",
+            "command": false,
+            "filePath": null,
+            "fullCommand": null,
+            "commandDetail": null,
+            "commandLanguage": null
+          },
+          "completed": {
+            "verb": "ran",
+            "target": "browser scroll down",
+            "title": "browser scroll down",
+            "command": false,
+            "filePath": null,
+            "fullCommand": null,
+            "commandDetail": null,
+            "commandLanguage": null
+          },
+          "failed": {
+            "verb": "triedRead",
+            "target": "browser scroll down",
+            "title": "browser scroll down",
+            "command": false,
+            "filePath": null,
+            "fullCommand": null,
+            "commandDetail": null,
+            "commandLanguage": null
+          }
+        },
+        {
+          "input": {
+            "direction": "up",
+            "ref": "e12"
+          },
+          "running": {
+            "verb": "running",
+            "target": "browser scroll e12",
+            "title": "browser scroll e12",
+            "command": false,
+            "filePath": null,
+            "fullCommand": null,
+            "commandDetail": null,
+            "commandLanguage": null
+          },
+          "completed": {
+            "verb": "ran",
+            "target": "browser scroll e12",
+            "title": "browser scroll e12",
+            "command": false,
+            "filePath": null,
+            "fullCommand": null,
+            "commandDetail": null,
+            "commandLanguage": null
+          },
+          "failed": {
+            "verb": "triedRead",
+            "target": "browser scroll e12",
+            "title": "browser scroll e12",
+            "command": false,
+            "filePath": null,
+            "fullCommand": null,
+            "commandDetail": null,
+            "commandLanguage": null
+          }
+        },
+        {
+          "input": {
+            "direction": "top"
+          },
+          "running": {
+            "verb": "running",
+            "target": "browser scroll top",
+            "title": "browser scroll top",
+            "command": false,
+            "filePath": null,
+            "fullCommand": null,
+            "commandDetail": null,
+            "commandLanguage": null
+          },
+          "completed": {
+            "verb": "ran",
+            "target": "browser scroll top",
+            "title": "browser scroll top",
+            "command": false,
+            "filePath": null,
+            "fullCommand": null,
+            "commandDetail": null,
+            "commandLanguage": null
+          },
+          "failed": {
+            "verb": "triedRead",
+            "target": "browser scroll top",
+            "title": "browser scroll top",
+            "command": false,
+            "filePath": null,
+            "fullCommand": null,
+            "commandDetail": null,
+            "commandLanguage": null
+          }
+        }
+      ]
+    ],
+    [
+      "browser_screenshot",
+      [
+        {
+          "input": {
+            "label": ""
+          },
+          "running": {
+            "verb": "reading",
+            "target": "Viewport screenshot",
+            "title": "Viewport screenshot",
+            "command": false,
+            "filePath": null,
+            "fullCommand": null,
+            "commandDetail": null,
+            "commandLanguage": null
+          },
+          "completed": {
+            "verb": "read",
+            "target": "Viewport screenshot",
+            "title": "Viewport screenshot",
+            "command": false,
+            "filePath": null,
+            "fullCommand": null,
+            "commandDetail": null,
+            "commandLanguage": null
+          },
+          "failed": {
+            "verb": "triedRead",
+            "target": "Viewport screenshot",
+            "title": "Viewport screenshot",
+            "command": false,
+            "filePath": null,
+            "fullCommand": null,
+            "commandDetail": null,
+            "commandLanguage": null
+          }
+        }
+      ]
+    ]
+  ],
+  "argsFromFileEdgeCases": {
+    "edit_spreadsheet_allowRefTrue": {
+      "ok": true,
+      "value": {
+        "changes": [
+          {
+            "cell": "A1",
+            "value": 1
+          }
+        ],
+        "allow_ref_errors": true
+      }
+    },
+    "edit_spreadsheet_allowRefFalse": {
+      "ok": true,
+      "value": {
+        "changes": [
+          {
+            "cell": "A1",
+            "value": 1
+          }
+        ]
+      }
+    },
+    "generate_presentation_withSpecKey": {
+      "ok": true,
+      "value": {
+        "spec": {
+          "title": "Q4"
+        },
+        "strict_grounding": false
+      }
+    },
+    "browser_type_rawSpaces": {
+      "ok": true,
+      "value": {
+        "value": "  keep spaces\nline 2  "
+      }
+    },
+    "draft_email_rawSpaces": {
+      "ok": true,
+      "value": {
+        "body": "  keep spaces\nline 2  "
+      }
+    },
+    "web_fetch_firstLine": {
+      "ok": true,
+      "value": {
+        "url": "https://example.com/first"
+      }
+    },
+    "browser_open_firstLine": {
+      "ok": true,
+      "value": {
+        "url": "https://example.com/first"
+      }
+    }
+  },
+  "aliasResolution": [
+    [
+      "read",
+      "read_file"
+    ],
+    [
+      "viewfile",
+      "read_file"
+    ],
+    [
+      "openfile",
+      "read_file"
+    ],
+    [
+      "getfile",
+      "read_file"
+    ],
+    [
+      "showfile",
+      "read_file"
+    ],
+    [
+      "cat",
+      "read_file"
+    ],
+    [
+      "editdocx",
+      "edit_document"
+    ],
+    [
+      "editword",
+      "edit_document"
+    ],
+    [
+      "editworddocument",
+      "edit_document"
+    ],
+    [
+      "modifydocx",
+      "edit_document"
+    ],
+    [
+      "modifyword",
+      "edit_document"
+    ],
+    [
+      "createexcel",
+      "create_spreadsheet"
+    ],
+    [
+      "createxlsx",
+      "create_spreadsheet"
+    ],
+    [
+      "createworkbook",
+      "create_spreadsheet"
+    ],
+    [
+      "editexcel",
+      "edit_spreadsheet"
+    ],
+    [
+      "editxlsx",
+      "edit_spreadsheet"
+    ],
+    [
+      "editworkbook",
+      "edit_spreadsheet"
+    ],
+    [
+      "modifyexcel",
+      "edit_spreadsheet"
+    ],
+    [
+      "modifyspreadsheet",
+      "edit_spreadsheet"
+    ],
+    [
+      "updatespreadsheet",
+      "edit_spreadsheet"
+    ],
+    [
+      "updateexcel",
+      "edit_spreadsheet"
+    ],
+    [
+      "editpptx",
+      "edit_presentation"
+    ],
+    [
+      "editppt",
+      "edit_presentation"
+    ],
+    [
+      "editpowerpoint",
+      "edit_presentation"
+    ],
+    [
+      "editslides",
+      "edit_presentation"
+    ],
+    [
+      "modifypptx",
+      "edit_presentation"
+    ],
+    [
+      "modifypresentation",
+      "edit_presentation"
+    ],
+    [
+      "updatepresentation",
+      "edit_presentation"
+    ],
+    [
+      "fetch",
+      "web_fetch"
+    ],
+    [
+      "fetchurl",
+      "web_fetch"
+    ]
+  ]
+}

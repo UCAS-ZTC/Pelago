@@ -10,7 +10,7 @@ import { execDirectReadFile } from '../pelago-direct/pelago-direct-read-doc'
 import { executeDirectSandboxedTool } from '../pelago-direct/pelago-direct-tool-runner'
 import { extractXlsxGroundingSource } from '../pelago-grounding/pelago-ooxml-source-parser'
 import { readOfficeParts } from './office-test-package'
-import { PELAGO_DIRECT_OFFICE_TOOLS } from './pelago-office-tool-defs'
+import { PELAGO_DIRECT_OFFICE_TOOLS } from '../pelago-tools'
 import { buildXlsxFromSheets } from './pelago-xlsx-writer'
 
 const tempDirs: string[] = []

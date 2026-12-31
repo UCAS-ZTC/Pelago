@@ -16,16 +16,10 @@ export const HANDWRITTEN_NO_FUZZY_TOOL_TARGETS = [
   'run_shell',
   'write_file',
   'edit_file',
-  'edit_document',
-  'create_spreadsheet',
-  'edit_spreadsheet',
-  'edit_presentation',
   'server_copy',
   'im_send_file',
   'a2a_delegate',
-  'code_task_start',
-  'browser_click',
-  'browser_type'
+  'code_task_start'
 ] as const
 
 /** Destructive or side-effecting tools that must NEVER be fuzzy-guessed via edit-distance typo matching. */
@@ -35,7 +29,11 @@ export const NO_FUZZY_TOOL_TARGETS: ReadonlySet<string> = new Set(
     generated: cardNoFuzzyToolTargets(),
     handwritten: HANDWRITTEN_NO_FUZZY_TOOL_TARGETS,
     insertBefore: {
-      create_document: 'edit_document',
+      create_document: 'server_copy',
+      edit_document: 'server_copy',
+      create_spreadsheet: 'server_copy',
+      edit_spreadsheet: 'server_copy',
+      edit_presentation: 'server_copy',
       vault_http_request: 'server_copy',
       server_run: 'server_copy',
       delegation_dispatch: 'code_task_start'
@@ -73,38 +71,10 @@ export function isNoFuzzyToolTarget(toolName: string): boolean {
 
 /** Hand-written safe tool-name aliases not yet migrated to tool cards. */
 export const HANDWRITTEN_SAFE_TOOL_NAME_ALIASES: Readonly<Record<string, readonly string[]>> = {
-  read: ['read_file'],
-  viewfile: ['read_file'],
-  openfile: ['read_file'],
-  getfile: ['read_file'],
-  showfile: ['read_file'],
-  cat: ['read_file'],
   write: ['write_file'],
   writetofile: ['write_file'],
   createfile: ['write_file'],
   savefile: ['write_file'],
-  editdocx: ['edit_document'],
-  editword: ['edit_document'],
-  editworddocument: ['edit_document'],
-  modifydocx: ['edit_document'],
-  modifyword: ['edit_document'],
-  createexcel: ['create_spreadsheet'],
-  createxlsx: ['create_spreadsheet'],
-  createworkbook: ['create_spreadsheet'],
-  editexcel: ['edit_spreadsheet'],
-  editxlsx: ['edit_spreadsheet'],
-  editworkbook: ['edit_spreadsheet'],
-  modifyexcel: ['edit_spreadsheet'],
-  modifyspreadsheet: ['edit_spreadsheet'],
-  updatespreadsheet: ['edit_spreadsheet'],
-  updateexcel: ['edit_spreadsheet'],
-  editpptx: ['edit_presentation'],
-  editppt: ['edit_presentation'],
-  editpowerpoint: ['edit_presentation'],
-  editslides: ['edit_presentation'],
-  modifypptx: ['edit_presentation'],
-  modifypresentation: ['edit_presentation'],
-  updatepresentation: ['edit_presentation'],
   edit: ['edit_file'],
   strreplace: ['edit_file'],
   strreplaceeditor: ['edit_file'],
@@ -123,8 +93,6 @@ export const HANDWRITTEN_SAFE_TOOL_NAME_ALIASES: Readonly<Record<string, readonl
   searchcontent: ['grep'],
   searchtext: ['grep'],
   findinfiles: ['grep'],
-  fetch: ['web_fetch'],
-  fetchurl: ['web_fetch'],
   askuser: ['ask_user_question'],
   askquestion: ['ask_user_question']
 }
@@ -136,11 +104,41 @@ export const SAFE_TOOL_NAME_ALIASES: Readonly<Record<string, readonly string[]>>
     generated: cardToolAliasEntries(),
     handwritten: Object.entries(HANDWRITTEN_SAFE_TOOL_NAME_ALIASES),
     insertBefore: {
-      createdocx: 'editdocx',
-      createword: 'editdocx',
-      createworddocument: 'editdocx',
-      searchweb: 'fetch',
-      googlesearch: 'fetch'
+      read: 'write',
+      viewfile: 'write',
+      openfile: 'write',
+      getfile: 'write',
+      showfile: 'write',
+      cat: 'write',
+      createdocx: 'edit',
+      createword: 'edit',
+      createworddocument: 'edit',
+      editdocx: 'edit',
+      editword: 'edit',
+      editworddocument: 'edit',
+      modifydocx: 'edit',
+      modifyword: 'edit',
+      createexcel: 'edit',
+      createxlsx: 'edit',
+      createworkbook: 'edit',
+      editexcel: 'edit',
+      editxlsx: 'edit',
+      editworkbook: 'edit',
+      modifyexcel: 'edit',
+      modifyspreadsheet: 'edit',
+      updatespreadsheet: 'edit',
+      updateexcel: 'edit',
+      editpptx: 'edit',
+      editppt: 'edit',
+      editpowerpoint: 'edit',
+      editslides: 'edit',
+      modifypptx: 'edit',
+      modifypresentation: 'edit',
+      updatepresentation: 'edit',
+      searchweb: 'askuser',
+      googlesearch: 'askuser',
+      fetch: 'askuser',
+      fetchurl: 'askuser'
     }
   })
 
@@ -221,7 +219,10 @@ export function resolveDirectToolName(
   if (directNorm) {
     return directNorm
   }
-  for (const candidate of SAFE_TOOL_NAME_ALIASES[reqNorm] ?? []) {
+  const aliasCandidates = Object.hasOwn(SAFE_TOOL_NAME_ALIASES, reqNorm)
+    ? SAFE_TOOL_NAME_ALIASES[reqNorm]!
+    : []
+  for (const candidate of aliasCandidates) {
     const resolved = byNorm.get(normalizeToolIdent(candidate))
     if (resolved) {
       return resolved

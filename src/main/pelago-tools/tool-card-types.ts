@@ -15,6 +15,10 @@ export type PelagoToolGroup =
   | 'server'
   | 'collab'
 
+export type PelagoToolCliTierSpec =
+  | PelagoCliCommandTier
+  | { readonly command: string; readonly tier: PelagoCliCommandTier }
+
 export type PelagoToolFromFileSpec =
   | { readonly kind: 'raw_text'; readonly field: string }
   | { readonly kind: 'trimmed_text'; readonly field: string }
@@ -70,7 +74,7 @@ export type PelagoToolCard = PelagoToolSharedCard & {
     readonly names: readonly string[]
     readonly noFuzzyTarget: boolean
   }
-  readonly cliTier: PelagoCliCommandTier | null
+  readonly cliTier: PelagoToolCliTierSpec | null
   readonly fromFile: PelagoToolFromFileSpec | null
   readonly delegationActivity: PelagoToolDelegationActivitySpec | null
   readonly backgroundPromotion: {

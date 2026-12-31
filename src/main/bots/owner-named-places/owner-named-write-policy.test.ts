@@ -37,8 +37,10 @@ import {
 import { formatImExternalGrantSummary } from '../../im-bridge/im-bridge-external-grant-copy'
 import { formatAllowedFoldersRefusal } from '../../pelago-direct/pelago-direct-path-refusal'
 import { PELAGO_DIRECT_TOOLS } from '../../pelago-direct/pelago-direct-tool-definitions'
-import { PELAGO_DIRECT_OFFICE_TOOLS } from '../../pelago-office-files/pelago-office-tool-defs'
-import { PELAGO_DIRECT_PRESENTATION_TOOLS } from '../../pelago-presentations/pelago-presentation-tool-defs'
+import {
+  PELAGO_DIRECT_OFFICE_TOOLS,
+  PELAGO_DIRECT_PRESENTATION_TOOLS
+} from '../../pelago-tools'
 import { engineToolLines } from '../bot-preamble-engine-tools'
 import { PELAGO_EMPLOYEE_TOOL_COMMAND_SPECS } from '../../../cli/specs/pelago-employee-tools'
 import { buildDirectTurnSystemPrompts } from '../../pelago-direct/pelago-direct-turn-prompts'

@@ -15,7 +15,7 @@ import {
 import { serverToolPolicy } from './pelago-direct-server-governance'
 import { isServerToolName } from './pelago-direct-server-tool-defs'
 import { isPelagoDirectVaultToolName } from './pelago-direct-vault-tool-defs'
-import { isPelagoDirectWebToolName } from './pelago-direct-web-tool-defs'
+import { isPelagoDirectWebToolName } from '../pelago-tools'
 
 function readStr(args: Record<string, unknown>, key: string): string {
   const v = args[key]

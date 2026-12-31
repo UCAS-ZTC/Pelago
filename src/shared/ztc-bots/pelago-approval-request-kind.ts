@@ -69,7 +69,6 @@ export const HANDWRITTEN_APPROVAL_ASK_COPY: Record<
   Exclude<PelagoApprovalRequestKind, SharedCardApprovalKind>,
   string
 > = {
-  sensitive_read: '{{actor}} wants to read a protected file',
   external_read: '{{actor}} wants to view {{path}} (read-only)',
   external_write: '{{actor}} wants to edit files in {{path}}',
   im_send_file: '{{actor}} wants to send a file to an IM chat',
@@ -80,7 +79,6 @@ export const HANDWRITTEN_APPROVAL_ASK_COPY: Record<
   shell: '{{actor}} asks to go ahead with a step',
   mcp_tool: '{{actor}} wants to use an external tool',
   server_copy: '{{actor}} wants to copy a file from or to a server',
-  browser_action: '{{actor}} wants to act on a web page',
   a2a_invoke: '{{actor}} wants to hand a task to an external team',
   pipeline_gate: '{{actor}} asks whether a workflow may continue',
   memory_notes: '{{actor}} suggests saving work experience to memory',
@@ -103,10 +101,12 @@ export const PELAGO_APPROVAL_ASK_COPY: Record<PelagoApprovalRequestKind, string>
     ])[],
     allowSharedGeneratedKeys: true,
     insertBefore: {
+      sensitive_read: 'external_read',
       file_write: 'file_delete',
       web_access: 'server_copy',
       vault_proxy: 'server_copy',
-      server_run: 'server_copy'
+      server_run: 'server_copy',
+      browser_action: 'a2a_invoke'
     }
   })
 

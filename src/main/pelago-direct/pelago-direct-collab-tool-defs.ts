@@ -54,7 +54,7 @@ export const HANDWRITTEN_COLLAB_TOOL_NAMES = [
   'delegation_list', ...PELAGO_DIRECT_QUESTION_TOOL_NAMES,
   'approval_decide', 'approval_request', 'model_runs', 'model_stop', 'teammate_send', 'teammate_reply', 'dashboard_card_upsert',
   'pipeline_list', 'pipeline_create', 'pipeline_run', 'pipeline_run_status',
-  'shared_memory_read', 'shared_memory_write', 'im_send_file', 'draft_email', 'company_tool_add', 'company_overview',
+  'shared_memory_read', 'shared_memory_write', 'im_send_file', 'company_tool_add', 'company_overview',
   ...PELAGO_DIRECT_DEV_AND_ARTIFACT_TOOL_NAMES,
   ...PELAGO_DIRECT_A2A_TOOL_NAMES,
   ...PELAGO_DIRECT_SUBORDINATE_TOOL_NAMES,
@@ -70,7 +70,10 @@ export const PELAGO_DIRECT_COLLAB_TOOL_NAMES = mergeOrderedNames<PelagoDirectCol
   tableName: 'PELAGO_DIRECT_COLLAB_TOOL_NAMES',
   generated: cardToolNamesForGroup('collab'),
   handwritten: HANDWRITTEN_COLLAB_TOOL_NAMES,
-  insertBefore: { delegation_dispatch: 'delegation_report' }
+  insertBefore: {
+    delegation_dispatch: 'delegation_report',
+    draft_email: 'company_tool_add'
+  }
 })
 
 const COLLAB_TOOL_NAME_SET: ReadonlySet<string> = new Set(PELAGO_DIRECT_COLLAB_TOOL_NAMES)
@@ -188,7 +191,10 @@ export const PELAGO_DIRECT_COLLAB_TOOLS: readonly ModelFabricIrTool[] = mergeOrd
   generated: cardIrToolsForGroup('collab'),
   handwritten: HANDWRITTEN_COLLAB_TOOLS,
   getKey: (tool) => tool.name,
-  insertBefore: { delegation_dispatch: 'delegation_report' }
+  insertBefore: {
+    delegation_dispatch: 'delegation_report',
+    draft_email: 'workspace_list'
+  }
 })
 
 /** Selects role- and mode-scoped native collaboration tools for a bot-home or workspace-bound persona session. */
