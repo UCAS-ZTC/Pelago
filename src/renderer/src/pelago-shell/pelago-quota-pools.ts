@@ -2,7 +2,20 @@
 // The card speaks of the ones the employees use up; a family nobody works with is only in the details.
 import type { Bot } from '../../../shared/bot-types'
 import { isGroupedUsagePool } from '../../../shared/agent-usage/display/grouped-usage-pool'
-import type { ProviderRateLimits } from '../../../shared/agent-usage/rate-limits/rate-limit-types'
+import type { ProviderRateLimits, RateLimitState } from '../../../shared/agent-usage/rate-limits/rate-limit-types'
+
+/** Programs whose quota is always read once they are in use; the others may never give a reading. */
+const ALWAYS_READ = ['codex', 'antigravity'] as const
+
+/** No number yet because the first reading is under way, not because there is nothing to read. */
+export function quotaIsBeingRead(
+  agents: readonly string[],
+  readings: Pick<RateLimitState, (typeof ALWAYS_READ)[number]>
+): boolean {
+  return ALWAYS_READ.some(
+    (id) => agents.includes(id) && (!readings[id] || readings[id].status === 'fetching')
+  )
+}
 
 /** What a program runs on when no model is chosen for the employee. */
 const OWN_FAMILY: Partial<Record<ProviderRateLimits['provider'], string>> = { antigravity: 'gemini' }

@@ -317,6 +317,29 @@ describe('PelagoSidebarQuotaCard — 8 states, sorting, popover, hide/restore, r
     expect(mocks.storeState.openSettingsTarget).toHaveBeenCalledWith({ pane: 'agents', repoId: null })
   })
 
+  it('says it is still loading until the first reading is in, and only then that there is no service', () => {
+    const view = (key: string): React.JSX.Element => (
+      <TooltipProvider>
+        <PelagoSidebarQuotaCard key={key} variant="card" />
+      </TooltipProvider>
+    )
+    mocks.controller = makeController({ usageMenuOpen: true })
+    const { rerender } = render(view('unread'))
+    expect(screen.getAllByText('Loading…')).toHaveLength(2)
+    expect(screen.queryByText('No model services yet')).toBeNull()
+    expect(document.querySelector('[data-pelago-quota-add-service]')).toBeNull()
+    expect(document.querySelector('[data-pelago-quota-popover-add]')).toBeNull()
+
+    const read = createEmptyRateLimitState()
+    read.codex = makeProvider('codex', { status: 'unavailable' })
+    read.antigravity = makeProvider('antigravity', { status: 'unavailable' })
+    const { ownerUsage } = makeController()
+    mocks.controller = makeController({ ownerUsage: { ...ownerUsage, rateLimits: read } })
+    rerender(view('read'))
+    expect(screen.getByText('No model services yet')).toBeTruthy()
+    expect(document.querySelector('[data-pelago-quota-add-service]')).toBeTruthy()
+  })
+
   it('shows top 3 + "2 more" for 5 services, collapses to 1 row on short windows (<=600px), and syncs Used vs Remaining in card & popover', () => {
     mocks.controller = makeController({
       usagePercentageDisplay: 'used',

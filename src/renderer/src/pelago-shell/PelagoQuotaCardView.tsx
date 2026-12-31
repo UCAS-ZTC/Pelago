@@ -234,6 +234,7 @@ function QuotaServiceRow({
 export function PelagoQuotaCardView({
   model,
   display,
+  isReading = false,
   isRefreshing,
   actionsMenuOpen,
   onActionsMenuOpenChange,
@@ -247,6 +248,8 @@ export function PelagoQuotaCardView({
 }: {
   model: PelagoQuotaCardModel
   display: UsagePercentageDisplay
+  /** The first reading is under way: no rows yet does not mean there is no service. */
+  isReading?: boolean
   isRefreshing: boolean
   actionsMenuOpen: boolean
   onActionsMenuOpenChange: (open: boolean) => void
@@ -324,7 +327,13 @@ export function PelagoQuotaCardView({
         </DropdownMenu>
       </div>
 
-      {model.visibleRows.length === 0 ? (
+      {model.visibleRows.length === 0 && isReading ? (
+        <div data-pelago-quota-reading="" className="flex h-[35px] items-center">
+          <span className="min-w-0 truncate text-xs text-muted-foreground">
+            {t('pelago.quotaCard.loading', 'Loading…')}
+          </span>
+        </div>
+      ) : model.visibleRows.length === 0 ? (
         <div
           data-pelago-quota-empty=""
           className="flex h-[35px] items-center justify-between gap-2"

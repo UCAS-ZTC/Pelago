@@ -24,6 +24,7 @@ import { useTranslate } from '@/i18n/use-translate'
 import { EXTERNAL_STATUS_BAR_USAGE_PROVIDERS } from '../../../shared/agent-launch/catalog/pelago-external-agent-policy'
 import { getProviderDisplayName } from '../../../shared/agent-usage/display/usage-provider-windows'
 import type { ProviderRateLimits } from '../../../shared/agent-usage/rate-limits/rate-limit-types'
+import { quotaIsBeingRead } from './pelago-quota-pools'
 
 export type PelagoStatusBarController = NonNullable<ReturnType<typeof useStatusBarController>>
 
@@ -56,6 +57,10 @@ export function PelagoUsageRosterPanelContent({
     controller.remoteOwner === null ||
     controller.remoteOwner.environmentId !== null ||
     controller.remoteOwner.wslDistro !== undefined
+
+  const reading =
+    controller.anyFetching ||
+    quotaIsBeingRead(controller.enabledExternalAgents, controller.ownerUsage.rateLimits)
 
   return (
     <div className="w-full">
@@ -126,9 +131,11 @@ export function PelagoUsageRosterPanelContent({
             {t('pelago.quotaCard.titleEmpty', 'Model quota')}
           </div>
           <p className="text-xs text-muted-foreground">
-            {t('pelago.quotaCard.emptyText', 'No model services yet')}
+            {reading
+              ? t('pelago.quotaCard.loading', 'Loading…')
+              : t('pelago.quotaCard.emptyText', 'No model services yet')}
           </p>
-          {onAddService ? (
+          {onAddService && !reading ? (
             <DropdownMenuItem
               data-pelago-quota-popover-add=""
               onSelect={onAddService}

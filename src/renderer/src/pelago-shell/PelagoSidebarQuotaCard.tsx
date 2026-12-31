@@ -25,7 +25,7 @@ import { PelagoQuotaCompactEntry } from './PelagoQuotaCompactTriggers'
 import { setPelagoQuotaVisible, usePelagoQuotaVisible } from './pelago-shell-preferences'
 import { useMediaQueryMatch } from './pelago-stage-geometry'
 import { PelagoUsageRosterPanelContent } from './PelagoUsageRosterPanelContent'
-import { readingOfPoolsInUse } from './pelago-quota-pools'
+import { quotaIsBeingRead, readingOfPoolsInUse } from './pelago-quota-pools'
 import { useQuotaAgents, useQuotaEmployees } from './use-quota-agents'
 
 export type PelagoQuotaEntryVariant = 'card' | 'rail' | 'topbar'
@@ -301,6 +301,10 @@ function PelagoQuotaEntryLive({
         <PelagoQuotaCardView
           model={model}
           display={controller.usagePercentageDisplay}
+          isReading={
+            controller.anyFetching ||
+            quotaIsBeingRead(controller.enabledExternalAgents, controller.ownerUsage.rateLimits)
+          }
           isRefreshing={controller.isRefreshing || controller.anyFetching}
           actionsMenuOpen={actionsMenuOpen}
           onActionsMenuOpenChange={handleActionsOpenChange}
