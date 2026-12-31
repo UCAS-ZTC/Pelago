@@ -297,6 +297,8 @@ describe('needs_owner daily pause, cost/duration caps, overlap locks, and failur
   })
 
   it('enforces daily cost cap once per day and skips rest of today', async () => {
+    // The run is stamped with the clock's day, so the clock has to be on the day the test speaks of.
+    vi.useFakeTimers({ toFake: ['Date'], now: Date.parse('2026-12-30T10:00:00Z') })
     const bot = makeBot('bot-daily', 'pelago-direct')
     const facade = createTestOrgFacade(join(testState.dir, 'pelago-org.sqlite'), [bot])
     orgStore = facade.orgStore
@@ -309,7 +311,7 @@ describe('needs_owner daily pause, cost/duration caps, overlap locks, and failur
       bot: { botId: bot.id, runsIn: 'chat', resultsTo: 'chat' }
     })
     const runs = createAutomationRunWriter(store, null)
-    const now = Date.parse('2026-12-30T10:00:00Z')
+    const now = Date.now()
     const created = await runs.createRun(automation, now - 3_600_000, 'scheduled')
     await runs.updateRun({
       runId: created.id,
