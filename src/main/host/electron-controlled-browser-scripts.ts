@@ -23,6 +23,9 @@ export type RawDomSnapshotElement = {
   inputType?: string
   href?: string
   valuePreview?: string
+  /** More of what a field holds than the page text shows, for the sheet the owner answers before a form is sent. */
+  fieldValue?: string
+  isInForm?: boolean
   checked?: boolean
   disabled?: boolean
   options?: string[]
@@ -128,10 +131,12 @@ export function buildControlledBrowserSnapshotScript(maxChars = DEFAULT_SNAPSHOT
         if (el.disabled || el.getAttribute('aria-disabled') === 'true') entry.disabled = true;
         if (tag === 'a') {
           const href = el.getAttribute('href') || '';
-          if (href && !/^javascript:/i.test(href.trim())) entry.href = clean(href, 180);
+          if (href && !/^javascript:/i.test(href.trim())) entry.href = clean(href, 2000);
         }
+        if (el.form) entry.isInForm = true;
         if (tag === 'input' && (inputType === 'checkbox' || inputType === 'radio')) {
           entry.checked = Boolean(el.checked);
+          if (el.checked) entry.fieldValue = '\\u2713';
         } else if (tag === 'input' || tag === 'textarea') {
           if (isPwd) {
             if (el.value) entry.valuePreview = '[PASSWORD_SET]';
@@ -141,12 +146,13 @@ export function buildControlledBrowserSnapshotScript(maxChars = DEFAULT_SNAPSHOT
             if (el.value) entry.valuePreview = '[OTP_SET]';
           } else if (inputType !== 'button' && inputType !== 'submit' && inputType !== 'reset' && typeof el.value === 'string' && el.value.trim()) {
             entry.valuePreview = clean(el.value, 80);
+            entry.fieldValue = clean(el.value, 400);
           }
         } else if (tag === 'select') {
           const opts = Array.from(el.options || []).filter((o) => !o.disabled).slice(0, 20).map((o) => clean(o.text || o.value, 50));
           if (opts.length) entry.options = opts;
           const selOpt = el.selectedOptions && el.selectedOptions[0];
-          if (selOpt) entry.valuePreview = clean(selOpt.text || selOpt.value, 60);
+          if (selOpt) entry.valuePreview = entry.fieldValue = clean(selOpt.text || selOpt.value, 60);
         }
         if (CAPTCHA_RE.test(elementMetaForCaptcha(el, label))) entry.isCaptchaLike = true;
         elements.push(entry);

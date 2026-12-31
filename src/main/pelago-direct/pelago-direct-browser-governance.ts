@@ -11,17 +11,18 @@ import {
   assertControlledBrowserUrlSyntactic,
   normalizeBrowserElementRef
 } from './pelago-direct-browser-guard'
+import { isBrowserLook, isHighRiskIrreversibleBrowserAction } from './pelago-direct-browser-look'
 import {
   buildPinnedBrowserTarget,
   classifyBrowserDirectToolPolicy,
   formatBrowserElementPreview,
-  isHighRiskIrreversibleBrowserAction,
   safeBrowserDomainOf,
   scrubAndClipBrowserText,
   validateMutatingBrowserTargetPrecheck
 } from './pelago-direct-browser-policy'
 import {
   peekControlledBrowserTarget,
+  type ControlledBrowserFilledField,
   type ControlledBrowserPinnedTargetExpectation
 } from './pelago-direct-browser-port'
 import type { PelagoDirectExecutionGovernanceBridge } from './pelago-direct-exec-governance-helpers'
@@ -37,11 +38,35 @@ export type PelagoBrowserAuditMeta = {
   elementLabel?: string
 }
 
+/** Leaves room for the address and the title in the 1200 characters a sheet keeps. */
+const LONGEST_FILLED_IN = 700
+
 const AUDITED_BROWSER_TOOLS = new Set(['browser_open', 'browser_click', 'browser_type'])
 
 function readStr(args: Record<string, unknown>, key: string): string {
   const val = args[key]
   return typeof val === 'string' ? val.trim() : ''
+}
+
+/** What goes out with the click, for whoever approves it: the entries themselves were not asked about. */
+function describeFilledFields(
+  fields: readonly ControlledBrowserFilledField[],
+  secrets: readonly string[] | undefined
+): string {
+  const lines: string[] = []
+  let left = LONGEST_FILLED_IN
+  for (const { label, value } of fields) {
+    const line = `- ${scrubAndClipBrowserText(label, secrets, 60)}: ${scrubAndClipBrowserText(value, secrets, 300)}`
+    if (line.length > left) {
+      break
+    }
+    left -= line.length
+    lines.push(line)
+  }
+  const more = fields.length - lines.length
+  return fields.length === 0
+    ? ''
+    : `\nFilled in:\n${lines.join('\n')}${more > 0 ? `\n(+${more} more)` : ''}`
 }
 
 /**
@@ -114,12 +139,12 @@ export function classifyBrowserActionGovernanceGate(input: {
     elementLabel: precheck.peek.element?.label,
     elementRole: precheck.peek.element?.role
   })
-  // Mode A (balanced) & Mode C (approval) require Founder approval for all mutating browser actions;
-  // Mode B (autonomous) still forces Founder approval for form submissions and high-risk financial/account actions.
+  // Mode C (approval) asks for every click and entry. Otherwise turning pages, following links and filling in a form
+  // that is not sent yet are free; Mode A (balanced) asks for the rest, Mode B (autonomous) for what is high-risk.
+  const isLook = isBrowserLook({ ...input, peek: precheck.peek })
   const requiresApproval =
     input.governancePolicy === 'approval' ||
-    input.governancePolicy === 'balanced' ||
-    highRiskAction
+    (!isLook && (input.governancePolicy === 'balanced' || highRiskAction))
   if (!requiresApproval) {
     return { mode: 'pass' }
   }
@@ -136,7 +161,8 @@ export function classifyBrowserActionGovernanceGate(input: {
   const actionLine = isType ? `Fill ${elDesc} = "${safeVal}"${submitFlag}` : `Click ${elDesc}`
   const safeUrl = scrubAndClipBrowserText(peek.currentUrl, input.vaultSecrets, 480)
   const safeTitle = peek.pageTitle ? scrubAndClipBrowserText(peek.pageTitle, input.vaultSecrets, 140) : ''
-  const preview = `${actionLine}\nURL: ${safeUrl}${safeTitle ? `\nPage: ${safeTitle}` : ''}`
+  const filledIn = describeFilledFields(peek.filledIn ?? [], input.vaultSecrets)
+  const preview = `${actionLine}\nURL: ${safeUrl}${safeTitle ? `\nPage: ${safeTitle}` : ''}${filledIn}`
 
   return {
     mode: 'governance_proposal',
@@ -180,7 +206,7 @@ export function extractBrowserActionProposalFields(
   const elementRole = peek?.element?.role?.trim() || undefined
   const pinnedTarget = buildPinnedBrowserTarget(toolName, args, sessionId) ?? undefined
   const priorAnchor =
-    url && peek?.element ? `${url}#${ref ?? ''}:${peek.element.tag}:${peek.element.label}` : undefined
+    url && peek?.element ? `${url}#${ref ?? ''}:${peek.element.tag}:${peek.element.label}${peek.filledIn?.length ? `:${JSON.stringify(peek.filledIn)}` : ''}` : undefined
   return {
     ...(url ? { url } : {}),
     ...(domain ? { domain } : {}),

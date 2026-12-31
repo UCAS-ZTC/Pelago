@@ -278,7 +278,7 @@ describe('accept/grants.md — all 18 mandatory pairs', () => {
     ).toBeNull()
   })
 
-  it('pair 17: browser click "next" on shop -> browser click "pay now" on shop asks again', async () => {
+  it('pair 17: browser click "next" below a filled-in form on shop -> browser click "pay now" on shop asks again', async () => {
     const sid = 'pair-browser'
     let currentEl = { ref: 'e1', tag: 'button', role: 'button', label: 'Next', isPassword: false, isPaymentField: false, isOtpField: false, isCaptchaLike: false }
     setHostControlledBrowserBridge({
@@ -287,7 +287,8 @@ describe('accept/grants.md — all 18 mandatory pairs', () => {
         currentUrl: 'https://shop.example.com/cart',
         pageTitle: 'Shop',
         challengeDetected: false,
-        element: currentEl
+        element: currentEl,
+        filledIn: [{ label: 'Street', value: 'Elm Street 5' }]
       })
     } as never)
     const ctx = directCtx(sid, { webAccessPolicy: { enabled: true, allowedDomains: [], blockedDomains: [] } })
