@@ -29,6 +29,7 @@ export type GroundingLintContext = {
 }
 
 export type GroundingLintSummary = {
+  /** Found in a source that was given; one that nobody could look up is not counted. */
   verifiedCitationCount: number
   ungroundedNumberCount: number
 }
@@ -184,9 +185,8 @@ export function lintPresentationGrounding(
               slideId: slide.id,
               field: 'citations'
             })
-            continue
           }
-          verifiedCitationCount += 1
+          // Without a source at hand nothing was looked up, so it does not count as verified.
           continue
         }
         if (citation.spanId) {
@@ -239,8 +239,6 @@ export function lintPresentationGrounding(
         } else {
           verifiedCitationCount += 1
         }
-      } else {
-        verifiedCitationCount += 1
       }
     }
 

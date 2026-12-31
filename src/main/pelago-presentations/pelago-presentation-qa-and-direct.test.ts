@@ -494,5 +494,42 @@ describe('W2-05 End-to-End Pelago Direct Tools: generate_presentation & verify_p
     expect(verified.isError).toBe(false)
     expect(verified.text).toContain('OOXML valid')
     expect(verified.text).toContain('Numeric grounding valid: true')
+    expect(generated.text).toContain('Verified citations: 1 of 1')
+  })
+
+  it('calls nothing verified when no source was given', async () => {
+    const ws = await makeTempDir('pelago-pptx-ws-')
+    const ctx = { launchDirectory: ws, sessionId: 'sess-pptx-bare', actsForOwner: true }
+    const citations = ['Sales rose by 40%.', 'Rent fell by 12%.'].map((claimText) => ({
+      claimText,
+      sourceLabel: 'a report that does not exist.pdf'
+    }))
+    const generated = await executeDirectSandboxedTool(
+      'generate_presentation',
+      {
+        output_path: 'bare.pptx',
+        spec: {
+          title: 'Bare Deck',
+          themeId: 'corporate-clean',
+          slides: [
+            { id: 'cover', layout: 'cover', title: 'Bare', citations: [] },
+            { id: 'sum', layout: 'summary', title: 'Results', bullets: ['Sales rose by 40%'], citations }
+          ]
+        },
+        run_visual_qa: false
+      },
+      ctx
+    )
+    expect(generated.isError, generated.text).toBe(false)
+    expect(generated.text).not.toContain('Verified citations')
+    expect(generated.text).toContain('2 citation(s) are only labels')
+    expect(generated.text).toContain('"groundedCitationCount":0')
+    const verified = await executeDirectSandboxedTool(
+      'verify_presentation',
+      { path: 'bare.pptx', run_visual_qa: false },
+      ctx
+    )
+    expect(verified.text).toContain('Numbers: not checked')
+    expect(verified.text).not.toContain('Numeric grounding valid')
   })
 })

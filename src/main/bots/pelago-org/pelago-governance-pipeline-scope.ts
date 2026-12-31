@@ -43,7 +43,12 @@ export function evaluatePipelineGovernanceAccess(params: {
     !hasUnresolvedSub
 
   if (auth.manageEventRules) {
-    if ((hasSchedule || hasUnresolvedSub) && !isPlainRequest) {
+    // Nobody asked for it and others rely on it: the owner says yes first, as they did when it was switched on.
+    const dropsWhatOthersUse =
+      request.action === 'pipeline.delete' &&
+      request.pipelineUsedByOthers === true &&
+      params.ownerIsAsking !== true
+    if (dropsWhatOthersUse || ((hasSchedule || hasUnresolvedSub) && !isPlainRequest)) {
       return { verdict: 'propose', ...authMeta, authorizedByBotId: null, delegationId: null }
     }
     return (hasShell || hasWriteFile || hasRemote) && auth.requiresOwnerApprovalForShellRules
