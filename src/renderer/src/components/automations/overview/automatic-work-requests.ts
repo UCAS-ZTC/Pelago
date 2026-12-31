@@ -8,6 +8,12 @@ export type ShowOneRequest = { id: string | null }
 export const showWorkflowRequest = createPendingRequest<ShowOneRequest>()
 export const showEventRuleRequest = createPendingRequest<ShowOneRequest>()
 export const showEventTraceRequest = createPendingRequest<{ correlationId: string }>()
+export const showAutomationsRunsRequest = createPendingRequest<Record<string, never>>()
+
+export function openAutomationsRunsPage(): void {
+  showAutomationsRunsRequest.request({})
+  useAppStore.getState().openAutomationsPage()
+}
 
 export function openWorkflow(id: string | null): void {
   showWorkflowRequest.request({ id })

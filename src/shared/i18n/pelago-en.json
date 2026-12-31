@@ -3919,7 +3919,137 @@
       "needsYou": {
         "inspect": "Inspect"
       },
-      "summaryFailedSchedules": "{{bots}} ready · Automatic work that did not finish: {{failed}}"
+      "summaryFailedSchedules": "{{bots}} ready · Automatic work that did not finish: {{failed}}",
+      "decisions": {
+        "action": {
+          "details": "View details",
+          "openSession": "Open session",
+          "reply": "Reply",
+          "reviewPlan": "Review plan",
+          "reviewRequest": "Review request",
+          "reviewResult": "Review result",
+          "view": "View"
+        },
+        "actor": {
+          "agent": "Coding session",
+          "schedule": "Scheduled task",
+          "system": "Pelago"
+        },
+        "ago": {
+          "days": "{{count}} d ago",
+          "hours": "{{count}} hr ago",
+          "justNow": "Just now",
+          "minutes": "{{count}} min ago"
+        },
+        "allDialogDesc": "Sorted by category and longest waiting first.",
+        "allDialogTitle": "All pending decisions ({{count}})",
+        "approvalDialogTitle": "Review approval request",
+        "category": {
+          "approve": "Needs approval",
+          "reply": "Waiting for reply",
+          "stuck": "Stuck"
+        },
+        "categoryEmpty": "All caught up in this category",
+        "empty": "Nothing waiting on your decision",
+        "filterAria": "Filter by category",
+        "loadFailed": "Could not load pending decisions",
+        "loadMore": "Show more ({{remaining}} left)",
+        "loading": "Loading pending decisions…",
+        "openChat": "Open chat",
+        "partialLoadFailed": "Some pending items could not be loaded.",
+        "tab": {
+          "all": "All"
+        },
+        "title": "Needs your decision",
+        "viewAll": "View all"
+      },
+      "emergencyStop": {
+        "allPaused": "All paused",
+        "readFailed": "Could not read pause status",
+        "resumeAll": "Resume all",
+        "stopLabel": "Stop automatic runs"
+      },
+      "results": {
+        "allResults": "All results",
+        "col": {
+          "employee": "Employee",
+          "file": "Deliverable",
+          "outcome": "Result",
+          "task": "Task",
+          "time": "Time"
+        },
+        "digestDialogSubtitle": "Daily briefing",
+        "doneCount": "{{count}} completed",
+        "empty": "No task results yet",
+        "emptyHint": "Finished files will appear here to open directly.",
+        "failedCount": "{{count}} failed",
+        "loadFailed": "Could not load task results",
+        "loading": "Loading task results…",
+        "noFileAria": "No file",
+        "openFileAria": "Open {{name}}",
+        "partialLoadFailed": "Some task results could not be loaded.",
+        "statusDone": "Done",
+        "statusFailed": "Failed",
+        "systemActor": "Pelago",
+        "timeToday": "Today {{time}}",
+        "timeYesterday": "Yesterday {{time}}",
+        "title": "Yesterday to today"
+      },
+      "spend": {
+        "allEstimatedNote": "Estimated from token counts (actual provider billing unavailable).",
+        "anomaly": {
+          "budgetCheck": "Review budget settings in Model Routing Center",
+          "budgetNear": "{{name}} is close to its budget limit",
+          "budgetReached": "{{name}} reached its budget limit",
+          "budgetUsedPct": "{{pct}}% of budget used",
+          "openModels": "Model Routing Center",
+          "scheduleFailed": "{{name}} failed {{count}} times in a row",
+          "scheduleMeta": "Scheduled task",
+          "scheduleMetaWithBot": "Scheduled task · {{bot}}",
+          "spendSpike": "Yesterday cost {{diff}} more than the day before",
+          "spendSpikeHonest": "Daily totals only — cannot tell which task caused it.",
+          "viewTask": "View task",
+          "yesterdayTasks": "Yesterday’s tasks"
+        },
+        "attentionHeading": "Worth checking",
+        "dailyDetails": "Daily breakdown",
+        "dailyDialogDesc": "Local daily totals (USD) comparing this week with last week.",
+        "dailyDialogTitle": "Daily spend breakdown",
+        "day": {
+          "fri": "Fri",
+          "mon": "Mon",
+          "sat": "Sat",
+          "sun": "Sun",
+          "thu": "Thu",
+          "tue": "Tue",
+          "wed": "Wed"
+        },
+        "deltaFlat": "Same as last week so far",
+        "deltaLess": "{{diff}} less than last week so far",
+        "deltaMore": "{{diff}} more than last week so far",
+        "empty": "No spend recorded yet",
+        "last7dFallback": "Last 7 days",
+        "lastWeek": "Last week",
+        "legacyFallbackNote": "This host only reports a 7-day rolling total. Update the host to view daily breakdown.",
+        "legacyTotalLine": "Last 7 days total: {{usd}}",
+        "loadFailed": "Could not load spend and anomalies",
+        "loading": "Loading spend and anomalies…",
+        "noAnomalies": "No anomalies",
+        "openFullModels": "Open full bill in Model Routing Center",
+        "partialEstimatedNote": "Includes about {{usd}} estimated from token counts.",
+        "subscriptionExtraLine": "Plus {{count}} subscription calls, not billed in USD",
+        "subscriptionOnlyLine": "{{count}} subscription calls, not billed in USD",
+        "table": {
+          "day": "Day",
+          "notes": "Notes",
+          "subCalls": "{{count}} subscription",
+          "unpricedCalls": "{{count}} unpriced"
+        },
+        "thisWeek": "This week",
+        "title": "Spend & anomalies",
+        "today": "Today",
+        "unpricedHonestNote": "{{count}} calls had no model price set and are not included in the dollar total."
+      }
     },
     "warroom": {
       "rosterAria": "Channel members",

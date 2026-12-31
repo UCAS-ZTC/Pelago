@@ -85,6 +85,8 @@ export function PelagoDashboardSectionContent({
           botNameById={state.botNameById}
           chiefBot={state.chiefBot}
           orgState={org.state}
+          orgLoading={org.loading}
+          orgError={org.error}
           pendingApprovalCount={state.pendingApprovalCount}
           activeRuleCount={state.activeRuleCount}
           recentEventCount={eventsData.events.length}

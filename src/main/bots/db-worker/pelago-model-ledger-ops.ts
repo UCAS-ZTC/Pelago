@@ -16,6 +16,7 @@ export const PELAGO_MODEL_LEDGER_OPS = [
   'readCompanySpendTotals',
   'readAllSpendTotalsSnapshot',
   'summarizeUsage',
+  'summarizeDailyUsage',
   'readSessionSpendUsd',
   'readSessionsSpendUsd',
   'readSessionUsage',

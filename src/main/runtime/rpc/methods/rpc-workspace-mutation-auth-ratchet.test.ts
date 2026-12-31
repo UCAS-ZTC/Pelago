@@ -236,6 +236,7 @@ const READ_ONLY_PRIVILEGED_WORKSPACE_RPC_ALLOWLIST = new Set([
   'pelago.artifacts.previewOffice',
   'pelago.digest.status',
   'pelago.models.catalog',
+  'pelago.models.finopsDaily',
   'pelago.models.finopsSummary',
   'pelago.models.policyGet',
   // plugins.* read-only (all writes are permission:'host-admin')

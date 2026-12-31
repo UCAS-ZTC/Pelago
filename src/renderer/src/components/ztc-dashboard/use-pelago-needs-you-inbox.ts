@@ -3,7 +3,11 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { useLiveAccessRequests } from '@/components/activity/inbox/use-live-access-requests'
 import { useLiveDashboardSnapshot } from '@/components/dashboard/snapshot/useLiveDashboardSnapshot'
 import type { PelagoPipelinesRpcTarget } from '@/components/pelago-pipelines/pelago-pipelines-client'
-import { useWorkflowDrafts } from '@/components/pelago-workflows/pelago-workflow-drafts-store'
+import {
+  refreshWorkflowDrafts,
+  useWorkflowDrafts,
+  type WorkflowDraftsState
+} from '@/components/pelago-workflows/pelago-workflow-drafts-store'
 import { useIntlLocale, useTranslate } from '@/i18n/use-translate'
 import { readBotItemsNeedingOwner } from '@/lib/bot-catalog-snapshot'
 import { botTarget } from '@/lib/bot-hosts'
@@ -41,15 +45,19 @@ export function usePelagoNeedsYouInbox({
   items: PelagoNeedsYouItem[]
   dashboardCards: readonly DashboardCard[]
   botItemsLoading: boolean
+  botItemsError: string | null
+  workflowDraftsStatus: WorkflowDraftsState['status']
   refreshBotItems: () => Promise<void>
+  refreshWorkflowDrafts: () => Promise<void>
 } {
   const t = useTranslate()
   const dashboard = useLiveDashboardSnapshot()
   const accessRequests = useLiveAccessRequests()
   const intlLocale = useIntlLocale()
-  const { drafts: workflowDrafts } = useWorkflowDrafts({ hostId, target })
+  const { drafts: workflowDrafts, status: workflowDraftsStatus } = useWorkflowDrafts({ hostId, target })
   const [botNeedsYou, setBotNeedsYou] = useState<BotNeedsYouEntry[]>([])
   const [botItemsLoading, setBotItemsLoading] = useState(false)
+  const [botItemsError, setBotItemsError] = useState<string | null>(null)
   const seqRef = useRef(0)
   const activeHostIdRef = useRef(hostId)
   const botsRef = useRef(bots)
@@ -78,13 +86,16 @@ export function usePelagoNeedsYouInbox({
     )
     if (currentBots.length === 0) {
       setBotNeedsYou([])
+      setBotItemsError(null)
       setBotItemsLoading(false)
       return
     }
     setBotItemsLoading(true)
+    setBotItemsError(null)
     await runWithFinally(
       async () => {
         const collected: BotNeedsYouEntry[] = []
+        let firstError: string | null = null
         for (let i = 0; i < currentBots.length; i += BOT_FETCH_BATCH_SIZE) {
           if (seq !== seqRef.current || activeHostIdRef.current !== hostId) {
             return
@@ -98,22 +109,32 @@ export function usePelagoNeedsYouInbox({
                   'bots.items.owner.list',
                   { botId: bot.id, summary: true }
                 )
-                return res.items
-                  .filter((item) => item.status === 'needs_you')
-                  .map((item) => ({ bot, item }))
-              } catch {
-                return []
+                return {
+                  entries: res.items
+                    .filter((item) => item.status === 'needs_you')
+                    .map((item) => ({ bot, item })),
+                  error: null as string | null
+                }
+              } catch (err) {
+                return {
+                  entries: [] as BotNeedsYouEntry[],
+                  error: err instanceof Error ? err.message : String(err)
+                }
               }
             })
           )
-          for (const entryList of results) {
-            collected.push(...entryList)
+          for (const result of results) {
+            collected.push(...result.entries)
+            if (!firstError && result.error) {
+              firstError = result.error
+            }
           }
         }
         if (seq !== seqRef.current || activeHostIdRef.current !== hostId) {
           return
         }
         setBotNeedsYou(collected)
+        setBotItemsError(firstError)
       },
       () => {
         if (seq === seqRef.current && activeHostIdRef.current === hostId) {
@@ -123,8 +144,14 @@ export function usePelagoNeedsYouInbox({
     )
   }, [hostId])
 
+  const reloadWorkflowDrafts = useCallback(
+    () => (target ? refreshWorkflowDrafts(hostId) : Promise.resolve()),
+    [hostId, target]
+  )
+
   useEffect(() => {
     setBotNeedsYou([])
+    setBotItemsError(null)
     void refreshBotItems()
     return onBotsChanged(() => void refreshBotItems(), hostId, { kinds: ['items'] })
   }, [candidateBotsKey, hostId, refreshBotItems])
@@ -148,5 +175,13 @@ export function usePelagoNeedsYouInbox({
     [accessRequests, botNameById, botNeedsYou, dashboard.cards, hostId, intlLocale, liveBotById, minute, orgState, t, workflowDrafts]
   )
 
-  return { items, dashboardCards: dashboard.cards, botItemsLoading, refreshBotItems }
+  return {
+    items,
+    dashboardCards: dashboard.cards,
+    botItemsLoading,
+    botItemsError,
+    workflowDraftsStatus,
+    refreshBotItems,
+    refreshWorkflowDrafts: reloadWorkflowDrafts
+  }
 }

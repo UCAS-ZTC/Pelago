@@ -117,6 +117,23 @@ export type UnifiedRunTodaySummary = {
   running: number
 }
 
+export type UnifiedRunRangeSummary = {
+  done: number
+  failed: number
+  /** True when at least one source reached its server scan cap within the requested window. */
+  truncated?: boolean
+}
+
+export type UnifiedRunFailingSchedule = {
+  automationId: string
+  automationName: string
+  botId: string | null
+  botName: string | null
+  consecutiveFailures: number
+  latestRunId: string
+  latestOccurredAt: number
+}
+
 export type UnifiedRunsCursor = {
   beforeTime: number
   beforeId: string
@@ -126,6 +143,10 @@ export type UnifiedRunsPageResponse = {
   items: UnifiedRunItem[]
   nextCursor: string | null
   todaySummary: UnifiedRunTodaySummary
+  /** Optional done/failed totals over the caller's `[sinceMs, untilMs]` window (present on hosts supporting briefing home). */
+  rangeSummary?: UnifiedRunRangeSummary
+  /** Optional enabled scheduled tasks whose latest consecutive finished runs failed (>= 2 in a row). */
+  failingSchedules?: UnifiedRunFailingSchedule[]
   sourceErrors: UnifiedRunSourceError[]
   /** Plain-language summary rendered on the host in the owner's UI language for CLI and native tools. */
   formattedText?: string

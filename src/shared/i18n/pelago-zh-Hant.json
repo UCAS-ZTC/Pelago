@@ -7564,7 +7564,137 @@
       "needsYou": {
         "inspect": "檢視詳情"
       },
-      "summaryFailedSchedules": "{{bots}} 位員工 · {{failed}} 項自動工作沒有完成"
+      "summaryFailedSchedules": "{{bots}} 位員工 · {{failed}} 項自動工作沒有完成",
+      "decisions": {
+        "action": {
+          "details": "檢視詳情",
+          "openSession": "開啟工作階段",
+          "reply": "回覆",
+          "reviewPlan": "檢視方案",
+          "reviewRequest": "檢視申請",
+          "reviewResult": "檢視結果",
+          "view": "檢視"
+        },
+        "actor": {
+          "agent": "程式工作階段",
+          "schedule": "排程任務",
+          "system": "Pelago"
+        },
+        "ago": {
+          "days": "{{count}} 天前",
+          "hours": "{{count}} 小時前",
+          "justNow": "剛剛",
+          "minutes": "{{count}} 分鐘前"
+        },
+        "allDialogDesc": "依類型排列，同類中等候最久的在前。",
+        "allDialogTitle": "全部等我拍板（{{count}}）",
+        "approvalDialogTitle": "處理核准申請",
+        "category": {
+          "approve": "待核准",
+          "reply": "等回覆",
+          "stuck": "已卡住"
+        },
+        "categoryEmpty": "這類事項已處理完",
+        "empty": "沒有等你拍板的事",
+        "filterAria": "依類型篩選",
+        "loadFailed": "未能讀取待辦",
+        "loadMore": "繼續顯示（還有 {{remaining}} 件）",
+        "loading": "正在讀取待辦…",
+        "openChat": "開啟對話",
+        "partialLoadFailed": "未能讀取部分待辦。",
+        "tab": {
+          "all": "全部"
+        },
+        "title": "等我拍板",
+        "viewAll": "檢視全部"
+      },
+      "emergencyStop": {
+        "allPaused": "已全部暫停",
+        "readFailed": "暫停狀態讀取失敗",
+        "resumeAll": "全部恢復",
+        "stopLabel": "停止自動執行"
+      },
+      "results": {
+        "allResults": "全部結果",
+        "col": {
+          "employee": "員工",
+          "file": "交付檔案",
+          "outcome": "結果",
+          "task": "任務",
+          "time": "時間"
+        },
+        "digestDialogSubtitle": "每日簡報",
+        "doneCount": "完成 {{count}} 件",
+        "empty": "還沒有任務結果",
+        "emptyHint": "任務完成後，可以在這裡直接開啟檔案。",
+        "failedCount": "失敗 {{count}} 件",
+        "loadFailed": "未能讀取任務結果",
+        "loading": "正在讀取任務結果…",
+        "noFileAria": "沒有檔案",
+        "openFileAria": "開啟 {{name}}",
+        "partialLoadFailed": "未能讀取部分任務結果。",
+        "statusDone": "已完成",
+        "statusFailed": "失敗",
+        "systemActor": "Pelago",
+        "timeToday": "今天 {{time}}",
+        "timeYesterday": "昨天 {{time}}",
+        "title": "昨天至今"
+      },
+      "spend": {
+        "allEstimatedNote": "金額依用量估算，實際以服務商帳單為準。",
+        "anomaly": {
+          "budgetCheck": "請到模型路由中心檢視預算設定",
+          "budgetNear": "{{name}} 預算快用完了",
+          "budgetReached": "{{name}} 已達到預算上限",
+          "budgetUsedPct": "已用預算 {{pct}}%",
+          "openModels": "模型路由中心",
+          "scheduleFailed": "{{name}} 連續失敗 {{count}} 次",
+          "scheduleMeta": "排程任務",
+          "scheduleMetaWithBot": "排程任務 · {{bot}}",
+          "spendSpike": "昨天比前天多花了 {{diff}}",
+          "spendSpikeHonest": "只有每日總額，無法確定是哪項任務。",
+          "viewTask": "檢視任務",
+          "yesterdayTasks": "昨天的任務"
+        },
+        "attentionHeading": "需要留意",
+        "dailyDetails": "每日明細",
+        "dailyDialogDesc": "依本地日期統計本週與上週的每日花費（美元）。",
+        "dailyDialogTitle": "每日花費明細",
+        "day": {
+          "fri": "週五",
+          "mon": "週一",
+          "sat": "週六",
+          "sun": "週日",
+          "thu": "週四",
+          "tue": "週二",
+          "wed": "週三"
+        },
+        "deltaFlat": "與上週同期持平",
+        "deltaLess": "比上週同期少 {{diff}}",
+        "deltaMore": "比上週同期多 {{diff}}",
+        "empty": "還沒有花費記錄",
+        "last7dFallback": "近 7 天",
+        "lastWeek": "上週",
+        "legacyFallbackNote": "目前主機版本僅支援近 7 天合計，更新主機後可檢視每日明細。",
+        "legacyTotalLine": "近 7 天合計：{{usd}}",
+        "loadFailed": "未能讀取花費與異常",
+        "loading": "正在讀取花費與異常…",
+        "noAnomalies": "沒有異常",
+        "openFullModels": "前往模型路由中心看完整帳單",
+        "partialEstimatedNote": "其中約 {{usd}} 為估算金額。",
+        "subscriptionExtraLine": "另有 {{count}} 次包月使用，不計金額",
+        "subscriptionOnlyLine": "共有 {{count}} 次包月使用，不計金額",
+        "table": {
+          "day": "日期",
+          "notes": "說明",
+          "subCalls": "{{count}} 次包月",
+          "unpricedCalls": "{{count}} 次未設價"
+        },
+        "thisWeek": "本週",
+        "title": "花費與異常",
+        "today": "今天",
+        "unpricedHonestNote": "有 {{count}} 次呼叫未設定模型價格，未計入美元總額。"
+      }
     },
     "warroom": {
       "rosterAria": "頻道成員",

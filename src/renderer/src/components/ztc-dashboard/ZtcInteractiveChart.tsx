@@ -47,6 +47,12 @@ export function ZtcInteractiveChart({
   xLabel,
   yLabel,
   unit,
+  valuePrefix,
+  formatValue,
+  seriesColorVars,
+  highlightCategory,
+  legendPosition = 'bottom',
+  hideHeaderHint = false,
   series,
   onSelectPoint
 }: {
@@ -57,6 +63,12 @@ export function ZtcInteractiveChart({
   xLabel?: string
   yLabel?: string
   unit?: string
+  valuePrefix?: string
+  formatValue?: (val: number) => string
+  seriesColorVars?: readonly string[]
+  highlightCategory?: string
+  legendPosition?: 'bottom' | 'top'
+  hideHeaderHint?: boolean
   series: readonly ZtcChartSeries[]
   onSelectPoint?: (selection: ZtcChartSelection) => void
 }): React.JSX.Element {
@@ -64,12 +76,15 @@ export function ZtcInteractiveChart({
   const [hiddenIds, setHiddenIds] = useState<string[]>([])
   const [hovered, setHovered] = useState<CartesianHoverState | null>(null)
 
+  const colorForIndex = (entry: ZtcChartSeries, idx: number): string =>
+    seriesColorVars?.[idx] ?? chartSeriesColor(entry.colorToken, idx)
+
   const visibleSeries = useMemo(
     () =>
       series
-        .map((entry, idx) => ({ entry, color: chartSeriesColor(entry.colorToken, idx) }))
+        .map((entry, idx) => ({ entry, color: seriesColorVars?.[idx] ?? chartSeriesColor(entry.colorToken, idx) }))
         .filter(({ entry }) => !hiddenIds.includes(entry.id)),
-    [hiddenIds, series]
+    [hiddenIds, series, seriesColorVars]
   )
 
   const toggleSeries = (id: string) => {
@@ -171,36 +186,90 @@ export function ZtcInteractiveChart({
 
   const primary = visibleSeries[0]
   const hasData = visibleSeries.some(({ entry }) => entry.points.length > 0)
+  const legendNode =
+    !isPie && series.length > 1 ? (
+      <div
+        className={cn(
+          'flex flex-wrap items-center gap-2',
+          legendPosition === 'top' ? 'justify-end' : 'justify-start'
+        )}
+      >
+        {series.map((entry, idx) => {
+          const hidden = hiddenIds.includes(entry.id)
+          return (
+            <button
+              key={entry.id}
+              type="button"
+              onClick={() => toggleSeries(entry.id)}
+              className={cn(
+                'inline-flex items-center gap-1.5 rounded-full border border-border px-2 py-0.5 text-2xs transition-opacity focus-visible:outline-2 focus-visible:outline-ring',
+                hidden ? 'opacity-40' : 'opacity-100 hover:bg-muted/50'
+              )}
+            >
+              <span
+                className="size-2 rounded-xs"
+                style={{ backgroundColor: colorForIndex(entry, idx) }}
+              />
+              <span>{entry.name}</span>
+            </button>
+          )
+        })}
+      </div>
+    ) : null
 
   return (
     <div className="flex flex-col gap-2">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        {title ? <div className="text-xs font-medium text-foreground">{title}</div> : <span />}
-        <div className="min-h-4 text-2xs text-muted-foreground tabular-nums">
-          {hovered ? (
-            <span className="inline-flex items-center gap-1.5 text-foreground">
+        {title ? (
+          <div className="text-xs font-medium text-foreground">{title}</div>
+        ) : legendPosition === 'top' && hovered ? (
+          <div className="min-h-4 text-2xs text-foreground tabular-nums">
+            <span className="inline-flex items-center gap-1.5">
               <span
                 className="inline-block size-2 rounded-full"
                 style={{ backgroundColor: hovered.color }}
               />
               <span className="font-medium">{hovered.point.label ?? hovered.point.x}</span>
               <span>
-                {formatAxisNumber(hovered.point.y)}
-                {unit ? ` ${unit}` : ''}
-                {hovered.pct !== undefined ? ` (${hovered.pct.toFixed(1)}%)` : ''}
+                {formatValue
+                  ? formatValue(hovered.point.y)
+                  : `${valuePrefix ?? ''}${formatAxisNumber(hovered.point.y)}${unit ? ` ${unit}` : ''}`}
               </span>
-              {hovered.point.drillDown ? (
-                <span className="text-primary">
-                  · {t('ztc.cards.chart.clickToInspect', 'Click to inspect')}
+            </span>
+          </div>
+        ) : (
+          <span />
+        )}
+        {legendPosition === 'top' ? (
+          legendNode
+        ) : (
+          <div className="min-h-4 text-2xs text-muted-foreground tabular-nums">
+            {hovered ? (
+              <span className="inline-flex items-center gap-1.5 text-foreground">
+                <span
+                  className="inline-block size-2 rounded-full"
+                  style={{ backgroundColor: hovered.color }}
+                />
+                <span className="font-medium">{hovered.point.label ?? hovered.point.x}</span>
+                <span>
+                  {formatValue
+                    ? formatValue(hovered.point.y)
+                    : `${valuePrefix ?? ''}${formatAxisNumber(hovered.point.y)}${unit ? ` ${unit}` : ''}`}
+                  {hovered.pct !== undefined ? ` (${hovered.pct.toFixed(1)}%)` : ''}
                 </span>
-              ) : null}
-            </span>
-          ) : (
-            <span>
-              {yLabel ?? t('ztc.cards.chart.clickAnyPoint', 'Click any point for details')}
-            </span>
-          )}
-        </div>
+                {hovered.point.drillDown ? (
+                  <span className="text-primary">
+                    · {t('ztc.cards.chart.clickToInspect', 'Click to inspect')}
+                  </span>
+                ) : null}
+              </span>
+            ) : hideHeaderHint ? null : (
+              <span>
+                {yLabel ?? t('ztc.cards.chart.clickAnyPoint', 'Click any point for details')}
+              </span>
+            )}
+          </div>
+        )}
       </div>
 
       {!hasData ? (
@@ -242,6 +311,9 @@ export function ZtcInteractiveChart({
           plotH={plotH}
           xLabel={xLabel}
           unit={unit}
+          valuePrefix={valuePrefix}
+          formatValue={formatValue}
+          highlightCategory={highlightCategory}
           categories={categories}
           xLabelIndices={xLabelIndices}
           visibleSeries={visibleSeries}
@@ -252,30 +324,7 @@ export function ZtcInteractiveChart({
         />
       ) : null}
 
-      {!isPie && series.length > 1 ? (
-        <div className="flex flex-wrap items-center gap-1.5">
-          {series.map((entry, idx) => {
-            const hidden = hiddenIds.includes(entry.id)
-            return (
-              <button
-                key={entry.id}
-                type="button"
-                onClick={() => toggleSeries(entry.id)}
-                className={cn(
-                  'inline-flex items-center gap-1.5 rounded-full border border-border px-2 py-0.5 text-2xs transition-opacity focus-visible:outline-2 focus-visible:outline-ring',
-                  hidden ? 'opacity-40' : 'opacity-100 hover:bg-muted/50'
-                )}
-              >
-                <span
-                  className="size-2 rounded-full"
-                  style={{ backgroundColor: chartSeriesColor(entry.colorToken, idx) }}
-                />
-                <span>{entry.name}</span>
-              </button>
-            )
-          })}
-        </div>
-      ) : null}
+      {legendPosition === 'bottom' ? legendNode : null}
     </div>
   )
 }

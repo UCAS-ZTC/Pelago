@@ -76,7 +76,7 @@ export const PELAGO_ORG_METHODS = [
         pendingDelegationQuestions
       ] = await Promise.all([
         readZtcSharedDefaults(),
-        context.runtime.pelagoOrg.listOwnerProposals(50),
+        context.runtime.pelagoOrg.listOwnerProposals(120),
         context.runtime.pelagoOrg.listManagerProposals(),
         context.runtime.pelagoOrg.listAudits(params.auditLimit ?? 40),
         context.runtime.pelagoOrg.listDelegations({
@@ -89,7 +89,7 @@ export const PELAGO_ORG_METHODS = [
         context.runtime.pelagoOrg.listDelegationQuestions?.({
           openOnly: true,
           ownerOnly: true,
-          limit: 50
+          limit: 100
         }) ?? Promise.resolve([])
       ])
       const enrichedDelegations = await enrichDelegationsWithLiveProgress(

@@ -79,7 +79,7 @@ export function fetchPelagoOrgState(
 ): Promise<PelagoOrgStateSnapshot> {
   return callRuntimeRpc(target, 'bots.org.state', {
     auditLimit: 40,
-    delegationLimit: 60,
+    delegationLimit: 100,
     includeSettledDelegations: true
   })
 }

@@ -30,7 +30,9 @@ export function PelagoBriefingHeader({
   showOverview,
   refreshBusy,
   centered = false,
+  briefingDateText,
   digestSlot,
+  emergencyStopSlot,
   onToggleOverview,
   onRefresh
 }: {
@@ -46,7 +48,10 @@ export function PelagoBriefingHeader({
   showOverview: boolean
   refreshBusy: boolean
   centered?: boolean
+  /** When set, renders the slim greeting + localized date header instead of the legacy status summary line. */
+  briefingDateText?: string
   digestSlot?: React.ReactNode
+  emergencyStopSlot?: React.ReactNode
   onToggleOverview: () => void
   onRefresh: () => void
 }): React.JSX.Element {
@@ -107,21 +112,35 @@ export function PelagoBriefingHeader({
       className={
         centered
           ? 'flex flex-col items-center gap-3 text-center'
-          : 'flex flex-wrap items-end justify-between gap-3'
+          : 'flex flex-wrap items-center justify-between gap-3'
       }
     >
-      <div className="min-w-0 space-y-0.5">
-        <h2
-          className={
-            centered
-              ? 'break-words text-xl font-semibold tracking-tight text-foreground'
-              : 'break-words text-lg font-semibold tracking-tight text-foreground'
-          }
-        >
-          {t(greeting.key, greeting.fallback, { name: founder.label })}
-        </h2>
-        <p className="text-xs text-muted-foreground tabular-nums">{summary}</p>
-      </div>
+      {briefingDateText && !centered ? (
+        <div className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-0.5">
+          <h2 className="break-words text-xl font-semibold tracking-tight text-foreground">
+            {t(greeting.key, greeting.fallback, { name: founder.label })}
+          </h2>
+          <span
+            data-pelago-briefing-date=""
+            className="text-sm text-muted-foreground tabular-nums"
+          >
+            {briefingDateText}
+          </span>
+        </div>
+      ) : (
+        <div className="min-w-0 space-y-0.5">
+          <h2
+            className={
+              centered
+                ? 'break-words text-xl font-semibold tracking-tight text-foreground'
+                : 'break-words text-lg font-semibold tracking-tight text-foreground'
+            }
+          >
+            {t(greeting.key, greeting.fallback, { name: founder.label })}
+          </h2>
+          <p className="text-xs text-muted-foreground tabular-nums">{summary}</p>
+        </div>
+      )}
       <div className="flex flex-wrap items-center gap-1.5">
         {digestSlot}
         <Button
@@ -147,6 +166,12 @@ export function PelagoBriefingHeader({
             aria-hidden
           />
         </Button>
+        {emergencyStopSlot ? (
+          <>
+            <span className="mx-1 h-4 w-px shrink-0 bg-border" aria-hidden />
+            {emergencyStopSlot}
+          </>
+        ) : null}
       </div>
     </div>
   )
