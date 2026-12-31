@@ -19,7 +19,8 @@ function readmeFiles(root) {
         .sort()
         .map((name) => path.posix.join('docs', 'readme', name))
     : []
-  return ['README.md', ...translated]
+  const english = existsSync(path.join(root, 'README.en.md')) ? ['README.en.md'] : []
+  return ['README.md', ...english, ...translated]
 }
 
 // Bound ls-files to referenced pathspecs; full-tree output overflows the child buffer.
