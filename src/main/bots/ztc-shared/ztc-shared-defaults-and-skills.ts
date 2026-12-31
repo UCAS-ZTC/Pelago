@@ -232,12 +232,14 @@ export async function buildZtcTeamRosterSection(
   selfBotId: string, allBots: readonly Bot[],
   fs: Pick<BotHomeFilesystem, 'readText'> = localBotHomeFilesystem,
   botsRoot: string = botsRootFolder(),
-  departments?: readonly PelagoDepartmentRecord[], locale?: string, sessionAgent?: BotAgent
+  departments?: readonly PelagoDepartmentRecord[], locale?: string, sessionAgent?: BotAgent,
+  hasGitRepos?: boolean
 ): Promise<string | null> {
   const defaults = await readZtcSharedDefaults(fs, botsRoot)
   return buildPelagoOrgRosterSection({
     selfBotId, sessionAgent, allBots, departments, orgTerminology: defaults.orgTerminology,
-    locale, includeTeamRoster: defaults.injectTeamRoster, policy: defaults.governancePolicy, fs, botsRoot
+    locale, includeTeamRoster: defaults.injectTeamRoster, policy: defaults.governancePolicy, fs, botsRoot,
+    ...(hasGitRepos !== undefined ? { hasGitRepos } : {})
   })
 }
 
@@ -248,7 +250,8 @@ export async function appendZtcTeamRoster(
   listDepartments?: () => Promise<readonly PelagoDepartmentRecord[]>,
   locale?: string,
   sessionAgent?: BotAgent,
-  includeVaultMetadata = true
+  includeVaultMetadata = true,
+  hasGitRepos?: boolean
 ): Promise<string | null> {
   if (!base || !bot) {
     return base
@@ -261,7 +264,16 @@ export async function appendZtcTeamRoster(
       ? [selfDeptId, ...ancestorDepartmentsOf(departments, selfDeptId).map((d) => d.deptId)]
       : selfDeptId
   const [roster, vaultSection] = await Promise.all([
-    buildZtcTeamRosterSection(bot.id, allBots, undefined, undefined, departments, locale, sessionAgent).catch(() => null),
+    buildZtcTeamRosterSection(
+      bot.id,
+      allBots,
+      undefined,
+      undefined,
+      departments,
+      locale,
+      sessionAgent,
+      hasGitRepos
+    ).catch(() => null),
     includeVaultMetadata
       ? buildPelagoVaultMetadataSection(bot.id, deptLineage, sessionAgent ?? bot.agent).catch(() => null)
       : Promise.resolve(null)

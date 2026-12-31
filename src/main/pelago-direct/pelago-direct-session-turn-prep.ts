@@ -1,11 +1,13 @@
 // Pure turn/tool-assembly and live-accessor helpers extracted from `pelago-direct-session-turn.ts`.
 import type { Bot } from '../../shared/bot-types'
+import type { PelagoDepartmentRecord } from '../../shared/ztc-bots/pelago-department-schema'
 import { effectiveBotAuthority } from '../../shared/ztc-bots/pelago-org-authority'
 import { listSubtreeBotIds } from '../../shared/ztc-bots/pelago-org-tree'
 import type { PelagoGovernancePolicy } from '../../shared/ztc-bots/pelago-org-schema'
 import type { PelagoWebAccessPolicy } from '../../shared/ztc-bots/pelago-web-access-policy'
 import { resolveEffectiveWebAccessPolicy } from '../../shared/ztc-bots/pelago-web-access-policy'
 import { readZtcSharedDefaults } from '../bots/ztc-shared/ztc-shared-defaults-and-skills'
+import { resolveBotPromptCapabilities } from '../bots/bot-prompt-capabilities'
 import type { ModelFabricRuntimeService } from '../model-fabric/model-fabric-runtime-service'
 import { resolveStructuredWorkerIdentityForSession } from '../runtime/orchestration/terminal-authority/structured-sessions/structured-worker-authority'
 import { resolveLiveDirectBotToolsToken } from './pelago-direct-bot-token'
@@ -204,10 +206,14 @@ export async function assembleTurnToolsAndBudget(input: {
     args.readOnlyMode === null && input.actsForOwner && !input.personaUnavailable
   const hasControlledBrowser = hasWebAccess && isHostControlledBrowserAvailable()
   let hasSubordinates: boolean | undefined
+  let departments: readonly PelagoDepartmentRecord[] = []
   if (input.liveBot && input.isBotHomeSession && args.listBots) {
-    const depts = await args.listDepartments?.().catch(() => [])
-    hasSubordinates = listSubtreeBotIds(args.listBots(), input.liveBot.id, depts).length > 0
+    departments = (await args.listDepartments?.().catch(() => [])) ?? []
+    hasSubordinates = listSubtreeBotIds(args.listBots(), input.liveBot.id, departments).length > 0
   }
+  const promptCaps = input.liveBot
+    ? await resolveBotPromptCapabilities({ bot: input.liveBot, departments }).catch(() => undefined)
+    : undefined
   const isAutomationRunSession =
     args.pelagoDirectCollab?.isAutomationRunSession?.(args.sessionId) === true
   const collabTools = selectDirectCollabToolsForSession({
@@ -266,7 +272,9 @@ export async function assembleTurnToolsAndBudget(input: {
     hasWebAccess,
     hasControlledBrowser,
     hasVaultProxy,
+    hasSavedServices: promptCaps?.hasSavedServices,
     hasA2aCollab,
+    hasA2aPeers: promptCaps?.hasA2aPeers,
     interactionMode: args.interactionMode,
     liveStandingInstructions: input.liveStandingInstructions,
     compactMode: compactToolsActive,

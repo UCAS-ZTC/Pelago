@@ -1,6 +1,7 @@
 // Regression fence: startup and bootstrap instructions give pelago-direct, antigravity, and codex
 // employees the same rules across every org tier; only native tool names vs CLI command names differ.
 import { describe, expect, it } from 'vitest'
+import { loadCanonicalGuides } from '../../cli/skills/bundled-skill-guide-table'
 import type { Bot, BotAgent } from '../../shared/bot-types'
 import { BOT_QUIET_MARKER } from '../../shared/bot-quiet-result'
 import type { PelagoDepartmentRecord } from '../../shared/ztc-bots/pelago-department-schema'
@@ -160,6 +161,14 @@ describe('startup and bootstrap instruction parity across pelago-direct, antigra
     } as unknown as Bot
     const fs = { readText: async () => null }
 
+    const guides = await loadCanonicalGuides()
+    const codingGuide =
+      guides
+        .find((g) => g.name === 'orca-cli')
+        ?.references.find((ref) => ref.name === 'employee-coding')?.markdown ?? ''
+    expect(codingGuide).toContain('code_task_start')
+    expect(codingGuide).toContain('orchestration worker-start --worktree new-child')
+
     for (const agent of ENGINES) {
       const chief = {
         id: 'chief-1',
@@ -168,6 +177,14 @@ describe('startup and bootstrap instruction parity across pelago-direct, antigra
         folder: 'lin',
         org: { role: 'chief', departmentId: 'dept-ops' }
       } as unknown as Bot
+      const preamble = buildBotPreamble({
+        name: chief.name,
+        agent,
+        soul: 'Coordinate company work.',
+        memory: null,
+        cloudCompat: false,
+        orgTier: 'chief'
+      })
       const section = await buildPelagoOrgRosterSection({
         selfBotId: chief.id,
         sessionAgent: agent,
@@ -178,17 +195,18 @@ describe('startup and bootstrap instruction parity across pelago-direct, antigra
         botsRoot: '/bots'
       })
       expect(section, agent).toBeTruthy()
+      expect(preamble, agent).toContain('--reference employee-coding')
       if (agent === 'pelago-direct') {
         expect(section).toContain('`company_overview`')
         expect(section).toContain('`delegation_dispatch`')
         expect(section).toContain('`teammate_reply`')
-        expect(section).toContain('`code_task_start`')
+        expect(preamble).toContain('`code_task_start`')
       } else {
         expect(section).toContain('bot overview')
         expect(section).toContain('bot dispatch')
         expect(section).toContain('orchestration reply')
-        expect(section).toContain(`--agent ${agent}`)
-        expect(section).not.toContain('--agent pelago-direct')
+        expect(preamble).toContain(`--agent ${agent}`)
+        expect(preamble).not.toContain('--agent pelago-direct')
       }
     }
   })
