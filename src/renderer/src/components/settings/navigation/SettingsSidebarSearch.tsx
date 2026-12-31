@@ -129,6 +129,7 @@ export function SettingsSearchResultsList({
         <div
           id={listboxId}
           role="listbox"
+          data-focus-behavior="page"
           aria-label={t('settings.search.results', 'Settings search results')}
           className="space-y-0.5"
         >

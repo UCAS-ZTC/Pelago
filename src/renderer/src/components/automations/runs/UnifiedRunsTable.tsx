@@ -1,5 +1,5 @@
 // Scrollable table rendering merged automatic + delegated runs with keyset load-more.
-import React, { useEffect, useRef } from 'react'
+import React, { useCallback, useEffect, useMemo, useRef } from 'react'
 import { Loader2 } from 'lucide-react'
 import { RailPageScroll } from '@/components/rail-page/RailPage'
 import { Badge } from '@/components/ui/badge'
@@ -7,8 +7,16 @@ import { Button } from '@/components/ui/button'
 import { useIntlLocale, useTranslate } from '@/i18n/use-translate'
 import { cn } from '@/lib/class-names'
 import { LIST_TABLE_SPAN_TRACKS_CLASS } from '@/lib/list-interaction/list-table-layout'
+import {
+  LOCAL_EXECUTION_HOST_ID,
+  normalizeExecutionHostId
+} from '../../../../../shared/execution-host/execution-host'
 import type { UnifiedRunItem } from '../../../../../shared/automations/unified-run-history'
+import { automationRowHostId } from '../automations-page-navigation'
+import type { AutomationListRow } from '../listing/automation-list-row-identity'
 import { formatAutomationDateTime } from '../automation-page-parts'
+import { automationRunFocusKey } from './automations-reveal-run'
+import { useRevealAutomationRun } from './use-reveal-automation-run'
 import {
   UnifiedRunCostCell,
   UnifiedRunDeliverablesCell,
@@ -21,8 +29,11 @@ import {
 // What | Who | When | Duration | Outcome | Cost | Deliverables
 const UNIFIED_RUNS_GRID_CLASS = `grid ${LIST_TABLE_SPAN_TRACKS_CLASS} grid-cols-[minmax(12rem,1.9fr)_minmax(6rem,0.8fr)_minmax(7.5rem,0.9fr)_minmax(4.25rem,0.55fr)_minmax(6.5rem,0.85fr)_minmax(4.5rem,0.6fr)_minmax(7rem,0.95fr)] gap-3`
 
+const EMPTY_ROWS: readonly AutomationListRow[] = []
+
 export function UnifiedRunsTable({
   items,
+  rows = EMPTY_ROWS,
   loading,
   loadingMore,
   hasMore,
@@ -32,6 +43,7 @@ export function UnifiedRunsTable({
   onOpenRun
 }: {
   items: readonly UnifiedRunItem[]
+  rows?: readonly AutomationListRow[]
   loading: boolean
   loadingMore: boolean
   hasMore: boolean
@@ -43,6 +55,48 @@ export function UnifiedRunsTable({
   const t = useTranslate()
   const intlLocale = useIntlLocale()
   const loadMoreGuardRef = useRef(false)
+  const listContainerRef = useRef<HTMLDivElement>(null)
+
+  const rowKeyByHostAndAutomation = useMemo(() => {
+    const map = new Map<string, string>()
+    for (const row of rows) {
+      const hostId = automationRowHostId(row) ?? LOCAL_EXECUTION_HOST_ID
+      map.set(`${hostId}\0${row.automation.id}`, row.key)
+    }
+    return map
+  }, [rows])
+
+  const focusMeta = useMemo(
+    () =>
+      items.map((item) => {
+        if (item.openTarget.kind !== 'automation_run') {
+          return { runId: undefined, runKey: undefined }
+        }
+        const hostId =
+          (item.hostId ? normalizeExecutionHostId(item.hostId) : null) ?? LOCAL_EXECUTION_HOST_ID
+        const rowKey = rowKeyByHostAndAutomation.get(`${hostId}\0${item.openTarget.automationId}`)
+        return {
+          runId: item.openTarget.runId,
+          runKey: rowKey ? automationRunFocusKey(rowKey, item.openTarget.runId) : undefined
+        }
+      }),
+    [items, rowKeyByHostAndAutomation]
+  )
+
+  const indexOfRun = useCallback(
+    (runId: string, runKey: string | undefined) =>
+      focusMeta.findIndex((meta) =>
+        runKey ? meta.runKey === runKey || (meta.runKey === undefined && meta.runId === runId) : meta.runId === runId
+      ),
+    [focusMeta]
+  )
+  const scrollToRunIndex = useCallback((index: number) => {
+    const button = listContainerRef.current?.querySelectorAll<HTMLButtonElement>(
+      '[data-testid="unified-runs-row"]'
+    )[index]
+    button?.scrollIntoView?.({ block: 'nearest' })
+  }, [])
+  useRevealAutomationRun(indexOfRun, scrollToRunIndex)
 
   useEffect(() => {
     if (!loadingMore) {
@@ -129,10 +183,11 @@ export function UnifiedRunsTable({
             </div>
           )
         ) : (
-          <div className="flex w-full shrink-0 flex-col">
-            {items.map((item) => {
+          <div ref={listContainerRef} className="flex w-full shrink-0 flex-col">
+            {items.map((item, index) => {
               const rowKey = `${item.hostId ?? 'local'}:${item.id}`
               const subtext = formatUnifiedRunSubtext(item, t)
+              const focus = focusMeta[index]
               return (
                 <button
                   key={rowKey}
@@ -140,6 +195,8 @@ export function UnifiedRunsTable({
                   data-testid="unified-runs-row"
                   data-unified-run-id={item.id}
                   data-unified-run-kind={item.kind}
+                  data-automation-run-id={focus?.runId}
+                  data-automation-run-key={focus?.runKey}
                   className={cn(
                     UNIFIED_RUNS_GRID_CLASS,
                     'items-center border-b border-border/50 rail-page-row-gutter py-2.5 text-left text-sm transition-colors hover:bg-accent hover:text-accent-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none'

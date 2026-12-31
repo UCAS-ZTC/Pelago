@@ -5,6 +5,7 @@ import { Button } from '../../ui/button'
 import { Progress } from '../../ui/progress'
 import { useTranslate } from '@/i18n/use-translate'
 import { openAppHttpLink } from '@/lib/browser/navigation/app-http-link-open'
+import { ContinuityNote } from './UpdateAvailableCardContent'
 
 /** Small on purpose: the news was read before the download began, and this card stays for minutes. */
 export function UpdateDownloadingContent({
@@ -32,6 +33,7 @@ export function UpdateDownloadingContent({
         <MinimizeButton onClick={onCollapse} />
       </div>
       <Progress value={percent} className="h-1.5" />
+      <ContinuityNote />
       <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
         <p className="tabular-nums">
           {t('auto.components.UpdateCard.downloadingPercent', 'Downloading... {{percent}}%', {

@@ -63,6 +63,7 @@ export function PelagoWorkspaceRemoteQuickPanel({
   hasRemoteHosts = false,
   onOpenHostBrowse,
   browseHostKind = 'local',
+  offersServerSshHosts = false,
   actionsDisabled = false,
   onCloseParent
 }: {
@@ -70,6 +71,7 @@ export function PelagoWorkspaceRemoteQuickPanel({
   hasRemoteHosts?: boolean
   onOpenHostBrowse?: () => void
   browseHostKind?: 'local' | 'runtime'
+  offersServerSshHosts?: boolean
   actionsDisabled?: boolean
   onCloseParent?: () => void
 }): React.JSX.Element {
@@ -273,6 +275,27 @@ export function PelagoWorkspaceRemoteQuickPanel({
         onConnectConfigHost={(host) => void connectConfigHost(host)}
         onConnectWsl={(distroName) => void connectWsl(distroName)}
       />
+
+      {offersServerSshHosts ? (
+        <div
+          data-server-ssh-guidance=""
+          role="note"
+          className="rounded-md border border-border/70 bg-muted/40 px-3 py-2 text-xs"
+        >
+          <p className="font-medium text-foreground">
+            {t(
+              'auto.components.sidebar.add.repo.local.start.actions.serverSshTitle',
+              "Project on this server's SSH host"
+            )}
+          </p>
+          <p className="mt-0.5 text-muted-foreground">
+            {t(
+              'auto.components.sidebar.add.repo.local.start.actions.serverSshAddOnThisComputer',
+              'Not available from a server. Add the SSH host on this computer to open its projects.'
+            )}
+          </p>
+        </div>
+      ) : null}
 
       <RemoteQuickActionRows
         wslHostsAcceptNewWork={wslHostsAcceptNewWork}

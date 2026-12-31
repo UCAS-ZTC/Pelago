@@ -489,7 +489,8 @@
       "availableTitle": "Pelago v{{version}} 可以更新了",
       "downloadingTitle": "正在下载 Pelago v{{version}}",
       "close": "收起更新内容",
-      "minimize": "收起"
+      "minimize": "收起",
+      "dismiss": "不再提醒此版本"
     },
     "installOnQuit": {
       "quit": "退出 Pelago"
@@ -1235,7 +1236,8 @@
           "sshImportSynced_other": "已向 Pelago 添加 {{count}} 个主机",
           "pairingCodePlaceholder": "pelago://pair?code=...",
           "sshImportSynced_one": "已向 Pelago 添加 {{count}} 个主机。",
-          "sshImportSynced": "已将 {{value0}} 台主机{{value1}}同步至 Pelago。"
+          "sshImportSynced": "已将 {{value0}} 台主机{{value1}}同步至 Pelago。",
+          "sshConfigPickerPrefillDescription": "选择一个主机来填入表单，或将所有新主机添加到 Pelago 的主机列表。"
         },
         "ForgetSshWorkspaceDialog": {
           "forget": "从 Pelago 中移除"
@@ -2259,6 +2261,11 @@
       "dropTempCopyFailure": {
         "storageFull": "Pelago 存放拖入文件的空间已满，文件没能发出去",
         "tooLarge": "文件太大无法复制，没能发出去"
+      },
+      "cli": {
+        "detail": {
+          "readlinkPermissionDenied": "Pelago 没有权限检查 {{path}}。请检查该路径及其父目录的权限后重试。"
+        }
       }
     },
     "runtime": {
@@ -10563,7 +10570,11 @@
       "diagnosticsReadyDescription": "脱敏诊断文件已就绪（{{size}}）。可在本地打开审查，或在 Pelago GitHub 提交问题。",
       "diagnosticsOpenedDescription": "已打开诊断文件（{{size}}）。可将相关片段附到 Pelago GitHub Issue 中，或丢弃该临时文件。",
       "openGitHubIssue": "前往 GitHub 提交问题",
-      "searchOverviewDescription": "本地隐私状态与脱敏诊断日志包。"
+      "searchOverviewDescription": "本地隐私状态与脱敏诊断日志包。",
+      "searchKeyword": {
+        "bundle": "诊断包",
+        "logs": "日志"
+      }
     },
     "blindReview": {
       "title": "盲审隔离模式（屏蔽第三方插件记忆）",
@@ -11990,7 +12001,9 @@
         "allEmployees": "全部员工",
         "outcome": "结果",
         "allOutcomes": "全部结果",
-        "time": "时间"
+        "time": "时间",
+        "host": "主机",
+        "allHosts": "所有主机"
       },
       "clearFilters": "清空筛选",
       "todayLabel": "今日汇总",

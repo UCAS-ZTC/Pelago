@@ -21,6 +21,7 @@ export function NativeChatFoldedErrorCard({
   folded,
   extraDetails,
   onRetry,
+  primaryAction,
   showModelRouting,
   onOpenModelRouting,
   compact = false,
@@ -30,6 +31,8 @@ export function NativeChatFoldedErrorCard({
   /** Additional raw diagnostics (e.g. providerFrame payload) appended inside the folded details. */
   extraDetails?: string | null
   onRetry?: () => void
+  /** Custom primary action button (e.g. NativeChatInterruptedContinueButton) replacing generic Retry. */
+  primaryAction?: React.ReactNode
   showModelRouting?: boolean
   onOpenModelRouting?: () => void
   /** Compact layout for inline composer notice strips. */
@@ -72,17 +75,18 @@ export function NativeChatFoldedErrorCard({
           </p>
         </div>
         <div className="flex shrink-0 flex-wrap items-center gap-1.5">
-          {onRetry ? (
-            <button
-              type="button"
-              data-native-chat-error-retry=""
-              onClick={onRetry}
-              className="inline-flex h-6 items-center gap-1 rounded-md border border-border bg-card px-2 text-xs font-medium text-foreground transition-colors hover:bg-accent hover:text-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-            >
-              <RotateCcw aria-hidden="true" className="size-3" />
-              <span>{t('pelago.uxGuards.errorRetryAction', 'Retry')}</span>
-            </button>
-          ) : null}
+          {primaryAction ??
+            (onRetry ? (
+              <button
+                type="button"
+                data-native-chat-error-retry=""
+                onClick={onRetry}
+                className="inline-flex h-6 items-center gap-1 rounded-md border border-border bg-card px-2 text-xs font-medium text-foreground transition-colors hover:bg-accent hover:text-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                <RotateCcw aria-hidden="true" className="size-3" />
+                <span>{t('pelago.uxGuards.errorRetryAction', 'Retry')}</span>
+              </button>
+            ) : null)}
           {showsRouting ? (
             <button
               type="button"

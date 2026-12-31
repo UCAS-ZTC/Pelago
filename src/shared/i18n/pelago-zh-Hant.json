@@ -489,7 +489,8 @@
       "availableTitle": "Pelago v{{version}} 可以更新了",
       "downloadingTitle": "正在下載 Pelago v{{version}}",
       "close": "收起更新內容",
-      "minimize": "收起"
+      "minimize": "收起",
+      "dismiss": "不再提醒此版本"
     },
     "installOnQuit": {
       "quit": "結束 Pelago"
@@ -1235,7 +1236,8 @@
           "sshImportSynced_other": "已將 {{count}} 個主機新增至 Pelago。",
           "pairingCodePlaceholder": "pelago://pair?code=...",
           "sshImportSynced_one": "已將 {{count}} 個主機新增至 Pelago。",
-          "sshImportSynced": "已將 {{value0}} 台主機{{value1}}同步至 Pelago。"
+          "sshImportSynced": "已將 {{value0}} 台主機{{value1}}同步至 Pelago。",
+          "sshConfigPickerPrefillDescription": "選擇一個主機來填入表單，或將所有新主機加入 Pelago 的主機清單。"
         },
         "ForgetSshWorkspaceDialog": {
           "forget": "從 Pelago 中移除"
@@ -2259,6 +2261,11 @@
       "dropTempCopyFailure": {
         "storageFull": "Pelago 存放拖入檔案的空間已滿，檔案沒能傳送出去",
         "tooLarge": "檔案太大無法複製，沒能傳送出去"
+      },
+      "cli": {
+        "detail": {
+          "readlinkPermissionDenied": "Pelago 沒有權限檢查 {{path}}。請檢查該路徑及其上層目錄的權限後再試。"
+        }
       }
     },
     "runtime": {
@@ -10563,7 +10570,11 @@
       "diagnosticsReadyDescription": "去識別化診斷檔案已就緒（{{size}}）。可於本機開啟檢視，或在 Pelago GitHub 回報問題。",
       "diagnosticsOpenedDescription": "已開啟診斷檔案（{{size}}）。可將相關片段附至 Pelago GitHub Issue 中，或捨棄此暫存檔案。",
       "openGitHubIssue": "前往 GitHub 回報問題",
-      "searchOverviewDescription": "本機隱私狀態與去識別化診斷記錄封包。"
+      "searchOverviewDescription": "本機隱私狀態與去識別化診斷記錄封包。",
+      "searchKeyword": {
+        "bundle": "診斷包",
+        "logs": "日誌"
+      }
     },
     "blindReview": {
       "title": "盲審隔離模式（遮蔽第三方外掛記憶）",
@@ -11990,7 +12001,9 @@
         "allEmployees": "全部員工",
         "outcome": "結果",
         "allOutcomes": "全部結果",
-        "time": "時間"
+        "time": "時間",
+        "host": "主機",
+        "allHosts": "所有主機"
       },
       "clearFilters": "清除篩選",
       "todayLabel": "今日彙總",

@@ -52,8 +52,12 @@ export const getPrivacyPaneSearchEntries = createLocalizedCatalog(() => [
         'auto.components.settings.privacy.search.c0494ff48a',
         'diagnostics'
       ),
-      'bundle',
-      'logs',
+      ...translateSearchKeyword(
+        'auto.components.settings.privacy.search.1686c07fee',
+        'support'
+      ),
+      ...translateSearchKeyword('pelago.privacy.searchKeyword.bundle', 'bundle'),
+      ...translateSearchKeyword('pelago.privacy.searchKeyword.logs', 'logs'),
       'github'
     ]
   }

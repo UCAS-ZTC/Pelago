@@ -1,15 +1,22 @@
 import { useAppStore } from '@/store'
 import type { ExecutionHostId } from '../../../../shared/execution-host/execution-host'
 import type { AutomationListBotFilter } from '@/store/slices/ui/automations-page-location'
+import type { AutomationRunPageOrigin } from '@/components/automations/automation-page-state'
 
 /** Opens an automation, or one of its runs, on the Automations page of the host that has it. */
 export function openBotAutomation(
   hostId: ExecutionHostId,
   automationId: string,
-  runId: string | null
+  runId: string | null,
+  origin?: AutomationRunPageOrigin
 ): void {
   const state = useAppStore.getState()
-  state.setPendingAutomationRunNavigation({ automationId, runId, hostId })
+  state.setPendingAutomationRunNavigation({
+    automationId,
+    runId,
+    hostId,
+    ...(origin ? { origin } : {})
+  })
   state.openAutomationsPage()
 }
 

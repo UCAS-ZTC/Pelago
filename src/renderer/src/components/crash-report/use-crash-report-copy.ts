@@ -25,15 +25,17 @@ function showCopyFailure(description?: string): void {
 
 export function useCrashReportCopy(
   report: CrashReportRecord | null,
-  notes: string
+  notes: string,
+  includeDiagnosticLogs?: boolean
 ): (submissionFailure?: CrashReportCopySubmissionFailure) => Promise<void> {
   const reportId = report?.id ?? null
-  const notesRef = useRef({ reportId, value: notes })
+  const notesRef = useRef({ reportId, value: notes, includeDiagnosticLogs })
   // Toasts outlive their render; track current notes under the report they belong to.
   if (notesRef.current.reportId === reportId) {
     notesRef.current.value = notes
+    notesRef.current.includeDiagnosticLogs = includeDiagnosticLogs
   } else {
-    notesRef.current = { reportId, value: notes }
+    notesRef.current = { reportId, value: notes, includeDiagnosticLogs }
   }
   const reportNotes = notesRef.current
 
@@ -43,6 +45,9 @@ export function useCrashReportCopy(
         const result = await window.api.crashReports.copyLatestDiagnostics({
           ...(report ? { reportId: report.id } : {}),
           notes: reportNotes.value,
+          ...(reportNotes.includeDiagnosticLogs !== undefined
+            ? { includeDiagnosticLogs: reportNotes.includeDiagnosticLogs }
+            : {}),
           ...(submissionFailure ? { submissionFailure } : {})
         })
         if (!result.ok) {

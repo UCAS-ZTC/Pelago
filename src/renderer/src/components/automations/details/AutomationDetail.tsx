@@ -141,6 +141,7 @@ export function AutomationDetail({
         <AutomationScheduleSummary
           rrule={automation.rrule}
           fallbackLabel={automation.bot ? botAutomationWhen(automation) : undefined}
+          wrap
         />
       )
     },

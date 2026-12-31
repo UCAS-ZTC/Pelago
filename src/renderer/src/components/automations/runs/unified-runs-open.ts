@@ -14,6 +14,7 @@ import {
 } from '../../../../../shared/execution-host/execution-host'
 import type { PendingAutomationRunNavigation } from '../../../store/slices/ui/ui-slice-contract-core'
 import type { AutomationsPageView } from '../automation-page-state'
+import { automationRowHostId } from '../automations-page-navigation'
 import type { AutomationListRow } from '../listing/automation-list-row-identity'
 
 export type UnifiedRunOpenContext = {
@@ -46,7 +47,9 @@ export function openUnifiedRunItem(item: UnifiedRunItem, ctx: UnifiedRunOpenCont
 
   if (target.kind === 'automation_run') {
     const matchedRow = ctx.rows.find(
-      (row) => row.automation.id === target.automationId
+      (row) =>
+        row.automation.id === target.automationId &&
+        (automationRowHostId(row) ?? LOCAL_EXECUTION_HOST_ID) === hostId
     )
     if (matchedRow) {
       ctx.setPageView('run')
@@ -60,7 +63,7 @@ export function openUnifiedRunItem(item: UnifiedRunItem, ctx: UnifiedRunOpenCont
       ctx.setIsDetailOpen(true)
       return
     }
-    openBotAutomation(hostId, target.automationId, target.runId)
+    openBotAutomation(hostId, target.automationId, target.runId, 'runs')
     return
   }
 

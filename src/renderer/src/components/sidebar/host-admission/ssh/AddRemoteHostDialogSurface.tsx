@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { Dialog, DialogContent } from '@/components/ui/dialog'
 import { useTranslate } from '@/i18n/use-translate'
@@ -74,6 +74,17 @@ export function AddRemoteHostDialog({
   const searchGen = useRef(0)
   const searchQuery = useRef('')
   const resolveGen = useRef(0)
+  const browseGen = useRef(0)
+  // Standalone workspace-hub entry passes onWorkspaceOpened; embedded callers expect save to close and return.
+  const connectAfterSave = Boolean(onWorkspaceOpened)
+  useEffect(
+    () => () => {
+      searchGen.current += 1
+      resolveGen.current += 1
+      browseGen.current += 1
+    },
+    []
+  )
   const parsedLink = useMemo(() => parseHostAccessLink(pairingCode), [pairingCode])
   const canSubmitServer =
     serverName.trim() !== '' &&
@@ -88,8 +99,10 @@ export function AddRemoteHostDialog({
     setSshForm(EMPTY_FORM)
     setSshView('form')
     setPicker(EMPTY_PICKER)
+    searchGen.current += 1
     searchQuery.current = ''
     resolveGen.current += 1
+    browseGen.current += 1
     setResolvingAlias(null)
     setPreferAdvancedOpen(false)
     setConfigFilledAlias(null)
@@ -116,10 +129,14 @@ export function AddRemoteHostDialog({
   }
 
   const startConnectAndBrowse = async (target: SshTarget) => {
+    const gen = ++browseGen.current
     setActiveTarget(target)
     setBrowsePhase({ kind: 'connecting', label: target.label })
     setSshView('remote-browse')
     const outcome = await connectSshTargetAndResolveEnvironment(target.id)
+    if (gen !== browseGen.current) {
+      return
+    }
     setBrowsePhase(
       outcome.kind === 'managed'
         ? { kind: 'browse', label: target.label, environmentId: outcome.environmentId }
@@ -128,6 +145,7 @@ export function AddRemoteHostDialog({
   }
 
   const saveSshHost = async () => {
+    const saveBrowseGen = browseGen.current
     setIsSaving(true)
     let savedTarget: SshTarget | null = null
     await runWithFinally(
@@ -144,7 +162,10 @@ export function AddRemoteHostDialog({
         })
         if (outcome === 'saved') {
           onSshTargetSaved?.()
-          if (savedTarget) {
+          if (connectAfterSave && savedTarget) {
+            if (saveBrowseGen !== browseGen.current) {
+              return
+            }
             setIsSaving(false)
             await startConnectAndBrowse(savedTarget)
           } else {
@@ -175,12 +196,8 @@ export function AddRemoteHostDialog({
   }
 
   const selectSshConfigHost = async (host: SshConfigHostSummary) => {
-    if (host.alreadyInOrca) {
-      const targets = (await window.api.ssh.listTargets().catch(() => [])) ?? []
-      const existing = targets.find((x) => x.configHost === host.alias || x.label === host.alias)
-      if (existing) {
-        return startConnectAndBrowse(existing)
-      }
+    if (host.alreadyInOrca || isSaving || isBulkImporting) {
+      return
     }
     const gen = ++resolveGen.current
     setResolvingAlias(host.alias)
@@ -210,22 +227,6 @@ export function AddRemoteHostDialog({
           )
         )
       }
-      return
-    }
-    let savedTarget: SshTarget | null = null
-    const outcome = await saveNewSshHostFromForm({
-      form: resolved.form,
-      ssh: window.api.ssh,
-      recordSshRepoReadoptions,
-      setSshTargetsMetadata,
-      recordFeatureInteraction,
-      onSavedTarget: (target) => {
-        savedTarget = target
-      }
-    })
-    if (outcome === 'saved' && savedTarget) {
-      onSshTargetSaved?.()
-      await startConnectAndBrowse(savedTarget)
       return
     }
     setSshForm(resolved.form)

@@ -70,9 +70,10 @@ export function useWindowAppearance(options?: UseWindowAppearanceOptions): AppTh
   const rawSelectedAppTheme = useAppStore((s) =>
     requestedDark ? s.settings?.pluginAppThemeDark : s.settings?.pluginAppThemeLight
   )
-  const selectedAppTheme = resolveCanonicalBuiltInNebulaSelection(rawSelectedAppTheme)
-    ? null
-    : (rawSelectedAppTheme ?? null)
+  const selectedAppTheme =
+    builtInPalette !== 'classic' && resolveCanonicalBuiltInNebulaSelection(rawSelectedAppTheme)
+      ? null
+      : (rawSelectedAppTheme ?? null)
   const activeSlot: 'light' | 'dark' = requestedDark ? 'dark' : 'light'
   const hasAuthoritativeHostSlot =
     !publishSnapshot && hostSnapshotMap !== null && Object.hasOwn(hostSnapshotMap, activeSlot)
@@ -158,7 +159,8 @@ export function useWindowAppearance(options?: UseWindowAppearanceOptions): AppTh
 
   const editorTheme = findCodeEditorTheme(
     useAppStore((s) => (dark ? s.settings?.editorThemeDark : s.settings?.editorThemeLight)),
-    pluginThemes
+    pluginThemes,
+    builtInPalette
   )
 
   // Why after useAppThemePaint: a followed editor reads the colors it just painted. Built-in

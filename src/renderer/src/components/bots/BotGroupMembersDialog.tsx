@@ -210,6 +210,7 @@ export function BotGroupMembersDialog({
         size="list"
         scrollable
         busy={saving}
+        className={!group ? 'grid-rows-[auto_auto_auto_minmax(3.5rem,1fr)]' : undefined}
         {...(!group && { 'aria-describedby': undefined })}
       >
         <DialogHeader className={group ? undefined : 'shrink-0 text-left'}>

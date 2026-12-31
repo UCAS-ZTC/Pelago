@@ -46,7 +46,10 @@ function isTrialAutomationRun(run: ReadonlyAutomationRun): boolean {
   return candidate.trial === true
 }
 
-function mapAutomationOutcome(run: ReadonlyAutomationRun): {
+function mapAutomationOutcome(
+  run: ReadonlyAutomationRun,
+  automation: Automation | undefined
+): {
   outcome: UnifiedRunOutcome
   isTrial: boolean
 } {
@@ -81,7 +84,8 @@ function mapAutomationOutcome(run: ReadonlyAutomationRun): {
     case 'nothing_to_do':
       return { outcome: 'nothing_to_do', isTrial }
     default:
-      return { outcome: 'unspecified', isTrial }
+      // Code/workspace automations do not use the bot outcome protocol; completed runs succeed as done.
+      return { outcome: automation && !automation.bot ? 'done' : 'unspecified', isTrial }
   }
 }
 
@@ -135,7 +139,7 @@ export function mapAutomationRunToUnified(input: {
     name: clean(item.name, scrub) || basenameOfPath(item.path),
     path: scrub(item.path)
   }))
-  const { outcome, isTrial } = mapAutomationOutcome(run)
+  const { outcome, isTrial } = mapAutomationOutcome(run, automation)
   const localizedError = formatAutomationReasonWithTranslate(t, {
     error: run.error,
     errorCode: run.errorCode,

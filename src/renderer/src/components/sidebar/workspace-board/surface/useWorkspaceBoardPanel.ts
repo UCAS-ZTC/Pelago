@@ -26,6 +26,19 @@ const WORKSPACE_BOARD_ESCAPE_BLOCKING_OVERLAY_SELECTOR = [
 
 export const TOGGLE_WORKSPACE_BOARD_EVENT = 'orca:toggle-workspace-board'
 
+const PENDING_WORKSPACE_BOARD_TOGGLE_TTL_MS = 1_500
+let activeWorkspaceBoardListeners = 0
+let pendingWorkspaceBoardToggleAt: number | null = null
+
+export function requestWorkspaceBoardToggle(): void {
+  if (typeof window === 'undefined') {
+    return
+  }
+  // If the sidebar hosting WorkspaceKanbanDrawer is still mounting, replay once it attaches.
+  pendingWorkspaceBoardToggleAt = activeWorkspaceBoardListeners === 0 ? Date.now() : null
+  window.dispatchEvent(new CustomEvent(TOGGLE_WORKSPACE_BOARD_EVENT))
+}
+
 export type WorkspaceBoardPanelState = {
   workspaceBoardOpen: boolean
   workspaceBoardRenderedOpen: boolean
@@ -157,9 +170,24 @@ export function useWorkspaceBoardPanel(): WorkspaceBoardPanelState {
   }, [closeWorkspaceBoard, workspaceBoardMenuOpen, workspaceBoardOpen])
 
   useEffect(() => {
-    window.addEventListener(TOGGLE_WORKSPACE_BOARD_EVENT, toggleWorkspaceBoard)
-    return () => window.removeEventListener(TOGGLE_WORKSPACE_BOARD_EVENT, toggleWorkspaceBoard)
-  }, [toggleWorkspaceBoard])
+    activeWorkspaceBoardListeners += 1
+    const onToggle = (): void => {
+      pendingWorkspaceBoardToggleAt = null
+      toggleWorkspaceBoard()
+    }
+    window.addEventListener(TOGGLE_WORKSPACE_BOARD_EVENT, onToggle)
+    if (
+      pendingWorkspaceBoardToggleAt !== null &&
+      Date.now() - pendingWorkspaceBoardToggleAt <= PENDING_WORKSPACE_BOARD_TOGGLE_TTL_MS
+    ) {
+      pendingWorkspaceBoardToggleAt = null
+      openWorkspaceBoard()
+    }
+    return () => {
+      activeWorkspaceBoardListeners = Math.max(0, activeWorkspaceBoardListeners - 1)
+      window.removeEventListener(TOGGLE_WORKSPACE_BOARD_EVENT, onToggle)
+    }
+  }, [openWorkspaceBoard, toggleWorkspaceBoard])
 
   return {
     workspaceBoardOpen,

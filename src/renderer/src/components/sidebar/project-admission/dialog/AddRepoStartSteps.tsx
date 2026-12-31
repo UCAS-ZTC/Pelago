@@ -216,6 +216,7 @@ export function AddRepoLocalStartStep({
             hostSelector={hostSelector}
             hasRemoteHosts={hasRemoteHosts}
             browseHostKind={browseHostKind}
+            offersServerSshHosts={offersServerSshHosts}
             actionsDisabled={actionsUnavailable}
             onOpenHostBrowse={browseHostKind === 'runtime' ? onBrowse : undefined}
             onCloseParent={onCloseParent}

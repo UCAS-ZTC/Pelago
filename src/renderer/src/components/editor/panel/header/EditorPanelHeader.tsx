@@ -1,6 +1,6 @@
-import { useMemo, useRef } from 'react'
+import { useMemo, useRef, type RefObject } from 'react'
 import { createPortal } from 'react-dom'
-import { ArrowDown, ArrowUp, Columns2, Eye, FileText, ListTree, Rows2 } from 'lucide-react'
+import { Eye, FileText, ListTree } from 'lucide-react'
 import { useAppStore } from '@/store/index'
 import { useVisibleWorktreeDiffComments } from '../../../diff-comments/use-visible-worktree-diff-comments'
 import type { OpenFile } from '@/store/slices/editor/types/open-file'
@@ -14,17 +14,15 @@ import EditorViewToggle, {
 } from '../../view-mode/EditorViewToggle'
 import type { CustomEditorToggleValue, EditorToggleValue } from '../../view-mode/EditorViewToggle'
 import { MarkdownDefaultViewContextMenu } from '../../view-mode/MarkdownDefaultViewContextMenu'
-import type { EditorHeaderOpenFileState } from './editor-header'
+import { getEditorHeaderCopyState, type EditorHeaderOpenFileState } from './editor-header'
 import { DiffNotesSendMenu } from '../../diff/review/DiffNotesSendMenu'
 import { SendNotesSlot } from '../../review-note-delivery/SendNotesButton'
 import { useClearNotesConfirm } from '../../review-note-delivery/notes-copy-clear'
 import { EditorPanelActionsMenu } from './EditorPanelActionsMenu'
+import { EditorPanelDiffControls } from './EditorPanelDiffControls'
 import { EditorFileLocationMenuItems } from './EditorFileLocationMenuItems'
 import { useTranslate } from '@/i18n/use-translate'
 import { EditorPanelHeaderPath } from './EditorPanelHeaderPath'
-import { useDiffNavigation } from '../../diff/review/diff-navigation-context'
-import { useShortcutKeyDetails } from '@/lib/keyboard/useShortcutLabel'
-import { ShortcutKeyCombo } from '@/components/ui/ShortcutKeyCombo'
 import type { ArtifactWriteRequest } from '../../../../../../shared/artifacts/artifacts'
 import { ArtifactPublishButton } from '@/components/artifacts/ArtifactPublishButton'
 import { editorArtifactSourceKey } from '../editor-artifact-upload'
@@ -75,6 +73,8 @@ type EditorPanelHeaderProps = {
   /** When true, suppresses the standalone .editor-header row and portals only right-side actions into the IDE breadcrumb bar. */
   hostInBreadcrumbs?: boolean
   hostedPortalContainer?: HTMLElement | null
+  /** Editor panel container holding ExternalFileChangeBanner when actions are portaled into breadcrumbs. */
+  reloadFocusScopeRef?: RefObject<HTMLElement | null>
 }
 
 export function EditorPanelHeader({
@@ -114,11 +114,17 @@ export function EditorPanelHeader({
   createArtifactRequest,
   onReloadFromDisk,
   hostInBreadcrumbs = false,
-  hostedPortalContainer = null
+  hostedPortalContainer = null,
+  reloadFocusScopeRef
 }: EditorPanelHeaderProps): React.JSX.Element | null {
   const t = useTranslate()
   const headerRef = useRef<HTMLDivElement>(null)
-  const reloadControls = useEditorHeaderReloadControls(activeFile, headerRef, onReloadFromDisk)
+  const reloadControls = useEditorHeaderReloadControls(
+    activeFile,
+    headerRef,
+    onReloadFromDisk,
+    reloadFocusScopeRef
+  )
   const { owner: commentOwner, comments: diffComments } = useVisibleWorktreeDiffComments(
     activeFile.worktreeId,
     activeFile
@@ -137,9 +143,9 @@ export function EditorPanelHeader({
   const editorWordWrap = useAppStore((s) => s.settings?.editorWordWrap !== false)
   const cloudCompatEnabled = useAppStore((s) => s.settings?.pelagoCloudCompatEnabled === true)
   const updateSettings = useAppStore((s) => s.updateSettings)
-  const { changeCount, goToPreviousDiff, goToNextDiff } = useDiffNavigation()
-  const previousChangeShortcut = useShortcutKeyDetails('editor.previousChange')
-  const nextChangeShortcut = useShortcutKeyDetails('editor.nextChange')
+  const hostedCopyToastLabel = hostInBreadcrumbs
+    ? getEditorHeaderCopyState(activeFile, t).copyToastLabel
+    : ''
 
   // Why: Markdown edit tabs expose the default view on right-click; other files keep a plain switcher.
   const canSetMarkdownDefaultView = isMarkdown && activeFile.mode === 'edit'
@@ -235,76 +241,10 @@ export function EditorPanelHeader({
         </TooltipProvider>
       )}
       {isDiffSurface && (
-        <TooltipProvider>
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <button
-                type="button"
-                className="p-1 rounded hover:bg-accent text-muted-foreground hover:text-foreground transition-colors flex-shrink-0"
-                onClick={onToggleSideBySide}
-              >
-                {sideBySide ? <Rows2 size={14} /> : <Columns2 size={14} />}
-              </button>
-            </TooltipTrigger>
-            <TooltipContent side="bottom" sideOffset={4}>
-              {sideBySide
-                ? t('auto.components.editor.EditorPanelHeader.94756f08ba', 'Switch to inline diff')
-                : t(
-                    'auto.components.editor.EditorPanelHeader.e836faacfa',
-                    'Switch to side-by-side diff'
-                  )}
-            </TooltipContent>
-          </Tooltip>
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <button
-                type="button"
-                className="p-1 rounded hover:bg-accent text-muted-foreground hover:text-foreground transition-colors flex-shrink-0 disabled:opacity-50 disabled:hover:bg-transparent disabled:hover:text-muted-foreground"
-                onClick={goToPreviousDiff}
-                aria-label={t(
-                  'auto.components.editor.EditorPanelHeader.2076ecfc9c',
-                  'Previous change'
-                )}
-                disabled={changeCount === 0}
-              >
-                <ArrowUp size={14} />
-              </button>
-            </TooltipTrigger>
-            <TooltipContent side="bottom" sideOffset={4}>
-              {t('auto.components.editor.EditorPanelHeader.2076ecfc9c', 'Previous change')}
-              {previousChangeShortcut.keys.length > 0 && (
-                <ShortcutKeyCombo
-                  keys={previousChangeShortcut.keys}
-                  doubleTap={previousChangeShortcut.doubleTap}
-                  className="ml-1.5"
-                />
-              )}
-            </TooltipContent>
-          </Tooltip>
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <button
-                type="button"
-                className="p-1 rounded hover:bg-accent text-muted-foreground hover:text-foreground transition-colors flex-shrink-0 disabled:opacity-50 disabled:hover:bg-transparent disabled:hover:text-muted-foreground"
-                onClick={goToNextDiff}
-                aria-label={t('auto.components.editor.EditorPanelHeader.631dab0df3', 'Next change')}
-                disabled={changeCount === 0}
-              >
-                <ArrowDown size={14} />
-              </button>
-            </TooltipTrigger>
-            <TooltipContent side="bottom" sideOffset={4}>
-              {t('auto.components.editor.EditorPanelHeader.631dab0df3', 'Next change')}
-              {nextChangeShortcut.keys.length > 0 && (
-                <ShortcutKeyCombo
-                  keys={nextChangeShortcut.keys}
-                  doubleTap={nextChangeShortcut.doubleTap}
-                  className="ml-1.5"
-                />
-              )}
-            </TooltipContent>
-          </Tooltip>
-        </TooltipProvider>
+        <EditorPanelDiffControls
+          sideBySide={sideBySide}
+          onToggleSideBySide={onToggleSideBySide}
+        />
       )}
       {hasEditorToggle &&
         !activeFile.csvPreviewOnly &&
@@ -364,6 +304,8 @@ export function EditorPanelHeader({
           ) : undefined
         }
         reloadAction={reloadControls.menuItem}
+        canShowMarkdownPreview={hostInBreadcrumbs && canShowMarkdownPreview}
+        onOpenMarkdownPreview={onOpenMarkdownPreview}
         isDiffSurface={isDiffSurface}
         diffWordWrap={diffWordWrap}
         diffShowWhitespace={diffShowWhitespace}
@@ -394,6 +336,12 @@ export function EditorPanelHeader({
         data-pelago-ide-hosted-editor-actions=""
         className="flex shrink-0 items-center gap-1"
       >
+        <span
+          className={copiedPathVisible ? 'editor-header-copy-toast is-visible' : 'sr-only'}
+          aria-live="polite"
+        >
+          {copiedPathVisible ? hostedCopyToastLabel : ''}
+        </span>
         {actionControls}
       </div>,
       hostedPortalContainer

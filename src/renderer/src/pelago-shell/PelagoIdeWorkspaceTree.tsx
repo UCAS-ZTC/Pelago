@@ -1,5 +1,5 @@
 // Native lightweight Host -> Project -> Main Branch / Isolated Worktrees tree for Engineering IDE left sidebar.
-import { useContext, useEffect, useMemo, useState } from 'react'
+import { useContext, useMemo, useState } from 'react'
 import {
   ChevronDown,
   ChevronRight,
@@ -18,13 +18,11 @@ import {
 } from 'lucide-react'
 import { toast } from 'sonner'
 import { ConfirmationDialogContext } from '@/components/dismiss/confirmation/confirmation-dialog-context'
-import { useBranchPicker } from '@/components/right-sidebar/source-control/branches/use-branch-picker'
 import { openHeaderCreateComposer } from '@/components/sidebar/worktree-list/rows/header-create-workspace-target'
 import { deleteFolderWorkspaceUnlessUnsaved } from '@/components/sidebar/workspace-actions/deletion/folder-workspace-delete'
 import { runWorktreeDelete } from '@/components/sidebar/workspace-actions/deletion/delete-worktree-flow'
 import { openWorktreePath } from '@/components/sidebar/workspace-actions/open/WorktreeOpenInMenu'
 import { Button } from '@/components/ui/button'
-import { CommandDialog, CommandEmpty, CommandInput, CommandItem, CommandList } from '@/components/ui/command'
 import {
   ContextMenu,
   ContextMenuContent,
@@ -38,17 +36,18 @@ import { useBotGroups } from '@/lib/bot-group-list'
 import { cn } from '@/lib/class-names'
 import { isRevealOrEditorOpenBlocked } from '@/lib/files/os-open/local-path-open-guard'
 import { activateWorktreeFromSidebar } from '@/lib/workspace/activation/sidebar-worktree-activation'
-import { activateAndRevealWorktree } from '@/lib/workspace/activation/worktree-activation'
 import { getRepoWorkspaceCreationTargetHint } from '@/lib/workspace/creation/project-host-workspace-target'
 import { useAppStore } from '@/store/index'
-import { getIndexedWorktreeMap } from '@/store/slices/worktrees/listing/worktree-catalog-index'
+import { computeVisibleWorktrees } from '@/components/sidebar/worktree-list/listing/compute-visible-worktrees'
+import { buildVisibleWorktreeOptionsFromState } from '@/components/sidebar/worktree-list/listing/visible-worktree-options-from-state'
+import { getIndexedRepoMap } from '@/store/repos/repository-catalog-index'
+import { readRuntimeStatuses } from '@/store/slices/runtime-status/views/runtime-status-owner'
 import { useAllWorktrees } from '@/store/slices/worktrees/listing/use-worktree-catalog'
 import {
   selectFolderWorkspaces,
   selectWorktreesByRepo
 } from '@/store/workspaces/catalog/workspace-record-fields'
 import {
-  getExecutionHostLabel,
   LOCAL_EXECUTION_HOST_ID,
   parseExecutionHostId,
   type ExecutionHostId
@@ -61,100 +60,8 @@ import {
   stripBranchPrefix,
   type BranchSwitchTarget
 } from './pelago-ide-workspace-tree-data'
-
-function WorkspaceTreeBranchDialog({
-  target,
-  onClose
-}: {
-  target: BranchSwitchTarget
-  onClose: () => void
-}): React.JSX.Element {
-  const t = useTranslate()
-  const worktreesByRepo = useAppStore(selectWorktreesByRepo)
-  const workspacesMap = useMemo(() => getIndexedWorktreeMap(worktreesByRepo), [worktreesByRepo])
-  const picker = useBranchPicker({
-    context: { target: target.clientTarget, worktreeId: target.worktree.id, worktreePath: target.worktree.path },
-    repoId: target.repo.id,
-    hostId: target.hostId,
-    hostLabel: getExecutionHostLabel(target.hostId),
-    workspaceLabel: target.repo.displayName || target.worktree.displayName,
-    workspaces: workspacesMap,
-    onOpenWorkspace: (ws) => {
-      activateAndRevealWorktree(ws.id, { navigationIntent: 'user-open', executionHostId: ws.hostId })
-      onClose()
-    },
-    onSwitched: () => {
-      void useAppStore
-        .getState()
-        .fetchWorktrees(target.repo.id, { forceFresh: true, executionHostId: target.hostId })
-      onClose()
-    },
-    onOpenChange: (next) => {
-      if (!next) {
-        onClose()
-      }
-    }
-  })
-
-  const setPickerOpen = picker.setOpen
-  useEffect(() => {
-    setPickerOpen(true)
-  }, [setPickerOpen])
-
-  return (
-    <CommandDialog
-      open={picker.open}
-      onOpenChange={(next) => {
-        picker.setOpen(next)
-        if (!next) {
-          onClose()
-        }
-      }}
-      shouldFilter={false}
-      title={t('pelago.workspaceTree.switchBranchTitle', 'Switch Branch')}
-      description={target.branchLabel || target.repo.displayName}
-    >
-      <CommandInput
-        value={picker.query}
-        onValueChange={picker.setQuery}
-        placeholder={t('sourceControl.branchPicker.search', 'Search branches')}
-      />
-      <CommandList>
-        {picker.error ? <div className="px-3 py-2 text-xs text-destructive">{picker.error}</div> : null}
-        {picker.rows.length === 0 ? (
-          <CommandEmpty>{t('pelago.workspaceTree.noBranches', 'No matching branches.')}</CommandEmpty>
-        ) : (
-          picker.rows.map((row) => (
-            <CommandItem
-              key={`${row.target.kind}:${row.target.name}`}
-              value={`${row.target.kind}:${row.target.name}`}
-              selection="palette"
-              density="menu"
-              disabled={picker.pending || Boolean(row.occupiedPath)}
-              onSelect={() => void picker.select(row)}
-            >
-              <div className="flex w-full min-w-0 items-center justify-between gap-2">
-                <span className="flex min-w-0 items-center gap-2">
-                  <GitBranch className="size-3.5 shrink-0 text-muted-foreground" aria-hidden />
-                  <span className="truncate font-mono text-xs">{row.label}</span>
-                </span>
-                {row.current ? (
-                  <span className="text-3xs font-medium text-primary">
-                    {t('pelago.workspaceTree.currentBranch', 'Current')}
-                  </span>
-                ) : row.occupiedPath ? (
-                  <span className="truncate text-3xs text-muted-foreground">
-                    {t('pelago.workspaceTree.occupiedBranch', 'Checked out elsewhere')}
-                  </span>
-                ) : null}
-              </div>
-            </CommandItem>
-          ))
-        )}
-      </CommandList>
-    </CommandDialog>
-  )
-}
+import { usePelagoIdeWorkspaceRename } from './use-pelago-ide-workspace-rename'
+import { WorkspaceTreeBranchDialog } from './WorkspaceTreeBranchDialog'
 
 export function PelagoIdeWorkspaceTree({
   activeWorktreeId
@@ -170,6 +77,9 @@ export function PelagoIdeWorkspaceTree({
   const projectGroups = useAppStore((s) => s.projectGroups)
   const runtimeEnvironments = useAppStore((s) => s.runtimeEnvironments)
   const sshTargetLabels = useAppStore((s) => s.sshTargetLabels)
+  const showSleepingWorkspaces = useAppStore((s) => s.showSleepingWorkspaces)
+  const collapsedGroups = useAppStore((s) => s.collapsedGroups)
+  const worktreeLineageById = useAppStore((s) => s.worktreeLineageById)
   const botsEnabled = useBotsEnabled()
   const bots = useBots(botsEnabled && folders.length > 0)
   const groups = useBotGroups(botsEnabled && folders.length > 0)
@@ -191,6 +101,19 @@ export function PelagoIdeWorkspaceTree({
     for (const group of groups) {
       botHomeKeys.add(`${group.hostId}\0${group.folderWorkspaceId}`)
     }
+    const visibleWorktreeIds = showSleepingWorkspaces
+      ? null
+      : new Set(
+          computeVisibleWorktrees(
+            selectWorktreesByRepo(useAppStore.getState()),
+            [],
+            buildVisibleWorktreeOptionsFromState(
+              useAppStore.getState(),
+              readRuntimeStatuses(),
+              getIndexedRepoMap(repos)
+            )
+          ).map((wt) => wt.id)
+        )
     return buildWorkspaceTreeSections({
       repos,
       worktrees,
@@ -201,6 +124,9 @@ export function PelagoIdeWorkspaceTree({
       botHomeKeys,
       activeWorktreeId,
       activeExecutionHostId,
+      visibleWorktreeIds,
+      collapsedGroups,
+      worktreeLineageById,
       hostLabels: {
         local: t('pelago.welcomeHub.hostLocal', 'Local'),
         wsl: t('pelago.welcomeHub.hostWsl', 'WSL'),
@@ -208,7 +134,8 @@ export function PelagoIdeWorkspaceTree({
         server: t('pelago.welcomeHub.hostServer', 'Server')
       }
     })
-  }, [activeExecutionHostId, activeWorktreeId, bots, folders, groups, projectGroups, repos, runtimeEnvironments, sshTargetLabels, t, worktrees])
+  }, [activeExecutionHostId, activeWorktreeId, bots, collapsedGroups, folders, groups, projectGroups, repos, runtimeEnvironments, showSleepingWorkspaces, sshTargetLabels, t, worktreeLineageById, worktrees])
+  const rename = usePelagoIdeWorkspaceRename(sections, activeWorktreeId, activeExecutionHostId)
 
   const copyPath = (fsPath: string): void => {
     window.api?.ui?.writeClipboardText(fsPath)
@@ -341,16 +268,48 @@ export function PelagoIdeWorkspaceTree({
                           {!repoCollapsed ? (
                             <div className="space-y-0.5 pl-4">
                               {project.items.map((node) => {
+                                const nodeKey = `${node.hostId}:${node.wt.id}`
+                                const isRenaming = rename.renamingKey === nodeKey
                                 const canMerge = !node.wt.isMainWorktree && node.hostId === LOCAL_EXECUTION_HOST_ID && Boolean(node.wt.branch?.trim())
                                 const blockedReveal = isRevealOrEditorOpenBlocked(node.hostId)
                                 return (
-                                  <ContextMenu key={`${node.hostId}:${node.wt.id}`}>
+                                  <ContextMenu key={nodeKey}>
                                     <ContextMenuTrigger asChild>
-                                      <button type="button" data-pelago-tree-workspace={node.wt.id} onClick={() => void activateWorktreeFromSidebar(node.wt.id, node.hostId)} className={cn('flex w-full cursor-pointer items-center gap-1.5 rounded-md px-2 py-1 text-left text-xs transition-colors', node.active ? 'bg-sidebar-accent font-medium text-sidebar-accent-foreground' : 'text-sidebar-foreground/80 hover:bg-sidebar-accent/55 hover:text-sidebar-foreground')}>
-                                        <GitBranch className={cn('size-3 shrink-0', node.active ? 'text-primary' : 'text-sidebar-foreground/55')} aria-hidden />
-                                        <span className="min-w-0 flex-1 truncate font-mono text-2xs">{node.branchLabel}</span>
-                                        {node.wt.isMainWorktree ? <span className="shrink-0 rounded bg-sidebar-foreground/10 px-1 py-0.2 text-3xs text-sidebar-foreground/65">{t('pelago.workspaceTree.mainBranch', 'Main')}</span> : null}
-                                      </button>
+                                      {isRenaming ? (
+                                        <div data-pelago-tree-workspace={node.wt.id} className="flex w-full items-center gap-1.5 rounded-md bg-sidebar-accent px-2 py-0.5">
+                                          <GitBranch className="size-3 shrink-0 text-primary" aria-hidden />
+                                          <input
+                                            type="text"
+                                            autoFocus
+                                            value={rename.draftName}
+                                            onChange={(e) => rename.setDraftName(e.target.value)}
+                                            onBlur={rename.commitRename}
+                                            onKeyDown={(e) => {
+                                              if (e.nativeEvent.isComposing) {
+                                                return
+                                              }
+                                              if (e.key === 'Enter') {
+                                                e.preventDefault()
+                                                rename.commitRename()
+                                              } else if (e.key === 'Escape') {
+                                                e.preventDefault()
+                                                rename.cancelRename()
+                                              }
+                                            }}
+                                            aria-label={t(
+                                              'auto.components.sidebar.WorktreeTitleInlineRename.bff3bdd00c',
+                                              'Rename workspace'
+                                            )}
+                                            className="min-w-0 flex-1 bg-transparent font-mono text-2xs text-sidebar-accent-foreground outline-none"
+                                          />
+                                        </div>
+                                      ) : (
+                                        <button type="button" data-pelago-tree-workspace={node.wt.id} onClick={() => void activateWorktreeFromSidebar(node.wt.id, node.hostId)} className={cn('flex w-full cursor-pointer items-center gap-1.5 rounded-md px-2 py-1 text-left text-xs transition-colors', node.active ? 'bg-sidebar-accent font-medium text-sidebar-accent-foreground' : 'text-sidebar-foreground/80 hover:bg-sidebar-accent/55 hover:text-sidebar-foreground')}>
+                                          <GitBranch className={cn('size-3 shrink-0', node.active ? 'text-primary' : 'text-sidebar-foreground/55')} aria-hidden />
+                                          <span className="min-w-0 flex-1 truncate font-mono text-2xs">{node.branchLabel}{node.ownName ? <span className="ml-1.5 font-sans text-sidebar-foreground/60">{node.ownName}</span> : null}</span>
+                                          {node.wt.isMainWorktree ? <span className="shrink-0 rounded bg-sidebar-foreground/10 px-1 py-0.2 text-3xs text-sidebar-foreground/65">{t('pelago.workspaceTree.mainBranch', 'Main')}</span> : null}
+                                        </button>
+                                      )}
                                     </ContextMenuTrigger>
                                     <ContextMenuContent>
                                       <ContextMenuItem onSelect={() => { const s = useAppStore.getState(); s.openModal('new-workspace-composer', { initialRepoId: project.repo.id, initialWorkspaceTarget: getRepoWorkspaceCreationTargetHint(project.repo, s.projectHostSetups), initialParentWorktreeId: node.wt.id, telemetrySource: 'sidebar' }) }}>

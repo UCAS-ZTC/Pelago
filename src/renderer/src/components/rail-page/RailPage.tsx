@@ -17,6 +17,25 @@ export function useRailPageRoot(): React.RefObject<HTMLElement | null> | null {
   return useContext(RailPageContext)
 }
 
+/** Provides RailPageContext + `.rail-page-container` for full-bleed pages that omit the inset card frame. */
+export function RailPageRootProvider({
+  rootRef,
+  className,
+  children
+}: {
+  rootRef: React.RefObject<HTMLElement | null>
+  className?: string
+  children: React.ReactNode
+}): React.JSX.Element {
+  return (
+    <RailPageContext.Provider value={rootRef}>
+      <div className={cn('rail-page-container flex h-full min-h-0 min-w-0 flex-1 flex-col', className)}>
+        {children}
+      </div>
+    </RailPageContext.Provider>
+  )
+}
+
 export const RAIL_PAGE_GUTTER_X = 'px-(--rail-page-gutter)'
 
 function trackRailPageScrollGutter(element: HTMLElement | null): (() => void) | undefined {

@@ -209,13 +209,19 @@ export function EditorEditFileSurface({
     }
     if (isOfficeBinaryPath(activeFile.filePath)) {
       return (
-        <PelagoEditorOfficeViewer
-          key={activeFile.id}
-          file={activeFile}
-          byteSource={fileContent.byteSource}
-          reveal={matchedReveal}
-          reloadContent={reloadContent}
-        />
+        <div className="flex h-full min-h-0 flex-col">
+          <PluginEditorSourceFallbackNotice fileId={activeFile.id} filePath={activeFile.filePath} />
+          <PluginFileTypeSuggestion filePath={activeFile.filePath} />
+          <div className="flex min-h-0 flex-1 flex-col">
+            <PelagoEditorOfficeViewer
+              key={activeFile.id}
+              file={activeFile}
+              byteSource={fileContent.byteSource}
+              reveal={matchedReveal}
+              reloadContent={reloadContent}
+            />
+          </div>
+        </div>
       )
     }
     return (

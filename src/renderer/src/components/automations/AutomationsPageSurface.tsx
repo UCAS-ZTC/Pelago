@@ -1,5 +1,5 @@
 import { useBots } from '@/lib/bot-catalog'
-import React, { useMemo, useRef } from 'react'
+import React, { useMemo, useRef, useState } from 'react'
 import { RailPage } from '@/components/rail-page/RailPage'
 import { RailPageHeader, RailPageRefreshButton } from '@/components/rail-page/RailPageHeader'
 import { useIntlLocale, useTranslate } from '@/i18n/use-translate'
@@ -41,6 +41,7 @@ export function AutomationsPageSurface({
   const t = useTranslate()
   const intlLocale = useIntlLocale()
   const mainRef = useRef<HTMLElement>(null)
+  const [runsLoading, setRunsLoading] = useState(false)
   const {
     store,
     local,
@@ -189,7 +190,7 @@ export function AutomationsPageSurface({
                   'auto.components.automations.AutomationRunsDashboard.refresh',
                   'Refresh runs'
                 )}
-                busy={false}
+                busy={runsLoading}
                 onRefresh={() => {
                   setRunHistoryReloadToken((token) => token + 1)
                   void emergencyStop.refresh()
@@ -201,9 +202,10 @@ export function AutomationsPageSurface({
             tabs={tabs('runs')}
             notice={pageNotice}
             bots={bots}
-            rows={list.listedRows}
+            rows={list.visibleRows}
             hostLabelById={presentation.hostLabelById}
             reloadToken={local.runHistoryReloadToken}
+            onLoadingChange={setRunsLoading}
             setPageView={setPageView}
             selectAutomationRow={list.selectAutomationRow}
             setPendingAutomationRunNavigation={setPendingAutomationRunNavigation}

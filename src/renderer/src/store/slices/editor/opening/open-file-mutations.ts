@@ -1,6 +1,7 @@
 import type { EditorGet, EditorSet } from '../types/editor-set-get'
 import type { EditorSlice } from '../types/editor-slice'
 import { isPelagoIdeDedicatedEditorActive } from '@/pelago-shell/pelago-ide-layout-store'
+import { recordPelagoIdeDedicatedEditorFileVisit } from '@/pelago-shell/pelago-ide-editor-mru'
 import { isEditorTabContentType } from '../tabs/editor-tab-content-type'
 import type { Tab } from '../../../../../../shared/workspace-layout/tab-groups/tab-types'
 import { ORCA_LAYOUT_OWNER_IS_MAIN } from '../../../../../../shared/workspace-layout/layout-owner-switch'
@@ -106,11 +107,16 @@ export function createOpenFileMutations(
       return captured
     },
     setActiveFile: (rawFileId, targetWorktreeId) => {
-      const matched = findOpenFileById(get().openFiles, rawFileId)
+      const before = get()
+      const matched = findOpenFileById(before.openFiles, rawFileId)
       if (!matched) {
         return
       }
       const fileId = matched.id
+      const initialScopeWorktreeId = targetWorktreeId ?? matched.worktreeId ?? before.activeWorktreeId
+      const previousFileId = initialScopeWorktreeId
+        ? (before.activeFileIdByWorktree[initialScopeWorktreeId] ?? before.activeFileId)
+        : before.activeFileId
       set((s) => {
         const file = s.openFiles.find((f) => f.id === fileId)
         const worktreeId = file?.worktreeId
@@ -128,6 +134,7 @@ export function createOpenFileMutations(
         targetWorktreeId ??
         state.openFiles.find((file) => file.id === fileId)?.worktreeId ??
         state.activeWorktreeId
+      recordPelagoIdeDedicatedEditorFileVisit(worktreeId, fileId, previousFileId)
       if (!worktreeId || isPelagoIdeDedicatedEditorActive(worktreeId)) {
         return
       }
