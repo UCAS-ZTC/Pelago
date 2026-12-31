@@ -3,7 +3,7 @@ import { existsSync } from 'node:fs'
 import { extname, posix } from 'node:path'
 import { windowsFsPath } from '../wsl/filesystem/wsl-unc-drive-fs-path'
 import { fileArguments, PRINTERS } from './pelago-direct-command-data'
-import type { ShellCommand } from './pelago-direct-command-words'
+import { type ShellCommand, startedProgram } from './pelago-direct-command-words'
 import { type DirectReadScope, allLookFolders } from './pelago-direct-plain-read'
 import { PURE_PYTHON_STDLIB_CLI_MODULES } from './pelago-direct-program-classes'
 import {
@@ -71,7 +71,7 @@ export function advanceCwd(cmd: ShellCommand, curCwd: string, home: string, stac
 }
 
 function unwrapRunner(cmd: ShellCommand): { program: string; rawProgram: string; args: readonly string[] } {
-  const rawProgram = cmd.values.at(-1) ?? cmd.program
+  const rawProgram = startedProgram(cmd)
   const { program, args } = cmd
   const norm = (s: string) => s.replace(/^.*[\\/]/, '').toLowerCase().replace(/\.(?:exe|cmd|bat)$/, '')
   if (new Set(['uv', 'poetry', 'pdm', 'pipenv', 'rye', 'hatch', 'conda', 'mamba']).has(program) && args[0] === 'run') {

@@ -29,7 +29,14 @@ it.each([
   ['a list of the folder', () => `ls -R ${bench.chatScratchDir}`],
   ['a list of the folder on Windows', () => `Get-ChildItem "${bench.chatScratchDir}" -Recurse -File | ForEach-Object { $_.FullName }`],
   ['a search', () => `grep -c in_progress ${file}`],
-  ['a look', () => `head -20 ${file}`]
+  ['a look', () => `head -20 ${file}`],
+  // As Codex wrote them: each one put a sheet before the owner, because the stored path was taken for a script.
+  ['a path in a variable', () => `$p='${file}'; Test-Path -LiteralPath $p; (Get-Item -LiteralPath $p).Length`],
+  [
+    'a count by PowerShell',
+    () =>
+      `"C:\\\\Program Files\\\\PowerShell\\\\7\\\\pwsh.exe" -Command '$p = '"'${file}'; "'$j = Get-Content -LiteralPath $p -Raw | ConvertFrom-Json; $submitted = @($j.delegations | Where-Object { $_.status -eq '"'submitted' }); "'$counts = $j.delegations | Group-Object status | ForEach-Object { [pscustomobject]@{ status=$_.Name; count=$_.Count } }; [pscustomobject]@{ total=$j.count; submitted=$submitted.Count; byStatus=$counts } | ConvertTo-Json -Depth 5'`
+  ]
 ])('%s asks nobody', async (_name, command) => {
   const antigravity = await bench.askAcp({
     kind: 'execute',
