@@ -187,7 +187,7 @@ Please read [AGENTS.md](AGENTS.md) before changing code.
 
 | Version | Main changes |
 | :-- | :-- |
-| [0.2.23](https://github.com/UCAS-ZTC/Pelago/releases) | Home page with three cards; approvals for five kinds of matter only; unavailable tools say why; colleagues' replies quoted in the message that asked; quota card |
+| [0.2.23](docs/releases/v0.2.23.md) | Home page with three cards; approvals for five kinds of matter only; unavailable tools say why; colleagues' replies quoted in the message that asked; quota card |
 | [0.2.22](docs/releases/v0.2.22.md) | Scheduled tasks report their outcome and can have limits, several times and a trial run; one button stops all automatic runs |
 | [0.2.1](docs/releases/v0.2.1.md) | Employees edit files on your computer directly, with undo; company tools are added once for everyone; fixed PowerPoint files that would not open |
 | [0.2.0](docs/releases/v0.2.0.md) | Workflows from a one-sentence description; Word and Excel files without Office installed; fewer approvals |
