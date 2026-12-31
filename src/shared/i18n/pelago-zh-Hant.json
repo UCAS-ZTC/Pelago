@@ -7591,9 +7591,9 @@
         "viewAll": "檢視全部"
       },
       "emergencyStop": {
-        "allPaused": "已全部暫停",
-        "readFailed": "暫停狀態讀取失敗",
-        "resumeAll": "全部恢復",
+        "allPaused": "自動執行已停止",
+        "readFailed": "無法讀取執行狀態",
+        "resumeAll": "恢復",
         "stopLabel": "停止自動執行"
       },
       "results": {
@@ -7614,13 +7614,14 @@
         "loading": "正在讀取任務結果…",
         "noFileAria": "沒有檔案",
         "openFileAria": "開啟 {{name}}",
-        "partialLoadFailed": "未能讀取部分任務結果。",
+        "partialLoadFailed": "有些任務結果無法讀取",
         "statusDone": "已完成",
         "statusFailed": "失敗",
         "systemActor": "Pelago",
         "timeToday": "今天 {{time}}",
         "timeYesterday": "昨天 {{time}}",
-        "title": "昨天至今"
+        "title": "昨天至今",
+        "multiFileLabel": "{{name}} 等 {{count}} 個檔案"
       },
       "spend": {
         "allEstimatedNote": "金額依用量估算，實際以服務商帳單為準。",
@@ -7676,6 +7677,10 @@
         "title": "花費與異常",
         "today": "今天",
         "unpricedHonestNote": "有 {{count}} 次呼叫未設定模型價格，未計入美元總額。"
+      },
+      "offline": {
+        "empty": "目前已離線，連上後顯示",
+        "cachedNotice": "目前已離線，顯示上次讀取的資料"
       }
     },
     "warroom": {

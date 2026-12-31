@@ -29,9 +29,9 @@ export function PelagoBriefingDecisionsCard({
   orgState,
   orgLoading = false,
   orgError = null,
+  offline = false,
   target,
   refreshSeq,
-  paused = false,
   onNavigateSection,
   onRefreshOrg
 }: {
@@ -40,9 +40,9 @@ export function PelagoBriefingDecisionsCard({
   orgState: PelagoOrgStateSnapshot | null
   orgLoading?: boolean
   orgError?: string | null
+  offline?: boolean
   target: PelagoOrgRpcTarget
   refreshSeq: number
-  paused?: boolean
   onNavigateSection: (section: ZtcDashboardSection) => void
   onRefreshOrg: () => Promise<void>
 }): React.JSX.Element {
@@ -73,8 +73,8 @@ export function PelagoBriefingDecisionsCard({
     [partitioned.attention, partitioned.items]
   )
   const { entries, counts } = useMemo(
-    () => buildBriefingDecisionEntries({ items: visibleItems, botNameById, now, paused, t }),
-    [botNameById, now, paused, t, visibleItems]
+    () => buildBriefingDecisionEntries({ items: visibleItems, botNameById, now, t }),
+    [botNameById, now, t, visibleItems]
   )
   const [filter, setFilter] = useState<BriefingDecisionFilter>('all')
   const [allOpen, setAllOpen] = useState(false)
@@ -121,7 +121,8 @@ export function PelagoBriefingDecisionsCard({
     (workflowDraftsStatus === 'error'
       ? t('pelago.briefing.decisions.loadFailed', 'Could not load pending decisions')
       : null)
-  const loading = (orgLoading && orgState === null) || botItemsLoading
+  const hasLoaded = orgState !== null || counts.all > 0
+  const loading = !offline && ((orgLoading && orgState === null) || botItemsLoading)
 
   const handleRetry = () => {
     void Promise.all([onRefreshOrg(), refreshBotItems(), refreshWorkflowDrafts()])
@@ -134,6 +135,8 @@ export function PelagoBriefingDecisionsCard({
         counts={counts}
         quietItems={partitioned.quiet}
         filter={filter}
+        offline={offline}
+        hasLoaded={hasLoaded}
         loading={loading}
         error={counts.all === 0 ? combinedError : null}
         partialError={counts.all > 0 ? combinedError : null}

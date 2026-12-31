@@ -54,6 +54,7 @@ import {
   upsertStepExecution
 } from './pelago-pipelines-run-store'
 import { selectPipelineRunsKeyset, type PelagoPipelineRunsKeysetFilter } from './pelago-pipelines-run-keyset'
+import { queryBriefingFinishedPipelineRuns, type PelagoBriefingPipelinesFilter } from './pelago-pipelines-finished-queries'
 import {
   stepRowToRecord,
   type PelagoPipelineRunPatch,
@@ -188,6 +189,8 @@ export class PelagoPipelinesStore {
   listRunsKeyset(filter?: PelagoPipelineRunsKeysetFilter): PelagoPipelineRun[] {
     return selectPipelineRunsKeyset(this.db, filter)
   }
+
+  queryBriefingRuns = (filter: PelagoBriefingPipelinesFilter) => queryBriefingFinishedPipelineRuns(this.db, filter)
 
   readApprovalDeadlines(nowMs: number): { dueRunIds: string[]; nextTimeoutAt: number | null } {
     return selectApprovalDeadlines(this.db, nowMs)

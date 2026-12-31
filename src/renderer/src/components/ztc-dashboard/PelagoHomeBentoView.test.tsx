@@ -12,6 +12,29 @@ const mocks = vi.hoisted(() => ({
   needsYouMap: new Map<string, number>(),
   listProviders: vi.fn(),
   openModelConnect: vi.fn(),
+  recentResults: {
+    rows: [] as unknown[],
+    doneCount: 0,
+    failedCount: 0,
+    countsExact: true,
+    failingSchedules: [] as unknown[],
+    loading: false,
+    refreshing: false,
+    hasLoaded: true,
+    settled: true,
+    error: null as string | null,
+    partialError: null as string | null
+  },
+  spendData: {
+    dailyData: null as unknown,
+    fallbackSummary: null as unknown,
+    todayWeekdayIndex: 3,
+    loading: false,
+    refreshing: false,
+    hasLoaded: true,
+    settled: true,
+    error: null as string | null
+  },
   headerProps: null as null | {
     pendingApprovalCount: number
     activeDelegationCount: number
@@ -26,7 +49,8 @@ vi.mock('@/components/settings/navigation/open-model-connect-dialog', () => ({
   openPelagoModelConnectDialog: mocks.openModelConnect
 }))
 vi.mock('@/pelago-shell/pelago-topbar-context', () => ({
-  usePelagoTopBarMounted: () => true
+  usePelagoTopBarMounted: () => true,
+  usePelagoCompanyDeskMounted: () => true
 }))
 vi.mock('@/components/dashboard/snapshot/useLiveDashboardSnapshot', () => ({
   useLiveDashboardSnapshot: () => ({ cards: mocks.dashboardCards })
@@ -53,23 +77,13 @@ vi.mock('./use-pelago-digest-runner', () => ({
 }))
 vi.mock('./use-pelago-briefing-recent-results', () => ({
   usePelagoBriefingRecentResults: () => ({
-    rows: [],
-    doneCount: 0,
-    failedCount: 0,
-    failingSchedules: [],
-    loading: false,
-    error: null,
-    partialError: null,
+    ...mocks.recentResults,
     refresh: vi.fn(async () => {})
   })
 }))
 vi.mock('./use-pelago-briefing-spend', () => ({
   usePelagoBriefingSpend: () => ({
-    dailyData: null,
-    fallbackSummary: null,
-    todayWeekdayIndex: 3,
-    loading: false,
-    error: null,
+    ...mocks.spendData,
     refresh: vi.fn(async () => {})
   })
 }))
@@ -125,7 +139,7 @@ vi.mock('@/pelago-shell/PelagoBriefingEmptyAndHeader', () => ({
   }
 }))
 vi.mock('./PelagoAskChiefBar', () => ({
-  PelagoAskChiefBar: () => <div data-testid="ask-chief" />
+  PelagoAskChiefBar: () => <div data-testid="ask-chief-big-card" />
 }))
 vi.mock('./PelagoBriefingDecisionsCard', () => ({
   PelagoBriefingDecisionsCard: () => <div data-testid="briefing-decisions-card" />
@@ -186,13 +200,14 @@ function renderBento(
   pendingApprovalCount = 0,
   bots: readonly Bot[] = [SAMPLE_BOT],
   onOpenModelRegistry: () => void = vi.fn(),
-  showOverview = false
+  showOverview = false,
+  offline = false
 ) {
   return render(
     <PelagoHomeBentoView
       hostId="local"
       target={{ kind: 'local' }}
-      offline={false}
+      offline={offline}
       bots={bots}
       botNameById={new Map(bots.map((b) => [b.id, b.name]))}
       chiefBot={bots[0] ?? null}
@@ -228,6 +243,29 @@ beforeEach(() => {
   mocks.accessRequests = []
   mocks.needsYouMap = new Map()
   mocks.headerProps = null
+  mocks.recentResults = {
+    rows: [],
+    doneCount: 0,
+    failedCount: 0,
+    countsExact: true,
+    failingSchedules: [],
+    loading: false,
+    refreshing: false,
+    hasLoaded: true,
+    settled: true,
+    error: null,
+    partialError: null
+  }
+  mocks.spendData = {
+    dailyData: null,
+    fallbackSummary: null,
+    todayWeekdayIndex: 3,
+    loading: false,
+    refreshing: false,
+    hasLoaded: true,
+    settled: true,
+    error: null
+  }
   mocks.openModelConnect.mockReset()
   mocks.listProviders.mockReset().mockRejectedValue(new Error('offline'))
 })
@@ -236,11 +274,69 @@ afterEach(() => {
   cleanup()
 })
 
-describe('PelagoHomeBentoView three-card Briefing Home vs serene idle and overview toggle', () => {
-  it('renders serene quiet mode when a new company has employees but zero pending items, cards, results, or spend', () => {
+describe('PelagoHomeBentoView three-card Briefing Home vs serene idle, loading guard, and capsule parity', () => {
+  it('stays in loading state until recent results and spend settle so serene-idle never flickers on initial open, and routes errors/offline to active 3-card view', () => {
+    mocks.recentResults.settled = false
+    mocks.recentResults.loading = true
+    const first = renderBento()
+    expect(first.container.querySelector('[data-pelago-home-bento="loading"]')).not.toBeNull()
+    expect(first.container.querySelector('[data-pelago-home-bento="quiet"]')).toBeNull()
+    first.unmount()
+
+    mocks.recentResults.settled = true
+    mocks.recentResults.loading = false
+    mocks.spendData.settled = false
+    mocks.spendData.loading = true
+    const second = renderBento()
+    expect(second.container.querySelector('[data-pelago-home-bento="loading"]')).not.toBeNull()
+    expect(second.container.querySelector('[data-pelago-home-bento="quiet"]')).toBeNull()
+    second.unmount()
+
+    // Error during initial probe must show active 3-card view (honest error card), never quiet page.
+    mocks.spendData.settled = true
+    mocks.spendData.loading = false
+    mocks.spendData.error = 'Ledger error'
+    const errored = renderBento()
+    expect(errored.container.querySelector('[data-pelago-home-bento="active"]')).not.toBeNull()
+    expect(errored.container.querySelector('[data-pelago-home-bento="quiet"]')).toBeNull()
+    errored.unmount()
+
+    // Offline with no data must show active 3-card view so offline cards show, never quiet page.
+    mocks.spendData.error = null
+    const off = renderBento(makeOrgState(), 0, [SAMPLE_BOT], vi.fn(), false, true)
+    expect(off.container.querySelector('[data-pelago-home-bento="active"]')).not.toBeNull()
+    expect(off.container.querySelector('[data-pelago-home-bento="quiet"]')).toBeNull()
+  })
+
+  it('renders serene quiet mode when settled with zero pending items, cards, results, spend, and errors', () => {
     const { container } = renderBento()
     expect(container.querySelector('[data-pelago-home-bento="quiet"]')).not.toBeNull()
     expect(screen.queryByTestId('briefing-decisions-card')).toBeNull()
+  })
+
+  it('renders exactly ONE floating Ask Chief capsule and ZERO big Ask Chief card across default Home, expanded Overview, and quiet Home', () => {
+    // 1. Default 3-card Home
+    mocks.needsYouMap = new Map([['bot-1', 1]])
+    const active = renderBento(makeOrgState(), 0, [SAMPLE_BOT], vi.fn(), false)
+    expect(active.container.querySelector('[data-pelago-home-bento="active"]')).not.toBeNull()
+    expect(document.querySelectorAll('[data-pelago-chief-capsule]')).toHaveLength(1)
+    expect(screen.queryByTestId('ask-chief-big-card')).toBeNull()
+    active.unmount()
+
+    // 2. Expanded "Tasks & schedules" Overview
+    const expanded = renderBento(makeOrgState(), 0, [SAMPLE_BOT], vi.fn(), true)
+    expect(expanded.container.querySelector('[data-pelago-home-overview]')).not.toBeNull()
+    expect(document.querySelectorAll('[data-pelago-chief-capsule]')).toHaveLength(1)
+    expect(screen.queryByTestId('ask-chief-big-card')).toBeNull()
+    expanded.unmount()
+
+    // 3. Quiet serene-idle Home
+    mocks.needsYouMap = new Map()
+    const quiet = renderBento(makeOrgState(), 0, [SAMPLE_BOT], vi.fn(), false)
+    expect(quiet.container.querySelector('[data-pelago-home-bento="quiet"]')).not.toBeNull()
+    expect(document.querySelectorAll('[data-pelago-chief-capsule]')).toHaveLength(1)
+    expect(screen.queryByTestId('ask-chief-big-card')).toBeNull()
+    quiet.unmount()
   })
 
   it('never hides the Decisions card when a bot has needs_you items', () => {
@@ -336,24 +432,23 @@ describe('PelagoHomeBentoView three-card Briefing Home vs serene idle and overvi
     expect(mocks.headerProps?.pendingApprovalCount).toBe(2)
   })
 
-  it('places untouched Ask Chief above the three cards in wide 1.48:1 / narrow 1.23:1 / single-column DOM order and hides legacy blocks by default', () => {
+  it('places the floating capsule and three cards in wide 1.48:1 / narrow 1.23:1 / single-column DOM order and hides legacy blocks by default', () => {
     mocks.needsYouMap = new Map([['bot-1', 1]])
     const departments = [{ deptId: 'd1', name: 'Sales' }] as unknown as PelagoOrgStateSnapshot['departments']
     const { container } = renderBento(makeOrgState({ departments }))
 
-    const askChief = screen.getByTestId('ask-chief')
+    const capsule = container.querySelector('[data-pelago-chief-capsule]') as HTMLElement
     const decisions = screen.getByTestId('briefing-decisions-card')
     const recent = screen.getByTestId('briefing-recent-results-card')
     const spend = screen.getByTestId('briefing-spend-card')
     const grid = container.querySelector('[data-pelago-briefing-grid]') as HTMLElement
 
-    // Header has date + emergency stop button; digest menu stays hidden on default Home.
+    expect(capsule).not.toBeNull()
     expect(mocks.headerProps?.hasBriefingDate).toBe(true)
     expect(mocks.headerProps?.hasEmergencyStopSlot).toBe(true)
     expect(mocks.headerProps?.hasDigestSlot).toBe(false)
 
-    // DOM / single-column order: Ask Chief -> Decisions -> Yesterday to Today -> Spend & Anomalies.
-    expect(askChief.compareDocumentPosition(decisions) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    // DOM / single-column order: Decisions -> Yesterday to Today -> Spend & Anomalies.
     expect(decisions.compareDocumentPosition(recent) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     expect(recent.compareDocumentPosition(spend) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
 

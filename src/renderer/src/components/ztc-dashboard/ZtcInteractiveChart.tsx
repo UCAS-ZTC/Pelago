@@ -1,5 +1,5 @@
 // Interactive SVG chart renderer (line, area, bar, stacked-bar, pie, donut) with clickable point drill-down.
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslate, type Translate } from '@/i18n/use-translate'
 import { cn } from '@/lib/class-names'
 import type {
@@ -9,7 +9,12 @@ import type {
   ZtcDrillDown
 } from '../../../../shared/ztc-cards/ztc-card-types'
 import { ZtcCartesianChartSvg, type CartesianHoverState } from './ZtcCartesianChartSvg'
-import { chartSeriesColor, computeLinearScale, formatAxisNumber } from './ZtcChartGeometry'
+import {
+  chartSeriesColor,
+  computeLinearScale,
+  computeNiceCurrencyScale,
+  formatAxisNumber
+} from './ZtcChartGeometry'
 import { ZtcPieChartView } from './ZtcPieChartView'
 
 export type ZtcChartSelection = {
@@ -53,6 +58,8 @@ export function ZtcInteractiveChart({
   highlightCategory,
   legendPosition = 'bottom',
   hideHeaderHint = false,
+  fillHeight = false,
+  niceTicks = false,
   series,
   onSelectPoint
 }: {
@@ -69,12 +76,39 @@ export function ZtcInteractiveChart({
   highlightCategory?: string
   legendPosition?: 'bottom' | 'top'
   hideHeaderHint?: boolean
+  /** Stretches the SVG viewBox 1:1 with the parent flex box via ResizeObserver so bars grow with card height. */
+  fillHeight?: boolean
+  /** Uses clean round 0-based 4-tick steps (e.g. $0 / $10 / $20 / $30). */
+  niceTicks?: boolean
   series: readonly ZtcChartSeries[]
   onSelectPoint?: (selection: ZtcChartSelection) => void
 }): React.JSX.Element {
   const t = useTranslate()
   const [hiddenIds, setHiddenIds] = useState<string[]>([])
   const [hovered, setHovered] = useState<CartesianHoverState | null>(null)
+  const plotWrapRef = useRef<HTMLDivElement | null>(null)
+  const [measuredBox, setMeasuredBox] = useState<{ w: number; h: number } | null>(null)
+
+  useEffect(() => {
+    if (!fillHeight) {
+      return
+    }
+    const el = plotWrapRef.current
+    if (!el || typeof ResizeObserver === 'undefined') {
+      return
+    }
+    const update = () => {
+      const w = Math.round(el.clientWidth)
+      const h = Math.round(el.clientHeight)
+      if (w >= 120 && h >= 100) {
+        setMeasuredBox((prev) => (prev && prev.w === w && prev.h === h ? prev : { w, h }))
+      }
+    }
+    update()
+    const observer = new ResizeObserver(update)
+    observer.observe(el)
+    return () => observer.disconnect()
+  }, [fillHeight])
 
   const colorForIndex = (entry: ZtcChartSeries, idx: number): string =>
     seriesColorVars?.[idx] ?? chartSeriesColor(entry.colorToken, idx)
@@ -124,9 +158,17 @@ export function ZtcInteractiveChart({
     return ordered
   }, [visibleSeries])
 
-  const vbWidth = compact ? 340 : 480
-  const vbHeight = Math.max(140, Math.min(360, height))
-  const pad = { top: 14, right: 14, bottom: xLabel ? 36 : 26, left: compact ? 42 : 50 }
+  const vbWidth = fillHeight && measuredBox ? measuredBox.w : compact ? 340 : 480
+  const vbHeight =
+    fillHeight && measuredBox
+      ? Math.max(140, measuredBox.h)
+      : Math.max(140, Math.min(360, height))
+  const pad = {
+    top: 14,
+    right: 12,
+    bottom: xLabel ? 36 : 28,
+    left: fillHeight ? 38 : compact ? 42 : 50
+  }
   const plotW = vbWidth - pad.left - pad.right
   const plotH = vbHeight - pad.top - pad.bottom
 
@@ -153,11 +195,13 @@ export function ZtcInteractiveChart({
 
   const scale = useMemo(
     () =>
-      computeLinearScale(
-        scaleValues,
-        chartType === 'bar' || chartType === 'stacked-bar' || chartType === 'area'
-      ),
-    [chartType, scaleValues]
+      niceTicks
+        ? computeNiceCurrencyScale(scaleValues)
+        : computeLinearScale(
+            scaleValues,
+            chartType === 'bar' || chartType === 'stacked-bar' || chartType === 'area'
+          ),
+    [chartType, niceTicks, scaleValues]
   )
 
   const xLabelIndices = useMemo(() => {
@@ -218,7 +262,7 @@ export function ZtcInteractiveChart({
     ) : null
 
   return (
-    <div className="flex flex-col gap-2">
+    <div className={cn('flex flex-col gap-2', fillHeight && 'min-h-0 flex-1')}>
       <div className="flex flex-wrap items-center justify-between gap-2">
         {title ? (
           <div className="text-xs font-medium text-foreground">{title}</div>
@@ -301,27 +345,33 @@ export function ZtcInteractiveChart({
           onSelect={(pt) => triggerSelect(primary.entry, pt)}
         />
       ) : !isPie ? (
-        <ZtcCartesianChartSvg
-          title={title}
-          chartType={chartType}
-          vbWidth={vbWidth}
-          vbHeight={vbHeight}
-          pad={pad}
-          plotW={plotW}
-          plotH={plotH}
-          xLabel={xLabel}
-          unit={unit}
-          valuePrefix={valuePrefix}
-          formatValue={formatValue}
-          highlightCategory={highlightCategory}
-          categories={categories}
-          xLabelIndices={xLabelIndices}
-          visibleSeries={visibleSeries}
-          scale={scale}
-          hovered={hovered}
-          onHover={setHovered}
-          onSelect={triggerSelect}
-        />
+        <div
+          ref={fillHeight ? plotWrapRef : undefined}
+          className={fillHeight ? 'min-h-[140px] flex-1' : undefined}
+        >
+          <ZtcCartesianChartSvg
+            title={title}
+            chartType={chartType}
+            vbWidth={vbWidth}
+            vbHeight={vbHeight}
+            pad={pad}
+            plotW={plotW}
+            plotH={plotH}
+            xLabel={xLabel}
+            unit={unit}
+            valuePrefix={valuePrefix}
+            formatValue={formatValue}
+            highlightCategory={highlightCategory}
+            fillHeight={fillHeight}
+            categories={categories}
+            xLabelIndices={xLabelIndices}
+            visibleSeries={visibleSeries}
+            scale={scale}
+            hovered={hovered}
+            onHover={setHovered}
+            onSelect={triggerSelect}
+          />
+        </div>
       ) : null}
 
       {legendPosition === 'bottom' ? legendNode : null}

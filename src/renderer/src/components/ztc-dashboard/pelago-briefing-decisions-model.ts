@@ -144,12 +144,8 @@ export function formatDecisionWaitAgo(createdAt: number, now: number, t: Transla
 
 export function resolveDecisionActionLabel(
   item: PelagoNeedsYouItem,
-  paused: boolean,
   t: Translate
 ): string {
-  if (paused) {
-    return t('pelago.briefing.decisions.action.view', 'View')
-  }
   switch (item.kind) {
     case 'restart-check':
     case 'automation-needs-owner':
@@ -180,13 +176,11 @@ export function buildBriefingDecisionEntries({
   items,
   botNameById,
   now,
-  paused = false,
   t
 }: {
   items: readonly PelagoNeedsYouItem[]
   botNameById: ReadonlyMap<string, string>
   now: number
-  paused?: boolean
   t: Translate
 }): {
   entries: BriefingDecisionEntry[]
@@ -203,7 +197,7 @@ export function buildBriefingDecisionEntries({
       categoryLabel: resolveBriefingCategoryLabel(category, t),
       who: resolveDecisionActor(item, botNameById, t),
       ago: formatDecisionWaitAgo(item.createdAt, now, t),
-      primaryActionLabel: resolveDecisionActionLabel(item, paused, t)
+      primaryActionLabel: resolveDecisionActionLabel(item, t)
     }
   })
 

@@ -24,7 +24,6 @@ export function PelagoBriefingThreeCardsBoard({
   orgLoading,
   orgError,
   inboxRefreshSeq,
-  paused,
   recentResults,
   spendData,
   spendViewModel,
@@ -43,7 +42,6 @@ export function PelagoBriefingThreeCardsBoard({
   orgLoading: boolean
   orgError: string | null
   inboxRefreshSeq: number
-  paused: boolean
   recentResults: UsePelagoBriefingRecentResultsOutput
   spendData: UsePelagoBriefingSpendResult
   spendViewModel: BriefingSpendViewModel
@@ -68,9 +66,9 @@ export function PelagoBriefingThreeCardsBoard({
             orgState={orgState}
             orgLoading={orgLoading}
             orgError={orgError}
+            offline={offline}
             target={target}
             refreshSeq={inboxRefreshSeq}
-            paused={paused}
             onNavigateSection={onNavigateSection}
             onRefreshOrg={onRefreshOrg}
           />
@@ -91,6 +89,8 @@ export function PelagoBriefingThreeCardsBoard({
             rows={recentResults.rows}
             doneCount={recentResults.doneCount}
             failedCount={recentResults.failedCount}
+            countsExact={recentResults.countsExact}
+            hasLoaded={recentResults.hasLoaded}
             loading={recentResults.loading}
             error={recentResults.error}
             partialError={recentResults.partialError}
@@ -110,6 +110,8 @@ export function PelagoBriefingThreeCardsBoard({
           <PelagoBriefingSpendCard
             hostId={hostId}
             viewModel={spendViewModel}
+            offline={offline}
+            hasLoaded={spendData.hasLoaded}
             loading={spendData.loading}
             error={spendData.error}
             onRetry={() => void spendData.refresh()}

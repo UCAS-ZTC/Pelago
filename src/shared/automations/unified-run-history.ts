@@ -109,6 +109,11 @@ export type UnifiedRunSourceError = {
   message: string
 }
 
+export type BriefingRecentSourceError = {
+  source: UnifiedRunKind | 'artifact'
+  message: string
+}
+
 export type UnifiedRunTodaySummary = {
   total: number
   done: number
@@ -132,6 +137,32 @@ export type UnifiedRunFailingSchedule = {
   consecutiveFailures: number
   latestRunId: string
   latestOccurredAt: number
+}
+
+export type BriefingRecentStandaloneArtifact = {
+  id: string
+  artifactId: string
+  title: string
+  producerBotId: string | null
+  botName: string | null
+  occurredAt: number
+  primaryFileName: string
+  primaryFilePath?: string
+  /** Total distinct files produced in this conversation turn (>= 1). */
+  fileCount: number
+  verdict: 'verified' | 'partial' | 'ungrounded' | 'unverified'
+}
+
+export type BriefingRecentRunsResponse = {
+  items: UnifiedRunItem[]
+  standaloneArtifacts: BriefingRecentStandaloneArtifact[]
+  doneCount: number
+  failedCount: number
+  /** False when any source failed, hit its scan limit, or could not be counted exactly. */
+  countsExact: boolean
+  failingSchedules: UnifiedRunFailingSchedule[]
+  sourceErrors: BriefingRecentSourceError[]
+  generatedAt: number
 }
 
 export type UnifiedRunsCursor = {

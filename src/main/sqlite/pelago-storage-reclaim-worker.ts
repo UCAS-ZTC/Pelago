@@ -1,4 +1,8 @@
 // Worker-only SQLite storage diagnostics & space reclamation engine (runs inside bots-db-worker).
+import { PELAGO_ORG_SCHEMA_VERSION } from '../bots/pelago-org/pelago-org-store'
+import { PELAGO_MODEL_LEDGER_SCHEMA_VERSION } from '../bots/pelago-model-routing/pelago-model-ledger-store'
+import { PIPELINES_SCHEMA_VERSION } from '../bots/pelago-pipelines/pelago-pipelines-database'
+import { ZTC_EVENTS_SCHEMA_VERSION } from '../bots/ztc-events/ztc-events-store-ops'
 import { statSync } from 'node:fs'
 import type {
   PelagoStorageAutoVacuumMode,
@@ -27,9 +31,10 @@ const KNOWN_SCHEMA_VERSIONS: readonly [RegExp, number][] = [
   [/^agent-session-domain\.db$/i, JOURNAL_DOMAIN_SCHEMA_VERSION],
   [/^profile-state\.db$/i, PROFILE_STATE_DATABASE_SCHEMA_VERSION],
   [/^orchestration\.(?:sqlite|db)$/i, ORCHESTRATION_SCHEMA_VERSION],
-  [/^pelago-model-ledger\.sqlite$/i, 2],
-  [/^pelago-org\.sqlite$/i, 1],
-  [/^bot-pipelines\.sqlite$/i, 1],
+  [/^pelago-model-ledger\.sqlite$/i, PELAGO_MODEL_LEDGER_SCHEMA_VERSION],
+  [/^pelago-org\.sqlite$/i, PELAGO_ORG_SCHEMA_VERSION],
+  [/^bot-pipelines\.sqlite$/i, PIPELINES_SCHEMA_VERSION],
+  [/^ztc-events\.sqlite$/i, ZTC_EVENTS_SCHEMA_VERSION],
   [/^bot-artifacts\.sqlite$/i, 1],
   [/^bot-cards\.sqlite$/i, 1]
 ]

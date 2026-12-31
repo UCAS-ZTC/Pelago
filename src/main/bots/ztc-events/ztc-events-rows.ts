@@ -60,6 +60,7 @@ CREATE TABLE IF NOT EXISTS event_dispatches (
 );
 CREATE INDEX IF NOT EXISTS idx_event_dispatches_corr ON event_dispatches (correlation_id, started_at ASC);
 CREATE INDEX IF NOT EXISTS idx_event_dispatches_event ON event_dispatches (event_id, started_at ASC);
+CREATE INDEX IF NOT EXISTS idx_event_dispatches_finished_at ON event_dispatches (finished_at DESC, dispatch_id DESC);
 CREATE TABLE IF NOT EXISTS event_guard_state (
   guard_kind TEXT NOT NULL,
   guard_key TEXT NOT NULL,

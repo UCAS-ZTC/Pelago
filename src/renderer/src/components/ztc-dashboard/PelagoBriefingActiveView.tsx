@@ -225,7 +225,6 @@ export function PelagoBriefingActiveView({
           orgLoading={orgLoading}
           orgError={orgError}
           inboxRefreshSeq={inboxRefreshSeq}
-          paused={Boolean(emergencyStop.status?.stopped)}
           recentResults={recentResults}
           spendData={spendData}
           spendViewModel={spendViewModel}

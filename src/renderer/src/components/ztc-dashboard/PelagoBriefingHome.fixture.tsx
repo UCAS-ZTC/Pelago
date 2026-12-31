@@ -1,6 +1,7 @@
 // Interactive component fixtures for Briefing Home covering normal, busy (80), clear, error, empty, paused, narrow, and light/dark themes.
 import { useMemo, useState } from 'react'
 import { defineFixture } from '@/component-fixtures/component-fixture'
+import { AutomationEmergencyStopBanner } from '@/components/automations/emergency-stop/AutomationEmergencyStopBanner'
 import type { UseAutomationEmergencyStopResult } from '@/components/automations/emergency-stop/use-automation-emergency-stop'
 import { useTranslate } from '@/i18n/use-translate'
 import { PelagoBriefingHeader } from '@/pelago-shell/PelagoBriefingEmptyAndHeader'
@@ -115,6 +116,8 @@ function BriefingHomeFixtureStage({
         onToggleOverview={() => {}}
         onRefresh={() => {}}
       />
+
+      <AutomationEmergencyStopBanner controller={stopController} offline={false} />
 
       <PelagoBriefingBoardLayout
         decisions={

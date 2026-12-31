@@ -236,15 +236,25 @@ export function PelagoHomeBentoView(props: PelagoHomeBentoViewProps): React.JSX.
   }
 
   const hasRecentActivity = recentResults.rows.length > 0 || spendViewModel.hasAnyUsage
-  const isSereneIdle =
+  const hasBriefingProbeError = Boolean(recentResults.error || spendData.error || orgError)
+  const briefingProbesPending = cardsDataEnabled && (!recentResults.settled || !spendData.settled)
+  const candidateSereneIdle =
     isCompanyDesk &&
     !initialLoading &&
+    !offline &&
     bots.length > 0 &&
     cards.length === 0 &&
     !hasOrgActivity &&
     !hasRecentActivity &&
+    !hasBriefingProbeError &&
     !showOverview &&
     !error
+
+  if (candidateSereneIdle && briefingProbesPending) {
+    return <div data-pelago-home-bento="loading" className="min-h-[40vh]" aria-busy="true" />
+  }
+
+  const isSereneIdle = candidateSereneIdle && !briefingProbesPending
 
   const teamOpsBanner = (
     <PelagoHomeTeamOpsQuickInitBanner
@@ -341,7 +351,7 @@ export function PelagoHomeBentoView(props: PelagoHomeBentoViewProps): React.JSX.
         activeDelegations={activeDelegations}
         briefingDateText={formatBriefingHeaderDate(minute, intlLocale)}
         showOverview={showOverview}
-        refreshBusy={refreshBusy || recentResults.loading || spendData.loading}
+        refreshBusy={refreshBusy || recentResults.refreshing || spendData.refreshing}
         digestMenu={digestMenu}
         emergencyStop={emergencyStop}
         emergencyStopBanner={emergencyStopBanner}

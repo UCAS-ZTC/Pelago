@@ -71,23 +71,30 @@ export function usePelagoNeedsYouOrgActions({
     )
   }
 
-  const runDecision = async (key: string, successToast: string, execute: () => Promise<unknown>) => {
+  const runDecision = async (
+    key: string,
+    successToast: string,
+    execute: () => Promise<unknown>
+  ): Promise<boolean> => {
     if (busyIdsRef.current.has(key)) {
-      return
+      return false
     }
     markBusy(key, true)
+    let ok = false
     await runWithFinally(
       async () => {
         try {
           await execute()
           await onRefreshOrg()
           toast.success(successToast)
+          ok = true
         } catch (err) {
           await reportApprovalError(err)
         }
       },
       () => markBusy(key, false)
     )
+    return ok
   }
 
   const decideProposal = (

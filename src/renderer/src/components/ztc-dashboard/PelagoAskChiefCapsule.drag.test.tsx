@@ -25,6 +25,35 @@ vi.mock('../pelago-org/pelago-org-client', async (original) => ({
 vi.mock('@/components/settings/bots/ztc-shared/pelago-model-fabric-client', () => ({
   listModelFabricProviders: mocks.listProviders
 }))
+vi.mock('./use-pelago-briefing-recent-results', () => ({
+  usePelagoBriefingRecentResults: () => ({
+    rows: [],
+    doneCount: 0,
+    failedCount: 0,
+    countsExact: true,
+    failingSchedules: [],
+    loading: false,
+    refreshing: false,
+    hasLoaded: true,
+    settled: true,
+    error: null,
+    partialError: null,
+    refresh: vi.fn(async () => {})
+  })
+}))
+vi.mock('./use-pelago-briefing-spend', () => ({
+  usePelagoBriefingSpend: () => ({
+    dailyData: null,
+    fallbackSummary: null,
+    todayWeekdayIndex: 3,
+    loading: false,
+    refreshing: false,
+    hasLoaded: true,
+    settled: true,
+    error: null,
+    refresh: vi.fn(async () => {})
+  })
+}))
 
 import { PelagoAskChiefCapsule } from './PelagoAskChiefCapsule'
 import {

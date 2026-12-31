@@ -99,7 +99,6 @@ export function buildBriefingFixtureData(
     items: rawItems,
     botNameById: BRIEFING_FIXTURE_BOT_NAMES,
     now: BRIEFING_FIXTURE_NOW,
-    paused: scene === 'paused',
     t
   })
 

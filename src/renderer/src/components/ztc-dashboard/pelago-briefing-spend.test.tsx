@@ -11,6 +11,7 @@ import {
   PelagoBriefingSpendCard,
   PelagoBriefingSpendCardView
 } from './PelagoBriefingSpendCard'
+import { computeNiceCurrencyScale } from './ZtcChartGeometry'
 import { buildBriefingSpendViewModel } from './pelago-briefing-spend-model'
 import { usePelagoBriefingSpend } from './use-pelago-briefing-spend'
 
@@ -333,5 +334,165 @@ describe('Briefing Home Spend & Anomalies card', () => {
     )
     expect(states.container.querySelector('[data-pelago-briefing-card-state="empty"]')).not.toBeNull()
     expect(screen.getByText('No spend recorded yet')).toBeTruthy()
+  })
+
+  it('shows "—" for Today (and Daily Breakdown) when Today is subscription-only while earlier days had USD spend, and shows $0.00 only when truly unused', () => {
+    // Mon-Wed had billed USD ($10, $12, $24); Today (Thu=index 10) had 6 subscription calls ONLY (zero billed/local calls).
+    const daysSubToday = makeBuckets([9, 10, 11, 10, 12, 8, 7], [10, 12, 24, 0, 0, 0, 0], {
+      10: { unmeteredCalls: 6, totalCalls: 6, measuredCalls: 0, measuredCostUsd: 0 }
+    })
+    const vmSubToday = buildBriefingSpendViewModel({
+      dailyData: { days: daysSubToday, budgetAlerts: [], generatedAt: Date.now() },
+      fallbackSummary: null,
+      todayWeekdayIndex: 3,
+      failingSchedules: [],
+      t: T_PASSTHROUGH as never
+    })
+    expect(vmSubToday.subscriptionOnly).toBe(false)
+    expect(vmSubToday.todaySubscriptionOnly).toBe(true)
+
+    const view = render(
+      <PelagoBriefingSpendCard
+        hostId="local"
+        viewModel={vmSubToday}
+        loading={false}
+        error={null}
+        onRetry={vi.fn()}
+        onOpenModelRegistry={vi.fn()}
+      />
+    )
+    expect(view.container.querySelector('[data-pelago-spend-today]')?.textContent).toBe('—')
+    expect(view.container.querySelector('[data-pelago-spend-week]')?.textContent).toBe('$46.00')
+    fireEvent.click(view.container.querySelector('[data-pelago-spend-daily-btn]')!)
+    const todayRow = Array.from(document.querySelectorAll('[data-pelago-briefing-daily-spend-dialog] tbody tr'))[3]
+    expect(todayRow?.querySelectorAll('td')[2]?.textContent).toBe('—')
+    view.unmount()
+
+    // When Today truly had ZERO usage (totalCalls = 0), Today displays $0.00.
+    const daysUnusedToday = makeBuckets([9, 10, 11, 10, 12, 8, 7], [10, 12, 24, 0, 0, 0, 0])
+    const vmUnused = buildBriefingSpendViewModel({
+      dailyData: { days: daysUnusedToday, budgetAlerts: [], generatedAt: Date.now() },
+      fallbackSummary: null,
+      todayWeekdayIndex: 3,
+      failingSchedules: [],
+      t: T_PASSTHROUGH as never
+    })
+    expect(vmUnused.todaySubscriptionOnly).toBe(false)
+    const unusedView = render(
+      <PelagoBriefingSpendCardView
+        viewModel={vmUnused}
+        loading={false}
+        error={null}
+        onOpenDailyDetails={vi.fn()}
+        onClickAnomaly={vi.fn()}
+        onRetry={vi.fn()}
+      />
+    )
+    expect(unusedView.container.querySelector('[data-pelago-spend-today]')?.textContent).toBe('$0.00')
+    unusedView.unmount()
+
+    // Nice currency ticks match design4 ($0 / $10 / $20 / $30 for max $24).
+    expect(computeNiceCurrencyScale([9.6, 11.4, 24, 8.4])).toEqual({
+      min: 0,
+      max: 30,
+      ticks: [0, 10, 20, 30]
+    })
+  })
+
+  it('does not treat prose "not found" errors as unsupported, and handles offline no-data vs offline cached states', async () => {
+    window.api = {
+      ...originalApi,
+      runtime: {
+        call: vi.fn(async () => ({
+          ok: false,
+          error: { code: 'internal_error', message: 'FinOps database file not found' }
+        }))
+      }
+    } as never
+
+    function ErrorHarness(): React.JSX.Element {
+      const spend = usePelagoBriefingSpend({
+        hostId: 'local',
+        target: { kind: 'local' },
+        offline: false,
+        refreshSeq: 0
+      })
+      const vm = buildBriefingSpendViewModel({
+        dailyData: spend.dailyData,
+        fallbackSummary: spend.fallbackSummary,
+        todayWeekdayIndex: spend.todayWeekdayIndex,
+        failingSchedules: [],
+        t: T_PASSTHROUGH as never
+      })
+      return (
+        <PelagoBriefingSpendCardView
+          viewModel={vm}
+          hasLoaded={spend.hasLoaded}
+          loading={spend.loading}
+          error={spend.error}
+          onOpenDailyDetails={vi.fn()}
+          onClickAnomaly={vi.fn()}
+          onRetry={() => void spend.refresh()}
+        />
+      )
+    }
+
+    const errView = render(<ErrorHarness />)
+    await waitFor(() =>
+      expect(errView.container.querySelector('[data-pelago-briefing-card-state="error"]')).not.toBeNull()
+    )
+    expect(screen.queryByText('No spend recorded yet')).toBeNull()
+    errView.unmount()
+
+    // Offline without cached data -> shows offline message (never empty).
+    const emptyVm = buildBriefingSpendViewModel({
+      dailyData: null,
+      fallbackSummary: null,
+      todayWeekdayIndex: 3,
+      failingSchedules: [],
+      t: T_PASSTHROUGH as never
+    })
+    const offView = render(
+      <PelagoBriefingSpendCardView
+        viewModel={emptyVm}
+        offline
+        hasLoaded={false}
+        loading={false}
+        error={null}
+        onOpenDailyDetails={vi.fn()}
+        onClickAnomaly={vi.fn()}
+        onRetry={vi.fn()}
+      />
+    )
+    expect(offView.container.querySelector('[data-pelago-briefing-card-state="offline"]')).not.toBeNull()
+    expect(screen.getByText('Offline — will appear when reconnected')).toBeTruthy()
+    expect(screen.queryByText('No spend recorded yet')).toBeNull()
+
+    // Offline with cached data -> keeps showing cached spend + offline notice.
+    const cachedVm = buildBriefingSpendViewModel({
+      dailyData: {
+        days: makeBuckets([9, 10, 11, 10, 12, 8, 7], [10, 12, 24, 8, 0, 0, 0]),
+        budgetAlerts: [],
+        generatedAt: Date.now()
+      },
+      fallbackSummary: null,
+      todayWeekdayIndex: 3,
+      failingSchedules: [],
+      t: T_PASSTHROUGH as never
+    })
+    offView.rerender(
+      <PelagoBriefingSpendCardView
+        viewModel={cachedVm}
+        offline
+        hasLoaded
+        loading={false}
+        error={null}
+        onOpenDailyDetails={vi.fn()}
+        onClickAnomaly={vi.fn()}
+        onRetry={vi.fn()}
+      />
+    )
+    expect(offView.container.querySelector('[data-pelago-briefing-offline-cached]')).not.toBeNull()
+    expect(offView.container.querySelector('[data-pelago-spend-today]')?.textContent).toBe('$8.00')
   })
 })

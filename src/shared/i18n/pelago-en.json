@@ -3959,9 +3959,9 @@
         "viewAll": "View all"
       },
       "emergencyStop": {
-        "allPaused": "All paused",
-        "readFailed": "Could not read pause status",
-        "resumeAll": "Resume all",
+        "allPaused": "Automation stopped",
+        "readFailed": "Could not read run status",
+        "resumeAll": "Resume",
         "stopLabel": "Stop automatic runs"
       },
       "results": {
@@ -3988,7 +3988,8 @@
         "systemActor": "Pelago",
         "timeToday": "Today {{time}}",
         "timeYesterday": "Yesterday {{time}}",
-        "title": "Yesterday to today"
+        "title": "Yesterday to today",
+        "multiFileLabel": "{{name}} ({{count}} files)"
       },
       "spend": {
         "allEstimatedNote": "Estimated from token counts (actual provider billing unavailable).",
@@ -4044,6 +4045,10 @@
         "title": "Spend & anomalies",
         "today": "Today",
         "unpricedHonestNote": "{{count}} calls had no model price set and are not included in the dollar total."
+      },
+      "offline": {
+        "empty": "Offline — will appear when reconnected",
+        "cachedNotice": "Offline — showing last loaded data"
       }
     },
     "warroom": {

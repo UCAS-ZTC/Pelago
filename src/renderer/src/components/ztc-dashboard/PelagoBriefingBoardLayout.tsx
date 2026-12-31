@@ -1,4 +1,4 @@
-// Responsive 3-card Briefing Home layout: 1.48:1 wide, 1.23:1 narrow 2-column, and 1-column stack in DOM order.
+// Responsive 3-card Briefing Home layout: 1.48:1 wide, 1.23:1 narrow 2-column, and 1-column stack filling the first screen cleanly.
 export function PelagoBriefingBoardLayout({
   decisions,
   recentResults,
@@ -15,7 +15,7 @@ export function PelagoBriefingBoardLayout({
     >
       <div
         data-pelago-briefing-grid=""
-        className="grid flex-1 grid-cols-1 gap-3 @[46rem]/briefing-board:grid-cols-[minmax(0,1.23fr)_minmax(0,1fr)] @[46rem]/briefing-board:grid-rows-[minmax(min-content,0.84fr)_minmax(min-content,1fr)] @[64rem]/briefing-board:grid-cols-[minmax(0,1.48fr)_minmax(0,1fr)] @[64rem]/briefing-board:gap-4"
+        className="grid min-h-[max(38.75rem,calc(100dvh-9.75rem))] flex-1 grid-cols-1 gap-3 @[46rem]/briefing-board:grid-cols-[minmax(0,1.23fr)_minmax(0,1fr)] @[46rem]/briefing-board:grid-rows-[minmax(min-content,0.84fr)_minmax(min-content,1fr)] @[64rem]/briefing-board:grid-cols-[minmax(0,1.48fr)_minmax(0,1fr)] @[64rem]/briefing-board:gap-4"
       >
         <div
           data-pelago-briefing-slot="decisions"

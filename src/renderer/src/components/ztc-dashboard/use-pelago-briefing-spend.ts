@@ -1,38 +1,41 @@
-// Reactive local-day FinOps loader for the Home Spend & Anomalies card with graceful fallback on older hosts.
+// Reactive local-day FinOps loader for Home Spend & Anomalies with coalesced visibility refresh, midnight rollover, and stale-while-revalidate.
 import { useCallback, useEffect, useRef, useState } from 'react'
 import {
   fetchPelagoModelFinopsDaily,
   fetchPelagoModelFinopsSummary
 } from '@/components/settings/bots/ztc-shared/pelago-model-registry-client'
 import { useTranslate } from '@/i18n/use-translate'
-import { onBotsChanged } from '@/lib/bots-changed-window-event'
 import { runWithFinally } from '@/lib/run-with-finally'
+import { useNowSnapshot } from '@/lib/window-activity/use-now'
+import type { BotChangeKind } from '../../../../shared/bots/bot-change-scope'
 import type { ExecutionHostId } from '../../../../shared/execution-host/execution-host'
 import {
   buildTwoWeekLocalDayRanges,
+  formatBriefingLocalDayKey,
   resolveBrowserTimeZone
 } from '../../../../shared/ztc-bots/pelago-briefing-dates'
 import type {
   PelagoModelFinopsDailySummary,
   PelagoModelFinopsSummary
 } from '../../../../shared/ztc-bots/pelago-model-finops-types'
+import { isUnsupportedBriefingRpcMethodError } from './pelago-briefing-rpc-errors'
+import { useBriefingCoalescedRefresh } from './use-briefing-coalesced-refresh'
 import type { ZtcCardsRuntimeTarget } from './ztc-cards-client'
 
-function isUnsupportedMethodError(error: unknown): boolean {
-  const msg = (error instanceof Error ? error.message : String(error)).toLowerCase()
-  return (
-    msg.includes('method_not_found') ||
-    msg.includes('unknown method') ||
-    msg.includes('not found') ||
-    msg.includes('not supported')
-  )
-}
+const SPEND_CHANGE_KINDS: readonly BotChangeKind[] = ['finops', 'settings']
 
 export type UsePelagoBriefingSpendResult = {
   dailyData: PelagoModelFinopsDailySummary | null
   fallbackSummary: PelagoModelFinopsSummary | null
   todayWeekdayIndex: number
+  /** True only during initial load when no cached data has arrived yet. */
   loading: boolean
+  /** True while any fetch (initial or background revalidation) is in flight. */
+  refreshing: boolean
+  /** True once at least one load has succeeded for the active host. */
+  hasLoaded: boolean
+  /** True once the initial load attempt for the active host has finished (success or error). */
+  settled: boolean
   error: string | null
   refresh: () => Promise<void>
 }
@@ -52,15 +55,37 @@ export function usePelagoBriefingSpend({
 }): UsePelagoBriefingSpendResult {
   const t = useTranslate()
   const timeZone = resolveBrowserTimeZone()
+  const localDayKey = useNowSnapshot(
+    60_000,
+    useCallback((now: number) => formatBriefingLocalDayKey(now, timeZone), [timeZone]),
+    enabled && !offline
+  )
+
   const [dailyData, setDailyData] = useState<PelagoModelFinopsDailySummary | null>(null)
   const [fallbackSummary, setFallbackSummary] = useState<PelagoModelFinopsSummary | null>(null)
   const [todayWeekdayIndex, setTodayWeekdayIndex] = useState(
     () => buildTwoWeekLocalDayRanges(Date.now(), timeZone).todayIndex
   )
-  const [loading, setLoading] = useState(() => enabled && !offline)
+  const [fetching, setFetching] = useState(() => enabled && !offline)
+  const [hasLoaded, setHasLoaded] = useState(false)
+  const [settled, setSettled] = useState(() => !enabled || offline)
   const [error, setError] = useState<string | null>(null)
+  const [prevHostId, setPrevHostId] = useState(hostId)
+
+  if (prevHostId !== hostId) {
+    setPrevHostId(hostId)
+    setDailyData(null)
+    setFallbackSummary(null)
+    setHasLoaded(false)
+    setSettled(!enabled || offline)
+    setFetching(enabled && !offline)
+    setError(null)
+  }
+
   const seqRef = useRef(0)
   const mountedRef = useRef(true)
+  const hasLoadedRef = useRef(hasLoaded)
+  hasLoadedRef.current = hasLoaded
 
   useEffect(() => {
     mountedRef.current = true
@@ -69,15 +94,14 @@ export function usePelagoBriefingSpend({
     }
   }, [])
 
-  const refresh = useCallback(async () => {
+  const executeFetch = useCallback(async () => {
     if (!enabled || offline) {
-      setLoading(false)
+      setFetching(false)
       return
     }
     const seq = ++seqRef.current
     const range = buildTwoWeekLocalDayRanges(Date.now(), timeZone)
-    setLoading(true)
-    setError(null)
+    setFetching(true)
     setTodayWeekdayIndex(range.todayIndex)
 
     await runWithFinally(
@@ -99,11 +123,13 @@ export function usePelagoBriefingSpend({
           }
           setDailyData(res)
           setFallbackSummary(null)
+          setHasLoaded(true)
+          setError(null)
         } catch (err) {
           if (!mountedRef.current || seqRef.current !== seq) {
             return
           }
-          if (isUnsupportedMethodError(err)) {
+          if (isUnsupportedBriefingRpcMethodError(err)) {
             try {
               const legacy = await fetchPelagoModelFinopsSummary(
                 { windowDays: 7, scope: 'company' },
@@ -114,13 +140,17 @@ export function usePelagoBriefingSpend({
               }
               setDailyData(null)
               setFallbackSummary(legacy)
+              setHasLoaded(true)
+              setError(null)
               return
             } catch (legacyErr) {
               if (!mountedRef.current || seqRef.current !== seq) {
                 return
               }
-              setDailyData(null)
-              setFallbackSummary(null)
+              if (!hasLoadedRef.current) {
+                setDailyData(null)
+                setFallbackSummary(null)
+              }
               setError(
                 legacyErr instanceof Error
                   ? legacyErr.message
@@ -129,8 +159,10 @@ export function usePelagoBriefingSpend({
               return
             }
           }
-          setDailyData(null)
-          setFallbackSummary(null)
+          if (!hasLoadedRef.current) {
+            setDailyData(null)
+            setFallbackSummary(null)
+          }
           setError(
             err instanceof Error
               ? err.message
@@ -140,28 +172,40 @@ export function usePelagoBriefingSpend({
       },
       () => {
         if (mountedRef.current && seqRef.current === seq) {
-          setLoading(false)
+          setFetching(false)
+          setSettled(true)
         }
       }
     )
   }, [enabled, offline, t, target, timeZone])
 
-  useEffect(() => {
-    void refresh()
-  }, [hostId, refresh, refreshSeq])
+  const { scheduleImmediate } = useBriefingCoalescedRefresh({
+    hostId,
+    enabled: enabled && !offline,
+    kinds: SPEND_CHANGE_KINDS,
+    refresh: executeFetch
+  })
 
   useEffect(() => {
     if (!enabled || offline) {
+      setFetching(false)
       return
     }
-    return onBotsChanged(() => void refresh(), hostId, { kinds: ['finops', 'settings'] })
-  }, [enabled, hostId, offline, refresh])
+    scheduleImmediate()
+  }, [enabled, hostId, localDayKey, offline, refreshSeq, scheduleImmediate])
+
+  const refresh = useCallback(async () => {
+    await executeFetch()
+  }, [executeFetch])
 
   return {
     dailyData,
     fallbackSummary,
     todayWeekdayIndex,
-    loading,
+    loading: fetching && !hasLoaded,
+    refreshing: fetching,
+    hasLoaded,
+    settled,
     error,
     refresh
   }

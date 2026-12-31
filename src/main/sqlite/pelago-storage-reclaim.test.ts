@@ -2,6 +2,8 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { PelagoOrgStore } from '../bots/pelago-org/pelago-org-store'
+import { openPipelineDatabase } from '../bots/pelago-pipelines/pelago-pipelines-database'
 import { PELAGO_STORAGE_METHODS } from '../runtime/rpc/methods/pelago-storage-methods'
 import * as hardenModule from './harden-database-files'
 import { openWalDatabase } from './open-wal-database'
@@ -198,6 +200,24 @@ describe('Pelago storage diagnostics & one-click Reclaim Space (W0-09)', () => {
     expect(discovered.map((d) => d.name)).toEqual(['agent-session-domain.db'])
     expect(discovered[0]?.category).toBe('session-journal')
     expect(classifyPelagoDatabaseCategory('agent-session-domain.db')).toBe('session-journal')
+  })
+
+  it('reclaims the databases this very build writes, whatever version they have reached', async () => {
+    const root = mkdtempSync(join(tmpdir(), 'pelago-storage-current-'))
+    tempDirs.push(root)
+    const userDataPath = join(root, 'userData')
+    const shared = join(root, 'bots', '_shared')
+    mkdirSync(userDataPath, { recursive: true })
+    mkdirSync(shared, { recursive: true })
+    PelagoOrgStore.open(join(shared, 'pelago-org.sqlite')).close()
+    openPipelineDatabase(join(shared, 'bot-pipelines.sqlite')).close()
+
+    const discovered = await discoverPelagoSqliteDatabases({ userDataPath, botsRoot: join(root, 'bots') })
+    const result = reclaimPelagoSqliteDatabases(discovered)
+    expect(result.databases.map(({ name, mode }) => `${name} ${mode}`).sort()).toEqual([
+      'bot-pipelines.sqlite incremental',
+      'pelago-org.sqlite incremental'
+    ])
   })
 
   it('skips VACUUM on newer-schema databases during downgrade via sqliteSchemaAccess guard', async () => {

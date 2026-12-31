@@ -63,21 +63,21 @@ export function PelagoBriefingDecisionItemDialog({
     expectedScreenAskId?: string,
     scope?: PelagoApprovalScope,
     extra?: { note?: string; keep?: number[] }
-  ) => Promise<void> | void
+  ) => Promise<boolean>
   onResolveCliAsk: (
     askId: string,
     decision: 'allow' | 'deny',
     expectedScreenAskId: string
-  ) => Promise<void> | void
+  ) => Promise<boolean>
   onAnswerQuestion: (questionId: string, text: string) => Promise<boolean>
   onDelegationAction: (
     item: Extract<PelagoNeedsYouItem, { kind: 'delegation' }>['delegation'],
     action: PelagoDelegationAction,
     feedback?: string
   ) => Promise<boolean>
-  onResolveAutomationNeedsOwner: (automationId: string) => Promise<void> | void
-  onPauseBotSchedulesToday: (botId: string, dayKey: string, sourceAutomationId: string) => Promise<void> | void
-  onResumeBotSchedulesToday: (botId: string, dayKey: string) => Promise<void> | void
+  onResolveAutomationNeedsOwner: (automationId: string) => Promise<boolean>
+  onPauseBotSchedulesToday: (botId: string, dayKey: string, sourceAutomationId: string) => Promise<boolean>
+  onResumeBotSchedulesToday: (botId: string, dayKey: string) => Promise<boolean>
 }): React.JSX.Element | null {
   const t = useTranslate()
   const [approvalNote, setApprovalNote] = useState('')
@@ -154,10 +154,15 @@ export function PelagoBriefingDecisionItemDialog({
                     note: approvalNote,
                     keep
                   })
-                ).finally(() => {
-                  setApprovalBusyDecision(null)
-                  onClose()
-                })
+                )
+                  .then((ok) => {
+                    if (ok) {
+                      onClose()
+                    }
+                  })
+                  .finally(() => {
+                    setApprovalBusyDecision(null)
+                  })
               }}
             />
           </div>

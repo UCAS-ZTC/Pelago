@@ -241,6 +241,7 @@ import {
 import {
   AutomationEmergencyStopGetParams,
   AutomationEmergencyStopSetParams,
+  AutomationUnifiedRunsBriefingRecentParams,
   AutomationUnifiedRunsListParams
 } from './automations/automation-unified-runs-params'
 import {
@@ -1705,6 +1706,7 @@ export const RPC_PARAMS_BY_METHOD = {
   'automation.trial.accept': AutomationTrialAccept,
   'automation.trial.discard': AutomationTrialDiscard,
   'automation.trial.run': AutomationTrialRun,
+  'automation.unifiedRuns.briefingRecent': AutomationUnifiedRunsBriefingRecentParams,
   'automation.unifiedRuns.list': AutomationUnifiedRunsListParams,
   'automation.update': AutomationUpdate,
   'bitbucket.connect': BitbucketConnectParams,

@@ -58,6 +58,32 @@ export function computeLinearScale(
   }
 }
 
+/**
+ * Computes clean round 0-based 4-tick currency steps (e.g. $0 / $10 / $20 / $30 for max $24)
+ * so spend comparison charts never show fractional gridlines like $8.64 / $17.28.
+ */
+export function computeNiceCurrencyScale(
+  values: readonly number[]
+): { min: number; max: number; ticks: number[] } {
+  const finite = values.filter((v) => Number.isFinite(v) && v >= 0)
+  const rawMax = finite.length > 0 ? Math.max(...finite) : 0
+  if (rawMax <= 0) {
+    return { min: 0, max: 3, ticks: [0, 1, 2, 3] }
+  }
+  const targetStep = (rawMax * 1.05) / 3
+  const exp = Math.floor(Math.log10(targetStep))
+  const mag = 10 ** exp
+  const norm = targetStep / mag
+  const niceNorm = norm <= 1 ? 1 : norm <= 2 ? 2 : norm <= 2.5 ? 2.5 : norm <= 5 ? 5 : 10
+  const step = Math.round(niceNorm * mag * 10_000) / 10_000
+  const max = Math.round(step * 3 * 10_000) / 10_000
+  return {
+    min: 0,
+    max,
+    ticks: [0, step, Math.round(step * 2 * 10_000) / 10_000, max]
+  }
+}
+
 export function formatAxisNumber(value: number): string {
   if (!Number.isFinite(value)) {
     return '0'

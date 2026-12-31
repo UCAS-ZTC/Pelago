@@ -11,10 +11,13 @@ import { useTranslate } from '@/i18n/use-translate'
 
 export function PelagoBriefingEmergencyStopButton({
   controller,
-  offline
+  offline,
+  bannerVisible = true
 }: {
   controller: UseAutomationEmergencyStopResult
   offline: boolean
+  /** When true, the prominent banner below explains the stopped state so the header keeps only Resume. */
+  bannerVisible?: boolean
 }): React.JSX.Element {
   const t = useTranslate()
   const [stopOpen, setStopOpen] = useState(false)
@@ -28,7 +31,7 @@ export function PelagoBriefingEmergencyStopButton({
         className="flex items-center gap-2"
       >
         <span className="text-xs text-destructive">
-          {t('pelago.briefing.emergencyStop.readFailed', 'Could not read pause status')}
+          {t('pelago.briefing.emergencyStop.readFailed', 'Could not read run status')}
         </span>
         <Button
           type="button"
@@ -45,30 +48,39 @@ export function PelagoBriefingEmergencyStopButton({
   }
 
   if (status?.stopped) {
+    const resumeButton = (
+      <Button
+        type="button"
+        size="xs"
+        disabled={offline || saving}
+        data-pelago-briefing-resume-btn=""
+        onClick={() => {
+          void refresh()
+          setResumeOpen(true)
+        }}
+      >
+        <Play className="size-3" aria-hidden />
+        <span>{t('pelago.briefing.emergencyStop.resumeAll', 'Resume')}</span>
+      </Button>
+    )
     return (
       <>
-        <div
-          data-pelago-briefing-emergency-stop="stopped"
-          className="inline-flex items-center gap-2 rounded-lg border border-primary/40 bg-accent px-2.5 py-1 text-xs text-accent-foreground"
-        >
-          <span className="inline-flex items-center gap-1.5 font-medium">
-            <Pause className="size-3.5 text-primary" aria-hidden />
-            <span>{t('pelago.briefing.emergencyStop.allPaused', 'All paused')}</span>
-          </span>
-          <Button
-            type="button"
-            size="xs"
-            disabled={offline || saving}
-            data-pelago-briefing-resume-btn=""
-            onClick={() => {
-              void refresh()
-              setResumeOpen(true)
-            }}
+        {bannerVisible ? (
+          <div data-pelago-briefing-emergency-stop="stopped" className="inline-flex items-center">
+            {resumeButton}
+          </div>
+        ) : (
+          <div
+            data-pelago-briefing-emergency-stop="stopped"
+            className="inline-flex items-center gap-2 rounded-lg border border-primary/40 bg-accent px-2.5 py-1 text-xs text-accent-foreground"
           >
-            <Play className="size-3" aria-hidden />
-            <span>{t('pelago.briefing.emergencyStop.resumeAll', 'Resume all')}</span>
-          </Button>
-        </div>
+            <span className="inline-flex items-center gap-1.5 font-medium">
+              <Pause className="size-3.5 text-primary" aria-hidden />
+              <span>{t('pelago.briefing.emergencyStop.allPaused', 'Automation stopped')}</span>
+            </span>
+            {resumeButton}
+          </div>
+        )}
         <AutomationEmergencyResumeConfirmDialog
           open={resumeOpen}
           busy={saving}

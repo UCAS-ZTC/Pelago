@@ -7591,9 +7591,9 @@
         "viewAll": "查看全部"
       },
       "emergencyStop": {
-        "allPaused": "已全部暂停",
-        "readFailed": "暂停状态读取失败",
-        "resumeAll": "全部恢复",
+        "allPaused": "自动运行已停止",
+        "readFailed": "没能读取运行状态",
+        "resumeAll": "恢复",
         "stopLabel": "停止自动运行"
       },
       "results": {
@@ -7614,13 +7614,14 @@
         "loading": "正在读取任务结果…",
         "noFileAria": "没有文件",
         "openFileAria": "打开 {{name}}",
-        "partialLoadFailed": "没能读取部分任务结果。",
+        "partialLoadFailed": "有些任务结果没能读取",
         "statusDone": "已完成",
         "statusFailed": "失败",
         "systemActor": "Pelago",
         "timeToday": "今天 {{time}}",
         "timeYesterday": "昨天 {{time}}",
-        "title": "昨天至今"
+        "title": "昨天至今",
+        "multiFileLabel": "{{name}} 等 {{count}} 个文件"
       },
       "spend": {
         "allEstimatedNote": "金额按用量估算，实际以服务商账单为准。",
@@ -7676,6 +7677,10 @@
         "title": "花费与异常",
         "today": "今天",
         "unpricedHonestNote": "有 {{count}} 次调用未配置模型价格，未计入美元总额。"
+      },
+      "offline": {
+        "empty": "当前已离线，连上后显示",
+        "cachedNotice": "当前已离线，显示上次读取的数据"
       }
     },
     "warroom": {

@@ -8,6 +8,7 @@ export const AUTOMATION_MOBILE_EXECUTION_HOST_METHODS = [
   'automation.runNow',
   'automation.runs',
   'automation.unifiedRuns.list',
+  'automation.unifiedRuns.briefingRecent',
   'automation.emergencyStop.get',
   'automation.emergencyStop.set',
   'automation.needsOwner.resolve',

@@ -1,9 +1,10 @@
 // Serene executive greeting header for Pelago Company Desk Briefing (plus empty-state re-export).
-import { useState } from 'react'
+import { useCallback } from 'react'
 import { ListTodo, RefreshCw } from 'lucide-react'
 import { usePelagoFounderLabel } from '@/components/pelago-org/use-pelago-founder-label'
 import { Button } from '@/components/ui/button'
 import { useTranslate } from '@/i18n/use-translate'
+import { useNowSnapshot } from '@/lib/window-activity/use-now'
 import type { PelagoOrgTerminology } from '../../../shared/ztc-bots/pelago-org-terminology'
 
 export { PelagoBriefingEmptyState } from './PelagoBriefingEmptyState'
@@ -57,7 +58,10 @@ export function PelagoBriefingHeader({
 }): React.JSX.Element {
   const t = useTranslate()
   const founder = usePelagoFounderLabel(hostId, rawTerminology)
-  const [hour] = useState(() => new Date().getHours())
+  const hour = useNowSnapshot(
+    60_000,
+    useCallback((now: number) => new Date(now).getHours(), [])
+  )
   const greeting = greetingKeyForHour(hour)
 
   const summary =
@@ -117,7 +121,7 @@ export function PelagoBriefingHeader({
     >
       {briefingDateText && !centered ? (
         <div className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-0.5">
-          <h2 className="break-words text-xl font-semibold tracking-tight text-foreground">
+          <h2 className="break-words text-[19px] font-semibold tracking-tight text-foreground sm:text-[22px]">
             {t(greeting.key, greeting.fallback, { name: founder.label })}
           </h2>
           <span

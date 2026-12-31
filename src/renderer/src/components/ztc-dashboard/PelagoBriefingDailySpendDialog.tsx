@@ -86,15 +86,12 @@ export function PelagoBriefingDailySpendDialog({
                       {row.dayLabel}
                     </td>
                     <td className="py-2 pr-3 text-muted-foreground">
-                      {formatFinopsUsd(row.lastWeekUsd)}
+                      {row.lastWeekSubscriptionOnly ? '—' : formatFinopsUsd(row.lastWeekUsd)}
                     </td>
                     <td className="py-2 pr-3 font-medium text-foreground">
-                      {row.isFuture || row.thisWeekUsd === null
+                      {row.isFuture || row.thisWeekUsd === null || row.thisWeekSubscriptionOnly
                         ? '—'
-                        : row.thisWeekUnmeteredCalls > 0 &&
-                            row.thisWeekCalls === row.thisWeekUnmeteredCalls
-                          ? '—'
-                          : `${usdPrefix}${formatFinopsUsd(row.thisWeekUsd)}`}
+                        : `${usdPrefix}${formatFinopsUsd(row.thisWeekUsd)}`}
                     </td>
                     <td className="py-2 text-2xs text-muted-foreground">
                       {row.isFuture

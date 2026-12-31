@@ -18,6 +18,8 @@ export type BriefingRecentDeliverable = {
   name: string
   path?: string
   artifactId?: string
+  /** Total distinct files produced in this task or conversation turn (>= 1). */
+  fileCount?: number
 }
 
 export type BriefingRecentResultRow = {
@@ -84,13 +86,19 @@ export function pickPrimaryDeliverable(
   deliverables: readonly UnifiedRunDeliverable[],
   linkedDelegation: PelagoDelegationRecord | undefined
 ): BriefingRecentDeliverable | null {
-  for (const item of deliverables) {
-    if (item.path || item.artifactId) {
-      return {
-        name: item.name || (item.path ? basenameOfFilePath(item.path) : ''),
-        ...(item.path ? { path: item.path } : {}),
-        ...(item.artifactId ? { artifactId: item.artifactId } : {})
-      }
+  const usable = deliverables.filter((item) => Boolean(item.path || item.artifactId))
+  if (usable.length > 0) {
+    const first = usable[0]!
+    const distinctKeys = new Set(
+      usable.map((d) =>
+        d.path ? normalizeFilePathKey(d.path) : `art:${d.artifactId ?? d.name}`
+      )
+    )
+    return {
+      name: first.name || (first.path ? basenameOfFilePath(first.path) : ''),
+      ...(first.path ? { path: first.path } : {}),
+      ...(first.artifactId ? { artifactId: first.artifactId } : {}),
+      ...(distinctKeys.size > 1 ? { fileCount: distinctKeys.size } : {})
     }
   }
   if (linkedDelegation) {
@@ -98,16 +106,19 @@ export function pickPrimaryDeliverable(
     const files = deliverableFilesOf(parsed)
     if (files.length > 0) {
       const filePath = files[0]!
+      const distinctFiles = new Set(files.map(normalizeFilePathKey))
       return {
         name: basenameOfFilePath(filePath),
         path: filePath,
-        ...(parsed.artifactIds[0] ? { artifactId: parsed.artifactIds[0] } : {})
+        ...(parsed.artifactIds[0] ? { artifactId: parsed.artifactIds[0] } : {}),
+        ...(distinctFiles.size > 1 ? { fileCount: distinctFiles.size } : {})
       }
     }
     if (parsed.artifactIds.length > 0) {
       return {
         name: linkedDelegation.title,
-        artifactId: parsed.artifactIds[0]
+        artifactId: parsed.artifactIds[0],
+        ...(parsed.artifactIds.length > 1 ? { fileCount: parsed.artifactIds.length } : {})
       }
     }
   }

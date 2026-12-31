@@ -2,6 +2,7 @@
 import type { Translate } from '@/i18n/use-translate'
 import type { UnifiedRunFailingSchedule } from '../../../../shared/automations/unified-run-history'
 import type {
+  PelagoModelDailySpendBucket,
   PelagoModelFinopsDailySummary,
   PelagoModelFinopsSummary
 } from '../../../../shared/ztc-bots/pelago-model-finops-types'
@@ -28,7 +29,9 @@ export type BriefingDailyBreakdownRow = {
   isToday: boolean
   isFuture: boolean
   lastWeekUsd: number
+  lastWeekSubscriptionOnly: boolean
   thisWeekUsd: number | null
+  thisWeekSubscriptionOnly: boolean
   thisWeekUnmeteredCalls: number
   thisWeekUnpricedCalls: number
   thisWeekCalls: number
@@ -37,8 +40,10 @@ export type BriefingDailyBreakdownRow = {
 export type BriefingSpendViewModel = {
   mode: 'daily' | 'legacy_fallback'
   hasAnyUsage: boolean
-  /** True when the user only has subscription calls and zero metered/estimated/local-free API calls. */
+  /** True when the entire displayed period only has subscription calls and zero priced/local-free USD spend. */
   subscriptionOnly: boolean
+  /** True when Today specifically only had subscription calls (zero metered, estimated, or local-free calls). */
+  todaySubscriptionOnly: boolean
   todayUsd: number
   thisWeekUsd: number
   lastWeekSameElapsedUsd: number
@@ -65,6 +70,21 @@ const WEEKDAY_KEYS = [
   ['pelago.briefing.spend.day.sun', 'Sun']
 ] as const
 
+/** True when a day had subscription usage and zero metered/estimated/local-free usage, so it renders "—" instead of $0.00. */
+export function isSubscriptionOnlySpendBucket(
+  bucket: PelagoModelDailySpendBucket | undefined
+): boolean {
+  if (!bucket || bucket.unmeteredCalls <= 0) {
+    return false
+  }
+  return (
+    spendBucketUsd(bucket) === 0 &&
+    bucket.measuredCalls === 0 &&
+    bucket.estimatedCalls === 0 &&
+    bucket.localFreeCalls === 0
+  )
+}
+
 export function buildBriefingSpendViewModel({
   dailyData,
   fallbackSummary,
@@ -85,7 +105,9 @@ export function buildBriefingSpendViewModel({
 
   if (dailyData && dailyData.days.length >= 14) {
     const days = dailyData.days
-    const todayUsd = roundSpendUsd(spendBucketUsd(days[7 + todayWeekdayIndex]))
+    const todayBucket = days[7 + todayWeekdayIndex]
+    const todayUsd = roundSpendUsd(spendBucketUsd(todayBucket))
+    const todaySubscriptionOnly = isSubscriptionOnlySpendBucket(todayBucket)
 
     let thisWeekUsd = 0
     let lastWeekSameElapsedUsd = 0
@@ -142,14 +164,17 @@ export function buildBriefingSpendViewModel({
 
     const dailyRows: BriefingDailyBreakdownRow[] = dayLabels.map((label, idx) => {
       const isFuture = idx > todayWeekdayIndex
+      const lastB = days[idx]
       const thisB = days[7 + idx]
       return {
         dayKey: thisB?.dayKey ?? '',
         dayLabel: label,
         isToday: idx === todayWeekdayIndex,
         isFuture,
-        lastWeekUsd: roundSpendUsd(spendBucketUsd(days[idx])),
+        lastWeekUsd: roundSpendUsd(spendBucketUsd(lastB)),
+        lastWeekSubscriptionOnly: isSubscriptionOnlySpendBucket(lastB),
         thisWeekUsd: isFuture ? null : roundSpendUsd(spendBucketUsd(thisB)),
+        thisWeekSubscriptionOnly: isFuture ? false : isSubscriptionOnlySpendBucket(thisB),
         thisWeekUnmeteredCalls: isFuture ? 0 : (thisB?.unmeteredCalls ?? 0),
         thisWeekUnpricedCalls: isFuture ? 0 : (thisB?.unpricedCalls ?? 0),
         thisWeekCalls: isFuture ? 0 : (thisB?.totalCalls ?? 0)
@@ -160,6 +185,7 @@ export function buildBriefingSpendViewModel({
       mode: 'daily',
       hasAnyUsage,
       subscriptionOnly,
+      todaySubscriptionOnly,
       todayUsd,
       thisWeekUsd,
       lastWeekSameElapsedUsd,
@@ -190,11 +216,13 @@ export function buildBriefingSpendViewModel({
   const unmetered = fallbackSummary?.unmeteredCalls ?? 0
   const totalCalls = fallbackSummary?.totalCalls ?? 0
   const nonSubCalls = Math.max(0, totalCalls - unmetered)
+  const subOnly = unmetered > 0 && nonSubCalls === 0
 
   return {
     mode: 'legacy_fallback',
     hasAnyUsage: totalCalls > 0,
-    subscriptionOnly: unmetered > 0 && nonSubCalls === 0,
+    subscriptionOnly: subOnly,
+    todaySubscriptionOnly: subOnly,
     todayUsd: 0,
     thisWeekUsd: totalUsd,
     lastWeekSameElapsedUsd: 0,

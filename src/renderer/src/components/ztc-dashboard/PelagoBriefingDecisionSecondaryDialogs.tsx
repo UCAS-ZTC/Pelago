@@ -44,10 +44,10 @@ export function PelagoBriefingDecisionSecondaryDialogs({
     askId: string,
     decision: 'allow' | 'deny',
     expectedScreenAskId: string
-  ) => Promise<void> | void
-  onResolveAutomationNeedsOwner: (automationId: string) => Promise<void> | void
-  onPauseBotSchedulesToday: (botId: string, dayKey: string, sourceAutomationId: string) => Promise<void> | void
-  onResumeBotSchedulesToday: (botId: string, dayKey: string) => Promise<void> | void
+  ) => Promise<boolean>
+  onResolveAutomationNeedsOwner: (automationId: string) => Promise<boolean>
+  onPauseBotSchedulesToday: (botId: string, dayKey: string, sourceAutomationId: string) => Promise<boolean>
+  onResumeBotSchedulesToday: (botId: string, dayKey: string) => Promise<boolean>
 }): React.JSX.Element | null {
   const t = useTranslate()
 
@@ -103,7 +103,11 @@ export function PelagoBriefingDecisionSecondaryDialogs({
               onClick={() =>
                 void Promise.resolve(
                   onResolveCliAsk(item.ask.askId, 'deny', item.screenAskId)
-                ).finally(onClose)
+                ).then((ok) => {
+                  if (ok) {
+                    onClose()
+                  }
+                })
               }
             >
               <X className="size-3.5" aria-hidden />
@@ -117,7 +121,11 @@ export function PelagoBriefingDecisionSecondaryDialogs({
               onClick={() =>
                 void Promise.resolve(
                   onResolveCliAsk(item.ask.askId, 'allow', item.screenAskId)
-                ).finally(onClose)
+                ).then((ok) => {
+                  if (ok) {
+                    onClose()
+                  }
+                })
               }
             >
               <Check className="size-3.5" aria-hidden />
@@ -148,7 +156,11 @@ export function PelagoBriefingDecisionSecondaryDialogs({
               record={item.record}
               busy={busy}
               onResolve={(automationId) =>
-                void Promise.resolve(onResolveAutomationNeedsOwner(automationId)).finally(onClose)
+                void Promise.resolve(onResolveAutomationNeedsOwner(automationId)).then((ok) => {
+                  if (ok) {
+                    onClose()
+                  }
+                })
               }
               onPauseBotToday={(botId, dayKey, sourceAutomationId) =>
                 void onPauseBotSchedulesToday(botId, dayKey, sourceAutomationId)

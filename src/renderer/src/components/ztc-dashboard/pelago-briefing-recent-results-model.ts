@@ -1,7 +1,7 @@
-// Pure merger & deduplicator for the Home "Yesterday to Today" results card.
+// Pure merger & honest counter for the Home "Yesterday to Today" results card.
 import type { Translate } from '@/i18n/use-translate'
-import { basenameOfFilePath } from '@/lib/safe-deliverable-file-open'
 import type {
+  BriefingRecentStandaloneArtifact,
   UnifiedRunItem,
   UnifiedRunRangeSummary
 } from '../../../../shared/automations/unified-run-history'
@@ -14,11 +14,14 @@ import {
   type ZtcCardRecord
 } from '../../../../shared/ztc-cards/ztc-card-types'
 import {
+  buildFallbackArtifactRows,
+  buildServerStandaloneArtifactRows
+} from './pelago-briefing-recent-results-artifacts'
+import {
   formatRecentResultTime,
   looksLikeDailyBriefingRun,
   normalizeFilePathKey,
   pickPrimaryDeliverable,
-  type BriefingRecentDeliverable,
   type BriefingRecentResultRow
 } from './pelago-briefing-recent-results-helpers'
 
@@ -30,11 +33,15 @@ export {
 
 export function buildBriefingRecentResults({
   unifiedRuns,
-  artifacts,
+  standaloneArtifacts = null,
+  serverCounts = null,
+  artifacts = [],
   cards,
   delegations = [],
   useDelegationFallback = false,
-  rangeSummary,
+  rangeSummary = null,
+  hasSourceError = false,
+  artifactsHitLimit = false,
   yesterdayStartMs,
   todayStartMs,
   nowMs,
@@ -44,12 +51,15 @@ export function buildBriefingRecentResults({
   t
 }: {
   unifiedRuns: readonly UnifiedRunItem[]
-  artifacts: readonly PelagoVerifiedArtifactSummary[]
+  standaloneArtifacts?: readonly BriefingRecentStandaloneArtifact[] | null
+  serverCounts?: { doneCount: number; failedCount: number; countsExact: boolean } | null
+  artifacts?: readonly PelagoVerifiedArtifactSummary[]
   cards: readonly ZtcCardRecord[]
   delegations?: readonly PelagoDelegationRecord[]
-  /** Enabled only on older hosts where `automation.unifiedRuns.list` does not exist. */
   useDelegationFallback?: boolean
-  rangeSummary: UnifiedRunRangeSummary | null
+  rangeSummary?: UnifiedRunRangeSummary | null
+  hasSourceError?: boolean
+  artifactsHitLimit?: boolean
   yesterdayStartMs: number
   todayStartMs: number
   nowMs: number
@@ -61,6 +71,7 @@ export function buildBriefingRecentResults({
   rows: BriefingRecentResultRow[]
   doneCount: number
   failedCount: number
+  countsExact: boolean
   truncated: boolean
 } {
   const todayDayKey = formatBriefingLocalDayKey(todayStartMs, timeZone)
@@ -81,6 +92,7 @@ export function buildBriefingRecentResults({
 
   const seenRunIds = new Set<string>()
   const seenDelegationIds = new Set<string>()
+  const seenSessionIds = new Set<string>()
   const seenArtifactIds = new Set<string>()
   const seenPaths = new Set<string>()
   const rows: BriefingRecentResultRow[] = []
@@ -107,6 +119,13 @@ export function buildBriefingRecentResults({
         : undefined
     if (run.openTarget.kind === 'delegation') {
       seenDelegationIds.add(run.openTarget.delegationId)
+      if (run.openTarget.sessionId) {
+        seenSessionIds.add(run.openTarget.sessionId)
+      }
+    } else if (run.openTarget.kind === 'automation_run' && run.openTarget.chatSessionId) {
+      seenSessionIds.add(run.openTarget.chatSessionId)
+    } else if (run.openTarget.kind === 'event_dispatch' && run.openTarget.sessionId) {
+      seenSessionIds.add(run.openTarget.sessionId)
     }
     const deliverable = pickPrimaryDeliverable(run.deliverables, linkedDelegation)
     for (const d of run.deliverables) {
@@ -151,7 +170,7 @@ export function buildBriefingRecentResults({
       const outcome: 'done' | 'failed' | null =
         del.status === 'accepted'
           ? 'done'
-          : del.status === 'failed' || del.status === 'escalated'
+          : del.status === 'failed' || (del.status === 'rejected' && del.settledAt !== null)
             ? 'failed'
             : null
       const ts = del.settledAt ?? del.updatedAt
@@ -159,6 +178,9 @@ export function buildBriefingRecentResults({
         continue
       }
       seenDelegationIds.add(del.delegationId)
+      if (del.assigneeSessionId) {
+        seenSessionIds.add(del.assigneeSessionId)
+      }
       const deliverable = pickPrimaryDeliverable([], del)
       if (deliverable?.artifactId) {
         seenArtifactIds.add(deliverable.artifactId)
@@ -203,56 +225,65 @@ export function buildBriefingRecentResults({
     }
   }
 
-  for (const artifact of artifacts) {
-    const ts = artifact.updatedAt || artifact.createdAt
-    if (!inRange(ts) || seenArtifactIds.has(artifact.artifactId)) {
-      continue
-    }
-    if (artifact.taskId && seenDelegationIds.has(artifact.taskId)) {
-      continue
-    }
-    const normalizedLabels = artifact.sourceLabels.map(normalizeFilePathKey)
-    if (normalizedLabels.some((lbl) => seenPaths.has(lbl))) {
-      continue
-    }
-    seenArtifactIds.add(artifact.artifactId)
-    for (const lbl of normalizedLabels) {
-      if (lbl) {
-        seenPaths.add(lbl)
-      }
-    }
-    const primaryLabel = artifact.sourceLabels[0]
-    const looksLikePath = Boolean(primaryLabel && (primaryLabel.includes('/') || primaryLabel.includes('\\')))
-    const deliverable: BriefingRecentDeliverable = {
-      name: primaryLabel ? (looksLikePath ? basenameOfFilePath(primaryLabel) : primaryLabel) : artifact.title,
-      ...(looksLikePath && primaryLabel ? { path: primaryLabel } : {}),
-      artifactId: artifact.artifactId
-    }
-    const who =
-      (artifact.producerBotId ? botNameById.get(artifact.producerBotId) : null) ||
-      artifact.producerBotId ||
-      t('pelago.briefing.results.systemActor', 'Pelago')
-    rows.push({
-      id: `artifact:${artifact.artifactId}`,
-      source: 'artifact',
-      title: artifact.title,
-      who,
-      occurredAt: ts,
-      timeText: formatTime(ts),
-      outcome: 'done',
-      deliverable,
-      artifact
+  let fallbackStandaloneGroupCount = 0
+  if (standaloneArtifacts !== null) {
+    rows.push(
+      ...buildServerStandaloneArtifactRows({
+        standaloneArtifacts,
+        seenArtifactIds,
+        inRange,
+        formatTime,
+        botNameById,
+        t
+      })
+    )
+  } else {
+    const built = buildFallbackArtifactRows({
+      artifacts,
+      seenArtifactIds,
+      seenDelegationIds,
+      seenSessionIds,
+      seenPaths,
+      inRange,
+      formatTime,
+      botNameById,
+      t
     })
-    extraDone += 1
+    rows.push(...built.rows)
+    fallbackStandaloneGroupCount = built.groupCount
+    extraDone += built.groupCount
   }
 
   rows.sort((a, b) => b.occurredAt - a.occurredAt || a.id.localeCompare(b.id))
+
+  if (serverCounts) {
+    return {
+      rows,
+      doneCount: serverCounts.doneCount + extraDone,
+      failedCount: serverCounts.failedCount,
+      countsExact: serverCounts.countsExact && !hasSourceError,
+      truncated: !serverCounts.countsExact
+    }
+  }
+
   const baseDone = rangeSummary ? rangeSummary.done : fallbackDone
   const baseFailed = rangeSummary ? rangeSummary.failed : fallbackFailed
+  const hasUncoveredRuns =
+    rangeSummary !== null &&
+    rangeSummary.done + rangeSummary.failed > unifiedRuns.length &&
+    fallbackStandaloneGroupCount > 0
+  const countsExact =
+    !hasSourceError &&
+    !useDelegationFallback &&
+    !artifactsHitLimit &&
+    !rangeSummary?.truncated &&
+    !hasUncoveredRuns
+
   return {
     rows,
     doneCount: baseDone + extraDone,
     failedCount: baseFailed,
-    truncated: Boolean(rangeSummary?.truncated)
+    countsExact,
+    truncated: Boolean(rangeSummary?.truncated || artifactsHitLimit || hasUncoveredRuns)
   }
 }

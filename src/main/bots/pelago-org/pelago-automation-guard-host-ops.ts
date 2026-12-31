@@ -11,6 +11,10 @@ import type {
   PelagoAutomationGuardRecord
 } from './pelago-automation-guard-queries'
 import type { PelagoDeferredAutomationEventRecord } from './pelago-automation-deferred-events-queries'
+import type {
+  PelagoBriefingDelegationsFilter,
+  PelagoBriefingDelegationsResult
+} from './pelago-delegation-finished-queries'
 import type { PelagoOrgRemote } from './pelago-org-ops'
 
 export type PelagoAutomationGuardHostOps = {
@@ -58,6 +62,9 @@ export type PelagoAutomationGuardHostOps = {
   writeEmergencyStop(input: WriteEmergencyStopRowInput): Promise<AutomationEmergencyStopState>
   setEmergencyStopReplaying(replaying: boolean): Promise<AutomationEmergencyStopState>
   releaseUnavailableBotRuns(botId: string, reason: string): Promise<void>
+  queryBriefingDelegations(
+    filter: PelagoBriefingDelegationsFilter
+  ): Promise<PelagoBriefingDelegationsResult>
 }
 
 export function createPelagoAutomationGuardHostOps(deps: {
@@ -228,6 +235,17 @@ export function createPelagoAutomationGuardHostOps(deps: {
         .runtime()
         .releaseActiveAutomationRunsForBot?.(botId, `Run stopped because employee became unavailable (${reason}).`)
         .catch(() => {})
-    }
+    },
+    queryBriefingDelegations: async (filter) =>
+      (await hasActiveStoreStrict())
+        ? deps.store().queryBriefingDelegations(filter)
+        : {
+            items: [],
+            doneCount: 0,
+            failedCount: 0,
+            linkedArtifactIds: [],
+            linkedTaskIds: [],
+            linkedSessionIds: []
+          }
   }
 }

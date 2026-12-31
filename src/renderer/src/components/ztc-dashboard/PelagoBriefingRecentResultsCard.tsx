@@ -74,6 +74,8 @@ export function PelagoBriefingRecentResultsCard({
   rows,
   doneCount,
   failedCount,
+  countsExact = true,
+  hasLoaded = true,
   loading,
   error,
   partialError,
@@ -90,6 +92,8 @@ export function PelagoBriefingRecentResultsCard({
   rows: readonly BriefingRecentResultRow[]
   doneCount: number
   failedCount: number
+  countsExact?: boolean
+  hasLoaded?: boolean
   loading: boolean
   error: string | null
   partialError?: string | null
@@ -157,6 +161,9 @@ export function PelagoBriefingRecentResultsCard({
         rows={rows}
         doneCount={doneCount}
         failedCount={failedCount}
+        countsExact={countsExact}
+        offline={offline}
+        hasLoaded={hasLoaded}
         loading={loading}
         error={error}
         partialError={partialError}

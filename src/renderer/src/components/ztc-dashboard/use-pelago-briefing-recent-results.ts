@@ -1,46 +1,53 @@
-// Data loader for the Home "Yesterday to Today" card (bounded unified runs + standalone verified artifacts + daily briefing).
+// Reactive hook for the Home "Yesterday to Today" card with coalesced visibility refresh, midnight rollover, and stale-while-revalidate.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { listPelagoVerifiedArtifacts } from '@/components/pelago-evidence/pelago-artifacts-client'
 import { useTranslate } from '@/i18n/use-translate'
-import { onBotsChanged } from '@/lib/bots-changed-window-event'
 import { runWithFinally } from '@/lib/run-with-finally'
-import { callRuntimeRpc } from '@/runtime/rpc/calls/runtime-rpc-call'
+import { useNowSnapshot } from '@/lib/window-activity/use-now'
 import type {
+  BriefingRecentStandaloneArtifact,
   UnifiedRunFailingSchedule,
   UnifiedRunItem,
-  UnifiedRunRangeSummary,
-  UnifiedRunsPageResponse
+  UnifiedRunRangeSummary
 } from '../../../../shared/automations/unified-run-history'
+import type { BotChangeKind } from '../../../../shared/bots/bot-change-scope'
 import type { ExecutionHostId } from '../../../../shared/execution-host/execution-host'
-import { getLocalDayStartMs, resolveBrowserTimeZone } from '../../../../shared/ztc-bots/pelago-briefing-dates'
+import {
+  formatBriefingLocalDayKey,
+  getLocalDayStartMs,
+  resolveBrowserTimeZone
+} from '../../../../shared/ztc-bots/pelago-briefing-dates'
 import type { PelagoDelegationRecord } from '../../../../shared/ztc-bots/pelago-delegation-contract'
 import type { PelagoVerifiedArtifactSummary } from '../../../../shared/ztc-bots/pelago-verified-artifact-contract'
 import type { ZtcCardRecord } from '../../../../shared/ztc-cards/ztc-card-types'
+import { fetchBriefingRecentResultsData } from './pelago-briefing-recent-results-fetch'
 import {
   buildBriefingRecentResults,
   type BriefingRecentResultRow
 } from './pelago-briefing-recent-results-model'
+import { useBriefingCoalescedRefresh } from './use-briefing-coalesced-refresh'
 import type { ZtcCardsRuntimeTarget } from './ztc-cards-client'
 
-const RECENT_RUNS_FETCH_LIMIT = 25
-const RECENT_ARTIFACTS_FETCH_LIMIT = 20
-
-function isUnsupportedRpcMethodError(error: unknown): boolean {
-  const msg = (error instanceof Error ? error.message : String(error)).toLowerCase()
-  return (
-    msg.includes('method_not_found') ||
-    msg.includes('unknown method') ||
-    msg.includes('not found') ||
-    msg.includes('not supported')
-  )
-}
+const RECENT_RESULTS_CHANGE_KINDS: readonly BotChangeKind[] = [
+  'automations',
+  'org',
+  'artifacts',
+  'cards'
+]
 
 export type UsePelagoBriefingRecentResultsOutput = {
   rows: BriefingRecentResultRow[]
   doneCount: number
   failedCount: number
+  countsExact: boolean
   failingSchedules: UnifiedRunFailingSchedule[]
+  /** True only during initial load when no cached data has arrived yet. */
   loading: boolean
+  /** True while any fetch (initial or background revalidation) is in flight. */
+  refreshing: boolean
+  /** True once at least one load has succeeded for the active host. */
+  hasLoaded: boolean
+  /** True once the initial load attempt for the active host has finished (success or error). */
+  settled: boolean
   error: string | null
   partialError: string | null
   refresh: () => Promise<void>
@@ -69,10 +76,25 @@ export function usePelagoBriefingRecentResults({
 }): UsePelagoBriefingRecentResultsOutput {
   const t = useTranslate()
   const timeZone = resolveBrowserTimeZone()
+  const localDayKey = useNowSnapshot(
+    60_000,
+    useCallback((now: number) => formatBriefingLocalDayKey(now, timeZone), [timeZone]),
+    enabled && !offline
+  )
+
   const [runs, setRuns] = useState<UnifiedRunItem[]>([])
+  const [standaloneArtifacts, setStandaloneArtifacts] = useState<
+    BriefingRecentStandaloneArtifact[] | null
+  >(null)
+  const [serverCounts, setServerCounts] = useState<{
+    doneCount: number
+    failedCount: number
+    countsExact: boolean
+  } | null>(null)
   const [rangeSummary, setRangeSummary] = useState<UnifiedRunRangeSummary | null>(null)
   const [failingSchedules, setFailingSchedules] = useState<UnifiedRunFailingSchedule[]>([])
   const [artifacts, setArtifacts] = useState<PelagoVerifiedArtifactSummary[]>([])
+  const [artifactsHitLimit, setArtifactsHitLimit] = useState(false)
   const [runsUnsupported, setRunsUnsupported] = useState(false)
   const [windowBounds, setWindowBounds] = useState(() => {
     const nowMs = Date.now()
@@ -82,11 +104,34 @@ export function usePelagoBriefingRecentResults({
       nowMs
     }
   })
-  const [loading, setLoading] = useState(() => enabled && !offline)
+  const [fetching, setFetching] = useState(() => enabled && !offline)
+  const [hasLoaded, setHasLoaded] = useState(false)
+  const [settled, setSettled] = useState(() => !enabled || offline)
   const [error, setError] = useState<string | null>(null)
   const [partialError, setPartialError] = useState<string | null>(null)
+  const [prevHostId, setPrevHostId] = useState(hostId)
+
+  if (prevHostId !== hostId) {
+    setPrevHostId(hostId)
+    setRuns([])
+    setStandaloneArtifacts(null)
+    setServerCounts(null)
+    setRangeSummary(null)
+    setFailingSchedules([])
+    setArtifacts([])
+    setArtifactsHitLimit(false)
+    setRunsUnsupported(false)
+    setHasLoaded(false)
+    setSettled(!enabled || offline)
+    setFetching(enabled && !offline)
+    setError(null)
+    setPartialError(null)
+  }
+
   const seqRef = useRef(0)
   const mountedRef = useRef(true)
+  const hasLoadedRef = useRef(hasLoaded)
+  hasLoadedRef.current = hasLoaded
 
   useEffect(() => {
     mountedRef.current = true
@@ -95,110 +140,92 @@ export function usePelagoBriefingRecentResults({
     }
   }, [])
 
-  const refresh = useCallback(async () => {
+  const executeFetch = useCallback(async () => {
     if (!enabled || offline) {
-      setLoading(false)
+      setFetching(false)
       return
     }
     const seq = ++seqRef.current
     const nowMs = Date.now()
     const yesterdayStartMs = getLocalDayStartMs(nowMs, -1, timeZone)
     const todayStartMs = getLocalDayStartMs(nowMs, 0, timeZone)
-    setLoading(true)
-    setError(null)
-    setPartialError(null)
+    setFetching(true)
 
     await runWithFinally(
       async () => {
-        const [runsRes, artifactsRes] = await Promise.all([
-          callRuntimeRpc<UnifiedRunsPageResponse>(target, 'automation.unifiedRuns.list', {
-            outcomes: ['done', 'failed'],
-            sinceMs: yesterdayStartMs,
-            untilMs: nowMs,
-            limit: RECENT_RUNS_FETCH_LIMIT
-          }).then(
-            (page) => ({ ok: true as const, page }),
-            (err: unknown) => ({ ok: false as const, error: err })
-          ),
-          listPelagoVerifiedArtifacts({ limit: RECENT_ARTIFACTS_FETCH_LIMIT }, target).then(
-            (res) => ({ ok: true as const, artifacts: res.artifacts ?? [] }),
-            (err: unknown) => ({ ok: false as const, error: err })
-          )
-        ])
-
+        const outcome = await fetchBriefingRecentResultsData({
+          hostId,
+          target,
+          yesterdayStartMs,
+          nowMs,
+          t
+        })
         if (!mountedRef.current || seqRef.current !== seq) {
           return
         }
-
         setWindowBounds({ yesterdayStartMs, todayStartMs, nowMs })
-
-        if (artifactsRes.ok) {
-          setArtifacts(artifactsRes.artifacts)
-        } else if (isUnsupportedRpcMethodError(artifactsRes.error)) {
-          setArtifacts([])
-        }
-
-        if (runsRes.ok) {
-          const tagged = runsRes.page.items.map((item) => ({ ...item, hostId }))
-          setRuns(tagged)
-          setRangeSummary(runsRes.page.rangeSummary ?? null)
-          setFailingSchedules(runsRes.page.failingSchedules ?? [])
-          setRunsUnsupported(false)
-          if (runsRes.page.sourceErrors.length > 0) {
-            const firstMsg = runsRes.page.sourceErrors[0]!.message
-            if (tagged.length === 0 && (!artifactsRes.ok || artifactsRes.artifacts.length === 0)) {
-              setError(firstMsg)
-            } else {
-              setPartialError(firstMsg)
-            }
+        if (outcome.kind === 'failed') {
+          if (hasLoadedRef.current) {
+            setPartialError(outcome.partialError)
+          } else {
+            setError(outcome.error)
+            setPartialError(null)
           }
-        } else if (isUnsupportedRpcMethodError(runsRes.error)) {
-          setRuns([])
-          setRangeSummary(null)
-          setFailingSchedules([])
-          setRunsUnsupported(true)
-        } else {
-          setRuns([])
-          setRangeSummary(null)
-          setFailingSchedules([])
-          setRunsUnsupported(false)
-          setError(
-            runsRes.error instanceof Error
-              ? runsRes.error.message
-              : t('pelago.briefing.results.loadFailed', 'Could not load task results')
-          )
+          return
         }
+        setRuns(outcome.runs)
+        setStandaloneArtifacts(outcome.standaloneArtifacts)
+        setServerCounts(outcome.serverCounts)
+        setRangeSummary(outcome.rangeSummary)
+        setArtifacts(outcome.artifacts)
+        setArtifactsHitLimit(outcome.artifactsHitLimit)
+        setFailingSchedules(outcome.failingSchedules)
+        setRunsUnsupported(outcome.runsUnsupported)
+        setHasLoaded(true)
+        setError(outcome.error)
+        setPartialError(outcome.partialError)
       },
       () => {
         if (mountedRef.current && seqRef.current === seq) {
-          setLoading(false)
+          setFetching(false)
+          setSettled(true)
         }
       }
     )
   }, [enabled, hostId, offline, t, target, timeZone])
 
-  useEffect(() => {
-    void refresh()
-  }, [hostId, refresh, refreshSeq])
+  const { scheduleImmediate } = useBriefingCoalescedRefresh({
+    hostId,
+    enabled: enabled && !offline,
+    kinds: RECENT_RESULTS_CHANGE_KINDS,
+    refresh: executeFetch
+  })
 
   useEffect(() => {
     if (!enabled || offline) {
+      setFetching(false)
       return
     }
-    return onBotsChanged(() => void refresh(), hostId, {
-      kinds: ['automations', 'org', 'artifacts', 'cards']
-    })
-  }, [enabled, hostId, offline, refresh])
+    scheduleImmediate()
+  }, [enabled, hostId, localDayKey, offline, refreshSeq, scheduleImmediate])
+
+  const refresh = useCallback(async () => {
+    await executeFetch()
+  }, [executeFetch])
 
   const merged = useMemo(
     () =>
       buildBriefingRecentResults({
         unifiedRuns: runs,
+        standaloneArtifacts,
+        serverCounts,
         artifacts,
         cards,
         delegations,
         useDelegationFallback: runsUnsupported,
         rangeSummary,
+        hasSourceError: Boolean(error || partialError),
+        artifactsHitLimit,
         yesterdayStartMs: windowBounds.yesterdayStartMs,
         todayStartMs: windowBounds.todayStartMs,
         nowMs: windowBounds.nowMs,
@@ -209,13 +236,18 @@ export function usePelagoBriefingRecentResults({
       }),
     [
       artifacts,
+      artifactsHitLimit,
       botNameById,
       cards,
       chiefName,
       delegations,
+      error,
+      partialError,
       rangeSummary,
       runs,
       runsUnsupported,
+      serverCounts,
+      standaloneArtifacts,
       t,
       timeZone,
       windowBounds
@@ -226,8 +258,12 @@ export function usePelagoBriefingRecentResults({
     rows: merged.rows,
     doneCount: merged.doneCount,
     failedCount: merged.failedCount,
+    countsExact: merged.countsExact,
     failingSchedules,
-    loading,
+    loading: fetching && !hasLoaded,
+    refreshing: fetching,
+    hasLoaded,
+    settled,
     error,
     partialError,
     refresh
