@@ -91,7 +91,9 @@ export class ProfileStateWorkerAuthority implements AsyncProfileStateAuthority {
       'Profile state writer was aborted',
       'known-failure'
     )
-    await this.stopping
+    if (this.stopping) {
+      await this.stopping
+    }
     await this.writer?.abort()
   }
 

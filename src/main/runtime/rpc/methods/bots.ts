@@ -39,7 +39,7 @@ import { BOT_CHAT_TREE_METHODS } from './bots-chat-tree'
 import { BOT_MEMORY_METHODS } from './bots-memory'
 import { BOT_KICKOFF_METHODS } from './bots-kickoff'
 import { namedOrCallerBot } from './bots-caller-bot'
-import { dropUnreadBotRequests } from './orchestration/messaging/bot-request-outcome'
+import { handleBotPausedEffects } from './bots-pause-effects'
 import { releaseHeldBotMail } from '../../../bots/bot-paused-mail'
 import { defineMethod, InvalidArgumentError, type RpcContext } from '../core'
 import { botSkillProjectViews, relinkBotSkills } from '../../../bots/bot-skill-projects'
@@ -73,12 +73,7 @@ async function updateBot(params: BotUpdateParams, context: RpcContext) {
     inheritSharedSkills: u.inheritSharedSkills !== undefined
   })
   if (params.updates.paused === true) {
-    await dropUnreadBotRequests(context.runtime, bot.id, 'paused')
-    void context.runtime.pelagoOrg.onBotUnavailable(bot.id, `${bot.name} was paused.`)
-    context.runtime.pelagoPipelines.onBotUnavailable(bot.id, `${bot.name} was paused.`)
-    void import('../../../bots/bot-group-runtime')
-      .then(({ settleBotGroupPausedBot }) => settleBotGroupPausedBot(context.runtime, bot.id))
-      .catch(() => undefined)
+    await handleBotPausedEffects(context.runtime, bot)
   } else if (params.updates.paused === false && !bot.paused) {
     // Every resume, not only a seen transition: a pause still being saved reads as unpaused here.
     releaseHeldBotMail(context.runtime, bot)

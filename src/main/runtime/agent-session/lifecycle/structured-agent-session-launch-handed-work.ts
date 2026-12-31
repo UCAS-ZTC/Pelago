@@ -61,25 +61,24 @@ export async function continueHandedWorkOnlyAtLaunch(input: {
   if (workKeys.size === 0) {
     return { continued: new Set(), handedOff: new Set() }
   }
-  const answer = await restartResume.continueAfterRestart([...workKeys.keys()], owner, undefined, {
-    automatic: true,
-    automaticWorkKeys: workKeys,
-    maxConcurrency: HANDED_WORK_LAUNCH_CONCURRENCY,
-    continuedNote: AGENT_SESSION_RESTART_AUTO_CONTINUATION_NOTE,
-    recordedSince,
-    onReserved: (rows) => {
-      const reservedIds = rows.map((row) => row.sessionId)
-      if (reservedIds.length > 0 && handedWork.pruneUpdateSnapshot) {
-        void handedWork
-          .pruneUpdateSnapshot(reservedIds)
-          .catch(() => undefined)
-          // Release launch.taken with [] so owner toast/count only reflects remaining manual offers.
-          .finally(() => onReserved([]))
-        return
-      }
-      onReserved([])
-    }
-  })
+  const pruning = createPruningReservationCallback(
+    handedWork.pruneUpdateSnapshot,
+    onReserved,
+    () => []
+  )
+  let answer: Awaited<ReturnType<typeof restartResume.continueAfterRestart>>
+  try {
+    answer = await restartResume.continueAfterRestart([...workKeys.keys()], owner, undefined, {
+      automatic: true,
+      automaticWorkKeys: workKeys,
+      maxConcurrency: HANDED_WORK_LAUNCH_CONCURRENCY,
+      continuedNote: AGENT_SESSION_RESTART_AUTO_CONTINUATION_NOTE,
+      recordedSince,
+      onReserved: pruning.onReserved
+    })
+  } finally {
+    await pruning.waitForPrune()
+  }
   const continued = new Set(
     answer.continued.flatMap((outcome) =>
       outcome.outcome === 'continued' ? [outcome.sessionId] : []
@@ -218,19 +217,38 @@ export async function listKeptRunningProviderRelays(
   return new Set(held.filter((_, index) => verdicts[index] !== 'gone'))
 }
 
+/** Prunes reserved sessions from the update-recovery snapshot and exposes a handle to await completion. */
+export function createPruningReservationCallback(
+  pruneUpdateSnapshot: ((sessionIds: readonly string[]) => Promise<void>) | undefined,
+  onReserved: (rows: StructuredAgentSessionResumeCandidate[]) => void,
+  mapRows: (
+    rows: StructuredAgentSessionResumeCandidate[]
+  ) => StructuredAgentSessionResumeCandidate[] = (rows) => rows
+): {
+  onReserved: (rows: StructuredAgentSessionResumeCandidate[]) => void
+  waitForPrune: () => Promise<void>
+} {
+  let pending: Promise<void> = Promise.resolve()
+  return {
+    onReserved: (rows) => {
+      const ids = rows.map((row) => row.sessionId)
+      const forwarded = mapRows(rows)
+      if (ids.length > 0 && pruneUpdateSnapshot) {
+        pending = pruneUpdateSnapshot(ids)
+          .catch(() => undefined)
+          .finally(() => onReserved(forwarded))
+        return
+      }
+      onReserved(forwarded)
+    },
+    waitForPrune: () => pending
+  }
+}
+
 /** Prunes reserved sessions from the update-recovery snapshot before resolving `launch.taken`. */
 export function onReservedPruningUpdateSnapshot(
   pruneUpdateSnapshot: ((sessionIds: readonly string[]) => Promise<void>) | undefined,
   onReserved: (rows: StructuredAgentSessionResumeCandidate[]) => void
 ): (rows: StructuredAgentSessionResumeCandidate[]) => void {
-  return (rows) => {
-    const ids = rows.map((row) => row.sessionId)
-    if (ids.length > 0 && pruneUpdateSnapshot) {
-      void pruneUpdateSnapshot(ids)
-        .catch(() => undefined)
-        .finally(() => onReserved(rows))
-      return
-    }
-    onReserved(rows)
-  }
+  return createPruningReservationCallback(pruneUpdateSnapshot, onReserved).onReserved
 }

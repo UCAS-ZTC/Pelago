@@ -157,17 +157,49 @@ export function getScheduleFlag(
         '--time and --day can only be used with preset automation triggers'
       )
     }
-    if (parsedTimes.length > 0 && parsedTimes.length !== rawList.length) {
-      throw new RuntimeClientError(
-        'invalid_argument',
-        'When repeating --trigger with --time, pass one --time per --trigger or repeat --time with a single preset --trigger.'
-      )
+    if (parsedTimes.length > 0) {
+      if (parsedTimes.length !== rawList.length) {
+        throw new RuntimeClientError(
+          'invalid_argument',
+          'When repeating --trigger with --time, pass one --time per --trigger or repeat --time with a single preset --trigger.'
+        )
+      }
+      for (const raw of rawList) {
+        if (!PRESET_TRIGGERS.has(raw as AutomationSchedulePreset)) {
+          throw new RuntimeClientError(
+            'invalid_argument',
+            '--time can only be used with preset automation triggers'
+          )
+        }
+        if (raw === 'hourly') {
+          throw new RuntimeClientError(
+            'invalid_argument',
+            '--time cannot be used with the hourly automation preset; use a cron trigger such as "30 * * * *" to choose the minute'
+          )
+        }
+      }
     }
-    if (parsedDays.length > 1 && parsedDays.length !== rawList.length) {
-      throw new RuntimeClientError(
-        'invalid_argument',
-        'When repeating --trigger with --day, pass one --day per weekly trigger.'
-      )
+    if (parsedDays.length > 0) {
+      if (!rawList.some((raw) => raw === 'weekly')) {
+        throw new RuntimeClientError(
+          'invalid_argument',
+          '--day can only be used with the weekly automation preset'
+        )
+      }
+      if (parsedDays.length > 1) {
+        if (parsedDays.length !== rawList.length) {
+          throw new RuntimeClientError(
+            'invalid_argument',
+            'When repeating --trigger with --day, pass one --day per weekly trigger.'
+          )
+        }
+        if (rawList.some((raw) => raw !== 'weekly')) {
+          throw new RuntimeClientError(
+            'invalid_argument',
+            '--day can only be used with the weekly automation preset'
+          )
+        }
+      }
     }
     rawList.forEach((raw, idx) => {
       if (PRESET_TRIGGERS.has(raw as AutomationSchedulePreset)) {

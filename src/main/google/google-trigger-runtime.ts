@@ -24,7 +24,7 @@ function hasEnabledGoogleRule(store: Pick<Store, 'listAutomations' | 'getBots'>)
 
 export function bindGoogleTriggersToAutomations(
   service: Pick<AutomationService, 'onTick' | 'stop'>,
-  store: Pick<Store, 'listAutomations' | 'getBots'>,
+  store: Pick<Store, 'listAutomations' | 'getBots'> & Partial<Pick<Store, 'onStateWritten'>>,
   runtime: Pick<OrcaRuntimeService, 'runAutomationForEvent'>
 ): void {
   let checker: GoogleTriggerChecker | null = null
@@ -84,6 +84,37 @@ export function bindGoogleTriggersToAutomations(
     }
     return loading
   }
+  const reconcileIdleStateIfNeeded = (): void => {
+    if (stopped) {
+      return
+    }
+    if (hasEnabledGoogleRule(store)) {
+      reconciledIdleState = false
+      return
+    }
+    if (checker) {
+      void checker.tick()
+      return
+    }
+    if (!reconciledIdleState && !loading) {
+      reconciledIdleState = true
+      // The eager checker pruned saved history on its first no-listener tick ("the next one
+      // starts from now"); without this, a later re-enable would replay mail from the gap.
+      void import('./google-trigger-state')
+        .then(({ readGoogleTriggerState, writeGoogleTriggerState }) => {
+          const state = readGoogleTriggerState()
+          if (Object.keys(state.accounts).length > 0 || Object.keys(state.listeners).length > 0) {
+            writeGoogleTriggerState({ accounts: {}, listeners: {} })
+          }
+        })
+        .catch(() => undefined)
+    }
+  }
+  // Zero-idle stops the automation timer once 0 rules remain, so reconcile on bind & store writes too.
+  reconcileIdleStateIfNeeded()
+  const unsubscribeStateWritten = store.onStateWritten?.(() => {
+    reconcileIdleStateIfNeeded()
+  })
   const lookAround = service.onTick
   service.onTick = () => {
     lookAround?.()
@@ -95,21 +126,10 @@ export function bindGoogleTriggersToAutomations(
       return
     }
     if (!hasEnabledGoogleRule(store)) {
-      if (!reconciledIdleState && !loading) {
-        reconciledIdleState = true
-        // The eager checker pruned saved history on its first no-listener tick ("the next one
-        // starts from now"); without this, a later re-enable would replay mail from the gap.
-        void import('./google-trigger-state')
-          .then(({ readGoogleTriggerState, writeGoogleTriggerState }) => {
-            const state = readGoogleTriggerState()
-            if (Object.keys(state.accounts).length > 0 || Object.keys(state.listeners).length > 0) {
-              writeGoogleTriggerState({ accounts: {}, listeners: {} })
-            }
-          })
-          .catch(() => undefined)
-      }
+      reconcileIdleStateIfNeeded()
       return
     }
+    reconciledIdleState = false
     void loadChecker()
       .then((instance) => {
         if (!stopped) {
@@ -121,6 +141,7 @@ export function bindGoogleTriggersToAutomations(
   const stop = service.stop.bind(service)
   service.stop = () => {
     stopped = true
+    unsubscribeStateWritten?.()
     checker?.stop()
     stop()
   }

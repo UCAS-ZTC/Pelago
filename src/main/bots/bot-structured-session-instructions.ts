@@ -43,6 +43,7 @@ export type BotStructuredSessionWiringDeps = {
     getProjectGroups?: () => readonly ProjectGroup[]
     getSettings?: () => {
       pelagoDefaultModelFabric?: ModelFabricSelectionRef | null
+      pelagoCloudCompatEnabled?: boolean
       uiLanguage?: string
     }
   }
@@ -106,6 +107,7 @@ export type BotStructuredSessionWiringResult = Required<
     StructuredAgentSessionRuntimeDeps,
     | 'readSessionActsForOwner'
     | 'readUiLanguage'
+    | 'readCloudCompat'
     | 'listRegisteredWorkspaces'
     | 'resolveSessionExtraReadPlaces'
     | 'resolveSessionWebAccessPolicy'
@@ -123,6 +125,7 @@ export async function resolveWiredBotSessionInstructions(args: {
   listDepartments?: () => Promise<readonly PelagoDepartmentRecord[]>
   listRegisteredWorkspaces: () => Promise<readonly RegisteredReadableWorkspace[]>
   readUiLanguage: () => string | undefined
+  readCloudCompat?: () => boolean
   readSessionActsForOwner?: (sessionId: string) => boolean
 }): Promise<string | null> {
   const {
@@ -137,6 +140,7 @@ export async function resolveWiredBotSessionInstructions(args: {
     listDepartments,
     listRegisteredWorkspaces,
     readUiLanguage,
+    readCloudCompat,
     readSessionActsForOwner
   } = args
   if (!homeBot) {
@@ -159,7 +163,8 @@ export async function resolveWiredBotSessionInstructions(args: {
     launchDirectory,
     linkedSkills,
     undefined,
-    orgTier
+    orgTier,
+    readCloudCompat?.()
   )
   const withRoster = await appendZtcTeamRoster(
     base,

@@ -22,14 +22,29 @@ function hasKnownProvenanceChange(
 
 /** Dedicated single-provider explicit refreshes (used by Settings > Accounts) that bypass hidden-surface gating when forced. */
 export abstract class RateLimitServiceExplicitProviderCycles extends RateLimitServiceProviderCycles {
+  private canStartExplicitCycle(
+    provider: 'cursor' | 'opencode-go' | 'zcode' | 'deepseek',
+    slot: 'cursor' | 'opencodeGo' | 'zcode' | 'deepseek',
+    signal: AbortSignal,
+    force?: boolean
+  ): boolean {
+    if (signal.aborted) {
+      return false
+    }
+    if (!this.isProviderAllowedForCycle(provider, force)) {
+      if (this.isProviderBlockedByPelagoPolicy(provider)) {
+        this.updateState({ ...this.state, [slot]: providerDisabledUsageSnapshot(provider) })
+      }
+      return false
+    }
+    return true
+  }
+
   protected async runFetchCursorOnlyCycle(
     signal: AbortSignal,
     options?: { force?: boolean }
   ): Promise<void> {
-    if (signal.aborted || !this.isProviderAllowedForCycle('cursor', options?.force)) {
-      if (this.isProviderBlockedByPelagoPolicy('cursor')) {
-        this.updateState({ ...this.state, cursor: providerDisabledUsageSnapshot('cursor') })
-      }
+    if (!this.canStartExplicitCycle('cursor', 'cursor', signal, options?.force)) {
       return
     }
     const cursorProviderSignal = this.providerUsageAbortSignal('cursor')
@@ -97,13 +112,7 @@ export abstract class RateLimitServiceExplicitProviderCycles extends RateLimitSe
     signal: AbortSignal,
     options?: { force?: boolean }
   ): Promise<void> {
-    if (signal.aborted || !this.isProviderAllowedForCycle('opencode-go', options?.force)) {
-      if (this.isProviderBlockedByPelagoPolicy('opencode-go')) {
-        this.updateState({
-          ...this.state,
-          opencodeGo: providerDisabledUsageSnapshot('opencode-go')
-        })
-      }
+    if (!this.canStartExplicitCycle('opencode-go', 'opencodeGo', signal, options?.force)) {
       return
     }
     const opencodeProviderSignal = this.providerUsageAbortSignal('opencode-go')
@@ -184,10 +193,7 @@ export abstract class RateLimitServiceExplicitProviderCycles extends RateLimitSe
     signal: AbortSignal,
     options?: { force?: boolean }
   ): Promise<void> {
-    if (signal.aborted || !this.isProviderAllowedForCycle('zcode', options?.force)) {
-      if (this.isProviderBlockedByPelagoPolicy('zcode')) {
-        this.updateState({ ...this.state, zcode: providerDisabledUsageSnapshot('zcode') })
-      }
+    if (!this.canStartExplicitCycle('zcode', 'zcode', signal, options?.force)) {
       return
     }
     const zcodeProviderSignal = this.providerUsageAbortSignal('zcode')
@@ -265,10 +271,7 @@ export abstract class RateLimitServiceExplicitProviderCycles extends RateLimitSe
     signal: AbortSignal,
     options?: { force?: boolean }
   ): Promise<void> {
-    if (signal.aborted || !this.isProviderAllowedForCycle('deepseek', options?.force)) {
-      if (this.isProviderBlockedByPelagoPolicy('deepseek')) {
-        this.updateState({ ...this.state, deepseek: providerDisabledUsageSnapshot('deepseek') })
-      }
+    if (!this.canStartExplicitCycle('deepseek', 'deepseek', signal, options?.force)) {
       return
     }
     const providerSignal = this.providerUsageAbortSignal('deepseek')

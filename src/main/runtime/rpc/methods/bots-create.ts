@@ -5,6 +5,7 @@ import { listSubtreeBotIds, normalizeBotOrg } from '../../../../shared/ztc-bots/
 import { botFirstKickoff } from '../../../../shared/bots/bot-import'
 import { botMadeForWorkspacesKickoff } from '../../../../shared/bots/bot-made-for-workspaces'
 import { runtimeBotChats } from '../../../bots/bot-chat-session'
+import { deleteBotWithSecurityCleanup } from '../../../bots/bot-delete-cleanup'
 import {
   assertBotManagementOwner,
   assertNonBrowserNonPluginCaller
@@ -172,7 +173,7 @@ export const BOT_CREATE_METHOD = defineMethod({
       )
     }
 
-    if (departmentId && !fromOffer && !botGate) {
+    if (departmentId && !botGate) {
       const departments = await runtime.pelagoOrg.listDepartments()
       if (!departments.some((entry) => entry.deptId === departmentId)) {
         throw new InvalidArgumentError(`Department not found: ${departmentId}`)
@@ -221,7 +222,15 @@ export const BOT_CREATE_METHOD = defineMethod({
         const followDepartmentLine = !params.org?.managerBotId
         await applyDepartmentMemberAssign(runtime, departmentId, [bot.id], followDepartmentLine)
       } catch (error) {
-        await runtime.bots.delete({ botId: bot.id, deleteFolder: true }).catch(() => {})
+        try {
+          await deleteBotWithSecurityCleanup(
+            runtime,
+            { botId: bot.id, deleteFolder: true },
+            { checkUnsavedDrafts: false }
+          )
+        } catch {
+          await runtime.bots.delete({ botId: bot.id, deleteFolder: true }).catch(() => {})
+        }
         throw error
       }
       bot = runtime.bots.list().find((entry) => entry.id === bot.id) ?? bot

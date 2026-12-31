@@ -198,7 +198,7 @@ export async function handOffGroupMentions(
         }) || noticed
       })
       if (noticed) { groups.changed(groupId) }
-      return convergeIfBranchDone()
+      return convergeIfBranchDone(supersededRelaySenders)
     }
 
     const isRespondingToPeerHandoff =

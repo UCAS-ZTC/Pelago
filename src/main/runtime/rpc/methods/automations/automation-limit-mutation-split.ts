@@ -140,7 +140,7 @@ export async function updateAutomationWithLimitGovernance(input: {
   context: RpcContext
   caller: string | undefined
   id: string
-  updates: AutomationUpdateInput
+  updates: AutomationUpdateInput & { repo?: string; workspace?: string }
   expectedOwner?: AutomationOwnerPrecondition
   destination?: AutomationDestination
   expectedWorkspaceMode?: 'new_per_run'
@@ -164,7 +164,7 @@ export async function updateAutomationWithLimitGovernance(input: {
     reason
   } = input
   const current = context.runtime.showAutomation(id, expectedOwner)
-  let effectiveUpdates: AutomationUpdateInput = updates
+  let effectiveUpdates: AutomationUpdateInput & { repo?: string; workspace?: string } = updates
   let pendingProposal: PelagoGovernanceProposalRecord | undefined
 
   if (!context.plugin) {

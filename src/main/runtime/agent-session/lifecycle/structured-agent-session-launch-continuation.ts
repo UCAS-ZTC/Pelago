@@ -13,8 +13,8 @@ import { isUnplannedAgentSessionOrcaStop } from '../../../../shared/agent-sessio
 import type { KeptAgentRebind } from '../../../native-chat/agent-session-wire/startup/structured-agent-session-kept-agent'
 import {
   continueHandedWorkOnlyAtLaunch,
+  createPruningReservationCallback,
   listKeptRunningProviderRelays,
-  onReservedPruningUpdateSnapshot,
   resolveGlobalLaunchContinuationBatch,
   resolveLaunchEmergencyStopSuppression,
   type HandedWorkLaunchContinuationDeps
@@ -197,22 +197,28 @@ async function continueColdChats(
     if (prepared && prepared.eligibleIds.length === 0) {
       return { continued: new Set(), automatic: true, cutByLastRun: await cutByLastRun() }
     }
-    const answer = await deps.restartResume.continueAfterRestart(
-      prepared ? prepared.eligibleIds : undefined,
-      STRUCTURED_AGENT_SESSION_LAUNCH_CONTINUATION_OWNER,
-      undefined,
-      // Only the run that just ended cut what this start may continue on its own; with that run
-      // unknown, only what this start itself recorded from a crash.
-      {
-        automatic: true,
-        ...(prepared ? { automaticWorkKeys: prepared.workKeys, continuedNote: prepared.continuedNote } : {}),
-        onReserved: onReservedPruningUpdateSnapshot(
-          deps.handedWork?.pruneUpdateSnapshot,
-          onReserved
-        ),
-        recordedSince
-      }
+    const pruning = createPruningReservationCallback(
+      deps.handedWork?.pruneUpdateSnapshot,
+      onReserved
     )
+    let answer: RestartContinuationAnswer
+    try {
+      answer = await deps.restartResume.continueAfterRestart(
+        prepared ? prepared.eligibleIds : undefined,
+        STRUCTURED_AGENT_SESSION_LAUNCH_CONTINUATION_OWNER,
+        undefined,
+        // Only the run that just ended cut what this start may continue on its own; with that run
+        // unknown, only what this start itself recorded from a crash.
+        {
+          automatic: true,
+          ...(prepared ? { automaticWorkKeys: prepared.workKeys, continuedNote: prepared.continuedNote } : {}),
+          onReserved: pruning.onReserved,
+          recordedSince
+        }
+      )
+    } finally {
+      await pruning.waitForPrune()
+    }
     const continued = new Set(
       answer.continued.flatMap((outcome) =>
         outcome.outcome === 'continued' ? [outcome.sessionId] : []

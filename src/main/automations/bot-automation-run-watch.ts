@@ -72,9 +72,6 @@ async function endOfRunTurns(
     } finally {
       signal.removeEventListener('abort', onAbort)
     }
-    if ('unavailable' in after) {
-      break
-    }
     ended = after
   }
   return ended

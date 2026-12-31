@@ -105,6 +105,7 @@ export async function refreshDirectStandingInstructions(args: {
     sessionId: string
   ) => Promise<{ dirs: string[]; files: string[]; writeScope?: ExternalWriteScope }>
   readUiLanguage?: () => string | undefined
+  readCloudCompat?: () => boolean
   botsRoot?: string
 }): Promise<DirectStandingInstructionsSnapshot> {
   const { record, launchDirectory, readOnlyMode, liveBot } = args
@@ -201,6 +202,7 @@ export async function refreshDirectStandingInstructions(args: {
       const allBots = args.listBots?.() ?? [liveBot]
       const departments = args.listDepartments ? await args.listDepartments().catch(() => []) : []
       const orgTier = resolveBotPromptOrgTier(liveBot, allBots, departments)
+      const cloudCompat = args.readCloudCompat?.()
       const basePreamble = await botSessionPreamble(
         [liveBot],
         {
@@ -211,7 +213,10 @@ export async function refreshDirectStandingInstructions(args: {
         },
         undefined,
         undefined,
-        { orgTier }
+        {
+          orgTier,
+          ...(cloudCompat !== undefined ? { cloudCompat } : {})
+        }
       )
       if (basePreamble !== null) {
         const withSkills = skillsPrompt ? `${basePreamble}\n\n${skillsPrompt}` : basePreamble

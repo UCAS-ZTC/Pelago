@@ -1,6 +1,29 @@
 /** Resolve port 0 locally because OpenSSH never reports its -L 0 choice; recover fixed ports only from proven Orca forwards. */
 import { createServer } from 'node:net'
+import { createSshOperationAbortError } from '../../connection/ssh-exec-options'
 import { stopOrphanedOrcaSshForward } from './system-ssh-orphaned-forward'
+
+/** Races `promise` against `signal` abort while cleaning up its abort listener on settlement. */
+export function awaitWithAbort<T>(promise: Promise<T>, signal?: AbortSignal): Promise<T> {
+  if (!signal) {
+    return promise
+  }
+  signal.throwIfAborted()
+  return new Promise<T>((resolve, reject) => {
+    const onAbort = (): void => reject(signal.reason ?? createSshOperationAbortError())
+    signal.addEventListener('abort', onAbort, { once: true })
+    promise.then(
+      (value) => {
+        signal.removeEventListener('abort', onAbort)
+        resolve(value)
+      },
+      (error: unknown) => {
+        signal.removeEventListener('abort', onAbort)
+        reject(error)
+      }
+    )
+  })
+}
 
 /** Recovery requires supplied ownership evidence; unrelated listeners retain their bind error. */
 export async function reserveLocalForwardPort(

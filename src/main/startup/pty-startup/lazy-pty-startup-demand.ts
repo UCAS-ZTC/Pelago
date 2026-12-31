@@ -140,7 +140,7 @@ export function installDesktopProviderRoutes(deps: {
   }
   installProviderRelayRoute({
     current: async () => {
-      await deps.ensureServices().localPtyReady
+      await deps.ensureServices().localPtyProviderReady
       const primary = getProviderRelayHostClient()
       if (!primary) {
         return null

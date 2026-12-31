@@ -126,6 +126,8 @@ export type StructuredAgentSessionRuntimeDeps = StructuredAgentSessionTransportO
   readGlobalDefaultModelFabric?: () => ModelFabricSelectionRef | null
   /** Reads the host UI language locale (used by Pelago Direct per-turn org prompt refresh). */
   readUiLanguage?: () => string | undefined
+  /** Reads whether Cloud Compatibility prompt rules/tools are opted in on this host. */
+  readCloudCompat?: () => boolean
   /** Returns false when a bot session acts for an external teammate or untrusted connector origin. */
   readSessionActsForOwner?: (sessionId: string) => boolean
   /** Persists a source-grounded VerifiedArtifact produced by Pelago Direct tools. */

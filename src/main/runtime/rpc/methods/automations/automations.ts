@@ -244,17 +244,20 @@ export const AUTOMATION_METHODS = [
           throw new Error('A run id requires an automation id.')
         }
         return {
-          run: runtime.showAutomationRun(params.automationId, params.runId, params.expectedOwner)
+          run: withProductName(
+            runtime.showAutomationRun(params.automationId, params.runId, params.expectedOwner)
+          )
         }
       }
       if (params.preview) {
+        const page = runtime.listAutomationRunsPage(
+          params.automationId,
+          params.expectedOwner,
+          params.limit,
+          params.cursor
+        )
         return previewAutomationRunsPage(
-          runtime.listAutomationRunsPage(
-            params.automationId,
-            params.expectedOwner,
-            params.limit,
-            params.cursor
-          ),
+          { ...page, runs: page.runs.map(withProductName) },
           remoteRpcContentBudget(requestId ?? '')
         )
       }

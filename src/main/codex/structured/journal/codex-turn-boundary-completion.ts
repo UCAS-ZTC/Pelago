@@ -97,10 +97,28 @@ export function completeCodexJournalTurnBoundary(input: {
     requestOrigin
   })
   if (emptyVerdict?.action === 'nudge') {
+    const admission = settleCodexJournalTurn({
+      sink: input.sink,
+      sessionId: event.sessionId,
+      threadId: event.threadId,
+      turnId,
+      turnLifecycle: null,
+      completedAt,
+      turnEnd: 'completed',
+      streams: input.items.streams,
+      activeItems: input.items.activeItems,
+      pendingPrompts: input.pendingPrompts,
+      ...(input.clearPromptTurn ? { clearPromptTurn: input.clearPromptTurn } : {}),
+      attributionFor: input.attributionFor,
+      settlementId: `turn-nudge:${event.sessionId}:${event.threadId}:${turnId}`
+    })
+    if (!admission.accepted) {
+      return admission
+    }
     input.items.ordinals.forgetTurn(event.threadId, turnId)
     input.activeTurns.forget(event.threadId, turnId)
     input.resetActivity(event.threadId)
-    return CODEX_JOURNAL_ADMITTED
+    return admission
   }
   const commandEnd = writeCodexCommandFailure(
     input.sink,

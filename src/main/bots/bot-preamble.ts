@@ -256,7 +256,7 @@ export async function botSessionPreamble<
   session: { sessionId?: string; workspaceId: string; launchDirectory: string; provider?: string },
   fs: BotPreambleFs = localBotHomeFilesystem,
   onRead?: (bot: B, files: BotHomeFiles, agent: BotAgent) => void,
-  options?: { orgTier?: BotPromptOrgTier }
+  options?: { orgTier?: BotPromptOrgTier; cloudCompat?: boolean }
 ): Promise<string | null> {
   const bot = bots.find((entry) => folderWorkspaceKey(entry.folderWorkspaceId) === session.workspaceId)
   if (!bot) {
@@ -278,7 +278,8 @@ export async function botSessionPreamble<
     (files) => onRead?.(bot, files, agent),
     {
       ...(groupContext ? { groupContext } : {}),
-      ...(options?.orgTier ? { orgTier: options.orgTier } : {})
+      ...(options?.orgTier ? { orgTier: options.orgTier } : {}),
+      ...(options?.cloudCompat !== undefined ? { cloudCompat: options.cloudCompat } : {})
     }
   )
 }

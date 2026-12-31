@@ -30,6 +30,10 @@ const AUTOMATION_STATE_FLAGS = [
   'missed-run-grace-minutes',
   ...AUTOMATION_LIMIT_VALUE_FLAGS
 ]
+const AUTOMATION_WRITE_CALLER_NOTE =
+  'Ordinary terminal shells and paired-agent CLI sessions are refused; run changes from the Pelago desktop app, a paired phone or desktop, or an authorized employee or code chat.'
+const AUTOMATION_TRIAL_ACCEPT_CALLER_NOTE =
+  'Ordinary terminal shells and paired-agent CLI sessions are refused; activate trials from the Pelago desktop app, a paired phone or desktop, or the employee chat after owner confirmation.'
 
 export const AUTOMATION_COMMAND_SPECS: CommandSpec[] = [
   {
@@ -98,7 +102,8 @@ export const AUTOMATION_COMMAND_SPECS: CommandSpec[] = [
       "Use --once (bots only) for a wait: it runs a single time, on the first matching --on event, and is then deleted. Add --by <ISO time> to also run it at that time if no event came first; the run's prompt then says the deadline came. Without --by it runs only if the event happens, and ends unrun after 30 days. With --runs-in chat or no run target, a wait runs in the chat that made it (or the bot's Chat if made elsewhere, or if that chat is closed when it fires) and reports there. A wait made answering a Slack thread answers in that thread. --results-to channel:<channel> or linear:<issue> adds a copy of the result there; none adds none and doesn't stop that thread answer; thread (with --runs-in new) answers in the event's thread, running in the chat that owns it when one is open. With --by and no --on it is a one-time reminder; --in <length> (45m, 2h, 1h30m) says how long from now instead of --by.",
       'Use --extra-agent-args="--model opus --effort high" to add arguments after the host\'s default agent Arguments on each fresh run. Only model, effort, and a few safe options are accepted (Antigravity, Claude, Codex, CodeBuddy, Copilot, Cursor, Grok, OMP, Pi); extras cannot be combined with --reuse-session. On edit, --extra-agent-args= clears them.',
       'Repeat --time (up to 24 times with daily/weekdays/weekly) or repeat --trigger / --schedule (up to 24 rules) to put multiple run times on one scheduled task instead of creating duplicate tasks.',
-      'Use --trial to save paused and run one real trial immediately (outward publishing, payments, and irreversible deletions still ask the owner). Activate after owner review with `pelago automations trial-accept <id>`.'
+      'Use --trial to save paused and run one real trial immediately (outward publishing, payments, and irreversible deletions still ask the owner). Activate after owner review with `pelago automations trial-accept <id>`.',
+      AUTOMATION_WRITE_CALLER_NOTE
     ],
     examples: [
       'orca automations create --name "Daily review" --trigger daily --prompt "Review open changes" --provider codex',
@@ -138,7 +143,8 @@ export const AUTOMATION_COMMAND_SPECS: CommandSpec[] = [
       "One --once wait (see `orca automations create --help`) on github.ci_finished (ci_passed and ci_failed where the bot's Orca Cloud doesn't send it yet), pr_conflicted, pr_merged, pr_closed, review, review_comment and comment for that pull request. It runs once, on the first of them, and is then deleted; to keep watching, run watch-pr again.",
       'It also runs at its deadline if nothing came first: 2 hours after it is made, unless --by <ISO time> or --for <length> (45m, 2h, 1h30m, up to a year) says otherwise. That run is told the deadline came, and to read the pull request fresh before acting.',
       "With --runs-in chat or no run target, the wait stays in the bot chat that made it and falls back to the bot's Home Chat if needed.",
-      'The name defaults to "PR <owner/repo#n>". Without --prompt, the run reads the pull request and says what it needs next.'
+      'The name defaults to "PR <owner/repo#n>". Without --prompt, the run reads the pull request and says what it needs next.',
+      AUTOMATION_WRITE_CALLER_NOTE
     ],
     examples: [
       'orca automations watch-pr stablyai/orca#482 --bot ranger --prompt "Fix what fails, then say when it is ready to merge"',
@@ -181,7 +187,8 @@ export const AUTOMATION_COMMAND_SPECS: CommandSpec[] = [
       "--agent, --model and --effort change a bot automation's own agent: --model or --effort alone keeps its agent and other choices; another --agent starts that agent on its defaults; --agent bot goes back to the bot's agent.",
       'Use --setup run|skip only for new-per-run automations. Omit it to preserve the saved setup choice.',
       'Omit --precheck to keep the saved precheck and its timeout; pass --precheck-timeout alone to retime the saved command, or --precheck "" to remove the precheck.',
-      'Omit --base-branch to keep the saved base branch; pass --base-branch= or --base-branch "" to go back to the repository default base (--base-branch= is safer on Windows PowerShell 5.1).'
+      'Omit --base-branch to keep the saved base branch; pass --base-branch= or --base-branch "" to go back to the repository default base (--base-branch= is safer on Windows PowerShell 5.1).',
+      AUTOMATION_WRITE_CALLER_NOTE
     ],
     examples: [
       'orca automations edit 2f9e... --disabled',
@@ -200,7 +207,8 @@ export const AUTOMATION_COMMAND_SPECS: CommandSpec[] = [
     positionalArgs: ['id'],
     notes: [
       'Turns on a newly trialed automation or applies staged trial edits onto a running automation.',
-      'An employee session can run this only after showing the owner the trial result and receiving the owner\'s plain confirmation in chat.'
+      'An employee session can run this only after showing the owner the trial result and receiving the owner\'s plain confirmation in chat.',
+      AUTOMATION_TRIAL_ACCEPT_CALLER_NOTE
     ],
     examples: ['pelago automations trial-accept 2f9e... --json']
   },
@@ -224,6 +232,7 @@ export const AUTOMATION_COMMAND_SPECS: CommandSpec[] = [
     usage: 'orca automations remove <id> [--json]',
     allowedFlags: [...GLOBAL_FLAGS, 'id'],
     positionalArgs: ['id'],
+    notes: [AUTOMATION_WRITE_CALLER_NOTE],
     examples: ['orca automations remove 2f9e...', 'orca automations remove --id 2f9e... --json']
   },
   {
@@ -236,7 +245,8 @@ export const AUTOMATION_COMMAND_SPECS: CommandSpec[] = [
     notes: [
       'Use the full automation UUID from orca automations list; shortened prefixes are not accepted.',
       'Like Run now in Orca, this manually starts a run without executing the precheck; prechecks gate scheduled runs only.',
-      'A queued or dispatching run has been accepted but may not have a workspace or terminal yet. Use orca automations runs --id <automation-id> to follow its progress.'
+      'A queued or dispatching run has been accepted but may not have a workspace or terminal yet. Use orca automations runs --id <automation-id> to follow its progress.',
+      AUTOMATION_WRITE_CALLER_NOTE
     ],
     examples: [
       'orca automations run 497bafa9-5a97-4f85-9e48-2b211b8f31fa',
@@ -251,7 +261,8 @@ export const AUTOMATION_COMMAND_SPECS: CommandSpec[] = [
     positionalArgs: ['id'],
     notes: [
       'Marks a started (dispatched) run as failed so it no longer counts as running, for example one an Orca restart left stuck. A run still starting is refused until it has started. It does not stop an agent that is still working; close its chat or terminal for that.',
-      'A run that already finished is left as it is.'
+      'A run that already finished is left as it is.',
+      AUTOMATION_WRITE_CALLER_NOTE
     ],
     examples: ['orca automations cancel-run 2f9e... --run 8c1d... --json']
   },

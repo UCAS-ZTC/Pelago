@@ -24,6 +24,7 @@ import {
 import { resolveEffectiveWebAccessPolicy } from '../../shared/ztc-bots/pelago-web-access-policy'
 import { ztcBotSharedSkillsEnabled } from '../../shared/ztc-bots/ztc-shared-bot-contract'
 import { resolveBotFirstRunRules } from './bot-preamble'
+import { isPelagoCloudCompatEnabled } from '../startup/cloud-startup/pelago-cloud-compat-gate'
 import { linkBotOwnSkills } from './bot-own-skills'
 import { dismissForgottenSuggestions } from './bot-suggestion-forget'
 import {
@@ -75,6 +76,7 @@ export function botStructuredSessionWiring(
   /** Chats whose agent loaded the bot's folder and rereads it: a change needs only the names. */
   const liveSkills = new Set<string>()
   const readUiLanguage = (): string | undefined => deps.store().getSettings?.()?.uiLanguage
+  const readCloudCompat = (): boolean => isPelagoCloudCompatEnabled(deps.store().getSettings?.())
   const listRegisteredWorkspaces =
     deps.listRegisteredWorkspaces ?? createStoreRegisteredWorkspacesLister(deps.store)
   const turnContext = withZtcSharedTurnContext(
@@ -181,6 +183,7 @@ export function botStructuredSessionWiring(
         listDepartments: deps.listDepartments,
         listRegisteredWorkspaces,
         readUiLanguage,
+        readCloudCompat,
         readSessionActsForOwner: deps.readSessionActsForOwner
       }),
     // The agent turned its roots down after launch: its next turn gets the list.
@@ -226,6 +229,7 @@ export function botStructuredSessionWiring(
         .catch(() => ({ enabled: false, allowedDomains: [], blockedDomains: [] }))
     },
     readUiLanguage,
+    readCloudCompat,
     listRegisteredWorkspaces,
     ...(deps.resolveSessionExtraReadPlaces
       ? { resolveSessionExtraReadPlaces: deps.resolveSessionExtraReadPlaces }

@@ -101,6 +101,7 @@ export type PelagoDirectAdapterDeps = {
     sessionId: string
   ) => Promise<{ dirs: string[]; files: string[]; writeScope?: ExternalWriteScope }>
   readUiLanguage?: () => string | undefined
+  readCloudCompat?: () => boolean
   attachmentStoreRoot?: string | null
   isAttachmentUploadClaimed?: AttachmentUploadClaimChecker
   readSessionActsForOwner?: (sessionId: string) => boolean
