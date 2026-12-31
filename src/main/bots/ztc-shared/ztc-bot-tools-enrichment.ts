@@ -8,7 +8,7 @@ import type {
 } from '../../../shared/agent-session/options/protocol/agent-session-mcp'
 import { ORCA_MCP_SOURCE } from '../../../shared/agent-session/view/agent-session-mcp-server-presentation'
 import type { BotHostSharedTool, BotInheritedTool, BotTools } from '../../../shared/bot-tools'
-import { botToolDetail } from '../../../shared/bot-tools'
+import { redactedBotToolDetail } from '../bot-tool-redaction'
 import type { Bot, BotAgent } from '../../../shared/bot-types'
 import {
   mcpServerWorkspaceKeyOf,
@@ -95,7 +95,7 @@ export async function readZtcBotHostSharedTools(
     return entries.map(({ id, server }) => ({
       id,
       name: server.name,
-      detail: botToolDetail(server),
+      detail: redactedBotToolDetail(server),
       ...(ztcIsHostMcpDisabledForBot(id, server.name, disabledHostMcpIds)
         ? { disabled: true as const }
         : {})

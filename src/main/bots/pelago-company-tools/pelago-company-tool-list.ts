@@ -111,6 +111,10 @@ export function placeOfServer(server: BotToolServer): string {
       return `${flag}=${covered(flag, value)}`
     }
     const before = server.args[index - 1] ?? ''
+    // `--header 'Authorization: <key>'`: the name stays, the value does not.
+    if (/^(?:--header|-H)$/.test(before) && arg.includes(':') && !hasVaultRefToken(arg)) {
+      return arg.replace(/:[\s\S]*/, `: ${HIDDEN}`)
+    }
     return before.startsWith('-') && !before.includes('=') && !arg.startsWith('-') ? covered(before, arg) : arg
   })
   return botToolDetail({ ...server, args })

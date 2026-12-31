@@ -5,7 +5,8 @@
 import { homedir } from 'node:os'
 import { basename } from 'node:path'
 import { runKeyedSerializedOperation } from '../../../shared/concurrency/keyed-serialized-operations'
-import { botToolDetail, type BotToolServer } from '../../../shared/bot-tools'
+import type { BotToolServer } from '../../../shared/bot-tools'
+import { redactedBotToolDetail } from '../../bots/bot-tool-redaction'
 import type {
   DiscoveredMcpServer,
   McpServerWorkspaces
@@ -141,7 +142,7 @@ function importRow(
     row: {
       key: found.key,
       name: found.server.name,
-      detail: botToolDetail(found.server),
+      detail: redactedBotToolDetail(found.server),
       transport: 'url' in found.server ? 'http' : 'command',
       agents,
       removesFrom: [...new Set(removing.map((source) => source.agent))],
