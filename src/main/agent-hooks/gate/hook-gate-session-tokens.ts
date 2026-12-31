@@ -6,7 +6,6 @@ import type {
 } from '../../../shared/approvals/unified-approval-ask'
 import type { AgentHookSource } from '../../../shared/agent-hook-listener/transport/agent-hook-relay'
 import { PELAGO_SCRUB_SAFE_GATE_ENV } from '../../../shared/agent-hook-listener/transport/agent-hook-scrub-safe-env'
-import { AGENT_TOOL_DECISION_HEADER } from '../tool-events/agent-tool-plugin-hooks'
 
 export const PELAGO_GATE_SESSION_TOKEN_HEADER = 'x-orca-hook-session-token'
 export const PELAGO_GATE_FAIL_POLICY_HEADER = 'x-orca-hook-fail-policy'
@@ -75,33 +74,6 @@ function readSingleHeader(headers: IncomingHttpHeaders, name: string): string | 
   return trimmed.length > 0 ? trimmed : undefined
 }
 
-function isPreToolUseEnvelope(body: unknown): boolean {
-  if (!body || typeof body !== 'object' || Array.isArray(body)) {
-    return false
-  }
-  const rec = body as Record<string, unknown>
-  if (rec.hookEventName === 'PreToolUse' || rec.hook_event_name === 'PreToolUse') {
-    return true
-  }
-  const rawPayload = rec.payload
-  if (rawPayload && typeof rawPayload === 'object' && !Array.isArray(rawPayload)) {
-    const p = rawPayload as Record<string, unknown>
-    return p.hook_event_name === 'PreToolUse' || p.hookEventName === 'PreToolUse'
-  }
-  if (typeof rawPayload === 'string' && rawPayload.includes('PreToolUse')) {
-    try {
-      const parsed: unknown = JSON.parse(rawPayload)
-      if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
-        const p = parsed as Record<string, unknown>
-        return p.hook_event_name === 'PreToolUse' || p.hookEventName === 'PreToolUse'
-      }
-    } catch {
-      return false
-    }
-  }
-  return false
-}
-
 /**
  * Resolves the effective failure policy for a PreToolUse hook gate request.
  * Company Mode governed and read-only employee sessions ALWAYS enforce fail-closed.
@@ -135,6 +107,7 @@ export function buildHookGatePtyEnv(binding: HookGateSessionBinding): Record<str
  */
 export class HookGateSessionTokenStore {
   private readonly byPaneKey = new Map<string, HookGateSessionBinding>()
+  private readonly ttlByPaneKey = new Map<string, number>()
   private readonly now: () => number
 
   constructor(options?: { now?: () => number }) {
@@ -146,6 +119,7 @@ export class HookGateSessionTokenStore {
     for (const [paneKey, binding] of this.byPaneKey.entries()) {
       if (now >= binding.expiresAt) {
         this.byPaneKey.delete(paneKey)
+        this.ttlByPaneKey.delete(paneKey)
       }
     }
     while (this.byPaneKey.size >= MAX_HOOK_GATE_SESSION_BINDINGS) {
@@ -154,14 +128,23 @@ export class HookGateSessionTokenStore {
         break
       }
       this.byPaneKey.delete(oldestKey)
+      this.ttlByPaneKey.delete(oldestKey)
     }
   }
 
   issue(registration: HookGateSessionRegistration): HookGateSessionBinding {
     this.pruneExpired()
     const issuedAt = this.now()
-    const rawTtl = registration.ttlMs ?? DEFAULT_HOOK_GATE_SESSION_TOKEN_TTL_MS
-    const ttlMs = Math.min(Math.max(rawTtl, 1_000), MAX_HOOK_GATE_SESSION_TOKEN_TTL_MS)
+    const paneKey = registration.paneKey.trim()
+    // Live PTY envs cannot rotate their gate token, so bindings live until revoked unless an explicit TTL is set.
+    let expiresAt = Number.POSITIVE_INFINITY
+    if (registration.ttlMs !== undefined) {
+      const ttlMs = Math.min(Math.max(registration.ttlMs, 1_000), MAX_HOOK_GATE_SESSION_TOKEN_TTL_MS)
+      expiresAt = issuedAt + ttlMs
+      this.ttlByPaneKey.set(paneKey, ttlMs)
+    } else {
+      this.ttlByPaneKey.delete(paneKey)
+    }
     const governed = registration.governed === true
     const readOnly = registration.readOnly === true
     const failPolicy: ExternalCliGateFailPolicy =
@@ -170,7 +153,7 @@ export class HookGateSessionTokenStore {
         : 'fail-open'
     const binding: HookGateSessionBinding = {
       token: randomBytes(24).toString('base64url'),
-      paneKey: registration.paneKey.trim(),
+      paneKey,
       sessionId: registration.sessionId.trim(),
       agent: registration.agent,
       failPolicy,
@@ -179,13 +162,13 @@ export class HookGateSessionTokenStore {
       ...(registration.botId ? { botId: registration.botId } : {}),
       ...(registration.botName ? { botName: registration.botName } : {}),
       issuedAt,
-      expiresAt: issuedAt + ttlMs
+      expiresAt
     }
     this.byPaneKey.set(binding.paneKey, binding)
     return binding
   }
 
-  refresh(paneKey: string, ttlMs = DEFAULT_HOOK_GATE_SESSION_TOKEN_TTL_MS): HookGateSessionBinding | null {
+  refresh(paneKey: string, ttlMs?: number): HookGateSessionBinding | null {
     const existing = this.byPaneKey.get(paneKey.trim())
     if (!existing) {
       return null
@@ -193,12 +176,50 @@ export class HookGateSessionTokenStore {
     const now = this.now()
     if (now >= existing.expiresAt) {
       this.byPaneKey.delete(existing.paneKey)
+      this.ttlByPaneKey.delete(existing.paneKey)
       return null
     }
-    const clampedTtl = Math.min(Math.max(ttlMs, 1_000), MAX_HOOK_GATE_SESSION_TOKEN_TTL_MS)
+    if (ttlMs === undefined && !Number.isFinite(existing.expiresAt)) {
+      return existing
+    }
+    const effectiveTtl = ttlMs ?? this.ttlByPaneKey.get(existing.paneKey) ?? DEFAULT_HOOK_GATE_SESSION_TOKEN_TTL_MS
+    const clampedTtl = Math.min(Math.max(effectiveTtl, 1_000), MAX_HOOK_GATE_SESSION_TOKEN_TTL_MS)
+    this.ttlByPaneKey.set(existing.paneKey, clampedTtl)
     const refreshed: HookGateSessionBinding = { ...existing, expiresAt: now + clampedTtl }
     this.byPaneKey.set(existing.paneKey, refreshed)
     return refreshed
+  }
+
+  movePaneKey(
+    fromPaneKey: string,
+    toPaneKey: string,
+    options?: { overwriteExisting?: boolean }
+  ): boolean {
+    const from = fromPaneKey.trim()
+    const to = toPaneKey.trim()
+    if (!from || !to || from === to) {
+      return false
+    }
+    const existing = this.byPaneKey.get(from)
+    if (!existing) {
+      return false
+    }
+    if (this.now() >= existing.expiresAt) {
+      this.byPaneKey.delete(from)
+      this.ttlByPaneKey.delete(from)
+      return false
+    }
+    if (options?.overwriteExisting === false && this.byPaneKey.has(to)) {
+      return false
+    }
+    const ttl = this.ttlByPaneKey.get(from)
+    this.byPaneKey.delete(from)
+    this.ttlByPaneKey.delete(from)
+    this.byPaneKey.set(to, { ...existing, paneKey: to })
+    if (ttl !== undefined) {
+      this.ttlByPaneKey.set(to, ttl)
+    }
+    return true
   }
 
   getForPane(paneKey: string): HookGateSessionBinding | null {
@@ -208,6 +229,7 @@ export class HookGateSessionTokenStore {
     }
     if (this.now() >= existing.expiresAt) {
       this.byPaneKey.delete(existing.paneKey)
+      this.ttlByPaneKey.delete(existing.paneKey)
       return null
     }
     return existing
@@ -251,7 +273,9 @@ export class HookGateSessionTokenStore {
   }
 
   revoke(paneKey: string): void {
-    this.byPaneKey.delete(paneKey.trim())
+    const key = paneKey.trim()
+    this.byPaneKey.delete(key)
+    this.ttlByPaneKey.delete(key)
   }
 
   revokeSession(sessionId: string): void {
@@ -259,76 +283,19 @@ export class HookGateSessionTokenStore {
     for (const [paneKey, binding] of this.byPaneKey.entries()) {
       if (binding.sessionId === target) {
         this.byPaneKey.delete(paneKey)
+        this.ttlByPaneKey.delete(paneKey)
       }
     }
   }
 
   clear(): void {
     this.byPaneKey.clear()
+    this.ttlByPaneKey.clear()
   }
 }
 
-/** Verifies per-session loopback token binding for a normalized hook envelope before state ingestion. */
-export function verifyHookGateSessionTokenForEnvelope(
-  body: unknown,
-  headers: IncomingHttpHeaders,
-  tokenStore: HookGateSessionTokenStore,
-  source?: AgentHookSource
-): HookGateSessionVerifyResult {
-  const presented = readSingleHeader(headers, PELAGO_GATE_SESSION_TOKEN_HEADER)
-  const hasDecision = readSingleHeader(headers, AGENT_TOOL_DECISION_HEADER) !== undefined
-  const isPreToolUse = isPreToolUseEnvelope(body)
-  const paneKey =
-    body && typeof body === 'object' && !Array.isArray(body) && 'paneKey' in body
-      ? typeof (body as { paneKey?: unknown }).paneKey === 'string'
-        ? (body as { paneKey: string }).paneKey.trim()
-        : ''
-      : ''
-  if (!paneKey) {
-    return presented !== undefined
-      ? { ok: false, reason: 'session_token_unknown', binding: null }
-      : { ok: true, binding: null }
-  }
-  // Non-blocking lifecycle status events (e.g. packaged Windows orca-agent-hook.exe Stop/PostToolUse)
-  // authenticate with X-Orca-Agent-Hook-Token and carry no decision/gate-token headers;
-  // PreToolUse, decision hooks, and any request carrying a gate token MUST strictly verify.
-  if (presented === undefined && !hasDecision && !isPreToolUse) {
-    return { ok: true, binding: null }
-  }
-  const result = tokenStore.verify({ paneKey, ...(source ? { agent: source } : {}), headers })
-  if (result.ok && result.binding) {
-    tokenStore.refresh(result.binding.paneKey)
-  }
-  return result
-}
-
-/** Ends the HTTP response with 403 when a hook envelope fails per-session token verification. */
-export function rejectInvalidHookGateSession(
-  body: unknown,
-  headers: IncomingHttpHeaders,
-  res: { writeHead: (code: number, headers?: Record<string, string>) => unknown; end: (data?: string) => unknown },
-  tokenStore: HookGateSessionTokenStore,
-  source?: AgentHookSource
-): boolean {
-  const auth = verifyHookGateSessionTokenForEnvelope(body, headers, tokenStore, source)
-  if (auth.ok) {
-    return false
-  }
-  res.writeHead(403, { 'content-type': 'application/json' })
-  res.end(JSON.stringify({ error: 'invalid_hook_session_token', reason: auth.reason }))
-  return true
-}
-
-/** Responds 400 block JSON for malformed governed fail-closed hooks, or 204 fail-open for ordinary hooks. */
-export function respondToMalformedHookBody(
-  headers: IncomingHttpHeaders,
-  res: { writeHead: (code: number, headers?: Record<string, string>) => unknown; end: (data?: string) => unknown }
-): void {
-  if (readSingleHeader(headers, PELAGO_GATE_FAIL_POLICY_HEADER)?.toLowerCase() === 'fail-closed') {
-    res.writeHead(400, { 'content-type': 'application/json' })
-    res.end(JSON.stringify({ decision: 'block', reason: 'Malformed hook request (fail-closed).' }))
-    return
-  }
-  res.writeHead(204)
-  res.end()
-}
+export {
+  rejectInvalidHookGateSession,
+  respondToMalformedHookBody,
+  verifyHookGateSessionTokenForEnvelope
+} from './hook-gate-envelope-auth'

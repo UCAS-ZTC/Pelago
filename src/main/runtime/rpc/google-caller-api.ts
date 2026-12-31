@@ -121,12 +121,19 @@ export async function assertGoogleCallerAuthorized(
       !params.botToken &&
       typeof context.runtime.getOrchestrationDb === 'function'
     ) {
-      const { turn } = await readBotTurn(
-        context.runtime,
-        context.runtime.getOrchestrationDb(),
-        botCliAuth.sessionId
-      ).catch(() => ({ turn: null }))
-      if (turn && !turnActsForOwner(turn)) {
+      let turn: Awaited<ReturnType<typeof readBotTurn>>['turn'] | null = null
+      try {
+        ;({ turn } = await readBotTurn(
+          context.runtime,
+          context.runtime.getOrchestrationDb(),
+          botCliAuth.sessionId
+        ))
+      } catch {
+        throw new InvalidArgumentError(
+          'Could not verify who this turn acts for, so Google cannot be used.'
+        )
+      }
+      if (!turn || !turnActsForOwner(turn)) {
         throw new InvalidArgumentError(
           'This turn does not act for your owner and cannot use Google.'
         )

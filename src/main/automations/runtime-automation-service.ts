@@ -130,7 +130,7 @@ export function createRuntimeAutomationService(input: {
     runtime,
     store,
     getService: () => serviceRef,
-    resolveRunTerminal
+    resolveRunTerminal: observer.resolveRunTerminal
   })
   const service = new AutomationService(store, {
     claudeUsage,

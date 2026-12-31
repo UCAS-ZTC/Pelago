@@ -25,7 +25,7 @@ import {
   notifyBotCouldNotFinish,
   type BotOwnerNoticeDeps
 } from './bot-could-not-finish'
-import { quietBotResultText } from '../../shared/bot-quiet-result'
+import { isQuietBotResult, quietBotResultText } from '../../shared/bot-quiet-result'
 import { ANSWERED_TOGETHER_NOTICE } from '../../shared/automations/history/automation-run-answered-together'
 import * as resultNote from './bot-run-result-note'
 import { resultPlaceValue } from '../automations/bot-automation-place-refs'
@@ -157,7 +157,17 @@ export async function deliverBotRunResult(
     }
     return { status: 'dispatch_failed', error: why ?? error }
   }
-  const message = quietBotResultText(ended.message.trim())
+  const rawMessage = ended.message.trim()
+  const quietReply = isQuietBotResult(rawMessage)
+  const textMessage = quietBotResultText(rawMessage)
+  const metaSummary = result.outcomeMeta?.outcomeSummary?.trim() ?? ''
+  const metaDeliverables = result.outcomeMeta?.deliverables ?? []
+  const deliverableFallback =
+    !textMessage && !quietReply
+      ? metaSummary ||
+        (metaDeliverables.length > 0 ? metaDeliverables.map((entry) => entry.name).join(', ') : '')
+      : ''
+  const message = textMessage || deliverableFallback
   const completed: BotRunCompletion = {
     status: 'completed',
     outputSnapshot: message

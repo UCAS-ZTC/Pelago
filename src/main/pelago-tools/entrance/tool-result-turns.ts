@@ -8,6 +8,22 @@ const MAX_SENT = 256
 
 type Open = { sessionId: string; createdAt: number }
 
+/** Waits for `work`, or gives up as soon as `signal` says that what it is for was stopped. */
+export function untilAborted<T>(work: Promise<T>, signal: AbortSignal | undefined): Promise<T> {
+  if (!signal) {
+    return work
+  }
+  return new Promise<T>((resolve, reject) => {
+    const abort = (): void => reject(new Error('request_aborted'))
+    if (signal.aborted) {
+      abort()
+      return
+    }
+    signal.addEventListener('abort', abort, { once: true })
+    void work.then(resolve, reject).finally(() => signal.removeEventListener('abort', abort))
+  })
+}
+
 export class ToolResultTurns {
   /** Messages that opened a turn and that nobody followed yet, by request. */
   private readonly sent = new Map<string, Open & { message: ResultMessage }>()
@@ -53,9 +69,14 @@ export class ToolResultTurns {
     }
   }
 
-  /** The message that brings the next result of a request made in the chat at or after `since`; null when none is open. */
-  async next(sessionId: string, since: number): Promise<ResultMessage | null> {
-    await this.open.ready().catch(() => undefined)
+  /** The message that brings the next result of a request made in the chat at or after `since`; null when none is open.
+   *  It waits as long as the request does; `signal` ends the waiting for work that was stopped. */
+  async next(
+    sessionId: string,
+    since: number,
+    signal?: AbortSignal
+  ): Promise<ResultMessage | null> {
+    await untilAborted(this.open.ready().catch(() => undefined), signal)
     const isMine = (request: Open): boolean =>
       request.sessionId === sessionId && request.createdAt >= since
     for (;;) {
@@ -68,13 +89,18 @@ export class ToolResultTurns {
       if (!this.open.list(sessionId).some(isMine)) {
         return null
       }
-      await new Promise<void>((resolve) => {
-        const wake = (): void => {
-          this.waiting.delete(wake)
-          resolve()
-        }
-        this.waiting.add(wake)
-      })
+      let wake = (): void => {}
+      try {
+        await untilAborted(
+          new Promise<void>((resolve) => {
+            wake = resolve
+            this.waiting.add(wake)
+          }),
+          signal
+        )
+      } finally {
+        this.waiting.delete(wake)
+      }
     }
   }
 }

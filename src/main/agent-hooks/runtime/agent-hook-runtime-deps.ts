@@ -102,8 +102,13 @@ export function agentHookRuntimeDeps(
         }
       } else {
         for (const paneKey of keys) {
+          const ownerPaneKey = server.resolvePaneAuthorityOwner(paneKey)
           server.hookGateSessionTokens.revoke(paneKey)
           server.externalPreToolUseGate.cancelAsksForPane(paneKey, 'disconnect')
+          if (ownerPaneKey !== paneKey) {
+            server.hookGateSessionTokens.revoke(ownerPaneKey)
+            server.externalPreToolUseGate.cancelAsksForPane(ownerPaneKey, 'disconnect')
+          }
         }
       }
       server.reconcileEndedProcessForPaneKeys(keys)

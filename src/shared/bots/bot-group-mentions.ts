@@ -205,9 +205,12 @@ export function botGroupReplyDraft(
   return bot ? `@${bot.name} ${draft}` : draft
 }
 
-/** A leading address list must name members; a later member `@` also addresses it, and an unknown
- *  `@word` past the leading list stays plain text. */
-export function botGroupAudience(text: string, group: Room, bots: readonly Named[]): string[] {
+/** Validates leading mentions strictly (throwing on unavailable/ambiguous names) and reports explicit targets. */
+export function parseBotGroupSendMentions(
+  text: string,
+  group: Room,
+  bots: readonly Named[]
+): { ids: string[]; addressed: boolean } {
   const mentions = roomMentions(text, group, bots)
   if (mentions.some((mention) => mention.match === 'ambiguous')) {
     throw new BotFailureError('groupMentionAmbiguous')
@@ -215,7 +218,14 @@ export function botGroupAudience(text: string, group: Room, bots: readonly Named
   if (mentions.some((mention) => mention.leading && mention.match === 'none')) {
     throw new BotFailureError('groupMentionUnavailable')
   }
-  const targets = unique(mentions)
+  const ids = unique(mentions)
+  return { ids, addressed: ids.length > 0 }
+}
+
+/** A leading address list must name members; a later member `@` also addresses it, and an unknown
+ *  `@word` past the leading list stays plain text. */
+export function botGroupAudience(text: string, group: Room, bots: readonly Named[]): string[] {
+  const { ids: targets } = parseBotGroupSendMentions(text, group, bots)
   if (targets.length > 0) {
     return targets
   }

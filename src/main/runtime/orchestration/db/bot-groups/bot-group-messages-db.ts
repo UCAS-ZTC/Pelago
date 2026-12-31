@@ -7,7 +7,6 @@ import type { MessageRow } from '../orchestration-records'
 import { MESSAGE_COLUMN_LIST } from '../row-column-lists'
 import {
   ensureBotGroupMessageIndexes,
-  maybePruneBotGroupRoomMessages,
   patchBotGroupMessageTurn,
   pruneBotGroupMessages,
   runBotGroupSavepoint
@@ -53,9 +52,10 @@ export function listBotGroupMessages(
 export function listBotGroupRoomMessages(
   this: OrchestrationDbConnection, groupId: string, threadId: string | undefined, limit = 40, beforeSequence = Number.MAX_SAFE_INTEGER
 ): BotGroupMessage[] {
-  ensureBotGroupMessageIndexes(this)
   return this.db
-    .prepare('SELECT sequence, record FROM bot_group_messages WHERE group_id = ? AND thread_id = ? AND sequence < ? ORDER BY sequence DESC LIMIT ?')
+    .prepare(
+      "SELECT sequence, record FROM bot_group_messages WHERE group_id = ? AND coalesce(json_extract(record, '$.threadId'), '') = ? AND sequence < ? ORDER BY sequence DESC LIMIT ?"
+    )
     .all(groupId, threadId ?? '', beforeSequence, limit)
     .toReversed()
     .map((row) => messageRowFromDb(this, row))
@@ -64,9 +64,10 @@ export function listBotGroupRoomMessages(
 export function listBotGroupRootMessages(
   this: OrchestrationDbConnection, groupId: string, threadId: string | undefined, rootRequestId: string
 ): BotGroupMessage[] {
-  ensureBotGroupMessageIndexes(this)
   return this.db
-    .prepare('SELECT sequence, record FROM bot_group_messages WHERE group_id = ? AND thread_id = ? AND root_request_id = ? ORDER BY sequence ASC')
+    .prepare(
+      "SELECT sequence, record FROM bot_group_messages WHERE group_id = ? AND coalesce(json_extract(record, '$.threadId'), '') = ? AND coalesce(json_extract(record, '$.rootRequestId'), id) = ? ORDER BY sequence ASC"
+    )
     .all(groupId, threadId ?? '', rootRequestId)
     .map((row) => messageRowFromDb(this, row))
 }
@@ -89,11 +90,10 @@ export function getBotGroupOperationMessage(this: OrchestrationDbConnection, ope
 export function appendBotGroupMessage(
   this: OrchestrationDbConnection, message: Omit<BotGroupMessage, 'sequence'>, contexts = new Map<string, string>()
 ): BotGroupMessage {
-  ensureBotGroupMessageIndexes(this)
   runBotGroupSavepoint(this, () => {
     this.db
-      .prepare('INSERT INTO bot_group_messages(id, group_id, thread_id, root_request_id, record) VALUES (?, ?, ?, ?, ?)')
-      .run(message.id, message.groupId, message.threadId ?? '', message.rootRequestId ?? message.id, JSON.stringify(message))
+      .prepare('INSERT INTO bot_group_messages(id, group_id, record) VALUES (?, ?, ?)')
+      .run(message.id, message.groupId, JSON.stringify(message))
     for (const { requestId } of message.remoteAsks ?? []) {
       this.db.prepare('INSERT OR IGNORE INTO bot_group_remote_asks(request_id, message_id) VALUES (?, ?)').run(requestId, message.id)
     }
@@ -105,18 +105,16 @@ export function appendBotGroupMessage(
       }
     }
   })
-  maybePruneBotGroupRoomMessages(this, message.groupId, message.threadId)
   const stored = getBotGroupMessage.call(this, message.id)
   if (!stored) { throw new Error('The group message was not stored.') }
   return stored
 }
 
 export function updateBotGroupMessage(this: OrchestrationDbConnection, { sequence: _sequence, ...message }: BotGroupMessage): void {
-  ensureBotGroupMessageIndexes(this)
   const turns = message.turns.map(({ workerDispatchIds: _workers, ...turn }) => turn)
   this.db
-    .prepare('UPDATE bot_group_messages SET thread_id = ?, root_request_id = ?, record = ? WHERE id = ? AND group_id = ?')
-    .run(message.threadId ?? '', message.rootRequestId ?? message.id, JSON.stringify({ ...message, turns }), message.id, message.groupId)
+    .prepare('UPDATE bot_group_messages SET record = ? WHERE id = ? AND group_id = ?')
+    .run(JSON.stringify({ ...message, turns }), message.id, message.groupId)
 }
 
 export function retargetBotGroupMessage(this: OrchestrationDbConnection, messageId: string, operationId: string): void {

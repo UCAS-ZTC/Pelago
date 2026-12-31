@@ -109,7 +109,8 @@ export function resolveBotForHookGateContext(input: {
 
 /** Enrolls a live PTY or bot external CLI pane into `HookGateSessionTokenStore` and returns its PTY env. */
 export function enrollPtyHookGateSession(input: {
-  server: Pick<AgentHookServer, 'hookGateSessionTokens'>
+  server: Pick<AgentHookServer, 'hookGateSessionTokens'> &
+    Partial<Pick<AgentHookServer, 'resolvePaneAuthorityOwner'>>
   paneKey: string
   sessionId: string
   launchAgent?: string
@@ -134,10 +135,12 @@ export function enrollPtyHookGateSession(input: {
   )
   const readOnly = input.readOnly === true || lookReadOnly
   const governed = input.governed === true || bot !== null || readOnly
+  const ownerPaneKey = input.server.resolvePaneAuthorityOwner?.(input.paneKey) ?? input.paneKey
   const binding = input.server.hookGateSessionTokens.issue({
-    paneKey: input.paneKey,
+    paneKey: ownerPaneKey,
     sessionId: input.sessionId,
-    agent: resolveExternalCliGateAgent(input.launchAgent, input.launchCommand),
+    // Ordinary interactive terminals may switch CLI tools in the same PTY; governed employees stay bound.
+    agent: governed ? resolveExternalCliGateAgent(input.launchAgent, input.launchCommand) : 'any',
     governed,
     readOnly,
     failPolicy: governed || readOnly ? 'fail-closed' : 'fail-open',

@@ -46,8 +46,8 @@ describe('events held back', () => {
   })
 
   it.each([
-    ['guardStateUnavailable', false, 'runs'],
-    ['costLedgerUnavailable', false, 'runs'],
+    ['guardStateUnavailable', false, 'waits'],
+    ['costLedgerUnavailable', false, 'waits'],
     ['guardStateUnavailable', true, 'waits'],
     ['needsOwnerPausedToday', false, 'waits']
   ] as const)('%s, kept for later: %s, so it %s', async (code, kept, outcome) => {

@@ -150,6 +150,7 @@ export class AutomationService {
   stop(): void {
     this.stopped = true
     this.dispatchGeneration += 1
+    this.limits.dispose()
     this.completionWatcher?.dispose()
     this.schedule?.stop()
     this.schedule = null

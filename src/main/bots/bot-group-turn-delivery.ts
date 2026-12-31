@@ -137,8 +137,9 @@ export async function deliverTurn(
     const writableRec = host.deps.store.requireWritableRecord(turn.sessionId)
     const runtimeFence = writableRec.lease.runtimeFence
     const turnBot = botById.get(turn.botId)
+    // Provenance follows the root request so handoffs, clarifications, and syntheses inherit owner vs external trust.
     const actsForOwner =
-      message.author.kind === 'owner' &&
+      original.author.kind === 'owner' &&
       !isUntrustedRootPost(original) &&
       !run?.memorySource &&
       !run?.triggeredBy
@@ -146,6 +147,8 @@ export async function deliverTurn(
       actsForOwner &&
       !message.mentioned &&
       !message.synthesis &&
+      !message.clarificationWake &&
+      !message.fanoutParentOpId &&
       liveRoom.members.length > 1 &&
       message.turns.length === 1
     let triageModelOpt: Record<string, string> | undefined

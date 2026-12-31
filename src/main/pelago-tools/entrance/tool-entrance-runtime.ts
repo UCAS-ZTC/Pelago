@@ -134,8 +134,9 @@ export const isTurnWaitingForToolResult = (sessionId: string, turnId: string | u
  *  nothing the chat asked at or after `since` is open. */
 export const nextToolResultMessage = async (
   sessionId: string,
-  since: number
-): Promise<ResultMessage | null> => (await installed?.resultTurns.next(sessionId, since)) ?? null
+  since: number,
+  signal?: AbortSignal
+): Promise<ResultMessage | null> => (await installed?.resultTurns.next(sessionId, since, signal)) ?? null
 
 /** Work that was taken back or whose chat is stopped, also when its turn was already over. */
 export function stopToolRequestsOfSession(sessionId: string): void {
