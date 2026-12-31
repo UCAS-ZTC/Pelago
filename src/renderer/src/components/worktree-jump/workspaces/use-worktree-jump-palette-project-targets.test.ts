@@ -21,7 +21,7 @@ function makeSection(id: string, title: string): SettingsNavSection {
 function makeInput(cloudCompatEnabled: boolean) {
   const settingsSections: SettingsNavSection[] = [
     makeSection('general', 'General'),
-    makeSection('models', 'Models & Keys'),
+    makeSection('models', 'Model Routing Center'),
     makeSection('orca-account', 'Orca Account'),
     makeSection('share-skills', 'Share Skills'),
     makeSection('shared-links', 'Shared links'),

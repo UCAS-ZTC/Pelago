@@ -100,7 +100,7 @@ export function usePelagoCompanySidebarNav({
       },
       {
         id: 'models',
-        label: t('pelago.nav.models', 'Models & Keys'),
+        label: t('pelago.nav.models', 'Model Routing Center'),
         icon: Layers,
         active: isModels,
         onClick: () =>

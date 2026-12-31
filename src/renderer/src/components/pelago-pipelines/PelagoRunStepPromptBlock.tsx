@@ -4,6 +4,7 @@ import { ChevronDown, ChevronUp, Copy, FileCode2 } from 'lucide-react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { useTranslate } from '@/i18n/use-translate'
+import { quotedFactsWords } from './pelago-quoted-facts-words'
 
 export function PelagoRunStepPromptBlock({
   renderedPrompt,
@@ -16,7 +17,9 @@ export function PelagoRunStepPromptBlock({
 }): React.JSX.Element | null {
   const t = useTranslate()
   const [open, setOpen] = useState(false)
-  const trimmed = renderedPrompt?.trim() ?? ''
+  // What a check asks its owner is read by a person; what an employee was asked stays word for word.
+  const text = renderedPrompt?.trim() ?? ''
+  const trimmed = isGate ? quotedFactsWords(text, t) : text
   const hasExitCode = typeof exitCode === 'number'
   if (!trimmed && !hasExitCode) {
     return null

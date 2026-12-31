@@ -39,7 +39,7 @@ export function PelagoVerificationBadge({
 
   const ratio =
     groundedCount !== undefined && totalClaims !== undefined
-      ? ` ${groundedCount}/${totalClaims}`
+      ? ` ${verdict === 'ungrounded' ? totalClaims - groundedCount : groundedCount}/${totalClaims}`
       : ''
   const text =
     label ??
@@ -48,7 +48,7 @@ export function PelagoVerificationBadge({
       : verdict === 'partial'
         ? t('pelago.evidence.badgePartial', 'Partial{{ratio}}', { ratio })
         : verdict === 'ungrounded'
-          ? t('pelago.evidence.badgeUngrounded', 'Ungrounded{{ratio}}', { ratio })
+          ? t('pelago.evidence.badgeUngrounded', 'Not in the source{{ratio}}', { ratio })
           : t('pelago.evidence.badgeUnverified', 'Unverified'))
 
   const badge = (

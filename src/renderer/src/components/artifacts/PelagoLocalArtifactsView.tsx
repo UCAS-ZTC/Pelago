@@ -277,7 +277,7 @@ export function PelagoLocalArtifactsView(): React.JSX.Element {
               },
               {
                 value: 'ungrounded',
-                label: t('pelago.artifacts.filterUngrounded', 'Ungrounded'),
+                label: t('pelago.artifacts.filterUngrounded', 'Not in the source'),
                 count: count === null ? null : counts.ungrounded
               },
               {

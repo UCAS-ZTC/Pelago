@@ -30,6 +30,7 @@ import { PelagoVerificationBadge } from '../pelago-evidence/PelagoEvidenceDrawer
 import { PelagoUngroundedClaimList } from '../pelago-evidence/PelagoNumberDifferenceNote'
 import { PelagoWorkflowToolUses } from '../pelago-workflows/PelagoWorkflowToolUses'
 import { toolsNotUsed, toolUsesOfStep } from '../pelago-workflows/pelago-workflow-tool-use'
+import { PelagoRunReworkReason } from './PelagoRunReworkReason'
 import { PelagoRunStepPromptBlock } from './PelagoRunStepPromptBlock'
 import { PelagoRunStepStatusIcon } from './PelagoRunStepStatusIcon'
 import {
@@ -228,14 +229,7 @@ export function PelagoRunStepTimeline({
               </div>
 
               {/* Injected rework feedback banner on iteration > 1 */}
-              {active.feedback && !isGate ? (
-                <div className="min-w-0 break-words [overflow-wrap:anywhere] rounded-md border border-[var(--status-warning-border)] bg-[var(--status-warning-background)] px-2.5 py-1.5 text-3xs text-foreground">
-                  <span className="font-semibold">
-                    {t('pelago.pipelines.reworkFeedbackLabel', 'Why it was sent back:')}
-                  </span>{' '}
-                  {active.feedback}
-                </div>
-              ) : null}
+              {isGate ? null : <PelagoRunReworkReason step={active} steps={steps} />}
 
               {/* 0-Token Gate pass/fail/skipped callout */}
               {active.gateResult && !canceledGate ? (() => {

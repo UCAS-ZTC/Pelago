@@ -1,7 +1,7 @@
 // The trial of a proposed workflow on its card.
 import type { PelagoPipelinesRpcTarget } from '@/components/pelago-pipelines/pelago-pipelines-client'
 import { usePelagoPipelineRunDetail } from '@/components/pelago-pipelines/pelago-pipelines-client'
-import { formatStepOutputText } from '@/components/pelago-pipelines/pelago-pipeline-run-export'
+import { stepResultWords } from '@/components/pelago-pipelines/pelago-run-step-words'
 import { runStopWords } from '@/components/pelago-pipelines/pelago-run-stop-words'
 import { Button } from '@/components/ui/button'
 import { useTranslate } from '@/i18n/use-translate'
@@ -97,7 +97,7 @@ export function PelagoWorkflowTrialSummary({
       title={t('pelago.workflows.trial.title', 'Trial')}
       status={run.status}
       headline={headline()}
-      result={run.status === 'completed' && result ? formatStepOutputText(result) : null}
+      result={run.status === 'completed' && result ? stepResultWords(result, t) : null}
       files={filesOfRun(steps)}
       uses={steps.flatMap((step) => toolUsesOfStep(step) ?? [])}
       canOpenLocalFile={canOpenLocalFile}

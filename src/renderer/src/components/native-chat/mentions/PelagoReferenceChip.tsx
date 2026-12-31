@@ -2,11 +2,13 @@
 import { useCallback, useState } from 'react'
 import { useTranslate } from '@/i18n/use-translate'
 import { cn } from '@/lib/class-names'
+import { quotedFactsWords } from '@/components/pelago-pipelines/pelago-quoted-facts-words'
 import { ownBotHost } from '@/lib/bot-hosts'
 import { callRuntimeRpc } from '@/runtime/rpc/calls/runtime-rpc-call'
 import type { PelagoResolvedReference } from '../../../../../shared/references/pelago-reference-contracts'
 import type { PelagoReferenceKind } from '../../../../../shared/references/pelago-reference-kinds'
 import { parsePelagoReferenceUri } from '../../../../../shared/references/pelago-reference-uri'
+import { artifactReferenceSubtitle } from './pelago-artifact-reference-words'
 import {
   PELAGO_REFERENCE_KIND_ICONS,
   pelagoReferenceKindLabel
@@ -94,10 +96,14 @@ export function PelagoReferenceChip({
             <>
               <span className="block font-medium text-foreground">{preview.title}</span>
               {preview.subtitle ? (
-                <span className="block text-2xs text-muted-foreground">{preview.subtitle}</span>
+                <span className="block text-2xs text-muted-foreground">
+                  {kind === 'artifact'
+                    ? artifactReferenceSubtitle(preview.subtitle, t)
+                    : preview.subtitle}
+                </span>
               ) : null}
               <span className="mt-0.5 block whitespace-pre-wrap text-muted-foreground">
-                {preview.summary}
+                {preview.summary ? quotedFactsWords(preview.summary, t) : preview.summary}
               </span>
             </>
           ) : (

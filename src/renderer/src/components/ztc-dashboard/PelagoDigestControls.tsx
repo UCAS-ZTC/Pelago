@@ -23,9 +23,10 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger
 } from '@/components/ui/dropdown-menu'
-import { useTranslate } from '@/i18n/use-translate'
+import { useIntlLocale, useTranslate } from '@/i18n/use-translate'
 import { usePelagoOrgTerminology } from '@/components/pelago-org/pelago-org-display'
 import type { PelagoDigestPeriod } from '../../../../shared/ztc-bots/pelago-operating-digest'
+import { orgRoleInSentence } from '../../../../shared/ztc-bots/pelago-org-term-words'
 import type { PelagoOrgTerminology } from '../../../../shared/ztc-bots/pelago-org-terminology'
 import type {
   PelagoOperatingDigestMode,
@@ -211,24 +212,26 @@ export function PelagoDigestCardFooter({
   onScheduleRoutine: () => void
 }): React.JSX.Element {
   const t = useTranslate()
+  const intlLocale = useIntlLocale()
   const terms = usePelagoOrgTerminology(rawTerminology, hostId)
+  const chiefInSentence = orgRoleInSentence(terms.chiefLabel, chiefName, intlLocale)
   const scheduleLabel =
     period === 'daily'
       ? t('pelago.digest.scheduleDaily', 'Make one every day')
       : t('pelago.digest.scheduleWeekly', 'Make one every week')
   const askChiefDisabled = !hasChief || chiefPaused || busy || offline
   const askChiefTitle = !hasChief
-    ? t('pelago.digest.askChiefNoChief', 'Appoint a {{label}} first', {
+    ? t('pelago.digest.askChiefNoChief', 'There is no {{label}} yet. Appoint one first.', {
         label: terms.chiefLabel
       })
     : chiefPaused
       ? t(
           'pelago.digest.askChiefPaused',
           '{{name}} is paused. Resume {{label}} first.',
-          { name: chiefName ?? terms.chiefLabel, label: terms.chiefLabel }
+          { name: chiefName ?? terms.chiefLabel, label: chiefInSentence }
         )
       : t('pelago.digest.askChiefHint', 'Opens the chat with {{label}} and fills in this briefing. You send it yourself.', {
-          label: terms.chiefLabel
+          label: chiefInSentence
         })
   const alternateMode: PelagoOperatingDigestMode = cardMode === 'ai' ? 'zero_token' : 'ai'
 
@@ -294,7 +297,7 @@ export function PelagoDigestCardFooter({
         <Crown className="size-3" aria-hidden />
         <span>
           {t('pelago.digest.askChiefBtn', 'Ask {{label}} what to do next', {
-            label: terms.chiefLabel
+            label: chiefInSentence
           })}
         </span>
       </Button>

@@ -154,7 +154,7 @@ export function usePelagoWelcomeActions(params: WelcomeActionsParams) {
             toast.warning(
               t(
                 'pelago.onboarding.launch.fabricNotReadyNotice',
-                'No AI model is connected yet, so employees cannot answer. Connect one under Models & Keys.'
+                'No AI model is connected yet, so employees cannot answer. Connect one under Model Routing Center.'
               )
             )
           }

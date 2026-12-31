@@ -305,7 +305,7 @@ export function PelagoIdeStatusBar({
           <button
             type="button"
             data-pelago-model-fabric-pill=""
-            title={t('pelago.quotaBar.openModelsTip', 'Open Model Routing & Tier Policy')}
+            title={t('pelago.quotaBar.openModelsTip', 'Open Model Routing Center')}
             onClick={() => openSettingsPane('models')}
             className="inline-flex h-[18px] shrink-0 cursor-pointer items-center gap-1 rounded px-1.5 text-3xs font-medium text-foreground transition-colors hover:bg-accent hover:text-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >

@@ -1,5 +1,6 @@
 // Compact autocomplete option row for `pelago://` entities and 30-min scratch clips (0 raw hex).
 import { useTranslate, type Translate } from '@/i18n/use-translate'
+import { artifactReferenceSubtitle } from './pelago-artifact-reference-words'
 import type { PelagoReferenceCandidate } from '../../../../../shared/references/pelago-reference-contracts'
 import {
   PELAGO_REFERENCE_KIND_ICONS,
@@ -100,6 +101,12 @@ function formatCandidateDisplay(
           name: ownerName
         })
       }
+    }
+  }
+  if (candidate.kind === 'artifact' && candidate.subtitle) {
+    return {
+      title: candidate.title,
+      subtitle: artifactReferenceSubtitle(candidate.subtitle, t)
     }
   }
   return { title: candidate.title, subtitle: candidate.subtitle }

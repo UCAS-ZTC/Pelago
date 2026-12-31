@@ -49,7 +49,7 @@ export function alignmentStatusLabel(status: PelagoAlignmentStatus, t: Translate
     case 'fuzzy':
       return t('pelago.evidence.alignmentFuzzy', 'Fuzzy')
     case 'ungrounded':
-      return t('pelago.evidence.alignmentUngrounded', 'Ungrounded')
+      return t('pelago.evidence.alignmentUngrounded', 'Not in the source')
   }
 }
 
@@ -289,7 +289,7 @@ export function PelagoEvidenceSection({
         >
           {t(
             'pelago.evidence.webSnapshotHint',
-            'Archived webpage snapshot (0 claims verified yet). Run grounded verification on this artifact to check key numbers and highlight verbatim passages.'
+            'This is the saved text of the web page. Nothing in it has been checked yet. Once an employee checks it, you see each key figure and where it is in the source.'
           )}
         </p>
       ) : scopedSpans.length === 0 ? (

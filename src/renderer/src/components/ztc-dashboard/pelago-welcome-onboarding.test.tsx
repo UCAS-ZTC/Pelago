@@ -264,7 +264,7 @@ describe('Pelago Welcome Onboarding & Blueprint Starter Deployment', () => {
       />
     )
     expect(screen.queryByText(/Settings → AI Engine/i)).toBeNull()
-    expect(screen.getByText(/Models & Keys on the left/i)).toBeTruthy()
+    expect(screen.getByText(/Model Routing Center on the left/i)).toBeTruthy()
     expect(screen.getByText(/Settings → Agents/i)).toBeTruthy()
   })
 

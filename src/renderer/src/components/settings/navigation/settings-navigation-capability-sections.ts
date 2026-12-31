@@ -47,7 +47,7 @@ export function buildCapabilitySettingsSections(
   return [
     {
       id: 'models',
-      title: t('pelago.settings.models.title', 'Models & Keys'),
+      title: t('pelago.settings.models.title', 'Model Routing Center'),
       description: t(
         'pelago.settings.models.description',
         'Manage your own API keys, local compatible / Ollama gateways, cross-provider route groups, and default model.'

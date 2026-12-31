@@ -1,4 +1,4 @@
-// Search index entries for the Settings > Models & Keys (Model Fabric) pane.
+// Search index entries for the Settings > Model Routing Center (Model Fabric) pane.
 import type { SettingsSearchEntry } from '@/components/settings/search/settings-search'
 import { translate } from '@/i18n/i18n'
 import type { Translate } from '@/i18n/use-translate'

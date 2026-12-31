@@ -2,9 +2,10 @@
 import { useState } from 'react'
 import { Building2, GitBranch, LayoutList, Plus, Sparkles, Users } from 'lucide-react'
 import { Button } from '@/components/ui/button'
-import { useTranslate } from '@/i18n/use-translate'
+import { useIntlLocale, useTranslate } from '@/i18n/use-translate'
 import { cn } from '@/lib/class-names'
 import type { Bot } from '../../../../shared/bot-types'
+import { orgTermForCount } from '../../../../shared/ztc-bots/pelago-org-term-words'
 import type { ResolvedPelagoOrgTerminology } from '../../../../shared/ztc-bots/pelago-org-terminology'
 import {
   DRAG_MIME_BOT,
@@ -38,11 +39,12 @@ export function PelagoOrgChartHeader({
   onCreateDept: () => void
 }): React.JSX.Element {
   const t = useTranslate()
-  const countsText = `${t('ztc.org.pyramid.counts', '{{unit}}: {{depts}} · {{member}}: {{bots}}', {
+  const intlLocale = useIntlLocale()
+  const countsText = `${t('ztc.org.pyramid.counts', '{{depts}} {{unit}} · {{bots}} {{member}}', {
     depts: deptCount,
-    unit: terms.departmentLabel,
+    unit: orgTermForCount(terms.departmentLabel, deptCount, intlLocale),
     bots: botCount,
-    member: terms.memberLabel
+    member: orgTermForCount(terms.memberLabel, botCount, intlLocale)
   })}${
     activeDelegationCount > 0
       ? ` · ${t('ztc.org.pyramid.activeSummary', '{{count}} active', {

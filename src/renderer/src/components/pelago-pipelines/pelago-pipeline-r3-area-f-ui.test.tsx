@@ -234,7 +234,7 @@ describe('Round 3 Area F Renderer Fixes (F-03, F-04, F-05, F-07)', () => {
     // Legacy persisted run without reasonCode also localizes cleanly.
     expect(
       formatLocalizedGateReason(zhT, { reason: 'Missing required keys: prev.summary' })
-    ).toBe('缺少必填字段：prev.summary')
+    ).toBe('缺少必填字段：the result')
     expect(
       formatLocalizedGateReason(zhT, { reason: 'Passed · groundingRate 95% (19/20 claims)' })
     ).toBe('已通过 · 溯源率 95%（19/20 条陈述）')

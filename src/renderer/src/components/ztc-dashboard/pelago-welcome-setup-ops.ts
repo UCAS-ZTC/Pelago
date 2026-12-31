@@ -260,7 +260,7 @@ export async function executeWelcomeLaunchOps(args: {
         toast.warning(
           t(
             'pelago.onboarding.launch.chiefSkippedNoModel',
-            'No employee was hired yet, because no AI model is connected. Connect one under Models & Keys, then hire on the home page.'
+            'No employee was hired yet, because no AI model is connected. Connect one under Model Routing Center, then hire on the home page.'
           )
         )
       } else {
@@ -304,7 +304,7 @@ export async function executeWelcomeLaunchOps(args: {
     toast.warning(
       t(
         'pelago.onboarding.launch.fabricNotReadyNotice',
-        'No AI model is connected yet, so employees cannot answer. Connect one under Models & Keys.'
+        'No AI model is connected yet, so employees cannot answer. Connect one under Model Routing Center.'
       )
     )
   }

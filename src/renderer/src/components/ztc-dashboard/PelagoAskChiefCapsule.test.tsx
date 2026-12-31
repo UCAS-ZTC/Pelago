@@ -95,8 +95,8 @@ describe('PelagoAskChiefCapsule user-visible behaviors', () => {
     expect(capsule.getAttribute('data-expanded')).toBe('false')
     // Uses real BotAvatar rendering the mascot image.
     expect(capsule.querySelector('img')).not.toBeNull()
-    const input = screen.getByLabelText('What should Managing Director do?') as HTMLTextAreaElement
-    expect(input.placeholder).toBe('What should Managing Director do?')
+    const input = screen.getByLabelText('What should the Managing Director do?') as HTMLTextAreaElement
+    expect(input.placeholder).toBe('What should the Managing Director do?')
     const sendButton = screen.getByRole('button', { name: 'Send' }) as HTMLButtonElement
     expect(sendButton.disabled).toBe(true)
     expect(sendButton.closest('span[title]')?.getAttribute('title')).toBe(

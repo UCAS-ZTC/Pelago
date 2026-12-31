@@ -41,7 +41,9 @@ function createZhTranslate(): Translate {
     'pelago.pipelines.gateReason.jsonFailed': 'JSON 条件校验未通过。',
     'pelago.pipelines.gateReason.jsonMissingKeys': '缺少必填字段：{{keys}}',
     'pelago.pipelines.gateReason.shellPassed': '检查命令通过了。',
-    'pelago.pipelines.gateReason.shellTimedOut': '检查命令超时了（{{ms}}ms）。',
+    'pelago.pipelines.gateReason.shellTimedOut': '检查命令超过 {{seconds}} 秒没有做完，已停止。',
+    'pelago.pipelines.checkFail.shareOnly': '只有 {{pct}}% 和原文对得上',
+    'pelago.pipelines.checkFail.withMinShare': '{{what}}（至少要有 {{pct}}% 对得上）',
     'pelago.pipelines.gateReason.shellFailed': '检查命令没通过：{{detail}}',
     'pelago.pipelines.gateReason.shellFailedPlain': '检查命令没通过。',
     'pelago.pipelines.gateReason.groundingFailed': '溯源校验未达标：{{detail}}',
@@ -91,14 +93,14 @@ describe('V22-03: formatLocalizedPipelineRunError & Run Trajectory Error Banner'
         zhT,
         'Gate "Schema校验" failed: Missing required keys: readyForFix, summary'
       )
-    ).toBe('门控「Schema校验」未通过：缺少必填字段：readyForFix, summary')
+    ).toBe('门控「Schema校验」未通过：缺少必填字段：“readyForFix”, the result')
 
     expect(
       formatLocalizedPipelineRunError(
         zhT,
         'Gate "Lint门" failed: Shell gate timed out after 30000ms'
       )
-    ).toBe('门控「Lint门」未通过：检查命令超时了（30000ms）。')
+    ).toBe('门控「Lint门」未通过：检查命令超过 30 秒没有做完，已停止。')
 
     expect(
       formatLocalizedPipelineRunError(
@@ -123,7 +125,7 @@ describe('V22-03: formatLocalizedPipelineRunError & Run Trajectory Error Banner'
         zhT,
         'Gate "溯源校验" failed: Grounding gate missed: groundingRate 0.50 < 0.90'
       )
-    ).toBe('门控「溯源校验」未通过：溯源校验未达标：groundingRate 0.50 < 0.90')
+    ).toBe('门控「溯源校验」未通过：溯源校验未达标：只有 50% 和原文对得上（至少要有 90% 对得上）')
 
     expect(
       formatLocalizedPipelineRunError(zhT, 'Pipeline cost $1.2500 reached maxTotalCostUsd ($1).')

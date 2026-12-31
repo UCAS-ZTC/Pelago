@@ -310,7 +310,7 @@ export function PelagoRunTrajectoryActions({
                 variant="ghost"
                 onClick={() => {
                   try {
-                    const file = downloadPipelineRunReport(run, steps, bots, 'md')
+                    const file = downloadPipelineRunReport(run, steps, bots, 'md', t)
                     toast.success(
                       t('pelago.pipelines.exportedReport', 'Exported {{file}}.', { file })
                     )
