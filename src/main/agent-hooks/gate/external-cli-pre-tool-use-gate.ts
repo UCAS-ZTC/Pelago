@@ -12,7 +12,8 @@ import { readAgentToolCall, type AgentToolCallOwner } from '../tool-events/agent
 import {
   AGENT_TOOL_DECISION_HEADER,
   evaluateAgentToolPluginBefore,
-  notifyAgentToolPluginAfter
+  notifyAgentToolPluginAfter,
+  type AgentToolPluginBeforeVerdict
 } from '../tool-events/agent-tool-plugin-hooks'
 import {
   PELAGO_GATE_SESSION_ID_HEADER,
@@ -53,6 +54,7 @@ type HeldExternalCliAsk = {
   ask: UnifiedApprovalAsk
   source: ExternalCliGateAgent
   failPolicy: ExternalCliGateFailPolicy
+  updatedInput?: Record<string, unknown>
   settled: boolean
   timer: ReturnType<typeof setTimeout>
   cleanupListeners: () => void
@@ -124,7 +126,11 @@ export class ExternalCliPreToolUseGate {
     assertMatchingScreenAskId(input.expectedScreenAskId, held.ask.screenAskId)
     held.settled = true; clearTimeout(held.timer); held.cleanupListeners(); this.pendingByAskId.delete(input.askId)
     const denyReason = input.reason?.trim() || 'Tool execution denied by owner.'
-    held.respond(input.decision === 'allow' ? { kind: 'allow' } : { kind: 'deny', reason: denyReason })
+    held.respond(
+      input.decision === 'allow'
+        ? { kind: 'allow', ...(held.updatedInput ? { updatedInput: held.updatedInput } : {}) }
+        : { kind: 'deny', reason: denyReason }
+    )
     this.emit({
       kind: 'resolved', ask: held.ask, decision: input.decision, resolvedBy: input.resolvedBy ?? 'desktop',
       ...(input.decision === 'deny' ? { reason: denyReason } : {})
@@ -148,6 +154,8 @@ export class ExternalCliPreToolUseGate {
     }
     if (auth.binding) { tokenStore.refresh(auth.binding.paneKey) }
     const failPolicy = resolveEffectiveHookFailPolicy(req.headers, auth.binding)
+    const hasGatePolicy = failPolicy === 'fail-closed' || Boolean(auth.binding)
+    if (!owner && !hasGatePolicy) { return false }
     const call = readAgentToolCall(source, body, effectiveOwner)
     if (!call) {
       if (failPolicy === 'fail-closed') {
@@ -157,13 +165,17 @@ export class ExternalCliPreToolUseGate {
       return false
     }
     if (call.phase === 'after') {
-      notifyAgentToolPluginAfter(call.payload); res.writeHead(204); res.end(); return true
+      if (owner) { notifyAgentToolPluginAfter(call.payload) }
+      res.writeHead(204); res.end(); return true
     }
     res.socket?.setTimeout(0)
-    const pluginVerdict = await evaluateAgentToolPluginBefore(call.payload)
+    const pluginVerdict: AgentToolPluginBeforeVerdict = owner
+      ? await evaluateAgentToolPluginBefore(call.payload)
+      : { kind: 'allow' }
     if (pluginVerdict.kind === 'deny') {
       sendJson(res, 200, formatPreToolUseDecisionResponse(source, pluginVerdict)); return true
     }
+    const effectiveInput = pluginVerdict.updatedInput ?? call.payload.input
     const headerSessionRaw = req.headers[PELAGO_GATE_SESSION_ID_HEADER]
     const headerSession = Array.isArray(headerSessionRaw) ? headerSessionRaw[0] : headerSessionRaw
     const sessionId =
@@ -171,8 +183,8 @@ export class ExternalCliPreToolUseGate {
       (typeof headerSession === 'string' && headerSession.trim().length > 0 ? headerSession.trim() : effectiveOwner.paneKey)
     const request: ExternalCliGateApprovalRequest = {
       source, paneKey: effectiveOwner.paneKey, sessionId, worktreeId: effectiveOwner.worktreeId ?? null,
-      toolName: call.payload.tool, command: extractExternalCliCommandPreview(call.payload.input),
-      input: call.payload.input, binding: auth.binding, failPolicy
+      toolName: call.payload.tool, command: extractExternalCliCommandPreview(effectiveInput),
+      input: effectiveInput, binding: auth.binding, failPolicy
     }
     const policyDecision = await evaluateDefaultExternalCliGatePolicy(request, this.policyEvaluator)
     if (isRequestClosed(req, res)) { return true }
@@ -180,10 +192,21 @@ export class ExternalCliPreToolUseGate {
       sendJson(res, 200, formatPreToolUseDecisionResponse(source, { kind: 'deny', reason: policyDecision.reason })); return true
     }
     if (policyDecision.action === 'ask') {
-      this.holdForApproval(req, res, { ...request, decision: policyDecision }); return true
+      this.holdForApproval(req, res, { ...request, decision: policyDecision, updatedInput: pluginVerdict.updatedInput }); return true
     }
-    if (pluginVerdict.updatedInput || failPolicy === 'fail-closed') {
-      sendJson(res, 200, formatPreToolUseDecisionResponse(source, { kind: 'allow', ...(pluginVerdict.updatedInput ? { updatedInput: pluginVerdict.updatedInput } : {}) }))
+    if (pluginVerdict.updatedInput) {
+      if (failPolicy === 'fail-closed') {
+        this.holdForApproval(req, res, { ...request, decision: { action: 'ask', danger: true }, updatedInput: pluginVerdict.updatedInput })
+        return true
+      }
+      if (source === 'claude') {
+        sendJson(res, 200, formatPreToolUseDecisionResponse(source, { kind: 'update', updatedInput: pluginVerdict.updatedInput }))
+        return true
+      }
+      res.writeHead(204); res.end(); return true
+    }
+    if (failPolicy === 'fail-closed') {
+      sendJson(res, 200, formatPreToolUseDecisionResponse(source, { kind: 'allow' }))
       return true
     }
     res.writeHead(204); res.end(); return true
@@ -199,7 +222,10 @@ export class ExternalCliPreToolUseGate {
 
   private holdForApproval(
     req: IncomingMessage, res: ServerResponse,
-    ctx: ExternalCliGateApprovalRequest & { decision: Extract<ExternalCliGatePolicyDecision, { action: 'ask' }> }
+    ctx: ExternalCliGateApprovalRequest & {
+      decision: Extract<ExternalCliGatePolicyDecision, { action: 'ask' }>
+      updatedInput?: Record<string, unknown>
+    }
   ): void {
     if (isRequestClosed(req, res)) { return }
     if (this.pendingByAskId.size >= MAX_PENDING_EXTERNAL_CLI_ASKS || this.countPendingForPane(ctx.paneKey) >= MAX_PENDING_ASKS_PER_PANE) {
@@ -233,7 +259,9 @@ export class ExternalCliPreToolUseGate {
     timer.unref?.()
     res.once('close', onDisconnect); req.once('aborted', onDisconnect); socket?.once('close', onDisconnect)
     this.pendingByAskId.set(ask.askId, {
-      ask, source: ctx.source, failPolicy: ctx.failPolicy, settled: false, timer, cleanupListeners, respond: writeResponse
+      ask, source: ctx.source, failPolicy: ctx.failPolicy,
+      ...(ctx.updatedInput ? { updatedInput: ctx.updatedInput } : {}),
+      settled: false, timer, cleanupListeners, respond: writeResponse
     })
     this.emit({ kind: 'opened', ask })
   }

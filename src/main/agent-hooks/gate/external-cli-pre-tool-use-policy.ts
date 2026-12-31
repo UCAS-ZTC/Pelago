@@ -45,6 +45,7 @@ const READ_ONLY_SAFE_EXTERNAL_TOOLS = new Set([
 
 export type PreToolUseGateVerdict =
   | { kind: 'allow'; updatedInput?: Record<string, unknown> }
+  | { kind: 'update'; updatedInput: Record<string, unknown> }
   | { kind: 'deny'; reason: string }
 
 export type ExternalCliGateApprovalRequest = {
@@ -145,6 +146,11 @@ export function formatPreToolUseDecisionResponse(
     return source === 'claude'
       ? JSON.stringify({ hookSpecificOutput })
       : JSON.stringify({ decision: 'block', reason: verdict.reason, hookSpecificOutput })
+  }
+  if (verdict.kind === 'update') {
+    return JSON.stringify({
+      hookSpecificOutput: { hookEventName: 'PreToolUse', updatedInput: verdict.updatedInput }
+    })
   }
   const hookSpecificOutput = verdict.updatedInput
     ? { hookEventName: 'PreToolUse', permissionDecision: 'allow', updatedInput: verdict.updatedInput }

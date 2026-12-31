@@ -68,6 +68,8 @@ export function nativeChatTurnAnswerRows(
   }
   // Later piece -> earlier piece of one reply split by thinking; the pieces show or fold together.
   const splitFrom = new Map<number, number>()
+  // Failure row -> preceding partial assistant prose; retained only if that failure ends the turn.
+  const retainedBeforeFailure = new Map<number, number>()
   for (const [index, row] of rows.entries()) {
     if (row.goalCheckAnswer) {
       answers.add(index)
@@ -126,7 +128,7 @@ export function nativeChatTurnAnswerRows(
         }
       }
       if (!hasWorkBetween) {
-        retainReply(answer)
+        retainedBeforeFailure.set(index, answer)
       }
     }
     const isCandidate =
@@ -143,6 +145,11 @@ export function nativeChatTurnAnswerRows(
   }
   for (const index of latest.values()) {
     retainReply(index)
+  }
+  for (const [failureIndex, priorProseIndex] of retainedBeforeFailure) {
+    if (answers.has(failureIndex)) {
+      retainReply(priorProseIndex)
+    }
   }
   for (const answer of answers) {
     const piece = splitFrom.get(answer)

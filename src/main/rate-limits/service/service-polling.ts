@@ -1,5 +1,4 @@
 import { RateLimitServiceFetchQueue } from './service-fetch-queue'
-import { providerDisabledUsageSnapshot } from './disabled-usage-snapshot'
 import { GATED_PROVIDER_STATE_SLOTS } from './provider-usage-gate'
 import {
   ACTIVE_FAILURE_REFETCH_MS,
@@ -43,6 +42,12 @@ export abstract class RateLimitServicePolling extends RateLimitServiceFetchQueue
     if (this.timer) {
       clearInterval(this.timer)
       this.timer = null
+    }
+  }
+
+  protected ensurePollingTimer(): void {
+    if (this.pollingStarted && !this.timer && this.getActiveProviderState().length > 0) {
+      this.startTimer()
     }
   }
 
@@ -317,16 +322,5 @@ export abstract class RateLimitServicePolling extends RateLimitServiceFetchQueue
     if (this.shouldBackgroundPoll()) {
       await this.runActiveWindowRefreshPlan(this.getActiveWindowRefreshPlan(Date.now()))
     }
-  }
-
-  invalidateDeepSeekCredentialState(): void {
-    this.providerUsageGate.clearSuspendedReading('deepseek')
-    this.deepseekFetchGeneration += 1
-    this.updateState({
-      ...this.state,
-      deepseek: this.isProviderUsageEnabled('deepseek')
-        ? this.withFetchingStatus(null, 'deepseek')
-        : providerDisabledUsageSnapshot('deepseek')
-    })
   }
 }

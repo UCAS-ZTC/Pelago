@@ -114,7 +114,7 @@ export const ROOT_HELP_TEXT_PRIMARY = [
   '  bot tools host-mcp        Toggle shared host MCP servers or mute/unmute one server for a bot',
   '  bot return                Record a structured JSON return payload for the current turn',
   '  bot reply                 Answer, as the bot, where this run was woken',
-  '  bot connectors            [cloud-compat only] Show cloud-linked service connectors',
+  '  bot connectors            Show which tool each service uses and whether it is signed in',
   '  slack find|check          [cloud-compat only] Find a Slack channel by name or link',
   '  slack read|post|react     [cloud-compat only] Read, post, or react in Slack as this bot',
   '  google status|connect     Connect Google on this computer; see which services work',

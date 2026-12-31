@@ -2,7 +2,7 @@
 // answers itself instead of passing the call on.
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import { toolEntranceKeyOf } from '../../pelago-tools/entrance/tool-entrance-keys'
-import type { RelayAdmission } from './bot-tool-relay-admission'
+import type { RelayAdmission, RelayCall } from './bot-tool-relay-admission'
 import { MCP_HOST_LIST_RELAY_OWNER } from './bot-tool-relay-grants'
 import type { KeptRelayGrants } from './bot-tool-relay-kept-grants'
 import { readBody, RelayRefusal } from './bot-tool-relay-requests'
@@ -29,7 +29,8 @@ export async function serveToolEntrance(
   },
   req: IncomingMessage,
   res: ServerResponse,
-  agentLeft: symbol
+  agentLeft: symbol,
+  onAdmitted?: (call: RelayCall, label: string) => void
 ): Promise<boolean> {
   const key = toolEntranceKeyOf(req.url ?? '')
   if (key === null) {
@@ -55,6 +56,7 @@ export async function serveToolEntrance(
   if (!call) {
     throw new RelayRefusal(429, 'Too many tool calls at once.')
   }
+  onAdmitted?.(call, `${grant.owner} ${ADMISSION_KEY} ${method}`)
   try {
     res.on('close', () => {
       if (!res.writableFinished) {

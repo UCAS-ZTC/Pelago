@@ -37,9 +37,16 @@ export type AutomationTrialPendingChanges = {
   prompt?: string
   precheck?: AutomationPrecheck | null
   agentId?: TuiAgent
+  launchSetupPatch?: AutomationLaunchSetupPatch
   extraAgentArgs?: string
+  runContext?: WorkspaceRunContext | null
+  sourceContext?: TaskSourceContext | null
   bot?: AutomationBotTarget
   on?: AutomationEventTrigger[]
+  once?: AutomationOnce
+  projectId?: string
+  repo?: string
+  workspace?: string
   workspaceMode?: AutomationWorkspaceMode
   workspaceId?: string | null
   baseBranch?: string | null

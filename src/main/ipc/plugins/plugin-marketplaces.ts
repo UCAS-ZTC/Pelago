@@ -34,6 +34,8 @@ import type {
 import type { GlobalSettings } from '../../../shared/settings/global-settings-types'
 import { pluginFileTypeSchema } from '../../../shared/plugins/contributions/plugin-file-type'
 import { findPluginFileTypeSuggestion } from '../../plugins/catalog/plugin-file-type-suggestion'
+import { installedCatalogSource } from '../../../shared/plugins/catalog/plugin-installed-catalog'
+import { marketplaceInstallOf } from '../../plugins/catalog/plugin-marketplace-install-origin'
 import { refreshInstalledPluginCatalog } from '../../plugins/catalog/plugin-marketplace-shared-refresh'
 
 export type PluginMarketplaceHandlerServices = {
@@ -205,6 +207,17 @@ export function registerPluginMarketplaceHandlers(
     // Why refresh: the review is the user checking for updates, so a stale cached catalog would
     // offer the installed version back ("2.3.1 → 2.3.1, already installed").
     if (isPelagoCloudCompatEnabled(getSettings())) {
+      await refreshInstalledPluginCatalog(services, pluginKey)
+    } else {
+      const lock = await services.installer.readInstallLockfile()
+      const installed = marketplaceInstallOf(lock.plugins[pluginKey] ?? null)
+      const source =
+        installed &&
+        installedCatalogSource(installed.marketplace, await services.marketplace.listSources())
+      const catalogUrl = source?.source.url ?? installed?.marketplace.url
+      if (catalogUrl && isCloudMarketplaceSourceUrl(catalogUrl)) {
+        throw new Error(CLOUD_MARKETPLACE_COMPAT_DISABLED_ERROR)
+      }
       await refreshInstalledPluginCatalog(services, pluginKey)
     }
     const preview = await services.installer.previewInstalledUpdate(pluginKey)

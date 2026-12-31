@@ -118,6 +118,8 @@ export function settleCodexJournalTurn(input: {
   commandEnd?: readonly JournalLifecycleIdentityMutationInput[]
   /** A turn reusing a settled command's provider turn id: that command took the plain id. */
   reuse?: number
+  /** Custom settlement id when settling unfinished items without closing the turn lifecycle (e.g. empty-answer nudge). */
+  settlementId?: string
 }): StructuredAgentSessionSinkAdmission {
   const mutations: JournalLifecycleIdentityMutationInput[] = []
   const activeItemsToForget: { key: string; threadId: string; itemId: string }[] = []
@@ -161,7 +163,8 @@ export function settleCodexJournalTurn(input: {
   mutations.push(...(input.commandEnd ?? []))
   const admission = appendCodexLifecycleMutations(
     input.sink,
-    `turn-completed:${input.sessionId}:${input.threadId}:${input.turnId}${input.reuse ? `:reuse:${input.reuse}` : ''}`,
+    input.settlementId ??
+      `turn-completed:${input.sessionId}:${input.threadId}:${input.turnId}${input.reuse ? `:reuse:${input.reuse}` : ''}`,
     mutations
   )
   if (!admission.accepted) {

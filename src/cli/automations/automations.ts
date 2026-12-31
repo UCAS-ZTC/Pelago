@@ -5,11 +5,13 @@ import type { CommandHandler } from '../dispatch/dispatch'
 import {
   formatAutomationList,
   formatAutomationShow,
+  formatLimitChangeApprovalNote,
   printAutomationResult,
+  printLimitOnlyPendingApproval,
+  writeAutomationPostSaveNotes,
   type AutomationListPayload,
   type AutomationShowPayload
 } from './automation-format'
-import { printResult } from '../output/command-result-output'
 import {
   getOptionalNonNegativeIntegerFlag,
   getOptionalStringFlag,
@@ -125,18 +127,15 @@ export const AUTOMATION_HANDLERS: Record<string, CommandHandler> = {
     }
     if (bot) {
       const saved = await createBotAutomation(client, flags, bot, schedule, on, once)
-      if (saved.result.pendingApproval && saved.result.proposal) {
-        printResult(saved, json, (value) => `Owner approval required (${value.proposal?.proposalId}): ${value.proposal?.summary}`)
+      if (printLimitOnlyPendingApproval(saved, json)) {
         return
       }
       printSavedAutomation(saved as { result: { automation: Automation }; ok: true; meta?: unknown } as never, json, on)
       if (!json) {
-        if (saved.result.trialRun) {
-          writeStdoutLine(`Trial run started: ${saved.result.trialRun.id} (paused until accepted via \`pelago automations trial-accept ${saved.result.automation?.id}\`).`)
-        }
-        if (saved.result.mergeSuggestion) {
-          writeStdoutLine(`Tip: ${saved.result.mergeSuggestion.message}`)
-        }
+        writeAutomationPostSaveNotes(
+          saved.result,
+          `paused until accepted via \`pelago automations trial-accept ${saved.result.automation?.id}\``
+        )
       }
       return
     }
@@ -186,22 +185,12 @@ export const AUTOMATION_HANDLERS: Record<string, CommandHandler> = {
       ...(reason ? { reason } : {}),
       ...(writer === client ? callerChat() : {})
     })
-    if (result.result.pendingApproval && result.result.proposal) {
-      printResult(result, json, (value) =>
-        value.automation
-          ? `Saved other changes. Owner approval required for limit change (${value.proposal?.proposalId}): ${value.proposal?.summary}`
-          : `Owner approval required (${value.proposal?.proposalId}): ${value.proposal?.summary}`
-      )
+    if (printLimitOnlyPendingApproval(result, json)) {
       return
     }
     printAutomationResult(result as { result: AutomationShowPayload; ok: true; meta?: unknown } as never, json, formatAutomationShow)
     if (!json) {
-      if (result.result.trialRun) {
-        writeStdoutLine(`Trial run started: ${result.result.trialRun.id} (paused until accepted).`)
-      }
-      if (result.result.mergeSuggestion) {
-        writeStdoutLine(`Tip: ${result.result.mergeSuggestion.message}`)
-      }
+      writeAutomationPostSaveNotes(result.result, 'paused until accepted')
     }
   },
   // The same create, with the rules and deadline a pull request watch stands for.
@@ -288,12 +277,7 @@ export const AUTOMATION_HANDLERS: Record<string, CommandHandler> = {
       ...(reason ? { reason } : {}),
       ...callerChat()
     })
-    if (result.result.pendingApproval && result.result.proposal) {
-      printResult(result, json, (value) =>
-        value.automation
-          ? `Saved other changes. Owner approval required for limit change (${value.proposal?.proposalId}): ${value.proposal?.summary}`
-          : `Owner approval required (${value.proposal?.proposalId}): ${value.proposal?.summary}`
-      )
+    if (printLimitOnlyPendingApproval(result, json)) {
       return
     }
     printSavedAutomation(result as { result: { automation: Automation }; ok: true; meta?: unknown } as never, json, on, current)
@@ -306,6 +290,10 @@ export const AUTOMATION_HANDLERS: Record<string, CommandHandler> = {
       writeStdoutLine(
         `Pinned to ${liveBot.name}'s current agent (${pinned.agent}): this automation keeps it when ${liveBot.name} switches agents; --agent bot follows ${liveBot.name} again.`
       )
+    }
+    const approvalNote = !json ? formatLimitChangeApprovalNote(result.result) : null
+    if (approvalNote) {
+      writeStdoutLine(approvalNote)
     }
   },
   ...AUTOMATION_RUN_HANDLERS

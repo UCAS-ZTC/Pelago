@@ -18,7 +18,7 @@ import {
   type McpLaunchWorkspace
 } from './mcp-host-list-launch'
 import { mcpHostListFolder } from './mcp-host-list-folder'
-import { botHostMcpAccess, excludeKeyOf } from './bot-host-mcp-access'
+import { botHostMcpAccess, excludeKeyOf, syncHostLaunchBaseline } from './bot-host-mcp-access'
 import { ztcBotHostMcpEnabled } from '../../shared/ztc-bot-host-mcp-default'
 import { SessionMcpTools, type SessionHostMcpServers } from './session-mcp-tools'
 
@@ -251,7 +251,7 @@ export async function sessionLaunchToolsChanged(
     currentExcludeIds !== undefined &&
     excludeKeyOf(currentExcludeIds) !== excludeKeyOf(host.excludeIds)
   if ((epoch === host.epoch && !excludesChanged) || delivered === 'ignored') {
-    host.epoch = epoch
+    syncHostLaunchBaseline(host, epoch, excludesChanged, effectiveExcludes)
     return false
   }
   const now = await hostServersFor(
@@ -271,7 +271,7 @@ export async function sessionLaunchToolsChanged(
     return true
   }
   // Not this session's: nothing to act on.
-  host.epoch = epoch
+  syncHostLaunchBaseline(host, epoch, excludesChanged, effectiveExcludes)
   return false
 }
 

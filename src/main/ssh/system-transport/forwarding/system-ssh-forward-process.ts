@@ -4,7 +4,7 @@ import { connect } from 'node:net'
 import { createSshOperationAbortError } from '../../connection/ssh-exec-options'
 import { buildForwardProcessSshArgs, type SystemSshBuildArgsOptions } from '../system-ssh-args'
 import { findSystemSsh, resolveSystemSsh } from '../system-ssh-binary'
-import { reserveLocalForwardPort } from './system-ssh-forward-port-reservation'
+import { awaitWithAbort, reserveLocalForwardPort } from './system-ssh-forward-port-reservation'
 import type { SshTarget } from '../../../../shared/remote-runtime/ssh/ssh-types'
 
 export const SYSTEM_SSH_FORWARD_STARTUP_GRACE_MS = 750
@@ -82,11 +82,13 @@ export async function startSystemSshPortForwardProcess(
   signal?: AbortSignal
 ): Promise<SystemSshPortForwardProcess> {
   signal?.throwIfAborted()
+  const sshPath = await awaitWithAbort(resolveSystemSsh(), signal)
+  signal?.throwIfAborted()
   const orphanArgs =
     localPort === 0
       ? undefined
       : buildSystemSshPortForwardArgs(target, localPort, remoteHost, remotePort, options)
-  const [boundPort, sshPath] = await Promise.all([reserveLocalForwardPort(localPort, orphanArgs), resolveSystemSsh()])
+  const boundPort = await awaitWithAbort(reserveLocalForwardPort(localPort, orphanArgs), signal)
   signal?.throwIfAborted()
   const proc = spawnSystemSshPortForward(target, boundPort, remoteHost, remotePort, options, sshPath)
   stopOnOwnListenFailure(proc, boundPort)

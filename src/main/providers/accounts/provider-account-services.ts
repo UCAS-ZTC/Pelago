@@ -24,6 +24,8 @@ import { resolveProviderUsagePolicy } from './provider-usage-policy'
 import { quotaAgents } from '../../../shared/agent-launch/catalog/quota-agents'
 import { providerLiveUsageAccounts } from './provider-live-usage-accounts'
 import { registerPelagoRateLimitReader } from '../../bots/pelago-model-routing/pelago-model-catalog-aggregator'
+import { resetAgentCliModelRequirementsCache } from '../../agent-cli-update/agent-cli-model-requirements'
+import { isPelagoCloudCompatEnabled } from '../../startup/cloud-startup/pelago-cloud-compat-gate'
 
 export type ProviderAccountServices = {
   rateLimits: RateLimitService
@@ -139,6 +141,9 @@ export function createProviderAccountServices(
   )
   store.onSettingsChanged((updates, settings) => {
     void agentView.reconcile(settings)
+    if ('pelagoCloudCompatEnabled' in updates && !isPelagoCloudCompatEnabled(settings)) {
+      resetAgentCliModelRequirementsCache()
+    }
     if (
       'disabledTuiAgents' in updates ||
       'pelagoEnabledExternalAgents' in updates ||
@@ -150,6 +155,7 @@ export function createProviderAccountServices(
     if (updates.claudeOAuthUsageEnabled === false) {
       rateLimits.discardClaudeOAuthUsage()
     } else if (updates.claudeOAuthUsageEnabled === true) {
+      rateLimits.reconcileProviderUsage({ triggerRefresh: false })
       void rateLimits
         .getState()
         .then((state) => rateLimits.refreshClaudeForTarget(state.claudeTarget))

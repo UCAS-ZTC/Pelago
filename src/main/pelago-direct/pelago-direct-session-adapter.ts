@@ -130,7 +130,8 @@ export class PelagoDirectSessionAdapter implements StructuredAgentRuntimeAdapter
             sources: this.deps.sources, listBots: this.deps.listBots, listDepartments: this.deps.listDepartments,
             listRegisteredWorkspaces: this.deps.listRegisteredWorkspaces,
             resolveSessionExtraReadPlaces: this.deps.resolveSessionExtraReadPlaces,
-            readUiLanguage: this.deps.readUiLanguage
+            readUiLanguage: this.deps.readUiLanguage,
+            readCloudCompat: this.deps.readCloudCompat
           }),
         readonlyAllowedDirs,
         writableAllowedDirs,
