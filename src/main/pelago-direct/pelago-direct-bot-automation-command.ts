@@ -32,6 +32,7 @@ const SCHEDULE_FLAGS = [
   '--max-run-cost',
   '--max-daily-cost',
   '--max-duration',
+  '--missed-run-grace-minutes',
   '--reason'
 ]
 const SWITCHES = ['--json', '--once', '--enabled', '--disabled', '--prevent-overlap', '--no-prevent-overlap', '--trial']
