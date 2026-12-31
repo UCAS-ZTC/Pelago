@@ -20,7 +20,9 @@ export function readToolResultNotice(text: string): PelagoNoticeText | null {
   if (!header) {
     return null
   }
-  const asked = REQUEST_RE.exec(lines[1] ?? '')?.[2]?.trim() ?? ''
+  // The label begins with the tool's own name, which says nothing to a person.
+  const label = REQUEST_RE.exec(lines[1] ?? '')?.[2]?.trim() ?? ''
+  const asked = label.startsWith(`${header[2]} \u00b7 `) ? label.slice(header[2]!.length + 3) : label
   const body = nextFence(lines, 2)?.text.trim() ?? lines.slice(2).join('\n').trim()
   return {
     kind: header[1] === 'done' ? 'result' : 'unfinished',

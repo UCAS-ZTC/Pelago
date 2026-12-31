@@ -11,7 +11,7 @@ const row = {
 describe('the message that brings a late tool result', () => {
   it('shows a person what was asked and what came back, not the words for the agent', () => {
     expect(readToolResultNotice(resultMessage(row, false))).toEqual({
-      kind: 'result', names: [], text: 'server_run · web\n\nnginx restarted\n>>>\nstill the result'
+      kind: 'result', names: [], text: 'web\n\nnginx restarted\n>>>\nstill the result'
     })
   })
 

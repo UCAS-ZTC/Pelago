@@ -145,6 +145,8 @@ function KnownBotRequestCard({
       label={[`${view.heading} ${bot.name}`, subject].filter(Boolean).join(' · ')}
       timestamp={timestamp}
       disclosureKey={cardId ? `bot-request:${cardId}` : undefined}
+      // The employee does not repeat the answer, so a folded one would look like none came.
+      defaultOpen={Boolean(view.answer)}
       details={
         view.sent ? (
           view.answer ? (
