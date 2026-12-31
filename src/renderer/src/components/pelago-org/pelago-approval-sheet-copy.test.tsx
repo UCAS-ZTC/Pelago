@@ -16,6 +16,7 @@ import {
 } from '../../../../shared/ztc-bots/pelago-approval-boundary-copy'
 import { BOUNDARY_HEADLINE_WORDS, BOUNDARY_SHEET_WORDS } from '../../../../shared/ztc-bots/pelago-approval-boundary-words'
 import type { PelagoGovernanceProposalRecord } from '../../../../shared/ztc-bots/pelago-governance-contract'
+import { describeWebFormEntries } from '../../../../shared/ztc-bots/pelago-web-form-entries'
 import { PelagoApprovalRequestRow } from './PelagoApprovalRequestRow'
 import { sensitiveReadProposal } from './pelago-approval-fixture'
 
@@ -117,6 +118,39 @@ describe('4-line approval sheet across Desktop UI, Manager prompt, IM Bridge, an
     fireEvent.click(screen.getByRole('button', { name: /Inspect/i }))
     expect(container.querySelector('[data-pelago-approval-details] pre')?.textContent).toBe('git push origin main')
     expect(container.textContent).toContain('/work/site')
+  })
+
+  it('lists what a web form holds without opening the details', () => {
+    const proposal = sensitiveReadProposal({
+      proposalId: 'P-form-1',
+      actorBotName: 'Ops Lead',
+      action: 'exec.browser_action',
+      payloadJson: JSON.stringify({
+        kind: 'exec_approval',
+        action: 'exec.browser_action',
+        toolName: 'browser_click',
+        argsPreview: `Click [e13] button "Submit"\nURL: https://example.com/form${describeWebFormEntries([
+          { label: 'Name', value: 'Lin' },
+          { label: 'Message', value: 'Two boxes, please.' }
+        ])}`,
+        irreversible: true,
+        boundary: 'outward',
+        boundaryDetail: { actionKind: 'browser_act', target: 'example.com (Submit)' }
+      })
+    })
+    const { container } = render(
+      <PelagoApprovalRequestRow
+        item={proposal}
+        taskTitle={null}
+        canApproveMatter
+        busyDecision={null}
+        note=""
+        onNoteChange={vi.fn()}
+        onDecide={vi.fn()}
+      />
+    )
+    const entries = container.querySelectorAll('[data-pelago-approval-filled-in] li')
+    expect([...entries].map((entry) => entry.textContent)).toEqual(['Name: Lin', 'Message: Two boxes, please.'])
   })
 
   it('shows server change wording instead of outside_tool and states "This time only." for standalone approvals', () => {

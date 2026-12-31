@@ -532,7 +532,8 @@
         "purpose": "Purpose",
         "model": "Model",
         "why": "Why",
-        "always": "From now on"
+        "always": "From now on",
+        "filledIn": "Filled in"
       },
       "matter": {
         "approve": "Approve this matter",
@@ -638,7 +639,7 @@
         "exec.web_access": "Controlled Web Access",
         "exec.server": "Run a Command on a Server",
         "exec.vault_proxy": "Controlled Vault Proxy",
-        "exec.browser_action": "Controlled Browser Action",
+        "exec.browser_action": "Act on a web page",
         "exec.a2a_invoke": "Cross-Team A2A Delegation",
         "bot.private_memory.write": "Update Subordinate Private Memory",
         "bot.private_skill.write": "Update Subordinate Private Skill",

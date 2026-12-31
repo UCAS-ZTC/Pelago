@@ -3205,7 +3205,7 @@
         "exec.web_access": "受控联网检索与网页读取",
         "exec.server": "在服务器上执行命令",
         "exec.vault_proxy": "受控凭据代理调用",
-        "exec.browser_action": "受控内置浏览器操作",
+        "exec.browser_action": "在网页上操作",
         "exec.a2a_invoke": "把工作交给外部团队",
         "automation.limits.update": "放宽定时任务限制",
         "automation.emergency_stop": "停止全部自动运行",
@@ -3299,7 +3299,8 @@
         "purpose": "用途",
         "model": "模型",
         "why": "原因",
-        "always": "以后"
+        "always": "以后",
+        "filledIn": "填了什么"
       },
       "matter": {
         "approve": "批准这件事",

@@ -16,9 +16,12 @@ function SheetLine({ label, children }: { label: string; children: React.ReactNo
 
 export function PelagoApprovalFourLines({
   lines,
+  filledIn,
   managerNote
 }: {
   lines: PelagoApprovalSheetLines
+  /** What a web form holds that is about to be sent. */
+  filledIn: readonly string[]
   managerNote: string | null
 }): React.JSX.Element {
   const t = useTranslate()
@@ -29,6 +32,15 @@ export function PelagoApprovalFourLines({
       <SheetLine label={lines.crossingLabel}>
         <span className="font-medium text-foreground">{lines.crossing}</span>
       </SheetLine>
+      {filledIn.length > 0 ? (
+        <SheetLine label={t('ztc.org.approvalField.filledIn', 'Filled in')}>
+          <ul data-pelago-approval-filled-in="" className="flex flex-col gap-0.5">
+            {filledIn.map((entry, index) => (
+              <li key={index}>{entry}</li>
+            ))}
+          </ul>
+        </SheetLine>
+      ) : null}
       {lines.hasEmployeeReason ? (
         <SheetLine label={lines.reasonLabel}>
           <span className="text-foreground">{lines.reason}</span>

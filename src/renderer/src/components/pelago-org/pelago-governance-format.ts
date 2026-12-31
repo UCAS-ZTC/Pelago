@@ -57,7 +57,7 @@ const ACTION_FALLBACKS: Record<PelagoGovernanceAction, string> = {
   'exec.web_access': 'Controlled Web Access',
   'exec.vault_proxy': 'Controlled Vault Proxy',
   'exec.server': 'Run a Command on a Server',
-  'exec.browser_action': 'Controlled Browser Action',
+  'exec.browser_action': 'Act on a web page',
   'exec.a2a_invoke': 'Cross-Team A2A Delegation'
 }
 

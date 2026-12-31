@@ -125,7 +125,7 @@ describe('filling in a form', () => {
 
   it('the sheet for sending lists every entry, or says how many are left out', () => {
     show({ label: 'Submit' }, [
-      { label: 'Name', value: 'Lin' },
+      { label: 'Name: *', value: 'Lin' },
       { label: 'Message', value: 'Two boxes, please.' }
     ])
     const sheet = gate('browser_click')
