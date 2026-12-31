@@ -3061,7 +3061,8 @@
       "showServers": "展開檢視共享 MCP 清單",
       "hideServers": "收合共享 MCP 清單",
       "mutedInline": "{{names}}（已靜音 {{count}} 個）",
-      "allMutedOnBot": "本員工已靜音 {{count}} 個共享 MCP"
+      "allMutedOnBot": "本員工已靜音 {{count}} 個共享 MCP",
+      "restrictedToOthers": "僅限其他部門或員工使用"
     },
     "promptChips": {
       "label": "Pelago 快捷能力：",
@@ -7486,7 +7487,8 @@
       "pip": {
         "enableTitle": "不搶焦點子母畫面（PiP）員工監控",
         "enableDesc": "AI 員工執行受控瀏覽器或桌面自動化時，在右下角顯示不搶焦點的懸浮預覽，支援一鍵急停與接管操作。"
-      }
+      },
+      "statusBarEngineeringOnlyHint": "僅在工程模式有效。"
     },
     "cmdJ": {
       "statusBarAlwaysTitle": "狀態列：始終顯示底部狀態列",
@@ -10632,7 +10634,8 @@
       "platformMac": "macOS 本地桌面控制",
       "platformWindows": "Windows 桌面 UI 自動化",
       "statusDisabled": "已停用",
-      "statusEnabled": "已啟用"
+      "statusEnabled": "已啟用",
+      "platformOther": "本機桌面自動化"
     },
     "deepLink": {
       "botAccessRequestBlocked": "請在「設定 → 進階」中開啟雲端相容模式，以審核雲端員工存取請求。",
@@ -11778,6 +11781,12 @@
       "detailId": "任務編號",
       "detailModel": "模型",
       "detailFiles": "改動的檔案"
+    },
+    "nativeChat": {
+      "composer": {
+        "referenceCount_one": "{{count}} 條引用",
+        "referenceCount_other": "{{count}} 條引用"
+      }
     }
   },
   "crashReport": {

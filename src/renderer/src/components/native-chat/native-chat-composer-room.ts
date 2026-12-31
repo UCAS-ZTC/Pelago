@@ -170,11 +170,10 @@ export function useNativeChatComposerMentions(
   )
 
   const chosen = useBotChatPillChecks(draft, chatPicker)
+  const pelagoReferences = pelagoRefs.byValue.size > 0 ? pelagoRefs.byValue : undefined
   const roomContext = useMemo<ContextType<typeof NativeChatRoomContext>>(() => {
     if (!room) {
-      return pelagoRefs.byValue.size > 0
-        ? { replies: null, mentions: [], withFiles: true, unavailable: [], query: query ?? '', pelagoReferences: pelagoRefs.byValue }
-        : null
+      return null
     }
     return {
       replies: room.replies?.(draft) ?? null,
@@ -184,10 +183,10 @@ export function useNativeChatComposerMentions(
       matches: ranked?.matches,
       recentCount: ranked?.recentCount ?? 0,
       query: query ?? '',
-      ...(pelagoRefs.byValue.size > 0 ? { pelagoReferences: pelagoRefs.byValue } : {}),
+      ...(pelagoReferences ? { pelagoReferences } : {}),
       ...(drillPicker ? { chats: { picker: drillPicker, drill } } : {})
     }
-  }, [room, draft, ranked, query, drillPicker, drill, pelagoRefs.byValue])
+  }, [room, draft, ranked, query, drillPicker, drill, pelagoReferences])
 
   const handleKey = useCallback(
     (event: KeyboardEvent<HTMLElement>, activeSuggestion: number): boolean => {
@@ -273,6 +272,7 @@ export function useNativeChatComposerMentions(
     mentionFiles,
     chooseMention,
     roomContext,
+    pelagoReferences,
     hint: room?.placeholder,
     handleKey,
     /** A picked chat Send can't carry yet: still being checked, or unavailable. */

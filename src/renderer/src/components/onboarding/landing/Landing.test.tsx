@@ -61,6 +61,32 @@ describe('[R2-32] Landing empty Projects CTA hierarchy & ModelsSettingsPane sing
 
     fireEvent.click(addProjectBtn)
     expect(openModal).toHaveBeenCalledWith('add-repo')
+    // Do not advertise the Create workspace shortcut while the CTA itself is disabled.
+    expect(screen.queryAllByText(/Create workspace/i)).toHaveLength(1)
+  })
+
+  it('enables Create workspace when only folder projectGroups exist with zero git repos', () => {
+    const openModal = vi.fn()
+    useAppStore.setState({
+      repos: [],
+      projectGroups: [
+        {
+          id: 'group-1',
+          name: 'Scratch Folders',
+          parentPath: '/tmp/scratch-folders'
+        } as unknown as NonNullable<typeof initialStoreState.projectGroups>[number]
+      ],
+      openModal
+    })
+
+    render(<Landing />)
+
+    const createBtn = screen.getByRole('button', {
+      name: /Create workspace/i
+    }) as HTMLButtonElement
+    expect(createBtn.disabled).toBe(false)
+    fireEvent.click(createBtn)
+    expect(openModal).toHaveBeenCalledWith('new-workspace-composer', { telemetrySource: 'unknown' })
   })
 
   it('enables Create worktree when projects exist', () => {

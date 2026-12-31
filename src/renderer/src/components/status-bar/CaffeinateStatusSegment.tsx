@@ -75,13 +75,17 @@ export function CaffeinateStatusSegment(): React.JSX.Element | null {
   const [serviceStatus, setServiceStatus] = useState<ComputerAwakeStatus>(INACTIVE_STATUS)
 
   useEffect(() => {
+    const agentAwake = window.api?.agentAwake
+    if (!agentAwake) {
+      return
+    }
     let mounted = true
-    const unsubscribe = window.api.agentAwake.onChanged((status) => {
+    const unsubscribe = agentAwake.onChanged((status) => {
       if (mounted) {
         setServiceStatus(status)
       }
     })
-    void window.api.agentAwake
+    void agentAwake
       .getStatus()
       .then((status) => {
         if (mounted) {

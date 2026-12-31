@@ -14,8 +14,11 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/comp
 import { setPelagoProjectsTreeOpen } from '@/pelago-shell/pelago-shell-preferences'
 import { usePelagoTopBarMounted } from '@/pelago-shell/pelago-topbar-context'
 import { useAppStore } from '../../../store/index'
+import type { ProjectGroup } from '../../../../../shared/project/groups/project-group-types'
 import { isGitRepoKind } from '../../../../../shared/repository/repo-kind'
 import type { Repo } from '../../../../../shared/repository/repo-types'
+
+const EMPTY_PROJECT_GROUPS: readonly ProjectGroup[] = []
 import {
   dismissPreflightIssue,
   githubProjectKeys,
@@ -124,6 +127,7 @@ function PreflightBanner({
 export default function Landing(): React.JSX.Element {
   const t = useTranslate()
   const repos = useAppStore((s) => s.repos)
+  const projectGroups = useAppStore((s) => s.projectGroups ?? EMPTY_PROJECT_GROUPS)
   const openModal = useAppStore((s) => s.openModal)
   const setActiveView = useAppStore((s) => s.setActiveView)
   const setSidebarOpen = useAppStore((s) => s.setSidebarOpen)
@@ -140,7 +144,8 @@ export default function Landing(): React.JSX.Element {
       : t('auto.components.NewWorkspaceComposerModal.createWorkspace', 'Create workspace')
   const moveUpLabel = t('auto.components.Landing.moveUpWorkspace', 'Move up workspace')
   const moveDownLabel = t('auto.components.Landing.moveDownWorkspace', 'Move down workspace')
-  const hasProjects = repos.length > 0
+  const hasProjects =
+    repos.length > 0 || projectGroups.some((group) => Boolean(group.parentPath?.trim()))
 
   // Probe the active execution host, including remote runtimes.
   const { preflightIssues } = useLandingPreflightRuntime()
@@ -150,11 +155,14 @@ export default function Landing(): React.JSX.Element {
   const nextWorktreeShortcut = useShortcutKeyDetails('worktree.navigateDown')
   const shortcuts = useMemo<LandingShortcutItem[]>(() => {
     return [
-      { id: 'create', shortcut: createWorktreeShortcut, action: createActionLabel },
+      ...(hasProjects
+        ? [{ id: 'create', shortcut: createWorktreeShortcut, action: createActionLabel }]
+        : []),
       { id: 'up', shortcut: previousWorktreeShortcut, action: moveUpLabel },
       { id: 'down', shortcut: nextWorktreeShortcut, action: moveDownLabel }
     ]
   }, [
+    hasProjects,
     createActionLabel,
     moveUpLabel,
     moveDownLabel,

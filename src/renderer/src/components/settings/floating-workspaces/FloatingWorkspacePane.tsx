@@ -177,7 +177,7 @@ export function FloatingWorkspacePane({
           control={
             <ToggleGroup
               type="single"
-              value={settings.floatingTerminalTriggerLocation ?? 'floating-button'}
+              value={settings.floatingTerminalTriggerLocation ?? 'status-bar'}
               onValueChange={(value) => {
                 if (!value) {
                   return

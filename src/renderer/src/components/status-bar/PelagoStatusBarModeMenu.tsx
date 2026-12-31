@@ -116,7 +116,7 @@ export function PelagoStatusBarModeMenu({
           type="button"
           data-pelago-statusbar-mode-trigger=""
           aria-label={
-            workspaceTier === 'simple' && showFloatingWorkspaceAttentionDot
+            showFloatingWorkspaceAttentionDot
               ? t(
                   'auto.components.status.bar.StatusBar.floatingTerminalNewActivity',
                   '{{label}}, new activity',
@@ -141,7 +141,7 @@ export function PelagoStatusBarModeMenu({
         >
           <span>{modeLabel}</span>
           <ChevronUp className="size-2.5 opacity-70" aria-hidden />
-          {workspaceTier === 'simple' && showFloatingWorkspaceAttentionDot ? (
+          {showFloatingWorkspaceAttentionDot ? (
             <span aria-hidden className="size-1.5 rounded-full bg-status-warning-text" />
           ) : null}
         </button>

@@ -5,12 +5,12 @@ import type { McpServer, McpServerWorkspaces } from '../../shared/mcp-servers/mc
 import { classifyAddedBotTool } from '../bots/tool-oauth/bot-tool-owned-sign-in'
 import {
   changeHostEntries,
-  nameTaken,
   readHostEntries,
   storedViews,
   type HostEntry
 } from './mcp-host-list'
 import { mcpHostListFolder } from './mcp-host-list-folder'
+import { nameTaken } from './mcp-servers-error'
 
 /**
  * Adds each of `given` atomically in one write, as a server Orca signs in to when its address asks

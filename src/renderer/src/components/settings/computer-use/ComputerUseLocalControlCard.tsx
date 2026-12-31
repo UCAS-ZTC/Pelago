@@ -17,7 +17,7 @@ export function resolveLocalComputerUseEnabled(
   if (typeof raw === 'boolean') {
     return raw
   }
-  return platform === null || platform === 'darwin'
+  return platform === 'darwin'
 }
 
 export function ComputerUseLocalControlCard({
@@ -28,7 +28,7 @@ export function ComputerUseLocalControlCard({
   const t = useTranslate()
   const settings = useAppStore((s) => s.settings)
   const updateSettings = useAppStore((s) => s.updateSettings)
-  const isMac = platform === null || platform === 'darwin'
+  const isMac = platform === 'darwin'
   const enabled = resolveLocalComputerUseEnabled(settings, platform)
 
   const handleToggle = (): void => {
@@ -44,7 +44,9 @@ export function ComputerUseLocalControlCard({
       ? t('pelago.computerUse.platformWindows', 'Windows desktop UI automation')
       : platform === 'linux'
         ? t('pelago.computerUse.platformLinux', 'Linux desktop automation')
-        : t('pelago.computerUse.platformMac', 'macOS local desktop control')
+        : platform === 'darwin'
+          ? t('pelago.computerUse.platformMac', 'macOS local desktop control')
+          : t('pelago.computerUse.platformOther', 'Desktop automation')
 
   return (
     <SettingsGroup id={COMPUTER_USE_SETTINGS_TARGET_ID}>
@@ -55,14 +57,7 @@ export function ComputerUseLocalControlCard({
             <span>
               {t('pelago.computerUse.localControlTitle', 'Local Computer Use')}
             </span>
-            <Badge
-              variant="outline"
-              className={
-                enabled
-                  ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
-                  : 'border-border bg-muted text-muted-foreground'
-              }
-            >
+            <Badge variant={enabled ? 'success' : 'secondary'}>
               {enabled
                 ? t('pelago.computerUse.statusEnabled', 'Enabled')
                 : t('pelago.computerUse.statusDisabled', 'Disabled')}

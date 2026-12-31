@@ -128,7 +128,12 @@ export function SidebarFeedbackDialog({
                 )
               : t('pelago.feedback.opened', 'Opened Pelago GitHub Issues in your browser.')
           )
-          clearFeedbackDraft()
+          if (
+            stripClientEnvironmentFooter(useAppStore.getState().feedbackDraft.feedback).trim() ===
+            userText
+          ) {
+            clearFeedbackDraft()
+          }
           onOpenChange(false)
         } else {
           toast.warning(

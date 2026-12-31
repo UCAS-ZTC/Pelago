@@ -11,7 +11,9 @@ import { botTarget, callBotRpc } from '@/lib/bot-hosts'
 import { botToolErrorMessage } from '@/components/bots/bot-tools-client'
 import { changed } from '@/components/bots/bot-tools-revision'
 import type { Bot } from '../../../../../shared/bot-types'
-import { normalizeMcpAgentId } from '../../../../../shared/mcp-servers/mcp-servers'
+import type { BotHostSharedTool } from '../../../../../shared/bot-tools'
+import { normalizeMcpAgentId, type McpServer } from '../../../../../shared/mcp-servers/mcp-servers'
+import type { McpServerList } from '@/runtime/mcp-servers/mcp-servers-client'
 import { ztcIsHostMcpDisabledForBot } from '../../../../../shared/ztc-bots/ztc-bot-shared-defaults'
 import { openMcpServersSettings } from '../navigation/open-mcp-servers-settings'
 import { useMcpServers, useStableMcpTarget } from '../mcp-servers/use-mcp-servers'
@@ -19,14 +21,16 @@ import { mcpAgentLabel, mcpAgentProblemText, mcpServerTitle } from '../mcp-serve
 
 function HostServerNames({
   bot,
-  agentAllowed
+  list,
+  agentAllowed,
+  restrictedByAudience
 }: {
   bot: Bot
+  list: McpServerList | null
   agentAllowed: readonly { id: string; name: string }[]
+  restrictedByAudience: boolean
 }): React.JSX.Element {
   const t = useTranslate()
-  const target = useStableMcpTarget(botTarget(bot))
-  const { list } = useMcpServers(target)
   const agentId = normalizeMcpAgentId(bot.agent)
   const agentProblem = list?.agentProblems?.[agentId] ?? list?.agentProblems?.[bot.agent]
 
@@ -68,6 +72,8 @@ function HostServerNames({
         : activeNames.join(', ')
   } else if (list.servers.length === 0) {
     text = t('settings.bots.tools.hostMcpNone', 'None on this host yet')
+  } else if (restrictedByAudience) {
+    text = t('ztc.hostMcp.restrictedToOthers', 'Limited to other teams or employees')
   } else if (agentAllowed.length === 0) {
     text = t('settings.bots.tools.hostMcpOffForAgent', 'All host servers are off for {{agent}}', {
       agent: mcpAgentLabel(agentId)
@@ -83,23 +89,51 @@ function HostServerNames({
   )
 }
 
+function isServerAllowedForBot(
+  server: McpServer,
+  bot: Bot,
+  enabled: boolean,
+  hostShared: readonly BotHostSharedTool[] | undefined
+): boolean {
+  // The host knows who a server is for, nested departments included. An empty list may also mean it could not be read.
+  if (enabled && hostShared?.length) {
+    return hostShared.some((entry) =>
+      entry.id ? entry.id === server.id : entry.name === server.name
+    )
+  }
+  const audience = server.forWhom
+  if (!audience || audience.who === 'everyone') {
+    return true
+  }
+  if (audience.who === 'employees') {
+    return audience.employeeIds.includes(bot.id)
+  }
+  return Boolean(bot.org?.departmentId && audience.departmentIds.includes(bot.org.departmentId))
+}
+
 export function BotHostMcpServersRow({
   bot,
-  enabled
+  enabled,
+  hostShared
 }: {
   bot: Bot
   enabled: boolean
+  hostShared?: readonly BotHostSharedTool[]
 }): React.JSX.Element {
   const t = useTranslate()
   const target = useStableMcpTarget(botTarget(bot))
   const { list } = useMcpServers(target)
   const [saving, setSaving] = useState(false)
-  const [savingId, setSavingId] = useState<string | null>(null)
+  const [savingIds, setSavingIds] = useState<ReadonlySet<string>>(() => new Set())
   const [expanded, setExpanded] = useState(false)
   const panelId = useId()
   const title = t('settings.bots.tools.hostMcp', 'Your MCP servers')
   const agentId = normalizeMcpAgentId(bot.agent)
-  const agentAllowed = (list?.servers ?? []).filter((server) => !server.agentsOff.includes(agentId))
+  const byAgent = (list?.servers ?? []).filter((server) => !server.agentsOff.includes(agentId))
+  const agentAllowed = byAgent.filter((server) =>
+    isServerAllowedForBot(server, bot, enabled, hostShared)
+  )
+  const restrictedByAudience = byAgent.length > 0 && agentAllowed.length === 0
   const set = (next: boolean): void => {
     setSaving(true)
     void callBotRpc(bot, 'bots.tools.setHostMcpServers', { botId: bot.id, enabled: next })
@@ -108,7 +142,11 @@ export function BotHostMcpServersRow({
       .finally(() => setSaving(false))
   }
   const setServerEnabled = (serverId: string, serverEnabled: boolean): void => {
-    setSavingId(serverId)
+    setSavingIds((current) => {
+      const next = new Set(current)
+      next.add(serverId)
+      return next
+    })
     void callBotRpc(bot, 'bots.tools.setHostMcpServerDisabled', {
       botId: bot.id,
       serverId,
@@ -116,7 +154,16 @@ export function BotHostMcpServersRow({
     })
       .then(changed)
       .catch((error: unknown) => toast.error(botToolErrorMessage(error)))
-      .finally(() => setSavingId((current) => (current === serverId ? null : current)))
+      .finally(() =>
+        setSavingIds((current) => {
+          if (!current.has(serverId)) {
+            return current
+          }
+          const next = new Set(current)
+          next.delete(serverId)
+          return next
+        })
+      )
   }
   return (
     <div>
@@ -126,7 +173,12 @@ export function BotHostMcpServersRow({
         </span>
         <span className="min-w-0 flex-1">
           <span className="block text-sm font-medium">{title}</span>
-          <HostServerNames bot={bot} agentAllowed={agentAllowed} />
+          <HostServerNames
+            bot={bot}
+            list={list}
+            agentAllowed={agentAllowed}
+            restrictedByAudience={restrictedByAudience}
+          />
         </span>
         {enabled && agentAllowed.length > 0 ? (
           <Button
@@ -188,7 +240,7 @@ export function BotHostMcpServersRow({
                   </span>
                   <Switch
                     checked={!muted}
-                    disabled={savingId === server.id}
+                    disabled={savingIds.has(server.id)}
                     aria-label={label}
                     onCheckedChange={(checked) => setServerEnabled(server.id, checked)}
                   />

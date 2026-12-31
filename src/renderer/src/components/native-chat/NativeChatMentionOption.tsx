@@ -188,18 +188,28 @@ export function nativeChatMentionCountText(bots: number, files: number | null): 
     : botText
 }
 
+function nativeChatMentionReferenceCountText(references: number): string {
+  return translate('pelago.nativeChat.composer.referenceCount', '{{count}} references', {
+    count: references,
+    defaultValue_one: '{{count}} reference'
+  })
+}
+
 export function nativeChatMentionAnnouncement(
   withFiles: boolean | undefined,
   bots: number,
   fileCount: number,
   statusText: string | null,
-  pending: boolean
+  pending: boolean,
+  referenceCount = 0
 ): string {
-  return withFiles !== undefined
-    ? [nativeChatMentionCountText(bots, withFiles ? fileCount : null), pending ? statusText : null]
-        .filter(Boolean)
-        .join('. ')
-    : (statusText ?? '')
+  const refPart = referenceCount > 0 ? nativeChatMentionReferenceCountText(referenceCount) : null
+  if (withFiles !== undefined) {
+    const base = nativeChatMentionCountText(bots, withFiles ? fileCount : null)
+    const counts = refPart ? `${base}, ${refPart}` : base
+    return [counts, pending ? statusText : null].filter(Boolean).join('. ')
+  }
+  return [refPart, statusText].filter(Boolean).join('. ')
 }
 
 export function groupNativeChatMentionValues(

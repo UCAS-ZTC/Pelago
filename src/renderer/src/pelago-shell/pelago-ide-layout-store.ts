@@ -94,7 +94,10 @@ let narrowLeftSheetOpen = false
 const listeners = new Set<() => void>()
 const dedicatedListeners = new Set<() => void>()
 export type PelagoIdeNarrowSheetTarget = 'left' | 'right' | null
-const narrowSheetRequestListeners = new Set<(side: PelagoIdeNarrowSheetTarget) => void>()
+export type PelagoIdeNarrowSheetMode = 'open' | 'toggle'
+const narrowSheetRequestListeners = new Set<
+  (side: PelagoIdeNarrowSheetTarget, mode: PelagoIdeNarrowSheetMode) => void
+>()
 
 function getState(): PelagoIdeLayoutState {
   if (cachedState === null) {
@@ -292,15 +295,18 @@ export function setPelagoIdeNarrowLeftSheetOpen(open: boolean): void {
   }
 }
 
-/** Requests the narrow-viewport Engineering IDE shell to open (or close) its left/right overlay sheet. */
-export function requestPelagoIdeNarrowSheet(side: PelagoIdeNarrowSheetTarget): void {
+/** Requests the narrow-viewport Engineering IDE shell to open, toggle, or close its left/right overlay sheet. */
+export function requestPelagoIdeNarrowSheet(
+  side: PelagoIdeNarrowSheetTarget,
+  mode: PelagoIdeNarrowSheetMode = 'open'
+): void {
   for (const listener of narrowSheetRequestListeners) {
-    listener(side)
+    listener(side, mode)
   }
 }
 
 export function subscribePelagoIdeNarrowSheetRequests(
-  listener: (side: PelagoIdeNarrowSheetTarget) => void
+  listener: (side: PelagoIdeNarrowSheetTarget, mode: PelagoIdeNarrowSheetMode) => void
 ): () => void {
   narrowSheetRequestListeners.add(listener)
   return () => narrowSheetRequestListeners.delete(listener)

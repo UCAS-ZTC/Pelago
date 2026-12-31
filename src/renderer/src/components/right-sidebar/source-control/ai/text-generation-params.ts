@@ -90,7 +90,9 @@ export function buildCommitMessageGenerationParams(args: {
     ...(usesOrcaDefaultModel ? { usesOrcaDefaultModel: true } : {}),
     ...(thinkingLevel ? { thinkingLevel } : {}),
     commandInputTemplate: args.commandTemplate,
-    ...(args.agentArgs !== undefined ? { agentArgs: args.agentArgs } : {}),
+    ...(args.agentArgs !== undefined && args.agentId !== 'pelago-direct'
+      ? { agentArgs: args.agentArgs }
+      : {}),
     ...(customAgentCommand ? { customAgentCommand } : {}),
     ...(agentCommandOverride ? { agentCommandOverride } : {})
   }

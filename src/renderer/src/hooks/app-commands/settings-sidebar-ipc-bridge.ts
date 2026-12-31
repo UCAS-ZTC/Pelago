@@ -10,10 +10,7 @@ import { showDesktopPairingNotificationToast } from '../../components/mobile/pai
 import { translate } from '@/i18n/i18n'
 import { toast } from 'sonner'
 import { useAppStore } from '../../store/index'
-import {
-  isPelagoIdeDedicatedEditorActive,
-  togglePelagoIdeRightAgentOpen
-} from '@/pelago-shell/pelago-ide-layout-store'
+import { runPelagoIdeSidebarCommand } from '@/pelago-shell/pelago-ide-sidebar-commands'
 import { runLeftSidebarToggle } from '../../components/app-rail/app-rail-navigation'
 import { openPluginInstallLink } from '../../store/plugins/navigation/plugin-preview-request'
 import { openPelagoWelcomeWizard } from '../../components/ztc-dashboard/pelago-onboarding-preferences'
@@ -63,7 +60,15 @@ export function registerSettingsAndSidebarIpcBridge(unsubs: (() => void)[]): voi
       .catch(() => {})
   }
 
-  const handlePluginInstallLink = (link: string): void => {
+  let disposed = false
+  let pendingPluginLinkUnsub: (() => void) | null = null
+  unsubs.push(() => {
+    disposed = true
+    pendingPluginLinkUnsub?.()
+    pendingPluginLinkUnsub = null
+  })
+
+  const deliverPluginInstallLink = (link: string): void => {
     if (useAppStore.getState().settings?.pelagoCloudCompatEnabled !== true) {
       toast.info(
         translate('pelago.deepLink.cloudCompatRequiredTitle', 'Cloud Compatibility is off'),
@@ -86,6 +91,25 @@ export function registerSettingsAndSidebarIpcBridge(unsubs: (() => void)[]): voi
       return
     }
     openPluginInstallLink(link)
+  }
+  const handlePluginInstallLink = (link: string): void => {
+    if (disposed) {
+      return
+    }
+    if (useAppStore.getState().settings !== null) {
+      deliverPluginInstallLink(link)
+      return
+    }
+    // Cold-start deep links can resolve before fetchSettings hydrates; wait for settings instead of false-blocking.
+    pendingPluginLinkUnsub?.()
+    pendingPluginLinkUnsub = useAppStore.subscribe((state) => {
+      if (disposed || state.settings === null) {
+        return
+      }
+      pendingPluginLinkUnsub?.()
+      pendingPluginLinkUnsub = null
+      deliverPluginInstallLink(link)
+    })
   }
   unsubs.push(window.api.ui.onOpenPluginInstallLink?.(handlePluginInstallLink) ?? (() => {}))
   const pendingPluginLink = window.api.ui.consumePendingPluginInstallLink?.()
@@ -228,8 +252,7 @@ export function registerSettingsAndSidebarIpcBridge(unsubs: (() => void)[]): voi
         return
       }
       runBuiltInOrReplacement('sidebar.right.toggle', () => {
-        if (isPelagoIdeDedicatedEditorActive(store.activeWorktreeId)) {
-          togglePelagoIdeRightAgentOpen()
+        if (runPelagoIdeSidebarCommand('right', store.activeWorktreeId)) {
           return
         }
         store.toggleRightSidebar()

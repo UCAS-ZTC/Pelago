@@ -11,7 +11,10 @@ import {
   nativeChatMentionTitle
 } from '../../NativeChatMentionOption'
 import { PickerGroupHeading } from '../../NativeChatPickerGroupHeading'
-import { NativeChatRoomContext } from '../../native-chat-room-context'
+import {
+  NativeChatPelagoReferencesContext,
+  NativeChatRoomContext
+} from '../../native-chat-room-context'
 import type { ComposerAutocomplete } from '../../../../../../shared/native-chat/input/composer/native-chat-composer-autocomplete'
 import type { NativeChatPickerItem } from '../../../../../../shared/native-chat/input/composer/native-chat-picker-items'
 import type { NativeChatMentionFiles } from './use-native-chat-mention-files'
@@ -231,6 +234,7 @@ export const NativeChatMentionMenu = memo(function NativeChatMentionMenu({
   const activeItemRef = useRef<HTMLButtonElement | null>(null)
   const { files } = mention
   const room = useContext(NativeChatRoomContext)
+  const pelagoReferences = useContext(NativeChatPelagoReferencesContext) ?? room?.pelagoReferences
   const selectedIndex = Math.min(activeIndex, files.length - 1)
   const chats = room?.chats
   const drilled = chats?.drill.open ?? null
@@ -283,16 +287,6 @@ export const NativeChatMentionMenu = memo(function NativeChatMentionMenu({
     )
   }
 
-  const statusText =
-    files.length > 0
-      ? null
-      : mention.loading
-        ? t('components.native-chat.composer.loadingFiles', 'Loading files...')
-        : mention.failed
-          ? t('components.native-chat.composer.filesLoadFailed', "Couldn't load files")
-          : room?.withFiles && room.unavailable.length > 0
-            ? null
-            : nativeChatMentionEmptyText(room !== null, room?.query)
   const { bots, agentCount, listed } = groupNativeChatMentionValues(
     files,
     room?.mentions,
@@ -302,14 +296,30 @@ export const NativeChatMentionMenu = memo(function NativeChatMentionMenu({
   const firstRefIdx = files.findIndex((v, i) => i >= listed && isPelagoRefMentionValue(v))
   const fileEnd = firstRefIdx === -1 ? files.length : firstRefIdx
   const fileCount = fileEnd - listed
-  const hasPelagoRefs = fileEnd < files.length
+  const refCount = files.length - fileEnd
+  const hasPelagoRefs = refCount > 0
+  const filePendingStatus =
+    fileCount === 0
+      ? mention.loading
+        ? t('components.native-chat.composer.loadingFiles', 'Loading files...')
+        : mention.failed
+          ? t('components.native-chat.composer.filesLoadFailed', "Couldn't load files")
+          : null
+      : null
+  const statusText =
+    filePendingStatus ??
+    (files.length > 0
+      ? null
+      : room?.withFiles && room.unavailable.length > 0
+        ? null
+        : nativeChatMentionEmptyText(room !== null, room?.query))
   const grouped = room?.withFiles === true && bots + room.unavailable.length > 0
   const botsHeaded = grouped || agentCount > 0 || recent > 0
   const pausedListed = grouped && (room?.unavailable.length ?? 0) > 0
   const headed = grouped || agentCount > 0
   const option = (path: string, index: number) => {
     const member = room ? memberOf(path) : undefined
-    const pelagoRef = room?.pelagoReferences?.get(path)
+    const pelagoRef = pelagoReferences?.get(path)
     const selected = index === selectedIndex
     const opens = member?.id && chats?.picker.offers(member.id) ? member.id : null
     const row = (
@@ -387,7 +397,14 @@ export const NativeChatMentionMenu = memo(function NativeChatMentionMenu({
         </PickerStatus>
       ) : null}
       <div aria-live="polite" className="sr-only">
-        {nativeChatMentionAnnouncement(room?.withFiles, bots, fileCount, statusText, mention.loading || mention.failed)}
+        {nativeChatMentionAnnouncement(
+          room?.withFiles,
+          bots,
+          fileCount,
+          statusText,
+          mention.loading || mention.failed,
+          refCount
+        )}
       </div>
     </PickerListbox>
   )

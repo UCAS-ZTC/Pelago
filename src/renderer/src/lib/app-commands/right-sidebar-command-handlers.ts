@@ -1,5 +1,5 @@
 // App-level shortcut handlers for Right Sidebar / Engineering IDE panel toggles (Explorer, Search, Git, Checks, Ports, AI Agent).
-import { wrapPelagoIdeSidebarAction } from '@/pelago-shell/pelago-ide-pane-budget'
+import { wrapPelagoIdeSidebarAction } from '@/pelago-shell/pelago-ide-sidebar-commands'
 import type { KeybindingActionId } from '../../../../shared/keybindings/types'
 
 export function createRightSidebarCommandEntries({

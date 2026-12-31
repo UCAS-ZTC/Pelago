@@ -102,6 +102,34 @@ function HarnessSwitcherBody({
     ...inlineOptions.filter((row) => row.category !== 'thought_level')
   ]
   const activeAgentLabel = structuredAgentLabel(harnessSwitch.activeAgent)
+  const liveSessionOptions = (
+    <>
+      {orderedInlineOptions.length > 0 ? (
+        <div className="flex min-h-9 min-w-0 shrink-0 items-center border-t border-border px-2.5 py-1.5">
+          <div className="min-w-0 flex-1">
+            <NativeChatSessionOptionRows
+              options={orderedInlineOptions}
+              shownReason={model.settable ? null : modelReason}
+              pendingIds={pendingIds}
+              divided={false}
+              layout="inline"
+              onSet={onSetOption}
+              onAction={onAction}
+            />
+          </div>
+        </div>
+      ) : null}
+      {extraOptions.length > 0 ? (
+        <NativeChatSessionOptionRows
+          options={extraOptions}
+          shownReason={model.settable ? null : modelReason}
+          pendingIds={pendingIds}
+          onSet={onSetOption}
+          onAction={onAction}
+        />
+      ) : null}
+    </>
+  )
 
   // Clicking a tab browses that agent's models without committing until the user picks a model,
   // effort, Enter, or Switch — matching the launch picker.
@@ -135,22 +163,25 @@ function HarnessSwitcherBody({
       className="scrollbar-sleek flex min-h-0 flex-col overflow-y-auto [&_[cmdk-list]]:min-h-18 [&_[cmdk-root]]:min-h-28"
       data-agent-launch-picker="true"
       onKeyDownCapture={(event) => {
-        // Shift+Tab from search returns focus to the active agent tab.
+        // Shift+Tab from search returns focus to the active agent tab when tabs are shown.
         if (
           event.key === 'Tab' &&
           event.shiftKey &&
           event.target instanceof HTMLElement &&
           event.target.matches('[cmdk-input]')
         ) {
-          event.preventDefault()
-          event.stopPropagation()
-          event.currentTarget
-            .querySelector<HTMLElement>('[role="tab"][aria-selected="true"]')
-            ?.focus()
+          const activeTab = event.currentTarget.querySelector<HTMLElement>(
+            '[role="tab"][aria-selected="true"]'
+          )
+          if (activeTab) {
+            event.preventDefault()
+            event.stopPropagation()
+            activeTab.focus()
+          }
         }
       }}
     >
-      {chatEntries.length > 1 || !showingModelFabricPrimary ? (
+      {chatEntries.length > 0 && (chatEntries.length > 1 || !showingModelFabricPrimary) ? (
         <AgentPickerAgentTabs
           entries={chatEntries}
           pane={currentPaneAgent}
@@ -158,25 +189,28 @@ function HarnessSwitcherBody({
         />
       ) : null}
       {showingModelFabricPrimary ? (
-        <PelagoModelFabricPrimaryPane
-          target={harnessSwitch.target}
-          liveAgent={harnessSwitch.activeAgent}
-          activeAgent={harnessSwitch.selectedAgent}
-          activeSelection={harnessSwitch.effectiveModelFabric}
-          activeModelValue={
-            harnessSwitch.activeAgent === 'pelago-direct' &&
-            !harnessSwitch.pendingSwitch &&
-            model.kind.type === 'select'
-              ? (model.fallbackModel ?? model.kind.currentValue)
-              : null
-          }
-          disabled={harnessSwitch.switching}
-          canSetBotDefault={harnessSwitch.canSetBotDefault}
-          onSelect={handleSelectModelFabric}
-          onClear={handleClearModelFabric}
-          onInheritBotDefault={handleInheritBotFabric}
-          onClose={onClose}
-        />
+        <>
+          <PelagoModelFabricPrimaryPane
+            target={harnessSwitch.target}
+            liveAgent={harnessSwitch.activeAgent}
+            activeAgent={harnessSwitch.selectedAgent}
+            activeSelection={harnessSwitch.effectiveModelFabric}
+            activeModelValue={
+              harnessSwitch.activeAgent === 'pelago-direct' &&
+              !harnessSwitch.pendingSwitch &&
+              model.kind.type === 'select'
+                ? (model.fallbackModel ?? model.kind.currentValue)
+                : null
+            }
+            disabled={harnessSwitch.switching}
+            canSetBotDefault={harnessSwitch.canSetBotDefault}
+            onSelect={handleSelectModelFabric}
+            onClear={handleClearModelFabric}
+            onInheritBotDefault={handleInheritBotFabric}
+            onClose={onClose}
+          />
+          {showingLiveActive ? liveSessionOptions : null}
+        </>
       ) : showingLiveActive || !paneEntry ? (
         <>
           {model.kind.type === 'select' && !model.action ? (
@@ -229,30 +263,7 @@ function HarnessSwitcherBody({
               </Button>
             </NativeChatSessionOptionWriteGroup>
           )}
-          {orderedInlineOptions.length > 0 ? (
-            <div className="flex min-h-9 min-w-0 shrink-0 items-center border-t border-border px-2.5 py-1.5">
-              <div className="min-w-0 flex-1">
-                <NativeChatSessionOptionRows
-                  options={orderedInlineOptions}
-                  shownReason={model.settable ? null : modelReason}
-                  pendingIds={pendingIds}
-                  divided={false}
-                  layout="inline"
-                  onSet={onSetOption}
-                  onAction={onAction}
-                />
-              </div>
-            </div>
-          ) : null}
-          {extraOptions.length > 0 ? (
-            <NativeChatSessionOptionRows
-              options={extraOptions}
-              shownReason={model.settable ? null : modelReason}
-              pendingIds={pendingIds}
-              onSet={onSetOption}
-              onAction={onAction}
-            />
-          ) : null}
+          {liveSessionOptions}
         </>
       ) : (
         <NativeChatHarnessOtherAgentPane

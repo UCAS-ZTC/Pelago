@@ -160,9 +160,10 @@ export function useNativeChatHarnessSwitch(args: {
         'components.native-chat.harnessSwitch.failed',
         'Could not switch agent'
       )
+      const permissionAgent = modelFabric === 'inherit' && effectiveBot ? effectiveBot.agent : agent
       const permissionMode =
-        effectiveBot?.permissionMode && isBotAgent(agent)
-          ? (newChatPermissionMode(agent, effectiveBot.permissionMode) ?? undefined)
+        effectiveBot?.permissionMode && isBotAgent(permissionAgent)
+          ? (newChatPermissionMode(permissionAgent, effectiveBot.permissionMode) ?? undefined)
           : undefined
       let ok = false
       if (modelFabric === 'cancel') {

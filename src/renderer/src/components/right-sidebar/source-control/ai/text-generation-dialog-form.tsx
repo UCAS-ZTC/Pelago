@@ -130,7 +130,7 @@ export function SourceControlTextGenerationDialogForm({
     buildCommitMessageGenerationParams({
       agentId,
       commandTemplate,
-      agentArgs,
+      agentArgs: agentId === 'pelago-direct' ? undefined : agentArgs,
       baseParams,
       settings,
       customAgentCommand: baseParams?.customAgentCommand

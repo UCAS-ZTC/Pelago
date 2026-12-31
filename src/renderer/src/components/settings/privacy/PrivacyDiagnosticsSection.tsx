@@ -19,13 +19,9 @@ import { useTranslate } from '@/i18n/use-translate'
 import { diagnosticsErrorText } from './diagnostics-bundle-error-copy'
 import { PRIVACY_SETTING_ANCHORS } from './privacy-search'
 
-type DiagnosticsStatusWithUpload = DiagnosticsStatusPayload & {
-  readonly uploadConfigured?: boolean
-}
-
 export function PrivacyDiagnosticsSection(): React.JSX.Element {
   const t = useTranslate()
-  const [status, setStatus] = useState<DiagnosticsStatusWithUpload | null>(null)
+  const [status, setStatus] = useState<DiagnosticsStatusPayload | null>(null)
   const [bundle, setBundle] = useState<DiagnosticsBundlePayload | null>(null)
   const [previewOpened, setPreviewOpened] = useState(false)
   const [ticketId, setTicketId] = useState<string | null>(null)
