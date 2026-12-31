@@ -29,6 +29,12 @@ export function formatRestartCheckupToolReport(
       ? copy.clear
       : fillReadinessCopy(copy.summary, { issues: active.length, unchecked: unchecked.length })
   ]
+  if (unchecked.length > 0) {
+    lines.push('', copy.unchecked)
+    for (const label of unchecked) {
+      lines.push(`- ${sanitizeRestartCheckText(label, 80)}`)
+    }
+  }
   if (active.length > 0) {
     lines.push('', copy.issues)
     for (const finding of active) {
@@ -42,12 +48,6 @@ export function formatRestartCheckupToolReport(
   }
   if (report.counts.dismissed > 0) {
     lines.push('', fillReadinessCopy(copy.dismissed, { count: report.counts.dismissed }))
-  }
-  if (unchecked.length > 0) {
-    lines.push('', copy.unchecked)
-    for (const label of unchecked) {
-      lines.push(`- ${sanitizeRestartCheckText(label, 80)}`)
-    }
   }
   return lines.join('\n')
 }

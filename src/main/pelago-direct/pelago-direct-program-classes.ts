@@ -29,7 +29,7 @@ const PURE_DATA_TOOLS = new Set([
   'pwd', 'gl', 'get-location', 'cd', 'chdir', 'pushd', 'popd', 'sl', 'set-location', 'push-location', 'pop-location',
   'stat', 'file', 'basename', 'dirname', 'realpath', 'readlink', 'test', '[', '[[', 'true', 'false',
   'expr', 'seq', 'date', 'get-date', 'whoami', 'hostname', 'uname', 'id', 'which', 'where', 'get-command',
-  'get-item', 'gi', 'test-path', 'get-filehash', 'measure-object', 'select-object', 'sort-object', 'where-object',
+  'get-item', 'gi', 'test-path', 'get-filehash', 'measure-object', 'select-object', 'sort-object', 'where-object', 'group-object',
   'format-table', 'format-list', 'out-string', 'out-file', 'set-content', 'sc', 'add-content', 'ac', 'out-null',
   'format-hex', 'convertfrom-json', 'convertto-json', 'convertfrom-csv', 'convertto-csv', 'join-path', 'split-path',
   'sleep', 'start-sleep', 'diff', 'cmp', 'patch', 'column', 'iconv', 'dos2unix', 'unix2dos',

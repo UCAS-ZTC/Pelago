@@ -102,18 +102,26 @@ export const TRAILING_REDIRECT: Record<LookAroundShell, RegExp> = {
  *  zsh's RC_QUOTES reads `''` as `'`. */
 const SHELL_WRAPPER =
   /^(?:(?:\/usr|\/usr\/local|\/opt\/homebrew)?\/bin\/)?(?:ba|z)?sh[ \t]+-l?c[ \t]+((?:'[^']*'(?!')|"(?:[^"\\$`!]|\\["\\])*"|\\')+)$/
+const PWSH_SYSTEM_BIN =
+  `(?:"(?:[A-Za-z]:(?:\\\\|\\\\\\\\)Program Files(?:\\\\|\\\\\\\\)PowerShell(?:\\\\|\\\\\\\\)[0-9.]+(?:\\\\|\\\\\\\\)pwsh\\.exe|[A-Za-z]:(?:\\\\|\\\\\\\\)Windows(?:\\\\|\\\\\\\\)System32(?:\\\\|\\\\\\\\)WindowsPowerShell(?:\\\\|\\\\\\\\)v1\\.0(?:\\\\|\\\\\\\\)powershell\\.exe)"|(?:pwsh|powershell)(?:\\.exe)?)`
+const PWSH_WRAPPER = new RegExp(
+  `^${PWSH_SYSTEM_BIN}(?:[ \\t]+-(?:NoProfile|NonInteractive|NoLogo))*[ \\t]+-(?:Command|c)[ \\t]+'([^'\\r\\n\\x60]+)'$`,
+  'i'
+)
 const LITERAL_RUN = /'([^']*)'|"((?:[^"\\]|\\.)*)"|\\(')/g
 
 /** The command a shell wrapper runs, checked whole; anything else unchanged. */
 export function unwrapShell(command: string): string {
   const trimmed = trimBlanks(command)
   const wrapped = SHELL_WRAPPER.exec(trimmed)
-  return wrapped
-    ? wrapped[1].replace(
-        LITERAL_RUN,
-        (_, single, double, quote) => single ?? double?.replace(/\\(.)/g, '$1') ?? quote
-      )
-    : trimmed
+  if (wrapped) {
+    return wrapped[1].replace(
+      LITERAL_RUN,
+      (_, single, double, quote) => single ?? double?.replace(/\\(.)/g, '$1') ?? quote
+    )
+  }
+  const pwsh = PWSH_WRAPPER.exec(trimmed)
+  return pwsh ? trimBlanks(pwsh[1]!) : trimmed
 }
 
 /** How a bot's preamble names this session's own CLI on POSIX; Orca seals the variable. */

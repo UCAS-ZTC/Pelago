@@ -69,6 +69,7 @@ const ACTION_NEG_STEMS: Partial<Record<PelagoBoundaryActionKind, string>> = {
   send_mail: '(?:\\u53d1|\\u767c|\\u5bc4|\\u8f6c\\u7ed9|\\u8f49\\u7d66|\\b(?:send(?:ing)?|email(?:ing)?|mail|deliver|forward)\\b)',
   send_im: '(?:\\u53d1|\\u767c|\\u901a\\u77e5|\\b(?:send(?:ing)?|post(?:ing)?|notify|message)\\b)',
   web_send: '(?:\\u53d1|\\u767c|\\u63d0\\u4ea4|\\u63a8|\\u4e0a\\u4f20|\\u4e0a\\u50b3|\\u4f20|\\u50b3|\\b(?:send|post|submit|push|publish|upload)\\b)',
+  browser_act: '(?:\\u63d0\\u4ea4|\\u9012\\u4ea4|\\u905e\\u4ea4|\\bsubmit(?:ting)?\\b)',
   a2a_send: '(?:\\u53d1|\\u767c|\\u4ea4\\u7ed9|\\u4ea4\\u7d66|\\u59d4\\u6d3e|\\u8f6c\\u4ea4|\\u8f49\\u4ea4|\\b(?:send|delegate|hand\\s+(?:off|over))\\b)',
   service_call: '(?:\\u8c03\\u7528|\\u547c\\u53eb|\\u53d1|\\u767c|\\u63d0\\u4ea4|\\b(?:call|send|post|submit)\\b)',
   pay: '(?:\\u4ed8|\\u652f\\u4ed8|\\u6263\\u6b3e|\\u4e0b\\u5355|\\u4e0b\\u55ae|\\u8d2d\\u4e70|\\u8cfc\\u8cb7|\\u5145\\u503c|\\u7eed\\u8d39|\\u7e8c\\u8cbb|\\b(?:pay|purchase|buy|charge|subscribe|checkout)\\b)',

@@ -3,6 +3,7 @@ import { basename } from 'node:path'
 import { exceedsMaxRunsPerHourFromInputs } from '../../shared/automations/scheduling/automation-schedule-frequency'
 import type { PelagoGovernancePolicy } from '../../shared/ztc-bots/pelago-org-schema'
 import { directFileToolVerb } from './pelago-direct-file-write-tools'
+import { isOwnSessionOverflowFilePathSync } from './pelago-direct-overflow-check'
 import { type DirectReadScope, isProtectedDirectRead } from './pelago-direct-plain-read'
 import type { PelagoDirectPermissionMode } from './pelago-direct-tool-definitions'
 import type { ExecutionGovernanceDecision } from './pelago-direct-governance-policy'
@@ -17,6 +18,8 @@ export function classifySecretReadGovernanceGate(
   input: DirectReadScope & {
     toolName: string
     args: Record<string, unknown>
+    sessionId?: string
+    overflowBaseDir?: string
     actsForOwner: boolean
     governancePolicy: PelagoGovernancePolicy
   }
@@ -25,6 +28,13 @@ export function classifySecretReadGovernanceGate(
     return null
   }
   const readPath = readStr(input.args, input.toolName === 'read_file' ? 'path' : 'file_path')
+  if (
+    input.toolName === 'read_file' &&
+    readPath &&
+    isOwnSessionOverflowFilePathSync(input.sessionId, readPath, input.overflowBaseDir)
+  ) {
+    return null
+  }
   if (!readPath || !isProtectedDirectRead(readPath, input)) {
     return null
   }

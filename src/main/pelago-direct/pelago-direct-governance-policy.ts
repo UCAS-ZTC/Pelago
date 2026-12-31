@@ -84,6 +84,7 @@ export function classifyExecutionGovernanceGate(input: DirectReadScope & {
   args: Record<string, unknown>
   sessionId?: string; actorBotId?: string
   turnId?: string
+  overflowBaseDir?: string
   externalWriteScope?: ExternalWriteScope
   canReadOwnAgentSession?: (targetSessionId: string) => boolean
   governancePolicy: PelagoGovernancePolicy

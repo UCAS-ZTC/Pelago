@@ -12,12 +12,13 @@ import type {
 import type { PelagoGovernancePolicy } from '../../shared/ztc-bots/pelago-org-schema'
 import type { OwnerSaidSoActionRequest } from '../bots/pelago-org/pelago-owner-said-so-rules'
 import { isPathInsideWorkspace, normalizeBoundaryPathKey } from './pelago-direct-boundary-git-delete'
-import { classifyBrowserBoundary } from './pelago-direct-browser-boundary'
+import { classifyBrowserActionApprovalBoundary } from './pelago-direct-browser-boundary'
 import type { GitPushRepoContext } from './pelago-direct-git-push-context'
 import { classifyMcpApprovalBoundary } from './pelago-direct-mcp-boundary'
 import type { PelagoDirectMcpToolMeta } from './pelago-direct-mcp-schema'
 import type { MatterScope } from './pelago-direct-matter-scope'
-import { type DirectReadScope, isProtectedPlace } from './pelago-direct-plain-read'
+import { isPlainOwnHomeFile } from './pelago-direct-own-delete-parse'
+import { type DirectReadScope, isEmployeeHome, isProtectedPlace } from './pelago-direct-plain-read'
 import {
   classifyShellBoundary,
   type InspectCommandScriptsFn,
@@ -184,7 +185,12 @@ export function classifyApprovalBoundary(input: {
         ownerSaidSoRequest: null
       }
     }
-    if (input.action === 'exec.file_delete' && (input.fileIrreversible || isIdentity)) {
+    const isSharedOrOutsideDelete =
+      input.action === 'exec.file_delete' &&
+      isEmployeeHome(scope.launchDirectory) &&
+      input.filePath !== null &&
+      !isPlainOwnHomeFile(input.filePath, scope)
+    if (input.action === 'exec.file_delete' && (input.fileIrreversible || isIdentity || isSharedOrOutsideDelete)) {
       const normPath = input.filePath ? normalizeBoundaryPathKey(input.filePath, scope.launchDirectory) : null
       const insideWorkspace = normPath ? isPathInsideWorkspace(normPath, scope.launchDirectory) : false
       const parts = normPath ? normPath.split('/') : []
@@ -264,15 +270,15 @@ export function classifyApprovalBoundary(input: {
     }
   }
   if (input.action === 'exec.browser_action') {
-    const res = classifyBrowserBoundary({
+    return classifyBrowserActionApprovalBoundary({
       toolName: input.toolName,
       args: input.args,
       domain: input.domain,
+      url: input.url,
       elementLabel: input.browserElementLabel ?? input.elementLabel,
       elementRole: input.browserElementRole ?? input.elementRole,
       balanced
     })
-    return { ...res, ownerSaidSoRequest: null }
   }
   if (input.action === 'exec.a2a_invoke') {
     const peer = input.peerName?.trim() || input.peerId?.trim()

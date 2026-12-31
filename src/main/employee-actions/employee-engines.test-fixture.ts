@@ -49,9 +49,11 @@ export async function createEngineBench() {
   const home = join(root, '.orca', 'bots', 'bot-1')
   const project = join(root, 'project')
   const scratchDir = join(root, '.gemini', 'antigravity-cli', 'brain', 'agy-1', 'scratch')
+  const stepsDir = join(root, '.gemini', 'antigravity-cli', 'brain', 'agy-1', '.system_generated', 'steps')
   await mkdir(join(home, 'memory'), { recursive: true })
   await mkdir(project, { recursive: true })
   await mkdir(scratchDir, { recursive: true })
+  await mkdir(stepsDir, { recursive: true })
   /** The folder Pelago gives every chat, inside its own data folder. */
   const chatScratchDir = nativeChatScratchFolderFor(join(root, '.orca'), 'chat-1')
   await mkdir(chatScratchDir, { recursive: true })
@@ -202,8 +204,8 @@ export async function createEngineBench() {
       ...context(),
       ...(input.providerSessionId === 'agy-1'
         ? {
-            sessionTempDirs: [scratchDir, chatScratchDir],
-            readonlyAllowedDirs: [...readonlyAllowedDirs, scratchDir, chatScratchDir]
+            sessionTempDirs: [scratchDir, stepsDir, chatScratchDir],
+            readonlyAllowedDirs: [...readonlyAllowedDirs, scratchDir, stepsDir, chatScratchDir]
           }
         : {
             sessionTempDirs: [chatScratchDir],

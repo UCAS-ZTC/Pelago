@@ -246,7 +246,9 @@ export async function authorizePelagoGovernance(
   const departments = await runtime.pelagoOrg.listDepartments()
   const turnContext =
     turnFor === 'owner' && verifiedSessionId !== undefined
-      ? resolveGovernanceTurnContext(runtime, verifiedSessionId, activeDelegation)
+      ? resolveGovernanceTurnContext(runtime, verifiedSessionId, activeDelegation, {
+          forSelfWorkflowCreate: request.action === 'pipeline.upsert'
+        })
       : { ownerIsAsking: false, turnReadExternalContent: false }
   const decision = evaluatePelagoGovernanceAccess({
     isOwnerCaller: false,

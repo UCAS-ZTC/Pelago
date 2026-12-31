@@ -75,8 +75,8 @@ export function buildPelagoDirectivePrompt(
         : rewriteTextFromStagedSharedFiles(record.acceptanceCriteria, activeFiles, options?.issuerHome)
   const reportLines = options?.useNativeCollabTools
     ? [
-        `When done, save deliverable files in your Shared Deliverable Workspace and call \`delegation_report\` with \`delegation_id: "${record.delegationId}"\`, a concise \`summary\`, and optional \`deliverable_paths\` / \`checks\` / \`artifact_ids\`.`,
-        `If something you need is missing (a number, a name, a choice) or unclear, ask first instead of handing in a guess or a placeholder, via \`delegation_ask\` (\`question\`, optional \`options\`), finish any unaffected parts, then pause for the answer — the task stays in progress while you wait.`,
+        `When done, save deliverable files in your Shared Deliverable Workspace and call \`delegation_report\` (in the same language as the task) with \`delegation_id: "${record.delegationId}"\`, a concise \`summary\`, and optional \`deliverable_paths\` / \`checks\` / \`artifact_ids\`.`,
+        `Decide creative/content choices yourself and note them on delivery; only ask via \`delegation_ask\` (\`question\`, optional \`options\`) when concrete facts (numbers, names, prices) are missing or unclear, finish unaffected parts, then pause — the task stays in progress while you wait.`,
         `To share a brief one-sentence progress update (no invented percentages), call \`delegation_progress\` (\`note\`).`,
         `Reserve \`delegation_escalate\` (\`delegation_id: "${record.delegationId}"\`, \`reason\`, \`severity: "blocker"\`) for when the task truly cannot continue.`,
         ...(options?.fallbackCliReport
@@ -86,8 +86,8 @@ export function buildPelagoDirectivePrompt(
           : [])
       ]
     : [
-        `When done, save deliverable files in your Shared Deliverable Workspace and report in ONE standalone command (no \`&&\` or \`;\`; no double quotes inside single quotes): \`${BOT_ORCA_CLI} bot report --delegation ${record.delegationId} (--summary "<deliverable>" | --summary-file <path>) [--deliverables "<abs-path1,abs-path2>"] [--checks "a; b" | --checks-file <path>] [--artifacts "<art_id1,art_id2>"]\``,
-        `If something you need is missing (a number, a name, a choice) or unclear, ask first instead of handing in a guess or a placeholder, (\`${BOT_ORCA_CLI} bot delegation ask --question "<one sentence>" [--option "<choice>"]...\`), finish any unaffected parts, then pause for the answer — the task stays in progress while you wait.`,
+        `When done, save deliverable files in your Shared Deliverable Workspace and report (in the same language as the task) in ONE standalone command (no \`&&\` or \`;\`; no double quotes inside single quotes): \`${BOT_ORCA_CLI} bot report --delegation ${record.delegationId} (--summary "<deliverable>" | --summary-file <path>) [--deliverables "<abs-path1,abs-path2>"] [--checks "a; b" | --checks-file <path>] [--artifacts "<art_id1,art_id2>"]\``,
+        `Decide creative/content choices yourself and note them on delivery; only ask (\`${BOT_ORCA_CLI} bot delegation ask --question "<one sentence>" [--option "<choice>"]...\`) when concrete facts (numbers, names, prices) are missing or unclear, finish unaffected parts, then pause — the task stays in progress while you wait.`,
         `To share a brief one-sentence progress update (no invented percentages): \`${BOT_ORCA_CLI} bot delegation progress --note "<what you are doing now>"\`.`,
         `Reserve \`${BOT_ORCA_CLI} bot escalate --delegation ${record.delegationId} --reason "<blocker>"\` for when the task truly cannot continue.`
       ]

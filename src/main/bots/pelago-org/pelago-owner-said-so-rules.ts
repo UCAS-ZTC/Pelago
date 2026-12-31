@@ -18,6 +18,7 @@ import {
   parsePositiveOrderClause,
   parseStrictDeleteClause
 } from './pelago-owner-said-so-grammar'
+import { matchQuestionPairedRelativeDelete } from './pelago-owner-said-so-questions'
 
 export { hasNegationOrHoldOrQuestion, stripQuotedAndCodeBlocks }
 
@@ -26,6 +27,8 @@ export type OwnerVerifiedMessage = {
   sessionId: string
   text: string
   observedAt?: number
+  /** When this message is the owner's verified answer to a question card or delegation_ask. */
+  questionContext?: string
 }
 
 export type OwnerSaidSoGitPushSpec = {
@@ -220,6 +223,18 @@ export function matchOwnerSaidSo(
     }
     if (hasNegationOrHoldOrQuestion(clean, request.actionKind)) {
       return null
+    }
+    if (
+      msg.questionContext &&
+      matchQuestionPairedRelativeDelete(clean, msg.questionContext, request)
+    ) {
+      return {
+        messageId: msg.messageId,
+        sessionId: msg.sessionId,
+        excerpt: clean.replace(/\s+/g, ' ').trim().slice(0, 120),
+        boundary: request.boundary,
+        ...(request.destination ? { destination: request.destination } : {})
+      }
     }
     const masked = maskInlineQuotes(clean, targetTokens)
     const clauses = splitIntoClauses(masked)

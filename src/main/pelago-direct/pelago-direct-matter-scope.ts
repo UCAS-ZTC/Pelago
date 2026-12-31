@@ -11,9 +11,9 @@ import { commandReadings, type CommandReading } from './pelago-direct-command-wo
 import { isSensitiveOrDestructiveMcpTool } from './pelago-direct-mcp-readonly'
 import type { PelagoDirectMcpToolMeta } from './pelago-direct-mcp-schema'
 import { isWebPageRead } from './pelago-direct-web-page-read'
+import { isPlainOwnHomeFile } from './pelago-direct-own-delete-parse'
 import {
   type DirectReadScope,
-  isPlainEmployeeFile,
   isProtectedPlace
 } from './pelago-direct-plain-read'
 import { inspectCommandScripts } from './pelago-direct-script-inspect'
@@ -150,6 +150,6 @@ export function isRestorablePlainDelete(input: {
     Boolean(input.snapshot?.blobId) &&
     input.snapshot?.irreversible !== true &&
     !EMPLOYEE_IDENTITY_FILE_RE.test(input.filePath) &&
-    isPlainEmployeeFile(input.filePath, input.scope)
+    isPlainOwnHomeFile(input.filePath, input.scope)
   )
 }

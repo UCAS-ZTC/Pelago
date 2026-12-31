@@ -47,9 +47,19 @@ const SPECS: Readonly<Record<string, GovernedFlagSpec>> = {
 }
 
 const EVENT_RULE_SPECS: Readonly<Record<string, GovernedFlagSpec>> = {
-  // Not `--file`: it reads a file no one has looked at.
+  // Inline flags are verified directly; `--file` is checked separately by `pelago-direct-event-rule-file.ts`.
   upsert: {
-    valueFlags: new Set(['--name', '--on', '--wake-bot', '--prompt', '--when', '--cooldown', '--id', '--reason']),
+    valueFlags: new Set([
+      '--name',
+      '--description',
+      '--on',
+      '--wake-bot',
+      '--prompt',
+      '--when',
+      '--cooldown',
+      '--id',
+      '--reason'
+    ]),
     boolFlags: new Set(['--json'])
   },
   toggle: { valueFlags: new Set(['--id', '--enabled', '--reason']), boolFlags: new Set(['--json']) },

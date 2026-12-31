@@ -132,6 +132,6 @@ export function evaluatePipelineGovernanceAccess(params: {
   }
 
   return deny(
-    `${bot.name} is not authorized to set up or change this workflow. You may hand in a plan of your own when the owner asks for it in this chat and every step is yours, without commands, files or messages to others. For anything else, ask your manager or the Chief of Staff.`
+    `${bot.name} is not authorized to set up or change this workflow. You may hand in a plan of your own when the owner asks for it in this chat and every step is yours, without commands, files or messages to others. For anything else, ask your manager or the Chief of Staff. If refused, tell the owner plainly — never quietly substitute a scheduled task or other workaround.`
   )
 }
