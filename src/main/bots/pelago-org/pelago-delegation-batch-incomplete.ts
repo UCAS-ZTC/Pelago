@@ -4,6 +4,7 @@ import { AGENT_SESSION_MAX_NEW_OPERATION_AGE_MS } from '../../../shared/agent-se
 import { inlineUntrusted } from '../../../shared/quoted-text-fence'
 import type { PelagoDelegationRecord } from '../../../shared/ztc-bots/pelago-delegation-contract'
 import { BOT_ORCA_CLI } from '../bot-preamble'
+import { callsPelagoTools } from '../ztc-shared/pelago-calls-tools'
 import {
   batchInterimScopeKey,
   resolveHasSuperiorForDelegation
@@ -149,7 +150,7 @@ export async function notifyIncompleteExpectedBatchesOnIssuerTurnEnd(
       dispatchedCount: siblings.length,
       expectedCount: batch.expectedCount,
       hasSuperior,
-      useNativeCollabTools: issuer.agent === 'pelago-direct'
+      useNativeCollabTools: callsPelagoTools(issuer.agent)
     })
     const messageId = buildBatchIncompleteWakeMessageId(
       scope,

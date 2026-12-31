@@ -1,5 +1,6 @@
 // Fan-Out / Fan-In batch barrier, fail-fast circuit-breaker, and busy-superior batch deferral.
 import type { PelagoDelegationRecord } from '../../../shared/ztc-bots/pelago-delegation-contract'
+import { callsPelagoTools } from '../ztc-shared/pelago-calls-tools'
 import { buildBatchCompleteWakeMessageId } from './pelago-delegation-batch-incomplete'
 import {
   persistOverflowSummaries,
@@ -171,7 +172,7 @@ export async function notifyBatchBarrierIfCompleteUnlocked(
         target.bot,
         target.sessionId,
         buildPelagoBatchCompletePrompt(delegation.batchId, enrichedSiblings, botsById, {
-          useNativeCollabTools: target.bot.agent === 'pelago-direct',
+          useNativeCollabTools: callsPelagoTools(target.bot.agent),
           liveHashesByDelegationId,
           hasSuperior,
           ...(options?.allowIncompleteTimeout && missingExpectedCount > 0

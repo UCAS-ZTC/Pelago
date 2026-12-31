@@ -7,7 +7,10 @@ import type {
 } from '../../../orchestration/db/orchestration-records'
 import { MESSAGE_TYPES } from '../../../orchestration/db/orchestration-records'
 
-import { isPelagoDirectRecipient } from '../../../orchestration/mailbox/formatting/message-formatting'
+import {
+  formatNativeTeammateReplyCall,
+  resolveRecipientReplyMode
+} from '../../../orchestration/mailbox/formatting/message-formatting'
 import { OrchestrationError } from '../../../orchestration/orchestration-error'
 
 const MESSAGE_TYPE_SET = new Set<string>(MESSAGE_TYPES)
@@ -176,15 +179,12 @@ export function supportedLegacyHints(
   ) {
     return []
   }
-  if (
-    isPelagoDirectRecipient({
-      toHandle: principal.terminal_handle,
-      recipientAgent: options?.recipientAgent
-    })
-  ) {
-    return [
-      `call native tool teammate_reply({ message_id: "${message.id}", body: "..." }) \u2014 NEVER invoke run_shell with orchestration reply`
-    ]
+  const replyMode = resolveRecipientReplyMode({
+    toHandle: principal.terminal_handle,
+    recipientAgent: options?.recipientAgent
+  })
+  if (replyMode !== 'cli') {
+    return [formatNativeTeammateReplyCall(replyMode, message.id, '...')]
   }
   return [
     `${cliCommand} orchestration reply --id ${message.id} --from ${principal.terminal_handle} --body "..."`

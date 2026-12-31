@@ -1,6 +1,10 @@
 // Stall watchdog sweep and unavailable-subordinate fail-fast escalation handlers.
 import type { PelagoDelegationRecord } from '../../../shared/ztc-bots/pelago-delegation-contract'
 import { botHomeFolder } from '../bot-home'
+import {
+  callsPelagoTools,
+  usesToolEntrancePromptFallback
+} from '../ztc-shared/pelago-calls-tools'
 import { scrubDirectToolText } from '../../pelago-direct/pelago-direct-output-sanitizer'
 import { buildPelagoDirectivePrompt, buildPelagoRetryNote } from './pelago-delegation-prompts'
 import {
@@ -103,7 +107,8 @@ export async function sweepStalledPelagoDelegations(
             : null
           const rootForStall = resolveOptionalBotsRoot(deps.botsRoot)
           const retryPrompt = `${buildPelagoDirectivePrompt(candidate, issuer, {
-            useNativeCollabTools: retryRoute.bot.agent === 'pelago-direct',
+            useNativeCollabTools: callsPelagoTools(retryRoute.bot.agent),
+            fallbackCliReport: usesToolEntrancePromptFallback(retryRoute.bot.agent),
             issuerHome: issuer && issuer.folder && rootForStall ? botHomeFolder(issuer, rootForStall) : undefined
           })}\n\n${buildPelagoRetryNote(`Previous attempt stalled: ${stallErr}`)}`
           try {

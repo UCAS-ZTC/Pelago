@@ -1,6 +1,7 @@
 // Semantic outside-tool matcher, disambiguator, and safe blocked-tool candidate formatter for `approval_request`.
 import type { Bot } from '../../../shared/bot-types'
 import type { PelagoMatterRequestTargetKind } from '../../../shared/ztc-bots/pelago-matter-request-contract'
+import { callsPelagoTools } from '../ztc-shared/pelago-calls-tools'
 
 export type UseToolCandidate = {
   targetKind: Extract<
@@ -94,7 +95,7 @@ export function formatMatterRequestCommand(
   requestName: string
 ): string {
   const safeName = requestName.replace(/["\r\n]/g, ' ').trim()
-  if (botAgent === 'pelago-direct') {
+  if (callsPelagoTools(botAgent)) {
     return `approval_request({ kind: "${kind}", what: "${safeName}", why: "<brief reason>" })`
   }
   return `pelago bot approval request --kind ${kind} --what "${safeName}" --why "<brief reason>"`

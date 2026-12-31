@@ -14,7 +14,7 @@ import {
 } from '../../shared/orchestration/mailbox/paired-sender-name'
 import { selfNamedSenderName } from '../../shared/orchestration/mailbox/sender-address-name'
 import { AUTOMATION_EVENT_SOURCE_NAMES } from '../automations/automation-event-prompt'
-import { isPelagoDirectRecipient } from '../runtime/orchestration/mailbox/formatting/message-formatting'
+import { formatRecipientReplyGuidance } from '../runtime/orchestration/mailbox/formatting/message-formatting'
 import { BOT_REQUEST_UNREAD_NOTE } from './bot-request-pending-view'
 
 /** What Orca keeps beside the mail: never written from the sender's own fields. */
@@ -217,14 +217,13 @@ export function botRequestView(
       next: `Use it in your own work if it bears on it. If it needs nothing from you, stay silent with ${BOT_QUIET_MARKER}.`
     }
   }
-  const useNativeReply = isPelagoDirectRecipient({
-    botId: record.toBotId,
-    recipientAgent: options?.recipientAgent
-  })
   const reply = (body: string) =>
-    useNativeReply
-      ? `call native tool teammate_reply({ message_id: "${messageId}", body: "${body}" }) \u2014 NEVER invoke run_shell with orchestration reply`
-      : `orca orchestration reply --id ${messageId} --body "${body}"`
+    formatRecipientReplyGuidance(
+      { botId: record.toBotId, recipientAgent: options?.recipientAgent },
+      messageId,
+      body,
+      `orca orchestration reply --id ${messageId} --body "${body}"`
+    )
   const kind =
     record.purpose === 'handoff'
       ? 'handoff: the job is yours now'
@@ -314,56 +313,11 @@ export function botAnswerView(
   return { from: record.toBotName, answers: `your ${record.purpose}`, next }
 }
 
-/** Why a bot request ended without an answer: its turn ended or failed, or it was never read. */
-export const BOT_REQUEST_DROP_REASONS = [
-  'paused',
-  'deleted',
-  'new-chat',
-  'chat-deleted',
-  'withdrawn',
-  'unpaired'
-] as const
-export type BotRequestNoticeWhy =
-  | 'ended'
-  | 'failed'
-  | 'failed-continues'
-  | (typeof BOT_REQUEST_DROP_REASONS)[number]
-
-/** Why a request came back with no answer, for the sender to act on. */
-export function botRequestUnansweredText(
-  record: BotRequestRecord,
-  why: BotRequestNoticeWhy,
-  /** On a failure: why, as its chat words it; absent when the host recorded no reason. */
-  failure?: string
-): string {
-  const bot = record.toBotName
-  const failedTurn = `${bot}'s turn failed${failure ? `: ${failure}` : ' with an error.'}`
-  // Orca continues the turn itself after the reset: redoing it now would do the work twice.
-  if (why === 'failed-continues') {
-    return `${failedTurn} Your ${record.purpose} hasn't been handled yet; ${bot} continues on its own when the limit resets, so don't redo it.`
-  }
-  // A handoff it read is its job now: no reply yet isn't a refusal.
-  if (why === 'ended' && record.purpose === 'handoff' && (record.group || answeredOnCard(record))) {
-    return `${bot} read your handoff and ended its turn without a reply; the job is still ${bot}'s, so don't redo it or call it dropped. ${record.group ? `The room shows ${bot}'s turn.` : `Your owner's card reads that ${bot} has it.`}`
-  }
-  const what =
-    why === 'ended'
-      ? `${bot} ended its turn without answering your ${record.purpose}`
-      : why === 'failed'
-        ? `${failedTurn} It ended without answering your ${record.purpose}`
-        : why === 'new-chat'
-          ? `${bot} started a new Chat before it read your ${record.purpose}`
-          : why === 'withdrawn'
-            ? `${bot}'s owner removed your ${record.purpose} before ${bot} read it`
-            : why === 'chat-deleted'
-              ? `${bot}'s chat was deleted before it read your ${record.purpose}`
-              : why === 'unpaired'
-                ? `${bot}'s owner unpaired its computer from this one before ${bot} answered your ${record.purpose}`
-                : `${bot} was ${why} before it read your ${record.purpose}`
-  return record.fromWorker
-    ? `${what}, so do it yourself or tell ${record.fromBotName} that ${bot} couldn't take it.`
-    : `${what}, so do it yourself or tell ${askersOf(record)} that ${bot} couldn't take it.`
-}
+export {
+  BOT_REQUEST_DROP_REASONS,
+  botRequestUnansweredText,
+  type BotRequestNoticeWhy
+} from './bot-request-unanswered'
 
 /** A bot request's mail payload: its view, and any store images claimed for the receiving chat
  *  (`send --item --file`), delivered as that chat's image blocks. */

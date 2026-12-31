@@ -9,6 +9,7 @@ import {
   onExecutionApprovalPendingChanged
 } from '../../bots/pelago-org/pelago-exec-approval-registry'
 import { botToolRelay } from '../../bots/tool-relay/bot-tool-relay'
+import { recordToolEntranceEnabled } from '../../bots/ztc-shared/pelago-calls-tools'
 import { readZtcSharedDefaults } from '../../bots/ztc-shared/ztc-shared-defaults-and-skills'
 import { employeeOfSession } from '../../employee-actions/employee-tool-context'
 import { runEmployeeToolRequest } from '../../employee-actions/employee-tool-request'
@@ -84,6 +85,10 @@ export function installToolEntrance(runtime: OrcaRuntimeService): ToolEntrance {
   })
   installed = { runtime, entrance, resultTurns, leftOpen, readLeftOpen }
   botToolRelay.toolEntrance = entrance
+  // Prime the synchronous tool-entrance flag once on mount; unreadable defaults stay off.
+  void readZtcSharedDefaults().catch(() => {
+    recordToolEntranceEnabled(false)
+  })
   return entrance
 }
 
@@ -159,6 +164,9 @@ export async function stopAutomaticToolRequests(runtime: OrcaRuntimeService): Pr
 /** Requests an earlier run of the app left open: each chat is told once what is known about them. */
 export async function reconcileToolEntranceOnStartup(runtime: OrcaRuntimeService): Promise<void> {
   installToolEntrance(runtime)
+  await readZtcSharedDefaults().catch(() => {
+    recordToolEntranceEnabled(false)
+  })
   const { leftOpen, readLeftOpen, resultTurns } = installed!
   await readLeftOpen()
   for (const sessionId of new Set([...leftOpen.values()].map((row) => row.sessionId))) {

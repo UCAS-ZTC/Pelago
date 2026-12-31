@@ -8,6 +8,7 @@ import { isBotGroupMemberSession } from '../../../../../../shared/bots/bot-group
 import type { OrchestrationPartyIdentity } from '../../../../../../shared/orchestration/mailbox/orchestration-party-identity'
 import { botRequestRefusal, botNotFound } from '../../../../../bots/bot-request-policy'
 import { botOfSession } from '../../../../../bots/bot-session-tabs'
+import { callsPelagoTools } from '../../../../../bots/ztc-shared/pelago-calls-tools'
 import type { Bot } from '../../../../../../shared/bot-types'
 import type { BotItemRecord } from '../../../../../bots/bot-items-schema'
 import type { BotItemsRemote } from '../../../../../bots/bot-items-ops'
@@ -124,7 +125,7 @@ export async function statusNoteInstead(
       : null
     const asker = { id: target.id, name: target.name, sessionId: askerSessionId }
     await assertNoWaitingAsk(runtime.getOrchestrationDb(), store, asker, bot.id, sessionId, named, {
-      isPelagoDirect: bot.agent === 'pelago-direct'
+      isPelagoDirect: callsPelagoTools(bot.agent)
     })
   }
   const receipt = await recordBotStatusNote(runtime, { ...acting, bot, sessionId }, target, {
@@ -194,7 +195,7 @@ async function statusItem(
     }
     return item
   }
-  const isPelagoDirect = acting.bot.agent === 'pelago-direct'
+  const isPelagoDirect = callsPelagoTools(acting.bot.agent)
   if (acting.worker) {
     const linked = await store.list({
       botId: acting.bot.id,

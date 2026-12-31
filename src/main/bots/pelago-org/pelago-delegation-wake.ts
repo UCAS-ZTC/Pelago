@@ -7,6 +7,7 @@ import {
 } from '../../../shared/ztc-bots/pelago-delegation-contract'
 import type { PelagoDepartmentRecord } from '../../../shared/ztc-bots/pelago-department-schema'
 import { resolveEscalationTargetBot } from '../../../shared/ztc-bots/pelago-org-tree'
+import { callsPelagoTools } from '../ztc-shared/pelago-calls-tools'
 import {
   buildPelagoSuperiorWakePrompt,
   type PelagoSuperiorWakeKind
@@ -135,7 +136,7 @@ export async function wakeDelegationSuperior(
     assignee?.name ?? effectiveDelegation.assigneeBotId,
     kind,
     detail,
-    { useNativeCollabTools: target.bot.agent === 'pelago-direct', liveHashes, hasSuperior }
+    { useNativeCollabTools: callsPelagoTools(target.bot.agent), liveHashes, hasSuperior }
   )
   await sendDelegationWakeWithExternalTaint(
     deps,

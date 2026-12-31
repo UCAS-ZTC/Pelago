@@ -1,6 +1,7 @@
 // Pure prompt rendering (preserving bounded multiline diffs/feedback safely fenced), model override lookup, and output scrubbing.
 import type { BotAgent } from '../../../shared/bot-types'
 import { BOT_ORCA_CLI } from '../bot-cli-command'
+import { callsPelagoTools } from '../ztc-shared/pelago-calls-tools'
 import { readableAnswer } from './pelago-pipeline-data-words'
 import { fenceQuotedText } from '../../../shared/quoted-text-fence'
 import type { PelagoPipelineModelOverride } from '../../../shared/ztc-bots/pelago-pipeline-contract'
@@ -233,7 +234,7 @@ export function renderPipelineStepPrompt(
 /** A step that lacks something handed its question on as its result, and the next step worked with it. */
 export function askInsteadOfGuessingNote(agent: BotAgent): string {
   const how =
-    agent === 'pelago-direct'
+    callsPelagoTools(agent)
       ? 'ask with the native `delegation_ask` tool (`question`)'
       : `run \`${BOT_ORCA_CLI} bot delegation ask --question "<your question>"\``
   return `[Pelago: this is one step of a workflow, and your final answer is its result. If something you need is missing (a number, a date, a choice), never hand in a question, a guess or a placeholder: ${how}, end your turn, and finish the step when the answer arrives in this chat.]`

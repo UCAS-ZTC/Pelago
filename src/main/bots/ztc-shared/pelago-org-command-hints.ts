@@ -8,6 +8,7 @@ import type { PelagoGovernancePolicy } from '../../../shared/ztc-bots/pelago-org
 import type { ResolvedPelagoOrgTerminology } from '../../../shared/ztc-bots/pelago-org-terminology'
 import { normalizeBotOrg } from '../../../shared/ztc-bots/pelago-org-tree'
 import { BOT_ORCA_CLI } from '../bot-cli-command'
+import { callsPelagoTools } from './pelago-calls-tools'
 
 /** The same for every employee; it stands in every prompt, so it stays this short. */
 const WORKFLOW_PLAN_RULE =
@@ -64,7 +65,9 @@ export function buildPelagoHierarchyCommandHints(input: {
     input
   const selfOrg = normalizeBotOrg(self)
   const auth = effectiveBotAuthority(self, policy)
-  const useNativeCollab = (sessionAgent ?? self.agent) === 'pelago-direct'
+  const activeAgent = sessionAgent ?? self.agent
+  const isDirect = activeAgent === 'pelago-direct'
+  const useNativeCollab = callsPelagoTools(activeAgent)
   const hints: string[] = []
 
   if (
@@ -211,10 +214,12 @@ export function buildPelagoHierarchyCommandHints(input: {
   }
 
   hints.push(
-    useNativeCollab
+    isDirect
       ? '- **Reply to incoming teammate messages (Native Tool)**: Call `teammate_reply` (`message_id`, `body`) — NEVER invoke `run_shell` with `orchestration reply` or `orchestration send`.'
-      : `- **Reply to incoming teammate messages**: Run \`${BOT_ORCA_CLI} orchestration reply --id <message-id> --body "<reply>"\`.`,
-    buildIsolatedCodeChangesHint(useNativeCollab, sessionAgent ?? self.agent)
+      : useNativeCollab
+        ? '- **Reply to incoming teammate messages (Tool)**: Call `teammate_reply` (`message_id`, `body`).'
+        : `- **Reply to incoming teammate messages**: Run \`${BOT_ORCA_CLI} orchestration reply --id <message-id> --body "<reply>"\`.`,
+    buildIsolatedCodeChangesHint(useNativeCollab, activeAgent)
   )
   return hints
 }
