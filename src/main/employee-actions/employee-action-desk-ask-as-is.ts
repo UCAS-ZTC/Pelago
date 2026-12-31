@@ -1,4 +1,5 @@
 // Fallback "ask as is" proposal builders and external-read grant inference for non-Direct engines.
+import { resolve } from 'node:path'
 import type { PelagoApprovalBoundary, PelagoBoundaryActionKind } from '../../shared/ztc-bots/pelago-approval-boundary'
 import type { PelagoExternalReadGrant } from '../../shared/ztc-bots/pelago-governance-contract'
 import type { PelagoGovernancePolicy } from '../../shared/ztc-bots/pelago-org-schema'
@@ -13,7 +14,10 @@ import {
 } from '../pelago-direct/pelago-direct-governance-policy'
 import type { PelagoDirectMcpToolMeta } from '../pelago-direct/pelago-direct-mcp-schema'
 import type { DirectToolDispatchContext } from '../pelago-direct/pelago-direct-tool-dispatch-helpers'
+import { isRealPathInsideWritableFoldersSync } from '../pelago-direct/pelago-direct-git-push-dir'
+import { classifyShellMatter } from '../pelago-direct/pelago-direct-unclear-command'
 import { buildExecutionApprovalRequest } from '../pelago-direct/pelago-direct-tool-exec-proposal'
+import { inspectScriptsForSheet } from '../pelago-direct/pelago-direct-script-sheet'
 import type { EmployeeActionRequest } from './employee-action'
 import type { EmployeeActionVerdict, EmployeeToolCall } from './employee-action-rules'
 
@@ -121,9 +125,34 @@ export async function buildAskAsIsApprovalSheet(input: {
       ? asked('outside_folder', 'outside_folder_read', externalReadGrant.path)
       : verdict.isTool && verdict.label.trim()
         ? asked('outside_tool', 'outside_tool', `${request.engine}: ${call.tool}`)
-        : asked('unclear', 'unclear'))
+        : (askedByName(verdict.command, request, ctx, governancePolicy) ?? asked('unclear', 'unclear')))
   })
   return { call, decision, waitNotice: built.waitNotice, sheet: built.request }
+}
+
+/** A plain command nobody can judge is asked about by its name here too; anything else is handed back. */
+function askedByName(
+  command: string | undefined,
+  { action }: EmployeeActionRequest,
+  scope: DirectToolDispatchContext,
+  governancePolicy: PelagoGovernancePolicy
+): ReturnType<typeof asked> | null {
+  const cwd = action.kind === 'command' ? action.cwd : undefined
+  const folder = resolve(scope.launchDirectory ?? '', cwd ?? '.')
+  // Run from another folder, the same words mean other files.
+  if (!command || !isRealPathInsideWritableFoldersSync(folder, { launchDirectory: scope.launchDirectory }).ok) {
+    return null
+  }
+  const { boundary, boundaryDetail, boundaryTarget } = classifyShellMatter({
+    command,
+    cwd,
+    scope,
+    governancePolicy,
+    inspectCommandScripts: inspectScriptsForSheet
+  })
+  return boundary && boundaryDetail && boundaryTarget && !/^(?:unclear|secret)$/.test(boundary)
+    ? asked(boundary, boundaryDetail.actionKind, boundaryTarget)
+    : null
 }
 
 const asked = (boundary: PelagoApprovalBoundary, actionKind: PelagoBoundaryActionKind, target?: string) => ({

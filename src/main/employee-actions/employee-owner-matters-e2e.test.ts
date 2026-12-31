@@ -12,7 +12,7 @@ import {
   createCompanyBench
 } from './employee-company.test-fixture'
 
-const FORM = 'https://forms.example.com/order'
+const FORM = 'https://forms.example.com/contact'
 const WORDS = `Open ${FORM}, fill in the name and submit the form.`
 
 let bench: CompanyBench
@@ -27,7 +27,7 @@ beforeEach(async () => {
     peekTarget: () => ({
       hasOpenPage: true,
       currentUrl: FORM,
-      pageTitle: 'Order',
+      pageTitle: 'Contact us',
       challengeDetected: false,
       element: { ref: 'e1', tag: 'button', role: 'button', label: 'Submit' },
       filledIn: [{ label: 'Name', value: 'Lin' }]

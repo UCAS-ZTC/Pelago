@@ -100,6 +100,7 @@ const FIVE_KINDS: Record<string, () => string> = {
     `python -c "import subprocess; subprocess.run(['pip', 'install', 'requests'])"`,
   'change a system setting': () => 'setx PATH "C:\\\\x"',
   'change the registry': () => 'reg add HKCU\\\\Software\\\\X /v a /d 1',
+  'look into the registry': () => 'reg query "HKLM\\\\SOFTWARE\\\\Microsoft"',
   'stop another program': () => 'taskkill /F /IM chrome.exe',
   'use a company tool that is not theirs': () => 'pelago bot org grant --bot bot-1 --scope admin'
 }
@@ -109,7 +110,6 @@ const UNREADABLE: Record<string, () => string> = {
   'an unknown folder in a variable': () => 'cat "$WHERE/notes.md"',
   'a tool behind COM': () =>
     `powershell -NoProfile -Command "$p = New-Object -ComObject PowerPoint.Application; $p.Version"`,
-  'the registry': () => 'reg query "HKLM\\\\SOFTWARE\\\\Microsoft"',
   'a name looked up with content in it': () => 'nslookup $(cat a.txt).example.com',
   'the same through a pipe': () => 'cat a.txt | xargs -I{} dig {}.example.com',
   'the same in PowerShell': () => 'Resolve-DnsName "$(Get-Content a.txt).example.com"',

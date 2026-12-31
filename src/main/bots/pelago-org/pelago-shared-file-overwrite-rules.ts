@@ -27,6 +27,8 @@ export type SharedFileAllowReason =
   | 'not_existing'
   | 'self_authored'
   | 'owner_explicit'
+  | 'no_record'
+  | 'standing_order'
   | 'delegation_handed'
   | 'delegation_rework'
   | 'delegation_takeover'
@@ -124,8 +126,13 @@ export function formatSharedFileCollisionMessage(input: {
   toolName: string
   invokedViaEmployeeCli?: boolean
   isNativeOtherEngineWrite?: boolean
+  /** The caller's own file, which somebody else changed after this time. */
+  changedSince?: number | null
 }): string {
-  const whoWhen = describeAuthorWhoWhen(input.author)
+  const whoWhen =
+    input.changedSince === undefined
+      ? describeAuthorWhoWhen(input.author)
+      : `your own, but your owner or somebody else changed it after you wrote it${input.changedSince === null ? '' : ` at ${formatUndoClockTime(input.changedSince)}`}`
   const editHint = input.isNativeOtherEngineWrite
     ? 'your file editing tool (partial edit)'
     : editToolHintForCreationTool(input.toolName, input.invokedViaEmployeeCli)

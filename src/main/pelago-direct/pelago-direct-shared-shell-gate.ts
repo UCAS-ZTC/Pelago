@@ -97,7 +97,24 @@ export async function isOwnSharedDelete(
   )
 }
 
+const UNREAD =
+  'Nothing was run. Which files of the shared folder this touches could not be found out. Name each file in full, one step at a time.'
+
+/** Never throws: a check that fails is no yes and no question, the command is handed back. */
 export async function judgeSharedShellFiles(
+  command: string,
+  cwd: string | undefined,
+  ctx: Ctx
+): Promise<SharedShellVerdict | null> {
+  try {
+    return await judgeFiles(command, cwd, ctx)
+  } catch (error) {
+    console.warn('[shared-files] a command could not be checked', error)
+    return { refusal: UNREAD, own: [], ownDeletes: [], others: [] }
+  }
+}
+
+async function judgeFiles(
   command: string,
   cwd: string | undefined,
   ctx: Ctx

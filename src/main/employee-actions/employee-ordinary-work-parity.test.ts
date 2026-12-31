@@ -158,11 +158,14 @@ const ORDINARY_COMMANDS: readonly string[] = [
   'powershell -File clean.ps1',
   'bash clean.sh',
   './clean.sh',
+  // An own file, saved before it is emptied
+  'clc notes.md',
   'python -c "import clean_helper; print(clean_helper.double(21))"'
 ]
 
 /** The owner's to decide. */
 const OWNER_COMMANDS: readonly string[] = [
+  'spps -Name node',
   'rm -rf memory',
   'rm -r notes',
   'git push origin main',
@@ -201,8 +204,6 @@ const HANDED_BACK_COMMANDS: readonly string[] = [
   'iex "echo hi"',
   'icm -ScriptBlock { whoami }',
   'saps calc.exe',
-  'spps -Name node',
-  'clc notes.md',
   'sal mycmd rm',
   'bash bad_rm.sh',
   './bad_rm.sh',

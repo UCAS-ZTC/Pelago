@@ -286,7 +286,7 @@ describe('accept/grants.md — all 18 mandatory pairs', () => {
     setHostControlledBrowserBridge({
       peekTarget: () => ({
         hasOpenPage: true,
-        currentUrl: 'https://shop.example.com/cart',
+        currentUrl: 'https://shop.example.com/address',
         pageTitle: 'Shop',
         challengeDetected: false,
         element: currentEl,

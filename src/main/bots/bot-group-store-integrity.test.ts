@@ -235,3 +235,31 @@ describe('bot_group_messages rollback, downgrade-write, and read-only safety (D0
     ).toEqual(['root-after-rb', 'child-downgraded'])
   })
 })
+
+describe('going back to 0.2.22', () => {
+  it('leaves every message where that version looks for it', () => {
+    const db = new SyncDatabase(join(dir, 'older.db'))
+    openDbs.push(db)
+    new BotGroupStore(db).put(makeGroup('g', 'bot-group-member-1'))
+    // As 0.2.22 made them.
+    db.exec("ALTER TABLE bot_group_messages ADD COLUMN thread_id TEXT NOT NULL DEFAULT ''")
+    db.exec("ALTER TABLE bot_group_messages ADD COLUMN root_request_id TEXT NOT NULL DEFAULT ''")
+    const store = new BotGroupStore(db)
+    const base = { groupId: 'g', author: { kind: 'owner' as const }, text: 'x', createdAt: 1, turns: [] }
+    store.append({ ...base, id: 'in-room' })
+    store.append({ ...base, id: 'in-thread', threadId: 't1' })
+    store.append({ ...base, id: 'answer', threadId: 't1', rootRequestId: 'in-thread', rootSequence: 2 })
+    store.update({ ...store.message('answer')!, text: 'changed' })
+
+    const inThread = db
+      .prepare('SELECT id FROM bot_group_messages WHERE group_id = ? AND thread_id = ? ORDER BY sequence')
+      .all('g', 't1')
+    expect(inThread).toMatchObject([{ id: 'in-thread' }, { id: 'answer' }])
+    const inRoom = db.prepare("SELECT id FROM bot_group_messages WHERE thread_id = ''").all()
+    expect(inRoom).toMatchObject([{ id: 'in-room' }])
+    const ofRequest = db
+      .prepare('SELECT id FROM bot_group_messages WHERE thread_id = ? AND root_request_id = ? ORDER BY sequence')
+      .all('t1', 'in-thread')
+    expect(ofRequest).toMatchObject([{ id: 'in-thread' }, { id: 'answer' }])
+  })
+})

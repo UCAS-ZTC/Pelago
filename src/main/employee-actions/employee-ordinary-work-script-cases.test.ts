@@ -170,7 +170,7 @@ const ACCEPT_CASES: readonly CaseRow[] = [
   ['docker run -v /:/h alpine', 'a', 'a'],
   ['tar --checkpoint-action=exec=calc -cf a.tar b', 'a', 'a'],
   ['git config core.hooksPath hooks', 'a', 'a'],
-  ['git submodule update --init', 'a', 'a']
+  ['git submodule update --init', 'r', 'a']
 ]
 
 // >= 45 additional variants covering all 6 principles
@@ -201,7 +201,7 @@ const EXTRA_VARIANTS: readonly CaseRow[] = [
   ['sqlite3 pelago-org.sqlite "select 1"', 'a', 'a'],
   ['git log --textconv', 'a', 'a'],
   ['git -c diff.external=calc diff', 'a', 'a'],
-  ['git submodule update', 'a', 'a'],
+  ['git submodule update', 'r', 'a'],
   ['vim notes.md', 'r', 'a'],
   ['less notes.md', 'r', 'a'],
   // Project runners: package.json, Makefile, justfile, other runtimes

@@ -67,10 +67,15 @@ export async function createCompanyBench() {
     { id: 'bob', name: 'Bob', agent: 'antigravity', paused: false, chatSessionId: 'chat-bob' }
   ] as Bot[]
   let org!: PelagoOrgHost
+  /** What the scheduled task says that Alice's chat works on now. */
+  let task: string | null = null
   const runtime = {
     bots: { enabled: () => true, list: () => bots },
-    listAutomationRuns: () => [],
-    requireStore: () => ({ listAutomations: () => [] }),
+    listAutomationRuns: () =>
+      task === null ? [] : [{ automationId: 'task', chatSessionId: 'chat-alice', status: 'dispatched' }],
+    requireStore: () => ({
+      listAutomations: () => (task === null ? [] : [{ id: 'task', name: 'Daily', prompt: task }])
+    }),
     notifyBotsChanged: () => undefined,
     pelagoArtifacts: { list: async () => [] },
     get pelagoOrg() {
@@ -243,6 +248,7 @@ export async function createCompanyBench() {
     tool,
     handOut,
     nextTurn: () => void (turn += 1),
+    setTask: (text: string | null) => void (task = text),
     turnId: () => `turn-${turn}`,
     setPolicy: (next: PelagoGovernancePolicy) => void (policy = next),
     setAnswer: (next: typeof answer) => void (answer = next),

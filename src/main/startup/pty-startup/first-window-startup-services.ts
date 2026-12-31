@@ -52,6 +52,15 @@ function startService(
   }
 }
 
+/** The window waits for a service that starts beside it, but never longer than this. */
+export function withFirstWindowTimeout(ready: Promise<void>): Promise<void> {
+  let timer: ReturnType<typeof setTimeout> | undefined
+  const timeout = new Promise<void>((resolve) => {
+    timer = setTimeout(resolve, FIRST_WINDOW_STARTUP_SERVICE_TIMEOUT_MS)
+  })
+  return Promise.race([ready, timeout]).finally(() => clearTimeout(timer))
+}
+
 /** Gate restored terminals on daemon/hook readiness. */
 export function startFirstWindowStartupServices({
   startDaemonPtyProvider,
@@ -63,12 +72,8 @@ export function startFirstWindowStartupServices({
   const daemon = startService('daemon PTY provider', startDaemonPtyProvider, onDaemonError)
   const hooks = startService('agent hook server', startAgentHookServer, onAgentHookServerError)
   const allServicesReady = Promise.all([daemon.ready, hooks.ready]).then(() => undefined)
-  let windowTimeout: ReturnType<typeof setTimeout> | null = null
   let failOpenTimeout: ReturnType<typeof setTimeout> | null = null
   const servicesSettled = allServicesReady.finally(() => {
-    if (windowTimeout) {
-      clearTimeout(windowTimeout)
-    }
     if (failOpenTimeout) {
       clearTimeout(failOpenTimeout)
     }
@@ -80,12 +85,7 @@ export function startFirstWindowStartupServices({
       resolve()
     }, LOCAL_PTY_STARTUP_FAIL_OPEN_TIMEOUT_MS)
   })
-  const firstWindowReady = Promise.race([
-    servicesSettled,
-    new Promise<void>((resolve) => {
-      windowTimeout = setTimeout(resolve, FIRST_WINDOW_STARTUP_SERVICE_TIMEOUT_MS)
-    })
-  ])
+  const firstWindowReady = withFirstWindowTimeout(servicesSettled)
   const localPtyReady = Promise.race([servicesSettled, failOpenReady])
   // Terminal destruction needs only daemon authority; optional hooks must not delay close.
   const localPtyProviderReady = Promise.race([daemon.ready, failOpenReady])

@@ -7,6 +7,7 @@ import type { MessageRow } from '../orchestration-records'
 import { MESSAGE_COLUMN_LIST } from '../row-column-lists'
 import {
   ensureBotGroupMessageIndexes,
+  fillOlderThreadColumns,
   patchBotGroupMessageTurn,
   pruneBotGroupMessages,
   runBotGroupSavepoint
@@ -94,6 +95,7 @@ export function appendBotGroupMessage(
     this.db
       .prepare('INSERT INTO bot_group_messages(id, group_id, record) VALUES (?, ?, ?)')
       .run(message.id, message.groupId, JSON.stringify(message))
+    fillOlderThreadColumns(this, message)
     for (const { requestId } of message.remoteAsks ?? []) {
       this.db.prepare('INSERT OR IGNORE INTO bot_group_remote_asks(request_id, message_id) VALUES (?, ?)').run(requestId, message.id)
     }
@@ -115,6 +117,7 @@ export function updateBotGroupMessage(this: OrchestrationDbConnection, { sequenc
   this.db
     .prepare('UPDATE bot_group_messages SET record = ? WHERE id = ? AND group_id = ?')
     .run(JSON.stringify({ ...message, turns }), message.id, message.groupId)
+  fillOlderThreadColumns(this, message)
 }
 
 export function retargetBotGroupMessage(this: OrchestrationDbConnection, messageId: string, operationId: string): void {

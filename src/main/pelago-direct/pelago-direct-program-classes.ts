@@ -60,9 +60,15 @@ const NPM_READONLY_SUBS = new Set(['ls', 'list', 'll', 'la', 'view', 'info', 'sh
 
 const SQLITE_DB_EXT_RE = /\.(?:db|sqlite|sqlite3)$/i
 const SQLITE_SENSITIVE_NAME_RE = /(?:^|\/)(?:pelago|orca|bot-tool|model-fabric|vault|secret|credential|auth|cookie|login|history|key|token|passwd|password)/i
-const SQLITE_DOT_EXEC_RE = /(?:^|[\r\n;])\s*\.(?:shell|system|load|read|excel|sh|sys)\b/i
-const SQLITE_PIPE_DOT_RE = /(?:^|[\r\n;])\s*\.(?:once|output|import|mode)\s+[^;\r\n]*\|/i
-const SQLITE_LOAD_EXT_RE = /\bload_extension\s*\(/i
+/** Commands of its shell that only show the database, or how it is shown. Any other opens, writes or starts something. */
+const SQLITE_SHOWS_RE =
+  /^\.(?:changes|databases|dbinfo|dump|echo|eqp|exit|explain|fullschema|headers?|help|indexes|indices|mode|nullvalue|print|quit|schema|separator|sha3sum|show|stats|tables|timeout|timer|version|width)(?=\s|$)[^|]*$/i
+/** SQL that reads, writes or loads another file than the database that is named. */
+const SQLITE_OTHER_FILE_RE =
+  /\b(?:readfile|writefile|edit|fsdir|lsmode|zipfile|sqlar_\w+|load_extension|fts3_tokenizer)["'`\]]?\s*\(|\b(?:from|join|into)\s+["'`[]?(?:fsdir|zipfile)\b|\battach\b|\bvacuum\b[^;]*\binto\b|\busing\s+["'`[]?(?:csv|zipfile|fileio)\b|\b(?:writable_schema|temp_store_directory|data_store_directory)\b/i
+const SQLITE_VALUE_FLAG_RE = /^--?(?:cmd|separator|newline|nullvalue|mmap|maxsize|lookaside|pagecache|heap|escape)$/
+/** `-A` packs and unpacks files, `-init` reads commands from one. */
+const SQLITE_FLAG_RE = /^--?(?:init|A\w*|archive|vfs\w*|zip)$/
 
 /** True when `rawPath` is an ordinary employee workspace database queried by `sqlite3` (not a Pelago/system/secret DB). */
 export function isOwnOrdinarySqliteDbArg(
@@ -84,13 +90,31 @@ export function isOwnOrdinarySqliteDbArg(
   return !SQLITE_SENSITIVE_NAME_RE.test(rel)
 }
 
+export const isOrdinaryDatabaseName = (name: string): boolean =>
+  SQLITE_DB_EXT_RE.test(name) && !SQLITE_SENSITIVE_NAME_RE.test(name)
+
+/** The same kind of database in a folder of somebody else that the employee may look into, such as a project. */
+export function isOrdinaryDatabaseElsewhere(path: string, folders: readonly string[]): boolean {
+  const place = posix.normalize(path.trim().replaceAll('\\', '/'))
+  const folder = folders.find((dir) => place.toLowerCase().startsWith(`${dir.toLowerCase().replace(/\/+$/, '')}/`))
+  const rel = folder === undefined ? '' : place.slice(folder.replace(/\/+$/, '').length + 1)
+  return isOrdinaryDatabaseName(rel) && !rel.split('/').some((seg) => seg.startsWith('.'))
+}
+
 export function sqliteNeedsAnswer(args: readonly string[]): boolean {
-  for (const a of args) {
-    if (/^-init$/i.test(a) || SQLITE_DOT_EXEC_RE.test(a) || SQLITE_PIPE_DOT_RE.test(a) || SQLITE_LOAD_EXT_RE.test(a)) {
-      return true
-    }
+  const named = args.filter((arg, i) => !arg.startsWith('-') && !SQLITE_VALUE_FLAG_RE.test(args[i - 1] ?? ''))
+  if (named.length < 2 && !args.some((arg) => /^--?(?:version|help)$/.test(arg))) {
+    // What it does comes through a pipe or from a file, where nobody sees it.
+    return true
   }
-  return false
+  // A comment between a name and its bracket changes nothing for the database.
+  const plain = args.map((arg) => arg.replace(/\/\*[\s\S]*?\*\/|--[^\r\n]*/g, (gap) => (/^--?\w+$/.test(arg) ? gap : ' ')))
+  return plain.some(
+    (arg) =>
+      SQLITE_FLAG_RE.test(arg) ||
+      SQLITE_OTHER_FILE_RE.test(arg) ||
+      arg.split(/[\r\n;]/).some((part) => /^\.[a-z]/i.test(part.trim()) && !SQLITE_SHOWS_RE.test(part.trim()))
+  )
 }
 
 export function tarNeedsAnswer(args: readonly string[]): boolean {

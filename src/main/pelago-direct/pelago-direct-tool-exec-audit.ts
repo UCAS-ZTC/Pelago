@@ -127,7 +127,7 @@ export async function capturePreExecutionAuditState(
     const gitBefore = await bridge.capturePreGitCommit({ command, worktreeId: ctx.worktreeId, cwd })
     const isLook = isAuditSkippedShellCommand(command, ctx, cwd)
     const workspaceBefore = isLook ? null : await captureWorkspaceFingerprint(ctx.launchDirectory).catch(() => null)
-    const sharedFiles = await sharedFilesBefore(command, cwd, ctx)
+    const sharedFiles = await sharedFilesBefore(command, cwd, ctx).catch(() => [])
     const sharedWatch = isLook ? null : await watchSharedFolders(command, cwd, ctx, sharedFiles).catch(() => null)
     return {
       approvedProposalId, ...standing, gitBefore, workspaceBefore, sharedFiles,

@@ -5,6 +5,7 @@ import {
   sanitizeControlledBrowserMultiline,
   sanitizeControlledBrowserSingleLine
 } from '../pelago-direct/pelago-direct-browser-guard'
+import { MONEY_PAGE_SOURCE } from '../pelago-direct/pelago-direct-browser-money'
 import {
   SENSITIVE_PAYMENT_OTP_DOM_HELPERS_JS,
   SHARED_CONTROLLED_BROWSER_DOM_HELPERS_JS
@@ -47,6 +48,8 @@ export type RawDomSnapshotResult = {
   captchaMarkers: string[]
   loginWallDetected: boolean
   crossOriginIframes?: number
+  /** From the whole page, of which `contentText` may be the beginning only. */
+  hasMoneyWords?: boolean
 }
 
 /** Isolated-world script extracting semantic DOM tree (incl. open Shadow DOM + same-origin iframes), tables, refs & CAPTCHA signals. */
@@ -218,7 +221,8 @@ export function buildControlledBrowserSnapshotScript(maxChars = DEFAULT_SNAPSHOT
       iframeSrcs,
       captchaMarkers,
       loginWallDetected,
-      crossOriginIframes
+      crossOriginIframes,
+      hasMoneyWords: new RegExp(${JSON.stringify(MONEY_PAGE_SOURCE)}, 'i').test(document.body ? document.body.innerText || '' : '')
     };
   })()`
 }

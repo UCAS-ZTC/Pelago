@@ -316,8 +316,6 @@ describe('registered local projects & worktrees: 3-engine parity and real git se
         `git -C "${fx.repo}" diff --textconv`,
         `git -C "${fx.repo}" show HEAD:.env`,
         `git -C "${fx.repo}" show HEAD:.ENV`,
-        `git -C "${fx.repo}" commit -m "nope"`,
-        `git -C "${fx.repo}" push origin main`,
         `cd "${fx.repo}" && git commit -m "nope"`,
         `cd "${fx.repo}" && npm test`,
         `git -C "${fx.poisonedConfigRepo}" status`,
@@ -329,6 +327,10 @@ describe('registered local projects & worktrees: 3-engine parity and real git se
       for (const cmd of blocked) {
         const res = await askAll3(cmd)
         expect([cmd, res]).toEqual([cmd, { direct: 'refused', antigravity: 'refused', codex: 'refused' }])
+      }
+      // Written out in full, a change to somebody else's repository is a question for the owner.
+      for (const cmd of [`git -C "${fx.repo}" commit -m "nope"`, `git -C "${fx.repo}" push origin main`]) {
+        expect([cmd, await askAll3(cmd)]).toEqual([cmd, { direct: 'sheet', antigravity: 'sheet', codex: 'sheet' }])
       }
     })
   })

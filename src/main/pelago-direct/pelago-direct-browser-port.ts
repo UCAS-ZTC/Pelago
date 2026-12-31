@@ -37,6 +37,8 @@ export type ControlledBrowserTargetPeek = {
   element: ControlledBrowserElementPreview | null
   /** The fields of the page that hold something, as they would be sent. */
   filledIn?: readonly ControlledBrowserFilledField[]
+  /** The page speaks of an order or a payment, in its text, a button or a frame. */
+  hasMoneyWords?: boolean
 }
 
 export type ControlledBrowserPinnedTargetExpectation = {

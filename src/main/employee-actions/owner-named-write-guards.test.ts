@@ -189,8 +189,8 @@ describe('Rule 3: Destructive ops (delete, empty file, move out, overwrite renam
     // 3. Moving a file out of the approved folder or renaming to overwrite another file ALWAYS asks!
     const moveOutCmd = `mv "${file}" "${join(bench.home, 'moved.md')}"`
     const overwriteRenameCmd = `mv "${file}" "${other}"`
-    expect(await bench.askDirect('run_shell', { command: moveOutCmd })).toBe('refused')
-    expect(await bench.askDirect('run_shell', { command: overwriteRenameCmd })).toBe('refused')
+    expect(await bench.askDirect('run_shell', { command: moveOutCmd })).toBe('sheet')
+    expect(await bench.askDirect('run_shell', { command: overwriteRenameCmd })).toBe('sheet')
     expect(
       await bench.askCodex(
         {
