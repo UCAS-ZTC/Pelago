@@ -1,7 +1,12 @@
 import type { AgentJournalPosition } from '../../../../../../shared/agent-session/journal/agent-session-journal-types'
-import type { NativeChatMessage } from '../../../../../../shared/native-chat/native-chat-types'
+import type {
+  NativeChatBlock,
+  NativeChatMessage
+} from '../../../../../../shared/native-chat/native-chat-types'
 import type { NativeChatTurnStatus } from '../../../../../../shared/native-chat/transcript/turns/native-chat-turn-status'
 import type { ColleagueReplyBadgeKind } from '../../../../../../shared/ztc-bots/pelago-colleague-reply-parse'
+
+export type NativeChatColleagueLocalImage = Extract<NativeChatBlock, { type: 'image-ref' }>
 
 export type NativeChatColleagueQuote = Readonly<{
   /** Stable disclosure/render key independent of mutable row indexes. */
@@ -15,6 +20,12 @@ export type NativeChatColleagueQuote = Readonly<{
   timestamp: number | null
   sourceMessageId: string
   journalPosition?: AgentJournalPosition
+  /** True when a later correction replaced this quote; renders a pointer line in place. */
+  superseded?: boolean
+  /** True when the quote body is a host-written unanswered notice that a later real reply can correct. */
+  isSystemUnanswered?: boolean
+  /** Local-only image attachments carried by the colleague message (never remote URLs). */
+  localImages?: readonly NativeChatColleagueLocalImage[]
 }>
 
 export type NativeChatColleaguePending = Readonly<{
@@ -33,6 +44,14 @@ export type NativeChatColleagueContinuation = Readonly<{
   message: NativeChatMessage | null
   /** Folded tool calls / reasoning messages from the continuation turn, shown when header is expanded or working. */
   workMessages: readonly NativeChatMessage[]
+  /** All absorbed non-wake messages of this continuation in exact chronological order, deduplicated. */
+  messages?: readonly NativeChatMessage[]
+  /** Ids within `messages` that stay visible when settled and collapsed (matches nativeChatTurnFold). */
+  answerMessageIds?: readonly string[]
+  /** Ids within `answerMessageIds` whose inline tools fold behind the turn bar when collapsed. */
+  foldedToolMessageIds?: readonly string[]
+  /** Single last speaking/acting message id in this continuation; earlier rows never show as running. */
+  trailingRowId?: string | null
   timestamp: number | null
   activeTurnIsWorking: boolean
   trailingRun: boolean
@@ -48,6 +67,8 @@ export type NativeChatColleagueThread = Readonly<{
   originMessageId: string
   entries: readonly NativeChatColleagueThreadEntry[]
   pending: readonly NativeChatColleaguePending[]
+  /** Delegations explicitly canceled after dispatch; shown as a subtle gray note under the origin. */
+  canceled?: readonly NativeChatColleaguePending[]
   /** Every message id absorbed into this slot (wakes, continuations, work rows, botRequest cards). */
   absorbedMessageIds: readonly string[]
   /** Additional settled seconds from inline-merged continuation turns. */
@@ -80,4 +101,6 @@ export type NativeChatColleagueRepliesConfig = Readonly<{
   botNameById?: ReadonlyMap<string, string>
   /** What is known of work this chat handed out: true while being done, false once it is over. */
   delegationOpenById?: ReadonlyMap<string, boolean>
+  /** Delegations explicitly canceled, so the origin shows a canceled trace instead of disappearing silently. */
+  canceledDelegationIds?: ReadonlySet<string>
 }>

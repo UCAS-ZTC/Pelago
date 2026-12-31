@@ -11953,7 +11953,27 @@
       "spokenHelp": "{{name}} 的求助",
       "spokenFailed": "{{name}} 沒做成的回報",
       "spokenCorrected": "{{name}} 的更正",
-      "jumpToOrigin": "跳到原訊息：{{preview}}"
+      "jumpToOrigin": "跳到原訊息：{{preview}}",
+      "superseded": "已更正，見下方",
+      "canceled": "已取消，不再等 {{name}}",
+      "imagePlaceholder": "[圖片]",
+      "unanswered": {
+        "endedQuestion": "{{name}} 沒有回答這個問題。",
+        "endedHandoff": "{{name}} 沒有接下這件事。",
+        "endedHandoffKept": "{{name}} 已看到交接但還沒有回覆，這件事仍由 {{name}} 處理。",
+        "failed": "{{name}} 出錯了，沒有回答：{{reason}}",
+        "failedNoReason": "{{name}} 出錯了，沒有回答。",
+        "failedContinues": "{{name}} 因錯誤暫停，額度恢復後會自動繼續處理。",
+        "failedContinuesReason": "{{name}} 因錯誤暫停（{{reason}}），額度恢復後會自動繼續處理。",
+        "paused": "{{name}} 在看到前已被暫停。",
+        "deleted": "{{name}} 在看到前已被刪除。",
+        "newChat": "{{name}} 在看到前開啟了新對話。",
+        "withdrawn": "這件事在 {{name}} 看到前已被撤回。",
+        "chatDeleted": "{{name}} 的對話在看到前已被刪除。",
+        "unpaired": "{{name}} 所在的電腦在回覆前已中斷連線。",
+        "notStarted": "{{name}} 的對話沒有啟動，還沒看到這條訊息。",
+        "notStartedReason": "{{name}} 的對話沒有啟動（{{reason}}），還沒看到這條訊息。"
+      }
     }
   },
   "crashReport": {

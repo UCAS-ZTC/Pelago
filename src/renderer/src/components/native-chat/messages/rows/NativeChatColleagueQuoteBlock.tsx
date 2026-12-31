@@ -1,22 +1,22 @@
-// Quoted colleague reply card, pending wait line, and detached-origin jump chip.
-// All colors use Nebula Aura semantic tokens; quote bodies render via inert CommentMarkdown
-// with anchor links replaced by plain spans so untrusted colleague text never executes link actions.
+// Quoted colleague reply card, superseded pointer line, pending/canceled wait lines,
+// and detached-origin jump chip. All colors use Nebula Aura semantic tokens.
 import { memo, useContext, useId, useLayoutEffect, useRef, useState } from 'react'
 import { CornerDownRight } from 'lucide-react'
-import CommentMarkdown, { type CommentMarkdownExtension } from '@/components/comment-markdown/CommentMarkdown'
 import { BotAvatar, CarriedBotAvatar } from '@/components/bots/BotAvatar'
 import { useTranslate } from '@/i18n/use-translate'
 import { useBots, useBotsEnabled } from '@/lib/bot-catalog'
 import { cn } from '@/lib/class-names'
-import { localizeDelegationNotesIn } from '@/components/pelago-org/pelago-delegation-localized-messages'
+import type { RuntimeFileOperationArgs } from '@/runtime/files/runtime-file-client-types'
 import type { ColleagueReplyBadgeKind } from '../../../../../../shared/ztc-bots/pelago-colleague-reply-parse'
-import { NativeChatPlainCodeBlock } from '../../markdown/code/NativeChatCodeBlock'
+import { NativeChatImageAttachments } from '../../media/images/NativeChatImageAttachments'
 import { useNativeChatDisclosure } from '../disclosure/native-chat-disclosure-store'
 import { NativeChatToolRunWindowContext } from '../../tools/runs/native-chat-tool-run-window-context'
 import { NativeChatMessageTimestamp } from './NativeChatMessageTimestamp'
+import { NativeChatColleagueQuoteMarkdown } from './NativeChatColleagueQuoteMarkdown'
 import {
   colleagueQuoteBadgeLabel,
-  colleagueQuoteSpokenLabel
+  colleagueQuoteSpokenLabel,
+  localizeColleagueQuoteBody
 } from './native-chat-colleague-copy-text'
 import type {
   NativeChatColleagueOriginLink,
@@ -24,33 +24,7 @@ import type {
   NativeChatColleagueQuote
 } from '../../conversation/slots/native-chat-colleague-thread-types'
 
-const LONG_QUOTE_CHAR_THRESHOLD = 140
-const LONG_QUOTE_LINE_THRESHOLD = 3
 const QUOTE_AVATAR_CLASS = 'size-5 rounded-md border-0 text-2xs'
-
-/** Renders untrusted colleague markdown links as inert underlined text with zero link actions. */
-const INERT_QUOTE_MARKDOWN_EXTENSION: CommentMarkdownExtension = {
-  remarkPlugins: [],
-  sanitizeAttributes: {},
-  components: {
-    a: ({ children }) => (
-      <span className="underline underline-offset-2 text-chat-foreground-faint">{children}</span>
-    )
-  }
-}
-
-function preventQuoteLinkClick(event: React.MouseEvent<HTMLElement>): void {
-  event.preventDefault()
-  event.stopPropagation()
-}
-
-function isLongQuoteBody(text: string): boolean {
-  const trimmed = text.trim()
-  if (trimmed.length > LONG_QUOTE_CHAR_THRESHOLD) {
-    return true
-  }
-  return trimmed.split('\n').filter((line) => line.trim().length > 0).length > LONG_QUOTE_LINE_THRESHOLD
-}
 
 function quoteSurfaceClasses(badge: ColleagueReplyBadgeKind): { container: string; badgeText: string } {
   switch (badge) {
@@ -98,9 +72,11 @@ function ColleagueMiniAvatar({
 }
 
 export const NativeChatColleagueQuoteBlock = memo(function NativeChatColleagueQuoteBlock({
-  quote
+  quote,
+  runtimeContext
 }: {
   quote: NativeChatColleagueQuote
+  runtimeContext?: RuntimeFileOperationArgs | null
 }): React.JSX.Element {
   const t = useTranslate()
   const { findActive } = useContext(NativeChatToolRunWindowContext)
@@ -108,17 +84,16 @@ export const NativeChatColleagueQuoteBlock = memo(function NativeChatColleagueQu
   const bodyRef = useRef<HTMLDivElement | null>(null)
   const bodyId = useId()
   const [overflows, setOverflows] = useState(false)
-  const localizedBody = localizeDelegationNotesIn(t, quote.body)
-  const heuristicallyLong = isLongQuoteBody(localizedBody)
+  const localizedBody = localizeColleagueQuoteBody(t, quote.body)
   const expanded = disclosure.open || findActive
 
   useLayoutEffect(() => {
     const node = bodyRef.current
-    if (!node || expanded || heuristicallyLong) {
+    if (!node || expanded || quote.superseded) {
       return
     }
     const measure = () => {
-      setOverflows(node.scrollHeight > node.clientHeight + 1)
+      setOverflows(node.clientHeight > 0 && node.scrollHeight > node.clientHeight + 1)
     }
     measure()
     if (typeof ResizeObserver === 'undefined') {
@@ -127,9 +102,39 @@ export const NativeChatColleagueQuoteBlock = memo(function NativeChatColleagueQu
     const observer = new ResizeObserver(measure)
     observer.observe(node)
     return () => observer.disconnect()
-  }, [expanded, heuristicallyLong, localizedBody])
+  }, [expanded, localizedBody, quote.superseded])
 
-  const canExpand = heuristicallyLong || overflows || disclosure.open
+  if (quote.superseded) {
+    return (
+      <div
+        role="note"
+        data-colleague-quote={quote.refId ?? quote.sourceMessageId}
+        data-colleague-quote-superseded="true"
+        data-native-chat-find-entry={quote.sourceMessageId}
+        className="my-2 flex min-w-0 flex-wrap items-center gap-1.5 rounded-r-lg border-l-[3px] border-l-border bg-muted/40 px-3 py-1.5 text-xs text-chat-foreground-faint"
+      >
+        <ColleagueMiniAvatar
+          botId={quote.colleagueBotId}
+          name={quote.colleagueName}
+          botAvatar={quote.botAvatar}
+        />
+        <span className="truncate font-medium text-chat-foreground-faint">
+          {quote.colleagueName}
+        </span>
+        <span className="shrink-0">
+          {t('pelago.colleagueReply.superseded', 'Corrected, see below')}
+        </span>
+        {quote.timestamp !== null ? (
+          <>
+            <span aria-hidden="true">{'\u00b7'}</span>
+            <NativeChatMessageTimestamp timestamp={quote.timestamp} className="text-xs" />
+          </>
+        ) : null}
+      </div>
+    )
+  }
+
+  const canExpand = Boolean(localizedBody) && (overflows || disclosure.open)
   const badgeLabel = colleagueQuoteBadgeLabel(quote.badge, t)
   const spokenLabel = colleagueQuoteSpokenLabel(quote.badge, quote.colleagueName, t)
   const { container, badgeText } = quoteSurfaceClasses(quote.badge)
@@ -167,19 +172,16 @@ export const NativeChatColleagueQuoteBlock = memo(function NativeChatColleagueQu
           ref={bodyRef}
           className={cn('min-w-0 text-sm text-chat-foreground', !expanded && 'line-clamp-3')}
         >
-          <CommentMarkdown
-            content={localizedBody}
-            variant="document"
-            className="native-chat-markdown text-sm"
-            renderCodeBlock={NativeChatPlainCodeBlock}
-            extension={INERT_QUOTE_MARKDOWN_EXTENSION}
-            onLinkClick={preventQuoteLinkClick}
-            allowFileUriLinks={false}
-            renderMermaid={false}
-            unknownHtmlAsText
-            singleTildeStrikethrough={false}
-          />
+          <NativeChatColleagueQuoteMarkdown content={localizedBody} />
         </div>
+      ) : null}
+      {quote.localImages && quote.localImages.length > 0 ? (
+        <NativeChatImageAttachments
+          blocks={[...quote.localImages]}
+          runtimeContext={runtimeContext}
+          enablePreview={runtimeContext !== undefined}
+          className="mb-0 mt-1.5"
+        />
       ) : null}
       {canExpand ? (
         <button
@@ -213,6 +215,27 @@ export const NativeChatColleagueWaitingRow = memo(function NativeChatColleagueWa
       <ColleagueMiniAvatar botId={pending.colleagueBotId} name={pending.colleagueName} />
       <span className="min-w-0 truncate">
         {t('pelago.colleagueReply.waitingFor', 'Waiting for {{name}} to reply…', {
+          name: pending.colleagueName
+        })}
+      </span>
+    </div>
+  )
+})
+
+export const NativeChatColleagueCanceledRow = memo(function NativeChatColleagueCanceledRow({
+  pending
+}: {
+  pending: NativeChatColleaguePending
+}): React.JSX.Element {
+  const t = useTranslate()
+  return (
+    <div
+      role="status"
+      data-colleague-canceled={pending.refId}
+      className="my-2 flex min-w-0 items-center gap-2 px-1 text-xs text-chat-foreground-faint"
+    >
+      <span className="min-w-0 truncate">
+        {t('pelago.colleagueReply.canceled', 'Canceled, no longer waiting for {{name}}', {
           name: pending.colleagueName
         })}
       </span>

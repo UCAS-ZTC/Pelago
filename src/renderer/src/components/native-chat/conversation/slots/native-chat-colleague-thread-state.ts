@@ -1,13 +1,12 @@
-// Mutable incremental state and matching helpers for colleague-reply thread indexing.
+// Mutable incremental state for colleague-reply thread indexing.
 import type { NativeChatMessage } from '../../../../../../shared/native-chat/native-chat-types'
 import { isQuietBotResult } from '../../../../../../shared/bot-quiet-result'
-import type { ParsedColleagueReply } from '../../../../../../shared/ztc-bots/pelago-colleague-reply-parse'
 import {
   readColleagueFactsParseCount,
   type LegacyToolDispatchHint,
   type MessageColleagueFacts
 } from './native-chat-colleague-message-facts'
-import { resolveLegacyOriginTurn } from './native-chat-colleague-match-helpers'
+import { demoteInlineMergedTurn } from './native-chat-colleague-match-helpers'
 import type {
   NativeChatColleagueOriginLink,
   NativeChatColleaguePending,
@@ -32,6 +31,8 @@ export type IndexedTurnEntry = {
   order: number
   clearEpoch: number
   disallowedOrigin: boolean
+  openedByColleagueReply: boolean
+  hasNonColleagueUserMessage: boolean
   firstTimestamp: number | null
   lastTimestamp: number | null
   openerMessageId: string | null
@@ -47,6 +48,8 @@ export type AttachedQuoteEntry = Readonly<{
   quote: NativeChatColleagueQuote
   replyTurnKey: string
   inline: boolean
+  sameTurn: boolean
+  beforeMessageId: string | null
 }>
 
 export type ColleagueThreadIndexResult = Readonly<{
@@ -55,6 +58,7 @@ export type ColleagueThreadIndexResult = Readonly<{
   inlineMergedReplyTurns: ReadonlyMap<string, string>
   detachedReplyTurns: ReadonlyMap<string, NativeChatColleagueOriginLink>
   absorbedMessageIds: ReadonlySet<string>
+  canceledRefIds: ReadonlySet<string>
   originAnchorMessageId: ReadonlyMap<string, string>
   stats: NativeChatColleagueThreadStats
 }>
@@ -73,6 +77,7 @@ export type ColleagueThreadState = {
   inlineMerged: Map<string, string>
   detached: Map<string, NativeChatColleagueOriginLink>
   absorbed: Set<string>
+  canceledRefIds: Set<string>
   consumedLegacyTurnByRef: Map<string, string>
 }
 
@@ -91,6 +96,7 @@ export function createColleagueThreadState(): ColleagueThreadState {
     inlineMerged: new Map(),
     detached: new Map(),
     absorbed: new Set(),
+    canceledRefIds: new Set(),
     consumedLegacyTurnByRef: new Map()
   }
 }
@@ -109,6 +115,7 @@ export function resetColleagueThreadState(state: ColleagueThreadState): void {
   state.inlineMerged.clear()
   state.detached.clear()
   state.absorbed.clear()
+  state.canceledRefIds.clear()
   state.consumedLegacyTurnByRef.clear()
 }
 
@@ -125,6 +132,8 @@ export function ensureColleagueTurnEntry(
       order: state.turnCounter++,
       clearEpoch: state.clearEpoch,
       disallowedOrigin: false,
+      openedByColleagueReply: false,
+      hasNonColleagueUserMessage: false,
       firstTimestamp: message.timestamp,
       lastTimestamp: message.timestamp,
       openerMessageId: null,
@@ -142,18 +151,41 @@ export function ensureColleagueTurnEntry(
     entry.firstTimestamp ??= message.timestamp
     entry.lastTimestamp = Math.max(entry.lastTimestamp ?? message.timestamp, message.timestamp)
   }
-  if (message.id === turnKey || (entry.openerMessageId === null && message.role === 'user')) {
+  const isTurnOpener =
+    message.id === turnKey || (entry.openerMessageId === null && message.role === 'user')
+  if (isTurnOpener) {
     entry.openerMessageId = message.id
     if (facts.isDisallowedOrigin) {
       entry.disallowedOrigin = true
     }
+    entry.openedByColleagueReply =
+      facts.replies.length > 0 &&
+      !facts.isHumanPrompt &&
+      !facts.isDisallowedOrigin &&
+      message.automationRun === undefined &&
+      message.asker === undefined
     if (facts.plainProse) {
       entry.openerText = facts.plainProse
     }
   }
-  if (message.role === 'assistant' && facts.plainProse && !isQuietBotResult(facts.plainProse)) {
+  if (
+    message.role === 'user' &&
+    (facts.isHumanPrompt ||
+      facts.replies.length === 0 ||
+      message.automationRun !== undefined ||
+      message.asker !== undefined)
+  ) {
+    entry.hasNonColleagueUserMessage = true
+    demoteInlineMergedTurn(state, turnKey)
+  }
+  if (
+    message.role === 'assistant' &&
+    ((facts.plainProse && !isQuietBotResult(facts.plainProse)) || facts.hasImages)
+  ) {
     entry.lastProseMessageId = message.id
-    entry.lastProseText = facts.plainProse
+    if (facts.plainProse) {
+      entry.lastProseText = facts.plainProse
+    }
   }
   return entry
 }
@@ -185,72 +217,6 @@ export function registerColleagueAskRecord(
   if (record.sourceKind === 'bot-request') {
     state.absorbed.add(record.sourceMessageId)
   }
-}
-
-export function resolveColleagueReplyOrigin(
-  state: ColleagueThreadState,
-  reply: ParsedColleagueReply,
-  replyTurnKey: string,
-  replyTimestamp: number | null,
-  botNameById?: ReadonlyMap<string, string>
-): { originTurn: IndexedTurnEntry; matchedAsk?: IndexedAskRecord } | null {
-  for (const candidateId of [reply.refId, reply.secondaryRefId]) {
-    if (!candidateId) {
-      continue
-    }
-    const ask = state.askByRefId.get(candidateId)
-    if (ask && ask.clearEpoch === state.clearEpoch && ask.originTurnKey !== replyTurnKey) {
-      const originTurn = state.turnsByKey.get(ask.originTurnKey)
-      if (originTurn && !originTurn.disallowedOrigin) {
-        return { originTurn, matchedAsk: ask }
-      }
-    }
-  }
-  for (const candidateId of [reply.refId, reply.secondaryRefId]) {
-    if (!candidateId) {
-      continue
-    }
-    const hit = state.legacyRefIdToTurn.get(candidateId)
-    if (hit && hit.clearEpoch === state.clearEpoch && hit.turnKey !== replyTurnKey) {
-      const originTurn = state.turnsByKey.get(hit.turnKey)
-      if (originTurn && !originTurn.disallowedOrigin) {
-        return { originTurn }
-      }
-    }
-  }
-  if (reply.refId) {
-    const priorKey = state.consumedLegacyTurnByRef.get(reply.refId)
-    const prior = priorKey && priorKey !== replyTurnKey ? state.turnsByKey.get(priorKey) : undefined
-    if (prior && prior.clearEpoch === state.clearEpoch && !prior.disallowedOrigin) {
-      return { originTurn: prior }
-    }
-  }
-  const candidates: IndexedTurnEntry[] = []
-  for (const key of state.turnOrderList) {
-    if (key === replyTurnKey) {
-      break
-    }
-    const turn = state.turnsByKey.get(key)
-    if (turn && turn.clearEpoch === state.clearEpoch) {
-      candidates.push(turn)
-    }
-  }
-  const legacy = resolveLegacyOriginTurn(candidates, reply, replyTimestamp, botNameById)
-  return legacy ? { originTurn: legacy } : null
-}
-
-export function canInlineMergeColleagueTurn(
-  state: ColleagueThreadState,
-  origin: IndexedTurnEntry,
-  reply: IndexedTurnEntry
-): boolean {
-  for (let i = origin.order + 1; i < reply.order; i += 1) {
-    const betweenKey = state.turnOrderList[i]
-    if (betweenKey && state.inlineMerged.get(betweenKey) !== origin.turnKey) {
-      return false
-    }
-  }
-  return true
 }
 
 export function snapshotColleagueThreadState(
@@ -292,6 +258,7 @@ export function snapshotColleagueThreadState(
     inlineMergedReplyTurns: new Map(state.inlineMerged),
     detachedReplyTurns: new Map(state.detached),
     absorbedMessageIds: new Set(state.absorbed),
+    canceledRefIds: new Set(state.canceledRefIds),
     originAnchorMessageId,
     stats: {
       lastProcessedMessages,

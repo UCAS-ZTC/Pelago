@@ -3,9 +3,13 @@ import { translate } from '@/i18n/i18n'
 import type { Translate } from '@/i18n/use-translate'
 import { localizeDelegationNotesIn } from '@/components/pelago-org/pelago-delegation-localized-messages'
 import type { ColleagueReplyBadgeKind } from '../../../../../../shared/ztc-bots/pelago-colleague-reply-parse'
+import { localizeColleagueUnansweredNote } from '../../../../../../shared/ztc-bots/pelago-colleague-unanswered-note'
 import { withoutResultBlock } from '../../../../../../shared/ztc-events/ztc-result-block'
 import { withoutNativeChatVisualDirectiveLines } from '../../../../../../shared/native-chat/visuals/native-chat-visual-directive'
-import type { NativeChatColleagueThread } from '../../conversation/slots/native-chat-colleague-thread-types'
+import type {
+  NativeChatColleagueContinuation,
+  NativeChatColleagueThread
+} from '../../conversation/slots/native-chat-colleague-thread-types'
 import { nativeChatAgentRowWords } from './native-chat-message-row-words'
 
 export function colleagueQuoteBadgeLabel(
@@ -41,8 +45,38 @@ export function colleagueQuoteSpokenLabel(
   }
 }
 
+export function localizeColleagueQuoteBody(t: Translate, body: string): string {
+  const afterUnanswered = localizeColleagueUnansweredNote(t, body)
+  return localizeDelegationNotesIn(t, afterUnanswered)
+}
+
 function cleanSection(text: string): string {
   return withoutNativeChatVisualDirectiveLines(withoutResultBlock(text)).trim()
+}
+
+function continuationAnswerTexts(
+  continuation: NativeChatColleagueContinuation,
+  t: Translate
+): string[] {
+  if (continuation.messages && continuation.answerMessageIds) {
+    const allowed = new Set(continuation.answerMessageIds)
+    const texts: string[] = []
+    for (const row of continuation.messages) {
+      if (!allowed.has(row.id)) {
+        continue
+      }
+      const nextWords = cleanSection(nativeChatAgentRowWords(row, t))
+      if (nextWords) {
+        texts.push(nextWords)
+      }
+    }
+    return texts
+  }
+  if (!continuation.message) {
+    return []
+  }
+  const nextWords = cleanSection(nativeChatAgentRowWords(continuation.message, t))
+  return nextWords ? [nextWords] : []
 }
 
 function formatQuotedBlockForCopy(
@@ -52,7 +86,7 @@ function formatQuotedBlockForCopy(
   t: Translate
 ): string {
   const header = `${name} (${colleagueQuoteBadgeLabel(badge, t)}):`
-  const localized = localizeDelegationNotesIn(t, body).trim()
+  const localized = localizeColleagueQuoteBody(t, body).trim()
   const lines = localized ? localized.split('\n').map((line) => `> ${line}`) : []
   return [`> ${header}`, ...lines].join('\n')
 }
@@ -73,6 +107,9 @@ export function formatColleagueMergedCopyText(
   }
   for (const entry of thread.entries) {
     if (entry.kind === 'quote') {
+      if (entry.quote.superseded) {
+        continue
+      }
       parts.push(
         formatQuotedBlockForCopy(
           entry.quote.colleagueName,
@@ -81,11 +118,8 @@ export function formatColleagueMergedCopyText(
           t
         )
       )
-    } else if (entry.continuation.message) {
-      const nextWords = cleanSection(nativeChatAgentRowWords(entry.continuation.message, t))
-      if (nextWords) {
-        parts.push(nextWords)
-      }
+    } else {
+      parts.push(...continuationAnswerTexts(entry.continuation, t))
     }
   }
   return parts.join('\n\n')
@@ -107,14 +141,14 @@ export function formatColleagueMergedSpeechText(
   }
   for (const entry of thread.entries) {
     if (entry.kind === 'quote') {
-      const intro = colleagueQuoteSpokenLabel(entry.quote.badge, entry.quote.colleagueName, t)
-      const localized = localizeDelegationNotesIn(t, entry.quote.body).trim()
-      parts.push(localized ? `${intro}: ${localized}` : intro)
-    } else if (entry.continuation.message) {
-      const nextWords = cleanSection(nativeChatAgentRowWords(entry.continuation.message, t))
-      if (nextWords) {
-        parts.push(nextWords)
+      if (entry.quote.superseded) {
+        continue
       }
+      const intro = colleagueQuoteSpokenLabel(entry.quote.badge, entry.quote.colleagueName, t)
+      const localized = localizeColleagueQuoteBody(t, entry.quote.body).trim()
+      parts.push(localized ? `${intro}: ${localized}` : intro)
+    } else {
+      parts.push(...continuationAnswerTexts(entry.continuation, t))
     }
   }
   return parts.join('\n\n')

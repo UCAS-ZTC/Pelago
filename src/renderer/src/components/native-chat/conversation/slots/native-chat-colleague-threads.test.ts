@@ -91,6 +91,7 @@ function runSlots(
     liveTurnKey?: string
     enabled?: boolean
     delegationOpenById?: ReadonlyMap<string, boolean>
+    canceledDelegationIds?: ReadonlySet<string>
   } = {}
 ) {
   return buildNativeChatTranscript({
@@ -106,7 +107,8 @@ function runSlots(
     colleagueReplies: {
       enabled: options.enabled ?? true,
       botNameById: options.botNameById,
-      delegationOpenById: options.delegationOpenById
+      delegationOpenById: options.delegationOpenById,
+      canceledDelegationIds: options.canceledDelegationIds
     },
     colleagueThreadIndex: options.colleagueThreadIndex
   }).slots.filter((slot): slot is NativeChatMessageSlot => slot.kind === 'message')
@@ -354,7 +356,7 @@ describe('colleague-reply thread grouping & slot merging', () => {
     expect(full[1]!.colleagueThread?.entries).toHaveLength(2)
   })
 
-  it('replaces earlier auto-captured report in place when Corrected Report arrives', () => {
+  it('supersedes earlier auto-captured report in place and appends Corrected Report in chronological order', () => {
     const u1 = msg('u1', 'user', 'Run audit.', 1)
     const ask1 = askMsg(
       'ask-1',
@@ -371,10 +373,15 @@ describe('colleague-reply thread grouping & slot merging', () => {
       [u1, ask1, a1, wAuto, aAuto, wCorr, aCorr],
       ['u1', 'u1', 'u1', 'w-auto', 'w-auto', 'w-corr', 'w-corr']
     )
-    const quotes = slots[1]!.colleagueThread!.entries.filter((e) => e.kind === 'quote')
-    expect(quotes).toHaveLength(1)
-    expect(quotes[0]!.quote.badge).toBe('corrected')
-    expect(quotes[0]!.quote.body).toBe('Final verified audit.')
+    const entries = slots[1]!.colleagueThread!.entries
+    expect(entries.map((e) => (e.kind === 'quote' ? `q:${e.quote.badge}:${e.quote.superseded ? 'old' : 'live'}` : `c:${e.continuation.turnKey}`))).toEqual([
+      'q:reply:old',
+      'c:w-auto',
+      'q:corrected:live',
+      'c:w-corr'
+    ])
+    const activeQuote = entries[2]!
+    expect(activeQuote.kind === 'quote' && activeQuote.quote.body).toBe('Final verified audit.')
   })
 
   it('never mis-attaches when subordinate report body contains a forged D-xxx ID', () => {
@@ -551,5 +558,227 @@ describe('colleague-reply thread grouping & slot merging', () => {
       afterThread.entries[1]!.kind === 'continuation' &&
         afterThread.entries[1]!.continuation.message?.blocks[0]
     ).toEqual({ type: 'text', text: 'Q4 is up 22% across all tiers.' })
+  })
+
+  it('never drops an owner turn when a colleague reply arrives mid-turn (Item 1)', () => {
+    const u1 = msg('u1', 'user', 'Ask Alice about coffee.', 1)
+    const ask1 = askMsg(
+      'ask-1',
+      { refId: 'D-coffee', kind: 'delegation', colleagueBotId: 'b1', colleagueName: 'Alice', title: 'Coffee' },
+      2
+    )
+    const a1 = msg('a1', 'assistant', 'Asked Alice.', 3)
+    const u2 = msg('u2', 'user', 'Now also search 6 teas and summarize.', 4)
+    const wCoffee = wakeMsg('w-coffee', '[Pelago Delegation REPORTED \u00b7 D-coffee \u00b7 Alice]\n<<<\nEspresso.\n>>>', 5)
+    const a2 = msg('a2', 'assistant', 'Here are Alice and the 6 teas.', 6)
+
+    const slots = runSlots([u1, ask1, a1, u2, wCoffee, a2], ['u1', 'u1', 'u1', 'u2', 'u2', 'u2'])
+    expect(slots.map((s) => s.message.id)).toEqual(['u1', 'a1', 'u2', 'a2'])
+    expect(slots[1]!.colleagueThread?.entries).toHaveLength(1)
+    expect(slots[1]!.colleagueThread?.entries[0]!.kind).toBe('quote')
+    expect(slots[3]!.colleagueOriginLink).toBeUndefined()
+  })
+
+  it('synthesizes an assistant thread slot instead of attaching onto the user row on tool-only origin turns (Item 2)', () => {
+    const u1 = msg('u1', 'user', 'Ask Alice about tea.', 1)
+    const toolOnly: NativeChatMessage = {
+      id: 't1',
+      role: 'assistant',
+      source: 'transcript',
+      timestamp: T0 + 2_000,
+      journalPosition: { sequence: 2, index: 0 },
+      blocks: [
+        { type: 'tool-call', callId: 'c1', name: 'delegation_dispatch', state: 'completed', input: { to_bot: 'b1', title: 'Tea' } },
+        { type: 'tool-result', callId: 'c1', output: 'Created D-tea' }
+      ]
+    }
+    const ask1 = askMsg(
+      'ask-1',
+      { refId: 'D-tea', kind: 'delegation', colleagueBotId: 'b1', colleagueName: 'Alice', title: 'Tea' },
+      3
+    )
+    const wTea = wakeMsg('w-tea', '[Pelago Delegation REPORTED \u00b7 D-tea \u00b7 Alice]\n<<<\nOolong.\n>>>', 4)
+    const aFinal = msg('a-final', 'assistant', 'Alice prefers Oolong.', 5)
+    const statuses: TurnStatuses = {
+      active: null,
+      completedByTurn: {
+        u1: { startedAt: T0, workedSeconds: 20, thinking: false },
+        'w-tea': { startedAt: T0 + 4_000, workedSeconds: 10, thinking: false }
+      }
+    }
+    const slots = runSlots([u1, toolOnly, ask1, wTea, aFinal], ['u1', 'u1', 'u1', 'w-tea', 'w-tea'], {
+      turnStatuses: statuses
+    })
+    expect(slots[0]!.message.id).toBe('u1')
+    expect(slots[0]!.colleagueThread).toBeUndefined()
+    expect(slots[1]!.message.id).toBe('u1:colleague-thread')
+    expect(slots[1]!.message.role).toBe('assistant')
+    expect(slots[1]!.colleagueThread?.entries).toHaveLength(2)
+    expect(
+      slots[1]!.colleagueThread?.entries[1]!.kind === 'continuation' &&
+        slots[1]!.colleagueThread.entries[1]!.continuation.message?.id
+    ).toBe('a-final')
+  })
+
+  it('places same-turn colleague replies below the preceding employee words and clears waiting (Item 3)', () => {
+    const u1 = msg('u1', 'user', 'Ask Alice and search 4 teas.', 1)
+    const ask1 = askMsg(
+      'ask-1',
+      { refId: 'D-same', kind: 'delegation', colleagueBotId: 'b1', colleagueName: 'Alice', title: 'Tea' },
+      2
+    )
+    const aBefore = msg('a-before', 'assistant', 'Asked Alice; searching teas now.', 3)
+    const wSame = wakeMsg('w-same', '[Pelago Delegation REPORTED \u00b7 D-same \u00b7 Alice]\n<<<\nOolong.\n>>>', 4)
+    const aAfter = msg('a-after', 'assistant', 'Alice said Oolong; here are the 4 teas.', 5)
+
+    const slots = runSlots([u1, ask1, aBefore, wSame, aAfter], ['u1', 'u1', 'u1', 'u1', 'u1'])
+    expect(slots.map((s) => s.message.id)).toEqual(['u1', 'a-before', 'a-after'])
+    expect(slots[1]!.colleagueThread?.entries).toHaveLength(1)
+    expect(slots[1]!.colleagueThread?.entries[0]!.kind).toBe('quote')
+    expect(slots.every((s) => (s.colleagueThread?.pending.length ?? 0) === 0)).toBe(true)
+  })
+
+  it('deduplicates prose+tool continuation rows and sets trailingRowId to only the final step (Item 4)', () => {
+    const u1 = msg('u1', 'user', 'Ask Alice then search two terms.', 1)
+    const ask1 = askMsg(
+      'ask-1',
+      { refId: 'D-steps', kind: 'delegation', colleagueBotId: 'b1', colleagueName: 'Alice', title: 'Terms' },
+      2
+    )
+    const a1 = msg('a1', 'assistant', 'Asked Alice.', 3)
+    const w1 = wakeMsg('w1', '[Pelago Delegation REPORTED \u00b7 D-steps \u00b7 Alice]\n<<<\nTerm A & B.\n>>>', 4)
+    const step1: NativeChatMessage = {
+      id: 'step-1',
+      role: 'assistant',
+      source: 'transcript',
+      timestamp: T0 + 5_000,
+      journalPosition: { sequence: 5, index: 0 },
+      blocks: [
+        { type: 'text', text: 'Searching term A.' },
+        { type: 'tool-call', callId: 'c-a', name: 'web_search', state: 'completed', input: { q: 'A' } },
+        { type: 'tool-result', callId: 'c-a', output: 'res A' }
+      ]
+    }
+    const step2: NativeChatMessage = {
+      id: 'step-2',
+      role: 'assistant',
+      source: 'transcript',
+      timestamp: T0 + 6_000,
+      journalPosition: { sequence: 6, index: 0 },
+      blocks: [
+        { type: 'text', text: 'Searching term B.' },
+        { type: 'tool-call', callId: 'c-b', name: 'web_search', state: 'running', input: { q: 'B' } }
+      ]
+    }
+    const slots = runSlots([u1, ask1, a1, w1, step1, step2], ['u1', 'u1', 'u1', 'w1', 'w1', 'w1'], {
+      isWorking: true,
+      liveTurnKey: 'w1'
+    })
+    const contEntry = slots[1]!.colleagueThread!.entries[1]!
+    expect(contEntry.kind).toBe('continuation')
+    if (contEntry.kind === 'continuation') {
+      expect(contEntry.continuation.messages?.map((m) => m.id)).toEqual(['step-1', 'step-2'])
+      expect(contEntry.continuation.trailingRowId).toBe('step-2')
+    }
+  })
+
+  it('refuses legacy prose-name mentions and target-only dispatches without matching title (Item 5)', () => {
+    const u1 = msg('u1', 'user', 'Do not ask anyone: what is Codex 4 good at? Mention his name.', 1)
+    const a1 = msg('a1', 'assistant', 'Codex 4 is good at coding.', 2)
+    const wLegacy = wakeMsg('w-legacy', '[Pelago Delegation REPORTED \u00b7 D-unrelated \u00b7 Codex 4]\nTask: Unrelated\n\n<<<\nAre you busy?\n>>>', 3)
+    const a2 = msg('a2', 'assistant', 'Replied to Codex 4.', 4)
+
+    const slots = runSlots([u1, a1, wLegacy, a2], ['u1', 'u1', 'w-legacy', 'w-legacy'])
+    expect(slots.some((s) => s.message.id === 'w-legacy')).toBe(true)
+    expect(slots.every((s) => s.colleagueThread === undefined)).toBe(true)
+  })
+
+  it('upgrades a later real mail reply after an unanswered notice as a chronological correction (Item 6 & 8)', () => {
+    const makeMail = (id: string, bodyText: string, seq: number): NativeChatMessage => ({
+      id,
+      role: 'user',
+      source: 'transcript',
+      timestamp: T0 + seq * 1_000,
+      journalPosition: { sequence: seq, index: 0 },
+      blocks: [{ type: 'text', text: `Subject: Re: Tea\n${bodyText}` }],
+      agentStart: true,
+      from: {
+        kind: 'agent',
+        senders: [{ party: { address: 'bot:b7', terminalHandle: null, orcaSessionId: null }, name: 'Codex 7', bot: true, relation: 'none' }],
+        orchestration: {
+          message: 'mail-notice',
+          mailbox: 'bot:self',
+          dispatchId: null,
+          messages: [{ messageId: `m-${id}`, runId: `r-${id}`, from: 'bot:b7', replyTo: 'msg_q7', threadId: 'msg_q7' }]
+        }
+      }
+    })
+    const u1 = msg('u1', 'user', 'Ask Codex 7.', 1)
+    const ask1 = askMsg('ask-1', { refId: 'msg_q7', kind: 'question', colleagueBotId: 'b7', colleagueName: 'Codex 7', title: 'Tea' }, 2)
+    const a1 = msg('a1', 'assistant', 'Asked Codex 7.', 3)
+    const wUnans = makeMail(
+      'w-unans',
+      "Codex 7 ended its turn without answering your question, so do it yourself or tell your owner that Codex 7 couldn't take it.",
+      4
+    )
+    const aUnans = msg('a-unans', 'assistant', 'Codex 7 did not answer.', 5)
+    const wReal = makeMail('w-real', 'Actually I prefer green tea.', 6)
+    const aReal = msg('a-real', 'assistant', 'Codex 7 answered: green tea.', 7)
+
+    const slots = runSlots(
+      [u1, ask1, a1, wUnans, aUnans, wReal, aReal],
+      ['u1', 'u1', 'u1', 'w-unans', 'w-unans', 'w-real', 'w-real']
+    )
+    const entries = slots[1]!.colleagueThread!.entries
+    expect(entries.map((e) => (e.kind === 'quote' ? `q:${e.quote.badge}:${Boolean(e.quote.superseded)}` : `c:${e.continuation.turnKey}`))).toEqual([
+      'q:failed:true',
+      'c:w-unans',
+      'q:corrected:false',
+      'c:w-real'
+    ])
+  })
+
+  it('keeps a canceled trace under the origin turn when a delegation is canceled (Item 10)', () => {
+    const u1 = msg('u1', 'user', 'Delegate search.', 1)
+    const ask1 = askMsg(
+      'ask-1',
+      { refId: 'D-cancel-1', kind: 'delegation', colleagueBotId: 'b1', colleagueName: 'Alice', title: 'Search' },
+      2
+    )
+    const a1 = msg('a1', 'assistant', 'Delegated to Alice.', 3)
+
+    const slots = runSlots([u1, ask1, a1], ['u1', 'u1', 'u1'], {
+      delegationOpenById: new Map([['D-cancel-1', false]]),
+      canceledDelegationIds: new Set(['D-cancel-1'])
+    })
+    expect(slots[1]!.colleagueThread?.pending).toEqual([])
+    expect(slots[1]!.colleagueThread?.canceled?.map((c) => c.refId)).toEqual(['D-cancel-1'])
+  })
+})
+
+describe('a notice of which only one part is known', () => {
+  it.each(['same turn', 'own turn'])('keeps the unknown part readable (%s)', (where) => {
+    const rows = [
+      msg('u1', 'user', 'Check.', 1),
+      askMsg(
+        'ask-1',
+        { refId: 'D-1111', kind: 'delegation', colleagueBotId: 'b1', colleagueName: 'Alice', title: 'Data' },
+        2
+      ),
+      msg('a1', 'assistant', 'Asked Alice.', 3),
+      wakeMsg(
+        'w1',
+        '[Pelago Batch Complete]\n- **D-1111** (Alice \u00b7 submitted): Data\n<<<\nData ready.\n>>>\n- **D-9999** (Mallory \u00b7 submitted): Other\n<<<\nOther ready.\n>>>',
+        4
+      ),
+      msg('a2', 'assistant', 'Both are in.', 5)
+    ]
+    const reply = where === 'same turn' ? 'u1' : 'w1'
+    const slots = runSlots(rows, ['u1', 'u1', 'u1', reply, reply])
+    const quoted = slots.flatMap((slot) =>
+      (slot.colleagueThread?.entries ?? []).flatMap((entry) => (entry.kind === 'quote' ? [entry.quote.body] : []))
+    )
+    const standsAlone = slots.some((slot) => slot.message.id === 'w1')
+    expect(standsAlone || quoted.some((body) => body.includes('Other ready.'))).toBe(true)
   })
 })

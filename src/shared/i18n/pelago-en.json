@@ -8321,7 +8321,27 @@
       "spokenHelp": "Help request from {{name}}",
       "spokenFailed": "Unfinished update from {{name}}",
       "spokenCorrected": "Corrected report from {{name}}",
-      "jumpToOrigin": "Jump to original message: {{preview}}"
+      "jumpToOrigin": "Jump to original message: {{preview}}",
+      "superseded": "Corrected, see below",
+      "canceled": "Canceled, no longer waiting for {{name}}",
+      "imagePlaceholder": "[Image]",
+      "unanswered": {
+        "endedQuestion": "{{name}} did not answer this question.",
+        "endedHandoff": "{{name}} did not take this handoff.",
+        "endedHandoffKept": "{{name}} read the handoff without replying yet; the work is still with {{name}}.",
+        "failed": "{{name}} ran into an error and did not answer: {{reason}}",
+        "failedNoReason": "{{name}} ran into an error and did not answer.",
+        "failedContinues": "{{name}} paused after an error and will continue once the limit resets.",
+        "failedContinuesReason": "{{name}} paused after an error ({{reason}}) and will continue once the limit resets.",
+        "paused": "{{name}} was paused before reading this.",
+        "deleted": "{{name}} was removed before reading this.",
+        "newChat": "{{name}} started a new chat before reading this.",
+        "withdrawn": "This was removed before {{name}} read it.",
+        "chatDeleted": "{{name}}'s chat was deleted before reading this.",
+        "unpaired": "{{name}}'s computer was disconnected before answering.",
+        "notStarted": "{{name}}'s chat did not start, so this message has not been read yet.",
+        "notStartedReason": "{{name}}'s chat did not start ({{reason}}), so this message has not been read yet."
+      }
     }
   },
   "crashReport": {

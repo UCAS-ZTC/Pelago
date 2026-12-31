@@ -12,11 +12,14 @@ import type { NativeChatColleagueRepliesConfig } from './native-chat-colleague-t
 
 const JUMP_HIGHLIGHT_MS = 1800
 
-/** Work this chat handed out, by id: true while being done, false once over; other states are left out. */
-function useDelegationOpenById(
+/** Work this chat handed out, by id: open while being done, canceled when explicitly canceled, else over. */
+function useDelegationStatesById(
   sessionId: string | null | undefined,
   enabled: boolean
-): ReadonlyMap<string, boolean> {
+): {
+  delegationOpenById: ReadonlyMap<string, boolean>
+  canceledDelegationIds: ReadonlySet<string>
+} {
   const { state } = usePelagoOrgState({ enabled })
   // A key of words, so a refresh that changed nothing here does not rebuild the transcript.
   const key = enabled
@@ -26,6 +29,9 @@ function useDelegationOpenById(
           if (PELAGO_ACTIVE_DELEGATION_STATUSES.includes(entry.status)) {
             return [`${entry.delegationId} open`]
           }
+          if (entry.status === 'canceled') {
+            return [`${entry.delegationId} canceled`]
+          }
           return PELAGO_TERMINAL_DELEGATION_STATUSES.includes(entry.status)
             ? [`${entry.delegationId} over`]
             : []
@@ -34,12 +40,16 @@ function useDelegationOpenById(
         .join('\n')
     : ''
   return useMemo(() => {
-    const byId = new Map<string, boolean>()
+    const delegationOpenById = new Map<string, boolean>()
+    const canceledDelegationIds = new Set<string>()
     for (const line of key ? key.split('\n') : []) {
       const [id, word] = line.split(' ')
-      byId.set(id!, word === 'open')
+      delegationOpenById.set(id!, word === 'open')
+      if (word === 'canceled') {
+        canceledDelegationIds.add(id!)
+      }
     }
-    return byId
+    return { delegationOpenById, canceledDelegationIds }
   }, [key])
 }
 
@@ -51,7 +61,7 @@ export function useNativeChatColleagueReplyConfig(
 ): NativeChatColleagueRepliesConfig {
   const enabled = Boolean(turnBot) && subagentId === null && !isBotGroupMemberSession(sessionId)
   const bots = useBots(enabled)
-  const delegationOpenById = useDelegationOpenById(sessionId, enabled)
+  const { delegationOpenById, canceledDelegationIds } = useDelegationStatesById(sessionId, enabled)
   const botNameById = useMemo<ReadonlyMap<string, string> | undefined>(() => {
     if (!enabled || bots.length === 0) {
       return undefined
@@ -63,8 +73,11 @@ export function useNativeChatColleagueReplyConfig(
     return map
   }, [enabled, bots])
   return useMemo<NativeChatColleagueRepliesConfig>(
-    () => (enabled ? { enabled: true, botNameById, delegationOpenById } : { enabled: false }),
-    [enabled, botNameById, delegationOpenById]
+    () =>
+      enabled
+        ? { enabled: true, botNameById, delegationOpenById, canceledDelegationIds }
+        : { enabled: false },
+    [enabled, botNameById, delegationOpenById, canceledDelegationIds]
   )
 }
 

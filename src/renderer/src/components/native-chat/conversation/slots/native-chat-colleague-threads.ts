@@ -1,23 +1,19 @@
 // Incremental colleague-reply thread pairing index.
 // Matches colleague replies back to the originating turn using `pelago-colleague-ask.v1` first,
-// then `botRequest` cards, then strict unambiguous legacy heuristics.
+// then `botRequest` cards, then strict unambiguous legacy dispatch+title matching.
 // Appending messages to a long conversation scans only the new tail (O(1) per appended row).
 import type { NativeChatMessage } from '../../../../../../shared/native-chat/native-chat-types'
 import { readMessageColleagueFacts } from './native-chat-colleague-message-facts'
-import { buildColleagueOriginPreview } from './native-chat-colleague-match-helpers'
-import type { NativeChatColleagueQuote } from './native-chat-colleague-thread-types'
+import { resolveRootOriginTurnKey } from './native-chat-colleague-match-helpers'
+import { attachColleagueRepliesToOrigin } from './native-chat-colleague-reply-attach'
 import {
-  canInlineMergeColleagueTurn,
   createColleagueThreadState,
   ensureColleagueTurnEntry,
   registerColleagueAskRecord,
   resetColleagueThreadState,
-  resolveColleagueReplyOrigin,
   snapshotColleagueThreadState,
   type ColleagueThreadIndexResult,
-  type ColleagueThreadState,
-  type IndexedAskRecord,
-  type IndexedTurnEntry
+  type ColleagueThreadState
 } from './native-chat-colleague-thread-state'
 
 export type {
@@ -56,6 +52,9 @@ function processMessageAt(
   botNameById?: ReadonlyMap<string, string>
 ): void {
   const facts = readMessageColleagueFacts(message)
+  for (const canceledId of facts.canceledRefIds) {
+    state.canceledRefIds.add(canceledId)
+  }
   if (facts.isContextClear) {
     state.clearEpoch += 1
     state.lastTurnKey = undefined
@@ -70,10 +69,12 @@ function processMessageAt(
   if (turnKey !== undefined) {
     state.lastTurnKey = turnKey
   }
-  if (facts.askNotice && !turn.disallowedOrigin) {
+  const askOriginKey = resolveRootOriginTurnKey(state, effectiveTurnKey)
+  const askOriginTurn = state.turnsByKey.get(askOriginKey) ?? turn
+  if (facts.askNotice && !askOriginTurn.disallowedOrigin) {
     registerColleagueAskRecord(state, {
       refId: facts.askNotice.refId,
-      originTurnKey: effectiveTurnKey,
+      originTurnKey: askOriginTurn.turnKey,
       colleagueBotId: facts.askNotice.colleagueBotId,
       colleagueName: facts.askNotice.colleagueName,
       title: facts.askNotice.title,
@@ -83,10 +84,10 @@ function processMessageAt(
       sourceKind: 'ask-frame'
     })
   }
-  if (facts.peerAskCard?.messageId && !turn.disallowedOrigin) {
+  if (facts.peerAskCard?.messageId && !askOriginTurn.disallowedOrigin) {
     registerColleagueAskRecord(state, {
       refId: facts.peerAskCard.messageId,
-      originTurnKey: effectiveTurnKey,
+      originTurnKey: askOriginTurn.turnKey,
       colleagueBotId: facts.peerAskCard.toBotId,
       colleagueName: facts.peerAskCard.toBotName,
       title: facts.peerAskCard.subject,
@@ -96,13 +97,13 @@ function processMessageAt(
       sourceKind: 'bot-request'
     })
   }
-  if (facts.legacyDispatches.length > 0 && !turn.disallowedOrigin) {
-    turn.legacyDispatches.push(...facts.legacyDispatches)
+  if (facts.legacyDispatches.length > 0 && !askOriginTurn.disallowedOrigin) {
+    askOriginTurn.legacyDispatches.push(...facts.legacyDispatches)
     for (const dispatch of facts.legacyDispatches) {
       for (const id of dispatch.delegationIds) {
         if (!state.legacyRefIdToTurn.has(id)) {
           state.legacyRefIdToTurn.set(id, {
-            turnKey: effectiveTurnKey,
+            turnKey: askOriginTurn.turnKey,
             clearEpoch: state.clearEpoch
           })
         }
@@ -112,86 +113,7 @@ function processMessageAt(
   if (facts.replies.length === 0 || turnKey === undefined) {
     return
   }
-  // Two-pass resolution so multi-origin batches decide inline vs detached uniformly across items.
-  const resolvedItems: {
-    idx: number
-    reply: (typeof facts.replies)[number]
-    originTurn: IndexedTurnEntry
-    matchedAsk?: IndexedAskRecord
-  }[] = []
-  const matchedOrigins = new Set<string>()
-  let primaryOrigin: IndexedTurnEntry | null = null
-  let allMatched = true
-  for (let idx = 0; idx < facts.replies.length; idx += 1) {
-    const reply = facts.replies[idx]!
-    const resolved = resolveColleagueReplyOrigin(state, reply, turnKey, message.timestamp, botNameById)
-    if (!resolved) {
-      allMatched = false
-      continue
-    }
-    matchedOrigins.add(resolved.originTurn.turnKey)
-    primaryOrigin = resolved.originTurn
-    resolvedItems.push({ idx, reply, ...resolved })
-  }
-  const isInline =
-    allMatched &&
-    primaryOrigin !== null &&
-    matchedOrigins.size === 1 &&
-    canInlineMergeColleagueTurn(state, primaryOrigin, turn)
-
-  for (const { idx, reply, originTurn, matchedAsk } of resolvedItems) {
-    const refKey = matchedAsk?.refId ?? reply.refId
-    if (refKey && !matchedAsk) {
-      state.consumedLegacyTurnByRef.set(refKey, originTurn.turnKey)
-    }
-    const quote: NativeChatColleagueQuote = {
-      quoteKey: `${originTurn.turnKey}:${refKey ?? `${message.id}:${idx}`}`,
-      refId: refKey,
-      colleagueBotId: matchedAsk?.colleagueBotId ?? reply.colleagueBotId,
-      colleagueName: matchedAsk?.colleagueName || reply.colleagueName,
-      botAvatar: reply.botAvatar,
-      badge: reply.badge,
-      body: reply.body,
-      timestamp: message.timestamp,
-      sourceMessageId: message.id,
-      journalPosition: message.journalPosition
-    }
-    let list = state.quotesByOrigin.get(originTurn.turnKey)
-    if (!list) {
-      list = []
-      state.quotesByOrigin.set(originTurn.turnKey, list)
-    }
-    const existingIndex =
-      reply.replacesEarlier && refKey
-        ? list.findIndex((item) => item.quote.refId === refKey)
-        : -1
-    if (existingIndex >= 0) {
-      list[existingIndex] = { quote, replyTurnKey: turnKey, inline: isInline }
-    } else {
-      list.push({ quote, replyTurnKey: turnKey, inline: isInline })
-    }
-    if (refKey) {
-      let answered = state.answeredRefsByOrigin.get(originTurn.turnKey)
-      if (!answered) {
-        answered = new Set()
-        state.answeredRefsByOrigin.set(originTurn.turnKey, answered)
-      }
-      answered.add(refKey)
-    }
-  }
-  if (allMatched && primaryOrigin) {
-    turn.hasReplyLink = true
-    state.absorbed.add(message.id)
-    if (isInline) {
-      state.inlineMerged.set(turnKey, primaryOrigin.turnKey)
-    } else {
-      state.detached.set(turnKey, {
-        originTurnKey: primaryOrigin.turnKey,
-        originMessageId: primaryOrigin.lastProseMessageId ?? primaryOrigin.turnKey,
-        preview: buildColleagueOriginPreview(primaryOrigin)
-      })
-    }
-  }
+  attachColleagueRepliesToOrigin(state, message, turnKey, turn, facts.replies, botNameById)
 }
 
 export function createNativeChatColleagueThreadIndex(): NativeChatColleagueThreadIndex {
