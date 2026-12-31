@@ -8,6 +8,7 @@ import { runtimeBotChats } from '../../../../../bots/bot-chat-session'
 import { failureHeldChat, type HeldChat } from '../../../../../bots/bot-held-chat-request'
 import { admitInNewChat, sessionAddress } from './bot-request-conversation'
 import { ownerChatCard } from './bot-request-owner-card'
+import { appendColleagueAskRow } from '../../../../../bots/pelago-org/pelago-colleague-ask-chat-row'
 import { botRequestPayload, type BotRequestRecord } from '../../../../../bots/bot-request-view'
 import { turnActsForOwner } from '../../../../../bots/bot-request-asker'
 import { requestAskersOf } from '../../../../../bots/bot-request-askers-of'
@@ -284,6 +285,11 @@ async function admitBotRequestMail(
     const { message } = admission
     runtimeBotGroups(runtime).noteMailed(groupScope?.operationId, target.id)
     card.write({ messageId: message.id })
+    if (!acting.worker && acting.bot && acting.sessionId && !args.pairedSender && (purpose === 'question' || purpose === 'handoff')) {
+      void appendColleagueAskRow(acting.sessionId, {
+        refId: message.id, kind: purpose, colleagueBotId: target.id, colleagueName: target.name, title: params.subject, sentAt: Date.now()
+      })
+    }
     const carryReceipt = attachPeerHandoffCarryReceipt(sentNext(receiving, record, held), carry)
     const sent = recordReceiptForPostCommitNudge(
       args.recordMutationReceipt,

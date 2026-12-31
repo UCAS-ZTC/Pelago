@@ -40,6 +40,10 @@ import {
   NativeChatGalleryMessageContext,
   nativeChatGalleryMessageId
 } from '../../media/images/gallery/native-chat-image-gallery-context'
+import type {
+  NativeChatColleagueOriginLink,
+  NativeChatColleagueThread
+} from '../../conversation/slots/native-chat-colleague-thread-types'
 
 /** Unconfirmed sending status or a failed-delivery notice with an optional dismissal. */
 export type NativeChatDeliveryNotice =
@@ -101,6 +105,10 @@ export type MessageRowProps = {
   foldedTools?: boolean
   /** All messages in this work run, message first; preserve row identity when a message becomes a run. */
   workRun?: readonly NativeChatMessage[]
+  colleagueThread?: NativeChatColleagueThread
+  colleagueOriginLink?: NativeChatColleagueOriginLink
+  turnExpanded?: boolean
+  onJumpToMessage?: (messageId: string) => void
 }
 
 function rowHasContent(content: ReturnType<typeof deriveNativeChatRowContent>): boolean {
@@ -154,7 +162,13 @@ function MessageRowContent(props: MessageRowProps): React.JSX.Element | null {
   const { scrollToTop, returnToView } = useNativeChatRowNavigation(rowRef, onScrollMessageToTop)
 
   // Return after all hooks to preserve hook order when content disappears.
-  if (run === undefined && !rowHasContent(content) && !isNativeChatOrcaCard(message)) {
+  if (
+    run === undefined &&
+    !rowHasContent(content) &&
+    !isNativeChatOrcaCard(message) &&
+    props.colleagueThread === undefined &&
+    props.colleagueOriginLink === undefined
+  ) {
     return null
   }
 

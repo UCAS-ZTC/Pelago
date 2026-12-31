@@ -11819,6 +11819,24 @@
       "ariaMetricUsed": "{{window}} 已用 {{percent}}%",
       "settingTitle": "顯示模型額度",
       "settingDesc": "在左側欄底部顯示簡潔的模型額度卡片。"
+    },
+    "colleagueReply": {
+      "kind": {
+        "reply": "回覆",
+        "help": "求助",
+        "failed": "沒做成",
+        "corrected": "更正"
+      },
+      "afterReply": "收到回覆後",
+      "waitingFor": "等 {{name}} 回覆…",
+      "continuing": "接著：",
+      "expand": "展開全文",
+      "collapse": "收起",
+      "spokenReply": "{{name}} 的回覆",
+      "spokenHelp": "{{name}} 的求助",
+      "spokenFailed": "{{name}} 沒做成的回報",
+      "spokenCorrected": "{{name}} 的更正",
+      "jumpToOrigin": "跳到原訊息：{{preview}}"
     }
   },
   "crashReport": {

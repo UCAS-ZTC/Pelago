@@ -47,6 +47,10 @@ export type OrchestrationMailMessage = Readonly<{
   from: string
   /** Exact field ranges in the canonical text; avoids duplicating large messages in bounded frames. */
   content?: OrchestrationMailContent
+  /** Original request message id this mail replies to, when recorded by the host. */
+  replyTo?: string
+  /** Thread id connecting a request and its reply, when recorded by the host. */
+  threadId?: string
 }>
 
 /** "You have N orchestration messages": the pointer a terminal agent is typed, for a mailbox's
@@ -126,7 +130,9 @@ const mailNoticeSchema = lazyZodSchema(() =>
         messageId: z.string(),
         runId: z.string(),
         from: z.string(),
-        content: salvagedOptional('content', mailContentSchema)
+        content: salvagedOptional('content', mailContentSchema),
+        replyTo: salvagedOptional('replyTo', z.string().min(1)),
+        threadId: salvagedOptional('threadId', z.string().min(1))
       })
     ),
     itemOwner: salvagedOptional('itemOwner', botItemOwnerSchema)

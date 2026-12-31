@@ -224,6 +224,18 @@ export async function askAssigneeDownward(
     delivery: 'queue',
     ...(callerTainted ? { readExternalContent: true } : {})
   })
+  if (callerBot && (callerSessionId ?? delegation.issuerSessionId)) {
+    await Promise.resolve(
+      deps.recordColleagueAsk?.((callerSessionId ?? delegation.issuerSessionId)!, {
+        refId: created.questionId,
+        kind: 'question',
+        colleagueBotId: assignee.id,
+        colleagueName: assignee.name,
+        title: delegation.title,
+        sentAt: now
+      })
+    ).catch(() => undefined)
+  }
   deps.notifyChanged()
   return {
     ok: true,

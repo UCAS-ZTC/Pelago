@@ -24,6 +24,10 @@ import {
 import { useNativeChatTranscriptRowContext } from './conversation/slots/use-native-chat-transcript-row-context'
 import { splitNativeChatSlotsWaitingBehindLiveTurn } from './conversation/slots/native-chat-transcript-slot-selection'
 import { useNativeChatTranscriptSlots } from './conversation/slots/use-native-chat-transcript-slots'
+import {
+  useNativeChatColleagueReplyConfig,
+  useNativeChatJumpHighlight
+} from './conversation/slots/use-native-chat-colleague-replies'
 import { useNativeChatTranscriptWindow } from './viewport/virtualization/use-native-chat-transcript-window'
 import { useNativeChatHistoryRetention } from './viewport/history/use-native-chat-history-retention'
 import { useNativeChatSubagentScope } from './subagents/use-native-chat-subagent-scope'
@@ -158,6 +162,7 @@ export function NativeChatMessageList({
   })
   const lifecycleWorking = subagentId === null && session.transcriptLifecycle?.state === 'working'
   const { measureContent, typography } = useNativeChatRowTypography(contentRef)
+  const colleagueReplies = useNativeChatColleagueReplyConfig(turnBot, session.sessionId, subagentId)
   const {
     slots: allSlots,
     liveLine,
@@ -179,6 +184,7 @@ export function NativeChatMessageList({
     lifecycleWorking,
     subagentHeads: scope.heads,
     forkOffer: useNativeChatSideChatForkOffer(latestTurnKey),
+    colleagueReplies,
     line: {
       tailRow,
       thinking: turnStatuses.active?.thinking === true,
@@ -299,6 +305,7 @@ export function NativeChatMessageList({
   })
   const awaitingFirstToken =
     turnWorking && !liveTurnHasFirstOutput(rows, turnKeys, liveTurnKey, thinking)
+  const { highlightedMessageId, jumpToMessage } = useNativeChatJumpHighlight(navigation.revealItem)
   const rowContext = useNativeChatTranscriptRowContext({
     session,
     turnBot,
@@ -317,7 +324,9 @@ export function NativeChatMessageList({
     onOpenSubagent: scope.open,
     onScrollMessageToTop: scrollMessageToTop,
     readerAtEnd,
-    onRevealDiff: navigation.revealDiff
+    onRevealDiff: navigation.revealDiff,
+    highlightedMessageId,
+    onJumpToMessage: jumpToMessage
   })
 
   return (
