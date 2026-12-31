@@ -268,6 +268,7 @@ describe('9 real Pelago CLI approval examples cleared on their matching engines'
 describe('Tier 3 host-governed company-settings commands pass shell gate in balanced and ask in approval', () => {
   it.each([
     ['subordinate create', 'pelago bot create --name new-hire'],
+    ['card to connect an account', 'pelago bot connectors --offer google'],
     ['org assignment', 'pelago bot org assign --bot bot-1 --manager chief'],
     ['department delete', 'pelago bot dept delete --dept dept-1'],
     ['company rules / shared soul', 'pelago bot shared-soul set --text "new rule"'],

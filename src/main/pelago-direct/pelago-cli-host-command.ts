@@ -35,6 +35,14 @@ const BOT_TWO_WORD_HOST_SPECS: ReadonlyMap<string, HostCommandSpec> = new Map<
 >([
   ...BOT_COMPANY_SETTINGS_TWO_WORD_SPECS,
   [
+    // Shows the owner a card in the employee's own chat. The card is the question; nothing is connected before it.
+    'connectors',
+    {
+      key: 'bot connectors',
+      flags: spec('offer workspace')
+    }
+  ],
+  [
     'return',
     {
       key: 'bot return',
