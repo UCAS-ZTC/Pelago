@@ -27,6 +27,7 @@ export const PELAGO_EMPLOYEE_TOOLS = mergeOrderedNames<PelagoEmployeeTool>({
     vault_http_request: 'company_tool_add',
     company_tool_add: 'run_history',
     company_overview: 'run_history',
+    company_checkup: 'run_history',
     run_history: 'server_run',
     automation_emergency_stop: 'server_run',
     server_run: 'read_file',

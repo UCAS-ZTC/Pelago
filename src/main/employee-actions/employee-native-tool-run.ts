@@ -193,7 +193,10 @@ export async function runEmployeeTool(
 ): Promise<PelagoEmployeeToolRunResult> {
   const employee = employeeOfSession(deps.runtime, input.sessionId, {
     allowLookAround:
-      input.tool === 'company_overview' || input.tool === 'run_history' || input.tool === 'read_file'
+      input.tool === 'company_overview' ||
+      input.tool === 'company_checkup' ||
+      input.tool === 'run_history' ||
+      input.tool === 'read_file'
   })
   if (!employee || employee.bot.id !== input.bot.id) {
     throw new Error('This command works only in a chat of an active employee.')

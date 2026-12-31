@@ -239,6 +239,11 @@ export type PelagoDirectCollabServices = PelagoDirectExtraCollabServices & {
   ) => Promise<Record<string, unknown>>
   /** Single-call status overview for Chief of Staff and managers with subordinates. */
   getCompanyOverview?: (caller: PelagoDirectCollabCaller) => Promise<Record<string, unknown>>
+  /** Pre-work company check-up report for Chief of Staff only (read-only, zero model quota). */
+  getCompanyCheckup?: (
+    caller: PelagoDirectCollabCaller,
+    input?: { refresh?: boolean }
+  ) => Promise<Record<string, unknown>>
   draftEmail?: (
     caller: PelagoDirectCollabCaller,
     input: {

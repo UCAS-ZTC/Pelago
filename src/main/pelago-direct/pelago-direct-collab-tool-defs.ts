@@ -34,7 +34,8 @@ export const PELAGO_DIRECT_COLLAB_TOOL_NAMES = mergeOrderedNames<PelagoDirectCol
   insertBefore: {
     draft_email: 'company_tool_add',
     company_tool_add: 'workspace_list',
-    company_overview: 'workspace_list'
+    company_overview: 'workspace_list',
+    company_checkup: 'workspace_list'
   }
 })
 

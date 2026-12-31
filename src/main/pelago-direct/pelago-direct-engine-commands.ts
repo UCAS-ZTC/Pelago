@@ -49,6 +49,7 @@ const TOOL_COMMANDS: ReadonlyMap<string, GovernedFlagSpec> = new Map([
 
 const SINGLE_WORD_TOOL_COMMANDS: ReadonlyMap<string, GovernedFlagSpec> = new Map([
   ['overview', spec('')],
+  ['checkup', spec('', 'refresh')],
   ['runs', spec('kind bot outcome range query limit cursor')],
   ['emergency-stop', spec('action held reason', 'keep-running')]
 ])

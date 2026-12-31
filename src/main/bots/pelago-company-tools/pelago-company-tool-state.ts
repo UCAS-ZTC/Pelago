@@ -150,6 +150,28 @@ export class CompanyToolStates {
     })
   }
 
+  /** Secret-free read of recorded states only (never reads vault secrets or exposes raw detail). */
+  async recordedStatusOf(
+    tools: readonly CompanyToolRef[]
+  ): Promise<{ state: PelagoCompanyToolRow['state']; problem: PelagoCompanyToolProblem | null; checkedAt: number | null }[]> {
+    await this.load()
+    return tools.map((tool) => {
+      const key = keyOf(tool)
+      const record = this.records.get(key) ?? empty()
+      return {
+        state: this.trying.has(key)
+          ? 'trying'
+          : record.ok === null
+            ? 'not_tried'
+            : record.ok
+              ? 'works'
+              : 'fails',
+        problem: record.problem,
+        checkedAt: record.checkedAt
+      }
+    })
+  }
+
   /** Writes now what is still gathered; before the app ends, too. */
   async flush(): Promise<void> {
     if (!this.timer) {

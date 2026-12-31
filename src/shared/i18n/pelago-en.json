@@ -7978,7 +7978,14 @@
         "openTeam": "Open team",
         "openEmployee": "Open employee",
         "openSettings": "Open settings",
-        "openApproval": "Open approval"
+        "openApproval": "Open approval",
+        "openAgents": "Open program settings",
+        "openAccounts": "Sign in",
+        "openModelRouting": "Open Model Routing Center",
+        "openEmployeeSettings": "Open employee settings",
+        "openSharedTools": "Open shared tools",
+        "openServices": "Reconnect",
+        "openTools": "Open tools"
       },
       "subject": {
         "eventRule": "Event rule “{{name}}”",
@@ -7989,7 +7996,11 @@
         "department": "Department “{{name}}”",
         "employee": "Employee “{{name}}”",
         "delegation": "Delegated task “{{name}}”",
-        "approval": "Approval request “{{name}}”"
+        "approval": "Approval request “{{name}}”",
+        "modelRouting": "Model Routing Center",
+        "externalTool": "Tool “{{name}}”",
+        "webService": "Web service “{{name}}”",
+        "sharedServer": "Server “{{name}}”"
       },
       "problem": {
         "eventRuleMissingEmployee": "The assigned employee is gone, so nobody will handle it when triggered.",
@@ -8013,7 +8024,26 @@
         "dbIntegrityFailed": "Some saved records appear damaged and may fail to open or save. Back up soon.",
         "dbForeignKeyFailed": "Some linked records no longer match up, so certain lists or actions may fail.",
         "dbSchemaNewer": "This data was created by a newer version of Pelago and may not work properly until you update.",
-        "staleWorkflowGateApproval": "This workflow has already ended, so approving this request will have no effect."
+        "staleWorkflowGateApproval": "This workflow has already ended, so approving this request will have no effect.",
+        "automationMissingModel": "Selected model is disabled or missing in Model Routing Center, so it will fail.",
+        "automationInvalidNextRun": "Next run time cannot be calculated, so it will not start on schedule.",
+        "workflowStepMissingModel": "Step “{{step}}” uses a disabled or missing model in Model Routing Center, so it will fail there.",
+        "workflowInvalidNextRun": "Next scheduled run time cannot be calculated, so it will not start on schedule.",
+        "pausedEmployeeBlocksWork": "Paused, so {{count}} scheduled task(s) or workflow(s) will not run.",
+        "employeeProgramMissingMany": "Not installed, affecting {{count}} employees.",
+        "employeeProgramMissingOne": "Not installed, so “{{employee}}” cannot start.",
+        "employeeNotSignedInMany": "Not signed in, affecting {{count}} employees.",
+        "employeeNotSignedInOne": "Not signed in, so “{{employee}}” cannot work.",
+        "employeeModelMissingMany": "Model is disabled or removed, affecting {{count}} employees.",
+        "employeeModelMissingOne": "Model is disabled or removed, so “{{employee}}” cannot run.",
+        "employeeProviderNoKeyMany": "No usable key, affecting {{count}} employees.",
+        "employeeProviderNoKeyOne": "No usable key, so “{{employee}}” cannot send requests.",
+        "companyToolMcpFailed": "Failed its last check or needs sign-in, so employees cannot use it.",
+        "companyToolApiFailed": "Missing key or failed its last check, so calls will fail.",
+        "companyToolServerFailed": "Missing login or failed its last check, so employees cannot connect.",
+        "companyToolGoogleDisconnected": "Account disconnected. Sign in again so employees can use it.",
+        "employeeToolSignInRequiredNamed": "External tool “{{tool}}” needs sign-in before it can run.",
+        "employeeToolSignInRequired": "An external tool needs sign-in before it can run."
       },
       "dbArea": {
         "company-org": "Company and team records",

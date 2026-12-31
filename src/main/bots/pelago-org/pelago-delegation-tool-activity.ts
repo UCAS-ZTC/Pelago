@@ -135,6 +135,7 @@ function describePelagoCliCommand(rawCommand: string, copy: DelegationProgressCo
   if (sub === 'dispatch') { return copy.toolDispatch }
   if (sub === 'report') { return copy.toolReport }
   if (sub === 'overview') { return copy.toolOverview }
+  if (sub === 'checkup') { return copy.toolCheckup }
   if (sub === 'delegation') {
     if (act === 'ask') { return copy.toolAsk }
     if (act === 'answer') { return copy.toolAnswer }

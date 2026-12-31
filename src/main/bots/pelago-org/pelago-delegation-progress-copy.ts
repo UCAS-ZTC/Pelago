@@ -33,6 +33,7 @@ export type DelegationProgressCopy = {
   toolAnswer: string
   toolCheckProgress: string
   toolOverview: string
+  toolCheckup: string
   toolVerifyFacts: string
   toolCard: string
   toolWorkflow: string
@@ -82,6 +83,7 @@ const PROGRESS_COPY_EN: DelegationProgressCopy = {
   toolAnswer: 'Answering a question',
   toolCheckProgress: 'Checking task progress',
   toolOverview: 'Checking company overview',
+  toolCheckup: 'Running company pre-work check-up',
   toolVerifyFacts: 'Verifying facts and sources',
   toolCard: 'Updating a briefing card',
   toolWorkflow: 'Working on a workflow',
@@ -131,6 +133,7 @@ const PROGRESS_COPY_ZH: DelegationProgressCopy = {
   toolAnswer: '正在回复问题',
   toolCheckProgress: '正在查看任务进展',
   toolOverview: '正在查看公司概览',
+  toolCheckup: '正在做开工前体检',
   toolVerifyFacts: '正在核对事实和数据',
   toolCard: '正在更新简报卡',
   toolWorkflow: '正在处理工作流',
@@ -180,6 +183,7 @@ const PROGRESS_COPY_ZH_HANT: DelegationProgressCopy = {
   toolAnswer: '正在回覆問題',
   toolCheckProgress: '正在查看任務進展',
   toolOverview: '正在查看公司概覽',
+  toolCheckup: '正在做開工前體檢',
   toolVerifyFacts: '正在核對事實和資料',
   toolCard: '正在更新簡報卡',
   toolWorkflow: '正在處理工作流',

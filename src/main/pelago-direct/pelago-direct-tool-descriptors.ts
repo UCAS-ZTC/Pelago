@@ -61,6 +61,7 @@ export const BUILTIN_DIRECT_TOOL_DESCRIPTORS: readonly DirectToolDescriptor[] = 
     server_copy: 'browser_open',
     company_tool_add: 'browser_open',
     company_overview: 'browser_open',
+    company_checkup: 'browser_open',
     browser_open: 'delegation_report',
     browser_snapshot: 'delegation_report',
     browser_click: 'delegation_report',

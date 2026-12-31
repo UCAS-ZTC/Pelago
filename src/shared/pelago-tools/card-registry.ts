@@ -16,6 +16,7 @@ import { BROWSER_SNAPSHOT_SHARED_CARD } from './cards/browser_snapshot'
 import { BROWSER_TYPE_SHARED_CARD } from './cards/browser_type'
 import { CODE_BRANCH_INSPECT_SHARED_CARD } from './cards/code_branch_inspect'
 import { CODE_TASK_START_SHARED_CARD } from './cards/code_task_start'
+import { COMPANY_CHECKUP_SHARED_CARD } from './cards/company_checkup'
 import { COMPANY_OVERVIEW_SHARED_CARD } from './cards/company_overview'
 import { COMPANY_TOOL_ADD_SHARED_CARD } from './cards/company_tool_add'
 import { CREATE_DOCUMENT_SHARED_CARD } from './cards/create_document'
@@ -103,6 +104,7 @@ export const SHARED_TOOL_CARDS = [
   MODEL_STOP_SHARED_CARD,
   COMPANY_TOOL_ADD_SHARED_CARD,
   COMPANY_OVERVIEW_SHARED_CARD,
+  COMPANY_CHECKUP_SHARED_CARD,
   TEAMMATE_SEND_SHARED_CARD,
   TEAMMATE_REPLY_SHARED_CARD,
   DASHBOARD_CARD_UPSERT_SHARED_CARD,

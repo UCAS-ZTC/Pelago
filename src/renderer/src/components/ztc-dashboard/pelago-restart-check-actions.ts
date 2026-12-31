@@ -70,6 +70,39 @@ export function openRestartCheckFindingTarget(
       const store = useAppStore.getState()
       store.openSettingsTarget({ pane: 'advanced', repoId: null })
       store.openSettingsPage()
+      return
+    }
+    case 'agents_settings': {
+      const store = useAppStore.getState()
+      store.openSettingsTarget({ pane: 'agents', repoId: null })
+      store.openSettingsPage()
+      return
+    }
+    case 'accounts_settings': {
+      const store = useAppStore.getState()
+      store.openSettingsTarget({ pane: 'accounts', repoId: null })
+      store.openSettingsPage()
+      return
+    }
+    case 'model_routing': {
+      useAppStore.getState().openZtcDashboardPage('shared', { sharedTab: 'models' })
+      return
+    }
+    case 'employee_settings': {
+      const store = useAppStore.getState()
+      store.openSettingsTarget({ pane: 'bots', repoId: null, sectionId: actionTarget.botId })
+      store.openSettingsPage()
+      return
+    }
+    case 'company_tools': {
+      const store = useAppStore.getState()
+      if (actionTarget.subTab === 'vault') {
+        store.openZtcDashboardPage('shared', { sharedTab: 'vault' })
+      } else if (actionTarget.subTab === 'providers') {
+        store.openZtcDashboardPage('integrations', { integrationsTab: 'providers' })
+      } else {
+        store.openZtcDashboardPage('integrations', { integrationsTab: 'mcp' })
+      }
     }
   }
 }

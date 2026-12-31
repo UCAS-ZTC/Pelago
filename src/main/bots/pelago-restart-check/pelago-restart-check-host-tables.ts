@@ -6,6 +6,7 @@ import type {
   PelagoRestartCheckKind,
   PelagoRestartCheckSourceName
 } from '../../../shared/ztc-bots/pelago-restart-check-contract'
+import type { ExtraRestartCheckFindingKind } from './pelago-restart-check-host-readiness-tables'
 import type { PelagoStorageDatabaseCategory } from '../../../shared/ztc-bots/pelago-storage-reclaim-contract'
 
 export type RestartCheckHostActionKey =
@@ -30,14 +31,20 @@ export type RestartCheckHostSubjectKey =
   | 'delegation'
   | 'approval'
 
+type BaseHostSource = Exclude<
+  PelagoRestartCheckSourceName,
+  'databases' | 'model_routing' | 'employee_readiness' | 'company_tools'
+>
+type BaseHostKind = Exclude<PelagoRestartCheckKind, ExtraRestartCheckFindingKind>
+
 export type RestartCheckHostCopyTable = {
   unnamed: string
   someStep: string
   dbAreas: Readonly<Record<PelagoStorageDatabaseCategory, string>>
-  uncheckedSources: Readonly<Record<Exclude<PelagoRestartCheckSourceName, 'databases'>, string>>
+  uncheckedSources: Readonly<Record<BaseHostSource, string>>
   actionHints: Readonly<Record<RestartCheckHostActionKey, string>>
   subjects: Readonly<Record<RestartCheckHostSubjectKey, string>>
-  problems: Readonly<Record<PelagoRestartCheckKind, string>>
+  problems: Readonly<Record<BaseHostKind, string>>
 }
 
 const EN: RestartCheckHostCopyTable = {
