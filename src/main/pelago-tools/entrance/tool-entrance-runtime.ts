@@ -1,5 +1,6 @@
 // The host's tool entrance, bound to its employees, their chats and the company's database.
 import { getAppEnvironment, hasAppEnvironment } from '../../../shared/app-lifecycle/app-environment'
+import type { AgentTurnOutcome } from '../../../shared/agent-status/lifecycle/agent-turn-outcome'
 import { isAutomaticSessionOrigin } from '../../automations/emergency-stop/automation-emergency-stop-session-origin'
 import {
   hasPendingExecutionApprovalForSession,
@@ -62,13 +63,14 @@ function deliver(runtime: OrcaRuntimeService, sessionId: string, turnHasEnded: b
     : Promise.resolve()
 }
 
-/** A stopped turn ends the work it asked for; any other end lets finished results in. */
+/** A turn somebody stopped ends the work it asked for. Any other end lets finished results in, also when the engine
+ *  died: its request goes on here and its result wakes the chat. */
 export function toolEntranceTurnEnded(
   runtime: OrcaRuntimeService,
   sessionId: string,
-  ended?: { outcome?: string }
+  ended?: { outcome?: AgentTurnOutcome }
 ): void {
-  if (ended?.outcome === 'interruption') {
+  if (ended?.outcome === 'cancellation') {
     toolEntrance()?.tickets.stopWhere((row) => row.sessionId === sessionId)
     return
   }
