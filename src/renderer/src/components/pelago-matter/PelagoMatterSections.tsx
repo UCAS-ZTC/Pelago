@@ -209,7 +209,11 @@ export function PelagoMatterProgress({
   const { events, parts } = matter
   // With several parts each says itself what it does.
   const [only] = parts.length === 1 ? parts : []
-  const doing = only && isDelegationInProgress(only) ? partNowWords(only, t) : ''
+  // What is waited for already stands there as an open request or question.
+  const isTold =
+    Boolean(only?.progress?.waitingOnKind) &&
+    events.some((event) => event.outcome === 'open' && (event.kind === 'sheet' || event.kind === 'question'))
+  const doing = only && !isTold && isDelegationInProgress(only) ? partNowWords(only, t) : ''
   const shown = isOpen ? events : events.slice(-(SHOWN_EVENTS - (doing ? 1 : 0)))
   const rows = [
     ...shown.map((event) => ({

@@ -4,7 +4,7 @@
 // and Resume dialog showing held count with "Catch up one by one" vs "Skip them".
 import { act, cleanup, fireEvent, render, renderHook, screen, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import type { AutomationEmergencyStopStatusResponse } from '../../../../../shared/automations/automation-emergency-stop'
+import type { AutomationEmergencyStopStatusResponse, HeldEventFacts } from '../../../../../shared/automations/automation-emergency-stop'
 import { AutomationEmergencyStopBanner } from './AutomationEmergencyStopBanner'
 import { AutomationEmergencyStopHeaderButton } from './AutomationEmergencyStopHeaderButton'
 import { useAutomationEmergencyStop, type UseAutomationEmergencyStopResult } from './use-automation-emergency-stop'
@@ -104,6 +104,25 @@ describe('AutomationEmergencyStop UI', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Catch up one by one' }))
     await waitFor(() => expect(resumeAll).toHaveBeenCalledWith({ resumeHeldMode: 'sequential' }))
+  })
+
+  it('tells two kept events of one rule apart by time, employee, subject and reason', async () => {
+    const at = (minute: number): number => new Date(2026, 11, 30, 14, minute).getTime()
+    const held = (id: string, minute: number, about: HeldEventFacts) =>
+      ({ id, kind: 'ztc_event', title: 'Explain failures', occurredAt: at(minute), about }) as const
+    const ctrl = makeController({
+      ...STOPPED_WITH_HELD_STATUS,
+      heldItems: [
+        held('1', 5, { type: 'bot.turn.failed', who: 'Ada', error: 'The agent hit its usage limit.' }),
+        held('2', 9, { type: 'automation.failed', who: 'Ben', what: 'Morning post' })
+      ]
+    })
+    render(<AutomationEmergencyStopBanner controller={ctrl} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Resume' }))
+    await screen.findByRole('dialog')
+    const [first, second] = [...document.querySelectorAll('[data-emergency-held-item]')].map((row) => row.textContent)
+    expect(first).toBe('12-30 14:05Employee reply failed \u00b7 AdaThe account has no quota left. \u00b7 Rule: Explain failures')
+    expect(second).toMatch(/^12-30 14:09.*Ben \u00b7 Morning post.*Rule: Explain failures$/)
   })
 
   it('renders fail-closed unreadable banner with reason and Retry button when state cannot be read', () => {

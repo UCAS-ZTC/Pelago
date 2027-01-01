@@ -4,13 +4,18 @@ import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { AGENT_SESSION_RESTART_WORK_CONTINUATION_MESSAGE } from '../../../shared/agent-session/lifecycle/stopping/agent-session-restart-continuation'
 import type { AutomationRun } from '../../../shared/automations/history/automation-run'
+import { withoutHostNotes } from '../../../shared/ztc-bots/pelago-host-notes'
+import { automationOutcomeInstruction } from '../../automations/bot-automation-outcome-flow'
 import { matterTitleOf, type PelagoMatterDetails } from '../../../shared/ztc-bots/pelago-matter-contract'
+import type { PelagoPipelineRun, PelagoPipelineStepExecution } from '../../../shared/ztc-bots/pelago-pipeline-contract'
+import { runtimeBotChats } from '../bot-chat-session'
 import type { StandInAgent } from '../bot-finished-job-chats.test-fixture'
 import {
   bindHostModelLedgerWorker,
   closeHostModelLedgerStore,
   getHostModelLedgerStore
 } from '../pelago-model-routing/pelago-model-ledger-singleton'
+import { withCarryOnNote } from '../pelago-model-routing/pelago-quota-done-before'
 import { inProcessPelagoArtifacts } from '../pelago-artifacts/pelago-artifacts-ops'
 import { PelagoArtifactsStore } from '../pelago-artifacts/pelago-artifacts-store'
 import {
@@ -59,6 +64,22 @@ const matterOf = async (c: MatterCompany, id: string, now?: number): Promise<Pel
   expect(matter).not.toBeNull()
   return matter!
 }
+
+const workflowRun = (runId: string, at: number, status: 'completed' | 'failed'): PelagoPipelineRun => ({
+  runId, pipelineId: 'pipe-1', pipelineVersion: 1, pipelineName: 'Good morning', status, pausedReason: null,
+  pauseRequested: false, triggerKind: 'owner', provenance: 'owner', actsForOwner: true, initiatedByBotId: null,
+  correlationId: runId, parentRunId: null, pipelineDepth: 0, dryRunSinks: false, modelOverrides: [], worktreeId: null,
+  input: {}, state: {}, cursor: { completedNodeIds: [], loopIterations: {}, totalStepExecutions: 1 } as never,
+  artifactIds: [], output: null, errorMessage: null, totalCostUsd: 0, startedAt: at, updatedAt: at, settledAt: at, createdAt: at
+})
+const workflowStep = (
+  runId: string, index: number, at: number, output: Record<string, unknown> | null
+): PelagoPipelineStepExecution => ({
+  stepExecId: `${runId}-${index}`, runId, nodeId: `step-${index}`, nodeTitle: `Step ${index}`, nodeKind: 'agent_step',
+  iteration: 1, attempt: 1, status: 'completed', executionMode: 'headless', botId: 'nora', modelUsed: null, delegationId: null,
+  sessionId: null, input: null, output, artifactIds: [], verification: null, gateResult: null, feedback: null,
+  errorMessage: null, costUsd: 0, startedAt: at, finishedAt: at, updatedAt: at
+})
 
 const partLines = (matter: PelagoMatterDetails): string[] =>
   matter.parts.map(({ level, title, who, status }) => `${'>'.repeat(level)}${title} ${who} ${status}`)
@@ -198,6 +219,29 @@ describe.skipIf(process.platform === 'win32')('where a matter stands', () => {
     expect(late.ownerWaits.tasks.map((task) => task.delegationId)).toEqual([part.delegationId])
   })
 
+  it('goes on when its manager gave the failed part to somebody else, and keeps the failure after a stop', { timeout: 60_000 }, async () => {
+    const c = await open()
+    const top = await c.handOut(null, 'nora', 'Stock', c.works('top.txt'))
+    const part = await c.handOut('nora', 'ben', 'Count', c.works('count.txt'), top.chat)
+    await c.working(part.chat)
+    const failedAt = Date.now() - 1
+    c.orgStore.updateDelegation(part.delegationId, { status: 'failed', lastError: 'The shelf is locked.', settledAt: failedAt })
+    expect((await matterOf(c, top.delegationId)).state).toBe('stuck')
+    const again = await c.handOut('nora', 'kim', 'Count', c.works('again.txt'), top.chat)
+    await c.working(again.chat)
+    for (const now of [Date.now(), Date.now() + 31 * 60_000]) {
+      const matter = await matterOf(c, top.delegationId, now)
+      expect(matter).toMatchObject({ state: 'running', waits: [], ownerWaits: { tasks: [] } })
+      expect(c.orgStore.readOwnerWaiting({ now, stuckLimit: 9, resultLimit: 9 }).stuckCount).toBe(0)
+    }
+    await c.org.supervisor.actOnDelegation({ callerBot: null, delegationId: top.delegationId, action: 'cancel' })
+    const stopped = await matterOf(c, top.delegationId)
+    expect(stopped.state).toBe('stopped')
+    expect(stopped.events.filter((event) => event.kind === 'failed')).toMatchObject([
+      { who: 'Ben', at: failedAt, note: 'The shelf is locked.' }
+    ])
+  })
+
   it('tells sent back, corrected and accepted reports, and its files once', { timeout: 60_000 }, async () => {
     const c = await open()
     const top = await c.handOut(null, 'nora', 'Price list', c.works('top.txt'))
@@ -235,9 +279,10 @@ describe.skipIf(process.platform === 'win32')('where a matter stands', () => {
     await c.org.supervisor.actOnDelegation({
       callerBot: null, delegationId: top.delegationId, action: 'accept', reportVersion: (shown.revisionHistory?.length ?? 0) + 1
     })
-    expect(await matterOf(c, top.delegationId)).toMatchObject({
-      state: 'done', stops: { tasks: [], workflows: [] }, endedAt: expect.any(Number)
-    })
+    const done = await matterOf(c, top.delegationId)
+    expect(done).toMatchObject({ state: 'done', stops: { tasks: [], workflows: [] }, endedAt: expect.any(Number) })
+    // The line keeps the time at which the report came, not that of the yes.
+    expect(done.events.at(-1)).toMatchObject({ kind: 'handed_in', outcome: 'yes', at: handedIn.events.at(-1)!.at })
     expect(await c.texts(top.chat).then((texts) => texts.join('\n'))).not.toContain('And sugar.')
   })
 
@@ -385,6 +430,104 @@ describe.skipIf(process.platform === 'win32')('a run', () => {
       earlierRuns: { checked: 3, fine: 2 }, holder: { botId: 'nora', sessionId: chat }
     })
     expect(partLines(matter)).toEqual(['Shelf one Ben in_progress'])
+  })
+})
+
+describe.skipIf(process.platform === 'win32')('the way up from a part', () => {
+  it('ends at the run whose prompt started it, in a chat of its own and in the main chat between two orders', { timeout: 60_000 }, async () => {
+    const c = await open()
+    const chief = c.bot('chief')
+    const prompt = `Count the cups.\n\n${automationOutcomeInstruction('pelago-direct')}`
+    const startRun = async (id: string, chat: string): Promise<void> => {
+      const at = Date.now()
+      runs.push(
+        // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the fields a run has in the app's list that this reads.
+        {
+          id, automationId: 'cups', title: 'Cups', scheduledFor: at, status: 'dispatched', trigger: 'scheduled', createdAt: at,
+          startedAt: at, dispatchedAt: at, chatSessionId: chat
+        } as unknown as AutomationRun
+      )
+      // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: what the message keeps of the run besides its id is not read here.
+      const automationRun = { runId: id, automation: { id: 'cups', name: 'Cups' }, trigger: 'scheduled' } as never
+      await runtimeBotChats(c.runtime).sendToSession(chief.id, chat, prompt, { memorySource: 'Automation Cups', automationRun })
+    }
+    const automation = { id: 'cups', name: 'Cups', enabled: true, prompt: 'Count the cups.', bot: { botId: 'chief' } }
+    c.reminders.push(automation)
+    const own = await c.openChat(chief)
+    await startRun('own', own)
+    await c.settled(own, 1)
+    const inOwn = await c.handOut('chief', 'nora', 'Shelf one', c.works('one.txt'), own)
+    expect(await matterOf(c, inOwn.delegationId)).toMatchObject({
+      kind: 'schedule', ref: { kind: 'schedule', id: 'own' }, title: 'Cups', asked: 'Count the cups.'
+    })
+
+    const main = await c.openChat(chief, chief.chatSessionId!)
+    await c.ask(main, 'Write the menu')
+    await c.settled(main, 1)
+    const menu = await c.handOut('chief', 'ben', 'Menu', c.works('menu.txt'), main)
+    await startRun('shared', main)
+    await c.settled(main, 2)
+    const inMain = await c.handOut('chief', 'kim', 'Shelf two', c.works('two.txt'), main)
+    expect((await matterOf(c, inMain.delegationId)).ref).toEqual({ kind: 'schedule', id: 'shared' })
+    const order = await matterOf(c, menu.delegationId)
+    expect(order).toMatchObject({ kind: 'chat', title: 'Write the menu', asked: 'Write the menu' })
+    expect(partLines(order)).toEqual(['Menu Ben in_progress'])
+  })
+
+  it('never shows a note that Pelago wrote for the employee', () => {
+    for (const agent of ['pelago-direct', 'codex', 'claude'] as const) {
+      const note = automationOutcomeInstruction(agent, { isReminder: true })
+      expect(withoutHostNotes(`${note}\n\nCount the cups.\n\n${note}`)).toBe('Count the cups.')
+    }
+    const carried = withCarryOnNote('Count the cups.', 'Codex', { done: ['Opened the list'], unclear: [] })
+    expect(carried).not.toBe('Count the cups.')
+    expect(withoutHostNotes(carried)).toBe('Count the cups.')
+    expect(withoutHostNotes('Write [Pelago: our app] on the sign.')).toBe('Write [Pelago: our app] on the sign.')
+  })
+})
+
+describe('the result of a run', () => {
+  it('of a schedule is its answer, and its remark only where there is none', async () => {
+    const c = await open()
+    const at = Date.now()
+    const remark = 'Written, 19 characters.'
+    const ran = (id: string, content: string | null): void => {
+      runs.push(
+        // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the fields a run has in the app's list that this reads.
+        {
+          id, automationId: 'daily', title: 'Greeting', scheduledFor: at, status: 'completed', trigger: 'scheduled', createdAt: at,
+          startedAt: at, dispatchedAt: at, chatSessionId: null, outcome: 'achieved', outcomeSummary: remark,
+          outputSnapshot: content ? { format: 'plain_text', content, capturedAt: at, truncated: false } : null
+        } as unknown as AutomationRun
+      )
+    }
+    ran('said', 'Happy new year!\n\nThe first coffee waits for you.')
+    ran('silent', null)
+    const resultOf = async (id: string) => (await readMatterDetails(c.runtime, { kind: 'schedule', id }))?.result?.summary
+    expect(await resultOf('said')).toBe('Happy new year!\n\nThe first coffee waits for you.')
+    expect(await resultOf('silent')).toBe(remark)
+  })
+
+  it('of a workflow is the answer of its last step, with the files its steps made, and nothing when it has none', async () => {
+    const c = await open()
+    const at = Date.now()
+    const ran = (runId: string, outputs: (Record<string, unknown> | null)[], status: 'completed' | 'failed' = 'completed'): void => {
+      c.pipelineStore.createRun(workflowRun(runId, at, status))
+      outputs.forEach((output, index) => c.pipelineStore.saveStepExecution(workflowStep(runId, index, at + index, output)))
+    }
+    ran('run-1', [
+      { summary: 'A draft.' },
+      { summary: 'Good morning! Saved as /shop/greeting.txt' },
+      { summary: 'It reads well.', passed: true }
+    ])
+    ran('run-2', [null])
+    ran('run-3', [{ summary: 'Half.' }], 'failed')
+    const pageOf = (id: string) => readMatterDetails(c.runtime, { kind: 'workflow', id })
+    const first = await pageOf('run-1')
+    expect(first?.result).toEqual({ summary: 'Good morning! Saved as /shop/greeting.txt', isCorrected: false })
+    expect(first?.files).toMatchObject([{ name: 'greeting.txt', path: '/shop/greeting.txt' }])
+    expect((await pageOf('run-2'))?.result).toBeNull()
+    expect((await pageOf('run-3'))?.result).toBeNull()
   })
 })
 

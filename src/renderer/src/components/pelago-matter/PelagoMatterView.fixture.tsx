@@ -7,11 +7,15 @@ import { buildPelagoNeedsYouItems } from '../ztc-dashboard/pelago-needs-you-inbo
 import {
   crowdedMatter,
   FIXTURE_NOW,
+  fixtureQuestion,
   fixtureTask,
+  handedOnAgainMatter,
   saleMatter,
   scheduleMatter,
-  singleMatter
+  singleMatter,
+  workflowMatter
 } from './pelago-matter-fixture-data'
+import { PelagoMatterInstructions } from './PelagoMatterInstructions'
 import { PelagoMatterHead, PelagoMatterView, type PelagoMatterViewActions } from './PelagoMatterView'
 
 const NO_ACTIONS: PelagoMatterViewActions = {
@@ -24,6 +28,7 @@ const NO_ACTIONS: PelagoMatterViewActions = {
   onOpenChat: () => {},
   onInspect: () => {},
   onInstruct: async () => ({ outcome: 'now', name: '林知夏' }),
+  onAnswer: async () => true,
   onStop: () => {},
   onRetry: () => {}
 }
@@ -95,3 +100,26 @@ export const schedule = picture(scheduleMatter())
 export const crowded = picture(crowdedMatter())
 export const crowdedNarrow = picture(crowdedMatter(), 360)
 export const narrow = picture(saleMatter(), 360)
+export const workflow = picture(workflowMatter())
+export const handedOnAgain = picture(handedOnAgainMatter())
+
+/** More instructions while one question waits: the owner says which of the two the words are. */
+export const openQuestion = defineFixture({
+  width: 640,
+  render: () => (
+    <div className="rounded-[10px] border border-floating-border bg-dialog-surface p-5 text-foreground">
+      <PelagoMatterInstructions
+        matterKey="D-root"
+        name="林知夏"
+        isLocal={false}
+        question={fixtureQuestion()}
+        onSend={async () => ({ outcome: 'now', name: '林知夏' })}
+        onAnswer={async () => true}
+        onClose={() => {}}
+      />
+    </div>
+  ),
+  interact: async () => {
+    await i18n.changeLanguage(await loadRendererUiLanguage('zh'))
+  }
+})

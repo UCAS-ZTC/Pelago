@@ -9,7 +9,7 @@ import type {
   PelagoMatterState,
   PelagoMatterWait
 } from '../../../shared/ztc-bots/pelago-matter-contract'
-import { delegationAsksOwner, delegationNeedsOwner } from '../../../shared/ztc-bots/pelago-owner-attention'
+import { delegationAsksOwner, delegationNeedsOwner, isTroubleOpen } from '../../../shared/ztc-bots/pelago-owner-attention'
 import type { PelagoPipelineRun } from '../../../shared/ztc-bots/pelago-pipeline-contract'
 import type { MatterRecords } from './matter-records'
 
@@ -53,7 +53,7 @@ export function otherWaitsOf(
   const waits: PelagoMatterWait[] = []
   for (const { task } of tasks) {
     const isReported = task.status === 'submitted'
-    const isStuck = task.status === 'failed' || task.status === 'escalated' || task.status === 'stalled'
+    const isStuck = isTroubleOpen(task)
     if (task.issuerBotId && (isReported || isStuck) && !delegationNeedsOwner(task, now)) {
       waits.push({
         kind: isReported ? 'review' : 'handle',

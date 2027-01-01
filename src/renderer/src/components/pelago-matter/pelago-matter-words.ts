@@ -11,8 +11,10 @@ import type {
 } from '../../../../shared/ztc-bots/pelago-matter-contract'
 import { formatLocalizedDelegationNote } from '../pelago-org/pelago-delegation-localized-messages'
 import { approvalMatterTitle } from '../pelago-org/pelago-approval-matter-title'
+import { workflowGateAsk } from '../pelago-org/pelago-workflow-gate-ask'
 import { formatFinopsUsd } from '../pelago-org/use-pelago-finops-preview'
 import { formatDecisionWaitAgo } from '../ztc-dashboard/pelago-briefing-decisions-model'
+import { withoutRecordIds } from '../../../../shared/ztc-bots/pelago-record-ids'
 import { reportCorrectionTime } from '../../../../shared/ztc-bots/pelago-delegation-correction'
 
 export const DOT = ' \u00b7 '
@@ -152,7 +154,7 @@ export function eventWords(
   const who = event.who ?? you
   const title = event.title ?? ''
   const files = event.files?.join(t('pelago.matter.unread.separator', ', '))
-  const said = event.note ? formatLocalizedDelegationNote(t, event.note) : undefined
+  const said = event.note ? withoutRecordIds(formatLocalizedDelegationNote(t, event.note)) : undefined
   const says = (
     line: string,
     tone: MatterEventTone,
@@ -213,8 +215,12 @@ export function eventWords(
       const count = event.count ?? 1
       const refused = event.refused ?? 0
       const isOpen = event.outcome === 'open'
-      const line =
-        count > 1
+      const gate = event.sheet ? workflowGateAsk(event.sheet, t) : null
+      const line = gate
+        ? t('pelago.matter.event.gate', 'The workflow \u201c{{name}}\u201d asked you to confirm', {
+            name: event.sheet?.actorBotName ?? ''
+          })
+        : count > 1
           ? t('pelago.matter.event.sheets', '{{who}} made {{count}} requests', { who, count })
           : t('pelago.matter.event.sheet', '{{who}} requested: {{title}}', {
               who,
@@ -230,7 +236,7 @@ export function eventWords(
                 approved: count - refused,
                 refused
               })
-      return says(line, isOpen ? 'open' : 'plain', note, said)
+      return says(line, isOpen ? 'open' : 'plain', count > 1 ? null : gate?.reason, note, said)
     }
     case 'step':
       return says(

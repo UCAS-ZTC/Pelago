@@ -9,6 +9,7 @@ import type { PelagoDelegationQuestionRecord } from '../../../shared/ztc-bots/pe
 import type { PelagoDepartmentRecord } from '../../../shared/ztc-bots/pelago-department-schema'
 import type { PelagoGovernanceProposalRecord } from '../../../shared/ztc-bots/pelago-governance-contract'
 import { normalizeBotOrg } from '../../../shared/ztc-bots/pelago-org-tree'
+import { isTaskInTrouble, isTroubleOpen } from '../../../shared/ztc-bots/pelago-owner-attention'
 import type {
   PelagoPipelineDefinition,
   PelagoPipelineRun
@@ -231,6 +232,9 @@ export function buildDelegationsSection(
     .toSorted((a, b) => a.lastActivityAt - b.lastActivityAt)
 
   for (const d of scoped) {
+    if (isTaskInTrouble(d) && !isTroubleOpen(d)) {
+      continue
+    }
     const base: OverviewDelegationItem = {
       delegationId: d.delegationId,
       assignee: overviewSafeText(overviewNameOf(d.assigneeBotId, scope), scope, 40),

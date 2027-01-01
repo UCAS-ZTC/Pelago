@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button'
 import { useTranslate } from '@/i18n/use-translate'
 import type { ExecutionHostId } from '../../../../shared/execution-host/execution-host'
 import { PelagoWorkflowRunFacts } from './PelagoWorkflowRunFacts'
+import { resultStepOf } from '../../../../shared/ztc-bots/pelago-workflow-run-result'
 import { filesOfRun } from './pelago-workflow-run-files'
 import { toolUsesOfStep } from './pelago-workflow-tool-use'
 
@@ -66,13 +67,7 @@ export function PelagoWorkflowTrialSummary({
   }
   const steps = detail?.steps ?? []
   const current = steps.findLast((step) => step.status === 'working')
-  // A reviewer's answer is a verdict about the work, not the work.
-  const result = steps.findLast(
-    (step) =>
-      step.nodeKind === 'agent_step' &&
-      step.status === 'completed' &&
-      step.output?.passed === undefined
-  )
+  const result = resultStepOf(steps)
   const going = t('pelago.workflows.trial.running', 'The trial is running')
   const headline = (): string => {
     switch (run.status) {

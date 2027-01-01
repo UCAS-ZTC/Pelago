@@ -3,6 +3,7 @@
 import { correctedReports, delegationReportCorrection } from '../../../shared/ztc-bots/pelago-delegation-correction'
 import type { PelagoDelegationRecord } from '../../../shared/ztc-bots/pelago-delegation-contract'
 import type { PelagoMatterEvent } from '../../../shared/ztc-bots/pelago-matter-contract'
+import { stoodBeforeOf } from '../../../shared/ztc-bots/pelago-matter-stop-contract'
 import type { PelagoGovernanceProposalRecord } from '../../../shared/ztc-bots/pelago-governance-contract'
 import { automationRunEnd } from './matter-root'
 import type { MatterRecords, MatterWorkflow } from './matter-records'
@@ -53,6 +54,17 @@ function taskEvents(task: PelagoDelegationRecord, isTop: boolean, nameOf: NameOf
     }
   }
   const at = task.settledAt ?? task.updatedAt
+  const before = stoodBeforeOf(task)
+  const trouble = (kind: 'failed' | 'escalated' | 'stalled', since: number): PelagoMatterEvent => ({
+    ...base,
+    id: `${id}:${kind}`,
+    at: since,
+    kind,
+    ...noteOf(task.lastError)
+  })
+  if (before && before.status !== 'submitted') {
+    events.push(trouble(before.status, before.at))
+  }
   switch (task.status) {
     case 'submitted':
     case 'accepted': {
@@ -62,7 +74,8 @@ function taskEvents(task: PelagoDelegationRecord, isTop: boolean, nameOf: NameOf
         events.push({
           ...base,
           id: `${id}:in`,
-          at,
+          // Accepting it overwrote the time at which it came.
+          at: before?.status === 'submitted' ? before.at : at,
           kind: 'handed_in',
           ...(files.length > 0 ? { files } : {}),
           outcome: task.status === 'accepted' ? 'yes' : 'open'
@@ -73,15 +86,12 @@ function taskEvents(task: PelagoDelegationRecord, isTop: boolean, nameOf: NameOf
     case 'failed':
     case 'escalated':
     case 'stalled':
-      events.push({
-        ...base,
-        id: `${id}:${task.status}`,
-        at: task.status === 'stalled' ? (task.stallNotifiedAt ?? at) : at,
-        kind: task.status,
-        ...noteOf(task.lastError)
-      })
+      events.push(trouble(task.status, task.status === 'stalled' ? (task.stallNotifiedAt ?? at) : at))
       break
     case 'canceled':
+      if (before?.status === 'submitted') {
+        events.push({ ...base, id: `${id}:in`, at: before.at, kind: 'handed_in' })
+      }
       events.push({ ...base, id: `${id}:stopped`, at, kind: 'stopped', ...noteOf(task.feedback) })
       break
     case 'assigned':

@@ -84,6 +84,11 @@ export type MatterStopMark = {
 /** In a handed-in task's `resultJson`: its own parts that were open then; kept up to date as they settle. */
 export const OPEN_PARTS_KEY = 'openParts'
 
+/** In the `resultJson` of an accepted or stopped task: how it stood before, and since when. Its times are overwritten. */
+export const STOOD_BEFORE_KEY = 'stoodBefore'
+const STOOD = ['submitted', 'failed', 'escalated', 'stalled'] as const
+export type StoodBefore = { status: (typeof STOOD)[number]; at: number }
+
 function parsed(resultJson: string | null | undefined): Record<string, unknown> {
   if (!resultJson) {
     return {}
@@ -104,6 +109,29 @@ export function withResultField(
   value: unknown
 ): string {
   return JSON.stringify({ ...parsed(resultJson), [key]: value })
+}
+
+/** What is written with the end of a task; the same as given when it was still worked on. */
+export function withStoodBefore(
+  resultJson: string | null,
+  task: Pick<PelagoDelegationRecord, 'status' | 'settledAt' | 'stallNotifiedAt' | 'updatedAt'>
+): string | null {
+  const status = STOOD.find((entry) => entry === task.status)
+  return status
+    ? withResultField(resultJson, STOOD_BEFORE_KEY, {
+        status,
+        at: (status === 'stalled' ? task.stallNotifiedAt : task.settledAt) ?? task.updatedAt
+      } satisfies StoodBefore)
+    : resultJson
+}
+
+export function stoodBeforeOf(task: Pick<PelagoDelegationRecord, 'resultJson'>): StoodBefore | null {
+  const found = task.resultJson?.includes(STOOD_BEFORE_KEY) ? parsed(task.resultJson)[STOOD_BEFORE_KEY] : null
+  if (!found || typeof found !== 'object' || !('at' in found) || typeof found.at !== 'number' || !('status' in found)) {
+    return null
+  }
+  const status = STOOD.find((entry) => entry === found.status)
+  return status ? { status, at: found.at } : null
 }
 
 export function matterStopMarkOf(

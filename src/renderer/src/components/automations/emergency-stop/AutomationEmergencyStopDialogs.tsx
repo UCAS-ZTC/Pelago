@@ -12,6 +12,7 @@ import {
 } from '@/components/ui/dialog'
 import { DialogCancel } from '@/components/ui/dialog-parts'
 import { useTranslate } from '@/i18n/use-translate'
+import { heldItemWords } from './held-item-words'
 import type {
   AutomationEmergencyStopStatusResponse,
   EmergencyStopResumeMode
@@ -110,7 +111,7 @@ export function AutomationEmergencyResumeConfirmDialog({
   const heldCount = status?.heldCount ?? 0
   const heldEventsCount = status?.heldEventsCount ?? 0
   const heldOnceCount = status?.heldOnceCount ?? 0
-  const previewItems = (status?.heldItems ?? []).slice(0, 4)
+  const items = status?.heldItems ?? []
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -150,17 +151,34 @@ export function AutomationEmergencyResumeConfirmDialog({
                 'Choose whether to catch them up one by one or skip them.'
               )}
             </div>
-            {previewItems.length > 0 ? (
-              <ul className="flex flex-col gap-1 text-2xs text-muted-foreground">
-                {previewItems.map((item) => (
-                  <li key={item.id} className="truncate">
-                    · {item.title}
-                  </li>
-                ))}
-                {heldCount > previewItems.length ? (
+            {items.length > 0 ? (
+              <ul
+                tabIndex={0}
+                aria-label={t('automations.emergencyStop.heldList', 'Kept events and reminders')}
+                className="scrollbar-sleek flex max-h-52 flex-col gap-1.5 overflow-y-auto rounded-sm text-2xs text-muted-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                {items.map((item) => {
+                  const { time, subject, detail } = heldItemWords(item, t)
+                  return (
+                    <li key={item.id} data-emergency-held-item={item.id} className="flex min-w-0 gap-2">
+                      <span className="shrink-0 tabular-nums">{time}</span>
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate text-foreground" title={subject}>
+                          {subject}
+                        </span>
+                        {detail ? (
+                          <span className="block truncate" title={detail}>
+                            {detail}
+                          </span>
+                        ) : null}
+                      </span>
+                    </li>
+                  )
+                })}
+                {heldCount > items.length ? (
                   <li>
                     {t('automations.emergencyStop.heldMoreCount', '+{{count}} more', {
-                      count: heldCount - previewItems.length
+                      count: heldCount - items.length
                     })}
                   </li>
                 ) : null}

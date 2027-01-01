@@ -1,7 +1,7 @@
 // Keyset-paginated delegation query sorted by (created_at DESC, delegation_id DESC) for unified run history.
 import type { PelagoDelegationRecord } from '../../../shared/ztc-bots/pelago-delegation-contract'
 import type SyncDatabase from '../../sqlite/sync-database'
-import { delegationRowToRecord } from './pelago-org-rows'
+import { taskReader } from './pelago-delegation-dealt-with'
 
 export type PelagoDelegationsKeysetFilter = {
   sinceMs?: number
@@ -43,5 +43,5 @@ export function listDelegationsKeysetRows(
        LIMIT ?`
     )
     .all(...params, limit)
-    .map(delegationRowToRecord)
+    .map(taskReader(db))
 }

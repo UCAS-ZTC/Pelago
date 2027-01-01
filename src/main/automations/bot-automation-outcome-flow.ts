@@ -8,6 +8,7 @@ import { hasVisibleAnswerText } from '../../shared/agent-session/lifecycle/empty
 import { isQuietBotResult } from '../../shared/bot-quiet-result'
 import type { Bot } from '../../shared/bot-types'
 import type { PelagoClaimsMark } from '../../shared/ztc-bots/pelago-claims-mark'
+import { RUN_RESULT_NOTE_START } from '../../shared/ztc-bots/pelago-host-notes'
 import { AUTOMATION_OUTCOME_FOLLOWUP_SOURCE } from '../../shared/ztc-bots/pelago-work-notice'
 import { chatPaneKey } from '../../shared/agent-session/view/structured-agent-session-projection'
 import { folderWorkspaceKey } from '../../shared/workspace/identity/workspace-scope'
@@ -72,9 +73,9 @@ export function automationOutcomeInstruction(
     ? ' For a reminder, put the actual reminder content itself in `summary` (not meta-status like "reminded" or "marked done").'
     : ''
   if (callsPelagoTools(agent)) {
-    return `[Pelago: before you finish this scheduled run, call the \`run_result\` tool once with \`result\` ("done" | "nothing" | "needs-owner"), a one-line \`summary\`, and \`needs\` if the owner must act.${reminderHint}]`
+    return `${RUN_RESULT_NOTE_START}, call the \`run_result\` tool once with \`result\` ("done" | "nothing" | "needs-owner"), a one-line \`summary\`, and \`needs\` if the owner must act.${reminderHint}]`
   }
-  return `[Pelago: before you finish this scheduled run, run \`pelago bot run-result --result done|nothing|needs-owner --summary "<one-line summary>" [--needs "<what the owner must do>"]\` once.${reminderHint}]`
+  return `${RUN_RESULT_NOTE_START}, run \`pelago bot run-result --result done|nothing|needs-owner --summary "<one-line summary>" [--needs "<what the owner must do>"]\` once.${reminderHint}]`
 }
 
 export function automationOutcomeFollowupPrompt(

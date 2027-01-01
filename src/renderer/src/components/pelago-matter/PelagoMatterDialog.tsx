@@ -163,6 +163,7 @@ function Loaded({
             void changed()
             return sent
           },
+          onAnswer: orgActions.answerDelegationQuestion,
           onStop: () => void stop(matter),
           onRetry: () => void refresh()
         }}

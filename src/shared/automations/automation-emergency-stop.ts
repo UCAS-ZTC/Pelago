@@ -17,8 +17,21 @@ export type EmergencyStopActorKind = 'owner' | 'bot'
 export type EmergencyStopHeldItemSummary = {
   id: string
   kind: 'event' | 'ztc_event' | 'once'
+  /** The rule or the scheduled task that will run for it. */
   title: string
+  /** When it happened, or when a reminder was due. */
   occurredAt: number
+  /** What happened, from the event's own record. */
+  about?: HeldEventFacts
+}
+
+export type HeldEventFacts = {
+  /** One of Pelago's own events, which a rule waits for; without it, something from a connected service. */
+  type?: string
+  who?: string
+  /** The task, scheduled task, workflow or message it is about. */
+  what?: string
+  error?: string
 }
 
 export type AutomationEmergencyStopState = {

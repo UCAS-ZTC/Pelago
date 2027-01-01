@@ -4,16 +4,20 @@ import { isDelegationInProgress } from '../../../shared/ztc-bots/pelago-delegati
 import type { PelagoDigestOpenCounts } from '../../../shared/ztc-bots/pelago-operating-digest'
 import { MAX_OWNER_PROPOSALS } from '../../../shared/ztc-bots/pelago-owner-waiting-contract'
 import { agentHookServer } from '../../agent-hooks/server/agent-hook-server'
+import { isTroubleOpen } from '../../../shared/ztc-bots/pelago-owner-attention'
 import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
 import { getCachedPelagoRestartCheckReport } from '../pelago-restart-check/pelago-restart-check-host-api'
+
+const MAX_STALLED = 1_000
 
 export async function readOwnerOpenCounts(
   runtime: OrcaRuntimeService,
   now: number
 ): Promise<PelagoDigestOpenCounts> {
   const org = runtime.pelagoOrg
-  const [tallies, waiting, proposals, questions, automations, drafts, matters] = await Promise.all([
+  const [tallies, stalled, waiting, proposals, questions, automations, drafts, matters] = await Promise.all([
     org.taskReads.tallies(),
+    org.listDelegations({ statuses: ['stalled'], limit: MAX_STALLED }),
     org.taskReads.ownerWaiting({ now, stuckLimit: 0, resultLimit: 0 }),
     org.listOwnerProposals(MAX_OWNER_PROPOSALS),
     org.listDelegationQuestions({ openOnly: true, ownerOnly: true, limit: MAX_OWNER_PROPOSALS }),
@@ -38,7 +42,7 @@ export async function readOwnerOpenCounts(
     tallies.filter(match).reduce((total, tally) => total + tally.tasks, 0)
   return {
     inProgress: sum(isDelegationInProgress),
-    stalled: sum((tally) => tally.status === 'stalled'),
+    stalled: stalled.filter(isTroubleOpen).length,
     waitingForOwner:
       waiting.stuckCount +
       waiting.resultCount +

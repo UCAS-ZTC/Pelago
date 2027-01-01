@@ -160,6 +160,8 @@ export type PelagoDelegationRecord = {
   waitingPausedMs?: number
   waitingStartedAt?: number | null
   liveProgress?: PelagoDelegationLiveProgress | null
+  /** Failed, passed up or without progress, and dealt with since; found when it is read, never stored. */
+  dealtWithAt?: number
   /** Only on the answer to a report that was handed in again: what became of it, for the employee. */
   reportReceipt?: { outcome: 'corrected' | 'reworded' | 'unchanged'; message: string }
 }

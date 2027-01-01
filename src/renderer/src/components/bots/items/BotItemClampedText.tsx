@@ -1,9 +1,10 @@
 // Markdown cut at a height with Show more: the item's description and plain comments.
-import { useId, useLayoutEffect, useRef, useState } from 'react'
+import { useId, useRef, useState } from 'react'
 import { ChevronRight } from 'lucide-react'
 import { useTranslate } from '@/i18n/use-translate'
 import { cn } from '@/lib/class-names'
 import { BotItemMarkdown } from './BotItemMarkdown'
+import { useIsCut } from './use-is-cut'
 
 export function BotItemClampedText({
   text,
@@ -21,25 +22,9 @@ export function BotItemClampedText({
 }): React.JSX.Element {
   const t = useTranslate()
   const [open, setOpen] = useState(false)
-  const [clamped, setClamped] = useState(false)
   const body = useRef<HTMLDivElement | null>(null)
   const id = useId()
-  // Remeasured when the pane narrows or the text's own height changes (an image loads), not only
-  // when the text does, so a cut never hides text without Show more.
-  useLayoutEffect(() => {
-    const node = body.current
-    if (!node || open) {
-      return
-    }
-    const measure = (): void => setClamped(node.scrollHeight > node.clientHeight + 1)
-    measure()
-    const observer = new ResizeObserver(measure)
-    observer.observe(node)
-    if (node.firstElementChild) {
-      observer.observe(node.firstElementChild)
-    }
-    return () => observer.disconnect()
-  }, [text, open])
+  const clamped = useIsCut(body, text, open)
   const label = open
     ? t('bots.items.view.showLess', 'Show less')
     : t('bots.items.view.showMore', 'Show more')

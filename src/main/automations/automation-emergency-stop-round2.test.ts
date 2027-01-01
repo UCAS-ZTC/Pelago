@@ -13,7 +13,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Automation } from '../../shared/automations/automation-definition'
 import {
   EMERGENCY_STOP_EVENT_REASON,
-  EMERGENCY_STOP_ONCE_REASON
+  EMERGENCY_STOP_ONCE_REASON,
+  EMERGENCY_STOP_ZTC_EVENT_REASON
 } from '../../shared/automations/automation-emergency-stop'
 import type { Bot } from '../../shared/bot-types'
 import { PelagoOrgStore } from '../bots/pelago-org/pelago-org-store'
@@ -113,6 +114,20 @@ describe('Global Automation Emergency Stop — Round 2 fixes', () => {
       eventJson: JSON.stringify({ key: 'ev-1' }),
       reason: EMERGENCY_STOP_EVENT_REASON
     })
+    orgStore.enqueueDeferredAutomationEvent({
+      automationId: '__ztc_event_rule__:rule-1',
+      eventKey: 'ztc-event:rule-1:evt-1',
+      // As it is kept in a real company.
+      eventJson: JSON.stringify({
+        kind: 'ztc_event', ruleId: 'rule-1', ruleName: 'Explain failures',
+        envelope: {
+          eventId: 'evt-1', type: 'automation.failed', source: 'automation:a', occurredAt: now - 5_000, subject: 'a',
+          payload: { automationName: 'Morning post', task: 'Write it.', actor: { id: 'ada', name: 'Ada' } },
+          result: { ok: false, status: 'dispatch_failed', error: 'The agent hit its usage limit.' }
+        }
+      }),
+      reason: EMERGENCY_STOP_ZTC_EVENT_REASON
+    })
 
     // Resume without resumeHeldMode -> MUST NOT resume, MUST NOT delete onceAuto, MUST return held list!
     const res = await executeAutomationEmergencyStop(
@@ -125,6 +140,11 @@ describe('Global Automation Emergency Stop — Round 2 fixes', () => {
     expect(res.state.stopped).toBe(true)
     expect(res.state.heldCount).toBeGreaterThanOrEqual(1)
     expect(res.state.heldItems.some((item) => item.title === 'Important Reminder')).toBe(true)
+    expect(res.state.heldItems.find((item) => item.kind === 'ztc_event')).toMatchObject({
+      title: 'Explain failures',
+      occurredAt: now - 5_000,
+      about: { type: 'automation.failed', who: 'Ada', what: 'Morning post', error: 'The agent hit its usage limit.' }
+    })
     expect(deleteSpy).not.toHaveBeenCalled()
     expect(orgStore.readAutomationEmergencyStop().stopped).toBe(true)
 

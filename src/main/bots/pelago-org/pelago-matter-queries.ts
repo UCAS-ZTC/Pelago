@@ -3,8 +3,9 @@ import type { PelagoDelegationRecord } from '../../../shared/ztc-bots/pelago-del
 import type { PelagoDelegationQuestionRecord } from '../../../shared/ztc-bots/pelago-delegation-question-contract'
 import type { PelagoGovernanceProposalRecord } from '../../../shared/ztc-bots/pelago-governance-contract'
 import type SyncDatabase from '../../sqlite/sync-database'
+import { taskReader } from './pelago-delegation-dealt-with'
 import { questionRowToRecord } from './pelago-delegation-question-schema'
-import { delegationRowToRecord, proposalRowToRecord } from './pelago-org-rows'
+import { proposalRowToRecord } from './pelago-org-rows'
 
 /** The newest are kept when there are more; a matter with this many sheets has none of the old ones open. */
 const MAX_MATTER_SHEETS = 1_000
@@ -32,7 +33,7 @@ export function readMatterTopTaskRow(db: SyncDatabase, delegationId: string): Pe
        SELECT d.* FROM up JOIN pelago_delegations d ON d.delegation_id = up.id ORDER BY up.hop DESC LIMIT 1`
     )
     .get(delegationId)
-  return row ? delegationRowToRecord(row) : null
+  return row ? taskReader(db)(row) : null
 }
 
 /** The task this chat was working on then: the last one it was given before. */
@@ -48,7 +49,7 @@ export function readTaskOfChatAtRow(
        ORDER BY created_at DESC, rowid DESC LIMIT 1`
     )
     .get(JSON.stringify(sessionIds), at)
-  return row ? delegationRowToRecord(row) : null
+  return row ? taskReader(db)(row) : null
 }
 
 /** Oldest first. */
