@@ -3,7 +3,7 @@
 // A manager wrote "amounts by formula" where the owner had said "quantities, prices and amounts by formula", and then
 // checked the work against those own words. It passed on both levels, though each of them had the owner's words. Shown
 // those words again, both wondered whether the quantities were meant too, and still passed it without a word.
-import { fenceQuotedText } from '../../../shared/quoted-text-fence'
+import { fenceQuotedText, inlineUntrusted } from '../../../shared/quoted-text-fence'
 import type {
   PelagoDelegationRecord,
   PelagoDelegationSharedFile
@@ -51,7 +51,11 @@ export async function askedForLines(
     if (words.length === 0) {
       return []
     }
-    const later = notes.flatMap(({ kind, ownerWords }) => (kind === 'change' && ownerWords ? [`Later: ${ownerWords}`] : []))
+    const later = notes.flatMap(({ kind, text, ownerWords }) =>
+      kind === 'origin' || !ownerWords
+        ? []
+        : [kind === 'answer' ? `Asked "${inlineUntrusted(text, 600)}", the owner answered: ${ownerWords}` : `Later: ${ownerWords}`]
+    )
     const all = [...words, ...later].join('\n')
     const text = rewriteTextFromStagedSharedFiles(
       all.length > MAX_CHARS ? `${all.slice(0, MAX_CHARS)}\n(the rest stands in your own task)` : all,

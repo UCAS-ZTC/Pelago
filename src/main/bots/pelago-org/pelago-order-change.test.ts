@@ -22,6 +22,7 @@ import { PelagoDelegationSupervisor } from './pelago-delegation-supervisor'
 import type { PelagoSupervisorDeps } from './pelago-delegation-supervisor-types'
 import { inProcessPelagoOrg } from './pelago-org-ops'
 import { PelagoOrgStore } from './pelago-org-store'
+import { askedForLines } from './pelago-order-original'
 import { workElsewhere, workElsewhereText } from './pelago-work-elsewhere-note'
 
 const NOW = 1_800_000_000_000
@@ -296,6 +297,28 @@ describe('a change of an order people are at work on', () => {
     expect(words).toContain('分组跟着改。')
     expect(words).not.toContain('Work out what it means')
     expect(isSuperiorDelegationPrompt(text)).toBe(true)
+  })
+})
+
+describe('an answer of the owner', () => {
+  it('stands in the order for everybody who joins later, and beside the result when it is judged', async () => {
+    const c = company()
+    const owner = c.hand(null, null, 'chief', '读书日活动')
+    const asked = await c.supervisor.askQuestion({
+      callerBot: CHIEF,
+      callerSessionId: owner.assigneeSessionId!,
+      question: '场地同时最多 50 人，60 人放不下。A 分两场，B 上限 50 人？'
+    })
+    await c.supervisor.answerQuestion({ callerBot: null, questionId: asked.question!.questionId, text: '选 B。' })
+    const late = c.hand('chief', owner.assigneeSessionId, 'exec', '清单', owner)
+    const text = buildPelagoDirectivePrompt(late, CHIEF, {
+      useNativeCollabTools: true,
+      order: { context: await orderContextOf(c.remote, late), nameOf: botNames(COMPANY) }
+    })
+    expect(text).toContain('幕僚长 asked:')
+    expect(text).toContain('B 上限 50 人？')
+    expect(text.indexOf('选 B。')).toBeGreaterThan(text.indexOf('按 40 人准备'))
+    expect((await askedForLines(c.remote, late)).join(' ')).toMatch(/B 上限 50 人？", the owner answered: 选 B。/)
   })
 })
 

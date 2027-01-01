@@ -127,7 +127,7 @@ export async function orderContextOf(
       above,
       origin,
       builtOn: earlier.filter((one) => one !== null),
-      changes: changes.filter(({ kind }) => kind === 'change'),
+      changes: changes.filter(({ kind }) => kind !== 'origin'),
       beside: beside
         .filter(
           (one) =>
@@ -153,11 +153,14 @@ const cut = (text: string, max: number): string =>
 
 /** The owner's words as they were said, then what the one who passed them on thinks. */
 export function orderNoteLines(
-  { fromBotId, text, ownerWords, outside }: OrderNote,
+  { kind, fromBotId, text, ownerWords, outside }: OrderNote,
   nameOf: (botId: string) => string,
   ownerLabel: string
 ): string[] {
   const who = inlineUntrusted(nameOf(fromBotId))
+  if (kind === 'answer') {
+    return [`${who} asked:`, fenceQuotedText(text), `${ownerLabel} answered, word for word:`, fenceQuotedText(ownerWords ?? '')]
+  }
   return [
     ...(ownerWords ? [`${ownerLabel}, word for word:`, fenceQuotedText(cut(ownerWords, MAX_ORDER_CHARS))] : []),
     ...(outside

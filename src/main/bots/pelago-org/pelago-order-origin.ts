@@ -1,9 +1,11 @@
 // Most people do not fill in a task: they tell an employee in a chat what they want. Their words then belong to what is
 // handed out in that turn just as the words of a task do, and go down with it.
 import { scrubDirectToolText } from '../../pelago-direct/pelago-direct-output-sanitizer'
-import { orderContextOf, type OrderContext } from './pelago-delegation-order'
+import { orderContextOf, ordersAbove, type OrderContext } from './pelago-delegation-order'
 import type { PelagoDelegationDispatchInput, PelagoSupervisorDeps } from './pelago-delegation-supervisor-types'
 import type { OrderNote } from './pelago-order-note-queries'
+import type { PelagoDelegationQuestionRecord } from '../../../shared/ztc-bots/pelago-delegation-question-contract'
+import type { PelagoDelegationRecord } from '../../../shared/ztc-bots/pelago-delegation-contract'
 
 async function saidInThisTurn(
   deps: PelagoSupervisorDeps,
@@ -54,5 +56,32 @@ export async function keepOrigin(
     await deps.store().saveOrderNote([delegationId], origin).catch((error: unknown) => {
       console.warn('[pelago-org] could not keep what the owner said with a task', error)
     })
+  }
+}
+
+/** An answer of the owner changes the order like any other word of theirs: "at most 50 people" has to reach whoever
+ *  still reads "60 people" in the original. */
+export async function keepOwnerAnswer(
+  deps: PelagoSupervisorDeps,
+  task: PelagoDelegationRecord,
+  { questionId, questionText, askerBotId, answeredByBotId, answerText, answeredAt }: PelagoDelegationQuestionRecord
+): Promise<void> {
+  if (answeredByBotId !== null || !askerBotId || !answerText) {
+    return
+  }
+  try {
+    const store = deps.store()
+    const top = (await ordersAbove(store, task))[0] ?? task
+    await store.saveOrderNote([top.delegationId], {
+      noteId: `answer:${questionId}`,
+      kind: 'answer',
+      fromBotId: askerBotId,
+      text: questionText,
+      ownerWords: answerText,
+      outside: false,
+      createdAt: answeredAt ?? task.updatedAt
+    })
+  } catch (error) {
+    console.warn('[pelago-org] could not keep an answer of the owner with the order', error)
   }
 }

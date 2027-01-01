@@ -1,5 +1,6 @@
 // Words that belong to an order without being a task: what the owner said in a chat when it was handed out (`origin`),
-// and what changed while people were already at work on it (`change`). Whoever joins later reads them too.
+// what changed while people were already at work on it (`change`), and what the owner answered to a question about it
+// (`answer`). Whoever joins later reads them too.
 import type SyncDatabase from '../../sqlite/sync-database'
 
 const KEPT_MS = 180 * 24 * 60 * 60 * 1_000
@@ -22,8 +23,8 @@ CREATE INDEX IF NOT EXISTS idx_pelago_order_notes_root ON pelago_order_notes (ro
 
 export type OrderNote = {
   noteId: string
-  kind: 'origin' | 'change'
-  /** Who passed it on. */
+  kind: 'origin' | 'change' | 'answer'
+  /** Who passed it on, or asked. */
   fromBotId: string
   text: string
   /** What the owner said, word for word; null when it did not come from the owner. */
@@ -59,6 +60,8 @@ export function saveOrderNoteRow(db: SyncDatabase, rootIds: readonly string[], n
   db.prepare('DELETE FROM pelago_order_notes WHERE created_at < ?').run(note.createdAt - KEPT_MS)
 }
 
+const KINDS: readonly OrderNote['kind'][] = ['origin', 'change', 'answer']
+
 /** Oldest first; each note once. */
 export function listOrderNoteRows(db: SyncDatabase, rootIds: readonly string[]): OrderNote[] {
   if (rootIds.length === 0) {
@@ -76,7 +79,7 @@ export function listOrderNoteRows(db: SyncDatabase, rootIds: readonly string[]):
       const row = entry as Record<string, unknown>
       return {
         noteId: String(row.note_id),
-        kind: row.kind === 'origin' ? ('origin' as const) : ('change' as const),
+        kind: KINDS.find((kind) => kind === row.kind) ?? 'change',
         fromBotId: String(row.from_bot_id),
         text: String(row.note),
         ownerWords: typeof row.owner_words === 'string' ? row.owner_words : null,
