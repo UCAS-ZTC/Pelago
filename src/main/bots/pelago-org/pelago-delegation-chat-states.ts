@@ -18,6 +18,8 @@ export type BotDelegationChatStates = {
   delegations: BotDelegationSessionRow[]
   pendingDelegationIds: string[]
   pendingSessionIds: string[]
+  /** Chats that handed a task out and still wait for it. */
+  waitingSessionIds?: string[]
 }
 
 export const EMPTY_BOT_DELEGATION_CHAT_STATES: BotDelegationChatStates = {
@@ -78,9 +80,6 @@ export function readBotDelegationChatStatesRow(
       updatedAt: Number(row.updated_at)
     })
   }
-  if (delegations.length === 0) {
-    return EMPTY_BOT_DELEGATION_CHAT_STATES
-  }
   const proposalRows = db
     .prepare("SELECT delegation_id, payload_json FROM pelago_governance_proposals WHERE status = 'pending'")
     .all()
@@ -96,10 +95,19 @@ export function readBotDelegationChatStatesRow(
       pendingSessionIds.add(sessionId)
     }
   }
+  const waiting = db
+    .prepare(
+      `SELECT DISTINCT issuer_session_id AS id FROM pelago_delegations
+       WHERE issuer_bot_id = ? AND issuer_session_id IS NOT NULL
+         AND (status IN ('assigned', 'in_progress', 'stalled', 'escalated')
+           OR (status = 'rejected' AND settled_at IS NULL))`
+    )
+    .all(botId)
   return {
     delegations,
     pendingDelegationIds: [...pendingDelegationIds],
-    pendingSessionIds: [...pendingSessionIds]
+    pendingSessionIds: [...pendingSessionIds],
+    waitingSessionIds: waiting.flatMap((row) => optStr(row.id) ?? [])
   }
 }
 

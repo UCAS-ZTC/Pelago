@@ -93,6 +93,30 @@ export function hasOpenBotRequestFrom(
   )
 }
 
+/** How the requests sent to one chat stand: none when none was; `over` once each has an outcome. `first`: when the first
+ *  was made (SQLite UTC time), before the chat itself where the chat was opened for it. */
+export function botRequestsToChat(
+  this: OrchestrationDb,
+  toHandles: readonly string[]
+): { first: string; over: boolean } | null {
+  if (toHandles.length === 0) {
+    return null
+  }
+  const row: unknown = this.db
+    .prepare(
+      `SELECT MIN(r.created_at) AS first,
+              SUM(o.message_id IS NULL AND r.purpose IN ('handoff', 'question')) AS open
+         FROM bot_requests r
+         JOIN messages m ON m.id = r.message_id
+         LEFT JOIN bot_request_outcomes o ON o.message_id = r.message_id
+        WHERE m.to_handle IN (${toHandles.map(() => '?').join(', ')})`
+    )
+    .get(...toHandles)
+  return typeof row === 'object' && row !== null && 'first' in row && typeof row.first === 'string'
+    ? { first: row.first, over: 'open' in row && row.open === 0 }
+    : null
+}
+
 /** Requests to a bot that no one has read yet and that have no outcome, with their mail. */
 export function listUnreadBotRequests(
   this: OrchestrationDb,
@@ -177,6 +201,7 @@ export type BotRequestOutcomeMethods = {
   listUnreadBotRequests: typeof listUnreadBotRequests
   listOpenIncomingBotRequests: typeof listOpenIncomingBotRequests
   hasOpenBotRequestFrom: typeof hasOpenBotRequestFrom
+  botRequestsToChat: typeof botRequestsToChat
   listExpiredPeerHandoffSharedFiles: typeof listExpiredPeerHandoffSharedFiles
   updateBotRequestRecord: typeof updateBotRequestRecord
 }
@@ -189,6 +214,7 @@ export function attachBotRequestOutcomes(ctor: { prototype: object }): void {
     listUnreadBotRequests,
     listOpenIncomingBotRequests,
     hasOpenBotRequestFrom,
+    botRequestsToChat,
     listExpiredPeerHandoffSharedFiles,
     updateBotRequestRecord
   })

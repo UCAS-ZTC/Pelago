@@ -11,6 +11,7 @@ import { botLinkedSkillsFolder } from '../bots/bot-skill-projects'
 import { companyToolStates } from '../bots/pelago-company-tools/pelago-company-tool-state'
 import { botStructuredSessionWiring, type WiredBot } from '../bots/bot-structured-session-wiring'
 import { botChatJournal } from '../bots/bot-chat-reads'
+import { finishedJobChats } from '../bots/bot-finished-job-chats'
 import type { RuntimeStore } from './construction/runtime-store-contract'
 import type { AdmittedMessage } from '../native-chat/agent-session-wire/host/structured-agent-session-host-types'
 import { isStructuredAttentionMuted } from './agent-session/lifecycle/structured-agent-session-mobile-attention'
@@ -61,6 +62,7 @@ export abstract class OrcaRuntimeWithBotSessionHost extends OrcaRuntimeWithBots 
     installToolSignInFollowUp(runtime)
     companyToolStates().onChange(() => runtime.notifyBotsChanged?.({ kinds: ['settings'] }))
     return {
+      finishedChats: (sessionIds: readonly string[]) => finishedJobChats(runtime, sessionIds),
       owedItemAttachmentUploads: (stateDirectory: string, root: string) =>
         this.botItems.owedCommentAttachmentUploads(stateDirectory, root),
       ...botStructuredSessionWiring({
