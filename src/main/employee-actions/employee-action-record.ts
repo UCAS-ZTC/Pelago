@@ -15,7 +15,7 @@ import {
 } from '../pelago-direct/pelago-direct-tool-dispatch-helpers'
 import { isDirectFileChangeTool } from '../pelago-direct/pelago-direct-file-write-tools'
 import { type EmployeeAction, partsOf } from './employee-action'
-import type { EmployeeActionRequest, EmployeeActionResult } from './employee-action'
+import type { EmployeeActionRequest, EmployeeActionResult, EmployeeTypedInput } from './employee-action'
 import type { EmployeeActionDeskPorts } from './employee-action-desk'
 import type { EmployeeToolCall } from './employee-action-rules'
 import {
@@ -27,6 +27,7 @@ import {
   type EmployeeSharedFileGuard
 } from './employee-shared-file-guard'
 import { changedSince } from './employee-unasked-command'
+import { recordTyped } from './employee-typed-input'
 import { shellLook } from './employee-shell-looks'
 import { settleSharedAfterCommand } from '../pelago-direct/pelago-direct-shared-watch'
 
@@ -79,6 +80,7 @@ export function createEmployeeActionRecord(ports: EmployeeActionDeskPorts): {
   ) => Promise<void>
   withSharedWriteGuard: EmployeeSharedFileGuard['withGuard']
   ended: (result: EmployeeActionResult) => void
+  typed: (input: EmployeeTypedInput) => void
 } {
   const sharedGuard = createEmployeeSharedFileGuard()
   const expected = new Map<string, Expected>()
@@ -203,6 +205,13 @@ export function createEmployeeActionRecord(ports: EmployeeActionDeskPorts): {
       }
     },
     withSharedWriteGuard: sharedGuard.withGuard,
+    typed: (input) => {
+      writing = writing
+        .then(() => recordTyped(ports, input))
+        .catch((error: unknown) =>
+          console.warn('[employee-actions] could not record what an employee typed', error)
+        )
+    },
     ended: (result) => {
       sharedGuard.ended(result.sessionId, result.callId, result.failed)
       const key = keyOf(result.sessionId, result.callId)

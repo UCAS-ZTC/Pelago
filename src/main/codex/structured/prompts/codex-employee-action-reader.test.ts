@@ -123,3 +123,16 @@ it.each([
 ])('leaves a command alone when a shell would put something in: %s', (command) => {
   expect(innerCodexCommand(command)).toBe(command)
 })
+
+it("does not take Codex's own words about a rule for the purpose of a command", () => {
+  const purposeOf = (reason: string): unknown =>
+    readCodexEmployeeAction(
+      {
+        method: 'item/commandExecution/requestApproval',
+        params: { itemId: 'i1', command: 'git push', reason }
+      },
+      new Map()
+    )?.action
+  expect(purposeOf('`git push` requires approval by policy')).toEqual({ kind: 'command', command: 'git push' })
+  expect(purposeOf('Hand in the report')).toMatchObject({ purpose: 'Hand in the report' })
+})

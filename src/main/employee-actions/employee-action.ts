@@ -130,12 +130,19 @@ export type EmployeeActionResult = Pick<
   tell?: (notice: string) => void
 }
 
+export type EmployeeTypedInput = Pick<EmployeeActionRequest, 'sessionId' | 'callId' | 'folder'> & {
+  program: string
+  text: string
+}
+
 export type EmployeeActionDesk = {
   /** Whether a request of this chat is judged here at all. */
   covers: (sessionId: string) => boolean
   answer: (request: EmployeeActionRequest) => Promise<EmployeeActionAnswer>
   /** A call has ended; what it changed goes into the employee's record. */
   ended: (result: EmployeeActionResult) => void
+  /** Text went into a program that runs already; the engine asked nobody about it. */
+  typed?: (input: EmployeeTypedInput) => void
   /** The engine could not start a tool server it was given. */
   toolServerFailed?: (server: string) => void
   /** The folders a look-around run of `sessionId` may read; null falls back to its own folder. */

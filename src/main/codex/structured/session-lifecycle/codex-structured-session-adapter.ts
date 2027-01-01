@@ -121,8 +121,8 @@ export class CodexStructuredSessionAdapter implements SessionAdapter {
       deliver: (acquisition, sessionId, event, retainedBytes) =>
         this.deliver(acquisition, sessionId, event, retainedBytes),
       handleServerRequest: (id, req) =>
-        this.employees.deliver(id, this.sessions.get(id), req, (session) =>
-          ev.deliverCodexServerRequest(id, session, req, (s, e) => this.emit(s, e))
+        this.employees.deliver(id, this.sessions.get(id), req, (session, asked) =>
+          ev.deliverCodexServerRequest(id, session, asked, (s, e) => this.emit(s, e))
         ),
       handleUnhandledFrame: (id, kind, payload) =>
         ev.deliverCodexUnhandledFrame(id, this.sessions.get(id), kind, payload, (s, e) =>

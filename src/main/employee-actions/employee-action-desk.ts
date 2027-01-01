@@ -310,6 +310,7 @@ export function createEmployeeActionDesk(ports: EmployeeActionDeskPorts): Employ
       noteToolUses(result)
       record.ended(result)
     },
+    typed: record.typed,
     ...(ports.readScope ? { readScope: ports.readScope } : {}),
     ...(ports.askDelegator ? { askDelegator: ports.askDelegator } : {})
   }
