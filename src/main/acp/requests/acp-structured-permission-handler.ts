@@ -29,6 +29,13 @@ export function acpStructuredPermissionHandler(
         running === 'own' &&
         modeValue !== undefined &&
         modeValue !== 'plan')
+    const ownTool =
+      child.spec.agent === 'antigravity'
+        ? prompts.employeeActions?.answerOwnTool(request, fullAccessConfirmed)
+        : null
+    if (ownTool) {
+      return ownTool
+    }
     // Do not auto-approve questions or permissions outside a confirmed full-access mode.
     if (
       fullAccessConfirmed &&

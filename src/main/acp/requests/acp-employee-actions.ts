@@ -4,6 +4,7 @@ import type { AgentChatPermissionChoice } from '../../../shared/agent-launch/per
 import { BoundedMap } from '../../../shared/collections/bounded-map'
 import type { BuiltInEmployeeQuestionOutcome } from '../../bots/pelago-org/pelago-delegation-native-ask'
 import type { EmployeeActionDesk } from '../../employee-actions/employee-action'
+import { isPlainAnswer, TYPED_TEXT_REFUSAL } from '../../employee-actions/employee-typed-input'
 import type {
   RequestPermissionRequest,
   RequestPermissionResponse,
@@ -20,6 +21,7 @@ import {
   mergeAcpCall,
   readAcpEmployeeAction
 } from './acp-employee-action-reader'
+import { outsideToolRefusal, readTaskUse, typedForRecord } from './acp-employee-own-tools'
 import type { AcpStructuredPrompts } from './acp-structured-prompts'
 
 type AskingChild = Pick<
@@ -48,6 +50,9 @@ export class AcpEmployeeActions {
   private readonly calls = new BoundedMap<string, AcpCallFacts>({ maxEntries: 256 })
   /** Calls already reported as ended or replayed from history, so duplicate updates record once. */
   private readonly finished = new BoundedMap<string, true>({ maxEntries: 512 })
+  /** What the agent last saw of each running program. */
+  private readonly looks = new BoundedMap<string, AcpCallFacts>({ maxEntries: 64 })
+  private readonly notTyped = new BoundedMap<string, true>({ maxEntries: 64 })
 
   constructor(
     private readonly desk: EmployeeActionDesk,
@@ -89,6 +94,7 @@ export class AcpEmployeeActions {
     // A bare `tool_call_update` whose start was never seen may be stale; a one-shot `tool_call` is self-contained.
     if ((known || update.sessionUpdate === 'tool_call') && this.desk.covers(this.sessionId)) {
       this.finished.set(update.toolCallId, true)
+      this.noteTaskUse(update.toolCallId, facts, update.status === 'failed')
       const fileChanges = acpCallFileChanges(facts)
       const action = readAcpEmployeeAction(facts)
       this.desk.ended({
@@ -103,6 +109,49 @@ export class AcpEmployeeActions {
         ...(fileChanges.length > 0 ? { fileChanges } : {})
       })
     }
+  }
+
+  private noteTaskUse(callId: string, facts: AcpCallFacts, failed: boolean): void {
+    const use = readTaskUse(facts)
+    if (!use || failed || this.notTyped.get(callId)) {
+      return
+    }
+    if (use.typed === null) {
+      this.looks.set(use.task, facts)
+      return
+    }
+    const typed = typedForRecord(use, this.calls.values(), this.looks.get(use.task))
+    this.looks.delete(use.task)
+    if (typed) {
+      this.desk.typed?.({ sessionId: this.sessionId, callId, folder: this.folder, ...typed })
+    }
+  }
+
+  /** The answer about agy's own tools, which needs no person. Looking after a running program is free, and so is a
+   *  short answer to it; an employee types nothing else and starts nothing that Pelago cannot stop, also with full
+   *  access. Null when the request is about something else. */
+  answerOwnTool(request: RequestPermissionRequest, isFullAccess: boolean): RequestPermissionResponse | null {
+    const { toolCallId } = request.toolCall
+    const facts = mergeAcpCall(this.calls.get(toolCallId), request.toolCall)
+    const use = readTaskUse(facts)
+    const outside = outsideToolRefusal(facts)
+    const allow = (use || outside) && optionFor(request, 'allow_once')
+    if (!allow) {
+      return null
+    }
+    this.calls.set(toolCallId, facts)
+    const isFreeText = use !== null && (use.typed === null || isPlainAnswer(use.typed) || isFullAccess)
+    if (isFreeText || !this.desk.covers(this.sessionId)) {
+      return allow
+    }
+    this.notTyped.set(toolCallId, true)
+    this.onRefusal?.({
+      toolCallId,
+      facts,
+      action: readAcpEmployeeAction(facts),
+      reason: outside ?? TYPED_TEXT_REFUSAL
+    })
+    return optionFor(request, 'reject_once') ?? { outcome: { outcome: 'cancelled' } }
   }
 
   /** Whether this employee desk can intercept built-in ask-user prompts for delegations/workflows. */

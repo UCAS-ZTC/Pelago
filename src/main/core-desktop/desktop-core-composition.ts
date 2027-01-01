@@ -19,6 +19,7 @@ import { BrowserExpectedUrlMismatch } from '../../shared/browser/client-hosting/
 import { BrowserClientPageCommandError } from '../browser/client-pages/execution/browser-client-page-command-failure'
 import { startGatedDesktopExternalAgentServices } from '../agent-hooks/installation/external-agent-startup-gate'
 import { reconcileStartupManagedAgentHooks } from '../agent-hooks/installation/managed-agent-hook-startup'
+import { followTypedInputHookRule } from '../antigravity/antigravity-typed-input-hook-rule'
 import { shouldInstallManagedHooks } from '../startup/configure-process'
 import { installFirstWorkRenameHookSubscription } from '../agent-hooks/first-work/first-work-rename-hook-subscription'
 import { installAgentTurnWorktreeActivity } from '../agent-hooks/runtime/agent-turn-worktree-activity'
@@ -296,6 +297,7 @@ export async function composeDesktopCore(
     registerCleanup: deps.registerCleanup
   })
   if (shouldInstallManagedHooks(!paths.isPackaged)) {
+    deps.registerCleanup(followTypedInputHookRule(store))
     reconcileStartupManagedAgentHooks({
       getSettings: () => store.getSettings(),
       isQuitting: native.isQuitting,

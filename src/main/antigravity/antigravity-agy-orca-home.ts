@@ -22,6 +22,7 @@ import { copyAgyLoginIntoOrcaHome } from './agy-login-copy'
 import { restoreSelectedAntigravityAccount } from './native-account-launch'
 import { ANTIGRAVITY_CHAT_HOME_FOLDER } from './antigravity-chat-home'
 import { AntigravitySignInSentence, writeAntigravityChatSettings } from './antigravity-chat-account'
+import { installTypedInputHookInOwnHome } from './antigravity-typed-input-hook'
 import { resolveAgentPlatformProject } from './antigravity-agent-platform-project'
 import {
   AGY_HOME_SKILL_FOLDERS,
@@ -123,6 +124,9 @@ function orcaHomeAccount(folderName: string, role: 'chat' | 'naming' = 'chat'): 
         await linkAntigravityUserSkills(home, user, process.platform, AGY_HOME_SKILL_FOLDERS)
         // agy reads the user's rules from its home, as from ~/.gemini.
         await copyAntigravityUserRules(home, user)
+        if (purpose !== 'listing') {
+          await installTypedInputHookInOwnHome(home)
+        }
       }
       await writeAntigravityChatSettings(home, auth, env, assertCurrent)
       // Google chats here use agy's login too, so they (and their listings) follow the selected

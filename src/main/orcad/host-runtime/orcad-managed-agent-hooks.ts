@@ -10,6 +10,10 @@ import {
 import { isExternalAgentVisibleInPelago } from '../../../shared/agent-launch/catalog/pelago-external-agent-policy'
 import { reconcileStartupManagedAgentHooks } from '../../agent-hooks/installation/managed-agent-hook-startup'
 import { refreshInstalledOpenCodeStatusPlugins } from '../../opencode/status-hooks/opencode-status-plugin-startup-refresh'
+import {
+  followTypedInputHookRule,
+  type TypedInputHookStore
+} from '../../antigravity/antigravity-typed-input-hook-rule'
 import type { ProfilePreferences } from '../../persistence/loading-store/profile-preferences/profile-preferences'
 import type { BackendServiceCleanup } from '../../backend/service-composition'
 import type { AgentHookServer } from '../../agent-hooks/server/agent-hook-server'
@@ -40,7 +44,7 @@ export function stopOrcadAgentListeners(server: AgentHookServer): void {
  * Call `readinessPublished` once readiness is out; work held off the ready path starts then.
  */
 export function startOrcadManagedAgentHooks(
-  store: Pick<ProfilePreferences, 'getSettings' | 'onSettingsChanged'>,
+  store: Pick<ProfilePreferences, 'getSettings' | 'onSettingsChanged'> & TypedInputHookStore,
   setStatusHooksEnabled: (enabled: boolean) => void,
   registerCleanup: (cleanup: BackendServiceCleanup) => void
 ): { readinessPublished: () => void } {
@@ -58,6 +62,7 @@ export function startOrcadManagedAgentHooks(
     stopping = true
     removeSettingsListener()
   })
+  registerCleanup(followTypedInputHookRule(store))
   const getSettings = () => store.getSettings()
   const shouldHydrateShellPath = getAppEnvironment().isPackaged()
   startCodexHooks({
