@@ -8,6 +8,7 @@ import {
   resolveHasSuperiorForDelegation,
   runBatchScopeLocked
 } from './pelago-delegation-batch-interim'
+import { askedForLines } from './pelago-order-original'
 import { buildPelagoBatchCompletePrompt } from './pelago-delegation-prompts'
 import { recordInitialFallbackReviewWatch } from './pelago-delegation-review-watchdog'
 import type { PelagoSupervisorDeps } from './pelago-delegation-supervisor-types'
@@ -175,6 +176,7 @@ export async function notifyBatchBarrierIfCompleteUnlocked(
         buildPelagoBatchCompletePrompt(delegation.batchId, enrichedSiblings, botsById, {
           useNativeCollabTools: callsPelagoTools(target.bot.agent),
           liveHashesByDelegationId,
+          askedFor: await askedForLines(store, delegation),
           hasSuperior,
           ...(options?.allowIncompleteTimeout && missingExpectedCount > 0
             ? { missingExpectedCount }

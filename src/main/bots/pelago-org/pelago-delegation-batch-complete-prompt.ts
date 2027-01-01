@@ -120,6 +120,8 @@ export function buildPelagoBatchCompletePrompt(
     useNativeCollabTools?: boolean
     hasSuperior?: boolean
     missingExpectedCount?: number
+    /** The owner's words the results are judged by (`askedForLines`). */
+    askedFor?: readonly string[]
     liveHashesByDelegationId?: ReadonlyMap<string, ReadonlyMap<string, CurrentFileHashResult>>
   }
 ): string {
@@ -167,5 +169,5 @@ export function buildPelagoBatchCompletePrompt(
     Boolean(options?.hasSuperior),
     options?.missingExpectedCount ?? 0
   )
-  return [heading, '', ...rows, '', footer].join('\n')
+  return [heading, '', ...rows, ...(options?.askedFor ?? []), '', footer].join('\n')
 }

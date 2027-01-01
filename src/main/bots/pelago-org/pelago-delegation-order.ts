@@ -21,7 +21,7 @@ const MAX_BESIDE = 8
 
 export type OrderAbove = Pick<
   PelagoDelegationRecord,
-  'delegationId' | 'issuerBotId' | 'title' | 'body' | 'acceptanceCriteria'
+  'delegationId' | 'issuerBotId' | 'title' | 'body' | 'acceptanceCriteria' | 'sharedFiles'
 >
 export type OrderContext = {
   /** From the first order down to the one this task was cut from. */
@@ -177,7 +177,7 @@ export function orderContextLines(
   if (above.length > 0 || origin?.ownerWords) {
     lines.push(
       '',
-      'What your part is for, word for word as it was said. Use it to judge what really matters. If your part does not fit it, or you see a better way, say so to whoever gave it to you before you go on:'
+      'What your part is for, word for word as it was said. It counts: do also what concerns you and got lost on the way to your part. If your part does not fit it, or you see a better way, say so to whoever gave it to you before you go on:'
     )
     if (origin?.ownerWords) {
       lines.push(
@@ -208,7 +208,7 @@ export function orderContextLines(
     for (const { delegationId, assigneeBotId, title, summary, resultJson } of builtOn) {
       const who = `${inlineUntrusted(nameOf(assigneeBotId), 60)} \u00b7 ${inlineUntrusted(title, 80)}`
       const files = parseDelegationDeliverables(resultJson).deliverablePaths
-      const words = [cut(summary ?? '(no words)', MAX_ORDER_CHARS), ...(files.length > 0 ? [`Files: ${files.join(', ')}`] : [])].join('\n')
+      const words = rewrite([cut(summary ?? '(no words)', MAX_ORDER_CHARS), ...(files.length > 0 ? [`Files: ${files.join(', ')}`] : [])].join('\n'))
       lines.push(
         ...(didDelegationReadExternalContent(delegationId)
           ? [untrustedContent(`${who}, who had read text from outside`, words)]

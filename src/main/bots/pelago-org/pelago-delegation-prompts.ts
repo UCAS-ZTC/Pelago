@@ -13,6 +13,7 @@ import {
   formatDelegationDeliverableRefLines
 } from './pelago-delegation-batch-complete-prompt'
 import { orderContextLines, type OrderContext } from './pelago-delegation-order'
+import { filesUnderAllNames } from './pelago-order-original'
 import { formatSharedReferenceFilesPromptLines } from './pelago-delegation-shared-files-cleanup'
 import type { CurrentFileHashResult } from './pelago-deliverable-file-facts'
 import { rewriteTextFromStagedSharedFiles } from './pelago-handed-file-refs'
@@ -112,7 +113,12 @@ export function buildPelagoDirectivePrompt(
           options.order.context,
           options.order.nameOf,
           PELAGO_OWNER_ORIGIN_LABEL,
-          (text) => rewriteTextFromStagedSharedFiles(text, activeFiles, options.issuerHome)
+          (text) =>
+            rewriteTextFromStagedSharedFiles(
+              text,
+              filesUnderAllNames(activeFiles, options.order?.context.above ?? []),
+              options.issuerHome
+            )
         )
       : []),
     ...(sharedFileLines.length > 0 ? ['', ...sharedFileLines] : []),
@@ -142,6 +148,8 @@ export function buildPelagoSuperiorWakePrompt(
     useNativeCollabTools?: boolean
     hasSuperior?: boolean
     liveHashes?: ReadonlyMap<string, CurrentFileHashResult>
+    /** The owner's words the result is judged by (`askedForLines`). */
+    askedFor?: readonly string[]
   }
 ): string {
   const who = inlineUntrusted(assigneeName)
@@ -176,6 +184,7 @@ export function buildPelagoSuperiorWakePrompt(
     '',
     fenceQuotedText(detail),
     ...(deliverableLines.length > 0 ? ['', ...deliverableLines] : []),
+    ...(options?.askedFor ?? []),
     '',
     nextActionsLine
   ].join('\n')

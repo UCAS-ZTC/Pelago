@@ -1,4 +1,5 @@
 // Superior wake routing and delegation settlement notifications (re-exporting batch barrier helpers).
+import { askedForLines } from './pelago-order-original'
 import { tellWhoeverGoesOn } from './pelago-delegation-after'
 import type { Bot } from '../../../shared/bot-types'
 import {
@@ -137,7 +138,12 @@ export async function wakeDelegationSuperior(
     assignee?.name ?? effectiveDelegation.assigneeBotId,
     kind,
     detail,
-    { useNativeCollabTools: callsPelagoTools(target.bot.agent), liveHashes, hasSuperior }
+    {
+      useNativeCollabTools: callsPelagoTools(target.bot.agent),
+      liveHashes,
+      hasSuperior,
+      ...(isSubmittedWake ? { askedFor: await askedForLines(deps.store(), effectiveDelegation) } : {})
+    }
   )
   await sendDelegationWakeWithExternalTaint(
     deps,
