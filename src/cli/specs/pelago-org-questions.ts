@@ -31,7 +31,7 @@ export const PELAGO_ORG_QUESTION_SPECS: CommandSpec[] = [
   {
     path: ['bot', 'delegation', 'progress'],
     summary:
-      'Record one short sentence of current progress without waking anyone, or with --tells-everyone pass a change on to everybody at work on the same order',
+      'Record one short sentence of current progress without waking anyone, or with --tells-everyone tell everybody at work on the same order what they must do differently now',
     usage:
       'pelago bot delegation progress [<D-xxx>] (--note <sentence> | --note-file <path>) [--tells-everyone] [--delegation <D-xxx>] [--id <D-xxx>] [--json]',
     positionalArgs: ['id'],

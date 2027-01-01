@@ -6,14 +6,14 @@ export const DELEGATION_PROGRESS_CARD = {
   group: 'collab' as const,
   model: {
     description:
-      'Write a short one-sentence status update of what you are doing right now on your active task. Wakes nobody; never invent percentages. With `tells_everyone`, pass on a change: something said or found here changes work that is already under way, by others or by you in another chat.',
+      'Pass on a change with `tells_everyone: true`: others on this order, or you in another chat, must now do something differently. Each of them stops work to read it, so never use it to confirm, to say how far you are, or to repeat what the order says. Without `tells_everyone` it only notes what you do now and wakes nobody; Pelago shows your progress by itself, so that is rarely needed.',
     compactDescription: null,
     inputSchema: {
       type: 'object',
       properties: {
         note: {
           type: 'string',
-          description: 'One plain sentence describing your real current activity (<= 280 chars). With `tells_everyone`: what changed, what it touches and what you think about it.'
+          description: 'One plain sentence describing your real current activity (<= 280 chars). With `tells_everyone`: who has to do what differently now, and why.'
         },
         delegation_id: {
           type: 'string',
@@ -23,7 +23,7 @@ export const DELEGATION_PROGRESS_CARD = {
         tells_everyone: {
           type: 'boolean',
           description:
-            "True for a change: it is saved with the order and everybody at work on it gets it at once, your own other chats too. What the owner said to you in this turn goes along word for word, so don't retell it."
+            "True only when somebody has to do something differently now: it is saved with the order and everybody at work on it gets it at once, your own other chats too. What the owner said to you in this turn goes along word for word, so don't retell it."
         }
       },
       required: ['note']
