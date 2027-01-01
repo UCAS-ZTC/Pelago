@@ -94,7 +94,10 @@ export function handleBotRequestFailureFailover(
         failedProviderId: failedTarget.providerId,
         ...(record ? { expectedFence: record.lease.runtimeFence } : {}),
         tier: turnTier ?? (isRoutableTier(cachedTier) ? cachedTier : undefined),
-        actsForOwner: retryContext ? true : await resolveTurnActsForOwner(runtime, failure.sessionId),
+        actsForOwner:
+          retryContext && !retryContext.memorySource
+            ? true
+            : await resolveTurnActsForOwner(runtime, failure.sessionId),
         requestKey,
         ...(retryContext ? { retryContext } : {}),
         reason: `Auto-failover from ${failedAgent} after request rate/usage limit`

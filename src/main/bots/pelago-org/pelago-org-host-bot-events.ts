@@ -1,4 +1,5 @@
 // Bot lifecycle hooks (turn completion, request failure, unavailability) delegated by PelagoOrgHost.
+import { botTurnFailureText } from '../../../shared/bots/bot-group'
 import { stopToolRequestsOfEmployee } from '../../pelago-tools/entrance/tool-entrance-runtime'
 import type { StructuredAgentSessionRequestFailure } from '../../native-chat/agent-session-wire/observations/structured-agent-session-request-failures'
 import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
@@ -38,6 +39,20 @@ export async function handleOrgBotTurnFinished(
   }
 }
 
+/** The manager decides by it: told only "Agent antigravity failure", one took a used-up quota for a broken program. */
+export async function whyItFailed(
+  failure: Pick<StructuredAgentSessionRequestFailure, 'agent' | 'outcome' | 'death' | 'read'>
+): Promise<string> {
+  if (failure.death?.reason) {
+    return failure.death.reason
+  }
+  const snapshot = await failure.read().catch(() => null)
+  return (
+    (snapshot ? botTurnFailureText(snapshot.items)?.trim() : null) ||
+    `Agent ${failure.agent} ${failure.outcome}.`
+  )
+}
+
 export async function handleOrgBotRequestFailed(
   deps: PelagoOrgBotHookDeps,
   failure: StructuredAgentSessionRequestFailure
@@ -53,7 +68,7 @@ export async function handleOrgBotRequestFailed(
     botId: bot.id,
     sessionId: failure.sessionId,
     outcome: failure.outcome,
-    assistantText: failure.death?.reason ?? `Agent ${failure.agent} ${failure.outcome}.`
+    assistantText: await whyItFailed(failure)
   })
 }
 

@@ -6,7 +6,7 @@ import { journalTurnAnsweredMessages } from '../../../shared/agent-session/journ
 import { readAgentJournalTurn } from '../../../shared/agent-session/lifecycle/records/agent-session-turn-record'
 import { readJournalTurnOpenerRows } from '../../native-chat/agent-session-journal/journal-turn-opener-rows'
 import type { StructuredAgentSessionHost } from '../../native-chat/agent-session-wire/host/structured-agent-session-host'
-import { extractSafeFailoverRetryContext, type FailoverAutoRetryContext } from './pelago-quota-failover-retry'
+import { extractSafeFailoverRetryContext, type FailoverAutoRetryContext } from './pelago-failover-retry-context'
 
 /** Null when it is not the newest turn any more, when it had done something already, or when it cannot be read. */
 export async function safeRetryOfTurn(

@@ -250,7 +250,7 @@ export function recordAndHandleBotTurnEnd(
             failedModel: failedTarget.bareModel ?? resolvedModel, failedProviderId: failedTarget.providerId,
             ...(record ? { expectedFence: record.lease.runtimeFence } : {}),
             tier: resolvedTier,
-            actsForOwner: retryContext ? true : await resolveTurnActsForOwner(runtime, sessionId),
+            actsForOwner: retryContext && !retryContext.memorySource ? true : await resolveTurnActsForOwner(runtime, sessionId),
             requestKey: `turn:${turnId}`, retryContext,
             reason: `Auto-failover from ${candidateAgent} after rate/usage limit`
           })
