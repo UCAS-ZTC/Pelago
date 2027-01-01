@@ -10,7 +10,7 @@ import type {
   PelagoMatterWait
 } from '../../../../shared/ztc-bots/pelago-matter-contract'
 import { formatLocalizedDelegationNote } from '../pelago-org/pelago-delegation-localized-messages'
-import { formatGovernanceRecordDisplay } from '../pelago-org/pelago-governance-format'
+import { approvalMatterTitle } from '../pelago-org/pelago-approval-matter-title'
 import { formatFinopsUsd } from '../pelago-org/use-pelago-finops-preview'
 import { formatDecisionWaitAgo } from '../ztc-dashboard/pelago-briefing-decisions-model'
 import { reportCorrectionTime } from '../../../../shared/ztc-bots/pelago-delegation-correction'
@@ -218,7 +218,7 @@ export function eventWords(
           ? t('pelago.matter.event.sheets', '{{who}} made {{count}} requests', { who, count })
           : t('pelago.matter.event.sheet', '{{who}} requested: {{title}}', {
               who,
-              title: event.sheet ? formatGovernanceRecordDisplay(event.sheet, t).title : ''
+              title: event.sheet ? approvalMatterTitle(event.sheet, t) : ''
             })
       const note = isOpen
         ? t('pelago.matter.outcome.toApprove', 'to approve')

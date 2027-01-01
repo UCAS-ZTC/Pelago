@@ -16,6 +16,7 @@ import {
 import type { PelagoDelegationRecord } from '../../../../shared/ztc-bots/pelago-delegation-contract'
 import { delegationNeedsOwner } from '../../../../shared/ztc-bots/pelago-owner-attention'
 import { proposalActorWords } from '@/lib/pelago-memory-source'
+import { approvalMatterTitle } from '../pelago-org/pelago-approval-matter-title'
 import { memoryNotesOfProposal } from '../../../../shared/ztc-bots/pelago-memory-notes'
 import { computeScreenAskIdForProposal } from '../../../../shared/approvals/screen-ask-id'
 import type { PelagoWorkflowDraft } from '../../../../shared/ztc-bots/pelago-workflow-plan'
@@ -104,7 +105,7 @@ export function buildPelagoNeedsYouItems({
     const notes = memoryNotesOfProposal(proposal)
     const gate = workflowGateAsk(proposal, t)
     const tool = companyToolAsk(proposal, t)
-    let briefTitle = notes.length > 0 || gate || tool ? approvalHeadline(proposal, t) : formatted.title
+    let briefTitle = notes.length > 0 || gate || tool ? approvalHeadline(proposal, t) : approvalMatterTitle(proposal, t)
     if (isA2aApproval) {
       try {
         const parsed = JSON.parse(proposal.payloadJson || '{}') as {
