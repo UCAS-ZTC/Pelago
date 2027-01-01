@@ -141,9 +141,10 @@ export async function openMatterCompany(agent: StandInAgent, { endsAsInApp = fal
   /** Runs just before a new chat of a task is opened. */
   const hooks: { beforeStart?: () => Promise<void> } = {}
 
+  const settings: { nativeChatIdleStopMinutes: number; uiLanguage?: string } = c.settings
   /** The org host as the app makes it; a second one on the same records is the app started again. */
   const startApp = (): PelagoOrgHost => {
-    const host = new PelagoOrgHost({ db: { org: () => c.orgRemote }, runtime: () => runtime, notify: () => {} })
+    const host = new PelagoOrgHost({ db: { org: () => c.orgRemote }, runtime: () => runtime, notify: () => {}, readUiLanguage: () => settings.uiLanguage })
     // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: only how a chat is opened is replaced; the rest is the app's own.
     const { deps } = host.supervisor as unknown as { deps: PelagoSupervisorDeps }
     deps.startSubordinateSession = async (bot, prompt) => {

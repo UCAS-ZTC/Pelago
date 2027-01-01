@@ -32,6 +32,8 @@ type Opened = MatterCompany & { cards: Map<string, Card>; notices: () => number 
 async function open(agent: StandInAgent = 'codex'): Promise<Opened> {
   const c = await openMatterCompany(agent)
   company = c
+  // The words are those of the owner's language, whatever the computer of the test speaks.
+  Object.assign(c.settings, { uiLanguage: 'zh' })
   const cards = new Map<string, Card>()
   Object.defineProperties(c.runtime, {
     // In the app they answer from a worker thread.

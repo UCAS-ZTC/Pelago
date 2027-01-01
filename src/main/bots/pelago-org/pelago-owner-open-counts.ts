@@ -15,15 +15,16 @@ export async function readOwnerOpenCounts(
   now: number
 ): Promise<PelagoDigestOpenCounts> {
   const org = runtime.pelagoOrg
-  const [tallies, stalled, waiting, proposals, questions, automations, drafts, matters] = await Promise.all([
-    readTaskTallies(runtime),
+  const [stalled, waiting, proposals, questions, automations, drafts, matters, tallies] = await Promise.all([
     org.listDelegations({ statuses: ['stalled'], limit: MAX_STALLED }),
     org.taskReads.ownerWaiting({ now, stuckLimit: 0, resultLimit: 0 }),
     org.listOwnerProposals(MAX_OWNER_PROPOSALS),
     org.listDelegationQuestions({ openOnly: true, ownerOnly: true, limit: MAX_OWNER_PROPOSALS }),
     org.automationGuards.listActiveNeedsOwner(),
     runtime.pelagoPipelines.listDrafts(),
-    runtime.botItems.needsYouCounts(now)
+    runtime.botItems.needsYouCounts(now),
+    // Last: a store that is not there throws above, before this could fail with nobody listening.
+    readTaskTallies(runtime)
   ])
   const activeBots = new Set(
     runtime.bots
