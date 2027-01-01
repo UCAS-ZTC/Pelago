@@ -94,6 +94,8 @@ export class PelagoDirectSession {
   get liveTurnId(): string | null { return this.activeTurn?.turnId ?? null }
   get steeringMode(): 'inject' | 'queue' { return this.activeTurn?.isLocalPipeline ? 'queue' : 'inject' }
   get holdsDispatch(): boolean { return this.activeTurn !== null || this.heldSends.size > 0 }
+  /** A command sent to the background goes on past its turn, and ends with the session. */
+  get hasOpenWork(): boolean { return this.holdsDispatch || this.listBackgroundJobs().some((job) => job.status === 'running') }
   listBackgroundJobs = () => this.backgroundJobs.listJobs()
   getBackgroundJob = (jobId: string) => this.backgroundJobs.getJob(jobId)
   waitForBackgroundJob = (jobId: string, timeoutMs?: number) => this.backgroundJobs.waitForJob(jobId, timeoutMs)

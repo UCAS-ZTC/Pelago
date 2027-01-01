@@ -1,0 +1,149 @@
+// Stands in for an engine in tests, as a real process with real command servers: `acp` speaks as Antigravity does,
+// `app-server` as Codex. usage: node stand-in-engine.mjs <acp|app-server|command-server> <folder>
+import { spawn } from 'node:child_process'
+import { appendFileSync, existsSync, readFileSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { createInterface } from 'node:readline'
+
+const [role, folder] = process.argv.slice(2)
+const note = (event, fields = {}) =>
+  appendFileSync(
+    join(folder, 'engines.jsonl'),
+    `${JSON.stringify({ event, pid: process.pid, cwd: process.cwd(), ...fields })}\n`
+  )
+
+if (role === 'command-server') {
+  process.stdin.resume()
+  process.stdin.on('end', () => process.exit(0))
+} else {
+  note('start', { role: process.env.STAND_IN_ROLE })
+  const say = (frame) => process.stdout.write(`${JSON.stringify(frame)}\n`)
+  const servers = []
+  const startServers = () => {
+    for (let n = 0; n < Number(process.env.STAND_IN_SERVERS ?? 0); n += 1) {
+      servers.push(
+        spawn(process.execPath, [process.argv[1], 'command-server', folder], {
+          stdio: ['pipe', 'ignore', 'ignore']
+        })
+      )
+    }
+  }
+  const pastOf = (id) => {
+    const file = join(folder, `${id}.json`)
+    return existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : []
+  }
+  // What an engine keeps of a conversation is its own; the reply shows that it has it again.
+  const answer = (id, text) => {
+    const past = [...pastOf(id), text]
+    writeFileSync(join(folder, `${id}.json`), JSON.stringify(past))
+    note('prompt', { id, text })
+    return `answer ${past.length}`
+  }
+  const opened = (event, id) => {
+    note(event, { id })
+    startServers()
+    return id
+  }
+  const fresh = () => `chat-${process.pid}-${Date.now()}`
+  const textOf = (blocks) => blocks.map((block) => block.text ?? '').join('\n')
+  let turns = 0
+  let mode = 'default'
+  const options = () => ({
+    configOptions: [
+      {
+        id: 'mode',
+        name: 'Mode',
+        category: 'mode',
+        type: 'select',
+        currentValue: mode,
+        options: ['default', 'accept-edits', 'auto'].map((value) => ({ value, name: value }))
+      }
+    ]
+  })
+
+  const acp = async ({ id, method, params }) => {
+    const reply = (result) => say({ jsonrpc: '2.0', id, result })
+    switch (method) {
+      case 'initialize':
+        return reply({
+          protocolVersion: 1,
+          agentCapabilities: {
+            loadSession: true,
+            sessionCapabilities: { resume: {}, close: {} }
+          }
+        })
+      case 'session/new':
+        return reply({ sessionId: opened('new', fresh()), ...options() })
+      case 'session/load':
+      case 'session/resume':
+        opened('resume', params.sessionId)
+        return reply(options())
+      case 'session/prompt': {
+        const text = answer(params.sessionId, textOf(params.prompt))
+        say({
+          jsonrpc: '2.0',
+          method: 'session/update',
+          params: {
+            sessionId: params.sessionId,
+            update: {
+              sessionUpdate: 'agent_message_chunk',
+              messageId: `m-${Date.now()}`,
+              content: { type: 'text', text }
+            }
+          }
+        })
+        return reply({ stopReason: 'end_turn' })
+      }
+      case 'session/set_config_option':
+        mode = params.configId === 'mode' ? params.value : mode
+        return reply(options())
+      default:
+        return id === undefined ? undefined : reply({})
+    }
+  }
+
+  const codex = async ({ id, method, params }) => {
+    const reply = (result) => say({ id, result })
+    switch (method) {
+      case 'thread/start':
+        return reply({ thread: { id: opened('new', fresh()), turns: [] }, model: 'stand-in' })
+      case 'thread/resume':
+        opened('resume', params.threadId)
+        return reply({ thread: { id: params.threadId, turns: [] }, model: 'stand-in' })
+      case 'turn/start': {
+        const { threadId, clientUserMessageId } = params
+        const turnId = `turn-${process.pid}-${(turns += 1)}`
+        const tell = (name, fields) => say({ method: name, params: { threadId, ...fields } })
+        reply({ turn: { id: turnId, status: 'inProgress' } })
+        tell('thread/status/changed', { status: { type: 'active' } })
+        tell('turn/started', { turn: { id: turnId, status: 'inProgress' } })
+        const asked = { type: 'userMessage', id: `u-${turnId}`, clientId: clientUserMessageId, content: [] }
+        tell('item/started', { turnId, item: asked })
+        tell('item/completed', { turnId, item: asked })
+        const said = { type: 'agentMessage', id: `a-${turnId}`, text: answer(threadId, textOf(params.input)) }
+        tell('item/started', { turnId, item: { ...said, text: '' } })
+        tell('item/completed', { turnId, item: said })
+        tell('thread/status/changed', { status: { type: 'idle' } })
+        return tell('turn/completed', { turn: { id: turnId, status: 'completed' } })
+      }
+      case 'config/read':
+        return reply({ config: {}, origins: {} })
+      case 'model/list':
+      case 'skills/list':
+      case 'thread/backgroundTerminals/list':
+      case 'thread/turns/list':
+        return reply({ data: [], nextCursor: null })
+      default:
+        return id === undefined ? undefined : reply({})
+    }
+  }
+
+  createInterface({ input: process.stdin }).on('line', (line) => {
+    const frame = JSON.parse(line)
+    if (frame.method) {
+      void (role === 'acp' ? acp : codex)(frame)
+    }
+  })
+  // Like an engine that only lets go of its command servers: each ends because its input closes.
+  process.stdin.on('end', () => process.exit(0))
+}

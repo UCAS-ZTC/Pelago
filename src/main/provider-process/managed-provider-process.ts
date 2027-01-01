@@ -22,6 +22,7 @@ import {
   terminateProviderProcessTree,
   type ProviderProcessTeardownVerdict
 } from './provider-process-teardown'
+import { captureWindowsChildren } from './windows-left-children'
 import type { DescendantTreeVerdict } from '../pty/process-retirement/pty-descendant-exit-verification'
 import { providerSpawnAbsence, type ProviderSpawnAbsence } from './provider-executable-missing'
 import {
@@ -254,6 +255,10 @@ export function spawnManagedProviderProcess(
         lastCloseResult ??= result
         return result
       }
+      const leftChildren =
+        platform === 'win32' && child.pid !== undefined
+          ? await captureWindowsChildren(child.pid)
+          : null
       const result = await closeProviderProcess({
         child,
         exitPromise,
@@ -266,6 +271,7 @@ export function spawnManagedProviderProcess(
           ? { briefGraceMs: PROVIDER_BRIEF_SIGTERM_GRACE_MS }
           : {})
       })
+      await leftChildren?.end()
       lastCloseResult = {
         ...result,
         ...(lastCloseResult?.killDelivered || tree?.killDelivered ? { killDelivered: true } : {})

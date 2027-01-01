@@ -164,16 +164,22 @@ export async function ensureRuntimeStructuredAgentSessionHost(
         logger
       )
     )
+    const { finishedChats, ...botDeps } = context.botStructuredSessionHostDeps(() =>
+      context.requireStore()
+    )
     return {
       legacySessionTabIds: context.legacySessionTabIds,
       hostId: LOCAL_EXECUTION_HOST_ID,
       claimKeyId: context.claimKeyId,
       logger,
       ...context.structuredAgentCatalogDependencies(),
-      ...context.botStructuredSessionHostDeps(() => context.requireStore()),
+      ...botDeps,
       claudeCliFlags: claudeCliFlagSupport,
       usageLimitAutoContinue: context.usageLimitAutoContinueHostDeps(),
-      idleSweep: { idleMs: () => nativeChatIdleStopMs(context.requireStore().getSettings()) },
+      idleSweep: {
+        idleMs: () => nativeChatIdleStopMs(context.requireStore().getSettings()),
+        finishedChats
+      },
       nativeChatVisuals: {
         isEnabled: () => context.requireStore().getSettings().nativeChatInlineVisuals !== false
       },

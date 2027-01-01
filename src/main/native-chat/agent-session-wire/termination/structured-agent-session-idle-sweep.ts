@@ -14,6 +14,9 @@ type RunningChild = NonNullable<StructuredAgentSessionHostSession['child']>
 
 export const STRUCTURED_AGENT_SESSION_IDLE_SWEEP_INTERVAL_MS = 5 * 60_000
 export const STRUCTURED_AGENT_SESSION_IDLE_MS = DEFAULT_NATIVE_CHAT_IDLE_STOP_MINUTES * 60_000
+/** A chat whose job is over rests this long first: an answer to its report often comes at once. */
+export const FINISHED_CHAT_IDLE_MS = 90_000
+export const FINISHED_CHAT_SWEEP_INTERVAL_MS = 30_000
 
 export type StructuredAgentSessionIdleSweepDeps = {
   sessions: ReadonlyMap<string, StructuredAgentSessionHostSession> & {
@@ -44,6 +47,11 @@ export type StructuredAgentSessionIdleSweepDeps = {
   idleMs?: () => number | null
   /** A client is subscribed to the chat; an early release leaves it to the window. */
   viewed?: (sessionId: string) => boolean
+  /** Which of these resting chats exist for a job that is over, with nothing open: their agents need
+   *  not wait for the idle window. Leaves out any chat it can't tell. */
+  finishedChats?: (sessionIds: readonly string[]) => Promise<ReadonlySet<string>>
+  finishedIntervalMs?: number
+  finishedIdleMs?: number
 }
 
 export type StructuredAgentSessionChildWorkReads = {
@@ -70,24 +78,34 @@ export function structuredAgentSessionChildHasOpenWork(
 }
 
 export class StructuredAgentSessionIdleSweep {
-  private timer: ReturnType<typeof setInterval> | null = null
+  private timers: ReturnType<typeof setInterval>[] = []
   private running = false
+  private finishing = false
 
   constructor(private readonly deps: StructuredAgentSessionIdleSweepDeps) {}
 
   start(): void {
-    this.timer = setInterval(
-      () => void this.tick(),
-      this.deps.intervalMs ?? STRUCTURED_AGENT_SESSION_IDLE_SWEEP_INTERVAL_MS
+    this.every(
+      this.deps.intervalMs ?? STRUCTURED_AGENT_SESSION_IDLE_SWEEP_INTERVAL_MS,
+      () => void this.tick()
     )
-    this.timer.unref?.()
+    if (this.deps.finishedChats) {
+      this.every(
+        this.deps.finishedIntervalMs ?? FINISHED_CHAT_SWEEP_INTERVAL_MS,
+        () => void this.tickFinished()
+      )
+    }
+  }
+
+  private every(ms: number, run: () => void): void {
+    const timer = setInterval(run, ms)
+    timer.unref?.()
+    this.timers.push(timer)
   }
 
   dispose(): void {
-    if (this.timer) {
-      clearInterval(this.timer)
-      this.timer = null
-    }
+    this.timers.forEach(clearInterval)
+    this.timers = []
   }
 
   /** Run sessions concurrently; skip overlapping ticks so one locked start cannot delay others. */
@@ -98,20 +116,69 @@ export class StructuredAgentSessionIdleSweep {
     this.running = true
     try {
       const agentIdleMs = this.idleWindow()
-      await Promise.allSettled(
-        [...this.deps.sessions.keys()].map((sessionId) =>
-          this.sweepSession(sessionId, agentIdleMs).catch((error: unknown) =>
-            this.deps.logger.warn('an idle sweep step failed', {
-              scope: 'idle-sweep',
-              sessionId,
-              error
-            })
-          )
-        )
-      )
+      await this.sweepAll(this.deps.sessions.keys(), (id) => this.sweepSession(id, agentIdleMs))
     } finally {
       this.running = false
     }
+  }
+
+  /** The same stop, sooner, for chats whose job is over. Asked again each time, so a chat that was
+   *  busy, watched or waiting when its job ended still goes once it rests. */
+  async tickFinished(): Promise<void> {
+    const { finishedChats, sessions } = this.deps
+    if (!finishedChats || this.finishing || this.deps.isDisposed()) {
+      return
+    }
+    this.finishing = true
+    try {
+      const resting = [...sessions].flatMap(([id, { child }]) =>
+        child?.phase === 'ready' && this.finishedRest(id) ? [id] : []
+      )
+      const finished = resting.length > 0 ? await finishedChats(resting) : []
+      await this.sweepAll(finished, (id) =>
+        this.sweepSession(id, this.finishedIdleMs, () =>
+          this.finishedRest(id) ? this.finishedIdleMs : null
+        )
+      )
+    } catch (error) {
+      this.deps.logger.warn('reading which chats are finished failed', {
+        scope: 'idle-sweep',
+        error
+      })
+    } finally {
+      this.finishing = false
+    }
+  }
+
+  private async sweepAll(
+    sessionIds: Iterable<string>,
+    sweep: (sessionId: string) => Promise<void>
+  ): Promise<void> {
+    await Promise.allSettled(
+      [...sessionIds].map((sessionId) =>
+        sweep(sessionId).catch((error: unknown) =>
+          this.deps.logger.warn('an idle sweep step failed', {
+            scope: 'idle-sweep',
+            sessionId,
+            error
+          })
+        )
+      )
+    )
+  }
+
+  private get finishedIdleMs(): number {
+    return this.deps.finishedIdleMs ?? FINISHED_CHAT_IDLE_MS
+  }
+
+  /** Nobody watches it, the owner didn't choose Never, and nothing happened in it for the rest. */
+  private finishedRest(sessionId: string): boolean {
+    const lastActivityAt = this.deps.sessions.lastActivityAt(sessionId)
+    return (
+      this.releaseWindow(sessionId) === 0 &&
+      lastActivityAt !== undefined &&
+      this.deps.now() - lastActivityAt >= this.finishedIdleMs
+    )
   }
 
   /** Stop now what a sweep past the window would, for a finished run nobody watches; Never keeps
@@ -135,7 +202,7 @@ export class StructuredAgentSessionIdleSweep {
   private async sweepSession(
     sessionId: string,
     agentIdleMs: number | null,
-    release?: () => 0 | null
+    release?: () => number | null
   ): Promise<void> {
     const unconfirmed = await this.deps.serialize(sessionId, () =>
       this.tickUnderSerialize(sessionId, release ? release() : agentIdleMs, null, !!release)
