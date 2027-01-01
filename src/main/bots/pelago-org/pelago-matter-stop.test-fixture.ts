@@ -100,7 +100,8 @@ export async function openMatterCompany(agent: StandInAgent, { endsAsInApp = fal
     makeTestBot({ id, name, folderWorkspaceId: `fw-${id}`, agent, chatSessionId: randomUUID(), org: { role, managerBotId } })
   const c = await openFinishedJobCompany({
     isRealTime: true,
-    ...(endsAsInApp ? { hostHooks: () => ({}) } : {}),
+    // The end of a turn is told once, by the org host below and not by the simpler supervisor of this fixture as well.
+    hostHooks: () => ({}),
     employees: [
       employee('nora', 'Nora', 'chief', 'lead'),
       employee('ben', 'Ben', 'nora', 'lead'),

@@ -177,16 +177,13 @@ describe.skipIf(process.platform === 'win32')('everything stopped while automati
     const asks = await c.handOut('nora', 'kim', 'Flyers', c.works('asks.txt'), chat)
     await c.commandsRun(4)
     await c.stopAll(false)
-    // The app ends: no engine is left, and nobody finished the records.
-    for (const id of [chat, mid.chat, asks.chat, mine.chat]) {
-      await c.host.close(id, 'user-close')
-    }
-    for (const { delegationId } of [mid, asks, mine]) {
-      c.orgStore.updateDelegation(delegationId, { status: 'in_progress', settledAt: null })
-    }
     await c.org.supervisor.askQuestion({
       callerBot: c.bot('kim'), callerSessionId: asks.chat, delegationId: asks.delegationId, question: 'Which paper?'
     })
+    // The app ends and starts: no engine is left, and nobody finished the records.
+    await c.quit()
+    await c.startAgain()
+    expect(statuses(c, mid, asks, mine)).toEqual(['in_progress', 'in_progress', 'in_progress'])
     const host = c.startApp()
     c.runtime.structuredAgentSessionLaunchContinuation.start()
     await host.reconcileOnStartup()
