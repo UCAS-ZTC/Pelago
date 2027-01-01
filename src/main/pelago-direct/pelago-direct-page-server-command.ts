@@ -4,6 +4,7 @@ import { programName } from './pelago-direct-command-nesting'
 import { withReadableDrivePaths } from './pelago-direct-command-quotes'
 import { tokenizeStrictSingleCommand } from './pelago-direct-command-tokenizer'
 import { commandReadings } from './pelago-direct-command-words'
+import { startedApart } from './pelago-direct-start-apart'
 import { opensTunnel } from './pelago-direct-page-server-programs'
 import {
   PACKAGE_RUNNERS,
@@ -28,41 +29,11 @@ const MAY_SERVE_RE =
   /http\.server|simplehttpserver|\b(?:serve|http-server|live-server|vite|next|astro|nuxt|nuxi|webpack\S*|parcel|ng|gatsby|react-scripts|flask|uvicorn|streamlit|runserver|php|docker|podman|ngrok|cloudflared|tailscale|localtunnel|lt|bore|frpc|zrok|pinggy|devtunnel|tunnel|ssh|npm|pnpm|yarn|bun)\b/i
 const APART_RE = /^(?:start-process|saps|start)$/
 const DETACHED_RE = /\b(?:nohup|setsid|disown)\b|(?:^|[^&>])&(?![&>])\s*(?:$|[\w;()"'])/
-const PARAMETER_RE =
-  /^-(?:filepath|argumentlist|args|workingdirectory|windowstyle|passthru|nonewwindow|wait|verb|redirectstandard\w+|credential|loaduserprofile|usenewenvironment|environment)$/i
-const SWITCH_RE = /^-(?:passthru|nonewwindow|wait|loaduserprofile|usenewenvironment)$/i
 
 /** `FLASK_RUN_HOST=0.0.0.0 flask run`, `$env:HOST = '0.0.0.0'; npm run dev`: the address, where no option names it. */
 const HOST_SETTING_RE = /\b\w*(?:HOST(?:NAME)?|ADDRESS)\b["']?\s*=\s*["']?([^\s"';&|]*)/gi
 const opensBySetting = (command: string): boolean =>
   [...command.matchAll(HOST_SETTING_RE)].some(([, value = '']) => !/^(?:127\.0\.0\.1|localhost|::1|\[::1\])$/i.test(value))
-
-/** What `Start-Process python -ArgumentList '-m','http.server'` and `start /b python -m http.server` start. */
-function startedApart(args: readonly string[], folder: string): ServerCall | null {
-  const words: string[] = []
-  let program = ''
-  let dir = folder
-  let parameter = ''
-  for (const arg of args) {
-    if (PARAMETER_RE.test(arg)) {
-      parameter = SWITCH_RE.test(arg) ? '' : arg.toLowerCase()
-    } else if (/^-(?:argumentlist|args)$/.test(parameter)) {
-      // A list goes on until the next parameter.
-      words.push(...arg.split(/[,\s]+/).filter(Boolean))
-    } else if (parameter === '-workingdirectory') {
-      dir = resolve(folder, arg)
-      parameter = ''
-    } else if (parameter !== '' && parameter !== '-filepath') {
-      parameter = ''
-    } else if (program !== '') {
-      words.push(...arg.split(/[,\s]+/).filter(Boolean))
-    } else if (arg !== '' && !/^\/\w+$/.test(arg)) {
-      program = programName(arg)
-      parameter = ''
-    }
-  }
-  return program === '' ? null : { program, args: words, folder: dir }
-}
 
 function tunnelOf({ program, args }: ServerCall): string | null {
   const at = PACKAGE_RUNNERS.has(program) ? args.findIndex((arg) => !arg.startsWith('-')) : -1

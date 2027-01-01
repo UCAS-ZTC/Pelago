@@ -232,6 +232,7 @@ export class LocalWorkspaceBridge implements DirectWorkspaceBridge {
       command: args.command,
       cwd: args.cwd,
       timeoutMs: args.timeoutMs,
+      life: args.life,
       signal: args.signal,
       baseEnv: args.baseEnv,
       vaultSecrets: args.vaultSecrets,

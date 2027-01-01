@@ -7,6 +7,8 @@ import {
   hasPendingExecutionApprovalForSession,
   onExecutionApprovalPendingChanged
 } from '../../bots/pelago-org/pelago-exec-approval-registry'
+import { BackgroundCommandFollow, isCommandRow } from '../background/background-command-follow'
+import { chatsWithCommands, heldByCommands } from '../background/background-commands'
 import { isWaitingForToolStart } from '../../bots/pelago-company-tools/pelago-tool-start-waiting'
 import { botToolRelay } from '../../bots/tool-relay/bot-tool-relay'
 import { recordToolEntranceEnabled } from '../../bots/ztc-shared/pelago-calls-tools'
@@ -29,6 +31,8 @@ type Installed = {
   runtime: OrcaRuntimeService
   entrance: ToolEntrance
   resultTurns: ToolResultTurns
+  /** Commands that run on after their turn; each is an open request too. */
+  commands: BackgroundCommandFollow
   /** Requests an earlier run of the app left open, until their chats were told. */
   leftOpen: Map<string, ToolTicketRow>
   readLeftOpen: () => Promise<void>
@@ -81,11 +85,18 @@ export function installToolEntrance(runtime: OrcaRuntimeService): ToolEntrance {
   const resultTurns = new ToolResultTurns({
     list: (sessionId) => [
       ...entrance.tickets.openOf(sessionId),
-      ...[...leftOpen.values()].filter((row) => row.sessionId === sessionId)
+      ...[...leftOpen.values()].filter((row) => row.sessionId === sessionId),
+      // Also in the moment before the end of their turn is told here.
+      ...heldByCommands(sessionId).map(({ startedAt }) => ({ sessionId, createdAt: startedAt }))
     ],
     ready: readLeftOpen
   })
-  installed = { runtime, entrance, resultTurns, leftOpen, readLeftOpen }
+  const commands = new BackgroundCommandFollow({
+    runtime,
+    tickets: () => entrance.tickets,
+    messageSent: (row, message) => resultTurns.messageSent(row.ticketId, row, message)
+  })
+  installed = { runtime, entrance, resultTurns, commands, leftOpen, readLeftOpen }
   botToolRelay.toolEntrance = entrance
   // Prime the synchronous tool-entrance flag once on mount; unreadable defaults stay off.
   void readZtcSharedDefaults().catch(() => {
@@ -119,7 +130,7 @@ function deliver(runtime: OrcaRuntimeService, sessionId: string, turnHasEnded: b
           }
           await tickets.delivered(row.ticketId)
         },
-        { turnHasEnded }
+        { turnHasEnded, commands: installed!.commands }
       ).catch((error: unknown) => console.warn('[tool-entrance] a result was not delivered', error))
     : Promise.resolve()
 }
@@ -132,6 +143,7 @@ export function toolEntranceTurnEnded(
   turnId: string | undefined,
   ended?: { outcome?: AgentTurnOutcome }
 ): void {
+  installed?.commands.turnEnded(sessionId, ended?.outcome)
   if (ended?.outcome === 'cancellation') {
     toolEntrance()?.tickets.stopWhere((row) => row.sessionId === sessionId)
     return
@@ -156,16 +168,20 @@ export const nextToolResultMessage = async (
 
 /** Work that was taken back or whose chat is stopped, also when its turn was already over. */
 export function stopToolRequestsOfSession(sessionId: string): void {
+  installed?.commands.stop(sessionId)
   toolEntrance()?.tickets.stopWhere((row) => row.sessionId === sessionId)
 }
 
 export function stopToolRequestsOfEmployee(botId: string): void {
+  chatsWithCommands()
+    .filter((sessionId) => installed?.commands.employeeOf(sessionId) === botId)
+    .forEach((sessionId) => installed?.commands.stop(sessionId))
   toolEntrance()?.tickets.stopWhere((row) => row.botId === botId)
 }
 
 /** All automatic runs were stopped: what they still have open ends too; the owner's own chats go on. */
 export async function stopAutomaticToolRequests(runtime: OrcaRuntimeService): Promise<void> {
-  for (const sessionId of toolEntrance()?.tickets.openSessions() ?? []) {
+  for (const sessionId of new Set([...(toolEntrance()?.tickets.openSessions() ?? []), ...chatsWithCommands()])) {
     if (await isAutomaticSessionOrigin(runtime, sessionId)) {
       stopToolRequestsOfSession(sessionId)
     }
@@ -178,7 +194,7 @@ export async function reconcileToolEntranceOnStartup(runtime: OrcaRuntimeService
   await readZtcSharedDefaults().catch(() => {
     recordToolEntranceEnabled(false)
   })
-  const { leftOpen, readLeftOpen, resultTurns } = installed!
+  const { leftOpen, readLeftOpen, resultTurns, commands } = installed!
   await readLeftOpen()
   for (const sessionId of new Set([...leftOpen.values()].map((row) => row.sessionId))) {
     await deliverToolResults(
@@ -193,9 +209,20 @@ export async function reconcileToolEntranceOnStartup(runtime: OrcaRuntimeService
         resultTurns.changed()
         await runtime.pelagoOrg.store().markToolTicketDelivered(row.ticketId)
       },
-      { isAfterRestart: true }
+      { isAfterRestart: true, commands }
     ).catch((error: unknown) => console.warn('[tool-entrance] an open request was not reported', error))
   }
+}
+
+/** After a restart the chat itself is told about a command that was cut off; then nobody continues it a second time. */
+export async function hearsOfCutCommand(sessionId: string): Promise<boolean> {
+  await installed?.readLeftOpen().catch(() => undefined)
+  return [...(installed?.leftOpen.values() ?? [])].some((row) => row.sessionId === sessionId && isCommandRow(row))
+}
+
+/** The app starts anew in a test. */
+export function forgetToolEntranceForTests(): void {
+  installed = null
 }
 
 /** What a chat that keeps its old instructions has to be told about these tools, or about having lost them; null when

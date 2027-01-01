@@ -1,6 +1,7 @@
 // Attempt every teardown phase despite earlier failures; drain conversation writes before closing
 // the shared database last. Queued sends recover on next open.
 
+import { forgetBackgroundCommands } from '../../../pelago-tools/background/background-commands'
 import { closeStructuredAgentSessionHandovers } from '../delivery/structured-agent-session-handing-over'
 import type { AgentSessionResumeTrigger } from '../../../../shared/agent-session/lifecycle/resume/agent-session-resume-marker'
 import { SUPERVISED_GRACEFUL_EXIT_MS } from '../../../claude/child-process/claude-child-exit-proof-ladder'
@@ -149,6 +150,7 @@ export async function flushStructuredAgentSessionHost(
       trigger: AgentSessionResumeTrigger
     }
 ): Promise<void> {
+  forgetBackgroundCommands()
   for (const session of context.sessions.values()) {
     closeStructuredAgentSessionHandovers(session.journal, 'hostRestarted')
   }

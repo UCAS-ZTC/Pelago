@@ -133,11 +133,11 @@ describe('a turn that started on its own can tell the thread its work came from'
   it('names no place for a chat whose agent is not known to start that later turn', async () => {
     target = chatOn(THREAD)
     // The chat's own agent decides, not the bot's.
-    for (const agent of ['codex', 'cursor']) {
+    for (const agent of ['cursor']) {
       sessionAgent.current = agent
       expect(await placeFor(CHAT)).toEqual({ place: null })
     }
-    for (const agent of ['qwen-code', 'grok']) {
+    for (const agent of ['qwen-code', 'grok', 'codex']) {
       sessionAgent.current = agent
       expect(await placeFor(CHAT)).toEqual({ place: `the thread ${THREAD}`, laterTurn: true })
     }

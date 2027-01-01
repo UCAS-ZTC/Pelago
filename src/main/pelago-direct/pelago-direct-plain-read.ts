@@ -17,6 +17,8 @@ export type DirectReadScope = {
   launchDirectory?: string
   /** The employee whose session it is. */
   botId?: string
+  /** The engine they work on. */
+  agent?: string
   /** False for external triggers, which keep the full path rules. */
   actsForOwner?: boolean
   /** Folders the host granted this session for reading only. */
@@ -43,6 +45,7 @@ export function pickDirectReadScope(ctx: DirectReadScope): DirectReadScope {
   return {
     launchDirectory: ctx.launchDirectory,
     botId: ctx.botId,
+    agent: ctx.agent,
     actsForOwner: ctx.actsForOwner,
     readonlyAllowedDirs: ctx.readonlyAllowedDirs,
     readonlyAllowedFiles: ctx.readonlyAllowedFiles,
@@ -59,9 +62,7 @@ function posixPath(raw: string): string {
   return posix.normalize(raw.trim().replaceAll('\\', '/')).replace(/\/+$/, '')
 }
 
-function isAbsolutePath(path: string): boolean {
-  return path.startsWith('/') || /^[a-z]:\//i.test(path)
-}
+const isAbsolutePath = (path: string): boolean => path.startsWith('/') || /^[a-z]:\//i.test(path)
 
 function relativeInside(path: string, folder: string): string | null {
   return isAbsolutePath(folder) && path.toLowerCase().startsWith(`${folder.toLowerCase()}/`)

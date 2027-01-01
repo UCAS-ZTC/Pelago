@@ -31,7 +31,6 @@ import { createCodexStructuredNotificationRetry } from './codex-structured-notif
 import { acquireCodexStructuredSession } from '../acquisition/codex-structured-session-acquire'
 import * as requestEndWait from '../turns/codex-request-end-wait'
 import { changeCodexThreadGoalWithSettings } from '../threads/codex-structured-thread-goal'
-import { startCodexTerminalStopProbe } from '../background-work/codex-background-terminals'
 import * as backgroundStops from '../background-work/codex-background-task-stops'
 import { CodexEmployeeActions } from '../prompts/codex-employee-actions'
 import * as prompts from '../prompts/codex-structured-prompt-ownership'
@@ -180,9 +179,10 @@ export class CodexStructuredSessionAdapter implements SessionAdapter {
       turnEnd.settleCodexSendsInEndedTurn(session, event)
       // Child records observe refused frames only after a retry reaches the journal.
       session.backgroundTasks.observe(event, session.prompts.takeAbandonedCommands())
+      backgroundStops.followCodexCommands(session, event, this.stopBackgroundTasks)
       // After the journal and the parent's republished row, never ahead of either.
       session.backgroundTasks.publishChildWork()
-      startCodexTerminalStopProbe(this.sessions, event.sessionId, session, this.deps)
+      backgroundStops.startCodexTerminalStopProbe(this.sessions, event.sessionId, session, this.deps)
       this.predictions.observe(session, event)
     }
     requestEndWait.settleCodexRequestEndWaiters(session)

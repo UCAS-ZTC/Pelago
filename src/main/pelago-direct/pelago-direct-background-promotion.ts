@@ -1,5 +1,6 @@
 // Session-scoped lossless foreground-to-background task promotion registry for Pelago Direct.
 import { randomUUID } from 'node:crypto'
+import type { CommandLife } from './pelago-direct-command-life'
 import { scrubDirectToolText } from './pelago-direct-output-sanitizer'
 import {
   applyPromotedJobSettlement,
@@ -106,6 +107,8 @@ export class PelagoDirectBackgroundJobRegistry {
     /** It goes to the background by itself once this has settled. */
     promoteWhen?: Promise<unknown>
     defaultUntrustedSourceLabel?: string
+    staysOn?: boolean
+    life?: CommandLife
     execute: (jobSignal: AbortSignal) => Promise<TResult>
     onBackgroundSettled?: (
       job: PromotedBackgroundJobSnapshot,
@@ -175,7 +178,7 @@ export class PelagoDirectBackgroundJobRegistry {
         jobId, sessionId: this.sessionId, toolName: input.toolName, callId: input.callId,
         label: input.label, startedAt, promotedAt: Date.now(), status: 'running', output: '',
         ...(defaultUntrusted ? { untrustedSourceLabel: defaultUntrusted } : {}),
-        completionNotified: false,
+        completionNotified: false, ...(input.staysOn ? { staysOn: true } : {}), ...(input.life ? { life: input.life } : {}),
         abort: (reason = 'session-closed') => {
           if (!jobController.signal.aborted) { jobController.abort(reason) }
         }
@@ -221,10 +224,20 @@ export class PelagoDirectBackgroundJobRegistry {
       if ((job.status === 'completed' || job.status === 'failed') && !job.completionNotified) {
         job.completionNotified = true
         ready.push(snapshotPromotedJob(job))
+        this.emitEvent({ type: 'taken', job: snapshotPromotedJob(job) })
       }
     }
     return ready
   }
+
+  /** Its outcome reaches the employee in a message, so no turn brings it a second time. */
+  markTold(jobId: string, isTold: boolean): void {
+    const job = this.jobs.get(jobId)
+    if (job) { job.completionNotified = isTold }
+  }
+
+  /** Ends the program; what it wrote until then is its outcome. */
+  endJob = (jobId: string, reason: string): void => this.jobs.get(jobId)?.abort(reason)
 
   getRunningSummaryForModelContext(): string | null {
     return formatRunningJobsSummary(this.listJobs())

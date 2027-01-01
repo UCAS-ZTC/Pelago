@@ -9,6 +9,8 @@ import {
   type CodexSession
 } from '../session-lifecycle/codex-structured-session-state'
 import { interruptCodexSubagents } from './codex-subagent-interrupts'
+export { followCodexCommands } from './codex-commands-left-behind'
+export { startCodexTerminalStopProbe } from './codex-background-terminals'
 import type { AgentSessionBackgroundTaskStops } from '../../../../shared/agent-status/child-work/agent-child-work-stop-targets'
 
 /** The adapter's `relayOpenWork`: a chat's open work for the daemon's detached idle stop. */

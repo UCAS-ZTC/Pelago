@@ -16,7 +16,7 @@ import {
 } from './pelago-quota-company.test-fixture'
 
 const DID = 'touch made.txt'
-const HALF = `[[runs ${DID}]] Say what a coffee costs.`
+const HALF = `[[did ${DID}]] Say what a coffee costs.`
 
 let c: QuotaCompany | undefined
 afterEach(async () => {
@@ -105,7 +105,7 @@ describe.each(ENGINES)('an account of %s without quota', (_name, agent) => {
     c = await openQuotaCompany(agent)
     c.runOut()
     const looks = await c.openChat()
-    await c.send(looks, '[[runs ls]] What is in the folder?')
+    await c.send(looks, '[[did ls]] What is in the folder?')
     await eventually(async () => expect((await c!.texts(looks)).at(-1)).toBe(`done by ${NEXT.modelId}`))
     expect(c.askedNext()).toHaveLength(1)
     expect(c.askedNext()[0]).toMatch(/\[\[runs ls\]\] What is in the folder\?$/)

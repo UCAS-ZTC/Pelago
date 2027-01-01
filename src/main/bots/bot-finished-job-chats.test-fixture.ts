@@ -265,7 +265,7 @@ export async function openFinishedJobCompany(
   }
   return {
     bots, runtime, host, quit, startAgain, store, orgRemote, mail, orgStore, itemsStore, supervisor, settings, automations, automationRuns, wakes, folder,
-    openChat, say, engineNotes: engines.notes, processes: engines.processes, writers: engines.writers, sweep,
+    openChat, say, engineNotes: engines.notes, processes: engines.processes, writers: engines.writers, waiters: engines.waiters, sweep,
     now: () => now,
     pass: (ms: number) => { now += ms },
     botOf: (sessionId: string) => botOfRecord(sessionId),

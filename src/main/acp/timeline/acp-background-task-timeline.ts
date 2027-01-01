@@ -21,6 +21,7 @@ export class AcpBackgroundTaskTimeline {
     maxBytes: 1024 * 1024,
     sizeOf: (block, key) => Buffer.byteLength(key) + Buffer.byteLength(JSON.stringify(block))
   })
+  private readonly daemons = new BoundedMap<string, true>({ maxEntries: 128 })
   private readonly pendingRemovals: AgentChildWorkEvidence[] = []
 
   constructor(
@@ -29,6 +30,18 @@ export class AcpBackgroundTaskTimeline {
       'join' | 'restateBackgrounded' | 'hidesBackgroundTaskFromChildWork'
     >
   ) {}
+
+  /** Before its call is read: what was started as a daemon is meant to stay. */
+  noteCall({ toolCallId, rawInput }: { toolCallId: string; rawInput?: unknown }): void {
+    if (typeof rawInput === 'object' && rawInput !== null && 'IsDaemon' in rawInput && rawInput.IsDaemon === true) {
+      this.daemons.set(toolCallId, true)
+    }
+  }
+
+  /** What still runs and has an end of its own. */
+  leftRunning(): NativeChatBackgroundTaskBlock[] {
+    return [...this.running.values()].filter(({ taskId }) => !this.daemons.has(taskId))
+  }
 
   /** Tasks still running, by the id their agent names them. */
   get runningIds(): string[] {

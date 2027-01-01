@@ -10,6 +10,7 @@ import { commandReadings } from './pelago-direct-command-words'
 import { isRealPathInsideWritableFoldersSync } from './pelago-direct-git-push-dir'
 import { serverCommandOf } from './pelago-direct-page-server-command'
 import type { ServerStart } from './pelago-direct-page-server-start'
+import { waitingShortly } from './pelago-direct-start-apart'
 import type { DirectReadScope } from './pelago-direct-plain-read'
 
 export type PageServerVerdict =
@@ -45,7 +46,7 @@ function isOwnWork(folder: string, scope: DirectReadScope): boolean {
 }
 
 const CHECK_IT = (port: number): string =>
-  `It keeps running while you go on. Check it with \`curl -s http://127.0.0.1:${port}/\`, and give your owner that link.`
+  `It keeps running in the background by itself while you go on. Check it with \`curl -s http://127.0.0.1:${port}/\`, and give your owner that link.`
 
 export function pageServerVerdict(
   command: string,
@@ -57,6 +58,8 @@ export function pageServerVerdict(
     return null
   }
   const { starts, tunnel, isAlone, isDetached } = found
+  // Pelago Direct goes on as soon as the page answers.
+  const wait = scope.agent === 'pelago-direct' ? '' : waitingShortly(scope.agent)
   if (tunnel !== null) {
     return isAlone
       ? { kind: 'ask', boundary: 'outward', actionKind: 'publish', target: tunnel }
@@ -71,7 +74,7 @@ export function pageServerVerdict(
     return {
       kind: 'write-again',
       what: 'It starts a web server behind another program or together with other steps, where nobody can end it again.',
-      how: `Start it by itself: \`${start.safe ?? 'the same command alone'}\`. ${CHECK_IT(start.port)}`
+      how: `Start it by itself: \`${start.safe ?? 'the same command alone'}\`${wait}. ${CHECK_IT(start.port)}`
     }
   }
   if (start.doesMore !== undefined) {
@@ -85,7 +88,7 @@ export function pageServerVerdict(
     return {
       kind: 'write-again',
       what: 'Started like this, every computer in the network can open the page.',
-      how: `Start it so that only this computer can: \`${start.safe}\`. ${CHECK_IT(start.port)}`
+      how: `Start it so that only this computer can: \`${start.safe}\`${wait}. ${CHECK_IT(start.port)}`
     }
   }
   if (start.reach !== 'here') {

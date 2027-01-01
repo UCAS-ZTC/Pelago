@@ -1,5 +1,6 @@
 // Sandboxed executors for Pelago Direct file, search & shell tools (zero Electron / raw child_process).
 import { precheckDirectRunShell } from './pelago-direct-python-fs-check'
+import type { CommandLife } from './pelago-direct-command-life'
 import { describeTextLength } from './pelago-direct-text-length'
 import type { DirectToolDiff } from './pelago-direct-file-io'
 import { execDirectReadFile } from './pelago-direct-read-doc'
@@ -71,6 +72,8 @@ export type DirectToolRunContext = {
   exclusiveCreate?: boolean
   /** The command is a server that stays: no time limit, it ends with its signal. */
   staysOpen?: boolean
+  /** The command is not ended for its length: it runs on in the background. */
+  life?: CommandLife
   actsForOwner?: boolean
   readOnlyMode?: ReadOnlySessionMode | null
   isStructuredWorkerSession?: boolean
@@ -248,7 +251,7 @@ async function execRunShell(
     stripAmbientOrcaAuth,
     command,
     cwd,
-    timeoutMs: ctx.staysOpen ? null : optionalPositiveInt(args, 'timeout_ms'),
+    timeoutMs: ctx.staysOpen ? null : optionalPositiveInt(args, 'timeout_ms'), life: ctx.life,
     signal: ctx.signal,
     baseEnv: ctx.baseEnv,
     vaultSecrets: secrets,

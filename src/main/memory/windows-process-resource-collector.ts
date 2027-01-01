@@ -63,6 +63,9 @@ export async function enumerateWindowsProcessResources({
   return enumerateWindowsWithTypeperf(withNames, withStartTimes)
 }
 
+/** Every process with its processor time so far; null when Windows gives no answer. */
+export const sampleWindowsProcesses = (): Promise<ParsedWindowsProcessSample | null> => enumerateWindowsWithCim(false)
+
 function applyWindowsCpuSample(sample: WindowsProcessSample): WindowsProcessResourceRow[] {
   const previous = previousCpuSample
   if (!previous) {
