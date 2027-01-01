@@ -102,3 +102,53 @@ describe('sqlite-schema-write-floor post-migration PRAGMA foreign_key_check (W0-
     }
   })
 })
+
+describe('two connections that open one old file at the same time', () => {
+  // The second one reads the old version, waits for the write lock, and gets it when the first is through.
+  function migratedByAnotherWhileWaiting(path: string, migrateOther: (db: SyncDatabase) => void): SyncDatabase {
+    const db = new SyncDatabase(path)
+    const exec = db.exec.bind(db)
+    let waited = false
+    db.exec = (sql: string) => {
+      if (sql === 'BEGIN IMMEDIATE' && !waited) {
+        waited = true
+        const other = new SyncDatabase(path)
+        try {
+          migrateOther(other)
+        } finally {
+          other.close()
+        }
+      }
+      return exec(sql)
+    }
+    return db
+  }
+
+  it('runs each step once', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'pelago-two-openers-'))
+    const db = migratedByAnotherWhileWaiting(join(dir, 'bot-items.sqlite'), migrateBotItems)
+    try {
+      expect(migrateBotItems(db)).toBe('current')
+      expect(Number(db.pragma('user_version', { simple: true }))).toBe(BOT_ITEMS_MIGRATIONS.length)
+    } finally {
+      db.close()
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
+
+  it('goes on after the steps the other one ran, and leaves a newer file alone', () => {
+    const step = (name: string): SqliteMigration => ({ raisesWriteFloor: true, sql: `CREATE TABLE ${name} (id TEXT)` })
+    const known = [step('a'), step('b')]
+    for (const [others, access] of [[known.slice(0, 1), 'current'], [[...known, step('c')], 'read-only']] as const) {
+      const dir = mkdtempSync(join(tmpdir(), 'pelago-two-openers-'))
+      const db = migratedByAnotherWhileWaiting(join(dir, 'x.sqlite'), (other) => void migrateSqliteSchema(other, others))
+      try {
+        expect(migrateSqliteSchema(db, known)).toBe(access)
+        expect(Number(db.pragma('user_version', { simple: true }))).toBe(Math.max(others.length, known.length))
+      } finally {
+        db.close()
+        rmSync(dir, { recursive: true, force: true })
+      }
+    }
+  })
+})

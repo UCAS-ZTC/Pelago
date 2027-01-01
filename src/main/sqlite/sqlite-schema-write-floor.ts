@@ -81,9 +81,15 @@ export function migrateSqliteSchema(
   if (access !== 'current') {
     return access
   }
-  for (let step = sqliteUserVersion(db); step < migrations.length; step++) {
+  while (sqliteUserVersion(db) < migrations.length) {
     db.exec('BEGIN IMMEDIATE')
     try {
+      // Read again under the lock: while this one waited for it, another connection may have run the step.
+      const step = sqliteUserVersion(db)
+      if (step >= migrations.length) {
+        db.exec('COMMIT')
+        break
+      }
       db.exec(migrations[step]!.sql)
       assertSqliteForeignKeyIntegrity(db, `migration step ${step + 1}`)
       writeSqliteWriteFloor(db, writeFloorAfter(migrations, step + 1))
@@ -97,7 +103,7 @@ export function migrateSqliteSchema(
       throw error
     }
   }
-  return 'current'
+  return sqliteSchemaAccess(db, migrations.length)
 }
 
 function sqliteUserVersion(db: SyncDatabase): number {
