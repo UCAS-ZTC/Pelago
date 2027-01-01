@@ -91,6 +91,12 @@ describe('which tasks stand still', () => {
     expect(still([])).toEqual([])
   })
 
+  it('one that has not begun yet keeps nobody at work', () => {
+    const next = { ...task('next', 'mid'), assigneeSessionId: null, status: 'assigned' as const }
+    const found = tasksStandingStill([...tree, next], new Map([['chat-low', 5], ['chat-side', 5]]), () => false)
+    expect([...found.keys()]).toEqual(['top', 'mid', 'low', 'side'])
+  })
+
   it('two tasks that name each other as the one above end nothing', () => {
     const round = [task('a', 'b'), task('b', 'a')]
     expect([...tasksStandingStill(round, new Map(), () => false)]).toEqual([])

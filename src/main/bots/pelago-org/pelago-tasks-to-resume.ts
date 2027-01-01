@@ -79,7 +79,8 @@ export function tasksStandingStill(
     // Two tasks that name each other as the one above do not go round here.
     found.set(task.delegationId, null)
     const own = expandSessionLineageIds(task.assigneeSessionId ?? '').find((id) => chats.has(id))
-    const parts = (below.get(task.delegationId) ?? []).map(look)
+    // One that has not begun yet builds on another and stands still with it.
+    const parts = (below.get(task.delegationId) ?? []).filter((part) => part.assigneeSessionId !== null).map(look)
     const still = parts.filter((part): part is TaskToResume => part !== null)
     const waits: TaskToResume | null = own
       ? { task, since: chats.get(own)!, sessionIds: [own], belowBotId: null }
