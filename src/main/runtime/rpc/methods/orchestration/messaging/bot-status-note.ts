@@ -125,7 +125,7 @@ export async function statusNoteInstead(
       : null
     const asker = { id: target.id, name: target.name, sessionId: askerSessionId }
     await assertNoWaitingAsk(runtime.getOrchestrationDb(), store, asker, bot.id, sessionId, named, {
-      isPelagoDirect: callsPelagoTools(bot.agent)
+      isPelagoDirect: callsPelagoTools(bot.agent, sessionId)
     })
   }
   const receipt = await recordBotStatusNote(runtime, { ...acting, bot, sessionId }, target, {
@@ -195,7 +195,7 @@ async function statusItem(
     }
     return item
   }
-  const isPelagoDirect = callsPelagoTools(acting.bot.agent)
+  const isPelagoDirect = callsPelagoTools(acting.bot.agent, acting.sessionId)
   if (acting.worker) {
     const linked = await store.list({
       botId: acting.bot.id,

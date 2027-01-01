@@ -92,7 +92,7 @@ function askedAgain(record: PelagoDelegationRecord, deps: PelagoSupervisorDeps, 
   const issuer = bots.find(({ id }) => id === record.issuerBotId) ?? null
   const agent = bots.find(({ id }) => id === record.assigneeBotId)?.agent
   const how =
-    agent && callsPelagoTools(agent)
+    agent && callsPelagoTools(agent, record.assigneeSessionId)
       ? `call \`delegation_report\` with \`delegation_id: "${record.delegationId}"\``
       : `run \`${BOT_ORCA_CLI} bot report --delegation ${record.delegationId} --summary "..."\``
   return [

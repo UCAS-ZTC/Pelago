@@ -88,7 +88,7 @@ export async function askDelegationQuestion(
   const safeOptions = cleanQuestionOptions(input.options, scrub)
   const callerAgent = input.callerBot?.agent ?? 'pelago-direct'
 
-  const approvalHint = detectApprovalRequestInQuestion(safeQuestion, callerAgent)
+  const approvalHint = detectApprovalRequestInQuestion(safeQuestion, callerAgent, input.callerSessionId)
   if (input.callerBot && input.callerSessionId && deps.checkBlockedApprovalForQuestion) {
     const blocked = await deps
       .checkBlockedApprovalForQuestion({
@@ -192,7 +192,7 @@ export async function askDelegationQuestion(
     )
     if (isScheduled) {
       const how =
-        callsPelagoTools(callerAgent)
+        callsPelagoTools(callerAgent, input.callerSessionId)
           ? 'call `run_result` with `result: "needs-owner"` and a short `summary`'
           : `run \`${BOT_ORCA_CLI} bot run-result --result needs-owner --summary "<what needs the owner>"\``
       return {

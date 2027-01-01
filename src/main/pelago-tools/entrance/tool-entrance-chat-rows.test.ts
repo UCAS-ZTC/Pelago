@@ -15,6 +15,15 @@ describe('rows of the tool entrance', () => {
     expect(codex('pelago', 'web_search')).not.toHaveProperty('mcpIdentity')
   })
 
+  it('a tool called through `use_tool` is that tool on both engines', () => {
+    const use = { name: 'undo_file_change', arguments: { path: 'a.docx' } }
+    const row = codexItemBody({ id: 'c1', type: 'mcpToolCall', server: 'pelago', tool: 'use_tool', arguments: use, status: 'completed' })
+    expect(row).toMatchObject({ name: 'undo_file_change', input: { path: 'a.docx' } })
+    expect(row).not.toHaveProperty('mcpIdentity')
+    const given = { ServerName: 'pelago', ToolName: 'use_tool', Arguments: use }
+    expect(ANTIGRAVITY_ACP_DIALECT.pelagoToolCall?.(given)).toEqual({ tool: 'undo_file_change', args: { path: 'a.docx' } })
+  })
+
   it.each([
     ['shop-orders', 'web_search'],
     ['pelago', 'something_else']

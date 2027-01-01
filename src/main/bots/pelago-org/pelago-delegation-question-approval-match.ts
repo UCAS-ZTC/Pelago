@@ -108,7 +108,7 @@ export async function checkBlockedApprovalForQuestion(
         what: matchedName
       }).catch(() => null)
       if (verified?.ok) {
-        const cmd = formatMatterRequestCommand(bot.agent, 'skip-step', candidate.requestName)
+        const cmd = formatMatterRequestCommand(bot.agent, 'skip-step', candidate.requestName, sessionId)
         return {
           blocked: true,
           kind: 'skip-step',
@@ -132,7 +132,7 @@ export async function checkBlockedApprovalForQuestion(
         what: 'grounding'
       }).catch(() => null)
       if (verified?.ok) {
-        const cmd = formatMatterRequestCommand(bot.agent, 'skip-step', 'grounding')
+        const cmd = formatMatterRequestCommand(bot.agent, 'skip-step', 'grounding', sessionId)
         return {
           blocked: true,
           kind: 'skip-step',
@@ -159,7 +159,7 @@ export async function checkBlockedApprovalForQuestion(
           what: chosen.requestName
         }).catch(() => null)
         if (verified?.ok) {
-          const cmd = formatMatterRequestCommand(bot.agent, 'use-tool', chosen.requestName)
+          const cmd = formatMatterRequestCommand(bot.agent, 'use-tool', chosen.requestName, sessionId)
           return {
             blocked: true,
             kind: 'use-tool',

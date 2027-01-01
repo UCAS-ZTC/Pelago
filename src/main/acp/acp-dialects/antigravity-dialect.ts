@@ -1,4 +1,4 @@
-import { toolEntranceToolOf } from '../../../shared/ztc-bots/pelago-tool-entrance'
+import { toolEntranceCallOf } from '../../../shared/ztc-bots/pelago-tool-entrance'
 import { z } from 'zod'
 import { lazyZodSchema } from '../../../shared/schema/lazy-zod-schema'
 import { legacyAgentSessionQuestionAnswers } from '../../../shared/agent-session/requests/prompts/agent-session-question-answer'
@@ -160,8 +160,7 @@ const commandSchema = lazyZodSchema(() => z.looseObject({ command: z.string().mi
 
 function pelagoToolCall(rawInput: unknown): { tool: string; args: unknown } | null {
   const call = mcpCallSchema.safeParse(rawInput).data
-  const tool = call ? toolEntranceToolOf(call.ServerName, call.ToolName) : null
-  return tool ? { tool, args: call?.Arguments ?? {} } : null
+  return call ? toolEntranceCallOf(call.ServerName, call.ToolName, call.Arguments ?? {}) : null
 }
 
 /** agy's own title is the bare command, or "MCP Tool list_orders" without the server or what it is asked. */

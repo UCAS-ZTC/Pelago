@@ -54,6 +54,8 @@ export async function actOnPelagoDelegation(
   now: number,
   input: {
     callerBot: Bot | null
+    /** The chat that answers, for the words of a refusal. */
+    callerSessionId?: string
     delegationId: string
     action: 'accept' | 'reject' | 'cancel'
     feedback?: string
@@ -122,7 +124,7 @@ export async function actOnPelagoDelegation(
       (input.action === 'accept' ? ACCEPTABLE_STATUSES : CANCELABLE_STATUSES)
     const status = input.action === 'accept' ? 'accepted' : 'canceled'
     if (status === 'accepted' && allowed.includes(record.status)) {
-      assertSawReport(record, input.reportVersion, input.callerBot)
+      assertSawReport(record, input.reportVersion, input.callerBot, input.callerSessionId)
     }
     const nextFeedback =
       input.feedback !== undefined
@@ -147,7 +149,7 @@ export async function actOnPelagoDelegation(
     )
     if (!settled) {
       const latest = status === 'accepted' ? await store.getDelegation(record.delegationId) : null
-      if (latest && allowed.includes(latest.status)) { assertSawReport(latest, input.reportVersion, input.callerBot) }
+      if (latest && allowed.includes(latest.status)) { assertSawReport(latest, input.reportVersion, input.callerBot, input.callerSessionId) }
       throw new Error(
         `Cannot ${input.action} delegation ${record.delegationId} from status "${record.status}".`
       )

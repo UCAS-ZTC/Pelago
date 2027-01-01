@@ -72,7 +72,8 @@ function askedWork(
 export function buildApprovalRequestPrompt(
   proposal: PelagoGovernanceProposalRecord,
   taskTitle: string | null,
-  managerAgent: BotAgent = 'pelago-direct'
+  managerAgent: BotAgent = 'pelago-direct',
+  managerSessionId: string | null = null
 ): string {
   const payload = parsePelagoApprovalPayload(proposal.payloadJson)
   const notes = memoryNotesOf(payload)
@@ -91,7 +92,7 @@ export function buildApprovalRequestPrompt(
         .join('\n')
     : askedWork(payload, proposal.summary, proposal.actorBotName, taskTitle)
   const comment = proposal.decisionNote?.trim()
-  const byTool = callsPelagoTools(managerAgent)
+  const byTool = callsPelagoTools(managerAgent, managerSessionId)
   const passUp = byTool ? 'pass_up' : 'pass-up'
   const note = byTool ? '`note`' : '`--note "..."`'
   const say = (tool: string, flag: string): string => (byTool ? tool : flag)

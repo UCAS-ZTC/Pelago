@@ -75,7 +75,8 @@ export type ApprovalHintMatch = {
  */
 export function detectApprovalRequestInQuestion(
   question: string,
-  agent: string
+  agent: string,
+  sessionId?: string
 ): ApprovalHintMatch | null {
   const skipHit = hasSkipStepIntent(question)
   const toolHit = !skipHit && OUTSIDE_TOOL_PATTERNS.some((re) => re.test(question))
@@ -85,7 +86,7 @@ export function detectApprovalRequestInQuestion(
   const kind: 'skip-step' | 'use-tool' = skipHit ? 'skip-step' : 'use-tool'
   const directCmd = `call native tool \`approval_request\` with \`kind: "${kind}"\`, \`what\`, and \`why\``
   const cliCmd = `run \`${BOT_ORCA_CLI} bot approval request --kind ${kind} --what "<step or tool>" --why "<why>"\``
-  const how = callsPelagoTools(agent) ? directCmd : cliCmd
+  const how = callsPelagoTools(agent, sessionId) ? directCmd : cliCmd
   const reminder = `If you are trying to skip a required step or use a tool outside your permissions, request approval separately (a manager's answer cannot grant approval): ${how}.`
   return {
     kind,

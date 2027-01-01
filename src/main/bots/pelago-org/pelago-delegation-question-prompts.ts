@@ -43,13 +43,14 @@ export function buildDelegationQuestionPrompt(args: {
   question: PelagoDelegationQuestionRecord
   askerName: string
   targetAgent: string
+  targetSessionId?: string | null
   hasSuperior: boolean
   escalationNote?: string | null
 }): string {
   const { question, askerName, targetAgent, hasSuperior, escalationNote } = args
   const ref = question.delegationId ?? question.pipelineRunId ?? 'workflow'
   const internalTag = hasSuperior ? ' \u00b7 Internal' : ''
-  const useNative = callsPelagoTools(targetAgent)
+  const useNative = callsPelagoTools(targetAgent, args.targetSessionId)
   const answerCmd = useNative
     ? `call native tool \`delegation_answer\` with \`question_id: "${question.questionId}"\` and \`text: "<your answer>"\``
     : `run \`${BOT_ORCA_CLI} bot delegation answer ${question.questionId} --text "<your answer>"\``
@@ -98,10 +99,11 @@ export function buildIssuerCheckInPrompt(args: {
   question: PelagoDelegationQuestionRecord
   issuerLabel: string
   assigneeAgent: string
+  assigneeSessionId?: string | null
 }): string {
   const { question, issuerLabel, assigneeAgent } = args
   const ref = question.delegationId ?? 'task'
-  const useNative = callsPelagoTools(assigneeAgent)
+  const useNative = callsPelagoTools(assigneeAgent, args.assigneeSessionId)
   const replyCmd = useNative
     ? `call native tool \`delegation_answer\` with \`question_id: "${question.questionId}"\` and \`text: "<brief answer>"\``
     : `run \`${BOT_ORCA_CLI} bot delegation answer ${question.questionId} --text "<brief answer>"\``

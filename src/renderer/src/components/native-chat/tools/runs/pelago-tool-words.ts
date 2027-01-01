@@ -8,6 +8,9 @@ import {
 
 export const HANDWRITTEN_PELAGO_TOOL_WORDS: Readonly<Record<string, PelagoToolWordsSpec>> = {}
 
+/** The search for a tool, on Antigravity and Codex and on Pelago Direct; it has no card of its own. */
+const SEARCHES_FOR_TOOLS: ReadonlySet<string> = new Set(['find_tools', 'enable_tools'])
+
 const PELAGO_TOOL_WORDS_BY_NAME: Readonly<Record<string, PelagoToolWordsSpec>> = mergeOrderedRecord({
   tableName: 'PELAGO_TOOL_WORDS_BY_NAME',
   generated: cardToolWordEntries(),
@@ -40,6 +43,9 @@ const PELAGO_TOOL_WORDS_BY_NAME: Readonly<Record<string, PelagoToolWordsSpec>> =
 
 export function pelagoToolWords(toolName: string, t: Translate): string | null {
   const name = toolName.trim().toLowerCase()
+  if (SEARCHES_FOR_TOOLS.has(name)) {
+    return t('pelago.toolSearch.find', 'Look for a tool')
+  }
   const entry = Object.hasOwn(PELAGO_TOOL_WORDS_BY_NAME, name) ? PELAGO_TOOL_WORDS_BY_NAME[name] : undefined
   return entry ? t(entry.key, entry.defaultValue) : null
 }

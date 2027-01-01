@@ -1,7 +1,7 @@
 // Card-validity audit helper verifying every backticked tool name in Antigravity/Codex ON prompts has a tool card.
 import { expect } from 'vitest'
 import { SHARED_TOOL_CARDS } from '../../../shared/pelago-tools'
-import { TOOL_ENTRANCE_TOOLS } from '../../../shared/ztc-bots/pelago-tool-entrance'
+import { FIND_TOOLS, TOOL_ENTRANCE_TOOLS, USE_TOOL } from '../../../shared/ztc-bots/pelago-tool-entrance'
 import { PELAGO_DIRECT_TOOLS } from '../../pelago-direct/pelago-direct-tool-definitions'
 import { TOOL_CARDS } from '../../pelago-tools'
 import { updatedToolInstructions } from '../../pelago-tools/entrance/tool-entrance-instructions'
@@ -156,7 +156,7 @@ export function assertOnlyCardedToolsInOnSnapshot(engines: Record<string, unknow
       if (engine === 'codex' && codexOwnTools.has(token)) {
         continue
       }
-      if (schemaParams.has(token)) {
+      if (schemaParams.has(token) || token === FIND_TOOLS || token === USE_TOOL) {
         continue
       }
       if (token.endsWith('_*')) {

@@ -230,6 +230,7 @@ export const PELAGO_DELEGATION_METHODS = [
         }
         const delegation = await context.runtime.pelagoOrg.supervisor.actOnDelegation({
           callerBot,
+          ...(verifiedSessionId ? { callerSessionId: verifiedSessionId } : {}),
           delegationId: params.delegationId!,
           action: params.action,
           feedback: params.feedback,

@@ -27,7 +27,7 @@ export type WorkRecord = {
 
 /** About the work, not the work: these calls change and find nothing outside Pelago. */
 const TALK =
-  /^(?:delegation_(?:report|progress|ask|escalate)|run_result|enable_tools|update_steps|ask_user_question|ask_question|request_user_input(?:_async)?|todo_?write|update_plan|exit_?plan_?mode|wait_agent|approval_request)$/
+  /^(?:delegation_(?:report|progress|ask|escalate)|run_result|enable_tools|find_tools|use_tool|update_steps|ask_user_question|ask_question|request_user_input(?:_async)?|todo_?write|update_plan|exit_?plan_?mode|wait_agent|approval_request)$/
 const HAND_IN = /^(?:delegation_report|run_result)$/
 /** Calls that can find something and change nothing. */
 const ONLY_LOOKS =

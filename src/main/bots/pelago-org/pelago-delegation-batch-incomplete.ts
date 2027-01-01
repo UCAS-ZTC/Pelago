@@ -150,7 +150,7 @@ export async function notifyIncompleteExpectedBatchesOnIssuerTurnEnd(
       dispatchedCount: siblings.length,
       expectedCount: batch.expectedCount,
       hasSuperior,
-      useNativeCollabTools: callsPelagoTools(issuer.agent)
+      useNativeCollabTools: callsPelagoTools(issuer.agent, targetSessionId)
     })
     const messageId = buildBatchIncompleteWakeMessageId(
       scope,
