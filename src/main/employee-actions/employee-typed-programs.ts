@@ -3,6 +3,7 @@
 // with the start instead. `python a.py`, `bash -c "..."` and `ssh host "ls"` are judged as before.
 import { commandReadings, type ShellCommand } from '../pelago-direct/pelago-direct-command-words'
 import { programName } from '../pelago-direct/pelago-direct-command-nesting'
+import { serverCommandOf } from '../pelago-direct/pelago-direct-page-server-command'
 import { partsOf, type EmployeeActionRequest } from './employee-action'
 
 type Started = { program: string; args: readonly string[] }
@@ -254,9 +255,13 @@ export function typedProgramOf(line: string): string | null {
 /** They can type into a program that runs already. Codex cannot, nor can Pelago Direct. */
 const TYPING_ENGINES: ReadonlySet<string> = new Set(['Antigravity'])
 
+/** A web server or a tunnel has rules of its own, which name a better way or ask the owner. */
+const waitsFor = (command: string, cwd = '.'): string | null =>
+  serverCommandOf(command, cwd, '.') === null ? typedProgramOf(command) : null
+
 export function typedStartRefusal({ engine, action }: Pick<EmployeeActionRequest, 'engine' | 'action'>): string | null {
   const program = TYPING_ENGINES.has(engine)
-    ? partsOf(action).map((part) => (part.kind === 'command' ? typedProgramOf(part.command) : null)).find(Boolean)
+    ? partsOf(action).map((part) => (part.kind === 'command' ? waitsFor(part.command, part.cwd) : null)).find(Boolean)
     : null
   return program
     ? `\`${program}\` was not started: as written it waits for typed text, and nobody could check what is typed. ` +
