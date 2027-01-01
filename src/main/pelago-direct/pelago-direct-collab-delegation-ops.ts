@@ -1,8 +1,8 @@
 // Delegation dispatch, report, escalate, action, and listing operations for Pelago Direct collaboration services.
 import type { Bot } from '../../shared/bot-types'
-import { isOrgAncestor } from '../../shared/ztc-bots/pelago-org-tree'
 import { parseDelegationDeliverables } from '../bots/pelago-org/pelago-delegation-deliverables'
 import { enrichDelegationsWithLiveProgress } from '../bots/pelago-org/pelago-delegation-live-progress'
+import { tasksVisibleTo } from '../bots/pelago-org/pelago-delegation-order'
 import { enrichDelegationReportResult } from '../bots/pelago-org/pelago-delegation-report-enrichment'
 import { formatSkippedSharedFilesNote } from '../bots/pelago-org/pelago-handed-file-carry'
 import type { OrcaRuntimeService } from '../runtime/orca-runtime'
@@ -181,14 +181,7 @@ export async function listCollabDelegations(
     runtime.pelagoOrg.listDepartments().catch(() => [])
   ])
   const bots = runtime.bots.list()
-  const scoped = all
-    .filter(
-      (d) =>
-        d.assigneeBotId === callerBot.id ||
-        d.issuerBotId === callerBot.id ||
-        isOrgAncestor(bots, callerBot.id, d.assigneeBotId, departments)
-    )
-    .slice(0, limit)
+  const scoped = tasksVisibleTo(callerBot.id, all, bots, departments).slice(0, limit)
   const enriched = await enrichDelegationsWithLiveProgress(runtime, scoped).catch(() => scoped)
   const botNameById = new Map(bots.map((b) => [b.id, b.name]))
   const formatElapsed = (ms: number): string => {

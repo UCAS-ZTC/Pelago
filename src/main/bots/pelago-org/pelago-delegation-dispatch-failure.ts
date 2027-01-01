@@ -1,5 +1,7 @@
 // Dispatch input validation and rollback settlement for failed delegation dispatches.
 import type { Bot } from '../../../shared/bot-types'
+import { PelagoPolicyRouteBlockedError } from '../pelago-model-routing/pelago-auto-routing'
+import type { DelegationSessionRouteBinding } from './pelago-delegation-routing'
 import type { PelagoDelegationRecord } from '../../../shared/ztc-bots/pelago-delegation-contract'
 import type { PelagoDepartmentRecord } from '../../../shared/ztc-bots/pelago-department-schema'
 import {
@@ -165,4 +167,22 @@ export async function failDelegationDispatch(
     console.warn('[pelago-delegation] could not settle a failed dispatch:', delegationId)
   }
   deps.notifyChanged()
+}
+
+/** The program and model for a new task; null leaves it to the employee's own. Only the owner's policy stops it. */
+export async function routeForDispatch(
+  deps: Pick<PelagoSupervisorDeps, 'resolveDelegationRoute'>,
+  target: Bot,
+  { taskKind, tier, specialty, title, body }: PelagoDelegationDispatchInput
+): Promise<DelegationSessionRouteBinding | null> {
+  try {
+    return (
+      (await deps.resolveDelegationRoute?.(target, { taskKind, tier, specialty, title, body })) ?? null
+    )
+  } catch (err) {
+    if (err instanceof PelagoPolicyRouteBlockedError) {
+      throw err
+    }
+    return null
+  }
 }

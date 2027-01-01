@@ -17,6 +17,7 @@ import {
   buildPelagoReworkPrompt,
   buildPelagoRetryNote
 } from './pelago-delegation-prompts'
+import { botNames, orderContextOf } from './pelago-delegation-order'
 import { cleanupStagedDelegationSharedFiles, resolveOptionalBotsRoot } from './pelago-delegation-shared-files-cleanup'
 import type { PelagoSupervisorDeps } from './pelago-delegation-supervisor'
 import { prepareAndStageReworkCarriedFiles } from './pelago-peer-handoff-shared-files'
@@ -148,6 +149,7 @@ export async function retryFailedSubordinateTurn(
     : null
   const rootForRetry = resolveOptionalBotsRoot(deps.botsRoot)
   const retryPrompt = `${buildPelagoDirectivePrompt(record, issuer, {
+    order: { context: await orderContextOf(store, record), nameOf: botNames(deps.listBots()) },
     useNativeCollabTools: callsPelagoTools(retryRoute.bot.agent),
     fallbackCliReport: usesToolEntrancePromptFallback(retryRoute.bot.agent),
     issuerHome: issuer && issuer.folder && rootForRetry ? botHomeFolder(issuer, rootForRetry) : undefined

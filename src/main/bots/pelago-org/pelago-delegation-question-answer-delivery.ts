@@ -10,6 +10,7 @@ import {
 import { markNextTurnReadExternalContent } from '../../pelago-direct/pelago-direct-turn-external-reads'
 import { markAnswerBehindTurn } from './pelago-delegation-answer-behind-turn'
 import { buildPelagoDirectivePrompt } from './pelago-delegation-prompts'
+import { botNames, orderContextOf } from './pelago-delegation-order'
 import {
   buildAssigneeReplyPrompt,
   buildDelegationAnswerPrompt,
@@ -79,7 +80,7 @@ export type AnswerDeliveryOutcome =
   | { delivered: true; sessionId: string | null; replacedSession: boolean }
   | { delivered: false; error: string }
 
-function buildContinueInFreshChatPrompt(args: {
+async function buildContinueInFreshChatPrompt(args: {
   deps: PelagoSupervisorDeps
   delegation: PelagoDelegationRecord
   question: PelagoDelegationQuestionRecord
@@ -87,13 +88,17 @@ function buildContinueInFreshChatPrompt(args: {
   answererLabel: string
   answerText: string
   tainted: boolean
-}): string {
+}): Promise<string> {
   const bots = args.deps.listBots()
   const issuer = args.delegation.issuerBotId
     ? (bots.find((b) => b.id === args.delegation.issuerBotId) ?? null)
     : null
   const root = resolveOptionalBotsRoot(args.deps.botsRoot)
   const directive = buildPelagoDirectivePrompt(args.delegation, issuer, {
+    order: {
+      context: await orderContextOf(args.deps.store(), args.delegation),
+      nameOf: botNames(bots)
+    },
     useNativeCollabTools: callsPelagoTools(args.askerBot.agent),
     fallbackCliReport: usesToolEntrancePromptFallback(args.askerBot.agent),
     issuerHome: issuer && issuer.folder && root ? botHomeFolder(issuer, root) : undefined
@@ -156,7 +161,7 @@ export async function deliverUpwardAnswerToAsker(args: {
   // Fallback for delegations whose original chat is missing/unusable: start a fresh isolated session carrying the answer.
   if (delegation) {
     try {
-      const continuePrompt = buildContinueInFreshChatPrompt({
+      const continuePrompt = await buildContinueInFreshChatPrompt({
         deps,
         delegation,
         question,

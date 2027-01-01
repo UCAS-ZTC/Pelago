@@ -6,10 +6,10 @@ import {
   PelagoDelegationListParams,
   PelagoDelegationReportParams
 } from '../../../../shared/ztc-bots/pelago-delegation-contract'
-import { isOrgAncestor } from '../../../../shared/ztc-bots/pelago-org-tree'
 import { botTurnFor } from '../../../bots/bot-turn-for'
 import { enrichDelegationReportResult } from '../../../bots/pelago-org/pelago-delegation-report-enrichment'
 import { enrichDelegationsWithLiveProgress } from '../../../bots/pelago-org/pelago-delegation-live-progress'
+import { tasksVisibleTo } from '../../../bots/pelago-org/pelago-delegation-order'
 import {
   isLocalHumanCliCaller,
   resolveCallerBotFromRpc
@@ -276,12 +276,7 @@ export const PELAGO_DELEGATION_METHODS = [
       const departments = context.runtime.pelagoOrg.listDepartments
         ? await context.runtime.pelagoOrg.listDepartments().catch(() => [])
         : []
-      const scoped = all.filter(
-        (del) =>
-          del.assigneeBotId === callerBot.id ||
-          del.issuerBotId === callerBot.id ||
-          isOrgAncestor(bots, callerBot.id, del.assigneeBotId, departments)
-      )
+      const scoped = tasksVisibleTo(callerBot.id, all, bots, departments)
       const limited = params.limit ? scoped.slice(0, params.limit) : scoped
       const enriched = await enrichDelegationsWithLiveProgress(context.runtime, limited).catch(
         () => limited

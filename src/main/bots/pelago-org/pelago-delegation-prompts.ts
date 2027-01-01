@@ -12,6 +12,7 @@ import {
   buildPelagoBatchCompletePrompt,
   formatDelegationDeliverableRefLines
 } from './pelago-delegation-batch-complete-prompt'
+import { orderContextLines, type OrderContext } from './pelago-delegation-order'
 import { formatSharedReferenceFilesPromptLines } from './pelago-delegation-shared-files-cleanup'
 import type { CurrentFileHashResult } from './pelago-deliverable-file-facts'
 import { rewriteTextFromStagedSharedFiles } from './pelago-handed-file-refs'
@@ -58,6 +59,8 @@ export function buildPelagoDirectivePrompt(
     fallbackCliReport?: boolean
     issuerHome?: string | null
     display?: { title?: string; body?: string; acceptanceCriteria?: string | null }
+    /** The orders above this one and the colleagues beside it. */
+    order?: { context: OrderContext; nameOf: (botId: string) => string }
   }
 ): string {
   const activeFiles = record.sharedFilesCleanedAt ? undefined : record.sharedFiles
@@ -104,6 +107,14 @@ export function buildPelagoDirectivePrompt(
     ...subAgentHintLines(record),
     '',
     fenceQuotedText(body),
+    ...(options?.order
+      ? orderContextLines(
+          options.order.context,
+          options.order.nameOf,
+          PELAGO_OWNER_ORIGIN_LABEL,
+          (text) => rewriteTextFromStagedSharedFiles(text, activeFiles, options.issuerHome)
+        )
+      : []),
     ...(sharedFileLines.length > 0 ? ['', ...sharedFileLines] : []),
     '',
     ...reportLines,
