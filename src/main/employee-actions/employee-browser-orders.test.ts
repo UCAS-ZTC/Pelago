@@ -110,28 +110,25 @@ describe.each(COMPANY_ENGINES)('sending a form on %s', (engine) => {
   })
   afterEach(() => setHostControlledBrowserBridge(null))
 
-  it('ticks a box and chooses on an ordinary form without a question, and asks where it may be an order', async () => {
-    const choice = (label: string, inputType = 'radio') =>
-      ({ element: { ref: 'e1', tag: 'input', role: inputType, label, inputType, isInForm: true } })
-    for (const [name, page] of PLAIN) {
-      for (const more of [choice('Medium'), choice('Parking', 'checkbox')]) {
-        open({ ...page, more })
+  it('ticks a box and chooses without a question, also in an order, and asks for what works at once', async () => {
+    const choice = (label: string, inputType = 'radio', isInForm = true) =>
+      ({ element: { ref: 'e1', tag: 'input', role: inputType, label, inputType, isInForm } })
+    for (const [name, page] of [...PLAIN, ...PLACES.map((place) => [place.label, place] as const)]) {
+      for (const more of [choice('Medium'), choice('Parking', 'checkbox'), choice('Pay by card')]) {
+        open({ ...page, more: { ...page.more, ...more } })
         expect((await click()).ran, name).toBe(true)
+        expect((await bench.tool(engine, 'browser_type', { ref: 'e1', value: 'true' })).ran, name).toBe(true)
       }
     }
     expect(bench.sheets).toEqual([])
-    const asked = [
-      ...PLACES.map((page) => ({ ...page, more: { ...page.more, ...choice('Medium') } })),
-      ...['Pay by card', 'Buy now', 'Donate 5 EUR', 'Subscribe', 'I agree', 'Delete my data', '\u7acb\u5373\u652f\u4ed8', '\u540c\u610f'].map((label) => ({
-        label, path: '/form', more: choice(label)
-      })),
-      { label: 'x', more: { element: { ...choice('Public', 'checkbox').element, isInForm: false } } }
-    ]
-    for (const page of asked) {
+    for (const more of [
+      ...['Delete my data', 'Publish', 'Share', 'Enable', 'Log out', '\u5220\u9664', '\u516c\u5f00'].map((label) => choice(label, 'checkbox')),
+      choice('Public', 'checkbox', false)
+    ]) {
       bench.sheets.length = 0
-      open(page)
-      expect((await click()).ran, JSON.stringify(page)).toBe(false)
-      expect(bench.sheets, JSON.stringify(page)).toHaveLength(1)
+      open({ label: 'x', more })
+      expect((await click()).ran, JSON.stringify(more)).toBe(false)
+      expect(bench.sheets, JSON.stringify(more)).toHaveLength(1)
     }
   })
 

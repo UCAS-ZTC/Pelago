@@ -98,11 +98,16 @@ export function serverOwnerRequest(call: ServerCall | null): OwnerSaidSoActionRe
     work.do === 'run'
       ? plainServerSteps(work.command, work.folder)
       : [{ verb: 'send' as const, names: [...new Set([sent, posix.basename(work.to)])], paths: [work.to] }]
+  // Files that only go away: an answer to "which of these?" may mean them by their number.
+  const isDelete = steps !== null && steps.length > 0 && steps.every(({ verb }) => verb === 'delete')
   return steps && {
     boundary: 'system',
     actionKind: 'server_change',
     destination: call.name,
-    requiredDestinations: steps.flatMap(({ names }) => names).map((primary) => ({ primary })),
+    requiredDestinations: isDelete
+      ? steps.map(({ names, paths }) => ({ primary: paths[0]!, fileName: names[0]! }))
+      : steps.flatMap(({ names }) => names).map((primary) => ({ primary })),
+    ...(isDelete ? { isLastingDelete: true } : {}),
     serverWork: { server: [call.name], steps }
   }
 }

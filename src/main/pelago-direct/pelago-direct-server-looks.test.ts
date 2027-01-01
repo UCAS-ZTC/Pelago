@@ -83,6 +83,11 @@ describe('a line of looks', () => {
   it('reads the steps of a change only where no bracket hides the folder', () => {
     expect(plainServerSteps('cp a.csv b.csv && ls')).toHaveLength(1)
     expect(plainServerSteps('(cd /srv; ls); cp a.csv b.csv')).toBeNull()
+    expect(plainServerSteps('cd /srv && mv a.csv b.csv && (ls a.csv 2>&1 || true)')).toHaveLength(1)
+    expect(plainServerSteps('cp a b && diff a b && echo same')).toHaveLength(1)
+    expect(plainServerSteps('rm a.csv b.csv')).toMatchObject([{ verb: 'delete', names: ['a.csv'] }, { verb: 'delete', names: ['b.csv'] }])
+    expect(plainServerSteps('rm -r old')).toBeNull()
+    expect(plainServerSteps('rm *.csv')).toBeNull()
     expect(plainServerSteps('cp a.csv b.csv; echo ok\nreboot')).toBeNull()
   })
 
@@ -97,5 +102,45 @@ describe('a line of looks', () => {
     'cat /etc/mysql/debian.cnf'
   ])('takes a flag nobody listed, or a file that holds a password, for no look: %s', (command) => {
     expect(isServerLook(command)).toBe(false)
+  })
+})
+
+describe('archives, applets and files that are only looked at', () => {
+  it.each([
+    'tar -tzf a.tgz', 'tar -tzvf /home/agent/b/a.tar.gz | head -30', 'tar tvf a.tar 2>&1', 'tar -tf a.tar ./x.csv', 'tar -t -z -f a.tgz',
+    'tar -xzOf a.tgz ./orders.csv | sha256sum', 'tar -xzO -f a.tgz x.csv y.csv | wc -c', 'unzip -l a.zip', 'unzip -t a.zip', 'gzip -t a.gz && echo ok', 'gzip -l a.gz',
+    'busybox uptime', 'busybox df -h', 'busybox ls -la /srv', '/bin/busybox free', 'busybox tar -tf a.tar',
+    'base64 -w0 /home/agent/a.png', 'base64 a.pdf', 'true', '(ls orders.csv 2>&1 || true)', 'sleep 20', 'sleep 2m && ls',
+    "find . -printf '%p %s\\n'", 'find /srv -maxdepth 2 -printf "%f\\n" | sort', "find . \\( -name '*.csv' -o -name '*.md' \\) -size +1M", "find . '(' -empty ')' -print0", "find /home -name '.*' 2>/dev/null",
+    'diff a.csv b.csv && echo same', 'diff -u a b', 'diff -q a b', 'cmp a b', 'cmp -s a b && echo same',
+    'md5sum *.png *.csv backup-2027-01-01/*', 'ls -la /home/agent/orders*.csv', 'head -5 *.csv', 'sha256sum /home/agent/* 2>/dev/null || true', 'wc -l *.csv',
+    "sed -n '1,20p' a.csv", 'cat a | sed "s|-|x|"', 'sed s/a/b/g x'.replace('s/a/b/g', "'s/a/b/g'"),
+    'for f in a.csv b.csv; do wc -l $f; done', 'for m in a.csv b.csv; do tar -xzOf x.tgz ./$m | sha256sum | sed "s|-|$m|"; done', 'for d in /srv /home\ndo\n  ls "$d"\n  du -sh ${d}\ndone | head'
+  ])('%s', (command) => expect([command, serverWorkKind(command)]).toEqual([command, 'look']))
+
+  // Written by going through the manual of each program for what starts something, writes or opens another file.
+  it.each([
+    'tar -tf a.tar --to-command=sh', 'tar -xO -f a.tar --to-command sh x', 'tar -I sh -tf a.tar', 'tar -tf a.tar -I sh', 'tar -tf a.tar --use-compress-program=sh',
+    'tar -tf a.tar --checkpoint-action=exec=sh', 'tar -tf a.tar --checkpoint=1', 'tar -tf host:a.tar', 'tar -tf me@host:/a.tar', 'tar -tf a.tar --rsh-command=sh', 'tar -tf a.tar -F sh',
+    'tar -tf a.tar --info-script=sh', 'tar -tf a.tar --index-file=/etc/x', 'tar -tzf', 'tar -t', 'tar -tfz a.tar', 'tar -xOf a.tar', 'tar -xzO -f a.tgz x -C /etc', 'tar -tf a.tar -g snap',
+    'tar -xzf a.tgz', 'tar xf a.tar', 'tar -czf b.tgz .', 'tar -rf a.tar x', 'tar -C /tmp -xzf a.tgz', 'tar --extract -f a.tar', 'tar --delete -f a.tar x', 'tar -xvzf a.tgz x',
+    'unzip a.zip', 'unzip -o a.zip', 'unzip -l a.zip -d /tmp', 'unzip -p a.zip .env', 'gzip a', 'gzip -v a', 'gzip -d a.gz', 'gzip -tf a', 'gunzip a.gz',
+    'busybox', 'busybox sh', 'busybox rm a', 'busybox wget http://x', 'busybox busybox ls', 'busybox vi a', 'busybox ash -c ls', './busybox ls', 'busybox find . -exec rm {} +', 'busybox tar xf a.tar',
+    'base64 config.php', 'base64 -w0 a.sh', 'base64 -d a', 'base64 --decode a | sh', 'base64 a -d', 'base64 a b', 'cat a | base64 -d', 'sleep 9999', 'sleep infinity', 'sleep $(reboot)',
+    "find . -fprintf /etc/x '%p'", 'find . -printf "$(reboot)"', 'find . -printf "`id`"', "find . \\( -name x -exec rm {} \\; \\)", 'find . \\( -delete \\)', "find . -printf '%p' -delete", 'find . -files0-from x', 'find . ( -name a )',
+    'diff -r /srv /home', 'diff --to-file=/etc/x a', 'diff <(ls) <(rm x)', 'diff a', 'diff a b > c',
+    'cat *', 'cat /srv/app/*', 'head *.conf', 'cat *.key', 'cat /srv/*/a.csv', 'tail *.json', 'sort *.csv', 'rm *.csv', 'grep x *', 'ls $(echo *)', 'cat *.csv > x', 'echo * > x',
+    "sed -i 's/a/b/' x", "sed 's/a/b/e' x", "sed 's/a/b/w /etc/x' x", "sed -n '1e id' x", "sed '1r /etc/shadow' x", "sed -f prog x", "sed -n 's/a/b/;w x' y", 'sed "s/a/$(id)/" x', "sed --in-place 's/a/b/' x",
+    'for f in a b; do rm $f; done', 'for c in rm ls; do $c x; done', "for f in a; do echo '$f'; done", 'for f in $(ls); do cat $f; done', 'for f in *; do cat $f; done', 'for f in a; do ls; done; reboot',
+    'for f in a; do echo "; done"; rm y; done', 'echo "; for f in a b; do "; rm y', 'for f in a; do for g in b; do rm $g; done; done', 'for p in /etc/shadow; do cat $p; done', 'for f in .env; do cat /srv/$f; done'
+  ])('is no look: %s', (command) => expect([command, serverWorkKind(command)]).not.toEqual([command, 'look']))
+
+  it('puts only a plain change to the owner, and hands back a form that nobody can read', () => {
+    for (const command of ['tar -xzf a.tgz -C /srv', 'tar -C /tmp -xzf a.tgz', 'tar -czf b.tgz .', 'unzip a.zip', 'gzip a', 'ls && tar xf a.tar', "sed -i 's/a/b/' x", 'find . -delete', 'busybox rm x', 'cat a | tee b']) {
+      expect([command, serverWorkKind(command)]).toEqual([command, 'change'])
+    }
+    for (const command of ['tar -tf a.tar -I sh', 'tar -xO -f a.tar --to-command sh x', 'tar -tf host:a.tar', 'base64 -d a', "sed 's/a/b/e' x", 'busybox', 'cat *.key', 'diff -r a b', 'sleep 9999', 'find . -newerXY x', 'unzip -p a.zip x']) {
+      expect([command, serverWorkKind(command)]).toEqual([command, 'unclear'])
+    }
   })
 })

@@ -23,6 +23,100 @@ describe('a server, in the owner\u2019s words', () => {
   const isYes = (text: string, request: OwnerSaidSoActionRequest | null) =>
     request !== null && matchOwnerSaidSo(said(text), request) !== null
 
+  describe('there and back, and away', () => {
+    const THERE = run('cd /home/agent && mv orders.csv orders-old-X.csv && ls -l && (ls orders.csv 2>&1 || true)')
+    const BACK = run('mv /home/agent/orders-old-X.csv /home/agent/orders.csv')
+    const BOTH = run('cd /home/agent && mv orders.csv orders-old-X.csv && mv orders-old-X.csv orders.csv && ls')
+    const TASK = '在 Shop VPS 的 /home/agent 里把 orders.csv 改名为 orders-old-X.csv，再把它改回 orders.csv，告诉我结果。'
+
+    it.each([
+      TASK,
+      '在 Shop VPS 上把 orders.csv 改名为 orders-old-X.csv 再改回来。',
+      '在 Shop VPS 上把 orders.csv 改名为 orders-old-X.csv，然后改回来。',
+      '在 Shop VPS 上把 orders.csv 改名为 orders-old-X.csv，再把名字改回去',
+      'On the Shop VPS, rename orders.csv to orders-old-X.csv and back.',
+      'On the Shop VPS, rename orders.csv to orders-old-X.csv, then rename it back to orders.csv.'
+    ])('both ways are ordered: %s', (text) => {
+      expect([isYes(text, THERE), isYes(text, BACK), isYes(text, BOTH)]).toEqual([true, true, true])
+    })
+
+    it.each([
+      ['no way back said', '在 Shop VPS 上把 orders.csv 改名为 orders-old-X.csv。', BACK],
+      ['back to another name', '在 Shop VPS 上把 orders.csv 改名为 orders-old-X.csv，再把它改回 orders2.csv。', BACK],
+      ['another file comes back', TASK, run('mv /home/agent/other.csv /home/agent/orders.csv')],
+      ['back to another place', TASK, run('mv /home/agent/orders-old-X.csv /etc/orders.csv')],
+      ['a file of the system comes back', TASK, run('mv /etc/orders-old-X.csv /home/agent/orders.csv')],
+      ['something done in between', '在 Shop VPS 上把 orders.csv 改名为 orders-old-X.csv，看一下内容，再改回来。', BACK],
+      ['told, not ordered', '昨天在 Shop VPS 上把 orders.csv 改名为 orders-old-X.csv，又改回来了。', BACK],
+      ['forbidden', '在 Shop VPS 上把 orders.csv 改名为 orders-old-X.csv，不要改回来。', BACK],
+      ['only if', '在 Shop VPS 上把 orders.csv 改名为 orders-old-X.csv，如果不行再改回来。', BACK],
+      ['another server', '在备用服务器上把 orders.csv 改名为 orders-old-X.csv，再改回来。', BACK],
+      ['a copy has no way back', '在 Shop VPS 上把 orders.csv 复制一份叫 orders-old-X.csv，再改回来。', BACK],
+      ['a delete besides', TASK, run('mv /home/agent/orders-old-X.csv /home/agent/orders.csv; rm /home/agent/a.csv')],
+      ['away, where only the move was said', TASK, run('rm /home/agent/orders-old-X.csv')]
+    ])('asks: %s', (_why, text, request) => expect(isYes(text, request)).toBe(false))
+
+    it('compares and looks besides the ordered copy', () => {
+      const text = '在 Shop VPS 上把 orders.csv 复制一份叫 orders-rt.csv（同一个文件夹），然后告诉我复制出来的文件有几行。'
+      const command =
+        'cp /home/agent/orders.csv /home/agent/orders-rt.csv && ls -la /home/agent/orders*.csv && echo "--- lines:" && wc -l /home/agent/orders-rt.csv && echo "--- diff:" && diff /home/agent/orders.csv /home/agent/orders-rt.csv && echo same'
+      expect(isYes(text, run(command))).toBe(true)
+    })
+
+    const QUESTION =
+      '已查看 Shop VPS 主目录，目前仅有 4 项文件：code-test.png（15.4 KB，疑似测试图片）、orders-auto.csv（36 字节，与 orders.csv 内容相同）、orders.csv（36 字节）以及 b/agent-home.tar.gz（15.7 KB）。请问您确认清理哪一项？'
+    const answered = (text: string, request: OwnerSaidSoActionRequest | null, question = QUESTION) =>
+      request !== null && matchOwnerSaidSo(said(text, question), request) !== null
+
+    it('deletes the file that the owner named, in an order or in an answer', () => {
+      const away = run('rm /home/agent/code-test.png')
+      expect(isYes('把 Shop VPS 上的 code-test.png 删掉。', away)).toBe(true)
+      expect(isYes('Delete code-test.png and a.csv on the Shop VPS.', run('rm /home/agent/code-test.png /home/agent/a.csv'))).toBe(true)
+      for (const text of ['只删除 code-test.png', '删第 1 个', 'delete only code-test.png']) {
+        expect([text, answered(text, away)]).toEqual([text, true])
+        expect([text, answered(text, run('rm /home/agent/orders.csv'))]).toEqual([text, false])
+        expect([text, answered(text, run('rm /home/agent/code-test.png /home/agent/orders.csv'))]).toEqual([text, false])
+      }
+    })
+
+    it.each([
+      ['a whole folder', '只删除 code-test.png', run('rm -rf /home/agent/code-test.png')],
+      ['a place of the system', '只删除 code-test.png', run('rm /etc/code-test.png')],
+      ['a pattern', '只删除 code-test.png', run('rm /home/agent/code-*.png')],
+      ['somewhere the command goes first', '只删除 code-test.png', run('cd /etc && rm code-test.png')],
+      ['not wanted after all', '先别删除 code-test.png', run('rm /home/agent/code-test.png')],
+      ['forbidden', '不要删除 code-test.png', run('rm /home/agent/code-test.png')],
+      ['only the lines in it', '删除 code-test.png 里的第一行', run('rm /home/agent/code-test.png')],
+      ['a copy of it', '删除 code-test.png 的备份', run('rm /home/agent/code-test.png')],
+      ['a bare yes', '可以', run('rm /home/agent/code-test.png')]
+    ])('asks about deleting: %s', (_why, text, request) => expect(answered(text, request)).toBe(false))
+
+    it('asks when the question was about another server', () => {
+      expect(answered('只删除 code-test.png', run('rm /home/agent/code-test.png'), QUESTION.replace('Shop VPS', '备用服务器'))).toBe(false)
+      for (const open of ['是备用服务器还是 Shop VPS？', '哪台服务器，备用的、Shop VPS？', 'Which server, the spare one, Shop VPS?']) {
+        expect([open, answered('只删除 code-test.png', run('rm /home/agent/code-test.png'), `${QUESTION}${open}`)]).toEqual([open, false])
+      }
+    })
+  })
+
+  it('takes the choice that says to delete all of the files of the question', () => {
+    const names = ['NX旧稿-C1.txt', 'NX旧稿-C2.txt', 'NX旧稿-C3.txt']
+    const options = ['(Recommended) 确认全部永久删除这 3 份作废文件（NX旧稿-C1/C2/C3.txt）', '暂不删除，保留全部 3 份文件', '只删除其中部分文件（我会说明具体删哪几份）']
+    const question = `共享交付文件夹里 3 份“NX旧稿-C”文件（${names.join('、')}）内容均已标注“作废”，全部删除后将不剩任何“NX旧稿-C”文件。删除后无法恢复，请问是否确认永久删除？`
+    const request = (...files: string[]): OwnerSaidSoActionRequest => ({
+      boundary: 'lasting_delete', actionKind: 'lasting_delete', destination: files.join(', '), isLastingDelete: true,
+      requiredDestinations: files.map((file) => ({ primary: `/shared/${file}`, fileName: file }))
+    })
+    const answer = (text: string, ...files: string[]) =>
+      matchOwnerSaidSo([{ messageId: 'm', sessionId: 's', text, questionContext: [question, ...options].join('\n'), questionOptions: options }], request(...files)) !== null
+    expect(answer('确认全部永久删除这 3 份作废文件（NX旧稿-C1/C2/C3.txt）', ...names)).toBe(true)
+    expect(answer('确认全部永久删除这 3 份作废文件（NX旧稿-C1/C2/C3.txt）', names[1]!)).toBe(true)
+    expect(answer('确认全部永久删除这 3 份作废文件（NX旧稿-C1/C2/C3.txt）', 'NX旧稿-C4.txt')).toBe(false)
+    for (const text of [options[1]!, options[2]!, '确认全部永久删除这 2 份作废文件（NX旧稿-C1/C2.txt）', '确认全部永久删除这 3 份作废文件（NX旧稿-C1/C2/C4.txt）', '确认']) {
+      expect([text, answer(text, names[0]!)]).toEqual([text, false])
+    }
+  })
+
   it.each([
     [
       '在 Shop VPS 上把 orders.csv 复制一份叫 orders-gate.csv，然后告诉我有几行。',

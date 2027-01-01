@@ -46,3 +46,24 @@ describe.each(Object.entries(ENGINES))('on %s', (_engine, ask) => {
     expect(await ask(command)).not.toBe('runs')
   })
 })
+
+describe.each(Object.entries(ENGINES))('what is private to others, on %s', (_engine, ask) => {
+  it.each([
+    ['pelago search "free coffee" --limit 10', 'conversations of everybody', 'pelago bot chats'],
+    ['pelago search --index-status', 'conversations of everybody', 'pelago bot chats'],
+    ['pelago tab list --json', 'pages your owner has open', 'pelago bot browser open'],
+    ['pelago snapshot', 'pages your owner has open', 'pelago bot browser open'],
+    ['pelago browser tabs', 'pages your owner has open', 'pelago bot browser open']
+  ])('is closed, and the owner is not asked: %s', async (command, what, how) => {
+    bench.setApprove(true)
+    expect(await ask(command)).toBe('refused')
+    expect(bench.sheets).toEqual([])
+    expect(bench.told.at(-1)).toContain(what)
+    expect(bench.told.at(-1)).toContain(how)
+  })
+
+  it.each(['pelago click e1', 'pelago tab close t1', 'pelago computer capabilities', 'pelago clipboard read'])('asks as before for what acts there: %s', async (command) => {
+    expect(await ask(command)).toBe('refused')
+    expect(bench.sheets).toHaveLength(1)
+  })
+})
