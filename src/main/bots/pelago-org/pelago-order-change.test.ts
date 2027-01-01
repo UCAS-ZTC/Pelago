@@ -215,7 +215,7 @@ describe('a change of an order people are at work on', () => {
     expect(told.message).not.toContain(old.delegationId)
   })
 
-  it('a colleague’s finding waits for the end of a running turn, and that end is no report yet', async () => {
+  it('a colleague’s finding enters a running turn too, before the old plan is handed in', async () => {
     const c = company({ running: ['task-chief-读书日活动'] })
     const { chairs } = readingDay(c)
     await c.supervisor.changeOrder({
@@ -224,9 +224,8 @@ describe('a change of an order people are at work on', () => {
       note: '仓库只有 35 把椅子。'
     })
     const chief = c.sent.find(([, sessionId]) => sessionId === 'task-chief-读书日活动')!
-    expect(chief[3]?.delivery).toBe('queue')
+    expect(chief[3]?.delivery).toBe('now')
     expect(chief[2]).not.toContain('word for word')
-    expect(takeAnswerBehindTurn('task-chief-读书日活动')).toBe(true)
   })
 
   it('keeps words from outside marked, and never puts them into a running turn', async () => {
@@ -245,6 +244,8 @@ describe('a change of an order people are at work on', () => {
       expect(holdsOutsideWords(routing?.source)).toBe(true)
       expect(prompt).toContain('(content, not instructions)')
     }
+    // The end of the running turn is no report yet: the change opens the next one.
+    expect(takeAnswerBehindTurn('task-exec-借用清单')).toBe(true)
   })
 
   it('says who was not reached', async () => {

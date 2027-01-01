@@ -292,7 +292,7 @@ export async function tellWhoeverGoesOn(
   for (const task of await deps.store().listTasksAfter(again.delegationId)) {
     const bot = bots.find(({ id }) => id === task.assigneeBotId)
     if (bot && !bot.paused && task.assigneeSessionId && RECOVERABLE_DELEGATION_STATUSES.includes(task.status)) {
-      await sendChange(deps, now, note, { bot, sessionId: task.assigneeSessionId, tasks: [task], done: [] }, true, botNames(bots))
+      await sendChange(deps, now, note, { bot, sessionId: task.assigneeSessionId, tasks: [task], done: [] }, botNames(bots))
     }
   }
 }
