@@ -224,6 +224,19 @@ describe.each(COMPANY_ENGINES)('the shared folder on %s', (engine) => {
       expect((await bench.run(engine, `cp next.txt "${S}/theirs.txt"`, 'bob')).ran).toBe(true)
     })
 
+    it('saves a colleague’s file also when a pattern finds it among hundreds', async () => {
+      await Promise.all(
+        Array.from({ length: 300 }, (_, at) => writeFile(join(S, `a-note-${at}.md`), `note ${at}`))
+      )
+      const text = await script(
+        "import glob\nfor f in glob.glob('S/*heir*.txt'):\n  open(f,'w').write('x')"
+      )
+      expect(text).toContain('"theirs.txt" in the shared folder (the work of Bob) has changed')
+      expect(text).not.toContain('no copy was saved')
+      expect(await bringBack('theirs.txt')).toMatchObject({ isError: false })
+      expect(await read('theirs.txt')).toBe('bob')
+    })
+
     it('takes it away, and brings it back', async () => {
       const text = await script("import os\nos.rename('S/theirs.txt','moved.txt')")
       expect(text).toContain('"theirs.txt" in the shared folder (the work of Bob) is gone')

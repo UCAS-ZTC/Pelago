@@ -4,6 +4,7 @@
 import type { Dirent } from 'node:fs'
 import { lstat, readdir, readFile } from 'node:fs/promises'
 import { basename, join } from 'node:path'
+import { forEachWithConcurrency } from '../../shared/concurrency/map-with-concurrency'
 import { windowsFsPath } from '../wsl/filesystem/wsl-unc-drive-fs-path'
 import { inspectCommandScripts } from './pelago-direct-script-inspect'
 import {
@@ -30,7 +31,10 @@ export type SharedOutcome = { changed: string[]; changedWithoutCopy: string[] }
 
 const MAX_NOTED = 2000
 const MAX_FOLDERS = 1000
-const MAX_SAVED = 20
+/** A script may pick its files by a pattern that nobody can read, so all of an ordinary shared folder is saved. */
+const MAX_SAVED = 1000
+const MAX_SAVED_BYTES = 128 * 1024 * 1024
+const SAVED_AT_ONCE = 16
 /** Without its name in the command a file is saved only when that is quick. */
 const SMALL_FILE_BYTES = 2 * 1024 * 1024
 /** Within this time a change of the employee's own file, by a command that names it, is taken for the command's. */
@@ -88,6 +92,22 @@ async function textsOf(
   return [command, ...scripts].join('\n').toLowerCase()
 }
 
+/** What is saved before the command: the files it names whatever their size, then the small ones, smallest first. */
+function filesAtRisk(
+  noted: ReadonlyMap<string, Noted>,
+  isNamed: (file: Noted) => boolean,
+  isFolderNamed: boolean
+): [string, Noted][] {
+  const all = [...noted]
+  const named = all.filter(([, file]) => isNamed(file)).slice(0, MAX_SAVED)
+  let bytes = 0
+  const others = all
+    .filter(([, file]) => isFolderNamed && !isNamed(file) && file.size <= SMALL_FILE_BYTES)
+    .sort(([, a], [, b]) => a.size - b.size)
+    .filter(([, { size }]) => (bytes += size) <= MAX_SAVED_BYTES)
+  return [...named, ...others].slice(0, MAX_SAVED)
+}
+
 export async function watchSharedFolders(
   command: string,
   cwd: string | undefined,
@@ -104,33 +124,31 @@ export async function watchSharedFolders(
     textsOf(command, cwd, ctx)
   ])
   const expected = new Set(known.map(({ absPath }) => canonicalSharedGuardKey(absPath)))
-  const isFolderNamed = folders.some((folder) => text.includes(basename(folder).toLowerCase()))
+  const reach = `${cwd ?? ''}\n${text}`.toLowerCase()
+  const isFolderNamed = folders.some((folder) => reach.includes(basename(folder).toLowerCase()))
   const isNamed = ({ path }: Noted): boolean => text.includes(basename(path).toLowerCase())
   const inspect = bindSharedFileWriteInspector(ctx.pelagoDirectCollab?.executionGovernance)
   const saved = new Map<string, Saved>()
-  const atRisk = [...noted]
-    .filter(
-      ([key, file]) =>
-        !expected.has(key) && (isNamed(file) || (isFolderNamed && file.size <= SMALL_FILE_BYTES))
-    )
-    .sort(([, a], [, b]) => Number(isNamed(b)) - Number(isNamed(a)))
-    .slice(0, MAX_SAVED)
-  await Promise.all(
-    atRisk.map(async ([key, { path }]) => {
-      const file = await saveSharedFile(path, ctx)
+  const unexpected = new Map([...noted].filter(([key]) => !expected.has(key)))
+  await forEachWithConcurrency(
+    filesAtRisk(unexpected, isNamed, isFolderNamed),
+    SAVED_AT_ONCE,
+    async ([key, noticed]) => {
+      const { path } = noticed
+      const file = await saveSharedFile(path, ctx).catch(() => null)
       if (file?.before.blobId) {
         // The same rule as for `cp`.
         const found = await inspect?.(lookAt(path, ctx)).catch(() => null)
         saved.set(key, {
           ...file,
           // A file without any record is the employee's to write when the command names it, like with `cp`.
-          isOwn: found?.kind === 'allow' && (found.reason !== 'no_record' || isNamed(noted.get(key)!)),
+          isOwn: found?.kind === 'allow' && (found.reason !== 'no_record' || isNamed(noticed)),
           ...(found?.kind === 'block'
             ? { author: found.author.actorName, freeName: found.suggestedFileName }
             : {})
         })
       }
-    })
+    }
   )
   return { since, noted, saved, expected }
 }
