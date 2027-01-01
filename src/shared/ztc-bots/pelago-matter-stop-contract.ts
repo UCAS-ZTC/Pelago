@@ -75,6 +75,8 @@ export type MatterStopMark = {
   at: number
   /** The task itself goes on or is accepted; only what is below it stops. */
   belowOnly?: true
+  /** Its reminders stay, as when all automatic runs are stopped. */
+  keepsReminders?: true
   byBotId: string | null
   done: boolean
 }
@@ -117,7 +119,8 @@ export function matterStopMarkOf(
     at: mark.at,
     byBotId: 'byBotId' in mark && typeof mark.byBotId === 'string' ? mark.byBotId : null,
     done: 'done' in mark && mark.done === true,
-    ...('belowOnly' in mark && mark.belowOnly === true ? { belowOnly: true as const } : {})
+    ...('belowOnly' in mark && mark.belowOnly === true ? { belowOnly: true as const } : {}),
+    ...('keepsReminders' in mark && mark.keepsReminders === true ? { keepsReminders: true as const } : {})
   }
 }
 

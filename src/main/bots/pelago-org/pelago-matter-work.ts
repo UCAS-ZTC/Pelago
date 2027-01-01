@@ -121,6 +121,9 @@ export async function listMatterWork(
   const work: MatterWork[] = []
   const unread: MatterStopItem[] = []
   for (const [kind, list] of KINDS) {
+    if (kind === 'reminder' && query.keepsReminders) {
+      continue
+    }
     try {
       work.push(...(await list(runtime, query)))
     } catch (error) {

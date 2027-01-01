@@ -13,6 +13,7 @@ import {
 import type { MatterStopPreview } from '../../../shared/ztc-bots/pelago-matter-stop-contract'
 import { finishMatterStops, previewMatterStop, stopMatter } from './pelago-matter-stop-runtime'
 import type { PelagoSupervisorDeps } from './pelago-delegation-supervisor-types'
+import type { MatterStopInput } from './pelago-matter-stop-types'
 
 export class PelagoDelegationSupervisorBase {
   private readonly opLocks = new Map<string, Promise<unknown>>()
@@ -46,8 +47,9 @@ export class PelagoDelegationSupervisorBase {
   }
 
   /** Stops what these chats work on and everything handed on from them, as when a workflow run is stopped. */
-  stopWorkOfChats = (input: { chats: readonly string[]; title: string; reason?: string }) =>
-    stopMatter(this.deps, { at: this.now(), by: null, lock: this.lockDelegation, ...input })
+  stopWorkOfChats = (
+    input: Pick<MatterStopInput, 'tasks' | 'keepsReminders' | 'reason'> & { chats: readonly string[]; title: string }
+  ) => stopMatter(this.deps, { at: this.now(), by: null, lock: this.lockDelegation, ...input })
 
   finishMatterStops = (ensureChatHost?: () => Promise<unknown>, now = this.now()) =>
     finishMatterStops(this.deps, now, this.lockDelegation, ensureChatHost)

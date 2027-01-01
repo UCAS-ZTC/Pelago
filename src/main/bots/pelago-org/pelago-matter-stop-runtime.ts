@@ -83,6 +83,7 @@ export async function finishMatterStops(
           root,
           reason: root.status === 'canceled' ? root.feedback : null,
           ...(mark.belowOnly ? { belowOnly: true } : {}),
+          ...(mark.keepsReminders ? { keepsReminders: true } : {}),
           lock
         })
       )

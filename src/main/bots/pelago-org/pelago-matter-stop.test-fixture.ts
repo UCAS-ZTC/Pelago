@@ -17,6 +17,7 @@ import {
   type StandInAgent
 } from '../bot-finished-job-chats.test-fixture'
 import { inProcessPelagoPipelines } from '../pelago-pipelines/pelago-pipelines-ops'
+import type { StepDriverOutcome } from '../pelago-pipelines/pelago-pipeline-step-driver'
 import { PelagoPipelinesHost } from '../pelago-pipelines/pelago-pipelines-host'
 import { PelagoPipelinesStore } from '../pelago-pipelines/pelago-pipelines-store'
 import { clearExecutionApprovalWaitersForTests } from './pelago-exec-approval-registry'
@@ -101,7 +102,7 @@ export async function openMatterCompany(agent: StandInAgent) {
     ensureStructuredAgentSessionHost: { value: async () => {} },
     pelagoPipelines: { value: pipelines },
     pelagoOrg: { configurable: true, get: () => orgHost },
-    listAutomations: { value: () => reminders },
+    listAutomations: { configurable: true, value: () => reminders },
     deleteAutomation: {
       value: async (id: string) => void reminders.splice(reminders.findIndex((entry) => entry.id === id), 1)
     },
@@ -197,3 +198,39 @@ export async function openMatterCompany(agent: StandInAgent) {
   }
 }
 export type MatterCompany = Awaited<ReturnType<typeof openMatterCompany>>
+
+/** One step by Kim, whose command writes a file; the run is started from `chat`. */
+export async function startWorkflow(
+  c: MatterCompany,
+  chat: string | undefined,
+  file: string,
+  triggerKind: 'bot' | 'schedule' = 'bot'
+) {
+  const now = Date.now()
+  c.pipelineStore.upsertDefinition({
+    pipelineId: 'flyers', name: 'Flyers', description: '', version: 1, enabled: true, ownerBotId: null, schedule: null,
+    defaultState: {}, maxTotalSteps: 10, maxTotalCostUsd: null, maxDurationMs: 3_600_000, maxConcurrentRuns: 3, cooldownMs: 0,
+    requiresWorkspace: false, defaultWorktreeId: null, createdAt: now, updatedAt: now,
+    rootNode: { kind: 'agent_step', id: 'draw', title: 'Draw', botTarget: 'kim', promptTemplate: 'Draw' }
+  } as never)
+  const started = Promise.withResolvers<string>()
+  // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: only how a step's chat is opened is replaced.
+  const { deps } = c.pipelines.engine as unknown as { deps: { executeAgentStep: (...args: never[]) => Promise<StepDriverOutcome> } }
+  deps.executeAgentStep = async (ctx: { signal: AbortSignal }, _node: unknown, stepExecId: string) => {
+    const session = await c.openChat(c.bot('kim'))
+    await c.pipelines.store().updateStepExecutionStatus(stepExecId, ['submitted', 'working'], { sessionId: session, botId: 'kim' })
+    await c.say(c.bot('kim'), session, c.works(file))
+    started.resolve(session)
+    return new Promise((_, reject) =>
+      ctx.signal.addEventListener('abort', () => reject(new Error('aborted')), { once: true })
+    )
+  }
+  const run = await c.pipelines.engine.startRun({
+    pipelineId: 'flyers', triggerKind, provenance: 'owner', actsForOwner: true, initiatedByBotId: 'nora',
+    ...(chat ? { originSessionId: chat } : {})
+  })
+  const endedFirst = c.pipelines.engine.waitForRun(run.runId).then((ended) => {
+    throw new Error(`The run ended before its step began: ${ended?.status} ${ended?.errorMessage}`)
+  })
+  return { run, stepChat: await Promise.race([started.promise, endedFirst]) }
+}
