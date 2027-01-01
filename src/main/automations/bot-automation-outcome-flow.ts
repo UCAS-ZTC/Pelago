@@ -6,6 +6,7 @@ import type { AutomationRun } from '../../shared/automations/history/automation-
 import type { AutomationRunOutcome } from '../../shared/automations/history/automation-run-outcome'
 import { hasVisibleAnswerText } from '../../shared/agent-session/lifecycle/empty-answer-guard'
 import { isQuietBotResult } from '../../shared/bot-quiet-result'
+import { mayContactOwner } from '../../shared/ztc-bots/pelago-org-authority'
 import type { Bot } from '../../shared/bot-types'
 import { AUTOMATION_OUTCOME_FOLLOWUP_SOURCE } from '../../shared/ztc-bots/pelago-work-notice'
 import { chatPaneKey } from '../../shared/agent-session/view/structured-agent-session-projection'
@@ -233,7 +234,8 @@ export function createRuntimeAutomationOutcomeHooks(
         ...(fromExternalTrigger ? { fromExternalTrigger: true } : {}),
         claimNotification: true
       })
-      if (res.shouldNotify) {
+      // Whoever may not turn to the owner has their manager called for it (`pelago-duty`); Home still lists it.
+      if (res.shouldNotify && mayContactOwner(bot, runtime.bots.list(), runtime.pelagoOrg.listDepartmentsCached())) {
         notice.notify({
           id: `automation-needs-owner:${automation.id}:${dayKey}`,
           title: `${bot.name} · ${automation.name}`,

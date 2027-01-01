@@ -6,6 +6,7 @@
 import { randomUUID } from 'node:crypto'
 import type { Bot } from '../../../shared/bot-types'
 import { BoundedMap } from '../../../shared/collections/bounded-map'
+import { mayContactOwner } from '../../../shared/ztc-bots/pelago-org-authority'
 import {
   DUTY_RULE_ID,
   DUTY_WAITS,
@@ -34,6 +35,7 @@ const TEN_MINUTES = 10 * 60_000
 const QUIET_MS: Readonly<Record<string, number>> = {
   'automation.failed': 6 * 60 * 60_000,
   'automation.missed': TEN_MINUTES,
+  'automation.completed': TEN_MINUTES,
   'bot.turn.failed': TEN_MINUTES
 }
 const UNCLAIMED_QUIET_MS = 24 * 60 * 60_000
@@ -229,7 +231,8 @@ export class PelagoDutyRouter {
   }
 
   private async tell(matter: Matter): Promise<void> {
-    const bot = this.deps.org().bots.find(({ id }) => id === matter.botId)
+    const org = this.deps.org()
+    const bot = org.bots.find(({ id }) => id === matter.botId)
     if (this.disposed || !bot) {
       return
     }
@@ -249,7 +252,8 @@ export class PelagoDutyRouter {
           events: matter.events,
           locale: this.deps.locale(),
           cli: this.deps.cli,
-          now: Date.now()
+          now: Date.now(),
+          internal: !mayContactOwner(bot, org.bots, org.departments)
         }),
         // The chat host takes only ids of this form.
         messageId: `${String(Date.now()).padStart(13, '0')}-${randomUUID().replaceAll('-', '')}`,

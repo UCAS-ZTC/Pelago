@@ -3156,6 +3156,7 @@
         "authManageEventRules": "修改「事件联动」里的规则",
         "authManageSubordinates": "设置下级员工并给他们派任务",
         "authAllowShell": "创建会在这台电脑上执行命令的规则",
+        "authContactOwner": "可以直接找你（其他人先找自己的主管）",
         "authAllowAutoCreate": "不用问你就能招聘下级员工",
         "save": "保存配置",
         "saved": "已更新组织资料与权限配置。",

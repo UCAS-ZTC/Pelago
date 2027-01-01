@@ -4,6 +4,7 @@ import { join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { Bot } from '../../../shared/bot-types'
 import { failureTriageRule } from '../../../shared/ztc-events/pelago-failure-triage'
+import { isSuperiorDelegationPrompt } from '../../../shared/orchestration/workers/dispatched-worker-attention'
 import { DUTY_RULE_ID } from '../../../shared/ztc-events/pelago-duty-message'
 import { ZtcCardsStore } from '../ztc-cards/ztc-cards-store'
 import { inProcessZtcCards } from '../ztc-cards/ztc-cards-ops'
@@ -246,6 +247,41 @@ describe('an event finds whoever is responsible, without a rule', () => {
     await settled()
     expect(byRule).toEqual(['servers'])
     expect(sent).toHaveLength(1)
+  })
+})
+
+describe('who may turn to the owner', () => {
+  const needsOwner = (actorBotId: string): ZtcEventEmitInput => ({
+    type: 'automation.completed',
+    source: 'automation:weekly',
+    subject: 'weekly',
+    actorBotId,
+    payload: { automationId: 'weekly', automationName: 'Weekly', outcome: 'needs_owner', outcomeNeeds: 'a password' }
+  })
+
+  it('gives a task that asks for the owner to the manager, unless its employee may ask the owner', async () => {
+    const bots = company().map((bot) =>
+      bot.id === 'servers' ? ({ ...bot, org: { ...bot.org, authority: { contactOwner: true } } } as Bot) : bot
+    )
+    const { engine, sent } = setUp(bots)
+    await engine.emit(needsOwner('research'))
+    await settled()
+    expect(sent.map(({ to }) => to)).toEqual(['execution'])
+    expect(sent[0]!.text).toContain('What they need: a password')
+    await engine.emit(needsOwner('servers'))
+    await engine.emit(needsOwner('chief'))
+    await engine.emit({ ...needsOwner('research'), payload: { automationId: 'weekly', outcome: 'done' } })
+    await settled()
+    expect(sent).toHaveLength(1)
+  })
+
+  it('tells the owner of the end of a call only where the one called may turn to them', async () => {
+    const { engine, sent } = setUp()
+    await engine.emit(failed('backup', 'servers'))
+    await engine.emit(failed('plan', 'execution'))
+    await vi.waitFor(() => expect(sent).toHaveLength(2))
+    const quiet = Object.fromEntries(sent.map(({ to, text }) => [to, isSuperiorDelegationPrompt(text)]))
+    expect(quiet).toEqual({ execution: true, chief: false })
   })
 })
 

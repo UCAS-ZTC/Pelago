@@ -6,7 +6,12 @@ import type {
   PelagoOrgRole
 } from './pelago-org-schema'
 import type { PelagoDepartmentRecord } from './pelago-department-schema'
-import { type OrgBotLike, isOrgAncestor, normalizeBotOrg } from './pelago-org-tree'
+import {
+  type OrgBotLike,
+  isOrgAncestor,
+  normalizeBotOrg,
+  resolveEscalationTargetBot
+} from './pelago-org-tree'
 
 export type EffectiveBotAuthority = {
   role: PelagoOrgRole
@@ -17,6 +22,8 @@ export type EffectiveBotAuthority = {
   manageSubordinates: boolean
   allowShellEventRules: boolean
   allowAutoCreateSubordinates: boolean
+  /** May turn to the owner unasked; ask `mayContactOwner`, which also knows whether anybody stands between. */
+  contactOwner: boolean
   requiresOwnerApprovalForGlobalConfig: boolean
   requiresOwnerApprovalForShellRules: boolean
 }
@@ -49,9 +56,23 @@ export function effectiveBotAuthority(
     manageSubordinates,
     allowShellEventRules,
     allowAutoCreateSubordinates,
+    contactOwner: overrides.contactOwner ?? isChief,
     requiresOwnerApprovalForGlobalConfig: policy === 'approval',
     requiresOwnerApprovalForShellRules: !allowShellEventRules || policy === 'approval'
   }
+}
+
+/** Whether an employee may turn to the owner unasked. The chief may, and whoever the owner names; everybody else's
+ *  matters go to their manager. With nobody above them there is nobody else to ask. */
+export function mayContactOwner(
+  bot: OrgBotLike,
+  bots: readonly OrgBotLike[],
+  departments?: readonly PelagoDepartmentRecord[]
+): boolean {
+  return (
+    effectiveBotAuthority(bot).contactOwner ||
+    resolveEscalationTargetBot(bots, bot.id, departments) === null
+  )
 }
 
 /** Whose profile, memory and work files a manager may read: the chief everybody's, others those below them. */

@@ -1,6 +1,7 @@
 // Who has to act when something happens, read from the company's own records: no rule has to be written for it.
 import type { Bot } from '../../../shared/bot-types'
 import { findChiefBot, resolveEscalationTargetBot } from '../../../shared/ztc-bots/pelago-org-tree'
+import { mayContactOwner } from '../../../shared/ztc-bots/pelago-org-authority'
 import type { PelagoDepartmentRecord } from '../../../shared/ztc-bots/pelago-department-schema'
 import type { DutyRole } from '../../../shared/ztc-events/pelago-duty-message'
 import type { ZtcEventDispatchRecord, ZtcEventEnvelope } from '../../../shared/ztc-events/ztc-event-types'
@@ -15,6 +16,7 @@ export type DutyCall = { bot: Bot; role: DutyRole }
 const DUTY_EVENT_TYPES: ReadonlySet<string> = new Set([
   'automation.missed',
   'automation.failed',
+  'automation.completed',
   'bot.turn.failed'
 ])
 /** Nothing went wrong: the run told the owner what it needs, or had nothing to do. */
@@ -46,6 +48,13 @@ export function dutyCallFor(event: DutyEvent, org: DutyOrg): DutyCall | null {
       return { bot: doer, role: 'own' }
     }
   }
+  if (type === 'automation.completed') {
+    // They asked for the owner: those who may not go to the owner themselves get their manager.
+    const doer = org.bots.find((bot) => bot.id === actorBotId)
+    return payload.outcome === 'needs_owner' && doer && !mayContactOwner(doer, org.bots, org.departments)
+      ? managerCall(actorBotId, org)
+      : null
+  }
   if (type === 'automation.failed' && SETTLED_OUTCOMES.has(payload.outcome)) {
     return null
   }
@@ -56,7 +65,11 @@ export function dutyCallFor(event: DutyEvent, org: DutyOrg): DutyCall | null {
   ) {
     return null
   }
-  const manager = managerOnDuty(actorBotId, org)
+  return managerCall(actorBotId, org)
+}
+
+function managerCall(botId: string, org: DutyOrg): DutyCall | null {
+  const manager = managerOnDuty(botId, org)
   return manager ? { bot: manager, role: 'people' } : null
 }
 

@@ -19,6 +19,7 @@ type Words = readonly [en: string, zh: string, zhHant: string]
 const WHAT: Readonly<Record<string, Words>> = {
   'automation.missed': ['Scheduled task did not run', '定时任务没有执行', '定時任務沒有執行'],
   'automation.failed': ['Scheduled task failed', '定时任务失败', '定時任務失敗'],
+  'automation.completed': ['Scheduled task needs help', '定时任务需要帮忙', '定時任務需要幫忙'],
   'bot.turn.failed': ['Work broke off', '工作中断了', '工作中斷了']
 }
 const MESSAGE_CAME_IN: Words = ['Something came in from outside', '外部传来一件事', '外部傳來一件事']
@@ -58,13 +59,17 @@ function matterLines(event: ZtcEventEnvelope, locale: EventWordsLocale): string[
     eventTextAt(payload, 'title') ||
     (Object.hasOwn(WHAT, type) ? '' : type)
   const reason =
-    payload.missed === 'off' ? pick(PC_OFF, locale) : eventReasonText(event, locale)
+    // Its summary stands for the reason of what did not go wrong.
+    type === 'automation.completed'
+      ? eventTextAt(payload, 'outcomeSummary')
+      : payload.missed === 'off' ? pick(PC_OFF, locale) : eventReasonText(event, locale)
   const said = Object.hasOwn(WHAT, type) ? '' : JSON.stringify({ ...payload, ...event.result })
   return [
     `- ${pick(Object.hasOwn(WHAT, type) ? WHAT[type]! : MESSAGE_CAME_IN, locale)}${name ? `${colon}${inlineUntrusted(name)}` : ''}`,
     ...field(['Done by', '由谁做', '由誰做'], inlineUntrusted(eventTextAt(payload, 'doneBy') || eventTextAt(payload, 'actor', 'name'))),
     ...field(['Was due', '原定时间', '原定時間'], clock(payload.dueAt, locale)),
     ...field(['Reason', '原因', '原因'], inlineUntrusted(reason, MAX_LINE_TEXT)),
+    ...field(['What they need', '需要什么', '需要什麼'], inlineUntrusted(eventTextAt(payload, 'outcomeNeeds'), MAX_LINE_TEXT)),
     ...field(['Could not deal with it', '没能处理的人', '沒能處理的人'], inlineUntrusted(eventTextAt(payload, 'couldNotDeal'))),
     ...field(['What it asks for', '任务内容', '任務內容'], inlineUntrusted(eventTextAt(payload, 'task'), MAX_TASK_TEXT)),
     ...field(['What it says', '内容', '內容'], said === '{}' ? '' : inlineUntrusted(said, MAX_TASK_TEXT))
@@ -106,6 +111,8 @@ export function dutyMessage(input: {
   locale: EventWordsLocale
   cli: string
   now: number
+  /** The one called answers to a manager: the end of their turn is no news for the owner. */
+  internal?: boolean
 }): string {
   const { role, events, locale, cli } = input
   const names = [
@@ -126,14 +133,14 @@ export function dutyMessage(input: {
     ...(more > 0 ? [pick([`- and ${more} more`, `- 另外还有 ${more} 件`, `- 另外還有 ${more} 件`], locale)] : [])
   ]
   return [
-    `[Pelago Duty \u00b7 ${role}${names.length > 0 ? ` \u00b7 ${names.join(', ')}` : ''}]`,
+    `[Pelago Duty${input.internal ? ' \u00b7 Internal' : ''} \u00b7 ${role}${names.length > 0 ? ` \u00b7 ${names.join(', ')}` : ''}]`,
     fenceQuotedText(lines.join('\n')),
     '',
     whatToDo(role, events, cli)
   ].join('\n')
 }
 
-const HEADER_RE = /^\[Pelago Duty \u00b7 (own|people|unclaimed)(?: \u00b7 ([^\]\n]*))?\]$/
+const HEADER_RE = /^\[Pelago Duty(?: \u00b7 Internal)? \u00b7 (own|people|unclaimed)(?: \u00b7 ([^\]\n]*))?\]$/
 
 /** For a person: what happened, without the words for the agent. */
 export function readDutyNotice(text: string): PelagoNoticeText | null {
