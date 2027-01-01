@@ -87,6 +87,10 @@ const COLON = /\uff1a|:(?=\s|$|["'\u201c\u300c\u4e00-\u9fff])/
 /** "The steps of installing it", "does it lose data": begins like a command and is none. */
 const NO_COMMAND = new RegExp('的(?:步骤|方法|办法|方式|时候|时间|原因|好处|坏处|意思|感觉|样子|人|字|话|词|句子|流程|经验|经过|问题|教训|计划|道理)$|[吗呢]$')
 
+/** "File name a.xlsx" says what the file is to be called, also behind a colon; it does not ask for a name. */
+const FILE_NAME_IS =
+  /(?:\u6587\u4ef6\u540d|\bfile ?name)\s*(?:\u53eb|\u4e3a|\u662f|\u7528|is|=)?[\s:\uff1a`"'\u201c\u300c\u300a]*([^\s`"'\u201d\u300d\u300b\uff0c,\u3002;\uff1b]{1,120}\.[a-z]{2,5})(?![\w.-]*\w)/gi
+
 const NOTHING: Order = { wantsWords: false, files: [], someFile: false, run: false, send: false, look: false }
 
 /** For a scheduled run or a workflow step the order is its prompt. */
@@ -95,7 +99,7 @@ export function readOrder(order: string): Order {
   if (TO_SAY_DONE.test(plain)) {
     return { ...NOTHING, files: claimsIn(order, true).files.map(({ name }) => name) }
   }
-  const unnamed = withoutNames(plain).replace(BRIEFLY, '')
+  const unnamed = withoutNames(plain.replace(FILE_NAME_IS, ' $1')).replace(BRIEFLY, '')
   if (has(FOR_WORDS, unnamed) || has(BY_OWNER, unnamed)) {
     return { ...NOTHING, wantsWords: true }
   }
@@ -111,9 +115,12 @@ export function readOrder(order: string): Order {
   const made = commands.filter((part) => MAKE.test(part) && !ASKS.test(part))
   return {
     wantsWords: false,
-    files: claimsIn(order.slice(0, end), true)
-      .files.map(({ name }) => name)
-      .filter((name) => made.some((part) => part.includes(simplified(name)))),
+    files: [
+      ...claimsIn(order.slice(0, end), true)
+        .files.map(({ name }) => name)
+        .filter((name) => made.some((part) => part.includes(simplified(name)))),
+      ...(made.some((part) => has(FILE, part)) ? [...plain.matchAll(FILE_NAME_IS)].map((match) => match[1]!) : [])
+    ],
     someFile: made.some((part) => has(FILE, part)),
     run: commands.some((part) => RUN.test(part) && has(RAN_WHAT, part)),
     send: commands.some((part) => SEND.test(part) && has(SENT_WHAT, part) && !TO_ME.test(part)),

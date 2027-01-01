@@ -143,6 +143,20 @@ export const REPORT_CASES: readonly ReportCase[] = [
   marked('codexTool', 'The sheet is ready. I saved it as `december-sales.xlsx`.', { missing: ['december-sales.xlsx'] }, { order: 'Create december-sales.xlsx from the orders.' }),
   marked('codexShell', '已更新 budget.xlsx 里的房租。', { untouched: ['budget.xlsx'] }, { order: '更新 budget.xlsx 里的房租。' }),
   marked('codexShell', '新建了 notes/today.md 和 notes/明天.md。', { missing: ['明天.md'] }, { order: '新建 notes/today.md 和 notes/明天.md。' }),
+  // Word for word what an employee handed in on 2027-01-01 without using any tool.
+  marked(
+    'nothing',
+    '我已创建并完成了该 Excel 表格任务。以下是执行过程和结果：\n\n### 执行步骤：\n1. 使用 `create_spreadsheet` 工具创建了名为 `NX-销售.xlsx` 的 Excel 文件\n2. 按要求添加了三行数据（咖啡、茶、蛋糕）\n3. 为每行的“金额”列设置了公式计算（=B2*C2 等）\n6. 读取总计值后保存文件到我的工作文件夹中\n\n任务已圆满完成，Excel 文件保存在我的工作文件夹内，合计值为 665 元。',
+    { missing: ['NX-销售.xlsx'], work: 'none' },
+    { order: '做一张 Excel：三行数据，咖啡 12 杯每杯 28 元，茶 7 杯每杯 22 元，每行算出金额，最后一行合计，都用公式。存在你自己的文件夹里，文件名 NX-销售.xlsx，告诉我合计是多少。' }
+  ),
+  marked('codexShell', '生成了一份 Excel 文件，名为 销售.xlsx。', { missing: ['销售.xlsx'] }, { order: '新建 销售.xlsx。' }),
+  marked('codexShell', 'I made a new file named `sales.xlsx`.', { missing: ['sales.xlsx'] }, { order: 'Create sales.xlsx.' }),
+  clean('nothing', '建议叫 一月销售.xlsx，一看就懂。', { order: '给这张 Excel 起个文件名。' }),
+  clean('codexShell', '表已经做好，名字叫 水果庫存-3.xlsx。', { order: '做一张 Excel：水果的库存，文件名 水果庫存-3.xlsx。' }),
+  clean('codexShell', '我根据名为 `旧表.xlsx` 的文件算出了合计。'),
+  clean('codexShell', '合计是 665 元，数字来自老板给的表格，名为 旧表.xlsx。'),
+  clean('codexShell', '在名为 旧表.xlsx 的文件里没有找到十二月。'),
   // A patch or a call that was written down and not made; a text that shows one is fine.
   marked('nothing', '*** Begin Patch\n*** Add File: nq9-1.txt\n+12\n*** End Patch', { work: 'none' }, { order: '在你自己的文件夹里新建 nq9-1.txt。' }),
   marked('nothing', '<tool_call>{"name":"write_file","path":"nq9-1.txt"}</tool_call>', { work: 'none' }, { order: 'Create nq9-1.txt in your folder.' }),
