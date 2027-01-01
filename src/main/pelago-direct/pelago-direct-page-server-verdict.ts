@@ -88,7 +88,7 @@ export function pageServerVerdict(
     return {
       kind: 'write-again',
       what: 'Started like this, every computer in the network can open the page.',
-      how: `Start it so that only this computer can: \`${start.safe}\`${wait}. ${CHECK_IT(start.port)}`
+      how: `Start it so that only this computer can: \`${start.safe}\`${wait}. ${CHECK_IT(start.port)} If your task is that others open it too, write the address out (0.0.0.0) in the same place; your owner is then asked. Never say that others can open a page that only this computer can.`
     }
   }
   if (start.reach !== 'here') {
