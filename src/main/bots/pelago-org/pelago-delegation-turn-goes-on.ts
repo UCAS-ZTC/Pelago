@@ -6,6 +6,7 @@ import { askedOnce, howToReport, noteAskedOnce } from '../pelago-claims/claims-d
 import { callsPelagoTools } from '../ztc-shared/pelago-calls-tools'
 import { BOT_ORCA_CLI } from '../bot-preamble'
 import { chatGoesOn, knowsOfSendBack } from './pelago-delegation-chat-turn'
+import { answersNotRead } from './pelago-delegation-answer-not-read'
 import { onlyAsksOrAnnounces } from './pelago-delegation-last-words'
 import { resultCheckHeader } from './pelago-delegation-prompts'
 import type { PelagoSupervisorDeps } from './pelago-delegation-supervisor-types'
@@ -88,7 +89,7 @@ export function filesNamedIn(report: Pick<ReportPelagoDelegationInput, 'delivera
   )
 }
 
-/** Throws for a report by a turn that does not know that the task was sent back meanwhile. */
+/** Throws for a report by a turn that does not know that the task was sent back, or its question answered, meanwhile. */
 export async function assertKnowsOfSendBack(
   deps: PelagoSupervisorDeps,
   record: PelagoDelegationRecord,
@@ -96,6 +97,10 @@ export async function assertKnowsOfSendBack(
   now: number
 ): Promise<void> {
   if (await knowsOfSendBack(deps, record, report.sessionId)) {
+    const answers = await answersNotRead(deps, record, report.sessionId)
+    if (answers) {
+      throw new Error(answers)
+    }
     return
   }
   await keepAsLateReport(deps, record, { ...report, sessionId: report.sessionId ?? null, autoCaptured: false }, now)

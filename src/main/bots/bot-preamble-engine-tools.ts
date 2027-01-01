@@ -12,7 +12,7 @@ function companyToolLine(call: string): string {
 }
 
 /** The one way to let the owner see a page an employee made. */
-const SHOW_PAGE_LINE = '- Show a page: `python -m http.server --bind 127.0.0.1`, then give its link.'
+const SHOW_PAGE_LINE = '- Show a page: `python -m http.server --bind 127.0.0.1`; give its link.'
 
 /** Static engine tool lines placed in `## Tools` (independent of live connection state). */
 export function engineStaticToolLines(agent: BotAgent, cli: string): string[] {
@@ -30,7 +30,7 @@ export function engineStaticToolLines(agent: BotAgent, cli: string): string[] {
       '- Office & PDF files (including owner-named files in this chat): use your document, spreadsheet, and presentation tools (`read_file`, edit in place, `verify_presentation`, `undo_file_change`; never a script). For another non-forbidden path, call the tool directly so Pelago asks once. A file you save is delivered in Pelago.',
       companyToolLine('call `company_tool_add`'),
       SHOW_PAGE_LINE,
-      `- Plain files & CLI hygiene: use your own file tools${agent === 'codex' ? ' (`apply_patch` writes and edits)' : ''} rather than shell. Run remaining \`${cli}\` commands one at a time on one line, using \`--from\` or \`-file\` for long text. Details: \`${cli} skills get orca-cli --reference employee-docs-and-web\`.`
+      `- Plain files & CLI hygiene: use your own file tools${agent === 'codex' ? ' (`apply_patch` writes and edits)' : ''} not shell. Run \`${cli}\` commands one at a time on one line, using \`--from\` or \`-file\` for long text. Details: \`${cli} skills get orca-cli --reference employee-docs-and-web\`.`
     ]
   }
   return [

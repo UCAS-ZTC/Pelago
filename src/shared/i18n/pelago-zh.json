@@ -7778,12 +7778,12 @@
         "noAnomalies": "没有异常",
         "openFullModels": "去模型路由中心看完整账单",
         "partialEstimatedNote": "其中约 {{usd}} 为估算金额。",
-        "subscriptionExtraLine": "包月套餐用了 {{count}} 次，不计金额",
-        "subscriptionOnlyLine": "包月套餐用了 {{count}} 次，不计金额",
+        "subscriptionExtraLine": "订阅账号 {{count}} 次，不计金额",
+        "subscriptionOnlyLine": "订阅账号 {{count}} 次，不计金额",
         "table": {
           "day": "日期",
           "notes": "说明",
-          "subCalls": "包月套餐用了 {{count}} 次",
+          "subCalls": "订阅账号 {{count}} 次",
           "unpricedCalls": "{{count}} 次未设价"
         },
         "thisWeek": "本周",

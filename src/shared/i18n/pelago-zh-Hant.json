@@ -7778,12 +7778,12 @@
         "noAnomalies": "沒有異常",
         "openFullModels": "前往模型路由中心看完整帳單",
         "partialEstimatedNote": "其中約 {{usd}} 為估算金額。",
-        "subscriptionExtraLine": "包月方案用了 {{count}} 次，不計金額",
-        "subscriptionOnlyLine": "包月方案用了 {{count}} 次，不計金額",
+        "subscriptionExtraLine": "訂閱帳號 {{count}} 次，不計金額",
+        "subscriptionOnlyLine": "訂閱帳號 {{count}} 次，不計金額",
         "table": {
           "day": "日期",
           "notes": "說明",
-          "subCalls": "包月方案用了 {{count}} 次",
+          "subCalls": "訂閱帳號 {{count}} 次",
           "unpricedCalls": "{{count}} 次未設價"
         },
         "thisWeek": "本週",
