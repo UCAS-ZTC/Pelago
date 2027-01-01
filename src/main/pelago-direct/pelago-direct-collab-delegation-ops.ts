@@ -78,7 +78,13 @@ export async function reportCollabDelegation(
     ok: true,
     delegationId: delegation.delegationId,
     status: delegation.status,
-    settledAt: delegation.settledAt
+    settledAt: delegation.settledAt,
+    // The owner reads the closing words in the chat of a task they gave; a colleague reads the report alone.
+    ...(delegation.issuerBotId !== null &&
+    delegation.status === 'submitted' &&
+    delegation.assigneeSessionId === sessionId
+      ? { turnEnds: true as const }
+      : {})
   }
 }
 
