@@ -2,7 +2,7 @@
 import type { PelagoAutomationNeedsOwnerRecord } from '../../../shared/automations/history/automation-run-outcome'
 import { isFinalAutomationRunStatus } from '../../../shared/automations/history/automation-run'
 import { wasRunStopped } from '../../../shared/automations/history/automation-run-stopped'
-import { isDelegationInProgress } from '../../../shared/ztc-bots/pelago-delegation-in-progress'
+import { isDelegationInProgress, isDelegationToResume } from '../../../shared/ztc-bots/pelago-delegation-in-progress'
 import type { PelagoDelegationRecord } from '../../../shared/ztc-bots/pelago-delegation-contract'
 import type {
   PelagoMatterOwnerWaits,
@@ -114,6 +114,16 @@ export function countRunning({ tasks, workflows, root, isChatWorking, sheets, qu
   )
 }
 
+/** The chats of this matter the owner can have resumed. */
+export function resumesOf({ tasks, root, isChatToResume }: MatterRecords): string[] {
+  return [
+    ...new Set([
+      ...(root.kind === 'chat' && isChatToResume ? [root.order.sessionId] : []),
+      ...tasks.flatMap(({ task }) => (isDelegationToResume(task) ? (task.liveProgress?.resumeSessionIds ?? []) : []))
+    ])
+  ]
+}
+
 function endOf({ root, tasks }: MatterRecords): 'done' | 'failed' | 'stopped' {
   const all = (match: (task: PelagoDelegationRecord) => boolean): boolean =>
     tasks.length > 0 && tasks.every(({ task }) => match(task))
@@ -141,6 +151,9 @@ export function stateOf(
 ): PelagoMatterState {
   if (Object.values(owner).some((list) => list.length > 0)) {
     return 'needs_owner'
+  }
+  if (resumesOf(records).length > 0) {
+    return 'to_resume'
   }
   if (others.some((wait) => wait.kind === 'handle')) {
     return 'stuck'

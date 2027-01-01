@@ -20,7 +20,7 @@ export function PelagoBriefingEmergencyStopButton({
 }): React.JSX.Element {
   const t = useTranslate()
   const [stopOpen, setStopOpen] = useState(false)
-  const { saving, stopAll } = controller
+  const { status, saving, refresh, stopAll } = controller
 
   return (
     <>
@@ -30,7 +30,10 @@ export function PelagoBriefingEmergencyStopButton({
         variant="outline"
         disabled={offline || saving}
         data-pelago-briefing-emergency-stop="running"
-        onClick={() => setStopOpen(true)}
+        onClick={() => {
+          void refresh()
+          setStopOpen(true)
+        }}
       >
         <Pause className="size-3.5" aria-hidden />
         <span>{t('pelago.briefing.emergencyStop.stopLabel', 'Stop automatic runs')}</span>
@@ -38,6 +41,7 @@ export function PelagoBriefingEmergencyStopButton({
       <AutomationEmergencyStopConfirmDialog
         open={stopOpen}
         busy={saving}
+        ownRunsGoOn={status?.ownRunsGoOn}
         onOpenChange={setStopOpen}
         onConfirm={async ({ stopRunning }) => {
           const ok = await stopAll({ stopRunning })

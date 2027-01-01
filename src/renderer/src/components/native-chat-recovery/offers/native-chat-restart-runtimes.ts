@@ -23,6 +23,10 @@ const empty: readonly string[] = []
 const emptySnapshot = () => empty
 const noSubscribe = () => () => {}
 
+/** The one place that resumes work on this computer; absent for a server that is not connected. */
+export const nativeChatRestartStoreOf = (target: RuntimeClientTarget): NativeChatRestartStore | undefined =>
+  target.kind === 'local' ? localNativeChatRestartStore : stores.get(target.environmentId)
+
 /** Consumers only subscribe; enrollment and discovery belong to the lifecycle effect. */
 export function useNativeChatTargetRestartResuming(target: RuntimeClientTarget) {
   const owner = () =>

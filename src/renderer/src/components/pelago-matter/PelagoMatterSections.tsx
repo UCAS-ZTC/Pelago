@@ -9,7 +9,7 @@ import type {
   PelagoMatterFile,
   PelagoMatterPart
 } from '../../../../shared/ztc-bots/pelago-matter-contract'
-import { isDelegationInProgress } from '../../../../shared/ztc-bots/pelago-delegation-in-progress'
+import { isDelegationOpen } from '../../../../shared/ztc-bots/pelago-delegation-in-progress'
 import type { ZtcEvidenceRef } from '../../../../shared/ztc-bots/pelago-verified-artifact-contract'
 import { PelagoDeliverableFileChip } from '../pelago-org/PelagoDeliverableFileChip'
 import { PelagoClaimsMarkNote } from '../pelago-org/PelagoClaimsMarkNote'
@@ -95,7 +95,7 @@ export function PelagoMatterWaits({ waits }: { waits: PelagoMatterDetails['waits
 
 /** What a part does at the moment, or what went wrong with it. */
 export function partNowWords(part: PelagoMatterPart, t: ReturnType<typeof useTranslate>): string {
-  if (isDelegationInProgress(part)) {
+  if (isDelegationOpen(part)) {
     return formatDelegationNowDoing({ status: part.status, progressNote: null, liveProgress: part.progress }, t)
   }
   return part.status === 'failed' && part.error ? formatLocalizedDelegationNote(t, part.error) : ''
@@ -135,7 +135,7 @@ export function PelagoMatterParts({
       <ul data-pelago-matter-parts={parts.length} className="flex min-w-0 flex-col">
         {shown.map((part) => {
           // What it waits for says more than that it is in progress.
-          const waiting = isDelegationInProgress(part) ? formatDelegationWaitingLabel(part.progress, t) : null
+          const waiting = isDelegationOpen(part) ? formatDelegationWaitingLabel(part.progress, t) : null
           const now = waiting ? '' : partNowWords(part, t)
           const state =
             waiting ??
@@ -213,7 +213,7 @@ export function PelagoMatterProgress({
   const isTold =
     Boolean(only?.progress?.waitingOnKind) &&
     events.some((event) => event.outcome === 'open' && (event.kind === 'sheet' || event.kind === 'question'))
-  const doing = only && !isTold && isDelegationInProgress(only) ? partNowWords(only, t) : ''
+  const doing = only && !isTold && isDelegationOpen(only) ? partNowWords(only, t) : ''
   const shown = isOpen ? events : events.slice(-(SHOWN_EVENTS - (doing ? 1 : 0)))
   const rows = [
     ...shown.map((event) => ({

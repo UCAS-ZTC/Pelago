@@ -73,6 +73,22 @@ afterEach(() => {
 })
 
 describe('AutomationEmergencyStop UI', () => {
+  it('says that runs the owner started go on, only while there is one and the tick would seem to end it', () => {
+    const draw = (ownRunsGoOn?: boolean) =>
+      render(<AutomationEmergencyStopHeaderButton controller={makeController({ ...RUNNING_STATUS, ownRunsGoOn })} />)
+    const openWindow = (): void => void fireEvent.click(document.querySelector('[data-emergency-stop-header-stop]')!)
+    const sentence = () => screen.queryByText('Runs you started yourself keep going.')
+    draw()
+    openWindow()
+    expect(sentence()).toBeNull()
+    cleanup()
+    draw(true)
+    openWindow()
+    expect(sentence()).not.toBeNull()
+    fireEvent.click(screen.getByRole('checkbox'))
+    expect(sentence()).toBeNull()
+  })
+
   it('opens confirmation dialog with checked-by-default "also stop running" and submits stopAll', async () => {
     const stopAll = vi.fn(async () => true)
     const ctrl = makeController(RUNNING_STATUS, { stopAll })

@@ -9,11 +9,12 @@ import type { ZtcDashboardSection } from '@/store/slices/ui/ui-slice-contract-co
 import type { Bot } from '../../../../shared/bot-types'
 import { buildDepartmentTreeNodes } from '../../../../shared/ztc-bots/pelago-department-tree'
 import { delegationBriefingCardId } from '../../../../shared/ztc-bots/pelago-delegation-contract'
-import { isDelegationInProgress } from '../../../../shared/ztc-bots/pelago-delegation-in-progress'
+import { isDelegationInProgress, isDelegationOpen, isDelegationToResume } from '../../../../shared/ztc-bots/pelago-delegation-in-progress'
 import { finopsPeriodOf } from '../../../../shared/ztc-bots/pelago-finops-period'
 import type { PelagoRoutableTier } from '../../../../shared/ztc-bots/pelago-model-registry-schema'
 import { orgTermForCount } from '../../../../shared/ztc-bots/pelago-org-term-words'
 import type { PelagoOrgRpcTarget, PelagoOrgStateSnapshot } from '../pelago-org/pelago-org-client'
+import { PelagoResumeButton } from '../pelago-org/PelagoResumeButton'
 import { departmentAccentBarClass, usePelagoOrgTerminology } from '../pelago-org/pelago-org-display'
 import {
   formatDelegationElapsed,
@@ -65,20 +66,21 @@ export function PelagoHomeBentoSideStack({
   const terms = usePelagoOrgTerminology(orgState?.orgTerminology, hostId)
   const departments = useMemo(() => orgState?.departments ?? [], [orgState?.departments])
   const deptTree = useMemo(() => buildDepartmentTreeNodes(departments, bots), [departments, bots])
-  const runningDelegations = useMemo(
-    () =>
-      (orgState?.delegations ?? []).filter(isDelegationInProgress),
+  // What waits to be resumed stays in the list, where it can be resumed, but is not counted as in progress.
+  const openDelegations = useMemo(
+    () => (orgState?.delegations ?? []).filter(isDelegationOpen),
     [orgState?.delegations]
   )
   // Avoid duplicating tasks already rendered as Executive Briefing Cards in PelagoCardsSection.
   const nonDuplicatedTasks = useMemo(
     () =>
-      runningDelegations.filter(
-        (d) => !briefingCardIds?.has(delegationBriefingCardId(d.delegationId))
+      openDelegations.filter(
+        // A card says that its task waits to be resumed, but only here it can be resumed.
+        (d) => isDelegationToResume(d) || !briefingCardIds?.has(delegationBriefingCardId(d.delegationId))
       ),
-    [runningDelegations, briefingCardIds]
+    [openDelegations, briefingCardIds]
   )
-  const activeDelegations = runningDelegations.length
+  const activeDelegations = openDelegations.filter(isDelegationInProgress).length
   const botNameById = useMemo(() => new Map(bots.map((b) => [b.id, b.name])), [bots])
   const { data: finops, error: finopsError } = usePelagoFinopsPreview({
     hostId,
@@ -242,6 +244,9 @@ export function PelagoHomeBentoSideStack({
                         <Badge variant="warning">
                           {waitingLabel}
                         </Badge>
+                      ) : null}
+                      {isDelegationToResume(task) ? (
+                        <PelagoResumeButton target={target} sessionIds={task.liveProgress?.resumeSessionIds} />
                       ) : null}
                       {elapsed ? (
                         <span className="text-3xs text-muted-foreground tabular-nums">

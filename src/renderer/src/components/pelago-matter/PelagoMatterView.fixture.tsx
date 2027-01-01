@@ -29,6 +29,7 @@ const NO_ACTIONS: PelagoMatterViewActions = {
   onInspect: () => {},
   onInstruct: async () => ({ outcome: 'now', name: '林知夏' }),
   onAnswer: async () => true,
+  onResume: () => {},
   onStop: () => {},
   onRetry: () => {}
 }

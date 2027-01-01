@@ -16,6 +16,7 @@ import {
   resolveOptionalBotsRoot,
   sweepExpiredDelegationSharedFiles
 } from './pelago-delegation-shared-files-cleanup'
+import { markDelegationStalled, stallNote } from './pelago-delegation-stalled'
 import type { PelagoSupervisorDeps } from './pelago-delegation-supervisor'
 import {
   SUBMITTED_REVIEW_ESCALATE_MS,
@@ -47,6 +48,7 @@ export async function sweepStalledPelagoDelegations(
 ): Promise<PelagoDelegationRecord[]> {
   const store = deps.store()
   const candidates = await store.listStallCandidates(now)
+  const toResume = candidates.length > 0 ? await deps.readTasksToResume?.() : undefined
   const updated: PelagoDelegationRecord[] = []
   const runLocked = <T>(delegationId: string, fn: () => Promise<T>): Promise<T> =>
     withDelegationLock ? withDelegationLock(delegationId, fn) : fn()
@@ -73,15 +75,12 @@ export async function sweepStalledPelagoDelegations(
       const hasActiveWorkers = Boolean(
         candidate.assigneeSessionId && deps.hasActiveWorkersForSession(candidate.assigneeSessionId)
       )
-      if (hasOpenChildren || hasActiveWorkers) {
+      // Cut off by the end of the app: begun anew in another chat, it would be done twice once the owner has it resumed.
+      if (hasOpenChildren || hasActiveWorkers || toResume?.has(candidate.delegationId)) {
         await store.touchDelegationActivity(candidate.delegationId, now)
         return
       }
-      const elapsedMin = Math.max(
-        1,
-        Math.round((now - candidate.lastActivityAt - (candidate.waitingPausedMs ?? 0)) / 60_000)
-      )
-      const stallErr = `No progress for ${elapsedMin} minutes (timeout ${Math.round(candidate.timeoutMs / 60_000)}m).`
+      const stallErr = stallNote(candidate, now)
       const assignee = deps.listBots().find((b) => b.id === candidate.assigneeBotId) ?? null
       if (assignee && !assignee.paused && deps.resolveDelegationRetry) {
         const retryRoute = await deps
@@ -157,47 +156,9 @@ export async function sweepStalledPelagoDelegations(
           }
         }
       }
-      const stalled = await store.updateDelegation(
-        candidate.delegationId,
-        {
-          status: 'stalled',
-          stallNotifiedAt: now,
-          lastError: stallErr
-        },
-        now,
-        ['assigned', 'in_progress', 'rejected']
-      )
-      if (!stalled) {
-        return
-      }
-      updated.push(stalled)
-      await deps.syncDelegationBriefingCard?.(stalled).catch(() => undefined)
-      await deps.emitEvent({
-        type: 'delegation.stalled',
-        source: `bot:${candidate.assigneeBotId}`,
-        subject: candidate.delegationId,
-        actorBotId: candidate.assigneeBotId,
-        payload: {
-          delegationId: candidate.delegationId,
-          elapsedMinutes: elapsedMin,
-          reason: stalled.lastError ?? 'Timed out'
-        },
-        result: {
-          ok: false,
-          status: 'stalled',
-          elapsedMinutes: elapsedMin,
-          reason: stalled.lastError ?? 'Timed out'
-        }
-      })
-      const stallReason = stalled.lastError ?? 'Timed out'
-      await abortBatchSiblingsOnFailFast(deps, stalled, stallReason, now)
-      const barrierStatus = await notifyBatchBarrierIfComplete(deps, stalled, now)
-      if (
-        barrierStatus !== 'fired' &&
-        barrierStatus !== 'deferred' &&
-        !(barrierStatus === 'already_notified' && stalled.revisionCount === 0)
-      ) {
-        await wakeDelegationSuperior(deps, stalled, 'stalled', stallReason)
+      const stalled = await markDelegationStalled(deps, candidate, stallErr, now)
+      if (stalled) {
+        updated.push(stalled)
       }
     })
   }

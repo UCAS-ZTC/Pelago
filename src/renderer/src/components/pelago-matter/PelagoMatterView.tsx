@@ -1,6 +1,6 @@
 // The page of one matter as the owner sees it; what its buttons do is given to it.
 import { useId, useRef, useState } from 'react'
-import { MessageSquare, MessageSquarePlus, Square, Workflow } from 'lucide-react'
+import { MessageSquare, MessageSquarePlus, RotateCcw, Square, Workflow } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { useTranslate } from '@/i18n/use-translate'
@@ -33,6 +33,7 @@ import { matterMetaWords, matterStateWords, unreadWords } from './pelago-matter-
 
 const STATE_LOOK: Record<PelagoMatterState, React.ComponentProps<typeof Badge>['variant']> = {
   needs_owner: 'warning',
+  to_resume: 'warning',
   stuck: 'destructive',
   waiting: 'secondary',
   running: 'secondary',
@@ -53,6 +54,8 @@ export type PelagoMatterViewActions = {
   onInstruct: (text: string) => Promise<PelagoMatterInstructResult>
   /** True when the answer reached who asked. */
   onAnswer: (questionId: string, text: string) => Promise<boolean>
+  /** Has everything of it resumed that the end of the app cut off. */
+  onResume: () => void
   onStop: () => void
   onRetry: () => void
 }
@@ -226,6 +229,12 @@ export function PelagoMatterView({
         />
       ) : (
         <footer className="flex min-w-0 shrink-0 flex-wrap items-center gap-2" data-pelago-matter-actions="">
+          {matter.resumes?.length ? (
+            <Button type="button" size="toolbar" data-pelago-resume={matter.resumes.length} onClick={actions.onResume}>
+              <RotateCcw className="size-3.5" aria-hidden />
+              <span>{t('pelago.resume.action', 'Resume')}</span>
+            </Button>
+          ) : null}
           {matter.canInstruct && holder ? (
             <Button type="button" size="toolbar" variant="secondary" onClick={() => setIsInstructing(true)}>
               <MessageSquarePlus className="size-3.5" aria-hidden />

@@ -39,6 +39,7 @@ import { sendWorkMessageToBot } from './pelago-work-message'
 import { buildQuestionRuntimeDeps } from './pelago-delegation-question-runtime-deps'
 import { createMatterStopPorts } from './pelago-matter-stop-ports'
 import type { PelagoOrgRemote } from './pelago-org-ops'
+import { readTasksToResume } from './pelago-tasks-to-resume'
 
 async function cancelSingleStructuredSession(sessionId: string): Promise<void> {
   stopToolRequestsOfSession(sessionId)
@@ -244,6 +245,7 @@ export function buildPelagoSupervisorDeps(input: {
     },
     getArtifactSummaries: (artifactIds) =>
       input.runtime().pelagoArtifacts.getManySummaries([...artifactIds]).catch(() => []),
+    readTasksToResume: () => readTasksToResume(input.runtime()),
     syncDelegationBriefingCard: (delegation) =>
       syncOwnerDelegationBriefingCard(
         {
@@ -252,6 +254,7 @@ export function buildPelagoSupervisorDeps(input: {
           upsertCard: (card) => input.runtime().botCards.upsert(card),
           removeCard: (ownerBotId, cardId) => input.runtime().botCards.remove(ownerBotId, cardId),
           readUiLanguage: input.readUiLanguage,
+          readTasksToResume: () => readTasksToResume(input.runtime()),
           getArtifactSummaries: (artifactIds) =>
             input.runtime().pelagoArtifacts.getManySummaries([...artifactIds]).catch(() => []),
           collectVaultSecrets: () => collectActiveModelFabricVaultSecrets().catch(() => [])

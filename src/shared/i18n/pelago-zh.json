@@ -3585,7 +3585,8 @@
           "quotaStepUntil": "{{agent}} 的额度已用完，{{until}} 恢复。这个工作流步骤指定了模型，可在工作流中修改。",
           "quotaBudget": "{{agent}} 的额度已用完。预算已用完，不再换用其他模型，可在模型路由中心修改。",
           "quotaBudgetUntil": "{{agent}} 的额度已用完，{{until}} 恢复。预算已用完，不再换用其他模型，可在模型路由中心修改。",
-          "recordsBusy": "暂时无法读取记录，请稍后重试。"
+          "recordsBusy": "暂时无法读取记录，请稍后重试。",
+          "notResumed": "Pelago 关闭时中断，未恢复。"
         },
         "inBatch": "同一批任务 · {{policy}}",
         "filterRecent": "最近",
@@ -7957,7 +7958,9 @@
           "ownerApproval": "等你审批",
           "subordinate": "等 {{name}} 处理",
           "belowApproval": "{{name}} 等你审批",
-          "belowAnswer": "{{name}} 等你回答"
+          "belowAnswer": "{{name}} 等你回答",
+          "resume": "待恢复",
+          "belowResume": "{{name}} 待恢复"
         },
         "activity": {
           "writingFile": "正在写 {{file}}",
@@ -7969,7 +7972,8 @@
           "assigningSubtasks": "正在分配子任务",
           "reported": "已汇报，等待验收",
           "accepted": "已完成并验收",
-          "working": "正在处理任务"
+          "working": "正在处理任务",
+          "cutOff": "Pelago 关闭时中断，恢复后继续。"
         },
         "question": {
           "externalContentBadge": "含外部内容",
@@ -8012,7 +8016,8 @@
         "correctedMeanwhile": "这份汇报刚刚更正过，现在显示的是新的内容。看过后再点一次「验收通过」。",
         "earlierReport": "更正前的汇报 · {{time}}",
         "lateReport": "退回后提交，未采纳 · {{time}}",
-        "earlierFiles": "当时交付的文件：{{names}}"
+        "earlierFiles": "当时交付的文件：{{names}}",
+        "chatSummaryToResume": "{{count}} 项待恢复"
       },
       "role": {
         "chief": "总助",
@@ -12391,6 +12396,11 @@
         "unreachable": "未发送：无法连接这个事项的对话。"
       },
       "runsFine": "近 {{count}} 次均正常"
+    },
+    "resume": {
+      "action": "恢复",
+      "busy": "正在恢复其他工作，请稍后再试。",
+      "gone": "这项工作已无法恢复。"
     }
   },
   "crashReport": {
@@ -12540,7 +12550,8 @@
       "proposalEffectStopAll": "停下所有定时任务、事件触发和自动工作流，并同时停掉正在跑的自动任务。",
       "proposalEffectResumeCatchUp": "恢复自动运行，并逐条补做停下期间留存的 {{count}} 件事项。重复定时任务不会补跑错过的次数。",
       "proposalEffectResumeDiscard": "恢复自动运行，并放弃停下期间留存的 {{count}} 件事项。重复定时任务不会补跑错过的次数。",
-      "proposalEffectResumePlain": "恢复自动运行。重复定时任务会等下一次正常时间再跑，不会补跑错过的次数。"
+      "proposalEffectResumePlain": "恢复自动运行。重复定时任务会等下一次正常时间再跑，不会补跑错过的次数。",
+      "ownRunsGoOn": "你手动启动的运行会继续。"
     },
     "unifiedRuns": {
       "kind": {

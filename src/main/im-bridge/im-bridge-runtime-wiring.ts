@@ -5,6 +5,7 @@ import type { PelagoDigestLocale } from '../../shared/ztc-bots/pelago-operating-
 import { MAX_OWNER_PROPOSALS } from '../../shared/ztc-bots/pelago-owner-waiting-contract'
 import { botOfSessionOrPersona } from '../bots/bot-session-tabs'
 import { requireStructuredHost } from '../bots/bot-structured-host'
+import { enrichDelegationsWithLiveProgress } from '../bots/pelago-org/pelago-delegation-live-progress'
 import { listDelegationsForWindow } from '../bots/pelago-org/pelago-delegations-for-window'
 import { resolveHostDigestLocale } from '../bots/pelago-org/pelago-operating-digest-labels'
 import { DIGEST_SCHEDULED_REUSE_TTL_MS, generatePelagoOperatingDigestOnHost } from '../bots/pelago-org/pelago-operating-digest-service'
@@ -36,6 +37,10 @@ export function resolveRuntimeDigestLocale(runtime: OrcaRuntimeService): PelagoD
   // Always delegate to the single shared host locale resolver so Desktop & IM Bridge digest cache keys never diverge.
   return resolveHostDigestLocale(runtime)
 }
+
+/** With what each waits for, so that a chat app counts as in progress what the window does. */
+const listTasks = async (runtime: OrcaRuntimeService) =>
+  enrichDelegationsWithLiveProgress(runtime, await listDelegationsForWindow(runtime.pelagoOrg, { limit: 100 }))
 
 export function createRuntimeImBridgeTransports(args: {
   configStore: ImBridgeConfigStore
@@ -192,7 +197,7 @@ export function createRuntimeImBridgeCommandRouter(args: {
     pairing: args.pairing,
     listBots: () => args.runtime().bots.list(),
     listDepartments: () => args.runtime().pelagoOrg.listDepartments(),
-    listDelegations: () => listDelegationsForWindow(args.runtime().pelagoOrg, { limit: 100 }),
+    listDelegations: () => listTasks(args.runtime()),
     listPendingProposals: () => args.runtime().pelagoOrg.listOwnerProposals(MAX_OWNER_PROPOSALS),
     listPendingExternalCliAsks: () => Promise.resolve(agentHookServer.externalPreToolUseGate.listPendingAsks()),
     decideProposal: (input) => decideAndApplyPelagoProposal(args.runtime(), { ...input, origin: 'im-bridge' }),
@@ -263,7 +268,7 @@ export function createRuntimeImBridgeBriefingScheduler(args: {
   return new ImBridgeBriefingScheduler({
     readConfig: async () => (await args.configStore.readConfig()).config,
     listBots: () => args.runtime().bots.list(),
-    listDelegations: () => listDelegationsForWindow(args.runtime().pelagoOrg, { limit: 100 }),
+    listDelegations: () => listTasks(args.runtime()),
     listPendingProposals: () => args.runtime().pelagoOrg.listOwnerProposals(MAX_OWNER_PROPOSALS),
     listRecentEvents: async (sinceMs, limit) =>
       (await args.runtime().ztcEvents.engine.listEvents({ limit })).filter(

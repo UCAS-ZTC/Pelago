@@ -166,6 +166,7 @@ export function PelagoDelegationsCard({
                 <PelagoDelegationRow
                   key={item.delegationId}
                   item={item}
+                  target={target}
                   issuerName={issuerName}
                   assigneeName={assigneeName}
                   canOpenLocalFile={target.kind === 'local'}

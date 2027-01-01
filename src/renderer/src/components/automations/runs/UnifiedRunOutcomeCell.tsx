@@ -54,6 +54,9 @@ export function unifiedRunOutcomeLabel(
   if (isAnswered) {
     return t('automations.unifiedRuns.outcome.answered', 'Answered')
   }
+  if (waitingFor?.kind === 'resume') {
+    return t('pelago.org.delegation.waiting.resume', 'Waiting to resume')
+  }
   if (waitingFor) {
     return waitingFor.kind === 'review'
       ? t('automations.unifiedRuns.outcome.waitingReview', 'Waiting on {{name}} to review', {
@@ -196,7 +199,9 @@ export function UnifiedRunOutcomeCell({
   )
 
   const toneClass = waitingFor
-    ? 'text-muted-foreground'
+    ? waitingFor.kind === 'resume'
+      ? 'text-status-warning-text font-medium'
+      : 'text-muted-foreground'
     : outcome === 'done'
       ? 'text-status-success'
       : outcome === 'needs_owner'

@@ -703,7 +703,8 @@
           "quotaStepUntil": "{{agent}} has no quota left until {{until}}. This workflow step names its model; change it in the workflow.",
           "quotaBudget": "{{agent}} has no quota left. The budget is used up, so no other model is started; change it in Model Routing Center.",
           "quotaBudgetUntil": "{{agent}} has no quota left until {{until}}. The budget is used up, so no other model is started; change it in Model Routing Center.",
-          "recordsBusy": "Pelago could not read its records just now. Try again in a moment."
+          "recordsBusy": "Pelago could not read its records just now. Try again in a moment.",
+          "notResumed": "It was cut off when Pelago closed and was not resumed."
         },
         "inBatch": "Part of a batch · {{policy}}",
         "cancel": "Stop this matter",
@@ -4344,7 +4345,9 @@
           "ownerApproval": "Waiting for your approval",
           "subordinate": "Waiting on {{name}}",
           "belowApproval": "{{name}} waits for your approval",
-          "belowAnswer": "{{name}} waits for your answer"
+          "belowAnswer": "{{name}} waits for your answer",
+          "resume": "Waiting to resume",
+          "belowResume": "{{name}} waits to resume"
         },
         "activity": {
           "writingFile": "Writing {{file}}",
@@ -4356,7 +4359,8 @@
           "assigningSubtasks": "Assigning subtasks",
           "reported": "Reported, waiting for review",
           "accepted": "Completed and accepted",
-          "working": "Working on task"
+          "working": "Working on task",
+          "cutOff": "Cut off when Pelago closed. Resume it to go on."
         },
         "question": {
           "externalContentBadge": "Includes external content",
@@ -4399,7 +4403,8 @@
         "correctedMeanwhile": "This report was just corrected. Here is the new one: look at it, then accept it.",
         "earlierReport": "Report before the correction · {{time}}",
         "lateReport": "Came after it was sent back, does not count · {{time}}",
-        "earlierFiles": "Files named then: {{names}}"
+        "earlierFiles": "Files named then: {{names}}",
+        "chatSummaryToResume": "{{count}} waiting to resume"
       },
       "role": {
         "chief": "Chief",
@@ -8778,6 +8783,11 @@
         "unreachable": "Not sent: the chat of this matter cannot be reached."
       },
       "runsFine": "last {{count}} fine"
+    },
+    "resume": {
+      "action": "Resume",
+      "busy": "Other work is being resumed. Try again in a moment.",
+      "gone": "This work can no longer be resumed."
     }
   },
   "crashReport": {
@@ -8902,7 +8912,8 @@
       "proposalEffectStopAll": "Stops all scheduled tasks, event triggers, and automatic workflows, and stops automatic runs currently in progress.",
       "proposalEffectResumeCatchUp": "Resumes automatic runs and catches up {{count}} held items one by one. Repeating schedules will not catch up missed runs.",
       "proposalEffectResumeDiscard": "Resumes automatic runs and skips {{count}} held items. Repeating schedules will not catch up missed runs.",
-      "proposalEffectResumePlain": "Resumes automatic runs. Repeating schedules will wait for their next normal time and will not catch up missed runs."
+      "proposalEffectResumePlain": "Resumes automatic runs. Repeating schedules will wait for their next normal time and will not catch up missed runs.",
+      "ownRunsGoOn": "Runs you started yourself keep going."
     },
     "unifiedRuns": {
       "kind": {

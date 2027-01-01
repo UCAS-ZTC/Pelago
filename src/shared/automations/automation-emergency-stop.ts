@@ -57,6 +57,8 @@ export type AutomationEmergencyStopStatusResponse = AutomationEmergencyStopState
   heldEventsCount: number
   heldOnceCount: number
   heldItems: EmergencyStopHeldItemSummary[]
+  /** Something the owner started by hand is at work; stopping everything automatic leaves it alone. */
+  ownRunsGoOn?: boolean
 }
 
 export type AutomationEmergencyStopSetResult =

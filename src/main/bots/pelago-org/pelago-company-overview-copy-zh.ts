@@ -122,7 +122,9 @@ export const COMPANY_OVERVIEW_COPY_ZH: CompanyOverviewCopy = {
     olderFailedOne: '（另有 {{count}} 项更早的失败）',
     olderFailedOther: '（另有 {{count}} 项更早的失败）',
     heading:
-      '2. 委派：进行中 {{inProgress}}、超期未动 {{overdue}}、等验收 {{awaiting}}、失败 {{failed}}{{older}}',
+      '2. 委派：进行中 {{inProgress}}、超期未动 {{overdue}}、等验收 {{awaiting}}、失败 {{failed}}{{toResume}}{{older}}',
+    headingToResume: '、待恢复 {{count}}',
+    bucketToResume: '待恢复',
     bucketOverdue: '超期未动',
     bucketFailed: '失败',
     bucketAwaiting: '等验收',

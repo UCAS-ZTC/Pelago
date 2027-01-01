@@ -59,7 +59,7 @@ export function formatCliDelegationListRow(item: PelagoDelegationRecord): string
   if (lp?.note && lp.source !== 'status') {
     parts.push(`now="${lp.note}"`)
   }
-  if (lp?.waitingOnName || lp?.waitingOnKind === 'owner_answer') {
+  if (lp?.waitingOnName || lp?.waitingOnKind === 'owner_answer' || lp?.waitingOnKind === 'resume') {
     parts.push(`waiting=${lp.waitingOnName ?? 'owner'}`)
   }
   if (item.batchId) {

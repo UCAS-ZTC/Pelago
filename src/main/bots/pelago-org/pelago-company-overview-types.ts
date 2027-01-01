@@ -41,6 +41,8 @@ export type OverviewDelegationBucket = {
 
 export type OverviewDelegationsSection = OverviewSectionUnread & {
   inProgress: OverviewDelegationBucket
+  /** Cut off by the end of the app; the owner can have them resumed. */
+  toResume?: OverviewDelegationBucket
   overdue: OverviewDelegationBucket
   awaitingAcceptance: OverviewDelegationBucket
   failed: OverviewDelegationBucket

@@ -18,6 +18,7 @@ import {
   type UnifiedRunTimeRange
 } from '../../../shared/automations/unified-run-history'
 import { englishTranslate } from '../../../shared/i18n/english-translate'
+import { readTasksToResume } from '../../bots/pelago-org/pelago-tasks-to-resume'
 import { readZtcSharedDefaults } from '../../bots/ztc-shared/ztc-shared-defaults-and-skills'
 import { getRuntimeDesktopSurface } from '../../runtime/construction/runtime-desktop-surface'
 import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
@@ -75,11 +76,12 @@ export async function queryUnifiedRunHistory(
 
   const bots = runtime.bots?.enabled?.() ? runtime.bots.list() : (runtime.bots?.list?.() ?? [])
   const botNameById = new Map(bots.map((b) => [b.id, b.name]))
-  const [departments, policy, secrets, needsOfRuns] = await Promise.all([
+  const [departments, policy, secrets, needsOfRuns, toResume] = await Promise.all([
     runtime.pelagoOrg?.listDepartments?.().catch(() => []) ?? Promise.resolve([]),
     readZtcSharedDefaults().then((d) => d.governancePolicy).catch(() => 'balanced' as const),
     callerBot ? collectUnifiedRedactionSecrets(runtime) : Promise.resolve([] as string[]),
-    runtime.pelagoOrg?.automationGuards?.listNeedsOfRuns?.().catch(() => []) ?? []
+    runtime.pelagoOrg?.automationGuards?.listNeedsOfRuns?.().catch(() => []) ?? [],
+    readTasksToResume(runtime)
   ])
   const isAnswered = createAnsweredRuns(needsOfRuns)
   const scope = resolveUnifiedRunCallerScope({ callerBot, bots, departments, policy, secrets })
@@ -188,7 +190,7 @@ export async function queryUnifiedRunHistory(
   const delPromise = (async () => {
     const todayItems: UnifiedRunItem[] = []
     const mapOne = (del: Awaited<ReturnType<typeof runtime.pelagoOrg.listDelegationsKeyset>>[number]) => {
-      const item = mapDelegationToUnified({ delegation: del, botNameById, now, scrub: scope.scrub, translate })
+      const item = mapDelegationToUnified({ delegation: del, botNameById, now, scrub: scope.scrub, translate, isToResume: toResume.has(del.delegationId) })
       return isUnifiedItemVisibleInScope(item, scope, {
         delegationAssigneeBotId: del.assigneeBotId,
         delegationIssuerBotId: del.issuerBotId
@@ -285,12 +287,10 @@ export async function queryUnifiedRunHistory(
   })
 
   const [pipeRes, delRes, evtRes] = await Promise.all([pipePromise, delPromise, evtPromise])
-  const evtItems = evtRes.pageTagged
-    .filter((t) => !(t.spawnedPipeId && pipeRes.seenRunIds.has(t.spawnedPipeId)))
-    .map((t) => t.item)
-  const evtTodayItems = evtRes.todayTagged
-    .filter((t) => !(t.spawnedPipeId && pipeRes.seenRunIds.has(t.spawnedPipeId)))
-    .map((t) => t.item)
+  const withoutShownTwice = (tagged: readonly TaggedEvt[]): UnifiedRunItem[] =>
+    tagged.filter((t) => !(t.spawnedPipeId && pipeRes.seenRunIds.has(t.spawnedPipeId))).map((t) => t.item)
+  const evtItems = withoutShownTwice(evtRes.pageTagged)
+  const evtTodayItems = withoutShownTwice(evtRes.todayTagged)
 
   for (const item of [...autoTodayItems, ...pipeRes.todayItems, ...delRes.todayItems, ...evtTodayItems]) {
     addItemToUnifiedTodaySummary(todaySummary, item.outcome)

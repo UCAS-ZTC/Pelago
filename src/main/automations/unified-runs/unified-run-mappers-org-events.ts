@@ -13,6 +13,7 @@ import {
 } from '../../../shared/automations/unified-run-reason-format'
 import { englishTranslate } from '../../../shared/i18n/english-translate'
 import type { PelagoDelegationRecord } from '../../../shared/ztc-bots/pelago-delegation-contract'
+import { isDelegationOpen } from '../../../shared/ztc-bots/pelago-delegation-in-progress'
 import { delegationReportCorrection } from '../../../shared/ztc-bots/pelago-delegation-correction'
 import {
   delegationAsksOwner,
@@ -46,11 +47,20 @@ function mapDelegationOutcomeAndWait(
   del: PelagoDelegationRecord,
   botNameById: ReadonlyMap<string, string>,
   scrub: TextScrubber,
-  now: number
+  now: number,
+  isToResume: boolean
 ): { outcome: UnifiedRunOutcome; waitingFor?: UnifiedRunWaitingFor } {
   const issuerName = del.issuerBotId
     ? (cleanUnifiedText(botNameById.get(del.issuerBotId) ?? del.issuerBotId, scrub) ?? del.issuerBotId)
     : null
+  if (isToResume && isDelegationOpen(del)) {
+    const botId = del.assigneeBotId
+    // Nobody works on it, so it counts neither as in progress nor as an end.
+    return {
+      outcome: 'unspecified',
+      waitingFor: { kind: 'resume', botId, botName: cleanUnifiedText(botNameById.get(botId) ?? botId, scrub) ?? botId }
+    }
+  }
   switch (del.status) {
     case 'accepted':
       return { outcome: 'done' }
@@ -93,6 +103,8 @@ export function mapDelegationToUnified(input: {
   now: number
   scrub: TextScrubber
   translate?: UnifiedRunTranslate
+  /** Cut off by the end of the app and not resumed. */
+  isToResume?: boolean
 }): UnifiedRunItem {
   const { delegation: del, botNameById, now, scrub } = input
   const t = input.translate ?? englishTranslate
@@ -129,7 +141,7 @@ export function mapDelegationToUnified(input: {
         ? Math.max(0, now - del.createdAt)
         : null
   const botName = botNameById.get(del.assigneeBotId) ?? del.assigneeBotId
-  const { outcome, waitingFor } = mapDelegationOutcomeAndWait(del, botNameById, scrub, now)
+  const { outcome, waitingFor } = mapDelegationOutcomeAndWait(del, botNameById, scrub, now, input.isToResume === true)
   const localizedSummary = cleanUnifiedText(formatSystemNoteWithTranslate(t, del.summary), scrub)
   const localizedError = cleanUnifiedText(formatSystemNoteWithTranslate(t, del.lastError), scrub)
   return {

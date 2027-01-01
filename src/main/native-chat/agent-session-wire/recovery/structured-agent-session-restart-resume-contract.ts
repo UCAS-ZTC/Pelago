@@ -49,6 +49,10 @@ export type StructuredAgentSessionRestartResume = {
   listFailures: (
     audience?: StructuredAgentSessionRestartAudience
   ) => Promise<StructuredAgentSessionResumeFailure[]>
+  /** Of these chats, those whose cut work goes on only when a person says so, with the time of the cut. */
+  waitingForPerson: (sessionIds: readonly string[]) => Promise<ReadonlyMap<string, number>>
+  /** Called after what is offered, being resumed or failed was written anew. */
+  onOffersChanged: (listener: () => void) => void
   /** Record the offers a crash left in these chats, read from what this start's settlement wrote. */
   adoptCrashCuts: (
     cuts: readonly { sessionId: string; crashedRuntime: string }[],
