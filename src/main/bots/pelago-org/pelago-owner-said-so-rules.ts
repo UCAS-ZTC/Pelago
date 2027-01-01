@@ -31,6 +31,8 @@ export type OwnerVerifiedMessage = {
   observedAt?: number
   /** When this message is the owner's verified answer to a question card or delegation_ask. */
   questionContext?: string
+  /** The choices of that one question, in the order the owner saw them. */
+  questionOptions?: readonly string[]
 }
 
 export type OwnerSaidSoGitPushSpec = {
@@ -231,7 +233,7 @@ export function matchOwnerSaidSo(
     }
     if (
       msg.questionContext &&
-      matchQuestionPairedRelativeDelete(clean, msg.questionContext, request)
+      matchQuestionPairedRelativeDelete(clean, msg.questionContext, request, msg.questionOptions)
     ) {
       return {
         messageId: msg.messageId,

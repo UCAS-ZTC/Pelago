@@ -138,6 +138,10 @@ function readAnswer(answer: string, files: readonly string[]): Read | null {
 /** With `v3.txt, v1.txt` nobody can tell which one "1" is. */
 function isNumberedOtherwise(files: readonly string[], place: number): boolean {
   const numbers = files.map((file) => /(\d+)(?=\D*$)/.exec(file.replace(/\.\w+$/, ''))?.[1])
+  // A number that all of them carry (`plan2-a.txt, plan2-b.txt`) numbers nothing.
+  if (numbers.every((number) => number === numbers[0])) {
+    return false
+  }
   const named = numbers.findIndex((number) => number !== undefined && Number(number) === place)
   return named !== -1 && named !== place - 1
 }

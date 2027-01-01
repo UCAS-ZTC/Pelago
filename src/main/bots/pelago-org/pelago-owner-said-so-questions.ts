@@ -68,6 +68,13 @@ function extractQuestionCardContext(body: AgentJournalQuestionItem): string {
   return parts.join('\n')
 }
 
+/** The choices of a card that asks one thing; with several questions a number could mean any of them. */
+function questionCardOptions(body: AgentJournalQuestionItem): string[] {
+  const questions = body.questions ?? []
+  const options = questions.length === 1 ? (questions[0]!.options ?? []) : questions.length === 0 ? (body.options ?? []) : []
+  return options.map((option) => option.label.trim())
+}
+
 function extractQuestionCardAnswerText(body: AgentJournalQuestionItem): string {
   const labels = optionLabelMap(body)
   const parts: string[] = []
@@ -127,12 +134,14 @@ export function extractVerifiedQuestionAnswersFromJournal(
       continue
     }
     const questionContext = extractQuestionCardContext(item.body)
+    const questionOptions = questionCardOptions(item.body)
     out.push({
       messageId: item.itemId,
       sessionId,
       text,
       observedAt,
-      ...(questionContext ? { questionContext } : {})
+      ...(questionContext ? { questionContext } : {}),
+      ...(questionOptions.length > 0 ? { questionOptions } : {})
     })
   }
   return out
@@ -161,7 +170,8 @@ export function extractVerifiedDelegationQuestionAnswers(
       sessionId,
       text: rec.answerText.trim(),
       observedAt: rec.answeredAt ?? 0,
-      ...(questionContext ? { questionContext } : {})
+      ...(questionContext ? { questionContext } : {}),
+      ...(rec.options?.length ? { questionOptions: rec.options.map((option) => option.trim()) } : {})
     })
   }
   return out
@@ -213,15 +223,79 @@ function longestListOf(files: readonly string[], question: string): string[] {
   return longest
 }
 
+/** `1`, `1.`, `(1)` in front of a choice. */
+const OPTION_NUMBER_RE = /^[(\uff08]?(\d{1,2})(?:[.\u3001:\uff1a)\uff09]|(?=[\s\u3000]))[\s\u3000]*/
+/** What stands behind the name: ` - half price on Monday`. */
+const OPTION_REMARK_RE = /\s+[-\u2013\u2014|]+\s.*$|\s*\u2014.*$/s
+
+type NamedOptions = { files: string[]; withoutEnding: boolean }
+
+/** One file per choice, in the order shown; null when the choices are about something else or numbered otherwise. */
+function filesOfOptions(options: readonly string[]): NamedOptions | 'misnumbered' | null {
+  if (options.length < 2) {
+    return null
+  }
+  const numbers = options.map((option) => OPTION_NUMBER_RE.exec(option)?.[1])
+  if (numbers.some((number, at) => number !== undefined && Number(number) !== at + 1)) {
+    return 'misnumbered'
+  }
+  const named = options.map((option) => extractQuestionCandidateFiles(option))
+  const full = named.every((files) => files.length === 1)
+  if (!full && named.some((files) => files.length > 0)) {
+    return null
+  }
+  const files = full
+    ? named.map(([file]) => file!)
+    : options.map((option) => option.replace(OPTION_NUMBER_RE, '').replace(OPTION_REMARK_RE, '').trim())
+  return files.every(Boolean) && new Set(files.map(normalizeCandidateKey)).size === files.length
+    ? { files, withoutEnding: !full }
+    : null
+}
+
+const withoutEnding = (name: string): string => name.replace(/\.[A-Za-z0-9]{1,8}$/, '')
+
+/** The choices that were ticked, by the names of their files; what was typed stays as it is. */
+function tickedFiles(answer: string, options: readonly string[], files: readonly string[]): string {
+  const places = answer.split('\n').map((line) => options.indexOf(line.trim()))
+  return places.includes(-1) ? answer : places.map((place) => files[place]!).join(', ')
+}
+
+function optionsLetGo(
+  answer: string,
+  questionContext: string,
+  options: readonly string[],
+  named: NamedOptions,
+  targets: readonly OwnerSaidSoDestinationTarget[]
+): boolean {
+  const gone = filesLetGoBy(tickedFiles(answer, options, named.files), named.files, questionContext) ?? []
+  const fits = (file: string, target: OwnerSaidSoDestinationTarget): boolean =>
+    named.withoutEnding
+      ? normalizeCandidateKey(withoutEnding(target.fileName ?? '')) === normalizeCandidateKey(file)
+      : candidateMatchesTarget(file, target)
+  return (
+    targets.every((target) => gone.filter((file) => fits(file, target)).length === 1) &&
+    // A choice without its ending is one file, not `plan.txt` and `plan.docx`.
+    gone.every((file) => targets.filter((target) => fits(file, target)).length <= 1)
+  )
+}
+
 /** Whether the answer to the employee's question lets go every file of this delete, and keeps none of them. */
 export function matchQuestionPairedRelativeDelete(
   answerText: string,
   questionContext: string,
-  request: OwnerSaidSoActionRequest
+  request: OwnerSaidSoActionRequest,
+  options: readonly string[] = []
 ): boolean {
   const targets = request.isLastingDelete === true ? (request.requiredDestinations ?? []) : []
   if (targets.length === 0 || hasNegationOrHoldOrQuestion(answerText, 'lasting_delete')) {
     return false
+  }
+  const named = filesOfOptions(options)
+  if (named === 'misnumbered') {
+    return false
+  }
+  if (named) {
+    return optionsLetGo(answerText, questionContext, options, named, targets)
   }
   const files = longestListOf(extractQuestionCandidateFiles(questionContext), questionContext)
   const gone = filesLetGoBy(answerText, files, questionContext) ?? []
