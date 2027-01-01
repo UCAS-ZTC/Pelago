@@ -62,7 +62,7 @@ async function openServices(
       calls.push({ providerId, modelId, text })
     }
     // The command is asked for once; with its answer the order is no longer the last message.
-    const command = providerId === FIRST.providerId && /\[\[runs ([^\]]+)\]\]/.exec(text)?.[1]
+    const command = providerId === FIRST.providerId && /\[\[did ([^\]]+)\]\]/.exec(text)?.[1]
     if (command) {
       return answer(providerId, modelId, { command })
     }

@@ -108,7 +108,7 @@ describe.each(ENGINES)('an account of %s without quota', (_name, agent) => {
     await c.send(looks, '[[did ls]] What is in the folder?')
     await eventually(async () => expect((await c!.texts(looks)).at(-1)).toBe(`done by ${NEXT.modelId}`))
     expect(c.askedNext()).toHaveLength(1)
-    expect(c.askedNext()[0]).toMatch(/\[\[runs ls\]\] What is in the folder\?$/)
+    expect(c.askedNext()[0]).toMatch(/\[\[did ls\]\] What is in the folder\?$/)
 
     const changes = await c.openChat()
     await c.send(changes, HALF)
