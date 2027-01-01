@@ -43,7 +43,8 @@ export type QuotaFailoverResult =
       attempt: number
       autoRetried: boolean
     }
-  | { switched: false; reason: string }
+  /** `autoRetried`: the other report of this failure already had the work go on. */
+  | { switched: false; reason: string; autoRetried?: boolean }
 
 export type QuotaFailoverOptions = {
   failedModel?: string
@@ -78,8 +79,9 @@ export async function attemptBotQuotaFailover(
     return { switched: false, reason: 'background_or_group_session' }
   }
   const dedupKey = options.requestKey ? `${sessionId}:${options.requestKey}` : null
-  if (dedupKey && handledFailoverRequests.has(dedupKey)) {
-    return { switched: false, reason: 'already_handled_request' }
+  const handled = dedupKey ? handledFailoverRequests.get(dedupKey) : undefined
+  if (handled) {
+    return { switched: false, reason: 'already_handled_request', autoRetried: handled.autoRetried }
   }
   if (inFlightFailovers.has(sessionId)) {
     return { switched: false, reason: 'failover_in_progress' }
@@ -99,7 +101,7 @@ export async function attemptBotQuotaFailover(
       guard.attempt
     )
     if (res.switched && dedupKey) {
-      rememberHandledFailoverRequest(dedupKey)
+      rememberHandledFailoverRequest(dedupKey, res.autoRetried)
     }
     return res
   } finally {

@@ -254,7 +254,7 @@ export function recordAndHandleBotTurnEnd(
             requestKey: `turn:${turnId}`, retryContext,
             reason: `Auto-failover from ${candidateAgent} after rate/usage limit`
           })
-          failoverAutoRetried = Boolean(outcome.switched && outcome.autoRetried)
+          failoverAutoRetried = outcome.autoRetried === true
         }
       }
       return { failoverAutoRetried }

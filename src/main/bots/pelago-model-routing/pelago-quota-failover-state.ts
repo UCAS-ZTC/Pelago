@@ -23,7 +23,9 @@ export type FailoverEntry = {
 
 const sessionFailovers = new Map<string, FailoverEntry[]>()
 export const inFlightFailovers = new Set<string>()
-export const handledFailoverRequests = new Set<string>()
+/** Requests whose chat was changed to another model, and whether it went on by itself. One failure is reported twice, as
+ *  a failed request and as the end of its turn; both have to hear the same. */
+export const handledFailoverRequests = new Map<string, { autoRetried: boolean }>()
 
 export function recentFailoverEntries(sessionId: string, now: number): FailoverEntry[] {
   return (sessionFailovers.get(sessionId) ?? []).filter(
@@ -89,14 +91,14 @@ export function resetQuotaFailoverForTest(sessionId?: string): void {
   }
 }
 
-export function rememberHandledFailoverRequest(dedupKey: string): void {
+export function rememberHandledFailoverRequest(dedupKey: string, autoRetried: boolean): void {
   if (handledFailoverRequests.size >= MAX_HANDLED_REQUESTS) {
-    const oldest = handledFailoverRequests.values().next().value
+    const oldest = handledFailoverRequests.keys().next().value
     if (oldest !== undefined) {
       handledFailoverRequests.delete(oldest)
     }
   }
-  handledFailoverRequests.add(dedupKey)
+  handledFailoverRequests.set(dedupKey, { autoRetried })
 }
 
 /** Resolves the effective Model Fabric `providerId` + bare `modelId` for a failed session (including global default). */

@@ -102,7 +102,7 @@ export function handleBotRequestFailureFailover(
         ...(retryContext ? { retryContext } : {}),
         reason: `Auto-failover from ${failedAgent} after request rate/usage limit`
       })
-      return { failoverAutoRetried: Boolean(outcome.switched && outcome.autoRetried) }
+      return { failoverAutoRetried: outcome.autoRetried === true }
     },
     { failoverAutoRetried: false }
   )
