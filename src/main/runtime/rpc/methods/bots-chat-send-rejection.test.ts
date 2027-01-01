@@ -52,6 +52,8 @@ describe('bots.chat.send', () => {
 
     await handler({ botId: 'bot-1', text: 'hi', ownWords: true }, context)
     expect(markOfLast()).toEqual({ by: 'host' })
+    // An employee at work hears it at once; a queued one lay there until the whole job was done.
+    expect(sendToChat.mock.lastCall?.[3]).toMatchObject({ delivery: 'now' })
     await handler({ botId: 'bot-1', text: '[Context: a page]\nhi' }, context)
     expect(markOfLast()).toBeUndefined()
 
