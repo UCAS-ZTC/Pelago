@@ -429,7 +429,7 @@
             "properties": {
               "path": {
                 "type": "string",
-                "description": "Workspace-relative path, or absolute path inside an authorized Shared Deliverable Workspace."
+                "description": "Workspace-relative path, or absolute path inside an authorized Shared Deliverable Workspace. A folder you deleted in this chat comes back with all its files."
               },
               "steps": {
                 "type": "integer",
@@ -10249,6 +10249,34 @@
         "view"
       ],
       [
+        "ports",
+        "view"
+      ],
+      [
+        "diagnostics memory",
+        "view"
+      ],
+      [
+        "terminal-daemon status",
+        "view"
+      ],
+      [
+        "serve service status",
+        "view"
+      ],
+      [
+        "environment list",
+        "view"
+      ],
+      [
+        "workspace cleanup preview",
+        "view"
+      ],
+      [
+        "workspace cleanup report",
+        "view"
+      ],
+      [
         "host list",
         "view"
       ],
@@ -10550,6 +10578,30 @@
       ],
       [
         "orchestration task-list",
+        "view"
+      ],
+      [
+        "orchestration run-current",
+        "view"
+      ],
+      [
+        "orchestration run-list",
+        "view"
+      ],
+      [
+        "orchestration run-show",
+        "view"
+      ],
+      [
+        "orchestration request-show",
+        "view"
+      ],
+      [
+        "orchestration dispatch-show",
+        "view"
+      ],
+      [
+        "orchestration gate-list",
         "view"
       ],
       [
@@ -10990,10 +11042,6 @@
       ],
       [
         "search",
-        "owner"
-      ],
-      [
-        "ports",
         "owner"
       ],
       [
@@ -11625,10 +11673,6 @@
         "owner"
       ],
       [
-        "diagnostics memory",
-        "owner"
-      ],
-      [
         "emulator list",
         "owner"
       ],
@@ -11694,10 +11738,6 @@
       ],
       [
         "environment add",
-        "owner"
-      ],
-      [
-        "environment list",
         "owner"
       ],
       [
@@ -12097,31 +12137,11 @@
         "owner"
       ],
       [
-        "orchestration run-current",
-        "owner"
-      ],
-      [
-        "orchestration run-list",
-        "owner"
-      ],
-      [
-        "orchestration run-show",
-        "owner"
-      ],
-      [
         "orchestration task-create",
         "owner"
       ],
       [
         "orchestration dispatch",
-        "owner"
-      ],
-      [
-        "orchestration request-show",
-        "owner"
-      ],
-      [
-        "orchestration dispatch-show",
         "owner"
       ],
       [
@@ -12174,10 +12194,6 @@
       ],
       [
         "orchestration gate-resolve",
-        "owner"
-      ],
-      [
-        "orchestration gate-list",
         "owner"
       ],
       [
@@ -12381,10 +12397,6 @@
         "owner"
       ],
       [
-        "serve service status",
-        "owner"
-      ],
-      [
         "serve service uninstall",
         "owner"
       ],
@@ -12497,10 +12509,6 @@
         "owner"
       ],
       [
-        "terminal-daemon status",
-        "owner"
-      ],
-      [
         "terminal-daemon restart",
         "owner"
       ],
@@ -12517,15 +12525,7 @@
         "owner"
       ],
       [
-        "workspace cleanup preview",
-        "owner"
-      ],
-      [
         "workspace cleanup run",
-        "owner"
-      ],
-      [
-        "workspace cleanup report",
         "owner"
       ],
       [
@@ -12644,6 +12644,12 @@
       ]
     ],
     "groups": [
+      "diagnostics",
+      "terminal-daemon",
+      "serve service",
+      "environment",
+      "workspace",
+      "workspace cleanup",
       "host",
       "project",
       "repo",
@@ -12715,9 +12721,7 @@
       "mouse",
       "chat",
       "computer",
-      "diagnostics",
       "emulator",
-      "environment",
       "file",
       "drive",
       "docs",
@@ -12747,16 +12751,12 @@
       "profile",
       "profile state",
       "serve restore",
-      "serve service",
       "speech",
       "speech openai-key",
       "terminal",
-      "terminal-daemon",
       "vm",
       "vm env",
       "vm recipe",
-      "workspace",
-      "workspace cleanup",
       "pipeline"
     ]
   },

@@ -22,6 +22,7 @@ import {
   type LiveFileCheck,
   type ResolvedUndoTarget
 } from './pelago-employee-file-undo-plan'
+import { undoDeletedFolder } from './pelago-employee-folder-undo'
 import {
   formatByteSize,
   formatShortClock,
@@ -199,6 +200,11 @@ export async function executeEmployeeFileUndo(
   const actorBot = runtime.bots.list().find((entry) => entry.id === input.botId)
   if (!actorBot || actorBot.paused) {
     return { isError: true, text: 'Paused or unknown employees cannot undo file changes.' }
+  }
+
+  const folder = await undoDeletedFolder(runtime, input, (file) => executeEmployeeFileUndo(runtime, file))
+  if (folder) {
+    return folder
   }
 
   const plan = await planEmployeeFileUndo(runtime, { ...input, botName: actorBot.name })

@@ -5,6 +5,7 @@ import { showsKey, storesKey } from './pelago-direct-owner-asked-command'
 import { allLookFolders, type DirectReadScope } from './pelago-direct-plain-read'
 import { sqliteNeedsAnswer } from './pelago-direct-program-classes'
 import { EMPLOYEE_MEMORY_PATH_RE } from './pelago-direct-script-boundary'
+import { unplainServerPart } from './pelago-direct-server-looks'
 import { isUnsafeShellSearch } from './pelago-direct-shell-search'
 
 export type HandBackLook = {
@@ -18,6 +19,24 @@ export type HandBackRow = {
   when: (look: HandBackLook) => string | boolean | null | undefined
   what: string
   how: string | ((look: HandBackLook) => string)
+}
+
+export type HandBackReason = { what: string; how: string }
+
+export const cut = (text: string): string => text.replace(/\s+/g, ' ').replace(/^(.{87}).{4,}$/, '$1...')
+
+/** The looks of a line run by themselves; the one part that stands in their way is named. */
+export function serverReason(command: string): HandBackReason {
+  const part = unplainServerPart(command)
+  return part === null
+    ? {
+        what: `Whether \`${cut(command)}\` only looks at the server cannot be told.`,
+        how: 'Look with plain commands and full paths, joined by && (ls, cat, wc -l, stat, cmp). Make a change in a command of its own, such as cp or mkdir.'
+      }
+    : {
+        what: `The part \`${cut(part)}\` is no plain look at the server; the other parts are.`,
+        how: 'Run them again without it. If your task needs that part, give it as a command of its own.'
+      }
 }
 
 const targetsOf = (commands: readonly ShellCommand[]): string[] =>

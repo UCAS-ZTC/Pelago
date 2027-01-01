@@ -15,7 +15,7 @@ export const UNDO_FILE_CHANGE_CARD = {
         path: {
           type: 'string',
           description:
-            'Workspace-relative path, or absolute path inside an authorized Shared Deliverable Workspace.'
+            'Workspace-relative path, or absolute path inside an authorized Shared Deliverable Workspace. A folder you deleted in this chat comes back with all its files.'
         },
         steps: {
           type: 'integer',

@@ -5,12 +5,19 @@
 import { posix } from 'node:path'
 import type { ShellCommand } from './pelago-direct-command-words'
 import {
+  isOrdinaryDatabaseName,
+  SQLITE_DB_EXT_RE,
+  SQLITE_SENSITIVE_NAME_RE
+} from './pelago-direct-database-names'
+import {
   type DirectReadScope,
   allLookFolders,
   isEmployeeHome,
   isProtectedPlace
 } from './pelago-direct-plain-read'
 import { resolveContainedPath } from './pelago-direct-script-io'
+
+export { isOrdinaryDatabaseName }
 
 export type OrdinaryProgramClass =
   | 'pure'
@@ -58,8 +65,6 @@ const MAKE_RUNNERS = new Set(['make', 'gmake', 'nmake', 'just'])
 const PIP_READONLY_SUBS = new Set(['list', 'freeze', 'show', 'check', '--version', '-v', '--help', '-h'])
 const NPM_READONLY_SUBS = new Set(['ls', 'list', 'll', 'la', 'view', 'info', 'show', 'why', 'explain', 'outdated', 'root', 'prefix', 'bin', '--version', '-v', '--help', '-h'])
 
-const SQLITE_DB_EXT_RE = /\.(?:db|sqlite|sqlite3)$/i
-const SQLITE_SENSITIVE_NAME_RE = /(?:^|\/)(?:pelago|orca|bot-tool|model-fabric|vault|secret|credential|auth|cookie|login|history|key|token|passwd|password)/i
 /** Commands of its shell that only show the database, or how it is shown. Any other opens, writes or starts something. */
 const SQLITE_SHOWS_RE =
   /^\.(?:changes|databases|dbinfo|dump|echo|eqp|exit|explain|fullschema|headers?|help|indexes|indices|mode|nullvalue|print|quit|schema|separator|sha3sum|show|stats|tables|timeout|timer|version|width)(?=\s|$)[^|]*$/i
@@ -89,9 +94,6 @@ export function isOwnOrdinarySqliteDbArg(
   if (!rel || rel.split('/').some((seg) => seg.startsWith('.'))) { return false }
   return !SQLITE_SENSITIVE_NAME_RE.test(rel)
 }
-
-export const isOrdinaryDatabaseName = (name: string): boolean =>
-  SQLITE_DB_EXT_RE.test(name) && !SQLITE_SENSITIVE_NAME_RE.test(name)
 
 /** The same kind of database in a folder of somebody else that the employee may look into, such as a project. */
 export function isOrdinaryDatabaseElsewhere(path: string, folders: readonly string[]): boolean {

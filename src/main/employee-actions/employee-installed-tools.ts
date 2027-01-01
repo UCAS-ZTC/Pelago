@@ -10,6 +10,9 @@ import type { OrcaRuntimeService } from '../runtime/orca-runtime'
 import type { EmployeeSession } from './employee-tool-context'
 
 const MAX_EMPLOYEES = 32
+/** Longer than a slow program takes to start. The engine is calling its tool already, so the server will be there; what
+ *  it says about the tool decides whether anybody is asked, and is worth the wait. */
+const SLOW_START_WAIT_MS = 60_000
 
 export type InstalledToolReader = {
   find: (
@@ -24,7 +27,8 @@ export function createInstalledToolReader(
   createBridge: (bot: Bot) => PelagoDirectMcpBridge = (bot) =>
     new PelagoDirectMcpBridge({
       initialBotId: bot.id,
-      loadLaunchServers: (args) => defaultLoadDirectMcpLaunchServers({ ...args, agent: bot.agent })
+      loadLaunchServers: (args) => defaultLoadDirectMcpLaunchServers({ ...args, agent: bot.agent }),
+      wantedWaitMs: SLOW_START_WAIT_MS
     })
 ): InstalledToolReader {
   const bridges = new Map<string, { agent: Bot['agent']; bridge: PelagoDirectMcpBridge }>()
@@ -53,23 +57,29 @@ export function createInstalledToolReader(
       }
       const bridge = bridgeOf(bot)
       const vaultSecrets = await collectActiveModelFabricVaultSecrets().catch(() => [])
-      try {
-        const turn = await bridge.prepareForTurn({
-          bot,
-          readBot: () => runtime.bots.list().find((entry) => entry.id === bot.id) ?? null,
-          actsForOwner: true,
-          listDepartments: () => runtime.pelagoOrg.listDepartments(),
-          worktreeId: null,
-          readOnlyMode: null,
-          vaultSecrets
-        })
-        return (
-          turn.tools.find((meta) => meta.serverName === server && meta.rawToolName === tool) ?? null
-        )
-      } finally {
-        // Lets the connection close after its quiet minutes.
-        bridge.endTurn()
+      const look = async (
+        afterwards: (missing: readonly string[]) => Promise<boolean>
+      ): Promise<PelagoDirectMcpToolMeta | null> => {
+        try {
+          const turn = await bridge.prepareForTurn({
+            bot,
+            readBot: () => runtime.bots.list().find((entry) => entry.id === bot.id) ?? null,
+            actsForOwner: true,
+            listDepartments: () => runtime.pelagoOrg.listDepartments(),
+            worktreeId: null,
+            readOnlyMode: null,
+            vaultSecrets
+          })
+          const found = turn.tools.find((meta) => meta.serverName === server && meta.rawToolName === tool)
+          return found ?? ((await afterwards([...(turn.startingServers ?? []), ...turn.failedServers])) ? look(async () => false) : null)
+        } finally {
+          // Lets the connection close after its quiet minutes.
+          bridge.endTurn()
+        }
       }
+      // A turn waits only a moment for its servers. One that is not there yet says nothing of its tools yet, and a
+      // tool that only reads would be asked about like any unknown one.
+      return look(async (missing) => missing.includes(server) && (await bridge.presence.want(server)) === null)
     }
   }
 }

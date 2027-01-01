@@ -11,6 +11,11 @@ const DELETE_PROGS = new Set([
   'rm', 'rmdir', 'del', 'remove-item', 'rimraf', 'shred', 'unlink', 'rd', 'ri', 'erase', 'clear-content'
 ])
 
+/** `'a.txt','b.txt'` reaches the reader as one word: a list when it has folders in it or each part is a file name. */
+export const isNameList = (word: string): boolean =>
+  word.includes(',') &&
+  (word.endsWith(',') || /[\\/]/.test(word) || word.split(',').every((part) => /^[^\s,][^,]*\.\w{1,8}$/.test(part)))
+
 /** Parses concrete delete targets from shell commands; wildcards, dynamic vars, or identity files stay standalone. */
 export function parseDeleteCommandTarget(
   cmd: ShellCommand,
@@ -71,7 +76,7 @@ export function parseDeleteCommandTarget(
       return
     }
     // Split comma-joined paths (`'a','b'` -> `a,b`) when no spaces separate them.
-    if (cleaned.includes(',') && /[\\/]/.test(cleaned)) {
+    if (isNameList(cleaned)) {
       for (const piece of cleaned.split(',')) {
         const part = piece.trim()
         if (part) {

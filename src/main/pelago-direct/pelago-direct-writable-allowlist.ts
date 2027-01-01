@@ -16,6 +16,7 @@ import {
   toDisplayRelPath
 } from './pelago-direct-path-primitives'
 import type { ExternalWriteScope } from '../bots/owner-named-places/owner-named-write-policy'
+import { isOrdinaryDatabaseFile } from './pelago-direct-database-names'
 import { hasSensitiveExternalRelativePath } from './pelago-direct-readonly-allowlist'
 
 export type DirectWriteSandboxOptions = {
@@ -59,6 +60,11 @@ export function hasProtectedWritableExternalPath(relPath: string): boolean {
   }
   return segments.some((segment) => PROTECTED_WRITABLE_SEGMENTS.has(segment))
 }
+
+/** These folders are the company's own, so an ordinary database there is somebody's work. */
+const isClosedName = (rel: string): boolean =>
+  (hasSensitiveExternalRelativePath(rel) && !isOrdinaryDatabaseFile(rel)) ||
+  hasProtectedWritableExternalPath(rel)
 
 function isSameCanonicalPath(a: string, b: string): boolean {
   return isDescendantOrEqual(a, b) && isDescendantOrEqual(b, a)
@@ -112,7 +118,7 @@ async function matchWritableAllowedTarget(
     }
     assertSafeRelativeSegments(realRoot, resolved)
     const rel = relative(realRoot, resolved)
-    if (hasSensitiveExternalRelativePath(rel) || hasProtectedWritableExternalPath(rel)) {
+    if (isClosedName(rel)) {
       throw new PathSandboxError(
         `Refusing to modify protected or sensitive file "${toDisplayRelPath(realRoot, resolved)}" in shared deliverable directory.`
       )
@@ -125,7 +131,7 @@ async function matchWritableAllowedTarget(
     }
     assertSafeRelativeSegments(realRoot, realTarget)
     const realRel = relative(realRoot, realTarget)
-    if (hasSensitiveExternalRelativePath(realRel) || hasProtectedWritableExternalPath(realRel)) {
+    if (isClosedName(realRel)) {
       throw new PathSandboxError(
         `Refusing to modify protected or sensitive file "${toDisplayRelPath(realRoot, realTarget)}" in shared deliverable directory.`
       )

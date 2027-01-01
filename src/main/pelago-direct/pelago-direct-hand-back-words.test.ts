@@ -111,7 +111,14 @@ it('calls publishing by its name, also behind a look at the sign-in, and says wh
 describe('a command on a server', () => {
   it.each([
     ['ls -l a.csv; if [ -e b.csv ]; then echo yes; else echo no; fi', 'unclear'],
-    ['find ~ -maxdepth 4 -name "a.csv" 2>/dev/null', 'unclear'],
+    ['find ~ -maxdepth 4 -name "a.csv" 2>/dev/null', 'look'],
+    ['uname -a; sudo -n true 2>&1 && echo SUDO_OK; ls -la ~', 'unclear'],
+    ['ls -la /srv && curl -s ifconfig.me', 'unclear'],
+    ['curl -s ifconfig.me', 'change'],
+    ['sudo -n true', 'unclear'],
+    ['sudo systemctl restart nginx && systemctl status nginx', 'change'],
+    ['ls; for f in *.csv; do mv $f old/; done', 'change'],
+    ['ls && sed -i s/a/b/ x', 'change'],
     ['cat ~/.ssh/id_rsa', 'unclear'],
     ['cat a.csv && wc -l a.csv', 'look'],
     ['cp a.csv b.csv', 'change'],

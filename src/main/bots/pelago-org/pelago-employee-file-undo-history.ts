@@ -13,6 +13,7 @@ import {
   PathSandboxError,
   resolveSandboxedWritePath
 } from '../../pelago-direct/pelago-direct-path-sandbox'
+import { isOrdinaryDatabaseFile } from '../../pelago-direct/pelago-direct-database-names'
 import { hasSensitiveExternalRelativePath } from '../../pelago-direct/pelago-direct-readonly-allowlist'
 import { hasProtectedWritableExternalPath } from '../../pelago-direct/pelago-direct-writable-allowlist'
 import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
@@ -77,8 +78,8 @@ export async function resolveAuthorizedUndoTarget(
     !relPosix ||
     relPosix.startsWith('..') ||
     hasProtectedWritableExternalPath(relPosix) ||
-    hasSensitiveExternalRelativePath(relPosix) ||
-    isSensitiveWorkspaceSecretPath(relPosix)
+    ((hasSensitiveExternalRelativePath(relPosix) || isSensitiveWorkspaceSecretPath(relPosix)) &&
+      !isOrdinaryDatabaseFile(relPosix))
   ) {
     throw new Error(`Cannot undo protected or sensitive file "${resolved.displayPath}".`)
   }
