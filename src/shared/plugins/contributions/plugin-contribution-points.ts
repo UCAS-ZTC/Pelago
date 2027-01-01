@@ -242,7 +242,7 @@ export const pluginContributesFields = {
   mcpServers: contributionList(
     pluginMcpServerContributionSchema,
     PLUGIN_MCP_SERVER_LIMIT,
-    'MCP servers Orca offers to the agents it launches on this host, listed under From plugins in Settings → MCP servers.',
+    'MCP servers Orca offers to the agents it launches on this host, listed under From plugins in Automations → Integrations → Connected Tools.',
     PLUGIN_MCP_SERVERS_SINCE
   )
 } satisfies Record<PluginContributionPoint, z.ZodType>

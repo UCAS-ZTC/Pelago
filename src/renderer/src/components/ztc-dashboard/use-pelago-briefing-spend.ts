@@ -156,7 +156,7 @@ export function usePelagoBriefingSpend({
               setError(
                 legacyErr instanceof Error
                   ? legacyErr.message
-                  : t('pelago.briefing.spend.loadFailed', 'Could not load spend and anomalies')
+                  : t('pelago.briefing.spend.loadFailed', 'Could not load costs and issues')
               )
               return
             }
@@ -168,7 +168,7 @@ export function usePelagoBriefingSpend({
           setError(
             err instanceof Error
               ? err.message
-              : t('pelago.briefing.spend.loadFailed', 'Could not load spend and anomalies')
+              : t('pelago.briefing.spend.loadFailed', 'Could not load costs and issues')
           )
         }
       },

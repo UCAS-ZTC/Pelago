@@ -256,7 +256,7 @@ export async function enrichDelegationsWithLiveProgress(
     runtime.pelagoOrg
       .listDelegationQuestions?.({ openOnly: true, direction: 'upward', limit: 200 })
       .catch(() => []) ?? Promise.resolve([]),
-    runtime.pelagoOrg.listProposals?.('pending', 100).catch(() => []) ?? Promise.resolve([]),
+    runtime.pelagoOrg.listProposals?.('pending', 200).catch(() => []) ?? Promise.resolve([]),
     collectActiveModelFabricVaultSecrets().catch(() => [])
   ])
   const scrub = (s: string) => scrubDirectToolText(s, vaultSecrets)

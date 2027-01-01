@@ -15,6 +15,7 @@ import {
   AutomationRuns,
   AutomationUpdate
 } from '../../../../../shared/rpc-contract/automations/automation-params'
+import { createAnsweredRuns } from '../../../../automations/unified-runs/unified-run-answered'
 import { summarizeTodayAutomationRuns } from '../../../../../shared/automations/history/automation-run-outcome'
 import {
   createAutomationWithLimitGovernance,
@@ -82,12 +83,20 @@ export const AUTOMATION_METHODS = [
       )
       const scoped = await filterAndEnrichAutomationList(listed, params, context)
       const fired = firedWaits(context.runtime, scoped.automations)
-      const scopedIds = new Set(scoped.automations.map((entry) => entry.id))
+      const scopedById = new Map(scoped.automations.map((entry) => [entry.id, entry]))
+      const isAnswered = createAnsweredRuns(
+        (await context.runtime.pelagoOrg?.automationGuards?.listNeedsOfRuns?.().catch(() => [])) ?? []
+      )
       const todaySummary = (() => {
         try {
           const allRuns = context.runtime
             .listAutomationRuns()
-            .filter((run) => scopedIds.has(run.automationId))
+            .filter((run) => scopedById.has(run.automationId))
+            .map((run) =>
+              run.outcome === 'needs_owner' && isAnswered(run, scopedById.get(run.automationId))
+                ? { ...run, outcome: undefined }
+                : run
+            )
           return summarizeTodayAutomationRuns(allRuns)
         } catch {
           return undefined

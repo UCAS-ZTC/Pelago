@@ -66,7 +66,7 @@ export function getBranchPrefixIssue(rawPrefix: string): 'invalid-characters' | 
 export function assertBranchPrefixValid(prefix: string): void {
   if (getBranchPrefixIssue(prefix) !== null) {
     throw new Error(
-      `Branch prefix "${prefix}" contains characters git rejects — update it in Settings → Git`
+      `Branch prefix "${prefix}" contains characters git rejects — update it in Settings → Git & Source Control`
     )
   }
 }

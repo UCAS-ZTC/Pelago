@@ -75,7 +75,7 @@ export function AutomationsTodaySummaryBar({
       </span>
       <span aria-hidden="true">·</span>
       <span className="tabular-nums text-status-success">
-        {t('automations.todaySummary.achieved', '{{count}} employee says done', {
+        {t('automations.todaySummary.achieved', '{{count}} done', {
           count: summary.achieved
         })}
       </span>
@@ -87,7 +87,7 @@ export function AutomationsTodaySummaryBar({
       </span>
       <span aria-hidden="true">·</span>
       <span className={cn('tabular-nums', summary.needsOwner > 0 && 'font-medium text-status-warning-text')}>
-        {t('automations.todaySummary.needsOwner', '{{count}} needs you', {
+        {t('automations.todaySummary.needsOwner', '{{count}} need your action', {
           count: summary.needsOwner
         })}
       </span>

@@ -139,7 +139,7 @@ export function PelagoProposalsAndAuditCard({
         <div className="scrollbar-sleek flex min-w-0 max-h-[32rem] flex-col gap-2 overflow-x-hidden overflow-y-auto">
           {proposals.length === 0 ? (
             <p className="py-3 text-center text-xs text-muted-foreground">
-              {t('ztc.org.proposals.empty', 'No pending governance proposals or execution requests.')}
+              {t('ztc.org.proposals.empty', 'Nothing is waiting for your approval.')}
             </p>
           ) : (
             proposals.map((item) => {

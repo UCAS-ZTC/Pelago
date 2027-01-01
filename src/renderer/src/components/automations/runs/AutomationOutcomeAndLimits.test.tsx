@@ -54,9 +54,9 @@ describe('Scheduled task trust UI: outcomes, summary, limits, overlap & Needs Yo
         <AutomationRunResultCell run={{ status: 'completed' }} />
       </div>
     )
-    expect(screen.getByText('Employee says done')).toBeTruthy()
+    expect(screen.getByText('Done (employee report)')).toBeTruthy()
     expect(screen.getByText('Nothing to do')).toBeTruthy()
-    expect(screen.getByText('Needs you')).toBeTruthy()
+    expect(screen.getByText('Needs your action')).toBeTruthy()
     expect(screen.getByText('Not reported')).toBeTruthy()
     // Legacy completed run with no `outcome` falls back to legacy "Done" status label.
     expect(screen.getByText('Done')).toBeTruthy()
@@ -92,9 +92,9 @@ describe('Scheduled task trust UI: outcomes, summary, limits, overlap & Needs Yo
     )
     expect(screen.getByText('Today')).toBeTruthy()
     expect(screen.getByText('5 runs')).toBeTruthy()
-    expect(screen.getByText('2 employee says done')).toBeTruthy()
+    expect(screen.getByText('2 done')).toBeTruthy()
     expect(screen.getByText('1 nothing to do')).toBeTruthy()
-    expect(screen.getByText('1 needs you')).toBeTruthy()
+    expect(screen.getByText('1 need your action')).toBeTruthy()
     expect(screen.getByText('1 failed')).toBeTruthy()
     expect(screen.getByText('Cost $0.42')).toBeTruthy()
   })

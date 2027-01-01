@@ -39,8 +39,8 @@ export const BRIEFING_CHILD_STATUS_LABELS: Record<
   rejected: ['Being changed', '修改中', '修改中'],
   failed: ['Failed', '失败', '失敗'],
   escalated: ['Asked for help', '已请上级协助', '已請上級協助'],
-  stalled: ['No progress', '太久没有进展', '太久沒有進展'],
-  canceled: ['Canceled', '已取消', '已取消']
+  stalled: ['No progress', '长时间无进展', '長時間無進展'],
+  canceled: ['Canceled', '已终止', '已終止']
 }
 
 export function childStatusLabel(status: PelagoDelegationStatus, locale: BriefingLocale): string {
@@ -66,7 +66,9 @@ export function buildBriefingSubtitle(
   settled: number,
   total: number,
   reworking: boolean,
-  locale: BriefingLocale
+  locale: BriefingLocale,
+  /** Who works on a task below this one that waits for the owner's approval. */
+  approvalBelow: string | null = null
 ): string {
   const childSuffix =
     total > 0
@@ -92,6 +94,24 @@ export function buildBriefingSubtitle(
       `In progress, waiting for ${who} to answer · ${assigneeName}${elapsedSuffix}`,
       `进行中，等${who}回答 · ${assigneeName}${elapsedSuffix}`,
       `進行中，等${who}回答 · ${assigneeName}${elapsedSuffix}`
+    )
+  }
+  const isActive = root.status === 'assigned' || root.status === 'in_progress' || root.status === 'rejected'
+  if (isActive && (lp?.source === 'waiting_approval' || approvalBelow)) {
+    const own = lp?.source === 'waiting_approval'
+    const approver = (own ? lp.waitingOnName : null) ?? pickBriefingText(locale, 'your', '你', '你')
+    const approval = pickBriefingText(
+      locale,
+      approver === 'your' ? 'waiting for your approval' : `waiting for ${approver} to approve`,
+      `等${approver}审批`,
+      `等${approver}審批`
+    )
+    const asker = own ? '' : approvalBelow
+    return pickBriefingText(
+      locale,
+      `In progress, ${asker ? `${asker} is ` : ''}${approval} · ${assigneeName}${elapsedSuffix}`,
+      `进行中，${asker}${approval} · ${assigneeName}${elapsedSuffix}`,
+      `進行中，${asker}${approval} · ${assigneeName}${elapsedSuffix}`
     )
   }
   const rev = root.revisionCount
@@ -120,9 +140,9 @@ export function buildBriefingSubtitle(
       `退回修改中（第 ${rev} 次）· ${assigneeName}${elapsedSuffix}`
     ],
     submitted: [
-      `Waiting for you · ${assigneeName} has reported${childSuffix}`,
-      `等你验收 · ${assigneeName}已汇报${childSuffix}`,
-      `等你驗收 · ${assigneeName}已回報${childSuffix}`
+      `Waiting for your review · ${assigneeName} has reported${childSuffix}`,
+      `待你验收 · ${assigneeName}已汇报${childSuffix}`,
+      `待你驗收 · ${assigneeName}已回報${childSuffix}`
     ],
     accepted: [
       `Accepted · Completed by ${assigneeName}${childSuffix}`,
@@ -136,11 +156,11 @@ export function buildBriefingSubtitle(
     ],
     stalled: [
       `Needs a look · ${assigneeName} has made no progress for a while`,
-      `需要留意 · ${assigneeName}太久没有进展`,
-      `需要留意 · ${assigneeName}太久沒有進展`
+      `需要留意 · ${assigneeName}长时间无进展`,
+      `需要留意 · ${assigneeName}長時間無進展`
     ],
     failed: [`Failed · ${assigneeName}`, `执行失败 · ${assigneeName}`, `執行失敗 · ${assigneeName}`],
-    canceled: [`Canceled · ${assigneeName}`, `已取消 · ${assigneeName}`, `已取消 · ${assigneeName}`]
+    canceled: [`Canceled · ${assigneeName}`, `已终止 · ${assigneeName}`, `已終止 · ${assigneeName}`]
   }
   const [en, zh, zhHant] = map[root.status]
   return pickBriefingText(locale, en, zh, zhHant)

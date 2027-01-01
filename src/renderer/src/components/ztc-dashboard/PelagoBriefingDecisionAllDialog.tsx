@@ -157,7 +157,7 @@ export function PelagoBriefingDecisionAllDialog({
       >
         <DialogHeader className="shrink-0">
           <DialogTitle>
-            {t('pelago.briefing.decisions.allDialogTitle', 'All pending decisions ({{count}})', {
+            {t('pelago.briefing.decisions.allDialogTitle', 'Needs your action ({{count}})', {
               count: counts.all
             })}
           </DialogTitle>
@@ -219,7 +219,7 @@ export function PelagoBriefingDecisionAllDialog({
               <Inbox className="size-6" aria-hidden />
               <p className="text-sm font-medium text-foreground">
                 {counts.all === 0
-                  ? t('pelago.briefing.decisions.empty', 'Nothing waiting on your decision')
+                  ? t('pelago.briefing.decisions.empty', 'Nothing needs your action')
                   : t('pelago.briefing.decisions.categoryEmpty', 'All caught up in this category')}
               </p>
             </div>

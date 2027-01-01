@@ -1,12 +1,14 @@
-// Overview summary tab body for PelagoOrgGovernanceRail (Approvals, Delegations, and 7d FinOps quick cards).
+// Overview summary tab body for PelagoOrgGovernanceRail (Approvals, Delegations, and cost quick cards).
 import { useMemo } from 'react'
 import { BarChart3, ChevronRight, Coins, History, ListChecks } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { useTranslate } from '@/i18n/use-translate'
 import type { PelagoDelegationRecord } from '../../../../shared/ztc-bots/pelago-delegation-contract'
+import { isDelegationInProgress } from '../../../../shared/ztc-bots/pelago-delegation-in-progress'
+import { finopsPeriodOf } from '../../../../shared/ztc-bots/pelago-finops-period'
 import type { PelagoModelFinopsSummary } from '../../../../shared/ztc-bots/pelago-model-finops-types'
+import { finopsPeriodLabel } from './pelago-finops-period-label'
 import type { PelagoOrgRailTab } from './pelago-org-rail-navigation'
-import { ACTIVE_DELEGATION_STATUSES } from './pelago-org-pyramid-metrics'
 import {
   formatHonestFinopsSavings,
   formatTransparentFinopsHeadline
@@ -45,7 +47,7 @@ export function PelagoOrgRailOverviewTab({
     const names: string[] = []
     const seen = new Set<string>()
     for (const item of delegations) {
-      if (!ACTIVE_DELEGATION_STATUSES.has(item.status) || seen.has(item.assigneeBotId)) {
+      if (!isDelegationInProgress(item) || seen.has(item.assigneeBotId)) {
         continue
       }
       seen.add(item.assigneeBotId)
@@ -67,6 +69,8 @@ export function PelagoOrgRailOverviewTab({
     () => (finops ? formatHonestFinopsSavings(finops, t) : null),
     [finops, t]
   )
+
+  const periodLabel = finopsPeriodLabel(finopsPeriodOf(finops), t)
 
   const overviewCardClass =
     'pelago-surface-card group flex cursor-pointer flex-col gap-2.5 rounded-xl border border-border bg-card p-3.5 text-left shadow-xs transition-colors hover:border-primary/35 hover:bg-accent/40 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none motion-reduce:transition-none'
@@ -124,7 +128,7 @@ export function PelagoOrgRailOverviewTab({
               <ListChecks className="size-3.5" />
             </span>
             <span className="truncate">
-              {t('ztc.org.strip.delegationsSummary', 'Current and recent delegated tasks')}
+              {t('ztc.org.strip.delegationsSummary', 'Recent tasks')}
             </span>
           </span>
           <ChevronRight
@@ -134,7 +138,7 @@ export function PelagoOrgRailOverviewTab({
         </span>
         <span className="flex items-center justify-between gap-2 text-2xs text-muted-foreground tabular-nums">
           <span className="truncate">
-            {t('ztc.org.dock.delegationsSubtitle', '{{active}} active · {{total}} total', {
+            {t('ztc.org.dock.delegationsSubtitle', '{{active}} in progress · {{total}} recent', {
               active: activeDelegations,
               total: delegations.length
             })}
@@ -181,7 +185,7 @@ export function PelagoOrgRailOverviewTab({
               <Coins className="size-3.5" />
             </span>
             <span className="truncate">
-              {t('pelago.org.rail.finopsShortTitle', '7-day Model FinOps')}
+              {t('pelago.org.rail.finops', 'Cost')} · {periodLabel}
             </span>
           </span>
           <ChevronRight
@@ -241,7 +245,7 @@ export function PelagoOrgRailOverviewTab({
                   {savings.compactBadge}
                 </span>
               ) : (
-                <span className="text-muted-foreground">{t('ztc.home.bento.window7d', '7d')}</span>
+                <span className="text-muted-foreground">{periodLabel}</span>
               )}
               <span className="shrink-0 text-muted-foreground">
                 {t('pelago.org.rail.manageLedger', 'Open ledger →')}
@@ -251,7 +255,7 @@ export function PelagoOrgRailOverviewTab({
         ) : (
           <span className="flex items-center justify-between gap-2 text-2xs text-muted-foreground">
             <span>{t('ztc.finops.stripHint', 'Use · savings · budget')}</span>
-            <Badge variant="secondary">{t('ztc.home.bento.window7d', '7d')}</Badge>
+            <Badge variant="secondary">{periodLabel}</Badge>
           </span>
         )}
       </button>

@@ -37,7 +37,7 @@ export function rejectVaultRefInBotPrivateTool(config: {
   const vals = [...extract(config.env), ...extract(config.headers)]
   if (vals.some((v) => hasVaultRefToken(v))) {
     throw new InvalidArgumentError(
-      'Vault credential references (${vault:...}) are only permitted on owner-configured Host MCP servers in Settings -> MCP Servers.'
+      'Vault credential references (${vault:...}) are only permitted on owner-configured Host MCP servers in Automations -> Integrations -> Connected Tools.'
     )
   }
 }

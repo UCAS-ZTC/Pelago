@@ -6,7 +6,7 @@ import type {
 } from '../../../shared/ztc-bots/pelago-delegation-contract'
 import type SyncDatabase from '../../sqlite/sync-database'
 import { delegationRowToRecord } from './pelago-org-rows'
-export { listBatchDelegationsRow, listDelegationRows } from './pelago-delegation-list-queries'
+export { listBatchDelegationsRow, listDelegationRows, type DelegationListFilter } from './pelago-delegation-list-queries'
 import { hasSubmittedReviewCandidatesRow } from './pelago-delegation-review-queries'
 import {
   claimBatchNotificationForIdsRow,

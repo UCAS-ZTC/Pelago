@@ -18250,8 +18250,8 @@
           "key": "pelago.toolWords.delegationDispatch",
           "defaultValue": "Assign a task",
           "en": "Assign a task",
-          "zh": "派任务",
-          "zh-Hant": "派任務"
+          "zh": "分配任务",
+          "zh-Hant": "分配任務"
         }
       ],
       [
@@ -18284,8 +18284,8 @@
           "key": "pelago.toolWords.delegationList",
           "defaultValue": "Look at assigned tasks",
           "en": "Look at assigned tasks",
-          "zh": "查看派出的任务",
-          "zh-Hant": "查看派出的任務"
+          "zh": "查看已分配任务",
+          "zh-Hant": "查看已分配任務"
         }
       ],
       [
@@ -18458,8 +18458,8 @@
           "key": "pelago.toolWords.a2aDelegate",
           "defaultValue": "Assign a task to an outside team",
           "en": "Assign a task to an outside team",
-          "zh": "派任务给外部团队",
-          "zh-Hant": "派任務給外部團隊"
+          "zh": "分配任务给外部团队",
+          "zh-Hant": "分配任務給外部團隊"
         }
       ],
       [
@@ -18741,7 +18741,7 @@
         ],
         [
           "delegationDispatch",
-          "派任务"
+          "分配任务"
         ],
         [
           "delegationReport",
@@ -18753,7 +18753,7 @@
         ],
         [
           "delegationList",
-          "查看派出的任务"
+          "查看已分配任务"
         ],
         [
           "a2aListPeers",
@@ -18761,7 +18761,7 @@
         ],
         [
           "a2aDelegate",
-          "派任务给外部团队"
+          "分配任务给外部团队"
         ],
         [
           "approvalDecide",
@@ -18847,7 +18847,7 @@
         ],
         [
           "delegationDispatch",
-          "派任務"
+          "分配任務"
         ],
         [
           "delegationReport",
@@ -18859,7 +18859,7 @@
         ],
         [
           "delegationList",
-          "查看派出的任務"
+          "查看已分配任務"
         ],
         [
           "a2aListPeers",
@@ -18867,7 +18867,7 @@
         ],
         [
           "a2aDelegate",
-          "派任務給外部團隊"
+          "分配任務給外部團隊"
         ],
         [
           "approvalDecide",
@@ -18980,7 +18980,7 @@
         "toolReadGeneric": "正在查阅文件",
         "toolSearchFiles": "正在查找文件",
         "toolListFiles": "正在查看目录文件",
-        "toolShell": "正在跑命令或检查",
+        "toolShell": "正在运行命令或检查",
         "toolWebSearch": "正在网上搜资料",
         "toolWebRead": "正在查网页资料",
         "toolBrowser": "正在查看网页",
@@ -18992,9 +18992,9 @@
         "toolDocRead": "正在读文档",
         "toolSpreadsheet": "正在编辑表格",
         "toolSlides": "正在制作幻灯片",
-        "toolDispatch": "正在派活",
+        "toolDispatch": "正在分配任务",
         "toolReport": "正在提交汇报",
-        "toolAsk": "正在向派活人提问",
+        "toolAsk": "正在向任务分配人提问",
         "toolAnswer": "正在回复问题",
         "toolCheckProgress": "正在查看任务进展",
         "toolOverview": "正在查看公司概览",
@@ -19008,12 +19008,12 @@
         "toolNotes": "正在整理记录",
         "toolHelper": "正在协调助手处理",
         "toolNamed": "正在用 {{tool}}",
-        "statusSubmitted": "已汇报，等你验收",
+        "statusSubmitted": "已汇报，待你验收",
         "statusAccepted": "已完成并验收",
         "statusCanceled": "已取消",
-        "statusFailed": "出错停下来了",
+        "statusFailed": "执行失败",
         "statusEscalated": "已请上级协助",
-        "statusStalled": "一段时间没动静",
+        "statusStalled": "长时间无进展",
         "statusWorking": "正在处理任务"
       },
       "zh-Hant": {
@@ -19041,9 +19041,9 @@
         "toolDocRead": "正在閱讀文件",
         "toolSpreadsheet": "正在編輯試算表",
         "toolSlides": "正在製作簡報",
-        "toolDispatch": "正在派工",
+        "toolDispatch": "正在分配任務",
         "toolReport": "正在提交回報",
-        "toolAsk": "正在向派工的人提問",
+        "toolAsk": "正在向任務分配人提問",
         "toolAnswer": "正在回覆問題",
         "toolCheckProgress": "正在查看任務進展",
         "toolOverview": "正在查看公司概覽",
@@ -19057,12 +19057,12 @@
         "toolNotes": "正在整理紀錄",
         "toolHelper": "正在協調助手處理",
         "toolNamed": "正在使用 {{tool}}",
-        "statusSubmitted": "已回報，等你驗收",
+        "statusSubmitted": "已回報，待你驗收",
         "statusAccepted": "已完成並驗收",
         "statusCanceled": "已取消",
-        "statusFailed": "出錯停下來了",
+        "statusFailed": "執行失敗",
         "statusEscalated": "已請上級協助",
-        "statusStalled": "一段時間沒動靜",
+        "statusStalled": "長時間無進展",
         "statusWorking": "正在處理任務"
       }
     },
@@ -19177,8 +19177,8 @@
             "withFile": "Running commands or checks"
           },
           "zh": {
-            "plain": "正在跑命令或检查",
-            "withFile": "正在跑命令或检查"
+            "plain": "正在运行命令或检查",
+            "withFile": "正在运行命令或检查"
           },
           "zh-Hant": {
             "plain": "正在執行命令或檢查",
@@ -19381,8 +19381,8 @@
             "withFile": "Running commands or checks"
           },
           "zh": {
-            "plain": "正在跑命令或检查",
-            "withFile": "正在跑命令或检查"
+            "plain": "正在运行命令或检查",
+            "withFile": "正在运行命令或检查"
           },
           "zh-Hant": {
             "plain": "正在執行命令或檢查",
@@ -19602,12 +19602,12 @@
             "withFile": "Handing out a subtask"
           },
           "zh": {
-            "plain": "正在派活",
-            "withFile": "正在派活"
+            "plain": "正在分配任务",
+            "withFile": "正在分配任务"
           },
           "zh-Hant": {
-            "plain": "正在派工",
-            "withFile": "正在派工"
+            "plain": "正在分配任務",
+            "withFile": "正在分配任務"
           }
         }
       ],
@@ -19653,12 +19653,12 @@
             "withFile": "Handing out a subtask"
           },
           "zh": {
-            "plain": "正在派活",
-            "withFile": "正在派活"
+            "plain": "正在分配任务",
+            "withFile": "正在分配任务"
           },
           "zh-Hant": {
-            "plain": "正在派工",
-            "withFile": "正在派工"
+            "plain": "正在分配任務",
+            "withFile": "正在分配任務"
           }
         }
       ],
@@ -19687,12 +19687,12 @@
             "withFile": "Asking a question"
           },
           "zh": {
-            "plain": "正在向派活人提问",
-            "withFile": "正在向派活人提问"
+            "plain": "正在向任务分配人提问",
+            "withFile": "正在向任务分配人提问"
           },
           "zh-Hant": {
-            "plain": "正在向派工的人提問",
-            "withFile": "正在向派工的人提問"
+            "plain": "正在向任務分配人提問",
+            "withFile": "正在向任務分配人提問"
           }
         }
       ],
@@ -20575,8 +20575,8 @@
             "withFile": "Running commands or checks"
           },
           "zh": {
-            "plain": "正在跑命令或检查",
-            "withFile": "正在跑命令或检查"
+            "plain": "正在运行命令或检查",
+            "withFile": "正在运行命令或检查"
           },
           "zh-Hant": {
             "plain": "正在執行命令或檢查",
@@ -20773,8 +20773,8 @@
             "withFile": "Running commands or checks"
           },
           "zh": {
-            "plain": "正在跑命令或检查",
-            "withFile": "正在跑命令或检查"
+            "plain": "正在运行命令或检查",
+            "withFile": "正在运行命令或检查"
           },
           "zh-Hant": {
             "plain": "正在執行命令或檢查",
@@ -20791,8 +20791,8 @@
             "withFile": "Running commands or checks"
           },
           "zh": {
-            "plain": "正在跑命令或检查",
-            "withFile": "正在跑命令或检查"
+            "plain": "正在运行命令或检查",
+            "withFile": "正在运行命令或检查"
           },
           "zh-Hant": {
             "plain": "正在執行命令或檢查",
@@ -20809,8 +20809,8 @@
             "withFile": "Running commands or checks"
           },
           "zh": {
-            "plain": "正在跑命令或检查",
-            "withFile": "正在跑命令或检查"
+            "plain": "正在运行命令或检查",
+            "withFile": "正在运行命令或检查"
           },
           "zh-Hant": {
             "plain": "正在執行命令或檢查",
@@ -21007,12 +21007,12 @@
             "withFile": "Handing out a subtask"
           },
           "zh": {
-            "plain": "正在派活",
-            "withFile": "正在派活"
+            "plain": "正在分配任务",
+            "withFile": "正在分配任务"
           },
           "zh-Hant": {
-            "plain": "正在派工",
-            "withFile": "正在派工"
+            "plain": "正在分配任務",
+            "withFile": "正在分配任務"
           }
         }
       ],
@@ -21043,8 +21043,8 @@
             "withFile": "Running commands or checks"
           },
           "zh": {
-            "plain": "正在跑命令或检查",
-            "withFile": "正在跑命令或检查"
+            "plain": "正在运行命令或检查",
+            "withFile": "正在运行命令或检查"
           },
           "zh-Hant": {
             "plain": "正在執行命令或檢查",
@@ -21061,12 +21061,12 @@
             "withFile": "Handing out a subtask"
           },
           "zh": {
-            "plain": "正在派活",
-            "withFile": "正在派活"
+            "plain": "正在分配任务",
+            "withFile": "正在分配任务"
           },
           "zh-Hant": {
-            "plain": "正在派工",
-            "withFile": "正在派工"
+            "plain": "正在分配任務",
+            "withFile": "正在分配任務"
           }
         }
       ],
@@ -21097,12 +21097,12 @@
             "withFile": "Asking a question"
           },
           "zh": {
-            "plain": "正在向派活人提问",
-            "withFile": "正在向派活人提问"
+            "plain": "正在向任务分配人提问",
+            "withFile": "正在向任务分配人提问"
           },
           "zh-Hant": {
-            "plain": "正在向派工的人提問",
-            "withFile": "正在向派工的人提問"
+            "plain": "正在向任務分配人提問",
+            "withFile": "正在向任務分配人提問"
           }
         }
       ],
@@ -21133,12 +21133,12 @@
             "withFile": "Handing out a subtask"
           },
           "zh": {
-            "plain": "正在派活",
-            "withFile": "正在派活"
+            "plain": "正在分配任务",
+            "withFile": "正在分配任务"
           },
           "zh-Hant": {
-            "plain": "正在派工",
-            "withFile": "正在派工"
+            "plain": "正在分配任務",
+            "withFile": "正在分配任務"
           }
         }
       ],
@@ -21151,8 +21151,8 @@
             "withFile": "Running commands or checks"
           },
           "zh": {
-            "plain": "正在跑命令或检查",
-            "withFile": "正在跑命令或检查"
+            "plain": "正在运行命令或检查",
+            "withFile": "正在运行命令或检查"
           },
           "zh-Hant": {
             "plain": "正在執行命令或檢查",
@@ -21169,8 +21169,8 @@
             "withFile": "Running commands or checks"
           },
           "zh": {
-            "plain": "正在跑命令或检查",
-            "withFile": "正在跑命令或检查"
+            "plain": "正在运行命令或检查",
+            "withFile": "正在运行命令或检查"
           },
           "zh-Hant": {
             "plain": "正在執行命令或檢查",
@@ -21187,8 +21187,8 @@
             "withFile": "Running commands or checks"
           },
           "zh": {
-            "plain": "正在跑命令或检查",
-            "withFile": "正在跑命令或检查"
+            "plain": "正在运行命令或检查",
+            "withFile": "正在运行命令或检查"
           },
           "zh-Hant": {
             "plain": "正在執行命令或檢查",
@@ -21205,8 +21205,8 @@
             "withFile": "Running commands or checks"
           },
           "zh": {
-            "plain": "正在跑命令或检查",
-            "withFile": "正在跑命令或检查"
+            "plain": "正在运行命令或检查",
+            "withFile": "正在运行命令或检查"
           },
           "zh-Hant": {
             "plain": "正在執行命令或檢查",
@@ -21223,12 +21223,12 @@
             "withFile": "Handing out a subtask"
           },
           "zh": {
-            "plain": "正在派活",
-            "withFile": "正在派活"
+            "plain": "正在分配任务",
+            "withFile": "正在分配任务"
           },
           "zh-Hant": {
-            "plain": "正在派工",
-            "withFile": "正在派工"
+            "plain": "正在分配任務",
+            "withFile": "正在分配任務"
           }
         }
       ],
@@ -21241,12 +21241,12 @@
             "withFile": "Handing out a subtask"
           },
           "zh": {
-            "plain": "正在派活",
-            "withFile": "正在派活"
+            "plain": "正在分配任务",
+            "withFile": "正在分配任务"
           },
           "zh-Hant": {
-            "plain": "正在派工",
-            "withFile": "正在派工"
+            "plain": "正在分配任務",
+            "withFile": "正在分配任務"
           }
         }
       ],
@@ -21421,8 +21421,8 @@
             "withFile": "Running commands or checks"
           },
           "zh": {
-            "plain": "正在跑命令或检查",
-            "withFile": "正在跑命令或检查"
+            "plain": "正在运行命令或检查",
+            "withFile": "正在运行命令或检查"
           },
           "zh-Hant": {
             "plain": "正在執行命令或檢查",
@@ -21457,12 +21457,12 @@
             "withFile": "Handing out a subtask"
           },
           "zh": {
-            "plain": "正在派活",
-            "withFile": "正在派活"
+            "plain": "正在分配任务",
+            "withFile": "正在分配任务"
           },
           "zh-Hant": {
-            "plain": "正在派工",
-            "withFile": "正在派工"
+            "plain": "正在分配任務",
+            "withFile": "正在分配任務"
           }
         }
       ],
@@ -21493,8 +21493,8 @@
             "withFile": "Running commands or checks"
           },
           "zh": {
-            "plain": "正在跑命令或检查",
-            "withFile": "正在跑命令或检查"
+            "plain": "正在运行命令或检查",
+            "withFile": "正在运行命令或检查"
           },
           "zh-Hant": {
             "plain": "正在執行命令或檢查",
@@ -21511,8 +21511,8 @@
             "withFile": "Running commands or checks"
           },
           "zh": {
-            "plain": "正在跑命令或检查",
-            "withFile": "正在跑命令或检查"
+            "plain": "正在运行命令或检查",
+            "withFile": "正在运行命令或检查"
           },
           "zh-Hant": {
             "plain": "正在執行命令或檢查",
@@ -21529,8 +21529,8 @@
             "withFile": "Running commands or checks"
           },
           "zh": {
-            "plain": "正在跑命令或检查",
-            "withFile": "正在跑命令或检查"
+            "plain": "正在运行命令或检查",
+            "withFile": "正在运行命令或检查"
           },
           "zh-Hant": {
             "plain": "正在執行命令或檢查",
@@ -21565,8 +21565,8 @@
             "withFile": "Running commands or checks"
           },
           "zh": {
-            "plain": "正在跑命令或检查",
-            "withFile": "正在跑命令或检查"
+            "plain": "正在运行命令或检查",
+            "withFile": "正在运行命令或检查"
           },
           "zh-Hant": {
             "plain": "正在執行命令或檢查",
@@ -21583,8 +21583,8 @@
             "withFile": "Running commands or checks"
           },
           "zh": {
-            "plain": "正在跑命令或检查",
-            "withFile": "正在跑命令或检查"
+            "plain": "正在运行命令或检查",
+            "withFile": "正在运行命令或检查"
           },
           "zh-Hant": {
             "plain": "正在執行命令或檢查",
@@ -21601,8 +21601,8 @@
             "withFile": "Running commands or checks"
           },
           "zh": {
-            "plain": "正在跑命令或检查",
-            "withFile": "正在跑命令或检查"
+            "plain": "正在运行命令或检查",
+            "withFile": "正在运行命令或检查"
           },
           "zh-Hant": {
             "plain": "正在執行命令或檢查",
@@ -21619,8 +21619,8 @@
             "withFile": "Running commands or checks"
           },
           "zh": {
-            "plain": "正在跑命令或检查",
-            "withFile": "正在跑命令或检查"
+            "plain": "正在运行命令或检查",
+            "withFile": "正在运行命令或检查"
           },
           "zh-Hant": {
             "plain": "正在執行命令或檢查",
@@ -21637,8 +21637,8 @@
             "withFile": "Running commands or checks"
           },
           "zh": {
-            "plain": "正在跑命令或检查",
-            "withFile": "正在跑命令或检查"
+            "plain": "正在运行命令或检查",
+            "withFile": "正在运行命令或检查"
           },
           "zh-Hant": {
             "plain": "正在執行命令或檢查",
@@ -21655,8 +21655,8 @@
             "withFile": "Running commands or checks"
           },
           "zh": {
-            "plain": "正在跑命令或检查",
-            "withFile": "正在跑命令或检查"
+            "plain": "正在运行命令或检查",
+            "withFile": "正在运行命令或检查"
           },
           "zh-Hant": {
             "plain": "正在執行命令或檢查",
@@ -21673,8 +21673,8 @@
             "withFile": "Running commands or checks"
           },
           "zh": {
-            "plain": "正在跑命令或检查",
-            "withFile": "正在跑命令或检查"
+            "plain": "正在运行命令或检查",
+            "withFile": "正在运行命令或检查"
           },
           "zh-Hant": {
             "plain": "正在執行命令或檢查",

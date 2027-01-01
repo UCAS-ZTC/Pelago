@@ -1,4 +1,4 @@
-// Companion Bento cards on Pelago Home: Org Pulse mini hierarchy & 7-day Model Mix / FinOps bar.
+// Companion Bento cards on Pelago Home: Org Pulse mini hierarchy & the costs of this week.
 import { useMemo } from 'react'
 import { ArrowRight, Building2, Coins, Crown } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
@@ -9,16 +9,18 @@ import type { ZtcDashboardSection } from '@/store/slices/ui/ui-slice-contract-co
 import type { Bot } from '../../../../shared/bot-types'
 import { buildDepartmentTreeNodes } from '../../../../shared/ztc-bots/pelago-department-tree'
 import { delegationBriefingCardId } from '../../../../shared/ztc-bots/pelago-delegation-contract'
+import { isDelegationInProgress } from '../../../../shared/ztc-bots/pelago-delegation-in-progress'
+import { finopsPeriodOf } from '../../../../shared/ztc-bots/pelago-finops-period'
 import type { PelagoRoutableTier } from '../../../../shared/ztc-bots/pelago-model-registry-schema'
 import { orgTermForCount } from '../../../../shared/ztc-bots/pelago-org-term-words'
 import type { PelagoOrgRpcTarget, PelagoOrgStateSnapshot } from '../pelago-org/pelago-org-client'
 import { departmentAccentBarClass, usePelagoOrgTerminology } from '../pelago-org/pelago-org-display'
-import { ACTIVE_DELEGATION_STATUSES } from '../pelago-org/pelago-org-pyramid-metrics'
 import {
   formatDelegationElapsed,
   formatDelegationNowDoing,
   formatDelegationWaitingLabel
 } from '../pelago-org/pelago-delegation-progress-format'
+import { finopsPeriodLabel } from '../pelago-org/pelago-finops-period-label'
 import {
   formatHonestFinopsSavings,
   formatTransparentFinopsHeadline
@@ -65,7 +67,7 @@ export function PelagoHomeBentoSideStack({
   const deptTree = useMemo(() => buildDepartmentTreeNodes(departments, bots), [departments, bots])
   const runningDelegations = useMemo(
     () =>
-      (orgState?.delegations ?? []).filter((d) => ACTIVE_DELEGATION_STATUSES.has(d.status)),
+      (orgState?.delegations ?? []).filter(isDelegationInProgress),
     [orgState?.delegations]
   )
   // Avoid duplicating tasks already rendered as Executive Briefing Cards in PelagoCardsSection.
@@ -83,8 +85,7 @@ export function PelagoHomeBentoSideStack({
     target,
     offline,
     scope: 'company',
-    refreshSeq,
-    windowDays: 7
+    refreshSeq
   })
 
   const visibleRoots = deptTree.roots.slice(0, MAX_VISIBLE_DEPTS)
@@ -136,7 +137,7 @@ export function PelagoHomeBentoSideStack({
           </div>
           {activeDelegations > 0 ? (
             <Badge variant="default">
-              {t('ztc.home.bento.activeCount', '{{count}} running', { count: activeDelegations })}
+              {t('ztc.home.bento.activeCount', '{{count}} in progress', { count: activeDelegations })}
             </Badge>
           ) : (
             <span className="text-3xs text-muted-foreground tabular-nums">
@@ -286,12 +287,12 @@ export function PelagoHomeBentoSideStack({
               <Coins className="size-3.5 text-muted-foreground" aria-hidden />
               <span>{t('ztc.home.bento.finopsTitle', 'Model use and cost')}</span>
             </div>
-            <Badge variant="secondary">{t('ztc.home.bento.window7d', '7d')}</Badge>
+            <Badge variant="secondary">{finopsPeriodLabel(finopsPeriodOf(finops), t)}</Badge>
           </div>
 
           {offline ? (
             <p className="rounded-lg border border-dashed border-border/80 bg-muted/20 px-3 py-3 text-center text-2xs text-muted-foreground">
-              {t('ztc.home.bento.finopsOffline', 'Connect the host to see the cost of the last 7 days.')}
+              {t('ztc.home.bento.finopsOffline', 'Connect the host to see the cost of this week.')}
             </p>
           ) : hasRealFinops && finops ? (
             <div className="flex flex-col gap-2.5">
@@ -302,7 +303,7 @@ export function PelagoHomeBentoSideStack({
                       {headline?.primaryValue ?? '$0.00'}
                     </span>
                     <span className="text-3xs text-muted-foreground">
-                      {headline?.primaryBasisLabel ?? t('ztc.home.bento.spendLabel', '7d spend')}
+                      {headline?.primaryBasisLabel ?? t('pelago.finops.basis.measured', 'Actual cost')}
                     </span>
                   </div>
                   {headline && headline.secondaryBadges.length > 0 ? (
@@ -367,7 +368,7 @@ export function PelagoHomeBentoSideStack({
                   )
                 : t(
                     'ztc.home.bento.finopsUnavailable',
-                    'The use of the last 7 days cannot be loaded right now.'
+                    'The cost of this week cannot be loaded right now.'
                   )}
             </p>
           )}

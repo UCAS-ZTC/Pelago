@@ -15,6 +15,7 @@ import { runWithFinally } from '@/lib/run-with-finally'
 import { getRuntimeTargetHostId } from '@/runtime/rpc/targets/runtime-client-target'
 import type { Bot } from '../../../../shared/bot-types'
 import type { PelagoDepartmentRecord } from '../../../../shared/ztc-bots/pelago-department-schema'
+import type { FinopsPeriod } from '../../../../shared/ztc-bots/pelago-finops-period'
 import type { PelagoModelFinopsSummary } from '../../../../shared/ztc-bots/pelago-model-finops-types'
 import { PelagoFinopsRoiCard } from './PelagoFinopsRoiCard'
 import { PelagoModelFinopsCardHeader } from './PelagoModelFinopsCardHeader'
@@ -60,8 +61,8 @@ export function PelagoModelFinopsCard({
   onMutated?: () => void
 }): React.JSX.Element {
   const t = useTranslate()
-  const [windowDays, setWindowDays] = useState<7 | 30>(7)
-  const [scope, setScope] = useState<'all' | 'company' | 'engineering'>('all')
+  const [period, setPeriod] = useState<FinopsPeriod>('week')
+  const [scope, setScope] = useState<'all' | 'company' | 'engineering'>('company')
   const [data, setData] = useState<PelagoModelFinopsSummary | null>(null)
   const [loadedCtx, setLoadedCtx] = useState<{ companyPolicy: PelagoModelPolicy | null; departments: readonly PelagoDepartmentRecord[] }>({
     companyPolicy: null,
@@ -76,7 +77,7 @@ export function PelagoModelFinopsCard({
   const inFlightManualFetchRef = useRef(false)
   const lastEffectKeyRef = useRef<{
     targetKey: string
-    windowDays: 7 | 30
+    period: FinopsPeriod
     scope: 'all' | 'company' | 'engineering'
     refreshSeq: number
   } | null>(null)
@@ -102,7 +103,7 @@ export function PelagoModelFinopsCard({
 
   const fetchSummary = useCallback(
     async (
-      days: 7 | 30,
+      days: FinopsPeriod,
       nextScope: 'all' | 'company' | 'engineering',
       resetExisting: boolean,
       isManual = false
@@ -124,7 +125,7 @@ export function PelagoModelFinopsCard({
           try {
             const [summary, ctx] = await Promise.all([
               fetchPelagoModelFinopsSummary(
-                { windowDays: days, scope: nextScope, includeRecentRoutes: true },
+                { period: days, scope: nextScope, includeRecentRoutes: true },
                 stableTarget
               ),
               loadFinopsPolicyContext(stableTarget, needCompanyPolicy, needDepartments)
@@ -154,7 +155,7 @@ export function PelagoModelFinopsCard({
   )
 
   const triggerManualRefresh = useCallback(
-    (days: 7 | 30, nextScope: 'all' | 'company' | 'engineering') => {
+    (days: FinopsPeriod, nextScope: 'all' | 'company' | 'engineering') => {
       const pending = fetchSummary(days, nextScope, false, true)
       onMutated?.()
       return pending
@@ -167,7 +168,7 @@ export function PelagoModelFinopsCard({
       return
     }
     const callTargetKey = targetKey
-    const callWindowDays = windowDays
+    const callPeriod = period
     const callScope = scope
     setClearing(true)
     await runWithFinally(
@@ -183,7 +184,7 @@ export function PelagoModelFinopsCard({
               count: res.deleted
             })
           )
-          await triggerManualRefresh(callWindowDays, callScope)
+          await triggerManualRefresh(callPeriod, callScope)
         } catch (err: unknown) {
           if (mountedRef.current && targetKeyRef.current === callTargetKey) {
             setConfirmClear(false)
@@ -220,13 +221,13 @@ export function PelagoModelFinopsCard({
     return onBotsChanged(
       () => {
         if (!inFlightManualFetchRef.current) {
-          void fetchSummary(windowDays, scope, false)
+          void fetchSummary(period, scope, false)
         }
       },
       hostId,
       { kinds: ['finops', 'settings'] }
     )
-  }, [fetchSummary, hostId, offline, scope, windowDays])
+  }, [fetchSummary, hostId, offline, scope, period])
 
   useEffect(() => {
     if (offline) {
@@ -239,11 +240,11 @@ export function PelagoModelFinopsCard({
       return
     }
     const prev = lastEffectKeyRef.current
-    lastEffectKeyRef.current = { targetKey, windowDays, scope, refreshSeq }
+    lastEffectKeyRef.current = { targetKey, period, scope, refreshSeq }
     if (
       prev !== null &&
       prev.targetKey === targetKey &&
-      prev.windowDays === windowDays &&
+      prev.period === period &&
       prev.scope === scope &&
       prev.refreshSeq !== refreshSeq &&
       inFlightManualFetchRef.current
@@ -251,13 +252,13 @@ export function PelagoModelFinopsCard({
       return
     }
     const startedSeq = seqRef.current + 1
-    void fetchSummary(windowDays, scope, false)
+    void fetchSummary(period, scope, false)
     return () => {
       if (seqRef.current === startedSeq) {
         seqRef.current += 1
       }
     }
-  }, [fetchSummary, offline, refreshSeq, scope, targetKey, windowDays])
+  }, [fetchSummary, offline, refreshSeq, scope, targetKey, period])
 
   const isLoading = !offline && (refreshing || (!data && !errState))
   const errorText = errState
@@ -274,7 +275,7 @@ export function PelagoModelFinopsCard({
       <PelagoModelFinopsCardHeader
         data={data}
         scope={scope}
-        windowDays={windowDays}
+        period={period}
         offline={Boolean(offline)}
         isLoading={isLoading}
         confirmClear={confirmClear}
@@ -287,17 +288,17 @@ export function PelagoModelFinopsCard({
             setScope(itemScope)
           }
         }}
-        onWindowDaysChange={(days) => {
-          if (days !== windowDays) {
+        onPeriodChange={(days) => {
+          if (days !== period) {
             setConfirmClear(false)
             setData(null)
             setErrState(null)
-            setWindowDays(days)
+            setPeriod(days)
           }
         }}
         onConfirmClearChange={setConfirmClear}
         onClearLedger={() => void handleClearLedger()}
-        onRefresh={() => void triggerManualRefresh(windowDays, scope)}
+        onRefresh={() => void triggerManualRefresh(period, scope)}
       />
 
       <CardContent>
@@ -321,7 +322,7 @@ export function PelagoModelFinopsCard({
               size="xs"
               variant="outline"
               disabled={Boolean(offline)}
-              onClick={() => void fetchSummary(windowDays, scope, true)}
+              onClick={() => void fetchSummary(period, scope, true)}
             >
               {t('ztc.shared.retry', 'Retry')}
             </Button>
@@ -339,7 +340,7 @@ export function PelagoModelFinopsCard({
                   size="xs"
                   variant="outline"
                   disabled={Boolean(offline)}
-                  onClick={() => void triggerManualRefresh(windowDays, scope)}
+                  onClick={() => void triggerManualRefresh(period, scope)}
                 >
                   {t('ztc.shared.retry', 'Retry')}
                 </Button>
@@ -353,7 +354,7 @@ export function PelagoModelFinopsCard({
               companyPolicy={propCompanyPolicy !== undefined ? propCompanyPolicy : loadedCtx.companyPolicy}
               departments={propDepartments !== undefined ? propDepartments : loadedCtx.departments}
               offline={Boolean(offline)}
-              onPolicyApplied={() => void triggerManualRefresh(windowDays, scope)}
+              onPolicyApplied={() => void triggerManualRefresh(period, scope)}
             />
             <PelagoModelFinopsBody data={data} botNameById={botNameById} />
           </div>

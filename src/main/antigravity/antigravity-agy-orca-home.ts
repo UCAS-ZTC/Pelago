@@ -72,8 +72,8 @@ function refusal(text: string, purpose: 'chat' | 'listing'): Error {
 
 async function missingKey(): Promise<string> {
   return (await hasAntigravityChatApiKey())
-    ? "The Gemini API key saved for Antigravity can't be read on this computer. Save it again under Settings → Accounts → Antigravity."
-    : "No Gemini API key is saved for Antigravity, and GEMINI_API_KEY isn't set. Add a key under Settings → Accounts → Antigravity."
+    ? "The Gemini API key saved for Antigravity can't be read on this computer. Save it again under Settings → AI Provider Accounts → Antigravity."
+    : "No Gemini API key is saved for Antigravity, and GEMINI_API_KEY isn't set. Add a key under Settings → AI Provider Accounts → Antigravity."
 }
 
 /** Validates credentials for a saved API-key or Agent Platform override on agy's own home. */

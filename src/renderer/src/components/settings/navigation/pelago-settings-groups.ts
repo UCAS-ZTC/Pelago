@@ -67,7 +67,6 @@ export const PELAGO_SECONDARY_SETTINGS_SECTION_IDS: ReadonlySet<string> = new Se
   'mobile-emulator',
   'floating-workspace',
   'workspace-cleanup',
-  'voice',
   'computer-use',
   'experimental',
   'dev'

@@ -89,18 +89,18 @@ export function claimsMarkWords(t: MessageTranslate, mark: PelagoClaimsMark): st
   })
   return [
     ...(mark.missing.length > 0
-      ? [t('pelago.claims.missing', 'Could not find the file it names: {{names}}', names(mark.missing))]
+      ? [t('pelago.claims.missing', 'Files in the report were not found: {{names}}', names(mark.missing))]
       : []),
     ...(mark.untouched.length > 0
-      ? [t('pelago.claims.untouched', 'This file was not changed during the task: {{names}}', names(mark.untouched))]
+      ? [t('pelago.claims.untouched', 'Not changed during the work: {{names}}', names(mark.untouched))]
       : []),
     ...(mark.toolsNotUsed.length > 0
-      ? [t('pelago.claims.toolsNotUsed', '{{names}} was not connected at the time and was not used', names(mark.toolsNotUsed))]
+      ? [t('pelago.claims.toolsNotUsed', '{{names}}: not connected during the work, not used', names(mark.toolsNotUsed))]
       : []),
     ...(mark.work === 'none'
-      ? [t('pelago.claims.noWork', 'There is no record of any actual work this time. Please check')]
+      ? [t('pelago.claims.noWork', 'No record of work, please check')]
       : mark.work === 'failed'
-        ? [t('pelago.claims.allFailed', 'None of the steps it tried worked this time. Please check')]
+        ? [t('pelago.claims.allFailed', 'No step of the work succeeded, please check')]
         : [])
   ]
 }
@@ -111,19 +111,19 @@ type HostLocale = 'en' | 'zh' | 'zh-Hant'
 export const CLAIMS_HOST_WORDS: Readonly<Record<'zh' | 'zh-Hant', Readonly<Record<string, string>>>> = {
   zh: {
     'pelago.claims.listSeparator': '、',
-    'pelago.claims.missing': '没有找到它说的文件：{{names}}',
-    'pelago.claims.untouched': '这个文件在这次任务里没有改动过：{{names}}',
-    'pelago.claims.toolsNotUsed': '{{names}} 当时还没连上，这次没有用到',
-    'pelago.claims.noWork': '这次没有实际操作的记录，请核对',
-    'pelago.claims.allFailed': '这次试过的操作都没有成功，请核对'
+    'pelago.claims.missing': '未找到报告中的文件：{{names}}',
+    'pelago.claims.untouched': '执行期间未改动：{{names}}',
+    'pelago.claims.toolsNotUsed': '{{names}} 执行时未连接，未使用',
+    'pelago.claims.noWork': '无操作记录，请核对',
+    'pelago.claims.allFailed': '操作均未成功，请核对'
   },
   'zh-Hant': {
     'pelago.claims.listSeparator': '、',
-    'pelago.claims.missing': '沒有找到它說的檔案：{{names}}',
-    'pelago.claims.untouched': '這個檔案在這次任務裡沒有改動過：{{names}}',
-    'pelago.claims.toolsNotUsed': '{{names}} 當時還沒連上，這次沒有用到',
-    'pelago.claims.noWork': '這次沒有實際操作的紀錄，請核對',
-    'pelago.claims.allFailed': '這次試過的操作都沒有成功，請核對'
+    'pelago.claims.missing': '未找到報告中的檔案：{{names}}',
+    'pelago.claims.untouched': '執行期間未改動：{{names}}',
+    'pelago.claims.toolsNotUsed': '{{names}} 執行時未連線，未使用',
+    'pelago.claims.noWork': '無操作記錄，請核對',
+    'pelago.claims.allFailed': '操作均未成功，請核對'
   }
 }
 

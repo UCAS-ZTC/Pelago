@@ -21,7 +21,7 @@ vi.mock('@/components/pelago-org/PelagoTeamChatSidebarSlot', () => ({
 }))
 
 vi.mock('./use-pelago-rail-attention', () => ({
-  usePelagoRailAttention: () => ({ homeNeedsYou: 0, teamPendingApprovals: 0 })
+  usePelagoRailAttention: () => ({ homeNeedsYou: 0 })
 }))
 
 vi.mock('./workspace-list-region-presence', () => ({

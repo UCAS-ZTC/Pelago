@@ -13,26 +13,18 @@ import { readBots, subscribeToBotChanges } from '@/lib/bot-catalog-snapshot'
 import { ownBotHost, useLiveBotHosts } from '@/lib/bot-hosts'
 import type { Bot } from '../../../../shared/bot-types'
 import { LOCAL_EXECUTION_HOST_ID } from '../../../../shared/execution-host/execution-host'
-import type { PelagoDelegationRecord } from '../../../../shared/ztc-bots/pelago-delegation-contract'
+import { countDelegationsInProgress } from '../../../../shared/ztc-bots/pelago-delegation-in-progress'
 import { usePelagoChatWaitAlert } from './use-pelago-chat-wait-alert'
 
-const ACTIVE_DELEGATION_STATUSES = new Set<PelagoDelegationRecord['status']>([
-  'assigned',
-  'in_progress',
-  'escalated',
-  'stalled'
-])
-
 export type PelagoRailAttentionCounts = {
+  /** The one count of what needs the owner; Home, the team page and every badge show this number. */
   homeNeedsYou: number
-  teamPendingApprovals: number
   activeDelegations: number
   workingAgents: number
 }
 
 const DEFAULT_ATTENTION: PelagoRailAttentionCounts = {
   homeNeedsYou: 0,
-  teamPendingApprovals: 0,
   activeDelegations: 0,
   workingAgents: 0
 }
@@ -43,7 +35,6 @@ const attentionListeners = new Set<() => void>()
 function publishAttentionSnapshot(next: PelagoRailAttentionCounts): void {
   if (
     publishedAttention.homeNeedsYou === next.homeNeedsYou &&
-    publishedAttention.teamPendingApprovals === next.teamPendingApprovals &&
     publishedAttention.activeDelegations === next.activeDelegations &&
     publishedAttention.workingAgents === next.workingAgents
   ) {
@@ -144,10 +135,7 @@ export function usePelagoRailAttention(): PelagoRailAttentionCounts {
     const org = activeHostIsLive ? orgState : null
     return {
       homeNeedsYou: decisions.all,
-      teamPendingApprovals:
-        (org?.pendingProposals.length ?? 0) + (org?.pendingExternalCliAsks?.length ?? 0),
-      activeDelegations:
-        org?.delegations.filter((task) => ACTIVE_DELEGATION_STATUSES.has(task.status)).length ?? 0,
+      activeDelegations: countDelegationsInProgress(org?.delegations ?? []),
       workingAgents
     }
   }, [activeHostIsLive, decisions.all, orgState, workingAgents])

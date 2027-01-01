@@ -183,7 +183,7 @@ export function AdvancedPane({ settings, updateSettings }: AdvancedPaneProps): R
         title={t('pelago.snapshot.settingsGroupTitle', 'Company Snapshot')}
         description={t(
           'pelago.snapshot.settingsGroupDesc',
-          'Back up or migrate redacted local host company configurations (.pelago.json) without keys, tokens, or private chat history. For remote servers, open Org Chart → Governance.'
+          'Back up or migrate redacted local host company configurations (.pelago.json) without keys, tokens, or private chat history. For remote servers, open Organization → Approval settings.'
         )}
       >
         <SearchableSetting {...getAdvancedSearchEntry().companySnapshot}>

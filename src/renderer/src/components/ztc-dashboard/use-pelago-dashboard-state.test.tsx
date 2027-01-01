@@ -96,7 +96,6 @@ describe('the way back to the three cards', () => {
         activeBotId: null,
         resolvedActiveGroupId: null,
         homeNeedsYou: 0,
-        teamPendingApprovals: 0,
         stableWorkingBots: [],
         flatSortedBots: [],
         shortcutsEnabled: false,

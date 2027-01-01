@@ -1,4 +1,4 @@
-// Lightweight shared hook & formatters for 7-day Multi-Model FinOps preview widgets (Home Bento & Team Ops Dock).
+// The costs of this week for the small views (team page, employee profile, overview), and how they are written.
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { fetchPelagoModelFinopsSummary } from '@/components/settings/bots/ztc-shared/pelago-model-registry-client'
 import type { PelagoModelFinopsSummary } from '../../../../shared/ztc-bots/pelago-model-finops-types'
@@ -86,10 +86,10 @@ export function usePelagoFinopsPreview({
   target,
   offline,
   botId,
-  scope,
+  // The company's costs, as on Home; an employee's own are theirs wherever they arose.
+  scope = botId ? undefined : 'company',
   refreshSeq = 0,
-  pollIntervalMs,
-  windowDays = 7
+  pollIntervalMs
 }: {
   hostId: string
   target: PelagoOrgRpcTarget
@@ -98,7 +98,6 @@ export function usePelagoFinopsPreview({
   scope?: 'all' | 'company' | 'engineering'
   refreshSeq?: number
   pollIntervalMs?: number
-  windowDays?: 7 | 30
 }): { data: PelagoModelFinopsSummary | null; loading: boolean; error: FinopsPreviewError } {
   const targetEnvId = target.kind === 'environment' ? target.environmentId : null
   const stableTarget = useMemo<PelagoOrgRpcTarget>(
@@ -128,7 +127,7 @@ export function usePelagoFinopsPreview({
     }
   }, [offline, pollIntervalMs])
 
-  const requestKey = `${hostId}:${targetEnvId ?? 'local'}:${botId ?? '*'}:${scope ?? 'all'}:${windowDays}:${refreshSeq}:${pollTick}`
+  const requestKey = `${hostId}:${targetEnvId ?? 'local'}:${botId ?? '*'}:${scope ?? 'all'}:${refreshSeq}:${pollTick}`
   const [state, setState] = useState<{
     scopeKey: string
     settledKey: string | null
@@ -145,7 +144,7 @@ export function usePelagoFinopsPreview({
     const seq = ++seqRef.current
     let canceled = false
     void fetchPelagoModelFinopsSummary(
-      { windowDays, ...(botId ? { botId } : {}), ...(scope ? { scope } : {}) },
+      { period: 'week', ...(botId ? { botId } : {}), ...(scope ? { scope } : {}) },
       stableTarget
     )
       .then((res) => {
@@ -170,7 +169,7 @@ export function usePelagoFinopsPreview({
     return () => {
       canceled = true
     }
-  }, [botId, offline, requestKey, scope, scopeKey, stableTarget, windowDays])
+  }, [botId, offline, requestKey, scope, scopeKey, stableTarget])
 
   if (offline) {
     return { data: null, loading: false, error: null }

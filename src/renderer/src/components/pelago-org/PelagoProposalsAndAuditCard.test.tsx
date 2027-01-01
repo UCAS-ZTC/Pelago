@@ -192,7 +192,7 @@ describe('PelagoProposalsAndAuditCard bot.create rollback visibility', () => {
     expect(strip).not.toBeNull()
     expect(strip?.textContent).toContain('Nothing is waiting for your approval')
     expect(strip?.textContent).toContain('0')
-    expect(screen.queryByText('What employees changed (you can undo it)')).toBeNull()
+    expect(screen.queryByText('Changes by employees (can be undone)')).toBeNull()
     expect(screen.queryByText('Waiting for your approval')).toBeNull()
   })
 
@@ -223,7 +223,7 @@ describe('PelagoProposalsAndAuditCard bot.create rollback visibility', () => {
       />
     )
     expect(screen.getByText('Waiting for your approval')).toBeTruthy()
-    expect(screen.queryByText('What employees changed (you can undo it)')).toBeNull()
+    expect(screen.queryByText('Changes by employees (can be undone)')).toBeNull()
 
     rerender(
       <PelagoProposalsAndAuditCard
@@ -234,7 +234,7 @@ describe('PelagoProposalsAndAuditCard bot.create rollback visibility', () => {
         onChanged={vi.fn(async () => {})}
       />
     )
-    expect(screen.getByText('What employees changed (you can undo it)')).toBeTruthy()
+    expect(screen.getByText('Changes by employees (can be undone)')).toBeTruthy()
     expect(screen.queryByText('Waiting for your approval')).toBeNull()
   })
 

@@ -1,17 +1,10 @@
 import { useState } from 'react'
 import { AlertCircle, ChevronDown, ChevronRight, RotateCcw, SlidersHorizontal } from 'lucide-react'
-import { useAppStore } from '@/store/index'
+import { openModelRoutingCenter } from '@/components/settings/navigation/open-model-routing-center'
 import { useTranslate } from '@/i18n/use-translate'
 import { cn } from '@/lib/class-names'
 import { NativeChatCopyButton } from '../actions/NativeChatCopyButton'
 import { scrubProviderErrorSecrets, type FoldedProviderError } from './provider-error-summary'
-
-/** Navigates directly to the Model Routing Center settings pane. */
-export function openModelRoutingCenterSettings(): void {
-  const store = useAppStore.getState()
-  store.openSettingsTarget({ pane: 'models', repoId: null })
-  store.openSettingsPage()
-}
 
 /**
  * Compact folded provider error banner/card with on-demand technical details,
@@ -47,7 +40,7 @@ export function NativeChatFoldedErrorCard({
     .join('\n\n')
   const hasDetails = combinedDetails.length > 0
   const showsRouting = showModelRouting ?? folded.suggestModelRouting
-  const openRouting = onOpenModelRouting ?? openModelRoutingCenterSettings
+  const openRouting = onOpenModelRouting ?? openModelRoutingCenter
 
   return (
     <div

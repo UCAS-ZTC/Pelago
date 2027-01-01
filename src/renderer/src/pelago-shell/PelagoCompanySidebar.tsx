@@ -210,7 +210,6 @@ export function PelagoCompanySidebar({
     activeBotId,
     resolvedActiveGroupId,
     homeNeedsYou: attention.homeNeedsYou,
-    teamPendingApprovals: attention.teamPendingApprovals,
     stableWorkingBots,
     flatSortedBots,
     shortcutsEnabled: mode === 'expanded' || inDrawer,

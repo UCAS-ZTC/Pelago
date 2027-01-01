@@ -14,6 +14,10 @@ import {
 import { englishTranslate } from '../../../shared/i18n/english-translate'
 import type { PelagoDelegationRecord } from '../../../shared/ztc-bots/pelago-delegation-contract'
 import { delegationReportCorrection } from '../../../shared/ztc-bots/pelago-delegation-correction'
+import {
+  delegationAsksOwner,
+  delegationNeedsOwner
+} from '../../../shared/ztc-bots/pelago-owner-attention'
 import type { ZtcEventRule } from '../../../shared/ztc-events/ztc-event-types'
 import { parseDelegationDeliverables } from '../../bots/pelago-org/pelago-delegation-deliverables'
 import type { ZtcEventDispatchWithContext } from '../../bots/ztc-events/ztc-events-dispatch-keyset'
@@ -39,7 +43,8 @@ export function basenameOfPath(filePath: string): string {
 function mapDelegationOutcomeAndWait(
   del: PelagoDelegationRecord,
   botNameById: ReadonlyMap<string, string>,
-  scrub: TextScrubber
+  scrub: TextScrubber,
+  now: number
 ): { outcome: UnifiedRunOutcome; waitingFor?: UnifiedRunWaitingFor } {
   const issuerName = del.issuerBotId
     ? (cleanUnifiedText(botNameById.get(del.issuerBotId) ?? del.issuerBotId, scrub) ?? del.issuerBotId)
@@ -53,20 +58,23 @@ function mapDelegationOutcomeAndWait(
     case 'rejected':
       return { outcome: del.settledAt === null ? 'running' : 'failed' }
     case 'submitted':
-      return del.issuerBotId === null
-        ? { outcome: 'needs_owner' }
-        : {
-            outcome: 'running',
-            waitingFor: { kind: 'review', botId: del.issuerBotId, botName: issuerName! }
-          }
     case 'escalated':
     case 'stalled':
-      return del.issuerBotId === null
-        ? { outcome: 'needs_owner' }
-        : {
-            outcome: 'running',
-            waitingFor: { kind: 'handle', botId: del.issuerBotId, botName: issuerName! }
-          }
+      // Home asks the same question, so a task waits for the owner here exactly when it does there.
+      if (delegationAsksOwner(del, now)) {
+        return { outcome: 'needs_owner' }
+      }
+      if (del.issuerBotId === null || delegationNeedsOwner(del, now)) {
+        return { outcome: 'nothing_to_do' }
+      }
+      return {
+        outcome: 'running',
+        waitingFor: {
+          kind: del.status === 'submitted' ? 'review' : 'handle',
+          botId: del.issuerBotId,
+          botName: issuerName!
+        }
+      }
     case 'failed':
       return { outcome: 'failed' }
     case 'canceled':
@@ -116,7 +124,7 @@ export function mapDelegationToUnified(input: {
         ? Math.max(0, now - del.createdAt)
         : null
   const botName = botNameById.get(del.assigneeBotId) ?? del.assigneeBotId
-  const { outcome, waitingFor } = mapDelegationOutcomeAndWait(del, botNameById, scrub)
+  const { outcome, waitingFor } = mapDelegationOutcomeAndWait(del, botNameById, scrub, now)
   const localizedSummary = cleanUnifiedText(formatSystemNoteWithTranslate(t, del.summary), scrub)
   const localizedError = cleanUnifiedText(formatSystemNoteWithTranslate(t, del.lastError), scrub)
   return {

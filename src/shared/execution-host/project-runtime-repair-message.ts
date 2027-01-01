@@ -38,7 +38,7 @@ const english: RepairTranslate = (_key, fallback, { value0 }) =>
 export function agentLaunchRepairRefusal(repair: ProjectExecutionRuntimeRepair): string {
   const byDefault =
     repair.source === 'global-default'
-      ? ' This project follows the default in Settings > Project Runtime.'
+      ? ' This project follows the default in Settings > General > Default project runtime.'
       : ''
   return `No agent was started. ${projectRuntimeRepairSentence(repair, english)}${byDefault}`
 }

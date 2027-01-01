@@ -9,6 +9,7 @@ import type { PelagoModelFinopsSummary } from '../../../shared/ztc-bots/pelago-m
 import {
   isPelagoDigestCardId,
   PELAGO_DIGEST_WINDOW_MS,
+  type PelagoDigestOpenCounts,
   type PelagoDigestPeriod
 } from '../../../shared/ztc-bots/pelago-operating-digest'
 import type {
@@ -24,7 +25,9 @@ import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
 import { getHostModelLedgerRemote } from '../pelago-model-routing/pelago-model-ledger-store'
 import { pelagoPipelinesStoreFile } from '../pelago-pipelines/pelago-pipelines-ops'
 import { ztcEventsStoreFile } from '../ztc-events/ztc-events-ops'
+import { listDelegationsForWindow } from './pelago-delegations-for-window'
 import { pelagoOrgStoreFile } from './pelago-org-ops'
+import { readOwnerOpenCounts } from './pelago-owner-open-counts'
 
 export const HOST_DIGEST_EVENT_LIMIT = 200
 const BIDI_OR_INVISIBLE_RE = /[\u200B-\u200F\u202A-\u202E\u2066-\u2069\uFEFF]/g
@@ -56,6 +59,8 @@ export type HostOperatingDigestSnapshot = {
   eventsTruncated: boolean
   rules: readonly ZtcEventRule[]
   finops: PelagoModelFinopsSummary | null
+  /** Null where nobody asked, or it could not be read. */
+  openCounts: PelagoDigestOpenCounts | null
   secrets: readonly string[]
 }
 
@@ -97,6 +102,7 @@ export type CollectOperatingDigestOptions = {
   pipelineRunLimit?: number
   includeCards?: boolean
   includeFinops?: boolean
+  includeOpenCounts?: boolean
 }
 
 export async function collectOperatingDigestSnapshot(
@@ -187,7 +193,8 @@ export async function collectOperatingDigestSnapshot(
     rules,
     fabricSecrets,
     imSecrets,
-    webhookStatus
+    webhookStatus,
+    openCounts
   ] = await Promise.all([
     includeDepartments
       ? readOrg('departments', () => runtime.pelagoOrg.listDepartments(), [])
@@ -195,7 +202,7 @@ export async function collectOperatingDigestSnapshot(
     readOrg(
       'delegations',
       () =>
-        runtime.pelagoOrg.listDelegations({
+        listDelegationsForWindow(runtime.pelagoOrg, {
           activeOnly: activeDelegationsOnly,
           limit: delegationLimit
         }),
@@ -211,7 +218,11 @@ export async function collectOperatingDigestSnapshot(
     readEvents('rules', () => runtime.ztcEvents.engine.listRules(), []),
     collectActiveModelFabricVaultSecrets().catch(() => []),
     runtime.imBridge?.configStore?.vault?.listAllSecrets?.().catch(() => []) ?? Promise.resolve([]),
-    runtime.ztcEvents?.webhook?.status?.(true)?.catch(() => null) ?? Promise.resolve(null)
+    runtime.ztcEvents?.webhook?.status?.(true)?.catch(() => null) ?? Promise.resolve(null),
+    options.includeOpenCounts === false
+      ? Promise.resolve(null)
+      : // Without it the briefing counts among the tasks it has read, as before.
+        readOwnerOpenCounts(runtime, now).catch(() => null)
   ])
   const webhookToken = webhookStatus?.token
   const secrets = [...new Set([...fabricSecrets, ...imSecrets, ...(webhookToken ? [webhookToken] : [])])]
@@ -253,6 +264,7 @@ export async function collectOperatingDigestSnapshot(
     eventsTruncated: rawEvents.length >= HOST_DIGEST_EVENT_LIMIT,
     rules,
     finops,
+    openCounts,
     secrets
   }
 }

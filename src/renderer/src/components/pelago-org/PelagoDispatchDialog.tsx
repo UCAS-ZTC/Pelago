@@ -141,7 +141,7 @@ export function PelagoDispatchDialog({
         <form onSubmit={(e) => void handleSubmit(e)} className="flex flex-col gap-3">
           <DialogHeader>
             <DialogTitle>
-              {t('ztc.org.dispatchDialog.title', 'Dispatch Supervised Directive to {{name}}', {
+              {t('ztc.org.dispatchDialog.title', 'Assign a task to {{name}}', {
                 name: bot?.name ?? ''
               })}
             </DialogTitle>
@@ -228,7 +228,7 @@ export function PelagoDispatchDialog({
               </div>
               <div className="flex flex-col gap-1">
                 <Label htmlFor="pelago-dispatch-policy">
-                  {t('ztc.org.dispatchDialog.notifyPolicyLabel', 'Batch Policy')}
+                  {t('ztc.org.dispatchDialog.notifyPolicyLabel', 'When to report')}
                 </Label>
                 <Select
                   value={notifyPolicy}
@@ -270,7 +270,7 @@ export function PelagoDispatchDialog({
             </Button>
             <Button type="submit" disabled={sending || !title.trim() || !body.trim()}>
               {sending ? <Loader2 className="size-3.5 animate-spin" /> : null}
-              <span>{t('ztc.org.dispatchDialog.submit', 'Dispatch Directive')}</span>
+              <span>{t('ztc.org.dispatchDialog.submit', 'Assign a task')}</span>
             </Button>
           </DialogFooter>
         </form>

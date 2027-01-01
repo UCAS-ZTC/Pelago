@@ -22,6 +22,8 @@ import { usePelagoOwnerDecisions } from './use-pelago-owner-decisions'
 
 export { PelagoBriefingDecisionsCardView } from './PelagoBriefingDecisionsCardView'
 
+export type BriefingDecisionsViewProps = React.ComponentProps<typeof PelagoBriefingDecisionsCardView>
+
 export function PelagoBriefingDecisionsCard({
   hostId,
   bots,
@@ -32,7 +34,8 @@ export function PelagoBriefingDecisionsCard({
   target,
   refreshSeq,
   onNavigateSection,
-  onRefreshOrg
+  onRefreshOrg,
+  View = PelagoBriefingDecisionsCardView
 }: {
   hostId: ExecutionHostId
   bots: readonly Bot[]
@@ -44,6 +47,8 @@ export function PelagoBriefingDecisionsCard({
   refreshSeq: number
   onNavigateSection: (section: ZtcDashboardSection) => void
   onRefreshOrg: () => Promise<void>
+  /** How another page shows the same list; the dialogs and actions stay the same. */
+  View?: (props: BriefingDecisionsViewProps) => React.JSX.Element | null
 }): React.JSX.Element {
   const t = useTranslate()
   const { inbox, partitioned, entries, counts, left, botNameById } = usePelagoOwnerDecisions({
@@ -120,7 +125,7 @@ export function PelagoBriefingDecisionsCard({
 
   return (
     <>
-      <PelagoBriefingDecisionsCardView
+      <View
         entries={entries}
         counts={counts}
         quietItems={partitioned.quiet}

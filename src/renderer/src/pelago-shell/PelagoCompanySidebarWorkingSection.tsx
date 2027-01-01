@@ -43,12 +43,12 @@ export function PelagoCompanySidebarWorkingSection({
   return (
     <section
       data-pelago-sidebar-working-section=""
-      aria-label={t('pelago.sidebar.workingSection', 'Working')}
+      aria-label={t('pelago.sidebar.workingSection', 'In progress')}
       className="flex flex-col gap-1"
     >
       <div className="flex items-center justify-between px-2">
         <span className="text-3xs font-semibold uppercase tracking-wider text-sidebar-foreground/75">
-          {`${t('pelago.sidebar.workingSection', 'Working')} · ${workingBots.length}`}
+          {`${t('pelago.sidebar.workingSection', 'In progress')} · ${workingBots.length}`}
         </span>
       </div>
       <div className="flex flex-col gap-0.5">

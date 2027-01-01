@@ -218,7 +218,7 @@ export function AppRail({
               }
               label={t('ztc.rail.teamFull', 'Bot Team, Org & Shared Brain')}
               shortLabel={t('ztc.rail.team', 'Team')}
-              badgeCount={attention.teamPendingApprovals}
+              badgeCount={attention.homeNeedsYou}
               active={teamActive}
               tabStop={tabStopItem === 'pelago-team'}
               onClick={() => openDashboardDomain('org')}

@@ -147,7 +147,7 @@ export function PelagoBriefingDecisionItemDialog({
           <DialogHeader className="shrink-0">
             <DialogTitle>
               {workflowGateAsk(item.proposal, t)
-                ? t('pelago.briefing.decisions.workflowDialogTitle', 'A workflow waits for you')
+                ? t('pelago.briefing.decisions.workflowDialogTitle', 'Workflow needs your decision')
                 : t('pelago.briefing.decisions.approvalDialogTitle', 'Review approval request')}
             </DialogTitle>
             {/* The request below says all of it; twice the same long reason only pushes the buttons away. */}

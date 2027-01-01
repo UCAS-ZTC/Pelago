@@ -47,21 +47,21 @@ type Language = { answerIn: string; sections: readonly [string, string, string];
 const LANGUAGES: Record<PelagoDigestLocale, Language> = {
   en: {
     answerIn: 'Respond ONLY in concise English.',
-    sections: ['What got done', 'What needs your decision', 'What you can do next'],
+    sections: ['What got done', 'What needs your action', 'What you can do next'],
     none: 'Nothing right now.',
-    words: 'task, scheduled task, workflow, employee, waiting for you, no progress for too long'
+    words: 'task, scheduled task, workflow, employee, in progress, needs your action, no progress for too long'
   },
   zh: {
     answerIn: 'Respond ONLY in concise Simplified Chinese (简体中文).',
-    sections: ['做了什么', '需要你决定的事', '接下来可以做什么'],
+    sections: ['做了什么', '待处理事项', '接下来可以做什么'],
     none: '现在没有。',
-    words: '任务、定时任务、工作流程、员工、等你决定、太久没有进展'
+    words: '任务、定时任务、工作流程、员工、进行中、待你处理、长时间无进展'
   },
   'zh-Hant': {
     answerIn: 'Respond ONLY in concise Traditional Chinese (繁體中文).',
-    sections: ['做了什麼', '需要你決定的事', '接下來可以做什麼'],
+    sections: ['做了什麼', '待處理事項', '接下來可以做什麼'],
     none: '現在沒有。',
-    words: '任務、定時任務、工作流程、員工、等你決定、太久沒有進展'
+    words: '任務、定時任務、工作流程、員工、進行中、待你處理、長時間無進展'
   }
 }
 
@@ -94,7 +94,7 @@ function snapshotLines(
   const cost = digestCostText(stats, DEFAULT_PELAGO_DIGEST_LABELS)
   const lines = [
     `Employees: ${stats.totalBots}${stats.pausedBots > 0 ? `, ${stats.pausedBots} of them paused` : ''}`,
-    `Tasks: ${stats.completedDelegations} done, ${stats.activeDelegations} under way (${stats.stalledDelegations} of them without progress for too long), ${stats.failedDelegations} did not succeed`,
+    `Tasks: ${stats.completedDelegations} done, ${stats.activeDelegations} in progress, ${stats.stalledDelegations} without progress for too long, ${stats.failedDelegations} did not succeed`,
     `Waiting for the owner's decision: ${stats.waitingForOwner}`,
     ...(cost ? [`Cost of the AI models: ${cost.toLowerCase()}`] : [])
   ]

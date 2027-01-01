@@ -20,7 +20,7 @@ const MARK = { missing: ['a.txt', 'b.txt'], untouched: [], work: 'none' as const
 it('says what does not fit, and nothing without a mark', () => {
   const { container, rerender } = render(<PelagoClaimsMarkNote mark={MARK} />)
   expect(container.textContent).toContain('a.txt, b.txt')
-  expect(container.textContent).toContain('no record of any actual work')
+  expect(container.textContent).toContain('No record of work')
   rerender(<PelagoClaimsMarkNote mark={null} />)
   expect(container.innerHTML).toBe('')
 })
@@ -34,7 +34,7 @@ it('has the same words on the card and in the window', () => {
   const all = { ...MARK, untouched: ['c.txt'], toolsNotUsed: ['x'] }
   const both = [all, { ...all, work: 'failed' as const }].flatMap((mark) => claimsMarkWords((key, english) => `${plain(en)[key] === english}`, mark))
   expect(both).toEqual(both.map(() => 'true'))
-  expect(claimsMarkHostWords(MARK, 'zh-Hant')).toEqual(['沒有找到它說的檔案：a.txt、b.txt', '這次沒有實際操作的紀錄，請核對'])
+  expect(claimsMarkHostWords(MARK, 'zh-Hant')).toEqual(['未找到報告中的檔案：a.txt、b.txt', '無操作記錄，請核對'])
 })
 
 it('reads only a mark that the host could have written', () => {

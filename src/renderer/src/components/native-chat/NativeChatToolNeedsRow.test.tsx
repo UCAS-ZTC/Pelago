@@ -23,7 +23,7 @@ vi.mock('@/components/settings/mcp-servers/McpServerSignInDialog', () => ({
     return null
   }
 }))
-vi.mock('@/components/settings/navigation/open-mcp-servers-settings', () => ({ openMcpServersSettings: page.open }))
+vi.mock('@/components/settings/navigation/open-connected-tools-page', () => ({ openConnectedToolsPage: page.open }))
 vi.mock('@/components/settings/host-scope/use-host-setting', () => ({ useSettingsHostLabel: () => 'PC' }))
 
 import { NativeChatToolNeedsRow } from './NativeChatToolNeedsRow'
@@ -70,7 +70,7 @@ it('keeps the plug beside its words, however narrow the chat is', () => {
   expect(line.className.split(' ')).toContain('flex')
   expect(line.className.split(' ')).not.toContain('flex-wrap')
   // Only what comes after the words may go to a line of its own.
-  expect(line.contains(screen.getByRole('button', { name: '打开设置' }))).toBe(false)
+  expect(line.contains(screen.getByRole('button', { name: '打开工具' }))).toBe(false)
 })
 
 it.each([
@@ -81,7 +81,7 @@ it.each([
 ])('words the reasons of Pelago itself in the language of the window: %s', (need, detail, words) => {
   show(need, detail)
   expect(screen.getByText(words)).toBeTruthy()
-  fireEvent.click(screen.getByRole('button', { name: '打开设置' }))
+  fireEvent.click(screen.getByRole('button', { name: '打开工具' }))
   expect(page.open).toHaveBeenCalledWith(expect.anything(), 'tool-1')
 })
 
@@ -92,6 +92,6 @@ it('says what comes by itself without a button, and leads to the settings otherw
   unmount()
   show('does_not_start', 'command not found')
   expect(screen.getByText('Notion 启动不了：command not found')).toBeTruthy()
-  fireEvent.click(screen.getByRole('button', { name: '打开设置' }))
+  fireEvent.click(screen.getByRole('button', { name: '打开工具' }))
   expect(page.open).toHaveBeenCalledWith(expect.anything(), 'tool-1')
 })

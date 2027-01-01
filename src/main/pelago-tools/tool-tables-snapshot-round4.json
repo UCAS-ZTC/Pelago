@@ -1666,8 +1666,8 @@
       "delegation_action",
       {
         "en": "Handing out a subtask",
-        "zh": "正在派活",
-        "zh-Hant": "正在派工"
+        "zh": "正在分配任务",
+        "zh-Hant": "正在分配任務"
       }
     ],
     [
@@ -1682,8 +1682,8 @@
       "delegation_ask",
       {
         "en": "Asking a question",
-        "zh": "正在向派活人提问",
-        "zh-Hant": "正在向派工的人提問"
+        "zh": "正在向任务分配人提问",
+        "zh-Hant": "正在向任務分配人提問"
       }
     ],
     [

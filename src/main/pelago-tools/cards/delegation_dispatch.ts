@@ -97,7 +97,7 @@ export const DELEGATION_DISPATCH_CARD = {
   },
   toolWordsTranslations: {
     en: 'Assign a task',
-    zh: '\u6d3e\u4efb\u52a1',
-    'zh-Hant': '\u6d3e\u4efb\u52d9'
+    zh: '\u5206\u914d\u4efb\u52a1',
+    'zh-Hant': '\u5206\u914d\u4efb\u52d9'
   }
 } satisfies PelagoToolCard

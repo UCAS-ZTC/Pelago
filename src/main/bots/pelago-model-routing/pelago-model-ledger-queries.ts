@@ -96,6 +96,7 @@ export function writeHandoffCheckpointRow(
 
 export type UsageSummaryQueryOptions = {
   windowDays?: number
+  sinceMs?: number
   botId?: string
   deptId?: string
   deptIds?: readonly string[]
@@ -104,6 +105,25 @@ export type UsageSummaryQueryOptions = {
   scope?: PelagoUsageScope
   includeRecentRoutes?: boolean
   now?: number
+}
+
+const DAY_MS = 24 * 60 * 60 * 1_000
+const MAX_WINDOW_DAYS = 90
+
+/** From a named start, or so many days back; never more than 90 days. */
+export function resolveUsageWindow(
+  { windowDays, sinceMs }: Pick<UsageSummaryQueryOptions, 'windowDays' | 'sinceMs'>,
+  now: number
+): { windowDays: number; sinceMs?: number; startMs: number } {
+  const clamp = (days: number): number => Math.max(1, Math.min(MAX_WINDOW_DAYS, days))
+  if (sinceMs !== undefined) {
+    const startMs = Math.max(sinceMs, now - MAX_WINDOW_DAYS * DAY_MS)
+    return { windowDays: clamp(Math.ceil((now - startMs) / DAY_MS)), sinceMs: startMs, startMs }
+  }
+  const days = clamp(
+    typeof windowDays === 'number' && Number.isFinite(windowDays) ? Math.floor(windowDays) : 7
+  )
+  return { windowDays: days, startMs: now - days * DAY_MS }
 }
 
 export type RawRecentRouteRow = {

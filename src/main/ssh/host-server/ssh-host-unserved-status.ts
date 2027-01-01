@@ -28,7 +28,7 @@ export function unservedServerStatus(
 }
 
 const HELD_MOVE_MESSAGE =
-  'Pelago paused moving this host’s projects to its Pelago server because it couldn’t confirm the server’s copy. Nothing is lost: the host keeps its projects and stays locked until the move finishes. Connect again to resume. If the server can’t come back, stop or forget it in Settings > Pelago on your SSH hosts.'
+  'Pelago paused moving this host’s projects to its Pelago server because it couldn’t confirm the server’s copy. Nothing is lost: the host keeps its projects and stays locked until the move finishes. Connect again to resume. If the server can’t come back, stop or forget it in Settings > Remote Pelago Servers > Pelago on your SSH hosts.'
 
 // Host-fixable reasons carry their own remedy; others fall back to the unsupported-version line.
 const UNAVAILABLE_MESSAGES: Record<string, string> = {

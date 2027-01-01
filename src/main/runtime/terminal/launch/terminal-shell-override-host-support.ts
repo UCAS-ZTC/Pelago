@@ -47,7 +47,7 @@ function projectRuntimeShellConflict(
   }
   // A workspace with no saved runtime of its own follows the default, so name that.
   const byDefault = projectRuntime.runtime.reason === 'global-default'
-  const runs = `${byDefault ? 'This workspace runs' : "This workspace's project runs"} its terminals ${runsInWsl ? 'in WSL' : 'on the Windows host'}${byDefault ? ', the default in Settings > Project Runtime' : ''}`
+  const runs = `${byDefault ? 'This workspace runs' : "This workspace's project runs"} its terminals ${runsInWsl ? 'in WSL' : 'on the Windows host'}${byDefault ? ', the default in Settings > General > Default project runtime' : ''}`
   const change = byDefault ? 'that default' : "the project's execution runtime"
   return new Error(
     runsInWsl

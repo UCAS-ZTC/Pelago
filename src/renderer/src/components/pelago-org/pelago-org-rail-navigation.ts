@@ -21,6 +21,7 @@ export type PelagoOrgRailNavigationRequest = {
 
 let pendingRequest: PelagoOrgRailNavigationRequest | null = null
 let pendingItemFocus: PelagoOrgItemFocusTarget | null = null
+let pendingInProgress: number | null = null
 let nextNonce = 1
 const listeners = new Set<() => void>()
 
@@ -36,6 +37,8 @@ export function requestPelagoOrgRailNavigation(input: {
   jump?: PelagoOrgRailJumpTarget
   delegationId?: string
   proposalId?: string
+  /** Shows only the tasks in progress, as the count the owner clicked on. */
+  onlyInProgress?: boolean
 }): void {
   const nonce = nextNonce++
   pendingRequest = {
@@ -53,6 +56,24 @@ export function requestPelagoOrgRailNavigation(input: {
   } else {
     pendingItemFocus = null
   }
+  pendingInProgress = input.onlyInProgress ? nonce : null
+  emit()
+}
+
+/** The request to show only tasks in progress; the list takes it over and clears it. */
+export function usePendingInProgressFilter(): number | null {
+  return useSyncExternalStore(
+    subscribe,
+    () => pendingInProgress,
+    () => null
+  )
+}
+
+export function consumeInProgressFilter(nonce: number): void {
+  if (pendingInProgress !== nonce) {
+    return
+  }
+  pendingInProgress = null
   emit()
 }
 

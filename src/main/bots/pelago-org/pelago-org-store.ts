@@ -33,24 +33,16 @@ import {
   listDelegationRows,
   listStallCandidateRows,
   touchDelegationActivityRow,
-  updateDelegationRow
+  updateDelegationRow,
+  type DelegationListFilter
 } from './pelago-delegation-queries'
-import {
-  findLatestDelegationBySessionRow,
-  readBotDelegationChatStatesRow,
-  type BotDelegationChatStates
-} from './pelago-delegation-chat-states'
+import { findLatestDelegationBySessionRow, readBotDelegationChatStatesRow, type BotDelegationChatStates } from './pelago-delegation-chat-states'
 import type {
   PelagoDepartmentRecord,
   PelagoGroupMetaRecord
 } from '../../../shared/ztc-bots/pelago-department-schema'
 import * as deptQ from './pelago-department-queries'
-import {
-  auditRowToRecord,
-  delegationRowToRecord,
-  prunePelagoOrgRetentionRows,
-  type PelagoOrgPruneResult
-} from './pelago-org-rows'
+import { auditRowToRecord, delegationRowToRecord, prunePelagoOrgRetentionRows, type PelagoOrgPruneResult } from './pelago-org-rows'
 import { listSubmittedReviewCandidateRows } from './pelago-delegation-review-queries'
 import * as correctionQ from './pelago-delegation-correction-queries'
 import * as batchQ from './pelago-delegation-batch-queries'
@@ -222,7 +214,7 @@ export class PelagoOrgStore {
     return updated
   })
   replaceSubmittedReport = (input: correctionQ.ReplaceSubmittedReportInput, now = Date.now()) => this.write(() => correctionQ.replaceSubmittedReportRow(this.db, input, now))
-  listDelegations = (filter: { botId?: string; batchId?: string; parentDelegationId?: string; activeOnly?: boolean; limit?: number } = {}) => listDelegationRows(this.db, filter)
+  listDelegations = (filter: DelegationListFilter = {}) => listDelegationRows(this.db, filter)
   listDelegationsKeyset = (filter: PelagoDelegationsKeysetFilter = {}) => listDelegationsKeysetRows(this.db, filter)
   queryBriefingDelegations = (filter: PelagoBriefingDelegationsFilter) => queryBriefingFinishedDelegationsRow(this.db, filter)
   readOwnerWaiting = (filter: OwnerWaitingFilter) => readOwnerWaitingRow(this.db, filter)
@@ -275,6 +267,7 @@ export class PelagoOrgStore {
     this.write(() => autoGuardQ.resolveAutomationGuardRows(this.db, input, now))
   listActiveAutomationGuards = (kind?: autoGuardQ.AutomationGuardKind, dayKey?: string) =>
     autoGuardQ.listActiveAutomationGuardRows(this.db, kind, dayKey)
+  listAutomationNeedsOfRuns = () => autoGuardQ.listAutomationNeedOfRunRows(this.db)
   setBotDailySchedulePause = (botId: string, dayKey: string, paused: boolean, sourceAutomationId?: string | null, now = Date.now()) =>
     this.write(() => autoGuardQ.setBotDailySchedulePauseRow(this.db, botId, dayKey, paused, sourceAutomationId ?? null, now))
   isBotSchedulePausedForDay = (botId: string, dayKey: string, options?: { timezone?: string; now?: number }) =>

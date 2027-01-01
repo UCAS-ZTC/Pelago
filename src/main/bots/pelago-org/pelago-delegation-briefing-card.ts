@@ -7,6 +7,8 @@ import {
   type PelagoDelegationStatus
 } from '../../../shared/ztc-bots/pelago-delegation-contract'
 import { claimsMarkOfResult } from '../../../shared/ztc-bots/pelago-claims-mark'
+import type { PelagoGovernanceProposalRecord } from '../../../shared/ztc-bots/pelago-governance-contract'
+import { MAX_OWNER_PROPOSALS } from '../../../shared/ztc-bots/pelago-owner-waiting-contract'
 import { PELAGO_MAX_DELEGATION_DEPTH } from '../../../shared/ztc-bots/pelago-org-schema'
 import type { PelagoVerifiedArtifactSummary } from '../../../shared/ztc-bots/pelago-verified-artifact-contract'
 import type { ZtcCardStatus } from '../../../shared/ztc-cards/ztc-card-types'
@@ -130,6 +132,8 @@ async function buildBriefingCardInput(
     scrub
   })
 
+  const below = descendants.find((task) => task.liveProgress?.source === 'waiting_approval' && !task.liveProgress.waitingOnBotId)
+  const waitingBelow = below ? scrub(botsById.get(below.assigneeBotId)?.name ?? below.assigneeBotId) : null
   const safeTitle = clampBriefingText(scrub(root.title), 120)
   const actions = buildBriefingActions({
     root,
@@ -147,7 +151,7 @@ async function buildBriefingCardInput(
     ownerBotId: root.assigneeBotId,
     title: safeTitle,
     subtitle: clampBriefingText(
-      buildBriefingSubtitle(root, assigneeName, settledCount, descendants.length, reworking, locale),
+      buildBriefingSubtitle(root, assigneeName, settledCount, descendants.length, reworking, locale, waitingBelow),
       200
     ),
     status: cardStatusForDelegation(root, deliverables.verification?.verdict),
@@ -159,6 +163,15 @@ async function buildBriefingCardInput(
       : null,
     updatedByBotId: root.assigneeBotId
   }
+}
+
+/** The owner's own come last, so that they win where a task waits for both. */
+async function readOpenProposals(store: PelagoOrgRemote): Promise<PelagoGovernanceProposalRecord[]> {
+  const [managers, owners] = await Promise.all([
+    store.listManagerProposals(),
+    store.listOwnerProposals(MAX_OWNER_PROPOSALS)
+  ])
+  return [...managers, ...owners]
 }
 
 async function resolveOwnerRootDelegation(
@@ -206,15 +219,19 @@ export async function syncOwnerDelegationBriefingCard(
       await deps.removeCard?.(freshRoot.assigneeBotId, cardId).catch(() => undefined)
       return
     }
-    const [descendants, vaultSecrets, openQuestions] = await Promise.all([
+    const [descendants, vaultSecrets, openQuestions, openProposals] = await Promise.all([
       collectDescendantDelegations(deps.store, freshRoot.delegationId),
       deps.collectVaultSecrets ? deps.collectVaultSecrets().catch(() => []) : Promise.resolve([]),
       deps.store.listDelegationQuestions
         ? deps.store
             .listDelegationQuestions({ openOnly: true, direction: 'upward', limit: 100 })
             .catch(() => [])
-        : Promise.resolve([])
+        : Promise.resolve([]),
+      readOpenProposals(deps.store).catch(() => [])
     ])
+    const proposalByDel = new Map<string | null, PelagoGovernanceProposalRecord>(
+      openProposals.map((p) => [p.delegationId, p] as const)
+    )
     const botNameById = new Map(liveBots.map((bot) => [bot.id, bot.name]))
     const qByDel = new Map(
       openQuestions.filter((q) => Boolean(q.delegationId)).map((q) => [q.delegationId!, q])
@@ -226,10 +243,11 @@ export async function syncOwnerDelegationBriefingCard(
     const scrub = (s: string) => scrubDirectToolText(s, vaultSecrets)
     const withProgress = async (entry: PelagoDelegationRecord): Promise<PelagoDelegationRecord> => {
       const openQ = qByDel.get(entry.delegationId) ?? null
+      const pendingProposal = proposalByDel.get(entry.delegationId) ?? null
       const isActive =
         entry.status === 'assigned' || entry.status === 'in_progress' || entry.status === 'rejected'
       const toolActivity =
-        !openQ && isActive
+        !openQ && !pendingProposal && isActive
           ? await readRecentSessionToolActivity(entry.assigneeSessionId, resolvedLocale)
           : null
       return {
@@ -238,6 +256,7 @@ export async function syncOwnerDelegationBriefingCard(
           delegation: entry,
           botNameById,
           openUpwardQuestion: openQ,
+          pendingProposal,
           openChildren: descendants.filter((c) => c.parentDelegationId === entry.delegationId),
           toolActivity,
           scrub,

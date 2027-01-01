@@ -34,6 +34,7 @@ export function PelagoBriefingHeader({
   briefingDateText,
   digestSlot,
   emergencyStopSlot,
+  onOpenInProgress,
   onToggleOverview,
   onRefresh
 }: {
@@ -53,6 +54,8 @@ export function PelagoBriefingHeader({
   briefingDateText?: string
   digestSlot?: React.ReactNode
   emergencyStopSlot?: React.ReactNode
+  /** Opens the tasks counted by `activeDelegationCount`. */
+  onOpenInProgress?: () => void
   onToggleOverview: () => void
   onRefresh: () => void
 }): React.JSX.Element {
@@ -147,6 +150,21 @@ export function PelagoBriefingHeader({
       )}
       <div className="flex flex-wrap items-center gap-1.5">
         {digestSlot}
+        {onOpenInProgress && activeDelegationCount > 0 ? (
+          <Button
+            type="button"
+            size="xs"
+            variant="ghost"
+            data-pelago-briefing-in-progress={activeDelegationCount}
+            onClick={onOpenInProgress}
+          >
+            <span className="tabular-nums">
+              {t('pelago.briefing.inProgressCount', '{{count}} in progress', {
+                count: activeDelegationCount
+              })}
+            </span>
+          </Button>
+        ) : null}
         <Button
           type="button"
           size="xs"

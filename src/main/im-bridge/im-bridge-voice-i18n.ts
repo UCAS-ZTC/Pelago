@@ -14,7 +14,7 @@ export type ImVoiceCopy = {
 const VOICE_COPY: Record<ImBridgeLocale, ImVoiceCopy> = {
   en: {
     disabled:
-      'Voice commands are currently disabled in Pelago IM Bridge. Enable them in Pelago Desktop (Automations → Integrations → IM Channels → Mobile Voice Commands).',
+      'Voice commands are currently disabled in Pelago IM Bridge. Enable them in Pelago Desktop (Automations → Integrations → Chat Apps → Mobile Voice Commands).',
     notConfigured:
       'Voice transcription is not configured yet. Configure a speech engine in Pelago Desktop (Settings → Voice) or enable a Whisper/SenseVoice/ASR model in Model Routing Center, then resend your voice note.',
     tooLarge: (mb) => `Voice note exceeds the ${mb} MB limit. Please send a shorter voice message.`,
@@ -26,7 +26,7 @@ const VOICE_COPY: Record<ImBridgeLocale, ImVoiceCopy> = {
   },
   zh: {
     disabled:
-      '当前已在 IM 通道关闭语音指令。请在 Pelago 桌面端「自动化 → 集成 → IM 通道 → 移动端语音指令」中重新开启。',
+      '当前已在 IM 通道关闭语音指令。请在 Pelago 桌面端「自动化 → 工具与集成 → 聊天软件 → 手机语音指令」中重新开启。',
     notConfigured:
       '尚未配置语音转写引擎，暂时无法识别语音消息。请在 Pelago 桌面端「设置 → 语音」配置本地/兼容 OpenAI 语音服务，或在「模型路由中心」启用含 Whisper / SenseVoice / Fun-ASR 模型的服务商后重试。',
     tooLarge: (mb) => `语音文件超过 ${mb} MB 上限，请发送更短的语音消息。`,
@@ -37,7 +37,7 @@ const VOICE_COPY: Record<ImBridgeLocale, ImVoiceCopy> = {
   },
   'zh-Hant': {
     disabled:
-      '目前已於 IM 通道關閉語音指令。請在 Pelago 桌面端「自動化 → 整合 → IM 通道 → 行動端語音指令」重新開啟。',
+      '目前已於 IM 通道關閉語音指令。請在 Pelago 桌面端「自動化 → 工具與整合 → 聊天軟體 → 手機語音指令」重新開啟。',
     notConfigured:
       '尚未設定語音轉寫引擎，暫時無法辨識語音訊息。請在 Pelago 桌面端「設定 → 語音」設定本機/相容 OpenAI 語音服務，或在「模型路由中心」啟用含 Whisper / SenseVoice / Fun-ASR 模型的服務商後重試。',
     tooLarge: (mb) => `語音檔案超過 ${mb} MB 上限，請傳送較短的語音訊息。`,

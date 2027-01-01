@@ -27,7 +27,7 @@ const TASK = {
 }
 
 it('names a task being assigned by its title, in the language of the app', () => {
-  expect(lineFor('delegation_dispatch', TASK)).toBe('派任务 由测试专员只读查看自己文件夹')
+  expect(lineFor('delegation_dispatch', TASK)).toBe('分配任务 由测试专员只读查看自己文件夹')
   expect(describeToolInput(JSON.stringify(TASK))).toBe('由测试专员只读查看自己文件夹')
 })
 

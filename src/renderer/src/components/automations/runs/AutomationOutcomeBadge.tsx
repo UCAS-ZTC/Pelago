@@ -12,11 +12,11 @@ export function automationOutcomeLabel(
 ): string {
   switch (outcome) {
     case 'achieved':
-      return t('automations.outcome.achieved', 'Employee says done')
+      return t('automations.outcome.achieved', 'Done (employee report)')
     case 'nothing_to_do':
       return t('automations.outcome.nothingToDo', 'Nothing to do')
     case 'needs_owner':
-      return t('automations.outcome.needsOwner', 'Needs you')
+      return t('automations.outcome.needsOwner', 'Needs your action')
     case 'not_said':
       return t('automations.outcome.notSaid', 'Not reported')
   }

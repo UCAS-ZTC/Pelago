@@ -280,7 +280,7 @@ export function ZtcSharedDefaultsTab({
             label={t('ztc.shared.defaults.hostMcp', 'Share Host MCP Servers by default')}
             description={t(
               'ztc.shared.defaults.hostMcpDesc',
-              'New employees can use every connected tool that is on under Automations → Tools & Integrations. You can turn tools off for a single employee.'
+              'New employees can use every connected tool that is on under Automations → Integrations → Connected Tools. You can turn tools off for a single employee.'
             )}
             checked={defaults.defaultHostMcpEnabled !== false}
             disabled={controlsDisabled}

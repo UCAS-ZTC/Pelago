@@ -7,11 +7,11 @@ import type { ZtcDashboardSection } from '@/store/slices/ui/ui-slice-contract-co
 
 export function PelagoSectionTabsBar({
   section,
-  pendingApprovalCount,
+  needsActionCount,
   onSelectSection
 }: {
   section: ZtcDashboardSection
-  pendingApprovalCount: number
+  needsActionCount: number
   onSelectSection: (section: ZtcDashboardSection) => void
 }): React.JSX.Element {
   const t = useTranslate()
@@ -25,16 +25,16 @@ export function PelagoSectionTabsBar({
       >
         <GitBranch className="size-3.5" aria-hidden />
         <span>{t('ztc.commandCenter.tabs.org', 'Organization')}</span>
-        {pendingApprovalCount > 0 ? (
+        {needsActionCount > 0 ? (
           <Badge
             variant="default"
             aria-label={t(
-              'ztc.commandCenter.readiness.pendingApprovals',
-              '{{count}} pending approvals',
-              { count: pendingApprovalCount }
+              'pelago.briefing.needsActionCount',
+              'Needs your action: {{count}}',
+              { count: needsActionCount }
             )}
           >
-            {pendingApprovalCount}
+            {needsActionCount}
           </Badge>
         ) : null}
       </Button>

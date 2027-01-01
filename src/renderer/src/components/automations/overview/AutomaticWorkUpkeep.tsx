@@ -36,7 +36,7 @@ function upkeepKinds(bots: readonly Bot[], t: Translate): UpkeepKind[] {
     {
       id: 'look-around',
       icon: Eye,
-      name: t('pelago.automatic.lookAround', 'Employees look for something to do'),
+      name: t('pelago.automatic.lookAround', 'Employee check-ins'),
       employees: working.filter((bot) => lookAroundSupported(bot.agent)),
       isOn: (bot) => botLookAround(bot).on,
       when: (bot) => everyText(botLookAround(bot)),
@@ -45,7 +45,7 @@ function upkeepKinds(bots: readonly Bot[], t: Translate): UpkeepKind[] {
     {
       id: 'tidy-up',
       icon: Moon,
-      name: t('pelago.automatic.tidyUp', 'Employees tidy their memory'),
+      name: t('pelago.automatic.tidyUp', 'Employee memory tidy-up'),
       employees: working.filter((bot) => tidyUpSupported(bot.agent)),
       isOn: (bot) => botTidyUp(bot).on,
       when: (bot) =>
@@ -167,7 +167,7 @@ export function AutomaticWorkUpkeep({
   return (
     <AutomaticWorkGroup
       id="upkeep"
-      label={t('pelago.automatic.groupUpkeep', 'Done by Pelago on its own')}
+      label={t('pelago.automatic.groupUpkeep', 'Pelago upkeep')}
       count={kinds.length + (memoryReview ? 1 : 0)}
       note={t(
         'pelago.automatic.upkeepNote',
@@ -181,7 +181,7 @@ export function AutomaticWorkUpkeep({
         <AutomaticWorkRowView
           rowId="memory-review"
           icon={BookOpenCheck}
-          name={t('pelago.automatic.memoryReview', 'Sum up what was learned at work')}
+          name={t('pelago.automatic.memoryReview', 'Summary of work experience')}
           when={t('pelago.automatic.memoryReviewWhen', 'Once a day. You or a manager decide what is kept')}
           who={t('pelago.nav.sharedBrain', 'Shared Brain')}
           on={memoryReview.autoEnabled}

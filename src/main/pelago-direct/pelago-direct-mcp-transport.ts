@@ -256,7 +256,7 @@ export async function createDirectMcpTransport(
     }
     if (Object.keys(server.headers ?? {}).length > 0) {
       throw new ToolReasonError(
-        `MCP server "${server.name}" has unmigrated inline headers; migrate credentials in Settings -> MCP Servers.`,
+        `MCP server "${server.name}" has unmigrated inline headers; migrate credentials in Automations -> Integrations -> Connected Tools.`,
         'secret_missing'
       )
     }

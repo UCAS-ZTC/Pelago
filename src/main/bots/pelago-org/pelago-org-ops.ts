@@ -75,6 +75,7 @@ export const PELAGO_ORG_OPS = [
   'getAutomationGuard',
   'resolveAutomationGuard',
   'listActiveAutomationGuards',
+  'listAutomationNeedsOfRuns',
   'setBotDailySchedulePause',
   'isBotSchedulePausedForDay',
   'enqueueDeferredAutomationEvent',

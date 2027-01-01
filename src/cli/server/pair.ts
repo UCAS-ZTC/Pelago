@@ -44,7 +44,7 @@ export function formatPairingOffer(offer: PairingCreateOfferResult): string {
     lines.push('Scan with Orca Mobile (Pair), or paste this link:', offer.pairingUrl)
   } else {
     lines.push(
-      'Paste this link in Orca: Settings → Remote Orca Servers → Add Server.',
+      'Paste this link in Orca: Settings → Remote Pelago Servers → Add Server.',
       offer.pairingUrl
     )
     if (offer.webClientUrl) {

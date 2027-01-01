@@ -180,6 +180,6 @@ export async function resolveExtractionModelSelection(
   }
 
   throw new Error(
-    'No ready Model Routing Center provider matching the bot model policy is configured for LLM extraction. Configure a provider in Shared Brain -> Model Routing, or use 0-Token verification (`pelago.artifacts.verify`).'
+    'No ready Model Routing Center provider matching the bot model policy is configured for LLM extraction. Configure a provider in Model Routing Center, or use 0-Token verification (`pelago.artifacts.verify`).'
   )
 }

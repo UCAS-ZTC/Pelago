@@ -13,7 +13,6 @@ import { LOCAL_EXECUTION_HOST_ID } from '../../../shared/execution-host/executio
 vi.mock('@/components/app-rail/use-pelago-rail-attention', () => ({
   usePelagoPublishedAttention: () => ({
     homeNeedsYou: 0,
-    teamPendingApprovals: 0,
     activeDelegations: 0,
     workingAgents: 0
   })

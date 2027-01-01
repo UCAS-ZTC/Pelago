@@ -2,8 +2,10 @@
 import { dirname, join } from 'node:path'
 import type { ImBridgeChannelId } from '../../shared/im-bridge/im-bridge-schemas'
 import type { PelagoDigestLocale } from '../../shared/ztc-bots/pelago-operating-digest-rpc'
+import { MAX_OWNER_PROPOSALS } from '../../shared/ztc-bots/pelago-owner-waiting-contract'
 import { botOfSessionOrPersona } from '../bots/bot-session-tabs'
 import { requireStructuredHost } from '../bots/bot-structured-host'
+import { listDelegationsForWindow } from '../bots/pelago-org/pelago-delegations-for-window'
 import { resolveHostDigestLocale } from '../bots/pelago-org/pelago-operating-digest-labels'
 import { DIGEST_SCHEDULED_REUSE_TTL_MS, generatePelagoOperatingDigestOnHost } from '../bots/pelago-org/pelago-operating-digest-service'
 import { decideAndApplyPelagoProposal } from '../bots/pelago-org/pelago-proposal-decision'
@@ -190,8 +192,8 @@ export function createRuntimeImBridgeCommandRouter(args: {
     pairing: args.pairing,
     listBots: () => args.runtime().bots.list(),
     listDepartments: () => args.runtime().pelagoOrg.listDepartments(),
-    listDelegations: () => args.runtime().pelagoOrg.listDelegations({ limit: 100 }),
-    listPendingProposals: () => args.runtime().pelagoOrg.listOwnerProposals(20),
+    listDelegations: () => listDelegationsForWindow(args.runtime().pelagoOrg, { limit: 100 }),
+    listPendingProposals: () => args.runtime().pelagoOrg.listOwnerProposals(MAX_OWNER_PROPOSALS),
     listPendingExternalCliAsks: () => Promise.resolve(agentHookServer.externalPreToolUseGate.listPendingAsks()),
     decideProposal: (input) => decideAndApplyPelagoProposal(args.runtime(), { ...input, origin: 'im-bridge' }),
     resolveExternalCliAsk: (input) => agentHookServer.externalPreToolUseGate.resolveAsk(input),
@@ -261,8 +263,8 @@ export function createRuntimeImBridgeBriefingScheduler(args: {
   return new ImBridgeBriefingScheduler({
     readConfig: async () => (await args.configStore.readConfig()).config,
     listBots: () => args.runtime().bots.list(),
-    listDelegations: () => args.runtime().pelagoOrg.listDelegations({ limit: 100 }),
-    listPendingProposals: () => args.runtime().pelagoOrg.listOwnerProposals(20),
+    listDelegations: () => listDelegationsForWindow(args.runtime().pelagoOrg, { limit: 100 }),
+    listPendingProposals: () => args.runtime().pelagoOrg.listOwnerProposals(MAX_OWNER_PROPOSALS),
     listRecentEvents: async (sinceMs, limit) =>
       (await args.runtime().ztcEvents.engine.listEvents({ limit })).filter(
         (ev) => ev.occurredAt >= sinceMs

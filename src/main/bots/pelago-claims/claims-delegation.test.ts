@@ -176,8 +176,8 @@ describe('a result nobody worked for', () => {
       work.task()
     )
     expect(cards[0]?.status).toBe('warn')
-    expect(JSON.stringify(cards[0]?.blocks)).toContain('没有找到它说的文件：rt-合计.txt、rt-合计-副本.txt')
-    expect(JSON.stringify(cards[0]?.blocks)).toContain('这次没有实际操作的记录，请核对')
+    expect(JSON.stringify(cards[0]?.blocks)).toContain('未找到报告中的文件：rt-合计.txt、rt-合计-副本.txt')
+    expect(JSON.stringify(cards[0]?.blocks)).toContain('无操作记录，请核对')
   })
 })
 

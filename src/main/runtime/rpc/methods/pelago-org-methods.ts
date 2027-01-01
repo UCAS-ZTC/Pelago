@@ -20,6 +20,7 @@ import {
   hasPolicyInDepartmentLineage
 } from '../../../bots/pelago-org/pelago-department-policy-guard'
 import { decideAndApplyPelagoProposal } from '../../../bots/pelago-org/pelago-proposal-decision'
+import { listDelegationsForWindow } from '../../../bots/pelago-org/pelago-delegations-for-window'
 import { enrichDelegationsWithLiveProgress } from '../../../bots/pelago-org/pelago-delegation-live-progress'
 import { authorizePelagoGovernance } from '../../../bots/pelago-org/pelago-governance-runtime-auth'
 import {
@@ -80,10 +81,7 @@ export const PELAGO_ORG_METHODS = [
         context.runtime.pelagoOrg.listOwnerProposals(MAX_OWNER_PROPOSALS),
         context.runtime.pelagoOrg.listManagerProposals(),
         context.runtime.pelagoOrg.listAudits(params.auditLimit ?? 40),
-        context.runtime.pelagoOrg.listDelegations({
-          activeOnly: params.includeSettledDelegations ? false : undefined,
-          limit: params.delegationLimit ?? 60
-        }),
+        listDelegationsForWindow(context.runtime.pelagoOrg, { limit: params.delegationLimit ?? 60 }),
         context.runtime.pelagoOrg.listDepartments(),
         context.runtime.pelagoOrg.listGroupMeta(),
         context.runtime.pelagoOrg.automationGuards?.listActiveNeedsOwner() ?? Promise.resolve([]),
