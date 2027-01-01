@@ -49,6 +49,7 @@ function openDesk(): PelagoApprovalDesk {
     readPolicy: async () => policy,
     send: async () => ({ delivered: true }),
     withdraw: async () => undefined,
+    requestsOfTurn: async () => new Set(),
     askOwner,
     changed: () => undefined
   })

@@ -12,6 +12,10 @@ export const UNNAMED_TASK = 'the task you know them to work on'
 
 const HEADER_RE = /^\[Pelago Approval Request \u00b7 (notes|work) \u00b7 P-[^\]\n]*? \u00b7 From: ([^\]\n]*)\]$/
 
+/** Which request a message puts to a manager; null for any other message. */
+export const requestInApprovalNotice = (text: string): string | null =>
+  HEADER_RE.test(text.split('\n', 1)[0] ?? '') ? (/ \u00b7 (P-\S+) \u00b7 /.exec(text)?.[1] ?? null) : null
+
 /** Null for a header the builder does not write. */
 export function readApprovalNotice(text: string): PelagoNoticeText | null {
   const lines = text.split('\n')

@@ -1,4 +1,5 @@
 // Connects the approval desk to the running app.
+import { requestInApprovalNotice } from '../../../shared/ztc-bots/pelago-approval-notice-text'
 import type { PelagoDepartmentRecord } from '../../../shared/ztc-bots/pelago-department-schema'
 import {
   isPelagoExecutionGovernanceAction,
@@ -6,11 +7,31 @@ import {
 } from '../../../shared/ztc-bots/pelago-governance-contract'
 import { APPROVAL_REQUEST_SOURCE } from '../../../shared/ztc-bots/pelago-work-notice'
 import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
+import { requireStructuredHost } from '../bot-chat-session'
+import { turnMessages } from '../bot-turn-messages'
 import { readZtcSharedDefaults } from '../ztc-shared/ztc-shared-defaults-and-skills'
 import { PelagoApprovalDesk, type ApprovalDeskDeps } from './pelago-approval-desk'
 import { withdrawQueuedDelegationWakesForBot } from './pelago-delegation-wake-guard'
 import type { PelagoOrgRemote } from './pelago-org-ops'
 import { sendWorkMessageToBot } from './pelago-work-message'
+
+export async function approvalRequestsOfTurn(
+  runtime: OrcaRuntimeService,
+  sessionId: string,
+  turnId: string
+): Promise<ReadonlySet<string>> {
+  const reads = await (await requireStructuredHost(runtime)).journalReads(sessionId)
+  const { snapshot } = await reads.operationWindow({ turnIds: [turnId], withoutTurnAhead: true, withoutToolOutput: true })
+  const turn = snapshot.items.filter(({ body }) => body.kind === 'turn' && body.turnId === turnId)
+  const asked = turnMessages(snapshot.items, snapshot.submissions, turn)
+    .flat()
+    .flatMap(({ body }) =>
+      body.kind === 'message' && body.memorySource === APPROVAL_REQUEST_SOURCE
+        ? body.blocks.flatMap((block) => (block.type === 'text' ? [requestInApprovalNotice(block.text)] : []))
+        : []
+    )
+  return new Set(asked.filter((id) => id !== null))
+}
 
 export function createRuntimeApprovalDesk(
   input: Pick<ApprovalDeskDeps, 'store' | 'askOwner' | 'changed'> & {
@@ -35,7 +56,8 @@ export function createRuntimeApprovalDesk(
         messageId,
         source: APPROVAL_REQUEST_SOURCE
       }),
-    withdraw: withdrawQueuedDelegationWakesForBot
+    withdraw: withdrawQueuedDelegationWakesForBot,
+    requestsOfTurn: (sessionId, turnId) => approvalRequestsOfTurn(input.runtime(), sessionId, turnId)
   })
 }
 

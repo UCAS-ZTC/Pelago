@@ -22,6 +22,7 @@ export async function handleOrgBotTurnFinished(
   input: {
     botId: string
     sessionId: string
+    turnId?: string
     outcome: string
     assistantText?: string
     structuredResult?: Record<string, unknown> | null
@@ -29,6 +30,13 @@ export async function handleOrgBotTurnFinished(
 ): Promise<void> {
   if (!(await deps.hasActiveStore())) {
     return
+  }
+  // After a failure the same request is sent again by whoever takes over, and a turn the owner stopped stays stopped.
+  const { botId, sessionId, turnId } = input
+  if (turnId && input.outcome === 'success') {
+    await deps.approvals.managerTurnFinished({ botId, sessionId, turnId }).catch((error: unknown) => {
+      console.warn('[pelago-org] could not look for requests a turn left unanswered', error)
+    })
   }
   await deps.supervisor.onSubordinateTurnFinished(input).catch((error: unknown) => {
     console.warn('[pelago-org] subordinate turn supervision failed', error)
