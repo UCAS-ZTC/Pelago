@@ -1,4 +1,5 @@
 // The body of a message Orca sends a bot's session, and the run fields an automation run adds to it.
+import type { AgentJournalTypedBy } from '../../shared/agent-session/journal/agent-journal-typed-by'
 import type { AutomationTriggeredBy } from '../../shared/bots/bot-acts-for'
 import type { AutomationRunMessage } from '../../shared/automations/automation-run-message'
 import type { BotRunSend } from './bot-run-turn-watch'
@@ -11,6 +12,8 @@ export type BotRunFields = {
   memorySource?: string
   triggeredBy?: AutomationTriggeredBy
   automationRun?: AutomationRunMessage
+  /** Where a person typed it, as the transport of the call says; never what a caller says of itself. */
+  typedBy?: AgentJournalTypedBy
   /** Marks non-human external/event wakes so `actsForOwner` fails closed. */
   origin?: 'connector'
   images?: readonly { path: string }[]
@@ -61,13 +64,14 @@ export function botRunAdmission(
 /** A message to a bot's session, as native chat sends it. */
 export function botMessageBody(
   text: string,
-  { memorySource, triggeredBy, automationRun, origin, images = [] }: BotRunFields = {}
+  { memorySource, triggeredBy, automationRun, origin, typedBy, images = [] }: BotRunFields = {}
 ): StructuredAgentSessionFirstMessage['body'] {
   const imageBlocks = images.map(({ path }) => ({ type: 'image-ref' as const, path }))
   return {
     kind: 'message',
     role: 'user',
     blocks: [{ type: 'text', text }, ...imageBlocks],
+    ...(typedBy ? { typedBy } : {}),
     ...(memorySource ? { memorySource } : {}),
     ...(memorySource && triggeredBy ? { triggeredBy } : {}),
     ...(automationRun

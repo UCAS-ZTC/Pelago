@@ -8,6 +8,8 @@ import type { AcpStructuredLaunch } from '../acp/launch/acp-structured-launch-re
 import { createAcpAgentConnection } from '../acp/process/acp-agent-connection'
 import { acpStructuredAgentDefinition } from '../acp/session/acp-structured-agent-definitions'
 import { AcpStructuredSessionAdapter } from '../acp/session/acp-structured-session-adapter'
+import type { EmployeeActionDesk } from '../employee-actions/employee-action'
+import { codexStructuredPermissionPolicy } from '../../shared/agent-launch/permissions/codex-permission-policy'
 import { spawnCodexAppServerConnection } from '../codex/app-server/codex-app-server-connection'
 import { CODEX_STRUCTURED_AGENT } from '../codex/structured/launch/codex-structured-agent-definition'
 import { CodexStructuredSessionAdapter } from '../codex/structured/session-lifecycle/codex-structured-session-adapter'
@@ -20,6 +22,9 @@ import type { AgentSessionRecordStore } from '../runtime/agent-session/records/a
 
 const ENGINE = join(__dirname, '__fixtures__', 'stand-in-engine.mjs')
 export type EngineNote = { event: string; pid: number; cwd: string; id?: string; text?: string; role?: string; service?: string }
+
+/** What answers the questions of Codex about its commands; without it nobody is asked. Set before the company opens. */
+export const standInRules: { current: EmployeeActionDesk | null } = { current: null }
 
 export function openStandInEngines({
   folder,
@@ -79,10 +84,12 @@ export function openStandInEngines({
     onEvent: (event) => host().handleAdapterEvent(event)
   })
   const codex = new CodexStructuredSessionAdapter({
+    ...(standInRules.current ? { employeeActions: standInRules.current } : {}),
     resolveLaunch: async ({ identity }) => ({
       ...engineOf(identity.sessionId, 'app-server'),
       codexHome: folder,
-      resumeThreadId: handleOf(identity.sessionId)
+      resumeThreadId: handleOf(identity.sessionId),
+      ...(standInRules.current ? { permissionPolicy: codexStructuredPermissionPolicy('ask') } : {})
     }),
     openConnection: spawnCodexAppServerConnection,
     readProcessStartTime: async () => 1,

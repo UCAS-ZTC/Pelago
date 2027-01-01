@@ -19,7 +19,7 @@ import { createRuntimeHandedWorkRestartLaunchDeps } from './bot-handed-work-rest
 import { ENGINES, eventually, openMatterCompany, startWorkflow, type MatterCompany } from './pelago-org/pelago-matter-stop.test-fixture'
 import { clearStoppedTaskChatsForTests } from './pelago-org/pelago-stopped-task-chats'
 
-const CONTINUED = /^Orca restarted/
+const CONTINUED = /^Pelago restarted/
 let company: MatterCompany | undefined
 beforeEach(() => void vi.spyOn(console, 'warn').mockImplementation(() => {}))
 afterEach(async () => {

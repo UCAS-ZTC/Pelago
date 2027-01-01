@@ -100,6 +100,10 @@ export class CodexBackgroundTaskTracker {
     return this.stopsTerminals ? this.commands.backgroundProcesses(taskIds) : []
   }
 
+  commandsWithoutProcess(taskIds: readonly string[]): { threadId: string; itemId: string }[] {
+    return this.stopsTerminals ? this.commands.commandsWithoutProcess(taskIds) : []
+  }
+
   /** Includes descendants' active turns and supported terminals; task IDs here are thread IDs. */
   subagentStopTargets(taskIds: readonly string[]): {
     turns: { threadId: string; turnId: string }[]

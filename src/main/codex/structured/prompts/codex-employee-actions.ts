@@ -25,8 +25,9 @@ import { onlyForThisTime, replyTo } from './codex-employee-card'
 import { readCodexTyping } from './codex-employee-typing'
 import { CodexCommandSandboxes } from './codex-command-sandbox'
 import { routeCodexEmployeeUserInput } from './codex-employee-question-bridge'
-import { CODEX_USER_INPUT_METHOD } from './codex-prompt-registry'
+import { CODEX_COMMAND_APPROVAL_METHOD, CODEX_USER_INPUT_METHOD } from './codex-prompt-registry'
 import { codexRefusalNotice, tellCodexThread } from './codex-step-notice'
+import { noteCodexCommandApproved } from '../items/codex-command-lifecycle'
 
 type Review = { sessionId: string; requestId: number | string; turnId: string | null; controller: AbortController }
 type SessionWork = {
@@ -261,6 +262,9 @@ export class CodexEmployeeActions {
         if (answer.kind === 'ask-in-chat') {
           askInChat()
           return
+        }
+        if (answer.kind === 'allow' && request.method === CODEX_COMMAND_APPROVAL_METHOD) {
+          noteCodexCommandApproved(readString(readRecord(request.params), 'threadId') ?? session.threadId, read.itemId)
         }
         session.connection.respond(request.id, replyTo(request.method, answer.kind === 'allow'))
       })

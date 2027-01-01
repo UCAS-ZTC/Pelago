@@ -25,6 +25,8 @@ import {
   type MatterCompany
 } from '../pelago-org/pelago-matter-stop.test-fixture'
 import { PELAGO_MATTER_METHODS } from '../../runtime/rpc/methods/pelago-matter-methods'
+import { collectVerifiedOwnerMessagesForMatter } from '../pelago-org/pelago-owner-said-so'
+import { runtimeOwnerSaidSoDeps } from '../pelago-org/pelago-owner-said-so-runtime'
 import { spansToCount } from './matter-cost'
 import { readMatterDetails } from './matter-details'
 import { addMatterInstructions } from './matter-instruct'
@@ -84,6 +86,9 @@ const workflowStep = (
 const partLines = (matter: PelagoMatterDetails): string[] =>
   matter.parts.map(({ level, title, who, status }) => `${'>'.repeat(level)}${title} ${who} ${status}`)
 
+const ownerWordsOf = async (c: MatterCompany, chat: string): Promise<string[]> =>
+  (await collectVerifiedOwnerMessagesForMatter(chat, runtimeOwnerSaidSoDeps(c.runtime))).map(({ text }) => text)
+
 // The stand-ins are found with `ps`.
 describe.skipIf(process.platform === 'win32').each(ENGINES)('a matter under way on %s', (_name, agent) => {
   it('is one from every part of it, four levels deep, and takes more instructions', { timeout: 60_000 }, async () => {
@@ -140,10 +145,27 @@ describe.skipIf(process.platform === 'win32').each(ENGINES)('a matter under way 
     expect(said?.body).not.toHaveProperty('memorySource')
     expect(said?.body).not.toHaveProperty('from')
     expect(c.status(top.delegationId)).toBe('in_progress')
+    expect(await ownerWordsOf(c, top.chat)).not.toContain(more)
     // The page shows them, and not the order that Pelago itself wrote into that chat.
     expect((await matterOf(c, top.delegationId)).events.filter((event) => event.kind === 'instructed')).toMatchObject([
       { who: null, note: more }
     ])
+  })
+
+  it('counts as the owner\u2019s own yes what is typed in its page at this computer', { timeout: 60_000 }, async () => {
+    const c = await open(agent)
+    const task = await c.handOut(null, 'nora', 'Shop opening', c.works('top.txt'))
+    await c.working(task.chat)
+    const instruct = PELAGO_MATTER_METHODS.find((entry) => entry.name === 'bots.matter.instruct')!.handler as (params: unknown, context: unknown) => Promise<unknown>
+    const ref = { kind: 'task', id: task.delegationId }
+    const words = '把 old-prices.txt 删掉。'
+    await instruct({ ref, text: words }, { runtime: c.runtime, caller: { kind: 'desktop' } })
+    await eventually(async () => expect(await ownerWordsOf(c, task.chat)).toContain(words))
+    // Another person's computer may add to a matter, and says nothing for the owner.
+    const foreign = { kind: 'paired-device', deviceId: 'd1', scope: 'owner' }
+    await instruct({ ref, text: '把 all.txt 删掉。' }, { runtime: c.runtime, caller: foreign }).catch(() => undefined)
+    await new Promise((resolve) => setTimeout(resolve, 300))
+    expect(await ownerWordsOf(c, task.chat)).not.toContain('把 all.txt 删掉。')
   })
 
   it('keeps an order in a chat together when the owner adds to it', { timeout: 60_000 }, async () => {

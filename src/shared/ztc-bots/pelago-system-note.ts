@@ -125,6 +125,7 @@ export const PELAGO_SYSTEM_NOTE_WORDS = {
 export type PelagoSystemNoteId = keyof typeof PELAGO_SYSTEM_NOTE_WORDS
 export type PelagoSystemNote = { id: PelagoSystemNoteId; params: Record<string, string> }
 
+/** Main and shared code writes it out in the call: the build keeps only the translations it finds named there. */
 export const PELAGO_SYSTEM_NOTE_KEY = 'ztc.org.delegation.systemError'
 
 /** Why an account without quota was not followed by another model. */

@@ -89,11 +89,12 @@ if (role === 'writer') {
   const hasNoQuota = () => existsSync(join(folder, `no-quota-${service || role}`))
   const QUOTA_WORDS = 'Individual quota reached. Please upgrade your subscription to increase your limits. Resets in 2h30m0s.'
   /** `[[runs cups]]` is a command as the engine itself tells of it, which outlives the turn; `[[keeps page]]` is a web page,
-   *  which Antigravity is told to keep as a daemon. */
+   *  which Antigravity is told to keep as a daemon; `[[asks cups]]` runs on too, and Codex asks for a yes first. */
   const reported = (text) =>
-    [...text.matchAll(/\[\[(runs|keeps) ([\w.-]+)\]\]/g)].map(([, how, name]) => ({
+    [...text.matchAll(/\[\[(runs|keeps|asks) ([\w.-]+)\]\]/g)].map(([, how, name]) => ({
       name,
       isKept: how === 'keeps',
+      asks: how === 'asks',
       callId: `call-${name}`,
       command: how === 'keeps' && role !== 'acp' ? 'python3 -m http.server 18233' : `node waiter ${name}`,
       begin: (ended) => {
@@ -101,6 +102,7 @@ if (role === 'writer') {
         const child = spawn(process.execPath, [process.argv[1], 'waiter', folder, name], { stdio: ['ignore', 'pipe', 'ignore'] })
         child.stdout.on('data', (data) => (output += data))
         child.on('close', (code) => ended({ output, code }))
+        return child
       }
     }))
   /** `[[steps]]`: talk, a command, talk, a changed file, and then a result in two messages, the first of two paragraphs. */
@@ -209,6 +211,9 @@ if (role === 'writer') {
     }
   }
 
+  /** What was asked of Pelago and waits for its answer, and the commands that run since. */
+  const answers = new Map()
+  const terminals = new Map()
   const codex = async ({ id, method, params }) => {
     const reply = (result) => say({ id, result })
     switch (method) {
@@ -263,7 +268,25 @@ if (role === 'writer') {
             item: { ...ran, status: 'completed', exitCode: 0, aggregatedOutput: 'ok' }
           })
         }
-        for (const { callId, command, begin } of reported(order)) {
+        for (const { callId, command, begin } of reported(order).filter(({ asks }) => asks)) {
+          // Codex tells of it before the yes: no process yet, and as if it were an ordinary command.
+          const item = { type: 'commandExecution', id: callId, command, cwd: folder, source: 'agent', processId: null }
+          tell('item/started', { turnId, item: { ...item, status: 'inProgress' } })
+          const { decision } = await new Promise((resolve) => {
+            answers.set(`ask-${callId}`, resolve)
+            say({ id: `ask-${callId}`, method: 'item/commandExecution/requestApproval', params: { threadId, turnId, itemId: callId, command, cwd: folder } })
+          })
+          if (decision !== 'accept') {
+            tell('item/completed', { turnId, item: { ...item, status: 'declined' } })
+            continue
+          }
+          const child = begin(({ output, code }) => {
+            terminals.delete(callId)
+            tell('item/completed', { turnId, item: { ...item, processId: callId, status: code ? 'failed' : 'completed', aggregatedOutput: output, exitCode: code ?? 1 } })
+          })
+          terminals.set(callId, child)
+        }
+        for (const { callId, command, begin } of reported(order).filter(({ asks }) => !asks)) {
           const item = { type: 'commandExecution', id: callId, command, cwd: folder, source: 'unifiedExecStartup', processId: callId }
           tell('item/started', { turnId, item: { ...item, status: 'inProgress' } })
           begin(({ output, code }) =>
@@ -288,11 +311,22 @@ if (role === 'writer') {
         interrupt?.()
         interrupt = null
         return undefined
+      case 'thread/backgroundTerminals/list':
+        return reply({ data: [...terminals.keys()].map((itemId) => ({ itemId, processId: `p-${itemId}` })), nextCursor: null })
+      case 'thread/backgroundTerminals/terminate': {
+        const child = terminals.get(params.processId.slice(2))
+        if (child) {
+          await new Promise((resolve) => {
+            child.on('close', resolve)
+            child.kill('SIGKILL')
+          })
+        }
+        return reply({ terminated: child !== undefined })
+      }
       case 'config/read':
         return reply({ config: {}, origins: {} })
       case 'model/list':
       case 'skills/list':
-      case 'thread/backgroundTerminals/list':
       case 'thread/turns/list':
         return reply({ data: [], nextCursor: null })
       default:
@@ -302,6 +336,10 @@ if (role === 'writer') {
 
   createInterface({ input: process.stdin }).on('line', (line) => {
     const frame = JSON.parse(line)
+    if (!frame.method) {
+      answers.get(frame.id)?.(frame.result ?? {})
+      answers.delete(frame.id)
+    }
     if (frame.method) {
       void (role === 'acp' ? acp : codex)(frame)
     }

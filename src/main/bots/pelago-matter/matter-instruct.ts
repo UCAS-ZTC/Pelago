@@ -7,6 +7,7 @@ import type {
 import { englishTranslate } from '../../../shared/i18n/english-translate'
 import { getStructuredAgentSessionHost } from '../../native-chat/agent-session-wire/host/structured-agent-session-registry'
 import { getRuntimeDesktopSurface } from '../../runtime/construction/runtime-desktop-surface'
+import type { AgentJournalTypedBy } from '../../../shared/agent-session/journal/agent-journal-typed-by'
 import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
 import { runtimeBotChats } from '../bot-chat-session'
 import { isDeliveredTurnAccepted } from '../pelago-org/pelago-delegation-wake-guard'
@@ -21,7 +22,8 @@ const TAKEN_WITHIN_MS = 5_000
 export async function addMatterInstructions(
   runtime: OrcaRuntimeService,
   ref: PelagoMatterRef,
-  text: string
+  text: string,
+  typedBy?: AgentJournalTypedBy
 ): Promise<PelagoMatterInstructResult> {
   const matter = await readMatterDetails(runtime, ref)
   const holder = matter?.holder
@@ -46,8 +48,9 @@ export async function addMatterInstructions(
     return { outcome: 'unreachable', name }
   }
   const say = getRuntimeDesktopSurface().translateNotification ?? englishTranslate
+  const isAmongOtherWork = matter.kind !== 'chat' && isSharedEmployeeChat(runtime, sessionId)
   const words =
-    matter.kind !== 'chat' && isSharedEmployeeChat(runtime, sessionId)
+    isAmongOtherWork
       ? // In its main chat the employee has other work too.
         `${say('pelago.matter.about', 'About "{{title}}":', { title: matter.title })}\n${text}`
       : text
@@ -55,6 +58,8 @@ export async function addMatterInstructions(
   const isWorking = host?.publishedWork(sessionId)?.working === true
   const sent = await runtimeBotChats(runtime).sendToSession(bot.id, sessionId, words, {
     delivery: 'now',
+    // With a title in front it is not the owner's words alone: an employee may have written that.
+    ...(typedBy && !isAmongOtherWork ? { typedBy } : {}),
     ...(matter.ref.messageId ? { messageId: addedMessageId(matter.ref.messageId, Date.now()) } : {})
   })
   const { outcome } = sent

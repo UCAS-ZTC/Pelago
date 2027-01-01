@@ -43,7 +43,8 @@ const isWrittenByHost = (preview: string): boolean =>
   preview.startsWith('[Pelago ') ||
   preview.startsWith('[Pelago: ') ||
   [AGENT_SESSION_RESTART_CONTINUATION_MESSAGE, AGENT_SESSION_RESTART_WORK_CONTINUATION_MESSAGE].some(
-    (message) => message.slice(0, 80) === preview.slice(0, 80)
+    // Earlier versions began it with the former name.
+    (message) => message.slice(0, 80) === preview.replace(/^Orca restarted/, 'Pelago restarted').slice(0, 80)
   )
 
 const textOf = (item: AgentJournalRenderItem | null): string =>

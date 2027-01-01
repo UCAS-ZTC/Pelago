@@ -152,6 +152,14 @@ export class CodexBackgroundCommandTracker {
     )
   }
 
+  /** Those whose process Codex did not name, because it told of them before they were let run. */
+  commandsWithoutProcess(taskIds: readonly string[]): { threadId: string; itemId: string }[] {
+    const named = new Set(taskIds)
+    return [...this.commands].flatMap(([key, { threadId, backgrounded, task, processId }]) =>
+      backgrounded && processId === undefined && named.has(task.id) ? [{ threadId, itemId: JSON.parse(key)[1] as string }] : []
+    )
+  }
+
   /** Live processes, including foreground tools that are absent from the strip. */
   threadCommands(threadId: string): CodexBackgroundCommandChange[] {
     return [...(this.byThread.get(threadId) ?? [])].flatMap((key) => {

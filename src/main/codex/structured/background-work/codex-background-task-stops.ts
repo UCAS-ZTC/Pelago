@@ -1,6 +1,7 @@
 import { CodexAppServerTimeoutError } from '../../app-server/codex-app-server-session'
 import {
   boundedTimeout,
+  terminalsOfCodexCommands,
   terminateCodexBackgroundTerminals,
   type CodexBackgroundTerminal
 } from './codex-background-terminals'
@@ -49,7 +50,15 @@ export async function stopCodexBackgroundTasks(
   const { backgroundTasks } = session
   const subagents = backgroundTasks.subagentStopTargets(input.taskIds)
   // Turn interrupts leave child processes running, so stop their terminals too.
+  const nameless = backgroundTasks.commandsWithoutProcess(input.taskIds)
+  const found = nameless.length
+    ? await terminalsOfCodexCommands(session.connection, nameless, timeoutMs).catch((error: unknown) => {
+        console.warn('[codex] the process of a command could not be found, so it was not stopped', error)
+        return []
+      })
+    : []
   const terminals = distinctTerminals([
+    ...found,
     ...backgroundTasks.backgroundProcesses(input.taskIds),
     ...subagents.terminals
   ])

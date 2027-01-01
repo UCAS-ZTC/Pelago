@@ -63,6 +63,8 @@ describe('a question at the end of a turn', () => {
     '請問盤點是哪一天？（註：通知要寫日期。）',
     '请问盘点是哪一天？\n\n**备注：** 日期决定通知怎么写。\n\n期待您的回复。',
     '任务里没有写盘点日期。请问是哪一天？',
+    '老板，下次盘点的具体日期是哪一天？请您告诉我，我写好通知后再发给您。',
+    '请告诉我下次盘点是哪一天，我再写通知。',
     'Which day is the stock-take? (Note: the notice needs the date.)\n\nThanks!',
     '老板，你让我写一份关于下次盘点日期的通知，但你说日期忘了写，让我先问你。\n\n请问下次盘点定在几月几号？',
     '合计 665 元。现在提交：\n```python\ndelegation_report(\n  delegation_id="D-1",\n  summary="x"\n)\n```\n任务已完成。'
@@ -75,7 +77,10 @@ describe('a question at the end of a turn', () => {
     '三款里没有写卡路里的是龙井奶茶。需要我补上吗？',
     '要不要再加一款？（菜单已保存）',
     'The menu is done. Would you like another version? (It takes a minute.)',
-    '（注：全部完成）'
+    '（注：全部完成）',
+    '通知写好了：周五盘点，请大家提前半小时到店。如有不妥请告诉我，我再修改。',
+    '菜单已经放在共享文件夹。\n\n如需别的尺寸，请告诉我，我再做一份。',
+    '要写进邮件的话是：请告诉我几点到，我再去接你。共两句。'
   ])('is a result: %s', (text) => expect(onlyAsksOrAnnounces(text)).toBe(false))
 })
 

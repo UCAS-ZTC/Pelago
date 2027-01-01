@@ -6,6 +6,7 @@ import { backgroundCommandsOf } from './background-commands'
 import { finishedJobChats } from '../../bots/bot-finished-job-chats'
 import { ENGINES, eventually } from '../../bots/pelago-org/pelago-matter-stop.test-fixture'
 import type { StandInAgent } from '../../bots/bot-finished-job-chats.test-fixture'
+import { standInRules } from '../../bots/bot-finished-job-engines.test-fixture'
 import { getStructuredAgentSessionHost } from '../../native-chat/agent-session-wire/host/structured-agent-session-registry'
 import { nextToolResultMessage, stopToolRequestsOfSession, toolEntranceTurnEnded } from '../entrance/tool-entrance-runtime'
 import { BACKGROUND_COMMAND_TIMES } from './background-command-follow'
@@ -21,6 +22,7 @@ afterEach(async () => {
   Object.assign(BACKGROUND_COMMAND_TIMES, times)
   await company?.close()
   company = undefined
+  standInRules.current = null
   vi.restoreAllMocks()
 })
 const open = async (agent: StandInAgent): Promise<CommandCompany> => (company = await openCommandCompany(agent))
@@ -51,6 +53,55 @@ describe.skipIf(process.platform === 'win32')('a command that runs on after its 
     }
     await eventually(async () => expect(await rows(c)).toEqual([]))
     expect(c.turnsEnded(task.chat)).toBe(before + 1)
+  })
+
+  // Codex tells of such a command before it was let run, with no process; it was taken for over with its turn.
+  const openAsking = (kind: 'allow' | 'refuse') => {
+    standInRules.current = {
+      covers: () => true,
+      answer: async () => (kind === 'allow' ? { kind } : { kind, reason: 'Not now.' }),
+      ended: () => {}
+    }
+    return open('codex')
+  }
+  const stateOfCommand = async (chat: string): Promise<unknown> => {
+    const page = await getStructuredAgentSessionHost()!.history({ sessionId: chat, direction: 'tail' })
+    const calls = page.ok ? page.page.items.flatMap(({ body }) => (body.kind === 'tool-call' ? [body.state] : [])) : []
+    return calls.at(-1)
+  }
+
+  it('on Codex: a command it had to ask for keeps the task open too, and its end wakes the employee once', SLOW, async () => {
+    const c = await openAsking('allow')
+    const task = await c.handOut(null, 'nora', 'Cups', 'look up [[asks cups]]')
+    await c.afterTurns(task.chat, 1)
+    expect(backgroundCommandsOf(task.chat)).toHaveLength(1)
+    expect(c.status(task.delegationId)).toBe('in_progress')
+    expect(await stateOfCommand(task.chat)).toBe('running')
+    c.endCommand('cups')
+    await eventually(() => expect(c.status(task.delegationId)).toBe('submitted'))
+    const told = await c.messages(task.chat)
+    expect(told).toHaveLength(1)
+    expect(told[0]).toContain('found cups')
+    expect(await stateOfCommand(task.chat)).toBe('completed')
+  })
+
+  it('on Codex: stopping the matter ends such a command', SLOW, async () => {
+    const c = await openAsking('allow')
+    const task = await c.handOut(null, 'nora', 'Cups', 'look up [[asks cups]]')
+    await c.afterTurns(task.chat, 1)
+    expect(await c.waiters()).toBe(1)
+    await c.stop(task.delegationId)
+    await eventually(async () => expect(await c.waiters()).toBe(0))
+    expect(c.status(task.delegationId)).toBe('canceled')
+    expect(await c.messages(task.chat)).toEqual([])
+  })
+
+  it('on Codex: a command that was refused holds nothing open', SLOW, async () => {
+    const c = await openAsking('refuse')
+    const task = await c.handOut(null, 'nora', 'Cups', 'look up [[asks cups]]')
+    await eventually(() => expect(c.status(task.delegationId)).toBe('submitted'))
+    expect(backgroundCommandsOf(task.chat)).toEqual([])
+    expect(await c.messages(task.chat)).toEqual([])
   })
 
   it.each(WOKEN)('on %s: in the owner\u2019s own chat the employee keeps its word too, also when the command failed', SLOW, async (_name, agent) => {

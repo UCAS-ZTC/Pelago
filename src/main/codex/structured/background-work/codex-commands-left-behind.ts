@@ -3,14 +3,15 @@ import { commandEnded, commandGone, commandRunsOn } from '../../../pelago-tools/
 import { isStartedToStay } from '../../../pelago-tools/background/stays-on'
 import { readRecord, readString } from '../../app-server/codex-item-field-readers'
 import { codexCommandOutput } from '../items/codex-item-result-readers'
-import { codexCommandOutlivesTurn } from '../items/codex-command-lifecycle'
+import { codexCommandOutlivesTurn, codexCommandRunsOn } from '../items/codex-command-lifecycle'
 import { TERMINAL_INTERACTION_METHOD } from '../items/codex-structured-item-stream-events'
-import { readCodexThreadItem } from '../items/codex-thread-item-identity'
+import { readCodexTurnStatus } from '../../app-server/codex-structured-thread-facts'
+import { readCodexThreadItem, type CodexThreadItem } from '../items/codex-thread-item-identity'
 import { innerCodexCommand } from '../prompts/codex-employee-action-reader'
 import type { CodexSession, CodexStructuredSessionEvent } from '../session-lifecycle/codex-structured-session-state'
 import { codexPrimaryCommandTaskId } from '../../../../shared/agent-session/view/structured-session-foreground-commands'
 
-type Running = { label: string; startedAt: number }
+type Running = { label: string; startedAt: number; item: CodexThreadItem }
 type StopTasks = (input: { sessionId: string; fence: number; taskIds: readonly string[] }) => Promise<unknown>
 
 /** The commands each engine runs right now, by the item that shows them. */
@@ -30,7 +31,13 @@ export function followCodexCommands(
   const own = running.get(session) ?? new Map<string, Running>()
   running.set(session, own)
   if (method === 'turn/completed') {
-    for (const [id, command] of own) {
+    const isOver = readCodexTurnStatus(event.params) === 'completed'
+    for (const [id, { item, ...command }] of own) {
+      // Without a process it was asked about first, and runs on only past a turn that came to its own end.
+      if (!hasProcess(item) && !(isOver && codexCommandRunsOn(session.threadId, item))) {
+        own.delete(id)
+        continue
+      }
       commandRunsOn({
         sessionId,
         id,
@@ -65,7 +72,10 @@ export function followCodexCommands(
     return
   }
   const label = innerCodexCommand(readString(item, 'command') ?? '')
-  if (codexCommandOutlivesTurn(item) && readString(item, 'processId') !== null && !isStartedToStay(label)) {
-    own.set(item.id, { label, startedAt: event.observedAt ?? Date.now() })
+  if (!isStartedToStay(label)) {
+    own.set(item.id, { label, startedAt: event.observedAt ?? Date.now(), item })
   }
 }
+
+const hasProcess = (item: CodexThreadItem): boolean =>
+  codexCommandOutlivesTurn(item) && readString(item, 'processId') !== null

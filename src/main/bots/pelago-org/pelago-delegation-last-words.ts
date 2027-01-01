@@ -9,6 +9,10 @@ const WAITS_TO_WORK = [
   /\b(?:once|when|as soon as|after) (?:you|the owner|i (?:have|get|hear)).{0,60}\bi(?:'|\u2019)?(?:ll| will)\b.{0,40}\b(?:go on|continue|proceed|start|begin|do|run|finish|report)\b/i,
   /\bwaiting for (?:your|the owner(?:'|\u2019)s?|an?) (?:answer|reply|decision|confirmation|choice).{0,20}\b(?:before|to (?:go on|continue|proceed|start))\b/i
 ] as const
+/** "Tell me the date, then I write the notice." Not "tell me what to change and I will": that stands behind a result. */
+const WRITES_ONCE_TOLD =
+  /(?:\u544a\u8bc9|\u544a\u8a34|\u544a\u77e5|\u56de\u590d|\u56de\u8986)\u6211.{0,30}[\uff0c,]\s*\u6211(?:\u5c31|\u518d|\u624d|\u4f1a|\u6703|\u9a6c\u4e0a|\u99ac\u4e0a|\u7acb\u523b|\u5199\u597d|\u5beb\u597d|\u5b8c\u6210).{0,14}(?:\u5199|\u5beb|\u53d1|\u767c|\u505a|\u5f00\u59cb|\u958b\u59cb|\u7ee7\u7eed|\u7e7c\u7e8c|\u5b8c\u6210|\u4ea4)/
+const IF_ANYTHING = /\u5982|\u82e5|\u8981\u662f|\u6539|\u8c03\u6574|\u8abf\u6574|\u8fd8|\u9084|\u5176\u4ed6|\u5225\u7684|\u522b\u7684/
 /** "I will start now." */
 const ANNOUNCES = [
   /^(?:\u597d\u7684?[\uff0c,]?)?(?:\u6211(?:\u73b0\u5728|\u73fe\u5728|\u9a6c\u4e0a|\u99ac\u4e0a|\u7acb\u523b|\u7acb\u5373|\u7a0d\u540e|\u7a0d\u5f8c|\u8fd9\u5c31|\u9019\u5c31)|(?:\u73b0\u5728|\u73fe\u5728|\u9a6c\u4e0a|\u99ac\u4e0a|\u63a5\u4e0b\u6765|\u63a5\u4e0b\u4f86|\u7a0d\u540e|\u7a0d\u5f8c)\u6211)(?:\u4f1a|\u6703|\u5c31|\u5c06|\u5c07|\u5148|\u53bb)?(?:\u5f00\u59cb|\u958b\u59cb|\u7ee7\u7eed|\u7e7c\u7e8c|\u53bb|\u5148|\u6765|\u4f86|\u6267\u884c|\u57f7\u884c|\u5904\u7406|\u8655\u7406|\u6c47\u62a5|\u56de\u5831)/,
@@ -44,7 +48,9 @@ function asksOrAnnounces(text: string): boolean {
     return true
   }
   const goesOn = (sentence: string): boolean =>
-    !DONE.test(sentence) && (isAny(WAITS_TO_WORK, sentence) || isAny(ANNOUNCES, sentence))
+    !DONE.test(sentence) &&
+    (isAny(WAITS_TO_WORK, sentence) ||
+      (WRITES_ONCE_TOLD.test(sentence) && !IF_ANYTHING.test(sentence)) || isAny(ANNOUNCES, sentence))
   return (
     last.some(goesOn) &&
     last.every((sentence) => goesOn(sentence) || ASKED.test(sentence) || /[?\uff1f]$/.test(sentence))

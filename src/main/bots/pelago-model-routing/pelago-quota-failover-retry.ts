@@ -6,7 +6,6 @@ import { AGENT_SESSION_TURN_NOTICE_PRESENTATION } from '../../../shared/agent-se
 import type { Bot, BotAgent } from '../../../shared/bot-types'
 import { englishTranslate } from '../../../shared/i18n/english-translate'
 import {
-  PELAGO_SYSTEM_NOTE_KEY,
   PELAGO_SYSTEM_NOTE_WORDS,
   readPelagoSystemNote
 } from '../../../shared/ztc-bots/pelago-system-note'
@@ -92,7 +91,7 @@ export async function appendQuotaEndNotice(
     sessionId,
     note
       ? translator()(
-          `${PELAGO_SYSTEM_NOTE_KEY}.${note.id}`,
+          `ztc.org.delegation.systemError.${note.id}`,
           PELAGO_SYSTEM_NOTE_WORDS[note.id][0],
           note.params
         )

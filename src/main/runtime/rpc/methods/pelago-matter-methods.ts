@@ -5,6 +5,7 @@ import {
 } from '../../../../shared/ztc-bots/pelago-matter-contract'
 import { readMatterDetails } from '../../../bots/pelago-matter/matter-details'
 import { addMatterInstructions } from '../../../bots/pelago-matter/matter-instruct'
+import { typedByOf } from '../callers/rpc-caller-typed-by'
 import { defineMethod } from '../core'
 import { assertBotManagementOwner, assertHumanOwner } from './bots-caller-gates'
 
@@ -26,7 +27,7 @@ export const PELAGO_MATTER_METHODS = [
     handler: async ({ ref, text }, context) => {
       assertHumanOwner(context, 'bots.matter.instruct')
       assertBotManagementOwner(context, 'Only the owner can add instructions to a matter.')
-      return addMatterInstructions(context.runtime, ref, text)
+      return addMatterInstructions(context.runtime, ref, text, typedByOf(context))
     }
   })
 ] as const
