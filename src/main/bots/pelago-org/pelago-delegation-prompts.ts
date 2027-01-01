@@ -27,6 +27,14 @@ export function delegationOriginTag(origin: Bot | null): string {
   return `From: ${label}`
 }
 
+/** A result goes back to the employee before anybody else sees it. */
+export function resultCheckHeader(
+  record: Pick<PelagoDelegationRecord, 'delegationId'>,
+  issuer: Bot | null
+): string {
+  return `[Pelago Result Check \u00b7 Delegation ${record.delegationId} \u00b7 ${delegationOriginTag(issuer)}]`
+}
+
 /** The issuer's word on the work, for the helpers of the one who takes it on. */
 function subAgentHintLines(record: PelagoDelegationRecord): string[] {
   const { requestedTier, requestedSpecialty } = record.routing ?? {}

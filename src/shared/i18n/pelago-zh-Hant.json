@@ -7904,6 +7904,7 @@
         "correctedShort": "已更正",
         "correctedMeanwhile": "這份回報剛剛更正過，現在顯示的是新的內容。看過後再點一次「驗收通過」。",
         "earlierReport": "更正前的回報 · {{time}}",
+        "lateReport": "退回後提交，未採納 · {{time}}",
         "earlierFiles": "當時交付的檔案：{{names}}"
       },
       "role": {

@@ -2,7 +2,7 @@
 import { createInterface } from 'node:readline'
 import { BOTS_TOOLS_OWNED_SIGN_IN_RUNTIME_CAPABILITY } from '../../shared/bot-runtime-capabilities'
 import type { BotOwnTool, BotToolBrought, BotToolProblem, BotTools } from '../../shared/bot-tools'
-import { toolReachEnglish, toolReachNextStep } from '../../shared/ztc-bots/pelago-tool-reach'
+import { TOOL_COMES_NEXT_TURN, toolReachEnglish, toolReachInList, toolReachNextStep } from '../../shared/ztc-bots/pelago-tool-reach'
 import {
   botToolSignInFailureWords,
   botToolSignInPastedQuery,
@@ -56,7 +56,7 @@ export function formatBotTools(
   const hostMuted = (tools.hostShared ?? []).filter((tool) => tool.disabled)
   const own = tools.own.map((tool: BotOwnTool) => {
     const problem = problems[tool.name]
-    const doing = problem ? problemText(problem) : tool.reach ? toolReachEnglish(tool.reach) : null
+    const doing = problem ? problemText(problem) : toolReachInList(tool)
     return `${tool.name}  ${tool.detail}${doing ? `  (${doing})` : ''}`
   })
   const agent = AGENT_NAMES[tools.agent] ?? tools.agent
@@ -64,7 +64,7 @@ export function formatBotTools(
   if (tools.hostMcpServers !== false && (hostActive.length > 0 || hostMuted.length > 0)) {
     lines.push('Shared from host (Settings -> MCP Servers):')
     for (const tool of hostActive) {
-      lines.push(`  ${tool.name}  ${tool.detail}${tool.reach ? `  (${toolReachEnglish(tool.reach)})` : ''}`)
+      lines.push(`  ${tool.name}  ${tool.detail}${tool.reach ? `  (${toolReachInList(tool)})` : ''}`)
     }
     if (hostMuted.length > 0) {
       lines.push(`  Muted on this bot: ${hostMuted.map((tool) => tool.name).join(', ')}`)
@@ -91,10 +91,10 @@ export function formatBotTools(
 }
 
 /** A tool of the computer's list was tried again: it is there, or the owner was asked in the chat. */
-const broughtText = ({ name, reach, told }: BotToolBrought): string =>
+const broughtText = ({ name, reach, told, isToldWhenReady }: BotToolBrought): string =>
   reach.state === 'works'
-    ? `${name} works. Its tools are there with your next message at the latest.`
-    : `${name}: ${toolReachEnglish(reach)}. ${toolReachNextStep(reach, { isOwnerTold: told })}`
+    ? `${name} works${isToldWhenReady ? `, but it became ready after this turn had begun, so its tools are not in this turn. ${TOOL_COMES_NEXT_TURN}` : '. Its tools are there with your next message at the latest.'}`
+    : `${name}: ${toolReachEnglish(reach)}. ${toolReachNextStep(reach, { isOwnerTold: told, isToldWhenReady })}`
 
 type HostSignIn = {
   flowId: string

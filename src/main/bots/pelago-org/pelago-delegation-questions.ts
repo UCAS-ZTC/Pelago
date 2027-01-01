@@ -35,6 +35,7 @@ import {
   askUpwardForPipelineStep,
   questionTargetDisplayName
 } from './pelago-delegation-question-subflows'
+import { noteTurnAsks } from './pelago-delegation-answer-behind-turn'
 import type { PelagoSupervisorDeps } from './pelago-delegation-supervisor-types'
 import { RECOVERABLE_DELEGATION_STATUSES } from './pelago-delegation-wake'
 
@@ -117,6 +118,9 @@ export async function askDelegationQuestion(
     })
   }
 
+  if (input.callerSessionId) {
+    noteTurnAsks(input.callerSessionId)
+  }
   let targetDelegation: PelagoDelegationRecord | null = null
   if (input.delegationId) {
     targetDelegation = await store.getDelegation(input.delegationId)

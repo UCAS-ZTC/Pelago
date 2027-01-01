@@ -92,6 +92,7 @@ describe('an answer that waits behind the turn it was asked in', () => {
 
   it('says a task is handed in, not what the employee noted before', async () => {
     const task = await askedTask(() => false)
+    await task.endTurn('I asked and wait for the number.')
     await task.answer()
     await task.supervisor.recordProgress({
       callerBot: member,

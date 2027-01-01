@@ -16,8 +16,9 @@ import {
   mergeDelegationResultJson,
   parseDelegationResultObject
 } from '../pelago-org/pelago-delegation-deliverables'
-import { delegationOriginTag } from '../pelago-org/pelago-delegation-prompts'
+import { resultCheckHeader } from '../pelago-org/pelago-delegation-prompts'
 import type { PelagoSupervisorDeps } from '../pelago-org/pelago-delegation-supervisor-types'
+import { RECOVERABLE_DELEGATION_STATUSES } from '../pelago-org/pelago-delegation-wake'
 import { callsPelagoTools } from '../ztc-shared/pelago-calls-tools'
 import { compareWithRecord, factLines, WHAT_NOW, type ClaimsFound } from './claims-compare'
 
@@ -87,19 +88,37 @@ type HandIn = {
   now: number
 }
 
+export function howToReport(deps: PelagoSupervisorDeps, record: PelagoDelegationRecord): string {
+  const agent = deps.listBots().find(({ id }) => id === record.assigneeBotId)?.agent
+  return agent && callsPelagoTools(agent, record.assigneeSessionId)
+    ? `call \`delegation_report\` with \`delegation_id: "${record.delegationId}"\``
+    : `run \`${BOT_ORCA_CLI} bot report --delegation ${record.delegationId} --summary "..."\``
+}
+
+/** Whether this try of the task was sent back to the employee already, for whatever reason. */
+export const askedOnce = (record: PelagoDelegationRecord): boolean => askedOf(record) !== null
+
+/** Written before the employee is asked, so that it never happens twice. Null when the task moved on meanwhile. */
+export function noteAskedOnce(
+  deps: PelagoSupervisorDeps,
+  record: PelagoDelegationRecord,
+  now: number
+): Promise<PelagoDelegationRecord | null> {
+  const asked: Asked = { revision: record.revisionCount }
+  return deps.store().updateDelegation(
+    record.delegationId,
+    { resultJson: mergeDelegationResultJson(record.resultJson, { [CLAIMS_ASKED_KEY]: asked }), lastActivityAt: now },
+    now,
+    RECOVERABLE_DELEGATION_STATUSES
+  )
+}
+
 function askedAgain(record: PelagoDelegationRecord, deps: PelagoSupervisorDeps, facts: string): string {
-  const bots = deps.listBots()
-  const issuer = bots.find(({ id }) => id === record.issuerBotId) ?? null
-  const agent = bots.find(({ id }) => id === record.assigneeBotId)?.agent
-  const how =
-    agent && callsPelagoTools(agent, record.assigneeSessionId)
-      ? `call \`delegation_report\` with \`delegation_id: "${record.delegationId}"\``
-      : `run \`${BOT_ORCA_CLI} bot report --delegation ${record.delegationId} --summary "..."\``
   return [
-    `[Pelago Result Check \u00b7 Delegation ${record.delegationId} \u00b7 ${delegationOriginTag(issuer)}]`,
+    resultCheckHeader(record, deps.listBots().find(({ id }) => id === record.issuerBotId) ?? null),
     'Before your result goes on, Pelago compared it with its record of this task:',
     fenceQuotedText(facts),
-    `${WHAT_NOW} Then ${how} with the whole result. This is asked only once.`
+    `${WHAT_NOW} Then ${howToReport(deps, record)} with the whole result. This is asked only once.`
   ].join('\n')
 }
 

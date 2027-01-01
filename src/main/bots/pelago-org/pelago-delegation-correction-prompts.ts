@@ -4,6 +4,7 @@ import type { PelagoDelegationRecord } from '../../../shared/ztc-bots/pelago-del
 import {
   DELEGATION_CORRECTED_ROW_NOTE,
   delegationReportCorrection,
+  delegationReportReplacement,
   delegationReportVersion
 } from '../../../shared/ztc-bots/pelago-delegation-correction'
 
@@ -21,7 +22,7 @@ export function acceptVersionWords(
   delegation: PelagoDelegationRecord,
   usesNativeTools: boolean
 ): string {
-  return delegationReportCorrection(delegation) && delegation.status !== 'accepted'
+  return delegationReportReplacement(delegation) && delegation.status !== 'accepted'
     ? acceptWithVersionWords(delegation, usesNativeTools)
     : ''
 }
@@ -41,13 +42,13 @@ export function correctedRowLines(
   delegation: PelagoDelegationRecord,
   usesNativeTools: boolean
 ): string[] {
-  const correction = delegationReportCorrection(delegation)
-  if (!correction) {
+  if (!delegationReportReplacement(delegation)) {
     return []
   }
-  const change = correction.changeNote ? ` What changed: ${inlineUntrusted(correction.changeNote)}` : ''
+  const correction = delegationReportCorrection(delegation)
+  const change = correction?.changeNote ? ` What changed: ${inlineUntrusted(correction.changeNote)}` : ''
   return [
-    ...(correction.replacedHostNote ? [] : [`  ${DELEGATION_CORRECTED_ROW_NOTE}${change}`]),
+    ...(!correction || correction.replacedHostNote ? [] : [`  ${DELEGATION_CORRECTED_ROW_NOTE}${change}`]),
     `  ${acceptVersionWords(delegation, usesNativeTools)}`
   ]
 }

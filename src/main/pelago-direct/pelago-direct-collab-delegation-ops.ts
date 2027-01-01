@@ -1,6 +1,6 @@
 // Delegation dispatch, report, escalate, action, and listing operations for Pelago Direct collaboration services.
 import type { Bot } from '../../shared/bot-types'
-import { delegationReportCorrection, delegationReportVersion } from '../../shared/ztc-bots/pelago-delegation-correction'
+import { delegationReportCorrection, delegationReportReplacement, delegationReportVersion } from '../../shared/ztc-bots/pelago-delegation-correction'
 import { isOrgAncestor } from '../../shared/ztc-bots/pelago-org-tree'
 import { parseDelegationDeliverables } from '../bots/pelago-org/pelago-delegation-deliverables'
 import { enrichDelegationsWithLiveProgress } from '../bots/pelago-org/pelago-delegation-live-progress'
@@ -224,7 +224,8 @@ export async function listCollabDelegations(
         parentDelegationId: d.parentDelegationId,
         title: scrub(d.title),
         status: d.status,
-        ...(delegationReportCorrection(d) ? { correctedReport: true, reportVersion: delegationReportVersion(d) } : {}),
+        ...(delegationReportCorrection(d) ? { correctedReport: true } : {}),
+        ...(delegationReportReplacement(d) ? { reportVersion: delegationReportVersion(d) } : {}),
         assigneeBotId: d.assigneeBotId,
         assigneeName: botNameById.get(d.assigneeBotId) ?? d.assigneeBotId,
         issuerBotId: d.issuerBotId,

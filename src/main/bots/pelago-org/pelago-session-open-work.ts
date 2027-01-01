@@ -5,6 +5,7 @@ import { ORCA_SESSION_ADDRESS_PREFIX } from '../../../shared/agent-session/ident
 import { toolEntrance } from '../../pelago-tools/entrance/tool-entrance-runtime'
 import { canonicalOrcaSessionId } from '../../runtime/orchestration/addressing/session-lineage/canonical-orca-session-id'
 import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
+import { isWaitingForToolStart } from '../pelago-company-tools/pelago-tool-start-waiting'
 import { hasActiveAsyncSubrunsForSession } from '../pelago-model-routing/pelago-model-subrun-registry'
 import {
   hasPendingExecutionApprovalForDelegation,
@@ -40,6 +41,7 @@ export function sessionWaitsForOwnWork(
     runtime.pelagoPipelines.hasActivePipelinesForSession(sessionId) ||
     hasActiveAsyncSubrunsForSession(sessionId) ||
     toolEntrance()?.tickets.hasOpen(sessionId) === true ||
+    sessionIds.some(isWaitingForToolStart) ||
     (sessionIds.length > 0 &&
       (runtime
         .getExistingOrchestrationDb?.()

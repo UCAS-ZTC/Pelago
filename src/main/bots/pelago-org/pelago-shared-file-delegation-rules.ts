@@ -48,12 +48,13 @@ function delegationSharedFilesMatch(del: PelagoDelegationRecord, absPath: string
 /** Whether this task's reports name the file as its work: the one that stands and those that were sent back. A file
  *  that only a corrected report named was taken back by the employee. What Pelago saved of a long report stays. */
 export function delegationDeliverablesMatch(del: PelagoDelegationRecord, absPath: string): boolean {
-  return [{ resultJson: del.resultJson, correctedAt: undefined }, ...(del.revisionHistory ?? [])].some(
+  const standing = { resultJson: del.resultJson, correctedAt: undefined, isTooLate: undefined }
+  return [standing, ...(del.revisionHistory ?? [])].some(
     (report) => {
       const { deliverablePaths, fullReportPath } = parseDelegationDeliverables(report.resultJson)
       return (
         (fullReportPath !== null && sameNormalizedPath(fullReportPath, absPath)) ||
-        (report.correctedAt === undefined &&
+        (report.correctedAt === undefined && !report.isTooLate &&
           deliverablePaths.some((path) => sameNormalizedPath(path, absPath)))
       )
     }

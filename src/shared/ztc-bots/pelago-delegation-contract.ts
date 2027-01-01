@@ -99,6 +99,10 @@ export type PelagoDelegationRevisionEntry = {
   correctedAt?: number
   /** What the report that took its place changed, in the employee's words. */
   changeNote?: string
+  /** With `correctedAt`: only other words, before anybody had read it. It bears no mark and uses up no correction. */
+  isReworded?: true
+  /** Handed in after the task was sent back, by a turn that did not know of it: a note, never the task's report. */
+  isTooLate?: true
 }
 
 export type PelagoDelegationReviewWatchState = {
@@ -156,7 +160,7 @@ export type PelagoDelegationRecord = {
   waitingStartedAt?: number | null
   liveProgress?: PelagoDelegationLiveProgress | null
   /** Only on the answer to a report that was handed in again: what became of it, for the employee. */
-  reportReceipt?: { outcome: 'corrected' | 'unchanged'; message: string }
+  reportReceipt?: { outcome: 'corrected' | 'reworded' | 'unchanged'; message: string }
 }
 
 export const PelagoDelegationDispatchParams = lazyZodSchema(() =>

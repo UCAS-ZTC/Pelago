@@ -8,7 +8,7 @@ import {
   usesToolEntrancePromptFallback
 } from '../ztc-shared/pelago-calls-tools'
 import { markNextTurnReadExternalContent } from '../../pelago-direct/pelago-direct-turn-external-reads'
-import { markAnswerBehindTurn } from './pelago-delegation-answer-behind-turn'
+import { isAskingTurnUnfinished, markAnswerBehindTurn, unmarkAnswerBehindTurn } from './pelago-delegation-answer-behind-turn'
 import { buildPelagoDirectivePrompt } from './pelago-delegation-prompts'
 import {
   buildAssigneeReplyPrompt,
@@ -132,7 +132,10 @@ export async function deliverUpwardAnswerToAsker(args: {
 
   if (origReachable && origSessionId) {
     try {
-      const behindTurn = deps.isTurnRunning?.(origSessionId) ?? false
+      if (isAskingTurnUnfinished(origSessionId) || deps.isTurnRunning?.(origSessionId)) {
+        // Before it is sent: the end of that turn may be looked at while the answer is on its way.
+        markAnswerBehindTurn(origSessionId)
+      }
       const sent = await sendQuestionMessage(deps, askerBot, origSessionId, prompt, {
         taskKind: delegation?.routing?.taskKind ?? 'delegation_general',
         messageId,
@@ -140,9 +143,6 @@ export async function deliverUpwardAnswerToAsker(args: {
         ...(tainted ? { readExternalContent: true } : {})
       })
       if (sent.delivered) {
-        if (behindTurn) {
-          markAnswerBehindTurn(origSessionId)
-        }
         if (tainted && sent.sessionId) {
           markNextTurnReadExternalContent(sent.sessionId)
         }
@@ -151,6 +151,7 @@ export async function deliverUpwardAnswerToAsker(args: {
     } catch {
       // Fall through to fresh delegation session replacement if available.
     }
+    unmarkAnswerBehindTurn(origSessionId)
   }
 
   // Fallback for delegations whose original chat is missing/unusable: start a fresh isolated session carrying the answer.

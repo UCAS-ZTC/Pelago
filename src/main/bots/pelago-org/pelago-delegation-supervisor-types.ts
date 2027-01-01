@@ -20,6 +20,7 @@ import type { PelagoColleagueAskNotice } from '../../../shared/ztc-bots/pelago-c
 import type { WorkRecordRequest } from '../pelago-claims/claims-check'
 import type { WorkRecord } from '../pelago-claims/claims-record'
 import type { ToolsAskedFor, ToolsNotThere } from '../pelago-claims/claims-tools-not-there'
+import type { readChatTurn } from './pelago-delegation-chat-turn'
 import type { DelegationSessionRouteBinding } from './pelago-delegation-routing'
 import type { IssuerSharedFileReadScope } from './pelago-delegation-shared-files'
 import type { PelagoOrgRemote } from './pelago-org-ops'
@@ -84,7 +85,8 @@ export type PelagoSupervisorDeps = {
     sessionId: string | null,
     delegationId: string,
     options?: { keepMessageId?: string }
-  ) => Promise<void>
+    /** How many still waited there. */
+  ) => Promise<number | void>
   withdrawQueuedBatchInterimWakes?: (
     bot: Bot,
     sessionId: string | null,
@@ -119,6 +121,8 @@ export type PelagoSupervisorDeps = {
   ) => Promise<{ sessionId: string; delivered: boolean }>
   hasSession?: (sessionId: string) => boolean
   isTurnRunning?: (sessionId: string) => boolean
+  /** The turn a report comes from, by the chat record; see `pelago-delegation-chat-turn.ts`. */
+  readChatTurn?: typeof readChatTurn
   findActivePipelineStepBySession?: (
     sessionId: string
   ) => Promise<ActivePipelineStepContext | null>

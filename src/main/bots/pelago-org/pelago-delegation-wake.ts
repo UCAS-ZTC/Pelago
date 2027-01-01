@@ -5,7 +5,7 @@ import {
   type PelagoDelegationRecord,
   type PelagoDelegationStatus
 } from '../../../shared/ztc-bots/pelago-delegation-contract'
-import { delegationReportCorrection } from '../../../shared/ztc-bots/pelago-delegation-correction'
+import { delegationReportReplacement } from '../../../shared/ztc-bots/pelago-delegation-correction'
 import type { PelagoDepartmentRecord } from '../../../shared/ztc-bots/pelago-department-schema'
 import { resolveEscalationTargetBot } from '../../../shared/ztc-bots/pelago-org-tree'
 import { callsPelagoTools } from '../ztc-shared/pelago-calls-tools'
@@ -117,12 +117,13 @@ export async function wakeDelegationSuperior(
     }
     return
   }
-  const correction = kind === 'corrected_report' ? delegationReportCorrection(effectiveDelegation) : null
+  const standing =
+    kind === 'corrected_report' || kind === 'reported' ? delegationReportReplacement(effectiveDelegation) : null
   const messageId = buildDelegationWakeMessageId(
     effectiveDelegation,
     kind,
     wakeNow,
-    correction ? `v${correction.version}` : undefined
+    standing ? `v${standing.version}` : undefined
   )
   await deps
     .withdrawQueuedDelegationWakes?.(target.bot, target.sessionId, effectiveDelegation.delegationId, {

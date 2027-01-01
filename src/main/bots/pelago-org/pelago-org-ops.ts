@@ -29,6 +29,7 @@ export const PELAGO_ORG_OPS = [
   'findDelegationsForArtifact',
   'updateDelegation',
   'replaceSubmittedReport',
+  'keepLateReport',
   'listDelegations',
   'listDelegationsKeyset',
   'queryBriefingDelegations',

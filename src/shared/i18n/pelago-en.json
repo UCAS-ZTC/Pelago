@@ -4274,6 +4274,7 @@
         "correctedShort": "Corrected",
         "correctedMeanwhile": "This report was just corrected. Here is the new one: look at it, then accept it.",
         "earlierReport": "Report before the correction · {{time}}",
+        "lateReport": "Came after it was sent back, does not count · {{time}}",
         "earlierFiles": "Files named then: {{names}}"
       },
       "role": {

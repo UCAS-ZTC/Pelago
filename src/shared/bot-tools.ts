@@ -207,7 +207,13 @@ export type BotOwnTool = {
 export type BotInheritedTool = { name: string; plugin?: true }
 
 /** What came of asking for a tool of the host's list: how it is doing, and whether the owner was asked in the chat. */
-export type BotToolBrought = { name: string; reach: PelagoToolReach; told: boolean }
+export type BotToolBrought = {
+  name: string
+  reach: PelagoToolReach
+  told: boolean
+  /** It comes with the chat's next turn, which Pelago begins with a message. */
+  isToldWhenReady?: true
+}
 
 /** A host-level MCP server shared from Settings -> MCP Servers (optionally muted on this bot). */
 export type BotHostSharedTool = {

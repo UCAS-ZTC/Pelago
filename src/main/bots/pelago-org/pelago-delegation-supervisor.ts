@@ -42,6 +42,7 @@ import {
   reportPelagoDelegationLocked,
   type SubordinateTurnFinishedInput
 } from './pelago-delegation-turn-hook'
+import { takeAnswerBehindTurn } from './pelago-delegation-answer-behind-turn'
 import { PelagoDelegationSupervisorBase } from './pelago-delegation-supervisor-base'
 import { PelagoPolicyRouteBlockedError } from '../pelago-model-routing/pelago-auto-routing'
 import type { DelegationSessionRouteBinding } from './pelago-delegation-routing'
@@ -252,6 +253,7 @@ export class PelagoDelegationSupervisor extends PelagoDelegationSupervisorBase {
     const lookup = await this.deps.store().findActiveDelegationBySession(input.sessionId)
     if (!lookup || lookup.assigneeBotId !== input.botId) {
       this.reportedMidTurnSessions.delete(input.sessionId)
+      takeAnswerBehindTurn(input.sessionId)
       return null
     }
     const settled = await this.withKeyLock(`del:${lookup.delegationId}`, () =>

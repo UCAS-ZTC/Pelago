@@ -28,8 +28,7 @@ import {
   findDelegationsForArtifactRow,
   getDelegationRow,
   hasOpenChildDelegationsRow,
-  hasSweepableDelegationsRow,
-  listBatchDelegationsRow,
+  hasSweepableDelegationsRow, listBatchDelegationsRow,
   listDelegationRows,
   listStallCandidateRows,
   touchDelegationActivityRow,
@@ -221,6 +220,7 @@ export class PelagoOrgStore {
     if (updated && updated.settledAt !== null) { this.maybePruneRetention(now) }
     return updated
   })
+  keepLateReport = (input: correctionQ.KeepLateReportInput, now = Date.now()) => this.write(() => correctionQ.keepLateReportRow(this.db, input, now))
   replaceSubmittedReport = (input: correctionQ.ReplaceSubmittedReportInput, now = Date.now()) => this.write(() => correctionQ.replaceSubmittedReportRow(this.db, input, now))
   listDelegations = (filter: { botId?: string; batchId?: string; parentDelegationId?: string; activeOnly?: boolean; limit?: number } = {}) => listDelegationRows(this.db, filter)
   listDelegationsKeyset = (filter: PelagoDelegationsKeysetFilter = {}) => listDelegationsKeysetRows(this.db, filter)

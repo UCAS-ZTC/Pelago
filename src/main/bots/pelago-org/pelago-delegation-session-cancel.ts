@@ -151,7 +151,7 @@ export function buildPelagoSupervisorDeps(input: {
     resolveDelegationRetry: (target, record, errorText) =>
       resolvePelagoDelegationRetry(input.runtime(), target, record, errorText),
     withdrawQueuedDelegationWakes: (bot, sessionId, delegationId, options) =>
-      withdrawQueuedDelegationWakesForBot(bot, sessionId, delegationId, options).then(() => undefined),
+      withdrawQueuedDelegationWakesForBot(bot, sessionId, delegationId, options),
     withdrawQueuedBatchInterimWakes: (bot, sessionId, batchId) =>
       withdrawQueuedBatchInterimWakesForBot(bot, sessionId, batchId).then(() => undefined),
     resolveIssuerReadScope: (issuerBot, issuerSessionId, readonlyAllowedFiles) =>

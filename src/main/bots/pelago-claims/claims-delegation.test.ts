@@ -226,7 +226,6 @@ describe.each(ENGINES)('a text that was to become a file, on %s', (agent) => {
     ['a tool ran', [{ calls: 'create_document', input: { path: '日报.docx' } }], DAILY],
     ['a colleague was asked', [{ calls: 'delegation_dispatch', input: { to_bot: '员工乙' } }], DAILY],
     ['the report says there is no file', [], `${DAILY}没有存成 Word。`],
-    ['the report asks for something', [], '今天的杯数是多少？'],
     ['the order is a question', [], DAILY]
   ])('goes straight on when %s', async (why, rows, report) => {
     const work = await start(agent, null, why === 'the order is a question' ? '日报能存成 Word 吗' : ORDER)
