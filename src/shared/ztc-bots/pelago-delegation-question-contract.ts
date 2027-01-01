@@ -87,6 +87,8 @@ export type PelagoDelegationLiveProgress = {
   waitingOnKind?: PelagoDelegationWaitingKind | null
   waitingOnBotId?: string | null
   waitingOnName?: string | null
+  /** The employee below whose approval or answer the owner owes, when this task itself asks for nothing. */
+  waitingBelowName?: string | null
   waitingSinceAt?: number | null
   openQuestionId?: string | null
   openQuestionText?: string | null

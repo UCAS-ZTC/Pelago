@@ -22,25 +22,73 @@ import {
   recordAutomationRunContinuationMessage
 } from './run-history/automation-run-watch-state'
 
+type RunTurns = {
+  run: AutomationRun
+  send: BotRunSend
+  now: number
+  outcomeHooks?: BotAutomationOutcomeHooks
+  watchFresh: () => Promise<BotTurnWatch>
+  gateOpen: () => boolean
+}
+
+/** The end of the turn that `next`, a later message of the same run, opens; null once the run was stopped. */
+async function endOfNextTurn(
+  next: BotRunSend,
+  input: RunTurns,
+  signal: AbortSignal
+): Promise<BotTurnEnd | null> {
+  recordAutomationRunContinuationMessage(input.run.id, next.clientMessageId)
+  const watch = await input.watchFresh()
+  const onAbort = (): void => watch.dispose()
+  signal.addEventListener('abort', onAbort, { once: true })
+  try {
+    return await watch.next(next)
+  } catch (error) {
+    if (signal.aborted) {
+      return null
+    }
+    throw error
+  } finally {
+    signal.removeEventListener('abort', onAbort)
+  }
+}
+
+/** An account without quota does not end the run while another model goes on with it. */
+async function endAcrossModels(
+  first: BotTurnEnd,
+  send: BotRunSend,
+  input: RunTurns,
+  signal: AbortSignal
+): Promise<BotTurnEnd> {
+  let ended = first
+  let current = send
+  while (!('unavailable' in ended) && ended.outcome === 'failure' && !signal.aborted) {
+    const after = await input.outcomeHooks?.afterFailedTurn?.(current)
+    if (!after?.carriedAs) {
+      return after?.failureText ? { ...ended, message: '', error: after.failureText } : ended
+    }
+    current = after.carriedAs
+    const next = await endOfNextTurn(current, input, signal)
+    if (!next) {
+      return ended
+    }
+    ended = next
+  }
+  return ended
+}
+
 /** A turn that ended only to wait for a yes is not the end of the run: the turn its result opens is, and what the
  *  employee said about the run before that counts no more. However long the yes takes; only a stop ends the waiting. */
 async function endOfRunTurns(
   first: BotTurnEnd,
-  input: {
-    run: AutomationRun
-    send: BotRunSend
-    now: number
-    outcomeHooks?: BotAutomationOutcomeHooks
-    watchFresh: () => Promise<BotTurnWatch>
-    gateOpen: () => boolean
-  },
+  input: RunTurns,
   signal: AbortSignal
 ): Promise<BotTurnEnd> {
+  let ended = await endAcrossModels(first, input.send, input, signal)
   const nextResultMessage = input.outcomeHooks?.nextResultMessage
   if (!nextResultMessage) {
-    return first
+    return ended
   }
-  let ended = first
   while (!('unavailable' in ended) && ended.outcome === 'success' && input.gateOpen() && !signal.aborted) {
     let next: BotRunSend | null
     try {
@@ -57,23 +105,12 @@ async function endOfRunTurns(
     if (!next || !input.gateOpen() || signal.aborted) {
       break
     }
-    recordAutomationRunContinuationMessage(input.run.id, next.clientMessageId)
     consumeRecordedAutomationRunResult(input.run.id)
-    const followWatch = await input.watchFresh()
-    const onAbort = (): void => followWatch.dispose()
-    signal.addEventListener('abort', onAbort, { once: true })
-    let after: BotTurnEnd
-    try {
-      after = await followWatch.next(next)
-    } catch (error) {
-      if (signal.aborted) {
-        return ended
-      }
-      throw error
-    } finally {
-      signal.removeEventListener('abort', onAbort)
+    const after = await endOfNextTurn(next, input, signal)
+    if (!after) {
+      return ended
     }
-    ended = after
+    ended = await endAcrossModels(after, next, input, signal)
   }
   return ended
 }

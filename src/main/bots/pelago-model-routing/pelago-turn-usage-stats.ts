@@ -22,6 +22,20 @@ export function isRateLimitFailureText(text: string | null | undefined): boolean
   return RATE_LIMIT_RE.test(text)
 }
 
+/** Without these words the service was only busy for a moment. */
+const EMPTY_ACCOUNT_RE =
+  /limit|quota|balance|credit|too many requests|\b(?:402|429)\b|\u9650\u989d|\u989d\u5ea6|\u914d\u989d|\u4f59\u989d|\u9891/i
+const NO_MORE_RE = /\bHTTP (?:402|429)\b/
+
+/** What a model service itself answered when its account has nothing left; only the start of the line is its own. */
+export function isEmptyAccountText(text: string | null | undefined): boolean {
+  const start = text?.slice(0, 200)
+  return (
+    start !== undefined &&
+    (NO_MORE_RE.test(start) || (isRateLimitFailureText(start) && EMPTY_ACCOUNT_RE.test(start)))
+  )
+}
+
 export function isRoutableTier(value: unknown): value is PelagoRoutableTier {
   return value === 'economy' || value === 'balanced' || value === 'frontier'
 }

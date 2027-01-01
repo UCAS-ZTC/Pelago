@@ -32,7 +32,8 @@ export function AutomationRunOutcomeSection({
   const [resolved, setResolved] = useState(false)
 
   const rawNeeds = run.outcomeNeeds?.trim() ?? ''
-  const hasNeeds = run.outcome === 'needs_owner' && Boolean(rawNeeds)
+  const isAnswered = run.outcome === 'answered'
+  const hasNeeds = (run.outcome === 'needs_owner' || isAnswered) && Boolean(rawNeeds)
   const needsDisplay = hasNeeds
     ? run.outcomeFromExternalTrigger
       ? t(
@@ -42,8 +43,8 @@ export function AutomationRunOutcomeSection({
         )
       : rawNeeds
     : ''
-  const showActiveBanner = hasNeeds && isNeedsOwnerActiveToday
-  const showHistoricalNeeds = hasNeeds && !isNeedsOwnerActiveToday
+  const showActiveBanner = hasNeeds && !isAnswered && isNeedsOwnerActiveToday
+  const showHistoricalNeeds = hasNeeds && !showActiveBanner
   const hasSummary = Boolean(run.outcomeSummary?.trim())
   const hasDeliverables = Boolean(run.deliverables && run.deliverables.length > 0)
   const isOwnLoginCost = run.usage?.unavailableReason === 'engine_own_login'

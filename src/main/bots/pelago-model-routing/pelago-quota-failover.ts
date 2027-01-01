@@ -8,20 +8,19 @@ import { requireStructuredHost } from '../bot-structured-host'
 import { switchBotSessionProviderInPlace } from '../pelago-bot-provider-switch'
 import { checkBotLayeredBudgetLockReason } from './pelago-layered-budget'
 import { modelRouteProviderScope, type ModelRouteResolution } from './pelago-model-router'
-import { resolveBotModelRouteRuntime } from './pelago-model-router-runtime'
+import { loadEffectiveModelPolicyForBot, resolveBotModelRouteRuntime } from './pelago-model-router-runtime'
 import { isTrackedModelSubrunSession } from './pelago-model-usage-recorder'
-import {
-  finalizeFailoverNoticeAndRetry,
-  type FailoverAutoRetryContext
-} from './pelago-quota-failover-retry'
+import type { BotRunSend } from '../bot-run-turn-watch'
+import type { QuotaCarryOn } from './pelago-quota-carry-on'
+import { carryOnWithNextModel, quotaAccountName } from './pelago-quota-failover-retry'
 import {
   canTriggerQuotaFailover,
-  handledFailoverRequests,
   inFlightFailovers,
+  isModelOfSessionFixed,
   MAX_FAILOVER_PER_TURN,
   recentFailoverEntries,
   recordQuotaFailoverAttempt,
-  rememberHandledFailoverRequest,
+  rememberNextModel,
   resetQuotaFailoverForTest,
   resolveFailedModelFabricTarget
 } from './pelago-quota-failover-state'
@@ -42,6 +41,8 @@ export type QuotaFailoverResult =
       applied: string
       attempt: number
       autoRetried: boolean
+      /** The message the work goes on with in the same chat. */
+      carriedAs?: BotRunSend
     }
   | { switched: false; reason: string }
 
@@ -52,15 +53,15 @@ export type QuotaFailoverOptions = {
   tier?: PelagoRoutableTier
   actsForOwner: boolean
   excludeAgents?: readonly BotAgent[]
-  requestKey?: string
   reason?: string
-  retryContext?: FailoverAutoRetryContext
+  /** What the turn was about, when it can be sent again. */
+  carry?: QuotaCarryOn | null
 }
 
 /**
  * Selects the next healthy cross-provider model in the current tier chain when `failedAgent` hits
- * rate/usage limits, switches `sessionId` in place (`routingSource: 'failover'`), appends a
- * non-folding turn notice, and safely auto-retries zero-tool-call owner turns (max 1 retry).
+ * rate/usage limits, switches `sessionId` in place (`routingSource: 'failover'`), says so in the chat and lets the
+ * work go on there. Called once for each turn (see `pelago-quota-after-turn.ts`).
  */
 export async function attemptBotQuotaFailover(
   runtime: OrcaRuntimeService,
@@ -77,9 +78,8 @@ export async function attemptBotQuotaFailover(
   ) {
     return { switched: false, reason: 'background_or_group_session' }
   }
-  const dedupKey = options.requestKey ? `${sessionId}:${options.requestKey}` : null
-  if (dedupKey && handledFailoverRequests.has(dedupKey)) {
-    return { switched: false, reason: 'already_handled_request' }
+  if (isModelOfSessionFixed(sessionId)) {
+    return { switched: false, reason: 'model_of_step_fixed' }
   }
   if (inFlightFailovers.has(sessionId)) {
     return { switched: false, reason: 'failover_in_progress' }
@@ -90,7 +90,7 @@ export async function attemptBotQuotaFailover(
   }
   inFlightFailovers.add(sessionId)
   try {
-    const res = await executeQuotaFailover(
+    return await executeQuotaFailover(
       runtime,
       bot,
       sessionId,
@@ -98,10 +98,6 @@ export async function attemptBotQuotaFailover(
       options,
       guard.attempt
     )
-    if (res.switched && dedupKey) {
-      rememberHandledFailoverRequest(dedupKey)
-    }
-    return res
   } finally {
     inFlightFailovers.delete(sessionId)
   }
@@ -123,6 +119,10 @@ async function executeQuotaFailover(
     })
   if (await isHardLocked()) {
     return { switched: false, reason: 'budget_hard_locked' }
+  }
+  const { effective } = await loadEffectiveModelPolicyForBot(runtime, bot)
+  if (effective.routingMode === 'fixed' || effective.quotaFailover === false) {
+    return { switched: false, reason: 'failover_disabled' }
   }
   const host = await requireStructuredHost(runtime).catch(() => null)
   const liveRecord = host?.deps.store.getRecord(sessionId)
@@ -198,14 +198,9 @@ async function executeQuotaFailover(
       excludeProviders,
       ...(excludeKeys.size > 0 ? { excludeKeys } : {})
     })
-  } catch (err) {
-    return {
-      switched: false,
-      reason: err instanceof Error ? err.message : 'no_healthy_cross_provider_candidate'
-    }
-  }
-  if (route.effective.routingMode === 'fixed' || route.effective.quotaFailover === false) {
-    return { switched: false, reason: 'failover_disabled' }
+  } catch (error) {
+    console.warn(`[bots] no model takes over from ${failedAgent}:`, error)
+    return { switched: false, reason: 'no_alternate_provider' }
   }
   const chosenScope = modelRouteProviderScope(route.decision.agent, route.decision.providerId)
   if (excludeAgents.has(route.decision.agent) || excludeProviders.has(chosenScope)) {
@@ -238,6 +233,11 @@ async function executeQuotaFailover(
   if (!switched.ok) {
     return { switched: false, reason: switched.error }
   }
+  rememberNextModel(sessionId, {
+    agent: route.decision.agent,
+    ...(route.decision.providerId ? { providerId: route.decision.providerId } : {}),
+    ...(route.decision.model ? { model: route.decision.model } : {})
+  })
   recordQuotaFailoverAttempt(
     sessionId,
     Date.now(),
@@ -246,20 +246,16 @@ async function executeQuotaFailover(
     failedProviderId
   )
 
-  const autoRetried = await finalizeFailoverNoticeAndRetry({
+  const carriedAs = await carryOnWithNextModel({
     runtime,
     host,
     bot,
     sessionId,
-    failedAgent,
-    failedProviderId,
+    from: quotaAccountName(failedAgent, failedProviderId),
     nextAgent: route.decision.agent,
     nextProviderId: route.decision.providerId,
     nextModel: route.decision.model,
-    tier: route.decision.tier,
-    actsForOwner: options.actsForOwner,
-    canAutoRetry: !(await isHardLocked()),
-    retryContext: options.retryContext
+    carry: (await isHardLocked()) ? null : (options.carry ?? null)
   })
 
   return {
@@ -267,6 +263,7 @@ async function executeQuotaFailover(
     decision: route.decision,
     applied: switched.result.applied,
     attempt,
-    autoRetried
+    autoRetried: carriedAs !== null,
+    ...(carriedAs ? { carriedAs } : {})
   }
 }

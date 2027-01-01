@@ -27,6 +27,7 @@ import { startBotSession } from '../bot-chat-session'
 import { requireStructuredHost } from '../bot-structured-host'
 import { settleStepClaims } from '../pelago-claims/claims-step'
 import { getHostModelLedgerRemote } from '../pelago-model-routing/pelago-model-ledger-store'
+import { nextModelOfSession } from '../pelago-model-routing/pelago-quota-failover-state'
 import { outputOfChatAnswer } from './pelago-pipeline-chat-answer'
 import { aggregateVerificationSummaries } from './pelago-pipeline-gates'
 import { recordToolCallsFromChat } from './pelago-pipeline-journal-tool-uses'
@@ -249,7 +250,7 @@ export async function executeDelegationPipelineStep(args: {
     }
     // The program's own default has no name before it ran; the usage record knows what it was.
     const modelUsed =
-      sessionRoute.modelUsed ??
+      nextModelOfSession(sessionId) ?? sessionRoute.modelUsed ??
       (await getHostModelLedgerRemote()
         .readSessionUsage(sessionId, stepStartedAtMs - 1_000, Date.now())
         .then((usage) => (usage?.model ? `${sessionRoute.bot.agent} (${usage.model})` : null))

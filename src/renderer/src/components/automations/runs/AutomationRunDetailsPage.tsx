@@ -13,7 +13,7 @@ import { automationRunEventSourceKey } from '../../../../../shared/automations/a
 import { sayAutomationRun } from '../../native-chat/automation-run/automation-run-wording'
 import { getAgentLabel } from '../authoring/automation-draft-model'
 import { getAutomationRunContent } from './automation-run-content'
-import { automationRunErrorText } from './automation-run-error-copy'
+import { automationRunErrorOriginal, automationRunErrorText } from './automation-run-error-copy'
 import { useFullAutomationRun } from './use-full-automation-run'
 import { pendingAutomationSetupReview } from '../authoring/automation-setup-review'
 import type { SetupTrustMismatch } from '../../../../../shared/worktree/create-types'
@@ -24,6 +24,7 @@ import {
   formatAutomationDateTime,
   formatAutomationDateTimeWithRelative
 } from '../automation-page-parts'
+import { AutomationRunModel } from './AutomationRunModel'
 import { AutomationRunStatusLabel } from './AutomationRunStatusDot'
 import { AutomationOutcomeBadge } from './AutomationOutcomeBadge'
 import { AutomationRunOutcomeSection } from './AutomationRunOutcomeSection'
@@ -338,6 +339,7 @@ export function AutomationRunDetailsPage({
                 })}
               </span>
             ) : null}
+            <AutomationRunModel usage={run.usage} />
           </p>
         </header>
 
@@ -389,6 +391,7 @@ export function AutomationRunDetailsPage({
         ) : failed ? (
           <AutomationRunErrorNotice
             label={t('auto.components.automations.runIdentity.runFailed', 'Run failed.')}
+            original={automationRunErrorOriginal(run)}
             error={
               errorText ??
               t(

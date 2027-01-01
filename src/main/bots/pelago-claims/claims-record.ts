@@ -32,13 +32,13 @@ const TALK =
   /^(?:delegation_(?:report|progress|ask|escalate)|run_result|enable_tools|find_tools|use_tool|update_steps|ask_user_question|ask_question|request_user_input(?:_async)?|todo_?write|update_plan|exit_?plan_?mode|wait_agent|approval_request)$/
 const HAND_IN = /^(?:delegation_report|run_result)$/
 /** Calls that can find something and change nothing. */
-const ONLY_LOOKS =
+export const ONLY_LOOKS =
   /^(?:read|read_file|view_file|list_files|list_dir|ls|glob|grep|grep_search|find_by_name|web_search|search_web|websearch|web_fetch|webfetch|read_url_content|shared_memory_read|vault_list_credentials|list_resources|read_mcp_resource|governance_matrix|resolve_reference|toolsearch|tool_search)$/
-const COMMAND = /^(?:run_shell|execute|shell|bash|powershell|command_execution|commandexecution|run_command|local_shell)$/
+export const COMMAND = /^(?:run_shell|execute|shell|bash|powershell|command_execution|commandexecution|run_command|local_shell)$/
 const OTHER_MACHINE = /^(?:server_run|server_copy|code_task_start)$/
 const OTHER_MACHINE_COMMAND = /(?:^|[\s"'&|;(])(?:ssh|scp|sftp|rsync|docker|podman|kubectl|wsl|adb)(?:\.exe)?\s/i
 /** What a refused call answers; a command that ran and ended with an error may still have done its work. */
-const REFUSED =
+export const REFUSED =
   /^\s*(?:Nothing (?:of this )?was run|The owner rejected|Session closed before approval|declaring permissions|permission check failed|Error \(|\[?Pelago: (?:refused|blocked)|(?:The )?user (?:rejected|denied|declined)|.{0,40}approval (?:was )?(?:denied|rejected))/i
 const HAND_IN_COMMAND = /(?:^|[\s"'])(?:pelago|orca)(?:\.cmd|\.exe)?\s+bot\s+(report|run-result|progress|ask|escalate)\b/i
 const MAX_SAID = 2_000
@@ -47,7 +47,7 @@ const MAX_LENGTH = 8_000
 const isCut = (output: unknown): boolean =>
   typeof output === 'object' && output !== null && 'truncated' in output && output.truncated === true
 
-const bare = (name: string): string => (name.trim().toLowerCase().split('__').at(-1) ?? '').split('/').at(-1) ?? ''
+export const bare = (name: string): string => (name.trim().toLowerCase().split('__').at(-1) ?? '').split('/').at(-1) ?? ''
 
 /** Antigravity calls every connected tool by one name; the input says which. */
 const serverInInput = (input: unknown): string | null =>
@@ -67,7 +67,7 @@ function textOf(input: unknown): string {
     .join('\n')
 }
 
-function commandOf(input: unknown): string {
+export function commandOf(input: unknown): string {
   if (typeof input !== 'object' || input === null) {
     return ''
   }

@@ -7,13 +7,16 @@ import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { automationDayKey } from '../../../shared/automations/automation-limits'
 import type { AutomationRun } from '../../../shared/automations/history/automation-run'
+import { summarizeAutomationRunUsage } from '../../../shared/automations/history/automation-usage-summary'
 import type { Bot } from '../../../shared/bot-types'
 import type { PelagoDelegationStatus } from '../../../shared/ztc-bots/pelago-delegation-contract'
 import { EMPLOYEE_ANSWER_MS } from '../../../shared/ztc-bots/pelago-owner-attention'
 import { queryUnifiedRunHistory } from '../../automations/unified-runs/unified-run-history-service'
 import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
+import { AUTOMATION_METHODS } from '../../runtime/rpc/methods/automations/automations'
 import { PelagoPipelinesStore } from '../pelago-pipelines/pelago-pipelines-store'
 import type { ZtcCardUpsertInput } from '../ztc-cards/ztc-cards-store'
+import { enrichDelegationsWithLiveProgress } from './pelago-delegation-live-progress'
 import { buildHostOperatingDigest } from './pelago-operating-digest-input'
 import { PelagoOrgHost } from './pelago-org-host'
 import { inProcessPelagoOrg } from './pelago-org-ops'
@@ -154,12 +157,77 @@ describe('the card of a task on Home', () => {
   })
 })
 
+describe('the list of tasks', () => {
+  const waits = async (): Promise<Record<string, string>> => {
+    const tasks = await enrichDelegationsWithLiveProgress(runtime(), await org.listDelegations(), Date.now(), 'en')
+    return Object.fromEntries(
+      tasks.map(({ title, liveProgress }) => [
+        title,
+        liveProgress?.waitingBelowName ? `${liveProgress.waitingBelowName}: ${liveProgress.waitingOnKind}` : (liveProgress?.waitingOnKind ?? '')
+      ])
+    )
+  }
+
+  it('says on every task above who below waits for the owner, for each sheet that follows', async () => {
+    const root = task('Open the shop', 'in_progress')
+    const middle = task('Get the site ready', 'in_progress', { by: 'chief', parent: root })
+    const below = task('Order the domain', 'in_progress', { by: 'chief', parent: middle })
+    const atWork = { 'Open the shop': 'subordinate', 'Get the site ready': 'subordinate', 'Order the domain': '' }
+    const waiting = { 'Open the shop': 'Ada: approval', 'Get the site ready': 'Ada: approval', 'Order the domain': 'approval' }
+    expect(await waits()).toEqual(atWork)
+    const first = await ask(below)
+    expect(await waits()).toEqual(waiting)
+    await org.decideProposal(first.proposalId, 'approved')
+    expect(await waits()).toEqual(atWork)
+    const second = await ask(below)
+    store.updateDelegation(below, { progressNote: 'Filling in the form' })
+    expect(await waits()).toEqual(waiting)
+    await org.decideProposal(second.proposalId, 'rejected')
+    expect((await waits())['Open the shop']).toBe('subordinate')
+  })
+
+  it('does not call the owner for what a manager decides', async () => {
+    const root = task('Open the shop', 'in_progress')
+    const below = task('Order the domain', 'in_progress', { by: 'chief', parent: root })
+    store.createProposal({
+      actorBotId: 'ada', actorBotName: 'Ada', action: 'exec.shell', targetId: 'ada', delegationId: below,
+      summary: 'x', payloadJson: '{}', approverBotId: 'chief'
+    })
+    expect(await waits()).toEqual({ 'Open the shop': 'subordinate', 'Order the domain': 'approval' })
+  })
+})
+
 describe('the list of runs', () => {
   const outcomes = async (): Promise<Record<string, string>> => {
     const { items } = await queryUnifiedRunHistory(runtime(), null, {})
     return Object.fromEntries(
       items.map((item) => [item.title, item.isAnswered ? 'answered' : (item.waitingFor?.kind ?? item.outcome)])
     )
+  }
+
+  /** The run's own page, the page of its schedule, and the overview of schedules. */
+  const pagesSay = async (): Promise<unknown[]> => {
+    const host = {
+      ...runtime(),
+      showAutomationRun: (_id: string, runId: string) => runs.find((run) => run.id === runId)!,
+      listAutomationsForScope: () => ({
+        automations: [AUTOMATION],
+        items: [
+          { automationId: 'auto-1', selector: { kind: 'self' }, usageSummary: summarizeAutomationRunUsage(runs) }
+        ]
+      }),
+      listAutomationRunsByAutomation: () => new Map()
+    }
+    const call = async (name: string, params: object): Promise<Record<string, unknown>> => {
+      const method = AUTOMATION_METHODS.find((entry) => entry.name === name)!
+      return (await method.handler(params as never, { runtime: host } as never)) as Record<string, unknown>
+    }
+    const one = (await call('automation.runs', { automationId: 'auto-1', runId: 'run-1' })) as { run: AutomationRun }
+    const all = (await call('automation.runs', { automationId: 'auto-1' })) as { runs: AutomationRun[] }
+    const list = (await call('automation.list', {})) as {
+      items: { usageSummary: { lastRunOutcome: string } }[]
+    }
+    return [one.run.outcome, all.runs[0]!.outcome, list.items[0]!.usageSummary.lastRunOutcome]
   }
 
   it('says "needs you" for the tasks Home counts, and for no others', async () => {
@@ -213,8 +281,12 @@ describe('the list of runs', () => {
     expect(await outcomes()).toEqual({ 'Morning post': 'needs_owner' })
     expect(await org.automationGuards.listActiveNeedsOwner()).toHaveLength(1)
 
+    expect(await pagesSay()).toEqual(['needs_owner', 'needs_owner', 'needs_owner'])
+
     await org.automationGuards.resolve({ sessionId: 's-1', resolvedBy: 'owner_reply' })
     expect(await outcomes()).toEqual({ 'Morning post': 'answered' })
+    expect(await pagesSay()).toEqual(['answered', 'answered', 'answered'])
+    expect(runs[0]!.outcome).toBe('needs_owner')
     expect(await org.automationGuards.listActiveNeedsOwner()).toHaveLength(0)
   })
 

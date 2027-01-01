@@ -17,7 +17,13 @@ export const AUTOMATION_RUN_OUTCOMES = [
   'not_said'
 ] as const
 
-export type AutomationRunOutcome = (typeof AUTOMATION_RUN_OUTCOMES)[number]
+/** What a run is shown as in place of `needs_owner` once its owner answered. The host says so when it is asked for a
+ *  run; it is never stored, and no employee can report it. */
+export const ANSWERED_RUN_OUTCOME = 'answered'
+
+export type AutomationRunOutcome =
+  | (typeof AUTOMATION_RUN_OUTCOMES)[number]
+  | typeof ANSWERED_RUN_OUTCOME
 
 /** Wire vocabulary accepted by both Pelago Direct `run_result` and CLI `pelago bot run-result`. */
 export const AUTOMATION_RUN_RESULT_INPUTS = ['done', 'nothing', 'needs-owner'] as const
@@ -79,6 +85,7 @@ export function mapOutcomeToRunResultInput(
     case 'needs_owner':
       return 'needs-owner'
     case 'not_said':
+    case 'answered':
       return null
   }
 }

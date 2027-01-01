@@ -2,6 +2,11 @@
 import { formatLocalizedGateReason } from './pelago-pipeline-gate-reason-messages'
 import type { MessageTranslate } from './pelago-message-translate'
 import { workflowCheckReason } from './pelago-pipeline-feedback-words'
+import {
+  PELAGO_SYSTEM_NOTE_KEY,
+  PELAGO_SYSTEM_NOTE_WORDS,
+  readPelagoSystemNote
+} from './pelago-system-note'
 
 function formatRunErrorInternal(t: MessageTranslate, errorMessage: string, depth: number): string {
   const trimmed = errorMessage.trim()
@@ -161,7 +166,10 @@ function formatRunErrorInternal(t: MessageTranslate, errorMessage: string, depth
           { ceiling: noModelInCeiling[1]! }
         )
   }
-  return errorMessage
+  const note = readPelagoSystemNote(trimmed)
+  return note
+    ? t(`${PELAGO_SYSTEM_NOTE_KEY}.${note.id}`, PELAGO_SYSTEM_NOTE_WORDS[note.id][0], note.params)
+    : errorMessage
 }
 
 /** Localizes common backend pipeline run/step error strings while preserving custom/unknown errors verbatim. */

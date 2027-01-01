@@ -692,7 +692,18 @@
           "runInterrupted": "It was interrupted before it finished, for example because Pelago was closed.",
           "runTooLong": "It did not finish within 6 hours.",
           "stoppedWithAll": "Stopped with all automatic runs.",
-          "emptyAnswer": "Only thought about it this time, without writing an answer."
+          "emptyAnswer": "Only thought about it this time, without writing an answer.",
+          "usageLimit": "{{agent}} has no quota left.",
+          "usageLimitUnnamed": "The account has no quota left.",
+          "quotaNoOther": "{{agent}} has no quota left. No other allowed model is available; add one in Model Routing Center.",
+          "quotaNoOtherUntil": "{{agent}} has no quota left until {{until}}. No other allowed model is available; add one in Model Routing Center.",
+          "quotaFixed": "{{agent}} has no quota left. The settings keep its model fixed; change them in Model Routing Center or in the employee's settings.",
+          "quotaFixedUntil": "{{agent}} has no quota left until {{until}}. The settings keep its model fixed; change them in Model Routing Center or in the employee's settings.",
+          "quotaStep": "{{agent}} has no quota left. This workflow step names its model; change it in the workflow.",
+          "quotaStepUntil": "{{agent}} has no quota left until {{until}}. This workflow step names its model; change it in the workflow.",
+          "quotaBudget": "{{agent}} has no quota left. The budget is used up, so no other model is started; change it in Model Routing Center.",
+          "quotaBudgetUntil": "{{agent}} has no quota left until {{until}}. The budget is used up, so no other model is started; change it in Model Routing Center.",
+          "recordsBusy": "Pelago could not read its records just now. Try again in a moment."
         },
         "inBatch": "Part of a batch · {{policy}}",
         "cancel": "Stop this matter",
@@ -1006,7 +1017,10 @@
       "failoverNotice": "{{from}} has no quota left right now. This chat uses {{to}} instead. Send your message again to go on.",
       "failoverRetryingNotice": "{{from}} has no quota left right now. This chat uses {{to}} instead, and your message is being sent again.",
       "desc": "See how often models were called, what it cost and how much was saved by giving simple work to cheaper models.",
-      "title": "Model use and cost"
+      "title": "Model use and cost",
+      "failoverGoesOnNotice": "{{from}} has no quota left right now. {{to}} carries on with the work; what is done is not done again.",
+      "failoverHalfNotice": "{{from}} has no quota left right now. This chat uses {{to}} instead. Part of your last message is done; write \"go on\" for the rest.",
+      "failoverSwitchedNotice": "{{from}} has no quota left right now. This chat uses {{to}} instead."
     },
     "about": {
       "attribution": "MIT Open Source · UCAS-ZTC/Pelago"
@@ -4328,7 +4342,9 @@
           "personAnswer": "Waiting for {{name}} to answer",
           "personApproval": "Waiting for {{name}} to approve",
           "ownerApproval": "Waiting for your approval",
-          "subordinate": "Waiting on {{name}}"
+          "subordinate": "Waiting on {{name}}",
+          "belowApproval": "{{name}} waits for your approval",
+          "belowAnswer": "{{name}} waits for your answer"
         },
         "activity": {
           "writingFile": "Writing {{file}}",
@@ -7327,7 +7343,9 @@
       "forbidden": "Permission denied. Check access permissions for this resource.",
       "invalidArgument": "Invalid parameter provided. Check your configuration and try again.",
       "notFound": "Target file or resource was not found.",
-      "tlsError": "TLS/SSL certificate verification failed. Check the endpoint URL or system proxy."
+      "tlsError": "TLS/SSL certificate verification failed. Check the endpoint URL or system proxy.",
+      "seeDetails": "It failed. The details hold the original message.",
+      "details": "Details"
     },
     "runtime": {
       "projectHostSetupUnsupported": "The selected Pelago server does not support project host setup yet. Update Pelago on the server and try again.",
@@ -9064,7 +9082,8 @@
     "missed": {
       "earlierAlsoMissed": "Also missed {{count}} earlier scheduled time while offline.",
       "earlierAlsoMissedShort": "+{{count}} earlier missed"
-    }
+    },
+    "runModel": "Model: {{model}}"
   },
   "taskProviders": {
     "linear": {

@@ -47,6 +47,16 @@ export function formatDelegationWaitingLabel(
   if (!lp?.waitingOnKind) {
     return null
   }
+  const below = lp.waitingBelowName
+  if (below) {
+    return lp.waitingOnKind === 'approval'
+      ? t('pelago.org.delegation.waiting.belowApproval', '{{name}} waits for your approval', {
+          name: below
+        })
+      : t('pelago.org.delegation.waiting.belowAnswer', '{{name}} waits for your answer', {
+          name: below
+        })
+  }
   if (lp.waitingOnKind === 'owner_answer') {
     return t('pelago.org.delegation.waiting.ownerAnswer', 'Waiting for your answer')
   }

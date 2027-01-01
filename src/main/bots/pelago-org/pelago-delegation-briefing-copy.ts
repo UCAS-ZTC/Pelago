@@ -66,9 +66,7 @@ export function buildBriefingSubtitle(
   settled: number,
   total: number,
   reworking: boolean,
-  locale: BriefingLocale,
-  /** Who works on a task below this one that waits for the owner's approval. */
-  approvalBelow: string | null = null
+  locale: BriefingLocale
 ): string {
   const childSuffix =
     total > 0
@@ -89,24 +87,24 @@ export function buildBriefingSubtitle(
     const who =
       lp.waitingOnName ??
       pickBriefingText(locale, 'you', '你', '你')
+    const asker = lp.waitingBelowName ?? ''
     return pickBriefingText(
       locale,
-      `In progress, waiting for ${who} to answer · ${assigneeName}${elapsedSuffix}`,
-      `进行中，等${who}回答 · ${assigneeName}${elapsedSuffix}`,
-      `進行中，等${who}回答 · ${assigneeName}${elapsedSuffix}`
+      `In progress, ${asker ? `${asker} is ` : ''}waiting for ${who} to answer · ${assigneeName}${elapsedSuffix}`,
+      `进行中，${asker}等${who}回答 · ${assigneeName}${elapsedSuffix}`,
+      `進行中，${asker}等${who}回答 · ${assigneeName}${elapsedSuffix}`
     )
   }
   const isActive = root.status === 'assigned' || root.status === 'in_progress' || root.status === 'rejected'
-  if (isActive && (lp?.source === 'waiting_approval' || approvalBelow)) {
-    const own = lp?.source === 'waiting_approval'
-    const approver = (own ? lp.waitingOnName : null) ?? pickBriefingText(locale, 'your', '你', '你')
+  if (isActive && lp?.source === 'waiting_approval') {
+    const approver = lp.waitingOnName ?? pickBriefingText(locale, 'your', '你', '你')
     const approval = pickBriefingText(
       locale,
       approver === 'your' ? 'waiting for your approval' : `waiting for ${approver} to approve`,
       `等${approver}审批`,
       `等${approver}審批`
     )
-    const asker = own ? '' : approvalBelow
+    const asker = lp.waitingBelowName ?? ''
     return pickBriefingText(
       locale,
       `In progress, ${asker ? `${asker} is ` : ''}${approval} · ${assigneeName}${elapsedSuffix}`,

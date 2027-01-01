@@ -19,6 +19,7 @@ import {
   formatProgressNoteWithAge
 } from './pelago-delegation-progress-copy'
 import { describeJournalToolActivity } from './pelago-delegation-tool-activity'
+import { openProposalByTask, ownerWaitsBelow } from './pelago-owner-waits-below'
 import { resolveHostDigestLocale } from './pelago-operating-digest-labels'
 
 type CachedToolActivity = {
@@ -108,6 +109,7 @@ export function computeDelegationLiveProgress(args: {
   openUpwardQuestion?: PelagoDelegationQuestionRecord | null
   pendingProposal?: PelagoGovernanceProposalRecord | null
   openChildren?: readonly PelagoDelegationRecord[]
+  ownerWaitBelow?: Omit<PelagoDelegationLiveProgress, 'elapsedMs'>
   toolActivity?: { note: string; updatedAt: number } | null
   scrub?: (s: string) => string
   locale?: PelagoDigestLocale
@@ -168,6 +170,9 @@ export function computeDelegationLiveProgress(args: {
   const statusNote = settledStatusNote(delegation.status, copy)
   if (statusNote) {
     return { note: statusNote, updatedAt: delegation.lastActivityAt, source: 'status', elapsedMs }
+  }
+  if (args.ownerWaitBelow) {
+    return { ...args.ownerWaitBelow, elapsedMs }
   }
 
   const activeChildren = openChildren.filter(
@@ -266,12 +271,9 @@ export async function enrichDelegationsWithLiveProgress(
       questionByDel.set(q.delegationId, q)
     }
   }
-  const proposalByDel = new Map<string, PelagoGovernanceProposalRecord>()
-  for (const p of pendingProposals) {
-    if (p.delegationId && !proposalByDel.has(p.delegationId)) {
-      proposalByDel.set(p.delegationId, p)
-    }
-  }
+  const proposalByDel = openProposalByTask(pendingProposals)
+  const waits = { tasks: delegations, questions: openQuestions, proposals: pendingProposals }
+  const waitsBelow = ownerWaitsBelow(waits, botNameById, locale)
   const childrenByParent = new Map<string, PelagoDelegationRecord[]>()
   for (const d of delegations) {
     if (d.parentDelegationId) {
@@ -301,6 +303,7 @@ export async function enrichDelegationsWithLiveProgress(
         openUpwardQuestion: openQ,
         pendingProposal: pendingP,
         openChildren: children,
+        ownerWaitBelow: waitsBelow.get(delegation.delegationId),
         toolActivity,
         scrub,
         locale,
