@@ -35,7 +35,7 @@ const SWITCH_RE = /^-(?:passthru|nonewwindow|wait|loaduserprofile|usenewenvironm
 /** `FLASK_RUN_HOST=0.0.0.0 flask run`, `$env:HOST = '0.0.0.0'; npm run dev`: the address, where no option names it. */
 const HOST_SETTING_RE = /\b\w*(?:HOST(?:NAME)?|ADDRESS)\b["']?\s*=\s*["']?([^\s"';&|]*)/gi
 const opensBySetting = (command: string): boolean =>
-  [...command.matchAll(HOST_SETTING_RE)].some(([written, value = '']) => !/^-/.test(written) && !/^(?:127\.0\.0\.1|localhost|::1|\[::1\])$/i.test(value))
+  [...command.matchAll(HOST_SETTING_RE)].some(([, value = '']) => !/^(?:127\.0\.0\.1|localhost|::1|\[::1\])$/i.test(value))
 
 /** What `Start-Process python -ArgumentList '-m','http.server'` and `start /b python -m http.server` start. */
 function startedApart(args: readonly string[], folder: string): ServerCall | null {
