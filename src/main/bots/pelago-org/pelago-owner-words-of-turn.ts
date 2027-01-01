@@ -6,6 +6,9 @@ import type { AgentJournalMessageItem } from '../../../shared/agent-session/jour
 import { readBotTurn } from '../../runtime/rpc/methods/orchestration/messaging/bot-recipient'
 import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
 
+/** `id` is the same for everything done in one turn. */
+export type OwnerWords = { id: string; words: string }
+
 /** Written by a person, not by Pelago, an automation or a colleague. */
 export const saidByPerson = (
   body: Pick<AgentJournalMessageItem, 'memorySource' | 'automationRun' | 'from' | 'origin'>
@@ -18,7 +21,7 @@ export const saidByPerson = (
 export async function ownerWordsOfTurn(
   runtime: OrcaRuntimeService,
   sessionId: string
-): Promise<string | null> {
+): Promise<OwnerWords | null> {
   const { turn } = await readBotTurn(runtime, runtime.getOrchestrationDb(), sessionId)
   if (!turnActsForOwner(turn) || turn.automationRun || turn.readBack || turn.actingOnRequestId !== null) {
     return null
@@ -33,5 +36,6 @@ export async function ownerWordsOfTurn(
       ? body.blocks.flatMap((block) => (block.type === 'text' ? [block.text.trim()] : []))
       : []
   )
-  return words.filter(Boolean).join('\n\n') || null
+  const all = words.filter(Boolean).join('\n\n')
+  return all && messages[0] ? { id: `${sessionId}:${messages[0].itemId}`, words: all } : null
 }

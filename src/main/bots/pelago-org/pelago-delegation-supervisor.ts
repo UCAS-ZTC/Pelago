@@ -18,7 +18,8 @@ import {
   sweepStalledPelagoDelegations
 } from './pelago-delegation-actions'
 import { acceptPelagoDelegationBatch } from './pelago-delegation-batch-accept'
-import { botNames, orderContextOf, orderWords } from './pelago-delegation-order'
+import { botNames, orderWords } from './pelago-delegation-order'
+import { keepOrigin, orderContextForDispatch } from './pelago-order-origin'
 import { buildPelagoDirectivePrompt } from './pelago-delegation-prompts'
 import { recordDelegationColleagueAsk } from './pelago-colleague-ask-chat-row'
 import {
@@ -85,12 +86,7 @@ export class PelagoDelegationSupervisor extends PelagoDelegationSupervisorBase {
       input.timeoutMinutes ?? defaultTimeoutMinutes ?? PELAGO_DEFAULT_DELEGATION_TIMEOUT_MINUTES
     const route = await routeForDispatch(this.deps, target, input)
     const batchId = input.batchId?.trim() || null
-    const order = await orderContextOf(store, {
-      delegationId: '',
-      parentDelegationId: parent?.delegationId ?? null,
-      batchId,
-      issuerBotId: input.issuerBot?.id ?? null
-    })
+    const order = await orderContextForDispatch(this.deps, input, parent?.delegationId ?? null, this.now())
     const handedDown = orderWords(order)
     const validatedShared = await prepareDispatchSharedFiles(this.deps, input)
     const carryPlan =
@@ -135,6 +131,7 @@ export class PelagoDelegationSupervisor extends PelagoDelegationSupervisorBase {
       },
       this.now()
     )
+    await keepOrigin(this.deps, created.delegationId, order)
     const sourcesToStage = carryPlan ? carryPlan.sourcesToStage : validatedShared
     created = await stageAndRecordDispatchSharedFiles(
       this.deps,

@@ -102,7 +102,8 @@ export const PELAGO_ORG_OPS = [
   'readToolEntranceTold',
   'saveToolEntranceTold',
   'saveOrderNote',
-  'listOrderNotes'
+  'listOrderNotes',
+  'listOrderRoots'
 ] as const satisfies readonly (keyof PelagoOrgStore)[]
 
 export type PelagoOrgOp = (typeof PELAGO_ORG_OPS)[number]

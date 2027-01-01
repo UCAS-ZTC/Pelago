@@ -16,7 +16,7 @@ import { hasTurnReadExternalContent } from '../../pelago-direct/pelago-direct-tu
 import { isOrcaSessionId } from '../../../shared/agent-session/identity/orca-session-address'
 import { canonicalOrcaSessionId } from '../../runtime/orchestration/addressing/session-lineage/canonical-orca-session-id'
 import { markAnswerBehindTurn } from './pelago-delegation-answer-behind-turn'
-import { botNames, orderNoteLines, ordersAbove, stillOpen } from './pelago-delegation-order'
+import { botNames, firstTasksBeside, orderNoteLines, ordersAbove, stillOpen } from './pelago-delegation-order'
 import { sendQuestionMessage } from './pelago-delegation-question-delivery'
 import { collectDescendantDelegations } from './pelago-delegation-rollup'
 import type { PelagoSupervisorDeps } from './pelago-delegation-supervisor-types'
@@ -63,14 +63,9 @@ async function wholeOrderOf(
   record: PelagoDelegationRecord
 ): Promise<{ tops: PelagoDelegationRecord[]; tasks: PelagoDelegationRecord[] }> {
   const top = (await ordersAbove(store, record))[0] ?? record
-  const batch = top.batchId
-    ? await store.listBatchDelegations({
-        batchId: top.batchId,
-        issuerBotId: top.issuerBotId,
-        parentDelegationId: top.parentDelegationId
-      })
-    : []
-  const tops = [top, ...batch.filter((one) => one.delegationId !== top.delegationId && stillOpen(one))]
+  const origin = (await store.listOrderNotes([top.delegationId])).find(({ kind }) => kind === 'origin')
+  const beside = await firstTasksBeside(store, top, origin?.noteId ?? null)
+  const tops = [top, ...beside.filter(stillOpen)]
   const below = await Promise.all(tops.map(({ delegationId }) => collectDescendantDelegations(store, delegationId)))
   return { tops, tasks: [...tops, ...below.flat()] }
 }
@@ -216,9 +211,10 @@ export async function tellEveryoneOnOrder(
   const outside = callerSessionId ? hasTurnReadExternalContent(callerSessionId) : false
   const note: OrderNote = {
     noteId: randomUUID(),
+    kind: 'change',
     fromBotId: callerBot.id,
     text,
-    ownerWords: said ? scrubDirectToolText(said, secrets).trim() || null : null,
+    ownerWords: said ? scrubDirectToolText(said.words, secrets).trim() || null : null,
     outside,
     createdAt: now
   }

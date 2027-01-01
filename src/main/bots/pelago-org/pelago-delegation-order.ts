@@ -25,13 +25,18 @@ export type OrderContext = {
   /** From the first order down to the one this task was cut from. */
   above: OrderAbove[]
   beside: { assigneeBotId: string; title: string }[]
+  /** What the owner said in a chat when the first task was handed out; none when the owner gave the task itself. */
+  origin: OrderNote | null
   /** What changed since, oldest first. */
   changes: OrderNote[]
 }
 
-export const NO_ORDER_CONTEXT: OrderContext = { above: [], beside: [], changes: [] }
+export const NO_ORDER_CONTEXT: OrderContext = { above: [], beside: [], origin: null, changes: [] }
 
-type OrderStore = Pick<PelagoOrgRemote, 'getDelegation' | 'listDelegations' | 'listOrderNotes'>
+type OrderStore = Pick<
+  PelagoOrgRemote,
+  'getDelegation' | 'listDelegations' | 'listOrderNotes' | 'listOrderRoots'
+>
 type PartOfOrder = Pick<
   PelagoDelegationRecord,
   'delegationId' | 'parentDelegationId' | 'batchId' | 'issuerBotId'
@@ -59,42 +64,63 @@ export async function ordersAbove(
 export const stillOpen = ({ status }: Pick<PelagoDelegationRecord, 'status'>): boolean =>
   status !== 'accepted' && status !== 'canceled'
 
-/** Without them the original still holds. */
-async function changesOf(store: OrderStore, roots: readonly string[]): Promise<OrderNote[]> {
+/** The other first tasks of the same matter: of one batch, or handed out on the same words of the owner. */
+export async function firstTasksBeside(
+  store: OrderStore,
+  record: PartOfOrder,
+  originId: string | null
+): Promise<PelagoDelegationRecord[]> {
+  const batch = record.batchId
+    ? await store.listDelegations({ batchId: record.batchId, limit: 50 })
+    : []
+  const roots = originId === null ? [] : await store.listOrderRoots(originId)
+  const handed = await Promise.all(
+    roots
+      .filter((id) => batch.every(({ delegationId }) => delegationId !== id))
+      .map((id) => store.getDelegation(id))
+  )
+  return [...batch, ...handed].filter(
+    (one): one is PelagoDelegationRecord =>
+      one !== null &&
+      one.delegationId !== record.delegationId &&
+      one.parentDelegationId === null &&
+      one.issuerBotId === record.issuerBotId
+  )
+}
+
+/** Without them the orders themselves still hold. */
+async function notesOf(store: OrderStore, roots: readonly string[]): Promise<OrderNote[]> {
   try {
     return await store.listOrderNotes(roots)
   } catch (error) {
-    console.warn('[pelago-org] could not read what changed on an order', error)
+    console.warn('[pelago-org] could not read what was said on an order', error)
     return []
   }
 }
 
-/** Never fails a task: without the records the employee still has the words of whoever sent them. */
+/** Never fails a task: without the records the employee still has the words of whoever sent them.
+ *  `said`: what the owner says in the turn a task is being handed out in. */
 export async function orderContextOf(
   store: OrderStore,
-  record: PartOfOrder
+  record: PartOfOrder,
+  said: OrderNote | null = null
 ): Promise<OrderContext> {
   try {
     const above = await ordersAbove(store, record)
-    const filter = record.parentDelegationId
-      ? { parentDelegationId: record.parentDelegationId }
-      : record.batchId
-        ? { batchId: record.batchId }
-        : null
-    const same = filter ? await store.listDelegations({ ...filter, limit: 50 }) : []
-    // The tasks of one batch stand side by side without an order above them: a change of one concerns all.
-    const roots = above[0]
-      ? [above[0].delegationId]
-      : [
-          record.delegationId,
-          ...same
-            .filter((one) => one.issuerBotId === record.issuerBotId && stillOpen(one))
-            .map(({ delegationId }) => delegationId)
-        ]
+    const top = above[0] ?? record
+    const own = await notesOf(store, [top.delegationId])
+    const origin = said ?? own.find(({ kind }) => kind === 'origin') ?? null
+    const beside = record.parentDelegationId
+      ? await store.listDelegations({ parentDelegationId: record.parentDelegationId, limit: 50 })
+      : await firstTasksBeside(store, record, origin?.noteId ?? null)
+    // What changed is saved with every first task there was then; one that came later finds it with those beside it.
+    const roots = above[0] ? [] : beside.filter(stillOpen).map(({ delegationId }) => delegationId)
+    const changes = roots.length > 0 ? await notesOf(store, [top.delegationId, ...roots]) : own
     return {
       above,
-      changes: await changesOf(store, roots),
-      beside: same
+      origin,
+      changes: changes.filter(({ kind }) => kind === 'change'),
+      beside: beside
         .filter(
           (one) =>
             one.delegationId !== record.delegationId &&
@@ -106,13 +132,13 @@ export async function orderContextOf(
     }
   } catch (error) {
     console.warn('[pelago-org] could not read what a task is part of', error)
-    return NO_ORDER_CONTEXT
+    return said ? { ...NO_ORDER_CONTEXT, origin: said } : NO_ORDER_CONTEXT
   }
 }
 
 /** All words handed down, to find the files they name. */
-export const orderWords = ({ above }: OrderContext): string =>
-  above.flatMap(({ body, acceptanceCriteria }) => [body, acceptanceCriteria ?? '']).join('\n')
+export const orderWords = ({ above, origin }: OrderContext): string =>
+  [origin?.ownerWords ?? '', ...above.flatMap(({ body, acceptanceCriteria }) => [body, acceptanceCriteria ?? ''])].join('\n')
 
 const cut = (text: string, max: number): string =>
   text.length > max ? `${text.slice(0, max)}\n(cut here; ask for the rest if you need it)` : text
@@ -138,18 +164,24 @@ export function orderContextLines(
   ownerLabel: string,
   rewrite: (text: string) => string
 ): string[] {
-  const { above, beside, changes } = context
+  const { above, beside, origin, changes } = context
   const lines: string[] = []
-  if (above.length > 0) {
+  if (above.length > 0 || origin?.ownerWords) {
     lines.push(
       '',
       'What your part is for, word for word as it was said. Use it to judge what really matters. If your part does not fit it, or you see a better way, say so to whoever gave it to you before you go on:'
     )
+    if (origin?.ownerWords) {
+      lines.push(
+        `${ownerLabel} to ${inlineUntrusted(nameOf(origin.fromBotId))}`,
+        fenceQuotedText(rewrite(cut(origin.ownerWords, MAX_ORDER_CHARS)))
+      )
+    }
     above.forEach(({ issuerBotId, title, body, acceptanceCriteria }, level) => {
       const who = issuerBotId ? nameOf(issuerBotId) : ownerLabel
       const criteria = acceptanceCriteria ? `\n${acceptanceCriteria}` : ''
       lines.push(
-        `${level === 0 ? 'Order of' : 'Added by'} ${inlineUntrusted(who)} \u00b7 ${inlineUntrusted(title)}`,
+        `${level === 0 && !origin?.ownerWords ? 'Order of' : 'Added by'} ${inlineUntrusted(who)} \u00b7 ${inlineUntrusted(title)}`,
         fenceQuotedText(rewrite(cut(`${body}${criteria}`, MAX_ORDER_CHARS)))
       )
     })

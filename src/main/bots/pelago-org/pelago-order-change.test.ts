@@ -52,18 +52,22 @@ function company(options: { bots?: Bot[]; running?: string[]; ownerIn?: string; 
     () => store.dispose()
   )
   const sent: Sent[] = []
+  const started: string[] = []
   const remote = inProcessPelagoOrg(() => store)
   const supervisor = new PelagoDelegationSupervisor({
     store: () => remote,
     listBots: () => options.bots ?? COMPANY,
     readPolicy: async () => ({ policy: 'balanced', defaultTimeoutMinutes: 10 }),
-    startSubordinateSession: async () => 'unused',
+    startSubordinateSession: async (bot, prompt) => {
+      started.push(prompt)
+      return `task-${bot.id}-${started.length}`
+    },
     sendToBotSession: async () => undefined,
     deliverWorkMessage: async (...args) => {
       sent.push(args)
       return { sessionId: args[1] ?? 'none', delivered: args[1] !== options.refuses }
     },
-    ownerWordsOfTurn: async (sessionId) => (sessionId === options.ownerIn ? OWNER_SAID : null),
+    ownerWordsOfTurn: async (sessionId) => (sessionId === options.ownerIn ? { id: `${sessionId}:m1`, words: OWNER_SAID } : null),
     isTurnRunning: (sessionId) => options.running?.includes(sessionId) ?? false,
     hasActiveWorkersForSession: () => false,
     emitEvent: async () => {},
@@ -101,7 +105,7 @@ function company(options: { bots?: Bot[]; running?: string[]; ownerIn?: string; 
     return store.updateDelegation(made.delegationId, { status }, NOW - 50_000)!
   }
   const chats = (): (string | null)[] => sent.map(([, sessionId]) => sessionId).toSorted()
-  return { store, remote, supervisor, sent, hand, chats }
+  return { store, remote, supervisor, sent, started, hand, chats }
 }
 
 /** The owner's order, with a part for the planning lead and one that goes down another level. */
@@ -275,6 +279,41 @@ describe('a change of an order people are at work on', () => {
     expect(words).toContain('分组跟着改。')
     expect(words).not.toContain('Work out what it means')
     expect(isSuperiorDelegationPrompt(text)).toBe(true)
+  })
+})
+
+describe('work that began in a chat', () => {
+  const give = (c: ReturnType<typeof company>, issuerBot: Bot, issuerSessionId: string, toBot: string, title: string) =>
+    c.supervisor.dispatch({ issuerBot, issuerSessionId, toBot, title, body: `${title}，细节你定。` })
+
+  it('goes down with what the owner said there, to every level, and the parts know of each other', async () => {
+    const c = company({ ownerIn: 'home-chief' })
+    await give(c, CHIEF, 'home-chief', 'plan', '串词')
+    const list = await give(c, CHIEF, 'home-chief', 'exec', '清单')
+    await give(c, EXEC, list.assigneeSessionId!, 'servers', '清点椅子')
+    const [words, things, chairs] = c.started
+    for (const prompt of [words!, things!, chairs!]) {
+      expect(prompt).toContain('to 幕僚长')
+      expect(prompt).toContain(OWNER_SAID)
+    }
+    expect(things).toContain('Also at work on it: 规划处主管 (串词)')
+    // The chief's part stands between the owner's words and the member's own task.
+    expect(chairs).toContain('Added by 幕僚长 · 清单')
+    expect(chairs!.indexOf(OWNER_SAID)).toBeLessThan(chairs!.indexOf('Added by 幕僚长'))
+
+    // No batch and no order above them, and still one matter.
+    await c.supervisor.changeOrder({
+      callerBot: EXEC,
+      callerSessionId: list.assigneeSessionId!,
+      note: '场地只到 16:30。'
+    })
+    expect(c.chats()).toEqual(['home-chief', 'task-plan-1', 'task-servers-3'])
+  })
+
+  it('has no words of the owner when it did not begin with them', async () => {
+    const c = company()
+    await give(c, CHIEF, 'home-chief', 'plan', '例行检查')
+    expect(c.started[0]).not.toContain('word for word')
   })
 })
 

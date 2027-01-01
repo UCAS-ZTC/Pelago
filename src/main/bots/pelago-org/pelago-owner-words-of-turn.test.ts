@@ -58,7 +58,7 @@ describe('what the owner said in this turn', () => {
     turnRow('t1', 'm1')
     message('m2', '还有，分 6 组。', {}, { turnScope: { kind: 'turn', turnItemId: 't1' } })
     message('m3', '[Pelago Delegation REPORTED]', { memorySource: DELEGATION_UPDATE_SOURCE }, { turnScope: { kind: 'turn', turnItemId: 't1' } })
-    expect(await ownerWordsOfTurn(runtime, CHAT)).toBe(`${long}\n\n还有，分 6 组。`)
+    expect(await ownerWordsOfTurn(runtime, CHAT)).toEqual({ id: `${CHAT}:m1`, words: `${long}\n\n还有，分 6 组。` })
   })
 
   it.each([

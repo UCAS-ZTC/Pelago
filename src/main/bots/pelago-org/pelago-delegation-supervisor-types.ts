@@ -20,6 +20,7 @@ import type { PelagoColleagueAskNotice } from '../../../shared/ztc-bots/pelago-c
 import type { DelegationSessionRouteBinding } from './pelago-delegation-routing'
 import type { IssuerSharedFileReadScope } from './pelago-delegation-shared-files'
 import type { PelagoOrgRemote } from './pelago-org-ops'
+import type { OwnerWords } from './pelago-owner-words-of-turn'
 
 export type PelagoDelegationDispatchInput = {
   issuerBot: Bot | null
@@ -116,7 +117,7 @@ export type PelagoSupervisorDeps = {
     }
   ) => Promise<{ sessionId: string; delivered: boolean }>
   /** What the owner said in the turn this chat is in now, word for word; null when it is not the owner's turn. */
-  ownerWordsOfTurn?: (sessionId: string) => Promise<string | null>
+  ownerWordsOfTurn?: (sessionId: string) => Promise<OwnerWords | null>
   hasSession?: (sessionId: string) => boolean
   isTurnRunning?: (sessionId: string) => boolean
   findActivePipelineStepBySession?: (

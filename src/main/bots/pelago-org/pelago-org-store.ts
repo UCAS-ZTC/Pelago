@@ -64,7 +64,7 @@ import { listDelegationsKeysetRows, type PelagoDelegationsKeysetFilter } from '.
 import { queryBriefingFinishedDelegationsRow, type PelagoBriefingDelegationsFilter } from './pelago-delegation-finished-queries'
 import { readDelegationStateRows, readOwnerWaitingRow, readTaskTallyRows, type OwnerWaitingFilter } from './pelago-owner-waiting-queries'
 import * as toolTicketQ from './pelago-tool-ticket-queries'
-import { listOrderNoteRows, type OrderNote, saveOrderNoteRow } from './pelago-order-note-queries'
+import { listOrderNoteRows, listOrderRootRows, type OrderNote, saveOrderNoteRow } from './pelago-order-note-queries'
 import { runPelagoOrgMigrations } from './pelago-org-migrations'
 
 export const PELAGO_ORG_SCHEMA_VERSION = 14
@@ -310,8 +310,7 @@ export class PelagoOrgStore {
   setAutomationEmergencyStopReplaying = (replaying: boolean, now = Date.now()) =>
     this.write(() => emergencyStopQ.setAutomationEmergencyStopReplayingRow(this.db, replaying, now))
   listPendingDeferredEventsByReasonPrefix = (reasonPrefix: string) => emergencyStopQ.listPendingDeferredEventsByReasonPrefixRow(this.db, reasonPrefix)
-  markDeferredEventsReplayedByIds = (ids: readonly number[], now = Date.now()) =>
-    this.write(() => emergencyStopQ.markDeferredEventsReplayedByIdsRow(this.db, ids, now))
+  markDeferredEventsReplayedByIds = (ids: readonly number[], now = Date.now()) => this.write(() => emergencyStopQ.markDeferredEventsReplayedByIdsRow(this.db, ids, now))
   saveToolTicket = (row: Parameters<typeof toolTicketQ.saveToolTicketRow>[1]) => this.write(() => toolTicketQ.saveToolTicketRow(this.db, row))
   markToolTicketDelivered = (ticketId: string, now = Date.now()) => this.write(() => toolTicketQ.markToolTicketDeliveredRow(this.db, ticketId, now))
   listUndeliveredToolTickets = () => toolTicketQ.listUndeliveredToolTicketRows(this.db)
@@ -321,4 +320,5 @@ export class PelagoOrgStore {
   saveToolEntranceTold = (sessionId: string, told: string) => this.write(() => toolTicketQ.saveToolEntranceToldRow(this.db, sessionId, told))
   saveOrderNote = (rootIds: readonly string[], note: OrderNote) => this.write(() => saveOrderNoteRow(this.db, rootIds, note))
   listOrderNotes = (rootIds: readonly string[]) => listOrderNoteRows(this.db, rootIds)
+  listOrderRoots = (originNoteId: string) => listOrderRootRows(this.db, originNoteId)
 }
