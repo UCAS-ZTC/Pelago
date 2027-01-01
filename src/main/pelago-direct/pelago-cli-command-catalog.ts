@@ -125,6 +125,19 @@ export function meantPelagoCommands(args: readonly string[]): string[] | null {
   return [...new Set([...exact, ...near, ...sameGroup])].slice(0, 4)
 }
 
+const OWNERS_PAGES = new Set([
+  'tab list', 'tab show', 'tab current', 'tab annotations', 'snapshot', 'screenshot', 'full-screenshot', 'find', 'get', 'is', 'console', 'network',
+  'browser status', 'browser tabs', 'browser snapshot', 'browser screenshot'
+])
+
+/** Views that show what is private to others. An employee has commands of its own for the same need, so it is sent
+ *  there and the owner is not asked to open everybody's conversations or their own pages for one look. */
+export function showsWhatIsPrivate(args: readonly string[]): 'conversations' | 'pages' | null {
+  const resolved = resolvePelagoCliCommand(args)
+  const key = resolved?.kind === 'command' ? resolved.key : ''
+  return key === 'search' ? 'conversations' : OWNERS_PAGES.has(key) ? 'pages' : null
+}
+
 /** Classifies argv words following `pelago`/`orca`/`orca-dev`. Returns null when unrecognized or unsafe. */
 export function resolvePelagoCliCommand(args: readonly string[]): ResolvedPelagoCliCommand | null {
   if (args.length === 0) {

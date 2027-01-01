@@ -104,12 +104,20 @@ function opensAnotherPage(
 const isSwitch = ({ tag, inputType }: ControlledBrowserElementPreview): boolean =>
   tag === 'input' && (inputType === 'checkbox' || inputType === 'radio')
 
-/** Nothing leaves the page until it is sent; switches outside a form usually work at once. */
+/** Many pages do these the moment the box is ticked, without anything being sent. */
+const WORKS_AT_ONCE_RE =
+  /\b(?:delete|remove|erase|clear|reset|close|deactivate|disable|enable|activate|publish|share|post|revoke|transfer|invite|unsubscribe|log\s*out|sign\s*out)\b|\u5220\u9664|\u522a\u9664|\u79fb\u9664|\u6e05\u7a7a|\u6ce8\u9500|\u8a3b\u92b7|\u505c\u7528|\u542f\u7528|\u555f\u7528|\u5f00\u542f|\u958b\u555f|\u5173\u95ed|\u95dc\u9589|\u516c\u5f00|\u516c\u958b|\u53d1\u5e03|\u767c\u4f48|\u767c\u5e03|\u5206\u4eab|\u9000\u51fa|\u767b\u51fa/i
+
+/** Nothing leaves the page until it is sent; switches outside a form usually work at once. Choosing one of several or
+ *  ticking a box costs nothing by itself, also in an order: the sheet for sending lists it. */
 function onlyFillsIn(element: ControlledBrowserElementPreview): boolean {
-  if (element.tag === 'textarea' || (element.tag === 'input' && !isSwitch(element))) {
+  if (isSwitch(element)) {
+    return element.isInForm === true && element.label.trim() !== '' && !WORKS_AT_ONCE_RE.test(element.label)
+  }
+  if (element.tag === 'textarea' || element.tag === 'input') {
     return true
   }
-  return (element.tag === 'select' || element.tag === 'input') && element.isInForm === true
+  return element.tag === 'select' && element.isInForm === true
 }
 
 /** True when the call only looks around or prepares a form. The caller has refused passwords, CAPTCHAs and the like. */
@@ -130,16 +138,15 @@ export function isBrowserLook(input: {
     const isSearchBox = element.inputType === 'search' || element.role === 'searchbox'
     return input.args.submit === true ? isSearchBox && !isAtCheckout : onlyFillsIn(element)
   }
+  if (input.toolName === 'browser_click' && isSwitch(element)) {
+    return onlyFillsIn(element)
+  }
   const label = element.label.trim()
   if (input.toolName !== 'browser_click' || !label || namesAnAction(label)) {
     return false
   }
   if (opensAnotherPage(element, currentUrl, input)) {
     return true
-  }
-  // Ticking a box or choosing one of several is filling in, like typing. Where it may be an order it asks as before.
-  if (isSwitch(element)) {
-    return onlyFillsIn(element) && !isAtCheckout && !labelPays(label)
   }
   // "Next" below a filled-in form sends it.
   return (

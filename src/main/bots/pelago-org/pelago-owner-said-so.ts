@@ -21,6 +21,7 @@ import {
   typedOnAnotherDevice
 } from '../bot-typed-in-orca'
 import { mainSessionOf } from '../pelago-model-routing/pelago-model-subrun-slots'
+import { questionBefore } from './pelago-owner-said-so-chat-question'
 import {
   extractVerifiedDelegationQuestionAnswers,
   extractVerifiedQuestionAnswersFromJournal,
@@ -192,11 +193,15 @@ async function readSessionOwnerMessages(
     if (!text) {
       continue
     }
+    // Only what opened the turn, and only while nothing was said after it: a second thought may take it back.
+    const isAnswer = askedIn !== null && candidateItems.length === 1 && item.turnScope?.kind !== 'turn'
+    const question = isAnswer ? questionBefore(snapshot.items, item) : null
     verified.push({
       messageId: item.itemId,
       sessionId,
       text,
-      observedAt: item.observedAt
+      observedAt: item.observedAt,
+      ...(question ? { questionContext: question } : {})
     })
   }
   const questionPool = askedIn ? await questionCardsOf(askedIn, reads) : snapshot.items

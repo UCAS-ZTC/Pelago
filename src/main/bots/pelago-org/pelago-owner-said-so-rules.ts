@@ -20,7 +20,7 @@ import {
 } from './pelago-owner-said-so-grammar'
 import { ownerNamedCommand } from './pelago-owner-said-so-command'
 import { matchQuestionPairedRelativeDelete, questionLists } from './pelago-owner-said-so-questions'
-import { ownerNamedServerWork, type OwnerServerWork } from './pelago-owner-said-so-server'
+import { isAboutThatServer, ownerNamedServerWork, type OwnerServerWork } from './pelago-owner-said-so-server'
 
 export { hasNegationOrHoldOrQuestion, stripQuotedAndCodeBlocks }
 
@@ -29,7 +29,8 @@ export type OwnerVerifiedMessage = {
   sessionId: string
   text: string
   observedAt?: number
-  /** When this message is the owner's verified answer to a question card or delegation_ask. */
+  /** When this message is the owner's verified answer to a question card, to delegation_ask, or typed right below what
+   *  the employee wrote. */
   questionContext?: string
   /** The choices of that one question, in the order the owner saw them. */
   questionOptions?: readonly string[]
@@ -235,6 +236,7 @@ export function matchOwnerSaidSo(
     }
     if (
       msg.questionContext &&
+      isAboutThatServer(msg.questionContext, request) &&
       matchQuestionPairedRelativeDelete(clean, msg.questionContext, request, msg.questionOptions)
     ) {
       return {
@@ -277,7 +279,7 @@ export function matchOwnerSaidSo(
     const matched =
       byCommand ||
       (request.serverWork
-        ? ownerNamedServerWork(masked, request.serverWork)
+        ? ownerNamedServerWork(masked, request.serverWork, msg.questionContext)
         : !request.commandLine && isOrdered())
     if (!matched) {
       // What was said before the question is settled by the answer to it.

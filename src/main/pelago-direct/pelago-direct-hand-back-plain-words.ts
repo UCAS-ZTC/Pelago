@@ -1,5 +1,6 @@
 // Words for a step that is handed back although it reads as a plain one: each says which other way leads there.
 import { isPathWithinFolderCaseAware } from '../bots/pelago-registered-project-filter'
+import { showsWhatIsPrivate } from './pelago-cli-command-catalog'
 import type { ShellCommand } from './pelago-direct-command-words'
 import { showsKey, storesKey } from './pelago-direct-owner-asked-command'
 import { allLookFolders, type DirectReadScope } from './pelago-direct-plain-read'
@@ -57,7 +58,25 @@ function readOnlyTarget({ commands, scope }: HandBackLook): string | undefined {
   return targetsOf(commands).find((path) => isIn(path, allLookFolders(scope)) && !isIn(path, own))
 }
 
+/** The command that shows what is private to others, as it was written. */
+function ownView(commands: readonly ShellCommand[], kind: 'conversations' | 'pages'): string | undefined {
+  const found = commands.find(
+    ({ program, args }) => /^(?:pelago|orca|orca-dev)$/.test(program) && showsWhatIsPrivate(args) === kind
+  )
+  return found && [found.program, ...found.args].join(' ')
+}
+
 export const plainWordRows = (passwords: { what: string; how: string }): readonly HandBackRow[] => [
+  {
+    when: ({ commands }) => ownView(commands, 'conversations'),
+    what: '`{}` searches the conversations of everybody on this computer.',
+    how: 'Yours are in `pelago bot chats`, and what the company keeps is found with `pelago bot shared-memory search`.'
+  },
+  {
+    when: ({ commands }) => ownView(commands, 'pages'),
+    what: '`{}` shows the pages your owner has open.',
+    how: 'Open the page you need in your own browser: browser_open, or `pelago bot browser open`.'
+  },
   {
     when: ({ command }) => showsKey(command) && !storesKey(command.trim()),
     ...passwords

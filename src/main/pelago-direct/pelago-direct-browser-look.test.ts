@@ -164,39 +164,40 @@ describe('choosing and ticking by a click', () => {
     ['a plain button', { tag: 'button', role: 'button', label: 'Small', isInForm: true }],
     ['a label that deletes', choice('checkbox', 'Delete my account')],
     ['a label that deletes, in Chinese', choice('checkbox', '\u5220\u9664\u8d26\u53f7')],
-    ['a label that agrees', choice('checkbox', 'I agree')],
-    ['a label that agrees, in Chinese', choice('checkbox', '\u540c\u610f')],
-    ['a label that subscribes', choice('checkbox', 'Subscribe')],
-    ['a label that pays', choice('radio', 'Pay by card')],
-    ['a label that pays, in Chinese', choice('radio', '\u7acb\u5373\u652f\u4ed8')],
-    ['a label that buys', choice('checkbox', 'Buy insurance for $ 9')],
-    ['a label that donates', choice('radio', 'Donate 5 EUR')],
     ['a label that publishes', choice('checkbox', 'Publish')],
     ['a label that invites', choice('checkbox', 'Invite all')],
     ['a label that transfers', choice('radio', 'Transfer')],
     ['a label that enables', choice('checkbox', 'Enable')],
+    ['a label that removes, in a sentence', choice('checkbox', 'Remove all of my devices from this account')],
+    ['a label that shares', choice('checkbox', 'Share with everybody')],
+    ['a label that logs out', choice('checkbox', 'Log out everywhere')],
+    ['a label that makes public, in Chinese', choice('radio', '\u516c\u5f00')],
+    ['a label that switches off, in Chinese', choice('checkbox', '\u505c\u7528\u8d26\u53f7')],
+    ['a label that clears, in Chinese', choice('checkbox', '\u6e05\u7a7a\u8bb0\u5f55')],
     ['no label', choice('checkbox', '')]
   ])('still asks: %s', (_why, element) => {
     show(element)
     expect(gate('browser_click')?.mode).toBe('governance_proposal')
   })
 
-  it('asks as before where money is spoken of: the address, the title, an entry or the page', () => {
-    const element = { ref: 'e1', ...choice('radio', 'Medium') }
-    const open = (over: Record<string, unknown>): void =>
-      setHostControlledBrowserBridge({
-        peekTarget: () => ({ hasOpenPage: true, currentUrl: PAGE, pageTitle: 'Form', challengeDetected: false, element, ...over })
-      } as never)
-    open({})
-    expect(gate('browser_click')?.mode).toBe('pass')
-    for (const over of [
-      ...PAGE_OF_MONEY.map((currentUrl) => ({ currentUrl })),
-      { pageTitle: 'Your order' },
-      { filledIn: [{ label: 'Card number', value: '4' }] },
-      { hasMoneyWords: true }
-    ]) {
-      open(over)
-      expect(gate('browser_click')?.mode, JSON.stringify(over)).toBe('governance_proposal')
+  it('costs nothing by itself in an order either, by a click or by typing; sending asks', () => {
+    for (const label of ['Medium', 'Bacon', 'Pay by card', 'I agree', 'Subscribe', 'Donate 5 EUR', 'Delete my account', 'Publish']) {
+      for (const over of [
+        ...PAGE_OF_MONEY.map((currentUrl) => ({ currentUrl })),
+        { pageTitle: 'Your order' },
+        { filledIn: [{ label: 'Card number', value: '4' }] },
+        { hasMoneyWords: true }
+      ]) {
+        const open = (element: Partial<ControlledBrowserElementPreview>): void =>
+          setHostControlledBrowserBridge({
+            peekTarget: () => ({ hasOpenPage: true, currentUrl: PAGE, pageTitle: 'Form', challengeDetected: false, element: { ref: 'e1', ...element }, ...over })
+          } as never)
+        open(choice('radio', label))
+        const expected = /^(?:Delete|Publish)/.test(label) ? 'governance_proposal' : 'pass'
+        expect([label, gate('browser_click')?.mode, gate('browser_type', { value: 'true' })?.mode]).toEqual([label, expected, expected])
+        open({ tag: 'button', role: 'button', label, isInForm: true })
+        expect([label, gate('browser_click')?.mode]).toEqual([label, 'governance_proposal'])
+      }
     }
   })
 

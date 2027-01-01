@@ -10,6 +10,7 @@ import { isRootAgentJournalItem } from '../../../shared/agent-session/journal/ag
 import { legacyAgentSessionQuestionAnswers } from '../../../shared/agent-session/requests/prompts/agent-session-question-answer'
 import type { JournalSqlReads } from '../../native-chat/agent-session-journal/journal-sql-reads'
 import { filesLetGoBy } from './pelago-owner-said-so-choice'
+import { confirmsDelete } from './pelago-owner-said-so-confirm'
 import { hasNegationOrHoldOrQuestion } from './pelago-owner-said-so-clauses'
 import {
   candidateMatchesTarget,
@@ -244,7 +245,14 @@ export function matchQuestionPairedRelativeDelete(
     return optionsLetGo(answerText, questionContext, options, named, targets)
   }
   const files = longestListOf(extractQuestionCandidateFiles(questionContext), questionContext)
-  const gone = filesLetGoBy(answerText, files, questionContext) ?? []
+  // The choices are not what was asked: one of them may say to keep everything.
+  const asked = questionContext
+    .split('\n')
+    .filter((line) => !options.some((option) => option.startsWith(line.trim()) && line.trim() !== ''))
+    .join('\n')
+  const proposed = extractQuestionCandidateFiles(asked)
+  const gone =
+    filesLetGoBy(answerText, files, questionContext) ?? (confirmsDelete(answerText, proposed, asked) ? proposed : [])
   return targets.every((target) => gone.filter((file) => candidateMatchesTarget(file, target)).length === 1)
 }
 
