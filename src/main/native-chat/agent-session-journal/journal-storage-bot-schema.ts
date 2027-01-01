@@ -1,3 +1,4 @@
+import { PelagoClaimsMarkSchema } from '../../../shared/ztc-bots/pelago-claims-mark'
 import { BotMemoryUpdatedNoteSchema } from '../../../shared/bots/bot-memory-updated-note'
 // What a bot's chat adds to a saved journal, declared so strict storage keeps it.
 import { z } from 'zod'
@@ -37,11 +38,10 @@ export const storedAutomationResultNote = lazyZodSchema(() =>
     result: z.string(),
     at: z.number(),
     readWith: text,
-    manual: z.literal(true).optional(),
-    stopped: z.literal(true).optional(),
-    runOutcome: text,
-    outcomeNeeds: text,
+    manual: z.literal(true).optional(), stopped: z.literal(true).optional(),
+    runOutcome: text, outcomeNeeds: text,
     deliverables: z.array(z.object({ name: z.string(), path: z.string() })).optional(),
+    claimsMark: PelagoClaimsMarkSchema.optional(),
     costUsd: z.number().optional(),
     costUnavailableReason: text,
     trial: z.literal(true).optional(),

@@ -10,6 +10,7 @@ import type {
   AutomationRunOutcome
 } from '../../shared/automations/history/automation-run'
 import type { Bot } from '../../shared/bot-types'
+import type { PelagoClaimsMark } from '../../shared/ztc-bots/pelago-claims-mark'
 import {
   CONNECTOR_CLIENT_LIMITS,
   type ConnectorBotPostAnswer,
@@ -93,6 +94,7 @@ export type BotRunResult = {
     deliverables?: AutomationRunDeliverable[]
     outcomeFollowupSent?: true
     outcomeFromExternalTrigger?: boolean
+    claimsMark?: PelagoClaimsMark
   }
 }
 

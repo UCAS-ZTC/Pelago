@@ -28,7 +28,7 @@ export function isCoordinatorOnlyNews(
 /** The header Pelago opens a delegation turn or a request to a manager with; a shown prompt is cut short, so
  *  its end may be missing. */
 const DELEGATION_HEADER_RE =
-  /^\[Pelago (?:Directive|Rework Request|auto-escalation|Approval Request)\b([^\]]*)/i
+  /^\[Pelago (?:Directive|Rework Request|Result Check|auto-escalation|Approval Request)\b([^\]]*)/i
 const DELEGATION_ORIGIN_RE = /\bFrom:\s*(\S[^\]]*)$/i
 /** Interim batch reviews and incomplete-batch reminders are never a final owner delivery, even for a top-level manager. */
 const BATCH_INTERIM_REVIEW_HEADER_RE = /^\[Pelago Batch (?:Interim Review|Incomplete)\b/i

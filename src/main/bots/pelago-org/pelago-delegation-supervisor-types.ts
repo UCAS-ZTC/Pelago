@@ -17,6 +17,9 @@ import type {
 } from '../../../shared/ztc-bots/pelago-org-schema'
 import type { PelagoVerifiedArtifactSummary } from '../../../shared/ztc-bots/pelago-verified-artifact-contract'
 import type { PelagoColleagueAskNotice } from '../../../shared/ztc-bots/pelago-colleague-ask-row'
+import type { WorkRecordRequest } from '../pelago-claims/claims-check'
+import type { WorkRecord } from '../pelago-claims/claims-record'
+import type { ToolsAskedFor, ToolsNotThere } from '../pelago-claims/claims-tools-not-there'
 import type { DelegationSessionRouteBinding } from './pelago-delegation-routing'
 import type { IssuerSharedFileReadScope } from './pelago-delegation-shared-files'
 import type { PelagoOrgRemote } from './pelago-org-ops'
@@ -156,6 +159,10 @@ export type PelagoSupervisorDeps = {
   ) => Promise<PelagoCodeDeliverySummary[]>
   /** Collects file paths written directly in the subordinate's own session journal. */
   collectSessionWrittenFiles?: (sessionId: string) => Promise<readonly string[]>
+  /** What the chats of a task show of the work done; null when they cannot be read. Absent: results are not compared. */
+  readWorkRecord?: (request: WorkRecordRequest) => Promise<WorkRecord | null>
+  /** Connected tools the task asked for that were not there while it was done. */
+  toolsNotThere?: (input: ToolsAskedFor) => Promise<ToolsNotThere>
   trackDeliveryPullRequests?: (input: {
     text?: string
     deliveries: readonly PelagoCodeDeliverySummary[]

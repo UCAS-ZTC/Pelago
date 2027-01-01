@@ -1,6 +1,7 @@
 // Fenced, secret-scrubbed, length-bounded prompt formatter for deliverable check records.
 // Tells superiors what was already checked (and whether files changed since) vs what nobody checked yet.
 import { fenceQuotedText } from '../../../shared/quoted-text-fence'
+import { claimsFacts, claimsMarkOfResult } from '../../../shared/ztc-bots/pelago-claims-mark'
 import type { PelagoDelegationRecord } from '../../../shared/ztc-bots/pelago-delegation-contract'
 import {
   MAX_CHECKS_PROMPT_CHARS,
@@ -128,6 +129,17 @@ function buildDisplayNameByKey(
   return byKey
 }
 
+/** What does not fit Pelago's own record, for whoever checks the work. */
+function claimsPromptLines(resultJson: string | null, indent: string): string[] {
+  const mark = claimsMarkOfResult(resultJson)
+  return mark
+    ? [
+        `${indent}Pelago compared this result with its own record; please look at this before you accept (a hint, it may have a good reason):`,
+        fenceQuotedText(claimsFacts(mark).map((fact) => `- ${fact}`).join('\n'))
+      ]
+    : []
+}
+
 /** Formats the fenced deliverable check record (Already checked + Not checked yet) within 2500 chars. */
 export function formatDeliverableChecksPromptLines(args: {
   delegation: Pick<PelagoDelegationRecord, 'delegationId' | 'resultJson' | 'acceptanceCriteria'>
@@ -137,10 +149,11 @@ export function formatDeliverableChecksPromptLines(args: {
   maxChars?: number
 }): string[] {
   const ledger = parseDeliverableChecksLedger(args.delegation.resultJson)
-  if (!ledger) {
-    return []
-  }
   const indent = args.indent ?? ''
+  const claims = claimsPromptLines(args.delegation.resultJson, indent)
+  if (!ledger) {
+    return claims
+  }
   const maxChars = args.maxChars ?? MAX_CHECKS_PROMPT_CHARS
   const scrub = (s: string) => scrubPromptLine(s, args.vaultSecrets)
   const driftStates = evaluateDeliverableFileDrift(ledger, args.liveHashes)
@@ -280,9 +293,10 @@ export function formatDeliverableChecksPromptLines(args: {
     uncheckedSection.push('- Review against the acceptance criteria at a glance.')
   }
 
-  return buildBoundedFencedBlock(
+  const checked = buildBoundedFencedBlock(
     headerLine,
     { warnings, alreadyHeader, coreChecked, subordinateChecks, acceptances, uncheckedSection },
     maxChars
   )
+  return [...claims, ...checked]
 }

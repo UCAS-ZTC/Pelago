@@ -133,7 +133,8 @@ function botRunResultNote(
       : {}),
     ...(applyOutcomeMeta && outcomeMeta?.deliverables && outcomeMeta.deliverables.length > 0
       ? { deliverables: outcomeMeta.deliverables }
-      : {})
+      : {}),
+    ...(applyOutcomeMeta && outcomeMeta?.claimsMark ? { claimsMark: outcomeMeta.claimsMark } : {})
   })
 }
 

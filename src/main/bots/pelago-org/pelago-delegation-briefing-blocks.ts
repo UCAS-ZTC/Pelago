@@ -1,6 +1,7 @@
 // Block builders (progress, metrics, markdown) for Home Dashboard Executive Briefing Cards.
 import { basename } from 'node:path'
 import type { Bot } from '../../../shared/bot-types'
+import { claimsMarkHostWords, claimsMarkOfResult } from '../../../shared/ztc-bots/pelago-claims-mark'
 import type { PelagoDelegationRecord } from '../../../shared/ztc-bots/pelago-delegation-contract'
 import { pelagoSystemNoteText } from '../../../shared/ztc-bots/pelago-system-note'
 import type { ZtcCardBlock, ZtcMetricItem } from '../../../shared/ztc-cards/ztc-card-types'
@@ -146,6 +147,10 @@ export function buildBriefingCardBlocks(args: {
       `${t('**Why it was canceled**: ', '**取消原因**：', '**取消原因**：')}${clampBriefingText(note(root.feedback), 600)}`
     )
   } else if ((root.status === 'submitted' || root.status === 'accepted') && root.summary?.trim()) {
+    const claims = claimsMarkOfResult(root.resultJson)
+    if (claims) {
+      mdParts.push(claimsMarkHostWords(claims, locale).map((words) => `> ${escapeMdInline(scrub(words))}`).join('\n>\n'))
+    }
     mdParts.push(clampBriefingText(note(root.summary), 1_800))
   } else if (
     (root.status === 'failed' || root.status === 'escalated' || root.status === 'stalled') &&

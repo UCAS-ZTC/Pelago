@@ -12077,6 +12077,14 @@
         "notStartedReason": "{{name}} 的對話沒有啟動（{{reason}}），還沒看到這條訊息。"
       }
     },
+    "claims": {
+      "listSeparator": "、",
+      "missing": "沒有找到它說的檔案：{{names}}",
+      "untouched": "這個檔案在這次任務裡沒有改動過：{{names}}",
+      "toolsNotUsed": "{{names}} 當時還沒連上，這次沒有用到",
+      "noWork": "這次沒有實際操作的紀錄，請核對",
+      "allFailed": "這次試過的操作都沒有成功，請核對"
+    },
     "taskDone": {
       "title": "{{name}} 做好了：{{title}}",
       "open": "看結果"

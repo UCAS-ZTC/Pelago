@@ -17,6 +17,7 @@ import {
   parseDelegationResultObject,
   stripReservedDelegationResultFields
 } from './pelago-delegation-deliverables'
+import { claimsOfEndedTurn, reportKeptWhileAsked, withClaimsOfReport } from '../pelago-claims/claims-delegation'
 import { takeAnswerBehindTurn } from './pelago-delegation-answer-behind-turn'
 import { applySubtreeDeliverableRollupToResult } from './pelago-delegation-rollup'
 import {
@@ -111,6 +112,7 @@ export async function reportPelagoDelegationLocked(
     deps, record, callerBot: input.callerBot, now, vaultSecrets, resultPayload,
     explicitDeliverablePaths: input.deliverablePaths, explicitChecks: input.checks, revisionEpoch
   })
+  resultPayload = await withClaimsOfReport(deps, record, resultPayload, { report: safeSummary, isByEmployee: input.callerBot !== null, hasBranch: collected.length > 0, isCorrection: replacedAutoCaptured, now }, allowedStatuses)
   const persistedPath = await maybePersistFullDelegationReport(deps, record, safeSummary, vaultSecrets)
   if (persistedPath) {
     resultPayload = { ...resultPayload, fullReportPath: persistedPath }
@@ -199,7 +201,8 @@ export async function handleSubordinateTurnFinished(
     ? await deps.collectVaultSecrets().catch(() => [])
     : []
 
-  if (input.outcome !== 'success') {
+  const keptReport = input.outcome === 'success' ? null : reportKeptWhileAsked(record)
+  if (input.outcome !== 'success' && keptReport === null) {
     return settleFailedSubordinateTurn({
       deps,
       record,
@@ -218,7 +221,7 @@ export async function handleSubordinateTurnFinished(
     markDelegationReadExternalContent(record.delegationId)
   }
 
-  const rawAssistantText = scrubDirectToolText(input.assistantText?.trim() ?? '', vaultSecrets)
+  const rawAssistantText = scrubDirectToolText(keptReport ?? input.assistantText?.trim() ?? '', vaultSecrets)
   const safeStructured = stripReservedDelegationResultFields(
     input.structuredResult ? scrubRecordDeep(input.structuredResult, vaultSecrets) : undefined
   )
@@ -248,6 +251,11 @@ export async function handleSubordinateTurnFinished(
       now
     })
   }
+  const claims = await claimsOfEndedTurn(deps, record, nextResultJson, { report: rawAssistantText, hasBranch: deliv.hasCodeDeliveries, now }, RECOVERABLE_DELEGATION_STATUSES)
+  if (claims.wasSentBack) {
+    return (await store.getDelegation(record.delegationId)) ?? record
+  }
+  nextResultJson = claims.resultJson
   const harvestedSummary =
     rawAssistantText.slice(0, DELEGATION_AUTO_CAPTURE_INLINE_CHARS) ||
     '(Subordinate submitted structured or code deliverables.)'

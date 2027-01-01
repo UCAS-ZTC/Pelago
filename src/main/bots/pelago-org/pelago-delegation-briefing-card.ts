@@ -6,6 +6,7 @@ import {
   type PelagoDelegationRecord,
   type PelagoDelegationStatus
 } from '../../../shared/ztc-bots/pelago-delegation-contract'
+import { claimsMarkOfResult } from '../../../shared/ztc-bots/pelago-claims-mark'
 import { PELAGO_MAX_DELEGATION_DEPTH } from '../../../shared/ztc-bots/pelago-org-schema'
 import type { PelagoVerifiedArtifactSummary } from '../../../shared/ztc-bots/pelago-verified-artifact-contract'
 import type { ZtcCardStatus } from '../../../shared/ztc-cards/ztc-card-types'
@@ -59,7 +60,7 @@ function cardStatusForDelegation(root: PelagoDelegationRecord, verdict?: string)
     return 'running'
   }
   if (root.status === 'submitted') {
-    return verdict === 'partial' || verdict === 'ungrounded' ? 'warn' : 'ok'
+    return verdict === 'partial' || verdict === 'ungrounded' || claimsMarkOfResult(root.resultJson) ? 'warn' : 'ok'
   }
   if (root.status === 'accepted') {
     return 'ok'

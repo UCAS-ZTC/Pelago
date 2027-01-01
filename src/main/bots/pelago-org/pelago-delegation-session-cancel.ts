@@ -11,6 +11,7 @@ import { mintAgentSessionOperationId } from '../../runtime/orchestration/mailbox
 import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
 import { botGroupRoomOfSession } from '../bot-group-runtime'
 import { stopToolRequestsOfSession, toolEntrance } from '../../pelago-tools/entrance/tool-entrance-runtime'
+import { CLAIMS_PORTS } from '../pelago-claims/claims-compare'
 import { hasActiveAsyncSubrunsForSession } from '../pelago-model-routing/pelago-model-subrun-registry'
 import { collectActiveModelFabricVaultSecrets } from '../../pelago-direct/pelago-direct-model-catalog'
 import { readZtcSharedDefaults } from '../ztc-shared/ztc-shared-defaults-and-skills'
@@ -274,6 +275,7 @@ export function buildPelagoSupervisorDeps(input: {
         () => []
       ),
     collectSessionWrittenFiles: (sessionId) => collectDelegationSessionWrittenFiles(sessionId),
+    ...CLAIMS_PORTS,
     trackDeliveryPullRequests: async ({ text, deliveries, botId, sessionId }) => {
       const prCi = input.runtime().pelagoPrCi
       if (!prCi) {

@@ -9,6 +9,7 @@ import { readBots } from '@/lib/bot-catalog-snapshot'
 import { useLiveBotHosts } from '@/lib/bot-hosts'
 import { useAppStore } from '@/store/index'
 import type { ExecutionHostId } from '../../../../shared/execution-host/execution-host'
+import { claimsMarkOfResult, claimsMarkWords } from '../../../../shared/ztc-bots/pelago-claims-mark'
 import type { PelagoDelegationRecord } from '../../../../shared/ztc-bots/pelago-delegation-contract'
 import type { PelagoOrgRpcTarget } from './pelago-org-client'
 import { requestPelagoOrgRailNavigation } from './pelago-org-rail-navigation'
@@ -91,6 +92,7 @@ export function PelagoTaskResultNotice(): React.JSX.Element | null {
       return
     }
     syncTaskResultNotices(selectedHostId, given, ({ task }) => {
+      const mark = claimsMarkOfResult(task.resultJson)
       toast(
         t('pelago.taskDone.title', '{{name}} finished: {{title}}', {
           name: nameOf(selectedHostId, task.assigneeBotId),
@@ -98,6 +100,7 @@ export function PelagoTaskResultNotice(): React.JSX.Element | null {
         }),
         {
           id: `pelago-task-done:${task.delegationId}`,
+          ...(mark ? { description: claimsMarkWords(t, mark).join(' \u00b7 ') } : {}),
           duration: NOTICE_SHOWS_MS,
           closeButton: true,
           action: {

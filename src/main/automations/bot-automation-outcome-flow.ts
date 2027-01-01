@@ -7,12 +7,14 @@ import type { AutomationRunOutcome } from '../../shared/automations/history/auto
 import { hasVisibleAnswerText } from '../../shared/agent-session/lifecycle/empty-answer-guard'
 import { isQuietBotResult } from '../../shared/bot-quiet-result'
 import type { Bot } from '../../shared/bot-types'
+import type { PelagoClaimsMark } from '../../shared/ztc-bots/pelago-claims-mark'
 import { AUTOMATION_OUTCOME_FOLLOWUP_SOURCE } from '../../shared/ztc-bots/pelago-work-notice'
 import { chatPaneKey } from '../../shared/agent-session/view/structured-agent-session-projection'
 import { folderWorkspaceKey } from '../../shared/workspace/identity/workspace-scope'
 import type { BotRunCompletion } from '../bots/bot-run-results'
 import type { BotRunSend, BotTurnEnd, BotTurnWatch } from '../bots/bot-run-turn-watch'
 import { runtimeBotOwnerNotice } from '../bots/bot-could-not-finish'
+import { compareRunWithRecord, settleRunClaims, type CompareRun } from '../bots/pelago-claims/claims-run'
 import { callsPelagoTools } from '../bots/ztc-shared/pelago-calls-tools'
 import { nextToolResultMessage } from '../pelago-tools/entrance/tool-entrance-runtime'
 import type { OrcaRuntimeService } from '../runtime/orca-runtime'
@@ -44,6 +46,8 @@ export type BotAutomationOutcomeHooks = {
     since: number,
     signal?: AbortSignal
   ) => Promise<BotRunSend | null>
+  /** Compares what the run hands in with the record; absent in tests without a runtime. */
+  compareRun?: CompareRun
   /** Called when a run settles with `outcome === 'needs_owner'` to persist the daily pause & notify once. */
   onNeedsOwner?: (input: {
     automation: Automation
@@ -103,6 +107,7 @@ export async function settleBotAutomationOutcome(input: {
   sessions: Pick<BotAutomationSessions, 'sendToSession'>
   watchFresh: () => Promise<BotTurnWatch>
   gateOpen: () => boolean
+  untilDone?: (ended: BotTurnEnd, send: BotRunSend) => Promise<BotTurnEnd>
   deliver: (finalEnded: BotTurnEnd, outcomeMeta: {
     outcome?: AutomationRunOutcome
     outcomeSummary?: string
@@ -110,9 +115,11 @@ export async function settleBotAutomationOutcome(input: {
     deliverables?: { name: string; path: string }[]
     outcomeFollowupSent?: true
     outcomeFromExternalTrigger?: boolean
+    claimsMark?: PelagoClaimsMark
   }) => Promise<BotRunCompletion>
 }): Promise<BotRunCompletion> {
-  const { hooks, automation, run, bot, sessionId, startedAt, ended } = input
+  const { hooks, automation, run, bot, sessionId, startedAt } = input
+  let { ended } = input
 
   // If the cost/duration watchdog already stopped this run, preserve its failure reason.
   const watchdogFailure = getActiveAutomationRunWatchdog(run.id)?.trippedFailure() ?? null
@@ -157,6 +164,23 @@ export async function settleBotAutomationOutcome(input: {
     recorded = peekRecordedAutomationRunResult(run.id)
   }
 
+  let claimsMark: PelagoClaimsMark | null = null
+  if (!isQuietBotResult(ended.message)) {
+    const claims = await settleRunClaims({
+      compare: hooks.compareRun,
+      bot, run, sessionId, ended,
+      order: automation.prompt,
+      since: startedAt,
+      saidOfRun: () => peekRecordedAutomationRunResult(run.id)?.summary ?? '',
+      sessions: input.sessions,
+      watchFresh: input.watchFresh,
+      gateOpen: input.gateOpen,
+      untilDone: input.untilDone
+    })
+    ended = claims.ended
+    claimsMark = claims.mark
+  }
+
   const finalRecorded = consumeRecordedAutomationRunResult(run.id)
   const outcome: AutomationRunOutcome = finalRecorded?.outcome ?? 'not_said'
   const outcomeSummary = finalRecorded?.summary
@@ -177,7 +201,8 @@ export async function settleBotAutomationOutcome(input: {
     ...(outcomeNeeds ? { outcomeNeeds } : {}),
     ...(deliverables.length > 0 ? { deliverables } : {}),
     ...(followupSent ? { outcomeFollowupSent: true } : {}),
-    ...(fromExternalTrigger ? { outcomeFromExternalTrigger: true } : {})
+    ...(fromExternalTrigger ? { outcomeFromExternalTrigger: true } : {}),
+    ...(claimsMark ? { claimsMark } : {})
   })
 
   if (delivered.status === 'completed' && outcome === 'needs_owner' && run.trial !== true && hooks.onNeedsOwner) {
@@ -205,7 +230,8 @@ export async function settleBotAutomationOutcome(input: {
           ...(outcomeNeeds ? { outcomeNeeds } : {}),
           ...(deliverables.length > 0 ? { deliverables } : {}),
           ...(followupSent ? { outcomeFollowupSent: true as const } : {}),
-          ...(fromExternalTrigger ? { outcomeFromExternalTrigger: true as const } : {})
+          ...(fromExternalTrigger ? { outcomeFromExternalTrigger: true as const } : {}),
+          claimsMark
         }
       : {})
   }
@@ -218,6 +244,7 @@ export function createRuntimeAutomationOutcomeHooks(
   return {
     enabled: true,
     nextResultMessage: nextToolResultMessage,
+    compareRun: compareRunWithRecord(runtime),
     collectDeliverables: (input) => collectAutomationRunDeliverables(runtime, input),
     onNeedsOwner: async ({ automation, run, bot, sessionId, summary, needs, fromExternalTrigger }) => {
       const dayKey = automationDayKey(automation.timezone, Date.now())

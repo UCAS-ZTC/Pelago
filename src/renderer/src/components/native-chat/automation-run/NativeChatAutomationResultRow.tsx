@@ -16,6 +16,7 @@ import {
 } from '../../../../../shared/automations/automation-chat-row'
 import { NativeChatMarkdown } from '../markdown/NativeChatMarkdown'
 import { NativeChatCodeBlock } from '../markdown/code/NativeChatCodeBlock'
+import { PelagoClaimsMarkNote } from '@/components/pelago-org/PelagoClaimsMarkNote'
 import { PelagoDeliverableFileChip } from '@/components/pelago-org/PelagoDeliverableFileChip'
 import {
   AutomationOutcomeBadge,
@@ -155,6 +156,11 @@ export function NativeChatAutomationResultRow({
             </span>
             {': '}
             <span>{note.outcomeNeeds}</span>
+          </div>
+        ) : null}
+        {note.claimsMark ? (
+          <div className="mb-2">
+            <PelagoClaimsMarkNote mark={note.claimsMark} />
           </div>
         ) : null}
         <NativeChatMarkdown

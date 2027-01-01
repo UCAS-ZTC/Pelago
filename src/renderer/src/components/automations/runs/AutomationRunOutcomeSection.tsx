@@ -5,9 +5,11 @@ import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { useTranslate } from '@/i18n/use-translate'
 import { PelagoDeliverableFileChip } from '@/components/pelago-org/PelagoDeliverableFileChip'
+import { PelagoClaimsMarkNote } from '@/components/pelago-org/PelagoClaimsMarkNote'
 import { callRuntimeRpc } from '@/runtime/rpc/calls/runtime-rpc-call'
 import type { RuntimeClientTarget } from '../../../../../shared/remote-runtime/host-catalog/runtime-client-target'
 import type { AutomationRun } from '../../../../../shared/automations/history/automation-run'
+import { parseClaimsMark } from '../../../../../shared/ztc-bots/pelago-claims-mark'
 import { formatOwnLoginCostNotice } from './automation-usage-model'
 
 const LOCAL_TARGET: RuntimeClientTarget = { kind: 'local' }
@@ -46,7 +48,9 @@ export function AutomationRunOutcomeSection({
   const hasDeliverables = Boolean(run.deliverables && run.deliverables.length > 0)
   const isOwnLoginCost = run.usage?.unavailableReason === 'engine_own_login'
 
-  if (!hasNeeds && !hasSummary && !hasDeliverables && !isOwnLoginCost) {
+  const claimsMark = parseClaimsMark(run.claimsMark)
+
+  if (!hasNeeds && !hasSummary && !hasDeliverables && !isOwnLoginCost && !claimsMark) {
     return null
   }
 
@@ -72,6 +76,7 @@ export function AutomationRunOutcomeSection({
 
   return (
     <div className="flex flex-col gap-2.5">
+      <PelagoClaimsMarkNote mark={claimsMark} />
       {showActiveBanner ? (
         <div
           role="alert"
