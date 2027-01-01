@@ -12105,6 +12105,11 @@
       "noProgram": "這台電腦上找不到 {{name}} 的程式。",
       "noFolder": "{{name}} 要在一個資料夾裡啟動，但這個資料夾找不到或不能用。",
       "badAddress": "{{name}} 的位址不能用，請換一個。"
+    },
+    "chatQueue": {
+      "interrupt": "打斷",
+      "interruptHint": "打斷：現在就看這則，手上的工作接著做",
+      "interruptStopsHint": "打斷：停下目前回覆，馬上處理這則"
     }
   },
   "crashReport": {

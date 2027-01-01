@@ -12105,6 +12105,11 @@
       "noProgram": "这台电脑上找不到 {{name}} 的程序。",
       "noFolder": "{{name}} 要在一个文件夹里启动，但这个文件夹找不到或不能用。",
       "badAddress": "{{name}} 的地址不能用，请换一个。"
+    },
+    "chatQueue": {
+      "interrupt": "打断",
+      "interruptHint": "打断：现在就看这条，手头的活接着做",
+      "interruptStopsHint": "打断：停下当前回复，马上处理这条"
     }
   },
   "crashReport": {

@@ -101,9 +101,6 @@ export const BOT_KICKOFF_METHODS = [
         params.text,
         undefined,
         {
-          // "60 people now, not 40", said on the home page, waited until everything was made for 40. There is no card
-          // here to send at once, as in the chat itself.
-          delivery: 'now',
           beforeDelivery: () => {
             const live = runtime.bots.list().find((entry) => entry.id === bot.id)
             if (!live) {

@@ -8472,6 +8472,11 @@
       "noProgram": "The program of {{name}} was not found on this computer.",
       "noFolder": "The folder {{name}} starts in is missing or may not be used.",
       "badAddress": "The address of {{name}} cannot be used. Enter another one."
+    },
+    "chatQueue": {
+      "interrupt": "Interrupt",
+      "interruptHint": "Interrupt: take this message now, then go on with the work",
+      "interruptStopsHint": "Interrupt: stop the current reply and take this message now"
     }
   },
   "crashReport": {

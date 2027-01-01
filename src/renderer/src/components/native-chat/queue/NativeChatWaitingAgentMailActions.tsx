@@ -65,6 +65,7 @@ export function NativeChatWaitingAgentMailActions({
     actions.steerInterrupts === true,
     t
   )
+  const glyph = sendNow.iconOnly ? 'size-3.5' : 'size-3'
   const editLabel = t('components.native-chat.queuedMessages.editMessage', 'Edit message')
   const deleteLabel = t('components.native-chat.queuedMessages.delete', 'Delete')
   return (
@@ -76,15 +77,16 @@ export function NativeChatWaitingAgentMailActions({
           <Button
             type="button"
             variant="ghost"
-            size="xs"
+            size={sendNow.iconOnly ? 'icon-xs' : 'xs'}
             className="min-h-[24px] min-w-[24px]"
+            aria-label={sendNow.iconOnly ? sendNow.label : undefined}
             disabled={actions.steerHeld || busy}
             onClick={() => refocusAfter(actions.steer(queuedMessageId))}
           >
-            <NativeChatPendingIcon pending={pending === 'send'} className="size-3">
-              <QueuedMessageSendNowIcon action={sendNow.action} className="size-3" />
+            <NativeChatPendingIcon pending={pending === 'send'} className={glyph}>
+              <QueuedMessageSendNowIcon action={sendNow.action} className={glyph} />
             </NativeChatPendingIcon>
-            {sendNow.label}
+            {sendNow.iconOnly ? null : sendNow.label}
           </Button>
         </TooltipTrigger>
         <TooltipContent side="top" sideOffset={4}>

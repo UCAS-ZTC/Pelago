@@ -137,6 +137,8 @@ export function NativeChatQueuedMessageCard({
   const sendNow = queuedMessageCardSendNow(card, agentWorking, steerInterrupts, t)
   // A retry that would cancel the running turn says so instead of reading Retry.
   const retries = failed && sendNow.action !== 'interrupt'
+  const iconOnly = sendNow.iconOnly && !retries
+  const glyph = iconOnly ? 'size-3.5' : STEER_GLYPH
   const busy = pending !== null
   const isMac = isMacPlatform()
   // Allow inspecting clipped text before acting; another agent may have authored the card.
@@ -325,22 +327,25 @@ export function NativeChatQueuedMessageCard({
                 <Button
                   type="button"
                   variant={showsSteerShortcut ? 'queued-head-steer' : 'ghost'}
-                  size="xs"
+                  size={iconOnly ? 'icon-xs' : 'xs'}
                   className="min-h-[24px] min-w-[24px]"
+                  aria-label={iconOnly ? sendNow.label : undefined}
                   data-queued-message-send
                   onClick={onSteer}
                   disabled={steerHeld || busy}
                 >
-                  <NativeChatPendingIcon pending={pending === 'send'} className={STEER_GLYPH}>
+                  <NativeChatPendingIcon pending={pending === 'send'} className={glyph}>
                     {retries && drag?.grip ? (
-                      <AlertCircle className={cn(STEER_GLYPH, 'text-destructive')} />
+                      <AlertCircle className={cn(glyph, 'text-destructive')} />
                     ) : (
-                      <QueuedMessageSendNowIcon action={sendNow.action} className={STEER_GLYPH} />
+                      <QueuedMessageSendNowIcon action={sendNow.action} className={glyph} />
                     )}
                   </NativeChatPendingIcon>
                   {retries
                     ? t('components.native-chat.queuedMessages.retry', 'Retry')
-                    : sendNow.label}
+                    : iconOnly
+                      ? null
+                      : sendNow.label}
                 </Button>
               </TooltipTrigger>
               <TooltipContent side="top" sideOffset={4}>
