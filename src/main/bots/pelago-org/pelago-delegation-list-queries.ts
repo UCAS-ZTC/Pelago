@@ -4,7 +4,7 @@ import type {
   PelagoDelegationStatus
 } from '../../../shared/ztc-bots/pelago-delegation-contract'
 import type SyncDatabase from '../../sqlite/sync-database'
-import { delegationRowToRecord } from './pelago-org-rows'
+import { taskReader } from './pelago-delegation-dealt-with'
 
 export type DelegationListFilter = {
   botId?: string
@@ -55,7 +55,7 @@ export function listDelegationRows(
   return db
     .prepare(`SELECT * FROM pelago_delegations ${where} ORDER BY ${order} LIMIT ?`)
     .all(...params, cap)
-    .map(delegationRowToRecord)
+    .map(taskReader(db))
 }
 
 /** Uncapped batch query scoped strictly to one issuer + parent delegation so large batches never truncate. */
@@ -70,5 +70,5 @@ export function listBatchDelegationsRow(
        ORDER BY created_at ASC, rowid ASC`
     )
     .all(scope.batchId, scope.issuerBotId, scope.parentDelegationId)
-    .map(delegationRowToRecord)
+    .map(taskReader(db))
 }

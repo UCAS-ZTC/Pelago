@@ -251,6 +251,26 @@ describe('the list of runs', () => {
     expect(home.stuckCount + home.resultCount).toBe(3)
   })
 
+  it('leaves out a part its manager gave to somebody else, on every page and in the briefing', async () => {
+    const long = Date.now() - 2 * EMPLOYEE_ANSWER_MS
+    const root = task('Open the shop', 'in_progress', { at: long })
+    for (const status of ['failed', 'escalated', 'stalled'] as const) {
+      task(`Part ${status}`, status, { by: 'chief', parent: root, at: long })
+    }
+    const now = Date.now()
+    const count = async () => {
+      const home = await org.taskReads.ownerWaiting({ now, stuckLimit: 9, resultLimit: 9 })
+      const { waitingForOwner, stalled } = await readOwnerOpenCounts(runtime(), now)
+      return { home: home.stuckCount, briefing: waitingForOwner - 2, stalled }
+    }
+    expect(await count()).toEqual({ home: 3, briefing: 3, stalled: 1 })
+    task('Another way', 'in_progress', { by: 'chief', parent: root })
+    expect(await count()).toEqual({ home: 0, briefing: 0, stalled: 0 })
+    expect(await outcomes()).toMatchObject({
+      'Part failed': 'failed', 'Part escalated': 'failed', 'Part stalled': 'failed', 'Another way': 'running'
+    })
+  })
+
   it('stops asking once the owner has answered the run', async () => {
     const at = Date.now()
     runs = [

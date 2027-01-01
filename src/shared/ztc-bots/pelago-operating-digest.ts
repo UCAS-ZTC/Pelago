@@ -21,7 +21,7 @@ import {
   formatDigestTime,
   type PelagoDigestLabels
 } from './pelago-operating-digest-words'
-import { delegationAsksOwner } from './pelago-owner-attention'
+import { delegationAsksOwner, isTroubleOpen } from './pelago-owner-attention'
 
 export type { PelagoDigestProblem } from './pelago-operating-digest-problems'
 export type { PelagoDigestLabels } from './pelago-operating-digest-words'
@@ -174,7 +174,7 @@ export function buildPelagoOperatingDigest(
   const { openCounts } = input
   const activeDelegations = openCounts?.inProgress ?? countDelegationsInProgress(input.delegations)
   const stalledDelegations =
-    openCounts?.stalled ?? input.delegations.filter((task) => task.status === 'stalled').length
+    openCounts?.stalled ?? input.delegations.filter((task) => task.status === 'stalled' && isTroubleOpen(task)).length
 
   const windowEvents = input.events.filter((event) => inWindow(event.occurredAt, windowStart, now))
   const problems = collectDigestProblems({

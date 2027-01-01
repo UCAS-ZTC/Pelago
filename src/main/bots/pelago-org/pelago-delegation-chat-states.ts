@@ -4,7 +4,7 @@ import type {
   PelagoDelegationStatus
 } from '../../../shared/ztc-bots/pelago-delegation-contract'
 import type SyncDatabase from '../../sqlite/sync-database'
-import { delegationRowToRecord } from './pelago-org-rows'
+import { taskReader } from './pelago-delegation-dealt-with'
 
 export type BotDelegationSessionRow = {
   delegationId: string
@@ -123,5 +123,5 @@ export function findLatestDelegationBySessionRow(
        ORDER BY updated_at DESC LIMIT 1`
     )
     .get(sessionId)
-  return row ? delegationRowToRecord(row) : null
+  return row ? taskReader(db)(row) : null
 }

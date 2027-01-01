@@ -6,7 +6,8 @@ import type {
   PelagoGovernanceProposalRecord
 } from '../../../shared/ztc-bots/pelago-governance-contract'
 import type SyncDatabase from '../../sqlite/sync-database'
-import { auditRowToRecord, delegationRowToRecord, proposalRowToRecord } from './pelago-org-rows'
+import { taskReader } from './pelago-delegation-dealt-with'
+import { auditRowToRecord, proposalRowToRecord } from './pelago-org-rows'
 
 const MAX_MATTER_AUDITS = 2_000
 
@@ -29,7 +30,7 @@ export function listTasksBelowRows(
        GROUP BY d.delegation_id ORDER BY level ASC, d.created_at ASC, d.rowid ASC`
     )
     .all(JSON.stringify(delegationIds))
-    .map(delegationRowToRecord)
+    .map(taskReader(db))
 }
 
 /** Tasks handed out from these chats that hang below no task: a workflow step's, or one handed out after a report. */
@@ -46,7 +47,7 @@ export function listLooseTasksOfChatsRows(
        ORDER BY created_at ASC, rowid ASC`
     )
     .all(JSON.stringify(sessionIds), since)
-    .map(delegationRowToRecord)
+    .map(taskReader(db))
 }
 
 /** Stops that began and were not through when the app ended. */
@@ -58,7 +59,7 @@ export function listUnfinishedMatterStopRows(db: SyncDatabase): PelagoDelegation
        ORDER BY settled_at ASC`
     )
     .all()
-    .map(delegationRowToRecord)
+    .map(taskReader(db))
 }
 
 /** Chats of tasks that were stopped: nothing automatic starts there again, also after a restart. */

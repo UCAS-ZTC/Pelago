@@ -164,6 +164,16 @@ async function everyKind(): Promise<void> {
   task('Just handed to Lea', 'submitted', { by: 'lead', at: now })
   const quiet = task('Patrol', 'submitted')
   store().updateDelegation(quiet, { summary: 'HEARTBEAT_OK' }, LONG_AGO)
+  // Dealt with: the lead gave the work out again.
+  const poster = store().createDelegation({ issuerBotId: null, assigneeBotId: 'lead', title: 'Posters', body: 'x' }, LONG_AGO)
+  store().updateDelegation(poster.delegationId, { status: 'accepted', settledAt: now }, now)
+  for (const status of ['failed', 'stalled'] as const) {
+    const { delegationId } = store().createDelegation(
+      { issuerBotId: 'lead', parentDelegationId: poster.delegationId, assigneeBotId: 'ada', title: `Was ${status}`, body: 'x' },
+      LONG_AGO
+    )
+    store().updateDelegation(delegationId, { status }, LONG_AGO)
+  }
   // In progress long before the newest hundred tasks.
   task('Old but running', 'in_progress')
   task('About to start', 'assigned')

@@ -11,20 +11,26 @@ import {
   MAX_MATTER_INSTRUCTION_CHARS,
   type PelagoMatterInstructResult
 } from '../../../../shared/ztc-bots/pelago-matter-contract'
+import type { PelagoDelegationQuestionRecord } from '../../../../shared/ztc-bots/pelago-delegation-question-contract'
 import { instructWords } from './pelago-matter-words'
 
 export function PelagoMatterInstructions({
   matterKey,
   name,
   isLocal,
+  question,
   onSend,
+  onAnswer,
   onClose
 }: {
   matterKey: string
   name: string
   /** Pasted passwords are kept by this computer, for its own employees. */
   isLocal: boolean
+  /** The only one of this matter that waits for the owner: the words may be meant as its answer, and only they know. */
+  question: PelagoDelegationQuestionRecord | null
   onSend: (text: string) => Promise<PelagoMatterInstructResult>
+  onAnswer: (questionId: string, text: string) => Promise<boolean>
   onClose: () => void
 }): React.JSX.Element {
   const t = useTranslate()
@@ -67,9 +73,24 @@ export function PelagoMatterInstructions({
       setIsSending(false)
     }
   }
+  const answerSafe = async (questionId: string, safeText: string): Promise<void> => {
+    setIsSending(true)
+    // It says itself how it went.
+    if (await onAnswer(questionId, safeText.trim())) {
+      onClose()
+    } else if (isMounted.current) {
+      setIsSending(false)
+    }
+  }
+  const canSend = !isSending && !keptSecrets.busy && text.trim() !== ''
   const send = (): void => {
-    if (!isSending && !keptSecrets.busy && text.trim()) {
+    if (canSend) {
       keptSecrets.guardSend((safeText) => void sendSafe(safeText))
+    }
+  }
+  const answer = (): void => {
+    if (canSend && question) {
+      keptSecrets.guardSend((safeText) => void answerSafe(question.questionId, safeText))
     }
   }
 
@@ -79,9 +100,23 @@ export function PelagoMatterInstructions({
       className="flex min-w-0 shrink-0 flex-col gap-2"
       onSubmit={(event) => {
         event.preventDefault()
-        send()
+        // With a question open the owner says which of the two it is.
+        if (!question) {
+          send()
+        }
       }}
     >
+      {question ? (
+        <p
+          data-pelago-matter-open-question={question.questionId}
+          className="line-clamp-2 text-xs break-words text-foreground"
+          title={question.questionText}
+        >
+          {t('pelago.matter.instruct.openQuestion', 'Waiting for your answer: {{question}}', {
+            question: question.questionText.replace(/\s+/g, ' ').trim()
+          })}
+        </p>
+      ) : null}
       <KeptSecretsNoticeBar notice={keptSecrets.notice} />
       <Textarea
         ref={field}
@@ -96,7 +131,7 @@ export function PelagoMatterInstructions({
         onKeyDown={(event) => {
           if (event.key === 'Enter' && (event.ctrlKey || event.metaKey) && !event.nativeEvent.isComposing) {
             event.preventDefault()
-            send()
+            event.currentTarget.form?.requestSubmit()
           }
           if (event.key === 'Escape' && !event.nativeEvent.isComposing) {
             // Closes the field, not the page behind it.
@@ -109,15 +144,26 @@ export function PelagoMatterInstructions({
       />
       <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
         <span className="min-w-0 truncate text-xs text-muted-foreground">
-          {t('pelago.matter.instruct.hint', 'Goes to {{name}}.', { name })}
+          {question ? null : t('pelago.matter.instruct.hint', 'Goes to {{name}}.', { name })}
         </span>
         <div className="flex shrink-0 gap-1.5">
           <Button type="button" size="xs" variant="ghost" disabled={isSending} onClick={onClose}>
             {t('ztc.cards.cancel', 'Cancel')}
           </Button>
-          <Button type="submit" size="xs" disabled={isSending || keptSecrets.busy || !text.trim()}>
-            {t('pelago.matter.instruct.send', 'Send')}
-          </Button>
+          {question ? (
+            <>
+              <Button type="button" size="xs" variant="secondary" disabled={!canSend} onClick={send}>
+                {t('pelago.matter.instruct.sendAsMore', 'Send as instructions')}
+              </Button>
+              <Button type="button" size="xs" disabled={!canSend} onClick={answer}>
+                {t('pelago.matter.instruct.sendAsAnswer', 'Send as answer')}
+              </Button>
+            </>
+          ) : (
+            <Button type="submit" size="xs" disabled={!canSend}>
+              {t('pelago.matter.instruct.send', 'Send')}
+            </Button>
+          )}
         </div>
       </div>
     </form>

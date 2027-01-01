@@ -6,14 +6,13 @@ import type {
   PelagoDelegationLiveProgress,
   PelagoDelegationQuestionRecord
 } from '../../../../shared/ztc-bots/pelago-delegation-question-contract'
+import { withoutRecordIds } from '../../../../shared/ztc-bots/pelago-record-ids'
 import type { AnswerPelagoDelegationQuestionRpcResult } from './pelago-org-question-client'
 
 const INTERNAL_ID_TOKEN_RE = /\b(?:D|Q)-[0-9a-zA-Z]{6,32}\b|\bdlg_[0-9a-zA-Z_-]+\b/g
 
 export function stripDelegationInternalIds(raw: string): string {
-  return raw
-    .replace(INTERNAL_ID_TOKEN_RE, '')
-    .replace(/\(\s*\)/g, '')
+  return withoutRecordIds(raw, INTERNAL_ID_TOKEN_RE)
     .replace(/\s{2,}/g, ' ')
     .trim()
 }

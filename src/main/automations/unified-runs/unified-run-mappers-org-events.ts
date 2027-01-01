@@ -16,7 +16,9 @@ import type { PelagoDelegationRecord } from '../../../shared/ztc-bots/pelago-del
 import { delegationReportCorrection } from '../../../shared/ztc-bots/pelago-delegation-correction'
 import {
   delegationAsksOwner,
-  delegationNeedsOwner
+  delegationNeedsOwner,
+  isTaskInTrouble,
+  isTroubleOpen
 } from '../../../shared/ztc-bots/pelago-owner-attention'
 import type { ZtcEventRule } from '../../../shared/ztc-events/ztc-event-types'
 import { parseDelegationDeliverables } from '../../bots/pelago-org/pelago-delegation-deliverables'
@@ -63,6 +65,9 @@ function mapDelegationOutcomeAndWait(
       // Home asks the same question, so a task waits for the owner here exactly when it does there.
       if (delegationAsksOwner(del, now)) {
         return { outcome: 'needs_owner' }
+      }
+      if (isTaskInTrouble(del) && !isTroubleOpen(del)) {
+        return { outcome: 'failed' }
       }
       if (del.issuerBotId === null || delegationNeedsOwner(del, now)) {
         return { outcome: 'nothing_to_do' }

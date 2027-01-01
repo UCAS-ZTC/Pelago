@@ -1,6 +1,7 @@
 // The files a matter brought forth: what its reports name, and what its chat handed over itself.
 import type { PelagoMatterFile } from '../../../shared/ztc-bots/pelago-matter-contract'
 import type { PelagoVerifiedArtifactSummary } from '../../../shared/ztc-bots/pelago-verified-artifact-contract'
+import { filesOfRun } from '../../../shared/ztc-bots/pelago-workflow-run-result'
 import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
 import { parseDelegationDeliverables } from '../pelago-org/pelago-delegation-deliverables'
 import { expandSessionLineageIds } from '../pelago-org/pelago-session-lineage-ids'
@@ -48,7 +49,8 @@ export async function readMatterFiles(
     files.push(...paths.map((path) => ({ name: nameOfPath(path), path, artifactId: null, who })))
     artifactIds.forEach((id) => makers.set(id, who))
   }
-  for (const { run } of workflows) {
+  for (const { run, steps } of workflows) {
+    files.push(...filesOfRun(steps).map((path) => ({ name: nameOfPath(path), path, artifactId: null, who: null })))
     run.artifactIds.forEach((id) => makers.has(id) || makers.set(id, null))
   }
   if (root.kind === 'schedule') {

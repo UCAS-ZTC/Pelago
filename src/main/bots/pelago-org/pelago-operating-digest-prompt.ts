@@ -15,7 +15,7 @@ import {
   DEFAULT_PELAGO_DIGEST_LABELS,
   pelagoDigestLabels
 } from '../../../shared/ztc-bots/pelago-operating-digest-words'
-import { delegationAsksOwner } from '../../../shared/ztc-bots/pelago-owner-attention'
+import { delegationAsksOwner, isTaskInTrouble, isTroubleOpen } from '../../../shared/ztc-bots/pelago-owner-attention'
 import type { PelagoPipelineRun } from '../../../shared/ztc-bots/pelago-pipeline-contract'
 import { pelagoSystemNoteText } from '../../../shared/ztc-bots/pelago-system-note'
 import type { ZtcCardRecord } from '../../../shared/ztc-cards/ztc-card-types'
@@ -127,8 +127,8 @@ function snapshotLines(
     snapshot.delegations
       .filter(
         (d) =>
-          d.status === 'stalled' ||
-          (['escalated', 'failed', 'rejected'].includes(d.status) && inPeriod(d))
+          (isTaskInTrouble(d) ? isTroubleOpen(d) : d.status === 'rejected') &&
+          (d.status === 'stalled' || inPeriod(d))
       )
       .slice(0, 6)
       .map(taskRow)

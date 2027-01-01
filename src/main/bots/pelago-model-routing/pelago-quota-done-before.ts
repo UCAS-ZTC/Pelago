@@ -1,5 +1,6 @@
 // What a turn had already done when its account ran out of quota, read from the chat's own record: the model that
 // takes over is told, so that nothing is sent, paid, changed or written twice.
+import { CARRY_ON_NOTE_HEAD } from '../../../shared/ztc-bots/pelago-host-notes'
 import type { AgentJournalRenderItem } from '../../../shared/agent-session/journal/agent-session-journal-types'
 import { isSubagentProducerLinkage } from '../../native-chat/agent-session-wire/journal-ingress/pelago-assistant-message-attribution'
 import { sanitizeHandoffText } from '../../native-chat/agent-session-wire/operations/pelago-provider-handoff-enrichment'
@@ -111,7 +112,6 @@ export function readDoneBefore(items: readonly AgentJournalRenderItem[]): DoneBe
   return { done: [...new Set(done)], unclear: [...new Set(unclear)] }
 }
 
-const NOTE_HEAD = '[Pelago: another model carries on]'
 const DONE_HEAD = 'Already done, never do it again:'
 const UNCLEAR_HEAD = 'Begun with no known end, check before you repeat it:'
 
@@ -124,7 +124,7 @@ function linesUnder(note: readonly string[], head: string): string[] {
 
 /** Takes the note of an earlier change off again: its lists go into the next one. */
 export function splitCarryOnNote(text: string): { text: string; before: DoneBefore } {
-  const at = text.lastIndexOf(`\n\n${NOTE_HEAD}\n`)
+  const at = text.lastIndexOf(`\n\n${CARRY_ON_NOTE_HEAD}\n`)
   if (at === -1) {
     return { text, before: { done: [], unclear: [] } }
   }
@@ -151,7 +151,7 @@ export function withCarryOnNote(text: string, from: string, before: DoneBefore):
   }
   return [
     `${text}\n`,
-    NOTE_HEAD,
+    CARRY_ON_NOTE_HEAD,
     `${from} ran out of quota in the middle of this. It is not new work: go on where it stopped.`,
     ...listed(DONE_HEAD, before.done),
     ...listed(UNCLEAR_HEAD, before.unclear)

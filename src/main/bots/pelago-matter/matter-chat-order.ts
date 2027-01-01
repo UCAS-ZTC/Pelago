@@ -7,6 +7,7 @@ import {
   AGENT_SESSION_RESTART_CONTINUATION_MESSAGE,
   AGENT_SESSION_RESTART_WORK_CONTINUATION_MESSAGE
 } from '../../../shared/agent-session/lifecycle/stopping/agent-session-restart-continuation'
+import { RUN_RESULT_NOTE_START, withoutHostNotes } from '../../../shared/ztc-bots/pelago-host-notes'
 import { isBotGroupMemberSession } from '../../../shared/bots/bot-group'
 import { getStructuredAgentSessionHost } from '../../native-chat/agent-session-wire/host/structured-agent-session-registry'
 
@@ -40,6 +41,7 @@ export const addedMessageId = (orderId: string, now: number): string =>
  *  request to go on after a restart. The start of a text is enough to tell; a preview is no longer than that. */
 const isWrittenByHost = (preview: string): boolean =>
   preview.startsWith('[Pelago ') ||
+  preview.startsWith('[Pelago: ') ||
   [AGENT_SESSION_RESTART_CONTINUATION_MESSAGE, AGENT_SESSION_RESTART_WORK_CONTINUATION_MESSAGE].some(
     (message) => message.slice(0, 80) === preview.slice(0, 80)
   )
@@ -51,6 +53,14 @@ const textOf = (item: AgentJournalRenderItem | null): string =>
         .join('\n')
         .trim()
     : ''
+
+/** The prompt of a schedule's run, or what Pelago adds to it: it ends the order before it and is none itself. */
+const isOfRun = (item: AgentJournalRenderItem | null): boolean =>
+  item?.body.kind === 'message' &&
+  (item.body.automationRun !== undefined ||
+    item.body.origin === 'automation-run' ||
+    item.body.memorySource !== undefined ||
+    textOf(item).includes(RUN_RESULT_NOTE_START))
 
 class OwnerMessages {
   private readonly items = new Map<number, Promise<AgentJournalRenderItem | null>>()
@@ -101,18 +111,20 @@ class OwnerMessages {
   async words(index: number): Promise<OwnerWords | null> {
     const entry = this.entries[index]
     const item = entry ? await this.itemAt(index) : null
-    return entry && item ? { id: entry.itemId, text: textOf(item) || entry.preview, at: item.observedAt } : null
+    return entry && item ? { id: entry.itemId, text: withoutHostNotes(textOf(item)) || entry.preview, at: item.observedAt } : null
   }
 
   async all(): Promise<OwnerWords[]> {
     const first = Math.max(0, this.entries.length - MAX_ADDED)
-    const words = await Promise.all(this.entries.slice(first).map((_, index) => this.words(first + index)))
+    const words = await Promise.all(
+      this.entries.slice(first).map(async (_, index) => (isOfRun(await this.itemAt(first + index)) ? null : this.words(first + index)))
+    )
     return words.filter((entry) => entry !== null)
   }
 
   async orderOf(index: number): Promise<ChatOrder | null> {
     const own = this.orders[index]
-    const first = own === undefined ? null : await this.words(own)
+    const first = own === undefined || isOfRun(await this.itemAt(own)) ? null : await this.words(own)
     if (own === undefined || !first) {
       return null
     }

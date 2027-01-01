@@ -2,7 +2,7 @@
 import type { PelagoDelegationRecord } from '../../../shared/ztc-bots/pelago-delegation-contract'
 import { delegationAsksOwner } from '../../../shared/ztc-bots/pelago-owner-attention'
 import type SyncDatabase from '../../sqlite/sync-database'
-import { delegationRowToRecord } from './pelago-org-rows'
+import { taskReader } from './pelago-delegation-dealt-with'
 
 export const PELAGO_DELEGATION_FINISHED_INDEX_SQL = `
 CREATE INDEX IF NOT EXISTS idx_pelago_del_finished_at
@@ -88,7 +88,7 @@ export function queryBriefingFinishedDelegationsRow(
          LIMIT ?`
       )
       .all(filter.sinceMs, filter.untilMs, count)
-      .map(delegationRowToRecord)
+      .map(taskReader(db))
   // A result handed in to the owner is news as well, though not finished before they accept it. Read apart, so that
   // neither list takes the other's room.
   const waiting = newest(

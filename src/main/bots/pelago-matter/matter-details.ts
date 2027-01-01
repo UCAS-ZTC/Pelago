@@ -8,6 +8,8 @@ import {
   type PelagoMatterRef,
   type PelagoMatterSource
 } from '../../../shared/ztc-bots/pelago-matter-contract'
+import { withoutHostNotes } from '../../../shared/ztc-bots/pelago-host-notes'
+import { resultStepOf } from '../../../shared/ztc-bots/pelago-workflow-run-result'
 import { getStructuredAgentSessionHost } from '../../native-chat/agent-session-wire/host/structured-agent-session-registry'
 import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
 import { botOfSession } from '../bot-session-tabs'
@@ -62,6 +64,27 @@ async function earlierRunsOf(
   return null
 }
 
+const words = (value: unknown): string | null => (typeof value === 'string' && value.trim() ? value.trim() : null)
+
+/** What was asked for, as its own record keeps it. A schedule's remark on a run ("written, 19 characters") stands in for
+ *  the answer only where there is none. */
+function resultTextOf({ root, workflows }: MatterRecords): string | null {
+  switch (root.kind) {
+    case 'task':
+      return root.task.status === 'submitted' || root.task.status === 'accepted' ? root.task.summary : null
+    case 'schedule':
+      return root.run.status === 'completed'
+        ? (words(root.run.outputSnapshot?.content) ?? words(root.run.outcomeSummary))
+        : words(root.run.outcomeSummary)
+    case 'workflow': {
+      const steps = workflows.find(({ run }) => run.runId === root.run.runId)?.steps ?? []
+      return root.run.status === 'completed' ? words((resultStepOf(steps) ?? root.run).output?.summary) : null
+    }
+    case 'chat':
+      return null
+  }
+}
+
 function headOf(runtime: OrcaRuntimeService, root: MatterRoot, nameOf: NameOf) {
   const holds = (botId: string | null | undefined, sessionId: string | null): PelagoMatterDetails['holder'] =>
     botId ? { botId, name: nameOf(botId) ?? botId, sessionId } : null
@@ -70,7 +93,7 @@ function headOf(runtime: OrcaRuntimeService, root: MatterRoot, nameOf: NameOf) {
       return {
         ref: { kind: 'task', id: root.task.delegationId } as const,
         title: root.task.title,
-        asked: root.task.body,
+        asked: withoutHostNotes(root.task.body),
         givenBy: nameOf(root.task.issuerBotId),
         holder: holds(root.task.assigneeBotId, root.task.assigneeSessionId),
         startedAt: root.task.createdAt,
@@ -90,7 +113,7 @@ function headOf(runtime: OrcaRuntimeService, root: MatterRoot, nameOf: NameOf) {
       return {
         ref: { kind: 'schedule', id: root.run.id } as const,
         title: root.automation?.name ?? root.run.title,
-        asked: root.automation?.prompt ?? null,
+        asked: root.automation ? withoutHostNotes(root.automation.prompt) : null,
         givenBy: null,
         holder: holds(root.automation?.bot?.botId, root.run.chatSessionId),
         startedAt: automationRunStart(root.run),
@@ -180,14 +203,7 @@ export async function readMatterDetails(
     ...records.tasks.map(({ task }) => task.settledAt ?? 0),
     ...records.workflows.map(({ run }) => run.settledAt ?? 0)
   )
-  const summary =
-    root.kind === 'task'
-      ? root.task.status === 'submitted' || root.task.status === 'accepted'
-        ? root.task.summary
-        : null
-      : root.kind === 'schedule'
-        ? root.run.outcomeSummary
-        : null
+  const summary = resultTextOf(records)
   return {
     ...head,
     kind: root.kind,

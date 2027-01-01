@@ -1,10 +1,9 @@
 // The page of one matter as the owner sees it; what its buttons do is given to it.
-import { useId, useState } from 'react'
+import { useId, useRef, useState } from 'react'
 import { MessageSquare, MessageSquarePlus, Square, Workflow } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { useTranslate } from '@/i18n/use-translate'
-import { botChatPreviewText } from '../../../../shared/bots/bot-chat-preview-text'
 import type { PelagoDelegationRecord } from '../../../../shared/ztc-bots/pelago-delegation-contract'
 import type {
   PelagoMatterDetails,
@@ -12,9 +11,13 @@ import type {
   PelagoMatterPart,
   PelagoMatterState
 } from '../../../../shared/ztc-bots/pelago-matter-contract'
+import { withoutRecordIds } from '../../../../shared/ztc-bots/pelago-record-ids'
 import type { ZtcEvidenceRef } from '../../../../shared/ztc-bots/pelago-verified-artifact-contract'
+import { BotItemClampedText } from '../bots/items/BotItemClampedText'
+import { useIsCut } from '../bots/items/use-is-cut'
 import { PelagoClaimsMarkNote } from '../pelago-org/PelagoClaimsMarkNote'
 import { formatLocalizedDelegationNote } from '../pelago-org/pelago-delegation-localized-messages'
+import { quotedFactsWords } from '../pelago-pipelines/pelago-quoted-facts-words'
 import type { PelagoDelegationAction } from '../pelago-org/use-pelago-delegation-actions'
 import type { PelagoNeedsYouItem } from '../ztc-dashboard/pelago-needs-you-inbox-items'
 import { PelagoMatterInstructions } from './PelagoMatterInstructions'
@@ -38,9 +41,6 @@ const STATE_LOOK: Record<PelagoMatterState, React.ComponentProps<typeof Badge>['
   done: 'success'
 }
 
-/** More than the lines shown closed, as far as the text itself can tell. */
-const isLong = (text: string): boolean => text.length > 140 || text.split('\n').length > 2
-
 export type PelagoMatterViewActions = {
   onOpenItem: (item: PelagoNeedsYouItem) => void
   onTaskAction: (task: PelagoDelegationRecord, action: PelagoDelegationAction, feedback?: string) => Promise<boolean>
@@ -51,6 +51,8 @@ export type PelagoMatterViewActions = {
   onOpenChat: () => void
   onInspect: (evidence: ZtcEvidenceRef, title: string) => void
   onInstruct: (text: string) => Promise<PelagoMatterInstructResult>
+  /** True when the answer reached who asked. */
+  onAnswer: (questionId: string, text: string) => Promise<boolean>
   onStop: () => void
   onRetry: () => void
 }
@@ -91,15 +93,18 @@ export function PelagoMatterHead({
 function Order({ text }: { text: string }): React.JSX.Element {
   const t = useTranslate()
   const [isOpen, setIsOpen] = useState(false)
+  const body = useRef<HTMLParagraphElement>(null)
+  const isCut = useIsCut(body, text, isOpen)
   return (
     <MatterSection title={t('pelago.matter.order', 'Order')}>
       <p
+        ref={body}
         data-pelago-matter-order=""
         className={`text-[13px] leading-relaxed break-words whitespace-pre-wrap text-foreground/90 ${isOpen ? '' : 'line-clamp-2'}`}
       >
         {text}
       </p>
-      {isLong(text) ? (
+      {isCut || isOpen ? (
         <button
           type="button"
           aria-expanded={isOpen}
@@ -140,7 +145,10 @@ export function PelagoMatterView({
   const { task, result, holder } = matter
   const asked = matter.asked?.trim() ?? ''
   const isResultAbove = items.some((item) => item.kind === 'delegation' && item.delegation.delegationId === task?.delegationId)
-  const summary = result ? formatLocalizedDelegationNote(t, result.summary) : ''
+  const summary = result
+    ? quotedFactsWords(withoutRecordIds(formatLocalizedDelegationNote(t, result.summary)), t)
+    : ''
+  const questions = items.flatMap((item) => (item.kind === 'delegation-question' ? [item.question] : []))
   const canStop = matter.stops.tasks.length + matter.stops.workflows.length > 0
   const [only] = matter.parts.length === 1 ? matter.parts : []
   return (
@@ -189,9 +197,9 @@ export function PelagoMatterView({
                 : t('pelago.matter.result', 'Result')
             }
           >
-            <p data-pelago-matter-result="" className="line-clamp-4 text-[13px] leading-relaxed break-words text-foreground/90">
-              {botChatPreviewText(summary) || summary}
-            </p>
+            <div data-pelago-matter-result="" className="min-w-0 break-words">
+              <BotItemClampedText text={summary} clampClassName="max-h-24 [mask-image:linear-gradient(black_84px,transparent_96px)]" />
+            </div>
             {task ? (
               <Button type="button" size="xs" variant="secondary" className="w-fit" onClick={actions.onOpenResult}>
                 {t('pelago.briefing.decisions.action.reviewResult', 'Review result')}
@@ -211,7 +219,9 @@ export function PelagoMatterView({
           matterKey={`${matter.ref.id}:${matter.ref.messageId ?? ''}`}
           name={holder.name}
           isLocal={canOpenLocalFile}
+          question={questions.length === 1 ? questions[0]! : null}
           onSend={actions.onInstruct}
+          onAnswer={actions.onAnswer}
           onClose={() => setIsInstructing(false)}
         />
       ) : (

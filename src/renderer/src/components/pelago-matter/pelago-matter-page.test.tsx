@@ -57,6 +57,9 @@ import { PelagoDelegationsCard } from '../pelago-org/PelagoDelegationsCard'
 import { PelagoBriefingDecisionsCard } from '../ztc-dashboard/PelagoBriefingDecisionsCard'
 import { PelagoBriefingRecentResultsCard } from '../ztc-dashboard/PelagoBriefingRecentResultsCard'
 import { resetOwnerWaitingForTests } from '../ztc-dashboard/pelago-owner-waiting-store'
+import type { PelagoMatterEvent } from '../../../../shared/ztc-bots/pelago-matter-contract'
+import { FIXTURE_NOW, fixtureEvent, fixturePart, fixtureSheet } from './pelago-matter-fixture-data'
+import { PelagoMatterProgress } from './PelagoMatterSections'
 import { closePelagoMatter, openPelagoMatter } from './pelago-matter-open'
 import { PelagoMatterHost } from './PelagoMatterHost'
 
@@ -128,6 +131,8 @@ function openCompany(): void {
         return { matter: await readMatterDetails(runtime, params.ref as never) }
       case 'bots.matter.instruct':
         return addMatterInstructions(runtime, params.ref as never, String(params.text))
+      case 'bots.delegation.answer':
+        return supervisor.answerQuestion({ callerBot: null, questionId: String(params.questionId), text: String(params.text) })
       case 'bots.delegation.stopPreview':
         return { preview: await supervisor.previewStop(String(params.delegationId)) }
       case 'bots.delegation.get':
@@ -400,6 +405,76 @@ describe('the page', () => {
     expect(question.textContent).not.toContain('Menu')
     press('Stop this matter', question)
     await waitFor(() => expect([first, second, menu].map(statusOf)).toEqual(['canceled', 'canceled', 'in_progress']))
+  })
+
+  it('sends added words as the answer to the one open question, or as more instructions, as the owner says', async () => {
+    const top = task('Shop', 'nora')
+    const ask = (text: string) =>
+      store.createDelegationQuestion({
+        direction: 'upward', sourceKind: 'delegation', delegationId: top, taskTitle: 'Shop', askerBotId: 'nora',
+        askerSessionId: 'chat-Shop', questionText: text, questionNorm: text, hopChain: [], currentTargetBotId: null
+      }).questionId
+    const name = ask('What is the name of the shop?')
+    show()
+    open(top)
+    const dialog = await page()
+    const write = (text: string): void => {
+      press('Add instructions', dialog)
+      fireEvent.change(within(dialog).getByRole('textbox', { name: 'Add instructions' }), { target: { value: text } })
+    }
+    write('Galaxy')
+    expect(dialog.querySelector('[data-pelago-matter-open-question]')?.textContent).toContain('What is the name of the shop?')
+    expect(within(dialog).queryByRole('button', { name: 'Send' })).toBeNull()
+    // The keyboard does not choose between the two.
+    fireEvent.keyDown(within(dialog).getByRole('textbox'), { key: 'Enter', ctrlKey: true })
+    expect(host.calls.filter(({ method }) => /instruct|delegation\.answer/.test(method))).toEqual([])
+    press('Send as answer', dialog)
+    await waitFor(() => expect(store.getDelegationQuestion(name)).toMatchObject({ status: 'answered', answerText: 'Galaxy' }))
+    await waitFor(() => expect(within(dialog).queryByRole('textbox')).toBeNull())
+    expect(host.calls.some(({ method }) => method === 'bots.matter.instruct')).toBe(false)
+    await waitFor(() => expect(dialog.querySelector('[data-pelago-matter-owner-waits]')).toBeNull())
+    act(() => closePelagoMatter())
+
+    // With two open questions nobody can say which one is meant.
+    ask('Which street?')
+    ask('Which colour?')
+    open(top)
+    const again = await page()
+    press('Add instructions', again)
+    expect(within(again).getByRole('button', { name: 'Send' })).toBeTruthy()
+    expect(again.querySelector('[data-pelago-matter-open-question]')).toBeNull()
+  })
+
+  it('says once what is waited for, and names a workflow as what it is', () => {
+    const waits = { note: '', updatedAt: FIXTURE_NOW, source: 'waiting_approval', waitingOnKind: 'approval' } as const
+    const gate = fixtureSheet({
+      action: 'pipeline.gate_approval', actorBotName: 'Good morning',
+      payloadJson: JSON.stringify({ title: 'Publish it?', prompt: '', pausedReason: 'human_approval' })
+    })
+    const progress = (events: PelagoMatterEvent[]) =>
+      render(<PelagoMatterProgress matter={{ state: 'needs_owner', parts: [fixturePart({ progress: waits })], events }} now={FIXTURE_NOW} />).container
+    const asked = progress([fixtureEvent({ kind: 'sheet', who: 'Good morning', outcome: 'open', sheet: gate })])
+    expect(asked.querySelectorAll('li')).toHaveLength(1)
+    expect(asked.textContent).toContain('The workflow \u201cGood morning\u201d asked you to confirm')
+    expect(asked.textContent?.match(/Good morning/g)).toHaveLength(1)
+    // Nothing in the list says it: then the last line does.
+    expect(progress([]).textContent).toContain('Waiting for your approval')
+  })
+
+  it('shows the whole order on request exactly when it is cut', async () => {
+    const cut = vi.spyOn(HTMLElement.prototype, 'scrollHeight', 'get').mockReturnValue(60)
+    const shown = vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(40)
+    const top = task('Shop', 'nora')
+    show()
+    open(top)
+    press('Show all', await page())
+    expect(document.querySelector('[data-pelago-matter-order]')?.className).not.toContain('line-clamp')
+    press('Show less', await page())
+    act(() => closePelagoMatter())
+    cut.mockReturnValue(40)
+    open(top)
+    expect(within(await page()).queryByRole('button', { name: 'Show all' })).toBeNull()
+    shown.mockRestore()
   })
 
   it('keeps the words of an instruction that was not sent, and Escape closes only its field', async () => {

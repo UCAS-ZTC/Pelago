@@ -2,6 +2,7 @@
 import type { Bot } from '../../../../shared/bot-types'
 import type { PelagoDelegationRecord } from '../../../../shared/ztc-bots/pelago-delegation-contract'
 import { isDelegationInProgress } from '../../../../shared/ztc-bots/pelago-delegation-in-progress'
+import { isTroubleOpen } from '../../../../shared/ztc-bots/pelago-owner-attention'
 import type { PelagoDepartmentRecord } from '../../../../shared/ztc-bots/pelago-department-schema'
 import { ancestorDepartmentsOf } from '../../../../shared/ztc-bots/pelago-department-tree'
 import {
@@ -30,7 +31,7 @@ export function computePyramidTaskStats(
   const map = new Map<string, PyramidTaskBadge>()
   for (const del of delegations) {
     const inProgress = isDelegationInProgress(del)
-    if (!inProgress && del.status !== 'stalled') {
+    if (!inProgress && !(del.status === 'stalled' && isTroubleOpen(del))) {
       continue
     }
     const prev = map.get(del.assigneeBotId) ?? { active: 0, stalled: 0 }

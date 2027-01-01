@@ -1,5 +1,6 @@
 // Matters as the host sends them, for the pictures and the tests of the page: names and orders of a small cafe.
 import type { PelagoDelegationRecord } from '../../../../shared/ztc-bots/pelago-delegation-contract'
+import type { PelagoDelegationQuestionRecord } from '../../../../shared/ztc-bots/pelago-delegation-question-contract'
 import type { PelagoGovernanceProposalRecord } from '../../../../shared/ztc-bots/pelago-governance-contract'
 import type {
   PelagoMatterDetails,
@@ -151,5 +152,63 @@ export function scheduleMatter(): PelagoMatterDetails {
     events: [fixtureEvent({ kind: 'handed_in', who: '陈小满', at: at(8, 6), files: ['评价汇总 01-01.docx'], note: '共 23 条，3 条需要回复' })],
     result: { summary: '共 23 条评价，3 条需要回复，已列在表格最上面。', isCorrected: false },
     startedAt: at(8, 0), endedAt: at(8, 6), earlierRuns: { checked: 3, fine: 3 }
+  })
+}
+
+export function fixtureQuestion(): PelagoDelegationQuestionRecord {
+  return {
+    questionId: 'Q-1', direction: 'upward', sourceKind: 'delegation', delegationId: 'D-root', pipelineRunId: null,
+    pipelineStepId: null, taskTitle: '元旦促销方案', askerBotId: 'lin', askerSessionId: 'chat-lin',
+    questionText: '新店的店名是什么？定下来以后我才能写标语。', questionNorm: '', options: [], readExternalContent: false,
+    currentTargetBotId: null, currentTargetSessionId: null, currentDelegationId: null, originOwnerSessionId: null, hopChain: [],
+    targetAssignedAt: at(14, 50), ownerNotifiedAt: at(14, 50), status: 'open', answerText: null, answeredByBotId: null,
+    answeredAt: null, answerDeliveredAt: null, answerReadExternalContent: false, closeReason: null, createdAt: at(14, 50),
+    updatedAt: at(14, 50)
+  }
+}
+
+/** A run that stopped for a yes on its way, and brought forth a text. */
+export function workflowMatter(): PelagoMatterDetails {
+  return singleMatter({
+    ref: { kind: 'workflow', id: 'run-3' }, kind: 'workflow', title: '每日开店问候', asked: null, task: null, holder: null, parts: [],
+    events: [
+      fixtureEvent({
+        kind: 'sheet', who: '每日开店问候', at: at(9, 1), outcome: 'yes',
+        sheet: fixtureSheet({
+          action: 'pipeline.gate_approval', actorBotName: '每日开店问候', summary: '确认',
+          payloadJson: JSON.stringify({ title: '问候语可以发布吗？', prompt: '', pausedReason: 'human_approval' })
+        })
+      }),
+      fixtureEvent({ kind: 'step', who: '林知夏', at: at(9, 4), title: '写问候语', outcome: 'yes' })
+    ],
+    result: {
+      summary: [
+        '今天的开店问候语：', '**元旦快乐！新年第一杯咖啡，我们在店里等您。**', '备选两句：',
+        '- 新年新气象，第一杯我们请。', '- 早安，今天也要暖暖的。', '三句都不超过二十个字，可以直接发到朋友圈。'
+      ].join('\n\n'),
+      isCorrected: false
+    },
+    files: [], startedAt: at(9, 0), endedAt: at(9, 4), earlierRuns: { checked: 3, fine: 3 }
+  })
+}
+
+/** One part failed and its manager gave it to somebody else: nothing waits, and the failure still stands there. */
+export function handedOnAgainMatter(): PelagoMatterDetails {
+  const title = '后台统计三个月的杯数'
+  return saleMatter({
+    title: '杯数统计', state: 'running', othersRunning: 0,
+    asked: '让叶青把 NX4-tick.py 放在共享交付文件夹里运行十分钟，输出写到 tick-dd1.txt and tick-dd1-sub.txt，跑完以后把两个文件的行数告诉我。你不用等她，安排好以后先把“已安排”作为结果交给我。',
+    ownerWaits: { tasks: [], sheets: [], questions: [], schedules: [], workflows: [] },
+    parts: [
+      fixturePart({ title: '杯数统计', progress: waitsFor('何川') }),
+      fixturePart({ id: 'D-a', title, level: 1, who: '叶青', botId: 'ye', status: 'failed', error: '账号已没有额度' }),
+      fixturePart({ id: 'D-b', title, level: 1, who: '何川', botId: 'he' })
+    ],
+    events: [
+      fixtureEvent({ kind: 'handed_on', at: at(14, 9), to: '叶青', title }),
+      fixtureEvent({ kind: 'failed', at: at(14, 10), who: '叶青', title, note: '账号已没有额度' }),
+      fixtureEvent({ kind: 'handed_on', at: at(14, 10), to: '何川', title })
+    ],
+    files: []
   })
 }
