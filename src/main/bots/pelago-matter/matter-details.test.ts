@@ -202,9 +202,10 @@ describe.skipIf(process.platform === 'win32')('where a matter stands', () => {
     const c = await open()
     const top = await c.handOut(null, 'nora', 'Price list', c.works('top.txt'))
     await c.working(top.chat)
+    // From no chat: the one of the task has not read yet that it was sent back, and may not hand in for it.
     const report = (summary: string, correctionNote?: string) =>
       c.org.supervisor.report({
-        callerBot: c.bot('nora'), callerSessionId: top.chat, delegationId: top.delegationId, summary,
+        callerBot: c.bot('nora'), delegationId: top.delegationId, summary,
         result: { deliverablePaths: ['/shop/Prices.xlsx', '/shop/Prices.xlsx'] }, correctionNote
       })
     await report('First list.')

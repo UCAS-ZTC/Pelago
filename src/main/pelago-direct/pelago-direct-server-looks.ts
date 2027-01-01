@@ -24,7 +24,7 @@ export const namesServerSecret = (line: string): boolean =>
  *  null when a quote or a bracket is left open. */
 function partsOf(written: string): string[] | null {
   // `ls;` ends like `ls`.
-  const command = written.replace(/(?<=[^;&|\s])\s*;\s*$/, '')
+  const command = written.replace(/(?<=[^;&|\s\\])\s*;\s*$/, '')
   const parts: string[] = ['']
   let quote = ''
   let open = 0
@@ -33,6 +33,11 @@ function partsOf(written: string): string[] | null {
     const isStart = parts.at(-1)!.trim() === ''
     if (quote) {
       quote = ch === quote ? '' : quote
+    } else if (ch === '\\' && (command[i + 1] === ';' || command[i + 1] === '\\')) {
+      // `\;` ends what `find` starts and not the command.
+      parts[parts.length - 1] += `${ch}${command[i + 1]!}`
+      i += 1
+      continue
     } else if (ch === "'" || ch === '"') {
       quote = ch
     } else if (ch === '(' && isStart) {

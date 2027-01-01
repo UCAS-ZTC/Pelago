@@ -210,10 +210,15 @@ function wordsOf(command: string): string[] | null {
   return starred.every((word) => allowed?.test(word)) ? read.map((word) => word.replaceAll(STAR, '*')) : null
 }
 
+/** `-exec wc -l {} \;`: started for each file, and only tells how big, how old, how equal or of what kind it is. */
+const FIND_TELLS_RE =
+  /(?<=[ \t])-exec[ \t]+(?:(?:wc|ls|stat|du|md5sum|sha1sum|sha256sum|cksum)(?:[ \t]+-[a-zA-Z]+)*|file(?:[ \t]+-[bi]+)*)[ \t]+(?:\{\}|'\{\}'|"\{\}")[ \t]+(?:\\;|';'|";"|\+)(?=[ \t]|$)/g
+
 /** `\( -name a -o -name b \)` and `-printf '%p\n'` change nothing of what `find` does. */
 const withoutFindSigns = (command: string): string =>
   /^find[ \t]/.test(command)
     ? command
+        .replace(FIND_TELLS_RE, '-a')
         .replace(/(?<=[ \t])(?:\\[()]|'[()]'|"[()]")(?=[ \t]|$)/g, '-a')
         .replace(/(?<=[ \t])(?:\\?!|'!')(?=[ \t])/g, '-not')
         .replace(/(?<=[ \t]-printf[ \t]+)(?:'[\w%.:,;\\ \t@/|=-]*'|"[\w%.:,; \t@/|=-]*(?:\\[nt][\w%.:,; \t@/|=-]*)*")(?=[ \t]|$)/g, 'text')
