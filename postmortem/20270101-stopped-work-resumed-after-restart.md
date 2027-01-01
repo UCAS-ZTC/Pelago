@@ -5,7 +5,7 @@
 | **Date**             | `2027-01-01` |
 | **Severity**         | `P1` |
 | **Subsystem**        | Structured chat recovery / company tasks |
-| **Fix Commit(s)**    | the commit that adds this file |
+| **Fix Commit(s)**    | `a0b1b0de5` |
 | **Regression Fence** | `src/main/bots/bot-cut-work.test.ts`, `src/main/automations/automation-cut-work.test.ts` |
 
 ## 1. Symptom
