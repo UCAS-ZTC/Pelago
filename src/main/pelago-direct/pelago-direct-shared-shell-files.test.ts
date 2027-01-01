@@ -87,7 +87,7 @@ describe('what is read', () => {
       expect(look(`cp -r locked/. "${shared}/copy"`)).toMatchObject({ hasUnknown: true })
       expect(look(`rm -rf "${shared}/locked"`)).toMatchObject({ hasUnknown: true })
       expect(look(`rm "${shared}/locked/"*.txt`)).toMatchObject({ hasUnknown: true })
-      expect(look('rm -rf locked')).toBeNull()
+      expect(look('rm -rf locked')).toMatchObject({ losesOwn: true, ownDeletes: [] })
     } finally {
       chmodSync(join(home, 'locked', 'inner'), 0o700)
       chmodSync(join(shared, 'locked'), 0o700)

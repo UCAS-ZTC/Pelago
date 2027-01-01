@@ -13,6 +13,7 @@ import {
   canonicalSharedGuardKey,
   getInFlightOrRecentSharedAuthor
 } from './pelago-direct-shared-file-guard'
+import { MAX_SAVED, MAX_SAVED_BYTES } from './pelago-direct-shared-folder-listing'
 import { saveSharedFile, type SharedFileBefore } from './pelago-direct-shared-shell-gate'
 import type { DirectToolDispatchContext } from './pelago-direct-tool-dispatch-helpers'
 
@@ -31,9 +32,6 @@ export type SharedOutcome = { changed: string[]; changedWithoutCopy: string[] }
 
 const MAX_NOTED = 2000
 const MAX_FOLDERS = 1000
-/** A script may pick its files by a pattern that nobody can read, so all of an ordinary shared folder is saved. */
-const MAX_SAVED = 1000
-const MAX_SAVED_BYTES = 128 * 1024 * 1024
 const SAVED_AT_ONCE = 16
 /** Without its name in the command a file is saved only when that is quick. */
 const SMALL_FILE_BYTES = 2 * 1024 * 1024
@@ -92,7 +90,8 @@ async function textsOf(
   return [command, ...scripts].join('\n').toLowerCase()
 }
 
-/** What is saved before the command: the files it names whatever their size, then the small ones, smallest first. */
+/** What is saved before the command: the files it names whatever their size, then the small ones, smallest first. A
+ *  script may pick its files by a pattern that nobody can read, so all of an ordinary shared folder is saved. */
 function filesAtRisk(
   noted: ReadonlyMap<string, Noted>,
   isNamed: (file: Noted) => boolean,

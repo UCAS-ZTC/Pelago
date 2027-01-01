@@ -169,6 +169,7 @@ export function resolvePelagoCliCommand(args: readonly string[]): ResolvedPelago
     if (
       (key === 'orchestration send' ||
         key === 'orchestration reply' ||
+        key === 'orchestration request-show' ||
         key === 'orchestration worker-list') &&
       rest.some((word) => ORCHESTRATION_REMOTE_FLAG_RE.test(word))
     ) {

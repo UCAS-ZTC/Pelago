@@ -101,10 +101,12 @@ function opensAnotherPage(
   }
 }
 
+const isSwitch = ({ tag, inputType }: ControlledBrowserElementPreview): boolean =>
+  tag === 'input' && (inputType === 'checkbox' || inputType === 'radio')
+
 /** Nothing leaves the page until it is sent; switches outside a form usually work at once. */
 function onlyFillsIn(element: ControlledBrowserElementPreview): boolean {
-  const isSwitch = element.inputType === 'checkbox' || element.inputType === 'radio'
-  if (element.tag === 'textarea' || (element.tag === 'input' && !isSwitch)) {
+  if (element.tag === 'textarea' || (element.tag === 'input' && !isSwitch(element))) {
     return true
   }
   return (element.tag === 'select' || element.tag === 'input') && element.isInForm === true
@@ -134,6 +136,10 @@ export function isBrowserLook(input: {
   }
   if (opensAnotherPage(element, currentUrl, input)) {
     return true
+  }
+  // Ticking a box or choosing one of several is filling in, like typing. Where it may be an order it asks as before.
+  if (isSwitch(element)) {
+    return onlyFillsIn(element) && !isAtCheckout && !labelPays(label)
   }
   // "Next" below a filled-in form sends it.
   return (

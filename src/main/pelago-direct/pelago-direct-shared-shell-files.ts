@@ -2,7 +2,9 @@
 // `Move-Item S/a.txt S/old/`, `rm S/a.txt`, `echo x > S/a.txt`. Read from the disk as it is before the command runs.
 import { basename, dirname, join, resolve } from 'node:path'
 import { isPathWithinFolderCaseAware } from '../bots/pelago-registered-project-filter'
+import { isNameList } from './pelago-direct-boundary-delete'
 import { commandReadings, type ShellCommand } from './pelago-direct-command-words'
+import { type OwnFolderLoss, OwnLosses } from './pelago-direct-own-folder-delete'
 import { ownFilesReplacedBy } from './pelago-direct-own-folder-work'
 import { isPlainOwnHomeFile } from './pelago-direct-own-delete-parse'
 import { type DirectReadScope, isEmployeeHome } from './pelago-direct-plain-read'
@@ -24,6 +26,10 @@ export type SharedShellFiles = {
   edits: string[]
   /** The employee's own working files that it deletes in its own folder, or puts back to an earlier state. */
   ownDeletes: string[]
+  /** Folders of its own that it deletes, and names that are gone already, with every file in them. */
+  ownFolders: OwnFolderLoss[]
+  /** Something of its own goes that cannot be saved, or that is more than ordinary work. */
+  losesOwn: boolean
   /** A folder with too many files or one that cannot be read, or a name that is known only while it runs. */
   hasUnknown: boolean
 }
@@ -42,8 +48,8 @@ const VALUE_FLAG_RE = /^-(?:filter|include|exclude|erroraction|ea|encoding|value
 type Named = { from: string[]; to: string | null }
 
 /** `'a','b'` reaches here as `a,b` or as `a,` and `b`. */
-const splitList = (word: string): string[] =>
-  word.includes(',') && (word.endsWith(',') || /[\\/]/.test(word))
+const splitList = (word: string, isDelete: boolean): string[] =>
+  (isDelete ? isNameList(word) : word.includes(',') && (word.endsWith(',') || /[\\/]/.test(word)))
     ? word.split(',').filter(Boolean)
     : [word]
 
@@ -64,7 +70,7 @@ function namedPaths({ program, args }: ShellCommand): Named {
       !arg.startsWith('-') &&
       !(isWindows && /^\/[a-z+:\d-]+$/i.test(arg))
     ) {
-      from.push(...splitList(arg))
+      from.push(...splitList(arg, DELETES.has(program)))
     }
   }
   const takesTarget = COPIES.has(program) || MOVES.has(program) || RENAMES.has(program)
@@ -105,6 +111,8 @@ export function sharedShellFiles(
   const takes = new Set<string>()
   const edits = new Set<string>()
   const ownDeletes = new Set<string>()
+  const ownFolders = new Map<string, OwnFolderLoss>()
+  let losesOwn = false
   let hasUnknown = false
   const isInside = isPathWithinFolderCaseAware
   const isShared = (path: string): boolean =>
@@ -115,6 +123,7 @@ export function sharedShellFiles(
 
   for (const { commands } of commandReadings(command)) {
     let folder = resolve(home, cwd ?? '.')
+    const losses = new OwnLosses(scope)
     const placeOf = (word: string): string | null =>
       /[$%\x60]|^~/.test(word) ? null : resolve(folder, word)
     for (const part of commands) {
@@ -127,6 +136,8 @@ export function sharedShellFiles(
         const place = placeOf(target)
         if (place && isShared(place)) {
           ;(replaces(command, target) ? puts : edits).add(place)
+        } else if (place) {
+          losses.writes(place)
         }
       }
       const outputs = outputsOf(part)
@@ -146,10 +157,17 @@ export function sharedShellFiles(
       const targetIsFolder =
         target !== null && (kindOf(target) === 'folder' || /[\\/]$/.test(to!))
       const takesAway = isMove || DELETES.has(program)
+      // A file whose own name has a comma in it is not the files that the name was taken for.
+      losesOwn ||=
+        DELETES.has(program) &&
+        part.args.some((word) => isNameList(word) && !word.endsWith(',') && kindOf(placeOf(word) ?? '') !== 'none')
       for (const word of from) {
         const place = placeOf(word)
         if (place === null) {
           hasUnknown ||= target !== null && isShared(target)
+          if (isMove) {
+            losses.movesUnknown()
+          }
           continue
         }
         const goesToShared = target !== null && isShared(target)
@@ -163,8 +181,15 @@ export function sharedShellFiles(
           const isTaken = takesAway && isShared(source)
           const base = RENAMES.has(program) ? join(dirname(source), basename(to ?? '')) : target
           const isPut = base !== null && !DELETES.has(program) && isShared(base)
-          if (DELETES.has(program) && kind === 'file' && isPlainOwnHomeFile(source, scope)) {
-            ownDeletes.add(source)
+          if (DELETES.has(program)) {
+            losses.deletes(source)
+            if (kind === 'file' && isPlainOwnHomeFile(source, scope)) {
+              ownDeletes.add(source)
+            }
+          } else if (base !== null) {
+            losses.puts(source, targetIsFolder && !RENAMES.has(program) ? join(base, basename(source)) : base, isMove)
+          } else if (isMove) {
+            losses.movesUnknown()
           }
           if (!isTaken && !isPut) {
             continue
@@ -187,14 +212,22 @@ export function sharedShellFiles(
         }
       }
     }
+    const own = losses.result(commands)
+    own.folders.forEach((loss) => ownFolders.set(loss.path, loss))
+    own.replaced.forEach((file) => ownDeletes.add(file))
+    losesOwn ||= own.isLasting
   }
+  const ownFolderList = [...ownFolders.values()]
+  ownFolderList.forEach(({ files }) => files.forEach((file) => ownDeletes.add(file)))
   const changedInPlace = [...edits].filter((place) => kindOf(place) === 'file' && !puts.has(place))
-  return puts.size + takes.size + ownDeletes.size + changedInPlace.length > 0 || hasUnknown
+  return puts.size + takes.size + ownDeletes.size + ownFolders.size + changedInPlace.length > 0 || losesOwn || hasUnknown
     ? {
         puts: [...puts],
         takes: [...takes],
         edits: changedInPlace,
         ownDeletes: [...ownDeletes],
+        ownFolders: ownFolderList,
+        losesOwn,
         hasUnknown
       }
     : null

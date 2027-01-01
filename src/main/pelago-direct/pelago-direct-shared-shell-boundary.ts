@@ -30,6 +30,7 @@ export function withSharedFiles(
   const deleted = ownerSaidSoRequest?.requiredDestinations ?? []
   const isAllOwn =
     boundary === 'lasting_delete' &&
+    shared.losesOwn !== true &&
     deleted.length > 0 &&
     deleted.every(({ primary }) => own.has(primary))
   return isAllOwn ? { ...classified, takesOnlyOwn: true } : classified

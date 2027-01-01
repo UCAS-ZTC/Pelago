@@ -6,12 +6,14 @@ import { fileArguments } from './pelago-direct-command-data'
 import { programNeedsAnswer } from './pelago-direct-command-programs'
 import { reachesProtectedPlace } from './pelago-direct-command-reach'
 import { commandReadings, type ShellCommand } from './pelago-direct-command-words'
+import { isOrdinaryDatabaseFile } from './pelago-direct-database-names'
 import {
   type DirectReadScope,
   allLookFolders,
   hasShortNameSegment,
   hasUnsafeWindowsSegment,
   isEmployeeHome,
+  isPlainEmployeeFile,
   isProtectedDirectRead,
   isProtectedPlace,
   pathMatchesAllowedFile
@@ -134,7 +136,9 @@ export function isSensitiveOrOutsidePathText(
     }
   }
   if (options.strictPathArg && hasUnsafeWindowsSegment(slashed.replace(/^[a-z]:/i, ''))) { return true }
-  if (isSensitiveWorkspaceSecretPath(slashed)) {
+  const isOwnDatabase =
+    isOrdinaryDatabaseFile(slashed) && isPlainEmployeeFile(posix.join(normPosixPath(cwd || homeRoot || '.'), slashed), scope)
+  if (isSensitiveWorkspaceSecretPath(slashed) && !isOwnDatabase) {
     return !(!options.strictPathArg && slashed.toLowerCase() === 'credentials' && !slashed.includes('/'))
   }
   return false

@@ -1,6 +1,7 @@
 // Direct policy classifier, sandboxed executor, and concise post-write undo hint for `undo_file_change`.
 import { posix } from 'node:path'
 export { PELAGO_DIRECT_UNDO_FILE_TOOL } from '../pelago-tools'
+import { isSecretWorkFile } from './pelago-direct-database-names'
 import { isSensitiveWorkspaceSecretPath } from './pelago-direct-tool-registry'
 import { hasProtectedWritableExternalPath } from './pelago-direct-writable-allowlist'
 import { isProtectedPlace, type DirectReadScope } from './pelago-direct-plain-read'
@@ -46,7 +47,7 @@ export function isUndoProtectedPath(rawPath: string, scope: DirectReadScope): bo
   }
   const rel = relativeToAuthorizedRoots(trimmed, scope)
   if (rel !== null) {
-    return hasProtectedWritableExternalPath(rel) || isSensitiveWorkspaceSecretPath(rel)
+    return hasProtectedWritableExternalPath(rel) || isSecretWorkFile(rel)
   }
   const normalized = toPosixNoTrailing(trimmed)
   return isSensitiveWorkspaceSecretPath(normalized) && !scope.launchDirectory

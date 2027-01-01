@@ -7,7 +7,7 @@ import { meantPelagoCommands } from './pelago-cli-command-catalog'
 import { isShell } from './pelago-direct-command-nesting'
 import { reachesProtectedPlace } from './pelago-direct-command-reach'
 import { commandReadings, type ShellCommand } from './pelago-direct-command-words'
-import { type HandBackLook, type HandBackRow, plainWordRows } from './pelago-direct-hand-back-plain-words'
+import { cut, type HandBackLook, type HandBackReason, type HandBackRow, plainWordRows, serverReason } from './pelago-direct-hand-back-plain-words'
 import { allLookFolders, type DirectReadScope, sharedReadFolders } from './pelago-direct-plain-read'
 import { looksUpFilledInName } from './pelago-direct-program-classes'
 import { EMPLOYEE_IDENTITY_PATH_RE } from './pelago-direct-script-boundary'
@@ -23,9 +23,8 @@ const START = 'Nothing of this was run, and your owner was not asked.'
 const END =
   'If it cannot be done like that, find another way, or say in your report in one plain sentence which step was not done.'
 
-type Reason = { what: string; how: string }
+type Reason = HandBackReason
 
-const cut = (text: string): string => text.replace(/\s+/g, ' ').replace(/^(.{87}).{4,}$/, '$1...')
 const said = ({ what, how }: Reason): string => `${START} ${what} ${how} ${END}`
 
 const PASSWORDS: Reason = {
@@ -276,14 +275,8 @@ export function handBackWords(
   scope: DirectReadScope
 ): string {
   if (request.action === 'exec.server') {
-    return said(
-      namesServerSecret(request.command ?? request.argsPreview)
-        ? PASSWORDS
-        : {
-            what: `Whether \`${cut(request.command ?? '')}\` only looks at the server cannot be told.`,
-            how: 'Look with plain commands and full paths, joined by && (ls, cat, wc -l, stat, cmp). Make a change in a command of its own, such as cp or mkdir.'
-          }
-    )
+    const command = request.command ?? ''
+    return said(namesServerSecret(command || request.argsPreview) ? PASSWORDS : serverReason(command))
   }
   if (request.command?.trim()) {
     return said(reasonOf(request.command.trim(), scope, request.cwd))
@@ -308,8 +301,9 @@ export function outsidePlaceWords(path: string, scope: DirectReadScope): string 
 
 /** One question for all of them, not one for each. */
 export function othersFilesWords(path: string): string {
+  const form = /^[a-z]:/i.test(path) ? `Remove-Item -LiteralPath "${path}","<the next one>"` : `rm "${path}" "<the next one>"`
   return said({
     what: `${path} is not yours alone, so your owner decides about it.`,
-    how: `Name every file you mean to delete in one shell command, and they are asked once for all: rm "${path}" "<the next one>".`
+    how: `Name every file you mean to delete in one shell command, and they are asked once for all: ${form}.`
   })
 }

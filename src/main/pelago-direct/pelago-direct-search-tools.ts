@@ -13,6 +13,8 @@ import {
   resolveSandboxedDirPath,
   toDisplayRelPath
 } from './pelago-direct-path-sandbox'
+import { isOrdinaryDatabaseFile } from './pelago-direct-database-names'
+import { isCompanySharedFolder, isEmployeeHome } from './pelago-direct-plain-read'
 import { getSessionWorkspaceBridge, noFilesText } from './workspace-bridge/direct-workspace-bridge'
 import {
   EXTERNAL_SEARCH_EXCLUDE_PATTERN,
@@ -161,6 +163,8 @@ export async function execDirectListFiles(
     return { text: `list_files failed: ${errText}`, isError: true }
   }
   const prefix = displayPath === '.' ? '' : `${displayPath}/`
+  // A project or another program may keep anything in a database; an employee's own is its work.
+  const isWorkFolder = isExternalReadonly ? isCompanySharedFolder(realRoot) : isEmployeeHome(realRoot)
   let skippedSensitive = 0
   const present = rawStdout
     .split(/\r?\n/)
@@ -170,8 +174,9 @@ export async function execDirectListFiles(
     .map((line) => `${prefix}${line}`)
     .filter((line) => {
       if (
-        isSensitiveWorkspaceSecretPath(line) ||
-        (isExternalReadonly && hasSensitiveExternalRelativePath(line))
+        !(isWorkFolder && isOrdinaryDatabaseFile(line)) &&
+        (isSensitiveWorkspaceSecretPath(line) ||
+          (isExternalReadonly && hasSensitiveExternalRelativePath(line)))
       ) {
         skippedSensitive += 1
         return false

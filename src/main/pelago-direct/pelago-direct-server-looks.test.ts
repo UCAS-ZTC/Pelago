@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { isServerLook } from './pelago-direct-server-looks'
+import { isServerLook, namesServerSecret, plainServerSteps, serverWorkKind, unplainServerPart } from './pelago-direct-server-looks'
 
 describe('a look at a server', () => {
   it.each([
@@ -34,4 +34,68 @@ describe('a look at a server', () => {
     'cat /etc/shadow', 'cat /root/.ssh/id_rsa', 'cat /srv/app/.env', 'cat /proc/1/environ', 'cat ~/.bash_history',
     'cat /root/.bash_history', 'head /root/.my.cnf', 'grep -r password /srv', 'grep -Rn key /etc', 'ls /srv | cat /srv/tls/site.key'
   ])('not, for what it would show: %s', (command) => expect(isServerLook(command)).toBe(false))
+})
+
+describe('a line of looks', () => {
+  it.each([
+    '/bin/uname -a && /usr/bin/whoami && /bin/pwd && /bin/ls -la /home/agent && /usr/bin/uptime',
+    'uname -a; cat /etc/os-release | head -3; df -h; free -m; whoami; id; ls -la ~',
+    'ps aux 2>&1 | head -50; echo ---NET---; (ss -tulpn 2>/dev/null || netstat -tulpn 2>/dev/null) | head -30; echo ---PKG---; (dpkg -l 2>/dev/null | wc -l); echo ---UPD---; apt list --upgradable 2>/dev/null | wc -l',
+    'command -v tar && tar --version | head -1',
+    'ls -la /home/agent/ && which python3 python node nginx caddy 2>/dev/null; echo "---"',
+    'ls -la /etc/cron.d/ 2>/dev/null; crontab -l 2>/dev/null; (last -a 2>/dev/null | head; w 2>/dev/null)',
+    'ls /srv\n\ndf -h\necho done;',
+    'cat ~/orders.csv'
+  ])('runs: %s', (command) => expect([command, serverWorkKind(command)]).toEqual([command, 'look']))
+
+  // Freer than before is only what stands above; each of these still asks, is handed back or stays closed.
+  it.each([
+    '(ls; rm x)', '(rm x)', 'ls; (cd /srv && rm x)', '(ls) > /etc/motd', '(ls) 2>/tmp/x', '(ls', 'ls)', '(ls)(rm x)', '((rm x))', 'f() { rm x; }; f',
+    'ls\nrm x', 'ls;\nrm x', 'echo a\nrm x', 'echo "a\nb"\nrm x', "echo 'a'\nreboot", 'ls \\\nrm x', 'ls #\nrm x',
+    '/tmp/ls', '/home/me/bin/ls', '/bin/../tmp/ls', '/usr/bin/../../tmp/ls', '/usr/local/bin/ls', '/bin/rm x', '/usr/bin/env', '/bin/sh -c ls',
+    'command rm x', 'command -p ls', 'command -v $(rm x)', 'tar --version; tar xf a.tar', 'tar xf a --version', 'deploy --version', './tar --version', 'reboot --version',
+    'crontab -r', 'crontab -l | crontab -', 'crontab new', 'dpkg -i a.deb', 'dpkg --purge x', 'apt list; apt install x', 'apt upgrade', 'rpm -e x', 'rpm -qa --eval %{x}',
+    'ls | tee x', 'ls | xargs rm', 'find ~ -delete', 'find ~ -exec cat {} +', 'sed -i s/a/b/ x', 'ls ~root', 'cat ~/*', 'ls > ~/x', 'ls 2> ~/x', 'ls >& x', 'echo $HOME', 'echo "$(id)"', 'printf "`id`"',
+    'sudo ls', 'sudo -n true', 'ls && curl ifconfig.me', 'nc -l 80', 'ls & reboot', 'ls && reboot'
+  ])('is no look: %s', (command) => expect([command, serverWorkKind(command)]).not.toEqual([command, 'look']))
+
+  it.each([
+    'printenv', 'env', '/usr/bin/env', 'ls; env', 'env | grep KEY', 'sudo printenv', 'export -p', 'set', '(env)', 'echo `env`', 'ls && printenv HOME',
+    'cat ~/.ssh/id_rsa', 'cat ~/.env', '/bin/cat /etc/shadow', '(cat /srv/app/.env)', 'ls\ncat /proc/1/environ', 'cat ~/.bash_history', 'tar --version; cat /root/.my.cnf'
+  ])('stays closed for everybody: %s', (command) => {
+    expect(isServerLook(command)).toBe(false)
+    expect(namesServerSecret(command)).toBe(true)
+  })
+
+  it('does not take an ordinary name for the settings of a program', () => {
+    for (const command of ['ls env', 'cat /srv/env/readme.txt', 'echo "env"', 'cd /srv/set && ls', 'grep export notes.txt']) {
+      expect([command, namesServerSecret(command)]).toEqual([command, false])
+    }
+  })
+
+  it('names the one part that is no plain look', () => {
+    expect(unplainServerPart('uname -a; sudo -n true 2>&1 && echo OK; ls')).toBe('sudo -n true 2>&1')
+    expect(unplainServerPart('ls; curl -s ifconfig.me 2>/dev/null || echo no')).toBe('curl -s ifconfig.me 2>/dev/null')
+    expect(unplainServerPart('rm x')).toBeNull()
+    expect(unplainServerPart('ls')).toBeNull()
+  })
+
+  it('reads the steps of a change only where no bracket hides the folder', () => {
+    expect(plainServerSteps('cp a.csv b.csv && ls')).toHaveLength(1)
+    expect(plainServerSteps('(cd /srv; ls); cp a.csv b.csv')).toBeNull()
+    expect(plainServerSteps('cp a.csv b.csv; echo ok\nreboot')).toBeNull()
+  })
+
+  it.each([
+    'rpm -qa --pipe sh',
+    'rpm -q --pipe rm x',
+    'dpkg -l --no-pager-x',
+    'apt list -c evil.conf',
+    'which --tty-only x',
+    'command -v -p x',
+    'grep -n password /etc/mysql/my.cnf',
+    'cat /etc/mysql/debian.cnf'
+  ])('takes a flag nobody listed, or a file that holds a password, for no look: %s', (command) => {
+    expect(isServerLook(command)).toBe(false)
+  })
 })
