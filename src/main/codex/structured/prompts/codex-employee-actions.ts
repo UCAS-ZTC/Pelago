@@ -26,6 +26,7 @@ import {
   codexItemAction,
   readCodexEmployeeAction
 } from './codex-employee-action-reader'
+import { CodexCommandSandboxes } from './codex-command-sandbox'
 import { routeCodexEmployeeUserInput } from './codex-employee-question-bridge'
 import { CODEX_MCP_ELICITATION_METHOD, CODEX_USER_INPUT_METHOD } from './codex-prompt-registry'
 
@@ -41,7 +42,10 @@ export class CodexEmployeeActions {
   private readonly bySession = new WeakMap<CodexSession, SessionWork>()
   private readonly reviews = new Set<Review>()
 
-  constructor(private readonly desk: () => EmployeeActionDesk | undefined) {}
+  constructor(
+    private readonly desk: () => EmployeeActionDesk | undefined,
+    private readonly sandboxes = new CodexCommandSandboxes()
+  ) {}
 
   private workOf(session: CodexSession): SessionWork {
     let work = this.bySession.get(session)
@@ -95,6 +99,10 @@ export class CodexEmployeeActions {
       }
       return
     }
+    if (method === 'turn/started' && desk.covers(sessionId)) {
+      this.sandboxes.learn(session)
+      return
+    }
     if (method === 'mcpServer/startupStatus/updated') {
       const server = readString(record, 'name')
       if (server && record.status === 'failed' && desk.covers(sessionId)) {
@@ -129,7 +137,7 @@ export class CodexEmployeeActions {
     }
     const { running, finished } = this.workOf(session)
     if (method === 'item/started') {
-      running.set(id, item)
+      running.set(id, { ...item, announcedAt: Date.now() })
       return
     }
     if (finished.get(id)) {
@@ -154,9 +162,7 @@ export class CodexEmployeeActions {
         callId: id,
         folder: folderOf(session),
         action,
-        // Without full access, Codex runs unasked commands in a read-only sandbox; fileChange items mutate files even in accept-edits.
-        isReadOnlyUnlessAsked:
-          mergedItem.type !== 'fileChange' && /^(?:ask|accept-edits)$/.test(permissionOf(session)),
+        ...this.sandboxes.ofUnasked(session, permissionOf(session), mergedItem, known.announcedAt),
         failed:
           mergedItem.status !== 'completed' ||
           (typeof mergedItem.exitCode === 'number' && mergedItem.exitCode !== 0),
@@ -206,7 +212,7 @@ export class CodexEmployeeActions {
       if (!taken) { this.reviews.delete(review) }
       return taken
     }
-    const read = readCodexEmployeeAction(request, asMap(this.workOf(session).running))
+    const read = readCodexEmployeeAction(request, new Map(this.workOf(session).running.entries()))
     if (!read) {
       return false
     }
@@ -306,12 +312,6 @@ function permissionOf(session: CodexSession): AgentChatPermissionChoice {
 
 function folderOf(session: CodexSession): string {
   return session.permissions?.cwd ?? ''
-}
-
-function asMap(
-  running: BoundedMap<string, Record<string, unknown>>
-): ReadonlyMap<string, Record<string, unknown>> {
-  return new Map(running.entries())
 }
 
 /** Only ever for this one call: never "for this session". */

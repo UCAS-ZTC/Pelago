@@ -4,6 +4,7 @@ import { join } from 'node:path'
 import { expect, it, vi } from 'vitest'
 import type { EmployeeActionAnswer, EmployeeActionRequest } from '../../../employee-actions/employee-action'
 import type { CodexSession } from '../session-lifecycle/codex-structured-session-state'
+import { CodexCommandSandboxes } from './codex-command-sandbox'
 import { CodexEmployeeActions } from './codex-employee-actions'
 
 function bench(readOnly: 'look-around' | null = null) {
@@ -17,7 +18,7 @@ function bench(readOnly: 'look-around' | null = null) {
       return new Promise((resolve) => (settle = resolve))
     },
     ended
-  }))
+  }), new CodexCommandSandboxes('linux'))
   const respond = vi.fn()
   const request = vi.fn().mockResolvedValue({})
   const session = {
@@ -82,14 +83,44 @@ it('closes a sheet nobody waits for: the turn ended, Codex took the request back
   }
 })
 
-it('reports what ended, and that an unasked command could change nothing', () => {
+it('reports what ended; an unasked command could change nothing once Codex has a sandbox, and not before', async () => {
   const { actions, session, ended } = bench()
-  const item = { id: 'i1', type: 'commandExecution', command: 'ls', status: 'inProgress' }
-  actions.observe('chat-1', session, 'item/started', { item })
-  actions.observe('chat-1', session, 'item/completed', { item: { ...item, status: 'completed', exitCode: 0 } })
-  expect(ended).toHaveBeenCalledWith(
-    expect.objectContaining({ callId: 'i1', failed: false, isReadOnlyUnlessAsked: true })
-  )
+  Object.assign(session, { codexHome: await mkdtemp(join(tmpdir(), 'codex-home-')) })
+  const report = (id: string): unknown => {
+    const item = { id, type: 'commandExecution', command: 'ls', status: 'inProgress' }
+    actions.observe('chat-1', session, 'item/started', { item })
+    actions.observe('chat-1', session, 'item/completed', { item: { ...item, status: 'completed', exitCode: 0 } })
+    return ended.mock.lastCall?.[0]
+  }
+  expect(report('i1')).toMatchObject({ callId: 'i1', failed: false, unaskedSince: expect.any(Number) })
+  // A card in the chat may be open for an hour before the command runs.
+  vi.useFakeTimers({ now: 1_000_000, toFake: ['Date'] })
+  const waited = { id: 'i0', type: 'commandExecution', command: 'ls' }
+  actions.observe('chat-1', session, 'item/started', { item: waited })
+  vi.setSystemTime(5_000_000)
+  actions.observe('chat-1', session, 'item/completed', {
+    item: { ...waited, status: 'completed', exitCode: 0, durationMs: 2_000 }
+  })
+  vi.useRealTimers()
+  expect(ended.mock.lastCall?.[0]).toMatchObject({ callId: 'i0', unaskedSince: 4_997_000 })
+  actions.observe('chat-1', session, 'turn/started', { turn: { id: 'turn-1' } })
+  let count = 1
+  await expect.poll(() => report(`i${(count += 1)}`)).toMatchObject({ isReadOnlyUnlessAsked: true })
+})
+
+it('reports full access and other tools than commands as before', () => {
+  const { actions, session, ended } = bench()
+  const report = (item: Record<string, unknown>): unknown => {
+    actions.observe('chat-1', session, 'item/started', { item })
+    actions.observe('chat-1', session, 'item/completed', { item: { ...item, status: 'completed', exitCode: 0 } })
+    return ended.mock.lastCall?.[0]
+  }
+  const tool = report({ id: 't1', type: 'mcpToolCall', server: 'shop', tool: 'list_orders', arguments: {} })
+  Object.assign(session, { permissions: { acquiredMode: 'full-access', cwd: '/h' } })
+  for (const result of [tool, report({ id: 'i1', type: 'commandExecution', command: 'ls' })]) {
+    expect(result).not.toHaveProperty('unaskedSince')
+    expect(result).not.toHaveProperty('isReadOnlyUnlessAsked')
+  }
 })
 
 it('passes on to the model what was put right after a command', async () => {
@@ -128,7 +159,6 @@ it('reports unasked fileChange items in accept-edits as writable with merged dif
     expect.objectContaining({
       callId: 'fc1',
       failed: false,
-      isReadOnlyUnlessAsked: false,
       fileChanges: [
         {
           kind: 'codex_change',

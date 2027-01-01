@@ -242,6 +242,7 @@ export async function createCompanyBench() {
     store,
     org,
     runtime,
+    desk,
     sheets,
     told,
     run,

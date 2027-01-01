@@ -17,7 +17,7 @@ import { MAX_SAVED, MAX_SAVED_BYTES } from './pelago-direct-shared-folder-listin
 import { saveSharedFile, type SharedFileBefore } from './pelago-direct-shared-shell-gate'
 import type { DirectToolDispatchContext } from './pelago-direct-tool-dispatch-helpers'
 
-type Noted = { path: string; stamp: string; size: number }
+type Noted = { path: string; stamp: string; size: number; changedAt: number; bornAt: number }
 /** Whose it was before the command, and a free name beside it. */
 type Saved = SharedFileBefore & { isOwn: boolean; author?: string | null; freeName?: string }
 export type SharedWatch = {
@@ -69,7 +69,9 @@ async function noteFolders(
         noted.set(canonicalSharedGuardKey(path), {
           path,
           stamp: `${info.size}:${info.mtimeMs}`,
-          size: info.size
+          size: info.size,
+          changedAt: Math.max(info.mtimeMs, info.ctimeMs),
+          bornAt: info.birthtimeMs
         })
       }
     })
@@ -150,6 +152,26 @@ export async function watchSharedFolders(
     }
   )
   return { since, noted, saved, expected }
+}
+
+/** For a command that was heard of only after it had begun: the older files that changed since then. Nothing could be
+ *  saved, and a file that is gone is not seen. */
+export async function watchSharedAfterwards(
+  since: number,
+  ctx: DirectToolDispatchContext
+): Promise<SharedWatch | null> {
+  const folders = ctx.writableAllowedDirs ?? []
+  if (folders.length === 0 || ctx.permissionMode === 'full-access') {
+    return null
+  }
+  const { noted } = await noteFolders(folders)
+  const changed = [...noted].filter(([, file]) => file.changedAt >= since && file.bornAt < since)
+  return {
+    since,
+    noted: new Map(changed.map(([key, file]) => [key, { ...file, stamp: 'unknown' }])),
+    saved: new Map(),
+    expected: new Set()
+  }
 }
 
 const lookAt = (absPath: string, ctx: DirectToolDispatchContext) => ({
