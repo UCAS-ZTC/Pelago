@@ -240,8 +240,7 @@ export class PelagoOrgHost {
   listTaskWaits = async () => ((await this.hasActiveStore()) ? this.store().listTaskWaits() : [])
   listDelegationQuestions = async (filter: Parameters<PelagoOrgRemote['listDelegationQuestions']>[0] = {}) =>
     (await this.hasActiveStore()) ? this.store().listDelegationQuestions(filter) : []
-  getDelegationQuestion = async (questionId: string) =>
-    (await this.hasActiveStore()) ? this.store().getDelegationQuestion(questionId) : null
+  getDelegationQuestion = async (questionId: string) => (await this.hasActiveStore()) ? this.store().getDelegationQuestion(questionId) : null
   listDelegationsKeyset = this.taskReads.listKeyset
   listDepartmentsCached(): readonly PelagoDepartmentRecord[] {
     return this.departmentsByPath.get(pelagoOrgStoreFile(getProfileUserDataPath())) ?? []
