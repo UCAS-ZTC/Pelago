@@ -15,7 +15,10 @@ export function intersectTaskWithParentPlaces(
   parentPlaces: readonly ResolvedOwnerNamedPlace[],
   platform: NodeJS.Platform
 ): ResolvedOwnerNamedPlace[] {
-  const parentDirs = parentPlaces.filter((p) => p.kind === 'dir').map((p) => resolve(p.path))
+  const dirsOf = (places: readonly ResolvedOwnerNamedPlace[]): string[] =>
+    places.filter((p) => p.kind === 'dir').map((p) => resolve(p.path))
+  const parentDirs = dirsOf(parentPlaces)
+  const parentWritableDirs = dirsOf(parentPlaces.filter((p) => p.fileEditAllowed !== false))
   const parentEditableFiles = new Set(
     parentPlaces
       .filter((p) => p.kind === 'file' && p.fileEditAllowed !== false)
@@ -30,8 +33,10 @@ export function intersectTaskWithParentPlaces(
   for (const taskPlace of taskPlaces) {
     const abs = resolve(taskPlace.path)
     if (taskPlace.kind === 'dir') {
-      if (parentDirs.some((dir) => isDescendantOrEqual(abs, dir))) {
+      if (parentWritableDirs.some((dir) => isDescendantOrEqual(abs, dir))) {
         allowed.push(taskPlace)
+      } else if (parentDirs.some((dir) => isDescendantOrEqual(abs, dir))) {
+        allowed.push({ ...taskPlace, fileEditAllowed: false })
       }
       continue
     }
@@ -53,6 +58,11 @@ export function intersectTaskWithParentPlaces(
   }
   return allowed
 }
+
+/** Everybody on an order is given the owner's own words, so what these name may be looked at, even where a manager forgot
+ *  to hand it on. Writing there still takes a task that says so. */
+export const onlyToRead = (places: readonly ResolvedOwnerNamedPlace[]): ResolvedOwnerNamedPlace[] =>
+  places.map((place) => ({ ...place, fileEditAllowed: false }))
 
 export async function resolveDelegationParentSessionId(
   delegation: PelagoDelegationRecord,

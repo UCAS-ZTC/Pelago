@@ -9,6 +9,7 @@ import { parsePelagoApprovalPayload } from '../../../shared/ztc-bots/pelago-appr
 import { getStructuredAgentSessionHost } from '../../native-chat/agent-session-wire/host/structured-agent-session-registry'
 import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
 import { mainSessionOf } from '../pelago-model-routing/pelago-model-subrun-slots'
+import { ownerWordsOfOrder } from '../pelago-org/pelago-order-original'
 import { reverifyOwnerNamedPlace } from './owner-named-path-extract'
 import {
   isForbiddenOwnerNamedPath,
@@ -180,6 +181,7 @@ function resolveNamedPlaces(
         .store()
         .getDelegation(delegationId)
         .catch(() => null),
+    ownerWordsOfOrder: async (delegation) => ownerWordsOfOrder(runtime.pelagoOrg.store(), delegation),
     policyOptions
   })
 }

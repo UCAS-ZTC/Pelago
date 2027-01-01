@@ -29,6 +29,7 @@ import type { ExternalWriteScope } from './owner-named-write-policy'
 import {
   intersectTaskWithParentPlaces,
   MAX_DELEGATION_INHERITANCE_DEPTH,
+  onlyToRead,
   resolveDelegationParentSessionId
 } from './owner-named-places-delegation'
 
@@ -56,6 +57,8 @@ export type OwnerNamedPlacesCollectorDeps = {
   readJournal: (sessionId: string) => Promise<OwnerNamedJournalReads | null>
   findDelegationForSession?: (sessionId: string) => Promise<PelagoDelegationRecord | null>
   getDelegation?: (delegationId: string) => Promise<PelagoDelegationRecord | null>
+  /** What the owner said about the order a task belongs to, as everybody at work on it reads it. */
+  ownerWordsOfOrder?: (delegation: PelagoDelegationRecord) => Promise<readonly string[]>
   policyOptions?: OwnerNamedPathPolicyOptions
 }
 
@@ -252,7 +255,8 @@ export async function collectDirectOwnerNamedPlaces(
 /**
  * Resolves all owner-named places effective in `sessionId`:
  * - paths directly typed by the owner in `sessionId`, plus
- * - for delegated tasks, `(paths in task title/body/acceptanceCriteria) ∩ (issuer's effective owner-named places)`.
+ * - for delegated tasks, `(paths in task title/body/acceptanceCriteria) ∩ (issuer's effective owner-named places)`, plus
+ * - only to read, what the owner's own words of the order name, within the same places of the issuer.
  */
 export async function resolveEffectiveOwnerNamedPlaces(
   sessionId: string,
@@ -287,9 +291,11 @@ export async function resolveEffectiveOwnerNamedPlaces(
   const taskTexts = [delegation.title, delegation.body, delegation.acceptanceCriteria ?? ''].filter(
     (part) => part.trim().length > 0
   )
-  const taskPlaces = await extractPlacesFromTexts(taskTexts, deps.policyOptions, [])
+  const ownerWords = (await deps.ownerWordsOfOrder?.(delegation).catch(() => [])) ?? []
   const platform = deps.policyOptions?.platform ?? process.platform
-  const inherited = intersectTaskWithParentPlaces(taskPlaces, parentPlaces, platform)
+  const within = async (texts: readonly string[]): Promise<ResolvedOwnerNamedPlace[]> =>
+    intersectTaskWithParentPlaces(await extractPlacesFromTexts(texts, deps.policyOptions, []), parentPlaces, platform)
+  const inherited = [...(await within(taskTexts)), ...onlyToRead(await within(ownerWords))]
   const combined = new Map<string, ResolvedOwnerNamedPlace>()
   for (const entry of [...ownPlaces, ...inherited]) {
     if (combined.size >= MAX_OWNER_NAMED_PLACES_PER_SESSION) {

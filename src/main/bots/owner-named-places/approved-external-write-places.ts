@@ -174,14 +174,10 @@ export function buildExternalWriteScope(
   const ownerNamedDirs: string[] = []
   const ownerNamedFiles: string[] = []
   for (const place of namedPlaces) {
-    if (place.wasSymlink) {
+    if (place.wasSymlink || place.fileEditAllowed === false) {
       continue
     }
-    if (place.kind === 'dir') {
-      ownerNamedDirs.push(place.path)
-    } else if (place.fileEditAllowed !== false) {
-      ownerNamedFiles.push(place.path)
-    }
+    ;(place.kind === 'dir' ? ownerNamedDirs : ownerNamedFiles).push(place.path)
   }
   const approvedDirs = [...approvedWrite.dirs]
   const approvedFiles = [...approvedWrite.files]

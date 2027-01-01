@@ -32,6 +32,19 @@ export function filesUnderAllNames(
   })
 }
 
+/** What the owner said about the order a task belongs to, then and since. Empty when it did not begin with the owner. */
+export async function ownerWordsOfOrder(
+  store: Pick<PelagoOrgRemote, 'getDelegation' | 'listOrderNotes'>,
+  record: PelagoDelegationRecord
+): Promise<string[]> {
+  const top = (await ordersAbove(store, record))[0] ?? record
+  const notes = await store.listOrderNotes([top.delegationId])
+  return [
+    ...(top.issuerBotId === null ? [top.body, top.acceptanceCriteria ?? ''] : []),
+    ...notes.map(({ ownerWords }) => ownerWords ?? '')
+  ].filter(Boolean)
+}
+
 /** Nothing when the matter did not begin with the owner. Never stops a result from being shown. */
 export async function askedForLines(
   store: Pick<PelagoOrgRemote, 'getDelegation' | 'listOrderNotes'>,
