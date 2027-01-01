@@ -41,6 +41,7 @@ import {
   type ActingSender,
   type ReceivingBot
 } from './bot-recipient'
+import { colleagueAtSameTask } from './bot-colleague-task-chat'
 import { exposeMessage } from './mailbox-message-receipt'
 import { resolveItem } from '../../bots-items-write-support'
 import { recordReceiptForPostCommitNudge } from './mutation-replay-nudge'
@@ -105,7 +106,7 @@ export async function sendToBot(
     runtime,
     db,
     ...mail,
-    receiving: intercept.receiving,
+    receiving: intercept.receiving, ...(await colleagueAtSameTask(runtime, intercept.receiving, mail, callerSessionId)),
     acting,
     senderRunId: mail.routing.run?.id,
     senderPaneKey: mail.sender.paneKey ?? undefined,

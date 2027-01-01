@@ -50,7 +50,7 @@ export type Listener = {
   done: PelagoDelegationRecord[]
 }
 
-const sameChat = (sessionId: string): string =>
+export const sameChat = (sessionId: string): string =>
   isOrcaSessionId(sessionId) ? canonicalOrcaSessionId(sessionId) : sessionId
 
 const hex16 = (text: string): string => createHash('sha256').update(text).digest('hex').slice(0, 16)
@@ -59,7 +59,7 @@ const atWork = ({ status }: PelagoDelegationRecord): boolean =>
   status !== 'submitted' && status !== 'accepted' && status !== 'canceled'
 
 /** The first tasks of an order (several for a batch nobody stands above) and everything cut from them. */
-async function wholeOrderOf(
+export async function wholeOrderOf(
   store: PelagoOrgRemote,
   record: PelagoDelegationRecord
 ): Promise<{ tops: PelagoDelegationRecord[]; tasks: PelagoDelegationRecord[] }> {
