@@ -18,6 +18,9 @@ export type ToolsNotThere = string[]
 
 type Candidate = { names: readonly string[]; title: string; wasStarting: boolean; fails: boolean }
 
+/** Lists the tools, looks how one is, or starts it. */
+const LOOKS_AFTER_TOOLS = /\b(?:pelago|orca)(?:\.cmd|\.exe)?["']?\s+bot\s+(?:tools|mcp)\b/
+
 const plain = (text: string): string => text.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '-')
 
 /** The part of the order that names it, unless it says not to use it. */
@@ -44,8 +47,10 @@ export function toolsLeftOut(
     return []
   }
   const used = new Set(work.servers.map(plain))
-  // Reached another way, as by a command that names it: then nobody can say that it was left out.
-  const wasReached = (name: string): boolean => work.said.some((text) => text.includes(name.toLowerCase()))
+  // Reached another way, as by a command that names it: then nobody can say that it was left out. That its name stood in
+  // an answer is no use of it: the list of tools names them all.
+  const wasReached = (name: string): boolean =>
+    work.given.some((text) => text.includes(name.toLowerCase()) && !LOOKS_AFTER_TOOLS.test(text))
   const left = candidates.filter(
     ({ names, wasStarting, fails }) => (wasStarting || fails) && !names.some((name) => used.has(plain(name)) || wasReached(name))
   )

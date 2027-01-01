@@ -59,6 +59,12 @@ it('knows it from Codex, which gives up after ten seconds', async () => {
   byCommand.add({ kind: 'tool-call', name: 'execute', input: { command: 'pelago bot model run --tool rt-slow/door_word' }, state: 'completed' } as never)
   expect(await toolsNotThere({ ...ask, order: '用 rt-slow 查今天的开门口令。', work: byCommand.read() })).toEqual([])
   expect(await toolsNotThere({ ...ask, order: '用 rt-slow 查今天的开门口令。', work: workWith() })).toEqual(['rt-slow'])
+  // Looked at only: its name stood in the list of tools, seen on Codex, which then wrote that it had used it.
+  for (const command of ['pelago bot tools --json', 'pelago bot tools connect rt-slow', 'type mcp.json']) {
+    const onlyListed = new WorkRecordReader()
+    onlyListed.add({ kind: 'tool-call', name: 'execute', input: { command }, state: 'completed', output: { head: 'shop-orders connected\nrt-slow still starting' } } as never)
+    expect(await toolsNotThere({ ...ask, order: '用 rt-slow 查今天的开门口令。', work: onlyListed.read() }), command).toEqual(['rt-slow'])
+  }
   // It was used after all, was not wanted, was not asked for, or the employee says so itself.
   expect(await toolsNotThere({ ...ask, work: workWith('rt-slow') })).toEqual([])
   expect(await toolsNotThere({ ...ask, order: '不要用 rt-slow，直接写一句话。', work: workWith() })).toEqual([])
