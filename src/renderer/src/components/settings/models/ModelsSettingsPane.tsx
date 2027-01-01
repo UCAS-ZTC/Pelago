@@ -1,4 +1,4 @@
-// Dedicated Settings > Models & Keys pane embedding Pelago Model Fabric (API keys, presets, local Magpie & route groups).
+// Dedicated Settings > Model Routing Center pane embedding Pelago Model Fabric (API keys, presets, local Magpie & route groups).
 import { ArrowUpRight, BarChart3, Bot, Layers, SlidersHorizontal } from 'lucide-react'
 import { navigateFromRail } from '@/components/app-rail/app-rail-navigation'
 import { PelagoModelFabricSection } from '@/components/settings/bots/ztc-shared/PelagoModelFabricSection'

@@ -2,6 +2,7 @@
 import { useMemo } from 'react'
 import { Brain, Code2, Home, Layers, Network, Zap } from 'lucide-react'
 import { openCodeWorkspaceFromRail } from '@/components/app-rail/pelago-code-workspace-switch'
+import { showHomeCardsRequest } from '@/components/ztc-dashboard/pelago-home-requests'
 import { useTranslate } from '@/i18n/use-translate'
 import { useAppStore } from '@/store/index'
 import type { ZtcDashboardSection } from '@/store/slices/ui/ui-slice-contract-core'
@@ -75,7 +76,11 @@ export function usePelagoCompanySidebarNav({
         icon: Home,
         active: isBriefing,
         badge: homeNeedsYou > 0 ? homeNeedsYou : null,
-        onClick: () => runNav((s) => s.openZtcDashboardPage('cards'), onAfterNavigate)
+        onClick: () =>
+          runNav((s) => {
+            showHomeCardsRequest.request({})
+            s.openZtcDashboardPage('cards')
+          }, onAfterNavigate)
       },
       {
         id: 'org',
@@ -95,7 +100,7 @@ export function usePelagoCompanySidebarNav({
       },
       {
         id: 'models',
-        label: t('pelago.nav.models', 'Models & Keys'),
+        label: t('pelago.nav.models', 'Model Routing Center'),
         icon: Layers,
         active: isModels,
         onClick: () =>

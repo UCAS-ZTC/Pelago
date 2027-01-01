@@ -5,17 +5,19 @@ import {
 } from '../../shared/ztc-bots/pelago-controlled-browser-contract'
 import type { PelagoGovernancePolicy } from '../../shared/ztc-bots/pelago-org-schema'
 import type { PelagoWebAccessPolicy } from '../../shared/ztc-bots/pelago-web-access-policy'
+import { describeWebFormEntries } from '../../shared/ztc-bots/pelago-web-form-entries'
 import { hasMatterOutsideToolGrant } from '../bots/pelago-org/pelago-matter-request-grants'
 import { webAccessDisabledReason } from './pelago-cli-browser-web-gate'
 import {
   assertControlledBrowserUrlSyntactic,
   normalizeBrowserElementRef
 } from './pelago-direct-browser-guard'
+import { isBrowserLook, isHighRiskIrreversibleBrowserAction } from './pelago-direct-browser-look'
+import { isMoneyPlace, maySendOrder } from './pelago-direct-browser-money'
 import {
   buildPinnedBrowserTarget,
   classifyBrowserDirectToolPolicy,
   formatBrowserElementPreview,
-  isHighRiskIrreversibleBrowserAction,
   safeBrowserDomainOf,
   scrubAndClipBrowserText,
   validateMutatingBrowserTargetPrecheck
@@ -108,18 +110,18 @@ export function classifyBrowserActionGovernanceGate(input: {
   if (!precheck.ok) {
     return { mode: 'deny', reason: precheck.reason }
   }
-  const highRiskAction = isHighRiskIrreversibleBrowserAction({
+  const highRiskAction = maySendOrder(input.toolName, input.args, precheck.peek) || isHighRiskIrreversibleBrowserAction({
     toolName: input.toolName,
     args: input.args,
     elementLabel: precheck.peek.element?.label,
     elementRole: precheck.peek.element?.role
   })
-  // Mode A (balanced) & Mode C (approval) require Founder approval for all mutating browser actions;
-  // Mode B (autonomous) still forces Founder approval for form submissions and high-risk financial/account actions.
+  // Mode C (approval) asks for every click and entry. Otherwise turning pages, following links and filling in a form
+  // that is not sent yet are free; Mode A (balanced) asks for the rest, Mode B (autonomous) for what is high-risk.
+  const isLook = isBrowserLook({ ...input, peek: precheck.peek })
   const requiresApproval =
     input.governancePolicy === 'approval' ||
-    input.governancePolicy === 'balanced' ||
-    highRiskAction
+    (!isLook && (input.governancePolicy === 'balanced' || highRiskAction))
   if (!requiresApproval) {
     return { mode: 'pass' }
   }
@@ -136,7 +138,14 @@ export function classifyBrowserActionGovernanceGate(input: {
   const actionLine = isType ? `Fill ${elDesc} = "${safeVal}"${submitFlag}` : `Click ${elDesc}`
   const safeUrl = scrubAndClipBrowserText(peek.currentUrl, input.vaultSecrets, 480)
   const safeTitle = peek.pageTitle ? scrubAndClipBrowserText(peek.pageTitle, input.vaultSecrets, 140) : ''
-  const preview = `${actionLine}\nURL: ${safeUrl}${safeTitle ? `\nPage: ${safeTitle}` : ''}`
+  // What goes out with the click, for whoever approves it: the entries themselves were not asked about.
+  const filledIn = describeWebFormEntries(
+    (peek.filledIn ?? []).map(({ label, value }) => ({
+      label: scrubAndClipBrowserText(label, input.vaultSecrets, 60),
+      value: scrubAndClipBrowserText(value, input.vaultSecrets, 300)
+    }))
+  )
+  const preview = `${actionLine}\nURL: ${safeUrl}${safeTitle ? `\nPage: ${safeTitle}` : ''}${filledIn}`
 
   return {
     mode: 'governance_proposal',
@@ -161,6 +170,7 @@ export function extractBrowserActionProposalFields(
   domain?: string
   elementLabel?: string
   elementRole?: string
+  isMoneyPlace?: boolean
   priorAnchor?: string
   pinnedTarget?: ControlledBrowserPinnedTargetExpectation
 } {
@@ -180,12 +190,13 @@ export function extractBrowserActionProposalFields(
   const elementRole = peek?.element?.role?.trim() || undefined
   const pinnedTarget = buildPinnedBrowserTarget(toolName, args, sessionId) ?? undefined
   const priorAnchor =
-    url && peek?.element ? `${url}#${ref ?? ''}:${peek.element.tag}:${peek.element.label}` : undefined
+    url && peek?.element ? `${url}#${ref ?? ''}:${peek.element.tag}:${peek.element.label}${peek.filledIn?.length ? `:${JSON.stringify(peek.filledIn)}` : ''}` : undefined
   return {
     ...(url ? { url } : {}),
     ...(domain ? { domain } : {}),
     ...(elementLabel ? { elementLabel } : {}),
     ...(elementRole ? { elementRole } : {}),
+    ...(peek && isMoneyPlace(peek) ? { isMoneyPlace: true } : {}),
     ...(priorAnchor ? { priorAnchor } : {}),
     ...(pinnedTarget ? { pinnedTarget } : {})
   }

@@ -182,8 +182,10 @@ export function createBotAutomationDispatcher(
       asker,
       now
     })
+    const isReminder =
+      automation.once?.by !== undefined && !automation.on?.length && run.trigger === 'scheduled'
     const text = outcomeHooks?.enabled
-      ? appendOutcomeInstructionToPrompt(baseText, target.bot.agent)
+      ? appendOutcomeInstructionToPrompt(baseText, target.bot.agent, { isReminder })
       : baseText
     const automationRun = captureAutomationRunMessage(automation, run, text, asker)
     const isTrial = run.trial === true

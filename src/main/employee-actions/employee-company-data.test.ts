@@ -24,9 +24,11 @@ it('turns a look at it down at once', async () => {
   expect(await everywhere(`cat ${bots()}/bot-2/MEMORY.md`)).toEqual(both('refused'))
 })
 
-it('still shows the own home, and still asks about anything that is more than a look, or lies elsewhere', async () => {
+it('still shows the own home, hands back what touches a colleague, and asks about a place elsewhere', async () => {
   expect(await everywhere(`ls ${bench.home}`)).toEqual(both('runs'))
-  expect(await everywhere(`rm -rf ${bots()}/bot-2`)).toEqual(both('sheet'))
-  expect(await everywhere(`python ${bots()}/bot-2/a.py`)).toEqual(both('sheet'))
-  expect(await everywhere('ls /srv/photos')).toEqual(both('sheet'))
+  expect(await everywhere(`rm -rf ${bots()}/bot-2`)).toEqual(both('refused'))
+  expect(await everywhere(`python ${bots()}/bot-2/a.py`)).toEqual(both('refused'))
+  expect(await everywhere('ls /srv/photos')).toEqual(both('refused'))
+  expect(await everywhere(`cat ${bots()}/../../outside.txt`)).toEqual(both('refused'))
+  expect(await everywhere(`cat ${bench.root}/outside.txt`)).toEqual(both('sheet'))
 })

@@ -33,9 +33,16 @@ const PENDING_CHANGE_KEYS: readonly (keyof AutomationTrialPendingChanges)[] = [
   'prompt',
   'precheck',
   'agentId',
+  'launchSetupPatch',
   'extraAgentArgs',
+  'runContext',
+  'sourceContext',
   'bot',
   'on',
+  'once',
+  'projectId',
+  'repo',
+  'workspace',
   'workspaceMode',
   'workspaceId',
   'baseBranch',
@@ -142,7 +149,7 @@ export function findLatestRealEventForAutomation(
 
 /** Extracts trialable staged-edit fields from an update payload. */
 export function extractTrialPendingChanges(
-  updates: Partial<AutomationUpdateInput>
+  updates: Partial<AutomationUpdateInput & { repo?: string; workspace?: string }>
 ): AutomationTrialPendingChanges {
   const staged: Record<string, unknown> = {}
   for (const key of PENDING_CHANGE_KEYS) {

@@ -5,6 +5,7 @@ import type {
   PelagoApprovalBoundaryDetail,
   PelagoBoundaryActionKind
 } from '../../shared/ztc-bots/pelago-approval-boundary'
+import type { OwnerSaidSoActionRequest } from '../bots/pelago-org/pelago-owner-said-so-rules'
 import { isCodeProgram, isShell, programName } from './pelago-direct-command-nesting'
 import { programNeedsAnswer } from './pelago-direct-command-programs'
 import { reachesProtectedPlace } from './pelago-direct-command-reach'
@@ -27,6 +28,36 @@ export type InspectCommandScriptsFn = (
   command: string,
   context: { scope: DirectReadScope; cwd?: string }
 ) => readonly InspectedCommandScript[] | null | undefined
+
+export type ShellFinding = {
+  boundary: PelagoApprovalBoundary
+  detail: PelagoApprovalBoundaryDetail
+  scopeKey: string | null
+  target?: string
+  ownerRequest?: OwnerSaidSoActionRequest | null
+}
+
+/** Several deletes in one command as one; the first of them alone when one does not say what it deletes. */
+export function allDeletes(findings: readonly ShellFinding[]): ShellFinding {
+  const parts = [...new Map(findings.map((f) => [f.scopeKey ?? '', f])).values()]
+  const named = parts.flatMap((f) => (f.scopeKey && f.target && f.ownerRequest?.requiredDestinations ? [f.ownerRequest] : []))
+  if (parts.length === 1 || named.length < parts.length) {
+    return findings[0]!
+  }
+  const target = parts.map((f) => f.target).join(', ')
+  return {
+    boundary: 'lasting_delete',
+    detail: { actionKind: 'lasting_delete', target },
+    scopeKey: parts.map((f) => f.scopeKey).sort().join('|'),
+    target,
+    ownerRequest: {
+      ...named[0]!,
+      destination: target,
+      destinationAliases: named.flatMap((request) => request.destinationAliases ?? []),
+      requiredDestinations: named.flatMap((request) => request.requiredDestinations ?? [])
+    }
+  }
+}
 
 const SHA256_HEX_RE = /^[a-f0-9]{16,128}$/i
 

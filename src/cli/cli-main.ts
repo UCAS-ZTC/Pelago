@@ -36,6 +36,7 @@ import {
   isLocalEnvironmentSelector,
   refuseLocalManagementSelector
 } from './hosts/local-environment-selector'
+import { cliHelpPath } from '../shared/cli/cli-argument-boundary'
 import {
   closeAdmittedEnvironmentStore,
   useInlineEnvironmentStoreForCli
@@ -84,7 +85,7 @@ export async function runCliMain(
     COMMAND_SPECS,
     parseArgs(commandArgv, COMMAND_PATHS, COMMAND_SPECS)
   )
-  const helpPath = resolveHelpPath(parsed)
+  const helpPath = cliHelpPath(commandArgv) ?? resolveHelpPath(parsed)
   if (helpPath !== null) {
     printHelp(COMMAND_SPECS, helpPath)
     if (

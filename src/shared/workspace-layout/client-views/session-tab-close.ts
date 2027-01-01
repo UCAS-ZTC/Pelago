@@ -14,3 +14,16 @@ export type SessionTabCloseResponse = {
   requestId: string
   error?: string
 }
+
+export type ArchivedChatTabCloseRequest = {
+  requestId: string
+  worktreeId: string
+  tabId: string
+  sessionIds: readonly string[]
+}
+
+export type ArchivedChatTabCloseReply = {
+  requestId: string
+  closed: boolean
+  reason?: 'not-found' | 'pinned' | 'active' | 'home' | 'draft' | 'uncertain' | 'error'
+}

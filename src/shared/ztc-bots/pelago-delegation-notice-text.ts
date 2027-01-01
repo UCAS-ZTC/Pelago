@@ -20,9 +20,31 @@ const WAKE_KINDS: Readonly<Record<string, PelagoWorkNoticeKind>> = {
   'Delegation AUTO_CAPTURED': 'result',
   'Delegation FAILED': 'unfinished',
   'Delegation STALLED': 'unfinished',
-  'Delegation ESCALATED': 'question',
-  'Review Reminder': 'question',
-  'Review Escalation': 'question'
+  'Delegation ESCALATED': 'question'
+}
+
+const REMINDER_HEADS: readonly string[] = ['Review Reminder', 'Review Escalation']
+
+/** Pelago's own reminder that a report still waits for a check: whose, what about, and whether it was passed up. */
+export type DelegationReviewReminder = { name: string; title: string; passedUp: boolean; report: string }
+
+/** The builders' English sentence comes first, then the report under this line. */
+const REPORT_LINE = '\n\nSummary:\n'
+
+export function readDelegationReviewReminder(text: string): DelegationReviewReminder | null {
+  const lines = text.split('\n')
+  const [head = '', ...rest] = HEADER_RE.exec(lines[0] ?? '')?.[1]?.split(DOT) ?? []
+  if (!REMINDER_HEADS.includes(head)) {
+    return null
+  }
+  const words = nextFence(lines, 1)?.text ?? ''
+  const at = words.indexOf(REPORT_LINE)
+  return {
+    name: rest.slice(rest.findIndex((part) => ID_RE.test(part)) + 1).join(DOT),
+    title: valueOf(lines, 'Task'),
+    passedUp: head === 'Review Escalation',
+    report: at === -1 ? '' : wordsOf(words.slice(at + REPORT_LINE.length))
+  }
 }
 
 /** Drops the title after a name: "Ada (Engineer)" is Ada. */
@@ -116,6 +138,14 @@ export function readDelegationNotice(text: string): PelagoNoticeText | null {
   const parts = HEADER_RE.exec(lines[0] ?? '')?.[1]?.split(DOT)
   if (!parts) {
     return null
+  }
+  const reminder = readDelegationReviewReminder(text)
+  if (reminder) {
+    return {
+      kind: 'question',
+      names: reminder.name ? [reminder.name] : [],
+      text: paragraphs(reminder.title ? boldLine(reminder.title) : '', reminder.report)
+    }
   }
   const [head, ...rest] = parts
   if (head === 'Directive') {

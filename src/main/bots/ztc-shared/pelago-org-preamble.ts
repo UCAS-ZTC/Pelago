@@ -23,6 +23,7 @@ import {
 } from '../../../shared/ztc-bots/pelago-org-tree'
 import { botHomeFolder, type BotHomeFilesystem } from '../bot-home'
 import { BOT_ORCA_CLI } from '../bot-cli-command'
+import { callsPelagoTools } from './pelago-calls-tools'
 import {
   buildIsolatedCodeChangesHint,
   buildPelagoHierarchyCommandHints
@@ -115,7 +116,7 @@ export async function buildPelagoVaultMetadataSection(
         : ', proxy=metadata-only'
     return `- ${cleanInline(item.label)} [ref=${refId}] (${cleanInline(item.category)}, service=${cleanInline(item.serviceName)}${item.loginIdentifier ? `, account=${cleanInline(item.loginIdentifier)}` : ''}${safeUrl}${proxyDesc})`
   })
-  const direct = agent === 'pelago-direct'
+  const direct = callsPelagoTools(agent)
   const listTool = direct ? 'vault_list_credentials' : `${BOT_ORCA_CLI} bot vault list`
   const serverTool = direct ? 'server_run' : `${BOT_ORCA_CLI} bot server run`
   const callTool = direct ? 'vault_http_request' : `${BOT_ORCA_CLI} bot vault request`
@@ -137,6 +138,7 @@ export async function buildPelagoOrgRosterSection(input: {
   policy: PelagoGovernancePolicy
   fs: Pick<BotHomeFilesystem, 'readText'>
   botsRoot: string
+  hasGitRepos?: boolean
 }): Promise<string | null> {
   const {
     selfBotId,
@@ -163,25 +165,23 @@ export async function buildPelagoOrgRosterSection(input: {
       const lines = await Promise.all(
         others.map((peer) => formatBotLine(peer, fs, botsRoot, deptById))
       )
-      const useNativeCollab = (input.sessionAgent ?? self?.agent) === 'pelago-direct'
-      out.push(
-        '## Team Roster (Teammates on this computer)',
-        '',
-        ...lines,
-        '',
-        useNativeCollab
+      const activeAgent = input.sessionAgent ?? self?.agent
+      const rosterHint =
+        activeAgent === 'pelago-direct'
           ? `Consult or hand off to teammates directly with native \`teammate_send\` (\`to_bot\`, \`kind: "question" | "handoff"\`, \`body\`), reply to incoming teammate messages with native \`teammate_reply\` (\`message_id\`, \`body\`), or use \`@Name\` in Department / Squad channels — NEVER invoke \`run_shell\` with \`${BOT_ORCA_CLI} orchestration send\` or \`orchestration reply\`.`
-          : `Delegate or consult teammates directly with \`${BOT_ORCA_CLI} orchestration send --to bot:<name> --type question|handoff\` or \`@Name\` in Department / Squad channels.`
-      )
+          : callsPelagoTools(activeAgent)
+            ? 'Consult or hand off to teammates directly with `teammate_send` (`to_bot`, `kind: "question" | "handoff"`, `body`), reply to incoming teammate messages with `teammate_reply` (`message_id`, `body`), or use `@Name` in Department / Squad channels.'
+            : `Delegate or consult teammates directly with \`${BOT_ORCA_CLI} orchestration send --to bot:<name> --type question|handoff\` or \`@Name\` in Department / Squad channels.`
+      out.push('## Team Roster (Teammates on this computer)', '', ...lines, '', rosterHint)
     }
-    if (self) {
+    if (self && input.hasGitRepos !== false) {
       if (out.length > 0) {
         out.push('')
       }
       const activeAgent = input.sessionAgent ?? self.agent
       out.push(
         '### Code Delivery Workflow',
-        buildIsolatedCodeChangesHint(activeAgent === 'pelago-direct', activeAgent)
+        buildIsolatedCodeChangesHint(callsPelagoTools(activeAgent), activeAgent)
       )
     }
     return out.length > 0 ? out.join('\n') : null
@@ -289,7 +289,7 @@ export async function buildPelagoOrgRosterSection(input: {
     const peerLines = await Promise.all(
       peers.slice(0, 12).map((bot) => formatBotLine(bot, fs, botsRoot, deptById))
     )
-    const useNativeCollab = (input.sessionAgent ?? self.agent) === 'pelago-direct'
+    const useNativeCollab = callsPelagoTools(input.sessionAgent ?? self.agent)
     sections.push(
       '',
       useNativeCollab

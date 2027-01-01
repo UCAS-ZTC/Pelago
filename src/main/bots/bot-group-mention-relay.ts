@@ -11,9 +11,11 @@ import {
 import {
   canConvergeFanoutWithoutPendingRelays,
   clearPendingMentionRelaysForRoomLocked,
+  deletePendingMentionRelaysLocked,
   dropPendingMentionRelaysForTargetLocked,
   hasPendingMentionRelaysForFanoutParent,
   hasPendingMentionRelaysForTarget,
+  peekPendingMentionRelaysForTarget,
   pruneExpiredPendingMentionRelays,
   queuePendingMentionRelaysLocked,
   takePendingMentionRelaysForTarget,
@@ -27,9 +29,11 @@ import { reserveGroupTurns } from './bot-group-turn-reservation'
 export {
   canConvergeFanoutWithoutPendingRelays,
   clearPendingMentionRelaysForRoomLocked,
+  deletePendingMentionRelaysLocked,
   dropPendingMentionRelaysForTargetLocked,
   hasPendingMentionRelaysForFanoutParent,
   hasPendingMentionRelaysForTarget,
+  peekPendingMentionRelaysForTarget,
   pruneExpiredPendingMentionRelays,
   queuePendingMentionRelaysLocked,
   takePendingMentionRelaysForTarget,
@@ -144,7 +148,7 @@ export function persistMentionHandoffsLocked(
     targets: string[]; turns: readonly BotGroupTurn[]; contexts: Map<string, string>
     named: readonly MentionCandidate[]; nextHops: number; childFanoutParentOpId?: string
     peerClosureTargetIds: ReadonlySet<string>; peerClarificationAskTargetIds: ReadonlySet<string>
-    settlementMeta: TurnSettlementMeta; emitNotices: () => void
+    settlementMeta: TurnSettlementMeta; emitNotices: () => void; queueDeferred?: () => void
   }
 ): BotGroupMessage[] {
   for (const wokenTurn of input.turns) {
@@ -165,6 +169,7 @@ export function persistMentionHandoffsLocked(
       groups, input.messageId, input.turn.operationId, input.targets,
       input.rootRequestId, input.nextHops, input.reply.saved, input.settlementMeta
     )
+    input.queueDeferred?.()
     input.emitNotices()
     for (const wokenTurn of input.turns) {
       const isClosure = input.peerClosureTargetIds.has(wokenTurn.botId)
@@ -194,22 +199,38 @@ export async function dispatchDeferredMentionRelayLocked(
   input: {
     room: BotGroup; bots: readonly Bot[]; threadId: string | undefined
     relay: PendingMentionRelayWithFanout; handoffState: GroupMentionHandoffState; active: (botId: string) => boolean
+    dispatchedCount?: number; omitFanoutParent?: boolean
   }
 ): Promise<BotGroupMessage | null> {
   const { room, bots, threadId, relay, handoffState, active } = input
+  const totalSoFar = handoffState.totalHandoffs + (input.dispatchedCount ?? 0)
+  const edgeKey = `${relay.fromBotId}->${relay.targetBotId}`
   if (
     !active(relay.targetBotId) ||
     bots.find((b) => b.id === relay.targetBotId)?.paused === true ||
-    handoffState.totalHandoffs >= MAX_GROUP_MENTION_HANDOFFS_PER_ROOT ||
-    (handoffState.mentionedWakeCounts.get(relay.targetBotId) ?? 0) > 0
+    totalSoFar >= MAX_GROUP_MENTION_HANDOFFS_PER_ROOT ||
+    handoffState.directedEdges.has(edgeKey)
   ) {
+    deletePendingMentionRelaysLocked(groups, {
+      groupId: relay.groupId, threadId, rootRequestId: relay.rootRequestId, relays: [relay]
+    })
     return null
   }
   const msgId = `handoff:${relay.fromOperationId}:${relay.targetBotId}`
-  if (groups.store.message(msgId)) { return null }
+  if (groups.store.message(msgId)) {
+    deletePendingMentionRelaysLocked(groups, {
+      groupId: relay.groupId, threadId, rootRequestId: relay.rootRequestId, relays: [relay]
+    })
+    return null
+  }
   const { turns, contexts } = await reserveGroupTurns(groups, room, threadId, bots, [relay.targetBotId])
   const woken = turns[0]
-  if (!woken) { return null }
+  if (!woken) {
+    deletePendingMentionRelaysLocked(groups, {
+      groupId: relay.groupId, threadId, rootRequestId: relay.rootRequestId, relays: [relay]
+    })
+    return null
+  }
   const context = contexts.get(woken.operationId)
   if (context !== undefined) {
     contexts.set(
@@ -218,6 +239,7 @@ export async function dispatchDeferredMentionRelayLocked(
     )
   }
   const nextHops = Math.min(handoffState.currentHops + 1, MAX_GROUP_MENTION_HANDOFF_HOPS)
+  const attachFanoutParent = Boolean(relay.fanoutParentOpId) && input.omitFanoutParent !== true
   let stored: BotGroupMessage | null = null
   groups.store.transaction(() => {
     const root = groups.store.message(relay.rootRequestId)
@@ -230,13 +252,16 @@ export async function dispatchDeferredMentionRelayLocked(
         text: `${relay.fromBotName} asked ${woken.botName}`, createdAt: Date.now(),
         requester: { id: relay.fromBotId, name: relay.fromBotName },
         mentioned: true,
-        ...(relay.fanoutParentOpId
+        ...(attachFanoutParent
           ? { fanoutParentOpId: relay.fanoutParentOpId }
           : { peerClosureReturn: true as const }),
         handoffs: nextHops, turns: [woken]
       },
       contexts
     )
+    deletePendingMentionRelaysLocked(groups, {
+      groupId: relay.groupId, threadId, rootRequestId: relay.rootRequestId, relays: [relay]
+    })
   })
   return stored
 }

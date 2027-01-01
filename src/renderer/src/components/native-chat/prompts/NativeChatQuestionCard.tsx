@@ -68,8 +68,7 @@ export function NativeChatQuestionCard({
   )
   const cardRef = useRef<HTMLDivElement>(null)
   const surfaceRef = useRef<HTMLDivElement>(null)
-  const blocked = isSubmitting || isCancelling
-  const autoAdvance = useNativeChatQuestionAutoAdvance(blocked)
+  const cancelAutoAdvanceRef = useRef<() => void>(() => {})
   const { index, setIndex, selections, setSelections, otherText, setOtherText } =
     useNativeChatQuestionForm({ prompt, freeTextInputs, draft, memoryKey })
   useNativeChatPromptCardFocus(cardRef, shouldFocus, index)
@@ -77,14 +76,10 @@ export function NativeChatQuestionCard({
   // Holds a sent answer until the next commit, which carries the caller's own pending state;
   // after it, isSubmitting decides, so a refused, thrown or failed send leaves the card retryable.
   const latchRef = useRef(false)
-  const blockedRef = useRef(blocked)
   const [attempt, setAttempt] = useState(0)
   useLayoutEffect(() => {
     latchRef.current = false
   }, [attempt])
-  useLayoutEffect(() => {
-    blockedRef.current = blocked
-  }, [blocked])
   useNativeChatDockRefit(cardRef, true, [index])
 
   const total = prompt.questions.length
@@ -120,7 +115,7 @@ export function NativeChatQuestionCard({
     (sel[qi] ?? []).filter((choice) => choice !== TYPED_ANSWER)
 
   const setOther = (qi: number, value: string): void => {
-    autoAdvance.cancel()
+    cancelAutoAdvanceRef.current()
     const next = [...otherText]
     next[qi] = value
     setOtherText(next)
@@ -140,6 +135,16 @@ export function NativeChatQuestionCard({
     prompt, index, otherText, freeTextInputs, memoryKey, recoveryTarget, enabled: keepSecretsEnabled,
     inputRef: answerInputRef, typedAnswerChosen, setOtherAt: setOther, setOtherText
   })
+  const sending = isSubmitting || keptSecrets.submitting
+  const blocked = sending || isCancelling
+  const autoAdvance = useNativeChatQuestionAutoAdvance(blocked)
+  const blockedRef = useRef(blocked)
+  const parentBlockedRef = useRef(isSubmitting || isCancelling)
+  useLayoutEffect(() => {
+    blockedRef.current = blocked
+    parentBlockedRef.current = isSubmitting || isCancelling
+    cancelAutoAdvanceRef.current = autoAdvance.cancel
+  }, [autoAdvance.cancel, blocked, isCancelling, isSubmitting])
 
   // By picked option, not label: a provider may offer a choice whose label is empty.
   const answeredAt = (qi: number, sel = selections, oth = otherText): boolean =>
@@ -173,7 +178,7 @@ export function NativeChatQuestionCard({
     if (firstEmpty !== -1) { setIndex(firstEmpty); return }
     if (!answeredSteps.some(Boolean)) { return }
     keptSecrets.guardSubmit(sel, oth, (safeOther) => {
-      if (latchRef.current || blockedRef.current) { return }
+      if (latchRef.current || parentBlockedRef.current) { return }
       latchRef.current = true
       if (recoveryTarget) { markQuestionCardSubmitted(recoveryTarget.scopeKey, recoveryTarget.promptKey) }
       // Queued before onAnswer, so even a throwing send commits and releases the latch.
@@ -252,7 +257,7 @@ export function NativeChatQuestionCard({
   }
   useNativeChatQuestionKeys(
     cardRef,
-    shouldFocus && !isSubmitting,
+    shouldFocus && !sending,
     q.options.length,
     pickOption,
     (delta) => {
@@ -292,10 +297,10 @@ export function NativeChatQuestionCard({
         'flex min-h-0 shrink flex-col bg-chat-pane outline-none [[data-native-chat-dock-fit~=dock]_[data-native-chat-dock]_&]:shrink-0',
         look?.frameClassName
       )}
-      aria-busy={isSubmitting}
+      aria-busy={sending}
       onKeyDown={(event) => {
         if (!confirmNativeChatQuestionOnCardEnter(event, currentAnswered, () => confirm(true))) {
-          foldNativeChatQuestionOnEscape(event, isSubmitting ? undefined : collapse)
+          foldNativeChatQuestionOnEscape(event, sending ? undefined : collapse)
         }
       }}
     >
@@ -332,7 +337,7 @@ export function NativeChatQuestionCard({
                   />
                 )
               }
-              disabled={isSubmitting}
+              disabled={sending}
               cancelDisabled={isCancelling}
               onGoTo={goTo}
               onCollapse={collapse}
@@ -360,7 +365,7 @@ export function NativeChatQuestionCard({
                         description={opt.description}
                         preview={opt.preview}
                         selected={(selections[index] ?? []).includes(i)}
-                        disabled={isSubmitting}
+                        disabled={sending}
                         onSelect={() => pickOption(i)}
                         onEnter={() => pickOption(i, 'enter')}
                       />
@@ -373,7 +378,7 @@ export function NativeChatQuestionCard({
                   multiline={freeTextInput?.multiline === true}
                   value={otherText[index] ?? ''}
                   chosen={currentTypedAnswerChosen}
-                  disabled={isSubmitting}
+                  disabled={sending}
                   takesFocus={q.options.length === 0}
                   placeholder={answerPlaceholder}
                   inputRef={answerInputRef}
@@ -397,7 +402,7 @@ export function NativeChatQuestionCard({
               {index > 0 ? (
                 <button
                   type="button"
-                  disabled={isSubmitting}
+                  disabled={sending}
                   onClick={() => goTo(index - 1)}
                   className="inline-flex h-8 shrink-0 items-center rounded-lg px-3 text-[length:calc(var(--chat-ui-size,var(--text-sm))*13/14)] font-semibold text-muted-foreground transition-colors hover:bg-foreground/5 hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground/45 disabled:opacity-50"
                 >
@@ -407,7 +412,7 @@ export function NativeChatQuestionCard({
               <span className="flex-1" />
               <NativeChatQuestionConfirmButton
                 label={
-                  isSubmitting
+                  sending
                     ? t('components.native-chat.question.sending', 'Sending…')
                     : skipAndSubmit
                       ? t('components.native-chat.question.skipAndSubmit', 'Skip and submit')
@@ -415,7 +420,7 @@ export function NativeChatQuestionCard({
                 }
                 answered={confirmLabel !== 'skip' && !outlinedConfirm}
                 enterHint={
-                  currentAnswered && !isSubmitting && !q.multiSelect && !freeTextInput?.multiline
+                  currentAnswered && !sending && !q.multiSelect && !freeTextInput?.multiline
                 }
                 disabled={blocked || nothingToSend || confirmBlocked}
                 onConfirm={() => confirm()}

@@ -228,9 +228,10 @@ export async function commitPendingStructuredAgentSessionProviderSwitch(
   ) {
     return false
   }
+  const effectivePreEvictFabric = Boolean(preEvictFabric || pending.outgoingModelFabricActive)
   if (
     pending.provider === latest.provider &&
-    (pending.replaceOptions || pending.modelFabric !== undefined)
+    (pending.replaceOptions || pending.forceRestart || pending.modelFabric !== undefined)
   ) {
     await commitPendingSameProviderSwitch(
       context,
@@ -238,7 +239,7 @@ export async function commitPendingStructuredAgentSessionProviderSwitch(
       session,
       latest,
       pending,
-      preEvictFabric
+      effectivePreEvictFabric
     )
     // Same-provider switches do not hold queued turns, so let delivery continue immediately.
     return false
@@ -248,7 +249,7 @@ export async function commitPendingStructuredAgentSessionProviderSwitch(
     accountHome: pending.accountHome,
     options: pending.options,
     modelFabric: pending.modelFabric,
-    ...(preEvictFabric ? { outgoingModelFabricActive: true } : {}),
+    ...(effectivePreEvictFabric ? { outgoingModelFabricActive: true } : {}),
     permissionMode: pending.permissionMode,
     resumePooledHandle: pending.resumePooledHandle,
     routingSource: pending.routingSource,
@@ -258,54 +259,4 @@ export async function commitPendingStructuredAgentSessionProviderSwitch(
   return true
 }
 
-export function createHostProviderSwitchHooks(
-  input: Pick<
-    ProviderSwitchHostContext,
-    'deps' | 'sessions' | 'serialize' | 'stopAgent' | 'startFlights' | 'reconcileLeases'
-  > & {
-    openConversation: ProviderSwitchHostContext['openConversation']
-    clientDelivery: {
-      subscribers: { publish: ProviderSwitchHostContext['publish'] }
-      publishGenerationEnded: ProviderSwitchHostContext['publishWorkChanged']
-      publishStatus?: (sessionId: string) => void
-      readChildWork: ProviderSwitchHostContext['readChildWork']
-      childWorkOpen: ProviderSwitchHostContext['childWorkOpen']
-      readStopping: ProviderSwitchHostContext['readStopping']
-    }
-  }
-) {
-  const getContext = (): ProviderSwitchHostContext => ({
-    deps: input.deps,
-    sessions: input.sessions,
-    serialize: input.serialize,
-    openConversation: input.openConversation,
-    publish: (id, journal) => input.clientDelivery.subscribers.publish(id, journal),
-    publishWorkChanged: (id) => input.clientDelivery.publishGenerationEnded(id),
-    publishStatus: (id) => input.clientDelivery.publishStatus?.(id),
-    readChildWork: input.clientDelivery.readChildWork,
-    childWorkOpen: input.clientDelivery.childWorkOpen,
-    readStopping: input.clientDelivery.readStopping,
-    stopAgent: input.stopAgent,
-    ...(input.startFlights ? { startFlights: input.startFlights } : {}),
-    ...(input.reconcileLeases ? { reconcileLeases: input.reconcileLeases } : {}),
-    now: () => input.deps.now?.() ?? Date.now()
-  })
-  return {
-    commitPendingProviderSwitch: (sessionId: string, options?: { reconcile?: boolean }) => {
-      const record = input.deps.store.getRecord(sessionId)
-      return record?.pendingProviderSwitch || record?.providerHandoff?.dividerItemId
-        ? commitPendingStructuredAgentSessionProviderSwitch(getContext(), sessionId, options)
-        : Promise.resolve(false)
-    },
-    clearProviderHandoff: async (sessionId: string): Promise<void> => {
-      const ctx = getContext()
-      if (!ctx.deps.store.getRecord(sessionId)?.providerHandoff) {
-        return
-      }
-      await ctx.deps.store.updateRecord(sessionId, {
-        kind: 'clear-provider-handoff',
-        now: ctx.now()
-      })
-    }
-  }
-}
+export { createHostProviderSwitchHooks } from './structured-agent-session-provider-switch-hooks'

@@ -225,7 +225,7 @@ function suggestFlags(flag: string, validFlags: string[]): string[] {
     : ranked
 }
 
-export function unknownFlagData(flag: string, validFlags: string[]): FlagErrorData {
+export function unknownFlagData(flag: string, validFlags: string[], usage?: string): FlagErrorData {
   const sortedValid = [...validFlags].sort((a, b) => a.localeCompare(b))
   const suggestions = suggestFlags(flag, sortedValid)
   const nextSteps: string[] = []
@@ -233,5 +233,8 @@ export function unknownFlagData(flag: string, validFlags: string[]): FlagErrorDa
     nextSteps.push(`Did you mean: ${suggestions.map((name) => `--${name}`).join(', ')}`)
   }
   nextSteps.push(`Valid flags: ${sortedValid.map((name) => `--${name}`).join(', ')}`)
+  if (usage) {
+    nextSteps.push(`Usage: ${usage}`)
+  }
   return { validFlags: sortedValid, suggestions, nextSteps }
 }

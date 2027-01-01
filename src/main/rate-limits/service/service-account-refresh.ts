@@ -135,46 +135,44 @@ export abstract class RateLimitServiceAccountRefresh extends RateLimitServiceIna
   refreshAntigravity = (): Promise<RateLimitState> =>
     this.refreshAndRead(this.fetchAntigravityOnly({ force: true, allowDisabled: true }))
 
+  private applyCredentialInvalidation(
+    provider: 'opencode-go' | 'minimax' | 'zcode' | 'deepseek',
+    slot: 'opencodeGo' | 'minimax' | 'zcode' | 'deepseek'
+  ): void {
+    this.providerUsageGate.clearSuspendedReading(provider)
+    this.updateState({
+      ...this.state,
+      [slot]: this.isProviderUsageEnabled(provider)
+        ? this.withFetchingStatus(null, provider)
+        : providerDisabledUsageSnapshot(provider)
+    })
+    this.ensurePollingTimer()
+  }
+
   invalidateOpenCodeGoCredentialState(options: { apiKeyCleared?: boolean } = {}): void {
     this.providerUsageGate.clearConfiguredOnlySkipped('opencode-go')
-    this.providerUsageGate.clearSuspendedReading('opencode-go')
     this.opencodeFetchGeneration += 1
     // Store/env keys survive cookie changes; only clearing the saved override hides its presence.
     if (options.apiKeyCleared) {
       this.openCodeGoApiKeyConfigured = false
     }
-    // Invalidate visible and in-flight usage when credentials change.
-    this.updateState({
-      ...this.state,
-      opencodeGo: this.isProviderUsageEnabled('opencode-go')
-        ? this.withFetchingStatus(null, 'opencode-go')
-        : providerDisabledUsageSnapshot('opencode-go')
-    })
+    this.applyCredentialInvalidation('opencode-go', 'opencodeGo')
   }
 
   invalidateMiniMaxCredentialState(): void {
-    this.providerUsageGate.clearSuspendedReading('minimax')
     this.minimaxFetchGeneration += 1
-    // Clear before an old-cookie fetch can return.
-    this.updateState({
-      ...this.state,
-      minimax: this.isProviderUsageEnabled('minimax')
-        ? this.withFetchingStatus(null, 'minimax')
-        : providerDisabledUsageSnapshot('minimax')
-    })
+    this.applyCredentialInvalidation('minimax', 'minimax')
   }
 
   invalidateZcodeCredentialState(): void {
     this.providerUsageGate.clearConfiguredOnlySkipped('zcode')
-    this.providerUsageGate.clearSuspendedReading('zcode')
     this.zcodeFetchGeneration += 1
-    // Clear before an old-key fetch can return.
-    this.updateState({
-      ...this.state,
-      zcode: this.isProviderUsageEnabled('zcode')
-        ? this.withFetchingStatus(null, 'zcode')
-        : providerDisabledUsageSnapshot('zcode')
-    })
+    this.applyCredentialInvalidation('zcode', 'zcode')
+  }
+
+  invalidateDeepSeekCredentialState(): void {
+    this.deepseekFetchGeneration += 1
+    this.applyCredentialInvalidation('deepseek', 'deepseek')
   }
 
   async refreshForCodexAccountChange(
@@ -302,6 +300,7 @@ export abstract class RateLimitServiceAccountRefresh extends RateLimitServiceIna
       this.updateState({ ...this.state, claude: providerDisabledUsageSnapshot('claude') })
       return this.getState()
     }
+    this.ensurePollingTimer()
     this.updateState({ ...this.state, claude: this.withFetchingStatus(null, 'claude') })
     await this.fetchClaudeOnly({ force: true })
     return this.getState()
@@ -328,6 +327,7 @@ export abstract class RateLimitServiceAccountRefresh extends RateLimitServiceIna
       this.updateState({ ...this.state, claude: providerDisabledUsageSnapshot('claude') })
       return this.getState()
     }
+    this.ensurePollingTimer()
     this.updateState({
       ...this.state,
       claude: this.withFetchingStatus(targetChanged ? null : this.state.claude, 'claude')

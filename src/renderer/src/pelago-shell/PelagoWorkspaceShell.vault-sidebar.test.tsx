@@ -226,10 +226,15 @@ describe('[P1-1] AppWorkspaceShell & PelagoWorkspaceShell Vault right sidebar mo
     expect(container.querySelector('[data-pelago-right-sidebar-slot]')).toBeNull()
   })
 
-  it('[H-04] hides FloatingTerminalToggleButton in Engineering IDE pro mode while keeping it in Company simple mode', () => {
+  it('[H-04 / Y12] honors FloatingTerminalToggleButton visibility in both Engineering IDE pro mode and Company simple mode', () => {
     const visibleFloatingStub = {
       open: false,
       showToggleButton: true,
+      setOpenWithFocus: vi.fn()
+    } as unknown as Parameters<typeof AppWorkspaceShell>[0]['floatingWorkspace']
+    const hiddenFloatingStub = {
+      open: false,
+      showToggleButton: false,
       setOpenWithFocus: vi.fn()
     } as unknown as Parameters<typeof AppWorkspaceShell>[0]['floatingWorkspace']
 
@@ -240,6 +245,16 @@ describe('[P1-1] AppWorkspaceShell & PelagoWorkspaceShell Vault right sidebar mo
         <AppWorkspaceShell
           layout={makeLayout({ hasActiveWorktree: true, rightSidebarOpen: false })}
           floatingWorkspace={visibleFloatingStub}
+        />
+      </TooltipProvider>
+    )
+    expect(container.querySelector('[data-floating-terminal-toggle]')).not.toBeNull()
+
+    rerender(
+      <TooltipProvider>
+        <AppWorkspaceShell
+          layout={makeLayout({ hasActiveWorktree: true, rightSidebarOpen: false })}
+          floatingWorkspace={hiddenFloatingStub}
         />
       </TooltipProvider>
     )

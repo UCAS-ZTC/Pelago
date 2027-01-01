@@ -12,7 +12,7 @@ import {
   isServerToolName,
   SERVER_RUN_DEFAULT_SECONDS,
   SERVER_RUN_MAX_SECONDS
-} from './pelago-direct-server-tool-defs'
+} from '../pelago-tools'
 import { resolveVaultDownloadTarget } from './pelago-direct-vault-download'
 import { resolveVaultCallerScope } from './pelago-direct-vault-precheck'
 import { expandSecretScrubVariants } from './pelago-direct-vault-scrubber'

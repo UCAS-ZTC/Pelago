@@ -6,6 +6,7 @@ import {
   nativeChatBotCardOf,
   type NativeChatMessageBotCard
 } from '../../../../shared/native-chat/bot-cards/native-chat-bot-card-kind'
+import { readToolNeeds } from '../../../../shared/ztc-bots/pelago-tool-needs-row'
 import { workflowDraftNoticeOf } from './workflow-draft-notice'
 import { workflowReportOf } from './workflow-report-notice'
 
@@ -18,6 +19,12 @@ const NativeChatWorkflowDraftCard = lazy(() =>
 const NativeChatWorkflowReportCard = lazy(() =>
   import('./NativeChatWorkflowReportCard').then((module) => ({
     default: module.NativeChatWorkflowReportCard
+  }))
+)
+
+const NativeChatToolNeedsRow = lazy(() =>
+  import('./NativeChatToolNeedsRow').then((module) => ({
+    default: module.NativeChatToolNeedsRow
   }))
 )
 
@@ -52,6 +59,14 @@ export function nativeChatBotCard(
     return (
       <Suspense fallback={null}>
         <NativeChatWorkflowReportCard report={workflowReport} timestamp={timestamp} />
+      </Suspense>
+    )
+  }
+  const toolNeeds = readToolNeeds(block)
+  if (toolNeeds) {
+    return (
+      <Suspense fallback={null}>
+        <NativeChatToolNeedsRow needs={toolNeeds} timestamp={timestamp} />
       </Suspense>
     )
   }

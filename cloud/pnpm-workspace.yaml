@@ -19,8 +19,8 @@ auditConfig:
     - GHSA-fc5q-39xc-vjpf
 
 overrides:
-  # miniflare pins ws@8.21.0 (GHSA-37g9-w4hg-h9qr is fixed in 8.23.0).
-  'ws@>=8 <8.23.0': ^8.23.1
+  # miniflare pins ws@8.21.0 (GHSA-8862-65x6-997w and GHSA-25qv-j4h4-x525 are fixed in 8.23.4).
+  'ws@>=8 <8.23.4': 8.23.4
   'hono@>=4 <4.13.26': 4.13.26
 
 patchedDependencies:

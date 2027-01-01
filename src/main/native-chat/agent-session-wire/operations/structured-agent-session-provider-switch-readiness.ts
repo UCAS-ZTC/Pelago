@@ -156,12 +156,16 @@ export async function applySameProviderSwitchOptions(
     replaceOptions && JSON.stringify(record.options ?? {}) !== JSON.stringify(nextOpts)
   if ((replaceOptions && (forceRestart || optionsChanged)) || modelFabricChanged) {
     const stageSameProvider = async () => {
+      const outgoingFabric =
+        outgoingModelFabricActive || isRecordModelFabricActive(context.deps, sessionId, record)
       const pending: AgentSessionPendingProviderSwitch = {
         provider: record.provider,
         accountHome: record.accountHome,
         ...(cleanOptions ? { options: cleanOptions } : {}),
         ...(modelFabric !== undefined ? { modelFabric } : {}),
         ...(replaceOptions ? { replaceOptions: true } : {}),
+        ...(forceRestart ? { forceRestart: true } : {}),
+        ...(outgoingFabric ? { outgoingModelFabricActive: true } : {}),
         fromProvider: record.provider,
         requestedAt: now
       }
@@ -274,7 +278,10 @@ export async function commitPendingSameProviderSwitch(
     pending.options,
     nextFabric
   )
-  const forceIsolateHandle = Boolean(pending.replaceOptions && (preEvictFabric || nextFabricActive))
+  const wasFabric = Boolean(preEvictFabric || pending.outgoingModelFabricActive)
+  const forceIsolateHandle = Boolean(
+    (pending.replaceOptions || pending.forceRestart) && (wasFabric || nextFabricActive)
+  )
   const willIsolate =
     forceIsolateHandle ||
     (updateModelFabric && !modelFabricSelectionsEqual(latest.modelFabric, nextFabric))

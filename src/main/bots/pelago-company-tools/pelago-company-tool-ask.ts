@@ -58,11 +58,12 @@ function wholeCommand(draft: PelagoCompanyToolDraft): string | null {
   if (draft.kind !== 'tool_server' || draft.run.by !== 'command') {
     return null
   }
-  const { command, args, env } = draft.run
+  const { command, args, env, cwd } = draft.run
   return [
     ...Object.entries(env ?? {}).map(([name, text]) => `${name}=${quotedArg(text)}`),
     quotedArg(command),
-    ...args.map(quotedArg)
+    ...args.map(quotedArg),
+    ...(cwd ? [`(in ${cwd})`] : [])
   ].join(' ')
 }
 

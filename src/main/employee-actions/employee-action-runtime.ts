@@ -1,6 +1,8 @@
 // Binds the desk to this host: its employees, their chats and their tools.
 import { randomUUID } from 'node:crypto'
 import { AGENT_SESSION_TURN_NOTICE_PRESENTATION } from '../../shared/agent-session/journal/agent-session-turn-notice'
+import { toolEntrance, toolNewsForChat } from '../pelago-tools/entrance/tool-entrance-runtime'
+import { isSessionToolEntrance } from '../mcp-servers/session-host-mcp-delivery'
 import { routeBuiltInEmployeeQuestion } from '../bots/pelago-org/pelago-delegation-native-ask'
 import { getStructuredAgentSessionHost } from '../native-chat/agent-session-wire/host/structured-agent-session-registry'
 import { writeStructuredAgentSessionOrcaNote } from '../native-chat/agent-session-wire/structured-agent-session-orca-note'
@@ -40,7 +42,7 @@ export function approvalNoticeWriter(
 
 export function createRuntimeEmployeeActionDesk(deps: EmployeeToolContextDeps): EmployeeActionDesk {
   const tools = createInstalledToolReader(deps.runtime)
-  return createEmployeeActionDesk({
+  const desk = createEmployeeActionDesk({
     employeeOf: (sessionId) => employeeOfSession(deps.runtime, sessionId),
     actsForOwner: (sessionId, turnId) => turnActsForOwner(deps, sessionId, turnId),
     context: (employee, input) =>
@@ -49,8 +51,11 @@ export function createRuntimeEmployeeActionDesk(deps: EmployeeToolContextDeps): 
         onNotice: approvalNoticeWriter(input.sessionId)
       }),
     installedTool: tools.find,
+    isEntrance: isSessionToolEntrance,
+    hasOpenRequest: (sessionId) => toolEntrance()?.tickets.hasOpen(sessionId) === true,
     readScope: ({ sessionId, folder }) =>
       employeeLookAroundReadScope(deps.runtime, sessionId, folder),
     askDelegator: (input) => routeBuiltInEmployeeQuestion(deps.runtime, input)
   })
+  return { ...desk, toolNews: toolNewsForChat }
 }

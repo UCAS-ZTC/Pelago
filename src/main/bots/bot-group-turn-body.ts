@@ -7,6 +7,7 @@ import { botMessageBody, type BotRunFields } from './bot-run-message-body'
 import { botGroupPostLabel } from './bot-group-post-label'
 import { BOT_ORCA_CLI } from './bot-cli-command'
 import { automationRunMemoryLabel } from './bot-turn-source'
+import { callsPelagoTools } from './ztc-shared/pelago-calls-tools'
 
 export type BotGroupTurnMemberInfo = {
   name: string
@@ -178,7 +179,9 @@ export function botGroupTurnBody({
   const peerMailGuidance =
     botAgent === 'pelago-direct'
       ? `For tracked peer work outside channel @mentions, use native \`teammate_send\` and \`teammate_reply\` tools (NEVER call \`run_shell\` with \`${BOT_ORCA_CLI} orchestration send\` or \`orchestration reply\`).`
-      : `For tracked peer work outside channel @mentions, use \`${BOT_ORCA_CLI} orchestration send --to bot:<name> --type question|handoff\` and \`${BOT_ORCA_CLI} orchestration reply --id <message-id> --body "<reply>"\`.`
+      : callsPelagoTools(botAgent)
+        ? 'For tracked peer work outside channel @mentions, use `teammate_send` and `teammate_reply`.'
+        : `For tracked peer work outside channel @mentions, use \`${BOT_ORCA_CLI} orchestration send --to bot:<name> --type question|handoff\` and \`${BOT_ORCA_CLI} orchestration reply --id <message-id> --body "<reply>"\`.`
   const coWokenSiblings =
     !message.mentioned && !message.synthesis && !message.clarificationWake && message.turns.length > 1
       ? message.turns

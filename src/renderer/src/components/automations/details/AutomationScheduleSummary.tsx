@@ -8,12 +8,15 @@ import { formatUiAutomationScheduleSummary } from './automation-schedule-label'
 export function AutomationScheduleSummary({
   rrule,
   fallbackLabel,
-  className
+  className,
+  wrap = false
 }: {
   rrule: string
   /** Pre-formatted override (e.g. bot event-only or combined schedule + event wording). */
   fallbackLabel?: string
   className?: string
+  /** When true (detail cards), allow multi-line wrapping instead of single-line truncation. */
+  wrap?: boolean
 }): React.JSX.Element {
   const t = useTranslate()
   const intlLocale = useIntlLocale()
@@ -23,16 +26,26 @@ export function AutomationScheduleSummary({
 
   if (!info.expandable) {
     return (
-      <span className={cn('min-w-0 truncate', className)} title={label}>
+      <span className={cn('min-w-0', wrap ? 'block break-words' : 'truncate', className)} title={label}>
         {label}
       </span>
     )
   }
 
+  const extraLabelSuffix =
+    fallbackLabel && fallbackLabel !== info.label
+      ? fallbackLabel.startsWith(info.label)
+        ? fallbackLabel.slice(info.label.length).replace(/^\s*[·,;:]\s*/, '').trim()
+        : fallbackLabel
+      : ''
+
   return (
     <span className={cn('flex min-w-0 flex-col gap-1', className)}>
-      <span className="inline-flex min-w-0 items-center gap-1.5">
-        <span className="min-w-0 truncate" title={info.expandedClauses.join('; ')}>
+      <span className={cn('inline-flex min-w-0 items-center gap-1.5', wrap && 'flex-wrap')}>
+        <span
+          className={cn('min-w-0', wrap ? 'break-words' : 'truncate')}
+          title={[...info.expandedClauses, ...(extraLabelSuffix ? [extraLabelSuffix] : [])].join('; ')}
+        >
           {label}
         </span>
         <button
@@ -63,6 +76,9 @@ export function AutomationScheduleSummary({
               {clause}
             </span>
           ))}
+          {extraLabelSuffix ? (
+            <span className="break-words">{extraLabelSuffix}</span>
+          ) : null}
         </span>
       ) : null}
     </span>

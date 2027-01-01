@@ -10,6 +10,7 @@ import { canonicalOrcaSessionId } from '../../runtime/orchestration/addressing/s
 import { mintAgentSessionOperationId } from '../../runtime/orchestration/mailbox/structured-pointer/structured-pointer-operation-id'
 import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
 import { botGroupRoomOfSession } from '../bot-group-runtime'
+import { stopToolRequestsOfSession, toolEntrance } from '../../pelago-tools/entrance/tool-entrance-runtime'
 import { hasActiveAsyncSubrunsForSession } from '../pelago-model-routing/pelago-model-subrun-registry'
 import { collectActiveModelFabricVaultSecrets } from '../../pelago-direct/pelago-direct-model-catalog'
 import { readZtcSharedDefaults } from '../ztc-shared/ztc-shared-defaults-and-skills'
@@ -24,6 +25,7 @@ import {
   hasPendingExecutionApprovalForSession
 } from './pelago-exec-approval-registry'
 import { syncOwnerDelegationBriefingCard } from './pelago-delegation-briefing-card'
+import { appendColleagueAskRow } from './pelago-colleague-ask-chat-row'
 import {
   resolvePelagoDelegationRetry,
   resolvePelagoDelegationRoute,
@@ -51,6 +53,7 @@ function expandSessionLineageIds(sessionId: string): string[] {
 }
 
 async function cancelSingleStructuredSession(sessionId: string): Promise<void> {
+  stopToolRequestsOfSession(sessionId)
   const host = getStructuredAgentSessionHost()
   const conv = host?.deps.store.getConversation(sessionId)
   if (!host || !conv) {
@@ -144,6 +147,9 @@ export function buildPelagoSupervisorDeps(input: {
         return true
       }
       if (hasActiveAsyncSubrunsForSession(sessionId)) {
+        return true
+      }
+      if (toolEntrance()?.tickets.hasOpen(sessionId)) {
         return true
       }
       const db = input.runtime().getExistingOrchestrationDb?.()
@@ -296,6 +302,7 @@ export function buildPelagoSupervisorDeps(input: {
           collectVaultSecrets: () => collectActiveModelFabricVaultSecrets().catch(() => [])
         },
         delegation
-      )
+      ),
+    recordColleagueAsk: (sessionId, notice) => appendColleagueAskRow(sessionId, notice)
   }
 }

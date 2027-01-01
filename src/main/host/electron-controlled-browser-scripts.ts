@@ -5,9 +5,11 @@ import {
   sanitizeControlledBrowserMultiline,
   sanitizeControlledBrowserSingleLine
 } from '../pelago-direct/pelago-direct-browser-guard'
-import { SHARED_CONTROLLED_BROWSER_DOM_HELPERS_JS } from './electron-controlled-browser-dom-helpers'
-
-export { SHARED_CONTROLLED_BROWSER_DOM_HELPERS_JS }
+import { MONEY_PAGE_SOURCE } from '../pelago-direct/pelago-direct-browser-money'
+import {
+  SENSITIVE_PAYMENT_OTP_DOM_HELPERS_JS,
+  SHARED_CONTROLLED_BROWSER_DOM_HELPERS_JS
+} from './electron-controlled-browser-dom-helpers'
 
 export const CONTROLLED_BROWSER_ISOLATED_WORLD_ID = 998
 const MAX_INTERACTIVE_REFS = 160
@@ -23,6 +25,9 @@ export type RawDomSnapshotElement = {
   inputType?: string
   href?: string
   valuePreview?: string
+  /** More of what a field holds than the page text shows, for the sheet the owner answers before a form is sent. */
+  fieldValue?: string
+  isInForm?: boolean
   checked?: boolean
   disabled?: boolean
   options?: string[]
@@ -31,26 +36,6 @@ export type RawDomSnapshotElement = {
   isPaymentField?: boolean
   isOtpField?: boolean
 }
-
-/** Shared isolated-world payment card / CVV and OTP / 2FA input detectors (ASCII-safe Unicode escapes). */
-export const SENSITIVE_PAYMENT_OTP_DOM_HELPERS_JS = `
-  const PAYMENT_AC_RE = /(?:^|\\s)(?:cc-number|cc-csc|cc-exp|cc-exp-month|cc-exp-year|cc-name|cc-type)(?:\\s|$)/i;
-  const PAYMENT_META_RE = /(?:\\bcc[-_]?(?:num(?:ber)?|csc|exp|name|type)\\b|\\b(?:cvv|cvc|card[-_\\s]?num(?:ber)?|credit[-_\\s]?card|debit[-_\\s]?card|bank[-_\\s]?card|payment[-_\\s]?password)\\b|\\u94f6\\u884c\\u5361|\\u5361\\u53f7|\\u5b89\\u5168\\u7801|\\u652f\\u4ed8\\u5bc6\\u7801)/i;
-  const OTP_AC_RE = /(?:^|\\s)one-time-code(?:\\s|$)/i;
-  const OTP_META_RE = /(?:\\bone[-_]?time[-_]?code\\b|\\b(?:otp|totp|2fa|mfa|sms[-_\\s]?code|verification[-_\\s]?code|auth(?:entication)?[-_\\s]?code|security[-_\\s]?code)\\b|\\u77ed\\u4fe1\\u9a8c\\u8bc1\\u7801|\\u52a8\\u6001\\u7801|\\u52a8\\u6001\\u9a8c\\u8bc1\\u7801|\\u9a8c\\u8bc1\\u7801)/i;
-  const isPaymentControl = (el, label) => {
-    if (!el || el.nodeType !== 1) return false;
-    const ac = String(el.getAttribute('autocomplete') || '').toLowerCase();
-    if (PAYMENT_AC_RE.test(ac)) return true;
-    return PAYMENT_META_RE.test(elementMetaForCaptcha(el, label));
-  };
-  const isOtpControl = (el, label) => {
-    if (!el || el.nodeType !== 1) return false;
-    const ac = String(el.getAttribute('autocomplete') || '').toLowerCase();
-    if (OTP_AC_RE.test(ac)) return true;
-    return OTP_META_RE.test(elementMetaForCaptcha(el, label));
-  };
-`
 
 export type RawDomSnapshotResult = {
   title: string
@@ -63,6 +48,8 @@ export type RawDomSnapshotResult = {
   captchaMarkers: string[]
   loginWallDetected: boolean
   crossOriginIframes?: number
+  /** From the whole page, of which `contentText` may be the beginning only. */
+  hasMoneyWords?: boolean
 }
 
 /** Isolated-world script extracting semantic DOM tree (incl. open Shadow DOM + same-origin iframes), tables, refs & CAPTCHA signals. */
@@ -128,10 +115,12 @@ export function buildControlledBrowserSnapshotScript(maxChars = DEFAULT_SNAPSHOT
         if (el.disabled || el.getAttribute('aria-disabled') === 'true') entry.disabled = true;
         if (tag === 'a') {
           const href = el.getAttribute('href') || '';
-          if (href && !/^javascript:/i.test(href.trim())) entry.href = clean(href, 180);
+          if (href && !/^javascript:/i.test(href.trim())) entry.href = clean(href, 2000);
         }
+        if (el.form) entry.isInForm = true;
         if (tag === 'input' && (inputType === 'checkbox' || inputType === 'radio')) {
           entry.checked = Boolean(el.checked);
+          if (el.checked) entry.fieldValue = '\\u2713';
         } else if (tag === 'input' || tag === 'textarea') {
           if (isPwd) {
             if (el.value) entry.valuePreview = '[PASSWORD_SET]';
@@ -141,12 +130,13 @@ export function buildControlledBrowserSnapshotScript(maxChars = DEFAULT_SNAPSHOT
             if (el.value) entry.valuePreview = '[OTP_SET]';
           } else if (inputType !== 'button' && inputType !== 'submit' && inputType !== 'reset' && typeof el.value === 'string' && el.value.trim()) {
             entry.valuePreview = clean(el.value, 80);
+            entry.fieldValue = clean(el.value, 400);
           }
         } else if (tag === 'select') {
           const opts = Array.from(el.options || []).filter((o) => !o.disabled).slice(0, 20).map((o) => clean(o.text || o.value, 50));
           if (opts.length) entry.options = opts;
           const selOpt = el.selectedOptions && el.selectedOptions[0];
-          if (selOpt) entry.valuePreview = clean(selOpt.text || selOpt.value, 60);
+          if (selOpt) entry.valuePreview = entry.fieldValue = clean(selOpt.text || selOpt.value, 60);
         }
         if (CAPTCHA_RE.test(elementMetaForCaptcha(el, label))) entry.isCaptchaLike = true;
         elements.push(entry);
@@ -231,7 +221,8 @@ export function buildControlledBrowserSnapshotScript(maxChars = DEFAULT_SNAPSHOT
       iframeSrcs,
       captchaMarkers,
       loginWallDetected,
-      crossOriginIframes
+      crossOriginIframes,
+      hasMoneyWords: new RegExp(${JSON.stringify(MONEY_PAGE_SOURCE)}, 'i').test(document.body ? document.body.innerText || '' : '')
     };
   })()`
 }

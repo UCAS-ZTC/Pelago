@@ -25,7 +25,11 @@ export function botToolServerOf(source: string, name?: string): BotToolServer {
 export function rejectVaultRefInBotPrivateTool(config: {
   env?: Record<string, string> | readonly { value?: string }[]
   headers?: Record<string, string> | readonly { value?: string }[]
+  cwd?: string
 }): void {
+  if (config.cwd) {
+    throw new InvalidArgumentError('Only a tool of the whole company can start in a folder of its own.')
+  }
   const extract = (
     src: Record<string, string> | readonly { value?: string }[] | undefined
   ): (string | undefined)[] =>
@@ -39,10 +43,17 @@ export function rejectVaultRefInBotPrivateTool(config: {
 }
 
 /** The bot named, or the one whose chat ran the command; a paired client's session names none. */
-export function targetBot(params: BotToolsTargetParams, context: RpcContext): Bot {
+export function targetBot(
+  params: BotToolsTargetParams,
+  context: RpcContext,
+  refusal = 'Only the owner or the bot itself can access its tools.'
+): Bot {
   const { runtime } = context
   runtime.bots.assertEnabled()
   const botCliAuth = getContextBotCliAuth(context)
+  if (botCliAuth !== null && botCliAuth.kind !== 'session') {
+    throw new InvalidArgumentError(refusal)
+  }
   const caller =
     botCliAuth?.kind === 'session'
       ? botCliAuth.sessionId
@@ -66,7 +77,7 @@ export function targetBot(params: BotToolsTargetParams, context: RpcContext): Bo
 /** A look-around or tidy-up run (and shared tool processes) changes and probes no tools. */
 export function refuseFromLook(params: BotToolsTargetParams, context: RpcContext): void {
   const botCliAuth = getContextBotCliAuth(context)
-  if (botCliAuth?.kind === 'shared-tool-process') {
+  if (botCliAuth !== null && botCliAuth.kind !== 'session') {
     throw new InvalidArgumentError('Only the owner or the bot itself can manage its tools.')
   }
   const authSessionId = botCliAuth?.kind === 'session' ? botCliAuth.sessionId : undefined
@@ -94,7 +105,7 @@ export async function readTargetBot(
 ): Promise<Bot> {
   const refusal = 'Only the owner, the bot itself, or an authorized manager can inspect its tools.'
   assertNonBrowserNonPluginCaller(context, refusal)
-  const bot = targetBot(params, context)
+  const bot = targetBot(params, context, refusal)
   await assertCanInspectBotReadOnly(bot, params, context, refusal)
   return bot
 }

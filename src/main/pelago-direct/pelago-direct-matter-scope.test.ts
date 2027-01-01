@@ -6,7 +6,8 @@ import {
   mcpToolReadsExternalContent,
   splitToolNameWords
 } from './pelago-direct-mcp-readonly'
-import { matterScopeForRequest, needsSingleApproval } from './pelago-direct-matter-scope'
+import { needsSingleApproval } from './pelago-direct-matter-scope'
+import { matterScopeForRequest } from './pelago-direct-matter-scope.test-fixture'
 import { classifyDirectToolPolicy } from './pelago-direct-tool-policy'
 
 const HOME = 'C:/Users/owner/.orca/bots/writer'

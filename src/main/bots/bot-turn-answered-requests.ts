@@ -1,4 +1,5 @@
 import type { AgentJournalItemBody } from '../../shared/agent-session/journal/agent-session-journal-types'
+import { TOOL_RESULT_SOURCE } from '../../shared/ztc-bots/pelago-tool-result-notice-text'
 import type { JournalSqlReads } from '../native-chat/agent-session-journal/journal-sql-reads'
 import { botRequestIdsOf } from './bot-request-asker'
 import { readNewestBotActingTurn } from './bot-acting-turn-read'
@@ -6,7 +7,7 @@ import { readNewestBotActingTurn } from './bot-acting-turn-read'
 /** The bot requests a turn answered, as its provider recorded them (journalTurnAnsweredMessages):
  *  its opener and the sends it steered in, never one the host only scoped to it. None when the
  *  turn's rows can't be read. With `reportFallback`, a turn that answered only agent mail (woken by
- *  a worker's report) works on the requests of the acting turn that ended before it.
+ *  a worker's report, or by the result of a tool request that had to wait) works on the requests of the acting turn that ended before it.
  *  `turnId`: the ended turn's id, or a failed request's item id. */
 export async function botRequestsTurnAnswered(
   reads: Pick<JournalSqlReads, 'turnAttribution' | 'operationWindow'>,
@@ -37,4 +38,5 @@ export async function botRequestsTurnAnswered(
 }
 
 const isAgentMail = (body: AgentJournalItemBody): boolean =>
-  body.kind === 'message' && body.from !== undefined
+  body.kind === 'message' &&
+  (body.from !== undefined || body.memorySource === TOOL_RESULT_SOURCE)

@@ -29,6 +29,8 @@ const buttonVariants = cva(
         'orchestration-tab': `${outlineButtonClasses} border-(--crew-border) bg-(--crew-surface) text-card-foreground shadow-floating dark:border-(--crew-border) dark:bg-(--crew-surface) dark:hover:bg-accent dark:hover:text-accent-foreground`,
         // An outline that must read as a control on a card: its border reaches 3:1 in both themes.
         'outline-strong': `${outlineButtonClasses} border-muted-foreground/75 hover:border-muted-foreground dark:border-muted-foreground/60 dark:hover:border-muted-foreground`,
+        // The one action to notice in a list of outlined ones, without the weight of a solid button.
+        accent: 'bg-accent text-primary hover:bg-accent/75',
         secondary: 'bg-secondary text-secondary-foreground hover:bg-secondary/80',
         // A tonal pill in dense app/connector rows: slightly higher contrast and a 1px inset hairline than shared `secondary`.
         'secondary-pill':

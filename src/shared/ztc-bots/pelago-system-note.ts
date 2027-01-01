@@ -83,6 +83,8 @@ const READERS: readonly (readonly [PelagoSystemNoteId, RegExp, ...string[]])[] =
   ['emptyAnswer', /^reasoning_only_empty_response:/i],
   ['noReason', /^(?:Subordinate|Bot) turn ended with outcome "[^"]*"\.$/],
   ['noReason', /^The turn failed and no reason was recorded\. Open chat \S+ to see how it ended\.$/],
+  ['noReason', /^Agent [\w.-]+ failure\.$/],
+  ['runInterrupted', /^Agent [\w.-]+ interruption\.$/],
   ['workerFailed', /^Background worker \S+ failed \([^)]*\)\.$/],
   ['noReason', /^The bot's turn ended without finishing \([a-z]+\)\.$/],
   ['noReason', /^.{1,60} did not complete this run\. Open the chat and try again\.$/],

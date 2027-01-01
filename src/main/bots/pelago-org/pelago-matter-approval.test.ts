@@ -130,7 +130,6 @@ function contextFor(sessionId: string, botId = 'writer') {
 
 function run(sessionId: string, command: string, botId = 'writer') {
   const args = { command }
-  // Isolated workflow workers in ask mode keep strict work-sheet gating in balanced mode, exercising matter grants.
   const ctx = { ...contextFor(sessionId, botId), isStructuredWorkerSession: true, permissionMode: 'ask' as const }
   const call = { callId: 'c', name: 'run_shell', argsJson: JSON.stringify(args) }
   return { ctx, gate: evaluateExecutionGovernanceGate(call, args, ctx as never, false) }
@@ -183,15 +182,19 @@ afterEach(() => {
   rmSync(root, { recursive: true, force: true })
 })
 
+/** Something the owner decides, and one yes for the same address covers. */
+const post = (page: string): string => `curl -X POST https://api.example.com/${page}`
+const POST_SCOPE = 'outward:domain:send:api.example.com'
+
 describe('approving a whole matter', () => {
   it('lets everyone on the task go on, and keeps asking for other tasks and for risky commands', async () => {
-    const first = run('writer', 'npm run build')
+    const first = run('writer', post('build'))
     const asked = await nextPending()
-    expect(JSON.parse(asked.payloadJson).matterScope).toBe('work')
+    expect(JSON.parse(asked.payloadJson).matterScope).toBe('outward')
     expect((await approve(asked.proposalId, 'matter')).ok).toBe(true)
     await expect(first.gate).resolves.toMatchObject({ kind: 'approved' })
 
-    for (const again of [run('writer', 'python make.py'), run('lead', 'npm test', 'lead')]) {
+    for (const again of [run('writer', post('make')), run('lead', post('test'), 'lead')]) {
       await expect(again.gate).resolves.toMatchObject({
         kind: 'approved',
         approvedProposalId: asked.proposalId
@@ -200,7 +203,7 @@ describe('approving a whole matter', () => {
     }
     expect(proposals).toHaveLength(1)
 
-    void run('other', 'npm test').gate
+    void run('other', post('test')).gate
     await nextPending(1)
     void run('writer', 'git push origin main').gate
     await nextPending(2)
@@ -214,13 +217,13 @@ describe('approving a whole matter', () => {
     recordChildDepth('helper', 1, 'writer')
     recordChildDepth('helper-of-helper', 2, 'helper')
     recordChildDepth('stranger', 1, 'other')
-    const first = run('writer', 'npm run build')
+    const first = run('writer', post('build'))
     const asked = await nextPending()
     expect(JSON.parse(asked.payloadJson)).not.toHaveProperty('mainSessionId')
     await approve(asked.proposalId, 'matter')
     await first.gate
     for (const session of ['helper', 'helper-of-helper']) {
-      await expect(run(session, 'npm test').gate).resolves.toMatchObject({
+      await expect(run(session, post('test')).gate).resolves.toMatchObject({
         kind: 'approved',
         approvedProposalId: asked.proposalId
       })
@@ -230,15 +233,15 @@ describe('approving a whole matter', () => {
       sessionId: 'helper',
       mainSessionId: 'writer'
     })
-    void run('stranger', 'npm test').gate
+    void run('stranger', post('test')).gate
     await nextPending(2)
   })
 
   it('answers the requests of the same matter that are already waiting', async () => {
-    const waiting = [run('writer', 'npm run a'), run('lead', 'npm run b', 'lead')]
+    const waiting = [run('writer', post('a')), run('lead', post('b'), 'lead')]
     const risky = run('writer', 'rm -rf out')
     await nextPending(3)
-    const first = proposals.find((p) => p.targetId === 'npm run a')!
+    const first = proposals.find((p) => p.targetId === post('a'))!
     await approve(first.proposalId, 'matter')
     for (const { gate } of waiting) {
       await expect(gate).resolves.toMatchObject({ kind: 'approved' })
@@ -252,7 +255,7 @@ describe('approving a whole matter', () => {
   })
 
   it('lets a manager approve one employee\u2019s whole task, but not the larger one', async () => {
-    const first = run('writer', 'npm run build')
+    const first = run('writer', post('build'))
     const asked = await nextPending()
     asked.approverBotId = 'lead'
     const answer = { proposalId: asked.proposalId, decision: 'approved' as const, scope: 'matter' as const }
@@ -261,15 +264,15 @@ describe('approving a whole matter', () => {
     ).rejects.toThrow(/does not wait for this manager/)
     await decideAndApplyPelagoProposal(runtime, { ...answer, origin: 'manager', managerBotId: 'lead' })
     await expect(first.gate).resolves.toMatchObject({ kind: 'approved' })
-    await expect(run('writer', 'npm test').gate).resolves.toMatchObject({ kind: 'approved' })
+    await expect(run('writer', post('test')).gate).resolves.toMatchObject({ kind: 'approved' })
     expect(proposals).toHaveLength(1)
-    void run('lead', 'npm test', 'lead').gate
+    void run('lead', post('test'), 'lead').gate
     await nextPending()
     expect(proposals).toHaveLength(2)
   })
 
   it('does not carry a manager\u2019s approval of one task on to what was handed on from it', async () => {
-    const first = run('lead', 'npm run build', 'lead')
+    const first = run('lead', post('build'), 'lead')
     const asked = await nextPending()
     asked.approverBotId = 'chief'
     await decideAndApplyPelagoProposal(runtime, {
@@ -280,14 +283,14 @@ describe('approving a whole matter', () => {
       managerBotId: 'chief'
     })
     await expect(first.gate).resolves.toMatchObject({ kind: 'approved' })
-    await expect(run('lead', 'npm test', 'lead').gate).resolves.toMatchObject({ kind: 'approved' })
-    void run('writer', 'npm test').gate
+    await expect(run('lead', post('test'), 'lead').gate).resolves.toMatchObject({ kind: 'approved' })
+    void run('writer', post('test')).gate
     expect((await nextPending()).actorBotId).toBe('writer')
   })
 
   it('records a request a manager\u2019s approval covers late as theirs, not as the owner\u2019s', async () => {
     waitsFor = 'lead'
-    const first = run('writer', 'npm run build')
+    const first = run('writer', post('build'))
     const { proposalId } = await nextPending()
     await decideAndApplyPelagoProposal(runtime, {
       proposalId,
@@ -297,8 +300,8 @@ describe('approving a whole matter', () => {
     })
     await first.gate
     beforeCreate = () =>
-      recordMatterGrant({ matterKey: 'own:D-child', scopeKey: 'work', governancePolicy: 'balanced' }, proposalId)
-    await expect(run('writer', 'npm test').gate).resolves.toMatchObject({ kind: 'approved' })
+      recordMatterGrant({ matterKey: 'own:D-child', scopeKey: POST_SCOPE, governancePolicy: 'balanced' }, proposalId)
+    await expect(run('writer', post('test')).gate).resolves.toMatchObject({ kind: 'approved' })
     expect(proposals[1]).toMatchObject({
       status: 'approved',
       approverBotId: 'lead',
@@ -308,14 +311,14 @@ describe('approving a whole matter', () => {
 
   it('answers a request that was still being written when the owner approved the matter', async () => {
     beforeCreate = () =>
-      recordMatterGrant({ matterKey: 'task:D-root', scopeKey: 'work', governancePolicy: 'balanced' }, 'P-1')
-    await expect(run('writer', 'npm test').gate).resolves.toMatchObject({ kind: 'approved' })
+      recordMatterGrant({ matterKey: 'task:D-root', scopeKey: POST_SCOPE, governancePolicy: 'balanced' }, 'P-1')
+    await expect(run('writer', post('test')).gate).resolves.toMatchObject({ kind: 'approved' })
     expect(proposals.map((p) => [p.status, p.decisionNote])).toEqual([['approved', 'Covered by P-1']])
   })
 
   it('names the larger task an approval covers', async () => {
-    void run('writer', 'npm test').gate
-    void run('lead', 'npm test', 'lead').gate
+    void run('writer', post('test')).gate
+    void run('lead', post('test'), 'lead').gate
     await nextPending(2)
     const titles = Object.fromEntries(
       pending().map((p) => [p.actorBotId, JSON.parse(p.payloadJson).matterTaskTitle])
@@ -324,6 +327,7 @@ describe('approving a whole matter', () => {
   })
 
   it('stores a long command whole, and lets no other request pass with it', async () => {
+    policy = 'approval'
     const command = `node build.mjs ${'--page intro '.repeat(300)}--last`
     void run('writer', command).gate
     const payload = JSON.parse((await nextPending()).payloadJson)
@@ -335,13 +339,15 @@ describe('approving a whole matter', () => {
     ['cat ../lead/notes.md', undefined],
     ['type ENV~1', undefined],
     ['npm test', '.orca']
-  ])('asks for %s in folder %s although the matter is approved', async (command, cwd) => {
+  ])('hands back %s in folder %s although the matter is approved', async (command, cwd) => {
     recordMatterGrant({ matterKey: 'task:D-root', scopeKey: 'work', governancePolicy: 'balanced' }, 'P-1')
     mkdirSync(join(home, '.orca'), { recursive: true })
     const args = { command, ...(cwd ? { cwd } : {}) }
     const call = { callId: 'c', name: 'run_shell', argsJson: JSON.stringify(args) }
-    void evaluateExecutionGovernanceGate(call, args, contextFor('writer') as never, false)
-    expect(JSON.parse((await nextPending()).payloadJson).matterScope).toBeUndefined()
+    await expect(
+      evaluateExecutionGovernanceGate(call, args, contextFor('writer') as never, false)
+    ).resolves.toMatchObject({ kind: 'deny', reason: expect.stringContaining('your owner was not asked') })
+    expect(proposals).toHaveLength(0)
   })
 
   it('refuses a folder outside the workspace before asking the owner', async () => {
@@ -354,19 +360,19 @@ describe('approving a whole matter', () => {
   })
 
   it('covers one request only when the owner approves just once', async () => {
-    const first = run('writer', 'npm run build')
+    const first = run('writer', post('build'))
     await approve((await nextPending()).proposalId)
     await first.gate
-    void run('writer', 'npm run build').gate
+    void run('writer', post('build')).gate
     await nextPending()
     expect(proposals).toHaveLength(2)
   })
 
   it('ends with the task, with a new governance mode, and with time', async () => {
-    const matter = { matterKey: 'task:D-root', scopeKey: 'work', governancePolicy: 'balanced' as const }
+    const matter = { matterKey: 'task:D-root', scopeKey: POST_SCOPE, governancePolicy: 'balanced' as const }
     recordMatterGrant(matter, 'P-1')
     delegations['D-root']!.status = 'accepted'
-    void run('writer', 'npm test').gate
+    void run('writer', post('test')).gate
     await nextPending()
     delegations['D-root']!.status = 'in_progress'
 
@@ -382,9 +388,9 @@ describe('approving a whole matter', () => {
   })
 
   it('does not let a paused employee use an earlier approval', async () => {
-    recordMatterGrant({ matterKey: 'task:D-root', scopeKey: 'work', governancePolicy: 'balanced' }, 'P-1')
+    recordMatterGrant({ matterKey: 'task:D-root', scopeKey: POST_SCOPE, governancePolicy: 'balanced' }, 'P-1')
     paused = true
-    await expect(run('writer', 'npm test').gate).resolves.toMatchObject({ kind: 'deny' })
+    await expect(run('writer', post('test')).gate).resolves.toMatchObject({ kind: 'deny' })
   })
 
   it('refuses a whole-matter answer from a phone or for a request that stands alone', async () => {
@@ -410,7 +416,7 @@ describe('reading a protected file', () => {
     return evaluateExecutionGovernanceGate(call, args, contextFor('writer') as never, false)
   }
 
-  it('asks nobody when the read would fail anyway', async () => {
+  it('asks nobody about it, nor when the read would fail anyway', async () => {
     const other = join(root, '.orca', 'bots', 'peer')
     mkdirSync(other, { recursive: true })
     writeFileSync(join(other, 'sum.md'), '5050')
@@ -425,8 +431,11 @@ describe('reading a protected file', () => {
     expect(proposals).toHaveLength(0)
 
     writeFileSync(join(home, '.env'), 'A=1')
-    void read('.env')
-    expect((await nextPending()).action).toBe('exec.vault_proxy')
+    await expect(read('.env')).resolves.toMatchObject({
+      kind: 'deny',
+      reason: expect.stringContaining('with or without a yes')
+    })
+    expect(proposals).toHaveLength(0)
   })
 })
 
@@ -461,12 +470,15 @@ describe('deleting files', () => {
     expect(JSON.parse(String(audits[0]!.beforeJson)).blobId).toBeTruthy()
   })
 
-  it.each(['SOUL.md', '.env'])('still asks before deleting %s', async (name) => {
-    writeFileSync(join(home, name), 'x')
-    void remove(name)
+  it('asks before deleting SOUL.md, and never deletes .env', async () => {
+    writeFileSync(join(home, 'SOUL.md'), 'x')
+    writeFileSync(join(home, '.env'), 'x')
+    await expect(remove('.env')).resolves.toSatisfy((outcome) => JSON.stringify(outcome).includes('with or without a yes'))
+    expect(proposals).toHaveLength(0)
+    void remove('SOUL.md')
     const asked = await nextPending()
     expect(JSON.parse(asked.payloadJson).matterScope).toBeUndefined()
-    expect(existsSync(join(home, name))).toBe(true)
+    expect(existsSync(join(home, 'SOUL.md')) && existsSync(join(home, '.env'))).toBe(true)
   })
 
   it('refuses to change .env by its short name', async ({ skip }) => {

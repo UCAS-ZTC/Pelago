@@ -12,8 +12,6 @@ import {
 import type { PelagoGovernancePolicy } from '../../../shared/ztc-bots/pelago-org-schema'
 import { readAgentJournalTurn } from '../../../shared/agent-session/lifecycle/records/agent-session-turn-record'
 import type { JournalSqlReads } from '../../native-chat/agent-session-journal/journal-sql-reads'
-import { getStructuredAgentSessionHost } from '../../native-chat/agent-session-wire/host/structured-agent-session-registry'
-import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
 import type { ReadOnlySessionMode } from '../bot-look-around-policy'
 import { isRootTurnRecord, isRootUserMessage, turnMessages } from '../bot-turn-messages'
 import {
@@ -22,8 +20,13 @@ import {
   typedInOrcaByPerson,
   typedOnAnotherDevice
 } from '../bot-typed-in-orca'
-import { isActiveAutomationTrialSession } from '../../automations/run-history/automation-run-result-registry'
 import { mainSessionOf } from '../pelago-model-routing/pelago-model-subrun-slots'
+import {
+  extractVerifiedDelegationQuestionAnswers,
+  extractVerifiedQuestionAnswersFromJournal,
+  questionCardsOf,
+  type OwnerDelegationQuestionRecord
+} from './pelago-owner-said-so-questions'
 import {
   matchOwnerSaidSo,
   stripQuotedAndCodeBlocks,
@@ -54,6 +57,7 @@ export type OwnerSaidSoDeps = {
   readJournal: (sessionId: string) => Promise<OwnerSaidSoJournalReads | null>
   findActiveDelegation?: (sessionId: string) => Promise<PelagoDelegationRecord | null>
   getDelegation?: (delegationId: string) => Promise<PelagoDelegationRecord | null>
+  listAnsweredDelegationQuestions?: (sessionId: string) => Promise<readonly OwnerDelegationQuestionRecord[]>
 }
 
 export type OwnerSaidSoCheckInput = {
@@ -154,6 +158,7 @@ async function readSessionOwnerMessages(
   }
   const sends = personSendsOf(snapshot.submissions)
   let candidateItems: AgentJournalRenderItem[] = []
+  let askedIn: AgentJournalRenderItem | null = null
   if (options.turnId) {
     const targetTurn = snapshot.items.find(
       (item) =>
@@ -164,6 +169,7 @@ async function readSessionOwnerMessages(
       return []
     }
     candidateItems = turnMessages(snapshot.items, snapshot.submissions, [targetTurn])[0] ?? []
+    askedIn = targetTurn
   } else {
     const userItems = snapshot.items.filter(
       (item) =>
@@ -193,17 +199,29 @@ async function readSessionOwnerMessages(
       observedAt: item.observedAt
     })
   }
-  return verified
+  const questionPool = askedIn ? await questionCardsOf(askedIn, reads) : snapshot.items
+  const questionAnswers = extractVerifiedQuestionAnswersFromJournal(
+    questionPool,
+    sessionId,
+    options.beforeOrAtMs
+  )
+  return [...verified, ...questionAnswers].sort((a, b) => (a.observedAt ?? 0) - (b.observedAt ?? 0))
+}
+
+/** A task the owner wrote and handed over in person, in the words the host saved. A chat it came from means that a
+ *  program wrote it, and an issuer or a parent that an employee passed it on. */
+function ownerTaskMessage(own: PelagoDelegationRecord | null, sessionId: string): OwnerVerifiedMessage[] {
+  if (!own || own.issuerBotId !== null || own.parentDelegationId || own.issuerSessionId) {
+    return []
+  }
+  const text = [own.title, own.body, own.acceptanceCriteria ?? ''].join('\n').trim()
+  return text ? [{ messageId: own.delegationId, sessionId, text, observedAt: own.createdAt }] : []
 }
 
 async function findTopmostDelegation(
-  sessionId: string,
+  own: PelagoDelegationRecord | null,
   deps: OwnerSaidSoDeps
 ): Promise<PelagoDelegationRecord | null> {
-  if (!deps.findActiveDelegation) {
-    return null
-  }
-  const own = await deps.findActiveDelegation(sessionId).catch(() => null)
   if (!own) {
     return null
   }
@@ -225,19 +243,28 @@ export async function collectVerifiedOwnerMessagesForMatter(
   turnId?: string
 ): Promise<OwnerVerifiedMessage[]> {
   const mainSessionId = mainSessionOf(sessionId)
-  const [ownMsgs, topmost] = await Promise.all([
+  const own = (await deps.findActiveDelegation?.(mainSessionId).catch(() => null)) ?? null
+  const [ownMsgs, topmost, answeredQuestions] = await Promise.all([
     readSessionOwnerMessages(mainSessionId, deps, { turnId }),
-    findTopmostDelegation(mainSessionId, deps)
+    findTopmostDelegation(own, deps),
+    deps.listAnsweredDelegationQuestions?.(mainSessionId).catch(() => []) ?? Promise.resolve([])
   ])
+  const delegationQuestionMsgs = extractVerifiedDelegationQuestionAnswers(
+    answeredQuestions,
+    mainSessionId
+  )
+  const combinedOwn = [...ownerTaskMessage(own, mainSessionId), ...ownMsgs, ...delegationQuestionMsgs].sort(
+    (a, b) => (a.observedAt ?? 0) - (b.observedAt ?? 0)
+  )
   const issuerSessionId = topmost?.issuerSessionId?.trim() || null
   if (!issuerSessionId || issuerSessionId === mainSessionId) {
-    return ownMsgs
+    return combinedOwn
   }
   const topMsgs = await readSessionOwnerMessages(issuerSessionId, deps, {
     beforeOrAtMs: topmost?.createdAt ? topmost.createdAt + 5_000 : undefined
   })
-  // Topmost issuer messages come first (older), direct messages in this chat come last (newer, can override).
-  return [...topMsgs, ...ownMsgs]
+  // Topmost issuer messages come first (older), direct messages & question answers in this chat come last.
+  return [...topMsgs, ...combinedOwn]
 }
 
 /** Reads the opening line of the owner's latest verified message in `sessionId` for the approval sheet's "For" line. */
@@ -282,32 +309,7 @@ export async function checkOwnerSaidSo(
   return matchOwnerSaidSo(messages, input.request)
 }
 
-function runtimeOwnerSaidSoDeps(runtime: OrcaRuntimeService): OwnerSaidSoDeps {
-  return {
-    readJournal: async (sid) => {
-      const host = getStructuredAgentSessionHost()
-      return host ? host.journalReads(sid) : null
-    },
-    findActiveDelegation: (sid) =>
-      runtime.pelagoOrg.findActiveDelegationForSession(sid).catch(() => null),
-    getDelegation: (delegationId) =>
-      runtime.pelagoOrg.store().getDelegation(delegationId).catch(() => null)
-  }
-}
-
-export function checkRuntimeOwnerSaidSo(
-  runtime: OrcaRuntimeService,
-  input: OwnerSaidSoCheckInput
-): Promise<OwnerSaidSoApproval | null> {
-  if (isActiveAutomationTrialSession(input.sessionId)) {
-    return Promise.resolve(null)
-  }
-  return checkOwnerSaidSo(input, runtimeOwnerSaidSoDeps(runtime))
-}
-
-export function readRuntimeOwnerMatterTitle(
-  runtime: OrcaRuntimeService,
-  sessionId: string
-): Promise<string | null> {
-  return readLatestOwnerMatterTitle(sessionId, runtimeOwnerSaidSoDeps(runtime))
-}
+export {
+  checkRuntimeOwnerSaidSo,
+  readRuntimeOwnerMatterTitle
+} from './pelago-owner-said-so-runtime'

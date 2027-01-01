@@ -2,11 +2,7 @@
 import type { Bot } from '../../shared/bot-types'
 import type { NativeChatBlock } from '../../shared/native-chat/native-chat-types'
 import type { ModelFabricSelectionRef } from '../../shared/model-fabric/model-fabric-identifiers'
-import type {
-  PelagoModelBudget,
-  PelagoModelPolicy,
-  PelagoRoutableTier
-} from '../../shared/ztc-bots/pelago-model-registry-schema'
+import type { PelagoRoutableTier } from '../../shared/ztc-bots/pelago-model-registry-schema'
 import type { PelagoWebAccessPolicy } from '../../shared/ztc-bots/pelago-web-access-policy'
 import { readCompanyModelPolicy } from '../bots/pelago-model-routing/pelago-model-registry-store'
 import { getHostModelLedgerRemote } from '../bots/pelago-model-routing/pelago-model-ledger-singleton'
@@ -18,10 +14,9 @@ import type {
   ModelFabricIrTool
 } from '../model-fabric/model-fabric-ir-types'
 import type { ModelFabricRuntimeService } from '../model-fabric/model-fabric-runtime-service'
+import { emptySnap } from './pelago-direct-mcp-session-context'
 import type { PelagoDirectMcpToolMeta } from './pelago-direct-mcp-schema'
-import { createDirectTurnVaultScopeResolver } from './pelago-direct-mcp-vault-scope'
-import { buildDirectBudgetCheck } from './pelago-direct-session-turn-helpers'
-import type { PelagoDepartmentRecord } from '../../shared/ztc-bots/pelago-department-schema'
+import { buildPelagoDirectTurnSecurityCallbacks } from './pelago-direct-turn-security-callbacks'
 import {
   replayJournalToIrMessagesWithMeta,
   scrubReplayedIrMessages
@@ -71,12 +66,7 @@ export async function collectPelagoDirectTurnPrepInputs(input: {
           vaultSecrets: input.vaultSecrets,
           signal: args.controller.signal
         }))
-      : Promise.resolve({
-          tools: [],
-          metaByName: new Map(),
-          failedServers: [],
-          extraSecrets: []
-        }),
+      : Promise.resolve(emptySnap()),
     args.refreshStandingInstructions
       ? args.refreshStandingInstructions(actsForOwner).catch(() => null)
       : Promise.resolve(null)
@@ -87,45 +77,7 @@ export async function collectPelagoDirectTurnPrepInputs(input: {
   }
 }
 
-export function buildPelagoDirectTurnSecurityCallbacks(input: {
-  args: RunPelagoDirectSessionTurnParams
-  liveBot: Bot | null
-  isBotHomeSession: boolean
-  hasBoundPersona: boolean
-  isStructuredWorkerSession: boolean
-  personaUnavailable: boolean
-  readEffectiveActsForOwner: () => boolean
-  effectiveBudget: PelagoModelBudget | undefined
-  companyPolicy: PelagoModelPolicy | null
-  emitNotice: NonNullable<PelagoDirectTurnParams['emitNotice']>
-  deptSnap: { departments: readonly PelagoDepartmentRecord[]; unavailable: boolean }
-}) {
-  const { args } = input
-  return {
-    resolveCallerVaultScope: createDirectTurnVaultScopeResolver({
-      readBot: args.readBot,
-      fallbackBot: args.bot,
-      initialBotId: args.initialBotId ?? null, sessionId: args.sessionId,
-      isBotHomeSession: input.isBotHomeSession,
-      hasBoundPersona: input.hasBoundPersona,
-      isStructuredWorkerSession: input.isStructuredWorkerSession,
-      personaUnavailable: input.personaUnavailable,
-      readEffectiveActsForOwner: input.readEffectiveActsForOwner,
-      listDepartments: args.listDepartments
-    }),
-    checkBudgetHardLocked: buildDirectBudgetCheck(
-      input.liveBot,
-      input.effectiveBudget,
-      input.companyPolicy,
-      input.emitNotice,
-      {
-        departments: input.deptSnap.departments,
-        departmentsUnavailable: input.deptSnap.unavailable,
-        allBots: args.listBots?.()
-      }
-    )
-  }
-}
+export { buildPelagoDirectTurnSecurityCallbacks }
 
 export async function replayAndScrubDirectTurnHistory(input: {
   args: RunPelagoDirectSessionTurnParams
@@ -219,6 +171,7 @@ export function buildPelagoDirectTurnLoopParams(input: {
   webAccessPolicy: PelagoWebAccessPolicy
   checkBudgetHardLocked?: PelagoDirectTurnParams['checkBudgetHardLocked']
   mcpTools: readonly PelagoDirectMcpToolMeta[]
+  mcpSecrets: readonly string[]
   imageOpts?: Parameters<typeof resolveDirectUserMessageParts>[1]
   readonlyAllowedFilesMutable?: string[]
 }): PelagoDirectTurnParams {
@@ -235,6 +188,7 @@ export function buildPelagoDirectTurnLoopParams(input: {
     initialBotId: args.initialBotId ?? null,
     isBotHomeSession: input.isBotHomeSession,
     hasBoundPersona: input.hasBoundPersona && !personaUnavailable,
+    isWorkspaceCliAuthEligible: args.isWorkspaceCliAuthEligible?.() === true,
     allowAutonomousA2a: accessors.allowAutonomousA2a,
     getAllowAutonomousA2a: accessors.getAllowAutonomousA2a,
     ...(args.onEffectiveWindowNarrowed ? { onEffectiveWindowNarrowed: args.onEffectiveWindowNarrowed } : {}),
@@ -299,7 +253,7 @@ export function buildPelagoDirectTurnLoopParams(input: {
     isEnded: args.isEnded, rtkOutputCompression: args.rtkOutputCompression ?? true,
     rtkFinopsLedger: args.rtkFinopsLedger !== undefined ? args.rtkFinopsLedger : getHostModelLedgerRemote(),
     ...(assembled.hasExposedMcp && args.mcpBridge
-      ? { mcpTools: input.mcpTools, callMcpTool: (name, toolArgs, signal) => args.mcpBridge!.callTool(name, toolArgs, signal) }
+      ? { mcpTools: input.mcpTools, mcpSecrets: input.mcpSecrets, missingTools: args.mcpBridge.presence, callMcpTool: (name, toolArgs, signal) => args.mcpBridge!.callTool(name, toolArgs, signal) }
       : {})
   }
 }

@@ -232,6 +232,10 @@ export function resolveComposerModalQuickAgent(input: {
   detectedAgentIds: ReadonlySet<TuiAgent> | null
   offeredAgentIds: ReadonlySet<TuiAgent> | null
   disabledTuiAgents?: readonly TuiAgent[]
+  /** Inherited or host disabled list guiding auto-pick when user has not chosen an explicit override. */
+  preferredDisabledTuiAgents?: readonly TuiAgent[]
+  /** Host-owned disabled list applied to explicit user overrides (empty when preferences are inherited). */
+  overrideDisabledTuiAgents?: readonly TuiAgent[]
   pelagoEnabledExternalAgents?: readonly TuiAgent[] | null
   quickAgentOverride: TuiAgent | null | undefined
   choicePending: (agent: TuiAgent) => boolean
@@ -240,15 +244,26 @@ export function resolveComposerModalQuickAgent(input: {
   quickAgent: TuiAgent | null
   quickAgentOverride: TuiAgent | null | undefined
 } {
-  const filtered = filterComposerModalAgentInputsForTarget(input)
-  const disabledSet = new Set<TuiAgent>(filtered.disabledTuiAgents ?? [])
+  const overrideDisabled = input.overrideDisabledTuiAgents ?? input.disabledTuiAgents
+  const preferredDisabled = input.preferredDisabledTuiAgents ?? input.disabledTuiAgents
+  const filtered = filterComposerModalAgentInputsForTarget({
+    ...input,
+    disabledTuiAgents: overrideDisabled
+  })
+  const preferredDisabledList = input.allowPelagoDirect
+    ? preferredDisabled
+      ? [...preferredDisabled]
+      : undefined
+    : [...new Set<TuiAgent>([...(preferredDisabled ?? []), 'pelago-direct'])]
+  const overrideDisabledSet = new Set<TuiAgent>(filtered.disabledTuiAgents ?? [])
+  const preferredDisabledSet = new Set<TuiAgent>(preferredDisabledList ?? [])
   const hasExternalPolicy =
     input.pelagoEnabledExternalAgents !== undefined && input.pelagoEnabledExternalAgents !== null
-  const directUsable = input.allowPelagoDirect && !disabledSet.has('pelago-direct')
+  const directUsable = input.allowPelagoDirect && !preferredDisabledSet.has('pelago-direct')
   const preferredQuickAgent = pickQuickWorkspaceAgent(
     filtered.defaultTuiAgent,
     filtered.detectedAgentIds,
-    filtered.disabledTuiAgents,
+    preferredDisabledList,
     filtered.offeredAgentIds,
     (agent) => (agent === 'pelago-direct' && directUsable) || input.choicePending(agent),
     input.pelagoEnabledExternalAgents
@@ -270,7 +285,7 @@ export function resolveComposerModalQuickAgent(input: {
         ((!input.allowPelagoDirect && agent === 'pelago-direct') ||
           (hasExternalPolicy &&
             !isExternalAgentVisibleInPelago(agent, {
-              disabledTuiAgents: [...disabledSet],
+              disabledTuiAgents: [...overrideDisabledSet],
               pelagoEnabledExternalAgents: input.pelagoEnabledExternalAgents!
             })))
     )

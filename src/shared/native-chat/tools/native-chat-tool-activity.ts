@@ -1,5 +1,6 @@
 // Shared tool activity/copy for direct English mobile rows and desktop i18n fallbacks.
 
+import { cardActivityNameEntries, mergeOrderedRecord } from '../../pelago-tools'
 import { createToolInputDisplay } from './native-chat-tool-summary'
 import { isToolCallBlock, type NativeChatBlock } from '../native-chat-types'
 
@@ -74,37 +75,40 @@ export function formatActiveToolLabel(descriptor: NativeChatActiveToolDescriptor
     .replaceAll('{{toolName}}', descriptor.toolName)
 }
 
-const FRIENDLY_BUILTIN_TOOL_NAMES: Readonly<Record<string, string>> = {
-  im_send_file: 'IM File Send',
-  vault_http_request: 'Vault Proxy',
-  vault_list_credentials: 'Credential Archive',
-  company_tool_add: 'Company Tool',
-  company_overview: 'Company Overview',
-  server_run: 'Server',
-  server_copy: 'Server File',
-  web_search: 'Web Search',
-  web_fetch: 'Web Fetch',
-  workspace_list: 'Workspaces',
-  code_task_start: 'Isolated Code Task',
-  code_branch_inspect: 'Branch Diff',
-  artifact_inspect: 'Verified Evidence',
-  delegation_dispatch: 'Dispatch Delegation',
-  delegation_report: 'Delegation Report',
-  delegation_ask: 'Ask Question',
-  delegation_answer: 'Answer Question',
-  delegation_progress: 'Update Progress',
-  run_result: 'Run Result',
-  automation_create: 'Create Scheduled Task',
-  automation_edit: 'Edit Scheduled Task',
-  automation_trial_accept: 'Enable Trialed Task',
-  run_history: 'Run History',
-  automation_emergency_stop: 'Emergency Stop',
-  delegation_action: 'Delegation Review',
-  delegation_list: 'Delegations',
-  approval_decide: 'Approval',
-  a2a_list_peers: 'Cross-Team A2A Peers',
-  a2a_delegate: 'Cross-Team A2A Delegate'
-}
+export const HANDWRITTEN_FRIENDLY_BUILTIN_TOOL_NAMES: Readonly<Record<string, string>> = {}
+
+const FRIENDLY_BUILTIN_TOOL_NAMES: Readonly<Record<string, string>> = mergeOrderedRecord({
+  tableName: 'FRIENDLY_BUILTIN_TOOL_NAMES',
+  generated: cardActivityNameEntries(),
+  handwritten: Object.entries(HANDWRITTEN_FRIENDLY_BUILTIN_TOOL_NAMES),
+  insertBefore: {
+    im_send_file: 'vault_http_request',
+    vault_http_request: 'vault_list_credentials',
+    vault_list_credentials: 'company_tool_add',
+    company_tool_add: 'server_run',
+    company_overview: 'server_run',
+    company_checkup: 'server_run',
+    server_run: 'web_search',
+    server_copy: 'web_search',
+    web_search: 'workspace_list',
+    web_fetch: 'workspace_list',
+    workspace_list: 'code_task_start',
+    code_task_start: 'artifact_inspect',
+    code_branch_inspect: 'artifact_inspect',
+    artifact_inspect: 'delegation_dispatch',
+    delegation_dispatch: 'automation_create',
+    delegation_report: 'automation_create',
+    delegation_ask: 'automation_create',
+    delegation_answer: 'automation_create',
+    delegation_progress: 'automation_create',
+    run_result: 'automation_create',
+    automation_create: 'run_history',
+    automation_edit: 'run_history',
+    automation_trial_accept: 'run_history',
+    run_history: 'delegation_action',
+    automation_emergency_stop: 'delegation_action'
+  }
+})
 
 /** Tense-free command/tool arguments; surrounding activity text carries state so this never claims a just-finished call still runs.
  *  `ownToolWords` gives Pelago's own tools their name in the reader's language. */
@@ -116,8 +120,11 @@ export function describeLatestToolCall(
   if (isCommand) {
     return preview || toolName
   }
-  const own =
-    ownToolWords?.(toolName) ?? FRIENDLY_BUILTIN_TOOL_NAMES[toolName.trim().toLowerCase()]
+  const normalizedName = toolName.trim().toLowerCase()
+  const friendlyName = Object.hasOwn(FRIENDLY_BUILTIN_TOOL_NAMES, normalizedName)
+    ? FRIENDLY_BUILTIN_TOOL_NAMES[normalizedName]
+    : undefined
+  const own = ownToolWords?.(toolName) ?? friendlyName
   // A name people can read says enough; the raw arguments stay in the opened row.
   const words = own && preview.startsWith('{') ? '' : preview
   return words ? `${own ?? toolName} ${words}` : (own ?? toolName)

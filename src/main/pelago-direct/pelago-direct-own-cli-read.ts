@@ -7,6 +7,7 @@ import {
   runsOnlyOwnCli,
   runsOnlyOwnCliOrGh
 } from '../bots/bot-look-around-policy'
+import { unwrapShell } from '../bots/bot-look-around-shell-syntax'
 import { matchCatalogViewCommand, stripShortWaitPrefix } from './pelago-cli-command-check'
 import { canUseReadOnlyGh } from './pelago-direct-gh-read'
 import { isSafeGhApiReadCommand } from './pelago-direct-gh-api-read'
@@ -24,12 +25,17 @@ type OwnCliReadScope = OwnCliExtraScope & {
   webAccessPolicy?: PelagoWebAccessPolicy
 }
 
+/** The first lines of a help text: `pelago bot item -h 2>&1 | head -40`. */
+const HELP_CUT_RE =
+  /^([^|;&<>\r\n]*\s(?:--help|-help|-h|help)(?:\s+--json)?)(?:\s+2>(?:&1|\/dev\/null|\$null))?\s*\|\s*(?:(?:head|tail)(?:\s+-(?:n\s*)?\d+)?|select-object\s+-(?:first|last)\s+\d+|more)\s*$/i
+
 /** Files opened by a read-only Pelago CLI or authorized `gh` view command, or null when not a pure view. */
 export function ownCliReadFiles(raw: string, scope: OwnCliReadScope): string[] | null {
   if (scope.actsForOwner !== true) {
     return null
   }
-  const command = stripShortWaitPrefix(raw)
+  const unwrapped = unwrapShell(raw).replace(HELP_CUT_RE, '$1')
+  const command = stripShortWaitPrefix(unwrapped)
   if (isSafeGhApiReadCommand(command, scope) || isReadOnlyGhSearchOrChain(command, scope)) {
     return []
   }
@@ -49,7 +55,7 @@ export function ownCliReadFiles(raw: string, scope: OwnCliReadScope): string[] |
   if (scope.readOnlyMode === 'look-around') {
     return null
   }
-  return matchCatalogViewCommand(raw, scope)?.opens ?? null
+  return matchCatalogViewCommand(unwrapped, scope)?.opens ?? null
 }
 
 /** Whether every part of the command only views, in every shell it may run in. `gh` contacts GitHub

@@ -22,7 +22,12 @@ import {
   hasFileMutationParts,
   recordRecoveredFileChanges
 } from './employee-file-change-recovery'
+import {
+  createEmployeeSharedFileGuard,
+  type EmployeeSharedFileGuard
+} from './employee-shared-file-guard'
 import { shellLook } from './employee-shell-looks'
+import { settleSharedAfterCommand } from '../pelago-direct/pelago-direct-shared-watch'
 
 export type RecordedCall = EmployeeToolCall & {
   approvedProposalId?: string
@@ -71,8 +76,10 @@ export function createEmployeeActionRecord(ports: EmployeeActionDeskPorts): {
     calls: readonly RecordedCall[],
     options?: { askedInChat: boolean }
   ) => Promise<void>
+  withSharedWriteGuard: EmployeeSharedFileGuard['withGuard']
   ended: (result: EmployeeActionResult) => void
 } {
+  const sharedGuard = createEmployeeSharedFileGuard()
   const expected = new Map<string, Expected>()
   const recorded = new BoundedMap<string, true>({ maxEntries: MAX_RECORDED })
   /** One after the other: the record keeps the order of the work, and each change is compared with the file before
@@ -107,6 +114,12 @@ export function createEmployeeActionRecord(ports: EmployeeActionDeskPorts): {
   }
 
   const recordExpected = async (entry: Expected, result: EmployeeActionResult): Promise<void> => {
+    for (const { pre } of entry.calls) {
+      const notice = await settleSharedAfterCommand(pre, entry.ctx, result.callId)
+      if (notice) {
+        result.tell?.(notice)
+      }
+    }
     if (result.failed && entry.askedInChat) {
       return
     }
@@ -174,7 +187,9 @@ export function createEmployeeActionRecord(ports: EmployeeActionDeskPorts): {
         expected.delete(oldest)
       }
     },
+    withSharedWriteGuard: sharedGuard.withGuard,
     ended: (result) => {
+      sharedGuard.ended(result.sessionId, result.callId, result.failed)
       const key = keyOf(result.sessionId, result.callId)
       if (recorded.get(key)) {
         return

@@ -16,7 +16,12 @@ beforeEach(async () => {
 })
 afterEach(() => bench.dispose())
 
-const run = (tool: PelagoEmployeeTool, args: Record<string, unknown>, from?: string) =>
+const run = (
+  tool: PelagoEmployeeTool,
+  args: Record<string, unknown>,
+  from?: string,
+  isDirectCall?: boolean
+) =>
   runEmployeeTool(
     { runtime: {}, collab: {}, folderOf: async () => bench.home, readSessionActsForOwner: () => true } as never,
     {
@@ -26,6 +31,7 @@ const run = (tool: PelagoEmployeeTool, args: Record<string, unknown>, from?: str
       tool,
       args,
       ...(from ? { from } : {}),
+      ...(isDirectCall ? { isDirectCall } : {}),
       signal: new AbortController().signal
     }
   )
@@ -53,6 +59,16 @@ it('writes a real Word and Excel file, with an undo, and asks for it only in str
   })
   expect(bench.sheets).toHaveLength(1)
   await expect(stat(join(bench.home, 'second.docx'))).rejects.toThrow()
+})
+
+it('shows a picture to an employee who calls the tool, and tells one with a command how to look at it', async () => {
+  const png =
+    'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg=='
+  await writeFile(join(bench.home, 'photo.png'), Buffer.from(png, 'base64'))
+  expect(await run('read_file', { path: 'photo.png' })).not.toHaveProperty('images')
+  const seen = await run('read_file', { path: 'photo.png' }, undefined, true)
+  expect(seen).toMatchObject({ isError: false, images: [{ mediaType: 'image/png' }] })
+  expect(seen.text).toContain('photo.png')
 })
 
 it('reads the file as the employee may, never a secret or one outside', async () => {

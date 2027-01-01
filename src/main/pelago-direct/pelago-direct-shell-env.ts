@@ -9,7 +9,8 @@ import { RUNTIME_SOURCE_PROFILE_PATH_ENV } from '../../shared/remote-runtime/hos
 import {
   getBotCliDeniedProfileDir,
   sealStructuredSessionChildAsync,
-  STRUCTURED_CHILD_ENV_TO_DELETE
+  STRUCTURED_CHILD_ENV_TO_DELETE,
+  type StructuredChildCliAuthMode
 } from '../runtime/agent-session/environment/structured-session-child-env'
 
 /** Kernel-guaranteed non-directory sentinel preventing child `orca` CLIs from falling back to owner userData. */
@@ -199,6 +200,7 @@ export async function buildSealedDirectShellEnv(args: {
   sessionId: string
   spawnToken?: string
   botToolsToken?: string
+  cliAuthMode?: StructuredChildCliAuthMode
   baseEnv?: Readonly<Record<string, string | undefined>>
   vaultSecrets?: readonly string[]
 }): Promise<Record<string, string>> {
@@ -232,7 +234,8 @@ export async function buildSealedDirectShellEnv(args: {
       sessionId: args.sessionId,
       spawnToken: args.spawnToken,
       env: clean,
-      inheritedEnvToDelete: STRUCTURED_CHILD_ENV_TO_DELETE
+      inheritedEnvToDelete: STRUCTURED_CHILD_ENV_TO_DELETE,
+      cliAuthMode: args.cliAuthMode
     })
     const sealedDeletes = new Set(sealed.envToDelete.map((k) => k.toUpperCase()))
     sealedEnv = dedupeWin32EnvKeys(sealed.env, sealedDeletes, SEALED_CHILD_INJECTED_UPPER)

@@ -1,12 +1,10 @@
 // Permission, read-only (`reply-only`/`look-around`) & plan policy classifier for Pelago Direct tools.
 import {
-  codexCommandShells,
   LOOK_AROUND_REFUSAL,
-  lookAroundCommandRefusal,
   REPLY_ONLY_REFUSAL,
-  runsOnlyOwnCliOrGh,
   type ReadOnlySessionMode
 } from '../bots/bot-look-around-policy'
+import { classifyLookAroundDirectToolPolicy } from './pelago-direct-look-around-policy'
 import type { ModelFabricIrTool } from '../model-fabric/model-fabric-ir-types'
 import type { PelagoDirectMcpToolMeta } from './pelago-direct-mcp-schema'
 import { classifyMcpDirectToolPolicy } from './pelago-direct-mcp-meta'
@@ -29,13 +27,14 @@ import { isOrdinaryWorkShellCommand, type OrdinaryWorkShellAssessment } from './
 import { isSafeIsolatedWorkerCheckCommand, isSafeSingleStructuredWorkerCommand } from './pelago-direct-bot-report-command'
 import { isGovernedBotCommand } from './pelago-direct-bot-text-file'
 import { ownFileMove } from './pelago-direct-own-file-moves'
-import { employeeToolCommandPathRefusal } from './pelago-direct-engine-commands'
+import { directBotShellPathRefusal } from './pelago-direct-engine-commands'
 import { isShortSleepCommand } from './pelago-cli-command-check'
 import { isPelagoBotRunResultShellCommand } from './pelago-cli-host-command'
 import { classifyPelagoBrowserCliWebGate } from './pelago-cli-browser-web-gate'
 import { isFreeCalcOrReadOnlyPython } from './pelago-direct-python-fs-check'
 import { isOwnAgentRead, isOwnCliRead, ownCliJsonRedirectToNewFile } from './pelago-direct-own-cli-read'
 import { plainLookRedirectReason } from './pelago-direct-file-read-command'
+import { isOwnSessionOverflowFilePathSync } from './pelago-direct-overflow-check'
 import { type DirectReadScope, isOwnFreeWrite, isOwnWorkingFile, isProtectedDirectRead, readableFolders } from './pelago-direct-plain-read'
 import { publicWebShellRedirectReason } from './pelago-direct-public-web-shell'
 import { isStrictReadOnlyShellCommand } from './pelago-direct-readonly-shell'
@@ -49,11 +48,10 @@ import {
   isIsolatedWorkerTestExecutionCommand,
   isSensitiveWorkerBuildScriptPath
 } from './pelago-direct-worker-checks'
-import { PELAGO_DIRECT_WEB_TOOLS } from './pelago-direct-web-tool-defs'
-import { isPelagoControlledBrowserMutatingTool, PELAGO_DIRECT_BROWSER_TOOLS } from './pelago-direct-browser-tool-defs'
+import { isPelagoControlledBrowserMutatingTool } from '../../shared/ztc-bots/pelago-controlled-browser-contract'
+import { isPelagoDirectVaultToolName, PELAGO_DIRECT_BROWSER_TOOLS, PELAGO_DIRECT_VAULT_TOOLS, PELAGO_DIRECT_WEB_TOOLS } from '../pelago-tools'
 import { isHostControlledBrowserAvailable } from './pelago-direct-browser-port'
 import { classifyBrowserDirectToolPolicy } from './pelago-direct-browser-policy'
-import { PELAGO_DIRECT_VAULT_TOOLS, isPelagoDirectVaultToolName } from './pelago-direct-vault-tool-defs'
 import { classifyWebAndVaultDirectToolPolicy } from './pelago-direct-vault-governance'
 import { classifyUndoFileDirectToolPolicy } from './pelago-direct-undo-tool-def'
 
@@ -144,6 +142,7 @@ export function classifyDirectToolPolicy(
   args: Record<string, unknown>,
   ctx: DirectReadScope & {
     permissionMode: PelagoDirectPermissionMode
+    overflowBaseDir?: string
     interactionMode: PelagoDirectInteractionMode
     readOnlyMode: ReadOnlySessionMode | null
     alwaysAllowed: ReadonlySet<string>
@@ -171,7 +170,7 @@ export function classifyDirectToolPolicy(
   }
   if (isPelagoDirectCollabToolName(toolName)) {
     if (ctx.readOnlyMode === 'reply-only') { return { decision: 'deny', reason: REPLY_ONLY_REFUSAL } }
-    if (ctx.readOnlyMode === 'look-around' && toolName !== 'company_overview' && toolName !== 'run_history') { return { decision: 'deny', reason: LOOK_AROUND_REFUSAL } }
+    if (ctx.readOnlyMode === 'look-around' && toolName !== 'company_overview' && toolName !== 'company_checkup' && toolName !== 'run_history') { return { decision: 'deny', reason: LOOK_AROUND_REFUSAL } }
     const canUseInSession =
       ctx.isBotSession === true ||
       (ctx.hasBoundPersona === true && (isPelagoDirectDevAndArtifactToolName(toolName) || toolName === 'a2a_list_peers' || toolName === 'a2a_delegate' || toolName === 'approval_request' || toolName === 'model_runs' || toolName === 'model_stop'))
@@ -187,27 +186,7 @@ export function classifyDirectToolPolicy(
   if (!isPelagoDirectToolName(toolName)) { return { decision: 'deny', reason: `Unknown tool "${toolName}".` } }
   if (ctx.readOnlyMode === 'reply-only') { return { decision: 'deny', reason: REPLY_ONLY_REFUSAL } }
   if (ctx.readOnlyMode === 'look-around') {
-    if (STRICT_READ_ONLY_TOOLS.has(toolName)) {
-      const readPath = toolName === 'read_file' ? readStr(args, 'path') : ''
-      if (readPath && isProtectedDirectRead(readPath, ctx)) {
-        return { decision: 'deny', reason: `Refusing to read sensitive credential file "${readPath}" in look-around mode.` }
-      }
-      return { decision: 'allow' }
-    }
-    if (toolName === 'run_shell') {
-      const cmd = readStr(args, 'command')
-      if (!cmd) { return { decision: 'deny', reason: 'Shell command cannot be empty.' } }
-      // Git stays with the stricter rules; the CLI and gh are held to the look's own allow-list below.
-      if (!isStrictReadOnlyShellCommand(cmd, { actsForOwner: ctx.actsForOwner !== false }) && !(ctx.actsForOwner !== false && runsOnlyOwnCliOrGh(cmd))) {
-        return { decision: 'deny', reason: `${LOOK_AROUND_REFUSAL} (command is not an allowed read-only shell command)` }
-      }
-      for (const shell of codexCommandShells(ctx.platform)) {
-        const refusal = lookAroundCommandRefusal(cmd, shell)
-        if (refusal !== null) { return { decision: 'deny', reason: `${LOOK_AROUND_REFUSAL} (${refusal})` } }
-      }
-      return { decision: 'allow' }
-    }
-    return { decision: 'deny', reason: LOOK_AROUND_REFUSAL }
+    return classifyLookAroundDirectToolPolicy(toolName, args, STRICT_READ_ONLY_TOOLS, ctx)
   }
   if (ctx.interactionMode === 'ask' && isPelagoDirectVaultToolName(toolName)) { return readOnlyInteractionRefusal('ask', `Tool "${toolName}"`) }
   const webOrVaultVerdict = classifyWebAndVaultDirectToolPolicy(toolName, args, ctx)
@@ -225,7 +204,11 @@ export function classifyDirectToolPolicy(
         : toolName === 'extract_grounded'
           ? readStr(args, 'file_path')
           : ''
-    if (readPath && isProtectedDirectRead(readPath, ctx)) {
+    if (
+      readPath &&
+      !(toolName === 'read_file' && isOwnSessionOverflowFilePathSync(ctx.sessionId, readPath, ctx.overflowBaseDir)) &&
+      isProtectedDirectRead(readPath, ctx)
+    ) {
       if (ctx.actsForOwner === false) {
         return { decision: 'deny', reason: `Refusing to read sensitive credential file "${readPath}" on an external/untrusted trigger.` }
       }
@@ -261,7 +244,7 @@ export function classifyDirectToolPolicy(
     }
   }
   if (toolName === 'run_shell' && ctx.isBotSession === true && ctx.actsForOwner === true) {
-    const toolPathRefusal = employeeToolCommandPathRefusal(rawCmd, ctx)
+    const toolPathRefusal = directBotShellPathRefusal(rawCmd, rawCwd || undefined, ctx)
     if (toolPathRefusal) { return { decision: 'deny', reason: toolPathRefusal } }
     const browserCli = classifyPelagoBrowserCliWebGate(rawCmd, ctx)
     if (browserCli?.kind === 'deny') { return { decision: 'deny', reason: browserCli.reason } }

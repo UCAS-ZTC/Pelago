@@ -14,6 +14,7 @@ import { OrchestrationError } from '../../../../orchestration/orchestration-erro
 import { botOfSession } from '../../../../../bots/bot-session-tabs'
 import { runtimeBotGroups } from '../../../../../bots/bot-group-runtime'
 import { awaitsAnswer } from '../../../../../bots/bot-request-policy'
+import { isTurnWaitingForToolResult } from '../../../../../pelago-tools/entrance/tool-entrance-runtime'
 import { readBotTurn } from './bot-recipient'
 import { botRequestRecord } from './bot-request-record'
 import { ensureSenderRecords, tellSender, tellSenderNotStarted } from './bot-request-sender-notice'
@@ -149,7 +150,8 @@ export async function settleBotRequestTurn(
   turnId: string,
   ended?: TurnEndedVerdict
 ): Promise<void> {
-  if (ended?.outcome !== 'failure') {
+  // A turn that ended only to wait for a yes answers later, in the turn the result opens.
+  if (ended?.outcome !== 'failure' && !isTurnWaitingForToolResult(sessionId, turnId)) {
     await settleBotRequests(runtime, sessionId, turnId, { why: 'ended' })
   }
 }

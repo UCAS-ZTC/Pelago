@@ -37,12 +37,54 @@ export function scheduledTaskOfChat(
   return task?.name ?? null
 }
 
+/** Any mention will do: what the employee sets up holds only its own steps, and starts only after the owner's yes. */
+const WORKFLOW_RE = /\u5de5\u4f5c\u6d41|\u6d41\u7a0b|\b(?:workflow|pipeline)s?\b/i
+
+const WORKFLOW_CREATE_NEGATION_RE =
+  /(?:\u4e0d\u8981|\u4e0d\u7528|\u522b|\u5225|\u4e0d\u5efa|\u4e0d\u521b\u5efa|\u4e0d\u5275\u5efa|\u65e0\u9700|\u7121\u9700|\u4e0d\u5fc5)[^\n]{0,12}(?:\u5de5\u4f5c\u6d41(?:\u7a0b)?|\u6d41\u7a0b|workflow|pipeline)|\b(?:don'?t|do\s+not|never|no|not)\b[^\n]{0,24}\b(?:workflow|pipeline)\b/i
+
+function isOwnerDirectWorkflowDelegation(raw: unknown): boolean {
+  if (!raw || typeof raw !== 'object') {
+    return false
+  }
+  const rec = raw as {
+    issuerBotId?: string | null
+    parentDelegationId?: string | null
+    title?: string
+    body?: string
+    acceptanceCriteria?: string | null
+  }
+  if (rec.issuerBotId !== null || Boolean(rec.parentDelegationId)) {
+    return false
+  }
+  const text = [rec.title ?? '', rec.body ?? '', rec.acceptanceCriteria ?? ''].join('\n').trim()
+  if (!text) {
+    return false
+  }
+  return WORKFLOW_RE.test(text) && !WORKFLOW_CREATE_NEGATION_RE.test(text)
+}
+
 /** Whether the owner is asking for this themselves in this chat: no scheduled task and no task from a manager is
- *  what the chat is working on. Only for a turn already known to act for the owner. */
+ *  what the chat is working on. An owner-direct delegation (no manager relay) that speaks of a
+ *  workflow also counts for self-only workflow creation when this turn has not read external content. */
 export function ownerIsAskingInChat(
   sources: Pick<Sources, 'listAutomationRuns'>,
   sessionId: string,
-  activeDelegation: unknown
+  activeDelegation: unknown,
+  options?: {
+    forSelfWorkflowCreate?: boolean
+    turnReadExternalContent?: boolean
+  }
 ): boolean {
-  return !activeDelegation && !isRunningScheduledTask(sources, sessionId)
+  if (isRunningScheduledTask(sources, sessionId)) {
+    return false
+  }
+  if (!activeDelegation) {
+    return true
+  }
+  return (
+    options?.forSelfWorkflowCreate === true &&
+    options?.turnReadExternalContent !== true &&
+    isOwnerDirectWorkflowDelegation(activeDelegation)
+  )
 }

@@ -195,6 +195,8 @@ export type PelagoExecFileAfterSnapshot = {
   callId?: string
   movePeerPath?: string
   isUndo?: boolean
+  /** Seen after a command of the employee, which may have done it or not: nobody's work by this record. */
+  isObserved?: boolean
   undoOfAuditIds?: string[]
   restoredToAt?: number
   backupDisplayPath?: string

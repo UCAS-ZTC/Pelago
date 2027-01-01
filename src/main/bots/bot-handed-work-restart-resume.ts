@@ -1,6 +1,7 @@
 // Record-based classifier for automatic post-restart recovery of work handed over to AI employees.
 // Every decision rests strictly on durable structured records; unreadable or ambiguous records fail closed.
 
+import { TOOL_RESULT_SOURCE } from '../../shared/ztc-bots/pelago-tool-result-notice-text'
 import type { AgentJournalRenderItem } from '../../shared/agent-session/journal/agent-session-journal-types'
 import { isRestartContinuationMessageText } from '../../shared/agent-session/lifecycle/stopping/agent-session-restart-continuation'
 import { botOfHomeWorkspace } from '../../shared/bots/bot-homes'
@@ -169,6 +170,7 @@ export async function classifyHandedWorkRestartCandidate(
 
   if (
     opener.body.memorySource === DELEGATION_UPDATE_SOURCE ||
+    opener.body.memorySource === TOOL_RESULT_SOURCE ||
     opener.body.memorySource === MODEL_SUBRUN_UPDATE_SOURCE
   ) {
     return {

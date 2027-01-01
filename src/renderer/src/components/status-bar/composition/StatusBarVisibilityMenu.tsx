@@ -47,8 +47,8 @@ export function StatusBarVisibilityMenu({
     useAppStore((s) => shouldShowPluginsStatusSegment(s.settings)) && !isPairedWebClientWindow()
   const pluginsShortcut = useShortcutKeyComboDetails('view.plugins')
   const toggleProStatusBarItem = (
-    item: 'resource-usage' | 'ports' | 'git-blame',
-    feature?: 'resource-manager' | 'ports'
+    item: 'ssh' | 'resource-usage' | 'ports' | 'git-blame',
+    feature?: 'ssh' | 'resource-manager' | 'ports'
   ): void => {
     if (feature) {
       recordFeatureInteraction(feature)

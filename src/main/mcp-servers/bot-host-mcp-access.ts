@@ -20,3 +20,27 @@ export function botHostMcpAccess(
     return undefined
   }
 }
+
+/** A bot's muted host servers as one comparable text, whatever their order and case. */
+export function excludeKeyOf(ids: readonly string[] | undefined): string {
+  if (!ids?.length) {
+    return ''
+  }
+  return [...ids]
+    .map((id) => id.trim().toLowerCase())
+    .sort()
+    .join('\0')
+}
+
+/** Advances a launched host snapshot's epoch and exclusion baseline when an edit does not touch it. */
+export function syncHostLaunchBaseline(
+  host: { epoch: number; excludeIds?: readonly string[] },
+  epoch: number,
+  excludesChanged: boolean,
+  effectiveExcludes: readonly string[] | undefined
+): void {
+  host.epoch = epoch
+  if (excludesChanged) {
+    host.excludeIds = effectiveExcludes?.length ? [...effectiveExcludes] : undefined
+  }
+}

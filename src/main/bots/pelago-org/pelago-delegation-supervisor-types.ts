@@ -16,6 +16,7 @@ import type {
   PelagoGovernancePolicy
 } from '../../../shared/ztc-bots/pelago-org-schema'
 import type { PelagoVerifiedArtifactSummary } from '../../../shared/ztc-bots/pelago-verified-artifact-contract'
+import type { PelagoColleagueAskNotice } from '../../../shared/ztc-bots/pelago-colleague-ask-row'
 import type { DelegationSessionRouteBinding } from './pelago-delegation-routing'
 import type { IssuerSharedFileReadScope } from './pelago-delegation-shared-files'
 import type { PelagoOrgRemote } from './pelago-org-ops'
@@ -166,6 +167,8 @@ export type PelagoSupervisorDeps = {
     artifactIds: readonly string[]
   ) => Promise<readonly PelagoVerifiedArtifactSummary[]>
   syncDelegationBriefingCard?: (delegation: PelagoDelegationRecord) => Promise<void>
+  /** Writes a wordless colleague-ask marker in the issuing chat's current turn for reply pairing. */
+  recordColleagueAsk?: (sessionId: string, notice: PelagoColleagueAskNotice) => Promise<unknown> | void
   /** Ensures the single delegation watchdog timer is armed (e.g. when work enters `submitted`). */
   armWatchdog?: () => void
   /** True when the superior is actively working on this delegation's chat/session right now. */

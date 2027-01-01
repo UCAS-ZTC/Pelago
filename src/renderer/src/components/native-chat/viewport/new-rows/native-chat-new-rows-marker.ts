@@ -24,12 +24,27 @@ export function nativeChatSlotJournalPosition(
   if (slot.kind !== 'message' || !(slot.drawsMessage || slot.statusAbove)) {
     return undefined
   }
-  // Item notes are as new as the newest note in them, folded ones included.
+  // Item notes and merged colleague threads are as new as their newest absorbed row.
   let newest = slot.message.journalPosition
-  for (const note of slot.itemNotes ?? []) {
-    const at = note.botItemNote?.position ?? note.journalPosition
+  const bump = (at: AgentJournalPosition | undefined) => {
     if (at && (!newest || compareAgentJournalPositions(at, newest) > 0)) {
       newest = at
+    }
+  }
+  for (const note of slot.itemNotes ?? []) {
+    bump(note.botItemNote?.position ?? note.journalPosition)
+  }
+  for (const entry of slot.colleagueThread?.entries ?? []) {
+    if (entry.kind === 'quote') {
+      bump(entry.quote.journalPosition)
+    } else {
+      bump(entry.continuation.message?.journalPosition)
+      for (const work of entry.continuation.workMessages) {
+        bump(work.journalPosition)
+      }
+      for (const row of entry.continuation.messages ?? []) {
+        bump(row.journalPosition)
+      }
     }
   }
   return newest
@@ -47,9 +62,26 @@ type NativeChatLeftAt = {
 }
 
 function rowSize(slot: NativeChatTranscriptSlot): number {
-  return slot.kind === 'message'
-    ? JSON.stringify((slot.workRun ?? [slot.message]).map((message) => message.blocks)).length
-    : 0
+  if (slot.kind !== 'message') {
+    return 0
+  }
+  const base = JSON.stringify((slot.workRun ?? [slot.message]).map((message) => message.blocks)).length
+  if (!slot.colleagueThread) {
+    return base
+  }
+  const thread = JSON.stringify(
+    slot.colleagueThread.entries.map((entry) =>
+      entry.kind === 'quote'
+        ? [entry.quote.quoteKey, entry.quote.badge, entry.quote.body, entry.quote.superseded === true]
+        : [
+            entry.continuation.turnKey,
+            entry.continuation.messages?.map((row) => row.blocks) ??
+              entry.continuation.message?.blocks ??
+              null
+          ]
+    )
+  ).length
+  return base + thread
 }
 
 function newestRowPosition(

@@ -19,11 +19,15 @@ export type ControlledBrowserElementPreview = {
   label: string
   inputType?: string
   href?: string
+  /** Belongs to a form: what is chosen leaves the page only when the form is sent. */
+  isInForm?: boolean
   isCaptchaLike?: boolean
   isPassword?: boolean
   isPaymentField?: boolean
   isOtpField?: boolean
 }
+
+export type ControlledBrowserFilledField = { label: string; value: string }
 
 export type ControlledBrowserTargetPeek = {
   hasOpenPage: boolean
@@ -31,6 +35,10 @@ export type ControlledBrowserTargetPeek = {
   pageTitle: string
   challengeDetected: boolean
   element: ControlledBrowserElementPreview | null
+  /** The fields of the page that hold something, as they would be sent. */
+  filledIn?: readonly ControlledBrowserFilledField[]
+  /** The page speaks of an order or a payment, in its text, a button or a frame. */
+  hasMoneyWords?: boolean
 }
 
 export type ControlledBrowserPinnedTargetExpectation = {

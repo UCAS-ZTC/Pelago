@@ -84,9 +84,14 @@ export function assertLookAroundMayCall(
     (request.method.startsWith('orchestration.') &&
       !lookAroundOrchestrationAllowed(request.method)) ||
     LOOK_AROUND_BLOCKED_PELAGO_METHODS.has(request.method)
-  if (botCliAuth?.kind === 'shared-tool-process' && isBlockedMethod) {
+  if (
+    botCliAuth !== null &&
+    botCliAuth.kind !== 'session' &&
+    (LOOK_AROUND_BLOCKED_PELAGO_METHODS.has(request.method) ||
+      (botCliAuth.kind === 'shared-tool-process' && isBlockedMethod))
+  ) {
     throw new InvalidArgumentError(
-      'A shared tool process cannot invoke privileged Pelago or mutating orchestration RPCs.'
+      'Workspace or shared tool processes cannot invoke privileged Pelago or restricted orchestration RPCs.'
     )
   }
   const authSessionId = botCliAuth?.kind === 'session' ? botCliAuth.sessionId : undefined
@@ -105,10 +110,10 @@ export function assertLookAroundMayCall(
     (sessionId && runtime.lookAround?.botOfLook?.(sessionId)) ||
     (typeof caller === 'string' && caller && runtime.lookAround?.botOfLook?.(caller))
   const tool =
-    typeof params === 'object' && params !== null ? (params as { tool?: unknown }).tool : undefined
+    typeof params === 'object' && params !== null && 'tool' in params ? params.tool : undefined
   const isReadOnlyLookAroundTool =
     request.method === PELAGO_EMPLOYEE_TOOL_RUN_METHOD &&
-    (tool === 'company_overview' || tool === 'run_history' || tool === 'read_file')
+    (tool === 'company_overview' || tool === 'company_checkup' || tool === 'run_history' || tool === 'read_file')
   if (lookSession && isBlockedMethod && !isReadOnlyLookAroundTool) {
     throw new InvalidArgumentError(LOOK_AROUND_REFUSAL)
   }

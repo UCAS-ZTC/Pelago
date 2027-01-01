@@ -15,6 +15,8 @@ export type ZtcEventBotWakeOutcome = {
   botId: string
   sessionId: string
   target: 'chat' | 'new_chat'
+  /** The message it sent, by which the turn it opened is found again. */
+  messageId?: string
 }
 
 export async function wakeBotFromZtcEvent(
@@ -59,6 +61,7 @@ export async function wakeBotFromZtcEvent(
   if (input.target === 'new_chat') {
     const effectiveBot = routed?.applied ? routed.routedBot : bot
     const preSessionId = randomUUID()
+    const messageId = `ztc-evt-${randomUUID()}`
     if (routed?.applied) {
       rememberFoundingSessionTurnRouting(preSessionId, effectiveBot.agent, routed.routingHint)
     }
@@ -70,7 +73,7 @@ export async function wakeBotFromZtcEvent(
         : {}),
       message: {
         text: input.prompt,
-        clientMessageId: `ztc-evt-${randomUUID()}`,
+        clientMessageId: messageId,
         run: { origin: 'connector' }
       }
     })
@@ -81,7 +84,8 @@ export async function wakeBotFromZtcEvent(
       summary: `Started chat ${sessionId} for bot ${bot.name}`,
       botId: bot.id,
       sessionId,
-      target: 'new_chat'
+      target: 'new_chat',
+      messageId
     }
   }
   const delivered = await runtimeBotChats(runtime).sendToChat(
@@ -100,6 +104,9 @@ export async function wakeBotFromZtcEvent(
     summary: `Sent to ${bot.name} chat (${delivered.sessionId})`,
     botId: bot.id,
     sessionId: delivered.sessionId,
-    target: 'chat'
+    target: 'chat',
+    ...(delivered.outcome.kind === 'refused'
+      ? {}
+      : { messageId: delivered.outcome.clientMessageId })
   }
 }

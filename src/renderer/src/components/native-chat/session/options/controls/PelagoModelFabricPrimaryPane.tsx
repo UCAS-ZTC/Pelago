@@ -356,6 +356,9 @@ export function PelagoModelFabricPrimaryPane({
               aria-hidden
             />
             <Input
+              ref={(node) => {
+                node?.setAttribute('cmdk-input', '')
+              }}
               density="compact"
               inset="leadingIcon"
               value={query}

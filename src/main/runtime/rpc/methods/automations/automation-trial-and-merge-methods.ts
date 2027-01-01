@@ -34,7 +34,7 @@ function resolveTrialAcceptor(context: RpcContext, callerSessionId?: string) {
     throw new InvalidArgumentError(TRIAL_ACCEPT_REFUSAL)
   }
   const botCliAuth = getContextBotCliAuth(context)
-  if (botCliAuth?.kind === 'shared-tool-process') {
+  if (botCliAuth !== null && botCliAuth.kind !== 'session') {
     throw new InvalidArgumentError(TRIAL_ACCEPT_REFUSAL)
   }
   if (botCliAuth?.kind === 'session') {

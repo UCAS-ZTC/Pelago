@@ -13,7 +13,7 @@ import {
   resolveSandboxedDirPath,
   toDisplayRelPath
 } from './pelago-direct-path-sandbox'
-import { getSessionWorkspaceBridge } from './workspace-bridge/direct-workspace-bridge'
+import { getSessionWorkspaceBridge, noFilesText } from './workspace-bridge/direct-workspace-bridge'
 import {
   EXTERNAL_SEARCH_EXCLUDE_PATTERN,
   hasSensitiveExternalRelativePath
@@ -162,7 +162,7 @@ export async function execDirectListFiles(
   }
   const prefix = displayPath === '.' ? '' : `${displayPath}/`
   let skippedSensitive = 0
-  const all = rawStdout
+  const present = rawStdout
     .split(/\r?\n/)
     .map((line) => line.trim())
     .filter(Boolean)
@@ -178,8 +178,7 @@ export async function execDirectListFiles(
       }
       return true
     })
-    .filter((line) => !query || line.toLowerCase().includes(query))
-    .toSorted()
+  const all = present.filter((line) => !query || line.toLowerCase().includes(query)).toSorted()
   const shown = all.slice(0, limit)
   const notes: string[] = []
   if (skippedSensitive > 0 && ctx.actsForOwner !== false) {
@@ -202,7 +201,7 @@ export async function execDirectListFiles(
     : toDisplayRelPath(realRoot, dirPath)
   if (shown.length === 0) {
     return {
-      text: `No files found under ${relLabel}. (Directory is currently empty; do not use run_shell ls/dir to re-check.)${suffix}`,
+      text: `${noFilesText(relLabel, query, present.length, (ctx.writableAllowedDirs ?? []).filter((dir) => !dirPath.startsWith(dir)))}${suffix}`,
       isError: false
     }
   }

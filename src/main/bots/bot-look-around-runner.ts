@@ -9,6 +9,7 @@ import type { LookUsageLimit } from './bot-background-run-history'
 import type { BotLookAroundRunnerDeps } from './bot-look-around-runner-deps'
 import {
   closeAbandonedLookRuns,
+  prepareLookAroundTick,
   resolveLookNowRefusal,
   stopActiveBackgroundSessions
 } from './bot-background-stop-helpers'
@@ -102,13 +103,15 @@ export class BotLookAroundRunner {
     }
     this.ticking = true
     try {
+      const { now, bots } = prepareLookAroundTick({
+        now: this.deps.now,
+        bots: this.deps.bots,
+        pruneUnsettled: () => this.unsettled.prune(this.deps.turnRunning),
+        closeAbandoned: (list, ts) => this.closeAbandoned(list, ts)
+      })
       if (this.deps.isEmergencyStopped && (await this.deps.isEmergencyStopped().catch(() => true))) {
         return
       }
-      const now = this.deps.now()
-      const bots = this.deps.bots()
-      this.unsettled.prune(this.deps.turnRunning)
-      this.closeAbandoned(bots, now)
       // Read every tick while a bot looks around, so the awake clock keeps sampling and sees a
       // sleep even on a host with no power events.
       const settled = bots.some((bot) => botLookAround(bot).on) && this.deps.power.settled()

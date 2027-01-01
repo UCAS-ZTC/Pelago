@@ -52,6 +52,13 @@ export const PELAGO_EMPLOYEE_TOOL_COMMAND_SPECS: CommandSpec[] = [
     ''
   ),
   spec(
+    'checkup',
+    'Read or refresh the local company pre-work check-up report (Chief of Staff only, read-only, zero model quota)',
+    '[--refresh] ',
+    '',
+    ['refresh']
+  ),
+  spec(
     'runs',
     'Show the unified read-only history of automatic runs (scheduled tasks, event triggers, workflows, and delegated tasks) visible to your role',
     '[--kind <scheduled,event,workflow,delegation>] [--bot <botId>] [--outcome <done,nothing_to_do,needs_owner,failed,running,unspecified,trial>] [--range <all|today|24h|7d|30d>] [--query <text>] [--limit <1..100>] [--cursor <token>] ',

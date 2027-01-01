@@ -97,8 +97,8 @@ const KNOWN_CLI_DETAILS: {
     test: /^EACCES:\s*permission denied,\s*readlink\s+['"](.+)['"]$/i,
     key: 'auto.lib.cli.detail.readlinkPermissionDenied',
     fallback:
-      'Orca does not have permission to inspect {{path}}. Check the path and its parent directory permissions, then try again.',
-    vars: (match) => ({ path: match?.[1] ?? 'orca' })
+      'Pelago does not have permission to inspect {{path}}. Check the path and its parent directory permissions, then try again.',
+    vars: (match) => ({ path: match?.[1] ?? 'pelago' })
   },
   {
     test: /Registered at (.+)\.?$/,
@@ -143,7 +143,7 @@ const KNOWN_CLI_DETAILS: {
     test: /^(.+) cannot be read\. Register again to repair it\.?$/i,
     key: 'auto.lib.cli.detail.unreadableSymlink',
     fallback: '{{path}} cannot be read. Register again to repair it.',
-    vars: (match) => ({ path: match?.[1] ?? 'orca' })
+    vars: (match) => ({ path: match?.[1] ?? 'pelago' })
   }
 ]
 
@@ -155,7 +155,7 @@ function stripElectronInvokePrefix(raw: string): string {
 /** Path may be blank when status is still resolving — keep a usable command token. */
 function registerPathToken(raw: string | undefined): string {
   const trimmed = raw?.trim() ?? ''
-  return trimmed.length > 0 ? trimmed : 'orca'
+  return trimmed.length > 0 ? trimmed : 'pelago'
 }
 
 /** Map stable English "Register … to use Pelago/Orca from …" status details. */

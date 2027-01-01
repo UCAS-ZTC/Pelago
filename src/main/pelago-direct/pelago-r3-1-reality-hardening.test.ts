@@ -85,10 +85,11 @@ function makeDelegation(partial: Partial<PelagoDelegationRecord>): PelagoDelegat
 describe('R3-1 Hardening #9: Remove contradictory CLI code-dispatch prompts for pelago-direct', () => {
   it('uses native workspace_list / code_task_start rules for pelago-direct and omits CLI worker-start recipes', async () => {
     const directSections = botRulesSections('pelago-direct', false)
-    expect(directSections.tools).toContain('workspace_list')
-    expect(directSections.tools).toContain('code_task_start')
-    expect(directSections.tools).not.toContain('Projects: `pelago repo list`')
+    // Category (b) git-repo coding rules live at the tail of `## Rules` for Prompt Cache stability.
+    expect(directSections.rules).toContain('workspace_list')
     expect(directSections.rules).toContain('code_task_start')
+    expect(directSections.rules).toContain('--reference employee-coding')
+    expect(directSections.block).not.toContain('Projects: `pelago repo list`')
     expect(directSections.rules).not.toContain('orchestration worker-start --worktree new-child')
 
     // Flat team preamble also passes native collab flag for pelago-direct

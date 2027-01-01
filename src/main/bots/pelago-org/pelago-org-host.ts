@@ -32,7 +32,7 @@ import {
   createPelagoStandingHostOps,
   type PelagoStandingHostOps
 } from './pelago-standing-permission-use-buffer'
-import type { PelagoDelegationsKeysetFilter } from './pelago-delegation-keyset-queries'
+import { createPelagoTaskReads } from './pelago-task-reads'
 import { createPelagoAutomationGuardHostOps, type PelagoAutomationGuardHostOps } from './pelago-automation-guard-host-ops'
 
 export type PelagoProposalLifecycleEvent =
@@ -52,6 +52,7 @@ export class PelagoOrgHost {
   readonly supervisor: PelagoDelegationSupervisor
   readonly approvals: PelagoApprovalDesk
   readonly automationGuards: PelagoAutomationGuardHostOps
+  readonly taskReads = createPelagoTaskReads(() => this.lifecycle.hasActiveStoreStrict(), () => this.store())
 
   constructor(
     private readonly deps: {
@@ -173,6 +174,7 @@ export class PelagoOrgHost {
   listAudits = async (limit = 50) => ((await this.hasActiveStore()) ? this.store().listAudits(limit) : [])
   listFileAudits = async (limit = 1000, fileName = '') => ((await this.hasActiveStore()) ? this.store().listFileAudits(limit, fileName) : [])
   listFileAuditsBy = async (botId: string, limit = 50) => ((await this.hasActiveStore()) ? this.store().listFileAuditsBy(botId, limit) : [])
+  listUndeliveredToolTickets = async () => ((await this.hasActiveStore()) ? this.store().listUndeliveredToolTickets() : [])
   getAudit = async (id: string) => ((await this.hasActiveStore()) ? this.store().getAudit(id) : null)
   markAuditRolledBack = (id: string) => this.notifySaved(() => this.store().markAuditRolledBack(id))
   onProposalEvent(listener: (event: PelagoProposalLifecycleEvent) => void): () => void {
@@ -239,8 +241,7 @@ export class PelagoOrgHost {
     (await this.hasActiveStore()) ? this.store().listDelegationQuestions(filter) : []
   getDelegationQuestion = async (questionId: string) =>
     (await this.hasActiveStore()) ? this.store().getDelegationQuestion(questionId) : null
-  listDelegationsKeyset = async (filter: PelagoDelegationsKeysetFilter = {}) =>
-    (await this.lifecycle.hasActiveStoreStrict()) ? this.store().listDelegationsKeyset(filter) : []
+  listDelegationsKeyset = this.taskReads.listKeyset
   listDepartmentsCached(): readonly PelagoDepartmentRecord[] {
     return this.departmentsByPath.get(pelagoOrgStoreFile(getProfileUserDataPath())) ?? []
   }
@@ -292,8 +293,7 @@ export class PelagoOrgHost {
     (await this.hasActiveStore()) ? this.store().listGroupMeta() : []
   getGroupMeta = async (id: string): Promise<PelagoGroupMetaRecord | null> =>
     (await this.hasActiveStore()) ? this.store().getGroupMeta(id) : null
-  upsertGroupMeta = (input: PelagoGroupMetaUpsertRowInput) =>
-    this.notifySaved(() => this.store().upsertGroupMeta(input))
+  upsertGroupMeta = (input: PelagoGroupMetaUpsertRowInput) => this.notifySaved(() => this.store().upsertGroupMeta(input))
   upsertGroupMetaWithPurposePrecondition = async (input: PelagoGroupMetaUpsertRowInput, expectedSig: string) => {
     const res = await this.store().upsertGroupMetaWithPurposePrecondition(input, expectedSig)
     if (res.ok) { this.deps.notify() }

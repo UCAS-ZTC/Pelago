@@ -11,6 +11,7 @@ import type {
   PelagoEmployeeTool,
   PelagoEmployeeToolRunResult
 } from '../../shared/ztc-bots/pelago-employee-tool-contract'
+import type { ToolEntranceTool } from '../../shared/ztc-bots/pelago-tool-entrance'
 import {
   FileTooLargeError,
   readLocalFileBounded
@@ -18,6 +19,7 @@ import {
 import { PathSandboxError, resolveSandboxedReadPath } from '../pelago-direct/pelago-direct-path-sandbox'
 import { dispatchDirectToolCall } from '../pelago-direct/pelago-direct-tool-dispatch'
 import type { DirectToolDispatchContext } from '../pelago-direct/pelago-direct-tool-dispatch-helpers'
+import { TOOL_CARD_BY_NAME, type PelagoToolFromFileSpec } from '../pelago-tools'
 import { windowsFsPath } from '../wsl/filesystem/wsl-unc-drive-fs-path'
 import { approvalNoticeWriter } from './employee-action-runtime'
 import {
@@ -43,64 +45,58 @@ function parsed(text: string): Record<string, unknown> | unknown[] {
   return value as Record<string, unknown> | unknown[]
 }
 
-/** What the content of the file means for each tool. */
-export function argsFromFile(tool: PelagoEmployeeTool, text: string): Record<string, unknown> {
-  switch (tool) {
-    case 'create_document':
-      return { markdown: text }
-    case 'edit_document': {
-      const value = parsed(text)
-      return Array.isArray(value) ? { changes: value } : { changes: value.changes }
-    }
-    case 'web_fetch':
-    case 'browser_open':
-      return { url: (text.trim().split(/\r?\n/, 1)[0] ?? '').trim() }
-    case 'browser_type':
-      return { value: text }
-    case 'web_search':
-      return { query: text.trim() }
-    case 'draft_email':
-      return { body: text }
-    case 'a2a_delegate':
-      return { prompt: text }
-    case 'create_spreadsheet': {
-      const value = parsed(text)
-      return Array.isArray(value) ? { sheets: value } : { sheets: value.sheets }
-    }
-    case 'edit_spreadsheet': {
-      const value = parsed(text)
-      if (Array.isArray(value)) {
-        return { changes: value }
-      }
-      return {
-        changes: value.changes,
-        ...(value.allow_ref_errors === true ? { allow_ref_errors: true } : {})
-      }
-    }
-    case 'generate_presentation': {
-      const value = parsed(text)
-      return !Array.isArray(value) && 'spec' in value ? value : { spec: value }
-    }
-    case 'edit_presentation': {
-      const value = parsed(text)
-      return Array.isArray(value) ? { changes: value } : { changes: value.changes }
-    }
-    case 'vault_http_request':
-    case 'server_run':
-    case 'server_copy': {
+export const HANDWRITTEN_ARGS_FROM_FILE_TOOLS = [] as const
+
+function applyFromFileSpec(
+  spec: PelagoToolFromFileSpec,
+  text: string
+): Record<string, unknown> {
+  switch (spec.kind) {
+    case 'raw_text':
+      return { [spec.field]: text }
+    case 'trimmed_text':
+      return { [spec.field]: text.trim() }
+    case 'first_line_text':
+      return { [spec.field]: (text.trim().split(/\r?\n/, 1)[0] ?? '').trim() }
+    case 'json_object': {
       const value = parsed(text)
       if (Array.isArray(value)) {
         throw new Error('The file given with --from must hold one request as a JSON object.')
       }
       return value
     }
-    case 'company_tool_add': {
+    case 'json_array_or_field': {
       const value = parsed(text)
-      return !Array.isArray(value) && 'draft' in value ? { draft: value.draft } : { draft: value }
+      if (Array.isArray(value)) {
+        return { [spec.field]: value }
+      }
+      return {
+        [spec.field]: value[spec.field],
+        ...(spec.copyTrueBoolField && value[spec.copyTrueBoolField] === true
+          ? { [spec.copyTrueBoolField]: true }
+          : {})
+      }
     }
-    default:
-      throw new Error(`"${tool}" takes nothing from a file.`)
+    case 'json_object_or_wrap': {
+      const value = parsed(text)
+      if (!Array.isArray(value) && Object.hasOwn(value, spec.field)) {
+        return spec.mergeIfFieldPresent ? value : { [spec.field]: value[spec.field] }
+      }
+      return { [spec.field]: value }
+    }
   }
+}
+
+/** What the content of the file means for each tool. */
+export function argsFromFile(
+  tool: PelagoEmployeeTool | ToolEntranceTool,
+  text: string
+): Record<string, unknown> {
+  const card = TOOL_CARD_BY_NAME.get(tool)
+  if (!card?.fromFile) {
+    throw new Error(`"${tool}" takes nothing from a file.`)
+  }
+  return applyFromFileSpec(card.fromFile, text)
 }
 
 /** Reads the file as the employee may read files with O_NOFOLLOW + bounded fd read, never following symlinks. */
@@ -155,7 +151,7 @@ async function readFrom(path: string, ctx: DirectToolDispatchContext): Promise<s
  *  from a CLI command there is no chat card, so step down to balanced to show an owner approval sheet instead. */
 function withSheetForInteractiveTool(
   ctx: DirectToolDispatchContext,
-  tool: PelagoEmployeeTool
+  tool: PelagoEmployeeTool | ToolEntranceTool
 ): DirectToolDispatchContext {
   const collab = ctx.pelagoDirectCollab
   const needsSheet =
@@ -187,15 +183,20 @@ export async function runEmployeeTool(
     interactionMode?: 'default' | 'plan' | 'ask'
     actsForOwner?: boolean
     readOnlyMode?: ReadOnlySessionMode | null
-    tool: PelagoEmployeeTool
+    tool: PelagoEmployeeTool | ToolEntranceTool
     args: Record<string, unknown>
     from?: string
+    /** Called as a tool at the entrance, not as a command: hints name parameters, and pictures are shown. */
+    isDirectCall?: boolean
     signal: AbortSignal
   }
 ): Promise<PelagoEmployeeToolRunResult> {
   const employee = employeeOfSession(deps.runtime, input.sessionId, {
     allowLookAround:
-      input.tool === 'company_overview' || input.tool === 'run_history' || input.tool === 'read_file'
+      input.tool === 'company_overview' ||
+      input.tool === 'company_checkup' ||
+      input.tool === 'run_history' ||
+      input.tool === 'read_file'
   })
   if (!employee || employee.bot.id !== input.bot.id) {
     throw new Error('This command works only in a chat of an active employee.')
@@ -217,13 +218,16 @@ export async function runEmployeeTool(
   const dispatchCtx: DirectToolDispatchContext = {
     ...ctx,
     onOtherEngine: false,
-    invokedViaEmployeeCli: true,
-    ...(input.tool === 'browser_screenshot' ? { supportsVision: true } : {}),
-    ...(input.tool === 'read_file' ? { imageOutputMode: 'text-only-cli' as const } : {})
+    invokedViaEmployeeCli: !input.isDirectCall,
+    ...(input.isDirectCall || input.tool === 'browser_screenshot' ? { supportsVision: true } : {}),
+    ...(input.tool === 'read_file' && !input.isDirectCall
+      ? { imageOutputMode: 'text-only-cli' as const }
+      : {})
   }
   const outcome = await dispatchDirectToolCall(
     {
-      callId: `employee-tool:${randomUUID()}`,
+      // Also the name of the file a long result is kept in, which a model has to copy without a slip.
+      callId: `result-${randomUUID().slice(0, 8)}`,
       name: input.tool,
       argsJson: JSON.stringify({ ...fromFile, ...input.args })
     },
@@ -232,5 +236,14 @@ export async function runEmployeeTool(
   if (outcome.kind === 'interrupted' || outcome.part.kind !== 'tool_result') {
     return { text: 'Stopped before it was done.', isError: true }
   }
-  return { text: outcome.part.text, isError: outcome.part.isError === true }
+  const images = input.isDirectCall
+    ? (outcome.part.images ?? []).flatMap(({ mediaType, data }) =>
+        mediaType && data ? [{ mediaType, data }] : []
+      )
+    : []
+  return {
+    text: outcome.part.text,
+    isError: outcome.part.isError === true,
+    ...(images.length > 0 ? { images } : {})
+  }
 }

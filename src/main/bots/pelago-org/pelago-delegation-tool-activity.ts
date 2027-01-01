@@ -4,6 +4,7 @@ import type { PelagoDigestLocale } from '../../../shared/ztc-bots/pelago-operati
 import { innerCodexCommand } from '../../codex/structured/prompts/codex-employee-action-reader'
 import type { JournalLatestToolActivity } from '../../native-chat/agent-session-journal/journal-domain-latest-tool-activity'
 import { parseGovernedTokens } from '../../pelago-direct/pelago-direct-command-tokenizer'
+import { TOOL_CARD_BY_NAME, type PelagoToolDelegationActivitySpec } from '../../pelago-tools'
 import { fillOverviewCopy } from './pelago-company-overview-copy'
 import {
   DELEGATION_PROGRESS_COPY,
@@ -11,26 +12,35 @@ import {
 } from './pelago-delegation-progress-copy'
 
 const FILE_WRITE_TOOLS = new Set([
-  'write_file', 'edit_file', 'delete_file', 'undo_file_change', 'apply_patch',
+  'write_file', 'edit_file', 'delete_file', 'apply_patch',
   'write', 'edit', 'multiedit', 'notebookedit', 'str_replace', 'str_replace_editor',
   'write_to_file', 'replace_file_content', 'multi_replace_file_content', 'diff'
 ])
-const FILE_READ_TOOLS = new Set(['read_file', 'read', 'view_file', 'resolve_reference'])
+const FILE_READ_TOOLS = new Set(['read', 'view_file'])
 const FILE_SEARCH_TOOLS = new Set(['grep', 'grep_search', 'glob', 'find_by_name', 'search'])
 const FILE_LIST_TOOLS = new Set(['list_files', 'list_dir', 'list'])
 const SHELL_TOOLS = new Set([
   'run_shell', 'run_batch_script', 'bash', 'shell', 'execute', 'run_command',
   'run_commands', 'run_shell_command', 'shell_command', 'exec_command', 'powershell', 'terminal'
 ])
-const WEB_SEARCH_TOOLS = new Set(['web_search', 'search_web'])
-const WEB_READ_TOOLS = new Set(['web_fetch', 'read_url_content', 'fetch'])
-const BROWSER_TOOLS = new Set([
-  'browser_open', 'browser_snapshot', 'browser_click', 'browser_type',
-  'browser_scroll', 'browser_screenshot', 'open_page'
-])
+const WEB_SEARCH_TOOLS = new Set(['search_web'])
+const WEB_READ_TOOLS = new Set(['read_url_content', 'fetch'])
+const BROWSER_TOOLS = new Set(['open_page'])
 const HELPER_TOOLS = new Set([
   'spawn_agent', 'send_input', 'followup_task', 'wait_agent', 'spawn_subagent', 'task', 'agent'
 ])
+
+export const HANDWRITTEN_DELEGATION_SET_TOOLS: readonly string[] = [
+  ...FILE_WRITE_TOOLS,
+  ...FILE_READ_TOOLS,
+  ...FILE_SEARCH_TOOLS,
+  ...FILE_LIST_TOOLS,
+  ...SHELL_TOOLS,
+  ...WEB_SEARCH_TOOLS,
+  ...WEB_READ_TOOLS,
+  ...BROWSER_TOOLS,
+  ...HELPER_TOOLS
+]
 const PATH_KEYS = [
   'path', 'file_path', 'filePath', 'target_file', 'filename', 'file',
   'TargetFile', 'AbsolutePath', 'Path', 'DirectoryPath', 'SearchPath', 'notebook_path'
@@ -125,6 +135,7 @@ function describePelagoCliCommand(rawCommand: string, copy: DelegationProgressCo
   if (sub === 'dispatch') { return copy.toolDispatch }
   if (sub === 'report') { return copy.toolReport }
   if (sub === 'overview') { return copy.toolOverview }
+  if (sub === 'checkup') { return copy.toolCheckup }
   if (sub === 'delegation') {
     if (act === 'ask') { return copy.toolAsk }
     if (act === 'answer') { return copy.toolAnswer }
@@ -154,59 +165,36 @@ function describePelagoCliCommand(rawCommand: string, copy: DelegationProgressCo
   return null
 }
 
+export const HANDWRITTEN_DIRECT_DELEGATION_ACTIVITY: Readonly<
+  Record<string, PelagoToolDelegationActivitySpec>
+> = {}
+
+function applyDelegationActivitySpec(
+  spec: PelagoToolDelegationActivitySpec,
+  file: string | null,
+  copy: DelegationProgressCopy
+): string {
+  if (spec.kind === 'with_file') {
+    return file ? fillOverviewCopy(copy[spec.fileCopyKey], { file }) : copy[spec.copyKey]
+  }
+  return copy[spec.copyKey]
+}
+
 function describePelagoDirectTool(
   lower: string,
   file: string | null,
   copy: DelegationProgressCopy
 ): string | null {
-  switch (lower) {
-    case 'create_document':
-      return file ? fillOverviewCopy(copy.toolDocWriteFile, { file }) : copy.toolDocWrite
-    case 'edit_document':
-      return file ? fillOverviewCopy(copy.toolDocEditFile, { file }) : copy.toolDocEdit
-    case 'create_spreadsheet':
-    case 'edit_spreadsheet':
-      return copy.toolSpreadsheet
-    case 'generate_presentation':
-    case 'edit_presentation':
-    case 'verify_presentation':
-      return copy.toolSlides
-    case 'delegation_dispatch':
-    case 'delegation_action':
-      return copy.toolDispatch
-    case 'delegation_report':
-      return copy.toolReport
-    case 'delegation_ask':
-      return copy.toolAsk
-    case 'delegation_answer':
-      return copy.toolAnswer
-    case 'delegation_list':
-      return copy.toolCheckProgress
-    case 'company_overview':
-      return copy.toolOverview
-    case 'extract_grounded':
-    case 'artifact_inspect':
-      return copy.toolVerifyFacts
-    case 'dashboard_card_upsert':
-      return copy.toolCard
-    case 'pipeline_list':
-    case 'pipeline_create':
-    case 'pipeline_run':
-    case 'pipeline_run_status':
-      return copy.toolWorkflow
-    case 'draft_email':
-      return copy.toolEmail
-    case 'im_send_file':
-      return copy.toolSendFile
-    case 'server_run':
-    case 'server_copy':
-      return copy.toolServer
-    case 'shared_memory_read':
-    case 'shared_memory_write':
-      return copy.toolNotes
-    default:
-      return null
+  const card = TOOL_CARD_BY_NAME.get(lower)
+  if (card) {
+    return card.delegationActivity
+      ? applyDelegationActivitySpec(card.delegationActivity, file, copy)
+      : null
   }
+  const spec = Object.hasOwn(HANDWRITTEN_DIRECT_DELEGATION_ACTIVITY, lower)
+    ? HANDWRITTEN_DIRECT_DELEGATION_ACTIVITY[lower]
+    : undefined
+  return spec ? applyDelegationActivitySpec(spec, file, copy) : null
 }
 
 /** Formats a journal tool-call or diff snapshot into a localized plain-language activity sentence. */

@@ -71,7 +71,9 @@ export function renderTabBarSurface(
     bot,
     botGroup,
     foldedFinishedTasks,
-    onSelectFinishedTask
+    archivedFinishedCount,
+    onSelectFinishedTask,
+    onOpenArchivedChats
   }: {
     props: TabBarProps
     runtime: TabBarRuntimeModel
@@ -89,7 +91,9 @@ export function renderTabBarSurface(
     /** Set in a group's home, where the menu leads with a new thread. */
     botGroup: BotGroup | null
     foldedFinishedTasks?: readonly FoldedFinishedTaskTabEntry[]
+    archivedFinishedCount?: number
     onSelectFinishedTask?: (entry: FoldedFinishedTaskTabEntry) => void
+    onOpenArchivedChats?: () => void
   },
   t: Translate = translate
 ): React.JSX.Element {
@@ -231,7 +235,9 @@ export function renderTabBarSurface(
       {foldedFinishedTasks && foldedFinishedTasks.length > 0 && onSelectFinishedTask ? (
         <FinishedTaskTabsDropdown
           entries={foldedFinishedTasks}
+          archivedCount={archivedFinishedCount}
           onSelect={onSelectFinishedTask}
+          onOpenArchivedChats={onOpenArchivedChats}
         />
       ) : null}
       <DropdownMenu

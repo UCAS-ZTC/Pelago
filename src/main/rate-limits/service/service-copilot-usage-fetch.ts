@@ -86,6 +86,9 @@ export async function runCopilotOnlyUsageCycle(
   signal: AbortSignal,
   options?: { force?: boolean }
 ): Promise<void> {
+  if (signal.aborted) {
+    return
+  }
   if (host.isBlockedByPelagoPolicy?.()) {
     const disabled = providerDisabledUsageSnapshot('copilot')
     if (host.getCurrent() !== disabled) {
@@ -93,7 +96,7 @@ export async function runCopilotOnlyUsageCycle(
     }
     return
   }
-  if (signal.aborted || (!options?.force && !host.isEnabled())) {
+  if (!options?.force && !host.isEnabled()) {
     return
   }
   const providerSignal = host.providerSignal()

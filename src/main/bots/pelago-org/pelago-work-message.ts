@@ -61,7 +61,7 @@ export async function sendWorkMessageToBot(
   sessionId: string | null,
   prompt: string,
   routing?: WorkMessageRouting
-): Promise<{ sessionId: string; delivered: boolean }> {
+): Promise<{ sessionId: string; delivered: boolean; fingerprint: string }> {
   const chats = runtimeBotChats(runtime)
   const turnRoute = await turnRouteFor(runtime, bot, routing)
   const runFields = {
@@ -87,7 +87,7 @@ export async function sendWorkMessageToBot(
         if (routing?.readExternalContent) {
           markNextTurnReadExternalContent(sent.sessionId, { priorTurnId: priorSessionTurnId })
         }
-        return { sessionId: sent.sessionId, delivered: true }
+        return { sessionId: sent.sessionId, delivered: true, fingerprint: sent.fingerprint }
       }
     } catch {
       // Fall back to Home Chat if original session was closed or unavailable.
@@ -115,5 +115,5 @@ export async function sendWorkMessageToBot(
       `[pelago-org] message to ${bot.id} was not delivered: ${fallback.outcome.kind === 'refused' ? fallback.outcome.refusal.message : 'rejected'}`
     )
   }
-  return { sessionId: fallback.sessionId, delivered }
+  return { sessionId: fallback.sessionId, delivered, fingerprint: fallback.fingerprint }
 }

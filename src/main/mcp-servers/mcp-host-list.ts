@@ -1,12 +1,9 @@
 // A host's own MCP server list: a bot-tools file in a folder of its own, so its saved headers,
 // sign-ins and relay addresses key by that folder exactly as a bot's do. Each server's id, agents,
 // workspaces and shared-process choice ride on the entry's extra keys, which bot tools keep as they are.
-import { createHash, randomUUID } from 'node:crypto'
-import { z } from 'zod'
-import type { BotOwnTool, BotToolInput, BotToolServer } from '../../shared/bot-tools'
+import type { BotToolInput } from '../../shared/bot-tools'
 import {
   McpServerWorkspacesSchema,
-  mcpAgentFilesFrom,
   mergeMcpServerWorkspaces,
   type McpAgentFiles,
   type McpFileAgent,
@@ -18,7 +15,6 @@ import {
   resolveBotToolInput,
   withSavedBotToolHeaders
 } from '../bots/bot-tool-details'
-import { botToolCredentialsFingerprint } from '../bots/bot-tool-credentials'
 import {
   botOwnTools,
   botToolEntries,
@@ -26,53 +22,20 @@ import {
   readBotToolsSnapshot
 } from '../bots/bot-tools-file'
 import { mcpServerSettingsOf as settingsOf } from './mcp-host-list-launch'
-import type { BotToolEntry } from '../bots/bot-tool-entry-extras'
 import { classifyAddedBotTool } from '../bots/tool-oauth/bot-tool-owned-sign-in'
 import { mcpHostListFolder } from './mcp-host-list-folder'
-import { McpServersError } from './mcp-servers-error'
-import { assertNotFromPlugin, pluginViewOf } from './mcp-plugin-server-mark'
-import { lazyZodSchema } from '../../shared/schema/lazy-zod-schema'
+import { McpServersError, nameTaken, serverGone } from './mcp-servers-error'
+import { withCheckedFolder } from './mcp-server-folder'
+import { assertNotFromPlugin } from './mcp-plugin-server-mark'
+import {
+  agentFilesOf,
+  ensureHostEntryIds as withIds,
+  hostEntryViewOf as viewOf,
+  hostServerVersion as serverVersion,
+  type HostEntry
+} from './mcp-host-list-entry-helpers'
 
-const AgentFilesSchema = lazyZodSchema(() => z.record(z.string(), z.unknown()))
-const ID_PATTERN = /^[A-Za-z0-9_-]{8,64}$/
-
-export type HostEntry = BotToolEntry & { id: string }
-
-const gone = (): McpServersError =>
-  new McpServersError('mcp_server_gone', 'This server is no longer on this host.')
-export const nameTaken = (name: string): McpServersError =>
-  new McpServersError('mcp_server_name_taken', `This host already has a server named ${name}.`)
-
-function viewOf(entry: HostEntry, { signIn, ...tool }: BotOwnTool): McpServer {
-  return {
-    ...settingsOf(entry.extras),
-    id: entry.id,
-    name: tool.name,
-    detail: tool.detail,
-    transport: 'url' in entry.server ? 'http' : 'command',
-    remote: tool.remote,
-    ...(signIn ? { signIn } : {}),
-    ...pluginViewOf(entry.extras)
-  }
-}
-
-/** Every entry with a unique id; one missing or repeated (an edit outside Orca) gets a new one. */
-function withIds(entries: readonly BotToolEntry[]): { entries: HostEntry[]; assigned: boolean } {
-  const seen = new Set<string>()
-  let assigned = false
-  const out = entries.map((entry): HostEntry => {
-    const id = entry.extras.id
-    if (typeof id === 'string' && ID_PATTERN.test(id) && !seen.has(id)) {
-      seen.add(id)
-      return { ...entry, id }
-    }
-    assigned = true
-    const fresh = randomUUID()
-    seen.add(fresh)
-    return { ...entry, id: fresh, extras: { ...entry.extras, id: fresh } }
-  })
-  return { entries: out, assigned }
-}
+export { agentFilesOf, type HostEntry } from './mcp-host-list-entry-helpers'
 
 export function changeHostEntries(
   folder: string,
@@ -95,16 +58,10 @@ export async function readHostEntries(folder: string): Promise<HostList> {
   return { entries: withIds(botToolEntries(saved)).entries, file: saved.file }
 }
 
-/** The file's `agentFiles`: which agents' own MCP file the user let Orca keep its servers in. */
-export function agentFilesOf(file: Readonly<Record<string, unknown>>): McpAgentFiles {
-  const stored = AgentFilesSchema.safeParse(file.agentFiles).data ?? {}
-  return mcpAgentFilesFrom((agent) => stored[agent] === true)
-}
-
 export async function entryById(folder: string, id: string): Promise<HostEntry> {
   const entry = (await readHostEntries(folder)).entries.find((candidate) => candidate.id === id)
   if (!entry) {
-    throw gone()
+    throw serverGone()
   }
   return entry
 }
@@ -123,7 +80,7 @@ export async function storedViews(folder: string, ids: readonly string[]): Promi
   const entries = ids.map((id) => {
     const entry = byId.get(id)
     if (!entry) {
-      throw gone()
+      throw serverGone()
     }
     return entry
   })
@@ -137,14 +94,6 @@ export async function storedViews(folder: string, ids: readonly string[]): Promi
 
 export const storedView = async (folder: string, id: string): Promise<McpServer> =>
   (await storedViews(folder, [id]))[0]!
-
-function serverVersion(folder: string, server: BotToolServer): string {
-  const cred = 'url' in server ? server.credential : undefined
-  return createHash('sha256')
-    .update(JSON.stringify(server))
-    .update(botToolCredentialsFingerprint(folder, new Set(cred ? [cred] : [])))
-    .digest('hex')
-}
 
 export const listMcpServers = async (folder = mcpHostListFolder()): Promise<McpServer[]> =>
   (await readMcpHostList(folder)).servers
@@ -193,7 +142,7 @@ export async function updateMcpServer(
   const before = await entryById(folder, id)
   assertNotFromPlugin(before.extras)
   const savedBefore = withSavedBotToolHeaders(folder, before.server)
-  const resolved = resolveBotToolInput(input, savedBefore)
+  const resolved = await withCheckedFolder(resolveBotToolInput(input, savedBefore))
   const noHeaders = 'url' in resolved && Object.keys(resolved.headers ?? {}).length === 0
   const urlChanged =
     'url' in resolved && !('url' in before.server && before.server.url === resolved.url)
@@ -216,7 +165,7 @@ export async function updateMcpServer(
     (entries) => {
       const previous = entries.find((entry) => entry.id === id)
       if (!previous) {
-        throw gone()
+        throw serverGone()
       }
       assertNotFromPlugin(previous.extras)
       if (serverVersion(folder, previous.server) !== version) {
@@ -248,7 +197,7 @@ export async function removeMcpServer(id: string, folder = mcpHostListFolder()):
   await changeHostEntries(folder, (entries) => {
     const entry = entries.find((candidate) => candidate.id === id)
     if (!entry) {
-      throw gone()
+      throw serverGone()
     }
     assertNotFromPlugin(entry.extras)
     return entries.filter((candidate) => candidate !== entry)
@@ -263,7 +212,7 @@ async function changeMcpServerExtras(
 ): Promise<McpServer> {
   await changeHostEntries(folder, (entries) => {
     if (!entries.some((entry) => entry.id === id)) {
-      throw gone()
+      throw serverGone()
     }
     return entries.map((entry) =>
       entry.id === id ? { ...entry, extras: { ...change(entry), id } } : entry
@@ -283,11 +232,16 @@ export const setMcpServerAgentEnabled = (
     (entry) => {
       const { agentsOff } = settingsOf(entry.extras)
       if (agentsOff.includes(agent) !== enabled) {
-        return entry.extras
+        return agent === 'pelago-direct' && entry.extras.pelagoDirectExplicit !== true
+          ? { ...entry.extras, pelagoDirectExplicit: true }
+          : entry.extras
       }
       const off = agentsOff.filter((other) => other !== agent)
       const next = enabled ? off : [...off, agent]
-      return agent === 'pelago-direct'
+      const keepPelagoDirectExplicit =
+        agent === 'pelago-direct' ||
+        (!enabled && !agentsOff.includes('pelago-direct') && entry.extras.pelagoDirectExplicit !== true)
+      return keepPelagoDirectExplicit
         ? { ...entry.extras, agentsOff: next, pelagoDirectExplicit: true }
         : { ...entry.extras, agentsOff: next }
     },

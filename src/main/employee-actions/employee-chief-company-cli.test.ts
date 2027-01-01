@@ -9,7 +9,7 @@ import type * as ZtcSharedDefaultsModule from '../bots/ztc-shared/ztc-shared-def
 import { lookAroundShellDecision } from '../bots/bot-look-around-policy'
 import { authorizePelagoGovernance } from '../bots/pelago-org/pelago-governance-runtime-auth'
 import { textFileRefusal } from '../pelago-direct/pelago-direct-bot-text-file'
-import { matterScopeForRequest } from '../pelago-direct/pelago-direct-matter-scope'
+import { matterScopeForRequest } from '../pelago-direct/pelago-direct-matter-scope.test-fixture'
 import { classifyDirectToolPolicy } from '../pelago-direct/pelago-direct-tool-policy'
 import {
   clearTurnExternalReadsForTests,

@@ -5,6 +5,7 @@ import {
   botRulesBlock,
   botSessionPreamble,
   resolveBotPromptOrgTier,
+  type BotPromptCapabilities,
   type BotPromptOrgTier
 } from './bot-preamble'
 import { type BotHomeFilesystem, localBotHomeFilesystem } from './bot-home'
@@ -43,7 +44,9 @@ export async function botSessionInstructions(
   /** How to use its linked projects' skills; a resumed agent gets it on its next turn. */
   linkedSkills: string | null = null,
   fs: Pick<BotHomeFilesystem, 'readText'> = localBotHomeFilesystem,
-  orgTier?: BotPromptOrgTier
+  orgTier?: BotPromptOrgTier,
+  cloudCompat?: boolean,
+  capabilities?: BotPromptCapabilities | null
 ): Promise<string | null> {
   let neverLinked = false
   const preamble = await botSessionPreamble(
@@ -60,14 +63,20 @@ export async function botSessionInstructions(
       neverLinked = bot.skillProjects === undefined
       const effectiveTier = orgTier ?? (bot.org ? resolveBotPromptOrgTier(bot) : 'flat')
       context.launched(record.sessionId, bot.id, launchDirectory, files, startsFresh(record), {
-        block: botRulesBlock(agent, undefined, effectiveTier),
+        block: botRulesBlock(agent, cloudCompat, effectiveTier, capabilities),
         name: bot.name,
         delivered: rulesDelivered(record),
         recorded: record.instructionsKey ?? null,
         rebuilt: record.instructionsEachStart
       })
     },
-    orgTier ? { orgTier } : undefined
+    orgTier !== undefined || cloudCompat !== undefined || capabilities !== undefined
+      ? {
+          ...(orgTier ? { orgTier } : {}),
+          ...(cloudCompat !== undefined ? { cloudCompat } : {}),
+          ...(capabilities !== undefined ? { capabilities } : {})
+        }
+      : undefined
   )
   if (preamble === null) {
     return null

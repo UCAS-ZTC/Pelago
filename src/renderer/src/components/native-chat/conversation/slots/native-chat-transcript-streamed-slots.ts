@@ -24,10 +24,20 @@ import {
   nativeChatRowHeightWithControlsInFlow
 } from '../../viewport/virtualization/native-chat-row-height-estimate'
 import type { NativeChatTranscriptSlotsInput } from './native-chat-transcript-input'
+import {
+  indexColleagueSlotMembers,
+  withStreamedColleagueContinuation
+} from './native-chat-colleague-streamed'
 
 /** Where each row is drawn: a slot's own row or a work run's member (`member` its run position)
  *  by the slot's index; a note cluster's rows as -1. */
-type SlotPlace = { at: number; inRun: boolean; member?: number }
+type SlotPlace = {
+  at: number
+  inRun: boolean
+  member?: number
+  inColleagueEntry?: number
+  inColleagueWork?: number
+}
 
 const slotIndexes = new WeakMap<readonly NativeChatTranscriptSlot[], Map<string, SlotPlace>>()
 
@@ -50,6 +60,7 @@ function slotIndexById(slots: readonly NativeChatTranscriptSlot[]): Map<string, 
       for (const [member, row] of (slot.workRun ?? []).entries()) {
         index.set(row.id, { at, inRun: true, member })
       }
+      indexColleagueSlotMembers(slot, at, index)
     }
     slotIndexes.set(slots, index)
   }
@@ -186,6 +197,22 @@ export function withStreamedRows(
     const slot = (next ?? slots)[at]
     if (slot?.kind !== 'message') {
       return null
+    }
+    if (place.inColleagueEntry !== undefined) {
+      const patched = withStreamedColleagueContinuation(
+        slot,
+        place.inColleagueEntry,
+        place.inColleagueWork,
+        before,
+        current
+      )
+      if (!patched) {
+        return null
+      }
+      next ??= slots.slice()
+      next[at] = patched
+      patchedAt.push(at)
+      continue
     }
     if (place.inRun) {
       const run = withStreamedRunMember(slot, place.member, before, current)

@@ -1,0 +1,68 @@
+// Plain-language approval-effect copy merged from tool cards and remaining hand-written kinds.
+import {
+  cardApprovalEffectEntries,
+  mergeOrderedRecord,
+  type SharedCardApprovalKind
+} from '../../../../shared/pelago-tools'
+import type { PelagoApprovalRequestKind } from '../../../../shared/ztc-bots/pelago-approval-request-kind'
+
+export type ApprovalEffectKey =
+  | PelagoApprovalRequestKind
+  | 'external_read_file'
+  | 'external_write_file'
+  | 'file_write_final'
+  | 'file_delete_final'
+
+export const HANDWRITTEN_APPROVAL_EFFECT_COPY: Record<
+  Exclude<ApprovalEffectKey, SharedCardApprovalKind>,
+  string
+> = {
+  external_read: "View contents of {{path}} (read-only), and won't ask again in this chat.",
+  external_read_file: "View file {{path}} (read-only), and won't ask again in this chat.",
+  external_write: "Edit files in {{path}}. Every change can be undone, and won't ask again in this chat.",
+  external_write_file: "Edit file {{path}}. Every change can be undone, and won't ask again in this chat.",
+  build_script:
+    'The script is changed. Scripts like this can run automatically later, so check the change first.',
+  file_write_final: 'The file is changed and cannot be restored automatically.',
+  file_delete: 'The file is deleted. A snapshot is saved first, so you can restore it from the audit log.',
+  file_delete_final: 'The file is deleted and cannot be restored automatically.',
+  git_commit:
+    'One local commit is made on the isolated branch. Nothing is pushed to main, and you can undo it from the audit log.',
+  shell: 'The command runs right away. Its changes cannot be automatically rolled back.',
+  mcp_tool: 'The external tool runs right away. Pelago cannot undo what it does.',
+  pipeline_gate: 'The pipeline continues with its next step.',
+  memory_notes: 'The notes are added to the memory. You can undo it from the audit log.',
+  skip_step:
+    'This single step may be skipped on this task only. The exception ends as soon as the task ends.',
+  outside_tool:
+    '{{actor}} may use this tool for this task only. The access ends as soon as the task ends; secrets remain protected.',
+  org_change: 'The change takes effect right away.'
+}
+
+export const APPROVAL_EFFECT_COPY: Record<ApprovalEffectKey, string> = mergeOrderedRecord<
+  ApprovalEffectKey,
+  string
+>({
+  tableName: 'APPROVAL_EFFECT_COPY',
+  generated: cardApprovalEffectEntries(),
+  // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: keys are Exclude<ApprovalEffectKey, SharedCardApprovalKind>.
+  handwritten: Object.entries(HANDWRITTEN_APPROVAL_EFFECT_COPY) as readonly (readonly [
+    ApprovalEffectKey,
+    string
+  ])[],
+  allowSharedGeneratedKeys: true,
+  insertBefore: {
+    sensitive_read: 'external_read',
+    im_send_file: 'code_task',
+    code_task: 'build_script',
+    file_write: 'file_write_final',
+    web_access: 'browser_action',
+    vault_proxy: 'browser_action',
+    server_run: 'browser_action',
+    server_copy: 'browser_action',
+    browser_action: 'pipeline_gate',
+    a2a_invoke: 'pipeline_gate',
+    company_tool: 'automation_limits',
+    automation_limits: 'skip_step'
+  }
+})

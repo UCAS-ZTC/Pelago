@@ -32,9 +32,33 @@ export function ComputerUsePane(): React.JSX.Element {
   return <ComputerUseSetup />
 }
 
+function detectInitialPlatform(): NodeJS.Platform | null {
+  const fromPreload =
+    typeof window !== 'undefined'
+      ? (window as { api?: { platform?: { get?: () => { platform?: NodeJS.Platform } } } }).api
+          ?.platform?.get?.()?.platform
+      : undefined
+  if (fromPreload) {
+    return fromPreload
+  }
+  if (typeof navigator !== 'undefined') {
+    const ua = navigator.userAgent.toLowerCase()
+    if (ua.includes('mac')) {
+      return 'darwin'
+    }
+    if (ua.includes('win')) {
+      return 'win32'
+    }
+    if (ua.includes('linux')) {
+      return 'linux'
+    }
+  }
+  return null
+}
+
 function ComputerUseSetup(): React.JSX.Element {
   const t = useTranslate()
-  const [platform, setPlatform] = useState<NodeJS.Platform | null>(null)
+  const [platform, setPlatform] = useState<NodeJS.Platform | null>(() => detectInitialPlatform())
   const [states, setStates] = useState<ComputerUsePermissionState[]>([])
   const [loading, setLoading] = useState(true)
   const [pendingId, setPendingId] = useState<ComputerUsePermissionId | null>(null)
@@ -193,7 +217,7 @@ function ComputerUseSetup(): React.JSX.Element {
     }
   }
 
-  const isMac = platform === null || platform === 'darwin'
+  const isMac = platform === 'darwin'
 
   return (
     <div className="space-y-8">

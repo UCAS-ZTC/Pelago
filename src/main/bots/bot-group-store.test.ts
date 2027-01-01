@@ -59,21 +59,21 @@ describe('BotGroupStore O(1) reverse index, SQLite composite indexes & protected
 
     const roomPlan = db
       .prepare(
-        'EXPLAIN QUERY PLAN SELECT sequence, record FROM bot_group_messages WHERE group_id = ? AND thread_id = ? AND sequence < ? ORDER BY sequence DESC LIMIT ?'
+        "EXPLAIN QUERY PLAN SELECT sequence, record FROM bot_group_messages WHERE group_id = ? AND coalesce(json_extract(record, '$.threadId'), '') = ? AND sequence < ? ORDER BY sequence DESC LIMIT ?"
       )
       .all('g-idx', 't1', Number.MAX_SAFE_INTEGER, 40)
       .map((r) => String((r as { detail?: unknown }).detail ?? ''))
       .join(' ')
-    expect(roomPlan).toContain('idx_bot_group_messages_room_thread_seq')
+    expect(roomPlan).toContain('bot_group_messages_thread')
 
     const rootPlan = db
       .prepare(
-        'EXPLAIN QUERY PLAN SELECT sequence, record FROM bot_group_messages WHERE group_id = ? AND thread_id = ? AND root_request_id = ? ORDER BY sequence ASC'
+        "EXPLAIN QUERY PLAN SELECT sequence, record FROM bot_group_messages WHERE group_id = ? AND coalesce(json_extract(record, '$.threadId'), '') = ? AND coalesce(json_extract(record, '$.rootRequestId'), id) = ? ORDER BY sequence ASC"
       )
       .all('g-idx', 't1', 'root-idx')
       .map((r) => String((r as { detail?: unknown }).detail ?? ''))
       .join(' ')
-    expect(rootPlan).toContain('idx_bot_group_messages_root_lookup')
+    expect(rootPlan).toContain('bot_group_messages_root')
 
     expect(store.roomMessages('g-idx', 't1', 10).map((m) => m.id)).toEqual(['root-idx', 'child-idx'])
     expect(store.rootMessages('g-idx', 't1', 'root-idx').map((m) => m.id)).toEqual([
@@ -82,7 +82,7 @@ describe('BotGroupStore O(1) reverse index, SQLite composite indexes & protected
     ])
   })
 
-  it('serves 1,000 memberOf(sessionId) lookups across 50 groups x 5 threads x 5 members in < 5ms', () => {
+  it('serves memberOf(sessionId) across 50 groups x 5 threads x 5 members from the index, far faster than reading the groups', () => {
     const store = new BotGroupStore(db)
     const sampleSessions: string[] = []
     for (let g = 0; g < 50; g += 1) {
@@ -114,18 +114,36 @@ describe('BotGroupStore O(1) reverse index, SQLite composite indexes & protected
       })
     }
 
-    // Warm one lookup to hydrate index once, then benchmark 1,000 lookups.
+    // Warm one lookup to hydrate the index once, then measure.
     expect(store.memberOf(sampleSessions[0]!)?.group.id).toBe('group-0')
-    const start = performance.now()
-    for (let i = 0; i < 1_000; i += 1) {
-      const sid = sampleSessions[i % sampleSessions.length]!
-      const hit = store.memberOf(sid)
-      if (!hit || hit.member.sessionId !== sid) {
-        throw new Error(`Expected O(1) hit for ${sid}`)
+    const timePerLookup = (lookups: number): number => {
+      const start = performance.now()
+      for (let i = 0; i < lookups; i += 1) {
+        const sid = sampleSessions[i % sampleSessions.length]!
+        const hit = store.memberOf(sid)
+        if (!hit || hit.member.sessionId !== sid) {
+          throw new Error(`Expected O(1) hit for ${sid}`)
+        }
+      }
+      return (performance.now() - start) / lookups
+    }
+    // Inside a transaction the store reads every group instead of the index: the yardstick on this same machine.
+    const timePerLiveRead = (): number => {
+      db.exec('BEGIN')
+      try {
+        return timePerLookup(20)
+      } finally {
+        db.exec('ROLLBACK')
       }
     }
-    const elapsedMs = performance.now() - start
-    expect(elapsedMs).toBeLessThan(15)
+    // Rounds alternate, so a busy machine slows both sides; a fixed limit in milliseconds failed there.
+    const rounds = Array.from({ length: 5 }, () => ({
+      indexed: timePerLookup(1_000),
+      live: timePerLiveRead()
+    }))
+    const indexed = Math.min(...rounds.map((r) => r.indexed))
+    const live = Math.min(...rounds.map((r) => r.live))
+    expect(live / indexed).toBeGreaterThan(50)
 
     // Incremental invalidation on deleteGroup works cleanly.
     store.deleteGroup('group-0')

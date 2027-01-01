@@ -118,6 +118,7 @@ function MessageAttributionChip({
 
 export function NativeChatAgentControls({
   markdown,
+  speechText,
   timestamp,
   attribution,
   onScrollToTop,
@@ -125,6 +126,8 @@ export function NativeChatAgentControls({
   className
 }: {
   markdown: string
+  /** Optional spoken variant (e.g. merged colleague-reply narration); defaults to `markdown`. */
+  speechText?: string
   timestamp: number | null
   attribution?: NativeChatMessageAttribution
   onScrollToTop: () => void
@@ -137,6 +140,7 @@ export function NativeChatAgentControls({
     'components.native-chat.scrollMessageToTop',
     'Scroll this message to top'
   )
+  const spokenText = speechText ?? markdown
   return (
     // Row chrome, not transcript: find skips it. The row owns a minimum gap above it, so every answer
     // gets at least this much: it collapses with the last block's bottom margin, and a larger one wins.
@@ -149,7 +153,7 @@ export function NativeChatAgentControls({
       {markdown.length > 0 ? (
         <>
           <NativeChatCopyButton text={withoutNativeChatVisualDirectiveLines(markdown)} />
-          <PelagoReadAloudButton text={withoutNativeChatVisualDirectiveLines(markdown)} />
+          <PelagoReadAloudButton text={withoutNativeChatVisualDirectiveLines(spokenText)} />
         </>
       ) : null}
       {action}

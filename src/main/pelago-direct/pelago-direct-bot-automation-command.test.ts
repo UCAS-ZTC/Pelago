@@ -17,6 +17,10 @@ describe('an employee sets a reminder in the owner\'s chat', () => {
       create('--trigger daily --time 09:00 --timezone Asia/Shanghai'),
       create('--trigger "0 9 * * 1-5" --runs-in chat --results-to chat --json'),
       create('--trigger "*/15 * * * *"'),
+      // As the chief employee wrote it on 2026-12-31: limits of its own, and what happens to a missed run.
+      create(
+        '--trigger daily --time 09:00 --time 12:30 --time 18:00 --prevent-overlap --missed-run-grace-minutes 0 --max-run-cost 0.5 --max-daily-cost 2 --max-duration 10 --disabled --json'
+      ),
       'pelago automations edit 591ad773-d174-49d6-834b-23b3e5df396b --disabled',
       'pelago automations edit --id 591ad773-d174-49d6-834b-23b3e5df396b --time 10:00 --trigger daily',
       'pelago automations remove 591ad773-d174-49d6-834b-23b3e5df396b',

@@ -72,6 +72,10 @@ export function buildShellGovernanceProposal(
     webAccessPolicy: scope.webAccessPolicy,
     secrets: scope.vaultSecrets
   })
+  return shellSheet(rawCmd, webFetchHint)
+}
+
+export function shellSheet(rawCmd: string, webFetchHint?: string | null): ExecutionGovernanceDecision {
   return {
     mode: 'governance_proposal',
     action: 'exec.shell',

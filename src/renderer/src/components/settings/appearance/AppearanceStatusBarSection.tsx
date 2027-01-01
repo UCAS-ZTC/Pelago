@@ -25,8 +25,7 @@ import { StatusBarUsageFormatSetting } from './StatusBarUsageFormatSetting'
 const ENGINEERING_ONLY_STATUS_BAR_ITEMS = new Set<StatusBarItem>([
   'resource-usage',
   'ports',
-  'git-blame',
-  'ssh'
+  'git-blame'
 ])
 
 export function AppearanceStatusBarSection({
@@ -51,16 +50,13 @@ export function AppearanceStatusBarSection({
   const setStatusBarUsageFormat = useAppStore((state) => state.setStatusBarUsageFormat)
   const rawVisibleStatusBarToggles = useAvailableStatusBarToggles(getStatusBarToggles())
   const engineeringOnlyHint = t(
-    'pelago.settings.statusBarEngineeringHint',
-    'Shown in Engineering Mode or Compact Bar.'
+    'pelago.settings.statusBarEngineeringOnlyHint',
+    'Only takes effect in Engineering Mode.'
   )
   const visibleStatusBarToggles = isCompanyMode
     ? rawVisibleStatusBarToggles.map((toggle) =>
         ENGINEERING_ONLY_STATUS_BAR_ITEMS.has(toggle.id)
-          ? {
-              ...toggle,
-              toggleDescription: `${toggle.toggleDescription} (${engineeringOnlyHint})`
-            }
+          ? { ...toggle, toggleDescription: `${toggle.toggleDescription} (${engineeringOnlyHint})` }
           : toggle
       )
     : rawVisibleStatusBarToggles
@@ -75,9 +71,8 @@ export function AppearanceStatusBarSection({
     'status bar',
     'indicators',
     'quota',
+    'model quota',
     'remaining',
-    'projects only',
-    'always show',
     'hidden'
   ]
   const statusBarSectionMatches = matchesSettingsSearch(searchQuery, {

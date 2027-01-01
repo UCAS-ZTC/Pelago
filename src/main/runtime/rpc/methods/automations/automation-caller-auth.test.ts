@@ -48,3 +48,63 @@ describe('a scheduled run that would add a schedule', () => {
     expect(create(context('completed'), true)).toBe('home')
   })
 })
+
+describe('an ordinary code chat', () => {
+  const chatContext = (existing: { bot?: { botId: string } } | null = null): RpcContext => {
+    const ctx = {
+      caller: { kind: 'local-cli' },
+      runtime: {
+        bots: {
+          enabled: () => true,
+          list: () => [{ id: 'bot-1', name: 'Ada', chatSessionId: 'home', folderWorkspaceId: 'bot-home' }]
+        },
+        showAutomation: () => existing,
+        getExistingOrchestrationDb: () => null
+      }
+    } as unknown as RpcContext
+    attachBotCliAuthToContext(ctx, { kind: 'workspace', sessionId: null })
+    return ctx
+  }
+  beforeEach(() => {
+    setStructuredAgentSessionHost({
+      deps: {
+        store: {
+          listConversations: () => [],
+          getConversation: (id: string) =>
+            id === 'code-chat'
+              ? { location: { workspaceId: 'repo-1::main' } }
+              : id === 'home'
+                ? { location: { workspaceId: folderWorkspaceKey('bot-home') } }
+                : undefined
+        }
+      }
+    } as unknown as StructuredAgentSessionHost)
+  })
+  afterEach(() => setStructuredAgentSessionHost(null))
+
+  it('keeps scheduled tasks of its own', () => {
+    const own = { callerSessionId: 'code-chat' }
+    expect(assertAutomationMutationCaller(chatContext(), { action: 'create', ...own })).toBe('code-chat')
+    expect(
+      assertAutomationMutationCaller(chatContext({}), { action: 'update', automationId: 'a1', ...own })
+    ).toBe('code-chat')
+  })
+
+  it('cannot touch those of an employee, nor speak as one or as nobody', () => {
+    const own = { callerSessionId: 'code-chat' }
+    const employees = { bot: { botId: 'bot-1' } }
+    expect(() =>
+      assertAutomationMutationCaller(chatContext(), { action: 'create', hasBotTarget: true, targetBotId: 'bot-1', ...own })
+    ).toThrow(/of an employee/)
+    for (const action of ['update', 'delete', 'runNow', 'cancelRun'] as const) {
+      expect(() =>
+        assertAutomationMutationCaller(chatContext(employees), { action, automationId: 'a1', ...own })
+      ).toThrow(/of an employee/)
+    }
+    for (const callerSessionId of [undefined, '', 'home', 'unknown-chat']) {
+      expect(() =>
+        assertAutomationMutationCaller(chatContext(), { action: 'create', callerSessionId })
+      ).toThrow(/Only the owner/)
+    }
+  })
+})

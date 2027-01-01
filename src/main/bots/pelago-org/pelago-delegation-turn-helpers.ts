@@ -5,6 +5,10 @@ import type { PelagoDelegationRecord } from '../../../shared/ztc-bots/pelago-del
 import { botHomeFolder } from '../bot-home'
 import { BOT_ORCA_CLI } from '../bot-preamble'
 import {
+  callsPelagoTools,
+  usesToolEntrancePromptFallback
+} from '../ztc-shared/pelago-calls-tools'
+import {
   DELEGATION_BATCH_INLINE_SUMMARY_CHARS,
   persistFullDelegationReport
 } from './pelago-delegation-deliverables'
@@ -144,7 +148,8 @@ export async function retryFailedSubordinateTurn(
     : null
   const rootForRetry = resolveOptionalBotsRoot(deps.botsRoot)
   const retryPrompt = `${buildPelagoDirectivePrompt(record, issuer, {
-    useNativeCollabTools: retryRoute.bot.agent === 'pelago-direct',
+    useNativeCollabTools: callsPelagoTools(retryRoute.bot.agent),
+    fallbackCliReport: usesToolEntrancePromptFallback(retryRoute.bot.agent),
     issuerHome: issuer && issuer.folder && rootForRetry ? botHomeFolder(issuer, rootForRetry) : undefined
   })}\n\n${buildPelagoRetryNote(`Previous attempt failed: ${errorText}`)}`
   try {
@@ -205,7 +210,7 @@ export async function deliverPelagoReworkTurn(args: {
   // so none is woken by it.
   const origin = record.issuerBotId ? callerBot : null
   const reworkHintFor = (agent: Bot['agent']): string =>
-    agent === 'pelago-direct'
+    callsPelagoTools(agent)
       ? 'Please revise and resubmit via the native `delegation_report` tool.'
       : `Please revise and resubmit via \`${BOT_ORCA_CLI} bot report\`.`
   let newlyStaged: NonNullable<PelagoDelegationRecord['sharedFiles']> = []

@@ -72,6 +72,9 @@ async function setLookAround(params: BotLookAroundSetParams, context: RpcContext
   const { runtime } = context
   runtime.bots.assertEnabled()
   const botCliAuth = getContextBotCliAuth(context)
+  if (botCliAuth !== null && botCliAuth.kind !== 'session') {
+    throw new InvalidArgumentError('A bot can only update its own Look around.')
+  }
   const caller = callerOf(
     params.callerSessionId ?? (botCliAuth?.kind === 'session' ? botCliAuth.sessionId : undefined),
     context
@@ -130,6 +133,9 @@ export const BOT_LOOK_AROUND_METHODS = [
       assertNonBrowserNonPluginCaller(context, 'Only a look-around run can suggest next steps.')
       const { runtime } = context
       const botCliAuth = getContextBotCliAuth(context)
+      if (botCliAuth !== null && botCliAuth.kind !== 'session') {
+        throw new InvalidArgumentError('Only a look-around run can suggest next steps.')
+      }
       const caller = callerOf(
         params.callerSessionId ?? (botCliAuth?.kind === 'session' ? botCliAuth.sessionId : undefined),
         context

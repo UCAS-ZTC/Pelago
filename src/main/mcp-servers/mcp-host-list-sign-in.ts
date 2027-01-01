@@ -7,6 +7,7 @@ import { readBotToolCredentialsReader } from '../bots/bot-tool-credentials-async
 import { onBotToolSignInChanged } from '../bots/bot-tool-sign-in-changed'
 import type { BotToolOAuthKey } from '../bots/tool-oauth/bot-tool-oauth'
 import { adoptLostBotToolSignIn } from '../bots/tool-oauth/bot-tool-lost-login'
+import { giveLateSignIn } from '../bots/tool-oauth/bot-tool-late-sign-in'
 import { signOutBotTool } from '../bots/tool-oauth/bot-tool-oauth-revoke'
 import { entryById, storedView } from './mcp-host-list'
 import { mcpHostListFolder } from './mcp-host-list-folder'
@@ -26,7 +27,10 @@ export async function mcpServerSignInKey(
   folder = mcpHostListFolder(),
   starting?: { signal?: AbortSignal }
 ): Promise<BotToolOAuthKey | null> {
-  const { server } = await entryById(folder, id)
+  const saved = (await entryById(folder, id)).server
+  // One that was saved before anybody asked its address what it needs gets its sign-in on the first press.
+  const isSorted = starting !== undefined && (await giveLateSignIn(folder, saved)) === 'sign-in'
+  const { server } = isSorted ? await entryById(folder, id) : { server: saved }
   const credentialId = 'url' in server ? server.credential : undefined
   if (!('url' in server) || !credentialId) {
     return null

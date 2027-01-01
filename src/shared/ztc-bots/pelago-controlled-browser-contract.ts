@@ -1,5 +1,9 @@
 // Shared contracts, partition constant & owner-only RPC schemas for Controlled Built-in Browser (R2-2).
 import * as z from 'zod'
+import {
+  SHARED_CARD_BROWSER_TOOL_NAMES,
+  type SharedCardBrowserToolName
+} from '../pelago-tools'
 import { lazyZodSchema } from '../schema/lazy-zod-schema'
 
 /** Dedicated persistent Electron partition for built-in employee browser automation (isolated from user's `persist:orca-browser`). */
@@ -26,17 +30,10 @@ export function resolveControlledBrowserPartition(profileId?: string | null): st
   return normalized ? `${PELAGO_BOT_BROWSER_PARTITION}:${normalized}` : PELAGO_BOT_BROWSER_PARTITION
 }
 
-export const PELAGO_CONTROLLED_BROWSER_TOOL_NAMES = [
-  'browser_open',
-  'browser_snapshot',
-  'browser_click',
-  'browser_type',
-  'browser_scroll',
-  'browser_screenshot'
-] as const
+export const PELAGO_CONTROLLED_BROWSER_TOOL_NAMES: readonly SharedCardBrowserToolName[] =
+  SHARED_CARD_BROWSER_TOOL_NAMES
 
-export type PelagoControlledBrowserToolName =
-  (typeof PELAGO_CONTROLLED_BROWSER_TOOL_NAMES)[number]
+export type PelagoControlledBrowserToolName = SharedCardBrowserToolName
 
 const CONTROLLED_BROWSER_TOOL_SET: ReadonlySet<string> = new Set(
   PELAGO_CONTROLLED_BROWSER_TOOL_NAMES

@@ -99,7 +99,7 @@ describe('4-line approval formatting across Manager prompt, IM Bridge, and Owner
     expect(serverCard.markdown).not.toContain('使用权限之外的工具')
 
     const ownerNotice = pelagoApprovalOwnerNotice({ kind: 'created', proposal })
-    expect(ownerNotice?.body).toBe('Ops Lead wants to send or publish outside')
+    expect(ownerNotice?.body).toBe('Ops Lead wants to publish or send something outside the company')
     expect(JSON.stringify(ownerNotice)).not.toContain('git push')
   })
 

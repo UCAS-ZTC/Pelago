@@ -1,10 +1,9 @@
 // Unified workspace file & command bridge contract + session registry + POSIX containment helpers.
-import { mkdtemp, rm, writeFile } from 'node:fs/promises'
-import { tmpdir } from 'node:os'
-import { join, posix } from 'node:path'
+import { posix } from 'node:path'
 import { createTwoFilesPatch } from 'diff'
 import type { PelagoGovernancePolicy } from '../../../shared/ztc-bots/pelago-org-schema'
 import type { ReadOnlySessionMode } from '../../bots/bot-look-around-policy'
+import type { StructuredChildCliAuthMode } from '../../runtime/agent-session/environment/structured-session-child-env'
 import type { ExternalWriteScope } from '../../bots/owner-named-places/owner-named-write-policy'
 import type { DirectToolDiff } from '../pelago-direct-file-io'
 import type { DirectHashlineEditResult } from '../pelago-direct-hashline-file-io'
@@ -38,6 +37,7 @@ export type DirectBridgeWriteOptions = {
   signal?: AbortSignal
   writableAllowedDirs?: readonly string[]
   externalWriteScope?: ExternalWriteScope
+  exclusiveCreate?: boolean
 }
 
 export type DirectBridgeListArgs = {
@@ -62,6 +62,7 @@ export type DirectBridgeRunCommandArgs = {
   sessionId: string
   spawnToken?: string
   botToolsToken?: string
+  cliAuthMode?: StructuredChildCliAuthMode
   stripAmbientOrcaAuth?: boolean
   baseEnv?: Readonly<Record<string, string | undefined>>
   vaultSecrets?: readonly string[]
@@ -301,22 +302,13 @@ export function applyTextEditReplacement(
   }
 }
 
-/** Downloads a remote rich document to an isolated temp file for local parsing, then deletes it immediately. */
-export async function withTempRemoteDocumentFile<T>(
-  bridge: DirectWorkspaceBridge,
-  rawPath: string,
-  maxBytes: number,
-  signal: AbortSignal | undefined,
-  fn: (localTempPath: string, displayPath: string) => Promise<T>
-): Promise<T> {
-  const { buffer, displayPath } = await bridge.readBinaryFile(rawPath, { maxBytes, signal })
-  const dir = await mkdtemp(join(tmpdir(), 'pelago-remote-doc-'))
-  const safeBase = (displayPath.split('/').pop() ?? 'document').replace(/[^A-Za-z0-9._-]/g, '_')
-  const tempPath = join(dir, safeBase || 'document')
-  try {
-    await writeFile(tempPath, buffer, { mode: 0o600 })
-    return await fn(tempPath, displayPath)
-  } finally {
-    await rm(dir, { recursive: true, force: true }).catch(() => undefined)
+export { withTempRemoteDocumentFile } from './remote-temp-document-file'
+
+/** An empty folder, or only no file of that name: an employee tells its owner which. */
+export function noFilesText(folder: string, query: string | undefined, present: number, sharedFolders: readonly string[] = []): string {
+  if (present === 0) {
+    return `No files found under ${folder}. (Directory is currently empty; do not use run_shell ls/dir to re-check.)`
   }
+  const elsewhere = sharedFolders.length > 0 ? ` The shared folders are searched by giving one as path: ${sharedFolders.join(', ')}.` : ''
+  return `No file under ${folder} has "${query}" in its name; there are ${present} other files.${elsewhere}`
 }

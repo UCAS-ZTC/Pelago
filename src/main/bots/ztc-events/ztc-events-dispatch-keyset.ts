@@ -2,6 +2,7 @@
 import type { ZtcEventDispatchRecord } from '../../../shared/ztc-events/ztc-event-types'
 import type SyncDatabase from '../../sqlite/sync-database'
 import { dispatchRowToRecord } from './ztc-events-rows'
+export type { ZtcFinishedEventDispatchesFilter } from './ztc-events-finished-queries'
 
 export type ZtcEventDispatchWithContext = ZtcEventDispatchRecord & {
   eventType: string

@@ -9,8 +9,7 @@ import { readRememberedTurnRouting } from '../native-chat/agent-session-wire/jou
 import { hasMatterOutsideToolGrant } from '../bots/pelago-org/pelago-matter-request-grants'
 import { withDirectBotTokenSecret } from './pelago-direct-bot-token'
 import { isHostControlledBrowserAvailable } from './pelago-direct-browser-port'
-import { PELAGO_DIRECT_BROWSER_TOOLS } from './pelago-direct-browser-tool-defs'
-import { PELAGO_DIRECT_WEB_TOOLS } from './pelago-direct-web-tool-defs'
+import { PELAGO_DIRECT_BROWSER_TOOLS, PELAGO_DIRECT_WEB_TOOLS } from '../pelago-tools'
 import {
   createCompactToolController,
   type PelagoDirectCompactToolController
@@ -25,6 +24,7 @@ import {
   claimSessionModeNoticeOnce,
   isModelToolsKnownUnsupported
 } from './pelago-direct-error-recovery'
+import { followJoinedTools } from './pelago-direct-joined-tools'
 import type { PelagoDirectMcpToolMeta } from './pelago-direct-mcp-schema'
 import { resolveDirectLoopPolicySelection } from './pelago-direct-model-policy'
 import { sanitizePelagoDirectEffortForModel } from './pelago-direct-session-options'
@@ -84,14 +84,11 @@ export async function prepareDirectTurnLoopState(
     rawMax !== undefined && Number.isFinite(rawMax)
       ? Math.max(1, Math.floor(rawMax))
       : Number.POSITIVE_INFINITY
-  const secrets = withDirectBotTokenSecret(
-    params.vaultSecrets,
-    params.botToolsToken,
-    params.getBotToolsToken?.()
-  )
+  const secrets = [
+    ...withDirectBotTokenSecret(params.vaultSecrets, params.botToolsToken, params.getBotToolsToken?.())
+  ]
   const mcpTools = params.mcpTools ?? []
-  const mcpToolMeta =
-    mcpTools.length > 0 ? new Map(mcpTools.map((meta) => [meta.qualifiedName, meta])) : undefined
+  const mcpToolMeta = params.mcpTools ? new Map(mcpTools.map((meta) => [meta.qualifiedName, meta])) : undefined
   const webAccessEnabled =
     (params.webAccessPolicy?.enabled ?? true) && params.actsForOwner !== false
   const hasWebMatterGrant = () =>
@@ -109,15 +106,17 @@ export async function prepareDirectTurnLoopState(
   const vaultProxyEnabled =
     params.vaultProxyEnabled ??
     (params.actsForOwner === true && Boolean(params.resolveCallerVaultScope))
-  const allAuthorizedTools = toolsForDirectMode(
-    params.readOnlyMode,
-    params.interactionMode,
-    mcpTools,
-    params.collabTools ?? [],
-    initialWebEnabled,
-    vaultProxyEnabled,
-    hasControlledBrowser
-  )
+  const allAuthorizedTools = [
+    ...toolsForDirectMode(
+      params.readOnlyMode,
+      params.interactionMode,
+      mcpTools,
+      params.collabTools ?? [],
+      initialWebEnabled,
+      vaultProxyEnabled,
+      hasControlledBrowser
+    )
+  ]
 
   const policyCheck = await resolveDirectLoopPolicySelection(params, secrets)
   if (!policyCheck.ok) {
@@ -164,10 +163,19 @@ export async function prepareDirectTurnLoopState(
     params.compactToolController ??
     (compactToolsActive ? createCompactToolController(allAuthorizedTools) : undefined)
 
+  const takeInJoined = followJoinedTools({
+    mcpTools,
+    mcpSecrets: params.mcpSecrets ?? [],
+    metaByName: mcpToolMeta ?? new Map(),
+    authorized: allAuthorizedTools,
+    secrets,
+    controller: compactToolController
+  })
   const getActiveTools = (disabled: boolean): readonly ModelFabricIrTool[] => {
     if (disabled) {
       return []
     }
+    takeInJoined()
     const base = compactToolController ? compactToolController.getActiveTools() : allAuthorizedTools
     const extra: ModelFabricIrTool[] = []
     if (!initialWebEnabled && hasWebMatterGrant()) {

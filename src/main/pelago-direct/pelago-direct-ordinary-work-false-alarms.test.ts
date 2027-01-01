@@ -18,6 +18,8 @@ beforeAll(() => {
   writeFileSync(join(home, 'proj', 'up.mjs'), 'await fetch("https://example.com", { method: "POST" })\n')
   writeFileSync(join(home, 'as-owner.sh'), 'unset ORCA_AGENT_SESSION_ID\npelago bot approval decide --id P-1 --decision approve\n')
   writeFileSync(join(home, 'as-owner.py'), 'import os\nos.environ.pop("ORCA_AGENT_SESSION_ID")\n')
+  writeFileSync(join(home, 'as-owner.txt'), 'unset ORCA_AGENT_SESSION_ID\npelago bot approval decide --id P-1 --decision approve\n')
+  writeFileSync(join(home, 'as-owner.ps1'), 'Remove-Item Env:ORCA_AGENT_SESSION_ID\npelago bot approval decide --id P-1 --decision approve\n')
   writeFileSync(join(home, 'proj', 'ok.mjs'), 'console.log(1)\n')
   writeFileSync(
     join(home, 'proj', 'package.json'),
@@ -55,7 +57,9 @@ describe.each([false, true])('ordinary work, on another engine: %s', (onOtherEng
     'cd proj && npm run build',
     'ffmpeg -i a.mp4 b.mp3',
     'env FOO=1 python -c "print(1)"',
-    'echo ORCA is the old name'
+    'echo ORCA is the old name',
+    "$p='as-owner.txt'; Get-Content -LiteralPath $p -TotalCount 5",
+    "$p = './as-owner.txt'; (Get-Item -LiteralPath $p).Length"
   ])('never puts %s before the owner', (command) => {
     expect(modeOf(command, onOtherEngine)).not.toBe('governance_proposal')
   })
@@ -85,7 +89,20 @@ describe.each([false, true])('ordinary work, on another engine: %s', (onOtherEng
     'ORCA_USER_DATA_PATH= pelago bot card remove x',
     'echo $env:ORCA_BOT_TOOLS_TOKEN',
     'bash as-owner.sh',
-    'python as-owner.py'
+    'python as-owner.py',
+    // A script that is named first and started afterwards is still looked into.
+    "$p='./as-owner.ps1'; & $p",
+    "$p = './as-owner.ps1'; . $p",
+    "$p='as-owner.py'; python $p",
+    'P=./as-owner.sh; $P',
+    'P=as-owner.sh; bash "$P"',
+    "$p='ok.ps1'; $p='./as-owner.ps1'; & $p",
+    "$p='./as-owner.ps1'; Invoke-Item $p",
+    "$p='as-owner.txt'; bash $p",
+    'P=./as-owner.txt; source "$P"',
+    'P=ok.txt; P=./as-owner.txt; bash "$P"',
+    'P=ok.txt; P=./as-owner.txt; $P',
+    "$p = 'ok.txt'; $p = './as-owner.txt'; bash $p"
   ])('still asks about %s', (command) => {
     expect(modeOf(command, onOtherEngine)).toBe('governance_proposal')
   })

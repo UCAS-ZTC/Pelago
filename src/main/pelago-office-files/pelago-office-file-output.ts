@@ -2,7 +2,7 @@
 import { constants as fsConstants } from 'node:fs'
 import { lstat, open, realpath } from 'node:fs/promises'
 import { extname } from 'node:path'
-import { writeFileDurable } from '../filesystem/durable-file-write'
+import { writeFileDurableOrExclusive } from '../pelago-direct/pelago-direct-exclusive-file-write'
 import { isENOENT } from '../filesystem/local-file-io/filesystem-path-containment'
 import {
   assertLocalWriteTargetIsRegularFile,
@@ -211,7 +211,7 @@ export async function writeOfficeFile(
     })
     ctx.signal?.throwIfAborted()
     await verifyDirectTargetBeforeMutate(realRoot, fsTarget)
-    await writeFileDurable(buildDirectTmpWritePath(fsTarget), fsTarget, bytes)
+    await writeFileDurableOrExclusive(buildDirectTmpWritePath(fsTarget), fsTarget, bytes, ctx.exclusiveCreate === true)
     return { created: existing === null, displayPath }
   } catch (error) {
     if (error instanceof FriendlyFileLockError) {

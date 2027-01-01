@@ -20,6 +20,7 @@ import type { PelagoDirectCollabServices } from './pelago-direct-collab-types'
 import type { PelagoDirectCompactToolController } from './pelago-direct-compact-tools'
 import { directFileToolPath, isDirectFileChangeTool } from './pelago-direct-file-write-tools'
 import type { PelagoDirectMcpToolMeta } from './pelago-direct-mcp-schema'
+import type { DirectMissingTools } from './pelago-direct-missing-tools'
 import {
   boundUtf8HeadTail,
   buildDirectLlmToolText,
@@ -128,6 +129,8 @@ export type DirectToolDispatchContext = DirectReadSandboxOptions &
       presentation?: 'turn-notice' | 'compaction',
       approvalNotice?: PelagoApprovalNotice
     ) => void
+    /** The employee's tool servers that are not there, and trying one again. */
+    missingTools?: DirectMissingTools
     callMcpTool?: (
       qualifiedName: string,
       args: Record<string, unknown>,

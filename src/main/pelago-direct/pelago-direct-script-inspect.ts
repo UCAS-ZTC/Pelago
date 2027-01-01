@@ -2,7 +2,7 @@
 import { existsSync } from 'node:fs'
 import { extname, posix } from 'node:path'
 import { windowsFsPath } from '../wsl/filesystem/wsl-unc-drive-fs-path'
-import { commandReadings, type CommandReading } from './pelago-direct-command-words'
+import { commandReadings, type CommandReading, startedProgram } from './pelago-direct-command-words'
 import { type DirectReadScope, allLookFolders, isProtectedDirectRead } from './pelago-direct-plain-read'
 import { classifyProgramForOrdinaryWork } from './pelago-direct-program-classes'
 import {
@@ -177,7 +177,7 @@ export function inspectCommandScripts(
     const extracted: ExtractedInvocations = { scripts: [], inlineCode: [] }
     for (const cmd of commands) {
       if (CD_PROGS.has(cmd.program) || POP_PROGS.has(cmd.program)) { curCwd = advanceCwd(cmd, curCwd, home, stack); continue }
-      const rawProgram = cmd.values.at(-1) ?? cmd.program
+      const rawProgram = startedProgram(cmd)
       const isDirectTextScript = Boolean(DIRECT_SCRIPT_EXTS[extname(rawProgram).toLowerCase()]) && !SYSTEM_BIN_PATH_RE.test(rawProgram)
       const cls = isDirectTextScript ? 'inspectable' : classifyProgramForOrdinaryWork(cmd, scope, curCwd)
       if (cls === 'sensitive') { return { status: 'sensitive', reason: `sensitive_program:${cmd.program}`, pins } }

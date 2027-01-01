@@ -66,14 +66,14 @@ export function resolveDefaultOverflowBaseDir(overrideBaseDir?: string): string 
   return join(tmpdir(), `pelago-direct-overflow${uidSuffix}`)
 }
 
-/** Deterministic collision-free, path-traversal-proof session directory segment. */
+/** Deterministic collision-free, path-traversal-proof session directory segment; short, since a model copies it. */
 export function toSafeOverflowSessionId(sessionId: string): string {
   const trimmed = sessionId.trim()
   if (!trimmed) {
     throw new PathSandboxError('Overflow store requires a non-empty sessionId.')
   }
-  const slug = trimmed.replace(/[^A-Za-z0-9_-]/g, '_').slice(0, 32) || 'session'
-  const hash = createHash('sha256').update(trimmed, 'utf8').digest('hex').slice(0, 16)
+  const slug = trimmed.replace(/[^A-Za-z0-9_-]/g, '_').slice(0, 8) || 'session'
+  const hash = createHash('sha256').update(trimmed, 'utf8').digest('hex').slice(0, 12)
   return `${slug}-${hash}`
 }
 

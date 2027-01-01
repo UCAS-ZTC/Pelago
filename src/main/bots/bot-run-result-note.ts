@@ -105,6 +105,8 @@ function botRunResultNote(
   result: string,
   options?: { stopped?: true }
 ): AutomationResultNote {
+  // Never overwrite failure or stopped copy with an earlier optimistic run_result summary/outcome.
+  const applyOutcomeMeta = outcome === 'finished' && options?.stopped !== true
   return makeAutomationResultNote({
     automationId: automation.id,
     automationName: automation.name,
@@ -113,7 +115,10 @@ function botRunResultNote(
     sessionId,
     trigger: hasAutomationSchedule(automation) ? 'schedule' : 'event',
     outcome,
-    result: outcomeMeta?.outcomeSummary?.trim() ? outcomeMeta.outcomeSummary.trim() : result,
+    result:
+      applyOutcomeMeta && outcomeMeta?.outcomeSummary?.trim()
+        ? outcomeMeta.outcomeSummary.trim()
+        : result,
     at: Date.now(),
     ...(run.trigger === 'manual' ? { manual: true as const } : {}),
     ...(run.trial === true ? { trial: true as const } : {}),
@@ -122,9 +127,11 @@ function botRunResultNote(
       ? { earlierMissedCount: run.earlierMissedCount }
       : {}),
     ...(options?.stopped ? { stopped: true as const } : {}),
-    ...(outcomeMeta?.outcome ? { runOutcome: outcomeMeta.outcome } : {}),
-    ...(outcomeMeta?.outcomeNeeds ? { outcomeNeeds: outcomeMeta.outcomeNeeds } : {}),
-    ...(outcomeMeta?.deliverables && outcomeMeta.deliverables.length > 0
+    ...(applyOutcomeMeta && outcomeMeta?.outcome ? { runOutcome: outcomeMeta.outcome } : {}),
+    ...(applyOutcomeMeta && outcomeMeta?.outcomeNeeds
+      ? { outcomeNeeds: outcomeMeta.outcomeNeeds }
+      : {}),
+    ...(applyOutcomeMeta && outcomeMeta?.deliverables && outcomeMeta.deliverables.length > 0
       ? { deliverables: outcomeMeta.deliverables }
       : {})
   })

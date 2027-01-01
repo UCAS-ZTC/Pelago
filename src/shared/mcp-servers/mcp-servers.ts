@@ -3,6 +3,7 @@
 import * as z from 'zod'
 import { lazyZodSchema } from '../schema/lazy-zod-schema'
 import type { BotToolSignInStatus } from '../bot-tool-sign-in'
+import type { PelagoCompanyToolDraft } from '../ztc-bots/pelago-company-tool'
 import { isFloatingWorkspaceId } from '../workspace/identity/floating-workspace-worktree'
 import { normalizeWorkspaceSessionKeyToWorkspaceId } from '../workspace/identity/workspace-scope'
 import { getRepoIdFromWorktreeId } from '../worktree/id'
@@ -123,6 +124,8 @@ export type McpServer = {
   sharedProcess: boolean
   /** Present on a server a plugin adds: its settings are the plugin's, and it goes with the plugin. */
   plugin?: { key: string; name: string }
+  /** Optional department/employee audience restriction when this server is not shared with everyone. */
+  forWhom?: PelagoCompanyToolDraft['forWhom']
 }
 
 /**

@@ -77,7 +77,7 @@ it('reads patches from the item they were announced with', () => {
       {
         kind: 'several',
         actions: [
-          { kind: 'write', paths: ['/h/b.md'] },
+          { kind: 'write', paths: ['/h/b.md'], wholeFile: true },
           { kind: 'delete', paths: ['/h/a.md'] }
         ]
       },
@@ -105,4 +105,21 @@ it('names an outside tool only when one call can be meant', () => {
   })
   expect(ask(new Map([['1', call], ['2', call]]))?.kind).toBe('unclear')
   expect(codexItemAction({ type: 'reasoning' })).toBeNull()
+})
+
+it('reads a word that changes its quotes, as Codex writes a command with both kinds in it', () => {
+  // As it came: the employee looks into its own long result, and the owner was asked about it.
+  const asWritten = String.raw`"C:\\Program Files\\PowerShell\\7\\pwsh.exe" -Command '$p='"'D:\\w\\result-40.txt'; (Get-Item -LiteralPath "'$p).Length; ($raw = Get-Content -LiteralPath $p -Raw).Length; ($raw | Where-Object { $_ -match '"'\"status\":' }).Count"`
+  expect(innerCodexCommand(asWritten)).toBe(
+    String.raw`$p='D:\w\result-40.txt'; (Get-Item -LiteralPath $p).Length; ($raw = Get-Content -LiteralPath $p -Raw).Length; ($raw | Where-Object { $_ -match '"status":' }).Count`
+  )
+})
+
+it.each([
+  `pwsh.exe -Command 'a='"'x' $(whoami)"`,
+  `pwsh.exe -Command "it's $HOME and it's"`,
+  "pwsh.exe -Command 'a'\x60whoami\x60'b'",
+  `pwsh.exe -Command 'a'$HOME'b'`
+])('leaves a command alone when a shell would put something in: %s', (command) => {
+  expect(innerCodexCommand(command)).toBe(command)
 })

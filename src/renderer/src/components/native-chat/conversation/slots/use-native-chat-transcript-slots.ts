@@ -27,6 +27,7 @@ import {
   NO_LEAVING_TURNS,
   useNativeChatQuietTurnLeave
 } from '../turns/use-native-chat-quiet-turn-leave'
+import { createNativeChatColleagueThreadIndex } from './native-chat-colleague-threads'
 
 /** Choose slots/activity together so reasoning shown by the activity line never also gets a transcript row. */
 
@@ -144,7 +145,8 @@ export function useNativeChatTranscriptSlots({
     isWorking,
     lifecycleWorking,
     subagentHeads,
-    forkOffer
+    forkOffer,
+    colleagueReplies
   } = input
   const { tailRow, thinking, stopping = false, activityText, waitingFor } = line
   const draws = tailRow === 'activity'
@@ -196,6 +198,7 @@ export function useNativeChatTranscriptSlots({
   )
   const liveReasoningId = liveLine?.reasoning?.message.id ?? null
   const [leavingTurnKeys, setLeavingTurnKeys] = useState(NO_LEAVING_TURNS)
+  const [colleagueThreadIndex] = useState(createNativeChatColleagueThreadIndex)
   // Built from the saved rows, so a live window that only grows a reply rebuilds no structure.
   const saved = structureRows
   const buildInput = useMemo(
@@ -218,10 +221,14 @@ export function useNativeChatTranscriptSlots({
       workers,
       leavingTurnKeys,
       botAnswers,
-      usageLimitNoticeDraws
+      usageLimitNoticeDraws,
+      colleagueReplies,
+      colleagueThreadIndex
     }),
     [
       botAnswers,
+      colleagueReplies,
+      colleagueThreadIndex,
       leavingTurnKeys,
       usageLimitNoticeDraws,
       workers,

@@ -6,7 +6,6 @@ import {
   Check,
   CheckCircle2,
   Code2,
-  ExternalLink,
   GitBranch,
   KeyRound,
   ShieldAlert,
@@ -41,6 +40,7 @@ import type { PelagoDelegationRecord } from '../../../../shared/ztc-bots/pelago-
 import { memoryNotesOfProposal } from '../../../../shared/ztc-bots/pelago-memory-notes'
 import { PelagoNeedsYouApprovalButtons } from './PelagoNeedsYouApprovalButtons'
 import { PelagoNeedsYouAutomationActions } from './PelagoNeedsYouAutomationActions'
+import { PelagoNeedsYouOpenButton } from './PelagoNeedsYouOpenButton'
 import { PelagoNeedsYouTriageButtons } from './PelagoNeedsYouTriageButtons'
 import type { PelagoNeedsYouItem } from './use-pelago-needs-you-inbox'
 
@@ -54,6 +54,7 @@ export function PelagoNeedsYouRow({
   canOpenEngineeringReview = false,
   canOpenLocalFile = false,
   canApproveMatter,
+  answersHere = false,
   onFocusRow,
   onActivate,
   onDecideProposal,
@@ -74,6 +75,8 @@ export function PelagoNeedsYouRow({
   canOpenLocalFile?: boolean
   /** The host accepts an answer for the whole matter from its own desktop only. */
   canApproveMatter: boolean
+  /** An employee's question is answered where the row stands; otherwise the row opens the employee. */
+  answersHere?: boolean
   onFocusRow: () => void
   onActivate: () => void
   onDecideProposal: (
@@ -356,20 +359,7 @@ export function PelagoNeedsYouRow({
             onResumeBotToday={onResumeBotSchedulesToday}
           />
         ) : (
-          <Button type="button" size="xs" variant="outline" onClick={onActivate}>
-            <ExternalLink className="size-3" aria-hidden />
-            <span>
-              {item.kind === 'workflow-draft'
-                ? t('pelago.workflows.home.read', 'Read the plan')
-                : item.kind === 'agent-session'
-                ? t('ztc.home.inbox.openSession', 'Jump to Session')
-                : item.kind === 'bot-item'
-                  ? t('ztc.home.inbox.openBot', 'Open Bot')
-                  : item.kind === 'access-request'
-                    ? t('ztc.home.inbox.reviewAccess', 'Review Access')
-                    : t('ztc.home.inbox.inspect', 'Inspect')}
-            </span>
-          </Button>
+          <PelagoNeedsYouOpenButton item={item} answersHere={answersHere} onActivate={onActivate} />
         )}
         {isResult ? null : triageButtons}
       </div>

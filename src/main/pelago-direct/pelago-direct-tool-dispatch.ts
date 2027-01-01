@@ -10,6 +10,7 @@ import type { ControlledBrowserPinnedTargetExpectation } from './pelago-direct-b
 import { isPelagoDirectCollabToolName } from './pelago-direct-collab-tool-defs'
 import { needsLiveWebPolicyForDirectCall } from './pelago-direct-gh-read'
 import { ENABLE_TOOLS_TOOL_NAME } from './pelago-direct-compact-tools'
+import { answerMissingToolCall, answerToolSearch } from './pelago-direct-missing-tools'
 import {
   buildDirectJournalIdentity,
   parseDirectToolArgsJson,
@@ -46,7 +47,7 @@ import {
   runWithIdeAskVaultToctouPin,
   type PinnedVaultApprovalState
 } from './pelago-direct-vault-precheck'
-import { isPelagoDirectVaultProxyToolName } from './pelago-direct-vault-tool-defs'
+import { isPelagoDirectVaultProxyToolName } from '../pelago-tools'
 
 import { dispatchDirectPtcBatchToolCall } from './ptc/pelago-direct-ptc-dispatch'
 import { PTC_TOOL_NAME } from './ptc/pelago-direct-ptc-types'
@@ -132,11 +133,15 @@ async function runDirectToolCall(
       emitToolRow('failed', REPLY_ONLY_REFUSAL)
       return makeDirectToolResult(call, REPLY_ONLY_REFUSAL, true, ctx.secrets, undefined, ctx.maxToolResultBytes)
     }
-    const text = ctx.compactToolController
-      ? ctx.compactToolController.expand(parsed.value).text
-      : 'All authorized tools are already active in full mode.'
+    const text = await answerToolSearch(ctx, parsed.value)
     emitToolRow('completed', text)
     return makeDirectToolResult(call, text, false, ctx.secrets, undefined, ctx.maxToolResultBytes)
+  }
+
+  const missing = ctx.mcpToolMeta?.has(call.name) ? null : await answerMissingToolCall(ctx, call.name)
+  if (missing) {
+    emitToolRow('failed', missing)
+    return makeDirectToolResult(call, missing, true, ctx.secrets, undefined, ctx.maxToolResultBytes)
   }
 
   const isBotSession = ctx.isBotHomeSession === true

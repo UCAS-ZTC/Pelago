@@ -1,5 +1,9 @@
 import { conversationActsForOwner } from '../bots/bot-conversation-owner'
+import { isBotGroupMemberSession } from '../../shared/bots/bot-group'
+import { BotGroupStore } from '../bots/bot-group-store'
 import { botGroupSessionMembershipCurrent } from '../bots/bot-group-session-access'
+import { botOfSession } from '../bots/bot-session-tabs'
+import { isStructuredWorkerSession } from './rpc/server/workspace-cli-session-guard'
 import type { OrcaRuntimeService } from './orca-runtime'
 import { sessionRepliesInSlack } from '../external-conversations/external-conversation-links'
 import { createBotLookupIndex } from '../../shared/bots/bot-lookup-index'
@@ -23,6 +27,8 @@ import type { BotWorkspacePlace } from '../../shared/bots/bot-spawned-agent-mute
 import { listeningClients } from './orchestration/federation/client-asks/client-ask-listeners'
 import { createPelagoDirectCollabServices } from '../pelago-direct/pelago-direct-collab-services'
 import { createRuntimeEmployeeActionDesk } from '../employee-actions/employee-action-runtime'
+import { installToolSignInFollowUp } from '../bots/pelago-company-tools/pelago-tool-sign-in-done'
+import { installToolEntrance } from '../pelago-tools/entrance/tool-entrance-runtime'
 import { OrcaRuntimeWithBots } from './orca-runtime-bots'
 
 /** The bot side of the structured chat host and phone attention, layered on the bots it reads. */
@@ -51,6 +57,8 @@ export abstract class OrcaRuntimeWithBotSessionHost extends OrcaRuntimeWithBots 
     // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: concrete runtime subclass is OrcaRuntimeService.
     const runtime = this as unknown as OrcaRuntimeService
     const collab = createPelagoDirectCollabServices(runtime)
+    installToolEntrance(runtime)
+    installToolSignInFollowUp(runtime)
     companyToolStates().onChange(() => runtime.notifyBotsChanged?.({ kinds: ['settings'] }))
     return {
       owedItemAttachmentUploads: (stateDirectory: string, root: string) =>
@@ -113,7 +121,29 @@ export abstract class OrcaRuntimeWithBotSessionHost extends OrcaRuntimeWithBots 
           }
           return verifiedOwner ? artifact : null
         },
-        readSessionActsForOwner: (sessionId) => conversationActsForOwner(runtime, sessionId)
+        readSessionActsForOwner: (sessionId) => conversationActsForOwner(runtime, sessionId),
+        getOrchestrationDb: () => runtime.getOrchestrationDb(),
+        isSessionBotOwned: (sessionId) => {
+          if (
+            isBotGroupMemberSession(sessionId) ||
+            botOfSession(this.bots, sessionId) !== null ||
+            this.bots.list().some((bot) => bot.chatSessionId === sessionId) ||
+            Boolean(runtime.pelagoPipelines?.getBoundBotIdForSession?.(sessionId)) ||
+            runtime.pelagoPipelines?.hasActivePipelinesForSession?.(sessionId) === true ||
+            runtime.pelagoPipelines?.isIsolatedWorktreeSession?.(sessionId) === true
+          ) {
+            return true
+          }
+          try {
+            const db = runtime.getOrchestrationDb()
+            return (
+              new BotGroupStore(db).memberOf(sessionId) !== null ||
+              isStructuredWorkerSession(sessionId, db, { requireDb: true })
+            )
+          } catch {
+            return true
+          }
+        }
       }),
       assertQueuedMessageAllowed: (sessionId: string, messageId: string) =>
         this.assertStructuredQueuedMessageAllowed(sessionId, messageId),

@@ -93,13 +93,14 @@ function pushToolList(
   }
 }
 
-/** Newer Codex models get their tools as an `additional_tools` input item instead of `tools`. */
+/** Newer Codex models get their tools as an `additional_tools` input item instead of `tools`. Next to `tools` such an
+ *  item is history: the chat ran on such a model before, and nothing answers those tools any more. */
 export function readResponsesTools(body: Record<string, unknown>): ModelFabricIrTool[] {
   const tools: ModelFabricIrTool[] = []
   if (Array.isArray(body.tools)) {
     pushToolList(body.tools, tools)
   }
-  if (Array.isArray(body.input)) {
+  if (tools.length === 0 && Array.isArray(body.input)) {
     for (const item of body.input) {
       if (isJsonRecord(item) && item.type === 'additional_tools' && Array.isArray(item.tools)) {
         pushToolList(item.tools, tools)

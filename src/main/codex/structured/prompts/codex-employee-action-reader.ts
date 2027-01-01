@@ -33,6 +33,27 @@ function unwrapSingleQuotedWord(rest: string, command: string, rejectPattern?: R
   return words?.length === 1 ? words[0]! : command
 }
 
+/** Whether a POSIX shell would expand something here. One word may change its quotes: `'$p='"'x'; cat "'$p'`, and
+ *  a single quote inside double quotes opens nothing. */
+function expandsOutsideLiterals(text: string): boolean {
+  let quote: '"' | "'" | null = null
+  for (let at = 0; at < text.length; at += 1) {
+    const char = text[at]!
+    if (quote === "'") {
+      quote = char === "'" ? null : quote
+    } else if (char === '\\') {
+      at += 1
+    } else if (char === '$' || char === '\x60') {
+      return true
+    } else if (char === '"') {
+      quote = quote === '"' ? null : '"'
+    } else if (char === "'" && quote === null) {
+      quote = "'"
+    }
+  }
+  return false
+}
+
 // Top-level single-quoted PowerShell here-strings (`@'\n...\n'@`) never expand `$` or backticks inside their body.
 const PWSH_LEADING_SINGLE_HERESTRING_RE = /^"@'[ \t]*\r?\n(?:[\s\S]*?\r?\n)?'@/
 const PWSH_HERESTRING_START_RE = /^[ \t]*(?:@'|(?:python3?|py)(?:\.exe)?[ \t]+-c[ \t]+@')[ \t]*\r?\n/i
@@ -65,10 +86,7 @@ export function innerCodexCommand(command: string): string {
   const rest = command.slice(powershell[0].length)
   // Codex joins the words it started the shell with as a POSIX shell would quote them, whatever the shell. A
   // bare `$` or backtick outside single-quoted literals / leading single-quoted here-strings is not its writing.
-  const withoutLiterals = rest
-    .replace(PWSH_LEADING_SINGLE_HERESTRING_RE, '"')
-    .replace(/'[^']*'/g, '')
-  if (BARE_EXPANSION_RE.test(withoutLiterals)) {
+  if (expandsOutsideLiterals(rest.replace(PWSH_LEADING_SINGLE_HERESTRING_RE, '"'))) {
     return command
   }
   const unwrapped = unwrapSingleQuotedWord(rest, command)
@@ -145,11 +163,11 @@ export function codexFileChangeAction(changes: unknown): EmployeeAction {
       ? {
           kind: 'several',
           actions: [
-            { kind: 'write', paths: [moved], ...(emptiesFile ? { emptiesFile: true } : {}) },
+            { kind: 'write', paths: [moved], wholeFile: true, ...(emptiesFile ? { emptiesFile: true } : {}) },
             { kind: 'delete', paths: [path] }
           ]
         }
-      : { kind: 'write', paths: [path], ...(emptiesFile ? { emptiesFile: true } : {}) }
+      : { kind: 'write', paths: [path], ...(type === 'add' ? { wholeFile: true } : {}), ...(emptiesFile ? { emptiesFile: true } : {}) }
   })
   return actions.some((action) => action === null)
     ? unclear('Change files', changes)
@@ -243,11 +261,13 @@ export function readCodexEmployeeAction(
       return {
         itemId: only?.[0] ?? '',
         action:
-          action ??
-          unclear(
-            readString(params, 'message') ?? 'Use a tool',
-            readRecord(params._meta).tool_params ?? params.message
-          )
+          action ?? {
+            ...unclear(
+              readString(params, 'message') ?? 'Use a tool',
+              readRecord(params._meta).tool_params ?? params.message
+            ),
+            ...(server ? { server } : {})
+          }
       }
     }
     default:

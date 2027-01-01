@@ -46,7 +46,7 @@ export function resolveGoogleCallerIdentity(
     throw new InvalidArgumentError(GOOGLE_OWNER_ONLY)
   }
   const botCliAuth = getContextBotCliAuth(context)
-  if (botCliAuth?.kind === 'shared-tool-process') {
+  if (botCliAuth !== null && botCliAuth.kind !== 'session') {
     throw new InvalidArgumentError(GOOGLE_OWNER_ONLY)
   }
   if (botCliAuth?.kind === 'session') {
@@ -121,12 +121,19 @@ export async function assertGoogleCallerAuthorized(
       !params.botToken &&
       typeof context.runtime.getOrchestrationDb === 'function'
     ) {
-      const { turn } = await readBotTurn(
-        context.runtime,
-        context.runtime.getOrchestrationDb(),
-        botCliAuth.sessionId
-      ).catch(() => ({ turn: null }))
-      if (turn && !turnActsForOwner(turn)) {
+      let turn: Awaited<ReturnType<typeof readBotTurn>>['turn'] | null = null
+      try {
+        ;({ turn } = await readBotTurn(
+          context.runtime,
+          context.runtime.getOrchestrationDb(),
+          botCliAuth.sessionId
+        ))
+      } catch {
+        throw new InvalidArgumentError(
+          'Could not verify who this turn acts for, so Google cannot be used.'
+        )
+      }
+      if (!turn || !turnActsForOwner(turn)) {
         throw new InvalidArgumentError(
           'This turn does not act for your owner and cannot use Google.'
         )
@@ -145,7 +152,7 @@ export function resolveGoogleStatusAccess(
     throw new InvalidArgumentError(GOOGLE_OWNER_ONLY)
   }
   const botCliAuth = getContextBotCliAuth(context)
-  if (botCliAuth?.kind === 'shared-tool-process') {
+  if (botCliAuth !== null && botCliAuth.kind !== 'session') {
     throw new InvalidArgumentError(GOOGLE_OWNER_ONLY)
   }
   if (botCliAuth?.kind === 'session') {

@@ -3,6 +3,7 @@
 import {
   AutomationEmergencyStopGetParams,
   AutomationEmergencyStopSetParams,
+  AutomationUnifiedRunsBriefingRecentParams,
   AutomationUnifiedRunsListParams
 } from '../../../../../shared/rpc-contract/automations/automation-unified-runs-params'
 import {
@@ -14,6 +15,7 @@ import {
   executeAutomationEmergencyStop,
   formatNeedsHeldChoiceMessage
 } from '../../../../automations/emergency-stop/automation-emergency-stop-service'
+import { queryBriefingRecentRuns } from '../../../../automations/unified-runs/unified-run-briefing-service'
 import { queryUnifiedRunHistory } from '../../../../automations/unified-runs/unified-run-history-service'
 import { botTurnFor } from '../../../../bots/bot-turn-for'
 import {
@@ -23,6 +25,45 @@ import {
 } from '../../../../bots/pelago-org/pelago-governance-runtime-auth'
 import { defineMethod, InvalidArgumentError } from '../../core'
 import { assertNonBrowserNonPluginCaller } from '../bots-caller-gates'
+
+async function resolveAuthorizedUnifiedRunsCaller(
+  methodName: string,
+  params: Record<string, unknown>,
+  context: Parameters<typeof assertNonBrowserNonPluginCaller>[0] & {
+    runtime: Parameters<typeof botTurnFor>[0]
+  }
+) {
+  const resolved = resolveCallerBotFromRpc(context, params)
+  if (resolved.isAgent && !resolved.callerBot && !isLocalHumanCliCaller(context, params, resolved)) {
+    throw new InvalidArgumentError(
+      `${methodName} requires the owner or a verified employee session.`
+    )
+  }
+  if (resolved.callerBot) {
+    if (resolved.callerBot.paused) {
+      throw new InvalidArgumentError(
+        `Paused employee "${resolved.callerBot.name}" cannot read run history.`
+      )
+    }
+    const isLookAround = Boolean(
+      resolved.verifiedSessionId &&
+        context.runtime.lookAround?.botOfLook?.(resolved.verifiedSessionId) !== null
+    )
+    if (!isLookAround) {
+      const turnFor = resolved.verifiedSessionId
+        ? await botTurnFor(context.runtime, resolved.verifiedSessionId, {
+            verifiedSessionId: resolved.verifiedSessionId
+          })
+        : 'none'
+      if (turnFor !== 'owner') {
+        throw new InvalidArgumentError(
+          `${methodName} requires verified owner turn provenance (blocked for external triggers).`
+        )
+      }
+    }
+  }
+  return resolved
+}
 
 export const AUTOMATION_UNIFIED_RUNS_METHODS = [
   defineMethod({
@@ -34,35 +75,11 @@ export const AUTOMATION_UNIFIED_RUNS_METHODS = [
         context,
         'automation.unifiedRuns.list requires the desktop host, paired owner device, or a verified employee session.'
       )
-      const resolved = resolveCallerBotFromRpc(context, params)
-      if (resolved.isAgent && !resolved.callerBot && !isLocalHumanCliCaller(context, params, resolved)) {
-        throw new InvalidArgumentError(
-          'automation.unifiedRuns.list requires the owner or a verified employee session.'
-        )
-      }
-      if (resolved.callerBot) {
-        if (resolved.callerBot.paused) {
-          throw new InvalidArgumentError(
-            `Paused employee "${resolved.callerBot.name}" cannot read run history.`
-          )
-        }
-        const isLookAround = Boolean(
-          resolved.verifiedSessionId &&
-            context.runtime.lookAround?.botOfLook?.(resolved.verifiedSessionId) !== null
-        )
-        if (!isLookAround) {
-          const turnFor = resolved.verifiedSessionId
-            ? await botTurnFor(context.runtime, resolved.verifiedSessionId, {
-                verifiedSessionId: resolved.verifiedSessionId
-              })
-            : 'none'
-          if (turnFor !== 'owner') {
-            throw new InvalidArgumentError(
-              'automation.unifiedRuns.list requires verified owner turn provenance (blocked for external triggers).'
-            )
-          }
-        }
-      }
+      const resolved = await resolveAuthorizedUnifiedRunsCaller(
+        'automation.unifiedRuns.list',
+        params,
+        context
+      )
       return queryUnifiedRunHistory(context.runtime, resolved.callerBot, {
         kinds: params.kinds,
         botId: params.botId,
@@ -73,6 +90,28 @@ export const AUTOMATION_UNIFIED_RUNS_METHODS = [
         query: params.query,
         limit: params.limit,
         cursor: params.cursor
+      })
+    }
+  }),
+
+  defineMethod({
+    name: 'automation.unifiedRuns.briefingRecent',
+    permission: 'workspace',
+    params: AutomationUnifiedRunsBriefingRecentParams,
+    handler: async (params, context) => {
+      assertNonBrowserNonPluginCaller(
+        context,
+        'automation.unifiedRuns.briefingRecent requires the desktop host, paired owner device, or a verified employee session.'
+      )
+      const resolved = await resolveAuthorizedUnifiedRunsCaller(
+        'automation.unifiedRuns.briefingRecent',
+        params,
+        context
+      )
+      return queryBriefingRecentRuns(context.runtime, resolved.callerBot, {
+        sinceMs: params.sinceMs,
+        untilMs: params.untilMs,
+        limit: params.limit
       })
     }
   }),

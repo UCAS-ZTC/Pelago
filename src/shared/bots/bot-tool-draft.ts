@@ -20,6 +20,8 @@ export type BotToolDraft = {
   args: { id: string; value: string }[]
   headers: SecretDraft[]
   env: SecretDraft[]
+  /** The folder the command starts in; empty for the home folder. Only for servers of a computer's list. */
+  cwd?: string
 }
 export const emptyBotToolDraft = (): BotToolDraft => ({
   name: '',
@@ -56,7 +58,8 @@ export function draftFromServer(server: BotToolServer | BotToolDetails['server']
         mode: 'command',
         command: server.command,
         args: server.args.map((value) => ({ id: createUuid(), value })),
-        env: rows(server.env)
+        env: rows(server.env),
+        ...(server.cwd ? { cwd: server.cwd } : {})
       }
 }
 export function botToolDraftInput(draft: BotToolDraft): BotToolInput {
@@ -76,7 +79,8 @@ export function botToolDraftInput(draft: BotToolDraft): BotToolInput {
         name: draft.name,
         command: draft.command,
         args: draft.args.map((arg) => arg.value),
-        env: rows(draft.env)
+        env: rows(draft.env),
+        ...(draft.cwd?.trim() ? { cwd: draft.cwd.trim() } : {})
       }
 }
 /** Why the draft can't be saved, in the reader's words; null when it can. */

@@ -6,6 +6,7 @@ import type {
 import type { AutomationRun } from '../../shared/automations/history/automation-run'
 import type { PelagoOrgHost } from '../bots/pelago-org/pelago-org-host'
 import { onceClaimed } from '../../shared/automation-once'
+import { runKeyedSerializedOperation } from '../../shared/concurrency/keyed-serialized-operations'
 import type { Store } from '../persistence/loading-store/store'
 import {
   captureLegacyRunTarget,
@@ -59,29 +60,35 @@ export type AutomationServiceRunActionDeps = {
 }
 
 export class AutomationServiceRunActions {
+  // Serializes manual runNow admission (overlap check + createRun + markRunLaunching)
+  // without blocking behind a slow launch currently occupying the dispatch lane.
+  private readonly runNowAdmissionLanes = new Map<string, Promise<void>>()
+
   constructor(private readonly deps: AutomationServiceRunActionDeps) {}
 
-  async runNow(
+  runNow(
     automationId: string,
     options?: { allowOverlap?: boolean }
   ): Promise<AutomationRun> {
     const generation = this.deps.currentGeneration()
-    const listed = this.deps.store.listAutomations().find((entry) => entry.id === automationId)
-    if (!listed) {
-      throw new Error('Automation not found.')
-    }
-    const automation = captureLegacyRunTarget(
-      this.deps.store,
-      listed,
-      this.deps.allowRemoteHostScheduling
-    )
-    await this.deps.assertManualOverlapAllowed(automation, options?.allowOverlap)
-    const target = this.deps.resolveTarget(automation)
-    const event = latestAutomationEvent(this.deps.store, automation)
-    const run = await this.deps.runs.createRun(automation, Date.now(), 'manual', event)
-    // The saved pending row is the acknowledgement; the lane owns execution behind earlier launches.
-    this.deps.launchInLane(automation, run, target, generation)
-    return run
+    return runKeyedSerializedOperation(this.runNowAdmissionLanes, automationId, async () => {
+      const listed = this.deps.store.listAutomations().find((entry) => entry.id === automationId)
+      if (!listed) {
+        throw new Error('Automation not found.')
+      }
+      const automation = captureLegacyRunTarget(
+        this.deps.store,
+        listed,
+        this.deps.allowRemoteHostScheduling
+      )
+      await this.deps.assertManualOverlapAllowed(automation, options?.allowOverlap)
+      const target = this.deps.resolveTarget(automation)
+      const event = latestAutomationEvent(this.deps.store, automation)
+      const run = await this.deps.runs.createRun(automation, Date.now(), 'manual', event)
+      // The saved pending row is the acknowledgement; the lane owns execution behind earlier launches.
+      this.deps.launchInLane(automation, run, target, generation)
+      return run
+    })
   }
 
   /** One overdue one-time reminder, unless something else already started it. */

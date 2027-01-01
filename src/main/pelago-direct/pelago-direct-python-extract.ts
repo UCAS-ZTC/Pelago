@@ -1,4 +1,5 @@
 // Cross-shell extraction & quoting-safety checks for read-only Python invocations (`-c`, heredoc, here-string).
+import { isSafeSingleQuotedJsonPayload } from './pelago-direct-command-quotes'
 import {
   isWinPs51QuoteDropSafe,
   startsProgramInCmd,
@@ -32,12 +33,53 @@ const PY_BIN_C_RE = /^(python3?|py)(?:\.exe)?[ \t]+-c[ \t]+/i
 const PY_HEREDOC_RE = /^(python3?|py)[ \t]+-[ \t]+<<[ \t]*'([A-Za-z_][A-Za-z0-9_-]{0,63})'[ \t]*\r?\n([\s\S]*)$/i
 const MAX_PYTHON_CMD_LEN = 12_000
 
+const PS_EXPOSED_FORBIDDEN_RE =
+  /[;|&$\x60><(){}[\]~*?!^%'\r\n\u1680\u2000-\u200a\u2013-\u2015\u202f\u205f\u3000]/
+
+/**
+ * Verifies that `\"` inside outer double quotes stays balanced when PowerShell ignores `\`
+ * and toggles quotes at every `"`, with zero shell metachars or flag tokens exposed outside quotes.
+ */
+function isDoubleQuotedEscapesSafeInPowerShell(rawQuoted: string): boolean {
+  let psInDouble = false
+  let exposed = ''
+  const flush = (): boolean => {
+    const trimmed = exposed.endsWith('\\') ? exposed.slice(0, -1) : exposed
+    exposed = ''
+    for (const word of trimmed.split(/\s+/).filter(Boolean)) {
+      if (word.startsWith('-') || word.startsWith('@')) {
+        return false
+      }
+    }
+    return true
+  }
+  for (let i = 0; i < rawQuoted.length; i += 1) {
+    const ch = rawQuoted[i]!
+    if (ch === '"') {
+      if (!psInDouble && !flush()) {
+        return false
+      }
+      psInDouble = !psInDouble
+      continue
+    }
+    if (!psInDouble) {
+      if (PS_EXPOSED_FORBIDDEN_RE.test(ch)) {
+        return false
+      }
+      exposed += ch
+    }
+  }
+  return !psInDouble && flush()
+}
+
 function extractDoubleQuoted(binary: string, rest: string): ExtractedPythonCommand | null {
   if (!rest.startsWith('"') || !rest.endsWith('"') || rest.length < 2) {
     return null
   }
   const body = rest.slice(1, -1)
-  // Reject `$`, unescaped `"`, `\"` (breaks PowerShell double quotes), `\\` (Bash vs PS divergence), and `\` before newline.
+  let unescaped = ''
+  let sawEscapedQuote = false
+  // Reject `$`, unescaped `"`, `\\`, and `\` before newline; allow `\"` only when safe under PowerShell raw quotes.
   for (let i = 0; i < body.length; i += 1) {
     const ch = body[i]!
     if (ch === '"' || ch === '$') {
@@ -45,22 +87,64 @@ function extractDoubleQuoted(binary: string, rest: string): ExtractedPythonComma
     }
     if (ch === '\\') {
       const next = body[i + 1]
-      if (next === undefined || next === '"' || next === '\\' || next === '$' || next === '\n' || next === '\r') {
+      if (next === undefined || next === '\\' || next === '$' || next === '\n' || next === '\r') {
         return null
       }
+      if (next === '"') {
+        sawEscapedQuote = true
+        unescaped += '"'
+        i += 1
+        continue
+      }
     }
+    unescaped += ch
   }
   // Never allow `&` inside outer double quotes (keeps `python.bat` `&` command-separator attack blocked).
-  if (body.includes('&')) {
+  if (unescaped.includes('&')) {
     return null
+  }
+  if (sawEscapedQuote) {
+    if (/[<>|^]/.test(unescaped) || !isDoubleQuotedEscapesSafeInPowerShell(rest)) {
+      return null
+    }
   }
   return {
     binary,
-    code: body,
+    code: unescaped,
     quoting: 'double',
-    hasInnerDoubleQuote: false,
-    hasCmdMetachar: /[&|^<>]/.test(body)
+    hasInnerDoubleQuote: sawEscapedQuote,
+    hasCmdMetachar: /[&|^<>]/.test(unescaped)
   }
+}
+
+/** Splits `python -c "<script>" '<pure-json>'` when a trailing single-quoted pure JSON argument is present. */
+function splitDoubleQuotedScriptAndJsonArg(rest: string): { scriptPart: string; jsonArg: string } | null {
+  if (!rest.startsWith('"') || !rest.endsWith("'")) {
+    return null
+  }
+  let endScript = -1
+  for (let i = 1; i < rest.length; i += 1) {
+    if (rest[i] === '\\' && rest[i + 1] === '"') {
+      i += 1
+      continue
+    }
+    if (rest[i] === '"') {
+      endScript = i
+      break
+    }
+  }
+  if (endScript === -1) {
+    return null
+  }
+  const trailing = rest.slice(endScript + 1).trim()
+  if (!trailing.startsWith("'") || !trailing.endsWith("'") || trailing.length < 4) {
+    return null
+  }
+  const innerJson = trailing.slice(1, -1)
+  if (!isSafeSingleQuotedJsonPayload(innerJson)) {
+    return null
+  }
+  return { scriptPart: rest.slice(0, endScript + 1), jsonArg: innerJson }
 }
 
 function extractSingleQuoted(
@@ -201,6 +285,13 @@ export function extractPythonCommand(
     const binary = cMatch[1]!.toLowerCase()
     const rest = trimmed.slice(cMatch[0].length)
     if (rest.startsWith('"')) {
+      const splitJson = splitDoubleQuotedScriptAndJsonArg(rest)
+      if (splitJson) {
+        const extracted = extractDoubleQuoted(binary, splitJson.scriptPart)
+        return extracted
+          ? { ...extracted, code: extracted.code.replaceAll("'''%s'''", "'%s'"), hasCmdMetachar: true }
+          : null
+      }
       return extractDoubleQuoted(binary, rest)
     }
     if (rest.startsWith("'")) {

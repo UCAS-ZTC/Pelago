@@ -22,18 +22,21 @@ import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
 const CLOUD_SKILL_CHANNELS = [
   'skills:prepareShare',
   'skills:publishShare',
-  'skills:cancelShare',
-  'skills:releaseShare',
   'skills:resolveShare',
   'skills:installShare',
   'skills:installBundleShare',
   'skills:installPackageVersion',
   'skills:installBundlePackageVersion',
-  'skills:cancelInstall',
   'skills:getPackage',
   'skills:listOwnedShares',
   'skills:revokeShare',
   'skills:deletePackage'
+] as const
+
+const LOCAL_CANCEL_CLEANUP_CHANNELS = [
+  'skills:cancelShare',
+  'skills:releaseShare',
+  'skills:cancelInstall'
 ] as const
 
 const originalCloudCompatEnv = process.env.PELAGO_CLOUD_COMPAT
@@ -60,7 +63,8 @@ describe('skill-cloud-ipc-handlers main-process cloud compatibility gate', () =>
       requireStore: () => ({
         getSettings: () => ({ pelagoCloudCompatEnabled: cloudCompat })
       }),
-      listOwnedSkillShares
+      listOwnedSkillShares,
+      cancelSharedSkillInstall: vi.fn(() => true)
     } as unknown as OrcaRuntimeService
 
     withSkillIpcRegistrar(
@@ -84,6 +88,20 @@ describe('skill-cloud-ipc-handlers main-process cloud compatibility gate', () =>
       expect(() => handler!({ sender: senderStub }, {})).toThrow(/Cloud Compatibility/i)
     }
     expect(listOwnedSkillShares).not.toHaveBeenCalled()
+
+    for (const channel of LOCAL_CANCEL_CLEANUP_CHANNELS) {
+      const handler = handlers.get(channel)
+      expect(handler, `missing handler for ${channel}`).toBeDefined()
+    }
+    expect(() =>
+      handlers.get('skills:cancelShare')!({ sender: senderStub }, '11111111-1111-4111-8111-111111111111')
+    ).not.toThrow()
+    await expect(
+      handlers.get('skills:releaseShare')!({ sender: senderStub }, '11111111-1111-4111-8111-111111111111')
+    ).resolves.toBeUndefined()
+    await expect(
+      handlers.get('skills:cancelInstall')!({ sender: senderStub }, { operationId: 'op-local-1' })
+    ).resolves.toEqual({ cancelled: true })
 
     cloudCompat = true
     const allowedResult = await handlers.get('skills:listOwnedShares')!({ sender: senderStub })

@@ -4,7 +4,7 @@ import { mkdir, symlink, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { resolveAntigravityConversationScratchDir } from '../antigravity/antigravity-conversation-scratch'
-import { matterScopeForRequest } from '../pelago-direct/pelago-direct-matter-scope'
+import { matterScopeForRequest } from '../pelago-direct/pelago-direct-matter-scope.test-fixture'
 import { judgeEmployeeAction } from './employee-action-rules'
 import { createEngineBench, type EngineBench, type Outcome } from './employee-engines.test-fixture'
 
@@ -183,7 +183,7 @@ describe('9 real Pelago CLI approval examples cleared on their matching engines'
       'cmd /c "pelago bot item add --title %COMSPEC%"',
       `"C:\\\\Program Files\\\\PowerShell\\\\7\\\\pwsh.exe" -Command "pelago bot list" ; rm notes.md`
     ]) {
-      expect(await runCodexRaw(messy), messy).toBe('sheet')
+      expect(await runCodexRaw(messy), messy).toBe('refused')
     }
   })
 
@@ -213,24 +213,22 @@ describe('9 real Pelago CLI approval examples cleared on their matching engines'
     }
   })
 
-  it('9. compound Tier 1/2 Pelago + local script maps to matterScope work, while Tier 3 stays single-approval', async () => {
+  it('9. compound Tier 1/2 Pelago + local script is handed back; as a matter it is work, while Tier 3 stands alone', async () => {
     const cmd =
       `pelago bot delegation list --json > dl.json; ` +
       `python -c "import json; print(len(json.load(open('dl.json'))))"; ` +
       `pelago bot list`
-    expect(await runDirect(cmd)).toBe('sheet')
-    expect(bench.sheets.at(-1)?.matter).toBe('work')
-
-    expect(await runAntigravity(cmd)).toBe('sheet')
-    expect(bench.sheets.at(-1)?.matter).toBe('work')
+    expect(await runDirect(cmd)).toBe('refused')
+    expect(await runAntigravity(cmd)).toBe('refused')
+    expect(bench.told.at(-1)).toContain("Pelago's own commands run without asking when each stands by itself")
 
     const codexWrapped9 =
       'powershell.exe -Command ' +
       '"pelago bot delegation list --json > dl.json; ' +
       `python -c \\"import json; print(len(json.load(open('dl.json'))))\\"; ` +
       'pelago bot list"'
-    expect(await runCodexRaw(codexWrapped9)).toBe('sheet')
-    expect(bench.sheets.at(-1)?.matter).toBe('work')
+    expect(await runCodexRaw(codexWrapped9)).toBe('refused')
+    expect(bench.sheets).toEqual([])
     expect(
       matterScopeForRequest({
         toolName: 'run_shell',
@@ -268,6 +266,7 @@ describe('9 real Pelago CLI approval examples cleared on their matching engines'
 describe('Tier 3 host-governed company-settings commands pass shell gate in balanced and ask in approval', () => {
   it.each([
     ['subordinate create', 'pelago bot create --name new-hire'],
+    ['card to connect an account', 'pelago bot connectors --offer google'],
     ['org assignment', 'pelago bot org assign --bot bot-1 --manager chief'],
     ['department delete', 'pelago bot dept delete --dept dept-1'],
     ['company rules / shared soul', 'pelago bot shared-soul set --text "new rule"'],
@@ -334,16 +333,16 @@ describe('command injections, outside paths, symlinks, and external triggers sta
     String.raw`pelago bot item add --title "hi \" --for bot:boss \"" --json`,
     String.raw`pelago bot item add --title "a\"b" --description "c\"d"`
   ])('still asks for injected command: %s', async (cmd) => {
-    expect(await runDirect(cmd), `direct: ${cmd}`).toBe('sheet')
-    expect(await runAntigravity(cmd), `antigravity: ${cmd}`).toBe('sheet')
-    expect(await runCodexPosix(cmd), `codex: ${cmd}`).toBe('sheet')
+    expect(['sheet', 'refused'], `direct: ${cmd}`).toContain(await runDirect(cmd))
+    expect(['sheet', 'refused'], `antigravity: ${cmd}`).toContain(await runAntigravity(cmd))
+    expect(['sheet', 'refused'], `codex: ${cmd}`).toContain(await runCodexPosix(cmd))
   })
 
   it('never runs chained delete of an own plain file (Direct redirects to delete_file, others ask)', async () => {
     const cmd = 'pelago bot list && del notes.md'
     expect(await runDirect(cmd)).toBe('refused')
-    expect(await runAntigravity(cmd)).toBe('sheet')
-    expect(await runCodexPosix(cmd)).toBe('sheet')
+    expect(await runAntigravity(cmd)).toBe('refused')
+    expect(await runCodexPosix(cmd)).toBe('refused')
   })
 
   it('still asks when file flags point outside home/writable-shared/own-scratch or through a symlink', async () => {
@@ -359,8 +358,8 @@ describe('command injections, outside paths, symlinks, and external triggers sta
     ]
     for (const badPath of outsidePaths) {
       const addCmd = `pelago bot item add --title "x" --description-file "${badPath}" --json`
-      expect(await runDirect(addCmd), `direct add: ${badPath}`).toBe('sheet')
-      expect(await runAntigravity(addCmd), `agy add: ${badPath}`).toBe('sheet')
+      expect(await runDirect(addCmd), `direct add: ${badPath}`).toBe('refused')
+      expect(await runAntigravity(addCmd), `agy add: ${badPath}`).toBe('refused')
 
       const docCmd = `pelago bot doc write --file "${join(bench.home, 'out.docx')}" --from "${badPath}"`
       expect(await runDirect(docCmd), `direct doc: ${badPath}`).toBe('refused')
@@ -432,9 +431,9 @@ describe('standalone short sleeps (<= 600s) pass consistently across all 3 engin
     'Start-Sleep -Seconds 5 && rm -rf memory',
     'sleep 5\nrm -rf memory'
   ])('still asks for %s across engines', async (cmd) => {
-    expect(await runDirect(cmd), `direct: ${cmd}`).toBe('sheet')
-    expect(await runAntigravity(cmd), `agy: ${cmd}`).toBe('sheet')
-    expect(await runCodexPosix(cmd), `codex: ${cmd}`).toBe('sheet')
+    expect(['sheet', 'refused'], `direct: ${cmd}`).toContain(await runDirect(cmd))
+    expect(['sheet', 'refused'], `agy: ${cmd}`).toContain(await runAntigravity(cmd))
+    expect(['sheet', 'refused'], `codex: ${cmd}`).toContain(await runCodexPosix(cmd))
   })
 })
 

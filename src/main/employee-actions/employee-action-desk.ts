@@ -1,7 +1,6 @@
 // Answers what an employee on another engine asks before it acts. The rules decide; where they say "ask", the
 // request becomes the same sheet Pelago Direct makes: one for a matter, first to the manager where one may
 // answer, in every place where sheets are shown. The engine waits meanwhile.
-import { randomUUID } from 'node:crypto'
 import { isActiveAutomationTrialSession } from '../automations/run-history/automation-run-result-registry'
 import { noteEngineToolCall, noteServerNotStarted } from '../bots/pelago-company-tools/pelago-company-tool-watch'
 import type { PelagoGovernancePolicy } from '../../shared/ztc-bots/pelago-org-schema'
@@ -37,6 +36,7 @@ import {
 import { createEmployeeExternalReadTracker } from './employee-action-external-reads'
 import {
   handleExternalEmployeeActions,
+  pending,
   type ExternalEmployeeVerdict
 } from './employee-action-external-writes'
 import { checkVerdictPlaces } from './employee-action-places'
@@ -47,6 +47,8 @@ import {
   type EmployeeToolCall,
   judgeEmployeeAction
 } from './employee-action-rules'
+import { isEntranceCall, isUselessWait, WAIT_COMMAND_REFUSAL } from './employee-entrance-calls'
+import { sharedFilesOf } from './employee-shared-file-guard'
 import { isRepeatOfTurn } from './employee-repeats'
 import { wasGivenBefore, withApprovalMeta, withInstalledTools } from './employee-standing-yes'
 import type { EmployeeSession } from './employee-tool-context'
@@ -60,6 +62,10 @@ export type EmployeeActionDeskPorts = {
     employee: EmployeeSession,
     name: { server: string; tool: string }
   ) => Promise<PelagoDirectMcpToolMeta | null>
+  /** Whether the chat's server of that name is Pelago's own tool entrance. */
+  isEntrance?: (sessionId: string, server: string) => boolean
+  /** A request of the chat at that entrance is open and its result will come by itself. */
+  hasOpenRequest?: (sessionId: string) => boolean
   readScope?: EmployeeActionDesk['readScope']
   askDelegator?: EmployeeActionDesk['askDelegator']
 }
@@ -68,22 +74,19 @@ const IN_CHAT: EmployeeActionAnswer = { kind: 'ask-in-chat' }
 const ALLOW: EmployeeActionAnswer = { kind: 'allow' }
 const refuse = (reason: string): EmployeeActionAnswer => ({ kind: 'refuse', reason })
 
-const pending = (call: EmployeeToolCall) => ({
-  callId: `employee-action:${randomUUID()}`,
-  name: call.tool,
-  argsJson: JSON.stringify(call.args)
-})
-
 export function createEmployeeActionDesk(ports: EmployeeActionDeskPorts): EmployeeActionDesk {
   const record = createEmployeeActionRecord(ports)
   const externalReads = createEmployeeExternalReadTracker(ports)
+
+  const atEntrance = (sessionId: string, action: EmployeeActionRequest['action']): boolean =>
+    isEntranceCall(action, ports.isEntrance && ((server) => ports.isEntrance!(sessionId, server)))
 
   /** Another engine calls some of the owner's tool servers by itself. */
   const noteToolUses = ({ sessionId, action, failed }: EmployeeActionResult): void => {
     const employee = ports.employeeOf(sessionId)
     for (const part of employee ? partsOf(action) : []) {
       if (employee && part.kind === 'tool' && !part.isMaybeOther) {
-        void noteEngineToolCall({ botId: employee.bot.id, server: part.server, failed })
+        void noteEngineToolCall({ botId: employee.bot.id, sessionId, server: part.server, failed })
       }
     }
   }
@@ -158,6 +161,12 @@ export function createEmployeeActionDesk(ports: EmployeeActionDeskPorts): Employ
     noteSessionTurn(request.sessionId, request.turnId)
     const employee = ports.employeeOf(request.sessionId)
     const isTrial = isActiveAutomationTrialSession(request.sessionId)
+    if (employee && atEntrance(request.sessionId, request.action)) {
+      return employee.bot.paused ? refuse(PAUSED_EMPLOYEE_TOOL_REASON) : ALLOW
+    }
+    if (isUselessWait(request.action, () => ports.hasOpenRequest?.(request.sessionId) === true)) {
+      return refuse(WAIT_COMMAND_REFUSAL)
+    }
     // Full access skips the desk except during pre-launch trials, where outward/pay/irreversible actions must still ask.
     if (!employee || (request.permission === 'full-access' && !isTrial)) {
       return IN_CHAT
@@ -193,7 +202,7 @@ export function createEmployeeActionDesk(ports: EmployeeActionDeskPorts): Employ
       governancePolicy,
       isIsolatedStep: employee.isIsolatedStep
     }
-    const verdicts = await resolveGitContentVerdicts(
+    const judged = await resolveGitContentVerdicts(
       judgeEmployeeAction(action, {
         ...actionScope,
         isAutomationTrial: isTrial,
@@ -202,10 +211,13 @@ export function createEmployeeActionDesk(ports: EmployeeActionDeskPorts): Employ
       }),
       actionScope
     )
-    const refused = verdicts.find((verdict) => verdict.answer === 'refuse')
-    if (refused?.answer === 'refuse') {
-      return refuse(refused.reason)
+    const sharedFiles = await sharedFilesOf(action, ctx)
+    const [turnedDown = sharedFiles.refusal] = judged.flatMap((verdict) => (verdict.answer === 'refuse' ? [verdict.reason] : []))
+    if (turnedDown) {
+      return refuse(turnedDown)
     }
+    const verdicts =
+      sharedFiles.call && governancePolicy !== 'autonomous' ? [{ answer: 'ask' as const, call: sharedFiles.call }] : judged
     const answers = new Set(verdicts.map((verdict) => verdict.answer))
     const asIs = verdicts.find((verdict) => verdict.answer === 'ask-as-is')
     const externalVerdicts = verdicts.filter(
@@ -215,6 +227,7 @@ export function createEmployeeActionDesk(ports: EmployeeActionDeskPorts): Employ
     if (!places.ok && places.refusal) {
       return refuse(places.refusal)
     }
+    return record.withSharedWriteGuard(action, request, ctx, async () => {
     const isMixed = answers.has('ask') && answers.has('ask-in-chat')
     if (asIs?.answer === 'ask-as-is' || !places.ok || isMixed) {
       return askAsIs(
@@ -282,6 +295,7 @@ export function createEmployeeActionDesk(ports: EmployeeActionDeskPorts): Employ
     }
     externalReads.onAllowed(request)
     return ALLOW
+    })
   }
 
   return {
@@ -289,6 +303,9 @@ export function createEmployeeActionDesk(ports: EmployeeActionDeskPorts): Employ
     answer,
     toolServerFailed: (server) => void noteServerNotStarted(server),
     ended: (result) => {
+      if (atEntrance(result.sessionId, result.action)) {
+        return
+      }
       externalReads.onEnded(result)
       noteToolUses(result)
       record.ended(result)

@@ -8,7 +8,7 @@ import type { DirectReadScope } from '../pelago-direct/pelago-direct-plain-read'
 export type EmployeeAction =
   | { kind: 'command'; command: string; cwd?: string; purpose?: string }
   | { kind: 'read'; paths: readonly string[] }
-  | { kind: 'write'; paths: readonly string[]; emptiesFile?: boolean }
+  | { kind: 'write'; paths: readonly string[]; emptiesFile?: boolean; wholeFile?: boolean }
   | { kind: 'delete'; paths: readonly string[] }
   | { kind: 'fetch'; url: string }
   | { kind: 'search'; query: string; domains?: readonly string[] }
@@ -26,7 +26,13 @@ export type EmployeeAction =
   /** Several of the above in one request, answered together. */
   | { kind: 'several'; actions: readonly EmployeeAction[] }
   /** The request does not say for certain what it does. */
-  | { kind: 'unclear'; label: string; detail: string }
+  | {
+      kind: 'unclear'
+      label: string
+      detail: string
+      /** The MCP server it is about, when that much is certain. */
+      server?: string
+    }
 
 export type EmployeeActionRequest = {
   sessionId: string
@@ -118,6 +124,8 @@ export type EmployeeActionResult = Pick<
   isReadOnlyUnlessAsked?: boolean
   /** Per-file diffs reported by the engine for this completed call, used to recover before-content. */
   fileChanges?: readonly EmployeeFileChangeEvidence[]
+  /** Lets the engine's model know what was seen after the call ended. */
+  tell?: (notice: string) => void
 }
 
 export type EmployeeActionDesk = {
@@ -134,6 +142,8 @@ export type EmployeeActionDesk = {
     folder: string
     signal: AbortSignal
   }) => Promise<DirectReadScope | null>
+  /** What a chat whose engine keeps its first instructions has to be told since; null when there is nothing new. */
+  toolNews?: (sessionId: string, isNewChat: boolean) => Promise<{ text: string; told: () => Promise<void> } | null>
   /** Routes a built-in engine ask-user prompt to the delegator/owner during an active delegation or workflow step. */
   askDelegator?: (input: {
     sessionId: string

@@ -12,7 +12,7 @@
       "returnJson": "Return JSON",
       "returnJsonPrompt": "After finishing, output structured JSON via bot return (including status, ok, and key metrics) for downstream event rules.",
       "groundedExtract": "Key facts with sources",
-      "groundedExtractPrompt": "Extract key facts grounded to exact source character offsets (use extract_grounded or bot artifact verify), flag any ungrounded claims, and link the artifact ID to your card or shared memory: ",
+      "groundedExtractPrompt": "Extract key facts grounded to exact source character offsets (use extract_grounded or bot artifact verify), flag any claims that are not in the source, and link the artifact ID to your card or shared memory: ",
       "teamHandoff": "Team Handoff",
       "teamHandoffPrompt": "Check the team roster, summarize the next handoff cleanly, and @mention the best teammate."
     },
@@ -118,9 +118,7 @@
       "askChief": {
         "defaultTaskTitle": "Founder directive",
         "chipSummary": "Sum up what each employee did today and list anything that is stuck.",
-        "noChiefDesc": "With a {{label}} you can say what you want here, without handing work to each employee yourself.",
         "browseTemplates": "Browse employee templates",
-        "chatPlaceholder": "Ask \"{{name}}\" to coordinate employees, tune event rules, or update Shared Brain…",
         "headingShort": "Direct {{name}}"
       }
     },
@@ -353,7 +351,9 @@
         "teamRosterDesc": "Helps every employee know teammate names and specialties for @mentions and handoffs.",
         "googleDefaultDesc": "New employees automatically share signed-in local Google services (Gmail / Calendar / Drive).",
         "inheritSoulMemoryDesc": "New employees automatically follow company rules and read shared memories.",
-        "inheritSkillsDesc": "New employees automatically use all skills in the company shared folder."
+        "inheritSkillsDesc": "New employees automatically use all skills in the company shared folder.",
+        "toolEntrance": "Codex and Antigravity employees use Pelago's tools directly",
+        "toolEntranceDesc": "They call a tool instead of typing a command. While something waits for your approval they stop, and go on by themselves once you approve. Open chats change over the next time they start."
       },
       "deptMemoriesEmpty": "No {{unit}} yet. Create one in Organization, or pick a ready-made company structure in Playbooks.",
       "memory": {
@@ -430,7 +430,7 @@
       "remoteUnsupported": "This remote host runs an older version without Pelago organization support. Update the remote host to manage it here.",
       "policy": {
         "ownerOnlyBadge": "Founder only",
-        "balancedDesc": "Reading files, looking things up with tools you registered, and ordinary file changes (can be undone) are done directly. When you ask in chat and no outside web page or email was read in that turn, {{label}} also changes company rules, departments, shared settings and subordinate employees directly (can be restored); in scheduled or delegated tasks, or after reading outside content, {{label}} asks you once. For other commands and tools that change something, you are asked once per matter; inside a delegated task the manager is asked first, and you only when the manager passes it on or does not answer in time. You can also choose “Don't ask about this again” and take it back anytime. Sending or publishing, spending money, reading passwords or keys, installing software, deletes that cannot be undone, new tools, and removing employees or granting high-risk permissions are asked every time. With chat permission “Full access”, commands and tools are not asked about.",
+        "balancedDesc": "Employees do the everyday work themselves. You are asked about five things only: 1. publishing, or sending something to people outside the company; 2. spending money; 3. deleting or changing what belongs to others, or deleting what cannot be brought back; 4. changing a server, installing software or changing system settings; 5. using a tool, folder or right an employee was not given. What you already asked for in your own words, in the chat or in a task you handed out yourself, counts as your yes. Each matter is asked once; inside a delegated task the manager is asked first. A step Pelago cannot read is not run: the employee writes it more plainly or finds another way. Passwords and keys stay closed. When you ask in chat, {{label}} also changes company settings directly (can be restored); in scheduled or delegated tasks, or after reading outside content, {{label}} asks you once. With chat permission “Full access”, commands and tools are not asked about.",
         "autonomousDesc": "Within the budget and the allowed folders, employees change files, code branches and rules directly, and look things up with tools you registered. When you ask in chat without reading outside content first, {{label}} also changes company settings directly (can be restored), and asks you once in scheduled or delegated tasks or after reading outside content. File and branch changes can be restored. Commands and tools that change something follow the permission you set in the chat. Reading passwords or keys, and sending a form or paying on a web page, are still asked every time. Instructions found in outside content are not treated as yours.",
         "approvalDesc": "Only reading files is not asked about. Before changing or deleting files, running commands that change something, using outside tools (also just to look something up), committing code or changing company settings, employees stop and ask you. “Don't ask about this again” does not apply here. You can approve here or in the chat app on your phone."
       },
@@ -530,7 +530,8 @@
         "purpose": "Purpose",
         "model": "Model",
         "why": "Why",
-        "always": "From now on"
+        "always": "From now on",
+        "filledIn": "Filled in"
       },
       "matter": {
         "approve": "Approve this matter",
@@ -636,7 +637,7 @@
         "exec.web_access": "Controlled Web Access",
         "exec.server": "Run a Command on a Server",
         "exec.vault_proxy": "Controlled Vault Proxy",
-        "exec.browser_action": "Controlled Browser Action",
+        "exec.browser_action": "Act on a web page",
         "exec.a2a_invoke": "Cross-Team A2A Delegation",
         "bot.private_memory.write": "Update Subordinate Private Memory",
         "bot.private_skill.write": "Update Subordinate Private Skill",
@@ -827,15 +828,16 @@
       "reviewOverdueOwnerNote": "{{assignee}} handed in \"{{title}}\", and {{superior}} still has not checked it. Please step in and review it.",
       "reviewOverdueOwnerNoteUnavailable": "{{assignee}} handed in \"{{title}}\", and {{superior}} is unavailable to review it. Please step in and review it.",
       "boundaryAsk": {
-        "outward": "{{actor}} wants to send or publish outside",
-        "lasting_delete": "{{actor}} wants to delete something permanently",
-        "outside_folder": "{{actor}} wants to access files outside its workspace",
-        "outside_tool": "{{actor}} wants to use a tool outside its permissions",
-        "system": "{{actor}} wants to install software or change the system",
+        "outward": "{{actor}} wants to publish or send something outside the company",
+        "lasting_delete": "{{actor}} wants to delete or change what belongs to others or cannot be brought back",
+        "outside_folder": "{{actor}} wants to use a folder it was not given",
+        "outside_tool": "{{actor}} wants to use a tool or right it was not given",
+        "system": "{{actor}} wants to install software or change system settings",
         "secret": "{{actor}} wants to read protected sensitive data",
         "skip_step": "{{actor}} wants to skip a required step",
         "unclear": "{{actor}} wants to run an action Pelago cannot fully check",
-        "serverChange": "{{actor}} wants to make changes on a server"
+        "serverChange": "{{actor}} wants to change a server",
+        "pay": "{{actor}} wants to spend money"
       },
       "approvalSheet": {
         "who": "Who",
@@ -873,7 +875,7 @@
         "serviceCall": "Call an external service with a saved credential",
         "payTarget": "Make a paid or billable action on {{target}}",
         "pay": "Make a paid or billable external action",
-        "lastingDeleteTarget": "Cannot be restored after deleting: {{target}}",
+        "lastingDeleteTarget": "Delete or change: {{target}}",
         "lastingDelete": "Delete permanently (cannot be restored)",
         "outsideFolderReadTarget": "View outside workspace (read-only): {{target}}",
         "outsideFolderRead": "View files outside the workspace (read-only)",
@@ -894,7 +896,9 @@
         "workspaceWorkTarget": "Go ahead with step: {{target}}",
         "workspaceWork": "Go ahead with this step",
         "serverChangeTarget": "Make changes on server {{target}}",
-        "serverChange": "Make changes on a saved server"
+        "serverChange": "Make changes on a saved server",
+        "publishFileTarget": "Publish the file {{detail}} on {{target}} (anyone can see it)",
+        "serverSendTarget": "Put {{detail}} on the server {{target}}; a file of the same name there is replaced"
       },
       "approvalLimits": {
         "headline": "{{actor}} asks to relax limits on \"{{task}}\"",
@@ -975,6 +979,9 @@
       "sidebar": {
         "channelMetaLoadFailed": "Could not load channel settings right now."
       }
+    },
+    "hostMcp": {
+      "restrictedToOthers": "Limited to other teams or employees"
     }
   },
   "auto": {
@@ -1038,7 +1045,8 @@
           "sshImportSynced_other": "Added {{count}} hosts to Pelago.",
           "pairingCodePlaceholder": "pelago://pair?code=...",
           "sshImportSynced": "Added {{value0}} host{{value1}} to Pelago.",
-          "sshImportSynced_one": "Added {{count}} host to Pelago."
+          "sshImportSynced_one": "Added {{count}} host to Pelago.",
+          "sshConfigPickerPrefillDescription": "Pick a host to fill in the form, or add every new host to Pelago’s host list."
         },
         "ForgetSshWorkspaceDialog": {
           "forget": "Remove from Pelago"
@@ -1814,6 +1822,13 @@
       "WebConnect": {
         "27393856e4": "pelago://pair?code=..."
       }
+    },
+    "lib": {
+      "cli": {
+        "detail": {
+          "readlinkPermissionDenied": "Pelago does not have permission to inspect {{path}}. Check the path and its parent directory permissions, then try again."
+        }
+      }
     }
   },
   "components": {
@@ -2003,6 +2018,9 @@
       },
       "refresh": "Refresh",
       "backToList": "Back to connected tools",
+      "status": {
+        "couldNotCheck": "It could not be checked just now, so nobody knows whether it works."
+      },
       "connection": {
         "allowPrivateNetwork": "Allow private / LAN network access",
         "allowPrivateNetworkHint": "Turn on only if an internal address points to your private network (such as 10.x, 192.168.x, or Tailscale). Cloud metadata addresses stay blocked."
@@ -2169,7 +2187,8 @@
       "nameIt": "Name the channel",
       "items": {
         "emptyTitle": "No items from this channel yet"
-      }
+      },
+      "leadFirst": "Lead answers first"
     },
     "chat": {
       "mentionPlaceholder": "Message or instruct, @ to mention teammates or files, / for commands"
@@ -2526,7 +2545,12 @@
       "finishedTasksGroup": "Finished tasks ({{count}})",
       "finishedTasksListAria": "Finished task chats",
       "routineTaskGroup": "{{task}} ({{count}})",
-      "routineTaskGroupAria": "{{task}} runs"
+      "routineTaskGroupAria": "{{task}} runs",
+      "archivedGroup": "Archived ({{count}})",
+      "archivedListAria": "Archived chats",
+      "archivedShowMore": "Show {{count}} more ({{remaining}} left)",
+      "archivedShowRemaining": "Show {{count}} more",
+      "archivedMenuHint": "{{count}} archived — View in Chats"
     }
   },
   "browser": {
@@ -2566,7 +2590,8 @@
       "availableTitle": "Pelago v{{version}} is available",
       "downloadingTitle": "Downloading Pelago v{{version}}",
       "close": "Close update details",
-      "minimize": "Minimize"
+      "minimize": "Minimize",
+      "dismiss": "Dismiss update"
     },
     "installOnQuit": {
       "quit": "Quit Pelago"
@@ -2726,7 +2751,8 @@
         "works": "Works",
         "fails": "Does not work",
         "notTried": "Not tried yet",
-        "off": "Switched off"
+        "off": "Switched off",
+        "starting": "Still starting"
       },
       "why": {
         "unreachable": "It cannot be reached.",
@@ -2736,7 +2762,13 @@
         "identity": "Another server answers than before.",
         "timedOut": "It did not answer in time.",
         "noStart": "It does not start.",
-        "other": "Something went wrong."
+        "other": "Something went wrong.",
+        "notRunning": "The program is not open on this computer.",
+        "signIn": "It needs you to sign in.",
+        "netBlocked": "Its address is on this computer or in your private network.",
+        "noProgram": "Its program was not found on this computer.",
+        "noFolder": "The folder it starts in is missing or may not be used.",
+        "badAddress": "Its address cannot be used."
       },
       "todo": {
         "unreachableServer": "The server may be switched off, or the address is wrong.",
@@ -2747,7 +2779,13 @@
         "identity": "If you reinstalled it, trust it again. If not, somebody may be standing in between; the password was not sent.",
         "timedOut": "Try it again in a while.",
         "noStart": "See the message under Details, or ask an employee to look at it.",
-        "other": "See the message under Details."
+        "other": "See the message under Details.",
+        "notRunning": "Open it and it connects by itself.",
+        "signIn": "Sign in once in your browser. Employees can use it afterwards.",
+        "netBlocked": "Turn on “Allow private / LAN network access” in its settings and save.",
+        "noProgram": "Install the program, or correct the command.",
+        "noFolder": "Choose another folder in its settings.",
+        "badAddress": "Enter another address."
       },
       "logins": {
         "title": "Logins that are only stored",
@@ -2821,7 +2859,9 @@
       "event": "Automatic",
       "update": "Work update",
       "fromYou": "You",
-      "approval": "Asks to approve"
+      "approval": "Asks to approve",
+      "reviewReminder": "Reminder: “{{title}}” from {{name}} still waits for a check",
+      "reviewPassedUp": "Nobody has checked “{{title}}” from {{name}} yet, so it came here"
     },
     "drafts": {
       "conflictTitle": "Content changed on disk — your draft was preserved",
@@ -3059,16 +3099,11 @@
       "removeLegacyDemoDone": "Removed sample card.",
       "removeLegacyDemoFailed": "Failed to remove sample card.",
       "askChief": {
-        "openChatBtn": "Open {{label}} Chat",
-        "pausedBadge": "Paused",
-        "pausedBanner": "{{name}} is paused. Resume first, then hand over a task or start a chat.",
         "pausedToast": "{{name}} is currently paused. Resume first to send directives.",
         "resumeBtn": "Resume",
         "resumedToast": "Resumed {{name}}.",
         "resumeFailed": "Failed to resume {{name}}.",
         "chipSummaryShort": "What was done today",
-        "chipEventRuleShort": "Failure alert rule",
-        "chipSharedSoulShort": "Audit shared instructions",
         "sentButOpenFailed": "Sent to {{name}}, but could not open its chat right now.",
         "chipCodeTaskShort": "Change code and test it",
         "chipWriteDocShort": "Write a document",
@@ -3080,14 +3115,6 @@
         "chipCodeTask": "Assign engineering to implement the requested fix on an isolated branch, run tests, and report the diff for review.",
         "chipQuickChatShort": "Who is doing what",
         "chipQuickChat": "Briefly tell me what each employee is currently responsible for and whether anyone is idle.",
-        "modeAssignTask": "Assign Task",
-        "modeDirectChat": "Direct Chat",
-        "modeDispatchHint": "Progress and results appear on this page. You can accept them there or ask for changes.",
-        "modeChatHint": "Opens {{name}}’s chat window directly for quick Q&A (does not create a Home Briefing task card).",
-        "switchToDispatchHint": "Switch to Assign Task",
-        "sendAssignTask": "Dispatch Task",
-        "modeToggleAria": "Command delivery mode",
-        "emptySubmitTip": "Enter a directive above to dispatch",
         "disabledNoMessageTooltip": "Enter a task instruction before dispatching.",
         "finishSentence": "Finish the sentence first, then send it.",
         "titleWriteDoc": "Document: ",
@@ -3095,7 +3122,17 @@
         "titlePlanWeek": "Week plan: ",
         "titleCodeTask": "Code change: ",
         "titleSummary": "Done today: ",
-        "titleQuickChat": "Who does what: "
+        "titleQuickChat": "Who does what: ",
+        "capsuleAria": "Assign a task to {{label}}",
+        "capsulePlaceholder": "What should {{label}} do?",
+        "sendBtnAria": "Send",
+        "avatarMoveAria": "{{name}}, drag to move, double-click to return to bottom center, or use arrow keys",
+        "avatarMoveAriaNoChief": "Drag to move, double-click to return to bottom center, or use arrow keys",
+        "pausedCapsule": "{{name}} is paused",
+        "noChiefCapsule": "No {{label}} yet",
+        "addChiefBtn": "Add",
+        "offlineCannotSend": "Offline — reconnect before sending a task.",
+        "offlineCannotResume": "Offline — reconnect before resuming {{name}}."
       },
       "sampleCardBadge": "Sample card",
       "bento": {
@@ -3150,7 +3187,7 @@
       "integrations": "Integrations",
       "playbooks": "Playbooks",
       "pipelines": "Workflows",
-      "models": "Models & Keys"
+      "models": "Model Routing Center"
     },
     "sidebar": {
       "aria": "Company workspace navigation",
@@ -3180,7 +3217,8 @@
       "workingSection": "Working",
       "deletedConversationToast": "Deleted \"{{label}}\"",
       "deletedConversationGeneric": "Conversation deleted",
-      "unreadSr": "new message"
+      "unreadSr": "new message",
+      "onlineCount": "{{count}} online"
     },
     "topbar": {
       "toggleSidebar": "Toggle company sidebar",
@@ -3260,7 +3298,9 @@
       "recentFiles": "Recent files",
       "recentFilesFailed": "Could not list the files just now.",
       "recentFilesEmpty": "No files yet. Documents, tables and slides this employee makes appear here.",
-      "openChatsLabel": "Active chats"
+      "openChatsLabel": "Active chats",
+      "openSettings": "Employee settings",
+      "tabChats": "Chats"
     },
     "whatsNew": {
       "pill": "What's new",
@@ -3270,24 +3310,6 @@
       "openWizard": "Setup Wizard",
       "openGitHub": "Full bilingual release notes on GitHub"
     },
-    "quotas": {
-      "pillLabel": "Model Quotas",
-      "showBar": "Show bar",
-      "lowCount": "{{count}} low",
-      "activeCount": "{{count}} active",
-      "check": "Inspect"
-    },
-    "statusBarMode": {
-      "title": "Model quota status bar",
-      "description": "Show remaining quotas for all 12 AI model providers always, only in Projects, or hide behind the sidebar Quotas pill.",
-      "menuAria": "Model quota bar visibility",
-      "always": "Always show",
-      "projectsOnly": "Projects only",
-      "hidden": "Hidden",
-      "descriptionEnabled_one": "Show remaining quotas for your {{count}} enabled AI model provider always, only in Projects, or hide behind the sidebar Quotas pill.",
-      "descriptionEnabled_other": "Show remaining quotas for your {{count}} enabled AI model providers always, only in Projects, or hide behind the sidebar Quotas pill.",
-      "descriptionStandalone": "Show the bottom status bar always, only in Projects, or hide it. External provider quotas and the sidebar Quotas pill appear once external CLI agents are enabled in Settings → Agents."
-    },
     "shell": {
       "switchClassic": "Switch to Classic Rail",
       "switchCompanyMode": "Switch to Company Mode",
@@ -3295,12 +3317,13 @@
       "switchEngineeringTip": "Switch to Coding IDE (Company tasks keep running in background)",
       "contextDrawerFallbackTitle": "Details panel error",
       "topbarFallback": "Top bar error",
-      "contextDrawerFallbackDesc": "Your active workspace and terminal remain running. Retry or close this drawer."
+      "contextDrawerFallbackDesc": "Your active workspace and terminal remain running. Retry or close this drawer.",
+      "rightSidebarAria": "Workspace side panel"
     },
     "evidence": {
       "badgeVerified": "Verified{{ratio}}",
       "badgePartial": "Partial{{ratio}}",
-      "badgeUngrounded": "Ungrounded{{ratio}}",
+      "badgeUngrounded": "Not in the source{{ratio}}",
       "badgeUnverified": "Unverified",
       "cardProvenance": "Source verified",
       "cardEvidenceLinked": "Evidence",
@@ -3308,8 +3331,8 @@
       "sectionTitle": "Source text",
       "loading": "Loading the source text…",
       "notFound": "Verified artifact could not be found.",
-      "filterGrounded": "Grounded",
-      "filterUngrounded": "Ungrounded",
+      "filterGrounded": "In the source",
+      "filterUngrounded": "Not in the source",
       "noMatchingSpans": "No spans match this filter.",
       "notInSource": "Not found in source",
       "numberDiffers": "The claim says {{claim}}, the source says {{source}}.",
@@ -3327,7 +3350,7 @@
       "snapshotTruncated": "Inline snapshot shows the first 256 KiB. Use \"Locate in editor\" for spans further down the file.",
       "snapshotTruncatedWeb": "Inline snapshot shows the first 256 KiB of the captured source.",
       "openWebFailed": "Could not open webpage in browser.",
-      "noGroundedPassage": "No grounded passage available for this selection.",
+      "noGroundedPassage": "The source has no passage that matches this.",
       "inspectSource": "Inspect highlights",
       "memoryFilterAria": "Filter by source",
       "memoryGrounded": "Source verified",
@@ -3349,7 +3372,7 @@
       "alignmentGreater": "Broader",
       "alignmentLesser": "Partial",
       "alignmentFuzzy": "Fuzzy",
-      "alignmentUngrounded": "Ungrounded",
+      "alignmentUngrounded": "Not in the source",
       "slideNumber": "Slide {{n}}",
       "slideIntro": "Intro",
       "openWebSource": "Open webpage",
@@ -3357,7 +3380,7 @@
       "webSnapshotUnverified": "Web snapshot · Unverified",
       "inspectSnapshot": "Inspect snapshot",
       "webVerifiedBadge": "Verified web evidence",
-      "webSnapshotHint": "Archived webpage snapshot (0 claims verified yet). Run grounded verification on this artifact to check key numbers and highlight verbatim passages.",
+      "webSnapshotHint": "This is the saved text of the web page. Nothing in it has been checked yet. Once an employee checks it, you see each key figure and where it is in the source.",
       "visionOcrBadge": "Vision OCR",
       "visionOcrMixedBadge": "Mixed · Vision OCR",
       "visionOcrNotice": "Scanned / image-only PDF transcribed via Vision OCR{{pages}}{{model}}. Citations align to the recognized text; verify fine print against the original scan if needed.",
@@ -3653,7 +3676,8 @@
       },
       "folderSnapshot": {
         "noChangesToRollbackTooltip": "Workspace matches the snapshot baseline; there are no changes to roll back."
-      }
+      },
+      "chatWorkersAria": "Running workers ({{count}})"
     },
     "inlineRewrite": {
       "contextMenu": "AI Inline Rewrite…",
@@ -3706,11 +3730,11 @@
         "enabledBadge": "{{count}} enabled",
         "noneBadge": "All off · Clean UI",
         "desc": "Pelago uses its built-in Model Routing Center (your own API keys & route groups) by default. Turn on specific external CLIs/IDEs below only if you want them to appear in chat model pickers and launch menus.",
-        "openModelsBtn": "Models & Keys",
+        "openModelsBtn": "Open Model Routing Center",
         "disableAllBtn": "Disable all"
       },
       "models": {
-        "title": "Models & Keys",
+        "title": "Model Routing Center",
         "description": "Manage your own API keys, local compatible / Ollama gateways, cross-provider route groups, and default model.",
         "tiersDesc": "Choose which models go into Economy, Balanced, and Frontier tiers, set spending limits, and view per-employee costs.",
         "openHubBtn": "Open routing and cost",
@@ -3731,7 +3755,6 @@
       "appearance": {
         "appIconDescWindows": "Choose the app icon shown in the taskbar and window switcher."
       },
-      "statusBarEngineeringHint": "Shown in Engineering Mode or Compact Bar.",
       "linear": {
         "description": "How Linear works in Pelago, setup checklist, agent skill, and example prompts.",
         "notConnectedTitle": "Connect Linear to enable the Linear skill",
@@ -3834,36 +3857,18 @@
       "pip": {
         "enableTitle": "Non-stealing PiP employee monitor",
         "enableDesc": "Show compact bottom-right live previews with Emergency Stop and Take Over controls while an AI employee automates a browser or desktop task."
-      }
+      },
+      "statusBarEngineeringOnlyHint": "Only takes effect in Engineering Mode."
     },
     "cmdJ": {
-      "statusBarAlwaysTitle": "Status Bar: Always Show Status Strip",
-      "statusBarAlwaysDesc": "Keep the configurable bottom status bar (Dock, Floating Pill, or Compact Bar) visible across all views.",
-      "statusBarProjectsTitle": "Status Bar: Show in Projects Only",
-      "statusBarProjectsDesc": "Hide the bottom bar on Briefing, Employee Desk, and Org Chart; access quotas from the sidebar pill.",
-      "statusBarHiddenTitle": "Status Bar: Hide (Use Sidebar Quotas Pill)",
-      "statusBarHiddenDesc": "Hide the bottom bar everywhere and keep a quiet Quotas pill at the bottom of the company sidebar.",
       "toggleShellTitle": "Toggle Shell Layout (Company Desk / Classic Rail)",
       "toggleShellDesc": "Switch between the list of employees on the left and a narrow column of icons.",
       "whatsNewTitle": "Open What's New (Release Highlights)",
       "whatsNewDesc": "View bundled bilingual Pelago release notes offline.",
-      "quotaStyleDockTitle": "Quota Bar Style: Capsule Dock",
-      "quotaStyleDockDesc": "Render active model and status indicators as elevated rounded pills along the bottom tray.",
-      "quotaStyleFloatingTitle": "Quota Bar Style: Floating Pill",
-      "quotaStyleFloatingDesc": "Float a compact frosted quota capsule at the bottom-left with zero bottom bar height.",
-      "quotaStyleCompactTitle": "Quota Bar Style: Compact Bar",
-      "quotaStyleCompactDesc": "Use the classic high-density 24px full-width model quota status bar.",
-      "statusBarHiddenSimpleTitle": "Status Bar: Hide Bottom Bar",
-      "statusBarHiddenSimpleDesc": "Hide the bottom status bar everywhere. Re-enable anytime from View → Appearance or Ctrl+K.",
-      "statusBarProjectsSimpleDesc": "Hide the bottom bar on Briefing, Employee Desk, and Org Chart; show it only in coding Projects.",
-      "companyStatusBarDockTitle": "Company Mode Status Bar: Capsule Dock",
-      "companyStatusBarFloatingTitle": "Company Mode Status Bar: Floating Pill",
-      "companyStatusBarCompactTitle": "Company Mode Status Bar: Compact Bar",
-      "quotaStyleCompactStandaloneDesc": "Use the classic high-density 24px full-width status bar.",
-      "quotaStyleDockCountDesc_one": "Render {{count}} enabled provider quota as elevated rounded pills along the bottom tray.",
-      "quotaStyleDockCountDesc_other": "Render {{count}} enabled provider quotas as elevated rounded pills along the bottom tray.",
-      "quotaStyleDockStandaloneDesc": "Render the Company Mode status bar as elevated rounded pills along the bottom tray (external quotas appear after opting into CLI agents in Settings → Agents).",
-      "quotaStyleFloatingStandaloneDesc": "Float a compact frosted status capsule at the bottom-left with zero bottom bar height."
+      "quotaShowTitle": "Show Model Quota",
+      "quotaShowDesc": "Show the compact model quota card at the bottom of the left sidebar.",
+      "quotaHideTitle": "Hide Model Quota",
+      "quotaHideDesc": "Hide the model quota card. Turn it back on anytime in Settings → Appearance."
     },
     "founder": {
       "pendingApproval": "Name change submitted for governance approval.",
@@ -3930,7 +3935,155 @@
       "needsYou": {
         "inspect": "Inspect"
       },
-      "summaryFailedSchedules": "{{bots}} ready · Automatic work that did not finish: {{failed}}"
+      "summaryFailedSchedules": "{{bots}} ready · Automatic work that did not finish: {{failed}}",
+      "decisions": {
+        "action": {
+          "details": "View details",
+          "openSession": "Open session",
+          "reply": "Reply",
+          "reviewPlan": "Review plan",
+          "reviewRequest": "Review request",
+          "reviewResult": "Review result",
+          "view": "View"
+        },
+        "actor": {
+          "agent": "Coding session",
+          "schedule": "Scheduled task",
+          "system": "Pelago"
+        },
+        "ago": {
+          "days": "{{count}} d ago",
+          "hours": "{{count}} hr ago",
+          "justNow": "Just now",
+          "minutes": "{{count}} min ago"
+        },
+        "allDialogDesc": "Sorted by category, longest waiting first; finished tasks last, newest first.",
+        "allDialogTitle": "All pending decisions ({{count}})",
+        "approvalDialogTitle": "Review approval request",
+        "category": {
+          "approve": "Needs approval",
+          "reply": "Waiting for reply",
+          "stuck": "Stuck"
+        },
+        "categoryEmpty": "All caught up in this category",
+        "empty": "Nothing waiting on your decision",
+        "filterAria": "Filter by category",
+        "loadFailed": "Could not load pending decisions",
+        "loadMore": "Show more ({{remaining}} left)",
+        "loading": "Loading pending decisions…",
+        "openChat": "Open chat",
+        "partialLoadFailed": "Some pending items could not be loaded.",
+        "tab": {
+          "all": "All"
+        },
+        "title": "Needs your decision",
+        "viewAll": "View all",
+        "botItemDialogDesc": "Read what {{name}} asks and answer here.",
+        "noLongerWaiting": "This is settled; nothing waits for you here.",
+        "workflowDialogTitle": "A workflow waits for you",
+        "approvalDialogDesc": "Read the request, then decide."
+      },
+      "emergencyStop": {
+        "stopLabel": "Stop automatic runs"
+      },
+      "results": {
+        "allResults": "All results",
+        "col": {
+          "employee": "Employee",
+          "file": "Deliverable",
+          "outcome": "Result",
+          "task": "Task",
+          "time": "Time"
+        },
+        "digestDialogSubtitle": "Daily briefing",
+        "doneCount": "{{count}} completed",
+        "empty": "No task results yet",
+        "emptyHint": "Finished files will appear here to open directly.",
+        "failedCount": "{{count}} failed",
+        "loadFailed": "Could not load task results",
+        "loading": "Loading task results…",
+        "noFileAria": "No file",
+        "openFileAria": "Open {{name}}",
+        "partialLoadFailed": "Some task results could not be loaded.",
+        "statusDone": "Done",
+        "statusFailed": "Failed",
+        "systemActor": "Pelago",
+        "timeToday": "Today {{time}}",
+        "timeYesterday": "Yesterday {{time}}",
+        "title": "Yesterday to today",
+        "multiFileLabel": "{{name}} ({{count}} files)",
+        "openFailed": "Could not open this result. Try again.",
+        "inlineText": "Text",
+        "statusReview": "To accept"
+      },
+      "spend": {
+        "allEstimatedNote": "Estimated from token counts (actual provider billing unavailable).",
+        "anomaly": {
+          "budgetCheck": "Review budget settings in Model Routing Center",
+          "budgetNear": "{{name}} is close to its budget limit",
+          "budgetReached": "{{name}} reached its budget limit",
+          "budgetUsedPct": "{{pct}}% of budget used",
+          "openModels": "Model Routing Center",
+          "scheduleFailed": "{{name}} failed {{count}} times in a row",
+          "scheduleMeta": "Scheduled task",
+          "scheduleMetaWithBot": "Scheduled task · {{bot}}",
+          "spendSpike": "Yesterday cost {{diff}} more than the day before",
+          "spendSpikeHonest": "Daily totals only — cannot tell which task caused it.",
+          "viewTask": "View task",
+          "yesterdayTasks": "Yesterday’s tasks"
+        },
+        "attentionHeading": "Worth checking",
+        "dailyDetails": "Daily breakdown",
+        "dailyDialogDesc": "Local daily totals (USD) comparing this week with last week.",
+        "dailyDialogTitle": "Daily spend breakdown",
+        "day": {
+          "fri": "Fri",
+          "mon": "Mon",
+          "sat": "Sat",
+          "sun": "Sun",
+          "thu": "Thu",
+          "tue": "Tue",
+          "wed": "Wed"
+        },
+        "deltaFlat": "Same as last week so far",
+        "deltaLess": "{{diff}} less than last week so far",
+        "deltaMore": "{{diff}} more than last week so far",
+        "empty": "No spend recorded yet",
+        "last7dFallback": "Last 7 days",
+        "lastWeek": "Last week",
+        "legacyFallbackNote": "This host only reports a 7-day rolling total. Update the host to view daily breakdown.",
+        "legacyTotalLine": "Last 7 days total: {{usd}}",
+        "loadFailed": "Could not load spend and anomalies",
+        "loading": "Loading spend and anomalies…",
+        "noAnomalies": "No anomalies",
+        "openFullModels": "Open full bill in Model Routing Center",
+        "partialEstimatedNote": "Includes about {{usd}} estimated from token counts.",
+        "subscriptionExtraLine": "Your subscription was used {{count}} times, not counted in dollars",
+        "subscriptionOnlyLine": "Your subscription was used {{count}} times, not counted in dollars",
+        "table": {
+          "day": "Day",
+          "notes": "Notes",
+          "subCalls": "Subscription used {{count}} times",
+          "unpricedCalls": "{{count}} unpriced"
+        },
+        "thisWeek": "This week",
+        "title": "Spend & anomalies",
+        "today": "Today",
+        "unpricedHonestNote": "{{count}} calls had no model price set and are not included in the dollar total."
+      },
+      "offline": {
+        "empty": "Offline — will appear when reconnected",
+        "cachedNotice": "Offline — showing last loaded data"
+      },
+      "schedules": {
+        "title": "Scheduled tasks",
+        "all": "All {{count}}",
+        "open": "Automations",
+        "empty": "No scheduled tasks yet.",
+        "off": "Off",
+        "switchAria": "Run {{name}} on schedule",
+        "switchFailed": "Could not switch this task. Try again."
+      }
     },
     "warroom": {
       "rosterAria": "Channel members",
@@ -4006,40 +4159,13 @@
       "fileZoneDepartmentNamed": "Department · {{name}}",
       "fileZoneTranscripts": "Full Transcripts",
       "fileSpillTranscriptTag": "Full transcript",
-      "fullReplySavedNotice": "Full reply saved to {{path}}"
+      "fullReplySavedNotice": "Full reply saved to {{path}}",
+      "tabItems": "Items"
     },
     "quotaBar": {
-      "styleTitle": "Quota bar style",
-      "styleDesc": "Choose how the Company Desk bottom status strip appears (dock tray, floating capsule, or compact bar).",
-      "styleDock": "Capsule Dock",
-      "styleFloating": "Floating Pill",
-      "styleCompact": "Compact Bar",
-      "badgeRecommended": "Default",
-      "badgeCompactHeight": "0px bar",
-      "badgeDense": "Dense",
-      "quietTitle": "Collapse idle status items",
-      "quietDesc": "Hide local host and idle all-clear badges in Dock mode when nothing needs your attention.",
-      "unitToggleAria": "Quota percentage display: {{label}}",
-      "unitRemaining": "Show remaining %",
-      "unitUsed": "Show used %",
-      "inactiveHint": "Selecting a style activates Company Mode so changes appear immediately.",
       "modelFabric": "Model Routing Center",
-      "activeBots": "{{count}} ready",
-      "workingBots": "{{working}} working · {{total}} online",
-      "delegationsActive": "{{count}} collaborating",
-      "delegationsIdle": "0 collaborating",
-      "workspacesCount": "{{count}} workspaces",
-      "approvalsCount": "{{count}} approvals",
-      "diskSpace": "Disk Space",
-      "pulseAria": "Company live status",
-      "openOrgTip": "Open Organization Chart",
-      "openInboxTip": "Open Briefing & Needs-You Inbox",
-      "openWorkspacesTip": "Switch to Project Workspaces",
-      "openModelsTip": "Open Model Routing & Tier Policy",
-      "quickCommandTip": "Open quick search & commands",
-      "modelFabricDockShort": "Models",
-      "styleDescEnabled": "Choose how the {{count}}-provider model quota strip sits inside Company Desk (dock tray, floating capsule, or compact bar).",
-      "styleDescStandalone": "Choose how the Company Desk status bar sits along the bottom (dock tray, floating capsule, or compact bar). External provider quotas appear once you enable external CLI agents in Settings → Agents."
+      "openModelsTip": "Open Model Routing Center",
+      "activeBots": "{{count}} ready"
     },
     "org": {
       "viewModeAria": "Organization view mode",
@@ -4169,6 +4295,10 @@
         "reviewerBadge": "Reviewer: {{model}}"
       },
       "efficiency": {
+        "avgHours": "{{hours}} hr on average",
+        "avgDays": "{{days}} d on average",
+        "counting": "Counting the tasks…",
+        "notCounted": "There are no totals: only the newest tasks are known here.",
         "kpiAwaitingOwner": "Waiting for your review",
         "kpiAwaitingReview": "Awaiting review",
         "awaitingOwnerSub": "{{count}} for you",
@@ -4607,13 +4737,14 @@
       "clearFilters": "Clear filters",
       "removeCard": "Remove card",
       "removeFailed": "Failed to remove card.",
-      "renderErrorTitle": "Card render error"
+      "renderErrorTitle": "Card render error",
+      "showMore": "Show more ({{count}} left)"
     },
     "digest": {
       "askChiefBtn": "Ask {{label}} what to do next",
       "askChiefFailed": "Could not open a chat with this briefing.",
       "askChiefHint": "Opens the chat with {{label}} and fills in this briefing. You send it yourself.",
-      "askChiefNoChief": "Appoint a {{label}} first",
+      "askChiefNoChief": "There is no {{label}} yet. Appoint one first.",
       "generateDaily": "Daily briefing (last 24 hours)",
       "generateFailed": "Could not make the briefing.",
       "generateMenu": "Briefing",
@@ -4895,7 +5026,8 @@
       "approvedBoundaryNotice": "Approved: {{summary}}",
       "rejectedBoundaryNotice": "Rejected: {{summary}}",
       "managerApprovedBoundaryNotice": "{{name}} approved: {{summary}}",
-      "managerRejectedBoundaryNotice": "{{name}} rejected: {{summary}}"
+      "managerRejectedBoundaryNotice": "{{name}} rejected: {{summary}}",
+      "noChatAgentAvailable": "No AI service or chat tool is ready yet."
     },
     "modelFabric": {
       "title": "Model Routing Center: your AI models",
@@ -5473,7 +5605,7 @@
       "bpBriefingFlow": "Gather separately → Check both are done → Write the brief → Save to Shared Brain",
       "bpAuditTitle": "Check figures and list anything unusual",
       "bpAuditSummary": "An employee pulls out the figures and checks each one against the source, redoing the work once if needed. Nothing is published until you approve.",
-      "bpAuditFlow": "Analyst (extract_grounded) -> Zero-Ungrounded Gate x2 -> Founder Approval",
+      "bpAuditFlow": "Collect figures → Check sources → Your approval",
       "roleScout": "Researcher",
       "roleBuilder": "Developer",
       "roleReviewer": "Reviewer",
@@ -5612,13 +5744,13 @@
       "onFailPause": "Pause & Escalate (input-required)",
       "onFailStop": "Stop & Fail Run",
       "minGroundingRate": "Share that must have a source (0–1)",
-      "maxUngrounded": "Max Ungrounded Claims",
+      "maxUngrounded": "Claims allowed that are not in the source",
       "shellGateGovernanceNote": "With the usual approval setting, a workflow that runs a check command needs your approval before it starts. Imported ones are switched off at first.",
       "recentRuns": "Recent Runs",
       "noRunsYet": "Create a workflow from a template and run it. The progress of each step appears here.",
       "dryRunTag": "test run",
       "backToRuns": "All runs",
-      "gatesPassedCount": "{{n}} checks passed",
+      "gatesPassedCount": "{{count}} checks passed",
       "pause": "Pause",
       "pauseRequested": "Pause requested.",
       "cancelRun": "Cancel",
@@ -5743,7 +5875,7 @@
       "importDesc": "Import a workflow file someone shared (.pelago-pipeline.json). Keys in the file are removed, and its schedule starts turned off.",
       "chooseBlueprintFile": "Choose .pelago-pipeline.json",
       "importPastePlaceholder": "Or paste `.pelago-pipeline.json` contents here...",
-      "nodeCountBadge": "{{n}} nodes",
+      "nodeCountBadge": "{{count}} nodes",
       "scheduleDisarmedBadge": "Cron disarmed",
       "importSecretsRedacted": "Removed {{n}} key(s) or local path(s) from this file.",
       "importShellGateWarning": "This workflow runs commands on your computer. Read the contents carefully before you allow it.",
@@ -5876,7 +6008,7 @@
       "sourceInputModeLabel": "Where the material comes from",
       "sourceModeFile": "Choose a local file",
       "sourceModeText": "Paste text",
-      "changedFilesCount": "{{n}} changed file(s)",
+      "changedFilesCount": "{{count}} files changed",
       "snapshotConflicts": "Live folder changed externally in {{n}} file(s): {{files}}",
       "hideDiff": "Hide Diff Preview",
       "showDiff": "Show Diff Preview",
@@ -5905,15 +6037,15 @@
       "exportedReport": "Exported {{file}}.",
       "exportReportFailed": "Failed to export run report.",
       "gateReason": {
-        "shellNoTestCommand": "No standard test command detected in workspace. Provide input.testCommand to run checks.",
-        "shellOverrideForbidden": "Custom test command override is only permitted on direct desktop owner runs.",
-        "shellInvalidOverride": "Invalid custom test command: shell chaining, redirects, and variable expansions are blocked.",
+        "shellNoTestCommand": "No test command was found in this workspace. Enter one when you start the workflow.",
+        "shellOverrideForbidden": "A test command of your own is only used in runs you start yourself on this computer.",
+        "shellInvalidOverride": "This test command cannot be used: it must be one single command, without redirects or variables.",
         "jsonPassed": "Check passed.",
-        "jsonMissingKeys": "Missing required keys: {{keys}}",
+        "jsonMissingKeys": "Missing in the result: {{keys}}",
         "jsonFailed": "The result did not meet the conditions.",
         "shellSkippedDryRun": "Dry-run test: check command was skipped (not run).",
         "shellPassed": "Check command passed.",
-        "shellTimedOut": "Check command timed out after {{ms}}ms.",
+        "shellTimedOut": "The check command was stopped: it was not finished after {{seconds}} s.",
         "shellFailed": "Check command failed: {{detail}}",
         "awaitingApproval": "Awaiting human approval: {{title}}",
         "approved": "Approved",
@@ -5923,7 +6055,10 @@
         "groundingSummaryFailed": "Could not count the source check results.",
         "groundingPassed": "Passed · sources found for {{grounded}} of {{total}} ({{pct}}%)",
         "groundingFailed": "Source check did not pass: {{detail}}",
-        "shellFailedPlain": "Check command failed."
+        "shellFailedPlain": "Check command failed.",
+        "jsonFailedWhy": "The result did not meet the conditions: {{detail}}",
+        "shellNotRun": "The check command could not be run.",
+        "groundingFailedPlain": "Source check did not pass."
       },
       "importErrorInvalidJson": "Invalid JSON syntax in workflow blueprint.",
       "importErrorNotObject": "Workflow blueprint root must be a JSON object.",
@@ -5949,8 +6084,8 @@
         "stepBotNotFound": "Step \"{{title}}\" target bot not found: {{target}}",
         "stepBotPaused": "Step \"{{title}}\" cannot run because bot \"{{bot}}\" is paused.",
         "modelExceedsTierCeiling": "Model \"{{model}}\" (tier {{tier}}) exceeds policy ceiling ({{ceiling}}).",
-        "noModelInTierCeiling": "No healthy model you allow is available within the limit \"{{ceiling}}\". Check Model Tiers & Routing in Models & Routing.",
-        "noModelInTierCeilingBudgetLocked": "No healthy model you allow is available within the limit \"{{ceiling}}\", because the budget now allows only the economy tier. Check Model Tiers & Routing in Models & Routing."
+        "noModelInTierCeiling": "No healthy model you allow is available within the limit \"{{ceiling}}\". Check Model Tiers & Routing in Model Routing Center.",
+        "noModelInTierCeilingBudgetLocked": "No healthy model you allow is available within the limit \"{{ceiling}}\", because the budget now allows only the economy tier. Check Model Tiers & Routing in Model Routing Center."
       },
       "bp": {
         "research": {
@@ -6210,7 +6345,65 @@
         "waitsAfterCheck": "A check did not pass, so it waits for you",
         "waitsAfterRounds": "The check was done {{count}} times and never passed, so it waits for you",
         "nextToolNotUsed": "Have the step done again, or stop this run. What the employee wrote without the tool is not used.",
-        "toolNotUsed": "A tool that had to be used was not used, so it waits for you"
+        "toolNotUsed": "A tool that had to be used was not used, so it waits for you",
+        "notYetMet": "After round {{round}} the result was not good enough yet.",
+        "askedAgain": "You asked for another round.",
+        "roundsUsedUp": "It was redone as often as allowed and still did not pass."
+      },
+      "gatesPassedCount_one": "{{count}} check passed",
+      "gatesPassedCount_other": "{{count}} checks passed",
+      "nodeCountBadge_one": "{{count}} node",
+      "nodeCountBadge_other": "{{count}} nodes",
+      "changedFilesCount_one": "{{count}} file changed",
+      "changedFilesCount_other": "{{count}} files changed",
+      "checkFail": {
+        "join": "{{first}}; {{rest}}",
+        "oneOfTotal": "{{count}} of {{total}} claims does not match the source",
+        "someOfTotal": "{{count}} of {{total}} claims do not match the source",
+        "oneClaim": "{{count}} claim does not match the source",
+        "someClaims": "{{count}} claims do not match the source",
+        "noneMatch": "none of the claims match the source",
+        "shareOnly": "only {{pct}}% of the claims match the source",
+        "notAllMatch": "not all claims match the source",
+        "withMinShare": "{{what}} (at least {{pct}}% must match)",
+        "withMaxCount": "{{what}} (at most {{max}} allowed)",
+        "noClaims": "there was nothing to check",
+        "fewClaims": "only {{count}} claims were found, at least {{min}} are needed",
+        "fewClaimsOne": "only {{count}} claim was found, at least {{min}} are needed",
+        "badFormat": "the result does not have the required format",
+        "sourceChanged": "the source was changed later: {{names}}",
+        "sourceChangedPlain": "a source was changed later",
+        "sourceGone": "the source can no longer be found: {{names}}",
+        "sourceGonePlain": "a source can no longer be found",
+        "fieldShare": "the share of claims that match the source",
+        "fieldUngrounded": "the number of claims that do not match the source",
+        "fieldGrounded": "the number of claims that match the source",
+        "fieldClaims": "the number of claims",
+        "fieldSourceCheck": "the result of the source check",
+        "fieldRound": "the round",
+        "fieldResult": "the result",
+        "fieldPassed": "whether it passed",
+        "fieldOwn": "“{{name}}”",
+        "yes": "yes",
+        "no": "no",
+        "equal": "{{field}} must be “{{value}}”",
+        "notEqual": "{{field}} must not be “{{value}}”",
+        "oneOf": "{{field}} must be one of these: {{value}}",
+        "noneOf": "{{field}} must be none of these: {{value}}",
+        "contains": "{{field}} must contain “{{value}}”",
+        "startsWith": "{{field}} must start with “{{value}}”",
+        "form": "{{field}} does not have the required form",
+        "more": "{{field}} must be more than {{value}}",
+        "atLeast": "{{field}} must be at least {{value}}",
+        "less": "{{field}} must be less than {{value}}",
+        "atMost": "{{field}} must be at most {{value}}",
+        "missing": "{{field}} is missing",
+        "mustBeEmpty": "{{field}} must be empty",
+        "notPassed": "it was not marked as passed",
+        "butIs": "{{rule}} (it is {{actual}})",
+        "anyOf": "at least one of these is needed: {{list}}",
+        "claimDiffers": "{{claim}} ({{difference}})",
+        "thenClaims": "{{first}}. {{rest}}"
       }
     },
     "a2a": {
@@ -6325,7 +6518,7 @@
     "onboarding": {
       "directTitle": "AI model",
       "directReady": "Ready",
-      "directZeroCliNote": "Paste the key of an AI service, or use Ollama on this computer. You can change this later under Models & Keys on the left.",
+      "directZeroCliNote": "Paste the key of an AI service, or use Ollama on this computer. You can change this later under Model Routing Center on the left.",
       "addAnotherProvider": "Add another",
       "connectApiKeyOrOllama": "Connect a model",
       "blueprint": {
@@ -6342,8 +6535,8 @@
       "launch": {
         "blueprintWithBotsToast": "Deployed “{{name}}” ({{units}} units, {{bots}} employees).",
         "blueprintBotsOnlyToast": "Created {{bots}} starter employees for “{{name}}”.",
-        "chiefSkippedNoModel": "No employee was hired yet, because no AI model is connected. Connect one under Models & Keys, then hire on the home page.",
-        "fabricNotReadyNotice": "No AI model is connected yet, so employees cannot answer. Connect one under Models & Keys.",
+        "chiefSkippedNoModel": "No employee was hired yet, because no AI model is connected. Connect one under Model Routing Center, then hire on the home page.",
+        "fabricNotReadyNotice": "No AI model is connected yet, so employees cannot answer. Connect one under Model Routing Center.",
         "blueprintWithOneUnitOneBotToast": "Deployed “{{name}}” (1 unit, 1 employee).",
         "blueprintWithOneBotToast": "Deployed “{{name}}” ({{units}} units, 1 employee).",
         "blueprintWithOneUnitToast": "Deployed “{{name}}” (1 unit, {{bots}} employees).",
@@ -6837,7 +7030,7 @@
       "filterAll": "All",
       "filterVerified": "Verified",
       "filterPartial": "Partial",
-      "filterUngrounded": "Ungrounded",
+      "filterUngrounded": "Not in the source",
       "producerDirect": "Direct",
       "producerBot": "Employee",
       "producerPipeline": "Workflow",
@@ -6909,7 +7102,11 @@
       "diagnosticsReadyDescription": "Your redacted diagnostic file is ready ({{size}}). Open it locally to review, or report an issue on Pelago GitHub.",
       "diagnosticsOpenedDescription": "You opened the diagnostic file ({{size}}). Share relevant excerpts in a Pelago GitHub Issue, or discard the temporary file.",
       "openGitHubIssue": "Open GitHub Issue",
-      "searchOverviewDescription": "Local-only privacy status and redacted diagnostic bundles."
+      "searchOverviewDescription": "Local-only privacy status and redacted diagnostic bundles.",
+      "searchKeyword": {
+        "bundle": "bundle",
+        "logs": "logs"
+      }
     },
     "blindReview": {
       "title": "Blind-Review Mode (plugin memory isolation)",
@@ -7279,7 +7476,8 @@
       "platformMac": "macOS local desktop control",
       "platformWindows": "Windows desktop UI automation",
       "statusDisabled": "Disabled",
-      "statusEnabled": "Enabled"
+      "statusEnabled": "Enabled",
+      "platformOther": "Desktop automation"
     },
     "deepLink": {
       "botAccessRequestBlocked": "Enable Cloud Compatibility in Settings → Advanced to review cloud bot access requests.",
@@ -7491,6 +7689,7 @@
       "tierAttentionCount": "Decisions ({{count}})",
       "tierItemsCount": "Updates ({{count}})",
       "settleAll": "Settle all ({{count}})",
+      "settleListed": "Mark listed results as read ({{count}})",
       "settleAllTooltip": "Settle all non-blocking updates without touching approvals or decisions (Ctrl/Cmd+Shift+S)",
       "settledAllToast": "Settled {{count}} update(s); decisions preserved.",
       "settledOneToast": "Marked update as read.",
@@ -7552,7 +7751,9 @@
     "mcp": {
       "lostLoginDetail": "Pelago can’t find this tool’s saved sign-in or key on this computer. Sign in again, or enter its key again, in Pelago.",
       "unreadableLoginDetail": "Pelago can’t open this tool’s saved sign-in or key on this computer. Sign in again, or enter its key again, in Connected Tools.",
-      "emptyHint": "Once you connect a tool (MCP), employees can use it directly—for example, querying databases or working with design software. Click \"Add tool\" to get started."
+      "emptyHint": "Once you connect a tool (MCP), employees can use it directly—for example, querying databases or working with design software. Click \"Add tool\" to get started.",
+      "folderHint": "Only for a tool that reads its settings from a folder. Leave it empty otherwise.",
+      "folder": "Folder it starts in"
     },
     "chat": {
       "permissionAskDesc": "Asks before it changes a file or runs a command",
@@ -7742,7 +7943,7 @@
       "policyModel": "The company settings do not allow {{chosen}} here, so this chat uses {{used}}.",
       "policyNoModel": "The company settings do not allow {{chosen}}, and no other connected model is allowed. Change this in Model Routing Center.",
       "employeeAway": "This chat’s employee is paused or gone, so Pelago asks you before every step.",
-      "toolsAway": "These connected tools could not be reached this time: {{names}}",
+      "toolsAway": "Not connected at that time: {{names}}. This matters only if one of them was needed.",
       "tooManyImages": "Only {{count}} images can be sent at once, so the others were left out."
     },
     "suggestions": {
@@ -8016,7 +8217,14 @@
         "openTeam": "Open team",
         "openEmployee": "Open employee",
         "openSettings": "Open settings",
-        "openApproval": "Open approval"
+        "openApproval": "Open approval",
+        "openAgents": "Open program settings",
+        "openAccounts": "Sign in",
+        "openModelRouting": "Open Model Routing Center",
+        "openEmployeeSettings": "Open employee settings",
+        "openSharedTools": "Open shared tools",
+        "openServices": "Reconnect",
+        "openTools": "Open tools"
       },
       "subject": {
         "eventRule": "Event rule “{{name}}”",
@@ -8027,7 +8235,11 @@
         "department": "Department “{{name}}”",
         "employee": "Employee “{{name}}”",
         "delegation": "Delegated task “{{name}}”",
-        "approval": "Approval request “{{name}}”"
+        "approval": "Approval request “{{name}}”",
+        "modelRouting": "Model Routing Center",
+        "externalTool": "Tool “{{name}}”",
+        "webService": "Web service “{{name}}”",
+        "sharedServer": "Server “{{name}}”"
       },
       "problem": {
         "eventRuleMissingEmployee": "The assigned employee is gone, so nobody will handle it when triggered.",
@@ -8051,7 +8263,26 @@
         "dbIntegrityFailed": "Some saved records appear damaged and may fail to open or save. Back up soon.",
         "dbForeignKeyFailed": "Some linked records no longer match up, so certain lists or actions may fail.",
         "dbSchemaNewer": "This data was created by a newer version of Pelago and may not work properly until you update.",
-        "staleWorkflowGateApproval": "This workflow has already ended, so approving this request will have no effect."
+        "staleWorkflowGateApproval": "This workflow has already ended, so approving this request will have no effect.",
+        "automationMissingModel": "Selected model is disabled or missing in Model Routing Center, so it will fail.",
+        "automationInvalidNextRun": "Next run time cannot be calculated, so it will not start on schedule.",
+        "workflowStepMissingModel": "Step “{{step}}” uses a disabled or missing model in Model Routing Center, so it will fail there.",
+        "workflowInvalidNextRun": "Next scheduled run time cannot be calculated, so it will not start on schedule.",
+        "pausedEmployeeBlocksWork": "Paused, so {{count}} scheduled task(s) or workflow(s) will not run.",
+        "employeeProgramMissingMany": "Not installed, affecting {{count}} employees.",
+        "employeeProgramMissingOne": "Not installed, so “{{employee}}” cannot start.",
+        "employeeNotSignedInMany": "Not signed in, affecting {{count}} employees.",
+        "employeeNotSignedInOne": "Not signed in, so “{{employee}}” cannot work.",
+        "employeeModelMissingMany": "Model is disabled or removed, affecting {{count}} employees.",
+        "employeeModelMissingOne": "Model is disabled or removed, so “{{employee}}” cannot run.",
+        "employeeProviderNoKeyMany": "No usable key, affecting {{count}} employees.",
+        "employeeProviderNoKeyOne": "No usable key, so “{{employee}}” cannot send requests.",
+        "companyToolMcpFailed": "Failed its last check or needs sign-in, so employees cannot use it.",
+        "companyToolApiFailed": "Missing key or failed its last check, so calls will fail.",
+        "companyToolServerFailed": "Missing login or failed its last check, so employees cannot connect.",
+        "companyToolGoogleDisconnected": "Account disconnected. Sign in again so employees can use it.",
+        "employeeToolSignInRequiredNamed": "External tool “{{tool}}” needs sign-in before it can run.",
+        "employeeToolSignInRequired": "An external tool needs sign-in before it can run."
       },
       "dbArea": {
         "company-org": "Company and team records",
@@ -8126,6 +8357,121 @@
       "detailId": "Subtask ID",
       "detailModel": "Model",
       "detailFiles": "Changed files"
+    },
+    "nativeChat": {
+      "composer": {
+        "referenceCount_one": "{{count}} reference",
+        "referenceCount_other": "{{count}} references"
+      }
+    },
+    "help": {
+      "docs": "Docs",
+      "github": "GitHub",
+      "restartConfirmTitle": "Restart Pelago?",
+      "restartConfirmDesc": "Work in progress stops. After Pelago opens again, press Resume to go on with it.",
+      "restarting": "Restarting Pelago…",
+      "restartFailed": "Couldn't restart Pelago."
+    },
+    "quotaCard": {
+      "titleRemaining": "Remaining",
+      "titleUsed": "Used quota",
+      "titleEmpty": "Model quota",
+      "groupAria": "Model quota",
+      "topbarEntry": "Quota",
+      "moreCount": "{{count}} more",
+      "moreActionsAria": "More quota actions",
+      "hideAction": "Hide model quota",
+      "hiddenToast": "Model quota hidden. Turn it back on in Settings → Appearance.",
+      "openSettings": "Settings",
+      "visibleServices": "Visible services",
+      "exhaustedShort": "Limit reached",
+      "runningLow": "Running low",
+      "loading": "Loading…",
+      "unavailable": "Unavailable",
+      "retry": "Retry",
+      "retrying": "Retrying…",
+      "signedOut": "Signed out",
+      "signIn": "Sign in",
+      "payAsYouGo": "Pay as you go",
+      "balanceLabel": "Balance",
+      "insufficientBalance": "Insufficient balance",
+      "emptyText": "No model services yet",
+      "addService": "Add service",
+      "resetsNow": "Resets now",
+      "resetsTodayShort": "Resets {{time}}",
+      "resetsAtTitle": "Resets at {{time}}",
+      "viewQuota": "View model quota",
+      "alertLow": "View model quota, {{name}} running low",
+      "alertExhausted": "View model quota, {{name}} limit reached",
+      "ariaMetricRemaining": "{{window}} {{percent}}% remaining",
+      "ariaMetricUsed": "{{window}} {{percent}}% used",
+      "settingTitle": "Show model quota",
+      "settingDesc": "Show the compact model quota card at the bottom of the left sidebar.",
+      "noQuotaNote": "No quota info for your services"
+    },
+    "colleagueReply": {
+      "kind": {
+        "reply": "Reply",
+        "help": "Needs help",
+        "failed": "Not completed",
+        "corrected": "Correction"
+      },
+      "afterReply": "After reply",
+      "waitingFor": "Waiting for {{name}} to reply…",
+      "continuing": "Continuing:",
+      "expand": "Show more",
+      "collapse": "Show less",
+      "spokenReply": "Reply from {{name}}",
+      "spokenHelp": "Help request from {{name}}",
+      "spokenFailed": "Unfinished update from {{name}}",
+      "spokenCorrected": "Corrected report from {{name}}",
+      "jumpToOrigin": "Jump to original message: {{preview}}",
+      "superseded": "Corrected, see below",
+      "canceled": "Canceled, no longer waiting for {{name}}",
+      "imagePlaceholder": "[Image]",
+      "unanswered": {
+        "endedQuestion": "{{name}} did not answer this question.",
+        "endedHandoff": "{{name}} did not take this handoff.",
+        "endedHandoffKept": "{{name}} read the handoff without replying yet; the work is still with {{name}}.",
+        "failed": "{{name}} ran into an error and did not answer: {{reason}}",
+        "failedNoReason": "{{name}} ran into an error and did not answer.",
+        "failedContinues": "{{name}} paused after an error and will continue once the limit resets.",
+        "failedContinuesReason": "{{name}} paused after an error ({{reason}}) and will continue once the limit resets.",
+        "paused": "{{name}} was paused before reading this.",
+        "deleted": "{{name}} was removed before reading this.",
+        "newChat": "{{name}} started a new chat before reading this.",
+        "withdrawn": "This was removed before {{name}} read it.",
+        "chatDeleted": "{{name}}'s chat was deleted before reading this.",
+        "unpaired": "{{name}}'s computer was disconnected before answering.",
+        "notStarted": "{{name}}'s chat did not start, so this message has not been read yet.",
+        "notStartedReason": "{{name}}'s chat did not start ({{reason}}), so this message has not been read yet."
+      }
+    },
+    "taskDone": {
+      "title": "{{name}} finished: {{title}}",
+      "open": "See result"
+    },
+    "toolNeeds": {
+      "signIn": "{{name}} needs you to sign in.",
+      "timedOut": "{{name}} did not answer in time.",
+      "noStartWhy": "{{name}} does not start: {{why}}",
+      "other": "{{name}} does not work.",
+      "keyMissing": "{{name}} has no key yet.",
+      "unreachable": "{{name}} cannot be reached.",
+      "starting": "{{name}} is still starting and connects by itself.",
+      "noStart": "{{name}} does not start.",
+      "toSignIn": "Sign in",
+      "identity": "Another server answers for {{name}} than before.",
+      "notRunning": "{{name}} is not open. Open it and it connects by itself.",
+      "otherWhy": "{{name}} does not work: {{why}}",
+      "keyRefused": "{{name}} does not accept its key.",
+      "openSettings": "Open settings",
+      "signedIn": "You are signed in to {{name}}.",
+      "netBlocked": "{{name}} is on this computer or in your private network. Turn on “Allow private / LAN network access” in its settings.",
+      "noProgramWhy": "The program of {{name}} was not found on this computer: {{why}}",
+      "noProgram": "The program of {{name}} was not found on this computer.",
+      "noFolder": "The folder {{name}} starts in is missing or may not be used.",
+      "badAddress": "The address of {{name}} cannot be used. Enter another one."
     }
   },
   "crashReport": {
@@ -8304,7 +8650,9 @@
         "allEmployees": "All employees",
         "outcome": "Outcome",
         "allOutcomes": "All outcomes",
-        "time": "Time"
+        "time": "Time",
+        "host": "Host",
+        "allHosts": "All hosts"
       },
       "clearFilters": "Clear",
       "todayLabel": "Today",
@@ -8614,7 +8962,7 @@
     "verifyAction": "Verify Presentation",
     "preflightPassed": "Preflight passed ({{slides}} slides, {{citations}} grounded citations)",
     "preflightBlocked": "Preflight blocked: {{errors}} error(s) found before compilation",
-    "ungroundedNumberError": "Slide {{slideId}} contains ungrounded number {{value}} not found in verified sources",
+    "ungroundedNumberError": "Slide {{slideId}} has the number {{value}}, which is not in the checked sources",
     "visualQaPassed": "Visual QA passed ({{score}}/100, gate >= {{threshold}})",
     "visualQaFailed": "Visual QA below gate ({{score}}/100, gate >= {{threshold}})",
     "visualQaDegraded": "Visual QA degraded: {{reason}}",

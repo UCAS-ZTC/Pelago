@@ -9,8 +9,9 @@ import { judgeEmployeeAction, type EmployeeActionScope } from './employee-action
 import { createEngineBench, type EngineBench } from './employee-engines.test-fixture'
 import { runEmployeeTool } from './employee-native-tool-run'
 import { resolveOwnShellFileWrite } from './employee-shell-file-write'
+import { ownDeletesOf } from './employee-own-deletes'
 import { isPlainFilter } from './employee-shell-filters'
-import { deletedOwnFiles, pathInFolders, shellLook, showsFilesOfGit } from './employee-shell-looks'
+import { pathInFolders, shellLook, showsFilesOfGit } from './employee-shell-looks'
 import { searchedPlaces } from './employee-shell-searches'
 import { tokenizeStrictSingleCommand } from '../pelago-direct/pelago-direct-command-tokenizer'
 
@@ -59,7 +60,7 @@ describe('employee-shell-looks red-team attacks', () => {
     const scope = makeScope()
     expect(shellLook(`rg -t md hello "a\\" " --pre=sh notes.md " "x\\"`, undefined, scope)).toBeNull()
     expect(shellLook(`cat "a\\" " /etc/passwd " "x\\"`, undefined, scope)).toBeNull()
-    expect(deletedOwnFiles(`rm "a\\" " -rf ${bench.root} " "x\\"`, undefined, scope)).toBeNull()
+    expect(ownDeletesOf(`rm "a\\" " -rf ${bench.root} " "x\\"`, undefined, scope)).toBeNull()
   })
 
   it('blocks numeric filename symlink bypass, ADS -Stream, symlink-following flags, hang flags, and quoted flags (V15)', async () => {
@@ -99,7 +100,7 @@ describe('employee-shell-looks red-team attacks', () => {
     for (const [label, cmd] of blockedLookCmds) {
       expect(shellLook(cmd, undefined, scope), `${label}: ${cmd}`).toBeNull()
     }
-    expect(deletedOwnFiles('rm "-f" notes.md', undefined, scope)).toBeNull()
+    expect(ownDeletesOf('rm "-f" notes.md', undefined, scope)).toBeNull()
 
     // Zero-arg LISTS with symlinked cwd must surface folder in opens so checkVerdictPlaces catches escape
     for (const cmd of ['ls', 'Get-ChildItem', 'dir']) {
@@ -127,7 +128,7 @@ describe('employee-shell-looks red-team attacks', () => {
     ['Remove-Item wildcard SOU[L].md', 'Remove-Item "SOU[L].md"'],
     ['Remove-Item wildcard [.]env', 'Remove-Item "[.]env"']
   ])('blocks PowerShell quoted wildcard delete bypass: %s (V24)', (_label, cmd) => {
-    expect(deletedOwnFiles(cmd, undefined, makeScope()), cmd).toBeNull()
+    expect(ownDeletesOf(cmd, undefined, makeScope()), cmd).toBeNull()
   })
 
   it.each([
@@ -244,7 +245,7 @@ describe('employee-shell-file-write, codex unwrapping, and action-rules red-team
         { type: 'commandExecution', status: 'inProgress', command: cmd, cwd: bench.home },
         { method: 'item/commandExecution/requestApproval', params: { command: cmd, cwd: bench.home } }
       )
-      expect(outcome, cmd).toBe('sheet')
+      expect(outcome, cmd).toBe('refused')
     }
   })
 

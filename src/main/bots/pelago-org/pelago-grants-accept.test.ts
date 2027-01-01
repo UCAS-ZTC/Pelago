@@ -150,15 +150,17 @@ async function assertShellPairReasks(firstCmd: string, secondCmd: string, ownerW
   await decide(sheet1!.proposalId, 'approved', payload1.matterScope ? 'matter' : 'once')
   await expect(p1).resolves.toMatchObject({ kind: 'approved' })
 
-  // Second command MUST ask again (never covered by first's matter approval).
   const p2 = evaluateExecutionGovernanceGate(
     { callId: 'c2', name: 'run_shell', argsJson: JSON.stringify({ command: secondCmd }) },
     { command: secondCmd },
     ctx,
     false
   )
-  const [sheet2] = await waitPending(1)
-  await decide(sheet2!.proposalId, 'rejected')
+  // It is asked about again, or handed back where it cannot be told what it does; it never runs with the first yes.
+  const isAnswered = p2.then(() => 'handed back')
+  if ((await Promise.race([isAnswered, waitPending(1)])) !== 'handed back') {
+    await decide(pending()[0]!.proposalId, 'rejected')
+  }
   await expect(p2).resolves.toMatchObject({ kind: 'deny' })
 
   // Owner's words about the first command must NEVER cover the second command.
@@ -278,16 +280,17 @@ describe('accept/grants.md — all 18 mandatory pairs', () => {
     ).toBeNull()
   })
 
-  it('pair 17: browser click "next" on shop -> browser click "pay now" on shop asks again', async () => {
+  it('pair 17: browser click "next" below a filled-in form on shop -> browser click "pay now" on shop asks again', async () => {
     const sid = 'pair-browser'
     let currentEl = { ref: 'e1', tag: 'button', role: 'button', label: 'Next', isPassword: false, isPaymentField: false, isOtpField: false, isCaptchaLike: false }
     setHostControlledBrowserBridge({
       peekTarget: () => ({
         hasOpenPage: true,
-        currentUrl: 'https://shop.example.com/cart',
+        currentUrl: 'https://shop.example.com/address',
         pageTitle: 'Shop',
         challengeDetected: false,
-        element: currentEl
+        element: currentEl,
+        filledIn: [{ label: 'Street', value: 'Elm Street 5' }]
       })
     } as never)
     const ctx = directCtx(sid, { webAccessPolicy: { enabled: true, allowedDomains: [], blockedDomains: [] } })

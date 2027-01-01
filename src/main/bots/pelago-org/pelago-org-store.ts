@@ -12,12 +12,7 @@ import type {
   PelagoDelegationUpdatePatch,
   PelagoProposalCreateInput
 } from './pelago-org-store-types'
-export type {
-  PelagoAuditAppendInput,
-  PelagoDelegationCreateInput,
-  PelagoDelegationUpdatePatch,
-  PelagoProposalCreateInput
-} from './pelago-org-store-types'
+export type * from './pelago-org-store-types'
 import {
   openWalDatabase,
   runInWalTransaction,
@@ -66,9 +61,12 @@ import * as deferredEventsQ from './pelago-automation-deferred-events-queries'
 import * as questionQ from './pelago-delegation-question-queries'
 import * as emergencyStopQ from './pelago-automation-emergency-stop-queries'
 import { listDelegationsKeysetRows, type PelagoDelegationsKeysetFilter } from './pelago-delegation-keyset-queries'
+import { queryBriefingFinishedDelegationsRow, type PelagoBriefingDelegationsFilter } from './pelago-delegation-finished-queries'
+import { readDelegationStateRows, readOwnerWaitingRow, readTaskTallyRows, type OwnerWaitingFilter } from './pelago-owner-waiting-queries'
+import * as toolTicketQ from './pelago-tool-ticket-queries'
 import { runPelagoOrgMigrations } from './pelago-org-migrations'
 
-export const PELAGO_ORG_SCHEMA_VERSION = 11
+export const PELAGO_ORG_SCHEMA_VERSION = 13
 export const PELAGO_ORG_WRITE_FLOOR = 5
 
 const ORG_PRUNE_EVERY_WRITES = 100
@@ -147,9 +145,9 @@ export class PelagoOrgStore {
     return this.db.prepare('SELECT * FROM pelago_governance_audit ORDER BY created_at DESC, rowid DESC LIMIT ?').all(Math.max(1, Math.min(200, limit))).map(auditRowToRecord)
   }
 
-  /** The latest file changes one employee made, newest first. */
+  /** The latest file changes one employee made, newest first; not those it only saw. */
   listFileAuditsBy(botId: string, limit = 50): PelagoGovernanceAuditRecord[] {
-    return this.db.prepare("SELECT * FROM pelago_governance_audit WHERE actor_bot_id = ? AND after_json LIKE '{\"kind\":\"exec_file_after\"%' ORDER BY created_at DESC, rowid DESC LIMIT ?").all(botId, Math.max(1, Math.min(200, limit))).map(auditRowToRecord)
+    return this.db.prepare("SELECT * FROM pelago_governance_audit WHERE actor_bot_id = ? AND after_json LIKE '{\"kind\":\"exec_file_after\"%' AND after_json NOT LIKE '%\"isObserved\":true%' ORDER BY created_at DESC, rowid DESC LIMIT ?").all(botId, Math.max(1, Math.min(200, limit))).map(auditRowToRecord)
   }
 
   /** Recent file write/delete audits across all actors, newest first (rowid breaks same-ms ties). */
@@ -223,6 +221,10 @@ export class PelagoOrgStore {
   })
   listDelegations = (filter: { botId?: string; batchId?: string; parentDelegationId?: string; activeOnly?: boolean; limit?: number } = {}) => listDelegationRows(this.db, filter)
   listDelegationsKeyset = (filter: PelagoDelegationsKeysetFilter = {}) => listDelegationsKeysetRows(this.db, filter)
+  queryBriefingDelegations = (filter: PelagoBriefingDelegationsFilter) => queryBriefingFinishedDelegationsRow(this.db, filter)
+  readOwnerWaiting = (filter: OwnerWaitingFilter) => readOwnerWaitingRow(this.db, filter)
+  readTaskTallies = () => readTaskTallyRows(this.db)
+  readDelegationStates = (ids: readonly string[]) => readDelegationStateRows(this.db, ids)
   readBotDelegationChatStates = (botId: string): BotDelegationChatStates => readBotDelegationChatStatesRow(this.db, botId)
   listBatchDelegations = (scope: { batchId: string; issuerBotId: string | null; parentDelegationId: string | null }) => listBatchDelegationsRow(this.db, scope)
   claimBatchNotification = (scope: { batchId: string; issuerBotId: string | null; parentDelegationId: string | null; now?: number; delegationIds?: readonly string[] }) => this.write(() => claimBatchNotificationRow(this.db, scope))
@@ -310,4 +312,11 @@ export class PelagoOrgStore {
     emergencyStopQ.listPendingDeferredEventsByReasonPrefixRow(this.db, reasonPrefix)
   markDeferredEventsReplayedByIds = (ids: readonly number[], now = Date.now()) =>
     this.write(() => emergencyStopQ.markDeferredEventsReplayedByIdsRow(this.db, ids, now))
+  saveToolTicket = (row: Parameters<typeof toolTicketQ.saveToolTicketRow>[1]) => this.write(() => toolTicketQ.saveToolTicketRow(this.db, row))
+  markToolTicketDelivered = (ticketId: string, now = Date.now()) => this.write(() => toolTicketQ.markToolTicketDeliveredRow(this.db, ticketId, now))
+  listUndeliveredToolTickets = () => toolTicketQ.listUndeliveredToolTicketRows(this.db)
+  saveToolEntranceKey = (input: toolTicketQ.ToolEntranceKeyRow & { keyHash: string }, now = Date.now()) => this.write(() => toolTicketQ.saveToolEntranceKeyRow(this.db, input, now))
+  findToolEntranceKey = (keyHash: string) => toolTicketQ.findToolEntranceKeyRow(this.db, keyHash)
+  readToolEntranceTold = (sessionId: string) => toolTicketQ.readToolEntranceToldRow(this.db, sessionId)
+  saveToolEntranceTold = (sessionId: string, told: string) => this.write(() => toolTicketQ.saveToolEntranceToldRow(this.db, sessionId, told))
 }

@@ -235,4 +235,112 @@ describe('NativeChatQuestionCard kept secrets', () => {
     expect(onAnswer).toHaveBeenCalledWith([{ indices: [], other: WORD }])
     expect(mocks.rpc).not.toHaveBeenCalled()
   })
+
+  it('shows Sending and locks controls while saving a secret on submit, ignoring a second click and never re-firing on a later paste', async () => {
+    let releaseKeep: ((value: { refs: string[] }) => void) | null = null
+    const usual = mocks.rpc.getMockImplementation()!
+    let keepCalls = 0
+    mocks.rpc.mockImplementation(async (target, method, params) => {
+      if (method === 'bots.vault.keepSecrets') {
+        keepCalls += 1
+        if (keepCalls === 1) {
+          return await new Promise<{ refs: string[] }>((resolve) => {
+            releaseKeep = resolve
+          })
+        }
+      }
+      return usual(target, method, params)
+    })
+
+    const onAnswer = vi.fn()
+    render(
+      <TooltipProvider>
+        <NativeChatQuestionCard
+          keepSecretsEnabled
+          prompt={{
+            questions: [
+              { question: 'What is the SSH passphrase?', multiSelect: false, options: [] }
+            ]
+          }}
+          onAnswer={onAnswer}
+          onCancel={vi.fn()}
+        />
+      </TooltipProvider>
+    )
+    const field = screen.getByPlaceholderText('Type your answer') as HTMLTextAreaElement
+    fireEvent.change(field, { target: { value: WORD } })
+
+    const submitBtn = screen.getByRole('button', { name: 'Submit' }) as HTMLButtonElement
+    fireEvent.click(submitBtn)
+
+    await waitFor(() => expect(keepCalls).toBe(1))
+    // While saving the secret, the UI must show Sending… and disable the textarea + submit button.
+    const sendingBtn = screen.getByRole('button', { name: 'Sending…' }) as HTMLButtonElement
+    expect(sendingBtn.disabled).toBe(true)
+    expect(field.disabled).toBe(true)
+
+    // Even if another submit trigger arrives while saving (e.g. Enter key or click), it must not queue a stale second submit.
+    fireEvent.keyDown(field, { key: 'Enter', metaKey: true })
+    fireEvent.click(sendingBtn)
+
+    releaseKeep!({ refs: ['k0abcdef'] })
+    await waitFor(() => expect(onAnswer).toHaveBeenCalledTimes(1))
+    expect(onAnswer).toHaveBeenCalledWith([{ indices: [], other: '\u3014Password k0abcdef\u3015' }])
+
+    // A later paste while the card is still mounted must not re-fire any stale queued submit.
+    fireEvent.paste(field, {
+      clipboardData: { getData: (type: string) => (type === 'text/plain' ? KEY_WORD : '') }
+    })
+    await waitFor(() => expect(keepCalls).toBe(2))
+    await waitFor(() => expect(field.disabled).toBe(false))
+    expect(onAnswer).toHaveBeenCalledTimes(1)
+  })
+
+  it('queues a submit triggered while an in-flight paste save finishes and submits once with the masked value', async () => {
+    let releasePasteKeep: ((value: { refs: string[] }) => void) | null = null
+    const usual = mocks.rpc.getMockImplementation()!
+    let keepCalls = 0
+    mocks.rpc.mockImplementation(async (target, method, params) => {
+      if (method === 'bots.vault.keepSecrets') {
+        keepCalls += 1
+        if (keepCalls === 1) {
+          return await new Promise<{ refs: string[] }>((resolve) => {
+            releasePasteKeep = resolve
+          })
+        }
+      }
+      return usual(target, method, params)
+    })
+
+    const onAnswer = vi.fn()
+    render(
+      <TooltipProvider>
+        <NativeChatQuestionCard
+          keepSecretsEnabled
+          prompt={{
+            questions: [
+              { question: 'What is the SSH passphrase?', multiSelect: false, options: [] }
+            ]
+          }}
+          onAnswer={onAnswer}
+          onCancel={vi.fn()}
+        />
+      </TooltipProvider>
+    )
+    const field = screen.getByPlaceholderText('Type your answer') as HTMLTextAreaElement
+    fireEvent.change(field, { target: { value: 'prefix ' } })
+    fireEvent.paste(field, {
+      clipboardData: { getData: (type: string) => (type === 'text/plain' ? WORD : '') }
+    })
+    await waitFor(() => expect(keepCalls).toBe(1))
+
+    fireEvent.click(screen.getByRole('button', { name: 'Submit' }))
+    expect(onAnswer).not.toHaveBeenCalled()
+
+    releasePasteKeep!({ refs: ['k0abcdef'] })
+    await waitFor(() => expect(onAnswer).toHaveBeenCalledTimes(1))
+    expect(onAnswer).toHaveBeenCalledWith([
+      { indices: [], other: 'prefix \u3014Password k0abcdef\u3015' }
+    ])
+  })
 })

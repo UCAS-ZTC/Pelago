@@ -2,6 +2,7 @@ import { memo, useRef } from 'react'
 import type { AgentSessionAccountKind } from '../../../../../../shared/agent-session/failures/agent-session-availability'
 import type { NativeChatRewindSurface } from '../actions/use-native-chat-rewind-host'
 import type { NativeChatForkRowAction } from '../actions/use-native-chat-fork'
+import { nativeChatReviewReminder, NativeChatReviewReminderRow } from './NativeChatReviewReminderRow'
 import { NativeChatUserMessageRow } from './NativeChatUserMessageRow'
 import { NativeChatAgentMessageCard } from './NativeChatAgentMessageCard'
 import { NativeChatAssistantMessageRow } from './NativeChatAssistantMessageRow'
@@ -40,6 +41,10 @@ import {
   NativeChatGalleryMessageContext,
   nativeChatGalleryMessageId
 } from '../../media/images/gallery/native-chat-image-gallery-context'
+import type {
+  NativeChatColleagueOriginLink,
+  NativeChatColleagueThread
+} from '../../conversation/slots/native-chat-colleague-thread-types'
 
 /** Unconfirmed sending status or a failed-delivery notice with an optional dismissal. */
 export type NativeChatDeliveryNotice =
@@ -101,6 +106,10 @@ export type MessageRowProps = {
   foldedTools?: boolean
   /** All messages in this work run, message first; preserve row identity when a message becomes a run. */
   workRun?: readonly NativeChatMessage[]
+  colleagueThread?: NativeChatColleagueThread
+  colleagueOriginLink?: NativeChatColleagueOriginLink
+  turnExpanded?: boolean
+  onJumpToMessage?: (messageId: string) => void
 }
 
 function rowHasContent(content: ReturnType<typeof deriveNativeChatRowContent>): boolean {
@@ -154,7 +163,13 @@ function MessageRowContent(props: MessageRowProps): React.JSX.Element | null {
   const { scrollToTop, returnToView } = useNativeChatRowNavigation(rowRef, onScrollMessageToTop)
 
   // Return after all hooks to preserve hook order when content disappears.
-  if (run === undefined && !rowHasContent(content) && !isNativeChatOrcaCard(message)) {
+  if (
+    run === undefined &&
+    !rowHasContent(content) &&
+    !isNativeChatOrcaCard(message) &&
+    props.colleagueThread === undefined &&
+    props.colleagueOriginLink === undefined
+  ) {
     return null
   }
 
@@ -240,6 +255,15 @@ function MessageRowContent(props: MessageRowProps): React.JSX.Element | null {
           note={message.botItemNote}
           timestamp={message.timestamp ?? undefined}
         />
+      </div>
+    )
+  }
+
+  const reminder = nativeChatReviewReminder(message)
+  if (reminder) {
+    return (
+      <div ref={rowRef} data-native-chat-message-id={message.id}>
+        <NativeChatReviewReminderRow reminder={reminder} timestamp={message.timestamp} messageId={message.id} />
       </div>
     )
   }

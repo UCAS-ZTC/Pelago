@@ -2,20 +2,9 @@
 import { EMERGENCY_STOP_ONCE_REASON } from '../../shared/automations/automation-emergency-stop'
 import type { Automation } from '../../shared/automations/automation-definition'
 import { isAutomationOverlapPrevented } from '../../shared/automations/automation-limits'
-import {
-  isFinalAutomationRunStatus,
-  type AutomationDispatchResult,
-  type AutomationPrecheckResult,
-  type AutomationRun
-} from '../../shared/automations/history/automation-run'
-import type { AutomationUsageClient } from '../../shared/backend/backend-service-contract'
+import type { AutomationRun } from '../../shared/automations/history/automation-run'
 import type { AutomationRunFailure } from '../../shared/automations/history/automation-run-failure-copy'
 import type { Store } from '../persistence/loading-store/store'
-import type * as Launch from './launch/automation-launch'
-import type { AutomationRunCompletionWatcher } from './observation/run-completion-watcher'
-import { clearAutomationDispatchTokens } from './ownership/dispatch-tokens'
-import type { AutomationRunTargetResult } from './ownership/run-target-resolution'
-import { writeAutomationRunUsage } from './run-history/run-usage-collection'
 import {
   AutomationOverlapError,
   evaluateScheduledAutomationGuards,
@@ -34,14 +23,18 @@ import type { AutomationRunEvent } from '../../shared/automation-event-triggers'
 import {
   getActiveAutomationRunWatchdog,
   startAutomationRunWatchdog,
+  type ActiveAutomationRunWatchdog,
   type AutomationRunWatchdogDeps
 } from './run-history/automation-run-watchdog'
+import { abortAutomationRunWatch } from './run-history/automation-run-watch-state'
 import { effectiveAutomationForRun } from './automation-trial'
 import { settleRunningTrialsForPausedBot } from './automation-trial-lifecycle'
 import type { AutomationRunWriter } from './run-history/run-writer'
 
 export class AutomationServiceLimitsAdapter {
   private readonly launchingRunIds = new Set<string>()
+  private readonly ownedRunIds = new Set<string>()
+  private readonly ownedWatchdogs = new Map<string, ActiveAutomationRunWatchdog>()
 
   constructor(
     private readonly store: Store,
@@ -54,6 +47,7 @@ export class AutomationServiceLimitsAdapter {
 
   markRunLaunching(runId: string): void {
     this.launchingRunIds.add(runId)
+    this.ownedRunIds.add(runId)
   }
 
   unmarkRunLaunching(runId: string): void {
@@ -131,7 +125,8 @@ export class AutomationServiceLimitsAdapter {
       return false
     }
     try {
-      return (await reader()).stopped
+      const state = await reader()
+      return Boolean(state.stopped || state.unreadable)
     } catch {
       return true
     }
@@ -165,6 +160,7 @@ export class AutomationServiceLimitsAdapter {
 
   onRunDispatched(run: AutomationRun): void {
     this.launchingRunIds.delete(run.id)
+    this.ownedRunIds.add(run.id)
     if (!this.watchdogDeps) {
       return
     }
@@ -174,7 +170,13 @@ export class AutomationServiceLimitsAdapter {
     }
     const effective = effectiveAutomationForRun(automation, run)
     const bot = effective.bot ? this.ports?.findBot?.(effective.bot.botId) ?? null : null
-    startAutomationRunWatchdog({ automation: effective, run, bot, deps: this.watchdogDeps })
+    const watchdog = startAutomationRunWatchdog({
+      automation: effective,
+      run,
+      bot,
+      deps: this.watchdogDeps
+    })
+    this.ownedWatchdogs.set(run.id, watchdog)
   }
 
   /** Runs that were at work when the app closed keep their limits. */
@@ -184,7 +186,23 @@ export class AutomationServiceLimitsAdapter {
 
   onRunFinal(runId: string): void {
     this.launchingRunIds.delete(runId)
+    this.ownedRunIds.delete(runId)
+    this.ownedWatchdogs.get(runId)?.dispose()
+    this.ownedWatchdogs.delete(runId)
     getActiveAutomationRunWatchdog(runId)?.dispose()
+    abortAutomationRunWatch(runId)
+  }
+
+  dispose(): void {
+    this.launchingRunIds.clear()
+    for (const watchdog of this.ownedWatchdogs.values()) {
+      watchdog.dispose()
+    }
+    this.ownedWatchdogs.clear()
+    for (const runId of this.ownedRunIds) {
+      abortAutomationRunWatch(runId)
+    }
+    this.ownedRunIds.clear()
   }
 
   async releaseActiveRunsForBot(botId: string, reason: string): Promise<number> {
@@ -207,106 +225,11 @@ export class AutomationServiceLimitsAdapter {
   }
 }
 
-export async function recordFailedAutomationLaunch(input: {
-  store: Store
-  run: AutomationRun
-  active: boolean
-  error: unknown
-  isCancelledError: (error: unknown) => boolean
-  markDispatchResult: (result: { runId: string; status: 'dispatch_failed'; error: string }) => Promise<unknown>
-}): Promise<void> {
-  const current = input.store
-    .listAutomationRuns(input.run.automationId)
-    .find((r) => r.id === input.run.id)
-  const unlaunched = current?.status === 'pending' || current?.status === 'dispatching'
-  if (unlaunched && input.active && !input.isCancelledError(input.error)) {
-    const message = input.error instanceof Error ? input.error.message : String(input.error)
-    await input.markDispatchResult({
-      runId: input.run.id,
-      status: 'dispatch_failed',
-      error: message
-    })
-  }
-}
-
-export async function dispatchAutomationRequest(input: {
-  store: Store
-  runs: AutomationRunWriter
-  isActive: () => boolean
-  launcher: () => Launch.AutomationLauncher | null
-  botDispatcher: Launch.AutomationBotLauncher | null
-  chatDispatcher: Launch.AutomationLauncher | null
-  resolveTarget: (current: Automation) => AutomationRunTargetResult
-  onRunRefused: ((automation: Automation, error: string) => void) | null
-  onLaunchTimedOut: () => void
-  runPrecheck: () => Promise<AutomationPrecheckResult | null>
-  markDispatchResult: (result: AutomationDispatchResult) => Promise<AutomationRun>
-  watchRun: (dispatched: AutomationRun) => void
-  onRunDispatched: (dispatched: AutomationRun) => void
-  automation: Automation
-  run: AutomationRun
-  target: AutomationRunTargetResult
-}): Promise<AutomationRun> {
-  const { requestAutomationDispatch } = await import('./dispatch/automation-dispatch-request')
-  return requestAutomationDispatch(
-    {
-      store: input.store,
-      runs: input.runs,
-      isActive: input.isActive,
-      launcher: input.launcher,
-      botDispatcher: input.botDispatcher,
-      chatDispatcher: input.chatDispatcher,
-      resolveTarget: input.resolveTarget,
-      ...(input.onRunRefused ? { onRunRefused: input.onRunRefused } : {}),
-      onLaunchTimedOut: input.onLaunchTimedOut,
-      runPrecheck: input.runPrecheck,
-      markDispatchResult: input.markDispatchResult,
-      watchRun: input.watchRun,
-      onRunDispatched: input.onRunDispatched
-    },
-    input.automation,
-    input.run,
-    input.target
-  )
-}
-
-export async function commitAutomationDispatchResult(input: {
-  store: Store
-  runs: AutomationRunWriter
-  limits: AutomationServiceLimitsAdapter
-  completionWatcher: AutomationRunCompletionWatcher | null
-  claudeUsage: AutomationUsageClient | null
-  codexUsage: AutomationUsageClient | null
-  result: AutomationDispatchResult
-  onDefinitionChanged?: () => void
-}): Promise<AutomationRun> {
-  const { run, committed } = await input.runs.commitRun(input.result)
-  if (!committed) {
-    return run
-  }
-  clearAutomationDispatchTokens(run.automationId, run.id)
-  if (!isFinalAutomationRunStatus(run.status)) {
-    if (run.status === 'dispatched') {
-      input.completionWatcher?.watch(run)
-      input.limits.onRunDispatched(run)
-    }
-    return run
-  }
-  input.completionWatcher?.forget(run.id)
-  input.limits.onRunFinal(run.id)
-  // Duplicate completion effects must not recalculate usage with a later attribution window.
-  if (run.usage) {
-    return run
-  }
-  return await writeAutomationRunUsage({
-    store: input.store,
-    runs: input.runs,
-    run,
-    claudeUsage: input.claudeUsage,
-    codexUsage: input.codexUsage
-  })
-}
-
+export {
+  commitAutomationDispatchResult,
+  dispatchAutomationRequest,
+  recordFailedAutomationLaunch
+} from './automation-service-dispatch-helpers'
 export {
   describeServiceScheduledRefusal,
   recordRefusedAutomationById

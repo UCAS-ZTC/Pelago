@@ -30,6 +30,8 @@ import {
   readDirectArgStr,
   resolveFileTargetForAudit
 } from './pelago-direct-tool-exec-audit-preview'
+import { recordSharedFiles, sharedFilesBefore, type SharedFileBefore } from './pelago-direct-shared-shell-gate'
+import { watchSharedFolders, type SharedOutcome, type SharedWatch } from './pelago-direct-shared-watch'
 import { recordServerPostAudit } from './pelago-direct-server-governance'
 import {
   recordVaultProxyPostAudit,
@@ -62,6 +64,9 @@ export type PreExecutionAuditState = {
   }
   gitBefore?: PelagoExecGitBeforeSnapshot | null
   workspaceBefore?: WorkspaceFingerprintSnapshot | null
+  sharedFiles?: SharedFileBefore[]
+  sharedWatch?: SharedWatch
+  sharedOutcome?: SharedOutcome
   /** The workflow plan whose confirmation covered this call. */
   workflowApproval?: WorkflowCallApproval
   /** The standing permission that let this call run without asking. */
@@ -120,10 +125,14 @@ export async function capturePreExecutionAuditState(
     const command = readDirectArgStr(parsedArgs, 'command')
     const cwd = readDirectArgStr(parsedArgs, 'cwd') || undefined
     const gitBefore = await bridge.capturePreGitCommit({ command, worktreeId: ctx.worktreeId, cwd })
-    const workspaceBefore = isAuditSkippedShellCommand(command, ctx, cwd)
-      ? null
-      : await captureWorkspaceFingerprint(ctx.launchDirectory).catch(() => null)
-    return { approvedProposalId, ...standing, gitBefore, workspaceBefore }
+    const isLook = isAuditSkippedShellCommand(command, ctx, cwd)
+    const workspaceBefore = isLook ? null : await captureWorkspaceFingerprint(ctx.launchDirectory).catch(() => null)
+    const sharedFiles = await sharedFilesBefore(command, cwd, ctx).catch(() => [])
+    const sharedWatch = isLook ? null : await watchSharedFolders(command, cwd, ctx, sharedFiles).catch(() => null)
+    return {
+      approvedProposalId, ...standing, gitBefore, workspaceBefore, sharedFiles,
+      ...(sharedWatch ? { sharedWatch } : {})
+    }
   }
 
   return { approvedProposalId, ...(workflowApproval ? { workflowApproval } : {}), ...standing }
@@ -263,6 +272,9 @@ export async function recordPostExecutionAudit(
   }
 
   if (call.name === 'run_shell') {
+    await recordSharedFiles(pre.sharedFiles ?? [], ctx, {
+      callId: call.callId, approvedProposalId: pre.approvedProposalId, ownerSaidSo: pre.ownerSaidSo
+    })
     const command = readDirectArgStr(parsedArgs, 'command')
     if (!outcome.isError && !outcome.interrupted && pre.gitBefore) {
       const recordedGit = await bridge.recordGitCommitAudit({
@@ -289,7 +301,8 @@ export async function recordPostExecutionAudit(
       details: {
         command, cwd: readDirectArgStr(parsedArgs, 'cwd') || undefined, isError: outcome.isError,
         ...(outcome.interrupted ? { interrupted: true } : {}),
-        ...(workspaceChanges ? { workspaceChanges } : {})
+        ...(workspaceChanges ? { workspaceChanges } : {}),
+        ...(pre.sharedOutcome ? { sharedFolderWhileItRan: pre.sharedOutcome } : {})
       },
       approvedProposalId: pre.approvedProposalId, standingPermission: pre.standingPermission,
       ownerSaidSo: pre.ownerSaidSo, extraSecrets: ctx.secrets

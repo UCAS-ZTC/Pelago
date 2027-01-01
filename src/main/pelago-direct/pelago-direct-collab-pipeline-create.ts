@@ -15,6 +15,7 @@ import {
   resolveHostDigestLocale
 } from '../bots/pelago-org/pelago-operating-digest-labels'
 import { ownerIsAskingInChat } from '../bots/pelago-org/pelago-unattended-work'
+import { hasTurnReadExternalContent } from './pelago-direct-turn-external-reads'
 import { PELAGO_MAX_SCHEDULED_PIPELINES } from '../bots/pelago-pipelines/pelago-pipeline-scheduler'
 import { pipelineUpsertScope } from '../bots/pelago-pipelines/pelago-pipeline-upsert-scope'
 import { handInWorkflowPlan } from '../bots/pelago-pipelines/pelago-workflow-draft-save'
@@ -132,7 +133,10 @@ async function assertMayPropose(
     isOwnerCaller: false,
     callerBot,
     turnActsForOwner: true,
-    ownerIsAsking: ownerIsAskingInChat(runtime, sessionId, activeDelegation),
+    ownerIsAsking: ownerIsAskingInChat(runtime, sessionId, activeDelegation, {
+      forSelfWorkflowCreate: true,
+      turnReadExternalContent: hasTurnReadExternalContent(sessionId)
+    }),
     bots: runtime.bots.list(),
     departments,
     policy: defaults?.governancePolicy ?? 'approval',

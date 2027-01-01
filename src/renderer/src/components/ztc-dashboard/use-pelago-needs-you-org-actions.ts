@@ -71,39 +71,55 @@ export function usePelagoNeedsYouOrgActions({
     )
   }
 
-  const runDecision = async (key: string, successToast: string, execute: () => Promise<unknown>) => {
+  const runDecision = async (
+    key: string,
+    successToast: string,
+    execute: () => Promise<unknown>
+  ): Promise<boolean> => {
     if (busyIdsRef.current.has(key)) {
-      return
+      return false
     }
     markBusy(key, true)
+    let ok = false
     await runWithFinally(
       async () => {
         try {
           await execute()
           await onRefreshOrg()
           toast.success(successToast)
+          ok = true
         } catch (err) {
           await reportApprovalError(err)
         }
       },
       () => markBusy(key, false)
     )
+    return ok
   }
 
   const decideProposal = (
     proposalId: string,
     decision: 'approved' | 'rejected',
     expectedScreenAskId?: string,
-    scope?: PelagoApprovalScope
+    scope?: PelagoApprovalScope,
+    extra?: { note?: string; keep?: number[] }
   ) => {
     const proposal = orgState?.pendingProposals.find((entry) => entry.proposalId === proposalId)
     const gate = proposal ? (workflowGateAsk(proposal, t) ?? companyToolAsk(proposal, t)) : null
+    const trimmedNote = extra?.note?.trim()
     return runDecision(
       `approval:${proposalId}`,
       approvalDecidedWords({ decision, scope, gate }, t),
       () =>
         decidePelagoProposal(
-          { proposalId, decision, expectedScreenAskId, ...(scope ? { scope } : {}) },
+          {
+            proposalId,
+            decision,
+            expectedScreenAskId,
+            ...(scope ? { scope } : {}),
+            ...(trimmedNote ? { note: trimmedNote } : {}),
+            ...(extra?.keep ? { keep: extra.keep } : {})
+          },
           target
         )
     )

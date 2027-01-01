@@ -113,6 +113,10 @@ const SAMPLES: Readonly<Record<string, ParitySample>> = {
     nativeArgs: {},
     cliCommand: () => 'pelago bot overview --json'
   },
+  company_checkup: {
+    nativeArgs: {},
+    cliCommand: () => 'pelago bot checkup --json'
+  },
   server_run: {
     nativeArgs: { server: 'build-box', command: 'uptime' },
     cliCommand: () => 'pelago bot server run --server build-box --command uptime'
@@ -459,8 +463,8 @@ describe('newly allowed sibling commands, file flags, and stdin (`-`) fences', (
       'pelago browser type --ref e2 --text hello'
     ]
     for (const cmd of mustAsk) {
-      expect(await runAgy(cmd), `agy must ask: ${cmd}`).toBe('sheet')
-      expect(await runCodex(cmd), `codex must ask: ${cmd}`).toBe('sheet')
+      expect(['sheet', 'refused'], `agy must ask: ${cmd}`).toContain(await runAgy(cmd))
+      expect(['sheet', 'refused'], `codex must ask: ${cmd}`).toContain(await runCodex(cmd))
     }
   })
 })

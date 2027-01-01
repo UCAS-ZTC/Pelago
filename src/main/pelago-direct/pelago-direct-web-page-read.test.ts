@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { matterScopeForRequest } from './pelago-direct-matter-scope'
+import { matterScopeForRequest } from './pelago-direct-matter-scope.test-fixture'
 import { isWebPageRead } from './pelago-direct-web-page-read'
 
 /** As an employee on Antigravity wrote them while looking for the date of one news item. */

@@ -18,6 +18,9 @@ import {
   parsePositiveOrderClause,
   parseStrictDeleteClause
 } from './pelago-owner-said-so-grammar'
+import { ownerNamedCommand } from './pelago-owner-said-so-command'
+import { matchQuestionPairedRelativeDelete, questionLists } from './pelago-owner-said-so-questions'
+import { ownerNamedServerWork, type OwnerServerWork } from './pelago-owner-said-so-server'
 
 export { hasNegationOrHoldOrQuestion, stripQuotedAndCodeBlocks }
 
@@ -26,6 +29,12 @@ export type OwnerVerifiedMessage = {
   sessionId: string
   text: string
   observedAt?: number
+  /** When this message is the owner's verified answer to a question card or delegation_ask. */
+  questionContext?: string
+  /** The choices of that one question, in the order the owner saw them. */
+  questionOptions?: readonly string[]
+  /** Answered by choosing what the employee wrote: counts for the files of that question alone. */
+  isTicked?: boolean
 }
 
 export type OwnerSaidSoGitPushSpec = {
@@ -64,6 +73,9 @@ export type OwnerSaidSoActionRequest = {
   isPayment?: boolean
   isLastingDelete?: boolean
   gitPush?: OwnerSaidSoGitPushSpec
+  serverWork?: OwnerServerWork
+  /** A command that has no other name than itself: the owner has to have written it out. */
+  commandLine?: string
 }
 
 export type OwnerSaidSoApproval = {
@@ -221,6 +233,28 @@ export function matchOwnerSaidSo(
     if (hasNegationOrHoldOrQuestion(clean, request.actionKind)) {
       return null
     }
+    if (
+      msg.questionContext &&
+      matchQuestionPairedRelativeDelete(clean, msg.questionContext, request, msg.questionOptions)
+    ) {
+      return {
+        messageId: msg.messageId,
+        sessionId: msg.sessionId,
+        excerpt: clean.replace(/\s+/g, ' ').trim().slice(0, 120),
+        boundary: request.boundary,
+        ...(request.destination ? { destination: request.destination } : {})
+      }
+    }
+    if (msg.isTicked) {
+      if (request.isLastingDelete && questionLists(msg.questionContext ?? '', request)) {
+        return null
+      }
+      continue
+    }
+    const byCommand = request.commandLine ? ownerNamedCommand(clean, request.commandLine) : false
+    if (byCommand === null) {
+      return null
+    }
     const masked = maskInlineQuotes(clean, targetTokens)
     const clauses = splitIntoClauses(masked)
     if (hasTargetExclusionOrReservation(clauses, targetTokens)) {
@@ -235,11 +269,21 @@ export function matchOwnerSaidSo(
     ) {
       continue
     }
-    const matched = clauses.some(
-      (_, idx) =>
-        clauseSatisfiesRequest(clauses, idx, masked, request) && !wantsWordBeforeOrder(clauses, idx)
-    )
+    const isOrdered = (): boolean =>
+      clauses.some(
+        (_, idx) =>
+          clauseSatisfiesRequest(clauses, idx, masked, request) && !wantsWordBeforeOrder(clauses, idx)
+      )
+    const matched =
+      byCommand ||
+      (request.serverWork
+        ? ownerNamedServerWork(masked, request.serverWork)
+        : !request.commandLine && isOrdered())
     if (!matched) {
+      // What was said before the question is settled by the answer to it.
+      if (request.isLastingDelete && msg.questionContext && questionLists(msg.questionContext, request)) {
+        return null
+      }
       continue
     }
     return {

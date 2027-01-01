@@ -91,7 +91,10 @@ export function useAppThemePaint(options?: UseAppThemePaintOptions): AppThemePai
   const rawSelected = useAppStore((s) =>
     requestedDark ? s.settings?.pluginAppThemeDark : s.settings?.pluginAppThemeLight
   )
-  const selected = resolveCanonicalBuiltInNebulaSelection(rawSelected) ? null : rawSelected
+  const selected =
+    builtInPalette !== 'classic' && resolveCanonicalBuiltInNebulaSelection(rawSelected)
+      ? null
+      : rawSelected
   const pluginThemes = usePluginThemes()
   const matchTerminal = selected === MATCH_TERMINAL_APP_THEME
   const terminalTheme = useTerminalAppTheme(matchTerminal)
@@ -156,7 +159,10 @@ export function applyStartupAppTheme(settings: GlobalSettings | null): void {
 
   const requestedDark = resolveDocumentTheme(settings?.theme ?? 'system')
   const rawSelected = requestedDark ? settings?.pluginAppThemeDark : settings?.pluginAppThemeLight
-  const selected = resolveCanonicalBuiltInNebulaSelection(rawSelected) ? null : rawSelected
+  const selected =
+    palette !== 'classic' && resolveCanonicalBuiltInNebulaSelection(rawSelected)
+      ? null
+      : rawSelected
   const slot = requestedDark ? 'dark' : 'light'
   let snapshotMap: AppliedPluginAppThemeSnapshotMap | null = null
   try {

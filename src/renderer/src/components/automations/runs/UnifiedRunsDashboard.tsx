@@ -3,56 +3,32 @@ import React, { useDeferredValue, useMemo, useRef, useState } from 'react'
 import { AlertCircle, Search, X } from 'lucide-react'
 import { RailPageBody, RailPageNotice, RAIL_PAGE_GUTTER_X } from '@/components/rail-page/RailPage'
 import { RailPageSearch } from '@/components/rail-page/RailPageSearch'
-import { RailPageFilterButton, RailPageToolbar } from '@/components/rail-page/RailPageToolbar'
+import { RailPageToolbar } from '@/components/rail-page/RailPageToolbar'
 import { Button } from '@/components/ui/button'
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuRadioGroup,
-  DropdownMenuRadioItem,
-  DropdownMenuSeparator,
-  DropdownMenuSub,
-  DropdownMenuSubContent,
-  DropdownMenuSubTrigger,
-  DropdownMenuTrigger
-} from '@/components/ui/dropdown-menu'
 import { Input } from '@/components/ui/input'
 import { useTranslate } from '@/i18n/use-translate'
 import { cn } from '@/lib/class-names'
 import type { Bot } from '../../../../../shared/bot-types'
-import {
-  UNIFIED_RUN_KINDS,
-  UNIFIED_RUN_OUTCOMES,
-  UNIFIED_RUN_TIME_RANGES,
-  type UnifiedRunItem,
-  type UnifiedRunKind,
-  type UnifiedRunOutcome,
-  type UnifiedRunTimeRange,
-  type UnifiedRunTodaySummary
+import type {
+  UnifiedRunItem,
+  UnifiedRunTodaySummary
 } from '../../../../../shared/automations/unified-run-history'
-import { unifiedRunKindLabel, unifiedRunOutcomeLabel } from './UnifiedRunOutcomeCell'
+import type { AutomationListRow } from '../listing/automation-list-row-identity'
+import { unifiedRunKindLabel } from './UnifiedRunOutcomeCell'
+import { UnifiedRunsFiltersMenu } from './UnifiedRunsFiltersMenu'
 import { UnifiedRunsTable } from './UnifiedRunsTable'
 import type { UnifiedRunsFilterState, UnifiedRunsHostError } from './use-unified-runs-dashboard'
+import type { UnifiedRunsHostOption } from './use-unified-runs-hosts'
 
-function timeRangeLabel(range: UnifiedRunTimeRange, t: ReturnType<typeof useTranslate>): string {
-  switch (range) {
-    case 'all':
-      return t('automations.unifiedRuns.time.all', 'All time')
-    case 'today':
-      return t('automations.unifiedRuns.time.today', 'Today')
-    case '24h':
-      return t('automations.unifiedRuns.time.24h', 'Last 24 hours')
-    case '7d':
-      return t('automations.unifiedRuns.time.7d', 'Last 7 days')
-    case '30d':
-      return t('automations.unifiedRuns.time.30d', 'Last 30 days')
-  }
-}
+const EMPTY_HOST_OPTIONS: readonly UnifiedRunsHostOption[] = []
+const EMPTY_AUTOMATION_ROWS: readonly AutomationListRow[] = []
 
 export function UnifiedRunsDashboard({
   tabs,
   notice,
   bots,
+  rows = EMPTY_AUTOMATION_ROWS,
+  hostOptions = EMPTY_HOST_OPTIONS,
   items,
   todaySummary,
   sourceErrors,
@@ -67,6 +43,8 @@ export function UnifiedRunsDashboard({
   tabs: React.ReactNode
   notice: React.ReactNode
   bots: readonly Bot[]
+  rows?: readonly AutomationListRow[]
+  hostOptions?: readonly UnifiedRunsHostOption[]
   items: readonly UnifiedRunItem[]
   todaySummary: UnifiedRunTodaySummary
   sourceErrors: readonly UnifiedRunsHostError[]
@@ -109,7 +87,8 @@ export function UnifiedRunsDashboard({
     (filters.kind !== 'all' ? 1 : 0) +
     (filters.botId !== 'all' ? 1 : 0) +
     (filters.outcome !== 'all' ? 1 : 0) +
-    (filters.timeRange !== 'all' ? 1 : 0)
+    (filters.timeRange !== 'all' ? 1 : 0) +
+    (filters.hostId && filters.hostId !== 'all' ? 1 : 0)
   const hasAnyFilter = activeFilterCount > 0 || filters.query.trim().length > 0
 
   const toggleQuickOutcome = (target: 'needs_owner' | 'failed'): void => {
@@ -126,6 +105,7 @@ export function UnifiedRunsDashboard({
       botId: 'all',
       outcome: 'all',
       timeRange: 'all',
+      hostId: 'all',
       query: ''
     })
   }
@@ -163,106 +143,13 @@ export function UnifiedRunsDashboard({
               ) : null}
             </Button>
 
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <RailPageFilterButton activeCount={activeFilterCount} />
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end">
-                <DropdownMenuSub>
-                  <DropdownMenuSubTrigger>
-                    {t('automations.unifiedRuns.filter.kind', 'Type')}
-                  </DropdownMenuSubTrigger>
-                  <DropdownMenuSubContent>
-                    <DropdownMenuRadioGroup
-                      value={filters.kind}
-                      onValueChange={(value) =>
-                        onFiltersChange({ ...filters, kind: value as UnifiedRunKind | 'all' })
-                      }
-                    >
-                      <DropdownMenuRadioItem value="all">
-                        {t('automations.unifiedRuns.filter.allKinds', 'All types')}
-                      </DropdownMenuRadioItem>
-                      {UNIFIED_RUN_KINDS.map((kind) => (
-                        <DropdownMenuRadioItem key={kind} value={kind}>
-                          {unifiedRunKindLabel(kind, t)}
-                        </DropdownMenuRadioItem>
-                      ))}
-                    </DropdownMenuRadioGroup>
-                  </DropdownMenuSubContent>
-                </DropdownMenuSub>
-
-                <DropdownMenuSub>
-                  <DropdownMenuSubTrigger>
-                    {t('automations.unifiedRuns.filter.employee', 'Employee')}
-                  </DropdownMenuSubTrigger>
-                  <DropdownMenuSubContent>
-                    <div className="scrollbar-sleek max-h-72 overflow-y-auto">
-                      <DropdownMenuRadioGroup
-                        value={filters.botId}
-                        onValueChange={(value) => onFiltersChange({ ...filters, botId: value })}
-                      >
-                        <DropdownMenuRadioItem value="all">
-                          {t('automations.unifiedRuns.filter.allEmployees', 'All employees')}
-                        </DropdownMenuRadioItem>
-                        {employeeOptions.map((emp) => (
-                          <DropdownMenuRadioItem key={emp.id} value={emp.id}>
-                            {emp.name}
-                          </DropdownMenuRadioItem>
-                        ))}
-                      </DropdownMenuRadioGroup>
-                    </div>
-                  </DropdownMenuSubContent>
-                </DropdownMenuSub>
-
-                <DropdownMenuSub>
-                  <DropdownMenuSubTrigger>
-                    {t('automations.unifiedRuns.filter.outcome', 'Outcome')}
-                  </DropdownMenuSubTrigger>
-                  <DropdownMenuSubContent>
-                    <DropdownMenuRadioGroup
-                      value={filters.outcome}
-                      onValueChange={(value) =>
-                        onFiltersChange({
-                          ...filters,
-                          outcome: value as UnifiedRunOutcome | 'all'
-                        })
-                      }
-                    >
-                      <DropdownMenuRadioItem value="all">
-                        {t('automations.unifiedRuns.filter.allOutcomes', 'All outcomes')}
-                      </DropdownMenuRadioItem>
-                      {UNIFIED_RUN_OUTCOMES.map((outcome) => (
-                        <DropdownMenuRadioItem key={outcome} value={outcome}>
-                          {unifiedRunOutcomeLabel(outcome, t)}
-                        </DropdownMenuRadioItem>
-                      ))}
-                    </DropdownMenuRadioGroup>
-                  </DropdownMenuSubContent>
-                </DropdownMenuSub>
-
-                <DropdownMenuSeparator />
-
-                <DropdownMenuSub>
-                  <DropdownMenuSubTrigger>
-                    {t('automations.unifiedRuns.filter.time', 'Time')}
-                  </DropdownMenuSubTrigger>
-                  <DropdownMenuSubContent>
-                    <DropdownMenuRadioGroup
-                      value={filters.timeRange}
-                      onValueChange={(value) =>
-                        onFiltersChange({ ...filters, timeRange: value as UnifiedRunTimeRange })
-                      }
-                    >
-                      {UNIFIED_RUN_TIME_RANGES.map((range) => (
-                        <DropdownMenuRadioItem key={range} value={range}>
-                          {timeRangeLabel(range, t)}
-                        </DropdownMenuRadioItem>
-                      ))}
-                    </DropdownMenuRadioGroup>
-                  </DropdownMenuSubContent>
-                </DropdownMenuSub>
-              </DropdownMenuContent>
-            </DropdownMenu>
+            <UnifiedRunsFiltersMenu
+              filters={filters}
+              activeFilterCount={activeFilterCount}
+              employeeOptions={employeeOptions}
+              hostOptions={hostOptions}
+              onFiltersChange={onFiltersChange}
+            />
 
             {hasAnyFilter ? (
               <Button
@@ -391,6 +278,7 @@ export function UnifiedRunsDashboard({
 
         <UnifiedRunsTable
           items={items}
+          rows={rows}
           loading={loading}
           loadingMore={loadingMore}
           hasMore={hasMore}

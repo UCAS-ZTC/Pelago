@@ -21,6 +21,7 @@ import {
   readPipelineEvalPath,
   resolvePipelineConditionForEvalRoot
 } from './pelago-pipeline-condition-eval'
+import { failedPipelineConditions } from './pelago-pipeline-failed-conditions'
 import {
   aggregateVerificationSummaries,
   evaluateGroundingGate,
@@ -252,6 +253,10 @@ export async function evaluatePipelineGate(
     const condOk = evaluatePipelineJsonCondition(gate.condition, evalRoot)
     const passed = missingKeys.length === 0 && condOk
     const keysJoined = missingKeys.join(', ')
+    const secrets = condOk ? [] : await collectActiveModelFabricVaultSecrets().catch(() => [])
+    const failedConditions = failedPipelineConditions(gate.condition, evalRoot, (raw) =>
+      scrubDirectToolText(raw, secrets)
+    )
     return {
       gateKind: 'json_path',
       passed,
@@ -262,6 +267,7 @@ export async function evaluatePipelineGate(
           : 'JSON condition evaluated to false.',
       reasonCode: passed ? 'json_passed' : missingKeys.length > 0 ? 'json_missing_keys' : 'json_failed',
       ...(missingKeys.length > 0 ? { reasonParams: { keys: keysJoined } } : {}),
+      ...(failedConditions.length > 0 ? { failedConditions } : {}),
       evaluatedAt: now
     }
   }

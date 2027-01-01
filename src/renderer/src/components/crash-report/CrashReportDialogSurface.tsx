@@ -1,7 +1,8 @@
-import { useDeferredValue, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Copy, ExternalLink, Github, ShieldCheck } from 'lucide-react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
+import { Checkbox } from '@/components/ui/checkbox'
 import {
   Dialog,
   DialogContent,
@@ -11,6 +12,7 @@ import {
   DialogTitle
 } from '@/components/ui/dialog'
 import { DialogCancel, DialogDisclosure } from '@/components/ui/dialog-parts'
+import { Label } from '@/components/ui/label'
 import { openHelpLink } from '@/components/sidebar/chrome/help-link-open'
 import { useMountedRef } from '@/hooks/useMountedRef'
 import { useIntlLocale, useTranslate } from '@/i18n/use-translate'
@@ -98,6 +100,7 @@ export function CrashReportDialogSurface({
   const intlLocale = useIntlLocale()
   const mountedRef = useMountedRef()
   const [notes, setNotes] = useState('')
+  const [includeDiagnosticLogs, setIncludeDiagnosticLogs] = useState(true)
   const [opening, setOpening] = useState(false)
   const openingRef = useRef(false)
   const openRef = useRef(open)
@@ -106,6 +109,11 @@ export function CrashReportDialogSurface({
     openRef.current = open
     reportIdRef.current = report?.id ?? null
   }, [open, report?.id])
+  useEffect(() => {
+    if (open) {
+      setIncludeDiagnosticLogs(true)
+    }
+  }, [open])
 
   const deferredNotes = useDeferredValue(notes)
   const diagnosticText = useMemo(
@@ -113,7 +121,7 @@ export function CrashReportDialogSurface({
     () => (report ? formatCrashReportText(report, deferredNotes) : ''),
     [deferredNotes, report]
   )
-  const copyCrashReportDetails = useCrashReportCopy(report, notes)
+  const copyCrashReportDetails = useCrashReportCopy(report, notes, includeDiagnosticLogs)
   const isFreezeReport = report?.reason === 'main-thread-hang'
 
   const dismissReportIfNeeded = async (targetReport: CrashReportRecord | null): Promise<void> => {
@@ -149,7 +157,8 @@ export function CrashReportDialogSurface({
         try {
           const result = await window.api.crashReports.copyLatestDiagnostics({
             ...(targetReport ? { reportId: targetReport.id } : {}),
-            notes: capturedNotes
+            notes: capturedNotes,
+            includeDiagnosticLogs
           })
           copied = result.ok
           if (!result.ok && result.error) {
@@ -273,6 +282,23 @@ export function CrashReportDialogSurface({
               {MAX_USER_NOTES_LENGTH.toLocaleString(intlLocale)}
             </div>
           ) : null}
+        </div>
+        <div className="flex items-start gap-2">
+          <Checkbox
+            id="crash-report-attach-diagnostics"
+            checked={includeDiagnosticLogs}
+            onCheckedChange={(checked) => setIncludeDiagnosticLogs(checked === true)}
+            disabled={opening}
+            className="mt-0.5"
+          />
+          <Label htmlFor="crash-report-attach-diagnostics" variant="dialog">
+            {isFreezeReport
+              ? t(
+                  'crashReport.freeze.includeRedacted',
+                  'Include the saved freeze report and recent logs (redacted)'
+                )
+              : t('crashReport.includeRecentLogsRedacted', 'Include recent logs (redacted)')}
+          </Label>
         </div>
         <div className="flex items-start gap-2 rounded-lg border border-border/80 bg-muted/35 px-3 py-2.5 text-xs text-muted-foreground">
           <ShieldCheck className="mt-0.5 size-3.5 shrink-0 text-foreground/75" aria-hidden="true" />

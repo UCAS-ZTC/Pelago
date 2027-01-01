@@ -97,7 +97,6 @@ function renderSidebar() {
         groups={[]}
         activeBotId={null}
         appVersion="0.1.39"
-        statusBarRendered={false}
         onOpenWhatsNew={vi.fn()}
         onOpenFeedback={vi.fn()}
       />

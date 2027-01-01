@@ -35,7 +35,20 @@ export type ShellCommand = {
   isText: boolean
   /** It reads such text from the pipe before it. */
   receivesText: boolean
+  /** It gives a variable another value than before; which one a later line uses cannot be told. */
+  changesVariable?: boolean
 }
+/** Files that hold data and are no program, whoever opens them. */
+const DATA_FILE_RE = /\.(?:txt|log|md|json|jsonl|csv|tsv|xml|ya?ml|docx?|xlsx?|pptx?|pdf|png|jpe?g)$/i
+
+/** The program as it was written, with its folder. A line that only sets a variable starts none, yet what it names
+ *  may be started by a later line that cannot be followed, so only a data file (`$p='notes.txt'`) is left out. */
+export function startedProgram(command: ShellCommand): string {
+  const last = command.values.at(-1)
+  const namesData = command.program === '' && last !== undefined && DATA_FILE_RE.test(last)
+  return namesData && !command.changesVariable ? '' : (last ?? command.program)
+}
+
 export type CommandReading = {
   commands: ShellCommand[]
   /** The line without comments, commit messages, search patterns and file content, whose words are no commands. */
@@ -63,20 +76,23 @@ function fillIn(text: string, variables: Variables): string {
   )
 }
 
-function remember(variables: Variables, name: string, value: string | null): void {
+/** True when it had another value before. */
+function remember(variables: Variables, name: string, value: string | null): boolean {
   const key = name.toLowerCase()
   const known = variables.get(key)
   // Two different values: which one counts depends on what runs.
   const isSettled = known === undefined || known === value
   variables.set(key, isSettled && value !== null && value.length <= MAX_VALUE_LENGTH ? value : null)
+  return !isSettled
 }
 
 /** Splits off the variables that are set, and finds the word that names the program. */
 function startOf(
   words: readonly ShellWord[],
   { source, variables }: Context
-): { values: string[]; first: string; index: number } {
+): { values: string[]; first: string; index: number; changesVariable: boolean } {
   const values: string[] = []
+  let changesVariable = false
   let first = ''
   let lastLeading = ''
   let index = 0
@@ -92,16 +108,17 @@ function startOf(
         first = value
         break
       }
-      remember(variables, name!, plus ? null : fillIn(value!, variables))
+      changesVariable = remember(variables, name!, plus ? null : fillIn(value!, variables)) || changesVariable
       values.push(value!)
     } else if (/^\$[\w:]+$/.test(word) && /^\+?=$/.test(words[index + 1]?.text ?? '')) {
       const value = words[index + 2]
       const isText = value !== undefined && words.length === index + 3 && (value.quoted || !/^[a-z]/i.test(value.text))
-      remember(
-        variables,
-        word.replace(/^\$(?:env:)?/i, ''),
-        isText && words[index + 1]!.text === '=' ? fillIn(value.text, variables) : null
-      )
+      changesVariable =
+        remember(
+          variables,
+          word.replace(/^\$(?:env:)?/i, ''),
+          isText && words[index + 1]!.text === '=' ? fillIn(value.text, variables) : null
+        ) || changesVariable
       if (isText) {
         values.push(value.text)
         index = words.length
@@ -115,7 +132,7 @@ function startOf(
       break
     }
   }
-  return { values, first: first || (/^env$/i.test(lastLeading) ? lastLeading : ''), index }
+  return { values, first: first || (/^env$/i.test(lastLeading) ? lastLeading : ''), index, changesVariable }
 }
 
 function build(raw: RawCommand, context: Context): BuiltCommand {
@@ -154,6 +171,7 @@ function build(raw: RawCommand, context: Context): BuiltCommand {
       (program === 'cat' && args.length === 0 && raw.bodies.length > 0) ||
       (PRINTERS.has(program) && raw.inner.length === 0 && !args.some((arg) => arg.includes('$'))),
     receivesText: false,
+    ...(start.changesVariable ? { changesVariable: true } : {}),
     raw,
     data: raw.inner.length === 0 ? messages : []
   }

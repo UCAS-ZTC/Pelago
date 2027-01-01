@@ -1,4 +1,5 @@
-// Pelago Direct native tools for unified run history (`run_history`) and global emergency stop (`automation_emergency_stop`).
+// Argument parsing and execution bridge for `run_history` and `automation_emergency_stop`;
+// tool definitions live in `src/main/pelago-tools/cards/`.
 import {
   UNIFIED_RUN_KINDS,
   UNIFIED_RUN_OUTCOMES,
@@ -11,29 +12,22 @@ import {
   EMERGENCY_STOP_RESUME_MODES,
   type EmergencyStopResumeMode
 } from '../../shared/automations/automation-emergency-stop'
-import type { ModelFabricIrTool } from '../model-fabric/model-fabric-ir-types'
-import {
-  optBoundedStr,
-  optEnum,
-  optStrArray
-} from './pelago-direct-collab-executor-dev'
+import type { PelagoDirectRunsToolName } from '../pelago-tools'
+import { optBoundedStr, optEnum, optStrArray } from './pelago-direct-collab-executor-dev'
 import type { PelagoDirectCollabCaller, PelagoDirectCollabServices } from './pelago-direct-collab-types'
+
+export type { PelagoDirectRunsToolName }
 
 /** Tools whose result is already written as text for the employee. */
 export const READY_TEXT_TOOLS: ReadonlySet<string> = new Set([
   'pipeline_create',
   'company_tool_add',
   'company_overview',
+  'company_checkup',
   'approval_request',
   'run_history',
   'automation_emergency_stop'
 ])
-
-export const PELAGO_DIRECT_RUNS_TOOL_NAMES = [
-  'run_history',
-  'automation_emergency_stop'
-] as const
-export type PelagoDirectRunsToolName = (typeof PELAGO_DIRECT_RUNS_TOOL_NAMES)[number]
 
 export type GetCollabRunHistoryInput = {
   kinds?: UnifiedRunKind[]
@@ -51,80 +45,6 @@ export type SetCollabEmergencyStopInput = {
   resumeHeldMode?: EmergencyStopResumeMode
   reason?: string
 }
-
-export const PELAGO_DIRECT_RUNS_TOOLS: readonly ModelFabricIrTool[] = [
-  {
-    name: 'run_history',
-    description:
-      'Read-only unified list of automatic runs (scheduled tasks, event triggers, workflows, and delegated tasks) visible to your role, with today summary and cursor pagination.',
-    inputSchema: {
-      type: 'object',
-      properties: {
-        kinds: {
-          type: 'array',
-          description: 'Optional filter: any of scheduled, event, workflow, delegation.',
-          items: { type: 'string', enum: [...UNIFIED_RUN_KINDS] }
-        },
-        bot_id: {
-          type: 'string',
-          description: 'Optional employee ID filter.'
-        },
-        outcomes: {
-          type: 'array',
-          description:
-            'Optional filter: any of done, nothing_to_do, needs_owner, failed, running, stopped, skipped, unspecified, trial.',
-          items: { type: 'string', enum: [...UNIFIED_RUN_OUTCOMES] }
-        },
-        time_range: {
-          type: 'string',
-          enum: [...UNIFIED_RUN_TIME_RANGES],
-          description: 'Optional time window: all, today, 24h, 7d, or 30d.'
-        },
-        query: {
-          type: 'string',
-          description: 'Optional search text matching title, employee, or summary.'
-        },
-        limit: {
-          type: 'integer',
-          description: 'Max rows to return (1..100, default 25).'
-        },
-        cursor: {
-          type: 'string',
-          description: 'Pagination cursor returned by a previous call.'
-        }
-      }
-    }
-  },
-  {
-    name: 'automation_emergency_stop',
-    description:
-      'Check status of, stop, or resume all automatic runs (scheduled tasks, event triggers, scheduled/event workflows, scheduled briefings). Only the Chief of Staff can stop (and resume only when the owner asks directly in chat); other employees must ask the Chief of Staff.',
-    inputSchema: {
-      type: 'object',
-      properties: {
-        action: {
-          type: 'string',
-          enum: ['status', 'stop', 'resume'],
-          description: '`status` checks current state, `stop` stops all automatic runs, `resume` resumes them.'
-        },
-        stop_running: {
-          type: 'boolean',
-          description: 'When `action` is `stop`, whether to also stop currently running automatic work (default true).'
-        },
-        resume_held_mode: {
-          type: 'string',
-          enum: [...EMERGENCY_STOP_RESUME_MODES],
-          description: 'When `action` is `resume` and events/one-shot reminders were held: `sequential` runs them one by one, `discard` skips them.'
-        },
-        reason: {
-          type: 'string',
-          description: 'Short plain-language reason recorded in the audit log.'
-        }
-      },
-      required: ['action']
-    }
-  }
-]
 
 function optPositiveInt(args: Record<string, unknown>, key: string, max: number): number | undefined {
   const v = args[key]

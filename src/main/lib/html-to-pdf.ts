@@ -3,6 +3,7 @@ import { writeFile, unlink } from 'node:fs/promises'
 import path from 'node:path'
 import { randomUUID } from 'node:crypto'
 import { fileURLToPath } from 'node:url'
+import { inlinePdfExportImages } from './html-to-pdf-images'
 
 export class ExportTimeoutError extends Error {
   constructor(message = 'Export timed out') {
@@ -52,12 +53,14 @@ export function isAllowedPdfExportRequestUrl(
 
 export async function htmlToPdf(html: string, signal?: AbortSignal): Promise<Buffer> {
   signal?.throwIfAborted()
+  const preparedHtml = await inlinePdfExportImages(html, signal)
+  signal?.throwIfAborted()
   const tempDir = app.getPath('temp')
   const tempPath = path.join(tempDir, `orca-export-${randomUUID()}.html`)
 
   // Exclusive creation prevents writing through pre-seated symlinks; EEXIST paths belong to someone else.
   try {
-    await writeFile(tempPath, html, {
+    await writeFile(tempPath, preparedHtml, {
       encoding: 'utf-8',
       flag: 'wx',
       ...(signal ? { signal } : {})

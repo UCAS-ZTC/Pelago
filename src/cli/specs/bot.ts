@@ -224,12 +224,12 @@ export const BOT_COMMAND_SPECS: CommandSpec[] = [
   },
   {
     path: ['bot', 'tools', 'connect'],
-    summary: "Sign one of a bot's own tools in, in the browser",
+    summary: "Try a bot's tool again, and bring its owner the sign-in it needs",
     usage: 'orca bot tools connect <name> [--finish <address>] [--bot <name>] [--json]',
     allowedFlags: [...GLOBAL_FLAGS, 'name', 'bot', 'finish'],
     positionalArgs: ['name'],
     notes: [
-      'Prints the page to open; the sign-in finishes when it is done in the browser.',
+      "For a tool of the owner's list, the owner gets a sign-in button in the bot's chat. For the bot's own, it prints the page to open.",
       "Signed in on another computer? Its browser ends on a page that can't load: pass that address with --finish.",
       'For a paired server’s bot (--environment), an app Orca signs in to prints its page and waits: paste the address you landed on.'
     ]

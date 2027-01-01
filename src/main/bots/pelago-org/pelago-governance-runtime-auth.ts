@@ -4,6 +4,7 @@ import { isPelagoExecutionGovernanceAction } from '../../../shared/ztc-bots/pela
 import { InvalidArgumentError, type RpcContext } from '../../runtime/rpc/core'
 import { isAgentRpcCaller } from '../../runtime/rpc/callers/rpc-caller-identity'
 import { getContextBotCliAuth } from '../../runtime/rpc/server/bot-cli-auth-tokens'
+import { isRestrictedNonWorkspaceSession } from '../../runtime/rpc/server/workspace-cli-session-guard'
 import { BOT_TOKEN_ENDED, botOfToken } from '../bot-of-caller'
 import { botTurnFor } from '../bot-turn-for'
 import { resolveBotForZtcEventSession } from '../ztc-events/ztc-event-producers'
@@ -68,7 +69,10 @@ export function resolveCallerBotFromRpc(
 ): PelagoResolvedCaller {
   const { runtime } = context
   const botCliAuth = getContextBotCliAuth(context)
-  const isAgent = Boolean(botCliAuth || (context.caller && isAgentRpcCaller(context.caller)))
+  const isBotCliScope = context.callerScope?.kind === 'bot-cli'
+  const isAgent = Boolean(
+    botCliAuth || isBotCliScope || (context.caller && isAgentRpcCaller(context.caller))
+  )
   if (!isAgent) {
     return { isAgent: false, callerBot: null, verifiedSessionId: undefined }
   }
@@ -102,7 +106,28 @@ export function resolveCallerBotFromRpc(
     }
   }
 
-  const isBotCli = Boolean(botCliAuth)
+  // Non-session transport tokens (`workspace` / `shared-tool-process`) can NEVER claim an employee botToken
+  // or impersonate an employee, group member, pipeline step, or structured coding worker session.
+  if (botCliAuth !== null) {
+    if (callerFields.botToken) {
+      throw new InvalidArgumentError(
+        'Workspace or shared tool CLI sessions cannot use a company employee botToken.'
+      )
+    }
+    if (sessionId && isRestrictedNonWorkspaceSession(runtime as never, sessionId)) {
+      throw new InvalidArgumentError(
+        'Workspace or shared tool CLI sessions cannot impersonate an employee, group member, or structured worker session.'
+      )
+    }
+    return {
+      isAgent: true,
+      isBotCli: true,
+      callerBot: null,
+      verifiedSessionId: undefined
+    }
+  }
+
+  const isBotCli = Boolean(botCliAuth || isBotCliScope)
   const sessionBot = sessionId
     ? resolveBotForZtcEventSession(runtime, sessionId, context.pairedDeviceId)
     : null
@@ -167,7 +192,7 @@ export async function authorizePelagoGovernance(
   request: PelagoGovernanceRequest
 ): Promise<Exclude<PelagoGovernanceDecision, { verdict: 'deny' }>> {
   const { runtime } = context
-  if (!context.caller || Boolean(context.plugin)) {
+  if (!context.caller || Boolean(context.plugin) || context.callerScope?.kind === 'plugin') {
     throw new InvalidArgumentError('Governance-protected actions require a verified desktop or bot caller.')
   }
   if (
@@ -221,7 +246,9 @@ export async function authorizePelagoGovernance(
   const departments = await runtime.pelagoOrg.listDepartments()
   const turnContext =
     turnFor === 'owner' && verifiedSessionId !== undefined
-      ? resolveGovernanceTurnContext(runtime, verifiedSessionId, activeDelegation)
+      ? resolveGovernanceTurnContext(runtime, verifiedSessionId, activeDelegation, {
+          forSelfWorkflowCreate: request.action === 'pipeline.upsert'
+        })
       : { ownerIsAsking: false, turnReadExternalContent: false }
   const decision = evaluatePelagoGovernanceAccess({
     isOwnerCaller: false,

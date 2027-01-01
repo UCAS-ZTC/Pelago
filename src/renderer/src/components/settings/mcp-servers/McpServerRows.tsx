@@ -48,7 +48,7 @@ export function McpStatusLine({
       ) : null}
       {shownLine && status ? <span aria-hidden>·</span> : null}
       {status ? (
-        <span className="flex min-w-0 shrink-0 items-center gap-1.5">
+        <span className={cn('flex min-w-0 items-center gap-1.5', shownLine ? 'shrink-0' : null)}>
           {dot ? <span aria-hidden className={cn('size-1.5 shrink-0 rounded-full', dot)} /> : null}
           <span className="truncate" title={status.label}>
             {status.label}

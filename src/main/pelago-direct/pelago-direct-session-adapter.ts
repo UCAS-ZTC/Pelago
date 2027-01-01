@@ -107,6 +107,7 @@ export class PelagoDirectSessionAdapter implements StructuredAgentRuntimeAdapter
         readBot,
         initialBotId,
         isBotHomeSession,
+        isWorkspaceCliAuthEligible: () => this.deps.isWorkspaceCliAuthEligible?.(id) === true,
         ...(botToolsToken ? { botToolsToken } : {}),
         ...(checkUploadClaimed
           ? { isAttachmentUploadClaimed: (uploadId: string) => checkUploadClaimed(id, uploadId) }
@@ -129,7 +130,8 @@ export class PelagoDirectSessionAdapter implements StructuredAgentRuntimeAdapter
             sources: this.deps.sources, listBots: this.deps.listBots, listDepartments: this.deps.listDepartments,
             listRegisteredWorkspaces: this.deps.listRegisteredWorkspaces,
             resolveSessionExtraReadPlaces: this.deps.resolveSessionExtraReadPlaces,
-            readUiLanguage: this.deps.readUiLanguage
+            readUiLanguage: this.deps.readUiLanguage,
+            readCloudCompat: this.deps.readCloudCompat
           }),
         readonlyAllowedDirs,
         writableAllowedDirs,

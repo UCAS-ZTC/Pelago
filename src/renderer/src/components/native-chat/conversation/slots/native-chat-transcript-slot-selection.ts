@@ -44,7 +44,8 @@ export function nativeChatSlotIndexOf(
       (slot) =>
         nativeChatSlotKey(slot) === messageId ||
         (slot.kind === 'message' &&
-          (slot.workRun ?? slot.itemNotes)?.some((member) => member.id === messageId) === true)
+          ((slot.workRun ?? slot.itemNotes)?.some((member) => member.id === messageId) === true ||
+            slot.colleagueThread?.absorbedMessageIds.includes(messageId) === true))
     )
     indexes.set(messageId, index)
   }

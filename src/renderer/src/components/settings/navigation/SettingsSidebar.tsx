@@ -192,19 +192,25 @@ export function SettingsSidebar({
     [activeSectionId, cloudCompatEnabled, generalGroups, showAdvancedSections]
   )
   const leftSidebarStyle = useMemo(() => resolveLeftSidebarStyleVariables(settings), [settings])
+  const prevActiveSectionIdRef = useRef(activeSectionId)
   useEffect(() => {
+    const sectionChanged = prevActiveSectionIdRef.current !== activeSectionId
+    prevActiveSectionIdRef.current = activeSectionId
     if (isSearching) {
       return
     }
     const container = navScrollRef.current
-    const focused = document.activeElement
-    if (
-      container &&
-      focused instanceof HTMLElement &&
-      container.contains(focused) &&
-      focused.getAttribute('data-current') !== 'true'
-    ) {
-      focused.blur()
+    // Clear a stale focus ring only when activeSectionId itself changed (deep link);
+    // background repoSections updates must never steal keyboard focus from the sidebar.
+    if (sectionChanged && container) {
+      const focused = document.activeElement
+      if (
+        focused instanceof HTMLElement &&
+        container.contains(focused) &&
+        focused.getAttribute('data-current') !== 'true'
+      ) {
+        focused.blur()
+      }
     }
     scrollActiveSettingsNavItemIntoView(container)
     const frameId = requestAnimationFrame(() =>

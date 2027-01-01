@@ -4,6 +4,7 @@
 // every session. A bot's token also names the bot to the runtime.
 import { BotFailureError } from '../../shared/bots/bot-failure-copy'
 import type { BotToolServer } from '../../shared/bot-tools'
+import { TOOL_ENTRANCE_SERVER } from '../../shared/ztc-bots/pelago-tool-entrance'
 import {
   BOT_TOOLS_TOKEN_ENV,
   MCP_TOKEN_ENV
@@ -35,7 +36,7 @@ const relayed = (server: BotToolServer): server is BotToolServer & { credential:
 
 /** A session's servers ready for its CLI; only `SessionMcpTools.for` makes one, so no saved value slips through. */
 export class SessionMcpTools {
-  static readonly none = new SessionMcpTools([], {}, {}, false, new Set(), null)
+  static readonly none = new SessionMcpTools([], {}, {}, false, new Set(), null, null)
   // A private member makes the type nominal: a plain object with the same fields isn't one.
   declare private readonly nominal: true
 
@@ -54,7 +55,9 @@ export class SessionMcpTools {
      * as long as the agent runs, so the agent may outlive this app there. Null: the address and token
      * end with the app.
      */
-    readonly front: string | null
+    readonly front: string | null,
+    /** The name of Pelago's own tool entrance among `servers`; null when the session has none. */
+    readonly entrance: string | null
   ) {}
 
   /**
@@ -73,6 +76,8 @@ export class SessionMcpTools {
       /** A chat's launch the terminal daemon runs, whose agent may outlive the app on its front. */
       keepFor?: ToolRelayKeep
       hostRevocationGeneration?: number
+      /** The path of the chat's own tool entrance on the relay. */
+      entrancePath?: string | null
     },
     sources: { own?: readonly BotToolServer[]; host?: SessionHostMcpServers | undefined }
   ): Promise<SessionMcpTools> {
@@ -90,7 +95,15 @@ export class SessionMcpTools {
     if (!launch.bot && !hostRelayed) {
       return host.length === 0
         ? SessionMcpTools.none
-        : new SessionMcpTools(host, {}, {}, false, new Set(host.map((server) => server.name)), null)
+        : new SessionMcpTools(
+            host,
+            {},
+            {},
+            false,
+            new Set(host.map((server) => server.name)),
+            null,
+            null
+          )
     }
     // A bot that takes the host list keeps its reach to it even while none of its servers is relayed.
     const folders: RelayFolders = {
@@ -133,15 +146,28 @@ export class SessionMcpTools {
           ? server
           : viaRelay(server, relayProcessUrl(origin, process, normalize))
       }
+    // A server of the owner's or the bot's under that name wins; the employee then keeps to the commands.
+    const entrance =
+      launch.entrancePath && ![...own, ...host].some((server) => isEntranceName(server.name))
+        ? viaRelay(
+            { name: TOOL_ENTRANCE_SERVER, url: '', transport: 'http' },
+            `${origin}${launch.entrancePath}`
+          )
+        : null
     // Codex saves its own env into shell snapshots on disk, so only the commands it runs get the token.
     const commandsOnly = launch.agent === 'codex' && launch.terminal !== true
     return new SessionMcpTools(
-      [...own.map(throughRelay('bot')), ...host.map(throughRelay('host'))],
+      [
+        ...own.map(throughRelay('bot')),
+        ...host.map(throughRelay('host')),
+        ...(entrance ? [entrance] : [])
+      ],
       commandsOnly ? {} : tokenEnv,
       commandsOnly ? tokenEnv : {},
-      own.some(relayed) || hostRelayed,
+      own.some(relayed) || hostRelayed || entrance !== null,
       new Set(host.map((server) => server.name)),
-      front ?? null
+      front ?? null,
+      entrance?.name ?? null
     )
   }
 
@@ -171,6 +197,10 @@ export class SessionMcpTools {
   beside(taken: Iterable<string>): { tools: SessionMcpTools; skipped: string[] } {
     const names = new Set(taken)
     const skipped = new Set([...this.hostNames].filter((name) => names.has(name)))
+    const losesEntrance = this.entrance !== null && [...names].some(isEntranceName)
+    if (losesEntrance) {
+      skipped.add(this.entrance!)
+    }
     if (skipped.size === 0) {
       return { tools: this, skipped: [] }
     }
@@ -192,12 +222,17 @@ export class SessionMcpTools {
         stripMcpToken(this.commandEnv),
         nextRelayed,
         new Set([...this.hostNames].filter((name) => !skipped.has(name))),
-        this.front
+        this.front,
+        losesEntrance ? null : this.entrance
       ),
       skipped: [...skipped]
     }
   }
 }
+
+/** Codex and Antigravity both fold case and marks in a server's name somewhere on the way to the model. */
+const isEntranceName = (name: string): boolean =>
+  name.toLowerCase().replace(/[^a-z0-9]/g, '') === TOOL_ENTRANCE_SERVER
 
 const isRelayedServer = (server: BotToolServer): boolean =>
   'url' in server && server.headers?.authorization !== undefined

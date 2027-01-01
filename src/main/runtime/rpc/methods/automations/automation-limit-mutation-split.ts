@@ -50,8 +50,7 @@ export async function createAutomationWithLimitGovernance(input: {
   const wantsOverlapOffAsAgent =
     !plugin &&
     createInput.preventOverlap === false &&
-    (Boolean(resolvedCaller?.isAgent && resolvedCaller.callerBot) ||
-      botCliAuth?.kind === 'session')
+    (Boolean(resolvedCaller?.isAgent && resolvedCaller.callerBot) || botCliAuth !== null)
 
   if (wantsOverlapOffAsAgent && !resolvedCaller?.callerBot) {
     await maybeProposeAutomationLimitLoosening(context, {
@@ -141,7 +140,7 @@ export async function updateAutomationWithLimitGovernance(input: {
   context: RpcContext
   caller: string | undefined
   id: string
-  updates: AutomationUpdateInput
+  updates: AutomationUpdateInput & { repo?: string; workspace?: string }
   expectedOwner?: AutomationOwnerPrecondition
   destination?: AutomationDestination
   expectedWorkspaceMode?: 'new_per_run'
@@ -165,7 +164,7 @@ export async function updateAutomationWithLimitGovernance(input: {
     reason
   } = input
   const current = context.runtime.showAutomation(id, expectedOwner)
-  let effectiveUpdates: AutomationUpdateInput = updates
+  let effectiveUpdates: AutomationUpdateInput & { repo?: string; workspace?: string } = updates
   let pendingProposal: PelagoGovernanceProposalRecord | undefined
 
   if (!context.plugin) {
@@ -177,8 +176,7 @@ export async function updateAutomationWithLimitGovernance(input: {
       const botCliAuth = getContextBotCliAuth(context)
       const resolvedCaller = resolveCallerBotFromRpc(context, { callerSessionId: caller })
       const isAgentMutation =
-        Boolean(resolvedCaller.isAgent && resolvedCaller.callerBot) ||
-        botCliAuth?.kind === 'session'
+        Boolean(resolvedCaller.isAgent && resolvedCaller.callerBot) || botCliAuth !== null
       if (isAgentMutation) {
         if (!resolvedCaller.callerBot) {
           await maybeProposeAutomationLimitLoosening(context, {

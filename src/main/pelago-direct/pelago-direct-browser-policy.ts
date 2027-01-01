@@ -13,6 +13,7 @@ import {
   OWNER_LOGIN_ADVISORY,
   sanitizeControlledBrowserSingleLine
 } from './pelago-direct-browser-guard'
+import { isBrowserLook } from './pelago-direct-browser-look'
 import {
   peekControlledBrowserTarget,
   type ControlledBrowserPinnedTargetExpectation,
@@ -32,29 +33,12 @@ const PAYMENT_FIELD_RE =
 const OTP_FIELD_RE =
   /(?:\bone[-_]?time[-_]?code\b|\b(?:otp|totp|2fa|mfa|sms[-_\s]?code|verification[-_\s]?code|auth(?:entication)?[-_\s]?code|security[-_\s]?code)\b|\u77ed\u4fe1\u9a8c\u8bc1\u7801|\u52a8\u6001\u7801|\u52a8\u6001\u9a8c\u8bc1\u7801|\u9a8c\u8bc1\u7801)/i
 
-const HIGH_RISK_ACTION_RE =
-  /(?:\b(?:pay|pay\s+now|checkout|purchase|place\s+order|confirm\s+order|confirm\s+payment|approve\s+payment|transfer|wire\s+transfer|remit|withdraw|refund|delete\s+account|close\s+account|deactivate\s+account|terminate\s+account|destroy|publish\s+release)\b|\u652f\u4ed8|\u4ed8\u6b3e|\u7acb\u5373\u4ed8\u6b3e|\u786e\u8ba4\u4e0b\u5355|\u786e\u8ba4\u652f\u4ed8|\u8f6c\u8d26|\u6c47\u6b3e|\u63d0\u73b0|\u6ce8\u9500|\u5220\u9664\u8d26\u53f7|\u6c38\u4e45\u5220\u9664)/i
-
 export function isPaymentFieldDescriptor(descriptor: string): boolean {
   return PAYMENT_FIELD_RE.test(descriptor)
 }
 
 export function isOtpFieldDescriptor(descriptor: string): boolean {
   return OTP_FIELD_RE.test(descriptor)
-}
-
-/** True when a mutating browser call submits a form or triggers a high-risk financial/account/destructive action. */
-export function isHighRiskIrreversibleBrowserAction(input: {
-  toolName: string
-  args: Record<string, unknown>
-  elementLabel?: string
-  elementRole?: string
-}): boolean {
-  if (input.toolName === 'browser_type' && input.args.submit === true) {
-    return true
-  }
-  const combined = `${input.elementLabel ?? ''} ${input.elementRole ?? ''}`.trim()
-  return combined.length > 0 && HIGH_RISK_ACTION_RE.test(combined)
 }
 
 export function safeBrowserDomainOf(rawUrl: string): string {
@@ -245,6 +229,10 @@ export function classifyBrowserDirectToolPolicy(
       })
       if (!precheck.ok) {
         return { decision: 'deny', reason: precheck.reason }
+      }
+      const { webAccessPolicy, secrets: vaultSecrets } = ctx
+      if (isBrowserLook({ toolName, args, peek: livePeek, webAccessPolicy, vaultSecrets })) {
+        return { decision: 'allow' }
       }
     }
   }

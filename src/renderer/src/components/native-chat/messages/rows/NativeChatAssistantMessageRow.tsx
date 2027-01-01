@@ -23,6 +23,12 @@ import { NativeChatForkAction } from '../actions/NativeChatForkAction'
 import type { useNativeChatWorkRun } from '../../tools/runs/use-native-chat-work-run'
 import { useTranslate } from '@/i18n/use-translate'
 import { NativeChatGalleryMessageContext } from '../../media/images/gallery/native-chat-image-gallery-context'
+import { NativeChatColleagueOriginChip } from './NativeChatColleagueQuoteBlock'
+import { NativeChatColleagueThreadSection } from './NativeChatColleagueThreadSection'
+import {
+  formatColleagueMergedCopyText,
+  formatColleagueMergedSpeechText
+} from './native-chat-colleague-copy-text'
 
 function messageIsStreaming(
   message: NativeChatMessage,
@@ -60,13 +66,24 @@ export function NativeChatAssistantMessageRow({
     latestResponse = true,
     actionsHang = false,
     runtimeContext,
-    fork
+    fork,
+    colleagueThread,
+    colleagueOriginLink,
+    turnExpanded,
+    onJumpToMessage
   } = props
   const { prose, hasImages } = content
   const toolRun = toolRunProps(props, content, run)
   const isSystem = message.role === 'system'
   // The same words slot construction chooses the turn's action holder by; Copy needs them.
   const words = nativeChatAgentRowWords(message, t)
+  const lastContinuation = colleagueThread?.entries.findLast(
+    (entry) => entry.kind === 'continuation' && entry.continuation.timestamp !== null
+  )
+  const controlsTimestamp =
+    lastContinuation?.kind === 'continuation'
+      ? lastContinuation.continuation.timestamp
+      : message.timestamp
   const streaming = messageIsStreaming(message, activeTurnIsWorking, trailingRun)
   const inBotChat = useNativeChatBotAnswers()
   const quiet = quietBotAnswer(words, {
@@ -75,6 +92,9 @@ export function NativeChatAssistantMessageRow({
     inAutomationTurn: props.inAutomationTurn === true,
     inActingTurn: props.inActingTurn === true
   })
+  const ownWords = colleagueThread && quiet.quiet ? '' : words
+  const copyMarkdown = formatColleagueMergedCopyText(ownWords, colleagueThread, t)
+  const speechMarkdown = formatColleagueMergedSpeechText(ownWords, colleagueThread, t)
   const shownWords = withLegacyNativeChatIdeasAsList(
     inBotChat ? withoutResultBlock(quiet.words) : quiet.words
   )
@@ -82,24 +102,30 @@ export function NativeChatAssistantMessageRow({
   // a turn they belong to its holder, which may draw only images when folding hid its words.
   // A subagent's sheet is read-only history: its rows offer no turn actions.
   const inSheet = useContext(NativeChatInSubagentSheet)
+  const hasMergedContent =
+    colleagueThread !== undefined &&
+    (colleagueThread.entries.length > 0 || colleagueThread.pending.length > 0)
   const showControls =
     !isSystem &&
     !inSheet &&
-    (endsResponse ?? (words.length > 0 && !continuesTurn)) &&
-    (words.length > 0 || hasImages) &&
+    (endsResponse ?? ((words.length > 0 || hasMergedContent) && !continuesTurn)) &&
+    (words.length > 0 || hasImages || copyMarkdown.length > 0) &&
     activeTurnIsWorking !== true
 
   return (
     <div
       ref={rowRef}
       // The context menu offers Copy message only where the row's controls offer Copy.
-      data-native-chat-message-id={showControls && words.length > 0 ? message.id : undefined}
+      data-native-chat-message-id={showControls && copyMarkdown.length > 0 ? message.id : undefined}
       data-native-chat-message-tone={isSystem ? 'faint' : undefined}
       className={cn(
         'group relative max-w-full select-text text-sm leading-relaxed text-chat-foreground',
         isSystem && 'text-xs text-chat-foreground-faint'
       )}
     >
+      {colleagueOriginLink ? (
+        <NativeChatColleagueOriginChip link={colleagueOriginLink} onJump={onJumpToMessage} />
+      ) : null}
       <NativeChatImageAttachments
         blocks={prose}
         runtimeContext={runtimeContext}
@@ -122,7 +148,8 @@ export function NativeChatAssistantMessageRow({
           streaming={streaming}
         />
       ) : null}
-      {quiet.nothingToReport ? (
+      {/* What a colleague answered, or is still asked, stands right below: there is something to report. */}
+      {quiet.nothingToReport && !colleagueThread ? (
         <p className="text-xs text-chat-foreground-faint">
           {t('bots.chat.nothingToReport', 'Nothing to report')}
         </p>
@@ -133,10 +160,21 @@ export function NativeChatAssistantMessageRow({
           <NativeChatToolRun {...toolRun} />
         </NativeChatGalleryMessageContext>
       ) : null}
+      {colleagueThread ? (
+        <NativeChatColleagueThreadSection
+          thread={colleagueThread}
+          turnExpanded={turnExpanded === true}
+          expandSignal={props.expandSignal}
+          runtimeContext={runtimeContext}
+          onScrollMessageToTop={props.onScrollMessageToTop}
+          onOpenSubagent={props.onOpenSubagent}
+        />
+      ) : null}
       {showControls ? (
         <NativeChatAgentControls
-          markdown={words}
-          timestamp={message.timestamp}
+          markdown={copyMarkdown}
+          speechText={speechMarkdown}
+          timestamp={controlsTimestamp}
           attribution={
             message.role === 'assistant' && (message.provider || message.model)
               ? {

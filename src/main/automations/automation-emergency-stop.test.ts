@@ -381,25 +381,76 @@ describe('Global Automation Emergency Stop (Part II)', () => {
     expect(deliverBriefing).not.toHaveBeenCalled()
 
     // 5. Look-around runner: skips tick while stopped.
-    const lookWake = vi.fn()
+    const lookStartConversation = vi.fn()
+    const lookPowerSettled = vi.fn(() => true)
+    const emptyLookState = () => ({ runs: [], suggestions: [], dismissals: [] })
+    const makeMockPower = (settled: () => boolean) => ({
+      settled,
+      checkFullWake: vi.fn(async () => true),
+      suspends: () => 0,
+      epoch: () => 0,
+      awakeNow: () => 0,
+      wallNow: () => 0,
+      holdAwake: () => () => {}
+    })
     const lookAround = new BotLookAroundRunner({
-      listBots: () => [MEMBER_BOT],
-      wake: lookWake,
+      bots: () => [MEMBER_BOT],
+      store: { get: emptyLookState, update: vi.fn() },
+      hadConversation: vi.fn(async () => true),
+      sessions: {
+        startConversation: lookStartConversation,
+        sendToChat: vi.fn(),
+        release: vi.fn(async () => {})
+      },
+      watchTurns: vi.fn(),
+      stopTurn: vi.fn(async () => ({ outcome: 'accepted' as const })),
+      turnRunning: () => false,
+      usageLimitOf: vi.fn(async () => null),
+      usageLimitContinues: vi.fn(async () => false),
+      closeSupersededLooks: vi.fn(async () => {}),
+      turnOff: vi.fn(async () => {}),
+      power: makeMockPower(lookPowerSettled),
+      now: () => Date.parse('2026-12-30T09:05:00'),
       isEmergencyStopped: isStopped
-    } as never)
+    })
     await lookAround.tick()
-    expect(lookWake).not.toHaveBeenCalled()
+    expect(lookPowerSettled).not.toHaveBeenCalled()
+    expect(lookStartConversation).not.toHaveBeenCalled()
 
     // 6. Memory Tidy-up runner: skips tick while stopped.
-    const tidyWake = vi.fn()
+    const tidyStartConversation = vi.fn()
+    const tidyNightlyTick = vi.fn()
+    const tidyPowerSettled = vi.fn(() => true)
     const tidyUp = new BotTidyUpRunner({
-      listBots: () => [MEMBER_BOT],
-      wake: tidyWake,
-      memory: { history: {} },
+      bots: () => [MEMBER_BOT],
+      store: { get: emptyLookState, update: vi.fn() },
+      newChats: vi.fn(async () => []),
+      busy: () => false,
+      memory: {
+        change: vi.fn(),
+        history: { list: vi.fn(() => []), get: vi.fn(() => null) } as never
+      },
+      fs: {} as never,
+      memoryFiles: vi.fn(async () => []),
+      homeFolder: () => dir,
+      sessions: {
+        startConversation: tidyStartConversation,
+        release: vi.fn(async () => {})
+      },
+      watchTurns: vi.fn(),
+      stopTurn: vi.fn(async () => ({ outcome: 'accepted' as const })),
+      turnRunning: () => false,
+      noteTidied: vi.fn(),
+      turnOff: vi.fn(async () => {}),
+      power: makeMockPower(tidyPowerSettled),
+      now: () => Date.parse('2026-12-30T09:05:00'),
+      onNightlyTick: tidyNightlyTick,
       isEmergencyStopped: isStopped
-    } as never)
+    })
     await tidyUp.tick()
-    expect(tidyWake).not.toHaveBeenCalled()
+    expect(tidyPowerSettled).not.toHaveBeenCalled()
+    expect(tidyStartConversation).not.toHaveBeenCalled()
+    expect(tidyNightlyTick).not.toHaveBeenCalled()
 
     // 7. PR CI supervisor: pollNow skips GitHub checks while stopped.
     const ghInspect = vi.fn()

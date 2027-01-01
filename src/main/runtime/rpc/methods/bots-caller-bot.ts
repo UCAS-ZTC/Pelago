@@ -14,7 +14,7 @@ export function namedOrCallerBot(
   const { runtime } = context
   runtime.bots.assertEnabled()
   const botCliAuth = getContextBotCliAuth(context)
-  if (botCliAuth?.kind === 'shared-tool-process') {
+  if (botCliAuth !== null && botCliAuth.kind !== 'session') {
     throw new InvalidArgumentError("Run this from a bot's chat.")
   }
   const explicit =

@@ -12,6 +12,10 @@ import {
   initPelagoRestartCheck,
   schedulePelagoRestartCheck
 } from '../../bots/pelago-restart-check/pelago-restart-check-host-api'
+import {
+  disposeArchivedChatTabRetention,
+  startArchivedChatTabRetention
+} from '../../bots/bot-archived-chat-tab-retention-runtime'
 import { installOrcadRelayAndAccount } from '../orcad-orca-account'
 
 /** Wires store-backed runtime services that orcad owns once the runtime is constructed. */
@@ -68,6 +72,8 @@ export async function attachOrcadRuntimeServices(args: {
   runtime.pelagoDesktopBriefing.start()
   schedulePelagoRestartCheck(runtime)
   registerCleanup(() => disposePelagoRestartCheck(runtime))
+  startArchivedChatTabRetention(runtime, { requireWindowDraftCheck: false })
+  registerCleanup(() => disposeArchivedChatTabRetention(runtime))
   void runtime.pelagoA2a.startIfEnabled()
   void import('../../browser/mv3-extension/mv3-bridge-service')
     .then(({ ensurePelagoMv3BrowserBridgeStarted }) => ensurePelagoMv3BrowserBridgeStarted())

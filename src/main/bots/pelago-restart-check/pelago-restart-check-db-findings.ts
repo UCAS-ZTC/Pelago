@@ -8,7 +8,13 @@ import type {
 import type { PelagoDiscoveredDatabase } from '../../sqlite/pelago-storage-discovery'
 import type { SqliteDatabaseHealthOutcome } from '../../sqlite/pelago-sqlite-health-check'
 
-const CATEGORY_ORDER = { database: 0, stuck_work: 1, broken_reference: 2 } as const
+const CATEGORY_ORDER = {
+  database: 0,
+  employee_readiness: 1,
+  company_tool: 2,
+  stuck_work: 3,
+  broken_reference: 4
+} as const
 
 function fingerprintOf(parts: readonly (string | number | null | undefined)[]): string {
   return createHash('sha256')

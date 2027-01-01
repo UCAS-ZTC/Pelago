@@ -2,6 +2,7 @@
 // Stored at `~/.orca/bots/_shared/pelago-model-ledger.sqlite` so upstream journal schemas stay untouched.
 import type {
   PelagoHandoffCheckpointSummary,
+  PelagoModelDailySpendBucket,
   PelagoModelFinopsSummary,
   PelagoModelUsageEventInput,
   PelagoOutputCompressionEventInput,
@@ -26,6 +27,11 @@ import {
 } from './pelago-model-finops-aggregation'
 import { insertModelUsageEventRow } from './pelago-model-ledger-usage-write'
 import { createSqliteCacheAffinityStore } from './pelago-model-cache-affinity-store'
+import {
+  emptyDailyBuckets,
+  queryDailyUsageBuckets,
+  type DailyUsageQueryOptions
+} from './pelago-model-ledger-daily-queries'
 import {
   buildUsageSummaryWhereClause,
   mapRecentRouteRows,
@@ -253,6 +259,10 @@ export class PelagoModelLedgerStore {
       )
       .all(...params) as RawRecentRouteRow[]
     return { ...withRtk, recentRoutes: mapRecentRouteRows(recentRaw) }
+  }
+
+  summarizeDailyUsage(options: DailyUsageQueryOptions): PelagoModelDailySpendBucket[] {
+    return this.closed ? emptyDailyBuckets(options.dayRanges) : queryDailyUsageBuckets(this.db, options)
   }
 
   readSessionSpendUsd(sessionId: string, sinceMs = 0): number {

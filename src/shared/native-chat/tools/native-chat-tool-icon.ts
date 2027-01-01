@@ -1,6 +1,7 @@
 import { mcpToolIdentity, type NativeChatMcpIdentity } from './native-chat-tool-identity'
 /** Share category glyphs across lifecycle states; change tone/failure marks only, preserving identity.
  * Glyphs are decorative: render the identifying tool word alongside them, never alone. */
+import { cardIconCategoryEntries, mergeOrderedEntries } from '../../pelago-tools'
 import { EDIT_TOOL_NAMES } from './native-chat-diff'
 import { isCommandToolName } from './native-chat-tool-activity'
 import { toolInputCommand } from './native-chat-tool-summary'
@@ -54,9 +55,11 @@ export const NATIVE_CHAT_TOOL_ICON_NAMES: Record<NativeChatToolCategory, NativeC
   other: 'wrench'
 }
 
-/** Classify rendered row words, not protocol types; reuse shared edit/command sets.
- * Map avoids truthy inherited object keys such as __proto__. */
-const CATEGORY_BY_ROW_WORD = new Map<string, NativeChatToolCategory>([
+/** Hand-written row-word icon categories not yet migrated to tool cards. */
+export const HANDWRITTEN_CATEGORY_BY_ROW_WORD: readonly (readonly [
+  string,
+  NativeChatToolCategory
+])[] = [
   // Codex's classified shell rows.
   ['read', 'read'],
   ['search', 'search'],
@@ -69,51 +72,8 @@ const CATEGORY_BY_ROW_WORD = new Map<string, NativeChatToolCategory>([
   // Claude's tool names, which its lane renders verbatim.
   ['grep', 'search'],
   ['glob', 'search'],
-  // Pelago Direct built-in tools.
-  ['read_file', 'read'],
+  // Pelago Direct built-in tools not migrated to tool cards.
   ['list_files', 'listFiles'],
-  ['extract_grounded', 'search'],
-  ['generate_presentation', 'fileChange'],
-  ['edit_presentation', 'fileChange'],
-  ['verify_presentation', 'search'],
-  ['create_document', 'fileChange'],
-  ['edit_document', 'fileChange'],
-  ['create_spreadsheet', 'fileChange'],
-  ['edit_spreadsheet', 'fileChange'],
-  ['undo_file_change', 'fileChange'],
-  ['vault_list_credentials', 'mcpToolCall'],
-  ['vault_http_request', 'mcpToolCall'],
-  ['company_tool_add', 'mcpToolCall'],
-  ['company_overview', 'listFiles'],
-  ['server_run', 'mcpToolCall'],
-  ['server_copy', 'mcpToolCall'],
-  ['im_send_file', 'mcpToolCall'],
-  ['workspace_list', 'listFiles'],
-  ['code_task_start', 'subAgentActivity'],
-  ['code_branch_inspect', 'fileChange'],
-  ['artifact_inspect', 'search'],
-  ['delegation_dispatch', 'subAgentActivity'],
-  ['delegation_report', 'todoList'],
-  ['delegation_ask', 'todoList'],
-  ['delegation_answer', 'todoList'],
-  ['delegation_progress', 'todoList'],
-  ['run_result', 'todoList'],
-  ['automation_create', 'todoList'],
-  ['automation_edit', 'todoList'],
-  ['automation_trial_accept', 'todoList'],
-  ['run_history', 'listFiles'],
-  ['automation_emergency_stop', 'todoList'],
-  ['delegation_action', 'todoList'],
-  ['delegation_list', 'listFiles'],
-  ['approval_decide', 'todoList'],
-  ['a2a_list_peers', 'listFiles'],
-  ['a2a_delegate', 'subAgentActivity'],
-  ['browser_open', 'browser'],
-  ['browser_snapshot', 'browser'],
-  ['browser_click', 'browser'],
-  ['browser_type', 'browser'],
-  ['browser_scroll', 'browser'],
-  ['browser_screenshot', 'browser'],
   // Claude Task lasts through child execution; Codex spawn_agent returns at launch, so only its roster represents ongoing work.
   ['task', 'subAgentActivity'],
   // Claude's transcript alias of Task.
@@ -121,13 +81,68 @@ const CATEGORY_BY_ROW_WORD = new Map<string, NativeChatToolCategory>([
   // OpenCode 2.x's name for its task tool.
   ['subagent', 'subAgentActivity'],
   ['webfetch', 'webSearch'],
-  ['web_fetch', 'webSearch'],
   ['todowrite', 'todoList'],
   ['update_plan', 'todoList'],
   ['web search', 'webSearch'],
-  ['websearch', 'webSearch'],
-  ['web_search', 'webSearch']
-])
+  ['websearch', 'webSearch']
+]
+
+/** Classify rendered row words, not protocol types; reuse shared edit/command sets.
+ * Map avoids truthy inherited object keys such as __proto__. */
+const CATEGORY_BY_ROW_WORD = new Map<string, NativeChatToolCategory>(
+  mergeOrderedEntries({
+    tableName: 'CATEGORY_BY_ROW_WORD',
+    generated: cardIconCategoryEntries(),
+    handwritten: HANDWRITTEN_CATEGORY_BY_ROW_WORD,
+    insertBefore: {
+      read_file: 'list_files',
+      extract_grounded: 'generate_presentation',
+      generate_presentation: 'create_document',
+      edit_presentation: 'create_document',
+      verify_presentation: 'create_document',
+      create_document: 'vault_list_credentials',
+      edit_document: 'vault_list_credentials',
+      create_spreadsheet: 'vault_list_credentials',
+      edit_spreadsheet: 'vault_list_credentials',
+      undo_file_change: 'vault_list_credentials',
+      vault_list_credentials: 'company_tool_add',
+      vault_http_request: 'company_tool_add',
+      company_tool_add: 'server_run',
+      company_overview: 'server_run',
+      company_checkup: 'server_run',
+      server_run: 'workspace_list',
+      server_copy: 'workspace_list',
+      im_send_file: 'workspace_list',
+      workspace_list: 'code_task_start',
+      code_task_start: 'artifact_inspect',
+      code_branch_inspect: 'artifact_inspect',
+      artifact_inspect: 'delegation_dispatch',
+      delegation_dispatch: 'automation_create',
+      delegation_report: 'automation_create',
+      delegation_ask: 'automation_create',
+      delegation_answer: 'automation_create',
+      delegation_progress: 'automation_create',
+      run_result: 'automation_create',
+      automation_create: 'run_history',
+      automation_edit: 'run_history',
+      automation_trial_accept: 'run_history',
+      run_history: 'delegation_action',
+      automation_emergency_stop: 'delegation_action',
+      delegation_action: 'browser_open',
+      delegation_list: 'browser_open',
+      approval_decide: 'browser_open',
+      a2a_list_peers: 'browser_open',
+      a2a_delegate: 'browser_open',
+      browser_open: 'task',
+      browser_snapshot: 'task',
+      browser_click: 'task',
+      browser_type: 'task',
+      browser_scroll: 'task',
+      browser_screenshot: 'task',
+      web_fetch: 'todowrite'
+    }
+  })
+)
 
 /** Use edit-only names: isEditToolName also admits command inputs that quote patches, which remain shell activity. */
 const EDIT_ROW_WORDS = new Set([...EDIT_TOOL_NAMES].map((name) => name.toLowerCase()))

@@ -295,7 +295,7 @@ export function AutomationsListPanel(props: AutomationsListPanelProps): React.JS
           className="scrollbar-sleek min-h-0 flex-1 overflow-auto"
         >
           {hasFilteredListItems ? (
-            <div className="w-full min-w-full">
+            <div className="min-w-full w-fit">
               <AutomationListTableHeader
                 sort={listSort}
                 onSort={onListSortChange}
@@ -335,7 +335,12 @@ export function AutomationsListPanel(props: AutomationsListPanelProps): React.JS
           ) : (
             <>
               {listFilterActive ? null : reminders?.({ showHost, withHeader: true, isFirst: true })}
-              {listSearchQuery.trim() && (moreWork || reminders) && !listFilterActive ? null : (
+              {listSearchQuery.trim() &&
+              (moreWork || reminders) &&
+              !listFilterActive &&
+              (emptyState.kind === 'search-no-match' ||
+                emptyState.kind === 'host-empty' ||
+                emptyState.kind === 'all-hosts-empty') ? null : (
                 <AutomationListEmptyView
                   {...emptyStateInput}
                   onRecover={(action) => onRecoverHost(action)}

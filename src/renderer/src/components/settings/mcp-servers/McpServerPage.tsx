@@ -15,7 +15,6 @@ import { useConfirmationDialog } from '@/components/dismiss/confirmation/confirm
 import { useTranslate } from '@/i18n/use-translate'
 import { BotToolLogo } from '@/components/bots/apps/BotToolAppRow'
 import { botToolErrorMessage } from '@/components/bots/bot-tools-client'
-import type { BotToolProblem } from '../../../../../shared/bot-tools'
 import type { RuntimeClientTarget } from '../../../../../shared/remote-runtime/host-catalog/runtime-client-target'
 import {
   removeMcpServer,
@@ -29,10 +28,11 @@ import { useMcpHostWorkspaces, useMcpHostWorkspacesCatalog } from './use-mcp-hos
 import {
   mcpServerLine,
   mcpServerNeedsSignIn,
-  mcpServerStatus,
+  mcpServerOffersSignIn,
   mcpServerTitle,
   mcpServerUnreadable
 } from './mcp-server-words'
+import { McpConnectionCheckRow, type McpConnectionChecked } from './McpConnectionCheckRow'
 import { McpStatusLine } from './McpServerRows'
 import { McpServerLaunchGroup } from './McpServerLaunchGroup'
 import { McpServerAgentsGroup } from './McpServerAgentsGroup'
@@ -52,7 +52,7 @@ function SignInRow({
   onSignIn: () => void
 }): React.JSX.Element {
   const t = useTranslate()
-  const needs = mcpServerNeedsSignIn(server)
+  const needs = !server.signIn || mcpServerNeedsSignIn(server)
   const unreadable = mcpServerUnreadable(server)
   return (
     <SettingsGroup>
@@ -128,53 +128,6 @@ function SignInRow({
   )
 }
 
-function ConnectionCheckRow({
-  server,
-  hostName,
-  problem,
-  checked,
-  checking,
-  onCheck
-}: {
-  server: McpServerView
-  hostName: string
-  problem: BotToolProblem | undefined
-  checked: boolean
-  checking: boolean
-  onCheck: () => void
-}): React.JSX.Element {
-  const t = useTranslate()
-  const status = mcpServerStatus(server, problem, hostName, t)
-  return (
-    <SettingsGroup>
-      <div data-settings-row="" className="flex min-h-12 items-center gap-3 py-2">
-        <span className="min-w-0 flex-1 text-sm">
-          {checking ? (
-            <span className="inline-flex items-center gap-2 text-xs text-muted-foreground">
-              <Loader2 className="size-3.5 animate-spin" />
-              {t('settings.mcpServers.checkingConnection', 'Checking connection…')}
-            </span>
-          ) : status ? (
-            <McpStatusLine line={null} status={status} />
-          ) : checked ? (
-            <span className="text-xs text-muted-foreground">
-              {t('settings.mcpServers.status.ready', 'Connection verified')}
-            </span>
-          ) : (
-            <span className="text-xs text-muted-foreground">
-              {t('settings.mcpServers.status.notChecked', 'Not checked yet')}
-            </span>
-          )}
-        </span>
-        <Button variant="outline" size="sm" disabled={checking} onClick={onCheck}>
-          <RefreshCw className={checking ? 'animate-spin' : undefined} />
-          {t('settings.mcpServers.checkConnection', 'Check connection')}
-        </Button>
-      </div>
-    </SettingsGroup>
-  )
-}
-
 export function McpServerPage({
   target: given,
   hostName,
@@ -203,7 +156,7 @@ export function McpServerPage({
   }
   const platform = useMcpHostPlatform(target)
   const [signingIn, setSigningIn] = useState<McpSignInServer | null>(null)
-  const [checkedConnection, setCheckedConnection] = useState(false)
+  const [checked, setChecked] = useState<McpConnectionChecked>('not-yet')
   const [removing, setRemoving] = useState(false)
   const removingRef = useRef(false)
   const server = list?.servers.find((entry) => entry.id === serverId)
@@ -282,6 +235,11 @@ export function McpServerPage({
         setRemoving(false)
       })
   }
+  const check = (): void => {
+    void checkProblems([server.id]).then((result) => {
+      setChecked(result?.answered?.includes(server.id) ? 'answered' : 'unknown')
+    })
+  }
   const subtitle = plugin ? (server.plugin?.name ?? '') : mcpServerLine(server)
 
   return (
@@ -312,7 +270,7 @@ export function McpServerPage({
           </p>
         </div>
       </div>
-      {server.signIn ? (
+      {server.signIn || mcpServerOffersSignIn(server, problems[server.id]) ? (
         <SignInRow
           target={target}
           hostName={hostName}
@@ -320,19 +278,13 @@ export function McpServerPage({
           onSignIn={() => setSigningIn({ id: server.id, name: server.name, detail: server.detail })}
         />
       ) : (
-        <ConnectionCheckRow
+        <McpConnectionCheckRow
           server={server}
           hostName={hostName}
           problem={problems[server.id]}
-          checked={checkedConnection}
+          checked={checked}
           checking={checkingProblems}
-          onCheck={() => {
-            void checkProblems([server.id]).then((result) => {
-              if (result !== null) {
-                setCheckedConnection(true)
-              }
-            })
-          }}
+          onCheck={check}
         />
       )}
       <McpServerLaunchGroup
@@ -340,7 +292,13 @@ export function McpServerPage({
         server={server}
         platform={platform}
         readOnly={plugin}
-        onSaved={(updated) => onTitle(mcpServerTitle(updated.name))}
+        onSaved={(updated) => {
+          onTitle(mcpServerTitle(updated.name))
+          if (checked !== 'not-yet') {
+            // What was found before the change says nothing about it now.
+            check()
+          }
+        }}
       />
       {agents && agents.length > 0 ? (
         <McpServerAgentsGroup

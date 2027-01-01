@@ -21,7 +21,10 @@ import {
   resolveSharedDeliverableZonesForBot,
   splitSharedDeliverableDirs
 } from '../bots/pelago-shared-deliverables'
-import { resolveAntigravityConversationScratchDir } from '../antigravity/antigravity-conversation-scratch'
+import {
+  resolveAntigravityConversationScratchDir,
+  resolveAntigravityConversationStepsDir
+} from '../antigravity/antigravity-conversation-scratch'
 import { getHostModelFabricService } from '../model-fabric/model-fabric-runtime-service'
 import { getStructuredAgentSessionHost } from '../native-chat/agent-session-wire/host/structured-agent-session-registry'
 import { nativeChatScratchFolderFor } from '../native-chat/conversation-files/native-chat-scratch-folder'
@@ -220,6 +223,7 @@ export async function employeeToolContext(
       ? []
       : [
           resolveAntigravityConversationScratchDir(sessionRecord, input.providerSessionId),
+          resolveAntigravityConversationStepsDir(sessionRecord, input.providerSessionId),
           chatScratchDir(input.sessionId)
         ].filter((dir) => dir !== null)
   const needsVisionOcr = input.attachVisionOcr === true && actsForOwner && readOnlyMode === null
@@ -299,6 +303,8 @@ export async function employeeToolContext(
     ...(scratchDirs.length > 0
       ? {
           sessionTempDirs: scratchDirs,
+          // A result too long for the answer is kept where the employee may look into it with any program.
+          overflowBaseDir: chatScratchDir(input.sessionId) ?? undefined,
           readonlyAllowedDirs: [...mergeUniqueAllowedDirs(folders.readonlyAllowedDirs, scratchDirs)]
         }
       : {})

@@ -133,7 +133,7 @@ export async function maybeProposeAutomationLimitLoosening(
   const botCliAuth = getContextBotCliAuth(context)
   const resolved = resolveCallerBotFromRpc(context, { callerSessionId: input.callerSessionId })
   const isWorkspaceAgentSession =
-    botCliAuth?.kind === 'session' && (!resolved.isAgent || !resolved.callerBot)
+    botCliAuth !== null && (!resolved.isAgent || !resolved.callerBot)
 
   if (input.kind === 'create') {
     if (input.limits.preventOverlap !== false) {

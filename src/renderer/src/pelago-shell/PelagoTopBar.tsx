@@ -20,10 +20,12 @@ import { useAppStore } from '@/store/index'
 import type { Bot } from '../../../shared/bot-types'
 import type { BotGroup } from '../../../shared/bots/bot-group'
 import logo from '../../../../resources/logo.svg'
+import { PelagoCollapsePaneButton } from './PelagoCollapsePaneButton'
 import { PelagoDeskPaneActions, PelagoDeskSessionPill } from './PelagoDeskTopBarControls'
 import { PelagoEngineeringTopBarStrip } from './PelagoEngineeringTopBarStrip'
 import { PelagoIdeCommandCenter } from './PelagoIdeCommandCenter'
 import { PelagoIdeWorkspaceSwitcher } from './PelagoIdeWorkspaceSwitcher'
+import { PelagoSidebarQuotaCard } from './PelagoSidebarQuotaCard'
 import { PelagoTopBarSearchAndReleaseControls } from './PelagoTopBarSearchAndReleaseControls'
 import { PelagoTopBarSubNav } from './PelagoTopBarSubNav'
 import { PelagoTopBarUpdateItem } from './PelagoTopBarUpdateItem'
@@ -238,6 +240,10 @@ export function PelagoTopBar({
               </h1>
             )}
 
+            {!isEngineeringMode && activeView !== 'settings' && (!sidebarVisible || narrowMode) ? (
+              <PelagoSidebarQuotaCard variant="topbar" />
+            ) : null}
+
             {activeBot && activeBot.agent !== 'pelago-direct' ? (
               <Badge variant="outline">{getAgentLabel(activeBot.agent)}</Badge>
             ) : null}
@@ -286,8 +292,16 @@ export function PelagoTopBar({
           <div className="flex shrink-0 items-center gap-1.5" data-pelago-nodrag="">
             <div ref={onEndSlotRef} data-pelago-topbar-end-slot="" className="flex shrink-0 items-center gap-1.5 empty:hidden" />
 
+            {layout.showTitlebarExpandButton ? (
+              <PelagoCollapsePaneButton
+                activeTabCanExpand={layout.activeTabCanExpand}
+                isEngineeringMode={isEngineeringMode}
+              />
+            ) : null}
+
             {isEngineeringMode ? (
               <PelagoEngineeringTopBarStrip
+                appVersion={appVersion}
                 isCodeProjectView={isCodeProjectView}
                 showLabel={showEngineeringLabel}
                 narrowMode={narrowMode}
@@ -295,6 +309,7 @@ export function PelagoTopBar({
                 leftPaneButtonRef={narrowMode ? undefined : sidebarToggleRef}
                 onOpenCodeWorkspace={openCodeWorkspace}
                 onToggleNarrowIdeSheet={onToggleNarrowIdeSheet}
+                onOpenWhatsNew={onOpenWhatsNew}
               />
             ) : null}
 
@@ -350,10 +365,7 @@ export function PelagoTopBar({
               >
                 <PanelRight className="size-3.5" aria-hidden />
               </Button>
-            ) : isCodeProjectView &&
-              !isEngineeringMode &&
-              !narrowMode &&
-              layout.showRightSidebarControls ? (
+            ) : isCodeProjectView && !isEngineeringMode && layout.showRightSidebarControls ? (
               <RightSidebarToggle />
             ) : null}
           </div>

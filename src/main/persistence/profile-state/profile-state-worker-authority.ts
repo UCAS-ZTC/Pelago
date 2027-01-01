@@ -5,8 +5,14 @@ import type {
 type WriteArgs<K extends keyof AsyncProfileStateAuthority> = Parameters<
   Extract<AsyncProfileStateAuthority[K], (...args: never[]) => unknown>
 >
-import { ProfileStateBackupRotation } from './backup/profile-state-backup-rotation'
-import { runProfileStateBackupWorker } from './backup/profile-state-backup-worker'
+import type { ProfileStateBackupRotation } from './backup/profile-state-backup-rotation'
+import {
+  createProfileStateBackupRotation,
+  drainProfileStateAuthorityClose,
+  type ProfileStateWorkerAuthorityOptions
+} from './profile-state-worker-authority-helpers'
+
+export type { ProfileStateWorkerAuthorityOptions } from './profile-state-worker-authority-helpers'
 import { quarantineProfileStateDatabase } from './recovery/profile-state-database-quarantine'
 import type { ProfileStateWriteWorkerClient } from './writer/profile-state-writer-worker-client'
 import {
@@ -24,21 +30,13 @@ import {
   reportTerminalReopenFailure
 } from './writer/profile-state-writer-reopen-policy'
 
-export type ProfileStateWorkerAuthorityOptions = {
-  workerPath?: string
-  backupWorkerPath?: string
-  onFailure?: (error: Error) => void
-  onSaveDelayChanged?: (delayed: boolean) => void
-  /** Close the writer thread after this long without a command; the next one reopens it (~22 ms). */
-  writerIdleStopMs?: number
-}
-
 /** Main owns backup scheduling; the worker owns every live SQL command while it runs. */
 export class ProfileStateWorkerAuthority implements AsyncProfileStateAuthority {
   readonly asynchronous = true
   private writer: ProfileStateWriteWorkerClient | null
   private stoppedRevision: number | undefined
   private stopping: Promise<void> | undefined
+  private indeterminateStoppingError: Error | undefined
   private readonly idleStop: ProfileStateIdleWriterStop
   private inFlight = 0
   private readonly reopenPolicy = new ProfileStateWriterReopenPolicy()
@@ -76,6 +74,9 @@ export class ProfileStateWorkerAuthority implements AsyncProfileStateAuthority {
     if (this.closing) {
       throw closedProfileStateWriterError()
     }
+    if (this.indeterminateStoppingError) {
+      throw this.indeterminateStoppingError
+    }
     // During an intentional idle stop (`this.stopping`), `run()` awaits `reopen()` transparently.
     if (this.writer && !this.stopping) {
       this.writer.assertWritable()
@@ -90,7 +91,9 @@ export class ProfileStateWorkerAuthority implements AsyncProfileStateAuthority {
       'Profile state writer was aborted',
       'known-failure'
     )
-    await this.stopping
+    if (this.stopping) {
+      await this.stopping
+    }
     await this.writer?.abort()
   }
 
@@ -193,28 +196,17 @@ export class ProfileStateWorkerAuthority implements AsyncProfileStateAuthority {
     )
   }
 
-  private async finishClose(refreshLegacyDocuments: boolean): Promise<void> {
-    this.backups.stop()
-    // A stop already under way owns the writer; let it finish before deciding what is left to close.
-    const writerClosed = this.stopping
-      ? this.stopping.then(() => this.writer?.close({ refreshLegacyDocuments }))
-      : this.writer?.close({ refreshLegacyDocuments })
-    const settled = await Promise.allSettled([this.backups.drain(), writerClosed])
-    for (const result of settled) {
-      if (result.status === 'rejected') {
-        throw result.reason
-      }
-    }
+  private finishClose(refreshLegacyDocuments: boolean): Promise<void> {
+    return drainProfileStateAuthorityClose({
+      backups: this.backups,
+      stopping: this.stopping,
+      getWriter: () => this.writer,
+      refreshLegacyDocuments
+    })
   }
 
   private createBackups(): ProfileStateBackupRotation {
-    return new ProfileStateBackupRotation(
-      this.initialization.databasePath,
-      this.initialization.profileId,
-      Date.now,
-      (job, signal) =>
-        runProfileStateBackupWorker(job, { workerPath: this.options.backupWorkerPath, signal })
-    )
+    return createProfileStateBackupRotation(this.initialization, this.options.backupWorkerPath)
   }
 
   private runVoid(
@@ -307,7 +299,11 @@ export class ProfileStateWorkerAuthority implements AsyncProfileStateAuthority {
       () => reportTerminalReopenFailure(this.options.onFailure, error)
     )
     if (stopping) {
-      this.stopping = stopping.finally(() => (this.stopping = undefined))
+      this.indeterminateStoppingError = error
+      this.stopping = stopping.finally(() => {
+        this.stopping = undefined
+        this.indeterminateStoppingError = undefined
+      })
     }
   }
 

@@ -6,9 +6,9 @@ import {
 } from '../../shared/references/pelago-reference-uri'
 import type {
   ModelFabricIrMessage,
-  ModelFabricIrPart,
-  ModelFabricIrTool
+  ModelFabricIrPart
 } from '../model-fabric/model-fabric-ir-types'
+export { PELAGO_DIRECT_REFERENCE_TOOL } from '../pelago-tools'
 import type { ThreadBriefMessageInput } from '../bots/pelago-thread-brief/pelago-thread-brief-summarizer'
 import { buildDirectLlmToolText, scrubDirectToolText } from './pelago-direct-output-sanitizer'
 import type {
@@ -93,28 +93,6 @@ export function scheduleDirectTurnThreadBriefUpdate(input: {
     return
   }
   void updater({ threadId: input.threadId, messages: briefMessages }).catch(() => undefined)
-}
-
-export const PELAGO_DIRECT_REFERENCE_TOOL: ModelFabricIrTool = {
-  name: RESOLVE_REFERENCE_TOOL_NAME,
-  description:
-    'Resolve a pelago://<kind>/<id> reference URI. By default (full=false) returns a compact <=600-char pointer card; pass full=true to expand the full permission-checked and DLP-scrubbed body on demand.',
-  inputSchema: {
-    type: 'object',
-    properties: {
-      uri: {
-        type: 'string',
-        description:
-          'Canonical pelago://<kind>/<id> URI (kinds: file, bot, chat, sop, approval, task, memory, artifact, cron, worktree, pr, scratch).'
-      },
-      full: {
-        type: 'boolean',
-        description:
-          'When true, expand the full permission-checked and secret-scrubbed content (default false: compact <=600-char pointer card).'
-      }
-    },
-    required: ['uri']
-  }
 }
 
 export async function execDirectResolveReference(

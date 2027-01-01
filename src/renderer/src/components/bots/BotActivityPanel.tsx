@@ -72,6 +72,15 @@ function BotActivityOrSettings({ bot }: { bot: Bot }): React.JSX.Element {
   const settings = useBotSettingsPlace('panel', bot.id)
   const panel = React.useRef<HTMLDivElement | null>(null)
   const sheetControlRef = React.useRef<BotSettingsSheetControl | null>(null)
+  const sheetHadFocusRef = React.useRef(false)
+  const deletedRef = React.useRef(false)
+  const settingsOpen = Boolean(settings)
+
+  React.useEffect(() => {
+    if (settingsOpen) {
+      deletedRef.current = false
+    }
+  }, [settingsOpen])
 
   React.useEffect(() => {
     return () => {
@@ -81,6 +90,11 @@ function BotActivityOrSettings({ bot }: { bot: Bot }): React.JSX.Element {
 
   const closeImmediate = (): void => {
     setBotSettingsPlace('panel', null)
+  }
+
+  const closeDeleted = (): void => {
+    deletedRef.current = true
+    closeImmediate()
   }
 
   const requestCloseWithGuard = (): void => {
@@ -100,7 +114,7 @@ function BotActivityOrSettings({ bot }: { bot: Bot }): React.JSX.Element {
     <div ref={panel} className="flex min-h-0 flex-1 flex-col">
       <BotActivityTab bot={bot} />
       <Sheet
-        open={Boolean(settings)}
+        open={settingsOpen}
         onOpenChange={(open) => {
           if (!open) {
             requestCloseWithGuard()
@@ -110,9 +124,22 @@ function BotActivityOrSettings({ bot }: { bot: Bot }): React.JSX.Element {
         <SheetContent
           side="right"
           showCloseButton={false}
+          onFocusCapture={() => {
+            sheetHadFocusRef.current = true
+          }}
+          onBlurCapture={(event) => {
+            if (!event.currentTarget.contains(event.relatedTarget as Node | null)) {
+              sheetHadFocusRef.current = false
+            }
+          }}
           onCloseAutoFocus={(event) => {
             event.preventDefault()
-            focusGearAfterClose(panel.current)
+            const shouldRestoreGear = !deletedRef.current && sheetHadFocusRef.current
+            sheetHadFocusRef.current = false
+            deletedRef.current = false
+            if (shouldRestoreGear) {
+              focusGearAfterClose(panel.current)
+            }
           }}
           onEscapeKeyDown={(event) => {
             event.preventDefault()
@@ -142,7 +169,7 @@ function BotActivityOrSettings({ bot }: { bot: Bot }): React.JSX.Element {
               host="panel"
               sheetControlRef={sheetControlRef}
               onExit={closeImmediate}
-              onDeleted={closeImmediate}
+              onDeleted={closeDeleted}
             />
           ) : null}
         </SheetContent>

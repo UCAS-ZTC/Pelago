@@ -1,9 +1,15 @@
 // Pure Markdown/JSON SOP run report formatters and safe browser download helper.
+import type { Translate } from '@/i18n/use-translate'
 import type { Bot } from '../../../../shared/bot-types'
 import type {
   PelagoPipelineRun,
   PelagoPipelineStepExecution
 } from '../../../../shared/ztc-bots/pelago-pipeline-contract'
+import {
+  formatLocalizedGateReason,
+  formatLocalizedPipelineRunError
+} from './pelago-pipeline-localized-messages'
+import { quotedFactsWords } from './pelago-quoted-facts-words'
 
 const EXPORT_BLOB_REVOKE_DELAY_MS = 60_000
 const UNSAFE_FILENAME_CHARS_RE = /[<>:"/\\|?*\p{Cc}\s]+/gu
@@ -71,11 +77,14 @@ export function formatStepOutputText(step: PelagoPipelineStepExecution): string 
   }
 }
 
+/** With `t`, reasons and results are said in the words of the window; the JSON export keeps the raw record. */
 export function formatPipelineRunReportMarkdown(
   run: PelagoPipelineRun,
   steps: readonly PelagoPipelineStepExecution[],
-  bots: readonly Bot[]
+  bots: readonly Bot[],
+  t?: Translate
 ): string {
+  const errorWords = (error: string): string => (t ? formatLocalizedPipelineRunError(t, error) : error)
   const botById = new Map(bots.map((b) => [b.id, b.name]))
   const lines: string[] = [
     `# ${run.pipelineName}`,
@@ -89,7 +98,7 @@ export function formatPipelineRunReportMarkdown(
     lines.push(`- **Settled**: ${new Date(run.settledAt).toISOString()}`)
   }
   if (run.errorMessage) {
-    lines.push(`- **Error**: ${run.errorMessage}`)
+    lines.push(`- **Error**: ${errorWords(run.errorMessage)}`)
   }
   if (Object.keys(run.input).length > 0) {
     lines.push('', '## Inputs', '', '```json', JSON.stringify(run.input, null, 2), '```')
@@ -111,8 +120,9 @@ export function formatPipelineRunReportMarkdown(
           : step.gateResult.decision === 'approved' ? 'APPROVED'
             : step.gateResult.decision === 'rejected' ? 'REJECTED'
               : step.gateResult.passed ? 'PASS' : 'FAIL'
-      const reasonText =
-        step.gateResult.decision
+      const reasonText = t
+        ? formatLocalizedGateReason(t, step.gateResult)
+        : step.gateResult.decision
           ? `${step.gateResult.decision === 'approved' ? 'Approved' : 'Rejected'}${step.gateResult.decisionNote ? ` · ${step.gateResult.decisionNote}` : ''}`
           : step.gateResult.reason
       lines.push(
@@ -122,12 +132,14 @@ export function formatPipelineRunReportMarkdown(
     if (step.artifactIds.length > 0) {
       lines.push(`- Verified Artifacts: ${step.artifactIds.map((id) => `\`${id}\``).join(', ')}`)
     }
-    const outputText = formatStepOutputText(step)
+    // The line above already says what a check found; its raw record would repeat it in machine words.
+    const saidAbove = Boolean(t && step.gateResult && !step.gateResult.capturedJson)
+    const outputText = saidAbove ? null : formatStepOutputText(step)
     if (outputText) {
-      lines.push('', outputText)
+      lines.push('', t ? quotedFactsWords(outputText, t) : outputText)
     }
-    if (step.errorMessage) {
-      lines.push('', `> Error: ${step.errorMessage}`)
+    if (step.errorMessage && !saidAbove) {
+      lines.push('', `> Error: ${errorWords(step.errorMessage)}`)
     }
     lines.push('')
   }
@@ -153,11 +165,12 @@ export function downloadPipelineRunReport(
   run: PelagoPipelineRun,
   steps: readonly PelagoPipelineStepExecution[],
   bots: readonly Bot[],
-  format: 'md' | 'json'
+  format: 'md' | 'json',
+  t?: Translate
 ): string {
   const content =
     format === 'md'
-      ? formatPipelineRunReportMarkdown(run, steps, bots)
+      ? formatPipelineRunReportMarkdown(run, steps, bots, t)
       : formatPipelineRunReportJson(run, steps)
   const mime = format === 'md' ? 'text/markdown;charset=utf-8' : 'application/json;charset=utf-8'
   const filename = safeReportFilename(run.pipelineName, run.runId, format)

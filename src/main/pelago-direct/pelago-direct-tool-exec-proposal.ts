@@ -23,13 +23,14 @@ import type { ServerCall } from './pelago-direct-server-check'
 import { serverAnchor, serverProposalFields } from './pelago-direct-server-governance'
 import { extractVaultProxyProposalFields } from './pelago-direct-vault-governance'
 import type { VaultProxyPrecheckSuccess } from './pelago-direct-vault-precheck'
-import { isPelagoDirectVaultProxyToolName } from './pelago-direct-vault-tool-defs'
+import { isPelagoDirectVaultProxyToolName } from '../pelago-tools'
 import {
   approvalDecisionNotice,
   buildApprovalNoticeMetadata,
   managerWaitNotice,
   refusalWords
 } from './pelago-direct-exec-approval-notices'
+import { decidedWithoutTheOwner } from './pelago-direct-owner-matters'
 import { formatExternalGrantProposalCopy } from './pelago-direct-external-access-sheets'
 import { extractWebAccessProposalFields } from './pelago-direct-web-governance'
 
@@ -221,6 +222,7 @@ export function buildExecutionApprovalRequest(args: {
       fingerprint,
       callKey,
       priorSha256: preApprovalSnap?.sha256 ?? null,
+      ...(preApprovalSnap?.existed === false ? { isNewFile: true } : {}),
       governancePolicy,
       matterScope: hasExtGrant ? null : matterScope,
       ...(standingOffer && !hasExtGrant ? { standingOffer } : {}),
@@ -236,15 +238,20 @@ export function buildExecutionApprovalRequest(args: {
   }
 }
 
-/** Requests approval and appends linked waiting/outcome chat notices when not aborted. */
+/** Asks for a yes where the owner is to decide, with linked waiting and outcome notices in the chat. Every sheet
+ *  of an employee's step, on every engine, comes through here. */
 export async function requestExecutionApprovalWithNotices(input: {
   bridge: ExecutionGovernanceBridge
-  ctx: Pick<DirectToolDispatchContext, 'emitApprovalWaitNotice' | 'signal'>
+  ctx: DirectToolDispatchContext
   decision: { action: string; summary: string }
   waitNotice: string
   request: Parameters<ExecutionGovernanceBridge['requestApproval']>[0]
   precheckedA2a: PelagoDirectA2aPrecheckSuccess | null
 }): Promise<Awaited<ReturnType<ExecutionGovernanceBridge['requestApproval']>>> {
+  const decided = decidedWithoutTheOwner(input.request, input.ctx)
+  if (decided) {
+    return decided
+  }
   const noticeMeta = buildApprovalNoticeMetadata(input.request)
   let askedProposalId: string | null = null
   const approval = await input.bridge.requestApproval({

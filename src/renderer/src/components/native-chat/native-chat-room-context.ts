@@ -25,6 +25,11 @@ export const NativeChatRoomContext = createContext<{
   pelagoReferences?: ReadonlyMap<string, PelagoReferenceCandidate>
 } | null>(null)
 
+/** Matching `pelago://` entity references and 30-min scratch clips keyed by mention value, available outside bot rooms too. */
+export const NativeChatPelagoReferencesContext = createContext<
+  ReadonlyMap<string, PelagoReferenceCandidate> | undefined
+>(undefined)
+
 /** The owner's bots a chat's composers list under `@`; `token` is what picking one puts in the
  *  draft, `@name` when absent; `opened` runs when `@` opens, to read what each is for. */
 export type NativeChatBotChatRoom = NativeChatComposerRoom & {

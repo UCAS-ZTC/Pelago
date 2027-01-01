@@ -99,7 +99,9 @@ export function PelagoOrgRailOverviewTab({
           <span className="truncate">
             {t('ztc.org.dock.pendingSubtitle', '{{pending}} to approve · {{logs}} changes', {
               pending: pendingProposalCount,
-              logs: recentAuditCount
+              logs: recentAuditCount,
+              count: recentAuditCount,
+              defaultValue_one: '{{pending}} to approve · {{logs}} change'
             })}
           </span>
           <Badge variant={pendingProposalCount > 0 ? 'default' : 'secondary'}>

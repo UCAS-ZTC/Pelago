@@ -59,6 +59,7 @@ vi.mock('@/store/index', () => ({
   )
 }))
 
+import { useLanguageReadiness } from '@/i18n/language-readiness'
 import { deployBlueprintStarterRoles } from './pelago-blueprint-role-deployer'
 import {
   PelagoWelcomeBlueprintPreview,
@@ -263,7 +264,7 @@ describe('Pelago Welcome Onboarding & Blueprint Starter Deployment', () => {
       />
     )
     expect(screen.queryByText(/Settings → AI Engine/i)).toBeNull()
-    expect(screen.getByText(/Models & Keys on the left/i)).toBeTruthy()
+    expect(screen.getByText(/Model Routing Center on the left/i)).toBeTruthy()
     expect(screen.getByText(/Settings → Agents/i)).toBeTruthy()
   })
 
@@ -519,6 +520,8 @@ describe('Pelago Welcome Onboarding & Blueprint Starter Deployment', () => {
   })
 
   it('restores Step 4 when suspended for bot-templates and Templates closes (P2 B-12)', async () => {
+    const prevReady = useLanguageReadiness.getState().ready
+    useLanguageReadiness.setState({ ready: true })
     storeState.activeModal = 'none'
     storeState.settings.pelagoOnboardingSeenVersion = '0'
 
@@ -556,5 +559,6 @@ describe('Pelago Welcome Onboarding & Blueprint Starter Deployment', () => {
       expect(screen.getByTestId('auto-open').textContent).toBe('true')
       expect(screen.getByTestId('auto-step').textContent).toBe('4')
     })
+    useLanguageReadiness.setState({ ready: prevReady })
   })
 })

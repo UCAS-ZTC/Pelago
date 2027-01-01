@@ -4,7 +4,6 @@ import type { Bot } from '../../../shared/bot-types'
 import type { PelagoDelegationRecord } from '../../../shared/ztc-bots/pelago-delegation-contract'
 import type { PelagoDepartmentRecord } from '../../../shared/ztc-bots/pelago-department-schema'
 import type { PelagoGovernanceProposalRecord } from '../../../shared/ztc-bots/pelago-governance-contract'
-import { normalizeBotOrg } from '../../../shared/ztc-bots/pelago-org-tree'
 import type {
   PelagoPipelineDefinition,
   PelagoPipelineRun
@@ -19,6 +18,10 @@ import {
   formatRestartCheckUncheckedLabelsHost
 } from '../pelago-restart-check/pelago-restart-check-host-copy'
 import {
+  eventRuleInSubordinateScope,
+  resolveSubordinateDeptIds
+} from './pelago-company-overview-restart-check-scope'
+import {
   overviewSafeText,
   pipelineInOverviewScope,
   type OverviewScopeFilter
@@ -28,47 +31,14 @@ import type {
   OverviewRestartCheckSection
 } from './pelago-company-overview-types'
 
-export const OVERVIEW_RESTART_CHECK_MAX_ITEMS = 3
+const HOST_WIDE_UNCHECKED_SOURCES = new Set([
+  'databases',
+  'model_routing',
+  'employee_readiness',
+  'company_tools'
+])
 
-function resolveSubordinateDeptIds(
-  callerBotId: string,
-  allBots: readonly Bot[],
-  subordinateIds: ReadonlySet<string>,
-  departments: readonly PelagoDepartmentRecord[]
-): Set<string> {
-  const ownedParents = new Set<string>()
-  const subDeptIds = new Set<string>()
-  for (const dept of departments) {
-    if (dept.headBotId === callerBotId) {
-      ownedParents.add(dept.deptId)
-    }
-    if (dept.headBotId && subordinateIds.has(dept.headBotId)) {
-      subDeptIds.add(dept.deptId)
-      ownedParents.add(dept.deptId)
-    }
-  }
-  for (const bot of allBots) {
-    if (!subordinateIds.has(bot.id)) { continue }
-    const deptId = normalizeBotOrg(bot).departmentId
-    if (deptId) {
-      subDeptIds.add(deptId)
-      ownedParents.add(deptId)
-    }
-  }
-  // Include child departments nested under a department headed by the caller or a subordinate.
-  let grew = true
-  while (grew) {
-    grew = false
-    for (const dept of departments) {
-      if (dept.parentDeptId && ownedParents.has(dept.parentDeptId) && !subDeptIds.has(dept.deptId)) {
-        subDeptIds.add(dept.deptId)
-        ownedParents.add(dept.deptId)
-        grew = true
-      }
-    }
-  }
-  return subDeptIds
-}
+export const OVERVIEW_RESTART_CHECK_MAX_ITEMS = 3
 
 function readGatePipelineId(payloadJson: string): string | null {
   try {
@@ -81,67 +51,6 @@ function readGatePipelineId(payloadJson: string): string | null {
     // Malformed payload JSON falls through to targetId lookup.
   }
   return null
-}
-
-function eventRuleInSubordinateScope(
-  rule: ZtcEventRule,
-  ctx: {
-    allBots: readonly Bot[]
-    departments: readonly PelagoDepartmentRecord[]
-    subordinateIds: ReadonlySet<string>
-    subordinateDeptIds: ReadonlySet<string>
-    subordinateDeptNames: ReadonlySet<string>
-    pipelinesById: ReadonlyMap<string, PelagoPipelineDefinition>
-    automationsById: ReadonlyMap<string, Automation>
-  }
-): boolean {
-  const liveByName = new Map(ctx.allBots.map((b) => [b.name.trim().toLowerCase(), b.id]))
-  const liveIds = new Set(ctx.allBots.map((b) => b.id))
-  const liveDeptById = new Set(ctx.departments.map((d) => d.deptId))
-  const liveDeptByName = new Map(ctx.departments.map((d) => [d.name.trim().toLowerCase(), d.deptId]))
-  let touchesSubordinate = false
-  for (const route of rule.routes) {
-    const { action } = route
-    if (action.kind === 'wake_bot') {
-      const raw = action.botId.trim()
-      const lower = raw.toLowerCase()
-      if (lower.startsWith('dept:')) {
-        const sel = raw.slice(5).trim()
-        const resolvedDeptId = liveDeptById.has(sel) ? sel : liveDeptByName.get(sel.toLowerCase())
-        if (ctx.subordinateDeptIds.has(sel) || ctx.subordinateDeptNames.has(sel)) {
-          touchesSubordinate = true
-        } else if (resolvedDeptId && !ctx.subordinateDeptIds.has(resolvedDeptId)) {
-          return false
-        }
-        continue
-      }
-      if (lower === '$chief') { return false }
-      const resolved = liveIds.has(raw) ? raw : liveByName.get(lower)
-      if (resolved) {
-        if (ctx.subordinateIds.has(resolved)) { touchesSubordinate = true }
-        else { return false }
-      }
-    } else if (action.kind === 'run_pipeline') {
-      const ownerId = ctx.pipelinesById.get(action.pipelineId)?.ownerBotId
-      if (ownerId) {
-        if (ctx.subordinateIds.has(ownerId)) { touchesSubordinate = true }
-        else { return false }
-      }
-    } else if (action.kind === 'run_automation') {
-      const botId = ctx.automationsById.get(action.automationId)?.bot?.botId
-      if (botId) {
-        if (ctx.subordinateIds.has(botId)) { touchesSubordinate = true }
-        else { return false }
-      }
-    } else if (action.kind === 'upsert_card' || action.kind === 'patch_card') {
-      if (action.shared) { return false }
-      if (action.ownerBotId && liveIds.has(action.ownerBotId)) {
-        if (ctx.subordinateIds.has(action.ownerBotId)) { touchesSubordinate = true }
-        else { return false }
-      }
-    }
-  }
-  return touchesSubordinate
 }
 
 function findingInOverviewScope(
@@ -164,7 +73,12 @@ function findingInOverviewScope(
   const { actionTarget } = finding
   switch (actionTarget.kind) {
     case 'storage_settings':
+    case 'agents_settings':
+    case 'accounts_settings':
+    case 'model_routing':
+    case 'company_tools':
       return false
+    case 'employee_settings':
     case 'org_employee':
       return ctx.scope.subordinateIds.has(actionTarget.botId)
     case 'org_department':
@@ -264,10 +178,10 @@ export function buildRestartCheckSection(input: {
   const activeScoped = input.report.findings.filter(
     (item) => item.dismissed !== true && findingInOverviewScope(item, filterCtx)
   )
-  // Managers never see host-wide database findings, so skip DB-only unchecked parts in team scope.
+  // Managers never see host-wide DB/routing/tool unchecked parts in subordinate-only team scope.
   const scopedUnchecked = input.scope.isCompanyWide
     ? input.report.uncheckedParts
-    : input.report.uncheckedParts.filter((part) => part.source !== 'databases')
+    : input.report.uncheckedParts.filter((part) => !HOST_WIDE_UNCHECKED_SOURCES.has(part.source))
   const scopedSkippedDbs = input.scope.isCompanyWide ? input.report.skippedDatabases : []
   const uncheckedLabels = formatRestartCheckUncheckedLabelsHost(
     scopedUnchecked,

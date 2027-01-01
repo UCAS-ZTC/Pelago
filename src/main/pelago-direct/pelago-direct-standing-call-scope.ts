@@ -14,7 +14,7 @@ import { resolveGitPushRepoContext } from './pelago-direct-git-push-context'
 import type { ExecutionGovernanceDecision } from './pelago-direct-governance-policy'
 import type { PelagoDirectMcpToolMeta } from './pelago-direct-mcp-schema'
 import type { ServerCall } from './pelago-direct-server-check'
-import { serverMatterKey } from './pelago-direct-server-governance'
+import { sentFileWords, serverMatterKey, serverOwnerRequest } from './pelago-direct-server-governance'
 import {
   standingApprovalOf,
   standingOfferGrantForRequest,
@@ -34,6 +34,8 @@ import {
   requestExecutionApprovalWithNotices
 } from './pelago-direct-tool-exec-proposal'
 import type { VaultProxyPrecheckSuccess } from './pelago-direct-vault-precheck'
+import { withSharedFiles } from './pelago-direct-shared-shell-boundary'
+import type { SharedShellVerdict } from './pelago-direct-shared-shell-gate'
 import { extractWebAccessProposalFields } from './pelago-direct-web-governance'
 
 export { autonomousStandingApprovalOf, resolveStandingCallMatterScope, resolveStandingCallScope }
@@ -56,6 +58,7 @@ export async function resolveOrRequestExecutionApproval(input: {
   precheckedA2a: PelagoDirectA2aPrecheckSuccess | null
   filePath: string | null
   shellCwd: string | undefined
+  shared?: SharedShellVerdict | null
 }) {
   const { call, parsedArgs, ctx, actorBotId, bridge, decision, governancePolicy, mcpMeta } = input
   const shellCmd = readDirectArgStr(parsedArgs, 'command')
@@ -72,7 +75,7 @@ export async function resolveOrRequestExecutionApproval(input: {
           scope: ctx
         }).catch(() => null)
       : null
-  const classified = classifyApprovalBoundary({
+  const byWords = classifyApprovalBoundary({
     inspectCommandScripts: inspectScriptsForSheet,
     toolName: call.name,
     action: decision.action,
@@ -83,6 +86,7 @@ export async function resolveOrRequestExecutionApproval(input: {
     url: webFields.url ?? browserFields.url,
     browserElementLabel: browserFields.elementLabel,
     browserElementRole: browserFields.elementRole,
+    isMoneyPlace: browserFields.isMoneyPlace,
     channel: readDirectArgStr(parsedArgs, 'channel') || undefined,
     peerId: input.precheckedA2a?.peerId ?? (readDirectArgStr(parsedArgs, 'peer_id') || undefined),
     peerName: input.precheckedA2a?.peerName,
@@ -91,6 +95,8 @@ export async function resolveOrRequestExecutionApproval(input: {
     vaultMatterKey: vaultMatterKeyOf(input.precheckedVault, governancePolicy),
     serverMatterKey: serverMatterKey(input.server, governancePolicy),
     serverLabel: input.server?.name,
+    ...(input.server?.work.do === 'send' ? { serverDetail: sentFileWords(input.server.work) } : {}),
+    serverOwnerRequest: serverOwnerRequest(input.server),
     filePath: input.filePath,
     displayPath: input.resolvedFile?.displayPath ?? input.filePath ?? undefined,
     fileIrreversible: input.preApprovalSnap === null || input.preApprovalSnap.irreversible === true,
@@ -99,10 +105,11 @@ export async function resolveOrRequestExecutionApproval(input: {
     scope: ctx,
     gitContext
   })
+  const classified = withSharedFiles(byWords, input.shared, governancePolicy)
   const matterScope = externalReadGrant ? null : classified.matterScope
   const isTrialRun = isActiveAutomationTrialSession(ctx.sessionId)
   const trialAlwaysAsk = isTrialAlwaysAskBoundary(classified)
-  const standing = await standingApprovalOf({
+  const standing = classified.takesOnlyOwn ? { approved: true as const } : await standingApprovalOf({
     bridge,
     sessionId: ctx.sessionId,
     botId: actorBotId,
@@ -164,7 +171,7 @@ export async function resolveOrRequestExecutionApproval(input: {
       request,
       precheckedA2a: input.precheckedA2a
     }))
-  return { standing, approval, browserFields }
+  return { standing: standing as StandingApproval | null, approval, browserFields }
 }
 
 /** Handles the `decision.mode === 'pass'` path in `autonomous` mode when direct tool policy would prompt in chat. */

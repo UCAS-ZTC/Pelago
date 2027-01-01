@@ -1,7 +1,6 @@
 import { ipcMain } from 'electron'
 import { createTrustedIpcRegistrar } from '../../renderer-requests/main-renderer-sender-trust'
 import { DegradedDaemonPtyProvider } from '../../../daemon/providers/routing/degraded-daemon-pty-provider'
-import type { DaemonPtyAdapter } from '../../../daemon/providers/adapter/daemon-pty-adapter'
 import {
   getCurrentDaemonMacTccAttributionHealth,
   getDaemonProvider
@@ -18,10 +17,14 @@ import {
   type SeveredDaemonIncarnation,
   type SeveredDaemonRestartResult
 } from '../../../daemon/providers/lifecycle/daemon-host-image-state'
+import { getCurrentDaemonAdapter } from '../../../daemon/providers/lifecycle/daemon-provider-routing'
 import {
-  getAllDaemonAdapters,
-  getCurrentDaemonAdapter
-} from '../../../daemon/providers/lifecycle/daemon-provider-routing'
+  collectSessions,
+  getDaemonAdapters,
+  listedEveryGeneration,
+  listSessionsOfEveryAdapter,
+  resolveDaemonAdapters
+} from './pty-management-adapters'
 import { isHoldingForNewerProtocolDaemon } from '../../../daemon/providers/routing/daemon-newer-protocol-hold'
 import {
   getDaemonFolderAccessMismatch,
@@ -47,11 +50,6 @@ function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms))
 }
 
-function getDaemonAdapters(): DaemonPtyAdapter[] {
-  const provider = getDaemonProvider()
-  return provider ? [...getAllDaemonAdapters(provider)] : []
-}
-
 // A live daemon unable to spawn means new terminals lack persistence.
 function isDaemonDegraded(): boolean {
   const provider = getDaemonProvider()
@@ -65,41 +63,6 @@ function isDaemonDegraded(): boolean {
 function readCurrentDaemonIdentity(): DaemonEndpointIdentity | null {
   const provider = getDaemonProvider()
   return provider ? getCurrentDaemonAdapter(provider).getDaemonIdentity() : null
-}
-
-// A generation that failed to list may still own sessions, so its silence is not "none".
-async function listSessionsOfEveryAdapter(
-  adapters: DaemonPtyAdapter[]
-): Promise<{ sessions: DaemonSessionInfo[]; unlistedVersions: Set<number> }> {
-  const results = await Promise.allSettled(
-    adapters.map(async (adapter) => {
-      const sessions = await adapter.listSessions()
-      return sessions.map<DaemonSessionInfo>((s) => ({
-        ...s,
-        protocolVersion: adapter.protocolVersion
-      }))
-    })
-  )
-  return {
-    sessions: results.flatMap((r) => (r.status === 'fulfilled' ? r.value : [])),
-    unlistedVersions: new Set(
-      adapters
-        .filter((_, index) => results[index].status === 'rejected')
-        .map((adapter) => adapter.protocolVersion)
-    )
-  }
-}
-
-// With no adapter (failed startup) or a held newer-build daemon, unlisted sessions can survive.
-function listedEveryGeneration(
-  adapters: DaemonPtyAdapter[],
-  unlistedVersions: Set<number>
-): boolean {
-  return adapters.length > 0 && unlistedVersions.size === 0 && !isHoldingForNewerProtocolDaemon()
-}
-
-async function collectSessions(adapters: DaemonPtyAdapter[]): Promise<DaemonSessionInfo[]> {
-  return (await listSessionsOfEveryAdapter(adapters)).sessions
 }
 
 // Kill all counts only its first listing; a session started since (CLI, automation) would outlive the quit.
@@ -195,7 +158,7 @@ export function registerDaemonManagementHandlers(
   })
 
   trustedIpc.handle('pty:management:listSessions', 'main-only', async (): Promise<{ sessions: DaemonSessionInfo[]; degraded: boolean }> => {
-    const sessions = await collectSessions(getDaemonAdapters())
+    const sessions = await collectSessions(await resolveDaemonAdapters())
     return { sessions, degraded: isDaemonDegraded() }
   })
 
@@ -206,9 +169,16 @@ export function registerDaemonManagementHandlers(
     killedSessionIds: string[]
     listingIncomplete?: boolean
   }> => {
-      const adapters = getDaemonAdapters()
+      let adapters = getDaemonAdapters()
       if (adapters.length === 0 && isLocalPtyStartupDeferred()) {
-        return { killedCount: 0, remainingCount: 0, killedSessionIds: [] }
+        if (isHoldingForNewerProtocolDaemon()) {
+          return { killedCount: 0, remainingCount: 0, killedSessionIds: [], listingIncomplete: true }
+        }
+        if (!hasLiveLocalDaemonProcess()) {
+          return { killedCount: 0, remainingCount: 0, killedSessionIds: [] }
+        }
+        await ensureTerminalRuntimeStartupServices().localPtyProviderReady
+        adapters = getDaemonAdapters()
       }
       // Exclude panes respawned after the user requested killAll.
       const { sessions: initial, unlistedVersions } = await listSessionsOfEveryAdapter(adapters)
@@ -274,7 +244,7 @@ export function registerDaemonManagementHandlers(
     if (typeof args?.sessionId !== 'string' || args.sessionId.length === 0) {
       return { success: false }
     }
-    const adapters = getDaemonAdapters()
+    const adapters = await resolveDaemonAdapters()
     const sessions = await collectSessions(adapters)
     const match = sessions.find((s) => s.sessionId === args.sessionId)
     if (!match) {
@@ -295,8 +265,15 @@ export function registerDaemonManagementHandlers(
   trustedIpc.handle('pty:management:restart', 'main-only', async (): Promise<{ success: boolean }> => {
     try {
       if (isLocalPtyStartupDeferred()) {
+        const hadLiveDaemon = hasLiveLocalDaemonProcess()
         await ensureTerminalRuntimeStartupServices().localPtyProviderReady
-        return { success: getDaemonProvider() !== null }
+        if (getDaemonProvider() === null) {
+          return { success: false }
+        }
+        if (hadLiveDaemon) {
+          await restartDaemon()
+        }
+        return { success: true }
       }
       await restartDaemon()
       return { success: true }

@@ -26,6 +26,7 @@ import type {
   PelagoGovernancePolicy,
   PelagoOrgRole
 } from '../../../../shared/ztc-bots/pelago-org-schema'
+import { ORG_STATE_NEWEST_TASKS } from '../../../../shared/ztc-bots/pelago-owner-waiting-contract'
 import type {
   PelagoOrgTerminology,
   PelagoOrgTerminologyInput
@@ -79,7 +80,7 @@ export function fetchPelagoOrgState(
 ): Promise<PelagoOrgStateSnapshot> {
   return callRuntimeRpc(target, 'bots.org.state', {
     auditLimit: 40,
-    delegationLimit: 60,
+    delegationLimit: ORG_STATE_NEWEST_TASKS,
     includeSettledDelegations: true
   })
 }

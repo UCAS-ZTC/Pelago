@@ -24,6 +24,7 @@ import {
 import { resolveEffectiveWebAccessPolicy } from '../../shared/ztc-bots/pelago-web-access-policy'
 import { ztcBotSharedSkillsEnabled } from '../../shared/ztc-bots/ztc-shared-bot-contract'
 import { resolveBotFirstRunRules } from './bot-preamble'
+import { isPelagoCloudCompatEnabled } from '../startup/cloud-startup/pelago-cloud-compat-gate'
 import { linkBotOwnSkills } from './bot-own-skills'
 import { dismissForgottenSuggestions } from './bot-suggestion-forget'
 import {
@@ -39,7 +40,6 @@ import {
 } from './bot-skill-projects'
 import {
   linkedSkillsSection,
-  NO_LINKED_SKILLS,
   type LinkedSkills
 } from '../native-chat/native-chat-skill-roots'
 import type { AgentSessionRecord } from '../../shared/agent-session/lifecycle/agent-session-record'
@@ -47,9 +47,11 @@ import { isNativeLocalLocation } from '../../shared/execution-host/execution-hos
 import { mintPelagoDirectBotIdentityTools } from '../pelago-direct/pelago-direct-bot-token'
 import { createStoreRegisteredWorkspacesLister } from './pelago-registered-workspaces'
 import { isQuietAutomationRunSession } from './bot-quiet-automation-runs'
-
-/** The agents that reload a watched skills folder mid-chat (checked on Claude 2.1.319, Codex 0.163). */
-const LIVE_SKILLS_PROVIDERS = new Set(['claude', 'codex'])
+import { toolEntrance } from '../pelago-tools/entrance/tool-entrance-runtime'
+import {
+  createBotLinkedSkillsResolvers,
+  isBotOwnedStructuredSession
+} from './bot-structured-session-wiring-helpers'
 
 /** A bot as the session host's wiring sees it. */
 export type WiredBot = Bot
@@ -74,6 +76,7 @@ export function botStructuredSessionWiring(
   /** Chats whose agent loaded the bot's folder and rereads it: a change needs only the names. */
   const liveSkills = new Set<string>()
   const readUiLanguage = (): string | undefined => deps.store().getSettings?.()?.uiLanguage
+  const readCloudCompat = (): boolean => isPelagoCloudCompatEnabled(deps.store().getSettings?.())
   const listRegisteredWorkspaces =
     deps.listRegisteredWorkspaces ?? createStoreRegisteredWorkspacesLister(deps.store)
   const turnContext = withZtcSharedTurnContext(
@@ -144,7 +147,7 @@ export function botStructuredSessionWiring(
     }
     return null
   }
-  const sessionBotIds = new Map<string, string>()
+  const sessionBotIds = new BoundedMap<string, string>({ maxEntries: 2_000 })
   /** Whose chat each launched session is, for every engine; `sessionBotIds` leaves out Pelago Direct. */
   const chatBotIds = new BoundedMap<string, string>({ maxEntries: 2_000 })
   const liveDisabledHostMcpIds = (sessionId: string): readonly string[] | undefined => {
@@ -179,7 +182,9 @@ export function botStructuredSessionWiring(
         },
         listDepartments: deps.listDepartments,
         listRegisteredWorkspaces,
+        listRepos: () => deps.store().getRepos(),
         readUiLanguage,
+        readCloudCompat,
         readSessionActsForOwner: deps.readSessionActsForOwner
       }),
     // The agent turned its roots down after launch: its next turn gets the list.
@@ -225,6 +230,7 @@ export function botStructuredSessionWiring(
         .catch(() => ({ enabled: false, allowedDomains: [], blockedDomains: [] }))
     },
     readUiLanguage,
+    readCloudCompat,
     listRegisteredWorkspaces,
     ...(deps.resolveSessionExtraReadPlaces
       ? { resolveSessionExtraReadPlaces: deps.resolveSessionExtraReadPlaces }
@@ -233,6 +239,8 @@ export function botStructuredSessionWiring(
     resolveSessionToolServers: async (record, launchDirectory, relays, spawnToken) => {
       const bot = homeBotOfRecord(record)
       if (record.provider === 'pelago-direct') {
+        launchedTools.delete(record.sessionId)
+        sessionBotIds.delete(record.sessionId)
         return mintPelagoDirectBotIdentityTools(bot, launchDirectory)
       }
       void (bot
@@ -242,7 +250,8 @@ export function botStructuredSessionWiring(
         relays,
         ...(spawnToken ? { spawnToken } : {}),
         isHostMcpEnabled: () => ztcBotHostMcpEnabled(homeBotOfRecord(record)?.hostMcpServers),
-        getDisabledHostMcpIds: () => homeBotOfRecord(record)?.disabledHostMcpIds
+        getDisabledHostMcpIds: () => homeBotOfRecord(record)?.disabledHostMcpIds,
+        entrancePath: async (chat) => (await toolEntrance()?.pathFor(chat)) ?? null
       })
       void (launched
         ? launchedTools.set(record.sessionId, launched)
@@ -264,29 +273,12 @@ export function botStructuredSessionWiring(
         return l ? sessionHostMcpChanges(l, sessionHostMcpDelivered(id), liveDisabledHostMcpIds(id)) : new Map()
       }
     },
-    prepareSessionLinkedSkills: async (record) => {
-      const bot = homeBotOfRecord(record)
-      return bot ? syncLinkedSkills(bot) : NO_LINKED_SKILLS
-    },
-    resolveSessionLinkedSkills: async (record) => {
-      const bot = homeBotOfRecord(record)
-      if (!bot) {
-        return NO_LINKED_SKILLS
-      }
-      try {
-        const linked = await syncLinkedSkills(bot)
-        launchScans.set(record.sessionId, bot.skillProjects ?? null)
-        void (LIVE_SKILLS_PROVIDERS.has(record.provider)
-          ? liveSkills.add(record.sessionId)
-          : liveSkills.delete(record.sessionId))
-        return linked
-      } catch (error) {
-        console.warn('[bots] linked project skills could not be prepared', bot.id, error)
-        launchScans.delete(record.sessionId)
-        liveSkills.delete(record.sessionId)
-        return NO_LINKED_SKILLS
-      }
-    },
+    ...createBotLinkedSkillsResolvers({
+      homeBotOfRecord,
+      syncLinkedSkills,
+      launchScans,
+      liveSkills
+    }),
     turnContext: {
       ...turnContext,
       mentions,
@@ -314,6 +306,8 @@ export function botStructuredSessionWiring(
     quietTurnEnd: (sessionId, outcome, usageLimited) =>
       deps.lookAround.lookTurnIsQuiet(sessionId, outcome, usageLimited === true) ||
       isQuietAutomationRunSession(sessionId),
-    isBotHome: (workspaceId) => lookup.byHome(workspaceId) !== null
+    isBotHome: (workspaceId) => lookup.byHome(workspaceId) !== null,
+    isBotSession: (record) =>
+      isBotOwnedStructuredSession(record, deps, (workspaceId) => lookup.byHome(workspaceId) !== null)
   }
 }

@@ -246,3 +246,17 @@ export function applyVaultAuthInjection(
   }
   return { transportUrl, transportHeaders }
 }
+
+/** Says that a JSON body is JSON where the caller did not name a type: many services refuse the request otherwise.
+ *  The headers were already checked; a type the caller gave is never changed. */
+export function withJsonBodyType(headers: Record<string, string>, bodyText: string): Record<string, string> {
+  if (!/^\s*[{[]/.test(bodyText) || Object.keys(headers).some((name) => name.toLowerCase() === 'content-type')) {
+    return headers
+  }
+  try {
+    JSON.parse(bodyText)
+  } catch {
+    return headers
+  }
+  return { ...headers, 'content-type': 'application/json' }
+}

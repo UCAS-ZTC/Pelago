@@ -241,6 +241,7 @@ import {
 import {
   AutomationEmergencyStopGetParams,
   AutomationEmergencyStopSetParams,
+  AutomationUnifiedRunsBriefingRecentParams,
   AutomationUnifiedRunsListParams
 } from './automations/automation-unified-runs-params'
 import {
@@ -1394,6 +1395,7 @@ import {
   PelagoModelBotSwitchParams,
   PelagoModelClearLedgerParams,
   PelagoModelDeleteOverrideParams,
+  PelagoModelFinopsDailyParams,
   PelagoModelFinopsSummaryParams,
   PelagoModelImportOverridesParams,
   PelagoModelPolicyGetParams,
@@ -1411,6 +1413,11 @@ import {
   ZtcSharedSkillsExportParams,
   ZtcSharedSkillsImportParams
 } from '../ztc-bots/pelago-org-rpc-params'
+import {
+  PelagoDelegationGetParams,
+  PelagoDelegationStatesParams,
+  PelagoOwnerWaitingParams
+} from '../ztc-bots/pelago-owner-waiting-contract'
 import {
   PelagoPipelineDeleteParams,
   PelagoPipelineDetectTestCommandParams,
@@ -1704,6 +1711,7 @@ export const RPC_PARAMS_BY_METHOD = {
   'automation.trial.accept': AutomationTrialAccept,
   'automation.trial.discard': AutomationTrialDiscard,
   'automation.trial.run': AutomationTrialRun,
+  'automation.unifiedRuns.briefingRecent': AutomationUnifiedRunsBriefingRecentParams,
   'automation.unifiedRuns.list': AutomationUnifiedRunsListParams,
   'automation.update': AutomationUpdate,
   'bitbucket.connect': BitbucketConnectParams,
@@ -1772,10 +1780,13 @@ export const RPC_PARAMS_BY_METHOD = {
   'bots.delegation.ask': PelagoDelegationAskParams,
   'bots.delegation.dispatch': PelagoDelegationDispatchParams,
   'bots.delegation.escalate': PelagoDelegationEscalateParams,
+  'bots.delegation.get': PelagoDelegationGetParams,
   'bots.delegation.list': PelagoDelegationListParams,
   'bots.delegation.progress': PelagoDelegationProgressParams,
   'bots.delegation.questions': PelagoDelegationQuestionsListParams,
   'bots.delegation.report': PelagoDelegationReportParams,
+  'bots.delegation.states': PelagoDelegationStatesParams,
+  'bots.delegation.tallies': null,
   'bots.delete': BotDelete,
   'bots.employeeTool.run': PelagoEmployeeToolRunParams,
   'bots.files.recent': BotRecentFilesParams,
@@ -1850,6 +1861,7 @@ export const RPC_PARAMS_BY_METHOD = {
   'bots.org.governance.matrix': PelagoGovernanceMatrixParams,
   'bots.org.groupMeta.set': PelagoGroupMetaSetParams,
   'bots.org.hotspotTeamProposal': PelagoHotspotTeamProposalParams,
+  'bots.org.ownerWaiting': PelagoOwnerWaitingParams,
   'bots.org.proposals.decide': PelagoProposalDecideParams,
   'bots.org.state': PelagoOrgStateParams,
   'bots.org.subordinate.inspect': PelagoSubordinateInspectParams,
@@ -2690,6 +2702,7 @@ export const RPC_PARAMS_BY_METHOD = {
   'pelago.models.catalog': PelagoModelsCatalogParams,
   'pelago.models.clearLedger': PelagoModelClearLedgerParams,
   'pelago.models.deleteOverride': PelagoModelDeleteOverrideParams,
+  'pelago.models.finopsDaily': PelagoModelFinopsDailyParams,
   'pelago.models.finopsSummary': PelagoModelFinopsSummaryParams,
   'pelago.models.importOverrides': PelagoModelImportOverridesParams,
   'pelago.models.policyGet': PelagoModelPolicyGetParams,

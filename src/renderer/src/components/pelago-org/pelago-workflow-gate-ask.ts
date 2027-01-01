@@ -1,6 +1,7 @@
 // A workflow that stopped for its owner, as it stands in the lists of things to decide: what stopped, why, and
 // what each of the two answers does.
 import type { Translate } from '@/i18n/use-translate'
+import { quotedFactsWords } from '@/components/pelago-pipelines/pelago-quoted-facts-words'
 import { workflowCheckReason } from '@/components/pelago-pipelines/pelago-workflow-check-reason'
 import { parsePelagoApprovalPayload } from '../../../../shared/ztc-bots/pelago-approval-request-kind'
 import type { PelagoGovernanceProposalRecord } from '../../../../shared/ztc-bots/pelago-governance-contract'
@@ -26,7 +27,7 @@ const NOT_USED_RE = /^(.*): tool not used$/s
 const UNUSED_NAMES_RE =
   /without using the tool ("[\s\S]+?)\.(?: The last try failed: ([\s\S]+?))? Approve to have/
 const NOT_PASSED_RE =
-  /JSON condition evaluated to false|Missing required keys: |Grounding gate missed: |Shell gate exited|No VerifiedArtifact|Referenced VerifiedArtifacts missing/
+  /JSON condition evaluated to false|Missing required keys: |Grounding gate missed: |Shell gate (?:"|exited |timed out )|No VerifiedArtifact|Referenced VerifiedArtifacts missing/
 
 export function workflowGateHeadline(name: string, t: Translate): string {
   return t('ztc.org.workflowGate.headline', 'The workflow “{{name}}” stopped and waits for you', {
@@ -120,7 +121,7 @@ export function workflowGateAsk(proposal: GateProposal, t: Translate): WorkflowG
     : {
         kind: 'planned',
         headline,
-        reason: [title, prompt].filter(Boolean).join(' · '),
+        reason: [title, quotedFactsWords(prompt, t)].filter(Boolean).join(' · '),
         approve: t('ztc.org.workflowGate.agree', 'Agree and go on'),
         reject: t('ztc.org.workflowGate.disagree', 'Disagree and stop'),
         approveEffect: t(

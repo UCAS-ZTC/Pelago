@@ -222,6 +222,10 @@ export function MobileBotGroupTurn({
       }),
     [messages, turn.operationId, settled, expanded]
   )
+  const foldedToolIds = useMemo(
+    () => new Set(messages.flatMap((message, index) => (fold.foldedToolRows.has(index) ? [message.id] : []))),
+    [messages, fold.foldedToolRows]
+  )
   // The answer a member asked for closes what shows, unless the shown words already said it: folding
   // may hide the prose that held it.
   const shown = useMemo(
@@ -300,6 +304,7 @@ export function MobileBotGroupTurn({
                 <MobileNativeChatMessage
                   key={message.id}
                   message={message}
+                  foldedTools={foldedToolIds.has(message.id)}
                   activeTurnIsWorking={working}
                   mayStillGrow={working}
                   withoutMeta

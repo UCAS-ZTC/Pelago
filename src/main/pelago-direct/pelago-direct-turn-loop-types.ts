@@ -25,6 +25,7 @@ import type { PelagoDirectCompactToolController } from './pelago-direct-compact-
 import type { DirectContextBudget } from './pelago-direct-context-budget'
 import type { DirectModelContextProfile } from './pelago-direct-context-usage'
 import type { PelagoDirectMcpToolMeta } from './pelago-direct-mcp-schema'
+import type { DirectMissingTools } from './pelago-direct-missing-tools'
 import type {
   DirectReadSandboxOptions,
   DirectWriteSandboxOptions
@@ -53,6 +54,7 @@ export type PelagoDirectTurnParams = DirectReadSandboxOptions &
     initialBotId?: string | null
     isBotHomeSession?: boolean
     hasBoundPersona?: boolean
+    isWorkspaceCliAuthEligible?: boolean
     isStructuredWorkerSession?: boolean
     getIsStructuredWorkerSession?: () => boolean
     actsForOwner?: boolean
@@ -135,7 +137,11 @@ export type PelagoDirectTurnParams = DirectReadSandboxOptions &
         isStructuredWorkerSession?: boolean
       }
     ) => Promise<PelagoVerifiedArtifact | null>
+    /** Grows at its end while the turn runs, when a tool server becomes ready later. */
     mcpTools?: readonly PelagoDirectMcpToolMeta[]
+    /** Values of those servers that must not show anywhere; grows with them. */
+    mcpSecrets?: readonly string[]
+    missingTools?: DirectMissingTools
     steering?: PelagoDirectSteeringQueue
     backgroundJobs?: PelagoDirectBackgroundJobRegistry
     resolveSteerMessageParts?: DirectSteerResolver

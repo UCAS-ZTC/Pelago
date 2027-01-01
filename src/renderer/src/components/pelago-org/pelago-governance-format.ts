@@ -57,7 +57,7 @@ const ACTION_FALLBACKS: Record<PelagoGovernanceAction, string> = {
   'exec.web_access': 'Controlled Web Access',
   'exec.vault_proxy': 'Controlled Vault Proxy',
   'exec.server': 'Run a Command on a Server',
-  'exec.browser_action': 'Controlled Browser Action',
+  'exec.browser_action': 'Act on a web page',
   'exec.a2a_invoke': 'Cross-Team A2A Delegation'
 }
 
@@ -154,8 +154,12 @@ export function extractExecutionProposalPreview(
                 : typeof payload.argsPreview === 'string' && payload.argsPreview.trim()
                   ? payload.argsPreview.trim()
                   : null
-  // A command is shown whole: whoever approves it has to see all of it.
-  if (!raw || (typeof payload.command === 'string' && raw === payload.command.trim())) {
+  // A command is shown whole: whoever approves it has to see all of it. So is what a web form is about to send.
+  if (
+    !raw ||
+    proposal.action === 'exec.browser_action' ||
+    (typeof payload.command === 'string' && raw === payload.command.trim())
+  ) {
     return raw
   }
   return raw.length > 420 ? `${raw.slice(0, 419)}…` : raw

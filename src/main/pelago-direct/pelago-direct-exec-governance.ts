@@ -18,6 +18,7 @@ import {
   capturePreMutationFileSnapshot
 } from '../bots/pelago-org/pelago-exec-snapshot-store'
 import { executeEmployeeFileUndo } from '../bots/pelago-org/pelago-employee-file-undo'
+import { evaluateSharedFileWriteGuard } from '../bots/pelago-org/pelago-shared-file-overwrite-policy'
 import { workflowApprovalOfCall } from '../bots/pelago-pipelines/pelago-workflow-tool-approval'
 import type { OrcaRuntimeService } from '../runtime/orca-runtime'
 import { requestExecutionApprovalOnHost } from './pelago-direct-exec-approval-request'
@@ -130,7 +131,7 @@ export function createPelagoDirectExecutionGovernanceBridge(
             : input.ownerSaidSo
               ? `[Owner message ${input.ownerSaidSo.messageId}] `
               : ''
-        const verb = input.op === 'delete' ? 'Deleted' : input.op === 'create' ? 'Created' : 'Updated'
+        const verb = input.isObserved ? `While a command ran, somebody ${input.op === 'delete' ? 'deleted' : 'changed'}` : input.op === 'delete' ? 'Deleted' : input.op === 'create' ? 'Created' : 'Updated'
         const safePath = scrubDirectToolText(input.displayPath, secrets).slice(0, 180)
         await runtime.pelagoOrg.recordAudit({
           actorKind: 'bot',
@@ -153,6 +154,7 @@ export function createPelagoDirectExecutionGovernanceBridge(
             ...(input.turnId ? { turnId: input.turnId } : {}),
             ...(input.callId ? { callId: input.callId } : {}),
             ...(input.movePeerPath ? { movePeerPath: input.movePeerPath } : {}),
+            ...(input.isObserved ? { isObserved: true } : {}),
             ...(input.standingPermission
               ? {
                   basis: `standing:${input.standingPermission.id}`,
@@ -175,6 +177,8 @@ export function createPelagoDirectExecutionGovernanceBridge(
     },
 
     undoFileChange: (input) => executeEmployeeFileUndo(runtime, input),
+
+    inspectSharedFileWrite: (input) => evaluateSharedFileWriteGuard(runtime, input),
 
     capturePreGitCommit: async ({ command, worktreeId, cwd }) => {
       if (!worktreeId || !isGitCommitShellCommand(command)) {

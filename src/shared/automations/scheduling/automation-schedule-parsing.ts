@@ -4,6 +4,7 @@ import {
   type AutomationScheduleRefusalHints
 } from './automation-schedule-refusal'
 import {
+  AUTOMATION_MULTI_SCHEDULE_DELIMITER,
   isMultiAutomationSchedule,
   MAX_AUTOMATION_SCHEDULE_RULES,
   splitAutomationScheduleRules
@@ -259,7 +260,10 @@ export function withoutIgnoredRruleParts(schedule: string): string {
   try {
     const rule = parseSchedule(schedule)
     if (rule.kind === 'multi') {
-      return canonicalAutomationSchedule(schedule)
+      const cleaned = splitAutomationScheduleRules(schedule)
+        .map((part) => withoutIgnoredRruleParts(part))
+        .join(AUTOMATION_MULTI_SCHEDULE_DELIMITER)
+      return canonicalAutomationSchedule(cleaned)
     }
     if (rule.kind === 'cron' || rule.ignoredPart === null) {
       return schedule

@@ -10,6 +10,8 @@ export {
 } from './pelago-restart-check-host-api'
 export {
   DEFAULT_RESTART_CHECK_DELAY_MS,
+  RESTART_CHECK_EXTRA_CATEGORY_TIMEOUT_MS,
+  RESTART_CHECK_PERIODIC_INTERVAL_MS,
   PelagoRestartCheckService,
   type PelagoRestartCheckDeps,
   type PelagoRestartCheckPagedSource

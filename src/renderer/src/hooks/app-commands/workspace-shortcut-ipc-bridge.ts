@@ -1,5 +1,5 @@
 import { TOGGLE_QUICK_COMMANDS_MENU_EVENT } from '@/lib/terminal/quick-commands/quick-commands-menu-events'
-import { TOGGLE_WORKSPACE_BOARD_EVENT } from '@/components/sidebar/workspace-board/surface/useWorkspaceBoardPanel'
+import { dispatchWorkspaceBoardShortcut } from '@/lib/app-commands/pelago-workspace-shortcut-reveal'
 import { activateTabNumberShortcut } from '@/lib/keyboard/tab-number-shortcuts'
 import { emitCmdJRowIndexJump } from '@/lib/workspace/search/palette/cmd-j-row-index-jump'
 import { getVisibleWorktreeShortcutTargets } from '@/components/sidebar/worktree-list/listing/visible-worktrees'
@@ -12,8 +12,8 @@ import { toggleAgentDashboardFromShortcut } from './agent-dashboard-command'
 import { openNewWorkspaceFromShortcut } from './new-workspace-command'
 import { canNavigateWorktreeHistory } from '../../app-shell/chrome/titlebar-worktree-history-controls'
 import {
-  getPelagoStatusBarMode,
-  setPelagoStatusBarMode
+  getPelagoQuotaVisible,
+  setPelagoQuotaVisible
 } from '../../pelago-shell/pelago-shell-preferences'
 
 export function registerWorkspaceShortcutIpcBridge(unsubs: (() => void)[]): void {
@@ -47,14 +47,10 @@ export function registerWorkspaceShortcutIpcBridge(unsubs: (() => void)[]): void
           return
         }
         runBuiltInOrReplacement('workspace.openBoard', () => {
-          const toggleBoard = (): void => {
-            window.dispatchEvent(new CustomEvent(TOGGLE_WORKSPACE_BOARD_EVENT))
-          }
-          if (showWorkspaceListThen(useAppStore, toggleBoard)) {
+          if (showWorkspaceListThen(useAppStore, dispatchWorkspaceBoardShortcut)) {
             return
           }
-          store.setSidebarOpen(true)
-          toggleBoard()
+          dispatchWorkspaceBoardShortcut()
         })
       })
     )
@@ -132,16 +128,10 @@ export function registerWorkspaceShortcutIpcBridge(unsubs: (() => void)[]): void
   unsubs.push(
     window.api.ui.onToggleStatusBar(() => {
       const store = useAppStore.getState()
-      const mode = getPelagoStatusBarMode()
-      if (store.statusBarVisible && mode === 'hidden') {
-        setPelagoStatusBarMode('always')
-        return
-      }
-      const next = !store.statusBarVisible
+      const currentlyVisible = store.statusBarVisible && getPelagoQuotaVisible()
+      const next = !currentlyVisible
+      setPelagoQuotaVisible(next, { syncStore: false })
       store.setStatusBarVisible(next)
-      if (next && mode === 'hidden') {
-        setPelagoStatusBarMode('always')
-      }
     })
   )
 }

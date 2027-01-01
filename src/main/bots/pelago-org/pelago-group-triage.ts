@@ -40,24 +40,26 @@ export async function resolvePelagoGroupAudience(
     orgSource?.groupMeta !== undefined
       ? orgSource.groupMeta
       : ((await orgSource?.getGroupMeta?.(group.id).catch(() => null)) ?? null)
+  const remoteAudience = audience.filter((id) => id.startsWith('remote:'))
+  const withRemote = (localId: string): string[] => [localId, ...remoteAudience]
   const activeAudience = new Set(
     bots.filter((bot) => !bot.paused && audience.includes(bot.id)).map((bot) => bot.id)
   )
 
   const explicitLeaderId = groupMeta?.leaderBotId ?? null
   if (explicitLeaderId && activeAudience.has(explicitLeaderId)) {
-    return [explicitLeaderId]
+    return withRemote(explicitLeaderId)
   }
   const linkedDept = departments.find((dept) => dept.linkedGroupId === group.id)
   if (linkedDept?.headBotId && activeAudience.has(linkedDept.headBotId)) {
-    return [linkedDept.headBotId]
+    return withRemote(linkedDept.headBotId)
   }
   const chief = findChiefBot(bots, { activeOnly: true })
   if (chief && activeAudience.has(chief.id)) {
-    return [chief.id]
+    return withRemote(chief.id)
   }
   const activeLeads = bots.filter(
     (bot) => activeAudience.has(bot.id) && normalizeBotOrg(bot).role === 'lead'
   )
-  return activeLeads.length === 1 ? [activeLeads[0].id] : audience
+  return activeLeads.length === 1 ? withRemote(activeLeads[0].id) : audience
 }

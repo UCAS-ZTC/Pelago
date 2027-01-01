@@ -4,10 +4,13 @@ import type {
   PelagoApprovalBoundary,
   PelagoApprovalBoundaryDetail
 } from '../../shared/ztc-bots/pelago-approval-boundary'
+import type { OwnerSaidSoActionRequest } from '../bots/pelago-org/pelago-owner-said-so'
+import { addressSpeaksOfMoney, labelMayPay, labelPays } from './pelago-direct-browser-money'
 import type { MatterScope } from './pelago-direct-matter-scope'
 
-const PAY_ORDER_RE =
-  /(?:\b(?:pay(?:\s+now)?|checkout|purchase|buy(?:\s+now)?|place\s+order|confirm\s+order|confirm\s+payment|approve\s+payment|subscribe|billing|charge|transfer|wire|remit|withdraw|refund|donate|book\s+now|order|bid)\b|\u4ed8\u6b3e|\u652f\u4ed8|\u7acb\u5373\u4ed8\u6b3e|\u7acb\u5373\u652f\u4ed8|\u7acb\u5373\u62a2\u8d2d|\u7acb\u5373\u6436\u8cfc|\u62a2\u8d2d|\u6436\u8cfc|\u53bb\u4ed8\u6b3e|\u53bb\u652f\u4ed8|\u7ed3\u7b97|\u7d50\u7b97|\u7ed3\u8d26|\u7d50\u5e33|\u4e0b\u5355|\u4e0b\u55ae|\u8ba2\u8d2d|\u8a02\u8cfc|\u63d0\u4ea4\u8ba2\u5355|\u63d0\u4ea4\u8a02\u55ae|\u786e\u8ba4\u4e0b\u5355|\u78ba\u8a8d\u4e0b\u55ae|\u786e\u8ba4\u652f\u4ed8|\u78ba\u8a8d\u652f\u4ed8|\u8d2d\u4e70|\u8cfc\u8cb7|\u5145\u503c|\u7eed\u8d39|\u7e8c\u8cbb|\u8f6c\u8d26|\u8f49\u5e33|\u6c47\u6b3e|\u532f\u6b3e|\u63d0\u73b0|\u63d0\u73fe|\u9000\u6b3e|\u4e70\u5355|\u8cb7\u55ae|\u51fa\u4ef7|\u51fa\u50f9|\u5f00\u901a|\u958b\u901a|\u6350\u6b3e)/i
+/** What sends an ordinary form. The whole button has to say just that; an order is none of them. */
+const FORM_SUBMIT_LABEL_RE =
+  /^(?:submit(?:\s+(?:form|request|application|feedback|entry|response))?|send\s+form|\u63d0\u4ea4(?:\u8868\u5355|\u8868\u55ae)?|\u9012\u4ea4|\u905e\u4ea4)$/i
 
 const DELETE_RE =
   /(?:\b(?:delete|remove|destroy|erase|purge|deactivate|close\s+account|terminate|revoke)\b|\u5220\u9664|\u522a\u9664|\u6c38\u4e45\u5220\u9664|\u6c38\u4e45\u522a\u9664|\u6ce8\u9500|\u8a3b\u92b7|\u9500\u6bc1|\u92b7\u6bc0|\u6e05\u7a7a|\u79fb\u9664)/i
@@ -61,6 +64,20 @@ export function isHarmlessBrowserControl(input: {
   return HARMLESS_BROWSER_LABEL_RE.test(normalized)
 }
 
+export function isFormSubmitBrowserButton(elementLabel: string | undefined): boolean {
+  const raw = elementLabel?.trim() ?? ''
+  if (!raw || raw.length > 48) {
+    return false
+  }
+  const normalized = raw.replace(DECORATIVE_EDGE_RE, '').replace(/\s+/g, ' ').trim()
+  return (
+    Boolean(normalized) &&
+    FORM_SUBMIT_LABEL_RE.test(normalized) &&
+    !labelMayPay(normalized) &&
+    !DELETE_RE.test(normalized)
+  )
+}
+
 export function classifyBrowserBoundary(input: {
   toolName: string
   args?: Record<string, unknown>
@@ -88,7 +105,7 @@ export function classifyBrowserBoundary(input: {
       matterScope: null
     }
   }
-  if (PAY_ORDER_RE.test(combined)) {
+  if (labelPays(combined)) {
     return {
       boundary: 'outward',
       ...(displayTarget ? { boundaryTarget: displayTarget } : {}),
@@ -117,5 +134,58 @@ export function classifyBrowserBoundary(input: {
     ...(displayTarget ? { boundaryTarget: displayTarget } : {}),
     boundaryDetail: { actionKind: 'browser_act', ...(displayTarget ? { target: displayTarget } : {}) },
     matterScope: null
+  }
+}
+
+/** The owner's words for sending a form are no yes to an order. One that spends money is always asked about: only the
+ *  sheet shows the owner what stands on the page, such as the price. */
+export function classifyBrowserActionApprovalBoundary(input: {
+  toolName: string
+  args?: Record<string, unknown>
+  domain?: string
+  url?: string
+  elementLabel?: string
+  elementRole?: string
+  /** Something else on the open page speaks of an order or a payment. */
+  isMoneyPlace?: boolean
+  balanced: boolean
+}): {
+  boundary: PelagoApprovalBoundary
+  boundaryTarget?: string
+  boundaryDetail: PelagoApprovalBoundaryDetail
+  matterScope: MatterScope | null
+  ownerSaidSoRequest: OwnerSaidSoActionRequest | null
+} {
+  const domain = input.domain?.trim().toLowerCase()
+  const byLabel = classifyBrowserBoundary({
+    toolName: input.toolName,
+    args: input.args,
+    domain,
+    elementLabel: input.elementLabel,
+    elementRole: input.elementRole,
+    balanced: input.balanced
+  })
+  const isMoneyPlace = input.isMoneyPlace === true || addressSpeaksOfMoney(input.url ?? '')
+  // One yes for turning the pages of a site does not hold where the next page may be the order.
+  const res = isMoneyPlace ? { ...byLabel, matterScope: null } : byLabel
+  const isAsked = input.balanced && res.boundary === 'outward' && Boolean(domain)
+  const isPlainForm =
+    res.boundaryDetail.actionKind === 'browser_act' &&
+    isFormSubmitBrowserButton(input.elementLabel) &&
+    !isMoneyPlace
+  if (!isAsked || !domain || !isPlainForm) {
+    return { ...res, ownerSaidSoRequest: null }
+  }
+  const aliases = input.url ? [input.url] : []
+  return {
+    ...res,
+    ownerSaidSoRequest: {
+      boundary: 'outward',
+      actionKind: 'browser_act',
+      destination: domain,
+      destinationAliases: [domain, ...aliases],
+      requiredDestinations: [{ primary: domain, aliases }],
+      isSingleDefaultDestination: false
+    }
   }
 }

@@ -37,6 +37,7 @@ import { PELAGO_CONFIGURE_BOT_METHOD } from './pelago-org-configure-method'
 import { PELAGO_ORG_HOTSPOT_TEAM_METHOD } from './pelago-org-hotspot-method'
 import { PELAGO_ORG_SUBORDINATE_METHODS } from './pelago-org-subordinate-methods'
 import { getCachedPelagoRestartCheckReport } from '../../../bots/pelago-restart-check/pelago-restart-check-host-api'
+import { MAX_OWNER_PROPOSALS } from '../../../../shared/ztc-bots/pelago-owner-waiting-contract'
 import { defineMethod, InvalidArgumentError } from '../core'
 import { ScreenAskConflictError } from '../../../../shared/approvals/screen-ask-id'
 import { agentHookServer } from '../../../agent-hooks/server/agent-hook-server'
@@ -76,7 +77,7 @@ export const PELAGO_ORG_METHODS = [
         pendingDelegationQuestions
       ] = await Promise.all([
         readZtcSharedDefaults(),
-        context.runtime.pelagoOrg.listOwnerProposals(50),
+        context.runtime.pelagoOrg.listOwnerProposals(MAX_OWNER_PROPOSALS),
         context.runtime.pelagoOrg.listManagerProposals(),
         context.runtime.pelagoOrg.listAudits(params.auditLimit ?? 40),
         context.runtime.pelagoOrg.listDelegations({
@@ -89,7 +90,7 @@ export const PELAGO_ORG_METHODS = [
         context.runtime.pelagoOrg.listDelegationQuestions?.({
           openOnly: true,
           ownerOnly: true,
-          limit: 50
+          limit: 1_000
         }) ?? Promise.resolve([])
       ])
       const enrichedDelegations = await enrichDelegationsWithLiveProgress(

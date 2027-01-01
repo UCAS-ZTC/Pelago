@@ -21,8 +21,8 @@ import {
   type BotChatSearchAsk
 } from '../../../../shared/bots/use-bot-chat-search'
 import type { BotChatSearchResult } from '../../../../shared/bots/bot-chat-search'
-import { partitionFinishedTaskChats } from '../../../../shared/bots/bot-finished-task-chats'
-import { partitionRoutineRunChats } from '../../../../shared/bots/bot-routine-run-chats'
+import { partitionBotChatsWithArchive } from '../../../../shared/bots/bot-archived-chats'
+import { ArchivedChatsSection } from './ArchivedChatsSection'
 import { BotChatTreeGroup } from './BotChatTreeGroup'
 import { FinishedTaskChatsSection } from './FinishedTaskChatsToggle'
 import { RoutineRunChatsSection } from './RoutineRunChatsSection'
@@ -79,7 +79,7 @@ export default function BotChatsPanel(): React.JSX.Element | null {
   return bot ? <BotChatsTab key={bot.id} bot={bot} /> : null
 }
 
-function BotChatsTab({ bot }: { bot: Bot }): React.JSX.Element {
+export function BotChatsTab({ bot }: { bot: Bot }): React.JSX.Element {
   const t = useTranslate()
   const tree = useBotOwnChatTree(bot)
   // Its server is down: the last read shows with its actions off until it's back.
@@ -105,13 +105,9 @@ function BotChatsTab({ bot }: { bot: Bot }): React.JSX.Element {
   const [query, setQuery] = useState('')
   const [showFinishedTasks, setShowFinishedTasks] = useState(false)
   const foldCtx = useFinishedTaskFoldContext(bot, chats)
-  const { active: nonFinishedChats, finishedTasks } = useMemo(
-    () => partitionFinishedTaskChats(chats, (chat) => chat, foldCtx),
+  const { active: activeChats, finishedTasks, routineGroups, archived } = useMemo(
+    () => partitionBotChatsWithArchive(chats, (chat) => chat, foldCtx),
     [chats, foldCtx]
-  )
-  const { active: activeChats, routineGroups } = useMemo(
-    () => partitionRoutineRunChats(nonFinishedChats, (chat) => chat, foldCtx),
-    [nonFinishedChats, foldCtx]
   )
   // The panel's own folds, apart from the sidebar's: every chat starts folded here.
   const [unfolded, setUnfolded] = useState<ReadonlySet<string>>(() => new Set())
@@ -245,7 +241,10 @@ function BotChatsTab({ bot }: { bot: Bot }): React.JSX.Element {
           {moreMatches > 0 ? (
             <p className={NOTE}>{botChatMoreMatchesNote(t, moreMatches)}</p>
           ) : null}
-          {onlyHome && finishedTasks.length === 0 && routineGroups.length === 0 ? (
+          {onlyHome &&
+          finishedTasks.length === 0 &&
+          routineGroups.length === 0 &&
+          archived.length === 0 ? (
             <p className={NOTE}>
               {t(
                 'bots.chats.empty',
@@ -291,6 +290,19 @@ function BotChatsTab({ bot }: { bot: Bot }): React.JSX.Element {
               </FinishedTaskChatsSection>
               <RoutineRunChatsSection
                 groups={routineGroups}
+                renderItem={(chat) => (
+                  <BotChatTreeGroup
+                    key={chat.chatId}
+                    bot={bot}
+                    chat={chat}
+                    unfolded={unfolded.has(chat.chatId)}
+                    onFold={(open) => fold(chat.chatId, open)}
+                    loadMore={tree.loadMore}
+                  />
+                )}
+              />
+              <ArchivedChatsSection
+                items={archived}
                 renderItem={(chat) => (
                   <BotChatTreeGroup
                     key={chat.chatId}

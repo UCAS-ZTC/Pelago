@@ -10,3 +10,12 @@ export function toolServerTexts(server: BotToolServer): string[] {
 
 export const hasToolServerVaultRefs = (server: BotToolServer): boolean =>
   toolServerTexts(server).some((text) => hasVaultRefToken(text))
+
+/** An address that is asked without a key, a header or a sign-in. */
+export const isServerWithoutKey = (
+  server: BotToolServer
+): server is Extract<BotToolServer, { url: string }> =>
+  'url' in server &&
+  server.credential === undefined &&
+  Object.keys(server.headers ?? {}).length === 0 &&
+  !hasToolServerVaultRefs(server)

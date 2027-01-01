@@ -1,6 +1,6 @@
-// Tool schema, Direct policy classifier, sandboxed executor, and concise post-write undo hint for `undo_file_change`.
+// Direct policy classifier, sandboxed executor, and concise post-write undo hint for `undo_file_change`.
 import { posix } from 'node:path'
-import type { ModelFabricIrTool } from '../model-fabric/model-fabric-ir-types'
+export { PELAGO_DIRECT_UNDO_FILE_TOOL } from '../pelago-tools'
 import { isSensitiveWorkspaceSecretPath } from './pelago-direct-tool-registry'
 import { hasProtectedWritableExternalPath } from './pelago-direct-writable-allowlist'
 import { isProtectedPlace, type DirectReadScope } from './pelago-direct-plain-read'
@@ -12,40 +12,6 @@ import type { DirectToolDispatchContext } from './pelago-direct-tool-dispatch-he
 import type { PreExecutionAuditState } from './pelago-direct-tool-exec-gate'
 
 export const UNDO_FILE_CHANGE_TOOL_NAME = 'undo_file_change'
-
-export const PELAGO_DIRECT_UNDO_FILE_TOOL: ModelFabricIrTool = {
-  name: UNDO_FILE_CHANGE_TOOL_NAME,
-  description:
-    'Undo changes to a file and restore the real earlier bytes from Pelago snapshot storage. Use this whenever the owner asks to undo, revert, restore, or go back to a previous version instead of manually editing text back. Without extra options, restores the file to before the latest owner message batch in this chat. Called again it goes one step further back; redo: true brings back what was undone. Pass steps to revert the last N changes, list: true to view undoable changes, or even_if_changed: true ONLY after the owner explicitly agrees to overwrite a later edit.',
-  inputSchema: {
-    type: 'object',
-    properties: {
-      path: {
-        type: 'string',
-        description:
-          'Workspace-relative path, or absolute path inside an authorized Shared Deliverable Workspace.'
-      },
-      steps: {
-        type: 'integer',
-        description: 'Optional number of recent changes to undo (>= 1). Omit to undo the latest owner-message batch.'
-      },
-      list: {
-        type: 'boolean',
-        description: 'When true, list undoable changes for this file (time, who, action, size) without changing disk.'
-      },
-      redo: {
-        type: 'boolean',
-        description: 'When true, bring back what the latest undo of this file took away.'
-      },
-      even_if_changed: {
-        type: 'boolean',
-        description:
-          'Restore even if the file was modified afterward by someone else or another chat. Use ONLY after the owner explicitly agrees.'
-      }
-    },
-    required: ['path']
-  }
-}
 
 function toPosixNoTrailing(raw: string): string {
   return posix.normalize(raw.trim().replaceAll('\\', '/')).replace(/\/+$/, '')

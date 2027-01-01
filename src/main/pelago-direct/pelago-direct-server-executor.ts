@@ -18,7 +18,7 @@ import {
 } from '../bots/pelago-vault/pelago-credential-vault-store'
 import { checkServerCall, type ServerCall } from './pelago-direct-server-check'
 import { serverCallAsks, serverWorkWords } from './pelago-direct-server-governance'
-import type { PelagoDirectServerToolName } from './pelago-direct-server-tool-defs'
+import type { PelagoDirectServerToolName } from '../pelago-tools'
 import type { DirectToolExecutionOutput, DirectToolRunContext } from './pelago-direct-tool-runner'
 import { resolveVaultDownloadTarget, writeVaultDownload } from './pelago-direct-vault-download'
 import {
@@ -197,6 +197,6 @@ async function doWork(
   const target = await resolveVaultDownloadTarget(work.to, ctx, { mustBeNew: true })
   const bytes = await onServer(signal, (client) => fetchFile(client, { from: work.from, signal }))
   await checkFetched(bytes, basename(target.targetPath), secrets)
-  await writeVaultDownload(target, bytes)
+  await writeVaultDownload(target, bytes, true)
   return { text: scrub(`Copied ${work.from} (${bytes.byteLength} bytes) to ${target.targetPath}.`), isError: false }
 }

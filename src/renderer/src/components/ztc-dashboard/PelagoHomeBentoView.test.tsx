@@ -8,25 +8,49 @@ import type { PelagoOrgStateSnapshot } from '../pelago-org/pelago-org-client'
 
 const mocks = vi.hoisted(() => ({
   dashboardCards: [] as { bucket: string; paneKey: string }[],
-  accessRequests: [] as { hostId: string; requestId: string }[],
+  accessRequests: [] as unknown[],
   needsYouMap: new Map<string, number>(),
   listProviders: vi.fn(),
   openModelConnect: vi.fn(),
-  showNeedsYou: true,
-  showSuggestions: false,
+  recentResults: {
+    rows: [] as unknown[],
+    doneCount: 0,
+    failedCount: 0,
+    countsExact: true,
+    failingSchedules: [] as unknown[],
+    loading: false,
+    refreshing: false,
+    hasLoaded: true,
+    settled: true,
+    error: null as string | null,
+    partialError: null as string | null
+  },
+  spendData: {
+    dailyData: null as unknown,
+    fallbackSummary: null as unknown,
+    todayWeekdayIndex: 3,
+    loading: false,
+    refreshing: false,
+    hasLoaded: true,
+    settled: true,
+    error: null as string | null
+  },
   headerProps: null as null | {
     pendingApprovalCount: number
     activeDelegationCount: number
     waitingForModelCount?: number
+    hasBriefingDate?: boolean
+    hasDigestSlot?: boolean
+    hasEmergencyStopSlot?: boolean
   }
 }))
 
 vi.mock('@/components/settings/navigation/open-model-connect-dialog', () => ({
   openPelagoModelConnectDialog: mocks.openModelConnect
 }))
-
 vi.mock('@/pelago-shell/pelago-topbar-context', () => ({
-  usePelagoTopBarMounted: () => true
+  usePelagoTopBarMounted: () => true,
+  usePelagoCompanyDeskMounted: () => true
 }))
 vi.mock('@/components/dashboard/snapshot/useLiveDashboardSnapshot', () => ({
   useLiveDashboardSnapshot: () => ({ cards: mocks.dashboardCards })
@@ -34,8 +58,9 @@ vi.mock('@/components/dashboard/snapshot/useLiveDashboardSnapshot', () => ({
 vi.mock('@/components/activity/inbox/use-live-access-requests', () => ({
   useLiveAccessRequests: () => mocks.accessRequests
 }))
-vi.mock('../pelago-org/pelago-team-sidebar-sorting', () => ({
-  useHostBotNeedsYouMap: () => mocks.needsYouMap
+vi.mock('@/lib/bot-catalog-snapshot', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  readBotItemsNeedingOwner: (bot: Bot) => mocks.needsYouMap.get(bot.id) ?? 0
 }))
 vi.mock('@/components/settings/bots/ztc-shared/pelago-model-fabric-client', () => ({
   listModelFabricProviders: mocks.listProviders
@@ -44,8 +69,48 @@ vi.mock('./use-pelago-digest-runner', () => ({
   usePelagoDigestRunner: () => ({
     digestBusy: false,
     digestUnavailable: false,
+    digestMode: 'ai',
+    savingDigestMode: false,
+    handleSetDigestMode: vi.fn(),
     handleGenerateDigest: vi.fn(),
     handleAskChiefDigest: vi.fn()
+  })
+}))
+vi.mock('./use-pelago-briefing-recent-results', () => ({
+  usePelagoBriefingRecentResults: () => ({
+    ...mocks.recentResults,
+    refresh: vi.fn(async () => {})
+  })
+}))
+vi.mock('./use-pelago-briefing-spend', () => ({
+  usePelagoBriefingSpend: () => ({
+    ...mocks.spendData,
+    refresh: vi.fn(async () => {})
+  })
+}))
+vi.mock('../automations/emergency-stop/use-automation-emergency-stop', () => ({
+  useAutomationEmergencyStop: () => ({
+    status: {
+      stopped: false,
+      unreadable: false,
+      stoppedAt: null,
+      stoppedByKind: null,
+      stoppedByBotId: null,
+      stoppedByName: null,
+      reason: null,
+      resumedAt: null,
+      updatedAt: 0,
+      heldCount: 0,
+      heldEventsCount: 0,
+      heldOnceCount: 0,
+      heldItems: [],
+      replayingHeld: false
+    },
+    loading: false,
+    saving: false,
+    refresh: vi.fn(async () => {}),
+    stopAll: vi.fn(async () => true),
+    resumeAll: vi.fn(async () => true)
   })
 }))
 vi.mock('@/pelago-shell/PelagoBriefingEmptyAndHeader', () => ({
@@ -54,17 +119,37 @@ vi.mock('@/pelago-shell/PelagoBriefingEmptyAndHeader', () => ({
     pendingApprovalCount: number
     activeDelegationCount: number
     waitingForModelCount?: number
+    briefingDateText?: string
+    digestSlot?: React.ReactNode
+    emergencyStopSlot?: React.ReactNode
   }) => {
     mocks.headerProps = {
       waitingForModelCount: props.waitingForModelCount,
       pendingApprovalCount: props.pendingApprovalCount,
-      activeDelegationCount: props.activeDelegationCount
+      activeDelegationCount: props.activeDelegationCount,
+      hasBriefingDate: Boolean(props.briefingDateText),
+      hasDigestSlot: Boolean(props.digestSlot),
+      hasEmergencyStopSlot: Boolean(props.emergencyStopSlot)
     }
-    return <div data-testid="briefing-header" data-pending={props.pendingApprovalCount} />
+    return (
+      <div data-testid="briefing-header" data-pending={props.pendingApprovalCount}>
+        {props.digestSlot}
+        {props.emergencyStopSlot}
+      </div>
+    )
   }
 }))
 vi.mock('./PelagoAskChiefBar', () => ({
-  PelagoAskChiefBar: () => <div data-testid="ask-chief" />
+  PelagoAskChiefBar: () => <div data-testid="ask-chief-big-card" />
+}))
+vi.mock('./PelagoBriefingDecisionsCard', () => ({
+  PelagoBriefingDecisionsCard: () => <div data-testid="briefing-decisions-card" />
+}))
+vi.mock('./PelagoBriefingRecentResultsCard', () => ({
+  PelagoBriefingRecentResultsCard: () => <div data-testid="briefing-recent-results-card" />
+}))
+vi.mock('./PelagoBriefingSpendCard', () => ({
+  PelagoBriefingSpendCard: () => <div data-testid="briefing-spend-card" />
 }))
 vi.mock('./PelagoCardsSection', () => ({
   PelagoCardsSection: () => <div data-testid="cards-section" />
@@ -75,14 +160,11 @@ vi.mock('./PelagoDigestControls', () => ({
 vi.mock('./PelagoHomeBentoSideStack', () => ({
   PelagoHomeBentoSideStack: () => <div data-testid="side-stack" />
 }))
-vi.mock('./PelagoNeedsYouInbox', () => ({
-  PelagoNeedsYouInbox: () => (mocks.showNeedsYou ? <div data-testid="needs-you-inbox" /> : null)
+vi.mock('./PelagoHomeQuickLinksCard', () => ({
+  PelagoHomeQuickLinksCard: () => <div data-testid="quick-links-card" />
 }))
 vi.mock('./PelagoEmployeeSuggestions', () => ({
-  PelagoEmployeeSuggestions: ({ className }: { className?: string }) =>
-    mocks.showSuggestions ? (
-      <section data-testid="employee-suggestions" className={className} />
-    ) : null
+  PelagoEmployeeSuggestions: () => <section data-testid="employee-suggestions" />
 }))
 vi.mock('./PelagoSystemStatusStrip', () => ({
   PelagoSystemStatusStrip: () => <div data-testid="status-strip" />
@@ -92,6 +174,8 @@ vi.mock('../pelago-org/PelagoDepartmentEfficiencyCard', () => ({
 }))
 
 import { PelagoHomeBentoView } from './PelagoHomeBentoView'
+import { resetOwnerBotItemsForTests } from './pelago-owner-bot-items-store'
+import { resetOwnerWaitingForTests } from './pelago-owner-waiting-store'
 
 const SAMPLE_BOT = {
   id: 'bot-1',
@@ -118,13 +202,15 @@ function renderBento(
   orgState: PelagoOrgStateSnapshot = makeOrgState(),
   pendingApprovalCount = 0,
   bots: readonly Bot[] = [SAMPLE_BOT],
-  onOpenModelRegistry: () => void = vi.fn()
+  onOpenModelRegistry: () => void = vi.fn(),
+  showOverview = false,
+  offline = false
 ) {
   return render(
     <PelagoHomeBentoView
       hostId="local"
       target={{ kind: 'local' }}
-      offline={false}
+      offline={offline}
       bots={bots}
       botNameById={new Map(bots.map((b) => [b.id, b.name]))}
       chiefBot={bots[0] ?? null}
@@ -135,7 +221,7 @@ function renderBento(
       eventRules={[]}
       inboxRefreshSeq={0}
       ownerFilter="all"
-      showOverview={false}
+      showOverview={showOverview}
       cards={[]}
       filteredCards={[]}
       error={null}
@@ -160,46 +246,136 @@ beforeEach(() => {
   mocks.accessRequests = []
   mocks.needsYouMap = new Map()
   mocks.headerProps = null
-  mocks.showNeedsYou = true
-  mocks.showSuggestions = false
+  mocks.recentResults = {
+    rows: [],
+    doneCount: 0,
+    failedCount: 0,
+    countsExact: true,
+    failingSchedules: [],
+    loading: false,
+    refreshing: false,
+    hasLoaded: true,
+    settled: true,
+    error: null,
+    partialError: null
+  }
+  mocks.spendData = {
+    dailyData: null,
+    fallbackSummary: null,
+    todayWeekdayIndex: 3,
+    loading: false,
+    refreshing: false,
+    hasLoaded: true,
+    settled: true,
+    error: null
+  }
   mocks.openModelConnect.mockReset()
   mocks.listProviders.mockReset().mockRejectedValue(new Error('offline'))
 })
 
 afterEach(() => {
   cleanup()
+  resetOwnerBotItemsForTests()
+  resetOwnerWaitingForTests()
 })
 
-describe('PelagoHomeBentoView isSereneIdle vs PelagoNeedsYouInbox', () => {
-  it('renders serene quiet mode only when all 5 inbox queues are empty', () => {
-    const { container } = renderBento()
-    expect(container.querySelector('[data-pelago-home-bento="quiet"]')).not.toBeNull()
-    expect(screen.queryByTestId('needs-you-inbox')).toBeNull()
+describe('PelagoHomeBentoView three-card Briefing Home vs serene idle, loading guard, and capsule parity', () => {
+  it('stays in loading state until recent results and spend settle so serene-idle never flickers on initial open, and routes errors/offline to active 3-card view', () => {
+    mocks.recentResults.settled = false
+    mocks.recentResults.loading = true
+    const first = renderBento()
+    expect(first.container.querySelector('[data-pelago-home-bento="loading"]')).not.toBeNull()
+    expect(first.container.querySelector('[data-pelago-home-bento="quiet"]')).toBeNull()
+    first.unmount()
+
+    mocks.recentResults.settled = true
+    mocks.recentResults.loading = false
+    mocks.spendData.settled = false
+    mocks.spendData.loading = true
+    const second = renderBento()
+    expect(second.container.querySelector('[data-pelago-home-bento="loading"]')).not.toBeNull()
+    expect(second.container.querySelector('[data-pelago-home-bento="quiet"]')).toBeNull()
+    second.unmount()
+
+    // Error during initial probe must show active 3-card view (honest error card), never quiet page.
+    mocks.spendData.settled = true
+    mocks.spendData.loading = false
+    mocks.spendData.error = 'Ledger error'
+    const errored = renderBento()
+    expect(errored.container.querySelector('[data-pelago-home-bento="active"]')).not.toBeNull()
+    expect(errored.container.querySelector('[data-pelago-home-bento="quiet"]')).toBeNull()
+    errored.unmount()
+
+    // Offline with no data must show active 3-card view so offline cards show, never quiet page.
+    mocks.spendData.error = null
+    const off = renderBento(makeOrgState(), 0, [SAMPLE_BOT], vi.fn(), false, true)
+    expect(off.container.querySelector('[data-pelago-home-bento="active"]')).not.toBeNull()
+    expect(off.container.querySelector('[data-pelago-home-bento="quiet"]')).toBeNull()
   })
 
-  it('never hides PelagoNeedsYouInbox when a bot has needs_you items', () => {
+  it('renders serene quiet mode when settled with zero pending items, cards, results, spend, and errors', () => {
+    const { container } = renderBento()
+    expect(container.querySelector('[data-pelago-home-bento="quiet"]')).not.toBeNull()
+    expect(screen.queryByTestId('briefing-decisions-card')).toBeNull()
+  })
+
+  it('renders exactly ONE floating Ask Chief capsule and ZERO big Ask Chief card across default Home, expanded Overview, and quiet Home', () => {
+    // 1. Default 3-card Home
+    mocks.needsYouMap = new Map([['bot-1', 1]])
+    const active = renderBento(makeOrgState(), 0, [SAMPLE_BOT], vi.fn(), false)
+    expect(active.container.querySelector('[data-pelago-home-bento="active"]')).not.toBeNull()
+    expect(document.querySelectorAll('[data-pelago-chief-capsule]')).toHaveLength(1)
+    expect(screen.queryByTestId('ask-chief-big-card')).toBeNull()
+    active.unmount()
+
+    // 2. Expanded "Tasks & schedules" Overview
+    const expanded = renderBento(makeOrgState(), 0, [SAMPLE_BOT], vi.fn(), true)
+    expect(expanded.container.querySelector('[data-pelago-home-overview]')).not.toBeNull()
+    expect(document.querySelectorAll('[data-pelago-chief-capsule]')).toHaveLength(1)
+    expect(screen.queryByTestId('ask-chief-big-card')).toBeNull()
+    expanded.unmount()
+
+    // 3. Quiet serene-idle Home
+    mocks.needsYouMap = new Map()
+    const quiet = renderBento(makeOrgState(), 0, [SAMPLE_BOT], vi.fn(), false)
+    expect(quiet.container.querySelector('[data-pelago-home-bento="quiet"]')).not.toBeNull()
+    expect(document.querySelectorAll('[data-pelago-chief-capsule]')).toHaveLength(1)
+    expect(screen.queryByTestId('ask-chief-big-card')).toBeNull()
+    quiet.unmount()
+  })
+
+  it('never hides the Decisions card when a bot has needs_you items', () => {
     mocks.needsYouMap = new Map([['bot-1', 2]])
     const { container } = renderBento()
     expect(container.querySelector('[data-pelago-home-bento="active"]')).not.toBeNull()
-    expect(screen.getByTestId('needs-you-inbox')).toBeTruthy()
+    expect(screen.getByTestId('briefing-decisions-card')).toBeTruthy()
   })
 
-  it('never hides PelagoNeedsYouInbox when a host access request is pending', () => {
-    mocks.accessRequests = [{ hostId: 'local', requestId: 'req-1' }]
+  it('never hides the Decisions card when a host access request is pending', () => {
+    mocks.accessRequests = [
+      {
+        hostId: 'local',
+        requestId: 'req-1',
+        botId: 'bot-1',
+        source: 'slack',
+        createdAt: 1,
+        requester: { name: 'Alice' }
+      }
+    ]
     const { container } = renderBento()
     expect(container.querySelector('[data-pelago-home-bento="active"]')).not.toBeNull()
-    expect(screen.getByTestId('needs-you-inbox')).toBeTruthy()
+    expect(screen.getByTestId('briefing-decisions-card')).toBeTruthy()
   })
 
-  it('never hides PelagoNeedsYouInbox when a coding agent session needs attention', () => {
+  it('never hides the Decisions card when a coding agent session needs attention', () => {
     mocks.dashboardCards = [{ bucket: 'attention', paneKey: 'pane-1' }]
     const { container } = renderBento()
     expect(container.querySelector('[data-pelago-home-bento="active"]')).not.toBeNull()
-    expect(screen.getByTestId('needs-you-inbox')).toBeTruthy()
+    expect(screen.getByTestId('briefing-decisions-card')).toBeTruthy()
   })
 
   it.each(['submitted', 'failed', 'escalated'] as const)(
-    'never hides PelagoNeedsYouInbox when a %s delegation exists',
+    'never hides the Decisions card when a %s delegation exists',
     (status) => {
       const delegation = {
         delegationId: 'D-1',
@@ -208,12 +384,12 @@ describe('PelagoHomeBentoView isSereneIdle vs PelagoNeedsYouInbox', () => {
       } as unknown as PelagoDelegationRecord
       const { container } = renderBento(makeOrgState({ delegations: [delegation] }))
       expect(container.querySelector('[data-pelago-home-bento="active"]')).not.toBeNull()
-      expect(screen.getByTestId('needs-you-inbox')).toBeTruthy()
+      expect(screen.getByTestId('briefing-decisions-card')).toBeTruthy()
       expect(mocks.headerProps?.pendingApprovalCount).toBe(1)
     }
   )
 
-  it('never hides PelagoNeedsYouInbox in Quiet Home or 0-bot Engineering Mode when pendingExternalCliAsks is non-empty (P1-18, #274 P1-1)', () => {
+  it('never hides the Decisions card in Quiet Home or 0-bot mode when pendingExternalCliAsks is non-empty', () => {
     const cliAsk: UnifiedApprovalAsk = {
       askId: 'cli-ask-quiet-1',
       screenAskId: 'ask-0123456789abcdef',
@@ -235,22 +411,33 @@ describe('PelagoHomeBentoView isSereneIdle vs PelagoNeedsYouInbox', () => {
     }
     const orgWithCliAsk = makeOrgState({ pendingExternalCliAsks: [cliAsk] })
 
-    // Quiet Home (1 bot, 0 cards, 0 proposals, pendingApprovalCount prop stale at 0): still renders active Bento + Inbox!
     const { container, unmount } = renderBento(orgWithCliAsk, 0, [SAMPLE_BOT])
     expect(container.querySelector('[data-pelago-home-bento="active"]')).not.toBeNull()
-    expect(screen.getByTestId('needs-you-inbox')).toBeTruthy()
+    expect(screen.getByTestId('briefing-decisions-card')).toBeTruthy()
     expect(mocks.headerProps?.pendingApprovalCount).toBe(1)
     unmount()
 
-    // 0-bot Engineering Mode (bots = []): still leaves empty state and renders active Bento + Inbox!
     const zeroBot = renderBento(orgWithCliAsk, 0, [])
     expect(zeroBot.container.querySelector('[data-pelago-home-bento="active"]')).not.toBeNull()
-    expect(screen.getByTestId('needs-you-inbox')).toBeTruthy()
+    expect(screen.getByTestId('briefing-decisions-card')).toBeTruthy()
     expect(mocks.headerProps?.pendingApprovalCount).toBe(1)
   })
 
-  it('excludes quiet-folded HEARTBEAT_OK submitted delegations from Briefing header pending count (#338 P2-1)', () => {
+  it('excludes quiet-folded HEARTBEAT_OK submitted delegations from Briefing header pending count', () => {
     const org = makeOrgState({
+      pendingProposals: [
+        {
+          proposalId: 'P-1',
+          actorBotId: 'bot-1',
+          actorBotName: 'Chief',
+          action: 'bot.configure',
+          targetId: 'bot-1',
+          summary: 'Change',
+          payloadJson: '{}',
+          status: 'pending',
+          createdAt: 1
+        } as unknown as PelagoOrgStateSnapshot['pendingProposals'][number]
+      ],
       delegations: [
         {
           delegationId: 'D-real',
@@ -269,59 +456,58 @@ describe('PelagoHomeBentoView isSereneIdle vs PelagoNeedsYouInbox', () => {
       ]
     })
     renderBento(org, 1, [SAMPLE_BOT])
-    // 1 pending approval + 1 real delegation = 2 (quiet HEARTBEAT_OK excluded).
     expect(mocks.headerProps?.pendingApprovalCount).toBe(2)
   })
 
-  it('shows the figures by department only when there is a department', () => {
+  it('places the floating capsule and three cards in wide 1.48:1 / narrow 1.23:1 / single-column DOM order and hides legacy blocks by default', () => {
+    mocks.needsYouMap = new Map([['bot-1', 1]])
+    const departments = [{ deptId: 'd1', name: 'Sales' }] as unknown as PelagoOrgStateSnapshot['departments']
+    const { container } = renderBento(makeOrgState({ departments }))
+
+    const capsule = container.querySelector('[data-pelago-chief-capsule]') as HTMLElement
+    const decisions = screen.getByTestId('briefing-decisions-card')
+    const recent = screen.getByTestId('briefing-recent-results-card')
+    const spend = screen.getByTestId('briefing-spend-card')
+    const grid = container.querySelector('[data-pelago-briefing-grid]') as HTMLElement
+
+    expect(capsule).not.toBeNull()
+    expect(mocks.headerProps?.hasBriefingDate).toBe(true)
+    expect(mocks.headerProps?.hasEmergencyStopSlot).toBe(true)
+    expect(mocks.headerProps?.hasDigestSlot).toBe(false)
+
+    // DOM / single-column order: Decisions -> Yesterday to Today -> Spend & Anomalies.
+    expect(decisions.compareDocumentPosition(recent) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(recent.compareDocumentPosition(spend) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+
+    // Responsive 1.48:1 wide + 1.23:1 narrow 2-column grid classes without CSS order hacks.
+    expect(grid.className).toContain('@[64rem]/briefing-board:grid-cols-[minmax(0,1.48fr)_minmax(0,1fr)]')
+    expect(grid.className).toContain('@[46rem]/briefing-board:grid-cols-[minmax(0,1.23fr)_minmax(0,1fr)]')
+    expect(grid.className).not.toMatch(/\border-/)
+
+    // Legacy overview blocks and 4 status tiles are hidden on default Home.
+    expect(screen.queryByTestId('status-strip')).toBeNull()
+    expect(screen.queryByTestId('cards-section')).toBeNull()
+    expect(screen.queryByTestId('efficiency-card')).toBeNull()
+    expect(screen.queryByTestId('employee-suggestions')).toBeNull()
+    expect(screen.queryByTestId('side-stack')).toBeNull()
+    expect(screen.queryByTestId('quick-links-card')).toBeNull()
+  })
+
+  it('reveals all preserved legacy Home blocks when Tasks & schedules (showOverview) is turned on', () => {
+    const departments = [{ deptId: 'd1', name: 'Sales' }] as unknown as PelagoOrgStateSnapshot['departments']
     const delegations = [
       { delegationId: 'D-1', assigneeBotId: 'bot-1', status: 'submitted', title: 'Report' }
     ] as unknown as PelagoDelegationRecord[]
-    const { unmount } = renderBento(makeOrgState({ delegations }))
-    expect(screen.queryByTestId('efficiency-card')).toBeNull()
-    unmount()
-    const departments = [{ deptId: 'd1', name: 'Sales' }] as unknown as PelagoOrgStateSnapshot['departments']
-    renderBento(makeOrgState({ delegations, departments }))
+    renderBento(makeOrgState({ delegations, departments }), 0, [SAMPLE_BOT], vi.fn(), true)
+
+    expect(mocks.headerProps?.hasDigestSlot).toBe(true)
+    expect(screen.getByTestId('digest-menu')).toBeTruthy()
+    expect(screen.getByTestId('cards-section')).toBeTruthy()
     expect(screen.getByTestId('efficiency-card')).toBeTruthy()
-  })
-  it('places Needs You before employee suggestions in DOM/single-column order while preserving wide 2-column grid and leaving no empty blocks', () => {
-    mocks.showSuggestions = true
-    mocks.needsYouMap = new Map([['bot-1', 1]])
-    const { container, unmount } = renderBento()
-
-    const topGrid = container.querySelector('[data-pelago-home-top-grid]') as HTMLElement
-    const rightStack = container.querySelector('[data-pelago-home-right-stack]') as HTMLElement
-    const askChief = screen.getByTestId('ask-chief')
-    const inbox = screen.getByTestId('needs-you-inbox')
-    const suggestions = screen.getByTestId('employee-suggestions')
-
-    // Single-column visual order matches DOM/keyboard/screen-reader order without CSS order hacks.
-    expect(askChief.compareDocumentPosition(inbox) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
-    expect(inbox.compareDocumentPosition(suggestions) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
-    for (const el of [topGrid, ...Array.from(topGrid.children)]) {
-      expect(el.className).not.toMatch(/\border-/)
-    }
-
-    // Wide two-column grid geometry stays intact (left 8 cols: Ask Chief + Suggestions, right 4 cols spanning 2 rows: Inbox + Status).
-    expect(topGrid.className).toContain('@[68rem]/rail-page:grid-cols-12')
-    expect(topGrid.className).toContain('@[68rem]/rail-page:grid-rows-[auto_1fr]')
-    expect(rightStack.className).toContain('@[68rem]/rail-page:col-span-4')
-    expect(rightStack.className).toContain('@[68rem]/rail-page:col-start-9')
-    expect(rightStack.className).toContain('@[68rem]/rail-page:row-span-2')
-    expect(suggestions.className).toContain('@[68rem]/rail-page:col-span-8')
-    expect(suggestions.className).toContain('@[68rem]/rail-page:row-start-2')
-    unmount()
-
-    // When nothing needs you and there are no suggestions, no empty wrapper box is left behind.
-    mocks.showNeedsYou = false
-    mocks.showSuggestions = false
-    mocks.needsYouMap = new Map([['bot-1', 1]])
-    const emptyCheck = renderBento()
-    const cleanGrid = emptyCheck.container.querySelector('[data-pelago-home-top-grid]') as HTMLElement
-    const cleanRight = emptyCheck.container.querySelector('[data-pelago-home-right-stack]') as HTMLElement
-    expect(cleanGrid.children).toHaveLength(2)
-    expect(cleanRight.children).toHaveLength(1)
-    expect(cleanRight.firstElementChild?.getAttribute('data-testid')).toBe('status-strip')
+    expect(screen.getByTestId('employee-suggestions')).toBeTruthy()
+    expect(screen.getByTestId('side-stack')).toBeTruthy()
+    expect(screen.getByTestId('quick-links-card')).toBeTruthy()
+    expect(screen.queryByTestId('status-strip')).toBeNull()
   })
 })
 

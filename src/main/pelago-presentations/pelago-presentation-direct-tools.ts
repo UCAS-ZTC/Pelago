@@ -171,7 +171,8 @@ export async function execDirectGeneratePresentation(
     outputPath,
     buffer: pipeline.compiled.buffer,
     writableAllowedDirs: ctx.writableAllowedDirs,
-    externalWriteScope: ctx.externalWriteScope
+    externalWriteScope: ctx.externalWriteScope,
+    exclusiveCreate: ctx.exclusiveCreate
   })
 
   const preview: PelagoPresentationPreviewMetadata = {
@@ -191,14 +192,25 @@ export async function execDirectGeneratePresentation(
     generatedAt: Date.now()
   }
 
+  const sourcesGiven = artifacts.length > 0 || sourceTexts.length > 0
   const lines = [
     `Generated presentation: ${preview.displayPath} (${preview.byteLength} bytes, ${preview.slideCount} slides, SHA-256: ${preview.sha256.slice(0, 12)})`,
-    `Theme: ${preview.themeId} | Verified citations: ${preview.groundedCitationCount} | Preflight warnings: ${preview.preflightWarningCount}`,
+    `Theme: ${preview.themeId} | ${citationsLine(preview, sourcesGiven)} | Preflight warnings: ${preview.preflightWarningCount}`,
     `Visual QA: ${preview.qaScorecard.status}${preview.qaScorecard.overallScore !== null ? ` (score ${preview.qaScorecard.overallScore}/100, gate >=${preview.qaScorecard.passingScore}, passes=${preview.qaScorecard.passesCompleted}, repairs=${preview.qaScorecard.repairAppliedCount})` : ''}`,
     ...(preview.qaScorecard.degradedReason ? [`Note: ${preview.qaScorecard.degradedReason}`] : []),
     `PreviewMetadata: ${JSON.stringify(preview)}`
   ]
   return { text: lines.join('\n'), isError: false }
+}
+
+const NOT_CHECKED = 'not checked, no source was given (source_files or artifact_ids)'
+
+/** Only what was found in a given source is called verified; a bare label is not. */
+function citationsLine(preview: PelagoPresentationPreviewMetadata, sourcesGiven: boolean): string {
+  const listed = preview.slidesSummary.reduce((sum, slide) => sum + slide.citationCount, 0)
+  return sourcesGiven
+    ? `Verified citations: ${preview.groundedCitationCount} of ${listed}`
+    : `Citations and numbers: ${NOT_CHECKED}; ${listed} citation(s) are only labels, do not call them verified`
 }
 
 /** Executes `verify_presentation`: validates OOXML integrity, grounding coverage, and optional Vision QA. */
@@ -230,7 +242,8 @@ export async function execDirectVerifyPresentation(
   })
 
   // Cross-check extracted slide prose numbers when artifacts or source files are supplied.
-  if (artifacts.length > 0 || sourceTexts.length > 0) {
+  const sourcesGiven = artifacts.length > 0 || sourceTexts.length > 0
+  if (sourcesGiven) {
     const syntheticSlides = preview.slidesSummary.map((s) => {
       const rawSlideBlock =
         extracted.text
@@ -302,7 +315,7 @@ export async function execDirectVerifyPresentation(
 
   const summary = [
     `Verified presentation: ${preview.displayPath} (${preview.slideCount} slides, ${preview.byteLength} bytes, OOXML valid)`,
-    `Grounding trail citations: ${preview.groundedCitationCount} | Numeric grounding valid: ${preview.preflightValid}`,
+    `Citations listed in the notes: ${preview.groundedCitationCount} (not checked here) | ${sourcesGiven ? `Numeric grounding valid: ${preview.preflightValid}` : `Numbers: ${NOT_CHECKED}`}`,
     `Visual QA: ${preview.qaScorecard.status}${preview.qaScorecard.overallScore !== null ? ` (${preview.qaScorecard.overallScore}/100)` : ''}`,
     `PreviewMetadata: ${JSON.stringify(preview)}`
   ]

@@ -31,7 +31,8 @@ import {
 
 const POPOUT_ALLOWED_READONLY_RPC_METHODS: ReadonlySet<string> = new Set([
   'status.get', 'repos.list', 'worktrees.list', 'settings.get',
-  'sidebarInputs.snapshot', 'bots.list', 'bots.org.state', 'agents.status'
+  'sidebarInputs.snapshot', 'bots.list', 'bots.org.state', 'bots.delegation.states',
+  'agents.status'
 ])
 
 function boundTerminalFitRestore(pending: Promise<boolean>): Promise<boolean> {

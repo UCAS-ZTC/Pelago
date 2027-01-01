@@ -14,7 +14,7 @@ import {
   ContextMenuItem,
   ContextMenuTrigger
 } from '@/components/ui/context-menu'
-import { useTranslate } from '@/i18n/use-translate'
+import { useIntlLocale, useTranslate } from '@/i18n/use-translate'
 import { refreshBotHost } from '@/lib/bot-catalog'
 import { emitBotsChangedWindowEvent } from '@/lib/bots-changed-window-event'
 import { cn } from '@/lib/class-names'
@@ -29,6 +29,7 @@ import type {
   PelagoDepartmentRecord,
   PelagoGroupMetaRecord
 } from '../../../shared/ztc-bots/pelago-department-schema'
+import { orgTermForCount } from '../../../shared/ztc-bots/pelago-org-term-words'
 import type { ResolvedPelagoOrgTerminology } from '../../../shared/ztc-bots/pelago-org-terminology'
 
 function targetForHostId(hostId: ExecutionHostId): PelagoOrgRpcTarget {
@@ -56,6 +57,7 @@ export function PelagoCompanySidebarChannelsSection({
   onOpenGroup: (group: BotGroup) => void
 }): React.JSX.Element | null {
   const t = useTranslate()
+  const intlLocale = useIntlLocale()
   const [editingGroup, setEditingGroup] = useState<BotGroup | 'new' | null>(null)
   const [metaDialog, setMetaDialog] = useState<{
     group: BotGroup
@@ -137,7 +139,7 @@ export function PelagoCompanySidebarChannelsSection({
         <div className="flex items-center justify-between px-2">
           <span className="truncate text-3xs font-semibold uppercase tracking-wider text-sidebar-foreground/75">
             {t('pelago.sidebar.channelsAndSquads', 'Channels & {{squad}}', {
-              squad: terms.squadLabel
+              squad: orgTermForCount(terms.squadLabel, 2, intlLocale)
             })}
           </span>
           {bots.length >= 2 ? (

@@ -19,6 +19,7 @@ import {
   MODEL_SUBRUN_UPDATE_SOURCE,
   readModelSubrunNotice
 } from './pelago-subrun-notice-text'
+import { readToolResultNotice, TOOL_RESULT_SOURCE } from './pelago-tool-result-notice-text'
 
 export { MODEL_SUBRUN_UPDATE_SOURCE }
 
@@ -60,6 +61,7 @@ export type PelagoWorkNoticeOrigin =
   | 'approval'
   | 'outcome'
   | 'subrun'
+  | 'tool'
 
 /** What the view keeps on a message's source; its words are read from the message's own text. */
 export type PelagoWorkNoticeMark = Readonly<{
@@ -102,6 +104,9 @@ function originOf(body: NoticeBody): PelagoWorkNoticeOrigin | null {
   }
   if (memorySource === MODEL_SUBRUN_UPDATE_SOURCE) {
     return 'subrun'
+  }
+  if (memorySource === TOOL_RESULT_SOURCE) {
+    return 'tool'
   }
   return PIPELINE_SOURCE_RE.test(memorySource) ? 'pipeline' : null
 }
@@ -182,6 +187,8 @@ function readNotice(text: string, origin: PelagoWorkNoticeOrigin): PelagoNoticeT
       return { kind: 'update', names: [], text }
     case 'subrun':
       return readModelSubrunNotice(text)
+    case 'tool':
+      return readToolResultNotice(text)
     case 'pipeline':
       return null
   }
@@ -241,7 +248,7 @@ export function pelagoWorkNotice(
       ? undefined
       : {
           mark: {
-            kind: origin === 'delegation' || origin === 'subrun' || origin === 'outcome' ? 'update' : origin,
+            kind: origin === 'delegation' || origin === 'subrun' || origin === 'outcome' || origin === 'tool' ? 'update' : origin,
             origin
           },
           senders: []

@@ -47,7 +47,7 @@ export const CONNECTOR_LEAVE_THREAD_METHOD = defineMethod({
     )
     const { runtime } = context
     const botCliAuth = getContextBotCliAuth(context)
-    if (botCliAuth?.kind === 'shared-tool-process') {
+    if (botCliAuth !== null && botCliAuth.kind !== 'session') {
       throw new ConnectorActError(
         'not_a_bot_session',
         "This isn't a bot's chat: only a bot can leave a Slack thread it follows."

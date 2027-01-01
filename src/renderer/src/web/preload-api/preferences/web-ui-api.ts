@@ -279,6 +279,8 @@ export function createWebUiApi(): WebUiApi {
     onCloseSessionTab: () => noopUnsubscribe,
     onSessionTabCloseRequest: () => noopUnsubscribe,
     respondSessionTabClose: () => {},
+    onArchivedChatTabCloseRequest: () => noopUnsubscribe,
+    replyArchivedChatTabClose: () => {},
     onMoveSessionTab: () => noopUnsubscribe,
     onOpenFileFromMobile: () => noopUnsubscribe,
     onRevealEditorTabFromRuntime: () => noopUnsubscribe,

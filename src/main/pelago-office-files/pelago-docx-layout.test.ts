@@ -23,7 +23,7 @@ import { readOfficeParts } from './office-test-package'
 import { parseDocxImageAsset } from './pelago-docx-image-codec'
 import { DOCX_SETTINGS_XML, DOCX_STYLES_XML } from './pelago-docx-styles'
 import { buildDocxFromMarkdown } from './pelago-docx-writer'
-import { PELAGO_DIRECT_OFFICE_TOOLS } from './pelago-office-tool-defs'
+import { PELAGO_DIRECT_OFFICE_TOOLS } from '../pelago-tools'
 
 const tempDirs: string[] = []
 function makeDir(): string {

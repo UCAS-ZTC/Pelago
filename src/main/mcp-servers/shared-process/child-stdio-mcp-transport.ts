@@ -13,6 +13,8 @@ export type SharedMcpLaunch = {
   cwd: string
   /** Started with a saved key, which its own output could repeat: that is not logged. */
   holdsKeys?: boolean
+  /** Values of its own environment, covered in what it says about its end. */
+  hides?: readonly string[]
 }
 
 export class ChildStdioMcpTransport implements Transport {
@@ -87,7 +89,9 @@ const STDERR_LOG_BUDGET_BYTES = 4 * 1024
 export function logChildStderr(
   name: string,
   child: ChildProcessWithoutNullStreams,
-  holdsKeys = false
+  holdsKeys = false,
+  /** Gets each line of them, too. */
+  note: (line: string) => void = () => {}
 ): void {
   if (holdsKeys) {
     child.stderr.resume().on('error', () => {})
@@ -101,6 +105,11 @@ export function logChildStderr(
     const text = chunk.toString('utf8', 0, Math.min(chunk.length, budget)).trimEnd()
     budget -= chunk.length
     console.warn(`[mcp-servers] ${name}: ${text}${budget <= 0 ? ' (further output dropped)' : ''}`)
+    for (const line of text.split(/\r?\n/)) {
+      if (line.trim()) {
+        note(line.trim())
+      }
+    }
   })
   child.stderr.on('error', () => {})
 }

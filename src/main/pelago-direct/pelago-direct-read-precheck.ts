@@ -1,5 +1,6 @@
 // Whether reading a protected file could work at all, asked before anybody is asked to approve it.
 import { isENOENT } from '../filesystem/local-file-io/filesystem-path-containment'
+import { resolveSessionOverflowReadPath } from './pelago-direct-overflow-store'
 import { resolveSandboxedReadPath } from './pelago-direct-path-sandbox'
 import type { DirectToolDispatchContext } from './pelago-direct-tool-dispatch-helpers'
 import { getSessionWorkspaceBridge } from './workspace-bridge/direct-workspace-bridge'
@@ -19,6 +20,20 @@ export async function readFailureReason(
   const bridge = getSessionWorkspaceBridge(ctx.sessionId)
   if (typeof path !== 'string' || !path.trim() || (bridge && bridge.kind !== 'local')) {
     return null
+  }
+  if (toolName === 'read_file') {
+    try {
+      const overflowRes = await resolveSessionOverflowReadPath(
+        ctx.sessionId,
+        path.trim(),
+        ctx.overflowBaseDir
+      )
+      if (overflowRes.kind === 'allowed') {
+        return null
+      }
+    } catch (error) {
+      return error instanceof Error ? error.message : 'This file cannot be read.'
+    }
   }
   try {
     await resolveSandboxedReadPath(ctx.launchDirectory, path.trim(), {

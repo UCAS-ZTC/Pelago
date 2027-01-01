@@ -1,14 +1,16 @@
 import type React from 'react'
-import { FileDown, MoreHorizontal } from 'lucide-react'
+import { Eye, FileDown, MoreHorizontal } from 'lucide-react'
 import {
   DropdownMenu,
   DropdownMenuCheckboxItem,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuSeparator,
+  DropdownMenuShortcut,
   DropdownMenuTrigger
 } from '@/components/ui/dropdown-menu'
 import { useTranslate } from '@/i18n/use-translate'
+import { useShortcutLabel } from '@/lib/keyboard/useShortcutLabel'
 import { Button } from '@/components/ui/button'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 
@@ -16,6 +18,8 @@ type EditorPanelActionsMenuProps = {
   fileLocationActions?: React.ReactNode
   /** Reload from Disk, in its own group after the file-location items. */
   reloadAction?: React.ReactNode
+  canShowMarkdownPreview?: boolean
+  onOpenMarkdownPreview?: () => void
   isDiffSurface: boolean
   /** Diff-only wrap preference; ignored for normal file tabs. */
   diffWordWrap: boolean
@@ -36,6 +40,8 @@ type EditorPanelActionsMenuProps = {
 export function EditorPanelActionsMenu({
   fileLocationActions,
   reloadAction,
+  canShowMarkdownPreview = false,
+  onOpenMarkdownPreview,
   isDiffSurface,
   diffWordWrap,
   diffShowWhitespace,
@@ -51,6 +57,7 @@ export function EditorPanelActionsMenu({
   onExportMarkdownToPdf
 }: EditorPanelActionsMenuProps): React.JSX.Element {
   const t = useTranslate()
+  const markdownPreviewShortcutLabel = useShortcutLabel('editor.markdownPreview')
   const wordWrapChecked = isDiffSurface ? diffWordWrap : editorWordWrap
   const onToggleWordWrap = isDiffSurface ? onToggleDiffWordWrap : onToggleEditorWordWrap
   const menuLabel = fileLocationActions
@@ -86,6 +93,18 @@ export function EditorPanelActionsMenu({
         {reloadAction ? (
           <>
             {reloadAction}
+            <DropdownMenuSeparator />
+          </>
+        ) : null}
+        {canShowMarkdownPreview && onOpenMarkdownPreview ? (
+          <>
+            <DropdownMenuItem onSelect={onOpenMarkdownPreview}>
+              <Eye />
+              {t('auto.components.editor.EditorPanelHeader.4157f3cbf3', 'Open Markdown Preview')}
+              {markdownPreviewShortcutLabel ? (
+                <DropdownMenuShortcut>{markdownPreviewShortcutLabel}</DropdownMenuShortcut>
+              ) : null}
+            </DropdownMenuItem>
             <DropdownMenuSeparator />
           </>
         ) : null}

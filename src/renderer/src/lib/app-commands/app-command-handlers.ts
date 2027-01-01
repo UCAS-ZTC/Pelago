@@ -10,7 +10,10 @@ import { requestVirtualizedScrollAnchorRecord } from '@/lib/list-interaction/vir
 import { setShowSleepingWorkspacesKeepingActiveRow } from '@/components/sidebar/worktree-list/controls/sleeping-workspaces-visibility'
 import { showTerminalShortcutCaptureNotification } from '@/lib/notifications/terminal-shortcut-capture-notification'
 import { canNavigateWorktreeHistory } from '../../app-shell/chrome/titlebar-worktree-history-controls'
-import { TOGGLE_WORKSPACE_BOARD_EVENT } from '../../components/sidebar/workspace-board/surface/useWorkspaceBoardPanel'
+import {
+  dispatchWorkspaceBoardShortcut,
+  revealWorkspaceListForShortcut
+} from './pelago-workspace-shortcut-reveal'
 import {
   getRenderedLineageChipKeys,
   resolveChildWorkspacesToggleGroupKey
@@ -60,6 +63,8 @@ export type AppShortcutActions = ReturnType<typeof useAppShortcutActions>
 export type AppShortcutState = {
   activeView: AppStoreState['activeView']
   activeWorktreeId: AppStoreState['activeWorktreeId']
+  rightSidebarOpen?: AppStoreState['rightSidebarOpen']
+  rightSidebarTab?: AppStoreState['rightSidebarTab']
   actions: AppShortcutActions
   creationLayoutActive: boolean
   /** From the keybinding snapshot: false keeps floating chords and maximize inert. */
@@ -157,9 +162,7 @@ export function createAppCommandHandlers(
           const store = useAppStore.getState()
           const nextShowSleeping = !store.showSleepingWorkspaces
           setShowSleepingWorkspacesKeepingActiveRow(nextShowSleeping)
-          if (nextShowSleeping) {
-            store.setSidebarOpen(true)
-          }
+          revealWorkspaceListForShortcut()
         })
     ],
     [
@@ -182,13 +185,10 @@ export function createAppCommandHandlers(
           return false
         }
         return claim('sidebar.childWorkspaces.toggle', () => {
-          const expanding = store.collapsedGroups.has(groupKey)
           // Match chip-click scroll anchoring to avoid viewport jumps.
           requestVirtualizedScrollAnchorRecord('[data-worktree-sidebar]')
           store.toggleCollapsedGroup(groupKey)
-          if (expanding) {
-            store.setSidebarOpen(true)
-          }
+          revealWorkspaceListForShortcut()
         })
       }
     ],
@@ -229,7 +229,7 @@ export function createAppCommandHandlers(
             toast.info(unsupported)
             return
           }
-          useAppStore.getState().setSidebarOpen(true)
+          revealWorkspaceListForShortcut()
           requestScrollToCurrentWorkspaceRevealAndRename()
         })
       }
@@ -241,14 +241,10 @@ export function createAppCommandHandlers(
           return false
         }
         return claim('workspace.openBoard', () => {
-          const toggleBoard = (): void => {
-            window.dispatchEvent(new CustomEvent(TOGGLE_WORKSPACE_BOARD_EVENT))
-          }
-          if (showWorkspaceListThen(useAppStore, toggleBoard)) {
+          if (showWorkspaceListThen(useAppStore, dispatchWorkspaceBoardShortcut)) {
             return
           }
-          useAppStore.getState().setSidebarOpen(true)
-          toggleBoard()
+          dispatchWorkspaceBoardShortcut()
         })
       }
     ],

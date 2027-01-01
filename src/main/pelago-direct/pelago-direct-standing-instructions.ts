@@ -5,6 +5,7 @@ import type { PelagoDepartmentRecord } from '../../shared/ztc-bots/pelago-depart
 import { toolFreeSession, type ReadOnlySessionMode } from '../bots/bot-look-around-policy'
 import type { ExternalWriteScope } from '../bots/owner-named-places/owner-named-write-policy'
 import { botSessionPreamble, resolveBotPromptOrgTier } from '../bots/bot-preamble'
+import { resolveBotPromptCapabilities } from '../bots/bot-prompt-capabilities'
 import {
   appendRegisteredWorkspacesSection,
   mergeReadonlyAllowedDirs,
@@ -105,6 +106,7 @@ export async function refreshDirectStandingInstructions(args: {
     sessionId: string
   ) => Promise<{ dirs: string[]; files: string[]; writeScope?: ExternalWriteScope }>
   readUiLanguage?: () => string | undefined
+  readCloudCompat?: () => boolean
   botsRoot?: string
 }): Promise<DirectStandingInstructionsSnapshot> {
   const { record, launchDirectory, readOnlyMode, liveBot } = args
@@ -201,6 +203,14 @@ export async function refreshDirectStandingInstructions(args: {
       const allBots = args.listBots?.() ?? [liveBot]
       const departments = args.listDepartments ? await args.listDepartments().catch(() => []) : []
       const orgTier = resolveBotPromptOrgTier(liveBot, allBots, departments)
+      const cloudCompat = args.readCloudCompat?.()
+      const capabilities = await resolveBotPromptCapabilities({
+        bot: liveBot,
+        departments,
+        cloudCompat,
+        ...(args.listRegisteredWorkspaces ? { registeredWorkspaces: readonlyAllowedWorkspaces } : {}),
+        ...(args.botsRoot ? { botsRoot: args.botsRoot } : {})
+      }).catch(() => undefined)
       const basePreamble = await botSessionPreamble(
         [liveBot],
         {
@@ -211,7 +221,11 @@ export async function refreshDirectStandingInstructions(args: {
         },
         undefined,
         undefined,
-        { orgTier }
+        {
+          orgTier,
+          ...(cloudCompat !== undefined ? { cloudCompat } : {}),
+          ...(capabilities ? { capabilities } : {})
+        }
       )
       if (basePreamble !== null) {
         const withSkills = skillsPrompt ? `${basePreamble}\n\n${skillsPrompt}` : basePreamble
@@ -222,7 +236,8 @@ export async function refreshDirectStandingInstructions(args: {
           args.listDepartments ? async () => departments : undefined,
           args.readUiLanguage?.(),
           'pelago-direct',
-          args.actsForOwner === true && !liveBot.paused
+          args.actsForOwner === true && !liveBot.paused,
+          ...(capabilities?.hasGitRepos !== undefined ? [capabilities.hasGitRepos] : [])
         )
         const withShared = appendSharedDeliverablesSection(
           appendSubordinateWorkFoldersSection(refreshed ?? withSkills, subordinateHomes),

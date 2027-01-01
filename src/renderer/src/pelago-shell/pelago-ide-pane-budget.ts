@@ -6,15 +6,12 @@ import {
   setPelagoSidebarMode,
   type PelagoSidebarMode
 } from './pelago-atelier-preferences'
+import { subscribePelagoContextDrawerOpen } from './pelago-context-drawer-events'
 import {
-  isPelagoIdeDedicatedEditorActive,
-  requestPelagoIdeNarrowSheet,
-  setPelagoIdeBottomTab,
   setPelagoIdeLeftOpen,
   setPelagoIdeLeftTab,
   subscribePelagoIdeNarrowSheetRequests,
   togglePelagoIdeLeftOpen,
-  togglePelagoIdeRightAgentOpen,
   type PelagoIdeLayoutState
 } from './pelago-ide-layout-store'
 import {
@@ -26,9 +23,10 @@ import { setPelagoProjectsTreeOpen } from './pelago-shell-preferences'
 
 export { computePelagoIdeWidthBudget, IDE_COMPACT_VIEWPORT_MAX_WIDTH }
 
-let activeLeftSidebarToggleHandler: (() => void) | null = null
+let activeLeftSidebarToggleHandler: (() => boolean) | null = null
 
-export function registerPelagoLeftSidebarToggle(handler: () => void): () => void {
+/** The handler answers whether it had anything on screen to toggle. */
+export function registerPelagoLeftSidebarToggle(handler: () => boolean): () => void {
   activeLeftSidebarToggleHandler = handler
   return () => {
     if (activeLeftSidebarToggleHandler === handler) {
@@ -38,11 +36,7 @@ export function registerPelagoLeftSidebarToggle(handler: () => void): () => void
 }
 
 export function invokePelagoLeftSidebarToggle(): boolean {
-  if (!activeLeftSidebarToggleHandler) {
-    return false
-  }
-  activeLeftSidebarToggleHandler()
-  return true
+  return activeLeftSidebarToggleHandler?.() ?? false
 }
 
 export function usePelagoIdeWidthBudget(
@@ -95,49 +89,6 @@ export function usePelagoIdeWidthBudget(
   return computePelagoIdeWidthBudget(ideLayout, viewportWidth, reservedWidth)
 }
 
-/** Routes RightSidebar/Explorer/Search/Git/Checks/Ports shortcuts to the 4-pane Engineering IDE when active. */
-export function runPelagoIdeSidebarCommand(
-  command: 'right' | 'explorer' | 'search' | 'source-control' | 'checks' | 'ports',
-  worktreeId: string | null
-): boolean {
-  if (!isPelagoIdeDedicatedEditorActive(worktreeId)) {
-    return false
-  }
-  if (command === 'right') {
-    togglePelagoIdeRightAgentOpen()
-  } else if (command === 'search') {
-    useAppStore.getState().showRightSidebarSearch()
-    setPelagoIdeLeftTab('search')
-  } else if (command === 'explorer' || command === 'source-control') {
-    setPelagoIdeLeftTab(command)
-    requestPelagoIdeNarrowSheet('left')
-  } else {
-    setPelagoIdeBottomTab(command)
-  }
-  return true
-}
-
-export function wrapPelagoIdeSidebarAction(
-  command: string,
-  worktreeId: string | null,
-  fallback: () => void
-): () => void {
-  return () => {
-    if (
-      (command === 'right' ||
-        command === 'explorer' ||
-        command === 'search' ||
-        command === 'source-control' ||
-        command === 'checks' ||
-        command === 'ports') &&
-      runPelagoIdeSidebarCommand(command, worktreeId)
-    ) {
-      return
-    }
-    fallback()
-  }
-}
-
 export function usePelagoShellChromeActions({
   narrowMode,
   zenMode = false,
@@ -176,6 +127,7 @@ export function usePelagoShellChromeActions({
     showContextDrawer: boolean
     drawerOpen: boolean
     showNarrowProjectsTree: boolean
+    showNarrowRightSidebar?: boolean
   }) => void
 } {
   const [rawNarrowIdeSheet, setNarrowIdeSheet] = useState<'left' | 'right' | null>(null)
@@ -189,18 +141,34 @@ export function usePelagoShellChromeActions({
 
   useEffect(
     () =>
-      subscribePelagoIdeNarrowSheetRequests((side) => {
+      subscribePelagoIdeNarrowSheetRequests((side, mode) => {
         if (!narrowMode || !showCursorIdeChrome) {
           return
         }
-        if (side !== null) {
+        const next = mode === 'toggle' && narrowIdeSheet === side ? null : side
+        if (next !== null) {
           setDrawerOpen(false)
           setNarrowContextDrawerOpen(false)
           setPelagoProjectsTreeOpen(false)
         }
-        setNarrowIdeSheet(side)
+        setNarrowIdeSheet(next)
       }),
-    [narrowMode, setDrawerOpen, setNarrowContextDrawerOpen, showCursorIdeChrome]
+    [narrowIdeSheet, narrowMode, setDrawerOpen, setNarrowContextDrawerOpen, showCursorIdeChrome]
+  )
+
+  useEffect(
+    () =>
+      subscribePelagoContextDrawerOpen(() => {
+        if (narrowMode) {
+          setDrawerOpen(false)
+          setNarrowIdeSheet(null)
+          setPelagoProjectsTreeOpen(false)
+          setNarrowContextDrawerOpen(true)
+          return
+        }
+        setPelagoDrawerOverride('open')
+      }),
+    [narrowMode, setDrawerOpen, setNarrowContextDrawerOpen]
   )
 
   const handleManualSidebarMode = (next: PelagoSidebarMode) => {
@@ -227,8 +195,20 @@ export function usePelagoShellChromeActions({
     setPelagoSidebarMode(sidebarMode === 'expanded' ? 'rail' : 'expanded')
   }
 
-  const toggleSidebarRef = useRef(handleToggleSidebar)
-  toggleSidebarRef.current = handleToggleSidebar
+  const toggleShownSidebar = (): boolean => {
+    const activeView = useAppStore.getState().activeView
+    // On Settings (desktop sidebar is hidden) or beside a rail page in Engineering Mode, let the caller return to Workspaces.
+    if (
+      !narrowMode &&
+      (activeView === 'settings' || (isEngineeringMode && activeView !== 'terminal'))
+    ) {
+      return false
+    }
+    handleToggleSidebar()
+    return true
+  }
+  const toggleSidebarRef = useRef(toggleShownSidebar)
+  toggleSidebarRef.current = toggleShownSidebar
   useEffect(() => registerPelagoLeftSidebarToggle(() => toggleSidebarRef.current()), [])
 
   const handleToggleNarrowIdeSheet = (side: 'left' | 'right') => {
@@ -299,11 +279,14 @@ export function usePelagoShellChromeActions({
       showContextDrawer: boolean
       drawerOpen: boolean
       showNarrowProjectsTree: boolean
+      showNarrowRightSidebar?: boolean
     }) => {
       if (narrowIdeSheet !== null) {
         setNarrowIdeSheet(null)
       } else if (flags.showContextDrawer) {
         setNarrowContextDrawerOpen(false)
+      } else if (flags.showNarrowRightSidebar) {
+        useAppStore.getState().setRightSidebarOpen(false)
       } else if (flags.drawerOpen) {
         setDrawerOpen(false)
       } else if (flags.showNarrowProjectsTree) {

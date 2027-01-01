@@ -13,19 +13,23 @@ import {
   parsePackageInstallTarget,
   parseSystemCommandTarget
 } from './pelago-direct-boundary-targets'
+import { meantPelagoCommands } from './pelago-cli-command-catalog'
 import { reachesProtectedPlace } from './pelago-direct-command-reach'
 import { commandReadings, type ShellCommand } from './pelago-direct-command-words'
 import type { GitPushRepoContext } from './pelago-direct-git-push-context'
 import { extractCdTargetDir, isCdCommand } from './pelago-direct-git-push-dir'
+import { onlyTells } from './pelago-direct-program-classes'
 import { needsSingleApproval, type MatterScope } from './pelago-direct-matter-scope'
 import type { DirectReadScope } from './pelago-direct-plain-read'
 import {
+  allDeletes,
   classifySensitiveScriptBoundary,
   isUnclassifiedSegmentRisky,
   runsPipedCode,
   unwrapPythonModule,
   type InspectCommandScriptsFn,
-  type InspectedCommandScript
+  type InspectedCommandScript,
+  type ShellFinding
 } from './pelago-direct-shell-script-boundary'
 import { INLINE_DELETE_RE, INLINE_NET_RE } from './pelago-direct-shell-boundary-words'
 import { isWebPageRead } from './pelago-direct-web-page-read'
@@ -38,14 +42,6 @@ export type ShellBoundaryResult = {
   boundaryDetail: PelagoApprovalBoundaryDetail
   matterScope: MatterScope | null
   ownerSaidSoRequest: OwnerSaidSoActionRequest | null
-}
-
-type ShellFinding = {
-  boundary: PelagoApprovalBoundary
-  detail: PelagoApprovalBoundaryDetail
-  scopeKey: string | null
-  target?: string
-  ownerRequest?: OwnerSaidSoActionRequest | null
 }
 
 const MAX_MATTER_COMMAND_LENGTH = 1200
@@ -63,7 +59,7 @@ function classifySingleShellCommand(
   gitOptions?: GitPushParseOptions
 ): ShellFinding | null {
   const candidates = [rawCmd, unwrapPythonModule(rawCmd)].filter((c): c is ShellCommand => c !== null)
-  for (const cmd of candidates) {
+  for (const cmd of onlyTells(rawCmd) ? [] : candidates) {
     const pkg = parsePackageInstallTarget(cmd)
     if (pkg) {
       return {
@@ -112,6 +108,7 @@ function classifySingleShellCommand(
         detail: {
           actionKind: outward.actionKind,
           ...(outward.displayTarget ? { target: outward.displayTarget } : {}),
+          ...(outward.detail ? { detail: outward.detail } : {}),
           ...(outward.gitPush?.branch ? { branch: outward.gitPush.branch } : {}),
           ...(outward.gitPush?.fileCount ? { fileCount: outward.gitPush.fileCount } : {})
         },
@@ -156,7 +153,7 @@ function classifySingleShellCommand(
             : null
       }
     }
-    if (PELAGO_CLI_PROGS.has(cmd.program)) {
+    if (PELAGO_CLI_PROGS.has(cmd.program) && meantPelagoCommands(cmd.args) === null) {
       const label = [cmd.program, ...cmd.args.slice(0, 2)].join(' ').trim()
       return {
         boundary: 'outside_tool',
@@ -275,9 +272,10 @@ export function classifyShellBoundary(input: {
   if (findings.length === 0 || hasUnclassifiedRiskySegment) {
     return { boundary: 'unclear', boundaryDetail: { actionKind: 'unclear' }, matterScope: null, ownerSaidSoRequest: null }
   }
-  const uniqueKeys = new Set(findings.map((f) => f.scopeKey ?? '__single__'))
   const uniqueBoundaries = new Set(findings.map((f) => f.boundary))
-  const primary = findings[0]!
+  // One question for the whole command, about everything it deletes.
+  const primary = uniqueBoundaries.size === 1 && findings[0]!.boundary === 'lasting_delete' ? allDeletes(findings) : findings[0]!
+  const uniqueKeys = new Set(primary === findings[0] ? findings.map((f) => f.scopeKey ?? '__single__') : [primary.scopeKey ?? '__single__'])
   const uniform = uniqueBoundaries.size === 1 && uniqueKeys.size === 1 && primary.scopeKey !== null
   const scopeKind =
     primary.boundary === 'outward' ||
@@ -287,9 +285,14 @@ export function classifyShellBoundary(input: {
     primary.boundary === 'outside_tool'
       ? primary.boundary
       : null
+  const uniqueTargets = new Set(primary === findings[0] ? findings.map((f) => f.target ?? '') : [primary.target])
+  const target =
+    (uniform || (uniqueBoundaries.size === 1 && uniqueTargets.size === 1)) && primary.target
+      ? primary.target
+      : undefined
   return {
     boundary: uniqueBoundaries.size === 1 ? primary.boundary : 'unclear',
-    ...(uniform && primary.target ? { boundaryTarget: primary.target } : {}),
+    ...(target ? { boundaryTarget: target } : {}),
     boundaryDetail: uniqueBoundaries.size === 1 ? primary.detail : { actionKind: 'unclear' },
     matterScope: balanced && uniform && scopeKind ? { kind: scopeKind, key: primary.scopeKey! } : null,
     ownerSaidSoRequest: balanced && uniform ? (primary.ownerRequest ?? null) : null

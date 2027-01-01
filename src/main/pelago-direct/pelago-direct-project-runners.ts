@@ -5,6 +5,7 @@ import { posix } from 'node:path'
 import { windowsFsPath } from '../wsl/filesystem/wsl-unc-drive-fs-path'
 import type { ShellCommand } from './pelago-direct-command-words'
 import { type DirectReadScope, allLookFolders } from './pelago-direct-plain-read'
+import { withoutOwnDeletes } from './pelago-direct-own-build-deletes'
 import {
   findMatchedRootFolder,
   inspectShellScriptContent,
@@ -122,8 +123,9 @@ export function inspectPackageJsonRunner(
     ? ['prerestart', 'prestop', 'stop', 'poststop', 'restart', 'prestart', 'start', 'poststart', 'postrestart']
     : [`pre${scriptName}`, scriptName, `post${scriptName}`]
   for (const name of names) {
-    const body = scripts[name]
-    if (typeof body !== 'string' || !body.trim()) { continue }
+    const written = scripts[name]
+    if (typeof written !== 'string' || !written.trim()) { continue }
+    const body = withoutOwnDeletes(written)
     const shellCheck = inspectShellScriptContent(body, pkgRead.dir, scope, false)
     if (shellCheck.status === 'sensitive') { return 'sensitive' }
     if (helpers.inspectShellLine(body, pkgRead.dir) === 'sensitive') { return 'sensitive' }
@@ -286,7 +288,7 @@ export function inspectMakeOrJustRunner(
     }
   }
 
-  for (const line of linesToCheck) {
+  for (const line of linesToCheck.map(withoutOwnDeletes)) {
     const shellCheck = inspectShellScriptContent(line, fileRead.dir, scope, false)
     if (shellCheck.status === 'sensitive') { return 'sensitive' }
     if (helpers.inspectShellLine(line, fileRead.dir) === 'sensitive') { return 'sensitive' }

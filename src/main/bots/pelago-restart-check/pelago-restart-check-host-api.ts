@@ -1,16 +1,34 @@
-// Host runtime wiring & exported API for Chief / Morning Checkup to read the exact same restart self-check report.
+// Host runtime wiring & exported API for Chief / Morning Checkup / Home Inbox to share one self-check report.
 import { access } from 'node:fs/promises'
 import type { PelagoRestartCheckReport } from '../../../shared/ztc-bots/pelago-restart-check-contract'
+import { getGoogleConnect } from '../../google/google-connect'
+import { readHostEntries } from '../../mcp-servers/mcp-host-list'
+import { mcpHostListFolder } from '../../mcp-servers/mcp-host-list-folder'
+import { joinHostListHealthCheck } from '../../mcp-servers/mcp-host-list-health-checks'
+import { getHostModelFabricProviderStore } from '../../model-fabric/model-fabric-provider-store'
 import { getStructuredAgentSessionHost } from '../../native-chat/agent-session-wire/host/structured-agent-session-registry'
 import { getProfileUserDataPath } from '../../orca-profiles/profile-storage-paths'
+import { detectInstalledAgents } from '../../preflight/installed-agent-detection'
 import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
+import { botToolsHome } from '../../runtime/rpc/methods/bots-tools'
+import { resolveHostMcpServerProblems } from '../../runtime/rpc/methods/mcp-servers-problems'
 import { discoverPelagoSqliteDatabases } from '../../sqlite/pelago-storage-discovery'
-import { botsRootFolder } from '../bot-home'
+import { botHomeFolder, botsRootFolder } from '../bot-home'
+import { sharedBotToolHealthCheck } from '../bot-tool-health-checks'
+import { readBotToolServers } from '../bot-tools-file'
+import { botToolProblems } from '../bot-tools-host'
+import { botToolsEpoch } from '../bot-tools-revision'
+import { giveLateSignIns } from '../tool-oauth/bot-tool-late-sign-in'
+import { companyToolStates } from '../pelago-company-tools/pelago-company-tool-state'
+import { readLiveRateLimitState } from '../pelago-model-routing/pelago-model-catalog-aggregator'
 import { pelagoOrgStoreFile } from '../pelago-org/pelago-org-ops'
 import { listActivePelagoPipelineRuns } from '../pelago-pipelines/pelago-pipeline-active-registry'
 import { pelagoPipelinesStoreFile } from '../pelago-pipelines/pelago-pipelines-ops'
+import { getHostPelagoCredentialVaultStore } from '../pelago-vault/pelago-credential-vault-store'
 import { ztcEventsStoreFile } from '../ztc-events/ztc-events-ops'
+import { collectCompanyToolFindings } from './pelago-restart-check-company-tools'
 import { restartCheckDismissedFilePath } from './pelago-restart-check-dismissals'
+import { collectEmployeeReadinessFindings } from './pelago-restart-check-employees'
 import {
   DEFAULT_RESTART_CHECK_DELAY_MS,
   PelagoRestartCheckService
@@ -40,6 +58,8 @@ async function checkDbFilePresence(filePath: string): Promise<'present' | 'missi
 }
 
 function createRuntimeServiceEntry(runtime: OrcaRuntimeService): RuntimeEntry {
+  const providerStore = () => getHostModelFabricProviderStore()
+
   const sessionExists = async (sessionId: string): Promise<boolean | null> => {
     const liveHost = getStructuredAgentSessionHost()
     if (liveHost) {
@@ -70,6 +90,19 @@ function createRuntimeServiceEntry(runtime: OrcaRuntimeService): RuntimeEntry {
     return reader()
   }
 
+  const detectInstalled = async (): Promise<readonly string[]> => {
+    let detectOpts: Parameters<typeof detectInstalledAgents>[1]
+    try {
+      const settings = runtime.requireStore?.().getSettings()
+      if (settings?.agentCmdOverrides) {
+        detectOpts = { agentCmdOverrides: settings.agentCmdOverrides }
+      }
+    } catch {
+      detectOpts = undefined
+    }
+    return detectInstalledAgents(undefined, detectOpts)
+  }
+
   const service = new PelagoRestartCheckService({
     dismissedFilePath: () => restartCheckDismissedFilePath(getProfileUserDataPath()),
     botsEnabled: () => runtime.bots?.enabled?.() !== false,
@@ -81,8 +114,7 @@ function createRuntimeServiceEntry(runtime: OrcaRuntimeService): RuntimeEntry {
     },
     listAutomations: () =>
       typeof runtime.listAutomations === 'function' ? runtime.listAutomations() : null,
-    listPipelines: () =>
-      readPipelinesSource(() => runtime.pelagoPipelines.listDefinitions(false)),
+    listPipelines: () => readPipelinesSource(() => runtime.pelagoPipelines.listDefinitions(false)),
     listDelegations: () =>
       readOrgSource(async () => {
         const items = await runtime.pelagoOrg.listDelegations({
@@ -115,8 +147,7 @@ function createRuntimeServiceEntry(runtime: OrcaRuntimeService): RuntimeEntry {
       }),
     listPendingPipelineProposals: () =>
       readOrgSource(() => runtime.pelagoOrg.listPendingPipelineProposals()),
-    getPipelineRun: (runId) =>
-      readPipelinesSource(() => runtime.pelagoPipelines.getRun(runId)),
+    getPipelineRun: (runId) => readPipelinesSource(() => runtime.pelagoPipelines.getRun(runId)),
     sessionExists,
     isPipelineRunActive: (runId) =>
       runtime.pelagoPipelines.engine.hasActiveRun(runId) ||
@@ -127,7 +158,61 @@ function createRuntimeServiceEntry(runtime: OrcaRuntimeService): RuntimeEntry {
         botsRoot: botsRootFolder()
       }),
     checkDatabase: (entry) => runtime.pelagoStorage.healthCheck(entry),
-    notifyChanged: () => runtime.notifyBotsChanged({ kinds: ['org'] })
+    listFabricProviders: () => providerStore().listProviders(),
+    runEmployeeReadiness: ({ bots, fabricSnap, signal, now }) =>
+      collectEmployeeReadinessFindings(
+        { bots, fabricSnap, now },
+        {
+          detectInstalledAgents: () => detectInstalled(),
+          readRateLimitState: readLiveRateLimitState,
+          countUsableProviderKeys: async (providerId) =>
+            (await providerStore().resolveActiveKeySecrets(providerId)).length
+        },
+        signal
+      ),
+    runCompanyTools: ({ bots, signal, now }) =>
+      collectCompanyToolFindings(
+        { bots, now },
+        {
+          listVaultEntries: async () => (await getHostPelagoCredentialVaultStore().listEntries()).entries,
+          listHostMcpEntries: async () => (await readHostEntries(mcpHostListFolder())).entries,
+          readRecordedToolStates: (refs) => companyToolStates().recordedStatusOf(refs),
+          checkHostRemoteMcpProblems: async (sig) => {
+            const folder = mcpHostListFolder()
+            await giveLateSignIns(folder)
+            const { problems } = await joinHostListHealthCheck(
+              `auto\0remote\0*\0${botToolsEpoch(folder)}`,
+              'pelago-restart-check',
+              sig,
+              (innerSignal) =>
+                resolveHostMcpServerProblems({
+                  runtime,
+                  requestedAgent: undefined,
+                  remote: true,
+                  only: null,
+                  folder,
+                  signal: innerSignal
+                })
+            )
+            return problems
+          },
+          listGoogleAccounts: async () => {
+            const google = getGoogleConnect()
+            return google ? google.accounts() : []
+          },
+          readBotTools: (bot) => readBotToolServers(botHomeFolder(bot)),
+          checkBotRemoteProblems: (bot, sig) =>
+            sharedBotToolHealthCheck(bot.id, `${bot.agent}\0remote`, async (innerSignal) => {
+              const combined = AbortSignal.any([sig, innerSignal])
+              return botToolProblems(await botToolsHome(runtime, bot), {
+                remote: true,
+                signal: combined
+              })
+            })
+        },
+        signal
+      ),
+    notifyChanged: () => runtime.notifyBotsChanged?.({ kinds: ['org'] })
   })
 
   const stops: (() => void)[] = []
@@ -182,7 +267,7 @@ export function initPelagoRestartCheck(runtime: OrcaRuntimeService): PelagoResta
   return getOrCreatePelagoRestartCheck(runtime)
 }
 
-/** Schedules the one-time background restart self-check (~15s after the window is ready). */
+/** Schedules the delayed startup self-check (~15s after the window is ready) and 12h periodic full checks. */
 export function schedulePelagoRestartCheck(
   runtime: OrcaRuntimeService,
   delayMs = DEFAULT_RESTART_CHECK_DELAY_MS

@@ -169,6 +169,29 @@ export const PelagoModelFinopsSummaryParams = lazyZodSchema(() => {
   })
 })
 
+const MAX_LOCAL_DAY_SPAN_MS = 26 * 60 * 60 * 1000
+const ISO_DAY_KEY_RE = /^\d{4}-\d{2}-\d{2}$/
+
+export const PelagoModelFinopsDailyParams = lazyZodSchema(() => {
+  const { callerSessionId, botToken } = pelagoBotCallerFields()
+  const dayRangeSchema = z
+    .strictObject({
+      dayKey: z.string().regex(ISO_DAY_KEY_RE, 'dayKey must be YYYY-MM-DD.'),
+      startMs: z.number().int().min(0),
+      endMs: z.number().int().min(1)
+    })
+    .refine(
+      (range) => range.endMs > range.startMs && range.endMs - range.startMs <= MAX_LOCAL_DAY_SPAN_MS,
+      'Each day range must span between 1ms and 26 hours.'
+    )
+  return z.strictObject({
+    dayRanges: z.array(dayRangeSchema).min(1).max(14),
+    scope: z.enum(['all', 'company', 'engineering']).optional(),
+    callerSessionId,
+    botToken
+  })
+})
+
 export const PelagoModelBotSwitchParams = lazyZodSchema(() => {
   const { callerSessionId, botToken } = pelagoBotCallerFields()
   return z.strictObject({

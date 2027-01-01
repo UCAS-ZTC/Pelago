@@ -396,7 +396,7 @@ describe('bot doc read CLI wiring, permissions, external turns, and look-around'
     ).rejects.toThrow('Required: --file')
   })
 
-  it('allows reading home, shared, and project folders; asks on .env; denies outside, symlink, and external turns', async () => {
+  it('allows reading home, shared, and project folders; keeps .env closed; denies outside, symlink, and external turns', async () => {
     const sharedDir = join(bench.root, '.orca', 'bots', '_shared', 'deliverables')
     await mkdir(sharedDir, { recursive: true })
     await writeFile(join(sharedDir, 'shared.txt'), 'shared delivery content')
@@ -414,31 +414,24 @@ describe('bot doc read CLI wiring, permissions, external turns, and look-around'
     })
     expect(bench.sheets).toEqual([])
 
-    // Reading .env asks the owner even in autonomous mode (never dead-ends on missing prompt registry).
+    // A file with passwords stays closed, with or without a yes.
     bench.setPolicy('autonomous')
-    bench.setApprove(false)
-    const deniedSecret = await runTool('read_file', { path: '.env' })
-    expect(deniedSecret.isError).toBe(true)
-    expect(bench.sheets).toHaveLength(1)
-
-    bench.setApprove(true)
-    const approvedSecret = await runTool('read_file', { path: '.env' })
-    expect(approvedSecret).toMatchObject({ isError: false, text: expect.stringContaining('text of .env') })
-    expect(bench.sheets).toHaveLength(2)
+    expect((await runTool('read_file', { path: '.env' })).isError).toBe(true)
+    expect(bench.sheets).toEqual([])
 
     // Non-forbidden outside path asks once instead of refusing outright; rejecting blocks it, approving reads it.
     bench.setApprove(false)
     expect((await runTool('read_file', { path: join(bench.root, 'outside.txt') })).isError).toBe(true)
-    expect(bench.sheets).toHaveLength(3)
+    expect(bench.sheets).toHaveLength(1)
     bench.setApprove(true)
     expect(await runTool('read_file', { path: join(bench.root, 'outside.txt') })).toMatchObject({
       isError: false,
       text: expect.stringContaining('elsewhere')
     })
-    expect(bench.sheets).toHaveLength(4)
+    expect(bench.sheets).toHaveLength(2)
     // Symlink escape is still refused directly without popping a sheet.
     expect((await runTool('read_file', { path: 'escape.txt' })).isError).toBe(true)
-    expect(bench.sheets).toHaveLength(4)
+    expect(bench.sheets).toHaveLength(2)
 
     // External turn (`actsForOwner: false`): matches Pelago Direct's strict denial.
     bench.setPolicy('balanced')

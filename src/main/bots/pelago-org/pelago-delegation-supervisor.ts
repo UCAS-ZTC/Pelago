@@ -6,6 +6,10 @@ import {
   PELAGO_DEFAULT_DELEGATION_TIMEOUT_MINUTES,
   PELAGO_DEFAULT_MAX_REVISIONS
 } from '../../../shared/ztc-bots/pelago-org-schema'
+import {
+  callsPelagoTools,
+  usesToolEntrancePromptFallback
+} from '../ztc-shared/pelago-calls-tools'
 import { resolveDelegationDispatchTarget } from './pelago-delegation-target'
 import {
   actOnPelagoDelegation,
@@ -15,6 +19,7 @@ import {
 } from './pelago-delegation-actions'
 import { acceptPelagoDelegationBatch } from './pelago-delegation-batch-accept'
 import { buildPelagoDirectivePrompt } from './pelago-delegation-prompts'
+import { recordDelegationColleagueAsk } from './pelago-colleague-ask-chat-row'
 import {
   failDelegationDispatch,
   validateDelegationDispatchInputs
@@ -153,7 +158,8 @@ export class PelagoDelegationSupervisor extends PelagoDelegationSupervisorBase {
       sessionId = await this.deps.startSubordinateSession(
         target,
         buildPelagoDirectivePrompt(created, input.issuerBot, {
-          useNativeCollabTools: effectiveAgent === 'pelago-direct',
+          useNativeCollabTools: callsPelagoTools(effectiveAgent),
+          fallbackCliReport: usesToolEntrancePromptFallback(effectiveAgent),
           ...(rewritten
             ? {
                 display: {
@@ -207,6 +213,7 @@ export class PelagoDelegationSupervisor extends PelagoDelegationSupervisorBase {
     if (parent) { await store.touchDelegationActivity(parent.delegationId, now) }
     this.deps.notifyChanged()
     await this.deps.syncDelegationBriefingCard?.(active).catch(() => undefined)
+    await recordDelegationColleagueAsk(this.deps.recordColleagueAsk, Boolean(input.issuerBot), active, target, now)
     await this.deps.emitEvent({
       type: 'delegation.assigned',
       source: input.issuerBot ? `bot:${input.issuerBot.id}` : 'owner',

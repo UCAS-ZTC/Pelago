@@ -43,9 +43,10 @@ const POWERSHELL_SCRIPT_SENSITIVE_PROGRAMS = new Set([
   'sjb', 'start-job'
 ])
 const MUTATING_FILE_PROGS = new Set([
-  'mv', 'move', 'move-item', 'rename-item', 'rni', 'mkdir', 'md', 'new-item', 'ni',
+  'mv', 'move', 'move-item', 'ren', 'rename-item', 'rni', 'mkdir', 'md', 'new-item', 'ni',
   'touch', 'set-content', 'sc', 'add-content', 'ac', 'out-file', 'tee', 'tee-object', 'chmod'
 ])
+const COPY_FILE_PROGS = new Set(['cp', 'copy', 'copy-item', 'cpi'])
 const CHANGE_DIR_PROGS = new Set(['cd', 'chdir', 'pushd', 'sl', 'set-location', 'push-location'])
 const POP_DIR_PROGS = new Set(['popd', 'pop-location'])
 const OS_ROOT_PREFIX_RE =
@@ -88,7 +89,13 @@ export function isSensitiveOrOutsidePathText(
     return EMPLOYEE_IDENTITY_PATH_RE.test(slashed)
   }
   if (/^~(?:$|\/)|^\/\//.test(slashed) || hasShortNameSegment(slashed) || EMPLOYEE_IDENTITY_PATH_RE.test(slashed)) { return true }
-  if (options.writeOnly && (EMPLOYEE_MEMORY_PATH_RE.test(slashed) || /[$%]/.test(slashed.replace(/^(?:\$pwd|%cd%)\//i, '')))) { return true }
+  if (
+    options.writeOnly &&
+    (EMPLOYEE_MEMORY_PATH_RE.test(slashed) ||
+      /[$%]|::|^\[.*\]/.test(slashed.replace(/^(?:\$pwd|%cd%)\//i, '')))
+  ) {
+    return true
+  }
   const allowed = options.writeOnly ? writableScopeFolders(scope) : allLookFolders(scope)
   const isWinAbs = /^[a-z]:\//i.test(slashed)
   const homeRoot = scope.launchDirectory ? normPosixPath(scope.launchDirectory) : ''
@@ -159,6 +166,9 @@ export function checkShellCommandsBoundary(
     }
     if (CHANGE_DIR_PROGS.has(cmd.program)) {
       const target = cmd.args.find((a) => !/^(?:-\w+|\/d)$/i.test(a))
+      if (target && /^(?:%cd%|\$pwd)$/i.test(target.trim())) {
+        continue
+      }
       if (!target || /^[~%]|\$/.test(target)) { return 'outside_folder' }
       const nextDir = normPosixPath(
         target.startsWith('/') || /^[a-z]:\//i.test(target.replaceAll('\\', '/'))
@@ -191,11 +201,33 @@ export function checkShellCommandsBoundary(
     // Whether a program is installed says nothing about anybody's files.
     if (cmd.program === 'test-path') { continue }
     const isMut = MUTATING_FILE_PROGS.has(cmd.program)
-    for (const arg of fileArguments(cmd)) {
-      if (arg.startsWith('-') || /^\/[a-z]$/i.test(arg)) { continue }
-      if (isOwnOrdinarySqliteDbArg(cmd.program, arg, curDir, scope)) { continue }
-      if (isSensitiveOrOutsidePathText(arg, curDir, scope, { writeOnly: isMut, strictPathArg: isMut })) {
-        return 'outside_or_protected_arg'
+    const isCopy = COPY_FILE_PROGS.has(cmd.program)
+    const fileArgs = fileArguments(cmd).filter((arg) => !arg.startsWith('-') && !/^\/[a-z]$/i.test(arg))
+    if (
+      (cmd.program === 'mv' ||
+        cmd.program === 'move' ||
+        cmd.program === 'move-item' ||
+        cmd.program === 'ren' ||
+        cmd.program === 'rename-item' ||
+        cmd.program === 'rni') &&
+      fileArgs.length < 2
+    ) {
+      return 'dynamic_move_target'
+    }
+    for (let i = 0; i < fileArgs.length; i += 1) {
+      const rawArg = fileArgs[i]!
+      const writeOnly = isMut || (isCopy && fileArgs.length >= 2 && i === fileArgs.length - 1)
+      // PowerShell comma-joined lists (`'a','b'` -> `a,b`) reach here as one token; validate every item!
+      const items = rawArg.split(',').map((p) => p.trim()).filter(Boolean)
+      const isList = items.length > 1 && items.every((item) => /^(?:[a-z]:)?[\\/]/i.test(item))
+      const parts = items.length > 1 && !isList ? [rawArg, ...items] : items.length === 1 ? [rawArg] : items
+      for (const arg of parts) {
+        // `HEAD~1` is a revision, no short name of a file.
+        if (cmd.program === 'git' && /^[\w./@-]+[~^]\d*$/.test(arg)) { continue }
+        if (isOwnOrdinarySqliteDbArg(cmd.program, arg, curDir, scope)) { continue }
+        if (isSensitiveOrOutsidePathText(arg, curDir, scope, { writeOnly, strictPathArg: isMut || isCopy })) {
+          return 'outside_or_protected_arg'
+        }
       }
     }
   }

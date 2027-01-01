@@ -1,13 +1,11 @@
 // Lazy per-server MCP SDK client connector with bounded timeouts, pagination, and clean teardown.
-import type { Client } from '@modelcontextprotocol/sdk/client/index.js'
 import type { Transport } from '@modelcontextprotocol/sdk/shared/transport.js'
 import type { BotToolServer } from '../../shared/bot-tools'
-import type { PelagoCompanyToolProblem } from '../../shared/ztc-bots/pelago-company-tool'
 import {
   connectionProblem,
   noteServerAnswer,
   noteServerError,
-  toolServerProblem
+  ownToolId
 } from '../bots/pelago-company-tools/pelago-company-tool-use'
 import type {
   PelagoCredentialVaultStore,
@@ -15,10 +13,13 @@ import type {
 } from '../bots/pelago-vault/pelago-credential-vault-store'
 import type { BoundMcpVaultEntry } from './pelago-direct-mcp-vault-scope'
 import {
-  formatMcpCallToolResult,
-  PELAGO_DIRECT_MAX_MCP_TOOLS_PER_SERVER,
-  type McpToolAnnotations
-} from './pelago-direct-mcp-schema'
+  buildCombinedSignal,
+  CONNECT_TIMEOUT_MS,
+  connectFailure,
+  listServerToolsBounded,
+  type RawMcpListedTool
+} from './pelago-direct-mcp-connect-parts'
+import { formatMcpCallToolResult } from './pelago-direct-mcp-schema'
 import {
   createDirectMcpTransport,
   terminateDirectMcpStdioChild
@@ -28,16 +29,9 @@ import {
   scrubVaultProxyText
 } from './pelago-direct-vault-scrubber'
 
-const CONNECT_TIMEOUT_MS = 15_000
-const CALL_TIMEOUT_MS = 60_000
-const LIST_TOOLS_MAX_PAGES = 4
+export { DirectMcpConnectError, type RawMcpListedTool } from './pelago-direct-mcp-connect-parts'
 
-export type RawMcpListedTool = {
-  name: string
-  description?: string
-  inputSchema?: unknown
-  annotations?: McpToolAnnotations
-}
+const CALL_TIMEOUT_MS = 60_000
 
 export type PelagoDirectMcpServerHandle = {
   readonly serverId: string | null
@@ -57,16 +51,6 @@ export type PelagoDirectMcpServerHandle = {
     signal?: AbortSignal
   ) => Promise<{ text: string; isError: boolean }>
   close: () => Promise<void>
-}
-
-/** `problem`: what it says about the server; null when it says nothing. */
-export class DirectMcpConnectError extends Error {
-  constructor(
-    message: string,
-    readonly problem: PelagoCompanyToolProblem | null
-  ) {
-    super(message)
-  }
 }
 
 export type PelagoDirectMcpConnectContext = {
@@ -91,69 +75,6 @@ export type PelagoDirectMcpConnectContext = {
   createTransport?: (server: BotToolServer) => Promise<Transport>
 }
 
-function buildCombinedSignal(
-  timeoutMs: number,
-  parent?: AbortSignal
-): { signal: AbortSignal; cleanup: () => void } {
-  const controller = new AbortController()
-  const onParentAbort = (): void => controller.abort(parent?.reason ?? new Error('Aborted'))
-  if (parent) {
-    if (parent.aborted) {
-      controller.abort(parent.reason ?? new Error('Aborted'))
-    } else {
-      parent.addEventListener('abort', onParentAbort, { once: true })
-    }
-  }
-  const timer = setTimeout(() => {
-    controller.abort(new Error(`MCP operation timed out after ${timeoutMs}ms.`))
-  }, timeoutMs)
-  timer.unref()
-  return {
-    signal: controller.signal,
-    cleanup: () => {
-      clearTimeout(timer)
-      parent?.removeEventListener('abort', onParentAbort)
-    }
-  }
-}
-
-async function listServerToolsBounded(
-  client: Client,
-  signal: AbortSignal
-): Promise<RawMcpListedTool[]> {
-  const collected: RawMcpListedTool[] = []
-  let cursor: string | undefined
-  for (let page = 0; page < LIST_TOOLS_MAX_PAGES; page += 1) {
-    const res = await client.listTools(cursor ? { cursor } : undefined, {
-      signal,
-      timeout: CONNECT_TIMEOUT_MS
-    })
-    for (const tool of res.tools) {
-      if (collected.length >= PELAGO_DIRECT_MAX_MCP_TOOLS_PER_SERVER) {
-        return collected
-      }
-      collected.push({
-        name: tool.name,
-        description: tool.description,
-        inputSchema: tool.inputSchema,
-        annotations: tool.annotations
-          ? {
-              readOnlyHint: tool.annotations.readOnlyHint,
-              destructiveHint: tool.annotations.destructiveHint,
-              idempotentHint: tool.annotations.idempotentHint,
-              openWorldHint: tool.annotations.openWorldHint
-            }
-          : undefined
-      })
-    }
-    if (!res.nextCursor) {
-      break
-    }
-    cursor = res.nextCursor
-  }
-  return collected
-}
-
 /** Connects one Host MCP server, fetches its bounded tool catalog, and returns a disposable handle. */
 export async function connectPelagoDirectMcpServer(
   ctx: PelagoDirectMcpConnectContext
@@ -166,10 +87,29 @@ export async function connectPelagoDirectMcpServer(
     import('@modelcontextprotocol/sdk/types.js')
   ])
   let alive = true
+  const began = Date.now()
+  const startMs = (): { startMs?: number } =>
+    'url' in ctx.server || ctx.sharedProcessId ? {} : { startMs: Date.now() - began }
   const source = ctx.source ?? 'host'
+  const notedId =
+    source === 'host' ? (ctx.serverId ?? null) : ctx.relayOwner ? ownToolId(ctx.relayOwner, ctx.server.name) : null
+  const failure = (error: unknown, words: string, isRelayed = false) =>
+    connectFailure(
+      {
+        server: ctx.server,
+        listFolder: source === 'host' ? ctx.hostFolder : ctx.botFolder,
+        notedId,
+        isRelayed,
+        isStopped: ctx.signal?.aborted === true,
+        ...startMs()
+      },
+      error,
+      words
+    )
   const {
     transport,
     child,
+    childSaid,
     relayToken,
     boundVaultBindings,
     vaultRevision,
@@ -183,14 +123,12 @@ export async function connectPelagoDirectMcpServer(
     onProcessError: () => {
       alive = false
     }
-  }).catch((error: unknown) => {
+  }).catch(async (error: unknown) => {
     // Before anything was sent: the program is missing, or its key.
-    const words = error instanceof Error ? error.message : String(error)
-    noteServerError(source === 'host' ? ctx.serverId : null, ctx.server, error, words)
-    throw new DirectMcpConnectError(words, toolServerProblem(ctx.server, error))
+    throw await failure(error, error instanceof Error ? error.message : String(error))
   })
   // Through the relay every request is seen there, whichever engine sends it.
-  const seenId = relayToken || source !== 'host' ? null : ctx.serverId
+  const seenId = relayToken && source === 'host' ? null : notedId
   const expandedInjected = expandSecretScrubVariants(injectedVaultSecrets, basicLogins)
   const extraSecrets = [
     ...new Set([
@@ -250,8 +188,8 @@ export async function connectPelagoDirectMcpServer(
   const connectGuard = buildCombinedSignal(connectTimeout, ctx.signal)
   try {
     await client.connect(transport, { signal: connectGuard.signal, timeout: connectTimeout })
-    const tools = await listServerToolsBounded(client, connectGuard.signal)
-    noteServerAnswer(seenId)
+    const tools = await listServerToolsBounded(client, connectGuard.signal, connectTimeout)
+    noteServerAnswer(seenId, startMs())
     return {
       serverId: ctx.serverId ?? null,
       ...(ctx.serverTitle ? { serverTitle: ctx.serverTitle } : {}),
@@ -309,11 +247,10 @@ export async function connectPelagoDirectMcpServer(
   } catch (error) {
     await close()
     const rawMsg = error instanceof Error ? error.message : String(error)
-    const words = scrubVaultProxyText(rawMsg, injectedVaultSecrets, basicLogins, allSecrets)
-    if (!ctx.signal?.aborted) {
-      noteServerError(seenId, ctx.server, error, words)
-    }
-    throw new DirectMcpConnectError(words, toolServerProblem(ctx.server, error))
+    // A program that ends at once says why on its own error output; the protocol only says that it is gone.
+    const said = childSaid?.() ?? null
+    const words = scrubVaultProxyText(said ?? rawMsg, injectedVaultSecrets, basicLogins, allSecrets)
+    throw await failure(error, words, relayToken !== undefined && source === 'host')
   } finally {
     connectGuard.cleanup()
   }

@@ -241,6 +241,15 @@ export const uiTerminalAndSessionTabsApi = {
   respondSessionTabClose: (response) => {
     ipcRenderer.send('ui:sessionTabCloseResponse', response)
   },
+  onArchivedChatTabCloseRequest: (callback) => {
+    const listener = (_event: Electron.IpcRendererEvent, request: Parameters<typeof callback>[0]) =>
+      callback(request)
+    ipcRenderer.on('ui:archivedChatTabCloseRequest', listener)
+    return () => ipcRenderer.removeListener('ui:archivedChatTabCloseRequest', listener)
+  },
+  replyArchivedChatTabClose: (reply) => {
+    ipcRenderer.send('ui:archivedChatTabCloseReply', reply)
+  },
   onMoveSessionTab: (
     callback: (data: { worktreeId: string } & RuntimeMobileSessionTabMove) => void
   ): (() => void) => {

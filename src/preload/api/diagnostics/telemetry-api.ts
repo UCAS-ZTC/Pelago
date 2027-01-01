@@ -13,6 +13,7 @@ export type StatsApi = {
 export type DiagnosticsStatusPayload = {
   readonly localFileEnabled: boolean
   readonly bundleEnabled: boolean
+  readonly uploadConfigured?: boolean
   readonly traceFilePath: string
   readonly traceFamilySize: number
   readonly disabledReason?:

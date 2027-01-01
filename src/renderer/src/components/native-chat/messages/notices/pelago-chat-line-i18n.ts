@@ -1,6 +1,7 @@
 // Lines Pelago writes into an employee's chat (a step given to another model, looking around, tidying up).
 // They are saved in English, which agents and older versions read; people read them in their own language.
 import type { Translate } from '@/i18n/use-translate'
+import { mcpServerTitle } from '@/lib/mcp-server-title'
 import { botCodedText } from '../../../../../../shared/bots/bot-failure-copy'
 import { nextFence } from '../../../../../../shared/ztc-bots/pelago-notice-text'
 
@@ -90,7 +91,9 @@ const LINES: readonly (readonly [RegExp, Words])[] = [
   [
     /^Host MCP server\(s\) unavailable for this turn: ([\s\S]+)$/,
     (match, t) =>
-      t('pelago.chatLine.toolsAway', 'These connected tools could not be reached this time: {{names}}', { names: match[1] })
+      t('pelago.chatLine.toolsAway', 'Not connected at that time: {{names}}. This matters only if one of them was needed.', {
+        names: match[1]!.split(', ').map(mcpServerTitle).join(t('components.settings.workspaceCleanup.listSeparator', ', '))
+      })
   ],
   [
     /^Skipped additional image attachment\(s\) \(max (\d+) per turn\)\.$/,

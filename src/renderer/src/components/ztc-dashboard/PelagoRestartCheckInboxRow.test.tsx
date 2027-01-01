@@ -27,6 +27,7 @@ const {
   requestFocusPipelineRunMock,
   openSettingsTargetMock,
   openSettingsPageMock,
+  openZtcDashboardPageMock,
   callRuntimeRpcMock
 } = vi.hoisted(() => ({
   openEventRuleMock: vi.fn(),
@@ -35,6 +36,7 @@ const {
   requestFocusPipelineRunMock: vi.fn(),
   openSettingsTargetMock: vi.fn(),
   openSettingsPageMock: vi.fn(),
+  openZtcDashboardPageMock: vi.fn(),
   callRuntimeRpcMock: vi.fn(async () => emptyPelagoRestartCheckReport('clean', 100))
 }))
 
@@ -76,7 +78,8 @@ vi.mock('@/store/index', () => ({
   useAppStore: {
     getState: () => ({
       openSettingsTarget: openSettingsTargetMock,
-      openSettingsPage: openSettingsPageMock
+      openSettingsPage: openSettingsPageMock,
+      openZtcDashboardPage: openZtcDashboardPageMock
     })
   }
 }))
@@ -462,5 +465,155 @@ describe('PelagoNeedsYouInbox post-restart self-check integration', () => {
     expect(navHook.result.current).toEqual(
       expect.objectContaining({ tab: 'overview', jump: { kind: 'bot', id: 'bot-3' } })
     )
+  })
+
+  it('renders merged employee readiness, paused-employee, and company tool rows and routes all new action targets', () => {
+    const findings: PelagoRestartCheckFinding[] = [
+      {
+        id: 'emp:program_missing:codex',
+        fingerprint: 'fp-codex',
+        category: 'employee_readiness',
+        kind: 'employee_program_missing',
+        subjectName: 'Codex',
+        relatedName: 'Dev 1',
+        affectedCount: 4,
+        actionTarget: { kind: 'agents_settings' },
+        detectedAt: 50_000
+      },
+      {
+        id: 'emp:not_signed_in:antigravity',
+        fingerprint: 'fp-agy',
+        category: 'employee_readiness',
+        kind: 'employee_not_signed_in',
+        subjectName: 'Antigravity',
+        relatedName: 'Ops 1',
+        affectedCount: 9,
+        actionTarget: { kind: 'accounts_settings' },
+        detectedAt: 50_000
+      },
+      {
+        id: 'emp:provider_no_key:openai',
+        fingerprint: 'fp-key',
+        category: 'employee_readiness',
+        kind: 'employee_provider_no_key',
+        subjectName: 'OpenAI',
+        relatedName: 'Chief',
+        affectedCount: 2,
+        actionTarget: { kind: 'model_routing' },
+        detectedAt: 50_000
+      },
+      {
+        id: 'emp:model_missing:b1',
+        fingerprint: 'fp-m1',
+        category: 'employee_readiness',
+        kind: 'employee_model_missing',
+        subjectName: 'GPT-Old',
+        relatedName: 'Writer',
+        affectedCount: 1,
+        actionTarget: { kind: 'employee_settings', botId: 'bot-writer' },
+        detectedAt: 50_000
+      },
+      {
+        id: 'tool:tool_server:mcp-1',
+        fingerprint: 'fp-mcp',
+        category: 'company_tool',
+        kind: 'company_tool_mcp_failed',
+        subjectName: 'Jira MCP',
+        actionTarget: { kind: 'company_tools', subTab: 'mcp' },
+        detectedAt: 50_000
+      },
+      {
+        id: 'tool:google:disconnected',
+        fingerprint: 'fp-google',
+        category: 'company_tool',
+        kind: 'company_tool_google_disconnected',
+        subjectName: 'Google',
+        affectedCount: 1,
+        actionTarget: { kind: 'company_tools', subTab: 'providers' },
+        detectedAt: 50_000
+      },
+      {
+        id: 'tool:web_service:api-1',
+        fingerprint: 'fp-api',
+        category: 'company_tool',
+        kind: 'company_tool_api_failed',
+        subjectName: 'CRM API',
+        actionTarget: { kind: 'company_tools', subTab: 'vault' },
+        detectedAt: 50_000
+      },
+      {
+        id: 'ref:paused_employee:bot-paused:work',
+        fingerprint: 'fp-paused',
+        category: 'broken_reference',
+        kind: 'paused_employee_blocks_work',
+        subjectName: 'Maya',
+        affectedCount: 3,
+        actionTarget: { kind: 'org_employee', botId: 'bot-paused' },
+        detectedAt: 50_000
+      }
+    ]
+
+    render(
+      <PelagoNeedsYouInbox
+        hostId={LOCAL_EXECUTION_HOST_ID}
+        bots={[]}
+        orgState={makeOrgState(makeReport(findings))}
+        target={{ kind: 'local' }}
+        refreshSeq={0}
+        onNavigateSection={vi.fn()}
+        onRefreshOrg={vi.fn(async () => {})}
+      />
+    )
+
+    fireEvent.click(screen.getByRole('button', { name: /Found 8 item\(s\) to check after restart/ }))
+    expect(screen.getByText('Not signed in, affecting 9 employees.')).toBeTruthy()
+    expect(screen.getByText('Paused, so 3 scheduled task(s) or workflow(s) will not run.')).toBeTruthy()
+
+    fireEvent.click(
+      within(screen.getByText('Codex').closest('li')!).getByRole('button', { name: 'Open program settings' })
+    )
+    expect(openSettingsTargetMock).toHaveBeenCalledWith({ pane: 'agents', repoId: null })
+
+    fireEvent.click(
+      within(screen.getByText('Antigravity').closest('li')!).getByRole('button', { name: 'Sign in' })
+    )
+    expect(openSettingsTargetMock).toHaveBeenCalledWith({ pane: 'accounts', repoId: null })
+
+    fireEvent.click(
+      within(screen.getByText('OpenAI').closest('li')!).getByRole('button', {
+        name: 'Open Model Routing Center'
+      })
+    )
+    expect(openZtcDashboardPageMock).toHaveBeenCalledWith('shared', { sharedTab: 'models' })
+
+    fireEvent.click(
+      within(screen.getByText('GPT-Old').closest('li')!).getByRole('button', {
+        name: 'Open employee settings'
+      })
+    )
+    expect(openSettingsTargetMock).toHaveBeenCalledWith({
+      pane: 'bots',
+      repoId: null,
+      sectionId: 'bot-writer'
+    })
+
+    fireEvent.click(
+      within(screen.getByText('Tool “Jira MCP”').closest('li')!).getByRole('button', { name: 'Open tools' })
+    )
+    expect(openZtcDashboardPageMock).toHaveBeenCalledWith('integrations', { integrationsTab: 'mcp' })
+
+    fireEvent.click(
+      within(screen.getByText('Google').closest('li')!).getByRole('button', { name: 'Reconnect' })
+    )
+    expect(openZtcDashboardPageMock).toHaveBeenCalledWith('integrations', {
+      integrationsTab: 'providers'
+    })
+
+    fireEvent.click(
+      within(screen.getByText('Web service “CRM API”').closest('li')!).getByRole('button', {
+        name: 'Open shared tools'
+      })
+    )
+    expect(openZtcDashboardPageMock).toHaveBeenCalledWith('shared', { sharedTab: 'vault' })
   })
 })

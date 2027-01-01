@@ -9,7 +9,12 @@ import { z } from 'zod'
 import { lazyZodSchema } from '../../../shared/schema/lazy-zod-schema'
 import { PLUGIN_COMMIT_PATTERN } from '../../../shared/plugins/installation/plugin-install-lockfile'
 import { isQualifiedPluginKey } from '../../../shared/plugins/frames/plugin-tab-key'
-import { pluginMarketplaceGitSourceSchema } from '../../../shared/plugins/catalog/plugin-marketplace'
+import {
+  isOfficialMarketplaceGitSource,
+  isSameGitRepository,
+  pluginMarketplaceGitSourceSchema
+} from '../../../shared/plugins/catalog/plugin-marketplace'
+import { COMMUNITY_MARKETPLACE_GIT_SOURCE } from '../../../shared/plugins/catalog/plugin-install-link'
 import type { PluginMarketplaceInstaller } from '../../plugins/catalog/plugin-marketplace-installer'
 import type { PluginMarketplaceService } from '../../plugins/catalog/plugin-marketplace-service'
 import { PLUGIN_MARKETPLACE_SOURCE_ID_PATTERN } from '../../plugins/catalog/plugin-marketplace-store'
@@ -29,6 +34,8 @@ import type {
 import type { GlobalSettings } from '../../../shared/settings/global-settings-types'
 import { pluginFileTypeSchema } from '../../../shared/plugins/contributions/plugin-file-type'
 import { findPluginFileTypeSuggestion } from '../../plugins/catalog/plugin-file-type-suggestion'
+import { installedCatalogSource } from '../../../shared/plugins/catalog/plugin-installed-catalog'
+import { marketplaceInstallOf } from '../../plugins/catalog/plugin-marketplace-install-origin'
 import { refreshInstalledPluginCatalog } from '../../plugins/catalog/plugin-marketplace-shared-refresh'
 
 export type PluginMarketplaceHandlerServices = {
@@ -76,6 +83,15 @@ const installedPluginSchema = lazyZodSchema(() =>
 )
 
 const STALE_CATALOG_LIST_WAIT_MS = 8_000
+const CLOUD_MARKETPLACE_COMPAT_DISABLED_ERROR =
+  'Official plugin marketplaces are disabled in standalone Pelago. Enable Cloud Compatibility in Settings to refresh them.'
+
+function isCloudMarketplaceSourceUrl(url: string): boolean {
+  return (
+    isOfficialMarketplaceGitSource(url) ||
+    isSameGitRepository(url, COMMUNITY_MARKETPLACE_GIT_SOURCE.url)
+  )
+}
 
 export function registerPluginMarketplaceHandlers(
   pluginService: PluginService,
@@ -144,13 +160,25 @@ export function registerPluginMarketplaceHandlers(
     return services.marketplace.listSources()
   })
   trustedIpc.handle('plugins:refreshMarketplaces', 'main-only', async (_event, args: unknown) => {
-    if (!isPelagoCloudCompatEnabled(getSettings())) {
-      return services.marketplace.listSources()
-    }
     const { sourceId } = refreshMarketplaceSchema.parse(args ?? {})
-    return sourceId
-      ? [await services.marketplace.refreshSource(sourceId)]
-      : services.marketplace.refreshAll()
+    if (isPelagoCloudCompatEnabled(getSettings())) {
+      return sourceId
+        ? [await services.marketplace.refreshSource(sourceId)]
+        : services.marketplace.refreshAll()
+    }
+    const existing = await services.marketplace.listSources()
+    if (sourceId) {
+      const target = existing.find((entry) => entry.id === sourceId)
+      if (target && isCloudMarketplaceSourceUrl(target.source.url)) {
+        throw new Error(CLOUD_MARKETPLACE_COMPAT_DISABLED_ERROR)
+      }
+      return [await services.marketplace.refreshSource(sourceId)]
+    }
+    const customSources = existing.filter((entry) => !isCloudMarketplaceSourceUrl(entry.source.url))
+    if (customSources.length === 0) {
+      throw new Error(CLOUD_MARKETPLACE_COMPAT_DISABLED_ERROR)
+    }
+    return Promise.all(customSources.map((entry) => services.marketplace.refreshSource(entry.id)))
   })
   trustedIpc.handle('plugins:listMarketplacePlugins', 'main-only', async (_event, args: unknown) => {
     await ensureOfficialSeed(listMarketplaceSchema.parse(args).waitForRefresh === true)
@@ -179,6 +207,17 @@ export function registerPluginMarketplaceHandlers(
     // Why refresh: the review is the user checking for updates, so a stale cached catalog would
     // offer the installed version back ("2.3.1 → 2.3.1, already installed").
     if (isPelagoCloudCompatEnabled(getSettings())) {
+      await refreshInstalledPluginCatalog(services, pluginKey)
+    } else {
+      const lock = await services.installer.readInstallLockfile()
+      const installed = marketplaceInstallOf(lock.plugins[pluginKey] ?? null)
+      const source =
+        installed &&
+        installedCatalogSource(installed.marketplace, await services.marketplace.listSources())
+      const catalogUrl = source?.source.url ?? installed?.marketplace.url
+      if (catalogUrl && isCloudMarketplaceSourceUrl(catalogUrl)) {
+        throw new Error(CLOUD_MARKETPLACE_COMPAT_DISABLED_ERROR)
+      }
       await refreshInstalledPluginCatalog(services, pluginKey)
     }
     const preview = await services.installer.previewInstalledUpdate(pluginKey)

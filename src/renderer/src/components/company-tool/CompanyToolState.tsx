@@ -19,6 +19,7 @@ import type {
 const SIGNS: Record<PelagoCompanyToolState, { icon: LucideIcon; className: string }> = {
   waiting_for_owner: { icon: CircleHelp, className: 'text-status-warning-text' },
   trying: { icon: Loader2, className: 'text-muted-foreground animate-spin motion-reduce:animate-none' },
+  starting: { icon: Loader2, className: 'text-muted-foreground animate-spin motion-reduce:animate-none' },
   works: { icon: CircleCheck, className: 'text-status-success' },
   fails: { icon: CircleAlert, className: 'text-destructive' },
   not_tried: { icon: Circle, className: 'text-muted-foreground' },

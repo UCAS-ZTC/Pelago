@@ -29,6 +29,7 @@ export type MobileNativeChatTurnRow = {
   /** The sides where this activity row touches another, which sit close. */
   activityJoin?: NativeChatActivityJoin
   foldedAway?: boolean
+  foldedTools?: boolean
   openReasoning?: ReadonlySet<string>
   mayStillGrow: boolean
   reasoningIsLive: boolean

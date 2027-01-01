@@ -147,6 +147,24 @@ async function enforceBlobStoreQuota(dir: string): Promise<void> {
   }
 }
 
+const quotaChecks = new Map<string, 'running' | 'again'>()
+
+/** One look at a time: a command that saves hundreds of files must not read the whole store for each of them. */
+async function keepBlobStoreInQuota(dir: string): Promise<void> {
+  if (quotaChecks.has(dir)) {
+    quotaChecks.set(dir, 'again')
+    return
+  }
+  try {
+    do {
+      quotaChecks.set(dir, 'running')
+      await enforceBlobStoreQuota(dir)
+    } while (quotaChecks.get(dir) === 'again')
+  } finally {
+    quotaChecks.delete(dir)
+  }
+}
+
 export async function writeContentAddressedBlob(sha256: string, bytes: Buffer): Promise<string> {
   const dir = rollbackBlobsDir()
   await mkdir(dir, { recursive: true, mode: 0o700 })
@@ -159,7 +177,7 @@ export async function writeContentAddressedBlob(sha256: string, bytes: Buffer): 
     await unlink(windowsFsPath(dest)).catch(() => undefined)
   }
   await writeExclusiveSecureFile(dest, bytes)
-  void enforceBlobStoreQuota(dir).catch(() => undefined)
+  void keepBlobStoreInQuota(dir).catch(() => undefined)
   return sha256
 }
 

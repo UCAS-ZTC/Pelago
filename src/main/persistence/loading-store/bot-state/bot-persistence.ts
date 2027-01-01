@@ -62,13 +62,14 @@ type BotPersistenceContext = {
   runtime: BotRuntime
   scheduling: WriteSchedulingOperations
   cached: CachedBots | null
+  listeners: Set<() => void>
 }
 
 export class BotPersistence {
   readonly [botPersistenceContext]: BotPersistenceContext
 
   constructor(runtime: BotRuntime, scheduling: WriteSchedulingOperations) {
-    this[botPersistenceContext] = { runtime, scheduling, cached: null }
+    this[botPersistenceContext] = { runtime, scheduling, cached: null, listeners: new Set() }
   }
 
   getBotOfferRow<K extends keyof BotOfferRows>(kind: K, key: string): BotOfferRows[K] | undefined {
@@ -149,6 +150,13 @@ export class BotPersistence {
     return ordered
   }
 
+  /** After an employee was added, changed or removed. */
+  onBotsChanged(listener: () => void): () => void {
+    const { listeners } = this[botPersistenceContext]
+    listeners.add(listener)
+    return () => listeners.delete(listener)
+  }
+
   private setBots(bots: Bot[]): void {
     const context = this[botPersistenceContext]
     const { state } = context.runtime
@@ -188,6 +196,9 @@ export class BotPersistence {
         orderSnapshot: [],
         ordered: readable
       }
+    }
+    for (const listener of context.listeners) {
+      listener()
     }
   }
 

@@ -15,11 +15,13 @@ export type PelagoBaseVisibility = {
   showInlineProjectsTree: boolean
   showInlineContextDrawer: boolean
   showDesktopRightSidebar: boolean
+  showNarrowRightSidebar: boolean
   showDesktopSidebar: boolean
 }
 
 export function computePelagoBaseVisibility(input: {
-  layout: Pick<AppChromeLayout, 'activeView' | 'zenMode' | 'sidebarOpen' | 'creationLayoutActive'>
+  layout: Pick<AppChromeLayout, 'activeView' | 'zenMode' | 'sidebarOpen' | 'creationLayoutActive'> &
+    Partial<Pick<AppChromeLayout, 'rightSidebarOpen' | 'rightSidebarTab'>>
   isEngineeringMode: boolean
   narrowMode: boolean
   projectsTreeOpen: boolean
@@ -57,8 +59,16 @@ export function computePelagoBaseVisibility(input: {
   const showNarrowProjectsTree = showProjectsTree && narrowMode
   const showInlineProjectsTree = showProjectsTree && !narrowMode
   const showInlineContextDrawer = showContextDrawer && !narrowMode
-  const showDesktopRightSidebar =
-    !narrowMode && ((!isEngineeringMode && !hasBotOrGroup) || showVaultRightSidebar)
+  const showWorkersRightSidebar =
+    isEngineeringMode &&
+    !hasBotOrGroup &&
+    layout.rightSidebarOpen === true &&
+    layout.rightSidebarTab === 'bot-activity'
+  const rightSidebarAllowed =
+    (!isEngineeringMode && !hasBotOrGroup) || showVaultRightSidebar || showWorkersRightSidebar
+  const showDesktopRightSidebar = !narrowMode && rightSidebarAllowed
+  const showNarrowRightSidebar =
+    narrowMode && !layout.zenMode && layout.rightSidebarOpen === true && rightSidebarAllowed
   // Auto-hide the company desktop sidebar while Settings is open so Settings' own sidebar has full breathing room.
   const showDesktopSidebar =
     !layout.zenMode &&
@@ -80,6 +90,7 @@ export function computePelagoBaseVisibility(input: {
     showInlineProjectsTree,
     showInlineContextDrawer,
     showDesktopRightSidebar,
+    showNarrowRightSidebar,
     showDesktopSidebar
   }
 }
@@ -93,7 +104,7 @@ export function computePelagoStageMetrics(input: {
   ideLayout: PelagoIdeLayoutState
   ideLeftWidth: number
   hasAgentPanelMounted: boolean
-  barKey: string
+  ideStatusBarRendered: boolean
 }): {
   isFramedStage: boolean
   needsLeftStageMargin: boolean
@@ -110,7 +121,7 @@ export function computePelagoStageMetrics(input: {
     ideLayout,
     ideLeftWidth,
     hasAgentPanelMounted,
-    barKey
+    ideStatusBarRendered
   } = input
   const isFramedStage = !layout.zenMode && !isEngineeringMode
   const needsLeftStageMargin =
@@ -130,7 +141,7 @@ export function computePelagoStageMetrics(input: {
   const ideFitKey = visibility.showCursorIdeChrome
     ? `${visibility.showCursorIdeLayout}:${ideLayout.leftOpen}:${ideLayout.leftWidth}|${ideLayout.bottomOpen}:${ideLayout.bottomTab}:${ideLayout.bottomHeight}:${ideLayout.bottomMaximized}|${ideLayout.rightAgentOpen}:${ideLayout.rightAgentWidth}`
     : 'off'
-  const fitGeometryKey = `${visibility.showDesktopSidebar ? sidebarMode : 'hidden'}|${visibility.showInlineProjectsTree}|${visibility.showInlineContextDrawer}|${visibility.showDesktopRightSidebar}|${layout.zenMode}|${isEngineeringMode}|${ideFitKey}|${barKey}`
+  const fitGeometryKey = `${visibility.showDesktopSidebar ? sidebarMode : 'hidden'}|${visibility.showInlineProjectsTree}|${visibility.showInlineContextDrawer}|${visibility.showDesktopRightSidebar}|${layout.zenMode}|${isEngineeringMode}|${ideFitKey}|${ideStatusBarRendered}`
 
   return {
     isFramedStage,

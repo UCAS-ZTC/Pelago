@@ -41,6 +41,7 @@ import {
 } from './pelago-sidebar-scale-state'
 import { PelagoSidebarFooter } from './PelagoSidebarFooter'
 import { groupPelagoRosterBots } from './PelagoSidebarRosterRows'
+import { usePelagoSidebarUnmountFocusHandoff } from './use-pelago-roving-nav'
 
 function runNav(
   fn: (s: ReturnType<typeof useAppStore.getState>) => void,
@@ -65,7 +66,6 @@ export function PelagoCompanySidebar({
   activeBotId,
   activeGroupId,
   appVersion,
-  statusBarRendered,
   mode = 'expanded',
   isEngineeringMode = false,
   isFullScreen = false,
@@ -84,7 +84,6 @@ export function PelagoCompanySidebar({
   activeBotId: string | null
   activeGroupId?: string | null
   appVersion: string
-  statusBarRendered: boolean
   mode?: 'expanded' | 'rail'
   isEngineeringMode?: boolean
   isFullScreen?: boolean
@@ -115,7 +114,9 @@ export function PelagoCompanySidebar({
   const [collapsedGroupIds, setCollapsedGroupIds] = useState<Set<string>>(() =>
     loadCollapsedSidebarDepts()
   )
+  const sidebarRef = useRef<HTMLElement | null>(null)
   const scrollRef = useRef<HTMLDivElement | null>(null)
+  usePelagoSidebarUnmountFocusHandoff(sidebarRef, !inDrawer && mode !== 'rail')
 
   const toggleCollapseGroup = useCallback((groupId: string) => {
     setCollapsedGroupIds((prev) => {
@@ -233,7 +234,6 @@ export function PelagoCompanySidebar({
         activeGroupRoomId={resolvedActiveGroupId}
         needsYouByBotId={needsYouByBotId}
         unreadByBotKey={unreadByBotKey}
-        statusBarRendered={statusBarRendered}
         isEngineeringMode={isEngineeringMode}
         macTrafficLightClearance={macInset}
         onOpenBot={(bot) =>
@@ -250,6 +250,7 @@ export function PelagoCompanySidebar({
         onOpenMobile={() => runNav((s) => s.openMobilePage())}
         onOpenSettings={() => useAppStore.getState().openSettingsPage()}
         onOpenWhatsNew={onOpenWhatsNew}
+        onOpenFeedback={onOpenFeedback}
         onSwitchEngineering={() => switchPelagoWorkspaceTier('pro')}
         onExpand={() => onChangeMode?.('expanded')}
       />
@@ -258,6 +259,7 @@ export function PelagoCompanySidebar({
 
   return (
     <aside
+      ref={sidebarRef}
       data-pelago-company-sidebar=""
       data-pelago-sidebar-mode="expanded"
       data-pelago-in-drawer={inDrawer ? '' : undefined}
@@ -374,12 +376,9 @@ export function PelagoCompanySidebar({
       </div>
 
       <PelagoSidebarFooter
-        hostId={hostId}
         activeView={activeView}
         appVersion={appVersion}
-        statusBarRendered={statusBarRendered}
         showRailOptions={!inDrawer && Boolean(onChangeMode)}
-        enableSidebarDockSlot={!inDrawer && !isEngineeringMode && mode === 'expanded'}
         onChangeSidebarMode={onChangeMode}
         onAfterNavigate={onAfterNavigate}
         onOpenWhatsNew={onOpenWhatsNew}

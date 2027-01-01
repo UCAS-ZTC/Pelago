@@ -22,6 +22,7 @@ import {
   type UploadBundleOptions,
   type UploadBundleResult
 } from './diagnostic-bundle-upload'
+import { resolveDiagnosticTokenEndpoint } from './diagnostic-upload-endpoint'
 import { setActiveSink, startSpan } from './tracer'
 import { setSecurePathHardeningReporter } from '../../shared/secure-storage/secure-path-hardening-report'
 import { withTimeout } from '../../shared/concurrency/promise-timeout-fallback'
@@ -163,6 +164,7 @@ export async function shutdownObservability(): Promise<void> {
 export type DiagnosticsStatus = {
   readonly localFileEnabled: boolean
   readonly bundleEnabled: boolean
+  readonly uploadConfigured: boolean
   readonly traceFilePath: string
   readonly traceFamilySize: number
   readonly disabledReason?: ObservabilityConsent['disabledReason']
@@ -175,6 +177,7 @@ export function getDiagnosticsStatus(): DiagnosticsStatus {
   return {
     localFileEnabled: c.localFileEnabled,
     bundleEnabled: c.bundleEnabled,
+    uploadConfigured: resolveDiagnosticTokenEndpoint() !== null,
     traceFilePath,
     traceFamilySize,
     ...(c.disabledReason ? { disabledReason: c.disabledReason } : {})

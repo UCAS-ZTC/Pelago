@@ -14,6 +14,9 @@ import { registeredProjectFolders } from '../bots/pelago-registered-project-filt
 import type { ControlledBrowserPinnedTargetExpectation } from './pelago-direct-browser-port'
 import type { PelagoDirectExecutionGovernanceBridge } from './pelago-direct-exec-governance-helpers'
 import type { OrdinaryWorkScriptPin } from './pelago-direct-ordinary-work'
+import { isOwnSessionOverflowFilePathSync } from './pelago-direct-overflow-check'
+import { resolveSessionOverflowReadPath } from './pelago-direct-overflow-store'
+import { PathSandboxError } from './pelago-direct-path-primitives'
 import { directFileToolPath, isDirectFileChangeTool } from './pelago-direct-file-write-tools'
 import {
   askExternalReadSheet,
@@ -91,6 +94,29 @@ export async function evaluateExternalAccessGovernanceGate(args: {
     const rawReadPath = readDirectArgStr(parsedArgs, readArgKey)
     if (!rawReadPath || rawReadPath === '.') {
       return null
+    }
+    if (call.name === 'read_file') {
+      try {
+        const overflowRes = await resolveSessionOverflowReadPath(
+          ctx.sessionId,
+          rawReadPath,
+          ctx.overflowBaseDir
+        )
+        if (overflowRes.kind === 'allowed') {
+          return null
+        }
+      } catch (error) {
+        if (error instanceof PathSandboxError) {
+          return { kind: 'deny', reason: error.message }
+        }
+        return {
+          kind: 'deny',
+          reason: error instanceof Error ? error.message : 'This overflow file cannot be read.'
+        }
+      }
+      if (isOwnSessionOverflowFilePathSync(ctx.sessionId, rawReadPath, ctx.overflowBaseDir)) {
+        return null
+      }
     }
     const extraListSearchDirs =
       call.name === 'list_files' || call.name === 'grep'

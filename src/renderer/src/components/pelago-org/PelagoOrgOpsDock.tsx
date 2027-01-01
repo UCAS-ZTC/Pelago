@@ -134,7 +134,9 @@ export function PelagoOrgOpsDock({
             <span className="text-2xs text-muted-foreground tabular-nums">
               {t('ztc.org.dock.pendingSubtitle', '{{pending}} to approve · {{logs}} changes', {
                 pending: pendingProposals.length,
-                logs: recentAudits.length
+                logs: recentAudits.length,
+                count: recentAudits.length,
+                defaultValue_one: '{{pending}} to approve · {{logs}} change'
               })}
             </span>
             <Badge variant={pendingProposals.length > 0 ? 'default' : 'secondary'}>
@@ -304,6 +306,7 @@ export function PelagoOrgOpsDock({
       {hasEfficiency && efficiencyOpen ? (
         <PelagoDepartmentEfficiencyCard
           hostId={hostId}
+          target={target}
           departments={departments}
           bots={bots}
           delegations={delegations}

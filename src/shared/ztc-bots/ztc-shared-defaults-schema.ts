@@ -105,6 +105,8 @@ export const ZtcSharedBotDefaultsSchema = lazyZodSchema(() =>
     operatingDigestSchedule: PelagoOperatingDigestScheduleSchema.optional().catch(undefined),
     combatMemoryAutoEnabled: z.boolean().optional().catch(undefined),
     combatMemoryDaytimeCatchup: z.boolean().optional().catch(undefined),
+    /** Pelago's own tools as real tools for Antigravity and Codex; off: as commands only. */
+    toolEntranceEnabled: z.boolean().optional().catch(undefined),
     orgTerminology: PelagoOrgTerminologySchema.optional().catch(undefined)
   })
 )
@@ -130,6 +132,7 @@ export const DEFAULT_ZTC_SHARED_BOT_DEFAULTS: Required<
     | 'operatingDigestMode'
     | 'combatMemoryAutoEnabled'
     | 'combatMemoryDaytimeCatchup'
+    | 'toolEntranceEnabled'
   >
 > &
   Pick<ZtcSharedBotDefaults, 'defaultAgent' | 'defaultPermissionMode' | 'defaultSkillProjects'> & {
@@ -156,6 +159,7 @@ export const DEFAULT_ZTC_SHARED_BOT_DEFAULTS: Required<
   operatingDigestSchedule: { ...DEFAULT_PELAGO_OPERATING_DIGEST_SCHEDULE },
   combatMemoryAutoEnabled: true,
   combatMemoryDaytimeCatchup: true,
+  toolEntranceEnabled: false,
   orgTerminology: { preset: DEFAULT_PELAGO_ORG_TERMINOLOGY_PRESET }
 }
 
@@ -174,6 +178,7 @@ export const ZtcSharedBotDefaultsInputSchema = lazyZodSchema(() =>
     linkAllLocalProjects: z.boolean().optional(),
     defaultGoogleEnabled: z.boolean().optional(),
     defaultHostMcpEnabled: z.boolean().optional(),
+    toolEntranceEnabled: z.boolean().optional(),
     defaultWebAccessEnabled: z.boolean().optional(),
     webAccessAllowedDomains: z
       .array(z.string().min(1).max(255))

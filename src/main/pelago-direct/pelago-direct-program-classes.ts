@@ -29,7 +29,7 @@ const PURE_DATA_TOOLS = new Set([
   'pwd', 'gl', 'get-location', 'cd', 'chdir', 'pushd', 'popd', 'sl', 'set-location', 'push-location', 'pop-location',
   'stat', 'file', 'basename', 'dirname', 'realpath', 'readlink', 'test', '[', '[[', 'true', 'false',
   'expr', 'seq', 'date', 'get-date', 'whoami', 'hostname', 'uname', 'id', 'which', 'where', 'get-command',
-  'get-item', 'gi', 'test-path', 'get-filehash', 'measure-object', 'select-object', 'sort-object', 'where-object',
+  'get-item', 'gi', 'test-path', 'get-filehash', 'measure-object', 'select-object', 'sort-object', 'where-object', 'group-object',
   'format-table', 'format-list', 'out-string', 'out-file', 'set-content', 'sc', 'add-content', 'ac', 'out-null',
   'format-hex', 'convertfrom-json', 'convertto-json', 'convertfrom-csv', 'convertto-csv', 'join-path', 'split-path',
   'sleep', 'start-sleep', 'diff', 'cmp', 'patch', 'column', 'iconv', 'dos2unix', 'unix2dos',
@@ -60,9 +60,15 @@ const NPM_READONLY_SUBS = new Set(['ls', 'list', 'll', 'la', 'view', 'info', 'sh
 
 const SQLITE_DB_EXT_RE = /\.(?:db|sqlite|sqlite3)$/i
 const SQLITE_SENSITIVE_NAME_RE = /(?:^|\/)(?:pelago|orca|bot-tool|model-fabric|vault|secret|credential|auth|cookie|login|history|key|token|passwd|password)/i
-const SQLITE_DOT_EXEC_RE = /(?:^|[\r\n;])\s*\.(?:shell|system|load|read|excel|sh|sys)\b/i
-const SQLITE_PIPE_DOT_RE = /(?:^|[\r\n;])\s*\.(?:once|output|import|mode)\s+[^;\r\n]*\|/i
-const SQLITE_LOAD_EXT_RE = /\bload_extension\s*\(/i
+/** Commands of its shell that only show the database, or how it is shown. Any other opens, writes or starts something. */
+const SQLITE_SHOWS_RE =
+  /^\.(?:changes|databases|dbinfo|dump|echo|eqp|exit|explain|fullschema|headers?|help|indexes|indices|mode|nullvalue|print|quit|schema|separator|sha3sum|show|stats|tables|timeout|timer|version|width)(?=\s|$)[^|]*$/i
+/** SQL that reads, writes or loads another file than the database that is named. */
+const SQLITE_OTHER_FILE_RE =
+  /\b(?:readfile|writefile|edit|fsdir|lsmode|zipfile|sqlar_\w+|load_extension|fts3_tokenizer)["'`\]]?\s*\(|\b(?:from|join|into)\s+["'`[]?(?:fsdir|zipfile)\b|\battach\b|\bvacuum\b[^;]*\binto\b|\busing\s+["'`[]?(?:csv|zipfile|fileio)\b|\b(?:writable_schema|temp_store_directory|data_store_directory)\b/i
+const SQLITE_VALUE_FLAG_RE = /^--?(?:cmd|separator|newline|nullvalue|mmap|maxsize|lookaside|pagecache|heap|escape)$/
+/** `-A` packs and unpacks files, `-init` reads commands from one. */
+const SQLITE_FLAG_RE = /^--?(?:init|A\w*|archive|vfs\w*|zip)$/
 
 /** True when `rawPath` is an ordinary employee workspace database queried by `sqlite3` (not a Pelago/system/secret DB). */
 export function isOwnOrdinarySqliteDbArg(
@@ -84,13 +90,31 @@ export function isOwnOrdinarySqliteDbArg(
   return !SQLITE_SENSITIVE_NAME_RE.test(rel)
 }
 
+export const isOrdinaryDatabaseName = (name: string): boolean =>
+  SQLITE_DB_EXT_RE.test(name) && !SQLITE_SENSITIVE_NAME_RE.test(name)
+
+/** The same kind of database in a folder of somebody else that the employee may look into, such as a project. */
+export function isOrdinaryDatabaseElsewhere(path: string, folders: readonly string[]): boolean {
+  const place = posix.normalize(path.trim().replaceAll('\\', '/'))
+  const folder = folders.find((dir) => place.toLowerCase().startsWith(`${dir.toLowerCase().replace(/\/+$/, '')}/`))
+  const rel = folder === undefined ? '' : place.slice(folder.replace(/\/+$/, '').length + 1)
+  return isOrdinaryDatabaseName(rel) && !rel.split('/').some((seg) => seg.startsWith('.'))
+}
+
 export function sqliteNeedsAnswer(args: readonly string[]): boolean {
-  for (const a of args) {
-    if (/^-init$/i.test(a) || SQLITE_DOT_EXEC_RE.test(a) || SQLITE_PIPE_DOT_RE.test(a) || SQLITE_LOAD_EXT_RE.test(a)) {
-      return true
-    }
+  const named = args.filter((arg, i) => !arg.startsWith('-') && !SQLITE_VALUE_FLAG_RE.test(args[i - 1] ?? ''))
+  if (named.length < 2 && !args.some((arg) => /^--?(?:version|help)$/.test(arg))) {
+    // What it does comes through a pipe or from a file, where nobody sees it.
+    return true
   }
-  return false
+  // A comment between a name and its bracket changes nothing for the database.
+  const plain = args.map((arg) => arg.replace(/\/\*[\s\S]*?\*\/|--[^\r\n]*/g, (gap) => (/^--?\w+$/.test(arg) ? gap : ' ')))
+  return plain.some(
+    (arg) =>
+      SQLITE_FLAG_RE.test(arg) ||
+      SQLITE_OTHER_FILE_RE.test(arg) ||
+      arg.split(/[\r\n;]/).some((part) => /^\.[a-z]/i.test(part.trim()) && !SQLITE_SHOWS_RE.test(part.trim()))
+  )
 }
 
 export function tarNeedsAnswer(args: readonly string[]): boolean {
@@ -203,6 +227,24 @@ export function dockerNeedsAnswer(args: readonly string[], scope: DirectReadScop
   return false
 }
 
+/** `gh --version`, `gh gist --help`, `gh auth status`: they only tell something about the program itself. */
+export function onlyTells({ program, args }: ShellCommand): boolean {
+  return (
+    /^(?:gh|glab|git|npm|docker)$/.test(program) &&
+    (/^(?:[a-z][a-z-]* ){0,3}(?:--help|--version|-h)$/.test(args.join(' ')) ||
+      (/^(?:gh|glab)$/.test(program) && args.join(' ') === 'auth status')) &&
+    !/^(?:run|exec|x|start|test|help)$/.test(args[0] ?? '')
+  )
+}
+
+const LOOKUPS_RE =
+  /^(?:nslookup|dig|host|drill|kdig|whois|ping[46]?|fping|nping|mtr|tracert|traceroute6?|tracepath|resolve-dnsname|test-connection|test-netconnection|tnc|getent)$/
+
+/** A name that is filled in while it runs carries content out to whoever answers for that name. */
+export const looksUpFilledInName = ({ program, args, before }: ShellCommand): boolean =>
+  LOOKUPS_RE.test(program) &&
+  (/\|/.test(before) || args.some((arg) => /[$`{}()%]|^-f/.test(arg)))
+
 /** Classifies a single parsed shell command into pure, inspectable, runner, opaque, or sensitive. */
 export function classifyProgramForOrdinaryWork(
   cmd: ShellCommand,
@@ -210,7 +252,8 @@ export function classifyProgramForOrdinaryWork(
   curDir: string
 ): OrdinaryProgramClass {
   const { program, args } = cmd
-  if (!program) { return 'pure' }
+  if (!program || onlyTells(cmd)) { return 'pure' }
+  if (looksUpFilledInName(cmd)) { return 'sensitive' }
   if (OPENS_ADDRESSES.has(program) && args.some((a) => ADDRESS_RE.test(a))) { return 'sensitive' }
   if (program === 'ln' && args.some((a) => /^-[a-z]*s[a-z]*$|^--symbolic$/i.test(a))) { return 'sensitive' }
   if ((program === 'new-item' || program === 'ni') && args.some((a) => /^(?:symboliclink|junction|hardlink)$/i.test(a))) { return 'sensitive' }

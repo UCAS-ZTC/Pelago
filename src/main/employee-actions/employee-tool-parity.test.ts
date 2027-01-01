@@ -4,13 +4,15 @@ import { COMMAND_SPECS } from '../../cli/specs'
 import { PELAGO_EMPLOYEE_TOOL_COMMAND_SPECS } from '../../cli/specs/pelago-employee-tools'
 import { PELAGO_EMPLOYEE_TOOLS } from '../../shared/ztc-bots/pelago-employee-tool-contract'
 import { botRulesBlock } from '../bots/bot-preamble'
-import { PELAGO_DIRECT_BROWSER_TOOLS } from '../pelago-direct/pelago-direct-browser-tool-defs'
 import { PELAGO_DIRECT_COLLAB_TOOLS } from '../pelago-direct/pelago-direct-collab-tool-defs'
 import { isEmployeeToolCommand } from '../pelago-direct/pelago-direct-engine-commands'
 import { PELAGO_DIRECT_TOOLS } from '../pelago-direct/pelago-direct-tool-definitions'
 import { defaultDirectToolRegistry } from '../pelago-direct/pelago-direct-tool-registry'
-import { PELAGO_DIRECT_VAULT_TOOLS } from '../pelago-direct/pelago-direct-vault-tool-defs'
-import { PELAGO_DIRECT_WEB_TOOLS } from '../pelago-direct/pelago-direct-web-tool-defs'
+import {
+  PELAGO_DIRECT_BROWSER_TOOLS,
+  PELAGO_DIRECT_VAULT_TOOLS,
+  PELAGO_DIRECT_WEB_TOOLS
+} from '../pelago-tools'
 import { TOOL_COUNTERPARTS } from './employee-tool-parity'
 
 const NATIVE_TOOLS = new Set([

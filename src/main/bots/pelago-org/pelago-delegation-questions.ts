@@ -13,6 +13,7 @@ import {
   markDelegationReadExternalContent
 } from '../../pelago-direct/pelago-direct-turn-external-reads'
 import { BOT_ORCA_CLI } from '../bot-cli-command'
+import { callsPelagoTools } from '../ztc-shared/pelago-calls-tools'
 import {
   cleanQuestionOptions,
   forwardOpenQuestionUpward,
@@ -191,7 +192,7 @@ export async function askDelegationQuestion(
     )
     if (isScheduled) {
       const how =
-        callerAgent === 'pelago-direct'
+        callsPelagoTools(callerAgent)
           ? 'call `run_result` with `result: "needs-owner"` and a short `summary`'
           : `run \`${BOT_ORCA_CLI} bot run-result --result needs-owner --summary "<what needs the owner>"\``
       return {

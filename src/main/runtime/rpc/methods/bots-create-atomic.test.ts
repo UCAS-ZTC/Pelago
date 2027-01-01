@@ -8,6 +8,12 @@ vi.mock('../../../bots/pelago-org/pelago-department-mutations', () => ({
   applyDepartmentMemberAssign: (...args: unknown[]) => mocks.applyDepartmentMemberAssign(...args)
 }))
 
+// Its list of deleted bots lies in the real home folder.
+vi.mock('./bots-composio', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  composioBotsOf: () => ({ willDelete: async () => {}, forget: async () => {} })
+}))
+
 import { BOT_CREATE_METHOD } from './bots-create'
 import type { RpcContext } from '../core'
 

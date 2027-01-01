@@ -8,11 +8,16 @@ import { effectiveBotAuthority } from '../../shared/ztc-bots/pelago-org-authorit
 import type { PelagoGovernancePolicy } from '../../shared/ztc-bots/pelago-org-schema'
 import type { ReadOnlySessionMode } from '../bots/bot-look-around-policy'
 import type { ModelFabricIrTool } from '../model-fabric/model-fabric-ir-types'
+import {
+  PELAGO_DIRECT_A2A_TOOLS,
+  PELAGO_DIRECT_APPROVAL_REQUEST_TOOL,
+  PELAGO_DIRECT_AUTOMATION_MANAGE_TOOL_NAMES,
+  PELAGO_DIRECT_AUTOMATION_MANAGE_TOOLS,
+  PELAGO_DIRECT_DEV_AND_ARTIFACT_TOOLS,
+  PELAGO_DIRECT_MODEL_SUBRUN_TOOLS,
+  PELAGO_DIRECT_RUN_RESULT_TOOL
+} from '../pelago-tools'
 import { canBotSeeCompanyOverview } from './pelago-direct-collab-tool-defs-company'
-import { PELAGO_DIRECT_A2A_TOOLS } from './pelago-direct-collab-tool-defs-a2a'
-import { PELAGO_DIRECT_APPROVAL_REQUEST_TOOL } from './pelago-direct-collab-tool-defs-approval'
-import { PELAGO_DIRECT_DEV_AND_ARTIFACT_TOOLS } from './pelago-direct-collab-tool-defs-dev'
-import { PELAGO_DIRECT_MODEL_SUBRUN_TOOLS } from './pelago-direct-collab-tool-defs-model'
 import {
   optBoundedStr,
   optEnum,
@@ -22,8 +27,6 @@ import {
 import type { PelagoDirectCollabCaller, PelagoDirectCollabServices } from './pelago-direct-collab-types'
 import type { PelagoDirectInteractionMode } from './pelago-direct-tool-definitions'
 import {
-  PELAGO_DIRECT_AUTOMATION_MANAGE_TOOL_NAMES,
-  PELAGO_DIRECT_AUTOMATION_MANAGE_TOOLS,
   parseDirectAutomationCreateArgs,
   parseDirectAutomationEditArgs
 } from './pelago-direct-collab-tool-defs-automation-manage'
@@ -41,42 +44,6 @@ export type RecordCollabAutomationRunResultInput = {
   needs?: string
   deliverables?: string[]
   runId?: string
-}
-
-const PELAGO_DIRECT_RUN_RESULT_TOOL: ModelFabricIrTool = {
-  name: 'run_result',
-  description:
-    'Report the outcome of the active scheduled or event-triggered automation run before finishing. Only available during a scheduled/event run.',
-  inputSchema: {
-    type: 'object',
-    properties: {
-      result: {
-        type: 'string',
-        enum: [...AUTOMATION_RUN_RESULT_INPUTS],
-        description:
-          '`done` when you completed the task, `nothing` when there was nothing to do, or `needs-owner` when the owner must take action before this task should run again today.'
-      },
-      summary: {
-        type: 'string',
-        description: 'One concise plain-language sentence stating what happened.'
-      },
-      needs: {
-        type: 'string',
-        description:
-          'When `result` is `needs-owner`, clearly state what the owner needs to do so the task can continue.'
-      },
-      deliverables: {
-        type: 'array',
-        description: 'Optional paths of files created or updated during this run.',
-        items: { type: 'string' }
-      },
-      run_id: {
-        type: 'string',
-        description: 'Optional active automation run ID; defaults to the current session run.'
-      }
-    },
-    required: ['result', 'summary']
-  }
 }
 
 export const PELAGO_DIRECT_AUTOMATION_TOOLS: readonly ModelFabricIrTool[] = [
@@ -203,6 +170,9 @@ export function selectDirectCollabTools(
     }
     if (name === 'company_overview') {
       return canSeeOverview
+    }
+    if (name === 'company_checkup') {
+      return auth.role === 'chief'
     }
     if (name === 'automation_emergency_stop') {
       return auth.role === 'chief'

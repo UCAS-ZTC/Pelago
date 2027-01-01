@@ -13,12 +13,12 @@ import { onMcpHostListSignInChanged } from './mcp-host-list-sign-in'
 import { botToolRelay, type BotToolRelay } from '../bots/tool-relay/bot-tool-relay'
 import {
   mcpHostListAtEpoch,
-  mcpServersWithDigestsForLaunch,
   type McpHostListRead,
   type McpLaunchWorkspace
 } from './mcp-host-list-launch'
 import { mcpHostListFolder } from './mcp-host-list-folder'
-import { botHostMcpAccess } from './bot-host-mcp-access'
+import { readyMcpServersForLaunch } from './mcp-launch-ready-servers'
+import { botHostMcpAccess, excludeKeyOf, syncHostLaunchBaseline } from './bot-host-mcp-access'
 import { ztcBotHostMcpEnabled } from '../../shared/ztc-bot-host-mcp-default'
 import { SessionMcpTools, type SessionHostMcpServers } from './session-mcp-tools'
 
@@ -58,18 +58,21 @@ async function hostServersFor(
   workspace: McpLaunchWorkspace,
   given: string | undefined,
   read?: (folder: string, epoch: number) => ReturnType<McpHostListRead>,
-  excludeIds?: readonly string[]
+  excludeIds?: readonly string[],
+  /** The servers the running session has; what they do now takes none of them away. */
+  had?: readonly string[]
 ): Promise<HostRead | undefined> {
   try {
     const folder = given ?? mcpHostListFolder()
     // Read before the list: a write in between makes this launch look stale, never current.
     const epoch = botToolsEpoch(folder)
-    const { servers, sharedProcesses, digests } = await mcpServersWithDigestsForLaunch(
+    const { servers, sharedProcesses, digests } = await readyMcpServersForLaunch(
       agent,
       workspace,
       folder,
       read ? (listFolder) => read(listFolder, epoch) : undefined,
-      excludeIds
+      excludeIds,
+      { had }
     )
     return {
       host: { folder, servers, sharedProcesses },
@@ -111,6 +114,8 @@ export async function sessionMcpLaunchTools(
     isHostMcpEnabled?: () => boolean
     /** Live check for per-bot muted host MCP server IDs right before granting. */
     getDisabledHostMcpIds?: () => readonly string[] | undefined
+    /** The path of the chat's own tool entrance; null where the employee keeps to the commands. */
+    entrancePath?: (chat: { sessionId: string; botId: string; engine: string }) => Promise<string | null>
   } = {}
 ): Promise<{ tools: SessionMcpTools; launched: SessionLaunchedTools | null }> {
   const relay = deps.relay ?? botToolRelay
@@ -139,11 +144,21 @@ export async function sessionMcpLaunchTools(
           bot.disabledHostMcpIds
         )
       : undefined
-    // Re-check opt-in, exclusions, and revocation right before granting so a concurrent mute/disable cannot slip through.
-    const stillEnabled =
+    const entrancePath = record.sessionId
+      ? await deps
+          .entrancePath?.({ sessionId: record.sessionId, botId: bot.id, engine: record.provider })
+          .catch((error: unknown) => {
+            console.warn('[tool-entrance] this chat starts without it', error)
+            return null
+          })
+      : null
+    // Re-check opt-in, exclusions, and revocation right before granting (after async entrancePath)
+    // so a concurrent mute/disable cannot slip through.
+    const isStillEnabled = (): boolean =>
       hostMcpEnabled &&
       (deps.isHostMcpEnabled ? deps.isHostMcpEnabled() : true) &&
       (hostGen === undefined || relay.hostRevocationGeneration?.(bot.id) === hostGen)
+    let stillEnabled = isStillEnabled()
     if (stillEnabled && deps.getDisabledHostMcpIds) {
       const liveExcludes = deps.getDisabledHostMcpIds()
       if (excludeKeyOf(liveExcludes) !== excludeKeyOf(bot.disabledHostMcpIds)) {
@@ -154,6 +169,7 @@ export async function sessionMcpLaunchTools(
           undefined,
           liveExcludes
         )
+        stillEnabled = isStillEnabled()
       }
     }
     // A list it can't read keeps the token's reach, so the bot's running chats keep theirs.
@@ -163,6 +179,7 @@ export async function sessionMcpLaunchTools(
       {
         bot: { botId: bot.id, folder: launchDirectory },
         agent: record.provider,
+        ...(entrancePath ? { entrancePath } : {}),
         ...keep,
         ...(hostGen === undefined ? {} : { hostRevocationGeneration: hostGen })
       },
@@ -216,16 +233,6 @@ export function sessionLaunchToolsOutdated(launched: SessionLaunchedTools): bool
  * makes an edit not this session's. The list is Orca's own file, so it's reread only after Orca
  * wrote or signed in to it; an edit that isn't this session's moves the recorded epoch on instead.
  */
-function excludeKeyOf(ids: readonly string[] | undefined): string {
-  if (!ids?.length) {
-    return ''
-  }
-  return [...ids]
-    .map((id) => id.trim().toLowerCase())
-    .sort()
-    .join('\0')
-}
-
 export async function sessionLaunchToolsChanged(
   launched: SessionLaunchedTools,
   delivered: ReadonlySet<string> | 'ignored' | undefined,
@@ -247,7 +254,7 @@ export async function sessionLaunchToolsChanged(
     currentExcludeIds !== undefined &&
     excludeKeyOf(currentExcludeIds) !== excludeKeyOf(host.excludeIds)
   if ((epoch === host.epoch && !excludesChanged) || delivered === 'ignored') {
-    host.epoch = epoch
+    syncHostLaunchBaseline(host, epoch, excludesChanged, effectiveExcludes)
     return false
   }
   const now = await hostServersFor(
@@ -255,7 +262,7 @@ export async function sessionLaunchToolsChanged(
     host.workspace,
     host.folder,
     mcpHostListAtEpoch,
-    effectiveExcludes
+    effectiveExcludes, Object.keys(host.digests)
   )
   if (!now) {
     // The list can't be read now: the next turn compares again, so a change isn't lost.
@@ -267,7 +274,7 @@ export async function sessionLaunchToolsChanged(
     return true
   }
   // Not this session's: nothing to act on.
-  host.epoch = epoch
+  syncHostLaunchBaseline(host, epoch, excludesChanged, effectiveExcludes)
   return false
 }
 
@@ -330,7 +337,7 @@ async function compareHostServers(
     host.workspace,
     host.folder,
     mcpHostListAtEpoch,
-    excludeIds
+    excludeIds, Object.keys(host.digests)
   )
   if (!now) {
     return null

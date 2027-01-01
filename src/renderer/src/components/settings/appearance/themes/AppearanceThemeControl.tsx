@@ -177,16 +177,23 @@ export function AppearanceThemeSlotSelect({
 }): React.JSX.Element {
   const t = useTranslate()
   const palette = usePelagoBuiltInPalette()
+  const dedupeBuiltInNebula = palette !== 'classic'
   const allThemes = usePluginThemes()
   const rawSelectedId = base === 'dark' ? settings.pluginAppThemeDark : settings.pluginAppThemeLight
-  const selectedId = resolveCanonicalBuiltInNebulaSelection(rawSelectedId) ? null : rawSelectedId
+  const selectedId =
+    dedupeBuiltInNebula && resolveCanonicalBuiltInNebulaSelection(rawSelectedId)
+      ? null
+      : rawSelectedId
   const themes = allThemes.filter(
     (theme) =>
-      theme.base === base && !isRedundantBuiltInNebulaPluginTheme(theme.id, theme.pluginKey)
+      theme.base === base &&
+      (!dedupeBuiltInNebula || !isRedundantBuiltInNebulaPluginTheme(theme.id, theme.pluginKey))
   )
   const canBrowsePlugins = canBrowsePluginThemes(settings)
   const catalog = useCatalogAppThemes(base, allThemes, canBrowsePlugins)
-  const catalogThemes = catalog.themes.filter((theme) => !isRedundantCatalogNebula(theme))
+  const catalogThemes = dedupeBuiltInNebula
+    ? catalog.themes.filter((theme) => !isRedundantCatalogNebula(theme))
+    : catalog.themes
   const pluginTerminalThemes = usePluginTerminalThemes()
   const active = themes.find((theme) => theme.id === selectedId)
   const value =
@@ -328,13 +335,13 @@ export function CodeEditorThemeSelect({
 }): React.JSX.Element {
   const t = useTranslate()
   const palette = usePelagoBuiltInPalette()
+  const dedupeBuiltInNebula = palette !== 'classic'
   const allThemes = usePluginThemes()
   const rawChoice = base === 'dark' ? settings.editorThemeDark : settings.editorThemeLight
-  const normalizedChoice = resolveCanonicalBuiltInNebulaSelection(rawChoice) ? null : rawChoice
-  const themes = allThemes.filter(
-    (theme) => !isRedundantBuiltInNebulaPluginTheme(theme.id, theme.pluginKey)
-  )
-  const selected = findCodeEditorTheme(normalizedChoice, themes)
+  const themes = dedupeBuiltInNebula
+    ? allThemes.filter((theme) => !isRedundantBuiltInNebulaPluginTheme(theme.id, theme.pluginKey))
+    : allThemes
+  const selected = findCodeEditorTheme(rawChoice, themes, palette)
   return (
     <SettingsSearchableSelect
       ariaLabel={label}

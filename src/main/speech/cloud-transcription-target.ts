@@ -1,6 +1,7 @@
 import type { SpeechModelProvider } from '../../shared/speech/speech-types'
 import { openAiCompatibleTranscriptionUrl } from '../../shared/speech/openai-compatible-endpoint'
 import type { ModelFabricProvider } from '../../shared/model-fabric/model-fabric-schemas'
+import { isForbiddenHostLabel } from '../../shared/model-fabric/model-fabric-url-normalization'
 import { getHostModelFabricProviderStore } from '../model-fabric/model-fabric-provider-store'
 import { getCatalogModel, replaceRetiredSpeechModelId } from './model-catalog'
 import {
@@ -19,6 +20,31 @@ const GROQ_DEFAULT_TRANSCRIPTION_MODEL = 'whisper-large-v3-turbo'
 const OPENAI_COMPAT_DEFAULT_TRANSCRIPTION_MODEL = 'whisper-1'
 const TRANSCRIPTION_MODEL_ID_RE =
   /(?:^|[-_/])(whisper|transcribe|sensevoice|paraformer|fun-asr|asr|stt)(?:[-_/0-9.]|$)/i
+const TRAILING_VERSION_SEGMENT_RE = /\/v\d+(?:beta\d*|alpha\d*)?(?:\/openai)?$/i
+const TRANSCRIPTION_SUFFIX = '/audio/transcriptions'
+
+/** Resolves a Model Routing Center provider base URL to its transcription endpoint, adding `/v1` for bare origins. */
+function modelFabricTranscriptionUrl(baseUrl: string): string {
+  const parsed = new URL(openAiCompatibleTranscriptionUrl(baseUrl))
+  if (isForbiddenHostLabel(parsed.hostname)) {
+    throw new Error('Base URL hostname is not permitted.')
+  }
+  const rawTrimmed = baseUrl.trim().replace(/\/+$/, '')
+  const prefix = parsed.pathname.slice(0, -TRANSCRIPTION_SUFFIX.length)
+  if (!rawTrimmed.endsWith(TRANSCRIPTION_SUFFIX) && !TRAILING_VERSION_SEGMENT_RE.test(prefix)) {
+    parsed.pathname = `${prefix}/v1${TRANSCRIPTION_SUFFIX}`
+  }
+  return parsed.toString()
+}
+
+function hasValidModelFabricTranscriptionUrl(baseUrl: string): boolean {
+  try {
+    modelFabricTranscriptionUrl(baseUrl)
+    return true
+  } catch {
+    return false
+  }
+}
 
 const OPENAI_TRANSCRIPTION_MODEL_BY_ID: Record<string, string> = {
   'openai-gpt-transcribe': 'gpt-transcribe'
@@ -59,7 +85,7 @@ function isOfficialOpenAiProvider(provider: ModelFabricProvider): boolean {
   if (!provider.enabled || provider.authHeaderMode === 'none') {
     return false
   }
-  if (!provider.keys.some((key) => key.enabled)) {
+  if (!provider.keys.some((key) => key.enabled) || !hasValidModelFabricTranscriptionUrl(provider.baseUrl)) {
     return false
   }
   if (provider.presetId === 'openai') {
@@ -94,7 +120,11 @@ type CompatibleModelFabricCandidate = {
 function toCompatibleTranscriptionCandidate(
   provider: ModelFabricProvider
 ): CompatibleModelFabricCandidate | null {
-  if (!isOpenAiProtocolProvider(provider) || !hasUsableProviderAuth(provider)) {
+  if (
+    !isOpenAiProtocolProvider(provider) ||
+    !hasUsableProviderAuth(provider) ||
+    !hasValidModelFabricTranscriptionUrl(provider.baseUrl)
+  ) {
     return null
   }
   const explicitModel = findConfiguredTranscriptionModelId(provider)
@@ -153,15 +183,16 @@ async function resolveOpenAiModelFabricFallback(): Promise<{
 } | null> {
   const providers = await listOpenAiModelFabricFallbackProviders()
   for (const provider of providers) {
+    let url: string
+    try {
+      url = modelFabricTranscriptionUrl(provider.baseUrl)
+    } catch {
+      // Never redirect a provider's key to api.openai.com when its configured baseUrl is invalid.
+      continue
+    }
     const apiKey = await resolveProviderSecret(provider)
     if (!apiKey) {
       continue
-    }
-    let url = OPENAI_TRANSCRIPTION_URL
-    try {
-      url = openAiCompatibleTranscriptionUrl(provider.baseUrl)
-    } catch {
-      url = OPENAI_TRANSCRIPTION_URL
     }
     return {
       apiKey,
@@ -175,20 +206,22 @@ async function resolveOpenAiModelFabricFallback(): Promise<{
 async function resolveOpenAiCompatibleModelFabricFallback(): Promise<CloudTranscriptionTarget | null> {
   const candidates = await listCompatibleModelFabricFallbackCandidates()
   for (const candidate of candidates) {
+    let url: string
+    try {
+      url = modelFabricTranscriptionUrl(candidate.provider.baseUrl)
+    } catch {
+      // Skip invalid base URLs before reading secrets.
+      continue
+    }
     const apiKey = await resolveProviderSecret(candidate.provider)
     if (apiKey === null) {
       continue
     }
-    try {
-      const url = openAiCompatibleTranscriptionUrl(candidate.provider.baseUrl)
-      return {
-        url,
-        model: candidate.model,
-        apiKey,
-        label: candidate.provider.label.trim() || new URL(url).host
-      }
-    } catch {
-      // Skip invalid base URLs and try the next candidate.
+    return {
+      url,
+      model: candidate.model,
+      apiKey,
+      label: candidate.provider.label.trim() || new URL(url).host
     }
   }
   return null

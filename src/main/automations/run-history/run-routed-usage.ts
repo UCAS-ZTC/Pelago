@@ -8,7 +8,50 @@ import { ANSWERED_TOGETHER_NOTICE } from '../../../shared/automations/history/au
 import { getHostModelLedgerRemote } from '../../bots/pelago-model-routing/pelago-model-ledger-store'
 import { descendantSessionsOf } from '../../bots/pelago-model-routing/pelago-model-subrun-slots'
 import { GATEWAY_USAGE_WAIT_MS } from '../../bots/pelago-model-routing/pelago-model-usage-recorder'
-import { readAutomationRunOwnTurn } from './run-own-turn'
+import { readAutomationRunOwnTurn, type AutomationRunTurnSlice } from './run-own-turn'
+
+type DisjointTurnWindow = {
+  turnId: string
+  sinceMs: number
+  untilMs: number
+}
+
+function buildDisjointTurnWindows(
+  slices: readonly AutomationRunTurnSlice[],
+  fallbackStartMs: number,
+  collectedAt: number
+): DisjointTurnWindow[] {
+  const uniqueByTurnId = new Map<string, AutomationRunTurnSlice>()
+  for (const slice of slices) {
+    if (!uniqueByTurnId.has(slice.turnId)) {
+      uniqueByTurnId.set(slice.turnId, slice)
+    }
+  }
+  const ordered = [...uniqueByTurnId.values()].sort(
+    (a, b) => (a.startedAt ?? fallbackStartMs) - (b.startedAt ?? fallbackStartMs)
+  )
+  const windows: DisjointTurnWindow[] = []
+  let prevUntilMs: number | null = null
+  for (let i = 0; i < ordered.length; i += 1) {
+    const slice = ordered[i]!
+    const rawSince = slice.startedAt ?? fallbackStartMs
+    const rawUntil =
+      slice.completedAt === null ? collectedAt : slice.completedAt + GATEWAY_USAGE_WAIT_MS
+    const nextStart = ordered[i + 1]?.startedAt ?? null
+    // Clamp adjacent windows to strictly disjoint intervals so gateway calls landing within
+    // GATEWAY_USAGE_WAIT_MS of the next turn's start are never double-counted.
+    const clampedUntil =
+      nextStart !== null ? Math.min(rawUntil, nextStart - 1) : rawUntil
+    const clampedSince = prevUntilMs !== null ? Math.max(rawSince, prevUntilMs + 1) : rawSince
+    windows.push({
+      turnId: slice.turnId,
+      sinceMs: clampedSince,
+      untilMs: clampedUntil
+    })
+    prevUntilMs = Math.max(prevUntilMs ?? Number.NEGATIVE_INFINITY, clampedUntil)
+  }
+  return windows
+}
 
 export function createUnavailableAutomationUsage(
   collectedAt: number,
@@ -62,7 +105,12 @@ export async function collectRoutedRunUsage(
   }
   const provider = getAutomationUsageProvider(automation)
   // The chat may answer others before, between and after this run, so only its own turn counts.
-  const turn = await readAutomationRunOwnTurn(run, Boolean(automation.bot)).catch(() => null)
+  let turn: Awaited<ReturnType<typeof readAutomationRunOwnTurn>> = null
+  try {
+    turn = (await readAutomationRunOwnTurn(run, Boolean(automation.bot))) ?? null
+  } catch {
+    turn = null
+  }
   if (!turn) {
     return null
   }
@@ -74,28 +122,61 @@ export async function collectRoutedRunUsage(
       ANSWERED_TOGETHER_NOTICE
     )
   }
-  const sinceMs = turn.startedAt ?? run.startedAt ?? run.createdAt
-  const untilMs = turn.completedAt === null ? collectedAt : turn.completedAt + GATEWAY_USAGE_WAIT_MS
+  const fallbackStartMs = run.startedAt ?? run.createdAt
+  const turnSlices: AutomationRunTurnSlice[] = [
+    { turnId: turn.turnId, startedAt: turn.startedAt, completedAt: turn.completedAt },
+    ...(turn.additionalTurns ?? [])
+  ]
+  const windows = buildDisjointTurnWindows(turnSlices, fallbackStartMs, collectedAt)
   const ledger = getHostModelLedgerRemote()
-  const used = await ledger.readSessionUsage(run.chatSessionId, sinceMs, untilMs, turn.turnId).catch(() => null)
-  const childSessions = descendantSessionsOf(run.chatSessionId, {
-    sinceMs: sinceMs - 1_000,
-    untilMs
-  }).filter((id) => id !== run.chatSessionId)
-  const childUsed =
-    childSessions.length > 0 && typeof ledger.readSessionsUsage === 'function'
-      ? await ledger.readSessionsUsage(childSessions, sinceMs, untilMs).catch(() => null)
-      : null
-  const countedCalls = (used?.countedCalls ?? 0) + (childUsed?.countedCalls ?? 0)
+
+  let countedCalls = 0
+  let inputTokens = 0
+  let outputTokens = 0
+  let cacheReadTokens = 0
+  let cacheWriteTokens = 0
+  let rawCostUsd = 0
+  let model: string | null = null
+  let bestModelCalls = -1
+
+  for (const win of windows) {
+    const used = await ledger
+      .readSessionUsage(run.chatSessionId, win.sinceMs, win.untilMs, win.turnId)
+      .catch(() => null)
+    const childSessions =
+      win.sinceMs <= win.untilMs
+        ? descendantSessionsOf(run.chatSessionId, {
+            sinceMs: win.sinceMs - 1_000,
+            untilMs: win.untilMs
+          }).filter((id) => id !== run.chatSessionId)
+        : []
+    const childUsed =
+      childSessions.length > 0 && typeof ledger.readSessionsUsage === 'function'
+        ? await ledger.readSessionsUsage(childSessions, win.sinceMs, win.untilMs).catch(() => null)
+        : null
+
+    for (const part of [used, childUsed]) {
+      if (!part) {
+        continue
+      }
+      countedCalls += part.countedCalls ?? 0
+      inputTokens += part.inputTokens ?? 0
+      outputTokens += part.outputTokens ?? 0
+      cacheReadTokens += part.cacheReadTokens ?? 0
+      cacheWriteTokens += part.cacheWriteTokens ?? 0
+      rawCostUsd += part.costUsd ?? 0
+      const partCalls = part.calls ?? part.countedCalls ?? 0
+      if (part.model && partCalls > bestModelCalls) {
+        bestModelCalls = partCalls
+        model = part.model
+      }
+    }
+  }
+
   if (!countedCalls) {
     return null
   }
-  const inputTokens = (used?.inputTokens ?? 0) + (childUsed?.inputTokens ?? 0)
-  const outputTokens = (used?.outputTokens ?? 0) + (childUsed?.outputTokens ?? 0)
-  const cacheReadTokens = (used?.cacheReadTokens ?? 0) + (childUsed?.cacheReadTokens ?? 0)
-  const cacheWriteTokens = (used?.cacheWriteTokens ?? 0) + (childUsed?.cacheWriteTokens ?? 0)
-  const costUsd = Math.round(((used?.costUsd ?? 0) + (childUsed?.costUsd ?? 0)) * 10_000) / 10_000
-  const model = used?.model ?? childUsed?.model ?? null
+  const costUsd = Math.round(rawCostUsd * 10_000) / 10_000
   return {
     status: 'known',
     provider: provider ?? 'pelago-direct',

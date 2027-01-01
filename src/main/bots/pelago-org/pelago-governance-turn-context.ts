@@ -26,18 +26,24 @@ export function isLookAroundOrTidyUpSession(
 export function resolveGovernanceTurnContext(
   runtime: Partial<Pick<OrcaRuntimeService, 'listAutomationRuns'>>,
   sessionId: string | undefined,
-  activeDelegation: unknown
+  activeDelegation: unknown,
+  options?: { forSelfWorkflowCreate?: boolean }
 ): GovernanceTurnContext {
   if (!sessionId) {
     return { ownerIsAsking: false, turnReadExternalContent: false }
   }
+  const turnReadExternalContent = hasTurnReadExternalContent(sessionId)
   let ownerIsAsking = false
   try {
     ownerIsAsking = Boolean(
       ownerIsAskingInChat(
         runtime as Parameters<typeof ownerIsAskingInChat>[0],
         sessionId,
-        activeDelegation
+        activeDelegation,
+        {
+          ...(options?.forSelfWorkflowCreate ? { forSelfWorkflowCreate: true } : {}),
+          turnReadExternalContent
+        }
       )
     )
   } catch {
@@ -45,6 +51,6 @@ export function resolveGovernanceTurnContext(
   }
   return {
     ownerIsAsking,
-    turnReadExternalContent: hasTurnReadExternalContent(sessionId)
+    turnReadExternalContent
   }
 }

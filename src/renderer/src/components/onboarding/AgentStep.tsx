@@ -186,7 +186,7 @@ export function AgentStep({
           )}
         </div>
       )}
-      {noChatAgents && (hasDetected || noticeChatAgentLabels.length > 0) && (
+      {noChatAgents && (
         <NoChatAgentsNotice
           anyDetected={hasDetected}
           chatAgentLabels={noticeChatAgentLabels}

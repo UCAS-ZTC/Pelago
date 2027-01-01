@@ -3,6 +3,10 @@ import type { Bot } from '../../../shared/bot-types'
 import type { PelagoDelegationRecord } from '../../../shared/ztc-bots/pelago-delegation-contract'
 import type { PelagoDelegationQuestionRecord } from '../../../shared/ztc-bots/pelago-delegation-question-contract'
 import { botHomeFolder } from '../bot-home'
+import {
+  callsPelagoTools,
+  usesToolEntrancePromptFallback
+} from '../ztc-shared/pelago-calls-tools'
 import { markNextTurnReadExternalContent } from '../../pelago-direct/pelago-direct-turn-external-reads'
 import { markAnswerBehindTurn } from './pelago-delegation-answer-behind-turn'
 import { buildPelagoDirectivePrompt } from './pelago-delegation-prompts'
@@ -90,7 +94,8 @@ function buildContinueInFreshChatPrompt(args: {
     : null
   const root = resolveOptionalBotsRoot(args.deps.botsRoot)
   const directive = buildPelagoDirectivePrompt(args.delegation, issuer, {
-    useNativeCollabTools: args.askerBot.agent === 'pelago-direct',
+    useNativeCollabTools: callsPelagoTools(args.askerBot.agent),
+    fallbackCliReport: usesToolEntrancePromptFallback(args.askerBot.agent),
     issuerHome: issuer && issuer.folder && root ? botHomeFolder(issuer, root) : undefined
   })
   const answerBlock = buildDelegationAnswerPrompt({

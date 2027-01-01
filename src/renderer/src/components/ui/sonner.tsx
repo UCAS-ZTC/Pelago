@@ -7,7 +7,7 @@ import {
 } from 'lucide-react'
 import { useMemo, useRef, type SyntheticEvent } from 'react'
 import { Toaster as Sonner, type ToasterProps } from 'sonner'
-import { usePelagoStatusBarRendered } from '@/pelago-shell/PelagoStatusBarHost'
+import { usePelagoFloatingTerminalFooterHosted } from '@/pelago-shell/PelagoStatusBarHost'
 import { useAppStore } from '@/store/index'
 import { MODAL_OVERLAY_CHILD_SELECTOR } from '@/lib/overlay-interaction/body-overlay-attributes'
 import {
@@ -74,7 +74,7 @@ const Toaster = ({ ...props }: ToasterProps) => {
   )
   const activeView = useAppStore((s) => s.activeView)
   const activeModal = useAppStore((s) => s.activeModal)
-  const statusBarVisible = usePelagoStatusBarRendered()
+  const statusBarVisible = usePelagoFloatingTerminalFooterHosted()
   const floatingButtonVisible =
     floatingEnabled &&
     activeView !== 'settings' &&

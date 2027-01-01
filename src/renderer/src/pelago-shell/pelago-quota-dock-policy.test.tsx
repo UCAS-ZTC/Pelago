@@ -22,7 +22,8 @@ const mocks = vi.hoisted(() => ({
     rateLimits: null as RateLimitState | null,
     openSettingsTarget: vi.fn(),
     openSettingsPage: vi.fn()
-  }
+  },
+  useStatusBarController: vi.fn<() => PelagoStatusBarController | null>(() => null)
 }))
 
 vi.mock('@/store/index', () => {
@@ -32,62 +33,25 @@ vi.mock('@/store/index', () => {
   )
   return { useAppStore }
 })
-vi.mock('@/components/app-rail/use-pelago-rail-attention', () => ({
-  usePelagoPublishedAttention: () => ({ homeNeedsYou: 0 })
-}))
-vi.mock('@/components/pelago-org/PelagoTeamChatSidebarSlot', () => ({
-  useActiveTeamChatHostId: () => null
-}))
-vi.mock('@/components/status-bar/attention/StatusBarAttentionPill', () => ({
-  StatusBarAttentionPill: () => null
-}))
-vi.mock('@/components/workspace-cleanup/removal/run/WorkspaceCleanupStatusChip', () => ({
-  WorkspaceCleanupStatusChip: () => null
-}))
-vi.mock('@/components/status-bar/composition/StatusBarVisibilityMenu', () => ({
-  StatusBarVisibilityMenu: () => null
-}))
-vi.mock('@/components/status-bar/PelagoStatusBarModeMenu', () => ({
-  PelagoStatusBarModeMenu: () => <div data-testid="mode-menu" />
-}))
-vi.mock('@/components/status-bar/StatusBarUsageArea', () => ({
-  StatusBarUsageArea: ({ controller }: { controller: PelagoStatusBarController }) => (
-    <div data-testid="usage-area" data-count={controller.rosterProviders.length}>
-      {controller.rosterProviders.map((p) => p.provider).join(',')}
-    </div>
-  )
-}))
-vi.mock('./pelago-atelier-preferences', () => ({
-  setPelagoSidebarMode: vi.fn(),
-  usePelagoSidebarMode: () => 'expanded',
-  usePelagoStatusBarQuietMeta: () => false,
-  usePelagoStatusBarStyle: () => 'dock'
-}))
-vi.mock('./pelago-stage-geometry', () => ({
-  useNarrowShellViewport: () => false
-}))
-vi.mock('@/components/status-bar/usage/use-owner-usage-rate-limits', () => ({
-  useAccountOwnerUsage: vi.fn(() => ({
-    owner: null,
-    rateLimits: mocks.storeState.rateLimits,
-    accounts: null,
-    remoteOwner: null,
-    refreshRemote: null
-  }))
-}))
 vi.mock('@/components/status-bar/composition/use-status-bar-controller', () => ({
-  useStatusBarControllerWithOwner: vi.fn(() => null)
+  useStatusBarController: () => mocks.useStatusBarController()
+}))
+vi.mock('./PelagoUsageRosterPanelContent', () => ({
+  PelagoUsageRosterPanelContent: () => <div data-testid="usage-roster-panel" />
 }))
 
 import { setPelagoWorkspaceTier } from '@/app-shell/appearance/pelago-experience-mode-store'
+import { TooltipProvider } from '@/components/ui/tooltip'
+import { publishBots } from '@/lib/bot-catalog-snapshot'
+import { makeTestBot } from '../../../shared/bots/bot.test-fixture'
 import {
-  getPelagoStatusBarMode,
-  setPelagoStatusBarMode,
+  getPelagoQuotaVisible,
+  resetPelagoQuotaVisibleCacheForTesting,
+  setPelagoQuotaVisible,
   shouldKeepPelagoQuotaPollingActive,
   shouldRenderPelagoStatusBar
 } from './pelago-shell-preferences'
-import { PelagoFloatingQuotaCapsule, PelagoQuotaDock } from './PelagoQuotaDock'
-import { PelagoSidebarQuotasPill } from './PelagoSidebarQuotasPill'
+import { PelagoSidebarQuotaCard } from './PelagoSidebarQuotaCard'
 import { PelagoStatusBarHost } from './PelagoStatusBarHost'
 
 function makeController(
@@ -98,7 +62,7 @@ function makeController(
     anyVisible: false,
     canSignInFromUsageRow: () => false,
     detectedAgentIds: [],
-    enabledExternalAgents: [],
+    enabledExternalAgents: ['claude'],
     floatingTerminalActionLabel: 'Show Floating Workspace',
     floatingTerminalShortcut: null,
     handleManageAccounts: vi.fn(),
@@ -106,8 +70,8 @@ function makeController(
     handleRefresh: vi.fn(),
     handleUsageDetails: vi.fn(),
     handleUsageMenuOpenChange: vi.fn(),
-    hasEnabledExternalUsageProviders: false,
-    hasVisibleUsageMeters: false,
+    hasEnabledExternalUsageProviders: true,
+    hasVisibleUsageMeters: true,
     isEmptyUsageState: false,
     isRefreshing: false,
     menuOpen: false,
@@ -147,49 +111,59 @@ function makeController(
   } as PelagoStatusBarController
 }
 
-describe('Pelago quota dock, sidebar pill, and shell preferences under Plan A', () => {
+describe('Pelago quota card polling, hide persistence, and startup hydration invariants', () => {
   beforeEach(() => {
     window.localStorage.clear()
+    resetPelagoQuotaVisibleCacheForTesting()
+    publishBots([])
+    setPelagoWorkspaceTier('simple')
     mocks.storeState.persistedUIReady = true
     mocks.storeState.statusBarVisible = true
+    mocks.storeState.activeView = 'ztc-dashboard'
     mocks.storeState.rateLimits = createEmptyRateLimitState()
     mocks.storeState.setStatusBarVisible = vi.fn((next: boolean) => {
       mocks.storeState.statusBarVisible = next
     })
     mocks.storeState.settings = { pelagoEnabledExternalAgents: [] }
+    mocks.useStatusBarController.mockReset()
+    mocks.useStatusBarController.mockReturnValue(makeController())
     Object.assign(window, {
       api: { ui: { set: vi.fn().mockResolvedValue(undefined) } }
     })
   })
 
-  afterEach(cleanup)
+  afterEach(() => {
+    cleanup()
+    publishBots([])
+    setPelagoWorkspaceTier('simple')
+  })
 
   it('never keeps external quota polling active when no external agents are enabled or when hidden', () => {
     expect(
       shouldKeepPelagoQuotaPollingActive({
         storeVisible: true,
-        mode: 'always',
+        quotaVisible: true,
         enabledExternalAgents: []
       })
     ).toBe(false)
     expect(
       shouldKeepPelagoQuotaPollingActive({
         storeVisible: true,
-        mode: 'hidden',
+        quotaVisible: false,
         enabledExternalAgents: ['claude']
       })
     ).toBe(false)
     expect(
       shouldKeepPelagoQuotaPollingActive({
         storeVisible: false,
-        mode: 'always',
+        quotaVisible: true,
         enabledExternalAgents: ['claude']
       })
     ).toBe(false)
     expect(
       shouldKeepPelagoQuotaPollingActive({
         storeVisible: true,
-        mode: 'always',
+        quotaVisible: true,
         enabledExternalAgents: ['claude']
       })
     ).toBe(true)
@@ -197,77 +171,93 @@ describe('Pelago quota dock, sidebar pill, and shell preferences under Plan A', 
     expect(
       shouldRenderPelagoStatusBar({
         storeVisible: true,
-        mode: 'hidden',
-        activeView: 'terminal',
-        isBotWorkspaceActive: false
+        quotaVisible: false
       })
     ).toBe(false)
 
-    setPelagoStatusBarMode('hidden')
+    setPelagoQuotaVisible(false)
+    expect(getPelagoQuotaVisible()).toBe(false)
     expect(mocks.storeState.setStatusBarVisible).toHaveBeenCalledWith(false)
-    setPelagoStatusBarMode('always')
+
+    setPelagoQuotaVisible(true)
+    expect(getPelagoQuotaVisible()).toBe(true)
     expect(mocks.storeState.setStatusBarVisible).toHaveBeenCalledWith(true)
   })
 
-  it('keeps PelagoQuotaDock, PelagoFloatingQuotaCapsule, and PelagoSidebarQuotasPill clean when pelagoEnabledExternalAgents is empty', () => {
-    const emptyController = makeController()
-    const { rerender } = render(
-      <PelagoQuotaDock controller={emptyController} onContextMenuCapture={vi.fn()} />
+  it('does not mount useStatusBarController or poll when no external agent is enabled and no employee uses one', () => {
+    render(
+      <TooltipProvider>
+        <PelagoSidebarQuotaCard />
+      </TooltipProvider>
     )
-    expect(screen.getByTestId('usage-area').getAttribute('data-count')).toBe('0')
-    expect(screen.queryByRole('button', { name: /Quota percentage display/i })).toBeNull()
-
-    rerender(
-      <PelagoFloatingQuotaCapsule controller={emptyController} onContextMenuCapture={vi.fn()} />
-    )
-    expect(screen.getByRole('button', { name: 'Model Routing Center' })).toBeTruthy()
-    expect(screen.queryByRole('button', { name: 'Model Quotas' })).toBeNull()
-
-    const { container } = render(<PelagoSidebarQuotasPill hostId="local" />)
-    expect(container.firstChild).toBeNull()
+    expect(document.querySelector('[data-pelago-quota-empty]')).not.toBeNull()
+    expect(mocks.useStatusBarController).not.toHaveBeenCalled()
   })
 
-  it('renders enabled external providers in PelagoQuotaDock when opted in', () => {
-    const claudeReading: ProviderRateLimits = {
-      provider: 'claude',
-      session: { usedPercent: 20, windowMinutes: 300, resetsAt: null, resetDescription: null },
+  it('activates live quota fetching when an employee uses an external agent even if the settings switch is off', () => {
+    const antigravityReading: ProviderRateLimits = {
+      provider: 'antigravity',
+      session: { usedPercent: 25, windowMinutes: 300, resetsAt: null, resetDescription: null },
       weekly: null,
       updatedAt: Date.now(),
       error: null,
       status: 'ok'
     }
-    const claudeController = makeController({
-      enabledExternalAgents: ['claude'],
-      hasEnabledExternalUsageProviders: true,
-      hasVisibleUsageMeters: true,
-      rosterProviders: [claudeReading]
-    })
-    render(<PelagoQuotaDock controller={claudeController} onContextMenuCapture={vi.fn()} />)
-    expect(screen.getByTestId('usage-area').textContent).toBe('claude')
+    mocks.useStatusBarController.mockReturnValue(
+      makeController({
+        enabledExternalAgents: ['antigravity'],
+        rosterProviders: [antigravityReading]
+      })
+    )
+    publishBots([makeTestBot({ id: 'chief', agent: 'antigravity' })])
+
+    const { unmount } = render(
+      <TooltipProvider>
+        <PelagoSidebarQuotaCard />
+      </TooltipProvider>
+    )
+    expect(mocks.useStatusBarController).toHaveBeenCalled()
+    expect(document.querySelector('[data-pelago-quota-row="antigravity"]')).not.toBeNull()
+    unmount()
+
+    mocks.useStatusBarController.mockClear()
+    publishBots([])
+    render(
+      <TooltipProvider>
+        <PelagoSidebarQuotaCard />
+      </TooltipProvider>
+    )
+    expect(mocks.useStatusBarController).not.toHaveBeenCalled()
   })
 
-  it('[H-4 / Bug #1 & M-1] renders PelagoSidebarQuotasPill safely when pelagoEnabledExternalAgents is ["claude"] and fails closed on undefined', () => {
-    mocks.storeState.settings = {}
-    const { container, rerender } = render(<PelagoSidebarQuotasPill hostId="local" />)
-    expect(container.firstChild).toBeNull()
-
+  it('stays hidden once hidden and does not self-restore on rerenders', () => {
     mocks.storeState.settings = { pelagoEnabledExternalAgents: ['claude'] }
-    mocks.storeState.statusBarVisible = false
-    rerender(<PelagoSidebarQuotasPill hostId="local" />)
-    expect(screen.getByRole('button', { name: /Model Quotas/i })).toBeTruthy()
+    setPelagoQuotaVisible(false)
 
-    mocks.storeState.statusBarVisible = true
-    setPelagoStatusBarMode('always')
-    rerender(<PelagoSidebarQuotasPill hostId="local" />)
-    expect(screen.getByRole('button', { name: /Model Quotas/i })).toBeTruthy()
+    const { rerender } = render(
+      <TooltipProvider>
+        <PelagoSidebarQuotaCard />
+      </TooltipProvider>
+    )
+    expect(document.querySelector('[data-pelago-quota-card]')).toBeNull()
+    expect(mocks.useStatusBarController).not.toHaveBeenCalled()
+
+    rerender(
+      <TooltipProvider>
+        <PelagoSidebarQuotaCard />
+      </TooltipProvider>
+    )
+    expect(getPelagoQuotaVisible()).toBe(false)
+    expect(document.querySelector('[data-pelago-quota-card]')).toBeNull()
+    expect(mocks.useStatusBarController).not.toHaveBeenCalled()
   })
 
-  it('[Bug #5 / P1-13] promotes statusBarMode to "always" in PelagoStatusBarHost when statusBarVisible flips false -> true in both Company Mode and Engineering Mode', () => {
+  it('re-enables quota visibility in PelagoStatusBarHost when statusBarVisible flips false -> true in both Company and Engineering Mode', () => {
     for (const tier of ['simple', 'pro'] as const) {
       setPelagoWorkspaceTier(tier)
       mocks.storeState.settings = { pelagoEnabledExternalAgents: [] }
       mocks.storeState.statusBarVisible = false
-      setPelagoStatusBarMode('hidden')
+      setPelagoQuotaVisible(false)
       mocks.storeState.setStatusBarVisible.mockClear()
 
       const { rerender, unmount } = render(
@@ -275,7 +265,7 @@ describe('Pelago quota dock, sidebar pill, and shell preferences under Plan A', 
           <div data-testid="status-bar-child" />
         </PelagoStatusBarHost>
       )
-      expect(getPelagoStatusBarMode()).toBe('hidden')
+      expect(getPelagoQuotaVisible()).toBe(false)
       expect(screen.queryByTestId('status-bar-child')).toBeNull()
 
       // Simulate native menu View -> Appearance -> Show Status Bar flipping statusBarVisible false -> true.
@@ -286,18 +276,22 @@ describe('Pelago quota dock, sidebar pill, and shell preferences under Plan A', 
         </PelagoStatusBarHost>
       )
 
-      expect(getPelagoStatusBarMode()).toBe('always')
+      expect(getPelagoQuotaVisible()).toBe(true)
       expect(mocks.storeState.setStatusBarVisible).not.toHaveBeenCalledWith(false)
-      expect(screen.getByTestId('status-bar-child')).toBeTruthy()
+      // Engineering Mode mounts the bottom status bar; Company Mode uses the sidebar quota card instead.
+      if (tier === 'pro') {
+        expect(screen.getByTestId('status-bar-child')).toBeTruthy()
+      } else {
+        expect(screen.queryByTestId('status-bar-child')).toBeNull()
+      }
       unmount()
     }
-    setPelagoWorkspaceTier('simple')
   })
 
-  it('[Bug #16] never overwrites mode="hidden" to "always" during persistedUIReady hydration', () => {
+  it('never overwrites hidden state during persistedUIReady hydration', () => {
     mocks.storeState.persistedUIReady = false
     mocks.storeState.statusBarVisible = false
-    setPelagoStatusBarMode('hidden')
+    setPelagoQuotaVisible(false)
     mocks.storeState.setStatusBarVisible.mockClear()
 
     const { rerender } = render(
@@ -305,9 +299,9 @@ describe('Pelago quota dock, sidebar pill, and shell preferences under Plan A', 
         <div data-testid="status-bar-child" />
       </PelagoStatusBarHost>
     )
-    expect(getPelagoStatusBarMode()).toBe('hidden')
+    expect(getPelagoQuotaVisible()).toBe(false)
 
-    // Hydration completes with legacy persisted statusBarVisible=true while mode='hidden'.
+    // Hydration completes with persisted statusBarVisible=true while user had hidden quota.
     mocks.storeState.persistedUIReady = true
     mocks.storeState.statusBarVisible = true
     rerender(
@@ -316,7 +310,7 @@ describe('Pelago quota dock, sidebar pill, and shell preferences under Plan A', 
       </PelagoStatusBarHost>
     )
 
-    expect(getPelagoStatusBarMode()).toBe('hidden')
+    expect(getPelagoQuotaVisible()).toBe(false)
     expect(mocks.storeState.setStatusBarVisible).toHaveBeenCalledWith(false)
   })
 })

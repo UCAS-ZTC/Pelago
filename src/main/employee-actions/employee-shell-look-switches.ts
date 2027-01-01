@@ -15,7 +15,7 @@ const ENCODINGS = new Set(['utf8', 'utf8nobom', 'ascii', 'unicode', 'utf32', 'bi
 const SMALL_INT_RE = /^\d{1,5}$/
 const DEPTH_INT_RE = /^(?:[0-9]|1[0-9]|20)$/
 const PS_FILTER_FLAGS = new Set(['-filter', '-include', '-exclude'])
-const SAFE_PS_FILTER_PATTERN_RE = /^[A-Za-z0-9._*?, -]{1,120}$/
+const SAFE_PS_FILTER_PATTERN_RE = /^[\p{L}\p{N}._*?, -]{1,120}$/u
 
 function isSafePsFilterPattern(value: string): boolean {
   return (
@@ -31,7 +31,7 @@ export function withSafePsFilterPatterns(command: string): string {
     return command
   }
   return command.replace(
-    /(\s-(?:filter|include|exclude)\s+)([A-Za-z0-9._*?, -]*[*?][A-Za-z0-9._*?,-]*)(?=\s|$)/gi,
+    /(\s-(?:filter|include|exclude)\s+)([\p{L}\p{N}._*?, -]*[*?][\p{L}\p{N}._*?,-]*)(?=\s|$)/giu,
     (_match, flag: string, pat: string) =>
       pat.includes('..') ? `${flag}${pat}` : `${flag}"${pat}"`
   )

@@ -21,8 +21,11 @@ import { AGY_HOST_SELECTION } from '../../antigravity/agy-account-selection'
 import { createAntigravityAccountUsageRecorder } from '../../rate-limits/providers/antigravity/antigravity-account-usage'
 import { isExternalAgentVisibleInPelago } from '../../../shared/agent-launch/catalog/pelago-external-agent-policy'
 import { resolveProviderUsagePolicy } from './provider-usage-policy'
+import { quotaAgents } from '../../../shared/agent-launch/catalog/quota-agents'
 import { providerLiveUsageAccounts } from './provider-live-usage-accounts'
 import { registerPelagoRateLimitReader } from '../../bots/pelago-model-routing/pelago-model-catalog-aggregator'
+import { resetAgentCliModelRequirementsCache } from '../../agent-cli-update/agent-cli-model-requirements'
+import { isPelagoCloudCompatEnabled } from '../../startup/cloud-startup/pelago-cloud-compat-gate'
 
 export type ProviderAccountServices = {
   rateLimits: RateLimitService
@@ -54,13 +57,15 @@ export function createProviderAccountServices(
   const initialUI = store.getUI()
   let lastStatusBarVisible = initialUI?.statusBarVisible !== false
   let lastStatusBarItems = initialUI?.statusBarItems
+  const quotaAgentsNow = () =>
+    quotaAgents(store.getSettings().pelagoEnabledExternalAgents, store.getBots())
   rateLimits.setProviderUsagePolicyResolver((provider, context) => {
     const settings = store.getSettings()
     return resolveProviderUsagePolicy(
       provider,
       {
         ...settings,
-        pelagoEnabledExternalAgents: settings.pelagoEnabledExternalAgents ?? []
+        pelagoEnabledExternalAgents: quotaAgentsNow()
       },
       { statusBarVisible: lastStatusBarVisible, statusBarItems: lastStatusBarItems },
       context
@@ -136,6 +141,9 @@ export function createProviderAccountServices(
   )
   store.onSettingsChanged((updates, settings) => {
     void agentView.reconcile(settings)
+    if ('pelagoCloudCompatEnabled' in updates && !isPelagoCloudCompatEnabled(settings)) {
+      resetAgentCliModelRequirementsCache()
+    }
     if (
       'disabledTuiAgents' in updates ||
       'pelagoEnabledExternalAgents' in updates ||
@@ -147,6 +155,7 @@ export function createProviderAccountServices(
     if (updates.claudeOAuthUsageEnabled === false) {
       rateLimits.discardClaudeOAuthUsage()
     } else if (updates.claudeOAuthUsageEnabled === true) {
+      rateLimits.reconcileProviderUsage({ triggerRefresh: false })
       void rateLimits
         .getState()
         .then((state) => rateLimits.refreshClaudeForTarget(state.claudeTarget))
@@ -255,6 +264,14 @@ export function createProviderAccountServices(
     lastStatusBarVisible = nextVisible
     lastStatusBarItems = nextItems
     rateLimits.reconcileProviderUsage()
+  })
+  let lastQuotaAgents = quotaAgentsNow().join()
+  store.onBotsChanged(() => {
+    const next = quotaAgentsNow().join()
+    if (next !== lastQuotaAgents) {
+      lastQuotaAgents = next
+      rateLimits.reconcileProviderUsage()
+    }
   })
   rateLimits.setNetworkProxySettingsResolver(() => store.getSettings())
   rateLimits.setInactiveClaudeAccountsResolver(() => {

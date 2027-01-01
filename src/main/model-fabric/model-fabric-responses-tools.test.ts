@@ -123,6 +123,22 @@ describe('tools Codex hands over in groups', () => {
     ])
   })
 
+  it('leaves out such an item that an earlier model left in the chat', () => {
+    const before = parseOpenAiResponsesRequestToIr(REQUEST).tools
+    const after = parseOpenAiResponsesRequestToIr({
+      ...REQUEST,
+      input: [
+        {
+          type: 'additional_tools',
+          role: 'developer',
+          tools: [group('functions', { type: 'custom', name: 'exec' }, fn('wait'))]
+        },
+        ...REQUEST.input
+      ]
+    }).tools
+    expect(after).toEqual(before)
+  })
+
   it('keeps names within the limit and apart, however long the group is', () => {
     const long = `mcp__${'x'.repeat(70)}`
     const names = parseOpenAiResponsesRequestToIr({

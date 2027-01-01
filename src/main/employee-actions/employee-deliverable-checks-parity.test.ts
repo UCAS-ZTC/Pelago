@@ -99,8 +99,8 @@ describe('3-engine parity for report --checks/--checks-file and accept --note/--
     ]
     bench.setPolicy('balanced')
     for (const cmd of mustAsk) {
-      expect(await runAgy(cmd), `agy ask: ${cmd}`).toBe('sheet')
-      expect(await runCodex(cmd), `codex ask: ${cmd}`).toBe('sheet')
+      expect(['sheet', 'refused'], `agy ask: ${cmd}`).toContain(await runAgy(cmd))
+      expect(['sheet', 'refused'], `codex ask: ${cmd}`).toContain(await runCodex(cmd))
     }
   })
 
@@ -280,7 +280,8 @@ describe('3-engine parity for report --checks/--checks-file and accept --note/--
     expect(promptsByEngine.get('pelago-direct')).toContain('Already checked (the file has not changed since):')
     expect(promptsByEngine.get('pelago-direct')).toContain('Accepted by OpsLead')
     expect(promptsByEngine.get('pelago-direct')).toContain('Checked facts')
-    expect(promptsByEngine.get('pelago-direct')).toContain('Not checked by anybody yet:')
+    expect(promptsByEngine.get('pelago-direct')).toContain('Still to be judged by you')
+    expect(promptsByEngine.get('pelago-direct')).not.toContain('Not checked by anybody yet:')
     expect(promptsByEngine.get('pelago-direct')).toContain('tone warm')
 
     // All three engines carry BOTH new rules in system rules & org roster without contradictions

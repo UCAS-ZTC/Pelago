@@ -26,7 +26,7 @@ function ExternallyManagedNote(): React.JSX.Element {
 }
 
 /** What an update does to running work; chats keep their agents only where the terminal host does. */
-function ContinuityNote(): React.JSX.Element {
+export function ContinuityNote(): React.JSX.Element {
   const t = useTranslate()
   return (
     <p className="text-xs leading-relaxed text-muted-foreground">
@@ -76,7 +76,7 @@ export function UpdateAvailableRichContent({
   return (
     <div className="flex flex-col gap-3 p-4">
       <NoticeCloseButton
-        label={t('updates.card.close', 'Close update details')}
+        label={t('updates.card.dismiss', 'Dismiss update')}
         onClick={onClose}
       />
       <h3 className="text-sm font-semibold">
@@ -148,7 +148,7 @@ export function UpdateAvailableSimpleContent({
   return (
     <div className="flex flex-col gap-2.5 p-3.5">
       <NoticeCloseButton
-        label={t('updates.card.close', 'Close update details')}
+        label={t('updates.card.dismiss', 'Dismiss update')}
         onClick={onClose}
       />
       <h3 className="text-sm font-semibold">

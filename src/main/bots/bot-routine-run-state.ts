@@ -109,7 +109,7 @@ export async function readRuntimeBotRoutineRunInputs(
       runtime.botItems ? readBotItemsNeedsYouChatIds(runtime.botItems, botId) : Promise.resolve([]),
       runtime.ztcEvents?.listWakeBotNewChatDispatches?.(botId).catch(() => []) ?? Promise.resolve([])
     ])
-    if (needsYouIds === null) {
+    if (needsYouIds === null || (runtime.pelagoOrg && delegationStates === null)) {
       return null
     }
     const externalPendingSessionIds = new Set<string>()

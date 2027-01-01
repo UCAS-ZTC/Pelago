@@ -16,23 +16,17 @@ import { composioHeaderSource } from './bot-tool-relay-composio'
 import * as grants from './bot-tool-relay-grants'
 import { KeptRelayGrants, type RelayGrantAnswer } from './bot-tool-relay-kept-grants'
 import type { ToolRelayKeep } from './bot-tool-relay-fronts'
-import { header, readBody, RelayRefusal } from './bot-tool-relay-requests'
+import { header, readBody, RelayRefusal, sendRelayFailureResponse } from './bot-tool-relay-requests'
 import * as answers from './bot-tool-relay-sign-in-answer'
 import { streamRelayUpstreamResponse } from './bot-tool-relay-tools-list-response'
 import * as savedKeys from './bot-tool-relay-saved-keys'
 import * as upstreamClient from './bot-tool-relay-upstream'
+import { serveToolEntrance, type RelayedToolEntrance } from './bot-tool-relay-entrance'
 
 /** Why a call was aborted: the agent hung up, or the tool, its sign-in or the bot went. */
 const AGENT_LEFT = Symbol('agent left')
 const CREDENTIAL_ENDED = Symbol('credential ended')
 
-type Forwarded = {
-  owner: string
-  scope: keyof grants.RelayFolders
-  folder: string
-  credentialId: string
-  normalizeArrayItems: boolean
-}
 const credentialKey = (folder: string, credentialId: string) => `${folder}\0${credentialId}`
 const SESSION_ENDED = 'This tool’s session ended. Start a new one.'
 
@@ -50,6 +44,8 @@ export class BotToolRelay {
   private readonly problems = new BoundedMap<string, string>({ maxEntries: 1_000 })
   private readonly admission = new RelayAdmission()
   private readonly hostBlocks = new BotHostMcpBlocklist()
+  /** Pelago's own tools for employees of other engines, set by the host that has them. */
+  toolEntrance: RelayedToolEntrance | null = null
 
   constructor(
     private readonly fetchUpstream: upstreamClient.RelayFetch,
@@ -173,11 +169,19 @@ export class BotToolRelay {
 
   private async handle(req: IncomingMessage, res: ServerResponse): Promise<void> {
     let call: RelayCall | null = null
+    let entranceCall: RelayCall | null = null
     let label = ''
     try {
       // A browser page can reach loopback too; Orca's agents send no Origin and name this address.
       if (!this.kept.answers(req, res, this.port) || req.headers.origin !== undefined) {
         throw new RelayRefusal(403, 'Not allowed.')
+      }
+      const onEntranceAdmitted = (admitted: RelayCall, admittedLabel: string) => {
+        entranceCall = admitted
+        label = admittedLabel
+      }
+      if (await serveToolEntrance({ entrance: this.toolEntrance, kept: this.kept, admission: this.admission }, req, res, AGENT_LEFT, onEntranceAdmitted)) {
+        return
       }
       const match = grants.relayToolPath(req.url ?? '')
       if (!match) {
@@ -235,7 +239,11 @@ export class BotToolRelay {
       const opts = { folder, serverId, req, res, body, signal: abort.signal, normalizeArrayItems, owner: grant.owner }
       await processes.handle(opts)
     } catch (error) {
-      this.fail(res, call?.abort.signal, error, label)
+      sendRelayFailureResponse(res, (call ?? entranceCall)?.abort.signal, error, label, {
+        agentLeft: AGENT_LEFT,
+        credentialEnded: CREDENTIAL_ENDED,
+        sessionEndedMessage: SESSION_ENDED
+      })
     } finally {
       if (call) {
         this.admission.release(call)
@@ -243,35 +251,10 @@ export class BotToolRelay {
     }
   }
 
-  private fail(
-    res: ServerResponse,
-    signal: AbortSignal | undefined,
-    error: unknown,
-    label: string
-  ) {
-    const reason: unknown = signal?.aborted ? signal.reason : null
-    if (reason === AGENT_LEFT || res.headersSent) {
-      // A stream that started is cut, never replayed: the call may already have run.
-      res.destroy()
-      return
-    }
-    const refusal =
-      reason === CREDENTIAL_ENDED
-        ? new RelayRefusal(404, SESSION_ENDED)
-        : error instanceof RelayRefusal
-          ? error
-          : new RelayRefusal(502, 'Orca couldn’t reach this tool’s server.')
-    if (refusal.status >= 500 && label) {
-      console.warn(`[bot-tool-relay] ${label} failed: ${refusal.message}`)
-    }
-    res.writeHead(refusal.status, { 'content-type': 'application/json' })
-    res.end(JSON.stringify({ error: refusal.message }))
-  }
-
   private async forward(
     req: IncomingMessage,
     res: ServerResponse,
-    { owner, scope, folder, credentialId, normalizeArrayItems }: Forwarded,
+    { owner, scope, folder, credentialId, normalizeArrayItems }: grants.RelayForwarded,
     signal: AbortSignal
   ): Promise<void> {
     const body = req.method === 'POST' ? await readBody(req) : undefined

@@ -9,6 +9,8 @@ import type { NativeChatSubagentHead } from '../../subagents/native-chat-subagen
 
 import type { OrchestrationSessionWorker } from '../../../../../../shared/orchestration-session-workers'
 import type { NativeChatMarkdownImageSources } from '../../../../../../shared/native-chat/transcript/images/native-chat-generated-image-answers'
+import type { NativeChatColleagueThreadIndex } from './native-chat-colleague-threads'
+import type { NativeChatColleagueRepliesConfig } from './native-chat-colleague-thread-types'
 
 export type NativeChatTranscriptSlotsInput = {
   imageSources?: NativeChatMarkdownImageSources
@@ -44,4 +46,8 @@ export type NativeChatTranscriptSlotsInput = {
   liveReasoningId?: string | null
   /** Agent rows here are a bot's answers, whose quiet marker never draws. */
   botAnswers?: boolean
+  /** Enables desktop 1-on-1 bot chat colleague-reply quote attachment and continuation merging. */
+  colleagueReplies?: NativeChatColleagueRepliesConfig
+  /** Optional incremental index reused across renders so appends do not rescan full history. */
+  colleagueThreadIndex?: NativeChatColleagueThreadIndex
 }

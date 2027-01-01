@@ -100,7 +100,7 @@ export function PelagoBotPromptChips({
       label: t('ztc.promptChips.groundedExtract', 'Key facts with sources'),
       prompt: t(
         'ztc.promptChips.groundedExtractPrompt',
-        'Extract key facts grounded to exact source character offsets (use extract_grounded or bot artifact verify), flag any ungrounded claims, and link the artifact ID to your card or shared memory: '
+        'Extract key facts grounded to exact source character offsets (use extract_grounded or bot artifact verify), flag any claims that are not in the source, and link the artifact ID to your card or shared memory: '
       )
     },
     {

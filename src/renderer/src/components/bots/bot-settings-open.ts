@@ -1,5 +1,11 @@
 import { useAppStore } from '@/store'
 import { openBotHome, readBots } from '@/lib/bot-catalog'
+import { folderWorkspaceKey } from '../../../../shared/workspace/identity/workspace-scope'
+import {
+  isPelagoBotSettingsSheetHosted,
+  openPelagoBotSettingsSheet,
+  requestPelagoDrawerChats
+} from '@/pelago-shell/pelago-context-drawer-events'
 import { botConnectorRowKey, openBotConnectorPage } from './bot-connector-page'
 import type { Bot } from '../../../../shared/bot-types'
 import {
@@ -29,6 +35,9 @@ export function openBotSettingsPage(botId: string, place?: BotSettingsPlace): vo
 
 /** The bot's page with its panel's Activity tab showing its settings; false when its page can't open. */
 function openBotSettingsPanel(bot: Bot, place: BotSettingsPlace | undefined): boolean {
+  if (isPelagoBotSettingsSheetHosted() && openPelagoBotSettingsSheet(bot, place)) {
+    return true
+  }
   if (!openBotHome(bot)) {
     return false
   }
@@ -57,12 +66,31 @@ export function openBotSettings(botId: string, place?: BotSettingsPlace): void {
 
 /** The bot's page with its Connectors tab showing; false when its page can't open. */
 export function openBotConnectorsTab(bot: Bot, entryKey?: string): boolean {
+  openBotConnectorPage(entryKey === undefined ? null : botConnectorRowKey(bot, entryKey))
+  if (isPelagoBotSettingsSheetHosted() && openPelagoBotSettingsSheet(bot, 'connectors')) {
+    return true
+  }
   if (!openBotHome(bot)) {
     return false
   }
-  openBotConnectorPage(entryKey === undefined ? null : botConnectorRowKey(bot, entryKey))
   const { setRightSidebarTab, setRightSidebarOpen } = useAppStore.getState()
   setRightSidebarTab('bot-connectors')
+  setRightSidebarOpen(true)
+  return true
+}
+
+/** Opens the bot's page with its chats showing, in the employee drawer where there is one; false when its page can't open. */
+export function openBotChatsTab(bot: Bot): boolean {
+  const state = useAppStore.getState()
+  const alreadyOnBotHome = state.activeWorktreeId === folderWorkspaceKey(bot.folderWorkspaceId)
+  if (!alreadyOnBotHome && !openBotHome(bot)) {
+    return false
+  }
+  if (requestPelagoDrawerChats(bot.id)) {
+    return true
+  }
+  const { setRightSidebarTab, setRightSidebarOpen } = useAppStore.getState()
+  setRightSidebarTab('bot-chats')
   setRightSidebarOpen(true)
   return true
 }

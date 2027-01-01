@@ -4,6 +4,8 @@ import type { Automation } from '../../shared/automations/automation-definition'
 import { automationDayKey } from '../../shared/automations/automation-limits'
 import type { AutomationRun } from '../../shared/automations/history/automation-run'
 import type { AutomationRunOutcome } from '../../shared/automations/history/automation-run-outcome'
+import { hasVisibleAnswerText } from '../../shared/agent-session/lifecycle/empty-answer-guard'
+import { isQuietBotResult } from '../../shared/bot-quiet-result'
 import type { Bot } from '../../shared/bot-types'
 import { AUTOMATION_OUTCOME_FOLLOWUP_SOURCE } from '../../shared/ztc-bots/pelago-work-notice'
 import { chatPaneKey } from '../../shared/agent-session/view/structured-agent-session-projection'
@@ -11,6 +13,8 @@ import { folderWorkspaceKey } from '../../shared/workspace/identity/workspace-sc
 import type { BotRunCompletion } from '../bots/bot-run-results'
 import type { BotRunSend, BotTurnEnd, BotTurnWatch } from '../bots/bot-run-turn-watch'
 import { runtimeBotOwnerNotice } from '../bots/bot-could-not-finish'
+import { callsPelagoTools } from '../bots/ztc-shared/pelago-calls-tools'
+import { nextToolResultMessage } from '../pelago-tools/entrance/tool-entrance-runtime'
 import type { OrcaRuntimeService } from '../runtime/orca-runtime'
 import { automationNeedsNoticeText } from './automation-owner-notice-text'
 import type { BotAutomationSessions } from './bot-automation-launch'
@@ -34,6 +38,12 @@ export type BotAutomationOutcomeHooks = {
     sinceMs: number
     reported?: readonly { name: string; path: string }[]
   }) => Promise<{ name: string; path: string }[]>
+  /** The message that opens the run's next turn while a request of it waits for a yes; null when none is open. */
+  nextResultMessage?: (
+    sessionId: string,
+    since: number,
+    signal?: AbortSignal
+  ) => Promise<BotRunSend | null>
   /** Called when a run settles with `outcome === 'needs_owner'` to persist the daily pause & notify once. */
   onNeedsOwner?: (input: {
     automation: Automation
@@ -46,22 +56,38 @@ export type BotAutomationOutcomeHooks = {
   }) => Promise<void>
 }
 
-export function automationOutcomeInstruction(agent: Bot['agent']): string {
-  if (agent === 'pelago-direct') {
-    return '[Pelago: before you finish this scheduled run, call the `run_result` tool once with `result` ("done" | "nothing" | "needs-owner"), a one-line `summary`, and `needs` if the owner must act.]'
+export function automationOutcomeInstruction(
+  agent: Bot['agent'],
+  options?: { isReminder?: boolean }
+): string {
+  const reminderHint = options?.isReminder
+    ? ' For a reminder, put the actual reminder content itself in `summary` (not meta-status like "reminded" or "marked done").'
+    : ''
+  if (callsPelagoTools(agent)) {
+    return `[Pelago: before you finish this scheduled run, call the \`run_result\` tool once with \`result\` ("done" | "nothing" | "needs-owner"), a one-line \`summary\`, and \`needs\` if the owner must act.${reminderHint}]`
   }
-  return '[Pelago: before you finish this scheduled run, run `pelago bot run-result --result done|nothing|needs-owner --summary "<one-line summary>" [--needs "<what the owner must do>"]` once.]'
+  return `[Pelago: before you finish this scheduled run, run \`pelago bot run-result --result done|nothing|needs-owner --summary "<one-line summary>" [--needs "<what the owner must do>"]\` once.${reminderHint}]`
 }
 
-export function automationOutcomeFollowupPrompt(agent: Bot['agent']): string {
-  if (agent === 'pelago-direct') {
-    return 'You finished this scheduled run without calling `run_result`. Call `run_result` once now with `result` ("done", "nothing", or "needs-owner"), a one-line `summary`, and `needs` if the owner needs to do something.'
+export function automationOutcomeFollowupPrompt(
+  agent: Bot['agent'],
+  options?: { isReminder?: boolean }
+): string {
+  const reminderHint = options?.isReminder
+    ? ' For a reminder, put the actual reminder content itself in `summary` (not meta-status like "reminded" or "marked done").'
+    : ''
+  if (callsPelagoTools(agent)) {
+    return `You finished this scheduled run without calling \`run_result\`. Call \`run_result\` once now with \`result\` ("done", "nothing", or "needs-owner"), a one-line \`summary\`, and \`needs\` if the owner needs to do something.${reminderHint}`
   }
-  return 'You finished this scheduled run without reporting its outcome. Run `pelago bot run-result --result done|nothing|needs-owner --summary "<one-line summary>" [--needs "<what the owner must do>"]` once now.'
+  return `You finished this scheduled run without reporting its outcome. Run \`pelago bot run-result --result done|nothing|needs-owner --summary "<one-line summary>" [--needs "<what the owner must do>"]\` once now.${reminderHint}`
 }
 
-export function appendOutcomeInstructionToPrompt(promptText: string, agent: Bot['agent']): string {
-  return `${promptText}\n\n${automationOutcomeInstruction(agent)}`
+export function appendOutcomeInstructionToPrompt(
+  promptText: string,
+  agent: Bot['agent'],
+  options?: { isReminder?: boolean }
+): string {
+  return `${promptText}\n\n${automationOutcomeInstruction(agent, options)}`
 }
 
 /** Runs after the initial turn ends: sends at most ONE internal follow-up if outcome was omitted,
@@ -103,15 +129,21 @@ export async function settleBotAutomationOutcome(input: {
   let recorded = peekRecordedAutomationRunResult(run.id)
   let followupSent: true | undefined
 
-  if (!recorded && ended.message.trim() !== '' && input.gateOpen()) {
+  if (
+    !recorded &&
+    !isQuietBotResult(ended.message) &&
+    hasVisibleAnswerText(ended.message) &&
+    input.gateOpen()
+  ) {
     followupSent = true
     let followWatch: BotTurnWatch | null = null
     try {
       followWatch = await input.watchFresh()
+      const isReminder = automation.once?.by !== undefined && !automation.on?.length
       const followSend: BotRunSend = await input.sessions.sendToSession(
         bot,
         sessionId,
-        automationOutcomeFollowupPrompt(bot.agent),
+        automationOutcomeFollowupPrompt(bot.agent, { isReminder }),
         {
           memorySource: AUTOMATION_OUTCOME_FOLLOWUP_SOURCE,
           messageId: automationRunOperationId(run, 'outcome-followup'),
@@ -185,6 +217,7 @@ export function createRuntimeAutomationOutcomeHooks(
   const notice = runtimeBotOwnerNotice(runtime)
   return {
     enabled: true,
+    nextResultMessage: nextToolResultMessage,
     collectDeliverables: (input) => collectAutomationRunDeliverables(runtime, input),
     onNeedsOwner: async ({ automation, run, bot, sessionId, summary, needs, fromExternalTrigger }) => {
       const dayKey = automationDayKey(automation.timezone, Date.now())
@@ -214,71 +247,4 @@ export function createRuntimeAutomationOutcomeHooks(
 }
 
 export { registerActiveAutomationRun, unregisterActiveAutomationRun }
-
-/** Watches a bot automation run's turn, settles outcome/follow-up when enabled, and cleans up registration. */
-export function runBotAutomationWatch(input: {
-  turns: BotTurnWatch
-  send: BotRunSend
-  automation: Automation
-  run: AutomationRun
-  bot: Bot
-  now: number
-  outcomeHooks?: BotAutomationOutcomeHooks
-  sessions: Pick<BotAutomationSessions, 'sendToSession' | 'release'>
-  watchFresh: () => Promise<BotTurnWatch>
-  gateOpen: () => boolean
-  releaseOwnChat: boolean
-  deliver: (
-    ended: BotTurnEnd,
-    outcomeMeta?: {
-      outcome?: AutomationRunOutcome
-      outcomeSummary?: string
-      outcomeNeeds?: string
-      deliverables?: { name: string; path: string }[]
-      outcomeFollowupSent?: true
-      outcomeFromExternalTrigger?: boolean
-    }
-  ) => Promise<BotRunCompletion>
-  withdrawnError: () => string
-}): Promise<BotRunCompletion> {
-  registerActiveAutomationRun({
-    runId: input.run.id,
-    automationId: input.automation.id,
-    automationName: input.automation.name,
-    botId: input.bot.id,
-    sessionId: input.send.sessionId,
-    startedAt: input.now,
-    clientMessageId: input.send.clientMessageId,
-    fingerprint: input.send.fingerprint,
-    ...(input.run.trial === true ? { trial: true } : {})
-  })
-  return input.turns
-    .next(input.send)
-    .then((ended) => {
-      if (!input.gateOpen()) {
-        return { status: 'dispatch_failed' as const, error: input.withdrawnError() }
-      }
-      if (!input.outcomeHooks?.enabled) {
-        return input.deliver(ended)
-      }
-      return settleBotAutomationOutcome({
-        hooks: input.outcomeHooks,
-        automation: input.automation,
-        run: input.run,
-        bot: input.bot,
-        sessionId: input.send.sessionId,
-        startedAt: input.now,
-        ended,
-        sessions: input.sessions,
-        watchFresh: input.watchFresh,
-        gateOpen: input.gateOpen,
-        deliver: input.deliver
-      })
-    })
-    .finally(() => {
-      unregisterActiveAutomationRun(input.run.id)
-      if (input.releaseOwnChat) {
-        void input.sessions.release(input.send.sessionId)
-      }
-    })
-}
+export { runBotAutomationWatch } from './bot-automation-run-watch'

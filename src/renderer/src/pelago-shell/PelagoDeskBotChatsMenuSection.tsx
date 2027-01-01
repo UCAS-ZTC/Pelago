@@ -1,12 +1,9 @@
 // Active chats and default-collapsed "Finished tasks (N)" group inside PelagoDeskSessionPill's dropdown.
 import { useId, useMemo, useState } from 'react'
 import {
-  Check,
-  CheckCircle2,
+  Archive,
   ChevronRight,
   FileText,
-  Home,
-  MessageSquare,
   MessageSquarePlus,
   Plus,
   ShieldOff,
@@ -19,28 +16,28 @@ import {
   DropdownMenuSeparator
 } from '@/components/ui/dropdown-menu'
 import { openBotSession } from '@/components/bots/bot-session-open'
+import { openBotChatsTab } from '@/components/bots/bot-settings-open'
 import { useBotNewChatLaunch } from '@/components/bots/use-bot-new-chat-launch'
 import { indexChatsBySessionId } from '@/components/bots/use-finished-task-chats'
 import { useRevokeToolPermissions } from '@/components/native-chat/pane/actions/use-revoke-tool-permissions'
 import { formatUiShortTimeAgo } from '@/i18n/short-time-ago'
 import { useTranslate } from '@/i18n/use-translate'
+import { usePendingDeletedChatKeys } from '@/lib/agent-session/chat-deletion/use-delayed-undo-chat-delete'
 import { openBotHomeTab } from '@/lib/bot-catalog'
 import { useBotHostOffline } from '@/lib/bot-host-views'
 import { cn } from '@/lib/class-names'
 import { useAppStore } from '@/store/index'
 import type { Bot } from '../../../shared/bot-types'
-import type { BotChatTreeChat } from '../../../shared/bots/bot-chat-tree'
+import { botChatOffersDelete, type BotChatTreeChat } from '../../../shared/bots/bot-chat-tree'
 import {
-  partitionFinishedTaskChats,
   shouldFoldFinishedTaskChat,
   type FinishedTaskFoldContext
 } from '../../../shared/bots/bot-finished-task-chats'
-import {
-  partitionRoutineRunChats,
-  shouldFoldRoutineRunChat
-} from '../../../shared/bots/bot-routine-run-chats'
+import { shouldFoldRoutineRunChat } from '../../../shared/bots/bot-routine-run-chats'
+import { partitionBotChatsWithArchive } from '../../../shared/bots/bot-archived-chats'
 import type { ExecutionHostId } from '../../../shared/execution-host/execution-host'
 import type { Tab } from '../../../shared/workspace-layout/tab-groups/tab-types'
+import { PelagoDeskBotChatRow } from './PelagoDeskBotChatRow'
 
 /** Counts tabs visible in the desk strip (excluding folded finished-task tabs). */
 export function countPelagoDeskVisibleTabs(
@@ -169,17 +166,33 @@ export function PelagoDeskBotChatsMenuSection({
   const t = useTranslate()
   const finishedListId = useId()
   const [openRoutineKeys, setOpenRoutineKeys] = useState<ReadonlySet<string>>(() => new Set())
-  const openChats = useMemo(() => chats.filter((chat) => !chat.closed), [chats])
-  const { active: nonFinishedChats, finishedTasks } = useMemo(
-    () => partitionFinishedTaskChats(openChats, (chat) => chat, foldCtx),
+  const pendingDeletedKeys = usePendingDeletedChatKeys()
+  const openChats = useMemo(
+    () =>
+      chats.filter(
+        (chat) =>
+          !chat.closed &&
+          !pendingDeletedKeys.has(`bot-chat:${bot.hostId}:${chat.chatId}`)
+      ),
+    [bot.hostId, chats, pendingDeletedKeys]
+  )
+  const { active: activeChats, finishedTasks, routineGroups, archived } = useMemo(
+    () => partitionBotChatsWithArchive(openChats, (chat) => chat, foldCtx),
     [openChats, foldCtx]
   )
-  const { active: activeChats, routineGroups } = useMemo(
-    () => partitionRoutineRunChats(nonFinishedChats, (chat) => chat, foldCtx),
-    [nonFinishedChats, foldCtx]
-  )
+  const archivedCount = archived.length
 
-  if (activeChats.length <= 1 && finishedTasks.length === 0 && routineGroups.length === 0) {
+  const solePassiveChat =
+    activeChats.length === 1 &&
+    !botChatOffersDelete(activeChats[0]!) &&
+    !activeChats[0]!.unread &&
+    !activeChats[0]!.live
+  if (
+    (activeChats.length === 0 || solePassiveChat) &&
+    finishedTasks.length === 0 &&
+    routineGroups.length === 0 &&
+    archivedCount === 0
+  ) {
     return null
   }
 
@@ -226,26 +239,16 @@ export function PelagoDeskBotChatsMenuSection({
                 chat.origin === 'home'
                   ? t('bots.chats.home', 'Home Chat')
                   : chat.title || t('bots.chats.untitled', 'New chat')
-              const current = isCurrent(chat)
               return (
-                <DropdownMenuItem
+                <PelagoDeskBotChatRow
                   key={chat.chatId}
-                  data-pelago-desk-chat-item={chat.chatId}
-                  aria-current={current ? 'true' : undefined}
-                  onSelect={() => openChat(chat)}
-                >
-                  {chat.origin === 'home' ? (
-                    <Home className="size-3.5 shrink-0 text-muted-foreground" aria-hidden />
-                  ) : (
-                    <MessageSquare className="size-3.5 shrink-0 text-muted-foreground" aria-hidden />
-                  )}
-                  <span className={cn('min-w-0 flex-1 truncate', current && 'font-semibold')}>
-                    {title}
-                  </span>
-                  {current ? (
-                    <Check className="size-3.5 shrink-0 text-primary" aria-hidden />
-                  ) : null}
-                </DropdownMenuItem>
+                  bot={bot}
+                  chat={chat}
+                  title={title}
+                  current={isCurrent(chat)}
+                  dataAttrName="data-pelago-desk-chat-item"
+                  onOpen={() => openChat(chat)}
+                />
               )
             })}
           </div>
@@ -289,22 +292,16 @@ export function PelagoDeskBotChatsMenuSection({
                 const when =
                   finishedAt > 0 ? formatUiShortTimeAgo(finishedAt, undefined, t) : null
                 return (
-                  <DropdownMenuItem
+                  <PelagoDeskBotChatRow
                     key={chat.chatId}
-                    data-pelago-desk-finished-task-item={chat.chatId}
-                    onSelect={() => openChat(chat)}
-                  >
-                    <CheckCircle2
-                      className="size-3.5 shrink-0 text-muted-foreground"
-                      aria-hidden
-                    />
-                    <span className="min-w-0 flex-1 truncate">{title}</span>
-                    {when ? (
-                      <span className="shrink-0 text-3xs text-muted-foreground tabular-nums">
-                        {when}
-                      </span>
-                    ) : null}
-                  </DropdownMenuItem>
+                    bot={bot}
+                    chat={chat}
+                    title={title}
+                    when={when}
+                    variant="archived"
+                    dataAttrName="data-pelago-desk-finished-task-item"
+                    onOpen={() => openChat(chat)}
+                  />
                 )
               })}
             </div>
@@ -346,22 +343,16 @@ export function PelagoDeskBotChatsMenuSection({
                   const when =
                     finishedAt > 0 ? formatUiShortTimeAgo(finishedAt, undefined, t) : null
                   return (
-                    <DropdownMenuItem
+                    <PelagoDeskBotChatRow
                       key={chat.chatId}
-                      data-pelago-desk-routine-item={chat.chatId}
-                      onSelect={() => openChat(chat)}
-                    >
-                      <CheckCircle2
-                        className="size-3.5 shrink-0 text-muted-foreground"
-                        aria-hidden
-                      />
-                      <span className="min-w-0 flex-1 truncate">{title}</span>
-                      {when ? (
-                        <span className="shrink-0 text-3xs text-muted-foreground tabular-nums">
-                          {when}
-                        </span>
-                      ) : null}
-                    </DropdownMenuItem>
+                      bot={bot}
+                      chat={chat}
+                      title={title}
+                      when={when}
+                      variant="archived"
+                      dataAttrName="data-pelago-desk-routine-item"
+                      onOpen={() => openChat(chat)}
+                    />
                   )
                 })}
               </div>
@@ -369,6 +360,24 @@ export function PelagoDeskBotChatsMenuSection({
           </div>
         )
       })}
+      {archivedCount > 0 ? (
+        <>
+          <DropdownMenuSeparator />
+          <DropdownMenuItem
+            data-pelago-desk-archived-hint=""
+            onSelect={() => {
+              openBotChatsTab(bot)
+            }}
+          >
+            <Archive className="size-3.5 shrink-0 text-muted-foreground" aria-hidden />
+            <span className="min-w-0 flex-1 truncate text-xs text-muted-foreground">
+              {t('bots.chats.archivedMenuHint', '{{count}} archived — View in Chats', {
+                count: archivedCount
+              })}
+            </span>
+          </DropdownMenuItem>
+        </>
+      ) : null}
       <DropdownMenuSeparator />
     </>
   )

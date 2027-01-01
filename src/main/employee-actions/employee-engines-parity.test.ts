@@ -144,7 +144,10 @@ describe('controlled browser & pelago:// reference parity across all three engin
       const scrolled = await runFor(agent, 'browser_scroll', { direction: 'down', pixels: 600 })
       expect(scrolled).toMatchObject({ isError: false, text: expect.stringContaining('Handled scroll (down)') })
 
-      // Click in balanced mode asks via owner approval sheet and records audit.
+      // Turning the page is looking; a button that acts on the site asks via owner approval sheet and records audit.
+      expect((await runFor(agent, 'browser_click', { ref: 'e2' })).isError).toBe(false)
+      expect(bench.sheets).toHaveLength(0)
+      currentPeek = { ...currentPeek, element: { ...currentPeek.element!, label: 'Save' } }
       const clicked = await runFor(agent, 'browser_click', { ref: 'e2' })
       expect(clicked.isError).toBe(false)
       expect(bench.sheets).toHaveLength(1)

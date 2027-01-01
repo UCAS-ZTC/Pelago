@@ -32,6 +32,7 @@ import {
   formatRepoSkillLabel,
   ZtcSharedDefaultsProjectsSection
 } from './ZtcSharedDefaultsProjectsSection'
+import { ZtcToolEntranceSwitch } from './ZtcToolEntranceSwitch'
 import { ZtcSharedDefaultsSkillsPool } from './ZtcSharedDefaultsSkillsPool'
 import { ZtcSharedWebAccessSection } from './ZtcSharedWebAccessSection'
 
@@ -286,6 +287,13 @@ export function ZtcSharedDefaultsTab({
             onChange={() =>
               void patch({ defaultHostMcpEnabled: defaults.defaultHostMcpEnabled === false })
             }
+          />
+
+          <ZtcToolEntranceSwitch
+            frameless={frameless}
+            checked={defaults.toolEntranceEnabled === true}
+            disabled={controlsDisabled}
+            onChange={(toolEntranceEnabled) => void patch({ toolEntranceEnabled })}
           />
 
           <SettingsSwitchRow

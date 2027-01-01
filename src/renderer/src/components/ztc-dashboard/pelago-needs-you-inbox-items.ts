@@ -57,6 +57,7 @@ export function buildPelagoNeedsYouItems({
   botNeedsYou,
   dashboardCards,
   workflowDrafts = [],
+  waitingDelegations,
   liveBotById,
   botNameById,
   t,
@@ -69,6 +70,8 @@ export function buildPelagoNeedsYouItems({
   botNeedsYou: readonly BotNeedsYouEntry[]
   dashboardCards: readonly DashboardCard[]
   workflowDrafts?: readonly PelagoWorkflowDraft[]
+  /** The host's own choice of tasks that wait for the owner; without it, found among the newest tasks. */
+  waitingDelegations?: readonly PelagoDelegationRecord[]
   liveBotById: ReadonlyMap<string, Bot>
   botNameById: ReadonlyMap<string, string>
   t: Translate
@@ -212,10 +215,10 @@ export function buildPelagoNeedsYouItems({
 
   out.push(...buildDelegationQuestionInboxItems(orgState?.pendingDelegationQuestions, botNameById, t))
 
-  for (const del of orgState?.delegations ?? []) {
-    if (!delegationNeedsOwner(del, now)) {
-      continue
-    }
+  const waiting =
+    waitingDelegations ??
+    (orgState?.delegations ?? []).filter((del) => delegationNeedsOwner(del, now))
+  for (const del of waiting) {
     const assignee = botNameById.get(del.assigneeBotId) ?? del.assigneeBotId
     const detail =
       (del.lastError ? formatLocalizedDelegationNote(t, del.lastError) : '') ||

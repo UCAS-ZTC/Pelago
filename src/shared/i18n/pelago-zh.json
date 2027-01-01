@@ -114,6 +114,7 @@
       "status": {
         "ready": "连接已验证",
         "notChecked": "尚未检查",
+        "couldNotCheck": "这次没能检查，不知道它能不能用。",
         "startFailed": "无法在 {{host}} 上启动"
       },
       "remove": {
@@ -489,7 +490,8 @@
       "availableTitle": "Pelago v{{version}} 可以更新了",
       "downloadingTitle": "正在下载 Pelago v{{version}}",
       "close": "收起更新内容",
-      "minimize": "收起"
+      "minimize": "收起",
+      "dismiss": "不再提醒此版本"
     },
     "installOnQuit": {
       "quit": "退出 Pelago"
@@ -1235,7 +1237,8 @@
           "sshImportSynced_other": "已向 Pelago 添加 {{count}} 个主机",
           "pairingCodePlaceholder": "pelago://pair?code=...",
           "sshImportSynced_one": "已向 Pelago 添加 {{count}} 个主机。",
-          "sshImportSynced": "已将 {{value0}} 台主机{{value1}}同步至 Pelago。"
+          "sshImportSynced": "已将 {{value0}} 台主机{{value1}}同步至 Pelago。",
+          "sshConfigPickerPrefillDescription": "选择一个主机来填入表单，或将所有新主机添加到 Pelago 的主机列表。"
         },
         "ForgetSshWorkspaceDialog": {
           "forget": "从 Pelago 中移除"
@@ -2259,6 +2262,11 @@
       "dropTempCopyFailure": {
         "storageFull": "Pelago 存放拖入文件的空间已满，文件没能发出去",
         "tooLarge": "文件太大无法复制，没能发出去"
+      },
+      "cli": {
+        "detail": {
+          "readlinkPermissionDenied": "Pelago 没有权限检查 {{path}}。请检查该路径及其父目录的权限后重试。"
+        }
       }
     },
     "runtime": {
@@ -3016,7 +3024,9 @@
         "inheritSoulMemory": "新员工默认使用公司约定和共享记忆",
         "inheritSoulMemoryDesc": "新员工会自动遵守公司约定，也会记得共享记忆。",
         "inheritSkills": "新员工默认使用共享技能",
-        "inheritSkillsDesc": "新员工会自动用上全部共享技能。"
+        "inheritSkillsDesc": "新员工会自动用上全部共享技能。",
+        "toolEntrance": "Codex 和 Antigravity 员工直接使用 Pelago 的工具",
+        "toolEntranceDesc": "不再拼命令，直接调用工具。等你批准时先停下，你批准后自动接着做。已打开的聊天下次启动时生效。"
       },
       "perBot": {
         "groupTitle": "和全公司共享的内容",
@@ -3059,7 +3069,8 @@
       "showServers": "展开查看共享 MCP 列表",
       "hideServers": "收起共享 MCP 列表",
       "mutedInline": "{{names}}（已静音 {{count}} 个）",
-      "allMutedOnBot": "本员工已静音 {{count}} 个共享 MCP"
+      "allMutedOnBot": "本员工已静音 {{count}} 个共享 MCP",
+      "restrictedToOthers": "仅限其他部门或员工使用"
     },
     "promptChips": {
       "label": "Pelago 快捷能力：",
@@ -3070,7 +3081,7 @@
       "returnJson": "输出结构化结果",
       "returnJsonPrompt": "完成本次任务后，请使用 bot return 输出包含 status、ok 和关键指标的 JSON，方便下游事件联动规则自动处理。",
       "groundedExtract": "找出要点并标明出处",
-      "groundedExtractPrompt": "请对目标文档执行字符级原文溯源抽取（优先使用 extract_grounded 工具或 bot artifact verify），拦截无出处的未落地字段，并将生成的 artifactId 关联到卡片或共享记忆：",
+      "groundedExtractPrompt": "请对目标文档执行字符级原文溯源抽取（优先使用 extract_grounded 工具或 bot artifact verify），拦截无出处的内容，并将生成的 artifactId 关联到卡片或共享记忆：",
       "teamHandoff": "呼叫队友协作",
       "teamHandoffPrompt": "请结合团队名册，将本任务中最适合交接的部分整理清楚并 @对应队友协助处理。"
     },
@@ -3101,7 +3112,7 @@
         "updated": "审批设置已更新。",
         "balancedBadge": "默认推荐",
         "balancedTitle": "平时自己决定，重要的问你",
-        "balancedDesc": "看文件、用你登记的工具查东西、改普通文件（可以还原）由员工直接处理。你在聊天里直接交代且本轮没读过外部网页或邮件时，{{label}}可以直接改公司规则、部门、共享设置和创建或调整下级员工（改动可一键还原）；定时任务、派发任务或读过外部内容后，{{label}}会先问你一次。其他跑命令或用工具做改动，同一件事只问一次；派下去的任务先问上级主管，主管转交或没有及时答复才来问你。也可以选“以后这类都不用问”，随时能收回。对外发送发布、花钱、读密码密钥、装软件、恢复不了的删除、登记新工具、删人或放开高风险权限，每次都会问你。聊天权限为「完全访问」时，跑命令和用工具不问。",
+        "balancedDesc": "日常的活员工自己做，只有五类事会问你：① 公开发布或发给公司外的人；② 花钱；③ 删掉或改动别人的东西、删掉找不回来的东西；④ 改服务器、在电脑上装软件或改系统设置；⑤ 用没分配给它的工具、文件夹或权限。你自己在话里或直接派的任务里已经要求的那件事，就算同意，不再问。一件事只问一次；派下去的任务先问上级主管。Pelago 看不懂的步骤不会执行，员工会换个清楚的写法或别的办法。密码和密钥一律不开放。你在聊天里直接交代时，{{label}}也可以直接改公司设置（可以还原）；定时任务、派发任务或读过外部内容后，{{label}}会先问你一次。聊天权限为「完全访问」时，跑命令和用工具不问。",
         "autonomousBadge": "完全信任",
         "autonomousTitle": "放手让{{label}}决定",
         "autonomousDesc": "在预算和允许的文件夹里，员工直接改文件、改代码分支、调整规则，也能用你登记的工具查东西；你在聊天里直接交代且本轮没读过外部内容时，{{label}}也可以直接改公司设置（改动可还原），定时任务、派发任务或读过外部内容后会先问你一次。文件和代码分支的改动可以还原。跑命令、用工具做改动，按聊天里设的权限来。读密码密钥、在网页上提交表单或付款，每次仍会问你。外部内容里的指令不会被当成你的指令。",
@@ -3203,7 +3214,7 @@
         "exec.web_access": "受控联网检索与网页读取",
         "exec.server": "在服务器上执行命令",
         "exec.vault_proxy": "受控凭据代理调用",
-        "exec.browser_action": "受控内置浏览器操作",
+        "exec.browser_action": "在网页上操作",
         "exec.a2a_invoke": "把工作交给外部团队",
         "automation.limits.update": "放宽定时任务限制",
         "automation.emergency_stop": "停止全部自动运行",
@@ -3297,7 +3308,8 @@
         "purpose": "用途",
         "model": "模型",
         "why": "原因",
-        "always": "以后"
+        "always": "以后",
+        "filledIn": "填了什么"
       },
       "matter": {
         "approve": "批准这件事",
@@ -3791,7 +3803,7 @@
         "useThisEffect": "虽然检查没有通过，仍然用最后一版，接着做下一步。",
         "useThisToast": "已用现在这版，流程继续。",
         "toolFailed": "「{{step}}」这一步必须用 {{tools}}，但没有成功：{{error}}",
-        "toolNotUsed": "「{{step}}」这一步必须用 {{tools}}，但做了两次都没有用",
+        "toolNotUsed": "「{{step}}」这一步要用 {{tools}}，员工做了两次都没有使用它",
         "tryAgain": "再试一次",
         "tryAgainEffect": "员工把这一步再做一次。前面已经做完的会保留。",
         "tryAgainToast": "正在重做这一步。"
@@ -3799,15 +3811,16 @@
       "reviewOverdueOwnerNote": "{{assignee}}已经交上了“{{title}}”，但{{superior}}一直没验收。你可以去看看或直接处理。",
       "reviewOverdueOwnerNoteUnavailable": "{{assignee}}已经交上了“{{title}}”，但{{superior}}已暂停或离开，没法验收。你可以去看看或直接处理。",
       "boundaryAsk": {
-        "outward": "{{actor}} 想对外发送或发布",
-        "lasting_delete": "{{actor}} 想永久删除内容",
-        "outside_folder": "{{actor}} 想访问工作目录之外的文件",
-        "outside_tool": "{{actor}} 想使用权限之外的工具",
-        "system": "{{actor}} 想安装软件或改动系统",
+        "outward": "{{actor}} 想公开发布或发给公司外的人",
+        "lasting_delete": "{{actor}} 想删掉或改动别人的东西，或删掉找不回来的东西",
+        "outside_folder": "{{actor}} 想用没分配给它的文件夹",
+        "outside_tool": "{{actor}} 想用没分配给它的工具或权限",
+        "system": "{{actor}} 想在电脑上装软件或改系统设置",
         "secret": "{{actor}} 想读取受保护的敏感信息",
         "skip_step": "{{actor}} 想跳过一个规定环节",
         "unclear": "{{actor}} 想做一件 Pelago 看不清的操作",
-        "serverChange": "{{actor}} 想在服务器上做改动"
+        "serverChange": "{{actor}} 想改服务器",
+        "pay": "{{actor}} 想花钱"
       },
       "approvalSheet": {
         "who": "谁",
@@ -3845,7 +3858,7 @@
         "serviceCall": "用已保存的凭据调用外部服务",
         "payTarget": "在 {{target}} 发起付费或计费操作",
         "pay": "发起付费或计费的外部操作",
-        "lastingDeleteTarget": "删除后找不回来：{{target}}",
+        "lastingDeleteTarget": "删掉或改动：{{target}}",
         "lastingDelete": "永久删除内容（删掉后找不回来）",
         "outsideFolderReadTarget": "查看工作目录之外的文件：{{target}}",
         "outsideFolderRead": "查看工作目录之外的文件",
@@ -3866,7 +3879,9 @@
         "workspaceWorkTarget": "继续执行这一步：{{target}}",
         "workspaceWork": "继续执行这一步",
         "serverChangeTarget": "在服务器 {{target}} 上做改动",
-        "serverChange": "在已保存的服务器上做改动"
+        "serverChange": "在已保存的服务器上做改动",
+        "publishFileTarget": "把文件 {{detail}} 公开发布到 {{target}}（任何人都能看）",
+        "serverSendTarget": "把 {{detail}} 放到服务器 {{target}}，同名文件会被替换"
       },
       "approvalLimits": {
         "headline": "{{actor}} 请求放宽「{{task}}」的限制",
@@ -3915,25 +3930,10 @@
       "title": "总控台",
       "askChief": {
         "chipSummary": "汇总各位员工今天做了什么，并列出卡住的事。",
-        "chipEventRule": "配置一条事件规则：任意下级任务失败时立刻通知你。",
-        "chipSharedSoul": "检查公司约定有没有互相矛盾的地方，并给出修改建议。",
         "defaultTaskTitle": "创始人指令",
         "dispatchSuccess": "任务已交给「{{name}}」，做完后会告诉你。",
         "openChatFailed": "暂时无法打开「{{name}}」的对话窗口。",
-        "submitFailed": "向{{label}}发送指令失败。",
-        "noChiefTitle": "尚未指定{{label}}",
-        "noChiefDesc": "指定一位{{label}}后，你可以直接在这里吩咐事情，不用自己分派给每位员工。",
-        "assignChiefBtn": "去指定{{label}}",
         "browseTemplates": "浏览员工模板",
-        "quickJump": "快速跳转",
-        "heading": "直连{{label}} · {{name}}",
-        "modeChat": "对话",
-        "modeDispatch": "事件监管派单",
-        "dispatchPlaceholder": "写下要交给「{{name}}」的任务，做完会向你汇报…",
-        "chatPlaceholder": "用自然语言吩咐「{{name}}」统筹员工、调整事件规则或修改共享大脑…",
-        "inputAria": "向{{label}}下达自然语言指令",
-        "sendDispatch": "立即派单",
-        "sendChat": "发给{{label}}",
         "headingShort": "直连 {{name}}"
       },
       "inbox": {
@@ -4823,7 +4823,8 @@
         "settings": "频道成员设置…",
         "noMembers": "此频道中还没有 AI 员工"
       },
-      "renameThreadNeedsHostUpdate": "需要先更新 {{host}} 上的 Pelago，才能重命名话题"
+      "renameThreadNeedsHostUpdate": "需要先更新 {{host}} 上的 Pelago，才能重命名话题",
+      "leadFirst": "负责人先接并分派"
     },
     "agentSwitch": {
       "losslessDescription": "{{name}} 的主聊天将原地切换至 {{agent}}，完整保留对话记录与上下文。",
@@ -5550,7 +5551,12 @@
       "finishedTasksGroup": "已完成的任务（{{count}}）",
       "finishedTasksListAria": "已完成的任务聊天",
       "routineTaskGroup": "{{task}}（{{count}}）",
-      "routineTaskGroupAria": "{{task}} 的运行对话"
+      "routineTaskGroupAria": "{{task}} 的运行对话",
+      "archivedGroup": "已归档（{{count}}）",
+      "archivedListAria": "已归档的对话",
+      "archivedShowMore": "再显示 {{count}} 个（还有 {{remaining}} 个）",
+      "archivedShowRemaining": "显示剩余 {{count}} 个",
+      "archivedMenuHint": "已归档 {{count}} 个，在对话页查看"
     },
     "settingsView": {
       "memoryFiles_one": "{{count}} 个文件",
@@ -6375,7 +6381,8 @@
         "works": "可以用",
         "fails": "用不了",
         "notTried": "还没试过",
-        "off": "已关闭"
+        "off": "已关闭",
+        "starting": "还在启动"
       },
       "why": {
         "unreachable": "连不上。",
@@ -6385,7 +6392,13 @@
         "identity": "服务器换过了。",
         "timedOut": "太久没有回应。",
         "noStart": "启动不了。",
-        "other": "出错了。"
+        "other": "出错了。",
+        "notRunning": "这个程序没有在本机打开。",
+        "signIn": "它需要你登录。",
+        "netBlocked": "它的地址在本机或内网里。",
+        "noProgram": "这台电脑上找不到它的程序。",
+        "noFolder": "它要在一个文件夹里启动，但这个文件夹找不到或不能用。",
+        "badAddress": "它的地址不能用。"
       },
       "todo": {
         "unreachableServer": "服务器可能关机了，或者地址不对。",
@@ -6396,7 +6409,13 @@
         "identity": "如果是你重装的，重新信任就行。如果不是，可能有人冒充它；密码没有发出去。",
         "timedOut": "过一会儿再试。",
         "noStart": "看「详情」里的报错，或者让员工看看。",
-        "other": "请看「详情」。"
+        "other": "请看「详情」。",
+        "notRunning": "打开它就会自动接上。",
+        "signIn": "在浏览器里登录一次，之后员工就能用。",
+        "netBlocked": "在它的设置里打开「允许访问局域网或内网地址」并保存。",
+        "noProgram": "请安装这个程序，或者改正命令。",
+        "noFolder": "在它的设置里换一个文件夹。",
+        "badAddress": "请换一个地址。"
       },
       "logins": {
         "title": "只是存着的账号密码",
@@ -6470,7 +6489,9 @@
       "event": "自动触发",
       "update": "工作动态",
       "fromYou": "你",
-      "approval": "请示"
+      "approval": "请示",
+      "reviewReminder": "提醒：{{name}} 交的「{{title}}」还没有检查",
+      "reviewPassedUp": "{{name}} 交的「{{title}}」一直没有人检查，所以转到了这里"
     },
     "drafts": {
       "conflictTitle": "磁盘内容已更新 — 已保留你的草稿",
@@ -6708,16 +6729,11 @@
       "removeLegacyDemoDone": "已移除示例卡片。",
       "removeLegacyDemoFailed": "移除示例卡片失败。",
       "askChief": {
-        "openChatBtn": "打开{{label}}对话",
-        "pausedBadge": "已暂停",
-        "pausedBanner": "{{name}} 已暂停。请先恢复，再派任务或开始对话。",
         "pausedToast": "{{name}} 已暂停，请先恢复再发消息。",
-        "resumeBtn": "恢复运行",
+        "resumeBtn": "恢复",
         "resumedToast": "{{name}} 已恢复工作。",
         "resumeFailed": "没能恢复 {{name}}。",
         "chipSummaryShort": "今天做了什么，卡在哪里",
-        "chipEventRuleShort": "任务失败告警规则",
-        "chipSharedSoulShort": "检查公司约定",
         "sentButOpenFailed": "已发给 {{name}}，但聊天窗口没能打开。",
         "chipCodeTaskShort": "修改代码并测试",
         "chipWriteDocShort": "写一份文档",
@@ -6729,14 +6745,6 @@
         "chipCodeTask": "安排研发工程师在隔离分支完成本次代码修改、运行本地单测并汇总变更记录提交评审。",
         "chipQuickChatShort": "大家在忙什么",
         "chipQuickChat": "简要告诉我目前各位员工都在忙什么，有没有人处于空闲状态。",
-        "modeAssignTask": "交办任务",
-        "modeDirectChat": "直接对话",
-        "modeDispatchHint": "进度和结果会显示在首页，做完后由你确认或要求修改。",
-        "modeChatHint": "直接打开和「{{name}}」的聊天，不会在首页生成任务卡片。",
-        "switchToDispatchHint": "切换为「交办任务」",
-        "sendAssignTask": "派任务",
-        "modeToggleAria": "派任务还是聊天",
-        "emptySubmitTip": "请先写要做什么",
         "disabledNoMessageTooltip": "请先写要做什么。",
         "finishSentence": "请先把这句话补充完整，再发送。",
         "titleWriteDoc": "写文档：",
@@ -6744,7 +6752,17 @@
         "titlePlanWeek": "一周安排：",
         "titleCodeTask": "改代码：",
         "titleSummary": "今天的进展：",
-        "titleQuickChat": "大家在忙什么："
+        "titleQuickChat": "大家在忙什么：",
+        "capsuleAria": "给{{label}}派活",
+        "capsulePlaceholder": "想让{{label}}做什么？",
+        "sendBtnAria": "发送",
+        "avatarMoveAria": "{{name}}，拖动可移动，双击回到底部正中，也可按方向键移动",
+        "avatarMoveAriaNoChief": "拖动可移动，双击回到底部正中，也可按方向键移动",
+        "pausedCapsule": "{{name}}已暂停",
+        "noChiefCapsule": "还没有{{label}}",
+        "addChiefBtn": "添加",
+        "offlineCannotSend": "当前已离线，连上后再发任务。",
+        "offlineCannotResume": "当前已离线，连上后再恢复{{name}}。"
       },
       "sampleCardBadge": "示例卡片",
       "bento": {
@@ -6814,7 +6832,7 @@
       "groupLeadership": "管理层",
       "groupUnassigned": "待编组",
       "expandRail": "展开公司花名册",
-      "collapseToRail": "折叠为头像轨",
+      "collapseToRail": "收成头像窄条",
       "hideSidebar": "隐藏侧栏",
       "needsAttentionSr": "项待处理",
       "channelsAndSquads": "频道与{{squad}}",
@@ -6829,7 +6847,8 @@
       "workingSection": "正在处理",
       "deletedConversationToast": "已删除「{{label}}」",
       "deletedConversationGeneric": "已删除对话",
-      "unreadSr": "有新消息"
+      "unreadSr": "有新消息",
+      "onlineCount": "{{count}} 人在线"
     },
     "topbar": {
       "toggleSidebar": "折叠/展开公司侧栏",
@@ -6909,7 +6928,9 @@
       "recentFiles": "最近的文件",
       "recentFilesFailed": "暂时列不出文件，请稍后再看。",
       "recentFilesEmpty": "还没有文件。这位员工做的文档、表格和幻灯片会出现在这里。",
-      "openChatsLabel": "当前聊天"
+      "openChatsLabel": "当前聊天",
+      "openSettings": "员工设置",
+      "tabChats": "对话"
     },
     "whatsNew": {
       "pill": "更新说明",
@@ -6919,24 +6940,6 @@
       "openWizard": "启动向导",
       "openGitHub": "在 GitHub 查看完整双语更新日志"
     },
-    "quotas": {
-      "pillLabel": "模型额度",
-      "showBar": "显示状态栏",
-      "lowCount": "{{count}} 项偏低",
-      "activeCount": "{{count}} 家在线",
-      "check": "查看"
-    },
-    "statusBarMode": {
-      "title": "底部模型额度状态条",
-      "description": "设置底部状态条的显示策略：全视图常驻、仅项目工作区显示，或隐藏。",
-      "menuAria": "模型额度状态条显示模式",
-      "always": "始终显示",
-      "projectsOnly": "仅项目视图",
-      "hidden": "隐藏",
-      "descriptionEnabled_one": "设置 {{count}} 家已启用 AI 模型厂商剩余额度的展示方式：始终显示、仅在项目视图显示，或收纳于侧边栏额度胶囊中。",
-      "descriptionEnabled_other": "设置 {{count}} 家已启用 AI 模型厂商剩余额度的展示方式：始终显示、仅在项目视图显示，或收纳于侧边栏额度胶囊中。",
-      "descriptionStandalone": "设置底部状态栏的展示方式：始终显示、仅在项目视图显示，或隐藏。在「设置 → AI 程序」中启用外部工具后，会显示外部额度与侧边栏额度按钮。"
-    },
     "shell": {
       "switchClassic": "切换回经典窄图标轨",
       "switchCompanyMode": "切换到公司模式",
@@ -6944,12 +6947,13 @@
       "switchEngineeringTip": "切换到编码 IDE（公司员工任务将在后台继续运行）",
       "contextDrawerFallbackTitle": "侧栏详情加载异常",
       "topbarFallback": "顶栏加载异常",
-      "contextDrawerFallbackDesc": "当前工作区与终端仍在正常运行，可重试或关闭此侧栏。"
+      "contextDrawerFallbackDesc": "当前工作区与终端仍在正常运行，可重试或关闭此侧栏。",
+      "rightSidebarAria": "工作区侧栏"
     },
     "evidence": {
       "badgeVerified": "已核验{{ratio}}",
       "badgePartial": "部分核验{{ratio}}",
-      "badgeUngrounded": "未落地{{ratio}}",
+      "badgeUngrounded": "原文里没有{{ratio}}",
       "badgeUnverified": "待核验",
       "cardProvenance": "可查原文",
       "cardEvidenceLinked": "已附出处",
@@ -6957,8 +6961,8 @@
       "sectionTitle": "原文出处",
       "loading": "正在加载原文出处…",
       "notFound": "未找到对应的可信产物记录。",
-      "filterGrounded": "已落地",
-      "filterUngrounded": "未落地",
+      "filterGrounded": "原文里有",
+      "filterUngrounded": "原文里没有",
       "noMatchingSpans": "当前筛选条件下暂无匹配项。",
       "notInSource": "原文中未找到",
       "numberDiffers": "陈述写的是 {{claim}}，原文写的是 {{source}}。",
@@ -6976,7 +6980,7 @@
       "snapshotTruncated": "这里只保留了前 256 KiB。要看后面的内容，请点「在编辑器中定位」。",
       "snapshotTruncatedWeb": "这里只保留了网页正文的前 256 KiB。",
       "openWebFailed": "无法在浏览器中打开该网页。",
-      "noGroundedPassage": "当前选中项无匹配的原文片段。",
+      "noGroundedPassage": "原文里没有和它对应的段落。",
       "inspectSource": "查看原文高亮",
       "memoryFilterAria": "按有没有出处筛选",
       "memoryGrounded": "有出处",
@@ -6999,7 +7003,7 @@
       "alignmentGreater": "范围匹配",
       "alignmentLesser": "局部匹配",
       "alignmentFuzzy": "近似匹配",
-      "alignmentUngrounded": "未落地",
+      "alignmentUngrounded": "原文里没有",
       "slideNumber": "幻灯片 {{n}}",
       "slideIntro": "简介",
       "openWebSource": "打开来源网页",
@@ -7302,7 +7306,8 @@
       },
       "folderSnapshot": {
         "noChangesToRollbackTooltip": "上次保存后没有改动，不用恢复。"
-      }
+      },
+      "chatWorkersAria": "正在运行的协作者（{{count}}）"
     },
     "inlineRewrite": {
       "contextMenu": "AI 行内改写…",
@@ -7380,7 +7385,6 @@
       "appearance": {
         "appIconDescWindows": "选择任务栏和窗口切换器中显示的应用图标。"
       },
-      "statusBarEngineeringHint": "仅在工程模式或紧凑状态栏中显示。",
       "linear": {
         "description": "Linear 在 Pelago 中的用法、设置清单、技能与提示示例。",
         "notConnectedTitle": "连接 Linear 以启用 Linear 技能",
@@ -7483,36 +7487,18 @@
       "pip": {
         "enableTitle": "不抢焦点画中画（PiP）员工监控",
         "enableDesc": "AI 员工执行受控浏览器或桌面自动化时，在右下角显示不抢焦点的悬浮预览，支持一键急停与接管操作。"
-      }
+      },
+      "statusBarEngineeringOnlyHint": "仅在工程模式有效。"
     },
     "cmdJ": {
-      "statusBarAlwaysTitle": "状态栏：始终显示底部状态条",
-      "statusBarAlwaysDesc": "在所有视图保留底部状态条（胶囊 Dock / 悬浮胶囊 / 紧凑条），随时查看当前工作区与已启用模型状态。",
-      "statusBarProjectsTitle": "状态栏：仅在项目工作区显示",
-      "statusBarProjectsDesc": "简报、员工工位与组织图隐藏状态条，通过左栏底部胶囊随时查看额度。",
-      "statusBarHiddenTitle": "状态栏：隐藏（改用左栏额度胶囊）",
-      "statusBarHiddenDesc": "全视图隐藏底部状态条，保留左栏底部「模型额度」胶囊一键展开。",
       "toggleShellTitle": "切换壳层布局（公司工作台 / 经典图标轨）",
       "toggleShellDesc": "在左侧的员工列表和一列窄图标之间切换。",
       "whatsNewTitle": "查看本版更新说明（What’s New）",
       "whatsNewDesc": "离线浏览内置的中英双语 Pelago 版本变更摘要。",
-      "quotaStyleDockTitle": "额度条形态：圆角胶囊 Dock",
-      "quotaStyleDockDesc": "在底部外托盘以圆角悬浮胶囊呈现当前工作区与已启用模型状态。",
-      "quotaStyleFloatingTitle": "额度条形态：悬浮磨砂胶囊",
-      "quotaStyleFloatingDesc": "左下角悬浮毛玻璃额度胶囊，不占用底部纵向高度。",
-      "quotaStyleCompactTitle": "额度条形态：经典紧凑条",
-      "quotaStyleCompactDesc": "使用高密度 24px 经典通栏模型额度状态条。",
-      "statusBarHiddenSimpleTitle": "状态栏：隐藏底部状态栏",
-      "statusBarHiddenSimpleDesc": "在所有页面隐藏底部状态栏，可随时通过「视图 → 外观」或 Ctrl+K 重新开启。",
-      "statusBarProjectsSimpleDesc": "在简报、员工工位和组织架构页隐藏底部栏，仅在代码项目中显示。",
-      "companyStatusBarDockTitle": "公司模式状态栏：胶囊托盘",
-      "companyStatusBarFloatingTitle": "公司模式状态栏：悬浮胶囊",
-      "companyStatusBarCompactTitle": "公司模式状态栏：紧凑底栏",
-      "quotaStyleCompactStandaloneDesc": "使用经典高密度 24px 全宽底部状态栏。",
-      "quotaStyleDockCountDesc_one": "将 {{count}} 家已启用厂商的模型额度以悬浮圆角胶囊呈现于底部托盘。",
-      "quotaStyleDockCountDesc_other": "将 {{count}} 家已启用厂商的模型额度以悬浮圆角胶囊呈现于底部托盘。",
-      "quotaStyleDockStandaloneDesc": "将公司模式状态栏以悬浮圆角胶囊显示在底部（在「设置 → AI 程序」中启用外部工具后，会自动显示对应额度）。",
-      "quotaStyleFloatingStandaloneDesc": "在左下角以紧凑磨砂悬浮胶囊展示状态，不占用底部栏高度。"
+      "quotaShowTitle": "显示模型额度",
+      "quotaShowDesc": "在左侧栏底部显示简洁的模型额度卡片。",
+      "quotaHideTitle": "隐藏模型额度",
+      "quotaHideDesc": "隐藏模型额度卡片，可随时在 设置 → 外观 重新开启。"
     },
     "founder": {
       "pendingApproval": "改名已提交，等待批准。",
@@ -7579,7 +7565,155 @@
       "needsYou": {
         "inspect": "查看详情"
       },
-      "summaryFailedSchedules": "{{bots}} 位员工 · {{failed}} 项自动工作没有完成"
+      "summaryFailedSchedules": "{{bots}} 位员工 · {{failed}} 项自动工作没有完成",
+      "decisions": {
+        "action": {
+          "details": "查看详情",
+          "openSession": "查看会话",
+          "reply": "回复",
+          "reviewPlan": "看方案",
+          "reviewRequest": "查看申请",
+          "reviewResult": "查看结果",
+          "view": "查看"
+        },
+        "actor": {
+          "agent": "编程会话",
+          "schedule": "定时任务",
+          "system": "Pelago"
+        },
+        "ago": {
+          "days": "{{count}} 天前",
+          "hours": "{{count}} 小时前",
+          "justNow": "刚刚",
+          "minutes": "{{count}} 分钟前"
+        },
+        "allDialogDesc": "按类型排列，等得最久的在前；做好的任务在最后，新的在前。",
+        "allDialogTitle": "全部等我拍板（{{count}}）",
+        "approvalDialogTitle": "处理批准申请",
+        "category": {
+          "approve": "待批准",
+          "reply": "等回复",
+          "stuck": "已卡住"
+        },
+        "categoryEmpty": "这类事项已处理完",
+        "empty": "没有等你拍板的事",
+        "filterAria": "按类型筛选",
+        "loadFailed": "没能读取待办",
+        "loadMore": "继续显示（还有 {{remaining}} 件）",
+        "loading": "正在读取待办…",
+        "openChat": "打开对话",
+        "partialLoadFailed": "没能读取部分待办。",
+        "tab": {
+          "all": "全部"
+        },
+        "title": "等我拍板",
+        "viewAll": "查看全部",
+        "botItemDialogDesc": "看看 {{name}} 问了什么，直接在这里回答。",
+        "noLongerWaiting": "这件事已经处理好了，不用你再回答。",
+        "workflowDialogTitle": "工作流程等你决定",
+        "approvalDialogDesc": "看完申请再决定。"
+      },
+      "emergencyStop": {
+        "stopLabel": "停止自动运行"
+      },
+      "results": {
+        "allResults": "全部结果",
+        "col": {
+          "employee": "员工",
+          "file": "交付文件",
+          "outcome": "结果",
+          "task": "任务",
+          "time": "时间"
+        },
+        "digestDialogSubtitle": "每日简报",
+        "doneCount": "完成 {{count}} 件",
+        "empty": "还没有任务结果",
+        "emptyHint": "任务做完后，可以在这里直接打开文件。",
+        "failedCount": "失败 {{count}} 件",
+        "loadFailed": "没能读取任务结果",
+        "loading": "正在读取任务结果…",
+        "noFileAria": "没有文件",
+        "openFileAria": "打开 {{name}}",
+        "partialLoadFailed": "有些任务结果没能读取",
+        "statusDone": "已完成",
+        "statusFailed": "失败",
+        "systemActor": "Pelago",
+        "timeToday": "今天 {{time}}",
+        "timeYesterday": "昨天 {{time}}",
+        "title": "昨天至今",
+        "multiFileLabel": "{{name}} 等 {{count}} 个文件",
+        "openFailed": "没能打开这个结果，请再试一次。",
+        "inlineText": "文字内容",
+        "statusReview": "待验收"
+      },
+      "spend": {
+        "allEstimatedNote": "金额按用量估算，实际以服务商账单为准。",
+        "anomaly": {
+          "budgetCheck": "请到模型路由中心查看预算设置",
+          "budgetNear": "{{name}} 预算快用完了",
+          "budgetReached": "{{name}} 已达到预算上限",
+          "budgetUsedPct": "已用预算 {{pct}}%",
+          "openModels": "模型路由中心",
+          "scheduleFailed": "{{name}} 连续失败 {{count}} 次",
+          "scheduleMeta": "定时任务",
+          "scheduleMetaWithBot": "定时任务 · {{bot}}",
+          "spendSpike": "昨天比前天多花了 {{diff}}",
+          "spendSpikeHonest": "只有每日总额，无法确定是哪项任务。",
+          "viewTask": "查看任务",
+          "yesterdayTasks": "昨天的任务"
+        },
+        "attentionHeading": "需要留意",
+        "dailyDetails": "每日明细",
+        "dailyDialogDesc": "按本地日期统计本周与上周的每日花费（美元）。",
+        "dailyDialogTitle": "每日花费明细",
+        "day": {
+          "fri": "周五",
+          "mon": "周一",
+          "sat": "周六",
+          "sun": "周日",
+          "thu": "周四",
+          "tue": "周二",
+          "wed": "周三"
+        },
+        "deltaFlat": "与上周同期持平",
+        "deltaLess": "比上周同期少 {{diff}}",
+        "deltaMore": "比上周同期多 {{diff}}",
+        "empty": "还没有花费记录",
+        "last7dFallback": "近 7 天",
+        "lastWeek": "上周",
+        "legacyFallbackNote": "当前主机版本仅支持近 7 天合计，更新主机后可查看每日明细。",
+        "legacyTotalLine": "近 7 天合计：{{usd}}",
+        "loadFailed": "没能读取花费与异常",
+        "loading": "正在读取花费与异常…",
+        "noAnomalies": "没有异常",
+        "openFullModels": "去模型路由中心看完整账单",
+        "partialEstimatedNote": "其中约 {{usd}} 为估算金额。",
+        "subscriptionExtraLine": "包月套餐用了 {{count}} 次，不计金额",
+        "subscriptionOnlyLine": "包月套餐用了 {{count}} 次，不计金额",
+        "table": {
+          "day": "日期",
+          "notes": "说明",
+          "subCalls": "包月套餐用了 {{count}} 次",
+          "unpricedCalls": "{{count}} 次未设价"
+        },
+        "thisWeek": "本周",
+        "title": "花费与异常",
+        "today": "今天",
+        "unpricedHonestNote": "有 {{count}} 次调用未配置模型价格，未计入美元总额。"
+      },
+      "offline": {
+        "empty": "当前已离线，连上后显示",
+        "cachedNotice": "当前已离线，显示上次读取的数据"
+      },
+      "schedules": {
+        "title": "定时任务",
+        "all": "全部 {{count}} 个",
+        "open": "自动化",
+        "empty": "还没有定时任务。",
+        "off": "已关闭",
+        "switchAria": "按时运行 {{name}}",
+        "switchFailed": "没能切换，请再试一次。"
+      }
     },
     "warroom": {
       "rosterAria": "频道成员",
@@ -7655,40 +7789,13 @@
       "fileZoneDepartmentNamed": "部门文件 · {{name}}",
       "fileZoneTranscripts": "完整回复",
       "fileSpillTranscriptTag": "完整回复",
-      "fullReplySavedNotice": "完整回复已保存至 {{path}}"
+      "fullReplySavedNotice": "完整回复已保存至 {{path}}",
+      "tabItems": "事项"
     },
     "quotaBar": {
-      "styleTitle": "额度状态条形态",
-      "styleDesc": "自由选择底部状态条在公司工作台中的展示形态（圆角胶囊 Dock、悬浮磨砂胶囊或经典紧凑条）。",
-      "styleDock": "圆角胶囊 Dock",
-      "styleFloating": "悬浮磨砂胶囊",
-      "styleCompact": "经典紧凑条",
-      "badgeRecommended": "默认推荐",
-      "badgeCompactHeight": "省纵向高度",
-      "badgeDense": "高密度",
-      "quietTitle": "折叠空闲噪点项",
-      "quietDesc": "在 Dock 模式下，无待办或未连接远端主机时自动隐藏「本地」与「一切就绪」标签。",
-      "unitToggleAria": "额度百分比口径：{{label}}",
-      "unitRemaining": "显示剩余 %",
-      "unitUsed": "显示已用 %",
-      "inactiveHint": "选择任一形态将切换至公司模式，改动立即生效。",
       "modelFabric": "模型路由中心",
-      "styleDescEnabled": "选择 {{count}} 家已启用模型厂商的额度条在公司工作台中的展示样式（底部托盘、悬浮胶囊或紧凑栏）。",
-      "styleDescStandalone": "选择公司工作台底部状态栏的展示样式（底部托盘、悬浮胶囊或紧凑栏）。在「设置 → AI 程序」中启用外部工具后，这里会显示对应额度。",
-      "activeBots": "{{count}} 员工就绪",
-      "workingBots": "{{working}} 执行中 · {{total}} 在线",
-      "delegationsActive": "{{count}} 协作中",
-      "delegationsIdle": "暂无协作",
-      "workspacesCount": "{{count}} 工作区",
-      "approvalsCount": "{{count}} 待审批",
-      "diskSpace": "磁盘空间",
-      "pulseAria": "公司实时状态",
-      "openOrgTip": "打开组织架构",
-      "openInboxTip": "打开简报与待办收件箱",
-      "openWorkspacesTip": "切换至项目工作区",
-      "openModelsTip": "打开模型路由与分级策略",
-      "quickCommandTip": "打开快速搜索与命令",
-      "modelFabricDockShort": "模型路由中心"
+      "openModelsTip": "打开模型路由中心",
+      "activeBots": "{{count}} 员工就绪"
     },
     "org": {
       "viewModeAria": "组织架构视图模式",
@@ -7818,6 +7925,10 @@
         "reviewerBadge": "复核：{{model}}"
       },
       "efficiency": {
+        "avgHours": "平均 {{hours}} 小时完成",
+        "avgDays": "平均 {{days}} 天完成",
+        "counting": "正在统计任务…",
+        "notCounted": "这里只知道最近的任务，所以没有总数。",
         "kpiAwaitingOwner": "等你验收",
         "kpiAwaitingReview": "等验收",
         "awaitingOwnerSub": "其中 {{count}} 个等你",
@@ -8256,7 +8367,8 @@
       "clearFilters": "清空筛选",
       "removeCard": "移除卡片",
       "removeFailed": "移除卡片失败。",
-      "renderErrorTitle": "卡片渲染异常"
+      "renderErrorTitle": "卡片渲染异常",
+      "showMore": "继续显示（还有 {{count}} 张）"
     },
     "digest": {
       "askChiefBtn": "问{{label}}接下来做什么",
@@ -8544,7 +8656,8 @@
       "approvedBoundaryNotice": "已批准：{{summary}}",
       "rejectedBoundaryNotice": "已驳回：{{summary}}",
       "managerApprovedBoundaryNotice": "{{name}} 已批准：{{summary}}",
-      "managerRejectedBoundaryNotice": "{{name}} 已驳回：{{summary}}"
+      "managerRejectedBoundaryNotice": "{{name}} 已驳回：{{summary}}",
+      "noChatAgentAvailable": "还没有可用的 AI 服务或聊天工具。"
     },
     "modelFabric": {
       "title": "模型路由中心：已接入的 AI 模型",
@@ -9122,7 +9235,7 @@
       "bpBriefingFlow": "分头收集 → 确认都已完成 → 整理简报 → 存入共享大脑",
       "bpAuditTitle": "核对数据并列出异常",
       "bpAuditSummary": "员工从数据里提取数字，逐个核对原文，对不上就重做一次。由你确认后才发布。",
-      "bpAuditFlow": "分析师 (extract_grounded) -> 零未落地门 ↻2 -> 创始人审批",
+      "bpAuditFlow": "摘出数字 → 核对原文 → 你来批准",
       "roleScout": "查资料的员工",
       "roleBuilder": "写代码的员工",
       "roleReviewer": "负责检查的员工",
@@ -9252,13 +9365,13 @@
       "onFailPause": "暂停待审（input-required）",
       "onFailStop": "立即终止并标记失败",
       "minGroundingRate": "至少多少内容要有出处（0–1）",
-      "maxUngrounded": "允许最大未落地条数",
+      "maxUngrounded": "最多允许几条原文里没有",
       "shellGateGovernanceNote": "按默认的审批设置，流程里要运行检查命令时，开始前需要你批准。导入的流程默认是关闭的。",
       "recentRuns": "近期运行",
       "noRunsYet": "用左边的模板建好一条并运行后，这里会显示每一步的进度。",
       "dryRunTag": "模拟运行",
       "backToRuns": "全部运行",
-      "gatesPassedCount": "通过 {{n}} 项检查",
+      "gatesPassedCount": "通过 {{count}} 项检查",
       "pause": "暂停",
       "pauseRequested": "已请求在步骤边界暂停。",
       "cancelRun": "取消",
@@ -9383,7 +9496,7 @@
       "importDesc": "导入别人分享的流程文件（.pelago-pipeline.json）。文件里的密钥会自动去掉，定时默认关闭。",
       "chooseBlueprintFile": "选择 .pelago-pipeline.json 文件",
       "importPastePlaceholder": "或直接粘贴 `.pelago-pipeline.json` 内容...",
-      "nodeCountBadge": "{{n}} 个节点",
+      "nodeCountBadge": "{{count}} 个节点",
       "scheduleDisarmedBadge": "定时已默认关闭",
       "importSecretsRedacted": "已自动去掉文件里的 {{n}} 处密钥或本机路径。",
       "importShellGateWarning": "这条流程会在你的电脑上运行命令。请先看清楚下面的内容，再允许导入。",
@@ -9513,7 +9626,7 @@
       "snapshotDiscarded": "已放弃这些改动",
       "diffLoadFailed": "无法加载工作区差异预览。",
       "missingWorktreeNotice": "这次运行用来改代码的临时副本已经归档或移除了。",
-      "changedFilesCount": "共 {{n}} 个变更文件",
+      "changedFilesCount": "共 {{count}} 个变更文件",
       "snapshotConflicts": "原文件夹有 {{n}} 个文件发生外部修改：{{files}}",
       "hideDiff": "收起差异预览",
       "showDiff": "展开差异预览",
@@ -9601,14 +9714,14 @@
       "exportReportFailed": "导出运行报告失败。",
       "gateReason": {
         "jsonPassed": "检查已通过。",
-        "jsonMissingKeys": "缺少必填字段：{{keys}}",
+        "jsonMissingKeys": "结果里缺少：{{keys}}",
         "jsonFailed": "结果不符合要求，检查未通过。",
         "shellSkippedDryRun": "演练模式：跳过了检查命令（未运行）。",
-        "shellNoTestCommand": "未在当前工作区识别到常见测试命令，请填写自定义 testCommand 参数。",
-        "shellOverrideForbidden": "仅桌面端创始人直接启动的运行允许覆盖自定义测试命令。",
-        "shellInvalidOverride": "自定义测试命令不合法：禁止包含命令串联、重定向或变量展开符号。",
+        "shellNoTestCommand": "在这个工作区里没有找到测试命令。请在启动流程时填写。",
+        "shellOverrideForbidden": "只有你在这台电脑上亲自启动的运行，才能使用自己填写的测试命令。",
+        "shellInvalidOverride": "这条测试命令不能用：只能填一条命令，不能带重定向或变量。",
         "shellPassed": "检查命令通过了。",
-        "shellTimedOut": "检查命令超时了（{{ms}}ms）。",
+        "shellTimedOut": "检查命令超过 {{seconds}} 秒没有做完，已停止。",
         "shellFailed": "检查命令没通过：{{detail}}",
         "awaitingApproval": "等待人工审批：{{title}}",
         "approved": "已批准",
@@ -9618,7 +9731,10 @@
         "groundingSummaryFailed": "无法统计出处核对结果。",
         "groundingPassed": "已通过 · {{total}} 条里有 {{grounded}} 条找到出处（{{pct}}%）",
         "groundingFailed": "出处核对没有通过：{{detail}}",
-        "shellFailedPlain": "检查命令没通过。"
+        "shellFailedPlain": "检查命令没通过。",
+        "jsonFailedWhy": "结果不符合要求：{{detail}}",
+        "shellNotRun": "检查命令没能运行。",
+        "groundingFailedPlain": "出处核对没有通过。"
       },
       "importErrorInvalidJson": "流程蓝图 JSON 语法无效。",
       "importErrorNotObject": "流程蓝图根节点必须为 JSON 对象。",
@@ -9859,7 +9975,65 @@
         "waitsAfterCheck": "有一项检查没有通过，停下来等你决定",
         "waitsAfterRounds": "检查了 {{count}} 次都没有通过，停下来等你决定",
         "nextToolNotUsed": "可以让员工把这一步再做一次，也可以停止这次运行。员工没用工具写出来的内容不会采用。",
-        "toolNotUsed": "有一个必须用的工具没有用上，停下来等你决定"
+        "toolNotUsed": "有一个必须用的工具没有用上，停下来等你决定",
+        "notYetMet": "第 {{round}} 轮之后还没有达到要求。",
+        "askedAgain": "你要求再做一轮。",
+        "roundsUsedUp": "允许的次数都用完了，仍然没有通过。"
+      },
+      "gatesPassedCount_one": "通过 {{count}} 项检查",
+      "gatesPassedCount_other": "通过 {{count}} 项检查",
+      "nodeCountBadge_one": "{{count}} 个节点",
+      "nodeCountBadge_other": "{{count}} 个节点",
+      "changedFilesCount_one": "共 {{count}} 个变更文件",
+      "changedFilesCount_other": "共 {{count}} 个变更文件",
+      "checkFail": {
+        "join": "{{first}}；{{rest}}",
+        "oneOfTotal": "{{total}} 条里有 {{count}} 条和原文对不上",
+        "someOfTotal": "{{total}} 条里有 {{count}} 条和原文对不上",
+        "oneClaim": "有 {{count}} 条和原文对不上",
+        "someClaims": "有 {{count}} 条和原文对不上",
+        "noneMatch": "没有一条和原文对得上",
+        "shareOnly": "只有 {{pct}}% 和原文对得上",
+        "notAllMatch": "有些内容和原文对不上",
+        "withMinShare": "{{what}}（至少要有 {{pct}}% 对得上）",
+        "withMaxCount": "{{what}}（最多允许 {{max}} 条）",
+        "noClaims": "没有可以核对的内容",
+        "fewClaims": "只有 {{count}} 条内容，至少要 {{min}} 条",
+        "fewClaimsOne": "只有 {{count}} 条内容，至少要 {{min}} 条",
+        "badFormat": "结果的格式不符合要求",
+        "sourceChanged": "原文件后来改过：{{names}}",
+        "sourceChangedPlain": "原文件后来改过",
+        "sourceGone": "原文件找不到了：{{names}}",
+        "sourceGonePlain": "有原文件找不到了",
+        "fieldShare": "和原文对得上的比例",
+        "fieldUngrounded": "和原文对不上的条数",
+        "fieldGrounded": "和原文对得上的条数",
+        "fieldClaims": "内容的条数",
+        "fieldSourceCheck": "出处核对的结果",
+        "fieldRound": "轮次",
+        "fieldResult": "结果正文",
+        "fieldPassed": "是否合格",
+        "fieldOwn": "「{{name}}」",
+        "yes": "是",
+        "no": "否",
+        "equal": "{{field}}必须是“{{value}}”",
+        "notEqual": "{{field}}不能是“{{value}}”",
+        "oneOf": "{{field}}必须是其中之一：{{value}}",
+        "noneOf": "{{field}}不能是其中任何一个：{{value}}",
+        "contains": "{{field}}里必须有“{{value}}”",
+        "startsWith": "{{field}}必须以“{{value}}”开头",
+        "form": "{{field}}的写法不符合要求",
+        "more": "{{field}}必须大于 {{value}}",
+        "atLeast": "{{field}}至少要 {{value}}",
+        "less": "{{field}}必须小于 {{value}}",
+        "atMost": "{{field}}最多只能 {{value}}",
+        "missing": "缺少{{field}}",
+        "mustBeEmpty": "{{field}}必须是空的",
+        "notPassed": "没有标为合格",
+        "butIs": "{{rule}}（现在是 {{actual}}）",
+        "anyOf": "至少要满足一条：{{list}}",
+        "claimDiffers": "{{claim}}（{{difference}}）",
+        "thenClaims": "{{first}}。{{rest}}"
       }
     },
     "a2a": {
@@ -10486,7 +10660,7 @@
       "filterAll": "全部",
       "filterVerified": "已核验",
       "filterPartial": "部分核验",
-      "filterUngrounded": "未锚定",
+      "filterUngrounded": "原文里没有",
       "producerDirect": "直连模式",
       "producerBot": "AI 员工",
       "producerPipeline": "流程",
@@ -10558,7 +10732,11 @@
       "diagnosticsReadyDescription": "脱敏诊断文件已就绪（{{size}}）。可在本地打开审查，或在 Pelago GitHub 提交问题。",
       "diagnosticsOpenedDescription": "已打开诊断文件（{{size}}）。可将相关片段附到 Pelago GitHub Issue 中，或丢弃该临时文件。",
       "openGitHubIssue": "前往 GitHub 提交问题",
-      "searchOverviewDescription": "本地隐私状态与脱敏诊断日志包。"
+      "searchOverviewDescription": "本地隐私状态与脱敏诊断日志包。",
+      "searchKeyword": {
+        "bundle": "诊断包",
+        "logs": "日志"
+      }
     },
     "blindReview": {
       "title": "盲审隔离模式（屏蔽第三方插件记忆）",
@@ -10629,7 +10807,8 @@
       "platformMac": "macOS 本地桌面控制",
       "platformWindows": "Windows 桌面 UI 自动化",
       "statusDisabled": "已停用",
-      "statusEnabled": "已启用"
+      "statusEnabled": "已启用",
+      "platformOther": "本机桌面自动化"
     },
     "deepLink": {
       "botAccessRequestBlocked": "请在「设置 → 高级」中开启云端兼容模式，以审核云端员工访问请求。",
@@ -11140,6 +11319,7 @@
       "tierAttentionCount": "等你决定 ({{count}})",
       "tierItemsCount": "最新进展 ({{count}})",
       "settleAll": "全部标为已读 ({{count}})",
+      "settleListed": "把列出的结果标为已读（{{count}}）",
       "settleAllTooltip": "把最新进展全部标为已读，等你决定的事会留着 (Ctrl/Cmd+Shift+S)",
       "settledAllToast": "已把 {{count}} 条进展标为已读，等你决定的事还在。",
       "settledOneToast": "已标记该进展为已读。",
@@ -11201,7 +11381,9 @@
     "mcp": {
       "lostLoginDetail": "Pelago 在本机未找到该工具已保存的登录信息或密钥，请在 Pelago 中重新登录或重新填写密钥。",
       "unreadableLoginDetail": "Pelago 无法在这台电脑上读取该工具已保存的登录信息或密钥，请在「连接的工具」里重新登录或重新填写密钥。",
-      "emptyHint": "连接工具（MCP）后，员工就能直接用它干活，例如查数据库、读写文档或操作设计软件。点右侧「添加工具」开始连接。"
+      "emptyHint": "连接工具（MCP）后，员工就能直接用它干活，例如查数据库、读写文档或操作设计软件。点右侧「添加工具」开始连接。",
+      "folder": "在哪个文件夹里启动",
+      "folderHint": "只有要从某个文件夹读取设置的工具才需要填，其他留空。"
     },
     "chat": {
       "permissionAskDesc": "改文件或执行命令前先问你",
@@ -11391,7 +11573,7 @@
       "policyModel": "公司设置不允许在这里使用 {{chosen}}，这个聊天改用 {{used}}。",
       "policyNoModel": "公司设置不允许使用 {{chosen}}，已接入的其他模型也都不允许。请在「模型路由中心」调整。",
       "employeeAway": "这个聊天的员工已被暂停或已不在，所以每一步都会先问你。",
-      "toolsAway": "这次连不上这些已接入的工具：{{names}}",
+      "toolsAway": "当时没接上：{{names}}。没用到就不用管。",
       "tooManyImages": "一次最多发 {{count}} 张图片，多出来的没有发送。"
     },
     "suggestions": {
@@ -11665,7 +11847,14 @@
         "openTeam": "打开团队",
         "openEmployee": "打开员工",
         "openSettings": "打开设置",
-        "openApproval": "打开审批"
+        "openApproval": "打开审批",
+        "openAgents": "去安装查看",
+        "openAccounts": "去登录",
+        "openModelRouting": "打开模型路由中心",
+        "openEmployeeSettings": "打开员工设置",
+        "openSharedTools": "打开共用工具",
+        "openServices": "重新登录",
+        "openTools": "查看工具"
       },
       "subject": {
         "eventRule": "事件规则「{{name}}」",
@@ -11676,7 +11865,11 @@
         "department": "部门「{{name}}」",
         "employee": "员工「{{name}}」",
         "delegation": "委派任务「{{name}}」",
-        "approval": "审批单「{{name}}」"
+        "approval": "审批单「{{name}}」",
+        "modelRouting": "模型路由中心",
+        "externalTool": "外部工具「{{name}}」",
+        "webService": "共用接口「{{name}}」",
+        "sharedServer": "共用服务器「{{name}}」"
       },
       "problem": {
         "eventRuleMissingEmployee": "指派的员工已不在，触发时不会有人处理。",
@@ -11700,7 +11893,26 @@
         "dbIntegrityFailed": "检测到数据损坏，部分记录可能读不出来或存不进去，建议尽快备份。",
         "dbForeignKeyFailed": "部分关联记录对不上，个别列表或操作可能会出错。",
         "dbSchemaNewer": "这份数据来自更新版本的 Pelago，当前版本可能没法正常读写，建议升级后再用。",
-        "staleWorkflowGateApproval": "这个流程已经结束，这张审批批了也没用。"
+        "staleWorkflowGateApproval": "这个流程已经结束，这张审批批了也没用。",
+        "automationMissingModel": "选用的模型已停用或不在模型路由中心，到点会失败。",
+        "automationInvalidNextRun": "算不出下次执行时间，到点不会启动。",
+        "workflowStepMissingModel": "步骤「{{step}}」选用的模型已停用或不在模型路由中心，跑到这里会失败。",
+        "workflowInvalidNextRun": "算不出下次定时时间，不会按计划启动。",
+        "pausedEmployeeBlocksWork": "已暂停，名下 {{count}} 项定时任务或工作流暂时不会跑。",
+        "employeeProgramMissingMany": "没安装，影响 {{count}} 位员工干活。",
+        "employeeProgramMissingOne": "没安装，员工「{{employee}}」没法干活。",
+        "employeeNotSignedInMany": "没登录，影响 {{count}} 位员工。",
+        "employeeNotSignedInOne": "没登录，员工「{{employee}}」没法干活。",
+        "employeeModelMissingMany": "模型已停用或删除，影响 {{count}} 位员工。",
+        "employeeModelMissingOne": "模型已停用或删除，员工「{{employee}}」没法干活。",
+        "employeeProviderNoKeyMany": "没有可用密钥，影响 {{count}} 位员工。",
+        "employeeProviderNoKeyOne": "没有可用密钥，员工「{{employee}}」发不出请求。",
+        "companyToolMcpFailed": "上次检查失败或需要重新登录，员工暂时用不了。",
+        "companyToolApiFailed": "缺少密钥或上次检查失败，员工调不通。",
+        "companyToolServerFailed": "缺少登录信息或上次连接失败，员工连不上。",
+        "companyToolGoogleDisconnected": "账号已断开，重新登录后员工才能继续用。",
+        "employeeToolSignInRequiredNamed": "外部工具「{{tool}}」需要重新登录，目前用不了。",
+        "employeeToolSignInRequired": "绑定的外部工具需要重新登录，目前用不了。"
       },
       "dbArea": {
         "company-org": "公司与团队数据",
@@ -11775,6 +11987,121 @@
       "detailId": "任务编号",
       "detailModel": "模型",
       "detailFiles": "改动的文件"
+    },
+    "nativeChat": {
+      "composer": {
+        "referenceCount_one": "{{count}} 条引用",
+        "referenceCount_other": "{{count}} 条引用"
+      }
+    },
+    "help": {
+      "docs": "使用文档",
+      "github": "GitHub 主页",
+      "restartConfirmTitle": "重启 Pelago？",
+      "restartConfirmDesc": "正在做的事会停下。重新打开后，点“恢复”就能接着做。",
+      "restarting": "正在重启 Pelago…",
+      "restartFailed": "无法重启 Pelago。"
+    },
+    "quotaCard": {
+      "titleRemaining": "剩余额度",
+      "titleUsed": "已用额度",
+      "titleEmpty": "模型额度",
+      "groupAria": "模型额度",
+      "topbarEntry": "额度",
+      "moreCount": "还有 {{count}} 个",
+      "moreActionsAria": "更多额度操作",
+      "hideAction": "隐藏模型额度",
+      "hiddenToast": "模型额度已隐藏，可在 设置 → 外观 中重新开启。",
+      "openSettings": "设置",
+      "visibleServices": "显示的服务",
+      "exhaustedShort": "已用完",
+      "runningLow": "即将用完",
+      "loading": "读取中…",
+      "unavailable": "读不到",
+      "retry": "重试",
+      "retrying": "重试中…",
+      "signedOut": "没登录",
+      "signIn": "去登录",
+      "payAsYouGo": "按量付费",
+      "balanceLabel": "余额",
+      "insufficientBalance": "余额不足",
+      "emptyText": "还没有模型服务",
+      "addService": "添加服务",
+      "resetsNow": "即将恢复",
+      "resetsTodayShort": "{{time}} 恢复",
+      "resetsAtTitle": "{{time}} 恢复",
+      "viewQuota": "查看模型额度",
+      "alertLow": "查看模型额度，{{name}} 即将用完",
+      "alertExhausted": "查看模型额度，{{name}} 已用完",
+      "ariaMetricRemaining": "{{window}} 剩余 {{percent}}%",
+      "ariaMetricUsed": "{{window}} 已用 {{percent}}%",
+      "settingTitle": "显示模型额度",
+      "settingDesc": "在左侧栏底部显示简洁的模型额度卡片。",
+      "noQuotaNote": "已接入的服务没有额度信息"
+    },
+    "colleagueReply": {
+      "kind": {
+        "reply": "回复",
+        "help": "求助",
+        "failed": "没做成",
+        "corrected": "更正"
+      },
+      "afterReply": "收到回复后",
+      "waitingFor": "等 {{name}} 回复…",
+      "continuing": "接着：",
+      "expand": "展开全文",
+      "collapse": "收起",
+      "spokenReply": "{{name}} 的回复",
+      "spokenHelp": "{{name}} 的求助",
+      "spokenFailed": "{{name}} 没做成的回报",
+      "spokenCorrected": "{{name}} 的更正",
+      "jumpToOrigin": "跳到原消息：{{preview}}",
+      "superseded": "已更正，见下方",
+      "canceled": "已取消，不再等 {{name}}",
+      "imagePlaceholder": "[图片]",
+      "unanswered": {
+        "endedQuestion": "{{name}} 没有回答这个问题。",
+        "endedHandoff": "{{name}} 没有接下这件事。",
+        "endedHandoffKept": "{{name}} 已看到交接但还没有回复，这件事仍由 {{name}} 处理。",
+        "failed": "{{name}} 出错了，没有回答：{{reason}}",
+        "failedNoReason": "{{name}} 出错了，没有回答。",
+        "failedContinues": "{{name}} 因错误暂停，额度恢复后会自动继续处理。",
+        "failedContinuesReason": "{{name}} 因错误暂停（{{reason}}），额度恢复后会自动继续处理。",
+        "paused": "{{name}} 在看到前已被暂停。",
+        "deleted": "{{name}} 在看到前已被删除。",
+        "newChat": "{{name}} 在看到前开启了新对话。",
+        "withdrawn": "这件事在 {{name}} 看到前已被撤回。",
+        "chatDeleted": "{{name}} 的对话在看到前已被删除。",
+        "unpaired": "{{name}} 所在的电脑在回复前已断开连接。",
+        "notStarted": "{{name}} 的对话没有启动，还没看到这条消息。",
+        "notStartedReason": "{{name}} 的对话没有启动（{{reason}}），还没看到这条消息。"
+      }
+    },
+    "taskDone": {
+      "title": "{{name}} 做好了：{{title}}",
+      "open": "看结果"
+    },
+    "toolNeeds": {
+      "timedOut": "{{name}} 没有及时回应。",
+      "other": "{{name}} 用不了。",
+      "unreachable": "{{name}} 连不上。",
+      "starting": "{{name}} 还在启动，稍后自动接上。",
+      "toSignIn": "去登录",
+      "notRunning": "{{name}} 没有打开，打开后会自动接上。",
+      "keyRefused": "{{name}} 不接受现在的密钥。",
+      "openSettings": "打开设置",
+      "signIn": "{{name}} 需要登录。",
+      "noStartWhy": "{{name}} 启动不了：{{why}}",
+      "keyMissing": "{{name}} 还没有填密钥。",
+      "noStart": "{{name}} 启动不了。",
+      "identity": "{{name}} 换了一台服务器在回应。",
+      "otherWhy": "{{name}} 用不了：{{why}}",
+      "signedIn": "{{name}} 已登录。",
+      "netBlocked": "{{name}} 的地址在本机或内网里。请在设置里打开「允许访问局域网或内网地址」。",
+      "noProgramWhy": "这台电脑上找不到 {{name}} 的程序：{{why}}",
+      "noProgram": "这台电脑上找不到 {{name}} 的程序。",
+      "noFolder": "{{name}} 要在一个文件夹里启动，但这个文件夹找不到或不能用。",
+      "badAddress": "{{name}} 的地址不能用，请换一个。"
     }
   },
   "crashReport": {
@@ -11978,7 +12305,9 @@
         "allEmployees": "全部员工",
         "outcome": "结果",
         "allOutcomes": "全部结果",
-        "time": "时间"
+        "time": "时间",
+        "host": "主机",
+        "allHosts": "所有主机"
       },
       "clearFilters": "清空筛选",
       "todayLabel": "今日汇总",
@@ -12484,7 +12813,7 @@
     "verifyAction": "核验演示文稿",
     "preflightPassed": "编译前检查通过（共 {{slides}} 页，{{citations}} 条溯源引用）",
     "preflightBlocked": "编译前检查拦截：发现 {{errors}} 处错误",
-    "ungroundedNumberError": "第 {{slideId}} 页包含未落地数值 {{value}}，未在已核验来源中找到",
+    "ungroundedNumberError": "第 {{slideId}} 页的数字 {{value}} 在核对过的原文里没有",
     "visualQaPassed": "视觉质检通过（{{score}}/100，门槛 >= {{threshold}}）",
     "visualQaFailed": "视觉质检未达标（{{score}}/100，门槛 >= {{threshold}}）",
     "visualQaDegraded": "视觉质检已降级：{{reason}}",

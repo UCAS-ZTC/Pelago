@@ -77,7 +77,7 @@ export async function retireMembers(
   for (const message of messages) {
     const threadKey = message.threadId ?? ''
     if (message.author.kind === 'owner' || message.fromItems || message.fromReports) {
-      latestRootByThread.set(threadKey, message.id)
+      latestRootByThread.set(threadKey, message.rootRequestId ?? message.id)
     }
   }
   for (const { sessionId } of leaving) {

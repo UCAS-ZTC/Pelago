@@ -173,7 +173,9 @@ export const electronControlledBrowserBridge: ControlledBrowserHostBridge = {
       currentUrl: page.win.webContents.getURL() || page.currentUrl,
       pageTitle: page.pageTitle,
       challengeDetected: page.challengeDetected,
-      element: ref ? (page.elementsByRef.get(ref) ?? null) : null
+      element: ref ? (page.elementsByRef.get(ref) ?? null) : null,
+      filledIn: page.filledIn,
+      hasMoneyWords: page.hasMoneyWords
     }
   },
 

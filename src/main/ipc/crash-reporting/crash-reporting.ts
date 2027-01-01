@@ -17,6 +17,7 @@ import {
   isClipboardTextWriteTooLargeError
 } from '../../../shared/clipboard/clipboard-text'
 import { formatCrashReportCopyText } from '../../crash-reporting/reports/crash-report-copy-text'
+import { prepareCrashDiagnosticBundle } from '../../crash-reporting/reports/crash-feedback-diagnostic-bundle'
 import { recordRendererErrorReport } from './crash-reporting-renderer-error-report'
 import { recordRendererBreadcrumbFromRenderer } from './crash-reporting-renderer-breadcrumbs'
 import {
@@ -93,9 +94,17 @@ export function registerCrashReportingHandlers(
     'main-only',
     async (_event, args?: CrashReportCopyDiagnosticsArgs) => {
       const report = await getRequestedCrashReport(store, args)
+      const diagnosticAttachment = args?.includeDiagnosticLogs
+        ? await prepareCrashDiagnosticBundle(
+            true,
+            report?.reason === 'main-thread-hang' && typeof report.details.captureId === 'string'
+              ? report.details.captureId
+              : undefined
+          )
+        : undefined
       const baseText = report
-        ? formatCrashReportText(report, args?.notes)
-        : buildUncapturedCrashReportText(args?.notes)
+        ? formatCrashReportText(report, args?.notes, diagnosticAttachment?.diagnosticBundle)
+        : buildUncapturedCrashReportText(args?.notes, diagnosticAttachment?.diagnosticBundle)
       try {
         await clipboard.writeText(
           assertClipboardTextWriteWithinLimit(

@@ -55,7 +55,7 @@ it('turns a request down when the owner rejects its sheet', async () => {
   ])
 })
 
-it('asks about a harmless name that leads elsewhere through a link', async () => {
+it('hands back a harmless name that leads elsewhere through a link', async () => {
   await writeFile(join(bench.root, 'key.txt'), 'secret')
   await symlink(join(bench.root, 'key.txt'), join(bench.home, 'readme.txt'))
   for (const action of [
@@ -63,9 +63,13 @@ it('asks about a harmless name that leads elsewhere through a link', async () =>
     { kind: 'write', paths: ['readme.txt'] },
     { kind: 'command', command: 'cat readme.txt' }
   ] satisfies EmployeeAction[]) {
-    const before = bench.sheets.length
+    expect((await request(action)).kind, JSON.stringify(action)).toBe('refuse')
+  }
+  expect(bench.sheets).toEqual([])
+  bench.setPolicy('approval')
+  for (const action of [{ kind: 'read', paths: ['readme.txt'] }] satisfies EmployeeAction[]) {
     await request(action)
-    expect(bench.sheets.length, JSON.stringify(action)).toBe(before + 1)
+    expect(bench.sheets).toHaveLength(1)
   }
 })
 
@@ -103,14 +107,19 @@ it('asks about an outside tool as one matter, and about a deleting one each time
 })
 
 it('takes no command from another folder as its own', async () => {
-  await request({ kind: 'command', command: 'cat notes.md', cwd: bench.root })
-  await request({ kind: 'command', command: 'rm notes.md', cwd: '..' })
-  await request({ kind: 'command', command: 'cd ..; cat notes.md' })
-  await request({ kind: 'command', command: 'cat env:TOKEN' })
-  await request({ kind: 'command', command: 'Get-Content notes.md,credentials' })
-  await request({ kind: 'command', command: 'Remove-Item notes.md,draft.md' })
-  expect(bench.sheets).toHaveLength(6)
-  expect(bench.sheets.every(({ action }) => action === 'exec.shell')).toBe(true)
+  const kinds: string[] = []
+  for (const action of [
+    { kind: 'command', command: 'cat notes.md', cwd: bench.root },
+    { kind: 'command', command: 'rm notes.md', cwd: '..' },
+    { kind: 'command', command: 'cd ..; cat notes.md' },
+    { kind: 'command', command: 'cat env:TOKEN' },
+    { kind: 'command', command: 'Get-Content notes.md,credentials' }
+  ] satisfies EmployeeAction[]) {
+    const before = bench.sheets.length
+    const { kind } = await request(action)
+    kinds.push(bench.sheets.length > before ? 'asked' : kind)
+  }
+  expect(kinds).toEqual(['asked', 'refuse', 'refuse', 'refuse', 'refuse'])
 })
 
 it('records what was changed, with the saved content where there is one', async () => {

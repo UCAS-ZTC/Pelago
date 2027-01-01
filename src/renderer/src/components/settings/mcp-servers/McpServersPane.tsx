@@ -31,7 +31,7 @@ import {
   mcpAgentNames,
   mcpAgentsSummary,
   mcpServerLine,
-  mcpServerNeedsSignIn,
+  mcpServerOffersSignIn,
   mcpServerStatus,
   mcpServerTitle,
   mcpWorkspacesSummaryText
@@ -122,7 +122,7 @@ export function McpServersPane({
         summary={summary(server)}
         onOpen={() => onOpenServer(server.id, title)}
         onSignIn={
-          mcpServerNeedsSignIn(server)
+          mcpServerOffersSignIn(server, problems[server.id])
             ? () => setSigningIn({ id: server.id, name: server.name, detail: server.detail })
             : undefined
         }

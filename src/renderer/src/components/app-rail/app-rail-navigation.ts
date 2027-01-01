@@ -152,6 +152,10 @@ export function runLeftSidebarToggle(store: RailNavigationStore, toggleSidebar: 
   if (invokePelagoLeftSidebarToggle()) {
     return
   }
+  if (store.getState().activeView === 'settings') {
+    navigateFromRail(() => activateWorkspacesRailItem(store))
+    return
+  }
   if (getEffectivePelagoWorkspaceTier() === 'pro' && store.getState().activeView === 'terminal') {
     togglePelagoIdeLeftOpen()
     return

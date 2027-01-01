@@ -17,13 +17,20 @@ import { automationRunOperationId } from '../launch/automation-run-operation'
 import type { AutomationRunCompletionObservation } from './run-completion-watcher'
 import { tuiAgentDisplayName } from '../../../shared/agent-launch/catalog/tui-agent-display-names'
 
+const LONGEST_TURN_MS = 6 * 60 * 60 * 1000
+const LATE_READ_MS = 60_000
+
+export { observeWholeAutomationChatRun } from './runtime-chat-run-whole'
+
 /** `sentByRun`: the run sent its prompt into an existing or new chat itself, under its run-derived
  *  message id, rather than through a launch that leaves a receipt. */
 export async function observeAutomationChatRun(
   runtime: OrcaRuntimeService,
   run: AutomationRun,
   signal: AbortSignal,
-  sentByRun = false
+  sentByRun = false,
+  /** The run goes on in the turn this message opened. */
+  continuedBy?: string
 ): Promise<AutomationRunCompletionObservation> {
   await runtime.ensureStructuredAgentSessionHost()
   const host = getStructuredAgentSessionHost()
@@ -34,9 +41,11 @@ export async function observeAutomationChatRun(
   const receipt = readAutomationRunReceipt(store, run)
   const agent =
     tuiAgentDisplayName(store.getConversation(run.chatSessionId)?.provider ?? 'Agent') ?? 'Agent'
-  const messageId = sentByRun
-    ? automationRunOperationId(run, 'run-message')
-    : receipt?.kind === 'chat' && receipt.sessionId === run.chatSessionId && receipt.accepted
+  const messageId = continuedBy
+    ? continuedBy
+    : sentByRun
+      ? automationRunOperationId(run, 'run-message')
+      : receipt?.kind === 'chat' && receipt.sessionId === run.chatSessionId && receipt.accepted
       ? receipt.messageId
       : null
   if (!messageId) {
@@ -46,6 +55,14 @@ export async function observeAutomationChatRun(
     }
   }
   const sessionId = run.chatSessionId
+  // The time a request waited for a yes is not the employee's: the turn after it has its own six hours. A run taken up
+  // late, after a restart, still gets the time to read what is already there.
+  const deadlineMs = continuedBy
+    ? LONGEST_TURN_MS
+    : Math.max(
+        LATE_READ_MS,
+        (run.dispatchedAt ?? run.createdAt) + LONGEST_TURN_MS - Date.now()
+      )
   return new Promise((resolve, reject) => {
     let release: (() => void) | undefined
     let stopTurnEnds: (() => void) | undefined
@@ -86,7 +103,7 @@ export async function observeAutomationChatRun(
           status: 'dispatch_failed',
           error: `${agent} did not report a result within 6 hours. Open the chat before running again.`
         }),
-      Math.max(1, (run.dispatchedAt ?? run.createdAt) + 6 * 60 * 60 * 1000 - Date.now())
+      deadlineMs
     )
     // Keys and reads start when called, so a later turn id cannot change an earlier hint's answer.
     const interest = async (): Promise<string> => {

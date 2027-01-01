@@ -1,0 +1,1236 @@
+{
+  "standaloneDefs": {
+    "a2aToolNames": [
+      "a2a_list_peers",
+      "a2a_delegate"
+    ],
+    "a2aTools": [
+      {
+        "name": "a2a_list_peers",
+        "description": "List owner-registered external A2A partner teams, their health status, and published skills. Never accepts raw URLs; only owner-registered peers are visible.",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "refresh_peer_id": {
+              "type": "string",
+              "description": "Optional registered peer_id to live-probe for updated Agent Card skills before returning."
+            }
+          }
+        }
+      },
+      {
+        "name": "a2a_delegate",
+        "description": "Delegate a bounded cross-team request to an owner-registered external A2A peer (by peer_id). Outbound payloads are automatically scrubbed of secrets and local file paths; remote replies are treated strictly as untrusted external data.",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "peer_id": {
+              "type": "string",
+              "description": "Registered external A2A peer ID from `a2a_list_peers` (never a raw URL)."
+            },
+            "prompt": {
+              "type": "string",
+              "description": "Clear, self-contained cross-team request (must NOT contain secrets or tokens)."
+            },
+            "skill_id": {
+              "type": "string",
+              "description": "Optional remote skill ID published by the peer Agent Card."
+            },
+            "context_json": {
+              "type": "string",
+              "description": "Optional JSON object string with structured request parameters for the remote skill."
+            },
+            "timeout_seconds": {
+              "type": "integer",
+              "description": "Optional request timeout in seconds (5 to 180, default 60)."
+            }
+          },
+          "required": [
+            "peer_id",
+            "prompt"
+          ]
+        }
+      }
+    ],
+    "approvalRequestTool": {
+      "name": "approval_request",
+      "description": "Ask your manager (or the owner) for a one-task exception: either to skip a blocking workflow/grounding/review step (`skip-step`) or to use an outside tool/service/server blocked by your permissions (`use-tool`). Never use this for hard safety boundaries (reading secrets, bypassing DLP/sandbox, changing governance mode, or non-owner triggers).",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "skip-step",
+              "use-tool"
+            ],
+            "description": "`skip-step` asks to skip a blocking step/gate on this task; `use-tool` asks to use a blocked tool, saved service, server, MCP server, or partner team for this task."
+          },
+          "what": {
+            "type": "string",
+            "description": "Exact name or ID of the blocking step/gate or blocked tool/service/server."
+          },
+          "why": {
+            "type": "string",
+            "description": "Brief explanation of why this task needs the exception."
+          }
+        },
+        "required": [
+          "kind",
+          "what",
+          "why"
+        ]
+      }
+    },
+    "serverRunSeconds": {
+      "default": 120,
+      "max": 600
+    }
+  },
+  "groupPredicates": [
+    {
+      "name": "vault_list_credentials",
+      "isVault": true,
+      "isVaultProxy": false,
+      "isServer": false,
+      "isA2a": false,
+      "isCollab": false,
+      "isReadOnlyCollab": false
+    },
+    {
+      "name": "vault_http_request",
+      "isVault": true,
+      "isVaultProxy": true,
+      "isServer": false,
+      "isA2a": false,
+      "isCollab": false,
+      "isReadOnlyCollab": false
+    },
+    {
+      "name": "server_run",
+      "isVault": true,
+      "isVaultProxy": false,
+      "isServer": true,
+      "isA2a": false,
+      "isCollab": false,
+      "isReadOnlyCollab": false
+    },
+    {
+      "name": "server_copy",
+      "isVault": true,
+      "isVaultProxy": false,
+      "isServer": true,
+      "isA2a": false,
+      "isCollab": false,
+      "isReadOnlyCollab": false
+    },
+    {
+      "name": "a2a_list_peers",
+      "isVault": false,
+      "isVaultProxy": false,
+      "isServer": false,
+      "isA2a": true,
+      "isCollab": true,
+      "isReadOnlyCollab": true
+    },
+    {
+      "name": "a2a_delegate",
+      "isVault": false,
+      "isVaultProxy": false,
+      "isServer": false,
+      "isA2a": true,
+      "isCollab": true,
+      "isReadOnlyCollab": false
+    },
+    {
+      "name": "approval_decide",
+      "isVault": false,
+      "isVaultProxy": false,
+      "isServer": false,
+      "isA2a": false,
+      "isCollab": true,
+      "isReadOnlyCollab": false
+    },
+    {
+      "name": "approval_request",
+      "isVault": false,
+      "isVaultProxy": false,
+      "isServer": false,
+      "isA2a": false,
+      "isCollab": true,
+      "isReadOnlyCollab": false
+    },
+    {
+      "name": "im_send_file",
+      "isVault": false,
+      "isVaultProxy": false,
+      "isServer": false,
+      "isA2a": false,
+      "isCollab": true,
+      "isReadOnlyCollab": false
+    },
+    {
+      "name": "company_tool_add",
+      "isVault": false,
+      "isVaultProxy": false,
+      "isServer": false,
+      "isA2a": false,
+      "isCollab": true,
+      "isReadOnlyCollab": false
+    },
+    {
+      "name": "company_overview",
+      "isVault": false,
+      "isVaultProxy": false,
+      "isServer": false,
+      "isA2a": false,
+      "isCollab": true,
+      "isReadOnlyCollab": true
+    },
+    {
+      "name": "run_history",
+      "isVault": false,
+      "isVaultProxy": false,
+      "isServer": false,
+      "isA2a": false,
+      "isCollab": true,
+      "isReadOnlyCollab": true
+    },
+    {
+      "name": "automation_emergency_stop",
+      "isVault": false,
+      "isVaultProxy": false,
+      "isServer": false,
+      "isA2a": false,
+      "isCollab": true,
+      "isReadOnlyCollab": false
+    },
+    {
+      "name": "unknown_tool",
+      "isVault": false,
+      "isVaultProxy": false,
+      "isServer": false,
+      "isA2a": false,
+      "isCollab": false,
+      "isReadOnlyCollab": false
+    }
+  ],
+  "collabSessionSelections": {
+    "boundPersonaDefault": [
+      "workspace_list",
+      "code_task_start",
+      "code_branch_inspect",
+      "artifact_inspect",
+      "a2a_list_peers",
+      "a2a_delegate",
+      "approval_request",
+      "model_runs",
+      "model_stop"
+    ],
+    "boundPersonaPlan": [
+      "workspace_list",
+      "code_branch_inspect",
+      "artifact_inspect",
+      "a2a_list_peers",
+      "model_runs"
+    ],
+    "chiefNoChatApp": [
+      "delegation_dispatch",
+      "delegation_report",
+      "delegation_escalate",
+      "delegation_action",
+      "delegation_list",
+      "delegation_ask",
+      "delegation_answer",
+      "delegation_progress",
+      "approval_decide",
+      "approval_request",
+      "model_runs",
+      "model_stop",
+      "company_tool_add",
+      "company_overview",
+      "company_checkup",
+      "teammate_send",
+      "teammate_reply",
+      "dashboard_card_upsert",
+      "pipeline_list",
+      "pipeline_create",
+      "pipeline_run",
+      "pipeline_run_status",
+      "shared_memory_read",
+      "shared_memory_write",
+      "draft_email",
+      "workspace_list",
+      "code_task_start",
+      "code_branch_inspect",
+      "artifact_inspect",
+      "a2a_list_peers",
+      "a2a_delegate",
+      "subordinate_inspect",
+      "subordinate_write",
+      "governance_matrix",
+      "automation_create",
+      "automation_edit",
+      "automation_trial_accept",
+      "run_history",
+      "automation_emergency_stop"
+    ],
+    "leadNoSubordinates": [
+      "delegation_dispatch",
+      "delegation_report",
+      "delegation_escalate",
+      "delegation_action",
+      "delegation_list",
+      "delegation_ask",
+      "delegation_answer",
+      "delegation_progress",
+      "approval_decide",
+      "approval_request",
+      "model_runs",
+      "model_stop",
+      "company_tool_add",
+      "teammate_send",
+      "teammate_reply",
+      "dashboard_card_upsert",
+      "pipeline_list",
+      "pipeline_create",
+      "pipeline_run",
+      "pipeline_run_status",
+      "shared_memory_read",
+      "shared_memory_write",
+      "im_send_file",
+      "draft_email",
+      "workspace_list",
+      "code_task_start",
+      "code_branch_inspect",
+      "artifact_inspect",
+      "a2a_list_peers",
+      "a2a_delegate",
+      "subordinate_inspect",
+      "subordinate_write",
+      "governance_matrix",
+      "automation_create",
+      "automation_edit",
+      "automation_trial_accept",
+      "run_history"
+    ],
+    "leadWithSubordinates": [
+      "delegation_dispatch",
+      "delegation_report",
+      "delegation_escalate",
+      "delegation_action",
+      "delegation_list",
+      "delegation_ask",
+      "delegation_answer",
+      "delegation_progress",
+      "approval_decide",
+      "approval_request",
+      "model_runs",
+      "model_stop",
+      "company_tool_add",
+      "company_overview",
+      "teammate_send",
+      "teammate_reply",
+      "dashboard_card_upsert",
+      "pipeline_list",
+      "pipeline_create",
+      "pipeline_run",
+      "pipeline_run_status",
+      "shared_memory_read",
+      "shared_memory_write",
+      "im_send_file",
+      "draft_email",
+      "workspace_list",
+      "code_task_start",
+      "code_branch_inspect",
+      "artifact_inspect",
+      "a2a_list_peers",
+      "a2a_delegate",
+      "subordinate_inspect",
+      "subordinate_write",
+      "governance_matrix",
+      "automation_create",
+      "automation_edit",
+      "automation_trial_accept",
+      "run_history"
+    ],
+    "chiefLookAround": [],
+    "externalAutomationRun": [
+      "run_result"
+    ]
+  },
+  "lineLabelEdgeCases": [
+    [
+      "a2a_delegate",
+      [
+        {
+          "input": {
+            "peer_id": "partner-1"
+          },
+          "running": {
+            "verb": "running",
+            "target": "A2A · partner-1",
+            "title": "A2A · partner-1",
+            "command": false,
+            "filePath": null,
+            "fullCommand": null,
+            "commandDetail": null,
+            "commandLanguage": null
+          },
+          "completed": {
+            "verb": "ran",
+            "target": "A2A · partner-1",
+            "title": "A2A · partner-1",
+            "command": false,
+            "filePath": null,
+            "fullCommand": null,
+            "commandDetail": null,
+            "commandLanguage": null
+          },
+          "failed": {
+            "verb": "triedEdit",
+            "target": "A2A · partner-1",
+            "title": "A2A · partner-1",
+            "command": false,
+            "filePath": null,
+            "fullCommand": null,
+            "commandDetail": null,
+            "commandLanguage": null
+          }
+        },
+        {
+          "input": {
+            "peer_id": "  partner-1  ",
+            "skill_id": "   "
+          },
+          "running": {
+            "verb": "running",
+            "target": "A2A · partner-1",
+            "title": "A2A · partner-1",
+            "command": false,
+            "filePath": null,
+            "fullCommand": null,
+            "commandDetail": null,
+            "commandLanguage": null
+          },
+          "completed": {
+            "verb": "ran",
+            "target": "A2A · partner-1",
+            "title": "A2A · partner-1",
+            "command": false,
+            "filePath": null,
+            "fullCommand": null,
+            "commandDetail": null,
+            "commandLanguage": null
+          },
+          "failed": {
+            "verb": "triedEdit",
+            "target": "A2A · partner-1",
+            "title": "A2A · partner-1",
+            "command": false,
+            "filePath": null,
+            "fullCommand": null,
+            "commandDetail": null,
+            "commandLanguage": null
+          }
+        },
+        {
+          "input": {},
+          "running": {
+            "verb": "running",
+            "target": "",
+            "title": "",
+            "command": false,
+            "filePath": null,
+            "fullCommand": null,
+            "commandDetail": null,
+            "commandLanguage": null
+          },
+          "completed": {
+            "verb": "ran",
+            "target": "",
+            "title": "",
+            "command": false,
+            "filePath": null,
+            "fullCommand": null,
+            "commandDetail": null,
+            "commandLanguage": null
+          },
+          "failed": {
+            "verb": "triedEdit",
+            "target": "",
+            "title": "",
+            "command": false,
+            "filePath": null,
+            "fullCommand": null,
+            "commandDetail": null,
+            "commandLanguage": null
+          }
+        },
+        {
+          "input": "{\"peer_id\":\"partner-1\"}",
+          "running": {
+            "verb": "running",
+            "target": "{\"peer_id\":\"partner-1\"}",
+            "title": "{\"peer_id\":\"partner-1\"}",
+            "command": false,
+            "filePath": null,
+            "fullCommand": null,
+            "commandDetail": null,
+            "commandLanguage": null
+          },
+          "completed": {
+            "verb": "ran",
+            "target": "{\"peer_id\":\"partner-1\"}",
+            "title": "{\"peer_id\":\"partner-1\"}",
+            "command": false,
+            "filePath": null,
+            "fullCommand": null,
+            "commandDetail": null,
+            "commandLanguage": null
+          },
+          "failed": {
+            "verb": "triedEdit",
+            "target": "{\"peer_id\":\"partner-1\"}",
+            "title": "{\"peer_id\":\"partner-1\"}",
+            "command": false,
+            "filePath": null,
+            "fullCommand": null,
+            "commandDetail": null,
+            "commandLanguage": null
+          }
+        }
+      ]
+    ],
+    [
+      "a2a_list_peers",
+      [
+        {
+          "input": {},
+          "running": {
+            "verb": "listing",
+            "target": "External A2A Peers",
+            "title": "External A2A Peers",
+            "command": false,
+            "filePath": null,
+            "fullCommand": null,
+            "commandDetail": null,
+            "commandLanguage": null
+          },
+          "completed": {
+            "verb": "listed",
+            "target": "External A2A Peers",
+            "title": "External A2A Peers",
+            "command": false,
+            "filePath": null,
+            "fullCommand": null,
+            "commandDetail": null,
+            "commandLanguage": null
+          },
+          "failed": {
+            "verb": "triedList",
+            "target": "External A2A Peers",
+            "title": "External A2A Peers",
+            "command": false,
+            "filePath": null,
+            "fullCommand": null,
+            "commandDetail": null,
+            "commandLanguage": null
+          }
+        },
+        {
+          "input": {
+            "refresh_peer_id": "partner-1"
+          },
+          "running": {
+            "verb": "listing",
+            "target": "External A2A Peers",
+            "title": "External A2A Peers",
+            "command": false,
+            "filePath": null,
+            "fullCommand": null,
+            "commandDetail": null,
+            "commandLanguage": null
+          },
+          "completed": {
+            "verb": "listed",
+            "target": "External A2A Peers",
+            "title": "External A2A Peers",
+            "command": false,
+            "filePath": null,
+            "fullCommand": null,
+            "commandDetail": null,
+            "commandLanguage": null
+          },
+          "failed": {
+            "verb": "triedList",
+            "target": "External A2A Peers",
+            "title": "External A2A Peers",
+            "command": false,
+            "filePath": null,
+            "fullCommand": null,
+            "commandDetail": null,
+            "commandLanguage": null
+          }
+        }
+      ]
+    ],
+    [
+      "server_copy",
+      [
+        {
+          "input": {},
+          "running": {
+            "verb": "running",
+            "target": ": →",
+            "title": ": →",
+            "command": false,
+            "filePath": null,
+            "fullCommand": null,
+            "commandDetail": null,
+            "commandLanguage": null
+          },
+          "completed": {
+            "verb": "ran",
+            "target": ": →",
+            "title": ": →",
+            "command": false,
+            "filePath": null,
+            "fullCommand": null,
+            "commandDetail": null,
+            "commandLanguage": null
+          },
+          "failed": {
+            "verb": "triedEdit",
+            "target": ": →",
+            "title": ": →",
+            "command": false,
+            "filePath": null,
+            "fullCommand": null,
+            "commandDetail": null,
+            "commandLanguage": null
+          }
+        },
+        {
+          "input": {
+            "server": "build-box",
+            "direction": "from_server",
+            "from": "/srv/out/report-2026.csv",
+            "to": "downloads/"
+          },
+          "running": {
+            "verb": "running",
+            "target": "build-box: /srv/out/report-2026.csv → downloads/",
+            "title": "build-box: /srv/out/report-2026.csv → downloads/",
+            "command": false,
+            "filePath": null,
+            "fullCommand": null,
+            "commandDetail": null,
+            "commandLanguage": null
+          },
+          "completed": {
+            "verb": "ran",
+            "target": "build-box: /srv/out/report-2026.csv → downloads/",
+            "title": "build-box: /srv/out/report-2026.csv → downloads/",
+            "command": false,
+            "filePath": null,
+            "fullCommand": null,
+            "commandDetail": null,
+            "commandLanguage": null
+          },
+          "failed": {
+            "verb": "triedEdit",
+            "target": "build-box: /srv/out/report-2026.csv → downloads/",
+            "title": "build-box: /srv/out/report-2026.csv → downloads/",
+            "command": false,
+            "filePath": null,
+            "fullCommand": null,
+            "commandDetail": null,
+            "commandLanguage": null
+          }
+        }
+      ]
+    ],
+    [
+      "vault_list_credentials",
+      [
+        {
+          "input": {},
+          "running": {
+            "verb": "listing",
+            "target": "Credential Archive",
+            "title": "Credential Archive",
+            "command": false,
+            "filePath": null,
+            "fullCommand": null,
+            "commandDetail": null,
+            "commandLanguage": null
+          },
+          "completed": {
+            "verb": "listed",
+            "target": "Credential Archive",
+            "title": "Credential Archive",
+            "command": false,
+            "filePath": null,
+            "fullCommand": null,
+            "commandDetail": null,
+            "commandLanguage": null
+          },
+          "failed": {
+            "verb": "triedList",
+            "target": "Credential Archive",
+            "title": "Credential Archive",
+            "command": false,
+            "filePath": null,
+            "fullCommand": null,
+            "commandDetail": null,
+            "commandLanguage": null
+          }
+        }
+      ]
+    ],
+    [
+      "im_send_file",
+      [
+        {
+          "input": {
+            "path": "C:\\reports\\Q4.pdf",
+            "channel": "feishu"
+          },
+          "running": {
+            "verb": "running",
+            "target": "Q4.pdf → Feishu",
+            "title": "Q4.pdf → Feishu",
+            "command": false,
+            "filePath": null,
+            "fullCommand": null,
+            "commandDetail": null,
+            "commandLanguage": null
+          },
+          "completed": {
+            "verb": "ran",
+            "target": "Q4.pdf → Feishu",
+            "title": "Q4.pdf → Feishu",
+            "command": false,
+            "filePath": null,
+            "fullCommand": null,
+            "commandDetail": null,
+            "commandLanguage": null
+          },
+          "failed": {
+            "verb": "triedEdit",
+            "target": "Q4.pdf → Feishu",
+            "title": "Q4.pdf → Feishu",
+            "command": false,
+            "filePath": null,
+            "fullCommand": null,
+            "commandDetail": null,
+            "commandLanguage": null
+          }
+        },
+        {
+          "input": {
+            "path": "",
+            "channel": "telegram"
+          },
+          "running": {
+            "verb": "running",
+            "target": "file → Telegram",
+            "title": "file → Telegram",
+            "command": false,
+            "filePath": null,
+            "fullCommand": null,
+            "commandDetail": null,
+            "commandLanguage": null
+          },
+          "completed": {
+            "verb": "ran",
+            "target": "file → Telegram",
+            "title": "file → Telegram",
+            "command": false,
+            "filePath": null,
+            "fullCommand": null,
+            "commandDetail": null,
+            "commandLanguage": null
+          },
+          "failed": {
+            "verb": "triedEdit",
+            "target": "file → Telegram",
+            "title": "file → Telegram",
+            "command": false,
+            "filePath": null,
+            "fullCommand": null,
+            "commandDetail": null,
+            "commandLanguage": null
+          }
+        },
+        {
+          "input": {},
+          "running": {
+            "verb": "running",
+            "target": "file → IM",
+            "title": "file → IM",
+            "command": false,
+            "filePath": null,
+            "fullCommand": null,
+            "commandDetail": null,
+            "commandLanguage": null
+          },
+          "completed": {
+            "verb": "ran",
+            "target": "file → IM",
+            "title": "file → IM",
+            "command": false,
+            "filePath": null,
+            "fullCommand": null,
+            "commandDetail": null,
+            "commandLanguage": null
+          },
+          "failed": {
+            "verb": "triedEdit",
+            "target": "file → IM",
+            "title": "file → IM",
+            "command": false,
+            "filePath": null,
+            "fullCommand": null,
+            "commandDetail": null,
+            "commandLanguage": null
+          }
+        },
+        {
+          "input": {
+            "path": "report.pdf",
+            "channel": "slack"
+          },
+          "running": {
+            "verb": "running",
+            "target": "report.pdf → IM",
+            "title": "report.pdf → IM",
+            "command": false,
+            "filePath": null,
+            "fullCommand": null,
+            "commandDetail": null,
+            "commandLanguage": null
+          },
+          "completed": {
+            "verb": "ran",
+            "target": "report.pdf → IM",
+            "title": "report.pdf → IM",
+            "command": false,
+            "filePath": null,
+            "fullCommand": null,
+            "commandDetail": null,
+            "commandLanguage": null
+          },
+          "failed": {
+            "verb": "triedEdit",
+            "target": "report.pdf → IM",
+            "title": "report.pdf → IM",
+            "command": false,
+            "filePath": null,
+            "fullCommand": null,
+            "commandDetail": null,
+            "commandLanguage": null
+          }
+        },
+        {
+          "input": {
+            "path": "report.pdf",
+            "channel": "constructor"
+          },
+          "running": {
+            "verb": "running",
+            "target": "report.pdf → IM",
+            "title": "report.pdf → IM",
+            "command": false,
+            "filePath": null,
+            "fullCommand": null,
+            "commandDetail": null,
+            "commandLanguage": null
+          },
+          "completed": {
+            "verb": "ran",
+            "target": "report.pdf → IM",
+            "title": "report.pdf → IM",
+            "command": false,
+            "filePath": null,
+            "fullCommand": null,
+            "commandDetail": null,
+            "commandLanguage": null
+          },
+          "failed": {
+            "verb": "triedEdit",
+            "target": "report.pdf → IM",
+            "title": "report.pdf → IM",
+            "command": false,
+            "filePath": null,
+            "fullCommand": null,
+            "commandDetail": null,
+            "commandLanguage": null
+          }
+        }
+      ]
+    ],
+    [
+      "approval_decide",
+      [
+        {
+          "input": {
+            "proposal_id": "P-1",
+            "decision": "approve"
+          },
+          "running": {
+            "verb": null,
+            "target": "{\"proposal_id\":\"P-1\",\"decision\":\"approve\"}",
+            "title": "{\"proposal_id\":\"P-1\",\"decision\":\"approve\"}",
+            "command": false,
+            "filePath": null,
+            "fullCommand": null,
+            "commandDetail": null,
+            "commandLanguage": null
+          },
+          "completed": {
+            "verb": null,
+            "target": "{\"proposal_id\":\"P-1\",\"decision\":\"approve\"}",
+            "title": "{\"proposal_id\":\"P-1\",\"decision\":\"approve\"}",
+            "command": false,
+            "filePath": null,
+            "fullCommand": null,
+            "commandDetail": null,
+            "commandLanguage": null
+          },
+          "failed": {
+            "verb": null,
+            "target": "{\"proposal_id\":\"P-1\",\"decision\":\"approve\"}",
+            "title": "{\"proposal_id\":\"P-1\",\"decision\":\"approve\"}",
+            "command": false,
+            "filePath": null,
+            "fullCommand": null,
+            "commandDetail": null,
+            "commandLanguage": null
+          }
+        }
+      ]
+    ],
+    [
+      "approval_request",
+      [
+        {
+          "input": {
+            "kind": "skip-step",
+            "what": "review",
+            "why": "urgent"
+          },
+          "running": {
+            "verb": null,
+            "target": "{\"kind\":\"skip-step\",\"what\":\"review\",\"why\":\"urgent\"}",
+            "title": "{\"kind\":\"skip-step\",\"what\":\"review\",\"why\":\"urgent\"}",
+            "command": false,
+            "filePath": null,
+            "fullCommand": null,
+            "commandDetail": null,
+            "commandLanguage": null
+          },
+          "completed": {
+            "verb": null,
+            "target": "{\"kind\":\"skip-step\",\"what\":\"review\",\"why\":\"urgent\"}",
+            "title": "{\"kind\":\"skip-step\",\"what\":\"review\",\"why\":\"urgent\"}",
+            "command": false,
+            "filePath": null,
+            "fullCommand": null,
+            "commandDetail": null,
+            "commandLanguage": null
+          },
+          "failed": {
+            "verb": null,
+            "target": "{\"kind\":\"skip-step\",\"what\":\"review\",\"why\":\"urgent\"}",
+            "title": "{\"kind\":\"skip-step\",\"what\":\"review\",\"why\":\"urgent\"}",
+            "command": false,
+            "filePath": null,
+            "fullCommand": null,
+            "commandDetail": null,
+            "commandLanguage": null
+          }
+        }
+      ]
+    ],
+    [
+      "company_tool_add",
+      [
+        {
+          "input": {
+            "draft": {
+              "kind": "computer",
+              "name": "box"
+            }
+          },
+          "running": {
+            "verb": null,
+            "target": "{\"draft\":{\"kind\":\"computer\",\"name\":\"box\"}}",
+            "title": "{\"draft\":{\"kind\":\"computer\",\"name\":\"box\"}}",
+            "command": false,
+            "filePath": null,
+            "fullCommand": null,
+            "commandDetail": null,
+            "commandLanguage": null
+          },
+          "completed": {
+            "verb": null,
+            "target": "{\"draft\":{\"kind\":\"computer\",\"name\":\"box\"}}",
+            "title": "{\"draft\":{\"kind\":\"computer\",\"name\":\"box\"}}",
+            "command": false,
+            "filePath": null,
+            "fullCommand": null,
+            "commandDetail": null,
+            "commandLanguage": null
+          },
+          "failed": {
+            "verb": null,
+            "target": "{\"draft\":{\"kind\":\"computer\",\"name\":\"box\"}}",
+            "title": "{\"draft\":{\"kind\":\"computer\",\"name\":\"box\"}}",
+            "command": false,
+            "filePath": null,
+            "fullCommand": null,
+            "commandDetail": null,
+            "commandLanguage": null
+          }
+        }
+      ]
+    ],
+    [
+      "company_overview",
+      [
+        {
+          "input": {},
+          "running": {
+            "verb": "listing",
+            "target": "",
+            "title": "",
+            "command": false,
+            "filePath": null,
+            "fullCommand": null,
+            "commandDetail": null,
+            "commandLanguage": null
+          },
+          "completed": {
+            "verb": "listed",
+            "target": "",
+            "title": "",
+            "command": false,
+            "filePath": null,
+            "fullCommand": null,
+            "commandDetail": null,
+            "commandLanguage": null
+          },
+          "failed": {
+            "verb": "triedList",
+            "target": "",
+            "title": "",
+            "command": false,
+            "filePath": null,
+            "fullCommand": null,
+            "commandDetail": null,
+            "commandLanguage": null
+          }
+        }
+      ]
+    ],
+    [
+      "run_history",
+      [
+        {
+          "input": {
+            "time_range": "today"
+          },
+          "running": {
+            "verb": "listing",
+            "target": "{\"time_range\":\"today\"}",
+            "title": "{\"time_range\":\"today\"}",
+            "command": false,
+            "filePath": null,
+            "fullCommand": null,
+            "commandDetail": null,
+            "commandLanguage": null
+          },
+          "completed": {
+            "verb": "listed",
+            "target": "{\"time_range\":\"today\"}",
+            "title": "{\"time_range\":\"today\"}",
+            "command": false,
+            "filePath": null,
+            "fullCommand": null,
+            "commandDetail": null,
+            "commandLanguage": null
+          },
+          "failed": {
+            "verb": "triedList",
+            "target": "{\"time_range\":\"today\"}",
+            "title": "{\"time_range\":\"today\"}",
+            "command": false,
+            "filePath": null,
+            "fullCommand": null,
+            "commandDetail": null,
+            "commandLanguage": null
+          }
+        }
+      ]
+    ],
+    [
+      "automation_emergency_stop",
+      [
+        {
+          "input": {
+            "action": "status"
+          },
+          "running": {
+            "verb": null,
+            "target": "{\"action\":\"status\"}",
+            "title": "{\"action\":\"status\"}",
+            "command": false,
+            "filePath": null,
+            "fullCommand": null,
+            "commandDetail": null,
+            "commandLanguage": null
+          },
+          "completed": {
+            "verb": null,
+            "target": "{\"action\":\"status\"}",
+            "title": "{\"action\":\"status\"}",
+            "command": false,
+            "filePath": null,
+            "fullCommand": null,
+            "commandDetail": null,
+            "commandLanguage": null
+          },
+          "failed": {
+            "verb": null,
+            "target": "{\"action\":\"status\"}",
+            "title": "{\"action\":\"status\"}",
+            "command": false,
+            "filePath": null,
+            "fullCommand": null,
+            "commandDetail": null,
+            "commandLanguage": null
+          }
+        }
+      ]
+    ]
+  ],
+  "argsFromFileEdgeCases": {
+    "a2a_delegate_rawSpaces": {
+      "ok": true,
+      "value": {
+        "prompt": "  keep leading and trailing spaces\nline 2  "
+      }
+    },
+    "company_tool_add_wrappedDraft": {
+      "ok": true,
+      "value": {
+        "draft": {
+          "kind": "computer",
+          "name": "box"
+        }
+      }
+    },
+    "company_tool_add_wrappedDraftWithExtra": {
+      "ok": true,
+      "value": {
+        "draft": {
+          "kind": "computer",
+          "name": "box"
+        }
+      }
+    },
+    "company_tool_add_unwrappedObject": {
+      "ok": true,
+      "value": {
+        "draft": {
+          "kind": "computer",
+          "name": "box"
+        }
+      }
+    },
+    "company_tool_add_array": {
+      "ok": true,
+      "value": {
+        "draft": [
+          {
+            "kind": "computer"
+          }
+        ]
+      }
+    },
+    "server_copy_validObject": {
+      "ok": true,
+      "value": {
+        "server": "box",
+        "direction": "from_server",
+        "from": "/srv/a.csv",
+        "to": "a.csv"
+      }
+    },
+    "server_copy_arrayRejected": {
+      "ok": false,
+      "error": "The file given with --from must hold one request as a JSON object."
+    },
+    "noFromFileTools": [
+      [
+        "approval_decide",
+        {
+          "ok": false,
+          "error": "\"approval_decide\" takes nothing from a file."
+        }
+      ],
+      [
+        "approval_request",
+        {
+          "ok": false,
+          "error": "\"approval_request\" takes nothing from a file."
+        }
+      ],
+      [
+        "im_send_file",
+        {
+          "ok": false,
+          "error": "\"im_send_file\" takes nothing from a file."
+        }
+      ],
+      [
+        "vault_list_credentials",
+        {
+          "ok": false,
+          "error": "\"vault_list_credentials\" takes nothing from a file."
+        }
+      ],
+      [
+        "company_overview",
+        {
+          "ok": false,
+          "error": "\"company_overview\" takes nothing from a file."
+        }
+      ],
+      [
+        "run_history",
+        {
+          "ok": false,
+          "error": "\"run_history\" takes nothing from a file."
+        }
+      ],
+      [
+        "automation_emergency_stop",
+        {
+          "ok": false,
+          "error": "\"automation_emergency_stop\" takes nothing from a file."
+        }
+      ]
+    ]
+  },
+  "promotedLabelEdgeCases": {
+    "a2a_delegate_peerAndPrompt": "a2a_delegate(partner-1: Summarize)",
+    "a2a_delegate_promptOnly": "a2a_delegate(Summarize without peer)",
+    "a2a_delegate_peerOnly": "a2a_delegate(partner-1:)",
+    "a2a_delegate_empty": "a2a_delegate",
+    "server_copy_withArgs": "server_copy",
+    "server_copy_empty": "server_copy"
+  }
+}

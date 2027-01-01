@@ -178,23 +178,36 @@ export async function allowMcpAgentFile(
   ).agentFiles
 }
 
-/** What each server's check found, by server id; starts the servers, so once per page. */
+export type McpServerCheck = {
+  problems: Record<string, BotToolProblem>
+  /** The servers that really answered; absent from an older host, which cannot tell. */
+  answered?: string[]
+}
+
 /**
+ * What each server's check found, by server id.
  * `agent`: whose CLI runs the check (Claude Code or Codex; the host picks Claude Code otherwise).
- * `ids`: check only these servers. `requestId`: lets `cancelMcpServerProblems` end only this check.
+ * `ids`: check only these servers; with `ask` each of them is started or called now.
+ * `requestId`: lets `cancelMcpServerProblems` end only this check.
  */
-export async function readMcpServerProblems(
+export function checkMcpServers(
   target: RuntimeClientTarget,
-  scope: { agent?: string; ids?: readonly string[]; requestId?: string } = {}
-): Promise<Record<string, BotToolProblem>> {
-  const { agent, ids, requestId } = scope
-  const params = {
+  scope: { agent?: string; ids?: readonly string[]; ask?: true; requestId?: string } = {}
+): Promise<McpServerCheck> {
+  const { agent, ids, ask, requestId } = scope
+  return call<McpServerCheck>(target, 'problems', {
     ...(agent === 'claude' || agent === 'codex' ? { agent } : {}),
     ...(ids ? { ids } : {}),
+    ...(ask ? { ask } : {}),
     ...(requestId ? { requestId } : {})
-  }
-  return (await call<{ problems: Record<string, BotToolProblem> }>(target, 'problems', params))
-    .problems
+  })
+}
+
+export async function readMcpServerProblems(
+  target: RuntimeClientTarget,
+  scope: Omit<Parameters<typeof checkMcpServers>[1] & object, 'ask'> = {}
+): Promise<Record<string, BotToolProblem>> {
+  return (await checkMcpServers(target, scope)).problems
 }
 
 export function cancelMcpServerProblems(target: RuntimeClientTarget, requestId?: string): void {

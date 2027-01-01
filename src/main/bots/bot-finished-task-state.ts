@@ -10,6 +10,7 @@ import {
   shouldFoldFinishedTaskChat,
   type BotChatFinishedTask
 } from '../../shared/bots/bot-finished-task-chats'
+import { isArchivedChat } from '../../shared/bots/bot-archived-chats'
 import { latestLiveAgentStatusRowsByPaneKey } from '../../shared/agent-status/live-agent-status-rows'
 import type { PelagoDelegationStatus } from '../../shared/ztc-bots/pelago-delegation-contract'
 import { agentHookServer } from '../agent-hooks/server/agent-hook-server'
@@ -269,20 +270,17 @@ export async function annotateBotChatRowsWithFinishedTasks(
         : statusRow?.state === 'working'
           ? ('replying' as const)
           : ('idle' as const)
-    const folded =
-      !row.closed &&
-      shouldFoldFinishedTaskChat(
-        {
-          chatId: row.id,
-          ...(liveSessionId && liveSessionId !== row.id ? { liveSessionId } : {}),
-          home: row.home,
-          self: row.self,
-          live,
-          lastActiveAt: row.lastActivityAt,
-          finishedTask: finished
-        },
-        { now }
-      )
+    const candidate = {
+      chatId: row.id,
+      ...(liveSessionId && liveSessionId !== row.id ? { liveSessionId } : {}),
+      home: row.home,
+      self: row.self,
+      live,
+      lastActiveAt: row.lastActivityAt,
+      finishedTask: finished
+    }
+    const folded = !row.closed && shouldFoldFinishedTaskChat(candidate, { now })
+    const archived = !row.closed && isArchivedChat(candidate, { now })
     return {
       ...row,
       finishedTask: {
@@ -290,7 +288,8 @@ export async function annotateBotChatRowsWithFinishedTasks(
         status: finished.status,
         finishedAt: finished.finishedAt,
         folded
-      }
+      },
+      ...(archived ? { archived: true as const } : {})
     }
   })
 }

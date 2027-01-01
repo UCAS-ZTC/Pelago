@@ -131,6 +131,10 @@ export class ZtcEventsHost {
     return (await this.hasActiveStoreStrict()) ? this.store().listDispatchesKeyset(filter) : []
   }
 
+  async listFinishedDispatches(filter: Parameters<ZtcEventsRemote['listFinishedDispatches']>[0]): Promise<ZtcEventDispatchWithContext[]> {
+    return (await this.hasActiveStoreStrict()) ? this.store().listFinishedDispatches(filter) : []
+  }
+
   async listWakeBotNewChatDispatches(botId: string, limit?: number): Promise<ZtcWakeBotSessionDispatch[]> {
     return (await this.hasActiveStoreStrict()) ? this.store().listWakeBotNewChatDispatches(botId, limit) : []
   }

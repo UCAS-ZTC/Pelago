@@ -185,7 +185,7 @@ describe('the state', () => {
     expect(await rowOf('Charts')).toMatchObject({ state: 'works', detail: expect.stringMatching(/^args_\w+, env_/) })
     const broken = await storeCompanyTool(toolServerDraft({ by: 'command', command: 'no-such-program', args: [] }, { name: 'Broken' }), bench.context)
     await tryCompanyTool(broken, bench.context)
-    expect(await rowOf('Broken')).toMatchObject({ state: 'fails', problem: 'does_not_start', detail: expect.stringContaining('no-such-program') })
+    expect(await rowOf('Broken')).toMatchObject({ state: 'fails', problem: 'program_missing', detail: 'no-such-program' })
     await removeToolServer(broken.id, bench.store, bench.listFolder)
     expect((await table()).map(({ name }) => name)).toEqual(['Charts'])
   })
@@ -241,7 +241,7 @@ describe('the state', () => {
     expect((await rowOf('Charts')).state).toBe('works')
     forgetToolServerLooksForTests()
     await noteEngineToolCall(failed, ports)
-    expect(await rowOf('Charts')).toMatchObject({ state: 'fails', problem: 'does_not_start', lastUse: { employee: 'Emil', ok: false } })
+    expect(await rowOf('Charts')).toMatchObject({ state: 'fails', problem: 'program_missing', lastUse: { employee: 'Emil', ok: false } })
 
     // Nobody can call what did not start, so a chat that opens makes Pelago look again.
     await changeHostEntries(bench.listFolder, (entries) =>
@@ -256,7 +256,7 @@ describe('the state', () => {
     )
     forgetToolServerLooksForTests()
     await noteServerNotStarted('charts', ports)
-    expect(await rowOf('Charts')).toMatchObject({ state: 'fails', problem: 'does_not_start' })
+    expect(await rowOf('Charts')).toMatchObject({ state: 'fails', problem: 'program_missing' })
     noteToolResult({ kind: 'tool_server', id: saved.id }, { ok: true })
     const tryAgain = vi.fn(async () => undefined)
     forgetToolServerLooksForTests()

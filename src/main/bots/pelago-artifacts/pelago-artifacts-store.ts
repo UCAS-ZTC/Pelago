@@ -229,6 +229,28 @@ export class PelagoArtifactsStore {
       .map(artifactRowToSummary)
   }
 
+  listInWindow(
+    filter: { sinceMs: number; untilMs: number; limit?: number },
+    now = Date.now()
+  ): PelagoVerifiedArtifactSummary[] {
+    const limit = Math.max(1, Math.min(250, Math.floor(filter.limit ?? 201)))
+    return this.db
+      .prepare(
+        `SELECT artifact_id, schema_version, title, description, producer_kind,
+                producer_bot_id, session_id, task_id, context_id, worktree_id,
+                source_labels_json, span_count, verification_json, model_used_json,
+                metadata_json, created_at, updated_at, expires_at
+           FROM pelago_artifacts
+          WHERE (expires_at IS NULL OR expires_at > ?)
+            AND updated_at >= ?
+            AND updated_at <= ?
+          ORDER BY updated_at DESC, artifact_id DESC
+          LIMIT ?`
+      )
+      .all(now, filter.sinceMs, filter.untilMs, limit)
+      .map(artifactRowToSummary)
+  }
+
   remove(artifactId: string): boolean {
     return this.runInTransaction(() => {
       this.db.prepare('DELETE FROM pelago_memory_provenance WHERE artifact_id = ?').run(artifactId)

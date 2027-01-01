@@ -25,6 +25,11 @@ import {
 import { PelagoPipelineScheduler } from './pelago-pipeline-scheduler'
 import { pelagoPipelinesStoreFile, type PelagoPipelinesRemote } from './pelago-pipelines-ops'
 import type { PelagoPipelineRunsKeysetFilter } from './pelago-pipelines-run-keyset'
+import {
+  emptyBriefingPipelinesResult,
+  type PelagoBriefingPipelinesFilter,
+  type PelagoBriefingPipelinesResult
+} from './pelago-pipelines-finished-queries'
 import type { PelagoPipelineRunsListFilter } from './pelago-pipelines-schema'
 
 export type PelagoPipelineSessionStepLookup =
@@ -261,6 +266,12 @@ export class PelagoPipelinesHost {
 
   async listRunsKeyset(filter?: PelagoPipelineRunsKeysetFilter): Promise<PelagoPipelineRun[]> {
     return (await this.hasActiveStore()) ? this.store().listRunsKeyset(filter) : []
+  }
+
+  async queryBriefingRuns(filter: PelagoBriefingPipelinesFilter): Promise<PelagoBriefingPipelinesResult> {
+    return (await this.hasActiveStore())
+      ? this.store().queryBriefingRuns(filter)
+      : emptyBriefingPipelinesResult()
   }
 
   async getRun(runId: string): Promise<PelagoPipelineRun | null> {

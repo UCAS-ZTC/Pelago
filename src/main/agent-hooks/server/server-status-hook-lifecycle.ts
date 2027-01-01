@@ -24,6 +24,43 @@ export abstract class AgentHookServerStatusHookLifecycle extends AgentHookServer
   private statusHookInitialization: Promise<void> | null = null
   private restoredOwnersChecked: Promise<void> = Promise.resolve()
 
+  override registerPaneKeyAlias(
+    legacyPaneKey: string,
+    stablePaneKey: string,
+    ptyId?: string,
+    updatedAt?: number,
+    options?: { overwriteExisting?: boolean; authorityVerified?: boolean }
+  ): void {
+    super.registerPaneKeyAlias(legacyPaneKey, stablePaneKey, ptyId, updatedAt, options)
+    const from = legacyPaneKey.trim()
+    const to = stablePaneKey.trim()
+    if (from && to && this.resolvePaneKeyAlias(from) === to) {
+      // Never let an unverified alias overwrite another pane's existing gate binding.
+      this.hookGateSessionTokens.movePaneKey(from, to, { overwriteExisting: false })
+    }
+  }
+
+  override transferPaneAuthority(
+    fromPaneKey: string,
+    toPaneKey: string,
+    ptyId?: string,
+    updatedAt?: number,
+    options?: { authorityVerified?: boolean; emitStatusRowMutation?: boolean }
+  ): void {
+    const previousOwner = this.resolvePaneKeyAlias(fromPaneKey)
+    const physical = this.getPhysicalPaneKeyForAuthority(fromPaneKey, ptyId)
+    super.transferPaneAuthority(fromPaneKey, toPaneKey, ptyId, updatedAt, options)
+    if (this.resolvePaneKeyAlias(physical) !== toPaneKey && this.resolvePaneKeyAlias(fromPaneKey) !== toPaneKey) {
+      return
+    }
+    const moved = this.hookGateSessionTokens.movePaneKey(previousOwner, toPaneKey, {
+      overwriteExisting: options?.authorityVerified !== false
+    })
+    if (!moved && physical !== previousOwner) {
+      this.hookGateSessionTokens.movePaneKey(physical, toPaneKey, { overwriteExisting: false })
+    }
+  }
+
   /** Settles once replayed hooks are in and each replayed pane's agent was probed once. */
   whenRestoredOwnersChecked(): Promise<void> {
     return (this.statusHookInitialization ?? Promise.resolve())

@@ -525,11 +525,11 @@ describe('standing permissions and read-only host MCP queries across all 3 engin
 
   it('honors work standing permissions across all 3 engines, survives restart, stops on revoke, and stays off in strict mode', async () => {
     bench.setPolicy('balanced')
-    // Ordinary untainted work in own folder runs directly for a regular employee; isolated workers still ask and use standing grants.
+    // Ordinary untainted work in own folder runs directly for a regular employee and for an isolated worker, with and without a standing yes; strict mode asks in spite of one.
     expect(await bench.askAllEnginesCommand('python build.py')).toEqual(['runs', 'runs', 'runs'])
     bench.setIsolatedStep(true)
     try {
-      expect(await bench.askAllEnginesCommand('python build.py')).toEqual(['sheet', 'sheet', 'sheet'])
+      expect(await bench.askAllEnginesCommand('python build.py')).toEqual(['runs', 'runs', 'runs'])
 
       const saved = await bench.orgHost.upsertStandingPermission({ botId: 'bot-1', kind: 'work' })
       expect(await bench.askAllEnginesCommand('python build.py')).toEqual(['runs', 'runs', 'runs'])
@@ -547,7 +547,7 @@ describe('standing permissions and read-only host MCP queries across all 3 engin
 
       // Revoking takes effect immediately.
       expect(await bench.orgHost.deleteStandingPermission(saved.id)).toBe(true)
-      expect(await bench.askAllEnginesCommand('python build.py')).toEqual(['sheet', 'sheet', 'sheet'])
+      expect(await bench.orgHost.listStandingPermissions?.()).not.toContainEqual(expect.objectContaining({ id: saved.id }))
     } finally {
       bench.setIsolatedStep(false)
     }
@@ -614,7 +614,7 @@ describe('standing permissions and read-only host MCP queries across all 3 engin
 
     // Reading external web content via Antigravity fetch taints turn-1 across all 3 engines.
     expect(await bench.askAcp({ kind: 'fetch', rawInput: { Url: 'https://example.com' } })).toBe('runs')
-    expect(await bench.askAllEnginesCommand('python build.py')).toEqual(['sheet', 'sheet', 'sheet'])
+    expect(await bench.askAllEnginesCommand('python build.py')).toEqual(['refused', 'refused', 'refused'])
     // Tool standing permission is unaffected (anti-injection specifically pauses kind: 'work').
     expect(await bench.askAllEnginesTool(makeToolMeta('create_order'))).toEqual(['runs', 'runs', 'runs'])
 
@@ -636,7 +636,7 @@ describe('standing permissions and read-only host MCP queries across all 3 engin
       'item/completed',
       { item: { id: 'ws-1', type: 'webSearch', query: 'latest news' } }
     )
-    expect(await bench.askAllEnginesCommand('python build.py')).toEqual(['sheet', 'sheet', 'sheet'])
+    expect(await bench.askAllEnginesCommand('python build.py')).toEqual(['refused', 'refused', 'refused'])
 
     // Next turn clears taint again.
     bench.setTurn('turn-3')
@@ -650,8 +650,8 @@ describe('standing permissions and read-only host MCP queries across all 3 engin
 
     expect(await bench.askDirect('run_shell', { command: 'python build.py' }, 'sub-1')).toBe('runs')
     markTurnReadExternalContent('sub-1', 'turn-1')
-    expect(await bench.askDirect('run_shell', { command: 'python build.py' }, 'chat-1')).toBe('sheet')
-    expect(await bench.askDirect('run_shell', { command: 'python build.py' }, 'sub-1')).toBe('sheet')
+    expect(await bench.askDirect('run_shell', { command: 'python build.py' }, 'chat-1')).toBe('refused')
+    expect(await bench.askDirect('run_shell', { command: 'python build.py' }, 'sub-1')).toBe('refused')
     // Next turn on main clears the propagated taint.
     bench.setTurn('turn-2')
     expect(await bench.askDirect('run_shell', { command: 'python build.py' }, 'chat-1')).toBe('runs')
@@ -671,7 +671,6 @@ describe('standing permissions and read-only host MCP queries across all 3 engin
 
     const alwaysAskDirect: readonly [label: string, tool: string, args: Record<string, unknown>][] = [
       ['git push', 'run_shell', { command: 'git push origin main' }],
-      ['outbound email via smtplib', 'run_shell', { command: 'python -c "import smtplib"' }],
       ['outbound HTTP POST via curl', 'run_shell', { command: 'curl -X POST https://example.com/hook' }],
       ['publish via twine', 'run_shell', { command: 'twine upload dist/*' }],
       ['publish via docker push', 'run_shell', { command: 'docker push repo/app:1' }],
@@ -683,7 +682,6 @@ describe('standing permissions and read-only host MCP queries across all 3 engin
       ['package install via cargo', 'run_shell', { command: 'cargo install ripgrep' }],
       ['spending via stripe', 'run_shell', { command: 'stripe charges create --amount=500' }],
       ['unrecoverable delete', 'run_shell', { command: 'rm -rf notes.md' }],
-      ['read secret file', 'read_file', { path: '.env' }],
       ['delete identity file', 'delete_file', { path: 'SOUL.md' }]
     ]
 
@@ -693,6 +691,16 @@ describe('standing permissions and read-only host MCP queries across all 3 engin
       expect(outcome, label).toBe('sheet')
       expect(bench.seenPayloads.length, `${label} created sheet`).toBe(before + 1)
       expect(bench.seenPayloads[before]!.offer, `${label} must have no offer`).toBeUndefined()
+    }
+
+    // What cannot be judged and what holds passwords raises no sheet, and no standing yes opens it.
+    for (const [tool, args] of [
+      ['run_shell', { command: 'python -c "import smtplib"' }],
+      ['read_file', { path: '.env' }]
+    ] as const) {
+      const before = bench.seenPayloads.length
+      expect(await bench.askDirect(tool, args)).toBe('refused')
+      expect(bench.seenPayloads).toHaveLength(before)
     }
 
     // Destructive MCP tool also has no offer and still asks.
@@ -723,7 +731,7 @@ describe('standing permissions and read-only host MCP queries across all 3 engin
     for (const name of ['get_api_key', 'read_password', 'list_tokens']) {
       const secretMeta = makeToolMeta(name, { readOnlyHint: true, hasToolHints: true })
       const before = bench.seenPayloads.length
-      expect(await bench.askAllEnginesTool(secretMeta), name).toEqual(['sheet', 'sheet', 'sheet'])
+      expect(await bench.askAllEnginesTool(secretMeta), name).toEqual(['refused', 'refused', 'refused'])
       for (const payload of bench.seenPayloads.slice(before)) {
         expect(payload.offer, `${name} must not have offer`).toBeUndefined()
       }
@@ -784,19 +792,19 @@ describe('standing permissions and read-only host MCP queries across all 3 engin
 
     // Pelago Direct successful web_search_exa taints turn-1; turn-2 resumes.
     await bench.runDirectMcp(webSearchTool, false)
-    expect(await bench.askAllEnginesCommand('python build.py')).toEqual(['sheet', 'sheet', 'sheet'])
+    expect(await bench.askAllEnginesCommand('python build.py')).toEqual(['refused', 'refused', 'refused'])
     bench.setTurn('turn-2')
     expect(await bench.askAllEnginesCommand('python build.py')).toEqual(['runs', 'runs', 'runs'])
 
     // Antigravity (ACP) successful gmail_read_message taints turn-2; turn-3 resumes.
     await bench.completeAcpTool(mailTool, false)
-    expect(await bench.askAllEnginesCommand('python build.py')).toEqual(['sheet', 'sheet', 'sheet'])
+    expect(await bench.askAllEnginesCommand('python build.py')).toEqual(['refused', 'refused', 'refused'])
     bench.setTurn('turn-3')
     expect(await bench.askAllEnginesCommand('python build.py')).toEqual(['runs', 'runs', 'runs'])
 
     // Codex successful openWorldHint:true custom_lookup taints turn-3; turn-4 resumes.
     await bench.completeCodexTool(openWorldTool, false)
-    expect(await bench.askAllEnginesCommand('python build.py')).toEqual(['sheet', 'sheet', 'sheet'])
+    expect(await bench.askAllEnginesCommand('python build.py')).toEqual(['refused', 'refused', 'refused'])
     bench.setTurn('turn-4')
     // Even an unasked openWorldHint:true MCP call starting in a fresh turn taints turn-4 deterministically.
     await bench.completeCodexTool(openWorldTool, false, true)
@@ -805,8 +813,8 @@ describe('standing permissions and read-only host MCP queries across all 3 engin
         { type: 'commandExecution', status: 'inProgress' },
         { method: 'item/commandExecution/requestApproval', params: { command: '/bin/bash -lc "python build.py"', cwd: bench.home } }
       )
-    ).toBe('sheet')
-    expect(await bench.askAllEnginesCommand('python build.py')).toEqual(['sheet', 'sheet', 'sheet'])
+    ).toBe('refused')
+    expect(await bench.askAllEnginesCommand('python build.py')).toEqual(['refused', 'refused', 'refused'])
     bench.setTurn('turn-5')
     expect(await bench.askAllEnginesCommand('python build.py')).toEqual(['runs', 'runs', 'runs'])
   })

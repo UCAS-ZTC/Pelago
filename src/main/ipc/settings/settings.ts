@@ -125,7 +125,7 @@ export function registerSettingsHandlers(
     event.returnValue = await readSettings()
   })
 
-  trustedIpc.handle('settings:set', 'main-only', async (event, args: Partial<GlobalSettings>) => {
+  trustedIpc.handle('settings:set', 'main-and-space', async (event, args: Partial<GlobalSettings>) => {
     const { handleSettingsSet } = await import('./settings-set-handler')
     const { sanitizedArgs, before, result } = await handleSettingsSet(
       store,

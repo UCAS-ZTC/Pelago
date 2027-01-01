@@ -58,10 +58,31 @@ export function asksToForgetSuggestion(
 export function dismissForgottenSuggestions(
   store: Pick<BotLookAroundStore, 'update'>,
   botId: string,
-  message: Pick<AgentJournalMessageItem, 'role' | 'from' | 'blocks'>,
+  message: Pick<
+    AgentJournalMessageItem,
+    | 'role'
+    | 'from'
+    | 'origin'
+    | 'asker'
+    | 'memorySource'
+    | 'automationRun'
+    | 'triggeredBy'
+    | 'typedBy'
+    | 'blocks'
+  >,
   now: number
 ): void {
-  if (message.role !== 'user' || message.from !== undefined) {
+  if (
+    message.role !== 'user' ||
+    message.from !== undefined ||
+    message.origin !== undefined ||
+    message.asker !== undefined ||
+    message.memorySource !== undefined ||
+    message.automationRun !== undefined ||
+    message.triggeredBy !== undefined ||
+    message.typedBy?.by === 'agent' ||
+    (message.typedBy?.by === 'device' && message.typedBy.own !== true)
+  ) {
     return
   }
   const words = message.blocks

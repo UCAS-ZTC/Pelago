@@ -62,6 +62,12 @@ export async function collectAutomationRunUsage({
     )
   }
   if (automation.agentId === 'claude') {
+    // When Claude routes through Model Routing Center, count calls from the center's ledger first
+    // so custom models & subruns are accurately billed without double counting native JSONL logs.
+    const routed = await collectRoutedRunUsage(automation, run, collectedAt)
+    if (routed) {
+      return routed
+    }
     if (!claudeUsage) {
       return unavailable('claude', 'scan_failed', 'Claude usage store is unavailable.')
     }

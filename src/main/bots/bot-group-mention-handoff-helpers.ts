@@ -248,7 +248,7 @@ export async function resolveFanoutClarificationSettlement(input: {
       : {})
   }
   return {
-    outwardCandidates: clarification.needed ? [] : rawOutwardCandidates,
+    outwardCandidates: rawOutwardCandidates,
     settlementMeta
   }
 }

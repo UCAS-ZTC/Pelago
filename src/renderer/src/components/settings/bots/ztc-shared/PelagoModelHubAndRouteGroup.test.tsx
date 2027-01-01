@@ -108,12 +108,12 @@ describe('Model Hub auto-refresh and Route Group disable cleanup', () => {
   it('passes onChanged to PelagoModelFabricSection and refreshes the model catalog immediately on provider mutations', async () => {
     render(<PelagoModelRegistryHubTab target={{ kind: 'local' }} />)
 
-    await waitFor(() => {
-      expect(mocks.fetchPelagoModelCatalog).toHaveBeenCalledTimes(1)
-    })
+    // The section is drawn only after the first catalog has arrived, not when it is asked for.
+    const trigger = await screen.findByTestId('trigger-fabric-change')
+    expect(mocks.fetchPelagoModelCatalog).toHaveBeenCalledTimes(1)
     expect(mocks.fabricOnChangedCapture).toBeTypeOf('function')
 
-    fireEvent.click(screen.getByTestId('trigger-fabric-change'))
+    fireEvent.click(trigger)
     await waitFor(() => {
       expect(mocks.fetchPelagoModelCatalog).toHaveBeenCalledWith(
         { includeExcluded: true, refresh: true },

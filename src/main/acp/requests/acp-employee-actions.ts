@@ -90,13 +90,16 @@ export class AcpEmployeeActions {
     if ((known || update.sessionUpdate === 'tool_call') && this.desk.covers(this.sessionId)) {
       this.finished.set(update.toolCallId, true)
       const fileChanges = acpCallFileChanges(facts)
+      const action = readAcpEmployeeAction(facts)
       this.desk.ended({
         sessionId: this.sessionId,
         ...(turnId !== undefined ? { turnId } : {}),
         callId: update.toolCallId,
         folder: this.folder,
-        action: readAcpEmployeeAction(facts),
+        action,
         failed: update.status === 'failed',
+        tell: (reason) =>
+          this.onRefusal?.({ toolCallId: update.toolCallId, facts, action, reason, hasRun: true }),
         ...(fileChanges.length > 0 ? { fileChanges } : {})
       })
     }

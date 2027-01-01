@@ -6,8 +6,10 @@ import {
   compareFinishedTaskChats,
   shouldFoldFinishedTaskChat
 } from '../../../../../shared/bots/bot-finished-task-chats'
+import { isArchivedChat } from '../../../../../shared/bots/bot-archived-chats'
 import { shouldFoldRoutineRunChat } from '../../../../../shared/bots/bot-routine-run-chats'
 import { openBotSession } from '../../bots/bot-session-open'
+import { openBotChatsTab } from '../../bots/bot-settings-open'
 import { useBotOwnChatTree } from '../../bots/use-bot-chat-tree'
 import {
   indexChatsBySessionId,
@@ -45,7 +47,9 @@ export function useTabBarFinishedTaskFolding({
   visibleOrderedItems: TabBarItem[]
   foldedFinishedTasks: readonly FoldedFinishedTaskTabEntry[]
   foldedUnifiedTabIds: ReadonlySet<string>
+  archivedCount: number
   onSelectFinishedTask: (entry: FoldedFinishedTaskTabEntry) => void
+  onOpenArchivedChats: () => void
 } {
   const botChatTree = useBotOwnChatTree(bot)
   const activeTabEntityId = useMemo(() => {
@@ -61,12 +65,13 @@ export function useTabBarFinishedTaskFolding({
     extraActiveSessionIds
   })
 
-  const { visibleOrderedItems, foldedFinishedTasks, foldedUnifiedTabIds } = useMemo(() => {
+  const { visibleOrderedItems, foldedFinishedTasks, foldedUnifiedTabIds, archivedCount } = useMemo(() => {
     if (!bot || botChatTree.chats.length === 0) {
       return {
         visibleOrderedItems: orderedItems,
         foldedFinishedTasks: EMPTY_FOLDED_ENTRIES,
-        foldedUnifiedTabIds: EMPTY_UNIFIED_IDS
+        foldedUnifiedTabIds: EMPTY_UNIFIED_IDS,
+        archivedCount: 0
       }
     }
     const chatBySessionId = indexChatsBySessionId(botChatTree.chats)
@@ -74,6 +79,7 @@ export function useTabBarFinishedTaskFolding({
     const foldedByChatId = new Map<string, FoldedFinishedTaskTabEntry>()
     const foldedUnifiedIds = new Set<string>()
     const visibleChatIds = new Set<string>()
+    const archivedChatIds = new Set<string>()
     for (const item of orderedItems) {
       if (
         item.type !== 'agent-session' ||
@@ -89,10 +95,16 @@ export function useTabBarFinishedTaskFolding({
         continue
       }
       const chat = chatBySessionId.get(item.data.entityId)
-      const foldFinished = chat && shouldFoldFinishedTaskChat({ ...chat, isPinned: item.isPinned }, foldCtx)
-      const foldRoutine = chat && !foldFinished && shouldFoldRoutineRunChat({ ...chat, isPinned: item.isPinned }, foldCtx)
-      if (chat && (foldFinished || foldRoutine)) {
+      const candidate = chat ? { ...chat, isPinned: item.isPinned } : null
+      const foldFinished = candidate !== null && shouldFoldFinishedTaskChat(candidate, foldCtx)
+      const foldRoutine =
+        candidate !== null && !foldFinished && shouldFoldRoutineRunChat(candidate, foldCtx)
+      if (chat && candidate && (foldFinished || foldRoutine)) {
         foldedUnifiedIds.add(item.unifiedTabId)
+        if (isArchivedChat(candidate, foldCtx)) {
+          archivedChatIds.add(chat.chatId)
+          continue
+        }
         foldedByChatId.set(chat.chatId, {
           chatId: chat.chatId,
           title: item.data.customLabel?.trim() || chat.title || item.data.label,
@@ -114,6 +126,10 @@ export function useTabBarFinishedTaskFolding({
         !foldedByChatId.has(chat.chatId) &&
         (foldFinished || foldRoutine)
       ) {
+        if (isArchivedChat(chat, foldCtx)) {
+          archivedChatIds.add(chat.chatId)
+          continue
+        }
         foldedByChatId.set(chat.chatId, {
           chatId: chat.chatId,
           title: chat.title,
@@ -122,18 +138,20 @@ export function useTabBarFinishedTaskFolding({
         })
       }
     }
-    if (foldedByChatId.size === 0) {
+    if (foldedByChatId.size === 0 && foldedUnifiedIds.size === 0) {
       return {
         visibleOrderedItems: orderedItems,
         foldedFinishedTasks: EMPTY_FOLDED_ENTRIES,
-        foldedUnifiedTabIds: EMPTY_UNIFIED_IDS
+        foldedUnifiedTabIds: EMPTY_UNIFIED_IDS,
+        archivedCount: archivedChatIds.size
       }
     }
     const entries = [...foldedByChatId.values()].sort(compareFinishedTaskChats)
     return {
       visibleOrderedItems: visible,
-      foldedFinishedTasks: entries,
-      foldedUnifiedTabIds: foldedUnifiedIds.size === 0 ? EMPTY_UNIFIED_IDS : foldedUnifiedIds
+      foldedFinishedTasks: entries.length === 0 ? EMPTY_FOLDED_ENTRIES : entries,
+      foldedUnifiedTabIds: foldedUnifiedIds.size === 0 ? EMPTY_UNIFIED_IDS : foldedUnifiedIds,
+      archivedCount: archivedChatIds.size
     }
   }, [bot, botChatTree.chats, orderedItems, activeVisibleTabId, pinnedHomeId, foldCtx])
 
@@ -162,5 +180,18 @@ export function useTabBarFinishedTaskFolding({
     [bot, onActivate, onActivateAgentSession]
   )
 
-  return { visibleOrderedItems, foldedFinishedTasks, foldedUnifiedTabIds, onSelectFinishedTask }
+  const onOpenArchivedChats = useCallback(() => {
+    if (bot) {
+      openBotChatsTab(bot)
+    }
+  }, [bot])
+
+  return {
+    visibleOrderedItems,
+    foldedFinishedTasks,
+    foldedUnifiedTabIds,
+    archivedCount,
+    onSelectFinishedTask,
+    onOpenArchivedChats
+  }
 }

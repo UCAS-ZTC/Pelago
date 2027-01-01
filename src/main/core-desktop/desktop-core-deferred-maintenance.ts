@@ -14,6 +14,10 @@ import {
   initPelagoRestartCheck,
   schedulePelagoRestartCheck
 } from '../bots/pelago-restart-check/pelago-restart-check-host-api'
+import {
+  disposeArchivedChatTabRetention,
+  startArchivedChatTabRetention
+} from '../bots/bot-archived-chat-tab-retention-runtime'
 
 const STAR_NAG_IPC_CHANNELS = [
   'star-nag:dismiss',
@@ -142,6 +146,8 @@ export function scheduleDeferredMaintenance(
   // Stamp startupAt immediately during launch; defer the actual self-check ~15s past first window paint.
   initPelagoRestartCheck(runtime)
   deps.registerCleanup?.(() => disposePelagoRestartCheck(runtime))
+  startArchivedChatTabRetention(runtime, { requireWindowDraftCheck: true })
+  deps.registerCleanup?.(() => disposeArchivedChatTabRetention(runtime))
   afterFirstWindow(() => {
     schedulePelagoRestartCheck(runtime)
   })

@@ -16,6 +16,7 @@ import { BOT_CHAT_ID_PREFIX } from '../../shared/bots/bot-chat-row'
 import type { RuntimeRpcSuccess } from '../../shared/remote-runtime/rpc/runtime-rpc-envelope'
 import { printResult } from '../output/command-result-output'
 import { formatLocalTime } from '../output/local-time'
+import { writeStdoutLine } from '../output/stdout-line'
 
 export type AutomationListRow = Automation & {
   /** Resolved owning bot display name (null for workspace/project automations). */
@@ -162,10 +163,14 @@ export function formatAutomationList(result: AutomationListPayload): string {
         : automation.trial?.kind === 'new'
           ? automation.trial.status === 'running'
             ? 'trial running (not enabled)'
-            : 'tried, not enabled yet'
+            : automation.trial.status === 'failed'
+              ? 'trial failed (not enabled)'
+              : 'tried, not enabled yet'
           : automation.enabled
             ? automation.trial?.kind === 'edit'
-              ? 'enabled (edit trial pending)'
+              ? automation.trial.status === 'failed'
+                ? 'enabled (edit trial failed)'
+                : 'enabled (edit trial pending)'
               : 'enabled'
             : 'disabled'
       const ownerLabel = automation.bot
@@ -241,6 +246,57 @@ export function formatAutomationRemoved(result: { removed: boolean; id: string }
   return result.removed
     ? `Removed automation ${result.id}.`
     : `Automation ${result.id} not removed.`
+}
+
+export type AutomationPendingProposal = { proposalId: string; summary: string }
+
+/** Prints limit-only approval responses (when no automation was directly saved) and returns true if handled. */
+export function printLimitOnlyPendingApproval(
+  response: RuntimeRpcSuccess<{
+    automation?: Automation
+    pendingApproval?: boolean
+    proposal?: AutomationPendingProposal
+  }>,
+  json: boolean
+): boolean {
+  if (!response.result.pendingApproval || !response.result.proposal || response.result.automation) {
+    return false
+  }
+  printResult(response, json, (value) =>
+    `Owner approval required (${value.proposal?.proposalId}): ${value.proposal?.summary}`
+  )
+  return true
+}
+
+/** Formats the trailing approval line when non-limit changes saved alongside a limit approval proposal. */
+export function formatLimitChangeApprovalNote(
+  result: { pendingApproval?: boolean; proposal?: AutomationPendingProposal }
+): string | null {
+  return result.pendingApproval && result.proposal
+    ? `Owner approval required for limit change (${result.proposal.proposalId}): ${result.proposal.summary}`
+    : null
+}
+
+/** Prints trial-run, merge-suggestion, and pending limit-approval notes after saving an automation. */
+export function writeAutomationPostSaveNotes(
+  result: {
+    trialRun?: { id: string }
+    mergeSuggestion?: { message: string }
+    pendingApproval?: boolean
+    proposal?: AutomationPendingProposal
+  },
+  trialHint: string
+): void {
+  if (result.trialRun) {
+    writeStdoutLine(`Trial run started: ${result.trialRun.id} (${trialHint}).`)
+  }
+  if (result.mergeSuggestion) {
+    writeStdoutLine(`Tip: ${result.mergeSuggestion.message}`)
+  }
+  const approvalNote = formatLimitChangeApprovalNote(result)
+  if (approvalNote) {
+    writeStdoutLine(approvalNote)
+  }
 }
 
 export {

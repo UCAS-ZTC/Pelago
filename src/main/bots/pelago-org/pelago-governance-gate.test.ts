@@ -537,4 +537,21 @@ describe('pelago-governance-gate security boundaries', () => {
     expect(verdictFor(WORKER, plain)).toBe('propose')
     expect(verdictFor(WORKER, plain, { ownerIsAsking: false })).toBe('deny')
   })
+
+  it('asks before the chief drops a workflow others use, unless the owner asked for it', () => {
+    const drop = (pipelineUsedByOthers: boolean, ownerIsAsking: boolean) =>
+      evaluatePelagoGovernanceAccess({
+        isOwnerCaller: false,
+        callerBot: CHIEF,
+        turnActsForOwner: true,
+        ownerIsAsking,
+        bots: BOTS,
+        policy: 'balanced',
+        activeDelegation: null,
+        request: { action: 'pipeline.delete', pipelineUsedByOthers }
+      }).verdict
+    expect(drop(true, false)).toBe('propose')
+    expect(drop(true, true)).toBe('allow')
+    expect(drop(false, false)).toBe('allow')
+  })
 })

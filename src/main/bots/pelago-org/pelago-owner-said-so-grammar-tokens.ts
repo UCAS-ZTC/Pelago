@@ -32,16 +32,16 @@ export const EN_DEL_VERB_RE = /^(?:permanently\s+)?\b(?:delete|remove|rm|wipe|pu
 export const PREFIX_COMPLETION_NO_OBJ_RE =
   /^(?:\u6309[\u4e00-\u9fff]{1,4})?(?:\u90fd|\u5168\u90e8|\u5168)?(?:\u6539|\u5199|\u5beb|\u4fee\u590d|\u4fee\u5fa9|\u4fee|\u5f04|\u505a|\u6574\u7406|\u5904\u7406|\u8655\u7406|\u6253\u5305|\u6784\u5efa|\u69cb\u5efa|\u6d4b\u8bd5|\u6e2c\u8a66|\u68c0\u67e5|\u6aa2\u67e5|\u8dd1|\u6838\u5bf9|\u6838\u5c0d|\u63d0\u4ea4|\u51c6\u5907|\u6e96\u5099|\u641e)(?:\u5b8c|\u597d|\u5b9a|\u901a\u8fc7|\u901a\u904e)(?:\u4e86)?(?:\u4e4b\u540e|\u4e4b\u5f8c|\u4ee5\u540e|\u4ee5\u5f8c|\u540e|\u5f8c)?\s*/i
 export const PREFIX_COMPLETION_WITH_OBJ_RE =
-  /^(?:\u4fee\u590d|\u4fee\u5fa9|\u4fee|\u6539|\u5199|\u5beb|\u6574\u7406|\u5904\u7406|\u8655\u7406|\u8dd1|\u6253\u5305|\u6838\u5bf9|\u6838\u5c0d|\u6807\u6e05|\u6a19\u6e05)(?:\u5b8c|\u597d)?\s*(?:\u8fd9\u4e9b|\u9019\u4e9b|\u8fd9\u4e2a|\u9019\u500b|\u90a3\u4e2a|\u90a3\u500b|\u4e2a\u522b|\u500b\u5225)?\s*(?:bug|\u4ee3\u7801|\u4ee3\u78bc|\u6539\u52a8|\u6539\u52d5|\u9519\u5b57|\u932f\u5b57|\u95ee\u9898|\u554f\u984c|\u6d4b\u8bd5|\u6e2c\u8a66|\u6587\u4ef6|\u6587\u6863|\u6587\u6a94|\u62a5\u544a|\u5831\u544a|\u5185\u5bb9|\u5167\u5bb9|\u811a\u672c|\u8173\u672c|\u6570\u636e|\u6578\u64da|\u7ed3\u679c|\u7d50\u679c|\u90ae\u4ef6|\u90f5\u4ef6|\u8fd9\u5c01\u4fe1|\u9019\u5c01\u4fe1|\u4fe1|\u533a\u522b|\u5340\u5225)\s*(?:\u4e4b\u540e|\u4e4b\u5f8c|\u4ee5\u540e|\u4ee5\u5f8c|\u540e|\u5f8c)\s*/i
+  /^(?:\u4fee\u590d|\u4fee\u5fa9|\u4fee|\u6539|\u5199|\u5beb|\u586b\u5199|\u586b\u5beb|\u586b|\u6574\u7406|\u5904\u7406|\u8655\u7406|\u8dd1|\u6253\u5305|\u6838\u5bf9|\u6838\u5c0d|\u6807\u6e05|\u6a19\u6e05)(?:\u5b8c|\u597d)?\s*(?:\u8fd9\u4e9b|\u9019\u4e9b|\u8fd9\u4e2a|\u9019\u500b|\u90a3\u4e2a|\u90a3\u500b|\u4e2a\u522b|\u500b\u5225)?\s*(?:bug|\u4ee3\u7801|\u4ee3\u78bc|\u6539\u52a8|\u6539\u52d5|\u9519\u5b57|\u932f\u5b57|\u95ee\u9898|\u554f\u984c|\u6d4b\u8bd5|\u6e2c\u8a66|\u6587\u4ef6|\u6587\u6863|\u6587\u6a94|\u62a5\u544a|\u5831\u544a|\u5185\u5bb9|\u5167\u5bb9|\u811a\u672c|\u8173\u672c|\u6570\u636e|\u6578\u64da|\u7ed3\u679c|\u7d50\u679c|\u90ae\u4ef6|\u90f5\u4ef6|\u8fd9\u5c01\u4fe1|\u9019\u5c01\u4fe1|\u4fe1|\u533a\u522b|\u5340\u5225|\u8868\u5355|\u8868\u55ae)\s*(?:\u4e4b\u540e|\u4e4b\u5f8c|\u4ee5\u540e|\u4ee5\u5f8c|\u540e|\u5f8c)\s*/i
 export const PREFIX_SEQUENCE_RE =
   /^(?:\u6700\u540e|\u6700\u5f8c|\u5b8c\u4e86|\u597d\u4e86|\u6ca1\u95ee\u9898|\u6c92\u554f\u984c|\u90a3\u5c31|\u90a3|\b(?:finally|when\s+(?:you(?:'re|\s+are)\s+)?done|once\s+(?:it(?:'s|\s+is)\s+)?done|after\s+(?:that|finishing)|go\s+ahead(?:\s+and)?)\b)\s*/i
 export const MANNER_RE =
   /^(?:\u8bf7\u4f60|\u8acb\u4f60|\u8bf7|\u8acb|\u9ebb\u70e6\u4f60|\u9ebb\u7169\u4f60|\u9ebb\u70e6|\u9ebb\u7169|\u5e2e\u6211|\u5e6b\u6211|\u5e2e\u5fd9|\u5e6b\u5fd9|\u4f60\u5e2e\u6211|\u4f60\u5e6b\u6211|\u4f60\u76f4\u63a5|\u4f60\u5c31|\u76f4\u63a5|\u9a6c\u4e0a|\u99ac\u4e0a|\u7acb\u523b|\u7acb\u5373|\u987a\u624b|\u9806\u624b|\u8d76\u7d27|\u8d95\u7dca|\u5feb|\u5148|\u5c31|\u4e5f|\u90fd|\u5168\u90e8|\u5168|\u4e00\u8d77|\u4e00\u5e76|\u4e00\u4f75|\u5206\u522b|\u5206\u5225|\u91cd\u65b0|\u518d|\b(?:please|just|directly|immediately|right\s+away|now|also)\b)\s*/i
 
 export const GENERIC_OBJ_ZH_RE =
-  /^(?:(?:\u8fd9\u4efd|\u9019\u4efd|\u8fd9\u5c01|\u9019\u5c01|\u8fd9\u6279|\u9019\u6279|\u8fd9\u4e2a|\u9019\u500b|\u8fd9\u4e9b|\u9019\u4e9b|\u8fd9|\u9019|\u90a3\u4efd|\u90a3\u5c01|\u90a3\u4e2a|\u90a3\u500b|\u90a3|\u672c\u6b21|\u8fd9\u6b21|\u9019\u6b21|\u5f53\u524d|\u7576\u524d|\u6700\u7ec8|\u6700\u7d42|\u6700\u65b0|\u65b0\u7684|\u5168\u90e8|\u6240\u6709|\u521a\u624d|\u525b\u624d|\u6539\u597d\u7684|\u5199\u597d\u7684|\u5beb\u597d\u7684|\u6574\u7406\u597d\u7684|\u6253\u5305\u597d\u7684|\u4e00\u5c01|\u4e00\u4efd|\u5c01|\u4efd)\s*)?(?:\u6539\u52a8|\u6539\u52d5|\u4ee3\u7801|\u4ee3\u78bc|\u7a0b\u5f0f\u78bc|\u4fee\u6539|\u53d8\u66f4|\u8b8a\u66f4|\u63d0\u4ea4|\u62a5\u544a|\u5831\u544a|\u7ed3\u679c|\u7d50\u679c|\u90ae\u4ef6|\u90f5\u4ef6|\u4fe1|\u6b63\u6587|\u56de\u590d|\u56de\u8986|\u6458\u8981|\u603b\u7ed3|\u7e3d\u7d50|\u6c47\u62a5|\u532f\u5831|\u6587\u4ef6|\u6a94\u6848|\u6587\u6863|\u6587\u6a94|\u6570\u636e|\u6578\u64da|\u8d44\u6599|\u8cc7\u6599|\u9644\u4ef6|\u8868\u683c|\u6e05\u5355|\u6e05\u55ae|\u5305|\u7248\u672c|\u4ea7\u7269|\u7522\u7269|\u9700\u6c42|\u6d88\u606f|\u8a0a\u606f|\u5185\u5bb9|\u5167\u5bb9|\u66f4\u65b0|\u5b83\u4eec|\u5b83\u5011|\u5b83|\u8fd9\u4e9b|\u9019\u4e9b|\u8fd9\u4e2a|\u9019\u500b)\s*/
+  /^(?:(?:\u8fd9\u4efd|\u9019\u4efd|\u8fd9\u5c01|\u9019\u5c01|\u8fd9\u5f20|\u9019\u5f35|\u8fd9\u6279|\u9019\u6279|\u8fd9\u4e2a|\u9019\u500b|\u8fd9\u4e9b|\u9019\u4e9b|\u8fd9|\u9019|\u90a3\u4efd|\u90a3\u5c01|\u90a3\u5f20|\u90a3\u5f35|\u90a3\u4e2a|\u90a3\u500b|\u90a3|\u672c\u6b21|\u8fd9\u6b21|\u9019\u6b21|\u5f53\u524d|\u7576\u524d|\u6700\u7ec8|\u6700\u7d42|\u6700\u65b0|\u65b0\u7684|\u5168\u90e8|\u6240\u6709|\u521a\u624d|\u525b\u624d|\u6539\u597d\u7684|\u5199\u597d\u7684|\u5beb\u597d\u7684|\u586b\u597d\u7684|\u6574\u7406\u597d\u7684|\u6253\u5305\u597d\u7684|\u4e00\u5c01|\u4e00\u4efd|\u5c01|\u4efd)\s*)?(?:\u6539\u52a8|\u6539\u52d5|\u4ee3\u7801|\u4ee3\u78bc|\u7a0b\u5f0f\u78bc|\u4fee\u6539|\u53d8\u66f4|\u8b8a\u66f4|\u63d0\u4ea4|\u62a5\u544a|\u5831\u544a|\u7ed3\u679c|\u7d50\u679c|\u90ae\u4ef6|\u90f5\u4ef6|\u4fe1|\u6b63\u6587|\u56de\u590d|\u56de\u8986|\u6458\u8981|\u603b\u7ed3|\u7e3d\u7d50|\u6c47\u62a5|\u532f\u5831|\u6587\u4ef6|\u6a94\u6848|\u6587\u6863|\u6587\u6a94|\u6570\u636e|\u6578\u64da|\u8d44\u6599|\u8cc7\u6599|\u9644\u4ef6|\u8868\u683c|\u8868\u5355|\u8868\u55ae|\u6e05\u5355|\u6e05\u55ae|\u5305|\u7248\u672c|\u4ea7\u7269|\u7522\u7269|\u9700\u6c42|\u6d88\u606f|\u8a0a\u606f|\u5185\u5bb9|\u5167\u5bb9|\u66f4\u65b0|\u5b83\u4eec|\u5b83\u5011|\u5b83|\u8fd9\u4e9b|\u9019\u4e9b|\u8fd9\u4e2a|\u9019\u500b)\s*/
 export const GENERIC_OBJ_EN_RE =
-  /^(?:(?:the|this|that|these|those|my|our|all|a|an)\s+)?(?:(?:final|latest|new|updated|current)\s+)?\b(?:changes?|code|commits?|edits?|fixes?|patch(?:es)?|report|summary|results?|letter|e-?mail|message|updates?|files?|docs?|documents?|data|package|pkg|build|release|it|them|this|that|these|everything)\b\s*/i
+  /^(?:(?:the|this|that|these|those|my|our|all|a|an)\s+)?(?:(?:final|latest|new|updated|current)\s+)?\b(?:changes?|code|commits?|edits?|fixes?|patch(?:es)?|report|summary|results?|letter|e-?mail|message|updates?|files?|docs?|documents?|data|forms?|package|pkg|build|release|it|them|this|that|these|everything)\b\s*/i
 export const TAIL_RE =
   /^(?:\u5427|\u4e00\u4e0b|\u4e0b|\u51fa\u53bb|\u4e0a\u53bb|\u8fc7\u53bb|\u904e\u53bb|\u5c31\u884c\u4e86|\u5c31\u884c|\u5373\u53ef|\u5c31\u53ef\u4ee5\u4e86|\u53ef\u4ee5\u4e86|\u5c31\u597d\u4e86|\u5c31\u597d|\u597d\u4e86|\u597d|\u554a|\u5440|\u54e6|\u5462|\u5457|\u5504|\u8c22\u8c22|\u8b1d\u8b1d|\u611f\u8c22|\u611f\u8b1d|\b(?:out|up|now|right\s+now|right\s+away|immediately|directly|straight\s+away|please|permanently|when\s+(?:you(?:'re|\s+are)\s+)?done|once\s+(?:it(?:'s|\s+is)\s+)?done|after\s+(?:that|finishing))\b)\s*/i
 
@@ -58,6 +58,7 @@ export const ACTION_VERB_RES: Partial<Record<PelagoBoundaryActionKind, RegExp>> 
   send_mail: /^(?:\u53d1\u9001\u7ed9|\u767c\u9001\u7d66|\u53d1\u9001\u5230|\u767c\u9001\u5230|\u4f20\u9001\u7ed9|\u50b3\u9001\u7d66|\u4f20\u9001\u5230|\u50b3\u9001\u5230|\u53d1\u90ae\u4ef6\u7ed9|\u767c\u90f5\u4ef6\u7d66|\u53d1\u90ae\u4ef6\u5230|\u767c\u90f5\u4ef6\u5230|\u53d1\u90ae\u4ef6|\u767c\u90f5\u4ef6|\u53d1\u4fe1\u7ed9|\u767c\u4fe1\u7d66|\u53d1\u4fe1|\u767c\u4fe1|\u53d1\u7ed9|\u767c\u7d66|\u4f20\u7ed9|\u50b3\u7d66|\u53d1\u5230|\u767c\u5230|\u4f20\u5230|\u50b3\u5230|\u53d1\u51fa\u53bb|\u767c\u51fa\u53bb|\u53d1\u8fc7\u53bb|\u767c\u904e\u53bb|\u53d1\u51fa|\u767c\u51fa|\u53d1\u9001|\u767c\u9001|\u5bc4\u7ed9|\u5bc4\u7d66|\u5bc4\u5230|\u5bc4\u51fa|\u8f6c\u53d1\u7ed9|\u8f49\u767c\u7d66|\u8f6c\u53d1\u5230|\u8f49\u767c\u5230|\u8f6c\u7ed9|\u8f49\u7d66|\b(?:send(?:\s+out)?|e-?mail|mail|deliver|forward)\b)\s*/i,
   send_im: /^(?:\u53d1\u9001\u7ed9|\u767c\u9001\u7d66|\u53d1\u9001\u5230|\u767c\u9001\u5230|\u4f20\u9001\u7ed9|\u50b3\u9001\u7d66|\u4f20\u9001\u5230|\u50b3\u9001\u5230|\u53d1\u7ed9|\u767c\u7d66|\u4f20\u7ed9|\u50b3\u7d66|\u53d1\u5230|\u767c\u5230|\u4f20\u5230|\u50b3\u5230|\u53d1\u51fa\u53bb|\u767c\u51fa\u53bb|\u53d1\u8fc7\u53bb|\u767c\u904e\u53bb|\u53d1\u51fa|\u767c\u51fa|\u53d1\u9001|\u767c\u9001|\u8f6c\u53d1\u7ed9|\u8f49\u767c\u7d66|\u8f6c\u53d1\u5230|\u8f49\u767c\u5230|\u901a\u77e5|\b(?:send(?:\s+out)?|post|notify|message|deliver)\b)\s*/i,
   web_send: /^(?:\u53d1\u9001\u7ed9|\u767c\u9001\u7d66|\u53d1\u9001\u5230|\u767c\u9001\u5230|\u53d1\u7ed9|\u767c\u7d66|\u53d1\u5230|\u767c\u5230|\u53d1\u51fa\u53bb|\u767c\u51fa\u53bb|\u53d1\u9001|\u767c\u9001|\u63d0\u4ea4\u5230|\u63d0\u4ea4\u7ed9|\u63d0\u4ea4\u7d66|\u63d0\u4ea4|\u540c\u6b65\u5230|\u540c\u6b65|\u4e0a\u4f20\u5230|\u4e0a\u50b3\u5230|\u4e0a\u4f20|\u4e0a\u50b3|\u63a8\u9001\u5230|\u63a8\u9001|\b(?:send|post|submit|upload|push|sync)\b)\s*/i,
+  browser_act: /^(?:\u63d0\u4ea4\u5230|\u63d0\u4ea4|\u9012\u4ea4|\u905e\u4ea4|\bsubmit\b)\s*/i,
   a2a_send: /^(?:\u53d1\u9001\u7ed9|\u767c\u9001\u7d66|\u53d1\u7ed9|\u767c\u7d66|\u4ea4\u7ed9|\u4ea4\u7d66|\u59d4\u6d3e\u7ed9|\u59d4\u6d3e\u7d66|\u8f6c\u4ea4\u7ed9|\u8f49\u4ea4\u7d66|\u8f6c\u4ea4|\u8f49\u4ea4|\u8f6c\u7ed9|\u8f49\u7d66|\b(?:send|delegate|hand\s+(?:off|over)|assign)\b)\s*/i,
   service_call: /^(?:\u8c03\u7528|\u547c\u53eb|\u53d1\u9001|\u767c\u9001|\u63d0\u4ea4|\u540c\u6b65|\b(?:call|send|post|submit|sync)\b)\s*/i,
   pay: /^(?:\u4ed8\u6b3e\u7ed3\u8d26|\u4ed8\u6b3e\u7d50\u5e33|\u4ed8\u6b3e|\u652f\u4ed8|\u4ed8\u8d39|\u4ed8\u8cbb|\u6263\u6b3e|\u4e0b\u5355|\u4e0b\u55ae|\u8d2d\u4e70|\u8cfc\u8cb7|\u5145\u503c|\u7eed\u8d39|\u7e8c\u8cbb|\u7ed3\u8d26|\u7d50\u5e33|\u4e70\u5355|\u8cb7\u55ae|\b(?:pay(?:\s+for)?|purchase|buy|charge|subscribe(?:\s+to)?|checkout)\b)\s*/i,
@@ -69,7 +70,7 @@ export const DEST_PREP_RE = /^(?:\u5230|\u7ed9|\u7d66|\u81f3|\u5f80|\u5411|\u4e0
 export const PRE_DEST_PREP_RE = /^(?:\u7ed9|\u7d66|\u5411|\u5f80|\u5728|\u5bf9|\u5c0d)\s*/
 export const BA_RE = /^(?:\u628a|\u5c07|\u5c06)\s*/
 
-const OUTWARD_SEND_ACTIONS = new Set<PelagoBoundaryActionKind>(['send_mail', 'send_im', 'web_send', 'a2a_send'])
+const OUTWARD_SEND_ACTIONS = new Set<PelagoBoundaryActionKind>(['send_mail', 'send_im', 'web_send', 'browser_act', 'a2a_send'])
 const EMAIL_FIND_RE = /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g
 const URL_HOST_FIND_RE = /\bhttps?:\/\/([A-Za-z0-9.-]+\.[A-Za-z]{2,})/gi
 const CHANNEL_MENTIONS: readonly { id: string; re: RegExp }[] = [
@@ -99,7 +100,7 @@ function replaceWithBoundary(text: string, token: string, placeholder: string): 
   const escaped = escapeRegex(trimmed)
   const re = /^[A-Za-z0-9@._/:+-]+$/.test(trimmed)
     ? new RegExp(
-        `${/^[A-Za-z0-9_]/.test(trimmed) ? '(^|[^A-Za-z0-9_@.-])' : '(^|\\s|["\'`(\\[]|\\u300c|\\u300e)'}${escaped}${/[A-Za-z0-9_]$/.test(trimmed) ? '(?=$|[^A-Za-z0-9_@.-])' : '(?=$|\\s|["\'`),.!?;:\\]]|\\u3002|\\uff0c|\\u300d|\\u300f)'}`,
+        `${/^[A-Za-z0-9_]/.test(trimmed) ? '(^|[^A-Za-z0-9_@.-])' : '(^|\\s|["\'`(\\[]|\\u300c|\\u300e)'}${escaped}${/[A-Za-z0-9_]$/.test(trimmed) ? '(?=$|[^A-Za-z0-9_@.-]|\\.(?:\\s|$))' : '(?=$|\\s|["\'`),.!?;:\\]]|\\u3002|\\uff0c|\\u300d|\\u300f)'}`,
         'gi'
       )
     : new RegExp(`()${escaped}`, 'gi')
@@ -234,7 +235,7 @@ export function hasUniqueEarlierOutwardDestination(
     if (unique.size !== 1 || !request.destination || !unique.has(request.destination.toLowerCase())) {
       return false
     }
-  } else if (request.actionKind === 'web_send') {
+  } else if (request.actionKind === 'web_send' || request.actionKind === 'browser_act') {
     const unique = new Set([...fullText.matchAll(URL_HOST_FIND_RE)].map((m) => m[1]!.toLowerCase()))
     if (unique.size !== 1 || ![...unique].every((h) => lowerAllowed.has(h))) {
       return false
@@ -248,7 +249,13 @@ export function hasUniqueEarlierOutwardDestination(
       }
       const esc = escapeRegex(tok.trim())
       const incoming = new RegExp(`(?:${esc}\\s*(?:\\u53d1\\u6765|\\u767c\\u4f86|\\u53d1\\u7ed9\\u6211|\\u767c\\u7d66\\u6211|\\u5bc4\\u6765|\\u5bc4\\u4f86|\\u7684\\u6765\\u4fe1|\\u7684\\u4f86\\u4fe1|\\bsent\\s+me\\b)|\\bfrom\\s+${esc})`, 'i')
-      const recipient = new RegExp(`(?:(?:\\u7ed9|\\u7d66|\\u5411|\\u5230|\\u53d1\\u7ed9|\\u767c\\u7d66|\\b(?:to|for))\\s*${esc})`, 'i')
+      const recipient =
+        request.actionKind === 'browser_act'
+          ? new RegExp(
+              `(?:(?:\\u6253\\u5f00|\\u6253\\u958b|\\u8bbf\\u95ee|\\u8a2a\\u554f|\\u8fdb\\u5165|\\u9032\\u5165|\\u53bb|\\u5728|\\u5230|\\b(?:open|visit|go\\s+to|on|at))\\s*(?:https?://)?${esc})`,
+              'i'
+            )
+          : new RegExp(`(?:(?:\\u7ed9|\\u7d66|\\u5411|\\u5230|\\u53d1\\u7ed9|\\u767c\\u7d66|\\b(?:to|for))\\s*${esc})`, 'i')
       if (!incoming.test(prev) && recipient.test(prev)) {
         return true
       }

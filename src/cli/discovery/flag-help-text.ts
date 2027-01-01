@@ -135,6 +135,16 @@ export const FLAG_HELP_TEXT: Record<string, string> = {
     '--extra-agent-args=<args> Extra agent arguments for fresh runs; empty clears',
   'workspace-mode': '--workspace-mode <mode> existing or new-per-run',
   'missed-run-grace-minutes': '--missed-run-grace-minutes <n> How late a missed run may still start (default 720); 0 skips missed runs',
+  'max-run-cost': '--max-run-cost <usd>   Maximum USD spend per run (pass "none" on edit to clear)',
+  'max-daily-cost':
+    '--max-daily-cost <usd> Maximum daily USD spend in the automation timezone (pass "none" on edit to clear)',
+  'max-duration': '--max-duration <min>   Maximum run duration in minutes (pass "none" on edit to clear)',
+  reason: '--reason <text>        Explanation shown to the owner when a change needs approval',
+  'prevent-overlap': '--prevent-overlap      Skip a new run while an earlier run is still active (default)',
+  'no-prevent-overlap':
+    '--no-prevent-overlap   Allow overlapping runs (may require owner approval for employees)',
+  'allow-overlap': '--allow-overlap        Start this manual run even if another run is already active',
+  trial: '--trial                Save paused (or stage edits) and run one real trial first',
   'value-stdin': '--value-stdin          Read value payload from stdin',
   'window-id': '--window-id <id>      Target a window id from list-windows',
   'window-index': '--window-index <n>   Target a window index from list-windows',

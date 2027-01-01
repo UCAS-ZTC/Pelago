@@ -1,9 +1,9 @@
 // Command invocation extraction, runner unwrapping, cwd tracking, chained-write body scan, and symlink escape check.
-import { existsSync } from 'node:fs'
+import { existsSync, lstatSync } from 'node:fs'
 import { extname, posix } from 'node:path'
 import { windowsFsPath } from '../wsl/filesystem/wsl-unc-drive-fs-path'
 import { fileArguments, PRINTERS } from './pelago-direct-command-data'
-import type { ShellCommand } from './pelago-direct-command-words'
+import { type ShellCommand, startedProgram } from './pelago-direct-command-words'
 import { type DirectReadScope, allLookFolders } from './pelago-direct-plain-read'
 import { PURE_PYTHON_STDLIB_CLI_MODULES } from './pelago-direct-program-classes'
 import {
@@ -71,7 +71,7 @@ export function advanceCwd(cmd: ShellCommand, curCwd: string, home: string, stac
 }
 
 function unwrapRunner(cmd: ShellCommand): { program: string; rawProgram: string; args: readonly string[] } {
-  const rawProgram = cmd.values.at(-1) ?? cmd.program
+  const rawProgram = startedProgram(cmd)
   const { program, args } = cmd
   const norm = (s: string) => s.replace(/^.*[\\/]/, '').toLowerCase().replace(/\.(?:exe|cmd|bat)$/, '')
   if (new Set(['uv', 'poetry', 'pdm', 'pipenv', 'rye', 'hatch', 'conda', 'mamba']).has(program) && args[0] === 'run') {
@@ -192,6 +192,20 @@ export function extractCommandInvocation(
     return Boolean(p && existsSync(windowsFsPath(p)))
   })()
   if ((hasSep || Boolean(DIRECT_SCRIPT_EXTS[ext]) || isLocalBin) && !SYSTEM_BIN_PATH_RE.test(rawProgram)) {
+    if (hasSep && !DIRECT_SCRIPT_EXTS[ext] && !isLocalBin) {
+      const p = resolveContainedPath(rawProgram, curCwd, allowedRead)
+      const root = p ? findMatchedRootFolder(p, allowedRead) : null
+      if (p && root && !hasExistingDiskSymlinkEscape(root, p)) {
+        try {
+          const st = lstatSync(windowsFsPath(p))
+          if (!st.isSymbolicLink() && st.isDirectory()) {
+            return
+          }
+        } catch {
+          // Fall through so inspectFile handles missing or unreadable targets conservatively.
+        }
+      }
+    }
     push(rawProgram, DIRECT_SCRIPT_EXTS[ext])
   }
 }

@@ -1,4 +1,5 @@
 // Session instruction assembly for bot-home and IDE-persona sessions, extracted from bot-structured-session-wiring.ts.
+import { toolEntranceSection } from '../pelago-tools/entrance/tool-entrance-instructions'
 import type { AgentSessionRecord } from '../../shared/agent-session/lifecycle/agent-session-record'
 import type { Bot } from '../../shared/bot-types'
 import type { BotChatRow } from '../../shared/bots/bot-chat-row'
@@ -10,6 +11,7 @@ import type { PelagoDepartmentRecord } from '../../shared/ztc-bots/pelago-depart
 import type { PelagoVerifiedArtifact } from '../../shared/ztc-bots/pelago-verified-artifact-contract'
 import type { TurnEndedVerdict } from '../native-chat/agent-session-wire/structured-agent-session-turn-context'
 import type { StructuredAgentSessionRuntimeDeps } from '../runtime/agent-session/installation/structured-agent-session-runtime-contract'
+import type { SessionPartyReader } from '../runtime/orchestration/addressing/session-party-reader'
 import type { BotTurnNoteRead } from './bot-active-work'
 import type { BotController } from './bot-controller'
 import type { BotLookAroundStore } from './bot-look-around-store'
@@ -21,6 +23,7 @@ import type { ExternalWriteScope } from './owner-named-places/owner-named-write-
 import type { KnownPairedBotRoster } from './paired-bot-rosters'
 import { buildPelagoEmployeeIdePersona } from './pelago-employee-ide-persona'
 import { botSessionAgent, resolveBotPromptOrgTier } from './bot-preamble'
+import { resolveBotPromptCapabilities } from './bot-prompt-capabilities'
 import {
   appendRegisteredWorkspacesSection,
   type RegisteredReadableWorkspace
@@ -41,6 +44,7 @@ export type BotStructuredSessionWiringDeps = {
     getProjectGroups?: () => readonly ProjectGroup[]
     getSettings?: () => {
       pelagoDefaultModelFabric?: ModelFabricSelectionRef | null
+      pelagoCloudCompatEnabled?: boolean
       uiLanguage?: string
     }
   }
@@ -73,6 +77,13 @@ export type BotStructuredSessionWiringDeps = {
     }
   ) => Promise<PelagoVerifiedArtifact | null>
   readSessionActsForOwner?: (sessionId: string) => boolean
+  /** True when a session belongs to any bot chat, group member, structured worker, or pipeline session. */
+  isSessionBotOwned?: (sessionId: string) => boolean
+  /** Durable orchestration DB accessor for verifying persisted structured coding workers across restarts. */
+  getOrchestrationDb?: () =>
+    | (Partial<Pick<SessionPartyReader, 'getWorkerTerminalResourceByProcessIncarnation'>> &
+        Pick<SessionPartyReader, 'hasRecordedStructuredWorkerSession'>)
+    | null
 }
 
 export type BotStructuredSessionWiringResult = Required<
@@ -89,6 +100,7 @@ export type BotStructuredSessionWiringResult = Required<
     | 'readOnlySession'
     | 'quietTurnEnd'
     | 'isBotHome'
+    | 'isBotSession'
   >
 > &
   ReturnType<typeof createBotModelFabricSessionWiring> &
@@ -96,6 +108,7 @@ export type BotStructuredSessionWiringResult = Required<
     StructuredAgentSessionRuntimeDeps,
     | 'readSessionActsForOwner'
     | 'readUiLanguage'
+    | 'readCloudCompat'
     | 'listRegisteredWorkspaces'
     | 'resolveSessionExtraReadPlaces'
     | 'resolveSessionWebAccessPolicy'
@@ -112,7 +125,9 @@ export async function resolveWiredBotSessionInstructions(args: {
   turnContext: BotTurnContext
   listDepartments?: () => Promise<readonly PelagoDepartmentRecord[]>
   listRegisteredWorkspaces: () => Promise<readonly RegisteredReadableWorkspace[]>
+  listRepos?: () => readonly Repo[]
   readUiLanguage: () => string | undefined
+  readCloudCompat?: () => boolean
   readSessionActsForOwner?: (sessionId: string) => boolean
 }): Promise<string | null> {
   const {
@@ -126,7 +141,9 @@ export async function resolveWiredBotSessionInstructions(args: {
     turnContext,
     listDepartments,
     listRegisteredWorkspaces,
+    listRepos,
     readUiLanguage,
+    readCloudCompat,
     readSessionActsForOwner
   } = args
   if (!homeBot) {
@@ -142,6 +159,14 @@ export async function resolveWiredBotSessionInstructions(args: {
   }
   const departments = listDepartments ? await listDepartments().catch(() => []) : []
   const orgTier = resolveBotPromptOrgTier(homeBot, allBots, departments)
+  const cloudCompat = readCloudCompat?.()
+  const repos = listRepos ? listRepos() : undefined
+  const capabilities = await resolveBotPromptCapabilities({
+    bot: homeBot,
+    departments,
+    cloudCompat,
+    ...(repos !== undefined ? { repos } : {})
+  }).catch(() => undefined)
   const base = await botSessionInstructions(
     turnContext,
     [homeBot],
@@ -149,7 +174,9 @@ export async function resolveWiredBotSessionInstructions(args: {
     launchDirectory,
     linkedSkills,
     undefined,
-    orgTier
+    orgTier,
+    cloudCompat,
+    capabilities
   )
   const withRoster = await appendZtcTeamRoster(
     base,
@@ -157,7 +184,9 @@ export async function resolveWiredBotSessionInstructions(args: {
     allBots,
     listDepartments ? async () => departments : undefined,
     readUiLanguage(),
-    botSessionAgent(homeBot.agent, record.provider)
+    botSessionAgent(homeBot.agent, record.provider),
+    true,
+    capabilities?.hasGitRepos
   )
   if (!withRoster || !readSessionActsForOwner?.(record.sessionId)) {
     return withRoster
@@ -168,7 +197,12 @@ export async function resolveWiredBotSessionInstructions(args: {
     sessionId: record.sessionId,
     departments
   }).catch(() => [])
-  const withShared = appendSharedDeliverablesSection(withRoster, sharedZones)
+  const withShared = [
+    appendSharedDeliverablesSection(withRoster, sharedZones),
+    await toolEntranceSection(record.provider)
+  ]
+    .filter(Boolean)
+    .join('\n\n')
   return appendRegisteredWorkspacesSection(
     withShared,
     await listRegisteredWorkspaces().catch(() => [])

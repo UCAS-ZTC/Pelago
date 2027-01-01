@@ -49,7 +49,8 @@ const RIGHT: Readonly<Record<string, string>> = {
   'run.headers': 'an object of texts, such as {"Authorization":"Bearer k3f9a2b7"}.',
   'run.command': 'the program alone, such as npx; everything after it belongs into "args".',
   'run.args': 'a list of texts, such as ["-y","<package>"]; [] when there are none.',
-  'run.env': 'an object of texts, such as {"API_KEY":"k3f9a2b7"}.'
+  'run.env': 'an object of texts, such as {"API_KEY":"k3f9a2b7"}.',
+  'run.cwd': 'the full path of the folder the program starts in; leave it out unless the program reads its settings there.'
 }
 
 function rightFor(path: readonly PropertyKey[]): { field: string; words: string } {

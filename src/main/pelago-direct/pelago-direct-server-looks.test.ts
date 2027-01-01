@@ -7,7 +7,9 @@ describe('a look at a server', () => {
     'ps aux | grep nginx | head -20', 'systemctl status nginx --no-pager', 'journalctl -u nginx -n 50 --no-pager',
     'docker ps -a', 'docker logs --tail 50 web 2>&1 | tail -5', 'du -sh /srv 2>/dev/null', 'cd /srv && ls; pwd',
     "find /srv -name '*.log' -mtime -1", 'ss -tulpn', 'ip addr', 'git status', 'git log --oneline -5', 'date',
-    'nvidia-smi', 'cat access.log | sort -rn | uniq -c'
+    'nvidia-smi', 'cat access.log | sort -rn | uniq -c', "awk 'END{print NR}' orders.csv",
+    `wc -l a.csv && awk 'END{print "awk_lines:", NR}' a.csv && cat -n a.csv`, "awk -F, '{sum += $2} END {print sum}' a.csv",
+    "awk -F ',' 'NR==1 || $2 ~ /North/ {print $1; next}' a.csv".replace(' || ', ' && '), `awk '{printf "%s\\n", $1}' a.csv`
   ])('%s', (command) => expect(isServerLook(command)).toBe(true))
 
   it.each([
@@ -19,6 +21,14 @@ describe('a look at a server', () => {
     'ss -K', 'ip link set eth0 down', 'nvidia-smi --gpu-reset', 'hostname other', 'date -s tomorrow', 'sudo ls',
     'env', 'printenv', 'FOO=1 ls', './ls', '/tmp/ls', 'top', 'ps auxe', 'tee x', 'awk 1 x', 'python -c 1', '', ';', 'ls ;;'
   ])('not: %s', (command) => expect(isServerLook(command)).toBe(false))
+
+  it.each([
+    `awk 'BEGIN{system("id")}'`, `awk '{print > "/etc/motd"}' x`, `awk '{print | "sh"}' x`, `awk 'BEGIN{"id" | getline x; print x}'`,
+    `awk 'BEGIN{while((getline l < "/etc/shadow")>0) print l}'`, `awk 'BEGIN{ARGV[1]="/etc/shadow"; ARGC=2}{print}' x`,
+    `awk 'BEGIN{print ENVIRON["TOKEN"]}'`, 'awk -f prog.awk x', "awk -v a=1 '{print a}' x", "awk -i inplace '{print}' x",
+    `awk '@load "filefuncs"; {print}' x`, "awk '{print}' /etc/shadow", "awk '{print}' /srv/app/.env", "awk '{print}' x > y", "awk '{print}' a\nrm x", "awk '{print}' a; rm x",
+    `awk "{print $(rm x)}" a`, `awk '{print}'"$(rm x)" a`, "awk '{print}' /srv/*", "awk '{print}' $HOME/x"
+  ])('not, whatever it says it does: %s', (command) => expect(isServerLook(command)).toBe(false))
 
   it.each([
     'cat /etc/shadow', 'cat /root/.ssh/id_rsa', 'cat /srv/app/.env', 'cat /proc/1/environ', 'cat ~/.bash_history',

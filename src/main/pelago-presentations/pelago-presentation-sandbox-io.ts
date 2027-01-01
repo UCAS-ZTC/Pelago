@@ -10,6 +10,7 @@ import {
   formatWriteLockOsError,
   FriendlyFileLockError
 } from '../pelago-direct/pelago-direct-file-lock-check'
+import { writeFileDurableOrExclusive } from '../pelago-direct/pelago-direct-exclusive-file-write'
 import {
   buildDirectTmpWritePath,
   verifyDirectTargetBeforeMutate
@@ -96,6 +97,7 @@ export async function writeSandboxedPptxFile(args: {
   buffer: Uint8Array
   writableAllowedDirs?: readonly string[]
   externalWriteScope?: ExternalWriteScope
+  exclusiveCreate?: boolean
 }): Promise<{ targetPath: string; displayPath: string; byteLength: number }> {
   if (args.buffer.byteLength > MAX_PPTX_FILE_BYTES) {
     throw new Error(`Presentation exceeds maximum size (${MAX_PPTX_FILE_BYTES} bytes).`)
@@ -114,15 +116,19 @@ export async function writeSandboxedPptxFile(args: {
 
   const tmpPath = buildDirectTmpWritePath(fsTarget)
   try {
-    await writeFile(tmpPath, args.buffer, { mode: 0o600 })
-    await verifyDirectTargetBeforeMutate(resolved.realRoot, fsTarget)
-    try {
-      await rename(tmpPath, fsTarget)
-    } catch {
-      // Windows fallback when destination is transiently locked; re-verify non-symlink before direct write.
+    if (args.exclusiveCreate) {
+      await writeFileDurableOrExclusive(tmpPath, fsTarget, args.buffer, true, 0o600)
+    } else {
+      await writeFile(tmpPath, args.buffer, { mode: 0o600 })
       await verifyDirectTargetBeforeMutate(resolved.realRoot, fsTarget)
-      await writeFile(fsTarget, args.buffer, { mode: 0o600 })
-      await unlink(tmpPath).catch(() => undefined)
+      try {
+        await rename(tmpPath, fsTarget)
+      } catch {
+        // Windows fallback when destination is transiently locked; re-verify non-symlink before direct write.
+        await verifyDirectTargetBeforeMutate(resolved.realRoot, fsTarget)
+        await writeFile(fsTarget, args.buffer, { mode: 0o600 })
+        await unlink(tmpPath).catch(() => undefined)
+      }
     }
   } catch (err) {
     await unlink(tmpPath).catch(() => undefined)

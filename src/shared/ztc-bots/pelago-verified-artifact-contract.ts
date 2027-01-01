@@ -272,6 +272,9 @@ export type PelagoClaimInput = {
   attributes?: Record<string, PelagoSpanAttributeValue>
 }
 
+/** Names a source that is text handed over in the call, not a file. */
+export const INLINE_TEXT_SOURCE_LABEL = 'inline-text'
+
 export const PELAGO_ARTIFACT_ID_PATTERN = /^[a-z0-9][a-z0-9._:-]{0,79}$/i
 export const PELAGO_ARTIFACT_MAX_SOURCE_BYTES = 512 * 1024
 export const PELAGO_ARTIFACT_MAX_SNAPSHOT_BYTES = 256 * 1024

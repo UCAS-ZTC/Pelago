@@ -3,16 +3,13 @@ import type { Translate } from '@/i18n/use-translate'
 import type { BotToolProblem } from '../../../../../shared/bot-tools'
 import { botToolSignInUnreadable } from '../../../../../shared/bot-tool-sign-in'
 import type { McpAgentProblem, McpServer } from '../../../../../shared/mcp-servers/mcp-servers'
-import { MCP_SERVER_CATALOG } from '../../../../../shared/mcp-servers/mcp-server-catalog'
-import { botToolTitle } from '../../../../../shared/bots/bot-tool-labels'
 import { getAgentLabel } from '@/lib/agent-catalog/agent-catalog'
 import { isTuiAgent } from '../../../../../shared/agent-launch/catalog/tui-agent-config'
+import type { PelagoCompanyToolProblem } from '../../../../../shared/ztc-bots/pelago-company-tool'
+import { toolProblemWords } from '@/lib/company-tool/company-tool-state-words'
 import type { McpWorkspacesSummary } from './mcp-server-workspace-choice'
 
-/** linear → Linear (the catalog's own name), my-tool → My tool. */
-export function mcpServerTitle(name: string): string {
-  return MCP_SERVER_CATALOG.find((entry) => entry.id === name)?.name ?? botToolTitle(name)
-}
+export { mcpServerTitle } from '@/lib/mcp-server-title'
 
 /** The address without its scheme, or the command line. */
 export function mcpServerLine(server: Pick<McpServer, 'detail' | 'transport'>): string {
@@ -79,6 +76,14 @@ export function localizeMcpProblemDetail(
   return formatted
 }
 
+/** As the table of company tools says it. What the tool itself said goes before what helps in general. */
+function reasonWords(why: PelagoCompanyToolProblem, detail: string | undefined, t: Translate): string {
+  const { what, todo } = toolProblemWords(why, 'tool_server', t)
+  return why === 'does_not_start' || why === 'other' || why === 'program_missing'
+    ? [what, formatProblemDetail(detail)].filter(Boolean).join(' ')
+    : `${what} ${todo}`
+}
+
 export type McpRowStatus = {
   label: string
   /** success: no dot; attention: amber; failed: red. */
@@ -90,6 +95,11 @@ export type McpRowStatus = {
 /** Orca's own sign-in that the user must (re)do: the row offers Sign in. */
 export function mcpServerNeedsSignIn(server: McpServer): boolean {
   return server.signIn !== undefined && server.signIn.state !== 'signed-in'
+}
+
+/** As above, and one saved before its address was asked what it needs: the first press gives it Orca's sign-in. */
+export function mcpServerOffersSignIn(server: McpServer, problem: BotToolProblem | undefined): boolean {
+  return mcpServerNeedsSignIn(server) || (!server.signIn && problem?.kind === 'sign-in')
 }
 
 export function mcpServerUnreadable(server: McpServer): boolean {
@@ -115,6 +125,9 @@ export function mcpServerStatus(
       tone: 'attention',
       replacesLine: false
     }
+  }
+  if (problem?.kind === 'failed' && problem.why) {
+    return { label: reasonWords(problem.why, problem.detail, t), tone: 'failed', replacesLine: true }
   }
   if (problem?.kind === 'failed') {
     const detail = localizeMcpProblemDetail(problem.detail, t)

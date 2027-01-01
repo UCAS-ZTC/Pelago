@@ -1,7 +1,9 @@
 // Pinned primary navigation + filter bar and collapsible department roster for PelagoCompanySidebar.
-import { useState } from 'react'
-import { ChevronDown, ChevronRight, Plus, Search, X } from 'lucide-react'
+import React, { useState } from 'react'
+import { ChevronDown, ChevronRight, KeyRound, Plus, Search, X } from 'lucide-react'
 import { openBotTemplates } from '@/components/bots/templates/bot-templates-open'
+import { openPelagoModelConnectDialog } from '@/components/settings/navigation/open-model-connect-dialog'
+import { StatusBarAttentionPill } from '@/components/status-bar/attention/StatusBarAttentionPill'
 import { Badge } from '@/components/ui/badge'
 import { useTranslate } from '@/i18n/use-translate'
 import { botRefKey } from '@/lib/bot-hosts'
@@ -17,6 +19,8 @@ import {
   usePelagoSidebarEmployeeActions
 } from './PelagoSidebarEmployeeInspectorSheet'
 import { PelagoSidebarBotRow, type PelagoRosterGroup } from './PelagoSidebarRosterRows'
+import { usePelagoRovingNav } from './use-pelago-roving-nav'
+import { useActiveEmployees } from './use-active-employees'
 
 export function PelagoCompanySidebarPinnedNav({
   primaryItems,
@@ -32,45 +36,61 @@ export function PelagoCompanySidebarPinnedNav({
   onSearchChange: (value: string) => void
 }): React.JSX.Element {
   const t = useTranslate()
+  const { toolbarRef, tabStopId, onKeyDownCapture, onFocus } = usePelagoRovingNav(primaryItems)
   return (
     <div className="shrink-0 border-b border-sidebar-border/60 px-2.5 pt-1.5 pb-2">
-      <nav className="flex flex-col gap-0.5" aria-label={t('pelago.sidebar.primaryAria', 'Main')}>
-        {primaryItems.map((item) => {
-          const Icon = item.icon
-          return (
-            <button
-              key={item.id}
-              type="button"
-              data-pelago-nav={item.id}
-              aria-current={item.active ? 'page' : undefined}
-              onClick={item.onClick}
-              className={cn(
-                'flex h-8 w-full items-center gap-2.5 rounded-lg px-2.5 text-left text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring',
-                item.active
-                  ? 'bg-sidebar-accent text-sidebar-accent-foreground shadow-2xs ring-1 ring-border/75'
-                  : 'text-sidebar-foreground/85 hover:bg-sidebar-accent/60 hover:text-sidebar-foreground'
-              )}
-            >
-              <Icon className="size-3.5 shrink-0 opacity-85" aria-hidden />
-              <span className="min-w-0 flex-1 truncate">{item.label}</span>
-              <SidebarShortcutKbd index={badgeIndexById?.get(`nav:${item.id}`)} />
-              {item.badge ? (
-                <Badge variant="secondary">{item.badge}</Badge>
-              ) : item.meta ? (
-                <span
+      <nav aria-label={t('pelago.sidebar.primaryAria', 'Main')}>
+        <div
+          ref={toolbarRef}
+          role="toolbar"
+          aria-orientation="vertical"
+          aria-label={t('pelago.sidebar.primaryAria', 'Main')}
+          className="flex flex-col gap-0.5"
+          onKeyDownCapture={onKeyDownCapture}
+          onFocus={onFocus}
+        >
+          {primaryItems.map((item) => {
+            const Icon = item.icon
+            return (
+              <React.Fragment key={item.id}>
+                <button
+                  type="button"
+                  data-pelago-nav={item.id}
+                  aria-current={item.active ? 'page' : undefined}
+                  tabIndex={tabStopId === item.id ? 0 : -1}
+                  onClick={item.onClick}
                   className={cn(
-                    'text-3xs tabular-nums',
+                    'flex h-8 w-full items-center gap-2.5 rounded-lg px-2.5 text-left text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring',
                     item.active
-                      ? 'text-sidebar-accent-foreground/90'
-                      : 'text-sidebar-foreground/75'
+                      ? 'bg-sidebar-accent text-sidebar-accent-foreground shadow-2xs ring-1 ring-border/75'
+                      : 'text-sidebar-foreground/85 hover:bg-sidebar-accent/60 hover:text-sidebar-foreground'
                   )}
                 >
-                  {item.meta}
-                </span>
-              ) : null}
-            </button>
-          )
-        })}
+                  <Icon className="size-3.5 shrink-0 opacity-85" aria-hidden />
+                  <span className="min-w-0 flex-1 truncate">{item.label}</span>
+                  <SidebarShortcutKbd index={badgeIndexById?.get(`nav:${item.id}`)} />
+                  {item.badge ? (
+                    <Badge variant="secondary">{item.badge}</Badge>
+                  ) : item.meta ? (
+                    <span
+                      className={cn(
+                        'text-2xs tabular-nums',
+                        item.active
+                          ? 'text-sidebar-accent-foreground/90'
+                          : 'text-sidebar-foreground/75'
+                      )}
+                    >
+                      {item.meta}
+                    </span>
+                  ) : null}
+                </button>
+                {item.id === 'briefing' ? (
+                  <StatusBarAttentionPill align="start" side="right" variant="sidebar-row" />
+                ) : null}
+              </React.Fragment>
+            )
+          })}
+        </div>
       </nav>
 
       {showSearch ? (
@@ -142,6 +162,7 @@ export function PelagoCompanySidebarRoster({
   const t = useTranslate()
   const [inspectedBotId, setInspectedBotId] = useState<string | null>(null)
   const employeeActions = usePelagoSidebarEmployeeActions()
+  const { count: onlineCount, waitingForModel, readyLabel } = useActiveEmployees(hostId)
   const inspectedBot = inspectedBotId ? (bots.find((b) => b.id === inspectedBotId) ?? null) : null
 
   const visibleEntries: {
@@ -177,16 +198,45 @@ export function PelagoCompanySidebarRoster({
   return (
     <>
       <section className="flex flex-col gap-2">
-        <div className="flex items-center justify-between px-2">
-          <span className="text-3xs font-semibold uppercase tracking-wider text-sidebar-foreground/75">
-            {t('pelago.sidebar.employees', 'Employees')}
-            {bots.length > 0 ? ` · ${bots.length}` : ''}
-          </span>
+        <div className="flex min-w-0 items-center justify-between gap-1.5 px-2">
+          <div className="flex min-w-0 items-center gap-1.5">
+            <span className="shrink-0 text-2xs font-semibold uppercase tracking-wider text-sidebar-foreground/75">
+              {t('pelago.sidebar.employees', 'Employees')}
+            </span>
+            {waitingForModel > 0 ? (
+              <button
+                type="button"
+                data-pelago-sidebar-connect-model=""
+                onClick={() => openPelagoModelConnectDialog()}
+                title={t('pelago.connectModel.action', 'Connect a model')}
+                className="inline-flex min-w-0 cursor-pointer items-center gap-1 rounded px-1 py-0.5 text-2xs font-medium text-primary transition-colors hover:bg-sidebar-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring motion-reduce:transition-none"
+              >
+                <KeyRound className="size-3 shrink-0" aria-hidden />
+                <span className="truncate tabular-nums">{readyLabel}</span>
+              </button>
+            ) : bots.length > 0 ? (
+              <span
+                data-pelago-sidebar-online-count=""
+                className="inline-flex min-w-0 items-center gap-1 text-2xs text-sidebar-foreground/70 tabular-nums"
+              >
+                <span
+                  aria-hidden
+                  className={cn(
+                    'size-1.5 shrink-0 rounded-full',
+                    onlineCount > 0 ? 'bg-status-success' : 'bg-muted-foreground/50'
+                  )}
+                />
+                <span className="truncate">
+                  {t('pelago.sidebar.onlineCount', '{{count}} online', { count: onlineCount })}
+                </span>
+              </span>
+            ) : null}
+          </div>
           <button
             type="button"
             aria-label={t('pelago.sidebar.hireEmployee', 'Hire employee')}
             onClick={onHireClick}
-            className="rounded p-0.5 text-sidebar-foreground/75 transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring"
+            className="shrink-0 rounded p-0.5 text-sidebar-foreground/75 transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring"
           >
             <Plus className="size-3.5" aria-hidden />
           </button>

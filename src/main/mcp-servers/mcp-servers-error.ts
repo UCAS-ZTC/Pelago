@@ -10,3 +10,8 @@ export class McpServersError extends Error {
     this.name = 'McpServersError'
   }
 }
+
+export const serverGone = (): McpServersError =>
+  new McpServersError('mcp_server_gone', 'This server is no longer on this host.')
+export const nameTaken = (name: string): McpServersError =>
+  new McpServersError('mcp_server_name_taken', `This host already has a server named ${name}.`)

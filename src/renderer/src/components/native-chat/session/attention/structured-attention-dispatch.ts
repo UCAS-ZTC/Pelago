@@ -51,6 +51,10 @@ import {
 } from '@/attention/bot-spawned-agent'
 import { readRuntimeStatuses } from '@/store/slices/runtime-status/views/runtime-status-owner'
 import { toRuntimeExecutionHostId } from '../../../../../../shared/execution-host/execution-host'
+import {
+  noteChatEndToldByWindows,
+  wasChatEndShownInWindow
+} from '@/components/pelago-org/pelago-task-result-notices'
 import { getNotificationWorkspaceLabels } from '@/attention/notification-workspace-labels'
 import { createStructuredAttentionSurface } from './structured-attention-surface'
 import {
@@ -187,6 +191,14 @@ function dispatchStructuredAttention(
       ) {
         return
       }
+      const saysTurnEnded = edge.type === 'completion' && news.outcome === 'success'
+      if (
+        saysTurnEnded &&
+        subscriptionTarget?.kind === 'local' &&
+        wasChatEndShownInWindow(sessionId)
+      ) {
+        return
+      }
       // The receiving subscription identifies the paired source even when tab ownership is ambiguous.
       const owner =
         subscriptionTarget?.kind === 'environment'
@@ -228,7 +240,12 @@ function dispatchStructuredAttention(
             ? { agentRepliesInSlack: true as const }
             : {})
         },
-        sound
+        sound,
+        (result) => {
+          if (saysTurnEnded && result?.delivered) {
+            noteChatEndToldByWindows(sessionId)
+          }
+        }
       )
     }
   })

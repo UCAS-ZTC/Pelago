@@ -340,6 +340,65 @@ describe('scheduled run outcome reporting across all 3 engines', () => {
     expect(savedRun.outcomeFollowupSent).toBe(true)
   })
 
+  it.each([
+    ['with its result', true],
+    ['when the request is stopped', false]
+  ])('a run whose request waits for a yes is not over; it ends %s', async (_how, hasResult) => {
+    const employee = makeEmployee('codex')
+    const { store, automation } = await storeWith({
+      name: 'Waits for a yes',
+      prompt: 'Restart the server',
+      agentId: 'codex',
+      bot: { botId: employee.id, runsIn: 'chat', resultsTo: 'chat' }
+    })
+    vi.spyOn(store, 'getBots').mockReturnValue([employee])
+    vi.spyOn(store, 'getFolderWorkspaces').mockReturnValue([
+      { ...AGENT_HOME, id: employee.folderWorkspaceId }
+    ])
+    const send = { sessionId: 'chat-yes', clientMessageId: 'm1', fingerprint: 'fp1' }
+    const sessions: BotAutomationSessions = {
+      startConversation: async () => send,
+      sendToBotChat: async () => send,
+      sendToSession: async () => send,
+      release: async () => {},
+      sendToChat: async () => send
+    }
+    let answer: (message: typeof send | null) => void = () => {}
+    const asked = [new Promise<typeof send | null>((resolve) => (answer = resolve)), Promise.resolve(null)]
+    const watched: string[] = []
+    const delivered: string[] = []
+    const dispatcher = createBotAutomationDispatcher(
+      sessions,
+      {
+        watch: async () => ({
+          next: async ({ clientMessageId }): Promise<BotTurnEnd> => {
+            watched.push(clientMessageId)
+            return { outcome: 'success', message: clientMessageId === 'm1' ? 'I wait for a yes' : 'Restarted' }
+          },
+          dispose: () => {}
+        }),
+        deliver: async ({ ended }) => {
+          delivered.push('message' in ended ? ended.message : '')
+          return { status: 'completed' }
+        },
+        couldNotStart: () => {}
+      },
+      undefined,
+      { enabled: true, nextResultMessage: async () => (await asked.shift()) ?? null }
+    )
+    const service = new AutomationService(store, { botDispatcher: dispatcher })
+    const run = await service.runNow(automation.id)
+    const latest = () => store.listAutomationRuns(automation.id).find((r) => r.id === run.id)
+    await vi.waitFor(() => expect(watched).toEqual(['m1']))
+    await new Promise((resolve) => setTimeout(resolve, 20))
+    expect(latest()?.status).toBe('dispatched')
+    expect(delivered).toEqual([])
+
+    answer(hasResult ? { ...send, clientMessageId: 'm-result' } : null)
+    await vi.waitFor(() => expect(latest()?.status).toBe('completed'))
+    expect(delivered).toEqual([hasResult ? 'Restarted' : 'I wait for a yes'])
+  })
+
   it('captures outcome reported during the single internal follow-up', async () => {
     const employee = makeEmployee('antigravity')
     const { store, automation } = await storeWith({

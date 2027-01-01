@@ -1,4 +1,5 @@
 // Bot lifecycle hooks (turn completion, request failure, unavailability) delegated by PelagoOrgHost.
+import { stopToolRequestsOfEmployee } from '../../pelago-tools/entrance/tool-entrance-runtime'
 import type { StructuredAgentSessionRequestFailure } from '../../native-chat/agent-session-wire/observations/structured-agent-session-request-failures'
 import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
 import { botOfSessionOrPersona } from '../bot-session-tabs'
@@ -62,6 +63,7 @@ export async function handleOrgBotUnavailable(
   reason: string
 ): Promise<void> {
   cancelExecutionApprovalsForBot(botId, `Employee unavailable (${reason}) before approval.`)
+  stopToolRequestsOfEmployee(botId)
   deps.runtime().pelagoPrCi?.untrackForBot(botId)
   await deps.automationGuards.releaseUnavailableBotRuns(botId, reason)
   if (!(await deps.hasActiveStore())) {

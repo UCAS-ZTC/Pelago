@@ -14,6 +14,8 @@ const SHARED_READONLY_FOLDER_RE =
 export type DirectReadScope = {
   /** The session's workspace root. */
   launchDirectory?: string
+  /** The employee whose session it is. */
+  botId?: string
   /** False for external triggers, which keep the full path rules. */
   actsForOwner?: boolean
   /** Folders the host granted this session for reading only. */
@@ -39,6 +41,7 @@ export type DirectReadScope = {
 export function pickDirectReadScope(ctx: DirectReadScope): DirectReadScope {
   return {
     launchDirectory: ctx.launchDirectory,
+    botId: ctx.botId,
     actsForOwner: ctx.actsForOwner,
     readonlyAllowedDirs: ctx.readonlyAllowedDirs,
     readonlyAllowedFiles: ctx.readonlyAllowedFiles,
@@ -110,11 +113,8 @@ export function allLookFolders(scope: DirectReadScope): string[] {
         ]
   for (const raw of candidates) {
     const clean = raw ? posixPath(raw) : ''
-    if (!clean) {
-      continue
-    }
     const key = clean.toLowerCase()
-    if (!seen.has(key)) {
+    if (clean && !seen.has(key)) {
       seen.add(key)
       out.push(clean)
     }
@@ -357,5 +357,11 @@ export function isProtectedDirectRead(rawPath: string, scope: DirectReadScope = 
 
 /** True for a place where a command or a change needs an answer of its own, also when reading there is fine. */
 export function isProtectedPlace(rawPath: string, scope: DirectReadScope): boolean {
-  return isSensitiveWorkspaceSecretPath(rawPath) && !isPlainEmployeeFile(rawPath, scope)
+  const scratch = scope.actsForOwner === false ? [] : (scope.sessionTempDirs ?? []).map(posixPath)
+  return (
+    isSensitiveWorkspaceSecretPath(rawPath) &&
+    !isPlainEmployeeFile(rawPath, scope) &&
+    // The chat's own temporary folder lies in Pelago's data folder, which is protected as a whole.
+    !(scratch.length > 0 && isPlainFileIn(rawPath, scope, scratch))
+  )
 }

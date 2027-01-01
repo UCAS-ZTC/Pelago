@@ -3,18 +3,29 @@
 import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import * as z from 'zod'
-import { lazyZodSchema } from '../../../shared/schema/lazy-zod-schema'
-import {
-  PELAGO_COMPANY_TOOL_PROBLEMS,
-  type PelagoCompanyToolKind,
-  type PelagoCompanyToolProblem,
-  type PelagoCompanyToolRow
+import type {
+  PelagoCompanyToolKind,
+  PelagoCompanyToolProblem,
+  PelagoCompanyToolRow
 } from '../../../shared/ztc-bots/pelago-company-tool'
+import type { PelagoToolReach } from '../../../shared/ztc-bots/pelago-tool-reach'
 import { stageCredentialFile } from '../../credentials/credential-file-io'
 import { getProfileUserDataPath } from '../../orca-profiles/profile-storage-paths'
 import { scrubDirectToolText } from '../../pelago-direct/pelago-direct-output-sanitizer'
 import { subscribePelagoVaultChanges } from '../pelago-vault/pelago-credential-vault-proxy-resolver'
 import { collectAllPelagoCredentialVaultSecrets } from '../pelago-vault/pelago-credential-vault-store'
+import {
+  DAY_MS,
+  dayOf,
+  emptyToolRecord,
+  isResting,
+  readToolRecord,
+  recentDays,
+  stateOfRecord,
+  withWaiter,
+  type ToolRecord,
+  type ToolSignInWaiter
+} from './pelago-company-tool-record'
 
 export type CompanyToolRef = { kind: PelagoCompanyToolKind; id: string }
 export type CompanyToolResult = {
@@ -23,25 +34,12 @@ export type CompanyToolResult = {
   detail?: string
   /** Set for a use by an employee, not for a try. */
   use?: { botId: string; name: string }
+  /** Of a program that was started: how long it took until it was there or had failed. */
+  startMs?: number
 }
 
 const WRITE_AFTER_MS = 2_000
 const MAX_DETAIL = 300
-const DAYS = 7
-
-const RecordSchema = lazyZodSchema(() =>
-  z.object({
-    ok: z.boolean().nullable(),
-    problem: z.enum(PELAGO_COMPANY_TOOL_PROBLEMS).nullable(),
-    detail: z.string().nullable(),
-    checkedAt: z.number().nullable(),
-    lastUse: z.object({ at: z.number(), employee: z.string(), ok: z.boolean() }).nullable(),
-    uses: z.record(z.string(), z.number()),
-    addedBy: z.object({ botId: z.string(), name: z.string() }).nullable(),
-    addedAt: z.number().nullable()
-  })
-)
-type ToolRecord = z.infer<typeof RecordSchema>
 
 export type CompanyToolStatus = Pick<
   PelagoCompanyToolRow,
@@ -49,25 +47,23 @@ export type CompanyToolStatus = Pick<
 >
 
 const keyOf = ({ kind, id }: CompanyToolRef): string => `${kind}:${id}`
-const empty = (): ToolRecord => ({
-  ok: null, problem: null, detail: null, checkedAt: null, lastUse: null, uses: {}, addedBy: null, addedAt: null
-})
-const dayOf = (at: number): string => {
-  const date = new Date(at)
-  return [date.getFullYear(), date.getMonth() + 1, date.getDate()].map((part) => String(part).padStart(2, '0')).join('-')
+
+export type RecordedToolState = Pick<PelagoCompanyToolRow, 'state' | 'problem' | 'checkedAt'> & {
+  /** Since when nobody could reach it, for one that nobody used for a week either. */
+  restsSince: number | null
 }
-const recentDays = (now: number): Set<string> => {
-  const days = Array.from({ length: DAYS }, (_unused, back) => {
-    const date = new Date(now)
-    date.setDate(date.getDate() - back)
-    return dayOf(date.getTime())
-  })
-  return new Set(days)
+
+/** How a tool is doing, as the engines ask for it before they start it. */
+export type CompanyToolReach = PelagoToolReach & {
+  okAt: number | null
+  /** Resting, and asked within the last day. */
+  isLeftAlone: boolean
 }
 
 export class CompanyToolStates {
   private readonly records = new Map<string, ToolRecord>()
   private readonly trying = new Map<string, number>()
+  private readonly starting = new Map<string, number>()
   private loaded: Promise<void> | null = null
   /** Settled at the first use, never by a write that comes later. Null: nowhere to keep it. */
   private path: string | null = null
@@ -92,6 +88,9 @@ export class CompanyToolStates {
       // A use that works says nothing new about the machine or the tools a try found.
       record.detail = result.detail?.slice(0, 2 * MAX_DETAIL) ?? (isNews ? null : record.detail)
       record.checkedAt = at
+      record.okAt = result.ok ? at : record.okAt
+      record.failingSince = result.ok ? null : (record.failingSince ?? at)
+      record.startMs = result.startMs ?? record.startMs
       if (result.use) {
         const day = dayOf(at)
         record.lastUse = { at, employee: result.use.name, ok: result.ok }
@@ -112,13 +111,43 @@ export class CompanyToolStates {
   }
 
   setTrying(tool: CompanyToolRef, isTrying: boolean): void {
+    this.count(this.trying, tool, isTrying)
+  }
+
+  /** It takes longer than a turn waits, as when its package is fetched first. */
+  setStarting(tool: CompanyToolRef, isStarting: boolean): void {
+    this.count(this.starting, tool, isStarting)
+  }
+
+  private count(running: Map<string, number>, tool: CompanyToolRef, isRunning: boolean): void {
     // In order with the results: the end of a try shows what it found, not what was there before.
     void this.whenLoaded(() => {
       const key = keyOf(tool)
-      const running = (this.trying.get(key) ?? 0) + (isTrying ? 1 : -1)
-      void (running > 0 ? this.trying.set(key, running) : this.trying.delete(key))
+      const count = (running.get(key) ?? 0) + (isRunning ? 1 : -1)
+      void (count > 0 ? running.set(key, count) : running.delete(key))
       this.tell()
     })
+  }
+
+  /** The chat is told when the owner has signed in to the tool. */
+  addWaiter(tool: CompanyToolRef, waiter: ToolSignInWaiter): void {
+    this.change(tool, (record) => {
+      record.waiting = withWaiter(record.waiting, waiter)
+      return false
+    })
+  }
+
+  /** Who waited for the sign-in; nobody waits any more. */
+  async takeWaiters(tool: CompanyToolRef): Promise<ToolSignInWaiter[]> {
+    await this.load()
+    const waiting = this.records.get(keyOf(tool))?.waiting ?? []
+    if (waiting.length > 0) {
+      this.change(tool, (record) => {
+        record.waiting = []
+        return false
+      })
+    }
+    return waiting
   }
 
   forget(tool: CompanyToolRef): void {
@@ -136,9 +165,9 @@ export class CompanyToolStates {
     const days = recentDays(Date.now())
     return tools.map((tool) => {
       const key = keyOf(tool)
-      const record = this.records.get(key) ?? empty()
+      const record = this.records.get(key) ?? emptyToolRecord()
       return {
-        state: this.trying.has(key) ? 'trying' : record.ok === null ? 'not_tried' : record.ok ? 'works' : 'fails',
+        state: this.stateOf(key, record),
         problem: record.problem,
         detail: clean(record.detail, secrets),
         checkedAt: record.checkedAt,
@@ -148,6 +177,51 @@ export class CompanyToolStates {
         addedAt: record.addedAt
       }
     })
+  }
+
+  /** Secret-free read of recorded states only (never reads vault secrets or exposes raw detail). */
+  async recordedStatusOf(tools: readonly CompanyToolRef[]): Promise<RecordedToolState[]> {
+    await this.load()
+    return tools.map((tool) => {
+      const key = keyOf(tool)
+      const record = this.records.get(key) ?? emptyToolRecord()
+      return {
+        state: this.stateOf(key, record),
+        problem: record.problem,
+        checkedAt: record.checkedAt,
+        restsSince: isResting(record, Date.now()) ? record.failingSince : null
+      }
+    })
+  }
+
+  /** Whether it can be used now, and why not. */
+  async reachOf(tools: readonly CompanyToolRef[]): Promise<CompanyToolReach[]> {
+    const now = Date.now()
+    return (await this.statusOf(tools)).map(({ problem, detail, checkedAt }, index) => {
+      const key = keyOf(tools[index]!)
+      const record = this.records.get(key) ?? emptyToolRecord()
+      const rests = isResting(record, now)
+      return {
+        // While it is asked again, what is known of it still holds.
+        state: this.starting.has(key) ? 'starting' : stateOfRecord(record),
+        ...(problem ? { problem } : {}),
+        ...(detail ? { detail } : {}),
+        ...(checkedAt === null ? {} : { checkedAt }),
+        ...(rests ? { resting: true as const } : {}),
+        okAt: record.okAt,
+        isLeftAlone: rests && now - (checkedAt ?? 0) < DAY_MS
+      }
+    })
+  }
+
+  /** How long each took to start last time; null for one nobody timed. */
+  async startTimesOf(tools: readonly CompanyToolRef[]): Promise<(number | null)[]> {
+    await this.load()
+    return tools.map((tool) => this.records.get(keyOf(tool))?.startMs ?? null)
+  }
+
+  private stateOf(key: string, record: ToolRecord): PelagoCompanyToolRow['state'] {
+    return this.starting.has(key) ? 'starting' : this.trying.has(key) ? 'trying' : stateOfRecord(record)
   }
 
   /** Writes now what is still gathered; before the app ends, too. */
@@ -170,7 +244,7 @@ export class CompanyToolStates {
 
   private change(tool: CompanyToolRef, change: (record: ToolRecord) => boolean): void {
     void this.whenLoaded(() => {
-      const record = this.records.get(keyOf(tool)) ?? empty()
+      const record = this.records.get(keyOf(tool)) ?? emptyToolRecord()
       this.records.set(keyOf(tool), record)
       const isNews = change(record)
       this.writeSoon()
@@ -208,9 +282,9 @@ export class CompanyToolStates {
     const text = await readFile(path, 'utf8')
     const { tools } = z.object({ tools: z.record(z.string(), z.unknown()) }).parse(JSON.parse(text))
     for (const [key, value] of Object.entries(tools)) {
-      const parsed = RecordSchema.safeParse(value)
-      if (parsed.success) {
-        this.records.set(key, parsed.data)
+      const record = readToolRecord(value)
+      if (record) {
+        this.records.set(key, record)
       }
     }
   }

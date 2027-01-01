@@ -1,14 +1,11 @@
 // The host list's problems check: one per agent and scope at a time, shared by every client that
 // asks meanwhile. A client that lets go drops only its own interest; the check, with its CLI and
 // servers, stops once nobody is left waiting on it.
-import type { BotToolProblem } from '../../shared/bot-tools'
-
-type Problems = Record<string, BotToolProblem>
 /** One request under way, and the client that made it. */
 type WaitingRequest = { readonly client: string; readonly cancel: () => void }
 type Check = {
   controller: AbortController
-  result: Promise<Problems>
+  result: Promise<unknown>
   waiting: Set<WaitingRequest>
 }
 
@@ -33,12 +30,13 @@ function leave(key: string, check: Check, request: WaitingRequest): void {
  * `cancelHostListHealthChecks`; `signal` ending (its request cancelled or its connection gone)
  * drops this request's interest too and settles this caller immediately.
  */
-export async function joinHostListHealthCheck(
+export async function joinHostListHealthCheck<T>(
+  /** Names what is asked, so every run under it has the same kind of answer. */
   key: string,
   client: string,
   signal: AbortSignal | undefined,
-  run: (signal: AbortSignal) => Promise<Problems>
-): Promise<Problems> {
+  run: (signal: AbortSignal) => Promise<T>
+): Promise<T> {
   signal?.throwIfAborted()
   let check = checks.get(key)
   if (!check) {
@@ -69,7 +67,8 @@ export async function joinHostListHealthCheck(
   const letGo = (): void => leave(key, joined, request)
   signal?.addEventListener('abort', letGo, { once: true })
   try {
-    return await Promise.race([joined.result, cancelled])
+    // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the key names the kind of the answer.
+    return (await Promise.race([joined.result, cancelled])) as T
   } finally {
     signal?.removeEventListener('abort', letGo)
     joined.waiting.delete(request)

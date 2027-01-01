@@ -236,6 +236,9 @@ describe('validateLocalMcpServer / validateLocalMcpServers', () => {
 })
 
 describe('pure Pelago Direct host MCP health-check fallback', () => {
+  // The servers here are made up, so none is asked; mcp-servers-check.test.ts asks real ones.
+  const look = async () => ({ problems: {}, answered: [] })
+
   it('validates broken servers via botToolProblems for pelago-direct without external CLIs', async () => {
     const folder = tempDir('pelago-direct-bot-tools-')
     const toolsFile = botToolsPath(folder)
@@ -322,13 +325,14 @@ describe('pure Pelago Direct host MCP health-check fallback', () => {
       }
     ) as unknown as Parameters<typeof resolveHostMcpServerProblems>[0]['runtime']
 
-    const problems = await resolveHostMcpServerProblems({
+    const { problems } = await resolveHostMcpServerProblems({
       runtime: runtimeWithoutExternalCli,
       requestedAgent: undefined,
       remote: false,
       only: null,
       folder,
-      signal: new AbortController().signal
+      signal: new AbortController().signal,
+      deps: { look }
     })
 
     expect(problems).toEqual({
@@ -411,7 +415,7 @@ describe('pure Pelago Direct host MCP health-check fallback', () => {
     ).rejects.toThrow('spawn claude ENOENT')
 
     // Unspecified requestedAgent with missing CLI binary ENOENT falls back to local validation
-    const fallbackResult = await resolveHostMcpServerProblems({
+    const { problems: fallbackResult } = await resolveHostMcpServerProblems({
       runtime: runtimeStub,
       requestedAgent: undefined,
       remote: false,
@@ -421,6 +425,7 @@ describe('pure Pelago Direct host MCP health-check fallback', () => {
       deps: {
         toolsHomeFor: async () => fakeCliHome,
         isCommandRunnable: async () => true,
+        look,
         botToolProblems: async (home) => {
           if (home.agent === 'claude') {
             throw enoentErr

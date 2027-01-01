@@ -43,7 +43,12 @@ export function evaluatePipelineGovernanceAccess(params: {
     !hasUnresolvedSub
 
   if (auth.manageEventRules) {
-    if ((hasSchedule || hasUnresolvedSub) && !isPlainRequest) {
+    // Nobody asked for it and others rely on it: the owner says yes first, as they did when it was switched on.
+    const dropsWhatOthersUse =
+      request.action === 'pipeline.delete' &&
+      request.pipelineUsedByOthers === true &&
+      params.ownerIsAsking !== true
+    if (dropsWhatOthersUse || ((hasSchedule || hasUnresolvedSub) && !isPlainRequest)) {
       return { verdict: 'propose', ...authMeta, authorizedByBotId: null, delegationId: null }
     }
     return (hasShell || hasWriteFile || hasRemote) && auth.requiresOwnerApprovalForShellRules
@@ -127,6 +132,6 @@ export function evaluatePipelineGovernanceAccess(params: {
   }
 
   return deny(
-    `${bot.name} is not authorized to set up or change this workflow. You may hand in a plan of your own when the owner asks for it in this chat and every step is yours, without commands, files or messages to others. For anything else, ask your manager or the Chief of Staff.`
+    `${bot.name} is not authorized to set up or change this workflow. You may hand in a plan of your own when the owner asks for it in this chat and every step is yours, without commands, files or messages to others. For anything else, ask your manager or the Chief of Staff. If refused, tell the owner plainly — never quietly substitute a scheduled task or other workaround.`
   )
 }

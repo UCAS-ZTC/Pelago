@@ -9,6 +9,7 @@ import { useIntlLocale, useTranslate } from '@/i18n/use-translate'
 import { parsePelagoApprovalPayload } from '../../../../shared/ztc-bots/pelago-approval-request-kind'
 import type { PelagoGovernanceProposalRecord } from '../../../../shared/ztc-bots/pelago-governance-contract'
 import { memoryNotesOfProposal } from '../../../../shared/ztc-bots/pelago-memory-notes'
+import { readWebFormEntries } from '../../../../shared/ztc-bots/pelago-web-form-entries'
 import {
   PelagoStandingOfferButton,
   PelagoStandingOfferConfirmBox,
@@ -159,6 +160,7 @@ export function PelagoApprovalRequestRow({
       {fourLines ? (
         <PelagoApprovalFourLines
           lines={fourLines}
+          filledIn={readWebFormEntries(parsePelagoApprovalPayload(item.payloadJson)?.argsPreview)}
           managerNote={item.status === 'pending' ? item.decisionNote : null}
         />
       ) : (

@@ -4,42 +4,18 @@ import type {
   PelagoRestartCheckActionTarget,
   PelagoRestartCheckFinding
 } from '../../../../shared/ztc-bots/pelago-restart-check-contract'
-import type { PelagoStorageDatabaseCategory } from '../../../../shared/ztc-bots/pelago-storage-reclaim-contract'
+import {
+  formatExtraRestartCheckActionLabel,
+  formatExtraRestartCheckFindingCopy,
+  formatRestartCheckDbArea
+} from './pelago-restart-check-copy-readiness'
+
+export { formatRestartCheckDbArea }
 
 export type RestartCheckFindingCopy = {
   subject: string
   problem: string
   actionLabel: string
-}
-
-export function formatRestartCheckDbArea(
-  area: PelagoStorageDatabaseCategory | null | undefined,
-  t: Translate
-): string {
-  switch (area) {
-    case 'company-org':
-      return t('pelago.restartCheck.dbArea.company-org', 'Company and team records')
-    case 'pipelines':
-      return t('pelago.restartCheck.dbArea.pipelines', 'Workflow records')
-    case 'artifacts':
-      return t('pelago.restartCheck.dbArea.artifacts', 'Deliverable records')
-    case 'cards':
-      return t('pelago.restartCheck.dbArea.cards', 'Home card records')
-    case 'model-routing':
-      return t('pelago.restartCheck.dbArea.model-routing', 'Model usage records')
-    case 'search-index':
-      return t('pelago.restartCheck.dbArea.search-index', 'History search index')
-    case 'session-journal':
-      return t('pelago.restartCheck.dbArea.session-journal', 'Chat history')
-    case 'profile-state':
-      return t('pelago.restartCheck.dbArea.profile-state', 'App settings data')
-    case 'orchestration':
-      return t('pelago.restartCheck.dbArea.orchestration', 'Task coordination records')
-    case 'bot-runtime':
-      return t('pelago.restartCheck.dbArea.bot-runtime', 'Employee activity records')
-    default:
-      return t('pelago.restartCheck.dbArea.other', 'Local data file')
-  }
 }
 
 function actionLabelFor(target: PelagoRestartCheckActionTarget, t: Translate): string {
@@ -61,6 +37,12 @@ function actionLabelFor(target: PelagoRestartCheckActionTarget, t: Translate): s
       return t('pelago.restartCheck.action.openEmployee', 'Open employee')
     case 'storage_settings':
       return t('pelago.restartCheck.action.openSettings', 'Open settings')
+    case 'agents_settings':
+    case 'accounts_settings':
+    case 'model_routing':
+    case 'employee_settings':
+    case 'company_tools':
+      return formatExtraRestartCheckActionLabel(target, t)
   }
 }
 
@@ -71,6 +53,11 @@ export function formatRestartCheckFindingCopy(
   const name = finding.subjectName
   const step = finding.stepName ?? ''
   const actionLabel = actionLabelFor(finding.actionTarget, t)
+
+  const extraCopy = formatExtraRestartCheckFindingCopy(finding, actionLabel, t)
+  if (extraCopy) {
+    return extraCopy
+  }
 
   switch (finding.kind) {
     case 'event_rule_missing_employee':
@@ -275,6 +262,8 @@ export function formatRestartCheckFindingCopy(
         ),
         actionLabel
       }
+    default:
+      return { subject: name, problem: '', actionLabel }
   }
 }
 

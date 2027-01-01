@@ -1,10 +1,13 @@
 // @vitest-environment happy-dom
-// The status strip never calls employees ready while they have no AI model to work with.
+// The sidebar Employees header never calls employees ready while they have no AI model to work with.
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { Bot } from '../../../shared/bot-types'
+import { makeTestBot } from '../../../shared/bots/bot.test-fixture'
+import { resolvePelagoOrgTerminology } from '../../../shared/ztc-bots/pelago-org-terminology'
 
 const mocks = vi.hoisted(() => ({
-  bots: [] as { id: string; hostId: string; agent: string; paused: boolean }[],
+  bots: [] as Bot[],
   listProviders: vi.fn(),
   openModels: vi.fn()
 }))
@@ -22,13 +25,6 @@ vi.mock('@/lib/bot-catalog-snapshot', () => ({
   readBotHostState: () => 'live',
   subscribeToBotChanges: () => () => undefined
 }))
-vi.mock('@/components/app-rail/app-rail-navigation', () => ({ navigateFromRail: vi.fn() }))
-vi.mock('@/components/app-rail/pelago-code-workspace-switch', () => ({
-  openCodeWorkspaceFromRail: vi.fn()
-}))
-vi.mock('@/components/app-rail/use-pelago-rail-attention', () => ({
-  usePelagoPublishedAttention: () => ({ homeNeedsYou: 0, workingAgents: 0, activeDelegations: 0 })
-}))
 vi.mock('@/components/ztc-dashboard/use-pelago-host-selection', () => ({
   useSelectedPelagoHostId: () => 'local'
 }))
@@ -38,16 +34,36 @@ vi.mock('@/components/settings/bots/ztc-shared/pelago-model-fabric-client', () =
 vi.mock('@/components/settings/navigation/open-model-connect-dialog', () => ({
   openPelagoModelConnectDialog: mocks.openModels
 }))
-vi.mock('./PelagoQuotaDockPills', () => ({ openQuotaSettingsPane: vi.fn(), DockFloatingTerminalButton: () => null }))
-vi.mock('@/components/status-bar/composition/StatusBarVisibilityMenu', () => ({ StatusBarVisibilityMenu: () => null }))
-vi.mock('@/components/status-bar/attention/StatusBarAttentionPill', () => ({ StatusBarAttentionPill: () => null }))
-vi.mock('@/components/status-bar/PelagoStatusBarModeMenu', () => ({ PelagoStatusBarModeMenu: () => null }))
-vi.mock('@/components/workspace-cleanup/removal/run/WorkspaceCleanupStatusChip', () => ({ WorkspaceCleanupStatusChip: () => null }))
+vi.mock('./PelagoSidebarEmployeeInspectorSheet', () => ({
+  PelagoSidebarEmployeeInspectorSheet: () => null,
+  usePelagoSidebarEmployeeActions: () => ({ togglePause: vi.fn(), deleteEmployee: vi.fn() })
+}))
+vi.mock('./PelagoSidebarRosterRows', () => ({
+  PelagoSidebarBotRow: ({ bot }: { bot: Bot }) => <div data-testid={`bot-row-${bot.id}`} />
+}))
 
-import { PelagoBottomBarPulse } from './PelagoBottomBarPulse'
-import { PelagoSidebarDockCard } from './PelagoSidebarDockCard'
+import { PelagoCompanySidebarRoster } from './PelagoCompanySidebarRoster'
 
-const bot = (id: string, agent: string) => ({ id, hostId: 'local', agent, paused: false })
+function renderRoster(bots: readonly Bot[]) {
+  const terms = resolvePelagoOrgTerminology(undefined, 'en')
+  return render(
+    <PelagoCompanySidebarRoster
+      hostId="local"
+      bots={bots}
+      rosterGroups={[{ id: 'all', label: null, bots: [...bots] }]}
+      terms={terms}
+      activeView="ztc-dashboard"
+      activeBotId={null}
+      needsYouByBotId={new Map()}
+      unreadByBotKey={new Map()}
+      collapsedGroupIds={new Set()}
+      isSearching={false}
+      onToggleCollapseGroup={vi.fn()}
+      onOpenBot={vi.fn()}
+      onHireClick={vi.fn()}
+    />
+  )
+}
 
 beforeEach(() => {
   vi.clearAllMocks()
@@ -55,45 +71,32 @@ beforeEach(() => {
 })
 afterEach(cleanup)
 
-describe('employees in the status strip', () => {
-  it('asks for a model instead of calling the only employee ready', async () => {
-    mocks.bots = [bot('a', 'pelago-direct')]
-    render(<PelagoBottomBarPulse />)
-    fireEvent.click(await screen.findByRole('button', { name: 'Connect a model first' }))
-    expect(mocks.openModels).toHaveBeenCalled()
-    expect(screen.queryByText('All clear')).toBeNull()
-  })
-
-  it('counts an employee with its own sign-in as ready', async () => {
-    mocks.bots = [bot('a', 'pelago-direct'), bot('b', 'claude')]
-    render(<PelagoBottomBarPulse />)
-    expect(await screen.findByRole('button', { name: '1 ready · 1 need a model' })).toBeTruthy()
-
-    cleanup()
-    mocks.bots = [bot('b', 'claude')]
-    render(<PelagoBottomBarPulse />)
-    expect(screen.getByRole('button', { name: '1 ready' })).toBeTruthy()
-  })
-
-  it('opens the direct connect-model dialog from the sidebar dock card too', async () => {
-    mocks.bots = [bot('a', 'pelago-direct')]
-    render(
-      <PelagoSidebarDockCard
-        controller={{
-          showFloatingTerminalToggle: false,
-          showFloatingWorkspaceAttentionDot: false,
-          onToggleFloatingTerminal: vi.fn(),
-          isCompact: false,
-          menuOpen: false,
-          setMenuOpen: vi.fn(),
-          menuPoint: { x: 0, y: 0 },
-          setStatusBarVisible: vi.fn()
-        } as never}
-        quietMeta
-        onContextMenuCapture={vi.fn()}
-      />
-    )
+describe('employees header in PelagoCompanySidebarRoster', () => {
+  it('shows Connect a model first CTA instead of online count when the only employee has no model', async () => {
+    mocks.bots = [makeTestBot({ id: 'a', agent: 'pelago-direct' })]
+    renderRoster(mocks.bots)
     fireEvent.click(await screen.findByRole('button', { name: 'Connect a model first' }))
     expect(mocks.openModels).toHaveBeenCalledTimes(1)
+    expect(document.querySelector('[data-pelago-sidebar-online-count]')).toBeNull()
+  })
+
+  it('shows ready + need-model CTA when mixed, and shows online count once all employees have a model', async () => {
+    mocks.bots = [
+      makeTestBot({ id: 'a', agent: 'pelago-direct' }),
+      makeTestBot({ id: 'b', agent: 'claude' })
+    ]
+    renderRoster(mocks.bots)
+    const mixedBtn = await screen.findByRole('button', { name: '1 ready · 1 need a model' })
+    expect(mixedBtn).toBeTruthy()
+    fireEvent.click(mixedBtn)
+    expect(mocks.openModels).toHaveBeenCalledTimes(1)
+
+    cleanup()
+    mocks.bots = [makeTestBot({ id: 'b', agent: 'claude' })]
+    renderRoster(mocks.bots)
+    expect(document.querySelector('[data-pelago-sidebar-connect-model]')).toBeNull()
+    expect(document.querySelector('[data-pelago-sidebar-online-count]')?.textContent).toContain(
+      '1 online'
+    )
   })
 })

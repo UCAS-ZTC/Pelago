@@ -34,6 +34,7 @@ vi.mock('../pelago-model-routing/pelago-layered-budget', () => ({
 
 import { outputOfChatAnswer } from './pelago-pipeline-chat-answer'
 import { executePipelineAgentStep } from './pelago-pipeline-step-driver'
+import { PIPELINES_SCHEMA_VERSION } from './pelago-pipelines-database'
 import { PelagoPipelinesStore } from './pelago-pipelines-store'
 
 const MINUTE = 60_000
@@ -171,7 +172,9 @@ describe('a file from an earlier version', () => {
       store.dispose()
     }
     const now = new DatabaseSync(path)
-    expect(now.prepare('PRAGMA user_version').get()).toEqual({ user_version: 1 })
+    expect(now.prepare('PRAGMA user_version').get()).toEqual({
+      user_version: PIPELINES_SCHEMA_VERSION
+    })
     now.close()
   })
 })

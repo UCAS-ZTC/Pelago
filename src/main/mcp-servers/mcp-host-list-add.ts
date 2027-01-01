@@ -5,12 +5,13 @@ import type { McpServer, McpServerWorkspaces } from '../../shared/mcp-servers/mc
 import { classifyAddedBotTool } from '../bots/tool-oauth/bot-tool-owned-sign-in'
 import {
   changeHostEntries,
-  nameTaken,
   readHostEntries,
   storedViews,
   type HostEntry
 } from './mcp-host-list'
 import { mcpHostListFolder } from './mcp-host-list-folder'
+import { withCheckedFolder } from './mcp-server-folder'
+import { nameTaken } from './mcp-servers-error'
 
 /**
  * Adds each of `given` atomically in one write, as a server Orca signs in to when its address asks
@@ -46,7 +47,7 @@ export async function addMcpServers(
   for (const server of given) {
     signal?.throwIfAborted()
     try {
-      sorted.push(await classifyAddedBotTool(server, signal))
+      sorted.push(await classifyAddedBotTool(await withCheckedFolder(server), signal))
     } catch (error) {
       if (signal?.aborted || given.length === 1) {
         throw error

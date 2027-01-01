@@ -173,7 +173,7 @@ function registerPassiveCallHandler(
 ): void {
   createTrustedIpcRegistrar(ipcMain).handle(
     'runtimeEnvironments:call',
-    'main-only',
+    'main-and-space',
     async (
       _event,
       args: {

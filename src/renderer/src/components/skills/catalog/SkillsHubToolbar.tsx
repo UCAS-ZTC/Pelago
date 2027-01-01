@@ -21,6 +21,7 @@ import {
   RailPageSecondaryButton
 } from '@/components/rail-page/RailPageHeader'
 import { RailPageFilterButton } from '@/components/rail-page/RailPageToolbar'
+import { RailPageSearch } from '@/components/rail-page/RailPageSearch'
 import { useTranslate } from '@/i18n/use-translate'
 import type { SkillSourceKind } from '../../../../../shared/skills/discovery/skills'
 import {
@@ -172,22 +173,29 @@ export function SkillsHubToolbar({
         </div>
 
         <div className="flex flex-wrap items-center gap-1.5">
-          <div className="relative w-44 sm:w-52">
-            <Search
-              className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground"
-              aria-hidden
-            />
-            <Input
-              ref={inputRef}
-              value={filters.query}
-              onChange={(event) => onFiltersChange({ ...filters, query: event.target.value })}
-              placeholder={searchLabel}
-              aria-label={searchLabel}
-              density="compact"
-              surface="background"
-              inset="leadingIcon"
-            />
-          </div>
+          <RailPageSearch
+            inputRef={inputRef}
+            hasValue={filters.query !== ''}
+            focusTarget="page"
+          >
+            <div className="relative w-full sm:w-52">
+              <Search
+                className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground"
+                aria-hidden
+              />
+              <Input
+                ref={inputRef}
+                value={filters.query}
+                onChange={(event) => onFiltersChange({ ...filters, query: event.target.value })}
+                placeholder={searchLabel}
+                aria-label={searchLabel}
+                density="compact"
+                surface="background"
+                inset="leadingIcon"
+                adornment={filters.query === '' ? 'shortcut' : 'none'}
+              />
+            </div>
+          </RailPageSearch>
 
           {!sharedView ? (
             <DropdownMenu>

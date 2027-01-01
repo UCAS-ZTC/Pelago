@@ -76,6 +76,8 @@ export type ExecutionApprovalRequestInput = {
   /** Session-independent call identity so identical twin requests on one matter share a single sheet. */
   callKey?: string
   priorSha256?: string | null
+  /** The file is not there yet. */
+  isNewFile?: boolean
   governancePolicy: PelagoGovernancePolicy
   matterScope?: MatterScope | null
   standingOffer?: StandingOfferGrant
@@ -97,6 +99,8 @@ export type ExecutionApprovalRequestInput = {
 export type ExecutionApprovalRequestResult = ExecutionApprovalDecision & {
   proposalId?: string
   managerName?: string | null
+  /** Nobody was asked: the words for the employee on how to write the step plainly. */
+  handedBack?: string
 }
 
 async function closeInterruptedProposal(

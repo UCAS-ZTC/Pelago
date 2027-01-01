@@ -3,7 +3,7 @@ import { precheckDirectRunShell } from './pelago-direct-python-fs-check'
 import { describeTextLength } from './pelago-direct-text-length'
 import type { DirectToolDiff } from './pelago-direct-file-io'
 import { execDirectReadFile } from './pelago-direct-read-doc'
-import { scrubDirectToolText } from './pelago-direct-output-sanitizer'
+import { scrubDirectToolOutput } from './pelago-direct-tool-output-scrub'
 import { withDirectBotTokenSecret } from './pelago-direct-bot-token'
 import { isSafeSingleStructuredWorkerCommand } from './pelago-direct-bot-report-command'
 import { getSessionWorkspaceBridge } from './workspace-bridge/direct-workspace-bridge'
@@ -17,6 +17,8 @@ import type { PelagoWebAccessPolicy } from '../../shared/ztc-bots/pelago-web-acc
 import type { RegisteredReadableWorkspace } from '../bots/pelago-registered-workspaces'
 import type { ExternalWriteScope } from '../bots/owner-named-places/owner-named-write-policy'
 import type { ReadOnlySessionMode } from '../bots/bot-look-around-policy'
+import { isBotGroupMemberSession } from '../../shared/bots/bot-group'
+import type { StructuredChildCliAuthMode } from '../runtime/agent-session/environment/structured-session-child-env'
 import type { ModelFabricRuntimeService } from '../model-fabric/model-fabric-runtime-service'
 import type { ModelFabricIrImagePart } from '../model-fabric/model-fabric-ir-types'
 import { execDirectControlledBrowserTool } from './pelago-direct-browser-executor'
@@ -32,6 +34,7 @@ import type { OrdinaryWorkScriptPin } from './pelago-direct-ordinary-work'
 import { execDirectUndoFileChange } from './pelago-direct-undo-tool-def'
 import { officeToolInsteadOfText } from './pelago-direct-file-write-tools'
 import { memoryRewriteRefusal } from './pelago-direct-own-memory-guard'
+import { runWithSharedFileCreationGuard } from './pelago-direct-shared-file-guard'
 import { execDirectGrep, execDirectListFiles } from './pelago-direct-search-tools'
 import type { PelagoDirectToolName } from './pelago-direct-tool-definitions'
 import { execDirectWebFetch, execDirectWebSearch } from './pelago-direct-web-executor'
@@ -62,11 +65,16 @@ export type DirectToolRunContext = {
   sessionId: string
   turnId?: string
   botId?: string
+  initialBotId?: string | null
   undoFileChange?: PelagoDirectExecutionGovernanceBridge['undoFileChange']
+  inspectSharedFileWrite?: PelagoDirectExecutionGovernanceBridge['inspectSharedFileWrite']
+  exclusiveCreate?: boolean
   actsForOwner?: boolean
   readOnlyMode?: ReadOnlySessionMode | null
   isStructuredWorkerSession?: boolean
   isBotHomeSession?: boolean
+  isWorkspaceCliAuthEligible?: boolean
+  hasBoundPersona?: boolean
   governancePolicy?: PelagoGovernancePolicy
   worktreeId?: string | null
   spawnToken?: string
@@ -130,7 +138,7 @@ function resolveSessionBridge(ctx: DirectToolRunContext) {
 }
 
 function bridgeWriteOpts(ctx: DirectToolRunContext) {
-  return { signal: ctx.signal, writableAllowedDirs: ctx.writableAllowedDirs, externalWriteScope: ctx.externalWriteScope }
+  return { signal: ctx.signal, writableAllowedDirs: ctx.writableAllowedDirs, externalWriteScope: ctx.externalWriteScope, exclusiveCreate: ctx.exclusiveCreate }
 }
 
 async function execWriteFile(
@@ -217,10 +225,24 @@ async function execRunShell(
   // so repo test/build scripts cannot read or abuse `orca_botcli_*` credentials.
   const stripAmbientOrcaAuth =
     ctx.isStructuredWorkerSession === true && !isSafeSingleStructuredWorkerCommand(command)
+  const cliAuthMode: StructuredChildCliAuthMode =
+    !stripAmbientOrcaAuth &&
+    ctx.isWorkspaceCliAuthEligible === true &&
+    ctx.isBotHomeSession === false &&
+    !ctx.botId &&
+    !ctx.initialBotId &&
+    ctx.hasBoundPersona !== true &&
+    ctx.isStructuredWorkerSession !== true &&
+    !ctx.readOnlyMode &&
+    !liveBotToolsToken &&
+    !isBotGroupMemberSession(ctx.sessionId)
+      ? 'workspace'
+      : 'bot'
   const res = await resolveSessionBridge(ctx).runCommand({
     sessionId: ctx.sessionId,
     spawnToken: ctx.spawnToken,
     botToolsToken: liveBotToolsToken,
+    cliAuthMode,
     stripAmbientOrcaAuth,
     command,
     cwd,
@@ -277,33 +299,16 @@ export async function executeDirectSandboxedTool(
 ): Promise<DirectToolExecutionOutput> {
   const liveBotToolsToken = ctx.getBotToolsToken ? ctx.getBotToolsToken() : ctx.botToolsToken
   const secrets = withDirectBotTokenSecret(ctx.vaultSecrets, ctx.botToolsToken, liveBotToolsToken)
-  const scrubOut = (out: DirectToolExecutionOutput): DirectToolExecutionOutput => ({
-    ...out,
-    text: scrubDirectToolText(out.text, secrets),
-    ...(out.untrustedSourceLabel
-      ? { untrustedSourceLabel: scrubDirectToolText(out.untrustedSourceLabel, secrets) }
-      : {}),
-    ...(out.webSearchResults
-      ? {
-          webSearchResults: out.webSearchResults.map((r) => ({
-            ...r,
-            ...(r.title ? { title: scrubDirectToolText(r.title, secrets) } : {}),
-            url: scrubDirectToolText(r.url, secrets)
-          }))
-        }
-      : {}),
-    ...(out.diff
-      ? { diff: { path: scrubDirectToolText(out.diff.path, secrets), patch: scrubDirectToolText(out.diff.patch, secrets) } }
-      : {})
-  })
   try {
     if (ctx.signal?.aborted) {
       return { text: `Aborted (${name}).`, isError: true }
     }
-    const out = await DIRECT_SANDBOXED_TOOL_EXECUTORS[name](args, ctx, secrets, liveBotToolsToken)
-    return name === 'run_shell' ? out : scrubOut(out)
+    const out = await runWithSharedFileCreationGuard(name, args, ctx, (guardedCtx) =>
+      DIRECT_SANDBOXED_TOOL_EXECUTORS[name](args, guardedCtx, secrets, liveBotToolsToken)
+    )
+    return name === 'run_shell' ? out : scrubDirectToolOutput(out, secrets)
   } catch (error) {
     const msg = error instanceof Error ? error.message : String(error)
-    return scrubOut({ text: `Error (${name}): ${msg}`, isError: true })
+    return scrubDirectToolOutput({ text: `Error (${name}): ${msg}`, isError: true }, secrets)
   }
 }

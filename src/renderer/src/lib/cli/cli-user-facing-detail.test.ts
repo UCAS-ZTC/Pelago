@@ -53,4 +53,14 @@ describe('[R2-23] formatCliUserFacingDetail Windows PATH registry error localiza
       expect(formatted).not.toContain('[windows_path_')
     }
   })
+
+  it('uses pelago (not orca) as fallback command token and brand name when register path or readlink path is empty', () => {
+    const emptyRegister = formatCliUserFacingDetail('Register  to use Pelago from the terminal.')
+    expect(emptyRegister).toContain('pelago')
+    expect(emptyRegister.toLowerCase()).not.toContain('orca')
+
+    const readlinkErr = formatCliUserFacingDetail("EACCES: permission denied, readlink '/usr/local/bin/pelago'")
+    expect(readlinkErr).toContain('Pelago')
+    expect(readlinkErr).not.toContain('Orca')
+  })
 })

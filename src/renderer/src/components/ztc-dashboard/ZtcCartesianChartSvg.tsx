@@ -31,6 +31,11 @@ export function ZtcCartesianChartSvg({
   plotH,
   xLabel,
   unit,
+  valuePrefix,
+  formatValue,
+  highlightCategory,
+  fillHeight = false,
+  hideZeroBars = false,
   categories,
   xLabelIndices,
   visibleSeries,
@@ -48,6 +53,11 @@ export function ZtcCartesianChartSvg({
   plotH: number
   xLabel?: string
   unit?: string
+  valuePrefix?: string
+  formatValue?: (val: number) => string
+  highlightCategory?: string
+  fillHeight?: boolean
+  hideZeroBars?: boolean
   categories: readonly string[]
   xLabelIndices: readonly number[]
   visibleSeries: readonly { entry: ZtcChartSeries; color: string }[]
@@ -56,6 +66,12 @@ export function ZtcCartesianChartSvg({
   onHover: (item: CartesianHoverState | null) => void
   onSelect: (entry: ZtcChartSeries, point: ZtcChartPoint) => void
 }): React.JSX.Element {
+  const formatPointValue = (val: number): string =>
+    formatValue
+      ? formatValue(val)
+      : `${valuePrefix ?? ''}${val}${unit ? ` ${unit}` : ''}`
+  const formatTickValue = (tick: number): string =>
+    `${valuePrefix ?? ''}${formatAxisNumber(tick)}`
   const yRange = scale.max - scale.min || 1
   const yOf = (val: number) => pad.top + (1 - (val - scale.min) / yRange) * plotH
   const zeroBaselineVal = Math.min(scale.max, Math.max(scale.min, 0))
@@ -64,11 +80,16 @@ export function ZtcCartesianChartSvg({
   const xOfIndex = (idx: number) =>
     categories.length > 1 ? pad.left + idx * xStep : pad.left + plotW / 2
 
+  const axisFontSize = fillHeight ? 12 : 10
   return (
     <svg
       viewBox={`0 0 ${vbWidth} ${vbHeight}`}
-      style={{ maxHeight: vbHeight }}
-      className="mx-auto w-full overflow-visible select-none"
+      style={fillHeight ? undefined : { maxHeight: vbHeight }}
+      className={
+        fillHeight
+          ? 'block h-full w-full overflow-visible select-none'
+          : 'mx-auto w-full overflow-visible select-none'
+      }
       role="img"
       aria-label={title ?? 'Chart'}
     >
@@ -81,18 +102,18 @@ export function ZtcCartesianChartSvg({
               x2={vbWidth - pad.right}
               y1={y}
               y2={y}
-              stroke="var(--color-ztc-chart-grid)"
-              strokeDasharray={idx === 0 ? undefined : '3 3'}
+              stroke={fillHeight ? 'var(--border)' : 'var(--color-ztc-chart-grid)'}
+              strokeDasharray={fillHeight || idx === 0 ? undefined : '3 3'}
               strokeWidth={1}
             />
             <text
-              x={pad.left - 6}
-              y={y + 3}
+              x={pad.left - 8}
+              y={y + 4}
               textAnchor="end"
               fill="var(--muted-foreground)"
-              fontSize={10}
+              fontSize={axisFontSize}
             >
-              {formatAxisNumber(tick)}
+              {formatTickValue(tick)}
             </text>
           </g>
         )
@@ -104,21 +125,26 @@ export function ZtcCartesianChartSvg({
             const groupPad = Math.min(8, slotW * 0.14)
             const availW = Math.max(2, slotW - groupPad * 2)
             const seriesCount = Math.max(1, visibleSeries.length)
-            const gap = seriesCount > 1 && availW > seriesCount * 4 ? 2 : 0.5
+            const gap = fillHeight ? 4 : seriesCount > 1 && availW > seriesCount * 4 ? 2 : 0.5
             const rawBarW = Math.max(
               1.5,
               (availW - gap * Math.max(0, seriesCount - 1)) / seriesCount
             )
-            const groupedBarW = Math.min(40, rawBarW)
+            const groupedBarW = Math.min(fillHeight ? 18 : 40, rawBarW)
             const stackedBarW = Math.min(48, availW)
+            // A bar that is left out leaves no gap: the others stand in the middle over the label.
+            const drawnSeries = hideZeroBars
+              ? visibleSeries.filter(({ entry }) => entry.points.find((p) => p.x === cat)?.y)
+              : visibleSeries
+            const drawnCount = Math.max(1, drawnSeries.length)
             const totalGroupW =
               chartType === 'stacked-bar'
                 ? stackedBarW
-                : groupedBarW * seriesCount + gap * Math.max(0, seriesCount - 1)
+                : groupedBarW * drawnCount + gap * (drawnCount - 1)
             const groupStart = pad.left + catIdx * slotW + (slotW - totalGroupW) / 2
             let posAcc = 0
             let negAcc = 0
-            return visibleSeries.map(({ entry, color }, sIdx) => {
+            return drawnSeries.map(({ entry, color }, sIdx) => {
               const pt = entry.points.find((p) => p.x === cat)
               if (!pt) {
                 return null
@@ -147,6 +173,7 @@ export function ZtcCartesianChartSvg({
               const isZero = pt.y === 0
               const rectY = isZero ? zeroBaselineY - 1.5 : Math.min(y1, y2)
               const rectH = isZero ? 1.5 : Math.max(1.5, Math.abs(y2 - y1))
+              const barLabel = `${entry.name} ${cat}: ${formatPointValue(pt.y)}`
               return (
                 <rect
                   key={`${entry.id}-${cat}`}
@@ -154,7 +181,7 @@ export function ZtcCartesianChartSvg({
                   y={rectY}
                   width={barW}
                   height={rectH}
-                  rx={barW >= 4 ? 2 : 0.5}
+                  rx={fillHeight ? (barW >= 6 ? 4 : 2) : barW >= 4 ? 2 : 0.5}
                   fill={color}
                   opacity={
                     hovered && (hovered.seriesId !== entry.id || hovered.point.x !== cat)
@@ -164,14 +191,16 @@ export function ZtcCartesianChartSvg({
                   className="cursor-pointer transition-opacity focus-visible:outline-2 focus-visible:outline-ring"
                   role="button"
                   tabIndex={0}
-                  aria-label={`${entry.name} ${cat}: ${pt.y}${unit ? ` ${unit}` : ''}`}
+                  aria-label={barLabel}
                   onMouseEnter={() =>
                     onHover({ seriesId: entry.id, seriesName: entry.name, color, point: pt })
                   }
                   onMouseLeave={() => onHover(null)}
                   onClick={() => onSelect(entry, pt)}
                   onKeyDown={(e) => onKeyActivate(e, () => onSelect(entry, pt))}
-                />
+                >
+                  <title>{barLabel}</title>
+                </rect>
               )
             })
           })
@@ -200,6 +229,7 @@ export function ZtcCartesianChartSvg({
                 {coords.map(({ x, y, pt, key }) => {
                   const active = hovered?.seriesId === entry.id && hovered.point.x === pt.x
                   const hasDetail = Boolean(pt.drillDown)
+                  const pointLabel = `${entry.name} ${pt.x}: ${formatPointValue(pt.y)}`
                   return (
                     <circle
                       key={key}
@@ -212,14 +242,16 @@ export function ZtcCartesianChartSvg({
                       className="cursor-pointer focus-visible:outline-2 focus-visible:outline-ring"
                       role="button"
                       tabIndex={0}
-                      aria-label={`${entry.name} ${pt.x}: ${pt.y}${unit ? ` ${unit}` : ''}`}
+                      aria-label={pointLabel}
                       onMouseEnter={() =>
                         onHover({ seriesId: entry.id, seriesName: entry.name, color, point: pt })
                       }
                       onMouseLeave={() => onHover(null)}
                       onClick={() => onSelect(entry, pt)}
                       onKeyDown={(e) => onKeyActivate(e, () => onSelect(entry, pt))}
-                    />
+                    >
+                      <title>{pointLabel}</title>
+                    </circle>
                   )
                 })}
               </g>
@@ -232,14 +264,16 @@ export function ZtcCartesianChartSvg({
           chartType === 'bar' || chartType === 'stacked-bar'
             ? pad.left + (idx + 0.5) * (plotW / Math.max(1, categories.length))
             : xOfIndex(idx)
+        const highlighted = highlightCategory !== undefined && cat === highlightCategory
         return (
           <text
             key={`x-${cat}`}
             x={x}
             y={vbHeight - (xLabel ? 16 : 6)}
             textAnchor="middle"
-            fill="var(--muted-foreground)"
-            fontSize={10}
+            fill={highlighted ? 'var(--primary)' : 'var(--muted-foreground)'}
+            fontWeight={highlighted ? 600 : 400}
+            fontSize={axisFontSize}
           >
             {cat.length > 12 ? `${cat.slice(0, 11)}…` : cat}
           </text>

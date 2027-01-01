@@ -1,6 +1,7 @@
 // Shell commands that only look, or that only run one of Pelago's own governed commands. Pelago Direct sends its
 // model to a file tool instead; another engine has no such tool here, and its request can only be allowed or
 // refused. So the command itself is allowed to run, and is read far more strictly than a hint would need.
+import { posix } from 'node:path'
 import type { PelagoWebAccessPolicy } from '../../shared/ztc-bots/pelago-web-access-policy'
 import {
   registeredProjectFolders,
@@ -13,7 +14,8 @@ import { withReadableDrivePaths } from '../pelago-direct/pelago-direct-command-q
 import { tokenizeStrictSingleCommand } from '../pelago-direct/pelago-direct-command-tokenizer'
 import { isOwnAgentRead, ownCliReadFiles } from '../pelago-direct/pelago-direct-own-cli-read'
 import {
-  isPlainEmployeeFile,
+  hasUnsafeWindowsSegment,
+  isEmployeeHome,
   isProtectedDirectRead
 } from '../pelago-direct/pelago-direct-plain-read'
 import { splitReadOnlyChain, splitTrailingPlainFilters } from '../pelago-direct/pelago-direct-readonly-chain'
@@ -30,7 +32,6 @@ import { isPlainFilter } from './employee-shell-filters'
 import {
   isPathWithinFolder as within,
   lookFolders,
-  ownAndSharedFolders,
   pathInFolders,
   resolveLookTarget
 } from './employee-shell-look-paths'
@@ -108,17 +109,47 @@ function lookPart(
       return { folder, paths: pyOpens }
     }
   }
-  const tokens = tokenizeStrictSingleCommand(withReadableDrivePaths(withSafePsFilterPatterns(part))) ?? []
+  const tokens =
+    tokenizeStrictSingleCommand(withReadableDrivePaths(withSafePsFilterPatterns(part)), {
+      allowQuotedCommaLists: true
+    }) ?? []
   const [first, ...rest] = tokens
   if (!first || first.wasQuoted) {
     return null
   }
   const searched = searchedPlaces(tokens)
   if (searched !== null) {
+    const sharedRoot =
+      scope.actsForOwner !== false && isEmployeeHome(scope.launchDirectory)
+        ? scope.launchDirectory!.trim().replaceAll('\\', '/').replace(/\/[^/]+\/?$/, '/_shared')
+        : null
     const folders = [...lookFolders(scope), ...registeredProjectFolders(scope)]
-    const places = searched.map((word) => resolveLookTarget(word, folder, scope, true, true))
+    const places = searched.map((word) => {
+      const direct = resolveLookTarget(word, folder, scope, true, true)
+      if (direct !== null) {
+        return direct
+      }
+      // `searchedPlaces` already verified plain-text glob/type or names-only (`--files`/`-l`/`-c`), so
+      // searching `bots/_shared` root itself (by full path or `../_shared`) cannot expose sqlite or `.env`.
+      if (sharedRoot && !/^~|^[\\/]{2}|[*?[\]]/.test(word)) {
+        const slashed = word.replaceAll('\\', '/')
+        const safeSegs = slashed.split('/').every((seg) => seg === '..' || !hasUnsafeWindowsSegment(seg.replace(/^[a-z]:/i, '')))
+        if (safeSegs) {
+          const isAbs = slashed.startsWith('/') || /^[a-z]:\//i.test(slashed)
+          const cand = posix
+            .normalize(isAbs ? slashed : `${folder.replaceAll('\\', '/')}/${slashed}`)
+            .replace(/\/+$/, '')
+          if (cand.toLowerCase() === sharedRoot.toLowerCase()) {
+            return cand
+          }
+        }
+      }
+      return null
+    })
     const mayBeSearched = (path: string): boolean =>
-      folders.some((entry) => within(entry.replaceAll('\\', '/'), path, scope.platform)) || !isProtectedDirectRead(path, scope)
+      (sharedRoot !== null && path.toLowerCase() === sharedRoot.toLowerCase()) ||
+      folders.some((entry) => within(entry.replaceAll('\\', '/'), path, scope.platform)) ||
+      !isProtectedDirectRead(path, scope)
     return places.every((path) => path !== null && mayBeSearched(path))
       ? { folder, paths: places.flatMap((path) => (path === null ? [] : [path])) }
       : null
@@ -248,39 +279,6 @@ export function filteredOwnViewOpens(command: string, scope: LookScope): string[
     : null
 }
 
-/** A view by Pelago's own commands, cut to size by a filter that opens no file and writes none. */
-export function isFilteredOwnView(command: string, scope: LookScope): boolean {
-  return filteredOwnViewOpens(command, scope) !== null
-}
-
 /** Errors thrown away or shown with the rest. */
 const withoutHarmlessRedirects = (command: string): string =>
   command.replace(/\s2>(?:&1|\/dev\/null|\$null)(?=\s|\||$)/g, '')
-
-/** The files a command deletes when it does only that, to plain files of the employee's own; else null. */
-export function deletedOwnFiles(
-  command: string,
-  cwd: string | undefined,
-  scope: LookScope
-): string[] | null {
-  const tokens = tokenizeStrictSingleCommand(withReadableDrivePaths(command.trim()))
-  const program = tokens?.[0]?.text.toLowerCase().replace(/\.exe$/, '')
-  if (!tokens || tokens[0]?.wasQuoted || !program || !/^(?:rm|del|erase|unlink|remove-item)$/.test(program)) {
-    return null
-  }
-  const words = tokens
-    .slice(1)
-    .filter(({ text, wasQuoted }) => wasQuoted || !/^(?:-[fv]+|--force|-force|-(?:literal)?path|\/[fq])$/i.test(text))
-    .map(({ text }) => text)
-  if (words.some((word) => word.startsWith('-') || word.includes(','))) {
-    return null
-  }
-  const ownFolders = ownAndSharedFolders(scope)
-  const folder = pathInFolders(cwd ?? '.', scope.launchDirectory ?? '', ownFolders)
-  const paths = folder === null ? [] : words.map((word) => pathInFolders(word, folder, ownFolders))
-  return words.length > 0 &&
-    paths.length === words.length &&
-    paths.every((path) => path !== null && isPlainEmployeeFile(path, scope))
-    ? paths.flatMap((path) => (path === null ? [] : [path]))
-    : null
-}

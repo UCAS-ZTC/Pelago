@@ -11,6 +11,8 @@ export function buildDirectMcpStatusResult(input: {
   snapshot: PelagoDirectMcpLaunchSnapshot
   handles: ReadonlyMap<string, PelagoDirectMcpServerHandle>
   lastFailedErrors: ReadonlyMap<string, string>
+  /** Still on their way. */
+  starting?: readonly string[]
 }): AgentSessionMcpResult {
   const servers: AgentSessionMcpServer[] = []
   for (const server of input.snapshot.servers) {
@@ -33,7 +35,7 @@ export function buildDirectMcpStatusResult(input: {
     const err = input.lastFailedErrors.get(server.name) ?? null
     servers.push({
       name: server.name,
-      status: err ? 'failed' : 'not-started',
+      status: input.starting?.includes(server.name) ? 'pending' : err ? 'failed' : 'not-started',
       source: sourceLabel,
       toolCount: null,
       error: err,

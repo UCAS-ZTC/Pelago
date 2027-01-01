@@ -3,12 +3,12 @@
 // Home, where the agent's mail and connectors land, has no Delete.
 import type React from 'react'
 import { ArrowUpRight, Ellipsis, GitMerge, Trash2 } from 'lucide-react'
-import { toast } from 'sonner'
 import { useBotHostOffline } from '@/lib/bot-host-views'
-import { runWithFinally } from '@/lib/run-with-finally'
-import { callRuntimeRpc } from '@/runtime/rpc/calls/runtime-rpc-call'
-import { ipcOrRuntimeTargetForHostId } from '@/runtime/rpc/targets/runtime-client-target'
-import { isBotGroupMemberSession } from '../../../../shared/bots/bot-group'
+import {
+  canBotChatMergeContext,
+  isBotChatContextMergeInFlight,
+  mergeBotChatContextIntoHome
+} from './bot-chat-merge-context'
 import { Button } from '@/components/ui/button'
 import {
   ContextMenu,
@@ -37,8 +37,6 @@ import { botChatOffersDelete, type BotChatTreeChat } from '../../../../shared/bo
 
 type MenuKind = 'dropdown' | 'context'
 
-const inFlightContextMerges = new Set<string>()
-
 function BotChatMenuItems({
   bot,
   chat,
@@ -57,62 +55,13 @@ function BotChatMenuItems({
   const Item = kind === 'context' ? ContextMenuItem : DropdownMenuItem
   const Separator = kind === 'context' ? ContextMenuSeparator : DropdownMenuSeparator
   const label = t('bots.chats.delete', 'Delete chat')
-  const isLiveHome = chat.origin === 'home' && !chat.closed
-  const sourceSessionId = chat.liveSessionId ?? chat.chatId
-  const canRescueContext = Boolean(
-    !isLiveHome &&
-    !chat.run &&
-    bot.chatSessionId &&
-    !isBotGroupMemberSession(chat.chatId) &&
-    !isBotGroupMemberSession(sourceSessionId)
-  )
-  const mergeKey = `${bot.hostId}:${bot.id}:${sourceSessionId}`
+  const canRescueContext = canBotChatMergeContext(bot, chat)
   const mergeBlockedReason = offline
     ? t('ztc.modelSwitch.mergeContextOffline', 'This host is currently offline.')
     : null
   const mergeLabel = t('ztc.modelSwitch.mergeContextAction', 'Merge context into Home Chat')
-  const handleMergeContext = async (): Promise<void> => {
-    if (offline || !bot.chatSessionId || inFlightContextMerges.has(mergeKey)) {
-      return
-    }
-    const target = ipcOrRuntimeTargetForHostId(bot.hostId)
-    if (!target) {
-      toast.error(t('ztc.modelSwitch.mergeContextFailed', 'Could not merge chat context'))
-      return
-    }
-    inFlightContextMerges.add(mergeKey)
-    await runWithFinally(
-      async () => {
-        try {
-          const res = await callRuntimeRpc<{ messageCount: number; sourceTitle: string }>(
-            target,
-            'bots.chat.mergeContext',
-            { botId: bot.id, sourceSessionId }
-          )
-          toast.success(
-            t(
-              'ztc.modelSwitch.mergeContextSuccess',
-              'Merged {{count}} messages from "{{title}}" into Home Chat. They will be included on your next message.',
-              { count: res.messageCount, title: res.sourceTitle }
-            )
-          )
-        } catch (error) {
-          const msg = error instanceof Error ? error.message : ''
-          toast.error(
-            /method_not_found|unknown method/i.test(msg)
-              ? t(
-                  'ztc.modelSwitch.mergeUpgradeRequired',
-                  'This host needs an update to merge historical chat context.'
-                )
-              : msg || t('ztc.modelSwitch.mergeContextFailed', 'Could not merge chat context')
-          )
-        }
-      },
-      () => {
-        inFlightContextMerges.delete(mergeKey)
-      }
-    )
-  }
+  const handleMergeContext = (): Promise<void> =>
+    mergeBotChatContextIntoHome({ bot, chat, offline, t })
   return (
     <>
       <Item onSelect={onOpen}>
@@ -127,7 +76,7 @@ function BotChatMenuItems({
           render={(blocked) => (
             <Item
               {...blocked}
-              disabled={Boolean(mergeBlockedReason) || inFlightContextMerges.has(mergeKey)}
+              disabled={Boolean(mergeBlockedReason) || isBotChatContextMergeInFlight(bot, chat)}
               onSelect={mergeBlockedReason ? undefined : () => void handleMergeContext()}
             >
               <GitMerge className="size-3.5" />

@@ -164,9 +164,10 @@ export const BOT_CONNECTOR_OFFER_METHOD = defineMethod({
       storeSettings !== undefined
         ? isPelagoCloudCompatEnabled(storeSettings)
         : isPelagoCloudCompatEnabled(null) || Boolean(runtime.getConnectorCloud?.())
-    if (!cloudCompatAllowed) {
+    // Google signs in from this computer and needs no cloud.
+    if (!cloudCompatAllowed && source !== 'google') {
       throw new InvalidArgumentError(
-        'Cloud connector offers are disabled in standalone Pelago mode. Enable Orca Cloud compatibility in Settings → Advanced to connect Slack, Linear, GitHub, or Google.'
+        'This connector needs the cloud, which is disabled in standalone Pelago. The owner can turn on Cloud Compatibility in Settings \u2192 Advanced to connect Slack, Linear or GitHub.'
       )
     }
     const sessionId = resolveBotSessionIdFromRpcContext(context, callerSessionId)

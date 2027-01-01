@@ -10,7 +10,10 @@ import type {
   CodexEmptyAnswerCompletionVerdict
 } from './codex-empty-answer-carry'
 import { buildCodexEmptyAnswerErrorRow } from './codex-empty-answer-observer'
-import type { CodexJournalTranslator } from './codex-structured-journal-contracts'
+import type {
+  CodexJournalTranslationAdmission,
+  CodexJournalTranslator
+} from './codex-structured-journal-contracts'
 import type { CodexJournalItems } from './codex-structured-journal-items'
 import {
   settleCodexJournalTurn,
@@ -108,7 +111,7 @@ export function settleCodexHeldEmptyAnswerTurn(input: {
   completedAt: number
   savedStartedAt?: number
   savedRequestOrigin?: CodexJournalRequestOrigin
-}): void {
+}): CodexJournalTranslationAdmission {
   const state = input.mode === 'abort' ? 'interrupted' : 'completed'
   const outcome = input.mode === 'abort' ? 'cancellation' : 'failure'
   const lifecycle = input.buildLifecycle(
@@ -157,4 +160,43 @@ export function settleCodexHeldEmptyAnswerTurn(input: {
     )
     input.resetActivity(input.threadId)
   }
+  return admission
+}
+
+export type CodexHeldEmptyAnswerRecord = {
+  threadId: string
+  originalTurnId: string
+  hasReasoning?: boolean
+  startedAt?: number
+  requestOrigin?: CodexJournalRequestOrigin
+}
+
+export function settleCodexHeldRecord(
+  deps: Pick<
+    Parameters<typeof settleCodexHeldEmptyAnswerTurn>[0],
+    | 'sink'
+    | 'items'
+    | 'pendingPrompts'
+    | 'attributionFor'
+    | 'recentTurns'
+    | 'contextUsage'
+    | 'resetActivity'
+    | 'buildLifecycle'
+  >,
+  sessionId: string,
+  held: CodexHeldEmptyAnswerRecord,
+  mode: 'fail' | 'abort',
+  completedAt: number
+): CodexJournalTranslationAdmission {
+  return settleCodexHeldEmptyAnswerTurn({
+    ...deps,
+    sessionId,
+    threadId: held.threadId,
+    originalTurnId: held.originalTurnId,
+    mode,
+    hasReasoning: mode === 'fail' && held.hasReasoning === true,
+    completedAt,
+    savedStartedAt: held.startedAt,
+    savedRequestOrigin: held.requestOrigin
+  })
 }

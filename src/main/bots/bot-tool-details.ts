@@ -47,7 +47,13 @@ export function botToolDetailsOf(
                 }))
               : masked(server.headers)
           }
-        : { name: server.name, command: server.command, args: server.args, env: masked(server.env) }
+        : {
+            name: server.name,
+            command: server.command,
+            args: server.args,
+            env: masked(server.env),
+            ...(server.cwd ? { cwd: server.cwd } : {})
+          }
   }
 }
 
@@ -110,7 +116,13 @@ export function resolveBotToolInput(
         headers: secrets,
         ...(signIn ? { credential: signIn } : {})
       }
-    : { name: draft.name, command: draft.command, args: draft.args, env: secrets }
+    : {
+        name: draft.name,
+        command: draft.command,
+        args: draft.args,
+        env: secrets,
+        ...(draft.cwd ? { cwd: draft.cwd } : {})
+      }
 }
 
 /**

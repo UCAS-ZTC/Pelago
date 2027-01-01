@@ -2,14 +2,16 @@
 // employee may not use it, the call was stopped, a rule of Pelago turned it down) is not noted.
 import type { BotToolServer } from '../../../shared/bot-tools'
 import type { PelagoCompanyToolProblem } from '../../../shared/ztc-bots/pelago-company-tool'
-import { hasToolServerVaultRefs } from '../../../shared/ztc-bots/pelago-tool-server-refs'
+import { hasToolServerVaultRefs, isServerWithoutKey } from '../../../shared/ztc-bots/pelago-tool-server-refs'
 import { toolCallerName } from '../../mcp-servers/tool-caller-scope'
 import { botToolEntries, readBotToolsSnapshot } from '../bot-tools-file'
 import type { BotToolEntry } from '../bot-tool-entry-extras'
 import { botToolsEpoch } from '../bot-tools-revision'
 import { MCP_HOST_LIST_RELAY_OWNER } from '../tool-relay/bot-tool-relay-grants'
+import { SIGN_IN_NEEDED } from '../tool-relay/bot-tool-relay-sign-in-answer'
 import { noteToolResult, type CompanyToolResult } from './pelago-company-tool-state'
 import { SavedKeyError } from './pelago-saved-key-error'
+import { toolReasonDetail, toolReasonOf } from './pelago-tool-reason'
 
 const NOT_REACHED = new Set([
   'ENOTFOUND', 'EAI_AGAIN', 'ECONNREFUSED', 'ECONNRESET', 'EHOSTUNREACH', 'ENETUNREACH', 'EPIPE',
@@ -29,6 +31,10 @@ function codesOf(error: unknown, depth = 0): (string | number)[] {
 export function connectionProblem(error: unknown): PelagoCompanyToolProblem | null {
   const codes = codesOf(error)
   const text = error instanceof Error ? error.message : ''
+  // The relay's answer carries the same code as a request that timed out.
+  if (text.includes(SIGN_IN_NEEDED)) {
+    return 'sign_in_needed'
+  }
   if (codes.includes('ETIMEDOUT') || codes.includes(-32_001) || /timed out/i.test(text)) {
     return 'timed_out'
   }
@@ -63,23 +69,42 @@ export function noteServiceError(id: string, error: unknown, words: string, botI
   }
 }
 
-export function noteServerAnswer(id: string | null | undefined, options: { usedBy?: string | null } = {}): void {
+export function noteServerAnswer(
+  id: string | null | undefined,
+  options: { usedBy?: string | null; startMs?: number } = {}
+): void {
   if (id) {
-    noteToolResult({ kind: 'tool_server', id }, { ok: true, ...byEmployee(options.usedBy) })
+    const took = options.startMs === undefined ? {} : { startMs: options.startMs }
+    noteToolResult({ kind: 'tool_server', id }, { ok: true, ...took, ...byEmployee(options.usedBy) })
   }
 }
 
 /** Why a tool server did not start or answer; null when that says nothing about it. */
 export function toolServerProblem(server: BotToolServer, error: unknown): PelagoCompanyToolProblem | null {
   if (error instanceof SavedKeyError) {
-    return error.code === 'missing_secret' ? 'secret_missing' : null
+    // Any other code is about who asked, not about the tool.
+    return error.code === 'missing_secret' || error.code === 'not_found' ? 'secret_missing' : null
+  }
+  const reason = toolReasonOf(error)
+  if (reason) {
+    return reason.problem
   }
   const text = error instanceof Error ? error.message : ''
   if (/\babort|revoked|permissions changed|access is disabled|Session closed/i.test(text)) {
     return null
   }
-  return connectionProblem(error) ?? ('url' in server ? 'other' : 'does_not_start')
+  const problem = connectionProblem(error)
+  if (problem === 'secret_refused' && isServerWithoutKey(server)) {
+    return 'secret_missing'
+  }
+  if (problem === 'unreachable' && isOnThisComputer(server)) {
+    return 'not_running'
+  }
+  return problem ?? ('url' in server ? 'other' : 'does_not_start')
 }
+
+const isOnThisComputer = (server: BotToolServer): boolean =>
+  'url' in server && URL.canParse(server.url) && /^(?:localhost|127(?:\.\d+){3}|\[::1\])$/.test(new URL(server.url).hostname)
 
 export function noteServerError(
   id: string | null | undefined,
@@ -90,7 +115,23 @@ export function noteServerError(
 ): void {
   const problem = id ? toolServerProblem(server, error) : null
   if (id && problem) {
-    noteToolResult({ kind: 'tool_server', id }, { ok: false, problem, detail: words, ...byEmployee(options.usedBy) })
+    const detail = toolReasonDetail(error, words)
+    noteToolResult(
+      { kind: 'tool_server', id },
+      { ok: false, problem, ...(detail ? { detail } : {}), ...byEmployee(options.usedBy) }
+    )
+  }
+}
+
+/** The tool of one employee alone, which has no id in this computer's list. */
+export const ownToolId = (botId: string, name: string): string => `own:${botId}:${name}`
+
+/** A call came for a server whose sign-in is missing or over. */
+export async function noteSignInNeeded(folder: string, credentialId: string): Promise<void> {
+  const entries = await listedToolServers(folder).catch(() => [])
+  const id = idOfToolServer(entries.find(({ server }) => 'url' in server && server.credential === credentialId))
+  if (id) {
+    noteToolResult({ kind: 'tool_server', id }, { ok: false, problem: 'sign_in_needed' })
   }
 }
 
@@ -114,7 +155,9 @@ export const idOfToolServer = (entry: BotToolEntry | undefined): string | null =
 
 /** Whether the relay stands between the agents and this server, so that it sees every call. */
 export const isRelayed = ({ server, extras }: BotToolEntry): boolean =>
-  'url' in server ? server.credential !== undefined : extras.sharedProcess === true || hasToolServerVaultRefs(server)
+  'url' in server
+    ? server.credential !== undefined
+    : extras.sharedProcess === true || server.cwd !== undefined || hasToolServerVaultRefs(server)
 
 const isToolCall = (body: Uint8Array | undefined): boolean =>
   body !== undefined && /"method"\s*:\s*"tools\/call"/.test(Buffer.from(body).toString('utf8', 0, 65_536))

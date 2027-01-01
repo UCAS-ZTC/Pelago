@@ -1,4 +1,4 @@
-// Persisted Pelago shell preferences (unified Company Desk), 3-mode model quota status bar, and What's New state.
+// Persisted Pelago shell preferences (unified Company Desk), model quota visibility, and What's New state.
 import { useEffect, useState, useSyncExternalStore } from 'react'
 import { useAppStore } from '@/store/index'
 import { hasAnyEnabledExternalAgents } from '../../../shared/agent-launch/catalog/pelago-external-agent-policy'
@@ -6,9 +6,8 @@ import type { TuiAgent } from '../../../shared/agent-launch/catalog/tui-agent'
 import { LATEST_PELAGO_RELEASE_VERSION } from '../../../shared/ztc-bots/pelago-latest-release-version'
 
 export type PelagoShellVariant = 'company-desk'
-export type PelagoStatusBarMode = 'always' | 'projects-only' | 'hidden'
 
-const STATUS_BAR_MODE_KEY = 'pelago.statusBarMode.v1'
+const QUOTA_VISIBLE_KEY = 'pelago.statusBarMode.v1'
 const WHATS_NEW_SEEN_KEY = 'pelago.whatsNewSeenVersion.v1'
 const COMPANY_SIDEBAR_OPEN_KEY = 'pelago.companySidebarOpen.v1'
 const PROJECTS_TREE_OPEN_KEY = 'pelago.projectsTreeOpen.v1'
@@ -19,7 +18,7 @@ type Listener = () => void
 const listeners = new Set<Listener>()
 let storageBound = false
 
-let cachedStatusBarMode: PelagoStatusBarMode | null = null
+let cachedQuotaVisible: boolean | null = null
 let cachedWhatsNewSeen: string | null | undefined
 let cachedSidebarOpen: boolean | null = null
 let cachedProjectsTreeOpen: boolean | null = null
@@ -50,17 +49,15 @@ function notify(): void {
   }
 }
 
-function parseStatusBarMode(raw: string | null): PelagoStatusBarMode {
-  if (raw === 'projects-only' || raw === 'hidden') {
-    return raw
-  }
-  return 'always'
+/** Legacy values: 'hidden' -> off; 'always', 'projects-only', missing, or unknown -> on. */
+export function parsePelagoQuotaVisible(raw: string | null): boolean {
+  return raw !== 'hidden'
 }
 
 function onStorage(event: StorageEvent): void {
   if (
     event.key !== null &&
-    event.key !== STATUS_BAR_MODE_KEY &&
+    event.key !== QUOTA_VISIBLE_KEY &&
     event.key !== WHATS_NEW_SEEN_KEY &&
     event.key !== COMPANY_SIDEBAR_OPEN_KEY &&
     event.key !== PROJECTS_TREE_OPEN_KEY &&
@@ -68,7 +65,7 @@ function onStorage(event: StorageEvent): void {
   ) {
     return
   }
-  cachedStatusBarMode = parseStatusBarMode(readStorage(STATUS_BAR_MODE_KEY))
+  cachedQuotaVisible = parsePelagoQuotaVisible(readStorage(QUOTA_VISIBLE_KEY))
   cachedWhatsNewSeen = readStorage(WHATS_NEW_SEEN_KEY)
   cachedSidebarOpen = readStorage(COMPANY_SIDEBAR_OPEN_KEY) !== '0'
   cachedProjectsTreeOpen = readStorage(PROJECTS_TREE_OPEN_KEY) === '1'
@@ -87,6 +84,7 @@ function subscribe(listener: Listener): () => void {
     if (listeners.size === 0 && storageBound && typeof window !== 'undefined') {
       window.removeEventListener('storage', onStorage)
       storageBound = false
+      cachedQuotaVisible = null
     }
   }
 }
@@ -104,14 +102,14 @@ export function usePelagoShellVariant(): PelagoShellVariant {
   return 'company-desk'
 }
 
-export function getPelagoStatusBarMode(): PelagoStatusBarMode {
-  if (cachedStatusBarMode === null) {
-    cachedStatusBarMode = parseStatusBarMode(readStorage(STATUS_BAR_MODE_KEY))
+export function getPelagoQuotaVisible(): boolean {
+  if (cachedQuotaVisible === null) {
+    cachedQuotaVisible = parsePelagoQuotaVisible(readStorage(QUOTA_VISIBLE_KEY))
   }
-  return cachedStatusBarMode
+  return cachedQuotaVisible
 }
 
-function syncStatusBarVisibilityForMode(mode: PelagoStatusBarMode): void {
+function syncStoreStatusBarVisible(visible: boolean): void {
   if (typeof window === 'undefined' || typeof window.api?.ui?.set !== 'function') {
     return
   }
@@ -119,60 +117,52 @@ function syncStatusBarVisibilityForMode(mode: PelagoStatusBarMode): void {
   if (!state || typeof state.setStatusBarVisible !== 'function') {
     return
   }
-  if (mode === 'hidden') {
-    if (state.statusBarVisible) {
-      state.setStatusBarVisible(false)
-    }
-    return
-  }
-  if (!state.statusBarVisible) {
-    state.setStatusBarVisible(true)
+  if (state.statusBarVisible !== visible) {
+    state.setStatusBarVisible(visible)
   }
 }
 
-export function setPelagoStatusBarMode(next: PelagoStatusBarMode): void {
-  const changed = getPelagoStatusBarMode() !== next
+export function setPelagoQuotaVisible(
+  visible: boolean,
+  options?: { syncStore?: boolean }
+): void {
+  const changed = getPelagoQuotaVisible() !== visible
   if (changed) {
-    cachedStatusBarMode = next
-    writeStorage(STATUS_BAR_MODE_KEY, next)
+    cachedQuotaVisible = visible
+    writeStorage(QUOTA_VISIBLE_KEY, visible ? 'always' : 'hidden')
     notify()
   }
-  syncStatusBarVisibilityForMode(next)
+  if (options?.syncStore !== false) {
+    syncStoreStatusBarVisible(visible)
+  }
 }
 
-export function usePelagoStatusBarMode(): PelagoStatusBarMode {
-  return useSyncExternalStore(subscribe, getPelagoStatusBarMode, () => 'always')
+export function usePelagoQuotaVisible(): boolean {
+  return useSyncExternalStore(subscribe, getPelagoQuotaVisible, () => true)
 }
 
-/**
- * Determines whether the bottom Pelago status bar renders in the current view.
- * Hiding the bar (or having zero enabled external agents) never forces background external quota scrapers active.
- */
+export function resetPelagoQuotaVisibleCacheForTesting(): void {
+  cachedQuotaVisible = null
+}
+
+/** Determines whether the Pelago status bar / model quota card is enabled in the current session. */
 export function shouldRenderPelagoStatusBar(args: {
   storeVisible: boolean
-  mode: PelagoStatusBarMode
-  activeView: string
-  isBotWorkspaceActive: boolean
+  quotaVisible: boolean
 }): boolean {
-  if (!args.storeVisible || args.mode === 'hidden') {
-    return false
-  }
-  if (args.mode === 'always') {
-    return true
-  }
-  return args.activeView === 'terminal' && !args.isBotWorkspaceActive
+  return args.storeVisible && args.quotaVisible
 }
 
 /**
- * Whether background external quota polling should stay active for the Pelago quota bar.
- * Returns false whenever no external agents are enabled under Plan A or the user hides the quota bar.
+ * Whether background external quota polling should stay active for the Pelago quota surface.
+ * Returns false whenever no external agents are enabled under Plan A or the user hides model quotas.
  */
 export function shouldKeepPelagoQuotaPollingActive(args: {
   storeVisible: boolean
-  mode: PelagoStatusBarMode
+  quotaVisible: boolean
   enabledExternalAgents?: readonly TuiAgent[] | null
 }): boolean {
-  if (!args.storeVisible || args.mode === 'hidden') {
+  if (!args.storeVisible || !args.quotaVisible) {
     return false
   }
   return hasAnyEnabledExternalAgents(args.enabledExternalAgents)

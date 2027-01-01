@@ -7,6 +7,7 @@ import {
 } from '../pelago-direct/pelago-direct-bot-collab-commands'
 import { isSafeSingleGovernedBotCommand } from '../pelago-direct/pelago-direct-bot-report-command'
 import { ownTextFilesOf } from '../pelago-direct/pelago-direct-bot-text-file'
+import { matchGovernedEventRuleFileCommand } from '../pelago-direct/pelago-direct-event-rule-file'
 import {
   employeeToolCommandFiles,
   matchGovernedReplyOrWorkflowFiles
@@ -36,6 +37,10 @@ function singleHostGovernedCommand(
   const hostCmd = matchCatalogHostCommand(command, scope)
   if (hostCmd) {
     return hostCmd
+  }
+  const eventRuleFile = matchGovernedEventRuleFileCommand(command, scope)
+  if (eventRuleFile) {
+    return { opens: eventRuleFile.opens, strictModeAllowed: false }
   }
   const files = ownTextFilesOf(command, scope)
   if (files) {

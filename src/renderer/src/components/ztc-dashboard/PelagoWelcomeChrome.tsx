@@ -10,6 +10,7 @@ import {
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+import { useLanguageReadiness } from '@/i18n/language-readiness'
 import { useTranslate } from '@/i18n/use-translate'
 import { cn } from '@/lib/class-names'
 import { useAppStore } from '@/store/index'
@@ -218,6 +219,7 @@ export function usePelagoAutoWelcomeState() {
       onboardingSeenVersion: s.settings?.pelagoOnboardingSeenVersion ?? null
     }))
   )
+  const languageReady = useLanguageReadiness((s) => s.ready)
   const activeModal = useAppStore((s) => s.activeModal)
   const [dismissedLocally, setDismissedLocally] = useState(false)
   const [step, setStep] = useState<PelagoWizardStep>(1)
@@ -269,6 +271,7 @@ export function usePelagoAutoWelcomeState() {
   const autoOpen =
     !dismissedLocally &&
     settingsReady &&
+    languageReady &&
     activeModal === 'none' &&
     onboardingSeenVersion !== PELAGO_ONBOARDING_VERSION
 

@@ -1,0 +1,2527 @@
+{
+  "standaloneDefs": {
+    "questionToolNames": [
+      "delegation_ask",
+      "delegation_answer",
+      "delegation_progress"
+    ],
+    "questionTools": [
+      {
+        "name": "delegation_ask",
+        "description": "Ask whoever assigned your active task or workflow step a clarifying question (task stays in progress while waiting; finish unaffected parts first, then pause). Can also forward an open question upward via `question_id`, or ask a follow-up on a task you issued via `delegation_id`.",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "question": {
+              "type": "string",
+              "description": "One clear sentence describing what you need clarified."
+            },
+            "options": {
+              "type": "array",
+              "description": "Optional short choices (up to 6) to make answering faster.",
+              "items": {
+                "type": "string"
+              }
+            },
+            "delegation_id": {
+              "type": "string",
+              "description": "Optional delegation ID (`D-...`). Omit for your active task/workflow step, or pass a task you issued to check in without interrupting it."
+            },
+            "question_id": {
+              "type": "string",
+              "description": "Optional open question ID (`Q-...`) currently waiting on you, to pass it upward to your own delegator."
+            }
+          },
+          "required": [
+            "question"
+          ]
+        }
+      },
+      {
+        "name": "delegation_answer",
+        "description": "Answer an open delegation or workflow question (`Q-...`) so the waiting employee continues in the same chat. Needs no approval.",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "question_id": {
+              "type": "string",
+              "description": "Question ID (`Q-...`) to answer."
+            },
+            "text": {
+              "type": "string",
+              "description": "Your clear answer or chosen option."
+            }
+          },
+          "required": [
+            "question_id",
+            "text"
+          ]
+        }
+      },
+      {
+        "name": "delegation_progress",
+        "description": "Write a short one-sentence status update of what you are doing right now on your active task. Wakes nobody; never invent percentages.",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "note": {
+              "type": "string",
+              "description": "One plain sentence describing your real current activity (<= 280 chars)."
+            },
+            "delegation_id": {
+              "type": "string",
+              "description": "Optional delegation ID (`D-...`); defaults to the active task in this session."
+            }
+          },
+          "required": [
+            "note"
+          ]
+        }
+      }
+    ],
+    "teammateTools": [
+      {
+        "name": "teammate_send",
+        "description": "Ask a peer or cross-department colleague (`question` or peer `handoff`) in-process; assign work to subordinates with `delegation_dispatch` instead (a subordinate `handoff` without `new_chat` is automatically tracked as a formal delegation). Never use run_shell with `pelago orchestration send`.",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "to_bot": {
+              "type": "string",
+              "description": "Target colleague name or ID."
+            },
+            "kind": {
+              "type": "string",
+              "enum": [
+                "question",
+                "handoff"
+              ],
+              "description": "Request type: `question` or `handoff`."
+            },
+            "subject": {
+              "type": "string",
+              "description": "Optional concise subject line (<= 140 chars)."
+            },
+            "body": {
+              "type": "string",
+              "description": "Clear question or handoff message body."
+            },
+            "new_chat": {
+              "type": "boolean",
+              "description": "Start a dedicated new chat on the target colleague (default false)."
+            }
+          },
+          "required": [
+            "to_bot",
+            "kind",
+            "body"
+          ]
+        }
+      },
+      {
+        "name": "teammate_reply",
+        "description": "Reply directly in-process to an incoming teammate orchestration message by its message_id (`msg_...`). Always use this native tool to answer peer questions or handoffs — NEVER use run_shell with `orchestration reply`.",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "message_id": {
+              "type": "string",
+              "description": "The exact orchestration message id (e.g. msg_...) to reply to."
+            },
+            "body": {
+              "type": "string",
+              "description": "Concise reply body for the requesting teammate."
+            }
+          },
+          "required": [
+            "message_id",
+            "body"
+          ]
+        }
+      }
+    ],
+    "subordinateToolNames": [
+      "subordinate_inspect",
+      "subordinate_write",
+      "governance_matrix"
+    ],
+    "subordinateTools": [
+      {
+        "name": "subordinate_inspect",
+        "description": "Directly inspect an authorized subordinate employee profile, SOUL.md (with soulSha256), scrubbed private MEMORY.md / topics, and private skills (strictly denied for peers, superiors, or unrelated departments).",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "bot": {
+              "type": "string",
+              "description": "Subordinate employee name or bot ID."
+            },
+            "include_memory": {
+              "type": "boolean",
+              "description": "Include scrubbed private MEMORY.md and memory/*.md topic slugs."
+            },
+            "include_skills": {
+              "type": "boolean",
+              "description": "Include list of private skills under skills/."
+            },
+            "skill": {
+              "type": "string",
+              "description": "Optional private skill slug to read full skills/<slug>/SKILL.md."
+            },
+            "topic": {
+              "type": "string",
+              "description": "Optional private memory topic slug to read memory/<slug>.md."
+            }
+          },
+          "required": [
+            "bot"
+          ]
+        }
+      },
+      {
+        "name": "subordinate_write",
+        "description": "Update a subordinate SOUL.md, one-line roster description, private MEMORY.md/topic, or private SKILL.md. For the Chief of Staff on a direct owner chat turn without external reads (in balanced or autonomous mode), `soul` and `description` apply directly with 1-click audit rollback; otherwise (scheduled/delegated/after external reads, Team Leads, approval mode, or `private_memory`/`private_skill`) the version is staged for founder approval. Supports dry_run preview.",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "bot": {
+              "type": "string",
+              "description": "Subordinate employee name or bot ID."
+            },
+            "target": {
+              "type": "string",
+              "enum": [
+                "soul",
+                "description",
+                "private_memory",
+                "private_skill"
+              ],
+              "description": "Target subordinate artifact to stage."
+            },
+            "mode": {
+              "type": "string",
+              "enum": [
+                "replace",
+                "append"
+              ],
+              "description": "Write mode (`replace` default; `append` supported for soul and private_memory)."
+            },
+            "content": {
+              "type": "string",
+              "description": "Full replacement text or appended content (DLP-checked; secrets rejected)."
+            },
+            "topic": {
+              "type": "string",
+              "description": "Optional slug for memory/<topic>.md when target is private_memory."
+            },
+            "skill": {
+              "type": "string",
+              "description": "Required slug for skills/<skill>/SKILL.md when target is private_skill."
+            },
+            "reason": {
+              "type": "string",
+              "description": "Short rationale shown to the founder in the approval queue."
+            },
+            "dry_run": {
+              "type": "boolean",
+              "description": "Preview exact diff and predicted governance effect without queueing a proposal."
+            },
+            "expected_base_sha256": {
+              "type": "string",
+              "description": "Optional CAS baseSha256 from subordinate_inspect to prevent stale overwrites."
+            }
+          },
+          "required": [
+            "bot",
+            "target",
+            "content"
+          ]
+        }
+      },
+      {
+        "name": "governance_matrix",
+        "description": "Inspect the live explainable Pelago governance permission matrix showing whether each action executes directly, stages for approval, requires approval, or is denied.",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "bot": {
+              "type": "string",
+              "description": "Optional subordinate bot name or ID; omit to inspect your own live permissions."
+            }
+          }
+        }
+      }
+    ],
+    "dashboardCardTool": {
+      "name": "dashboard_card_upsert",
+      "description": "Create or update a live executive Briefing Dashboard card visible to the owner on the Company Mode Home page. It writes text and metrics; for a chart, add points to the saved card with the shell command `pelago bot card patch <card-id> --series <id> --x <label> --y <num> --create-chart`. Saving a card again replaces all of it, its charts too.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "card_id": {
+            "type": "string",
+            "description": "Stable slug ID matching `[a-z0-9][a-z0-9_-]{0,63}` (e.g. `q4-executive-brief`)."
+          },
+          "title": {
+            "type": "string",
+            "description": "Clear card title."
+          },
+          "subtitle": {
+            "type": "string",
+            "description": "Optional short subtitle or timestamp context."
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "ok",
+              "warn",
+              "error",
+              "info",
+              "neutral"
+            ],
+            "description": "Visual status tone (default `info`)."
+          },
+          "markdown": {
+            "type": "string",
+            "description": "Structured Markdown summary body rendered inside the card."
+          },
+          "metrics": {
+            "type": "array",
+            "description": "Optional KPI metrics displayed as compact tiles.",
+            "items": {
+              "type": "object",
+              "properties": {
+                "label": {
+                  "type": "string",
+                  "description": "Metric label."
+                },
+                "value": {
+                  "type": "string",
+                  "description": "Formatted metric value."
+                },
+                "delta": {
+                  "type": "string",
+                  "description": "Optional delta string (e.g. `+12%`)."
+                },
+                "trend": {
+                  "type": "string",
+                  "enum": [
+                    "up",
+                    "down",
+                    "flat"
+                  ]
+                }
+              },
+              "required": [
+                "label",
+                "value"
+              ]
+            }
+          },
+          "tags": {
+            "type": "array",
+            "description": "Optional short topic tags (up to 6).",
+            "items": {
+              "type": "string"
+            }
+          },
+          "shared": {
+            "type": "boolean",
+            "description": "Publish into shared company briefing feed instead of only your employee scope."
+          },
+          "span": {
+            "type": "integer",
+            "enum": [
+              1,
+              2
+            ],
+            "description": "Card column width: `1` (normal) or `2` (wide)."
+          }
+        },
+        "required": [
+          "card_id",
+          "title"
+        ]
+      }
+    },
+    "devAndArtifactToolNames": [
+      "workspace_list",
+      "code_task_start",
+      "code_branch_inspect",
+      "artifact_inspect"
+    ],
+    "devAndArtifactTools": [
+      {
+        "name": "workspace_list",
+        "description": "List all owner-registered code repositories and local project workspaces available on this host (with repo ID, name, kind, default branch, and active isolated worktrees). Prefer this native tool over shell commands.",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "enum": [
+                "all",
+                "repo",
+                "folder"
+              ],
+              "description": "Filter by workspace kind: `all` (default), `repo` (Git repositories), or `folder` (local folders)."
+            }
+          }
+        }
+      },
+      {
+        "name": "code_task_start",
+        "description": "Launch an isolated Git worktree coding worker (`pelago-direct`) on a new child branch of a registered Git repository. Fully supports multi-line Chinese/Unicode specifications without shell escaping. After calling this tool, end your turn; Pelago automatically wakes you when the isolated worker finishes and attaches its branch, diff stats, and check results.",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "repo": {
+              "type": "string",
+              "description": "Registered Git repository name, ID, or path (discover via `workspace_list` first)."
+            },
+            "spec": {
+              "type": "string",
+              "description": "Full multi-line coding specification, acceptance criteria, and test/build verification commands for the isolated worker."
+            },
+            "title": {
+              "type": "string",
+              "description": "Optional concise task title shown on the isolated worktree and supervision card (<= 120 chars)."
+            },
+            "base_branch": {
+              "type": "string",
+              "description": "Optional base branch/ref to branch from (defaults to the repository default branch)."
+            },
+            "branch_name": {
+              "type": "string",
+              "description": "Optional short worktree/branch name hint."
+            }
+          },
+          "required": [
+            "repo",
+            "spec"
+          ]
+        }
+      },
+      {
+        "name": "code_branch_inspect",
+        "description": "Inspect an isolated code branch or worker dispatch (status, branch name, base ref, changed files, added/removed lines, verification check results, and optional bounded unified diff preview).",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "worktree_id": {
+              "type": "string",
+              "description": "Optional worktree ID to inspect; omit to inspect the latest isolated branch started by your session."
+            },
+            "dispatch_id": {
+              "type": "string",
+              "description": "Optional worker dispatch ID returned by `code_task_start`."
+            },
+            "include_diff_preview": {
+              "type": "boolean",
+              "description": "Include a bounded, secret-scrubbed unified diff preview (default false)."
+            },
+            "max_diff_chars": {
+              "type": "integer",
+              "description": "Maximum characters for the unified diff preview when enabled (default 6000, max 16000)."
+            }
+          }
+        }
+      },
+      {
+        "name": "artifact_inspect",
+        "description": "List, inspect, or re-verify persisted Verified Artifacts (`art_...`) you are authorized to access (including subordinate deliverables under your supervision).",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "action": {
+              "type": "string",
+              "enum": [
+                "list",
+                "get",
+                "verify"
+              ],
+              "description": "`list` recent authorized artifacts, `get` full claims/quotes for one artifact, or `verify` source freshness & grounding status."
+            },
+            "artifact_id": {
+              "type": "string",
+              "description": "Target Verified Artifact ID (`art_...`); required for `get` and `verify`."
+            },
+            "verdict": {
+              "type": "string",
+              "enum": [
+                "verified",
+                "partial",
+                "ungrounded",
+                "unverified"
+              ],
+              "description": "Optional verdict filter when `action` is `list`."
+            },
+            "limit": {
+              "type": "integer",
+              "description": "Maximum artifacts to return when `action` is `list` (default 15, max 40)."
+            },
+            "include_claims": {
+              "type": "boolean",
+              "description": "Include full claim-level evidence quotes when `action` is `get` or `verify` (default true)."
+            }
+          },
+          "required": [
+            "action"
+          ]
+        }
+      }
+    ],
+    "automationToolNames": [
+      "run_result",
+      "automation_create",
+      "automation_edit",
+      "automation_trial_accept"
+    ],
+    "automationTools": [
+      {
+        "name": "run_result",
+        "description": "Report the outcome of the active scheduled or event-triggered automation run before finishing. Only available during a scheduled/event run.",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "result": {
+              "type": "string",
+              "enum": [
+                "done",
+                "nothing",
+                "needs-owner"
+              ],
+              "description": "`done` when you completed the task, `nothing` when there was nothing to do, or `needs-owner` when the owner must take action before this task should run again today."
+            },
+            "summary": {
+              "type": "string",
+              "description": "One concise plain-language sentence stating what happened."
+            },
+            "needs": {
+              "type": "string",
+              "description": "When `result` is `needs-owner`, clearly state what the owner needs to do so the task can continue."
+            },
+            "deliverables": {
+              "type": "array",
+              "description": "Optional paths of files created or updated during this run.",
+              "items": {
+                "type": "string"
+              }
+            },
+            "run_id": {
+              "type": "string",
+              "description": "Optional active automation run ID; defaults to the current session run."
+            }
+          },
+          "required": [
+            "result",
+            "summary"
+          ]
+        }
+      },
+      {
+        "name": "automation_create",
+        "description": "Create one of your own scheduled tasks or reminders. For the same task at multiple times, pass `times` or `triggers` on ONE task instead of creating multiple copies. Pass `trial: true` to save paused and run one real trial first before enabling.",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "name": {
+              "type": "string",
+              "description": "Short plain-language task name."
+            },
+            "prompt": {
+              "type": "string",
+              "description": "Instructions to execute each time the task runs."
+            },
+            "trigger": {
+              "type": "string",
+              "description": "Schedule preset (`daily`, `weekdays`, `weekly`, `hourly`), 5-field cron, or RRULE."
+            },
+            "triggers": {
+              "type": "array",
+              "description": "1 to 24 schedule rules on this single task (presets, 5-field crons, or RRULEs).",
+              "items": {
+                "type": "string"
+              }
+            },
+            "times": {
+              "type": "array",
+              "description": "1 to 24 HH:MM times (24-hour clock) combined with `trigger` preset (e.g. `[\"09:30\", \"12:00\", \"18:45\"]`).",
+              "items": {
+                "type": "string"
+              }
+            },
+            "day": {
+              "type": "integer",
+              "description": "Day of week for `weekly` preset (0 = Sunday .. 6 = Saturday, default 1 = Monday)."
+            },
+            "timezone": {
+              "type": "string",
+              "description": "Optional IANA timezone (e.g. Asia/Shanghai)."
+            },
+            "once": {
+              "type": "boolean",
+              "description": "Set true for a one-time reminder (pair with `in` or `by`)."
+            },
+            "in": {
+              "type": "string",
+              "description": "Relative delay for `once: true` (e.g. `10m`, `2h`, `1h30m`)."
+            },
+            "by": {
+              "type": "string",
+              "description": "ISO timestamp deadline for `once: true`."
+            },
+            "trial": {
+              "type": "boolean",
+              "description": "When true, save paused and run one real trial immediately so the owner can review the result before enabling."
+            },
+            "runs_in": {
+              "type": "string",
+              "enum": [
+                "new",
+                "chat"
+              ],
+              "description": "Where each run executes (`new` fresh conversation, or `chat` Home Chat)."
+            },
+            "results_to": {
+              "type": "string",
+              "enum": [
+                "chat",
+                "none"
+              ],
+              "description": "Where results are posted (`chat` default, or `none`)."
+            },
+            "max_run_cost_usd": {
+              "type": "number",
+              "description": "Optional per-run cost cap in USD."
+            },
+            "max_daily_cost_usd": {
+              "type": "number",
+              "description": "Optional daily cost cap in USD."
+            },
+            "max_run_duration_minutes": {
+              "type": "integer",
+              "description": "Optional per-run time cap in minutes."
+            },
+            "prevent_overlap": {
+              "type": "boolean",
+              "description": "Prevent overlapping scheduled runs (default true)."
+            },
+            "reason": {
+              "type": "string",
+              "description": "Optional reason when requesting limit changes."
+            }
+          },
+          "required": [
+            "name",
+            "prompt"
+          ]
+        }
+      },
+      {
+        "name": "automation_edit",
+        "description": "Edit one of your own scheduled tasks (including updating multiple times via `times` or `triggers`). Pass `trial: true` on an already-running task to trial staged changes while the current schedule keeps running until the owner accepts.",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "description": "Automation ID to edit."
+            },
+            "name": {
+              "type": "string",
+              "description": "Updated task name."
+            },
+            "prompt": {
+              "type": "string",
+              "description": "Updated task prompt."
+            },
+            "trigger": {
+              "type": "string",
+              "description": "Updated preset, 5-field cron, or RRULE."
+            },
+            "triggers": {
+              "type": "array",
+              "description": "Updated list of 1 to 24 schedule rules on this task.",
+              "items": {
+                "type": "string"
+              }
+            },
+            "times": {
+              "type": "array",
+              "description": "Updated list of 1 to 24 HH:MM times paired with `trigger`.",
+              "items": {
+                "type": "string"
+              }
+            },
+            "day": {
+              "type": "integer",
+              "description": "Updated weekday (0..6) for `weekly`."
+            },
+            "timezone": {
+              "type": "string",
+              "description": "Updated IANA timezone."
+            },
+            "enabled": {
+              "type": "boolean",
+              "description": "Enable or pause the task."
+            },
+            "trial": {
+              "type": "boolean",
+              "description": "When true, trial these changes once without interrupting the live schedule until the owner accepts."
+            },
+            "max_run_cost_usd": {
+              "type": "number",
+              "description": "Updated per-run cost cap in USD."
+            },
+            "max_daily_cost_usd": {
+              "type": "number",
+              "description": "Updated daily cost cap in USD."
+            },
+            "max_run_duration_minutes": {
+              "type": "integer",
+              "description": "Updated per-run time cap in minutes."
+            },
+            "prevent_overlap": {
+              "type": "boolean",
+              "description": "Updated overlap prevention setting."
+            },
+            "reason": {
+              "type": "string",
+              "description": "Optional reason when requesting limit changes."
+            }
+          },
+          "required": [
+            "id"
+          ]
+        }
+      },
+      {
+        "name": "automation_trial_accept",
+        "description": "Activate a finished trial on one of your own scheduled tasks AFTER you showed the owner the trial result and the owner confirmed in this chat (e.g. said \"yes\" / \"可以\").",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "description": "Automation ID whose finished trial the owner confirmed."
+            }
+          },
+          "required": [
+            "id"
+          ]
+        }
+      }
+    ]
+  },
+  "groupPredicates": [
+    {
+      "name": "delegation_report",
+      "isCollab": true,
+      "isReadOnlyCollab": false,
+      "isSubordinate": false,
+      "isDevAndArtifact": false,
+      "isAutomation": false
+    },
+    {
+      "name": "delegation_escalate",
+      "isCollab": true,
+      "isReadOnlyCollab": false,
+      "isSubordinate": false,
+      "isDevAndArtifact": false,
+      "isAutomation": false
+    },
+    {
+      "name": "delegation_action",
+      "isCollab": true,
+      "isReadOnlyCollab": false,
+      "isSubordinate": false,
+      "isDevAndArtifact": false,
+      "isAutomation": false
+    },
+    {
+      "name": "delegation_list",
+      "isCollab": true,
+      "isReadOnlyCollab": true,
+      "isSubordinate": false,
+      "isDevAndArtifact": false,
+      "isAutomation": false
+    },
+    {
+      "name": "delegation_ask",
+      "isCollab": true,
+      "isReadOnlyCollab": false,
+      "isSubordinate": false,
+      "isDevAndArtifact": false,
+      "isAutomation": false
+    },
+    {
+      "name": "delegation_answer",
+      "isCollab": true,
+      "isReadOnlyCollab": false,
+      "isSubordinate": false,
+      "isDevAndArtifact": false,
+      "isAutomation": false
+    },
+    {
+      "name": "delegation_progress",
+      "isCollab": true,
+      "isReadOnlyCollab": false,
+      "isSubordinate": false,
+      "isDevAndArtifact": false,
+      "isAutomation": false
+    },
+    {
+      "name": "teammate_send",
+      "isCollab": true,
+      "isReadOnlyCollab": false,
+      "isSubordinate": false,
+      "isDevAndArtifact": false,
+      "isAutomation": false
+    },
+    {
+      "name": "teammate_reply",
+      "isCollab": true,
+      "isReadOnlyCollab": false,
+      "isSubordinate": false,
+      "isDevAndArtifact": false,
+      "isAutomation": false
+    },
+    {
+      "name": "subordinate_inspect",
+      "isCollab": true,
+      "isReadOnlyCollab": true,
+      "isSubordinate": true,
+      "isDevAndArtifact": false,
+      "isAutomation": false
+    },
+    {
+      "name": "subordinate_write",
+      "isCollab": true,
+      "isReadOnlyCollab": false,
+      "isSubordinate": true,
+      "isDevAndArtifact": false,
+      "isAutomation": false
+    },
+    {
+      "name": "governance_matrix",
+      "isCollab": true,
+      "isReadOnlyCollab": true,
+      "isSubordinate": true,
+      "isDevAndArtifact": false,
+      "isAutomation": false
+    },
+    {
+      "name": "shared_memory_read",
+      "isCollab": true,
+      "isReadOnlyCollab": true,
+      "isSubordinate": false,
+      "isDevAndArtifact": false,
+      "isAutomation": false
+    },
+    {
+      "name": "shared_memory_write",
+      "isCollab": true,
+      "isReadOnlyCollab": false,
+      "isSubordinate": false,
+      "isDevAndArtifact": false,
+      "isAutomation": false
+    },
+    {
+      "name": "run_result",
+      "isCollab": true,
+      "isReadOnlyCollab": false,
+      "isSubordinate": false,
+      "isDevAndArtifact": false,
+      "isAutomation": true
+    },
+    {
+      "name": "workspace_list",
+      "isCollab": true,
+      "isReadOnlyCollab": true,
+      "isSubordinate": false,
+      "isDevAndArtifact": true,
+      "isAutomation": false
+    },
+    {
+      "name": "dashboard_card_upsert",
+      "isCollab": true,
+      "isReadOnlyCollab": false,
+      "isSubordinate": false,
+      "isDevAndArtifact": false,
+      "isAutomation": false
+    },
+    {
+      "name": "artifact_inspect",
+      "isCollab": true,
+      "isReadOnlyCollab": true,
+      "isSubordinate": false,
+      "isDevAndArtifact": true,
+      "isAutomation": false
+    },
+    {
+      "name": "code_task_start",
+      "isCollab": true,
+      "isReadOnlyCollab": false,
+      "isSubordinate": false,
+      "isDevAndArtifact": true,
+      "isAutomation": false
+    },
+    {
+      "name": "code_branch_inspect",
+      "isCollab": true,
+      "isReadOnlyCollab": true,
+      "isSubordinate": false,
+      "isDevAndArtifact": true,
+      "isAutomation": false
+    },
+    {
+      "name": "automation_create",
+      "isCollab": true,
+      "isReadOnlyCollab": false,
+      "isSubordinate": false,
+      "isDevAndArtifact": false,
+      "isAutomation": true
+    },
+    {
+      "name": "unknown_tool",
+      "isCollab": false,
+      "isReadOnlyCollab": false,
+      "isSubordinate": false,
+      "isDevAndArtifact": false,
+      "isAutomation": false
+    }
+  ],
+  "compactAndCategory": [
+    {
+      "name": "delegation_report",
+      "category": "core",
+      "compactTool": {
+        "name": "delegation_report",
+        "description": "Submit your task progress or final deliverable summary to your manager.",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "delegation_id": {
+              "type": "string"
+            },
+            "summary": {
+              "type": "string"
+            },
+            "deliverable_paths": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "checks": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "artifact_ids": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          "required": [
+            "summary"
+          ]
+        }
+      }
+    },
+    {
+      "name": "delegation_escalate",
+      "category": "collaboration",
+      "compactTool": {
+        "name": "delegation_escalate",
+        "description": "Escalate a blocker or warning upward to your direct manager or owner.",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "delegation_id": {
+              "type": "string"
+            },
+            "reason": {
+              "type": "string"
+            },
+            "severity": {
+              "type": "string",
+              "enum": [
+                "warn",
+                "blocker"
+              ]
+            }
+          },
+          "required": [
+            "reason"
+          ]
+        }
+      }
+    },
+    {
+      "name": "delegation_action",
+      "category": "collaboration",
+      "compactTool": {
+        "name": "delegation_action",
+        "description": "Accept, reject (with rework feedback), or cancel a delegation, or batch-accept reported delegations you issued (`action:",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "delegation_id": {
+              "type": "string"
+            },
+            "batch_id": {
+              "type": "string"
+            },
+            "action": {
+              "type": "string",
+              "enum": [
+                "accept",
+                "reject",
+                "cancel"
+              ]
+            },
+            "note": {
+              "type": "string"
+            },
+            "feedback": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "action"
+          ]
+        }
+      }
+    },
+    {
+      "name": "delegation_list",
+      "category": "collaboration",
+      "compactTool": {
+        "name": "delegation_list",
+        "description": "List delegations visible to you (assigned to you, issued by you, or within your reporting tree).",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "batch_id": {
+              "type": "string"
+            },
+            "active_only": {
+              "type": "boolean"
+            },
+            "limit": {
+              "type": "integer"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "delegation_ask",
+      "category": "core",
+      "compactTool": {
+        "name": "delegation_ask",
+        "description": "Ask whoever gave you this task when something is missing or unclear; never hand in a guess or a placeholder.",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "question": {
+              "type": "string"
+            },
+            "options": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "delegation_id": {
+              "type": "string"
+            },
+            "question_id": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "question"
+          ]
+        }
+      }
+    },
+    {
+      "name": "delegation_answer",
+      "category": "collaboration",
+      "compactTool": {
+        "name": "delegation_answer",
+        "description": "Answer an open delegation or workflow question (`Q-...`) so the waiting employee continues in the same chat.",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "question_id": {
+              "type": "string"
+            },
+            "text": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "question_id",
+            "text"
+          ]
+        }
+      }
+    },
+    {
+      "name": "delegation_progress",
+      "category": "collaboration",
+      "compactTool": {
+        "name": "delegation_progress",
+        "description": "Write a short one-sentence status update of what you are doing right now on your active task.",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "note": {
+              "type": "string"
+            },
+            "delegation_id": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "note"
+          ]
+        }
+      }
+    },
+    {
+      "name": "teammate_send",
+      "category": "collaboration",
+      "compactTool": {
+        "name": "teammate_send",
+        "description": "Ask a peer or cross-department colleague (`question` or peer `handoff`) in-process; assign work to subordinates with `de",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "to_bot": {
+              "type": "string"
+            },
+            "kind": {
+              "type": "string",
+              "enum": [
+                "question",
+                "handoff"
+              ]
+            },
+            "subject": {
+              "type": "string"
+            },
+            "body": {
+              "type": "string"
+            },
+            "new_chat": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "to_bot",
+            "kind",
+            "body"
+          ]
+        }
+      }
+    },
+    {
+      "name": "teammate_reply",
+      "category": "core",
+      "compactTool": {
+        "name": "teammate_reply",
+        "description": "Reply directly in-process to an incoming teammate orchestration message by message_id.",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "message_id": {
+              "type": "string"
+            },
+            "body": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "message_id",
+            "body"
+          ]
+        }
+      }
+    },
+    {
+      "name": "dashboard_card_upsert",
+      "category": "collaboration",
+      "compactTool": {
+        "name": "dashboard_card_upsert",
+        "description": "Create or update a live executive Briefing Dashboard card visible to the owner on the Company Mode Home page.",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "card_id": {
+              "type": "string"
+            },
+            "title": {
+              "type": "string"
+            },
+            "subtitle": {
+              "type": "string"
+            },
+            "status": {
+              "type": "string",
+              "enum": [
+                "ok",
+                "warn",
+                "error",
+                "info",
+                "neutral"
+              ]
+            },
+            "markdown": {
+              "type": "string"
+            },
+            "metrics": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "label": {
+                    "type": "string"
+                  },
+                  "value": {
+                    "type": "string"
+                  },
+                  "delta": {
+                    "type": "string"
+                  },
+                  "trend": {
+                    "type": "string",
+                    "enum": [
+                      "up",
+                      "down",
+                      "flat"
+                    ]
+                  }
+                },
+                "required": [
+                  "label",
+                  "value"
+                ]
+              }
+            },
+            "tags": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "shared": {
+              "type": "boolean"
+            },
+            "span": {
+              "type": "integer",
+              "enum": [
+                1,
+                2
+              ]
+            }
+          },
+          "required": [
+            "card_id",
+            "title"
+          ]
+        }
+      }
+    },
+    {
+      "name": "shared_memory_read",
+      "category": "collaboration",
+      "compactTool": {
+        "name": "shared_memory_read",
+        "description": "Read or search Company Shared Memory (`company`) or your authorized Department Shared Memory (`department`).",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "scope": {
+              "type": "string",
+              "enum": [
+                "company",
+                "department"
+              ]
+            },
+            "department_id": {
+              "type": "string"
+            },
+            "query": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "scope"
+          ]
+        }
+      }
+    },
+    {
+      "name": "shared_memory_write",
+      "category": "collaboration",
+      "compactTool": {
+        "name": "shared_memory_write",
+        "description": "Add or propose an update to Company Shared Memory or Department Shared Memory (strictly obeys company governance policy ",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "scope": {
+              "type": "string",
+              "enum": [
+                "company",
+                "department"
+              ]
+            },
+            "mode": {
+              "type": "string",
+              "enum": [
+                "append",
+                "replace"
+              ]
+            },
+            "text": {
+              "type": "string"
+            },
+            "department_id": {
+              "type": "string"
+            },
+            "reason": {
+              "type": "string"
+            },
+            "artifact_id": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "scope",
+            "text"
+          ]
+        }
+      }
+    },
+    {
+      "name": "workspace_list",
+      "category": "dev_code",
+      "compactTool": {
+        "name": "workspace_list",
+        "description": "List all owner-registered code repositories and local project workspaces available on this host (with repo ID, name, kin",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "enum": [
+                "all",
+                "repo",
+                "folder"
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "artifact_inspect",
+      "category": "dev_code",
+      "compactTool": {
+        "name": "artifact_inspect",
+        "description": "List, inspect, or re-verify persisted Verified Artifacts (`art_...`) you are authorized to access (including subordinate",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "action": {
+              "type": "string",
+              "enum": [
+                "list",
+                "get",
+                "verify"
+              ]
+            },
+            "artifact_id": {
+              "type": "string"
+            },
+            "verdict": {
+              "type": "string",
+              "enum": [
+                "verified",
+                "partial",
+                "ungrounded",
+                "unverified"
+              ]
+            },
+            "limit": {
+              "type": "integer"
+            },
+            "include_claims": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "action"
+          ]
+        }
+      }
+    },
+    {
+      "name": "subordinate_inspect",
+      "category": "collaboration",
+      "compactTool": {
+        "name": "subordinate_inspect",
+        "description": "Directly inspect an authorized subordinate employee profile, SOUL.md (with soulSha256), scrubbed private MEMORY.md / top",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "bot": {
+              "type": "string"
+            },
+            "include_memory": {
+              "type": "boolean"
+            },
+            "include_skills": {
+              "type": "boolean"
+            },
+            "skill": {
+              "type": "string"
+            },
+            "topic": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "bot"
+          ]
+        }
+      }
+    },
+    {
+      "name": "subordinate_write",
+      "category": "collaboration",
+      "compactTool": {
+        "name": "subordinate_write",
+        "description": "Update a subordinate SOUL.md, one-line roster description, private MEMORY.md/topic, or private SKILL.md.",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "bot": {
+              "type": "string"
+            },
+            "target": {
+              "type": "string",
+              "enum": [
+                "soul",
+                "description",
+                "private_memory",
+                "private_skill"
+              ]
+            },
+            "mode": {
+              "type": "string",
+              "enum": [
+                "replace",
+                "append"
+              ]
+            },
+            "content": {
+              "type": "string"
+            },
+            "topic": {
+              "type": "string"
+            },
+            "skill": {
+              "type": "string"
+            },
+            "reason": {
+              "type": "string"
+            },
+            "dry_run": {
+              "type": "boolean"
+            },
+            "expected_base_sha256": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "bot",
+            "target",
+            "content"
+          ]
+        }
+      }
+    },
+    {
+      "name": "governance_matrix",
+      "category": "collaboration",
+      "compactTool": {
+        "name": "governance_matrix",
+        "description": "Inspect the live explainable Pelago governance permission matrix showing whether each action executes directly, stages f",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "bot": {
+              "type": "string"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "run_result",
+      "category": "collaboration",
+      "compactTool": {
+        "name": "run_result",
+        "description": "Report the outcome of the active scheduled or event-triggered automation run before finishing.",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "result": {
+              "type": "string",
+              "enum": [
+                "done",
+                "nothing",
+                "needs-owner"
+              ]
+            },
+            "summary": {
+              "type": "string"
+            },
+            "needs": {
+              "type": "string"
+            },
+            "deliverables": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "run_id": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "result",
+            "summary"
+          ]
+        }
+      }
+    }
+  ],
+  "collabAutomationRunSelection": {
+    "chiefAutomationRun": [
+      "delegation_dispatch",
+      "delegation_report",
+      "delegation_escalate",
+      "delegation_action",
+      "delegation_list",
+      "delegation_ask",
+      "delegation_answer",
+      "delegation_progress",
+      "approval_decide",
+      "approval_request",
+      "model_runs",
+      "model_stop",
+      "company_tool_add",
+      "company_overview",
+      "company_checkup",
+      "teammate_send",
+      "teammate_reply",
+      "dashboard_card_upsert",
+      "pipeline_list",
+      "pipeline_create",
+      "pipeline_run",
+      "pipeline_run_status",
+      "shared_memory_read",
+      "shared_memory_write",
+      "im_send_file",
+      "draft_email",
+      "workspace_list",
+      "code_task_start",
+      "code_branch_inspect",
+      "artifact_inspect",
+      "a2a_list_peers",
+      "a2a_delegate",
+      "subordinate_inspect",
+      "subordinate_write",
+      "governance_matrix",
+      "run_result",
+      "automation_create",
+      "automation_edit",
+      "automation_trial_accept",
+      "run_history",
+      "automation_emergency_stop"
+    ],
+    "memberAutomationRun": [
+      "delegation_report",
+      "delegation_escalate",
+      "delegation_list",
+      "delegation_ask",
+      "delegation_answer",
+      "delegation_progress",
+      "approval_request",
+      "model_runs",
+      "model_stop",
+      "company_tool_add",
+      "teammate_send",
+      "teammate_reply",
+      "dashboard_card_upsert",
+      "pipeline_list",
+      "pipeline_create",
+      "pipeline_run",
+      "pipeline_run_status",
+      "shared_memory_read",
+      "shared_memory_write",
+      "im_send_file",
+      "draft_email",
+      "workspace_list",
+      "code_task_start",
+      "code_branch_inspect",
+      "artifact_inspect",
+      "a2a_list_peers",
+      "a2a_delegate",
+      "governance_matrix",
+      "run_result",
+      "automation_create",
+      "automation_edit",
+      "automation_trial_accept",
+      "run_history"
+    ],
+    "memberDefaultNoSubordinates": [
+      "delegation_report",
+      "delegation_escalate",
+      "delegation_list",
+      "delegation_ask",
+      "delegation_answer",
+      "delegation_progress",
+      "approval_request",
+      "model_runs",
+      "model_stop",
+      "company_tool_add",
+      "teammate_send",
+      "teammate_reply",
+      "dashboard_card_upsert",
+      "pipeline_list",
+      "pipeline_create",
+      "pipeline_run",
+      "pipeline_run_status",
+      "shared_memory_read",
+      "shared_memory_write",
+      "im_send_file",
+      "draft_email",
+      "workspace_list",
+      "code_task_start",
+      "code_branch_inspect",
+      "artifact_inspect",
+      "a2a_list_peers",
+      "a2a_delegate",
+      "governance_matrix",
+      "automation_create",
+      "automation_edit",
+      "automation_trial_accept",
+      "run_history"
+    ],
+    "boundPersonaAsk": [
+      "workspace_list",
+      "code_branch_inspect",
+      "artifact_inspect",
+      "a2a_list_peers",
+      "model_runs"
+    ]
+  },
+  "delegationActivityDirect": [
+    [
+      "delegation_report",
+      {
+        "en": "Submitting a report",
+        "zh": "正在提交汇报",
+        "zh-Hant": "正在提交回報"
+      }
+    ],
+    [
+      "delegation_escalate",
+      {
+        "en": "Using delegation_escalate",
+        "zh": "正在用 delegation_escalate",
+        "zh-Hant": "正在使用 delegation_escalate"
+      }
+    ],
+    [
+      "delegation_action",
+      {
+        "en": "Handing out a subtask",
+        "zh": "正在派活",
+        "zh-Hant": "正在派工"
+      }
+    ],
+    [
+      "delegation_list",
+      {
+        "en": "Checking task progress",
+        "zh": "正在查看任务进展",
+        "zh-Hant": "正在查看任務進展"
+      }
+    ],
+    [
+      "delegation_ask",
+      {
+        "en": "Asking a question",
+        "zh": "正在向派活人提问",
+        "zh-Hant": "正在向派工的人提問"
+      }
+    ],
+    [
+      "delegation_answer",
+      {
+        "en": "Answering a question",
+        "zh": "正在回复问题",
+        "zh-Hant": "正在回覆問題"
+      }
+    ],
+    [
+      "delegation_progress",
+      {
+        "en": "Using delegation_progress",
+        "zh": "正在用 delegation_progress",
+        "zh-Hant": "正在使用 delegation_progress"
+      }
+    ],
+    [
+      "teammate_send",
+      {
+        "en": "Using teammate_send",
+        "zh": "正在用 teammate_send",
+        "zh-Hant": "正在使用 teammate_send"
+      }
+    ],
+    [
+      "teammate_reply",
+      {
+        "en": "Using teammate_reply",
+        "zh": "正在用 teammate_reply",
+        "zh-Hant": "正在使用 teammate_reply"
+      }
+    ],
+    [
+      "subordinate_inspect",
+      {
+        "en": "Using subordinate_inspect",
+        "zh": "正在用 subordinate_inspect",
+        "zh-Hant": "正在使用 subordinate_inspect"
+      }
+    ],
+    [
+      "subordinate_write",
+      {
+        "en": "Using subordinate_write",
+        "zh": "正在用 subordinate_write",
+        "zh-Hant": "正在使用 subordinate_write"
+      }
+    ],
+    [
+      "governance_matrix",
+      {
+        "en": "Using governance_matrix",
+        "zh": "正在用 governance_matrix",
+        "zh-Hant": "正在使用 governance_matrix"
+      }
+    ],
+    [
+      "shared_memory_read",
+      {
+        "en": "Updating notes",
+        "zh": "正在整理记录",
+        "zh-Hant": "正在整理紀錄"
+      }
+    ],
+    [
+      "shared_memory_write",
+      {
+        "en": "Updating notes",
+        "zh": "正在整理记录",
+        "zh-Hant": "正在整理紀錄"
+      }
+    ],
+    [
+      "run_result",
+      {
+        "en": "Using run_result",
+        "zh": "正在用 run_result",
+        "zh-Hant": "正在使用 run_result"
+      }
+    ],
+    [
+      "workspace_list",
+      {
+        "en": "Using workspace_list",
+        "zh": "正在用 workspace_list",
+        "zh-Hant": "正在使用 workspace_list"
+      }
+    ],
+    [
+      "dashboard_card_upsert",
+      {
+        "en": "Updating a briefing card",
+        "zh": "正在更新简报卡",
+        "zh-Hant": "正在更新簡報卡"
+      }
+    ],
+    [
+      "artifact_inspect",
+      {
+        "en": "Verifying facts and sources",
+        "zh": "正在核对事实和数据",
+        "zh-Hant": "正在核對事實和資料"
+      }
+    ]
+  ],
+  "lineLabelSamples": [
+    [
+      "delegation_report",
+      [
+        {
+          "input": {
+            "summary": "Completed Q4 summary"
+          },
+          "running": {
+            "verb": null,
+            "target": "Completed Q4 summary",
+            "title": "Completed Q4 summary",
+            "command": false,
+            "filePath": null,
+            "fullCommand": null,
+            "commandDetail": null,
+            "commandLanguage": null
+          },
+          "completed": {
+            "verb": null,
+            "target": "Completed Q4 summary",
+            "title": "Completed Q4 summary",
+            "command": false,
+            "filePath": null,
+            "fullCommand": null,
+            "commandDetail": null,
+            "commandLanguage": null
+          },
+          "failed": {
+            "verb": null,
+            "target": "Completed Q4 summary",
+            "title": "Completed Q4 summary",
+            "command": false,
+            "filePath": null,
+            "fullCommand": null,
+            "commandDetail": null,
+            "commandLanguage": null
+          }
+        }
+      ]
+    ],
+    [
+      "delegation_escalate",
+      [
+        {
+          "input": {
+            "reason": "Missing vendor quote",
+            "severity": "blocker"
+          },
+          "running": {
+            "verb": null,
+            "target": "{\"reason\":\"Missing vendor quote\",\"severity\":\"blocker\"}",
+            "title": "{\"reason\":\"Missing vendor quote\",\"severity\":\"blocker\"}",
+            "command": false,
+            "filePath": null,
+            "fullCommand": null,
+            "commandDetail": null,
+            "commandLanguage": null
+          },
+          "completed": {
+            "verb": null,
+            "target": "{\"reason\":\"Missing vendor quote\",\"severity\":\"blocker\"}",
+            "title": "{\"reason\":\"Missing vendor quote\",\"severity\":\"blocker\"}",
+            "command": false,
+            "filePath": null,
+            "fullCommand": null,
+            "commandDetail": null,
+            "commandLanguage": null
+          },
+          "failed": {
+            "verb": null,
+            "target": "{\"reason\":\"Missing vendor quote\",\"severity\":\"blocker\"}",
+            "title": "{\"reason\":\"Missing vendor quote\",\"severity\":\"blocker\"}",
+            "command": false,
+            "filePath": null,
+            "fullCommand": null,
+            "commandDetail": null,
+            "commandLanguage": null
+          }
+        }
+      ]
+    ],
+    [
+      "delegation_action",
+      [
+        {
+          "input": {
+            "delegation_id": "D-12",
+            "action": "accept"
+          },
+          "running": {
+            "verb": null,
+            "target": "{\"delegation_id\":\"D-12\",\"action\":\"accept\"}",
+            "title": "{\"delegation_id\":\"D-12\",\"action\":\"accept\"}",
+            "command": false,
+            "filePath": null,
+            "fullCommand": null,
+            "commandDetail": null,
+            "commandLanguage": null
+          },
+          "completed": {
+            "verb": null,
+            "target": "{\"delegation_id\":\"D-12\",\"action\":\"accept\"}",
+            "title": "{\"delegation_id\":\"D-12\",\"action\":\"accept\"}",
+            "command": false,
+            "filePath": null,
+            "fullCommand": null,
+            "commandDetail": null,
+            "commandLanguage": null
+          },
+          "failed": {
+            "verb": null,
+            "target": "{\"delegation_id\":\"D-12\",\"action\":\"accept\"}",
+            "title": "{\"delegation_id\":\"D-12\",\"action\":\"accept\"}",
+            "command": false,
+            "filePath": null,
+            "fullCommand": null,
+            "commandDetail": null,
+            "commandLanguage": null
+          }
+        }
+      ]
+    ],
+    [
+      "delegation_list",
+      [
+        {
+          "input": {
+            "active_only": true
+          },
+          "running": {
+            "verb": "listing",
+            "target": "{\"active_only\":true}",
+            "title": "{\"active_only\":true}",
+            "command": false,
+            "filePath": null,
+            "fullCommand": null,
+            "commandDetail": null,
+            "commandLanguage": null
+          },
+          "completed": {
+            "verb": "listed",
+            "target": "{\"active_only\":true}",
+            "title": "{\"active_only\":true}",
+            "command": false,
+            "filePath": null,
+            "fullCommand": null,
+            "commandDetail": null,
+            "commandLanguage": null
+          },
+          "failed": {
+            "verb": "triedList",
+            "target": "{\"active_only\":true}",
+            "title": "{\"active_only\":true}",
+            "command": false,
+            "filePath": null,
+            "fullCommand": null,
+            "commandDetail": null,
+            "commandLanguage": null
+          }
+        }
+      ]
+    ],
+    [
+      "delegation_ask",
+      [
+        {
+          "input": {
+            "question": "Which currency?"
+          },
+          "running": {
+            "verb": null,
+            "target": "{\"question\":\"Which currency?\"}",
+            "title": "{\"question\":\"Which currency?\"}",
+            "command": false,
+            "filePath": null,
+            "fullCommand": null,
+            "commandDetail": null,
+            "commandLanguage": null
+          },
+          "completed": {
+            "verb": null,
+            "target": "{\"question\":\"Which currency?\"}",
+            "title": "{\"question\":\"Which currency?\"}",
+            "command": false,
+            "filePath": null,
+            "fullCommand": null,
+            "commandDetail": null,
+            "commandLanguage": null
+          },
+          "failed": {
+            "verb": null,
+            "target": "{\"question\":\"Which currency?\"}",
+            "title": "{\"question\":\"Which currency?\"}",
+            "command": false,
+            "filePath": null,
+            "fullCommand": null,
+            "commandDetail": null,
+            "commandLanguage": null
+          }
+        }
+      ]
+    ],
+    [
+      "delegation_answer",
+      [
+        {
+          "input": {
+            "question_id": "Q-7",
+            "text": "USD"
+          },
+          "running": {
+            "verb": null,
+            "target": "{\"question_id\":\"Q-7\",\"text\":\"USD\"}",
+            "title": "{\"question_id\":\"Q-7\",\"text\":\"USD\"}",
+            "command": false,
+            "filePath": null,
+            "fullCommand": null,
+            "commandDetail": null,
+            "commandLanguage": null
+          },
+          "completed": {
+            "verb": null,
+            "target": "{\"question_id\":\"Q-7\",\"text\":\"USD\"}",
+            "title": "{\"question_id\":\"Q-7\",\"text\":\"USD\"}",
+            "command": false,
+            "filePath": null,
+            "fullCommand": null,
+            "commandDetail": null,
+            "commandLanguage": null
+          },
+          "failed": {
+            "verb": null,
+            "target": "{\"question_id\":\"Q-7\",\"text\":\"USD\"}",
+            "title": "{\"question_id\":\"Q-7\",\"text\":\"USD\"}",
+            "command": false,
+            "filePath": null,
+            "fullCommand": null,
+            "commandDetail": null,
+            "commandLanguage": null
+          }
+        }
+      ]
+    ],
+    [
+      "delegation_progress",
+      [
+        {
+          "input": {
+            "note": "Checking sales figures"
+          },
+          "running": {
+            "verb": null,
+            "target": "{\"note\":\"Checking sales figures\"}",
+            "title": "{\"note\":\"Checking sales figures\"}",
+            "command": false,
+            "filePath": null,
+            "fullCommand": null,
+            "commandDetail": null,
+            "commandLanguage": null
+          },
+          "completed": {
+            "verb": null,
+            "target": "{\"note\":\"Checking sales figures\"}",
+            "title": "{\"note\":\"Checking sales figures\"}",
+            "command": false,
+            "filePath": null,
+            "fullCommand": null,
+            "commandDetail": null,
+            "commandLanguage": null
+          },
+          "failed": {
+            "verb": null,
+            "target": "{\"note\":\"Checking sales figures\"}",
+            "title": "{\"note\":\"Checking sales figures\"}",
+            "command": false,
+            "filePath": null,
+            "fullCommand": null,
+            "commandDetail": null,
+            "commandLanguage": null
+          }
+        }
+      ]
+    ],
+    [
+      "teammate_send",
+      [
+        {
+          "input": {
+            "to_bot": "Ben",
+            "kind": "question",
+            "body": "Status?"
+          },
+          "running": {
+            "verb": null,
+            "target": "{\"to_bot\":\"Ben\",\"kind\":\"question\",\"body\":\"Status?\"}",
+            "title": "{\"to_bot\":\"Ben\",\"kind\":\"question\",\"body\":\"Status?\"}",
+            "command": false,
+            "filePath": null,
+            "fullCommand": null,
+            "commandDetail": null,
+            "commandLanguage": null
+          },
+          "completed": {
+            "verb": null,
+            "target": "{\"to_bot\":\"Ben\",\"kind\":\"question\",\"body\":\"Status?\"}",
+            "title": "{\"to_bot\":\"Ben\",\"kind\":\"question\",\"body\":\"Status?\"}",
+            "command": false,
+            "filePath": null,
+            "fullCommand": null,
+            "commandDetail": null,
+            "commandLanguage": null
+          },
+          "failed": {
+            "verb": null,
+            "target": "{\"to_bot\":\"Ben\",\"kind\":\"question\",\"body\":\"Status?\"}",
+            "title": "{\"to_bot\":\"Ben\",\"kind\":\"question\",\"body\":\"Status?\"}",
+            "command": false,
+            "filePath": null,
+            "fullCommand": null,
+            "commandDetail": null,
+            "commandLanguage": null
+          }
+        }
+      ]
+    ],
+    [
+      "teammate_reply",
+      [
+        {
+          "input": {
+            "message_id": "msg_1",
+            "body": "Done."
+          },
+          "running": {
+            "verb": null,
+            "target": "{\"message_id\":\"msg_1\",\"body\":\"Done.\"}",
+            "title": "{\"message_id\":\"msg_1\",\"body\":\"Done.\"}",
+            "command": false,
+            "filePath": null,
+            "fullCommand": null,
+            "commandDetail": null,
+            "commandLanguage": null
+          },
+          "completed": {
+            "verb": null,
+            "target": "{\"message_id\":\"msg_1\",\"body\":\"Done.\"}",
+            "title": "{\"message_id\":\"msg_1\",\"body\":\"Done.\"}",
+            "command": false,
+            "filePath": null,
+            "fullCommand": null,
+            "commandDetail": null,
+            "commandLanguage": null
+          },
+          "failed": {
+            "verb": null,
+            "target": "{\"message_id\":\"msg_1\",\"body\":\"Done.\"}",
+            "title": "{\"message_id\":\"msg_1\",\"body\":\"Done.\"}",
+            "command": false,
+            "filePath": null,
+            "fullCommand": null,
+            "commandDetail": null,
+            "commandLanguage": null
+          }
+        }
+      ]
+    ],
+    [
+      "subordinate_inspect",
+      [
+        {
+          "input": {
+            "bot": "analyst",
+            "include_memory": true
+          },
+          "running": {
+            "verb": null,
+            "target": "{\"bot\":\"analyst\",\"include_memory\":true}",
+            "title": "{\"bot\":\"analyst\",\"include_memory\":true}",
+            "command": false,
+            "filePath": null,
+            "fullCommand": null,
+            "commandDetail": null,
+            "commandLanguage": null
+          },
+          "completed": {
+            "verb": null,
+            "target": "{\"bot\":\"analyst\",\"include_memory\":true}",
+            "title": "{\"bot\":\"analyst\",\"include_memory\":true}",
+            "command": false,
+            "filePath": null,
+            "fullCommand": null,
+            "commandDetail": null,
+            "commandLanguage": null
+          },
+          "failed": {
+            "verb": null,
+            "target": "{\"bot\":\"analyst\",\"include_memory\":true}",
+            "title": "{\"bot\":\"analyst\",\"include_memory\":true}",
+            "command": false,
+            "filePath": null,
+            "fullCommand": null,
+            "commandDetail": null,
+            "commandLanguage": null
+          }
+        }
+      ]
+    ],
+    [
+      "subordinate_write",
+      [
+        {
+          "input": {
+            "bot": "analyst",
+            "target": "soul",
+            "content": "Updated."
+          },
+          "running": {
+            "verb": null,
+            "target": "{\"bot\":\"analyst\",\"target\":\"soul\",\"content\":\"Updated.\"}",
+            "title": "{\"bot\":\"analyst\",\"target\":\"soul\",\"content\":\"Updated.\"}",
+            "command": false,
+            "filePath": null,
+            "fullCommand": null,
+            "commandDetail": null,
+            "commandLanguage": null
+          },
+          "completed": {
+            "verb": null,
+            "target": "{\"bot\":\"analyst\",\"target\":\"soul\",\"content\":\"Updated.\"}",
+            "title": "{\"bot\":\"analyst\",\"target\":\"soul\",\"content\":\"Updated.\"}",
+            "command": false,
+            "filePath": null,
+            "fullCommand": null,
+            "commandDetail": null,
+            "commandLanguage": null
+          },
+          "failed": {
+            "verb": null,
+            "target": "{\"bot\":\"analyst\",\"target\":\"soul\",\"content\":\"Updated.\"}",
+            "title": "{\"bot\":\"analyst\",\"target\":\"soul\",\"content\":\"Updated.\"}",
+            "command": false,
+            "filePath": null,
+            "fullCommand": null,
+            "commandDetail": null,
+            "commandLanguage": null
+          }
+        }
+      ]
+    ],
+    [
+      "governance_matrix",
+      [
+        {
+          "input": {},
+          "running": {
+            "verb": null,
+            "target": "",
+            "title": "",
+            "command": false,
+            "filePath": null,
+            "fullCommand": null,
+            "commandDetail": null,
+            "commandLanguage": null
+          },
+          "completed": {
+            "verb": null,
+            "target": "",
+            "title": "",
+            "command": false,
+            "filePath": null,
+            "fullCommand": null,
+            "commandDetail": null,
+            "commandLanguage": null
+          },
+          "failed": {
+            "verb": null,
+            "target": "",
+            "title": "",
+            "command": false,
+            "filePath": null,
+            "fullCommand": null,
+            "commandDetail": null,
+            "commandLanguage": null
+          }
+        }
+      ]
+    ],
+    [
+      "shared_memory_read",
+      [
+        {
+          "input": {
+            "scope": "company",
+            "query": "pricing"
+          },
+          "running": {
+            "verb": null,
+            "target": "pricing",
+            "title": "pricing",
+            "command": false,
+            "filePath": null,
+            "fullCommand": null,
+            "commandDetail": null,
+            "commandLanguage": null
+          },
+          "completed": {
+            "verb": null,
+            "target": "pricing",
+            "title": "pricing",
+            "command": false,
+            "filePath": null,
+            "fullCommand": null,
+            "commandDetail": null,
+            "commandLanguage": null
+          },
+          "failed": {
+            "verb": null,
+            "target": "pricing",
+            "title": "pricing",
+            "command": false,
+            "filePath": null,
+            "fullCommand": null,
+            "commandDetail": null,
+            "commandLanguage": null
+          }
+        }
+      ]
+    ],
+    [
+      "shared_memory_write",
+      [
+        {
+          "input": {
+            "scope": "company",
+            "text": "Use USD."
+          },
+          "running": {
+            "verb": null,
+            "target": "{\"scope\":\"company\",\"text\":\"Use USD.\"}",
+            "title": "{\"scope\":\"company\",\"text\":\"Use USD.\"}",
+            "command": false,
+            "filePath": null,
+            "fullCommand": null,
+            "commandDetail": null,
+            "commandLanguage": null
+          },
+          "completed": {
+            "verb": null,
+            "target": "{\"scope\":\"company\",\"text\":\"Use USD.\"}",
+            "title": "{\"scope\":\"company\",\"text\":\"Use USD.\"}",
+            "command": false,
+            "filePath": null,
+            "fullCommand": null,
+            "commandDetail": null,
+            "commandLanguage": null
+          },
+          "failed": {
+            "verb": null,
+            "target": "{\"scope\":\"company\",\"text\":\"Use USD.\"}",
+            "title": "{\"scope\":\"company\",\"text\":\"Use USD.\"}",
+            "command": false,
+            "filePath": null,
+            "fullCommand": null,
+            "commandDetail": null,
+            "commandLanguage": null
+          }
+        }
+      ]
+    ],
+    [
+      "run_result",
+      [
+        {
+          "input": {
+            "result": "done",
+            "summary": "Sent daily report."
+          },
+          "running": {
+            "verb": null,
+            "target": "Sent daily report.",
+            "title": "Sent daily report.",
+            "command": false,
+            "filePath": null,
+            "fullCommand": null,
+            "commandDetail": null,
+            "commandLanguage": null
+          },
+          "completed": {
+            "verb": null,
+            "target": "Sent daily report.",
+            "title": "Sent daily report.",
+            "command": false,
+            "filePath": null,
+            "fullCommand": null,
+            "commandDetail": null,
+            "commandLanguage": null
+          },
+          "failed": {
+            "verb": null,
+            "target": "Sent daily report.",
+            "title": "Sent daily report.",
+            "command": false,
+            "filePath": null,
+            "fullCommand": null,
+            "commandDetail": null,
+            "commandLanguage": null
+          }
+        }
+      ]
+    ],
+    [
+      "workspace_list",
+      [
+        {
+          "input": {
+            "kind": "repo"
+          },
+          "running": {
+            "verb": "listing",
+            "target": "{\"kind\":\"repo\"}",
+            "title": "{\"kind\":\"repo\"}",
+            "command": false,
+            "filePath": null,
+            "fullCommand": null,
+            "commandDetail": null,
+            "commandLanguage": null
+          },
+          "completed": {
+            "verb": "listed",
+            "target": "{\"kind\":\"repo\"}",
+            "title": "{\"kind\":\"repo\"}",
+            "command": false,
+            "filePath": null,
+            "fullCommand": null,
+            "commandDetail": null,
+            "commandLanguage": null
+          },
+          "failed": {
+            "verb": "triedList",
+            "target": "{\"kind\":\"repo\"}",
+            "title": "{\"kind\":\"repo\"}",
+            "command": false,
+            "filePath": null,
+            "fullCommand": null,
+            "commandDetail": null,
+            "commandLanguage": null
+          }
+        }
+      ]
+    ],
+    [
+      "dashboard_card_upsert",
+      [
+        {
+          "input": {
+            "card_id": "q4-brief",
+            "title": "Q4 Brief"
+          },
+          "running": {
+            "verb": null,
+            "target": "Q4 Brief",
+            "title": "Q4 Brief",
+            "command": false,
+            "filePath": null,
+            "fullCommand": null,
+            "commandDetail": null,
+            "commandLanguage": null
+          },
+          "completed": {
+            "verb": null,
+            "target": "Q4 Brief",
+            "title": "Q4 Brief",
+            "command": false,
+            "filePath": null,
+            "fullCommand": null,
+            "commandDetail": null,
+            "commandLanguage": null
+          },
+          "failed": {
+            "verb": null,
+            "target": "Q4 Brief",
+            "title": "Q4 Brief",
+            "command": false,
+            "filePath": null,
+            "fullCommand": null,
+            "commandDetail": null,
+            "commandLanguage": null
+          }
+        }
+      ]
+    ],
+    [
+      "artifact_inspect",
+      [
+        {
+          "input": {
+            "action": "get",
+            "artifact_id": "art_1"
+          },
+          "running": {
+            "verb": "searching",
+            "target": "{\"action\":\"get\",\"artifact_id\":\"art_1\"}",
+            "title": "{\"action\":\"get\",\"artifact_id\":\"art_1\"}",
+            "command": false,
+            "filePath": null,
+            "fullCommand": null,
+            "commandDetail": null,
+            "commandLanguage": null
+          },
+          "completed": {
+            "verb": "searched",
+            "target": "{\"action\":\"get\",\"artifact_id\":\"art_1\"}",
+            "title": "{\"action\":\"get\",\"artifact_id\":\"art_1\"}",
+            "command": false,
+            "filePath": null,
+            "fullCommand": null,
+            "commandDetail": null,
+            "commandLanguage": null
+          },
+          "failed": {
+            "verb": "triedSearch",
+            "target": "{\"action\":\"get\",\"artifact_id\":\"art_1\"}",
+            "title": "{\"action\":\"get\",\"artifact_id\":\"art_1\"}",
+            "command": false,
+            "filePath": null,
+            "fullCommand": null,
+            "commandDetail": null,
+            "commandLanguage": null
+          }
+        }
+      ]
+    ]
+  ],
+  "promotedLabelEdgeCases": {
+    "teammate_send_basic": "teammate_send(Ben)",
+    "teammate_send_withSubject": "teammate_send(Ben)",
+    "teammate_send_empty": "teammate_send"
+  }
+}

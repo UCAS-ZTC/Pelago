@@ -153,7 +153,6 @@ export async function executePelagoDirectSessionTurn(
     emitTurnStartupNotices({
       personaUnavailable,
       warnings: resolvedInput.warnings,
-      failedServers: mcpSnap.failedServers,
       emitNotice
     })
     if (resolvedInput.parts.length === 0) {
@@ -201,7 +200,7 @@ export async function executePelagoDirectSessionTurn(
       args,
       selection: policyResult.selection,
       modelFabricService,
-      mcpTools: mcpSnap.tools,
+      mcpTools: mcpSnap.tools, missingServers: [...mcpSnap.failedServers, ...(mcpSnap.startingServers ?? [])],
       webAccessPolicy,
       governancePolicy,
       liveBot,
@@ -279,7 +278,7 @@ export async function executePelagoDirectSessionTurn(
         allowedTiers,
         webAccessPolicy,
         checkBudgetHardLocked,
-        mcpTools: mcpSnap.tools,
+        mcpTools: mcpSnap.tools, mcpSecrets: mcpSnap.extraSecrets,
         imageOpts,
         readonlyAllowedFilesMutable: readonlyAllowedFiles
       })

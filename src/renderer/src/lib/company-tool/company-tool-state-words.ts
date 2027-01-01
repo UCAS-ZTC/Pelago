@@ -13,6 +13,8 @@ export function toolStateWords(state: PelagoCompanyToolState, t: Translate): str
       return t('pelago.companyTool.state.waiting', 'Waiting for your yes')
     case 'trying':
       return t('pelago.companyTool.state.trying', 'Being tried')
+    case 'starting':
+      return t('pelago.companyTool.state.starting', 'Still starting')
     case 'works':
       return t('pelago.companyTool.state.works', 'Works')
     case 'fails':
@@ -72,6 +74,39 @@ export function toolProblemWords(
       return {
         what: t('pelago.companyTool.why.noStart', 'It does not start.'),
         todo: t('pelago.companyTool.todo.noStart', 'See the message under Details, or ask an employee to look at it.')
+      }
+    case 'sign_in_needed':
+      return {
+        what: t('pelago.companyTool.why.signIn', 'It needs you to sign in.'),
+        todo: t('pelago.companyTool.todo.signIn', 'Sign in once in your browser. Employees can use it afterwards.')
+      }
+    case 'not_running':
+      return {
+        what: t('pelago.companyTool.why.notRunning', 'The program is not open on this computer.'),
+        todo: t('pelago.companyTool.todo.notRunning', 'Open it and it connects by itself.')
+      }
+    case 'network_blocked':
+      return {
+        what: t('pelago.companyTool.why.netBlocked', 'Its address is on this computer or in your private network.'),
+        todo: t(
+          'pelago.companyTool.todo.netBlocked',
+          'Turn on “Allow private / LAN network access” in its settings and save.'
+        )
+      }
+    case 'program_missing':
+      return {
+        what: t('pelago.companyTool.why.noProgram', 'Its program was not found on this computer.'),
+        todo: t('pelago.companyTool.todo.noProgram', 'Install the program, or correct the command.')
+      }
+    case 'folder_missing':
+      return {
+        what: t('pelago.companyTool.why.noFolder', 'The folder it starts in is missing or may not be used.'),
+        todo: t('pelago.companyTool.todo.noFolder', 'Choose another folder in its settings.')
+      }
+    case 'address_refused':
+      return {
+        what: t('pelago.companyTool.why.badAddress', 'Its address cannot be used.'),
+        todo: t('pelago.companyTool.todo.badAddress', 'Enter another address.')
       }
     case 'other':
       return {
