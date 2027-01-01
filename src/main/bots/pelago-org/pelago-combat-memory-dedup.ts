@@ -183,6 +183,8 @@ export function buildConsolidationPrompts(input: {
     'You are Pelago Chief-of-Staff distilling durable Company & Department operational memory.',
     'Extract AT MOST 3 high-signal, reusable facts, engineering/release standards, or founder decisions from the verified operational logs below.',
     'Rules:',
+    '- Take only what will help with the next, DIFFERENT matter. The date, place, headcount, budget, wording or word limit of one event or order belongs to that order, also when it was important there: never a memory, neither as a fact nor turned into a rule.',
+    '- Most days teach nothing new. Then reply [].',
     '- NEVER extract one-off status chatter, transient task lists, greetings, questions, or hypotheticals.',
     '- NEVER extract API keys, tokens, passwords, secrets, or local file paths.',
     '- NEVER duplicate facts already present in existing Company or Department memory.',

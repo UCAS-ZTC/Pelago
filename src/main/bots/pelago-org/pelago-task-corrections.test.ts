@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { tidyUpPrompt } from '../bot-memory-tidy-up'
+import { buildConsolidationPrompts } from './pelago-combat-memory-dedup'
+import { collectCombatMemoryCorpus } from './pelago-combat-memory-sources'
 import { taskCorrections } from './pelago-task-corrections'
 
 const task = (title: string, more: object = {}) =>
@@ -26,6 +28,27 @@ describe('what goes from finished work into the memory', () => {
 
   it('is nothing when nothing was sent back: a delivery is no lesson', () => {
     expect(taskCorrections([task('周报'), task('通知', { revisionHistory: [back(null)] })], 'me', 0)).toEqual([])
+  })
+
+  // A finished reading day was offered as company memory: "60 people in 6 groups", with a sheet for the owner.
+  it('is the same for the company’s and the departments’ memory', async () => {
+    const runtime = {
+      bots: { enabled: () => false, list: () => [] },
+      pelagoOrg: {
+        listDepartments: async () => [],
+        listDelegations: async () => [
+          task('读书日串词', { settledAt: 100, updatedAt: 100 }),
+          task('物品清单', { settledAt: 100, updatedAt: 100, revisionHistory: [back('数量也要用公式。')] })
+        ]
+      }
+    } as never
+    const { snippets } = await collectCombatMemoryCorpus(runtime, 0)
+    expect(snippets.map(({ text }) => text)).toEqual(['Task: 物品清单 | Sent back because: 数量也要用公式。'])
+    const { systemPrompt } = buildConsolidationPrompts({
+      corpus: { snippets, departments: [], secrets: [], counts: {} } as never,
+      existingSharedMemory: '', deptMemoryPreviews: new Map(), locale: 'zh'
+    })
+    expect(systemPrompt).toContain('headcount, budget, wording or word limit of one event or order belongs to that order')
   })
 
   it('is told apart from the owner’s words', () => {

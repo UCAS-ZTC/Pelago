@@ -6,6 +6,13 @@ import type { PelagoDelegationRecord } from '../../../shared/ztc-bots/pelago-del
 
 const MAX_LINES = 6
 
+/** What was wrong with a piece of work, each time it came back; empty when it was right at once. */
+export const whySentBack = ({ revisionHistory }: Pick<PelagoDelegationRecord, 'revisionHistory'>): string =>
+  (revisionHistory ?? [])
+    .map(({ feedback }) => feedback?.trim())
+    .filter(Boolean)
+    .join(' | ')
+
 export function taskCorrections(
   tasks: readonly Pick<PelagoDelegationRecord, 'assigneeBotId' | 'issuerBotId' | 'title' | 'revisionHistory'>[],
   botId: string,
