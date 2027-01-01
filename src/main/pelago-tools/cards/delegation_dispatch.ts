@@ -9,7 +9,7 @@ export const DELEGATION_DISPATCH_CARD = {
   group: 'collab' as const,
   model: {
     description:
-      'Dispatch a supervised directive downward to a subordinate or department (`dept:<Name>`). The order you work from goes along word for word, with its files and your name; write only what you add. Pelago automatically tracks progress and wakes you upon completion, failure, or stall.',
+      'Dispatch a supervised directive downward to a subordinate or department (`dept:<Name>`). The order you work from goes along word for word, with its files. Pelago automatically tracks progress and wakes you upon completion, failure, or stall.',
     compactDescription: null,
     inputSchema: {
       type: 'object',
@@ -22,7 +22,7 @@ export const DELEGATION_DISPATCH_CARD = {
         body: {
           type: 'string',
           description:
-            'This employee\u2019s part, and what you decided or found out yourself. Do not repeat the order above you, nor rules, roles or how to report: they have all that. Several lines are fine.'
+            'What you want this employee to achieve and why, with what you found out, decided or are unsure of. How to do it is theirs to judge. They know who they are, their rules and how to report. As long or short as the matter needs.'
         },
         acceptance_criteria: {
           type: 'string',

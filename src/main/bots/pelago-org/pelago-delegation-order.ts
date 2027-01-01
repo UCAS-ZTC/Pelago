@@ -1,8 +1,9 @@
 // What an employee is part of: the orders above theirs word for word, each with the name of who wrote it, and who else
 // works on the same one.
 //
-// Managers used to write the whole order again for every level. In the test company 22 of 33 came out longer than the
-// one above, with details changed on the way. Now each level adds only its own part and Pelago hands the rest down.
+// Managers used to write the whole order again for every level, and what the owner meant changed on the way. Now the
+// owner's words arrive as they were said, with the thoughts of each level beside them, so everybody can judge by the
+// purpose and not only by the last instruction. Length is not the point: what a manager thought out goes down whole.
 import type { Bot } from '../../../shared/bot-types'
 import { fenceQuotedText, inlineUntrusted } from '../../../shared/quoted-text-fence'
 import type { PelagoDelegationRecord } from '../../../shared/ztc-bots/pelago-delegation-contract'
@@ -11,9 +12,8 @@ import { isOrgAncestor } from '../../../shared/ztc-bots/pelago-org-tree'
 import type { PelagoOrgRemote } from './pelago-org-ops'
 
 const MAX_LEVELS = 8
-/** The owner's own words are seldom long; what is cut can be asked for. */
-const MAX_FIRST_CHARS = 6_000
-const MAX_ADDED_CHARS = 2_000
+/** Only against a pasted book: a cut order is a changed one. */
+const MAX_ORDER_CHARS = 20_000
 const MAX_BESIDE = 8
 
 export type OrderAbove = Pick<
@@ -88,14 +88,14 @@ export function orderContextLines(
   if (above.length > 0) {
     lines.push(
       '',
-      'What your part belongs to, word for word. Do only your part; where your part leaves something open, this decides:'
+      'What your part is for, word for word as it was said. Use it to judge what really matters. If your part does not fit it, or you see a better way, say so to whoever gave it to you before you go on:'
     )
     above.forEach(({ issuerBotId, title, body, acceptanceCriteria }, level) => {
       const who = issuerBotId ? nameOf(issuerBotId) : ownerLabel
       const criteria = acceptanceCriteria ? `\n${acceptanceCriteria}` : ''
       lines.push(
         `${level === 0 ? 'Order of' : 'Added by'} ${inlineUntrusted(who)} \u00b7 ${inlineUntrusted(title)}`,
-        fenceQuotedText(rewrite(cut(`${body}${criteria}`, level === 0 ? MAX_FIRST_CHARS : MAX_ADDED_CHARS)))
+        fenceQuotedText(rewrite(cut(`${body}${criteria}`, MAX_ORDER_CHARS)))
       )
     })
   }
@@ -104,7 +104,7 @@ export function orderContextLines(
       '',
       `Also at work on it: ${beside
         .map(({ assigneeBotId, title }) => `${inlineUntrusted(nameOf(assigneeBotId), 60)} (${inlineUntrusted(title, 80)})`)
-        .join(', ')}. Settle dates, numbers and names you both use with them directly.`
+        .join(', ')}. Talk to them directly about what concerns you both; tell them when you find or change something they build on.`
     )
   }
   return lines

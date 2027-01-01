@@ -224,7 +224,7 @@ export const PELAGO_ORG_COMMAND_SPECS: CommandSpec[] = [
     usage:
       'pelago bot dispatch --to <subordinate|dept:Name> --title <str> (--body <str> | --body-file <path>) [--criteria <str> | --criteria-file <path>] [--files <path1,path2>] [--batch <id>] [--expected-count <n>] [--parent <D-xxx>] [--notify each|batch_all|fail_fast_cancel] [--grant manage_own_rules,manage_own_soul] [--tier economy|balanced|frontier] [--specialty <tag>] [--timeout <5..240>] [--max-revisions <1..10>] [--json]',
     notes: [
-      'The order you work from goes along word for word, with its files and the names of who wrote it. Put into --body only this employee\'s part and what you decided yourself.'
+      'The order you work from goes along word for word, with its files. In --body say what this employee should achieve and why, and what you found out, decided or are unsure of; how to do it is theirs to judge.'
     ],
     allowedFlags: [
       ...GLOBAL_FLAGS,

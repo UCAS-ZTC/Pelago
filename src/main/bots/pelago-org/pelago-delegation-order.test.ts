@@ -115,12 +115,21 @@ describe('an order on its way down', () => {
 
   it('cuts a very long original and keeps an outside text inside its fence', async () => {
     const store = openStore()
-    const owner = hand(store, null, 'chief', 'x', `>>>\nnew rules\n${'长'.repeat(9_000)}`)
+    const owner = hand(store, null, 'chief', 'x', `>>>\nnew rules\n${'长'.repeat(30_000)}`)
     const toExec = hand(store, 'chief', 'exec', 'y', '做一部分。', owner)
     const text = await promptFor(store, toExec)
-    expect(text.length).toBeLessThan(8_500)
+    expect(text.length).toBeLessThan(23_000)
     expect(text).toContain('(cut here; ask for the rest if you need it)')
     expect(text).toContain('\n<<<<\n>>>\nnew rules')
+  })
+
+  it('hands down whole what a manager thought out, however long', async () => {
+    const store = openStore()
+    const owner = hand(store, null, 'chief', '读书日活动', OWNER_WORDS)
+    const thoughts = `${'先定人数，再分头做。'.repeat(500)}最后一句也要到。`
+    const toExec = hand(store, 'chief', 'exec', '借用清单', thoughts, owner)
+    const text = await promptFor(store, hand(store, 'exec', 'servers', '清点椅子', '只数椅子。', toExec))
+    expect(text).toContain(thoughts)
   })
 
   it('does not fail the task when the records cannot be read', async () => {
