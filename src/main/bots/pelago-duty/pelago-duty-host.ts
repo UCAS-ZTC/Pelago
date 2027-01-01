@@ -1,4 +1,5 @@
 // The duty router on the real runtime: the company's records, the employees' chats and the event history.
+import { markOutsideWords } from '../../../shared/ztc-bots/pelago-outside-words'
 import { DUTY_CALL_SOURCE } from '../../../shared/ztc-events/pelago-duty-message'
 import { isRuntimeEmergencyStopped } from '../../automations/emergency-stop/automation-emergency-stop-gate'
 import { hasTurnReadExternalContent } from '../../pelago-direct/pelago-direct-turn-external-reads'
@@ -24,9 +25,8 @@ export function createRuntimeDutyRouter(
     isStopped: () => isRuntimeEmergencyStopped(runtime()),
     send: async ({ bot, text, messageId, fromOutside }) => {
       const sent = await sendWorkMessageToBot(runtime(), bot, null, text, {
-        source: DUTY_CALL_SOURCE,
-        messageId,
-        readExternalContent: fromOutside
+        source: fromOutside ? markOutsideWords(DUTY_CALL_SOURCE) : DUTY_CALL_SOURCE,
+        messageId
       })
       return { ...sent, openedBy: `orca:${homeChatWakeMessageId(messageId)}` }
     },

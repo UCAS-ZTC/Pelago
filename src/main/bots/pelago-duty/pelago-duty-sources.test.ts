@@ -85,6 +85,7 @@ describe('the message', () => {
     expect(many).toContain('另外还有 3 件')
     // Said in every chat it reaches, so it has to stay short.
     expect(bodyOf('people').blocks[0]!.text.length).toBeLessThan(700)
+    expect(text).toContain('`pelago event rules upsert --name "<short name>" --on paper.published')
   })
 })
 

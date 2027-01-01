@@ -28,6 +28,9 @@ vi.mock('../runtime/rpc/methods/orchestration/messaging/bot-recipient', () => ({
   }
 }))
 
+import { markOutsideWords } from '../../shared/ztc-bots/pelago-outside-words'
+import { EVENT_RULE_SOURCE } from '../../shared/ztc-bots/pelago-work-notice'
+import { hasTurnReadExternalContent } from '../pelago-direct/pelago-direct-turn-external-reads'
 import { ownerActsInTurn, waitForTurnRecord } from './bot-turn-recorded'
 
 const CHAT = '55555555-5555-4555-8555-555555555555'
@@ -65,6 +68,19 @@ describe('whom a starting turn acts for', () => {
     await new Promise((resolve) => setTimeout(resolve, 40))
     turnRow('t2', 'm2')
     expect(await answer).toBe(expected)
+  })
+
+  it('lets an employee called by a rule work, and holds them to the limits of outside words', async () => {
+    const called = (id: string, memorySource: string) =>
+      add(id, { kind: 'message', role: 'user', blocks: [{ type: 'text', text: id }], memorySource })
+    called('m1', markOutsideWords(EVENT_RULE_SOURCE))
+    turnRow('t1', 'm1')
+    expect(await ownerActsInTurn(runtime, CHAT, 't1')).toBe(true)
+    expect(hasTurnReadExternalContent(CHAT, 't1')).toBe(true)
+    called('m2', EVENT_RULE_SOURCE)
+    turnRow('t2', 'm2')
+    expect(await ownerActsInTurn(runtime, CHAT, 't2')).toBe(true)
+    expect(hasTurnReadExternalContent(CHAT, 't2')).toBe(false)
   })
 
   it('waits for the opening message too', async () => {

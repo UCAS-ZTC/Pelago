@@ -69,6 +69,14 @@ function matterLines(event: ZtcEventEnvelope, locale: EventWordsLocale): string[
   ]
 }
 
+/** The one command that makes an employee responsible for this kind of event from now on. */
+const claims = (events: readonly ZtcEventEnvelope[], cli: string): string =>
+  [...new Set(events.map(({ type }) => type))]
+    .filter((type) => /^[\w.-]+$/.test(type))
+    .slice(0, MAX_LISTED)
+    .map((type) => `\`${cli} event rules upsert --name "<short name>" --on ${type} --wake-bot "<employee>" --prompt "<one sentence>"\``)
+    .join(', ')
+
 /** Short on purpose: who they are, whom they report to and what they may do stands in their instructions already. */
 function whatToDo(role: DutyRole, events: readonly ZtcEventEnvelope[], cli: string): string {
   const quiet = 'If nothing is left for anyone to know, end with NO_REPLY.'
@@ -86,8 +94,8 @@ function whatToDo(role: DutyRole, events: readonly ZtcEventEnvelope[], cli: stri
       .join(', ')}; if its time has passed, leave it. ${quiet}`
   }
   return role === 'people'
-    ? `You are responsible for the people named here. Judge what each matter needs and see that it gets done: have it done again, give it to somebody else, or remove what stopped it. Go to the owner only for what only they can decide. ${quiet}`
-    : `Nobody looks after such events yet. Judge whether it matters. If it does, deal with it or give it to whoever it suits; if more of the kind will come, set up an event rule that brings them straight to that employee. ${quiet}`
+    ? `You are responsible for the people named here. Judge what each matter needs and see that it gets done: hand it out again, give it to somebody else, or remove what stopped it. What is known is above; the schedule itself goes on as planned. Go to the owner only for what only they can decide. ${quiet}`
+    : `Nobody looks after such events yet. Judge whether it matters. If it does, deal with it or hand it to whoever it suits. If more of the kind will come, say once who takes them: ${claims(events, cli)}. Put only what is special about this kind into the prompt, in one sentence: they get the event with it and know their own rules. ${quiet}`
 }
 
 export function dutyMessage(input: {

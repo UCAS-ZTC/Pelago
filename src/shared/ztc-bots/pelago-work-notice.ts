@@ -20,6 +20,7 @@ import {
   MODEL_SUBRUN_UPDATE_SOURCE,
   readModelSubrunNotice
 } from './pelago-subrun-notice-text'
+import { withoutOutsideMark } from './pelago-outside-words'
 import { readToolResultNotice, TOOL_RESULT_SOURCE } from './pelago-tool-result-notice-text'
 
 export { MODEL_SUBRUN_UPDATE_SOURCE }
@@ -29,6 +30,8 @@ export const DELEGATION_UPDATE_SOURCE = 'Delegation update'
 export const DELEGATION_DISPATCH_SOURCE = 'Delegation dispatch'
 export const PR_CHECK_FIX_SOURCE = 'PR CI auto-fix'
 export const APPROVAL_REQUEST_SOURCE = 'Approval request'
+/** A rule of the company's own called the employee. Versions before this one sent it as a connector's message. */
+export const EVENT_RULE_SOURCE = 'Event rule'
 export const AUTOMATION_OUTCOME_FOLLOWUP_SOURCE = 'Automation outcome check'
 const PIPELINE_SOURCE_RE = /^SOP Pipeline "(.*)"$/
 
@@ -84,7 +87,8 @@ type NoticeBody = Pick<
 >
 
 function originOf(body: NoticeBody): PelagoWorkNoticeOrigin | null {
-  const { memorySource } = body
+  const memorySource =
+    body.memorySource === undefined ? undefined : withoutOutsideMark(body.memorySource)
   if (body.from !== undefined || body.automationRun !== undefined) {
     return null
   }
@@ -109,6 +113,9 @@ function originOf(body: NoticeBody): PelagoWorkNoticeOrigin | null {
   }
   if (memorySource === TOOL_RESULT_SOURCE) {
     return 'tool'
+  }
+  if (memorySource === EVENT_RULE_SOURCE) {
+    return 'event'
   }
   if (memorySource === DUTY_CALL_SOURCE) {
     return 'duty'

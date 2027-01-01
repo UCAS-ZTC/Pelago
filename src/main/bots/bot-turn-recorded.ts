@@ -1,6 +1,9 @@
 // Whom a starting turn acts for can only be read once the chat holds that turn.
+import type { AgentJournalRenderItem } from '../../shared/agent-session/journal/agent-session-journal-types'
 import { readAgentJournalTurn } from '../../shared/agent-session/lifecycle/records/agent-session-turn-record'
+import { holdsOutsideWords } from '../../shared/ztc-bots/pelago-outside-words'
 import type { JournalSqlReads } from '../native-chat/agent-session-journal/journal-sql-reads'
+import { markTurnReadExternalContent } from '../pelago-direct/pelago-direct-turn-external-reads'
 import type { OrcaRuntimeService } from '../runtime/orca-runtime'
 import { requireStructuredHost } from './bot-chat-session'
 import { botTurnFor } from './bot-turn-for'
@@ -11,16 +14,17 @@ const RECORD_POLL_MS = 15
 
 type TurnReads = Pick<JournalSqlReads, 'operationWindow'>
 
-/** The chat's newest turn is this one, and the message that opened it is there too. */
-async function newestTurnIs(reads: TurnReads, turnId: string): Promise<boolean> {
+/** The message that opened the chat's newest turn, once that turn is this one and the message is there too. */
+async function openerOfNewestTurn(
+  reads: TurnReads,
+  turnId: string
+): Promise<AgentJournalRenderItem['body'] | null> {
   const { snapshot } = await reads.operationWindow({ latestTurns: 1, turnShape: true })
   const row = snapshot.items.findLast(isRootTurnRecord)
   const turn = row ? readAgentJournalTurn(row.body) : null
-  return (
-    turn?.turnId === turnId &&
-    turn.userItemId !== undefined &&
-    snapshot.items.some((item) => item.itemId === turn.userItemId)
-  )
+  return turn?.turnId === turnId && turn.userItemId !== undefined
+    ? (snapshot.items.find((item) => item.itemId === turn.userItemId)?.body ?? null)
+    : null
 }
 
 /** A starting turn's row is saved in the background. Until it lands, the newest turn is the one
@@ -31,7 +35,7 @@ export async function waitForTurnRecord(
   timeoutMs = RECORD_TIMEOUT_MS
 ): Promise<boolean> {
   const deadline = Date.now() + timeoutMs
-  while (!(await newestTurnIs(reads, turnId))) {
+  while (!(await openerOfNewestTurn(reads, turnId))) {
     if (Date.now() >= deadline) {
       return false
     }
@@ -64,8 +68,31 @@ export async function ownerActsInTurn(
   sessionId: string,
   turnId: string
 ): Promise<boolean> {
-  return (
-    (await isTurnRecorded(runtime, sessionId, turnId)) &&
-    (await botTurnFor(runtime, sessionId, { verifiedSessionId: sessionId })) === 'owner'
-  )
+  if (!(await isTurnRecorded(runtime, sessionId, turnId))) {
+    return false
+  }
+  if ((await botTurnFor(runtime, sessionId, { verifiedSessionId: sessionId })) !== 'owner') {
+    return false
+  }
+  return noteOutsideWords(runtime, sessionId, turnId)
+}
+
+/** A turn whose message may hold a stranger's words keeps to the limits of one that read a web page. False when the
+ *  message cannot be read: then nobody knows whose words they are. */
+async function noteOutsideWords(
+  runtime: OrcaRuntimeService,
+  sessionId: string,
+  turnId: string
+): Promise<boolean> {
+  try {
+    const host = await requireStructuredHost(runtime)
+    const opener = await openerOfNewestTurn(await host.journalReads(sessionId), turnId)
+    if (opener?.kind === 'message' && holdsOutsideWords(opener.memorySource)) {
+      markTurnReadExternalContent(sessionId, turnId)
+    }
+    return true
+  } catch (error) {
+    console.warn('[bots] could not read where the words of a turn came from', error)
+    return false
+  }
 }
