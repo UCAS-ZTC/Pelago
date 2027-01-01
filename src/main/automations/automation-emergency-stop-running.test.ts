@@ -2,6 +2,8 @@
 // owner's does. On the real stores, chat host, supervisor, automation service and engines that are real processes.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { matterStopMarkOf } from '../../shared/ztc-bots/pelago-matter-stop-contract'
+import { EVENT_RULE_SOURCE } from '../../shared/ztc-bots/pelago-work-notice'
+import { createRuntimeDutyRouter } from '../bots/pelago-duty/pelago-duty-host'
 import { ZtcEventsStore } from '../bots/ztc-events/ztc-events-store'
 import { ENGINES, eventually, startWorkflow } from '../bots/pelago-org/pelago-matter-stop.test-fixture'
 import type { StandInAgent } from '../bots/bot-finished-job-chats.test-fixture'
@@ -9,7 +11,17 @@ import { openScheduledCompany, type ScheduledCompany } from './automation-emerge
 import { resumeEmergencyStopReplayOnStartup } from './emergency-stop/automation-emergency-stop-actions'
 import { isAutomaticSessionOrigin } from './emergency-stop/automation-emergency-stop-session-origin'
 import { readTurnsOfMessages } from './emergency-stop/automation-run-chat-turns'
+import type * as DutyMessage from '../../shared/ztc-events/pelago-duty-message'
 import { automationRunOperationId } from './launch/automation-run-operation'
+
+// The stand-in employee does what stands in double brackets; a call holds no such words.
+vi.mock('../../shared/ztc-events/pelago-duty-message', async (original) => {
+  const real = await original<typeof DutyMessage>()
+  return {
+    ...real,
+    dutyMessage: (input: Parameters<typeof real.dutyMessage>[0]) => `${real.dutyMessage(input)}\n[[works]] [[writes called.txt]]`
+  }
+})
 
 let company: ScheduledCompany | undefined
 beforeEach(() => void vi.spyOn(console, 'warn').mockImplementation(() => {}))
@@ -149,7 +161,8 @@ describe.skipIf(process.platform === 'win32')('everything stopped while automati
     const startedAt = Date.now()
     const woken = await c.openChat(c.bot('nora'))
     const { runtimeBotChats } = await import('../bots/bot-chat-session')
-    await runtimeBotChats(c.runtime).sendToSession('nora', woken, c.works('woken.txt'), { origin: 'connector' })
+    await runtimeBotChats(c.runtime).sendToSession('nora', woken, c.works('woken.txt'), { memorySource: EVENT_RULE_SOURCE })
+    expect(await isAutomaticSessionOrigin(c.runtime, woken)).toBe(true)
     events.appendDispatch({
       dispatchId: 'dsp-1', eventId: 'e-1', correlationId: 'e-1', ruleId: 'r-1', ruleName: 'New order', routeId: 'w', routeName: 'Wake',
       actionKind: 'wake_bot', status: 'ok', summary: '', metadata: { botId: 'nora', sessionId: woken, target: 'new_chat' }, startedAt, finishedAt: startedAt
@@ -164,6 +177,39 @@ describe.skipIf(process.platform === 'win32')('everything stopped while automati
       expect(c.pipelineStore.getRun(run.runId)?.status).toBe('canceled')
       await c.commandsRun(0)
     } finally {
+      events.dispose()
+    }
+  })
+
+  it('whoever was called because something went wrong is stopped too, with what they handed out', { timeout: 60_000 }, async () => {
+    const c = await open()
+    const events = ZtcEventsStore.open(`${c.folder}/ztc-events.sqlite`)
+    const store = {
+      appendDispatch: async (record: never) => events.appendDispatch(record),
+      listDispatchesKeyset: async (filter: never) => events.listDispatchesKeyset(filter),
+      getTrace: async (id: string) => events.getTrace(id)
+    }
+    Object.defineProperty(c.runtime, 'ztcEvents', { value: { ...store, engine: { emit: async () => {} } } })
+    const home = await c.openChat(c.bot('nora'), c.bot('nora').chatSessionId!)
+    // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the calls differ only in being answered at once.
+    const duty = createRuntimeDutyRouter(() => c.runtime, () => store as never, async () => true, () => {})
+    try {
+      duty.afterRules(
+        {
+          eventId: 'e-2', correlationId: 'e-2', type: 'automation.failed', source: 'automation:a-1', subject: 'a-1', actorBotId: 'ben',
+          payload: { automationId: 'a-1', automationName: 'Daily list', botId: 'ben' }, result: { ok: false, error: 'No paper.' }
+        } as never,
+        []
+      )
+      await c.commandsRun(1)
+      expect(await isAutomaticSessionOrigin(c.runtime, home)).toBe(true)
+      const part = await c.handOut('nora', 'kim', 'Look into it', c.works('look.txt'), home)
+      await c.commandsRun(2)
+      expect(counts(await c.stopAll())).toMatchObject({ tasks: 1 })
+      expect(statuses(c, part)).toEqual(['canceled'])
+      await c.commandsRun(0)
+    } finally {
+      duty.dispose()
       events.dispose()
     }
   })

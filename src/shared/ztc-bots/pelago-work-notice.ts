@@ -86,7 +86,8 @@ type NoticeBody = Pick<
   'blocks' | 'from' | 'memorySource' | 'automationRun' | 'origin' | 'asker'
 >
 
-function originOf(body: NoticeBody): PelagoWorkNoticeOrigin | null {
+/** Which part of Pelago wrote a message, by its marks alone; null for everyone else's. */
+export function pelagoWorkOrigin(body: NoticeBody): PelagoWorkNoticeOrigin | null {
   const memorySource =
     body.memorySource === undefined ? undefined : withoutOutsideMark(body.memorySource)
   if (body.from !== undefined || body.automationRun !== undefined) {
@@ -248,7 +249,7 @@ function senderOf(name: string, index: number, employee: boolean): AgentMessageS
 export function pelagoWorkNotice(
   body: NoticeBody
 ): { mark: PelagoWorkNoticeMark; senders: readonly AgentMessageSender[] } | undefined {
-  const origin = originOf(body)
+  const origin = pelagoWorkOrigin(body)
   if (!origin) {
     return undefined
   }

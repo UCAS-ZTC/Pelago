@@ -263,7 +263,11 @@ export class PelagoDutyRouter {
         throw new Error(`The chat of ${bot.name} did not take the message.`)
       }
       this.underWay.set(sent.openedBy, matter)
-      await this.record(matter, 'ok', { summary: `Sent to ${bot.name} chat (${sent.sessionId})` })
+      await this.record(matter, 'ok', {
+        summary: `Sent to ${bot.name} chat (${sent.sessionId})`,
+        // "Stop all" finds by it what the call began.
+        metadata: { botId: bot.id, sessionId: sent.sessionId, messageId: sent.openedBy.replace(/^orca:/, '') }
+      })
     } catch (error) {
       await this.record(matter, 'failed', {
         summary: `Could not reach ${bot.name}`,
@@ -276,7 +280,7 @@ export class PelagoDutyRouter {
   private async record(
     matter: Matter,
     status: 'ok' | 'failed' | 'skipped',
-    words: { summary: string; error?: string }
+    words: Pick<ZtcEventDispatchRecord, 'summary' | 'error' | 'metadata'>
   ): Promise<void> {
     // The history is read newest first; two rows of one moment would have no order.
     const now = Math.max(Date.now(), this.lastRecordedAt + 1)
