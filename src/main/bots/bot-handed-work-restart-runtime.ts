@@ -60,8 +60,8 @@ async function readUsageLimitWaitFromHost(
   }
 }
 
-async function readInterruptedTurnFromJournal(
-  host: StructuredAgentSessionHost,
+export async function readInterruptedTurnFromJournal(
+  host: Pick<StructuredAgentSessionHost, 'deps'>,
   sessionId: string,
   work: AgentSessionResumeWork
 ): Promise<HandedWorkInterruptedTurnRead> {

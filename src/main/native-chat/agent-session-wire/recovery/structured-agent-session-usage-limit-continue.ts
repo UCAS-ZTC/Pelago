@@ -265,6 +265,9 @@ export class StructuredAgentSessionUsageLimitContinue {
           if (emergencyStopped && (await this.deps.isAutomaticSession?.(id).catch(() => false))) {
             continue
           }
+          if (((await this.deps.host.cutWorkState?.({ sessionId: id }).catch(() => 'held')) ?? 'open') !== 'open') {
+            continue
+          }
           due.push({ id, cut, at: attempt?.at ?? 0 })
         }
       }

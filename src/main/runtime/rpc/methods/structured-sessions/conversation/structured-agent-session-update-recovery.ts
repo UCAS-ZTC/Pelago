@@ -10,7 +10,10 @@ import {
   readUpdateQuitRecoverySnapshot,
   type UpdateQuitRecoverySnapshot
 } from '../../../../recovery/update-quit-recovery-snapshot'
-import { defineMethod } from '../../../core'
+import { AGENT_SESSION_UPDATE_CONTINUATION_MESSAGE } from '../../../../../../shared/agent-session/lifecycle/stopping/agent-session-restart-continuation'
+import { getStructuredAgentSessionHost } from '../../../../../native-chat/agent-session-wire/host/structured-agent-session-registry'
+import { isCutWorkOver } from '../../../../../native-chat/agent-session-wire/recovery/structured-agent-session-cut-work'
+import { defineMethod, type RpcContext } from '../../../core'
 import {
   ensureStructuredHostInstalled,
   requireStructuredHost,
@@ -36,8 +39,41 @@ export type UpdateRecoveryResumeResult = {
   snapshot: UpdateQuitRecoverySnapshot | null
 }
 
-const UPDATE_RESUME_CONTINUATION_PROMPT =
-  'Continue the previous task that was interrupted when Pelago restarted for an update. Review what was already completed before repeating any side-effecting step.'
+const ACTIVE_RUN_STATES: ReadonlySet<string> = new Set(['submitted', 'working', 'input-required'])
+
+/** The snapshot without what was stopped or is over by now: that is neither shown nor started again. */
+async function readWantedSnapshot(ctx: RpcContext): Promise<UpdateQuitRecoverySnapshot | null> {
+  const snapshot = await readUpdateQuitRecoverySnapshot()
+  if (!snapshot) {
+    return null
+  }
+  if (snapshot.directSessions.length > 0) {
+    await ensureStructuredHostInstalled(ctx).catch(() => undefined)
+  }
+  const readState = getStructuredAgentSessionHost()?.deps.cutWorkState
+  const sessionIds: string[] = []
+  const held = new Set<string>()
+  for (const { sessionId, turnId, interruptedAt } of snapshot.directSessions) {
+    const state =
+      (await readState?.({ sessionId, work: { kind: 'turn', id: turnId }, recordedAt: interruptedAt })) ?? 'open'
+    if (isCutWorkOver(state)) {
+      sessionIds.push(sessionId)
+    } else if (state === 'held') {
+      held.add(sessionId)
+    }
+  }
+  const runs = await Promise.all(
+    snapshot.pipelineRuns.map(({ runId }) => ctx.runtime?.pelagoPipelines?.getRun?.(runId).catch(() => null))
+  )
+  const runIds = snapshot.pipelineRuns
+    .filter((_, index) => runs[index] && !ACTIVE_RUN_STATES.has(runs[index].status))
+    .map(({ runId }) => runId)
+  const wanted =
+    sessionIds.length + runIds.length > 0 ? await pruneUpdateQuitRecoverySnapshot({ sessionIds, runIds }) : snapshot
+  return wanted && held.size > 0
+    ? { ...wanted, directSessions: wanted.directSessions.filter(({ sessionId }) => !held.has(sessionId)) }
+    : wanted
+}
 
 export const STRUCTURED_AGENT_SESSION_UPDATE_RECOVERY_METHODS = [
   defineMethod({
@@ -46,8 +82,7 @@ export const STRUCTURED_AGENT_SESSION_UPDATE_RECOVERY_METHODS = [
     params: AgentSessionUpdateRecoverySnapshotParams,
     handler: async (_params, ctx): Promise<{ snapshot: UpdateQuitRecoverySnapshot | null }> => {
       await ctx.runtime?.structuredAgentSessionLaunchContinuation?.waitForReservationIfStarted?.()
-      const snapshot = await readUpdateQuitRecoverySnapshot()
-      return { snapshot }
+      return { snapshot: await readWantedSnapshot(ctx) }
     }
   }),
   defineMethod({
@@ -69,7 +104,7 @@ export const STRUCTURED_AGENT_SESSION_UPDATE_RECOVERY_METHODS = [
     permission: 'workspace',
     params: AgentSessionUpdateRecoveryActionParams,
     handler: async (params, ctx): Promise<UpdateRecoveryResumeResult> => {
-      const current = await readUpdateQuitRecoverySnapshot()
+      const current = await readWantedSnapshot(ctx)
       if (!current) {
         return { directResults: [], pipelineResults: [], snapshot: null }
       }
@@ -121,7 +156,7 @@ export const STRUCTURED_AGENT_SESSION_UPDATE_RECOVERY_METHODS = [
               kind: 'message' as const,
               role: 'user' as const,
               state: 'completed' as const,
-              blocks: [{ type: 'text' as const, text: UPDATE_RESUME_CONTINUATION_PROMPT }]
+              blocks: [{ type: 'text' as const, text: AGENT_SESSION_UPDATE_CONTINUATION_MESSAGE }]
             }
             const sendResult = await host.send(caller, {
               envelope: {

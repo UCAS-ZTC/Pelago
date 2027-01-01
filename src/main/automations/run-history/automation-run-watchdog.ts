@@ -22,6 +22,9 @@ export type AutomationRunWatchdogDeps = {
     sessionId: string,
     options?: { runId?: string; isMainSession?: boolean }
   ) => Promise<void>
+  /** Ends the run with everything handed out from it. False when it knows nothing of the run; then the chats are only
+   *  cancelled. */
+  stopWorkOfRun?: (runId: string, reason: string) => Promise<boolean>
   /** Persists the run failure with its cost/duration failure code & message. */
   markDispatchResult: (result: AutomationDispatchResult) => Promise<unknown>
   /** Optional owner notice when a run is stopped for exceeding its cap. */
@@ -133,7 +136,11 @@ export function startAutomationRunWatchdog(input: {
     } catch (error) {
       console.warn('[automations] watchdog failed to mark limit breach', error)
     }
-    if (sessionId) {
+    const isStopped = await deps.stopWorkOfRun?.(run.id, failure.error).catch((error: unknown) => {
+      console.warn('[automations] work of a run over its limit could not be ended:', error)
+      return false
+    })
+    if (sessionId && isStopped !== true) {
       const related = await collectAutomationRunRelatedSessions(sessionId, deps.pelagoOrg, {
         sinceMs: startedAt - 1_000
       })
