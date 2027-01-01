@@ -1,4 +1,5 @@
 // Anti-Silent-Stop subordinate turn completion & explicit report handlers for PelagoDelegationSupervisor.
+import { isQuietBotResult } from '../../../shared/bot-quiet-result'
 import {
   buildEmptyAnswerErrorText,
   hasVisibleAnswerText
@@ -210,7 +211,9 @@ export async function handleSubordinateTurnFinished(
     })
   }
 
-  if (answerIsNext || (await hasPendingDelegationWork(deps, record.delegationId, input.sessionId))) {
+  // Nothing to say is no report either.
+  const isQuiet = isQuietBotResult(input.assistantText ?? '')
+  if (isQuiet || answerIsNext || (await hasPendingDelegationWork(deps, record.delegationId, input.sessionId))) {
     await store.touchDelegationActivity(record.delegationId, now)
     return record
   }

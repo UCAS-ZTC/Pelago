@@ -254,6 +254,9 @@ export function unclaimBatchInterimNotificationsRow(
 }
 
 /** True when a parent delegation owns an incomplete child batch still awaiting more expected dispatches. */
+/** A batch below it that the manager has not been told the end of: parts are still to be handed out, or the message
+ *  that all are in is about to open their next turn. The last part came in while the chief looked at the others, and
+ *  the end of that turn was taken for the end of the whole order. */
 export function hasPendingExpectedBatchChildrenRow(
   db: SyncDatabase,
   parentDelegationId: string
@@ -266,9 +269,6 @@ export function hasPendingExpectedBatchChildrenRow(
          AND batch_id IS NOT NULL
          AND notify_policy IN ('batch_all', 'fail_fast_cancel')
          AND batch_notified_at IS NULL
-         AND expected_count IS NOT NULL
-       GROUP BY batch_id, issuer_bot_id
-       HAVING COUNT(*) < MAX(expected_count)
        LIMIT 1`
     )
     .get(parentDelegationId)

@@ -18,6 +18,7 @@ import {
 } from '../../pelago-direct/pelago-direct-turn-external-reads'
 import type { PelagoDelegationRecord } from '../../../shared/ztc-bots/pelago-delegation-contract'
 import type { PelagoSuperiorWakeKind } from './pelago-delegation-prompts'
+import { markAnswerBehindTurn } from './pelago-delegation-answer-behind-turn'
 import type { PelagoSupervisorDeps } from './pelago-delegation-supervisor-types'
 
 /** Both immediate sends (unless rejected) and busy-session queued turns count as delivered. */
@@ -210,7 +211,7 @@ export function delegationsReadExternalContent(
 
 /** Sends a delegation wake and carries external-content taint onto the superior's woken turn. */
 export async function sendDelegationWakeWithExternalTaint(
-  deps: Pick<PelagoSupervisorDeps, 'sendToBotSession'>,
+  deps: Pick<PelagoSupervisorDeps, 'sendToBotSession' | 'isTurnRunning'>,
   targetBot: Bot,
   targetSessionId: string | null,
   prompt: string,
@@ -228,7 +229,12 @@ export async function sendDelegationWakeWithExternalTaint(
     routing || readExternalContent
       ? { ...routing, ...(readExternalContent ? { readExternalContent: true } : {}) }
       : undefined
+  const isBehindTurn = targetSessionId !== null && (deps.isTurnRunning?.(targetSessionId) ?? false)
   const delivered = await deps.sendToBotSession(targetBot, targetSessionId, prompt, mergedRouting)
+  if (isBehindTurn && (typeof delivered !== 'string' || delivered === targetSessionId)) {
+    // It opens the next turn, so the end of the running one is not the end of the manager's own task.
+    markAnswerBehindTurn(targetSessionId)
+  }
   if (readExternalContent) {
     const effectiveSessionId =
       (typeof delivered === 'string' && delivered.trim()) || fallbackSessionId

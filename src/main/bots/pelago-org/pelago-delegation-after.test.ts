@@ -32,7 +32,7 @@ afterEach(() => {
   }
 })
 
-function company(options: { cannotStart?: string; interimGatherMs?: number } = {}) {
+function company(options: { cannotStart?: string; interimGatherMs?: number; busy?: Set<string> } = {}) {
   const dir = mkdtempSync(join(tmpdir(), 'pelago-after-'))
   const store = PelagoOrgStore.open(join(dir, 'org.sqlite'))
   cleanups.push(
@@ -66,6 +66,8 @@ function company(options: { cannotStart?: string; interimGatherMs?: number } = {
       emitEvent: async () => {},
       notifyChanged: () => {},
       interimGatherMs: options.interimGatherMs,
+      isTurnRunning: (chat) => options.busy?.has(chat) ?? false,
+      isSuperiorBusyWithDelegation: (_bot, chat) => options.busy?.has(chat ?? '') ?? false,
       now: () => now
     })
   const supervisor = make()
@@ -239,5 +241,60 @@ describe('parts of one matter that come in one after the other', () => {
     await c.supervisor.sweepStalledDelegations()
     expect(c.told).toHaveLength(1)
     expect(c.told[0]!.text).toContain('Batch Interim Review')
+  })
+})
+
+describe('the end of a turn while the next message is on its way', () => {
+  /** The owner's order with the chief, and two parts handed out from there. */
+  async function order(policy: 'batch_all' | 'each') {
+    const busy = new Set<string>()
+    const c = company({ busy })
+    const whole = await c.supervisor.dispatch({ issuerBot: null, toBot: 'chief', title: '读书日', body: '准备好。' })
+    const chat = whole.assigneeSessionId!
+    const from = {
+      issuerSessionId: chat,
+      ...(policy === 'batch_all' ? { batchId: 'day', expectedCount: 2, notifyPolicy: policy } : {})
+    }
+    const points = await c.hand('research', POINTS, from)
+    const weekly = await c.hand('office', REPORT, from)
+    const turnEnds = (assistantText: string) =>
+      c.supervisor.onSubordinateTurnFinished({ botId: 'chief', sessionId: chat, outcome: 'success', assistantText } as never)
+    return { ...c, busy, chat, whole, points, weekly, turnEnds }
+  }
+
+  it('is not the chief’s report when the last part came in during that turn', async () => {
+    const c = await order('batch_all')
+    await c.report(RESEARCH, c.points, '一')
+    c.busy.add(c.chat)
+    await c.report(OFFICE, c.weekly, '二')
+    c.busy.delete(c.chat)
+    await c.turnEnds('前两份看过了。')
+    expect(c.status(c.whole)).toBe('in_progress')
+    await c.supervisor.flushPendingBatchInterimReviews({ botId: 'chief' })
+    expect(c.told.at(-1)!.text).toContain('Batch Complete')
+    await c.turnEnds('三份都好了。')
+    expect(c.store.getDelegation(c.whole.delegationId)).toMatchObject({ status: 'submitted', summary: '三份都好了。' })
+  })
+
+  it('is not either when a single report waits behind it', async () => {
+    const c = await order('each')
+    await c.report(RESEARCH, c.points, '一')
+    c.busy.add(c.chat)
+    await c.report(OFFICE, c.weekly, '二')
+    await c.turnEnds('等他们交。')
+    expect(c.status(c.whole)).toBe('in_progress')
+    await c.turnEnds('都好了。')
+    expect(c.status(c.whole)).toBe('submitted')
+  })
+
+  it('with nothing to say never becomes a report', async () => {
+    const c = company()
+    const points = await c.hand('research', POINTS)
+    await c.supervisor.onSubordinateTurnFinished({
+      botId: 'research', sessionId: c.store.getDelegation(points.delegationId)!.assigneeSessionId!,
+      outcome: 'success', assistantText: 'NO_REPLY'
+    } as never)
+    expect(c.status(points)).toBe('in_progress')
+    expect(c.told).toEqual([])
   })
 })
