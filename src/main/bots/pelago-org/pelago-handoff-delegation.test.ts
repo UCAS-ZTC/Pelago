@@ -241,6 +241,43 @@ describe('Requirement 1 & 2: subordinate handoff promotion vs peer/reverse/new_c
   )
 })
 
+describe('a message to somebody already at work on something for this chat', () => {
+  // "60 people now, not 40" became a second task, and one employee changed the same file from two chats at once.
+  it.each(['direct', 'cli'] as const)('opens no second task, and asks what it is about (%s)', async (mode) => {
+    const f = createOrgHandoffFixture(cleanups)
+    // Codex and Claude type commands, and are told the command.
+    f.opsLead.agent = mode === 'cli' ? 'codex' : 'pelago-direct'
+    const chat = f.opsLead.chatSessionId!
+    const tell = (sessionId: string): Promise<unknown> =>
+      mode === 'direct'
+        ? f.viaDirect(f.opsLead, sessionId, { toBot: 'OpsSub', kind: 'handoff', subject: '60 people', body: '60 people now, not 40.' })
+        : f.viaCliRpc(sessionId, { to: 'bot:OpsSub', type: 'handoff', subject: '60 people', body: '60 people now, not 40.' })
+    const task = await f.supervisor.dispatch({
+      issuerBot: f.opsLead,
+      issuerSessionId: chat,
+      toBot: f.opsSub.id,
+      title: 'Speech',
+      body: 'For 40 people.'
+    })
+    const woken = f.woken.length
+
+    const answer = (await tell(chat)) as Record<string, unknown>
+    expect(answer).toMatchObject({
+      ok: false,
+      handoffAction: 'under_way',
+      candidates: [{ delegationId: task.delegationId, title: 'Speech' }]
+    })
+    expect(answer.next).toContain(mode === 'direct' ? '`delegation_progress`' : 'pelago bot delegation progress')
+    expect(answer.next).toContain(mode === 'direct' ? '`delegation_dispatch`' : 'pelago bot dispatch')
+    expect(f.store.listDelegations({})).toHaveLength(1)
+    expect(f.woken).toHaveLength(woken)
+
+    // Once it is over, a message is a new task again.
+    await f.supervisor.actOnDelegation({ callerBot: f.opsLead, delegationId: task.delegationId, action: 'cancel' })
+    expect(await tell(chat)).toMatchObject({ ok: true, handoffAction: 'dispatched' })
+  })
+})
+
 describe('Validation fences: paused, missing, duplicate names, self, depth, permission, budget', () => {
   it.each(['direct', 'cli'] as const)(
     'refuses paused target, unknown target, duplicate names, and self cleanly (%s)',

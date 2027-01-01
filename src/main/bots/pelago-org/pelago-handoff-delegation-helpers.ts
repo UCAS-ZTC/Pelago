@@ -35,7 +35,8 @@ export type SubordinateHandoffOutcome =
       message: string
     }
   | {
-      kind: 'ambiguous_rework'
+      /** `under_way`: they are at work on something for this chat, which the message may be about. */
+      kind: 'ambiguous_rework' | 'under_way'
       candidates: PelagoDelegationRecord[]
       targetBot: Bot
       message: string
@@ -44,7 +45,7 @@ export type SubordinateHandoffOutcome =
 export type HandoffDelegationReceipt = {
   ok: boolean
   promotedToDelegation: true
-  handoffAction: 'dispatched' | 'rework_requested' | 'ambiguous_rework'
+  handoffAction: SubordinateHandoffOutcome['kind']
   delegationId?: string
   status?: PelagoDelegationRecord['status']
   revisionCount?: number
@@ -190,11 +191,11 @@ export function formatPeerHandoffNonSubordinateNote(targetName: string): string 
 export function buildHandoffDelegationReceipt(
   outcome: SubordinateHandoffOutcome
 ): HandoffDelegationReceipt {
-  if (outcome.kind === 'ambiguous_rework') {
+  if ('candidates' in outcome) {
     return {
       ok: false,
       promotedToDelegation: true,
-      handoffAction: 'ambiguous_rework',
+      handoffAction: outcome.kind,
       assigneeBotId: outcome.targetBot.id,
       assigneeBotName: outcome.targetBot.name,
       candidates: outcome.candidates.map((d) => ({

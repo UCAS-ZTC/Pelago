@@ -1,7 +1,7 @@
 // CLI rendering helpers for superior->subordinate handoffs promoted into formal delegations or rework.
 
 export type HandoffDelegationSendResult = {
-  handoffAction: 'dispatched' | 'rework_requested' | 'ambiguous_rework'
+  handoffAction: 'dispatched' | 'rework_requested' | 'ambiguous_rework' | 'under_way'
   delegationId?: string
   status?: string
   revisionCount?: number
@@ -26,6 +26,9 @@ export function formatHandoffDelegationFullLine(value: HandoffDelegationSendResu
   }
   if (value.handoffAction === 'rework_requested' && value.delegationId) {
     return `Returned ${value.delegationId} for rework`
+  }
+  if (value.handoffAction === 'under_way') {
+    return `Already at work for you on ${(value.candidates ?? []).map(({ delegationId }) => delegationId).join(', ')}; nothing was sent`
   }
   const count = value.candidates?.length ?? 0
   return `Multiple submitted tasks match (${count}); nothing was sent`
