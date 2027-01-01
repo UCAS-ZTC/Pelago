@@ -2,6 +2,7 @@
 // refused with a free one, one's own file may be changed or deleted once its content is saved, and anybody else's
 // is the owner's to decide, in one sheet for the whole command.
 import { basename } from 'node:path'
+import { forEachWithConcurrency, mapWithConcurrency } from '../../shared/concurrency/map-with-concurrency'
 import { isPathWithinFolderCaseAware } from '../bots/pelago-registered-project-filter'
 import type { PelagoExecFileBeforeSnapshot } from '../../shared/ztc-bots/pelago-governance-contract'
 import {
@@ -23,11 +24,15 @@ export type SharedShellVerdict = {
   refusal?: string
   /** Taken away and the employee's own, with the content saved. */
   own: string[]
-  /** Deleted in the employee's own folder, with the content saved. */
+  /** Deleted in the employee's own folder, with the content saved; a whole folder by its own name. */
   ownDeletes: string[]
+  /** Something of the employee's own would be gone for good. */
+  losesOwn?: boolean
   /** Taken away and somebody else's, as the owner reads them: `plan.docx (Bob)`. */
   others: { path: string; label: string }[]
 }
+
+const SAVED_AT_ONCE = 16
 
 type Ctx = Pick<
   DirectToolDispatchContext,
@@ -125,7 +130,7 @@ async function judgeFiles(
   if (!files) {
     return null
   }
-  const verdict: SharedShellVerdict = { own: [], ownDeletes: [], others: [] }
+  const verdict: SharedShellVerdict = { own: [], ownDeletes: [], others: [], losesOwn: files.losesOwn }
   if (files.hasUnknown) {
     return {
       ...verdict,
@@ -173,11 +178,19 @@ async function judgeFiles(
       verdict.others.push({ path: absPath, label })
     }
   }
-  for (const absPath of files.ownDeletes) {
-    if ((await saveSharedFile(absPath, ctx))?.before.blobId) {
-      verdict.ownDeletes.push(absPath)
+  // What is asked about anyway need not be saved twice.
+  const saved = new Set<string>()
+  await forEachWithConcurrency(files.losesOwn ? [] : files.ownDeletes, SAVED_AT_ONCE, async (absPath) => {
+    const before = (await saveSharedFile(absPath, ctx))?.before
+    if (before?.blobId) {
+      saved.add(absPath)
+    } else if (before?.existed !== false) {
+      // A replaced file is named nowhere in the question, so it must not go unsaved.
+      verdict.losesOwn = true
     }
-  }
+  })
+  const savedFolders = files.ownFolders.filter((folder) => folder.files.every((file) => saved.has(file)))
+  verdict.ownDeletes.push(...saved, ...savedFolders.map(({ path }) => path))
   return verdict
 }
 
@@ -188,16 +201,15 @@ export async function sharedFilesBefore(
   ctx: Ctx
 ): Promise<SharedFileBefore[]> {
   const files = sharedShellFiles(command, cwd, ctx)
-  const saved = await Promise.all(
-    [
-      ...new Set([
-        ...(files?.takes ?? []),
-        ...(files?.ownDeletes ?? []),
-        ...(files?.puts ?? []),
-        ...(files?.edits ?? [])
-      ])
-    ].map((path) => saveSharedFile(path, ctx))
-  )
+  const paths = [
+    ...new Set([
+      ...(files?.takes ?? []),
+      ...(files?.ownDeletes ?? []),
+      ...(files?.puts ?? []),
+      ...(files?.edits ?? [])
+    ])
+  ]
+  const saved = await mapWithConcurrency(paths, SAVED_AT_ONCE, (path) => saveSharedFile(path, ctx))
   return saved.filter((file) => file !== null)
 }
 

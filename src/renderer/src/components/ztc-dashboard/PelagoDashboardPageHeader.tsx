@@ -48,7 +48,7 @@ export function PelagoDashboardPageHeader({
           : isTeam
             ? t('ztc.team.title', 'Bot Team & Governance')
             : isIntegrations
-              ? t('ztc.hub.integrationsTitle', 'Tools & Integrations')
+              ? t('ztc.hub.integrationsTitle', 'Integrations')
               : isPipelines
                 ? t('pelago.pipelines.title', 'Workflows')
                 : t('ztc.hub.eventsTitle', 'Events & Local Webhook')

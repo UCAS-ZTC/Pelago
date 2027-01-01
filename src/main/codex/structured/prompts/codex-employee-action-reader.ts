@@ -108,7 +108,10 @@ function commandAction(source: Fields, label: string): EmployeeAction {
   const cleanedCommand = innerCodexCommand(command)
   const rawPurpose =
     readString(source, 'reason') ?? readString(source, 'description') ?? readString(source, 'purpose')
-  const purpose = rawPurpose && rawPurpose.trim() !== cleanedCommand.trim() ? rawPurpose.trim() : undefined
+  // Codex's own words for "a rule says to ask" are no purpose.
+  const isPurpose =
+    rawPurpose && rawPurpose.trim() !== cleanedCommand.trim() && !rawPurpose.trim().endsWith('requires approval by policy')
+  const purpose = isPurpose ? rawPurpose.trim() : undefined
   return {
     kind: 'command',
     command: cleanedCommand,

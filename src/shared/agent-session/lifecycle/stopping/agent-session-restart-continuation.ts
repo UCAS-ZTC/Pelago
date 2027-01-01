@@ -4,15 +4,19 @@
 import type { AgentSessionResumeMarker } from '../resume/agent-session-resume-marker'
 
 export const AGENT_SESSION_RESTART_CONTINUATION_MESSAGE =
-  "Orca restarted, so your previous reply was cut off partway through. Before continuing, check whether your most recent action completed — don't repeat it if it did. Then carry on."
+  "Pelago restarted, so your previous reply was cut off partway through. Before continuing, check whether your most recent action completed — don't repeat it if it did. Then carry on."
 
 /** For interrupted children/prompts too; name no activity because providers restate it and journal-dependent wording would change retry fingerprints. */
 export const AGENT_SESSION_RESTART_WORK_CONTINUATION_MESSAGE =
-  "Orca restarted. Resume the original unfinished user task with existing commitments and authorization. Check what's completed or still running before repeating actions. Recover needed interrupted work, re-ask only necessary unanswered questions, and continue until done or genuinely blocked."
+  "Pelago restarted. Resume the original unfinished user task with existing commitments and authorization. Check what's completed or still running before repeating actions. Recover needed interrupted work, re-ask only necessary unanswered questions, and continue until done or genuinely blocked."
+
+/** Sent to a Pelago Direct chat an update cut off, when no restart offer stands for it. */
+export const AGENT_SESSION_UPDATE_CONTINUATION_MESSAGE =
+  'Continue the previous task that was interrupted when Pelago restarted for an update. Review what was already completed before repeating any side-effecting step.'
 
 /** Claude Code records an aborted permission callback as the user rejecting the tool. */
 const CLAUDE_RESTART_QUESTION_GUIDANCE =
-  "Your question to the user was still waiting for an answer when Orca stopped. A tool result saying the user doesn't want to proceed came from that shutdown, not from the user. Treat the question as unanswered and ask it again if you still need the answer."
+  "Your question to the user was still waiting for an answer when Pelago stopped. A tool result saying the user doesn't want to proceed came from that shutdown, not from the user. Treat the question as unanswered and ask it again if you still need the answer."
 
 /** Derive only from the marker to keep retry fingerprints stable; legacy working-lead markers retain original wording. */
 export function restartContinuationMessage(
@@ -36,10 +40,12 @@ export const AGENT_SESSION_RESTART_AUTO_CONTINUATION_NOTE =
 
 /** Whether a message's text is one of the host's own restart continuation prompts. */
 export function isRestartContinuationMessageText(text: string): boolean {
-  const trimmed = text.trim()
+  // Chats of earlier versions hold the same words with the former name.
+  const trimmed = text.trim().replace(/^Orca restarted/, 'Pelago restarted')
   return (
     trimmed.startsWith(AGENT_SESSION_RESTART_CONTINUATION_MESSAGE) ||
-    trimmed.startsWith(AGENT_SESSION_RESTART_WORK_CONTINUATION_MESSAGE)
+    trimmed.startsWith(AGENT_SESSION_RESTART_WORK_CONTINUATION_MESSAGE) ||
+    trimmed.startsWith(AGENT_SESSION_UPDATE_CONTINUATION_MESSAGE)
   )
 }
 

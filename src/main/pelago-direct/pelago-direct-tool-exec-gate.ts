@@ -7,7 +7,9 @@ import {
 import { isDirectFileChangeTool } from './pelago-direct-file-write-tools'
 import { classifyExecutionGovernanceGate } from './pelago-direct-governance-policy'
 import { shellSheet } from './pelago-direct-governance-shell-proposal'
-import { resolveSandboxedDirPath } from './pelago-direct-path-sandbox'
+import { judgeOwnPageLook } from './pelago-direct-own-page'
+import { resolveShellFolder } from './pelago-direct-registered-git-exec'
+import { unrunnableDeleteReason } from './pelago-direct-powershell-delete'
 import { pickDirectReadScope } from './pelago-direct-plain-read'
 import { isRestorablePlainDelete } from './pelago-direct-matter-scope'
 import {
@@ -37,7 +39,7 @@ import {
   resolveOrRequestExecutionApproval
 } from './pelago-direct-standing-call-scope'
 import { precheckVaultAndPartner } from './pelago-direct-tool-exec-prechecks'
-import { refusalWords } from './pelago-direct-tool-exec-proposal'
+import { refusalMarks, refusalWords } from './pelago-direct-tool-exec-proposal'
 import { verifyPostApprovalExecutionToctou } from './pelago-direct-tool-exec-toctou'
 import { isTestOfOwnWorkflow } from './pelago-direct-workflow-tests'
 
@@ -81,6 +83,13 @@ export async function evaluateExecutionGovernanceGate(
   const governancePolicy: PelagoGovernancePolicy = await ctx.pelagoDirectCollab
     .readGovernancePolicy()
     .catch(() => 'approval')
+  const ownPage =
+    call.name === 'run_shell' && governancePolicy === 'balanced' && ctx.actsForOwner === true && ctx.readOnlyMode == null
+      ? await judgeOwnPageLook(actorBotId ?? ctx.sessionId, readDirectArgStr(parsedArgs, 'command'))
+      : null
+  if (ownPage) {
+    return ownPage.kind === 'runs' ? { kind: 'approved', governancePolicy } : { kind: 'deny', reason: ownPage.reason }
+  }
   const mcpMeta = ctx.mcpToolMeta?.get(call.name)
   const bridge = ctx.pelagoDirectCollab.executionGovernance
   const externalGate = await evaluateExternalAccessGovernanceGate({
@@ -184,8 +193,10 @@ export async function evaluateExecutionGovernanceGate(
   }
 
   if (call.name === 'run_shell') {
+    const unrunnable = unrunnableDeleteReason(readDirectArgStr(parsedArgs, 'command'), ctx.platform ?? process.platform)
+    if (unrunnable) { return { kind: 'deny', reason: unrunnable } }
     // A folder the command may not run in fails anyway, so say it before asking the owner.
-    const folderError = await resolveSandboxedDirPath(ctx.launchDirectory, shellCwd).then(
+    const folderError = await resolveShellFolder(shellCwd, ctx).then(
       () => null,
       (error: unknown) => (error instanceof Error ? error.message : 'Invalid working folder.')
     )
@@ -268,7 +279,7 @@ export async function evaluateExecutionGovernanceGate(
     return {
       kind: 'deny',
       reason: refusalWords(approval),
-      ...(approval.note?.trim() ? { reasonFromPerson: true } : {})
+      ...refusalMarks(approval)
     }
   }
 

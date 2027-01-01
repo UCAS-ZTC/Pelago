@@ -81,7 +81,7 @@ function runsFetchedTool(args: readonly string[]): boolean {
   }
   if (
     before.some((arg) =>
-      /^(?:-y|--yes(?:=|$)|-p|--package(?:=|$)|-c|--call(?:=|$)|--registry(?:=|$)|--prefer-online)$/i.test(arg)
+      /^(?:-y|-p|-c|--prefer-online)$|^--(?:yes|package|call|registry)(?:=|$)/i.test(arg)
     ) ||
     /^(?:@[^/]+\/|@?[^-\s@]+@\S+|(?:@[^/]+\/)?create-|(?:github|gitlab|bitbucket|gist):)|\w+:\/\//i.test(target)
   ) {

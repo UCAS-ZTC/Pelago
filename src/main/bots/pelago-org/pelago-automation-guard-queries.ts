@@ -274,6 +274,29 @@ export function listActiveAutomationGuardRows(
   return rows.map(rowToRecord)
 }
 
+/** Which run of a schedule asked the owner for something on which day, and whether that was settled. */
+export type AutomationNeedOfRun = {
+  automationId: string
+  dayKey: string
+  runId: string | null
+  settled: boolean
+}
+
+export function listAutomationNeedOfRunRows(db: SyncDatabase): AutomationNeedOfRun[] {
+  return db
+    .prepare(
+      `SELECT automation_id, day_key, run_id, resolved_at FROM pelago_automation_guards
+       WHERE kind = 'needs_owner'`
+    )
+    .all()
+    .map((row) => ({
+      automationId: String(row.automation_id),
+      dayKey: String(row.day_key),
+      runId: typeof row.run_id === 'string' ? row.run_id : null,
+      settled: row.resolved_at !== null
+    }))
+}
+
 export function pruneOldAutomationGuardRows(db: SyncDatabase, cutoffMs: number): void {
   db.prepare('DELETE FROM pelago_automation_guards WHERE updated_at < ?').run(cutoffMs)
   pruneOldDeferredAutomationEventRows(db, cutoffMs)

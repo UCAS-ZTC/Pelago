@@ -14,6 +14,7 @@ import { AgentSessionPromptUnavailableError } from '../native-chat/agent-session
 import type { StructuredAgentSessionProviderOpenResult } from '../native-chat/agent-session-wire/startup/structured-agent-session-provider-open-contract'
 import { markPelagoDirectTurnManuallyAborted } from './pelago-direct-active-turns-registry'
 import { hasDirectDispatchContent } from './pelago-direct-attachments'
+import { followDirectBackgroundJobs } from './pelago-direct-background-follow'
 import { PelagoDirectBackgroundJobRegistry } from './pelago-direct-background-promotion'
 import { buildDirectJournalIdentity } from './pelago-direct-journal-input'
 import {
@@ -80,6 +81,7 @@ export class PelagoDirectSession {
   constructor(readonly deps: PelagoDirectSessionDeps) {
     this.mcpBridge = new PelagoDirectMcpBridge({ initialBotId: deps.initialBotId ?? null })
     this.backgroundJobs = new PelagoDirectBackgroundJobRegistry(deps.sessionId)
+    followDirectBackgroundJobs(this.backgroundJobs)
     for (const [k, v] of Object.entries(deps.initialOptions)) {
       if (v) {
         this.selected.set(k, k === 'interactionMode' ? normalizePelagoDirectInteractionMode(v) : v)
@@ -94,6 +96,8 @@ export class PelagoDirectSession {
   get liveTurnId(): string | null { return this.activeTurn?.turnId ?? null }
   get steeringMode(): 'inject' | 'queue' { return this.activeTurn?.isLocalPipeline ? 'queue' : 'inject' }
   get holdsDispatch(): boolean { return this.activeTurn !== null || this.heldSends.size > 0 }
+  /** A command sent to the background goes on past its turn, and ends with the session. */
+  get hasOpenWork(): boolean { return this.holdsDispatch || this.listBackgroundJobs().some((job) => job.status === 'running') }
   listBackgroundJobs = () => this.backgroundJobs.listJobs()
   getBackgroundJob = (jobId: string) => this.backgroundJobs.getJob(jobId)
   waitForBackgroundJob = (jobId: string, timeoutMs?: number) => this.backgroundJobs.waitForJob(jobId, timeoutMs)

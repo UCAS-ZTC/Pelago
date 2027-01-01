@@ -21,6 +21,9 @@ type Words = {
   signIn: string
   /** In the chat whose employee waited for it. */
   signedIn: (name: string) => string
+  /** In the chat whose employee waited for it to start. */
+  started: (name: string) => string
+  didNotStart: (name: string) => string
   serverFailed: (why: string) => string
   gone: string
 }
@@ -48,6 +51,8 @@ export const COMPANY_TOOL_WORDS: Readonly<Record<CompanyToolLocale, Words>> = {
     noTools: '能连上，但它没有提供任何工具。',
     signIn: '它要求你先登录。请打开「自动化 → 工具与集成 → 连接的工具」，在这一项点登录。',
     signedIn: (name) => `${name} 已登录，可以用了。`,
+    started: (name) => `${name} 已启动，可以使用。`,
+    didNotStart: (name) => `${name} 启动失败。`,
     serverFailed: (why) => `没能启动或连上：${why}`,
     gone: '这个工具已经被修改或删除。'
   },
@@ -67,6 +72,8 @@ export const COMPANY_TOOL_WORDS: Readonly<Record<CompanyToolLocale, Words>> = {
     noTools: '能連上，但它沒有提供任何工具。',
     signIn: '它要求你先登入。請開啟「自動化 → 工具與整合 → 連接的工具」，在這一項點登入。',
     signedIn: (name) => `${name} 已登入，可以用了。`,
+    started: (name) => `${name} 已啟動，可以使用。`,
+    didNotStart: (name) => `${name} 啟動失敗。`,
     serverFailed: (why) => `沒能啟動或連上：${why}`,
     gone: '這個工具已經被修改或刪除。'
   },
@@ -87,6 +94,8 @@ export const COMPANY_TOOL_WORDS: Readonly<Record<CompanyToolLocale, Words>> = {
     noTools: 'It can be reached, but offers no tools.',
     signIn: 'It asks you to sign in first. Open Automation, Tools & integrations, Connected tools, and sign in there.',
     signedIn: (name) => `You signed in to ${name}. It can be used now.`,
+    started: (name) => `${name} has started. It can be used now.`,
+    didNotStart: (name) => `${name} could not start.`,
     serverFailed: (why) => `It could not be started or reached: ${why}`,
     gone: 'This tool was changed or removed meanwhile.'
   }

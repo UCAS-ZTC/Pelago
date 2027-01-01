@@ -2,7 +2,7 @@
 // 1) Resume requires explicit resumeHeldMode when held items exist (+ governance proposals carry it)
 // 2) Persisted replaying_held survives restart and resumes sequential replay on startup
 // 3) runOnceDue does not race with overdue one-shot reminders held for sequential replay
-// 4) stopRunningAutomaticWork passes sinceMs so earlier owner delegations in Home Chat are untouched
+// 4) Earlier owner delegations in Home Chat are untouched: on the real parts in automation-emergency-stop-running.test.ts
 // 5) Owner chats, owner delegations, unknown-origin chats & owner subruns continue across restart while stopped;
 //    only automatic-origin sessions are blocked, and held automatic subruns deliver after resume
 // 6) automation.emergencyStop.get / status hides held-item titles from plain employees & managers
@@ -13,7 +13,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Automation } from '../../shared/automations/automation-definition'
 import {
   EMERGENCY_STOP_EVENT_REASON,
-  EMERGENCY_STOP_ONCE_REASON
+  EMERGENCY_STOP_ONCE_REASON,
+  EMERGENCY_STOP_ZTC_EVENT_REASON
 } from '../../shared/automations/automation-emergency-stop'
 import type { Bot } from '../../shared/bot-types'
 import { PelagoOrgStore } from '../bots/pelago-org/pelago-org-store'
@@ -33,10 +34,7 @@ import type { OrcaRuntimeService } from '../runtime/orca-runtime'
 import { runDueAutomations } from './automation-due-runs'
 import type { AutomationTriggerRunContext } from './automation-trigger-runs'
 import { executeAutomationEmergencyStop } from './emergency-stop/automation-emergency-stop-service'
-import {
-  resumeEmergencyStopReplayOnStartup,
-  stopRunningAutomaticWork
-} from './emergency-stop/automation-emergency-stop-actions'
+import { resumeEmergencyStopReplayOnStartup } from './emergency-stop/automation-emergency-stop-actions'
 
 let dir: string
 let dbPath: string
@@ -116,6 +114,20 @@ describe('Global Automation Emergency Stop — Round 2 fixes', () => {
       eventJson: JSON.stringify({ key: 'ev-1' }),
       reason: EMERGENCY_STOP_EVENT_REASON
     })
+    orgStore.enqueueDeferredAutomationEvent({
+      automationId: '__ztc_event_rule__:rule-1',
+      eventKey: 'ztc-event:rule-1:evt-1',
+      // As it is kept in a real company.
+      eventJson: JSON.stringify({
+        kind: 'ztc_event', ruleId: 'rule-1', ruleName: 'Explain failures',
+        envelope: {
+          eventId: 'evt-1', type: 'automation.failed', source: 'automation:a', occurredAt: now - 5_000, subject: 'a',
+          payload: { automationName: 'Morning post', task: 'Write it.', actor: { id: 'ada', name: 'Ada' } },
+          result: { ok: false, status: 'dispatch_failed', error: 'The agent hit its usage limit.' }
+        }
+      }),
+      reason: EMERGENCY_STOP_ZTC_EVENT_REASON
+    })
 
     // Resume without resumeHeldMode -> MUST NOT resume, MUST NOT delete onceAuto, MUST return held list!
     const res = await executeAutomationEmergencyStop(
@@ -128,6 +140,11 @@ describe('Global Automation Emergency Stop — Round 2 fixes', () => {
     expect(res.state.stopped).toBe(true)
     expect(res.state.heldCount).toBeGreaterThanOrEqual(1)
     expect(res.state.heldItems.some((item) => item.title === 'Important Reminder')).toBe(true)
+    expect(res.state.heldItems.find((item) => item.kind === 'ztc_event')).toMatchObject({
+      title: 'Explain failures',
+      occurredAt: now - 5_000,
+      about: { type: 'automation.failed', who: 'Ada', what: 'Morning post', error: 'The agent hit its usage limit.' }
+    })
     expect(deleteSpy).not.toHaveBeenCalled()
     expect(orgStore.readAutomationEmergencyStop().stopped).toBe(true)
 
@@ -255,84 +272,6 @@ describe('Global Automation Emergency Stop — Round 2 fixes', () => {
     expect(dispatchSpy).not.toHaveBeenCalled()
   })
 
-  it('Item 4: stopRunningAutomaticWork passes sinceMs so earlier owner delegations in the same Home Chat are NOT canceled', async () => {
-    const T1_OWNER = 1_760_000_000_000
-    const T2_AUTO_START = 1_760_000_120_000
-    const T3_AUTO_CHILD = 1_760_000_125_000
-
-    // Earlier owner delegation issued from Alice's Home Chat long before the scheduled task started.
-    orgStore.createDelegation(
-      {
-        issuerBotId: null,
-        issuerSessionId: 'sess-alice-home',
-        assigneeBotId: 'bot-lead',
-        assigneeSessionId: 'sess-owner-delegated-earlier',
-        title: 'Owner face-to-face task',
-        body: 'Do this for me'
-      },
-      T1_OWNER
-    )
-    // Later delegation spawned during the scheduled task run.
-    orgStore.createDelegation(
-      {
-        issuerBotId: 'bot-member',
-        issuerSessionId: 'sess-alice-home',
-        assigneeBotId: 'bot-lead',
-        assigneeSessionId: 'sess-auto-spawned-child',
-        title: 'Auto subtask',
-        body: 'Spawned by scheduled run'
-      },
-      T3_AUTO_CHILD
-    )
-
-    const canceledSessionIds: string[] = []
-    const { setStructuredAgentSessionHost } = await import(
-      '../native-chat/agent-session-wire/host/structured-agent-session-registry'
-    )
-    setStructuredAgentSessionHost({
-      deps: {
-        store: {
-          getRecord: (sid: string) => ({
-            sessionId: sid,
-            lease: { runtimeFence: 1 }
-          })
-        }
-      },
-      cancel: vi.fn(async (_caller: unknown, req: { envelope: { sessionId: string } }) => {
-        canceledSessionIds.push(req.envelope.sessionId)
-      })
-    } as never)
-
-    try {
-      const runtime = {
-        bots: { list: () => [MEMBER_BOT, LEAD_BOT] },
-        listAutomationRuns: () => [
-          {
-            id: 'run-home-chat',
-            automationId: 'auto-1',
-            trigger: 'scheduled',
-            status: 'dispatched',
-            sessionKind: 'chat',
-            chatSessionId: 'sess-alice-home',
-            startedAt: T2_AUTO_START,
-            dispatchedAt: T2_AUTO_START,
-            createdAt: T2_AUTO_START
-          }
-        ],
-        pelagoOrg: {
-          listDelegations: async () => orgStore.listDelegations({ limit: 200 })
-        },
-        markAutomationDispatchResult: vi.fn(async () => ({}))
-      } as unknown as OrcaRuntimeService
-
-      await stopRunningAutomaticWork(runtime, 'Stopped')
-      expect(canceledSessionIds).toContain('sess-auto-spawned-child')
-      expect(canceledSessionIds).not.toContain('sess-owner-delegated-earlier')
-    } finally {
-      setStructuredAgentSessionHost(null)
-    }
-  })
-
   it('Item 5: while stopped, restart continuation & usage-limit continue ONLY block automatic-origin sessions and let owner/unknown-origin chats proceed', async () => {
     const continuedByLaunch: string[][] = []
     const candidates = [
@@ -373,6 +312,7 @@ describe('Global Automation Emergency Stop — Round 2 fixes', () => {
       host: {
         logger: { info: () => {}, warn: () => {}, error: () => {} },
         launchAccountHome: async () => null,
+        cutWorkState: async ({ sessionId }: { sessionId: string }) => (sessionId === 'sess-stopped-task' ? 'stopped' : 'open'),
         usageLimitAutoContinue: {
           isEnabled: () => true,
           isWorkspaceAsleep: () => false,
@@ -382,7 +322,7 @@ describe('Global Automation Emergency Stop — Round 2 fixes', () => {
         },
         store: {
           hostId: 'local',
-          listVisibleSessionIds: () => ['sess-owner-chat', 'sess-auto-sched'],
+          listVisibleSessionIds: () => ['sess-stopped-task', 'sess-owner-chat', 'sess-auto-sched'],
           listBackgroundSessionIds: () => [],
           isSessionTabVisible: () => true,
           isSessionInBackground: () => false,
@@ -396,6 +336,7 @@ describe('Global Automation Emergency Stop — Round 2 fixes', () => {
         }
       },
       sessions: new Map([
+        ['sess-stopped-task', {}],
         ['sess-owner-chat', {}],
         ['sess-auto-sched', {}]
       ]),
@@ -415,8 +356,8 @@ describe('Global Automation Emergency Stop — Round 2 fixes', () => {
       isAutomaticSession: async (sessionId: string) => sessionId === 'sess-auto-sched'
     } as never)
     await usageContinue.tick()
-    expect(sentSessions).toContain('sess-owner-chat')
-    expect(sentSessions).not.toContain('sess-auto-sched')
+    // Nor does the chat of a stopped task go on when its limit is over.
+    expect(sentSessions).toEqual(['sess-owner-chat'])
   })
 
   it('Item 6: automation.emergencyStop.get hides held item titles from plain employees and managers, showing them only to owner and Chief', async () => {

@@ -15,7 +15,7 @@ description: Triage an issue or report, labels, duplicates and missing details, 
 
 ## Asking for details
 
-Ask once, in one comment, for everything missing. Be specific ("Which version? Settings → About shows it.") and polite. Don't ask for what is already there.
+Ask once, in one comment, for everything missing. Be specific ("Which version? Settings → General shows it.") and polite. Don't ask for what is already there.
 
 ## Report
 

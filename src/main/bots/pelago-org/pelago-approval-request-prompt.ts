@@ -73,6 +73,7 @@ export function buildApprovalRequestPrompt(
   proposal: PelagoGovernanceProposalRecord,
   taskTitle: string | null,
   managerAgent: BotAgent = 'pelago-direct',
+  managerSessionId: string | null = null,
   /** They read it before and ended their turn without an answer. */
   isSecondAsk = false
 ): string {
@@ -93,7 +94,7 @@ export function buildApprovalRequestPrompt(
         .join('\n')
     : askedWork(payload, proposal.summary, proposal.actorBotName, taskTitle)
   const comment = proposal.decisionNote?.trim()
-  const byTool = callsPelagoTools(managerAgent)
+  const byTool = callsPelagoTools(managerAgent, managerSessionId)
   const passUp = byTool ? 'pass_up' : 'pass-up'
   const note = byTool ? '`note`' : '`--note "..."`'
   const say = (tool: string, flag: string): string => (byTool ? tool : flag)

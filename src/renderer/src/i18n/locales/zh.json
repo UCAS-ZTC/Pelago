@@ -22830,7 +22830,7 @@
         "usageLimitContinueUnsupported": "请更新 {{host}} 上的 Orca 以在那里更改此设置",
         "usageLimitContinueUpdateFailed": "无法更新 {{host}} 上的设置",
         "idleStopTitle": "空闲多久后停止智能体",
-        "idleStopCopy": "聊天空闲达到此时长后，结束该聊天的智能体以释放内存。聊天会保留，你发送下一条消息时智能体会重新启动。如果智能体在轮次之间仍会在后台继续工作，请选择“从不”",
+        "idleStopCopy": "聊天空闲达到此时长后，结束该聊天的智能体以释放内存。任务已做完的聊天约两分钟后就停。聊天会保留，你发送下一条消息时智能体会重新启动。如果智能体在轮次之间仍会在后台继续工作，请选择“从不”",
         "idleStopSearchIdle": "idle",
         "idleStopSearchTimeout": "超时",
         "idleStopSearchKeepAlive": "保持活动",

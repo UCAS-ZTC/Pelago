@@ -51,6 +51,8 @@ export type StartPipelineRunInput = {
   inheritedFolderSnapshot?: PelagoPipelineRun['cursor']['folderSnapshot']
   a2aCallerTokenId?: string | null
   a2aMessageId?: string
+  /** The employee's chat that starts it. */
+  originSessionId?: string
   /** A plan that waits for its owner, run once as it stands: the saved version is neither read nor changed. */
   trial?: { definition: PelagoPipelineDefinition; revision: number }
 }
@@ -97,6 +99,8 @@ export type PelagoPipelineEngineDeps = {
   onRunSettled?: (run: PelagoPipelineRun) => Promise<void> | void
   /** Completed, failed or canceled: once for every end. */
   onRunEnded?: (run: PelagoPipelineRun) => Promise<void> | void
+  /** A run was stopped: what its steps still run and what they handed on stops with it. */
+  stopWorkOfSteps?: (run: PelagoPipelineRun, reason: string) => Promise<void>
   callsOfStep?: PipelineNodeExecutorDeps['callsOfStep']
   prepareRunWorkspace?: (
     run: PelagoPipelineRun,

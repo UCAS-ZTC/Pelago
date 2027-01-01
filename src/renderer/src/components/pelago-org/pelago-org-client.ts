@@ -1,6 +1,7 @@
 // Typed renderer RPC client and live subscription hook for Pelago Org Tree, Governance, and Delegations.
 import { ownBotHost } from '@/lib/bot-hosts'
 import { callRuntimeRpc } from '@/runtime/rpc/calls/runtime-rpc-call'
+import type { MatterStopResult, OpenPartsChoice } from '../../../../shared/ztc-bots/pelago-matter-stop-contract'
 import type {
   PelagoDelegationNotifyPolicy,
   PelagoDelegationRecord
@@ -293,9 +294,10 @@ export function dispatchPelagoDelegation(
 }
 
 export function actOnPelagoDelegationRpc(
-  params: { delegationId: string; action: 'accept' | 'reject' | 'cancel'; feedback?: string },
+  // `reportVersion` only for a corrected report: an older host, which has none, refuses the field.
+  params: { delegationId: string; action: 'accept' | 'reject' | 'cancel'; feedback?: string; reportVersion?: number; openParts?: OpenPartsChoice },
   target: PelagoOrgRpcTarget = defaultTarget()
-): Promise<{ delegation: PelagoDelegationRecord }> {
+): Promise<{ delegation: PelagoDelegationRecord; stop?: MatterStopResult }> {
   return callRuntimeRpc(target, 'bots.delegation.action', params)
 }
 

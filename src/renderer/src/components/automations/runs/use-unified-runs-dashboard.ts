@@ -1,13 +1,21 @@
 // Multi-host keyset-paginated data hook for the Unified Run History page (drop-free merge across own + remote hosts).
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import type { BotHost } from '@/lib/bot-hosts'
-import { callRuntimeRpc } from '@/runtime/rpc/calls/runtime-rpc-call'
+import { useNow } from '@/lib/window-activity/use-now'
+import {
+  canRefill,
+  fetchHostPage,
+  openHostStreams,
+  popMergedItems,
+  readNewestRuns,
+  UNIFIED_RUNS_PAGE_SIZE,
+  type HostStreamState
+} from './unified-runs-host-streams'
+import { useRunsChanged } from './use-runs-changed'
 import {
   useUnifiedRunsHosts,
   type UnifiedRunsHostOption
 } from './use-unified-runs-hosts'
 import {
-  compareUnifiedRunsDesc,
   emptyUnifiedRunTodaySummary,
   mergeUnifiedTodaySummaries,
   type UnifiedRunItem,
@@ -15,11 +23,10 @@ import {
   type UnifiedRunOutcome,
   type UnifiedRunSourceError,
   type UnifiedRunTimeRange,
-  type UnifiedRunTodaySummary,
-  type UnifiedRunsPageResponse
+  type UnifiedRunTodaySummary
 } from '../../../../../shared/automations/unified-run-history'
 
-const UNIFIED_RUNS_PAGE_SIZE = 50
+const TIMES_ARE_OLD_MS = 30_000
 
 export type UnifiedRunsFilterState = {
   kind: UnifiedRunKind | 'all'
@@ -35,16 +42,6 @@ export type UnifiedRunsHostError = UnifiedRunSourceError & {
   hostLabel?: string
 }
 
-type HostStreamState = {
-  host: BotHost
-  hostLabel: string | undefined
-  buffer: UnifiedRunItem[]
-  nextCursor: string | null
-  exhausted: boolean
-  todaySummary: UnifiedRunTodaySummary
-  sourceErrors: UnifiedRunsHostError[]
-}
-
 export type UseUnifiedRunsDashboardResult = {
   items: UnifiedRunItem[]
   hostOptions: UnifiedRunsHostOption[]
@@ -55,99 +52,6 @@ export type UseUnifiedRunsDashboardResult = {
   hasMore: boolean
   loadMore: () => void
   refresh: () => void
-}
-
-function buildRpcParams(
-  filters: UnifiedRunsFilterState,
-  cursor: string | undefined
-): Record<string, unknown> {
-  return {
-    limit: UNIFIED_RUNS_PAGE_SIZE,
-    ...(cursor ? { cursor } : {}),
-    ...(filters.kind !== 'all' ? { kinds: [filters.kind] } : {}),
-    ...(filters.botId !== 'all' ? { botId: filters.botId } : {}),
-    ...(filters.outcome !== 'all' ? { outcomes: [filters.outcome] } : {}),
-    ...(filters.timeRange !== 'all' ? { timeRange: filters.timeRange } : {}),
-    ...(filters.query.trim() ? { query: filters.query.trim() } : {})
-  }
-}
-
-async function fetchHostPage(
-  stream: HostStreamState,
-  filters: UnifiedRunsFilterState,
-  cursor: string | undefined
-): Promise<void> {
-  try {
-    const page = await callRuntimeRpc<UnifiedRunsPageResponse>(
-      stream.host.target,
-      'automation.unifiedRuns.list',
-      buildRpcParams(filters, cursor)
-    )
-    const tagged = page.items.map((item) => ({
-      ...item,
-      hostId: stream.host.hostId,
-      ...(stream.hostLabel ? { hostLabel: stream.hostLabel } : {})
-    }))
-    stream.buffer.push(...tagged)
-    stream.nextCursor = page.nextCursor
-    stream.exhausted = page.nextCursor === null
-    if (!cursor) {
-      stream.todaySummary = page.todaySummary
-      stream.sourceErrors = page.sourceErrors.map((err) => ({
-        ...err,
-        hostId: stream.host.hostId,
-        ...(stream.hostLabel ? { hostLabel: stream.hostLabel } : {})
-      }))
-    }
-  } catch (error) {
-    stream.exhausted = true
-    stream.nextCursor = null
-    const message = error instanceof Error ? error.message : String(error)
-    stream.sourceErrors = [
-      ...stream.sourceErrors,
-      {
-        source: 'scheduled',
-        message,
-        hostId: stream.host.hostId,
-        ...(stream.hostLabel ? { hostLabel: stream.hostLabel } : {})
-      }
-    ]
-  }
-}
-
-/** Pops up to `count` globally newest items across per-host sorted buffers with zero drops or duplicates. */
-function popMergedItems(
-  streams: HostStreamState[],
-  seenKeys: Set<string>,
-  count: number
-): UnifiedRunItem[] {
-  const taken: UnifiedRunItem[] = []
-  while (taken.length < count) {
-    let bestStream: HostStreamState | null = null
-    let bestItem: UnifiedRunItem | null = null
-    for (const stream of streams) {
-      while (stream.buffer.length > 0) {
-        const head = stream.buffer[0]
-        const key = `${stream.host.hostId}:${head.id}`
-        if (seenKeys.has(key)) {
-          stream.buffer.shift()
-          continue
-        }
-        if (!bestItem || compareUnifiedRunsDesc(head, bestItem) < 0) {
-          bestItem = head
-          bestStream = stream
-        }
-        break
-      }
-    }
-    if (!bestStream || !bestItem) {
-      break
-    }
-    bestStream.buffer.shift()
-    seenKeys.add(`${bestStream.host.hostId}:${bestItem.id}`)
-    taken.push(bestItem)
-  }
-  return taken
 }
 
 export function useUnifiedRunsDashboard({
@@ -186,6 +90,10 @@ export function useUnifiedRunsDashboard({
   const streamsRef = useRef<HostStreamState[]>([])
   const seenKeysRef = useRef<Set<string>>(new Set())
   const genRef = useRef(0)
+  /** What the owner asked for and is still being read: a page, or another filter. */
+  const readingRef = useRef<Promise<unknown> | null>(null)
+  const shownCountRef = useRef(0)
+  const readAtRef = useRef(0)
   const filtersRef = useRef(filters)
   const hostsRef = useRef(hosts)
   const allHostsCountRef = useRef(allHosts.length)
@@ -195,7 +103,8 @@ export function useUnifiedRunsDashboard({
     filtersRef.current = filters
     hostsRef.current = hosts
     allHostsCountRef.current = allHosts.length
-  }, [allHosts.length, filters, hostLabelById, hosts])
+    shownCountRef.current = items.length
+  }, [allHosts.length, filters, hostLabelById, hosts, items.length])
 
   const filterKey = `${filters.kind}|${filters.botId}|${filters.outcome}|${filters.timeRange}|${selectedHostId}|${filters.query.trim()}`
 
@@ -205,29 +114,20 @@ export function useUnifiedRunsDashboard({
     }
     const gen = ++genRef.current
     const currentFilters = filtersRef.current
-    const labelMap = hostLabelRef.current
-    const multiHost = allHostsCountRef.current > 1
-    const streams: HostStreamState[] = hostsRef.current.map((host) => ({
-      host,
-      hostLabel: multiHost ? labelMap?.get(host.hostId) ?? host.hostId : undefined,
-      buffer: [],
-      nextCursor: null,
-      exhausted: false,
-      todaySummary: emptyUnifiedRunTodaySummary(),
-      sourceErrors: []
-    }))
+    const streams = openHostStreams(hostsRef.current, hostLabelRef.current, allHostsCountRef.current > 1)
     streamsRef.current = streams
     seenKeysRef.current = new Set()
     setLoading(true)
     setLoadingMore(false)
 
-    void Promise.all(streams.map((stream) => fetchHostPage(stream, currentFilters, undefined)))
+    readingRef.current = Promise.all(streams.map((stream) => fetchHostPage(stream, currentFilters, undefined)))
       .then(() => {
         if (genRef.current !== gen) {
           return
         }
         const firstPage = popMergedItems(streams, seenKeysRef.current, UNIFIED_RUNS_PAGE_SIZE)
         const more = streams.some((s) => s.buffer.length > 0 || !s.exhausted)
+        readAtRef.current = Date.now()
         setItems(firstPage)
         setTodaySummary(mergeUnifiedTodaySummaries(streams.map((s) => s.todaySummary)))
         setSourceErrors(streams.flatMap((s) => s.sourceErrors))
@@ -235,6 +135,7 @@ export function useUnifiedRunsDashboard({
       })
       .finally(() => {
         if (genRef.current === gen) {
+          readingRef.current = null
           setLoading(false)
         }
       })
@@ -247,14 +148,14 @@ export function useUnifiedRunsDashboard({
     const gen = genRef.current
     const streams = streamsRef.current
     const currentFilters = filtersRef.current
-    const needRefill = streams.filter((s) => s.buffer.length === 0 && !s.exhausted && s.nextCursor)
+    const needRefill = streams.filter(canRefill)
     const anyLeft = needRefill.length > 0 || streams.some((s) => s.buffer.length > 0)
     if (!anyLeft) {
       setHasMore(false)
       return
     }
     setLoadingMore(true)
-    void Promise.all(
+    readingRef.current = Promise.all(
       needRefill.map((stream) => fetchHostPage(stream, currentFilters, stream.nextCursor ?? undefined))
     )
       .then(() => {
@@ -271,10 +172,50 @@ export function useUnifiedRunsDashboard({
       })
       .finally(() => {
         if (genRef.current === gen) {
+          readingRef.current = null
           setLoadingMore(false)
         }
       })
   }, [enabled, loading, loadingMore])
+
+  /** A run began or ended: the same stretch of the list is read again behind what is shown, so nothing flickers or jumps. */
+  const reread = useCallback(async (): Promise<void> => {
+    for (;;) {
+      await readingRef.current
+      const gen = genRef.current
+      const streams = openHostStreams(hostsRef.current, hostLabelRef.current, allHostsCountRef.current > 1)
+      const seenKeys = new Set<string>()
+      const count = Math.max(UNIFIED_RUNS_PAGE_SIZE, shownCountRef.current)
+      const newest = await readNewestRuns(streams, seenKeys, filtersRef.current, count)
+      if (genRef.current !== gen) {
+        return
+      }
+      if (readingRef.current === null) {
+        readAtRef.current = Date.now()
+        setSourceErrors(streams.flatMap((s) => s.sourceErrors))
+        // What a computer told before it went silent is better than nothing.
+        if (!streams.some((s) => s.isUnread)) {
+          streamsRef.current = streams
+          seenKeysRef.current = seenKeys
+          setItems(newest)
+          setTodaySummary(mergeUnifiedTodaySummaries(streams.map((s) => s.todaySummary)))
+          setHasMore(streams.some((s) => s.buffer.length > 0 || !s.exhausted))
+        }
+        return
+      }
+    }
+  }, [])
+  const hostIds = useMemo(() => hosts.map((host) => host.hostId), [hosts])
+  useRunsChanged({ enabled, hostIds, reread })
+
+  // The time a run has taken so far goes on although nothing is written.
+  const isRunning = enabled && items.some((item) => item.outcome === 'running')
+  const minute = useNow(60_000, isRunning)
+  useEffect(() => {
+    if (isRunning && minute - readAtRef.current > TIMES_ARE_OLD_MS) {
+      void reread()
+    }
+  }, [isRunning, minute, reread])
 
   const refresh = useCallback(() => {
     setLocalRefreshSeq((seq) => seq + 1)

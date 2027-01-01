@@ -9,6 +9,9 @@ import { englishTranslate } from '../../../shared/i18n/english-translate'
 import { getRuntimeDesktopSurface } from '../../runtime/construction/runtime-desktop-surface'
 
 function outcomeText(item: UnifiedRunItem, t: UnifiedRunTranslate): string {
+  if (item.waitingFor?.kind === 'resume') {
+    return t('pelago.org.delegation.waiting.resume', 'Waiting to resume')
+  }
   if (item.waitingFor) {
     return item.waitingFor.kind === 'review'
       ? t('automations.unifiedRuns.outcome.waitingReview', 'Waiting on {{name}} to review', {
@@ -18,17 +21,20 @@ function outcomeText(item: UnifiedRunItem, t: UnifiedRunTranslate): string {
           name: item.waitingFor.botName
         })
   }
+  if (item.isAnswered) {
+    return t('automations.unifiedRuns.outcome.answered', 'Answered')
+  }
   switch (item.outcome) {
     case 'done':
       return t('automations.unifiedRuns.outcome.done', 'Done')
     case 'nothing_to_do':
       return t('automations.unifiedRuns.outcome.nothingToDo', 'Nothing to do')
     case 'needs_owner':
-      return t('automations.unifiedRuns.outcome.needsOwner', 'Needs you')
+      return t('automations.unifiedRuns.outcome.needsOwner', 'Needs your action')
     case 'failed':
       return t('automations.unifiedRuns.outcome.failed', 'Failed')
     case 'running':
-      return t('automations.unifiedRuns.outcome.running', 'Running')
+      return t('automations.unifiedRuns.outcome.running', 'In progress')
     case 'stopped':
       return t('automations.unifiedRuns.outcome.stopped', 'Stopped')
     case 'skipped':
@@ -49,7 +55,7 @@ function kindText(kind: UnifiedRunKind, t: UnifiedRunTranslate): string {
     case 'workflow':
       return t('automations.unifiedRuns.kind.workflow', 'Workflow')
     case 'delegation':
-      return t('automations.unifiedRuns.kind.delegation', 'Delegated')
+      return t('automations.unifiedRuns.kind.delegation', 'Assigned')
   }
 }
 
@@ -84,7 +90,7 @@ export function formatUnifiedRunsText(
   const t = translate ?? getRuntimeDesktopSurface().translateNotification ?? englishTranslate
   const s = page.todaySummary
   const lines: string[] = [
-    `${t('automations.unifiedRuns.todayLabel', 'Today')}: ${t('automations.unifiedRuns.summaryTotal', 'Total {{count}}', { count: s.total })} | ${t('automations.unifiedRuns.summaryDone', 'Done {{count}}', { count: s.done })} | ${t('automations.unifiedRuns.summaryNeedsYou', 'Needs you {{count}}', { count: s.needsOwner })} | ${t('automations.unifiedRuns.summaryFailed', 'Failed {{count}}', { count: s.failed })} | ${t('automations.unifiedRuns.summaryRunning', 'Running {{count}}', { count: s.running })}`
+    `${t('automations.unifiedRuns.todayLabel', 'Today')}: ${t('automations.unifiedRuns.summaryTotal', 'Total {{count}}', { count: s.total })} | ${t('automations.unifiedRuns.summaryDone', 'Done {{count}}', { count: s.done })} | ${t('automations.unifiedRuns.summaryNeedsYou', 'Needs your action {{count}}', { count: s.needsOwner })} | ${t('automations.unifiedRuns.summaryFailed', 'Failed {{count}}', { count: s.failed })} | ${t('automations.unifiedRuns.summaryRunning', 'In progress {{count}}', { count: s.running })}`
   ]
   for (const err of page.sourceErrors) {
     lines.push(

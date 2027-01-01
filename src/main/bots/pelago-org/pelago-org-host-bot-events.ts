@@ -63,7 +63,8 @@ export async function whyItFailed(
 
 export async function handleOrgBotRequestFailed(
   deps: PelagoOrgBotHookDeps,
-  failure: StructuredAgentSessionRequestFailure
+  failure: StructuredAgentSessionRequestFailure,
+  why?: string
 ): Promise<void> {
   if (!(await deps.hasActiveStore())) {
     return
@@ -76,7 +77,7 @@ export async function handleOrgBotRequestFailed(
     botId: bot.id,
     sessionId: failure.sessionId,
     outcome: failure.outcome,
-    assistantText: await whyItFailed(failure)
+    assistantText: why ?? (await whyItFailed(failure))
   })
 }
 

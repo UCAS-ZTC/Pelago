@@ -98,7 +98,7 @@ export async function executeDirectCollabTool(
           summary: reqBoundedStr(args, 'summary', 32_000),
           deliverablePaths: optStrArray(args, 'deliverable_paths'),
           checks: optStrArray(args, 'checks'),
-          artifactIds: optStrArray(args, 'artifact_ids')
+          artifactIds: optStrArray(args, 'artifact_ids'), correctionNote: optBoundedStr(args, 'correction_note', 1_000)
         })
         break
       case 'delegation_escalate':
@@ -120,7 +120,7 @@ export async function executeDirectCollabTool(
           ...(batchId ? { batchId } : {}),
           action,
           feedback: optBoundedStr(args, 'feedback', 4_000),
-          note: optBoundedStr(args, 'note', 1_000)
+          note: optBoundedStr(args, 'note', 1_000), reportVersion: optBoundedInt(args, 'report_version', 1, 10_000), openParts: optEnum(args, 'open_parts', ['stop', 'keep'] as const)
         })
         break
       }

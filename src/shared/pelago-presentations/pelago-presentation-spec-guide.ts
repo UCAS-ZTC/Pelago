@@ -10,4 +10,5 @@ export const PRESENTATION_SPEC_GUIDE =
   '"quote": quote: { text, attribution }; ' +
   '"summary", or "two-column" without rightColumn: media: { kind ("png" for a PNG or JPG file | "svg"), path or svg, altText, caption? }; ' +
   '"cover" and "agenda" need none. ' +
+  'citations name where a fact comes from (a document, a web page) and stand on the slide. What the owner said in the order needs none; never cite the order or a task number. ' +
   'A photo may be used as it comes from the phone, from any folder you may read: Pelago turns it upright and makes it smaller, no script.'

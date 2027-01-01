@@ -90,7 +90,7 @@ export function CompanyToolsSection({
           </h4>
           <Button type="button" size="xs" variant="link" onClick={openStanding}>
             <ShieldCheck className="size-3" aria-hidden />
-            <span>{t('pelago.companyTool.table.manageStanding', 'See what runs without asking')}</span>
+            <span>{t('pelago.companyTool.table.manageStanding', 'See permissions granted')}</span>
           </Button>
         </div>
         <div className="flex flex-wrap items-center gap-1.5">

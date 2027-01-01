@@ -272,7 +272,7 @@ describe('collectCompanyOverview', () => {
     expect(res.text).toContain('3. 自动化/事件规则/工作流程（近24小时）：正常')
     expect(res.text).toContain('4. 公司工具：正常')
     expect(res.text).toContain('5. 模型：正常（经济档 1、均衡档 1、旗舰档 1）')
-    expect(res.text).toContain('6. 花费：今日 $0.00，昨日 $0.00；没有设预算')
+    expect(res.text).toContain('6. 成本：今日 $0.00，昨日 $0.00；没有设预算')
     expect(res.text).toContain('7. 员工：正常')
     expect(res.text.length).toBeLessThanOrEqual(COMPANY_OVERVIEW_MAX_CHARS)
   })

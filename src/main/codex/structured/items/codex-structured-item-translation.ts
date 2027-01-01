@@ -11,7 +11,7 @@ import {
 } from '../../../../shared/native-chat/tools/native-chat-tool-identity'
 import type { AgentJournalItemBody } from '../../../../shared/agent-session/journal/agent-session-journal-types'
 import type { NativeChatBlock } from '../../../../shared/native-chat/native-chat-types'
-import { toolEntranceToolOf } from '../../../../shared/ztc-bots/pelago-tool-entrance'
+import { toolEntranceCallOf } from '../../../../shared/ztc-bots/pelago-tool-entrance'
 import { CODEX_ASYNC_QUESTION_TOOL } from '../../../../shared/native-chat/input/questions/codex-async-question-input'
 import { journalPayload } from '../../../native-chat/agent-session-journal/item-lifecycle/journal-payload-bounds'
 import { unhandledProviderFrameJournalItem } from '../../../native-chat/agent-session-wire/providers/unhandled-provider-frame'
@@ -150,14 +150,14 @@ function mcpToolCallItem(item: CodexThreadItem): CodexJournalItem {
   const tool = readString(item, 'tool')
   const failure = readString(readRecord(item.error), 'message')
   const text = mcpToolOutput(item)
-  const own = toolEntranceToolOf(server, tool)
+  const own = toolEntranceCallOf(server, tool, item.arguments)
   return {
     body: {
       kind: 'tool-call',
-      name: own ?? qualifiedToolCallName(item, 'server', 'mcp'),
+      name: own?.tool ?? qualifiedToolCallName(item, 'server', 'mcp'),
       callId: item.id,
       ...(server && tool && !own ? { mcpIdentity: { server, tool } } : {}),
-      input: toolCallArguments(item.arguments),
+      input: toolCallArguments(own ? own.args : item.arguments),
       state: failure === null ? codexItemRunState(item) : 'failed',
       ...(text === null ? {} : { output: journalPayload(text) })
     },

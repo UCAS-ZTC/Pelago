@@ -140,8 +140,8 @@ export class NodeRuntimeUnreachableError extends Error {
     const mirrorAdvice =
       mirror === 'unsupported'
         ? ''
-        : `, ${mirror === 'tried' ? 'check the' : 'set a'} mirror of nodejs.org/dist in Settings > ` +
-          'Advanced > Network > Node.js download mirror ' +
+        : `, ${mirror === 'tried' ? 'check the' : 'set a'} mirror of nodejs.org/dist in ` +
+          'Settings > Advanced > Network > Node.js download mirror ' +
           "(or NODEJS_ORG_MIRROR in this computer's environment)"
     const offline = offlineArchivePath
       ? `, or download that file on another machine and copy it to ${offlineArchivePath} on this computer.`

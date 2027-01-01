@@ -1,8 +1,10 @@
 // What `pelago bot tools` says of the tools of this computer, and what `connect` does for one of them.
+import { writeFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { formatBotTools } from '../../../../cli/bots/bot-tools'
 import type { BotTools } from '../../../../shared/bot-tools'
-import { toolReachEnglish } from '../../../../shared/ztc-bots/pelago-tool-reach'
+import { toolReachEnglish, toolReachNextStep } from '../../../../shared/ztc-bots/pelago-tool-reach'
 import { setToolCallerDirectory } from '../../../mcp-servers/tool-caller-scope'
 import { botToolRelay } from '../../../bots/tool-relay/bot-tool-relay'
 import { companyToolStates } from '../../../bots/pelago-company-tools/pelago-company-tool-state'
@@ -18,6 +20,8 @@ import {
 } from '../../../bots/pelago-company-tools/pelago-tool-reach.test-fixture'
 import { forgetLateSignInAnswersForTests } from '../../../bots/tool-oauth/bot-tool-late-sign-in'
 import { enrichZtcBotToolsList } from '../../../bots/ztc-shared/ztc-bot-tools-enrichment'
+import { isWaitingForToolStart } from '../../../bots/pelago-company-tools/pelago-tool-start-waiting'
+import type { OrcaRuntimeService } from '../../orca-runtime'
 import { bringHostTool } from './bots-tools-bring'
 
 const host = vi.hoisted(() => ({ store: null as unknown }))
@@ -77,7 +81,7 @@ describe('the tools an employee has from this computer', () => {
       expect(lineOf('bitbrowser')).toMatch(/not open on this computer: .*ECONNREFUSED/)
       expect(lineOf('broken')).toMatch(/does not start: Error: bad key/)
       expect(text).not.toContain(secret)
-      expect(lineOf('later')).toMatch(/still starting, joins by itself/)
+      expect(lineOf('later')).toMatch(/still starting; it cannot join the turn that runs now/)
       companyToolStates().setStarting({ kind: 'tool_server', id: idOf('later') }, false)
       expect(await bringHostTool(bench.bot, 'nobody', 'chat-1')).toBeNull()
     } finally {
@@ -96,6 +100,81 @@ describe('the tools an employee has from this computer', () => {
     } finally {
       await opened.stop()
     }
+  })
+
+  describe('one that is still starting', () => {
+    const runs: { chatSessionId: string; status: string }[] = []
+    const told: string[] = []
+    let heard: () => void
+    let message: Promise<void>
+    beforeEach(() => {
+      runs.length = 0
+      told.length = 0
+      message = new Promise((resolve) => (heard = resolve))
+    })
+    const ask = (agent: string, name: string) => {
+      const bot = { ...bench.bot, agent } as typeof bench.bot
+      const runtime = {
+        bots: { list: () => [bot] },
+        store: { getSettings: () => ({ uiLanguage: 'en' }) },
+        listAutomationRuns: () => runs
+        // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: only these members are read.
+      } as unknown as OrcaRuntimeService
+      const send = async (_runtime: unknown, _bot: unknown, sessionId: string, text: string) => {
+        // The end of a turn that comes now is still no result.
+        expect(isWaitingForToolStart(sessionId)).toBe(true)
+        told.push(text)
+        heard()
+        return { sessionId, delivered: true, fingerprint: '' }
+      }
+      return bringHostTool(bot, name, 'chat-1', { runtime, waitMs: 0, send: send as never })
+    }
+    /** It gets no further before the test lets it. */
+    const held = (name: string, options: { endsWith?: string } = {}) => {
+      const waitsFor = join(bench.dir, `go-${name}`)
+      const { command, starts } = writeRunner(bench.dir, name, { waitsFor, ...options })
+      return { server: { name, command, args: [name] }, starts, letGo: () => writeFileSync(waitsFor, '') }
+    }
+
+    it.each(['codex', 'antigravity'])('is not promised to the running turn on %s; the chat hears when it is there', async (agent) => {
+      const late = held('late')
+      await bench.list([late.server])
+      for (const _again of [1, 2]) {
+        const answer = await ask(agent, 'late')
+        expect(answer?.brought).toMatchObject({ reach: { state: 'starting' }, isToldWhenReady: true })
+      }
+      expect(isWaitingForToolStart('chat-1')).toBe(true)
+      expect(told).toEqual([])
+      late.letGo()
+      await message
+      await vi.waitFor(() => expect(isWaitingForToolStart('chat-1')).toBe(false))
+      expect(told).toEqual([expect.stringContaining('"late" is ready. Its tools are there from this turn on (mcp__late__<tool>)')])
+      expect(late.starts()).toHaveLength(1)
+    })
+
+    it('that fails is told as well, so that the work goes on without it', async () => {
+      const dead = held('dead', { endsWith: 'Error: no such package' })
+      await bench.list([dead.server])
+      await ask('codex', 'dead')
+      dead.letGo()
+      await message
+      expect(told).toEqual([expect.stringMatching(/"dead" did not start: does not start: Error: no such package.*Finish the work without it/s)])
+    })
+
+    it('joins the running turn on Pelago Direct, and a scheduled run has no turn to come', async () => {
+      const late = held('late')
+      await bench.list([late.server])
+      expect((await ask('pelago-direct', 'late'))?.brought.isToldWhenReady).toBeUndefined()
+      runs.push({ chatSessionId: 'chat-1', status: 'dispatched' })
+      const scheduled = await ask('codex', 'late')
+      expect(scheduled?.brought.isToldWhenReady).toBeUndefined()
+      expect(isWaitingForToolStart('chat-1')).toBe(false)
+      expect(toolReachNextStep(scheduled!.brought.reach, { isOwnerTold: false })).toContain('Go on without it')
+      late.letGo()
+      await vi.waitFor(async () =>
+        expect(await companyToolStates().reachOf([{ kind: 'tool_server', id: idOf('late') }])).toMatchObject([{ state: 'works' }])
+      )
+    })
   })
 
   it('says nothing about a tool nobody asked yet', () => {

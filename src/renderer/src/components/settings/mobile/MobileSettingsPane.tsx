@@ -150,7 +150,7 @@ export function MobileSettingsPane(): React.JSX.Element {
                 <p className="text-xs text-muted-foreground">
                   {t(
                     'pelago.mobile.settingsWebShareDesc',
-                    'Generate a browser access link in Settings → Runtime Environments → Share this Pelago server to use the full Pelago web app from your phone or tablet browser.'
+                    'Generate a browser access link in Settings → Remote Pelago Servers → Share this computer to use the full Pelago web app from your phone or tablet browser.'
                   )}
                 </p>
               </div>

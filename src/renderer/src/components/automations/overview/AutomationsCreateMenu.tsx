@@ -73,7 +73,7 @@ export function AutomationsCreateMenu({
         />
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-80">
-        <DropdownMenuLabel>{t('pelago.automatic.newQuestion', 'What would you like to create?')}</DropdownMenuLabel>
+        <DropdownMenuLabel>{t('pelago.automatic.newQuestion', 'Choose a type')}</DropdownMenuLabel>
         {choices.map(({ id, icon: Icon, label: name, hint, onSelect, disabled }) => (
           <DropdownMenuItem key={id} disabled={disabled} onSelect={onSelect} data-automation-choice={id}>
             <Icon className="mt-0.5 size-4 self-start" aria-hidden />

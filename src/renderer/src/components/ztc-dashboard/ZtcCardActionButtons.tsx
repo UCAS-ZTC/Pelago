@@ -1,7 +1,8 @@
 // Interactive action buttons for Home Briefing & live dashboard cards (including Engineering review & delegation decisions).
-import { useState } from 'react'
+import { useContext, useState } from 'react'
 import { Check, Code2, RotateCcw } from 'lucide-react'
 import { toast } from 'sonner'
+import { ConfirmationDialogContext } from '@/components/dismiss/confirmation/confirmation-dialog-context'
 import { Button } from '@/components/ui/button'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { Textarea } from '@/components/ui/textarea'
@@ -9,6 +10,14 @@ import { useTranslate } from '@/i18n/use-translate'
 import { cn } from '@/lib/class-names'
 import { runWithFinally } from '@/lib/run-with-finally'
 import { actOnPelagoDelegationRpc } from '@/components/pelago-org/pelago-org-client'
+import {
+  cameUnderTheClick,
+  correctedReportOf,
+  reportCorrectedWords,
+  shownCorrectionOf
+} from '@/components/pelago-org/pelago-report-correction'
+import { askAboutOpenParts } from '@/components/pelago-org/PelagoMatterStopQuestions'
+import { openPartsOfRefusal } from '@/components/pelago-org/pelago-matter-stop-words'
 import { openWorktreeDiffInEngineeringMode } from '@/pelago-shell/pelago-engineering-review-jump'
 import type { PelagoCodeDeliverySummary } from '../../../../shared/ztc-bots/pelago-code-delivery-contract'
 import type { ZtcCardAction, ZtcCardRecord } from '../../../../shared/ztc-cards/ztc-card-types'
@@ -28,6 +37,7 @@ export function ZtcCardActionButtons({
   onActionCompleted?: () => void
 }): React.JSX.Element | null {
   const t = useTranslate()
+  const confirm = useContext(ConfirmationDialogContext)
   const actionSignature = `${card.cardId}:${actions.map((a) => `${a.id}:${a.kind}`).join(',')}`
   const [prevSignature, setPrevSignature] = useState(actionSignature)
   const [busyId, setBusyId] = useState<string | null>(null)
@@ -100,19 +110,35 @@ export function ZtcCardActionButtons({
     if (!action.delegationId || !action.decision) {
       return
     }
+    const shown = action.decision === 'accept' ? shownCorrectionOf(action) : null
+    if (shown && cameUnderTheClick(action.delegationId, shown)) {
+      setFeedback({ text: reportCorrectedWords(t), isError: false })
+      return
+    }
     setBusyId(action.id)
     setFeedback(null)
+    let wentBack = false
     await runWithFinally(
       async () => {
         try {
-          await actOnPelagoDelegationRpc(
-            {
-              delegationId: action.delegationId!,
-              action: action.decision!,
-              ...(reworkFeedback?.trim() ? { feedback: reworkFeedback.trim() } : {})
-            },
-            target
-          )
+          const params = {
+            delegationId: action.delegationId!,
+            action: action.decision!,
+            ...(reworkFeedback?.trim() ? { feedback: reworkFeedback.trim() } : {}),
+            ...(shown ? { reportVersion: shown.version } : {})
+          }
+          await actOnPelagoDelegationRpc(params, target).catch(async (error: unknown) => {
+            const parts = openPartsOfRefusal(error)
+            if (!parts || !confirm) {
+              throw error
+            }
+            const openParts = await askAboutOpenParts(confirm, t, parts)
+            wentBack = openParts === null
+            return openParts ? actOnPelagoDelegationRpc({ ...params, openParts }, target) : null
+          })
+          if (wentBack) {
+            return
+          }
           const msg =
             action.decision === 'accept'
               ? t('pelago.org.delegation.acceptedToast', 'Deliverable accepted and closed.')
@@ -123,6 +149,11 @@ export function ZtcCardActionButtons({
           toast.success(msg)
           onActionCompleted?.()
         } catch (error) {
+          if (correctedReportOf(error)) {
+            setFeedback({ text: reportCorrectedWords(t), isError: false })
+            onActionCompleted?.()
+            return
+          }
           const msg =
             error instanceof Error
               ? error.message

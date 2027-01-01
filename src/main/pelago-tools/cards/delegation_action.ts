@@ -6,20 +6,20 @@ export const DELEGATION_ACTION_CARD = {
   group: 'collab' as const,
   model: {
     description:
-      'Accept, reject (with rework feedback), or cancel a delegation, or batch-accept reported delegations you issued (`action: "accept"` with `batch_id`).',
+      'Accept, reject (with rework feedback) or cancel a task you handed out. `action: "accept"` with `batch_id` accepts a whole batch. Cancelling also stops everything handed on from it.',
     compactDescription:
-      'Accept, reject (`feedback` says what to do again) or cancel a task you handed out; `batch_id` accepts a whole batch.',
+      'Accept, reject (`feedback` says what to do again) or cancel a task you handed out, with everything handed on from it; `batch_id` accepts a whole batch.',
     inputSchema: {
       type: 'object',
       properties: {
         delegation_id: {
           type: 'string',
-          description: 'Target delegation ID (`D-...`). Pass either `delegation_id` or `batch_id`.'
+          description: 'The task (`D-...`). Pass either this or `batch_id`.'
         },
         batch_id: {
           type: 'string',
           description:
-            'Batch ID to accept all reported delegations you issued (only with `action: "accept"`).'
+            'Accepts all reported tasks of this batch (only with `action: "accept"`).'
         },
         action: {
           type: 'string',
@@ -33,6 +33,17 @@ export const DELEGATION_ACTION_CARD = {
         feedback: {
           type: 'string',
           description: 'Rework feedback (required when rejecting) or cancellation reason.'
+        },
+        report_version: {
+          type: 'integer',
+          description:
+            'Needed to accept a corrected report: the version number that came with the report you looked at.'
+        },
+        open_parts: {
+          type: 'string',
+          enum: ['stop', 'keep'],
+          description:
+            'Accepting while parts below are still open: `stop` stops them, `keep` lets them go on. Needed only then.'
         }
       },
       required: ['action']

@@ -1,17 +1,16 @@
 // Wide-viewport right governance & FinOps rail (Overview | Approvals | FinOps) for PelagoOrgPanel.
 import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import { useTranslate } from '@/i18n/use-translate'
-import { useNow } from '@/lib/window-activity/use-now'
 import { cn } from '@/lib/class-names'
 import type { Bot } from '../../../../shared/bot-types'
 import type { PelagoDelegationRecord } from '../../../../shared/ztc-bots/pelago-delegation-contract'
-import { delegationNeedsOwner } from '../../../../shared/ztc-bots/pelago-owner-attention'
 import type { PelagoDepartmentRecord } from '../../../../shared/ztc-bots/pelago-department-schema'
 import type { PelagoModelFinopsSummary } from '../../../../shared/ztc-bots/pelago-model-finops-types'
 import { PelagoDelegationsCard } from './PelagoDelegationsCard'
 import { PelagoDepartmentEfficiencyCard } from './PelagoDepartmentEfficiencyCard'
 import { PelagoManagerApprovals } from './PelagoManagerApprovals'
 import { PelagoModelFinopsCard } from './PelagoModelFinopsCard'
+import { PelagoOrgNeedsActionSection, useNeedsActionCount } from './PelagoOrgNeedsActionSection'
 import { PelagoOrgRailOverviewTab } from './PelagoOrgRailOverviewTab'
 import { PelagoProposalsAndAuditCard } from './PelagoProposalsAndAuditCard'
 import type { PelagoOrgRpcTarget, PelagoOrgStateSnapshot } from './pelago-org-client'
@@ -25,6 +24,7 @@ export function PelagoOrgGovernanceRail({
   hostId,
   target,
   hostOffline,
+  orgState,
   isCompanyDesk,
   fillHeight = false,
   activeTab: controlledTab,
@@ -46,6 +46,7 @@ export function PelagoOrgGovernanceRail({
   hostId: string
   target: PelagoOrgRpcTarget
   hostOffline: boolean
+  orgState: PelagoOrgStateSnapshot | null
   isCompanyDesk: boolean
   fillHeight?: boolean
   activeTab?: PelagoOrgRailTab
@@ -116,24 +117,19 @@ export function PelagoOrgGovernanceRail({
     }
   }
 
-  const minute = useNow(60_000)
+  const needsAction = useNeedsActionCount({ hostId, target, bots, orgState, offline: hostOffline })
   const nonCanceledCount = useMemo(
     () => delegations.filter((d) => d.status !== 'canceled').length,
     [delegations]
   )
-  const attentionDelegations = useMemo(
-    () => delegations.filter((d) => delegationNeedsOwner(d, minute)).length,
-    [delegations, minute]
-  )
   const hasEfficiency = departments.length > 0 || nonCanceledCount > 0
-  const approvalsBadgeCount = pendingProposals.length + attentionDelegations
 
   const tabs: readonly { id: PelagoOrgRailTab; label: string; count?: number }[] = [
     { id: 'overview', label: t('pelago.org.rail.overview', 'Overview') },
     {
       id: 'approvals',
-      label: t('pelago.org.rail.approvals', 'Needs you'),
-      count: approvalsBadgeCount > 0 ? approvalsBadgeCount : undefined
+      label: t('pelago.org.rail.approvals', 'Needs your action'),
+      count: needsAction > 0 ? needsAction : undefined
     },
     { id: 'finops', label: t('pelago.org.rail.finops', 'Cost') }
   ]
@@ -234,6 +230,15 @@ export function PelagoOrgGovernanceRail({
 
         {approvalsMounted ? (
           <div className={activeTab === 'approvals' ? 'flex min-w-0 flex-col gap-3' : 'hidden'}>
+            <PelagoOrgNeedsActionSection
+              hostId={hostId}
+              target={target}
+              bots={bots}
+              orgState={orgState}
+              offline={hostOffline}
+              refreshSeq={refreshSeq}
+              onRefresh={onRefresh}
+            />
             <div data-pelago-rail-section="proposals" className="min-w-0">
               <PelagoProposalsAndAuditCard
                 key={hostId}

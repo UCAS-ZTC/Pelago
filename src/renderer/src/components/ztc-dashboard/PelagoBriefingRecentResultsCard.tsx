@@ -13,6 +13,8 @@ import type { ExecutionHostId } from '../../../../shared/execution-host/executio
 import type { PelagoDelegationRecord } from '../../../../shared/ztc-bots/pelago-delegation-contract'
 import type { ZtcEvidenceRef } from '../../../../shared/ztc-bots/pelago-verified-artifact-contract'
 import type { ZtcCardRecord } from '../../../../shared/ztc-cards/ztc-card-types'
+import { matterOfResult } from '../pelago-matter/pelago-matter-of-row'
+import { openPelagoMatter } from '../pelago-matter/pelago-matter-open'
 import { PelagoDelegationResultDialog } from '../pelago-org/PelagoDelegationResultDialog'
 import { cannotReadSingleTasks, fetchPelagoDelegation } from '../pelago-org/pelago-delegation-read-client'
 import { requestPelagoOrgRailNavigation } from '../pelago-org/pelago-org-rail-navigation'
@@ -140,7 +142,7 @@ export function PelagoBriefingRecentResultsCard({
     })
   }
 
-  const handleOpenRow = (row: BriefingRecentResultRow) => {
+  const openOwnPlace = (row: BriefingRecentResultRow) => {
     if (row.source === 'daily_briefing' && row.briefingCard) {
       setOpenDigestCard(row.briefingCard)
       return
@@ -161,6 +163,15 @@ export function PelagoBriefingRecentResultsCard({
     }
     if (row.unifiedRun) {
       void openRun(row.unifiedRun)
+    }
+  }
+
+  const handleOpenRow = (row: BriefingRecentResultRow) => {
+    const ref = matterOfResult(row)
+    if (ref) {
+      openPelagoMatter({ hostId, ref, otherwise: () => openOwnPlace(row) })
+    } else {
+      openOwnPlace(row)
     }
   }
 
@@ -215,11 +226,13 @@ export function PelagoBriefingRecentResultsCard({
       {openDelegation ? (
         <PelagoDelegationResultDialog
           key={openDelegation.delegationId}
-          item={openDelegation}
+          item={delegationActions.newestOf(openDelegation)}
           assigneeName={botNameById.get(openDelegation.assigneeBotId) ?? openDelegation.assigneeBotId}
           target={target}
           busy={delegationActions.busyIds.has(openDelegation.delegationId)}
-          onAction={(action, feedback) => delegationActions.act(openDelegation, action, feedback)}
+          onAction={(action, feedback) =>
+            delegationActions.act(delegationActions.newestOf(openDelegation), action, feedback)
+          }
           onCodeAccepted={() => void onRefreshOrg()}
           onOpenOrganization={() => {
             const id = openDelegation.delegationId

@@ -17,7 +17,7 @@ export const OPS_FAILURE_CATALOG: readonly FailureCatalogEntry[] = [
         'Run the built-in IM Bridge Diagnostics check and click Reconnect.',
         'If pairing expired, start a fresh owner pairing code from the IM Bridge panel.'
       ],
-      settingsHint: 'IM Bridge -> Channel Status & Diagnostics'
+      settingsHint: 'Automations -> Integrations -> Chat Apps'
     },
     zh: {
       title: 'IM 桥接 Token 失效或通道断连',
@@ -29,7 +29,7 @@ export const OPS_FAILURE_CATALOG: readonly FailureCatalogEntry[] = [
         '点击 IM 桥接页内置的「诊断」与「重新连接」验证通道连通性。',
         '如配对已过期，在界面中重新发起一次主人配对。'
       ],
-      settingsHint: 'IM 桥接 -> 通道状态与诊断'
+      settingsHint: '自动化 -> 工具与集成 -> 聊天软件'
     },
     'zh-Hant': {
       title: 'IM 橋接 Token 失效或通道斷線',
@@ -41,7 +41,7 @@ export const OPS_FAILURE_CATALOG: readonly FailureCatalogEntry[] = [
         '點擊 IM 橋接頁內建的「診斷」與「重新連線」驗證通道連通性。',
         '若配對已過期，請在介面中重新啟動擁有者配對。'
       ],
-      settingsHint: 'IM 橋接 -> 通道狀態與診斷'
+      settingsHint: '自動化 -> 工具與整合 -> 聊天軟體'
     }
   },
   {
@@ -97,11 +97,11 @@ export const OPS_FAILURE_CATALOG: readonly FailureCatalogEntry[] = [
         'Execution was intentionally paused by a workspace hook, governance approval gate, hard budget cap, or upstream 429 key cooldown.',
       steps: [
         'Check whether an active approval card or governance gate is waiting for your confirmation.',
-        'Open Settings -> Models -> Model Routing Center to check for active key cooldowns (HTTP 429) or company/department budget hard caps.',
+        'Open Model Routing Center to check for active key cooldowns (HTTP 429) or company/department budget hard caps.',
         'Review any workspace hook output in the failed run to see which rule rejected the action.',
         'Adjust the budget threshold or add a secondary failover key/provider if hitting upstream rate limits.'
       ],
-      settingsHint: 'Settings -> Models -> Model Routing Center & Org Governance'
+      settingsHint: 'Model Routing Center, Organization -> Approval settings'
     },
     zh: {
       title: 'Hook 门禁、治理策略或预算 / 限流拦截',
@@ -109,11 +109,11 @@ export const OPS_FAILURE_CATALOG: readonly FailureCatalogEntry[] = [
         '请求被工作区 Hook 门禁、治理审批规则、公司/部门硬预算上限，或上游 429 限流冷却机制主动拦截。',
       steps: [
         '检查是否有待你确认的治理审批请求或门禁提示。',
-        '打开 设置 -> 模型 -> 模型路由中心，查看是否触发了公司/部门预算硬上限或 Key 限流冷却（HTTP 429）。',
+        '打开 模型路由中心，查看是否触发了公司/部门预算硬上限或 Key 限流冷却（HTTP 429）。',
         '查看触发拦截的 Hook 输出信息，核对被拒绝的规则条件。',
         '若频繁触发上游限流，可在模型路由中心为同一 Provider 添加备用 Key 或配置故障转移路由组。'
       ],
-      settingsHint: '设置 -> 模型 -> 模型路由中心 / 组织治理'
+      settingsHint: '模型路由中心；组织架构 -> 审批设置'
     },
     'zh-Hant': {
       title: 'Hook 門禁、治理策略或預算／限流攔截',
@@ -121,11 +121,11 @@ export const OPS_FAILURE_CATALOG: readonly FailureCatalogEntry[] = [
         '請求遭工作區 Hook 門禁、治理審批規則、公司／部門硬預算上限，或上游 429 限流冷卻機制主動攔截。',
       steps: [
         '檢查是否有待您確認的治理審批請求或門禁提示。',
-        '開啟 設定 -> 模型 -> 模型路由中心，檢視是否觸發公司／部門預算硬上限或 Key 限流冷卻（HTTP 429）。',
+        '開啟 模型路由中心，檢視是否觸發公司／部門預算硬上限或 Key 限流冷卻（HTTP 429）。',
         '檢視觸發攔截的 Hook 輸出訊息，核對被拒絕的規則條件。',
         '若頻繁觸發上游限流，可在模型路由中心為同一 Provider 新增備用 Key 或設定故障轉移路由群組。'
       ],
-      settingsHint: '設定 -> 模型 -> 模型路由中心／組織治理'
+      settingsHint: '模型路由中心；組織架構 -> 審批設定'
     }
   },
   {
@@ -178,9 +178,9 @@ export const OPS_FAILURE_CATALOG: readonly FailureCatalogEntry[] = [
       steps: [
         'Start your target WSL distribution before launching a WSL workspace terminal (Pelago avoids silently booting stopped distros).',
         'Check /etc/wsl.conf inside the distro if Windows interop commands fail.',
-        'Inspect Settings -> WSL to confirm the expected distribution is detected.'
+        'Inspect Settings -> Experimental -> WSL hosts to confirm the expected distribution is detected.'
       ],
-      settingsHint: 'Settings -> WSL'
+      settingsHint: 'Settings -> Experimental -> WSL hosts'
     },
     zh: {
       title: 'WSL 发行版未运行或 Interop 未启用',
@@ -189,9 +189,9 @@ export const OPS_FAILURE_CATALOG: readonly FailureCatalogEntry[] = [
       steps: [
         '先手动启动目标 WSL 发行版再打开对应工作区终端（Pelago 不会在后台擅自唤醒已停止的发行版）。',
         '若 WSL 内调用 Windows 命令失败，请检查发行版内的 /etc/wsl.conf 中 interop 配置。',
-        '打开 设置 -> WSL 确认目标发行版已被正确识别。'
+        '打开 设置 -> 实验性 -> WSL 主机 确认目标发行版已被正确识别。'
       ],
-      settingsHint: '设置 -> WSL'
+      settingsHint: '设置 -> 实验性 -> WSL 主机'
     },
     'zh-Hant': {
       title: 'WSL 發行版未執行或 Interop 未啟用',
@@ -200,9 +200,9 @@ export const OPS_FAILURE_CATALOG: readonly FailureCatalogEntry[] = [
       steps: [
         '請先啟動目標 WSL 發行版再開啟對應工作區終端機（Pelago 不會在背景擅自喚醒已停止的發行版）。',
         '若 WSL 內呼叫 Windows 命令失敗，請檢查發行版內的 /etc/wsl.conf 中 interop 設定。',
-        '開啟 設定 -> WSL 確認目標發行版已被正確識別。'
+        '開啟 設定 -> 實驗性 -> WSL 主機 確認目標發行版已被正確識別。'
       ],
-      settingsHint: '設定 -> WSL'
+      settingsHint: '設定 -> 實驗性 -> WSL 主機'
     }
   }
 ] as const

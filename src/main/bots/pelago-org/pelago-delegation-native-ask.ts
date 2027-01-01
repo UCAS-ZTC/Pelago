@@ -1,8 +1,11 @@
 // Routes built-in engine ask-user tools (Codex, Antigravity, Pelago Direct) through the delegation
 // question system when an employee is inside an active delegation, workflow step, or scheduled task.
 // Keeps the employee's own chat with the owner untouched so built-in in-chat prompts behave as before.
+import { isOrcaSessionId } from '../../../shared/agent-session/identity/orca-session-address'
+import { PELAGO_ACTIVE_DELEGATION_STATUSES } from '../../../shared/ztc-bots/pelago-delegation-contract'
 import { employeeOfSession } from '../../employee-actions/employee-tool-context'
 import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
+import { canonicalOrcaSessionId } from '../../runtime/orchestration/addressing/session-lineage/canonical-orca-session-id'
 import { findActivePipelineStepContextForSession } from './pelago-delegation-question-runtime-deps'
 import {
   registerDelegationQuestionWaiter,
@@ -23,10 +26,29 @@ export type BuiltInEmployeeQuestionInput = {
   signal?: AbortSignal
 }
 
+const mainChat = (id: string): string => (isOrcaSessionId(id) ? canonicalOrcaSessionId(id) : id)
+
+/** Whether somebody is at work on what was handed out in this chat. Their results come in as messages, and an open card
+ *  holds the turn, so nobody would look at them until the card is clicked: two finished files lay there like that. */
+async function colleaguesWorkFor(runtime: OrcaRuntimeService, botId: string, sessionId: string): Promise<boolean> {
+  const tasks = (await runtime.pelagoOrg.listDelegations?.({ botId, activeOnly: true, limit: 200 }).catch(() => [])) ?? []
+  return tasks.some(
+    ({ issuerBotId, issuerSessionId, status }) =>
+      issuerBotId === botId &&
+      PELAGO_ACTIVE_DELEGATION_STATUSES.includes(status) &&
+      issuerSessionId !== null &&
+      (issuerSessionId === sessionId || mainChat(issuerSessionId) === mainChat(sessionId))
+  )
+}
+
+const WRITE_IT =
+  '[Pelago] No card was opened and nobody was asked yet: colleagues are at work for you, and an open card would hold back their results until your owner clicks it. Write the question with its choices in your message, say what goes on meanwhile, and end your turn. Your owner answers in this chat.'
+
 /**
  * Intercepts a built-in ask-user prompt when the session is executing an assigned delegation,
  * a workflow step, or a scheduled task. Returns `{ handled: false }` in an employee's own chat
- * with the owner or in non-employee sessions so the engine's normal in-chat prompt runs unchanged.
+ * with the owner or in non-employee sessions so the engine's normal in-chat prompt runs unchanged, unless colleagues
+ * are at work for that chat.
  */
 export async function routeBuiltInEmployeeQuestion(
   runtime: OrcaRuntimeService,
@@ -54,7 +76,9 @@ export async function routeBuiltInEmployeeQuestion(
   // Employee's own chat with the owner (no active delegation, workflow step, or scheduled run):
   // leave built-in in-chat question cards unchanged.
   if (!activeDelegation && !activePipeline && !isScheduled) {
-    return { handled: false }
+    return (await colleaguesWorkFor(runtime, employee.bot.id, input.sessionId))
+      ? { handled: true, kind: 'refused', message: WRITE_IT }
+      : { handled: false }
   }
 
   const supervisor = runtime.pelagoOrg?.supervisor
@@ -87,6 +111,11 @@ export async function routeBuiltInEmployeeQuestion(
   }
   if (created.status === 'answered' && created.answerText) {
     return { handled: true, kind: 'answered', answerText: created.answerText }
+  }
+
+  if (activeDelegation && (await colleaguesWorkFor(runtime, employee.bot.id, input.sessionId))) {
+    // The answer comes as a message of its own, like the results.
+    return { handled: true, kind: 'refused', message: asked.message }
   }
 
   const waitPromise = registerDelegationQuestionWaiter(

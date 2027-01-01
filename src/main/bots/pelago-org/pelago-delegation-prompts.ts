@@ -12,6 +12,7 @@ import {
   buildPelagoBatchCompletePrompt,
   formatDelegationDeliverableRefLines
 } from './pelago-delegation-batch-complete-prompt'
+import { acceptVersionWords, correctedReportNoteLine } from './pelago-delegation-correction-prompts'
 import { orderContextLines, type OrderContext } from './pelago-delegation-order'
 import { filesUnderAllNames } from './pelago-order-original'
 import { formatSharedReferenceFilesPromptLines } from './pelago-delegation-shared-files-cleanup'
@@ -26,6 +27,14 @@ export function delegationOriginTag(origin: Bot | null): string {
     ? `${inlineUntrusted(origin.name)} (${inlineUntrusted(normalizeBotOrg(origin).title ?? normalizeBotOrg(origin).role)})`
     : PELAGO_OWNER_ORIGIN_LABEL
   return `From: ${label}`
+}
+
+/** A result goes back to the employee before anybody else sees it. */
+export function resultCheckHeader(
+  record: Pick<PelagoDelegationRecord, 'delegationId'>,
+  issuer: Bot | null
+): string {
+  return `[Pelago Result Check \u00b7 Delegation ${record.delegationId} \u00b7 ${delegationOriginTag(issuer)}]`
 }
 
 /** The issuer's word on the work, for the helpers of the one who takes it on. */
@@ -135,6 +144,7 @@ export function buildPelagoDirectivePrompt(
     ...(sharedFileLines.length > 0 ? ['', ...sharedFileLines] : []),
     '',
     ...reportLines,
+    'If you find a mistake after you handed in, report again with all files before it is accepted: the new report replaces the earlier one.',
     'Note: If your turn ends without an explicit report and no child tasks or workers are active, Pelago auto-captures your final reply for your superior.'
   ].join('\n')
 }
@@ -189,15 +199,13 @@ export function buildPelagoSuperiorWakePrompt(
   return [
     header,
     `Task: ${inlineUntrusted(delegation.title)}`,
-    ...(kind === 'corrected_report'
-      ? ['Note: This is a corrected formal report replacing the earlier auto-captured summary.']
-      : []),
+    ...(kind === 'corrected_report' ? [correctedReportNoteLine(delegation)] : []),
     '',
     fenceQuotedText(detail),
     ...(deliverableLines.length > 0 ? ['', ...deliverableLines] : []),
     ...(options?.askedFor ?? []),
     '',
-    nextActionsLine
+    [nextActionsLine, acceptVersionWords(delegation, Boolean(options?.useNativeCollabTools))].filter(Boolean).join(' ')
   ].join('\n')
 }
 

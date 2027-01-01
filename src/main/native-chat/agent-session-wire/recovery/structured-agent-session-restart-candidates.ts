@@ -18,6 +18,7 @@ import {
   structuredAgentSessionResumableSet,
   type StructuredAgentSessionResumableSet
 } from './structured-agent-session-restart-resume-set'
+import { cutWorkStateAtSend, type ReadCutWorkState } from './structured-agent-session-cut-work'
 import { agentSessionRunPlacement } from '../../../../shared/agent-session/lifecycle/agent-session-run-placement'
 import { providerRelayListedIdleStopped } from '../../../provider-relay/provider-relay-launch-inventory'
 
@@ -36,6 +37,7 @@ export function createStructuredAgentSessionRestartCandidateReader(deps: {
   agents: Pick<StructuredAgentRegistry, 'definition'>
   movedOn: (marker: AgentSessionResumeMarker) => Promise<boolean>
   savedByNewerOrca: (sessionId: string) => boolean
+  cutWork?: ReadCutWorkState
 }): StructuredAgentSessionRestartCandidateReader {
   return async (markers, leaseState) =>
     structuredAgentSessionResumableSet({
@@ -45,6 +47,7 @@ export function createStructuredAgentSessionRestartCandidateReader(deps: {
       supportsRecord: (record) => hostCanStartRecord(deps, record),
       movedOn: deps.movedOn,
       savedByNewerOrca: deps.savedByNewerOrca,
+      ...(deps.cutWork ? { cutWork: deps.cutWork } : {}),
       latestPrompt: (sessionId) => {
         const session = deps.sessions.get(sessionId)
         return session
@@ -98,10 +101,12 @@ export function createStructuredAgentSessionRestartCandidateReaders(
   derive: StructuredAgentSessionRestartCandidateReader
   deriveAtSend: StructuredAgentSessionRestartCandidateReader
 } {
+  const { cutWork } = deps
   return {
     derive: createStructuredAgentSessionRestartCandidateReader(deps),
     deriveAtSend: createStructuredAgentSessionRestartCandidateReader({
       ...deps,
+      ...(cutWork ? { cutWork: (cut) => cutWorkStateAtSend(cutWork, cut) } : {}),
       savedByNewerOrca: () => false
     })
   }

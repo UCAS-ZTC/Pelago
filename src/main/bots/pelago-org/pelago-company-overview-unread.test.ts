@@ -244,7 +244,7 @@ describe('company overview unread sources honesty', () => {
     },
     {
       name: 'spend today (ledger.summarizeUsage windowDays=1)',
-      sectionPrefixes: ['6. 花费：'],
+      sectionPrefixes: ['6. 成本：'],
       setup: (h, err) => {
         h.ledger.summarizeUsage.mockImplementation(async (args?: { windowDays: number }) => {
           if (args?.windowDays === 1) { throw new Error(err) }
@@ -254,7 +254,7 @@ describe('company overview unread sources honesty', () => {
     },
     {
       name: 'spend yesterday (ledger.summarizeUsage windowDays=2)',
-      sectionPrefixes: ['6. 花费：'],
+      sectionPrefixes: ['6. 成本：'],
       setup: (h, err) => {
         h.ledger.summarizeUsage.mockImplementation(async (args?: { windowDays: number }) => {
           if (args?.windowDays === 2) { throw new Error(err) }
@@ -264,12 +264,12 @@ describe('company overview unread sources honesty', () => {
     },
     {
       name: 'companyPolicy (readCompanyPolicy)',
-      sectionPrefixes: ['6. 花费：'],
+      sectionPrefixes: ['6. 成本：'],
       setup: (h, err) => { h.deps.readCompanyPolicy = async () => { throw new Error(err) } }
     },
     {
       name: 'company budget totals (ledger.readCompanySpendTotals)',
-      sectionPrefixes: ['6. 花费：'],
+      sectionPrefixes: ['6. 成本：'],
       setup: (h, err) => {
         h.deps.readCompanyPolicy = async () => ({ budget: { dailyHardUsd: 10 } } as PelagoModelPolicy)
         h.ledger.readCompanySpendTotals.mockRejectedValue(new Error(err))
@@ -328,7 +328,7 @@ describe('company overview unread sources honesty', () => {
       { callerBotId: 'lead-a', actsForOwner: true, now: NOW },
       h1.deps
     )
-    expect(sectionBlock(r1.text, '6. 花费：')).toContain('没读到')
+    expect(sectionBlock(r1.text, '6. 成本：')).toContain('没读到')
     expect(r1.text).not.toContain('SQLITE_BUSY_SNAPSHOT_ERR')
 
     const h2 = createBaseHarness({ bots: [chief, lead, subA], departments: [deptA] })
@@ -338,7 +338,7 @@ describe('company overview unread sources honesty', () => {
       { callerBotId: 'lead-a', actsForOwner: true, now: NOW },
       h2.deps
     )
-    for (const prefix of ['4. 公司工具：', '6. 花费：', '7. 员工：']) {
+    for (const prefix of ['4. 公司工具：', '6. 成本：', '7. 员工：']) {
       const sec = sectionBlock(r2.text, prefix)
       expect(sec).toContain('没读到')
       expect(sec).not.toContain('正常')
@@ -372,7 +372,7 @@ describe('company overview unread sources honesty', () => {
     expect(res.text).toContain('3. 自动化/事件规则/工作流程（近24小时）：没读到，稍后再问一次')
     expect(res.text).toContain('4. 公司工具：没读到，稍后再问一次')
     expect(res.text).toContain('5. 模型：没读到，稍后再问一次')
-    expect(res.text).toContain('6. 花费：没读到，稍后再问一次')
+    expect(res.text).toContain('6. 成本：没读到，稍后再问一次')
     expect(res.text).not.toContain('正常')
 
     const digest = await collectOperatingDigestSnapshot(
@@ -442,7 +442,7 @@ describe('company overview unread sources honesty', () => {
       expect(res.text).toContain('3. 自动化/事件规则/工作流程（近24小时）：正常')
       expect(res.text).toContain('4. 公司工具：正常')
       expect(res.text).toContain('5. 模型：正常')
-      expect(res.text).toContain('6. 花费：今日 $0.00，昨日 $0.00；没有设预算')
+      expect(res.text).toContain('6. 成本：今日 $0.00，昨日 $0.00；没有设预算')
       expect(res.text).toContain('7. 员工：正常')
       expect(res.text).not.toContain('没读到')
       expect(readdirSync(profileDir).filter((f) => f.endsWith('.sqlite'))).toEqual([])
@@ -463,7 +463,7 @@ describe('company overview unread sources honesty', () => {
           readRestartCheckReport: async () => emptyPelagoRestartCheckReport('clean', NOW)
         }
       )
-      expect(sectionBlock(resCorrupt.text, '6. 花费：')).toContain('公司预算设置没读到')
+      expect(sectionBlock(resCorrupt.text, '6. 成本：')).toContain('公司预算设置没读到')
       expect(resCorrupt.text).not.toContain('SECRET_PARSE_ERR')
     } finally {
       pelagoOrg.dispose()

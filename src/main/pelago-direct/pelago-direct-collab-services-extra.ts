@@ -19,6 +19,7 @@ import {
   requestMatterApprovalForEmployee,
   type MatterRequestAsker
 } from '../bots/pelago-org/pelago-matter-request-ask'
+import { readRuntimeOwnerOrderWords } from '../bots/owner-named-places/owner-order-words'
 import type { OrcaRuntimeService } from '../runtime/orca-runtime'
 import {
   answerCollabDelegationQuestion,
@@ -33,6 +34,8 @@ import {
 import type { PelagoDirectCollabCaller } from './pelago-direct-collab-types'
 
 export type PelagoDirectExtraCollabServices = {
+  /** What the owner himself wrote about the work of this chat, also above it in the task it works on. */
+  readOwnerOrder?: (sessionId: string) => Promise<readonly string[]>
   askDelegationQuestion?: (
     caller: PelagoDirectCollabCaller,
     input: { delegationId?: string; questionId?: string; question: string; options?: string[] }
@@ -90,6 +93,7 @@ export function createPelagoDirectExtraCollabServices(
   requireVerifiedOwnerBot: RequireOwnerBotFn
 ): Required<PelagoDirectExtraCollabServices> {
   return {
+    readOwnerOrder: (sessionId) => readRuntimeOwnerOrderWords(runtime, sessionId),
     askDelegationQuestion: async (caller, input) =>
       askCollabDelegationQuestion(runtime, await requireVerifiedOwnerBot(runtime, caller), caller.sessionId, input),
     answerDelegationQuestion: async (caller, input) =>

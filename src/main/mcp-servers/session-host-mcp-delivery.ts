@@ -9,22 +9,14 @@ import { ORCA_MCP_SOURCE } from '../../shared/agent-session/view/agent-session-m
 import type { SessionMcpTools } from './session-mcp-tools'
 import { agentOwnMcpConfig } from './agent-own-mcp-server-names'
 import { SIGN_IN_NEEDED } from '../bots/tool-relay/bot-tool-relay-sign-in-answer'
+import { isSessionToolEntrance, noteChatToolEntrance } from '../pelago-tools/entrance/tool-entrance-chats'
 
 const delivered = new BoundedMap<string, ReadonlySet<string>>({ maxEntries: 2_000 })
-/** Chats that got Pelago's own tool entrance at their last launch, and under which name. */
-const entrances = new BoundedMap<string, string>({ maxEntries: 2_000 })
 
-/** Whether `server`, as the chat's engine names it, is Pelago's own tool entrance and no other server. */
-export function isSessionToolEntrance(sessionId: string, server: string): boolean {
-  return entrances.peek(sessionId) === server
-}
+export { isSessionToolEntrance }
 
 function noteEntrance(sessionId: string, tools: SessionMcpTools): SessionMcpTools {
-  if (tools.entrance === null) {
-    entrances.delete(sessionId)
-  } else {
-    entrances.set(sessionId, tools.entrance)
-  }
+  noteChatToolEntrance(sessionId, tools.entrance)
   return tools
 }
 

@@ -5,9 +5,11 @@ import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { useTranslate } from '@/i18n/use-translate'
 import { PelagoDeliverableFileChip } from '@/components/pelago-org/PelagoDeliverableFileChip'
+import { PelagoClaimsMarkNote } from '@/components/pelago-org/PelagoClaimsMarkNote'
 import { callRuntimeRpc } from '@/runtime/rpc/calls/runtime-rpc-call'
 import type { RuntimeClientTarget } from '../../../../../shared/remote-runtime/host-catalog/runtime-client-target'
 import type { AutomationRun } from '../../../../../shared/automations/history/automation-run'
+import { parseClaimsMark } from '../../../../../shared/ztc-bots/pelago-claims-mark'
 import { formatOwnLoginCostNotice } from './automation-usage-model'
 
 const LOCAL_TARGET: RuntimeClientTarget = { kind: 'local' }
@@ -30,7 +32,8 @@ export function AutomationRunOutcomeSection({
   const [resolved, setResolved] = useState(false)
 
   const rawNeeds = run.outcomeNeeds?.trim() ?? ''
-  const hasNeeds = run.outcome === 'needs_owner' && Boolean(rawNeeds)
+  const isAnswered = run.outcome === 'answered'
+  const hasNeeds = (run.outcome === 'needs_owner' || isAnswered) && Boolean(rawNeeds)
   const needsDisplay = hasNeeds
     ? run.outcomeFromExternalTrigger
       ? t(
@@ -40,13 +43,15 @@ export function AutomationRunOutcomeSection({
         )
       : rawNeeds
     : ''
-  const showActiveBanner = hasNeeds && isNeedsOwnerActiveToday
-  const showHistoricalNeeds = hasNeeds && !isNeedsOwnerActiveToday
+  const showActiveBanner = hasNeeds && !isAnswered && isNeedsOwnerActiveToday
+  const showHistoricalNeeds = hasNeeds && !showActiveBanner
   const hasSummary = Boolean(run.outcomeSummary?.trim())
   const hasDeliverables = Boolean(run.deliverables && run.deliverables.length > 0)
   const isOwnLoginCost = run.usage?.unavailableReason === 'engine_own_login'
 
-  if (!hasNeeds && !hasSummary && !hasDeliverables && !isOwnLoginCost) {
+  const claimsMark = parseClaimsMark(run.claimsMark)
+
+  if (!hasNeeds && !hasSummary && !hasDeliverables && !isOwnLoginCost && !claimsMark) {
     return null
   }
 
@@ -72,6 +77,7 @@ export function AutomationRunOutcomeSection({
 
   return (
     <div className="flex flex-col gap-2.5">
+      <PelagoClaimsMarkNote mark={claimsMark} />
       {showActiveBanner ? (
         <div
           role="alert"
@@ -85,7 +91,7 @@ export function AutomationRunOutcomeSection({
             />
             <div className="min-w-0 flex-1">
               <div className="font-medium text-foreground">
-                {t('automations.outcome.needsOwnerBannerTitle', 'Waiting on you today')}
+                {t('automations.outcome.needsOwnerBannerTitle', 'Needs your action today')}
               </div>
               <p className="mt-0.5 text-xs text-muted-foreground">{needsDisplay}</p>
             </div>

@@ -186,7 +186,7 @@ export async function launchMacDaemonFromStableBundle(
     (options.macLaunchdLabelSuffix || !(await recoverBlockingMacDaemonJob(options)))
   ) {
     throw new Error(
-      'A macOS terminal service from an earlier launch is still registered. Restart terminals from Settings → Manage Sessions.'
+      'A macOS terminal service from an earlier launch is still registered. Restart terminals from Settings → Terminal → Manage sessions.'
     )
   }
   // Remove the plist after bootstrap because its inherited environment may contain credentials.

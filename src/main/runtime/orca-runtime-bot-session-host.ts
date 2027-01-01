@@ -11,8 +11,11 @@ import { botLinkedSkillsFolder } from '../bots/bot-skill-projects'
 import { companyToolStates } from '../bots/pelago-company-tools/pelago-company-tool-state'
 import { botStructuredSessionWiring, type WiredBot } from '../bots/bot-structured-session-wiring'
 import { botChatJournal } from '../bots/bot-chat-reads'
+import { readCutWorkState } from '../bots/bot-cut-work'
+import { finishedJobChats } from '../bots/bot-finished-job-chats'
 import type { RuntimeStore } from './construction/runtime-store-contract'
 import type { AdmittedMessage } from '../native-chat/agent-session-wire/host/structured-agent-session-host-types'
+import type { CutWork } from '../native-chat/agent-session-wire/recovery/structured-agent-session-cut-work'
 import { isStructuredAttentionMuted } from './agent-session/lifecycle/structured-agent-session-mobile-attention'
 import { readHostBotWorkspacePlace } from '../bots/bot-workspace-place'
 import { loadedBotGroupHomeFolderIds } from '../bots/bot-group-runtime'
@@ -61,6 +64,8 @@ export abstract class OrcaRuntimeWithBotSessionHost extends OrcaRuntimeWithBots 
     installToolSignInFollowUp(runtime)
     companyToolStates().onChange(() => runtime.notifyBotsChanged?.({ kinds: ['settings'] }))
     return {
+      cutWorkState: (cut: CutWork) => readCutWorkState(runtime, cut),
+      finishedChats: (sessionIds: readonly string[]) => finishedJobChats(runtime, sessionIds),
       owedItemAttachmentUploads: (stateDirectory: string, root: string) =>
         this.botItems.owedCommentAttachmentUploads(stateDirectory, root),
       ...botStructuredSessionWiring({

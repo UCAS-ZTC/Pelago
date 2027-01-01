@@ -67,7 +67,8 @@ export type UnifiedRunOpenTarget =
     }
 
 export type UnifiedRunWaitingFor = {
-  kind: 'handle' | 'review'
+  /** resume: cut off by the end of the app, and it goes on when the owner has it resumed. */
+  kind: 'handle' | 'review' | 'resume'
   botId: string
   botName: string
 }
@@ -86,7 +87,8 @@ export type UnifiedRunItem = {
   /** Duration in ms when measurable, null otherwise. */
   durationMs: number | null
   outcome: UnifiedRunOutcome
-  /** Set on manager-issued delegations awaiting that manager's attention or review (not the owner's). */
+  /** Set on manager-issued delegations awaiting that manager's attention or review (not the owner's), and on those that
+   *  wait to be resumed. */
   waitingFor?: UnifiedRunWaitingFor
   /** Short plain-language summary, needs note, or error (scrubbed for non-owners). */
   summary?: string | null
@@ -96,6 +98,10 @@ export type UnifiedRunItem = {
   errorCode?: string
   errorParams?: Record<string, string | number>
   isTrial?: boolean
+  /** It needed the owner and was answered; its outcome is `unspecified`, because the work went on in the chat. */
+  isAnswered?: boolean
+  /** A handed-in task whose report the employee corrected before anybody accepted it. */
+  isCorrectedReport?: boolean
   cost: UnifiedRunCost
   deliverables: UnifiedRunDeliverable[]
   openTarget: UnifiedRunOpenTarget

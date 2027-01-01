@@ -1359,7 +1359,8 @@ import {
   PelagoDelegationDispatchParams,
   PelagoDelegationEscalateParams,
   PelagoDelegationListParams,
-  PelagoDelegationReportParams
+  PelagoDelegationReportParams,
+  PelagoDelegationStopPreviewParams
 } from '../ztc-bots/pelago-delegation-contract'
 import {
   PelagoDelegationAnswerParams,
@@ -1387,6 +1388,10 @@ import {
   PelagoProposalDecideParams
 } from '../ztc-bots/pelago-governance-contract'
 import { PelagoHotspotTeamProposalParams } from '../ztc-bots/pelago-hotspot-team-contract'
+import {
+  PelagoMatterDetailsParams,
+  PelagoMatterInstructParams
+} from '../ztc-bots/pelago-matter-contract'
 import {
   PelagoModelAutoRecommendParams,
   PelagoModelBotRunParams,
@@ -1786,6 +1791,7 @@ export const RPC_PARAMS_BY_METHOD = {
   'bots.delegation.questions': PelagoDelegationQuestionsListParams,
   'bots.delegation.report': PelagoDelegationReportParams,
   'bots.delegation.states': PelagoDelegationStatesParams,
+  'bots.delegation.stopPreview': PelagoDelegationStopPreviewParams,
   'bots.delegation.tallies': null,
   'bots.delete': BotDelete,
   'bots.employeeTool.run': PelagoEmployeeToolRunParams,
@@ -1836,6 +1842,8 @@ export const RPC_PARAMS_BY_METHOD = {
   'bots.list': null,
   'bots.lookAround.lookNow': BotLookNow,
   'bots.lookAround.set': BotLookAroundSet,
+  'bots.matter.details': PelagoMatterDetailsParams,
+  'bots.matter.instruct': PelagoMatterInstructParams,
   'bots.memory.edit': BotMemoryEdit,
   'bots.memory.forget': BotMemoryForget,
   'bots.memory.history': BotChat,

@@ -4,6 +4,7 @@ import { NativeChatUserBubble } from './NativeChatUserBubble'
 import { Goal } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/class-names'
+import { isRestartContinuationMessageText } from '../../../../../../shared/agent-session/lifecycle/stopping/agent-session-restart-continuation'
 import { AUTOMATION_RESULT_NOTE_COPY } from '../../../../../../shared/bots/bot-automation-result-note'
 import type { RuntimeFileOperationArgs } from '@/runtime/files/runtime-file-client-types'
 import type { NativeChatMessage } from '../../../../../../shared/native-chat/native-chat-types'
@@ -92,7 +93,8 @@ export function NativeChatUserMessageRow({
   const folded = useFoldedIntoBotRequest(from)
   // A Slack message draws its markup; copy keeps `markdown`, its readable form.
   const drawn = message.drawnMarkdown
-  if (folded) {
+  // What Pelago tells the agent after a restart is nothing the owner wrote; the note below it says what happened.
+  if (folded || (!from && isRestartContinuationMessageText(markdown))) {
     return <div ref={rowRef} hidden />
   }
   return (

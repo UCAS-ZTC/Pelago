@@ -7,7 +7,8 @@ import { meantPelagoCommands } from './pelago-cli-command-catalog'
 import { isShell } from './pelago-direct-command-nesting'
 import { reachesProtectedPlace } from './pelago-direct-command-reach'
 import { commandReadings, type ShellCommand } from './pelago-direct-command-words'
-import { type HandBackLook, type HandBackRow, plainWordRows } from './pelago-direct-hand-back-plain-words'
+import { cut, type HandBackLook, type HandBackReason, type HandBackRow, plainWordRows, serverReason } from './pelago-direct-hand-back-plain-words'
+import { pageServerVerdict } from './pelago-direct-page-server-verdict'
 import { allLookFolders, type DirectReadScope, sharedReadFolders } from './pelago-direct-plain-read'
 import { looksUpFilledInName } from './pelago-direct-program-classes'
 import { EMPLOYEE_IDENTITY_PATH_RE } from './pelago-direct-script-boundary'
@@ -23,9 +24,8 @@ const START = 'Nothing of this was run, and your owner was not asked.'
 const END =
   'If it cannot be done like that, find another way, or say in your report in one plain sentence which step was not done.'
 
-type Reason = { what: string; how: string }
+type Reason = HandBackReason
 
-const cut = (text: string): string => text.replace(/\s+/g, ' ').replace(/^(.{87}).{4,}$/, '$1...')
 const said = ({ what, how }: Reason): string => `${START} ${what} ${how} ${END}`
 
 const PASSWORDS: Reason = {
@@ -36,6 +36,9 @@ export const UNSEEN_AFTER_READING_OUTSIDE = said({
   what: 'You read outside content in this turn, so only what can be read to its end runs now, and this starts a program that cannot.',
   how: 'Do it with plain commands or your tools, or leave it for your next turn.'
 })
+const SIGN_IN = 'Signing in is for your owner alone.'
+/** What no yes opens. */
+export const CLOSED_TO_EVERYBODY: readonly string[] = [PASSWORDS.what, SIGN_IN]
 const SIGN_IN_RE =
   /\b(?:gh|glab)\s+auth\s+(?!status)|\b(?:npm|pnpm|yarn|docker|podman|az|vercel|netlify|wrangler|huggingface-cli|hf)\s+(?:login|adduser|token)\b|\b(?:gcloud\s+auth|aws\s+(?:configure|sso))\b/i
 const ENCODED_RE =
@@ -115,7 +118,7 @@ type Row = HandBackRow
 const TABLE: readonly Row[] = [
   {
     when: ({ command }) => SIGN_IN_RE.test(command),
-    what: 'Signing in is for your owner alone.',
+    what: SIGN_IN,
     how: 'Use a saved credential (`pelago bot vault list` shows them), or tell your owner in your report which sign-in is missing.'
   },
   {
@@ -254,6 +257,10 @@ function reasonOf(command: string, scope: DirectReadScope, cwd: string | undefin
       how: 'Split it into a few short commands, or save it as a script in your own folder and start that.'
     }
   }
+  const server = pageServerVerdict(command, cwd, scope)
+  if (server?.kind === 'write-again') {
+    return server
+  }
   const commands = (commandReadings(command)[0]?.commands ?? []).filter(
     ({ program }) => program !== ''
   )
@@ -276,14 +283,8 @@ export function handBackWords(
   scope: DirectReadScope
 ): string {
   if (request.action === 'exec.server') {
-    return said(
-      namesServerSecret(request.command ?? request.argsPreview)
-        ? PASSWORDS
-        : {
-            what: `Whether \`${cut(request.command ?? '')}\` only looks at the server cannot be told.`,
-            how: 'Look with plain commands and full paths, joined by && (ls, cat, wc -l, stat, cmp). Make a change in a command of its own, such as cp or mkdir.'
-          }
-    )
+    const command = request.command ?? ''
+    return said(namesServerSecret(command || request.argsPreview) ? PASSWORDS : serverReason(command))
   }
   if (request.command?.trim()) {
     return said(reasonOf(request.command.trim(), scope, request.cwd))
@@ -308,8 +309,9 @@ export function outsidePlaceWords(path: string, scope: DirectReadScope): string 
 
 /** One question for all of them, not one for each. */
 export function othersFilesWords(path: string): string {
+  const form = /^[a-z]:/i.test(path) ? `Remove-Item -LiteralPath "${path}","<the next one>"` : `rm "${path}" "<the next one>"`
   return said({
     what: `${path} is not yours alone, so your owner decides about it.`,
-    how: `Name every file you mean to delete in one shell command, and they are asked once for all: rm "${path}" "<the next one>".`
+    how: `Name every file you mean to delete in one shell command, and they are asked once for all: ${form}.`
   })
 }

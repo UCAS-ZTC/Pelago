@@ -2,6 +2,7 @@ import type { SetupTrustMismatch } from '../../worktree/create-types'
 import type { TaskSourceContext, WorkspaceRunContext } from '../../work-items/task-source-context'
 import type { AutomationRunEvent } from '../../automation-event-triggers'
 import type { AutomationTriggeredBy } from '../../bots/bot-acts-for'
+import type { PelagoClaimsMark } from '../../ztc-bots/pelago-claims-mark'
 import { AUTOMATION_RUN_FAILURE_COPY } from './automation-run-failure-copy'
 import type { AutomationRunDeliverable, AutomationRunOutcome } from './automation-run-outcome'
 
@@ -185,6 +186,8 @@ export type AutomationRun = {
   outcomeFollowupSent?: true
   /** True when the reported outcome came from an external-trigger (non-owner) turn. */
   outcomeFromExternalTrigger?: boolean
+  /** What in its result does not fit Pelago's own record; null once a later result is in order. */
+  claimsMark?: PelagoClaimsMark | null
   /** True when this run is a pre-launch trial (marked as Trial and excluded from today's achieved count). */
   trial?: true
   /** Whether this trial tested a new automation or staged edits on a live automation. */
@@ -242,4 +245,5 @@ export type AutomationDispatchResult = Pick<AutomationRun, 'handledInTurn'> & {
   deliverables?: readonly AutomationRunDeliverable[] | null
   outcomeFollowupSent?: true
   outcomeFromExternalTrigger?: boolean
+  claimsMark?: PelagoClaimsMark | null
 }

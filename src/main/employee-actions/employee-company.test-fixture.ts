@@ -18,6 +18,7 @@ import { inProcessPelagoOrg } from '../bots/pelago-org/pelago-org-ops'
 import { PelagoOrgStore } from '../bots/pelago-org/pelago-org-store'
 import { decideAndApplyPelagoProposal } from '../bots/pelago-org/pelago-proposal-decision'
 import { initOrcaProfilePaths } from '../orca-profiles/profile-storage-paths'
+import { PelagoDirectBackgroundJobRegistry } from '../pelago-direct/pelago-direct-background-promotion'
 import { createPelagoDirectExecutionGovernanceBridge } from '../pelago-direct/pelago-direct-exec-governance'
 import { PelagoDirectPromptRegistry } from '../pelago-direct/pelago-direct-prompt-registry'
 import { resetSharedFileGuardMemoryForTests } from '../pelago-direct/pelago-direct-shared-file-guard'
@@ -112,6 +113,8 @@ export async function createCompanyBench() {
   /** What an engine that runs its commands itself passes on to its model afterwards. */
   const told: string[] = []
   let turn = 1
+  /** What a chat on Pelago Direct keeps running after its turn. */
+  const jobs = new PelagoDirectBackgroundJobRegistry('chat-alice')
   const contextOf = (who: keyof typeof homes, onOtherEngine: boolean): DirectToolDispatchContext =>
     ({
       sessionId: `chat-${who}`,
@@ -136,7 +139,7 @@ export async function createCompanyBench() {
       secrets: [],
       turnScope: AGENT_JOURNAL_THREAD_SCOPE,
       webAccessPolicy: { enabled: true, allowedDomains: [], blockedDomains: [] },
-      ...(onOtherEngine ? { onOtherEngine: true } : {}),
+      ...(onOtherEngine ? { onOtherEngine: true } : { backgroundJobs: jobs }),
       pelagoDirectCollab: { readGovernancePolicy: async () => policy, executionGovernance: bridge }
     }) as unknown as DirectToolDispatchContext
 
@@ -176,11 +179,11 @@ export async function createCompanyBench() {
   }
 
   /** A command as the engine runs it: Pelago does it itself, or the engine asks, runs it and says that it ended. */
-  const run = async (engine: CompanyEngine, command: string, who: keyof typeof homes = 'alice') => {
+  const run = async (engine: CompanyEngine, command: string, who: keyof typeof homes = 'alice', cwd?: string) => {
     if (engine === 'Pelago Direct') {
-      return tool(engine, 'run_shell', { command }, who)
+      return tool(engine, 'run_shell', { command, ...(cwd === undefined ? {} : { cwd }) }, who)
     }
-    const action: EmployeeAction = { kind: 'command', command, cwd: homes[who] }
+    const action: EmployeeAction = { kind: 'command', command, cwd: cwd ?? homes[who] }
     const callId = `c${(calls += 1)}`
     const said = await desk.answer({
       sessionId: `chat-${who}`,
@@ -196,7 +199,7 @@ export async function createCompanyBench() {
     if (said.kind !== 'allow') {
       return { ran: false, text: said.kind === 'refuse' ? said.reason : said.kind }
     }
-    const { isError, text } = await runHere(command, homes[who])
+    const { isError, text } = await runHere(command, cwd ?? homes[who])
     desk.ended({
       sessionId: `chat-${who}`,
       turnId: `turn-${turn}`,
@@ -242,8 +245,10 @@ export async function createCompanyBench() {
     store,
     org,
     runtime,
+    desk,
     sheets,
     told,
+    jobs,
     run,
     tool,
     handOut,
@@ -253,6 +258,8 @@ export async function createCompanyBench() {
     setPolicy: (next: PelagoGovernancePolicy) => void (policy = next),
     setAnswer: (next: typeof answer) => void (answer = next),
     dispose: async () => {
+      jobs.disposeAll()
+      await jobs.awaitSettled()
       resetSharedFileGuardMemoryForTests()
       org.dispose()
       store.dispose()

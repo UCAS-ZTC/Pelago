@@ -17,7 +17,6 @@ vi.mock('@/components/sidebar/chrome/help-link-open', () => ({
 vi.mock('@/components/app-rail/use-pelago-rail-attention', () => ({
   usePelagoPublishedAttention: () => ({
     homeNeedsYou: 0,
-    teamPendingApprovals: 0,
     activeDelegations: 0,
     workingAgents: 0
   })

@@ -13,6 +13,9 @@ import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
 import { fillOverviewCopy } from './pelago-company-overview-copy'
 import { DELEGATION_PROGRESS_COPY, formatProgressNoteWithAge } from './pelago-delegation-progress-copy'
 import { describeJournalToolActivity } from './pelago-delegation-tool-activity'
+import { openProposalByTask, ownerWaitsBelow } from './pelago-owner-waits-below'
+import { progressToResume } from './pelago-delegation-resume-progress'
+import { readTasksToResume } from './pelago-tasks-to-resume'
 import { resolveHostDigestLocale } from './pelago-operating-digest-labels'
 
 type CachedToolActivity = {
@@ -104,21 +107,13 @@ export function computeDelegationLiveProgress(args: {
   openChildren?: readonly PelagoDelegationRecord[]
   /** Not begun yet: it builds on what these are still at work on. */
   waitsFor?: readonly string[]
+  ownerWaitBelow?: Omit<PelagoDelegationLiveProgress, 'elapsedMs'>
   toolActivity?: { note: string; updatedAt: number } | null
   scrub?: (s: string) => string
   locale?: PelagoDigestLocale
   now: number
 }): PelagoDelegationLiveProgress {
-  const {
-    delegation,
-    botNameById,
-    openUpwardQuestion,
-    pendingProposal,
-    openChildren = [],
-    waitsFor = [],
-    toolActivity,
-    now
-  } = args
+  const { delegation, botNameById, openUpwardQuestion, pendingProposal, openChildren = [], waitsFor = [], toolActivity, now } = args
   const locale = args.locale ?? 'en'
   const copy = DELEGATION_PROGRESS_COPY[locale]
   const scrub = args.scrub ?? ((s: string) => s)
@@ -165,6 +160,9 @@ export function computeDelegationLiveProgress(args: {
   const statusNote = settledStatusNote(delegation.status, copy)
   if (statusNote) {
     return { note: statusNote, updatedAt: delegation.lastActivityAt, source: 'status', elapsedMs }
+  }
+  if (args.ownerWaitBelow) {
+    return { ...args.ownerWaitBelow, elapsedMs }
   }
 
   if (waitsFor.length > 0) {
@@ -263,13 +261,14 @@ export async function enrichDelegationsWithLiveProgress(
   const locale = localeOverride ?? resolveHostDigestLocale(runtime)
   const bots: readonly Bot[] = runtime.bots?.list?.() ?? []
   const botNameById = new Map(bots.map((b) => [b.id, b.name]))
-  const [openQuestions, pendingProposals, vaultSecrets, waits] = await Promise.all([
+  const [openQuestions, pendingProposals, vaultSecrets, tasksBefore, toResume] = await Promise.all([
     runtime.pelagoOrg
       .listDelegationQuestions?.({ openOnly: true, direction: 'upward', limit: 200 })
       .catch(() => []) ?? Promise.resolve([]),
-    runtime.pelagoOrg.listProposals?.('pending', 100).catch(() => []) ?? Promise.resolve([]),
+    runtime.pelagoOrg.listProposals?.('pending', 200).catch(() => []) ?? Promise.resolve([]),
     collectActiveModelFabricVaultSecrets().catch(() => []),
-    runtime.pelagoOrg.listTaskWaits?.().catch(() => []) ?? Promise.resolve([])
+    runtime.pelagoOrg.listTaskWaits?.().catch(() => []) ?? Promise.resolve([]),
+    readTasksToResume(runtime)
   ])
   const scrub = (s: string) => scrubDirectToolText(s, vaultSecrets)
   const questionByDel = new Map<string, PelagoDelegationQuestionRecord>()
@@ -278,12 +277,9 @@ export async function enrichDelegationsWithLiveProgress(
       questionByDel.set(q.delegationId, q)
     }
   }
-  const proposalByDel = new Map<string, PelagoGovernanceProposalRecord>()
-  for (const p of pendingProposals) {
-    if (p.delegationId && !proposalByDel.has(p.delegationId)) {
-      proposalByDel.set(p.delegationId, p)
-    }
-  }
+  const proposalByDel = openProposalByTask(pendingProposals)
+  const waits = { tasks: delegations, questions: openQuestions, proposals: pendingProposals }
+  const waitsBelow = ownerWaitsBelow(waits, botNameById, locale)
   const childrenByParent = new Map<string, PelagoDelegationRecord[]>()
   for (const d of delegations) {
     if (d.parentDelegationId) {
@@ -313,13 +309,14 @@ export async function enrichDelegationsWithLiveProgress(
         openUpwardQuestion: openQ,
         pendingProposal: pendingP,
         openChildren: children,
-        waitsFor: waits.filter((one) => one.delegationId === delegation.delegationId).map(({ botId }) => botId),
+        waitsFor: tasksBefore.filter((one) => one.delegationId === delegation.delegationId).map(({ botId }) => botId),
+        ownerWaitBelow: waitsBelow.get(delegation.delegationId),
         toolActivity,
         scrub,
         locale,
         now
       })
-      return { ...delegation, liveProgress }
+      return { ...delegation, liveProgress: progressToResume(liveProgress, toResume.get(delegation.delegationId), botNameById, locale) }
     })
   )
 }

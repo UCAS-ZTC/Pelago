@@ -13,7 +13,7 @@ import {
   parsePackageInstallTarget,
   parseSystemCommandTarget
 } from './pelago-direct-boundary-targets'
-import { meantPelagoCommands } from './pelago-cli-command-catalog'
+import { meantPelagoCommands, showsWhatIsPrivate } from './pelago-cli-command-catalog'
 import { reachesProtectedPlace } from './pelago-direct-command-reach'
 import { commandReadings, type ShellCommand } from './pelago-direct-command-words'
 import type { GitPushRepoContext } from './pelago-direct-git-push-context'
@@ -152,6 +152,9 @@ function classifySingleShellCommand(
             ? { boundary: 'system', actionKind: 'system_change', destination: sys.displayTarget, destinationAliases: sys.aliases }
             : null
       }
+    }
+    if (PELAGO_CLI_PROGS.has(cmd.program) && showsWhatIsPrivate(cmd.args)) {
+      return { boundary: 'unclear', detail: { actionKind: 'unclear' }, scopeKey: null, ownerRequest: null }
     }
     if (PELAGO_CLI_PROGS.has(cmd.program) && meantPelagoCommands(cmd.args) === null) {
       const label = [cmd.program, ...cmd.args.slice(0, 2)].join(' ').trim()

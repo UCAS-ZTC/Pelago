@@ -160,7 +160,7 @@ export function createPelagoDirectCollabServices(
         input
       ),
     actOnDelegation: async (caller, input) =>
-      actOnCollabDelegation(runtime, await requireVerifiedOwnerBot(runtime, caller), input),
+      actOnCollabDelegation(runtime, await requireVerifiedOwnerBot(runtime, caller), input, caller.sessionId),
     decideApproval: async (caller, input) =>
       decideCollabApproval(runtime, await requireVerifiedOwnerBot(runtime, caller), input),
     ...createPelagoDirectExtraCollabServices(runtime, requireVerifiedOwnerBot),

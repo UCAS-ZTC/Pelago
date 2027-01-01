@@ -1,4 +1,5 @@
 // ZTC shared bot defaults schema (~/.orca/bots/_shared/defaults.json) and RPC params.
+import { TOOL_ENTRANCE_ON_BY_DEFAULT } from './pelago-tool-entrance-choice'
 import * as z from 'zod'
 import { AGENT_CHAT_PERMISSION_MODES } from '../agent-launch/permissions/agent-chat-permission-mode'
 import { BOT_AGENTS, BOT_MAX_SKILL_PROJECTS } from '../bots/bot-record-schemas'
@@ -107,6 +108,8 @@ export const ZtcSharedBotDefaultsSchema = lazyZodSchema(() =>
     combatMemoryDaytimeCatchup: z.boolean().optional().catch(undefined),
     /** Pelago's own tools as real tools for Antigravity and Codex; off: as commands only. */
     toolEntranceEnabled: z.boolean().optional().catch(undefined),
+    /** The line above was set by hand, so a new default leaves it alone; never sent, only saved. */
+    toolEntranceChosen: z.boolean().optional().catch(undefined),
     orgTerminology: PelagoOrgTerminologySchema.optional().catch(undefined)
   })
 )
@@ -135,7 +138,10 @@ export const DEFAULT_ZTC_SHARED_BOT_DEFAULTS: Required<
     | 'toolEntranceEnabled'
   >
 > &
-  Pick<ZtcSharedBotDefaults, 'defaultAgent' | 'defaultPermissionMode' | 'defaultSkillProjects'> & {
+  Pick<
+    ZtcSharedBotDefaults,
+    'defaultAgent' | 'defaultPermissionMode' | 'defaultSkillProjects' | 'toolEntranceChosen'
+  > & {
     operatingDigestSchedule: PelagoOperatingDigestSchedule
     orgTerminology: PelagoOrgTerminology
   } = {
@@ -159,7 +165,7 @@ export const DEFAULT_ZTC_SHARED_BOT_DEFAULTS: Required<
   operatingDigestSchedule: { ...DEFAULT_PELAGO_OPERATING_DIGEST_SCHEDULE },
   combatMemoryAutoEnabled: true,
   combatMemoryDaytimeCatchup: true,
-  toolEntranceEnabled: false,
+  toolEntranceEnabled: TOOL_ENTRANCE_ON_BY_DEFAULT,
   orgTerminology: { preset: DEFAULT_PELAGO_ORG_TERMINOLOGY_PRESET }
 }
 

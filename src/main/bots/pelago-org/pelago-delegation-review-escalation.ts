@@ -196,7 +196,7 @@ export async function escalateReviewToSuperiorOrOwner(args: {
       : null
     const liveHashes = await resolveLiveHashesForDelegationWake(claimed)
     const prompt = buildPelagoSuperiorWakePrompt(claimed, assigneeName, 'review_escalated', detail, {
-      useNativeCollabTools: callsPelagoTools(nextSuperior.agent),
+      useNativeCollabTools: callsPelagoTools(nextSuperior.agent, nextSuperior.chatSessionId),
       hasSuperior: targetReportsToSuperiorBot(bots, nextSuperior, departments, parentDel),
       liveHashes
     })

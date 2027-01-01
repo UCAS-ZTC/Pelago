@@ -158,6 +158,7 @@ export const MOBILE_BOT_RPC_METHODS = [
   'bots.delegation.report',
   'bots.delegation.escalate',
   'bots.delegation.action',
+  'bots.delegation.stopPreview',
   'bots.delegation.list',
   'pelago.artifacts.get',
   'pelago.artifacts.list',

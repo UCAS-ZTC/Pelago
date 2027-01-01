@@ -1,6 +1,8 @@
 // Pure layout and highlight derivations for the Company Pyramid Organization Chart.
 import type { Bot } from '../../../../shared/bot-types'
 import type { PelagoDelegationRecord } from '../../../../shared/ztc-bots/pelago-delegation-contract'
+import { isDelegationInProgress } from '../../../../shared/ztc-bots/pelago-delegation-in-progress'
+import { isTroubleOpen } from '../../../../shared/ztc-bots/pelago-owner-attention'
 import type { PelagoDepartmentRecord } from '../../../../shared/ztc-bots/pelago-department-schema'
 import { ancestorDepartmentsOf } from '../../../../shared/ztc-bots/pelago-department-tree'
 import {
@@ -10,13 +12,6 @@ import {
   type OrgTreeNode
 } from '../../../../shared/ztc-bots/pelago-org-tree'
 import type { PyramidTaskBadge } from './PelagoOrgPyramidEmployeePill'
-
-export const ACTIVE_DELEGATION_STATUSES = new Set([
-  'assigned',
-  'in_progress',
-  'rejected',
-  'stalled'
-])
 
 /** Match resolveEffectiveManager: prefer an active chief before falling back to a paused one. */
 export function resolveDisplayChiefBot(bots: readonly Bot[]): Bot | null {
@@ -35,13 +30,14 @@ export function computePyramidTaskStats(
 ): Map<string, PyramidTaskBadge> {
   const map = new Map<string, PyramidTaskBadge>()
   for (const del of delegations) {
-    if (!ACTIVE_DELEGATION_STATUSES.has(del.status)) {
+    const inProgress = isDelegationInProgress(del)
+    if (!inProgress && !(del.status === 'stalled' && isTroubleOpen(del))) {
       continue
     }
     const prev = map.get(del.assigneeBotId) ?? { active: 0, stalled: 0 }
     map.set(del.assigneeBotId, {
-      active: prev.active + 1,
-      stalled: prev.stalled + (del.status === 'stalled' ? 1 : 0)
+      active: prev.active + (inProgress ? 1 : 0),
+      stalled: prev.stalled + (inProgress ? 0 : 1)
     })
   }
   return map

@@ -22,10 +22,14 @@ Never read, edit, or build Office documents with ad-hoc shell scripts. A file yo
 
 ## Public web research
 
-Private, intranet, and localhost addresses are strictly blocked. Never use `curl` or a script to fetch web pages.
+Private, intranet, and localhost addresses are strictly blocked. Never use `curl` or a script to fetch web pages (your own page on this computer is the exception, see below).
 
 - **Native tools**: `web_search` to discover authoritative public sources, `web_fetch` to read static webpages, hosted PDF/DOCX/XLSX/PPTX documents, or dynamic JS/SPA pages (auto-rendered or `render_js: true`, archiving an unverified web snapshot with an `artifactId`). Pass that `artifact_id` to `extract_grounded` to verify claims, quotes, and numbers with character offsets and Numeric Integrity checks. Always cite exact source URLs (and `artifactId` in reports/cards).
 - **CLI commands**: `ORCA bot web search --query "<words>"` and `ORCA bot web read --url <address>`.
+
+## Showing a web page you made
+
+Start one server by itself, for this computer only, in the folder of the page: `python -m http.server 8000 --bind 127.0.0.1`, `npx serve -l tcp://127.0.0.1:3000`, `npx vite --host 127.0.0.1`. It keeps running after your turn and ends when its chat is closed. `curl -s http://127.0.0.1:8000/page.html` shows whether it answers. Write that link into your answer; your owner opens it with one click. A page that other computers can open, or a folder that is not yours, is for your owner to decide.
 
 ## Controlled built-in browser
 
@@ -33,7 +37,7 @@ Operates inside an isolated persistent browser profile separate from your owner'
 
 - **Native tools**: `browser_open`, `browser_snapshot`, `browser_click`, `browser_type`, `browser_scroll`, `browser_screenshot`.
 - **CLI commands**: `ORCA bot browser open --url <address>`, `ORCA bot browser snapshot`, `ORCA bot browser click --ref <e1>`, `ORCA bot browser type --ref <e1> --value "<text>"`, `ORCA bot browser scroll [--direction down|up|top|bottom]`, `ORCA bot browser screenshot [--out <file.png>]`.
-- **Interaction rules**: Always act through semantic refs (`e1`, `e2`, ...) returned by open/snapshot rather than raw CSS selectors. Never solve, click through, or bypass CAPTCHAs, passwords, payment fields, or OTP/MFA/login gates: tell your owner to sign in via Settings -> Shared Brain -> Controlled Web Research -> Owner Login, then continue within authorized domains.
+- **Interaction rules**: Always act through semantic refs (`e1`, `e2`, ...) returned by open/snapshot rather than raw CSS selectors. Never solve, click through, or bypass CAPTCHAs, passwords, payment fields, or OTP/MFA/login gates: tell your owner to sign in via Shared Brain -> Skills & Defaults, Owner Login, then continue within authorized domains.
 
 ## Saved services, servers, and company tools
 

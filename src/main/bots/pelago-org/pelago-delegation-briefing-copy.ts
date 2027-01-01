@@ -3,6 +3,8 @@ import type {
   PelagoDelegationRecord,
   PelagoDelegationStatus
 } from '../../../shared/ztc-bots/pelago-delegation-contract'
+import { isDelegationToResume } from '../../../shared/ztc-bots/pelago-delegation-in-progress'
+import { delegationReportReplacement } from '../../../shared/ztc-bots/pelago-delegation-correction'
 import type { ZtcCardAction } from '../../../shared/ztc-cards/ztc-card-types'
 
 export type BriefingLocale = 'en' | 'zh' | 'zh-Hant'
@@ -38,12 +40,17 @@ export const BRIEFING_CHILD_STATUS_LABELS: Record<
   rejected: ['Being changed', '修改中', '修改中'],
   failed: ['Failed', '失败', '失敗'],
   escalated: ['Asked for help', '已请上级协助', '已請上級協助'],
-  stalled: ['No progress', '太久没有进展', '太久沒有進展'],
-  canceled: ['Canceled', '已取消', '已取消']
+  stalled: ['No progress', '长时间无进展', '長時間無進展'],
+  canceled: ['Canceled', '已终止', '已終止']
 }
 
-export function childStatusLabel(status: PelagoDelegationStatus, locale: BriefingLocale): string {
-  const [en, zh, zhHant] = BRIEFING_CHILD_STATUS_LABELS[status]
+const TO_RESUME_LABEL = ['Waiting to resume', '待恢复', '待恢復'] as const
+
+export function childStatusLabel(
+  task: Pick<PelagoDelegationRecord, 'status' | 'liveProgress'>,
+  locale: BriefingLocale
+): string {
+  const [en, zh, zhHant] = isDelegationToResume(task) ? TO_RESUME_LABEL : BRIEFING_CHILD_STATUS_LABELS[task.status]
   return pickBriefingText(locale, en, zh, zhHant)
 }
 
@@ -86,12 +93,33 @@ export function buildBriefingSubtitle(
     const who =
       lp.waitingOnName ??
       pickBriefingText(locale, 'you', '你', '你')
+    const asker = lp.waitingBelowName ?? ''
     return pickBriefingText(
       locale,
-      `In progress, waiting for ${who} to answer · ${assigneeName}${elapsedSuffix}`,
-      `进行中，等${who}回答 · ${assigneeName}${elapsedSuffix}`,
-      `進行中，等${who}回答 · ${assigneeName}${elapsedSuffix}`
+      `In progress, ${asker ? `${asker} is ` : ''}waiting for ${who} to answer · ${assigneeName}${elapsedSuffix}`,
+      `进行中，${asker}等${who}回答 · ${assigneeName}${elapsedSuffix}`,
+      `進行中，${asker}等${who}回答 · ${assigneeName}${elapsedSuffix}`
     )
+  }
+  const isActive = root.status === 'assigned' || root.status === 'in_progress' || root.status === 'rejected'
+  if (isActive && lp?.source === 'waiting_approval') {
+    const approver = lp.waitingOnName ?? pickBriefingText(locale, 'your', '你', '你')
+    const approval = pickBriefingText(
+      locale,
+      approver === 'your' ? 'waiting for your approval' : `waiting for ${approver} to approve`,
+      `等${approver}审批`,
+      `等${approver}審批`
+    )
+    const asker = lp.waitingBelowName ?? ''
+    return pickBriefingText(
+      locale,
+      `In progress, ${asker ? `${asker} is ` : ''}${approval} · ${assigneeName}${elapsedSuffix}`,
+      `进行中，${asker}${approval} · ${assigneeName}${elapsedSuffix}`,
+      `進行中，${asker}${approval} · ${assigneeName}${elapsedSuffix}`
+    )
+  }
+  if (isDelegationToResume(root)) {
+    return `${childStatusLabel(root, locale)} · ${assigneeName}${childSuffix}${elapsedSuffix}`
   }
   const rev = root.revisionCount
   if (reworking) {
@@ -119,9 +147,9 @@ export function buildBriefingSubtitle(
       `退回修改中（第 ${rev} 次）· ${assigneeName}${elapsedSuffix}`
     ],
     submitted: [
-      `Waiting for you · ${assigneeName} has reported${childSuffix}`,
-      `等你验收 · ${assigneeName}已汇报${childSuffix}`,
-      `等你驗收 · ${assigneeName}已回報${childSuffix}`
+      `Waiting for your review · ${assigneeName} has reported${childSuffix}`,
+      `待你验收 · ${assigneeName}已汇报${childSuffix}`,
+      `待你驗收 · ${assigneeName}已回報${childSuffix}`
     ],
     accepted: [
       `Accepted · Completed by ${assigneeName}${childSuffix}`,
@@ -135,11 +163,11 @@ export function buildBriefingSubtitle(
     ],
     stalled: [
       `Needs a look · ${assigneeName} has made no progress for a while`,
-      `需要留意 · ${assigneeName}太久没有进展`,
-      `需要留意 · ${assigneeName}太久沒有進展`
+      `需要留意 · ${assigneeName}长时间无进展`,
+      `需要留意 · ${assigneeName}長時間無進展`
     ],
     failed: [`Failed · ${assigneeName}`, `执行失败 · ${assigneeName}`, `執行失敗 · ${assigneeName}`],
-    canceled: [`Canceled · ${assigneeName}`, `已取消 · ${assigneeName}`, `已取消 · ${assigneeName}`]
+    canceled: [`Canceled · ${assigneeName}`, `已终止 · ${assigneeName}`, `已終止 · ${assigneeName}`]
   }
   const [en, zh, zhHant] = map[root.status]
   return pickBriefingText(locale, en, zh, zhHant)
@@ -178,6 +206,7 @@ export function buildBriefingActions(input: {
         : []
   const activeCodes = allCodes.filter((cd) => !cd.mergedIntoBranch && !cd.worktreeRemoved)
   const actions: ZtcCardAction[] = []
+  const standing = delegationReportReplacement(root)
   for (let i = 0; i < Math.min(3, activeCodes.length); i += 1) {
     const cd = activeCodes[i]!
     const safeBranch = scrub(cd.branch).slice(0, 180)
@@ -209,7 +238,11 @@ export function buildBriefingActions(input: {
         variant: activeCodes.length > 0 ? 'secondary' : 'default',
         kind: 'delegation_decision',
         delegationId: root.delegationId,
-        decision: 'accept'
+        decision: 'accept',
+        // The click accepts the report this card shows, not one that came in since.
+        ...(standing
+          ? { payload: { reportVersion: standing.version, correctedAt: standing.replacedAt } }
+          : {})
       },
       {
         id: 'reject-delegation',

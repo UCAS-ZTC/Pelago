@@ -42,7 +42,7 @@ function isRestartContinuationItem(
   return text !== null && isRestartContinuationMessageText(text)
 }
 
-function mailNoticeMessageIds(messages: readonly AgentJournalRenderItem[]): string[] {
+export function mailNoticeMessageIds(messages: readonly Pick<AgentJournalRenderItem, 'body'>[]): string[] {
   const ids: string[] = []
   for (const item of messages) {
     if (item.body.kind !== 'message') {

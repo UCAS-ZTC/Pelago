@@ -1,8 +1,11 @@
 // Batch Complete / Fail-Fast Aborted prompt builder for Pelago delegations.
 import { fenceQuotedText, inlineUntrusted } from '../../../shared/quoted-text-fence'
+import { openPartsOf } from '../../../shared/ztc-bots/pelago-matter-stop-contract'
 import type { PelagoDelegationRecord } from '../../../shared/ztc-bots/pelago-delegation-contract'
 import { BOT_ORCA_CLI } from '../bot-preamble'
+import { openPartsLine } from './pelago-matter-open-parts'
 import { formatCodeDeliveryPromptLines } from './pelago-code-delivery-summary'
+import { correctedRowLines } from './pelago-delegation-correction-prompts'
 import {
   DELEGATION_BATCH_INLINE_SUMMARY_CHARS,
   parseDelegationDeliverables
@@ -23,7 +26,8 @@ export function formatDelegationDeliverableRefLines(
   const { artifactIds, deliverablePaths, fullReportPath, codeDeliveries } =
     parseDelegationDeliverables(delegation.resultJson)
   const files = [...new Set([...deliverablePaths, ...(fullReportPath ? [fullReportPath] : [])])]
-  const lines: string[] = []
+  const openParts = openPartsOf(delegation.resultJson)
+  const lines: string[] = openParts.length > 0 ? [`${indent}Note: ${openPartsLine(openParts)}.`] : []
   for (const cd of codeDeliveries) {
     lines.push(...formatCodeDeliveryPromptLines(cd, indent))
   }
@@ -155,6 +159,7 @@ export function buildPelagoBatchCompletePrompt(
     return [
       `- **${item.delegationId}** (${who} · ${tag}): ${inlineUntrusted(item.title)}`,
       fenceQuotedText(bodyText),
+      ...(item.status === 'submitted' ? correctedRowLines(item, Boolean(options?.useNativeCollabTools)) : []),
       ...refLines
     ].join('\n')
   })

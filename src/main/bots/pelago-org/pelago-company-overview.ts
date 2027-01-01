@@ -102,7 +102,8 @@ export async function collectCompanyOverview(
       activeDelegationsOnly: true,
       pipelineRunLimit: 50,
       includeCards: false,
-      includeFinops: false
+      includeFinops: false,
+      includeOpenCounts: false
     }),
     readOverviewAuxSources(runtime, deps),
     (deps.readVaultSecrets?.() ?? collectAllPelagoCredentialVaultSecrets()).catch(() => [] as string[]),

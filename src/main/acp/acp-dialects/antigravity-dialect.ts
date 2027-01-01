@@ -1,4 +1,4 @@
-import { toolEntranceToolOf } from '../../../shared/ztc-bots/pelago-tool-entrance'
+import { toolEntranceCallOf } from '../../../shared/ztc-bots/pelago-tool-entrance'
 import { z } from 'zod'
 import { lazyZodSchema } from '../../../shared/schema/lazy-zod-schema'
 import { legacyAgentSessionQuestionAnswers } from '../../../shared/agent-session/requests/prompts/agent-session-question-answer'
@@ -160,8 +160,7 @@ const commandSchema = lazyZodSchema(() => z.looseObject({ command: z.string().mi
 
 function pelagoToolCall(rawInput: unknown): { tool: string; args: unknown } | null {
   const call = mcpCallSchema.safeParse(rawInput).data
-  const tool = call ? toolEntranceToolOf(call.ServerName, call.ToolName) : null
-  return tool ? { tool, args: call?.Arguments ?? {} } : null
+  return call ? toolEntranceCallOf(call.ServerName, call.ToolName, call.Arguments ?? {}) : null
 }
 
 /** agy's own title is the bare command, or "MCP Tool list_orders" without the server or what it is asked. */
@@ -337,7 +336,7 @@ export const ANTIGRAVITY_ACP_DIALECT: AcpDialect = {
 // agy answers "Authentication required" alone; on Orca's home it couldn't use the saved method
 // (a key, gcloud, or agy's Google login for Enterprise), so the notice points where that is set.
 const ORCA_HOME_SIGN_IN =
-  "agy couldn't sign in with this chat's sign-in method. Check it under Settings → Accounts → Antigravity."
+  "agy couldn't sign in with this chat's sign-in method. Check it under Settings → AI Provider Accounts → Antigravity."
 
 /** agy running on Orca's home (any method but a Google account): Sign in opens Settings. */
 export const ANTIGRAVITY_AGY_ORCA_HOME_DIALECT: AcpDialect = {

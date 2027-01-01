@@ -277,11 +277,11 @@ describe('Third answer on approval sheets ("Don\'t ask about this again")', () =
   })
 })
 
-describe('Allowed without asking list ("你放行过的事")', () => {
+describe('Permissions granted list ("授权记录")', () => {
   it('shows empty explanation when nothing is allowed and renders every kind with narrow layout classes', async () => {
     const { container } = render(<PelagoStandingPermissionsCard target={{ kind: 'local' }} />)
     await waitFor(() => expect(mocks.rpc).toHaveBeenCalledWith({ kind: 'local' }, 'bots.standing.list', {}))
-    const trigger = screen.getByRole('button', { name: /Allowed without asking/ })
+    const trigger = screen.getByRole('button', { name: /Permissions granted/ })
     expect(trigger.textContent).toContain('0')
     expect(trigger.getAttribute('aria-expanded')).toBe('false')
 
@@ -326,7 +326,7 @@ describe('Allowed without asking list ("你放行过的事")', () => {
     render(<PelagoStandingPermissionsCard target={{ kind: 'local' }} defaultOpen />)
     await waitFor(() => expect(screen.getByText('Run commands and scripts in their own folder')).toBeTruthy())
 
-    expect(screen.getByRole('button', { name: /Allowed without asking/ }).textContent).toContain('5')
+    expect(screen.getByRole('button', { name: /Permissions granted/ }).textContent).toContain('5')
     expect(screen.getByText('Mei')).toBeTruthy()
     expect(screen.getAllByText('All employees')).toHaveLength(4)
     expect(screen.getByText('Use “create_issue” in “Linear”')).toBeTruthy()
@@ -373,7 +373,7 @@ describe('Allowed without asking list ("你放行过的事")', () => {
       screen.getByRole('button', { name: 'Take back: Mei — Run commands and scripts in their own folder' })
     )
     await waitFor(() => expect(screen.queryByText('Mei')).toBeNull())
-    expect(screen.getByRole('button', { name: /Allowed without asking/ }).textContent).toContain('1')
+    expect(screen.getByRole('button', { name: /Permissions granted/ }).textContent).toContain('1')
     expect(screen.getByRole('status').textContent).toContain(
       'Taken back. Pelago will ask you about this again.'
     )
@@ -423,14 +423,14 @@ describe('Allowed without asking list ("你放行过的事")', () => {
       />
     )
     await waitFor(() => {
-      const btn = screen.getByRole('button', { name: /Allowed without asking/ })
+      const btn = screen.getByRole('button', { name: /Permissions granted/ })
       expect(btn.textContent).toContain('1')
       expect(btn.getAttribute('aria-expanded')).toBe('true')
     })
 
     items = [makePermission({ id: 'p-live' }), makePermission({ id: 'p-second', bot: null })]
     act(() => emitBotsChangedWindowEvent('local', { kinds: ['settings'] }))
-    await waitFor(() => expect(screen.getByRole('button', { name: /Allowed without asking/ }).textContent).toContain('2'))
+    await waitFor(() => expect(screen.getByRole('button', { name: /Permissions granted/ }).textContent).toContain('2'))
   })
 })
 
@@ -472,7 +472,7 @@ describe('Governance policy copy & employee profile standing link', () => {
       ]
     })
     render(<PelagoEmployeeStandingLink botId="mei" target={{ kind: 'local' }} onOpen={onOpen} />)
-    const link = await screen.findByRole('button', { name: '2 allowed without asking' })
+    const link = await screen.findByRole('button', { name: '2 permissions granted' })
     fireEvent.click(link)
     expect(onOpen).toHaveBeenCalledTimes(1)
   })

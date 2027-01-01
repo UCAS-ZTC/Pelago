@@ -486,7 +486,7 @@ describe('[P0-8] Plan A Settings Alignment across Accounts, Stats, Agents, Chat,
       expect(screen.getByText('42')).toBeTruthy()
     })
     expect(mocks.fetchFinops).toHaveBeenCalledWith(
-      { windowDays: 7, scope: 'all', includeRecentRoutes: true },
+      { period: 'week', scope: 'company', includeRecentRoutes: true },
       { kind: 'local' }
     )
     // Total tokens includes input (120k) + output (30k) + cacheRead (15k) = 165.0k (P2-44).
@@ -500,10 +500,10 @@ describe('[P0-8] Plan A Settings Alignment across Accounts, Stats, Agents, Chat,
     expect(screen.queryByTestId('usage-provider-select')).toBeNull()
 
     // Switch window to 30d triggers real FinOps reload.
-    fireEvent.click(screen.getByRole('button', { name: '30d' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Last 30 days' }))
     await waitFor(() => {
       expect(mocks.fetchFinops).toHaveBeenCalledWith(
-        { windowDays: 30, scope: 'all', includeRecentRoutes: true },
+        { period: 30, scope: 'company', includeRecentRoutes: true },
         { kind: 'local' }
       )
     })

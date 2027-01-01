@@ -9,6 +9,7 @@ import type { ZtcSharedRuntimeTarget } from '@/components/settings/bots/ztc-shar
 import { useTranslate } from '@/i18n/use-translate'
 import { getAgentLabel } from '@/lib/agent-catalog/agent-catalog'
 import { cn } from '@/lib/class-names'
+import { openModelRoutingCenter } from '@/components/settings/navigation/open-model-routing-center'
 import { useAppStore } from '@/store/index'
 import { isExternalAgentVisibleInPelago } from '../../../../../../../shared/agent-launch/catalog/pelago-external-agent-policy'
 import type { BotAgent } from '../../../../../../../shared/bot-types'
@@ -160,9 +161,7 @@ export function PelagoModelFabricInlineSection({
           type="button"
           onClick={() => {
             onClose?.()
-            const store = useAppStore.getState()
-            store.openSettingsTarget({ pane: 'models', repoId: null })
-            store.openSettingsPage()
+            openModelRoutingCenter()
           }}
           className="flex w-full items-center justify-between gap-2 rounded-md px-1.5 py-1 text-left text-2xs font-medium text-muted-foreground transition-colors hover:bg-muted/50 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >

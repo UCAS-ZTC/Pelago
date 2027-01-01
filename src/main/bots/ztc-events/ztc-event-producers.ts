@@ -1,10 +1,7 @@
 // Thin producer hooks wiring Orca automations, bot turns, workers, git, and PR checks into ZtcEventEngine.
 import { structuredAgentSessionStartFailureRowIdentity } from '../../../shared/agent-session/failures/structured-agent-session-start-failure-row-key'
 import { agentJournalItemKey } from '../../../shared/agent-session/journal/agent-session-journal-item-key'
-import type {
-  AgentJournalRenderItem,
-  AgentJournalSnapshot
-} from '../../../shared/agent-session/journal/agent-session-journal-types'
+import type { AgentJournalRenderItem, AgentJournalSnapshot } from '../../../shared/agent-session/journal/agent-session-journal-types'
 import type { Bot } from '../../../shared/bot-types'
 import { BoundedMap } from '../../../shared/collections/bounded-map'
 import { isFinalAutomationRunStatus } from '../../../shared/automations/history/automation-run'
@@ -13,6 +10,7 @@ import {
   botTurnFailureText,
   isBotGroupMemberSession
 } from '../../../shared/bots/bot-group'
+import { botTurnLastWords } from '../../../shared/bots/bot-turn-last-words'
 import type { Repo } from '../../../shared/repository/repo-types'
 import type { AutomationService } from '../../automations/automation-service'
 import type { TurnEndedVerdict } from '../../native-chat/agent-session-wire/structured-agent-session-turn-context'
@@ -114,7 +112,9 @@ export function emitBotTurnEndedToZtcEvents(
   runtime: OrcaRuntimeService,
   sessionId: string,
   turnId: string,
-  ended?: TurnEndedVerdict
+  ended?: TurnEndedVerdict,
+  /** Said in place of what the chat says, when more is known about the failure. */
+  failureText?: string
 ): void {
   const bot = resolveBotForZtcEventSession(runtime, sessionId, undefined)
   if (!bot) {
@@ -124,6 +124,7 @@ export function emitBotTurnEndedToZtcEvents(
   void Promise.resolve()
     .then(async () => {
       let assistantText: string | undefined
+      let turnText: string | undefined
       let userInitiated = false
       let work: WorkTurnFacts = {}
       try {
@@ -152,7 +153,8 @@ export function emitBotTurnEndedToZtcEvents(
             )
           : []
         const reply = botGroupCompletedReply(turnItems)
-        assistantText = reply?.full ?? reply?.text ?? undefined
+        turnText = reply?.full
+        assistantText = reply ? (botTurnLastWords(turnItems) ?? undefined) : undefined
         if (
           !assistantText &&
           (outcome !== 'success' ||
@@ -166,12 +168,14 @@ export function emitBotTurnEndedToZtcEvents(
       } catch {
         // Optional text extraction; Tier 1 explicit return & Tier 3 metadata still run.
       }
+      assistantText = failureText ?? assistantText
       runtime.ztcEvents.onBotTurnFinished({
         botId: bot.id,
         sessionId,
         turnId,
         outcome,
         assistantText,
+        turnText,
         userInitiated,
         ...work
       })

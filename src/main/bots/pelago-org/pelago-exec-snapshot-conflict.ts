@@ -18,6 +18,7 @@ import {
   canonicalAcrossWsl
 } from '../../pelago-direct/pelago-direct-path-primitives'
 import { assertNoSymlinkBetween } from '../../pelago-direct/pelago-direct-path-sandbox'
+import { isOrdinaryDatabaseFile } from '../../pelago-direct/pelago-direct-database-names'
 import { hasSensitiveExternalRelativePath } from '../../pelago-direct/pelago-direct-readonly-allowlist'
 import { hasProtectedWritableExternalPath } from '../../pelago-direct/pelago-direct-writable-allowlist'
 import { isForbiddenOwnerNamedWritePath } from '../owner-named-places/owner-named-write-policy'
@@ -101,7 +102,8 @@ export async function validateFileRollbackContext(
     !relPosix ||
     relPosix.startsWith('..') ||
     hasProtectedWritableExternalPath(relPosix) ||
-    hasSensitiveExternalRelativePath(relPosix)
+    (hasSensitiveExternalRelativePath(relPosix) &&
+      !(/^(?:bot_workspace|shared_deliverable)$/.test(before.zoneKind) && isOrdinaryDatabaseFile(relPosix)))
   ) {
     throw new InvalidArgumentError(`Refusing rollback on protected or sensitive path "${relPosix}".`)
   }

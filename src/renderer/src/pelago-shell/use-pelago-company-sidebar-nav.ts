@@ -18,7 +18,6 @@ export function usePelagoCompanySidebarNav({
   activeBotId,
   resolvedActiveGroupId,
   homeNeedsYou,
-  teamPendingApprovals,
   stableWorkingBots,
   flatSortedBots,
   shortcutsEnabled,
@@ -34,7 +33,6 @@ export function usePelagoCompanySidebarNav({
   activeBotId: string | null
   resolvedActiveGroupId: string | null
   homeNeedsYou: number
-  teamPendingApprovals: number
   stableWorkingBots: readonly Bot[]
   flatSortedBots: readonly Bot[]
   shortcutsEnabled: boolean
@@ -87,7 +85,7 @@ export function usePelagoCompanySidebarNav({
         label: t('pelago.nav.organization', 'Organization'),
         icon: Network,
         active: isOrg,
-        badge: teamPendingApprovals > 0 ? teamPendingApprovals : null,
+        badge: homeNeedsYou > 0 ? homeNeedsYou : null,
         onClick: () => runNav((s) => s.openZtcDashboardPage('org'), onAfterNavigate)
       },
       {
@@ -138,7 +136,6 @@ export function usePelagoCompanySidebarNav({
     resolvedActiveGroupId,
     runNav,
     t,
-    teamPendingApprovals,
     ztcSection,
     ztcSharedHubTab
   ])

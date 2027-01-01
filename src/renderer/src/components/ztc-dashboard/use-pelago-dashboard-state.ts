@@ -22,6 +22,7 @@ import {
   readDashboardFilters,
   writeDashboardFilters
 } from './pelago-dashboard-session-storage'
+import { showConnectedToolRequest } from '../settings/navigation/open-connected-tools-page'
 import { showHomeCardsRequest } from './pelago-home-requests'
 import { usePelagoHostSelection } from './use-pelago-host-selection'
 import { removeZtcCard, useZtcCards } from './ztc-cards-client'
@@ -94,7 +95,10 @@ export function usePelagoDashboardState(section: ZtcDashboardSection) {
     setSearch(nextFilters.search)
     setShowOverview(nextFilters.showOverview)
     setActiveDrillDown(null)
-    setMcpSubPage(null)
+    // A tool asked for on the new computer stays; one of the old computer goes.
+    const { target } = activeHost
+    const environmentId = target.kind === 'environment' ? target.environmentId : null
+    setMcpSubPage((page) => (page?.host === environmentId ? page : null))
   }
 
   useEffect(() => {
@@ -102,6 +106,21 @@ export function usePelagoDashboardState(section: ZtcDashboardSection) {
   }, [activeHost.hostId, ownerFilter, search, showOverview, tagFilter])
 
   useEffect(() => showHomeCardsRequest.listen(() => setShowOverview(false)), [])
+  useEffect(
+    () =>
+      showConnectedToolRequest.listen(({ serverId, environmentId }) =>
+        setMcpSubPage(
+          serverId
+            ? {
+                id: serverId,
+                title: t('settings.mcpServers.serverFallbackTitle', 'MCP server'),
+                host: environmentId
+              }
+            : null
+        )
+      ),
+    [t]
+  )
 
   const botNameById = useMemo(() => new Map(bots.map((bot) => [bot.id, bot.name])), [bots])
   const chiefBot = useMemo(

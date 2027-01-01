@@ -16,6 +16,7 @@ import {
 } from '../../../../../shared/automations/automation-chat-row'
 import { NativeChatMarkdown } from '../markdown/NativeChatMarkdown'
 import { NativeChatCodeBlock } from '../markdown/code/NativeChatCodeBlock'
+import { PelagoClaimsMarkNote } from '@/components/pelago-org/PelagoClaimsMarkNote'
 import { PelagoDeliverableFileChip } from '@/components/pelago-org/PelagoDeliverableFileChip'
 import {
   AutomationOutcomeBadge,
@@ -151,10 +152,15 @@ export function NativeChatAutomationResultRow({
             className="mb-2 rounded-md border border-border bg-muted/40 px-2.5 py-1.5 text-xs text-foreground"
           >
             <span className="font-medium text-status-warning-text">
-              {t('automations.outcome.needsOwner', 'Needs you')}
+              {t('automations.outcome.needsOwner', 'Needs your action')}
             </span>
             {': '}
             <span>{note.outcomeNeeds}</span>
+          </div>
+        ) : null}
+        {note.claimsMark ? (
+          <div className="mb-2">
+            <PelagoClaimsMarkNote mark={note.claimsMark} />
           </div>
         ) : null}
         <NativeChatMarkdown

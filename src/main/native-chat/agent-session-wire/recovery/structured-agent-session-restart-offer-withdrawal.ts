@@ -1,6 +1,7 @@
 // Compare accepted messages to the saved cursor across handle closes; persist independent proven starts.
 // Reads/replays and the offer’s own continuation/start never withdraw it.
 
+import type { AgentSessionJournalReads } from '../../agent-session-journal/journal-reads'
 import type { AgentSessionRecoveryCapsule } from '../../../runtime/agent-session/records/agent-session-recovery-capsule'
 import type { AgentSessionResumeMarker } from '../../../../shared/agent-session/lifecycle/resume/agent-session-resume-marker'
 import type { AgentJournalSubmission } from '../../../../shared/agent-session/journal/agent-session-journal-types'
@@ -20,6 +21,8 @@ export type StructuredAgentSessionRestartOfferSession = Pick<
 
 export function createStructuredAgentSessionRestartOfferWithdrawal(deps: {
   sessions: ReadonlyMap<string, StructuredAgentSessionRestartOfferSession>
+  /** The saved chat of one nobody opened yet, so that a list counts what a click would find; null when it has none. */
+  savedReads: (sessionId: string) => Promise<Pick<AgentSessionJournalReads, 'restartProgress'> | null>
   capsule?: Pick<AgentSessionRecoveryCapsule, 'dismiss'>
   logger: StructuredAgentSessionLogger
   now: () => number
@@ -30,12 +33,13 @@ export function createStructuredAgentSessionRestartOfferWithdrawal(deps: {
     marker: AgentSessionResumeMarker,
     counts: (submission: AgentJournalSubmission) => boolean
   ): Promise<boolean> => {
-    const session = deps.sessions.get(marker.sessionId)
     const taken = marker.journalCursor
-    if (!session || !taken) {
+    if (!taken) {
       return false
     }
-    const progress = await session.journal.reads.restartProgress(taken)
+    const reads =
+      deps.sessions.get(marker.sessionId)?.journal.reads ?? (await deps.savedReads(marker.sessionId).catch(() => null))
+    const progress = await reads?.restartProgress(taken)
     return (
       progress !== undefined &&
       (progress.epoch !== taken.epoch ||
@@ -47,9 +51,6 @@ export function createStructuredAgentSessionRestartOfferWithdrawal(deps: {
 
   const movedOn = async (marker: AgentSessionResumeMarker): Promise<boolean> => {
     const session = deps.sessions.get(marker.sessionId)
-    if (!session) {
-      return false
-    }
     // Own queued/rejected continuations allow retry; handover may have delivered despite no answer.
     const accepted = await sentSince(
       marker,
@@ -61,9 +62,9 @@ export function createStructuredAgentSessionRestartOfferWithdrawal(deps: {
     )
     // Require proven startup and its immutable opening-send identity, even after rejection.
     const started =
-      session.child?.phase === 'ready'
+      session?.child?.phase === 'ready'
         ? session.child
-        : session.lastEndedChild?.duringStartup === false
+        : session?.lastEndedChild?.duringStartup === false
           ? session.lastEndedChild
           : undefined
     return (
@@ -76,6 +77,9 @@ export function createStructuredAgentSessionRestartOfferWithdrawal(deps: {
   return {
     movedOn,
     /** A provider-accepted message since the restart, unlike movedOn's admitted-but-unanswered sends, settles a failure. */
+    /** Its work was stopped: nobody gave it up by hand, so nobody is told, and the same cut is not offered again. */
+    withdraw: async (sessionIds: readonly string[]): Promise<number> =>
+      (await deps.enqueue(async () => deps.capsule?.dismiss(sessionIds, deps.now())))?.count ?? 0,
     deliveredSince: (marker: AgentSessionResumeMarker): Promise<boolean> =>
       sentSince(marker, (submission) => submission.dispatchState === 'accepted'),
     /** Retire offer/failure after independent proven startup; failures log without blocking. */

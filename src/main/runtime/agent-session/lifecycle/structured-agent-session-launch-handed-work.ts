@@ -28,6 +28,23 @@ export type HandedWorkLaunchContinuationDeps = {
   onFailed?: (sessionIds: readonly string[]) => void
 }
 
+/** Ends what a kept agent still does when its work was stopped. A stop that the end of the app cut short is finished
+ *  first; its records say what was stopped. */
+export async function endStoppedWorkOfKept(
+  deps: {
+    handedWork?: Pick<HandedWorkLaunchContinuationDeps, 'waitUntilReady'>
+    endStoppedWork?: (sessionId: string) => Promise<void>
+  },
+  sessionId: string
+): Promise<void> {
+  try {
+    await deps.handedWork?.waitUntilReady()
+    await deps.endStoppedWork?.(sessionId)
+  } catch (error) {
+    console.warn('[agent-session] ending stopped work of a kept chat agent failed', error)
+  }
+}
+
 type HandedWorkLaunchResult = {
   continued: ReadonlySet<string>
   handedOff: ReadonlySet<string>

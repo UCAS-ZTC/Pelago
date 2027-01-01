@@ -136,6 +136,34 @@ function coerceSafeScalarValue(key: string, value: unknown, prop: JsonSchemaNode
   return value
 }
 
+/** A list written as text that swallowed the fields behind it: `options: '[...], "question": "..."'`. The fields come
+ *  back to their places only when the tool knows each of them, none is given already and none carries a risk. */
+function unfoldSwallowedFields(
+  key: string,
+  text: string,
+  properties: Record<string, JsonSchemaNode>,
+  given: Record<string, unknown>
+): Record<string, unknown> | null {
+  const body = text.trim()
+  if (!body.startsWith('[')) {
+    return null
+  }
+  for (const whole of [`{${JSON.stringify(key)}:${body}}`, `{${JSON.stringify(key)}:${body}`]) {
+    try {
+      const parsed = JSON.parse(whole) as Record<string, unknown>
+      const others = Object.keys(parsed).filter((one) => one !== key)
+      return Array.isArray(parsed[key]) &&
+        !hasForbiddenJsonKey(parsed) &&
+        others.every((one) => Object.hasOwn(properties, one) && !Object.hasOwn(given, one) && !isHighRiskToolParameter(one))
+        ? parsed
+        : null
+    } catch {
+      // Not written like that.
+    }
+  }
+  return null
+}
+
 function findSafeCanonicalKey(
   rawKey: string,
   properties: Record<string, JsonSchemaNode>,
@@ -206,6 +234,18 @@ export function repairDirectToolArgsAgainstSchema(
       notes.push(`renamed "${key}" -> "${target}"`)
     } else {
       healed[key] = value
+    }
+  }
+
+  for (const [key, value] of Object.entries(healed)) {
+    const isList = typeof value === 'string' && !isHighRiskToolParameter(key) && collectSchemaTypes(properties[key]).has('array')
+    const unfolded = isList && coerceSafeScalarValue(key, value, properties[key]!) === value
+      ? unfoldSwallowedFields(key, value, properties, healed)
+      : null
+    if (unfolded) {
+      Object.assign(healed, unfolded)
+      changed = true
+      notes.push(`took apart "${key}"`)
     }
   }
 

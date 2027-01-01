@@ -18,7 +18,7 @@ import { cancelledJournalPromptBody } from '../../../native-chat/agent-session-j
 import type { CodexTurnOrdinals } from './codex-turn-ordinals'
 import type { CodexStructuredItemStreams } from '../items/codex-structured-item-stream-contracts'
 import type { CodexStructuredSessionEvent } from '../session-lifecycle/codex-structured-session-state'
-import { codexCommandOutlivesTurn } from '../items/codex-command-lifecycle'
+import { codexCommandOutlivesTurn, codexCommandRunsOn } from '../items/codex-command-lifecycle'
 import { codexTurnLifecycleIdentity } from './codex-structured-journal-translation-turns'
 import { agentJournalTurnBody as codexTurnLifecycleBody } from '../../../../shared/agent-session/lifecycle/records/agent-session-turn-record'
 import { appendCodexLifecycleMutations } from './codex-structured-journal-sink'
@@ -129,7 +129,10 @@ export function settleCodexJournalTurn(input: {
     if (active.threadId !== input.threadId || active.turnId !== input.turnId) {
       continue
     }
-    if (codexCommandOutlivesTurn(active.item)) {
+    if (
+      codexCommandOutlivesTurn(active.item) ||
+      (input.turnEnd === 'completed' && codexCommandRunsOn(active.threadId, active.item))
+    ) {
       continue
     }
     const body = interruptedCodexItemBody(active, input.streams, {

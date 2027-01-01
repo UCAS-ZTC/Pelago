@@ -76,7 +76,7 @@ const ACTION_NEG_STEMS: Partial<Record<PelagoBoundaryActionKind, string>> = {
   lasting_delete: '(?:\\u5220|\\u522a|\\u6e05\\u7a7a|\\u6e05\\u9664|\\u79fb\\u9664|\\u9500\\u6bc1|\\u92b7\\u6bc0|\\u4e22\\u5f03|\\u4e1f\\u68c4|\\b(?:delete|remove|rm|wipe|purge|erase|drop|discard)\\b)',
   install_package: '(?:\\u5b89\\u88c5|\\u5b89\\u88dd|\\u88c5|\\u88dd|\\u5f15\\u5165|\\u5347\\u7ea7|\\u5347\\u7d1a|\\b(?:install|upgrade)\\b)',
   server_change:
-    '(?:\\u590d\\u5236|\\u8907\\u88fd|\\u62f7|\\u4f20|\\u50b3|\\u653e|\\u79fb|\\u6539|\\u5efa|\\u91cd\\u542f|\\u91cd\\u555f|\\b(?:copy|upload|put|send|move|rename|restart|create)\\b)',
+    '(?:\\u590d\\u5236|\\u8907\\u88fd|\\u62f7|\\u4f20|\\u50b3|\\u653e|\\u79fb|\\u6539|\\u5efa|\\u91cd\\u542f|\\u91cd\\u555f|\\u5220|\\u522a|\\u6e05|\\b(?:copy|upload|put|send|move|rename|restart|create|delete|remove)\\b)',
   system_change: '(?:\\u91cd\\u542f|\\u91cd\\u555f|\\u505c\\u6b62|\\u6740|\\u6bba|\\u5173\\u95ed|\\u95dc\\u9589|\\b(?:restart|stop|kill)\\b)'
 }
 

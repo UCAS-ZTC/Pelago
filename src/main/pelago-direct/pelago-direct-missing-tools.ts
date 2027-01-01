@@ -20,7 +20,7 @@ const label = (tool: Pick<MissingTool, 'name' | 'title'>): string =>
   sanitizeMcpSingleLineLabel(tool.title === tool.name ? tool.name : `${tool.title} (${tool.name})`, 100)
 
 const sayWhy = (tool: MissingTool): string =>
-  `"${label(tool)}" ${toolReachEnglish(tool.reach)}. ${toolReachNextStep(tool.reach, { isOwnerTold: tool.serverId !== null })}`
+  `"${label(tool)}" ${toolReachEnglish(tool.reach, { joinsTurn: true })}. ${toolReachNextStep(tool.reach, { isOwnerTold: tool.serverId !== null, joinsTurn: true })}`
 
 const textsOf = (value: unknown): string[] =>
   Array.isArray(value) ? value.filter((entry): entry is string => typeof entry === 'string') : []
@@ -56,7 +56,7 @@ export async function answerToolSearch(ctx: Context, args: Record<string, unknow
   }
   const listsOwn = textsOf(args.categories).some((category) => category.trim().toLowerCase() === 'mcp')
   return listsOwn
-    ? [found, `Not there now: ${missing.map((tool) => `${label(tool)}: ${toolReachEnglish(tool.reach)}`).join(' | ')}. Name one to have it tried again.`].join('\n')
+    ? [found, `Not there now: ${missing.map((tool) => `${label(tool)}: ${toolReachEnglish(tool.reach, { joinsTurn: true })}`).join(' | ')}. Name one to have it tried again.`].join('\n')
     : found
 }
 

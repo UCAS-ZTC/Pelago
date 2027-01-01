@@ -4,6 +4,7 @@ import type {
   PelagoPipelineRun,
   PelagoPipelineStepExecution
 } from '../../../shared/ztc-bots/pelago-pipeline-contract'
+import { CLAIMS_MARK_KEY, joinClaimsMarks, parseClaimsMark } from '../../../shared/ztc-bots/pelago-claims-mark'
 import { filePathsNamedIn } from '../../../shared/ztc-bots/pelago-workflow-file-paths'
 import {
   WORKFLOW_REPORT_MAX_FILES,
@@ -81,6 +82,9 @@ export async function workflowRunReport(
   const proseFiles = await filesNamedIn(answers)
   const stepWrittenFiles = extractPipelineStepWrittenFiles(steps)
   const files = [...new Set([...proseFiles, ...stepWrittenFiles])].slice(0, WORKFLOW_REPORT_MAX_FILES)
+  // Of a step that was done again only its last round counts.
+  const lastRounds = new Map(steps.filter(({ nodeKind }) => nodeKind === 'agent_step').map((step) => [step.nodeId, step]))
+  const claimsMark = joinClaimsMarks([...lastRounds.values()].map(({ output }) => parseClaimsMark(output?.[CLAIMS_MARK_KEY])))
   return {
     runId: run.runId,
     pipelineId: run.pipelineId,
@@ -94,6 +98,7 @@ export async function workflowRunReport(
     problem: outcome === 'completed' ? null : (run.errorMessage?.slice(0, PROBLEM_CHARS) ?? null),
     files,
     toolsUsed: toolsUsedIn(steps),
+    ...(claimsMark ? { claimsMark } : {}),
     endedAt: run.settledAt ?? run.updatedAt
   }
 }

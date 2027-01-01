@@ -8,6 +8,8 @@ export type DelegationProgressCopy = {
   waitingApprovalManager: string
   waitingApprovalOwner: string
   waitingSubordinate: string
+  toResume: string
+  toResumeBelow: string
   withAge: string
   toolWriteFile: string
   toolWriteGeneric: string
@@ -58,6 +60,8 @@ const PROGRESS_COPY_EN: DelegationProgressCopy = {
   waitingApprovalManager: 'Waiting for {{name}} to approve',
   waitingApprovalOwner: 'Waiting for your approval',
   waitingSubordinate: 'Waiting on {{names}}',
+  toResume: 'Cut off when Pelago closed; goes on when the owner resumes it',
+  toResumeBelow: 'Work of {{name}} was cut off when Pelago closed; goes on when the owner resumes it',
   withAge: '{{note}} ({{age}} ago)',
   toolWriteFile: 'Editing {{file}}',
   toolWriteGeneric: 'Editing files',
@@ -108,6 +112,8 @@ const PROGRESS_COPY_ZH: DelegationProgressCopy = {
   waitingApprovalManager: '等{{name}}审批',
   waitingApprovalOwner: '等你审批',
   waitingSubordinate: '等{{names}}完成',
+  toResume: 'Pelago 关闭时中断，恢复后继续',
+  toResumeBelow: '{{name}}的工作在 Pelago 关闭时中断，恢复后继续',
   withAge: '{{note}}（{{age}}前）',
   toolWriteFile: '正在改写 {{file}}',
   toolWriteGeneric: '正在修改文件',
@@ -115,7 +121,7 @@ const PROGRESS_COPY_ZH: DelegationProgressCopy = {
   toolReadGeneric: '正在查阅文件',
   toolSearchFiles: '正在查找文件',
   toolListFiles: '正在查看目录文件',
-  toolShell: '正在跑命令或检查',
+  toolShell: '正在运行命令或检查',
   toolWebSearch: '正在网上搜资料',
   toolWebRead: '正在查网页资料',
   toolBrowser: '正在查看网页',
@@ -127,9 +133,9 @@ const PROGRESS_COPY_ZH: DelegationProgressCopy = {
   toolDocRead: '正在读文档',
   toolSpreadsheet: '正在编辑表格',
   toolSlides: '正在制作幻灯片',
-  toolDispatch: '正在派活',
+  toolDispatch: '正在分配任务',
   toolReport: '正在提交汇报',
-  toolAsk: '正在向派活人提问',
+  toolAsk: '正在向任务分配人提问',
   toolAnswer: '正在回复问题',
   toolCheckProgress: '正在查看任务进展',
   toolOverview: '正在查看公司概览',
@@ -143,12 +149,12 @@ const PROGRESS_COPY_ZH: DelegationProgressCopy = {
   toolNotes: '正在整理记录',
   toolHelper: '正在协调助手处理',
   toolNamed: '正在用 {{tool}}',
-  statusSubmitted: '已汇报，等你验收',
+  statusSubmitted: '已汇报，待你验收',
   statusAccepted: '已完成并验收',
   statusCanceled: '已取消',
-  statusFailed: '出错停下来了',
+  statusFailed: '执行失败',
   statusEscalated: '已请上级协助',
-  statusStalled: '一段时间没动静',
+  statusStalled: '长时间无进展',
   statusWorking: '正在处理任务'
 }
 
@@ -158,6 +164,8 @@ const PROGRESS_COPY_ZH_HANT: DelegationProgressCopy = {
   waitingApprovalManager: '等{{name}}審批',
   waitingApprovalOwner: '等你審批',
   waitingSubordinate: '等{{names}}完成',
+  toResume: 'Pelago 關閉時中斷，恢復後繼續',
+  toResumeBelow: '{{name}}的工作在 Pelago 關閉時中斷，恢復後繼續',
   withAge: '{{note}}（{{age}}前）',
   toolWriteFile: '正在改寫 {{file}}',
   toolWriteGeneric: '正在修改檔案',
@@ -177,9 +185,9 @@ const PROGRESS_COPY_ZH_HANT: DelegationProgressCopy = {
   toolDocRead: '正在閱讀文件',
   toolSpreadsheet: '正在編輯試算表',
   toolSlides: '正在製作簡報',
-  toolDispatch: '正在派工',
+  toolDispatch: '正在分配任務',
   toolReport: '正在提交回報',
-  toolAsk: '正在向派工的人提問',
+  toolAsk: '正在向任務分配人提問',
   toolAnswer: '正在回覆問題',
   toolCheckProgress: '正在查看任務進展',
   toolOverview: '正在查看公司概覽',
@@ -193,12 +201,12 @@ const PROGRESS_COPY_ZH_HANT: DelegationProgressCopy = {
   toolNotes: '正在整理紀錄',
   toolHelper: '正在協調助手處理',
   toolNamed: '正在使用 {{tool}}',
-  statusSubmitted: '已回報，等你驗收',
+  statusSubmitted: '已回報，待你驗收',
   statusAccepted: '已完成並驗收',
   statusCanceled: '已取消',
-  statusFailed: '出錯停下來了',
+  statusFailed: '執行失敗',
   statusEscalated: '已請上級協助',
-  statusStalled: '一段時間沒動靜',
+  statusStalled: '長時間無進展',
   statusWorking: '正在處理任務'
 }
 

@@ -4,9 +4,10 @@ import type {
   PelagoDelegationRecord,
   PelagoDelegationStatus
 } from '../../../shared/ztc-bots/pelago-delegation-contract'
+import { withStoodBefore } from '../../../shared/ztc-bots/pelago-matter-stop-contract'
 import type SyncDatabase from '../../sqlite/sync-database'
-import { delegationRowToRecord } from './pelago-org-rows'
-export { listBatchDelegationsRow, listDelegationRows } from './pelago-delegation-list-queries'
+import { taskReader } from './pelago-delegation-dealt-with'
+export { listBatchDelegationsRow, listDelegationRows, type DelegationListFilter } from './pelago-delegation-list-queries'
 import { hasSubmittedReviewCandidatesRow } from './pelago-delegation-review-queries'
 import {
   claimBatchNotificationForIdsRow,
@@ -63,7 +64,7 @@ export function getDelegationRow(
   const row = db
     .prepare('SELECT * FROM pelago_delegations WHERE delegation_id = ?')
     .get(delegationId)
-  return row ? delegationRowToRecord(row) : null
+  return row ? taskReader(db)(row) : null
 }
 
 /** Includes `'stalled'` so a subordinate/Lead recovering after a stall alert still auto-harvests cleanly. */
@@ -78,7 +79,7 @@ export function findActiveDelegationBySessionRow(
        ORDER BY updated_at DESC LIMIT 1`
     )
     .get(sessionId)
-  return row ? delegationRowToRecord(row) : null
+  return row ? taskReader(db)(row) : null
 }
 
 export function updateDelegationRow(
@@ -99,6 +100,9 @@ export function updateDelegationRow(
     expectedStatuses && expectedStatuses.length > 0
       ? ` AND status IN (${expectedStatuses.map(() => '?').join(', ')})`
       : ''
+  const nextResultJson = patch.resultJson !== undefined ? patch.resultJson : current.resultJson
+  const isEnding =
+    (patch.status === 'accepted' || patch.status === 'canceled') && patch.status !== current.status
   const nextLastActivityAt = patch.lastActivityAt ?? now
   const nextWaitingPausedMs =
     patch.waitingPausedMs !== undefined
@@ -121,7 +125,7 @@ export function updateDelegationRow(
       patch.revisionCount ?? current.revisionCount,
       patch.stallNotifiedAt !== undefined ? patch.stallNotifiedAt : current.stallNotifiedAt,
       patch.summary !== undefined ? patch.summary : current.summary,
-      patch.resultJson !== undefined ? patch.resultJson : current.resultJson,
+      isEnding ? withStoodBefore(nextResultJson, current) : nextResultJson,
       patch.lastError !== undefined ? patch.lastError : current.lastError,
       patch.feedback !== undefined ? patch.feedback : current.feedback,
       patch.routingJson !== undefined ? patch.routingJson : current.routing ? JSON.stringify(current.routing) : null,
@@ -232,7 +236,7 @@ export function listStallCandidateRows(
        ORDER BY last_activity_at ASC LIMIT 30`
     )
     .all(now)
-    .map(delegationRowToRecord)
+    .map(taskReader(db))
 }
 
 /** Finds delegations referencing `artifactId` in `result_json` or executed in `sessionId`. */
@@ -258,7 +262,7 @@ export function findDelegationsForArtifactRow(
            ORDER BY updated_at DESC LIMIT 40`
         )
         .all(likePattern)
-  return rows.map(delegationRowToRecord).filter((record) => {
+  return rows.map(taskReader(db)).filter((record) => {
     if (sessionId && record.assigneeSessionId === sessionId) { return true }
     if (!record.resultJson) { return false }
     try {

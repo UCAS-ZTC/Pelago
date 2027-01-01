@@ -10,6 +10,7 @@ import {
   type AutomationRunDeliverable,
   type AutomationRunOutcome
 } from '../automations/history/automation-run-outcome'
+import { parseClaimsMark, type PelagoClaimsMark } from '../ztc-bots/pelago-claims-mark'
 import type { AutomationRunUsageUnavailableReason } from '../automations/history/automation-run'
 
 export const AUTOMATION_RESULT_NOTE_PRESENTATION = 'automation-result'
@@ -39,6 +40,8 @@ export type AutomationResultNote = {
   outcomeNeeds?: string
   /** Deliverable files attached to the run. */
   deliverables?: AutomationRunDeliverable[]
+  /** What does not fit Pelago's own record of the run. */
+  claimsMark?: PelagoClaimsMark
   /** Measured USD cost of the run when known. */
   costUsd?: number
   /** Reason cost could not be measured (e.g. `engine_own_login`). */
@@ -162,6 +165,7 @@ export function readAutomationResultNote(value: unknown): AutomationResultNote |
           typeof (item as Record<string, unknown>).path === 'string'
       )
     : undefined
+  const claimsMark = parseClaimsMark(note.claimsMark)
   return {
     automationId: String(note.automationId),
     automationName: String(note.automationName),
@@ -180,6 +184,7 @@ export function readAutomationResultNote(value: unknown): AutomationResultNote |
       ? { outcomeNeeds: note.outcomeNeeds }
       : {}),
     ...(deliverables && deliverables.length > 0 ? { deliverables } : {}),
+    ...(claimsMark ? { claimsMark } : {}),
     ...(typeof note.costUsd === 'number' && Number.isFinite(note.costUsd)
       ? { costUsd: note.costUsd }
       : {}),

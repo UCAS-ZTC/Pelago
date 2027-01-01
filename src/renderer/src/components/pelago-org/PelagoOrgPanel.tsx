@@ -37,7 +37,7 @@ import {
   usePersistedOrgPanelState
 } from './pelago-org-panel-state'
 import { PELAGO_DEFAULT_DELEGATION_TIMEOUT_MINUTES } from '../../../../shared/ztc-bots/pelago-org-schema'
-import { ACTIVE_DELEGATION_STATUSES } from './pelago-org-pyramid-metrics'
+import { countDelegationsInProgress, isDelegationOpen } from '../../../../shared/ztc-bots/pelago-delegation-in-progress'
 import {
   consumePelagoOrgRailNavigation,
   usePendingPelagoOrgRailNavigation,
@@ -142,8 +142,7 @@ export function PelagoOrgPanel({
     hostId,
     target,
     offline: hostOffline || (!state && (loading || Boolean(error))),
-    refreshSeq: combinedPreviewSeq,
-    windowDays: 7
+    refreshSeq: combinedPreviewSeq
   })
 
   if (loading && !state) {
@@ -178,11 +177,9 @@ export function PelagoOrgPanel({
   const recentAudits = state?.recentAudits ?? []
   const delegations = state?.delegations ?? []
   const departments = state?.departments ?? []
-  const activeDelegations = delegations.filter((d) =>
-    ACTIVE_DELEGATION_STATUSES.has(d.status)
-  ).length
+  const activeDelegations = countDelegationsInProgress(delegations)
   const showAudit = auditOpenOverride ?? pendingProposals.length > 0
-  const showDelegations = delegationsOpenOverride ?? activeDelegations > 0
+  const showDelegations = delegationsOpenOverride ?? delegations.some(isDelegationOpen)
 
   const policyBadgeText =
     resolvedPolicy === 'autonomous'
@@ -345,6 +342,7 @@ export function PelagoOrgPanel({
               hostId={hostId}
               target={target}
               hostOffline={hostOffline}
+              orgState={state}
               refreshSeq={combinedCardSeq}
               finops={finops}
               bots={bots}
@@ -374,6 +372,7 @@ export function PelagoOrgPanel({
             hostId={hostId}
             target={target}
             hostOffline={hostOffline}
+            orgState={state}
             isCompanyDesk={isCompanyDesk}
             fillHeight={fillViewport}
             activeTab={railTab}

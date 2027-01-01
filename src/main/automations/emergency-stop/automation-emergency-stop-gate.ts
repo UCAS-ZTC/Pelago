@@ -12,6 +12,7 @@ import type { Bot } from '../../../shared/bot-types'
 import { onceClaimed, onceDueAt } from '../../../shared/automation-once'
 import type { PelagoDeferredAutomationEventRecord } from '../../bots/pelago-org/pelago-automation-deferred-events-queries'
 import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
+import { parseDeferredRowSummary } from './automation-emergency-stop-held-item'
 
 type RuntimeEmergencyStopDeps = Partial<
   Pick<OrcaRuntimeService, 'pelagoOrg' | 'listAutomations' | 'listAutomationRuns'>
@@ -151,42 +152,6 @@ export type CollectedHeldEmergencyWork = {
   heldCount: number
 }
 
-function parseDeferredRowSummary(
-  row: PelagoDeferredAutomationEventRecord,
-  automationById: ReadonlyMap<string, Automation>
-): EmergencyStopHeldItemSummary {
-  if (row.reason === EMERGENCY_STOP_ZTC_EVENT_REASON) {
-    let title = 'Event rule'
-    try {
-      const parsed = JSON.parse(row.eventJson) as { ruleName?: string; envelope?: { type?: string } }
-      title = parsed.ruleName || parsed.envelope?.type || title
-    } catch {
-      // Fallback title.
-    }
-    return { id: `deferred:${row.id}`, kind: 'ztc_event', title, occurredAt: row.enqueuedAt }
-  }
-  if (row.reason === EMERGENCY_STOP_ONCE_REASON) {
-    const auto = automationById.get(row.automationId)
-    let title = auto?.name ?? row.automationId
-    try {
-      const parsed = JSON.parse(row.eventJson) as { automationName?: string }
-      if (!auto && parsed.automationName) {
-        title = parsed.automationName
-      }
-    } catch {
-      // Fallback title.
-    }
-    return { id: `deferred:${row.id}`, kind: 'once', title, occurredAt: row.enqueuedAt }
-  }
-  const auto = automationById.get(row.automationId)
-  return {
-    id: `deferred:${row.id}`,
-    kind: 'event',
-    title: auto?.name ?? row.automationId,
-    occurredAt: row.enqueuedAt
-  }
-}
-
 /** Inventories every event, event-rule match, and one-shot reminder held while stopped. */
 export async function collectEmergencyStopHeldWork(
   runtime: RuntimeEmergencyStopDeps,
@@ -297,8 +262,12 @@ export function redactEmergencyStopStatusForCaller(
   status: AutomationEmergencyStopStatusResponse,
   callerBot: Bot | null | undefined
 ): AutomationEmergencyStopStatusResponse {
-  if (!callerBot || callerBot.org?.role === 'chief') {
+  if (!callerBot) {
     return status
+  }
+  if (callerBot.org?.role === 'chief') {
+    // What an event says may be a stranger's words: for the owner's eyes, not for a model.
+    return { ...status, heldItems: status.heldItems.map(({ about: _about, ...item }) => item) }
   }
   return {
     ...status,

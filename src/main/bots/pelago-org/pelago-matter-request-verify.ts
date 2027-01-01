@@ -137,7 +137,7 @@ async function verifySkipStepTarget(
         `"${what}" could mean several steps, so no approval sheet was created. Pick one and ask again:`,
         ...blocking.map(
           ({ requestName, target }) =>
-            `- ${target.displayTarget}: ${formatMatterRequestCommand(bot.agent, 'skip-step', requestName)}`
+            `- ${target.displayTarget}: ${formatMatterRequestCommand(bot.agent, 'skip-step', requestName, mainSessionId)}`
         )
       ].join('\n')
     }

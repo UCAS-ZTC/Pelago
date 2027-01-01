@@ -41,15 +41,22 @@ export function unifiedRunKindLabel(kind: UnifiedRunKind, t: Translate): string 
     case 'workflow':
       return t('automations.unifiedRuns.kind.workflow', 'Workflow')
     case 'delegation':
-      return t('automations.unifiedRuns.kind.delegation', 'Delegated')
+      return t('automations.unifiedRuns.kind.delegation', 'Assigned')
   }
 }
 
 export function unifiedRunOutcomeLabel(
   outcome: UnifiedRunOutcome,
   t: Translate,
-  waitingFor?: UnifiedRunWaitingFor
+  waitingFor?: UnifiedRunWaitingFor,
+  isAnswered = false
 ): string {
+  if (isAnswered) {
+    return t('automations.unifiedRuns.outcome.answered', 'Answered')
+  }
+  if (waitingFor?.kind === 'resume') {
+    return t('pelago.org.delegation.waiting.resume', 'Waiting to resume')
+  }
   if (waitingFor) {
     return waitingFor.kind === 'review'
       ? t('automations.unifiedRuns.outcome.waitingReview', 'Waiting on {{name}} to review', {
@@ -65,11 +72,11 @@ export function unifiedRunOutcomeLabel(
     case 'nothing_to_do':
       return t('automations.unifiedRuns.outcome.nothingToDo', 'Nothing to do')
     case 'needs_owner':
-      return t('automations.unifiedRuns.outcome.needsOwner', 'Needs you')
+      return t('automations.unifiedRuns.outcome.needsOwner', 'Needs your action')
     case 'failed':
       return t('automations.unifiedRuns.outcome.failed', 'Failed')
     case 'running':
-      return t('automations.unifiedRuns.outcome.running', 'Running')
+      return t('automations.unifiedRuns.outcome.running', 'In progress')
     case 'stopped':
       return t('automations.unifiedRuns.outcome.stopped', 'Stopped')
     case 'skipped':
@@ -156,17 +163,21 @@ export function UnifiedRunKindBadge({ kind }: { kind: UnifiedRunKind }): React.J
 export function UnifiedRunOutcomeCell({
   outcome,
   waitingFor,
+  isAnswered,
   title
 }: {
   outcome: UnifiedRunOutcome
   waitingFor?: UnifiedRunWaitingFor
+  isAnswered?: boolean
   title?: string
 }): React.JSX.Element {
   const t = useTranslate()
-  const label = unifiedRunOutcomeLabel(outcome, t, waitingFor)
+  const label = unifiedRunOutcomeLabel(outcome, t, waitingFor, isAnswered)
 
   const icon = waitingFor ? (
     <Clock className="size-3.5 shrink-0 text-muted-foreground" aria-hidden />
+  ) : isAnswered ? (
+    <CheckCircle2 className="size-3.5 shrink-0 text-muted-foreground" aria-hidden />
   ) : outcome === 'done' ? (
     <CheckCircle2 className="size-3.5 shrink-0 text-status-success" aria-hidden />
   ) : outcome === 'nothing_to_do' ? (
@@ -188,7 +199,9 @@ export function UnifiedRunOutcomeCell({
   )
 
   const toneClass = waitingFor
-    ? 'text-muted-foreground'
+    ? waitingFor.kind === 'resume'
+      ? 'text-status-warning-text font-medium'
+      : 'text-muted-foreground'
     : outcome === 'done'
       ? 'text-status-success'
       : outcome === 'needs_owner'

@@ -172,7 +172,7 @@ export async function sweepSubmittedPelagoDelegations(
           'review_reminder',
           detail,
           {
-            useNativeCollabTools: callsPelagoTools(currentBot.agent),
+            useNativeCollabTools: callsPelagoTools(currentBot.agent, targetSessionId ?? currentBot.chatSessionId),
             hasSuperior: targetReportsToSuperiorBot(bots, currentBot, departments, parentDel),
             liveHashes
           }

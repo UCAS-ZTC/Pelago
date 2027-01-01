@@ -19,11 +19,13 @@ import { runWithFinally } from '@/lib/run-with-finally'
 import { useAppStore } from '@/store/index'
 import type { RuntimeClientTarget } from '../../../../shared/remote-runtime/host-catalog/runtime-client-target'
 import { PELAGO_DIRECT_UNASSIGNED_BOT_ID } from '../../../../shared/ztc-bots/pelago-finops-roi'
+import { FINOPS_PERIODS, type FinopsPeriod } from '../../../../shared/ztc-bots/pelago-finops-period'
 import type { PelagoModelFinopsSummary } from '../../../../shared/ztc-bots/pelago-model-finops-types'
 import {
   formatHonestFinopsSavings,
   formatTransparentFinopsHeadline
 } from '@/components/pelago-org/pelago-finops-display'
+import { finopsPeriodLabel } from '@/components/pelago-org/pelago-finops-period-label'
 import { PelagoModelRoutingTracePanel } from '@/components/pelago-org/PelagoModelRoutingTracePanel'
 import {
   formatStatsCompactTokens,
@@ -43,8 +45,8 @@ export function PelagoStatsFinopsSection({
   const intlLocale = useIntlLocale()
   const bots = useBots()
   const botNameById = useMemo(() => new Map(bots.map((bot) => [bot.id, bot.name])), [bots])
-  const [windowDays, setWindowDays] = useState<7 | 30>(7)
-  const [scope, setScope] = useState<'all' | 'company' | 'engineering'>('all')
+  const [period, setPeriod] = useState<FinopsPeriod>('week')
+  const [scope, setScope] = useState<'all' | 'company' | 'engineering'>('company')
   const [data, setData] = useState<PelagoModelFinopsSummary | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
@@ -72,7 +74,7 @@ export function PelagoStatsFinopsSection({
   }, [])
 
   const loadSummary = useCallback(
-    async (days: 7 | 30, nextScope: 'all' | 'company' | 'engineering') => {
+    async (days: FinopsPeriod, nextScope: 'all' | 'company' | 'engineering') => {
       const seq = ++seqRef.current
       setLoading(true)
       setError(null)
@@ -80,7 +82,7 @@ export function PelagoStatsFinopsSection({
         async () => {
           try {
             const res = await fetchPelagoModelFinopsSummary(
-              { windowDays: days, scope: nextScope, includeRecentRoutes: true },
+              { period: days, scope: nextScope, includeRecentRoutes: true },
               stableTarget
             )
             if (!mountedRef.current || seqRef.current !== seq) {
@@ -114,8 +116,8 @@ export function PelagoStatsFinopsSection({
   )
 
   useEffect(() => {
-    void loadSummary(windowDays, scope)
-  }, [loadSummary, refreshSeq, scope, windowDays])
+    void loadSummary(period, scope)
+  }, [loadSummary, refreshSeq, scope, period])
 
   const totalCacheRead = data?.totalCacheReadTokens ?? 0
   const totalTokens = data ? data.totalInputTokens + data.totalOutputTokens + totalCacheRead : 0
@@ -212,19 +214,19 @@ export function PelagoStatsFinopsSection({
             aria-label={t('ztc.finops.windowAria', 'Time window')}
             className="inline-flex rounded-md border border-border bg-background p-0.5"
           >
-            {([7, 30] as const).map((days) => (
+            {FINOPS_PERIODS.map((days) => (
               <button
                 key={days}
                 type="button"
-                aria-pressed={windowDays === days}
-                onClick={() => setWindowDays(days)}
+                aria-pressed={period === days}
+                onClick={() => setPeriod(days)}
                 className={
-                  windowDays === days
+                  period === days
                     ? 'rounded-sm bg-accent px-2 py-0.5 text-2xs font-medium text-accent-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring'
                     : 'rounded-sm px-2 py-0.5 text-2xs text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring'
                 }
               >
-                {days === 7 ? t('ztc.finops.days7', '7d') : t('ztc.finops.days30', '30d')}
+                {finopsPeriodLabel(days, t)}
               </button>
             ))}
           </div>
@@ -234,7 +236,7 @@ export function PelagoStatsFinopsSection({
             size="icon-xs"
             disabled={loading}
             aria-label={t('ztc.finops.refreshAria', 'Refresh model use')}
-            onClick={() => void loadSummary(windowDays, scope)}
+            onClick={() => void loadSummary(period, scope)}
           >
             <RefreshCw
               className={loading ? 'size-3.5 animate-spin motion-reduce:animate-none' : 'size-3.5'}
@@ -259,7 +261,7 @@ export function PelagoStatsFinopsSection({
             type="button"
             variant="outline"
             size="xs"
-            onClick={() => void loadSummary(windowDays, scope)}
+            onClick={() => void loadSummary(period, scope)}
           >
             {t('ztc.shared.retry', 'Retry')}
           </Button>
@@ -276,7 +278,7 @@ export function PelagoStatsFinopsSection({
                 type="button"
                 variant="outline"
                 size="xs"
-                onClick={() => void loadSummary(windowDays, scope)}
+                onClick={() => void loadSummary(period, scope)}
               >
                 {t('ztc.shared.retry', 'Retry')}
               </Button>
@@ -339,7 +341,7 @@ export function PelagoStatsFinopsSection({
               label={
                 headline && headline.secondaryBadges.length > 0
                   ? `${headline.primaryBasisLabel} · ${headline.secondaryBadges.map((b) => b.text).join(' · ')}`
-                  : (headline?.primaryBasisLabel ?? t('pelago.finops.basis.measured', 'Actual spend'))
+                  : (headline?.primaryBasisLabel ?? t('pelago.finops.basis.measured', 'Actual cost'))
               }
               value={headline?.primaryValue ?? '$0.00'}
               icon={<Coins className="size-4" />}

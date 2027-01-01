@@ -165,6 +165,10 @@ export function readDelegationNotice(text: string): PelagoNoticeText | null {
       text: nextFence(lines, 1)?.text ?? ''
     }
   }
+  if (head === 'Result Check') {
+    // Pelago itself sent it back, so it names nobody.
+    return { kind: 'update', names: [], text: nextFence(lines, 1)?.text ?? '' }
+  }
   if (head?.startsWith('auto-escalation on rework (')) {
     // The note about the stronger model stands above the rework request itself.
     return readDelegationNotice(lines.slice(1).join('\n'))

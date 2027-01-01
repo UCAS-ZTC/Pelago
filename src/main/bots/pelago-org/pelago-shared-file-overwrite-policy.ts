@@ -172,6 +172,7 @@ export async function evaluateSharedFileWriteGuard(
         sessionId: input.sessionId,
         absPath: input.absPath,
         author: effectiveAuthor,
+        isChangedSince: auditLookup.modifiedOutOfBand,
         fileMtimeMs: live.mtimeMs,
         activeDelegation,
         allDelegations

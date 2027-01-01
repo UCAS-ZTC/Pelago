@@ -9,7 +9,7 @@ export const DELEGATION_DISPATCH_CARD = {
   group: 'collab' as const,
   model: {
     description:
-      'Dispatch a supervised directive downward to a subordinate or department (`dept:<Name>`). The order you work from goes along word for word, with its files. Pelago automatically tracks progress and wakes you upon completion, failure, or stall.',
+      'Hand work to a subordinate or department (`dept:<Name>`). The order you work from goes along word for word, with its files. Pelago wakes you when it is done or stuck.',
     // Says what the property descriptions say that the short form leaves out.
     compactDescription:
       'Hand work to an employee below you or `dept:<Name>`. The order you work from goes along word for word, with its files; do not write its requirements again, what you retell changes. `body`: what to achieve and why, with what you found out, decided or are unsure of; how to do it is theirs to judge. `after`: tasks (id or title) this one builds on; it begins by itself with their result and files, so hand out the whole chain at once. Parts of one matter: same `batch_id`, `expected_count`, `notify_policy: "batch_all"`. Pelago wakes you when it is done or stuck. Something changes while they are at work: `delegation_progress` (`delegation_id`, `note`, `tells_everyone: true`) reaches them all at once.',
@@ -24,57 +24,57 @@ export const DELEGATION_DISPATCH_CARD = {
         body: {
           type: 'string',
           description:
-            'What you want this employee to achieve and why, with what you found out, decided or are unsure of. Name their part of the order, do not write its requirements again: what you retell changes. How to do it is theirs to judge. They know who they are, their rules and how to report. As long or short as the matter needs.'
+            'What to achieve and why, with what you found out, decided or are unsure of. Name their part of the order, do not write its requirements again: what you retell changes. How to do it is theirs to judge.'
         },
         acceptance_criteria: {
           type: 'string',
-          description: 'Optional objective criteria defining when this task is complete.'
+          description: 'Optional: what must be true when the task is done.'
         },
         batch_id: {
           type: 'string',
-          description: 'Optional batch identifier shared across parallel fan-out tasks.'
+          description: 'Optional: one name for all tasks of a batch.'
         },
         expected_count: {
           type: 'integer',
-          description: 'Total tasks in this parallel batch (used with batch_id).'
+          description: 'How many tasks the batch has.'
         },
         parent_delegation_id: {
           type: 'string',
-          description: 'Optional parent delegation ID (`D-...`) when breaking down a larger directive.'
+          description: 'Optional: the larger task (`D-...`) this is a part of.'
         },
         after: {
           type: 'array',
           description:
-            'Tasks you handed out that this one builds on (`D-...` or the exact title). It begins by itself when they are handed in, and their result and files go straight to this employee: hand out the whole chain at once, nobody has to pass anything on.',
+            'Tasks you handed out that this one builds on (`D-...` or the exact title). It begins by itself with their result and files: hand out the whole chain at once.',
           items: { type: 'string' }
         },
         notify_policy: {
           type: 'string',
           enum: ['each', 'batch_all', 'fail_fast_cancel'],
           description:
-            'When to wake you: `each`, `batch_all` (interim review as each arrives plus Batch Complete), or `fail_fast_cancel`.'
+            'When to wake you: `each`, `batch_all` (each arrival, then Batch Complete) or `fail_fast_cancel`.'
         },
         shared_files: {
           type: 'array',
           description:
-            'Optional readable file paths (up to 5, <= 20 MB each) copied to the assignee under received/<delegationId>/ to share one gathered dataset across tasks.',
+            'Optional readable file paths (up to 5, <= 20 MB each), copied to the assignee.',
           items: { type: 'string' }
         },
         tier: {
           type: 'string',
           enum: [...ROUTABLE_TIER_ENUM],
           description:
-            'Optional: the tier that suits the sub-agents of the subordinate. The subordinate itself works on its own model.'
+            'Optional: the tier for their sub-agents. They themselves work on their own model.'
         },
         task_kind: {
           type: 'string',
           enum: ['delegation_code', 'delegation_general'],
           description:
-            'Optional routing task kind (`delegation_code` for coding/debugging, `delegation_general` for non-code tasks).'
+            'Optional: `delegation_code` for coding or debugging, else `delegation_general`.'
         },
         specialty: {
           type: 'string',
-          description: 'Optional: the specialty that suits the sub-agents of the subordinate.'
+          description: 'Optional: the specialty for their sub-agents.'
         },
         timeout_minutes: { type: 'integer', description: 'Optional stall timeout in minutes.' }
       },
@@ -106,7 +106,7 @@ export const DELEGATION_DISPATCH_CARD = {
   },
   toolWordsTranslations: {
     en: 'Assign a task',
-    zh: '\u6d3e\u4efb\u52a1',
-    'zh-Hant': '\u6d3e\u4efb\u52d9'
+    zh: '\u5206\u914d\u4efb\u52a1',
+    'zh-Hant': '\u5206\u914d\u4efb\u52d9'
   }
 } satisfies PelagoToolCard

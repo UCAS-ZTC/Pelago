@@ -6,6 +6,7 @@ import {
   type PelagoPipelineDefinition,
   type PelagoPipelineRun
 } from '../../../shared/ztc-bots/pelago-pipeline-contract'
+import { isStoppedTaskChat } from '../pelago-org/pelago-stopped-task-chats'
 import { markPureOwnerEvalReplayRun } from './pelago-pipeline-dryrun-artifacts'
 import { a2aReceiptId, buildInitialPipelineRun, checkA2aReplay } from './pelago-pipeline-run-builder'
 import type { PelagoPipelineEngineDeps, StartPipelineRunInput } from './pelago-pipeline-signals'
@@ -116,6 +117,9 @@ export async function admitPelagoPipelineRun(params: {
       ...(slot ? { dueMinute: slot } : {})
     },
     createdAt: now
+  }
+  if (isStoppedTaskChat(input.originSessionId)) {
+    throw new Error('The task of this chat was stopped; no workflow was started.')
   }
   if (slot === undefined) {
     await store.createRun(run, event, input.trial?.revision)

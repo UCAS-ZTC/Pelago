@@ -9,6 +9,7 @@ import { pelagoToolWords } from './pelago-tool-words'
 const zhWords = zh.pelago.toolWords as Record<string, string>
 // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the words only pass a key and a fallback
 const t = ((key: string, fallback: string) =>
+  (key === 'pelago.toolSearch.find' ? zh.pelago.toolSearch.find : undefined) ??
   zhWords[key.replace('pelago.toolWords.', '')] ?? fallback) as Translate
 
 function lineFor(name: string, input: unknown): string | null {
@@ -27,7 +28,7 @@ const TASK = {
 }
 
 it('names a task being assigned by its title, in the language of the app', () => {
-  expect(lineFor('delegation_dispatch', TASK)).toBe('派任务 由测试专员只读查看自己文件夹')
+  expect(lineFor('delegation_dispatch', TASK)).toBe('分配任务 由测试专员只读查看自己文件夹')
   expect(describeToolInput(JSON.stringify(TASK))).toBe('由测试专员只读查看自己文件夹')
 })
 
@@ -43,4 +44,9 @@ it('prefers what a call acts on over a title', () => {
   expect(describeToolInput({ title: 'Docs', url: 'https://example.com' })).toBe(
     'https://example.com'
   )
+})
+
+it('names the search for a tool the same on every engine, with what was looked for', () => {
+  expect(lineFor('find_tools', { query: '撤销' })).toBe('查找可用的工具 撤销')
+  expect(lineFor('enable_tools', { query: '撤销' })).toBe('查找可用的工具 撤销')
 })

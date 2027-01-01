@@ -7,6 +7,7 @@ import { pelagoWorkNotice } from '../../../shared/ztc-bots/pelago-work-notice'
 import { getStructuredAgentSessionHost } from '../../native-chat/agent-session-wire/host/structured-agent-session-registry'
 import { canonicalOrcaSessionId } from '../../runtime/orchestration/addressing/session-lineage/canonical-orca-session-id'
 import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
+import { isPelagosWordToGoOn } from './automation-run-chat-turns'
 
 const AUTOMATIC_PIPELINE_TRIGGERS = new Set(['schedule', 'event', 'a2a'])
 const MAX_DELEGATION_ORIGIN_DEPTH = 3
@@ -32,7 +33,7 @@ async function journalSaysAutomaticSession(sessionId: string): Promise<boolean> 
     const reads = await host.journalReads(sessionId)
     const { snapshot } = await reads.operationWindow({ latestTurns: 3, withoutToolOutput: true })
     const userMessages = snapshot.items.filter(
-      (item) => item.body.kind === 'message' && item.body.role === 'user'
+      ({ body }) => body.kind === 'message' && body.role === 'user' && !isPelagosWordToGoOn(body)
     )
     if (userMessages.length === 0) {
       return false
@@ -44,7 +45,8 @@ async function journalSaysAutomaticSession(sessionId: string): Promise<boolean> 
       return false
     }
     if (latest.body.automationRun !== undefined) {
-      return true
+      // "Run now" is the owner's own start.
+      return latest.body.automationRun.trigger !== 'manual'
     }
     if (latest.body.origin === 'connector' && !latest.body.asker && !latest.body.memorySource) {
       return true

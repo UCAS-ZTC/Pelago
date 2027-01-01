@@ -181,9 +181,6 @@ export function codexStructuredLaunchPart(
       })
     }
     const linkedSkills = await basis.linkedSkills()
-    const developerInstructions = await basis.instructions(
-      linkedSkillsSection(linkedSkills.projects, [])
-    )
     const codexHome = accountHome.path || environment?.CODEX_HOME || getSystemCodexHomePath()
     // Codex merges a same-named server from Orca into one of its own, so that one runs alone.
     // Its tools may take the daemon's front unless the run is kept on a shared server, which has
@@ -202,6 +199,10 @@ export function codexStructuredLaunchPart(
     if (offered.front !== null && !tools.usesRelay) {
       pinProviderRelayFront(record.sessionId, null)
     }
+    // After the tools, as for the other engines: what it is told names what it got.
+    const developerInstructions = await basis.instructions(
+      linkedSkillsSection(linkedSkills.projects, [])
+    )
     const webAccess =
       !basis.readOnly && deps.resolveSessionWebAccessPolicy
         ? await deps

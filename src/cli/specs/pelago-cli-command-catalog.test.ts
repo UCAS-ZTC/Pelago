@@ -44,6 +44,26 @@ describe('Pelago CLI command classification catalog', () => {
     }
   })
 
+  it('puts no command before the owner that only shows something, unless it is named here with the reason', () => {
+    const SHOWS = /^(?:list|show|status|read|get|ports|memory|preview|report|current|search|find|logs|info)$|^\w+-(?:list|show|status|current)$/
+    /** Groups whose contents are private, secret, from outside, or on the owner's screen. */
+    const KEPT: Record<string, string[]> = {
+      'sign-ins and keys': ['account', 'auth', 'speech openai-key', 'browser identity', 'cookie', 'storage local', 'storage session', 'bot google-setup', 'mcp'],
+      'mail, calendar, files and trackers of the owner': ['gmail', 'calendar', 'drive', 'docs', 'sheets', 'contacts', 'google', 'jira', 'jira project', 'jira comment', 'jira status', 'jira assignee', 'jira priority', 'artifacts', 'slack', 'clipboard', 'webhooks'],
+      'what is on the screen or in a browser': ['', 'browser', 'tab', 'tab profile', 'intercept', 'extension', 'computer', 'emulator', 'terminal'],
+      'conversations and programs of other agents': ['agent', 'agent hooks', 'search'],
+      'set up by the owner': ['plugin', 'plugin catalog', 'plugin system', 'plugin dev', 'environment', 'bot look-around', 'bot import', 'pair']
+    }
+    const kept = new Set(Object.values(KEPT).flat())
+    const asked = Object.entries(PELAGO_CLI_COMMAND_TIERS)
+      .filter(([key, tier]) => tier === 'owner' && SHOWS.test(key.split(' ').at(-1)!))
+      .map(([key]) => key)
+    expect(asked.filter((key) => !kept.has(key.split(' ').slice(0, -1).join(' ')))).toEqual([])
+    for (const key of ['ports', 'diagnostics memory', 'terminal-daemon status', 'serve service status', 'workspace cleanup preview', 'orchestration run-list']) {
+      expect([key, PELAGO_CLI_COMMAND_TIERS[key]]).toEqual([key, 'view'])
+    }
+  })
+
   it('resolves command groups, read probes, aliases, and mutating flag downgrades safely', () => {
     expect(PELAGO_CLI_COMMAND_GROUPS.has('bot model')).toBe(true)
     expect(resolvePelagoCliCommand(['bot', 'model'])).toEqual({

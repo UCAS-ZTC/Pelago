@@ -1,4 +1,5 @@
 import { agentSessionFailureFact } from '../../../../shared/agent-session/failures/agent-session-failure'
+import { commandsEndedWithEngine } from '../../../pelago-tools/background/background-commands'
 import type { StructuredAgentSessionLifecycleEvent } from '../providers/structured-agent-session-adapter'
 import type { JournalWriterSettled } from '../../agent-session-journal/journal-sql-failure'
 import { restoreJournalSqlFailure } from '../../agent-session-journal/journal-sql-failure'
@@ -183,6 +184,11 @@ export class StructuredAgentSessionEventRecovery {
     if (event.type === 'options-reported') {
       return settleStructuredAgentSessionOptionsReported(this.context, event)
     }
-    await settleStructuredAgentSessionChildExit(this.exitContext, event)
+    try {
+      await settleStructuredAgentSessionChildExit(this.exitContext, event)
+    } finally {
+      // After the end of its turn is settled: a command then counts as left behind, not as part of the turn.
+      commandsEndedWithEngine(event.sessionId, event.cause === 'unexpected-exit')
+    }
   }
 }

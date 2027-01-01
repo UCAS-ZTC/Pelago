@@ -12,6 +12,7 @@ import {
   WifiOff,
   XCircle
 } from 'lucide-react'
+import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { useTranslate } from '@/i18n/use-translate'
 import { cn } from '@/lib/class-names'
@@ -66,7 +67,7 @@ export function PelagoBriefingRecentResultsCardView({
 }): React.JSX.Element {
   const t = useTranslate()
   const visible = rows.slice(0, HOME_RESULTS_MAX_VISIBLE)
-  const title = t('pelago.briefing.results.title', 'Yesterday to today')
+  const title = t('pelago.briefing.results.title', 'Recent results')
   const totalCount = doneCount + failedCount
   const showOfflineEmpty = offline && !hasLoaded && visible.length === 0
   const showOfflineCached = offline && (hasLoaded || visible.length > 0)
@@ -246,14 +247,26 @@ export function PelagoBriefingRecentResultsCardView({
                     RESULT_COLUMNS
                   )}
                 >
-                  <button
-                    type="button"
-                    onClick={() => onOpenRow(row)}
-                    className="min-w-0 cursor-pointer truncate text-left text-sm font-medium text-foreground transition-colors hover:text-primary focus-visible:outline-2 focus-visible:outline-ring @[80rem]/briefing-board:text-[15px]"
-                    title={row.title}
-                  >
-                    {row.title}
-                  </button>
+                  <span className="flex min-w-0 items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => onOpenRow(row)}
+                      className="min-w-0 cursor-pointer truncate text-left text-sm font-medium text-foreground transition-colors hover:text-primary focus-visible:outline-2 focus-visible:outline-ring @[80rem]/briefing-board:text-[15px]"
+                      title={row.title}
+                    >
+                      {row.title}
+                    </button>
+                    {row.fineRuns ? (
+                      <span data-pelago-fine-runs={row.fineRuns} className="shrink-0 text-xs text-muted-foreground">
+                        {t('pelago.matter.runsFine', 'last {{count}} fine', { count: row.fineRuns })}
+                      </span>
+                    ) : null}
+                    {row.unifiedRun?.isCorrectedReport ? (
+                      <Badge variant="referenceLabel" className="shrink-0">
+                        {t('pelago.org.delegation.correctedShort', 'Corrected')}
+                      </Badge>
+                    ) : null}
+                  </span>
 
                   <span className="hidden truncate text-xs text-muted-foreground @[45.625rem]:block @[64rem]/briefing-board:text-[13px] @[80rem]/briefing-board:text-sm">
                     {row.who}

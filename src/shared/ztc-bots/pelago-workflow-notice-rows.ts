@@ -3,6 +3,7 @@
 // does not know the frame keeps the chat as it is.
 import * as z from 'zod'
 import { lazyZodSchema } from '../schema/lazy-zod-schema'
+import { claimsMarkHostWords, PelagoClaimsMarkSchema, type PelagoClaimsMark } from './pelago-claims-mark'
 import type { SimpleWorkflowLocale } from './pelago-simple-workflow-copy'
 import type { PelagoWorkflowDraftNotice, PelagoWorkflowToolUse } from './pelago-workflow-plan'
 
@@ -24,6 +25,8 @@ export type PelagoWorkflowRunReport = {
   /** Full paths of files the results name and that are really there. */
   files: string[]
   toolsUsed: Pick<PelagoWorkflowToolUse, 'kind' | 'name' | 'operation' | 'calls' | 'failed'>[]
+  /** What in its results does not fit Pelago's own record. */
+  claimsMark?: PelagoClaimsMark
   endedAt: number
 }
 
@@ -66,6 +69,7 @@ export const PelagoWorkflowRunReportSchema = lazyZodSchema(() =>
         failed: z.number()
       })
     ),
+    claimsMark: PelagoClaimsMarkSchema.optional(),
     endedAt: z.number()
   })
 )
@@ -155,6 +159,7 @@ export function workflowReportRowText(
   return [
     `${run}${ended}`,
     ...(report.problem ? [`${zh ? '原因：' : 'Reason: '}${report.problem}`] : []),
+    ...(report.claimsMark ? claimsMarkHostWords(report.claimsMark, locale) : []),
     ...(report.result ? [report.result] : []),
     ...(report.files.length > 0
       ? [`${zh ? (hant ? '檔案：' : '文件：') : 'Files: '}${report.files.join(zh ? '、' : ', ')}`]

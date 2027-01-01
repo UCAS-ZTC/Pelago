@@ -55,6 +55,8 @@ export type PelagoTaskTally = {
   /** Given by the owner, not by an employee. */
   fromOwner: boolean
   tasks: number
+  /** Of these, how many were cut off by the end of the app and wait for the owner to have them resumed. */
+  toResume?: number
   reworks: number
   /** Accepted tasks whose time from start to end is known, and those times together. */
   timedTasks: number

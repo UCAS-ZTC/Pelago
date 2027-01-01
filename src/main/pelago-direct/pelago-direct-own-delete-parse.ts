@@ -6,6 +6,7 @@ import { posix } from 'node:path'
 import { windowsFsPath } from '../wsl/filesystem/wsl-unc-drive-fs-path'
 import { withReadableDrivePaths } from './pelago-direct-command-quotes'
 import { tokenizeStrictSingleCommand } from './pelago-direct-command-tokenizer'
+import { isSecretWorkFile } from './pelago-direct-database-names'
 import { pathInFolders } from './pelago-direct-path-in-folders'
 import {
   type DirectReadScope,
@@ -14,7 +15,6 @@ import {
   isProtectedDirectRead,
   readableFolders
 } from './pelago-direct-plain-read'
-import { isSensitiveWorkspaceSecretPath } from './pelago-direct-tool-registry'
 
 const DELETE_PROGS = new Set(['rm', 'del', 'erase', 'unlink', 'remove-item'])
 const DELETE_BOOL_FLAGS = new Set(['-f', '-v', '-fv', '-vf', '--force', '-force', '/f', '/q'])
@@ -53,7 +53,7 @@ export function isPlainOwnHomeFile(rawPath: string, scope: DirectReadScope): boo
   if (rel.split('/').some((seg) => seg === '..' || seg.trim().startsWith('.'))) {
     return false
   }
-  if (hasUnsafeWindowsSegment(rel) || KEPT_OWN_RE.test(rel) || isSensitiveWorkspaceSecretPath(rel)) {
+  if (hasUnsafeWindowsSegment(rel) || KEPT_OWN_RE.test(rel) || isSecretWorkFile(rel)) {
     return false
   }
   return true

@@ -367,14 +367,14 @@ describe.each(COMPANY_ENGINES)('the shared folder on %s', (engine) => {
     expect(await read('set/plan.txt')).toBe('somebody')
   })
 
-  // Made, undone, made again and undone again in one turn, a draft was not known as its maker's any more, and its
-  // deletion waited 15 minutes for the owner.
+  // A version an undo brought back was not known as its maker's any more, and the deletion waited 15 minutes for the owner.
   it('deletes its own file without asking also after undos of its own', async () => {
     const draft = `${S}/draft.txt`
     for (const content of ['one', 'two']) {
       await bench.tool('Pelago Direct', 'write_file', { path: draft, content })
-      expect((await undo('draft.txt', true)).isError).toBe(false)
     }
+    expect((await undo('draft.txt', true)).isError).toBe(false)
+    expect(await read('draft.txt')).toBe('one')
     await bench.run(engine, `rm -f "${draft}"`)
     expect(existsSync(draft)).toBe(false)
     expect(bench.sheets).toEqual([])

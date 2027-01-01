@@ -214,7 +214,8 @@ export async function askAssigneeDownward(
   const prompt = buildIssuerCheckInPrompt({
     question: created,
     issuerLabel,
-    assigneeAgent: assignee.agent
+    assigneeAgent: assignee.agent,
+    assigneeSessionId: delegation.assigneeSessionId
   })
   const messageId = buildQuestionWakeMessageId(created.questionId, assignee.id, now)
   // Into the running turn, which goes on. "60 people now, please change it" waited for the end of that turn, and the

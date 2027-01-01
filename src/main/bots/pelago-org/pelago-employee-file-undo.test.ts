@@ -160,6 +160,57 @@ describe('Core batch, steps, list, create/delete, and redo semantics', () => {
     expect(await readFile(filePath, 'utf8')).toBe('version one')
   })
 
+  it('6c. within the turn that made the changes it goes back one at a time, and the next turn takes back the batch', async () => {
+    const runtime = h.makeRuntime()
+    const filePath = join(h.homeA, 'same-turn.txt')
+    const at = (turnId: string) => h.makeDirectCtx(runtime, h.bots[0]!, h.homeA, { turnId })
+    const write = (turnId: string, content: string) =>
+      runDirectTool(at(turnId), 'write_file', { path: 'same-turn.txt', content })
+    const undo = (turnId: string, args = {}) =>
+      runDirectTool(at(turnId), 'undo_file_change', { path: 'same-turn.txt', ...args })
+    await write('turn-1', 'version one')
+    await write('turn-1', 'version two')
+
+    const listed = (await undo('turn-1', { list: true })).text.split('\n').filter((line) => line.includes('[latest batch]'))
+    expect(listed).toHaveLength(1)
+    const back = await undo('turn-1')
+    expect(back.text).toContain('undid 1 change;')
+    expect(back.text).toContain('Earlier changes of this same turn stay (1)')
+    expect(await readFile(filePath, 'utf8')).toBe('version one')
+    expect((await undo('turn-1', { redo: true })).text).not.toContain('Earlier changes of this same turn')
+    expect(await readFile(filePath, 'utf8')).toBe('version two')
+    await undo('turn-1')
+    expect(await readFile(filePath, 'utf8')).toBe('version one')
+    expect((await undo('turn-1')).text).not.toContain('Earlier changes of this same turn')
+    expect(await fileExists(filePath)).toBe(false)
+
+    await write('turn-2', 'version one')
+    await write('turn-2', 'version two')
+    expect((await undo('turn-3')).text).toContain('undid 2 changes')
+    expect(await fileExists(filePath)).toBe(false)
+  })
+
+  it('6d. undo, bring back, undo again: one step back each time, several levels deep, and no version gets lost', async () => {
+    const runtime = h.makeRuntime()
+    const filePath = join(h.homeA, 'levels.txt')
+    await writeFile(filePath, 'v0', 'utf8')
+    let turn = 0
+    const run = (tool: string, args: Record<string, unknown>) =>
+      runDirectTool(h.makeDirectCtx(runtime, h.bots[0]!, h.homeA, { turnId: `turn-${(turn += 1)}` }), tool, { path: 'levels.txt', ...args })
+    for (const content of ['v1', 'v2', 'v3']) {
+      await run('write_file', { content })
+    }
+    const walk: [Record<string, unknown>, string][] = [
+      [{}, 'v2'], [{ redo: true }, 'v3'], [{}, 'v2'], [{}, 'v1'], [{ redo: true }, 'v2'], [{ redo: true }, 'v3'],
+      [{ steps: 2 }, 'v1'], [{ redo: true }, 'v3'], [{}, 'v2'], [{}, 'v1'], [{}, 'v0'], [{ redo: true }, 'v1']
+    ]
+    for (const [index, [args, expected]] of walk.entries()) {
+      const answer = await run('undo_file_change', args)
+      expect(answer.isError, `${index}: ${answer.text}`).toBe(false)
+      expect(`${index} ${await readFile(filePath, 'utf8')}`).toBe(`${index} ${expected}`)
+    }
+  })
+
   it('7. create -> undo deletes the newly created file, and redo recreates it', async () => {
     const runtime = h.makeRuntime()
     const filePath = join(h.homeA, 'brand-new.txt')

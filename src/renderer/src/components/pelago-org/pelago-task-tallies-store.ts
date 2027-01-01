@@ -3,6 +3,7 @@ import { useMemo } from 'react'
 import { callRuntimeRpc } from '@/runtime/rpc/calls/runtime-rpc-call'
 import type { ExecutionHostId } from '../../../../shared/execution-host/execution-host'
 import type { PelagoDelegationRecord } from '../../../../shared/ztc-bots/pelago-delegation-contract'
+import { isDelegationToResume } from '../../../../shared/ztc-bots/pelago-delegation-in-progress'
 import {
   ORG_STATE_NEWEST_TASKS,
   type PelagoTaskTally
@@ -30,6 +31,7 @@ export function talliesOfTasks(tasks: readonly PelagoDelegationRecord[]): Pelago
         status: task.status,
         fromOwner: !task.issuerBotId,
         tasks: 1,
+        toResume: isDelegationToResume(task) ? 1 : 0,
         reworks: task.revisionCount,
         timedTasks: timedMs >= 0 ? 1 : 0,
         timedMs: Math.max(0, timedMs)

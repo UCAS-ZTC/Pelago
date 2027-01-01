@@ -69,5 +69,11 @@ export function mergeZtcSharedDefaultsPatch(
         ...patch.operatingDigestSchedule
       })
     : before.operatingDigestSchedule
-  return { ...before, ...patch, operatingDigestSchedule, orgTerminology }
+  return {
+    ...before,
+    ...patch,
+    ...(patch.toolEntranceEnabled === undefined ? {} : { toolEntranceChosen: true }),
+    operatingDigestSchedule,
+    orgTerminology
+  }
 }

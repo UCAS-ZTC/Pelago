@@ -2,16 +2,21 @@
 import { useEffect, useRef, useState } from 'react'
 import { Activity, Loader2 } from 'lucide-react'
 import { PelagoEvidenceDrawer } from '@/components/pelago-evidence/PelagoEvidenceDrawer'
-import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { useTranslate } from '@/i18n/use-translate'
 import type { PelagoDelegationRecord } from '../../../../shared/ztc-bots/pelago-delegation-contract'
+import { isDelegationInProgress } from '../../../../shared/ztc-bots/pelago-delegation-in-progress'
 import type { ZtcEvidenceRef } from '../../../../shared/ztc-bots/pelago-verified-artifact-contract'
+import { getRuntimeTargetHostId } from '@/runtime/rpc/targets/runtime-client-target'
+import { openPelagoMatter } from '../pelago-matter/pelago-matter-open'
 import { PelagoDelegationRow } from './PelagoDelegationRow'
 import { openDelegationAssigneeSession } from './pelago-delegation-session-open'
 import type { PelagoOrgRpcTarget } from './pelago-org-client'
 import {
+  consumeInProgressFilter,
   consumePelagoOrgItemFocus,
+  usePendingInProgressFilter,
   usePendingPelagoOrgItemFocus
 } from './pelago-org-rail-navigation'
 import { usePelagoDelegationActions } from './use-pelago-delegation-actions'
@@ -41,6 +46,22 @@ export function PelagoDelegationsCard({
     title: string
   } | null>(null)
 
+  const [onlyInProgress, setOnlyInProgress] = useState(false)
+  const inProgressRequest = usePendingInProgressFilter()
+  const inProgress = delegations.filter(isDelegationInProgress)
+  const shown = onlyInProgress ? inProgress : delegations
+  const filters = [
+    { on: false, label: t('ztc.org.delegation.filterRecent', 'Recent'), count: delegations.length },
+    { on: true, label: t('ztc.org.delegation.filterInProgress', 'In progress'), count: inProgress.length }
+  ]
+
+  useEffect(() => {
+    if (inProgressRequest !== null) {
+      setOnlyInProgress(true)
+      consumeInProgressFilter(inProgressRequest)
+    }
+  }, [inProgressRequest])
+
   useEffect(() => {
     if (itemFocus?.kind !== 'delegation') {
       return
@@ -49,6 +70,7 @@ export function PelagoDelegationsCard({
       return
     }
     const targetId = itemFocus.id
+    setOnlyInProgress(false)
     setHighlightedId(targetId)
     setExpandedId(targetId)
     setScrollRequest({ id: targetId, nonce: itemFocus.nonce })
@@ -84,12 +106,12 @@ export function PelagoDelegationsCard({
             <Activity className="mt-0.5 size-4 shrink-0 text-ztc-chart-2" aria-hidden />
             <div className="min-w-0 flex-1">
               <CardTitle className="break-words">
-                {t('ztc.org.delegation.title', 'Delegated tasks')}
+                {t('ztc.org.delegation.title', 'Assigned tasks')}
               </CardTitle>
               <CardDescription className="break-words">
                 {t(
                   'ztc.org.delegation.desc',
-                  'See how far each delegated task has got. If an employee stops without reporting, Pelago collects the result. If a task fails, the direct manager is told right away.'
+                  'See how far each assigned task has got. If an employee stops without reporting, Pelago collects the result. If a task fails, the direct manager is told right away.'
                 )}
               </CardDescription>
             </div>
@@ -101,10 +123,23 @@ export function PelagoDelegationsCard({
                 aria-hidden
               />
             ) : null}
-            <Badge variant="secondary" className="shrink-0">
-              {delegations.length}
-            </Badge>
           </div>
+        </div>
+        <div className="flex items-center gap-1">
+          {filters.map(({ on, label, count }) => (
+            <Button
+              key={label}
+              type="button"
+              size="xs"
+              variant={onlyInProgress === on ? 'secondary' : 'ghost'}
+              aria-pressed={onlyInProgress === on}
+              data-pelago-delegations-filter={on ? 'in-progress' : 'recent'}
+              onClick={() => setOnlyInProgress(on)}
+            >
+              <span>{label}</span>
+              <span className="tabular-nums">{count}</span>
+            </Button>
+          ))}
         </div>
       </CardHeader>
       <CardContent className="min-w-0 overflow-hidden">
@@ -113,11 +148,15 @@ export function PelagoDelegationsCard({
             <p className="py-3 text-center text-xs text-muted-foreground">
               {t(
                 'ztc.org.delegation.empty',
-                'No delegated tasks yet. Click “Dispatch” on an employee above or let your Chief of Staff hand out work. Progress appears here.'
+                'No assigned tasks yet. Click “Assign a task” on an employee above or let your Chief of Staff hand out work. Progress appears here.'
               )}
             </p>
+          ) : shown.length === 0 ? (
+            <p className="py-3 text-center text-xs text-muted-foreground">
+              {t('ztc.org.delegation.noneInProgress', 'No task is in progress.')}
+            </p>
           ) : (
-            delegations.map((item) => {
+            shown.map((item) => {
               const issuerName = item.issuerBotId
                 ? (botNameById.get(item.issuerBotId) ?? item.issuerBotId)
                 : t('ztc.org.ownerLabel', 'Owner')
@@ -127,6 +166,7 @@ export function PelagoDelegationsCard({
                 <PelagoDelegationRow
                   key={item.delegationId}
                   item={item}
+                  target={target}
                   issuerName={issuerName}
                   assigneeName={assigneeName}
                   canOpenLocalFile={target.kind === 'local'}
@@ -142,6 +182,13 @@ export function PelagoDelegationsCard({
                   }}
                   onToggleExpand={() => setExpandedId(expanded ? null : item.delegationId)}
                   onOpenSession={() => void handleOpenSession(item, assigneeName)}
+                  onOpenMatter={() =>
+                    openPelagoMatter({
+                      hostId: getRuntimeTargetHostId(target),
+                      ref: { kind: 'task', id: item.delegationId },
+                      otherwise: () => void handleOpenSession(item, assigneeName)
+                    })
+                  }
                   onAction={(action, feedback) => act(item, action, feedback)}
                   onInspectArtifact={(evidence) =>
                     setSelectedEvidence({ evidence, title: item.title })

@@ -25,6 +25,7 @@ import {
   MAX_OWNER_NAMED_PLACES_PER_SESSION,
   resolveEffectiveOwnerNamedPlaces,
   splitPlacesByKind,
+  type OwnerNamedPlacesCollectorDeps,
   type SessionReadPlaces
 } from './owner-named-places-collector'
 
@@ -166,13 +167,13 @@ export function mergeUniqueReadPlaces(
   return { dirs, files }
 }
 
-function resolveNamedPlaces(
+/** How the chats and tasks are read in which the owner may have said something. */
+export function ownerNamedPlacesDeps(
   runtime: OrcaRuntimeService,
-  sessionId: string,
   policyOptions?: OwnerNamedPathPolicyOptions
-) {
+): OwnerNamedPlacesCollectorDeps {
   const host = getStructuredAgentSessionHost()
-  return resolveEffectiveOwnerNamedPlaces(sessionId, {
+  return {
     readJournal: async (sid) => (host ? host.journalReads(sid) : null),
     findDelegationForSession: (sid) =>
       runtime.pelagoOrg.findActiveDelegationForSession(sid).catch(() => null),
@@ -183,8 +184,14 @@ function resolveNamedPlaces(
         .catch(() => null),
     ownerWordsOfOrder: async (delegation) => ownerWordsOfOrder(runtime.pelagoOrg.store(), delegation),
     policyOptions
-  })
+  }
 }
+
+const resolveNamedPlaces = (
+  runtime: OrcaRuntimeService,
+  sessionId: string,
+  policyOptions?: OwnerNamedPathPolicyOptions
+) => resolveEffectiveOwnerNamedPlaces(sessionId, ownerNamedPlacesDeps(runtime, policyOptions))
 
 /** The places the owner named in this chat, or named above it in the task the chat works on. */
 export async function resolveRuntimeOwnerNamedPlaces(

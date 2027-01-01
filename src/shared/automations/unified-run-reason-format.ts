@@ -6,7 +6,6 @@ import {
 import type { MessageTranslate } from '../ztc-bots/pelago-message-translate'
 import { formatLocalizedPipelineRunError } from '../ztc-bots/pelago-pipeline-run-error-messages'
 import {
-  PELAGO_SYSTEM_NOTE_KEY,
   PELAGO_SYSTEM_NOTE_WORDS,
   readPelagoSystemNote
 } from '../ztc-bots/pelago-system-note'
@@ -39,7 +38,7 @@ export function formatSystemNoteWithTranslate(
   const { reason } = note.params
   const translatedReason =
     reason === undefined ? undefined : (formatSystemNoteWithTranslate(t, reason) ?? reason)
-  return t(`${PELAGO_SYSTEM_NOTE_KEY}.${note.id}`, PELAGO_SYSTEM_NOTE_WORDS[note.id][0], {
+  return t(`ztc.org.delegation.systemError.${note.id}`, PELAGO_SYSTEM_NOTE_WORDS[note.id][0], {
     ...note.params,
     ...(translatedReason === undefined ? {} : { reason: translatedReason })
   })

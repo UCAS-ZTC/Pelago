@@ -6,7 +6,9 @@ import type {
 import {
   delegationAsksOwner,
   delegationNeedsOwner,
-  EMPLOYEE_ANSWER_MS
+  EMPLOYEE_ANSWER_MS,
+  isTaskInTrouble,
+  isTroubleOpen
 } from '../../../shared/ztc-bots/pelago-owner-attention'
 import {
   DELEGATION_STATES_MAX_IDS,
@@ -15,7 +17,7 @@ import {
   type PelagoTaskTally
 } from '../../../shared/ztc-bots/pelago-owner-waiting-contract'
 import type SyncDatabase from '../../sqlite/sync-database'
-import { delegationRowToRecord } from './pelago-org-rows'
+import { taskReader } from './pelago-delegation-dealt-with'
 
 export type OwnerWaitingFilter = {
   now: number
@@ -65,6 +67,7 @@ function readWaitingRows(db: SyncDatabase): WaitingRow[] {
 
 function readRecords(db: SyncDatabase, ids: readonly string[]): PelagoDelegationRecord[] {
   const byId = new Map<string, PelagoDelegationRecord>()
+  const read = taskReader(db)
   for (let start = 0; start < ids.length; start += IDS_PER_READ) {
     const part = ids.slice(start, start + IDS_PER_READ)
     for (const row of db
@@ -72,7 +75,7 @@ function readRecords(db: SyncDatabase, ids: readonly string[]): PelagoDelegation
         `SELECT * FROM pelago_delegations WHERE delegation_id IN (${part.map(() => '?').join(', ')})`
       )
       .all(...part)) {
-      const record = delegationRowToRecord(row)
+      const record = read(row)
       byId.set(record.delegationId, record)
     }
   }
@@ -93,7 +96,17 @@ export function readOwnerWaitingRow(
   const changesAt = (at: number): void => {
     nextAt = nextAt === null ? at : Math.min(nextAt, at)
   }
-  for (const row of readWaitingRows(db)) {
+  const waiting = readWaitingRows(db)
+  const inTrouble = waiting.filter((row) => row.issuerBotId && isTaskInTrouble(row))
+  const dealtWith = new Set(
+    readRecords(db, inTrouble.map((row) => row.delegationId)).flatMap((task) =>
+      isTroubleOpen(task) ? [] : [task.delegationId]
+    )
+  )
+  for (const row of waiting) {
+    if (dealtWith.has(row.delegationId)) {
+      continue
+    }
     if (!delegationNeedsOwner(row, now)) {
       changesAt(row.updatedAt + EMPLOYEE_ANSWER_MS)
       continue

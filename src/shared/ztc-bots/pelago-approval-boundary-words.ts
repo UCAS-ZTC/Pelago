@@ -57,6 +57,8 @@ export const BOUNDARY_SHEET_WORDS: Record<string, TrilingualEntry> = {
     '{{actor}} 請你確認一步操作'
   ],
   'ztc.org.boundaryAsk.serverChange': ['{{actor}} wants to change a server', '{{actor}} 想改服务器', '{{actor}} 想改伺服器'],
+  'ztc.org.boundaryAsk.localProgram': ['{{actor}} wants to use another program on this computer', '{{actor}} 想用这台电脑上的另一个程序', '{{actor}} 想用這台電腦上的另一個程式'],
+  'ztc.org.boundaryAsk.serveOthers': ['{{actor}} wants to let other computers open a page on this one', '{{actor}} 想让其他电脑也能打开这台电脑上的网页', '{{actor}} 想讓其他電腦也能打開這台電腦上的網頁'],
   'ztc.org.boundaryAsk.pay': ['{{actor}} wants to spend money', '{{actor}} 想花钱', '{{actor}} 想花錢'],
   'ztc.org.approvalSheet.who': ['Who', '谁', '誰'],
   'ztc.org.approvalSheet.matter': ['For', '为了哪件事', '為了哪件事'],
@@ -159,6 +161,7 @@ export const BOUNDARY_SHEET_WORDS: Record<string, TrilingualEntry> = {
   'ztc.org.boundaryCross.sendImTarget': ['Send to {{target}}', '发送到聊天软件 {{target}}', '傳送到聊天軟體 {{target}}'],
   'ztc.org.boundaryCross.sendIm': ['Send a message or file to a chat app', '发送消息或文件到聊天软件', '傳送訊息或檔案到聊天軟體'],
   'ztc.org.boundaryCross.webSendTarget': ['Send an external request to {{target}}', '向外部地址 {{target}} 发送请求', '向外部位址 {{target}} 傳送請求'],
+  'ztc.org.boundaryCross.webLocalTarget': ['Send a request to a program on this computer: {{target}}', '向这台电脑上的一个程序发送请求：{{target}}', '向這台電腦上的一個程式傳送請求：{{target}}'],
   'ztc.org.boundaryCross.webSend': ['Send a request to an external site', '向外部网站发送请求', '向外部網站傳送請求'],
   'ztc.org.boundaryCross.browserActTarget': ['Click or submit on {{target}}', '在网页 {{target}} 上点击或提交', '在網頁 {{target}} 上點擊或提交'],
   'ztc.org.boundaryCross.browserAct': ['Click or submit on an external web page', '在外部网页上点击或提交', '在外部網頁上點擊或提交'],
@@ -185,6 +188,11 @@ export const BOUNDARY_SHEET_WORDS: Record<string, TrilingualEntry> = {
   'ztc.org.boundaryCross.installPackage': ['Install a new software package', '安装新的软件包', '安裝新的套件'],
   'ztc.org.boundaryCross.systemChangeTarget': ['Change system settings or other processes: {{target}}', '改动系统设置或其他进程：{{target}}', '改動系統設定或其他行程：{{target}}'],
   'ztc.org.boundaryCross.systemChange': ['Change system settings or other processes', '改动系统设置或其他进程', '改動系統設定或其他行程'],
+  'ztc.org.boundaryCross.serveOthersTarget': ['Let other computers in the network open the page from the folder {{target}}', '让同一网络里的其他电脑也能打开文件夹 {{target}} 里的网页', '讓同一網路裡的其他電腦也能打開資料夾 {{target}} 裡的網頁'],
+  'ztc.org.boundaryCross.serveOthers': ['Let other computers open a page on this one', '让其他电脑也能打开这台电脑上的网页', '讓其他電腦也能打開這台電腦上的網頁'],
+  'ztc.org.boundaryCross.serveOthersWithTarget': ['Let other computers open a page on this one, with {{detail}}', '用 {{detail}} 让其他电脑也能打开这台电脑上的网页', '用 {{detail}} 讓其他電腦也能打開這台電腦上的網頁'],
+  'ztc.org.boundaryCross.serveFolderTarget': ['Show the folder {{target}} as a page in the browser; everything in it can be opened there', '把文件夹 {{target}} 当网页在浏览器里打开，里面的文件都能看到', '把資料夾 {{target}} 當網頁在瀏覽器裡打開，裡面的檔案都看得到'],
+  'ztc.org.boundaryCross.serveFolder': ['Show a folder as a page in the browser', '把一个文件夹当网页在浏览器里打开', '把一個資料夾當網頁在瀏覽器裡打開'],
   'ztc.org.boundaryCross.secretReadTarget': ['Read protected sensitive data: {{target}}', '读取受保护的敏感内容：{{target}}', '讀取受保護的敏感內容：{{target}}'],
   'ztc.org.boundaryCross.secretRead': ['Read protected sensitive data', '读取受保护的敏感内容', '讀取受保護的敏感內容'],
   'ztc.org.boundaryCross.skipStepTarget': ['Skip required step: {{target}}', '跳过规定环节：{{target}}', '跳過規定環節：{{target}}'],
@@ -215,6 +223,8 @@ export const BOUNDARY_ACTION_KEYS: Record<
   outside_tool: ['ztc.org.boundaryCross.outsideToolTarget', 'ztc.org.boundaryCross.outsideTool'],
   install_package: ['ztc.org.boundaryCross.installPackageTarget', 'ztc.org.boundaryCross.installPackage'],
   system_change: ['ztc.org.boundaryCross.systemChangeTarget', 'ztc.org.boundaryCross.systemChange'],
+  serve_others: ['ztc.org.boundaryCross.serveOthersTarget', 'ztc.org.boundaryCross.serveOthers'],
+  serve_folder: ['ztc.org.boundaryCross.serveFolderTarget', 'ztc.org.boundaryCross.serveFolder'],
   secret_read: ['ztc.org.boundaryCross.secretReadTarget', 'ztc.org.boundaryCross.secretRead'],
   skip_step: ['ztc.org.boundaryCross.skipStepTarget', 'ztc.org.boundaryCross.skipStep'],
   unclear: ['ztc.org.boundaryCross.unclearTarget', 'ztc.org.boundaryCross.unclear'],
@@ -224,11 +234,13 @@ export const BOUNDARY_ACTION_KEYS: Record<
 /** For an action whose file is known besides the place it goes to. */
 export const BOUNDARY_DETAIL_KEYS: Partial<Record<PelagoBoundaryActionKind, string>> = {
   publish: 'ztc.org.boundaryCross.publishFileTarget',
-  server_change: 'ztc.org.boundaryCross.serverSendTarget'
+  server_change: 'ztc.org.boundaryCross.serverSendTarget',
+  serve_others: 'ztc.org.boundaryCross.serveOthersWithTarget'
 }
 
 /** Headlines named by what is done, where the boundary alone says too little. */
 export const ACTION_HEADLINE_KEYS: Partial<Record<PelagoBoundaryActionKind, string>> = {
   server_change: 'ztc.org.boundaryAsk.serverChange',
-  pay: 'ztc.org.boundaryAsk.pay'
+  pay: 'ztc.org.boundaryAsk.pay',
+  serve_others: 'ztc.org.boundaryAsk.serveOthers'
 }

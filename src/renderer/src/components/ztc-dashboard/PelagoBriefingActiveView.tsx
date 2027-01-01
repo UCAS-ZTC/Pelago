@@ -12,6 +12,7 @@ import type { PelagoOperatingDigestMode } from '../../../../shared/ztc-bots/ztc-
 import type { ZtcCardRecord } from '../../../../shared/ztc-cards/ztc-card-types'
 import type { UseAutomationEmergencyStopResult } from '../automations/emergency-stop/use-automation-emergency-stop'
 import type { PelagoOrgStateSnapshot } from '../pelago-org/pelago-org-client'
+import { requestPelagoOrgRailNavigation } from '../pelago-org/pelago-org-rail-navigation'
 import { PelagoAskChiefCapsule } from './PelagoAskChiefCapsule'
 import {
   canStopAutomaticRuns,
@@ -160,6 +161,14 @@ export function PelagoBriefingActiveView({
           briefingDateText={briefingDateText}
           digestSlot={showOverview ? digestMenu : undefined}
           emergencyStopSlot={stopButton}
+          onOpenInProgress={() => {
+            requestPelagoOrgRailNavigation({
+              tab: 'approvals',
+              focus: 'delegations',
+              onlyInProgress: true
+            })
+            onNavigateSection('org')
+          }}
           onToggleOverview={onToggleOverview}
           onRefresh={onRefreshHome}
         />

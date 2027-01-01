@@ -13,6 +13,7 @@ import {
   PelagoPolicyRouteBlockedError,
   resolveTaskRouteForBot
 } from '../pelago-model-routing/pelago-auto-routing'
+import { isStoppedTaskChat } from './pelago-stopped-task-chats'
 import { homeChatWakeMessageId, isDeliveredTurnAccepted } from './pelago-delegation-wake-guard'
 
 export type WorkMessageRouting = {
@@ -62,6 +63,10 @@ export async function sendWorkMessageToBot(
   prompt: string,
   routing?: WorkMessageRouting
 ): Promise<{ sessionId: string; delivered: boolean; fingerprint: string }> {
+  if (isStoppedTaskChat(sessionId)) {
+    // Its task was stopped: a result that comes later wakes nobody, here or in the employee's own chat.
+    return { sessionId: sessionId!, delivered: false, fingerprint: '' }
+  }
   const chats = runtimeBotChats(runtime)
   const turnRoute = await turnRouteFor(runtime, bot, routing)
   const runFields = {

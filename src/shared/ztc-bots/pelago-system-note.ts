@@ -58,6 +58,63 @@ export const PELAGO_SYSTEM_NOTE_WORDS = {
     '还没做完就中断了，例如 Pelago 被关闭。',
     '還沒做完就中斷了，例如 Pelago 被關閉。'
   ],
+  notResumed: [
+    'It was cut off when Pelago closed and was not resumed.',
+    'Pelago 关闭时中断，未恢复。',
+    'Pelago 關閉時中斷，未恢復。'
+  ],
+  stoppedWithAll: [
+    'Stopped with all automatic runs.',
+    '已随全部自动运行停止。',
+    '已隨全部自動執行停止。'
+  ],
+  recordsBusy: [
+    'Pelago could not read its records just now. Try again in a moment.',
+    '暂时无法读取记录，请稍后重试。',
+    '暫時無法讀取記錄，請稍後重試。'
+  ],
+  usageLimit: ['{{agent}} has no quota left.', '{{agent}} 的额度已用完。', '{{agent}} 的額度已用完。'],
+  usageLimitUnnamed: ['The account has no quota left.', '账号额度已用完。', '帳號額度已用完。'],
+  quotaNoOther: [
+    '{{agent}} has no quota left. No other allowed model is available; add one in Model Routing Center.',
+    '{{agent}} 的额度已用完。没有其他可用的模型，可在模型路由中心添加。',
+    '{{agent}} 的額度已用完。沒有其他可用的模型，可在模型路由中心新增。'
+  ],
+  quotaNoOtherUntil: [
+    '{{agent}} has no quota left until {{until}}. No other allowed model is available; add one in Model Routing Center.',
+    '{{agent}} 的额度已用完，{{until}} 恢复。没有其他可用的模型，可在模型路由中心添加。',
+    '{{agent}} 的額度已用完，{{until}} 恢復。沒有其他可用的模型，可在模型路由中心新增。'
+  ],
+  quotaFixed: [
+    "{{agent}} has no quota left. The settings keep its model fixed; change them in Model Routing Center or in the employee's settings.",
+    '{{agent}} 的额度已用完。按设置不更换模型，可在模型路由中心或员工设置中修改。',
+    '{{agent}} 的額度已用完。依設定不更換模型，可在模型路由中心或員工設定中修改。'
+  ],
+  quotaFixedUntil: [
+    "{{agent}} has no quota left until {{until}}. The settings keep its model fixed; change them in Model Routing Center or in the employee's settings.",
+    '{{agent}} 的额度已用完，{{until}} 恢复。按设置不更换模型，可在模型路由中心或员工设置中修改。',
+    '{{agent}} 的額度已用完，{{until}} 恢復。依設定不更換模型，可在模型路由中心或員工設定中修改。'
+  ],
+  quotaStep: [
+    '{{agent}} has no quota left. This workflow step names its model; change it in the workflow.',
+    '{{agent}} 的额度已用完。这个工作流步骤指定了模型，可在工作流中修改。',
+    '{{agent}} 的額度已用完。這個工作流步驟指定了模型，可在工作流中修改。'
+  ],
+  quotaStepUntil: [
+    '{{agent}} has no quota left until {{until}}. This workflow step names its model; change it in the workflow.',
+    '{{agent}} 的额度已用完，{{until}} 恢复。这个工作流步骤指定了模型，可在工作流中修改。',
+    '{{agent}} 的額度已用完，{{until}} 恢復。這個工作流步驟指定了模型，可在工作流中修改。'
+  ],
+  quotaBudget: [
+    '{{agent}} has no quota left. The budget is used up, so no other model is started; change it in Model Routing Center.',
+    '{{agent}} 的额度已用完。预算已用完，不再换用其他模型，可在模型路由中心修改。',
+    '{{agent}} 的額度已用完。預算已用完，不再換用其他模型，可在模型路由中心修改。'
+  ],
+  quotaBudgetUntil: [
+    '{{agent}} has no quota left until {{until}}. The budget is used up, so no other model is started; change it in Model Routing Center.',
+    '{{agent}} 的额度已用完，{{until}} 恢复。预算已用完，不再换用其他模型，可在模型路由中心修改。',
+    '{{agent}} 的額度已用完，{{until}} 恢復。預算已用完，不再換用其他模型，可在模型路由中心修改。'
+  ],
   runTooLong: [
     'It did not finish within 6 hours.',
     '6 小时内没有做完。',
@@ -68,7 +125,47 @@ export const PELAGO_SYSTEM_NOTE_WORDS = {
 export type PelagoSystemNoteId = keyof typeof PELAGO_SYSTEM_NOTE_WORDS
 export type PelagoSystemNote = { id: PelagoSystemNoteId; params: Record<string, string> }
 
+/** Main and shared code writes it out in the call: the build keeps only the translations it finds named there. */
 export const PELAGO_SYSTEM_NOTE_KEY = 'ztc.org.delegation.systemError'
+
+/** Why an account without quota was not followed by another model. */
+export const PELAGO_QUOTA_ENDS = {
+  noOther: ['quotaNoOther', 'No other model that is allowed can take over. One can be added in Model Routing Center.'],
+  fixed: [
+    'quotaFixed',
+    "The settings keep the model fixed. They are in Model Routing Center and in the employee's settings."
+  ],
+  step: ['quotaStep', 'This workflow step names its model. It can be changed in the workflow.'],
+  budget: [
+    'quotaBudget',
+    'The budget is used up, so no other model was started. It can be changed in Model Routing Center.'
+  ]
+} as const satisfies Record<string, readonly [PelagoSystemNoteId, string]>
+
+export type PelagoQuotaEnd = keyof typeof PELAGO_QUOTA_ENDS
+
+const twoDigits = (value: number): string => String(value).padStart(2, '0')
+
+/** What is stored when work ends because an account has no quota left and nothing else may do it. The time is the one
+ *  on this computer's clock, written the same in every language. */
+export function pelagoQuotaEndText(agent: string, end: PelagoQuotaEnd, resetsAt?: number): string {
+  const at = resetsAt === undefined ? null : new Date(resetsAt)
+  const until = at
+    ? ` until ${at.getFullYear()}-${twoDigits(at.getMonth() + 1)}-${twoDigits(at.getDate())} ${twoDigits(at.getHours())}:${twoDigits(at.getMinutes())}`
+    : ''
+  return `${agent} hit its usage limit${until}. ${PELAGO_QUOTA_ENDS[end][1]}`
+}
+
+const QUOTA_END_RE = /^([^\r\n]{1,80}?) hit its usage limit(?: until (\d{4}-\d{2}-\d{2} \d{2}:\d{2}))?\. ([^\r\n]+)$/
+
+function readQuotaEnd(text: string): PelagoSystemNote | null {
+  const [, agent, until, why] = QUOTA_END_RE.exec(text) ?? []
+  const end = Object.values(PELAGO_QUOTA_ENDS).find(([, words]) => words === why)
+  if (!agent || !end) {
+    return null
+  }
+  return until ? { id: `${end[0]}Until`, params: { agent, until } } : { id: end[0], params: { agent } }
+}
 
 const READERS: readonly (readonly [PelagoSystemNoteId, RegExp, ...string[]])[] = [
   ['botPaused', /^(?:Subordinate |Bot )?([^\r\n]+?) was paused\.$/, 'bot'],
@@ -93,7 +190,12 @@ const READERS: readonly (readonly [PelagoSystemNoteId, RegExp, ...string[]])[] =
   ['runInterrupted', /^The agent was interrupted before it finished this run\.$/],
   ['runInterrupted', /^.{1,60} was Interrupted\. Open the chat or run the automation again\.$/],
   ['runInterrupted', /^(?:Orca|Pelago) stopped watching this run before it reported completion\.$/],
-  ['runTooLong', /^(?:Orca|Pelago) stopped watching this run after 6h without a completion signal\.$/]
+  ['notResumed', /^Cut off when Pelago closed and not resumed\.$/],
+  ['stoppedWithAll', /^Stopped because all automatic runs were stopped\.$/],
+  ['runTooLong', /^(?:Orca|Pelago) stopped watching this run after 6h without a completion signal\.$/],
+  ['recordsBusy', /^(?:The bots DB worker|Items) didn't answer\b[\s\S]*$/],
+  ['usageLimitUnnamed', /^The agent hit its (?:[a-z ]{1,30} )?limit\.(?: It resets at [^\r\n]{1,60})?$/],
+  ['usageLimit', /^([^\r\n]{1,80}?) hit its (?:[a-z ]{1,30} )?limit\.(?: It resets at [^\r\n]{1,60})?$/, 'agent']
 ]
 
 /** Null for everything Pelago did not write itself: an employee's or a person's own words stay as they are. */
@@ -108,7 +210,7 @@ export function readPelagoSystemNote(text: string): PelagoSystemNote | null {
       }
     }
   }
-  return null
+  return readQuotaEnd(trimmed)
 }
 
 /** The note in the language of `locale`; other text is returned unchanged. */

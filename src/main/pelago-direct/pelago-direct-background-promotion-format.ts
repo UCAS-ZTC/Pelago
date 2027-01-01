@@ -2,6 +2,7 @@
 import { mergeOrderedNames } from '../../shared/pelago-tools'
 import { untrustedContent } from '../../shared/quoted-text-fence'
 import { cardPromotableToolNames, TOOL_CARD_BY_NAME } from '../pelago-tools'
+import type { CommandLife } from './pelago-direct-command-life'
 import { boundUtf8HeadTail, scrubDirectToolText } from './pelago-direct-output-sanitizer'
 
 export const MAX_PROMOTED_JOBS_PER_SESSION = 32
@@ -48,13 +49,17 @@ export type PromotedBackgroundJob = {
   errorMessage?: string
   untrustedSourceLabel?: string
   completionNotified: boolean
+  /** It was started to stay, such as a web server. */
+  readonly staysOn?: boolean
+  readonly life?: CommandLife
   readonly abort: (reason?: string) => void
 }
 
 export type PromotedBackgroundJobSnapshot = Omit<PromotedBackgroundJob, 'abort'>
 
 export type PromotedBackgroundJobEvent = {
-  readonly type: 'promoted' | 'completed' | 'failed' | 'cancelled'
+  /** `taken`: a turn has just read how it ended. */
+  readonly type: 'promoted' | 'completed' | 'failed' | 'cancelled' | 'taken'
   readonly job: PromotedBackgroundJobSnapshot
 }
 
@@ -121,7 +126,7 @@ export function formatPromotedToolResult(job: PromotedBackgroundJobSnapshot): st
       promotedAt: job.promotedAt,
       message:
         `Tool "${job.toolName}" was seamlessly promoted to background job "${job.jobId}" because the user sent a new steering instruction. ` +
-        'The job continues running in the background and its scrubbed result will be delivered automatically when it finishes. ' +
+        'The job continues running in the background and its scrubbed result will be delivered automatically when it finishes, also after this turn; the work it is for is not finished before that. ' +
         "Respond to the user's new steering instruction immediately."
     },
     null,

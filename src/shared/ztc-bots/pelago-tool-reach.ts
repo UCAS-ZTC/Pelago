@@ -30,13 +30,19 @@ const PROBLEMS: Readonly<Record<PelagoCompanyToolProblem, string>> = {
   other: 'does not work'
 }
 
-/** For employees, in English as everything Pelago tells them. */
-export function toolReachEnglish(reach: PelagoToolReach | undefined): string {
+/** For employees, in English as everything Pelago tells them. `joinsTurn`: only Pelago Direct takes a tool in while a
+ *  turn runs; the other engines get it when their next turn begins. */
+export function toolReachEnglish(
+  reach: PelagoToolReach | undefined,
+  { joinsTurn = false }: { joinsTurn?: boolean } = {}
+): string {
   switch (reach?.state) {
     case 'works':
       return 'works'
     case 'starting':
-      return 'still starting, joins by itself'
+      return joinsTurn
+        ? 'still starting, joins by itself'
+        : 'still starting; it cannot join the turn that runs now, only a later one'
     case 'fails': {
       const why = PROBLEMS[reach.problem ?? 'other']
       const detail = reach.detail && reach.problem !== 'sign_in_needed' ? `: ${reach.detail}` : ''
@@ -48,10 +54,28 @@ export function toolReachEnglish(reach: PelagoToolReach | undefined): string {
   }
 }
 
+/** In the list of an employee's tools; for one that starts, how the employee hears of it. */
+export const toolReachInList = ({ name, reach }: { name: string; reach?: PelagoToolReach }): string | null =>
+  reach
+    ? `${toolReachEnglish(reach)}${reach.state === 'starting' ? `. Need it? \`pelago bot tools connect ${name}\` and Pelago tells you when it is there` : ''}`
+    : null
+
+/** For an employee whose chat is told as soon as the tool is there. */
+export const TOOL_COMES_NEXT_TURN =
+  'End this turn now with one sentence on what you wait for. Pelago writes to this chat as soon as the tool is there, and you go on then; the task stays open. Do not wait with a command, look for its files or start it yourself.'
+
 /** What helps, for the employee who wanted it. */
-export function toolReachNextStep(reach: PelagoToolReach, options: { isOwnerTold: boolean }): string {
+export function toolReachNextStep(
+  reach: PelagoToolReach,
+  options: { isOwnerTold: boolean; joinsTurn?: boolean; isToldWhenReady?: boolean }
+): string {
   if (reach.state === 'starting') {
-    return 'Go on with something else; its tools appear by themselves when it is ready.'
+    if (options.joinsTurn) {
+      return 'Go on with something else; its tools appear by themselves when it is ready.'
+    }
+    return options.isToldWhenReady
+      ? TOOL_COMES_NEXT_TURN
+      : 'Go on without it and say in your result that it was not ready. Do not wait with a command, look for its files or start it yourself.'
   }
   switch (reach.problem) {
     case 'sign_in_needed':

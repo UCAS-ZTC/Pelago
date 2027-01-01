@@ -49,7 +49,7 @@ export function pelagoTaskStateLabel(
         return t('pelago.pipelines.state.budgetLocked', 'Budget locked')
       }
       if (pausedReason === 'gate_escalated') {
-        return t('pelago.pipelines.state.waitsForYou', 'Waiting for you')
+        return t('pelago.pipelines.state.waitsForYou', 'Needs your action')
       }
       return t('pelago.pipelines.state.inputRequired', 'Waiting Approval')
     case 'completed':

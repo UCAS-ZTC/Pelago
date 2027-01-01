@@ -2,10 +2,6 @@
 import type { AgentJournalRenderItem } from '../../../shared/agent-session/journal/agent-session-journal-types'
 import { journalTurnAnsweredMessages } from '../../../shared/agent-session/journal/journal-turn-answered-messages'
 import { readAgentJournalTurn } from '../../../shared/agent-session/lifecycle/records/agent-session-turn-record'
-import {
-  structuredAgentSessionTurnFailure,
-  structuredAgentSessionTurnFailureLine
-} from '../../../shared/agent-session/requests/structured-agent-session-turn-failure'
 import { isBotAgent } from '../../../shared/bot-types'
 import { isRouteGroupSelection } from '../../../shared/model-fabric/model-fabric-schemas'
 import type {
@@ -36,27 +32,18 @@ import {
   setHostModelFabricBotResolver,
   setHostModelFabricBudgetLockChecker
 } from '../../model-fabric/model-fabric-runtime-service'
-import { extractTurnContextUsageTokens } from './pelago-turn-usage-stats'
-import {
-  enqueueSessionFailoverHook,
-  isBotHardBudgetLocked,
-  resolveTurnActsForOwner
-} from './pelago-model-runtime-hook-helpers'
+import { enqueueSessionFailoverHook, isBotHardBudgetLocked } from './pelago-model-runtime-hook-helpers'
 import {
   estimateTokensFromChars,
   isTrackedModelSubrunSession,
   recordBotModelUsageSafe
 } from './pelago-model-usage-recorder'
+import { quotaAfterTurnInQueue, type QuotaAfterTurn } from './pelago-quota-after-turn'
 import {
-  attemptBotQuotaFailover,
-  isRateLimitFailureText,
-  resolveFailedModelFabricTarget
-} from './pelago-quota-failover'
-import {
-  extractSafeFailoverRetryContext,
+  extractTurnContextUsageTokens,
   extractTurnUsageStats,
   isRoutableTier
-} from './pelago-quota-failover-retry'
+} from './pelago-turn-usage-stats'
 
 export { handleBotRequestFailureFailover } from './pelago-model-runtime-failure-hook'
 
@@ -128,7 +115,7 @@ export function recordAndHandleBotTurnEnd(
   sessionId: string,
   turnId: string,
   ended?: TurnEndedVerdict
-): Promise<{ failoverAutoRetried: boolean }> {
+): Promise<QuotaAfterTurn> {
   const snapRecord = getStructuredAgentSessionHost()?.deps.store.getRecord(sessionId)
   const directBot = resolveBotForZtcEventSession(runtime, sessionId, undefined)
   const bot =
@@ -231,33 +218,9 @@ export function recordAndHandleBotTurnEnd(
         })
       }
 
-      let failoverAutoRetried = false
-      if (bot && ended?.outcome === 'failure' && turnRow && !isTrackedModelSubrunSession(sessionId)) {
-        const typedFailure = structuredAgentSessionTurnFailure(snapshot.items, turnRow.itemId)
-        const failureLine = structuredAgentSessionTurnFailureLine(snapshot.items, turnRow.itemId)
-        const isQuota = typedFailure?.kind === 'usageLimitReached' || isRateLimitFailureText(failureLine)
-        const candidateAgent = stats.provider
-          ? isBotAgent(stats.provider) ? stats.provider : null
-          : record && isBotAgent(record.provider) ? record.provider : null
-        if (isQuota && candidateAgent && !(await isBotHardBudgetLocked(runtime, bot))) {
-          const failedTarget = resolveFailedModelFabricTarget({ bot, failedAgent: candidateAgent, record, failedModel: resolvedModel })
-          const retryContext =
-            extractSafeFailoverRetryContext({
-              turnItemId: turnRow.itemId, turnItems, openerMessages: answered,
-              submissions: snapshot.submissions, allItems: snapshot.items
-            }) ?? undefined
-          const outcome = await attemptBotQuotaFailover(runtime, bot, sessionId, candidateAgent, {
-            failedModel: failedTarget.bareModel ?? resolvedModel, failedProviderId: failedTarget.providerId,
-            ...(record ? { expectedFence: record.lease.runtimeFence } : {}),
-            tier: resolvedTier,
-            actsForOwner: retryContext && !retryContext.memorySource ? true : await resolveTurnActsForOwner(runtime, sessionId),
-            requestKey: `turn:${turnId}`, retryContext,
-            reason: `Auto-failover from ${candidateAgent} after rate/usage limit`
-          })
-          failoverAutoRetried = outcome.autoRetried === true
-        }
-      }
-      return { failoverAutoRetried }
+      return ended?.outcome === 'failure'
+        ? await quotaAfterTurnInQueue(runtime, sessionId, { turnId }, { bot, record, tier: resolvedTier })
+        : { failoverAutoRetried: false }
     },
     { failoverAutoRetried: false }
   )

@@ -21,7 +21,17 @@ import { requestPelagoOrgRailNavigation } from './pelago-org-rail-navigation'
  *  input box of the coding panel. Sonner stops the clock while the window is hidden. */
 const ALERT_SHOWS_MS = 30_000
 
-type HostAlert = { known: Set<string>; showing: boolean }
+type HostAlert = {
+  /** Every approval it was ever shown for; one that is gone for a moment is not new when it is back. */
+  known: Set<string>
+  waiting: readonly string[]
+  showing: boolean
+  /** The one its text is about, and when it goes by itself. */
+  about: string | null
+  /** As it stands there; the language may be loaded after the first approvals. */
+  words: string
+  until: number
+}
 
 const alerts = new Map<string, HostAlert>()
 /** Approvals whose card has been on screen; an alert for them would only cover the card. */
@@ -59,7 +69,7 @@ function dismissAlert(key: string, alert: HostAlert): void {
 export function markPelagoApprovalSeen(approvalId: string): void {
   seen.add(approvalId)
   for (const [key, alert] of alerts) {
-    if ([...alert.known].every((id) => seen.has(id))) {
+    if (alert.waiting.every((id) => seen.has(id))) {
       dismissAlert(key, alert)
     }
   }
@@ -70,25 +80,48 @@ function syncAlert(
   waiting: readonly WaitingEntry[],
   copy: { title: (total: number) => string; action: string; open: () => void }
 ): void {
-  const alert = alerts.get(key) ?? { known: new Set<string>(), showing: false }
+  const alert: HostAlert = alerts.get(key) ?? {
+    known: new Set(),
+    waiting: [],
+    showing: false,
+    about: null,
+    words: '',
+    until: 0
+  }
   alerts.set(key, alert)
   const newest = waiting.find((entry) => !alert.known.has(entry.id) && !seen.has(entry.id))
-  alert.known = new Set(waiting.map((entry) => entry.id))
+  const before = alert.waiting.length
+  alert.waiting = waiting.map((entry) => entry.id)
+  alert.waiting.forEach((id) => alert.known.add(id))
   if (waiting.every((entry) => seen.has(entry.id))) {
     dismissAlert(key, alert)
     return
   }
-  if (!newest && !alert.showing) {
+  const about = newest ?? waiting.find((entry) => entry.id === alert.about)
+  if (!about) {
+    // What it spoke of is decided and nothing new waits: no reason to speak again.
+    dismissAlert(key, alert)
     return
   }
+  const title = copy.title(waiting.length)
+  const words = `${title}\n${about.line}`
+  if (!newest && (!alert.showing || (waiting.length === before && words === alert.words))) {
+    return
+  }
+  if (newest) {
+    alert.until = Date.now() + ALERT_SHOWS_MS
+  }
+  alert.about = about.id
+  alert.words = words
   alert.showing = true
   const hidden = (): void => {
     alert.showing = false
   }
-  toast.warning(copy.title(waiting.length), {
+  toast.warning(title, {
     id: toastId(key),
-    description: (newest ?? waiting[0])?.line,
-    duration: ALERT_SHOWS_MS,
+    description: about.line,
+    // A smaller number is put right in place; it gives the alert no more time.
+    duration: Math.max(1_000, alert.until - Date.now()),
     closeButton: true,
     action: { label: copy.action, onClick: copy.open },
     onDismiss: hidden,

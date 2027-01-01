@@ -370,7 +370,7 @@ describe('P1-4 Native Pelago Direct Collaboration Tools', () => {
     })
     expect(upserts).toHaveLength(4)
     expect(upserts[3]?.status).toBe('ok')
-    expect(upserts[3]?.subtitle).toContain('等你验收')
+    expect(upserts[3]?.subtitle).toContain('待你验收')
     expect(JSON.stringify(upserts[3]?.blocks)).toContain('主推 Pro 套餐')
 
     // 5. Owner accepts -> briefing card updates to Accepted

@@ -17,6 +17,7 @@ import type {
 } from '../../../shared/ztc-bots/pelago-pipeline-contract'
 import { pipelineStepTimedOutText } from '../../../shared/ztc-bots/pelago-pipeline-step-mode'
 import { pipelineStepSource } from '../../../shared/ztc-bots/pelago-work-notice'
+import { CLAIMS_MARK_KEY } from '../../../shared/ztc-bots/pelago-claims-mark'
 import { hasForbiddenJsonKey } from '../../../shared/ztc-events/ztc-json-path-evaluator'
 import { stopChat } from '../../external-conversations/external-conversation-chat'
 import { clearPipelineQuestionsForSession } from '../pelago-org/pelago-delegation-question-session-state'
@@ -24,7 +25,9 @@ import { scrubDirectToolText } from '../../pelago-direct/pelago-direct-output-sa
 import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
 import { startBotSession } from '../bot-chat-session'
 import { requireStructuredHost } from '../bot-structured-host'
+import { settleStepClaims } from '../pelago-claims/claims-step'
 import { getHostModelLedgerRemote } from '../pelago-model-routing/pelago-model-ledger-store'
+import { nextModelOfSession } from '../pelago-model-routing/pelago-quota-failover-state'
 import { outputOfChatAnswer } from './pelago-pipeline-chat-answer'
 import { aggregateVerificationSummaries } from './pelago-pipeline-gates'
 import { recordToolCallsFromChat } from './pelago-pipeline-journal-tool-uses'
@@ -167,7 +170,7 @@ export async function executeDelegationPipelineStep(args: {
       )
     }
     signal.addEventListener('abort', onAbort, { once: true })
-    const settled = await args.waitForSessionTurn(bot.id, sessionId, timeoutMs, signal)
+    let settled = await args.waitForSessionTurn(bot.id, sessionId, timeoutMs, signal)
     if (!settled.ok) {
       if (settled.error && PIPELINE_SESSION_TIMED_OUT_RE.test(settled.error)) {
         onAbort()
@@ -182,6 +185,14 @@ export async function executeDelegationPipelineStep(args: {
         rawError: settled.error || `Bot "${bot.name}" step failed.`
       })
     }
+    const claims = await settleStepClaims({
+      runtime, bot: sessionRoute.bot, sessionId, order: node.promptTemplate, source: pipelineStepSource(run.pipelineName),
+      since: stepStartedAtMs, timeoutMs, folder: workspaceOverride && args.workspace?.path, settled, signal, clean: (text) => scrubDirectToolText(text, vaultSecrets),
+      expectTurn: () => args.preRegisterSession?.(sessionId, bot.id, isIsolatedWorktree),
+      nextTurn: (leftMs) => args.waitForSessionTurn(bot.id, sessionId, leftMs, signal),
+      stop: onAbort
+    })
+    settled = claims.settled
     const cleanText = scrubDirectToolText(settled.text, vaultSecrets)
     const baseOutput = outputOfChatAnswer(
       cleanText,
@@ -212,7 +223,11 @@ export async function executeDelegationPipelineStep(args: {
         codeDelivery = { ...rawCodeDelivery, pullRequest: tracked.deliveries[0].pullRequest }
       }
     }
-    const output = codeDelivery ? { ...baseOutput, codeDelivery } : baseOutput
+    const output = {
+      ...baseOutput,
+      ...(codeDelivery ? { codeDelivery } : {}),
+      ...(claims.mark ? { [CLAIMS_MARK_KEY]: claims.mark } : {})
+    }
     const sessionArtifacts = await runtime.pelagoArtifacts
       .list({ sessionId, limit: 20 })
       .catch(() => [])
@@ -235,7 +250,7 @@ export async function executeDelegationPipelineStep(args: {
     }
     // The program's own default has no name before it ran; the usage record knows what it was.
     const modelUsed =
-      sessionRoute.modelUsed ??
+      nextModelOfSession(sessionId) ?? sessionRoute.modelUsed ??
       (await getHostModelLedgerRemote()
         .readSessionUsage(sessionId, stepStartedAtMs - 1_000, Date.now())
         .then((usage) => (usage?.model ? `${sessionRoute.bot.agent} (${usage.model})` : null))

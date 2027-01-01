@@ -2,6 +2,7 @@
 // own request is read into one of these; everything after that is the same rule book Pelago Direct uses.
 import type { AgentChatPermissionChoice } from '../../shared/agent-launch/permissions/agent-chat-permission-mode'
 import type { BuiltInEmployeeQuestionOutcome } from '../bots/pelago-org/pelago-delegation-native-ask'
+import { refusalMarks } from '../pelago-direct/pelago-direct-exec-approval-notices'
 import type { PelagoDirectMcpToolMeta } from '../pelago-direct/pelago-direct-mcp-schema'
 import type { DirectReadScope } from '../pelago-direct/pelago-direct-plain-read'
 
@@ -62,7 +63,8 @@ export type EmployeeActionContextInput = Pick<
 
 export type EmployeeActionAnswer =
   | { kind: 'allow' }
-  | { kind: 'refuse'; reason: string; reasonFromPerson?: boolean; interrupted?: boolean }
+  /** `byPerson`: the owner or a manager said no; else nobody was asked and the reason says what to do instead. */
+  | { kind: 'refuse'; reason: string; reasonFromPerson?: boolean; byPerson?: boolean; interrupted?: boolean }
   /** The host does not answer: the engine's own question goes to the chat, as in any other session. */
   | { kind: 'ask-in-chat' }
 
@@ -84,23 +86,19 @@ export type EmployeeFileChangeEvidence =
 /** Converts an approval-sheet outcome into a refusal answer while marking human-written notes. */
 export function employeeApprovalRefusal(
   reason: string,
-  approval: { interrupted?: boolean; note?: string | null },
+  approval: { interrupted?: boolean; note?: string | null; handedBack?: string },
   aborted: boolean
 ): EmployeeActionAnswer {
   if (approval.interrupted || aborted) {
     return { kind: 'refuse', reason, interrupted: true }
   }
-  return {
-    kind: 'refuse',
-    reason,
-    ...(approval.note?.trim() ? { reasonFromPerson: true } : {})
-  }
+  return { kind: 'refuse', reason, ...refusalMarks(approval) }
 }
 
 /** Converts an execution governance gate denial or interruption into an `EmployeeActionAnswer`. */
 export function employeeGateRefusal(
   gate:
-    | { kind: 'deny'; reason: string; reasonFromPerson?: boolean }
+    | { kind: 'deny'; reason: string; reasonFromPerson?: boolean; byPerson?: boolean }
     | { kind: 'interrupted'; message: string }
 ): EmployeeActionAnswer {
   if (gate.kind === 'interrupted') {
@@ -109,6 +107,7 @@ export function employeeGateRefusal(
   return {
     kind: 'refuse',
     reason: gate.reason,
+    ...(gate.byPerson ? { byPerson: true } : {}),
     ...(gate.reasonFromPerson ? { reasonFromPerson: true } : {})
   }
 }
@@ -122,10 +121,17 @@ export type EmployeeActionResult = Pick<
   failed: boolean
   /** The engine ran it where nothing can be written, unless it asked first. */
   isReadOnlyUnlessAsked?: boolean
+  /** When a command began that the engine, unless it asked, told of only afterwards and ran with nothing to hold it. */
+  unaskedSince?: number
   /** Per-file diffs reported by the engine for this completed call, used to recover before-content. */
   fileChanges?: readonly EmployeeFileChangeEvidence[]
   /** Lets the engine's model know what was seen after the call ended. */
   tell?: (notice: string) => void
+}
+
+export type EmployeeTypedInput = Pick<EmployeeActionRequest, 'sessionId' | 'callId' | 'folder'> & {
+  program: string
+  text: string
 }
 
 export type EmployeeActionDesk = {
@@ -134,6 +140,8 @@ export type EmployeeActionDesk = {
   answer: (request: EmployeeActionRequest) => Promise<EmployeeActionAnswer>
   /** A call has ended; what it changed goes into the employee's record. */
   ended: (result: EmployeeActionResult) => void
+  /** Text went into a program that runs already; the engine asked nobody about it. */
+  typed?: (input: EmployeeTypedInput) => void
   /** The engine could not start a tool server it was given. */
   toolServerFailed?: (server: string) => void
   /** The folders a look-around run of `sessionId` may read; null falls back to its own folder. */

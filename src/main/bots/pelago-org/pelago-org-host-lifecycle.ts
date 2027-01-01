@@ -38,6 +38,7 @@ export function createPelagoOrgLifecycle(deps: {
   notifyProposalDecided: (proposal: PelagoGovernanceProposalRecord) => void
   approvals: PelagoApprovalDesk
   supervisor: PelagoDelegationSupervisor
+  ensureChatHost?: () => Promise<unknown>
 }): PelagoOrgLifecycle {
   let stallTimer: ReturnType<typeof setTimeout> | null = null
   let startupReconcilePromise: Promise<void> | null = null
@@ -114,6 +115,10 @@ export function createPelagoOrgLifecycle(deps: {
     await deps.approvals
       .resume()
       .catch((error: unknown) => console.warn('[pelago-org] manager requests not resumed', error))
+    // Before anything is taken up again: a stop that the end of the app cut short is finished first.
+    await deps.supervisor
+      .finishMatterStops(deps.ensureChatHost)
+      .catch((error: unknown) => console.warn('[pelago-org] stopped tasks not finished', error))
     const hasSweepable = await deps.store().applyStartupGrace().catch(() => false)
     const hasOpenQuestions = await deps.supervisor
       .reconcileQuestionsOnStartup()

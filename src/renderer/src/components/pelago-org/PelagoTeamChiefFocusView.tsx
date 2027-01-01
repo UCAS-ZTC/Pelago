@@ -76,9 +76,7 @@ export function PelagoTeamChiefFocusView({
           <div className="flex items-center gap-1 px-1 text-3xs font-semibold text-foreground">
             <AlertTriangle className="size-3 shrink-0 text-ztc-chart-3" />
             <span>
-              {t('ztc.team.sidebar.needsYouCallout', 'Needs Your Attention ({{count}})', {
-                count: totalAttentionCount
-              })}
+              {t('ztc.team.sidebar.needsYouCallout', 'Approvals and employees to look at')}
             </span>
           </div>
           {pendingProposalCount > 0 ? (

@@ -172,7 +172,7 @@ export function PelagoOrgBotInspectorHeader({
           onClick={() => onDispatch({ id: bot.id, name: bot.name })}
         >
           <Send className="size-3" />
-          <span>{t('ztc.org.dispatchAction', 'Give a task')}</span>
+          <span>{t('ztc.org.dispatchAction', 'Assign a task')}</span>
         </Button>
         {role !== 'chief' ? (
           <Button type="button" size="xs" variant="outline" disabled={saving} onClick={onSetChief}>

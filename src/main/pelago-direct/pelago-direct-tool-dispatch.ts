@@ -1,4 +1,5 @@
 // Per-call policy gate, CAS approval/question prompts, journal revision, and diff emission.
+import { lookAtBackgroundCommand } from './pelago-direct-background-look'
 import { repeatVerdict } from './pelago-direct-repeat-guard'
 import { randomUUID } from 'node:crypto'
 import type { AgentJournalToolCallItem } from '../../shared/agent-session/journal/agent-session-journal-types'
@@ -136,6 +137,12 @@ async function runDirectToolCall(
     const text = await answerToolSearch(ctx, parsed.value)
     emitToolRow('completed', text)
     return makeDirectToolResult(call, text, false, ctx.secrets, undefined, ctx.maxToolResultBytes)
+  }
+
+  const looked = await lookAtBackgroundCommand(ctx, call.name, parsed.value.command)
+  if (looked) {
+    emitToolRow(looked.isError ? 'failed' : 'completed', looked.text)
+    return makeDirectToolResult(call, looked.text, looked.isError, ctx.secrets, undefined, ctx.maxToolResultBytes)
   }
 
   const missing = ctx.mcpToolMeta?.has(call.name) ? null : await answerMissingToolCall(ctx, call.name)

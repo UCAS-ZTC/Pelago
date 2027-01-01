@@ -2,6 +2,7 @@
 import type { Bot } from '../../../shared/bot-types'
 import type { PelagoCodeDeliverySummary } from '../../../shared/ztc-bots/pelago-code-delivery-contract'
 import type { PelagoDelegationRecord } from '../../../shared/ztc-bots/pelago-delegation-contract'
+import { delegationReportVersion } from '../../../shared/ztc-bots/pelago-delegation-correction'
 import { botHomeFolder } from '../bot-home'
 import { BOT_ORCA_CLI } from '../bot-preamble'
 import {
@@ -113,6 +114,8 @@ export async function maybePersistFullDelegationReport(
     issuerBot,
     departments,
     fullText,
+    // What is handed in already stays; this report comes after it.
+    version: delegationReportVersion(record) + (record.status === 'submitted' ? 1 : 0),
     botsRoot: deps.botsRoot,
     vaultSecrets
   })
@@ -212,7 +215,7 @@ export async function deliverPelagoReworkTurn(args: {
   // so none is woken by it.
   const origin = record.issuerBotId ? callerBot : null
   const reworkHintFor = (agent: Bot['agent']): string =>
-    callsPelagoTools(agent)
+    callsPelagoTools(agent, record.assigneeSessionId)
       ? 'Please revise and resubmit via the native `delegation_report` tool.'
       : `Please revise and resubmit via \`${BOT_ORCA_CLI} bot report\`.`
   let newlyStaged: NonNullable<PelagoDelegationRecord['sharedFiles']> = []

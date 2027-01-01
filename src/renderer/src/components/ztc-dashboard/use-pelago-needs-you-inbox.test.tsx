@@ -237,7 +237,6 @@ describe('usePelagoNeedsYouInbox & usePelagoRailAttention parity (P3-57)', () =>
       .filter((i) => i.kind === 'agent-session')
       .map((i) => i.card.paneKey)
     expect(agentIds.sort()).toEqual(['legacy-local-attn', 'local-attn'])
-    expect(rail.result.current.teamPendingApprovals).toBe(1)
     expect(rail.result.current.workingAgents).toBe(1)
 
     // Switching active host to remote scopes rail counts strictly to remote host.
@@ -246,7 +245,6 @@ describe('usePelagoNeedsYouInbox & usePelagoRailAttention parity (P3-57)', () =>
     await waitFor(() => {
       // 2 remote approvals + 3 remote bot needs_you + 1 remote access request + 1 remote attention card = 7
       expect(rail.result.current.homeNeedsYou).toBe(7)
-      expect(rail.result.current.teamPendingApprovals).toBe(2)
       expect(rail.result.current.workingAgents).toBe(1)
     })
   })
@@ -267,7 +265,6 @@ describe('usePelagoNeedsYouInbox & usePelagoRailAttention parity (P3-57)', () =>
     const rail = renderHook(() => usePelagoRailAttention())
     await waitFor(() => {
       expect(rail.result.current.homeNeedsYou).toBe(1)
-      expect(rail.result.current.teamPendingApprovals).toBe(1)
     })
   })
 

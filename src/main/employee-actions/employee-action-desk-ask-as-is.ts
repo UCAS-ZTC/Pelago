@@ -15,6 +15,7 @@ import {
 import type { PelagoDirectMcpToolMeta } from '../pelago-direct/pelago-direct-mcp-schema'
 import type { DirectToolDispatchContext } from '../pelago-direct/pelago-direct-tool-dispatch-helpers'
 import { isRealPathInsideWritableFoldersSync } from '../pelago-direct/pelago-direct-git-push-dir'
+import { pageServerVerdict } from '../pelago-direct/pelago-direct-page-server-verdict'
 import { classifyShellMatter } from '../pelago-direct/pelago-direct-unclear-command'
 import { buildExecutionApprovalRequest } from '../pelago-direct/pelago-direct-tool-exec-proposal'
 import { inspectScriptsForSheet } from '../pelago-direct/pelago-direct-script-sheet'
@@ -139,8 +140,9 @@ function askedByName(
 ): ReturnType<typeof asked> | null {
   const cwd = action.kind === 'command' ? action.cwd : undefined
   const folder = resolve(scope.launchDirectory ?? '', cwd ?? '.')
-  // Run from another folder, the same words mean other files.
-  if (!command || !isRealPathInsideWritableFoldersSync(folder, { launchDirectory: scope.launchDirectory }).ok) {
+  // Run from another folder, the same words mean other files. A page that others could open names its own.
+  const isPage = command !== undefined && pageServerVerdict(command, cwd, scope)?.kind === 'ask'
+  if (!command || (!isPage && !isRealPathInsideWritableFoldersSync(folder, { launchDirectory: scope.launchDirectory }).ok)) {
     return null
   }
   const { boundary, boundaryDetail, boundaryTarget } = classifyShellMatter({

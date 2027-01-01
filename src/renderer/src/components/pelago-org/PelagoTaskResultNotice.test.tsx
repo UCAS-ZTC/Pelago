@@ -3,12 +3,17 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest'
 import { TooltipProvider } from '@/components/ui/tooltip'
+import {
+  assertSawReport,
+  type DelegationReportCorrectedError
+} from '../../../../main/bots/pelago-org/pelago-delegation-accept-seen'
 import { PelagoOrgStore } from '../../../../main/bots/pelago-org/pelago-org-store'
+import { RuntimeRpcCallError } from '@/runtime/rpc/calls/runtime-rpc-result'
 
 type Notice = [string, { action: { label: string; onClick: () => void } }]
-const host = vi.hoisted(() => ({ store: null as unknown, toast: vi.fn(), front: true }))
+const host = vi.hoisted(() => ({ store: null as unknown, toast: vi.fn(), info: vi.fn(), front: true }))
 vi.mock('sonner', () => ({
-  toast: Object.assign(host.toast, { success: vi.fn(), error: vi.fn() })
+  toast: Object.assign(host.toast, { success: vi.fn(), error: vi.fn(), info: host.info })
 }))
 vi.mock('@/components/ztc-dashboard/use-pelago-host-selection', () => ({
   useSelectedPelagoHostId: () => 'local'
@@ -31,7 +36,9 @@ vi.mock('@/runtime/rpc/calls/runtime-rpc-call', () => ({
           ...(params as unknown as Parameters<PelagoOrgStore['readOwnerWaiting']>[0]),
           now: Date.now()
         })
-      : {}
+      : method === 'bots.delegation.action'
+        ? acceptAsTheHostDoes(params as { delegationId: string; reportVersion?: number })
+        : {}
 }))
 
 import {
@@ -46,6 +53,18 @@ import {
 import { PelagoTaskResultNotice } from './PelagoTaskResultNotice'
 
 const store = (): PelagoOrgStore => host.store as PelagoOrgStore
+
+/** The check of the host, its refusal as it arrives here. */
+function acceptAsTheHostDoes(params: { delegationId: string; reportVersion?: number }): object {
+  const task = store().getDelegation(params.delegationId)!
+  try {
+    assertSawReport(task, params.reportVersion, null)
+  } catch (error) {
+    const { code, message, data } = error as DelegationReportCorrectedError
+    throw new RuntimeRpcCallError({ id: '1', ok: false, error: { code, message, data } } as never)
+  }
+  return { delegation: store().updateDelegation(task.delegationId, { status: 'accepted' }) }
+}
 
 async function handIn(title: string, issuerBotId: string | null = null): Promise<string> {
   const { delegationId } = store().createDelegation({
@@ -74,6 +93,7 @@ beforeEach(async () => {
   host.store = PelagoOrgStore.open(':memory:')
   host.front = true
   host.toast.mockReset()
+  host.info.mockReset()
   resetOwnerWaitingForTests()
   resetTaskResultNoticesForTests()
   const old = store().createDelegation({ assigneeBotId: 'ada', title: 'Old', body: 'x' }, 1)
@@ -123,4 +143,46 @@ it('leaves it at the Windows notice when there was one, and tells it on return w
   // And the other way round: shown in the window, Windows has nothing to add.
   expect(wasChatEndShownInWindow('chat-Untold')).toBe(true)
   expect(wasChatEndShownInWindow('chat-Told')).toBe(false)
+})
+
+async function correct(delegationId: string, summary: string, changeNote: string): Promise<void> {
+  store().replaceSubmittedReport({ delegationId, summary, resultJson: null, changeNote })
+  await act(() => refreshOwnerWaiting('local'))
+}
+
+it('leads to the corrected report without a second notice, with the earlier one a click away', async () => {
+  const id = await handIn('Poster')
+  await correct(id, 'Written in the right file.', 'the first file was not mine')
+  await handIn('Another')
+  expect(host.toast.mock.calls.map(([words]) => words)).toEqual([
+    'Ada finished: Poster',
+    'Ada finished: Another'
+  ])
+  const [, { action }] = host.toast.mock.calls[0] as Notice
+  act(() => action.onClick())
+  expect(await screen.findByText('Written in the right file.')).toBeTruthy()
+  expect(screen.getByText(/^Corrected \u00b7 \d\d:\d\d$/)).toBeTruthy()
+  expect(screen.getByText(/the first file was not mine/)).toBeTruthy()
+  const earlier = screen.getByText(/^Report before the correction/).closest('details')!
+  expect(earlier.open).toBe(false)
+  expect(earlier.textContent).toContain('All written.')
+})
+
+it('shows a correction that came in while the owner read, instead of accepting it, and accepts it on the next click', async () => {
+  const id = await handIn('Poster')
+  const [, { action }] = host.toast.mock.lastCall as Notice
+  act(() => action.onClick())
+  expect(await screen.findByText('All written.')).toBeTruthy()
+  await correct(id, 'Written in the right file.', '')
+  fireEvent.click(screen.getByRole('button', { name: 'Accept' }))
+  expect(await screen.findByText('Written in the right file.')).toBeTruthy()
+  expect(store().getDelegation(id)?.status).toBe('submitted')
+  expect(host.info).toHaveBeenCalledTimes(1)
+  expect(host.info.mock.lastCall?.[0]).toContain('just corrected')
+  await waitFor(() =>
+    expect(screen.getByRole('button', { name: 'Accept' }).hasAttribute('disabled')).toBe(false)
+  )
+  fireEvent.click(screen.getByRole('button', { name: 'Accept' }))
+  await waitFor(() => expect(store().getDelegation(id)?.status).toBe('accepted'))
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
 })

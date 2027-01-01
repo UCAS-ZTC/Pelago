@@ -3,6 +3,7 @@ import type {
   Automation,
   AutomationUpdateInput
 } from '../../shared/automations/automation-definition'
+import type { AutomationBotTarget } from '../../shared/automation-bot-target'
 import type { AutomationMergeSuggestion } from '../../shared/automations/automation-duplicates'
 import { splitAutomationLimitUpdates } from '../../shared/automations/automation-limits'
 import type { AutomationRun } from '../../shared/automations/history/automation-run'
@@ -11,6 +12,7 @@ import type { PelagoGovernanceProposalRecord } from '../../shared/ztc-bots/pelag
 import { isRunningScheduledTask } from '../bots/pelago-org/pelago-unattended-work'
 import { recordAutomationSavedCard } from '../runtime/automation-saved-card'
 import type { OrcaRuntimeService } from '../runtime/orca-runtime'
+import { targetInCallerChat } from '../runtime/rpc/methods/automations/runs-in-caller-chat'
 import {
   assertTrialPreconditions,
   buildCreateMergeSuggestion,
@@ -78,15 +80,19 @@ export async function runEmployeeAutomationCreate(
       'This chat is running a scheduled task now, so it cannot add another repeating one. Do what the task asks; if a further schedule is needed, say so in your answer.'
     )
   }
+  const target: AutomationBotTarget = {
+    botId: bot.id,
+    runsIn: input.runsIn ?? 'new',
+    resultsTo: input.resultsTo ?? 'chat'
+  }
+  // A reminder comes back to the chat that made it, as by the command, and so ends with the task of that chat.
   const createBase = {
     name: input.name,
     prompt: input.prompt,
     agentId: bot.agent,
-    bot: {
-      botId: bot.id,
-      runsIn: input.runsIn ?? ('new' as const),
-      resultsTo: input.resultsTo ?? ('chat' as const)
-    },
+    bot: schedule.once
+      ? await targetInCallerChat(runtime, sessionId, target, true).catch(() => target)
+      : target,
     workspaceMode: 'existing' as const,
     rrule: schedule.rrule,
     dtstart: schedule.dtstart,

@@ -16,6 +16,7 @@ import type { StructuredAgentSessionCommandRun } from '../../native-chat/agent-s
 import type { AcpChildStops, AcpDialect } from '../acp-dialects/acp-dialect'
 import { AcpTimelineTranslator } from '../timeline/acp-timeline-translator'
 import { isAcpBackgroundTaskChildWorkEvent } from '../timeline/acp-background-task-child-work'
+import { followAcpCommands } from './acp-commands-left-behind'
 import { AcpLiveChildWork, acpChildWorkEntries } from './acp-live-child-work'
 import type { AgentChildWorkEvidence } from '../../../shared/agent-status/child-work/agent-status-child-work-evidence'
 import {
@@ -157,6 +158,7 @@ export class AcpStructuredLane {
       ...events,
       ...acpChildWorkEntries(this.translator.subagents.drainEvidence())
     )
+    followAcpCommands(this.deps, this.translator.backgroundTasks, events)
     const publish = this.translator.publication()
     if (publish) {
       this.backlog.push({ type: 'ownership.publish', publish })

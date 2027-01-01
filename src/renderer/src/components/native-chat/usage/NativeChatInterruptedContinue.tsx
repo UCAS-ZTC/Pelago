@@ -35,7 +35,8 @@ import {
   failNativeChatInterruptedContinue,
   nativeChatInterruptedContinueState,
   NO_NATIVE_CHAT_INTERRUPTED_CONTINUE_ATTEMPT,
-  nativeChatInterruptedContinueAccepted
+  nativeChatInterruptedContinueAccepted,
+  wasMatterStoppedAfterCut
 } from '../../../../../shared/native-chat/transcript/continuation/native-chat-interrupted-continue'
 import type { NativeChatOrcaStopView } from '@/components/native-chat/messages/notices/native-chat-orca-stop-context'
 import { useStructuredAgentSessionHostLabel } from '@/components/native-chat/pane/ownership/use-structured-agent-session-host-label'
@@ -89,10 +90,10 @@ export function useNativeChatInterruptedContinuation(input: {
   const resuming = useNativeChatTargetRestartResuming(target).includes(sessionId) || launchPending
   // Both cuts read turn, status and request rows, so a streamed reply's text revision keeps them.
   const structureRows = rowsBesideStreamedText(input.journalItems)
-  const cut = useMemo(
-    () => latestNativeChatOrcaStopCut(structureRows, input.submissions),
-    [structureRows, input.submissions]
-  )
+  const cut = useMemo(() => {
+    const latest = latestNativeChatOrcaStopCut(structureRows, input.submissions)
+    return latest && wasMatterStoppedAfterCut(structureRows, latest) ? null : latest
+  }, [structureRows, input.submissions])
   // Any host: Continue past a usage limit is the person's own message, which every host takes.
   const usageLimitCut = useMemo(
     () => latestNativeChatUsageLimitCut(structureRows, input.submissions),

@@ -235,6 +235,7 @@ export function UnifiedRunsTable({
                   <div className="flex min-w-0 items-center">
                     <UnifiedRunOutcomeCell
                       outcome={item.outcome}
+                      isAnswered={item.isAnswered}
                       waitingFor={item.waitingFor}
                       title={subtext || undefined}
                     />

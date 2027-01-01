@@ -7,11 +7,17 @@ import {
   MAIN_AGENT_ROUTING_SOURCE,
   type PelagoDelegationRecord
 } from '../../../../shared/ztc-bots/pelago-delegation-contract'
+import { claimsMarkOfResult } from '../../../../shared/ztc-bots/pelago-claims-mark'
 import type { ZtcEvidenceRef } from '../../../../shared/ztc-bots/pelago-verified-artifact-contract'
 import { isBotAgent } from '../../../../shared/bot-types'
 import { botAgentLabel } from '../bots/bot-presentation'
+import { PelagoClaimsMarkNote } from './PelagoClaimsMarkNote'
+import { PelagoOpenPartsNote } from './PelagoOpenPartsNote'
+import { PelagoCorrectedReportMark } from './PelagoCorrectedReportMark'
 import { PelagoDelegationDeliverablesStrip } from './PelagoDelegationDeliverablesStrip'
 import { formatLocalizedDelegationNote } from './pelago-delegation-localized-messages'
+import { plainFailureReason } from './pelago-failure-reason'
+import { PelagoOriginalMessage } from './PelagoOriginalMessage'
 
 export function PelagoDelegationReport({
   item,
@@ -31,6 +37,12 @@ export function PelagoDelegationReport({
 }): React.JSX.Element {
   const t = useTranslate()
   const summary = formatLocalizedDelegationNote(t, item.summary)
+  // An employee's own words stand in an escalated task; only a failed one was ended by a program.
+  const failure = !item.lastError
+    ? null
+    : item.status === 'failed'
+      ? plainFailureReason(t, item.lastError)
+      : { text: formatLocalizedDelegationNote(t, item.lastError), original: null }
   const routing = item.routing
   const routingTierLabel = (tier: 'economy' | 'balanced' | 'frontier'): string =>
     tier === 'economy'
@@ -56,6 +68,11 @@ export function PelagoDelegationReport({
 
   return (
     <>
+      <PelagoCorrectedReportMark item={item} expanded={expanded} canOpenLocalFile={canOpenLocalFile} />
+      <PelagoClaimsMarkNote
+        mark={item.status === 'submitted' || item.status === 'accepted' ? claimsMarkOfResult(item.resultJson) : null}
+      />
+      <PelagoOpenPartsNote item={item} />
       {summary && expanded ? (
         <CommentMarkdown
           content={summary}
@@ -86,9 +103,11 @@ export function PelagoDelegationReport({
               : 'line-clamp-2 min-w-0 break-words text-xs text-destructive'
           }
         >
-          {formatLocalizedDelegationNote(t, item.lastError)}
+          {failure?.text}
         </p>
       ) : null}
+
+      {expanded ? <PelagoOriginalMessage text={failure?.original ?? null} /> : null}
 
       {expanded ? (
         <div className="mt-1 flex min-w-0 flex-col gap-1.5 border-t border-border/60 pt-2 text-2xs">

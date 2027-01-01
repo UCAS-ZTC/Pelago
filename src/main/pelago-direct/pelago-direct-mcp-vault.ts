@@ -120,7 +120,7 @@ export async function resolveDirectMcpVaultBindings(input: {
   }
   if (input.scope !== 'host') {
     throw new Error(
-      `MCP server "${server.name}" cannot use \${vault:...} in bot-private tools; configure it in Settings -> MCP Servers.`
+      `MCP server "${server.name}" cannot use \${vault:...} in bot-private tools; configure it in Automations -> Integrations -> Connected Tools.`
     )
   }
   if ('url' in server && stored && stored.url !== server.url) {

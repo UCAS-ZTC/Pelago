@@ -50,17 +50,17 @@
     },
     "undoFileTool": {
       "name": "undo_file_change",
-      "description": "Undo changes to a file and restore the real earlier bytes from Pelago snapshot storage. Use this whenever the owner asks to undo, revert, restore, or go back to a previous version instead of manually editing text back. Without extra options, restores the file to before the latest owner message batch in this chat. Called again it goes one step further back; redo: true brings back what was undone. Pass steps to revert the last N changes, list: true to view undoable changes, or even_if_changed: true ONLY after the owner explicitly agrees to overwrite a later edit.",
+      "description": "Undo changes to a file and restore the real earlier bytes from Pelago snapshot storage. Use this whenever the owner asks to undo, revert, restore, or go back to a previous version instead of manually editing text back. Without extra options, restores the file to before the latest owner message batch in this chat; changes of this same turn go back one at a time. Called again it goes one step further back; redo: true brings back what was undone. Pass steps to revert the last N changes, list: true to view undoable changes, or even_if_changed: true ONLY after the owner explicitly agrees to overwrite a later edit.",
       "inputSchema": {
         "type": "object",
         "properties": {
           "path": {
             "type": "string",
-            "description": "Workspace-relative path, or absolute path inside an authorized Shared Deliverable Workspace."
+            "description": "Workspace-relative path, or absolute path inside an authorized Shared Deliverable Workspace. A folder you deleted in this chat comes back with all its files."
           },
           "steps": {
             "type": "integer",
-            "description": "Optional number of recent changes to undo (>= 1). Omit to undo the latest owner-message batch."
+            "description": "Optional number of recent changes to undo (>= 1). Omit to undo the latest owner-message batch, or the last change if you made it in this turn."
           },
           "list": {
             "type": "boolean",
@@ -103,7 +103,7 @@
     "presentationTools": [
       {
         "name": "generate_presentation",
-        "description": "Compile an enterprise, source-grounded PowerPoint (.pptx) presentation using the 4-layer Pelago Presentations pipeline (Design Contract -> 0-Token Preflight & Numeric Grounding Linter -> Pure-Node OOXML Compiler -> Vision-LLM Pixel-Level QA >=85 with bounded auto-repair). Every non-cover slide should include citations referencing verified artifacts or source files.",
+        "description": "Compile an enterprise, source-grounded PowerPoint (.pptx) presentation using the 4-layer Pelago Presentations pipeline (Design Contract -> 0-Token Preflight & Numeric Grounding Linter -> Pure-Node OOXML Compiler -> Vision-LLM Pixel-Level QA >=85 with bounded auto-repair). Facts that are not in the owner's order need citations of the document or page they come from.",
         "inputSchema": {
           "type": "object",
           "properties": {
@@ -113,7 +113,7 @@
             },
             "spec": {
               "type": "object",
-              "description": "The deck: { title, subtitle?, author?, themeId? (\"nebula-aura-light\"|\"nebula-aura-dark\"|\"corporate-clean\"), aspectRatio? (\"16:9\"|\"4:3\"), slides: [{ id, layout, title, subtitle?, bullets?: [\"...\"], speakerNotes?, citations?: [{ claimText, sourceLabel, lineStart?, lineEnd?, artifactId?, spanId? }] }] }. Each layout has its own field: \"kpi-grid\": kpis: [{ label, value, delta?, detail?, tone? (\"positive\"|\"warning\"|\"negative\") }]; \"two-column\": leftColumn and rightColumn: { heading?, bullets }; \"chart\": chart: { chartType (\"bar\"|\"column\"|\"line\"|\"pie\"), title?, categories: [\"...\"], series: [{ name, values: [1] }], showLegend?, showValues?, valueAxisTitle? }; \"table\": table: { headers, rows, highlightRows?, caption? }; \"timeline\": timeline: [{ date, title, detail? }]; \"quote\": quote: { text, attribution }; \"summary\", or \"two-column\" without rightColumn: media: { kind (\"png\" for a PNG or JPG file | \"svg\"), path or svg, altText, caption? }; \"cover\" and \"agenda\" need none. A photo may be used as it comes from the phone, from any folder you may read: Pelago turns it upright and makes it smaller, no script."
+              "description": "The deck: { title, subtitle?, author?, themeId? (\"nebula-aura-light\"|\"nebula-aura-dark\"|\"corporate-clean\"), aspectRatio? (\"16:9\"|\"4:3\"), slides: [{ id, layout, title, subtitle?, bullets?: [\"...\"], speakerNotes?, citations?: [{ claimText, sourceLabel, lineStart?, lineEnd?, artifactId?, spanId? }] }] }. Each layout has its own field: \"kpi-grid\": kpis: [{ label, value, delta?, detail?, tone? (\"positive\"|\"warning\"|\"negative\") }]; \"two-column\": leftColumn and rightColumn: { heading?, bullets }; \"chart\": chart: { chartType (\"bar\"|\"column\"|\"line\"|\"pie\"), title?, categories: [\"...\"], series: [{ name, values: [1] }], showLegend?, showValues?, valueAxisTitle? }; \"table\": table: { headers, rows, highlightRows?, caption? }; \"timeline\": timeline: [{ date, title, detail? }]; \"quote\": quote: { text, attribution }; \"summary\", or \"two-column\" without rightColumn: media: { kind (\"png\" for a PNG or JPG file | \"svg\"), path or svg, altText, caption? }; \"cover\" and \"agenda\" need none. citations name where a fact comes from (a document, a web page) and stand on the slide. What the owner said in the order needs none; never cite the order or a task number. A photo may be used as it comes from the phone, from any folder you may read: Pelago turns it upright and makes it smaller, no script."
             },
             "artifact_ids": {
               "type": "array",

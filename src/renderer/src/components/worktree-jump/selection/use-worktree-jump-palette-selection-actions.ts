@@ -15,6 +15,7 @@ import type { SimulatorPaletteSearchResult } from '@/lib/simulator/search/simula
 import type { WorkspaceTabPaletteSearchResult } from '@/lib/workspace/search/tabs/workspace-tab-palette-results'
 import type { CmdJActionResult, CmdJSettingsResult } from '@/components/cmd-j/palette-results'
 import type { CmdJProjectSearchResult } from '@/components/cmd-j/palette-project-results'
+import { openWholePageOfSection } from '@/components/settings/navigation/open-whole-page'
 import { getUnavailableQuickActionMessage } from '../../cmd-j/quick-action-context'
 import { getSettingsTargetFromSectionId } from '../worktree-jump-palette-settings-target'
 import type { Worktree } from '../../../../../shared/worktree/types'
@@ -167,14 +168,13 @@ export function useWorktreeJumpPaletteSelectionActions({
   )
   const handleSelectSettings = useCallback(
     (result: CmdJSettingsResult) => {
-      const target = getSettingsTargetFromSectionId(result.sectionId)
-      if (result.targetSectionId) {
-        target.sectionId = result.targetSectionId
-      }
+      const target = getSettingsTargetFromSectionId(result.sectionId, result.targetSectionId)
       dismissForSelection()
-      openSettingsTarget(target)
-      openSettingsPage()
       recordFeatureInteraction('cmd-j-settings-open')
+      if (!openWholePageOfSection(result.sectionId)) {
+        openSettingsTarget(target)
+        openSettingsPage()
+      }
     },
     [dismissForSelection, openSettingsPage, openSettingsTarget, recordFeatureInteraction]
   )

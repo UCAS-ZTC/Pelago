@@ -48,9 +48,9 @@ export function botTurnEnded(
 ): void {
   changeModelAfterTurn(sessionId)
   toolEntranceTurnEnded(runtime, sessionId, turnId, ended)
-  const settleDownstream = (): void => {
+  const settleDownstream = (failureText?: string): void => {
     void flushPendingModelSubrunWakesForSession(runtime, sessionId).catch(() => undefined)
-    emitBotTurnEndedToZtcEvents(runtime, sessionId, turnId, ended)
+    emitBotTurnEndedToZtcEvents(runtime, sessionId, turnId, ended, failureText)
     void import('../runtime/rpc/methods/orchestration/messaging/bot-request-outcome')
       .then(({ settleBotRequestTurn }) => settleBotRequestTurn(runtime, sessionId, turnId, ended))
       .catch((error: unknown) => console.warn('[bots] could not settle a bot request turn', error))
@@ -58,9 +58,9 @@ export function botTurnEnded(
   if (ended?.outcome === 'failure') {
     // Coordinate with quota failover first so delegations/pipelines do not fail/double-spawn while a 429 retry is already running in-place.
     void recordAndHandleBotTurnEnd(runtime, sessionId, turnId, ended)
-      .then(({ failoverAutoRetried }) => {
+      .then(({ failoverAutoRetried, failureText }) => {
         if (!failoverAutoRetried) {
-          settleDownstream()
+          settleDownstream(failureText)
         }
       })
       .catch(() => settleDownstream())
@@ -164,10 +164,10 @@ export function botSessionHooks(runtime: OrcaRuntimeService): BotSessionHooks {
     turnReplied: (sessionId, turnId) => botTurnReplied(runtime, sessionId, turnId),
     requestFailed: (failure) => {
       toolEntranceTurnEnded(runtime, failure.sessionId, undefined, failure)
-      const settleFailedDownstream = (): void => {
+      const settleFailedDownstream = (failureText?: string): void => {
         void flushPendingModelSubrunWakesForSession(runtime, failure.sessionId).catch(() => undefined)
-        void runtime.pelagoOrg.onBotRequestFailed(failure)
-        void resolveRequestFailureErrorText(failure)
+        void runtime.pelagoOrg.onBotRequestFailed(failure, failureText)
+        void (failureText ? Promise.resolve(failureText) : resolveRequestFailureErrorText(failure))
           .catch(() =>
             failure.outcome === 'interruption'
               ? 'pelago_turn_interrupted: Turn interrupted before completion.'
@@ -195,9 +195,9 @@ export function botSessionHooks(runtime: OrcaRuntimeService): BotSessionHooks {
           )
       }
       void handleBotRequestFailureFailover(runtime, failure)
-        .then(({ failoverAutoRetried }) => {
+        .then(({ failoverAutoRetried, failureText }) => {
           if (!failoverAutoRetried) {
-            settleFailedDownstream()
+            settleFailedDownstream(failureText)
           }
         })
         .catch(() => settleFailedDownstream())

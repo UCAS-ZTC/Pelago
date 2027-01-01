@@ -47,7 +47,8 @@ import { isNativeLocalLocation } from '../../shared/execution-host/execution-hos
 import { mintPelagoDirectBotIdentityTools } from '../pelago-direct/pelago-direct-bot-token'
 import { createStoreRegisteredWorkspacesLister } from './pelago-registered-workspaces'
 import { isQuietAutomationRunSession } from './bot-quiet-automation-runs'
-import { toolEntrance } from '../pelago-tools/entrance/tool-entrance-runtime'
+import { chatToolsBesideList, toolEntrance, toolNewsForChat } from '../pelago-tools/entrance/tool-entrance-runtime'
+import { withToolEntranceTurnContext } from '../pelago-tools/entrance/tool-entrance-turn-context'
 import {
   createBotLinkedSkillsResolvers,
   isBotOwnedStructuredSession
@@ -79,7 +80,7 @@ export function botStructuredSessionWiring(
   const readCloudCompat = (): boolean => isPelagoCloudCompatEnabled(deps.store().getSettings?.())
   const listRegisteredWorkspaces =
     deps.listRegisteredWorkspaces ?? createStoreRegisteredWorkspacesLister(deps.store)
-  const turnContext = withZtcSharedTurnContext(
+  const sharedTurnContext = withZtcSharedTurnContext(
     createBotTurnContext(
       localBotHomeFilesystem,
       {
@@ -119,6 +120,10 @@ export function botStructuredSessionWiring(
     undefined,
     { ...(deps.listDepartments ? { listDepartments: deps.listDepartments } : {}), getLocale: readUiLanguage }
   )
+  const turnContext = withToolEntranceTurnContext(sharedTurnContext, {
+    news: toolNewsForChat,
+    toolsBesideList: chatToolsBesideList
+  })
   // The host's bots at install move their saved values out now, not when each next launches.
   const scrub = deps.scrubToolSecrets
   if (scrub) {

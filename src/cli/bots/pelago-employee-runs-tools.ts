@@ -56,7 +56,7 @@ export const PELAGO_EMPLOYEE_RUNS_TOOL_HANDLERS: Record<string, CommandHandler> 
     }
     const s = page.todaySummary
     process.stdout.write(
-      `Today: ${s.total} runs | Done ${s.done} | Needs you ${s.needsOwner} | Failed ${s.failed} | Running ${s.running}\n`
+      `Today: ${s.total} runs | Done ${s.done} | Needs your action ${s.needsOwner} | Failed ${s.failed} | In progress ${s.running}\n`
     )
     if (page.sourceErrors.length > 0) {
       process.stdout.write(

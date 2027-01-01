@@ -21,13 +21,17 @@ export function taskCorrections(
   return tasks
     .filter(({ assigneeBotId }) => assigneeBotId === botId)
     .flatMap(({ issuerBotId, title, revisionHistory }) =>
-      (revisionHistory ?? [])
-        .filter(({ feedback, rejectedAt }) => rejectedAt >= since && Boolean(feedback?.trim()))
-        .map(({ feedback, rejectedAt }) => ({
-          at: rejectedAt,
-          by: issuerBotId === null ? ('owner' as const) : ('manager' as const),
-          text: `Sent your work on "${title}" back: ${feedback!.trim().slice(0, 500)}`
-        }))
+      (revisionHistory ?? []).flatMap(({ feedback, rejectedAt }) =>
+        rejectedAt !== undefined && rejectedAt >= since && feedback?.trim()
+          ? [
+              {
+                at: rejectedAt,
+                by: issuerBotId === null ? ('owner' as const) : ('manager' as const),
+                text: `Sent your work on "${title}" back: ${feedback.trim().slice(0, 500)}`
+              }
+            ]
+          : []
+      )
     )
     .toSorted((a, b) => b.at - a.at)
     .slice(0, MAX_LINES)

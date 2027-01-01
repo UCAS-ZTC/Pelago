@@ -1,5 +1,6 @@
 // Pure 3-tier attention triage (attention / items / quiet), HEARTBEAT_OK suppression & tidyGist summaries.
 // 100% ASCII-safe regexes (\uXXXX escapes) and zero Electron imports so headless runtime & orcad stay clean.
+import { withoutRecordIds } from './pelago-record-ids'
 
 export type PelagoAttentionTier = 'attention' | 'items' | 'quiet'
 
@@ -86,9 +87,6 @@ function extractSummaryLines(text: string | null | undefined, skipTitle: string,
   return out
 }
 
-/** An employee's note may name a task or a request by the id Pelago gave it; it means nothing to the reader. */
-const GIST_RECORD_ID_RE = /[ \t]*[(\uFF08]?\b[DP]-[0-9a-f]{8,32}\b[)\uFF09]?[ \t]*/gi
-
 /** Distills verbose agent/briefing prose into a crisp single-line summary without markdown or filler openers. */
 export function tidyAttentionGist(
   text: string | null | undefined,
@@ -107,9 +105,7 @@ export function tidyAttentionGist(
     }
     line = rest
   }
-  line = line
-    .replace(GIST_CORRECTION_RE, '')
-    .replace(GIST_RECORD_ID_RE, ' ')
+  line = withoutRecordIds(line.replace(GIST_CORRECTION_RE, ''))
     .replace(/\.{3,}/g, '\u2026')
     .replace(/[ \t]{2,}/g, ' ')
     .replace(/[\s\u2026:\uFF1A,\uFF0C;\uFF1B\u3001]+$/, '')

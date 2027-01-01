@@ -119,7 +119,7 @@ describe('W2-07 Live Wiring & Security Regressions', () => {
     const { writeExtendedConfigFile } = await import('./im-bridge-extended-config')
     await writeExtendedConfigFile(join(dir, 'pelago-im-bridge-extended.json'), cfg)
     await extended.reconcileAll()
-    await new Promise((r) => setTimeout(r, 20))
+    await expect.poll(() => fakeWs.listenerCount('message'), { timeout: 10_000 }).toBeGreaterThan(0)
     fakeWs.emit('open')
 
     // 1. /status -> Markdown reply
@@ -149,7 +149,7 @@ describe('W2-07 Live Wiring & Security Regressions', () => {
         text: { content: 'Prepare Q4 summary' }, sessionWebhook: 'https://oapi.dingtalk.com/robot/sendBySession?session=1'
       })
     }))
-    await new Promise((r) => setTimeout(r, 40))
+    await expect.poll(() => webhooks.length, { timeout: 10_000 }).toBeGreaterThanOrEqual(3)
 
     expect(webhooks.some((p) => p.msgtype === 'markdown' && p.markdown?.text?.includes('All employees online'))).toBe(true)
     expect(webhooks.some((p) => p.msgtype === 'actionCard' && p.actionCard?.title === 'Pelago Approvals')).toBe(true)

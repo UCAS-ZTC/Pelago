@@ -3,7 +3,7 @@ import type { AgentJournalTurnLifecycle } from '../../../../shared/agent-session
 import { buildEmptyAnswerErrorText } from '../../../../shared/agent-session/lifecycle/empty-answer-guard'
 import type { StructuredAgentSessionEventSink } from '../../../native-chat/agent-session-wire/journal-ingress/structured-agent-session-event-sink'
 import type { CodexRowAttribution } from '../background-work/codex-subagent-linkage'
-import { codexCommandOutlivesTurn } from '../items/codex-command-lifecycle'
+import { codexCommandRunsOn } from '../items/codex-command-lifecycle'
 import type { CodexContextUsageTracker } from './codex-context-usage'
 import type {
   CodexEmptyAnswerCarry,
@@ -34,7 +34,7 @@ export function evaluateCodexTurnEmptyAnswer(input: {
   isCommandTurn: boolean
   isKeptTurn: boolean
   pendingPrompts: ReadonlyMap<string, CodexPendingJournalPrompt>
-  activeItems: ReadonlyMap<string, { threadId: string; item: Parameters<typeof codexCommandOutlivesTurn>[0] }>
+  activeItems: ReadonlyMap<string, { threadId: string; item: Parameters<typeof codexCommandRunsOn>[1] }>
   startedAt?: number
   requestOrigin?: CodexJournalRequestOrigin
 }): { hasPendingPrompt: boolean; verdict?: CodexEmptyAnswerCompletionVerdict } {
@@ -45,7 +45,7 @@ export function evaluateCodexTurnEmptyAnswer(input: {
     return { hasPendingPrompt }
   }
   const hasOutlivingActiveCommand = [...input.activeItems.values()].some(
-    (active) => active.threadId === input.threadId && codexCommandOutlivesTurn(active.item)
+    (active) => active.threadId === input.threadId && codexCommandRunsOn(active.threadId, active.item)
   )
   return {
     hasPendingPrompt,

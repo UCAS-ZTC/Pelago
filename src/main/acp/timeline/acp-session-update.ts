@@ -108,6 +108,7 @@ export function acpSessionUpdate(
     case 'tool_call':
     case 'tool_call_update': {
       const { tools, dialect, backgroundTasks, subagents } = context
+      backgroundTasks.noteCall(update)
       const backgrounded = tools.backgroundTask(update, dialect, at)
       if (backgrounded) {
         return [...prefix, ...backgroundTasks.translate([backgrounded], join.join)]
