@@ -26,9 +26,11 @@ import {
   codexItemAction,
   readCodexEmployeeAction
 } from './codex-employee-action-reader'
+import { onlyForThisTime, replyTo } from './codex-employee-card'
+import { readCodexTyping } from './codex-employee-typing'
 import { CodexCommandSandboxes } from './codex-command-sandbox'
 import { routeCodexEmployeeUserInput } from './codex-employee-question-bridge'
-import { CODEX_MCP_ELICITATION_METHOD, CODEX_USER_INPUT_METHOD } from './codex-prompt-registry'
+import { CODEX_USER_INPUT_METHOD } from './codex-prompt-registry'
 
 type Review = { sessionId: string; requestId: number | string; turnId: string | null; controller: AbortController }
 type SessionWork = {
@@ -118,6 +120,13 @@ export class CodexEmployeeActions {
       }
       return
     }
+    const typing = readCodexTyping(method, record, this.workOf(session).running)
+    if (typing !== 'other') {
+      if (typing !== 'nothing' && desk.covers(sessionId)) {
+        desk.typed?.({ sessionId, folder: folderOf(session), ...typing })
+      }
+      return
+    }
     if (method !== 'item/started' && method !== 'item/completed') {
       return
     }
@@ -177,10 +186,11 @@ export class CodexEmployeeActions {
     sessionId: string,
     session: CodexSession | undefined,
     request: CodexAppServerServerRequest,
-    askInChat: (session: CodexSession | undefined) => void
+    askInChat: (session: CodexSession | undefined, request: CodexAppServerServerRequest) => void
   ): void {
-    if (!session || !this.takes(sessionId, session, request, () => askInChat(session))) {
-      askInChat(session)
+    const asked = this.desk()?.covers(sessionId) ? onlyForThisTime(request) : request
+    if (!session || !this.takes(sessionId, session, request, () => askInChat(session, asked))) {
+      askInChat(session, asked)
     }
   }
 
@@ -312,14 +322,4 @@ function permissionOf(session: CodexSession): AgentChatPermissionChoice {
 
 function folderOf(session: CodexSession): string {
   return session.permissions?.cwd ?? ''
-}
-
-/** Only ever for this one call: never "for this session". */
-function replyTo(method: string, allowed: boolean): Record<string, unknown> {
-  if (method !== CODEX_MCP_ELICITATION_METHOD) {
-    return { decision: allowed ? 'accept' : 'decline' }
-  }
-  return allowed
-    ? { action: 'accept', content: null, _meta: null }
-    : { action: 'cancel', content: null, _meta: { codex_approval_cancellation_reason: 'user' } }
 }

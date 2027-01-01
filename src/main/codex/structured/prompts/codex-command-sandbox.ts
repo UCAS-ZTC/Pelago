@@ -7,6 +7,7 @@ import type { AgentChatPermissionChoice } from '../../../../shared/agent-launch/
 import type { EmployeeActionResult } from '../../../employee-actions/employee-action'
 import { readRecord } from '../../app-server/codex-item-field-readers'
 import { getSystemCodexHomePath } from '../../configuration/homes/codex-home-paths'
+import { codexEmployeeThreadOf } from '../threads/codex-employee-thread'
 import type { CodexSession } from '../session-lifecycle/codex-structured-session-state'
 
 const READINESS_TIMEOUT_MS = 5_000
@@ -42,7 +43,8 @@ export class CodexCommandSandboxes {
     }
     if (
       this.known.get(session) === true &&
-      !rulesMayFreeCommands(session.codexHome, session.permissions?.cwd ?? '')
+      (codexEmployeeThreadOf(session.connection)?.ownerRules === 'set-aside' ||
+        !rulesMayFreeCommands(session.codexHome, session.permissions?.cwd ?? ''))
     ) {
       return { isReadOnlyUnlessAsked: true }
     }

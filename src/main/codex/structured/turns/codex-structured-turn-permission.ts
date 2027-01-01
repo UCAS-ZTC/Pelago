@@ -11,6 +11,7 @@ import type { AgentChatPermissionChoice } from '../../../../shared/agent-launch/
 import type { CodexSession } from '../session-lifecycle/codex-structured-session-state'
 import { readCodexAutoSandbox } from '../launch/codex-structured-auto-sandbox'
 import { codexStructuredPermissionPolicy } from '../../../../shared/agent-launch/permissions/codex-permission-policy'
+import { codexEmployeeThreadMustReopen } from '../threads/codex-employee-thread'
 import type { CodexSandboxPolicy } from '../launch/codex-structured-sandbox-policy'
 
 type PermissionHost = {
@@ -140,7 +141,11 @@ export function codexNativeResumeRequirement(
   const running = codexRunningPermissionMode(sessions)
   return (sessionId, mode) => {
     const current = running(sessionId)
-    return mode === 'own' && current !== undefined && current !== 'own'
+    const connection = sessions.get(sessionId)?.connection
+    return (
+      (mode === 'own' && current !== undefined && current !== 'own') ||
+      (connection !== undefined && codexEmployeeThreadMustReopen(connection, mode))
+    )
   }
 }
 

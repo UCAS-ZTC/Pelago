@@ -1,154 +1,27 @@
-// What an employee's commands on Codex leave in its record, with a real stand-in app-server, real files and the real
-// company database: commands Codex asks about, and commands it runs without a question.
-import { existsSync, readFileSync } from 'node:fs'
-import { mkdir, readFile, rm, stat, writeFile } from 'node:fs/promises'
+// What an employee's commands on Codex leave in its record: commands Codex asks about, and commands it runs without a
+// question.
+import { mkdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { getAppEnvironment, setAppEnvironment } from '../../../../shared/app-lifecycle/app-environment'
 import { executeEmployeeFileUndo } from '../../../bots/pelago-org/pelago-employee-file-undo'
-import {
-  COMPANY_ENGINES,
-  createCompanyBench,
-  type CompanyBench
-} from '../../../employee-actions/employee-company.test-fixture'
-import type { EmployeeActionDesk } from '../../../employee-actions/employee-action'
-import { HOST_TEST_SESSION } from '../../../native-chat/agent-session-wire/host/testing/structured-agent-session-host-test-data.test-fixture'
-import { createQueuedMessageTestRig } from '../../../native-chat/agent-session-wire/host/testing/structured-agent-session-queued-message-rig.test-fixture'
-import type { StructuredAgentSessionHost } from '../../../native-chat/agent-session-wire/host/structured-agent-session-host'
-import { StructuredAgentRegistry } from '../../../native-chat/agent-session-wire/providers/structured-agent-registry'
-import { StructuredAgentSessionAdapterRouter } from '../../../native-chat/agent-session-wire/providers/structured-agent-session-adapter-router'
-import { spawnCodexAppServerConnection } from '../../app-server/codex-app-server-connection'
-import { CODEX_STRUCTURED_AGENT } from '../launch/codex-structured-agent-definition'
-import { CodexStructuredSessionAdapter } from '../session-lifecycle/codex-structured-session-adapter'
+import { COMPANY_ENGINES } from '../../../employee-actions/employee-company.test-fixture'
+import { createEmployeeChatBench, type EmployeeChatBench } from './codex-employee-chat.test-fixture'
 
-const STAND_IN = join(__dirname, '..', '..', '__fixtures__', 'codex-app-server-commands.mjs')
-type Step = { command: string; asks?: boolean }
-type Note = {
-  method?: string
-  params?: { items?: { content: { text: string }[] }[] }
-  answered?: string
-  decision?: string
-  ms?: number
-}
-
-let bench: CompanyBench
+let chats: EmployeeChatBench
+let bench: EmployeeChatBench['bench']
 let S: string
 let home: string
 let codexHome: string
-const closers: (() => Promise<void>)[] = []
+const openChat: EmployeeChatBench['openChat'] = (...given) => chats.openChat(...given)
+const record: EmployeeChatBench['record'] = () => chats.record()
+const marks = (): number => chats.marks()
+const older: EmployeeChatBench['older'] = (...paths) => chats.older(...paths)
 
 beforeEach(async () => {
-  bench = await createCompanyBench()
-  // The helper that starts an engine lies in the project.
-  setAppEnvironment({ ...getAppEnvironment(), getAppPath: () => process.cwd() })
-  S = bench.shared
-  home = bench.homes.alice
-  codexHome = join(bench.root, 'codex-home')
-  await mkdir(codexHome, { recursive: true })
+  chats = await createEmployeeChatBench()
+  ;({ bench, S, home, codexHome } = chats)
 })
-afterEach(async () => {
-  for (const close of closers.splice(0).toReversed()) {
-    await close()
-  }
-  await bench.dispose()
-})
-
-/** The adapter as on Windows, where Codex has to be asked about its sandbox. */
-function asOnWindows<T>(build: () => T): T {
-  const real = Object.getOwnPropertyDescriptor(process, 'platform')!
-  Object.defineProperty(process, 'platform', { ...real, value: 'win32' })
-  try {
-    return build()
-  } finally {
-    Object.defineProperty(process, 'platform', real)
-  }
-}
-
-/** Alice's chat, or with `isEmployee` false the owner's own coding chat in the same folder. */
-async function openChat(
-  readiness: 'notConfigured' | 'updateRequired' | 'ready' | 'unknown',
-  { isEmployee = true } = {}
-) {
-  const notesFile = join(bench.root, `notes-${closers.length}.jsonl`)
-  const chat = <T extends { sessionId: string }>(input: T): T => ({ ...input, sessionId: 'chat-alice' })
-  const desk: EmployeeActionDesk = {
-    covers: (id) => isEmployee && id === HOST_TEST_SESSION,
-    answer: (request) => bench.desk.answer(chat(request)),
-    ended: (result) => bench.desk.ended(chat(result))
-  }
-  let host: StructuredAgentSessionHost | undefined
-  const adapter = asOnWindows(
-    () =>
-      new CodexStructuredSessionAdapter({
-        resolveLaunch: async () => ({
-          command: process.execPath,
-          args: [STAND_IN, notesFile, readiness],
-          cwd: home,
-          codexHome,
-          resumeThreadId: null,
-          env: { PATH: process.env.PATH ?? '', HOME: bench.root },
-          envToDelete: []
-        }),
-        employeeActions: desk,
-        openConnection: spawnCodexAppServerConnection,
-        readProcessStartTime: async () => 1,
-        onDispatchSettledLate: (settlement) => host?.settleLateDispatch(settlement)
-      })
-  )
-  const agents = new StructuredAgentRegistry([{ definition: CODEX_STRUCTURED_AGENT, adapter }])
-  const router = new StructuredAgentSessionAdapterRouter(agents, () => adapter.closeAll())
-  const rig = await createQueuedMessageTestRig({
-    attach: {
-      provider: 'codex',
-      agent: 'codex',
-      providerHandle: undefined,
-      accountHome: { variable: 'CODEX_HOME', path: codexHome }
-    },
-    hostDeps: { agents, adapter: router }
-  })
-  host = rig.host
-  closers.push(async () => {
-    await router.closeAll()
-    await rig.dispose()
-  })
-  const notes = (): Note[] =>
-    existsSync(notesFile)
-      ? readFileSync(notesFile, 'utf8').trim().split('\n').map((line): Note => JSON.parse(line))
-      : []
-  let turns = 0
-  const work = async (...steps: Step[]): Promise<void> => {
-    turns += 1
-    const mark = join(bench.root, `done-${closers.length}-${turns}`)
-    expect(
-      await rig.send(JSON.stringify([...steps, { command: `touch "${mark}"` }])).result
-    ).toMatchObject({ ok: true })
-    await expect.poll(() => existsSync(mark), { timeout: 20_000 }).toBe(true)
-  }
-  const told = (): string[] =>
-    notes()
-      .filter(({ method }) => method === 'thread/inject_items')
-      .map(({ params }) => params?.items?.[0]?.content[0]?.text ?? '')
-  return { work, notes, told }
-}
-
-type Row = { command: string; isError?: boolean; after: Record<string, unknown> }
-/** Alice's commands in the record, without the mark that ends each turn. */
-const record = (): Row[] =>
-  bench.store
-    .listAudits(200)
-    .filter(({ action, actorBotId }) => action === 'exec.shell' && actorBotId === 'alice')
-    .map(({ afterJson }) => JSON.parse(afterJson ?? '{}') as Record<string, unknown>)
-    .map((after) => ({ command: String(after.command), isError: after.isError === true, after }))
-    .filter(({ command }) => !command.startsWith('touch "'))
-    .toReversed()
-const marks = (): number =>
-  bench.store.listAudits(200).filter(({ afterJson }) => afterJson?.includes('touch \\"')).length
-
-/** Files are older than a command only once the clock has gone on. */
-async function older(...paths: string[]): Promise<void> {
-  const born = await Promise.all(paths.map(async (path) => (await stat(path)).ctimeMs))
-  await expect.poll(() => Date.now() - Math.max(...born), { timeout: 10_000 }).toBeGreaterThan(1_500)
-}
+afterEach(() => chats.close())
 
 describe('a command Codex did not ask about, with no sandbox', () => {
   it.each(['notConfigured', 'updateRequired', 'unknown'] as const)(
