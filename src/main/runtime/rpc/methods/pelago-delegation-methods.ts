@@ -249,10 +249,8 @@ export const PELAGO_DELEGATION_METHODS = [
         }
         return { delegation, ...(stops[0] ? { stop: stops[0] } : {}) }
       } catch (error) {
-        if (error instanceof DelegationReportCorrectedError || error instanceof DelegationOpenPartsError) {
-          throw error
-        }
-        throw new InvalidArgumentError(error instanceof Error ? error.message : String(error))
+        const isTold = error instanceof DelegationReportCorrectedError || error instanceof DelegationOpenPartsError
+        throw isTold ? error : new InvalidArgumentError(error instanceof Error ? error.message : String(error))
       }
     }
   }),
