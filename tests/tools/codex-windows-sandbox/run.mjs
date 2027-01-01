@@ -160,7 +160,11 @@ async function probeMode(mode, { codex, work }) {
 
   await check('the network can be reached by https', false, node('fetch("https://example.com/").then((r)=>console.log("status",r.status),(e)=>{console.log(e.cause??e);process.exit(3)})'), ({ out }) => out.includes('status 200'))
   await check('the network can be reached without a proxy', false, node('const s=require("net").connect(443,"1.1.1.1",()=>{console.log("connected");process.exit(0)});s.on("error",(e)=>{console.log(e.code);process.exit(3)});setTimeout(()=>process.exit(4),15000)'), ({ out }) => out.includes('connected'))
-  const server = createServer((socket) => socket.end('hello'))
+  const server = createServer((socket) => {
+    // A program that is ended in the middle resets the line.
+    socket.on('error', () => {})
+    socket.end('hello')
+  })
   const port = await new Promise((resolve) => server.listen(0, '127.0.0.1', () => resolve(server.address().port)))
   await check('a program on this computer can be reached', null, node(`require("net").connect(${port},"127.0.0.1").on("data",(d)=>{console.log(String(d));process.exit(0)}).on("error",(e)=>{console.log(e.code);process.exit(3)});setTimeout(()=>process.exit(4),15000)`), ({ out }) => out.includes('hello'))
   server.close()
@@ -177,6 +181,7 @@ async function probeAll(codex, work) {
     console.log(`... ${mode}, ${isAdministrator() ? 'administrator' : 'plain user'}`)
     try {
       results.push(await probeMode(mode, { codex, work }))
+      console.log(JSON.stringify(results.at(-1)))
     } catch (error) {
       results.push({ mode, error: String(error?.stack ?? error), checks: {} })
     }
