@@ -1,6 +1,7 @@
 // Accept, send back or close a delegated task; the organisation page and Home share this one path.
-import { useRef, useState } from 'react'
+import { useContext, useRef, useState } from 'react'
 import { toast } from 'sonner'
+import { ConfirmationDialogContext } from '@/components/dismiss/confirmation/confirmation-dialog-context'
 import { useMountedRef } from '@/hooks/useMountedRef'
 import { useTranslate } from '@/i18n/use-translate'
 import { runWithFinally } from '@/lib/run-with-finally'
@@ -14,7 +15,12 @@ import {
   correctedReportOf,
   reportCorrectedWords
 } from './pelago-report-correction'
+import { previewPelagoMatterStopRpc } from './pelago-matter-stop-client'
 import { actOnPelagoDelegationRpc, type PelagoOrgRpcTarget } from './pelago-org-client'
+import { askAboutOpenParts, askToStopMatter } from './PelagoMatterStopQuestions'
+import { openPartsOfRefusal, stillRunningWords, stoppedWords } from './pelago-matter-stop-words'
+
+const STILL_RUNNING_SHOWN_MS = 30_000
 
 export type PelagoDelegationAction = 'accept' | 'reject' | 'cancel'
 
@@ -46,6 +52,7 @@ export function usePelagoDelegationActions(
   ) => Promise<boolean>
 } {
   const t = useTranslate()
+  const confirm = useContext(ConfirmationDialogContext)
   const [busyIds, setBusyIds] = useState<ReadonlySet<string>>(() => new Set())
   const busyIdsRef = useRef<Set<string>>(new Set())
   const mountedRef = useMountedRef()
@@ -55,6 +62,31 @@ export function usePelagoDelegationActions(
   const newestOf = (item: PelagoDelegationRecord): PelagoDelegationRecord => {
     const found = corrected.get(item.delegationId)
     return found && delegationReportVersion(found) > delegationReportVersion(item) ? found : item
+  }
+
+  /** Nothing below it: no question, as for any single task. An older host has no answer, and stops the one task. */
+  const mayStop = async (delegationId: string): Promise<boolean> => {
+    const preview = confirm
+      ? await previewPelagoMatterStopRpc(delegationId, target)
+          .then((answer) => answer.preview)
+          .catch(() => null)
+      : null
+    return !confirm || !preview || preview.below.length === 0 || askToStopMatter(confirm, t, preview)
+  }
+
+  const acceptAskingForOpenParts = async (
+    params: Parameters<typeof actOnPelagoDelegationRpc>[0]
+  ): Promise<Awaited<ReturnType<typeof actOnPelagoDelegationRpc>> | null> => {
+    try {
+      return await actOnPelagoDelegationRpc(params, target)
+    } catch (error) {
+      const parts = openPartsOfRefusal(error)
+      if (!parts || !confirm) {
+        throw error
+      }
+      const openParts = await askAboutOpenParts(confirm, t, parts)
+      return openParts ? actOnPelagoDelegationRpc({ ...params, openParts }, target) : null
+    }
   }
 
   const act = async (
@@ -76,16 +108,24 @@ export function usePelagoDelegationActions(
     await runWithFinally(
       async () => {
         try {
-          await actOnPelagoDelegationRpc(
-            {
-              delegationId: item.delegationId,
-              action,
-              ...(feedback ? { feedback } : {}),
-              ...(action === 'accept' && shown ? { reportVersion: shown.version } : {})
-            },
-            target
-          )
+          if (action === 'cancel' && !(await mayStop(item.delegationId))) {
+            return
+          }
+          const params = {
+            delegationId: item.delegationId,
+            action,
+            ...(feedback ? { feedback } : {}),
+            ...(action === 'accept' && shown ? { reportVersion: shown.version } : {})
+          }
+          const answer = await acceptAskingForOpenParts(params)
+          if (!answer) {
+            return
+          }
           done = true
+          const left = answer.stop ? stillRunningWords(answer.stop, t) : null
+          if (left) {
+            toast.warning(left, { duration: STILL_RUNNING_SHOWN_MS })
+          }
           toast.success(
             action === 'accept'
               ? t('ztc.org.delegation.acceptedToast', 'Delegation accepted.')
@@ -93,7 +133,7 @@ export function usePelagoDelegationActions(
                 ? t('ztc.org.delegation.reworkSent', 'Your feedback was sent to the employee.')
                 : item.status === 'failed' || item.status === 'escalated'
                   ? t('ztc.org.delegation.dismissedToast', 'Delegation closed.')
-                  : t('ztc.org.delegation.canceledToast', 'Delegation canceled.')
+                  : stoppedWords(answer.stop, t)
           )
           await onChanged()
         } catch (err) {

@@ -1,4 +1,5 @@
 // Question lifecycle handlers: 10-minute escalation sweep, unavailable bots, resume delivery, cancellation, and restart recovery.
+import { PELAGO_ACTIVE_DELEGATION_STATUSES } from '../../../shared/ztc-bots/pelago-delegation-contract'
 import {
   deliverPendingAnswersForBot,
   finalizeDelegationWaitWindowIfIdle
@@ -17,10 +18,9 @@ import {
 } from './pelago-delegation-question-session-state'
 import { resolveDelegationQuestionWaiter } from './pelago-delegation-question-waiters'
 import type { PelagoSupervisorDeps } from './pelago-delegation-supervisor-types'
-import { ACTIVE_DELEGATION_STATUS_SET, RECOVERABLE_DELEGATION_STATUSES } from './pelago-delegation-wake'
 
-const ACTIVE_OR_STALLED_STATUSES = new Set([...ACTIVE_DELEGATION_STATUS_SET, 'stalled'])
-const RECOVERABLE_SET = new Set<string>(RECOVERABLE_DELEGATION_STATUSES)
+const ACTIVE_OR_STALLED_STATUSES = new Set<string>([...PELAGO_ACTIVE_DELEGATION_STATUSES, 'stalled'])
+const RECOVERABLE_SET = ACTIVE_OR_STALLED_STATUSES
 
 export async function closeAndWithdrawDelegationQuestions(
   deps: PelagoSupervisorDeps,

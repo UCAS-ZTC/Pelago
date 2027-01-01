@@ -154,6 +154,10 @@ export async function deliverUpwardAnswerToAsker(args: {
   }
 
   // Fallback for delegations whose original chat is missing/unusable: start a fresh isolated session carrying the answer.
+  const latest = delegation && (await deps.store().getDelegation(delegation.delegationId))
+  if (latest?.status === 'canceled') {
+    return { delivered: false, error: 'The task was stopped.' }
+  }
   if (delegation) {
     try {
       const continuePrompt = buildContinueInFreshChatPrompt({

@@ -11,7 +11,9 @@ import { AcpStructuredSessionAdapter } from '../acp/session/acp-structured-sessi
 import { spawnCodexAppServerConnection } from '../codex/app-server/codex-app-server-connection'
 import { CODEX_STRUCTURED_AGENT } from '../codex/structured/launch/codex-structured-agent-definition'
 import { CodexStructuredSessionAdapter } from '../codex/structured/session-lifecycle/codex-structured-session-adapter'
+import type { PelagoDirectSessionAdapter } from '../pelago-direct/pelago-direct-session-adapter'
 import type { StructuredAgentSessionHost } from '../native-chat/agent-session-wire/host/structured-agent-session-host'
+import { PELAGO_DIRECT_AGENT } from '../pelago-direct/pelago-direct-agent-definition'
 import { StructuredAgentRegistry } from '../native-chat/agent-session-wire/providers/structured-agent-registry'
 import { StructuredAgentSessionAdapterRouter } from '../native-chat/agent-session-wire/providers/structured-agent-session-adapter-router'
 import type { AgentSessionRecordStore } from '../runtime/agent-session/records/agent-session-record-store'
@@ -25,7 +27,8 @@ export function openStandInEngines({
   botIdOf,
   homeOf,
   serversPerEngine,
-  host
+  host,
+  DirectAdapter
 }: {
   folder: string
   store: Pick<AgentSessionRecordStore, 'getRecord'>
@@ -33,6 +36,8 @@ export function openStandInEngines({
   homeOf: (sessionId: string) => string
   serversPerEngine: number
   host: () => StructuredAgentSessionHost
+  /** Handed in by the company, which loads it after the runtime it is part of. */
+  DirectAdapter: typeof PelagoDirectSessionAdapter
 }) {
   const engineOf = (sessionId: string, mode: 'acp' | 'app-server') => ({
     command: process.execPath,
@@ -90,12 +95,41 @@ export function openStandInEngines({
       }
     }
   })
+  // Pelago's own engine runs in this process; what its commands start are real processes all the same.
+  const direct = new DirectAdapter({
+    sources: {
+      resolveWorkspacePath: async () => folder,
+      resolveBaseEnvironment: async () => ({}),
+      resolveAgentEnvironment: async () => ({}),
+      // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: a folder chat asks the store for nothing.
+      store: {} as never
+    },
+    reads: (sessionId) => ({
+      contextFloor: async () => (await host().journalReads(sessionId)).contextFloor(),
+      visitItems: async (...args) => (await host().journalReads(sessionId)).visitItems(...args),
+      cursor: async () => (await host().journalReads(sessionId)).cursor()
+    }),
+    readRecord: (sessionId) => store.getRecord(sessionId),
+    readSessionActsForOwner: () => true,
+    isBotHome: () => false,
+    onLifecycle: (event) => host().handleAdapterEvent(event)
+  })
+  const acquireDirect = direct.acquire.bind(direct)
+  direct.acquire = async (input) => {
+    const acquired = await acquireDirect(input)
+    // Nobody is there to answer a question about a command, so each one was allowed before.
+    // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: a field of the adapter's own session.
+    const { sessions } = direct as unknown as { sessions: Map<string, { alwaysAllowed: Set<string> }> }
+    sessions.get(input.identity.sessionId)!.alwaysAllowed.has = () => true
+    return acquired
+  }
   const agents = new StructuredAgentRegistry([
     { definition: CODEX_STRUCTURED_AGENT, adapter: codex },
-    { definition: acpStructuredAgentDefinition(spec), adapter: agy }
+    { definition: acpStructuredAgentDefinition(spec), adapter: agy },
+    { definition: PELAGO_DIRECT_AGENT, adapter: direct }
   ])
   const router = new StructuredAgentSessionAdapterRouter(agents, async () => {
-    await Promise.all([agy.closeAll(), codex.closeAll()])
+    await Promise.all([agy.closeAll(), codex.closeAll(), direct.closeAll()])
   })
   const notes = (): EngineNote[] => {
     const file = join(folder, 'engines.jsonl')
@@ -108,5 +142,10 @@ export function openStandInEngines({
     const { stdout } = await promisify(execFile)('ps', ['-axo', 'pid=,args='], { maxBuffer: 32 * 1024 * 1024 })
     return stdout.split('\n').filter((line) => line.includes(folder)).length
   }
-  return { agents, router, notes, processes }
+  /** Commands that engines started and that still wait to write their file. */
+  const writers = async (): Promise<number> => {
+    const { stdout } = await promisify(execFile)('ps', ['-axo', 'pid=,args='], { maxBuffer: 32 * 1024 * 1024 })
+    return stdout.split('\n').filter((line) => /stand-in-engine\.mjs"? writer/.test(line) && !/\bsh\b -/.test(line) && line.includes(folder)).length
+  }
+  return { agents, router, notes, processes, writers }
 }

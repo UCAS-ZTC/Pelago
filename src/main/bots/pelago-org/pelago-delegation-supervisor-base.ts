@@ -10,6 +10,8 @@ import {
   deliverPendingAnswersForBot,
   reconcileQuestionsOnStartup
 } from './pelago-delegation-question-lifecycle'
+import type { MatterStopPreview } from '../../../shared/ztc-bots/pelago-matter-stop-contract'
+import { finishMatterStops, previewMatterStop, stopMatter } from './pelago-matter-stop-runtime'
 import type { PelagoSupervisorDeps } from './pelago-delegation-supervisor-types'
 
 export class PelagoDelegationSupervisorBase {
@@ -30,6 +32,25 @@ export class PelagoDelegationSupervisorBase {
       }
     }
   }
+
+  protected lockDelegation = <T>(delegationId: string, fn: () => Promise<T>): Promise<T> =>
+    this.withKeyLock(`del:${delegationId}`, fn)
+
+  /** What stopping this task would stop besides it, and what it cannot undo. */
+  previewStop = async (delegationId: string): Promise<MatterStopPreview> => {
+    const root = await this.deps.store().getDelegation(delegationId)
+    if (!root) {
+      throw new Error(`Delegation not found: ${delegationId}`)
+    }
+    return previewMatterStop(this.deps, root, this.now())
+  }
+
+  /** Stops what these chats work on and everything handed on from them, as when a workflow run is stopped. */
+  stopWorkOfChats = (input: { chats: readonly string[]; title: string; reason?: string }) =>
+    stopMatter(this.deps, { at: this.now(), by: null, lock: this.lockDelegation, ...input })
+
+  finishMatterStops = (ensureChatHost?: () => Promise<unknown>, now = this.now()) =>
+    finishMatterStops(this.deps, now, this.lockDelegation, ensureChatHost)
 
   askQuestion = (input: Parameters<typeof askDelegationQuestion>[2]) =>
     this.withKeyLock(

@@ -1,5 +1,7 @@
 // CLI commands for Pelago hierarchical delegations: dispatch, report, escalate, and delegation list/accept/reject/cancel.
 import type { PelagoDelegationRecord } from '../../shared/ztc-bots/pelago-delegation-contract'
+import type { MatterStopResult } from '../../shared/ztc-bots/pelago-matter-stop-contract'
+import { formatStopLines } from './pelago-delegation-stop-format'
 import { handleBotDelegationAccept } from './pelago-delegation-batch-format'
 import { PELAGO_DELEGATION_QUESTION_HANDLERS } from './pelago-delegation-questions-cli'
 import { parseReportChecksFlags } from './pelago-report-checks-flag'
@@ -300,12 +302,12 @@ export const PELAGO_DELEGATION_HANDLERS: Record<string, CommandHandler> = {
       throw new RuntimeClientError('invalid_argument', 'Missing --id <D-xxx>')
     }
     const feedback = getTextOrFileFlag(flags, 'feedback')
-    const res = await callBots<{ delegation: PelagoDelegationRecord }>(
+    const res = await callBots<{ delegation: PelagoDelegationRecord; stop?: MatterStopResult }>(
       client,
       'bots.delegation.action',
       { delegationId, action: 'cancel', ...(feedback ? { feedback } : {}), ...pelagoCliBotCaller() }
     )
-    printResult(res, json, ({ delegation }) => `Canceled delegation ${delegation.delegationId}.`)
+    printResult(res, json, ({ delegation, stop }) => `Canceled delegation ${delegation.delegationId}.${formatStopLines(stop)}`)
   },
 
   ...PELAGO_DELEGATION_QUESTION_HANDLERS

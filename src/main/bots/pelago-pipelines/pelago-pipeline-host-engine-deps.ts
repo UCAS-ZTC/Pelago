@@ -13,6 +13,7 @@ import {
 import { extractStructuredTurnResult } from './pelago-pipeline-host-wiring'
 import { runPelagoRemoteAgentStep } from './pelago-pipeline-remote-driver'
 import { callsOfStep, closeStepSession, openStepRecord, openStepSession } from './pelago-pipeline-tool-record'
+import { rememberRunStop } from './pelago-pipeline-stop-results'
 import { reportWorkflowRun } from './pelago-workflow-run-reporter'
 import { executePipelineAgentStep } from './pelago-pipeline-step-driver'
 import { resolvePipelineRunWorkspaceContext } from './pelago-pipeline-workspace-binding'
@@ -86,6 +87,14 @@ export function buildPelagoPipelineEngineDeps(args: {
       return args.runtime().ztcEvents.onPipelineRunSettled(run)
     },
     onRunEnded: (run) => reportWorkflowRun(args.runtime(), run),
+    stopWorkOfSteps: async (run, reason) => {
+      const steps = await args.store().listStepExecutions(run.runId)
+      const chats = [...new Set(steps.flatMap((step) => step.sessionId ?? []))]
+      const supervisor = args.runtime().pelagoOrg?.supervisor
+      if (chats.length > 0 && supervisor?.stopWorkOfChats) {
+        rememberRunStop(run.runId, await supervisor.stopWorkOfChats({ chats, title: run.pipelineName, reason }))
+      }
+    },
     callsOfStep,
     canBotInvokePrivilegedPipeline: async (botId, scope) => {
       const bot = args.runtime().bots.list().find((b) => b.id === botId)

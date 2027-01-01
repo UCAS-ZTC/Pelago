@@ -996,6 +996,13 @@
             },
             "report_version": {
               "type": "integer"
+            },
+            "open_parts": {
+              "type": "string",
+              "enum": [
+                "stop",
+                "keep"
+              ]
             }
           },
           "required": [

@@ -11,6 +11,7 @@ import {
   type PelagoPipelineRunControl
 } from '../../../bots/pelago-pipelines/pelago-pipeline-bot-auth'
 import { analyzePipelineSecurityScope } from '../../../bots/pelago-pipelines/pelago-pipeline-security-scope'
+import { runStopResult } from '../../../bots/pelago-pipelines/pelago-pipeline-stop-results'
 import { defineMethod, InvalidArgumentError, type RpcContext } from '../core'
 import { assertHostDesktopOwner, isHostDesktopOwner } from './bots-caller-gates'
 import { resolveRunCallerProvenance } from './pelago-pipeline-caller-provenance'
@@ -126,7 +127,8 @@ export const PELAGO_PIPELINE_RUN_CONTROL_METHODS = [
         params.runId,
         params.reason ?? (caller.isOwner ? undefined : `Canceled by ${caller.callerBot?.name}.`)
       )
-      return { run: runForCaller(caller, run) }
+      const stop = runStopResult(params.runId)
+      return { run: runForCaller(caller, run), ...(stop && caller.isOwner ? { stop } : {}) }
     }
   }),
 

@@ -68,6 +68,7 @@ const COMMAND_SCOPED_FLAG_HELP: Record<string, Record<string, string>> = {
   },
   'bot delegation accept': {
     id: '--id <D-xxx>           Delegation ID to accept',
+    'open-parts': '--open-parts <stop|keep>  Parts below are still open: stop them or let them go on',
     'report-version': '--report-version <n>   Version of a corrected report you looked at (needed to accept it)',
     batch: '--batch <id>           Accept all reported delegations you issued in this batch',
     note: '--note <text>          Short note on what you checked when accepting',

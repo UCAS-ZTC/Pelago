@@ -220,7 +220,7 @@ export function PelagoDelegationRow({
               <span>
                 {isDismissClose
                   ? t('ztc.org.delegation.dismiss', 'Close')
-                  : t('ztc.org.delegation.cancel', 'Cancel')}
+                  : t('ztc.org.delegation.cancel', 'Stop this matter')}
               </span>
             </Button>
           ) : null}

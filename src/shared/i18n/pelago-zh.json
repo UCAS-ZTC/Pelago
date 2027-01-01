@@ -3505,7 +3505,7 @@
           "manage_own_soul": "修改自己的工作说明",
           "manage_shared_hub": "修改共享大脑"
         },
-        "cancel": "中止",
+        "cancel": "终止事项",
         "status": {
           "assigned": "已派发",
           "inProgress": "执行中",
@@ -3519,7 +3519,7 @@
         },
         "dismiss": "关闭",
         "dismissedToast": "任务已关闭。",
-        "canceledToast": "任务已中止。",
+        "canceledToast": "事项已终止。",
         "systemError": {
           "botPaused": "{{bot}} 已被暂停。",
           "stalled": "已经 {{elapsed}} 分钟没有进展（提醒时间为 {{timeout}} 分钟）。",
@@ -7940,6 +7940,43 @@
         "awaitingOwnerShort": "{{count}} 个等你验收",
         "awaitingReviewShort": "{{count}} 个等验收",
         "barAriaWithReview": "{{name}}：已验收 {{accepted}}，等验收 {{submitted}}，进行中 {{active}}，太久没有进展 {{stalled}}，失败 {{failed}}"
+      },
+      "matterStop": {
+        "title": "终止这个事项？",
+        "kept": "已完成的部分和文件会保留。",
+        "below": "一并终止（{{count}} 项）：",
+        "more": "另有 {{count}} 项",
+        "cannotTakeBack": "无法撤回：",
+        "back": "返回",
+        "unreadable": "无法读取",
+        "stillRunning": "仍在运行：{{names}}",
+        "doneWithParts": "事项已终止，一并终止 {{count}} 项。",
+        "note": "事项已终止：{{title}}",
+        "noteBy": "{{name}} 终止了事项：{{title}}",
+        "kind": {
+          "task": "任务",
+          "workflow": "工作流",
+          "sheet": "审批",
+          "question": "提问",
+          "request": "同事协助请求",
+          "reminder": "提醒",
+          "subtask": "子任务"
+        },
+        "effect": {
+          "sent": "已发送：{{target}}",
+          "published": "已发布：{{target}}",
+          "paid": "已付款：{{target}}",
+          "server": "已更改服务器：{{target}}",
+          "service": "已更改外部服务：{{target}}"
+        }
+      },
+      "openParts": {
+        "title": "{{count}} 个部分未完成",
+        "list": "进行中：",
+        "choice": "未完成的部分",
+        "keep": "验收，其余继续",
+        "stop": "验收并终止其余",
+        "note": "{{count}} 个部分未完成：{{names}}"
       }
     },
     "shared": {

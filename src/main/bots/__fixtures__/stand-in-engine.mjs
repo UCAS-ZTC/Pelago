@@ -12,7 +12,15 @@ const note = (event, fields = {}) =>
     `${JSON.stringify({ event, pid: process.pid, cwd: process.cwd(), ...fields })}\n`
   )
 
-if (role === 'command-server') {
+if (role === 'writer') {
+  // A command that takes its time: it writes its file once the test says go, unless it was ended before.
+  const look = setInterval(() => {
+    if (existsSync(join(folder, 'go'))) {
+      clearInterval(look)
+      writeFileSync(join(folder, process.argv[4]), 'written')
+    }
+  }, 20)
+} else if (role === 'command-server') {
   process.stdin.resume()
   process.stdin.on('end', () => process.exit(0))
 } else {
@@ -45,6 +53,14 @@ if (role === 'command-server') {
     return id
   }
   const fresh = () => `chat-${process.pid}-${Date.now()}`
+  /** `[[writes a.txt]]` starts a command that goes on past the turn; `[[works]]` keeps the turn open until it is stopped. */
+  const startCommands = (text) => {
+    for (const [, file] of text.matchAll(/\[\[writes ([\w.-]+)\]\]/g)) {
+      spawn(process.execPath, [process.argv[1], 'writer', folder, file], { stdio: 'ignore' })
+    }
+    return text.includes('[[works]]')
+  }
+  let interrupt = null
   const textOf = (blocks) => blocks.map((block) => block.text ?? '').join('\n')
   let turns = 0
   let mode = 'default'
@@ -79,7 +95,12 @@ if (role === 'command-server') {
         opened('resume', params.sessionId)
         return reply(options())
       case 'session/prompt': {
-        const text = answer(params.sessionId, textOf(params.prompt))
+        const order = textOf(params.prompt)
+        const text = answer(params.sessionId, order)
+        if (startCommands(order)) {
+          interrupt = () => reply({ stopReason: 'cancelled' })
+          return undefined
+        }
         say({
           jsonrpc: '2.0',
           method: 'session/update',
@@ -94,6 +115,10 @@ if (role === 'command-server') {
         })
         return reply({ stopReason: 'end_turn' })
       }
+      case 'session/cancel':
+        interrupt?.()
+        interrupt = null
+        return undefined
       case 'session/set_config_option':
         mode = params.configId === 'mode' ? params.value : mode
         return reply(options())
@@ -120,12 +145,25 @@ if (role === 'command-server') {
         const asked = { type: 'userMessage', id: `u-${turnId}`, clientId: clientUserMessageId, content: [] }
         tell('item/started', { turnId, item: asked })
         tell('item/completed', { turnId, item: asked })
-        const said = { type: 'agentMessage', id: `a-${turnId}`, text: answer(threadId, textOf(params.input)) }
+        const order = textOf(params.input)
+        const said = { type: 'agentMessage', id: `a-${turnId}`, text: answer(threadId, order) }
+        if (startCommands(order)) {
+          interrupt = () => {
+            tell('thread/status/changed', { status: { type: 'idle' } })
+            tell('turn/completed', { turn: { id: turnId, status: 'interrupted' } })
+          }
+          return undefined
+        }
         tell('item/started', { turnId, item: { ...said, text: '' } })
         tell('item/completed', { turnId, item: said })
         tell('thread/status/changed', { status: { type: 'idle' } })
         return tell('turn/completed', { turn: { id: turnId, status: 'completed' } })
       }
+      case 'turn/interrupt':
+        reply({})
+        interrupt?.()
+        interrupt = null
+        return undefined
       case 'config/read':
         return reply({ config: {}, origins: {} })
       case 'model/list':

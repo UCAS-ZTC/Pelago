@@ -14,6 +14,7 @@ import {
   type PelagoSuperiorWakeKind
 } from './pelago-delegation-prompts'
 import type { PelagoSupervisorDeps } from './pelago-delegation-supervisor'
+import { refreshOpenPartsAbove } from './pelago-matter-open-parts'
 import { recordInitialFallbackReviewWatch } from './pelago-delegation-review-watchdog'
 import {
   buildDelegationWakeMessageId,
@@ -176,6 +177,7 @@ export async function notifySuperiorOnDelegationSettlement(
   if (delegation.status === 'submitted' && delegation.issuerBotId !== null) {
     deps.armWatchdog?.()
   }
+  await refreshOpenPartsAbove(deps, delegation, now).catch(() => undefined)
   if (isBatchDelegationPolicy(delegation.notifyPolicy) && delegation.batchId) {
     const barrierStatus = await notifyBatchBarrierIfComplete(deps, delegation, now)
     if (barrierStatus === 'deferred') {

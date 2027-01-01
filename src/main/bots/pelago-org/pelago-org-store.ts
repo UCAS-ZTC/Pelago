@@ -1,5 +1,4 @@
 // SQLite store for Pelago Governance Audit, Approval Proposals, and Event-Driven Delegations.
-import { randomUUID } from 'node:crypto'
 import type { PelagoDelegationStatus } from '../../../shared/ztc-bots/pelago-delegation-contract'
 import type {
   PelagoGovernanceAuditRecord,
@@ -64,7 +63,9 @@ import * as emergencyStopQ from './pelago-automation-emergency-stop-queries'
 import { listDelegationsKeysetRows, type PelagoDelegationsKeysetFilter } from './pelago-delegation-keyset-queries'
 import { queryBriefingFinishedDelegationsRow, type PelagoBriefingDelegationsFilter } from './pelago-delegation-finished-queries'
 import { readDelegationStateRows, readOwnerWaitingRow, readTaskTallyRows, type OwnerWaitingFilter } from './pelago-owner-waiting-queries'
+import { appendAuditRow } from './pelago-audit-queries'
 import * as toolTicketQ from './pelago-tool-ticket-queries'
+import * as matterStopQ from './pelago-matter-stop-queries'
 import { runPelagoOrgMigrations } from './pelago-org-migrations'
 
 export const PELAGO_ORG_SCHEMA_VERSION = 13
@@ -123,15 +124,7 @@ export class PelagoOrgStore {
 
   appendAudit(input: PelagoAuditAppendInput, now = Date.now()): PelagoGovernanceAuditRecord {
     return this.write(() => {
-      const auditId = `A-${randomUUID().replaceAll('-', '').slice(0, 16)}`
-      this.db.prepare(
-        'INSERT INTO pelago_governance_audit (audit_id, actor_kind, actor_bot_id, actor_bot_name, authorized_by_bot_id, delegation_id, action, target_id, summary, reason, before_json, after_json, rolled_back_at, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, ?)'
-      ).run(
-        auditId, input.actorKind, input.actorBotId ?? null, input.actorBotName ?? null,
-        input.authorizedByBotId ?? null, input.delegationId ?? null, input.action, input.targetId,
-        input.summary, input.reason ?? null, input.beforeJson ?? null, input.afterJson ?? null, now
-      )
-      const created = this.getAudit(auditId)!
+      const created = appendAuditRow(this.db, input, now)
       this.maybePruneRetention(now)
       return created
     })
@@ -246,6 +239,12 @@ export class PelagoOrgStore {
   listPendingBatchInterimCandidates = () => sharedFilesQ.listPendingBatchInterimCandidateRows(this.db, delegationRowToRecord)
   claimBatchInterimNotifications = (items: readonly sharedFilesQ.BatchInterimClaimItem[]) => this.write(() => sharedFilesQ.claimBatchInterimNotificationsRow(this.db, items))
   unclaimBatchInterimNotifications = (items: readonly sharedFilesQ.BatchInterimClaimItem[]) => this.write(() => sharedFilesQ.unclaimBatchInterimNotificationsRow(this.db, items))
+  listTasksBelow = (ids: readonly string[]) => matterStopQ.listTasksBelowRows(this.db, ids)
+  listLooseTasksOfChats = (sessionIds: readonly string[], since: number) => matterStopQ.listLooseTasksOfChatsRows(this.db, sessionIds, since)
+  listUnfinishedMatterStops = () => matterStopQ.listUnfinishedMatterStopRows(this.db)
+  listStoppedTaskChats = (since: number) => matterStopQ.listStoppedTaskChatRows(this.db, since)
+  listMatterAudits = (ids: readonly string[]) => matterStopQ.listMatterAuditRows(this.db, ids)
+  listMatterSheets = (ids: readonly string[], sessionIds: readonly string[]) => matterStopQ.listMatterSheetRows(this.db, ids, sessionIds)
   listDepartments = (): PelagoDepartmentRecord[] => deptQ.listDepartmentRows(this.db)
   getDepartment = (id: string): PelagoDepartmentRecord | null => deptQ.getDepartmentRow(this.db, id)
   upsertDepartment = (input: deptQ.PelagoDepartmentUpsertRowInput, now = Date.now()) => this.write(() => deptQ.upsertDepartmentRow(this.db, input, now))

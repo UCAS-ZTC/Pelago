@@ -42,6 +42,8 @@ import {
   reportPelagoDelegationLocked,
   type SubordinateTurnFinishedInput
 } from './pelago-delegation-turn-hook'
+import { assertChatMayHandOut, assertNotStoppedMeanwhile } from './pelago-matter-handout-guard'
+import { matterStopPorts } from './pelago-matter-stop-runtime'
 import { PelagoDelegationSupervisorBase } from './pelago-delegation-supervisor-base'
 import { PelagoPolicyRouteBlockedError } from '../pelago-model-routing/pelago-auto-routing'
 import type { DelegationSessionRouteBinding } from './pelago-delegation-routing'
@@ -67,6 +69,7 @@ export class PelagoDelegationSupervisor extends PelagoDelegationSupervisorBase {
 
   /** Dispatches a top-down directive from Owner or an ancestor Bot to a subordinate in an isolated session. */
   async dispatch(input: PelagoDelegationDispatchInput): Promise<PelagoDelegationRecord> {
+    assertChatMayHandOut(this.deps, input.issuerSessionId)
     const bots = this.deps.listBots()
     const departments = this.deps.listDepartments ? await this.deps.listDepartments() : undefined
     const target = resolveDelegationDispatchTarget(bots, input.toBot, input.issuerBot, departments)
@@ -152,6 +155,7 @@ export class PelagoDelegationSupervisor extends PelagoDelegationSupervisorBase {
     )
     const rewritten = carryPlan ? carryPlan.applyRewrites(created.sharedFiles ?? []) : null
 
+    await assertNotStoppedMeanwhile(this.deps, created, this.now())
     let sessionId: string
     try {
       const effectiveAgent = route?.bot.agent ?? target.agent
@@ -207,7 +211,8 @@ export class PelagoDelegationSupervisor extends PelagoDelegationSupervisorBase {
       throw error
     }
     if (!active) {
-      await this.deps.cancelSessionTurn?.(sessionId).catch(() => undefined)
+      // Stopped while its chat was being opened.
+      await matterStopPorts(this.deps).stopChat(sessionId, created.delegationId).catch(() => undefined)
       return (await store.getDelegation(created.delegationId)) ?? created
     }
     if (parent) { await store.touchDelegationActivity(parent.delegationId, now) }
@@ -284,9 +289,9 @@ export class PelagoDelegationSupervisor extends PelagoDelegationSupervisorBase {
     )
   actOnDelegation = (input: Parameters<typeof actOnPelagoDelegation>[2]) =>
     this.withKeyLock(`del:${input.delegationId}`, () =>
-      actOnPelagoDelegation(this.deps, this.now(), input)
+      actOnPelagoDelegation(this.deps, this.now(), { ...input, lock: this.lockDelegation })
     )
-  acceptBatch = (input: { callerBot: Bot | null; batchId: string; feedback?: string; note?: string }) =>
+  acceptBatch = (input: Parameters<typeof acceptPelagoDelegationBatch>[3]) =>
     acceptPelagoDelegationBatch(
       this.deps,
       this.now,

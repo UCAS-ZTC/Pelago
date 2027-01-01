@@ -8,11 +8,13 @@ import type {
   PelagoDelegationStatus
 } from '../../../shared/ztc-bots/pelago-delegation-contract'
 import { delegationReportCorrection } from '../../../shared/ztc-bots/pelago-delegation-correction'
+import type { MatterStopResult, OpenPartsChoice } from '../../../shared/ztc-bots/pelago-matter-stop-contract'
 import { effectiveBotAuthority } from '../../../shared/ztc-bots/pelago-org-authority'
 import { isOrgAncestor } from '../../../shared/ztc-bots/pelago-org-tree'
 import { DelegationReportCorrectedError } from './pelago-delegation-accept-seen'
 import { actOnPelagoDelegation } from './pelago-delegation-actions'
 import type { PelagoSupervisorDeps } from './pelago-delegation-supervisor-types'
+import { DelegationOpenPartsError } from './pelago-matter-open-parts'
 
 function skipReasonForStatus(
   status: PelagoDelegationStatus
@@ -45,6 +47,8 @@ export async function acceptPelagoDelegationBatch(
     batchId: string
     feedback?: string
     note?: string
+    openParts?: OpenPartsChoice
+    onStopped?: (result: MatterStopResult) => void
   }
 ): Promise<PelagoDelegationBatchAcceptResult> {
   const batchId = input.batchId.trim()
@@ -110,11 +114,23 @@ export async function acceptPelagoDelegationBatch(
           feedback: input.feedback,
           note: input.note,
           allowedStatuses: ['submitted'],
-          reportVersion
+          reportVersion,
+          openParts: input.openParts,
+          onStopped: input.onStopped,
+          lock: withDelegationLock
         })
       )
       accepted.push(settled)
     } catch (err) {
+      if (err instanceof DelegationOpenPartsError) {
+        skipped.push({
+          delegationId: row.delegationId,
+          status: row.status,
+          reasonCode: 'open_parts',
+          reason: err.message
+        })
+        continue
+      }
       if (err instanceof DelegationReportCorrectedError) {
         skipped.push({
           delegationId: row.delegationId,

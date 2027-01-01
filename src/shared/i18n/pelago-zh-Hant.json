@@ -3505,7 +3505,7 @@
           "manage_own_soul": "修改自己的工作說明",
           "manage_shared_hub": "修改共享大腦"
         },
-        "cancel": "中止",
+        "cancel": "終止事項",
         "status": {
           "assigned": "已派發",
           "inProgress": "執行中",
@@ -3519,7 +3519,7 @@
         },
         "dismiss": "關閉",
         "dismissedToast": "任務已關閉。",
-        "canceledToast": "任務已中止。",
+        "canceledToast": "事項已終止。",
         "systemError": {
           "botPaused": "{{bot}} 已被暫停。",
           "stalled": "已經 {{elapsed}} 分鐘沒有進展（提醒時間為 {{timeout}} 分鐘）。",
@@ -7940,6 +7940,43 @@
         "awaitingOwnerShort": "{{count}} 個等你驗收",
         "awaitingReviewShort": "{{count}} 個等驗收",
         "barAriaWithReview": "{{name}}：已驗收 {{accepted}}，等驗收 {{submitted}}，進行中 {{active}}，太久沒有進展 {{stalled}}，失敗 {{failed}}"
+      },
+      "matterStop": {
+        "title": "終止這個事項？",
+        "kept": "已完成的部分和檔案會保留。",
+        "below": "一併終止（{{count}} 項）：",
+        "more": "另有 {{count}} 項",
+        "cannotTakeBack": "無法撤回：",
+        "back": "返回",
+        "unreadable": "無法讀取",
+        "stillRunning": "仍在執行：{{names}}",
+        "doneWithParts": "事項已終止，一併終止 {{count}} 項。",
+        "note": "事項已終止：{{title}}",
+        "noteBy": "{{name}} 終止了事項：{{title}}",
+        "kind": {
+          "task": "任務",
+          "workflow": "工作流",
+          "sheet": "審批",
+          "question": "提問",
+          "request": "同事協助請求",
+          "reminder": "提醒",
+          "subtask": "子任務"
+        },
+        "effect": {
+          "sent": "已傳送：{{target}}",
+          "published": "已發佈：{{target}}",
+          "paid": "已付款：{{target}}",
+          "server": "已更改伺服器：{{target}}",
+          "service": "已更改外部服務：{{target}}"
+        }
+      },
+      "openParts": {
+        "title": "{{count}} 個部分未完成",
+        "list": "進行中：",
+        "choice": "未完成的部分",
+        "keep": "驗收，其餘繼續",
+        "stop": "驗收並終止其餘",
+        "note": "{{count}} 個部分未完成：{{names}}"
       }
     },
     "shared": {

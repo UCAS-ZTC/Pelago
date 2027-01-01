@@ -3,12 +3,14 @@ import type {
   PelagoDelegationBatchAcceptResult,
   PelagoDelegationRecord
 } from '../../shared/ztc-bots/pelago-delegation-contract'
+import type { MatterStopResult } from '../../shared/ztc-bots/pelago-matter-stop-contract'
 import { getOptionalStringFlag } from '../arguments/flags'
 import { getTextOrFileFlag } from '../arguments/text-or-file-flag'
 import type { CommandHandler } from '../dispatch/dispatch'
 import { printResult } from '../output/command-result-output'
 import { RuntimeClientError } from '../runtime/connection/types'
 import { callBots } from './bot'
+import { formatStopLines, parseOpenPartsFlag } from './pelago-delegation-stop-format'
 import { pelagoCliBotCaller } from './pelago-governance'
 
 export function formatDelegationBatchAcceptResult(batch: PelagoDelegationBatchAcceptResult): string {
@@ -43,32 +45,35 @@ export const handleBotDelegationAccept: CommandHandler = async ({ flags, client,
       '--report-version takes the version number that came with the report, and goes with --id.'
     )
   }
+  const openParts = parseOpenPartsFlag(flags)
   if (batchId) {
-    const res = await callBots<{ batch: PelagoDelegationBatchAcceptResult }>(
+    const res = await callBots<{ batch: PelagoDelegationBatchAcceptResult; stops?: MatterStopResult[] }>(
       client,
       'bots.delegation.action',
       {
         batchId,
         action: 'accept',
+        ...openParts,
         ...(feedback ? { feedback } : {}),
         ...(note ? { note } : {}),
         ...pelagoCliBotCaller()
       }
     )
-    printResult(res, json, ({ batch }) => formatDelegationBatchAcceptResult(batch))
+    printResult(res, json, ({ batch, stops = [] }) => `${formatDelegationBatchAcceptResult(batch)}${stops.map(formatStopLines).join('')}`)
     return
   }
-  const res = await callBots<{ delegation: PelagoDelegationRecord }>(
+  const res = await callBots<{ delegation: PelagoDelegationRecord; stop?: MatterStopResult }>(
     client,
     'bots.delegation.action',
     {
       delegationId,
       action: 'accept',
+      ...openParts,
       ...(versionRaw ? { reportVersion: Number.parseInt(versionRaw, 10) } : {}),
       ...(feedback ? { feedback } : {}),
       ...(note ? { note } : {}),
       ...pelagoCliBotCaller()
     }
   )
-  printResult(res, json, ({ delegation }) => `Accepted delegation ${delegation.delegationId}.`)
+  printResult(res, json, ({ delegation, stop }) => `Accepted delegation ${delegation.delegationId}.${formatStopLines(stop)}`)
 }

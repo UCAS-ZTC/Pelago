@@ -96,6 +96,9 @@ export async function cancelPipelineRun(
       }
     }
   }
+  await ctx.deps.stopWorkOfSteps?.(canceled, msg).catch((error: unknown) =>
+    console.warn(`[pelago-pipelines] work of the stopped run ${runId} could not be ended:`, error)
+  )
   ctx.deps.notifyChanged()
   await ctx.deps.onRunEnded?.(canceled)
   if (!canceled.dryRunSinks) {

@@ -12,6 +12,7 @@ import type { ZtcEvidenceRef } from '../../../../shared/ztc-bots/pelago-verified
 import { isBotAgent } from '../../../../shared/bot-types'
 import { botAgentLabel } from '../bots/bot-presentation'
 import { PelagoClaimsMarkNote } from './PelagoClaimsMarkNote'
+import { PelagoOpenPartsNote } from './PelagoOpenPartsNote'
 import { PelagoCorrectedReportMark } from './PelagoCorrectedReportMark'
 import { PelagoDelegationDeliverablesStrip } from './PelagoDelegationDeliverablesStrip'
 import { formatLocalizedDelegationNote } from './pelago-delegation-localized-messages'
@@ -63,6 +64,7 @@ export function PelagoDelegationReport({
       <PelagoClaimsMarkNote
         mark={item.status === 'submitted' || item.status === 'accepted' ? claimsMarkOfResult(item.resultJson) : null}
       />
+      <PelagoOpenPartsNote item={item} />
       {summary && expanded ? (
         <CommentMarkdown
           content={summary}

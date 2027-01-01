@@ -42,7 +42,7 @@ const homeChatId = (name: string): string => {
   homeIds.set(name, homeIds.get(name) ?? randomUUID())
   return homeIds.get(name)!
 }
-export type StandInAgent = 'codex' | 'antigravity'
+export type StandInAgent = 'codex' | 'antigravity' | 'pelago-direct'
 
 export async function eventually(check: () => void | Promise<void>, ms = 20_000): Promise<void> {
   const end = Date.now() + ms
@@ -64,6 +64,10 @@ export async function openFinishedJobCompany(
     endsFinished?: boolean
     /** How often the host looks by itself; otherwise the test calls `sweep`. */
     looksEveryMs?: number
+    /** More employees, after the chief and the two there always are. */
+    employees?: readonly Bot[]
+    /** The chat host keeps the real time, as the ids of stops and messages do. */
+    isRealTime?: boolean
   } = {}
 ) {
   resetHostTestOperationIds()
@@ -85,7 +89,8 @@ export async function openFinishedJobCompany(
   const bots: Bot[] = [
     makeTestBot({ id: 'chief', name: 'Chief', folderWorkspaceId: 'fw-chief', agent: 'codex', ...org(homeChatId('chief-home'), null) }),
     makeTestBot({ id: 'agy', name: 'Agy', folderWorkspaceId: 'fw-agy', agent: 'antigravity', ...org(homeChatId('agy-home'), 'chief') }),
-    makeTestBot({ id: 'dex', name: 'Dex', folderWorkspaceId: 'fw-dex', agent: 'codex', ...org(homeChatId('dex-home'), 'chief') })
+    makeTestBot({ id: 'dex', name: 'Dex', folderWorkspaceId: 'fw-dex', agent: 'codex', ...org(homeChatId('dex-home'), 'chief') }),
+    ...(options.employees ?? [])
   ]
   const botOfRecord = (sessionId: string): Bot =>
     bots.find((bot) => folderWorkspaceKey(bot.folderWorkspaceId) === store.getRecord(sessionId)?.location.workspaceId)!
@@ -112,6 +117,7 @@ export async function openFinishedJobCompany(
   const itemsStore = BotItemsStore.open(join(folder, 'bot-items.sqlite'))
   // In the app these answer from a worker thread; here the same stores answer in this one.
   Object.defineProperty(runtime, 'pelagoOrg', {
+    configurable: true,
     value: {
       store: () => orgRemote,
       readBotDelegationChatStates: async (id: string) => orgStore.readBotDelegationChatStates(id)
@@ -130,7 +136,8 @@ export async function openFinishedJobCompany(
     botIdOf: (sessionId) => botOfRecord(sessionId).id,
     homeOf: (sessionId) => homeOf(botOfRecord(sessionId)),
     serversPerEngine: 2,
-    host: () => host
+    host: () => host,
+    DirectAdapter: (await import('../pelago-direct/pelago-direct-session-adapter')).PelagoDirectSessionAdapter
   })
   const host: StructuredAgentSessionHost = new StructuredAgentSessionHost({
     agents: engines.agents,
@@ -139,7 +146,7 @@ export async function openFinishedJobCompany(
     store,
     journalDatabase,
     claimKeyId: 'key-1',
-    now: () => now,
+    now: () => (options.isRealTime ? Date.now() : now),
     // The clock is the test's: it calls the sweeps itself.
     idleSweep: {
       intervalMs: 60 * MINUTE,
@@ -162,15 +169,15 @@ export async function openFinishedJobCompany(
     dropUnreadMail: async () => {}
   })
   const say = (bot: Bot, sessionId: string, text: string) =>
-    chats.sendToSession(bot.id, sessionId, text, { messageId: mintAgentSessionOperationId(now) })
+    chats.sendToSession(bot.id, sessionId, text, { messageId: mintAgentSessionOperationId(options.isRealTime ? Date.now() : now) })
   const openChat = async (bot: Bot, sessionId: string = randomUUID()): Promise<string> => {
     const params = hostTestAttachParams(null, {
-      envelope: { sessionId, clientOperationId: mintAgentSessionOperationId(now), expectedRuntimeFence: null, payloadFingerprint: '' },
+      envelope: { sessionId, clientOperationId: mintAgentSessionOperationId(options.isRealTime ? Date.now() : now), expectedRuntimeFence: null, payloadFingerprint: '' },
       location: { executionHostId: 'local', wslDistro: null, workspaceId: folderWorkspaceKey(bot.folderWorkspaceId), workspaceKind: 'folder' },
       provider: bot.agent as StandInAgent,
       agent: bot.agent as StandInAgent,
       providerHandle: undefined,
-      accountHome: { variable: bot.agent === 'codex' ? 'CODEX_HOME' : 'GEMINI_HOME', path: folder }
+      accountHome: { variable: bot.agent === 'codex' ? 'CODEX_HOME' : bot.agent === 'pelago-direct' ? 'PELAGO_DIRECT_HOME' : 'GEMINI_HOME', path: folder }
     })
     expect(await host.attach({ callerKey: 'test' }, params)).toMatchObject({ ok: true })
     return sessionId
@@ -228,8 +235,8 @@ export async function openFinishedJobCompany(
     await idleSweep.tick()
   }
   return {
-    bots, runtime, host, store, mail, orgStore, itemsStore, supervisor, settings, automations, automationRuns, wakes, folder,
-    openChat, say, engineNotes: engines.notes, processes: engines.processes, sweep,
+    bots, runtime, host, store, orgRemote, mail, orgStore, itemsStore, supervisor, settings, automations, automationRuns, wakes, folder,
+    openChat, say, engineNotes: engines.notes, processes: engines.processes, writers: engines.writers, sweep,
     now: () => now,
     pass: (ms: number) => { now += ms },
     botOf: (sessionId: string) => botOfRecord(sessionId),

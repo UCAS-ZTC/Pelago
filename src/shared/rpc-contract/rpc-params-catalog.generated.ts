@@ -1359,7 +1359,8 @@ import {
   PelagoDelegationDispatchParams,
   PelagoDelegationEscalateParams,
   PelagoDelegationListParams,
-  PelagoDelegationReportParams
+  PelagoDelegationReportParams,
+  PelagoDelegationStopPreviewParams
 } from '../ztc-bots/pelago-delegation-contract'
 import {
   PelagoDelegationAnswerParams,
@@ -1786,6 +1787,7 @@ export const RPC_PARAMS_BY_METHOD = {
   'bots.delegation.questions': PelagoDelegationQuestionsListParams,
   'bots.delegation.report': PelagoDelegationReportParams,
   'bots.delegation.states': PelagoDelegationStatesParams,
+  'bots.delegation.stopPreview': PelagoDelegationStopPreviewParams,
   'bots.delegation.tallies': null,
   'bots.delete': BotDelete,
   'bots.employeeTool.run': PelagoEmployeeToolRunParams,

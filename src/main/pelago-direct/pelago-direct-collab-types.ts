@@ -110,6 +110,7 @@ export type PelagoDirectCollabServices = PelagoDirectExtraCollabServices & {
       feedback?: string
       note?: string
       reportVersion?: number
+      openParts?: 'stop' | 'keep'
     }
   ) => Promise<Record<string, unknown>>
   /** A manager answers an employee's request that waits for them. */
