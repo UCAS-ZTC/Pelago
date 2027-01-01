@@ -24,10 +24,7 @@ import { executeDirectExtraCollabTool } from './pelago-direct-collab-executor-ex
 import { executeDirectDelegationQuestionTool } from './pelago-direct-collab-question-ops'
 import { type addCompanyToolFor, executeDirectCompanyCollabTool } from './pelago-direct-collab-company-tool'
 import { executeDirectPipelineCollabTool } from './pelago-direct-collab-pipeline-tool'
-import {
-  isPelagoDirectA2aToolName,
-  type PelagoDirectCollabToolName
-} from './pelago-direct-collab-tool-defs'
+import { isPelagoDirectA2aToolName, type PelagoDirectCollabToolName } from './pelago-direct-collab-tool-defs'
 import type { PelagoDirectCollabCaller, PelagoDirectCollabServices } from './pelago-direct-collab-types'
 import { scrubDirectToolText } from './pelago-direct-output-sanitizer'
 import { withRealLineBreaksIn } from './pelago-direct-written-line-breaks'

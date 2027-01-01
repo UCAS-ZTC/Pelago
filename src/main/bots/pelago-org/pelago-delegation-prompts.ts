@@ -56,7 +56,7 @@ export function buildPelagoRetryNote(what: string): string {
  *  over the price of a chair. */
 function whenSomethingIsMissing(asksOwner: boolean, how: string): string {
   return asksOwner
-    ? `Decide creative/content choices yourself and note them on delivery. When a concrete fact is missing (a number, a name, a price) and the work is of use without it, never make it up: mark its place as open, hand the work in and name it in the report. Ask the owner first ${how} only when the answer decides how the work is done; finish unaffected parts, then pause \u2014 the task stays in progress while you wait.`
+    ? `Decide creative/content choices yourself and note them on delivery. When concrete facts (numbers, names, prices) are missing and the work is of use without them, never make them up: mark their place as open, hand the work in and name them in the report. Ask the owner first ${how} only when the answer decides how the work is done; finish unaffected parts, then pause \u2014 the task stays in progress while you wait.`
     : `Decide creative/content choices yourself and note them on delivery; only ask ${how} when concrete facts (numbers, names, prices) are missing or unclear, finish unaffected parts, then pause \u2014 the task stays in progress while you wait.`
 }
 
