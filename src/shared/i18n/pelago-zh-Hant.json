@@ -11479,6 +11479,9 @@
       "automationEdit": "修改定時任務",
       "automationTrialAccept": "啟用試跑任務"
     },
+    "toolSearch": {
+      "find": "尋找可用的工具"
+    },
     "automatic": {
       "tabAll": "全部",
       "namesAndMore": "{{names}} 等，另有 {{count}} 名",

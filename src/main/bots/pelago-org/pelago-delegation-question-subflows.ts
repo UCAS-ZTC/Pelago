@@ -214,7 +214,8 @@ export async function askAssigneeDownward(
   const prompt = buildIssuerCheckInPrompt({
     question: created,
     issuerLabel,
-    assigneeAgent: assignee.agent
+    assigneeAgent: assignee.agent,
+    assigneeSessionId: delegation.assigneeSessionId
   })
   const messageId = buildQuestionWakeMessageId(created.questionId, assignee.id, now)
   // Always queue so a busy employee receives the check-in at its next pause without interrupting its turn.

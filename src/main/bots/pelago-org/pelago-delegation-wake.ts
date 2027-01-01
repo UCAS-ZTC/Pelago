@@ -143,7 +143,7 @@ export async function wakeDelegationSuperior(
     assignee?.name ?? effectiveDelegation.assigneeBotId,
     kind,
     detail,
-    { useNativeCollabTools: callsPelagoTools(target.bot.agent), liveHashes, hasSuperior }
+    { useNativeCollabTools: callsPelagoTools(target.bot.agent, target.sessionId ?? target.bot.chatSessionId), liveHashes, hasSuperior }
   )
   await sendDelegationWakeWithExternalTaint(
     deps,

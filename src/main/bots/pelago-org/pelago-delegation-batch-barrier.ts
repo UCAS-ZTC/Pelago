@@ -172,7 +172,7 @@ export async function notifyBatchBarrierIfCompleteUnlocked(
         target.bot,
         target.sessionId,
         buildPelagoBatchCompletePrompt(delegation.batchId, enrichedSiblings, botsById, {
-          useNativeCollabTools: callsPelagoTools(target.bot.agent),
+          useNativeCollabTools: callsPelagoTools(target.bot.agent, target.sessionId ?? target.bot.chatSessionId),
           liveHashesByDelegationId,
           hasSuperior,
           ...(options?.allowIncompleteTimeout && missingExpectedCount > 0

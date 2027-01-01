@@ -173,7 +173,7 @@ async function flushBatchScopeInterimReviewLocked(
     allSiblings: siblings,
     expectedCount: expectedCount > 0 ? expectedCount : null,
     botsById,
-    useNativeCollabTools: callsPelagoTools(target.bot.agent),
+    useNativeCollabTools: callsPelagoTools(target.bot.agent, target.sessionId ?? target.bot.chatSessionId),
     hasSuperior,
     correctedIds: options?.correctedIds,
     liveHashesByDelegationId: await resolveLiveHashesForBatchWake(enriched)

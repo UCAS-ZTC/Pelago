@@ -6,6 +6,12 @@ import { BotToolRelay } from './bot-tool-relay'
 import { call, json } from './bot-tool-relay.test-fixtures'
 
 const ada = { id: 'ada', name: 'Ada' } as Bot
+const SEARCH = { name: 'web_search', description: 'Search', inputSchema: { type: 'object' } }
+const UNDO = {
+  name: 'undo_file_change',
+  description: 'Undo changes to a file.',
+  inputSchema: { type: 'object', properties: { path: { type: 'string' } }, required: ['path'] }
+}
 let relay: BotToolRelay
 let isOn: boolean
 let isPaused: boolean
@@ -18,7 +24,7 @@ function newEntrance(over: Partial<ToolEntrancePorts> = {}): ToolEntrance {
     isOn: async () => isOn,
     employeeOf: (sessionId) =>
       sessionId.startsWith('ada-') ? { bot: { ...ada, paused: isPaused }, isIsolatedStep: false } : null,
-    toolsOf: async () => [{ name: 'web_search', description: 'Search', inputSchema: { type: 'object' } }],
+    toolsOf: async () => [SEARCH, UNDO],
     run,
     keys: {
       save: async ({ keyHash, sessionId, botId }) => void hashes.set(keyHash, { sessionId, botId }),
@@ -69,7 +75,11 @@ describe('the tool entrance on the relay', () => {
       id: 7,
       result: { protocolVersion: '2025-06-18', serverInfo: { name: 'pelago' }, capabilities: { tools: {} } }
     })
-    expect((await send(to, 'tools/list')).body.result.tools).toMatchObject([{ name: 'web_search' }])
+    expect((await send(to, 'tools/list')).body.result.tools).toMatchObject([
+      { name: 'web_search' },
+      { name: 'find_tools' },
+      { name: 'use_tool' }
+    ])
     expect((await send(to, 'tools/call', search)).body.result).toEqual({
       content: [{ type: 'text', text: 'found' }],
       isError: false
@@ -141,6 +151,34 @@ describe('the tool entrance on the relay', () => {
     expect((await call(to.url, { headers, method: 'GET' })).status).toBe(405)
     const note = JSON.stringify({ jsonrpc: '2.0', method: 'notifications/initialized' })
     expect((await call(to.url, { headers, body: note })).status).toBe(202)
+    expect(run).not.toHaveBeenCalled()
+  })
+
+  it('finds a tool that is not in the list and runs it by name, with no key in any answer', async () => {
+    const to = await door()
+    const found = (await send(to, 'tools/call', { name: 'find_tools', arguments: { query: 'undo' } })).body.result
+    expect(found.isError).toBe(false)
+    expect(found.content[0].text).toContain('## undo_file_change')
+    expect(run).not.toHaveBeenCalled()
+    const undo = { name: 'undo_file_change', arguments: { path: 'a.docx' } }
+    expect((await send(to, 'tools/call', { name: 'use_tool', arguments: undo })).body.result).toEqual({
+      content: [{ type: 'text', text: 'found' }],
+      isError: false
+    })
+    expect(run).toHaveBeenCalledWith(expect.objectContaining({ tool: 'undo_file_change', args: undo.arguments }))
+    const key = /employee-tools\/([^/]+)/.exec(to.url)![1]!
+    const all = [await send(to, 'initialize'), await send(to, 'tools/list'), found, await send(to, 'tools/call', { name: 'use_tool', arguments: { name: 'nope', arguments: {} } })]
+    expect(JSON.stringify(all)).not.toContain(key)
+    expect(JSON.stringify(all)).not.toContain(to.token)
+  })
+
+  it('does nothing for a use that names no tool of Pelago, or leaves out what the tool needs', async () => {
+    const to = await door()
+    for (const given of [{}, { name: 'run_shell', arguments: { command: 'dir' } }, { name: 'undo_file_change', arguments: {} }]) {
+      const { isError, content } = (await send(to, 'tools/call', { name: 'use_tool', arguments: given })).body.result
+      expect(isError).toBe(true)
+      expect(content[0].text).toContain('Nothing was done')
+    }
     expect(run).not.toHaveBeenCalled()
   })
 

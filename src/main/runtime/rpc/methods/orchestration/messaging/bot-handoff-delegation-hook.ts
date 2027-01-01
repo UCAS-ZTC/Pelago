@@ -118,7 +118,7 @@ export async function resolveBotHandoffHandling(
       targetBot: target,
       subject: mail.params.subject,
       body: mail.params.body,
-      useNativeCollabTools: callsPelagoTools(acting.bot.agent)
+      useNativeCollabTools: callsPelagoTools(acting.bot.agent, acting.sessionId)
     })
   } catch (error) {
     if (error instanceof OrchestrationError) {

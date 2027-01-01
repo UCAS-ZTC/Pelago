@@ -121,6 +121,7 @@ export async function deliverQuestionToCurrentTargetOrEscalate(
         question: current,
         askerName,
         targetAgent: targetBot.agent,
+        targetSessionId: current.currentTargetSessionId,
         hasSuperior,
         escalationNote: note
       })

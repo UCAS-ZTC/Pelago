@@ -7849,6 +7849,9 @@
       "automationEdit": "Edit a scheduled task",
       "automationTrialAccept": "Enable a trialed task"
     },
+    "toolSearch": {
+      "find": "Look for a tool"
+    },
     "automatic": {
       "tabAll": "All",
       "namesAndMore": "{{names}} and {{count}} more",

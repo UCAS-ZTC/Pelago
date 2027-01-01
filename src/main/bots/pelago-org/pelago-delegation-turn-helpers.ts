@@ -213,7 +213,7 @@ export async function deliverPelagoReworkTurn(args: {
   // so none is woken by it.
   const origin = record.issuerBotId ? callerBot : null
   const reworkHintFor = (agent: Bot['agent']): string =>
-    callsPelagoTools(agent)
+    callsPelagoTools(agent, record.assigneeSessionId)
       ? 'Please revise and resubmit via the native `delegation_report` tool.'
       : `Please revise and resubmit via \`${BOT_ORCA_CLI} bot report\`.`
   let newlyStaged: NonNullable<PelagoDelegationRecord['sharedFiles']> = []

@@ -111,7 +111,7 @@ export class PelagoApprovalDesk {
         ? await this.deps.send(
             manager,
             sessionId,
-            buildApprovalRequestPrompt(proposal, task?.title ?? null, manager.agent),
+            buildApprovalRequestPrompt(proposal, task?.title ?? null, manager.agent, sessionId ?? manager.chatSessionId),
             buildApprovalWakeMessageId(proposalId, manager.id, Date.now())
           )
         : null

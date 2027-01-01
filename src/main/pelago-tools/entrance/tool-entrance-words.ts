@@ -28,8 +28,11 @@ export const WAIT_COMMAND_REFUSAL =
 export const ENTRANCE_OFF_WORDS =
   'These tools are switched off here at the moment. Use the matching `pelago bot ...` command instead.'
 
+export const NO_SUCH_TOOL_WORDS =
+  'Nothing was done: you have no tool of that name. `find_tools` finds yours by what you want to do.'
+
 export const ENTRANCE_INSTRUCTIONS =
-  "Pelago's own tools. Use them instead of the `pelago bot ...` command for the same thing. Rights and approvals are handled by Pelago: just call the tool. When an answer says that a request waits, do not send it again; the result comes into the chat."
+  "Pelago's own tools. Use them instead of the `pelago bot ...` command for the same thing. Only the everyday ones are in the list: `find_tools` finds the others, `use_tool` calls them by name. Rights and approvals are handled by Pelago: just call the tool. When an answer says that a request waits, do not send it again; the result comes into the chat."
 
 /** The message that brings a result into the chat after its call was already answered. */
 export function resultMessage(row: ToolTicketRow, isAfterRestart: boolean): string {

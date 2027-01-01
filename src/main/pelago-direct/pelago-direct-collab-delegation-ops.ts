@@ -117,7 +117,8 @@ export async function escalateCollabDelegation(
 export async function actOnCollabDelegation(
   runtime: OrcaRuntimeService,
   callerBot: Bot,
-  input: Parameters<PelagoDirectCollabServices['actOnDelegation']>[1]
+  input: Parameters<PelagoDirectCollabServices['actOnDelegation']>[1],
+  callerSessionId?: string
 ): ReturnType<PelagoDirectCollabServices['actOnDelegation']> {
   const vaultSecrets = await collectActiveModelFabricVaultSecrets().catch(() => [])
   const safeFeedback = input.feedback ? scrubDirectToolText(input.feedback, vaultSecrets) : undefined
@@ -146,6 +147,7 @@ export async function actOnCollabDelegation(
   }
   const delegation = await runtime.pelagoOrg.supervisor.actOnDelegation({
     callerBot,
+    ...(callerSessionId ? { callerSessionId } : {}),
     delegationId: input.delegationId,
     action: input.action,
     feedback: safeFeedback,

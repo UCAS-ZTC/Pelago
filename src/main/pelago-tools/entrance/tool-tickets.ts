@@ -94,6 +94,11 @@ export class ToolTickets {
     }
   ) {}
 
+  /** This very request is open, or its result has not reached the employee yet. */
+  isOpen(request: Pick<ToolTicketCall, 'sessionId' | 'tool' | 'args'>): boolean {
+    return this.open.has(requestKey(request))
+  }
+
   async call(call: ToolTicketCall): Promise<ToolCallAnswer> {
     const key = requestKey(call)
     const known = this.open.get(key)

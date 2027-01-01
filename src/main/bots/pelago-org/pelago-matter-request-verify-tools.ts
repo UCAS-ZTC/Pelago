@@ -137,14 +137,14 @@ export async function verifyUseToolTarget(
   if (resolvedList.length > 1) {
     return {
       ok: false,
-      message: formatAmbiguousToolRefusal(what, bot.agent, resolvedList)
+      message: formatAmbiguousToolRefusal(what, bot.agent, resolvedList, mainSessionId)
     }
   }
   const chosen = resolvedList[0]
   if (!chosen) {
     return {
       ok: false,
-      message: formatUnrecognizedToolRefusal(what, bot.agent, candidates)
+      message: formatUnrecognizedToolRefusal(what, bot.agent, candidates, mainSessionId)
     }
   }
   if (!chosen.blocked) {

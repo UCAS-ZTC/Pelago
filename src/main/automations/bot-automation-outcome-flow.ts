@@ -75,12 +75,12 @@ export function automationOutcomeInstruction(
 
 export function automationOutcomeFollowupPrompt(
   agent: Bot['agent'],
-  options?: { isReminder?: boolean }
+  options?: { isReminder?: boolean; sessionId?: string }
 ): string {
   const reminderHint = options?.isReminder
     ? ' For a reminder, put the actual reminder content itself in `summary` (not meta-status like "reminded" or "marked done").'
     : ''
-  if (callsPelagoTools(agent)) {
+  if (callsPelagoTools(agent, options?.sessionId)) {
     return `You finished this scheduled run without calling \`run_result\`. Call \`run_result\` once now with \`result\` ("done", "nothing", or "needs-owner"), a one-line \`summary\`, and \`needs\` if the owner needs to do something.${reminderHint}`
   }
   return `You finished this scheduled run without reporting its outcome. Run \`pelago bot run-result --result done|nothing|needs-owner --summary "<one-line summary>" [--needs "<what the owner must do>"]\` once now.${reminderHint}`
@@ -150,7 +150,7 @@ export async function settleBotAutomationOutcome(input: {
       const followSend: BotRunSend = await input.sessions.sendToSession(
         bot,
         sessionId,
-        automationOutcomeFollowupPrompt(bot.agent, { isReminder }),
+        automationOutcomeFollowupPrompt(bot.agent, { isReminder, sessionId }),
         {
           memorySource: AUTOMATION_OUTCOME_FOLLOWUP_SOURCE,
           messageId: automationRunOperationId(run, 'outcome-followup'),

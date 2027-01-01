@@ -1,4 +1,5 @@
 // Session instruction assembly for bot-home and IDE-persona sessions, extracted from bot-structured-session-wiring.ts.
+import { writingForChat } from '../pelago-tools/entrance/tool-entrance-chats'
 import { toolEntranceSection } from '../pelago-tools/entrance/tool-entrance-instructions'
 import type { AgentSessionRecord } from '../../shared/agent-session/lifecycle/agent-session-record'
 import type { Bot } from '../../shared/bot-types'
@@ -114,7 +115,13 @@ export type BotStructuredSessionWiringResult = Required<
     | 'resolveSessionWebAccessPolicy'
   >
 
-export async function resolveWiredBotSessionInstructions(args: {
+export const resolveWiredBotSessionInstructions = (
+  args: WiredBotSessionInstructionsInput
+): Promise<string | null> =>
+  // Its tools were given before: the words below follow what this chat got, not the company's switch.
+  writingForChat(args.record.sessionId, () => composeBotSessionInstructions(args))
+
+type WiredBotSessionInstructionsInput = {
   record: AgentSessionRecord
   launchDirectory: string
   linkedSkills: string | null
@@ -129,7 +136,11 @@ export async function resolveWiredBotSessionInstructions(args: {
   readUiLanguage: () => string | undefined
   readCloudCompat?: () => boolean
   readSessionActsForOwner?: (sessionId: string) => boolean
-}): Promise<string | null> {
+}
+
+async function composeBotSessionInstructions(
+  args: WiredBotSessionInstructionsInput
+): Promise<string | null> {
   const {
     record,
     launchDirectory,
@@ -199,7 +210,7 @@ export async function resolveWiredBotSessionInstructions(args: {
   }).catch(() => [])
   const withShared = [
     appendSharedDeliverablesSection(withRoster, sharedZones),
-    await toolEntranceSection(record.provider)
+    await toolEntranceSection(record.provider, record.sessionId)
   ]
     .filter(Boolean)
     .join('\n\n')

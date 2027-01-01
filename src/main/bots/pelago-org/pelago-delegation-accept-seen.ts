@@ -43,13 +43,14 @@ export class DelegationReportCorrectedError extends Error {
 export function assertSawReport(
   record: PelagoDelegationRecord,
   seenVersion: number | undefined,
-  caller: Pick<Bot, 'agent'> | null
+  caller: Pick<Bot, 'agent'> | null,
+  callerSessionId?: string
 ): void {
   const isSeen =
     seenVersion === undefined
       ? delegationReportCorrection(record) === null
       : seenVersion === delegationReportVersion(record)
   if (!isSeen) {
-    throw new DelegationReportCorrectedError(record, callsPelagoTools(caller?.agent))
+    throw new DelegationReportCorrectedError(record, callsPelagoTools(caller?.agent, callerSessionId))
   }
 }
