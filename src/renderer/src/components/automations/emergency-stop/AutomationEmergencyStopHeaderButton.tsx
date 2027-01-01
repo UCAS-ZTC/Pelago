@@ -44,7 +44,10 @@ export function AutomationEmergencyStopHeaderButton({
           size="toolbar"
           disabled={saving}
           data-emergency-stop-header-stop=""
-          onClick={() => setStopOpen(true)}
+          onClick={() => {
+            void refresh()
+            setStopOpen(true)
+          }}
         >
           <OctagonX className="size-3.5 text-destructive" aria-hidden />
           <span>{t('automations.emergencyStop.stopAllButton', 'Stop all')}</span>
@@ -53,6 +56,7 @@ export function AutomationEmergencyStopHeaderButton({
       <AutomationEmergencyStopConfirmDialog
         open={stopOpen}
         busy={saving}
+        ownRunsGoOn={status?.ownRunsGoOn}
         onOpenChange={setStopOpen}
         onConfirm={async ({ stopRunning }) => {
           const ok = await stopAll({ stopRunning })

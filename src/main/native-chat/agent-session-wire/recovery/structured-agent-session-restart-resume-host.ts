@@ -46,8 +46,7 @@ import { journalSqlReads } from '../../agent-session-journal/journal-sql-reads'
 import { structuredAgentSessionConversationFence } from '../host/structured-agent-session-provider-child'
 import type { StructuredAgentSessionHostDeps } from '../host/structured-agent-session-host-types'
 import { createRestartOfferDismissals } from './structured-agent-session-restart-dismissals'
-
-type LiveSession = StructuredAgentSessionRestartOfferSession
+import { createRestartPersonWaits } from './structured-agent-session-restart-person-waits'
 
 export function createStructuredAgentSessionRestartResume(
   deps: Pick<
@@ -60,7 +59,7 @@ export function createStructuredAgentSessionRestartResume(
     | 'journalDatabase'
     | 'cutWorkState'
   >,
-  sessions: ReadonlyMap<string, LiveSession>,
+  sessions: ReadonlyMap<string, StructuredAgentSessionRestartOfferSession>,
   surfaces: StructuredAgentSessionRestartResumeSurfaces
 ): StructuredAgentSessionRestartResume {
   const admission = new StructuredAgentSessionResumeAdmission()
@@ -303,6 +302,8 @@ export function createStructuredAgentSessionRestartResume(
     recordMarkers: witnesses.record,
     list,
     listFailures,
+    waitingForPerson: createRestartPersonWaits({ readMarkers, derive, listFailures: failures.list }),
+    onOffersChanged: (listener) => void deps.recoveryCapsule?.changeListeners.add(listener),
     // Block old witnesses after dismissal; later captures are fresh interruptions.
     // Reveal before dismiss-all so newer/unlisted chats remain preserved.
     dismiss: dismissals.dismissing(failures.dismiss, async (clearAudience) => {

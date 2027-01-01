@@ -69,6 +69,8 @@ export type PelagoDelegationProgressSource =
   | 'waiting_answer'
   | 'waiting_approval'
   | 'waiting_subordinate'
+  /** The end of the app cut the work off, and only the owner's word takes it up again. */
+  | 'waiting_resume'
   | 'tool_activity'
   | 'status'
 
@@ -77,6 +79,7 @@ export type PelagoDelegationWaitingKind =
   | 'owner_answer'
   | 'approval'
   | 'subordinate'
+  | 'resume'
 
 export type PelagoDelegationLiveProgress = {
   /** Single-sentence description of real current work or wait reason (never a fabricated percentage). */
@@ -87,9 +90,12 @@ export type PelagoDelegationLiveProgress = {
   waitingOnKind?: PelagoDelegationWaitingKind | null
   waitingOnBotId?: string | null
   waitingOnName?: string | null
-  /** The employee below whose approval or answer the owner owes, when this task itself asks for nothing. */
+  /** The employee below whose approval or answer the owner owes, or whose work is to be resumed, when this task itself
+   *  asks for nothing. */
   waitingBelowName?: string | null
   waitingSinceAt?: number | null
+  /** The chats to resume, while it waits for that. */
+  resumeSessionIds?: string[]
   openQuestionId?: string | null
   openQuestionText?: string | null
   /** Wall elapsed milliseconds since the task started. */

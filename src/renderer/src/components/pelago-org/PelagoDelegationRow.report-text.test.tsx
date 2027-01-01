@@ -45,6 +45,7 @@ function draw(
   return render(
     <PelagoDelegationRow
       item={{ ...ITEM, summary, ...overrides }}
+      target={{ kind: 'local' }}
       issuerName="幕僚长"
       assigneeName="系统控制专员"
       busy={false}

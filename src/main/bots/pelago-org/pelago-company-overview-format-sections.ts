@@ -204,8 +204,10 @@ export function renderDelegations(
       text: copy.allUnread
     }
   }
+  const toResume = delegations.toResume ?? { total: 0, items: [] }
   const total =
     delegations.inProgress.total +
+    toResume.total +
     delegations.overdue.total +
     delegations.awaitingAcceptance.total +
     delegations.failed.total +
@@ -232,9 +234,11 @@ export function renderDelegations(
       overdue: delegations.overdue.total,
       awaiting: delegations.awaitingAcceptance.total,
       failed: delegations.failed.total,
+      toResume: toResume.total > 0 ? fillOverviewCopy(copy.headingToResume, { count: toResume.total }) : '',
       older
     }),
     ...formatDelegationBucketLines(copy.bucketOverdue, delegations.overdue, maxItems, itemTextMax, copy),
+    ...formatDelegationBucketLines(copy.bucketToResume, toResume, maxItems, itemTextMax, copy),
     ...formatDelegationBucketLines(copy.bucketFailed, delegations.failed, maxItems, itemTextMax, copy),
     ...formatDelegationBucketLines(
       copy.bucketAwaiting,

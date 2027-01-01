@@ -23,6 +23,8 @@ export function matterStateWords(state: PelagoMatterState, t: Translate): string
   switch (state) {
     case 'needs_owner':
       return t('pelago.matter.state.needsOwner', 'Needs your action')
+    case 'to_resume':
+      return t('pelago.org.delegation.waiting.resume', 'Waiting to resume')
     case 'stuck':
       return t('pelago.matter.state.stuck', 'Stuck')
     case 'waiting':

@@ -112,6 +112,8 @@ export type CompanyOverviewCopy = {
     olderFailedOne: string
     olderFailedOther: string
     heading: string
+    headingToResume: string
+    bucketToResume: string
     bucketOverdue: string
     bucketFailed: string
     bucketAwaiting: string

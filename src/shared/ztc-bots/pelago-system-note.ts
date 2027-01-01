@@ -58,6 +58,11 @@ export const PELAGO_SYSTEM_NOTE_WORDS = {
     '还没做完就中断了，例如 Pelago 被关闭。',
     '還沒做完就中斷了，例如 Pelago 被關閉。'
   ],
+  notResumed: [
+    'It was cut off when Pelago closed and was not resumed.',
+    'Pelago 关闭时中断，未恢复。',
+    'Pelago 關閉時中斷，未恢復。'
+  ],
   stoppedWithAll: [
     'Stopped with all automatic runs.',
     '已随全部自动运行停止。',
@@ -184,6 +189,7 @@ const READERS: readonly (readonly [PelagoSystemNoteId, RegExp, ...string[]])[] =
   ['runInterrupted', /^The agent was interrupted before it finished this run\.$/],
   ['runInterrupted', /^.{1,60} was Interrupted\. Open the chat or run the automation again\.$/],
   ['runInterrupted', /^(?:Orca|Pelago) stopped watching this run before it reported completion\.$/],
+  ['notResumed', /^Cut off when Pelago closed and not resumed\.$/],
   ['stoppedWithAll', /^Stopped because all automatic runs were stopped\.$/],
   ['runTooLong', /^(?:Orca|Pelago) stopped watching this run after 6h without a completion signal\.$/],
   ['recordsBusy', /^(?:The bots DB worker|Items) didn't answer\b[\s\S]*$/],

@@ -21,11 +21,14 @@ import type {
 export function AutomationEmergencyStopConfirmDialog({
   open,
   busy,
+  ownRunsGoOn = false,
   onOpenChange,
   onConfirm
 }: {
   open: boolean
   busy: boolean
+  /** Something the owner started by hand is at work. */
+  ownRunsGoOn?: boolean
   onOpenChange: (open: boolean) => void
   onConfirm: (options: { stopRunning: boolean }) => Promise<void> | void
 }): React.JSX.Element {
@@ -76,6 +79,11 @@ export function AutomationEmergencyStopConfirmDialog({
             )}
           </label>
         </div>
+        {ownRunsGoOn && stopRunning ? (
+          <p data-emergency-stop-own-runs="" className="text-xs text-muted-foreground">
+            {t('automations.emergencyStop.ownRunsGoOn', 'Runs you started yourself keep going.')}
+          </p>
+        ) : null}
         <DialogFooter>
           <DialogCancel disabled={busy} />
           <Button

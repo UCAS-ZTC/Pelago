@@ -8,6 +8,8 @@ export type DelegationProgressCopy = {
   waitingApprovalManager: string
   waitingApprovalOwner: string
   waitingSubordinate: string
+  toResume: string
+  toResumeBelow: string
   withAge: string
   toolWriteFile: string
   toolWriteGeneric: string
@@ -58,6 +60,8 @@ const PROGRESS_COPY_EN: DelegationProgressCopy = {
   waitingApprovalManager: 'Waiting for {{name}} to approve',
   waitingApprovalOwner: 'Waiting for your approval',
   waitingSubordinate: 'Waiting on {{names}}',
+  toResume: 'Cut off when Pelago closed; goes on when the owner resumes it',
+  toResumeBelow: 'Work of {{name}} was cut off when Pelago closed; goes on when the owner resumes it',
   withAge: '{{note}} ({{age}} ago)',
   toolWriteFile: 'Editing {{file}}',
   toolWriteGeneric: 'Editing files',
@@ -108,6 +112,8 @@ const PROGRESS_COPY_ZH: DelegationProgressCopy = {
   waitingApprovalManager: '等{{name}}审批',
   waitingApprovalOwner: '等你审批',
   waitingSubordinate: '等{{names}}完成',
+  toResume: 'Pelago 关闭时中断，恢复后继续',
+  toResumeBelow: '{{name}}的工作在 Pelago 关闭时中断，恢复后继续',
   withAge: '{{note}}（{{age}}前）',
   toolWriteFile: '正在改写 {{file}}',
   toolWriteGeneric: '正在修改文件',
@@ -158,6 +164,8 @@ const PROGRESS_COPY_ZH_HANT: DelegationProgressCopy = {
   waitingApprovalManager: '等{{name}}審批',
   waitingApprovalOwner: '等你審批',
   waitingSubordinate: '等{{names}}完成',
+  toResume: 'Pelago 關閉時中斷，恢復後繼續',
+  toResumeBelow: '{{name}}的工作在 Pelago 關閉時中斷，恢復後繼續',
   withAge: '{{note}}（{{age}}前）',
   toolWriteFile: '正在改寫 {{file}}',
   toolWriteGeneric: '正在修改檔案',

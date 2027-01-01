@@ -50,6 +50,8 @@ export const PelagoMatterInstructParams = lazyZodSchema(() =>
 /** The strongest of all its parts wins, in this order; the last three are ends. */
 export type PelagoMatterState =
   | 'needs_owner'
+  /** Cut off by the end of the app; it goes on when the owner has it resumed. */
+  | 'to_resume'
   | 'stuck'
   | 'waiting'
   | 'running'
@@ -190,6 +192,8 @@ export type PelagoMatterDetails = {
   /** The topmost task as it is stored; null for a chat order and a run. */
   task: PelagoDelegationRecord | null
   canInstruct: boolean
+  /** The chats whose work waits to be resumed. Absent from an older host. */
+  resumes?: string[]
   /** What a stop ends: the topmost open tasks, and the workflow runs. */
   stops: { tasks: string[]; workflows: { runId: string; title: string }[] }
   /** Earlier runs of the same schedule or workflow, newest first. */

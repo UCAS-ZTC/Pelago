@@ -10,6 +10,7 @@ import {
   deliverPendingAnswersForBot,
   reconcileQuestionsOnStartup
 } from './pelago-delegation-question-lifecycle'
+import { followResumeWaits, giveUpCutWork } from './pelago-delegation-cut-work'
 import type { MatterStopPreview } from '../../../shared/ztc-bots/pelago-matter-stop-contract'
 import { finishMatterStops, listTasksOfMatter, previewMatterStop, stopMatter } from './pelago-matter-stop-runtime'
 import type { PelagoSupervisorDeps } from './pelago-delegation-supervisor-types'
@@ -56,6 +57,11 @@ export class PelagoDelegationSupervisorBase {
 
   finishMatterStops = (ensureChatHost?: () => Promise<unknown>, now = this.now()) =>
     finishMatterStops(this.deps, now, this.lockDelegation, ensureChatHost)
+
+  /** The owner does not want the cut work of these chats resumed. */
+  giveUpCutWork = (sessionIds: readonly string[]) => giveUpCutWork(this.deps, sessionIds, this.lockDelegation, this.now())
+
+  followResumeWaits = (delegationIds: readonly string[]) => followResumeWaits(this.deps, delegationIds, this.now())
 
   askQuestion = (input: Parameters<typeof askDelegationQuestion>[2]) =>
     this.withKeyLock(

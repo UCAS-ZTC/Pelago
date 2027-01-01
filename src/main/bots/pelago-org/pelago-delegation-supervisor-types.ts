@@ -25,6 +25,7 @@ import type { DelegationSessionRouteBinding } from './pelago-delegation-routing'
 import type { IssuerSharedFileReadScope } from './pelago-delegation-shared-files'
 import type { MatterStopPorts } from './pelago-matter-stop-types'
 import type { PelagoOrgRemote } from './pelago-org-ops'
+import type { TasksToResume } from './pelago-tasks-to-resume'
 
 export type PelagoDelegationDispatchInput = {
   issuerBot: Bot | null
@@ -180,6 +181,8 @@ export type PelagoSupervisorDeps = {
   getArtifactSummaries?: (
     artifactIds: readonly string[]
   ) => Promise<readonly PelagoVerifiedArtifactSummary[]>
+  /** Tasks whose work the end of the app cut off and that wait for the owner to have it resumed. */
+  readTasksToResume?: () => Promise<TasksToResume>
   syncDelegationBriefingCard?: (delegation: PelagoDelegationRecord) => Promise<void>
   /** Writes a wordless colleague-ask marker in the issuing chat's current turn for reply pairing. */
   recordColleagueAsk?: (sessionId: string, notice: PelagoColleagueAskNotice) => Promise<unknown> | void

@@ -123,7 +123,9 @@ export const COMPANY_OVERVIEW_COPY_EN: CompanyOverviewCopy = {
     olderFailedOne: ' ({{count}} older failure)',
     olderFailedOther: ' ({{count}} older failures)',
     heading:
-      '2. Delegations: {{inProgress}} in progress, {{overdue}} overdue, {{awaiting}} awaiting acceptance, {{failed}} failed{{older}}',
+      '2. Delegations: {{inProgress}} in progress, {{overdue}} overdue, {{awaiting}} awaiting acceptance, {{failed}} failed{{toResume}}{{older}}',
+    headingToResume: ', {{count}} waiting to resume',
+    bucketToResume: 'Waiting to resume',
     bucketOverdue: 'Overdue',
     bucketFailed: 'Failed',
     bucketAwaiting: 'Awaiting acceptance',

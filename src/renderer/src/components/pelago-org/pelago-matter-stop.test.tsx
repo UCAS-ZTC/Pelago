@@ -34,7 +34,7 @@ function Row({ item }: { item: PelagoDelegationRecord }): React.JSX.Element {
   const { act } = usePelagoDelegationActions({ kind: 'local' }, async () => {})
   return (
     <PelagoDelegationRow
-      item={item} issuerName="You" assigneeName="Nora" busy={false} expanded={false}
+      item={item} target={{ kind: 'local' }} issuerName="You" assigneeName="Nora" busy={false} expanded={false}
       onToggleExpand={() => {}} onOpenSession={() => {}} onAction={(action, feedback) => act(item, action, feedback)}
     />
   )

@@ -1,7 +1,7 @@
 // The page of one matter: finds what the owner asked for, collects what belongs to it and says where it stands.
 import { isFinalAutomationRunStatus, type ReadonlyAutomationRun } from '../../../shared/automations/history/automation-run'
 import { delegationReportCorrection } from '../../../shared/ztc-bots/pelago-delegation-correction'
-import { isDelegationInProgress } from '../../../shared/ztc-bots/pelago-delegation-in-progress'
+import { isDelegationOpen } from '../../../shared/ztc-bots/pelago-delegation-in-progress'
 import {
   matterTitleOf,
   type PelagoMatterDetails,
@@ -19,7 +19,7 @@ import { readMatterFiles } from './matter-files'
 import { openTopsOf, partsOf } from './matter-parts'
 import { readMatterRecords, type MatterRecords } from './matter-records'
 import { automationRunEnd, automationRunStart, MatterRootFinder, type MatterRoot, type ReadSource } from './matter-root'
-import { countRunning, otherWaitsOf, ownerWaitsOf, stateOf } from './matter-state'
+import { countRunning, otherWaitsOf, ownerWaitsOf, resumesOf, stateOf } from './matter-state'
 
 type NameOf = (botId: string | null | undefined) => string | null
 
@@ -145,7 +145,7 @@ function canInstruct(records: MatterRecords, holder: PelagoMatterDetails['holder
     case 'task':
       // A report that was handed in is sent back with what has to change; nothing goes round that.
       return (
-        isDelegationInProgress(root.task) ||
+        isDelegationOpen(root.task) ||
         root.task.status === 'stalled' ||
         (root.task.status === 'accepted' && !isOver)
       )
@@ -222,6 +222,7 @@ export async function readMatterDetails(
       : null,
     task: root.kind === 'task' ? root.task : null,
     canInstruct: canInstruct(records, head.holder, isOver),
+    resumes: resumesOf(records),
     stops: openTopsOf(records),
     earlierRuns,
     unread: [...unread]

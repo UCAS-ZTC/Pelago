@@ -3585,7 +3585,8 @@
           "quotaStepUntil": "{{agent}} 的額度已用完，{{until}} 恢復。這個工作流步驟指定了模型，可在工作流中修改。",
           "quotaBudget": "{{agent}} 的額度已用完。預算已用完，不再換用其他模型，可在模型路由中心修改。",
           "quotaBudgetUntil": "{{agent}} 的額度已用完，{{until}} 恢復。預算已用完，不再換用其他模型，可在模型路由中心修改。",
-          "recordsBusy": "暫時無法讀取記錄，請稍後重試。"
+          "recordsBusy": "暫時無法讀取記錄，請稍後重試。",
+          "notResumed": "Pelago 關閉時中斷，未恢復。"
         },
         "inBatch": "同一批任務 · {{policy}}",
         "filterRecent": "最近",
@@ -7957,7 +7958,9 @@
           "ownerApproval": "等你審批",
           "subordinate": "等 {{name}} 處理",
           "belowApproval": "{{name}} 等你審批",
-          "belowAnswer": "{{name}} 等你回答"
+          "belowAnswer": "{{name}} 等你回答",
+          "resume": "待恢復",
+          "belowResume": "{{name}} 待恢復"
         },
         "activity": {
           "writingFile": "正在寫 {{file}}",
@@ -7969,7 +7972,8 @@
           "assigningSubtasks": "正在分配子任務",
           "reported": "已回報，等待驗收",
           "accepted": "已完成並驗收",
-          "working": "正在處理任務"
+          "working": "正在處理任務",
+          "cutOff": "Pelago 關閉時中斷，恢復後繼續。"
         },
         "question": {
           "externalContentBadge": "含外部內容",
@@ -8012,7 +8016,8 @@
         "correctedMeanwhile": "這份回報剛剛更正過，現在顯示的是新的內容。看過後再點一次「驗收通過」。",
         "earlierReport": "更正前的回報 · {{time}}",
         "lateReport": "退回後提交，未採納 · {{time}}",
-        "earlierFiles": "當時交付的檔案：{{names}}"
+        "earlierFiles": "當時交付的檔案：{{names}}",
+        "chatSummaryToResume": "{{count}} 項待恢復"
       },
       "role": {
         "chief": "總助",
@@ -12391,6 +12396,11 @@
         "unreachable": "未傳送：無法連接這個事項的對話。"
       },
       "runsFine": "近 {{count}} 次均正常"
+    },
+    "resume": {
+      "action": "恢復",
+      "busy": "正在恢復其他工作，請稍後再試。",
+      "gone": "這項工作已無法恢復。"
     }
   },
   "crashReport": {
@@ -12540,7 +12550,8 @@
       "proposalEffectStopAll": "停下所有定時任務、事件觸發和自動工作流，並同時停掉正在執行的自動任務。",
       "proposalEffectResumeCatchUp": "恢復自動執行，並逐筆補做停下期間留存的 {{count}} 件事項。重複定時任務不會補跑錯過的次數。",
       "proposalEffectResumeDiscard": "恢復自動執行，並放棄停下期間留存的 {{count}} 件事項。重複定時任務不會補跑錯過的次數。",
-      "proposalEffectResumePlain": "恢復自動執行。重複定時任務會等下一次正常時間再執行，不會補跑錯過的次數。"
+      "proposalEffectResumePlain": "恢復自動執行。重複定時任務會等下一次正常時間再執行，不會補跑錯過的次數。",
+      "ownRunsGoOn": "你手動啟動的執行會繼續。"
     },
     "unifiedRuns": {
       "kind": {

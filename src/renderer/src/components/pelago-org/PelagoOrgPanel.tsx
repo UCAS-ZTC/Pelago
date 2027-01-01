@@ -37,7 +37,7 @@ import {
   usePersistedOrgPanelState
 } from './pelago-org-panel-state'
 import { PELAGO_DEFAULT_DELEGATION_TIMEOUT_MINUTES } from '../../../../shared/ztc-bots/pelago-org-schema'
-import { countDelegationsInProgress } from '../../../../shared/ztc-bots/pelago-delegation-in-progress'
+import { countDelegationsInProgress, isDelegationOpen } from '../../../../shared/ztc-bots/pelago-delegation-in-progress'
 import {
   consumePelagoOrgRailNavigation,
   usePendingPelagoOrgRailNavigation,
@@ -179,7 +179,7 @@ export function PelagoOrgPanel({
   const departments = state?.departments ?? []
   const activeDelegations = countDelegationsInProgress(delegations)
   const showAudit = auditOpenOverride ?? pendingProposals.length > 0
-  const showDelegations = delegationsOpenOverride ?? activeDelegations > 0
+  const showDelegations = delegationsOpenOverride ?? delegations.some(isDelegationOpen)
 
   const policyBadgeText =
     resolvedPolicy === 'autonomous'

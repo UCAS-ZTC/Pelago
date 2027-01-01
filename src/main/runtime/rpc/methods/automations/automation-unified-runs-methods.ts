@@ -15,6 +15,7 @@ import {
   executeAutomationEmergencyStop,
   formatNeedsHeldChoiceMessage
 } from '../../../../automations/emergency-stop/automation-emergency-stop-service'
+import { hasOwnRunsAtWork } from '../../../../automations/emergency-stop/automation-own-runs'
 import { queryBriefingRecentRuns } from '../../../../automations/unified-runs/unified-run-briefing-service'
 import { queryUnifiedRunHistory } from '../../../../automations/unified-runs/unified-run-history-service'
 import { botTurnFor } from '../../../../bots/bot-turn-for'
@@ -131,8 +132,12 @@ export const AUTOMATION_UNIFIED_RUNS_METHODS = [
           'automation.emergencyStop.get requires the owner or a verified employee session.'
         )
       }
-      const status = await getRuntimeEmergencyStopStatus(context.runtime)
-      return redactEmergencyStopStatusForCaller(status, resolved.callerBot)
+      const [status, ownRunsGoOn] = await Promise.all([
+        getRuntimeEmergencyStopStatus(context.runtime),
+        // Only for the sentence in the owner's window; unknown, the window says nothing of it.
+        resolved.callerBot ? false : hasOwnRunsAtWork(context.runtime).catch(() => false)
+      ])
+      return redactEmergencyStopStatusForCaller(ownRunsGoOn ? { ...status, ownRunsGoOn } : status, resolved.callerBot)
     }
   }),
 

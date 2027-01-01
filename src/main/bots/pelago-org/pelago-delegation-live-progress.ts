@@ -20,6 +20,8 @@ import {
 } from './pelago-delegation-progress-copy'
 import { describeJournalToolActivity } from './pelago-delegation-tool-activity'
 import { openProposalByTask, ownerWaitsBelow } from './pelago-owner-waits-below'
+import { progressToResume } from './pelago-delegation-resume-progress'
+import { readTasksToResume } from './pelago-tasks-to-resume'
 import { resolveHostDigestLocale } from './pelago-operating-digest-labels'
 
 type CachedToolActivity = {
@@ -257,12 +259,13 @@ export async function enrichDelegationsWithLiveProgress(
   const locale = localeOverride ?? resolveHostDigestLocale(runtime)
   const bots: readonly Bot[] = runtime.bots?.list?.() ?? []
   const botNameById = new Map(bots.map((b) => [b.id, b.name]))
-  const [openQuestions, pendingProposals, vaultSecrets] = await Promise.all([
+  const [openQuestions, pendingProposals, vaultSecrets, toResume] = await Promise.all([
     runtime.pelagoOrg
       .listDelegationQuestions?.({ openOnly: true, direction: 'upward', limit: 200 })
       .catch(() => []) ?? Promise.resolve([]),
     runtime.pelagoOrg.listProposals?.('pending', 200).catch(() => []) ?? Promise.resolve([]),
-    collectActiveModelFabricVaultSecrets().catch(() => [])
+    collectActiveModelFabricVaultSecrets().catch(() => []),
+    readTasksToResume(runtime)
   ])
   const scrub = (s: string) => scrubDirectToolText(s, vaultSecrets)
   const questionByDel = new Map<string, PelagoDelegationQuestionRecord>()
@@ -309,7 +312,7 @@ export async function enrichDelegationsWithLiveProgress(
         locale,
         now
       })
-      return { ...delegation, liveProgress }
+      return { ...delegation, liveProgress: progressToResume(liveProgress, toResume.get(delegation.delegationId), botNameById, locale) }
     })
   )
 }

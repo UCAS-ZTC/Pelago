@@ -13,7 +13,7 @@ import type { ZtcDashboardSection } from '@/store/slices/ui/ui-slice-contract-co
 import { useAppStore } from '@/store/index'
 import type { Bot } from '../../../../shared/bot-types'
 import type { ExecutionHostId } from '../../../../shared/execution-host/execution-host'
-import { isDelegationInProgress } from '../../../../shared/ztc-bots/pelago-delegation-in-progress'
+import { isDelegationOpen } from '../../../../shared/ztc-bots/pelago-delegation-in-progress'
 import type { PelagoDelegationRecord } from '../../../../shared/ztc-bots/pelago-delegation-contract'
 import type { PelagoMatterDetails, PelagoMatterPart } from '../../../../shared/ztc-bots/pelago-matter-contract'
 import type { ZtcEvidenceRef } from '../../../../shared/ztc-bots/pelago-verified-artifact-contract'
@@ -21,6 +21,7 @@ import { PelagoDelegationResultDialog } from '../pelago-org/PelagoDelegationResu
 import { openDelegationAssigneeSession } from '../pelago-org/pelago-delegation-session-open'
 import { fetchPelagoDelegation } from '../pelago-org/pelago-delegation-read-client'
 import type { PelagoOrgRpcTarget } from '../pelago-org/pelago-org-client'
+import { resumeCutChats } from '../native-chat-recovery/offers/native-chat-resume-cut-chats'
 import { requestPelagoOrgRailNavigation } from '../pelago-org/pelago-org-rail-navigation'
 import { usePelagoDelegationActions } from '../pelago-org/use-pelago-delegation-actions'
 import { PelagoBriefingDecisionItemDialog } from '../ztc-dashboard/PelagoBriefingDecisionItemDialog'
@@ -122,7 +123,7 @@ function Loaded({
     })
   }
   const openPart = (part: PelagoMatterPart): void => {
-    if (part.kind === 'task' && !isDelegationInProgress(part)) {
+    if (part.kind === 'task' && !isDelegationOpen(part)) {
       void openTask(part.id)
     } else if (part.botId) {
       openChat(part.botId, part.sessionId)
@@ -164,6 +165,7 @@ function Loaded({
             return sent
           },
           onAnswer: orgActions.answerDelegationQuestion,
+          onResume: () => resumeCutChats(target, matter.resumes ?? [], t),
           onStop: () => void stop(matter),
           onRetry: () => void refresh()
         }}

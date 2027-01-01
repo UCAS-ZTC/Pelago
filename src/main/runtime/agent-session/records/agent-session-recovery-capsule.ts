@@ -37,6 +37,8 @@ type StoredRecords = Pick<RecoveryCapsuleState, 'entries' | 'failed'>
 /** Durable, per-session restart offers. Listing never spends an offer. */
 export class AgentSessionRecoveryCapsule {
   private readonly filePath: string
+  /** Called after each write, also one that changes nothing a person sees. */
+  readonly changeListeners = new Set<() => void>()
 
   constructor(stateDirectory: string) {
     this.filePath = join(stateDirectory, AGENT_SESSION_RECOVERY_CAPSULE_FILE)
@@ -322,11 +324,12 @@ export class AgentSessionRecoveryCapsule {
     return readRecoveryCapsuleState(this.filePath)
   }
 
-  private publish(
+  private async publish(
     records: StoredRecords,
     now: number,
     dismissedAt: number | undefined
   ): Promise<void> {
-    return publishRecoveryCapsuleState(this.filePath, records, now, dismissedAt)
+    await publishRecoveryCapsuleState(this.filePath, records, now, dismissedAt)
+    this.changeListeners.forEach((listener) => listener())
   }
 }

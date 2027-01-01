@@ -9,6 +9,9 @@ import { englishTranslate } from '../../../shared/i18n/english-translate'
 import { getRuntimeDesktopSurface } from '../../runtime/construction/runtime-desktop-surface'
 
 function outcomeText(item: UnifiedRunItem, t: UnifiedRunTranslate): string {
+  if (item.waitingFor?.kind === 'resume') {
+    return t('pelago.org.delegation.waiting.resume', 'Waiting to resume')
+  }
   if (item.waitingFor) {
     return item.waitingFor.kind === 'review'
       ? t('automations.unifiedRuns.outcome.waitingReview', 'Waiting on {{name}} to review', {

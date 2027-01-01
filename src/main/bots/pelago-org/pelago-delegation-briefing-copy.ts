@@ -3,6 +3,7 @@ import type {
   PelagoDelegationRecord,
   PelagoDelegationStatus
 } from '../../../shared/ztc-bots/pelago-delegation-contract'
+import { isDelegationToResume } from '../../../shared/ztc-bots/pelago-delegation-in-progress'
 import { delegationReportReplacement } from '../../../shared/ztc-bots/pelago-delegation-correction'
 import type { ZtcCardAction } from '../../../shared/ztc-cards/ztc-card-types'
 
@@ -43,8 +44,13 @@ export const BRIEFING_CHILD_STATUS_LABELS: Record<
   canceled: ['Canceled', '已终止', '已終止']
 }
 
-export function childStatusLabel(status: PelagoDelegationStatus, locale: BriefingLocale): string {
-  const [en, zh, zhHant] = BRIEFING_CHILD_STATUS_LABELS[status]
+const TO_RESUME_LABEL = ['Waiting to resume', '待恢复', '待恢復'] as const
+
+export function childStatusLabel(
+  task: Pick<PelagoDelegationRecord, 'status' | 'liveProgress'>,
+  locale: BriefingLocale
+): string {
+  const [en, zh, zhHant] = isDelegationToResume(task) ? TO_RESUME_LABEL : BRIEFING_CHILD_STATUS_LABELS[task.status]
   return pickBriefingText(locale, en, zh, zhHant)
 }
 
@@ -111,6 +117,9 @@ export function buildBriefingSubtitle(
       `进行中，${asker}${approval} · ${assigneeName}${elapsedSuffix}`,
       `進行中，${asker}${approval} · ${assigneeName}${elapsedSuffix}`
     )
+  }
+  if (isDelegationToResume(root)) {
+    return `${childStatusLabel(root, locale)} · ${assigneeName}${childSuffix}${elapsedSuffix}`
   }
   const rev = root.revisionCount
   if (reworking) {

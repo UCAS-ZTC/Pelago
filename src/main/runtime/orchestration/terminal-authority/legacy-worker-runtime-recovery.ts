@@ -17,10 +17,7 @@ import {
   structuredAgentSessionLaunchContinuationDeps
 } from '../../agent-session/lifecycle/structured-agent-session-launch-continuation'
 import { getStructuredAgentSessionHost } from '../../../native-chat/agent-session-wire/host/structured-agent-session-registry'
-import {
-  reportDismissedCutWorkers,
-  reportWorkerStopsAcrossRestart
-} from '../workers/turn-stops/restart-worker-stop-report'
+import { reportDismissedCutWorkers, reportWorkerStopsAcrossRestart } from '../workers/turn-stops/restart-worker-stop-report'
 import { reconsiderRestAfterWait } from '../workers/turn-stops/worker-presence-report'
 import type { TerminalWorkerTurnStops } from '../workers/turn-stops/terminal-worker-turn-stops'
 import { agentHookServer } from '../../../agent-hooks/server/agent-hook-server'
@@ -46,6 +43,7 @@ import type { RuntimeTerminalPromptSubmitHold } from '../../../../shared/termina
 import { isStructuredWorkerHandle } from '../../../../shared/orchestration/workers/structured-worker-handle'
 import { endStoppedWorkOfKeptEngine } from '../../../bots/bot-cut-work'
 import { createRuntimeHandedWorkRestartLaunchDeps } from '../../../bots/bot-handed-work-restart-runtime'
+import { watchTasksToResume } from '../../../bots/pelago-org/pelago-tasks-to-resume'
 
 export abstract class LegacyWorkerRuntimeRecovery extends RuntimeWorkspaceSessionFlush {
   protected abstract getResolvedWorktreeMap(): Promise<Map<string, ResolvedWorktree>>
@@ -81,8 +79,7 @@ export abstract class LegacyWorkerRuntimeRecovery extends RuntimeWorkspaceSessio
             )
           : undefined
         const checkEmergencyStopped = () => isRuntimeEmergencyStopped({ pelagoOrg: this.pelagoOrg })
-        const checkAutomaticSession = (sessionId: string) =>
-          isAutomaticSessionOrigin(this as never, sessionId)
+        const checkAutomaticSession = (sessionId: string) => isAutomaticSessionOrigin(this as never, sessionId)
         registerActiveEmergencyStopCheck(checkEmergencyStopped)
         registerActiveAutomaticSessionCheck(checkAutomaticSession)
         launch.start(
@@ -95,6 +92,9 @@ export abstract class LegacyWorkerRuntimeRecovery extends RuntimeWorkspaceSessio
             (sessionId) => endStoppedWorkOfKeptEngine(this as never, sessionId)
           )
         )
+        if (host) {
+          watchTasksToResume(this as never, host, launch)
+        }
       },
       (error: unknown) => {
         launch.start(undefined, { retryable: true })

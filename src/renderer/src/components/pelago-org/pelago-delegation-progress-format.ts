@@ -47,6 +47,11 @@ export function formatDelegationWaitingLabel(
     return null
   }
   const below = lp.waitingBelowName
+  if (lp.waitingOnKind === 'resume') {
+    return below
+      ? t('pelago.org.delegation.waiting.belowResume', '{{name}} waits to resume', { name: below })
+      : t('pelago.org.delegation.waiting.resume', 'Waiting to resume')
+  }
   if (below) {
     return lp.waitingOnKind === 'approval'
       ? t('pelago.org.delegation.waiting.belowApproval', '{{name}} waits for your approval', {
@@ -96,6 +101,9 @@ export function formatDelegationNowDoing(
   }
   if (lp?.source === 'waiting_approval' || lp?.source === 'waiting_subordinate') {
     return formatDelegationWaitingLabel(lp, t) ?? stripDelegationInternalIds(lp.note)
+  }
+  if (lp?.source === 'waiting_resume') {
+    return t('pelago.org.delegation.activity.cutOff', 'Cut off when Pelago closed. Resume it to go on.')
   }
   if (lp?.source === 'explicit' && lp.note.trim()) {
     return stripDelegationInternalIds(lp.note)

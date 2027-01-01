@@ -47,7 +47,7 @@ type FailureCapsule = Pick<
 export type StructuredAgentSessionRestartFailureLedger = {
   read: () => Promise<AgentSessionResumeFailureRecord[]>
   /** Saved failure rows a surface can show; retry eligibility is checked separately. */
-  list: () => Promise<StructuredAgentSessionResumeFailure[]>
+  list: (only?: ReadonlySet<string>) => Promise<StructuredAgentSessionResumeFailure[]>
   /** File failures or complete reservations, then reopen only rows still owned by this action. */
   settle: (
     operationId: string,
@@ -154,8 +154,8 @@ export function createStructuredAgentSessionRestartFailureLedger(deps: {
     ]
   }
 
-  const list = async (): Promise<StructuredAgentSessionResumeFailure[]> => {
-    const failures = await read()
+  const list = async (only?: ReadonlySet<string>): Promise<StructuredAgentSessionResumeFailure[]> => {
+    const failures = (await read()).filter(({ marker }) => only?.has(marker.sessionId) ?? true)
     const rows: StructuredAgentSessionResumeFailure[] = []
     for (const failure of failures) {
       rows.push(...(await toRow(failure)))

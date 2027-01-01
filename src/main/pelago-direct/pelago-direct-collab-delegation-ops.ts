@@ -240,7 +240,7 @@ export async function listCollabDelegations(
       const lp = d.liveProgress
       const elapsedMs = lp?.elapsedMs ?? Math.max(0, Date.now() - d.createdAt)
       const waitingOn =
-        lp?.waitingOnName ?? (lp?.waitingOnKind === 'owner_answer' ? 'owner' : null)
+        lp?.waitingOnName ?? (lp?.waitingOnKind === 'owner_answer' || lp?.waitingOnKind === 'resume' ? 'owner' : null)
       return {
         delegationId: d.delegationId,
         parentDelegationId: d.parentDelegationId,
