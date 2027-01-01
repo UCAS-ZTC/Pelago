@@ -210,7 +210,8 @@ $p = Start-Process -FilePath '${process.execPath}' -ArgumentList $line -Credenti
 if (-not $p.WaitForExit(1500000)) { taskkill /PID $p.Id /T /F | Out-Null }
 `
   const ran = spawnSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', script], {
-    env: { ...process.env, PROBE_PASSWORD: password },
+    // Started from PowerShell 7, its module folders would hide those of Windows PowerShell.
+    env: { ...process.env, PSModulePath: undefined, PROBE_PASSWORD: password },
     encoding: 'utf8',
     windowsHide: true
   })
