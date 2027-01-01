@@ -1,6 +1,8 @@
 // What a chat itself still waits for outside its own turn: an approval, a sub-agent, a tool's answer, a worker, a colleague.
 // Both throw when it can't be read; each caller decides what that means for it.
 import { ORCA_SESSION_ADDRESS_PREFIX } from '../../../shared/agent-session/identity/orca-session-address-prefix'
+import { heldByCommands } from '../../pelago-tools/background/background-commands'
+import { BACKGROUND_COMMAND } from '../../pelago-tools/background/background-command-words'
 import { toolEntrance } from '../../pelago-tools/entrance/tool-entrance-runtime'
 import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
 import { isWaitingForToolStart } from '../pelago-company-tools/pelago-tool-start-waiting'
@@ -23,17 +25,20 @@ export { expandSessionLineageIds }
 export const sessionAddresses = (sessionIds: readonly string[]): string[] =>
   sessionIds.map((id) => `${ORCA_SESSION_ADDRESS_PREFIX}${id}`)
 
+/** `commandsCount: false`: a command it left in the background does not keep the employee itself busy. */
 export function sessionWaitsForOwnWork(
   runtime: SessionOpenWorkSources,
-  sessionId: string
+  sessionId: string,
+  { commandsCount = true }: { commandsCount?: boolean } = {}
 ): boolean {
   const sessionIds = expandSessionLineageIds(sessionId)
   return (
+    (commandsCount && heldByCommands(sessionId).length > 0) ||
     hasPendingExecutionApprovalForSession(sessionIds.length > 0 ? sessionIds : sessionId) ||
     hasPendingExecutionApprovalForDelegation(sessionId) ||
     runtime.pelagoPipelines.hasActivePipelinesForSession(sessionId) ||
     hasActiveAsyncSubrunsForSession(sessionId) ||
-    toolEntrance()?.tickets.hasOpen(sessionId) === true ||
+    toolEntrance()?.tickets.openOf(sessionId).some((row) => commandsCount || row.tool !== BACKGROUND_COMMAND) === true ||
     sessionIds.some(isWaitingForToolStart) ||
     (sessionIds.length > 0 &&
       (runtime

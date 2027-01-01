@@ -10,6 +10,7 @@ import {
   type PromotedBackgroundJobSnapshot,
   type PromotedToolSettlement
 } from './pelago-direct-background-promotion'
+import { type CommandLife, lookWords, runsOnWords } from './pelago-direct-command-life'
 import { buildDirectJournalIdentity } from './pelago-direct-journal-input'
 import { buildDirectJournalPayload, scrubDirectToolText } from './pelago-direct-output-sanitizer'
 import { type DirectReadScope, isProtectedDirectRead } from './pelago-direct-plain-read'
@@ -30,6 +31,11 @@ export type PromotableToolStepResult<TResult extends PromotedToolSettlement> =
   | { readonly promoted: false; readonly result: TResult }
   | { readonly promoted: true; readonly outcome: DirectToolDispatchOutcome }
 
+const after = (ms: number): Promise<void> =>
+  new Promise((done) => {
+    setTimeout(done, ms).unref?.()
+  })
+
 /**
  * Runs a post-approval tool execution with lossless promotion into `ctx.backgroundJobs` if a
  * steering message arrives mid-flight. Non-promotable tools run directly with zero overhead.
@@ -42,6 +48,9 @@ export async function executeWithDirectBackgroundPromotion<TResult extends Promo
     defaultUntrustedSourceLabel?: string
     /** A program that stays, such as a web server. */
     stays?: PageServerRun | null
+    life?: CommandLife
+    /** It runs on in the background once the turn has waited this long. */
+    waitsMs?: number
     emitToolRow: (
       state: 'running' | 'completed' | 'failed',
       rawOutput?: string,
@@ -62,8 +71,9 @@ export async function executeWithDirectBackgroundPromotion<TResult extends Promo
     return { promoted: false, result: await execute(ctx.signal) }
   }
   const label = buildPromotedJobLabel(call.name, parsedArgs, ctx.secrets)
-  const { stays } = input
+  const { stays, life, waitsMs } = input
   let isSettled = false
+  let isLate = false
   const runOutcome = await ctx.backgroundJobs.runPromotable({
     toolName: call.name,
     callId: call.callId,
@@ -71,7 +81,9 @@ export async function executeWithDirectBackgroundPromotion<TResult extends Promo
     secrets: ctx.secrets,
     foregroundSignal: ctx.signal,
     shouldPromoteImmediately: () => Boolean(ctx.steering?.hasPending()),
-    ...(stays ? { promoteWhen: stays.settled(ctx.signal).then(() => void (isSettled = true)) } : {}),
+    ...(stays ? { staysOn: true, promoteWhen: stays.settled(ctx.signal).then(() => void (isSettled = true)) } : {}),
+    ...(life ? { life } : {}),
+    ...(waitsMs !== undefined ? { promoteWhen: after(waitsMs).then(() => void (isLate = true)) } : {}),
     ...(defaultUntrustedSourceLabel ? { defaultUntrustedSourceLabel } : {}),
     execute,
     onBackgroundSettled: async (job, result, error) => {
@@ -92,11 +104,17 @@ export async function executeWithDirectBackgroundPromotion<TResult extends Promo
     return { promoted: false, result: runOutcome.value }
   }
   if (stays && isSettled) {
-    emitToolRow('running', stays.words())
+    const words = `${stays.words()} ${lookWords(runOutcome.job.jobId)}`
+    emitToolRow('running', words)
     return {
       promoted: true,
-      outcome: makeDirectToolResult(call, stays.words(), false, ctx.secrets, undefined, ctx.maxToolResultBytes)
+      outcome: makeDirectToolResult(call, words, false, ctx.secrets, undefined, ctx.maxToolResultBytes)
     }
+  }
+  if (waitsMs !== undefined && isLate) {
+    const words = runsOnWords(waitsMs, runOutcome.job.jobId)
+    emitToolRow('running', words)
+    return { promoted: true, outcome: makeDirectToolResult(call, words, false, ctx.secrets, undefined, ctx.maxToolResultBytes) }
   }
   emitToolRow('running', formatPromotedToolRowSummary(runOutcome.job))
   ctx.emitNotice?.(

@@ -217,6 +217,11 @@ export async function listSubrunRecords(
     .slice(0, limit)
 }
 
+/** A chat made for a sub-agent: who asked reads its answer once, and nobody reads it later. */
+export const isSubrunChat = (sessionId: string): boolean =>
+  [...liveHandles.values()].some((handle) => handle.currentChildSessionId === sessionId) ||
+  [...memRecords.values()].some((record) => record.childSessionId === sessionId)
+
 /** True while the given caller session has any active running async model subtask. */
 export function hasActiveAsyncSubrunsForSession(sessionId: string): boolean {
   for (const handle of liveHandles.values()) {

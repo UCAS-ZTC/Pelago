@@ -13,6 +13,7 @@ import { chatIsIdle } from '../../external-conversations/external-conversation-c
 import { defaultDirectToolRegistry } from '../../pelago-direct/pelago-direct-tool-registry'
 import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
 import { mintAgentSessionOperationId } from '../../runtime/orchestration/mailbox/structured-pointer/structured-pointer-operation-id'
+import { isCommandRow, type BackgroundCommandFollow } from '../background/background-command-follow'
 import { resultMessage } from './tool-entrance-words'
 import type { ResultMessage } from './tool-result-turns'
 import type { ToolTicketRow } from './tool-tickets'
@@ -36,16 +37,22 @@ export function deliverToolResults(
   sessionId: string,
   rows: () => readonly ToolTicketRow[],
   delivered: (row: ToolTicketRow, message: ResultMessage | null) => Promise<void>,
-  options: { isAfterRestart?: boolean; turnHasEnded?: boolean } = {}
+  options: { isAfterRestart?: boolean; turnHasEnded?: boolean; commands?: BackgroundCommandFollow } = {}
 ): Promise<void> {
   return runKeyedSerializedOperation(queues, sessionId, async () => {
     // Read inside the queue: what an earlier round delivered is gone from it.
-    const pending = rows()
-    if (pending.length === 0) {
+    const all = rows()
+    const pending = all.filter((row) => !isCommandRow(row))
+    const commands = all.filter(isCommandRow)
+    if (all.length === 0) {
       return
     }
     const host = await requireStructuredHost(runtime).catch(() => null)
     const isRunning = !options.turnHasEnded && host !== null && !chatIsIdle(host, sessionId)
+    // A turn that runs may look at its commands itself; what it did not see is told after its end.
+    if (!isRunning && commands.length > 0) {
+      await options.commands?.tell(sessionId, commands, options.isAfterRestart === true, delivered)
+    }
     if (isRunning && !takesMessagesWhileWorking(host, sessionId)) {
       return
     }

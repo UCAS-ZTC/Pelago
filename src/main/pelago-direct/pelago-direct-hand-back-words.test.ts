@@ -12,6 +12,8 @@ import { asksForCliHelp } from '../bots/bot-look-around-read-commands'
 import { programNeedsAnswer } from './pelago-direct-command-programs'
 import { commandReadings } from './pelago-direct-command-words'
 import { handBackWords } from './pelago-direct-hand-back-words'
+import { assessOrdinaryWorkShellCommand } from './pelago-direct-ordinary-work'
+import { letGoOf } from './pelago-direct-start-apart'
 import { isOwnCliRead } from './pelago-direct-own-cli-read'
 import { execDirectListFiles } from './pelago-direct-search-tools'
 import { serverWorkKind } from './pelago-direct-server-looks'
@@ -89,6 +91,44 @@ describe('what is unclear, and how to write it', () => {
     expect(text).toContain('say in your report')
     expect(text.length).toBeLessThan(700)
   })
+})
+
+describe('a program that is started and let go of', () => {
+  const tick = 'python tick.py gg1'
+  it.each([
+    [`Start-Process -FilePath python -ArgumentList 'tick.py','gg1' -WindowStyle Hidden`, tick],
+    [`$p = Start-Process -FilePath python -ArgumentList 'tick.py','gg1' -PassThru; Get-Date`, 'python tick.py gg1'],
+    ['start /b python tick.py gg1', tick],
+    [`nohup ${tick} &`, tick],
+    [`${tick} &`, tick],
+    [`Start-Job { ${tick} }`, tick],
+    [`python -c "import subprocess; subprocess.Popen(['python','tick.py','gg1'], creationflags=8)"`, tick]
+  ])('%s', (command, plain) => {
+    for (const [agent, wait] of [['pelago-direct', 'timeout_ms: 1000'], ['codex', 'yield_time_ms'], ['antigravity', 'WaitMsBeforeAsync']]) {
+      const text = handBackWords({ action: 'exec.shell', command, boundary: 'unclear', argsPreview: command }, { ...scope(), agent })
+      expect(text).toContain(`\`${plain}\``)
+      expect(text).toContain(wait)
+      expect(text).toContain('you are told here when it ends')
+      expect(text.length).toBeLessThan(700)
+    }
+  })
+
+  it('names a way that is not handed back itself, also in a shared folder', () => {
+    for (const folder of [home, shared]) {
+      writeFileSync(join(folder, 'tick.py'), 'import time\nfor i in range(600):\n    print(i)\n    time.sleep(1)\n')
+    }
+    const inShared = letGoOf(`Start-Process python -ArgumentList 'tick.py','gg1' -WorkingDirectory '${shared}'`)!
+    expect(inShared).toBe(`cd ${shared}; ${tick}`)
+    for (const command of [tick, inShared]) {
+      const work = assessOrdinaryWorkShellCommand(command, { ...scope(), governancePolicy: 'balanced', isCompanyEmployee: true, isStructuredWorkerSession: false })
+      expect([command, work.status]).toEqual([command, 'ordinary'])
+    }
+    ;[home, shared].forEach((folder) => rmSync(join(folder, 'tick.py')))
+  })
+
+  it.each(['Start-Process notes.txt', 'Start-Process python tick.py -Wait', 'python tick.py 2>&1', 'git status && git log', 'curl "https://a.example/?a=1&b=2"'])(
+    'is not %s', (command) => expect(letGoOf(command)).toBeNull()
+  )
 })
 
 it('calls publishing by its name, also behind a look at the sign-in, and says what goes where', () => {

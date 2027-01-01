@@ -53,6 +53,14 @@ type Ticket = {
   isStopped: boolean
 }
 
+/** Work that goes on after its turn and that no call waits for: `run` settles with its outcome. */
+export type FollowedWork = Pick<ToolTicketCall, 'botId' | 'sessionId' | 'label' | 'run'> & {
+  /** Names it within its chat. */
+  id: string
+  tool: string
+  startedAt: number
+}
+
 const STOPPED: PelagoEmployeeToolRunResult = { text: 'Stopped before it was done.', isError: true }
 const MAX_KEPT_RESULT_CHARS = 60_000
 const PICTURE_NOT_SENT =
@@ -97,6 +105,17 @@ export class ToolTickets {
   /** This very request is open, or its result has not reached the employee yet. */
   isOpen(request: Pick<ToolTicketCall, 'sessionId' | 'tool' | 'args'>): boolean {
     return this.open.has(requestKey(request))
+  }
+
+  /** Open until its outcome has reached the employee, as a request whose call was already answered. */
+  follow(work: FollowedWork): string {
+    const key = `${work.sessionId} ${work.tool} ${work.id}`
+    const ticket = this.open.get(key) ?? this.start(work, key, work.startedAt)
+    if (!ticket.isDeferred) {
+      ticket.isDeferred = true
+      void this.save(ticket.row)
+    }
+    return ticket.row.ticketId
   }
 
   async call(call: ToolTicketCall): Promise<ToolCallAnswer> {
@@ -217,7 +236,7 @@ export class ToolTickets {
     return others.length === 0 && this.ports.hasOpenSheet(ticket.row.sessionId) ? 'sheet' : 'working'
   }
 
-  private start(call: ToolTicketCall, key: string): Ticket {
+  private start(call: Pick<FollowedWork, 'botId' | 'sessionId' | 'tool' | 'label' | 'run'>, key: string, createdAt = Date.now()): Ticket {
     const controller = new AbortController()
     const ticket: Ticket = {
       row: {
@@ -229,7 +248,7 @@ export class ToolTickets {
         phase: 'working',
         resultText: null,
         isError: false,
-        createdAt: Date.now()
+        createdAt
       },
       key,
       controller,

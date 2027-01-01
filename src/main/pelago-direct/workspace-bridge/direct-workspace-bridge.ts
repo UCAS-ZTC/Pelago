@@ -9,6 +9,7 @@ import type { DirectToolDiff } from '../pelago-direct-file-io'
 import type { DirectHashlineEditResult } from '../pelago-direct-hashline-file-io'
 import { withLineEndingsOf } from '../pelago-direct-line-endings'
 import { assertCleanRawPath, PathSandboxError } from '../pelago-direct-path-primitives'
+import type { CommandLife } from '../pelago-direct-command-life'
 import type { DirectShellResult } from '../pelago-direct-shell-runner'
 import type { RtkFinopsRecorderTarget } from '../pelago-direct-rtk-output-filter'
 
@@ -60,6 +61,8 @@ export type DirectBridgeRunCommandArgs = {
   cwd?: string
   /** Null for a program that stays until its signal ends it. */
   timeoutMs?: number | null
+  /** Given for a command that is not ended for its length. */
+  life?: CommandLife
   sessionId: string
   spawnToken?: string
   botToolsToken?: string

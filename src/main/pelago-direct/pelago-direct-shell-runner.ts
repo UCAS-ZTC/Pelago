@@ -9,6 +9,9 @@ import type { StructuredChildCliAuthMode } from '../runtime/agent-session/enviro
 import { decodeWindowsShellOutput } from '../windows/windows-shell-output-decoding'
 import { windowsFsPath } from '../wsl/filesystem/wsl-unc-drive-fs-path'
 import { parseSafeGovernedCliCommandArgv } from './pelago-direct-bot-report-command'
+import {
+  type CommandLife, DIRECT_SHELL_DEFAULT_TIMEOUT_MS, DIRECT_SHELL_MAX_TIMEOUT_MS, shellWaitMs, watchedLaunch
+} from './pelago-direct-command-life'
 import { commandInvokesGh } from './pelago-direct-gh-read'
 import { parseSafeLocalGitCommitCommandSteps } from './pelago-direct-git-commit-command'
 import { scrubDirectToolText } from './pelago-direct-output-sanitizer'
@@ -49,8 +52,7 @@ export {
 }
 export type { DirectShellResult } from './pelago-direct-shell-helpers'
 
-export const DIRECT_SHELL_DEFAULT_TIMEOUT_MS = 30_000
-export const DIRECT_SHELL_MAX_TIMEOUT_MS = 300_000
+export { DIRECT_SHELL_DEFAULT_TIMEOUT_MS, DIRECT_SHELL_MAX_TIMEOUT_MS }
 const DIRECT_SHELL_MAX_CAPTURE_BYTES = 512 * 1024
 
 let cachedShellProgram: string | null = null
@@ -129,6 +131,8 @@ export async function runDirectSandboxedShell(args: {
   cwd?: string
   /** Null for a program that stays until its signal ends it. */
   timeoutMs?: number | null
+  /** Given for a command that is not ended for its length. */
+  life?: CommandLife
   signal?: AbortSignal
   baseEnv?: Readonly<Record<string, string | undefined>>
   vaultSecrets?: readonly string[]
@@ -162,18 +166,9 @@ export async function runDirectSandboxedShell(args: {
     cwd: args.cwd
   }
   const dirPath = await resolveDirectShellWorkingDir(command, gitScope)
-  const rawTimeout = args.timeoutMs ?? DIRECT_SHELL_DEFAULT_TIMEOUT_MS
-  const timeoutMs = Math.max(
-    500,
-    Math.min(
-      Number.isFinite(rawTimeout) ? Math.floor(rawTimeout) : DIRECT_SHELL_DEFAULT_TIMEOUT_MS,
-      DIRECT_SHELL_MAX_TIMEOUT_MS
-    )
-  )
+  const timeoutMs = shellWaitMs(args.timeoutMs)
   const sessionBotToken = args.botToolsToken?.trim() || undefined
-  const secrets = sessionBotToken
-    ? [...(args.vaultSecrets ?? []), sessionBotToken]
-    : (args.vaultSecrets ?? [])
+  const secrets = [...(args.vaultSecrets ?? []), ...(sessionBotToken ? [sessionBotToken] : [])]
   const stripAuth = args.stripAmbientOrcaAuth === true
   const env = await buildSealedDirectShellEnv({
     sessionId: args.sessionId,
@@ -241,7 +236,8 @@ export async function runDirectSandboxedShell(args: {
       args: invocation.args,
       cwd: windowsFsPath(singleGit ? singleGit.stepCwd : dirPath),
       env: invocation.env,
-      timeoutMs: args.timeoutMs === null ? null : timeoutMs,
+      timeoutMs: args.timeoutMs === null || args.life ? null : timeoutMs,
+      ...watchedLaunch(args.life),
       maxOutputBytes: DIRECT_SHELL_MAX_CAPTURE_BYTES,
       captureStdoutAsBytes: true,
       captureStderrAsBytes: true,
@@ -268,8 +264,7 @@ export async function runDirectSandboxedShell(args: {
     stderr: scrubbedStderr,
     enabled: args.rtkOutputCompression === true
   })
-  const stdout = filtered.stdout
-  const stderr = filtered.stderr
+  const { stdout, stderr } = filtered
   if (filtered.metrics.applied) {
     recordRtkCompressionToFinopsLedger(args.rtkFinopsLedger, filtered.metrics, {
       sessionId: args.sessionId,

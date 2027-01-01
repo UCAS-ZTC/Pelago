@@ -49,9 +49,13 @@ async function openStandInModel(folder: string): Promise<void> {
     const order = last?.parts.map((part) => (part.kind === 'text' ? part.text : '')).join('\n') ?? ''
     const file = /\[\[writes ([\w.-]+)\]\]/.exec(order)?.[1]
     const page = /\[\[shows (\d+)\]\]/.exec(order)?.[1]
+    // `[[slow cups]]` is waited for only a moment.
+    const [, how, waits] = /\[\[(runs|slow) ([\w.-]+)\]\]/.exec(order) ?? []
     const command = page
       ? `python3 -m http.server ${page} --bind 127.0.0.1`
-      : file && `"${process.execPath}" "${ENGINE}" writer "${folder}" ${file}`
+      : waits
+        ? `"${process.execPath}" "${ENGINE}" waiter "${folder}" ${waits}`
+        : file && `"${process.execPath}" "${ENGINE}" writer "${folder}" ${file}`
     return {
       providerId: 'stand-in',
       modelId: 'gpt-4.1',
@@ -60,7 +64,7 @@ async function openStandInModel(folder: string): Promise<void> {
         if (command) {
           const callId = `call_${randomUUID().slice(0, 8)}`
           yield { kind: 'block_start', blockKey: 't', blockKind: 'tool_call', callId, name: 'run_shell' } as const
-          yield { kind: 'block_delta', blockKey: 't', deltaType: 'tool_args', text: JSON.stringify({ command }) } as never
+          yield { kind: 'block_delta', blockKey: 't', deltaType: 'tool_args', text: JSON.stringify({ command, ...(how === 'slow' ? { timeout_ms: 500 } : how ? { timeout_ms: 300_000 } : {}) }) } as never
           yield { kind: 'block_stop', blockKey: 't' } as const
           yield buildStreamEndEvent('tool_use', NO_USAGE, 0)
           return

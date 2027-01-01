@@ -1,4 +1,5 @@
 // Binds the desk to this host: its employees, their chats and their tools.
+import { BACKGROUND_COMMAND } from '../pelago-tools/background/background-command-words'
 import { randomUUID } from 'node:crypto'
 import { AGENT_SESSION_TURN_NOTICE_PRESENTATION } from '../../shared/agent-session/journal/agent-session-turn-notice'
 import { toolEntrance, toolNewsForChat } from '../pelago-tools/entrance/tool-entrance-runtime'
@@ -52,7 +53,8 @@ export function createRuntimeEmployeeActionDesk(deps: EmployeeToolContextDeps): 
       }),
     installedTool: tools.find,
     isEntrance: isSessionToolEntrance,
-    hasOpenRequest: (sessionId) => toolEntrance()?.tickets.hasOpen(sessionId) === true,
+    // A command in the background is none: letting time pass beside it, and then looking, may be the very order.
+    hasOpenRequest: (sessionId) => toolEntrance()?.tickets.openOf(sessionId).some((row) => row.tool !== BACKGROUND_COMMAND) === true,
     readScope: ({ sessionId, folder }) =>
       employeeLookAroundReadScope(deps.runtime, sessionId, folder),
     askDelegator: (input) => routeBuiltInEmployeeQuestion(deps.runtime, input)

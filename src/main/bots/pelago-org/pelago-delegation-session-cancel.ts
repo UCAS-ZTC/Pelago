@@ -181,7 +181,7 @@ export function buildPelagoSupervisorDeps(input: {
       if (work?.working()) {
         return true
       }
-      return hasActiveWorkersForSession(targetSid)
+      return orFalse(() => sessionWaitsForOwnWork(input.runtime(), targetSid, { commandsCount: false }))
     },
     notifyOwnerChat: async ({ sessionId, delegation, text }) => {
       if (!sessionId) {

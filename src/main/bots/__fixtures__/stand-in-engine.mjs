@@ -1,6 +1,7 @@
 // Stands in for an engine in tests, as a real process with real command servers: `acp` speaks as Antigravity does,
 // `app-server` as Codex. usage: node stand-in-engine.mjs <acp|app-server|command-server> <folder>
 import { spawn } from 'node:child_process'
+import { randomUUID } from 'node:crypto'
 import { appendFileSync, existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { createInterface } from 'node:readline'
@@ -18,6 +19,18 @@ if (role === 'writer') {
     if (existsSync(join(folder, 'go'))) {
       clearInterval(look)
       writeFileSync(join(folder, process.argv[4]), 'written')
+    }
+  }, 20)
+} else if (role === 'waiter') {
+  // A slow look-up: it ends when the test says so, in success or not, and then prints what it found.
+  const end = join(folder, `end-${process.argv[4]}`)
+  const look = setInterval(() => {
+    if (!existsSync(folder)) {
+      process.exit(0)
+    }
+    if (existsSync(end)) {
+      clearInterval(look)
+      process.stdout.write(`found ${process.argv[4]}\n`, () => process.exit(readFileSync(end, 'utf8') === 'fail' ? 3 : 0))
     }
   }, 20)
 } else if (role === 'command-server') {
@@ -63,6 +76,21 @@ if (role === 'writer') {
     }
     return text.includes('[[works]]')
   }
+  /** `[[runs cups]]` is a command as the engine itself tells of it, which outlives the turn; `[[keeps page]]` is a web page,
+   *  which Antigravity is told to keep as a daemon. */
+  const reported = (text) =>
+    [...text.matchAll(/\[\[(runs|keeps) ([\w.-]+)\]\]/g)].map(([, how, name]) => ({
+      name,
+      isKept: how === 'keeps',
+      callId: `call-${name}`,
+      command: how === 'keeps' && role !== 'acp' ? 'python3 -m http.server 18233' : `node waiter ${name}`,
+      begin: (ended) => {
+        let output = ''
+        const child = spawn(process.execPath, [process.argv[1], 'waiter', folder, name], { stdio: ['ignore', 'pipe', 'ignore'] })
+        child.stdout.on('data', (data) => (output += data))
+        child.on('close', (code) => ended({ output, code }))
+      }
+    }))
   let interrupt = null
   const textOf = (blocks) => blocks.map((block) => block.text ?? '').join('\n')
   let turns = 0
@@ -104,18 +132,26 @@ if (role === 'writer') {
           interrupt = () => reply({ stopReason: 'cancelled' })
           return undefined
         }
-        say({
-          jsonrpc: '2.0',
-          method: 'session/update',
-          params: {
-            sessionId: params.sessionId,
-            update: {
-              sessionUpdate: 'agent_message_chunk',
-              messageId: `m-${Date.now()}`,
-              content: { type: 'text', text }
+        const update = (fields) =>
+          say({ jsonrpc: '2.0', method: 'session/update', params: { sessionId: params.sessionId, update: fields } })
+        const speak = (words) =>
+          update({ sessionUpdate: 'agent_message_chunk', messageId: `m-${randomUUID()}`, content: { type: 'text', text: words } })
+        for (const { callId, command, name, isKept, begin } of reported(order)) {
+          const rawInput = { CommandLine: command, ...(isKept ? { IsDaemon: true } : {}) }
+          update({ sessionUpdate: 'tool_call', toolCallId: callId, title: command, kind: 'execute', status: 'in_progress', rawInput })
+          begin(({ output, code }) => {
+            update({
+              sessionUpdate: 'tool_call_update', toolCallId: callId, status: code ? 'failed' : 'completed',
+              rawOutput: { exit_code: code }, content: [{ type: 'content', content: { type: 'text', text: output } }]
+            })
+            // Antigravity goes on with the outcome by itself, unless a test wants to see that fail.
+            if (!existsSync(join(folder, 'sleeps'))) {
+              note('woke', { text: name })
+              speak(`woke with ${name}`)
             }
-          }
-        })
+          })
+        }
+        speak(text)
         return reply({ stopReason: 'end_turn' })
       }
       case 'session/cancel':
@@ -156,6 +192,15 @@ if (role === 'writer') {
             tell('turn/completed', { turn: { id: turnId, status: 'interrupted' } })
           }
           return undefined
+        }
+        for (const { callId, command, begin } of reported(order)) {
+          const item = { type: 'commandExecution', id: callId, command, cwd: folder, source: 'unifiedExecStartup', processId: callId }
+          tell('item/started', { turnId, item: { ...item, status: 'inProgress' } })
+          begin(({ output, code }) =>
+            tell('item/completed', {
+              turnId, item: { ...item, status: code ? 'failed' : 'completed', aggregatedOutput: output, exitCode: code }
+            })
+          )
         }
         tell('item/started', { turnId, item: { ...said, text: '' } })
         tell('item/completed', { turnId, item: said })

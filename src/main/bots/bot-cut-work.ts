@@ -28,6 +28,7 @@ import type {
   CutWorkState
 } from '../native-chat/agent-session-wire/recovery/structured-agent-session-cut-work'
 import { isProtectedLimitFailure } from '../persistence/scheduling-automations/automation-run-update-guard'
+import { hearsOfCutCommand } from '../pelago-tools/entrance/tool-entrance-runtime'
 import type { OrcaRuntimeService } from '../runtime/orca-runtime'
 import { mailNoticeMessageIds } from './bot-handed-work-restart-resume'
 import { readInterruptedTurnFromJournal } from './bot-handed-work-restart-runtime'
@@ -219,11 +220,20 @@ async function stateFromRecords(
   return run?.status === 'completed' ? 'settled' : requestStateOf(runtime, order)
 }
 
-export async function readCutWorkState(runtime: OrcaRuntimeService, cut: CutWork): Promise<CutWorkState> {
+/** `countsCommands: false`: asked by who tells a chat about a command that was cut off. */
+export async function readCutWorkState(
+  runtime: OrcaRuntimeService,
+  cut: CutWork,
+  { countsCommands = true }: { countsCommands?: boolean } = {}
+): Promise<CutWorkState> {
   const host = getStructuredAgentSessionHost()
   const record = host?.deps.store.getRecord(cut.sessionId)
   if (!host || !record) {
     return 'open'
+  }
+  // It rested, and hears of its command in a message of its own.
+  if (countsCommands && record.lastTurn?.outcome === 'success' && (await hearsOfCutCommand(cut.sessionId))) {
+    return 'settled'
   }
   const state = await stateFromRecords(runtime, host, cut).catch((error: unknown): CutWorkState => {
     console.warn(`[bots] could not tell whether the work of chat ${cut.sessionId} is over:`, error)

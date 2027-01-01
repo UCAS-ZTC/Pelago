@@ -142,10 +142,10 @@ export function openStandInEngines({
     const { stdout } = await promisify(execFile)('ps', ['-axo', 'pid=,args='], { maxBuffer: 32 * 1024 * 1024 })
     return stdout.split('\n').filter((line) => line.includes(folder)).length
   }
-  /** Commands that engines started and that still wait to write their file. */
-  const writers = async (): Promise<number> => {
+  /** Commands that engines started: those that still wait to write their file, and those that look something up. */
+  const commands = async (role: 'writer' | 'waiter'): Promise<number> => {
     const { stdout } = await promisify(execFile)('ps', ['-axo', 'pid=,args='], { maxBuffer: 32 * 1024 * 1024 })
-    return stdout.split('\n').filter((line) => /stand-in-engine\.mjs"? writer/.test(line) && !/\bsh\b -/.test(line) && line.includes(folder)).length
+    return stdout.split('\n').filter((line) => new RegExp(`stand-in-engine\\.mjs"? ${role}`).test(line) && !/\bsh\b -/.test(line) && line.includes(folder)).length
   }
-  return { agents, router, notes, processes, writers }
+  return { agents, router, notes, processes, writers: () => commands('writer'), waiters: () => commands('waiter') }
 }

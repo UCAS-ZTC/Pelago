@@ -38,6 +38,9 @@ import {
   isBackgroundJobStoppedFailure,
   recordCollabPostExecutionAudit
 } from './pelago-direct-background-promotion-dispatch'
+import { newCommandLife, shellWaitMs } from './pelago-direct-command-life'
+import { getSessionWorkspaceBridge } from './workspace-bridge/direct-workspace-bridge'
+import { isWokenAfterCommands } from '../pelago-tools/background/background-commands'
 import {
   noteMcpExternalRead,
   noteSandboxedExternalRead
@@ -213,11 +216,16 @@ export async function dispatchDirectSandboxedToolCall(args: {
   const page = await pageServerRunOf(toolName, parsedArgs, liveCtx)
   const taken = page !== null && 'taken' in page ? page.taken : null
   const stays = page !== null && 'settled' in page ? page : null
+  const isHere = (getSessionWorkspaceBridge(liveCtx.sessionId)?.kind ?? 'local') === 'local'
+  // Where nobody brings the outcome of a command into the chat later, its time limit ends it.
+  const runsOn = toolName === 'run_shell' && stays === null && isHere && liveCtx.backgroundJobs !== undefined && isWokenAfterCommands(liveCtx.sessionId)
+  const life = runsOn || (stays !== null && isHere) ? newCommandLife() : undefined
   const runSandboxed = async (jobSignal: AbortSignal): Promise<DirectToolExecutionOutput> => {
     if (taken !== null) { return { text: taken, isError: true } }
     const out = await executeDirectSandboxedTool(toolName, parsedArgs, {
       ...liveCtx,
       staysOpen: stays !== null,
+      life,
       signal: jobSignal,
       webAccessPolicy: postWaitWebPolicy,
       governancePolicy,
@@ -250,6 +258,8 @@ export async function dispatchDirectSandboxedToolCall(args: {
     ctx: liveCtx,
     ...(defaultExternalLabel ? { defaultUntrustedSourceLabel: defaultExternalLabel } : {}),
     stays,
+    life,
+    ...(runsOn ? { waitsMs: shellWaitMs(Number(parsedArgs.timeout_ms ?? Number.NaN)) } : {}),
     emitToolRow,
     execute: invokeSandboxed,
     onBackgroundSettled: async (job, result) => {

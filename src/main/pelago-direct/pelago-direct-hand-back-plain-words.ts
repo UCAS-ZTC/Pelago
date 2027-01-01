@@ -6,6 +6,7 @@ import { showsKey, storesKey } from './pelago-direct-owner-asked-command'
 import { allLookFolders, type DirectReadScope } from './pelago-direct-plain-read'
 import { sqliteNeedsAnswer } from './pelago-direct-program-classes'
 import { EMPLOYEE_MEMORY_PATH_RE } from './pelago-direct-script-boundary'
+import { letGoOf, runsOnByItself } from './pelago-direct-start-apart'
 import { unplainServerPart } from './pelago-direct-server-looks'
 import { isUnsafeShellSearch } from './pelago-direct-shell-search'
 
@@ -87,6 +88,12 @@ export const plainWordRows = (passwords: { what: string; how: string }): readonl
   {
     when: ({ command }) => showsKey(command) && !storesKey(command.trim()),
     ...passwords
+  },
+  {
+    when: ({ command }) => letGoOf(command) !== null,
+    what: 'It starts a program and lets go of it, so that nobody could see how it goes or end it.',
+    how: ({ command, commands, scope }) =>
+      `${runsOnByItself(letGoOf(command)!, scope.agent)}${commands.length > 1 ? ' Give the other steps by themselves.' : ''}`
   },
   {
     when: ({ command }) => /^\s*git\s+config\s+(?:--\w+\s+)*(?:--list|-l)\b/.test(command),

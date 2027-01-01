@@ -161,14 +161,14 @@ export const PELAGO_DIRECT_TOOLS: readonly ModelFabricIrTool[] = [
   {
     name: 'run_shell',
     description:
-      'Run a shell command inside the workspace directory with a bounded timeout. In default Ask mode, arbitrary shell commands pause the whole turn waiting for manual owner approval—do NOT use run_shell for ls/dir/find/tree/cat/head/date/pwd or probing parent folders; always use list_files, read_file, and grep instead. Do NOT run a script to check, re-read, or count pages, words, characters, or Excel formulas: read_file and Office write tools already report them. When invoking governed `pelago bot ...` commands, run ONE single standalone command per call (never chain with `&&`, `;`, or `|`, and avoid double quotes inside single quotes—save rich/structured outputs into shared deliverable files instead).',
+      'Run a shell command inside the workspace directory. In default Ask mode, arbitrary shell commands pause the whole turn waiting for manual owner approval—do NOT use run_shell for ls/dir/find/tree/cat/head/date/pwd or probing parent folders; always use list_files, read_file, and grep instead. Do NOT run a script to check, re-read, or count pages, words, characters, or Excel formulas: read_file and Office write tools already report them. When invoking governed `pelago bot ...` commands, run ONE single standalone command per call (never chain with `&&`, `;`, or `|`, and avoid double quotes inside single quotes—save rich/structured outputs into shared deliverable files instead).',
     inputSchema: {
       type: 'object',
       properties: {
         command: { type: 'string', description: 'Shell command string to execute.' },
         purpose: { type: 'string', description: 'One short sentence in the language of the user: what this command does for them and why it is needed, without technical words. Whoever is asked to approve the command reads it first.' },
         cwd: { type: 'string', description: 'Optional relative working subdirectory.' },
-        timeout_ms: { type: 'integer', description: 'Timeout in ms (default 30000, max 300000).' }
+        timeout_ms: { type: 'integer', description: 'How long to wait for it here, in ms (default 30000, max 300000). In an employee\'s chat a command that takes longer is not ended: it runs on in the background and its outcome comes into the chat by itself. Elsewhere it is ended then.' }
       },
       required: ['command', 'purpose']
     }
