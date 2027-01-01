@@ -50,6 +50,7 @@ import {
 import { isEntranceCall, isUselessWait, WAIT_COMMAND_REFUSAL } from './employee-entrance-calls'
 import { sharedFilesOf } from './employee-shared-file-guard'
 import { isRepeatOfTurn } from './employee-repeats'
+import { typedStartRefusal } from './employee-typed-programs'
 import { wasGivenBefore, withApprovalMeta, withInstalledTools } from './employee-standing-yes'
 import type { EmployeeSession } from './employee-tool-context'
 
@@ -183,9 +184,8 @@ export function createEmployeeActionDesk(ports: EmployeeActionDeskPorts): Employ
     if (employee.bot.paused) {
       return refuse(PAUSED_EMPLOYEE_TOOL_REASON)
     }
-    if (isRepeatOfTurn(request)) {
-      return refuse(REPEAT_REFUSAL)
-    }
+    const turnedBack = typedStartRefusal(request) ?? (isRepeatOfTurn(request) ? REPEAT_REFUSAL : null)
+    if (turnedBack) { return refuse(turnedBack) }
     const ctx = await ports.context(employee, request)
     const governancePolicy =
       (await ctx.pelagoDirectCollab?.readGovernancePolicy().catch(() => null)) ?? 'approval'

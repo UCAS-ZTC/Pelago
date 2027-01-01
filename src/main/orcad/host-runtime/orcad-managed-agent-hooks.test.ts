@@ -59,6 +59,8 @@ describe('startOrcadManagedAgentHooks MCP external-agent gate', () => {
     const handle = startOrcadManagedAgentHooks(
       {
         getSettings: () => settings,
+        getBots: () => [],
+        onBotsChanged: () => () => undefined,
         onSettingsChanged: (listener) => {
           listeners.add(listener)
           return () => listeners.delete(listener)

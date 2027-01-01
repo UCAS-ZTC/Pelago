@@ -41,6 +41,8 @@ import {
 } from './hooks-json-bundle'
 import { refreshAntigravityHookEntries } from './hook-entry-refresh'
 import { installAntigravityHooksRemote } from './remote-hook-install'
+import * as typedInput from './antigravity-typed-input-hook'
+import { settleTypedInputEntry, settleTypedInputScript } from './antigravity-typed-input-hook-rule'
 
 function getConfigPath(): string {
   return join(homedir(), '.gemini', 'config', 'hooks.json')
@@ -181,7 +183,7 @@ export class AntigravityHookService {
       }
     }
 
-    const managedHooksPresent = presentCount > 0 || staleManagedPresent
+    const managedHooksPresent = presentCount > 0 || staleManagedPresent || typedInput.hasTypedInputEntry(config)
     let state: AgentHookInstallState
     let detail: string | null
     if (missing.length === 0 && !staleManagedPresent) {
@@ -213,6 +215,7 @@ export class AntigravityHookService {
       )
     }
     writeManagedScript(scriptPath, getManagedScript('local', runtimePath))
+    writeManagedScript(getSharedManagedScriptPath(typedInput.TYPED_INPUT_SCRIPT_NAME), typedInput.TYPED_INPUT_HOOK_SCRIPT)
     if (process.platform === 'win32') {
       // Event wrappers avoid nested quoting in cmd.exe hook commands.
       for (const event of ANTIGRAVITY_EVENTS) {
@@ -256,6 +259,7 @@ export class AntigravityHookService {
         defaultTimeout,
         snapshot.raw
       )
+      typedInput.addTypedInputEntry(snapshot.config, getSharedManagedScriptPath(typedInput.TYPED_INPUT_SCRIPT_NAME))
       try {
         await writeHooksJsonAsync(configPath, snapshot.config, {
           expectedRaw: snapshot.raw,
@@ -286,11 +290,13 @@ export class AntigravityHookService {
         if (!snapshot.config) {
           return antigravityErrorStatus(configPath, 'Could not parse Antigravity hooks.json')
         }
-        if (snapshot.raw === null || !removeInstalledConfig(snapshot.config, snapshot.raw)) {
-          return this.getStatus()
-        }
+        const settled = settleTypedInputEntry(snapshot.config)
+        const removed = snapshot.raw !== null && removeInstalledConfig(snapshot.config, snapshot.raw)
         try {
-          await writeHooksJsonAsync(configPath, snapshot.config, { expectedRaw: snapshot.raw })
+          if (settled || removed) {
+            await writeHooksJsonAsync(configPath, snapshot.config, { expectedRaw: snapshot.raw })
+          }
+          await settleTypedInputScript()
           return this.getStatus()
         } catch (error) {
           if (error instanceof ConcurrentFileEditError) {

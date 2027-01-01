@@ -69,6 +69,8 @@ import {
 } from './antigravity-cli-settings'
 import { resolveAntigravityProcessCwd } from './antigravity-process-cwd'
 import { publishAntigravitySessionToolEnv } from './antigravity-session-tool-env'
+import { TYPED_INPUT_HOOK_ENV } from './antigravity-typed-input-hook'
+import { typedInputHookWritten } from './antigravity-typed-input-hook-rule'
 
 // Chats and terminals share agy's conversation store when a chat runs the host's `agy acp`. A bare
 // `-c` is not refused: managed chats live elsewhere, so it would block agy for every Chat user.
@@ -153,7 +155,7 @@ const ANTIGRAVITY_AGY_LAUNCH_SPEC = {
   ownPermissionGrantsFullAccess: (env) => antigravityOwnPermissionGrantsFullAccess(env),
   // Match terminal and quota launches: a background updater steals focus on Windows (#27390)
   // and can replace agy mid-probe.
-  env: { AGY_CLI_DISABLE_AUTO_UPDATE: 'true' },
+  env: { AGY_CLI_DISABLE_AUTO_UPDATE: 'true', ...TYPED_INPUT_HOOK_ENV },
   processCwd: ({ cwd, env }) => resolveAntigravityProcessCwd(cwd, env),
   readsAntigravityChatAuth: true,
   scrubEnvironment: (env, inherited, auth) =>
@@ -192,10 +194,12 @@ const ANTIGRAVITY_AGY_LAUNCH_SPEC = {
     },
     // An agy still on a previous account may have written its login back over the selected one
     // (#50100); API-key and Agent Platform overrides verify their credentials without touching it.
-    prepare: (env, config, _assertCurrent, purpose) =>
-      savedChatAuthOverridesAgyHost(config)
+    prepare: async (env, config, _assertCurrent, purpose) => {
+      await typedInputHookWritten()
+      return savedChatAuthOverridesAgyHost(config)
         ? prepareAntigravityOverrideAuth(env, config, purpose)
         : restoreSelectedAntigravityAccount(env)
+    }
   },
   minimumVersions: [ANTIGRAVITY_HOST_ACP_MINIMUM_VERSION],
   installDirectories: ({ env, homePath }) => [
