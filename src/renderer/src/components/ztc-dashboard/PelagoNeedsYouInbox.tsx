@@ -125,14 +125,16 @@ export function PelagoNeedsYouInbox({
     shown?.kind === 'delegation' ? (
       <PelagoDelegationResultDialog
         key={shown.id}
-        item={shown.delegation}
+        item={delegationActions.newestOf(shown.delegation)}
         assigneeName={
           bots.find((bot) => bot.id === shown.delegation.assigneeBotId)?.name ??
           shown.delegation.assigneeBotId
         }
         target={target}
         busy={delegationActions.busyIds.has(shown.delegation.delegationId)}
-        onAction={(action, feedback) => delegationActions.act(shown.delegation, action, feedback)}
+        onAction={(action, feedback) =>
+          delegationActions.act(delegationActions.newestOf(shown.delegation), action, feedback)
+        }
         onCodeAccepted={() => void onRefreshOrg()}
         onOpenOrganization={() => {
           setDetailsId(null)

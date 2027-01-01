@@ -2,6 +2,7 @@
 import type { Bot } from '../../../shared/bot-types'
 import { runKeyedSerializedOperation } from '../../../shared/concurrency/keyed-serialized-operations'
 import type { PelagoDelegationRecord } from '../../../shared/ztc-bots/pelago-delegation-contract'
+import { delegationReportVersion } from '../../../shared/ztc-bots/pelago-delegation-correction'
 import type { PelagoDepartmentRecord } from '../../../shared/ztc-bots/pelago-department-schema'
 import { callsPelagoTools } from '../ztc-shared/pelago-calls-tools'
 import {
@@ -70,6 +71,7 @@ export async function persistOverflowSummaries(
         issuerBot: item.issuerBotId ? (botById.get(item.issuerBotId) ?? null) : null,
         departments,
         fullText: text,
+        version: delegationReportVersion(item),
         botsRoot: deps.botsRoot,
         vaultSecrets
       })
@@ -80,7 +82,7 @@ export async function persistOverflowSummaries(
         fullReportPath: persistedPath
       })
       await Promise.resolve(
-        store.updateDelegation(item.delegationId, { resultJson: nextResultJson }, now)
+        store.updateDelegation(item.delegationId, { resultJson: nextResultJson }, now, undefined, delegationReportVersion(item))
       ).catch(() => null)
       return { ...item, resultJson: nextResultJson }
     })

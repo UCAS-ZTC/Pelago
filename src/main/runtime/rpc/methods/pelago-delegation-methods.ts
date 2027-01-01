@@ -8,6 +8,7 @@ import {
 } from '../../../../shared/ztc-bots/pelago-delegation-contract'
 import { isOrgAncestor } from '../../../../shared/ztc-bots/pelago-org-tree'
 import { botTurnFor } from '../../../bots/bot-turn-for'
+import { DelegationReportCorrectedError } from '../../../bots/pelago-org/pelago-delegation-accept-seen'
 import { enrichDelegationReportResult } from '../../../bots/pelago-org/pelago-delegation-report-enrichment'
 import { enrichDelegationsWithLiveProgress } from '../../../bots/pelago-org/pelago-delegation-live-progress'
 import {
@@ -146,7 +147,8 @@ export const PELAGO_DELEGATION_METHODS = [
           callerSessionId: verifiedSessionId,
           delegationId: params.delegationId,
           summary: params.summary,
-          result: enrichedResult
+          result: enrichedResult,
+          correctionNote: params.correctionNote
         })
         return { delegation }
       } catch (error) {
@@ -231,13 +233,17 @@ export const PELAGO_DELEGATION_METHODS = [
           delegationId: params.delegationId!,
           action: params.action,
           feedback: params.feedback,
-          note: params.note
+          note: params.note,
+          reportVersion: params.reportVersion
         })
         if (params.action === 'reject' && delegation.status === 'in_progress') {
           context.runtime.pelagoOrg.armStallWatchdog()
         }
         return { delegation }
       } catch (error) {
+        if (error instanceof DelegationReportCorrectedError) {
+          throw error
+        }
         throw new InvalidArgumentError(error instanceof Error ? error.message : String(error))
       }
     }

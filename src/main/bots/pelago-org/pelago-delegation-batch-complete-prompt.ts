@@ -3,6 +3,7 @@ import { fenceQuotedText, inlineUntrusted } from '../../../shared/quoted-text-fe
 import type { PelagoDelegationRecord } from '../../../shared/ztc-bots/pelago-delegation-contract'
 import { BOT_ORCA_CLI } from '../bot-preamble'
 import { formatCodeDeliveryPromptLines } from './pelago-code-delivery-summary'
+import { correctedRowLines } from './pelago-delegation-correction-prompts'
 import {
   DELEGATION_BATCH_INLINE_SUMMARY_CHARS,
   parseDelegationDeliverables
@@ -153,6 +154,7 @@ export function buildPelagoBatchCompletePrompt(
     return [
       `- **${item.delegationId}** (${who} · ${tag}): ${inlineUntrusted(item.title)}`,
       fenceQuotedText(bodyText),
+      ...(item.status === 'submitted' ? correctedRowLines(item, Boolean(options?.useNativeCollabTools)) : []),
       ...refLines
     ].join('\n')
   })

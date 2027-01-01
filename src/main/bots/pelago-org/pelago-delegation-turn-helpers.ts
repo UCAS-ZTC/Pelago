@@ -2,6 +2,7 @@
 import type { Bot } from '../../../shared/bot-types'
 import type { PelagoCodeDeliverySummary } from '../../../shared/ztc-bots/pelago-code-delivery-contract'
 import type { PelagoDelegationRecord } from '../../../shared/ztc-bots/pelago-delegation-contract'
+import { delegationReportVersion } from '../../../shared/ztc-bots/pelago-delegation-correction'
 import { botHomeFolder } from '../bot-home'
 import { BOT_ORCA_CLI } from '../bot-preamble'
 import {
@@ -112,6 +113,8 @@ export async function maybePersistFullDelegationReport(
     issuerBot,
     departments,
     fullText,
+    // What is handed in already stays; this report comes after it.
+    version: delegationReportVersion(record) + (record.status === 'submitted' ? 1 : 0),
     botsRoot: deps.botsRoot,
     vaultSecrets
   })

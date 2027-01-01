@@ -10,6 +10,7 @@ import {
 import type { ZtcEvidenceRef } from '../../../../shared/ztc-bots/pelago-verified-artifact-contract'
 import { isBotAgent } from '../../../../shared/bot-types'
 import { botAgentLabel } from '../bots/bot-presentation'
+import { PelagoCorrectedReportMark } from './PelagoCorrectedReportMark'
 import { PelagoDelegationDeliverablesStrip } from './PelagoDelegationDeliverablesStrip'
 import { formatLocalizedDelegationNote } from './pelago-delegation-localized-messages'
 
@@ -56,6 +57,7 @@ export function PelagoDelegationReport({
 
   return (
     <>
+      <PelagoCorrectedReportMark item={item} expanded={expanded} canOpenLocalFile={canOpenLocalFile} />
       {summary && expanded ? (
         <CommentMarkdown
           content={summary}

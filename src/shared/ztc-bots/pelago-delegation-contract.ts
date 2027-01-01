@@ -94,7 +94,11 @@ export type PelagoDelegationRevisionEntry = {
   feedback: string | null
   sessionId?: string | null
   settledAt?: number | null
-  rejectedAt: number
+  rejectedAt?: number
+  /** Set when the employee replaced this report before anybody accepted it; see `pelago-delegation-correction.ts`. */
+  correctedAt?: number
+  /** What the report that took its place changed, in the employee's words. */
+  changeNote?: string
 }
 
 export type PelagoDelegationReviewWatchState = {
@@ -151,6 +155,8 @@ export type PelagoDelegationRecord = {
   waitingPausedMs?: number
   waitingStartedAt?: number | null
   liveProgress?: PelagoDelegationLiveProgress | null
+  /** Only on the answer to a report that was handed in again: what became of it, for the employee. */
+  reportReceipt?: { outcome: 'corrected' | 'unchanged'; message: string }
 }
 
 export const PelagoDelegationDispatchParams = lazyZodSchema(() =>
@@ -212,6 +218,7 @@ export const PelagoDelegationReportParams = lazyZodSchema(() =>
       .max(20)
       .optional(),
     checks: z.array(z.string().max(4_000)).max(50).optional(),
+    correctionNote: z.string().trim().max(1_000).optional(),
     ...pelagoBotCallerFields()
   })
 )
@@ -235,6 +242,7 @@ export type PelagoDelegationBatchSkipReason =
   | 'canceled'
   | 'escalated'
   | 'stalled'
+  | 'report_corrected'
   | 'state_changed'
 
 export type PelagoDelegationBatchSkippedItem = {
@@ -260,6 +268,8 @@ export const PelagoDelegationActionParams = lazyZodSchema(() =>
       action: z.enum(['accept', 'reject', 'cancel']),
       feedback: z.string().trim().max(8_000).optional(),
       note: z.string().trim().max(1_000).optional(),
+      /** The version the caller looked at; needed to accept a report that was corrected. */
+      reportVersion: z.number().int().min(1).max(10_000).optional(),
       ...pelagoBotCallerFields()
     })
     .refine(

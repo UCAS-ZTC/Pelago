@@ -17,6 +17,7 @@ import {
   parseDelegationResultObject,
   stripReservedDelegationResultFields
 } from './pelago-delegation-deliverables'
+import { assertTakesReport, handInReportAgain } from './pelago-delegation-correction'
 import { takeAnswerBehindTurn } from './pelago-delegation-answer-behind-turn'
 import { applySubtreeDeliverableRollupToResult } from './pelago-delegation-rollup'
 import {
@@ -64,15 +65,7 @@ export async function reportPelagoDelegationLocked(
   if (input.callerBot && record.assigneeBotId !== input.callerBot.id) {
     throw new Error(`Delegation ${record.delegationId} is assigned to another bot.`)
   }
-  const replacedAutoCaptured = record.status === 'submitted' && record.autoCaptured
-  const allowedStatuses = replacedAutoCaptured
-    ? [...REPORTABLE_DELEGATION_STATUSES, 'submitted' as const]
-    : REPORTABLE_DELEGATION_STATUSES
-  if (!allowedStatuses.includes(record.status)) {
-    throw new Error(
-      `Delegation ${record.delegationId} is already in status "${record.status}" and cannot accept a new report.`
-    )
-  }
+  assertTakesReport(deps.listBots(), record, input.callerBot)
   const vaultSecrets = deps.collectVaultSecrets
     ? await deps.collectVaultSecrets().catch(() => [])
     : []
@@ -111,18 +104,25 @@ export async function reportPelagoDelegationLocked(
     deps, record, callerBot: input.callerBot, now, vaultSecrets, resultPayload,
     explicitDeliverablePaths: input.deliverablePaths, explicitChecks: input.checks, revisionEpoch
   })
+  const isHandedIn = record.status === 'submitted'
+  const handInAgain = async (): Promise<PelagoDelegationRecord> => {
+    const again = await handInReportAgain({ deps, record, callerBot: input.callerBot, summary: safeSummary, resultPayload, changeNote: input.correctionNote, vaultSecrets, now })
+    if (record.assigneeSessionId && input.callerSessionId === record.assigneeSessionId) { reportedMidTurnSessions.add(record.assigneeSessionId) }
+    return again
+  }
+  // A correction is always looked at, even where the first report needed no check.
+  if (isHandedIn && !record.autoCaptured) { return handInAgain() }
   const persistedPath = await maybePersistFullDelegationReport(deps, record, safeSummary, vaultSecrets)
   if (persistedPath) {
     resultPayload = { ...resultPayload, fullReportPath: persistedPath }
   }
-  const skipped = await maybeAcceptDelegationWithReviewSkipGrant({ deps, record, summary: safeSummary, resultPayload, autoCaptured: false, deliverySessionId, allowedStatuses, now })
+  const skipped = await maybeAcceptDelegationWithReviewSkipGrant({ deps, record, summary: safeSummary, resultPayload, autoCaptured: false, deliverySessionId, allowedStatuses: isHandedIn ? ['submitted'] : REPORTABLE_DELEGATION_STATUSES, now })
   if (skipped) {
     await closeAndWithdrawDelegationQuestions(deps, skipped.delegationId, 'closed', 'delegation_settled', now)
     if (record.assigneeSessionId && input.callerSessionId === record.assigneeSessionId) { reportedMidTurnSessions.add(record.assigneeSessionId) }
     return skipped
   }
-  const resetInterim =
-    replacedAutoCaptured && record.notifyPolicy === 'batch_all' && record.batchNotifiedAt === null
+  if (isHandedIn) { return handInAgain() }
   const updated = await store.updateDelegation(
     record.delegationId,
     {
@@ -131,15 +131,12 @@ export async function reportPelagoDelegationLocked(
       summary: safeSummary,
       resultJson: resultPayload ? JSON.stringify(resultPayload) : null,
       ...(record.status === 'failed' ? { lastError: null } : {}),
-      ...(resetInterim ? { interimNotifiedRevision: null } : {}),
       settledAt: now,
       lastActivityAt: now,
       reviewWatchJson: null
     },
     now,
-    // What the host wrote down when a turn ended is a note, not the employee's report: the report takes its place
-    // until the superior has answered.
-    allowedStatuses
+    REPORTABLE_DELEGATION_STATUSES
   )
   if (!updated) {
     throw new Error(
@@ -170,7 +167,6 @@ export async function reportPelagoDelegationLocked(
   })
   await notifySuperiorOnDelegationSettlement(deps, updated, now, {
     previousStatus: record.status,
-    replacedAutoCaptured,
     wasBatchNotifiedBefore: record.batchNotifiedAt !== null
   })
   return updated

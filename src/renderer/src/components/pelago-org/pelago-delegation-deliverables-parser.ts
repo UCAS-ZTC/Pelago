@@ -134,5 +134,5 @@ export function deliverableFilesOf(parsed: ParsedDelegationUiDeliverables): stri
 
 export function isServerPersistedFullReportPath(filePath: string): boolean {
   const normalized = filePath.replace(/\\/g, '/').toLowerCase()
-  return normalized.includes('/deliverables/delegations/') && normalized.endsWith('-report.md')
+  return normalized.includes('/deliverables/delegations/') && /-report(?:-\d+)?\.md$/.test(normalized)
 }

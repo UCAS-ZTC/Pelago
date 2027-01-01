@@ -1,5 +1,5 @@
 // The promise of the capsule, "you will be told when it is done": a quiet notice, and the result one click away.
-import { Suspense, useEffect, useMemo, useState } from 'react'
+import { Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { lazyWithRetry } from '@/app-shell/startup/lazy-with-retry'
 import { useOwnerWaiting, refreshOwnerWaiting } from '@/components/ztc-dashboard/pelago-owner-waiting-store'
@@ -10,6 +10,7 @@ import { useLiveBotHosts } from '@/lib/bot-hosts'
 import { useAppStore } from '@/store/index'
 import type { ExecutionHostId } from '../../../../shared/execution-host/execution-host'
 import type { PelagoDelegationRecord } from '../../../../shared/ztc-bots/pelago-delegation-contract'
+import { firstHandedInAt } from '../../../../shared/ztc-bots/pelago-delegation-correction'
 import type { PelagoOrgRpcTarget } from './pelago-org-client'
 import { requestPelagoOrgRailNavigation } from './pelago-org-rail-navigation'
 import { showHeldTaskResultNotices, syncTaskResultNotices } from './pelago-task-result-notices'
@@ -44,11 +45,11 @@ function OpenedResult({
   return (
     <Suspense fallback={null}>
       <LazyResultDialog
-        item={task}
+        item={actions.newestOf(task)}
         assigneeName={nameOf(hostId, task.assigneeBotId)}
         target={target}
         busy={actions.busyIds.has(task.delegationId)}
-        onAction={(action, feedback) => actions.act(task, action, feedback)}
+        onAction={(action, feedback) => actions.act(actions.newestOf(task), action, feedback)}
         onCodeAccepted={() => void refreshOwnerWaiting(hostId)}
         onOpenOrganization={() => {
           onClose()
@@ -73,6 +74,10 @@ export function PelagoTaskResultNotice(): React.JSX.Element | null {
   const { value } = useOwnerWaiting(selectedHostId, host?.target, host !== undefined)
   const [opened, setOpened] = useState<PelagoDelegationRecord | null>(null)
   const results = value?.waiting?.results
+  const newestResults = useRef(results)
+  useEffect(() => {
+    newestResults.current = results
+  }, [results])
   const given = useMemo(
     () =>
       results
@@ -80,7 +85,8 @@ export function PelagoTaskResultNotice(): React.JSX.Element | null {
         .map((task) => ({
           delegationId: task.delegationId,
           sessionId: task.assigneeSessionId,
-          handedInAt: task.settledAt ?? task.updatedAt,
+          // A correction is no second notice.
+          handedInAt: firstHandedInAt(task),
           task
         })),
     [results]
@@ -102,7 +108,12 @@ export function PelagoTaskResultNotice(): React.JSX.Element | null {
           closeButton: true,
           action: {
             label: t('pelago.taskDone.open', 'See result'),
-            onClick: () => setOpened(task)
+            // The notice may stand there while the employee corrects the report.
+            onClick: () =>
+              setOpened(
+                newestResults.current?.find((entry) => entry.delegationId === task.delegationId) ??
+                  task
+              )
           }
         }
       )

@@ -45,21 +45,19 @@ function delegationSharedFilesMatch(del: PelagoDelegationRecord, absPath: string
   )
 }
 
-function delegationDeliverablesMatch(del: PelagoDelegationRecord, absPath: string): boolean {
-  const parsed = parseDelegationDeliverables(del.resultJson)
-  if (
-    parsed.deliverablePaths.some((p) => sameNormalizedPath(p, absPath)) ||
-    (parsed.fullReportPath !== null && sameNormalizedPath(parsed.fullReportPath, absPath))
-  ) {
-    return true
-  }
-  return (del.revisionHistory ?? []).some((rev) => {
-    const revParsed = parseDelegationDeliverables(rev.resultJson)
-    return (
-      revParsed.deliverablePaths.some((p) => sameNormalizedPath(p, absPath)) ||
-      (revParsed.fullReportPath !== null && sameNormalizedPath(revParsed.fullReportPath, absPath))
-    )
-  })
+/** Whether this task's reports name the file as its work: the one that stands and those that were sent back. A file
+ *  that only a corrected report named was taken back by the employee. What Pelago saved of a long report stays. */
+export function delegationDeliverablesMatch(del: PelagoDelegationRecord, absPath: string): boolean {
+  return [{ resultJson: del.resultJson, correctedAt: undefined }, ...(del.revisionHistory ?? [])].some(
+    (report) => {
+      const { deliverablePaths, fullReportPath } = parseDelegationDeliverables(report.resultJson)
+      return (
+        (fullReportPath !== null && sameNormalizedPath(fullReportPath, absPath)) ||
+        (report.correctedAt === undefined &&
+          deliverablePaths.some((path) => sameNormalizedPath(path, absPath)))
+      )
+    }
+  )
 }
 
 function delegationReferencesFile(del: PelagoDelegationRecord, absPath: string): boolean {
@@ -70,14 +68,51 @@ function delegationReferencesFile(del: PelagoDelegationRecord, absPath: string):
   )
 }
 
-function delegationProducedFile(
+/** Whether `del` is `taskId` or was handed out below it. */
+function isWithinTask(
+  del: PelagoDelegationRecord,
+  taskId: string,
+  byId: ReadonlyMap<string, PelagoDelegationRecord>
+): boolean {
+  let current: PelagoDelegationRecord | undefined = del
+  for (let depth = 0; current && depth < MAX_ANCESTOR_DEPTH; depth += 1) {
+    if (current.delegationId === taskId) {
+      return true
+    }
+    current = current.parentDelegationId ? byId.get(current.parentDelegationId) : undefined
+  }
+  return false
+}
+
+/** The records say that an employee with no part in this task wrote what stands there: naming it in a report does not
+ *  make it the task's work. */
+function isWorkOfAnotherTask(
   del: PelagoDelegationRecord,
   author: SharedFileAuthorInfo,
-  absPath: string
+  byId: ReadonlyMap<string, PelagoDelegationRecord>
 ): boolean {
+  if (author.source !== 'audit' || author.botId === null || author.botId === del.assigneeBotId) {
+    return false
+  }
+  if (author.delegationId !== null) {
+    const writtenFor = byId.get(author.delegationId)
+    return !writtenFor || !isWithinTask(writtenFor, del.delegationId, byId)
+  }
+  return ![...byId.values()].some(
+    (other) => other.assigneeBotId === author.botId && isWithinTask(other, del.delegationId, byId)
+  )
+}
+
+function delegationProducedFile(
+  del: PelagoDelegationRecord,
+  input: { author: SharedFileAuthorInfo; absPath: string; isChangedSince?: boolean },
+  byId: ReadonlyMap<string, PelagoDelegationRecord>
+): boolean {
+  const { author, absPath } = input
   return (
     (author.delegationId !== null && author.delegationId === del.delegationId) ||
-    delegationDeliverablesMatch(del, absPath)
+    (delegationDeliverablesMatch(del, absPath) &&
+      (input.isChangedSince === true || !isWorkOfAnotherTask(del, author, byId)))
   )
 }
 
@@ -137,6 +172,8 @@ export function evaluateDelegationOverwriteAllowance(input: {
   sessionId: string
   absPath: string
   author: SharedFileAuthorInfo
+  /** Somebody no record names changed the file after `author`; it may have been this very task, by a script. */
+  isChangedSince?: boolean
   fileMtimeMs: number | null
   activeDelegation: PelagoDelegationRecord | null
   allDelegations: readonly PelagoDelegationRecord[]
@@ -164,7 +201,7 @@ export function evaluateDelegationOverwriteAllowance(input: {
       del.revisionCount > 0 || (del.revisionHistory?.length ?? 0) > 0 || del.status === 'rejected'
     if (
       isRework &&
-      (delegationProducedFile(del, input.author, input.absPath) ||
+      (delegationProducedFile(del, input, byId) ||
         (delegationReferencesFile(del, input.absPath) &&
           (input.author.delegationId === del.delegationId || input.author.botId === input.callerBotId)))
     ) {
@@ -199,7 +236,7 @@ export function evaluateDelegationOverwriteAllowance(input: {
         continue
       }
       const producedByA =
-        delegationProducedFile(delA, input.author, input.absPath) ||
+        delegationProducedFile(delA, input, byId) ||
         (input.author.botId !== null &&
           delA.assigneeBotId === input.author.botId &&
           delegationReferencesFile(delA, input.absPath))

@@ -13,6 +13,7 @@ import {
 } from '../../../shared/automations/unified-run-reason-format'
 import { englishTranslate } from '../../../shared/i18n/english-translate'
 import type { PelagoDelegationRecord } from '../../../shared/ztc-bots/pelago-delegation-contract'
+import { delegationReportCorrection } from '../../../shared/ztc-bots/pelago-delegation-correction'
 import type { ZtcEventRule } from '../../../shared/ztc-events/ztc-event-types'
 import { parseDelegationDeliverables } from '../../bots/pelago-org/pelago-delegation-deliverables'
 import type { ZtcEventDispatchWithContext } from '../../bots/ztc-events/ztc-events-dispatch-keyset'
@@ -128,6 +129,7 @@ export function mapDelegationToUnified(input: {
     durationMs,
     outcome,
     ...(waitingFor ? { waitingFor } : {}),
+    ...(del.status === 'submitted' && delegationReportCorrection(del) ? { isCorrectedReport: true } : {}),
     summary: localizedSummary,
     needsText:
       outcome === 'needs_owner'

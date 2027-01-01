@@ -36,6 +36,13 @@ export const handleBotDelegationAccept: CommandHandler = async ({ flags, client,
   }
   const feedback = getTextOrFileFlag(flags, 'feedback')
   const note = getTextOrFileFlag(flags, 'note')
+  const versionRaw = getOptionalStringFlag(flags, 'report-version')?.trim()
+  if (versionRaw !== undefined && (batchId || !/^[1-9]\d{0,3}$/.test(versionRaw))) {
+    throw new RuntimeClientError(
+      'invalid_argument',
+      '--report-version takes the version number that came with the report, and goes with --id.'
+    )
+  }
   if (batchId) {
     const res = await callBots<{ batch: PelagoDelegationBatchAcceptResult }>(
       client,
@@ -57,6 +64,7 @@ export const handleBotDelegationAccept: CommandHandler = async ({ flags, client,
     {
       delegationId,
       action: 'accept',
+      ...(versionRaw ? { reportVersion: Number.parseInt(versionRaw, 10) } : {}),
       ...(feedback ? { feedback } : {}),
       ...(note ? { note } : {}),
       ...pelagoCliBotCaller()

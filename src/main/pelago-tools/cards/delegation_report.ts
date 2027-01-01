@@ -6,7 +6,7 @@ export const DELEGATION_REPORT_CARD = {
   group: 'collab' as const,
   model: {
     description:
-      'Submit your completed deliverable report upward for an assigned delegation. Prefer this native tool over shell commands.',
+      'Submit your completed deliverable report upward for an assigned delegation. Prefer this native tool over shell commands. Found a mistake after handing in? Report again, complete with all files, before it is accepted: the new report replaces the earlier one.',
     compactDescription: 'Submit your task progress or final deliverable summary to your manager.',
     inputSchema: {
       type: 'object',
@@ -37,6 +37,11 @@ export const DELEGATION_REPORT_CARD = {
           description:
             'Optional VerifiedArtifact IDs (`art_...`) produced by `extract_grounded` or received from subordinates.',
           items: { type: 'string' }
+        },
+        correction_note: {
+          type: 'string',
+          description:
+            'Only when you correct a report you already handed in: one short line on what changed.'
         }
       },
       required: ['summary']

@@ -161,7 +161,14 @@ export function buildHandoffReworkFeedback(
   return combined.slice(0, MAX_REWORK_FEEDBACK_CHARS)
 }
 
-/** Looks up the active delegation bound to `sessionId`, falling back to an unreviewed auto-captured submission. */
+const LATEST_TAKES_A_REPORT: ReadonlySet<PelagoDelegationRecord['status']> = new Set([
+  'submitted',
+  'accepted',
+  'canceled'
+])
+
+/** The active delegation bound to `sessionId`, else its last one: a report handed in again corrects it while nobody has
+ *  accepted it, and is told what to do instead once somebody has. */
 export async function findReportableDelegationBySession(
   store: Pick<PelagoOrgRemote, 'findActiveDelegationBySession' | 'findLatestDelegationBySession'>,
   sessionId: string,
@@ -174,8 +181,7 @@ export async function findReportableDelegationBySession(
   const latest = await store.findLatestDelegationBySession(sessionId)
   if (
     latest &&
-    latest.status === 'submitted' &&
-    latest.autoCaptured &&
+    LATEST_TAKES_A_REPORT.has(latest.status) &&
     (!callerBotId || latest.assigneeBotId === callerBotId)
   ) {
     return latest

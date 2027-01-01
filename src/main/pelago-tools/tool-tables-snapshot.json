@@ -1955,7 +1955,7 @@
         },
         {
           "name": "delegation_report",
-          "description": "Submit your completed deliverable report upward for an assigned delegation. Prefer this native tool over shell commands.",
+          "description": "Submit your completed deliverable report upward for an assigned delegation. Prefer this native tool over shell commands. Found a mistake after handing in? Report again, complete with all files, before it is accepted: the new report replaces the earlier one.",
           "inputSchema": {
             "type": "object",
             "properties": {
@@ -1987,6 +1987,10 @@
                 "items": {
                   "type": "string"
                 }
+              },
+              "correction_note": {
+                "type": "string",
+                "description": "Only when you correct a report you already handed in: one short line on what changed."
               }
             },
             "required": [
@@ -2052,6 +2056,10 @@
               "feedback": {
                 "type": "string",
                 "description": "Rework feedback (required when rejecting) or cancellation reason."
+              },
+              "report_version": {
+                "type": "integer",
+                "description": "Needed to accept a corrected report: the version number that came with the report you looked at."
               }
             },
             "required": [
@@ -5113,6 +5121,9 @@
                   "items": {
                     "type": "string"
                   }
+                },
+                "correction_note": {
+                  "type": "string"
                 }
               },
               "required": [
@@ -5178,6 +5189,9 @@
                 },
                 "feedback": {
                   "type": "string"
+                },
+                "report_version": {
+                  "type": "integer"
                 }
               },
               "required": [
@@ -7388,6 +7402,9 @@
                   "items": {
                     "type": "string"
                   }
+                },
+                "correction_note": {
+                  "type": "string"
                 }
               },
               "required": [

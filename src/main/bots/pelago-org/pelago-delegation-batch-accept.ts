@@ -7,8 +7,10 @@ import type {
   PelagoDelegationRecord,
   PelagoDelegationStatus
 } from '../../../shared/ztc-bots/pelago-delegation-contract'
+import { delegationReportCorrection } from '../../../shared/ztc-bots/pelago-delegation-correction'
 import { effectiveBotAuthority } from '../../../shared/ztc-bots/pelago-org-authority'
 import { isOrgAncestor } from '../../../shared/ztc-bots/pelago-org-tree'
+import { DelegationReportCorrectedError } from './pelago-delegation-accept-seen'
 import { actOnPelagoDelegation } from './pelago-delegation-actions'
 import type { PelagoSupervisorDeps } from './pelago-delegation-supervisor-types'
 
@@ -95,6 +97,10 @@ export async function acceptPelagoDelegationBatch(
       skipped.push({ delegationId: row.delegationId, status: row.status, reasonCode, reason })
       continue
     }
+    // What stood in "Batch Complete" was seen; a correction after it was not.
+    const correction = delegationReportCorrection(row)
+    const reportVersion =
+      correction && correction.correctedAt < (row.batchNotifiedAt ?? 0) ? correction.version : undefined
     try {
       const settled = await withDelegationLock(row.delegationId, () =>
         actOnPelagoDelegation(deps, now(), {
@@ -103,11 +109,21 @@ export async function acceptPelagoDelegationBatch(
           action: 'accept',
           feedback: input.feedback,
           note: input.note,
-          allowedStatuses: ['submitted']
+          allowedStatuses: ['submitted'],
+          reportVersion
         })
       )
       accepted.push(settled)
     } catch (err) {
+      if (err instanceof DelegationReportCorrectedError) {
+        skipped.push({
+          delegationId: row.delegationId,
+          status: err.delegation.status,
+          reasonCode: 'report_corrected',
+          reason: err.message
+        })
+        continue
+      }
       const latest = await deps.store().getDelegation(row.delegationId).catch(() => null)
       if (latest && latest.status !== 'submitted') {
         const { reasonCode, reason } = skipReasonForStatus(latest.status)

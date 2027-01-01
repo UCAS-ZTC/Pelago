@@ -9,8 +9,8 @@ import type { PelagoGovernanceAuditRecord } from '../../../shared/ztc-bots/pelag
 import { isENOENT } from '../../filesystem/local-file-io/filesystem-path-containment'
 import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
 import { windowsFsPath } from '../../wsl/filesystem/wsl-unc-drive-fs-path'
-import { parseDelegationDeliverables } from './pelago-delegation-deliverables'
 import { decodeFileAuditSnapshots, sameNormalizedPath } from './pelago-employee-file-undo-types'
+import { delegationDeliverablesMatch } from './pelago-shared-file-delegation-rules'
 import type { SharedFileAuthorInfo } from './pelago-shared-file-overwrite-rules'
 
 const MAX_LIVE_HASH_BYTES = 100 * 1024 * 1024
@@ -229,20 +229,7 @@ export function resolveAuthorFromDelegations(
 ): SharedFileAuthorInfo | null {
   const sorted = [...delegations].sort((a, b) => (b.settledAt ?? b.updatedAt) - (a.settledAt ?? a.updatedAt))
   for (const del of sorted) {
-    const parsed = parseDelegationDeliverables(del.resultJson)
-    const hitDirect =
-      parsed.deliverablePaths.some((p) => sameNormalizedPath(p, absPath)) ||
-      (parsed.fullReportPath !== null && sameNormalizedPath(parsed.fullReportPath, absPath))
-    const hitRevision =
-      !hitDirect &&
-      (del.revisionHistory ?? []).some((rev) => {
-        const revParsed = parseDelegationDeliverables(rev.resultJson)
-        return (
-          revParsed.deliverablePaths.some((p) => sameNormalizedPath(p, absPath)) ||
-          (revParsed.fullReportPath !== null && sameNormalizedPath(revParsed.fullReportPath, absPath))
-        )
-      })
-    if (!hitDirect && !hitRevision) {
+    if (!delegationDeliverablesMatch(del, absPath)) {
       continue
     }
     return {

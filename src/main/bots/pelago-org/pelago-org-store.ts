@@ -52,6 +52,7 @@ import {
   type PelagoOrgPruneResult
 } from './pelago-org-rows'
 import { listSubmittedReviewCandidateRows } from './pelago-delegation-review-queries'
+import * as correctionQ from './pelago-delegation-correction-queries'
 import * as batchQ from './pelago-delegation-batch-queries'
 import * as sharedFilesQ from './pelago-delegation-shared-files-queries'
 import * as proposalQ from './pelago-proposal-queries'
@@ -214,11 +215,13 @@ export class PelagoOrgStore {
   findActiveDelegationBySession = (id: string) => findActiveDelegationBySessionRow(this.db, id)
   findLatestDelegationBySession = (id: string) => findLatestDelegationBySessionRow(this.db, id)
   findDelegationsForArtifact = (artifactId: string, sessionId?: string | null) => findDelegationsForArtifactRow(this.db, artifactId, sessionId)
-  updateDelegation = (id: string, patch: PelagoDelegationUpdatePatch, now = Date.now(), expected?: readonly PelagoDelegationStatus[]) => this.write(() => {
-    const updated = updateDelegationRow(this.db, id, patch, now, expected)
+  /** With `reportVersion` the change is for that report only; null once another one stands there. */
+  updateDelegation = (id: string, patch: PelagoDelegationUpdatePatch, now = Date.now(), expected?: readonly PelagoDelegationStatus[], reportVersion?: number) => this.write(() => {
+    const updated = reportVersion === undefined ? updateDelegationRow(this.db, id, patch, now, expected) : correctionQ.updateDelegationAtReportVersionRow(this.db, id, patch, now, expected, reportVersion)
     if (updated && updated.settledAt !== null) { this.maybePruneRetention(now) }
     return updated
   })
+  replaceSubmittedReport = (input: correctionQ.ReplaceSubmittedReportInput, now = Date.now()) => this.write(() => correctionQ.replaceSubmittedReportRow(this.db, input, now))
   listDelegations = (filter: { botId?: string; batchId?: string; parentDelegationId?: string; activeOnly?: boolean; limit?: number } = {}) => listDelegationRows(this.db, filter)
   listDelegationsKeyset = (filter: PelagoDelegationsKeysetFilter = {}) => listDelegationsKeysetRows(this.db, filter)
   queryBriefingDelegations = (filter: PelagoBriefingDelegationsFilter) => queryBriefingFinishedDelegationsRow(this.db, filter)

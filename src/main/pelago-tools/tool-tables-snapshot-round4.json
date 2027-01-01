@@ -925,6 +925,9 @@
               "items": {
                 "type": "string"
               }
+            },
+            "correction_note": {
+              "type": "string"
             }
           },
           "required": [
@@ -990,6 +993,9 @@
             },
             "feedback": {
               "type": "string"
+            },
+            "report_version": {
+              "type": "integer"
             }
           },
           "required": [

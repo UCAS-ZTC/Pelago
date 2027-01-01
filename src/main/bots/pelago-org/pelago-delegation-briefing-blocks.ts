@@ -2,6 +2,10 @@
 import { basename } from 'node:path'
 import type { Bot } from '../../../shared/bot-types'
 import type { PelagoDelegationRecord } from '../../../shared/ztc-bots/pelago-delegation-contract'
+import {
+  delegationReportCorrection,
+  reportCorrectionTime
+} from '../../../shared/ztc-bots/pelago-delegation-correction'
 import { pelagoSystemNoteText } from '../../../shared/ztc-bots/pelago-system-note'
 import type { ZtcCardBlock, ZtcMetricItem } from '../../../shared/ztc-cards/ztc-card-types'
 import {
@@ -146,6 +150,13 @@ export function buildBriefingCardBlocks(args: {
       `${t('**Why it was canceled**: ', '**取消原因**：', '**取消原因**：')}${clampBriefingText(note(root.feedback), 600)}`
     )
   } else if ((root.status === 'submitted' || root.status === 'accepted') && root.summary?.trim()) {
+    const correction = delegationReportCorrection(root)
+    if (correction) {
+      const time = reportCorrectionTime(correction.correctedAt)
+      mdParts.push(
+        `**${t(`Corrected · ${time}`, `已更正 · ${time}`, `已更正 · ${time}`)}**${correction.changeNote ? ` — ${escapeMdInline(scrub(correction.changeNote))}` : ''}`
+      )
+    }
     mdParts.push(clampBriefingText(note(root.summary), 1_800))
   } else if (
     (root.status === 'failed' || root.status === 'escalated' || root.status === 'stalled') &&

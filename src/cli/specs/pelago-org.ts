@@ -249,7 +249,7 @@ export const PELAGO_ORG_COMMAND_SPECS: CommandSpec[] = [
     path: ['bot', 'report'],
     summary: 'Report structured completion of an assigned delegation upward to your superior',
     usage:
-      'pelago bot report [--delegation <D-xxx>] (--summary <deliverable> | --summary-file <path>) [--deliverables <path1,path2>] [--checks "a; b" | --checks-file <path>] [--artifacts <art_1,art_2>] [--result-json <json>] [--json]',
+      'pelago bot report [--delegation <D-xxx>] (--summary <deliverable> | --summary-file <path>) [--deliverables <path1,path2>] [--checks "a; b" | --checks-file <path>] [--artifacts <art_1,art_2>] [--correction <what changed>] [--result-json <json>] [--json]',
     allowedFlags: [
       ...GLOBAL_FLAGS,
       'delegation',
@@ -260,7 +260,7 @@ export const PELAGO_ORG_COMMAND_SPECS: CommandSpec[] = [
       'result-json',
       'artifacts',
       'deliverables',
-      'deliverable'
+      'deliverable', 'correction'
     ]
   },
   {
@@ -280,8 +280,8 @@ export const PELAGO_ORG_COMMAND_SPECS: CommandSpec[] = [
   {
     path: ['bot', 'delegation', 'accept'],
     summary: 'Accept a subordinate deliverable (or all reported deliverables you issued in a batch) and close it',
-    usage: 'pelago bot delegation accept (--id <D-xxx> | --batch <id>) [--note <str> | --note-file <path>] [--feedback <str> | --feedback-file <path>] [--json]',
-    allowedFlags: [...GLOBAL_FLAGS, 'id', 'batch', 'note', 'note-file', 'feedback', 'feedback-file']
+    usage: 'pelago bot delegation accept (--id <D-xxx> [--report-version <n>] | --batch <id>) [--note <str> | --note-file <path>] [--feedback <str> | --feedback-file <path>] [--json]',
+    allowedFlags: [...GLOBAL_FLAGS, 'id', 'report-version', 'batch', 'note', 'note-file', 'feedback', 'feedback-file']
   },
   {
     path: ['bot', 'delegation', 'reject'],

@@ -9,6 +9,12 @@ import { useTranslate } from '@/i18n/use-translate'
 import { cn } from '@/lib/class-names'
 import { runWithFinally } from '@/lib/run-with-finally'
 import { actOnPelagoDelegationRpc } from '@/components/pelago-org/pelago-org-client'
+import {
+  cameUnderTheClick,
+  correctedReportOf,
+  reportCorrectedWords,
+  shownCorrectionOf
+} from '@/components/pelago-org/pelago-report-correction'
 import { openWorktreeDiffInEngineeringMode } from '@/pelago-shell/pelago-engineering-review-jump'
 import type { PelagoCodeDeliverySummary } from '../../../../shared/ztc-bots/pelago-code-delivery-contract'
 import type { ZtcCardAction, ZtcCardRecord } from '../../../../shared/ztc-cards/ztc-card-types'
@@ -100,6 +106,11 @@ export function ZtcCardActionButtons({
     if (!action.delegationId || !action.decision) {
       return
     }
+    const shown = action.decision === 'accept' ? shownCorrectionOf(action) : null
+    if (shown && cameUnderTheClick(action.delegationId, shown)) {
+      setFeedback({ text: reportCorrectedWords(t), isError: false })
+      return
+    }
     setBusyId(action.id)
     setFeedback(null)
     await runWithFinally(
@@ -109,7 +120,8 @@ export function ZtcCardActionButtons({
             {
               delegationId: action.delegationId!,
               action: action.decision!,
-              ...(reworkFeedback?.trim() ? { feedback: reworkFeedback.trim() } : {})
+              ...(reworkFeedback?.trim() ? { feedback: reworkFeedback.trim() } : {}),
+              ...(shown ? { reportVersion: shown.version } : {})
             },
             target
           )
@@ -123,6 +135,11 @@ export function ZtcCardActionButtons({
           toast.success(msg)
           onActionCompleted?.()
         } catch (error) {
+          if (correctedReportOf(error)) {
+            setFeedback({ text: reportCorrectedWords(t), isError: false })
+            onActionCompleted?.()
+            return
+          }
           const msg =
             error instanceof Error
               ? error.message

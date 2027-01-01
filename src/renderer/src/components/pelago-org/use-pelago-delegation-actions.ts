@@ -5,6 +5,15 @@ import { useMountedRef } from '@/hooks/useMountedRef'
 import { useTranslate } from '@/i18n/use-translate'
 import { runWithFinally } from '@/lib/run-with-finally'
 import type { PelagoDelegationRecord } from '../../../../shared/ztc-bots/pelago-delegation-contract'
+import {
+  delegationReportCorrection,
+  delegationReportVersion
+} from '../../../../shared/ztc-bots/pelago-delegation-correction'
+import {
+  cameUnderTheClick,
+  correctedReportOf,
+  reportCorrectedWords
+} from './pelago-report-correction'
 import { actOnPelagoDelegationRpc, type PelagoOrgRpcTarget } from './pelago-org-client'
 
 export type PelagoDelegationAction = 'accept' | 'reject' | 'cancel'
@@ -27,6 +36,8 @@ export function usePelagoDelegationActions(
   onChanged: () => Promise<void>
 ): {
   busyIds: ReadonlySet<string>
+  /** The task to show: with the report that stands now, once an acceptance found that one in place of the shown one. */
+  newestOf: (item: PelagoDelegationRecord) => PelagoDelegationRecord
   /** Resolves to true once the host took the action. */
   act: (
     item: PelagoDelegationRecord,
@@ -38,6 +49,13 @@ export function usePelagoDelegationActions(
   const [busyIds, setBusyIds] = useState<ReadonlySet<string>>(() => new Set())
   const busyIdsRef = useRef<Set<string>>(new Set())
   const mountedRef = useMountedRef()
+  const [corrected, setCorrected] = useState<ReadonlyMap<string, PelagoDelegationRecord>>(
+    () => new Map()
+  )
+  const newestOf = (item: PelagoDelegationRecord): PelagoDelegationRecord => {
+    const found = corrected.get(item.delegationId)
+    return found && delegationReportVersion(found) > delegationReportVersion(item) ? found : item
+  }
 
   const act = async (
     item: PelagoDelegationRecord,
@@ -47,6 +65,11 @@ export function usePelagoDelegationActions(
     if (busyIdsRef.current.has(item.delegationId)) {
       return false
     }
+    const shown = delegationReportCorrection(item)
+    if (action === 'accept' && shown && cameUnderTheClick(item.delegationId, shown)) {
+      toast.info(reportCorrectedWords(t))
+      return false
+    }
     busyIdsRef.current.add(item.delegationId)
     setBusyIds(new Set(busyIdsRef.current))
     let done = false
@@ -54,7 +77,12 @@ export function usePelagoDelegationActions(
       async () => {
         try {
           await actOnPelagoDelegationRpc(
-            { delegationId: item.delegationId, action, ...(feedback ? { feedback } : {}) },
+            {
+              delegationId: item.delegationId,
+              action,
+              ...(feedback ? { feedback } : {}),
+              ...(action === 'accept' && shown ? { reportVersion: shown.version } : {})
+            },
             target
           )
           done = true
@@ -69,6 +97,15 @@ export function usePelagoDelegationActions(
           )
           await onChanged()
         } catch (err) {
+          const newest = correctedReportOf(err)
+          if (newest) {
+            if (mountedRef.current) {
+              setCorrected((before) => new Map(before).set(newest.delegationId, newest))
+            }
+            toast.info(reportCorrectedWords(t))
+            await onChanged()
+            return
+          }
           toast.error(
             err instanceof Error ? err.message : t('ztc.org.actionFailed', 'Action failed.')
           )
@@ -84,5 +121,5 @@ export function usePelagoDelegationActions(
     return done
   }
 
-  return { busyIds, act }
+  return { busyIds, newestOf, act }
 }

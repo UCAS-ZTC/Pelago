@@ -90,6 +90,7 @@ export type PelagoDirectCollabServices = PelagoDirectExtraCollabServices & {
       deliverablePaths?: string[]
       checks?: string[]
       artifactIds?: string[]
+      correctionNote?: string
     }
   ) => Promise<Record<string, unknown>>
   escalateDelegation: (
@@ -108,6 +109,7 @@ export type PelagoDirectCollabServices = PelagoDirectExtraCollabServices & {
       action: 'accept' | 'reject' | 'cancel'
       feedback?: string
       note?: string
+      reportVersion?: number
     }
   ) => Promise<Record<string, unknown>>
   /** A manager answers an employee's request that waits for them. */

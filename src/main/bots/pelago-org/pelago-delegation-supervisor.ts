@@ -228,7 +228,7 @@ export class PelagoDelegationSupervisor extends PelagoDelegationSupervisorBase {
   }
 
   /** Explicit subordinate completion report (`orca bot report`). */
-  async report(input: { callerBot: Bot | null; callerSessionId?: string; delegationId?: string; summary: string; result?: Record<string, unknown>; deliverablePaths?: readonly string[]; checks?: readonly string[] }): Promise<PelagoDelegationRecord> {
+  async report(input: { callerBot: Bot | null; callerSessionId?: string; delegationId?: string; summary: string; result?: Record<string, unknown>; deliverablePaths?: readonly string[]; checks?: readonly string[]; correctionNote?: string }): Promise<PelagoDelegationRecord> {
     const store = this.deps.store()
     const lookup = input.delegationId
       ? await store.getDelegation(input.delegationId)

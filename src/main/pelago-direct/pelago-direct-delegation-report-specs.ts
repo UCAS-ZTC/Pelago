@@ -11,7 +11,8 @@ export const REPORT_SPEC: GovernedFlagSpec = {
     '--result-json',
     '--artifacts',
     '--deliverables',
-    '--deliverable'
+    '--deliverable',
+    '--correction'
   ]),
   boolFlags: new Set(['--json'])
 }
@@ -27,7 +28,7 @@ const DELEGATION_SHOW_SPEC: GovernedFlagSpec = {
 }
 
 export const DELEGATION_ACCEPT_SPEC: GovernedFlagSpec = {
-  valueFlags: new Set(['--id', '--delegation', '--batch', '--feedback', '--note']),
+  valueFlags: new Set(['--id', '--delegation', '--batch', '--feedback', '--note', '--report-version']),
   boolFlags: new Set(['--json'])
 }
 

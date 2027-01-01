@@ -215,11 +215,13 @@ export function PelagoBriefingRecentResultsCard({
       {openDelegation ? (
         <PelagoDelegationResultDialog
           key={openDelegation.delegationId}
-          item={openDelegation}
+          item={delegationActions.newestOf(openDelegation)}
           assigneeName={botNameById.get(openDelegation.assigneeBotId) ?? openDelegation.assigneeBotId}
           target={target}
           busy={delegationActions.busyIds.has(openDelegation.delegationId)}
-          onAction={(action, feedback) => delegationActions.act(openDelegation, action, feedback)}
+          onAction={(action, feedback) =>
+            delegationActions.act(delegationActions.newestOf(openDelegation), action, feedback)
+          }
           onCodeAccepted={() => void onRefreshOrg()}
           onOpenOrganization={() => {
             const id = openDelegation.delegationId

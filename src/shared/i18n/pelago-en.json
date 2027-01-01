@@ -4269,7 +4269,12 @@
         "chatSummaryWaiting": "{{count}} waiting for your answer",
         "chatSummaryWorking": "{{count}} in progress",
         "showAllTasks": "Show all ({{count}})",
-        "showFewerTasks": "Show fewer"
+        "showFewerTasks": "Show fewer",
+        "corrected": "Corrected · {{time}}",
+        "correctedShort": "Corrected",
+        "correctedMeanwhile": "This report was just corrected. Here is the new one: look at it, then accept it.",
+        "earlierReport": "Report before the correction · {{time}}",
+        "earlierFiles": "Files named then: {{names}}"
       },
       "role": {
         "chief": "Chief",

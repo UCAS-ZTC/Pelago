@@ -7,6 +7,7 @@ import { BOT_QUIET_MARKER } from '../../../shared/bot-quiet-result'
 import type { Bot } from '../../../shared/bot-types'
 import { fenceQuotedText, inlineUntrusted } from '../../../shared/quoted-text-fence'
 import type { PelagoDelegationRecord } from '../../../shared/ztc-bots/pelago-delegation-contract'
+import { delegationReportCorrection } from '../../../shared/ztc-bots/pelago-delegation-correction'
 import type { PelagoDepartmentRecord } from '../../../shared/ztc-bots/pelago-department-schema'
 import { ancestorBotsOf } from '../../../shared/ztc-bots/pelago-org-tree'
 import type { PelagoSupervisorDeps } from './pelago-delegation-supervisor-types'
@@ -16,6 +17,7 @@ import { canonicalOrcaSessionId } from '../../runtime/orchestration/addressing/s
 import { mintAgentSessionOperationId } from '../../runtime/orchestration/mailbox/structured-pointer/structured-pointer-operation-id'
 import { BOT_ORCA_CLI } from '../bot-preamble'
 import { formatCodeDeliveryPromptLines } from './pelago-code-delivery-summary'
+import { correctedRowLines } from './pelago-delegation-correction-prompts'
 import {
   DELEGATION_BATCH_INLINE_SUMMARY_CHARS,
   parseDelegationDeliverables
@@ -164,13 +166,14 @@ export function buildPelagoBatchInterimReviewPrompt(args: {
       ? `${rawBody.slice(0, DELEGATION_BATCH_INLINE_SUMMARY_CHARS)}\u2026${deliverables.fullReportPath ? `\n(truncated — full report saved at ${deliverables.fullReportPath})` : '\n(truncated)'}`
       : rawBody
     const refLines = formatItemDeliverableLines(item.resultJson)
-    const correctedLine = args.correctedIds?.has(item.delegationId)
+    const correctedLine = args.correctedIds?.has(item.delegationId) && delegationReportCorrection(item)?.replacedHostNote !== false
       ? ['  Note: Formal report replacing the earlier auto-captured summary.']
       : []
     return [
       `- **${item.delegationId}** (${who} \u00b7 ${tag}): ${inlineUntrusted(item.title)}`,
       fenceQuotedText(bodyText),
       ...correctedLine,
+      ...correctedRowLines(item, Boolean(useNativeCollabTools)),
       ...refLines,
       ...formatDeliverableChecksPromptLines({
         delegation: item,

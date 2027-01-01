@@ -5,6 +5,7 @@ import {
   type PelagoDelegationRecord,
   type PelagoDelegationStatus
 } from '../../../shared/ztc-bots/pelago-delegation-contract'
+import { delegationReportCorrection } from '../../../shared/ztc-bots/pelago-delegation-correction'
 import type { PelagoDepartmentRecord } from '../../../shared/ztc-bots/pelago-department-schema'
 import { resolveEscalationTargetBot } from '../../../shared/ztc-bots/pelago-org-tree'
 import { callsPelagoTools } from '../ztc-shared/pelago-calls-tools'
@@ -111,12 +112,18 @@ export async function wakeDelegationSuperior(
       kind === 'auto_captured' ||
       kind === 'late_recovery')
   if (!target.bot) {
-    if (isSubmittedWake) {
+    if (isSubmittedWake && !effectiveDelegation.reviewWatch) {
       await recordInitialFallbackReviewWatch(deps, effectiveDelegation, null, bots, wakeNow)
     }
     return
   }
-  const messageId = buildDelegationWakeMessageId(effectiveDelegation, kind, wakeNow)
+  const correction = kind === 'corrected_report' ? delegationReportCorrection(effectiveDelegation) : null
+  const messageId = buildDelegationWakeMessageId(
+    effectiveDelegation,
+    kind,
+    wakeNow,
+    correction ? `v${correction.version}` : undefined
+  )
   await deps
     .withdrawQueuedDelegationWakes?.(target.bot, target.sessionId, effectiveDelegation.delegationId, {
       keepMessageId: messageId
@@ -146,7 +153,12 @@ export async function wakeDelegationSuperior(
     { messageId },
     [effectiveDelegation]
   )
-  if (isSubmittedWake && target.bot.id !== effectiveDelegation.issuerBotId) {
+  if (
+    isSubmittedWake &&
+    target.bot.id !== effectiveDelegation.issuerBotId &&
+    // A correction passes nobody over a second time.
+    !effectiveDelegation.reviewWatch
+  ) {
     await recordInitialFallbackReviewWatch(deps, effectiveDelegation, target.bot, bots, wakeNow)
   }
 }
@@ -157,7 +169,7 @@ export async function notifySuperiorOnDelegationSettlement(
   now = Date.now(),
   options?: {
     previousStatus?: PelagoDelegationStatus
-    replacedAutoCaptured?: boolean
+    replacesEarlierReport?: boolean
     wasBatchNotifiedBefore?: boolean
   }
 ): Promise<void> {
@@ -178,7 +190,7 @@ export async function notifySuperiorOnDelegationSettlement(
         deps,
         delegation,
         now,
-        options?.replacedAutoCaptured
+        options?.replacesEarlierReport
           ? { correctedIds: new Set([delegation.delegationId]) }
           : undefined
       )
@@ -188,7 +200,7 @@ export async function notifySuperiorOnDelegationSettlement(
       )
       // Skip spurious late_recovery when a concurrent same-ms sibling already included this row in Batch Complete.
       const includedInConcurrentBatch =
-        !options?.replacedAutoCaptured &&
+        !options?.replacesEarlierReport &&
         options?.wasBatchNotifiedBefore === false &&
         fresh?.batchNotifiedAt !== null
       if (includedInConcurrentBatch) {
@@ -197,7 +209,7 @@ export async function notifySuperiorOnDelegationSettlement(
       await wakeDelegationSuperior(
         deps,
         delegation,
-        options?.replacedAutoCaptured ? 'corrected_report' : 'late_recovery',
+        options?.replacesEarlierReport ? 'corrected_report' : 'late_recovery',
         delegation.summary ?? '(no summary)'
       )
     }
@@ -208,7 +220,7 @@ export async function notifySuperiorOnDelegationSettlement(
     delegation,
     delegation.autoCaptured
       ? 'auto_captured'
-      : options?.replacedAutoCaptured
+      : options?.replacesEarlierReport
         ? 'corrected_report'
         : 'reported',
     delegation.summary ?? '(no summary)'
