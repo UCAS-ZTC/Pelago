@@ -47,6 +47,7 @@ const DISPATCH_SPEC: FlagSpec = {
     '--criteria',
     '--batch',
     '--expected-count',
+    '--after',
     '--parent',
     '--notify',
     '--grant',

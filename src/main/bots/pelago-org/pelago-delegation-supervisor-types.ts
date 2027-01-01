@@ -32,6 +32,8 @@ export type PelagoDelegationDispatchInput = {
   batchId?: string
   expectedCount?: number
   parentDelegationId?: string
+  /** Tasks this one builds on, by id or title: it begins with their result as soon as they are handed in. */
+  after?: readonly string[]
   notifyPolicy?: PelagoDelegationNotifyPolicy
   grantScopes?: readonly PelagoDelegationGrantScope[]
   timeoutMinutes?: number

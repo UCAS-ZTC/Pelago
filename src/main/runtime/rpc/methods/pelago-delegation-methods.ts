@@ -98,6 +98,7 @@ export const PELAGO_DELEGATION_METHODS = [
           batchId: params.batchId,
           expectedCount: params.expectedCount,
           parentDelegationId: params.parentDelegationId,
+          after: params.after,
           notifyPolicy: params.notifyPolicy,
           grantScopes: params.grantScopes,
           timeoutMinutes: params.timeoutMinutes,

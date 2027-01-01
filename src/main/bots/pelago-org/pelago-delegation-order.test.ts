@@ -136,7 +136,7 @@ describe('an order on its way down', () => {
     const warned = vi.spyOn(console, 'warn').mockImplementation(() => {})
     const broken = { getDelegation: async () => { throw new Error('busy') }, listDelegations: async () => [] }
     const record = { delegationId: 'd', parentDelegationId: 'p', batchId: null, issuerBotId: 'chief' }
-    expect(await orderContextOf(broken as never, record)).toEqual({ above: [], beside: [], origin: null, changes: [] })
+    expect(await orderContextOf(broken as never, record)).toEqual({ above: [], beside: [], origin: null, changes: [], builtOn: [] })
     expect(warned).toHaveBeenCalled()
   })
 })

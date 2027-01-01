@@ -11,6 +11,7 @@ import { ensureDepartmentAndGroupMetaMigrations } from './pelago-group-meta-quer
 import { PELAGO_ORG_SCHEMA } from './pelago-org-rows'
 import { ensureProposalMigrations } from './pelago-proposal-queries'
 import { ensureStandingPermissionMigrations } from './pelago-standing-permission-queries'
+import { ensureTaskAfterMigrations } from './pelago-task-after-queries'
 import { ensureToolTicketMigrations } from './pelago-tool-ticket-queries'
 
 export function runPelagoOrgMigrations(conn: SyncDatabase, writeFloor: number): void {
@@ -26,4 +27,5 @@ export function runPelagoOrgMigrations(conn: SyncDatabase, writeFloor: number): 
   ensureAutomationEmergencyStopMigration(conn)
   ensureToolTicketMigrations(conn)
   ensureOrderNoteMigrations(conn)
+  ensureTaskAfterMigrations(conn)
 }

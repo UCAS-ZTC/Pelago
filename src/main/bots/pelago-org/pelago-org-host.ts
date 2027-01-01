@@ -237,6 +237,7 @@ export class PelagoOrgHost {
   listDelegations = async (
     filter: { botId?: string; batchId?: string; activeOnly?: boolean; limit?: number } = {}
   ) => ((await this.hasActiveStore()) ? this.store().listDelegations(filter) : [])
+  listTaskWaits = async () => ((await this.hasActiveStore()) ? this.store().listTaskWaits() : [])
   listDelegationQuestions = async (filter: Parameters<PelagoOrgRemote['listDelegationQuestions']>[0] = {}) =>
     (await this.hasActiveStore()) ? this.store().listDelegationQuestions(filter) : []
   getDelegationQuestion = async (questionId: string) =>

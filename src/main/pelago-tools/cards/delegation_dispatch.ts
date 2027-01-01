@@ -12,7 +12,7 @@ export const DELEGATION_DISPATCH_CARD = {
       'Dispatch a supervised directive downward to a subordinate or department (`dept:<Name>`). The order you work from goes along word for word, with its files. Pelago automatically tracks progress and wakes you upon completion, failure, or stall.',
     // Says what the property descriptions say that the short form leaves out.
     compactDescription:
-      'Hand work to an employee below you or `dept:<Name>`. The order you work from goes along word for word, with its files. `body`: what to achieve and why, with what you found out, decided or are unsure of; how to do it is theirs to judge. Parts of one matter: same `batch_id`, `expected_count`, `notify_policy: "batch_all"`. Pelago wakes you when it is done or stuck.',
+      'Hand work to an employee below you or `dept:<Name>`. The order you work from goes along word for word, with its files. `body`: what to achieve and why, with what you found out, decided or are unsure of; how to do it is theirs to judge. `after`: tasks (id or title) this one builds on; it begins by itself with their result and files, so hand out the whole chain at once. Parts of one matter: same `batch_id`, `expected_count`, `notify_policy: "batch_all"`. Pelago wakes you when it is done or stuck.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -41,6 +41,12 @@ export const DELEGATION_DISPATCH_CARD = {
         parent_delegation_id: {
           type: 'string',
           description: 'Optional parent delegation ID (`D-...`) when breaking down a larger directive.'
+        },
+        after: {
+          type: 'array',
+          description:
+            'Tasks you handed out that this one builds on (`D-...` or the exact title). It begins by itself when they are handed in, and their result and files go straight to this employee: hand out the whole chain at once, nobody has to pass anything on.',
+          items: { type: 'string' }
         },
         notify_policy: {
           type: 'string',

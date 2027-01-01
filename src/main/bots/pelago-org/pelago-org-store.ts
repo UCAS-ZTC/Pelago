@@ -64,6 +64,7 @@ import { listDelegationsKeysetRows, type PelagoDelegationsKeysetFilter } from '.
 import { queryBriefingFinishedDelegationsRow, type PelagoBriefingDelegationsFilter } from './pelago-delegation-finished-queries'
 import { readDelegationStateRows, readOwnerWaitingRow, readTaskTallyRows, type OwnerWaitingFilter } from './pelago-owner-waiting-queries'
 import * as toolTicketQ from './pelago-tool-ticket-queries'
+import * as afterQ from './pelago-task-after-queries'
 import { listOrderNoteRows, listOrderRootRows, type OrderNote, saveOrderNoteRow } from './pelago-order-note-queries'
 import { runPelagoOrgMigrations } from './pelago-org-migrations'
 
@@ -267,20 +268,17 @@ export class PelagoOrgStore {
     this.write(() => standingQ.recordStandingPermissionUsesBatch(this.db, updates))
   upsertAutomationGuard = (input: autoGuardQ.AutomationGuardUpsertInput, now = Date.now()) =>
     this.write(() => autoGuardQ.upsertAutomationGuardRow(this.db, input, now))
-  getAutomationGuard = (automationId: string, dayKey: string, kind: autoGuardQ.AutomationGuardKind) =>
-    autoGuardQ.getAutomationGuardRow(this.db, automationId, dayKey, kind)
+  getAutomationGuard = (automationId: string, dayKey: string, kind: autoGuardQ.AutomationGuardKind) => autoGuardQ.getAutomationGuardRow(this.db, automationId, dayKey, kind)
   resolveAutomationGuard = (input: autoGuardQ.AutomationGuardResolveInput, now = Date.now()) =>
     this.write(() => autoGuardQ.resolveAutomationGuardRows(this.db, input, now))
-  listActiveAutomationGuards = (kind?: autoGuardQ.AutomationGuardKind, dayKey?: string) =>
-    autoGuardQ.listActiveAutomationGuardRows(this.db, kind, dayKey)
+  listActiveAutomationGuards = (kind?: autoGuardQ.AutomationGuardKind, dayKey?: string) => autoGuardQ.listActiveAutomationGuardRows(this.db, kind, dayKey)
   setBotDailySchedulePause = (botId: string, dayKey: string, paused: boolean, sourceAutomationId?: string | null, now = Date.now()) =>
     this.write(() => autoGuardQ.setBotDailySchedulePauseRow(this.db, botId, dayKey, paused, sourceAutomationId ?? null, now))
   isBotSchedulePausedForDay = (botId: string, dayKey: string, options?: { timezone?: string; now?: number }) =>
     autoGuardQ.isBotSchedulePausedForDayRow(this.db, botId, dayKey, options)
   enqueueDeferredAutomationEvent = (input: { automationId: string; eventKey: string; eventJson: string; reason: string }, now = Date.now()) =>
     this.write(() => deferredEventsQ.enqueueDeferredAutomationEventRow(this.db, input, now))
-  listPendingDeferredAutomationEvents = (automationId?: string) =>
-    deferredEventsQ.listPendingDeferredAutomationEventRows(this.db, automationId)
+  listPendingDeferredAutomationEvents = (automationId?: string) => deferredEventsQ.listPendingDeferredAutomationEventRows(this.db, automationId)
   markDeferredAutomationEventReplayed = (id: number, now = Date.now()) =>
     this.write(() => deferredEventsQ.markDeferredAutomationEventReplayedRow(this.db, id, now))
   createDelegationQuestion = (input: questionQ.PelagoDelegationQuestionCreateInput, now = Date.now()) =>
@@ -290,20 +288,16 @@ export class PelagoOrgStore {
     questionId: string, patch: questionQ.PelagoDelegationQuestionUpdatePatch, now = Date.now(),
     expected?: readonly ('open' | 'answered' | 'canceled' | 'closed')[]
   ) => this.write(() => questionQ.updateDelegationQuestionRow(this.db, questionId, patch, now, expected))
-  listDelegationQuestions = (filter?: questionQ.PelagoDelegationQuestionListFilter) =>
-    questionQ.listDelegationQuestionsRow(this.db, filter)
-  hasOpenQuestionForDelegation = (delegationId: string, direction?: 'upward' | 'downward') =>
-    questionQ.hasOpenQuestionForDelegationRow(this.db, delegationId, direction)
-  hasOpenQuestionForSession = (sessionId: string, direction?: 'upward' | 'downward') =>
-    questionQ.hasOpenQuestionForSessionRow(this.db, sessionId, direction)
+  listDelegationQuestions = (filter?: questionQ.PelagoDelegationQuestionListFilter) => questionQ.listDelegationQuestionsRow(this.db, filter)
+  hasOpenQuestionForDelegation = (delegationId: string, direction?: 'upward' | 'downward') => questionQ.hasOpenQuestionForDelegationRow(this.db, delegationId, direction)
+  hasOpenQuestionForSession = (sessionId: string, direction?: 'upward' | 'downward') => questionQ.hasOpenQuestionForSessionRow(this.db, sessionId, direction)
   closeOpenQuestionsForDelegation = (delegationId: string, status: 'canceled' | 'closed', closeReason: string, now = Date.now()) =>
     this.write(() => questionQ.closeOpenQuestionsForDelegationRow(this.db, delegationId, status, closeReason, now))
   closeOpenQuestionsForPipelineRun = (pipelineRunId: string, status: 'canceled' | 'closed', closeReason: string, now = Date.now()) =>
     this.write(() => questionQ.closeOpenQuestionsForPipelineRunRow(this.db, pipelineRunId, status, closeReason, now))
   closeOpenQuestionsForPipelineStep = (pipelineRunId: string, pipelineStepId: string, status: 'canceled' | 'closed', closeReason: string, now = Date.now()) =>
     this.write(() => questionQ.closeOpenQuestionsForPipelineStepRow(this.db, pipelineRunId, pipelineStepId, status, closeReason, now))
-  listUndeliveredAnsweredQuestions = (botId?: string) =>
-    questionQ.listUndeliveredAnsweredQuestionsRow(this.db, botId)
+  listUndeliveredAnsweredQuestions = (botId?: string) => questionQ.listUndeliveredAnsweredQuestionsRow(this.db, botId)
   readAutomationEmergencyStop = () => emergencyStopQ.readAutomationEmergencyStopRow(this.db)
   writeAutomationEmergencyStop = (input: emergencyStopQ.WriteEmergencyStopRowInput, now = Date.now()) =>
     this.write(() => emergencyStopQ.writeAutomationEmergencyStopRow(this.db, input, now))
@@ -321,4 +315,9 @@ export class PelagoOrgStore {
   saveOrderNote = (rootIds: readonly string[], note: OrderNote) => this.write(() => saveOrderNoteRow(this.db, rootIds, note))
   listOrderNotes = (rootIds: readonly string[]) => listOrderNoteRows(this.db, rootIds)
   listOrderRoots = (originNoteId: string) => listOrderRootRows(this.db, originNoteId)
+  saveTaskAfter = (id: string, afterIds: readonly string[], batchId: string, now = Date.now()) => this.write(() => afterQ.saveTaskAfterRows(this.db, id, afterIds, batchId, now))
+  listTasksBefore = (id: string) => afterQ.listTasksBeforeRows(this.db, id)
+  listTasksAfter = (id: string) => afterQ.listTasksAfterRows(this.db, id, delegationRowToRecord)
+  listWaitingTasks = () => afterQ.listWaitingTaskRows(this.db, delegationRowToRecord)
+  listTaskWaits = () => afterQ.listTaskWaitRows(this.db)
 }

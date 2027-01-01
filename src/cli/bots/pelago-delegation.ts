@@ -14,7 +14,7 @@ import {
   PELAGO_MIN_DELEGATION_TIMEOUT_MINUTES,
   type PelagoDelegationGrantScope
 } from '../../shared/ztc-bots/pelago-org-schema'
-import { getBooleanFlag, getOptionalStringFlag } from '../arguments/flags'
+import { getBooleanFlag, getOptionalStringFlag, getRepeatedStringFlag } from '../arguments/flags'
 import { getTextOrFileFlag } from '../arguments/text-or-file-flag'
 import type { CommandHandler } from '../dispatch/dispatch'
 import { printResult } from '../output/command-result-output'
@@ -97,6 +97,7 @@ export const PELAGO_DELEGATION_HANDLERS: Record<string, CommandHandler> = {
       }
     }
     const parentDelegationId = getOptionalStringFlag(flags, 'parent')?.trim()
+    const after = getRepeatedStringFlag(flags, 'after').map((one) => one.trim()).filter(Boolean)
     const notifyPolicy = getOptionalStringFlag(flags, 'notify')?.trim()
     const grantScopes = parseGrantScopes(getOptionalStringFlag(flags, 'grant'))
     const sharedFiles = parseDispatchSharedFilesFlag(flags)
@@ -146,6 +147,7 @@ export const PELAGO_DELEGATION_HANDLERS: Record<string, CommandHandler> = {
         ...(batchId ? { batchId } : {}),
         ...(expectedCount !== undefined ? { expectedCount } : {}),
         ...(parentDelegationId ? { parentDelegationId } : {}),
+        ...(after.length > 0 ? { after } : {}),
         ...(notifyPolicy ? { notifyPolicy } : {}),
         ...(grantScopes ? { grantScopes } : {}),
         ...(sharedFiles ? { sharedFiles } : {}),

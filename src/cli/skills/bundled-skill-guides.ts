@@ -1597,6 +1597,7 @@ const ORCA_CLI_ORG_GOVERNANCE_REFERENCE_MARKDOWN = [
   "",
   "- **Dispatch directly to the doer** for one small task where a middle manager adds no synthesis.",
   "- **Share source data once**: When 2+ tasks need the same source data, gather it once into a file and attach it via `shared_files` (up to 5 files) / `--files \"<p1,p2>\"` on each dispatch.",
+  "- **One part builds on another**: Hand out both at once and name the earlier one in `after` (ids or exact titles of tasks you handed out) / `--after <D-xxx>` on `ORCA bot dispatch`. The later one begins by itself when the earlier one is handed in, with its result and files; if the earlier one fails, it is not started and you hear of both. They come back to you together.",
   "- **Batching**: Pass `batch_id`, `expected_count`, and `notify_policy` (`each` | `batch_all` | `fail_fast_cancel`) on `delegation_dispatch` — or `--batch <id> --expected-count <N> --notify each|batch_all|fail_fast_cancel` on `ORCA bot dispatch` (ONE standalone CLI command, no `&&`/`;`/`|`). Pelago tracks and wakes you automatically; never poll.",
   "- **Supervise & settle**:",
   "  - Check live progress first without interrupting the employee: `delegation_list` / `ORCA bot delegation list`.",

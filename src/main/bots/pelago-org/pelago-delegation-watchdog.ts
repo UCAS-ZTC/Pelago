@@ -7,6 +7,7 @@ import {
 } from '../ztc-shared/pelago-calls-tools'
 import { scrubDirectToolText } from '../../pelago-direct/pelago-direct-output-sanitizer'
 import { buildPelagoDirectivePrompt, buildPelagoRetryNote } from './pelago-delegation-prompts'
+import { moveWaitingTasks } from './pelago-delegation-after'
 import { botNames, orderContextOf } from './pelago-delegation-order'
 import {
   type BatchIncompleteReminders,
@@ -47,6 +48,7 @@ export async function sweepStalledPelagoDelegations(
   reminders: BatchIncompleteReminders = new Map()
 ): Promise<PelagoDelegationRecord[]> {
   const store = deps.store()
+  await moveWaitingTasks(deps, now)
   const candidates = await store.listStallCandidates(now)
   const updated: PelagoDelegationRecord[] = []
   const runLocked = <T>(delegationId: string, fn: () => Promise<T>): Promise<T> =>

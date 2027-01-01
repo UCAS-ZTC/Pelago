@@ -1,5 +1,6 @@
 // Fan-Out / Fan-In batch barrier, fail-fast circuit-breaker, and busy-superior batch deferral.
 import type { PelagoDelegationRecord } from '../../../shared/ztc-bots/pelago-delegation-contract'
+import { moveWaitingTasks } from './pelago-delegation-after'
 import { callsPelagoTools } from '../ztc-shared/pelago-calls-tools'
 import { buildBatchCompleteWakeMessageId } from './pelago-delegation-batch-incomplete'
 import {
@@ -221,6 +222,8 @@ export async function notifyBatchBarrierIfComplete(
   now = Date.now(),
   options?: { allowIncompleteTimeout?: boolean }
 ): Promise<PelagoBatchBarrierStatus> {
+  // What waited for this one begins, or is given up, before anybody counts who is still at work.
+  await moveWaitingTasks(deps, now)
   if (!isBatchDelegationPolicy(delegation.notifyPolicy) || !delegation.batchId) {
     return 'not_batch'
   }

@@ -41,7 +41,7 @@ export type OrderChangeTold = {
 }
 
 /** One chat at work on the order, and the tasks it holds or gave. */
-type Listener = {
+export type Listener = {
   bot: Bot
   sessionId: string
   tasks: PelagoDelegationRecord[]
@@ -179,6 +179,35 @@ export function orderChangePrompt(
   ].join('\n')
 }
 
+/** Into the running turn when it cannot wait; else it opens the next one. False when the chat could not be reached. */
+export async function sendChange(
+  deps: PelagoSupervisorDeps,
+  now: number,
+  note: OrderNote,
+  to: Listener,
+  atOnce: boolean,
+  nameOf: (botId: string) => string
+): Promise<boolean> {
+  const running = deps.isTurnRunning?.(to.sessionId) ?? false
+  const sent = await sendQuestionMessage(deps, to.bot, to.sessionId, orderChangePrompt(note, to, nameOf), {
+    taskKind: to.tasks[0]!.routing?.taskKind ?? 'delegation_general',
+    messageId: `${String(now).padStart(13, '0')}-${hex16(note.noteId)}${hex16(`${note.noteId}:${to.sessionId}`)}`,
+    // Words from outside always wait: only the start of a turn can set its limits.
+    delivery: atOnce && running && !note.outside ? 'now' : 'queue',
+    ...(note.outside
+      ? { readExternalContent: true, source: markOutsideWords(DELEGATION_UPDATE_SOURCE) }
+      : {})
+  }).catch((error: unknown) => {
+    console.warn('[pelago-org] a change did not reach a chat', error)
+    return { delivered: false }
+  })
+  if (sent.delivered && running && (!atOnce || note.outside)) {
+    // The end of the running turn is no report yet: the change opens the next one.
+    markAnswerBehindTurn(to.sessionId)
+  }
+  return sent.delivered
+}
+
 export async function tellEveryoneOnOrder(
   deps: PelagoSupervisorDeps,
   now: number,
@@ -224,30 +253,12 @@ export async function tellEveryoneOnOrder(
   const { listeners, gone, own } = listenersOf(order, bots, callerSessionId ? sameChat(callerSessionId) : null)
   const reached = await Promise.all(
     listeners.map(async (to) => {
-      // The owner's or a superior's word cannot wait for the end of a long turn; a colleague's finding can. Words from
-      // outside always wait: only the start of a turn can set its limits.
+      // The owner's or a superior's word cannot wait for the end of a long turn; a colleague's finding can.
       const atOnce =
-        !outside &&
-        (note.ownerWords !== null ||
-          to.bot.id === callerBot.id ||
-          isOrgAncestor(bots, callerBot.id, to.bot.id, departments))
-      const running = deps.isTurnRunning?.(to.sessionId) ?? false
-      const sent = await sendQuestionMessage(deps, to.bot, to.sessionId, orderChangePrompt(note, to, nameOf), {
-        taskKind: to.tasks[0]!.routing?.taskKind ?? 'delegation_general',
-        messageId: `${String(now).padStart(13, '0')}-${hex16(note.noteId)}${hex16(`${note.noteId}:${to.sessionId}`)}`,
-        delivery: atOnce && running ? 'now' : 'queue',
-        ...(outside
-          ? { readExternalContent: true, source: markOutsideWords(DELEGATION_UPDATE_SOURCE) }
-          : {})
-      }).catch((error: unknown) => {
-        console.warn('[pelago-org] a change did not reach a chat', error)
-        return { delivered: false }
-      })
-      if (sent.delivered && running && !atOnce) {
-        // The end of the running turn is no report yet: the change opens the next one.
-        markAnswerBehindTurn(to.sessionId)
-      }
-      return sent.delivered
+        note.ownerWords !== null ||
+        to.bot.id === callerBot.id ||
+        isOrgAncestor(bots, callerBot.id, to.bot.id, departments)
+      return sendChange(deps, now, note, to, atOnce, nameOf)
     })
   )
   deps.notifyChanged()

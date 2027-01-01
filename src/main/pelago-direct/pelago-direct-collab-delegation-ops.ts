@@ -29,6 +29,7 @@ export async function dispatchCollabDelegation(
     batchId: input.batchId,
     expectedCount: input.expectedCount,
     parentDelegationId: input.parentDelegationId,
+    after: input.after,
     notifyPolicy: input.notifyPolicy,
     timeoutMinutes: input.timeoutMinutes,
     tier: input.tier,
@@ -44,6 +45,9 @@ export async function dispatchCollabDelegation(
     assigneeBotId: delegation.assigneeBotId,
     status: delegation.status,
     batchId: delegation.batchId,
+    ...(input.after?.length && delegation.assigneeSessionId === null
+      ? { begins: 'by itself, with their result and files, as soon as what it builds on is handed in' }
+      : {}),
     ...(delegation.routing ? { routing: delegation.routing } : {}),
     ...(delegation.sharedFiles?.length ? { sharedFiles: delegation.sharedFiles } : {}),
     ...(delegation.skippedSharedFiles?.length

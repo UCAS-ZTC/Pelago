@@ -73,6 +73,7 @@ export type PelagoDirectCollabServices = PelagoDirectExtraCollabServices & {
       batchId?: string
       expectedCount?: number
       parentDelegationId?: string
+      after?: string[]
       notifyPolicy?: PelagoDelegationNotifyPolicy
       tier?: PelagoRoutableTier
       specialty?: PelagoModelSpecialty

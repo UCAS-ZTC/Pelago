@@ -1,4 +1,5 @@
 // Superior wake routing and delegation settlement notifications (re-exporting batch barrier helpers).
+import { tellWhoeverGoesOn } from './pelago-delegation-after'
 import type { Bot } from '../../../shared/bot-types'
 import {
   PELAGO_TERMINAL_DELEGATION_STATUSES,
@@ -163,6 +164,11 @@ export async function notifySuperiorOnDelegationSettlement(
 ): Promise<void> {
   if (delegation.status === 'submitted' && delegation.issuerBotId !== null) {
     deps.armWatchdog?.()
+  }
+  if (delegation.status === 'submitted' && (delegation.revisionCount > 0 || options?.replacedAutoCaptured)) {
+    await tellWhoeverGoesOn(deps, delegation, now).catch((error: unknown) => {
+      console.warn('[pelago-org] could not tell who goes on with a task that it was done again', error)
+    })
   }
   if (isBatchDelegationPolicy(delegation.notifyPolicy) && delegation.batchId) {
     const barrierStatus = await notifyBatchBarrierIfComplete(deps, delegation, now)

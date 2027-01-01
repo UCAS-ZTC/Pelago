@@ -9,6 +9,8 @@ import { fenceQuotedText, inlineUntrusted, untrustedContent } from '../../../sha
 import type { PelagoDelegationRecord } from '../../../shared/ztc-bots/pelago-delegation-contract'
 import type { PelagoDepartmentRecord } from '../../../shared/ztc-bots/pelago-department-schema'
 import { isOrgAncestor } from '../../../shared/ztc-bots/pelago-org-tree'
+import { didDelegationReadExternalContent } from '../../pelago-direct/pelago-direct-turn-external-reads'
+import { parseDelegationDeliverables } from './pelago-delegation-deliverables'
 import type { OrderNote } from './pelago-order-note-queries'
 import type { PelagoOrgRemote } from './pelago-org-ops'
 
@@ -29,13 +31,15 @@ export type OrderContext = {
   origin: OrderNote | null
   /** What changed since, oldest first. */
   changes: OrderNote[]
+  /** What colleagues handed in and this task goes on with. */
+  builtOn: Pick<PelagoDelegationRecord, 'delegationId' | 'assigneeBotId' | 'title' | 'summary' | 'resultJson'>[]
 }
 
-export const NO_ORDER_CONTEXT: OrderContext = { above: [], beside: [], origin: null, changes: [] }
+export const NO_ORDER_CONTEXT: OrderContext = { above: [], beside: [], origin: null, changes: [], builtOn: [] }
 
 type OrderStore = Pick<
   PelagoOrgRemote,
-  'getDelegation' | 'listDelegations' | 'listOrderNotes' | 'listOrderRoots'
+  'getDelegation' | 'listDelegations' | 'listOrderNotes' | 'listOrderRoots' | 'listTasksBefore'
 >
 type PartOfOrder = Pick<
   PelagoDelegationRecord,
@@ -116,9 +120,13 @@ export async function orderContextOf(
     // What changed is saved with every first task there was then; one that came later finds it with those beside it.
     const roots = above[0] ? [] : beside.filter(stillOpen).map(({ delegationId }) => delegationId)
     const changes = roots.length > 0 ? await notesOf(store, [top.delegationId, ...roots]) : own
+    const earlier = record.delegationId
+      ? await Promise.all((await store.listTasksBefore(record.delegationId)).map((id) => store.getDelegation(id)))
+      : []
     return {
       above,
       origin,
+      builtOn: earlier.filter((one) => one !== null),
       changes: changes.filter(({ kind }) => kind === 'change'),
       beside: beside
         .filter(
@@ -164,7 +172,7 @@ export function orderContextLines(
   ownerLabel: string,
   rewrite: (text: string) => string
 ): string[] {
-  const { above, beside, origin, changes } = context
+  const { above, beside, origin, changes, builtOn } = context
   const lines: string[] = []
   if (above.length > 0 || origin?.ownerWords) {
     lines.push(
@@ -190,6 +198,22 @@ export function orderContextLines(
     lines.push('', 'What changed since then, newest last. It counts over the words above:')
     for (const change of changes) {
       lines.push(...orderNoteLines(change, nameOf, ownerLabel))
+    }
+  }
+  if (builtOn.length > 0) {
+    lines.push(
+      '',
+      'You go on with what these colleagues made. It came straight to you; nobody looked at it in between. If something in it is missing or wrong, tell them directly:'
+    )
+    for (const { delegationId, assigneeBotId, title, summary, resultJson } of builtOn) {
+      const who = `${inlineUntrusted(nameOf(assigneeBotId), 60)} \u00b7 ${inlineUntrusted(title, 80)}`
+      const files = parseDelegationDeliverables(resultJson).deliverablePaths
+      const words = [cut(summary ?? '(no words)', MAX_ORDER_CHARS), ...(files.length > 0 ? [`Files: ${files.join(', ')}`] : [])].join('\n')
+      lines.push(
+        ...(didDelegationReadExternalContent(delegationId)
+          ? [untrustedContent(`${who}, who had read text from outside`, words)]
+          : [who, fenceQuotedText(words)])
+      )
     }
   }
   if (beside.length > 0) {

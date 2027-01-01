@@ -18,6 +18,7 @@ import {
   sweepStalledPelagoDelegations
 } from './pelago-delegation-actions'
 import { acceptPelagoDelegationBatch } from './pelago-delegation-batch-accept'
+import { batchWith, beginAfter, tasksBefore } from './pelago-delegation-after'
 import { botNames, orderWords } from './pelago-delegation-order'
 import { keepOrigin, orderContextForDispatch } from './pelago-order-origin'
 import { buildPelagoDirectivePrompt } from './pelago-delegation-prompts'
@@ -67,7 +68,9 @@ export class PelagoDelegationSupervisor extends PelagoDelegationSupervisorBase {
   }
 
   /** Dispatches a top-down directive from Owner or an ancestor Bot to a subordinate in an isolated session. */
-  async dispatch(input: PelagoDelegationDispatchInput): Promise<PelagoDelegationRecord> {
+  async dispatch(asked: PelagoDelegationDispatchInput): Promise<PelagoDelegationRecord> {
+    const before = await tasksBefore(this.deps, asked)
+    const input = batchWith(asked, before)
     const bots = this.deps.listBots()
     const departments = this.deps.listDepartments ? await this.deps.listDepartments() : undefined
     const target = resolveDelegationDispatchTarget(bots, input.toBot, input.issuerBot, departments)
@@ -140,6 +143,10 @@ export class PelagoDelegationSupervisor extends PelagoDelegationSupervisorBase {
       sourcesToStage,
       this.now()
     )
+    if (before.length > 0) {
+      await recordDelegationColleagueAsk(this.deps.recordColleagueAsk, Boolean(input.issuerBot), created, target, this.now())
+      return beginAfter(this.deps, created, before, this.now())
+    }
     const rewritten = carryPlan ? carryPlan.applyRewrites(created.sharedFiles ?? []) : null
 
     let sessionId: string

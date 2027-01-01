@@ -163,6 +163,7 @@ export const PelagoDelegationDispatchParams = lazyZodSchema(() =>
       batchId: z.string().trim().min(1).max(64).optional(),
       expectedCount: z.number().int().min(1).max(200).optional(),
       parentDelegationId: z.string().trim().min(1).max(64).optional(),
+      after: z.array(z.string().trim().min(1).max(160)).max(5).optional(),
       notifyPolicy: z.enum(PELAGO_DELEGATION_NOTIFY_POLICIES).optional(),
       grantScopes: z.array(z.enum(PELAGO_DELEGATION_GRANT_SCOPES)).max(5).optional(),
       timeoutMinutes: z

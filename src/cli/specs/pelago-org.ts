@@ -222,29 +222,27 @@ export const PELAGO_ORG_COMMAND_SPECS: CommandSpec[] = [
     path: ['bot', 'dispatch'],
     summary: 'Dispatch a top-down directive from a superior bot (or owner) to a subordinate',
     usage:
-      'pelago bot dispatch --to <subordinate|dept:Name> --title <str> (--body <str> | --body-file <path>) [--criteria <str> | --criteria-file <path>] [--files <path1,path2>] [--batch <id>] [--expected-count <n>] [--parent <D-xxx>] [--notify each|batch_all|fail_fast_cancel] [--grant manage_own_rules,manage_own_soul] [--tier economy|balanced|frontier] [--specialty <tag>] [--timeout <5..240>] [--max-revisions <1..10>] [--json]',
+      'pelago bot dispatch --to <subordinate|dept:Name> --title <str> (--body <str> | --body-file <path>) [--criteria <str> | --criteria-file <path>] [--files <path1,path2>] [--batch <id>] [--expected-count <n>] [--after <D-xxx|title>]... [--parent <D-xxx>] [--notify each|batch_all|fail_fast_cancel] [--grant manage_own_rules,manage_own_soul] [--tier economy|balanced|frontier] [--specialty <tag>] [--timeout <5..240>] [--max-revisions <1..10>] [--json]',
     notes: [
-      'The order you work from goes along word for word, with its files. In --body say what this employee should achieve and why, and what you found out, decided or are unsure of; how to do it is theirs to judge.'
+      'The order you work from goes along word for word, with its files. In --body say what this employee should achieve and why, and what you found out, decided or are unsure of; how to do it is theirs to judge.',
+      '--after names a task you handed out that this one builds on: it begins by itself when that one is handed in, and the result and files go straight to this employee.'
     ],
+    repeatableFlags: ['after'],
     allowedFlags: [
       ...GLOBAL_FLAGS,
       'to',
       'title',
-      'body',
-      'body-file',
-      'criteria',
-      'criteria-file',
+      'body', 'body-file', 'criteria', 'criteria-file',
       'files',
       'batch',
       'expected-count',
+      'after',
       'parent',
       'notify',
       'grant',
       'tier',
       'specialty',
-      'timeout',
-      'timeout-minutes',
-      'max-revisions'
+      'timeout', 'timeout-minutes', 'max-revisions'
     ],
     hiddenFlags: ['timeout-minutes']
   },

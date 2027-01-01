@@ -156,6 +156,7 @@ const PENDING_BATCH_INTERIM_WHERE = `
   AND issuer_bot_id IS NOT NULL
   AND batch_notified_at IS NULL
   AND (interim_notified_revision IS NULL OR interim_notified_revision < revision_count)
+  AND delegation_id NOT IN (SELECT after_id FROM pelago_task_after)
 `
 
 export function hasPendingBatchInterimCandidatesRow(db: SyncDatabase): boolean {

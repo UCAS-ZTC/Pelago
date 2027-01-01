@@ -118,11 +118,16 @@ async function flushBatchScopeInterimReviewLocked(
     const status = await notifyBatchBarrierIfCompleteUnlocked(deps, siblings[0]!, now)
     return status === 'fired'
   }
+  // What a colleague already goes on with is judged by them, and with the rest at the end.
+  const isHandedOn = await Promise.all(
+    siblings.map(async ({ delegationId }) => (await store.listTasksAfter(delegationId)).length > 0)
+  )
   const pending = siblings.filter(
-    (item) =>
+    (item, index) =>
       item.status === 'submitted' &&
       item.notifyPolicy === 'batch_all' &&
-      item.interimNotifiedRevision !== item.revisionCount
+      item.interimNotifiedRevision !== item.revisionCount &&
+      !isHandedOn[index]
   )
   if (pending.length === 0) {
     return false

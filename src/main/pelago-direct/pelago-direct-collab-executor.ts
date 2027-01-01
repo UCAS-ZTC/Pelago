@@ -78,6 +78,7 @@ export async function executeDirectCollabTool(
           batchId: optBoundedStr(args, 'batch_id', 80),
           expectedCount: optBoundedInt(args, 'expected_count', 1, 200),
           parentDelegationId: optBoundedStr(args, 'parent_delegation_id', 80),
+          after: optStrArray(args, 'after')?.slice(0, 5),
           notifyPolicy: optEnum<PelagoDelegationNotifyPolicy>(args, 'notify_policy', [
             'each',
             'batch_all',
