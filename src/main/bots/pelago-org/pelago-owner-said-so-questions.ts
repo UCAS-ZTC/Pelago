@@ -6,12 +6,19 @@ import type {
   AgentJournalQuestionItem,
   AgentJournalRenderItem
 } from '../../../shared/agent-session/journal/agent-session-journal-types'
+import { isRootAgentJournalItem } from '../../../shared/agent-session/journal/agent-session-journal-producer'
 import { legacyAgentSessionQuestionAnswers } from '../../../shared/agent-session/requests/prompts/agent-session-question-answer'
+import type { JournalSqlReads } from '../../native-chat/agent-session-journal/journal-sql-reads'
 import { filesLetGoBy } from './pelago-owner-said-so-choice'
 import { hasNegationOrHoldOrQuestion } from './pelago-owner-said-so-clauses'
+import {
+  candidateMatchesTarget,
+  extractQuestionCandidateFiles,
+  filesOfOptions,
+  optionsLetGo
+} from './pelago-owner-said-so-options'
 import type {
   OwnerSaidSoActionRequest,
-  OwnerSaidSoDestinationTarget,
   OwnerVerifiedMessage
 } from './pelago-owner-said-so-rules'
 
@@ -26,8 +33,9 @@ export type OwnerDelegationQuestionRecord = {
   answerReadExternalContent?: boolean
 }
 
-const QUESTION_CANDIDATE_FILE_RE =
-  /(?:[A-Za-z0-9_\u4e00-\u9fff.-]+[\\/])*[A-Za-z0-9_\u4e00-\u9fff-]+\.[A-Za-z0-9]{2,8}/g
+/** Who the host notes for an answer given in Pelago's own window. A command line, which an employee has too, is noted
+ *  as `trusted-local:...`, a phone by its own name. */
+const ANSWERED_IN_THE_WINDOW = 'desktop-renderer'
 
 function optionLabelMap(body: AgentJournalQuestionItem): Map<string, string> {
   const map = new Map<string, string>()
@@ -72,7 +80,8 @@ function extractQuestionCardContext(body: AgentJournalQuestionItem): string {
 function questionCardOptions(body: AgentJournalQuestionItem): string[] {
   const questions = body.questions ?? []
   const options = questions.length === 1 ? (questions[0]!.options ?? []) : questions.length === 0 ? (body.options ?? []) : []
-  return options.map((option) => option.label.trim())
+  // The remark under a choice is read too: it may say what becomes of the file.
+  return options.map((option) => [option.label.trim(), option.description?.trim()].filter(Boolean).join(' \u2014 '))
 }
 
 function extractQuestionCardAnswerText(body: AgentJournalQuestionItem): string {
@@ -105,6 +114,30 @@ function extractQuestionCardAnswerText(body: AgentJournalQuestionItem): string {
   return parts.join('\n').trim()
 }
 
+/** The cards of one turn. They are neither messages nor in the window that shows who opened a turn. */
+export async function questionCardsOf(
+  turn: AgentJournalRenderItem,
+  reads: Pick<JournalSqlReads, 'operationWindow'>
+): Promise<AgentJournalRenderItem[]> {
+  const read = await reads
+    .operationWindow({ itemIds: [turn.itemId], withoutToolOutput: true })
+    .catch(() => null)
+  return (read?.snapshot.items ?? []).filter(
+    (item) =>
+      item.body.kind === 'question' &&
+      isRootAgentJournalItem(item) &&
+      item.turnScope?.kind === 'turn' &&
+      item.turnScope.turnItemId === turn.itemId
+  )
+}
+
+/** The words of a choice are the employee's, so a tick says which files, and is no order for anything else. */
+function hasTicks({ resolution }: AgentJournalQuestionItem): boolean {
+  return resolution.answers?.length
+    ? resolution.answers.some(({ optionIds }) => optionIds.length > 0)
+    : true
+}
+
 /** Extracts verified host-desktop owner answers from resolved in-chat question cards. */
 export function extractVerifiedQuestionAnswersFromJournal(
   items: readonly AgentJournalRenderItem[],
@@ -119,8 +152,7 @@ export function extractVerifiedQuestionAnswersFromJournal(
     const { resolution } = item.body
     if (
       resolution.state !== 'resolved' ||
-      !resolution.resolvedBy ||
-      !resolution.resolvedBy.trim() ||
+      resolution.resolvedBy !== ANSWERED_IN_THE_WINDOW ||
       resolution.resolvedByDevice?.kind === 'named'
     ) {
       continue
@@ -141,7 +173,8 @@ export function extractVerifiedQuestionAnswersFromJournal(
       text,
       observedAt,
       ...(questionContext ? { questionContext } : {}),
-      ...(questionOptions.length > 0 ? { questionOptions } : {})
+      ...(questionOptions.length > 0 ? { questionOptions } : {}),
+      ...(hasTicks(item.body) ? { isTicked: true } : {})
     })
   }
   return out
@@ -177,37 +210,6 @@ export function extractVerifiedDelegationQuestionAnswers(
   return out
 }
 
-function normalizeCandidateKey(raw: string): string {
-  return raw.trim().replaceAll('\\', '/').replace(/^\.\//, '').toLowerCase()
-}
-
-function extractQuestionCandidateFiles(questionContext: string): string[] {
-  const seen = new Set<string>()
-  const out: string[] = []
-  for (const match of questionContext.matchAll(QUESTION_CANDIDATE_FILE_RE)) {
-    const raw = match[0]!.trim()
-    const key = normalizeCandidateKey(raw)
-    if (!key || seen.has(key)) {
-      continue
-    }
-    seen.add(key)
-    out.push(raw)
-  }
-  return out
-}
-
-function candidateMatchesTarget(candidate: string, target: OwnerSaidSoDestinationTarget): boolean {
-  const candNorm = normalizeCandidateKey(candidate)
-  const targetNorm = normalizeCandidateKey(target.primary)
-  if (candNorm === targetNorm || targetNorm.endsWith(`/${candNorm}`)) {
-    return true
-  }
-  if (!candNorm.includes('/') && target.fileName) {
-    return candNorm === target.fileName.trim().toLowerCase()
-  }
-  return false
-}
-
 /** The names that stand in one row: a file mentioned in passing is not number one of the list. */
 function longestListOf(files: readonly string[], question: string): string[] {
   let row: string[] = []
@@ -221,62 +223,6 @@ function longestListOf(files: readonly string[], question: string): string[] {
     longest = row.length > longest.length ? row : longest
   }
   return longest
-}
-
-/** `1`, `1.`, `(1)` in front of a choice. */
-const OPTION_NUMBER_RE = /^[(\uff08]?(\d{1,2})(?:[.\u3001:\uff1a)\uff09]|(?=[\s\u3000]))[\s\u3000]*/
-/** What stands behind the name: ` - half price on Monday`. */
-const OPTION_REMARK_RE = /\s+[-\u2013\u2014|]+\s.*$|\s*\u2014.*$/s
-
-type NamedOptions = { files: string[]; withoutEnding: boolean }
-
-/** One file per choice, in the order shown; null when the choices are about something else or numbered otherwise. */
-function filesOfOptions(options: readonly string[]): NamedOptions | 'misnumbered' | null {
-  if (options.length < 2) {
-    return null
-  }
-  const numbers = options.map((option) => OPTION_NUMBER_RE.exec(option)?.[1])
-  if (numbers.some((number, at) => number !== undefined && Number(number) !== at + 1)) {
-    return 'misnumbered'
-  }
-  const named = options.map((option) => extractQuestionCandidateFiles(option))
-  const full = named.every((files) => files.length === 1)
-  if (!full && named.some((files) => files.length > 0)) {
-    return null
-  }
-  const files = full
-    ? named.map(([file]) => file!)
-    : options.map((option) => option.replace(OPTION_NUMBER_RE, '').replace(OPTION_REMARK_RE, '').trim())
-  return files.every(Boolean) && new Set(files.map(normalizeCandidateKey)).size === files.length
-    ? { files, withoutEnding: !full }
-    : null
-}
-
-const withoutEnding = (name: string): string => name.replace(/\.[A-Za-z0-9]{1,8}$/, '')
-
-/** The choices that were ticked, by the names of their files; what was typed stays as it is. */
-function tickedFiles(answer: string, options: readonly string[], files: readonly string[]): string {
-  const places = answer.split('\n').map((line) => options.indexOf(line.trim()))
-  return places.includes(-1) ? answer : places.map((place) => files[place]!).join(', ')
-}
-
-function optionsLetGo(
-  answer: string,
-  questionContext: string,
-  options: readonly string[],
-  named: NamedOptions,
-  targets: readonly OwnerSaidSoDestinationTarget[]
-): boolean {
-  const gone = filesLetGoBy(tickedFiles(answer, options, named.files), named.files, questionContext) ?? []
-  const fits = (file: string, target: OwnerSaidSoDestinationTarget): boolean =>
-    named.withoutEnding
-      ? normalizeCandidateKey(withoutEnding(target.fileName ?? '')) === normalizeCandidateKey(file)
-      : candidateMatchesTarget(file, target)
-  return (
-    targets.every((target) => gone.filter((file) => fits(file, target)).length === 1) &&
-    // A choice without its ending is one file, not `plan.txt` and `plan.docx`.
-    gone.every((file) => targets.filter((target) => fits(file, target)).length <= 1)
-  )
 }
 
 /** Whether the answer to the employee's question lets go every file of this delete, and keeps none of them. */

@@ -147,7 +147,7 @@ function isNumberedOtherwise(files: readonly string[], place: number): boolean {
 }
 
 const ASKS_RE =
-  /\u54ea[^\n\u3002\uff1f?]{0,24}?(\u4e0d[\u4e00-\u9fff]{0,3}?|\u522b|\u5225)?\s*(\u7559|\u4fdd\u7559|\u5220|\u522a|\u4e0d\u8981|\u6e05)|(\u4e0d[\u4e00-\u9fff]{0,3}?|\u522b|\u5225)?(\u7559|\u4fdd\u7559|\u5220|\u522a|\u6e05)[^\n\u3002\uff1f?]{0,8}\u54ea|\bwhich\b([^.?!\n]{0,60}?)\b(keep|retain|delete|remove|drop|discard)\b|\b(keep|delete|remove)\s+which\b/gi
+  /\u54ea[^\n\u3002\uff1f?]{0,24}?(\u4e0d[\u4e00-\u9fff]{0,3}?|\u522b|\u5225)?\s*(\u7559|\u4fdd\u7559|\u5220|\u522a|\u4e0d\u8981|\u6e05)|(\u4e0d[\u4e00-\u9fff]{0,3}?|\u522b|\u5225)?(\u7559|\u4fdd\u7559|\u5220|\u522a|\u6e05)(?:(?![\u7559\u5220\u522a\u6e05\uff0c,\uff1b;])[^\n\u3002\uff1f?]){0,24}\u54ea|\bwhich\b([^.?!\n]{0,60}?)\b(keep|retain|delete|remove|drop|discard)\b|\b(keep|delete|remove)\s+which\b/gi
 
 /** The employee asked which of the files to keep, and nothing else, so that a number alone is one to keep. */
 function asksWhichToKeep(question: string): boolean {

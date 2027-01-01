@@ -106,6 +106,44 @@ describe('a plain answer on a question card', () => {
     asks(card(['四份全留', '留一份'], KEEP_2))
   })
 
+  it('never takes a choice that says what to do for a name to keep', () => {
+    const verbs = ['保留 方案D2-甲.txt', '删除 方案D2-乙.txt', '先放着 方案D2-丙.txt']
+    // "Delete the second" was ticked: that one goes and nothing else does.
+    expect(free(card(verbs, null, [2]), d('甲'))).toBe(false)
+    expect(free(card(verbs, null, [2]), d('丙'))).toBe(false)
+    expect(free(card(verbs, null, [3]), d('甲'))).toBe(false)
+    const remark = ['方案D2-甲.txt — 建议删除', '方案D2-乙.txt — 新版']
+    expect(free(card(remark, null, [1]), d('乙'))).toBe(false)
+  })
+
+  it('reads a question with the place of the files in the middle', () => {
+    const asked = '请问您要保留共享交付文件夹里的哪几份活动方案？'
+    expect(free(card(ANTIGRAVITY, null, [2], asked), a('甲'))).toBe(true)
+    expect(free(card(ANTIGRAVITY, null, [2], '保留原件的前提下，删掉共享交付文件夹里的哪几份？'), a('甲'))).toBe(false)
+  })
+
+  it('counts only an answer given in the window', () => {
+    for (const resolvedBy of ['trusted-local:runtime', 'im-bridge:feishu', 'phone-1', 'desktop-renderer-2']) {
+      const item = card(DIRECT, KEEP_2)
+      ;(item as unknown as { body: { resolution: { resolvedBy: string } } }).body.resolution.resolvedBy = resolvedBy
+      expect(free(item, d('甲')), resolvedBy).toBe(false)
+    }
+  })
+
+  it('takes a tick for no other order than which files stay', () => {
+    const push = {
+      boundary: 'outward',
+      actionKind: 'publish',
+      destination: 'npm',
+      destinationAliases: ['npm'],
+      isSingleDefaultDestination: true
+    } as const
+    const labels = ['Publish the package to npm', 'Wait']
+    const answers = (item: AgentJournalRenderItem) => extractVerifiedQuestionAnswersFromJournal([item], 's')
+    expect(matchOwnerSaidSo(answers(card(labels, null, [1], 'And now?')), push)).toBeNull()
+    expect(matchOwnerSaidSo(answers(card(labels, 'Publish the package to npm', [], 'And now?')), push)).not.toBeNull()
+  })
+
   it('does not mix up the choices of two questions on one card', () => {
     const item = card(DIRECT, KEEP_2)
     const { body } = item as unknown as { body: { questions: unknown[] } }

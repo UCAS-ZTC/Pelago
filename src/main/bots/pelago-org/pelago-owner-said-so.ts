@@ -24,6 +24,7 @@ import { mainSessionOf } from '../pelago-model-routing/pelago-model-subrun-slots
 import {
   extractVerifiedDelegationQuestionAnswers,
   extractVerifiedQuestionAnswersFromJournal,
+  questionCardsOf,
   type OwnerDelegationQuestionRecord
 } from './pelago-owner-said-so-questions'
 import {
@@ -157,6 +158,7 @@ async function readSessionOwnerMessages(
   }
   const sends = personSendsOf(snapshot.submissions)
   let candidateItems: AgentJournalRenderItem[] = []
+  let askedIn: AgentJournalRenderItem | null = null
   if (options.turnId) {
     const targetTurn = snapshot.items.find(
       (item) =>
@@ -167,6 +169,7 @@ async function readSessionOwnerMessages(
       return []
     }
     candidateItems = turnMessages(snapshot.items, snapshot.submissions, [targetTurn])[0] ?? []
+    askedIn = targetTurn
   } else {
     const userItems = snapshot.items.filter(
       (item) =>
@@ -196,7 +199,7 @@ async function readSessionOwnerMessages(
       observedAt: item.observedAt
     })
   }
-  const questionPool = options.turnId ? candidateItems : snapshot.items
+  const questionPool = askedIn ? await questionCardsOf(askedIn, reads) : snapshot.items
   const questionAnswers = extractVerifiedQuestionAnswersFromJournal(
     questionPool,
     sessionId,

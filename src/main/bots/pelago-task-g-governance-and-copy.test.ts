@@ -403,7 +403,7 @@ describe('Task G Item 10: owner answer to employee question card or delegation_a
               other: '保留 值班表-测试专员.docx，把另外三个删掉'
             }
           ],
-          resolvedBy: 'local-desktop-client',
+          resolvedBy: 'desktop-renderer',
           resolvedByDevice: { kind: 'current' },
           resolvedAt: 2_500
         }

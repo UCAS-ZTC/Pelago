@@ -33,6 +33,8 @@ export type OwnerVerifiedMessage = {
   questionContext?: string
   /** The choices of that one question, in the order the owner saw them. */
   questionOptions?: readonly string[]
+  /** Answered by choosing what the employee wrote: counts for the files of that question alone. */
+  isTicked?: boolean
 }
 
 export type OwnerSaidSoGitPushSpec = {
@@ -242,6 +244,12 @@ export function matchOwnerSaidSo(
         boundary: request.boundary,
         ...(request.destination ? { destination: request.destination } : {})
       }
+    }
+    if (msg.isTicked) {
+      if (request.isLastingDelete && questionLists(msg.questionContext ?? '', request)) {
+        return null
+      }
+      continue
     }
     const byCommand = request.commandLine ? ownerNamedCommand(clean, request.commandLine) : false
     if (byCommand === null) {
