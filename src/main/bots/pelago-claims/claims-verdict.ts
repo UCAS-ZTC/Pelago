@@ -1,5 +1,6 @@
 // The one place where it is decided whether a handed-in result does not fit the record. The order is read first: what it
 // does not ask for is no claim. Then every rule needs a fact; whatever is not certain is no fault.
+import { isCallAsText } from './claims-call-as-text'
 import type { FileState } from './claims-files'
 import { isReadable, nameIn, type FileClaim, type ReportClaims } from './claims-in-report'
 import type { Order } from './claims-order'
@@ -34,9 +35,6 @@ export type ClaimsInput = {
 
 /** Chinese, or the few English words that end a job: of other languages nobody here knows what they say. */
 const SOUNDS_DONE = /[\u4e00-\u9fff]|\b(?:done|ok|okay|completed?|finished|received|ready|got it)\b/i
-
-/** A patch or a tool call that was written down and not made. */
-const CALL_AS_TEXT = /^\s*(?:```\w*\s*)?(?:\*\*\* Begin Patch|<(?:tool_call|function_calls|invoke)\b|\{\s*"(?:tool|name|function)"\s*:)/m
 
 const lastPart = (name: string): string => name.toLowerCase().split(/[\\/]/).at(-1)!
 const bare = (text: string): string => simplified(text).toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '')
@@ -97,7 +95,7 @@ export function judgeClaims(input: ClaimsInput): ClaimsFinding | null {
   }
 
   // 5. A call written into the report as text made no file.
-  if (seesEveryCall && order.files.length > 0 && !oneIsThere && record.change !== 'yes' && CALL_AS_TEXT.test(report)) {
+  if (seesEveryCall && order.files.length > 0 && !oneIsThere && record.change !== 'yes' && isCallAsText(report)) {
     work = 'none'
   }
 

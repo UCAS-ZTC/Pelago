@@ -66,6 +66,13 @@ function ownView(commands: readonly ShellCommand[], kind: 'conversations' | 'pag
   return found && [found.program, ...found.args].join(' ')
 }
 
+/** It gives something away, or changes something there; reading the page would be another step. */
+const sendsByHttp = ({ program, args }: ShellCommand): boolean =>
+  program === 'curl'
+    ? args.some((arg) => /^(?:-[a-zA-Z]*[dFT]|--(?:data|form|upload-file|json)\b)/.test(arg) || /^(?:-X|--request=?)?(?:POST|PUT|PATCH|DELETE)$/i.test(arg))
+    : /^(?:wget|iwr|irm)$/.test(program) &&
+      args.some((arg) => /^(?:--(?:post|body|method)|-(?:body|infile|form)$)/i.test(arg) || /^(?:post|put|patch|delete)$/i.test(arg))
+
 export const plainWordRows = (passwords: { what: string; how: string }): readonly HandBackRow[] => [
   {
     when: ({ commands }) => ownView(commands, 'conversations'),
@@ -123,6 +130,11 @@ export const plainWordRows = (passwords: { what: string; how: string }): readonl
         .find((arg) => /^https?:\/\//i.test(arg)),
     what: 'It opens `{}` outside your own browser.',
     how: 'Open it with browser_open, or read it with web_fetch (`pelago bot browser open`, `pelago bot web read`).'
+  },
+  {
+    when: ({ commands }) => commands.length === 1 && sendsByHttp(commands[0]!),
+    what: 'What this step sends, or where to, cannot be told.',
+    how: 'Write out the address, and the file by its full path in one of your folders (curl --data-binary "@<file>" <address>); your owner is then asked.'
   },
   {
     when: ({ commands }) =>

@@ -219,7 +219,8 @@ export function checkShellCommandsBoundary(
       return 'dynamic_move_target'
     }
     for (let i = 0; i < fileArgs.length; i += 1) {
-      const rawArg = fileArgs[i]!
+      // `--data-binary @/a.txt`, `-F file=@/a.txt`: the sign says that a file is meant and is no part of its name.
+      const rawArg = cmd.program === 'curl' ? fileArgs[i]!.replace(/^(?:[\w.-]+=)?@(?=.)/, '') : fileArgs[i]!
       const writeOnly = isMut || (isCopy && fileArgs.length >= 2 && i === fileArgs.length - 1)
       // PowerShell comma-joined lists (`'a','b'` -> `a,b`) reach here as one token; validate every item!
       const items = rawArg.split(',').map((p) => p.trim()).filter(Boolean)

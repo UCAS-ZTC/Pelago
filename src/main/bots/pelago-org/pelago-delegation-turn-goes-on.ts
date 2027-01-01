@@ -20,7 +20,7 @@ function askForResult(deps: PelagoSupervisorDeps, record: PelagoDelegationRecord
     : `ask it with \`${BOT_ORCA_CLI} bot delegation ask --question "..."\``
   return [
     resultCheckHeader(record, bots.find(({ id }) => id === record.issuerBotId) ?? null),
-    'Your turn ended, and its last words only ask or say what you are going to do:',
+    'Your turn ended, and its last words only ask, say what you are going to do, or write out a step that was not made:',
     fenceQuotedText(words.slice(-600)),
     `They were not taken for the result. If you need an answer first, ${ask} and end your turn. Otherwise do the work now, then ${howToReport(deps, record)} with the result. This is asked only once.`
   ].join('\n')
