@@ -173,15 +173,33 @@ function splitRunOn(mention: Mention, plain: string): Mention {
     : mention
 }
 
+const CALLED = /^(?:\u540d\u4e3a|\u53eb\u505a|named|called)$/i
+const ONLY_BETWEEN = /^(?:\u4e86|\u4e00|\u65b0|\u7684|[\u4e2a\u4efd\u5f20\u5957]|\u6587\u4ef6|\u6587\u6863|\u8868\u683c|[a-z]+|\s)*$/i
+
+/** "Made a file named a.xlsx": the name is introduced by "named", but what was done to it stands before that. */
+function wordBefore(mention: Mention, words: readonly Word[], plain: string): Word | 'named' | undefined {
+  const near = words.filter((word) => word.end <= mention.start)
+  const last = near.at(-1)
+  if (!last || !CALLED.test(plain.slice(last.start, last.end))) {
+    return last
+  }
+  const verb = near.at(-2)
+  return verb && ONLY_BETWEEN.test(plain.slice(verb.end, last.start)) ? verb : plain.slice(0, last.start).trim() ? last : 'named'
+}
+
 type Said = FileClaimKind | 'gone' | 'denied' | 'nothing'
 
 /** What a part says of one file in it: the nearest word before it counts, else the nearest after it. */
 function saidOf(mention: Mention, words: readonly Word[], plain: string, others: readonly Mention[]): Said | null {
-  const before = words.findLast((word) => word.end <= mention.start)
+  const before = wordBefore(mention, words, plain)
   const after = words.find((word) => word.start >= mention.end)
   const first = words.some((word) => word.kind === 'renamed' && word.start >= mention.end)
   if (first) {
     return 'gone'
+  }
+  // "An Excel file, named a.xlsx": the part before says what became of it.
+  if (before === 'named') {
+    return null
   }
   if (before?.kind === 'opens') {
     const between = plain.slice(before.end, mention.start)
