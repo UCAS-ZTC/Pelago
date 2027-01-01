@@ -7,6 +7,7 @@ import { join } from 'node:path'
 import { expect, vi } from 'vitest'
 import type { Bot } from '../../../shared/bot-types'
 import type { MatterStopResult } from '../../../shared/ztc-bots/pelago-matter-stop-contract'
+import { DELEGATION_DISPATCH_SOURCE, pipelineStepSource } from '../../../shared/ztc-bots/pelago-work-notice'
 import { getHostModelFabricService } from '../../model-fabric/model-fabric-host-singleton'
 import { buildStreamEndEvent } from '../../model-fabric/model-fabric-sse-usage'
 import { makeTestBot } from '../bot.test-fixture'
@@ -103,6 +104,7 @@ export async function openMatterCompany(agent: StandInAgent) {
     pelagoPipelines: { value: pipelines },
     pelagoOrg: { configurable: true, get: () => orgHost },
     listAutomations: { configurable: true, value: () => reminders },
+    listAutomationRuns: { configurable: true, value: () => [] },
     deleteAutomation: {
       value: async (id: string) => void reminders.splice(reminders.findIndex((entry) => entry.id === id), 1)
     },
@@ -122,7 +124,7 @@ export async function openMatterCompany(agent: StandInAgent) {
     deps.startSubordinateSession = async (bot, prompt) => {
       await hooks.beforeStart?.()
       const sessionId = await c.openChat(bot)
-      await c.say(bot, sessionId, prompt)
+      await c.say(bot, sessionId, prompt, DELEGATION_DISPATCH_SOURCE)
       return sessionId
     }
     deps.emitEvent = async (event) => void events.push(event)
@@ -133,7 +135,7 @@ export async function openMatterCompany(agent: StandInAgent) {
     return host
   }
   startApp()
-  const unsubscribe = c.host.subscribeTurnCompletions({
+  const listen = (host: typeof c.host) => host.subscribeTurnCompletions({
     id: 'org',
     emit: (event) => {
       if (event.type === 'completion') {
@@ -144,6 +146,7 @@ export async function openMatterCompany(agent: StandInAgent) {
       }
     }
   })
+  let unsubscribe = listen(c.host)
   const bot = (id: string): Bot => c.bots.find((entry) => entry.id === id)!
   const inMatter = new Set<string>()
   const handOut = async (from: string | null, to: string, title: string, body = title, fromChat?: string) => {
@@ -184,6 +187,15 @@ export async function openMatterCompany(agent: StandInAgent) {
         .actOnDelegation({ callerBot: by ? bot(by) : null, delegationId, action: 'cancel', onStopped: (stop) => { result = stop } })
         .then(() => result!)
     },
+    quit: () => {
+      unsubscribe()
+      return c.quit()
+    },
+    startAgain: async () => {
+      const host = await c.startAgain()
+      unsubscribe = listen(host)
+      return host
+    },
     status: (id: string) => c.orgStore.getDelegation(id)?.status,
     ask: (chat: string, prompt: string) => runtimeBotChats(runtime).sendToSession(c.botOf(chat).id, chat, prompt),
     close: async () => {
@@ -219,7 +231,7 @@ export async function startWorkflow(
   deps.executeAgentStep = async (ctx: { signal: AbortSignal }, _node: unknown, stepExecId: string) => {
     const session = await c.openChat(c.bot('kim'))
     await c.pipelines.store().updateStepExecutionStatus(stepExecId, ['submitted', 'working'], { sessionId: session, botId: 'kim' })
-    await c.say(c.bot('kim'), session, c.works(file))
+    await c.say(c.bot('kim'), session, c.works(file), pipelineStepSource('Flyers'))
     started.resolve(session)
     return new Promise((_, reject) =>
       ctx.signal.addEventListener('abort', () => reject(new Error('aborted')), { once: true })

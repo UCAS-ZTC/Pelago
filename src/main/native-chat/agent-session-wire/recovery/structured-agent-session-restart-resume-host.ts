@@ -38,9 +38,11 @@ import type { StructuredAgentSessionRestartResumeSurfaces } from './structured-a
 import { createStructuredAgentSessionRestartWitnesses } from './structured-agent-session-restart-witnesses'
 import {
   continuationFailuresBySession,
+  neededNoResume,
   remainingRestartRows,
   unstartedRestartRefusals
 } from './structured-agent-session-restart-action-result'
+import { journalSqlReads } from '../../agent-session-journal/journal-sql-reads'
 import { structuredAgentSessionConversationFence } from '../host/structured-agent-session-provider-child'
 import type { StructuredAgentSessionHostDeps } from '../host/structured-agent-session-host-types'
 import { createRestartOfferDismissals } from './structured-agent-session-restart-dismissals'
@@ -50,7 +52,13 @@ type LiveSession = StructuredAgentSessionRestartOfferSession
 export function createStructuredAgentSessionRestartResume(
   deps: Pick<
     StructuredAgentSessionHostDeps,
-    'store' | 'adapter' | 'recoveryCapsule' | 'logger' | 'agents' | 'journalDatabase'
+    | 'store'
+    | 'adapter'
+    | 'recoveryCapsule'
+    | 'logger'
+    | 'agents'
+    | 'journalDatabase'
+    | 'cutWorkState'
   >,
   sessions: ReadonlyMap<string, LiveSession>,
   surfaces: StructuredAgentSessionRestartResumeSurfaces
@@ -71,11 +79,16 @@ export function createStructuredAgentSessionRestartResume(
   })
   const withdrawal = createStructuredAgentSessionRestartOfferWithdrawal({
     sessions,
+    savedReads: async (sessionId) =>
+      (await deps.journalDatabase.sessionEpoch(sessionId)) === null
+        ? null
+        : journalSqlReads(deps.journalDatabase.readers, sessionId),
     ...(deps.recoveryCapsule ? { capsule: deps.recoveryCapsule } : {}),
     logger: deps.logger,
     now: surfaces.now,
     enqueue: enqueueRecoveryOperation
   })
+  const cutWork = deps.cutWorkState ? { cutWork: deps.cutWorkState } : {}
   const newerOrca = createNewerOrcaChats(() => deps.journalDatabase.readOnly)
   const { derive, deriveAtSend } = createStructuredAgentSessionRestartCandidateReaders({
     sessions,
@@ -83,7 +96,8 @@ export function createStructuredAgentSessionRestartResume(
     adapter: deps.adapter,
     agents: deps.agents,
     movedOn: withdrawal.movedOn,
-    savedByNewerOrca: newerOrca.has
+    savedByNewerOrca: newerOrca.has,
+    ...cutWork
   })
   const failures = createStructuredAgentSessionRestartFailureLedger({
     ...(deps.recoveryCapsule ? { capsule: deps.recoveryCapsule } : {}),
@@ -91,6 +105,7 @@ export function createStructuredAgentSessionRestartResume(
     retryable: async (marker) => (await derive([marker], 'may-be-held')).candidates.length === 1,
     deliveredSince: withdrawal.deliveredSince,
     savedByNewerOrca: newerOrca.has,
+    ...cutWork,
     logger: deps.logger,
     now: surfaces.now,
     enqueue: enqueueRecoveryOperation
@@ -242,7 +257,7 @@ export function createStructuredAgentSessionRestartResume(
             continuedNote: options?.continuedNote,
             continued,
             verdicts,
-            onVerdict: progress.verdict
+            onVerdict: (outcome) => progress.verdict(outcome)
           }),
         progress,
         options
@@ -256,11 +271,15 @@ export function createStructuredAgentSessionRestartResume(
           ...continuationFailuresBySession(continued)
         })
       }
-      continued.push(...unstartedRestartRefusals(resumed, continued))
+      const unneeded = new Set(neededNoResume(resumed))
+      const skipped = [...progress.skipped, ...unneeded]
+      continued.push(
+        ...unstartedRestartRefusals(resumed, continued).filter(({ sessionId }) => !unneeded.has(sessionId))
+      )
       return {
         resumed,
         continued,
-        ...(progress.skipped.length > 0 ? { skipped: progress.skipped } : {}),
+        ...(skipped.length > 0 ? { skipped } : {}),
         ...(await remainingRestartRows(
           () => list(audience),
           () => listFailures(audience),
@@ -292,7 +311,8 @@ export function createStructuredAgentSessionRestartResume(
     }),
     onDismissed: dismissals.onDismissed,
     continueAfterRestart,
+    withdraw: withdrawal.withdraw,
     onAgentStarted: withdrawal.onAgentStarted,
-    continueInterrupted: createInterruptedContinuation(continuationHost, readMarkers)
+    continueInterrupted: createInterruptedContinuation({ ...continuationHost, ...cutWork }, readMarkers)
   }
 }

@@ -19,10 +19,12 @@ import {
   listActiveAutomaticRuns,
   listAutomaticWork,
   listOpenMatters,
+  workOfRun,
   type AutomaticWork,
   type OpenMatter
 } from './automation-automatic-work'
 import { isRuntimeEmergencyStopped, readRuntimeEmergencyStopState } from './automation-emergency-stop-gate'
+import { isAutomaticSessionOrigin } from './automation-emergency-stop-session-origin'
 
 /** What began in the second of the stop is found when it looks again. */
 const MAX_LOOKS = 4
@@ -37,7 +39,8 @@ type StopOutcome = { ended: MatterStopItem[]; left: MatterStopItem[] }
 async function stopWork(
   runtime: OrcaRuntimeService,
   work: AutomaticWork,
-  reason: string
+  reason: string,
+  keeps: { keepsReminders?: true } = { keepsReminders: true }
 ): Promise<StopOutcome> {
   const { chat, title, tasks } = work
   const left: MatterStopItem[] = []
@@ -63,9 +66,27 @@ async function stopWork(
   const chats = work.endsChat ? [chat] : []
   const result =
     chats.length + tasks.length > 0
-      ? await runtime.pelagoOrg?.supervisor?.stopWorkOfChats({ chats, tasks, title, reason, keepsReminders: true })
+      ? await runtime.pelagoOrg?.supervisor?.stopWorkOfChats({ chats, tasks, title, reason, ...keeps })
       : null
   return { ended: [...(result?.stopped ?? []), ...(result?.kept ?? [])], left: [...left, ...(result?.stillRunning ?? [])] }
+}
+
+/** A single run that reached its limit ends the same way, with all it handed out. False when nothing of it is known here. */
+export async function stopWorkOfRun(
+  runtime: OrcaRuntimeService,
+  runId: string,
+  reason: string
+): Promise<boolean> {
+  const run = runtime.listAutomationRuns?.().find(({ id }) => id === runId)
+  const work = run ? await workOfRun(runtime, run, await listOpenMatters(runtime)) : null
+  if (!work) {
+    return false
+  }
+  const { left } = await stopWork(runtime, work, reason, {})
+  if (left.length > 0) {
+    console.warn(`[automations] "${work.title}" reached its limit, but not all of it ended:`, left)
+  }
+  return true
 }
 
 async function stopWorkflows(
@@ -98,6 +119,21 @@ async function stopBackgroundWork(runtime: OrcaRuntimeService): Promise<{ lookAr
     import('../../bots/bot-memory-tidy-up-runtime').then((it) => it.stopActiveTidyUpRuns(runtime)).catch(() => 0)
   ])
   return { lookAround, tidyUp }
+}
+
+/** Automatic work that an earlier end of the app cut off and that still waits to be resumed ends as well. */
+async function takeBackAutomaticOffers(runtime: OrcaRuntimeService): Promise<void> {
+  const resume = getStructuredAgentSessionHost()?.restartResume
+  try {
+    const offered = [...((await resume?.offeredCuts())?.keys() ?? [])]
+    const isAutomatic = await Promise.all(offered.map((chat) => isAutomaticSessionOrigin(runtime, chat)))
+    const automatic = offered.filter((_, index) => isAutomatic[index])
+    if (automatic.length > 0) {
+      await resume?.withdraw(automatic)
+    }
+  } catch (error) {
+    console.warn('[automations] automatic work that waits to be resumed could not be taken back:', error)
+  }
 }
 
 /** The owner's chats, the runs the owner started and the tasks the owner gave go on. */
@@ -151,6 +187,7 @@ export async function stopRunningAutomaticWork(
     }
   }
   await stopAutomaticToolRequests(runtime)
+  await takeBackAutomaticOffers(runtime)
   const ended = outcomes.flatMap((outcome) => outcome.ended)
   counts.tasks = new Set(ended.filter(({ kind }) => kind === 'task').map(({ id }) => id)).size
   const left = outcomes.flatMap((outcome) => outcome.left)
@@ -161,7 +198,12 @@ export async function stopRunningAutomaticWork(
  *  somebody still worked on them. */
 export async function endAutomaticTasksARestartLeft(runtime: OrcaRuntimeService): Promise<void> {
   const state = await readRuntimeEmergencyStopState(runtime)
-  if (!state.stopped || state.unreadable || (await listOpenMatters(runtime)).length === 0) {
+  if (!state.stopped || state.unreadable) {
+    return
+  }
+  // What the restart cut off is known once this start has looked through it.
+  void runtime.structuredAgentSessionLaunchContinuation?.done.then(() => takeBackAutomaticOffers(runtime))
+  if ((await listOpenMatters(runtime)).length === 0) {
     return
   }
   await runtime.ensureStructuredAgentSessionHost?.()

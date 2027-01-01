@@ -160,3 +160,19 @@ export function selectLatestStepOfSession(
     .get(sessionId)
   return row ? stepRowToRecord(row) : null
 }
+
+/** Chats of the steps of runs that were stopped since then. */
+export function selectStoppedStepChats(
+  db: SyncDatabase,
+  since: number
+): { sessionId: string; stoppedAt: number }[] {
+  return db
+    .prepare(
+      `SELECT s.session_id AS id, MAX(r.settled_at) AS at FROM pipeline_step_executions s
+         JOIN pipeline_runs r ON r.run_id = s.run_id
+        WHERE r.status = 'canceled' AND r.settled_at >= ? AND s.session_id IS NOT NULL
+        GROUP BY s.session_id`
+    )
+    .all(since)
+    .map((row) => ({ sessionId: String(row.id), stoppedAt: Number(row.at) }))
+}

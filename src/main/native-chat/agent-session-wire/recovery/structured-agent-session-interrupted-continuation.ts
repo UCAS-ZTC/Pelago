@@ -3,6 +3,7 @@
 import { createHash, randomUUID } from 'node:crypto'
 import { withTimeout } from '../../../../shared/concurrency/promise-timeout-fallback'
 import type { AgentSessionResumeMarker } from '../../../../shared/agent-session/lifecycle/resume/agent-session-resume-marker'
+import type { ReadCutWorkState } from './structured-agent-session-cut-work'
 import {
   continuationDeps,
   RestartContinuationSupersededError,
@@ -10,6 +11,12 @@ import {
   type StructuredAgentSessionContinuationHost,
   type StructuredAgentSessionContinuationOutcome
 } from './structured-agent-session-restart-continuation'
+
+type InterruptedContinuationHost = Omit<StructuredAgentSessionContinuationHost, 'stillResumable'> & {
+  cutWork?: ReadCutWorkState
+}
+
+export const INTERRUPTED_WORK_IS_OVER = 'agent_session_cut_work_over'
 
 export type StructuredAgentSessionInterruptedContinuationOutcome = {
   sessionId: string
@@ -33,16 +40,22 @@ function interruptedContinuationId(
 
 /** Recheck the cut under serialization; prior acceptance makes concurrent/lost-reply retries no-ops. */
 export async function continueInterruptedStructuredAgentSessionTurn(
-  host: Omit<StructuredAgentSessionContinuationHost, 'stillResumable'>,
+  host: InterruptedContinuationHost,
   input: {
     sessionId: string
     turnItemId: string
     /** Optional restart-offer wording for lost background work. */
-    offer: Pick<AgentSessionResumeMarker, 'activity'> | null
+    offer: Pick<AgentSessionResumeMarker, 'activity' | 'work' | 'recordedAt'> | null
     nonce: string
   }
 ): Promise<StructuredAgentSessionInterruptedContinuationOutcome> {
   const { sessionId, turnItemId } = input
+  // Work that was stopped or is over starts again only by a new order: the chat says to send a message.
+  const { work, recordedAt } = input.offer ?? {}
+  const cut = { sessionId, ...(work ? { work, recordedAt } : {}) }
+  if (((await host.cutWork?.(cut)) ?? 'open') !== 'open') {
+    return { sessionId, outcome: 'refused', reason: INTERRUPTED_WORK_IS_OVER }
+  }
   const stillCut = async (): Promise<boolean> => {
     const journal = host.sessions.get(sessionId)?.journal
     return journal !== undefined && (await journal.reads.orcaStopCut())?.turnItemId === turnItemId
@@ -83,7 +96,7 @@ export async function continueInterruptedStructuredAgentSessionTurn(
 const OFFER_READ_TIMEOUT_MS = 2_000
 
 export function createInterruptedContinuation(
-  host: Omit<StructuredAgentSessionContinuationHost, 'stillResumable'>,
+  host: InterruptedContinuationHost,
   readOffers: () => Promise<readonly AgentSessionResumeMarker[]>
 ): (
   sessionId: string,

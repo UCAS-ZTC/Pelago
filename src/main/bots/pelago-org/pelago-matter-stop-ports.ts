@@ -18,7 +18,17 @@ import {
 export function createMatterStopPorts(runtime: () => OrcaRuntimeService): MatterStopPorts {
   return {
     closeChat: (sessionId) => markTaskChatStopped(sessionId),
-    restoreClosedChats: restoreStoppedTaskChats,
+    restoreClosedChats: async (chats, since) => {
+      restoreStoppedTaskChats(chats)
+      // The steps of a stopped workflow run work in chats of their own.
+      const steps = await runtime()
+        .pelagoPipelines.listStoppedStepChats(since)
+        .catch((error: unknown) => {
+          console.warn('[pelago-org] chats of stopped workflow runs could not be read:', error)
+          return []
+        })
+      restoreStoppedTaskChats(steps.filter(({ sessionId }) => !isSharedEmployeeChat(runtime(), sessionId)))
+    },
     reopenChat: reopenTaskChat,
     isChatClosed: isStoppedTaskChat,
     isSharedChat: (sessionId) => isSharedEmployeeChat(runtime(), sessionId),

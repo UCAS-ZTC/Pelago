@@ -41,7 +41,7 @@ export type MatterStopPorts = {
   /** From now on nothing starts in this chat by itself, and nothing new is handed out from it. */
   closeChat: (sessionId: string) => void
   /** After a restart, from the records. */
-  restoreClosedChats: (chats: readonly { sessionId: string; stoppedAt: number }[]) => void
+  restoreClosedChats: (chats: readonly { sessionId: string; stoppedAt: number }[], since: number) => Promise<void>
   reopenChat: (sessionId: string) => void
   isChatClosed: (sessionId: string) => boolean
   isSharedChat: (sessionId: string) => boolean

@@ -15,6 +15,7 @@ import type { Store } from '../../persistence/loading-store/store'
 import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
 import { automationFailureNoticeText } from '../automation-owner-notice-text'
 import type { AutomationService } from '../automation-service'
+import { stopWorkOfRun } from '../emergency-stop/automation-emergency-stop-running'
 import type { AutomationRunLivenessPorts } from './automation-run-limits-guard'
 import {
   getActiveAutomationRunHandle,
@@ -125,6 +126,7 @@ export function createRuntimeAutomationLimitsWiring(input: {
       stopToolRequestsOfSession(sessionId)
       await stopStructuredSessionAsHost(host, sessionId, 'pelago-automation-watchdog')
     },
+    stopWorkOfRun: (runId, reason) => stopWorkOfRun(runtime, runId, reason),
     markDispatchResult: async (result) => {
       const service = getService()
       if (service) {

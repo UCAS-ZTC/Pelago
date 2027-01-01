@@ -292,6 +292,7 @@ describe('Global Automation Emergency Stop — Round 2 fixes', () => {
       host: {
         logger: { info: () => {}, warn: () => {}, error: () => {} },
         launchAccountHome: async () => null,
+        cutWorkState: async ({ sessionId }: { sessionId: string }) => (sessionId === 'sess-stopped-task' ? 'stopped' : 'open'),
         usageLimitAutoContinue: {
           isEnabled: () => true,
           isWorkspaceAsleep: () => false,
@@ -301,7 +302,7 @@ describe('Global Automation Emergency Stop — Round 2 fixes', () => {
         },
         store: {
           hostId: 'local',
-          listVisibleSessionIds: () => ['sess-owner-chat', 'sess-auto-sched'],
+          listVisibleSessionIds: () => ['sess-stopped-task', 'sess-owner-chat', 'sess-auto-sched'],
           listBackgroundSessionIds: () => [],
           isSessionTabVisible: () => true,
           isSessionInBackground: () => false,
@@ -315,6 +316,7 @@ describe('Global Automation Emergency Stop — Round 2 fixes', () => {
         }
       },
       sessions: new Map([
+        ['sess-stopped-task', {}],
         ['sess-owner-chat', {}],
         ['sess-auto-sched', {}]
       ]),
@@ -334,8 +336,8 @@ describe('Global Automation Emergency Stop — Round 2 fixes', () => {
       isAutomaticSession: async (sessionId: string) => sessionId === 'sess-auto-sched'
     } as never)
     await usageContinue.tick()
-    expect(sentSessions).toContain('sess-owner-chat')
-    expect(sentSessions).not.toContain('sess-auto-sched')
+    // Nor does the chat of a stopped task go on when its limit is over.
+    expect(sentSessions).toEqual(['sess-owner-chat'])
   })
 
   it('Item 6: automation.emergencyStop.get hides held item titles from plain employees and managers, showing them only to owner and Chief', async () => {

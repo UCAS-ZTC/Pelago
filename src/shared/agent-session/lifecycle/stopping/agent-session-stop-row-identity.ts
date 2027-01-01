@@ -4,5 +4,7 @@
 export const PROVIDER_EXIT_ROW_PREFIX = 'provider-exit:'
 /** The exit row a reopen or acquire writes for a generation found dead. */
 export const STALE_SESSION_ROW_PREFIX = 'stale-session:'
+/** The note in the chat of an employee whose matter was stopped. */
+export const MATTER_STOP_ROW_PREFIX = 'matter-stop:'
 /** The note the restart continuation leaves about its outcome. */
 export const RESTART_CONTINUATION_ROW_PREFIX = 'restart-continuation:'

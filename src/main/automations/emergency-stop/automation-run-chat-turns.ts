@@ -1,9 +1,15 @@
 // Which turns of a chat began by themselves. In a chat an employee shares with its owner only those may be stopped,
 // and only what was handed out in them.
 import type { AgentJournalItemBody } from '../../../shared/agent-session/journal/agent-session-journal-types'
+import { isRestartContinuationMessageText } from '../../../shared/agent-session/lifecycle/stopping/agent-session-restart-continuation'
 import { structuredAgentSessionSendTurn } from '../../../shared/structured-agent-session-send-turn'
+import { journalSqlReads } from '../../native-chat/agent-session-journal/journal-sql-reads'
 import { observeStructuredSend } from '../../native-chat/agent-session-wire/delivery/structured-agent-session-send-observation'
 import type { StructuredAgentSessionHost } from '../../native-chat/agent-session-wire/host/structured-agent-session-host'
+
+/** It asks for what was asked before, so it is no order of its own. */
+export const isPelagosWordToGoOn = (body: Extract<AgentJournalItemBody, { kind: 'message' }>): boolean =>
+  body.blocks.some((block) => block.type === 'text' && isRestartContinuationMessageText(block.text))
 
 /** `endedAt` is null while the turn runs. */
 export type OwnTurn = { startedAt: number; endedAt: number | null }
@@ -41,11 +47,26 @@ export async function readTurnsOfMessages(
   return { turns, queued }
 }
 
-/** A run's prompt, an event, a colleague's mail or one of Pelago's own notices; a card's answer is a person's. */
-const beganByItself = (body: Extract<AgentJournalItemBody, { kind: 'message' }>): boolean =>
+/** A run's prompt, an event, a colleague's mail, one of Pelago's own notices or its word to go on after a restart; a
+ *  card's answer is a person's. */
+export const beganByItself = (body: Extract<AgentJournalItemBody, { kind: 'message' }>): boolean =>
+  isPelagosWordToGoOn(body) ||
   body.automationRun !== undefined ||
   body.from !== undefined ||
   (!body.asker && (body.memorySource !== undefined || body.origin === 'connector'))
+
+/** Whether only runs, events and notices spoke in a chat lately, a run among them. Of a deleted schedule nothing else is left. */
+export async function wasOnlyUsedByRuns(
+  { deps }: Pick<StructuredAgentSessionHost, 'deps'>,
+  sessionId: string
+): Promise<boolean> {
+  const { snapshot } = await journalSqlReads(deps.journalDatabase.readers, sessionId).operationWindow({
+    latestTurns: 5,
+    withoutToolOutput: true
+  })
+  const said = snapshot.items.flatMap(({ body }) => (body.kind === 'message' && body.role === 'user' ? [body] : []))
+  return said.every(beganByItself) && said.some((body) => body.automationRun !== undefined)
+}
 
 /** When somebody first spoke in the chat since then; Infinity when nobody did. */
 export async function firstWordsOfAPerson(

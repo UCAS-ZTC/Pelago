@@ -1,6 +1,10 @@
 import type { StructuredAgentSessionStatusChange } from '@/runtime/native-chat/status/structured-agent-session-status-dispatch'
 import type { StructuredAgentSessionStatusFeedOwner } from '@/runtime/native-chat/status/structured-agent-session-status-feed'
+import { onBotsChanged } from '@/lib/bots-changed-window-event'
 import type { AgentSessionStatusSummary } from '../../../../../shared/agent-session/agent-session-wire'
+
+/** Work that is stopped or accepted elsewhere is no longer offered, though its chat may show nothing new. */
+const COMPANY_CHANGES = ['org', 'automations'] as const
 
 /** Watch offered/failed chats only; debounce status/prompt changes into host rereads without one request per streamed summary. */
 
@@ -26,6 +30,13 @@ export function createOfferedChatWatch(deps: {
   } | null = null
   let pendingRefresh: ReturnType<typeof setTimeout> | null = null
 
+  const refreshSoon = (): void => {
+    pendingRefresh ??= setTimeout(() => {
+      pendingRefresh = null
+      deps.refresh()
+    }, OFFERED_CHAT_REFRESH_DELAY_MS)
+  }
+
   const notice = (change: StructuredAgentSessionStatusChange): void => {
     if (!watch) {
       return
@@ -48,11 +59,8 @@ export function createOfferedChatWatch(deps: {
         changed ||= previous !== undefined || summary.updatedAt > deps.listedAt()
       }
     }
-    if (changed && pendingRefresh === null) {
-      pendingRefresh = setTimeout(() => {
-        pendingRefresh = null
-        deps.refresh()
-      }, OFFERED_CHAT_REFRESH_DELAY_MS)
+    if (changed) {
+      refreshSoon()
     }
   }
 
@@ -75,6 +83,7 @@ export function createOfferedChatWatch(deps: {
       const feed = deps.feed()
       const unsubscribe = feed.subscribe(notice)
       const deactivate = feed.activate()
+      const ignoreCompany = onBotsChanged(refreshSoon, undefined, { kinds: COMPANY_CHANGES })
       watch = {
         feed,
         seen: new Map(),
@@ -82,6 +91,7 @@ export function createOfferedChatWatch(deps: {
         release: () => {
           unsubscribe()
           deactivate()
+          ignoreCompany()
         }
       }
     }

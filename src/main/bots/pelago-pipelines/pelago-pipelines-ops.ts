@@ -43,6 +43,7 @@ export const PELAGO_PIPELINES_OPS = [
   'findStepExecutionByDelegation',
   'findActiveStepExecutionBySession',
   'findLatestStepExecutionBySession',
+  'listStoppedStepChats',
   'findActiveStepExecutionBySessionAndRun',
   'settleActiveStepsForRun',
   'appendTrajectory',

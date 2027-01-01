@@ -44,6 +44,7 @@ import {
 import { isTerminalHandle } from '../../../../shared/terminal/terminal-handle-prefix'
 import type { RuntimeTerminalPromptSubmitHold } from '../../../../shared/terminal/runtime/runtime-terminal-send-contract'
 import { isStructuredWorkerHandle } from '../../../../shared/orchestration/workers/structured-worker-handle'
+import { endStoppedWorkOfKeptEngine } from '../../../bots/bot-cut-work'
 import { createRuntimeHandedWorkRestartLaunchDeps } from '../../../bots/bot-handed-work-restart-runtime'
 
 export abstract class LegacyWorkerRuntimeRecovery extends RuntimeWorkspaceSessionFlush {
@@ -79,8 +80,7 @@ export abstract class LegacyWorkerRuntimeRecovery extends RuntimeWorkspaceSessio
               host
             )
           : undefined
-        const checkEmergencyStopped = () =>
-          isRuntimeEmergencyStopped({ pelagoOrg: this.pelagoOrg })
+        const checkEmergencyStopped = () => isRuntimeEmergencyStopped({ pelagoOrg: this.pelagoOrg })
         const checkAutomaticSession = (sessionId: string) =>
           isAutomaticSessionOrigin(this as never, sessionId)
         registerActiveEmergencyStopCheck(checkEmergencyStopped)
@@ -91,7 +91,8 @@ export abstract class LegacyWorkerRuntimeRecovery extends RuntimeWorkspaceSessio
             () => this.store?.getSettings?.()?.nativeChatResumeWorkOnRestart === true,
             handedWork,
             checkEmergencyStopped,
-            checkAutomaticSession
+            checkAutomaticSession,
+            (sessionId) => endStoppedWorkOfKeptEngine(this as never, sessionId)
           )
         )
       },

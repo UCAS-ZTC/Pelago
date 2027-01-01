@@ -18,6 +18,7 @@ import {
   hostTestAttachParams,
   resetHostTestOperationIds
 } from '../native-chat/agent-session-wire/host/testing/structured-agent-session-host-test-data.test-fixture'
+import { AgentSessionRecoveryCapsule } from '../runtime/agent-session/records/agent-session-recovery-capsule'
 import {
   closeTestAgentSessionRecordStores,
   openTestAgentSessionDatabase,
@@ -139,12 +140,15 @@ export async function openFinishedJobCompany(
     host: () => host,
     DirectAdapter: (await import('../pelago-direct/pelago-direct-session-adapter')).PelagoDirectSessionAdapter
   })
-  const host: StructuredAgentSessionHost = new StructuredAgentSessionHost({
+  const botDeps = runtime['botStructuredSessionHostDeps'](() => runtimeStore)
+  const openHost = (): StructuredAgentSessionHost => new StructuredAgentSessionHost({
     agents: engines.agents,
     adapter: engines.router,
     logger: createStructuredAgentSessionLogger(),
     store,
     journalDatabase,
+    recoveryCapsule: new AgentSessionRecoveryCapsule(folder),
+    cutWorkState: botDeps.cutWorkState,
     claimKeyId: 'key-1',
     now: () => (options.isRealTime ? Date.now() : now),
     // The clock is the test's: it calls the sweeps itself.
@@ -155,10 +159,26 @@ export async function openFinishedJobCompany(
       ...(options.endsFinished === false
         ? {}
         : // As the app wires it.
-          { finishedChats: runtime['botStructuredSessionHostDeps'](() => runtimeStore).finishedChats })
+          { finishedChats: botDeps.finishedChats })
     }
   })
+  let host = openHost()
   setStructuredAgentSessionHost(host)
+  /** The app ends, and with it every engine; what they were doing is written down for the next start. */
+  const quit = async (): Promise<void> => {
+    // Nobody of a company that is not there any more hears that a turn ended.
+    unsubscribe()
+    await host.flushAllStreamedEvents({ trigger: 'quit' })
+    setStructuredAgentSessionHost(null)
+  }
+  /** The app starts again on the same records. `host` of this company stays the first one. */
+  const startAgain = async (): Promise<StructuredAgentSessionHost> => {
+    host = openHost()
+    setStructuredAgentSessionHost(host)
+    unsubscribe = listen()
+    await host.reconcileRestartLeases()
+    return host
+  }
 
   const chats = botChatSessions({
     bots: { list: () => bots, setChatSession: async (id) => bots.find((bot) => bot.id === id)! },
@@ -168,8 +188,9 @@ export async function openFinishedJobCompany(
     closeChat: async () => ({ stopped: true }),
     dropUnreadMail: async () => {}
   })
-  const say = (bot: Bot, sessionId: string, text: string) =>
-    chats.sendToSession(bot.id, sessionId, text, { messageId: mintAgentSessionOperationId(options.isRealTime ? Date.now() : now) })
+  /** `memorySource`: how Pelago marks an order that no person typed. */
+  const say = (bot: Bot, sessionId: string, text: string, memorySource?: string) =>
+    chats.sendToSession(bot.id, sessionId, text, { ...(memorySource ? { memorySource } : {}), messageId: mintAgentSessionOperationId(options.isRealTime ? Date.now() : now) })
   const openChat = async (bot: Bot, sessionId: string = randomUUID()): Promise<string> => {
     const params = hostTestAttachParams(null, {
       envelope: { sessionId, clientOperationId: mintAgentSessionOperationId(options.isRealTime ? Date.now() : now), expectedRuntimeFence: null, payloadFingerprint: '' },
@@ -210,7 +231,7 @@ export async function openFinishedJobCompany(
     now: () => now
   })
   // As in the app: a turn that ends without a report is handed in by the host.
-  const unsubscribe = host.subscribeTurnCompletions({
+  const listen = () => host.subscribeTurnCompletions({
     id: 'supervisor',
     emit: (event) => {
       if (event.type === 'completion') {
@@ -229,13 +250,15 @@ export async function openFinishedJobCompany(
     }
   })
 
+  let unsubscribe = listen()
+
   const sweep = async (): Promise<void> => {
     const { idleSweep } = host.collaboratorsForTests().lifetime
     await idleSweep.tickFinished()
     await idleSweep.tick()
   }
   return {
-    bots, runtime, host, store, orgRemote, mail, orgStore, itemsStore, supervisor, settings, automations, automationRuns, wakes, folder,
+    bots, runtime, host, quit, startAgain, store, orgRemote, mail, orgStore, itemsStore, supervisor, settings, automations, automationRuns, wakes, folder,
     openChat, say, engineNotes: engines.notes, processes: engines.processes, writers: engines.writers, sweep,
     now: () => now,
     pass: (ms: number) => { now += ms },

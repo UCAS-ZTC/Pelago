@@ -89,6 +89,8 @@ export type StructuredAgentSessionRestartResume = {
       dismissed: readonly { sessionId: string; cut: StructuredAgentSessionRestartCut }[]
     ) => void
   ) => void
+  /** Takes back what is offered of these chats because their work was stopped; says how many there were. */
+  withdraw: (sessionIds: readonly string[]) => Promise<number>
   onAgentStarted: (sessionId: string) => void
   /** Continue a cut reply with or without an offer. */
   continueInterrupted: ReturnType<typeof createInterruptedContinuation>

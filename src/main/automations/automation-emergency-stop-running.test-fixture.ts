@@ -3,6 +3,7 @@
 import { join } from 'node:path'
 import { expect, vi } from 'vitest'
 import { EMERGENCY_STOP_RESUME_MODES } from '../../shared/automations/automation-emergency-stop'
+import { automationRunFailure } from '../../shared/automations/history/automation-run-failure-copy'
 import type { AutomationRun } from '../../shared/automations/history/automation-run'
 import type { FolderWorkspace } from '../../shared/folder-workspaces/folder-workspace-types'
 import type { StandInAgent } from '../bots/bot-finished-job-chats.test-fixture'
@@ -43,10 +44,12 @@ export async function openScheduledCompany(agent: StandInAgent) {
     }),
     release: async () => {}
   }
+  let hasQuit = false
   const service = new AutomationService(store, {
     botDispatcher: createBotAutomationDispatcher(sessions, {
       watch: async () => watchBotTurnEnds(c.host),
-      deliver: async () => ({ status: 'completed' }),
+      // An app that has ended writes no results any more.
+      deliver: () => (hasQuit ? new Promise(() => {}) : Promise.resolve({ status: 'completed' })),
       couldNotStart: () => {}
     }),
     limitsGuard: {
@@ -80,7 +83,21 @@ export async function openScheduledCompany(agent: StandInAgent) {
   return {
     ...c,
     get org() { return c.org },
-    automationStore: store, runOf, startRun,
+    quit: () => {
+      hasQuit = true
+      return c.quit()
+    },
+    /** As the app starts: a run whose turn the end of the app cut off is written down as one that did not finish. */
+    startAgain: async () => {
+      const host = await c.startAgain()
+      hasQuit = false
+      const cut = store.listAutomationRuns().filter(({ status }) => status === 'dispatched')
+      await Promise.all(
+        cut.map(({ id }) => service.markDispatchResult({ runId: id, status: 'dispatch_failed', ...automationRunFailure('stopped') }))
+      )
+      return host
+    },
+    automationStore: store, service, runOf, startRun,
     /** The chat a run went to, once its agent has the prompt. */
     chatOfRun: async (id: string): Promise<string> => {
       await eventually(() => expect(runOf(id).status).toBe('dispatched'))

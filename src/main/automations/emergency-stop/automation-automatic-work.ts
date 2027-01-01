@@ -172,6 +172,16 @@ async function workOf(
   }
 }
 
+/** What one run began, also one the owner started by hand; null when its chat is not known here. */
+export async function workOfRun(
+  runtime: OrcaRuntimeService,
+  run: AutomationRun,
+  matters: readonly OpenMatter[]
+): Promise<AutomaticWork | null> {
+  const [beginning] = beginningOfRun(run, true)
+  return beginning ? workOf(runtime, beginning, matters) : null
+}
+
 /** Tasks an automatic workflow's step handed out that outlived its run. */
 async function workOfStep(
   runtime: OrcaRuntimeService,

@@ -18,7 +18,7 @@ const STOPPED_CHATS_KEPT_MS = 90 * 24 * 60 * 60 * 1_000
 function plainPorts(deps: PelagoSupervisorDeps): MatterStopPorts {
   return {
     closeChat: () => {},
-    restoreClosedChats: () => {},
+    restoreClosedChats: async () => {},
     reopenChat: () => {},
     isChatClosed: () => false,
     isSharedChat: () => false,
@@ -62,7 +62,8 @@ export async function finishMatterStops(
   ensureChatHost?: () => Promise<unknown>
 ): Promise<MatterStopResult[]> {
   const store = deps.store()
-  matterStopPorts(deps).restoreClosedChats(await store.listStoppedTaskChats(now - STOPPED_CHATS_KEPT_MS).catch(() => []))
+  const since = now - STOPPED_CHATS_KEPT_MS
+  await matterStopPorts(deps).restoreClosedChats(await store.listStoppedTaskChats(since).catch(() => []), since)
   const unfinished = await store.listUnfinishedMatterStops()
   if (unfinished.length === 0) {
     return []

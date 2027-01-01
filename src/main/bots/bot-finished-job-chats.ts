@@ -8,6 +8,8 @@ import {
 import { isBotGroupMemberSession } from '../../shared/bots/bot-group'
 import { botOfHomeWorkspace } from '../../shared/bots/bot-homes'
 import type { Bot } from '../../shared/bot-types'
+import { wasOnlyUsedByRuns } from '../automations/emergency-stop/automation-run-chat-turns'
+import { getStructuredAgentSessionHost } from '../native-chat/agent-session-wire/host/structured-agent-session-registry'
 import { peekControlledBrowserTarget } from '../pelago-direct/pelago-direct-browser-port'
 import { createChatOrcaSessionIdResolver } from '../runtime/orchestration/addressing/session-lineage/canonical-orca-session-id'
 import { readAgentSessionRecordStore } from '../runtime/orchestration/addressing/session-lineage/structured-session-lineage'
@@ -108,6 +110,11 @@ async function jobsOf(
   }
   if (subrun) {
     found.push(subrun.status !== 'running')
+  }
+  const host = getStructuredAgentSessionHost()
+  // With a schedule its runs are deleted; the chat of one still says what it was opened for.
+  if (found.length === 0 && host && (await wasOnlyUsedByRuns(host, chat.sessionId))) {
+    found.push(true)
   }
   return found
 }

@@ -12,6 +12,7 @@ import type {
   AgentSessionResumeWork
 } from '../../../../shared/agent-session/lifecycle/resume/agent-session-resume-marker'
 import type { AgentSessionRestartActivity } from '../../../../shared/agent-session/lifecycle/stopping/agent-session-restart-activity'
+import { isCutWorkOver, type ReadCutWorkState } from './structured-agent-session-cut-work'
 import { isResumableStructuredAgentSessionRecord } from './structured-agent-session-resume-eligibility'
 import {
   normalizeOptionalField,
@@ -69,6 +70,8 @@ export type StructuredAgentSessionResumeSetInput = {
   latestPrompt: (sessionId: string) => string | Promise<string>
   movedOn: (marker: AgentSessionResumeMarker) => boolean | Promise<boolean>
   savedByNewerOrca: (sessionId: string) => boolean
+  /** Work that was stopped or is over is no offer any more; what cannot be told now stays saved and is not offered. */
+  cutWork?: ReadCutWorkState
   /** may-be-held relaxes ownership only, preserving all other eligibility checks. */
   leaseState?: 'must-be-released' | 'may-be-held'
 }
@@ -106,6 +109,13 @@ export async function structuredAgentSessionResumableSet(
     }
     // Preserve newer-chat offers for a build that can act on them.
     if (input.savedByNewerOrca(marker.sessionId)) {
+      continue
+    }
+    const cutWork = (await input.cutWork?.(marker)) ?? 'open'
+    if (cutWork !== 'open') {
+      if (isCutWorkOver(cutWork)) {
+        superseded.push(marker)
+      }
       continue
     }
     const model = normalizeOptionalField(record.options?.model, AGENT_MODEL_MAX_LENGTH)

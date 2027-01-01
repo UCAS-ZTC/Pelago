@@ -1,5 +1,6 @@
 // Who hears that a matter was stopped: those who worked on it, once each, and whatever listens to the company's events.
 import type { PelagoDelegationRecord } from '../../../shared/ztc-bots/pelago-delegation-contract'
+import { MATTER_STOP_ROW_PREFIX } from '../../../shared/agent-session/lifecycle/stopping/agent-session-stop-row-identity'
 import type { PelagoSupervisorDeps } from './pelago-delegation-supervisor-types'
 import type { MatterStopInput, MatterStopPorts } from './pelago-matter-stop-types'
 
@@ -21,7 +22,7 @@ export async function tellWhoWorked(
       .tellEmployee?.({
         bot,
         sessionId: task.assigneeSessionId,
-        noteId: `matter-stop:${root?.delegationId ?? task.delegationId}:${bot.id}`,
+        noteId: `${MATTER_STOP_ROW_PREFIX}${root?.delegationId ?? task.delegationId}:${bot.id}`,
         title,
         by: by?.name ?? null
       })
