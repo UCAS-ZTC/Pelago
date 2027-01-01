@@ -15,6 +15,7 @@ import {
 import type { Bot, BotAgent } from '../../../../shared/bot-types'
 import type { PelagoDelegationRecord } from '../../../../shared/ztc-bots/pelago-delegation-contract'
 import { DELEGATION_REPORT_CORRECTED_CODE } from '../../../../shared/ztc-bots/pelago-delegation-correction'
+import { DELEGATION_OPEN_PARTS_CODE } from '../../../../shared/ztc-bots/pelago-matter-stop-contract'
 import { parseDelegationDeliverables } from '../../../bots/pelago-org/pelago-delegation-deliverables'
 import { inProcessPelagoOrg } from '../../../bots/pelago-org/pelago-org-ops'
 import { createWholeJobHarness } from '../../../bots/pelago-org/pelago-teamwork-whole-job.test-fixture'
@@ -275,6 +276,26 @@ it('shows the owner what a stop would reach, and answers a stop with what it rea
   const stopped = await call('bots.delegation.action', { delegationId, action: 'cancel' }, 'window')
   expect(stopped).toMatchObject({ ok: true, result: { stop: { stopped: [{ title: 'Poster' }], stillRunning: [] } } })
   expect([delegationId, part.delegationId].map((id) => stored(id).status)).toEqual(['canceled', 'canceled'])
+})
+
+it("answers the owner's click on a result with open parts with these parts, so that the window can ask", async () => {
+  await open('antigravity')
+  const [lead, emp] = [botOf('lead'), botOf('emp1')]
+  const top = await h.getSupervisor().dispatch({ issuerBot: null, toBot: lead.name, title: 'Shop', body: 'B' })
+  const part = await h.getSupervisor().dispatch({
+    issuerBot: lead, issuerSessionId: top.assigneeSessionId, toBot: emp.name, title: 'Poster', body: 'B'
+  })
+  const { delegationId } = top
+  await h.getSupervisor().report({ callerBot: lead, callerSessionId: top.assigneeSessionId!, delegationId, summary: 'Done' })
+  const click = (openParts?: 'stop' | 'keep') =>
+    call('bots.delegation.action', { delegationId, action: 'accept', ...(openParts ? { openParts } : {}) }, 'window')
+  expect(await click()).toMatchObject({
+    ok: false,
+    error: { code: DELEGATION_OPEN_PARTS_CODE, data: { delegationId, parts: [{ id: part.delegationId, title: 'Poster', who: emp.name }] } }
+  })
+  expect(stored(delegationId).status).toBe('submitted')
+  expect(await click('keep')).toMatchObject({ ok: true })
+  expect([delegationId, part.delegationId].map((id) => stored(id).status)).toEqual(['accepted', part.status])
 })
 
 it("answers the owner's click on an older report with the new one", async () => {
