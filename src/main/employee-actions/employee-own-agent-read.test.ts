@@ -70,6 +70,21 @@ let home = ''
 let policy: PelagoGovernancePolicy = 'balanced'
 let createdProposals = 0
 
+/** The answer, or 'sheet' once one is open. A fixed short wait took a slow answer for a sheet on a busy machine. */
+async function answerOrSheet<T>(answer: T | Promise<T>, ctrl: AbortController): Promise<T | 'sheet'> {
+  const before = createdProposals
+  const deadline = Date.now() + 5_000
+  while (createdProposals === before && Date.now() < deadline) {
+    const pause = new Promise<'pause'>((resolve) => setTimeout(() => resolve('pause'), 5))
+    const first = await Promise.race([answer, pause])
+    if (first !== 'pause') {
+      return first as T
+    }
+  }
+  ctrl.abort()
+  return 'sheet'
+}
+
 const REMOTE_CHAT = 'sess_emp_a_remote_11'
 const CLEARED_ROOT_CHAT = 'sess_emp_a_cleared_12'
 const OTHER_BOT_CLEARED = 'sess_emp_b_cleared_13'
@@ -219,16 +234,8 @@ function makeFixture() {
       false
     )
     // If the gate opened a proposal, abort it promptly so the test never hangs.
-    const result = await Promise.race([
-      gatePromise,
-      new Promise<'opened_sheet'>((resolve) =>
-        setTimeout(() => {
-          ctrl.abort()
-          resolve('opened_sheet')
-        }, 40)
-      )
-    ])
-    if (result === 'opened_sheet' || createdProposals > before) {
+    const result = await answerOrSheet(gatePromise, ctrl)
+    if (result === 'sheet' || createdProposals > before) {
       await gatePromise
       return false
     }
@@ -304,15 +311,7 @@ function makeFixture() {
       },
       { id: 1, signal: ctrl.signal }
     )
-    const res = await Promise.race([
-      replyPromise,
-      new Promise<'sheet'>((resolve) =>
-        setTimeout(() => {
-          ctrl.abort()
-          resolve('sheet')
-        }, 40)
-      )
-    ])
+    const res = await answerOrSheet(replyPromise, ctrl)
     if (res === 'sheet' || createdProposals > before) {
       await replyPromise
       return false
@@ -367,7 +366,13 @@ function makeFixture() {
       if (!taken) {
         done(false)
       }
-      setTimeout(() => done(false), 60)
+      const deadline = Date.now() + 5_000
+      const waiting = setInterval(() => {
+        if (settled || createdProposals > before || Date.now() > deadline) {
+          clearInterval(waiting)
+          done(false)
+        }
+      }, 5)
     })
   }
 

@@ -23,7 +23,8 @@ export async function walkThroughFirstUse(app, model) {
   await app.click('启动 AI 公司')
   // The welcome window stays while it hires the team.
   await app.waitUntilGone('快速上手', 120_000)
-  await app.waitForText('等我拍板', 60_000)
+  // Before the first briefing (09:00) a new company sees the quiet page, afterwards the three cards: both greet the owner.
+  await app.waitForText('好，创始人', 60_000)
   await app.shot('company-started')
 
   const { bots } = await app.call('bots.list')
