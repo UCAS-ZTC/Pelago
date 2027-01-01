@@ -81,6 +81,7 @@ export function PelagoDelegationRow({
   rowRef,
   onToggleExpand,
   onOpenSession,
+  onOpenMatter = onOpenSession,
   onAction,
   onInspectArtifact,
   onCodeAccepted
@@ -95,6 +96,8 @@ export function PelagoDelegationRow({
   rowRef?: (el: HTMLDivElement | null) => void
   onToggleExpand: () => void
   onOpenSession: () => void
+  /** The page of the matter this task belongs to. */
+  onOpenMatter?: () => void
   /** True once the host took the action. */
   onAction: (action: PelagoDelegationAction, feedback?: string) => Promise<boolean>
   onInspectArtifact?: (evidence: ZtcEvidenceRef) => void
@@ -227,19 +230,14 @@ export function PelagoDelegationRow({
         </div>
       </div>
 
-      {item.assigneeSessionId || item.assigneeBotId ? (
-        <button
-          type="button"
-          onClick={onOpenSession}
-          className="min-w-0 max-w-full cursor-pointer break-words text-left text-xs font-medium leading-snug text-foreground underline-offset-2 hover:underline focus-visible:rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-        >
-          {item.title}
-        </button>
-      ) : (
-        <div className="min-w-0 max-w-full break-words text-xs font-medium leading-snug text-foreground">
-          {item.title}
-        </div>
-      )}
+      <button
+        type="button"
+        data-pelago-open-matter={item.delegationId}
+        onClick={onOpenMatter}
+        className="min-w-0 max-w-full cursor-pointer break-words text-left text-xs font-medium leading-snug text-foreground underline-offset-2 hover:underline focus-visible:rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      >
+        {item.title}
+      </button>
 
       <div className="min-w-0 break-words text-2xs text-muted-foreground">
         {issuerName} → {assigneeName}

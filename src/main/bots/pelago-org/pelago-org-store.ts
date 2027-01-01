@@ -57,6 +57,7 @@ import { readDelegationStateRows, readOwnerWaitingRow, readTaskTallyRows, type O
 import { appendAuditRow } from './pelago-audit-queries'
 import * as toolTicketQ from './pelago-tool-ticket-queries'
 import * as matterStopQ from './pelago-matter-stop-queries'
+import * as matterQ from './pelago-matter-queries'
 import { runPelagoOrgMigrations } from './pelago-org-migrations'
 
 export const PELAGO_ORG_SCHEMA_VERSION = 13
@@ -237,6 +238,11 @@ export class PelagoOrgStore {
   listStoppedTaskChats = (since: number) => matterStopQ.listStoppedTaskChatRows(this.db, since)
   listMatterAudits = (ids: readonly string[]) => matterStopQ.listMatterAuditRows(this.db, ids)
   listMatterSheets = (ids: readonly string[], sessionIds: readonly string[]) => matterStopQ.listMatterSheetRows(this.db, ids, sessionIds)
+  readMatterTopTask = (id: string) => matterQ.readMatterTopTaskRow(this.db, id)
+  readTaskOfChatAt = (sessionIds: readonly string[], at: number) => matterQ.readTaskOfChatAtRow(this.db, sessionIds, at)
+  listMatterSheetsOfAllTime = (query: matterQ.MatterRecordsQuery) => matterQ.listMatterSheetsOfAllTimeRows(this.db, query)
+  listFilesOfChats = (chats: matterQ.MatterRecordsQuery['chats']) => matterQ.listFilesOfChatsRows(this.db, chats)
+  listMatterQuestions = (query: Pick<matterQ.MatterRecordsQuery, 'delegationIds' | 'runIds'>) => matterQ.listMatterQuestionRows(this.db, query)
   listDepartments = (): PelagoDepartmentRecord[] => deptQ.listDepartmentRows(this.db)
   getDepartment = (id: string): PelagoDepartmentRecord | null => deptQ.getDepartmentRow(this.db, id)
   upsertDepartment = (input: deptQ.PelagoDepartmentUpsertRowInput, now = Date.now()) => this.write(() => deptQ.upsertDepartmentRow(this.db, input, now))

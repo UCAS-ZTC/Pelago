@@ -54,6 +54,14 @@ export function previewMatterStop(
   return new MatterStopping(deps, matterStopPorts(deps), { at, by: null, root }).preview()
 }
 
+/** Everything handed on below a task, or from these chats, settled tasks included: what a stop would go through. */
+export function listTasksOfMatter(
+  deps: PelagoSupervisorDeps,
+  of: Pick<MatterStopInput, 'root' | 'chats'>
+): Promise<PelagoDelegationRecord[]> {
+  return new MatterStopping(deps, matterStopPorts(deps), { at: 0, by: null, ...of }).tasksBelow()
+}
+
 /** Finishes stops that a restart cut short. Chats of stopped tasks stay closed for what starts by itself. */
 export async function finishMatterStops(
   deps: PelagoSupervisorDeps,

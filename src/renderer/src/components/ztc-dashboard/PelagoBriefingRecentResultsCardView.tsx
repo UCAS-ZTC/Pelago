@@ -256,6 +256,11 @@ export function PelagoBriefingRecentResultsCardView({
                     >
                       {row.title}
                     </button>
+                    {row.fineRuns ? (
+                      <span data-pelago-fine-runs={row.fineRuns} className="shrink-0 text-xs text-muted-foreground">
+                        {t('pelago.matter.runsFine', 'last {{count}} fine', { count: row.fineRuns })}
+                      </span>
+                    ) : null}
                     {row.unifiedRun?.isCorrectedReport ? (
                       <Badge variant="referenceLabel" className="shrink-0">
                         {t('pelago.org.delegation.correctedShort', 'Corrected')}
