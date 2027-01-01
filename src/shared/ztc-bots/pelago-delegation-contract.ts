@@ -15,6 +15,7 @@ import {
   type PelagoRoutableTier
 } from './pelago-model-registry-schema'
 import type { BotAgent } from '../bots/bot-agent-ids'
+import { OPEN_PARTS_CHOICES } from './pelago-matter-stop-contract'
 import { PELAGO_ARTIFACT_ID_PATTERN } from './pelago-verified-artifact-contract'
 import type { PelagoDelegationLiveProgress } from './pelago-delegation-question-contract'
 
@@ -243,6 +244,7 @@ export type PelagoDelegationBatchSkipReason =
   | 'escalated'
   | 'stalled'
   | 'report_corrected'
+  | 'open_parts'
   | 'state_changed'
 
 export type PelagoDelegationBatchSkippedItem = {
@@ -270,16 +272,23 @@ export const PelagoDelegationActionParams = lazyZodSchema(() =>
       note: z.string().trim().max(1_000).optional(),
       /** The version the caller looked at; needed to accept a report that was corrected. */
       reportVersion: z.number().int().min(1).max(10_000).optional(),
+      /** Accepting a task with open parts: whether they stop or go on. */
+      openParts: z.enum(OPEN_PARTS_CHOICES).optional(),
       ...pelagoBotCallerFields()
     })
     .refine(
       (p) => Boolean(p.delegationId) !== Boolean(p.batchId),
       'Provide either delegationId or batchId, not both.'
     )
+    .refine((p) => !p.openParts || p.action === 'accept', 'openParts goes with "accept".')
     .refine(
       (p) => !p.batchId || p.action === 'accept',
       'Batch action is only supported for "accept".'
     )
+)
+
+export const PelagoDelegationStopPreviewParams = lazyZodSchema(() =>
+  z.strictObject({ delegationId: z.string().min(1).max(80) })
 )
 
 export const PelagoDelegationListParams = lazyZodSchema(() =>

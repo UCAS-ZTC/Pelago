@@ -280,8 +280,8 @@ export const PELAGO_ORG_COMMAND_SPECS: CommandSpec[] = [
   {
     path: ['bot', 'delegation', 'accept'],
     summary: 'Accept a subordinate deliverable (or all reported deliverables you issued in a batch) and close it',
-    usage: 'pelago bot delegation accept (--id <D-xxx> [--report-version <n>] | --batch <id>) [--note <str> | --note-file <path>] [--feedback <str> | --feedback-file <path>] [--json]',
-    allowedFlags: [...GLOBAL_FLAGS, 'id', 'report-version', 'batch', 'note', 'note-file', 'feedback', 'feedback-file']
+    usage: 'pelago bot delegation accept (--id <D-xxx> [--report-version <n>] | --batch <id>) [--open-parts stop|keep] [--note <str> | --note-file <path>] [--feedback <str> | --feedback-file <path>] [--json]',
+    allowedFlags: [...GLOBAL_FLAGS, 'id', 'report-version', 'batch', 'open-parts', 'note', 'note-file', 'feedback', 'feedback-file']
   },
   {
     path: ['bot', 'delegation', 'reject'],
@@ -291,7 +291,7 @@ export const PELAGO_ORG_COMMAND_SPECS: CommandSpec[] = [
   },
   {
     path: ['bot', 'delegation', 'cancel'],
-    summary: 'Cancel an active delegation',
+    summary: 'Cancel a delegation and stop everything handed on from it',
     usage: 'pelago bot delegation cancel --id <D-xxx> [--feedback <str> | --feedback-file <path>] [--json]',
     allowedFlags: [...GLOBAL_FLAGS, 'id', 'feedback', 'feedback-file']
   },

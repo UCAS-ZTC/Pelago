@@ -6,20 +6,24 @@ import type {
   PelagoDelegationStatus
 } from '../../../shared/ztc-bots/pelago-delegation-contract'
 import { delegationReportVersion } from '../../../shared/ztc-bots/pelago-delegation-correction'
+import { matterStopMarkOf, type MatterStopResult, type OpenPartsChoice } from '../../../shared/ztc-bots/pelago-matter-stop-contract'
 import { effectiveBotAuthority } from '../../../shared/ztc-bots/pelago-org-authority'
 import { isOrgAncestor } from '../../../shared/ztc-bots/pelago-org-tree'
 import { assertSawReport } from './pelago-delegation-accept-seen'
 import { refreshSettledAncestorResults } from './pelago-delegation-ancestor-results'
 import { applyAcceptanceToResultJson } from './pelago-deliverable-checks-flow'
 import type { PelagoSupervisorDeps } from './pelago-delegation-supervisor'
+import { withdrawWakesAbout } from './pelago-delegation-stale-wakes'
 import { deliverPelagoReworkTurn } from './pelago-delegation-turn-helpers'
 import {
   abortBatchSiblingsOnFailFast,
-  notifyBatchBarrierIfComplete,
-  resolveSuperiorTargetForDelegation
+  notifyBatchBarrierIfComplete
 } from './pelago-delegation-wake'
 import { notifyMaxRevisionsEscalation } from './pelago-delegation-escalate'
 import { closeAndWithdrawDelegationQuestions } from './pelago-delegation-question-lifecycle'
+import { openPartsToStop } from './pelago-matter-open-parts'
+import type { MatterLock } from './pelago-matter-stop'
+import { matterStopPorts, stopMatter, withStopMark } from './pelago-matter-stop-runtime'
 import { revokeMatterRequestGrantsForDelegation } from './pelago-matter-request-grants'
 export { escalatePelagoDelegation } from './pelago-delegation-escalate'
 export {
@@ -61,6 +65,11 @@ export async function actOnPelagoDelegation(
     allowedStatuses?: readonly PelagoDelegationStatus[]
     /** Which report the caller looked at; needed once it was corrected. */
     reportVersion?: number
+    /** Accepting: what becomes of parts that are still open; needed when there are any. */
+    openParts?: OpenPartsChoice
+    lock?: MatterLock
+    /** What a stop reached, and what it could not. */
+    onStopped?: (result: MatterStopResult) => void
   }
 ): Promise<PelagoDelegationRecord> {
   const store = deps.store()
@@ -90,39 +99,29 @@ export async function actOnPelagoDelegation(
     }
   }
 
-  const withdrawStaleWakes = async (targetRecord: PelagoDelegationRecord): Promise<void> => {
-    const superiorTarget = resolveSuperiorTargetForDelegation(bots, targetRecord, departments)
-    if (superiorTarget.bot) {
-      await deps
-        .withdrawQueuedDelegationWakes?.(
-          superiorTarget.bot,
-          superiorTarget.sessionId,
-          targetRecord.delegationId
-        )
-        .catch(() => undefined)
-    }
-    const escalatedTargetId = record.reviewWatch?.currentTarget
-    if (
-      escalatedTargetId &&
-      escalatedTargetId !== 'owner' &&
-      escalatedTargetId !== superiorTarget.bot?.id
-    ) {
-      const escalatedBot = bots.find((entry) => entry.id === escalatedTargetId)
-      if (escalatedBot) {
-        await deps
-          .withdrawQueuedDelegationWakes?.(escalatedBot, null, targetRecord.delegationId)
-          .catch(() => undefined)
-      }
-    }
-  }
+  const withdrawStaleWakes = (targetRecord: PelagoDelegationRecord): Promise<void> =>
+    withdrawWakesAbout(deps, bots, departments, record, targetRecord)
 
   if (input.action === 'accept' || input.action === 'cancel') {
     const allowed =
       input.allowedStatuses ??
       (input.action === 'accept' ? ACCEPTABLE_STATUSES : CANCELABLE_STATUSES)
     const status = input.action === 'accept' ? 'accepted' : 'canceled'
+    const stopsAgain = status === 'canceled' && record.status === 'canceled'
     if (status === 'accepted' && allowed.includes(record.status)) {
       assertSawReport(record, input.reportVersion, input.callerBot)
+    }
+    const partsToStop =
+      status === 'accepted' && allowed.includes(record.status)
+        ? await openPartsToStop(deps, record, input.openParts, input.callerBot)
+        : []
+    const stopMark = { at: now, byBotId: input.callerBot?.id ?? null }
+    const stopInput = { at: now, by: input.callerBot, reason: input.feedback, lock: input.lock }
+    if (stopsAgain) {
+      // Nothing to change in the record: whatever still goes on below it ends now.
+      const again = await stopMatter(deps, { ...stopInput, at: matterStopMarkOf(record)?.at ?? now, root: record })
+      input.onStopped?.(again)
+      return (await store.getDelegation(record.delegationId)) ?? record
     }
     const nextFeedback =
       input.feedback !== undefined
@@ -136,7 +135,22 @@ export async function actOnPelagoDelegation(
             deps, record, callerBot: input.callerBot, acceptedAt: now, note: input.note ?? input.feedback
           })
         : undefined
-    const acceptPatch = nextResultJson !== undefined ? { resultJson: nextResultJson } : {}
+    const settledJson = nextResultJson !== undefined ? nextResultJson : record.resultJson
+    const acceptPatch =
+      status === 'canceled'
+        ? { resultJson: withStopMark(settledJson, stopMark) }
+        : partsToStop.length > 0
+          ? { resultJson: withStopMark(settledJson, { ...stopMark, belowOnly: true }) }
+          : nextResultJson !== undefined
+            ? { resultJson: nextResultJson }
+            : {}
+    const ownChat = status === 'canceled' ? record.assigneeSessionId : null
+    const ports = matterStopPorts(deps)
+    const closesChat = ownChat !== null && !ports.isSharedChat(ownChat)
+    if (closesChat) {
+      // First of all: whoever works in it hands out nothing new from here on.
+      ports.closeChat(ownChat)
+    }
     const settled = await store.updateDelegation(
       record.delegationId,
       { status, feedback: nextFeedback, ...acceptPatch, settledAt: now, lastActivityAt: now },
@@ -146,11 +160,18 @@ export async function actOnPelagoDelegation(
       status === 'accepted' ? delegationReportVersion(record) : undefined
     )
     if (!settled) {
+      if (closesChat) { ports.reopenChat(ownChat) }
       const latest = status === 'accepted' ? await store.getDelegation(record.delegationId) : null
       if (latest && allowed.includes(latest.status)) { assertSawReport(latest, input.reportVersion, input.callerBot) }
       throw new Error(
         `Cannot ${input.action} delegation ${record.delegationId} from status "${record.status}".`
       )
+    }
+    if (status === 'canceled' || partsToStop.length > 0) {
+      const belowOnly = status === 'accepted' ? { belowOnly: true } : {}
+      const stopped = await stopMatter(deps, { ...stopInput, ...belowOnly, root: settled })
+      input.onStopped?.(stopped)
+      if (status === 'accepted') { await refreshSettledAncestorResults(deps, settled.delegationId, now) }
     }
     revokeMatterRequestGrantsForDelegation(settled.delegationId)
     const qStatus = status === 'canceled' ? 'canceled' : 'closed'
@@ -178,11 +199,6 @@ export async function actOnPelagoDelegation(
     if (status === 'canceled') {
       if (settled.assigneeSessionId) {
         deps.untrackSessionPullRequests?.(settled.assigneeSessionId)
-      }
-      if (settled.assigneeSessionId && deps.cancelSessionTurn) {
-        await deps
-          .cancelSessionTurn(settled.assigneeSessionId, settled.delegationId)
-          .catch(() => undefined)
       }
       await notifyBatchBarrierIfComplete(deps, settled, now)
     }

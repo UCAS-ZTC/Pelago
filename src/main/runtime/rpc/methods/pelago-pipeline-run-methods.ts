@@ -5,6 +5,7 @@ import {
   PelagoPipelineRunStartParams,
   PelagoPipelineRunsListParams
 } from '../../../../shared/ztc-bots/pelago-pipeline-rpc-params'
+import { mainSessionOf } from '../../../bots/pelago-model-routing/pelago-model-subrun-slots'
 import { recordPipelineRunOriginSession } from '../../../bots/pelago-org/pelago-matter-request-grants'
 import { assertBotAuthorizedForPipelineRun } from '../../../bots/pelago-pipelines/pelago-pipeline-bot-auth'
 import { analyzePipelineSecurityScope } from '../../../bots/pelago-pipelines/pelago-pipeline-security-scope'
@@ -88,6 +89,7 @@ export const PELAGO_PIPELINE_RUN_METHODS = [
           provenance: caller.provenance,
           actsForOwner: caller.actsForOwner,
           initiatedByBotId: caller.callerBotId,
+          ...(caller.verifiedSessionId ? { originSessionId: mainSessionOf(caller.verifiedSessionId) } : {}),
           dryRunSinks: params.dryRunSinks === true,
           modelOverrides: caller.isOwner ? (params.modelOverrides ?? []) : []
         })

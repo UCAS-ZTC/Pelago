@@ -122,7 +122,7 @@ export async function executeDirectCollabTool(
           ...(batchId ? { batchId } : {}),
           action,
           feedback: optBoundedStr(args, 'feedback', 4_000),
-          note: optBoundedStr(args, 'note', 1_000), reportVersion: optBoundedInt(args, 'report_version', 1, 10_000)
+          note: optBoundedStr(args, 'note', 1_000), reportVersion: optBoundedInt(args, 'report_version', 1, 10_000), openParts: optEnum(args, 'open_parts', ['stop', 'keep'] as const)
         })
         break
       }

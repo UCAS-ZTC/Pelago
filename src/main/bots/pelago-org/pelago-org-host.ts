@@ -99,7 +99,7 @@ export class PelagoOrgHost {
       store: () => this.store(),
       notifyProposalDecided: (closed) => this.notifyProposalDecided(closed),
       approvals: this.approvals,
-      supervisor: this.supervisor
+      supervisor: this.supervisor, ensureChatHost: () => this.deps.runtime().ensureStructuredAgentSessionHost()
     })
     this.automationGuards = createPelagoAutomationGuardHostOps({
       hasActiveStore: () => this.hasActiveStore(),

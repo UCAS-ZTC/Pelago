@@ -37,6 +37,7 @@ import {
 } from './pelago-session-open-work'
 import { sendWorkMessageToBot } from './pelago-work-message'
 import { buildQuestionRuntimeDeps } from './pelago-delegation-question-runtime-deps'
+import { createMatterStopPorts } from './pelago-matter-stop-ports'
 import type { PelagoOrgRemote } from './pelago-org-ops'
 
 async function cancelSingleStructuredSession(sessionId: string): Promise<void> {
@@ -166,6 +167,7 @@ export function buildPelagoSupervisorDeps(input: {
     ...buildQuestionRuntimeDeps(input.runtime),
     cancelSessionTurn: (sessionId: string, delegationId?: string) =>
       cancelPelagoDelegationSessionTurn(input.runtime(), sessionId, delegationId),
+    matterStop: createMatterStopPorts(input.runtime),
     hasActiveWorkersForSession,
     hasOpenPeerRequestsForSession,
     armWatchdog: input.armWatchdog,

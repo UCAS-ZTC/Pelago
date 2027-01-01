@@ -5,6 +5,7 @@ import type {
 } from '../../../shared/ztc-bots/pelago-delegation-contract'
 import type { PelagoSupervisorDeps } from './pelago-delegation-supervisor'
 import { notifyBatchBarrierIfComplete } from './pelago-delegation-wake'
+import { listOpenParts } from './pelago-matter-open-parts'
 import {
   findMatterRequestGrant,
   revokeMatterRequestGrantsForDelegation
@@ -31,6 +32,10 @@ export async function maybeAcceptDelegationWithReviewSkipGrant(args: {
     canonicalTarget: record.delegationId
   })
   if (!grant) {
+    return null
+  }
+  if ((await listOpenParts(deps, record.delegationId)).length > 0) {
+    // Somebody has to say what becomes of them, so this report is looked at after all.
     return null
   }
   const mergedResult = {

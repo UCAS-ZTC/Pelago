@@ -17,6 +17,7 @@ import {
   parseDelegationResultObject,
   stripReservedDelegationResultFields
 } from './pelago-delegation-deliverables'
+import { withOpenParts, withOpenPartsJson } from './pelago-matter-open-parts'
 import { assertTakesReport, handInReportAgain } from './pelago-delegation-correction'
 import { claimsOfEndedTurn, reportKeptWhileAsked, withClaimsOfReport } from '../pelago-claims/claims-delegation'
 import { takeAnswerBehindTurn } from './pelago-delegation-answer-behind-turn'
@@ -105,6 +106,7 @@ export async function reportPelagoDelegationLocked(
     deps, record, callerBot: input.callerBot, now, vaultSecrets, resultPayload,
     explicitDeliverablePaths: input.deliverablePaths, explicitChecks: input.checks, revisionEpoch
   })
+  resultPayload = await withOpenParts(deps, record.delegationId, resultPayload)
   const isHandedIn = record.status === 'submitted'
   resultPayload = await withClaimsOfReport(deps, record, resultPayload, { report: safeSummary, isByEmployee: input.callerBot !== null, hasBranch: collected.length > 0, isCorrection: isHandedIn, now }, REPORTABLE_DELEGATION_STATUSES)
   const handInAgain = async (): Promise<PelagoDelegationRecord> => {
@@ -259,6 +261,7 @@ export async function handleSubordinateTurnFinished(
   if (persistedPath) {
     nextResultJson = mergeDelegationResultJson(nextResultJson, { fullReportPath: persistedPath })
   }
+  nextResultJson = await withOpenPartsJson(deps, record.delegationId, nextResultJson)
   const captured = await store.updateDelegation(
     record.delegationId,
     {

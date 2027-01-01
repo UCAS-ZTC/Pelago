@@ -40,6 +40,7 @@ import { handOffGroupMentions, noteGroupTurnMailed } from './bot-group-mention-h
 import { stopBotGroup } from './bot-group-stop'
 import { renameBotGroupThread } from './bot-group-thread-rename'
 import { pausedBotChatHoldsMail } from './bot-paused-mail'
+import { isStoppedTaskChat } from './pelago-org/pelago-stopped-task-chats'
 import {
   assertGroupPeerScope,
   liveGroupOperation,
@@ -109,7 +110,8 @@ export function markBotGroupRoomUnread(runtime: OrcaRuntimeService, sessionId: s
  *  theirs; other sessions pass through. */
 export function botMailOwner(runtime: OrcaRuntimeService): StructuredMailOwner {
   return {
-    mailHeld: (sessionId) => pausedBotChatHoldsMail(runtime, sessionId),
+    mailHeld: (sessionId) =>
+      isStoppedTaskChat(sessionId) || pausedBotChatHoldsMail(runtime, sessionId),
     beforeSend: (input) =>
       isBotGroupMemberSession(input.sessionId) && runtimeBotGroups(runtime).reserveMailTurn(input),
     narrowBatch: (sessionId, messages) =>

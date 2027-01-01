@@ -9,6 +9,7 @@ import {
 import { isOrgAncestor } from '../../../../shared/ztc-bots/pelago-org-tree'
 import { botTurnFor } from '../../../bots/bot-turn-for'
 import { DelegationReportCorrectedError } from '../../../bots/pelago-org/pelago-delegation-accept-seen'
+import { DelegationOpenPartsError } from '../../../bots/pelago-org/pelago-matter-open-parts'
 import { enrichDelegationReportResult } from '../../../bots/pelago-org/pelago-delegation-report-enrichment'
 import { enrichDelegationsWithLiveProgress } from '../../../bots/pelago-org/pelago-delegation-live-progress'
 import {
@@ -17,6 +18,7 @@ import {
 } from '../../../bots/pelago-org/pelago-governance-runtime-auth'
 import { defineMethod, InvalidArgumentError } from '../core'
 import { assertNonBrowserNonPluginCaller } from './bots-caller-gates'
+import { collectStops, PELAGO_DELEGATION_STOP_METHODS } from './pelago-delegation-stop-methods'
 import { PELAGO_DELEGATION_QUESTION_METHODS } from './pelago-delegation-question-methods'
 
 function requireOwnerOrResolvedBot(
@@ -215,6 +217,7 @@ export const PELAGO_DELEGATION_METHODS = [
         verifiedSessionId,
         'bots.delegation.action'
       )
+      const { stops, onStopped } = collectStops()
       try {
         if (params.batchId) {
           if (params.action !== 'accept') {
@@ -224,9 +227,11 @@ export const PELAGO_DELEGATION_METHODS = [
             callerBot,
             batchId: params.batchId,
             feedback: params.feedback,
-            note: params.note
+            note: params.note,
+            openParts: params.openParts,
+            onStopped
           })
-          return { batch }
+          return { batch, ...(stops.length > 0 ? { stops } : {}) }
         }
         const delegation = await context.runtime.pelagoOrg.supervisor.actOnDelegation({
           callerBot,
@@ -234,14 +239,16 @@ export const PELAGO_DELEGATION_METHODS = [
           action: params.action,
           feedback: params.feedback,
           note: params.note,
-          reportVersion: params.reportVersion
+          reportVersion: params.reportVersion,
+          openParts: params.openParts,
+          onStopped
         })
         if (params.action === 'reject' && delegation.status === 'in_progress') {
           context.runtime.pelagoOrg.armStallWatchdog()
         }
-        return { delegation }
+        return { delegation, ...(stops[0] ? { stop: stops[0] } : {}) }
       } catch (error) {
-        if (error instanceof DelegationReportCorrectedError) {
+        if (error instanceof DelegationReportCorrectedError || error instanceof DelegationOpenPartsError) {
           throw error
         }
         throw new InvalidArgumentError(error instanceof Error ? error.message : String(error))
@@ -297,5 +304,6 @@ export const PELAGO_DELEGATION_METHODS = [
       }
     }
   }),
+  ...PELAGO_DELEGATION_STOP_METHODS,
   ...PELAGO_DELEGATION_QUESTION_METHODS
 ] as const

@@ -221,6 +221,60 @@ describe.each(['pelago-direct', 'codex', 'antigravity'] as BotAgent[])('on %s', 
     expect(late.ok).toBe(false)
     expect(late.text).toContain('follow-up task')
   })
+
+  it('a manager who accepts is told of parts that are still open, and says what becomes of them', async () => {
+    await open(agent)
+    const [lead, emp] = [botOf('lead'), botOf('emp1')]
+    sessions.set('chief', 'home-chief')
+    const handOut = async (issuer: Bot, chat: string, to: Bot, title: string) =>
+      h.getSupervisor().dispatch({ issuerBot: issuer, issuerSessionId: chat, toBot: to.name, title, body: title })
+    const whole = async (title: string) => {
+      const top = await handOut(botOf('chief'), 'home-chief', lead, title)
+      const part = await handOut(lead, top.assigneeSessionId!, emp, `${title} part`)
+      await h.getSupervisor().report({ callerBot: lead, callerSessionId: top.assigneeSessionId!, delegationId: top.delegationId, summary: 'Ready' })
+      return { top, part }
+    }
+    const accept = (id: string, choice?: string) =>
+      asEmployee(
+        botOf('chief'),
+        'delegation_action',
+        { delegation_id: id, action: 'accept', ...(choice ? { open_parts: choice } : {}) },
+        ['bot', 'delegation', 'accept', '--id', id, ...(choice ? ['--open-parts', choice] : [])]
+      )
+    for (const [choice, left] of [['keep', 'in_progress'], ['stop', 'canceled']] as const) {
+      const { top, part } = await whole(`Shop ${choice}`)
+      const refused = await accept(top.delegationId)
+      expect(refused.ok).toBe(false)
+      expect(refused.text).toContain(`"Shop ${choice} part" (${emp.name}`)
+      expect(refused.text).toContain(agent === 'pelago-direct' ? 'open_parts: "stop"' : '--open-parts stop')
+      expect([stored(top.delegationId).status, stored(part.delegationId).status]).toEqual(['submitted', 'in_progress'])
+      const accepted = await accept(top.delegationId, choice)
+      expect(accepted.ok, accepted.text).toBe(true)
+      expect([stored(top.delegationId).status, stored(part.delegationId).status]).toEqual(['accepted', left])
+      expect(accepted.text.includes(`Shop ${choice} part`)).toBe(choice === 'stop')
+    }
+  })
+})
+
+it('shows the owner what a stop would reach, and answers a stop with what it reached', async () => {
+  await open('antigravity')
+  const [lead, emp] = [botOf('lead'), botOf('emp1')]
+  const top = await h.getSupervisor().dispatch({ issuerBot: null, toBot: lead.name, title: 'Shop', body: 'B' })
+  const part = await h.getSupervisor().dispatch({
+    issuerBot: lead, issuerSessionId: top.assigneeSessionId, toBot: emp.name, title: 'Poster', body: 'B'
+  })
+  const { delegationId } = top
+  const preview = await call('bots.delegation.stopPreview', { delegationId }, 'window')
+  expect(preview).toMatchObject({ ok: true, result: { preview: { below: [{ kind: 'task', title: 'Poster', who: emp.name }] } } })
+  sessions.set('emp1', part.assigneeSessionId!)
+  expect(await call('bots.delegation.stopPreview', { delegationId }, 'emp1')).toMatchObject({ ok: false })
+  const refused = await call('bots.delegation.action', { delegationId: part.delegationId, action: 'cancel', openParts: 'stop' }, 'window').catch(
+    (error: unknown) => error
+  )
+  expect(refused).not.toMatchObject({ ok: true })
+  const stopped = await call('bots.delegation.action', { delegationId, action: 'cancel' }, 'window')
+  expect(stopped).toMatchObject({ ok: true, result: { stop: { stopped: [{ title: 'Poster' }], stillRunning: [] } } })
+  expect([delegationId, part.delegationId].map((id) => stored(id).status)).toEqual(['canceled', 'canceled'])
 })
 
 it("answers the owner's click on an older report with the new one", async () => {

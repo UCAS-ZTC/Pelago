@@ -1,11 +1,10 @@
 // What a chat itself still waits for outside its own turn: an approval, a sub-agent, a tool's answer, a worker, a colleague.
 // Both throw when it can't be read; each caller decides what that means for it.
-import { isOrcaSessionId } from '../../../shared/agent-session/identity/orca-session-address'
 import { ORCA_SESSION_ADDRESS_PREFIX } from '../../../shared/agent-session/identity/orca-session-address-prefix'
 import { toolEntrance } from '../../pelago-tools/entrance/tool-entrance-runtime'
-import { canonicalOrcaSessionId } from '../../runtime/orchestration/addressing/session-lineage/canonical-orca-session-id'
 import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
 import { hasActiveAsyncSubrunsForSession } from '../pelago-model-routing/pelago-model-subrun-registry'
+import { expandSessionLineageIds } from './pelago-session-lineage-ids'
 import {
   hasPendingExecutionApprovalForDelegation,
   hasPendingExecutionApprovalForSession
@@ -18,13 +17,7 @@ export type SessionOpenWorkSources = Pick<OrcaRuntimeService, 'getExistingOrches
 /** A colleague who has not answered after this long no longer keeps a hand-over open; it then counts as stuck. */
 const COLLEAGUE_ANSWER_HOURS = 12
 
-export function expandSessionLineageIds(sessionId: string): string[] {
-  if (!sessionId.trim()) {
-    return []
-  }
-  const canonical = isOrcaSessionId(sessionId) ? canonicalOrcaSessionId(sessionId) : sessionId
-  return canonical !== sessionId ? [sessionId, canonical] : [sessionId]
-}
+export { expandSessionLineageIds }
 
 export const sessionAddresses = (sessionIds: readonly string[]): string[] =>
   sessionIds.map((id) => `${ORCA_SESSION_ADDRESS_PREFIX}${id}`)

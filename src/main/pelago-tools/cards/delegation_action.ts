@@ -6,7 +6,7 @@ export const DELEGATION_ACTION_CARD = {
   group: 'collab' as const,
   model: {
     description:
-      'Accept, reject (with rework feedback), or cancel a delegation, or batch-accept reported delegations you issued (`action: "accept"` with `batch_id`).',
+      'Accept, reject (with rework feedback), or cancel a delegation, or batch-accept reported delegations you issued (`action: "accept"` with `batch_id`). Cancelling also stops everything handed on from it.',
     compactDescription: null,
     inputSchema: {
       type: 'object',
@@ -37,6 +37,12 @@ export const DELEGATION_ACTION_CARD = {
           type: 'integer',
           description:
             'Needed to accept a corrected report: the version number that came with the report you looked at.'
+        },
+        open_parts: {
+          type: 'string',
+          enum: ['stop', 'keep'],
+          description:
+            'Accepting while parts below are still open: `stop` stops them, `keep` lets them go on. Needed only then.'
         }
       },
       required: ['action']

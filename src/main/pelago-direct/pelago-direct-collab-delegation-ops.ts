@@ -1,4 +1,5 @@
 // Delegation dispatch, report, escalate, action, and listing operations for Pelago Direct collaboration services.
+import type { MatterStopItem, MatterStopResult } from '../../shared/ztc-bots/pelago-matter-stop-contract'
 import type { Bot } from '../../shared/bot-types'
 import { delegationReportCorrection, delegationReportVersion } from '../../shared/ztc-bots/pelago-delegation-correction'
 import { isOrgAncestor } from '../../shared/ztc-bots/pelago-org-tree'
@@ -114,6 +115,19 @@ export async function escalateCollabDelegation(
   }
 }
 
+/** What an employee hears of a stop: what ended with it, what still runs and what stays done. */
+function stopFacts(stops: readonly MatterStopResult[]): Record<string, unknown> {
+  const name = ({ kind, title, who }: MatterStopItem): string => `${kind}: ${title}${who ? ` (${who})` : ''}`
+  const stopped = stops.flatMap((stop) => stop.stopped.map(name))
+  const stillRunning = stops.flatMap((stop) => stop.stillRunning.map(name))
+  const cannotTakeBack = stops.flatMap((stop) => stop.cannotTakeBack.map(({ kind, target }) => `${kind}: ${target}`))
+  return {
+    ...(stopped.length > 0 ? { stoppedWithIt: stopped } : {}),
+    ...(stillRunning.length > 0 ? { stillRunning } : {}),
+    ...(cannotTakeBack.length > 0 ? { cannotTakeBack } : {})
+  }
+}
+
 export async function actOnCollabDelegation(
   runtime: OrcaRuntimeService,
   callerBot: Bot,
@@ -122,6 +136,8 @@ export async function actOnCollabDelegation(
   const vaultSecrets = await collectActiveModelFabricVaultSecrets().catch(() => [])
   const safeFeedback = input.feedback ? scrubDirectToolText(input.feedback, vaultSecrets) : undefined
   const safeNote = input.note ? scrubDirectToolText(input.note, vaultSecrets) : undefined
+  const stops: MatterStopResult[] = []
+  const onStopped = (result: MatterStopResult): void => void stops.push(result)
   if (input.batchId) {
     if (input.action !== 'accept') {
       throw new Error('Batch action is only supported for "accept".')
@@ -130,10 +146,13 @@ export async function actOnCollabDelegation(
       callerBot,
       batchId: input.batchId,
       feedback: safeFeedback,
-      note: safeNote
+      note: safeNote,
+      openParts: input.openParts,
+      onStopped
     })
     return {
       ok: true,
+      ...stopFacts(stops),
       batchId: batch.batchId,
       acceptedCount: batch.acceptedCount,
       skippedCount: batch.skippedCount,
@@ -150,7 +169,9 @@ export async function actOnCollabDelegation(
     action: input.action,
     feedback: safeFeedback,
     note: safeNote,
-    reportVersion: input.reportVersion
+    reportVersion: input.reportVersion,
+    openParts: input.openParts,
+    onStopped
   })
   if (input.action === 'reject' && delegation.status === 'in_progress') {
     runtime.pelagoOrg.armStallWatchdog()
@@ -160,6 +181,7 @@ export async function actOnCollabDelegation(
     ok: true,
     delegationId: delegation.delegationId,
     status: delegation.status,
+    ...stopFacts(stops),
     revisionCount: delegation.revisionCount,
     ...(delegation.sharedFiles?.length ? { sharedFiles: delegation.sharedFiles } : {}),
     ...(delegation.skippedSharedFiles?.length

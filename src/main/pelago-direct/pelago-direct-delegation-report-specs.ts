@@ -28,7 +28,7 @@ const DELEGATION_SHOW_SPEC: GovernedFlagSpec = {
 }
 
 export const DELEGATION_ACCEPT_SPEC: GovernedFlagSpec = {
-  valueFlags: new Set(['--id', '--delegation', '--batch', '--feedback', '--note', '--report-version']),
+  valueFlags: new Set(['--id', '--delegation', '--batch', '--feedback', '--note', '--report-version', '--open-parts']),
   boolFlags: new Set(['--json'])
 }
 

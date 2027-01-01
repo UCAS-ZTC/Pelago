@@ -266,6 +266,7 @@ export async function tryWorkflowDraft(
     provenance: 'owner',
     actsForOwner: true,
     initiatedByBotId: by.kind === 'owner' ? null : by.bot.id,
+    ...(by.kind === 'owner' ? {} : { originSessionId: by.sessionId }),
     trial: { definition: draft.definition, revision: draft.revision }
   })
   runtime.notifyBotsChanged({ kinds: ['pipelines'] })

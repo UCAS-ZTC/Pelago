@@ -660,7 +660,7 @@
         "empty": "No delegated tasks yet. Click “Dispatch” on an employee above or let your Chief of Staff hand out work. Progress appears here.",
         "dismiss": "Close",
         "dismissedToast": "Delegation closed.",
-        "canceledToast": "Delegation canceled.",
+        "canceledToast": "Matter stopped.",
         "systemError": {
           "botPaused": "{{bot}} was paused.",
           "stalled": "No progress for {{elapsed}} min (alert after {{timeout}} min).",
@@ -677,7 +677,8 @@
           "runTooLong": "It did not finish within 6 hours.",
           "emptyAnswer": "Only thought about it this time, without writing an answer."
         },
-        "inBatch": "Part of a batch · {{policy}}"
+        "inBatch": "Part of a batch · {{policy}}",
+        "cancel": "Stop this matter"
       },
       "saveBtn": "Save",
       "dept": {
@@ -4310,6 +4311,43 @@
         "awaitingOwnerShort": "{{count}} awaiting your review",
         "awaitingReviewShort": "{{count}} awaiting review",
         "barAriaWithReview": "{{name}}: {{accepted}} accepted, {{submitted}} awaiting review, {{active}} active, {{stalled}} without progress, {{failed}} failed"
+      },
+      "matterStop": {
+        "title": "Stop this matter?",
+        "kept": "Finished parts and files stay.",
+        "below": "These stop as well ({{count}}):",
+        "more": "and {{count}} more",
+        "cannotTakeBack": "Cannot be taken back:",
+        "back": "Back",
+        "unreadable": "could not be read",
+        "stillRunning": "Still running: {{names}}",
+        "doneWithParts": "Matter stopped, with everything below it ({{count}}).",
+        "note": "Matter stopped: {{title}}",
+        "noteBy": "{{name}} stopped this matter: {{title}}",
+        "kind": {
+          "task": "Task",
+          "workflow": "Workflow",
+          "sheet": "Approval",
+          "question": "Question",
+          "request": "Request to a colleague",
+          "reminder": "Reminder",
+          "subtask": "Subtask"
+        },
+        "effect": {
+          "sent": "Sent: {{target}}",
+          "published": "Published: {{target}}",
+          "paid": "Paid: {{target}}",
+          "server": "Changed on server: {{target}}",
+          "service": "Changed in service: {{target}}"
+        }
+      },
+      "openParts": {
+        "title": "Open parts: {{count}}",
+        "list": "In progress:",
+        "choice": "Open parts",
+        "keep": "Accept, the rest goes on",
+        "stop": "Accept and stop the rest",
+        "note": "Parts still open ({{count}}): {{names}}"
       }
     },
     "shared": {

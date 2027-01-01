@@ -22,6 +22,7 @@ import type { WorkRecord } from '../pelago-claims/claims-record'
 import type { ToolsAskedFor, ToolsNotThere } from '../pelago-claims/claims-tools-not-there'
 import type { DelegationSessionRouteBinding } from './pelago-delegation-routing'
 import type { IssuerSharedFileReadScope } from './pelago-delegation-shared-files'
+import type { MatterStopPorts } from './pelago-matter-stop-types'
 import type { PelagoOrgRemote } from './pelago-org-ops'
 
 export type PelagoDelegationDispatchInput = {
@@ -131,6 +132,8 @@ export type PelagoSupervisorDeps = {
   }) => Promise<{ blocked: true; kind: 'skip-step' | 'use-tool'; what: string; message: string } | null>
   notifyOwnerQuestion?: (question: PelagoDelegationQuestionRecord) => Promise<void>
   cancelSessionTurn?: (sessionId: string, delegationId?: string) => Promise<void>
+  /** How a stopped matter reaches its chats, programs, runs, sheets, requests and reminders. Absent: only turns end. */
+  matterStop?: MatterStopPorts
   hasActiveWorkersForSession: (sessionId: string) => boolean
   /** Open colleague questions or peer handoffs sent from `sessionId` still awaiting a reply. */
   hasOpenPeerRequestsForSession?: (sessionId: string) => boolean
