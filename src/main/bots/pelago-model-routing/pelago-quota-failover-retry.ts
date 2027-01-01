@@ -4,6 +4,7 @@ import {
   agentJournalSubmissionKey,
   parseAgentJournalItemKey
 } from '../../../shared/agent-session/journal/agent-session-journal-item-key'
+import type { AgentJournalTypedBy } from '../../../shared/agent-session/journal/agent-journal-typed-by'
 import {
   AGENT_JOURNAL_THREAD_SCOPE,
   type AgentJournalMessageItem,
@@ -37,6 +38,8 @@ const autoRetriedKeys = new Set<string>()
 export type FailoverAutoRetryContext = {
   promptText: string
   sourceKey: string
+  /** It stays the owner's own message: a file they named in it is open to the next model as it was to the first. */
+  typedBy?: AgentJournalTypedBy
 }
 
 export function resetQuotaFailoverRetryForTest(): void {
@@ -184,7 +187,8 @@ export function extractSafeFailoverRetryContext(input: {
   if (!promptText || promptText.length > MAX_AUTO_RETRY_PROMPT_CHARS) {
     return null
   }
-  return { promptText, sourceKey: input.turnItemId }
+  const { typedBy } = opener.body
+  return { promptText, sourceKey: input.turnItemId, ...(typedBy ? { typedBy } : {}) }
 }
 
 export function claimFailoverAutoRetrySlot(
@@ -274,7 +278,9 @@ async function sendFailoverAutoRetryTurn(
       bot.id,
       sessionId,
       retry.promptText,
-      { messageId: mintFailoverRetryMessageId(Date.now()) }
+      { messageId: mintFailoverRetryMessageId(Date.now()) },
+      undefined,
+      { typedBy: retry.typedBy }
     )
     const o = delivered.outcome
     return o.kind === 'queued' || (o.kind === 'sent' && o.submission?.dispatchState !== 'rejected')

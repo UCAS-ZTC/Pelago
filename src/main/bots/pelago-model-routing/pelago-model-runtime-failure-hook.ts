@@ -1,6 +1,5 @@
 // Request-failure quota failover hook for structured agent sessions (HTTP 429 / usage limits).
 import { readAgentSessionFailureFact } from '../../../shared/agent-session/failures/agent-session-failure'
-import { journalTurnAnsweredMessages } from '../../../shared/agent-session/journal/journal-turn-answered-messages'
 import { readAgentJournalTurn } from '../../../shared/agent-session/lifecycle/records/agent-session-turn-record'
 import {
   structuredAgentSessionRefusalLine,
@@ -9,7 +8,6 @@ import {
 } from '../../../shared/agent-session/requests/structured-agent-session-turn-failure'
 import { isBotAgent } from '../../../shared/bot-types'
 import type { PelagoRoutableTier } from '../../../shared/ztc-bots/pelago-model-registry-schema'
-import { readJournalTurnOpenerRows } from '../../native-chat/agent-session-journal/journal-turn-opener-rows'
 import { getStructuredAgentSessionHost } from '../../native-chat/agent-session-wire/host/structured-agent-session-registry'
 import { readRememberedTurnRouting } from '../../native-chat/agent-session-wire/journal-ingress/pelago-turn-routing-cache'
 import type { StructuredAgentSessionRequestFailure } from '../../native-chat/agent-session-wire/observations/structured-agent-session-request-failures'
@@ -21,6 +19,7 @@ import {
   isBotHardBudgetLocked,
   resolveTurnActsForOwner
 } from './pelago-model-runtime-hook-helpers'
+import { safeRetryOfTurn } from './pelago-failover-retry-read'
 import { isTrackedModelSubrunSession } from './pelago-model-usage-recorder'
 import {
   attemptBotQuotaFailover,
@@ -28,9 +27,9 @@ import {
   resolveFailedModelFabricTarget
 } from './pelago-quota-failover'
 import {
-  extractSafeFailoverRetryContext,
   extractTurnUsageStats,
-  isRoutableTier
+  isRoutableTier,
+  type FailoverAutoRetryContext
 } from './pelago-quota-failover-retry'
 
 /** Triggers cross-provider quota failover when a bot request fails with a typed usage limit or HTTP 429 error. */
@@ -53,7 +52,7 @@ export function handleBotRequestFailureFailover(
       let isQuota = readAgentSessionFailureFact(failure.death?.failure)?.kind === 'usageLimitReached'
       let requestKey = `${failure.kind}:${failure.id}`
       let turnTier: PelagoRoutableTier | undefined
-      let retryContext: ReturnType<typeof extractSafeFailoverRetryContext> = null
+      let retryContext: FailoverAutoRetryContext | null = null
       const host = await requireStructuredHost(runtime).catch(() => null)
       const snap = await failure.read().catch(() => null)
       if (snap) {
@@ -70,28 +69,7 @@ export function handleBotRequestFailureFailover(
             (item) => item.turnScope?.kind === 'turn' && item.turnScope.turnItemId === failure.id
           )
           turnTier = extractTurnUsageStats(scoped, []).tier
-          const rawUserId = readAgentJournalTurn(row?.body)?.userItemId
-          let resolvedUserId = rawUserId ?? null
-          if (rawUserId && host) {
-            const reads = await host.journalReads(failure.sessionId).catch(() => null)
-            if (reads) {
-              const openerRows = await readJournalTurnOpenerRows(reads, snap.items).catch(
-                () => null
-              )
-              resolvedUserId = openerRows?.openerIds.get(rawUserId) ?? rawUserId
-            }
-          }
-          const opener = resolvedUserId
-            ? (snap.items.find((item) => item.itemId === resolvedUserId) ?? null)
-            : null
-          const answered = row ? journalTurnAnsweredMessages(snap, opener, row.itemId) : []
-          retryContext = extractSafeFailoverRetryContext({
-            turnItemId: failure.id,
-            turnItems: scoped,
-            openerMessages: answered,
-            submissions: snap.submissions,
-            allItems: snap.items
-          })
+          retryContext = isQuota ? await safeRetryOfTurn(host, failure.sessionId, failure.id) : null
         } else if (failure.kind === 'refused-send') {
           const sub = snap.submissions.find((entry) => entry.clientMessageId === failure.id)
           const fact = readAgentSessionFailureFact(sub?.rejection)

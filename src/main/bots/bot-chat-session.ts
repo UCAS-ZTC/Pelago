@@ -78,6 +78,13 @@ export type BotChatSender =
   | 'connector'
   | { kind: 'took-over'; tookOver: TookOverNotice }
 
+type BotTurnRoute = {
+  executionOptions?: Record<string, string>
+  routingHint?: TurnRoutingHint
+  /** Where a person typed it, as the transport proved it. */
+  typedBy?: AgentJournalTypedBy
+}
+
 type Delivered = { sessionId: string; outcome: StructuredSessionTurnOutcome; fingerprint: string }
 
 // One Chat change per bot at a time, so two first messages cannot each create a Chat.
@@ -152,11 +159,7 @@ export function botChatSessions(deps: BotChatDependencies) {
     text: string,
     from?: BotChatSender,
     run?: BotRunFields,
-    turnRoute?: {
-      executionOptions?: Record<string, string>
-      routingHint?: TurnRoutingHint
-      typedBy?: AgentJournalTypedBy
-    }
+    turnRoute?: BotTurnRoute
   ): Promise<Delivered> => {
     const sender =
       from === 'bot-created' || from === 'card-answer' || from === 'connector'
@@ -237,14 +240,7 @@ export function botChatSessions(deps: BotChatDependencies) {
     text: string,
     from?: BotChatSender,
     run?: BotRunFields,
-    options?: {
-      ensureVisible?: boolean
-      onOpened?: (bot: Bot) => Promise<void>
-      executionOptions?: Record<string, string>
-      routingHint?: TurnRoutingHint
-      /** Where a person typed it, as the transport proves it. */
-      typedBy?: AgentJournalTypedBy
-    }
+    options?: BotTurnRoute & { ensureVisible?: boolean; onOpened?: (bot: Bot) => Promise<void> }
   ): Promise<Delivered> =>
     deliverUnderLock(botId, async (host, bot, admitting) => {
       const openedId = await open(host, bot)
@@ -266,7 +262,7 @@ export function botChatSessions(deps: BotChatDependencies) {
     text: string,
     run?: BotRunFields,
     from?: BotChatSender,
-    turnRoute?: { executionOptions?: Record<string, string>; routingHint?: TurnRoutingHint }
+    turnRoute?: BotTurnRoute
   ): Promise<Delivered> =>
     deliverUnderLock(botId, async (host, _bot, admitting) =>
       deliver(host, admitting, botId, sessionId, text, from, run, turnRoute)
