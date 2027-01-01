@@ -15,8 +15,10 @@ import {
 let bench: CompanyBench
 let S: string
 const read = (name: string) => readFile(join(S, name), 'utf8')
-const undo = (name: string) => {
-  bench.nextTurn()
+const undo = (name: string, isSameTurn = false) => {
+  if (!isSameTurn) {
+    bench.nextTurn()
+  }
   return executeEmployeeFileUndo(bench.runtime, {
     sessionId: 'chat-alice',
     turnId: bench.turnId(),
@@ -363,6 +365,29 @@ describe.each(COMPANY_ENGINES)('the shared folder on %s', (engine) => {
     expect(ran).toBe(false)
     expect(text).toContain('plan-2.txt')
     expect(await read('set/plan.txt')).toBe('somebody')
+  })
+
+  // Made, undone, made again and undone again in one turn, a draft was not known as its maker's any more, and its
+  // deletion waited 15 minutes for the owner.
+  it('deletes its own file without asking also after undos of its own', async () => {
+    const draft = `${S}/draft.txt`
+    for (const content of ['one', 'two']) {
+      await bench.tool('Pelago Direct', 'write_file', { path: draft, content })
+      expect((await undo('draft.txt', true)).isError).toBe(false)
+    }
+    await bench.run(engine, `rm -f "${draft}"`)
+    expect(existsSync(draft)).toBe(false)
+    expect(bench.sheets).toEqual([])
+  })
+
+  it('still asks for it once a colleague changed it', async () => {
+    const draft = `${S}/draft.txt`
+    await bench.tool('Pelago Direct', 'write_file', { path: draft, content: 'one' })
+    await bench.run(engine, `echo more >> "${draft}"`, 'bob')
+    await recorded('draft.txt', 'exec.file_write')
+    bench.nextTurn()
+    await bench.run(engine, `rm "${draft}"`)
+    expect(bench.sheets).toHaveLength(1)
   })
 
   it('changes, renames and deletes its own file without asking, and each can be undone', async () => {

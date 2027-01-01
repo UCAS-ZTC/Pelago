@@ -163,7 +163,8 @@ export function resolveAuthorFromAudits(
   return { author: null, modifiedOutOfBand }
 }
 
-/** True when every recorded change since the file was made is this employee's, and it is as they left it. */
+/** True when every recorded change since the file was made is this employee's, and it is as they left it. What an undo
+ *  of theirs brought back is as they left it too; then the undone changes are looked at as well, and have to be theirs. */
 export function isSoleAuthor(
   audits: Parameters<typeof resolveAuthorFromAudits>[1],
   absPath: string,
@@ -171,9 +172,10 @@ export function isSoleAuthor(
   liveSha256: string | null
 ): boolean {
   let isFirst = true
+  let isAfterUndo = false
   let madeIt = false
   for (const record of audits) {
-    const parsed = record.rolledBackAt === null ? decodeFileAuditSnapshots(record) : null
+    const parsed = record.rolledBackAt === null || isAfterUndo ? decodeFileAuditSnapshots(record) : null
     if (!parsed || !sameNormalizedPath(parsed.canonicalPath, absPath)) {
       continue
     }
@@ -182,6 +184,9 @@ export function isSoleAuthor(
     }
     if (record.actorBotId !== botId || (isFirst && (!liveSha256 || parsed.after.sha256 !== liveSha256))) {
       return false
+    }
+    if (isFirst) {
+      isAfterUndo = parsed.after.isUndo === true
     }
     isFirst = false
     madeIt = !parsed.before.existed
