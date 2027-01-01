@@ -83,6 +83,7 @@ const EN: PelagoDigestLabels = {
   times: (what, count) => `${what} (${count} times)`,
   failures: {
     'automation.failed': 'Scheduled task failed',
+    'automation.missed': 'Scheduled task did not run',
     'bot.turn.failed': 'Employee reply failed',
     'worker.failed': 'Background task failed',
     'delegation.failed': 'Task failed',
@@ -137,6 +138,7 @@ const ZH: PelagoDigestLabels = {
   times: (what, count) => `${what}（${count} 次）`,
   failures: {
     'automation.failed': '定时任务失败',
+    'automation.missed': '定时任务没有执行',
     'bot.turn.failed': '员工回复失败',
     'worker.failed': '后台任务失败',
     'delegation.failed': '任务失败',
@@ -191,6 +193,7 @@ const ZH_HANT: PelagoDigestLabels = {
   times: (what, count) => `${what}（${count} 次）`,
   failures: {
     'automation.failed': '定時任務失敗',
+    'automation.missed': '定時任務沒有執行',
     'bot.turn.failed': '員工回覆失敗',
     'worker.failed': '背景任務失敗',
     'delegation.failed': '任務失敗',

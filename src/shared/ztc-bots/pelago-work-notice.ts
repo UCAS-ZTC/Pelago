@@ -7,6 +7,7 @@ import type { AgentJournalMessageItem } from '../agent-session/journal/agent-ses
 import type { NativeChatBlock } from '../native-chat/native-chat-types'
 import { inlineUntrusted } from '../quoted-text-fence'
 import { currentShippedRuleText } from '../ztc-events/pelago-shipped-rule-words'
+import { DUTY_CALL_SOURCE, readDutyNotice } from '../ztc-events/pelago-duty-message'
 import { eventOutcomeText } from '../ztc-events/ztc-event-result-words'
 import {
   isSuperiorDelegationPrompt,
@@ -62,6 +63,7 @@ export type PelagoWorkNoticeOrigin =
   | 'outcome'
   | 'subrun'
   | 'tool'
+  | 'duty'
 
 /** What the view keeps on a message's source; its words are read from the message's own text. */
 export type PelagoWorkNoticeMark = Readonly<{
@@ -107,6 +109,9 @@ function originOf(body: NoticeBody): PelagoWorkNoticeOrigin | null {
   }
   if (memorySource === TOOL_RESULT_SOURCE) {
     return 'tool'
+  }
+  if (memorySource === DUTY_CALL_SOURCE) {
+    return 'duty'
   }
   return PIPELINE_SOURCE_RE.test(memorySource) ? 'pipeline' : null
 }
@@ -189,6 +194,8 @@ function readNotice(text: string, origin: PelagoWorkNoticeOrigin): PelagoNoticeT
       return readModelSubrunNotice(text)
     case 'tool':
       return readToolResultNotice(text)
+    case 'duty':
+      return readDutyNotice(text)
     case 'pipeline':
       return null
   }
@@ -248,7 +255,7 @@ export function pelagoWorkNotice(
       ? undefined
       : {
           mark: {
-            kind: origin === 'delegation' || origin === 'subrun' || origin === 'outcome' || origin === 'tool' ? 'update' : origin,
+            kind: origin === 'delegation' || origin === 'subrun' || origin === 'outcome' || origin === 'tool' || origin === 'duty' ? 'update' : origin,
             origin
           },
           senders: []
@@ -259,7 +266,7 @@ export function pelagoWorkNotice(
     // The owner is the reader, so the row says "you" rather than a name.
     senders: notice.names
       .filter((name) => name !== PELAGO_OWNER_ORIGIN_LABEL)
-      .map((name, index) => senderOf(name, index, origin === 'delegation' || origin === 'approval'))
+      .map((name, index) => senderOf(name, index, origin === 'delegation' || origin === 'approval' || origin === 'duty'))
   }
 }
 

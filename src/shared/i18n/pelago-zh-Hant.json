@@ -2649,6 +2649,7 @@
         "triggerLabels": {
           "automation.completed": "定時任務完成",
           "automation.failed": "定時任務失敗",
+          "automation.missed": "定時任務沒有執行",
           "bot.turn.completed": "員工回覆完成",
           "bot.turn.failed": "員工回覆失敗",
           "worker.done": "背景任務完成",

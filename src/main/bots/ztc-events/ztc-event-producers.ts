@@ -22,6 +22,8 @@ import { requireStructuredHost } from '../bot-chat-session'
 import { botGroupRoomOfSession } from '../bot-group-runtime'
 import { botOfCaller } from '../bot-of-caller'
 import { personSendsOf, typedInOrcaByPerson } from '../bot-typed-in-orca'
+import { missedRunKind } from '../pelago-duty/pelago-missed-run'
+import { workTurnFacts, type WorkTurnFacts } from '../pelago-duty/pelago-work-turn'
 import { runNeedsNoAttention } from './ztc-event-failure-facts'
 import type { ZtcEventsHost } from './ztc-event-runtime-wiring'
 
@@ -62,10 +64,14 @@ export function attachZtcAutomationRunHook(
       return
     }
     settledRuns.set(run.id, run.status)
+    const automation = store.listAutomations().find((entry) => entry.id === run.automationId)
+    const missed = missedRunKind(run)
+    if (missed) {
+      runtime.ztcEvents?.onAutomationRunMissed(automation, run, missed)
+    }
     if (runNeedsNoAttention(run)) {
       return
     }
-    const automation = store.listAutomations().find((entry) => entry.id === run.automationId)
     runtime.ztcEvents?.onAutomationRunFinished(automation, run)
   }
 }
@@ -119,6 +125,7 @@ export function emitBotTurnEndedToZtcEvents(
     .then(async () => {
       let assistantText: string | undefined
       let userInitiated = false
+      let work: WorkTurnFacts = {}
       try {
         const host = await requireStructuredHost(runtime)
         const reads = await host.journalReads(sessionId)
@@ -135,6 +142,7 @@ export function emitBotTurnEndedToZtcEvents(
         )
         if (!isPipelineSession && !isBotGroupMemberSession(sessionId)) {
           userInitiated = isUserInitiatedTurnInSnapshot(snapshot, turnId)
+          work = workTurnFacts(snapshot, turnId)
         }
         const turnItems = turnRow
           ? snapshot.items.filter(
@@ -164,7 +172,8 @@ export function emitBotTurnEndedToZtcEvents(
         turnId,
         outcome,
         assistantText,
-        userInitiated
+        userInitiated,
+        ...work
       })
     })
     .catch(() => {})

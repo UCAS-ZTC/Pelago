@@ -1,5 +1,6 @@
 // Result-driven event engine: rule evaluation, loop/cooldown/circuit-breaker guards, and tracing.
 import { BoundedMap } from '../../../shared/collections/bounded-map'
+import { FAILURE_TRIAGE_RULE_ID } from '../../../shared/ztc-events/pelago-failure-triage'
 import {
   evaluateZtcCondition,
   matchesZtcEventType
@@ -30,6 +31,7 @@ import {
   takeExplicitReturnFromCache
 } from './ztc-event-deferred-replay'
 import type { ZtcEventActionExecutorDeps } from './ztc-event-route-runner'
+import type { PelagoDutyRouter } from '../pelago-duty/pelago-duty-router'
 import type { ZtcEventsRemote } from './ztc-events-ops'
 import type { ZtcEventRuleUpsertInput } from './ztc-events-store'
 
@@ -50,6 +52,8 @@ export type ZtcEventEmitInput = {
 }
 
 export type ZtcEventEngineDeps = Omit<ZtcEventActionExecutorDeps, 'emitChained'> & {
+  /** Brings an event to whoever is responsible, beside the rules. */
+  duty?: Pick<PelagoDutyRouter, 'finds' | 'afterRules'>
   store: () => ZtcEventsRemote
   notifyChanged: () => void
   /** Checks whether a target pipeline carries privileged actions (shell/write_file/IM/remote). */
@@ -120,6 +124,7 @@ export class ZtcEventEngine {
   emitListenersOnly(input: ZtcEventEmitInput): ZtcEventEnvelope {
     const envelope = buildZtcEventEnvelope(input)
     this.notifyEventListeners(envelope)
+    this.deps.duty?.afterRules(envelope, [])
     return envelope
   }
 
@@ -255,7 +260,9 @@ export class ZtcEventEngine {
       if (
         !rule.enabled ||
         rule.circuitBroken ||
-        !matchesZtcEventType(rule.eventTypes, envelope.type)
+        !matchesZtcEventType(rule.eventTypes, envelope.type) ||
+        // The ready-made rule names one employee for every failure; whoever is responsible comes first.
+        (rule.id === FAILURE_TRIAGE_RULE_ID && this.deps.duty?.finds(envelope))
       ) {
         continue
       }
@@ -322,6 +329,7 @@ export class ZtcEventEngine {
       void store.pruneOld(now).catch(() => {})
     }
     this.deps.notifyChanged()
+    this.deps.duty?.afterRules(envelope, dispatches)
     return { event: envelope, dispatches }
   }
 }
