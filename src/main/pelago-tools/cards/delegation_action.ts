@@ -7,7 +7,8 @@ export const DELEGATION_ACTION_CARD = {
   model: {
     description:
       'Accept, reject (with rework feedback), or cancel a delegation, or batch-accept reported delegations you issued (`action: "accept"` with `batch_id`).',
-    compactDescription: null,
+    compactDescription:
+      'Accept, reject (`feedback` says what to do again) or cancel a task you handed out; `batch_id` accepts a whole batch.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -40,7 +41,7 @@ export const DELEGATION_ACTION_CARD = {
   },
   descriptor: {
     accessKind: 'collab' as const,
-    compactCategory: 'collaboration' as const,
+    compactCategory: 'core' as const,
     untrustedOutput: false,
     managerOnly: true,
     readOnlyCollab: false

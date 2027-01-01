@@ -968,10 +968,10 @@
     },
     {
       "name": "delegation_action",
-      "category": "collaboration",
+      "category": "core",
       "compactTool": {
         "name": "delegation_action",
-        "description": "Accept, reject (with rework feedback), or cancel a delegation, or batch-accept reported delegations you issued (`action:",
+        "description": "Accept, reject (`feedback` says what to do again) or cancel a task you handed out; `batch_id` accepts a whole batch.",
         "inputSchema": {
           "type": "object",
           "properties": {

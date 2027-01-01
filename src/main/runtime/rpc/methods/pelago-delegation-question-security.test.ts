@@ -62,6 +62,7 @@ let supervisorSpies: {
   askQuestion: ReturnType<typeof vi.fn>
   answerQuestion: ReturnType<typeof vi.fn>
   recordProgress: ReturnType<typeof vi.fn>
+  changeOrder: ReturnType<typeof vi.fn>
 }
 let lookAroundMode: 'none' | 'look' | 'tidy'
 let bots: Bot[]
@@ -76,6 +77,7 @@ beforeEach(() => {
   mocks.botsByToken.set('tok-worker', bots[0]!)
   mocks.botsByToken.set('tok-paused-bot', bots[1]!)
   supervisorSpies = {
+    changeOrder: vi.fn(async () => ({ told: ['Lead'], notReached: [], message: 'Told now: Lead.' })),
     askQuestion: vi.fn(async () => ({ ok: true, message: 'sent' })),
     answerQuestion: vi.fn(async () => ({ ok: true, question: { questionId: 'Q-1' }, message: 'ok' })),
     recordProgress: vi.fn(async () => ({ delegationId: 'D-1', progressNote: 'Checking' }))
@@ -187,6 +189,29 @@ describe('delegation question RPC caller authorization & fail-closed boundaries'
     await expect(
       findMethod('bots.delegation.progress')({ note: 'Done' }, desktopCtx)
     ).rejects.toThrow(/active verified bot/i)
+  })
+
+  it('passes a change on the same way from every engine, only from an employee in the owner’s service', async () => {
+    const ctx = {
+      runtime,
+      caller: { kind: 'local-cli' },
+      callerScope: { kind: 'owner' }
+    } as unknown as RpcContext
+    const call = { botToken: 'tok-worker', callerSessionId: 'sess-worker', delegationId: 'D-1', note: '60 people. '.repeat(60), tellsEveryone: true }
+    await expect(findMethod('bots.delegation.progress')(call, ctx)).resolves.toMatchObject({ ok: true, told: ['Lead'] })
+    expect(supervisorSpies.changeOrder).toHaveBeenCalledWith(
+      expect.objectContaining({ callerSessionId: 'sess-worker', delegationId: 'D-1' })
+    )
+    expect(supervisorSpies.recordProgress).not.toHaveBeenCalled()
+    mocks.botTurnFor.mockResolvedValue('external')
+    await expect(findMethod('bots.delegation.progress')(call, ctx)).rejects.toThrow(/owner turn provenance/i)
+    expect(supervisorSpies.changeOrder).toHaveBeenCalledTimes(1)
+
+    expect(isSafeSingleGovernedBotCommand('pelago bot delegation progress D-1234abcd --note "60 people" --tells-everyone')).toBe(true)
+    const service = vi.fn(async () => ({ ok: true }))
+    const direct = { sessionId: 'sess-worker', initialBotId: 'worker', services: { recordDelegationProgress: service } as never, secrets: [] }
+    await executeDirectCollabTool('delegation_progress', { note: 'x'.repeat(900), delegation_id: 'D-1', tells_everyone: true }, direct)
+    expect(service).toHaveBeenCalledWith(expect.anything(), { note: 'x'.repeat(900), delegationId: 'D-1', tellsEveryone: true })
   })
 
   it('keeps native tools, CLI handlers, and governed CLI allowlist in 3-engine parity', async () => {

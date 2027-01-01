@@ -5013,10 +5013,10 @@
         },
         {
           "name": "delegation_dispatch",
-          "category": "collaboration",
+          "category": "core",
           "compactTool": {
             "name": "delegation_dispatch",
-            "description": "Dispatch a supervised directive downward to a subordinate or department (`dept:<Name>`).",
+            "description": "Hand work to an employee below you or `dept:<Name>`. The order you work from goes along word for word, with its files. `body`: what to achieve and why, with what you found out, decided or are unsure of; how to do it is theirs to judge. Parts of one matter: same `batch_id`, `expected_count`, `notify_policy: \"batch_all\"`. Pelago wakes you when it is done or stuck.",
             "inputSchema": {
               "type": "object",
               "properties": {
@@ -5156,10 +5156,10 @@
         },
         {
           "name": "delegation_action",
-          "category": "collaboration",
+          "category": "core",
           "compactTool": {
             "name": "delegation_action",
-            "description": "Accept, reject (with rework feedback), or cancel a delegation, or batch-accept reported delegations you issued (`action:",
+            "description": "Accept, reject (`feedback` says what to do again) or cancel a task you handed out; `batch_id` accepts a whole batch.",
             "inputSchema": {
               "type": "object",
               "properties": {
@@ -6826,7 +6826,7 @@
         ]
       ],
       "initialController": {
-        "initialToolCount": 16,
+        "initialToolCount": 18,
         "totalAuthorizedToolCount": 72,
         "initialDeferredCategories": [
           "files_extra",
@@ -7367,6 +7367,76 @@
             }
           },
           {
+            "name": "delegation_dispatch",
+            "description": "Hand work to an employee below you or `dept:<Name>`. The order you work from goes along word for word, with its files. `body`: what to achieve and why, with what you found out, decided or are unsure of; how to do it is theirs to judge. Parts of one matter: same `batch_id`, `expected_count`, `notify_policy: \"batch_all\"`. Pelago wakes you when it is done or stuck.",
+            "inputSchema": {
+              "type": "object",
+              "properties": {
+                "to_bot": {
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "body": {
+                  "type": "string"
+                },
+                "acceptance_criteria": {
+                  "type": "string"
+                },
+                "batch_id": {
+                  "type": "string"
+                },
+                "expected_count": {
+                  "type": "integer"
+                },
+                "parent_delegation_id": {
+                  "type": "string"
+                },
+                "notify_policy": {
+                  "type": "string",
+                  "enum": [
+                    "each",
+                    "batch_all",
+                    "fail_fast_cancel"
+                  ]
+                },
+                "shared_files": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "tier": {
+                  "type": "string",
+                  "enum": [
+                    "economy",
+                    "balanced",
+                    "frontier"
+                  ]
+                },
+                "task_kind": {
+                  "type": "string",
+                  "enum": [
+                    "delegation_code",
+                    "delegation_general"
+                  ]
+                },
+                "specialty": {
+                  "type": "string"
+                },
+                "timeout_minutes": {
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "to_bot",
+                "title",
+                "body"
+              ]
+            }
+          },
+          {
             "name": "delegation_report",
             "description": "Submit your task progress or final deliverable summary to your manager.",
             "inputSchema": {
@@ -7399,6 +7469,38 @@
               },
               "required": [
                 "summary"
+              ]
+            }
+          },
+          {
+            "name": "delegation_action",
+            "description": "Accept, reject (`feedback` says what to do again) or cancel a task you handed out; `batch_id` accepts a whole batch.",
+            "inputSchema": {
+              "type": "object",
+              "properties": {
+                "delegation_id": {
+                  "type": "string"
+                },
+                "batch_id": {
+                  "type": "string"
+                },
+                "action": {
+                  "type": "string",
+                  "enum": [
+                    "accept",
+                    "reject",
+                    "cancel"
+                  ]
+                },
+                "note": {
+                  "type": "string"
+                },
+                "feedback": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "action"
               ]
             }
           },
@@ -7477,7 +7579,7 @@
           },
           {
             "name": "enable_tools",
-            "description": "Load more of your tools; look here before you say that you cannot do something. Categories: files_extra(delete_file,ask_user_question,resolve_reference,generate_presentation,edit_presentation,run_batch_script); web_research(extract_grounded,verify_presentation,web_fetch); browser(browser_open,browser_snapshot,browser_click,browser_type,browser_scroll,browser_screenshot); vault(vault_list_credentials,vault_http_request,server_run,server_copy,company_tool_add); collaboration(delegation_dispatch,delegation_escalate,delegation_action,delegation_list,delegation_answer,delegation_progress,approval_decide,model_runs,model_stop,company_overview,company_checkup,teammate_send,dashboard_card_upsert,shared_memory_read,shared_memory_write,im_send_file,draft_email,subordinate_inspect,subordinate_write,governance_matrix,run_result,automation_create,automation_edit,automation_trial_accept,run_history,automation_emergency_stop); pipelines(pipeline_list,pipeline_create,pipeline_run,pipeline_run_status); dev_code(workspace_list,code_task_start,code_branch_inspect,artifact_inspect); a2a(a2a_list_peers,a2a_delegate).",
+            "description": "Load more of your tools; look here before you say that you cannot do something. Categories: files_extra(delete_file,ask_user_question,resolve_reference,generate_presentation,edit_presentation,run_batch_script); web_research(extract_grounded,verify_presentation,web_fetch); browser(browser_open,browser_snapshot,browser_click,browser_type,browser_scroll,browser_screenshot); vault(vault_list_credentials,vault_http_request,server_run,server_copy,company_tool_add); collaboration(delegation_escalate,delegation_list,delegation_answer,delegation_progress,approval_decide,model_runs,model_stop,company_overview,company_checkup,teammate_send,dashboard_card_upsert,shared_memory_read,shared_memory_write,im_send_file,draft_email,subordinate_inspect,subordinate_write,governance_matrix,run_result,automation_create,automation_edit,automation_trial_accept,run_history,automation_emergency_stop); pipelines(pipeline_list,pipeline_create,pipeline_run,pipeline_run_status); dev_code(workspace_list,code_task_start,code_branch_inspect,artifact_inspect); a2a(a2a_list_peers,a2a_delegate).",
             "inputSchema": {
               "type": "object",
               "properties": {
@@ -8085,7 +8187,7 @@
       {
         "name": "delegation_dispatch",
         "accessKind": "collab",
-        "compactCategory": "collaboration",
+        "compactCategory": "core",
         "untrustedOutput": false,
         "managerOnly": true
       },
@@ -8159,7 +8261,7 @@
       {
         "name": "delegation_action",
         "accessKind": "collab",
-        "compactCategory": "collaboration",
+        "compactCategory": "core",
         "untrustedOutput": false,
         "managerOnly": true
       },
@@ -8540,7 +8642,7 @@
       {
         "name": "delegation_dispatch",
         "accessKind": "collab",
-        "compactCategory": "collaboration",
+        "compactCategory": "core",
         "untrustedOutput": false,
         "managerOnly": true
       },
@@ -8614,7 +8716,7 @@
       {
         "name": "delegation_action",
         "accessKind": "collab",
-        "compactCategory": "collaboration",
+        "compactCategory": "core",
         "untrustedOutput": false,
         "managerOnly": true
       },

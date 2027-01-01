@@ -10,7 +10,9 @@ export const DELEGATION_DISPATCH_CARD = {
   model: {
     description:
       'Dispatch a supervised directive downward to a subordinate or department (`dept:<Name>`). The order you work from goes along word for word, with its files. Pelago automatically tracks progress and wakes you upon completion, failure, or stall.',
-    compactDescription: null,
+    // Says what the property descriptions say that the short form leaves out.
+    compactDescription:
+      'Hand work to an employee below you or `dept:<Name>`. The order you work from goes along word for word, with its files. `body`: what to achieve and why, with what you found out, decided or are unsure of; how to do it is theirs to judge. Parts of one matter: same `batch_id`, `expected_count`, `notify_policy: "batch_all"`. Pelago wakes you when it is done or stuck.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -76,7 +78,8 @@ export const DELEGATION_DISPATCH_CARD = {
   },
   descriptor: {
     accessKind: 'collab' as const,
-    compactCategory: 'collaboration' as const,
+    // Whoever has people below them needs it in most tasks; looking for it first cost a step each time.
+    compactCategory: 'core' as const,
     untrustedOutput: false,
     managerOnly: true,
     readOnlyCollab: false

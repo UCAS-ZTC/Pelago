@@ -48,7 +48,7 @@ export const DELEGATION_ANSWER_SPEC: GovernedFlagSpec = {
 
 export const DELEGATION_PROGRESS_SPEC: GovernedFlagSpec = {
   valueFlags: new Set(['--id', '--delegation', '--note']),
-  boolFlags: new Set(['--json'])
+  boolFlags: new Set(['--json', '--tells-everyone'])
 }
 
 const DELEGATION_SUB_SPECS: Readonly<Record<string, GovernedFlagSpec>> = {

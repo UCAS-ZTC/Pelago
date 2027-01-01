@@ -270,7 +270,11 @@ describe('R3-4 compact tiered tool loading & on-demand expansion', () => {
     expect(compactPrompts.join('\n')).toContain('Category "vault" holds the services your owner saved with a key')
 
     expect(fullTools.length).toBeGreaterThanOrEqual(30)
-    expect(compactTools.length).toBeLessThanOrEqual(17)
+    // Two of them only for who has people below them: handing out and judging work.
+    expect(compactTools.length).toBeLessThanOrEqual(19)
+    expect(compactTools.map((t) => t.name)).toEqual(expect.arrayContaining(['delegation_dispatch', 'delegation_action']))
+    const member = fullTools.filter((t) => t.name !== 'delegation_dispatch' && t.name !== 'delegation_action')
+    expect(createCompactToolController(member).getActiveTools().length).toBeLessThanOrEqual(17)
     // The standing instructions tell every employee to call it, so it is there from the first turn.
     expect(compactTools.some((t) => t.name === 'approval_request')).toBe(true)
     expect(compactTools.some((t) => t.name === ENABLE_TOOLS_TOOL_NAME)).toBe(true)

@@ -160,11 +160,11 @@ export function buildPelagoHierarchyCommandHints(input: {
   if (directManager) {
     if (useNativeCollab) {
       hints.push(
-        `- **Report, ask & escalate**: Save deliverables in Shared Deliverable Workspace and call \`delegation_report\` (live updates: \`delegation_progress\`). Ask the assigner first via \`delegation_ask\` when unclear; call \`delegation_escalate\` only when truly blocked (do not spam ${inlineUntrusted(terms.ownerLabel)}).`
+        `- **Report, ask & escalate**: Save deliverables in Shared Deliverable Workspace and call \`delegation_report\`. Pass on what changes the work of others: \`delegation_progress\` with \`tells_everyone\`. Ask the assigner first via \`delegation_ask\` when unclear; call \`delegation_escalate\` only when truly blocked (do not spam ${inlineUntrusted(terms.ownerLabel)}).`
       )
     } else {
       hints.push(
-        `- **Report, ask & escalate**: ONE standalone command: \`${cli} bot report --delegation <D-xxx> --summary "..." [--deliverables "<p1,p2>"] [--checks "..."]\`, \`${cli} bot delegation progress\`, \`${cli} bot delegation ask\`, and \`${cli} bot escalate\` only when truly blocked (do not spam ${inlineUntrusted(terms.ownerLabel)}).`
+        `- **Report, ask & escalate**: ONE standalone command: \`${cli} bot report --delegation <D-xxx> --summary "..." [--deliverables "<p1,p2>"] [--checks "..."]\`, \`${cli} bot delegation ask\`, and \`${cli} bot escalate\` only when truly blocked (do not spam ${inlineUntrusted(terms.ownerLabel)}).`
       )
     }
   } else if (selfOrg.role === 'chief') {

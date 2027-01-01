@@ -59,6 +59,16 @@ export async function ordersAbove(
 export const stillOpen = ({ status }: Pick<PelagoDelegationRecord, 'status'>): boolean =>
   status !== 'accepted' && status !== 'canceled'
 
+/** Without them the original still holds. */
+async function changesOf(store: OrderStore, roots: readonly string[]): Promise<OrderNote[]> {
+  try {
+    return await store.listOrderNotes(roots)
+  } catch (error) {
+    console.warn('[pelago-org] could not read what changed on an order', error)
+    return []
+  }
+}
+
 /** Never fails a task: without the records the employee still has the words of whoever sent them. */
 export async function orderContextOf(
   store: OrderStore,
@@ -83,7 +93,7 @@ export async function orderContextOf(
         ]
     return {
       above,
-      changes: await store.listOrderNotes(roots),
+      changes: await changesOf(store, roots),
       beside: same
         .filter(
           (one) =>
