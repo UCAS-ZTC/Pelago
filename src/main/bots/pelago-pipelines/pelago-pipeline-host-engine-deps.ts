@@ -92,7 +92,11 @@ export function buildPelagoPipelineEngineDeps(args: {
       const chats = [...new Set(steps.flatMap((step) => step.sessionId ?? []))]
       const supervisor = args.runtime().pelagoOrg?.supervisor
       if (chats.length > 0 && supervisor?.stopWorkOfChats) {
-        rememberRunStop(run.runId, await supervisor.stopWorkOfChats({ chats, title: run.pipelineName, reason }))
+        const keepsReminders = await isRuntimeEmergencyStopped(args.runtime())
+        rememberRunStop(
+          run.runId,
+          await supervisor.stopWorkOfChats({ chats, title: run.pipelineName, reason, ...(keepsReminders ? { keepsReminders } : {}) })
+        )
       }
     },
     callsOfStep,

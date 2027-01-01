@@ -69,6 +69,10 @@ export class MatterStopping {
   private isOurs = (task: Task): boolean =>
     task.status === 'canceled' && (task.settledAt ?? 0) >= this.input.at
 
+  /** No task above it ends with it, so it says itself that a stop began. */
+  private isOnTop = (task: Task): boolean =>
+    !task.parentDelegationId || this.input.tasks?.includes(task.delegationId) === true
+
   private ownChats(tasks: readonly Task[]): string[] {
     const { root, belowOnly, chats = [] } = this.input
     const ids = [
@@ -84,10 +88,11 @@ export class MatterStopping {
     const store = this.deps.store()
     const { root, chats = [] } = this.input
     const top = root ? [root.delegationId] : []
-    const found = new Map<string, Task>()
+    const named = await Promise.all((this.input.tasks ?? []).map((id) => store.getDelegation(id)))
+    const found = new Map(named.flatMap((task) => (task ? [[task.delegationId, task] as const] : [])))
     for (let round = 0; round < MAX_ROUNDS; round += 1) {
       const before = found.size
-      const from = [...top, ...[...found.values()].filter((task) => !task.parentDelegationId).map((task) => task.delegationId)]
+      const from = [...top, ...[...found.values()].filter(this.isOnTop).map((task) => task.delegationId)]
       const below = from.length > 0 ? await store.listTasksBelow(from) : []
       below.forEach((task) => found.set(task.delegationId, task))
       const matter = [...found.values()]
@@ -119,6 +124,9 @@ export class MatterStopping {
         this.closable
       )
       if (closed) {
+        if (!this.input.root && this.isOnTop(closed)) {
+          await this.beginOnTop(closed, now)
+        }
         const item = this.itemOf(closed)
         ;(task.status === 'submitted' ? this.kept : this.stopped).set(item.id, item)
         this.failed.delete(item.id)
@@ -129,6 +137,23 @@ export class MatterStopping {
       this.failed.set(task.delegationId, this.itemOf(task))
       this.unclosed.set(task.delegationId, task)
       return null
+    }
+  }
+
+  /** Without a task that stands for the whole stop, each topmost one carries the mark; nobody is told that their batch is through. */
+  private async beginOnTop(task: Task, now: number): Promise<void> {
+    const { at, by, keepsReminders } = this.input
+    const store = this.deps.store()
+    const mark: MatterStopMark = { at, byBotId: by?.id ?? null, done: false, ...(keepsReminders ? { keepsReminders } : {}) }
+    await store.updateDelegation(
+      task.delegationId,
+      { resultJson: withResultField(task.resultJson, MATTER_STOP_KEY, mark), lastActivityAt: task.lastActivityAt },
+      now,
+      ['canceled']
+    )
+    if (task.batchId) {
+      const { batchId, issuerBotId, parentDelegationId } = task
+      await store.claimBatchNotification({ batchId, issuerBotId, parentDelegationId, now })
     }
   }
 
@@ -173,6 +198,7 @@ export class MatterStopping {
       delegationIds: [...(root && !belowOnly ? [root.delegationId] : []), ...tasks.map((task) => task.delegationId)],
       chats,
       reason: this.reason,
+      keepsReminders: this.input.keepsReminders,
       nameOf: this.nameOf
     })
     unread.forEach((item) => this.failed.set(`unread:${item.kind}`, item))
@@ -260,7 +286,8 @@ export class MatterStopping {
       stillRunning: [...new Map([...this.failed.values()].map((item) => [`${item.kind}:${item.id}`, item])).values()],
       cannotTakeBack: await this.outsideEffects(tasks)
     }
-    await this.finishMark(now, result.stillRunning.length === 0)
+    const marked = root ? [root] : tasks.filter(this.isOnTop)
+    await Promise.all(marked.map((task) => this.finishMark(task, now, result.stillRunning.length === 0)))
     return result
   }
 
@@ -271,19 +298,15 @@ export class MatterStopping {
     return outsideEffectsOf(audits)
   }
 
-  private async finishMark(now: number, done: boolean): Promise<void> {
-    const { root } = this.input
-    if (!root) {
-      return
-    }
-    const latest = await this.deps.store().getDelegation(root.delegationId).catch(() => null)
+  private async finishMark({ delegationId }: Task, now: number, done: boolean): Promise<void> {
+    const latest = await this.deps.store().getDelegation(delegationId).catch(() => null)
     const mark = latest && matterStopMarkOf(latest)
     if (latest && mark && mark.done !== done) {
       const next: MatterStopMark = { ...mark, done }
       await this.deps
         .store()
         .updateDelegation(
-          root.delegationId,
+          delegationId,
           { resultJson: withResultField(latest.resultJson, MATTER_STOP_KEY, next), lastActivityAt: latest.lastActivityAt },
           now,
           [latest.status]

@@ -1,8 +1,9 @@
 // Unified execution function for toggling the global automation emergency stop switch (RPC, native tool, CLI, approved proposal).
-import type {
-  AutomationEmergencyStopSetResult,
-  EmergencyStopActorKind,
-  EmergencyStopResumeMode
+import {
+  EMERGENCY_STOP_REASON,
+  type AutomationEmergencyStopSetResult,
+  type EmergencyStopActorKind,
+  type EmergencyStopResumeMode
 } from '../../../shared/automations/automation-emergency-stop'
 import { englishTranslate } from '../../../shared/i18n/english-translate'
 import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
@@ -13,9 +14,9 @@ import {
   deliverHeldAutomaticModelSubrunsOnResume,
   discardEmergencyStopHeldWork,
   persistOverdueOnceRemindersBeforeResume,
-  replayEmergencyStopHeldWorkSequentially,
-  stopRunningAutomaticWork
+  replayEmergencyStopHeldWorkSequentially
 } from './automation-emergency-stop-actions'
+import { stopRunningAutomaticWork } from './automation-emergency-stop-running'
 import {
   cacheRuntimeEmergencyStopState,
   collectEmergencyStopHeldWork,
@@ -111,14 +112,14 @@ export async function executeAutomationEmergencyStop(
   cacheRuntimeEmergencyStopState(runtime, saved)
 
   let stoppedRunningCounts: Extract<AutomationEmergencyStopSetResult, { ok: true }>['stoppedRunningCounts']
+  let stillRunning: Extract<AutomationEmergencyStopSetResult, { ok: true }>['stillRunning']
   let resumeSummary: Extract<AutomationEmergencyStopSetResult, { ok: true }>['resumeSummary']
 
   if (input.stopped) {
     if (input.stopRunning !== false) {
-      stoppedRunningCounts = await stopRunningAutomaticWork(
-        runtime,
-        cleanReason || 'Stopped because all automatic runs were stopped.'
-      )
+      const ended = await stopRunningAutomaticWork(runtime, cleanReason || EMERGENCY_STOP_REASON)
+      stoppedRunningCounts = ended.counts
+      stillRunning = ended.stillRunning
     }
   } else {
     // Resume: repeating schedules NEVER catch up; held events & one-shot reminders follow explicit choice.
@@ -183,6 +184,7 @@ export async function executeAutomationEmergencyStop(
       afterJson: JSON.stringify({
         emergencyStop: saved,
         ...(stoppedRunningCounts ? { stoppedRunningCounts } : {}),
+        ...(stillRunning?.length ? { stillRunning } : {}),
         ...(resumeSummary ? { resumeSummary } : {})
       })
     })
@@ -198,6 +200,7 @@ export async function executeAutomationEmergencyStop(
     ok: true,
     state: status,
     ...(stoppedRunningCounts ? { stoppedRunningCounts } : {}),
+    ...(stillRunning?.length ? { stillRunning } : {}),
     ...(resumeSummary ? { resumeSummary } : {})
   }
 }

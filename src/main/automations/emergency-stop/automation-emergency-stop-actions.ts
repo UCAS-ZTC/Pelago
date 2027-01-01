@@ -1,4 +1,4 @@
-// Actions for stopping active automatic work, advancing repeating schedules on resume, and sequential FIFO replay.
+// Actions on resume: advancing repeating schedules and sequential FIFO replay; after a restart, finishing either.
 import type { AutomationRunEvent } from '../../../shared/automation-event-triggers'
 import {
   EMERGENCY_STOP_ONCE_REASON,
@@ -12,16 +12,9 @@ export {
 } from './automation-emergency-stop-resume'
 import { resumePersistedEmergencyStopReplayOnStartup } from './automation-emergency-stop-resume'
 import { isFinalAutomationRunStatus } from '../../../shared/automations/history/automation-run'
-import { automationRunFailure } from '../../../shared/automations/history/automation-run-failure-copy'
 import type { ZtcEventEnvelope } from '../../../shared/ztc-events/ztc-event-types'
-import { stopStructuredSessionAsHost } from '../../native-chat/agent-session-wire/host/structured-agent-session-host-stop'
-import { getStructuredAgentSessionHost } from '../../native-chat/agent-session-wire/host/structured-agent-session-registry'
 import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
-import { stopAutomaticToolRequests } from '../../pelago-tools/entrance/tool-entrance-runtime'
 import { isHostShuttingDown } from '../../startup/quit/host-shutdown-state'
-import { collectAutomationRunRelatedSessions } from '../run-history/automation-run-watchdog'
-import { getActiveAutomationRunHandle } from '../run-history/automation-run-result-registry'
-import { shouldCancelSessionForAutomationRun } from '../run-history/runtime-automation-limits-wiring'
 import {
   cacheRuntimeEmergencyStopState,
   collectEmergencyStopHeldWork,
@@ -30,112 +23,10 @@ import {
   setRuntimeEmergencyStopReplaying,
   type CollectedHeldEmergencyWork
 } from './automation-emergency-stop-gate'
+import { endAutomaticTasksARestartLeft } from './automation-emergency-stop-running'
 
 const SEQUENTIAL_WAIT_TIMEOUT_MS = 10 * 60_000
 const SEQUENTIAL_POLL_INTERVAL_MS = 250
-
-export type StoppedRunningWorkCounts = {
-  automations: number
-  pipelines: number
-  lookAround: number
-  tidyUp: number
-}
-
-const AUTOMATIC_PIPELINE_TRIGGERS = new Set(['schedule', 'event', 'a2a'])
-
-async function cancelStructuredSessionSafely(
-  runtime: OrcaRuntimeService,
-  sessionId: string,
-  runId: string
-): Promise<void> {
-  const host = getStructuredAgentSessionHost()
-  if (!host) {
-    return
-  }
-  const isSharedHomeChat = runtime.bots
-    .list()
-    .some((entry) => entry.chatSessionId === sessionId)
-  if (isSharedHomeChat) {
-    const handle = getActiveAutomationRunHandle(runId)
-    const safe = await shouldCancelSessionForAutomationRun(host, sessionId, true, handle)
-    if (!safe) {
-      return
-    }
-  }
-  await stopStructuredSessionAsHost(host, sessionId, 'pelago-emergency-stop')
-}
-
-/** Stops currently running automatic runs while leaving owner chats and face-to-face delegations untouched. */
-export async function stopRunningAutomaticWork(
-  runtime: OrcaRuntimeService,
-  reason = 'Stopped because all automatic runs were stopped.'
-): Promise<StoppedRunningWorkCounts> {
-  let automations = 0
-  let pipelines = 0
-  let lookAround = 0
-  let tidyUp = 0
-
-  // 1. Stop active automatic automation runs (scheduled / event; never cancel owner manual turns on Home Chat).
-  const activeRuns = (runtime.listAutomationRuns?.() ?? []).filter(
-    (run) => !isFinalAutomationRunStatus(run.status) && run.trigger !== 'manual'
-  )
-  const failure = automationRunFailure('stopped')
-  for (const run of activeRuns) {
-    if (run.sessionKind === 'chat' && run.chatSessionId) {
-      const startedAt = run.startedAt ?? run.dispatchedAt ?? run.createdAt
-      const related = await collectAutomationRunRelatedSessions(
-        run.chatSessionId,
-        runtime.pelagoOrg,
-        startedAt > 0 ? { sinceMs: startedAt - 1_000 } : undefined
-      ).catch(() => [run.chatSessionId!])
-      for (const sid of related) {
-        await cancelStructuredSessionSafely(runtime, sid, run.id)
-      }
-    }
-    await runtime.markAutomationDispatchResult?.({
-      runId: run.id,
-      status: 'dispatch_failed',
-      error: reason || failure.error,
-      errorCode: failure.errorCode
-    }).catch(() => {})
-    automations += 1
-  }
-
-  // 2. Cancel active automatic workflow runs (schedule / event / a2a); leave owner-started runs untouched.
-  const activePipeRuns = await runtime.pelagoPipelines
-    ?.listRuns?.({ limit: 100 })
-    .catch(() => [])
-  for (const run of activePipeRuns ?? []) {
-    if (
-      (run.status === 'submitted' || run.status === 'working') &&
-      AUTOMATIC_PIPELINE_TRIGGERS.has(run.triggerKind)
-    ) {
-      const canceled = await runtime.pelagoPipelines.engine
-        .cancelRun(run.runId, reason)
-        .catch(() => null)
-      if (canceled) {
-        pipelines += 1
-      }
-    }
-  }
-
-  // 3. Stop active background Look-around and Tidy-up sessions.
-  try {
-    const { stopActiveLookAroundRuns } = await import('../../bots/bot-look-around-runtime')
-    lookAround = stopActiveLookAroundRuns(runtime)
-  } catch {
-    // Optional module in slim test harnesses.
-  }
-  try {
-    const { stopActiveTidyUpRuns } = await import('../../bots/bot-memory-tidy-up-runtime')
-    tidyUp = stopActiveTidyUpRuns(runtime)
-  } catch {
-    // Optional module in slim test harnesses.
-  }
-
-  await stopAutomaticToolRequests(runtime)
-  return { automations, pipelines, lookAround, tidyUp }
-}
 
 async function waitForAutomationRunSettled(
   runtime: OrcaRuntimeService,
@@ -291,7 +182,10 @@ export async function replayEmergencyStopHeldWorkSequentially(
   return replayed
 }
 
-export function resumeEmergencyStopReplayOnStartup(runtime: OrcaRuntimeService): Promise<number> {
+export async function resumeEmergencyStopReplayOnStartup(runtime: OrcaRuntimeService): Promise<number> {
+  await endAutomaticTasksARestartLeft(runtime).catch((error: unknown) =>
+    console.warn('[automations] automatic tasks a restart cut off could not be ended:', error)
+  )
   return resumePersistedEmergencyStopReplayOnStartup(runtime, (rt) =>
     replayEmergencyStopHeldWorkSequentially(rt)
   )
