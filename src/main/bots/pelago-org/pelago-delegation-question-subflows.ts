@@ -217,11 +217,12 @@ export async function askAssigneeDownward(
     assigneeAgent: assignee.agent
   })
   const messageId = buildQuestionWakeMessageId(created.questionId, assignee.id, now)
-  // Always queue so a busy employee receives the check-in at its next pause without interrupting its turn.
+  // Into the running turn, which goes on. "60 people now, please change it" waited for the end of that turn, and the
+  // old version was handed in first. Words from outside wait, because only the start of a turn can set its limits.
   await sendQuestionMessage(deps, assignee, delegation.assigneeSessionId, prompt, {
     taskKind: delegation.routing?.taskKind ?? 'delegation_general',
     messageId,
-    delivery: 'queue',
+    delivery: callerTainted ? 'queue' : 'now',
     ...(callerTainted ? { readExternalContent: true } : {})
   })
   if (callerBot && (callerSessionId ?? delegation.issuerSessionId)) {
@@ -242,6 +243,6 @@ export async function askAssigneeDownward(
     direction: 'downward',
     question: created,
     waitingOn: assignee.name,
-    message: `Sent your question to ${assignee.name}. If they are busy, it will be delivered at their next pause without interrupting the task.`
+    message: `Sent your question to ${assignee.name}. ${callerTainted ? 'If they are busy, it reaches them at their next pause.' : 'They have it at once and go on with the task.'}`
   }
 }
