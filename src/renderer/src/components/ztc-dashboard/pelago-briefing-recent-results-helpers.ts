@@ -23,6 +23,8 @@ export type BriefingRecentDeliverable = {
 }
 
 export type BriefingRecentResultRow = {
+  /** So many runs of this schedule in a row went well; they stand as one. */
+  fineRuns?: number
   id: string
   source: 'unified_run' | 'artifact' | 'daily_briefing' | 'delegation_fallback'
   title: string

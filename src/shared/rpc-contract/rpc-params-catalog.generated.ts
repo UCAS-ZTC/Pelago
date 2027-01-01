@@ -1389,6 +1389,10 @@ import {
 } from '../ztc-bots/pelago-governance-contract'
 import { PelagoHotspotTeamProposalParams } from '../ztc-bots/pelago-hotspot-team-contract'
 import {
+  PelagoMatterDetailsParams,
+  PelagoMatterInstructParams
+} from '../ztc-bots/pelago-matter-contract'
+import {
   PelagoModelAutoRecommendParams,
   PelagoModelBotRunParams,
   PelagoModelBotRunsParams,
@@ -1838,6 +1842,8 @@ export const RPC_PARAMS_BY_METHOD = {
   'bots.list': null,
   'bots.lookAround.lookNow': BotLookNow,
   'bots.lookAround.set': BotLookAroundSet,
+  'bots.matter.details': PelagoMatterDetailsParams,
+  'bots.matter.instruct': PelagoMatterInstructParams,
   'bots.memory.edit': BotMemoryEdit,
   'bots.memory.forget': BotMemoryForget,
   'bots.memory.history': BotChat,

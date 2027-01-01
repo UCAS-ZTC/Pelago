@@ -54,6 +54,7 @@ export function PelagoBriefingDecisionsCardView({
   onSelectFilter,
   onOpenAll,
   onOpenItem,
+  onOpenMatter = onOpenItem,
   onRetry,
   onActivateQuietItem
 }: {
@@ -70,6 +71,8 @@ export function PelagoBriefingDecisionsCardView({
   onSelectFilter: (next: BriefingDecisionFilter) => void
   onOpenAll: () => void
   onOpenItem: (item: PelagoNeedsYouItem) => void
+  /** The name of a row opens the whole matter; its button, what it asks for. */
+  onOpenMatter?: (item: PelagoNeedsYouItem) => void
   onRetry: () => void
   onActivateQuietItem?: (item: PelagoNeedsYouItem) => void
 }): React.JSX.Element {
@@ -268,7 +271,7 @@ export function PelagoBriefingDecisionsCardView({
                   <CategoryIcon category={entry.category} />
                   <button
                     type="button"
-                    onClick={() => onOpenItem(entry.item)}
+                    onClick={() => onOpenMatter(entry.item)}
                     className="min-w-0 flex-1 cursor-pointer rounded-sm text-left focus-visible:outline-2 focus-visible:outline-ring"
                   >
                     <div

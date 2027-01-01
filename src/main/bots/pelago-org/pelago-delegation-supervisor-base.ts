@@ -11,7 +11,7 @@ import {
   reconcileQuestionsOnStartup
 } from './pelago-delegation-question-lifecycle'
 import type { MatterStopPreview } from '../../../shared/ztc-bots/pelago-matter-stop-contract'
-import { finishMatterStops, previewMatterStop, stopMatter } from './pelago-matter-stop-runtime'
+import { finishMatterStops, listTasksOfMatter, previewMatterStop, stopMatter } from './pelago-matter-stop-runtime'
 import type { PelagoSupervisorDeps } from './pelago-delegation-supervisor-types'
 
 export class PelagoDelegationSupervisorBase {
@@ -44,6 +44,9 @@ export class PelagoDelegationSupervisorBase {
     }
     return previewMatterStop(this.deps, root, this.now())
   }
+
+  /** The tasks that page and stop of a matter agree on. */
+  tasksOfMatter = (of: Parameters<typeof listTasksOfMatter>[1]) => listTasksOfMatter(this.deps, of)
 
   /** Stops what these chats work on and everything handed on from them, as when a workflow run is stopped. */
   stopWorkOfChats = (input: { chats: readonly string[]; title: string; reason?: string }) =>

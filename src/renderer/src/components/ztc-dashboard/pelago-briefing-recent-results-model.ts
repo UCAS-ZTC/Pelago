@@ -25,6 +25,7 @@ import {
   recentRunOutcome,
   type BriefingRecentResultRow
 } from './pelago-briefing-recent-results-helpers'
+import { joinRepeatedRuns } from './pelago-briefing-repeated-runs'
 
 export {
   formatRecentResultTime,
@@ -264,7 +265,7 @@ export function buildBriefingRecentResults({
 
   if (serverCounts) {
     return {
-      rows,
+      rows: joinRepeatedRuns(rows),
       doneCount: serverCounts.doneCount + extraDone,
       failedCount: serverCounts.failedCount,
       countsExact: serverCounts.countsExact && !hasSourceError,
@@ -286,7 +287,7 @@ export function buildBriefingRecentResults({
     !hasUncoveredRuns
 
   return {
-    rows,
+    rows: joinRepeatedRuns(rows),
     doneCount: baseDone + extraDone,
     failedCount: baseFailed,
     countsExact,

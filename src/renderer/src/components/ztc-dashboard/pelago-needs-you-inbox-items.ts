@@ -66,7 +66,7 @@ export function buildPelagoNeedsYouItems({
   now = Date.now()
 }: {
   hostId: ExecutionHostId
-  orgState: PelagoOrgStateSnapshot | null
+  orgState: Partial<PelagoOrgStateSnapshot> | null
   accessRequests: readonly HostAccessRequest[]
   botNeedsYou: readonly BotNeedsYouEntry[]
   dashboardCards: readonly DashboardCard[]

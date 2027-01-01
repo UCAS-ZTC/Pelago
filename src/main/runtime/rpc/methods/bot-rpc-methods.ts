@@ -40,6 +40,7 @@ import { ZTC_BOTS_SHARED_METHODS } from './ztc-bots-shared'
 import { ZTC_EVENTS_METHODS } from './ztc-events'
 import { PELAGO_ORG_METHODS } from './pelago-org-methods'
 import { PELAGO_OWNER_WAITING_METHODS } from './pelago-owner-waiting-methods'
+import { PELAGO_MATTER_METHODS } from './pelago-matter-methods'
 import { PELAGO_DIGEST_METHODS } from './pelago-digest-methods'
 import { PELAGO_DELEGATION_METHODS } from './pelago-delegation-methods'
 import { PELAGO_MODEL_FABRIC_METHODS } from './pelago-model-fabric-methods'
@@ -104,6 +105,7 @@ export const BOT_RPC_METHODS = [
   ...ZTC_EVENTS_METHODS,
   ...PELAGO_ORG_METHODS,
   ...PELAGO_OWNER_WAITING_METHODS,
+  ...PELAGO_MATTER_METHODS,
   ...PELAGO_DIGEST_METHODS,
   ...PELAGO_DELEGATION_METHODS,
   ...PELAGO_MODEL_ROUTING_METHODS,

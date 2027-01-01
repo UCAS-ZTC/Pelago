@@ -7,8 +7,11 @@ import { Button } from '@/components/ui/button'
 import { useTranslate } from '@/i18n/use-translate'
 import type { RuntimeClientTarget } from '../../../../shared/remote-runtime/host-catalog/runtime-client-target'
 import { PELAGO_ACTIVE_DELEGATION_STATUSES } from '../../../../shared/ztc-bots/pelago-delegation-contract'
+import { getRuntimeTargetHostId } from '@/runtime/rpc/targets/runtime-client-target'
+import { openPelagoMatter } from '../pelago-matter/pelago-matter-open'
 import { PelagoDelegationQuestionForm } from './PelagoDelegationQuestionForm'
 import { orgBotNames } from './PelagoManagerApprovals'
+import { openDelegationAssigneeSession } from './pelago-delegation-session-open'
 import {
   answerPelagoDelegationQuestionRpc,
   usePelagoOrgState
@@ -209,9 +212,22 @@ export function PelagoChatDelegationPanel({
                     className="flex flex-col gap-1 rounded-md border border-border/60 bg-card px-2.5 py-2"
                   >
                     <div className="flex min-w-0 flex-wrap items-center justify-between gap-1.5">
-                      <span className="min-w-0 truncate text-xs font-medium text-foreground">
+                      <button
+                        type="button"
+                        data-pelago-open-matter={task.delegationId}
+                        title={task.title}
+                        onClick={() =>
+                          openPelagoMatter({
+                            hostId: getRuntimeTargetHostId(target),
+                            ref: { kind: 'task', id: task.delegationId },
+                            otherwise: () =>
+                              void openDelegationAssigneeSession({ delegation: task, assigneeName: assignee, target, t })
+                          })
+                        }
+                        className="min-w-0 cursor-pointer truncate rounded-sm text-left text-xs font-medium text-foreground underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                      >
                         {assignee} · {task.title}
-                      </span>
+                      </button>
                       <div className="flex shrink-0 items-center gap-1.5">
                         {waitingLabel ? (
                           <Badge variant="warning">{waitingLabel}</Badge>

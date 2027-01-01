@@ -8,6 +8,8 @@ import { useTranslate } from '@/i18n/use-translate'
 import type { PelagoDelegationRecord } from '../../../../shared/ztc-bots/pelago-delegation-contract'
 import { isDelegationInProgress } from '../../../../shared/ztc-bots/pelago-delegation-in-progress'
 import type { ZtcEvidenceRef } from '../../../../shared/ztc-bots/pelago-verified-artifact-contract'
+import { getRuntimeTargetHostId } from '@/runtime/rpc/targets/runtime-client-target'
+import { openPelagoMatter } from '../pelago-matter/pelago-matter-open'
 import { PelagoDelegationRow } from './PelagoDelegationRow'
 import { openDelegationAssigneeSession } from './pelago-delegation-session-open'
 import type { PelagoOrgRpcTarget } from './pelago-org-client'
@@ -179,6 +181,13 @@ export function PelagoDelegationsCard({
                   }}
                   onToggleExpand={() => setExpandedId(expanded ? null : item.delegationId)}
                   onOpenSession={() => void handleOpenSession(item, assigneeName)}
+                  onOpenMatter={() =>
+                    openPelagoMatter({
+                      hostId: getRuntimeTargetHostId(target),
+                      ref: { kind: 'task', id: item.delegationId },
+                      otherwise: () => void handleOpenSession(item, assigneeName)
+                    })
+                  }
                   onAction={(action, feedback) => act(item, action, feedback)}
                   onInspectArtifact={(evidence) =>
                     setSelectedEvidence({ evidence, title: item.title })

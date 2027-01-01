@@ -5,6 +5,8 @@ import type { ZtcDashboardSection } from '@/store/slices/ui/ui-slice-contract-co
 import type { Bot } from '../../../../shared/bot-types'
 import type { ExecutionHostId } from '../../../../shared/execution-host/execution-host'
 import type { PelagoOrgRpcTarget, PelagoOrgStateSnapshot } from '../pelago-org/pelago-org-client'
+import { matterOfDecision } from '../pelago-matter/pelago-matter-of-row'
+import { openPelagoMatter } from '../pelago-matter/pelago-matter-open'
 import { usePelagoDelegationActions } from '../pelago-org/use-pelago-delegation-actions'
 import { PelagoBriefingDecisionAllDialog } from './PelagoBriefingDecisionAllDialog'
 import { PelagoBriefingDecisionItemDialog } from './PelagoBriefingDecisionItemDialog'
@@ -107,6 +109,15 @@ export function PelagoBriefingDecisionsCard({
     }
   }
 
+  const openMatter = (item: PelagoNeedsYouItem) => {
+    const ref = matterOfDecision(item)
+    if (ref) {
+      openPelagoMatter({ hostId, ref, otherwise: () => openItem(item) })
+    } else {
+      openItem(item)
+    }
+  }
+
   const current = focused ? (items.find((entry) => entry.id === focused.id) ?? null) : null
   // An employee's matter that was settled meanwhile stays open and says so.
   const focusedItem = current ?? (focused?.kind === 'bot-item' ? focused : null)
@@ -139,6 +150,7 @@ export function PelagoBriefingDecisionsCard({
         onSelectFilter={setFilter}
         onOpenAll={() => setAllOpen(true)}
         onOpenItem={openItem}
+        onOpenMatter={openMatter}
         onRetry={handleRetry}
         onActivateQuietItem={openItem}
       />
