@@ -51,7 +51,10 @@ export async function tasksBefore(
     const found =
       given.find(({ delegationId }) => delegationId === name) ?? given.find(({ title }) => title.trim() === name)
     if (!found) {
-      throw new Error(`"${inlineUntrusted(name, 80)}" is none of the tasks you handed out. Hand that one out first.`)
+      const open = given.filter((one) => !isLost(one)).slice(0, 6).map(label).join(', ')
+      throw new Error(
+        `"${inlineUntrusted(name, 80)}" is none of the tasks you handed out${open ? `: ${open}` : ''}. Name one of those, or hand that one out first.`
+      )
     }
     if (isLost(found)) {
       throw new Error(`${label(found)} is ${found.status}. Hand it out again first, or go on without it.`)
