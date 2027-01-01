@@ -13,18 +13,13 @@ on:
         required: false
         type: string
         default: ''
-      codex_sandbox:
-        description: "Only try Codex's Windows sandbox on a fresh machine (no model, no account)."
-        required: false
-        type: boolean
-        default: false
 
 permissions:
   contents: read
   actions: read
 
 concurrency:
-  group: pelago-dev2-windows-${{ github.ref }}-${{ inputs.codex_sandbox && 'codex-sandbox' || inputs.installer_run || 'build' }}
+  group: pelago-dev2-windows-${{ github.ref }}-${{ inputs.installer_run || 'build' }}
   cancel-in-progress: true
 
 env:
@@ -32,38 +27,9 @@ env:
   NODE_OPTIONS: --max-old-space-size=4096
 
 jobs:
-  codex-sandbox:
-    name: Codex sandbox on ${{ matrix.os }}
-    if: ${{ inputs.codex_sandbox }}
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [windows-2022, windows-2025]
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 60
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v6
-        with:
-          fetch-depth: 1
-          persist-credentials: false
-
-      - name: Try the sandbox with and without administrator rights
-        env:
-          GITHUB_TOKEN: ${{ github.token }}
-        run: node tests/tools/codex-windows-sandbox/run.mjs --throw-away-machine --report codex-sandbox-report
-
-      - name: Keep the report
-        if: always()
-        uses: actions/upload-artifact@v7
-        with:
-          name: codex-sandbox-${{ matrix.os }}
-          path: codex-sandbox-report
-          if-no-files-found: warn
-
   windows-tests:
     name: Windows-only tests
-    if: ${{ !inputs.installer_run && !inputs.codex_sandbox }}
+    if: ${{ !inputs.installer_run }}
     runs-on: windows-2022
     timeout-minutes: 45
     steps:
@@ -115,7 +81,7 @@ jobs:
 
   windows-installer:
     name: Windows test installer
-    if: ${{ !inputs.installer_run && !inputs.codex_sandbox }}
+    if: ${{ !inputs.installer_run }}
     runs-on: windows-2022
     timeout-minutes: 90
     steps:
@@ -191,7 +157,7 @@ jobs:
   windows-install-walkthrough:
     name: Installed on a fresh Windows (${{ matrix.scenario }})
     needs: windows-installer
-    if: ${{ !cancelled() && !inputs.codex_sandbox && (needs.windows-installer.result == 'success' || inputs.installer_run) }}
+    if: ${{ !cancelled() && (needs.windows-installer.result == 'success' || inputs.installer_run) }}
     runs-on: windows-2022
     timeout-minutes: 25
     strategy:
