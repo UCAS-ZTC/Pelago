@@ -32,7 +32,7 @@ afterEach(() => {
   }
 })
 
-function company(options: { cannotStart?: string } = {}) {
+function company(options: { cannotStart?: string; interimGatherMs?: number } = {}) {
   const dir = mkdtempSync(join(tmpdir(), 'pelago-after-'))
   const store = PelagoOrgStore.open(join(dir, 'org.sqlite'))
   cleanups.push(
@@ -65,6 +65,7 @@ function company(options: { cannotStart?: string } = {}) {
       hasActiveWorkersForSession: () => false,
       emitEvent: async () => {},
       notifyChanged: () => {},
+      interimGatherMs: options.interimGatherMs,
       now: () => now
     })
   const supervisor = make()
@@ -210,5 +211,33 @@ describe('a task that builds on another', () => {
     await c.report(RESEARCH, points, '要点在此。')
     expect(c.status(weekly)).toBe('failed')
     expect(c.told.map(({ who }) => who)).toEqual(['chief'])
+  })
+})
+
+describe('parts of one matter that come in one after the other', () => {
+  const parts = { batchId: 'day', expectedCount: 2, notifyPolicy: 'batch_all' as const }
+
+  it('are judged together when they come in close together', async () => {
+    const c = company({ interimGatherMs: 180_000 })
+    const points = await c.hand('research', POINTS, parts)
+    const weekly = await c.hand('office', REPORT, parts)
+    await c.report(RESEARCH, points, '一')
+    c.later(1)
+    await c.supervisor.sweepStalledDelegations()
+    expect(c.told).toEqual([])
+    await c.report(OFFICE, weekly, '二')
+    expect(c.told).toHaveLength(1)
+    expect(c.told[0]!.text).toContain('Batch Complete')
+  })
+
+  it('are looked at before when the rest takes longer', async () => {
+    const c = company({ interimGatherMs: 180_000 })
+    const points = await c.hand('research', POINTS, { ...parts, timeoutMinutes: 60 })
+    await c.hand('office', REPORT, { ...parts, timeoutMinutes: 60 })
+    await c.report(RESEARCH, points, '一')
+    c.later(4)
+    await c.supervisor.sweepStalledDelegations()
+    expect(c.told).toHaveLength(1)
+    expect(c.told[0]!.text).toContain('Batch Interim Review')
   })
 })

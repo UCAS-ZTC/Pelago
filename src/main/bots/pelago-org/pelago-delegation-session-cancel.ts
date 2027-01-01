@@ -258,6 +258,7 @@ export function buildPelagoSupervisorDeps(input: {
           enrichPelagoEventActor(input.runtime(), await nameDelegationEventTask(input.store(), ev))
         ),
     notifyChanged: input.notify,
+    interimGatherMs: 3 * 60_000,
     sweepExpiredPeerHandoffSharedFiles: (now) =>
       sweepExpiredPeerHandoffSharedFiles(
         input.runtime().getExistingOrchestrationDb?.(),

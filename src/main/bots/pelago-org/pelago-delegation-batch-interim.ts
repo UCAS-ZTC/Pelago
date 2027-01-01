@@ -132,6 +132,14 @@ async function flushBatchScopeInterimReviewLocked(
   if (pending.length === 0) {
     return false
   }
+  // Parts of one matter mostly come in close together. Whoever judges them is not woken for each: the first one waits a
+  // little for the rest, and only when those take longer is it looked at before.
+  const gatherMs = deps.interimGatherMs ?? 0
+  const hasWaited = pending.some((item) => now - (item.settledAt ?? item.updatedAt) >= gatherMs)
+  if (!hasWaited && !options?.correctedIds) {
+    deps.armWatchdog?.()
+    return false
+  }
   const bots = deps.listBots()
   const departments = deps.listDepartments ? await deps.listDepartments() : undefined
   const target = resolveSuperiorTargetForDelegation(bots, pending[0]!, departments)

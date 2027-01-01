@@ -146,6 +146,8 @@ export type PelagoSupervisorDeps = {
     result?: Record<string, unknown>
   }) => Promise<unknown>
   notifyChanged: () => void
+  /** How long a part that came in waits for the other parts before the manager looks at it alone. */
+  interimGatherMs?: number
   now?: () => number
   botsRoot?: string | null
   sweepExpiredPeerHandoffSharedFiles?: (now: number) => Promise<number>
