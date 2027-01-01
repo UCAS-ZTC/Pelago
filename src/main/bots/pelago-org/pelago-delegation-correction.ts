@@ -70,7 +70,7 @@ const MAX_REWORDINGS = 10
 
 /** Words with "one" that count nothing, such as "altogether", "the same" and "together". */
 const NO_NUMBER =
-  /\u4e00[\u5171\u8d77\u6837\u6a23\u4e0b\u5e76\u4f75\u4e26\u81f4\u76f4\u4e9b\u5207\u822c]|[\u7edf\u7d71\u540c\u552f]\u4e00/g
+  /\u4e00[\u53e5\u5171\u8d77\u6837\u6a23\u4e0b\u5e76\u4f75\u4e26\u81f4\u76f4\u4e9b\u5207\u822c]|[\u7edf\u7d71\u540c\u552f]\u4e00/g
 
 const numbersIn = (text: string | null): string[] =>
   text

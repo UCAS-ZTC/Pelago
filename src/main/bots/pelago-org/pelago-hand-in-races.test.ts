@@ -353,6 +353,21 @@ describe('the end of a turn that is not the end of the work', () => {
     expect(job.woken).toHaveLength(1)
   })
 
+  it.each(['*** Begin Patch\n*** Update File: MEMORY.md\n+ 桂花\n*** End Patch', '```json\n{"name": "run_shell", "arguments": {}}\n```'])(
+    'takes no written-out step for a result: %s',
+    async (words) => {
+      await open()
+      const task = await give()
+      const first = await firstTurn()
+      await turn(first, START, job.now())
+      const looking = lookAtEndOf(first, words)
+      await nextTurn()
+      await looking
+      expect(stored(task).status).toBe('in_progress')
+      expect(job.woken.map(({ prompt }) => prompt)).toEqual([expect.stringContaining('They were not taken for the result')])
+    }
+  )
+
   it.each([
     '草稿写好了，在 a.docx。等你确认后再发给客户。',
     '三项都核对过。需要我再做一份英文版吗？',

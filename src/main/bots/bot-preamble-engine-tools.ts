@@ -38,7 +38,7 @@ export function engineStaticToolLines(agent: BotAgent, cli: string): string[] {
     SHOW_PAGE_LINE,
     companyToolLine(`write a draft file and run \`${cli} bot company-tool add --from <draft.json>\``),
     `- References, email & approvals: \`${cli} bot ref show --uri <pelago://...>\`, \`${cli} bot email draft\`, \`${cli} bot approval decide\`, \`${cli} bot approval request --kind skip-step|use-tool\`.`,
-    `- Plain files & CLI hygiene: read/search/edit plain files with your own file tools${agent === 'codex' ? ' (`apply_patch` writes and edits)' : ''}, not shell. Run \`${cli}\` commands one at a time, on one line, without pipes or redirects; put long or special-character text in a file with \`--from\` or \`-file\`. On immediate rejection for formatting, rewrite cleanly and retry. Details: \`${cli} skills get orca-cli --reference employee-docs-and-web\`.`
+    `- Plain files & CLI hygiene: use your own file tools${agent === 'codex' ? ' (`apply_patch` writes and edits)' : ''}, not shell. Run \`${cli}\` commands one at a time, on one line, without pipes or redirects; put long or special-character text in a file with \`--from\` or \`-file\`. If one is rejected for its form, rewrite it and retry. Details: \`${cli} skills get orca-cli --reference employee-docs-and-web\`.`
   ]
 }
 
