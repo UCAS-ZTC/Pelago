@@ -9,6 +9,11 @@ import { DELEGATION_UPDATE_SOURCE } from '../../../../../../shared/ztc-bots/pela
 import type { NativeChatColleagueThread } from '../../conversation/slots/native-chat-colleague-thread-types'
 import { NativeChatBotAnswerContext } from './native-chat-bot-answer-context'
 import { MessageRow } from './NativeChatMessageRow'
+import { nativeChatAgentRowWords } from './native-chat-message-row-words'
+import {
+  AGENT_SESSION_RESTART_CONTINUATION_NOTE,
+  AGENT_SESSION_RESTART_WORK_CONTINUATION_MESSAGE
+} from '../../../../../../shared/agent-session/lifecycle/stopping/agent-session-restart-continuation'
 import { nativeChatRowEndsInOwnBubbleMeta } from './native-chat-own-bubble-meta'
 
 afterEach(cleanup)
@@ -148,4 +153,20 @@ it('says "nothing to report" only where nothing stands below it', () => {
   rerender(row(thread))
   expect(container.textContent).toContain('I prefer filter coffee.')
   expect(container.textContent).not.toMatch(/Nothing to report|NO_REPLY/)
+})
+
+it("shows nothing of what Pelago tells the agent after a restart as the owner's own words", () => {
+  const { container } = draw(message({ blocks: [{ type: 'text', text: AGENT_SESSION_RESTART_WORK_CONTINUATION_MESSAGE }] }))
+  expect(container.textContent).toBe('')
+  const own = draw(message({ blocks: [{ type: 'text', text: 'Please go on after the restart.' }] }))
+  expect(own.container.textContent).toContain('Please go on after the restart.')
+})
+
+it("says the note about a restart in the reader's language, also where it has no mark of its own", () => {
+  const note = (text: string): NativeChatMessage => ({ ...message({ blocks: [{ type: 'text', text }] }), role: 'system' })
+  const t = ((key: string) => `<${key}>`) as never
+  expect(nativeChatAgentRowWords(note(AGENT_SESSION_RESTART_CONTINUATION_NOTE), t)).toBe(
+    '<components.native-chat.notices.restartContinued>'
+  )
+  expect(nativeChatAgentRowWords(note('Something else.'), t)).toBe('Something else.')
 })
