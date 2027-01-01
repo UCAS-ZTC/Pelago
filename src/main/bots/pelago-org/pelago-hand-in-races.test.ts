@@ -250,6 +250,46 @@ describe('a task that was sent back while a turn of it still ran', () => {
   })
 })
 
+describe('a question that was answered while the employee went on', () => {
+  it('is read before the result counts, once', async () => {
+    await open()
+    const task = await give()
+    await firstTurn()
+    const { question } = await job.getSupervisor().askQuestion({
+      callerBot: emp(), callerSessionId: CHAT, delegationId: task.delegationId, question: '日期怎么写？'
+    })
+    job.advanceMs(1_000)
+    await job.getSupervisor().answerQuestion({ callerBot: null, questionId: question!.questionId, text: '写周一、周二、周三' })
+    job.advanceMs(1_000)
+    await expect(report(task, '日期用 2027-01-04 至 01-06。')).rejects.toThrow(/Not handed in yet: .*answered while you worked[\s\S]*写周一、周二、周三/)
+    expect(stored(task)).toMatchObject({ status: 'in_progress', summary: null })
+    await report(task, '日期写成周一、周二、周三。')
+    expect(stored(task)).toMatchObject({ status: 'submitted', summary: '日期写成周一、周二、周三。' })
+  })
+
+  it('holds nothing back once the employee has read it, nor for a question that is still open', async () => {
+    await open()
+    const task = await give()
+    const asking = await firstTurn()
+    const { question } = await job.getSupervisor().askQuestion({
+      callerBot: emp(), callerSessionId: CHAT, delegationId: task.delegationId, question: '日期怎么写？'
+    })
+    await turn(asking, START, job.now())
+    job.advanceMs(1_000)
+    const answering = job.getSupervisor().answerQuestion({ callerBot: null, questionId: question!.questionId, text: '写周一' })
+    await nextTurn()
+    await answering
+    job.advanceMs(1_000)
+    await report(task, '日期写成周一。')
+    expect(stored(task)).toMatchObject({ status: 'submitted', summary: '日期写成周一。' })
+
+    const other = await job.getSupervisor().dispatch({ issuerBot: null, issuerSessionId: null, toBot: emp().name, title: '海报', body: 'B' })
+    await job.getSupervisor().askQuestion({ callerBot: emp(), callerSessionId: CHAT, delegationId: other.delegationId, question: '什么颜色？' })
+    await report(other, '先做成蓝色。')
+    expect(stored(other).status).toBe('submitted')
+  })
+})
+
 describe('the end of a turn that is not the end of the work', () => {
   const INTERIM =
     '`/home/agent` 里没有 `orders.csv`。我在备份包里找到了它。\n\n已向你发出处理方式的选择（是否先从备份还原再改名），等你答复后我立刻执行并汇报结果。'
