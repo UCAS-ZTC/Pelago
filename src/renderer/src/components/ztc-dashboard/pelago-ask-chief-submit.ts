@@ -64,7 +64,11 @@ export async function runAskChiefDirectiveSubmit(args: {
         sentConfirmed = true
         writeAskChiefDraft(draftHostKey, '', submittedMode)
       }
-      const opened = await openBotHomeTab(chiefBot, { send: submittedText, onSent: clearDraftOnSent })
+      const opened = await openBotHomeTab(chiefBot, {
+        send: submittedText,
+        ownWords: true,
+        onSent: clearDraftOnSent
+      })
       if (opened) {
         if (!sentConfirmed) {
           clearDraftOnSent()

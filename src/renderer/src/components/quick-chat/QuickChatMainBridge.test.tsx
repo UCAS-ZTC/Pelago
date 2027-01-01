@@ -36,7 +36,7 @@ const chief = {
 
 type Dispatch = (payload: Record<string, unknown>) => void
 
-async function sendFromQuickChat(): Promise<{ role: string; text: string }> {
+async function sendFromQuickChat(contextChip: unknown = null): Promise<{ role: string; text: string }> {
   let dispatch: Dispatch | undefined
   const syncFromMain = vi.fn<(update: Record<string, unknown>) => Promise<void>>(async () => {})
   ;(window as unknown as { api: Record<string, unknown> }).api = {
@@ -50,7 +50,7 @@ async function sendFromQuickChat(): Promise<{ role: string; text: string }> {
     }
   }
   render(<QuickChatMainBridge />)
-  dispatch?.({ messageId: 'm1', text: 'Plan the week', contextChip: null, target: { botId: null } })
+  dispatch?.({ messageId: 'm1', text: 'Plan the week', contextChip, target: { botId: null } })
   const replyOf = (): unknown => syncFromMain.mock.calls.find(([update]) => update.reply)?.[0].reply
   await waitFor(() => expect(replyOf()).toBeTruthy())
   return replyOf() as { role: string; text: string }
@@ -67,8 +67,15 @@ describe('QuickChatMainBridge', () => {
 
   it('says the message was sent only after the Chief of Staff took it', async () => {
     const reply = await sendFromQuickChat()
-    expect(mocks.openBotHomeTab).toHaveBeenCalledWith(chief, { send: 'Plan the week' })
+    expect(mocks.openBotHomeTab).toHaveBeenCalledWith(chief, { send: 'Plan the week', ownWords: true })
     expect(reply).toMatchObject({ role: 'assistant', text: expect.stringMatching(/^Sent to Ada/) })
+  })
+
+  it('does not pass a window title off as the owner\'s words', async () => {
+    await sendFromQuickChat({ appName: 'Browser', windowTitle: 'D:\\private' })
+    expect(mocks.openBotHomeTab).toHaveBeenCalledWith(chief, {
+      send: '[Context: Browser \u2014 D:\\private]\nPlan the week'
+    })
   })
 
   it('says the message was not sent, and why, when the host refuses it', async () => {

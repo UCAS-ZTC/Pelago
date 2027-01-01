@@ -6,6 +6,7 @@ import { retryBotKickoff } from '../../../bots/bot-kickoff-retry'
 import { BotSendRejectedError, BotSessionRefusedError } from '../../../bots/bot-session-refused-error'
 import { requireStructuredHost, runtimeBotChats } from '../../../bots/bot-chat-session'
 import { defineMethod, InvalidArgumentError, type RpcContext } from '../core'
+import { typedByOf } from '../callers/rpc-caller-typed-by'
 import { assertBotManagementOwner, localDesktopOwnerOnly } from './bots-caller-gates'
 
 /** A kickoff retry reads each send's fingerprint first, and the chat from its start only once that
@@ -113,6 +114,8 @@ export const BOT_KICKOFF_METHODS = [
         },
         {
           ensureVisible: true,
+          // As the chat's own box marks it, or a file the owner names here would have to be asked for again.
+          ...(params.ownWords ? { typedBy: typedByOf(context) } : {}),
           onOpened: async (opened) => {
             await releaseReplacedHomes(await requireStructuredHost(runtime), opened)
           }

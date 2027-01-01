@@ -10,7 +10,7 @@ export async function sendCapsulePromptToChief(chief: Bot, prompt: string): Prom
     if (await stopSendWithoutModel(chief, botTarget(chief))) {
       return false
     }
-    await openBotHomeTab(chief, { send: prompt })
+    await openBotHomeTab(chief, { send: prompt, ownWords: true })
     return true
   } catch (error) {
     toastBotSendFailure(error, chief)

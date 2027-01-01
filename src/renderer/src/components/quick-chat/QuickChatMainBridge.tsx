@@ -53,14 +53,19 @@ export function formatQuickChatMessageWithContext(
 /** Sends to the Chief of Staff and says what really happened, a refusal included. */
 async function sendQuickChatToChief(
   chief: Bot,
-  message: string,
+  words: string,
+  context: ForegroundWindowContext | null,
   t: Translate
 ): Promise<{ role: 'assistant' | 'system'; text: string }> {
   try {
     if (await stopSendWithoutModel(chief, botTarget(chief))) {
       return { role: 'system', text: connectModelFirstText() }
     }
-    const opened = await openBotHomeTab(chief, { send: message })
+    const opened = await openBotHomeTab(chief, {
+      send: formatQuickChatMessageWithContext(words, context),
+      // A window's title is written by whoever made the page or file, never by the owner.
+      ...(context ? {} : { ownWords: true })
+    })
     return {
       role: 'assistant',
       text: opened
@@ -125,7 +130,7 @@ export function QuickChatMainBridge(): null {
         )
 
       if (chiefBot) {
-        void sendQuickChatToChief(chiefBot, formatted, t).then(({ role, text }) =>
+        void sendQuickChatToChief(chiefBot, payload.text, payload.contextChip, t).then(({ role, text }) =>
           reply(role, text)
         )
         return

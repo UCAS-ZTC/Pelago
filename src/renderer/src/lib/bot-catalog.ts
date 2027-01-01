@@ -245,16 +245,17 @@ export async function openBotChat(bot: BotRef, rpc?: BotRpcOptions): Promise<str
   return sessionId
 }
 
-/** Sends a direct owner message into the bot's Home Chat (creating/showing it first) and returns its session id. */
+/** Sends a direct owner message into the bot's Home Chat (creating/showing it first) and returns its session id.
+ *  `ownWords` only when the owner typed every word: a file named in it is then open to the employee without asking. */
 export async function sendBotChatMessage(
   bot: BotRef,
   text: string,
-  rpc?: BotRpcOptions
+  { rpc, ownWords }: { rpc?: BotRpcOptions; ownWords?: true } = {}
 ): Promise<string> {
   const { sessionId } = await callBotRpc<{ sessionId: string }>(
     bot,
     'bots.chat.send',
-    { botId: bot.id, text },
+    { botId: bot.id, text, ...(ownWords ? { ownWords } : {}) },
     rpc
   )
   await refreshBotHost(bot.hostId).catch((error: unknown) => {
@@ -323,13 +324,13 @@ export function openBotHome(bot: Bot): boolean {
  */
 export async function openBotHomeTab(
   bot: Bot,
-  options?: { draft?: string; hint?: string; send?: string; onSent?: () => void; rpc?: BotRpcOptions }
+  options?: { draft?: string; hint?: string; send?: string; ownWords?: true; onSent?: () => void; rpc?: BotRpcOptions }
 ): Promise<boolean> {
   cancelPendingBotThreadOpen()
   const directSend = options?.send?.trim()
   // Home exists before the page opens, so the page lands on it rather than on a new terminal.
   const chatSessionId = directSend
-    ? await sendBotChatMessage(bot, directSend, options?.rpc)
+    ? await sendBotChatMessage(bot, directSend, { rpc: options?.rpc, ownWords: options?.ownWords })
     : await openBotChat(bot, options?.rpc).catch((error: unknown) => {
         if (options?.rpc) {
           throw error

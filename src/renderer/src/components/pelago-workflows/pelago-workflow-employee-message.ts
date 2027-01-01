@@ -89,6 +89,7 @@ export async function askForWorkflow(bot: Bot, words: string, t: Translate): Pro
     }
     const opened = await openBotHomeTab(bot, {
       send: newWorkflowMessage(words, t),
+      ownWords: true,
       onSent: () => {
         sent = true
       }
