@@ -7,6 +7,7 @@ import { mcpServerEntriesForLaunch } from '../../mcp-servers/mcp-host-list-launc
 import { companyToolStates } from '../pelago-company-tools/pelago-company-tool-state'
 import { titleOfToolEntry } from '../pelago-company-tools/pelago-company-tool-title'
 import { listedToolServers } from '../pelago-company-tools/pelago-company-tool-use'
+import { readOrder } from './claims-order'
 import type { WorkRecord } from './claims-record'
 import { ADMITS, DENIED, has, simplified, withoutHarmless, wordsOf } from './claims-words'
 
@@ -46,7 +47,8 @@ export function toolsLeftOut(
   { order, report, work }: Pick<ToolsAskedFor, 'order' | 'report' | 'work'>,
   candidates: readonly Candidate[]
 ): ToolsNotThere {
-  if (has(ADMITS, withoutHarmless(simplified(report)))) {
+  // A text may speak of a tool as it speaks of anything else.
+  if (readOrder(order).wantsWords || has(ADMITS, withoutHarmless(simplified(report)))) {
     return { named: [], meant: [] }
   }
   const used = new Set(work.servers.map(plain))

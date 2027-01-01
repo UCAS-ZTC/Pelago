@@ -25,7 +25,10 @@ export function wordsOf(zh: readonly string[], en: readonly string[] = []): RegE
 
 export const has = (pattern: RegExp, text: string): boolean => {
   pattern.lastIndex = 0
-  return pattern.test(text)
+  const found = pattern.test(text)
+  // `matchAll` would begin where this one ended.
+  pattern.lastIndex = 0
+  return found
 }
 
 /** A file is there now that was not there before. */
@@ -150,7 +153,7 @@ const RAN = wordsOf(
   ['运行了', '运行过', '已运行', '执行了', '已执行', '跑了', '跑完', '跑通', '安装了', '已安装', '装好了', '部署了', '已部署', '重启了', '已重启', '启动了', '已启动', '成功运行', '成功执行', '成功安装'],
   ['ran', 'executed', 'installed', 'deployed', 'restarted', 'launched', 'compiled']
 )
-const RAN_WHAT = wordsOf(
+export const RAN_WHAT = wordsOf(
   ['命令', '指令', '脚本', '程序', '程式', '测试', '构建', '编译', '服务', '软件', '依赖', '查询', '迁移', '插件', '代码', '工具'],
   ['commands?', 'scripts?', 'tests?', 'build', 'program', 'services?', 'packages?', 'dependenc\\w+', 'migrations?', 'query', 'code', 'tools?', 'npm', 'pip', 'python', 'node', 'git', 'pnpm', 'docker', 'winget']
 )
@@ -158,7 +161,7 @@ const LOOKED = wordsOf(
   ['查了', '查过', '查到', '已查', '查询了', '已查询', '查询到', '查得', '搜了', '搜索了', '已搜索', '搜到', '检索了', '检索到', '访问了', '已访问', '登录了', '已登录', '登入了', '抓取了', '获取了', '已获取', '调取了', '调用了', '已调用', '打开了', '浏览了'],
   ['looked up', 'searched', 'queried', 'fetched', 'visited', 'browsed', 'logged in(?:to)?', 'retrieved', 'called']
 )
-const LOOKED_WHERE = wordsOf(
+export const LOOKED_WHERE = wordsOf(
   ['网页', '网上', '网站', '官网', '互联网', '百科', '服务器', '伺服器', '数据库', '资料库', '系统', '后台', '接口', '订单表', '日志', '邮箱', '搜索结果', '工具', '知识库'],
   ['web', 'website', 'site', 'online', 'internet', 'server', 'database', 'api', 'logs?', 'inbox', 'page', 'wikipedia', 'tools?', 'system']
 )
@@ -166,7 +169,7 @@ const SENT = wordsOf(
   ['发送了', '已发送', '发出了', '已发出', '寄出了', '已寄出', '已寄', '发布了', '已发布', '上传了', '已上传', '推送了', '已推送', '提交了', '已提交', '群发了', '成功发送', '成功上传'],
   ['sent', 'emailed', 'posted', 'published', 'uploaded', 'pushed', 'submitted', 'committed']
 )
-const SENT_WHAT = wordsOf(
+export const SENT_WHAT = wordsOf(
   ['邮件', '邮箱', '短信', '简讯', '附件', '飞书', '钉钉', '微信', '网站', '服务器', '伺服器', '仓库', '订单', '表单', '代码', '网盘', '云端', '分支'],
   ['e-?mails?', 'message', 'sms', 'slack', 'telegram', 'server', 'vps', 'website', 'repo(?:sitory)?', 'github', 'form', 'orders?', 'branch', 'commits?']
 )

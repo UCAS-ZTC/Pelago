@@ -72,7 +72,7 @@ describe('a scheduled run', () => {
     const run = { id: 'run-1', automationId: 'auto-1', createdAt: startedAt } as AutomationRun
     const completion = await settleBotAutomationOutcome({
       hooks: { enabled: true, compareRun: compareRunWithRecord(runtime) },
-      automation: { id: 'auto-1', name: '日报', prompt: '写一份日报，存成 Word。' } as Automation,
+      automation: { id: 'auto-1', name: '日报', prompt: '把今天的订单做成 Word，保存为 咖啡日报.docx。' } as Automation,
       run,
       bot,
       sessionId: CHAT,
@@ -119,10 +119,16 @@ describe('a scheduled run', () => {
     expect(stopped.delivered).toMatchObject([{ message: MADE_UP }])
   })
 
+  it('leaves a run alone that writes a text every day', async () => {
+    await records.write(CHAT, [{ says: MADE_UP }])
+    const order = '每天早上写一段昨天的总结发给我。'
+    expect(await compareRunWithRecord(runtime)({ bot, sessionId: CHAT, order, report: MADE_UP, since: 0 })).toBeNull()
+  })
+
   it('counts only the work of this run in a chat that did other work before', async () => {
     await records.write(CHAT, [{ calls: 'shell', input: { command: 'python a.py' }, answer: 'ok' }], Date.now() - 60_000)
     const compare = compareRunWithRecord(runtime)
-    const given = { bot, sessionId: CHAT, order: '', report: '已运行测试脚本，全部通过。' }
+    const given = { bot, sessionId: CHAT, order: '运行测试脚本。', report: '已运行测试脚本，全部通过。' }
     expect((await compare({ ...given, since: Date.now() - 1_000 }))?.mark?.work).toBe('none')
     expect(await compare({ ...given, since: Date.now() - 120_000 })).toBeNull()
   })
@@ -139,7 +145,7 @@ describe('a workflow step', () => {
       runtime,
       bot,
       sessionId: CHAT,
-      order: '写一份日报，存成 Word。',
+      order: '把今天的订单做成 Word，保存为 咖啡日报.docx。',
       source: 'SOP Pipeline "日报"',
       since: Date.now() - 1_000,
       timeoutMs: 600_000,

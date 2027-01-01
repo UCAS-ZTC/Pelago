@@ -101,7 +101,8 @@ export async function compareWithRecord(work: WorkToCompare, ports: ClaimsPorts 
 
 export const factLines = (found: ClaimsFound): string => claimsFacts(found.asked).map((fact) => `- ${fact}`).join('\n')
 
-export const WHAT_NOW = 'Do the work now, or say plainly in your report what was not done.'
+export const WHAT_NOW =
+  'If the task asks for this work, do it now, or say plainly in your report what was not done. Make nothing the task does not ask for.'
 
 /** `askAgain` answers null when the employee could not be asked or its turn did not end well; then the first answer stays. */
 export async function answerOnceMore<Answer>(input: {

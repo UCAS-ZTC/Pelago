@@ -29,10 +29,13 @@ export type FileClaim = {
   kind: FileClaimKind
   /** The words before it too, for a name that may have spaces in it: "notes of 1 May.txt". */
   wide?: string
+  /** It is said to lie in Pelago's own folder for finished work, which only an employee speaks of. */
+  isHandedOver?: true
 }
 export type ReportClaims = {
   files: FileClaim[]
-  work: WorkClaim[]
+  /** With the part of the sentence that says it. */
+  work: { what: WorkClaim; words: string }[]
 }
 
 const EXTENSIONS =
@@ -96,6 +99,10 @@ function ownWords(report: string): string {
     .replace(/\b(?:https?|wss?|ftp):\/\/[^\s)\]\uff0c\u3002\uff1b]+/gi, blank)
     .replace(/\*\*|__/g, '  ')
 }
+
+/** The text with a gap for each file name: "notice.docx" asks for no notice. */
+export const withoutNames = (text: string): string =>
+  mentionsIn(text).reduce((kept, { start, end }) => kept.slice(0, start) + ' '.repeat(end - start) + kept.slice(end), text)
 
 type Part = { start: number; end: number; sentence: number }
 
@@ -192,6 +199,9 @@ function saidOf(mention: Mention, words: readonly Word[], plain: string, others:
 /** Japanese and Korean share words with Chinese, but deny in their own way: nothing is read out of them. */
 export const isReadable = (report: string): boolean => !/[\u3040-\u30ff\uac00-\ud7af]/.test(report)
 
+/** "Shared deliverables folder", as employees call it, or its path. */
+const HANDED_OVER = /\u5171\u4eab\u4ea4\u4ed8|\u4ea4\u4ed8(?:\u6587\u4ef6\u5939|\u8d44\u6599\u5939|\u76ee\u5f55)|deliverables?[\s\\/]|deliverable (?:folder|workspace)/i
+
 const CONTRAST = /\u4f46|\u4e0d\u8fc7|\u7136\u800c|\u53ef\u60dc|\bbut\b|\bhowever\b|\balthough\b/i
 const LIST_MARK = /^\s*(?:[-*\u2022\u00b7]|\d+[.)\u3001])\s*/
 
@@ -208,17 +218,21 @@ export function claimsIn(report: string, isOrder = false): ReportClaims {
     plain.replace(MARKED, (quoted) => ' '.repeat(quoted.length))
   )
   const parts = partsOf(masked)
-  const said = new Map<string, { name: string; wide?: string; all: Said[] }>()
-  const note = ({ name, wide }: Mention, what: Said): void => {
+  const said = new Map<string, { name: string; wide?: string; isHandedOver?: true; all: Said[] }>()
+  const note = ({ name, wide }: Mention, what: Said, isHandedOver: boolean): void => {
     const key = name.toLowerCase().split(/[\\/]/).at(-1)!
     const known = said.get(key) ?? { name, all: [] }
     known.wide ??= wide
     known.all.push(what)
+    if (isHandedOver) {
+      known.isHandedOver = true
+    }
     said.set(key, known)
   }
-  const work: WorkClaim[] = []
+  const work: ReportClaims['work'] = []
   const describesRuns = has(DESCRIBES_RUNS, masked)
   let notYet = -1
+  let heading = ''
   /** What a heading or an earlier part of the same sentence said, for names that stand alone. */
   let carried: { said: Said | null; sentence: number; isHeading: boolean } = { said: null, sentence: -1, isHeading: false }
 
@@ -234,7 +248,7 @@ export function claimsIn(report: string, isOrder = false): ReportClaims {
     const isTakenBack = CONTRAST.test(nextWords) && has(DENIED, nextWords)
     const claim = isOrder || isAhead || isTakenBack ? null : workClaimIn(words)
     if (claim) {
-      work.push(claim)
+      work.push({ what: claim, words: text.slice(part.start, part.end) })
     }
     const isSilent =
       has(DENIED, words) ||
@@ -245,7 +259,9 @@ export function claimsIn(report: string, isOrder = false): ReportClaims {
     const local = wordsIn(words)
     const inPart = here.map((mention) => ({ ...mention, start: mention.start - part.start, end: mention.end - part.start }))
     const isHeading = /[:\uff1a]\s*$/.test(words)
+    const whole = plain.slice(part.start, part.end)
     if (here.length === 0) {
+      heading = isHeading || words.trim() ? whole : heading
       const last = local.at(-1)
       const keeps = carried.isHeading && !isHeading && words.trim() === ''
       if (!keeps) {
@@ -261,7 +277,7 @@ export function claimsIn(report: string, isOrder = false): ReportClaims {
     for (const mention of inPart) {
       const direct = isSilent ? 'nothing' : saidOf(mention, local, words, inPart)
       const inherited = carried.sentence === part.sentence || (carried.isHeading && isListed) ? carried.said : null
-      note(mention, has(DENIED, words) ? 'denied' : (direct ?? inherited ?? 'nothing'))
+      note(mention, has(DENIED, words) ? 'denied' : (direct ?? inherited ?? 'nothing'), HANDED_OVER.test(whole) || (carried.isHeading && HANDED_OVER.test(heading)))
     }
     if (local.length > 0 && !carried.isHeading) {
       const last = saidOf(inPart.at(-1)!, local, words, inPart)
@@ -269,11 +285,11 @@ export function claimsIn(report: string, isOrder = false): ReportClaims {
     }
   }
 
-  const files = [...said.values()].flatMap(({ name, wide, all }): FileClaim[] => {
+  const files = [...said.values()].flatMap(({ name, wide, isHandedOver, all }): FileClaim[] => {
     const kind = all.findLast((what): what is FileClaimKind => what === 'made' || what === 'changed' || what === 'attached')
-    return !kind || all.includes('gone') || all.includes('denied') || NO_FILE.test(name) || PLACEHOLDER.test(name) ? [] : [{ name: name.trim(), kind, ...(wide ? { wide } : {}) }]
+    return !kind || all.includes('gone') || all.includes('denied') || NO_FILE.test(name) || PLACEHOLDER.test(name) ? [] : [{ name: name.trim(), kind, ...(wide ? { wide } : {}), ...(isHandedOver ? { isHandedOver } : {}) }]
   })
-  return { files, work: [...new Set(work)] }
+  return { files, work }
 }
 
 /** The whole Chinese name that ends a run of words, as "x 1 月 10 日.txt"; null when it is not certain where it starts. */

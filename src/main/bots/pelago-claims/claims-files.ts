@@ -3,7 +3,7 @@
 import type { Stats } from 'node:fs'
 import { lstat, readdir } from 'node:fs/promises'
 import { homedir } from 'node:os'
-import { isAbsolute, join } from 'node:path'
+import { isAbsolute, join, sep } from 'node:path'
 import { windowsFsPath } from '../../wsl/filesystem/wsl-unc-drive-fs-path'
 
 /** new: there and touched since; old: there, not touched since; missing: looked everywhere, not there. */
@@ -97,6 +97,36 @@ async function listFolders(homes: readonly string[], named: readonly string[]): 
     await walk(folder, 0, false)
   }
   return listing
+}
+
+/** Written by Pelago itself or by the employee for itself: no finished work. */
+const OWN_NOTES = /^(?:memory|soul|agents|claude|gemini)\.md$|^bot\.json$/i
+const OWN_FOLDERS = /[\\/](?:memory|skills|received|delegations|\.[^\\/]+)[\\/]/i
+const FINISHED_WORK = /\.(?:docx?|xls[xm]?|pptx?|pdf|csv|tsv|txt|md|rtf|html?|png|jpe?g|svg|zip|json)$/i
+
+/** Whether any file that could be the result was made or touched since; also when that cannot be seen for certain. */
+export async function mayHoldNewFile(homes: readonly string[], since: number): Promise<boolean> {
+  const { files, isWhole } = await listFolders(homes, [])
+  if (!isWhole || homes.length === 0) {
+    return true
+  }
+  // The homes themselves lie in a folder that begins with a dot.
+  const insideHome = (path: string): string => {
+    const home = homes.find((folder) => path.startsWith(join(folder, sep)))
+    return home ? path.slice(home.length) : path
+  }
+  for (const [name, paths] of files) {
+    if (!FINISHED_WORK.test(name) || OWN_NOTES.test(name)) {
+      continue
+    }
+    for (const path of paths.filter((entry) => !OWN_FOLDERS.test(insideHome(entry)))) {
+      const state = await stateAt(path, since)
+      if (state === 'new' || state === 'unknown') {
+        return true
+      }
+    }
+  }
+  return false
 }
 
 export async function lookForFiles(

@@ -1,6 +1,6 @@
 // The whole way of a handed-in task with the real parts: task store, supervisor, chat record and files. The first report is
 // word for word the one an employee on Codex made up on 2027-01-01 without using any tool.
-import { writeFileSync } from 'node:fs'
+import { mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { claimsMarkOfResult } from '../../../shared/ztc-bots/pelago-claims-mark'
@@ -177,7 +177,7 @@ describe('a result nobody worked for', () => {
 })
 
 describe.each(ENGINES)('a report that is corrected, on %s', (agent) => {
-  it('loses the mark once the work was done, also with the same words, and gets one for a new made-up file', async () => {
+  it('loses the mark once the work was done, also with the same words, and gets one when a file is gone that it names', async () => {
     const work = await start(agent)
     await work.writes([{ calls: 'delegation_report', state: 'running' }])
     await expect(work.handsIn(MADE_UP)).rejects.toThrow('Not handed in yet')
@@ -194,9 +194,51 @@ describe.each(ENGINES)('a report that is corrected, on %s', (agent) => {
     expect(claimsMarkOfResult(work.task().revisionHistory!.at(-1)!.resultJson ?? null)).toEqual(FINDING)
 
     // It is with the owner already: marked, and not turned down.
-    await expect(work.handsIn('已新建 zz-9.txt。')).resolves.toMatchObject({ status: 'submitted' })
-    expect(work.mark()).toMatchObject({ missing: ['zz-9.txt'] })
+    rmSync(join(job.botHome(job.bots.find(({ id }) => id === 'emp1')!), 'rt-合计-副本.txt'))
+    await expect(work.handsIn('副本也好了，已生成 rt-合计-副本.txt。')).resolves.toMatchObject({ status: 'submitted' })
+    expect(work.mark()).toMatchObject({ missing: ['rt-合计-副本.txt'] })
     expect(job.woken).toHaveLength(0)
+  })
+})
+
+describe.each(ENGINES)('a text that was to become a file, on %s', (agent) => {
+  const ORDER = '写一份日报，存成 Word'
+  const DAILY = '今日日报：共卖出 39 杯，收入 870 元，没有退单。明天补货牛奶。'
+
+  it('goes back once when nothing ran and no file is there, whatever the text says', async () => {
+    const work = await start(agent, null, ORDER)
+    await work.writes([{ says: DAILY }])
+    await work.ends(DAILY)
+    expect(work.asked()).toHaveLength(1)
+    expect(work.asked()[0]!.prompt).toContain('No tool ran in this task')
+    await work.ends(DAILY)
+    expect(work.task().status).toBe('submitted')
+    expect(work.mark()).toEqual({ missing: [], untouched: [], work: 'none', toolsNotUsed: [] })
+    expect(work.asked()).toHaveLength(1)
+  })
+
+  it.each<[string, ChatRow[], string]>([
+    ['a tool ran', [{ calls: 'create_document', input: { path: '日报.docx' } }], DAILY],
+    ['a colleague was asked', [{ calls: 'delegation_dispatch', input: { to_bot: '员工乙' } }], DAILY],
+    ['the report says there is no file', [], `${DAILY}没有存成 Word。`],
+    ['the report asks for something', [], '今天的杯数是多少？'],
+    ['the order is a question', [], DAILY]
+  ])('goes straight on when %s', async (why, rows, report) => {
+    const work = await start(agent, null, why === 'the order is a question' ? '日报能存成 Word 吗' : ORDER)
+    await work.writes([...rows, { says: report }])
+    await work.ends(report)
+    expect(work.task()).toMatchObject({ status: 'submitted', resultJson: null })
+    expect(job.woken).toHaveLength(0)
+  })
+
+  it('goes straight on when somebody else put the file into the shared folder', async () => {
+    const work = await start(agent, null, ORDER)
+    const shared = join(job.botsRoot, '_shared', 'deliverables')
+    mkdirSync(shared, { recursive: true })
+    writeFileSync(join(shared, '今日日报.docx'), 'x')
+    await work.writes([{ says: DAILY }])
+    await work.ends(DAILY)
+    expect(work.task()).toMatchObject({ status: 'submitted', resultJson: null })
   })
 })
 

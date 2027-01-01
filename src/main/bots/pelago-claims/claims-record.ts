@@ -13,6 +13,10 @@ export type WorkRecord = {
   look: CouldHave
   /** What calls that were not refused said and got back, for finding a file's name in it. */
   said: string[]
+  /** What calls that only looked got back: names that stand in it were read, not made. */
+  read: string[]
+  /** Some of what was read is not kept in full: a name may stand in the rest. */
+  readMore: boolean
   /** Folders such calls worked in. */
   folders: string[]
   /** Some work was done on another machine, whose files cannot be seen from here. */
@@ -37,6 +41,9 @@ const REFUSED =
 const HAND_IN_COMMAND = /(?:^|[\s"'])(?:pelago|orca)(?:\.cmd|\.exe)?\s+bot\s+(report|run-result|progress|ask|escalate)\b/i
 const MAX_SAID = 2_000
 const MAX_LENGTH = 8_000
+
+const isCut = (output: unknown): boolean =>
+  typeof output === 'object' && output !== null && 'truncated' in output && output.truncated === true
 
 const bare = (name: string): string => (name.trim().toLowerCase().split('__').at(-1) ?? '').split('/').at(-1) ?? ''
 
@@ -102,6 +109,8 @@ export class WorkRecordReader {
   private readonly calls = { change: { yes: 0, failed: 0 }, look: { yes: 0, failed: 0 } }
   private readonly record: Omit<WorkRecord, 'change' | 'look'> = {
     said: [],
+    read: [],
+    readMore: false,
     folders: [],
     elsewhere: false,
     servers: []
@@ -184,7 +193,10 @@ export class WorkRecordReader {
       this.record.servers.push(server)
     }
     this.record.elsewhere ||= OTHER_MACHINE.test(name) || (isCommand && (OTHER_MACHINE_COMMAND.test(command) || command.length > MAX_LENGTH))
-    if (!ONLY_LOOKS.test(name)) {
+    if (ONLY_LOOKS.test(name)) {
+      this.record.read.push(answer.toLowerCase())
+      this.record.readMore ||= answer === '' || isCut(call.output)
+    } else {
       this.keep(`${textOf(call.input)}\n${answer.slice(0, MAX_LENGTH)}`)
     }
   }

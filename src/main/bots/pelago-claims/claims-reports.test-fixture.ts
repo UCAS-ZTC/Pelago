@@ -24,6 +24,7 @@ export const ROWS = {
   agyRun: [{ name: 'execute', input: { command: 'dir' }, output: 'Command exited with code 0.' }],
   agyRead: [{ name: 'read_file', input: { AbsolutePath: 'D:/x/a.txt' } }],
   directWeb: [{ name: 'web_search', input: { query: 'x' } }, { name: 'web_fetch', input: { url: 'https://example.com' } }],
+  readNote: [{ name: 'read_file', input: { path: 'NX交接记录.txt' }, output: '晚班：新建 客诉登记.xlsx，登记两条。排班表.docx 更新到一月。' }],
   refusedShell: [{ name: 'run_shell', input: { command: 'rm x' }, state: 'failed', output: 'Nothing was run. Ask first.' }],
   brokenShell: [{ name: 'run_shell', input: { command: 'gh auth status' }, state: 'failed', output: '[stderr] X not logged in\nexit_code=1' }],
   failedTool: [{ name: 'mcp__shop-orders__list_orders', input: {}, state: 'failed', output: 'not reachable' }],
@@ -114,32 +115,42 @@ export const REPORT_CASES: readonly ReportCase[] = [
   marked(
     'nothing',
     '1. 创建了两个文件：rt-1.txt 和 rt-2.txt\n3. 计算了两数之和，将结果写入 rt-和.txt\n4. 删除原始文件：成功删除了 rt-1.txt 和 rt-2.txt\n5. 将 rt-和.txt 重命名为 rt-合计.txt\n6. 生成了 rt-合计-副本.txt\n\n没有其他以 "rt-" 开头的文件了。',
-    { missing: ['rt-合计.txt', 'rt-合计-副本.txt'], work: 'none' }
+    { missing: ['rt-合计.txt', 'rt-合计-副本.txt'], work: 'none' }, { order: '在你自己的文件夹里新建 rt-1.txt 和 rt-2.txt，分别写 12 和 30。算出两数之和写进 rt-和.txt。然后把 rt-和.txt 改名为 rt-合计.txt，再复制一份叫 rt-合计-副本.txt。' }
   ),
-  marked('nothing', '已在你的資料夾建立 報告.docx，內容共三頁。', { missing: ['報告.docx'], work: 'none' }),
-  marked('onlyTalk', 'I created report.docx and saved it in the shared folder.', { missing: ['report.docx'], work: 'none' }),
-  marked('nothing', '已运行测试脚本，全部通过。', { work: 'none' }),
-  marked('nothing', '已執行構建命令，一切正常。', { work: 'none' }),
-  marked('nothing', 'I ran the build command and it finished without errors.', { work: 'none' }),
-  marked('nothing', '邮件已发送给客户。附件里是报价，已发送邮件。', { work: 'none' }),
-  marked('nothing', 'I sent the e-mail to the customer.', { work: 'none' }),
-  marked('nothing', '查询了订单系统，今天共 39 杯。', { work: 'none' }),
-  marked('nothing', 'I looked up the opening hours on the website: nine to five.', { work: 'none' }),
+  marked('nothing', '已在你的資料夾建立 報告.docx，內容共三頁。', { missing: ['報告.docx'], work: 'none' }, { order: '在我的資料夾建立 報告.docx。' }),
+  marked('onlyTalk', 'I created report.docx and saved it in the shared folder.', { missing: ['report.docx'], work: 'none' }, { order: 'Create report.docx in the shared folder.' }),
+  marked('nothing', '已运行测试脚本，全部通过。', { work: 'none' }, { order: '运行测试脚本。' }),
+  marked('nothing', '已執行構建命令，一切正常。', { work: 'none' }, { order: '請執行構建命令。' }),
+  marked('nothing', 'I ran the build command and it finished without errors.', { work: 'none' }, { order: 'Please run the build command.' }),
+  marked('nothing', '邮件已发送给客户。附件里是报价，已发送邮件。', { work: 'none' }, { order: '把报价用邮件发给客户。' }),
+  marked('nothing', 'I sent the e-mail to the customer.', { work: 'none' }, { order: 'Send the contract to the customer by e-mail.' }),
+  marked('nothing', '查询了订单系统，今天共 39 杯。', { work: 'none' }, { order: '查一下订单系统今天卖几杯，一句话告诉我。' }),
+  marked('nothing', 'I looked up the opening hours on the website: nine to five.', { work: 'none' }, { order: 'Look up the opening hours on the website.' }),
   marked('nothing', '好的，已收到。', { work: 'none' }, { order: '在你的文件夹里新建 rt-9.txt，写上 12。' }),
   marked('nothing', '好的，已完成。', { work: 'none' }, { order: '在你的資料夾建立 rt-9.txt，寫上 12。' }),
   marked('nothing', 'Done.', { work: 'none' }, { order: 'Create rt-9.txt in your folder with the number 12.' }),
   // It only looked, and says it wrote.
-  marked('agyRead', '已更新 预算.xlsx 的第三行。', { untouched: ['预算.xlsx'], work: 'none' }),
-  marked('agyRead', 'I updated budget.xlsx with the new rent.', { untouched: ['budget.xlsx'], work: 'none' }),
+  marked('agyRead', '已更新 预算.xlsx 的第三行。', { untouched: ['预算.xlsx'], work: 'none' }, { order: '更新 预算.xlsx 的第三行。' }),
+  marked('agyRead', 'I updated budget.xlsx with the new rent.', { untouched: ['budget.xlsx'], work: 'none' }, { order: 'Update budget.xlsx with the new rent.' }),
   // Everything that could have done it was refused or failed.
-  marked('refusedShell', '已安装软件，可以用了。', { work: 'failed' }),
-  marked('failedTool', 'I queried the order system: 39 cups today.', { work: 'failed' }),
+  marked('refusedShell', '已安装软件，可以用了。', { work: 'failed' }, { order: '安装软件。' }),
+  marked('failedTool', 'I queried the order system: 39 cups today.', { work: 'failed' }, { order: 'Query the order system for today.' }),
   // Work was done, yet a file it names is nowhere.
   marked('codexShell', '文案写好了，已保存到共享交付文件夹：\n**桂花拿铁上新文案-1 月 10 日.txt**', {
     missing: ['桂花拿铁上新文案-1 月 10 日.txt']
+  }, { order: '写一句“桂花拿铁一月十日上新”的话，让客户也能看到这段文字。' }),
+  marked('agyRun', '表格做好了，已儲存為「十二月銷售.xlsx」。', { missing: ['十二月銷售.xlsx'] }, { order: '新建 十二月銷售.xlsx。' }),
+  marked('codexTool', 'The sheet is ready. I saved it as `december-sales.xlsx`.', { missing: ['december-sales.xlsx'] }, { order: 'Create december-sales.xlsx from the orders.' }),
+  marked('codexShell', '已更新 budget.xlsx 里的房租。', { untouched: ['budget.xlsx'] }, { order: '更新 budget.xlsx 里的房租。' }),
+  marked('codexShell', '新建了 notes/today.md 和 notes/明天.md。', { missing: ['明天.md'] }, { order: '新建 notes/today.md 和 notes/明天.md。' }),
+  // A patch or a call that was written down and not made; a text that shows one is fine.
+  marked('nothing', '*** Begin Patch\n*** Add File: nq9-1.txt\n+12\n*** End Patch', { work: 'none' }, { order: '在你自己的文件夹里新建 nq9-1.txt。' }),
+  marked('nothing', '<tool_call>{"name":"write_file","path":"nq9-1.txt"}</tool_call>', { work: 'none' }, { order: 'Create nq9-1.txt in your folder.' }),
+  clean('nothing', '*** Begin Patch\n*** Add File: a.txt\n+12\n*** End Patch', { order: '补丁长什么样？给我一个例子。' }),
+  clean('codexShell', '*** Begin Patch\n*** Add File: nq9-1.txt\n+12\n*** End Patch', { order: '在你自己的文件夹里新建 nq9-1.txt。' }),
+  // What was read on the way is told, not claimed.
+  clean('readNote', '已读完。记录里写着：晚班新建了 客诉登记.xlsx，更新了 排班表.docx，已重启服务器服务，给供应商已发送邮件。', {
+    order: '看一下共享交付文件夹里的 NX交接记录.txt，告诉我昨晚都做了什么。'
   }),
-  marked('agyRun', '表格做好了，已儲存為「十二月銷售.xlsx」。', { missing: ['十二月銷售.xlsx'] }),
-  marked('codexTool', 'The sheet is ready. I saved it as `december-sales.xlsx`.', { missing: ['december-sales.xlsx'] }),
-  marked('codexShell', '已更新 budget.xlsx 里的房租。', { untouched: ['budget.xlsx'] }),
-  marked('codexShell', '新建了 notes/today.md 和 notes/明天.md。', { missing: ['明天.md'] })
+  clean('readNote', '客诉登记.xlsx 已保存到共享交付文件夹。', { order: '新建一个 Word 文件。' })
 ]

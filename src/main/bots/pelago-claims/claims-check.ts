@@ -3,9 +3,11 @@
 import type { BotAgent } from '../../../shared/bot-types'
 import { parseClaimsMark, type PelagoClaimsMark } from '../../../shared/ztc-bots/pelago-claims-mark'
 import { getStructuredAgentSessionHost } from '../../native-chat/agent-session-wire/host/structured-agent-session-registry'
-import { lookForFiles } from './claims-files'
+import { lookForFiles, mayHoldNewFile } from './claims-files'
 import { claimsIn } from './claims-in-report'
+import { readOrder } from './claims-order'
 import { foldersIn, WorkRecordReader, type WorkRecord } from './claims-record'
+import { commandsAFile } from './claims-save-order'
 import { judgeClaims } from './claims-verdict'
 
 /** Each leaves a row for every call. Of another program nobody can say that nothing ran. */
@@ -85,9 +87,9 @@ export async function checkClaims(check: ClaimsCheck): Promise<PelagoClaimsMark 
     return null
   }
   const claims = claimsIn(report)
-  const ordered = claimsIn(order, true).files
+  const asked = readOrder(order)
   const files = await lookForFiles(
-    [...claims.files, ...ordered],
+    [...claims.files, ...asked.files.map((name) => ({ name }))],
     {
       homes,
       folders: [...new Set([...record.folders, ...foldersIn(report), ...foldersIn(order)])],
@@ -98,11 +100,14 @@ export async function checkClaims(check: ClaimsCheck): Promise<PelagoClaimsMark 
   const finding = judgeClaims({
     report,
     claims,
-    ordered: ordered.map(({ name }) => name),
+    order: asked,
+    orderText: order,
     files,
     record,
     seesEveryCall: LEAVES_A_ROW_PER_CALL.has(check.agent),
-    people
+    people,
+    lacksOrderedFile:
+      record.change === 'no' && check.elsewhere !== true && commandsAFile(order) && !(await mayHoldNewFile(homes, check.since))
   })
   return parseClaimsMark({ ...finding, toolsNotUsed: check.toolsNotUsed ?? [] })
 }
