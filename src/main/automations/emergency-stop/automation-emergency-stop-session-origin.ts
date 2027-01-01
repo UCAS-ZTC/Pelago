@@ -44,7 +44,8 @@ async function journalSaysAutomaticSession(sessionId: string): Promise<boolean> 
       return false
     }
     if (latest.body.automationRun !== undefined) {
-      return true
+      // "Run now" is the owner's own start.
+      return latest.body.automationRun.trigger !== 'manual'
     }
     if (latest.body.origin === 'connector' && !latest.body.asker && !latest.body.memorySource) {
       return true

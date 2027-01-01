@@ -4,6 +4,7 @@ import { toast } from 'sonner'
 import { useTranslate } from '@/i18n/use-translate'
 import { ownBotHost } from '@/lib/bot-hosts'
 import { onBotsChanged } from '@/lib/bots-changed-window-event'
+import { stillRunningWords } from '@/components/pelago-org/pelago-matter-stop-words'
 import { callRuntimeRpc } from '@/runtime/rpc/calls/runtime-rpc-call'
 import type {
   AutomationEmergencyStopSetResult,
@@ -186,6 +187,11 @@ export function useAutomationEmergencyStop(options?: {
       toast.success(
         t('automations.emergencyStop.stoppedToast', 'All automatic runs are now stopped.')
       )
+      const { result } = saved
+      const left = result.ok && result.stillRunning ? stillRunningWords({ stillRunning: result.stillRunning }, t) : null
+      if (left) {
+        toast.warning(left)
+      }
       return true
     },
     [save, t]

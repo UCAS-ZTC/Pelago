@@ -57,7 +57,7 @@ export function shortLines(lines: readonly string[], t: Translate): string[] {
     : [...lines]
 }
 
-export const stillRunningWords = (stop: MatterStopResult, t: Translate): string | null =>
+export const stillRunningWords = (stop: Pick<MatterStopResult, 'stillRunning'>, t: Translate): string | null =>
   stop.stillRunning.length > 0
     ? t('pelago.org.matterStop.stillRunning', 'Still running: {{names}}', {
         names: shortLines(stop.stillRunning.map((item) => stopItemLine(item, t)), t).join('; ')

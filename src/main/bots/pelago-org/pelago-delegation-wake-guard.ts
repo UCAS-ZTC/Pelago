@@ -4,6 +4,7 @@ import { AGENT_SESSION_MAX_NEW_OPERATION_AGE_MS } from '../../../shared/agent-se
 import { structuredAgentSessionPayloadFingerprint } from '../../../shared/agent-session/lifecycle/operations/structured-agent-session-mutation'
 import type { Bot } from '../../../shared/bot-types'
 import { isOrcaSessionId } from '../../../shared/agent-session/identity/orca-session-address'
+import type { StructuredAgentSessionHost } from '../../native-chat/agent-session-wire/host/structured-agent-session-host'
 import { getStructuredAgentSessionHost } from '../../native-chat/agent-session-wire/host/structured-agent-session-registry'
 import { unsettledQueuedMessages } from '../../native-chat/agent-session-wire/delivery/structured-agent-session-queued-stop'
 import type { QueuedMessageRow } from '../../native-chat/agent-session-journal/queued-messages/queued-message-table'
@@ -162,34 +163,43 @@ export async function withdrawQueuedDelegationWakesForBot(
       continue
     }
     for (const messageId of matchingIds) {
-      const latestConv = host.deps.store.getConversation(sid)
-      if (!latestConv) {
-        break
-      }
-      const res = await host
-        .queuedMessageDelete(
-          { callerKey: 'pelago-delegation:wake-withdraw' },
-          {
-            envelope: {
-              sessionId: sid,
-              clientOperationId: mintAgentSessionOperationId(Date.now()),
-              expectedRuntimeFence: latestConv.currentFence,
-              payloadFingerprint: structuredAgentSessionPayloadFingerprint({
-                method: 'agentSession.queuedMessageDelete',
-                sessionId: sid,
-                fields: { messageId }
-              })
-            },
-            messageId
-          }
-        )
-        .catch(() => null)
-      if (res?.ok && res.value.deleted) {
+      if (await withdrawQueuedMessage(host, sid, messageId)) {
         removed += 1
       }
     }
   }
   return removed
+}
+
+/** True when the message still waited in the chat's queue and is gone from it. */
+export async function withdrawQueuedMessage(
+  host: Pick<StructuredAgentSessionHost, 'deps' | 'queuedMessageDelete'>,
+  sessionId: string,
+  messageId: string
+): Promise<boolean> {
+  const conversation = host.deps.store.getConversation(sessionId)
+  if (!conversation) {
+    return false
+  }
+  const res = await host
+    .queuedMessageDelete(
+      { callerKey: 'pelago-delegation:wake-withdraw' },
+      {
+        envelope: {
+          sessionId,
+          clientOperationId: mintAgentSessionOperationId(Date.now()),
+          expectedRuntimeFence: conversation.currentFence,
+          payloadFingerprint: structuredAgentSessionPayloadFingerprint({
+            method: 'agentSession.queuedMessageDelete',
+            sessionId,
+            fields: { messageId }
+          })
+        },
+        messageId
+      }
+    )
+    .catch(() => null)
+  return res?.ok === true && res.value.deleted
 }
 
 /** True when any listed delegation (or its live subordinate session) read external web or email content. */

@@ -211,6 +211,27 @@ describe('a task that was sent back while a turn of it still ran', () => {
     expect(lateReports(stored(task))).toMatchObject([{ summary: '第二行是一月五日，做好了。', autoCaptured: true }])
   })
 
+  it('is not taken for aware of it by a message that is on its way, or that opened the next turn', async () => {
+    await open()
+    const task = await give()
+    const old = await firstTurn()
+    job.advanceMs(1_000)
+    await report(task, '第二行是一月六日。', 'home-emp1')
+    job.advanceMs(1_000)
+    await sendBack(task)
+    job.advanceMs(1_000)
+    await turn(old, START, job.now())
+    await onItsWay()
+    expect((await readChatTurn(CHAT, turnOf(old)))?.told).toEqual([expect.not.stringContaining('Pelago Rework Request')])
+    await lookAtEndOf(old, '第二行是一月五日，做好了。')
+    job.advanceMs(1_000)
+    const next = await nextTurn()
+    expect((await readChatTurn(CHAT, turnOf(next)))?.told).toContainEqual(expect.stringContaining('Pelago Rework Request'))
+    expect((await readChatTurn(CHAT, turnOf(old)))?.told).toEqual([expect.not.stringContaining('Pelago Rework Request')])
+    expect(stored(task).status).toBe('in_progress')
+    expect(lateReports(stored(task))).toMatchObject([{ summary: '第二行是一月五日，做好了。' }])
+  })
+
   it('is not "corrected" by another chat of the employee that still works on the old words', async () => {
     await open()
     const task = await give()

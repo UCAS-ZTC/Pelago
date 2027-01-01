@@ -3,10 +3,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { openPartsOf } from '../../../shared/ztc-bots/pelago-matter-stop-contract'
 import type { StandInAgent } from '../bot-finished-job-chats.test-fixture'
-import type { StepDriverOutcome } from '../pelago-pipelines/pelago-pipeline-step-driver'
 import { botMailOwner } from '../bot-group-runtime'
 import { buildPelagoSuperiorWakePrompt } from './pelago-delegation-prompts'
-import { ENGINES, eventually, openMatterCompany, type MatterCompany } from './pelago-matter-stop.test-fixture'
+import { ENGINES, eventually, openMatterCompany, startWorkflow, type MatterCompany } from './pelago-matter-stop.test-fixture'
 import { DelegationOpenPartsError } from './pelago-matter-open-parts'
 
 let company: MatterCompany | undefined
@@ -17,37 +16,6 @@ afterEach(async () => {
   vi.restoreAllMocks()
 })
 const open = async (agent: StandInAgent = 'codex'): Promise<MatterCompany> => (company = await openMatterCompany(agent))
-
-/** One step by Kim, whose command writes a file; the run is started from `chat`. */
-async function startWorkflow(c: MatterCompany, chat: string | undefined, file: string) {
-  const now = Date.now()
-  c.pipelineStore.upsertDefinition({
-    pipelineId: 'flyers', name: 'Flyers', description: '', version: 1, enabled: true, ownerBotId: null, schedule: null,
-    defaultState: {}, maxTotalSteps: 10, maxTotalCostUsd: null, maxDurationMs: 3_600_000, maxConcurrentRuns: 3, cooldownMs: 0,
-    requiresWorkspace: false, defaultWorktreeId: null, createdAt: now, updatedAt: now,
-    rootNode: { kind: 'agent_step', id: 'draw', title: 'Draw', botTarget: 'kim', promptTemplate: 'Draw' }
-  } as never)
-  const started = Promise.withResolvers<string>()
-  // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: only how a step's chat is opened is replaced.
-  const { deps } = c.pipelines.engine as unknown as { deps: { executeAgentStep: (...args: never[]) => Promise<StepDriverOutcome> } }
-  deps.executeAgentStep = async (ctx: { signal: AbortSignal }, _node: unknown, stepExecId: string) => {
-    const session = await c.openChat(c.bot('kim'))
-    await c.pipelines.store().updateStepExecutionStatus(stepExecId, ['submitted', 'working'], { sessionId: session, botId: 'kim' })
-    await c.say(c.bot('kim'), session, c.works(file))
-    started.resolve(session)
-    return new Promise((_, reject) =>
-      ctx.signal.addEventListener('abort', () => reject(new Error('aborted')), { once: true })
-    )
-  }
-  const run = await c.pipelines.engine.startRun({
-    pipelineId: 'flyers', triggerKind: 'bot', provenance: 'owner', actsForOwner: true, initiatedByBotId: 'nora',
-    ...(chat ? { originSessionId: chat } : {})
-  })
-  const endedFirst = c.pipelines.engine.waitForRun(run.runId).then((ended) => {
-    throw new Error(`The run ended before its step began: ${ended?.status} ${ended?.errorMessage}`)
-  })
-  return { run, stepChat: await Promise.race([started.promise, endedFirst]) }
-}
 
 function askColleague(c: MatterCompany, fromChat: string, toChat: string, id: string): void {
   const request = { rootKey: id, fromBotId: 'nora', toBotId: 'agy', purpose: 'question' as const, depth: 1, record: '{}', messageId: id }

@@ -2,12 +2,16 @@
 // Renderer tests for Global Automation Emergency Stop UI (Part II):
 // Stop-all confirmation (checked-by-default "also stop running"), stopped & unreadable banners,
 // and Resume dialog showing held count with "Catch up one by one" vs "Skip them".
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, renderHook, screen, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { AutomationEmergencyStopStatusResponse } from '../../../../../shared/automations/automation-emergency-stop'
 import { AutomationEmergencyStopBanner } from './AutomationEmergencyStopBanner'
 import { AutomationEmergencyStopHeaderButton } from './AutomationEmergencyStopHeaderButton'
-import type { UseAutomationEmergencyStopResult } from './use-automation-emergency-stop'
+import { useAutomationEmergencyStop, type UseAutomationEmergencyStopResult } from './use-automation-emergency-stop'
+
+const mocks = vi.hoisted(() => ({ call: vi.fn(), warning: vi.fn() }))
+vi.mock('@/runtime/rpc/calls/runtime-rpc-call', () => ({ callRuntimeRpc: mocks.call }))
+vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn(), warning: mocks.warning } }))
 
 vi.mock('@/i18n/use-translate', () => ({
   useTranslate: () => (_key: string, defaultValue: string, vars?: Record<string, unknown>) =>
@@ -188,5 +192,23 @@ describe('AutomationEmergencyStop UI', () => {
     expect(formatGovernanceRecordDisplay(discProposal as never, t as never).detailHint).toContain(
       'Skip 2 held items'
     )
+  })
+})
+
+describe('after everything was stopped', () => {
+  it('says by name what could not be ended, and nothing when all ended', async () => {
+    const answer = (extra: object) => async (_target: unknown, method: string) =>
+      method === 'automation.emergencyStop.set'
+        ? { ok: true, state: { ...RUNNING_STATUS, stopped: true }, ...extra }
+        : RUNNING_STATUS
+    mocks.call.mockImplementation(answer({}))
+    const { result } = renderHook(() => useAutomationEmergencyStop())
+    await act(async () => void (await result.current.stopAll({ stopRunning: true })))
+    expect(mocks.warning).not.toHaveBeenCalled()
+    mocks.call.mockImplementation(
+      answer({ stillRunning: [{ kind: 'task', id: 'D-1', title: 'Print', who: 'Kim' }] })
+    )
+    await act(async () => void (await result.current.stopAll({ stopRunning: true })))
+    expect(mocks.warning).toHaveBeenCalledWith('Still running: Print \u00b7 Kim')
   })
 })

@@ -213,7 +213,7 @@ export async function setCollabEmergencyStop(
     return { ...result, text: result.message }
   }
   const text = stopped
-    ? 'All automatic runs are now stopped.'
+    ? `All automatic runs are now stopped.${result.stillRunning ? ` STILL RUNNING: ${result.stillRunning.map(({ title, who }) => `"${title}"${who ? ` (${who})` : ''}`).join('; ')}.` : ''}`
     : `All automatic runs have resumed.${result.resumeSummary && result.resumeSummary.heldCount > 0 ? ` Held items (${result.resumeSummary.heldCount}): ${result.resumeSummary.mode === 'sequential' ? 'catching up one by one' : 'skipped'}.` : ''}`
   return { ...result, text }
 }

@@ -16,6 +16,10 @@ export type MatterStopInput = {
   belowOnly?: boolean
   /** Chats outside of tasks: the steps of a stopped workflow run. */
   chats?: readonly string[]
+  /** Tasks that end with it although no task above them does: handed out from a chat where other work goes on. */
+  tasks?: readonly string[]
+  /** Reminders keep waiting: with all automatic runs stopped they start nothing, and resuming asks about them. */
+  keepsReminders?: true
   title?: string
   lock?: MatterLock
 }
@@ -28,6 +32,7 @@ export type MatterWorkQuery = {
   /** Chats of the matter that are not shared with other work. */
   chats: readonly string[]
   reason: string
+  keepsReminders?: true
   /** Set only while stopping; a look leaves everything as it is. */
   nameOf: (botId: string | null | undefined) => string | undefined
 }

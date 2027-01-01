@@ -3573,6 +3573,7 @@
           "runNotStarted": "員工沒有開始做。可以再執行一次試試。",
           "runInterrupted": "還沒做完就中斷了，例如 Pelago 被關閉。",
           "runTooLong": "6 小時內沒有做完。",
+          "stoppedWithAll": "已隨全部自動執行停止。",
           "emptyAnswer": "這次只想了想，沒有寫出回答。"
         },
         "inBatch": "同一批任務 · {{policy}}",

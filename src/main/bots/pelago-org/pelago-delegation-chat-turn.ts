@@ -1,5 +1,6 @@
 // What the chat record says about the turn that hands in: when it began, what it was told, and whether the work goes on.
 import type { PelagoDelegationRecord } from '../../../shared/ztc-bots/pelago-delegation-contract'
+import { agentJournalSubmissionKey } from '../../../shared/agent-session/journal/agent-session-journal-item-key'
 import { readAgentJournalTurn } from '../../../shared/agent-session/lifecycle/records/agent-session-turn-record'
 import { unsettledQueuedMessages } from '../../native-chat/agent-session-wire/delivery/structured-agent-session-queued-stop'
 import { getStructuredAgentSessionHost } from '../../native-chat/agent-session-wire/host/structured-agent-session-registry'
@@ -33,14 +34,27 @@ export async function readChatTurn(
       (item) => isRootTurnRecord(item) && (!turnId || readAgentJournalTurn(item.body)?.turnId === turnId)
     )
     const turn = row ? readAgentJournalTurn(row.body) : null
+    // The rows reach beyond the turn: what opened another one, or was not taken by the employee yet, is none of its messages.
+    const notItsOwn = new Set<string>([
+      ...snapshot.items.flatMap((item) => {
+        const other = item !== row && isRootTurnRecord(item) ? readAgentJournalTurn(item.body) : null
+        return other?.userItemId ? [other.userItemId] : []
+      }),
+      ...snapshot.submissions
+        .filter(
+          ({ dispatchState, resolvedAt }) =>
+            dispatchState !== 'accepted' || (turn?.completedAt != null && resolvedAt !== null && resolvedAt > turn.completedAt)
+        )
+        .map(({ clientMessageId }) => agentJournalSubmissionKey(clientMessageId))
+    ])
     const waiting = (await unsettledQueuedMessages(journal)).some(
       ({ state, holdReason }) => state === 'waiting' && holdReason === null
     )
     return {
       turnId: turn?.turnId ?? null,
       startedAt: turn?.startedAt ?? null,
-      told: snapshot.items.flatMap(({ body }) =>
-        body.kind === 'message' && body.role === 'user'
+      told: snapshot.items.flatMap(({ itemId, body }) =>
+        body.kind === 'message' && body.role === 'user' && !notItsOwn.has(itemId)
           ? [body.blocks.flatMap((block) => (block.type === 'text' ? [block.text] : [])).join('\n')]
           : []
       ),
