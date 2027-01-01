@@ -36,11 +36,20 @@ const QUIET_MS: Readonly<Record<string, number>> = {
 }
 const UNCLAIMED_QUIET_MS = 24 * 60 * 60_000
 
-type Matter = { botId: string; role: DutyRole; events: ZtcEventEnvelope[]; tries: number }
+type Matter = {
+  botId: string
+  role: DutyRole
+  events: ZtcEventEnvelope[]
+  tries: number
+  /** Its words may hold a web page's or a stranger's; stays with the matter wherever it goes. */
+  fromOutside: boolean
+}
 
 export type DutyRouterDeps = {
   org: () => DutyOrg
   isStopped: () => Promise<boolean>
+  /** Whether the work in that chat had just read something from outside the company. */
+  readOutside: (sessionId: string) => boolean
   /** `openedBy` names the turn this message will open. */
   send: (input: {
     bot: Bot
@@ -97,7 +106,15 @@ export class PelagoDutyRouter {
       }
       const call = dutyCallFor(event, this.deps.org())
       if (call && !takenByRule(event, dispatches) && !this.toldLately(call.bot.id, event)) {
-        this.gather({ botId: call.bot.id, role: call.role, events: [event], tries: 0 })
+        const chat = event.payload.chatSessionId ?? event.payload.sessionId
+        this.gather({
+          botId: call.bot.id,
+          role: call.role,
+          events: [event],
+          tries: 0,
+          fromOutside:
+            call.role === 'unclaimed' || (typeof chat === 'string' && this.deps.readOutside(chat))
+        })
       }
     } catch (error) {
       console.warn('[pelago-duty] could not find who is responsible', error)
@@ -139,7 +156,8 @@ export class PelagoDutyRouter {
         ...event,
         payload: { ...event.payload, couldNotDeal: failed }
       })),
-      tries: matter.tries
+      tries: matter.tries,
+      fromOutside: matter.fromOutside
     })
   }
 
@@ -168,6 +186,7 @@ export class PelagoDutyRouter {
     if (open) {
       open.matter.events.push(...matter.events)
       open.matter.tries = Math.max(open.matter.tries, matter.tries)
+      open.matter.fromOutside ||= matter.fromOutside
       return
     }
     const timer = setTimeout(() => {
@@ -202,7 +221,7 @@ export class PelagoDutyRouter {
         }),
         // The chat host takes only ids of this form.
         messageId: `${String(Date.now()).padStart(13, '0')}-${randomUUID().replaceAll('-', '')}`,
-        fromOutside: matter.role === 'unclaimed'
+        fromOutside: matter.fromOutside
       })
       if (!sent.delivered) {
         throw new Error(`The chat of ${bot.name} did not take the message.`)

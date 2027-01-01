@@ -41,10 +41,11 @@ function setUp(bots: Bot[] = company()) {
   const store = inProcessZtcEvents(() => events)
   const sent: { to: string; text: string; openedBy: string; fromOutside: boolean }[] = []
   const byRule: string[] = []
-  const state = { stopped: false, refuses: false }
+  const state = { stopped: false, refuses: false, readOutside: '' }
   const duty = new PelagoDutyRouter({
     org: () => ({ bots }),
     isStopped: async () => state.stopped,
+    readOutside: (sessionId) => sessionId === state.readOutside,
     send: async ({ bot, text, messageId, fromOutside }) => {
       const openedBy = `orca:${messageId}`
       if (!state.refuses) {
@@ -203,6 +204,23 @@ describe('an event finds whoever is responsible, without a rule', () => {
 })
 
 describe('what must not happen', () => {
+  it('never loses the mark of outside words on the way up', async () => {
+    const { engine, sent, state } = setUp()
+    state.readOutside = 'run-chat'
+    const event = failed('papers', 'research')
+    await engine.emit({ ...event, payload: { ...event.payload, chatSessionId: 'run-chat' } })
+    await settled()
+    await engine.emit(turn('failed', 'execution', sent[0]!.openedBy))
+    await settled()
+    await engine.emit(failed('backup', 'servers'))
+    await settled()
+    expect(sent.map(({ to, fromOutside }) => [to, fromOutside])).toEqual([
+      ['execution', true],
+      ['chief', true],
+      ['execution', false]
+    ])
+  })
+
   it('lets a rule of the owner go first, and the manager go before the ready-made rule', async () => {
     const { engine, sent, byRule } = setUp()
     await engine.upsertRule({
