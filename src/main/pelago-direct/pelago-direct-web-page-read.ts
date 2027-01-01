@@ -76,12 +76,18 @@ function readsOnlyPublicAddresses(text: string): boolean {
   )
 }
 
-export function isWebPageRead(raw: string): boolean {
+/** The command without what only cuts its output short. */
+export function withoutPlainFilters(raw: string): string {
   let command = raw.trim()
   for (let shorter = command.replace(FILTER_RE, ''); shorter !== command; ) {
     command = shorter
     shorter = command.replace(FILTER_RE, '')
   }
+  return command
+}
+
+export function isWebPageRead(raw: string): boolean {
+  const command = withoutPlainFilters(raw)
   if (!readsOnlyPublicAddresses(command)) {
     return false
   }

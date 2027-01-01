@@ -58,7 +58,8 @@ export type DirectBridgeGrepArgs = {
 export type DirectBridgeRunCommandArgs = {
   command: string
   cwd?: string
-  timeoutMs?: number
+  /** Null for a program that stays until its signal ends it. */
+  timeoutMs?: number | null
   sessionId: string
   spawnToken?: string
   botToolsToken?: string

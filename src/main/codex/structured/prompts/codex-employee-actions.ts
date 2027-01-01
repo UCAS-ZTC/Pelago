@@ -15,11 +15,6 @@ import type {
   CodexSession,
   CodexStructuredSessionAdapterDeps
 } from '../session-lifecycle/codex-structured-session-state'
-import {
-  AFTER_REFUSAL_LINES,
-  refusedStepLine,
-  type RefusedStep
-} from '../../../employee-actions/employee-refusal-words'
 import { markTurnReadExternalContent } from '../../../pelago-direct/pelago-direct-turn-external-reads'
 import {
   codexFileChanges,
@@ -31,6 +26,7 @@ import { readCodexTyping } from './codex-employee-typing'
 import { CodexCommandSandboxes } from './codex-command-sandbox'
 import { routeCodexEmployeeUserInput } from './codex-employee-question-bridge'
 import { CODEX_USER_INPUT_METHOD } from './codex-prompt-registry'
+import { codexRefusalNotice, tellCodexThread } from './codex-step-notice'
 
 type Review = { sessionId: string; requestId: number | string; turnId: string | null; controller: AbortController }
 type SessionWork = {
@@ -175,7 +171,7 @@ export class CodexEmployeeActions {
         failed:
           mergedItem.status !== 'completed' ||
           (typeof mergedItem.exitCode === 'number' && mergedItem.exitCode !== 0),
-        tell: (notice) => void inject(session, session.threadId, notice),
+        tell: (notice) => void tellCodexThread(session.connection, session.threadId, notice),
         ...(fileChanges.length > 0 ? { fileChanges } : {})
       })
     }
@@ -255,7 +251,8 @@ export class CodexEmployeeActions {
       })
       .then(async (answer) => {
         if (answer.kind === 'refuse' && !answer.interrupted && isLive()) {
-          await tellWhy(session, request, { ...answer, action: read.action })
+          const threadId = readString(readRecord(request.params), 'threadId') ?? session.threadId
+          await tellCodexThread(session.connection, threadId, codexRefusalNotice({ ...answer, action: read.action }))
         }
         // Codex withdrew it, or is gone.
         if (review.controller.signal.aborted || !isLive()) {
@@ -272,35 +269,6 @@ export class CodexEmployeeActions {
       )
       .finally(() => this.reviews.delete(review))
     return true
-  }
-}
-
-/** Codex only tells its model "rejected by user". The reason is laid beside that answer, where the model reads it at
- *  its next step; an older Codex does not know the request and goes on without it. */
-async function tellWhy(
-  session: CodexSession,
-  request: CodexAppServerServerRequest,
-  step: RefusedStep
-): Promise<void> {
-  await inject(
-    session,
-    readString(readRecord(request.params), 'threadId') ?? session.threadId,
-    ['[Pelago: this step was not run]', refusedStepLine(step), '', ...AFTER_REFUSAL_LINES].join('\n')
-  )
-}
-
-async function inject(session: CodexSession, threadId: string, text: string): Promise<void> {
-  try {
-    await session.connection.request(
-      'thread/inject_items',
-      {
-        threadId,
-        items: [{ type: 'message', role: 'user', content: [{ type: 'input_text', text }] }]
-      },
-      { timeoutMs: 3_000 }
-    )
-  } catch (error) {
-    console.warn('[employee-actions] Codex could not be told about a step', error)
   }
 }
 

@@ -3,10 +3,14 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { matterStopMarkOf } from '../../../shared/ztc-bots/pelago-matter-stop-contract'
 import type { StandInAgent } from '../bot-finished-job-chats.test-fixture'
+import { freePort } from '../../employee-actions/employee-local-page.test-fixture'
 import { ENGINES, eventually, openMatterCompany, type MatterCompany } from './pelago-matter-stop.test-fixture'
 import { registerExecutionApprovalWaiter } from './pelago-exec-approval-registry'
 import { clearStoppedTaskChatsForTests, isStoppedTaskChat } from './pelago-stopped-task-chats'
 import { sendWorkMessageToBot } from './pelago-work-message'
+
+const pageAnswers = (port: number): Promise<boolean> =>
+  fetch(`http://127.0.0.1:${port}/`).then(({ ok }) => ok, () => false)
 
 let company: MatterCompany | undefined
 beforeEach(() => {
@@ -66,6 +70,20 @@ describe.skipIf(process.platform === 'win32').each(ENGINES)('a stopped matter on
     expect(await c.stop(top.delegationId)).toMatchObject({ stopped: [], stillRunning: [] })
     expect(c.events.length).toBe(told)
     expect(c.running(control)).toBe(true)
+  })
+
+  it('ends a web page that stayed up after its turn', { timeout: 60_000 }, async () => {
+    const c = await open(agent)
+    const port = await freePort()
+    const task = await c.handOut(null, 'nora', 'Menu page', `[[shows ${port}]]`)
+    await eventually(async () => expect(await pageAnswers(port)).toBe(true), 20_000)
+    // The turn that started it is over, and the page is still there.
+    await eventually(() => expect(c.host.publishedWork(task.chat)?.working).not.toBe(true), 20_000)
+    expect(await pageAnswers(port)).toBe(true)
+
+    expect((await c.stop(task.delegationId)).stillRunning).toEqual([])
+    await eventually(async () => expect(await pageAnswers(port)).toBe(false))
+    expect(c.running(task.chat)).toBe(false)
   })
 
   it('takes no result that comes later, and wakes nobody with it', { timeout: 60_000 }, async () => {

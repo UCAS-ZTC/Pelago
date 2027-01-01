@@ -69,6 +69,8 @@ export type DirectToolRunContext = {
   undoFileChange?: PelagoDirectExecutionGovernanceBridge['undoFileChange']
   inspectSharedFileWrite?: PelagoDirectExecutionGovernanceBridge['inspectSharedFileWrite']
   exclusiveCreate?: boolean
+  /** The command is a server that stays: no time limit, it ends with its signal. */
+  staysOpen?: boolean
   actsForOwner?: boolean
   readOnlyMode?: ReadOnlySessionMode | null
   isStructuredWorkerSession?: boolean
@@ -246,7 +248,7 @@ async function execRunShell(
     stripAmbientOrcaAuth,
     command,
     cwd,
-    timeoutMs: optionalPositiveInt(args, 'timeout_ms'),
+    timeoutMs: ctx.staysOpen ? null : optionalPositiveInt(args, 'timeout_ms'),
     signal: ctx.signal,
     baseEnv: ctx.baseEnv,
     vaultSecrets: secrets,

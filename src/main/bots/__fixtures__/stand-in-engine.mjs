@@ -53,10 +53,13 @@ if (role === 'writer') {
     return id
   }
   const fresh = () => `chat-${process.pid}-${Date.now()}`
-  /** `[[writes a.txt]]` starts a command that goes on past the turn; `[[works]]` keeps the turn open until it is stopped. */
+  /** `[[writes a.txt]]` and `[[shows 8000]]`, a web page, start a command that goes on past the turn; `[[works]]` keeps the turn open until it is stopped. */
   const startCommands = (text) => {
     for (const [, file] of text.matchAll(/\[\[writes ([\w.-]+)\]\]/g)) {
       spawn(process.execPath, [process.argv[1], 'writer', folder, file], { stdio: 'ignore' })
+    }
+    for (const [, port] of text.matchAll(/\[\[shows (\d+)\]\]/g)) {
+      spawn('python3', ['-m', 'http.server', port, '--bind', '127.0.0.1'], { cwd: folder, stdio: 'ignore' })
     }
     return text.includes('[[works]]')
   }

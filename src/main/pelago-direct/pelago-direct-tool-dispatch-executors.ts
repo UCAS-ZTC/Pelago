@@ -12,6 +12,7 @@ import { shellDefaultUntrustedLabel } from './pelago-direct-python-fs-check'
 import { finalizeSandboxedToolOutcome } from './pelago-direct-sandbox-outcome'
 import type { PelagoDirectMcpToolMeta } from './pelago-direct-mcp-schema'
 import type { OrdinaryWorkScriptPin } from './pelago-direct-ordinary-work'
+import { pageServerRunOf } from './pelago-direct-page-server-run'
 import type { PendingDirectToolCall } from './pelago-direct-stream-iteration'
 import type { PelagoDirectToolName } from './pelago-direct-tool-definitions'
 import {
@@ -209,9 +210,14 @@ export async function dispatchDirectSandboxedToolCall(args: {
           .getWebAccessPolicy()
           .catch(() => ({ enabled: false, allowedDomains: [], blockedDomains: [] }))
       : liveCtx.webAccessPolicy
+  const page = await pageServerRunOf(toolName, parsedArgs, liveCtx)
+  const taken = page !== null && 'taken' in page ? page.taken : null
+  const stays = page !== null && 'settled' in page ? page : null
   const runSandboxed = async (jobSignal: AbortSignal): Promise<DirectToolExecutionOutput> => {
+    if (taken !== null) { return { text: taken, isError: true } }
     const out = await executeDirectSandboxedTool(toolName, parsedArgs, {
       ...liveCtx,
+      staysOpen: stays !== null,
       signal: jobSignal,
       webAccessPolicy: postWaitWebPolicy,
       governancePolicy,
@@ -243,6 +249,7 @@ export async function dispatchDirectSandboxedToolCall(args: {
     parsedArgs,
     ctx: liveCtx,
     ...(defaultExternalLabel ? { defaultUntrustedSourceLabel: defaultExternalLabel } : {}),
+    stays,
     emitToolRow,
     execute: invokeSandboxed,
     onBackgroundSettled: async (job, result) => {

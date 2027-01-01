@@ -20,6 +20,7 @@ import { buildPreApprovalFileDiffPreview } from './pelago-direct-tool-exec-audit
 import type { ExecutionGateResult } from './pelago-direct-tool-exec-gate'
 import {
   buildExecutionApprovalRequest,
+  refusalMarks,
   refusalWords,
   requestExecutionApprovalWithNotices
 } from './pelago-direct-tool-exec-proposal'
@@ -161,7 +162,7 @@ export async function askExternalReadSheet(args: {
     return { kind: 'interrupted', message: approval.note || 'Execution canceled while waiting for approval.' }
   }
   if (!approval.approved) {
-    return { kind: 'deny', reason: refusalWords(approval), ...(approval.note?.trim() ? { reasonFromPerson: true } : {}) }
+    return { kind: 'deny', reason: refusalWords(approval), ...refusalMarks(approval) }
   }
   return {
     kind: 'approved',
@@ -238,7 +239,7 @@ export async function askExternalWriteOrDeleteSheet(args: {
     return { kind: 'interrupted', message: approval.note || 'Execution canceled while waiting for approval.' }
   }
   if (!approval.approved) {
-    return { kind: 'deny', reason: refusalWords(approval), ...(approval.note?.trim() ? { reasonFromPerson: true } : {}) }
+    return { kind: 'deny', reason: refusalWords(approval), ...refusalMarks(approval) }
   }
   if (actorBotId && bridge.isBotActive && !bridge.isBotActive(actorBotId)) {
     return { kind: 'deny', reason: 'Employee was paused or removed while awaiting approval; refusing to execute.' }

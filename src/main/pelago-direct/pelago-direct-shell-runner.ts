@@ -127,7 +127,8 @@ export async function runDirectSandboxedShell(args: {
   stripAmbientOrcaAuth?: boolean
   command: string
   cwd?: string
-  timeoutMs?: number
+  /** Null for a program that stays until its signal ends it. */
+  timeoutMs?: number | null
   signal?: AbortSignal
   baseEnv?: Readonly<Record<string, string | undefined>>
   vaultSecrets?: readonly string[]
@@ -240,7 +241,7 @@ export async function runDirectSandboxedShell(args: {
       args: invocation.args,
       cwd: windowsFsPath(singleGit ? singleGit.stepCwd : dirPath),
       env: invocation.env,
-      timeoutMs,
+      timeoutMs: args.timeoutMs === null ? null : timeoutMs,
       maxOutputBytes: DIRECT_SHELL_MAX_CAPTURE_BYTES,
       captureStdoutAsBytes: true,
       captureStderrAsBytes: true,
