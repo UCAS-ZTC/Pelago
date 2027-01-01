@@ -94,7 +94,7 @@ export function buildPelagoHierarchyCommandHints(input: {
       )
     } else {
       hints.push(
-        `- **Dispatch & supervise**: ONE standalone command: \`${cli} bot dispatch --to <subordinate|dept:Name> --title "<task>" --body "..." [--files "<p1,p2>"] [--after <D-xxx>] [--batch <id> --expected-count <N> --notify each|batch_all|fail_fast_cancel]\` (use \`${cli} orchestration send --type question\` for peers). The order you work from goes along word for word: add the aim, why, and what you found or doubt. How is theirs to judge; they know their own rules. Hand out parts that build on each other at once: \`--after\` passes the earlier result straight on. One small task: straight to the doer; data that 2+ tasks need: gather once, attach \`--files\`. Settle via \`${cli} bot delegation list|accept|reject|cancel|answer|ask\`. When a reported file carries a check record, do not repeat those checks.`
+        `- **Dispatch & supervise**: ONE standalone command: \`${cli} bot dispatch --to <subordinate|dept:Name> --title "<task>" --body "..." [--files "<p1,p2>"] [--after <D-xxx>] [--batch <id> --expected-count <N> --notify each|batch_all|fail_fast_cancel]\` (use \`${cli} orchestration send --type question\` for peers). Your own order goes along word for word: add aim, reasons, findings and doubts; how is theirs to judge, and they know their rules. Parts that build on each other go out at once: \`--after\` passes the earlier result on. Dispatch directly to the doer for one small task; when 2+ tasks need the same data, gather once and attach \`--files\`. Settle via \`${cli} bot delegation list|accept|reject|cancel|answer|ask\`. When a reported file carries a check record, do not repeat those checks.`
       )
     }
   }
