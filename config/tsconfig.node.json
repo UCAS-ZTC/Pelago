@@ -24,6 +24,7 @@
     "../src/renderer/src/store/slices/worktrees/create/worktree-create-payload.ts",
     "../src/renderer/src/runtime/repo-hooks/orca-hook-trust.ts",
     "../src/renderer/src/runtime/agent-status/renderer-status-sender.ts",
+    "../src/renderer/src/components/pelago-org/pelago-approval-effect-copy.ts",
     "../src/renderer/src/components/pelago-evidence/pelago-office-preview-model.ts",
     "../src/renderer/src/components/pelago-evidence/pelago-office-doc-preview-model.ts",
     "../src/renderer/src/components/browser-pane/navigate/browser-page-download-activity.ts",

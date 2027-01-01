@@ -82,7 +82,7 @@ describe('BotGroupStore O(1) reverse index, SQLite composite indexes & protected
     ])
   })
 
-  it('serves 1,000 memberOf(sessionId) lookups across 50 groups x 5 threads x 5 members in < 5ms', () => {
+  it('serves memberOf(sessionId) across 50 groups x 5 threads x 5 members from the index, far faster than reading the groups', () => {
     const store = new BotGroupStore(db)
     const sampleSessions: string[] = []
     for (let g = 0; g < 50; g += 1) {
@@ -114,22 +114,36 @@ describe('BotGroupStore O(1) reverse index, SQLite composite indexes & protected
       })
     }
 
-    // Warm one lookup to hydrate index once, then benchmark 1,000 lookups.
+    // Warm one lookup to hydrate the index once, then measure.
     expect(store.memberOf(sampleSessions[0]!)?.group.id).toBe('group-0')
-    const round = (): number => {
+    const timePerLookup = (lookups: number): number => {
       const start = performance.now()
-      for (let i = 0; i < 1_000; i += 1) {
+      for (let i = 0; i < lookups; i += 1) {
         const sid = sampleSessions[i % sampleSessions.length]!
         const hit = store.memberOf(sid)
         if (!hit || hit.member.sessionId !== sid) {
           throw new Error(`Expected O(1) hit for ${sid}`)
         }
       }
-      return performance.now() - start
+      return (performance.now() - start) / lookups
     }
-    // The best of a few rounds: a machine busy with other tests says nothing about the lookup.
-    const elapsedMs = Math.min(...Array.from({ length: 5 }, round))
-    expect(elapsedMs).toBeLessThan(15)
+    // Inside a transaction the store reads every group instead of the index: the yardstick on this same machine.
+    const timePerLiveRead = (): number => {
+      db.exec('BEGIN')
+      try {
+        return timePerLookup(20)
+      } finally {
+        db.exec('ROLLBACK')
+      }
+    }
+    // Rounds alternate, so a busy machine slows both sides; a fixed limit in milliseconds failed there.
+    const rounds = Array.from({ length: 5 }, () => ({
+      indexed: timePerLookup(1_000),
+      live: timePerLiveRead()
+    }))
+    const indexed = Math.min(...rounds.map((r) => r.indexed))
+    const live = Math.min(...rounds.map((r) => r.live))
+    expect(live / indexed).toBeGreaterThan(50)
 
     // Incremental invalidation on deleteGroup works cleanly.
     store.deleteGroup('group-0')
