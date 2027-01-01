@@ -13,6 +13,11 @@ const SUMMARIES: readonly (readonly [RegExp, Words])[] = [
       t('ztc.events.did.emergencyStop', 'Skipped because all automatic runs were stopped.')
   ],
   [
+    /^duty_waits$/,
+    (_match, t) =>
+      t('ztc.events.did.dutyWaits', 'Nobody could deal with it at that moment. It goes out again as soon as things work.')
+  ],
+  [
     /^own_failure$/,
     (_match, t) =>
       t('ztc.events.did.ownFailure', 'This employee had the problem, so they were not asked to look into it.')

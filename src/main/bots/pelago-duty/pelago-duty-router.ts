@@ -1,13 +1,14 @@
 // Brings what happened to the employee who is responsible for it, at once and without a rule.
 //
 // Matters for the same employee that happen together go out as one message. If they cannot deal with it (their own
-// turn breaks off), it goes to whoever is above them; at the top it waits and goes out again as soon as any
-// employee's turn works, because then the cause is gone. Nothing here asks a model who is responsible.
+// turn breaks off), it goes to whoever is above them; at the top it waits and goes out again as soon as an employee
+// on the same model service gets an answer, because then the cause is gone. A restart does not lose it. Nothing here asks a model who is responsible.
 import { randomUUID } from 'node:crypto'
 import type { Bot } from '../../../shared/bot-types'
 import { BoundedMap } from '../../../shared/collections/bounded-map'
 import {
   DUTY_RULE_ID,
+  DUTY_WAITS,
   dutyMessage,
   dutyRuleName,
   type DutyRole
@@ -19,6 +20,7 @@ import {
   dutyCallFor,
   managerOnDuty,
   mayBeSomebodysDuty,
+  sameModelService,
   takenByRule,
   type DutyEvent,
   type DutyOrg
@@ -58,6 +60,8 @@ export type DutyRouterDeps = {
     fromOutside: boolean
   }) => Promise<{ sessionId: string; delivered: boolean; openedBy: string }>
   record: (dispatch: ZtcEventDispatchRecord) => Promise<void>
+  /** Events of the last day whose last word in the history is that they wait. */
+  unfinished: () => Promise<ZtcEventEnvelope[]>
   locale: () => EventWordsLocale
   cli: string
   gatherMs?: number
@@ -68,6 +72,7 @@ export class PelagoDutyRouter {
   private readonly told = new BoundedMap<string, number>({ maxEntries: 1_000 })
   private readonly underWay = new BoundedMap<string, Matter>({ maxEntries: 200 })
   private readonly waiting = new Map<string, Matter>()
+  private lastRecordedAt = 0
   private disposed = false
 
   constructor(private readonly deps: DutyRouterDeps) {}
@@ -80,6 +85,18 @@ export class PelagoDutyRouter {
     this.gathering.clear()
     this.waiting.clear()
     this.underWay.clear()
+  }
+
+  /** After a start: what still waited when Pelago closed goes out again. */
+  async resume(): Promise<void> {
+    const events = await this.deps.unfinished()
+    for (const event of events) {
+      const call = this.disposed ? null : dutyCallFor(event, this.deps.org())
+      if (call) {
+        // Whose words it held was known only to the earlier run.
+        this.gather({ botId: call.bot.id, role: call.role, events: [event], tries: 0, fromOutside: true })
+      }
+    }
   }
 
   /** Whether the company's records name somebody for this event, other than for one from outside. */
@@ -125,9 +142,15 @@ export class PelagoDutyRouter {
   private settlesEarlierCall(event: ZtcEventEnvelope): boolean {
     if (event.type === 'bot.turn.completed') {
       this.underWay.delete(String(event.payload.openedBy))
-      for (const [key, matter] of this.waiting) {
-        this.waiting.delete(key)
-        this.gather(matter)
+      if (this.waiting.size > 0) {
+        const { bots } = this.deps.org()
+        const one = (id: string | undefined): Bot | undefined => bots.find((bot) => bot.id === id)
+        for (const [key, matter] of this.waiting) {
+          if (sameModelService(one(event.actorBotId), one(matter.botId))) {
+            this.waiting.delete(key)
+            this.gather(matter)
+          }
+        }
       }
       return true
     }
@@ -163,7 +186,15 @@ export class PelagoDutyRouter {
 
   private holdBack(matter: Matter): void {
     if (matter.tries + 1 < MAX_TRIES) {
-      this.waiting.set(`${matter.botId}|${matter.role}`, { ...matter, tries: matter.tries + 1 })
+      const key = `${matter.botId}|${matter.role}`
+      const before = this.waiting.get(key)
+      this.waiting.set(key, {
+        ...matter,
+        events: [...(before?.events ?? []), ...matter.events],
+        tries: matter.tries + 1,
+        fromOutside: matter.fromOutside || before?.fromOutside === true
+      })
+      void this.record(matter, 'skipped', { summary: DUTY_WAITS })
     }
   }
 
@@ -217,7 +248,8 @@ export class PelagoDutyRouter {
           role: matter.role,
           events: matter.events,
           locale: this.deps.locale(),
-          cli: this.deps.cli
+          cli: this.deps.cli,
+          now: Date.now()
         }),
         // The chat host takes only ids of this form.
         messageId: `${String(Date.now()).padStart(13, '0')}-${randomUUID().replaceAll('-', '')}`,
@@ -229,11 +261,11 @@ export class PelagoDutyRouter {
       this.underWay.set(sent.openedBy, matter)
       await this.record(matter, 'ok', { summary: `Sent to ${bot.name} chat (${sent.sessionId})` })
     } catch (error) {
-      this.holdBack(matter)
       await this.record(matter, 'failed', {
         summary: `Could not reach ${bot.name}`,
         error: error instanceof Error ? error.message : String(error)
       })
+      this.holdBack(matter)
     }
   }
 
@@ -242,7 +274,9 @@ export class PelagoDutyRouter {
     status: 'ok' | 'failed' | 'skipped',
     words: { summary: string; error?: string }
   ): Promise<void> {
-    const now = Date.now()
+    // The history is read newest first; two rows of one moment would have no order.
+    const now = Math.max(Date.now(), this.lastRecordedAt + 1)
+    this.lastRecordedAt = now
     for (const event of matter.events) {
       await this.deps
         .record({

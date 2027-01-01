@@ -8,6 +8,8 @@ import type { ZtcEventEnvelope } from './ztc-event-types'
 /** Host-only `memorySource` of these messages. */
 export const DUTY_CALL_SOURCE = 'Duty call'
 export const DUTY_RULE_ID = 'pelago-duty'
+/** In the event history: nobody could deal with it yet, and it goes out again. */
+export const DUTY_WAITS = 'duty_waits'
 
 /** own: their own task did not run; people: something went wrong below them; unclaimed: nobody looks after it yet. */
 export type DutyRole = 'own' | 'people' | 'unclaimed'
@@ -103,6 +105,7 @@ export function dutyMessage(input: {
   events: readonly ZtcEventEnvelope[]
   locale: EventWordsLocale
   cli: string
+  now: number
 }): string {
   const { role, events, locale, cli } = input
   const names = [
@@ -117,6 +120,8 @@ export function dutyMessage(input: {
   ].filter(Boolean)
   const more = events.length - MAX_LISTED
   const lines = [
+    // Whether something is still of use depends on it; without it an employee wrote a script to find out.
+    `${pick(['Now', '现在', '現在'], locale)}${locale === 'en' ? ': ' : '\uff1a'}${clock(input.now, locale)}`,
     ...events.slice(0, MAX_LISTED).flatMap((event) => matterLines(event, locale)),
     ...(more > 0 ? [pick([`- and ${more} more`, `- 另外还有 ${more} 件`, `- 另外還有 ${more} 件`], locale)] : [])
   ]

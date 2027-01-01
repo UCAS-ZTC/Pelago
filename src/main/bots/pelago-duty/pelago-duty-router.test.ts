@@ -10,6 +10,7 @@ import { inProcessZtcCards } from '../ztc-cards/ztc-cards-ops'
 import { ZtcEventEngine, type ZtcEventEmitInput } from '../ztc-events/ztc-event-engine'
 import { inProcessZtcEvents } from '../ztc-events/ztc-events-ops'
 import { ZtcEventsStore } from '../ztc-events/ztc-events-store'
+import { waitingEvents } from './pelago-duty-host'
 import { PelagoDutyRouter } from './pelago-duty-router'
 
 const person = (
@@ -42,7 +43,7 @@ function setUp(bots: Bot[] = company()) {
   const sent: { to: string; text: string; openedBy: string; fromOutside: boolean }[] = []
   const byRule: string[] = []
   const state = { stopped: false, refuses: false, readOutside: '' }
-  const duty = new PelagoDutyRouter({
+  const makeDuty = () => new PelagoDutyRouter({
     org: () => ({ bots }),
     isStopped: async () => state.stopped,
     readOutside: (sessionId) => sessionId === state.readOutside,
@@ -56,10 +57,12 @@ function setUp(bots: Bot[] = company()) {
     record: async (dispatch) => {
       await store.appendDispatch(dispatch)
     },
+    unfinished: () => waitingEvents(store),
     locale: () => 'en',
     cli: 'pelago',
     gatherMs: 0
   })
+  const duty = makeDuty()
   const engine = new ZtcEventEngine({
     duty,
     store: () => store,
@@ -81,7 +84,7 @@ function setUp(bots: Bot[] = company()) {
     () => cards.dispose(),
     () => duty.dispose()
   )
-  return { engine, sent, byRule, state, bots, duty }
+  return { engine, sent, byRule, state, bots, duty, makeDuty }
 }
 
 const missed = (automationId: string, actorBotId: string): ZtcEventEmitInput => ({
@@ -178,11 +181,54 @@ describe('an event finds whoever is responsible, without a rule', () => {
     const { event } = await engine.emit(failed('backup', 'servers'))
     await settled()
     expect(sent).toEqual([])
-    expect((await engine.getTrace(event.correlationId)).dispatches).toMatchObject([{ status: 'failed' }])
+    expect((await engine.getTrace(event.correlationId)).dispatches).toMatchObject([
+      { status: 'failed' },
+      { status: 'skipped', summary: 'duty_waits' }
+    ])
     state.refuses = false
     await engine.emit(turn('completed', 'research'))
     await settled()
     expect(sent.map(({ to }) => to)).toEqual(['execution'])
+  })
+
+  it('waits for the same model service, not for anybody at all', async () => {
+    const own = { providerId: 'a', modelId: 'm' }
+    const bots = company().map((bot) => ({ ...bot, modelFabric: bot.id === 'servers' ? own : { ...own, providerId: 'b' } }) as Bot)
+    const { engine, sent } = setUp(bots)
+    await engine.emit(failed('weekly', 'execution'))
+    await settled()
+    await engine.emit(turn('failed', 'chief', sent[0]!.openedBy))
+    await settled()
+    await engine.emit(turn('completed', 'servers'))
+    await settled()
+    expect(sent).toHaveLength(1)
+    await engine.emit(turn('completed', 'research'))
+    await settled()
+    expect(sent.map(({ to }) => to)).toEqual(['chief', 'chief'])
+  })
+
+  it('takes up after a restart what nobody could deal with, and only that', async () => {
+    const { engine, sent, duty, makeDuty } = setUp()
+    await engine.emit(failed('settled', 'execution'))
+    await settled()
+    await engine.emit(turn('completed', 'chief', sent[0]!.openedBy))
+    await engine.emit(failed('open', 'execution', 'model gone'))
+    await settled()
+    await engine.emit(turn('failed', 'chief', sent[1]!.openedBy))
+    await settled()
+    duty.dispose()
+    const next = makeDuty()
+    await next.resume()
+    await settled()
+    expect(sent).toHaveLength(3)
+    expect(sent[2]!.text).toContain('Task open')
+    expect(sent[2]!.text).not.toContain('Task settled')
+    const again = makeDuty()
+    await again.resume()
+    await settled()
+    expect(sent).toHaveLength(3)
+    next.dispose()
+    again.dispose()
   })
 
   it('asks the chief once about an outside event nobody looks after, and leaves one with a rule to the rule', async () => {

@@ -60,6 +60,16 @@ export function dutyCallFor(event: DutyEvent, org: DutyOrg): DutyCall | null {
   return manager ? { bot: manager, role: 'people' } : null
 }
 
+/** Whether what stopped one employee's model is likely gone now that the other's answered. */
+export function sameModelService(a: Bot | undefined, b: Bot | undefined): boolean {
+  return (
+    a !== undefined &&
+    b !== undefined &&
+    (a.id === b.id ||
+      (a.agent === b.agent && a.modelFabric?.providerId === b.modelFabric?.providerId))
+  )
+}
+
 /** A rule of the owner's that calls somebody, starts work or held itself back has taken the event. A rule that only
  *  draws a figure on a card has not. */
 export function takenByRule(

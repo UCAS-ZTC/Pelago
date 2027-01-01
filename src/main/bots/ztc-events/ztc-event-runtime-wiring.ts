@@ -65,7 +65,7 @@ export class ZtcEventsHost {
       notify: () => void
     }
   ) {
-    this.duty = createRuntimeDutyRouter(deps.runtime, () => this.store(), deps.notify)
+    this.duty = createRuntimeDutyRouter(deps.runtime, () => this.store(), () => this.hasActiveStore(), deps.notify)
     this.engine = new ZtcEventEngine({
       duty: this.duty,
       store: () => this.store(),
@@ -190,7 +190,7 @@ export class ZtcEventsHost {
 
   startWebhookIfEnabled(): void {
     startZtcEventsBackgroundServices({
-      runtime: this.deps.runtime(),
+      runtime: this.deps.runtime(), duty: this.duty,
       engine: this.engine,
       hasActiveStore: () => this.hasActiveStore(),
       webhook: this.webhook,

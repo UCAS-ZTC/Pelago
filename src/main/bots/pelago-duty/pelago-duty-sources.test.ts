@@ -19,7 +19,7 @@ const bodyOf = (role: DutyRole, events = [missedEvent()]) => ({
   kind: 'message' as const,
   role: 'user' as const,
   memorySource: DUTY_CALL_SOURCE,
-  blocks: [{ type: 'text' as const, text: dutyMessage({ role, events, locale: 'zh', cli: 'pelago' }) }]
+  blocks: [{ type: 'text' as const, text: dutyMessage({ role, events, locale: 'zh', cli: 'pelago', now: 1_798_720_000_000 }) }]
 })
 
 describe('which skipped runs somebody has to hear of', () => {
@@ -62,6 +62,7 @@ describe('the message', () => {
     const shown = pelagoWorkNoticeText(body.blocks, notice!.mark)!
     expect(shown).toContain('定时任务没有执行：论文周报')
     expect(shown).toContain('当时电脑或 Pelago 没有开着')
+    expect(shown).toMatch(/^现在：2026年12月31日/)
     expect(shown).not.toMatch(/automations run|NO_REPLY/)
   })
 
