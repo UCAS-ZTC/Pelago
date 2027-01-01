@@ -142,12 +142,29 @@ describe('a change of an order people are at work on', () => {
     expect(to('task-servers-清点椅子')[3]?.delivery).toBe('queue')
     expect(to('task-servers-清点椅子')[2]).toContain(chairs.delegationId)
     expect(told.told.toSorted()).toEqual(['幕僚长', '执行处主管', '系统控制部员工'].toSorted())
-    expect(told.message).toContain('your other chat on it')
+    expect(told.message).toContain('幕僚长 (you, in your other chat)')
     expect(told.notReached).toEqual([])
     const ids = c.sent.map(([, , , routing]) => routing?.messageId)
     expect(new Set(ids).size).toBe(3)
     expect(ids.every((id) => /^\d{13}-[0-9a-f]{32}$/.test(id ?? ''))).toBe(true)
     expect(exec.status).toBe('in_progress')
+  })
+
+  it('said again for the next task of the same order goes only to whoever does that one, without the words once more', async () => {
+    const c = company({ ownerIn: 'home-exec' })
+    const { plan, exec, chairs } = readingDay(c)
+    const tell = (delegationId: string, note: string) =>
+      c.supervisor.changeOrder({ callerBot: EXEC, callerSessionId: 'home-exec', delegationId, note })
+    expect((await tell(exec.delegationId, '人数变了。')).message).toContain('One call reaches them all')
+    expect(c.sent.splice(0)).toHaveLength(3)
+    const second = await tell(chairs.delegationId, '椅子数 64 把。')
+    expect(c.chats()).toEqual(['task-servers-清点椅子'])
+    expect(c.sent[0]![2]).toContain('椅子数 64 把。')
+    expect(c.sent.splice(0)[0]![2]).not.toContain(OWNER_SAID)
+    expect(second.message).toContain('went only to 系统控制部员工')
+    // Handed in already: nobody is at work on it, and whoever judges it heard the first time.
+    expect((await tell(plan.delegationId, '串词改 60 人。')).message).toContain('nobody is at work on that task now')
+    expect(c.sent).toEqual([])
   })
 
   it('said only to a lead also reaches the chief above and the colleagues beside', async () => {

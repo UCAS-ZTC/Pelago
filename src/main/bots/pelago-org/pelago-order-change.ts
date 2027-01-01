@@ -25,6 +25,7 @@ import type { PelagoOrgRemote } from './pelago-org-ops'
 
 const MAX_NOTE_CHARS = 8_000
 const MAX_LISTED = 12
+const SAME_MATTER_MS = 10 * 60_000
 
 export type OrderChangeInput = {
   callerBot: Bot
@@ -238,24 +239,44 @@ export async function tellEveryoneOnOrder(
   }
   const said = callerSessionId ? await deps.ownerWordsOfTurn?.(callerSessionId).catch(() => null) : null
   const outside = callerSessionId ? hasTurnReadExternalContent(callerSessionId) : false
+  const ownerWords = said ? scrubDirectToolText(said.words, secrets).trim() || null : null
+  // Told once more for the next task of the same order: the first call reached everybody already, so this is only for
+  // whoever does the task it names.
+  const again =
+    ownerWords !== null &&
+    (await store.listOrderNotes(order.tops.map(({ delegationId }) => delegationId))).some(
+      (one) =>
+        one.kind === 'change' &&
+        one.fromBotId === callerBot.id &&
+        one.ownerWords === ownerWords &&
+        now - one.createdAt < SAME_MATTER_MS
+    )
   const note: OrderNote = {
     noteId: randomUUID(),
     kind: 'change',
     fromBotId: callerBot.id,
     text,
-    ownerWords: said ? scrubDirectToolText(said.words, secrets).trim() || null : null,
+    ownerWords: again ? null : ownerWords,
     outside,
     createdAt: now
   }
   await store.saveOrderNote(order.tops.map(({ delegationId }) => delegationId), note)
 
   const nameOf = botNames(bots)
-  const { listeners, gone, own } = listenersOf(order, bots, callerSessionId ? sameChat(callerSessionId) : null)
+  const all = listenersOf(order, bots, callerSessionId ? sameChat(callerSessionId) : null)
+  const { own } = all
+  const gone = again ? [] : all.gone
+  const listeners = again
+    ? all.listeners.filter(
+        ({ bot, tasks }) =>
+          bot.id === record.assigneeBotId && tasks.some(({ delegationId }) => delegationId === record.delegationId)
+      )
+    : all.listeners
   const reached = await Promise.all(
     listeners.map(async (to) => {
       // The owner's or a superior's word cannot wait for the end of a long turn; a colleague's finding can.
       const atOnce =
-        note.ownerWords !== null ||
+        ownerWords !== null ||
         to.bot.id === callerBot.id ||
         isOrgAncestor(bots, callerBot.id, to.bot.id, departments)
       return sendChange(deps, now, note, to, atOnce, nameOf)
@@ -263,6 +284,8 @@ export async function tellEveryoneOnOrder(
   )
   deps.notifyChanged()
   const names = (ids: readonly string[]): string[] => [...new Set(ids)].map(nameOf)
+  const listedNames = (who: readonly string[]): string =>
+    who.map((name) => (name === callerBot.name ? `${name} (you, in your other chat)` : name)).join(', ')
   const told = names(listeners.filter((_, index) => reached[index]).map(({ bot }) => bot.id))
   const notReached = names([...listeners.filter((_, index) => !reached[index]).map(({ bot }) => bot.id), ...gone])
   const beside = (
@@ -281,9 +304,11 @@ export async function tellEveryoneOnOrder(
     notReached,
     message: [
       'Saved with the order: whoever joins later reads it too.',
-      told.length > 0
-        ? `Told now${note.ownerWords ? ", with the owner's own words" : ''}: ${told.join(', ')}${told.includes(callerBot.name) ? ' (your other chat on it)' : ''}.`
-        : 'Nobody else is at work on it right now.',
+      again
+        ? `Everybody at work on this order has the owner's words from you already; this addition went only to ${told.length > 0 ? listedNames(told) : 'the order, because nobody is at work on that task now'}.`
+        : told.length > 0
+          ? `Told now${ownerWords ? ", with the owner's own words" : ''}: everybody at work on this order, ${listedNames(told)}. One call reaches them all, whichever of its tasks you name.`
+          : 'Nobody else is at work on it right now.',
       ...(notReached.length > 0 ? [`Not reached: ${notReached.join(', ')}.`] : []),
       ...(own.length > 0
         ? [`You already have these back, made before the change: ${listed(own, nameOf)}. Judge each: if it no longer holds, have it done again.`]
