@@ -192,7 +192,8 @@ function judgeCommand(
   }
   const jsonRedirect = ownCliJsonRedirectToNewFile(command, action.cwd, scope)
   if (jsonRedirect) {
-    return [{ answer: 'pass', opens: jsonRedirect.opens, writes: [jsonRedirect.writePath] }]
+    const call = { tool: 'run_shell', args: { command, ...(action.cwd ? { cwd: action.cwd } : {}) } }
+    return [{ answer: 'pass', opens: jsonRedirect.opens, writes: [jsonRedirect.writePath], call }]
   }
   const governed = hostGovernedCommand(command, scope)
   if (governed && (scope.governancePolicy !== 'approval' || governed.strictModeAllowed)) {

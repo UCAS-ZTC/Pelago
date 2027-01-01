@@ -122,6 +122,8 @@ export type EmployeeActionResult = Pick<
   failed: boolean
   /** The engine ran it where nothing can be written, unless it asked first. */
   isReadOnlyUnlessAsked?: boolean
+  /** When a command began that the engine, unless it asked, told of only afterwards and ran with nothing to hold it. */
+  unaskedSince?: number
   /** Per-file diffs reported by the engine for this completed call, used to recover before-content. */
   fileChanges?: readonly EmployeeFileChangeEvidence[]
   /** Lets the engine's model know what was seen after the call ended. */
