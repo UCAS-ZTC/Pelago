@@ -47,7 +47,10 @@ async function openStandInModel(folder: string): Promise<void> {
     const last = ir.messages.at(-1)
     const order = last?.parts.map((part) => (part.kind === 'text' ? part.text : '')).join('\n') ?? ''
     const file = /\[\[writes ([\w.-]+)\]\]/.exec(order)?.[1]
-    const command = file && `"${process.execPath}" "${ENGINE}" writer "${folder}" ${file}`
+    const page = /\[\[shows (\d+)\]\]/.exec(order)?.[1]
+    const command = page
+      ? `python3 -m http.server ${page} --bind 127.0.0.1`
+      : file && `"${process.execPath}" "${ENGINE}" writer "${folder}" ${file}`
     return {
       providerId: 'stand-in',
       modelId: 'gpt-4.1',

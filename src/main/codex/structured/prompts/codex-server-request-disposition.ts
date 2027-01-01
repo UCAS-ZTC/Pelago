@@ -12,6 +12,8 @@ import {
   type CodexPromptRegistry,
   type CodexPendingPrompt
 } from './codex-prompt-registry'
+import { readRecord, readString } from '../../app-server/codex-item-field-readers'
+import { tellCodexThread } from './codex-step-notice'
 import { codexReadOnlyAnswer } from './codex-structured-read-only'
 
 export const CODEX_PERMISSIONS_APPROVAL_METHOD = 'item/permissions/requestApproval'
@@ -25,7 +27,8 @@ export type CodexServerRequestDisposition =
   | { kind: 'prompt'; prompt: CodexPendingPrompt }
   | { kind: 'responded'; method: string }
 
-type ResponseConnection = Pick<CodexAppServerConnection, 'respond' | 'respondWithError'>
+type ResponseConnection = Pick<CodexAppServerConnection, 'respond' | 'respondWithError'> &
+  Partial<Pick<CodexAppServerConnection, 'request'>>
 
 /** Every app-server request either becomes a durable prompt or receives a safe reply. */
 export function disposeCodexServerRequest(
@@ -40,6 +43,11 @@ export function disposeCodexServerRequest(
     if ('error' in answer) {
       connection.respondWithError(request.id, -32001, answer.error)
     } else {
+      const threadId = readString(readRecord(request.params), 'threadId')
+      if (answer.why && threadId && connection.request) {
+        // Sent first, so that it lies beside the answer, which only says "rejected by user".
+        void tellCodexThread({ request: (...asked) => connection.request!(...asked) }, threadId, `[Pelago: this step did not run; nobody refused it]\n${answer.why}`)
+      }
       connection.respond(request.id, answer.result)
     }
     return { kind: 'responded', method: request.method }

@@ -7,6 +7,7 @@ import {
 import { isDirectFileChangeTool } from './pelago-direct-file-write-tools'
 import { classifyExecutionGovernanceGate } from './pelago-direct-governance-policy'
 import { shellSheet } from './pelago-direct-governance-shell-proposal'
+import { judgeOwnPageLook } from './pelago-direct-own-page'
 import { resolveSandboxedDirPath } from './pelago-direct-path-sandbox'
 import { unrunnableDeleteReason } from './pelago-direct-powershell-delete'
 import { pickDirectReadScope } from './pelago-direct-plain-read'
@@ -38,7 +39,7 @@ import {
   resolveOrRequestExecutionApproval
 } from './pelago-direct-standing-call-scope'
 import { precheckVaultAndPartner } from './pelago-direct-tool-exec-prechecks'
-import { refusalWords } from './pelago-direct-tool-exec-proposal'
+import { refusalMarks, refusalWords } from './pelago-direct-tool-exec-proposal'
 import { verifyPostApprovalExecutionToctou } from './pelago-direct-tool-exec-toctou'
 import { isTestOfOwnWorkflow } from './pelago-direct-workflow-tests'
 
@@ -82,6 +83,13 @@ export async function evaluateExecutionGovernanceGate(
   const governancePolicy: PelagoGovernancePolicy = await ctx.pelagoDirectCollab
     .readGovernancePolicy()
     .catch(() => 'approval')
+  const ownPage =
+    call.name === 'run_shell' && governancePolicy === 'balanced' && ctx.actsForOwner === true && ctx.readOnlyMode == null
+      ? await judgeOwnPageLook(actorBotId ?? ctx.sessionId, readDirectArgStr(parsedArgs, 'command'))
+      : null
+  if (ownPage) {
+    return ownPage.kind === 'runs' ? { kind: 'approved', governancePolicy } : { kind: 'deny', reason: ownPage.reason }
+  }
   const mcpMeta = ctx.mcpToolMeta?.get(call.name)
   const bridge = ctx.pelagoDirectCollab.executionGovernance
   const externalGate = await evaluateExternalAccessGovernanceGate({
@@ -271,7 +279,7 @@ export async function evaluateExecutionGovernanceGate(
     return {
       kind: 'deny',
       reason: refusalWords(approval),
-      ...(approval.note?.trim() ? { reasonFromPerson: true } : {})
+      ...refusalMarks(approval)
     }
   }
 

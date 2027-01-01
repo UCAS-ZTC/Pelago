@@ -8,6 +8,7 @@ import { isShell } from './pelago-direct-command-nesting'
 import { reachesProtectedPlace } from './pelago-direct-command-reach'
 import { commandReadings, type ShellCommand } from './pelago-direct-command-words'
 import { cut, type HandBackLook, type HandBackReason, type HandBackRow, plainWordRows, serverReason } from './pelago-direct-hand-back-plain-words'
+import { pageServerVerdict } from './pelago-direct-page-server-verdict'
 import { allLookFolders, type DirectReadScope, sharedReadFolders } from './pelago-direct-plain-read'
 import { looksUpFilledInName } from './pelago-direct-program-classes'
 import { EMPLOYEE_IDENTITY_PATH_RE } from './pelago-direct-script-boundary'
@@ -35,6 +36,9 @@ export const UNSEEN_AFTER_READING_OUTSIDE = said({
   what: 'You read outside content in this turn, so only what can be read to its end runs now, and this starts a program that cannot.',
   how: 'Do it with plain commands or your tools, or leave it for your next turn.'
 })
+const SIGN_IN = 'Signing in is for your owner alone.'
+/** What no yes opens. */
+export const CLOSED_TO_EVERYBODY: readonly string[] = [PASSWORDS.what, SIGN_IN]
 const SIGN_IN_RE =
   /\b(?:gh|glab)\s+auth\s+(?!status)|\b(?:npm|pnpm|yarn|docker|podman|az|vercel|netlify|wrangler|huggingface-cli|hf)\s+(?:login|adduser|token)\b|\b(?:gcloud\s+auth|aws\s+(?:configure|sso))\b/i
 const ENCODED_RE =
@@ -114,7 +118,7 @@ type Row = HandBackRow
 const TABLE: readonly Row[] = [
   {
     when: ({ command }) => SIGN_IN_RE.test(command),
-    what: 'Signing in is for your owner alone.',
+    what: SIGN_IN,
     how: 'Use a saved credential (`pelago bot vault list` shows them), or tell your owner in your report which sign-in is missing.'
   },
   {
@@ -252,6 +256,10 @@ function reasonOf(command: string, scope: DirectReadScope, cwd: string | undefin
       what: `The command is ${command.length} characters long, too long to be checked.`,
       how: 'Split it into a few short commands, or save it as a script in your own folder and start that.'
     }
+  }
+  const server = pageServerVerdict(command, cwd, scope)
+  if (server?.kind === 'write-again') {
+    return server
   }
   const commands = (commandReadings(command)[0]?.commands ?? []).filter(
     ({ program }) => program !== ''

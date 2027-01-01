@@ -6,6 +6,7 @@ import { windowsFsPath } from '../wsl/filesystem/wsl-unc-drive-fs-path'
 import { commandReadings, type CommandReading } from './pelago-direct-command-words'
 import { onlyLooksWhereItIs } from './pelago-direct-where-am-i'
 import { needsSingleApprovalForReadings } from './pelago-direct-matter-scope'
+import { type PageServerVerdict, pageServerVerdict, projectOf } from './pelago-direct-page-server-verdict'
 import { pathInFolders } from './pelago-direct-path-in-folders'
 import type { DirectReadScope } from './pelago-direct-plain-read'
 import { findMatchedRoot } from './pelago-direct-python-fs-check'
@@ -73,6 +74,22 @@ function invokesPelagoCli(readings: readonly CommandReading[]): boolean {
   )
 }
 
+/** A web server is judged by who can open its page and whose work it shows; null when other rules decide. */
+function assessPageServer(server: PageServerVerdict | null, command: string): OrdinaryWorkShellAssessment | null {
+  switch (server?.kind) {
+    case 'own':
+      return { status: 'ordinary', pins: [] }
+    case 'ask':
+    case 'write-again':
+      return { status: 'sensitive', reason: 'page_server' }
+    case 'runs-code':
+      // PHP runs the pages themselves, which are the employee's own work.
+      return /^php\b/i.test(command) ? { status: 'opaque', reason: 'page_server', pins: [] } : null
+    default:
+      return null
+  }
+}
+
 /**
  * Classifies a `run_shell` command for ordinary-work execution in `balanced` mode.
  * Parses `commandReadings` once and inspects every referenced script/package.json/Makefile at most once.
@@ -81,8 +98,9 @@ function invokesPelagoCli(readings: readonly CommandReading[]): boolean {
  */
 export function assessOrdinaryWorkShellCommand(
   command: string,
-  scope: OrdinaryWorkShellScope
+  given: OrdinaryWorkShellScope
 ): OrdinaryWorkShellAssessment {
+  let scope = given
   if (
     scope.governancePolicy !== 'balanced' ||
     scope.actsForOwner !== true ||
@@ -92,6 +110,16 @@ export function assessOrdinaryWorkShellCommand(
     !scope.launchDirectory
   ) {
     return { status: 'not_eligible' }
+  }
+  const server = pageServerVerdict(command, scope.cwd, scope)
+  const serverAnswer = assessPageServer(server, command.trim())
+  if (serverAnswer) {
+    return serverAnswer
+  }
+  const project = server?.kind === 'runs-code' ? projectOf(server.start, scope) : null
+  if (project !== null) {
+    // Its page is shown from the project it belongs to.
+    scope = { ...scope, writableAllowedDirs: [...(scope.writableAllowedDirs ?? []), project] }
   }
   if (!isWritableShellWorkingDir(scope.cwd, scope)) {
     return { status: 'not_eligible' }

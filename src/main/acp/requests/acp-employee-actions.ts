@@ -188,6 +188,7 @@ export class AcpEmployeeActions {
             facts,
             action,
             reason: review.decided.reason,
+            ...(review.decided.byPerson ? { byPerson: true } : { byRules: true }),
             ...(review.decided.reasonFromPerson ? { reasonFromPerson: true } : {})
           })
         }

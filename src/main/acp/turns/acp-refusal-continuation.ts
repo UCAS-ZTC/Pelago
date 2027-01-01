@@ -4,7 +4,7 @@
 import { BoundedMap } from '../../../shared/collections/bounded-map'
 import { hasVisibleAnswerText } from '../../../shared/agent-session/lifecycle/empty-answer-guard'
 import type { EmployeeAction } from '../../employee-actions/employee-action'
-import { AFTER_REFUSAL_LINES, refusedStepLine } from '../../employee-actions/employee-refusal-words'
+import { afterRefusalLines, refusalHeading, type RefusedStep, refusedStepLine } from '../../employee-actions/employee-refusal-words'
 import type { AcpDialect } from '../acp-dialects/acp-dialect'
 import type {
   PromptResponse,
@@ -28,6 +28,9 @@ export type AcpRefusalRecord = {
   action: EmployeeAction
   reason?: string
   reasonFromPerson?: boolean
+  byPerson?: boolean
+  /** Nobody was asked; without either mark the chat's own card was answered. */
+  byRules?: boolean
   /** It ran, and there is something to tell about it, even when the model has spoken since. */
   hasRun?: boolean
 }
@@ -39,6 +42,9 @@ export type AcpRefusalInput = {
   action?: EmployeeAction
   reason?: string
   reasonFromPerson?: boolean
+  byPerson?: boolean
+  /** Nobody was asked; without either mark the chat's own card was answered. */
+  byRules?: boolean
   /** It ran, and there is something to tell about it, even when the model has spoken since. */
   hasRun?: boolean
 }
@@ -59,8 +65,15 @@ export type AcpRefusalContinuation = AcpRefusalContinuationController & {
   ) => void
 }
 
+const stepOf = (entry: AcpRefusalRecord): RefusedStep => ({
+  ...entry,
+  names: entry.facts,
+  isPlainNo: !entry.byPerson && !entry.byRules
+})
+
 function formatRefusalItem(entry: AcpRefusalRecord): string {
-  return refusedStepLine({ ...entry, names: entry.facts })
+  const step = stepOf(entry)
+  return step.isPlainNo ? refusedStepLine(step) : `[Pelago: ${refusalHeading(step)}]\n${refusedStepLine(step)}`
 }
 
 /** Builds the English internal continuation prompt sent on the wire inside the same Pelago turn. */
@@ -68,10 +81,10 @@ export function buildRefusalContinuationPrompt(
   refusals: readonly AcpRefusalRecord[],
   mode: AcpRefusalContinuationMode
 ): string {
-  const header =
-    refusals.length === 1
-      ? 'The permission request below was refused:'
-      : 'The permission requests below were refused:'
+  const one = refusals.length === 1
+  const header = refusals.every(({ byRules }) => byRules)
+    ? `The ${one ? 'step' : 'steps'} below did not run:`
+    : `The permission ${one ? 'request below was' : 'requests below were'} refused:`
   const items = refusals.map(formatRefusalItem)
   if (refusals.every(({ hasRun }) => hasRun)) {
     return ['This step ran. Something about it that you have to know:', ...items].join('\n')
@@ -89,7 +102,7 @@ export function buildRefusalContinuationPrompt(
     header,
     ...items,
     '',
-    ...AFTER_REFUSAL_LINES
+    ...afterRefusalLines(refusals.map(stepOf))
   ].join('\n')
 }
 
@@ -127,6 +140,8 @@ export function createAcpRefusalContinuation(input: {
       action,
       ...(entry.reason ? { reason: entry.reason } : {}),
       ...(entry.reasonFromPerson ? { reasonFromPerson: true } : {}),
+      ...(entry.byPerson ? { byPerson: true } : {}),
+      ...(entry.byRules ? { byRules: true } : {}),
       ...(entry.hasRun ? { hasRun: true } : {})
     }
     const existing = pendingRefusals.findIndex((item) => item.toolCallId === entry.toolCallId)

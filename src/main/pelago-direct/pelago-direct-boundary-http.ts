@@ -20,7 +20,9 @@ export function extractUrlHost(raw: string): string | null {
   }
   if (/^[a-z][a-z0-9+.-]*:\/\//i.test(trimmed)) {
     try {
-      return new URL(trimmed).hostname.toLowerCase() || null
+      const { host, hostname } = new URL(trimmed)
+      // On this computer each port is another program.
+      return (/^(?:127\.[\d.]+|localhost|\[::1\])$/i.test(hostname) ? host : hostname).toLowerCase() || null
     } catch {
       return null
     }

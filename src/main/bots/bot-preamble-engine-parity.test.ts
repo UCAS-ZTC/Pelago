@@ -49,6 +49,7 @@ const BOOTSTRAP_RULE_PARITY: readonly RulePair[] = [
   { rule: 'shared memory access', direct: 'shared_memory_read', cli: 'bot shared-memory' },
   { rule: 'workflow inspection', direct: 'pipeline_list', cli: 'bot pipeline list' },
   { rule: 'workflow creation/running', tiers: ['flat', 'chief', 'lead'], direct: 'pipeline_run', cli: 'bot pipeline run' },
+  { rule: 'showing a page on this computer', direct: '--bind 127.0.0.1', cli: '--bind 127.0.0.1' },
   { rule: 'home dashboard card', direct: 'dashboard_card_upsert', cli: 'bot card upsert' }
 ]
 

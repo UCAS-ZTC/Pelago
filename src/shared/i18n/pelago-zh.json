@@ -3863,7 +3863,9 @@
         "skip_step": "{{actor}} 想跳过一个规定环节",
         "unclear": "{{actor}} 想做一件 Pelago 看不清的操作",
         "serverChange": "{{actor}} 想改服务器",
-        "pay": "{{actor}} 想花钱"
+        "pay": "{{actor}} 想花钱",
+        "localProgram": "{{actor}} 想用这台电脑上的另一个程序",
+        "serveOthers": "{{actor}} 想让其他电脑也能打开这台电脑上的网页"
       },
       "approvalSheet": {
         "who": "谁",
@@ -3924,7 +3926,13 @@
         "serverChangeTarget": "在服务器 {{target}} 上做改动",
         "serverChange": "在已保存的服务器上做改动",
         "publishFileTarget": "把文件 {{detail}} 公开发布到 {{target}}（任何人都能看）",
-        "serverSendTarget": "把 {{detail}} 放到服务器 {{target}}，同名文件会被替换"
+        "serverSendTarget": "把 {{detail}} 放到服务器 {{target}}，同名文件会被替换",
+        "webLocalTarget": "向这台电脑上的一个程序发送请求：{{target}}",
+        "serveOthersTarget": "让同一网络里的其他电脑也能打开文件夹 {{target}} 里的网页",
+        "serveOthers": "让其他电脑也能打开这台电脑上的网页",
+        "serveOthersWithTarget": "用 {{detail}} 让其他电脑也能打开这台电脑上的网页",
+        "serveFolderTarget": "把文件夹 {{target}} 当网页在浏览器里打开，里面的文件都能看到",
+        "serveFolder": "把一个文件夹当网页在浏览器里打开"
       },
       "approvalLimits": {
         "headline": "{{actor}} 请求放宽「{{task}}」的限制",

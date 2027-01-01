@@ -28,13 +28,14 @@ import {
   approvalDecisionNotice,
   buildApprovalNoticeMetadata,
   managerWaitNotice,
+  refusalMarks,
   refusalWords
 } from './pelago-direct-exec-approval-notices'
 import { decidedWithoutTheOwner } from './pelago-direct-owner-matters'
 import { formatExternalGrantProposalCopy } from './pelago-direct-external-access-sheets'
 import { extractWebAccessProposalFields } from './pelago-direct-web-governance'
 
-export { approvalDecisionNotice, managerWaitNotice, refusalWords }
+export { approvalDecisionNotice, managerWaitNotice, refusalMarks, refusalWords }
 
 type ExecutionGovernanceBridge = NonNullable<PelagoDirectCollabServices['executionGovernance']>
 

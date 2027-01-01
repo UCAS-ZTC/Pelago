@@ -2,6 +2,7 @@
 import type { PelagoWebAccessPolicy } from '../../shared/ztc-bots/pelago-web-access-policy'
 import type { ReadOnlySessionMode } from '../bots/bot-look-around-policy'
 import { tokenizeStrictSingleCommand } from './pelago-direct-command-tokenizer'
+import { wasOwnPageLook } from './pelago-direct-own-page-looks'
 import { splitReadOnlyChain, splitTrailingPlainFilters } from './pelago-direct-readonly-chain'
 import { assertPublicWebUrlSyntactic, containsOutboundSecret } from './pelago-direct-web-url-guard'
 
@@ -215,7 +216,7 @@ export function publicWebShellRedirectReason(
 
 /** True when a shell command invokes `curl`, `Invoke-RestMethod`, or `Invoke-WebRequest` in any segment. */
 export function commandInvokesPublicWebClient(command: string): boolean {
-  return command.trim() !== '' && PUBLIC_WEB_CLIENT_SEGMENT_RE.test(command)
+  return command.trim() !== '' && PUBLIC_WEB_CLIENT_SEGMENT_RE.test(command) && !wasOwnPageLook(command)
 }
 
 export function publicWebShellUntrustedSourceLabel(command: string): string | undefined {

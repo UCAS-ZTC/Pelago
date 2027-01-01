@@ -13,6 +13,7 @@ import {
 import { buildDirectJournalIdentity } from './pelago-direct-journal-input'
 import { buildDirectJournalPayload, scrubDirectToolText } from './pelago-direct-output-sanitizer'
 import { type DirectReadScope, isProtectedDirectRead } from './pelago-direct-plain-read'
+import type { PageServerRun } from './pelago-direct-page-server-run'
 import type { PendingDirectToolCall } from './pelago-direct-stream-iteration'
 import {
   makeDirectToolResult,
@@ -39,6 +40,8 @@ export async function executeWithDirectBackgroundPromotion<TResult extends Promo
     parsedArgs: Record<string, unknown>
     ctx: DirectToolDispatchContext
     defaultUntrustedSourceLabel?: string
+    /** A program that stays, such as a web server. */
+    stays?: PageServerRun | null
     emitToolRow: (
       state: 'running' | 'completed' | 'failed',
       rawOutput?: string,
@@ -59,6 +62,8 @@ export async function executeWithDirectBackgroundPromotion<TResult extends Promo
     return { promoted: false, result: await execute(ctx.signal) }
   }
   const label = buildPromotedJobLabel(call.name, parsedArgs, ctx.secrets)
+  const { stays } = input
+  let isSettled = false
   const runOutcome = await ctx.backgroundJobs.runPromotable({
     toolName: call.name,
     callId: call.callId,
@@ -66,6 +71,7 @@ export async function executeWithDirectBackgroundPromotion<TResult extends Promo
     secrets: ctx.secrets,
     foregroundSignal: ctx.signal,
     shouldPromoteImmediately: () => Boolean(ctx.steering?.hasPending()),
+    ...(stays ? { promoteWhen: stays.settled(ctx.signal).then(() => void (isSettled = true)) } : {}),
     ...(defaultUntrustedSourceLabel ? { defaultUntrustedSourceLabel } : {}),
     execute,
     onBackgroundSettled: async (job, result, error) => {
@@ -84,6 +90,13 @@ export async function executeWithDirectBackgroundPromotion<TResult extends Promo
   })
   if (!runOutcome.promoted) {
     return { promoted: false, result: runOutcome.value }
+  }
+  if (stays && isSettled) {
+    emitToolRow('running', stays.words())
+    return {
+      promoted: true,
+      outcome: makeDirectToolResult(call, stays.words(), false, ctx.secrets, undefined, ctx.maxToolResultBytes)
+    }
   }
   emitToolRow('running', formatPromotedToolRowSummary(runOutcome.job))
   ctx.emitNotice?.(

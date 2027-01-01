@@ -103,6 +103,8 @@ export class PelagoDirectBackgroundJobRegistry {
     secrets: readonly string[]
     foregroundSignal: AbortSignal
     shouldPromoteImmediately?: () => boolean
+    /** It goes to the background by itself once this has settled. */
+    promoteWhen?: Promise<unknown>
     defaultUntrustedSourceLabel?: string
     execute: (jobSignal: AbortSignal) => Promise<TResult>
     onBackgroundSettled?: (
@@ -209,6 +211,7 @@ export class PelagoDirectBackgroundJobRegistry {
       }
     )
     if (input.shouldPromoteImmediately?.()) { promoter() }
+    void input.promoteWhen?.then(promoter, () => undefined)
     return outcomePromise
   }
 

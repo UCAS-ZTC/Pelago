@@ -43,6 +43,8 @@ export const PELAGO_BOUNDARY_ACTION_KINDS = [
   'outside_tool',
   'install_package',
   'system_change',
+  'serve_others',
+  'serve_folder',
   'secret_read',
   'skip_step',
   'unclear',

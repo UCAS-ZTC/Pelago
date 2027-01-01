@@ -22427,6 +22427,8 @@
         "outside_tool",
         "install_package",
         "system_change",
+        "serve_others",
+        "serve_folder",
         "secret_read",
         "skip_step",
         "unclear",
@@ -22547,6 +22549,22 @@
             "{{actor}} wants to change a server",
             "{{actor}} 想改服务器",
             "{{actor}} 想改伺服器"
+          ]
+        ],
+        [
+          "ztc.org.boundaryAsk.localProgram",
+          [
+            "{{actor}} wants to use another program on this computer",
+            "{{actor}} 想用这台电脑上的另一个程序",
+            "{{actor}} 想用這台電腦上的另一個程式"
+          ]
+        ],
+        [
+          "ztc.org.boundaryAsk.serveOthers",
+          [
+            "{{actor}} wants to let other computers open a page on this one",
+            "{{actor}} 想让其他电脑也能打开这台电脑上的网页",
+            "{{actor}} 想讓其他電腦也能打開這台電腦上的網頁"
           ]
         ],
         [
@@ -22822,6 +22840,14 @@
           ]
         ],
         [
+          "ztc.org.boundaryCross.webLocalTarget",
+          [
+            "Send a request to a program on this computer: {{target}}",
+            "向这台电脑上的一个程序发送请求：{{target}}",
+            "向這台電腦上的一個程式傳送請求：{{target}}"
+          ]
+        ],
+        [
           "ztc.org.boundaryCross.webSend",
           [
             "Send a request to an external site",
@@ -23030,6 +23056,46 @@
           ]
         ],
         [
+          "ztc.org.boundaryCross.serveOthersTarget",
+          [
+            "Let other computers in the network open the page from the folder {{target}}",
+            "让同一网络里的其他电脑也能打开文件夹 {{target}} 里的网页",
+            "讓同一網路裡的其他電腦也能打開資料夾 {{target}} 裡的網頁"
+          ]
+        ],
+        [
+          "ztc.org.boundaryCross.serveOthers",
+          [
+            "Let other computers open a page on this one",
+            "让其他电脑也能打开这台电脑上的网页",
+            "讓其他電腦也能打開這台電腦上的網頁"
+          ]
+        ],
+        [
+          "ztc.org.boundaryCross.serveOthersWithTarget",
+          [
+            "Let other computers open a page on this one, with {{detail}}",
+            "用 {{detail}} 让其他电脑也能打开这台电脑上的网页",
+            "用 {{detail}} 讓其他電腦也能打開這台電腦上的網頁"
+          ]
+        ],
+        [
+          "ztc.org.boundaryCross.serveFolderTarget",
+          [
+            "Show the folder {{target}} as a page in the browser; everything in it can be opened there",
+            "把文件夹 {{target}} 当网页在浏览器里打开，里面的文件都能看到",
+            "把資料夾 {{target}} 當網頁在瀏覽器裡打開，裡面的檔案都看得到"
+          ]
+        ],
+        [
+          "ztc.org.boundaryCross.serveFolder",
+          [
+            "Show a folder as a page in the browser",
+            "把一个文件夹当网页在浏览器里打开",
+            "把一個資料夾當網頁在瀏覽器裡打開"
+          ]
+        ],
+        [
           "ztc.org.boundaryCross.secretReadTarget",
           [
             "Read protected sensitive data: {{target}}",
@@ -23205,6 +23271,20 @@
           [
             "ztc.org.boundaryCross.systemChangeTarget",
             "ztc.org.boundaryCross.systemChange"
+          ]
+        ],
+        [
+          "serve_others",
+          [
+            "ztc.org.boundaryCross.serveOthersTarget",
+            "ztc.org.boundaryCross.serveOthers"
+          ]
+        ],
+        [
+          "serve_folder",
+          [
+            "ztc.org.boundaryCross.serveFolderTarget",
+            "ztc.org.boundaryCross.serveFolder"
           ]
         ],
         [

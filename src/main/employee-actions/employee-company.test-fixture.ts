@@ -18,6 +18,7 @@ import { inProcessPelagoOrg } from '../bots/pelago-org/pelago-org-ops'
 import { PelagoOrgStore } from '../bots/pelago-org/pelago-org-store'
 import { decideAndApplyPelagoProposal } from '../bots/pelago-org/pelago-proposal-decision'
 import { initOrcaProfilePaths } from '../orca-profiles/profile-storage-paths'
+import { PelagoDirectBackgroundJobRegistry } from '../pelago-direct/pelago-direct-background-promotion'
 import { createPelagoDirectExecutionGovernanceBridge } from '../pelago-direct/pelago-direct-exec-governance'
 import { PelagoDirectPromptRegistry } from '../pelago-direct/pelago-direct-prompt-registry'
 import { resetSharedFileGuardMemoryForTests } from '../pelago-direct/pelago-direct-shared-file-guard'
@@ -112,6 +113,8 @@ export async function createCompanyBench() {
   /** What an engine that runs its commands itself passes on to its model afterwards. */
   const told: string[] = []
   let turn = 1
+  /** What a chat on Pelago Direct keeps running after its turn. */
+  const jobs = new PelagoDirectBackgroundJobRegistry('chat-alice')
   const contextOf = (who: keyof typeof homes, onOtherEngine: boolean): DirectToolDispatchContext =>
     ({
       sessionId: `chat-${who}`,
@@ -136,7 +139,7 @@ export async function createCompanyBench() {
       secrets: [],
       turnScope: AGENT_JOURNAL_THREAD_SCOPE,
       webAccessPolicy: { enabled: true, allowedDomains: [], blockedDomains: [] },
-      ...(onOtherEngine ? { onOtherEngine: true } : {}),
+      ...(onOtherEngine ? { onOtherEngine: true } : { backgroundJobs: jobs }),
       pelagoDirectCollab: { readGovernancePolicy: async () => policy, executionGovernance: bridge }
     }) as unknown as DirectToolDispatchContext
 
@@ -245,6 +248,7 @@ export async function createCompanyBench() {
     desk,
     sheets,
     told,
+    jobs,
     run,
     tool,
     handOut,
@@ -254,6 +258,8 @@ export async function createCompanyBench() {
     setPolicy: (next: PelagoGovernancePolicy) => void (policy = next),
     setAnswer: (next: typeof answer) => void (answer = next),
     dispose: async () => {
+      jobs.disposeAll()
+      await jobs.awaitSettled()
       resetSharedFileGuardMemoryForTests()
       org.dispose()
       store.dispose()

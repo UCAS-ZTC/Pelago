@@ -60,7 +60,7 @@ export type ExecutionGateResult =
       preCapturedFileTarget?: PreExecutionAuditState['fileTarget']
       scriptPins?: readonly OrdinaryWorkScriptPin[]
     }
-  | { kind: 'deny'; reason: string; reasonFromPerson?: boolean }
+  | { kind: 'deny'; reason: string; reasonFromPerson?: boolean; byPerson?: boolean }
   | { kind: 'interrupted'; message: string }
 
 const EXTERNAL_READ_PATH_ARGS: Readonly<Record<string, string>> = {

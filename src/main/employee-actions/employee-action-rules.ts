@@ -13,6 +13,8 @@ import { countingReason } from '../pelago-direct/pelago-direct-count-command'
 import { ownFileMove } from '../pelago-direct/pelago-direct-own-file-moves'
 import { isPureCalculation, nodeSumRedirectReason } from '../pelago-direct/pelago-direct-pure-calculation'
 import { readOnlyPythonCommandOpens } from '../pelago-direct/pelago-direct-python-fs-check'
+import { handBackWords } from '../pelago-direct/pelago-direct-hand-back-words'
+import { pageServerVerdict } from '../pelago-direct/pelago-direct-page-server-verdict'
 import { type DirectReadScope, pathMatchesAllowedFile } from '../pelago-direct/pelago-direct-plain-read'
 import { publicWebShellRedirectReason } from '../pelago-direct/pelago-direct-public-web-shell'
 import { classifyPelagoBrowserCliWebGate } from '../pelago-direct/pelago-cli-browser-web-gate'
@@ -128,6 +130,10 @@ function judgeCommand(
   const command = action.command.trim()
   const purposeField = action.purpose ? { purpose: action.purpose } : {}
   const asItIs = { answer: 'ask-as-is', label: command, detail: command, command, ...purposeField } as const
+  const server = scope.governancePolicy === 'balanced' ? pageServerVerdict(command, action.cwd, scope) : null
+  if (server?.kind === 'write-again') {
+    return [{ answer: 'refuse', reason: handBackWords({ action: 'exec.shell', command, cwd: action.cwd, argsPreview: command }, scope) }]
+  }
   const shellWrite = allowShellFileWrite ? resolveOwnShellFileWrite(command, action.cwd, scope) : null
   if (shellWrite && (!shellWrite.restCommand || !hasSensitiveCommandScriptContent(command, scope, action.cwd))) {
     const writeVerdicts = judgePaths([shellWrite.path], 'write_file', scope)
@@ -224,7 +230,7 @@ function judgeCommand(
     return folder ? [{ answer: 'pass', opens: [folder] }, ...looksToo] : [asItIs]
   }
   const isElsewhere =
-    action.cwd !== undefined && !isWritableShellWorkingDir(action.cwd, scope)
+    action.cwd !== undefined && (server === null || server.kind === 'ask') && !isWritableShellWorkingDir(action.cwd, scope)
   const shadowedCalc =
     Boolean(scope.extraShadowNames?.length) &&
     ((isPureCalculation(command, scope.launchDirectory, action.cwd) &&
