@@ -17,6 +17,7 @@ import {
 } from '../../pelago-direct/pelago-direct-turn-external-reads'
 import { takeAnswerBehindTurn } from './pelago-delegation-answer-behind-turn'
 import { botNames, orderContextOf } from './pelago-delegation-order'
+import { isNoteForOthers } from './pelago-colleague-task-chat'
 import { buildPelagoDirectivePrompt } from './pelago-delegation-prompts'
 import { PelagoDelegationSupervisor } from './pelago-delegation-supervisor'
 import type { PelagoSupervisorDeps } from './pelago-delegation-supervisor-types'
@@ -264,6 +265,26 @@ describe('a change of an order people are at work on', () => {
     expect(told.notReached.toSorted()).toEqual(['执行处主管', '系统控制部员工'].toSorted())
     // The calling chat judges what it already has back.
     expect(told.message).toContain('主持人串词')
+  })
+
+  it('is what a manager means with a note on work others do, also without naming the task', async () => {
+    const c = company({ ownerIn: 'home-chief' })
+    const plan = c.hand('chief', 'home-chief', 'plan', '主持人串词', null, 'in_progress', 'reading-day')
+    c.hand('chief', 'home-chief', 'exec', '借用清单', null, 'in_progress', 'reading-day')
+    const about = { callerBot: CHIEF, callerSessionId: 'home-chief' }
+    expect(await isNoteForOthers(c.remote, about)).toBe(true)
+    expect(await isNoteForOthers(c.remote, { ...about, delegationId: plan.delegationId })).toBe(true)
+    // Their own task is theirs to note on, and somebody else's order is not.
+    expect(await isNoteForOthers(c.remote, { callerBot: PLAN, callerSessionId: 'task-plan-主持人串词' })).toBe(false)
+    expect(await isNoteForOthers(c.remote, { callerBot: EXEC, callerSessionId: 'home-exec', delegationId: plan.delegationId })).toBe(false)
+
+    await c.supervisor.changeOrder({ ...about, note: '人数变了。' })
+    expect(c.chats()).toEqual(['task-exec-借用清单', 'task-plan-主持人串词'])
+    // With two orders under way it has to be said which.
+    c.sent.length = 0
+    c.hand('chief', 'home-chief', 'exec', '年会', null, 'in_progress', 'party')
+    await expect(c.supervisor.changeOrder({ ...about, note: '人数变了。' })).rejects.toThrow(/Say which task/)
+    expect(c.sent).toEqual([])
   })
 
   it('refuses who has no part in it, what is over, and a change of nothing in particular', async () => {

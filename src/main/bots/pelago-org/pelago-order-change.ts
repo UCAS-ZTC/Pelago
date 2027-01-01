@@ -98,6 +98,18 @@ async function taskMeant(
   const open = (
     await store.listDelegations({ botId: input.callerBot.id, activeOnly: true, limit: 50 })
   ).filter(({ parentDelegationId, assigneeBotId }) => !parentDelegationId || assigneeBotId === input.callerBot.id)
+  const here = input.callerSessionId ? sameChat(input.callerSessionId) : null
+  const handedOut = open.filter(
+    ({ issuerBotId, issuerSessionId }) =>
+      issuerBotId === input.callerBot.id && issuerSessionId !== null && sameChat(issuerSessionId) === here
+  )
+  if (!input.delegationId && handedOut[0]) {
+    // Whoever handed out one order from this chat and names no task can only mean that one.
+    const { tasks } = await wholeOrderOf(store, handedOut[0])
+    if (handedOut.every((one) => tasks.some(({ delegationId }) => delegationId === one.delegationId))) {
+      return handedOut[0]
+    }
+  }
   throw new Error(
     open.length > 0
       ? `Say which task it is about (delegation_id). Open now: ${open

@@ -8,6 +8,7 @@ import {
 import { isOrgAncestor } from '../../../../shared/ztc-bots/pelago-org-tree'
 import { LOOK_AROUND_REFUSAL, REPLY_ONLY_REFUSAL } from '../../../bots/bot-look-around-policy'
 import { botTurnFor } from '../../../bots/bot-turn-for'
+import { isNoteForOthers } from '../../../bots/pelago-org/pelago-colleague-task-chat'
 import {
   isLocalHumanCliCaller,
   resolveCallerBotFromRpc
@@ -139,7 +140,8 @@ export const PELAGO_DELEGATION_QUESTION_METHODS = [
         { requireBot: true }
       )
       try {
-        if (params.tellsEveryone) {
+        const about = { callerBot: callerBot!, callerSessionId: verifiedSessionId, delegationId: params.delegationId }
+        if (params.tellsEveryone || (await isNoteForOthers(context.runtime.pelagoOrg.store(), about))) {
           const told = await context.runtime.pelagoOrg.supervisor.changeOrder({
             callerBot: callerBot!,
             callerSessionId: verifiedSessionId,

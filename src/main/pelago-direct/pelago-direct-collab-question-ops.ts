@@ -4,6 +4,7 @@ import {
   PELAGO_DELEGATION_PROGRESS_NOTE_MAX_CHARS,
   PELAGO_ORDER_CHANGE_NOTE_MAX_CHARS
 } from '../../shared/ztc-bots/pelago-delegation-question-contract'
+import { isNoteForOthers } from '../bots/pelago-org/pelago-colleague-task-chat'
 import type { OrcaRuntimeService } from '../runtime/orca-runtime'
 import {
   optBoundedStr,
@@ -75,7 +76,8 @@ export async function recordCollabDelegationProgress(
   sessionId: string,
   input: { delegationId?: string; note: string; tellsEveryone?: boolean }
 ): Promise<Record<string, unknown>> {
-  if (input.tellsEveryone) {
+  const about = { callerBot, callerSessionId: sessionId, delegationId: input.delegationId }
+  if (input.tellsEveryone || (await isNoteForOthers(runtime.pelagoOrg.store(), about))) {
     const told = await runtime.pelagoOrg.supervisor.changeOrder({
       callerBot,
       callerSessionId: sessionId,

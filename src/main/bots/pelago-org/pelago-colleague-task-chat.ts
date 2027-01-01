@@ -1,6 +1,9 @@
-// Where a message to a colleague belongs: both work on the same order, and the colleague does their part in a chat of
+// Whom a word about shared work is for, and where it belongs.
+//
+// A message to a colleague: both work on the same order, and the colleague does their part in a chat of
 // its own. Their own chat knows nothing of it. "60 people now, not 40", sent there, was answered with "I have no such
 // notice", and the two agreed to keep the old number.
+import type { Bot } from '../../../shared/bot-types'
 import type { PelagoDelegationRecord } from '../../../shared/ztc-bots/pelago-delegation-contract'
 import { sameChat, wholeOrderOf } from './pelago-order-change'
 import type { PelagoOrgRemote } from './pelago-org-ops'
@@ -43,4 +46,22 @@ export async function taskChatOfColleague(
     )
   const chat = chats.find((sessionId) => sessionId !== null && sameChat(sessionId) !== here) ?? null
   return chat && colleague.chatSessionId && isIn(chat, sameChat(colleague.chatSessionId)) ? null : chat
+}
+
+/** A note on work others do can only be meant for them: told "only on your own task", a manager tried five more ways to
+ *  say "60 people now" while the version for 40 was handed in. */
+export async function isNoteForOthers(
+  store: PelagoOrgRemote,
+  { callerBot, callerSessionId, delegationId }: { callerBot: Pick<Bot, 'id'>; callerSessionId?: string; delegationId?: string }
+): Promise<boolean> {
+  if (delegationId) {
+    const record = await store.getDelegation(delegationId)
+    return record !== null && record.assigneeBotId !== callerBot.id && record.issuerBotId === callerBot.id
+  }
+  if (!callerSessionId || (await store.findActiveDelegationBySession(callerSessionId))) {
+    return false
+  }
+  return (await store.listDelegations({ botId: callerBot.id, activeOnly: true, limit: 50 })).some(
+    ({ issuerBotId, issuerSessionId }) => issuerBotId === callerBot.id && isIn(issuerSessionId, sameChat(callerSessionId))
+  )
 }
