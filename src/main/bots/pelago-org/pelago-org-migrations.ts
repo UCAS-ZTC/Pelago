@@ -4,6 +4,7 @@ import { ensureAutomationEmergencyStopMigration } from './pelago-automation-emer
 import { ensureAutomationGuardMigrations } from './pelago-automation-guard-queries'
 import { ensureDelegationFinishedIndex } from './pelago-delegation-finished-queries'
 import { ensureDelegationQuestionMigrations } from './pelago-delegation-question-queries'
+import { ensureOrderNoteMigrations } from './pelago-order-note-queries'
 import { ensurePelagoDelegationColumnMigrations } from './pelago-delegation-shared-files-queries'
 import { PELAGO_DEPARTMENTS_SCHEMA } from './pelago-department-queries'
 import { ensureDepartmentAndGroupMetaMigrations } from './pelago-group-meta-queries'
@@ -24,4 +25,5 @@ export function runPelagoOrgMigrations(conn: SyncDatabase, writeFloor: number): 
   ensureAutomationGuardMigrations(conn)
   ensureAutomationEmergencyStopMigration(conn)
   ensureToolTicketMigrations(conn)
+  ensureOrderNoteMigrations(conn)
 }

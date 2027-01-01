@@ -10,6 +10,7 @@ import {
   deliverPendingAnswersForBot,
   reconcileQuestionsOnStartup
 } from './pelago-delegation-question-lifecycle'
+import { type OrderChangeInput, tellEveryoneOnOrder } from './pelago-order-change'
 import type { PelagoSupervisorDeps } from './pelago-delegation-supervisor-types'
 
 export class PelagoDelegationSupervisorBase {
@@ -50,6 +51,12 @@ export class PelagoDelegationSupervisorBase {
     this.withKeyLock(
       input.delegationId ? `del:${input.delegationId}` : `prog:${input.callerBot.id}`,
       () => recordDelegationProgress(this.deps, this.now(), input)
+    )
+
+  /** A change of an order people are already at work on: saved with it and told to all of them at once. */
+  changeOrder = (input: OrderChangeInput) =>
+    this.withKeyLock(`change:${input.callerBot.id}`, () =>
+      tellEveryoneOnOrder(this.deps, this.now(), input)
     )
 
   reconcileQuestionsOnStartup = (now = this.now()) =>

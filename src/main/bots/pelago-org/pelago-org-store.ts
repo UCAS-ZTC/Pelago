@@ -64,9 +64,10 @@ import { listDelegationsKeysetRows, type PelagoDelegationsKeysetFilter } from '.
 import { queryBriefingFinishedDelegationsRow, type PelagoBriefingDelegationsFilter } from './pelago-delegation-finished-queries'
 import { readDelegationStateRows, readOwnerWaitingRow, readTaskTallyRows, type OwnerWaitingFilter } from './pelago-owner-waiting-queries'
 import * as toolTicketQ from './pelago-tool-ticket-queries'
+import { listOrderNoteRows, type OrderNote, saveOrderNoteRow } from './pelago-order-note-queries'
 import { runPelagoOrgMigrations } from './pelago-org-migrations'
 
-export const PELAGO_ORG_SCHEMA_VERSION = 13
+export const PELAGO_ORG_SCHEMA_VERSION = 14
 export const PELAGO_ORG_WRITE_FLOOR = 5
 
 const ORG_PRUNE_EVERY_WRITES = 100
@@ -308,8 +309,7 @@ export class PelagoOrgStore {
     this.write(() => emergencyStopQ.writeAutomationEmergencyStopRow(this.db, input, now))
   setAutomationEmergencyStopReplaying = (replaying: boolean, now = Date.now()) =>
     this.write(() => emergencyStopQ.setAutomationEmergencyStopReplayingRow(this.db, replaying, now))
-  listPendingDeferredEventsByReasonPrefix = (reasonPrefix: string) =>
-    emergencyStopQ.listPendingDeferredEventsByReasonPrefixRow(this.db, reasonPrefix)
+  listPendingDeferredEventsByReasonPrefix = (reasonPrefix: string) => emergencyStopQ.listPendingDeferredEventsByReasonPrefixRow(this.db, reasonPrefix)
   markDeferredEventsReplayedByIds = (ids: readonly number[], now = Date.now()) =>
     this.write(() => emergencyStopQ.markDeferredEventsReplayedByIdsRow(this.db, ids, now))
   saveToolTicket = (row: Parameters<typeof toolTicketQ.saveToolTicketRow>[1]) => this.write(() => toolTicketQ.saveToolTicketRow(this.db, row))
@@ -319,4 +319,6 @@ export class PelagoOrgStore {
   findToolEntranceKey = (keyHash: string) => toolTicketQ.findToolEntranceKeyRow(this.db, keyHash)
   readToolEntranceTold = (sessionId: string) => toolTicketQ.readToolEntranceToldRow(this.db, sessionId)
   saveToolEntranceTold = (sessionId: string, told: string) => this.write(() => toolTicketQ.saveToolEntranceToldRow(this.db, sessionId, told))
+  saveOrderNote = (rootIds: readonly string[], note: OrderNote) => this.write(() => saveOrderNoteRow(this.db, rootIds, note))
+  listOrderNotes = (rootIds: readonly string[]) => listOrderNoteRows(this.db, rootIds)
 }

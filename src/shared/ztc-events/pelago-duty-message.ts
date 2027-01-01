@@ -85,7 +85,12 @@ const claims = (events: readonly ZtcEventEnvelope[], cli: string): string =>
     .join(', ')
 
 /** Short on purpose: who they are, whom they report to and what they may do stands in their instructions already. */
-function whatToDo(role: DutyRole, events: readonly ZtcEventEnvelope[], cli: string): string {
+function whatToDo(
+  role: DutyRole,
+  events: readonly ZtcEventEnvelope[],
+  cli: string,
+  internal: boolean
+): string {
   const quiet = 'If nothing is left for anyone to know, end with NO_REPLY.'
   if (role === 'own') {
     const ids = [
@@ -101,7 +106,11 @@ function whatToDo(role: DutyRole, events: readonly ZtcEventEnvelope[], cli: stri
       .join(', ')}; if its time has passed, leave it. ${quiet}`
   }
   return role === 'people'
-    ? `You are responsible for the people named here. Judge what each matter needs and see that it gets done: hand it out again, give it to somebody else, or remove what stopped it. What is known is above; the schedule itself goes on as planned. Go to the owner only for what only they can decide. ${quiet}`
+    ? `You are responsible for the people named here. Judge what each matter needs and see that it gets done: hand it out again, give it to somebody else, or remove what stopped it. What is known is above; the schedule itself goes on as planned. ${
+        internal
+          ? 'What only the owner can decide, pass up to your own manager (`delegation_escalate`): the owner does not read this chat.'
+          : 'Go to the owner only for what only they can decide.'
+      } ${quiet}`
     : `Nobody looks after such events yet. Judge whether it matters. If it does, deal with it or hand it to whoever it suits. If more of the kind will come, say once who takes them: ${claims(events, cli)}. Put only what is special about this kind into the prompt, in one sentence: they get the event with it and know their own rules. ${quiet}`
 }
 
@@ -136,7 +145,7 @@ export function dutyMessage(input: {
     `[Pelago Duty${input.internal ? ' \u00b7 Internal' : ''} \u00b7 ${role}${names.length > 0 ? ` \u00b7 ${names.join(', ')}` : ''}]`,
     fenceQuotedText(lines.join('\n')),
     '',
-    whatToDo(role, events, cli)
+    whatToDo(role, events, cli, input.internal === true)
   ].join('\n')
 }
 

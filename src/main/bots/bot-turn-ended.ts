@@ -31,6 +31,7 @@ import { noteBotGroupMemberReply } from './bot-group-latest'
 import { emitBotTurnEndedToZtcEvents } from './ztc-events/ztc-event-producers'
 import { changeModelAfterTurn } from './pelago-model-routing/pelago-session-model-stand-in'
 import { toolEntranceTurnEnded } from '../pelago-tools/entrance/tool-entrance-runtime'
+import { withWorkElsewhere } from './pelago-org/pelago-work-elsewhere-note'
 import { flushPendingModelSubrunWakesForSession } from './pelago-model-routing/pelago-model-subrun-wake'
 import {
   ensurePelagoModelRuntimeHooks,
@@ -222,7 +223,7 @@ export function botSessionHooks(runtime: OrcaRuntimeService): BotSessionHooks {
         ])
       ),
     // Like the recent chats: a failed or stalled read means no note this turn, never a held message.
-    unansweredQuestionNote: async (sessionId, botId, { automationRun }, clientMessageId) => {
+    unansweredQuestionNote: withWorkElsewhere(runtime, async (sessionId, botId, { automationRun }, clientMessageId) => {
       const [unanswered, work] = await Promise.all([
         automationRun
           ? null
@@ -277,7 +278,7 @@ export function botSessionHooks(runtime: OrcaRuntimeService): BotSessionHooks {
             }
           }
         : null
-    },
+    }),
     chatsOf: async (bot, sessionId) => {
       const { readBotChats } = await import('../runtime/rpc/methods/bots-chats')
       return readBotChats(runtime, bot, sessionId, true)

@@ -71,6 +71,8 @@ export function buildQuestionRuntimeDeps(runtime: () => OrcaRuntimeService) {
       prompt: string,
       routing?: Parameters<typeof sendWorkMessageToBot>[4]
     ) => sendWorkMessageToBot(runtime(), bot, sessionId, prompt, routing),
+    ownerWordsOfTurn: async (sessionId: string) =>
+      (await import('./pelago-owner-words-of-turn')).ownerWordsOfTurn(runtime(), sessionId),
     hasSession: (sessionId: string) => hasPersistedOrOpenSession(sessionId),
     // Whether it works on a turn now. An agent whose program is merely open (`agentRunning`) is waiting for the answer.
     isTurnRunning: (sessionId: string) =>

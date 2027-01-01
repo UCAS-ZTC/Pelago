@@ -112,8 +112,11 @@ export type PelagoSupervisorDeps = {
       messageId?: string
       delivery?: 'queue' | 'now'
       readExternalContent?: boolean
+      source?: string
     }
   ) => Promise<{ sessionId: string; delivered: boolean }>
+  /** What the owner said in the turn this chat is in now, word for word; null when it is not the owner's turn. */
+  ownerWordsOfTurn?: (sessionId: string) => Promise<string | null>
   hasSession?: (sessionId: string) => boolean
   isTurnRunning?: (sessionId: string) => boolean
   findActivePipelineStepBySession?: (

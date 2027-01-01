@@ -56,6 +56,7 @@ export async function sendQuestionMessage(
     messageId?: string
     delivery?: 'queue' | 'now'
     readExternalContent?: boolean
+    source?: string
   }
 ): Promise<{ sessionId: string | null; delivered: boolean }> {
   if (deps.deliverWorkMessage) {

@@ -139,6 +139,15 @@ export const PELAGO_DELEGATION_QUESTION_METHODS = [
         { requireBot: true }
       )
       try {
+        if (params.tellsEveryone) {
+          const told = await context.runtime.pelagoOrg.supervisor.changeOrder({
+            callerBot: callerBot!,
+            callerSessionId: verifiedSessionId,
+            delegationId: params.delegationId,
+            note: params.note
+          })
+          return { ok: true, ...told }
+        }
         const delegation = await context.runtime.pelagoOrg.supervisor.recordProgress({
           callerBot: callerBot!,
           callerSessionId: verifiedSessionId,

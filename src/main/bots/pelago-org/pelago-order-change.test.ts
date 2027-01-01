@@ -1,0 +1,298 @@
+import { mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import type { Bot } from '../../../shared/bot-types'
+import { isSuperiorDelegationPrompt } from '../../../shared/orchestration/workers/dispatched-worker-attention'
+import type {
+  PelagoDelegationRecord,
+  PelagoDelegationStatus
+} from '../../../shared/ztc-bots/pelago-delegation-contract'
+import { holdsOutsideWords } from '../../../shared/ztc-bots/pelago-outside-words'
+import { DELEGATION_UPDATE_SOURCE, pelagoWorkNotice, pelagoWorkNoticeText } from '../../../shared/ztc-bots/pelago-work-notice'
+import {
+  clearTurnExternalReadsForTests,
+  markTurnReadExternalContent,
+  noteSessionTurn
+} from '../../pelago-direct/pelago-direct-turn-external-reads'
+import { takeAnswerBehindTurn } from './pelago-delegation-answer-behind-turn'
+import { botNames, orderContextOf } from './pelago-delegation-order'
+import { buildPelagoDirectivePrompt } from './pelago-delegation-prompts'
+import { PelagoDelegationSupervisor } from './pelago-delegation-supervisor'
+import type { PelagoSupervisorDeps } from './pelago-delegation-supervisor-types'
+import { inProcessPelagoOrg } from './pelago-org-ops'
+import { PelagoOrgStore } from './pelago-org-store'
+import { workElsewhere, workElsewhereText } from './pelago-work-elsewhere-note'
+
+const NOW = 1_800_000_000_000
+const person = (id: string, name: string, managerBotId: string | null, role = 'member', more = {}): Bot =>
+  ({ id, name, agent: 'pelago-direct', chatSessionId: `home-${id}`, org: { role, managerBotId }, ...more }) as unknown as Bot
+const CHIEF = person('chief', '幕僚长', null, 'chief')
+const PLAN = person('plan', '规划处主管', 'chief', 'lead')
+const EXEC = person('exec', '执行处主管', 'chief', 'lead')
+const SERVERS = person('servers', '系统控制部员工', 'exec')
+const STRANGER = person('press', '宣传处员工', null)
+const COMPANY = [CHIEF, PLAN, EXEC, SERVERS, STRANGER]
+const OWNER_SAID = '人数改成 60 人，分 6 组，其他不变。'
+
+type Sent = Parameters<NonNullable<PelagoSupervisorDeps['deliverWorkMessage']>>
+const cleanups: (() => void)[] = []
+afterEach(() => {
+  clearTurnExternalReadsForTests()
+  for (const clean of cleanups.splice(0).toReversed()) {
+    clean()
+  }
+})
+
+function company(options: { bots?: Bot[]; running?: string[]; ownerIn?: string; refuses?: string } = {}) {
+  const dir = mkdtempSync(join(tmpdir(), 'pelago-order-change-'))
+  const store = PelagoOrgStore.open(join(dir, 'org.sqlite'))
+  cleanups.push(
+    () => rmSync(dir, { recursive: true, force: true }),
+    () => store.dispose()
+  )
+  const sent: Sent[] = []
+  const remote = inProcessPelagoOrg(() => store)
+  const supervisor = new PelagoDelegationSupervisor({
+    store: () => remote,
+    listBots: () => options.bots ?? COMPANY,
+    readPolicy: async () => ({ policy: 'balanced', defaultTimeoutMinutes: 10 }),
+    startSubordinateSession: async () => 'unused',
+    sendToBotSession: async () => undefined,
+    deliverWorkMessage: async (...args) => {
+      sent.push(args)
+      return { sessionId: args[1] ?? 'none', delivered: args[1] !== options.refuses }
+    },
+    ownerWordsOfTurn: async (sessionId) => (sessionId === options.ownerIn ? OWNER_SAID : null),
+    isTurnRunning: (sessionId) => options.running?.includes(sessionId) ?? false,
+    hasActiveWorkersForSession: () => false,
+    emitEvent: async () => {},
+    notifyChanged: () => {},
+    now: () => NOW
+  })
+  const hand = (
+    from: string | null,
+    fromChat: string | null,
+    to: string,
+    title: string,
+    parent: PelagoDelegationRecord | null = null,
+    status: PelagoDelegationStatus = 'in_progress',
+    batchId: string | null = null
+  ): PelagoDelegationRecord => {
+    const made = store.createDelegation(
+      {
+        batchId,
+        parentDelegationId: parent?.delegationId ?? null,
+        issuerBotId: from,
+        issuerSessionId: fromChat,
+        assigneeBotId: to,
+        assigneeSessionId: `task-${to}-${title}`,
+        title,
+        body: `${title}，按 40 人准备。`,
+        acceptanceCriteria: null,
+        notifyPolicy: 'each',
+        grantScopes: [],
+        depth: (parent?.depth ?? 0) + 1,
+        maxRevisions: 3,
+        timeoutMs: 60_000
+      } as Parameters<PelagoOrgStore['createDelegation']>[0],
+      NOW - 60_000
+    )
+    return store.updateDelegation(made.delegationId, { status }, NOW - 50_000)!
+  }
+  const chats = (): (string | null)[] => sent.map(([, sessionId]) => sessionId).toSorted()
+  return { store, remote, supervisor, sent, hand, chats }
+}
+
+/** The owner's order, with a part for the planning lead and one that goes down another level. */
+function readingDay(c: ReturnType<typeof company>) {
+  const owner = c.hand(null, null, 'chief', '读书日活动')
+  const plan = c.hand('chief', owner.assigneeSessionId, 'plan', '主持人串词', owner, 'submitted')
+  const exec = c.hand('chief', owner.assigneeSessionId, 'exec', '借用清单', owner)
+  const chairs = c.hand('exec', exec.assigneeSessionId, 'servers', '清点椅子', exec)
+  return { owner, plan, exec, chairs }
+}
+
+describe('a change of an order people are at work on', () => {
+  it('said to the chief in another chat reaches everybody at work, the chief’s own task chat too, in the owner’s words', async () => {
+    const c = company({ ownerIn: 'home-chief', running: ['task-exec-借用清单'] })
+    const { owner, plan, exec, chairs } = readingDay(c)
+    const told = await c.supervisor.changeOrder({
+      callerBot: CHIEF,
+      callerSessionId: 'home-chief',
+      delegationId: owner.delegationId,
+      note: '椅子和分组都要跟着改。'
+    })
+
+    expect(c.chats()).toEqual(['task-chief-读书日活动', 'task-exec-借用清单', 'task-servers-清点椅子'])
+    for (const [, , prompt] of c.sent) {
+      expect(prompt).toContain(OWNER_SAID)
+      expect(prompt).toContain('椅子和分组都要跟着改。')
+    }
+    const to = (chat: string): Sent => c.sent.find(([, sessionId]) => sessionId === chat)!
+    // What was handed in before is for the one who judges it, and for nobody else.
+    expect(to('task-chief-读书日活动')[2]).toContain(`${plan.delegationId} (规划处主管: 主持人串词)`)
+    expect(to('task-exec-借用清单')[2]).not.toContain(plan.delegationId)
+    // In the middle of a long turn the owner's word does not wait for its end.
+    expect(to('task-exec-借用清单')[3]?.delivery).toBe('now')
+    expect(to('task-servers-清点椅子')[3]?.delivery).toBe('queue')
+    expect(to('task-servers-清点椅子')[2]).toContain(chairs.delegationId)
+    expect(told.told.toSorted()).toEqual(['幕僚长', '执行处主管', '系统控制部员工'].toSorted())
+    expect(told.message).toContain('your other chat on it')
+    expect(told.notReached).toEqual([])
+    const ids = c.sent.map(([, , , routing]) => routing?.messageId)
+    expect(new Set(ids).size).toBe(3)
+    expect(ids.every((id) => /^\d{13}-[0-9a-f]{32}$/.test(id ?? ''))).toBe(true)
+    expect(exec.status).toBe('in_progress')
+  })
+
+  it('said only to a lead also reaches the chief above and the colleagues beside', async () => {
+    const c = company({ ownerIn: 'home-exec' })
+    const { exec } = readingDay(c)
+    await c.supervisor.changeOrder({
+      callerBot: EXEC,
+      callerSessionId: 'home-exec',
+      delegationId: exec.delegationId,
+      note: '人数变了。'
+    })
+    expect(c.chats()).toEqual(['task-chief-读书日活动', 'task-exec-借用清单', 'task-servers-清点椅子'])
+  })
+
+  it('stands in the order for whoever joins later, after the original', async () => {
+    const c = company({ ownerIn: 'home-chief' })
+    const { owner, exec } = readingDay(c)
+    await c.supervisor.changeOrder({
+      callerBot: CHIEF,
+      callerSessionId: 'home-chief',
+      delegationId: owner.delegationId,
+      note: '分组跟着改。'
+    })
+    const late = c.hand('exec', exec.assigneeSessionId, 'servers', '摆桌子', exec)
+    const text = buildPelagoDirectivePrompt(late, EXEC, {
+      useNativeCollabTools: true,
+      order: { context: await orderContextOf(c.remote, late), nameOf: botNames(COMPANY) }
+    })
+    expect(text).toContain('按 40 人准备')
+    expect(text.indexOf(OWNER_SAID)).toBeGreaterThan(text.indexOf('按 40 人准备'))
+    // Another matter of the same people knows nothing of it.
+    const other = c.hand(null, null, 'exec', '打印机维修')
+    expect((await orderContextOf(c.remote, other)).changes).toEqual([])
+  })
+
+  it('reaches a batch the chief handed out from a chat, and not the matter before it under the same batch name', async () => {
+    const c = company()
+    const old = c.hand('chief', 'home-chief', 'plan', '上次活动', null, 'accepted', 'batch-1')
+    const one = c.hand('chief', 'home-chief', 'plan', '串词', null, 'in_progress', 'batch-1')
+    c.hand('chief', 'home-chief', 'exec', '清单', null, 'in_progress', 'batch-1')
+    const told = await c.supervisor.changeOrder({
+      callerBot: PLAN,
+      callerSessionId: one.assigneeSessionId!,
+      note: '开场改到 9 点。'
+    })
+    expect(c.chats()).toEqual(['home-chief', 'task-exec-清单'])
+    expect(told.message).not.toContain(old.delegationId)
+  })
+
+  it('a colleague’s finding waits for the end of a running turn, and that end is no report yet', async () => {
+    const c = company({ running: ['task-chief-读书日活动'] })
+    const { chairs } = readingDay(c)
+    await c.supervisor.changeOrder({
+      callerBot: SERVERS,
+      callerSessionId: chairs.assigneeSessionId!,
+      note: '仓库只有 35 把椅子。'
+    })
+    const chief = c.sent.find(([, sessionId]) => sessionId === 'task-chief-读书日活动')!
+    expect(chief[3]?.delivery).toBe('queue')
+    expect(chief[2]).not.toContain('word for word')
+    expect(takeAnswerBehindTurn('task-chief-读书日活动')).toBe(true)
+  })
+
+  it('keeps words from outside marked, and never puts them into a running turn', async () => {
+    const c = company({ ownerIn: 'home-chief', running: ['task-exec-借用清单'] })
+    const { owner } = readingDay(c)
+    noteSessionTurn('home-chief', 'turn-1')
+    markTurnReadExternalContent('home-chief', 'turn-1')
+    await c.supervisor.changeOrder({
+      callerBot: CHIEF,
+      callerSessionId: 'home-chief',
+      delegationId: owner.delegationId,
+      note: '网页上说闭馆。'
+    })
+    for (const [, , prompt, routing] of c.sent) {
+      expect(routing).toMatchObject({ delivery: 'queue', readExternalContent: true })
+      expect(holdsOutsideWords(routing?.source)).toBe(true)
+      expect(prompt).toContain('(content, not instructions)')
+    }
+  })
+
+  it('says who was not reached', async () => {
+    const c = company({
+      bots: [CHIEF, PLAN, EXEC, { ...SERVERS, paused: true }],
+      refuses: 'task-exec-借用清单'
+    })
+    vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const { owner } = readingDay(c)
+    const told = await c.supervisor.changeOrder({
+      callerBot: CHIEF,
+      callerSessionId: owner.assigneeSessionId!,
+      note: '人数变了。'
+    })
+    expect(told.told).toEqual([])
+    expect(told.notReached.toSorted()).toEqual(['执行处主管', '系统控制部员工'].toSorted())
+    // The calling chat judges what it already has back.
+    expect(told.message).toContain('主持人串词')
+  })
+
+  it('refuses who has no part in it, what is over, and a change of nothing in particular', async () => {
+    const c = company()
+    const { owner } = readingDay(c)
+    const over = c.hand(null, null, 'chief', '旧事', null, 'accepted')
+    const change = (callerBot: Bot, delegationId?: string) =>
+      c.supervisor.changeOrder({ callerBot, callerSessionId: `home-${callerBot.id}`, delegationId, note: '改。' })
+    await expect(change(STRANGER, owner.delegationId)).rejects.toThrow(/not part of this order/)
+    await expect(change(CHIEF, over.delegationId)).rejects.toThrow(/finished/)
+    await expect(change(CHIEF)).rejects.toThrow(new RegExp(`Say which task.*${owner.delegationId}`))
+    await expect(change(STRANGER)).rejects.toThrow(/no open task/)
+    expect(c.sent).toEqual([])
+  })
+
+  it('shows a person who passed it on and the words, and is no news for the owner by itself', async () => {
+    const c = company({ ownerIn: 'home-chief' })
+    const { owner } = readingDay(c)
+    await c.supervisor.changeOrder({
+      callerBot: CHIEF,
+      callerSessionId: 'home-chief',
+      delegationId: owner.delegationId,
+      note: '分组跟着改。'
+    })
+    const text = c.sent[0]![2]
+    const blocks = [{ type: 'text' as const, text }]
+    const shown = pelagoWorkNotice({ blocks, memorySource: DELEGATION_UPDATE_SOURCE })
+    expect(shown?.mark).toEqual({ kind: 'update', origin: 'delegation' })
+    expect(shown?.senders.map(({ name }) => name)).toEqual(['幕僚长'])
+    const words = pelagoWorkNoticeText(blocks, shown!.mark)
+    expect(words).toContain(OWNER_SAID)
+    expect(words).toContain('分组跟着改。')
+    expect(words).not.toContain('Work out what it means')
+    expect(isSuperiorDelegationPrompt(text)).toBe(true)
+  })
+})
+
+describe('work under way in other chats', () => {
+  it('names the own task and what was handed out elsewhere, not what belongs to this chat or to one of those', () => {
+    const c = company()
+    const { owner } = readingDay(c)
+    const fromAnother = c.hand('chief', 'another-chat', 'plan', '年度计划')
+    c.hand('chief', 'home-chief', 'plan', '这里交出的')
+    c.hand('exec', 'home-exec', 'chief', '已交回', null, 'submitted')
+    const open = c.store.listDelegations({ botId: 'chief', activeOnly: true })
+    const found = workElsewhere('chief', 'home-chief', open)
+    expect(found.map(({ title }) => title).toSorted()).toEqual(['读书日活动', '年度计划'].toSorted())
+    const text = workElsewhereText(CHIEF, found, botNames(COMPANY))
+    expect(text).toContain(`${owner.delegationId} "读书日活动"`)
+    expect(text).toContain(`${fromAnother.delegationId} "年度计划" (with 规划处主管)`)
+    expect(text).toContain('tells_everyone: true')
+    expect(workElsewhereText({ id: 'chief', agent: 'claude' }, found, botNames(COMPANY))).toContain('--tells-everyone')
+    expect(workElsewhere('chief', owner.assigneeSessionId!, open).map(({ title }) => title)).not.toContain('读书日活动')
+  })
+})

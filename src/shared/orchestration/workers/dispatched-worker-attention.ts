@@ -34,7 +34,7 @@ const DELEGATION_ORIGIN_RE = /\bFrom:\s*(\S[^\]]*)$/i
 const BATCH_INTERIM_REVIEW_HEADER_RE = /^\[Pelago Batch (?:Interim Review|Incomplete)\b/i
 /** Superior wakes tagged `Internal` belong to a manager who itself reports to another bot. */
 const INTERNAL_SUPERIOR_WAKE_HEADER_RE =
-  /^\[Pelago (?:Delegation (?:REPORTED|AUTO_CAPTURED|FAILED|STALLED|ESCALATED)|Auto-Captured Report|Corrected Report|Late Batch Recovery|Review Reminder|Review Escalation|Batch Complete|Batch Fail-Fast Aborted|Batch Incomplete|Escalation|Duty)\b[^\]\r\n]*\u00b7\s*Internal\b/i
+  /^\[Pelago (?:Delegation (?:REPORTED|AUTO_CAPTURED|FAILED|STALLED|ESCALATED)|Auto-Captured Report|Corrected Report|Late Batch Recovery|Review Reminder|Review Escalation|Batch Complete|Batch Fail-Fast Aborted|Batch Incomplete|Escalation|Duty|Change)\b[^\]\r\n]*\u00b7\s*Internal\b/i
 
 /**
  * True when a chat prompt is a delegation turn a superior bot sent, an employee's request to its manager,

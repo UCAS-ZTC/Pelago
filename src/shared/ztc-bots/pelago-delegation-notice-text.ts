@@ -204,6 +204,17 @@ export function readDelegationNotice(text: string): PelagoNoticeText | null {
       ...readBatch(lines)
     }
   }
+  if (head === 'Change') {
+    const title = valueOf(lines, 'Task')
+    const first = nextFence(lines, 1)
+    // The owner's words, when there are any, stand before those of the one who passed them on.
+    const second = first ? nextFence(lines, first.next) : null
+    return {
+      kind: 'update',
+      names: originName(rest.find((part) => part.startsWith('From: '))),
+      text: paragraphs(title ? boldLine(title) : '', first?.text ?? '', second?.text ?? '')
+    }
+  }
   if (head === 'Batch Incomplete') {
     // Only the batch and its count: the sentence below is for the agent, in English.
     const count = rest.find((part) => part.endsWith(' dispatched'))?.replace(/ dispatched$/, '')
