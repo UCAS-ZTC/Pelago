@@ -6,7 +6,7 @@ export const UNDO_FILE_CHANGE_CARD = {
   group: 'core' as const,
   model: {
     description:
-      'Undo changes to a file and restore the real earlier bytes from Pelago snapshot storage. Use this whenever the owner asks to undo, revert, restore, or go back to a previous version instead of manually editing text back. Without extra options, restores the file to before the latest owner message batch in this chat. Called again it goes one step further back; redo: true brings back what was undone. Pass steps to revert the last N changes, list: true to view undoable changes, or even_if_changed: true ONLY after the owner explicitly agrees to overwrite a later edit.',
+      'Undo changes to a file and restore the real earlier bytes from Pelago snapshot storage. Use this whenever the owner asks to undo, revert, restore, or go back to a previous version instead of manually editing text back. Without extra options, restores the file to before the latest owner message batch in this chat; changes of this same turn go back one at a time. Called again it goes one step further back; redo: true brings back what was undone. Pass steps to revert the last N changes, list: true to view undoable changes, or even_if_changed: true ONLY after the owner explicitly agrees to overwrite a later edit.',
     compactDescription:
       'Undo changes to a file and restore the real earlier bytes from Pelago snapshots instead of manually editing text back. Default undoes the latest owner-message batch; pass steps (N), list: true, or even_if_changed: true (only after owner agrees to overwrite a later edit).',
     inputSchema: {
@@ -20,7 +20,7 @@ export const UNDO_FILE_CHANGE_CARD = {
         steps: {
           type: 'integer',
           description:
-            'Optional number of recent changes to undo (>= 1). Omit to undo the latest owner-message batch.'
+            'Optional number of recent changes to undo (>= 1). Omit to undo the latest owner-message batch, or the last change if you made it in this turn.'
         },
         list: {
           type: 'boolean',

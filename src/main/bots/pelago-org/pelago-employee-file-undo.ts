@@ -291,7 +291,8 @@ export async function executeEmployeeFileUndo(
 
   const backupNote =
     backups.length > 0 ? ` Backed up the previous version first (${backups.join(', ')}).` : ''
-  const redoNote = ` To bring back what was undone, use ${redoFlagHint(input.invokedViaEmployeeCli)}.`
+  const leftNote = plan.leftInTurn > 0 ? ` Earlier changes of this same turn stay (${plan.leftInTurn}); undo again to go further back.` : ''
+  const redoNote = `${leftNote} To bring back what was undone, use ${redoFlagHint(input.invokedViaEmployeeCli)}.`
   const count = plan.selectedBatch.filter((entry) => input.redo === true || entry.after.isUndo !== true).length
   const countWords = `${count} change${count === 1 ? '' : 's'}`
 

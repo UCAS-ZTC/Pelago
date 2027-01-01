@@ -4,6 +4,7 @@ import { basename } from 'node:path'
 import { isDescendantOrEqual } from '../../filesystem/local-file-io/filesystem-path-containment'
 import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
 import { windowsFsPath } from '../../wsl/filesystem/wsl-unc-drive-fs-path'
+import { changesInForce } from './pelago-employee-file-undo-active'
 import {
   createOwnershipClassifier,
   detectLiveMismatch,
@@ -51,6 +52,8 @@ export type UndoExecutionPlan =
       hasConflict: boolean
       conflictSummary: string | null
       pairedMovePeer?: ParsedFileAudit
+      /** Earlier changes of this same turn that stay when no number of steps was given. */
+      leftInTurn: number
     }
 
 const reply = (text: string, isError: boolean): UndoExecutionPlan => ({
@@ -112,7 +115,8 @@ export async function planEmployeeFileUndo(
     }
   }
 
-  const activeAudits = fileAudits.filter((a) => a.record.rolledBackAt === null)
+  const inForce = changesInForce(decoded)
+  const activeAudits = fileAudits.filter((a) => inForce.includes(a))
   const headIdx = activeAudits.findIndex((a) => isEligibleOwnership(a.ownership))
   if (headIdx === -1) {
     const latestOther = activeAudits[0]
@@ -162,7 +166,8 @@ export async function planEmployeeFileUndo(
         eligibleChain,
         newerConflicting,
         live,
-        botName: input.botName
+        botName: input.botName,
+        turnId: input.turnId
       }),
       false
     )
@@ -202,9 +207,14 @@ export async function planEmployeeFileUndo(
         ? eligibleChain.slice(0, input.steps)
         : [
             ...eligibleChain.slice(0, alreadyUndone),
-            ...selectDefaultUndoBatch(eligibleChain.slice(alreadyUndone))
+            ...selectDefaultUndoBatch(eligibleChain.slice(alreadyUndone), input.turnId)
           ]
   const targetAudit = selectedBatch.at(-1)!
+  const rest = eligibleChain.slice(selectedBatch.length)
+  const leftInTurn =
+    input.redo !== true && input.steps === undefined && rest[0]?.after.turnId === input.turnId && rest.length > 0
+      ? selectDefaultUndoBatch(rest).length
+      : 0
 
   const conflictReasons: string[] = []
   if (newerConflicting.length > 0) {
@@ -259,7 +269,7 @@ export async function planEmployeeFileUndo(
 
   const pairedMovePeer =
     selectedBatch.filter((entry) => input.redo === true || entry.after.isUndo !== true).length === 1
-      ? findPairedMovePeerAudit(decoded, targetAudit)
+      ? findPairedMovePeerAudit(inForce, targetAudit)
       : undefined
   return {
     kind: 'restore',
@@ -270,6 +280,7 @@ export async function planEmployeeFileUndo(
     live,
     hasConflict: conflictSummary !== null,
     conflictSummary,
+    leftInTurn,
     ...(pairedMovePeer ? { pairedMovePeer } : {})
   }
 }

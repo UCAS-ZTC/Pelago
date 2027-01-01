@@ -212,7 +212,12 @@ export function detectLiveMismatch(audit: ParsedFileAudit, live: LiveFileCheck):
   return null
 }
 
-export function selectDefaultUndoBatch(eligibleChain: readonly ParsedFileAudit[]): ParsedFileAudit[] {
+/** What undo takes back when no number is given: the whole batch of an earlier turn, which is what "undo that" means.
+ *  Within the turn that made the changes the employee goes back one at a time: it may want its version before last. */
+export function selectDefaultUndoBatch(
+  eligibleChain: readonly ParsedFileAudit[],
+  currentTurnId?: string
+): ParsedFileAudit[] {
   const head = eligibleChain[0]!
   if (head.ownership.kind === 'subordinate_delegation') {
     const rootDel = head.ownership.rootDelegationId
@@ -228,7 +233,7 @@ export function selectDefaultUndoBatch(eligibleChain: readonly ParsedFileAudit[]
     return batch
   }
   const { turnId, sessionId } = head.after
-  if (!turnId) {
+  if (!turnId || (turnId === currentTurnId && head.ownership.kind === 'self')) {
     return [head]
   }
   const batch: ParsedFileAudit[] = [head]
@@ -253,8 +258,9 @@ export async function formatUndoHistoryList(input: {
   newerConflicting: readonly ParsedFileAudit[]
   live: LiveFileCheck
   botName?: string
+  turnId?: string
 }): Promise<string> {
-  const defaultBatchCount = selectDefaultUndoBatch(input.eligibleChain).length
+  const defaultBatchCount = selectDefaultUndoBatch(input.eligibleChain, input.turnId).length
   const lines: string[] = [`Undoable changes for ${input.displayPath} (newest first):`]
   if (input.newerConflicting.length > 0) {
     const top = input.newerConflicting[0]!
@@ -292,15 +298,14 @@ export async function formatUndoHistoryList(input: {
 }
 
 export function findPairedMovePeerAudit(
-  decoded: readonly ParsedFileAudit[],
+  inForce: readonly ParsedFileAudit[],
   targetAudit: ParsedFileAudit
 ): ParsedFileAudit | undefined {
   if (!targetAudit.after.movePeerPath || !targetAudit.after.callId) {
     return undefined
   }
-  return decoded.find(
+  return inForce.find(
     (a) =>
-      a.record.rolledBackAt === null &&
       a.record.auditId !== targetAudit.record.auditId &&
       a.after.callId === targetAudit.after.callId &&
       sameNormalizedPath(a.canonicalPath, targetAudit.after.movePeerPath!) &&

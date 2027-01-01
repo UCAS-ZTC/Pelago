@@ -50,7 +50,7 @@
     },
     "undoFileTool": {
       "name": "undo_file_change",
-      "description": "Undo changes to a file and restore the real earlier bytes from Pelago snapshot storage. Use this whenever the owner asks to undo, revert, restore, or go back to a previous version instead of manually editing text back. Without extra options, restores the file to before the latest owner message batch in this chat. Called again it goes one step further back; redo: true brings back what was undone. Pass steps to revert the last N changes, list: true to view undoable changes, or even_if_changed: true ONLY after the owner explicitly agrees to overwrite a later edit.",
+      "description": "Undo changes to a file and restore the real earlier bytes from Pelago snapshot storage. Use this whenever the owner asks to undo, revert, restore, or go back to a previous version instead of manually editing text back. Without extra options, restores the file to before the latest owner message batch in this chat; changes of this same turn go back one at a time. Called again it goes one step further back; redo: true brings back what was undone. Pass steps to revert the last N changes, list: true to view undoable changes, or even_if_changed: true ONLY after the owner explicitly agrees to overwrite a later edit.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -60,7 +60,7 @@
           },
           "steps": {
             "type": "integer",
-            "description": "Optional number of recent changes to undo (>= 1). Omit to undo the latest owner-message batch."
+            "description": "Optional number of recent changes to undo (>= 1). Omit to undo the latest owner-message batch, or the last change if you made it in this turn."
           },
           "list": {
             "type": "boolean",
