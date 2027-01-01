@@ -1,5 +1,6 @@
 // Whether the end of a turn is the end of the work. The host takes the last words of a turn for the result when the
 // employee did not report; it must not while the work goes on, and not when these words only ask or announce.
+import { BoundedMap } from '../../../shared/collections/bounded-map'
 import { fenceQuotedText } from '../../../shared/quoted-text-fence'
 import type { PelagoDelegationRecord } from '../../../shared/ztc-bots/pelago-delegation-contract'
 import { askedOnce, howToReport, noteAskedOnce } from '../pelago-claims/claims-delegation'
@@ -11,6 +12,20 @@ import { onlyAsksOrAnnounces } from './pelago-delegation-last-words'
 import { resultCheckHeader } from './pelago-delegation-prompts'
 import type { PelagoSupervisorDeps } from './pelago-delegation-supervisor-types'
 import type { ReportPelagoDelegationInput } from './pelago-deliverable-checks-flow'
+
+/** What the owner wrote and the employee was asked about already: never twice. */
+const askedAfter = new BoundedMap<string, true>({ maxEntries: 1_000 })
+
+/** The owner wrote in this turn, so its last words may answer only that and not the order. The turn this opens holds no
+ *  such words, so its end counts again. */
+function askForWholeResult(deps: PelagoSupervisorDeps, record: PelagoDelegationRecord, words: string): string {
+  return [
+    resultCheckHeader(record, deps.listBots().find(({ id }) => id === record.issuerBotId) ?? null),
+    'Your owner wrote to you while you worked on this task, and your turn ended with:',
+    fenceQuotedText(words.slice(-600)),
+    `Nothing was handed in: this may answer only what the owner wrote. The order still stands, with what was added. Whatever of it is not done yet, do it now. Then ${howToReport(deps, record)} with the whole result.`
+  ].join('\n')
+}
 
 function askForResult(deps: PelagoSupervisorDeps, record: PelagoDelegationRecord, words: string): string {
   const bots = deps.listBots()
@@ -41,14 +56,18 @@ export async function turnIsNotTheResult(
     return true
   }
   const bot = deps.listBots().find(({ id }) => id === record.assigneeBotId)
-  if (!onlyAsksOrAnnounces(turn.words) || askedOnce(record) || !bot || bot.paused) {
+  if (!bot || bot.paused || deps.hasSession?.(turn.sessionId) === false) {
     return false
   }
-  if (deps.hasSession?.(turn.sessionId) === false || !(await noteAskedOnce(deps, record, now))) {
+  const added = (await deps.readChatTurn?.(turn.sessionId, turn.turnId))?.added ?? []
+  const isAfterAdded = added.some(({ id }) => !askedAfter.has(`${record.delegationId} ${id}`))
+  added.forEach(({ id }) => askedAfter.set(`${record.delegationId} ${id}`, true))
+  if (!isAfterAdded && (!onlyAsksOrAnnounces(turn.words) || askedOnce(record) || !(await noteAskedOnce(deps, record, now)))) {
     return false
   }
+  const ask = isAfterAdded ? askForWholeResult : askForResult
   try {
-    await deps.sendToBotSession(bot, turn.sessionId, askForResult(deps, record, turn.words), {
+    await deps.sendToBotSession(bot, turn.sessionId, ask(deps, record, turn.words), {
       taskKind: record.routing?.taskKind ?? 'delegation_general'
     })
     return true

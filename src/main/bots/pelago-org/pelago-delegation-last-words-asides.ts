@@ -8,6 +8,10 @@ const NOTE = /^[*_>\s]*(?:\u6ce8\u610f?|\u9644?\u5907\u6ce8|\u9644?\u5099\u8a3b|
 const CLOSING =
   /^(?:\u975e\u5e38)?(?:\u8c22\u8c22|\u8b1d\u8b1d|\u611f\u8c22|\u611f\u8b1d|\u591a\u8c22|\u591a\u8b1d|\u8f9b\u82e6|\u9ebb\u70e6|\u9ebb\u7169|\u62dc\u6258|\u62dc\u8a17|\u76fc\u590d|\u76fc\u8986|\u671f\u5f85)[^\uff0c,\u3002.!\uff01?\uff1f\n]{0,12}$|^(?:\u6211)?\u7b49(?:\u5f85|\u5019)?(?:\u4f60|\u60a8|\u8001\u677f|\u8001\u95c6)\u7684?(?:\u56de\u590d|\u56de\u8986|\u7b54\u590d|\u7b54\u8986|\u56de\u7b54|\u786e\u8ba4|\u78ba\u8a8d|\u6d88\u606f|\u51b3\u5b9a|\u6c7a\u5b9a|\u6307\u793a)$|^(?:many )?(?:thanks?|thank you|cheers|(?:best|kind) regards|looking forward to)\b[^.!?\n]{0,40}$/i
 
+/** "Once I know it I write it for you": what follows from the answer, behind the question for it. */
+const ONCE_KNOWN =
+  /^(?:(?:\u60a8|\u4f60)?(?:\u786e\u8ba4|\u78ba\u8a8d|\u56de\u590d|\u56de\u8986|\u544a\u8bc9\u6211|\u544a\u8a34\u6211)|\u6536\u5230|\u77e5\u9053|\u6709\u4e86|\u5b9a\u4e86)(?:\u65e5\u671f|\u7b54\u590d|\u56de\u590d)?(?:\u4e4b|\u4ee5)?(?:\u540e|\u5f8c)[\uff0c,]?\s*\u6211.{1,30}$|^(?:\u8fd9\u6837|\u9019\u6a23)[\uff0c,]?\s*\u6211(?:\u5c31|\u624d|\u53ef\u4ee5|\u80fd|\u597d).{1,30}$/
+
 const OPENS: Readonly<Record<string, string>> = { ')': '(', '\uff09': '\uff08', ']': '[', '\u3011': '\u3010' }
 
 /** Where the brackets at the very end open, if a sentence or a line ended right before them. */
@@ -36,7 +40,8 @@ function asideAtEnd(text: string): number {
     return noteAt
   }
   const closing = /[^?\uff1f\u3002.!\uff01\n]+[\u3002.!\uff01~]*$/.exec(text)
-  return closing && CLOSING.test(closing[0].replace(/[\u3002.!\uff01~]+$/, '').trim()) ? closing.index : -1
+  const last = closing?.[0].replace(/[\u3002.!\uff01~]+$/, '').trim() ?? ''
+  return closing && (CLOSING.test(last) || ONCE_KNOWN.test(last)) ? closing.index : -1
 }
 
 /** The text without such asides, and the asides. One that tells of a result stays where it is, and something always stays. */

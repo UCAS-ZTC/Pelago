@@ -28,6 +28,8 @@ type HostAlert = {
   showing: boolean
   /** The one its text is about, and when it goes by itself. */
   about: string | null
+  /** As it stands there; the language may be loaded after the first approvals. */
+  words: string
   until: number
 }
 
@@ -83,6 +85,7 @@ function syncAlert(
     waiting: [],
     showing: false,
     about: null,
+    words: '',
     until: 0
   }
   alerts.set(key, alert)
@@ -100,18 +103,21 @@ function syncAlert(
     dismissAlert(key, alert)
     return
   }
-  if (!newest && (!alert.showing || waiting.length === before)) {
+  const title = copy.title(waiting.length)
+  const words = `${title}\n${about.line}`
+  if (!newest && (!alert.showing || (waiting.length === before && words === alert.words))) {
     return
   }
   if (newest) {
     alert.until = Date.now() + ALERT_SHOWS_MS
   }
   alert.about = about.id
+  alert.words = words
   alert.showing = true
   const hidden = (): void => {
     alert.showing = false
   }
-  toast.warning(copy.title(waiting.length), {
+  toast.warning(title, {
     id: toastId(key),
     description: about.line,
     // A smaller number is put right in place; it gives the alert no more time.

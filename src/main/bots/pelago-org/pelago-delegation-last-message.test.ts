@@ -47,6 +47,23 @@ describe('a question at the end of a turn', () => {
     expect(c.orgStore.getDelegation(task.delegationId)?.summary).toMatch(/^answer/)
   })
 
+  it.each(ENGINES)('on %s: what answers only the owner\u2019s added words is no result of the order', SLOW, async (_name, agent) => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const c = (company = await openMatterCompany(agent, { endsAsInApp: true }))
+    const task = await c.handOut(null, 'nora', 'Count', 'count the cups')
+    await eventually(() => expect(c.status(task.delegationId)).toBe('submitted'))
+    // Still at work on the order when the owner adds something.
+    c.orgStore.updateDelegation(task.delegationId, { status: 'in_progress', settledAt: null, summary: null }, Date.now())
+    const gone = '文件 old.txt 已成功删除。'
+    await c.ask(task.chat, `把 old.txt 也删掉。 [[says ${encodeURIComponent(gone)}]]`)
+    await eventually(() => expect(c.status(task.delegationId)).toBe('submitted'))
+    const asked = (await c.texts(task.chat)).filter((text) => text.startsWith('[Pelago Result Check'))
+    expect(asked).toHaveLength(1)
+    expect(asked[0]).toContain(gone)
+    expect(asked[0]).toContain('The order still stands')
+    expect(c.orgStore.getDelegation(task.delegationId)?.summary).not.toContain('old.txt')
+  })
+
   it.each(ENGINES)('on %s: that only offers more leaves the result a result', SLOW, async (_name, agent) => {
     vi.spyOn(console, 'warn').mockImplementation(() => {})
     const c = (company = await openMatterCompany(agent, { endsAsInApp: true }))
@@ -65,6 +82,10 @@ describe('a question at the end of a turn', () => {
     '任务里没有写盘点日期。请问是哪一天？',
     '老板，下次盘点的具体日期是哪一天？请您告诉我，我写好通知后再发给您。',
     '请告诉我下次盘点是哪一天，我再写通知。',
+    '老板，下次盘点是哪一天？确认后我直接为您写好。',
+    '老板，您能告诉我下次盘点是哪一天吗？这样我可以马上写好通知。',
+    '请告诉我盘点的日期，我好修改后发给您。',
+    '程序中断了，没有数到最后。\n\n1. 需要重跑吗？\n2. 还是就到这里？\n\n请给个指示，我马上按你的意思办。',
     'Which day is the stock-take? (Note: the notice needs the date.)\n\nThanks!',
     '老板，你让我写一份关于下次盘点日期的通知，但你说日期忘了写，让我先问你。\n\n请问下次盘点定在几月几号？',
     '合计 665 元。现在提交：\n```python\ndelegation_report(\n  delegation_id="D-1",\n  summary="x"\n)\n```\n任务已完成。'
@@ -80,6 +101,8 @@ describe('a question at the end of a turn', () => {
     '（注：全部完成）',
     '通知写好了：周五盘点，请大家提前半小时到店。如有不妥请告诉我，我再修改。',
     '菜单已经放在共享文件夹。\n\n如需别的尺寸，请告诉我，我再做一份。',
+    '菜单已完成，放在共享文件夹。要不要再加一款？确认后我马上做。',
+    '日期统一写成 3 月 5 日。这样我可以确认三份文件一致。',
     '要写进邮件的话是：请告诉我几点到，我再去接你。共两句。'
   ])('is a result: %s', (text) => expect(onlyAsksOrAnnounces(text)).toBe(false))
 })

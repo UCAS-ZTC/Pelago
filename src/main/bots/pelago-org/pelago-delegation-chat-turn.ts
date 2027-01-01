@@ -4,16 +4,25 @@ import { agentJournalSubmissionKey } from '../../../shared/agent-session/journal
 import { readAgentJournalTurn } from '../../../shared/agent-session/lifecycle/records/agent-session-turn-record'
 import { unsettledQueuedMessages } from '../../native-chat/agent-session-wire/delivery/structured-agent-session-queued-stop'
 import { getStructuredAgentSessionHost } from '../../native-chat/agent-session-wire/host/structured-agent-session-registry'
-import { isRootTurnRecord } from '../bot-turn-messages'
+import type { AgentJournalRenderItem } from '../../../shared/agent-session/journal/agent-session-journal-types'
+import { isRestartContinuationMessageText } from '../../../shared/agent-session/lifecycle/stopping/agent-session-restart-continuation'
+import { isRootTurnRecord, turnMessages } from '../bot-turn-messages'
+import { typedInOrcaByPerson } from '../bot-typed-in-orca'
 
 export type ChatTurnState = {
   turnId: string | null
   startedAt: number | null
   /** The messages of this turn: the one that opened it and those that came in while it ran. */
   told: readonly string[]
+  /** Those of them that nothing marks as Pelago's or a program's: a person wrote them in the chat or in the page of the
+   *  task. Good enough to look once more, no proof of who it was. */
+  added: readonly { id: string; text: string }[]
   /** A turn runs, a message is being handed to the employee, or one waits to open the next turn. */
   isBusy: boolean
 }
+
+const textOf = ({ body }: AgentJournalRenderItem): string =>
+  body.kind === 'message' ? body.blocks.flatMap((block) => (block.type === 'text' ? [block.text] : [])).join('\n') : ''
 
 /** The turn `turnId`, else the newest one. Null when the chat is not open or cannot be read. */
 export async function readChatTurn(
@@ -47,17 +56,20 @@ export async function readChatTurn(
         )
         .map(({ clientMessageId }) => agentJournalSubmissionKey(clientMessageId))
     ])
+    const own = snapshot.items.filter(
+      ({ itemId, body }) => body.kind === 'message' && body.role === 'user' && !notItsOwn.has(itemId)
+    )
     const waiting = (await unsettledQueuedMessages(journal)).some(
       ({ state, holdReason }) => state === 'waiting' && holdReason === null
     )
     return {
       turnId: turn?.turnId ?? null,
       startedAt: turn?.startedAt ?? null,
-      told: snapshot.items.flatMap(({ itemId, body }) =>
-        body.kind === 'message' && body.role === 'user' && !notItsOwn.has(itemId)
-          ? [body.blocks.flatMap((block) => (block.type === 'text' ? [block.text] : [])).join('\n')]
-          : []
-      ),
+      told: own.map(textOf),
+      added: (row ? (turnMessages(snapshot.items, snapshot.submissions, [row])[0] ?? []) : [])
+        .filter((item) => typedInOrcaByPerson(item, () => true))
+        .map((item) => ({ id: item.itemId, text: textOf(item) }))
+        .filter(({ text }) => text.trim() !== '' && !text.startsWith('[Pelago') && !isRestartContinuationMessageText(text)),
       isBusy:
         (await host.currentWork(sessionId)).working() ||
         // After a Stop the messages wait for the owner, not for the employee.

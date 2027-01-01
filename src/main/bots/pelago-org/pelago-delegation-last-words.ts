@@ -12,6 +12,10 @@ const WAITS_TO_WORK = [
 /** "Tell me the date, then I write the notice." Not "tell me what to change and I will": that stands behind a result. */
 const WRITES_ONCE_TOLD =
   /(?:\u544a\u8bc9|\u544a\u8a34|\u544a\u77e5|\u56de\u590d|\u56de\u8986)\u6211.{0,30}[\uff0c,]\s*\u6211(?:\u5c31|\u518d|\u624d|\u4f1a|\u6703|\u9a6c\u4e0a|\u99ac\u4e0a|\u7acb\u523b|\u5199\u597d|\u5beb\u597d|\u5b8c\u6210).{0,14}(?:\u5199|\u5beb|\u53d1|\u767c|\u505a|\u5f00\u59cb|\u958b\u59cb|\u7ee7\u7eed|\u7e7c\u7e8c|\u5b8c\u6210|\u4ea4)/
+/** "Give me a word, I start at once", "tell me the day so that I can change it". */
+const NEEDS_A_WORD =
+  /(?:\u7ed9|\u7d66)(?:\u6211)?(?:\u4e00)?(?:\u4e2a|\u500b)?(?:\u6307\u793a|\u7b54\u590d|\u7b54\u8986|\u56de\u590d|\u56de\u8986|\u51c6\u4fe1|\u6e96\u4fe1)[\uff0c,]\s*\u6211|(?:\u544a\u8bc9|\u544a\u8a34|\u544a\u77e5)\u6211.{0,30}[\uff0c,]\s*\u6211\u597d/
+const IS_CONDITION = /\u5982|\u82e5|\u8981\u662f/
 const IF_ANYTHING = /\u5982|\u82e5|\u8981\u662f|\u6539|\u8c03\u6574|\u8abf\u6574|\u8fd8|\u9084|\u5176\u4ed6|\u5225\u7684|\u522b\u7684/
 /** "I will start now." */
 const ANNOUNCES = [
@@ -50,6 +54,7 @@ function asksOrAnnounces(text: string): boolean {
   const goesOn = (sentence: string): boolean =>
     !DONE.test(sentence) &&
     (isAny(WAITS_TO_WORK, sentence) ||
+      (NEEDS_A_WORD.test(sentence) && !IS_CONDITION.test(sentence)) ||
       (WRITES_ONCE_TOLD.test(sentence) && !IF_ANYTHING.test(sentence)) || isAny(ANNOUNCES, sentence))
   return (
     last.some(goesOn) &&

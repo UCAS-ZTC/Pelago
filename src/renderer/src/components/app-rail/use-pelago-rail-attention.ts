@@ -1,4 +1,5 @@
 // Always-mounted lightweight hook keeping left-rail Home, Team, and Engineering Company-Pulse counts aligned with the active host.
+import { useTranslate } from '@/i18n/use-translate'
 import { useEffect, useMemo, useSyncExternalStore } from 'react'
 import { useLiveDashboardSnapshot } from '@/components/dashboard/snapshot/useLiveDashboardSnapshot'
 import {
@@ -65,6 +66,7 @@ export function usePelagoPublishedAttention(): PelagoRailAttentionCounts {
 const NO_BOTS: readonly Bot[] = []
 
 export function usePelagoRailAttention(): PelagoRailAttentionCounts {
+  const t = useTranslate()
   const dashboard = useLiveDashboardSnapshot()
   const liveHosts = useLiveBotHosts()
   const selectedHostId = useSelectedPelagoHostId()
@@ -104,7 +106,8 @@ export function usePelagoRailAttention(): PelagoRailAttentionCounts {
         orgState.pendingExternalCliAsks ?? []
       )
     }
-  }, [activeHostId, activeHostIsLive, orgState])
+    // Said again when the language changes, as at the start, when it is loaded after the first answer.
+  }, [activeHostId, activeHostIsLive, orgState, t])
   useEffect(
     () => () => {
       // Only for another host: one that does not answer for a moment brings nothing new when it is back.

@@ -64,7 +64,11 @@ async function open(chatOf: 'emp1' | 'lead' = 'emp1') {
   job = await createWholeJobHarness({
     initialNow: START,
     deps: {
-      readChatTurn,
+      // The rig opens the chat with an unmarked message; the order of a task comes marked as Pelago's.
+      readChatTurn: async (sessionId, turnId) => {
+        const state = await readChatTurn(sessionId, turnId)
+        return state && { ...state, added: state.added.filter(({ text }) => text !== 'work on this') }
+      },
       hasSession: () => true,
       isTurnRunning: (sessionId) => rig.host.publishedWork(sessionId)?.working ?? false,
       ...(chatOf === 'emp1' ? { startSubordinateSession: async () => CHAT } : {}),
@@ -330,8 +334,16 @@ describe('the end of a turn that is not the end of the work', () => {
     await lookAtEndOf(first, '改好了。')
     expect(stored(task).status).toBe('in_progress')
     await turn(second, START, job.now())
-    await lookAtEndOf(second, '改好了，副本也删了。')
+    // The owner wrote in it, so its last words may answer only that: the employee hands in the whole, or says so again.
+    const looking = lookAtEndOf(second, '副本删了。')
+    const third = await nextTurn()
+    await looking
+    expect(stored(task).status).toBe('in_progress')
+    expect(job.woken.map(({ prompt }) => prompt)).toEqual([expect.stringContaining('The order still stands')])
+    await turn(third, START, job.now())
+    await lookAtEndOf(third, '改好了，副本也删了。')
     expect(stored(task)).toMatchObject({ status: 'submitted', summary: '改好了，副本也删了。' })
+    expect(job.woken).toHaveLength(1)
   })
 
   it('asks once for the result when the last words only ask or announce', async () => {

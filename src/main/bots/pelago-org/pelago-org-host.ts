@@ -1,4 +1,5 @@
 // Runtime host for Pelago Org Governance (audit, proposals) and Zero-Token Event-Driven Delegations.
+import { readAgain } from '../db-worker/bots-db-read-again'
 import type { PelagoDelegationRecord } from '../../../shared/ztc-bots/pelago-delegation-contract'
 import type { PelagoDepartmentRecord, PelagoGroupMetaRecord } from '../../../shared/ztc-bots/pelago-department-schema'
 import type { PelagoGovernanceProposalRecord, PelagoProposalStatus } from '../../../shared/ztc-bots/pelago-governance-contract'
@@ -247,7 +248,7 @@ export class PelagoOrgHost {
     const path = pelagoOrgStoreFile(getProfileUserDataPath())
     const gen = (this.departmentsGenByPath.get(path) ?? 0) + 1
     this.departmentsGenByPath.set(path, gen)
-    const rows = (await this.hasActiveStore(path)) ? await this.storeAt(path).listDepartments() : []
+    const rows = await readAgain(async () => ((await this.hasActiveStore(path)) ? this.storeAt(path).listDepartments() : []))
     if (!this.disposed && this.departmentsGenByPath.get(path) === gen) {
       this.departmentsByPath.set(path, rows)
     }
