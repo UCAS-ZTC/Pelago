@@ -71,7 +71,13 @@ export const TIDY_UP_FAILURE_CODES = {
 export const TIDY_UP_FAILURES = botFailureEnglishTable(TIDY_UP_FAILURE_CODES)
 
 /** One chat since the last tidy-up: the owner's lines and the bot's replies to them, oldest first. */
-export type TidyUpChat = { title: string | null; lines: { by: 'owner' | 'bot'; text: string }[] }
+export type TidyUpChat = {
+  title: string | null
+  /** `manager`: the employee whose order the work was done on. */
+  lines: { by: 'owner' | 'manager' | 'bot'; text: string }[]
+}
+
+export const TIDY_UP_SPEAKER = { owner: 'Owner', manager: 'Your manager', bot: 'You' } as const
 
 /** A file in memory/: a topic, or the archive. */
 export type TidyUpMemoryFile = { name: string; text: string }
@@ -293,7 +299,7 @@ function chatsText(chats: readonly TidyUpChat[]): string {
   const parts: string[] = []
   for (const chat of chats.slice(0, TIDY_UP_CHATS.max)) {
     const lines = chat.lines.map(
-      ({ by, text }) => `${by === 'owner' ? 'Owner' : 'You'}: ${text.replace(/\s+/g, ' ').trim()}`
+      ({ by, text }) => `${TIDY_UP_SPEAKER[by]}: ${text.replace(/\s+/g, ' ').trim()}`
     )
     const text = lines.join('\n').slice(-Math.min(TIDY_UP_CHATS.chars, left))
     if (text === '') {
@@ -346,7 +352,7 @@ export function tidyUpPrompt(input: {
     '- When a newer line replaces an older one, leave the older one out of MEMORY.md and list it as replaced.',
     `- Leave out at most a fifth of the lines; when MEMORY.md is over ${TIDY_UP_TARGET_FACTS} lines, move the oldest details to topic files first. Pelago keeps every line you leave out in memory/archive.md.`,
     `- When MEMORY.md is over ${BOT_MEMORY_INDEX_LINE_CAP} lines, make it shorter within these limits; it may stay over ${BOT_MEMORY_INDEX_LINE_CAP} tonight, and the next tidy-up carries on.`,
-    `- Add only facts your owner stated, decisions they made, and lessons from their corrections in the chats below, each as "- ${input.today} <fact>". Never add a question, a task, a hypothetical, anything from someone other than your owner, anything the archive already retired, or a password, key or token.`,
+    `- Add only facts your owner stated, decisions they made, and lessons from their corrections, or your manager's corrections of your work, in the chats below, each as "- ${input.today} <fact>". Of a correction keep only what will hold for other work too, never the figures or files of that one task. Never add a question, a task, a hypothetical, anything else from someone other than your owner, anything the archive already retired, or a password, key or token.`,
     '',
     'Reply with only these blocks, each marker on its own line: the whole new MEMORY.md, then one block for each topic file with only the lines to add to it, then the replaced lines. Leave out blocks you have nothing for. If nothing should change, reply with MEMORY.md unchanged.',
     block(TIDY_UP_INDEX_BLOCK, '<the whole new MEMORY.md>'),
