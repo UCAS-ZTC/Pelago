@@ -32,6 +32,11 @@ export const DELEGATION_ACTION_CARD = {
         feedback: {
           type: 'string',
           description: 'Rework feedback (required when rejecting) or cancellation reason.'
+        },
+        report_version: {
+          type: 'integer',
+          description:
+            'Needed to accept a corrected report: the version number that came with the report you looked at.'
         }
       },
       required: ['action']

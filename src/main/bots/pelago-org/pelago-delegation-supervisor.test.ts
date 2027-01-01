@@ -143,7 +143,19 @@ describe('PelagoDelegationSupervisor (zero-token event-driven supervision)', () 
       })
       expect(h.woken).toHaveLength(2)
       expect(h.woken[1]).toMatchObject({ botId: 'chief', prompt: expect.stringContaining('prices.xlsx') })
-      await expect(report('Once more.')).rejects.toThrow('cannot accept a new report')
+      expect(await report('Once more.')).toMatchObject({
+        status: 'submitted',
+        summary: 'Once more.',
+        reportReceipt: { outcome: 'corrected' }
+      })
+      expect(h.woken).toHaveLength(3)
+      await h.supervisor.actOnDelegation({
+        callerBot: chief,
+        delegationId: del.delegationId,
+        action: 'accept',
+        reportVersion: 3
+      })
+      await expect(report('Too late.')).rejects.toThrow('cannot accept a new report')
     } finally {
       h.store.dispose()
     }

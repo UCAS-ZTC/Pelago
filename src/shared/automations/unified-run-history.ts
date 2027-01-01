@@ -96,6 +96,8 @@ export type UnifiedRunItem = {
   errorCode?: string
   errorParams?: Record<string, string | number>
   isTrial?: boolean
+  /** A handed-in task whose report the employee corrected before anybody accepted it. */
+  isCorrectedReport?: boolean
   cost: UnifiedRunCost
   deliverables: UnifiedRunDeliverable[]
   openTarget: UnifiedRunOpenTarget

@@ -455,9 +455,9 @@ describe('Scenario 6: manager handoff via Direct & CLI, parent single-settle, bu
         callerBot: f.opsLead,
         callerSessionId: leadSession,
         delegationId: parent.delegationId,
-        summary: '重复汇报'
+        summary: '两份转活均已验收并汇总。'
       })
-    ).rejects.toThrow(/cannot accept a new report/i)
+    ).resolves.toMatchObject({ reportReceipt: { outcome: 'unchanged' } })
 
     // Depth limit exceeded (> PELAGO_MAX_DELEGATION_DEPTH = 4) -> rejected cleanly, no peer mail leak!
     const deepParent = f.store.createDelegation({

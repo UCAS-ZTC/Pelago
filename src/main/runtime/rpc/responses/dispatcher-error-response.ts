@@ -11,6 +11,7 @@ import {
 
 import { computerUseErrorRecoveryData } from '../../../../shared/computer/computer-use-error-recovery'
 import { errorResponse, mapEmulatorError, mapRuntimeError } from './rpc-response'
+import { DelegationReportCorrectedError } from '../../../bots/pelago-org/pelago-delegation-accept-seen'
 import { PluginHookDeniedError } from '../../../plugins/hooks/plugin-hook-dispatch'
 import { ScreenAskConflictError } from '../../../../shared/approvals/screen-ask-id'
 
@@ -52,6 +53,10 @@ export function mapDispatcherError(
   }
   if (error instanceof ScreenAskConflictError) {
     // Typed 409 stale-prompt conflict: prompt changed or expired before approval resolution.
+    return errorResponse(request.id, meta, error.code, error.message, error.data)
+  }
+  if (error instanceof DelegationReportCorrectedError) {
+    // The caller looked at an older report; the one that stands now comes with the refusal.
     return errorResponse(request.id, meta, error.code, error.message, error.data)
   }
   if (request.method.startsWith('browser.')) {

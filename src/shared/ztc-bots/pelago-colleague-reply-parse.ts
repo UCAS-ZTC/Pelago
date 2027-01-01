@@ -2,6 +2,7 @@
 // Security invariant: correlation IDs (`D-...`, `Q-...`) are read ONLY from Line 0's host header
 // or top-level batch rows outside `<<< ... >>>` fences, never from fenced subordinate text.
 import type { NativeChatBlock } from '../native-chat/native-chat-types'
+import { DELEGATION_CORRECTED_ROW_NOTE } from './pelago-delegation-correction'
 import { nextFence, readFence } from './pelago-notice-text'
 
 export type ColleagueReplyBadgeKind = 'reply' | 'help' | 'failed' | 'corrected'
@@ -124,8 +125,10 @@ function parseDelegationBatch(
     }
     const isCorrected =
       isInterim &&
-      section.some((line) =>
-        line.trim().startsWith('Note: Formal report replacing the earlier auto-captured summary.')
+      section.some(
+        (line) =>
+          line.trim().startsWith('Note: Formal report replacing the earlier auto-captured summary.') ||
+          line.trim().startsWith(DELEGATION_CORRECTED_ROW_NOTE)
       )
     const badge: ColleagueReplyBadgeKind = isCorrected
       ? 'corrected'

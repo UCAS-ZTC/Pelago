@@ -1,5 +1,6 @@
 // Delegation dispatch, report, escalate, action, and listing operations for Pelago Direct collaboration services.
 import type { Bot } from '../../shared/bot-types'
+import { delegationReportCorrection, delegationReportVersion } from '../../shared/ztc-bots/pelago-delegation-correction'
 import { isOrgAncestor } from '../../shared/ztc-bots/pelago-org-tree'
 import { parseDelegationDeliverables } from '../bots/pelago-org/pelago-delegation-deliverables'
 import { enrichDelegationsWithLiveProgress } from '../bots/pelago-org/pelago-delegation-live-progress'
@@ -72,13 +73,15 @@ export async function reportCollabDelegation(
     callerSessionId: sessionId,
     delegationId: input.delegationId,
     summary: input.summary,
-    result: enrichedResult
+    result: enrichedResult,
+    correctionNote: input.correctionNote
   })
   return {
     ok: true,
     delegationId: delegation.delegationId,
     status: delegation.status,
-    settledAt: delegation.settledAt
+    settledAt: delegation.settledAt,
+    ...(delegation.reportReceipt ? { report: delegation.reportReceipt.outcome, note: delegation.reportReceipt.message } : {})
   }
 }
 
@@ -146,7 +149,8 @@ export async function actOnCollabDelegation(
     delegationId: input.delegationId,
     action: input.action,
     feedback: safeFeedback,
-    note: safeNote
+    note: safeNote,
+    reportVersion: input.reportVersion
   })
   if (input.action === 'reject' && delegation.status === 'in_progress') {
     runtime.pelagoOrg.armStallWatchdog()
@@ -218,6 +222,7 @@ export async function listCollabDelegations(
         parentDelegationId: d.parentDelegationId,
         title: scrub(d.title),
         status: d.status,
+        ...(delegationReportCorrection(d) ? { correctedReport: true, reportVersion: delegationReportVersion(d) } : {}),
         assigneeBotId: d.assigneeBotId,
         assigneeName: botNameById.get(d.assigneeBotId) ?? d.assigneeBotId,
         issuerBotId: d.issuerBotId,

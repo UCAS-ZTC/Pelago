@@ -12,6 +12,7 @@ import {
   buildPelagoBatchCompletePrompt,
   formatDelegationDeliverableRefLines
 } from './pelago-delegation-batch-complete-prompt'
+import { acceptVersionWords, correctedReportNoteLine } from './pelago-delegation-correction-prompts'
 import { formatSharedReferenceFilesPromptLines } from './pelago-delegation-shared-files-cleanup'
 import type { CurrentFileHashResult } from './pelago-deliverable-file-facts'
 import { rewriteTextFromStagedSharedFiles } from './pelago-handed-file-refs'
@@ -107,6 +108,7 @@ export function buildPelagoDirectivePrompt(
     ...(sharedFileLines.length > 0 ? ['', ...sharedFileLines] : []),
     '',
     ...reportLines,
+    'If you find a mistake after you handed in, report again with all files before it is accepted: the new report replaces the earlier one.',
     'Note: If your turn ends without an explicit report and no child tasks or workers are active, Pelago auto-captures your final reply for your superior.'
   ].join('\n')
 }
@@ -159,14 +161,12 @@ export function buildPelagoSuperiorWakePrompt(
   return [
     header,
     `Task: ${inlineUntrusted(delegation.title)}`,
-    ...(kind === 'corrected_report'
-      ? ['Note: This is a corrected formal report replacing the earlier auto-captured summary.']
-      : []),
+    ...(kind === 'corrected_report' ? [correctedReportNoteLine(delegation)] : []),
     '',
     fenceQuotedText(detail),
     ...(deliverableLines.length > 0 ? ['', ...deliverableLines] : []),
     '',
-    nextActionsLine
+    [nextActionsLine, acceptVersionWords(delegation, Boolean(options?.useNativeCollabTools))].filter(Boolean).join(' ')
   ].join('\n')
 }
 

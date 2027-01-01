@@ -1,6 +1,7 @@
 // Post-merge & worktree-removal synchronization for Delegation codeDeliveries and Home Briefing cards.
 import type { PelagoCodeDeliverySummary } from '../../../shared/ztc-bots/pelago-code-delivery-contract'
 import type { PelagoDelegationRecord } from '../../../shared/ztc-bots/pelago-delegation-contract'
+import { delegationReportVersion } from '../../../shared/ztc-bots/pelago-delegation-correction'
 import { collectActiveModelFabricVaultSecrets } from '../../pelago-direct/pelago-direct-model-catalog'
 import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
 import { syncOwnerDelegationBriefingCard } from './pelago-delegation-briefing-card'
@@ -109,7 +110,7 @@ export async function syncDelegationsAfterLocalWorktreeLifecycle(
       codeDeliveries: nextDeliveries
     })
     const updated = await store
-      .updateDelegation(record.delegationId, { resultJson: nextResultJson }, now)
+      .updateDelegation(record.delegationId, { resultJson: nextResultJson }, now, undefined, delegationReportVersion(record))
       .catch(() => null)
     if (updated) {
       updatedCount += 1

@@ -22,6 +22,7 @@ import type { PelagoWorkflowDraft } from '../../../../shared/ztc-bots/pelago-wor
 import { workflowWhenWords } from '../pelago-workflows/pelago-workflow-plan-words'
 import { workflowGateAsk } from '../pelago-org/pelago-workflow-gate-ask'
 import type { PelagoOrgStateSnapshot } from '../pelago-org/pelago-org-client'
+import { correctedLabel } from '../pelago-org/pelago-report-correction'
 import { labelDelegationStatus } from '../pelago-org/PelagoDelegationRow'
 import { approvalHeadline, approvalPurpose } from '../pelago-org/pelago-approval-copy'
 import { companyToolAsk } from '../pelago-org/pelago-company-tool-ask'
@@ -234,7 +235,7 @@ export function buildPelagoNeedsYouItems({
       priority: delegationPriority(del.status),
       createdAt: del.updatedAt,
       title: del.title,
-      subtitle: `${assignee} · ${gist || detail}`,
+      subtitle: [assignee, isSubmitted ? correctedLabel(del, t) : null, gist || detail].filter(Boolean).join(' · '),
       ...(gist ? { tidyGist: gist } : {}),
       delegation: del
     })

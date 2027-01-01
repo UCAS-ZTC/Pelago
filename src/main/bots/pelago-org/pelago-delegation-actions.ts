@@ -5,10 +5,11 @@ import type {
   PelagoDelegationRevisionEntry,
   PelagoDelegationStatus
 } from '../../../shared/ztc-bots/pelago-delegation-contract'
+import { delegationReportVersion } from '../../../shared/ztc-bots/pelago-delegation-correction'
 import { effectiveBotAuthority } from '../../../shared/ztc-bots/pelago-org-authority'
 import { isOrgAncestor } from '../../../shared/ztc-bots/pelago-org-tree'
-import { parseDelegationResultObject } from './pelago-delegation-deliverables'
-import { applySubtreeDeliverableRollupToResult } from './pelago-delegation-rollup'
+import { assertSawReport } from './pelago-delegation-accept-seen'
+import { refreshSettledAncestorResults } from './pelago-delegation-ancestor-results'
 import { applyAcceptanceToResultJson } from './pelago-deliverable-checks-flow'
 import type { PelagoSupervisorDeps } from './pelago-delegation-supervisor'
 import { deliverPelagoReworkTurn } from './pelago-delegation-turn-helpers'
@@ -58,6 +59,8 @@ export async function actOnPelagoDelegation(
     feedback?: string
     note?: string
     allowedStatuses?: readonly PelagoDelegationStatus[]
+    /** Which report the caller looked at; needed once it was corrected. */
+    reportVersion?: number
   }
 ): Promise<PelagoDelegationRecord> {
   const store = deps.store()
@@ -118,6 +121,9 @@ export async function actOnPelagoDelegation(
       input.allowedStatuses ??
       (input.action === 'accept' ? ACCEPTABLE_STATUSES : CANCELABLE_STATUSES)
     const status = input.action === 'accept' ? 'accepted' : 'canceled'
+    if (status === 'accepted' && allowed.includes(record.status)) {
+      assertSawReport(record, input.reportVersion, input.callerBot)
+    }
     const nextFeedback =
       input.feedback !== undefined
         ? input.feedback
@@ -135,9 +141,13 @@ export async function actOnPelagoDelegation(
       record.delegationId,
       { status, feedback: nextFeedback, ...acceptPatch, settledAt: now, lastActivityAt: now },
       now,
-      allowed
+      allowed,
+      // A correction that came in since the line above is not accepted with it.
+      status === 'accepted' ? delegationReportVersion(record) : undefined
     )
     if (!settled) {
+      const latest = status === 'accepted' ? await store.getDelegation(record.delegationId) : null
+      if (latest && allowed.includes(latest.status)) { assertSawReport(latest, input.reportVersion, input.callerBot) }
       throw new Error(
         `Cannot ${input.action} delegation ${record.delegationId} from status "${record.status}".`
       )
@@ -149,31 +159,7 @@ export async function actOnPelagoDelegation(
     await withdrawStaleWakes(settled)
     if (settled.parentDelegationId) {
       await store.touchDelegationActivity(settled.parentDelegationId, now)
-      // Walk ancestors up to max depth to re-sync already-settled resultJson in SQLite when a child settles/cancels.
-      let ancestorId: string | null = settled.parentDelegationId
-      const seenAncestors = new Set<string>()
-      for (let hop = 0; hop < 8 && ancestorId && !seenAncestors.has(ancestorId); hop += 1) {
-        seenAncestors.add(ancestorId)
-        const ancestor = await store.getDelegation(ancestorId).catch(() => null)
-        if (!ancestor) {
-          break
-        }
-        if (ancestor.status === 'submitted' || ancestor.status === 'accepted') {
-          const rolled = await applySubtreeDeliverableRollupToResult({
-            store,
-            delegationId: ancestor.delegationId,
-            ownResult: ancestor.resultJson ? parseDelegationResultObject(ancestor.resultJson) : undefined,
-            revisionStartedAt: ancestor.revisionCount > 0 ? (ancestor.revisionStartedAt ?? ancestor.updatedAt) : null,
-            getArtifactSummaries: deps.getArtifactSummaries
-          }).catch(() => undefined)
-          if (rolled) {
-            await store
-              .updateDelegation(ancestor.delegationId, { resultJson: JSON.stringify(rolled) }, now)
-              .catch(() => undefined)
-          }
-        }
-        ancestorId = ancestor.parentDelegationId
-      }
+      await refreshSettledAncestorResults(deps, settled.parentDelegationId, now)
     }
     deps.notifyChanged()
     await deps.syncDelegationBriefingCard?.(settled).catch(() => undefined)
@@ -267,7 +253,9 @@ export async function actOnPelagoDelegation(
       interimNotifiedRevision: null
     },
     now,
-    REJECTABLE_STATUSES
+    REJECTABLE_STATUSES,
+    // What goes into the history must be the report that stands.
+    delegationReportVersion(record)
   )
   if (!rejected) { throw new Error(`Delegation ${record.delegationId} state changed concurrently.`) }
   await closeAndWithdrawDelegationQuestions(deps, rejected.delegationId, 'closed', 'delegation_reworked', now)

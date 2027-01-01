@@ -203,6 +203,7 @@ export const PELAGO_DELEGATION_HANDLERS: Record<string, CommandHandler> = {
       }
     }
     const checks = parseReportChecksFlags(flags)
+    const correctionNote = getOptionalStringFlag(flags, 'correction')?.trim()
     const res = await callBots<{ delegation: PelagoDelegationRecord }>(
       client,
       'bots.delegation.report',
@@ -212,7 +213,7 @@ export const PELAGO_DELEGATION_HANDLERS: Record<string, CommandHandler> = {
         ...(result ? { result } : {}),
         ...(artifactIds?.length ? { artifactIds } : {}),
         ...(deliverablePaths?.length ? { deliverablePaths } : {}),
-        ...(checks?.length ? { checks } : {}),
+        ...(checks?.length ? { checks } : {}), ...(correctionNote ? { correctionNote } : {}),
         ...pelagoCliBotCaller()
       }
     )
@@ -220,7 +221,7 @@ export const PELAGO_DELEGATION_HANDLERS: Record<string, CommandHandler> = {
       res,
       json,
       ({ delegation }) =>
-        `Reported completion for ${delegation.delegationId}. Your superior has been notified.`
+        delegation.reportReceipt?.message ?? `Reported completion for ${delegation.delegationId}. Your superior has been notified.`
     )
   },
 

@@ -142,6 +142,8 @@ export type ReportPelagoDelegationInput = {
   result?: Record<string, unknown>
   deliverablePaths?: readonly string[]
   checks?: readonly string[]
+  /** One short line on what a corrected report changed. */
+  correctionNote?: string
 }
 
 /** Stamps who accepted, when, which file hashes were accepted, and optional note onto `result_json`. */

@@ -209,7 +209,7 @@ describe('Requirement 5: formal report replaces unreviewed auto-captured summary
         delegationId: del.delegationId,
         summary: 'Another overwrite.'
       })
-    ).rejects.toThrow('cannot accept a new report')
+    ).resolves.toMatchObject({ status: 'submitted', summary: 'Another overwrite.' })
 
     const b1 = await f.supervisor.dispatch({
       issuerBot: f.chief,

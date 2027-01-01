@@ -3,6 +3,10 @@ import {
   PELAGO_DELEGATION_MAX_SHARED_FILES,
   type PelagoDelegationRecord
 } from '../../shared/ztc-bots/pelago-delegation-contract'
+import {
+  delegationReportCorrection,
+  delegationReportVersion
+} from '../../shared/ztc-bots/pelago-delegation-correction'
 import { getOptionalStringFlag } from '../arguments/flags'
 import { RuntimeClientError } from '../runtime/connection/types'
 
@@ -48,6 +52,9 @@ export function formatCliDelegationListRow(item: PelagoDelegationRecord): string
     `assignee=${item.assigneeBotId}`,
     `elapsed=${elapsed}`
   ]
+  if (delegationReportCorrection(item)) {
+    parts.push(`corrected report-version=${delegationReportVersion(item)}`)
+  }
   if (lp?.note && lp.source !== 'status') {
     parts.push(`now="${lp.note}"`)
   }

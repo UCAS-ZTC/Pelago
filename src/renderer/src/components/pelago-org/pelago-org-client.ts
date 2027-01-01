@@ -293,7 +293,8 @@ export function dispatchPelagoDelegation(
 }
 
 export function actOnPelagoDelegationRpc(
-  params: { delegationId: string; action: 'accept' | 'reject' | 'cancel'; feedback?: string },
+  // `reportVersion` only for a corrected report: an older host, which has none, refuses the field.
+  params: { delegationId: string; action: 'accept' | 'reject' | 'cancel'; feedback?: string; reportVersion?: number },
   target: PelagoOrgRpcTarget = defaultTarget()
 ): Promise<{ delegation: PelagoDelegationRecord }> {
   return callRuntimeRpc(target, 'bots.delegation.action', params)

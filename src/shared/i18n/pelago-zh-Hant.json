@@ -7899,7 +7899,12 @@
         "chatSummaryWaiting": "{{count}} 個等你回",
         "chatSummaryWorking": "{{count}} 個在進行",
         "showAllTasks": "顯示全部（{{count}}）",
-        "showFewerTasks": "收合部分"
+        "showFewerTasks": "收合部分",
+        "corrected": "已更正 · {{time}}",
+        "correctedShort": "已更正",
+        "correctedMeanwhile": "這份回報剛剛更正過，現在顯示的是新的內容。看過後再點一次「驗收通過」。",
+        "earlierReport": "更正前的回報 · {{time}}",
+        "earlierFiles": "當時交付的檔案：{{names}}"
       },
       "role": {
         "chief": "總助",
