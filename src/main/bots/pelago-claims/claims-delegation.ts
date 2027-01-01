@@ -152,7 +152,7 @@ async function checkHandedInClaims(
   const sessionId = record.assigneeSessionId
   const isLate = now > record.createdAt + record.timeoutMs + (record.waitingPausedMs ?? 0)
   const canAnswer = isMidTurn || (sessionId !== null && deps.hasSession?.(sessionId) !== false)
-  if (askedOf(record) || isCorrection || isLate || !bot || bot.paused || !canAnswer) {
+  if (!finding.asked || askedOf(record) || isCorrection || isLate || !bot || bot.paused || !canAnswer) {
     return marked
   }
   const asked: Asked = { revision: record.revisionCount, ...(isMidTurn ? {} : { report: handIn.report }) }
@@ -166,7 +166,7 @@ async function checkHandedInClaims(
   if (!noted) {
     return marked
   }
-  const facts = factLines(finding)
+  const facts = factLines(finding.asked)
   if (isMidTurn) {
     throw new Error(
       `Not handed in yet. Pelago compared your report with its record of this task:\n${facts}\n${WHAT_NOW} Then hand it in again; this is asked only once.`

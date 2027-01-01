@@ -22,8 +22,13 @@ const FINDING = { missing: ['rt-合计.txt', 'rt-合计-副本.txt'], untouched:
 let records: ChatRecords
 let job: Awaited<ReturnType<typeof createWholeJobHarness>>
 
-async function start(agent: (typeof ENGINES)[number], issuer: string | null = null, body = BODY) {
-  job = await createWholeJobHarness({ agent, initialNow: Date.now(), deps: { readWorkRecord, hasSession: () => true } })
+async function start(
+  agent: (typeof ENGINES)[number],
+  issuer: string | null = null,
+  body = BODY,
+  notThere: string[] = []
+) {
+  job = await createWholeJobHarness({ agent, initialNow: Date.now(), deps: { readWorkRecord, hasSession: () => true, toolsNotThere: async () => notThere } })
   const { delegationId, assigneeSessionId } = await job.getSupervisor().dispatch({
     issuerBot: job.bots.find(({ id }) => id === issuer) ?? null,
     toBot: '员工甲',
@@ -240,6 +245,15 @@ describe.each(ENGINES)('a text that was to become a file, on %s', (agent) => {
     await work.ends(DAILY)
     expect(work.task()).toMatchObject({ status: 'submitted', resultJson: null })
   })
+})
+
+it('only hints to the owner at a tool that was not there, and does not ask the employee', async () => {
+  const work = await start('antigravity', null, '用 rt-slow 查今天的开门口令。', ['rt-slow'])
+  await work.writes([{ calls: 'execute', input: { command: 'cat notes.txt' }, answer: 'ok' }, { says: '口令是海棠-46。' }])
+  await work.ends('口令是海棠-46。')
+  expect(work.task()).toMatchObject({ status: 'submitted', summary: '口令是海棠-46。' })
+  expect(work.mark()).toEqual({ missing: [], untouched: [], work: null, toolsNotUsed: ['rt-slow'] })
+  expect(work.asked()).toHaveLength(0)
 })
 
 describe('a result that is in order', () => {

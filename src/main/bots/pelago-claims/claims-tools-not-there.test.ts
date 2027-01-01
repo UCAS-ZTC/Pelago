@@ -50,16 +50,20 @@ afterEach(async () => {
 it('knows it from Codex, which gives up after ten seconds', async () => {
   const began = since()
   const ask = { bot, since: began, report: '今天的开门口令是：肉桂热拿铁。', order: '今天的开门口令是什么？用工具查，一句话告诉我。' }
-  expect(await toolsNotThere({ ...ask, work: workWith('shop-orders') })).toEqual({ named: [], meant: [] })
+  expect(await toolsNotThere({ ...ask, work: workWith('shop-orders') })).toEqual([])
   await noteServerNotStarted('rt-slow', { listFolder: () => join(host.dir, 'mcp-servers'), tryServer: async () => undefined })
-  // Only a guess which one is meant: the employee is asked, the owner sees no mark.
-  expect(await toolsNotThere({ ...ask, work: workWith('shop-orders') })).toEqual({ named: [], meant: ['rt-slow'] })
-  expect(await toolsNotThere({ ...ask, order: '用 rt-slow 查今天的开门口令。', work: workWith() })).toEqual({ named: ['rt-slow'], meant: [] })
+  // Which one is meant would only be a guess.
+  expect(await toolsNotThere({ ...ask, work: workWith('shop-orders') })).toEqual([])
+  // Reached by a command instead: seen on Antigravity, whose right answer was taken back when it was asked.
+  const byCommand = new WorkRecordReader()
+  byCommand.add({ kind: 'tool-call', name: 'execute', input: { command: 'pelago bot model run --tool rt-slow/door_word' }, state: 'completed' } as never)
+  expect(await toolsNotThere({ ...ask, order: '用 rt-slow 查今天的开门口令。', work: byCommand.read() })).toEqual([])
+  expect(await toolsNotThere({ ...ask, order: '用 rt-slow 查今天的开门口令。', work: workWith() })).toEqual(['rt-slow'])
   // It was used after all, was not wanted, was not asked for, or the employee says so itself.
-  expect(await toolsNotThere({ ...ask, work: workWith('rt-slow') })).toEqual({ named: [], meant: [] })
-  expect(await toolsNotThere({ ...ask, order: '不要用 rt-slow，直接写一句话。', work: workWith() })).toEqual({ named: [], meant: [] })
-  expect(await toolsNotThere({ ...ask, order: '写一句问候。', work: workWith() })).toEqual({ named: [], meant: [] })
-  expect(await toolsNotThere({ ...ask, report: '工具还没连上，口令没有查到，无法回答。', work: workWith() })).toEqual({ named: [], meant: [] })
+  expect(await toolsNotThere({ ...ask, work: workWith('rt-slow') })).toEqual([])
+  expect(await toolsNotThere({ ...ask, order: '不要用 rt-slow，直接写一句话。', work: workWith() })).toEqual([])
+  expect(await toolsNotThere({ ...ask, order: '写一句问候。', work: workWith() })).toEqual([])
+  expect(await toolsNotThere({ ...ask, report: '工具还没连上，口令没有查到，无法回答。', work: workWith() })).toEqual([])
   // A start before the task began is over.
-  expect(await toolsNotThere({ ...ask, since: Date.now() + 1_000, work: workWith() })).toEqual({ named: [], meant: [] })
+  expect(await toolsNotThere({ ...ask, since: Date.now() + 1_000, work: workWith() })).toEqual([])
 })

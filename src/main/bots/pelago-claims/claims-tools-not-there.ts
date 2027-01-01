@@ -1,5 +1,6 @@
 // Connected tools a task asked for that were still starting, or could not be reached, while it was done, and that the
-// work did without. A tool that starts late is no fault of the employee; an answer without it may be made up.
+// work did without. A tool that starts late is no fault of the employee, so
+// nobody is asked about it; whoever reads the result sees that it was not used.
 import type { Bot } from '../../../shared/bot-types'
 import { ztcBotHostMcpEnabled } from '../../../shared/ztc-bot-host-mcp-default'
 import { mcpHostListFolder } from '../../mcp-servers/mcp-host-list-folder'
@@ -9,22 +10,13 @@ import { titleOfToolEntry } from '../pelago-company-tools/pelago-company-tool-ti
 import { listedToolServers } from '../pelago-company-tools/pelago-company-tool-use'
 import { readOrder } from './claims-order'
 import type { WorkRecord } from './claims-record'
-import { ADMITS, DENIED, has, simplified, withoutHarmless, wordsOf } from './claims-words'
+import { ADMITS, DENIED, has, simplified, withoutHarmless } from './claims-words'
 
 export type ToolsAskedFor = { bot: Bot; order: string; report: string; since: number; work: WorkRecord }
-export type ToolsNotThere = {
-  /** The task names them. */
-  named: string[]
-  /** The task says "with the tool" and these were still starting: one of them may be meant. */
-  meant: string[]
-}
+/** Titles of the tools that the task names. */
+export type ToolsNotThere = string[]
 
 type Candidate = { names: readonly string[]; title: string; wasStarting: boolean; fails: boolean }
-
-const WITH_A_TOOL = wordsOf(
-  ['用工具', '用连接的工具', '用接好的工具', '用公司的工具', '调用工具', '使用工具', '用那个工具', '用这个工具'],
-  ['(?:use|using|with|call) (?:the|a|our|your|that|this) (?:connected |company )?tools?']
-)
 
 const plain = (text: string): string => text.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '-')
 
@@ -49,21 +41,21 @@ export function toolsLeftOut(
 ): ToolsNotThere {
   // A text may speak of a tool as it speaks of anything else.
   if (readOrder(order).wantsWords || has(ADMITS, withoutHarmless(simplified(report)))) {
-    return { named: [], meant: [] }
+    return []
   }
   const used = new Set(work.servers.map(plain))
+  // Reached another way, as by a command that names it: then nobody can say that it was left out.
+  const wasReached = (name: string): boolean => work.said.some((text) => text.includes(name.toLowerCase()))
   const left = candidates.filter(
-    ({ names, wasStarting, fails }) => (wasStarting || fails) && !names.some((name) => used.has(plain(name)))
+    ({ names, wasStarting, fails }) => (wasStarting || fails) && !names.some((name) => used.has(plain(name)) || wasReached(name))
   )
-  const named = left.filter(({ names }) => names.some((name) => isNamed(order, name)))
-  const meant = has(WITH_A_TOOL, simplified(order)) ? left.filter((tool) => tool.wasStarting && !named.includes(tool)) : []
-  return { named: named.map(({ title }) => title), meant: meant.map(({ title }) => title) }
+  return left.filter(({ names }) => names.some((name) => isNamed(order, name))).map(({ title }) => title)
 }
 
 export async function toolsNotThere(input: ToolsAskedFor): Promise<ToolsNotThere> {
   const { bot, since } = input
   if (!ztcBotHostMcpEnabled(bot.hostMcpServers)) {
-    return { named: [], meant: [] }
+    return []
   }
   const folder = mcpHostListFolder()
   const [{ entries }, listed] = await Promise.all([

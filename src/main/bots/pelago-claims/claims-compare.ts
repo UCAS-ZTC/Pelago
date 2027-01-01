@@ -21,10 +21,10 @@ export type ClaimsPorts = {
 export const CLAIMS_PORTS: ClaimsPorts = { readWorkRecord, toolsNotThere }
 
 export type ClaimsFound = {
-  /** What the employee is asked about. */
-  asked: PelagoClaimsMark
-  /** What goes on with the result: without what is only a guess. */
-  mark: PelagoClaimsMark | null
+  /** What the employee is asked about; null when it can do nothing about it. */
+  asked: PelagoClaimsMark | null
+  /** What goes on with the result. */
+  mark: PelagoClaimsMark
 }
 
 export type WorkToCompare = {
@@ -72,8 +72,8 @@ export async function compareWithRecord(work: WorkToCompare, ports: ClaimsPorts 
       ensureDirs: false,
       ...(work.sessionIds[0] ? { sessionId: work.sessionIds[0] } : {})
     })
-    const tools = (await ports.toolsNotThere?.({ bot, order, report, since, work: record })) ?? { named: [], meant: [] }
-    const asked = await checkClaims({
+    const toolsNotUsed = (await ports.toolsNotThere?.({ bot, order, report, since, work: record })) ?? []
+    const mark = await checkClaims({
       report,
       order,
       agent: work.agent ?? bot.agent,
@@ -89,9 +89,11 @@ export async function compareWithRecord(work: WorkToCompare, ports: ClaimsPorts 
       ],
       people: work.bots.flatMap(({ id, name }) => (id === bot.id ? [] : [name])),
       elsewhere: work.elsewhere,
-      toolsNotUsed: [...tools.named, ...tools.meant]
+      toolsNotUsed
     })
-    return asked && { asked, mark: parseClaimsMark({ ...asked, toolsNotUsed: tools.named }) }
+    // A tool that was not there is no fault of the employee. Asked about it, one took a right answer back that it had
+    // found another way: only whoever reads the result hears of it.
+    return mark && { asked: parseClaimsMark({ ...mark, toolsNotUsed: [] }), mark }
   } catch (error) {
     // A comparison that cannot be made says nothing against the work.
     console.warn('[pelago-claims] could not compare a result with the record', error)
@@ -99,7 +101,7 @@ export async function compareWithRecord(work: WorkToCompare, ports: ClaimsPorts 
   }
 }
 
-export const factLines = (found: ClaimsFound): string => claimsFacts(found.asked).map((fact) => `- ${fact}`).join('\n')
+export const factLines = (asked: PelagoClaimsMark): string => claimsFacts(asked).map((fact) => `- ${fact}`).join('\n')
 
 export const WHAT_NOW =
   'If the task asks for this work, do it now, or say plainly in your report what was not done. Make nothing the task does not ask for.'
@@ -115,9 +117,12 @@ export async function answerOnceMore<Answer>(input: {
   if (!found) {
     return { answer: first, mark: null }
   }
+  if (!found.asked) {
+    return { answer: first, mark: found.mark }
+  }
   const prompt = [
     '[Pelago: before your result goes on, Pelago compared it with its record of this work.]',
-    fenceQuotedText(factLines(found)),
+    fenceQuotedText(factLines(found.asked)),
     `${WHAT_NOW} Then write the whole result again as your answer. This is asked only once.`
   ].join('\n')
   const second = askAgain
