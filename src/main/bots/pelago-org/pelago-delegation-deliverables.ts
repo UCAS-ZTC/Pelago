@@ -51,8 +51,7 @@ const RESERVED_DELEGATION_RESULT_KEYS = new Set([
   'deliverableChecks',
   'fileFacts',
   'reportChecks',
-  CLAIMS_MARK_KEY,
-  CLAIMS_ASKED_KEY
+  CLAIMS_MARK_KEY, CLAIMS_ASKED_KEY
 ])
 
 export type ParsedDelegationDeliverables = {
