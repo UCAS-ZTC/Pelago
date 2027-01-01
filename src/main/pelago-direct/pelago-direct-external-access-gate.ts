@@ -134,7 +134,8 @@ export async function evaluateExternalAccessGovernanceGate(args: {
       subordinateHomes: ctx.subordinateHomes,
       sessionTempDirs: ctx.sessionTempDirs,
       actsForOwner: ctx.actsForOwner,
-      readOnlyMode: ctx.readOnlyMode
+      readOnlyMode: ctx.readOnlyMode,
+      sessionId: ctx.sessionId
     })
     if (readEval.kind === 'internal') {
       return null
