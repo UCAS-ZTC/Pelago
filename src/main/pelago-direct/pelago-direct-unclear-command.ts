@@ -13,6 +13,8 @@ import { pageServerVerdict } from './pelago-direct-page-server-verdict'
 import { type PlainCommand, plainCommandOf } from './pelago-direct-plain-command'
 import { allLookFolders, type DirectReadScope } from './pelago-direct-plain-read'
 import { isOrdinaryDatabaseElsewhere, sqliteNeedsAnswer } from './pelago-direct-program-classes'
+import { isInternalLoopbackControlPort } from './internal-loopback-ports'
+import { localLookOf } from './pelago-direct-local-look'
 import { inspectCommandScripts } from './pelago-direct-script-inspect'
 import { classifyShellBoundary, type ShellBoundaryResult } from './pelago-direct-shell-boundary'
 import { INLINE_DELETE_RE, INLINE_NET_RE } from './pelago-direct-shell-boundary-words'
@@ -142,6 +144,21 @@ function pageServerMatter(command: string, cwd: string | undefined, scope: Direc
   }
 }
 
+/** The page of another program on this computer: enough that the owner named its address. Not where the answer may lead
+ *  on, and never a service of Pelago's own. */
+function withLocalLook(found: ShellBoundaryResult, command: string): ShellBoundaryResult {
+  const look = found.boundary === 'outward' ? localLookOf(command) : null
+  return look && !look.followsRedirects && !look.savesFile && !isInternalLoopbackControlPort(look.port)
+    ? {
+        ...found,
+        ownerSaidSoRequest: {
+          ...found.ownerSaidSoRequest,
+          boundary: 'outward', actionKind: 'web_send', destination: found.boundaryTarget, localLookPort: look.port
+        }
+      }
+    : found
+}
+
 export function classifyShellMatter(
   input: Parameters<typeof classifyShellBoundary>[0] & { scope: DirectReadScope & Turn }
 ): ShellBoundaryResult {
@@ -150,7 +167,8 @@ export function classifyShellMatter(
   if (server) {
     return server
   }
-  const found = classifyShellBoundary(input)
+  const isOwners = governancePolicy === 'balanced' && scope.actsForOwner === true
+  const found = isOwners ? withLocalLook(classifyShellBoundary(input), command) : classifyShellBoundary(input)
   const cannotSay =
     found.boundary !== null && (/^(?:unclear|secret)$/.test(found.boundary) || !found.boundaryTarget)
   if (governancePolicy !== 'balanced' || scope.actsForOwner !== true || !cannotSay) {

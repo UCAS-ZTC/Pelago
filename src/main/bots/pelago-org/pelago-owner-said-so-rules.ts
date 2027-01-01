@@ -75,6 +75,8 @@ export type OwnerSaidSoActionRequest = {
   isLastingDelete?: boolean
   gitPush?: OwnerSaidSoGitPushSpec
   serverWork?: OwnerServerWork
+  /** Only opens a page of a program on this computer, at this port. */
+  localLookPort?: number
   /** A command that has no other name than itself: the owner has to have written it out. */
   commandLine?: string
 }
@@ -210,6 +212,18 @@ function clauseSatisfiesRequest(
   return request.isSingleDefaultDestination === true
 }
 
+/** A look changes nothing and stays on this computer, so it is enough that the owner wrote this very address, also in a
+ *  question ("what does http://127.0.0.1:8080 say?"), and did not say to leave it alone. */
+function namesLocalAddress(text: string, port: number): boolean {
+  return text
+    .split(/[\n\u3002\uff01!\uff1b;\uff0c]/)
+    .some(
+      (part) =>
+        new RegExp(`(?:^|[^\\w.-])(?:127\\.0\\.0\\.1|localhost|\\[::1\\]):${port}(?!\\d)`, 'i').test(part) &&
+        !/\u4e0d|\u522b|\u5225|\u52ff|\u7981|\b(?:not|n't|never|without|except)\b/i.test(part)
+    )
+}
+
 /**
  * Evaluates verified owner messages (ordered oldest -> newest) against an action request.
  * If a newer message negates, asks, defers, conditions, reserves, or holds, earlier messages are NOT consulted.
@@ -230,6 +244,15 @@ export function matchOwnerSaidSo(
     const clean = stripQuotedAndCodeBlocks(msg.text)
     if (!clean) {
       continue
+    }
+    if (request.localLookPort !== undefined && namesLocalAddress(clean, request.localLookPort)) {
+      return {
+        messageId: msg.messageId,
+        sessionId: msg.sessionId,
+        excerpt: clean.replace(/\s+/g, ' ').trim().slice(0, 120),
+        boundary: request.boundary,
+        ...(request.destination ? { destination: request.destination } : {})
+      }
     }
     if (hasNegationOrHoldOrQuestion(clean, request.actionKind)) {
       return null
