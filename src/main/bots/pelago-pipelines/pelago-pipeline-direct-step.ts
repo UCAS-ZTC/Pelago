@@ -35,6 +35,7 @@ import { resolveBotModelRouteRuntime } from '../pelago-model-routing/pelago-mode
 import { sanitizeUntrustedSubrunText } from '../pelago-model-routing/pelago-model-subrun-io'
 import { parseDirectModelSpec, recordDirectPipelineStepCost } from './pelago-pipeline-direct-cost'
 import { buildPelagoPipelineDirectSystemPrompt } from './pelago-pipeline-direct-persona'
+import { onNextModelWithoutQuota } from './pelago-pipeline-direct-quota'
 import { isUntrustedEventPipelineRun } from './pelago-pipeline-signals'
 import type { StepDriverOutcome } from './pelago-pipeline-step-driver'
 
@@ -86,7 +87,7 @@ async function modelOfTier(
     : null
 }
 
-export async function tryExecuteDirectHttpPipelineStep(args: {
+type DirectStepArgs = {
   runtime: OrcaRuntimeService
   run: PelagoPipelineRun
   node: PelagoPipelineAgentStepNode
@@ -103,8 +104,12 @@ export async function tryExecuteDirectHttpPipelineStep(args: {
   vaultSecrets: readonly string[]
   signal: AbortSignal
   parseOutput: (rawText: string) => Record<string, unknown>
-}): Promise<StepDriverOutcome | null> {
-  const { runtime, run, node, bot, stepExecId, prompt, policyCeiling, signal } = args
+}
+
+export async function tryExecuteDirectHttpPipelineStep(
+  args: DirectStepArgs
+): Promise<StepDriverOutcome | null> {
+  const { runtime, run, node, bot, signal } = args
   if (signal.aborted) {
     throw new Error(
       signal.reason instanceof Error ? signal.reason.message : 'Pipeline step aborted.'
@@ -119,8 +124,6 @@ export async function tryExecuteDirectHttpPipelineStep(args: {
       : (await resolvePelagoDirectSelection({ botModelFabric: bot.modelFabric ?? null }))?.selection
   const resolvedProviderId = specParts.providerId ?? own?.providerId
   const resolvedModelId = specParts.modelId ?? own?.modelId
-  const activeAgent = 'pelago-direct' as const
-  const activeRoutingSource = allowOwnerModelTier ? 'user' : 'bot-self'
   if (!resolvedProviderId || !resolvedModelId) {
     if (node.executionMode === 'direct_http') {
       throw new Error(
@@ -129,8 +132,26 @@ export async function tryExecuteDirectHttpPipelineStep(args: {
     }
     return null
   }
-  const providerId = resolvedProviderId
-  const modelId = resolvedModelId
+  return onNextModelWithoutQuota({
+    runtime,
+    bot,
+    first: { providerId: resolvedProviderId, modelId: resolvedModelId },
+    isNamedOnStep: Boolean(args.effectiveModelSpec),
+    tier: args.explicitTier,
+    actsForOwner: allowOwnerModelTier,
+    signal,
+    run: (model) => callModelForStep(args, model, allowOwnerModelTier)
+  })
+}
+
+async function callModelForStep(
+  args: DirectStepArgs,
+  { providerId, modelId }: { providerId: string; modelId: string },
+  allowOwnerModelTier: boolean
+): Promise<StepDriverOutcome> {
+  const { runtime, run, node, bot, stepExecId, prompt, policyCeiling, signal } = args
+  const activeAgent = 'pelago-direct' as const
+  const activeRoutingSource = allowOwnerModelTier ? 'user' : 'bot-self'
   const modelName = args.effectiveModelSpec ?? `${providerId}@${modelId}`
   const activeTier = await tierWithinCeiling({ providerId, modelId, modelName, policyCeiling })
   const svc = getHostModelFabricService()

@@ -107,9 +107,10 @@ export function usePelagoRailAttention(): PelagoRailAttentionCounts {
   }, [activeHostId, activeHostIsLive, orgState])
   useEffect(
     () => () => {
+      // Only for another host: one that does not answer for a moment brings nothing new when it is back.
       clearPelagoApprovalAlert(activeHostId)
     },
-    [activeHostId, activeHostIsLive]
+    [activeHostId]
   )
 
   useEffect(

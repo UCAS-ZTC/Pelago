@@ -1,4 +1,5 @@
 import React from 'react'
+import { PelagoOriginalMessage } from '@/components/pelago-org/PelagoOriginalMessage'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/class-names'
 import type { AutomationRun } from '../../../../shared/automations/history/automation-run'
@@ -155,11 +156,14 @@ export function Field({
 export function AutomationRunErrorNotice({
   label,
   error,
+  original = null,
   action,
   className
 }: {
   label: string
   error: string
+  /** What the program wrote, when `error` only says it in plain words. */
+  original?: string | null
   /** The one step that fixes this failure, when there is one. */
   action?: React.ReactNode
   className?: string
@@ -172,9 +176,10 @@ export function AutomationRunErrorNotice({
         className
       )}
     >
-      <span className="min-w-0 flex-1">
+      <div className="min-w-0 flex-1">
         <span className="font-medium">{label}</span> {error}
-      </span>
+        <PelagoOriginalMessage text={original} />
+      </div>
       {action}
     </div>
   )

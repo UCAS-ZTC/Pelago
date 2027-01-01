@@ -44,8 +44,8 @@ if (role === 'writer') {
   const answer = (id, text) => {
     const past = [...pastOf(id), text]
     writeFileSync(join(folder, `${id}.json`), JSON.stringify(past))
-    note('prompt', { id, text })
-    return `answer ${past.length}`
+    note('prompt', { id, text, ...(process.env.STAND_IN_SERVICE ? { service: process.env.STAND_IN_SERVICE } : {}) })
+    return process.env.STAND_IN_SERVICE ? `done by ${process.env.STAND_IN_MODEL}` : `answer ${past.length}`
   }
   const opened = (event, id) => {
     note(event, { id })
@@ -63,6 +63,13 @@ if (role === 'writer') {
     }
     return text.includes('[[works]]')
   }
+  /** `[[runs touch a.txt]]` is a command that ran and ended before the answer. */
+  const commandIn = (text) => /\[\[runs ([^\]]+)\]\]/.exec(text)?.[1]
+  /** The model service the chat runs on in place of the program's own account. */
+  const service = process.env.STAND_IN_SERVICE
+  /** The account, or the service, is empty once the test wrote this file. */
+  const hasNoQuota = () => existsSync(join(folder, `no-quota-${service || role}`))
+  const QUOTA_WORDS = 'Individual quota reached. Please upgrade your subscription to increase your limits. Resets in 2h30m0s.'
   let interrupt = null
   const textOf = (blocks) => blocks.map((block) => block.text ?? '').join('\n')
   let turns = 0
@@ -104,17 +111,28 @@ if (role === 'writer') {
           interrupt = () => reply({ stopReason: 'cancelled' })
           return undefined
         }
-        say({
-          jsonrpc: '2.0',
-          method: 'session/update',
-          params: {
-            sessionId: params.sessionId,
-            update: {
-              sessionUpdate: 'agent_message_chunk',
-              messageId: `m-${Date.now()}`,
-              content: { type: 'text', text }
-            }
-          }
+        const update = (fields) =>
+          say({
+            jsonrpc: '2.0',
+            method: 'session/update',
+            params: { sessionId: params.sessionId, update: fields }
+          })
+        const command = commandIn(order)
+        if (command) {
+          const toolCallId = `c-${Date.now()}`
+          const call = { toolCallId, title: command, kind: 'execute', rawInput: { command } }
+          update({ sessionUpdate: 'tool_call', status: 'in_progress', ...call })
+          update({
+            sessionUpdate: 'tool_call_update',
+            status: 'completed',
+            ...call,
+            content: [{ type: 'content', content: { type: 'text', text: 'ok' } }]
+          })
+        }
+        update({
+          sessionUpdate: 'agent_message_chunk',
+          messageId: `m-${Date.now()}`,
+          content: { type: 'text', text: hasNoQuota() ? `\u26a0 ${QUOTA_WORDS}` : text }
         })
         return reply({ stopReason: 'end_turn' })
       }
@@ -156,6 +174,21 @@ if (role === 'writer') {
             tell('turn/completed', { turn: { id: turnId, status: 'interrupted' } })
           }
           return undefined
+        }
+        const command = commandIn(order)
+        if (command) {
+          const ran = { type: 'commandExecution', id: `c-${turnId}`, command, cwd: folder, commandActions: [] }
+          tell('item/started', { turnId, item: { ...ran, status: 'inProgress' } })
+          tell('item/completed', {
+            turnId,
+            item: { ...ran, status: 'completed', exitCode: 0, aggregatedOutput: 'ok' }
+          })
+        }
+        if (hasNoQuota()) {
+          const error = { message: "You've hit your usage limit.", codexErrorInfo: 'usageLimitExceeded' }
+          tell('error', { turnId, error, willRetry: false })
+          tell('thread/status/changed', { status: { type: 'idle' } })
+          return tell('turn/completed', { turn: { id: turnId, status: 'failed', error } })
         }
         tell('item/started', { turnId, item: { ...said, text: '' } })
         tell('item/completed', { turnId, item: said })

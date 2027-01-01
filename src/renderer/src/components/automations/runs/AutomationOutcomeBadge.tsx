@@ -19,6 +19,8 @@ export function automationOutcomeLabel(
       return t('automations.outcome.needsOwner', 'Needs your action')
     case 'not_said':
       return t('automations.outcome.notSaid', 'Not reported')
+    case 'answered':
+      return t('automations.unifiedRuns.outcome.answered', 'Answered')
   }
 }
 
@@ -38,7 +40,7 @@ export function AutomationOutcomeBadge({
   const t = useTranslate()
   const label = automationOutcomeLabel(outcome, t)
   const Icon =
-    outcome === 'achieved'
+    outcome === 'achieved' || outcome === 'answered'
       ? CheckCircle2
       : outcome === 'nothing_to_do'
         ? MinusCircle

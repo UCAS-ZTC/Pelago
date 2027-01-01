@@ -15,6 +15,7 @@ import type { BotRunCompletion } from '../bots/bot-run-results'
 import type { BotRunSend, BotTurnEnd, BotTurnWatch } from '../bots/bot-run-turn-watch'
 import { runtimeBotOwnerNotice } from '../bots/bot-could-not-finish'
 import { compareRunWithRecord, settleRunClaims, type CompareRun } from '../bots/pelago-claims/claims-run'
+import { quotaAfterTurn } from '../bots/pelago-model-routing/pelago-quota-after-turn'
 import { callsPelagoTools } from '../bots/ztc-shared/pelago-calls-tools'
 import { nextToolResultMessage } from '../pelago-tools/entrance/tool-entrance-runtime'
 import type { OrcaRuntimeService } from '../runtime/orca-runtime'
@@ -46,6 +47,9 @@ export type BotAutomationOutcomeHooks = {
     since: number,
     signal?: AbortSignal
   ) => Promise<BotRunSend | null>
+  /** After a turn of the run failed: the message it goes on with on another model, or why none took over. Answers once
+   *  that is decided, whoever noticed the failure first. */
+  afterFailedTurn?: (send: BotRunSend) => Promise<{ carriedAs?: BotRunSend; failureText?: string }>
   /** Compares what the run hands in with the record; absent in tests without a runtime. */
   compareRun?: CompareRun
   /** Called when a run settles with `outcome === 'needs_owner'` to persist the daily pause & notify once. */
@@ -244,6 +248,8 @@ export function createRuntimeAutomationOutcomeHooks(
   return {
     enabled: true,
     nextResultMessage: nextToolResultMessage,
+    afterFailedTurn: ({ sessionId, clientMessageId }) =>
+      quotaAfterTurn(runtime, sessionId, { clientMessageId }),
     compareRun: compareRunWithRecord(runtime),
     collectDeliverables: (input) => collectAutomationRunDeliverables(runtime, input),
     onNeedsOwner: async ({ automation, run, bot, sessionId, summary, needs, fromExternalTrigger }) => {

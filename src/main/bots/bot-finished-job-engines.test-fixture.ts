@@ -19,7 +19,7 @@ import { StructuredAgentSessionAdapterRouter } from '../native-chat/agent-sessio
 import type { AgentSessionRecordStore } from '../runtime/agent-session/records/agent-session-record-store'
 
 const ENGINE = join(__dirname, '__fixtures__', 'stand-in-engine.mjs')
-export type EngineNote = { event: string; pid: number; cwd: string; id?: string; text?: string; role?: string }
+export type EngineNote = { event: string; pid: number; cwd: string; id?: string; text?: string; role?: string; service?: string }
 
 export function openStandInEngines({
   folder,
@@ -47,7 +47,9 @@ export function openStandInEngines({
       PATH: process.env.PATH ?? '',
       HOME: folder,
       STAND_IN_ROLE: botIdOf(sessionId),
-      STAND_IN_SERVERS: String(serversPerEngine)
+      STAND_IN_SERVERS: String(serversPerEngine),
+      STAND_IN_SERVICE: store.getRecord(sessionId)?.modelFabric?.providerId ?? '',
+      STAND_IN_MODEL: store.getRecord(sessionId)?.modelFabric?.modelId ?? ''
     },
     envToDelete: []
   })

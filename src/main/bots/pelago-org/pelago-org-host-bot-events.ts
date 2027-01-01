@@ -41,7 +41,8 @@ export async function handleOrgBotTurnFinished(
 
 export async function handleOrgBotRequestFailed(
   deps: PelagoOrgBotHookDeps,
-  failure: StructuredAgentSessionRequestFailure
+  failure: StructuredAgentSessionRequestFailure,
+  why?: string
 ): Promise<void> {
   if (!(await deps.hasActiveStore())) {
     return
@@ -54,7 +55,7 @@ export async function handleOrgBotRequestFailed(
     botId: bot.id,
     sessionId: failure.sessionId,
     outcome: failure.outcome,
-    assistantText: failure.death?.reason ?? `Agent ${failure.agent} ${failure.outcome}.`
+    assistantText: why ?? failure.death?.reason ?? `Agent ${failure.agent} ${failure.outcome}.`
   })
 }
 

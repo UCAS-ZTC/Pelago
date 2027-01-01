@@ -234,7 +234,8 @@ describe('R1-22 ghost FinOps guard & local tier/billing enrichment', () => {
       detail: 'HTTP 200 text/html proxy error'
     } as never)
 
-    expect(mocks.journalReadsCalls).toBe(1)
+    // Once for the usage, once for what follows a failure.
+    expect(mocks.journalReadsCalls).toBe(2)
     expect(mocks.getProviderCalls).toBe(0)
     const summary = mocks.ledger!.summarizeUsage({ windowDays: 7 })
     expect(summary.totalCalls).toBe(0)
@@ -261,7 +262,8 @@ describe('R1-22 ghost FinOps guard & local tier/billing enrichment', () => {
       detail: 'Upstream reset mid-stream'
     } as never)
 
-    expect(mocks.journalReadsCalls).toBe(1)
+    // Once for the usage, once for what follows a failure.
+    expect(mocks.journalReadsCalls).toBe(2)
     expect(mocks.getProviderCalls).toBe(1)
     expect(safeSpy).toHaveBeenCalledTimes(1)
     const callArg = safeSpy.mock.calls[0]?.[0]

@@ -13,6 +13,7 @@ import { folderWorkspaceKey } from '../../shared/workspace/identity/workspace-sc
 import { closeTestJournalHostDatabase } from '../native-chat/agent-session-journal/store-lifecycle/journal-host-database-test-support'
 import { createStructuredAgentSessionLogger } from '../native-chat/agent-session-wire/host/structured-agent-session-logger'
 import { StructuredAgentSessionHost } from '../native-chat/agent-session-wire/host/structured-agent-session-host'
+import type { StructuredAgentSessionHostDeps } from '../native-chat/agent-session-wire/host/structured-agent-session-host-types'
 import { setStructuredAgentSessionHost } from '../native-chat/agent-session-wire/host/structured-agent-session-registry'
 import {
   hostTestAttachParams,
@@ -68,6 +69,10 @@ export async function openFinishedJobCompany(
     employees?: readonly Bot[]
     /** The chat host keeps the real time, as the ids of stops and messages do. */
     isRealTime?: boolean
+    /** The app's own hooks on the chat host in place of the supervisor's simple one here. */
+    hostHooks?: (
+      runtime: OrcaRuntimeService
+    ) => Pick<StructuredAgentSessionHostDeps, 'onRequestFailure'>
   } = {}
 ) {
   resetHostTestOperationIds()
@@ -147,6 +152,7 @@ export async function openFinishedJobCompany(
     journalDatabase,
     claimKeyId: 'key-1',
     now: () => (options.isRealTime ? Date.now() : now),
+    ...options.hostHooks?.(runtime),
     // The clock is the test's: it calls the sweeps itself.
     idleSweep: {
       intervalMs: 60 * MINUTE,
@@ -213,7 +219,7 @@ export async function openFinishedJobCompany(
   const unsubscribe = host.subscribeTurnCompletions({
     id: 'supervisor',
     emit: (event) => {
-      if (event.type === 'completion') {
+      if (event.type === 'completion' && !options.hostHooks) {
         const { sessionId, outcome } = event.completion
         // A stand-in can answer before the hand-out has written down which chat took the task.
         void eventually(() => {

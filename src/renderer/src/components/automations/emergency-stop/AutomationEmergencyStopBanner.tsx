@@ -1,6 +1,7 @@
 // Prominent banner displayed on both Home and Automations whenever global automatic runs are stopped or unreadable.
 import React, { useState } from 'react'
 import { AlertOctagon, Loader2, Play, RefreshCw } from 'lucide-react'
+import { PelagoOriginalMessage } from '@/components/pelago-org/PelagoOriginalMessage'
 import { Button } from '@/components/ui/button'
 import { useIntlLocale, useTranslate } from '@/i18n/use-translate'
 import type { ExecutionHostId } from '../../../../../shared/execution-host/execution-host'
@@ -131,8 +132,7 @@ export function AutomationEmergencyStopBanner({
       : t('automations.emergencyStop.stoppedBannerTitle', 'All automatic runs are stopped')
 
   const subtitle = status.unreadable
-    ? status.unreadableReason ||
-      t(
+    ? t(
         'automations.emergencyStop.unreadableBannerFallback',
         'Pelago keeps automatic runs paused until the saved status can be read again.'
       )
@@ -167,6 +167,9 @@ export function AutomationEmergencyStopBanner({
           <div className="flex min-w-0 flex-col gap-0.5">
             <div className="text-sm font-semibold text-foreground">{headline}</div>
             <div className="text-xs text-muted-foreground break-words">{subtitle}</div>
+            {status.unreadable ? (
+              <PelagoOriginalMessage text={status.unreadableReason ?? null} />
+            ) : null}
             {status.reason && !status.unreadable ? (
               <div className="text-2xs text-muted-foreground break-words">
                 {t('automations.emergencyStop.stoppedReasonLine', 'Reason: {{reason}}', {

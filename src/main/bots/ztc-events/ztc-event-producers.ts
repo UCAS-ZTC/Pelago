@@ -108,7 +108,9 @@ export function emitBotTurnEndedToZtcEvents(
   runtime: OrcaRuntimeService,
   sessionId: string,
   turnId: string,
-  ended?: TurnEndedVerdict
+  ended?: TurnEndedVerdict,
+  /** Said in place of what the chat says, when more is known about the failure. */
+  failureText?: string
 ): void {
   const bot = resolveBotForZtcEventSession(runtime, sessionId, undefined)
   if (!bot) {
@@ -158,6 +160,7 @@ export function emitBotTurnEndedToZtcEvents(
       } catch {
         // Optional text extraction; Tier 1 explicit return & Tier 3 metadata still run.
       }
+      assistantText = failureText ?? assistantText
       runtime.ztcEvents.onBotTurnFinished({
         botId: bot.id,
         sessionId,

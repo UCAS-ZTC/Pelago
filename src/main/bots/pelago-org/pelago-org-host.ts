@@ -155,8 +155,8 @@ export class PelagoOrgHost {
     botId: string; sessionId: string; turnId?: string; outcome: string; assistantText?: string; structuredResult?: Record<string, unknown> | null
   }) => handleOrgBotTurnFinished(this.botHookDeps(), input)
 
-  onBotRequestFailed = (failure: StructuredAgentSessionRequestFailure) =>
-    handleOrgBotRequestFailed(this.botHookDeps(), failure)
+  onBotRequestFailed = (failure: StructuredAgentSessionRequestFailure, why?: string) =>
+    handleOrgBotRequestFailed(this.botHookDeps(), failure, why)
 
   onBotUnavailable = (botId: string, reason: string) =>
     handleOrgBotUnavailable(this.botHookDeps(), botId, reason)

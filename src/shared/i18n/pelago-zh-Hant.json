@@ -3574,7 +3574,18 @@
           "runInterrupted": "還沒做完就中斷了，例如 Pelago 被關閉。",
           "runTooLong": "6 小時內沒有做完。",
           "stoppedWithAll": "已隨全部自動執行停止。",
-          "emptyAnswer": "這次只想了想，沒有寫出回答。"
+          "emptyAnswer": "這次只想了想，沒有寫出回答。",
+          "usageLimit": "{{agent}} 的額度已用完。",
+          "usageLimitUnnamed": "帳號額度已用完。",
+          "quotaNoOther": "{{agent}} 的額度已用完。沒有其他可用的模型，可在模型路由中心新增。",
+          "quotaNoOtherUntil": "{{agent}} 的額度已用完，{{until}} 恢復。沒有其他可用的模型，可在模型路由中心新增。",
+          "quotaFixed": "{{agent}} 的額度已用完。依設定不更換模型，可在模型路由中心或員工設定中修改。",
+          "quotaFixedUntil": "{{agent}} 的額度已用完，{{until}} 恢復。依設定不更換模型，可在模型路由中心或員工設定中修改。",
+          "quotaStep": "{{agent}} 的額度已用完。這個工作流步驟指定了模型，可在工作流中修改。",
+          "quotaStepUntil": "{{agent}} 的額度已用完，{{until}} 恢復。這個工作流步驟指定了模型，可在工作流中修改。",
+          "quotaBudget": "{{agent}} 的額度已用完。預算已用完，不再換用其他模型，可在模型路由中心修改。",
+          "quotaBudgetUntil": "{{agent}} 的額度已用完，{{until}} 恢復。預算已用完，不再換用其他模型，可在模型路由中心修改。",
+          "recordsBusy": "暫時無法讀取記錄，請稍後重試。"
         },
         "inBatch": "同一批任務 · {{policy}}",
         "filterRecent": "最近",
@@ -4657,7 +4668,10 @@
         "dailyHardQuota": "今日配額 {{used}}x / {{cap}}x",
         "dailySoftQuota": "今日配額 {{used}}x（提醒線 {{cap}}x）"
       },
-      "failoverRetryingNotice": "{{from}} 現在沒有可用額度，這個聊天已改用 {{to}}，正在重新傳送你的訊息。"
+      "failoverRetryingNotice": "{{from}} 現在沒有可用額度，這個聊天已改用 {{to}}，正在重新傳送你的訊息。",
+      "failoverGoesOnNotice": "{{from}} 現在沒有可用額度，已改用 {{to}} 繼續這項工作，做完的部分不會重做。",
+      "failoverHalfNotice": "{{from}} 現在沒有可用額度，這個聊天已改用 {{to}}。你的上一則訊息已做了一部分，傳送「繼續」即可接著做。",
+      "failoverSwitchedNotice": "{{from}} 現在沒有可用額度，這個聊天已改用 {{to}}。"
     },
     "modelOverride": {
       "title": "模型與成本上限",
@@ -7941,7 +7955,9 @@
           "personAnswer": "等 {{name}} 回答",
           "personApproval": "等 {{name}} 審批",
           "ownerApproval": "等你審批",
-          "subordinate": "等 {{name}} 處理"
+          "subordinate": "等 {{name}} 處理",
+          "belowApproval": "{{name}} 等你審批",
+          "belowAnswer": "{{name}} 等你回答"
         },
         "activity": {
           "writingFile": "正在寫 {{file}}",
@@ -10967,7 +10983,9 @@
       "forbidden": "權限不足，請檢查目前憑證或路徑的存取權限。",
       "invalidArgument": "參數無效，請檢查相關設定後重試。",
       "notFound": "找不到目標檔案或資源。",
-      "tlsError": "TLS/SSL 憑證校驗失敗，請檢查介面位址或系統代理。"
+      "tlsError": "TLS/SSL 憑證校驗失敗，請檢查介面位址或系統代理。",
+      "seeDetails": "執行失敗，原始訊息見詳情。",
+      "details": "詳情"
     },
     "runtime": {
       "projectHostSetupUnsupported": "所選 Pelago 伺服器暫不支援專案主機設定，請更新伺服器上的 Pelago 後重試。",
@@ -12702,7 +12720,8 @@
     "missed": {
       "earlierAlsoMissed": "離線期間前面還漏了 {{count}} 次，只補跑了最近這一次。",
       "earlierAlsoMissedShort": "前面另漏 {{count}} 次"
-    }
+    },
+    "runModel": "模型：{{model}}"
   },
   "taskProviders": {
     "linear": {

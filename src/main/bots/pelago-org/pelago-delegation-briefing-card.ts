@@ -40,6 +40,7 @@ import {
   readRecentSessionToolActivity
 } from './pelago-delegation-live-progress'
 import type { PelagoOrgRemote } from './pelago-org-ops'
+import { openProposalByTask, ownerWaitsBelow } from './pelago-owner-waits-below'
 
 const briefingCardLocks = new Map<string, Promise<void>>()
 
@@ -132,8 +133,6 @@ async function buildBriefingCardInput(
     scrub
   })
 
-  const below = descendants.find((task) => task.liveProgress?.source === 'waiting_approval' && !task.liveProgress.waitingOnBotId)
-  const waitingBelow = below ? scrub(botsById.get(below.assigneeBotId)?.name ?? below.assigneeBotId) : null
   const safeTitle = clampBriefingText(scrub(root.title), 120)
   const actions = buildBriefingActions({
     root,
@@ -151,7 +150,7 @@ async function buildBriefingCardInput(
     ownerBotId: root.assigneeBotId,
     title: safeTitle,
     subtitle: clampBriefingText(
-      buildBriefingSubtitle(root, assigneeName, settledCount, descendants.length, reworking, locale, waitingBelow),
+      buildBriefingSubtitle(root, assigneeName, settledCount, descendants.length, reworking, locale),
       200
     ),
     status: cardStatusForDelegation(root, deliverables.verification?.verdict),
@@ -165,7 +164,6 @@ async function buildBriefingCardInput(
   }
 }
 
-/** The owner's own come last, so that they win where a task waits for both. */
 async function readOpenProposals(store: PelagoOrgRemote): Promise<PelagoGovernanceProposalRecord[]> {
   const [managers, owners] = await Promise.all([
     store.listManagerProposals(),
@@ -229,15 +227,18 @@ export async function syncOwnerDelegationBriefingCard(
         : Promise.resolve([]),
       readOpenProposals(deps.store).catch(() => [])
     ])
-    const proposalByDel = new Map<string | null, PelagoGovernanceProposalRecord>(
-      openProposals.map((p) => [p.delegationId, p] as const)
-    )
+    const proposalByDel = openProposalByTask(openProposals)
     const botNameById = new Map(liveBots.map((bot) => [bot.id, bot.name]))
     const qByDel = new Map(
       openQuestions.filter((q) => Boolean(q.delegationId)).map((q) => [q.delegationId!, q])
     )
     const resolvedLocale = resolveBriefingLocale(
       resolveActiveOrgPreambleLocale(deps.readUiLanguage?.() ?? deps.uiLanguage ?? undefined)
+    )
+    const waitsBelow = ownerWaitsBelow(
+      { tasks: [freshRoot, ...descendants], questions: openQuestions, proposals: openProposals },
+      botNameById,
+      resolvedLocale
     )
     const now = Date.now()
     const scrub = (s: string) => scrubDirectToolText(s, vaultSecrets)
@@ -258,6 +259,7 @@ export async function syncOwnerDelegationBriefingCard(
           openUpwardQuestion: openQ,
           pendingProposal,
           openChildren: descendants.filter((c) => c.parentDelegationId === entry.delegationId),
+          ownerWaitBelow: waitsBelow.get(entry.delegationId),
           toolActivity,
           scrub,
           locale: resolvedLocale,
