@@ -37,10 +37,15 @@ const hooks = async () => JSON.parse(await readFile(file(), 'utf8')) as Record<s
 
 beforeEach(async () => {
   home.dir = await mkdtemp(join(tmpdir(), 'pelago-hook-switch-'))
+  // Turning the hooks off also looks after the homes of other agents.
+  vi.stubEnv('ORCA_USER_DATA_PATH', join(home.dir, 'app'))
   await mkdir(join(home.dir, '.gemini', 'config'), { recursive: true })
   await writeFile(file(), `${JSON.stringify(FOREIGN, null, 2)}\n`)
 })
-afterEach(() => rm(home.dir, { recursive: true, force: true }))
+afterEach(() => {
+  vi.unstubAllEnvs()
+  return rm(home.dir, { recursive: true, force: true })
+})
 
 const turnOn = async (): Promise<void> => {
   await applyAgentStatusHooksEnabled(true, ON, { agents: ['antigravity'] })

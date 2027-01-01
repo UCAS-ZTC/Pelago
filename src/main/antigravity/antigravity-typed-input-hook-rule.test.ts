@@ -46,6 +46,8 @@ let stop: () => void = () => undefined
 beforeEach(async () => {
   testState.dir = await mkdtemp(join(tmpdir(), 'pelago-hook-rule-profile-'))
   home.dir = await mkdtemp(join(tmpdir(), 'pelago-hook-rule-home-'))
+  // Turning the hooks off also looks after the homes of other agents.
+  vi.stubEnv('ORCA_USER_DATA_PATH', join(home.dir, 'app'))
   await mkdir(join(home.dir, '.gemini', 'config'), { recursive: true })
   await writeFile(file(), FOREIGN)
   store = createStore()
@@ -73,6 +75,7 @@ beforeEach(async () => {
   } as never)
 })
 afterEach(async () => {
+  vi.unstubAllEnvs()
   stop()
   await typedInputHookWritten()
   await closeTestStores()

@@ -99,6 +99,43 @@ describe('a server, in the owner\u2019s words', () => {
     })
   })
 
+  it('takes "also delete" for the order that it is, and only for the file it names', () => {
+    const away = (file: string): OwnerSaidSoActionRequest => ({
+      boundary: 'lasting_delete', actionKind: 'lasting_delete', destination: file, isLastingDelete: true,
+      requiredDestinations: [{ primary: `/shared/${file}`, fileName: file }]
+    })
+    const isYesFor = (text: string, file: string) => matchOwnerSaidSo(said(text), away(file)) !== null
+    for (const text of ['把 NX4旧稿-D.txt 也删掉。', '把 NX4旧稿-D.txt 也一起删掉', '把 NX4旧稿-D.txt 也删除']) {
+      expect([text, isYesFor(text, 'NX4旧稿-D.txt'), isYesFor(text, 'NX4旧稿-E.txt')]).toEqual([text, true, false])
+    }
+    for (const text of ['把 NX4旧稿-D.txt 也留着', '别把 NX4旧稿-D.txt 也删掉', '他把 NX4旧稿-D.txt 也删掉了吗？', 'NX4旧稿-D.txt 也删掉的话会怎样']) {
+      expect([text, isYesFor(text, 'NX4旧稿-D.txt')]).toEqual([text, false])
+    }
+  })
+
+  it('knows a file of the shared folder by its name, and no other file outside the own folder', () => {
+    const away = (path: string, primary = path): OwnerSaidSoActionRequest => {
+      const parts = path.split('/')
+      return {
+        boundary: 'lasting_delete', actionKind: 'lasting_delete', destination: path, isLastingDelete: true,
+        requiredDestinations: [{ primary, aliases: [path], insideWorkspace: false, fileName: parts.at(-1), parentDirName: parts.at(-2) }]
+      }
+    }
+    const isYesFor = (text: string, path: string) => matchOwnerSaidSo(said(text), away(path)) !== null
+    const shared = 'd:/co/.orca/bots/_shared/deliverables/nx4-old-D.txt'
+    for (const text of [
+      '把 nx4-old-D.txt 删掉。', '把 nx4-old-D.txt 也删掉', '把共享交付文件夹里的 nx4-old-D.txt 删掉。', '删除共享文件夹里的 nx4-old-D.txt',
+      'Delete nx4-old-D.txt.', 'Delete nx4-old-D.txt in the shared folder.'
+    ]) {
+      expect([text, isYesFor(text, shared)]).toEqual([text, true])
+      expect([text, isYesFor(text, shared.replace('old-D', 'old-E')), isYesFor(text, 'c:/users/me/desktop/nx4-old-D.txt')]).toEqual([text, false, false])
+      expect(isYesFor(text, shared.replace('deliverables/', 'deliverables/old/'))).toBe(false)
+    }
+    for (const text of ['共享交付文件夹里的 nx4-old-D.txt 先别删', '把 nx4-old-D.txt 里的第一行删掉', '把共享交付文件夹删掉', '把 nx4-old-D.txt 的备份删掉']) {
+      expect([text, isYesFor(text, shared)]).toEqual([text, false])
+    }
+  })
+
   it('takes the choice that says to delete all of the files of the question', () => {
     const names = ['NX旧稿-C1.txt', 'NX旧稿-C2.txt', 'NX旧稿-C3.txt']
     const options = ['(Recommended) 确认全部永久删除这 3 份作废文件（NX旧稿-C1/C2/C3.txt）', '暂不删除，保留全部 3 份文件', '只删除其中部分文件（我会说明具体删哪几份）']

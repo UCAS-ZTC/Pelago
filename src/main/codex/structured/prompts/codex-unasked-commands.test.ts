@@ -66,8 +66,10 @@ describe('a command Codex did not ask about, with no sandbox', () => {
     await bench.tool('Pelago Direct', 'write_file', { path: bobs, content: 'from Bob' }, 'bob')
     await older(bobs)
     const chat = await openChat('notConfigured')
-    await chat.work({ command: `echo mine > "${bobs}"` }, { command: `echo new > "${join(S, 'new.txt')}"` })
+    await chat.work({ command: `echo mine > "${bobs}"` })
     await expect.poll(marks).toBe(1)
+    // A file that was not there before is nobody else's. Apart from the first: two at once may see it half written.
+    await chat.work({ command: `echo new > "${join(S, 'new.txt')}"` })
     expect(chat.told()).toEqual([expect.stringMatching(/while this ran, and no copy was saved: "bob\.txt"/)])
     expect(record()[0]!.after.sharedFolderWhileItRan).toEqual({
       changed: [],
