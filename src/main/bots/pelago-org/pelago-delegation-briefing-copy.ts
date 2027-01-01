@@ -3,7 +3,7 @@ import type {
   PelagoDelegationRecord,
   PelagoDelegationStatus
 } from '../../../shared/ztc-bots/pelago-delegation-contract'
-import { delegationReportCorrection } from '../../../shared/ztc-bots/pelago-delegation-correction'
+import { delegationReportReplacement } from '../../../shared/ztc-bots/pelago-delegation-correction'
 import type { ZtcCardAction } from '../../../shared/ztc-cards/ztc-card-types'
 
 export type BriefingLocale = 'en' | 'zh' | 'zh-Hant'
@@ -199,7 +199,7 @@ export function buildBriefingActions(input: {
         : []
   const activeCodes = allCodes.filter((cd) => !cd.mergedIntoBranch && !cd.worktreeRemoved)
   const actions: ZtcCardAction[] = []
-  const correction = delegationReportCorrection(root)
+  const standing = delegationReportReplacement(root)
   for (let i = 0; i < Math.min(3, activeCodes.length); i += 1) {
     const cd = activeCodes[i]!
     const safeBranch = scrub(cd.branch).slice(0, 180)
@@ -233,8 +233,8 @@ export function buildBriefingActions(input: {
         delegationId: root.delegationId,
         decision: 'accept',
         // The click accepts the report this card shows, not one that came in since.
-        ...(correction
-          ? { payload: { reportVersion: correction.version, correctedAt: correction.correctedAt } }
+        ...(standing
+          ? { payload: { reportVersion: standing.version, correctedAt: standing.replacedAt } }
           : {})
       },
       {

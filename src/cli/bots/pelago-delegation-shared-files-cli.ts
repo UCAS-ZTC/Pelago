@@ -5,7 +5,7 @@ import {
 } from '../../shared/ztc-bots/pelago-delegation-contract'
 import {
   delegationReportCorrection,
-  delegationReportVersion
+  delegationReportReplacement
 } from '../../shared/ztc-bots/pelago-delegation-correction'
 import { getOptionalStringFlag } from '../arguments/flags'
 import { RuntimeClientError } from '../runtime/connection/types'
@@ -52,8 +52,9 @@ export function formatCliDelegationListRow(item: PelagoDelegationRecord): string
     `assignee=${item.assigneeBotId}`,
     `elapsed=${elapsed}`
   ]
-  if (delegationReportCorrection(item)) {
-    parts.push(`corrected report-version=${delegationReportVersion(item)}`)
+  const standing = delegationReportReplacement(item)
+  if (standing) {
+    parts.push(`${delegationReportCorrection(item) ? 'corrected ' : ''}report-version=${standing.version}`)
   }
   if (lp?.note && lp.source !== 'status') {
     parts.push(`now="${lp.note}"`)

@@ -7,7 +7,7 @@ import type {
   PelagoDelegationRecord,
   PelagoDelegationStatus
 } from '../../../shared/ztc-bots/pelago-delegation-contract'
-import { delegationReportCorrection } from '../../../shared/ztc-bots/pelago-delegation-correction'
+import { delegationReportReplacement } from '../../../shared/ztc-bots/pelago-delegation-correction'
 import type { MatterStopResult, OpenPartsChoice } from '../../../shared/ztc-bots/pelago-matter-stop-contract'
 import { effectiveBotAuthority } from '../../../shared/ztc-bots/pelago-org-authority'
 import { isOrgAncestor } from '../../../shared/ztc-bots/pelago-org-tree'
@@ -102,9 +102,9 @@ export async function acceptPelagoDelegationBatch(
       continue
     }
     // What stood in "Batch Complete" was seen; a correction after it was not.
-    const correction = delegationReportCorrection(row)
+    const standing = delegationReportReplacement(row)
     const reportVersion =
-      correction && correction.correctedAt < (row.batchNotifiedAt ?? 0) ? correction.version : undefined
+      standing && standing.replacedAt < (row.batchNotifiedAt ?? 0) ? standing.version : undefined
     try {
       const settled = await withDelegationLock(row.delegationId, () =>
         actOnPelagoDelegation(deps, now(), {

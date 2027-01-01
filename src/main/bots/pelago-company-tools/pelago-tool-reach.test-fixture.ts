@@ -110,9 +110,9 @@ export async function closedAddress(): Promise<{ url: string; port: number }> {
   return { url, port }
 }
 
-/** A command named `npx`, as a package runner is, that starts after `delayMs` and writes a line for each start. With
- *  `endsWith` it says that and ends, `endsAfterMs` later. `script` is the same program for `node`. */
-export function writeRunner(dir: string, tool: string, { delayMs = 0, endsWith = '', endsAfterMs = 0 } = {}) {
+/** A command named `npx`, as a package runner is, that starts after `delayMs`, or once the file `waitsFor` is there, and
+ *  writes a line for each start. With `endsWith` it says that and ends, `endsAfterMs` later. `script` is the same program for `node`. */
+export function writeRunner(dir: string, tool: string, { delayMs = 0, endsWith = '', endsAfterMs = 0, waitsFor = '' } = {}) {
   const folder = join(dir, `runner-${tool}`)
   mkdirSync(folder, { recursive: true })
   const log = join(folder, 'starts.txt')
@@ -121,17 +121,21 @@ export function writeRunner(dir: string, tool: string, { delayMs = 0, endsWith =
   writeFileSync(
     script,
     `require('node:fs').appendFileSync(${JSON.stringify(log)}, process.cwd() + '\\n')
-if (${JSON.stringify(endsWith)}) {
+const whenItMay = (work) => {
+  const look = () => (!${JSON.stringify(waitsFor)} || require('node:fs').existsSync(${JSON.stringify(waitsFor)}) ? work() : setTimeout(look, 20))
+  look()
+}
+if (${JSON.stringify(endsWith)}) whenItMay(() => {
   const end = () => { console.error(${JSON.stringify(endsWith)}); process.exit(1) }
   void (${endsAfterMs} > 0 ? setTimeout(end, ${endsAfterMs}) : end())
-}
+})
 const answer = ${answerOf.toString()}
-setTimeout(() => {
+whenItMay(() => setTimeout(() => {
   require('node:readline').createInterface({ input: process.stdin }).on('line', (line) => {
     const message = JSON.parse(line)
     if (message.id !== undefined) process.stdout.write(JSON.stringify(answer(message, ${JSON.stringify(tool)})) + '\\n')
   })
-}, ${delayMs})
+}, ${delayMs}))
 `
   )
   const command = join(folder, process.platform === 'win32' ? 'npx.cmd' : 'npx')

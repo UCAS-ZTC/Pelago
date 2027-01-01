@@ -21,6 +21,7 @@ export async function handleOrgBotTurnFinished(
   input: {
     botId: string
     sessionId: string
+    turnId?: string
     outcome: string
     assistantText?: string
     structuredResult?: Record<string, unknown> | null

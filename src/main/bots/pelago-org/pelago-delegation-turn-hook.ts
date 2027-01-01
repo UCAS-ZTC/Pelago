@@ -20,6 +20,8 @@ import {
 import { withOpenParts, withOpenPartsJson } from './pelago-matter-open-parts'
 import { assertTakesReport, handInReportAgain } from './pelago-delegation-correction'
 import { claimsOfEndedTurn, reportKeptWhileAsked, withClaimsOfReport } from '../pelago-claims/claims-delegation'
+import { chatGoesOn } from './pelago-delegation-chat-turn'
+import { assertKnowsOfSendBack, filesNamedIn, turnIsNotTheResult } from './pelago-delegation-turn-goes-on'
 import { takeAnswerBehindTurn } from './pelago-delegation-answer-behind-turn'
 import { applySubtreeDeliverableRollupToResult } from './pelago-delegation-rollup'
 import {
@@ -34,10 +36,7 @@ import {
 } from './pelago-delegation-turn-helpers'
 import { maybeAcceptDelegationWithReviewSkipGrant } from './pelago-delegation-review-skip'
 import { closeAndWithdrawDelegationQuestions } from './pelago-delegation-question-lifecycle'
-import {
-  collectDelegationDeliverablesSnapshot,
-  settleFailedSubordinateTurn
-} from './pelago-delegation-turn-failure'
+import { collectDelegationDeliverablesSnapshot, settleFailedSubordinateTurn } from './pelago-delegation-turn-failure'
 import {
   RECOVERABLE_DELEGATION_STATUSES,
   REPORTABLE_DELEGATION_STATUSES,
@@ -47,6 +46,7 @@ import {
 export type SubordinateTurnFinishedInput = {
   botId: string
   sessionId: string
+  turnId?: string
   outcome: string
   assistantText?: string
   structuredResult?: Record<string, unknown> | null
@@ -68,10 +68,9 @@ export async function reportPelagoDelegationLocked(
     throw new Error(`Delegation ${record.delegationId} is assigned to another bot.`)
   }
   assertTakesReport(deps.listBots(), record, input.callerBot)
-  const vaultSecrets = deps.collectVaultSecrets
-    ? await deps.collectVaultSecrets().catch(() => [])
-    : []
+  const vaultSecrets = (await deps.collectVaultSecrets?.().catch(() => [])) ?? []
   const safeSummary = scrubDirectToolText(input.summary, vaultSecrets)
+  await assertKnowsOfSendBack(deps, record, { summary: safeSummary, files: filesNamedIn(input), sessionId: input.callerSessionId }, now)
   let resultPayload = stripServerOnlyReportResultKeys(
     input.result ? scrubRecordDeep(input.result, vaultSecrets) : undefined
   )
@@ -108,10 +107,13 @@ export async function reportPelagoDelegationLocked(
   })
   resultPayload = await withOpenParts(deps, record.delegationId, resultPayload)
   const isHandedIn = record.status === 'submitted'
+  const noteReported = (): void => {
+    if (record.assigneeSessionId && input.callerSessionId === record.assigneeSessionId) { reportedMidTurnSessions.add(record.assigneeSessionId) }
+  }
   resultPayload = await withClaimsOfReport(deps, record, resultPayload, { report: safeSummary, isByEmployee: input.callerBot !== null, hasBranch: collected.length > 0, isCorrection: isHandedIn, now }, REPORTABLE_DELEGATION_STATUSES)
   const handInAgain = async (): Promise<PelagoDelegationRecord> => {
-    const again = await handInReportAgain({ deps, record, callerBot: input.callerBot, summary: safeSummary, resultPayload, changeNote: input.correctionNote, vaultSecrets, now })
-    if (record.assigneeSessionId && input.callerSessionId === record.assigneeSessionId) { reportedMidTurnSessions.add(record.assigneeSessionId) }
+    const again = await handInReportAgain({ deps, record, callerBot: input.callerBot, summary: safeSummary, resultPayload, changeNote: input.correctionNote, callerSessionId: input.callerSessionId, vaultSecrets, now })
+    noteReported()
     return again
   }
   // A correction is always looked at, even where the first report needed no check.
@@ -123,7 +125,7 @@ export async function reportPelagoDelegationLocked(
   const skipped = await maybeAcceptDelegationWithReviewSkipGrant({ deps, record, summary: safeSummary, resultPayload, autoCaptured: false, deliverySessionId, allowedStatuses: isHandedIn ? ['submitted'] : REPORTABLE_DELEGATION_STATUSES, now })
   if (skipped) {
     await closeAndWithdrawDelegationQuestions(deps, skipped.delegationId, 'closed', 'delegation_settled', now)
-    if (record.assigneeSessionId && input.callerSessionId === record.assigneeSessionId) { reportedMidTurnSessions.add(record.assigneeSessionId) }
+    noteReported()
     return skipped
   }
   if (isHandedIn) { return handInAgain() }
@@ -148,9 +150,7 @@ export async function reportPelagoDelegationLocked(
     )
   }
   await closeAndWithdrawDelegationQuestions(deps, updated.delegationId, 'closed', 'delegation_settled', now)
-  if (record.assigneeSessionId && input.callerSessionId === record.assigneeSessionId) {
-    reportedMidTurnSessions.add(record.assigneeSessionId)
-  }
+  noteReported()
   if (updated.parentDelegationId) {
     await store.touchDelegationActivity(updated.parentDelegationId, now)
   }
@@ -191,13 +191,9 @@ export async function handleSubordinateTurnFinished(
   }
   const store = deps.store()
   const record = await store.findActiveDelegationBySession(input.sessionId)
-  if (!record || record.assigneeBotId !== input.botId) {
-    return null
-  }
+  if (!record || record.assigneeBotId !== input.botId) { return null }
 
-  const vaultSecrets = deps.collectVaultSecrets
-    ? await deps.collectVaultSecrets().catch(() => [])
-    : []
+  const vaultSecrets = (await deps.collectVaultSecrets?.().catch(() => [])) ?? []
 
   const keptReport = input.outcome === 'success' ? null : reportKeptWhileAsked(record)
   if (input.outcome !== 'success' && keptReport === null) {
@@ -211,15 +207,18 @@ export async function handleSubordinateTurnFinished(
     })
   }
 
+  // Also when the work goes on: what a later turn hands in may come from what this one read.
+  if (hasTurnReadExternalContent(input.sessionId)) { markDelegationReadExternalContent(record.delegationId) }
   if (answerIsNext || (await hasPendingDelegationWork(deps, record.delegationId, input.sessionId))) {
     await store.touchDelegationActivity(record.delegationId, now)
     return record
   }
-  if (hasTurnReadExternalContent(input.sessionId)) {
-    markDelegationReadExternalContent(record.delegationId)
-  }
-
   const rawAssistantText = scrubDirectToolText(keptReport ?? input.assistantText?.trim() ?? '', vaultSecrets)
+  const ended = { sessionId: input.sessionId, turnId: input.turnId, words: rawAssistantText }
+  if (input.outcome === 'success' && (await turnIsNotTheResult(deps, record, ended, now))) {
+    await store.touchDelegationActivity(record.delegationId, now)
+    return (await store.getDelegation(record.delegationId)) ?? record
+  }
   const safeStructured = stripReservedDelegationResultFields(
     input.structuredResult ? scrubRecordDeep(input.structuredResult, vaultSecrets) : undefined
   )
@@ -250,9 +249,7 @@ export async function handleSubordinateTurnFinished(
     })
   }
   const claims = await claimsOfEndedTurn(deps, record, nextResultJson, { report: rawAssistantText, hasBranch: deliv.hasCodeDeliveries, now }, RECOVERABLE_DELEGATION_STATUSES)
-  if (claims.wasSentBack) {
-    return (await store.getDelegation(record.delegationId)) ?? record
-  }
+  if (claims.wasSentBack) { return (await store.getDelegation(record.delegationId)) ?? record }
   nextResultJson = claims.resultJson
   const harvestedSummary =
     rawAssistantText.slice(0, DELEGATION_AUTO_CAPTURE_INLINE_CHARS) ||
@@ -262,6 +259,8 @@ export async function handleSubordinateTurnFinished(
     nextResultJson = mergeDelegationResultJson(nextResultJson, { fullReportPath: persistedPath })
   }
   nextResultJson = await withOpenPartsJson(deps, record.delegationId, nextResultJson)
+  // Something may have come in while the files were looked at.
+  if (input.outcome === 'success' && (await chatGoesOn(deps, input.sessionId, input.turnId))) { return record }
   const captured = await store.updateDelegation(
     record.delegationId,
     {

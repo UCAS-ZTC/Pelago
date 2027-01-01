@@ -3,6 +3,7 @@
 import { ORCA_SESSION_ADDRESS_PREFIX } from '../../../shared/agent-session/identity/orca-session-address-prefix'
 import { toolEntrance } from '../../pelago-tools/entrance/tool-entrance-runtime'
 import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
+import { isWaitingForToolStart } from '../pelago-company-tools/pelago-tool-start-waiting'
 import { hasActiveAsyncSubrunsForSession } from '../pelago-model-routing/pelago-model-subrun-registry'
 import { expandSessionLineageIds } from './pelago-session-lineage-ids'
 import {
@@ -33,6 +34,7 @@ export function sessionWaitsForOwnWork(
     runtime.pelagoPipelines.hasActivePipelinesForSession(sessionId) ||
     hasActiveAsyncSubrunsForSession(sessionId) ||
     toolEntrance()?.tickets.hasOpen(sessionId) === true ||
+    sessionIds.some(isWaitingForToolStart) ||
     (sessionIds.length > 0 &&
       (runtime
         .getExistingOrchestrationDb?.()

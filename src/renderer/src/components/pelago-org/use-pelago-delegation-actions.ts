@@ -7,7 +7,7 @@ import { useTranslate } from '@/i18n/use-translate'
 import { runWithFinally } from '@/lib/run-with-finally'
 import type { PelagoDelegationRecord } from '../../../../shared/ztc-bots/pelago-delegation-contract'
 import {
-  delegationReportCorrection,
+  delegationReportReplacement,
   delegationReportVersion
 } from '../../../../shared/ztc-bots/pelago-delegation-correction'
 import {
@@ -97,7 +97,7 @@ export function usePelagoDelegationActions(
     if (busyIdsRef.current.has(item.delegationId)) {
       return false
     }
-    const shown = delegationReportCorrection(item)
+    const shown = delegationReportReplacement(item)
     if (action === 'accept' && shown && cameUnderTheClick(item.delegationId, shown)) {
       toast.info(reportCorrectedWords(t))
       return false

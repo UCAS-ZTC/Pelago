@@ -7,6 +7,7 @@ import {
   hasPendingExecutionApprovalForSession,
   onExecutionApprovalPendingChanged
 } from '../../bots/pelago-org/pelago-exec-approval-registry'
+import { isWaitingForToolStart } from '../../bots/pelago-company-tools/pelago-tool-start-waiting'
 import { botToolRelay } from '../../bots/tool-relay/bot-tool-relay'
 import { recordToolEntranceEnabled } from '../../bots/ztc-shared/pelago-calls-tools'
 import { readZtcSharedDefaults } from '../../bots/ztc-shared/ztc-shared-defaults-and-skills'
@@ -141,9 +142,9 @@ export function toolEntranceTurnEnded(
   void deliver(runtime, sessionId, true)
 }
 
-/** Whether that turn ended only to wait for a request at the entrance: its end is then no result. */
+/** Whether that turn ended only to wait for a request at the entrance, or for a tool: its end is then no result. */
 export const isTurnWaitingForToolResult = (sessionId: string, turnId: string | undefined): boolean =>
-  installed?.resultTurns.isUnfinished(sessionId, turnId) === true
+  installed?.resultTurns.isUnfinished(sessionId, turnId) === true || isWaitingForToolStart(sessionId)
 
 /** The message that opens the turn in which work of the chat goes on, once an open request has its result; null when
  *  nothing the chat asked at or after `since` is open. */

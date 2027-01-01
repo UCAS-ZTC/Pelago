@@ -19,6 +19,18 @@ export type ReplaceSubmittedReportInput = {
   summary: string
   resultJson: string | null
   changeNote: string | null
+  /** Only other words, before anybody had read the earlier ones. */
+  isReworded?: boolean
+}
+
+export type KeepLateReportInput = {
+  delegationId: string
+  /** The round it answers. */
+  revision: number
+  summary: string
+  resultJson: string | null
+  sessionId: string | null
+  autoCaptured: boolean
 }
 
 export type ReplaceSubmittedReportResult = {
@@ -41,7 +53,7 @@ export function replaceSubmittedReportRow(
     if (current?.status !== 'submitted') {
       return { outcome: 'not_submitted', delegation: current }
     }
-    if (!current.autoCaptured && countReportCorrections(current) >= MAX_REPORT_CORRECTIONS) {
+    if (!current.autoCaptured && !input.isReworded && countReportCorrections(current) >= MAX_REPORT_CORRECTIONS) {
       return { outcome: 'too_many', delegation: current }
     }
     const replaced: PelagoDelegationRevisionEntry = {
@@ -54,6 +66,7 @@ export function replaceSubmittedReportRow(
       ...(current.assigneeSessionId ? { sessionId: current.assigneeSessionId } : {}),
       settledAt: current.settledAt,
       correctedAt: now,
+      ...(input.isReworded ? { isReworded: true as const } : {}),
       ...(input.changeNote ? { changeNote: input.changeNote } : {})
     }
     // Whoever gave the task and was already told of this batch item hears of its correction once more.
@@ -78,6 +91,41 @@ export function replaceSubmittedReportRow(
       input.delegationId
     )
     return { outcome: 'replaced', delegation: getDelegationRow(db, input.delegationId) }
+  })
+}
+
+/** A note among the earlier rounds; the same words of the same chat are kept once. Nothing else of the task changes. */
+export function keepLateReportRow(
+  db: SyncDatabase,
+  { delegationId, ...report }: KeepLateReportInput,
+  now: number
+): PelagoDelegationRecord | null {
+  return runInWalTransaction(db, () => {
+    const current = getDelegationRow(db, delegationId)
+    const history = current?.revisionHistory ?? []
+    const isKnown = history.some(
+      (entry) =>
+        entry.isTooLate === true &&
+        entry.revision === report.revision &&
+        (entry.sessionId ?? null) === report.sessionId &&
+        // The last words of a turn add nothing to what it tried to hand in.
+        (report.autoCaptured || entry.summary === report.summary)
+    )
+    if (!current || isKnown) {
+      return current
+    }
+    const note: PelagoDelegationRevisionEntry = {
+      ...report,
+      status: 'submitted',
+      feedback: null,
+      settledAt: now,
+      isTooLate: true
+    }
+    db.prepare('UPDATE pelago_delegations SET revision_history_json = ? WHERE delegation_id = ?').run(
+      JSON.stringify([...history, note]),
+      delegationId
+    )
+    return getDelegationRow(db, delegationId)
   })
 }
 

@@ -6,10 +6,7 @@ import {
   PELAGO_DEFAULT_DELEGATION_TIMEOUT_MINUTES,
   PELAGO_DEFAULT_MAX_REVISIONS
 } from '../../../shared/ztc-bots/pelago-org-schema'
-import {
-  callsPelagoTools,
-  usesToolEntrancePromptFallback
-} from '../ztc-shared/pelago-calls-tools'
+import { callsPelagoTools, usesToolEntrancePromptFallback } from '../ztc-shared/pelago-calls-tools'
 import { resolveDelegationDispatchTarget } from './pelago-delegation-target'
 import {
   actOnPelagoDelegation,
@@ -44,6 +41,7 @@ import {
 } from './pelago-delegation-turn-hook'
 import { assertChatMayHandOut, assertNotStoppedMeanwhile } from './pelago-matter-handout-guard'
 import { matterStopPorts } from './pelago-matter-stop-runtime'
+import { takeAnswerBehindTurn } from './pelago-delegation-answer-behind-turn'
 import { PelagoDelegationSupervisorBase } from './pelago-delegation-supervisor-base'
 import { PelagoPolicyRouteBlockedError } from '../pelago-model-routing/pelago-auto-routing'
 import type { DelegationSessionRouteBinding } from './pelago-delegation-routing'
@@ -257,6 +255,7 @@ export class PelagoDelegationSupervisor extends PelagoDelegationSupervisorBase {
     const lookup = await this.deps.store().findActiveDelegationBySession(input.sessionId)
     if (!lookup || lookup.assigneeBotId !== input.botId) {
       this.reportedMidTurnSessions.delete(input.sessionId)
+      takeAnswerBehindTurn(input.sessionId)
       return null
     }
     const settled = await this.withKeyLock(`del:${lookup.delegationId}`, () =>

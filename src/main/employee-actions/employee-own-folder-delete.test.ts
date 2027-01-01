@@ -60,6 +60,11 @@ describe.each(COMPANY_ENGINES)('on %s', (engine) => {
     expect(existsSync(join(home, big))).toBe(false)
     await expect.poll(async () => (await bench.store.listFileAudits(100, big)).filter(({ rolledBackAt }) => rolledBackAt === null).length).toBe(5)
 
+    const listed = await bench.tool(engine, 'undo_file_change', { path: big, list: true })
+    expect(listed.text).toContain('5 of 5 files can come back')
+    expect(listed.text).toContain('deep/er/picture.png')
+    expect(existsSync(join(home, big))).toBe(false)
+
     const undone = await bench.tool(engine, 'undo_file_change', { path: big })
     expect(undone).toMatchObject({ ran: true, text: expect.stringContaining('5 of 5 files') })
     expect(tree(join(home, big))).toEqual(before)

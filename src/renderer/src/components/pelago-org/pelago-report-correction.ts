@@ -16,7 +16,7 @@ const UNDER_THE_CLICK_MS = 3_000
 
 const told = new BoundedMap<string, true>({ maxEntries: 200 })
 
-export type ShownCorrection = { version: number; correctedAt: number }
+export type ShownCorrection = { version: number; replacedAt: number }
 
 export function correctedLabel(item: PelagoDelegationRecord, t: Translate): string | null {
   const correction = delegationReportCorrection(item)
@@ -37,11 +37,11 @@ export function reportCorrectedWords(t: Translate): string {
 /** True once per version: it came so shortly ago that the click was most likely meant for the one before. */
 export function cameUnderTheClick(
   delegationId: string,
-  { version, correctedAt }: ShownCorrection,
+  { version, replacedAt }: ShownCorrection,
   now = Date.now()
 ): boolean {
   const key = `${delegationId}:${version}`
-  if (told.has(key) || Math.abs(now - correctedAt) > UNDER_THE_CLICK_MS) {
+  if (told.has(key) || Math.abs(now - replacedAt) > UNDER_THE_CLICK_MS) {
     return false
   }
   told.set(key, true)
@@ -70,6 +70,6 @@ export function correctedReportOf(error: unknown): PelagoDelegationRecord | null
 export function shownCorrectionOf(action: ZtcCardAction): ShownCorrection | null {
   const { reportVersion, correctedAt } = action.payload ?? {}
   return typeof reportVersion === 'number' && typeof correctedAt === 'number'
-    ? { version: reportVersion, correctedAt }
+    ? { version: reportVersion, replacedAt: correctedAt }
     : null
 }

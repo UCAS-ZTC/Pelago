@@ -5,6 +5,8 @@ import { CLAIMS_ASKED_KEY } from '../../../shared/ztc-bots/pelago-claims-mark'
 import type { PelagoDelegationRecord } from '../../../shared/ztc-bots/pelago-delegation-contract'
 import {
   countReportCorrections,
+  countRewordings,
+  firstHandedInAt,
   MAX_CORRECTION_NOTE_CHARS,
   MAX_REPORT_CORRECTIONS
 } from '../../../shared/ztc-bots/pelago-delegation-correction'
@@ -14,8 +16,10 @@ import { closeAndWithdrawDelegationQuestions } from './pelago-delegation-questio
 import type { PelagoSupervisorDeps } from './pelago-delegation-supervisor-types'
 import { maybePersistFullDelegationReport } from './pelago-delegation-turn-helpers'
 import {
+  isBatchDelegationPolicy,
   notifySuperiorOnDelegationSettlement,
-  REPORTABLE_DELEGATION_STATUSES
+  REPORTABLE_DELEGATION_STATUSES,
+  resolveSuperiorTargetForDelegation
 } from './pelago-delegation-wake'
 import { parseDeliverableChecksLedger } from './pelago-deliverable-checks-ledger'
 import { normalizeDeliverablePathKey } from './pelago-deliverable-file-facts'
@@ -57,6 +61,43 @@ export function assertTakesReport(
       `This report was already corrected ${MAX_REPORT_CORRECTIONS} times, so nothing was saved. Tell ${whoGaveIt(bots, record)} what is still wrong and let them decide.`
     )
   }
+}
+
+/** An employee may find better words right after handing in. Later than this the owner may have read the first ones. */
+const SAME_BREATH_MS = 60_000
+/** Beyond these it is corrected like any other report. */
+const MAX_REWORDINGS = 10
+
+/** Words with "one" that count nothing, such as "altogether", "the same" and "together". */
+const NO_NUMBER =
+  /\u4e00[\u5171\u8d77\u6837\u6a23\u4e0b\u5e76\u4f75\u4e26\u81f4\u76f4\u4e9b\u5207\u822c]|[\u7edf\u7d71\u540c\u552f]\u4e00/g
+
+const numbersIn = (text: string | null): string[] =>
+  text
+    ?.replace(NO_NUMBER, '')
+    .match(/\d+(?:[.,:]\d+)*|[\u96f6\u3007\u4e00\u4e8c\u4e24\u5169\u4e09\u56db\u4e94\u516d\u4e03\u516b\u4e5d\u5341\u767e\u5343\u4e07\u842c]+/g) ?? []
+
+/** Nobody has read or used the report that stands. For a manager its message still waits and is withdrawn here. */
+async function wasReadByNobody(
+  deps: PelagoSupervisorDeps,
+  record: PelagoDelegationRecord,
+  callerSessionId: string | undefined,
+  now: number
+): Promise<boolean> {
+  if (record.issuerBotId === null) {
+    const first = firstHandedInAt(record)
+    const turn = callerSessionId ? ((await deps.readChatTurn?.(callerSessionId)) ?? null) : null
+    return now - first < SAME_BREATH_MS && turn !== null && turn.startedAt !== null && turn.startedAt <= first
+  }
+  if (isBatchDelegationPolicy(record.notifyPolicy) && record.batchId) {
+    return (record.batchNotifiedAt ?? null) === null && record.interimNotifiedRevision !== record.revisionCount
+  }
+  const departments = deps.listDepartments ? await deps.listDepartments() : undefined
+  const { bot, sessionId } = resolveSuperiorTargetForDelegation(deps.listBots(), record, departments)
+  const withdrawn = bot
+    ? await deps.withdrawQueuedDelegationWakes?.(bot, sessionId, record.delegationId).catch(() => 0)
+    : 0
+  return (withdrawn ?? 0) > 0
 }
 
 /** What an employee says in a report: its words, files with their content, own checks; not when it was measured. */
@@ -119,6 +160,7 @@ export async function handInReportAgain(args: {
   summary: string
   resultPayload: Record<string, unknown> | undefined
   changeNote: string | undefined
+  callerSessionId?: string
   vaultSecrets: readonly string[]
   now: number
 }): Promise<PelagoDelegationRecord> {
@@ -139,6 +181,14 @@ export async function handInReportAgain(args: {
       }
     }
   }
+  // Only other words: the same files and checks, no number that was not there, and nothing the employee calls a change.
+  const isReworded =
+    !replacesHostNote &&
+    !args.changeNote?.trim() &&
+    countRewordings(record) < MAX_REWORDINGS &&
+    reportContent(record.delegationId, '', payloadJson) === reportContent(record.delegationId, '', record.resultJson) &&
+    numbersIn(summary).every((number) => numbersIn(record.summary).includes(number)) &&
+    (await wasReadByNobody(deps, record, args.callerSessionId, now))
   const fullReportPath =
     args.resultPayload?.fullReportPath ??
     (await maybePersistFullDelegationReport(deps, record, summary, vaultSecrets))
@@ -149,7 +199,8 @@ export async function handInReportAgain(args: {
       delegationId: record.delegationId,
       summary,
       resultJson: resultPayload ? JSON.stringify(resultPayload) : null,
-      changeNote: changeNote.slice(0, MAX_CORRECTION_NOTE_CHARS) || null
+      changeNote: changeNote.slice(0, MAX_CORRECTION_NOTE_CHARS) || null,
+      isReworded
     },
     now
   )
@@ -186,9 +237,18 @@ export async function handInReportAgain(args: {
   }
   await notifySuperiorOnDelegationSettlement(deps, updated, now, {
     previousStatus: 'submitted',
-    replacesEarlierReport: true,
+    replacesEarlierReport: !isReworded,
     wasBatchNotifiedBefore: record.batchNotifiedAt !== null
   })
+  if (isReworded) {
+    return {
+      ...updated,
+      reportReceipt: {
+        outcome: 'reworded',
+        message: 'Your new words took the place of the earlier ones; nothing else changed. Do not hand in again just to say it differently.'
+      }
+    }
+  }
   return replacesHostNote
     ? updated
     : { ...updated, reportReceipt: { outcome: 'corrected', message: receiptWords(record, updated) } }

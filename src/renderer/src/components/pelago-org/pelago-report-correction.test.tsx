@@ -16,6 +16,7 @@ vi.mock('./pelago-org-client', async (original) => ({
 import { RuntimeRpcCallError } from '@/runtime/rpc/calls/runtime-rpc-result'
 import { buildPelagoNeedsYouItems } from '../ztc-dashboard/pelago-needs-you-inbox-items'
 import { ZtcCardActionButtons } from '../ztc-dashboard/ZtcCardActionButtons'
+import { PelagoCorrectedReportMark } from './PelagoCorrectedReportMark'
 
 beforeEach(() => vi.clearAllMocks())
 afterEach(cleanup)
@@ -110,4 +111,22 @@ it('marks the task in the list of what waits for the owner', () => {
     t
   } as never)
   expect(item?.subtitle).toBe(`Ada \u00b7 Corrected \u00b7 ${reportCorrectionTime(LONG_AGO)} \u00b7 Now in the right file.`)
+})
+
+it('shows a report that came after the task was sent back as one that does not count', () => {
+  const item = {
+    delegationId: 'D-4',
+    status: 'in_progress',
+    revisionCount: 1,
+    revisionHistory: [
+      { revision: 0, status: 'submitted', summary: 'Sixth of January.', feedback: 'Seventh.', rejectedAt: LONG_AGO },
+      { revision: 0, status: 'submitted', summary: 'Fifth of January.', feedback: null, settledAt: LONG_AGO, isTooLate: true }
+    ]
+  } as unknown as PelagoDelegationRecord
+  const { container, rerender } = render(<PelagoCorrectedReportMark item={item} expanded={false} canOpenLocalFile={false} />)
+  expect(container.childElementCount).toBe(0)
+  rerender(<PelagoCorrectedReportMark item={item} expanded canOpenLocalFile={false} />)
+  expect(screen.getByText(/Came after it was sent back, does not count/)).toBeTruthy()
+  expect(screen.getByText('Fifth of January.')).toBeTruthy()
+  expect(screen.queryByText(/^Corrected/)).toBeNull()
 })

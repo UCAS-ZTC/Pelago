@@ -7986,6 +7986,7 @@
         "correctedShort": "已更正",
         "correctedMeanwhile": "这份汇报刚刚更正过，现在显示的是新的内容。看过后再点一次「验收通过」。",
         "earlierReport": "更正前的汇报 · {{time}}",
+        "lateReport": "退回后提交，未采纳 · {{time}}",
         "earlierFiles": "当时交付的文件：{{names}}"
       },
       "role": {

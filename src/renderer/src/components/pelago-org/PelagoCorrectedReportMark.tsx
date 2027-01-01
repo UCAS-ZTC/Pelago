@@ -1,4 +1,4 @@
-// Says that a report was corrected and what changed; the reports before it open right below.
+// Says that a report was corrected and what changed; the reports before it, and those that came too late, open below.
 import { PencilLine } from 'lucide-react'
 import CommentMarkdown from '@/components/comment-markdown/CommentMarkdown'
 import { useTranslate } from '@/i18n/use-translate'
@@ -7,6 +7,7 @@ import type { PelagoDelegationRecord } from '../../../../shared/ztc-bots/pelago-
 import {
   correctedReports,
   delegationReportCorrection,
+  lateReports,
   reportCorrectionTime
 } from '../../../../shared/ztc-bots/pelago-delegation-correction'
 import { PelagoDeliverableFileChip } from './PelagoDeliverableFileChip'
@@ -26,8 +27,10 @@ export function PelagoCorrectedReportMark({
   const t = useTranslate()
   const label = correctedLabel(item, t)
   const changeNote = delegationReportCorrection(item)?.changeNote
-  const earlier = correctedReports(item).toReversed()
-  if (!label && earlier.length === 0) {
+  const earlier = [...correctedReports(item), ...lateReports(item)].toSorted(
+    (a, b) => (b.settledAt ?? 0) - (a.settledAt ?? 0)
+  )
+  if (!label && (!expanded || earlier.length === 0)) {
     return null
   }
   return (
@@ -50,9 +53,13 @@ export function PelagoCorrectedReportMark({
                 className="min-w-0 text-muted-foreground"
               >
                 <summary className="cursor-pointer select-none rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
-                  {t('pelago.org.delegation.earlierReport', 'Report before the correction · {{time}}', {
-                    time: reportCorrectionTime(entry.settledAt ?? entry.correctedAt ?? 0)
-                  })}
+                  {entry.isTooLate
+                    ? t('pelago.org.delegation.lateReport', 'Came after it was sent back, does not count · {{time}}', {
+                        time: reportCorrectionTime(entry.settledAt ?? 0)
+                      })
+                    : t('pelago.org.delegation.earlierReport', 'Report before the correction · {{time}}', {
+                        time: reportCorrectionTime(entry.settledAt ?? entry.correctedAt ?? 0)
+                      })}
                 </summary>
                 <div className="mt-1 flex min-w-0 flex-col gap-1.5 border-l border-border pl-2.5">
                   <CommentMarkdown

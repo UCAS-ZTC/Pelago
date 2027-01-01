@@ -31,22 +31,23 @@ export type SignInDonePorts = {
   send?: typeof sendWorkMessageToBot
 }
 
-const slug = (name: string): string => name.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '') || 'tool'
+export const toolNoticeName = (name: string): string => name.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '') || 'tool'
 
 /** For a person the first part; the employee also reads how to go on. */
 export const signedInMessage = (tool: { name: string; title: string }, locale: PelagoDigestLocale): string =>
   [
-    toolResultNoticeHeader('done', slug(tool.name)),
+    toolResultNoticeHeader('done', toolNoticeName(tool.name)),
     '',
     fenceQuotedText(COMPANY_TOOL_WORDS[locale].signedIn(tool.title)),
     `The owner signed in to "${tool.name}". Its tools are there from this turn on (mcp__${tool.name}__<tool>). Go on with the work you needed it for. If that is done already, answer in one short sentence.`
   ].join('\n')
 
-async function goOn(
+/** Not to an employee who is paused or gone, and not on its own during an emergency stop. */
+export async function goOnWithTool(
   runtime: OrcaRuntimeService,
   { botId, sessionId }: ToolSignInWaiter,
-  tool: { name: string; title: string },
-  send: typeof sendWorkMessageToBot
+  message: string,
+  send: typeof sendWorkMessageToBot = sendWorkMessageToBot
 ): Promise<void> {
   const bot = runtime.bots.list().find((entry) => entry.id === botId)
   const isStopped =
@@ -54,7 +55,7 @@ async function goOn(
   if (!bot || bot.paused || isStopped) {
     return
   }
-  await send(runtime, bot, sessionId, signedInMessage(tool, resolveHostDigestLocale(runtime)), {
+  await send(runtime, bot, sessionId, message, {
     source: TOOL_RESULT_SOURCE,
     messageId: mintAgentSessionOperationId(Date.now()),
     delivery: 'queue'
@@ -85,7 +86,7 @@ export async function followToolSignIns(runtime: OrcaRuntimeService, ports: Sign
     }
     for (const waiter of ok ? waiters : []) {
       const tool = { name: entry.server.name, title: titleOfToolEntry(entry) }
-      await goOn(runtime, waiter, tool, ports.send ?? sendWorkMessageToBot).catch((error: unknown) =>
+      await goOnWithTool(runtime, waiter, signedInMessage(tool, resolveHostDigestLocale(runtime)), ports.send).catch((error: unknown) =>
         console.warn('[tool-sign-in] a chat could not be told that a tool can be used now', error)
       )
     }

@@ -1427,7 +1427,7 @@ const ORCA_CLI_EMPLOYEE_OPS_REFERENCE_MARKDOWN = [
   "- List yours and your owner's MCP servers with `ORCA bot tools`; add one with `ORCA bot tools add <URL or start command>`.",
   "- The list says for each one how it is doing and since when: works, still starting, needs a sign-in, not running, or does not start, with the reason. Your owner asks why a tool is missing? Answer from there. Never call its address yourself.",
   "- **Sign-in and retry, on every engine**: `ORCA bot tools connect <name>` tries the tool again. If it needs a browser sign-in, your owner gets a button in your chat, or you get a page to pass on. They sign in themselves; you never do it for them. You are told when it is done, then go on.",
-  "- A server started by `npx`, `uvx` or the like may take a minute the first time. It counts as still starting and joins by itself; do not wait for it.",
+  "- A server started by `npx`, `uvx` or the like may take a minute the first time. It counts as still starting. It cannot join the turn that runs now: if you need it, run `ORCA bot tools connect <name>` and end your turn; Pelago writes to your chat when it is there, and you go on then. On Pelago Direct its tools appear by themselves.",
   "- **Company-wide tools**: A server, key, or MCP config handed over for the company (or holding a placeholder code like `k3f9a2b7`) goes through `company_tool_add` / `ORCA bot company-tool add --from <draft.json>`, not `bot tools add`.",
   "",
   "## Live Dashboard cards",

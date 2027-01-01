@@ -6,6 +6,7 @@ import type { PelagoDelegationRecord } from '../../../shared/ztc-bots/pelago-del
 import {
   DELEGATION_REPORT_CORRECTED_CODE,
   delegationReportCorrection,
+  delegationReportReplacement,
   delegationReportVersion
 } from '../../../shared/ztc-bots/pelago-delegation-correction'
 import { callsPelagoTools } from '../ztc-shared/pelago-calls-tools'
@@ -39,7 +40,7 @@ export class DelegationReportCorrectedError extends Error {
   }
 }
 
-/** A caller that names no version saw a report that was not corrected. */
+/** A caller that names no version saw the first report of this round. */
 export function assertSawReport(
   record: PelagoDelegationRecord,
   seenVersion: number | undefined,
@@ -48,7 +49,7 @@ export function assertSawReport(
 ): void {
   const isSeen =
     seenVersion === undefined
-      ? delegationReportCorrection(record) === null
+      ? delegationReportReplacement(record) === null
       : seenVersion === delegationReportVersion(record)
   if (!isSeen) {
     throw new DelegationReportCorrectedError(record, callsPelagoTools(caller?.agent, callerSessionId))
