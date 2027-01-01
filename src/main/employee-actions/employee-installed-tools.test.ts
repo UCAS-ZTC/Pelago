@@ -95,8 +95,12 @@ describe('a tool of a server that starts slowly', () => {
   })
 
   it('is unknown when its server does not start, or is none of the employee\'s', async () => {
-    const { reader } = slowServer(Promise.reject(new Error('broken')))
-    expect(await reader.find(employee, { server: 'slow', tool: 'late_word' })).toBeNull()
+    const started = Promise.withResolvers<void>()
+    const { reader, waiting } = slowServer(started.promise)
+    const looked = reader.find(employee, { server: 'slow', tool: 'late_word' })
+    await waiting
+    started.reject(new Error('broken'))
+    expect(await looked).toBeNull()
     expect(await reader.find(employee, { server: 'other', tool: 'late_word' })).toBeNull()
   })
 })
