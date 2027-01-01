@@ -124,7 +124,7 @@ export function UnifiedRunsDashboard({
               data-unified-runs-quick-filter="needs_owner"
               onClick={() => toggleQuickOutcome('needs_owner')}
             >
-              <span>{t('automations.unifiedRuns.quickNeedsYou', 'Needs you')}</span>
+              <span>{t('automations.unifiedRuns.quickNeedsYou', 'Needs your action')}</span>
               {todaySummary.needsOwner > 0 ? (
                 <span className="tabular-nums">({todaySummary.needsOwner})</span>
               ) : null}
@@ -221,7 +221,7 @@ export function UnifiedRunsDashboard({
             })}
           </span>
           <span className="text-status-warning-text tabular-nums">
-            {t('automations.unifiedRuns.summaryNeedsYou', 'Needs you {{count}}', {
+            {t('automations.unifiedRuns.summaryNeedsYou', 'Needs your action {{count}}', {
               count: todaySummary.needsOwner
             })}
           </span>
@@ -231,7 +231,7 @@ export function UnifiedRunsDashboard({
             })}
           </span>
           <span className="text-primary tabular-nums">
-            {t('automations.unifiedRuns.summaryRunning', 'Running {{count}}', {
+            {t('automations.unifiedRuns.summaryRunning', 'In progress {{count}}', {
               count: todaySummary.running
             })}
           </span>

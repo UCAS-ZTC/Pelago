@@ -225,7 +225,7 @@ export const COMPANY_OVERVIEW_COPY_EN: CompanyOverviewCopy = {
     issuesHeadingOne: '8. Issues found after restart: {{count}} item{{uncheckedSuffix}}',
     issuesHeadingOther: '8. Issues found after restart: {{count}} items{{uncheckedSuffix}}',
     itemLine: '- {{subject}}: {{problem}} ({{whereToFix}})',
-    moreOne: '  {{count}} more item, check Home > Needs You',
-    moreOther: '  {{count}} more items, check Home > Needs You'
+    moreOne: '  {{count}} more item, see Briefing > Needs your action',
+    moreOther: '  {{count}} more items, see Briefing > Needs your action'
   }
 }

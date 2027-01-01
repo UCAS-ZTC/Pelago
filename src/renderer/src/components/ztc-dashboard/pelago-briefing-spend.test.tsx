@@ -327,7 +327,7 @@ describe('Briefing Home Spend & Anomalies card', () => {
       />
     )
     expect(states.container.querySelector('[data-pelago-briefing-card-state="loading"]')).not.toBeNull()
-    expect(screen.queryByText('No spend recorded yet')).toBeNull()
+    expect(screen.queryByText('No costs recorded yet')).toBeNull()
 
     states.rerender(
       <PelagoBriefingSpendCardView
@@ -340,8 +340,8 @@ describe('Briefing Home Spend & Anomalies card', () => {
       />
     )
     expect(states.container.querySelector('[data-pelago-briefing-card-state="error"]')).not.toBeNull()
-    expect(screen.getByText('Could not load spend and anomalies')).toBeTruthy()
-    expect(screen.queryByText('No spend recorded yet')).toBeNull()
+    expect(screen.getByText('Could not load costs and issues')).toBeTruthy()
+    expect(screen.queryByText('No costs recorded yet')).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: 'Retry' }))
     expect(onRetry).toHaveBeenCalledTimes(1)
 
@@ -356,7 +356,7 @@ describe('Briefing Home Spend & Anomalies card', () => {
       />
     )
     expect(states.container.querySelector('[data-pelago-briefing-card-state="empty"]')).not.toBeNull()
-    expect(screen.getByText('No spend recorded yet')).toBeTruthy()
+    expect(screen.getByText('No costs recorded yet')).toBeTruthy()
   })
 
   it('shows "—" for Today (and Daily Breakdown) when Today is subscription-only while earlier days had USD spend, and shows $0.00 only when truly unused', () => {
@@ -464,7 +464,7 @@ describe('Briefing Home Spend & Anomalies card', () => {
     await waitFor(() =>
       expect(errView.container.querySelector('[data-pelago-briefing-card-state="error"]')).not.toBeNull()
     )
-    expect(screen.queryByText('No spend recorded yet')).toBeNull()
+    expect(screen.queryByText('No costs recorded yet')).toBeNull()
     errView.unmount()
 
     // Offline without cached data -> shows offline message (never empty).
@@ -489,7 +489,7 @@ describe('Briefing Home Spend & Anomalies card', () => {
     )
     expect(offView.container.querySelector('[data-pelago-briefing-card-state="offline"]')).not.toBeNull()
     expect(screen.getByText('Offline — will appear when reconnected')).toBeTruthy()
-    expect(screen.queryByText('No spend recorded yet')).toBeNull()
+    expect(screen.queryByText('No costs recorded yet')).toBeNull()
 
     // Offline with cached data -> keeps showing cached spend + offline notice.
     const cachedVm = buildBriefingSpendViewModel({

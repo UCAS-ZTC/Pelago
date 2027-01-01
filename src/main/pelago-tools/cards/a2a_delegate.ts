@@ -58,7 +58,7 @@ export const A2A_DELEGATE_CARD = {
   },
   toolWordsTranslations: {
     en: 'Assign a task to an outside team',
-    zh: '\u6d3e\u4efb\u52a1\u7ed9\u5916\u90e8\u56e2\u961f',
-    'zh-Hant': '\u6d3e\u4efb\u52d9\u7d66\u5916\u90e8\u5718\u968a'
+    zh: '\u5206\u914d\u4efb\u52a1\u7ed9\u5916\u90e8\u56e2\u961f',
+    'zh-Hant': '\u5206\u914d\u4efb\u52d9\u7d66\u5916\u90e8\u5718\u968a'
   }
 } satisfies PelagoToolCard

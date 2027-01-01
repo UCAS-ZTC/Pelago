@@ -47,7 +47,7 @@ export const DELEGATION_LIST_CARD = {
   },
   toolWordsTranslations: {
     en: 'Look at assigned tasks',
-    zh: '\u67e5\u770b\u6d3e\u51fa\u7684\u4efb\u52a1',
-    'zh-Hant': '\u67e5\u770b\u6d3e\u51fa\u7684\u4efb\u52d9'
+    zh: '\u67e5\u770b\u5df2\u5206\u914d\u4efb\u52a1',
+    'zh-Hant': '\u67e5\u770b\u5df2\u5206\u914d\u4efb\u52d9'
   }
 } satisfies PelagoToolCard

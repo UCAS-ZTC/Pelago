@@ -110,7 +110,7 @@ export function PelagoChatDelegationPanel({
   ].filter(Boolean)
   const summaryLine = t(
     'pelago.org.delegation.chatSummaryLine',
-    'Handed out {{total}} tasks: {{parts}}',
+    'Assigned {{total}} tasks: {{parts}}',
     {
       total: issuedTasks.length,
       parts: summaryParts.join(', ')
@@ -173,7 +173,7 @@ export function PelagoChatDelegationPanel({
 
       {expandableTasks.length > 0 ? (
         <section
-          aria-label={t('pelago.org.delegation.chatCardsTitle', 'Tasks handed out from this chat')}
+          aria-label={t('pelago.org.delegation.chatCardsTitle', 'Tasks assigned in this chat')}
           data-pelago-chat-task-cards=""
           className="flex flex-col gap-1.5 rounded-lg border border-border/70 bg-muted/20 px-2.5 py-2"
         >

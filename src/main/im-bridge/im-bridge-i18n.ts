@@ -182,7 +182,7 @@ const ZH_COPY: ImCardCopy = {
       ? '✍️ **等待你的审批意见**：请直接回复本条消息输入意见，工作流程会带着你的意见继续。'
       : '✍️ **等待你的修改意见**：请直接回复本条消息输入意见，工作流程会按你的意见重做当前这一步。',
   awaitingNoteFooter: '请回复本条卡片输入意见，或直接点击 批准 / 拒绝 / 取消输入。',
-  defaultGovFooter: '点击下方按钮远程拍板，或在 Pelago 桌面端同步处理。',
+  defaultGovFooter: '点击下方按钮远程决定，或在 Pelago 桌面端同步处理。',
   govTitle: (id, kind) =>
     kind === 'resolved' ? `审批已处理 · ${id}` : kind === 'desktop' ? `需桌面端审批 · ${id}` : kind === 'irreversible' ? `⚠️ 高风险审批 · ${id}` : `治理审批 · ${id}`,
   questionTitle: (who, step, total) => (total && total > 1 ? `员工提问 (${step}/${total}) · ${who}` : `员工提问 · ${who}`),
@@ -248,7 +248,7 @@ const ZH_HANT_COPY: ImCardCopy = {
       ? '✍️ **等待你的審批意見**：請直接回覆本則訊息輸入意見，工作流程會帶著你的意見繼續。'
       : '✍️ **等待你的修改意見**：請直接回覆本則訊息輸入意見，工作流程會依你的意見重做目前這一步。',
   awaitingNoteFooter: '請回覆本張卡片輸入意見，或直接點擊 批准 / 拒絕 / 取消輸入。',
-  defaultGovFooter: '點擊下方按鈕遠端拍板，或在 Pelago 桌面端同步處理。',
+  defaultGovFooter: '點擊下方按鈕遠端決定，或在 Pelago 桌面端同步處理。',
   govTitle: (id, kind) =>
     kind === 'resolved' ? `審批已處理 · ${id}` : kind === 'desktop' ? `需桌面端審批 · ${id}` : kind === 'irreversible' ? `⚠️ 高風險審批 · ${id}` : `治理審批 · ${id}`,
   questionTitle: (who, step, total) => (total && total > 1 ? `員工提問 (${step}/${total}) · ${who}` : `員工提問 · ${who}`),

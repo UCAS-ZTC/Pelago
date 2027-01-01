@@ -186,7 +186,13 @@ export function buildBriefingCardBlocks(args: {
               `等${child.liveProgress.waitingOnName ?? '你'}回答`,
               `等${child.liveProgress.waitingOnName ?? '你'}回答`
             )
-          : childStatusLabel(child.status, locale)
+          : child.liveProgress?.source === 'waiting_approval'
+            ? t(
+                `Waiting for ${child.liveProgress.waitingOnName ?? 'your'} approval`,
+                `等${child.liveProgress.waitingOnName ?? '你'}审批`,
+                `等${child.liveProgress.waitingOnName ?? '你'}審批`
+              )
+            : childStatusLabel(child.status, locale)
       const childNow =
         (child.status === 'assigned' || child.status === 'in_progress' || child.status === 'rejected') &&
         child.liveProgress?.note &&

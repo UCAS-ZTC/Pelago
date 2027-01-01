@@ -81,7 +81,7 @@ describe('messages to the owner’s chat app', () => {
       [],
       { locale: 'zh' }
     )
-    expect(push?.title).toBe('工作流程在等你决定 · 周报')
+    expect(push?.title).toBe('工作流程待你决定 · 周报')
     expect(push?.body).toContain('数字对不上，继续吗？')
     expect(push?.body).toContain('`/pipeline approve prun_1`')
     expect(push?.body).toContain('`/pipeline reject prun_1`')

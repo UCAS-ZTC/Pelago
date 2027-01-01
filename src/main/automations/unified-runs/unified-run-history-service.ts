@@ -21,18 +21,14 @@ import { englishTranslate } from '../../../shared/i18n/english-translate'
 import { readZtcSharedDefaults } from '../../bots/ztc-shared/ztc-shared-defaults-and-skills'
 import { getRuntimeDesktopSurface } from '../../runtime/construction/runtime-desktop-surface'
 import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
-import {
-  enrichUnifiedRunsPage,
-  fetchKeysetSource,
-  formatUnifiedRunsText,
-  matchesUnifiedRunFilters
-} from './unified-run-history-helpers'
+import { enrichUnifiedRunsPage, fetchKeysetSource, formatUnifiedRunsText, matchesUnifiedRunFilters } from './unified-run-history-helpers'
 import {
   mapAutomationRunToUnified,
   mapDelegationToUnified,
   mapEventDispatchToUnified,
   mapPipelineRunToUnified
 } from './unified-run-mappers'
+import { createAnsweredRuns } from './unified-run-answered'
 import { createWakeDispatchReader } from './unified-run-wake-outcomes'
 import {
   collectUnifiedRedactionSecrets,
@@ -79,11 +75,13 @@ export async function queryUnifiedRunHistory(
 
   const bots = runtime.bots?.enabled?.() ? runtime.bots.list() : (runtime.bots?.list?.() ?? [])
   const botNameById = new Map(bots.map((b) => [b.id, b.name]))
-  const [departments, policy, secrets] = await Promise.all([
+  const [departments, policy, secrets, needsOfRuns] = await Promise.all([
     runtime.pelagoOrg?.listDepartments?.().catch(() => []) ?? Promise.resolve([]),
     readZtcSharedDefaults().then((d) => d.governancePolicy).catch(() => 'balanced' as const),
-    callerBot ? collectUnifiedRedactionSecrets(runtime) : Promise.resolve([] as string[])
+    callerBot ? collectUnifiedRedactionSecrets(runtime) : Promise.resolve([] as string[]),
+    runtime.pelagoOrg?.automationGuards?.listNeedsOfRuns?.().catch(() => []) ?? []
   ])
+  const isAnswered = createAnsweredRuns(needsOfRuns)
   const scope = resolveUnifiedRunCallerScope({ callerBot, bots, departments, policy, secrets })
   const filter = { kinds, botId: params.botId, outcomes, sinceMs, untilMs, queryLower }
   const sourceErrors: UnifiedRunSourceError[] = []
@@ -110,7 +108,8 @@ export async function queryUnifiedRunHistory(
         botNameById,
         now,
         scrub: scope.scrub,
-        translate
+        translate,
+        isAnswered
       })
       if (!isUnifiedItemVisibleInScope(item, scope)) {
         continue

@@ -50,12 +50,12 @@ describe('answers to commands in the chat app', () => {
   it('lists workflows without time codes or state codes', async () => {
     const text = await reply('list')
     expect(text).toContain('**周报** (已开启 · 定时运行)')
-    expect(text).toContain('周报 · 等你决定 · $0.0123')
+    expect(text).toContain('周报 · 待你决定 · $0.0123')
     expect(text).not.toMatch(/0 9 \* \* 1|input-required|gate_escalated/)
   })
 
   it('answers every workflow command in the reader’s language', async () => {
-    expect(await reply('status prun_1')).toContain('状态: 等你决定')
+    expect(await reply('status prun_1')).toContain('状态: 待你决定')
     expect(await reply('approve prun_1')).toBe('已批准 prun_1。')
     expect(await reply('reject prun_1')).toBe('已驳回 prun_1。')
     expect(await reply('status nope')).toBe('没有找到这次运行：nope')
@@ -76,8 +76,8 @@ describe('answers to commands in the chat app', () => {
       degraded: false,
       words: imReplyWords('zh')
     })
-    expect(text).toContain('2 名员工 · 1 项任务进行中 · 2 项等你审批')
-    expect(text).toContain('**小林** — 正在做事')
+    expect(text).toContain('2 名员工 · 1 项任务进行中 · 2 项待你审批')
+    expect(text).toContain('**小林** — 工作中')
     expect(text).toContain('**小王** — 已暂停')
   })
 })

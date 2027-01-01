@@ -187,7 +187,7 @@ describe('a workflow step', () => {
     ] as never)
     // Word for word as the chat keeps it.
     expect(PelagoWorkflowRunReportSchema.parse(JSON.parse(JSON.stringify(report))).claimsMark).toEqual(mark)
-    expect(workflowReportRowText(report!, 'zh')).toContain('没有找到它说的文件：咖啡日报.docx')
+    expect(workflowReportRowText(report!, 'zh')).toContain('未找到报告中的文件：咖啡日报.docx')
   })
 })
 

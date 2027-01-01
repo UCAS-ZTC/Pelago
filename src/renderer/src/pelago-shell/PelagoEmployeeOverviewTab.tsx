@@ -1,4 +1,4 @@
-// Overview tab panel (identity, reporting line, model toolkit, real 7-day FinOps) for PelagoEmployeeContextDrawer.
+// Overview tab panel (identity, reporting line, model toolkit, costs of this week) for PelagoEmployeeContextDrawer.
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Coins, Cpu, Crown, GitBranch, Settings } from 'lucide-react'
 import { BotAvatar } from '@/components/bots/BotAvatar'
@@ -8,6 +8,7 @@ import type { PelagoOrgRpcTarget } from '@/components/pelago-org/pelago-org-clie
 import { requestPelagoOrgStandingNavigation } from '@/components/pelago-org/pelago-org-rail-navigation'
 import { useRawPelagoOrgTerminology } from '@/components/pelago-org/pelago-org-display'
 import { formatTransparentFinopsHeadline } from '@/components/pelago-org/pelago-finops-display'
+import { finopsPeriodLabel } from '@/components/pelago-org/pelago-finops-period-label'
 import {
   computeFinopsTierShares,
   computeNormalizedBarWidths,
@@ -24,6 +25,7 @@ import { openBotHomeTab } from '@/lib/bot-catalog'
 import { onBotsChanged } from '@/lib/bots-changed-window-event'
 import { useAppStore } from '@/store/index'
 import { chatPaneKey } from '../../../shared/agent-session/view/structured-agent-session-projection'
+import { finopsPeriodOf } from '../../../shared/ztc-bots/pelago-finops-period'
 import type { Bot } from '../../../shared/bot-types'
 import { folderWorkspaceKey } from '../../../shared/workspace/identity/workspace-scope'
 import {
@@ -112,8 +114,7 @@ export function PelagoEmployeeOverviewTab({
     target,
     offline,
     botId: bot.id,
-    refreshSeq: finopsRefreshSeq,
-    windowDays: 7
+    refreshSeq: finopsRefreshSeq
   })
 
   const hasCalls = Boolean(finops && finops.totalCalls > 0)
@@ -289,7 +290,9 @@ export function PelagoEmployeeOverviewTab({
         <div className="flex items-center justify-between gap-2 text-3xs font-semibold uppercase tracking-wider text-muted-foreground">
           <span className="inline-flex items-center gap-1.5">
             <Coins className="size-3" aria-hidden />
-            <span>{t('pelago.desk.spend7d', '7-Day Spend')}</span>
+            <span>
+              {t('pelago.org.rail.finops', 'Cost')} · {finopsPeriodLabel(finopsPeriodOf(finops), t)}
+            </span>
           </span>
           {hasCalls && finops ? (
             <span className="font-normal normal-case tabular-nums">
@@ -308,7 +311,7 @@ export function PelagoEmployeeOverviewTab({
                   {finopsHeadline?.primaryValue ?? '$0.00'}
                 </span>
                 <span className="text-3xs text-muted-foreground">
-                  {finopsHeadline?.primaryBasisLabel ?? t('pelago.finops.basis.measured', 'Actual spend')}
+                  {finopsHeadline?.primaryBasisLabel ?? t('pelago.finops.basis.measured', 'Actual cost')}
                 </span>
               </div>
               {finopsHeadline && finopsHeadline.secondaryBadges.length > 0 ? (
@@ -339,7 +342,7 @@ export function PelagoEmployeeOverviewTab({
         ) : (
           <div className="rounded-xl border border-border/70 bg-background/50 px-3 py-2.5 text-2xs text-muted-foreground">
             {offline
-              ? t('ztc.home.bento.finopsOffline', 'Connect the host to see the cost of the last 7 days.')
+              ? t('ztc.home.bento.finopsOffline', 'Connect the host to see the cost of this week.')
               : finopsError === 'upgrade'
                 ? t(
                     'ztc.finops.upgradeRequired',
@@ -348,11 +351,11 @@ export function PelagoEmployeeOverviewTab({
                 : finopsError
                   ? t(
                       'ztc.home.bento.finopsUnavailable',
-                      'The use of the last 7 days cannot be loaded right now.'
+                      'The cost of this week cannot be loaded right now.'
                     )
                   : finopsLoading
-                    ? t('ztc.home.bento.finopsLoading', 'Loading the last 7 days…')
-                    : t('pelago.desk.noCalls7d', 'No routed calls recorded in the last 7 days.')}
+                    ? t('ztc.home.bento.finopsLoading', 'Loading the cost of this week…')
+                    : t('pelago.desk.noCalls7d', 'No model was used this week.')}
           </div>
         )}
       </section>

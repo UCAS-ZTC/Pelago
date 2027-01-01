@@ -1,13 +1,6 @@
-// Opens Model Routing Center from anywhere, leaving Settings through its discard check.
-import { navigateFromRail } from '@/components/app-rail/app-rail-navigation'
-import { useAppStore } from '@/store/index'
+// Opens the whole page of Model Routing Center; Settings holds only its list of services.
+import { openCompanyPage } from './open-company-page'
 
 export function openModelRoutingCenter(): void {
-  navigateFromRail(() => {
-    const store = useAppStore.getState()
-    if (store.activeView === 'settings') {
-      store.closeSettingsPage()
-    }
-    store.openZtcDashboardPage('shared', { sharedTab: 'models' })
-  })
+  openCompanyPage((store) => store.openZtcDashboardPage('shared', { sharedTab: 'models' }))
 }

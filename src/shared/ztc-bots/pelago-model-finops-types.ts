@@ -171,6 +171,8 @@ export type PelagoOutputCompressionSavingsSummary = {
 
 export type PelagoModelFinopsSummary = {
   windowDays: number
+  /** Set when the caller named a start; everything since then was added up. */
+  sinceMs?: number
   generatedAt: number
   totalCalls: number
   totalInputTokens: number

@@ -126,7 +126,7 @@ export function buildDirectTurnSystemPrompts(args: {
       : null
   const browserHint =
     args.hasControlledBrowser && !boundedStanding.includes('browser_open')
-      ? 'Controlled Browser tools (`browser_open`, `browser_snapshot`, `browser_click`, `browser_type`, `browser_scroll`, `browser_screenshot`) use semantic refs (`e1`, ...); never bypass CAPTCHAs or login/MFA gates — direct the owner to Settings -> Shared Brain -> Controlled Web Research -> Owner Login.'
+      ? 'Controlled Browser tools (`browser_open`, `browser_snapshot`, `browser_click`, `browser_type`, `browser_scroll`, `browser_screenshot`) use semantic refs (`e1`, ...); never bypass CAPTCHAs or login/MFA gates — direct the owner to Shared Brain -> Skills & Defaults, Owner Login.'
       : null
   const vaultProxyHint =
     args.hasVaultProxy &&

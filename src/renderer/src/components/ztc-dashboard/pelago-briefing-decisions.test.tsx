@@ -389,7 +389,7 @@ describe('Briefing Home Decisions card ("Needs your decision")', () => {
       />
     )
     expect(container.querySelector('[data-pelago-briefing-card-state="loading"]')).not.toBeNull()
-    expect(screen.queryByText('Nothing waiting on your decision')).toBeNull()
+    expect(screen.queryByText('Nothing needs your action')).toBeNull()
 
     rerender(
       <PelagoBriefingDecisionsCardView
@@ -406,7 +406,7 @@ describe('Briefing Home Decisions card ("Needs your decision")', () => {
     )
     expect(container.querySelector('[data-pelago-briefing-card-state="error"]')).not.toBeNull()
     expect(screen.getByText('Could not load pending decisions')).toBeTruthy()
-    expect(screen.queryByText('Nothing waiting on your decision')).toBeNull()
+    expect(screen.queryByText('Nothing needs your action')).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: 'Retry' }))
     expect(onRetry).toHaveBeenCalledTimes(1)
 
@@ -424,7 +424,7 @@ describe('Briefing Home Decisions card ("Needs your decision")', () => {
       />
     )
     expect(container.querySelector('[data-pelago-briefing-card-state="empty"]')).not.toBeNull()
-    expect(screen.getByText('Nothing waiting on your decision')).toBeTruthy()
+    expect(screen.getByText('Nothing needs your action')).toBeTruthy()
   })
 
   it('keeps decision dialogs and typed notes open when approve/reject/CLI/question fails, closing only on success', async () => {
@@ -598,7 +598,7 @@ describe('Briefing Home Decisions card ("Needs your decision")', () => {
     )
     expect(container.querySelector('[data-pelago-briefing-card-state="offline"]')).not.toBeNull()
     expect(screen.getByText('Offline — will appear when reconnected')).toBeTruthy()
-    expect(screen.queryByText('Nothing waiting on your decision')).toBeNull()
+    expect(screen.queryByText('Nothing needs your action')).toBeNull()
 
     // Cached data while offline stays visible with a cached-data notice.
     const now = Date.UTC(2026, 11, 31, 10, 0, 0)

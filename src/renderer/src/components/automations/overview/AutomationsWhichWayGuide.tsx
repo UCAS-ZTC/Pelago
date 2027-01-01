@@ -105,7 +105,7 @@ export function AutomationsWhichWayGuide({
           <span className="flex min-w-0 items-center gap-2 text-xs">
             <Compass className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
             <span id={headingId} className="truncate font-medium text-foreground">
-              {t('pelago.automatic.whichWayTitle', 'Which one to use when')}
+              {t('pelago.automatic.whichWayTitle', 'About the types')}
             </span>
           </span>
           <ChevronRight

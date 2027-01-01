@@ -107,7 +107,7 @@ async function windowsLaunchLogin(selected: string): Promise<AgyPreparedLogin> {
     holder,
     holder === null
       ? "Orca couldn't read agy's login."
-      : 'agy is signed in to another account. Select the account again under Settings → Accounts.'
+      : 'agy is signed in to another account. Select the account again under Settings → AI Provider Accounts.'
   )
 }
 

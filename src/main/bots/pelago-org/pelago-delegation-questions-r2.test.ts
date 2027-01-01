@@ -656,7 +656,7 @@ describe('Task K Round 2 reproductions & regressions', () => {
         { kind: 'tool-call', name: 'shell', input: { command: '/bin/bash -lc "pelago bot dispatch --to Analyst --title X --body Y"' }, state: 'running', observedAt: now },
         'zh'
       )
-    ).toBe('正在派活')
+    ).toBe('正在分配任务')
     expect(
       describeJournalToolActivity(
         { kind: 'tool-call', name: 'execute', input: { CommandLine: 'pelago bot doc write --file summary.docx --text hi' }, state: 'running', observedAt: now },

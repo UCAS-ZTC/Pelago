@@ -4,6 +4,7 @@ import { applyDocumentTheme } from '@/app-shell/appearance/document-theme'
 import { resolvePaintedTheme } from '@/app-shell/appearance/terminal-app-theme'
 import { openQuickOpenFile } from '@/components/file-actions/quick-open/quick-open-file-navigation'
 import type { Translate } from '@/i18n/use-translate'
+import { openModelRoutingCenter } from '@/components/settings/navigation/open-model-routing-center'
 import { useAppStore } from '@/store/index'
 import { LOCAL_EXECUTION_HOST_ID } from '../../../shared/execution-host/execution-host'
 import type { QuickOpenQueryTarget } from '../../../shared/quick-open/quick-open-query-target'
@@ -134,13 +135,9 @@ export function buildCommandCenterCommands(args: {
     { id: 'theme-dark', label: t('pelago.commandCenter.cmdThemeDark', 'Switch Theme: Nebula Aura Violet'), category: appearanceCat, aliases: ['theme', 'dark', 'violet', 'nebula', '深色', '主题'], run: () => switchAppTheme('dark') },
     { id: 'theme-system', label: t('pelago.commandCenter.cmdThemeSystem', 'Switch Theme: System'), category: appearanceCat, aliases: ['theme', 'system', 'auto', '系统', '主题'], run: () => switchAppTheme('system') },
     {
-      id: 'open-model-routing', label: t('pelago.commandCenter.cmdOpenModelRouting', 'Open Model Routing Center Settings'), category: appearanceCat,
+      id: 'open-model-routing', label: t('pelago.commandCenter.cmdOpenModelRouting', 'Open Model Routing Center'), category: appearanceCat,
       aliases: ['model', 'routing', 'byok', 'api', '模型路由中心', '模型'],
-      run: () => {
-        const s = useAppStore.getState()
-        s.openSettingsTarget({ pane: 'models', repoId: null })
-        if (s.activeView !== 'settings') { s.openSettingsPage() }
-      }
+      run: openModelRoutingCenter
     },
     { id: 'open-settings', label: t('pelago.nav.settings', 'Settings'), category: appearanceCat, aliases: ['settings', 'preferences', '设置'], run: () => useAppStore.getState().openSettingsPage() }
   ]

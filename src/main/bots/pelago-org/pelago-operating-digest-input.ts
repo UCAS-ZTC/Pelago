@@ -20,6 +20,7 @@ type SnapshotFields = Pick<
   | 'bots'
   | 'delegations'
   | 'pendingProposalCount'
+  | 'openCounts'
   | 'events'
   | 'rules'
   | 'finops'
@@ -40,6 +41,7 @@ export function buildHostOperatingDigest(
     })),
     delegations: snapshot.delegations.map((task) => ({ ...task, title: name(task.title) })),
     pendingProposalCount: snapshot.pendingProposals.length,
+    openCounts: snapshot.openCounts,
     events: snapshot.events.map(({ eventId, type, occurredAt, actorBotId, payload, result }) => ({
       eventId,
       type,

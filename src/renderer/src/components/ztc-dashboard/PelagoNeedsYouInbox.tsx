@@ -211,7 +211,7 @@ export function PelagoNeedsYouInbox({
 
   return (
     <section
-      aria-label={t('ztc.home.inbox.title', 'Needs You')}
+      aria-label={t('ztc.home.inbox.title', 'Needs your action')}
       className={
         bentoCompanion
           ? 'flex flex-1 flex-col gap-2 rounded-xl border border-border bg-card p-3.5 shadow-xs'
@@ -221,7 +221,7 @@ export function PelagoNeedsYouInbox({
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
           <span className="text-sm font-medium text-foreground">
-            {t('ztc.home.inbox.title', 'Needs You')}
+            {t('ztc.home.inbox.title', 'Needs your action')}
           </span>
           <Badge variant="default">{visibleItems.length}</Badge>
           {!bentoCompanion ? (
@@ -245,7 +245,7 @@ export function PelagoNeedsYouInbox({
 
       <ul
         tabIndex={0}
-        aria-label={t('ztc.home.inbox.title', 'Needs You')}
+        aria-label={t('ztc.home.inbox.title', 'Needs your action')}
         onKeyDown={handleKeyDown}
         className={
           bentoCompanion

@@ -1,4 +1,4 @@
-// Right-hand unified Atelier inspector rail for Pelago Shared Brain (inheritance, routing & 7d ledger, knowledge snapshot).
+// Right-hand unified Atelier inspector rail for Pelago Shared Brain (inheritance, routing & costs, knowledge snapshot).
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Layers } from 'lucide-react'
 import { toast } from 'sonner'
@@ -142,8 +142,7 @@ export function PelagoSharedBrainSideRail({
     target: finopsTarget,
     offline,
     scope: 'company',
-    refreshSeq,
-    windowDays: 7
+    refreshSeq
   })
 
   const tierShares = useMemo(() => (finops ? computeFinopsTierShares(finops) : []), [finops])

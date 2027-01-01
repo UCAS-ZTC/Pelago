@@ -7,7 +7,7 @@ import { CompanyToolState } from '@/components/company-tool/CompanyToolState'
 import { findToolServerStandingPermission } from '@/components/pelago-org/pelago-standing-client'
 import { Button } from '@/components/ui/button'
 import { Switch } from '@/components/ui/switch'
-import { openMcpServersSettings } from '@/components/settings/navigation/open-mcp-servers-settings'
+import { openConnectedToolsPage } from '@/components/settings/navigation/open-connected-tools-page'
 import { useIntlLocale, useTranslate } from '@/i18n/use-translate'
 import { formatUiRelativeTime } from '@/i18n/relative-time-format'
 import { ownBotHost } from '@/lib/bot-hosts'
@@ -115,8 +115,8 @@ export function CompanyToolTableRow({
       ? findToolServerStandingPermission(standingPermissions, tool.id) !== null
       : !tool.asksFirst
   const askModeText = isNoAsk
-    ? t('pelago.companyTool.table.asksNot', 'Does not ask you')
-    : t('pelago.companyTool.table.asks', 'Asks you before changes')
+    ? t('pelago.companyTool.table.asksNot', 'No approval needed')
+    : t('pelago.companyTool.table.asks', 'Changes need approval')
 
   return (
     <div
@@ -153,7 +153,7 @@ export function CompanyToolTableRow({
           </Button>
         ) : null}
         {tool.state === 'fails' && tool.problem === 'sign_in_needed' ? (
-          <Button type="button" size="xs" variant="outline" onClick={() => openMcpServersSettings(ownBotHost().target, tool.id)}>
+          <Button type="button" size="xs" variant="outline" onClick={() => openConnectedToolsPage(ownBotHost().target, tool.id)}>
             {t('pelago.toolNeeds.toSignIn', 'Sign in')}
           </Button>
         ) : null}

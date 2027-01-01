@@ -152,7 +152,7 @@ export function NativeChatAutomationResultRow({
             className="mb-2 rounded-md border border-border bg-muted/40 px-2.5 py-1.5 text-xs text-foreground"
           >
             <span className="font-medium text-status-warning-text">
-              {t('automations.outcome.needsOwner', 'Needs you')}
+              {t('automations.outcome.needsOwner', 'Needs your action')}
             </span>
             {': '}
             <span>{note.outcomeNeeds}</span>

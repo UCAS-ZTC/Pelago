@@ -39,7 +39,7 @@ export function PelagoBriefingDailySpendDialog({
       >
         <DialogHeader className="shrink-0">
           <DialogTitle>
-            {t('pelago.briefing.spend.dailyDialogTitle', 'Daily spend breakdown')}
+            {t('pelago.briefing.spend.dailyDialogTitle', 'Cost details')}
           </DialogTitle>
           <DialogDescription>
             {viewModel.mode === 'daily'
@@ -49,7 +49,7 @@ export function PelagoBriefingDailySpendDialog({
                 )
               : t(
                   'pelago.briefing.spend.legacyFallbackNote',
-                  'This host only reports a 7-day rolling total. Update the host to view daily breakdown.'
+                  'This host only reports a 7-day rolling total. Update the host to view cost details.'
                 )}
           </DialogDescription>
         </DialogHeader>

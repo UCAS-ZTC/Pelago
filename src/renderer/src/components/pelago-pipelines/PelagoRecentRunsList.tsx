@@ -237,7 +237,7 @@ export function PelagoRecentRunsList({
                   {t('pelago.pipelines.statusFilterCompleted', 'Completed')}
                 </SelectItem>
                 <SelectItem value="paused">
-                  {t('pelago.pipelines.statusFilterPaused', 'Paused / Needs you')}
+                  {t('pelago.pipelines.statusFilterPaused', 'Paused / Needs your action')}
                 </SelectItem>
                 <SelectItem value="failed">
                   {t('pelago.pipelines.statusFilterFailed', 'Failed / Canceled')}

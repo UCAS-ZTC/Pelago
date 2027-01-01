@@ -67,7 +67,7 @@ export function PelagoBriefingRecentResultsCardView({
 }): React.JSX.Element {
   const t = useTranslate()
   const visible = rows.slice(0, HOME_RESULTS_MAX_VISIBLE)
-  const title = t('pelago.briefing.results.title', 'Yesterday to today')
+  const title = t('pelago.briefing.results.title', 'Recent results')
   const totalCount = doneCount + failedCount
   const showOfflineEmpty = offline && !hasLoaded && visible.length === 0
   const showOfflineCached = offline && (hasLoaded || visible.length > 0)

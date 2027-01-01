@@ -96,6 +96,8 @@ export type UnifiedRunItem = {
   errorCode?: string
   errorParams?: Record<string, string | number>
   isTrial?: boolean
+  /** It needed the owner and was answered; its outcome is `unspecified`, because the work went on in the chat. */
+  isAnswered?: boolean
   /** A handed-in task whose report the employee corrected before anybody accepted it. */
   isCorrectedReport?: boolean
   cost: UnifiedRunCost

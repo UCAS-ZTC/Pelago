@@ -8,6 +8,7 @@ import type {
   AutomationGuardKind,
   AutomationGuardResolveInput,
   AutomationGuardUpsertInput,
+  AutomationNeedOfRun,
   PelagoAutomationGuardRecord
 } from './pelago-automation-guard-queries'
 import type { PelagoDeferredAutomationEventRecord } from './pelago-automation-deferred-events-queries'
@@ -29,6 +30,8 @@ export type PelagoAutomationGuardHostOps = {
   ): Promise<PelagoAutomationGuardRecord | null>
   resolve(input: AutomationGuardResolveInput): Promise<number>
   listActiveNeedsOwner(): Promise<PelagoAutomationNeedsOwnerRecord[]>
+  /** Also the settled ones of earlier days, for the list of runs. */
+  listNeedsOfRuns(): Promise<AutomationNeedOfRun[]>
   setBotPausedForDay(
     botId: string,
     dayKey: string,
@@ -160,6 +163,8 @@ export function createPelagoAutomationGuardHostOps(deps: {
       }
       return active
     },
+    listNeedsOfRuns: async () =>
+      (await deps.hasActiveStore()) ? deps.store().listAutomationNeedsOfRuns() : [],
     setBotPausedForDay: async (botId, dayKey, paused, sourceAutomationId = null, now) => {
       const res = await deps
         .store()

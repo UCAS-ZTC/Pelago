@@ -62,10 +62,10 @@ export function engineConnectedToolLines(
   if (isCapabilityVisible(capabilities?.controlledBrowser)) {
     lines.push(
       isExternalOn
-        ? '- Controlled browser: use `browser_*` tools with semantic refs (`e1`, ...). Never bypass CAPTCHAs, passwords, payment fields, or OTP/login gates — ask your owner to sign in via Settings -> Shared Brain -> Controlled Web Research -> Owner Login.'
+        ? '- Controlled browser: use `browser_*` tools with semantic refs (`e1`, ...). Never bypass CAPTCHAs, passwords, payment fields, or OTP/login gates — ask your owner to sign in via Shared Brain -> Skills & Defaults, Owner Login.'
         : useTools
-          ? '- Controlled browser: `browser_open`, `browser_snapshot`, `browser_click`, `browser_type`, `browser_scroll`, `browser_screenshot` with semantic refs (`e1`, ...). Never bypass CAPTCHAs, passwords, payment fields, or OTP/login gates — ask your owner to sign in via Settings -> Shared Brain -> Controlled Web Research -> Owner Login.'
-          : `- Controlled browser: \`${cli} bot browser open\`, \`snapshot\`, \`click\`, \`type\`, \`${cli} bot browser scroll\`, \`${cli} bot browser screenshot\` with semantic refs (\`e1\`, ...). Never bypass CAPTCHAs, passwords, payment fields, or OTP/login gates — ask your owner to sign in via Settings -> Shared Brain -> Controlled Web Research -> Owner Login.`
+          ? '- Controlled browser: `browser_open`, `browser_snapshot`, `browser_click`, `browser_type`, `browser_scroll`, `browser_screenshot` with semantic refs (`e1`, ...). Never bypass CAPTCHAs, passwords, payment fields, or OTP/login gates — ask your owner to sign in via Shared Brain -> Skills & Defaults, Owner Login.'
+          : `- Controlled browser: \`${cli} bot browser open\`, \`snapshot\`, \`click\`, \`type\`, \`${cli} bot browser scroll\`, \`${cli} bot browser screenshot\` with semantic refs (\`e1\`, ...). Never bypass CAPTCHAs, passwords, payment fields, or OTP/login gates — ask your owner to sign in via Shared Brain -> Skills & Defaults, Owner Login.`
     )
   }
 

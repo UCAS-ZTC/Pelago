@@ -123,7 +123,7 @@ describe('[R2-32] Landing empty Projects CTA hierarchy & ModelsSettingsPane sing
       />
     )
 
-    const hubBtn = screen.getByRole('button', { name: /Open routing and cost/i })
+    const hubBtn = screen.getByRole('button', { name: /Open Model Routing Center/i })
     expect(hubBtn.textContent).not.toContain('↗')
     expect(hubBtn.querySelectorAll('svg')).toHaveLength(1)
   })

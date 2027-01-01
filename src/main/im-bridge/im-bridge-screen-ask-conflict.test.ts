@@ -463,7 +463,7 @@ describe('IM Bridge external CLI ask cards, /approve slash commands, and 409 ant
 
     // /status counts pendingExternalCliAsks + proposals (1 + 1 = 2).
     const statusRes = await router.tryHandleOwnerCommand(msg('/status'), {})
-    expect(statusRes?.replyText).toContain('2 项等你审批')
+    expect(statusRes?.replyText).toContain('2 项待你审批')
 
     // Single-arg /approve <askId> and /approve <proposalId> MUST refuse without exact screenAskId!
     const singleAsk = await router.tryHandleOwnerCommand(msg(`/approve ${cliAsk.askId}`), {})

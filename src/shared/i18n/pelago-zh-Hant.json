@@ -215,7 +215,7 @@
       },
       "autoUnsupported": "「替我核准」需要此主機上的 Pelago 更新至較新版本。",
       "permissionArgsTerminalOnly": "這些參數可能控制 {{agent}} 的終端機權限，因此 Pelago 不會新增額外旗標。對話將使用上方的權限設定。",
-      "permissionOwnLegacyDescription": "Pelago 不在終端機中新增權限旗標；對話請前往「設定 → 對話」。",
+      "permissionOwnLegacyDescription": "Pelago 不在終端機中新增權限旗標；對話請前往「設定 → 聊天介面」。",
       "codexHistorySharing": {
         "unsupported": "請更新 {{host}} 上的 Pelago 以變更此設定。"
       },
@@ -356,7 +356,8 @@
       "rows": {
         "service": "<cmd>pelago serve</cmd> 伺服器"
       },
-      "searchDescription": "移除代理程式鉤子、pelago 指令、pelago serve 伺服器，以及 SSH 主機上的鉤子。"
+      "searchDescription": "移除代理程式鉤子、pelago 指令、pelago serve 伺服器，以及 SSH 主機上的鉤子。",
+      "agentStatusOff": "「代理程式狀態鉤子」已關閉。除非你到「設定 → AI 程式」重新開啟，否則 Pelago 不會再加入鉤子。"
     },
     "notifications": {
       "dockUnreadBadge": {
@@ -483,6 +484,9 @@
     },
     "sharedLinks": {
       "keywordBots": "員工"
+    },
+    "repositoryFormatter": {
+      "includeHelp": "比對相對於工作區根目錄的路徑。沒有相符的 glob 時不會格式化。* 和 ** 會略過以點開頭的名稱；請明確列出，例如 .github/**/*.yml。若要使用此指令，請在設定 > 一般 > 編輯器中啟用「儲存時格式化」。"
     }
   },
   "updates": {
@@ -574,8 +578,8 @@
           "9bedd2a6e5": "使編碼代理能夠透過 Pelago 傳遞上下文並協調臨時子任務"
         },
         "TasksPane": {
-          "connectCodeHostDescription": "在「擴充 → 工具與整合」中安裝並驗證 CLI，以便 Pelago 載入議題",
-          "connectionCheckUnavailable": "Pelago 無法檢查此連線；請重試，或開啟「擴充 → 工具與整合」查看詳情"
+          "connectCodeHostDescription": "在「自動化 → 工具與整合」中安裝並驗證 CLI，以便 Pelago 載入議題",
+          "connectionCheckUnavailable": "Pelago 無法檢查此連線；請重試，或開啟「自動化 → 工具與整合」查看詳情"
         },
         "MobilePane": {
           "dd3cd78d04": "使用 Pelago 手機伴侶掃描",
@@ -962,7 +966,7 @@
           "unsupportedUnknown": "此版本的 Pelago 不支援此主機。如需繼續使用，請安裝舊版本的 Pelago。",
           "tunnelUnsupported": "此版本的 Pelago 不支援此主機：其 SSH 伺服器不允許連接埠轉送，Pelago 也無法透過 SSH 工作階段連線到其伺服器。如需繼續使用，請安裝舊版本的 Pelago。",
           "setupRetry": "Pelago 無法在此主機上啟動其伺服器。請重新連線。",
-          "moveHeld": "由於無法確認伺服器上的複本，Pelago 已暫停將此主機的專案遷移至主機上的 Pelago 伺服器，沒有任何資料遺失：在遷移完成前，主機會保留其專案並保持鎖定，重新連線即可繼續；若伺服器無法復原，請在「設定 → SSH 主機上的 Pelago」中停止或忘記它",
+          "moveHeld": "由於無法確認伺服器上的複本，Pelago 已暫停將此主機的專案遷移至主機上的 Pelago 伺服器，沒有任何資料遺失：在遷移完成前，主機會保留其專案並保持鎖定，重新連線即可繼續；若伺服器無法復原，請在「設定 → 遠端伺服器 → SSH 主機上的 Pelago」中停止或忘記它",
           "olderTerminalsBridged": "尚未在此主機上設定 Pelago：由舊版 Pelago 啟動的終端機仍在此主機的專案中執行，且仍可在這裡正常使用。請關閉這些終端機，或在主機上結束它們，再重新連線。",
           "olderTerminalsUncounted": "由舊版本 Pelago 啟動的終端機仍在此主機上執行，且不會自行停止。請在該版本的 Pelago 中關閉它們，或在主機上結束它們，然後重新連線。",
           "olderTerminalsUnverifiable": "Pelago 無法確認由舊版本 Pelago 啟動的終端機是否已結束執行。請重新連線後重試。",
@@ -991,8 +995,8 @@
           "linkedProjects": "此主機的 Pelago 伺服器已有 {{paths}}，因此此桌面現在使用伺服器的副本。此桌面在那裡的分頁和 {{count}} 個自動化未被遷移，它在那裡建立的工作樹會顯示為外部工作樹。",
           "olderTerminals": "由舊版本 Pelago 啟動的 {{count}} 個終端機仍在此主機上執行，且不會自行停止。請在該版本的 Pelago 中關閉它們，或在主機上結束它們，然後重新連線。",
           "setupFreeHostSpace": "此主機的可用磁碟空間不足，Pelago 無法在啟動伺服器時備份其伺服器資料。請釋放主機上的空間，再重新連線。",
-          "setupStopUnmanagedRuntime": "一個並非由此應用程式啟動的 Pelago 伺服器似乎仍在使用此主機的 Pelago 資料，請在主機上停止它，然後重新連線，可在「設定 → SSH 遠端主機」中此主機的「詳情」裡檢視該處理程序的名稱",
-          "setupSeeDetails": "Pelago 無法在此主機上啟動其伺服器，可在「設定 → SSH 遠端主機」中此主機的「詳情」裡檢視原因"
+          "setupStopUnmanagedRuntime": "一個並非由此應用程式啟動的 Pelago 伺服器似乎仍在使用此主機的 Pelago 資料，請在主機上停止它，然後重新連線，可在「設定 → SSH 主機」中此主機的「詳情」裡檢視該處理程序的名稱",
+          "setupSeeDetails": "Pelago 無法在此主機上啟動其伺服器，可在「設定 → SSH 主機」中此主機的「詳情」裡檢視原因"
         },
         "wslHostsExperimental": {
           "description": "將 WSL 2 發行版新增為主機。Pelago 在發行版內執行其伺服器，因此其中新專案裡的 git、檔案和終端機都在 Linux 中原生執行。"
@@ -1187,6 +1191,15 @@
               }
             }
           }
+        },
+        "DeveloperPermissionsPane": {
+          "terminalHostRecovery": "如果終端機無法讀取受保護的檔案，請儲存其工作並在「設定 → 終端機 → 管理工作階段」中將其關閉。如果新終端機也受到影響，請重新啟動背景常駐程式；重新啟動會關閉其目前的終端機。"
+        },
+        "OrchestrationSkillAgentCoverage": {
+          "noAgents": "在 PATH 上未偵測到代理程式 CLI。在「設定 → AI 程式」中安裝代理程式，然後重新檢查。"
+        },
+        "RuntimeRepairDialog": {
+          "descriptionShareComputer": "{{name}} 已不再接受這臺電腦連線。請在 {{name}} 上開啟「設定 → 遠端伺服器 → 共用此電腦」，建立供另一個 Pelago 使用的連結，再貼到這裡。"
         }
       },
       "sidebar": {
@@ -1435,7 +1448,8 @@
             "allAgents": "所有 AI 程式"
           },
           "RuntimeHostStatusRow": {
-            "repair": "重新配對…"
+            "repair": "重新配對…",
+            "server_replaced_explanation": "Pelago 正以其他 SSH 使用者連線至主機，或其伺服器已重新安裝。請在「設定」›「遠端伺服器」中開啟此伺服器的 ⋯ 選單並選擇「忘記…」，然後連線至 SSH 主機以配對目前的伺服器。"
           },
           "WorkspaceSpaceCompactPanel": {
             "c361440dc0": "測試版"
@@ -1472,7 +1486,7 @@
           "277ba45540": "Pelago 新手引導",
           "a249f81538": "Pelago",
           "1b5e182e9f": "歡迎使用 Pelago",
-          "ff92d15436": "當 AI 員工完成任務或需要你拍板時，Pelago 會及時通知你。"
+          "ff92d15436": "當 AI 員工完成任務或需要你處理時，Pelago 會及時通知你。"
         },
         "AgentStep": {
           "agentNotOnPath": "<agent>{{agent}}</agent> 尚未安裝到 PATH 中。Pelago 將先將其設為預設引擎，您隨時可以安裝。",
@@ -1484,7 +1498,8 @@
       },
       "mobile": {
         "MobilePageToolbar": {
-          "9883b58693": "關閉 Pelago 手機端"
+          "9883b58693": "關閉 Pelago 手機端",
+          "e1c7b4a92d": "在「設定 → 行動端協同配對」中設定。"
         },
         "MobileHero": {
           "5410d55d79": "Pelago 手機端",
@@ -1765,6 +1780,11 @@
                 "summary": {
                   "commitsAhead_one": "領先 {{ref}} {{count}} 個提交"
                 }
+              },
+              "commit": {
+                "area": {
+                  "1ea9ba37aa": "在「設定」->「Git 和原始碼控制」->「原始碼控制 AI」中選擇一個代理程式。"
+                }
               }
             }
           },
@@ -1958,7 +1978,8 @@
           "graceMinutes_one": "{{count}} 分鐘",
           "graceHours_one": "{{count}} 小時",
           "usageDetail_one": "{{tokens}} token · 已回報 {{known}}/{{count}} 次執行",
-          "221916d93c": "建立一個定時任務，讓員工按時工作"
+          "221916d93c": "新增一個定時任務，讓員工按時工作",
+          "401f40ae79": "預計成本"
         },
         "AutomationsPage": {
           "runUsageSummaryTokens_one": "預估 {{cost}} · {{tokens}} token",
@@ -1980,7 +2001,8 @@
         },
         "usage": {
           "tokensAndCost_one": "{{tokens}} token · {{cost}}",
-          "tokens_one": "{{tokens}} token"
+          "tokens_one": "{{tokens}} token",
+          "spent": "已用成本 {{spend}}"
         },
         "hostSummary": {
           "partialFailureOfHosts_one": "{{count}} 台主機中有 {{failed}} 台無法載入"
@@ -2005,6 +2027,9 @@
         },
         "launchSettings": {
           "needsFreshSession": "目前的啟動設定要求每次執行都開新對話"
+        },
+        "AutomationRunHistory": {
+          "86a248187e": "成本"
         }
       },
       "activity": {
@@ -2076,7 +2101,8 @@
         "listLabel": "待恢復的工作",
         "resumedMany_other": "已恢復 {{count}} 項工作",
         "resuming_other": "正在恢復 {{count}} 項工作…",
-        "untitled": "未命名對話"
+        "untitled": "未命名對話",
+        "stateNeedsYou": "待我處理"
       },
       "ManagedSignInGate": {
         "invalidTitle": "組織原則錯誤",
@@ -2140,6 +2166,9 @@
         "setting-description": "Pelago 在此專案中啟動 AI 程式時，是否略過「是否信任此資料夾」的詢問，直接載入專案設定與規則",
         "setting-global-off": "已在「AI 程式」設定中關閉自動信任，因此每次都會先詢問",
         "setting-title": "資料夾自動信任"
+      },
+      "FirstLaunchBanner": {
+        "958d2cc31b": "匿名統計你使用各項功能的次數，協助我們決定功能開發的優先順序。不會收集檔案內容、提示詞、終端機輸出或任何可識別你身分的資訊。你可隨時在「設定」->「隱私與遙測」中變更設定。"
       }
     },
     "App": {
@@ -2174,6 +2203,9 @@
       "useMacosTccPromptNotice": {
         "titleMany": "macOS 彈出了 {{count}} 次檔案存取提示",
         "titleOne": "macOS 剛剛彈出了一個檔案存取提示"
+      },
+      "useIpcEvents": {
+        "11992d0337": "如果這是你的手機或其他 Pelago 用戶端，請從設定 → 行動端協同配對重新配對。"
       }
     },
     "main": {
@@ -2189,7 +2221,8 @@
     },
     "web": {
       "WebConnect": {
-        "27393856e4": "pelago://pair?code=..."
+        "27393856e4": "pelago://pair?code=...",
+        "mobileScopeRejected": "此 QR Code 僅授予受限（行動版）存取權限。若要使用完整網頁應用程式，請從設定 → 遠端伺服器 → 共用此電腦開啟瀏覽器存取連結。"
       }
     },
     "store": {
@@ -2227,7 +2260,9 @@
           "localBaseRefUndoUncertain": "{{value0}} 仍包含你的提交",
           "localBaseRefSyncUnverifiable": "Pelago 無法確認 {{value0}} 是否未被佔用。",
           "localBaseRefSyncNotEligible": "本機 {{value0}} 已不再符合同步條件。",
-          "localBaseRefUndoUnavailable": "復原操作已不可用。"
+          "localBaseRefUndoUnavailable": "復原操作已不可用。",
+          "localBaseRefRefreshTurnOffTooltip": "關閉 Pelago 的 {{value0}} 設定。建立工作區時，Pelago 將不再更新本機 {{value1}}，也不會再顯示此警告。新工作區不受影響。可隨時在「設定 → Git 和原始碼控制」中重新開啟。",
+          "runtimeScopeForbiddenDescription": "行動版範圍的配對無法使用工作區。請透過設定 → 遠端伺服器 → 共用此電腦中的瀏覽器存取連結重新連線。"
         },
         "orca": {
           "profiles": {
@@ -2267,6 +2302,10 @@
         "detail": {
           "readlinkPermissionDenied": "Pelago 沒有權限檢查 {{path}}。請檢查該路徑及其上層目錄的權限後再試。"
         }
+      },
+      "claudeAgentRowView": {
+        "subagentNavigationSetup": "請先在「設定 → AI 程式」啟用 Claude 子代理程式導覽，再於 Pelago 中啟動 Claude 2.1.300+。請確認 keybindings.json 仍將 Ctrl+Alt+G、H 或 V 繫結至 command:orca-agent-view。",
+        "parentNavigationSetup": "Claude 無法開啟上層對話。請在「設定 → AI 程式」中啟用子代理程式導覽，然後在此窗格中重新啟動 Claude。"
       }
     },
     "runtime": {
@@ -2659,14 +2698,14 @@
           "local.git.changed": "本機程式碼有改動",
           "local.pr.checks_finished": "程式碼合併請求（PR）檢查結束",
           "bot.custom": "自訂事件",
-          "delegation.assigned": "委派任務已派發",
+          "delegation.assigned": "任務已分配",
           "delegation.reported": "下級任務已回報",
           "delegation.failed": "下級任務執行失敗",
           "delegation.escalated": "下級請上級協助",
           "delegation.rejected": "上級退回重做",
           "delegation.stalled": "下級任務逾時沒有進展",
           "delegation.accepted": "上級已驗收",
-          "delegation.canceled": "委派任務已中止",
+          "delegation.canceled": "任務已終止",
           "delegation.batch.completed": "同一批任務全部完成",
           "pipeline.run.started": "流程已啟動",
           "pipeline.run.completed": "流程已完成",
@@ -2991,7 +3030,7 @@
         "consolidateCreated": "找到 {{count}} 條值得記住的內容，批准後才會儲存。",
         "consolidateNoSignals": "暫時沒有新的內容值得記住。",
         "consolidateUpToDate": "沒有新的內容，值得記住的都已經記下了。",
-        "consolidateBudgetLocked": "沒有總結：已達到花費上限。",
+        "consolidateBudgetLocked": "沒有總結：已達到成本上限。",
         "consolidateChiefPaused": "沒有總結：總裁助理已暫停。",
         "consolidateNoModel": "沒有總結：還沒有可用的 AI 模型。請在「模型路由中心」接入。",
         "consolidateFailed": "這次沒能總結，請稍後再試。"
@@ -3090,15 +3129,15 @@
       "remoteUnsupported": "那台電腦上的 Pelago 版本太舊，還不支援組織架構，請先更新。",
       "saveFailed": "設定沒有儲存成功。",
       "assignFailed": "更新組織架構失敗。",
-      "dispatchSent": "任務已派出。員工完成、停下來或出錯時，Pelago 會自動告訴你。",
-      "dispatchFailed": "任務沒有派出去。",
+      "dispatchSent": "任務已分配。員工完成、停下來或出錯時，Pelago 會自動告訴你。",
+      "dispatchFailed": "沒能分配任務。",
       "actionFailed": "沒有成功，請再試一次。",
       "loading": "正在載入團隊架構…",
       "paused": "已暫停",
       "setAsChief": "設為總裁助理",
       "reportsToOwner": "直屬創辦人",
       "reportsToBot": "彙報給 {{name}}",
-      "dispatchAction": "派任務",
+      "dispatchAction": "分配任務",
       "ownerLabel": "創辦人",
       "roles": {
         "chief": "總裁助理",
@@ -3152,16 +3191,16 @@
         "authorityDesc": "預設由角色決定。用開關可以單獨給這位員工放開或收緊。",
         "authManageSharedHub": "修改所有員工共用的內容（指令、預設設定、記憶）",
         "authManageEventRules": "修改「事件聯動」裡的規則",
-        "authManageSubordinates": "設定下級員工並給他們派任務",
+        "authManageSubordinates": "設定下級員工並給他們分配任務",
         "authAllowShell": "建立會在這台電腦上執行命令的規則",
-        "authAllowAutoCreate": "不用問你就能招聘下級員工",
+        "authAllowAutoCreate": "無需審批即可招聘下級員工",
         "save": "儲存設定",
         "saved": "已更新組織資料與權限設定。",
         "overrideBadge": "{{count}} 項單獨設定的權限"
       },
       "dispatchDialog": {
-        "title": "給 {{name}} 派任務",
-        "desc": "任務派出後，Pelago 會一直追蹤。員工完成、出錯、停下來或太久沒有進展時，都會通知上級。",
+        "title": "給 {{name}} 分配任務",
+        "desc": "任務分配後，Pelago 會一直追蹤。員工完成、出錯、停下來或長時間無進展時，都會通知上級。",
         "titleLabel": "任務標題",
         "titlePlaceholder": "任務標題（例如：設定 PR 故障自動排查規則）",
         "bodyLabel": "要做什麼",
@@ -3169,10 +3208,10 @@
         "criteriaLabel": "驗收標準（選填）",
         "criteriaPlaceholder": "驗收標準（選填）",
         "timeoutLabel": "逾時（分鐘）",
-        "submit": "派出任務",
+        "submit": "分配任務",
         "batchLabel": "批次 ID（選填）",
         "batchPlaceholder": "例如：第四季檢查",
-        "notifyPolicyLabel": "什麼時候回報",
+        "notifyPolicyLabel": "彙報時間",
         "batchIdRequired": "選擇「批次彙總」或「一個失敗就全部取消」時，請填寫批次 ID。"
       },
       "actions": {
@@ -3355,11 +3394,11 @@
       "proposals": {
         "departmentMemoryChanged": "提出這項請求後，部門記憶又有了新的變更，核准會覆寫這些新變更。請拒絕該請求，並讓員工重新提交。",
         "protectedFileShort": "受保護檔案",
-        "chatGroup": "等你批准",
+        "chatGroup": "待批准",
         "rawRecord": "原始紀錄（排查問題用）",
-        "title": "等你批准的事",
+        "title": "待批准事項",
         "desc": "需要你本人決定的事會列在這裡，也會發到你連接的聊天軟體。主管能審批的事，先由主管處理。",
-        "empty": "沒有等你批准的事。",
+        "empty": "沒有待批准事項。",
         "inspect": "檢視詳情",
         "hideDetails": "收合詳情",
         "targetLabel": "要改的內容：{{target}}",
@@ -3369,7 +3408,7 @@
         "approvedToast": "已批准，馬上執行。",
         "rejectedToast": "已駁回該請求。",
         "staleConflictToast": "審批內容已變更或過期（409 衝突），已重新整理清單以防誤批錯誤命令。",
-        "emptyCompact": "沒有等你批准的事",
+        "emptyCompact": "沒有待批准事項",
         "irreversibleShort": "不能自動撤銷",
         "irreversibleWarn": "執行後不能自動撤銷，請在核准前仔細看一遍。",
         "impactShell": "命令產生的改動不能自動撤銷。",
@@ -3404,10 +3443,10 @@
       },
       "audit": {
         "rollbackSecretRemoved": "這項修改不能撤銷。備份裡的金鑰或密碼已被去掉，恢復出來會不完整。請手動修改。",
-        "title": "員工改過什麼（可以撤銷）",
+        "title": "改動記錄（可撤銷）",
         "desc": "這裡列出員工改過的設定、檔案和程式碼，以及執行過的命令。檔案和程式碼的改動可以一鍵撤銷。",
         "empty": "員工還沒有改過任何東西。",
-        "showDiff": "查看改了什麼",
+        "showDiff": "查看改動",
         "hideDiff": "收起",
         "beforeLabel": "修改前",
         "afterLabel": "修改後",
@@ -3478,9 +3517,9 @@
         "reasonEmployeeUndoBackup": "由 {{name}} 覆蓋較新更動後還原（已先備份：{{backup}}）。"
       },
       "delegation": {
-        "title": "派出的任務",
-        "desc": "這裡顯示每個派出的任務做到哪一步。員工停下來卻忘了彙報時，Pelago 會自動取回結果；出錯時會馬上通知直屬上級。",
-        "empty": "還沒有派出的任務。點擊上方員工的「派發指令」，或讓總裁助理派任務，進度就會顯示在這裡。",
+        "title": "已分配任務",
+        "desc": "這裡顯示每個任務做到哪一步。員工停下來卻忘了彙報時，Pelago 會自動取回結果；出錯時會馬上通知直屬上級。",
+        "empty": "還沒有分配任務。點擊上方員工的「分配任務」，或讓總裁助理分配，進度就會顯示在這裡。",
         "autoCaptured": "結果已自動取回",
         "detailsToggle": "詳情",
         "accept": "驗收通過",
@@ -3507,15 +3546,15 @@
         },
         "cancel": "終止事項",
         "status": {
-          "assigned": "已派發",
-          "inProgress": "執行中",
-          "submitted": "已回報，等你驗收",
+          "assigned": "已分配",
+          "inProgress": "進行中",
+          "submitted": "已彙報，待驗收",
           "accepted": "已驗收",
-          "rejected": "退回修改中",
+          "rejected": "修改中",
           "failed": "執行失敗",
           "escalated": "已請上級協助",
-          "stalled": "太久沒有進展",
-          "canceled": "已中止"
+          "stalled": "長時間無進展",
+          "canceled": "已終止"
         },
         "dismiss": "關閉",
         "dismissedToast": "任務已關閉。",
@@ -3536,7 +3575,10 @@
           "runTooLong": "6 小時內沒有做完。",
           "emptyAnswer": "這次只想了想，沒有寫出回答。"
         },
-        "inBatch": "同一批任務 · {{policy}}"
+        "inBatch": "同一批任務 · {{policy}}",
+        "filterRecent": "最近",
+        "filterInProgress": "進行中",
+        "noneInProgress": "沒有進行中的任務。"
       },
       "reportsToOwnerNamed": "直屬{{owner}}",
       "setAsChiefNamed": "設為{{label}}",
@@ -3556,7 +3598,7 @@
         "governanceBtn": "審批設定",
         "auditSummary": "審批和改動記錄",
         "auditCount": "{{count}} 筆紀錄",
-        "delegationsSummary": "進行中和最近派出的任務",
+        "delegationsSummary": "近期任務",
         "totalCount": "共 {{count}} 筆"
       },
       "terms": {
@@ -3690,8 +3732,8 @@
         "dropToUnassignHint": "拖曳成員到此處可移出{{unit}}",
         "dottedHint": "已設定手動直連彙報覆蓋",
         "needsYouSr": " 項待你處理",
-        "activeSr": " 項進行中任務",
-        "stalledSr": " 項進行中任務（有任務太久沒有進展）",
+        "activeSr": " 項進行中",
+        "stalledSr": " 項長時間無進展",
         "autoFit": "自適應",
         "autoFitTooltip": "自動縮放組織圖以符合畫布視口",
         "dragDeptHandle": "拖動以移動{{unit}}",
@@ -3724,19 +3766,19 @@
         "kpiIssues": "沒有進展或失敗",
         "acceptedOfTotal": "完成 {{accepted}}/{{total}}",
         "memberCount": "{{count}} 人",
-        "empty": "還沒有派出的任務。派出任務後，這裡會顯示各{{unit}}的完成情況。",
+        "empty": "還沒有分配任務。分配任務後，這裡會顯示各{{unit}}的完成情況。",
         "barAria": "{{name}}：已驗收 {{accepted}}，進行中 {{active}}，逾時 {{stalled}}，異常 {{failed}}",
         "stalledShort": "{{count}} 個沒有進展",
         "failedShort": "{{count}} 個失敗",
-        "legendStalled": "太久沒有進展",
+        "legendStalled": "長時間無進展",
         "legendFailed": "失敗或需要上級協助",
         "avgCycleShort": "平均 {{min}} 分鐘完成"
       },
       "dock": {
-        "delegationsSubtitle": "{{active}} 進行中 · 共 {{total}} 項",
+        "delegationsSubtitle": "{{active}} 項進行中 · 最近 {{total}} 項",
         "efficiencyBtn": "完成情況（{{count}}）",
-        "finopsSubtitle": "近 7 天 {{spend}} · 用了 {{calls}} 次",
-        "pendingSubtitle": "{{pending}} 件等你批准 · {{logs}} 條改動記錄",
+        "finopsSubtitle": "{{period}} {{spend}} · 用了 {{calls}} 次",
+        "pendingSubtitle": "{{pending}} 項待批准 · {{logs}} 條改動記錄",
         "regionAria": "組織營運停靠列"
       },
       "role": {
@@ -3973,11 +4015,11 @@
         "eventsBtn": "事件聯動"
       },
       "bento": {
-        "activeCount": "{{count}} 執行中",
+        "activeCount": "{{count}} 項進行中",
         "callsCount": "呼叫模型 {{count}} 次",
         "finopsLoading": "正在載入近 7 天的用量…",
-        "finopsOffline": "連線主機後可以檢視近 7 天的花費。",
-        "finopsTitle": "模型用量與花費",
+        "finopsOffline": "連線主機後可以查看本週成本。",
+        "finopsTitle": "模型用量與成本",
         "moreDepts": "+{{count}} 個更多",
         "noDeptsYet": "還沒有{{unit}}。可以在「組織架構」裡新增。",
         "noUsageYet": "員工開始工作後，這裡會顯示用了哪些模型、花了多少。",
@@ -3985,8 +4027,6 @@
         "openOrg": "開啟組織架構",
         "orgPulseTitle": "團隊概況",
         "savedBadge": "預估省 {{pct}}%",
-        "spendLabel": "近 7 天花費",
-        "window7d": "7 天",
         "finopsUnavailable": "暫時無法載入近 7 天的用量。"
       }
     },
@@ -4030,7 +4070,7 @@
         "unassignedHeading": "待分配（{{count}}）",
         "noChiefTitle": "尚未任命{{label}}",
         "assignChiefBtn": "去架構圖任命",
-        "needsYouCallout": "需你關注（{{count}}）",
+        "needsYouCallout": "待審批與需關注的員工",
         "quietSummaryWithDepts": "其餘 {{bots}} 位{{member}} · {{depts}} 個{{unit}}背景執行中",
         "quietSummaryBotsOnly": "其餘 {{bots}} 位{{member}}背景執行中",
         "viewAllAction": "檢視全部團隊",
@@ -4066,7 +4106,7 @@
     },
     "hub": {
       "eventsTitle": "事件聯動與本機 Webhook",
-      "integrationsTitle": "工具與外部整合",
+      "integrationsTitle": "工具與整合",
       "tabs": {
         "events": "事件聯動",
         "schedules": "自動化總覽",
@@ -4080,7 +4120,7 @@
         "providersTab": "線上服務",
         "taskSourcesBtn": "任務來源篩選",
         "mcpDesc": "連接的工具（MCP）可以讓員工直接操作外部軟體，例如查資料庫、讀寫文件或操作設計軟體。右上角可以切換其他電腦。",
-        "providersDesc": "使用桌面工作區憑證一站式連線 GitHub、GitLab、Bitbucket、Azure DevOps、Gitea、Linear 與 Jira；已連線的平台會自動出現在「工程 → 外部任務」。",
+        "providersDesc": "使用桌面工作區憑證一站式連線 GitHub、GitLab、Bitbucket、Azure DevOps、Gitea、Linear 與 Jira；已連線的平台會自動出現在工程模式的任務頁。",
         "mcpDescSingleHost": "連接的工具（MCP）可以讓員工直接操作這台電腦上的外部軟體，例如查資料庫、讀寫文件或操作設計軟體。",
         "linearSkillBtn": "Linear 技能",
         "imBridgeTab": "聊天軟體",
@@ -4112,7 +4152,7 @@
       "groupDesc": "隨時在 AI 公司和寫程式之間切換，正在做的工作會在背景繼續。",
       "recommended": "預設推薦",
       "simpleTitle": "公司模式",
-      "simpleDesc": "招募 AI 員工、派任務、看他們的彙報。寫程式的工作會在背景繼續。",
+      "simpleDesc": "招募 AI 員工、分配任務、看他們的彙報。寫程式的工作會在背景繼續。",
       "proTitle": "工程模式",
       "proDesc": "寫程式用：檔案、編輯器、終端機和 AI 程式助手在同一個視窗裡。",
       "zenTitle": "禪專注",
@@ -4139,8 +4179,8 @@
       "openHomeTitle": "開啟 Pelago 簡報",
       "openHomeDesc": "直連總裁助理、處理跨全站待辦收件匣並檢視即時態勢卡片。",
       "openTeamOrgTitle": "開啟組織架構",
-      "openTeamOrgDesc": "管理部門和彙報關係、處理待你確認的事，並查看派出的任務。",
-      "openSharedBrainTitle": "開啟團隊共享大腦",
+      "openTeamOrgDesc": "管理部門和彙報關係、處理待你確認的事項，並查看已分配任務。",
+      "openSharedBrainTitle": "開啟共享大腦",
       "openSharedBrainDesc": "查看和修改公司約定、共享記憶、共享技能和新員工的預設設定。",
       "openPlaybooksTitle": "開啟玩法範本",
       "openPlaybooksDesc": "一鍵裝配多員工協同情境與公司藍圖範本。",
@@ -4160,7 +4200,7 @@
       "openMobileDesc": "配對並連線相容的行動端協同用戶端。",
       "toggleCodeModeTitle": "切換工程側欄模式（簡潔 / 工作區樹）",
       "toggleCodeModeDesc": "在公司模式與工程模式（四欄編碼 IDE）之間一鍵切換。",
-      "openIntegrationsTitle": "開啟工具與外部整合（MCP）",
+      "openIntegrationsTitle": "開啟工具與整合",
       "openIntegrationsDesc": "設定 MCP 伺服器、本機工具與外部整合。",
       "modeSimpleTitle": "切換至公司模式",
       "modeSimpleDesc": "回到 AI 公司：員工、任務和簡報。終端機會在背景繼續執行。",
@@ -4172,7 +4212,13 @@
       "openDiskSpaceDesc": "檢視並清理工作區與 Git Worktree 佔用的磁碟空間。",
       "openWelcomeTitle": "開啟新手引導",
       "openWelcomeDesc": "共四步：語言和外觀、AI 模型、團隊、開始使用。",
-      "openAutomationsTitle": "開啟定時任務"
+      "openAutomationsTitle": "開啟定時任務",
+      "openModelsTitle": "開啟模型路由中心",
+      "openModelsDesc": "接入 AI 服務，按檔位選擇模型，設定成本上限。",
+      "openCompanyToolsTitle": "開啟工具和金鑰",
+      "openCompanyToolsDesc": "查看員工能用的工具、伺服器和金鑰，並新增。",
+      "openWorkflowsTitle": "開啟工作流程",
+      "openWorkflowsDesc": "查看、啟動和修改按固定步驟進行的工作。"
     },
     "domainSubBar": {
       "shareSkillsSettings": "分享設定",
@@ -4549,15 +4595,15 @@
         "merge": "合併匯入",
         "replace": "全部替換"
       },
-      "companyBudgetTitle": "全公司花費上限",
+      "companyBudgetTitle": "公司成本上限",
       "companyBudgetHint": "所有員工合在一起計算。達到上限後，員工對話、流程和使用模型路由中心的外部程式都會停止。",
       "companyBudgetSave": "儲存上限",
-      "companyBudgetInvalid": "花費上限必須是大於 0 的數字。",
+      "companyBudgetInvalid": "成本上限必須是大於 0 的數字。",
       "companyBudgetSoftGtHard": "每日提醒金額不能高於每日上限。",
-      "companyBudgetDailyGtWeekly": "每日最高花費不能高於每週最高花費。",
+      "companyBudgetDailyGtWeekly": "每日成本上限不能高於每週成本上限。",
       "dailySoftUsd": "每日提醒金額 ($)",
-      "dailyHardUsd": "每日最高花費 ($)",
-      "weeklyHardUsd": "每週最高花費 ($)",
+      "dailyHardUsd": "每日成本上限 ($)",
+      "weeklyHardUsd": "每週成本上限 ($)",
       "dailyHardQuota": "每日次數上限 (u)",
       "dailyHardQuotaHint": "依權重統計所有員工和外部工具每天呼叫模型的次數，免費本機模型不算在內。",
       "showingCount": "已顯示 {{shown}} / {{total}} 個模型",
@@ -4565,12 +4611,10 @@
       "externalCapDefault": "不限（子代理最高均衡檔）"
     },
     "finops": {
-      "title": "模型用量與花費",
+      "title": "模型用量與成本",
       "desc": "這裡顯示呼叫了多少次模型、花了多少，以及簡單任務改用更省錢的模型後省了多少。",
       "stripHint": "用量 · 節省 · 預算",
       "windowAria": "統計時間視窗",
-      "days7": "7 天",
-      "days30": "30 天",
       "refreshAria": "重新整理模型用量",
       "loading": "正在載入模型用量指標…",
       "offline": "主機已離線，重新連線後可以檢視模型用量。",
@@ -4578,8 +4622,8 @@
       "empty": "這段時間還沒有模型使用紀錄。員工完成對話或任務後會自動統計在這裡。",
       "failoversBadge": "{{count}} 次自動換模型",
       "failoverNotice": "{{from}} 現在沒有可用額度，這個聊天已改用 {{to}}。請把剛才的訊息再傳一次。",
-      "hardLockedBanner": "{{bot}} 已達到花費上限，已自動切到經濟檔。",
-      "softWarnBanner": "{{bot}} 的花費已超過你設的提醒金額。",
+      "hardLockedBanner": "{{bot}} 已達到成本上限，已自動切到經濟檔。",
+      "softWarnBanner": "{{bot}} 的成本已超過你設的提醒金額。",
       "savedUnits": "節省 {{units}}x",
       "tierShare": "各檔位使用占比",
       "tierShareAria": "依模型層級堆疊的呼叫分佈圖",
@@ -4590,7 +4634,7 @@
       },
       "kpi": {
         "callsTokens": "使用次數 / Token",
-        "measuredCost": "花費",
+        "measuredCost": "成本",
         "quotaSaved": "按模型檔位折算的用量",
         "savings": "較全前沿節省"
       },
@@ -4607,7 +4651,7 @@
       "failoverRetryingNotice": "{{from}} 現在沒有可用額度，這個聊天已改用 {{to}}，正在重新傳送你的訊息。"
     },
     "modelOverride": {
-      "title": "模型和花費上限",
+      "title": "模型與成本上限",
       "inheriting": "和上級一樣",
       "inheritOpt": "跟隨上級",
       "custom": "已自訂",
@@ -4616,13 +4660,13 @@
       "maxTier": "子代理最高檔位",
       "externalCap": "外人的訊息最高用到",
       "dailySoftUsd": "日提醒 ($)",
-      "dailyHardUsd": "每日最高花費 ($)",
-      "weeklyHardUsd": "每週最高花費 ($)",
+      "dailyHardUsd": "每日成本上限 ($)",
+      "weeklyHardUsd": "每週成本上限 ($)",
       "dailyHardQuota": "每日次數上限 (x)",
       "restrictAgents": "限制子代理可用的模型來源",
       "reset": "恢復跟隨上級",
       "apply": "套用策略",
-      "saved": "模型和花費上限已儲存。",
+      "saved": "模型與成本上限已儲存。",
       "cleared": "已恢復跟隨上級設定。",
       "saveFailed": "儲存模型策略覆寫失敗。",
       "perDaySummary": "${{usd}}/天",
@@ -4793,6 +4837,9 @@
         "unconfirmed_one": "{{count}} 個代理程式未確認",
         "needsAttention_one": "{{count}} 個代理程式需要處理"
       }
+    },
+    "cardSlot": {
+      "needsYou": "待我處理"
     }
   },
   "bots": {
@@ -4824,7 +4871,8 @@
         "noMembers": "此頻道中還沒有 AI 員工"
       },
       "renameThreadNeedsHostUpdate": "需要先更新 {{host}} 上的 Pelago，才能重新命名話題",
-      "leadFirst": "負責人先接並分派"
+      "leadFirst": "負責人先接並分派",
+      "needsYou": "· 待我處理"
     },
     "agentSwitch": {
       "losslessDescription": "{{name}} 的主聊天將原地切換至 {{agent}}，完整保留對話紀錄與上下文。",
@@ -5149,7 +5197,7 @@
           "weekly-brief": {
             "when": "每週五下午 3 點",
             "what": "專案簡報",
-            "prompt": "用 status-brief 技能整理我選定專案的本週簡報：有哪些變化、卡在哪裡、哪些事需要我拍板。"
+            "prompt": "用 status-brief 技能整理我選定專案的本週簡報：有哪些變化、卡在哪裡、哪些事需要我決定。"
           }
         }
       },
@@ -5470,7 +5518,8 @@
       },
       "wslSetup": {
         "findingAgents": "正在 {{distro}} 裡尋找 AI 程式"
-      }
+      },
+      "hostNeedsServerHint": "在「設定 → 遠端伺服器」中，為 {{host}} 設定 Pelago 伺服器以執行員工。"
     },
     "slack": {
       "setup": {
@@ -5556,7 +5605,8 @@
       "archivedListAria": "已歸檔的對話",
       "archivedShowMore": "再顯示 {{count}} 個（還有 {{remaining}} 個）",
       "archivedShowRemaining": "顯示剩餘 {{count}} 個",
-      "archivedMenuHint": "已歸檔 {{count}} 個，在對話頁查看"
+      "archivedMenuHint": "已歸檔 {{count}} 個，在對話頁查看",
+      "needsYou": "待我處理"
     },
     "settingsView": {
       "memoryFiles_one": "{{count}} 個檔案",
@@ -5596,7 +5646,13 @@
         "anotherAgent": "另一位員工"
       },
       "homeChat": "主聊天",
-      "tab": "主頁"
+      "tab": "主頁",
+      "filter": {
+        "needsYou": "只看待我處理"
+      },
+      "status": {
+        "needsYou": "待我處理"
+      }
     },
     "search": {
       "pausedMatches_one": "{{count}} 位已暫停的員工符合搜尋條件",
@@ -5641,7 +5697,8 @@
       "workspacesReading": "工作區：正在檢視工作進度…"
     },
     "activity": {
-      "agent": "AI 程式"
+      "agent": "AI 程式",
+      "needsYou": "待我處理"
     },
     "avatar": {
       "generate": {
@@ -5668,6 +5725,11 @@
     },
     "google": {
       "account": "Google 帳戶 · {{email}}"
+    },
+    "apps": {
+      "custom": {
+        "failedLine": "{{app}} 已加入 {{bot}}，但尚未登入。請重試，或在「員工設定 → 工具」中移除。"
+      }
     }
   },
   "components": {
@@ -5724,7 +5786,8 @@
         "cliMissingInWslDistro": "WSL 發行版 {{distro}} 裡還沒裝 {{agent}}。請在 {{distro}} 裡安裝，或去「設定 → AI 程式」檢查命令",
         "editSavedArguments": "請在「設定 → AI 程式 → 參數」中編輯",
         "fullAccessAsRoot": "{{agent}} 以 root 身分執行時不能開啟「完整存取權」。請去「設定 → AI 程式」為 {{agent}} 改選其他權限，再新開一個聊天",
-        "theAgent": "對方"
+        "theAgent": "對方",
+        "antigravityNotSignedIn": "Antigravity 尚未登入。請前往「設定 → AI 供應商帳戶 → Antigravity」登入，再重新傳送訊息。"
       },
       "writeNotice": {
         "goalsDisabled": "這個 AI 程式的設定裡已關閉「目標」功能，所以沒有修改目標。",
@@ -5859,7 +5922,8 @@
         "path": "子任務路徑",
         "ran_other": "已執行 {{count}} 個子任務",
         "started_other": "已啟動 {{count}} 個子任務",
-        "unnamed": "子任務"
+        "unnamed": "子任務",
+        "needsYou": "待我處理"
       },
       "agentMessage": {
         "foldedCount": "{{count}} 則訊息",
@@ -6029,6 +6093,12 @@
         "addedCount": "新增 {{count}} 條",
         "removedCount": "刪掉 {{count}} 條",
         "changedCount": "改動 {{count}} 處"
+      },
+      "signInNotice": {
+        "opensAntigravitySettings": "開啟「設定 → AI 供應商帳戶 → Antigravity」"
+      },
+      "hostOutage": {
+        "startFailed": "無法啟動 {{distro}}。請在「設定 → 遠端伺服器」中檢查。"
       }
     },
     "onboarding": {
@@ -6042,6 +6112,9 @@
       },
       "yoloPermissions": {
         "useOwnSettings": "使用各自的設定"
+      },
+      "agentStep": {
+        "terminalTipWeb": "隨時可在<em>設定 → 聊天介面</em>中切換回來。你也可以從 <em>+</em> 選單在終端機中啟動任何代理程式。"
       }
     },
     "settings": {
@@ -6236,6 +6309,9 @@
   "dashboardPopout": {
     "recoverableError": {
       "title": "Pelago 看板視窗遇到了錯誤。"
+    },
+    "bucket": {
+      "attention": "待我處理"
     }
   },
   "pelago": {
@@ -6435,8 +6511,8 @@
         "you": "你",
         "uses": "7 天內用了 {{count}} 次",
         "unused": "還沒人用過",
-        "asks": "改動前會問你",
-        "asksNot": "不用問你",
+        "asks": "改動需審批",
+        "asksNot": "無需審批",
         "review": "查看並確認",
         "reviewDesc": "你同意之前什麼都不會儲存。",
         "answered": "這件事已經處理過了。",
@@ -6451,7 +6527,7 @@
         "openAll": "看全部公司工具和狀態",
         "noAskSwitch": "不用問我：{{name}}",
         "askToggleFailed": "沒能更新這項設定。",
-        "manageStanding": "查看你放行過的事"
+        "manageStanding": "查看授權記錄"
       },
       "sheet": {
         "title": "讓公司用上「{{name}}」？",
@@ -6480,12 +6556,12 @@
     },
     "workNotice": {
       "result": "回報",
-      "unfinished": "沒做完",
+      "unfinished": "未完成",
       "question": "求助",
       "redo": "退回重做",
-      "assigned": "派工",
+      "assigned": "新任務",
       "step": "流程步驟",
-      "check": "檢查沒通過",
+      "check": "檢查未通過",
       "event": "自動觸發",
       "update": "工作動態",
       "fromYou": "你",
@@ -6610,13 +6686,12 @@
       "basis": {
         "quotaOnly": "訂閱額度次數",
         "mixed": "實際 + 大約",
-        "measured": "實際花費",
-        "measuredTitle": "實際花費",
+        "measured": "實際成本",
+        "measuredTitle": "實際成本",
         "measuredShort": "實際",
         "estimatedApi": "大約",
-        "estimatedTitle": "大約花費",
+        "estimatedTitle": "估算成本",
         "estimatedShort": "大約",
-        "plusEstimated": "+ 大約 {{usd}}",
         "unmeteredTitle": "訂閱帳號",
         "unmeteredSub": "訂閱帳號 · 不另計費",
         "unmeteredHeadline": "訂閱帳號 {{count}} 次",
@@ -6625,20 +6700,22 @@
         "unmeteredCount": "訂閱帳號 {{count}} 次",
         "unmeteredCallsValue": "{{count}} 次",
         "unmeteredNoteShort": "訂閱帳號 · 僅記次數",
-        "unmeteredDisclaimer": "用自己訂閱帳號登入的 Claude、Codex 等，不按次收費，算不出準確金額，所以這裡只記次數，不算進花費。",
+        "unmeteredDisclaimer": "用自己訂閱帳號登入的 Claude、Codex 等，不按次收費，算不出準確金額，所以這裡只記次數，不算進成本。",
         "free": "本機免費",
         "localFree": "本機免費",
         "localFreeTitle": "本機 / 免費模型",
         "localFreeCount": "本機模型 {{count}} 次（免費）",
         "callsSub": "用了 {{count}} 次",
-        "escalatedCount": "{{count}} 次換了更強的模型"
+        "escalatedCount": "{{count}} 次換了更強的模型",
+        "partlyEstimated": "合計，其中估算 {{usd}}",
+        "partlyEstimatedShort": "含估算 {{usd}}"
       },
       "savings": {
         "singleModelBadge": "只用單檔",
         "singleModelFull": "現在只用一檔模型",
         "singleModelHint": "在模型路由中心給至少兩檔都選好模型後，這裡會顯示省了多少錢。",
         "singleModelTooltip": "現在只用了一檔模型，沒有可以比較的，所以不顯示省錢比例。",
-        "unmeteredOnly": "還沒有可比較的花費",
+        "unmeteredOnly": "還沒有可比較的成本",
         "vsConfiguredModel": "和 {{model}} 相比",
         "vsConfiguredTooltip": "和全部都用 {{model}} 相比，省下的錢",
         "allFrontier": "全部用的是旗艦檔",
@@ -6694,7 +6771,7 @@
         "basisQuota": "配額權重：{{value}}u",
         "checkAccounts": "檢查帳戶",
         "confirmBtn": "確認套用",
-        "confirmDesc": "{{name}} 以後最高只用你選的這一檔。原來的花費上限和單獨設定都會保留；如果現在的設定更省，也不會放寬。",
+        "confirmDesc": "{{name}} 以後最高只用你選的這一檔。原來的成本上限和單獨設定都會保留；如果現在的設定更省，也不會放寬。",
         "confirmTitle": "限制最高能用的模型？",
         "directChatNote": "如果你給這位員工的聊天固定選了最強的模型，要在員工設定裡另外改。",
         "failoverBadge": "{{pct}}% 換過模型",
@@ -6721,6 +6798,11 @@
         "tierEconomy": "省錢的模型",
         "tierBalanced": "均衡的模型",
         "tierFrontier": "更強的模型"
+      },
+      "period": {
+        "week": "本週",
+        "days7": "近 7 天",
+        "days30": "近 30 天"
       }
     },
     "home": {
@@ -6753,7 +6835,7 @@
         "titleCodeTask": "改程式碼：",
         "titleSummary": "今天的進展：",
         "titleQuickChat": "大家在忙什麼：",
-        "capsuleAria": "給{{label}}派活",
+        "capsuleAria": "給{{label}}分配任務",
         "capsulePlaceholder": "想讓{{label}}做什麼？",
         "sendBtnAria": "傳送",
         "avatarMoveAria": "{{name}}，拖動可移動，雙擊回到底部正中，也可按方向鍵移動",
@@ -6770,7 +6852,7 @@
         "quickLinksHint": "隨時設定",
         "quickBrainDesc": "團隊的約定、記憶和密碼",
         "quickModelsTitle": "模型路由中心",
-        "quickModelsDesc": "接入 AI 模型，查看花費",
+        "quickModelsDesc": "接入 AI 模型，查看成本",
         "quickPipelinesTitle": "工作流程",
         "quickPipelinesDesc": "把常做的工作存成固定步驟",
         "quickPlaybooksHint": "需要開箱即用的範本？"
@@ -6838,13 +6920,13 @@
       "channelsAndSquads": "頻道與{{squad}}",
       "manageEmployeeAria": "管理 {{name}}",
       "manageEmployee": "管理資料與頭像…",
-      "deleteEmployee": "刪除 / 解僱員工…",
+      "deleteEmployee": "刪除員工…",
       "filterRosterAria": "篩選員工與頻道",
       "filterRosterPlaceholder": "篩選成員或頻道…",
       "clearFilterAria": "清除篩選",
       "noFilterMatches": "沒有符合的員工或頻道",
       "clearFilter": "清除篩選",
-      "workingSection": "正在處理",
+      "workingSection": "進行中",
       "deletedConversationToast": "已刪除「{{label}}」",
       "deletedConversationGeneric": "已刪除對話",
       "unreadSr": "有新訊息",
@@ -6870,8 +6952,7 @@
       "switchHint": "在輸入框下方可以換模型，聊天記錄會保留。",
       "workspace": "工作區與記憶",
       "copyPathAria": "複製工作區路徑",
-      "spend7d": "近 7 天消耗",
-      "noCalls7d": "近 7 天還沒有用過模型。",
+      "noCalls7d": "本週還沒有用過模型。",
       "sessionMenuLabel": "員工的對話",
       "newSideChat": "新開一個對話",
       "openTerminal": "開啟終端機",
@@ -6883,12 +6964,12 @@
       "directTeam": "直屬團隊：",
       "mentionHint": "點擊在輸入框中插入 @{{name}}",
       "starter": {
-        "delegateTitle": "給團隊派任務",
+        "delegateTitle": "給團隊分配任務",
         "delegateDesc": "把目標拆成小任務，分給合適的同事。",
         "delegatePrompt": "請把下面的目標拆成清楚的小任務，並推薦由誰來做，等我確認後再派：",
         "reviewMemoryTitle": "彙總共享記憶",
         "reviewMemoryDesc": "梳理近期專案結論、風險與待確認事項。",
-        "reviewMemoryPrompt": "請回顧近期的共享記憶與推進中的事項，幫我彙總關鍵結論、潛在風險以及待我拍板的決定。",
+        "reviewMemoryPrompt": "請回顧近期的共享記憶與推進中的事項，幫我彙整關鍵結論、潛在風險以及待我決定的事項。",
         "liveCardTitle": "做一張進展卡片",
         "liveCardDesc": "把現在的進展整理成首頁上的一張卡片。",
         "planTitle": "梳理當前任務",
@@ -7136,7 +7217,7 @@
       "promptFolderOverview": "彙整此資料夾的檔案與目錄結構",
       "promptImproveWorkspace": "撰寫或最佳化此資料夾中的文件與程式碼",
       "promptReviewWorkspace": "排查此工作區中的關鍵問題、TODO 或可改進項目",
-      "remoteNeedsExternalCli": "Pelago Direct 僅在本機原生工作區執行。對於遠端 SSH 或 WSL 工作區，請在「設定 → 代理」中安裝並啟用外部程式設計 CLI（如 Claude Code 或 Codex）。",
+      "remoteNeedsExternalCli": "Pelago Direct 僅在本機原生工作區執行。對於遠端 SSH 或 WSL 工作區，請在「設定 → AI 程式」中安裝並啟用外部程式設計 CLI（如 Claude Code 或 Codex）。",
       "reviewChangesTooltip": "檢視目前工作區所有變更的合併 Diff",
       "activeModeAgentHint": "編輯檔案與執行工具",
       "activeModePlanHint": "先規劃再編輯",
@@ -7366,8 +7447,8 @@
       "models": {
         "title": "模型路由中心",
         "description": "管理你自己的 API 金鑰池、本機相容 / Ollama 閘道、跨廠商路由組與全域預設模型。",
-        "tiersDesc": "設定經濟檔、均衡檔、旗艦檔分別用哪些模型，控制花費上限，並檢視每位員工的用量。",
-        "openHubBtn": "開啟模型路由與花費頁面",
+        "tiersDesc": "設定經濟檔、均衡檔、旗艦檔分別用哪些模型，控制成本上限，並檢視每位員工的用量。",
+        "openHubBtn": "開啟模型路由中心",
         "externalEnginesTitle": "外部程式工具",
         "externalEnginesCount": "目前已開啟 {{count}} 個外部程式工具。",
         "externalEnginesNone": "外部程式工具預設關閉。只有需要用到 Claude Code、Codex、Cursor 等工具時再按需開啟。",
@@ -7523,7 +7604,7 @@
       "greetAfternoon": "午安，{{name}}",
       "greetEvening": "晚安，{{name}}",
       "summaryActive": "{{bots}} 位員工 · {{pending}} 項待處理 · {{running}} 項進行中",
-      "summaryQuiet": "{{bots}} 位員工 · 沒有要你處理的事",
+      "summaryQuiet": "{{bots}} 位員工 · 沒有待處理事項",
       "filterAllPill": "篩選 · 全部",
       "filterAria": "篩選簡報卡片",
       "filterClearSearch": "清除搜尋",
@@ -7532,7 +7613,7 @@
       "filterTagGroup": "標籤",
       "filterTitle": "篩選卡片",
       "summaryActiveOne": "{{bots}} 位員工 · {{pending}} 項待處理 · {{running}} 項進行中",
-      "summaryQuietOne": "{{bots}} 位員工 · 沒有要你處理的事",
+      "summaryQuietOne": "{{bots}} 位員工 · 沒有待處理事項",
       "capTeamTitle": "AI 團隊",
       "capTeamDesc": "把事情交給總裁助理，由總助分給合適的員工，檢查結果後向你回報。",
       "capBrainTitle": "共享大腦與記憶",
@@ -7560,8 +7641,8 @@
       "capBrainCta": "進入共享大腦",
       "capPipelinesBullet1": "每一步都能檢查品質，沒通過就自動重做",
       "capPipelinesBullet2": "一件事完成後自動接著做下一件，也能接收你電腦上其他程式的通知",
-      "capPipelinesBullet3": "可以接入多家模型，並檢視近 7 天的花費",
-      "capPipelinesCta": "看看工作流程",
+      "capPipelinesBullet3": "可以接入多家模型，並查看成本",
+      "capPipelinesCta": "查看工作流程",
       "needsYou": {
         "inspect": "檢視詳情"
       },
@@ -7571,7 +7652,7 @@
           "details": "檢視詳情",
           "openSession": "開啟工作階段",
           "reply": "回覆",
-          "reviewPlan": "檢視方案",
+          "reviewPlan": "查看方案",
           "reviewRequest": "檢視申請",
           "reviewResult": "檢視結果",
           "view": "檢視"
@@ -7588,29 +7669,29 @@
           "minutes": "{{count}} 分鐘前"
         },
         "allDialogDesc": "按類型排列，等得最久的在前；做好的任務在最後，新的在前。",
-        "allDialogTitle": "全部等我拍板（{{count}}）",
-        "approvalDialogTitle": "處理核准申請",
+        "allDialogTitle": "待我處理（{{count}}）",
+        "approvalDialogTitle": "審批申請",
         "category": {
           "approve": "待核准",
-          "reply": "等回覆",
-          "stuck": "已卡住"
+          "reply": "待回覆",
+          "stuck": "受阻"
         },
         "categoryEmpty": "這類事項已處理完",
-        "empty": "沒有等你拍板的事",
+        "empty": "沒有待處理事項",
         "filterAria": "依類型篩選",
         "loadFailed": "未能讀取待辦",
         "loadMore": "繼續顯示（還有 {{remaining}} 件）",
-        "loading": "正在讀取待辦…",
+        "loading": "正在讀取待處理事項…",
         "openChat": "開啟對話",
         "partialLoadFailed": "未能讀取部分待辦。",
         "tab": {
           "all": "全部"
         },
-        "title": "等我拍板",
+        "title": "待我處理",
         "viewAll": "檢視全部",
         "botItemDialogDesc": "看看 {{name}} 問了什麼，直接在這裡回答。",
         "noLongerWaiting": "這件事已經處理好了，不用你再回答。",
-        "workflowDialogTitle": "工作流程等你決定",
+        "workflowDialogTitle": "工作流程待決定",
         "approvalDialogDesc": "看完申請再決定。"
       },
       "emergencyStop": {
@@ -7640,7 +7721,7 @@
         "systemActor": "Pelago",
         "timeToday": "今天 {{time}}",
         "timeYesterday": "昨天 {{time}}",
-        "title": "昨天至今",
+        "title": "近期成果",
         "multiFileLabel": "{{name}} 等 {{count}} 個檔案",
         "openFailed": "沒能開啟這個結果，請再試一次。",
         "inlineText": "文字內容",
@@ -7663,9 +7744,9 @@
           "yesterdayTasks": "昨天的任務"
         },
         "attentionHeading": "需要留意",
-        "dailyDetails": "每日明細",
-        "dailyDialogDesc": "依本地日期統計本週與上週的每日花費（美元）。",
-        "dailyDialogTitle": "每日花費明細",
+        "dailyDetails": "成本明細",
+        "dailyDialogDesc": "依本地日期統計本週與上週的每日成本（美元）。",
+        "dailyDialogTitle": "成本明細",
         "day": {
           "fri": "週五",
           "mon": "週一",
@@ -7678,13 +7759,13 @@
         "deltaFlat": "與上週同期持平",
         "deltaLess": "比上週同期少 {{diff}}",
         "deltaMore": "比上週同期多 {{diff}}",
-        "empty": "還沒有花費記錄",
+        "empty": "還沒有成本記錄",
         "last7dFallback": "近 7 天",
         "lastWeek": "上週",
-        "legacyFallbackNote": "目前主機版本僅支援近 7 天合計，更新主機後可檢視每日明細。",
+        "legacyFallbackNote": "目前主機版本僅支援近 7 天合計，更新主機後可查看成本明細。",
         "legacyTotalLine": "近 7 天合計：{{usd}}",
-        "loadFailed": "未能讀取花費與異常",
-        "loading": "正在讀取花費與異常…",
+        "loadFailed": "沒能讀取成本與異常",
+        "loading": "正在讀取成本與異常…",
         "noAnomalies": "沒有異常",
         "openFullModels": "前往模型路由中心看完整帳單",
         "partialEstimatedNote": "其中約 {{usd}} 為估算金額。",
@@ -7697,7 +7778,7 @@
           "unpricedCalls": "{{count}} 次未設價"
         },
         "thisWeek": "本週",
-        "title": "花費與異常",
+        "title": "成本與異常",
         "today": "今天",
         "unpricedHonestNote": "有 {{count}} 次呼叫未設定模型價格，未計入美元總額。"
       },
@@ -7713,7 +7794,9 @@
         "off": "已關閉",
         "switchAria": "按時執行 {{name}}",
         "switchFailed": "沒能切換，請再試一次。"
-      }
+      },
+      "needsActionCount": "待我處理 {{count}} 項",
+      "inProgressCount": "{{count}} 項進行中"
     },
     "warroom": {
       "rosterAria": "頻道成員",
@@ -7801,12 +7884,11 @@
       "viewModeAria": "組織架構檢視模式",
       "termsShort": "稱謂",
       "rail": {
-        "aria": "組織設定與花費側欄",
+        "aria": "組織設定與成本側欄",
         "tabsAria": "側欄分類",
         "overview": "概覽",
         "approvals": "待我處理",
         "finops": "成本",
-        "finopsShortTitle": "7 天模型成本",
         "callsShort": "· 用了 {{calls}} 次",
         "manageLedger": "檢視帳本 →"
       },
@@ -7875,7 +7957,7 @@
           "chatTitle": "有員工在等你回答",
           "askedBy": "{{name}} 提問",
           "noticeTitle": "{{name}} 有問題想問你",
-          "noticeBodyFallback": "等你回答後繼續處理",
+          "noticeBodyFallback": "等你回答後繼續工作",
           "alreadyAnsweredToast": "已經有人回答過了：{{answer}}",
           "alreadyAnsweredFallbackToast": "已經有人回答過了。",
           "deferredToast": "回答已儲存，員工恢復後會自動送達。",
@@ -7893,11 +7975,11 @@
             "direct": "直接問你的"
           }
         },
-        "chatCardsTitle": "從這裡派出去的任務",
-        "chatCardsHeading": "這裡派出去、正在進行的任務（{{count}}）",
-        "chatSummaryLine": "派了 {{total}} 個任務：{{parts}}",
-        "chatSummaryWaiting": "{{count}} 個等你回",
-        "chatSummaryWorking": "{{count}} 個在進行",
+        "chatCardsTitle": "本對話分配的任務",
+        "chatCardsHeading": "本對話進行中的任務（{{count}}）",
+        "chatSummaryLine": "已分配 {{total}} 項任務：{{parts}}",
+        "chatSummaryWaiting": "{{count}} 項待你回覆",
+        "chatSummaryWorking": "{{count}} 項進行中",
         "showAllTasks": "顯示全部（{{count}}）",
         "showFewerTasks": "收合部分",
         "corrected": "已更正 · {{time}}",
@@ -7911,7 +7993,7 @@
         "lead": "主管"
       },
       "inspector": {
-        "deleteBtn": "刪除 / 解僱員工",
+        "deleteBtn": "刪除員工",
         "confirmDeleteBtn": "確認刪除",
         "deleted": "已移除該員工。"
       },
@@ -7934,8 +8016,8 @@
         "avgDays": "平均 {{days}} 天完成",
         "counting": "正在統計任務…",
         "notCounted": "這裡只知道最近的任務，所以沒有總數。",
-        "kpiAwaitingOwner": "等你驗收",
-        "kpiAwaitingReview": "等驗收",
+        "kpiAwaitingOwner": "待你驗收",
+        "kpiAwaitingReview": "待驗收",
         "awaitingOwnerSub": "其中 {{count}} 個等你",
         "awaitingOwnerShort": "{{count}} 個等你驗收",
         "awaitingReviewShort": "{{count}} 個等驗收",
@@ -8016,8 +8098,7 @@
         "unavailable": "無法使用",
         "tierModelsCount": "{{count}} 個模型",
         "tierNone": "暫無",
-        "ledgerTitle": "近 7 天花費",
-        "ledgerEmpty": "最近 7 天還沒有用過模型。",
+        "ledgerEmpty": "這段時間沒有用過模型。",
         "manageRoutingBtn": "分配模型",
         "itemsCount_one": "{{count}} 條",
         "itemsCount_other": "{{count}} 條",
@@ -8107,7 +8188,7 @@
         "notHandled": "還沒有通知過別人",
         "notBy": "不是{{name}}自己出的錯",
         "notByThem": "不是這位員工自己出的錯",
-        "by": "是{{name}}的事",
+        "by": "由{{name}}引起",
         "succeeded": "成功了",
         "failed": "失敗了",
         "exists": "有{{field}}",
@@ -8583,7 +8664,7 @@
       "sectionDesc": "匯出或匯入部門架構、治理策略、模型覆蓋、共享 SOUL/MEMORY 與事件規則（零金鑰、零聊天隱私）。",
       "sectionDescLocal": "匯出或匯入本機主機的部門架構、治理策略、模型覆蓋、共享 SOUL/MEMORY 與事件規則（零金鑰）。",
       "sectionTitle": "公司備份（.pelago.json）",
-      "settingsGroupDesc": "備份或遷移本機已遮蔽敏感資訊的 Pelago 公司設定（.pelago.json），不含金鑰、權杖或私訊記錄。遠端伺服器請前往「組織架構 → 治理」操作。",
+      "settingsGroupDesc": "備份或遷移本機已遮蔽敏感資訊的 Pelago 公司設定（.pelago.json），不含金鑰、權杖或私訊記錄。遠端伺服器請前往「組織架構 → 審批設定」操作。",
       "settingsGroupTitle": "公司備份",
       "skippedLegacyRulesToast": "匯出時已略過 {{count}} 條不相容的舊版事件規則。",
       "diffProviders": "自訂供應商：+{{add}} / ~{{update}}",
@@ -9058,14 +9139,14 @@
       "secretSavedPlaceholder": "已儲存（••••{{tail}}）— 留空則維持不變",
       "overview": {
         "title": "手機聊天遙控（IM）",
-        "desc": "連接飛書、Telegram 等聊天軟體後，你可以直接在私訊裡給員工派活、互傳圖片和文件、確認審批、收每日簡報，電腦重啟也不會遺失進度。",
+        "desc": "連接飛書、Telegram 等聊天軟體後，你可以直接在私聊裡給員工分配任務、互傳圖片和文件、確認審批、收每日簡報，電腦重新啟動也不會遺失進度。",
         "vaultSealed": "系統加密儲存",
         "vaultPlaintext": "未啟用系統加密",
         "durableQueue": "重啟不遺失進度",
         "capAttachments": "互傳圖片、PDF 和辦公文件",
         "capDurable": "長任務重啟不遺失進度",
         "capInteractive": "選擇提問與審批確認",
-        "capVoice": "用手機傳語音派工作",
+        "capVoice": "手機語音指令",
         "commandsLabel": "聊天快捷指令："
       },
       "status": {
@@ -9136,9 +9217,9 @@
         "saveCredsFirst": "請先儲存有效憑證再執行自檢"
       },
       "voice": {
-        "title": "用手機傳語音派工作",
+        "title": "手機語音指令",
         "desc": "在飛書或 Telegram 私訊裡直接傳送語音，Pelago 會轉成文字回傳給你確認，再交給員工處理。",
-        "enableAria": "用手機傳語音派工作",
+        "enableAria": "手機語音指令",
         "disabledBadge": "已關閉",
         "unconfiguredBadge": "還沒設定語音轉文字",
         "sourceSpeechProvider": "桌面語音服務商",
@@ -9182,9 +9263,9 @@
         "inlineTitle": "工具審批、提問和流程確認",
         "inlineDesc": "員工改檔案、跑指令前的確認，以及提問和流程審批，都會即時發到聊天裡讓你點按鈕處理",
         "failFastTitle": "失敗和沒有進展時提醒",
-        "failFastDesc": "派出的任務或員工回覆出錯、太久沒有進展時，馬上提醒你",
+        "failFastDesc": "已分配的任務或員工回覆出錯、太久沒有進展時，馬上提醒你",
         "delegationsTitle": "委派任務完成彙報",
-        "delegationsDesc": "派出的任務完成時發一張摘要卡片，不消耗模型額度",
+        "delegationsDesc": "已分配的任務完成時發一張摘要卡片，不消耗模型額度",
         "briefingTitle": "每日簡報和定時任務摘要",
         "briefingDesc": "每天按你設定的時間，把每日簡報和定時任務摘要發到你的私聊。簡報可以由 AI 總結，也可以只統計數字",
         "briefingTimeLabel": "每日推播時間",
@@ -9503,7 +9584,7 @@
         "completed": "已完成",
         "failed": "失敗",
         "canceled": "已取消",
-        "waitsForYou": "等你決定"
+        "waitsForYou": "待我處理"
       },
       "importBlueprint": "匯入",
       "exportBlueprint": "匯出為檔案",
@@ -9581,7 +9662,7 @@
         "sourceText": "原文",
         "filePath": "檔案",
         "sourceFile": "檔案",
-        "task": "要做的事",
+        "task": "任務內容",
         "testCommand": "測試指令",
         "channelA": "第一位員工查什麼",
         "channelB": "第二位員工查什麼",
@@ -9802,8 +9883,8 @@
         "stepBotNotFound": "步驟「{{title}}」未找到目標成員：{{target}}",
         "stepBotPaused": "步驟「{{title}}」無法執行：成員「{{bot}}」已暫停。",
         "modelExceedsTierCeiling": "模型「{{model}}」（{{tier}} 檔）超出目前策略檔位上限（{{ceiling}} 檔）。",
-        "noModelInTierCeiling": "在目前檔位上限（{{ceiling}} 檔）內找不到可用且已授權的模型，請前往「模型路由中心 → 模型分級與路由策略」檢查設定。",
-        "noModelInTierCeilingBudgetLocked": "在目前檔位上限（{{ceiling}} 檔，因預算硬上限已鎖定為經濟檔）內找不到可用且已授權的模型，請前往「模型路由中心 → 模型分級與路由策略」檢查設定。"
+        "noModelInTierCeiling": "在目前檔位上限（{{ceiling}} 檔）內找不到可用且已授權的模型，請前往「模型路由中心」檢查模型檔位設定。",
+        "noModelInTierCeilingBudgetLocked": "在目前檔位上限（{{ceiling}} 檔，因預算硬上限已鎖定為經濟檔）內找不到可用且已授權的模型，請前往「模型路由中心」檢查模型檔位設定。"
       },
       "bp": {
         "research": {
@@ -9915,7 +9996,7 @@
       "statusFilterAll": "全部狀態",
       "statusFilterCompleted": "已完成",
       "statusFilterFailed": "失敗 / 已取消",
-      "statusFilterPaused": "已暫停 / 等你處理",
+      "statusFilterPaused": "已暫停 / 待我處理",
       "savedCount": "已儲存 {{count}} 條",
       "noRunsTitle": "還沒有執行紀錄",
       "emptyTitle": "還沒有工作流程",
@@ -10136,13 +10217,13 @@
       "companyDescPlaceholder": "支援唯讀跨團隊協作的 AI 團隊（A2A）",
       "tokenQuotaToggle": "設定金鑰可用範圍和限額",
       "tokenRateLimitLabel": "每小時最大請求數 (1–1000)",
-      "tokenCostLimitLabel": "單次執行花費上限 USD ($0.001–$100)",
+      "tokenCostLimitLabel": "單次執行成本上限 USD ($0.001–$100)",
       "tokenSkillScopeLabel": "允許呼叫的流程",
       "tokenScopeAll": "全部流程 (*)",
       "tokenScopedSkillsCount": "{{n}} 個技能",
       "tokenSkillScopeRequired": "請至少選一個開放流程，或選擇全部流程 (*)。",
       "invalidTokenRateLimit": "每小時最大請求數必須是 1 到 1000 之間的整數。",
-      "invalidTokenCostLimit": "單次執行花費上限必須是 0.001 到 100 之間的數字。",
+      "invalidTokenCostLimit": "單次執行成本上限必須是 0.001 到 100 之間的數字。",
       "clearPeerToken": "清除金鑰",
       "editingPeerBanner": "正在編輯團隊「{{name}}」({{id}})",
       "peerDisabled": "已停用合作團隊「{{name}}」。",
@@ -10167,7 +10248,7 @@
       "artifactHeading": "[產物：{{name}}]",
       "taskState": {
         "submitted": "已提交",
-        "working": "執行中",
+        "working": "進行中",
         "inputRequired": "等待輸入",
         "completed": "已完成",
         "failed": "失敗",
@@ -10202,7 +10283,7 @@
       },
       "step3": {
         "briefingAndOrgNote": "從簡報頁向總裁助理下達任務，並可隨時在組織頁檢視部門架構、審批與 FinOps 成本。",
-        "briefingAndOrgNoteNamed": "在「簡報」頁把任務交給你的{{chief}}。想看部門、審批和花費，可以開啟「組織架構」。"
+        "briefingAndOrgNoteNamed": "在「簡報」頁把任務交給你的{{chief}}。想看部門、審批和成本，可以開啟「組織架構」。"
       },
       "launch": {
         "blueprintWithBotsToast": "已部署「{{name}}」（{{units}} 個部門，{{bots}} 名員工）。",
@@ -10449,7 +10530,7 @@
       "insertVaultRefTitle": "從本機憑證檔案庫插入 ${vault:<別名>} 引用",
       "pickerTitle": "插入憑證檔案庫引用",
       "pickerDesc": "執行時僅對受權員工於本機宿主端就地注入真實密文，不在此儲存明文。",
-      "pickerEmpty": "本機尚無已開啟受控代理的憑證項目，請先於「公司模式 -> 憑證檔案庫」中開啟受控執行代理。",
+      "pickerEmpty": "本機尚無已開啟受控代理的憑證項目，請先於「共享大腦 -> 工具和金鑰」中開啟受控執行代理。",
       "mcpRefHint": "支援 {{ref}} 預留位置，執行時依員工即時權限於本機就地注入。",
       "auditOAuthOk": "OAuth2 權杖驗證通過",
       "presetsTitle": "要用哪個服務？",
@@ -10821,7 +10902,7 @@
       "directUnassigned": "直接 IDE / 未指派",
       "engineeringMode": "工程模式（IDE）",
       "hardLockedBanner": "{{bot}} 已達硬預算上限 —— 在消費週期重設或調高預算上限前，新請求將被攔截。",
-      "zeroCliSubtitle": "追蹤內建 Pelago Direct 與模型路由中心的用量與花費（在「設定 → AI 程式」啟用外部工具後，對應統計頁會自動出現）。"
+      "zeroCliSubtitle": "追蹤內建 Pelago Direct 與模型路由中心的用量與成本（在「設定 → AI 程式」啟用外部工具後，對應統計頁會自動出現）。"
     },
     "sessionHistory": {
       "directNoticeTitle": "工作階段歷史同時索引 Pelago Direct 與外部 CLI 工作階段",
@@ -11121,7 +11202,7 @@
       "cmdThemeLight": "切換主題：淺色 (Nebula Aura Light)",
       "cmdThemeDark": "切換主題：深色 (Nebula Aura Violet)",
       "cmdThemeSystem": "切換主題：跟隨系統",
-      "cmdOpenModelRouting": "開啟模型路由中心設定",
+      "cmdOpenModelRouting": "開啟模型路由中心",
       "shortcutHintMac": "⌘P · ⌘⇧P · ⌃R",
       "shortcutHintWin": "Ctrl+P · Ctrl+Shift+P · Ctrl+R"
     },
@@ -11498,12 +11579,12 @@
       "codeTaskStart": "啟動獨立的程式任務",
       "codeBranchInspect": "查看分支上的改動",
       "artifactInspect": "查看交付的檔案",
-      "delegationDispatch": "派任務",
+      "delegationDispatch": "分配任務",
       "delegationReport": "回報任務",
       "delegationAction": "處理回報",
-      "delegationList": "查看派出的任務",
+      "delegationList": "查看已分配任務",
       "a2aListPeers": "查看外部團隊",
-      "a2aDelegate": "派任務給外部團隊",
+      "a2aDelegate": "分配任務給外部團隊",
       "approvalDecide": "審批下屬的請求",
       "undoFileChange": "還原檔案至先前版本",
       "runResult": "回報定時任務結果",
@@ -11542,21 +11623,21 @@
       "briefingOffEverywhere": "每日簡報已關閉，飛書和 Telegram 也不再傳送。",
       "undo": "復原",
       "switchAria": "自動執行「{{name}}」",
-      "lookAround": "員工主動找事做（巡視）",
-      "tidyUp": "員工整理自己的記憶",
+      "lookAround": "員工巡視",
+      "tidyUp": "員工記憶整理",
       "everyNight": "每晚 3 點以後",
       "everyWeek": "每週一次，在夜裡",
       "differentTimes": "每名員工的時間不同",
       "allEmployees": "全部 {{count}} 名員工",
       "someEmployees": "{{count}} 名員工中的 {{active}} 名",
-      "groupUpkeep": "Pelago 自動做的事",
+      "groupUpkeep": "Pelago 自動維護",
       "upkeepNote": "預設開啟，會用掉少量模型額度。不需要的可以關掉。",
-      "memoryReview": "總結工作中學到的經驗",
+      "memoryReview": "工作經驗總結",
       "memoryReviewWhen": "每天一次，留下哪些由你或主管決定",
       "groupWorkflows": "工作流程",
-      "groupRules": "有事發生時",
+      "groupRules": "事件觸發",
       "groupBriefings": "簡報",
-      "newQuestion": "要新增哪一種？",
+      "newQuestion": "選擇類型",
       "newTask": "定時任務",
       "newTaskHint": "到點就做（每天 9 點寫日報）",
       "newRule": "事件規則",
@@ -11572,7 +11653,7 @@
       "moreSettings": "更多設定",
       "settingsChanged": "已改 {{count}} 項",
       "ruleDone": "已執行",
-      "ruleFailed": "沒做成",
+      "ruleFailed": "失敗",
       "groupReminders": "一次性提醒",
       "reminderWaitBy": "等待：{{what}}，最晚到 {{time}}",
       "reminderWaitOnly": "等待：{{what}}",
@@ -11584,7 +11665,7 @@
       "keepReminder": "保留",
       "reminderChatUnavailable": "設定這則提醒的聊天已無法開啟。",
       "openReminderChatAria": "開啟「{{name}}」所在的聊天",
-      "whichWayTitle": "什麼時候用哪個",
+      "whichWayTitle": "類型說明",
       "whichWayNewTask": "新增定時任務",
       "whichWayNewRule": "新增事件規則",
       "whichWayNewWorkflow": "新增工作流程",
@@ -11749,7 +11830,7 @@
       "home": {
         "newTitle": "新流程等你過目：{{name}}",
         "changeTitle": "流程修改等你過目：{{name}}",
-        "read": "看方案",
+        "read": "查看方案",
         "steps": "{{count}} 步"
       },
       "plan": {
@@ -11986,18 +12067,18 @@
       "confirmToolBotServer": "以後{{name}}用「{{server}}」都不問你。工具自己標明會刪東西的操作仍然會問。",
       "confirmService": "以後能用這個金鑰的員工向 {{address}}（{{method}}）傳送請求都不問你。隨時可以收回。",
       "approvedToast": "已批准，以後這類事不再問你。",
-      "title": "你放行過的事",
+      "title": "授權記錄",
       "empty": "你在審批單裡選「以後這類都不用問」，或在工具表裡把某個工具設為不用問後，都會列在這裡，隨時可以收回。",
-      "loading": "正在載入你放行過的事…",
-      "loadFailed": "沒能讀出你放行過的事。",
+      "loading": "正在讀取授權記錄…",
+      "loadFailed": "沒能讀取授權記錄。",
       "whoAll": "所有員工",
       "whatWork": "在自己資料夾裡執行命令和腳本",
       "whatToolOne": "用「{{server}}」的「{{tool}}」",
       "whatToolServer": "用「{{server}}」裡的所有操作",
       "whatService": "呼叫「{{name}}」（{{address}}）",
       "whatServer": "在伺服器「{{name}}」上操作",
-      "allowedAt": "{{when}} 放行",
-      "allowedEarlier": "之前已放行",
+      "allowedAt": "{{when}} 授權",
+      "allowedEarlier": "之前已授權",
       "usedLast": "最近使用：{{when}} · 共 {{count}} 次",
       "usedCountOnly": "用過 {{count}} 次",
       "unused": "還沒用過",
@@ -12005,7 +12086,7 @@
       "revokeAria": "收回：{{who}} — {{what}}",
       "revokedToast": "已收回，以後這件事會再問你。",
       "revokeFailed": "沒能收回，請重試。",
-      "employeeCountLink": "有 {{count}} 件事不用問你"
+      "employeeCountLink": "{{count}} 項已授權"
     },
     "notifications": {
       "automationResult": {
@@ -12124,11 +12205,11 @@
     },
     "claims": {
       "listSeparator": "、",
-      "missing": "沒有找到它說的檔案：{{names}}",
-      "untouched": "這個檔案在這次任務裡沒有改動過：{{names}}",
-      "toolsNotUsed": "{{names}} 當時還沒連上，這次沒有用到",
-      "noWork": "這次沒有實際操作的紀錄，請核對",
-      "allFailed": "這次試過的操作都沒有成功，請核對"
+      "missing": "未找到報告中的檔案：{{names}}",
+      "untouched": "執行期間未改動：{{names}}",
+      "toolsNotUsed": "{{names}} 執行時未連線，未使用",
+      "noWork": "無操作記錄，請核對",
+      "allFailed": "操作均未成功，請核對"
     },
     "taskDone": {
       "title": "{{name}} 做好了：{{title}}",
@@ -12142,7 +12223,7 @@
       "toSignIn": "去登入",
       "notRunning": "{{name}} 沒有開啟，開啟後會自動接上。",
       "keyRefused": "{{name}} 不接受現在的金鑰。",
-      "openSettings": "開啟設定",
+      "openSettings": "開啟工具",
       "signIn": "{{name}} 需要登入。",
       "noStartWhy": "{{name}} 啟動不了：{{why}}",
       "keyMissing": "{{name}} 還沒有填金鑰。",
@@ -12208,11 +12289,11 @@
       "emergencyStopUnreadable": "暫時無法讀取是否已停下，為安全起見 Pelago 已暫停這次自動執行。"
     },
     "outcome": {
-      "achieved": "員工稱已辦成",
-      "nothingToDo": "沒活可幹",
-      "needsOwner": "需要你處理",
+      "achieved": "已完成（員工彙報）",
+      "nothingToDo": "無需處理",
+      "needsOwner": "待我處理",
       "notSaid": "未說明",
-      "needsOwnerBannerTitle": "今天正在等你處理",
+      "needsOwnerBannerTitle": "今天待你處理",
       "externalRelayedNeeds": "員工轉述外部訊息：{{needs}}"
     },
     "needsOwner": {
@@ -12230,21 +12311,21 @@
       "heading": "今天",
       "total": "共跑 {{count}} 次",
       "total_one": "共跑 {{count}} 次",
-      "achieved": "員工稱辦成 {{count}} 次",
-      "nothingToDo": "沒活 {{count}} 次",
-      "needsOwner": "待處理 {{count}} 次",
+      "achieved": "完成 {{count}} 次",
+      "nothingToDo": "無需處理 {{count}} 次",
+      "needsOwner": "待我處理 {{count}} 次",
       "failed": "失敗 {{count}} 次",
       "notSaid": "未說明 {{count}} 次",
-      "cost": "花費 {{cost}}"
+      "cost": "成本 {{cost}}"
     },
     "limits": {
       "sectionTitle": "限制",
       "configured": "已設定",
       "noLimit": "不限",
       "maxRunCostLabel": "單次費用上限（美元）",
-      "maxRunCostHint": "單次執行花費超過這個金額時立刻停止。",
+      "maxRunCostHint": "單次執行成本超過這個金額時立刻停止。",
       "maxDailyCostLabel": "每日費用上限（美元）",
-      "maxDailyCostHint": "今天累計花費達到這個金額後，今天後續不再執行。",
+      "maxDailyCostHint": "今天累計成本達到這個金額後，今天後續不再執行。",
       "ownLoginCostUnavailable": "這種登入方式算不出費用，費用上限對它不起作用",
       "costUnknownShort": "費用未知",
       "maxDurationLabel": "單次最長執行時間（分鐘）",
@@ -12262,13 +12343,13 @@
       "runAnyway": "仍然再跑一個"
     },
     "emergencyStop": {
-      "stopAllButton": "全部停下",
+      "stopAllButton": "全部停止",
       "resumeAction": "恢復執行",
       "retryRead": "重試讀取",
       "stopDialogTitle": "要停下全部自動執行嗎？",
       "stopDialogBody": "這會停下所有非你當面發起的自動任務：定時任務、事件觸發、自動工作流、定時簡報與背景自動巡檢。你自己的聊天與當面交辦的任務不受影響，每個任務原本的開／關狀態也不會被改動。",
       "alsoStopRunningLabel": "同時停掉正在執行的自動任務",
-      "stopConfirmAction": "確認全部停下",
+      "stopConfirmAction": "確認停止",
       "resumeDialogTitle": "要恢復自動執行嗎？",
       "resumeDialogBody": "每個任務都會恢復到停下前各自的開／關狀態。重複定時任務會等下一次正常時間再執行，不會補跑停下期間錯過的次數。",
       "heldCountSummary": "停下期間留存了 {{count}} 件待處理事項（{{events}} 件事件，{{once}} 件一次性提醒）。",
@@ -12308,21 +12389,22 @@
       "kind": {
         "scheduled": "定時任務",
         "event": "事件觸發",
-        "workflow": "工作流",
-        "delegation": "交辦任務"
+        "workflow": "工作流程",
+        "delegation": "分配的任務"
       },
       "outcome": {
-        "done": "完成",
-        "nothingToDo": "沒事可做",
-        "needsOwner": "需要你處理",
+        "done": "已完成",
+        "nothingToDo": "無需處理",
+        "needsOwner": "待我處理",
         "failed": "失敗",
         "running": "進行中",
         "unspecified": "未說明",
-        "trial": "試跑",
+        "trial": "試執行",
         "stopped": "已停止",
         "skipped": "未執行",
         "waitingHandle": "等 {{name}} 處理",
-        "waitingReview": "等 {{name}} 驗收"
+        "waitingReview": "等 {{name}} 驗收",
+        "answered": "已答覆"
       },
       "durationUnknown": "—",
       "costUnknown": "未知",
@@ -12333,7 +12415,7 @@
         "when": "開始時間",
         "duration": "用時",
         "outcome": "結果",
-        "cost": "費用",
+        "cost": "成本",
         "deliverables": "檔案"
       },
       "someSourcesFailedTitle": "部分執行紀錄沒讀出來",
@@ -12349,7 +12431,7 @@
         "7d": "最近 7 天",
         "30d": "最近 30 天"
       },
-      "quickNeedsYou": "需要你處理",
+      "quickNeedsYou": "待我處理",
       "quickFailed": "失敗",
       "filter": {
         "kind": "類型",
@@ -12365,8 +12447,8 @@
       "clearFilters": "清除篩選",
       "todayLabel": "今日彙總",
       "summaryTotal": "共 {{count}} 次",
-      "summaryDone": "完成 {{count}}",
-      "summaryNeedsYou": "需要你處理 {{count}}",
+      "summaryDone": "已完成 {{count}}",
+      "summaryNeedsYou": "待我處理 {{count}}",
       "summaryFailed": "失敗 {{count}}",
       "summaryRunning": "進行中 {{count}}",
       "partialFailureHeading": "部分紀錄沒讀出來，其餘照常顯示：",
@@ -12526,7 +12608,8 @@
         "reasonHooksOff": "Claude 狀態勾點已關閉",
         "reviewBody_one": "{{count}} 個 Claude 工作階段未移至 {{next}}。",
         "body_one": "{{count}} 個 Claude 工作階段仍在 {{previous}} 上執行。重新啟動後，該對話將在 {{next}} 上繼續。忙碌的工作階段會中斷目前的工作並立即重新啟動。",
-        "restartCount_one": "重新啟動 {{count}} 個工作階段"
+        "restartCount_one": "重新啟動 {{count}} 個工作階段",
+        "dontAskAgainHint": "可在「設定 → AI 供應商帳戶」中關閉此功能。"
       }
     },
     "lastSignedInTooltip": "上次登入：{{value0}}",
@@ -12548,6 +12631,9 @@
     "managedData": {
       "description": "在 Pelago 所在電腦的終端機裡執行這條命令來新增帳號；選擇後會對這台電腦上新啟動的 AI 程式生效，直接 SSH 連線和 WSL 會使用各自的登入資訊",
       "removeDescription": "請先停掉正在使用這個設定檔的 AI 程式。移除後會刪除它儲存的登入資訊和對話資料，不影響你的系統登入"
+    },
+    "codex": {
+      "usageSignInSettingsMessage": "開啟「設定 → AI 供應商帳戶」進行登入。"
     }
   },
   "terminal": {
@@ -12613,12 +12699,12 @@
   "runtime": {
     "remoteServerPairingErrors": {
       "selfPairingCode": "此配對碼是給目前這個 Pelago 用的。請改在另一臺電腦上產生配對碼。",
-      "managedDeployment": "Pelago 會在 SSH 主機上為你執行此伺服器；無法在此取代或移除其配對。若要停用，請執行 `pelago environment stop --environment <name> --yes`，或前往「設定 → SSH 主機上的 Pelago」；若主機已不存在，請執行 `pelago environment forget --environment <name> --yes`。",
+      "managedDeployment": "Pelago 會在 SSH 主機上為你執行此伺服器；無法在此取代或移除其配對。若要停用，請執行 `pelago environment stop --environment <name> --yes`，或前往「設定 → 遠端伺服器 → SSH 主機上的 Pelago」；若主機已不存在，請執行 `pelago environment forget --environment <name> --yes`。",
       "wslHostDeployment": "Pelago 會在 WSL 發行版中為你執行此伺服器；無法在此取代或移除其配對。請在 Pelago 中移除該 WSL 主機，或執行 `pelago environment forget --environment <name> --yes`，在不連線至其發行版的情況下將其移除。",
       "sshAccessChangePending": "此伺服器的 SSH 存取變更未完成。取代配對或移除此伺服器前，請在「設定 → 遠端伺服器 → 已配對伺服器的 SSH 存取」中重試或取消變更。",
       "sshAccessLinked": "取代配對或移除此伺服器前，請在「設定 → 遠端伺服器 → 已配對伺服器的 SSH 存取」中解除此伺服器的 SSH 存取連結。",
       "alreadyPairedWslHost": "此伺服器已配對為「{{name}}」。Pelago 將其作為 WSL 主機管理，因此無法在此取代其配對。",
-      "alreadyPairedManagedDeployment": "此伺服器已配對為「{{name}}」。Pelago 會在 SSH 主機上為你執行此伺服器；無法在此取代或移除其配對。若要停用，請執行 `pelago environment stop --environment <name> --yes`，或前往「設定 → SSH 主機上的 Pelago」；若主機已不存在，請執行 `pelago environment forget --environment <name> --yes`。",
+      "alreadyPairedManagedDeployment": "此伺服器已配對為「{{name}}」。Pelago 會在 SSH 主機上為你執行此伺服器；無法在此取代或移除其配對。若要停用，請執行 `pelago environment stop --environment <name> --yes`，或前往「設定 → 遠端伺服器 → SSH 主機上的 Pelago」；若主機已不存在，請執行 `pelago environment forget --environment <name> --yes`。",
       "alreadyPairedSshAccessChangePending": "此伺服器已配對為「{{name}}」。此伺服器的 SSH 存取變更未完成。取代配對或移除此伺服器前，請在「設定 → 遠端伺服器 → 已配對伺服器的 SSH 存取」中重試或取消變更。",
       "alreadyPairedSshAccessLinked": "此伺服器已配對為「{{name}}」。取代配對或移除此伺服器前，請在「設定 → 遠端伺服器 → 已配對伺服器的 SSH 存取」中解除此伺服器的 SSH 存取連結。",
       "alreadyPairedAddAgain": "此伺服器已配對為「{{name}}」。若要更新其連線，請在「設定 → 遠端伺服器」中重新新增。",
@@ -12639,7 +12725,8 @@
   },
   "languages": {
     "browseOnlineLabel": "前往 GitHub（UCAS-ZTC/Pelago）檢視 Pelago 語言在地化說明",
-    "pluginsDisabledCount_one": "{{count}} 個社群翻譯需要開啟外掛。"
+    "pluginsDisabledCount_one": "{{count}} 個社群翻譯需要開啟外掛。",
+    "installedSwitchFailed": "已安裝，但無法切換語言。請從「設定 → 外觀 → 語言」再試一次。"
   },
   "worktreeJumpPalette": {
     "filter": {
@@ -12654,6 +12741,16 @@
     "createReviewFailure": {
       "authRequiredGitea": "Gitea 尚未完成驗證。下一步：請在此環境中設定 ORCA_GITEA_TOKEN，並在「設定 → 整合」中填入 Gitea 伺服器位址（或設定 ORCA_GITEA_API_BASE_URL）。",
       "signInHintGitea": "請設定 ORCA_GITEA_TOKEN 並在「設定 → 整合」中填入你的 Gitea 伺服器位址"
+    },
+    "textGeneration": {
+      "errors": {
+        "sourceControlAgentUnsupported": "請在「設定 -> Git 和原始碼控制 -> 原始碼控制 AI」中，為此操作選擇支援的代理程式。支援的代理程式：{{agents}}，或選擇「自訂命令」。",
+        "chatNameAgentUnsupported": "請在「設定 -> 聊天介面 -> 聊天名稱」中，為此操作選擇支援的聊天命名代理程式。支援的代理程式：{{agents}}，或選擇「自訂命令」。",
+        "sourceControlCustomCommandEmpty": "自訂命令為空白。請在「設定 -> Git 和原始碼控制 -> 原始碼控制 AI」中新增。",
+        "chatNameCustomCommandEmpty": "自訂命令為空白。請在「設定 -> 聊天介面 -> 聊天名稱」中新增。",
+        "planCustomCommandEmpty": "自訂命令為空白。請在「設定 → Git 和原始碼控制 → 原始碼控制 AI」中新增。"
+      },
+      "enableSourceControlAi": "請在「設定 -> Git 和原始碼控制」中啟用原始碼控制 AI。"
     }
   },
   "sessionSearch": {
@@ -12785,7 +12882,7 @@
     "noMatchingActivity": "沒有符合的活動",
     "clearFilters": "清除篩選",
     "statusAll": "全部",
-    "statusAttention": "需要你處理",
+    "statusAttention": "待我處理",
     "statusDone": "已完成",
     "statusFailed": "失敗",
     "filterByStatus": "依狀態篩選",
@@ -12794,7 +12891,8 @@
     "searchPlaceholder": "篩選活動…",
     "clearSearch": "清除搜尋",
     "filterByStatusActive": "篩選：{{status}}",
-    "caughtUpDetail": "等你的回覆、有待辦任務的員工，以及已完成的工作都會出現在這裡；還在進行中的工作留在各自的卡片上。"
+    "caughtUpDetail": "等你的回覆、有待辦任務的員工，以及已完成的工作都會出現在這裡；還在進行中的工作留在各自的卡片上。",
+    "itemNeedsYou": "待我處理"
   },
   "statusBar": {
     "attention": {
@@ -12944,6 +13042,21 @@
       "dismiss": "暫不需要",
       "appliedToast": "團隊基本規則已寫好，每日彙報也已開啟。",
       "failedToast": "團隊基本規則沒有設定成功。"
+    }
+  },
+  "remoteHostBrowserControl": {
+    "description": "此 SSH 主機上的代理程式可以開啟並使用其工作區中的 Pelago 瀏覽器分頁。它控制的分頁會顯示其名稱。你可以在「設定 → SSH 主機」中變更此項。",
+    "disallowed": "{{host}} 已無法控制瀏覽器分頁。可在「設定 → SSH 主機」中重新開啟。",
+    "failed": "無法停止 {{host}}。請在「設定 → SSH 主機」中關閉其瀏覽器控制。"
+  },
+  "featureTips": {
+    "sessionSearch": {
+      "changeInSettings": "隨時在<link>設定 → 對話紀錄搜尋</link>中變更或關閉。"
+    }
+  },
+  "emulator": {
+    "errors": {
+      "noDeviceSpecified": "未指定模擬器裝置。請在「設定 → 行動裝置模擬器」中選擇預設裝置，或傳入裝置。"
     }
   }
 }

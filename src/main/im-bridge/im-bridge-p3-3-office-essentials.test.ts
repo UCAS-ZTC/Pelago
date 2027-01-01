@@ -736,7 +736,7 @@ describe('P3-3 Interactive Multi-Select, Free-Text Q&A, Pipeline Gate Retry Note
       locale: 'zh'
     })
     expect(zhMarkdown).toContain('**每日简报** · 由 总裁助理 总结')
-    expect(zhMarkdown).toContain('- **花费**：大约 $0.05')
+    expect(zhMarkdown).toContain('- **成本**：大约 $0.05')
     expect(zhMarkdown).toContain('- **员工**：3（都可以工作）')
     expect(zhMarkdown).not.toMatch(/模型路由中心|委派|事件/)
 

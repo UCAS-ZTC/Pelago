@@ -9,12 +9,14 @@ import {
   Files,
   Globe,
   HardDrive,
+  Home,
   KeyRound,
   Layers,
   List,
   MessageSquare,
   Plug,
   Smartphone,
+  Waypoints,
   Workflow,
   Zap,
   type LucideProps
@@ -55,16 +57,32 @@ function buildDomainJumpEntries(
   const devicesLabel = t('ztc.rail.devices', 'Devices')
   return [
     {
+      id: 'jump-home',
+      title: t('ztc.cmdJ.openHomeTitle', 'Open Pelago Briefing'),
+      domainLabel: teamLabel,
+      icon: Home,
+      keywords: ['home', 'briefing', 'needs your action', 'recent results', '简报', '簡報', '首页', '首頁', '待我处理', '待我處理', '等我拍板', '近期成果', '昨天至今', '成本明细', '成本明細', '每日明细', '每日明細'],
+      run: () => exitSettingsAndRun((s) => s.openZtcDashboardPage('cards'))
+    },
+    {
+      id: 'jump-models',
+      title: t('ztc.cmdJ.openModelsTitle', 'Open Model Routing Center'),
+      domainLabel: teamLabel,
+      icon: Waypoints,
+      keywords: ['model', 'models', 'routing', 'cost', 'spend', 'budget', '模型', '成本', '花费', '花費', '预算', '預算'],
+      run: () => exitSettingsAndRun((s) => s.openZtcDashboardPage('shared', { sharedTab: 'models' }))
+    },
+    {
       id: 'jump-team-org',
       title: t('ztc.team.title', 'Bot Team & Governance'),
       domainLabel: teamLabel,
       icon: Bot,
-      keywords: ['bot', 'bots', 'team', 'org', 'chief', '团队', '组织', '幕僚长', '审批', '團隊', '組織', '幕僚長', '審批'],
+      keywords: ['bot', 'bots', 'team', 'org', 'chief', '团队', '组织', '幕僚长', '审批', '授权记录', '你放行过的事', '進行中', '进行中', '正在处理', '團隊', '組織', '幕僚長', '審批', '授權記錄', '你放行過的事', '正在處理'],
       run: () => exitSettingsAndRun((s) => s.openZtcDashboardPage('org'))
     },
     {
       id: 'jump-team-shared',
-      title: t('ztc.cmdJ.openSharedBrainTitle', 'Open Team Shared Brain'),
+      title: t('ztc.cmdJ.openSharedBrainTitle', 'Open Shared Brain'),
       domainLabel: teamLabel,
       icon: Layers,
       keywords: ['shared', 'soul', 'memory', 'brain', '共享', '共享中心', '共享大脑', '记忆', '共享大腦', '記憶', '共用'],
@@ -104,10 +122,10 @@ function buildDomainJumpEntries(
     },
     {
       id: 'jump-hub-integrations',
-      title: t('ztc.hub.integrationsTitle', 'Tools & Integrations'),
+      title: t('ztc.hub.integrationsTitle', 'Integrations'),
       domainLabel: hubLabel,
       icon: Plug,
-      keywords: ['mcp', 'server', 'integrations', 'github', 'gitlab', 'linear', 'jira', 'bitbucket', '工具', '集成', '整合', '服务器', '伺服器'],
+      keywords: ['mcp', 'tools', 'server', 'integrations', 'github', 'gitlab', 'linear', 'jira', 'bitbucket', '工具', '集成', '整合', '服务器', '伺服器'],
       run: () => exitSettingsAndRun((s) => s.openZtcDashboardPage('integrations'))
     },
     {

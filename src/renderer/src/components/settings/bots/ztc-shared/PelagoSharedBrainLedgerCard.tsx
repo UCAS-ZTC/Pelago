@@ -1,4 +1,4 @@
-// Merged Model Routing Tiers & 7-day Routing Ledger section for PelagoSharedBrainSideRail.
+// Models by level and the costs of this week for PelagoSharedBrainSideRail.
 import { ArrowRight, Coins, SlidersHorizontal } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -6,12 +6,14 @@ import {
   formatHonestFinopsSavings,
   formatTransparentFinopsHeadline
 } from '@/components/pelago-org/pelago-finops-display'
+import { finopsPeriodLabel } from '@/components/pelago-org/pelago-finops-period-label'
 import {
   FINOPS_TIER_FILL,
   type FinopsPreviewError,
   type FinopsTierShare
 } from '@/components/pelago-org/use-pelago-finops-preview'
 import { useTranslate } from '@/i18n/use-translate'
+import { finopsPeriodOf } from '../../../../../../shared/ztc-bots/pelago-finops-period'
 import type { PelagoModelFinopsSummary } from '../../../../../../shared/ztc-bots/pelago-model-finops-types'
 import type { PelagoRoutableTier } from '../../../../../../shared/ztc-bots/pelago-model-registry-schema'
 
@@ -47,6 +49,7 @@ export function PelagoSharedBrainLedgerCard({
   const headline = finops ? formatTransparentFinopsHeadline(finops, t) : null
   const savings = finops ? formatHonestFinopsSavings(finops, t) : null
   const savingsLabel = savings?.compactBadge ?? null
+  const periodLabel = finopsPeriodLabel(finopsPeriodOf(finops), t)
 
   return (
     <section
@@ -66,10 +69,10 @@ export function PelagoSharedBrainLedgerCard({
           <span className="truncate">
             {hasTiers
               ? t('pelago.shared.rail.tiersTitle', 'Models by level')
-              : t('pelago.shared.rail.ledgerTitle', 'Cost in the last 7 days')}
+              : t('pelago.org.rail.finops', 'Cost')}
           </span>
         </h2>
-        <Badge variant="secondary">{t('ztc.home.bento.window7d', '7d')}</Badge>
+        <Badge variant="secondary">{periodLabel}</Badge>
       </div>
 
       {hasTiers && tiers ? (
@@ -104,7 +107,7 @@ export function PelagoSharedBrainLedgerCard({
             <span className="flex min-w-0 items-center gap-1">
               <Coins className="size-3 shrink-0 text-ztc-chart-3" aria-hidden />
               <span className="truncate">
-                {t('pelago.shared.rail.ledgerTitle', 'Cost in the last 7 days')}
+                {t('pelago.org.rail.finops', 'Cost')} · {periodLabel}
               </span>
             </span>
             {savingsLabel ? (
@@ -209,7 +212,7 @@ export function PelagoSharedBrainLedgerCard({
           </div>
         ) : (
           <p className="text-2xs leading-relaxed text-muted-foreground">
-            {t('pelago.shared.rail.ledgerEmpty', 'No model use in the last 7 days.')}
+            {t('pelago.shared.rail.ledgerEmpty', 'No model was used in this period.')}
           </p>
         )}
       </div>

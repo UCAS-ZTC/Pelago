@@ -90,7 +90,7 @@ export function AutomationRunOutcomeSection({
             />
             <div className="min-w-0 flex-1">
               <div className="font-medium text-foreground">
-                {t('automations.outcome.needsOwnerBannerTitle', 'Waiting on you today')}
+                {t('automations.outcome.needsOwnerBannerTitle', 'Needs your action today')}
               </div>
               <p className="mt-0.5 text-xs text-muted-foreground">{needsDisplay}</p>
             </div>

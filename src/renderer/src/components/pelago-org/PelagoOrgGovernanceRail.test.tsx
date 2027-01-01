@@ -110,6 +110,7 @@ describe('PelagoOrgGovernanceRail approvals tab ordering (V22-04)', () => {
         hostId="local"
         target={{ kind: 'local' }}
         hostOffline={false}
+        orgState={null}
         isCompanyDesk
         activeTab="approvals"
         refreshSeq={0}
@@ -139,7 +140,7 @@ describe('PelagoOrgGovernanceRail approvals tab ordering (V22-04)', () => {
     // Escalated delegation sits inside delegationsSection.
     expect(delegationsSection?.textContent).toContain('Escalated release blocker')
     // Read-only audit log sits inside auditSection.
-    expect(auditSection?.textContent).toContain('What employees changed (you can undo it)')
+    expect(auditSection?.textContent).toContain('Changes by employees (can be undone)')
     expect(auditSection?.textContent).toContain('7')
 
     // Strict DOM order: proposals -> delegations -> audit.
@@ -165,6 +166,7 @@ describe('PelagoOrgGovernanceRail approvals tab ordering (V22-04)', () => {
         hostId="local"
         target={{ kind: 'local' }}
         hostOffline={false}
+        orgState={null}
         isCompanyDesk
         activeTab="approvals"
         refreshSeq={0}

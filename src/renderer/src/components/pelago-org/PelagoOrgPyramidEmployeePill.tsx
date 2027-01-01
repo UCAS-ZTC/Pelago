@@ -102,7 +102,7 @@ export function PyramidEmployeePill({
             aria-hidden
             className="absolute -right-1 -bottom-1 size-3 rounded-full bg-card text-muted-foreground"
           />
-        ) : taskBadge && taskBadge.active > 0 ? (
+        ) : taskBadge && taskBadge.active + taskBadge.stalled > 0 ? (
           <span
             aria-hidden
             className={cn(
@@ -158,7 +158,7 @@ export function PyramidEmployeePill({
             {t('ztc.org.pyramid.needsYouSr', ' items need your attention')}
           </span>
         </span>
-      ) : taskBadge && taskBadge.active > 0 ? (
+      ) : taskBadge && taskBadge.active + taskBadge.stalled > 0 ? (
         <span
           className={cn(
             'shrink-0 rounded-full px-1.5 py-0.5 text-3xs font-medium tabular-nums',
@@ -167,11 +167,11 @@ export function PyramidEmployeePill({
               : 'border border-status-success-border bg-status-success-background text-status-success'
           )}
         >
-          {taskBadge.active}
+          {taskBadge.stalled > 0 ? taskBadge.stalled : taskBadge.active}
           <span className="sr-only">
             {taskBadge.stalled > 0
-              ? t('ztc.org.pyramid.stalledSr', ' active tasks (some without progress)')
-              : t('ztc.org.pyramid.activeSr', ' active tasks')}
+              ? t('ztc.org.pyramid.stalledSr', ' tasks without progress')
+              : t('ztc.org.pyramid.activeSr', ' tasks in progress')}
           </span>
         </span>
       ) : null}

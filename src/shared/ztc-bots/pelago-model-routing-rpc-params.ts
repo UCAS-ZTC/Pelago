@@ -148,6 +148,8 @@ export const PelagoModelFinopsSummaryParams = lazyZodSchema(() => {
   const { callerSessionId, botToken } = pelagoBotCallerFields()
   return z.strictObject({
     windowDays: z.number().int().min(1).max(90).optional(),
+    /** Adds up everything since then, at most 90 days; goes before `windowDays`. */
+    sinceMs: z.number().int().min(0).optional(),
     botId: z
       .string()
       .trim()

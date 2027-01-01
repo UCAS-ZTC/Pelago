@@ -56,7 +56,7 @@ describe('AutomationsWhichWayGuide', () => {
         onCreateTask={onCreateTask}
       />
     )
-    const toggle = screen.getByRole('button', { name: 'Which one to use when' })
+    const toggle = screen.getByRole('button', { name: 'About the types' })
     expect(toggle.getAttribute('aria-expanded')).toBe('true')
     expect(screen.getByText('At a set time (like a daily report at 9 AM)')).toBeTruthy()
     expect(screen.getByText('For a one-time job, just ask an employee directly in chat.')).toBeTruthy()
@@ -74,7 +74,7 @@ describe('AutomationsWhichWayGuide', () => {
       />
     )
     expect(
-      screen.getByRole('button', { name: 'Which one to use when' }).getAttribute('aria-expanded')
+      screen.getByRole('button', { name: 'About the types' }).getAttribute('aria-expanded')
     ).toBe('false')
   })
 
@@ -83,7 +83,7 @@ describe('AutomationsWhichWayGuide', () => {
     const first = render(
       <AutomationsWhichWayGuide hasAutomaticWork canCreateTask onCreateTask={onCreateTask} />
     )
-    const toggle = screen.getByRole('button', { name: 'Which one to use when' })
+    const toggle = screen.getByRole('button', { name: 'About the types' })
     expect(toggle.getAttribute('aria-expanded')).toBe('false')
     expect(screen.queryByRole('button', { name: 'New scheduled task' })).toBeNull()
 
@@ -95,7 +95,7 @@ describe('AutomationsWhichWayGuide', () => {
 
     render(<AutomationsWhichWayGuide hasAutomaticWork canCreateTask onCreateTask={onCreateTask} />)
     expect(
-      screen.getByRole('button', { name: 'Which one to use when' }).getAttribute('aria-expanded')
+      screen.getByRole('button', { name: 'About the types' }).getAttribute('aria-expanded')
     ).toBe('true')
   })
 
@@ -177,7 +177,7 @@ describe('AutomationsWhichWayGuide', () => {
         />
       </>
     )
-    const toggle = screen.getByRole('button', { name: 'Which one to use when' })
+    const toggle = screen.getByRole('button', { name: 'About the types' })
     expect(toggle.getAttribute('aria-expanded')).toBe('true')
     const controlsId = toggle.getAttribute('aria-controls')
     expect(controlsId).toBeTruthy()

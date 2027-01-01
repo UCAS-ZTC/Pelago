@@ -1,17 +1,28 @@
 // Reading lists of delegations: by employee, batch or parent, and one whole batch.
-import type { PelagoDelegationRecord } from '../../../shared/ztc-bots/pelago-delegation-contract'
+import type {
+  PelagoDelegationRecord,
+  PelagoDelegationStatus
+} from '../../../shared/ztc-bots/pelago-delegation-contract'
 import type SyncDatabase from '../../sqlite/sync-database'
 import { delegationRowToRecord } from './pelago-org-rows'
 
+export type DelegationListFilter = {
+  botId?: string
+  batchId?: string
+  parentDelegationId?: string
+  /** Everything not finished, also what was handed in or got stuck. */
+  activeOnly?: boolean
+  /** Only these; such a list may be longer than others, so that it is complete. */
+  statuses?: readonly PelagoDelegationStatus[]
+  limit?: number
+}
+
+const MAX_ROWS = 200
+const MAX_ROWS_BY_STATUS = 1_000
+
 export function listDelegationRows(
   db: SyncDatabase,
-  filter: {
-    botId?: string
-    batchId?: string
-    parentDelegationId?: string
-    activeOnly?: boolean
-    limit?: number
-  } = {}
+  filter: DelegationListFilter = {}
 ): PelagoDelegationRecord[] {
   const clauses: string[] = []
   const params: (string | number)[] = []
@@ -32,8 +43,13 @@ export function listDelegationRows(
       "status IN ('assigned', 'in_progress', 'rejected', 'submitted', 'escalated', 'stalled', 'failed')"
     )
   }
+  if (filter.statuses) {
+    clauses.push(`status IN (${filter.statuses.map(() => '?').join(', ')})`)
+    params.push(...filter.statuses)
+  }
   const where = clauses.length > 0 ? `WHERE ${clauses.join(' AND ')}` : ''
-  const cap = Math.max(1, Math.min(200, filter.limit ?? 80))
+  const most = filter.statuses ? MAX_ROWS_BY_STATUS : MAX_ROWS
+  const cap = Math.max(1, Math.min(most, filter.limit ?? 80))
   // One batch reads in the order it was handed out, also when its tasks were made within one millisecond.
   const order = filter.batchId ? 'created_at ASC, rowid ASC' : 'updated_at DESC'
   return db

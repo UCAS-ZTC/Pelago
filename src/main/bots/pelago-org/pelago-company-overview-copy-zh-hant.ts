@@ -183,10 +183,10 @@ export const COMPANY_OVERVIEW_COPY_ZH_HANT: CompanyOverviewCopy = {
     moreOther: '  還有 {{count}} 項，用 pelago bot model catalog --all 看'
   },
   spend: {
-    label: '花費',
-    allUnread: '6. 花費：沒讀到，稍後再問一次',
-    usageBothUnread: '今日和昨日花費沒讀到',
-    usageYesterdayUnread: '今日 {{today}}，昨日花費沒讀到',
+    label: '成本',
+    allUnread: '6. 成本：沒讀到，稍後再問一次',
+    usageBothUnread: '今日和昨日成本沒讀到',
+    usageYesterdayUnread: '今日 {{today}}，昨日成本沒讀到',
     usageBoth: '今日 {{today}}，昨日 {{yesterday}}',
     periodDaily: '日預算',
     periodWeekly: '週預算',
@@ -195,7 +195,7 @@ export const COMPANY_OVERVIEW_COPY_ZH_HANT: CompanyOverviewCopy = {
     budgetSep: '；',
     budgetUnread: '{{label}}沒讀到',
     noBudget: '沒有設預算',
-    line: '6. 花費：{{usage}}；{{budget}}'
+    line: '6. 成本：{{usage}}；{{budget}}'
   },
   employees: {
     label: '員工',
@@ -222,7 +222,7 @@ export const COMPANY_OVERVIEW_COPY_ZH_HANT: CompanyOverviewCopy = {
     issuesHeadingOne: '8. 重啟後發現的問題：共 {{count}} 項{{uncheckedSuffix}}',
     issuesHeadingOther: '8. 重啟後發現的問題：共 {{count}} 項{{uncheckedSuffix}}',
     itemLine: '- {{subject}}：{{problem}}（{{whereToFix}}）',
-    moreOne: '  還有 {{count}} 項，去首頁「需要你處理」看',
-    moreOther: '  還有 {{count}} 項，去首頁「需要你處理」看'
+    moreOne: '  還有 {{count}} 項，去「簡報 > 待我處理」看',
+    moreOther: '  還有 {{count}} 項，去「簡報 > 待我處理」看'
   }
 }

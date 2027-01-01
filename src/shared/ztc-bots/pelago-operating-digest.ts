@@ -1,10 +1,8 @@
 // Builds the daily and weekly briefing from what the host recorded, without a model.
 import { sliceAtCodeUnitLimit } from '../text/surrogate-safe-text-slice'
 import type { ZtcCardBlock, ZtcCardStatus } from '../ztc-cards/ztc-card-types'
-import {
-  PELAGO_ACTIVE_DELEGATION_STATUSES,
-  type PelagoDelegationRecord
-} from './pelago-delegation-contract'
+import type { PelagoDelegationRecord } from './pelago-delegation-contract'
+import { countDelegationsInProgress } from './pelago-delegation-in-progress'
 import type { PelagoModelFinopsSummary } from './pelago-model-finops-types'
 import {
   buildDigestCardBlocks,
@@ -56,6 +54,13 @@ export type PelagoDigestBotSnapshot = {
   paused: boolean
 }
 
+/** Counted in the whole table; the tasks handed to the briefing are only the newest ones. */
+export type PelagoDigestOpenCounts = {
+  inProgress: number
+  stalled: number
+  waitingForOwner: number
+}
+
 export type PelagoOperatingDigestInput = {
   period: PelagoDigestPeriod
   now: number
@@ -72,6 +77,8 @@ export type PelagoOperatingDigestInput = {
   > &
     Partial<Pick<PelagoDelegationRecord, 'title' | 'summary' | 'issuerBotId'>>)[]
   pendingProposalCount: number
+  /** Absent: counted among the tasks handed in here. */
+  openCounts?: PelagoDigestOpenCounts | null
   events: readonly PelagoDigestEvent[]
   rules: readonly PelagoDigestRule[]
   finops?: PelagoModelFinopsSummary | null
@@ -92,7 +99,7 @@ export type PelagoOperatingDigestStats = {
   failedDelegations: number
   activeDelegations: number
   stalledDelegations: number
-  /** Approvals, and tasks that wait for the owner's yes or help, as Home counts them. */
+  /** Everything that needs the owner, as Home counts it. */
   waitingForOwner: number
   totalEvents: number
   failureEvents: number
@@ -130,8 +137,6 @@ export type PelagoOperatingDigestResult = {
   summaryText: string
 }
 
-const ACTIVE_SET = new Set<string>(PELAGO_ACTIVE_DELEGATION_STATUSES)
-
 function inWindow(ts: number | null | undefined, start: number, end: number): boolean {
   return typeof ts === 'number' && Number.isFinite(ts) && ts >= start && ts <= end
 }
@@ -152,15 +157,8 @@ export function buildPelagoOperatingDigest(
 
   let completedDelegations = 0
   let failedDelegations = 0
-  let activeDelegations = 0
-  let stalledDelegations = 0
   for (const delegation of input.delegations) {
-    if (ACTIVE_SET.has(delegation.status) || delegation.status === 'submitted') {
-      activeDelegations += 1
-    } else if (delegation.status === 'stalled') {
-      stalledDelegations += 1
-      activeDelegations += 1
-    } else if (
+    if (
       delegation.status === 'accepted' &&
       inWindow(delegation.settledAt ?? delegation.updatedAt, windowStart, now)
     ) {
@@ -172,6 +170,11 @@ export function buildPelagoOperatingDigest(
       failedDelegations += 1
     }
   }
+
+  const { openCounts } = input
+  const activeDelegations = openCounts?.inProgress ?? countDelegationsInProgress(input.delegations)
+  const stalledDelegations =
+    openCounts?.stalled ?? input.delegations.filter((task) => task.status === 'stalled').length
 
   const windowEvents = input.events.filter((event) => inWindow(event.occurredAt, windowStart, now))
   const problems = collectDigestProblems({
@@ -186,8 +189,9 @@ export function buildPelagoOperatingDigest(
   const activeRules = input.rules.filter((rule) => rule.enabled && !rule.circuitBroken).length
   const circuitBrokenRules = input.rules.filter((rule) => rule.circuitBroken).length
   const waitingForOwner =
+    openCounts?.waitingForOwner ??
     Math.max(0, Math.floor(input.pendingProposalCount)) +
-    input.delegations.filter((task) => delegationAsksOwner(task, now)).length
+      input.delegations.filter((task) => delegationAsksOwner(task, now)).length
   const finops = input.finops ?? null
   const finopsCalls = finops?.totalCalls ?? 0
 
@@ -220,6 +224,7 @@ export function buildPelagoOperatingDigest(
     completedDelegations > 0 ||
     failedDelegations > 0 ||
     activeDelegations > 0 ||
+    stalledDelegations > 0 ||
     waitingForOwner > 0 ||
     windowEvents.length > 0 ||
     problems.length > 0 ||

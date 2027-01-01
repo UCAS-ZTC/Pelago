@@ -9,43 +9,32 @@ import {
   GitBranch,
   HardDrive,
   Home,
+  KeyRound,
   Layers,
   List,
   Plug,
   Smartphone,
+  Waypoints,
+  Workflow,
   Zap,
   type LucideIcon
 } from 'lucide-react'
 import { getEffectivePelagoWorkspaceTier } from '@/app-shell/appearance/pelago-experience-mode-store'
 import { isWebClientLocation } from '@/app-shell/platform/web-client-location'
-import { navigateFromRail } from '@/components/app-rail/app-rail-navigation'
 import { isBotOrGroupHomeWorkspace } from '@/components/app-rail/pelago-code-workspace-switch'
 import { togglePelagoCodeSidebarMode } from '@/components/sidebar/pelago-code-sidebar-mode-store'
+import { openCompanyPage } from '@/components/settings/navigation/open-company-page'
 import { translate } from '@/i18n/i18n'
 import {
   getPelagoIdeLayoutState,
   setPelagoIdeLeftOpen
 } from '@/pelago-shell/pelago-ide-layout-store'
-import { switchPelagoWorkspaceTier } from '@/pelago-shell/pelago-mode-workspace-memory'
 import { useAppStore } from '@/store/index'
 import { getPelagoExperienceModeQuickActions } from './pelago-experience-mode-quick-actions'
 import { getPelagoWorkspaceQuickActions } from './pelago-workspace-quick-actions'
 import type { CmdJQuickAction } from './quick-actions'
 
 type StoreState = ReturnType<typeof useAppStore.getState>
-
-function navigatePelago(fn: (state: StoreState) => void): void {
-  navigateFromRail(() => {
-    if (getEffectivePelagoWorkspaceTier() !== 'simple') {
-      switchPelagoWorkspaceTier('simple', { exitZen: true, skipRestore: true })
-    }
-    const state = useAppStore.getState()
-    if (state.activeView === 'settings') {
-      state.closeSettingsPage()
-    }
-    fn(useAppStore.getState())
-  })
-}
 
 function makeAction(
   id: string,
@@ -75,17 +64,17 @@ function makeAction(
 
 export function getPelagoNavigationQuickActions(): CmdJQuickAction[] {
   const webClient = isWebClientLocation()
-  const nav = (fn: (state: StoreState) => void) => () => navigatePelago(fn)
+  const nav = (fn: (state: StoreState) => void) => () => openCompanyPage(fn)
   return [
     ...getPelagoWorkspaceQuickActions(),
     makeAction(
       'pelago-open-home',
       'ztc.cmdJ.openHomeTitle',
-      'Open Pelago Home',
+      'Open Pelago Briefing',
       'ztc.cmdJ.openHomeDesc',
       'Ask Chief of Staff, review unified Needs-You inbox, and inspect live SVG cards.',
       Home,
-      'pelago home inbox command center 总控台 首页 收件箱 總控台 首頁 收件匣',
+      'pelago home briefing inbox command center needs your action recent results costs 总控台 首页 简报 收件箱 待我处理 等我拍板 近期成果 昨天至今 成本明细 花费与异常 每日明细 總控台 首頁 簡報 收件匣 待我處理 近期成果 昨天至今 成本明細 花費與異常 每日明細',
       nav((s) => s.openZtcDashboardPage('cards'))
     ),
     makeAction(
@@ -95,18 +84,48 @@ export function getPelagoNavigationQuickActions(): CmdJQuickAction[] {
       'ztc.cmdJ.openTeamOrgDesc',
       'Manage departments and reporting lines, answer approval requests and follow delegated tasks.',
       Bot,
-      'team org chief governance 团队 组织架构 幕僚长 审批 團隊 組織架構 幕僚長 審批',
+      'team org chief governance approvals permissions granted in progress 团队 组织架构 幕僚长 审批 待我处理 进行中 正在处理 授权记录 你放行过的事 分配任务 派任务 團隊 組織架構 幕僚長 審批 待我處理 進行中 正在處理 授權記錄 你放行過的事 分配任務 派任務',
       nav((s) => s.openZtcDashboardPage('org'))
     ),
     makeAction(
       'pelago-open-shared-brain',
       'ztc.cmdJ.openSharedBrainTitle',
-      'Open Team Shared Brain',
+      'Open Shared Brain',
       'ztc.cmdJ.openSharedBrainDesc',
       'Edit global SOUL.md, shared memory, shared skills pool, and default MCP inheritance.',
       Layers,
       'shared soul memory 共享中心 共享大脑 共享记忆 共享大腦 共享記憶 共用',
       nav((s) => s.openZtcDashboardPage('shared'))
+    ),
+    makeAction(
+      'pelago-open-models',
+      'ztc.cmdJ.openModelsTitle',
+      'Open Model Routing Center',
+      'ztc.cmdJ.openModelsDesc',
+      'Connect AI services, choose models by level and set spending limits.',
+      Waypoints,
+      'model models routing provider api key byok budget cost 模型 模型路由中心 AI服务 密钥 预算 花费 成本 AI服務 金鑰 預算 花費',
+      nav((s) => s.openZtcDashboardPage('shared', { sharedTab: 'models' }))
+    ),
+    makeAction(
+      'pelago-open-company-tools',
+      'ztc.cmdJ.openCompanyToolsTitle',
+      'Open Tools and keys',
+      'ztc.cmdJ.openCompanyToolsDesc',
+      'See every tool, server and key the employees can use, and add new ones.',
+      KeyRound,
+      'tools keys vault password server vps ssh 工具 工具和密钥 密钥 密码 服务器 工具和金鑰 金鑰 密碼 伺服器',
+      nav((s) => s.openZtcDashboardPage('shared', { sharedTab: 'vault' }))
+    ),
+    makeAction(
+      'pelago-open-workflows',
+      'ztc.cmdJ.openWorkflowsTitle',
+      'Open Workflows',
+      'ztc.cmdJ.openWorkflowsDesc',
+      'See, start and change work that runs in fixed steps.',
+      Workflow,
+      'workflow workflows pipeline sop 工作流程 工作流 流程 流水线 产线 流水線 產線',
+      nav((s) => s.openZtcDashboardPage('pipelines'))
     ),
     makeAction(
       'pelago-open-playbooks',
@@ -237,11 +256,11 @@ export function getPelagoNavigationQuickActions(): CmdJQuickAction[] {
     makeAction(
       'pelago-open-integrations',
       'ztc.cmdJ.openIntegrationsTitle',
-      'Open Tools & Integrations (MCP)',
+      'Open Integrations',
       'ztc.cmdJ.openIntegrationsDesc',
       'Manage host MCP servers and connected GitHub, GitLab, Linear, and Jira providers inside Hub.',
       Plug,
-      'mcp integrations github linear jira 工具 集成 整合 服务器 伺服器',
+      'mcp tools integrations github linear jira 工具 集成 整合 服务器 伺服器',
       nav((s) => s.openZtcDashboardPage('integrations'))
     ),
     ...getPelagoExperienceModeQuickActions(),
@@ -257,7 +276,7 @@ export function getPelagoNavigationQuickActions(): CmdJQuickAction[] {
         if (window.api?.workspaceSpace?.openWindow) {
           useAppStore.getState().openSpacePage()
         } else {
-          navigatePelago((s) => s.openSpacePage())
+          openCompanyPage((s) => s.openSpacePage())
         }
       }
     )

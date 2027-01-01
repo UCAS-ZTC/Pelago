@@ -82,7 +82,7 @@ afterEach(cleanup)
 describe('work that runs by itself', () => {
   it('lists every kind, with why a rule does not run', () => {
     show(work())
-    for (const name of ['Workflows', 'When something happens', 'Briefings', 'Done by Pelago on its own']) {
+    for (const name of ['Workflows', 'Triggered by events', 'Briefings', 'Pelago upkeep']) {
       expect(screen.getByRole('group', { name })).toBeTruthy()
     }
     expect(within(line('r1')).getByText('Stopped')).toBeTruthy()
@@ -131,6 +131,6 @@ describe('what Pelago does on its own', () => {
   it('is not there before the first employee', () => {
     catalog.bots = []
     show(work())
-    expect(screen.queryByRole('group', { name: 'Done by Pelago on its own' })).toBeNull()
+    expect(screen.queryByRole('group', { name: 'Pelago upkeep' })).toBeNull()
   })
 })

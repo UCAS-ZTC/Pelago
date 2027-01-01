@@ -89,7 +89,15 @@
       "openIntegrationsDesc": "Configure MCP servers, local tools, and outbound integrations.",
       "modeSimpleTitle": "Switch to Company Mode",
       "modeProTitle": "Switch to Engineering Mode",
-      "modeProDesc": "Go to the window for writing code. Company tasks keep running in the background."
+      "modeProDesc": "Go to the window for writing code. Company tasks keep running in the background.",
+      "openModelsTitle": "Open Model Routing Center",
+      "openModelsDesc": "Connect AI services, choose models by level and set spending limits.",
+      "openCompanyToolsTitle": "Open Tools and keys",
+      "openCompanyToolsDesc": "See every tool, server and key the employees can use, and add new ones.",
+      "openWorkflowsTitle": "Open Workflows",
+      "openWorkflowsDesc": "See, start and change work that runs in fixed steps.",
+      "openSharedBrainTitle": "Open Shared Brain",
+      "openIntegrationsTitle": "Open Integrations"
     },
     "onboarding": {
       "step3": {
@@ -113,13 +121,19 @@
       "bento": {
         "noUsageYet": "Once employees start working, you see here which models they used and what it cost.",
         "noDeptsYet": "No {{unit}} yet. You can add one in Organization.",
-        "openOrg": "Open Organization"
+        "openOrg": "Open Organization",
+        "activeCount": "{{count}} in progress",
+        "finopsOffline": "Connect the host to see the cost of this week.",
+        "finopsTitle": "Model use and cost"
       },
       "askChief": {
         "defaultTaskTitle": "Founder directive",
         "chipSummary": "Sum up what each employee did today and list anything that is stuck.",
         "browseTemplates": "Browse employee templates",
         "headingShort": "Direct {{name}}"
+      },
+      "inbox": {
+        "title": "Needs your action"
       }
     },
     "landing": {
@@ -339,7 +353,7 @@
     },
     "shared": {
       "defaults": {
-        "hostMcpDesc": "New employees can use every connected tool that is on under Automations → Tools & Integrations. You can turn tools off for a single employee.",
+        "hostMcpDesc": "New employees can use every connected tool that is on under Automations → Integrations → Connected Tools. You can turn tools off for a single employee.",
         "saved": "Default settings for new employees saved",
         "skillsPoolEmpty": "No shared skills yet. Click \"New Skill\" below, or place a skill folder into the company shared folder so every employee can use it.",
         "defaultAgent": "Default engine for new employees",
@@ -581,7 +595,7 @@
         "rawRecord": "Raw record (for troubleshooting)",
         "title": "Waiting for your approval",
         "desc": "Requests that need your own decision are listed here and sent to your chat apps. A manager answers first what managers may approve.",
-        "empty": "No pending governance proposals or execution requests.",
+        "empty": "Nothing is waiting for your approval.",
         "emptyCompact": "Nothing is waiting for your approval",
         "irreversibleShort": "Cannot be undone automatically",
         "irreversibleWarn": "This cannot be undone automatically. Please check it before you approve.",
@@ -648,8 +662,10 @@
       "dispatchDialog": {
         "batchLabel": "Batch ID (optional)",
         "batchPlaceholder": "e.g. q4-audit-batch",
-        "notifyPolicyLabel": "Batch Policy",
-        "batchIdRequired": "Enter a batch ID when you choose “Report when all are done” or “Cancel all if one fails”."
+        "notifyPolicyLabel": "When to report",
+        "batchIdRequired": "Enter a batch ID when you choose “Report when all are done” or “Cancel all if one fails”.",
+        "title": "Assign a task to {{name}}",
+        "submit": "Assign a task"
       },
       "delegation": {
         "notifyPolicies": {
@@ -657,7 +673,7 @@
           "batch_all": "Report when all are done",
           "fail_fast_cancel": "Cancel all if one fails"
         },
-        "empty": "No delegated tasks yet. Click “Dispatch” on an employee above or let your Chief of Staff hand out work. Progress appears here.",
+        "empty": "No assigned tasks yet. Click “Assign a task” on an employee above or let your Chief of Staff hand out work. Progress appears here.",
         "dismiss": "Close",
         "dismissedToast": "Delegation closed.",
         "canceledToast": "Matter stopped.",
@@ -678,7 +694,12 @@
           "emptyAnswer": "Only thought about it this time, without writing an answer."
         },
         "inBatch": "Part of a batch · {{policy}}",
-        "cancel": "Stop this matter"
+        "cancel": "Stop this matter",
+        "title": "Assigned tasks",
+        "filterRecent": "Recent",
+        "filterInProgress": "In progress",
+        "noneInProgress": "No task is in progress.",
+        "desc": "See how far each assigned task has got. If an employee stops without reporting, Pelago collects the result. If a task fails, the direct manager is told right away."
       },
       "saveBtn": "Save",
       "dept": {
@@ -695,7 +716,7 @@
       },
       "audit": {
         "rollbackSecretRemoved": "This change cannot be undone. A key or password was removed from its saved copy, so restoring it would write incomplete text. Edit the content by hand instead.",
-        "title": "What employees changed (you can undo it)",
+        "title": "Changes by employees (can be undone)",
         "desc": "Lists changed settings, files and code, and the commands that were run. File and code changes can be undone with one click.",
         "empty": "Employees have not changed anything yet.",
         "approvedPrefix": "Approved · {{text}}",
@@ -763,7 +784,9 @@
       "pyramid": {
         "dragDeptHandle": "Drag to move {{unit}}",
         "updating": "Updating organization…",
-        "tidyPrompt_one": "{{count}} employee reports directly to {{owner}}. Move them under {{chief}} or into a new {{unit}}, so that their results are collected for you."
+        "tidyPrompt_one": "{{count}} employee reports directly to {{owner}}. Move them under {{chief}} or into a new {{unit}}, so that their results are collected for you.",
+        "activeSr": " tasks in progress",
+        "stalledSr": " tasks without progress"
       },
       "searchJumpAria": "Jump to employee or department",
       "searchJumpPlaceholder": "Jump to employee or {{unit}}…",
@@ -922,7 +945,15 @@
       },
       "outsideTool": {
         "web": "Web access"
-      }
+      },
+      "dock": {
+        "delegationsSubtitle": "{{active}} in progress · {{total}} recent",
+        "finopsSubtitle": "{{period}}: {{spend}} · {{calls}} calls"
+      },
+      "strip": {
+        "delegationsSummary": "Recent tasks"
+      },
+      "dispatchAction": "Assign a task"
     },
     "modelRegistry": {
       "ownerOnlyFootnote": "Only you can edit model tiers and rules. Employees can view allowed models but cannot change them.",
@@ -959,12 +990,14 @@
       "integrations": {
         "imBridgeTab": "Chat Apps",
         "a2aTab": "Other Teams"
-      }
+      },
+      "integrationsTitle": "Integrations"
     },
     "finops": {
       "failoverNotice": "{{from}} has no quota left right now. This chat uses {{to}} instead. Send your message again to go on.",
       "failoverRetryingNotice": "{{from}} has no quota left right now. This chat uses {{to}} instead, and your message is being sent again.",
-      "desc": "See how often models were called, what it cost and how much was saved by giving simple work to cheaper models."
+      "desc": "See how often models were called, what it cost and how much was saved by giving simple work to cheaper models.",
+      "title": "Model use and cost"
     },
     "about": {
       "attribution": "MIT Open Source · UCAS-ZTC/Pelago"
@@ -978,7 +1011,8 @@
     },
     "team": {
       "sidebar": {
-        "channelMetaLoadFailed": "Could not load channel settings right now."
+        "channelMetaLoadFailed": "Could not load channel settings right now.",
+        "needsYouCallout": "Approvals and employees to look at"
       }
     },
     "hostMcp": {
@@ -1427,7 +1461,7 @@
           "unsupportedUnknown": "This host isn’t supported by this version of Pelago. To keep using it, install an older version of Pelago.",
           "tunnelUnsupported": "This host isn’t supported by this version of Pelago: its SSH server doesn’t allow port forwarding, and Pelago couldn’t reach its server through the SSH session either. To keep using it, install an older version of Pelago.",
           "setupRetry": "Pelago couldn’t start its server on this host. Try connecting again.",
-          "moveHeld": "Pelago paused moving this host’s projects to its Pelago server because it couldn’t confirm the server’s copy. Nothing is lost: the host keeps its projects and stays locked until the move finishes. Connect again to resume. If the server can’t come back, stop or forget it in Settings > Pelago on your SSH hosts.",
+          "moveHeld": "Pelago paused moving this host’s projects to its Pelago server because it couldn’t confirm the server’s copy. Nothing is lost: the host keeps its projects and stays locked until the move finishes. Connect again to resume. If the server can’t come back, stop or forget it in Settings → Remote Pelago Servers → Pelago on your SSH hosts.",
           "olderTerminalsBridged": "Pelago isn’t set up on this host yet: terminals started by an older version of Pelago are still running in this host’s projects. They keep working here. Close them or end them on the host, then reconnect.",
           "olderTerminalsUncounted": "Terminals started by an older version of Pelago are still running on this host, and they don’t stop on their own. Close them in that version of Pelago or end them on the host, then reconnect.",
           "olderTerminalsUnverifiable": "Pelago couldn’t confirm that terminals started by an older version of Pelago have exited. Reconnect to try again.",
@@ -1526,6 +1560,9 @@
               }
             }
           }
+        },
+        "DeveloperPermissionsPane": {
+          "terminalHostRecovery": "If a terminal cannot read protected files, save its work and close it in Settings → Terminal → Manage sessions. Restart the daemon if new terminals are also affected; restarting closes its current terminals."
         }
       },
       "setup": {
@@ -1719,6 +1756,15 @@
         "sidebar": {
           "FileExplorerRow": {
             "a06551beee": "Enter"
+          },
+          "source": {
+            "control": {
+              "commit": {
+                "area": {
+                  "1ea9ba37aa": "Pick an agent in Settings → Git & Source Control → Source control AI."
+                }
+              }
+            }
           }
         }
       },
@@ -1788,6 +1834,9 @@
         "AutomationDetail": {
           "221916d93c": "Create an automation to start scheduling employee work."
         }
+      },
+      "NativeChatResumeToast": {
+        "stateNeedsYou": "Needs your action"
       }
     },
     "hooks": {
@@ -1821,13 +1870,22 @@
     },
     "web": {
       "WebConnect": {
-        "27393856e4": "pelago://pair?code=..."
+        "27393856e4": "pelago://pair?code=...",
+        "mobileScopeRejected": "This QR code grants limited (mobile) access. To use the full web app, open the browser access link from Settings → Remote Pelago Servers → Share this computer."
       }
     },
     "lib": {
       "cli": {
         "detail": {
           "readlinkPermissionDenied": "Pelago does not have permission to inspect {{path}}. Check the path and its parent directory permissions, then try again."
+        }
+      }
+    },
+    "store": {
+      "slices": {
+        "worktrees": {
+          "localBaseRefRefreshTurnOffTooltip": "Turns off the Pelago setting {{value0}}. Pelago will stop updating local {{value1}} when you create a workspace, and this warning will stop appearing. New workspaces are unaffected. Turn it back on anytime in Settings → Git & Source Control.",
+          "runtimeScopeForbiddenDescription": "Workspaces are unavailable on a mobile-scope pairing. Reconnect using the browser access link from Settings → Remote Pelago Servers → Share this computer."
         }
       }
     }
@@ -1838,6 +1896,9 @@
         "agentTerminal": {
           "subtitle": "Pelago works with every CLI agent. Choose the one your team will reach for most."
         }
+      },
+      "agentStep": {
+        "terminalTipWeb": "Switch back any time in <em>Settings → Chat UI</em>. You can also start any agent in a terminal from the <em>+</em> menu."
       }
     },
     "settings": {
@@ -1941,6 +2002,15 @@
           "running": "Restoring \"{{file}}\"",
           "failed": "Could not restore \"{{file}}\""
         }
+      },
+      "failureWords": {
+        "antigravityNotSignedIn": "Antigravity isn't signed in. Sign in under Settings → AI Provider Accounts → Antigravity. Then send your message again."
+      },
+      "signInNotice": {
+        "opensAntigravitySettings": "Opens Settings → AI Provider Accounts → Antigravity"
+      },
+      "subagents": {
+        "needsYou": "Needs your action"
       }
     },
     "terminalPane": {
@@ -2086,7 +2156,7 @@
       },
       "autoUnsupported": "Approve for me needs a newer Pelago on this host.",
       "permissionArgsTerminalOnly": "These arguments may control {{agent}}’s terminal permissions, so Pelago adds no flag. Chats use the Permissions choice above.",
-      "permissionOwnLegacyDescription": "Pelago adds no permission flag in terminals; chats use Settings → Chat.",
+      "permissionOwnLegacyDescription": "Pelago adds no permission flag in terminals; chats use Settings → Chat UI.",
       "codexHistorySharing": {
         "unsupported": "Update Pelago on {{host}} to change this setting there."
       },
@@ -2157,6 +2227,9 @@
       "blocker": {
         "emailSupport": "Contact Pelago support"
       }
+    },
+    "repositoryFormatter": {
+      "includeHelp": "Match paths relative to the workspace root. No matching glob means no formatting. * and ** skip dot-prefixed names; list them explicitly, e.g. .github/**/*.yml. Enable Format on Save in Settings → General → Editor to use this command."
     }
   },
   "tray": {
@@ -2189,7 +2262,8 @@
       "items": {
         "emptyTitle": "No items from this channel yet"
       },
-      "leadFirst": "Lead answers first"
+      "leadFirst": "Lead answers first",
+      "needsYou": "· Needs your action"
     },
     "chat": {
       "mentionPlaceholder": "Message or instruct, @ to mention teammates or files, / for commands"
@@ -2531,6 +2605,12 @@
       },
       "chat": {
         "anotherAgent": "Another employee"
+      },
+      "filter": {
+        "needsYou": "Needs your action only"
+      },
+      "status": {
+        "needsYou": "Needs your action"
       }
     },
     "access": {
@@ -2551,7 +2631,16 @@
       "archivedListAria": "Archived chats",
       "archivedShowMore": "Show {{count}} more ({{remaining}} left)",
       "archivedShowRemaining": "Show {{count}} more",
-      "archivedMenuHint": "{{count}} archived — View in Chats"
+      "archivedMenuHint": "{{count}} archived — View in Chats",
+      "needsYou": "Needs your action"
+    },
+    "apps": {
+      "custom": {
+        "failedLine": "{{app}} is on {{bot}} but not signed in. Try again, or remove it in Employee settings → Tools."
+      }
+    },
+    "activity": {
+      "needsYou": "Needs your action"
     }
   },
   "browser": {
@@ -2584,6 +2673,9 @@
   "dashboardPopout": {
     "recoverableError": {
       "title": "The Pelago dashboard window hit an error."
+    },
+    "bucket": {
+      "attention": "Needs your action"
     }
   },
   "updates": {
@@ -2806,8 +2898,8 @@
         "you": "You",
         "uses": "{{count}} times in 7 days",
         "unused": "Not used yet",
-        "asks": "Asks you before changes",
-        "asksNot": "Does not ask you",
+        "asks": "Changes need approval",
+        "asksNot": "No approval needed",
         "review": "Look and confirm",
         "reviewDesc": "Nothing is saved before you say yes.",
         "answered": "This was answered already.",
@@ -2822,7 +2914,7 @@
         "openAll": "See all tools of the company and their state",
         "noAskSwitch": "Do not ask me: {{name}}",
         "askToggleFailed": "Could not update this setting.",
-        "manageStanding": "See what runs without asking"
+        "manageStanding": "See permissions granted"
       },
       "sheet": {
         "title": "Let the company use “{{name}}”?",
@@ -2981,13 +3073,12 @@
       "basis": {
         "quotaOnly": "Subscription usage",
         "mixed": "Actual + Estimated",
-        "measured": "Actual spend",
+        "measured": "Actual cost",
         "measuredTitle": "Actual spend",
         "measuredShort": "actual",
         "estimatedApi": "Estimated",
         "estimatedTitle": "Estimated spend",
         "estimatedShort": "est.",
-        "plusEstimated": "+ about {{usd}} (est.)",
         "unmeteredTitle": "Subscription account",
         "unmeteredSub": "Included in subscription · no extra fee",
         "unmeteredHeadline": "{{count}} subscription calls",
@@ -3002,7 +3093,9 @@
         "localFreeTitle": "Local / Free",
         "localFreeCount": "{{count}} free local calls",
         "callsSub": "{{count}} calls",
-        "escalatedCount": "{{count}} switched to stronger model"
+        "escalatedCount": "{{count}} switched to stronger model",
+        "partlyEstimated": "in all, {{usd}} of it estimated",
+        "partlyEstimatedShort": "{{usd}} est."
       },
       "savings": {
         "singleModelBadge": "Single tier only",
@@ -3092,6 +3185,11 @@
         "tierEconomy": "Cost-saving models",
         "tierBalanced": "Balanced models",
         "tierFrontier": "Stronger models"
+      },
+      "period": {
+        "week": "This week",
+        "days7": "Last 7 days",
+        "days30": "Last 30 days"
       }
     },
     "home": {
@@ -3215,7 +3313,7 @@
       "clearFilterAria": "Clear roster filter",
       "noFilterMatches": "No matching employees or channels",
       "clearFilter": "Clear filter",
-      "workingSection": "Working",
+      "workingSection": "In progress",
       "deletedConversationToast": "Deleted \"{{label}}\"",
       "deletedConversationGeneric": "Conversation deleted",
       "unreadSr": "new message",
@@ -3241,8 +3339,7 @@
       "switchHint": "Switch the model under the message box. The conversation is kept.",
       "workspace": "Workspace & Memory",
       "copyPathAria": "Copy workspace path",
-      "spend7d": "7-Day Spend",
-      "noCalls7d": "No routed calls recorded in the last 7 days.",
+      "noCalls7d": "No model was used this week.",
       "sessionMenuLabel": "Desk conversations",
       "newSideChat": "New side chat",
       "openTerminal": "Open terminal",
@@ -3738,7 +3835,7 @@
         "title": "Model Routing Center",
         "description": "Manage your own API keys, local compatible / Ollama gateways, cross-provider route groups, and default model.",
         "tiersDesc": "Choose which models go into Economy, Balanced, and Frontier tiers, set spending limits, and view per-employee costs.",
-        "openHubBtn": "Open routing and cost",
+        "openHubBtn": "Open Model Routing Center",
         "externalEnginesTitle": "External Coding Tools",
         "externalEnginesCount": "{{count}} external coding tool(s) currently turned on.",
         "externalEnginesNone": "External coding tools are off by default. Turn on Claude Code, Codex, Cursor, etc. only if you need them.",
@@ -3931,7 +4028,7 @@
       "capBrainCta": "Open Shared Brain",
       "capPipelinesBullet1": "Each step can be checked and is redone if it does not pass",
       "capPipelinesBullet2": "One finished job can start the next, and other programs on your computer can send notices",
-      "capPipelinesBullet3": "Connect several model providers and see the cost of the last 7 days",
+      "capPipelinesBullet3": "Connect several model providers and see what they cost",
       "capPipelinesCta": "See Workflows",
       "needsYou": {
         "inspect": "Inspect"
@@ -3959,7 +4056,7 @@
           "minutes": "{{count}} min ago"
         },
         "allDialogDesc": "Sorted by category, longest waiting first; finished tasks last, newest first.",
-        "allDialogTitle": "All pending decisions ({{count}})",
+        "allDialogTitle": "Needs your action ({{count}})",
         "approvalDialogTitle": "Review approval request",
         "category": {
           "approve": "Needs approval",
@@ -3967,21 +4064,21 @@
           "stuck": "Stuck"
         },
         "categoryEmpty": "All caught up in this category",
-        "empty": "Nothing waiting on your decision",
+        "empty": "Nothing needs your action",
         "filterAria": "Filter by category",
         "loadFailed": "Could not load pending decisions",
         "loadMore": "Show more ({{remaining}} left)",
-        "loading": "Loading pending decisions…",
+        "loading": "Loading what needs your action…",
         "openChat": "Open chat",
         "partialLoadFailed": "Some pending items could not be loaded.",
         "tab": {
           "all": "All"
         },
-        "title": "Needs your decision",
+        "title": "Needs your action",
         "viewAll": "View all",
         "botItemDialogDesc": "Read what {{name}} asks and answer here.",
         "noLongerWaiting": "This is settled; nothing waits for you here.",
-        "workflowDialogTitle": "A workflow waits for you",
+        "workflowDialogTitle": "Workflow needs your decision",
         "approvalDialogDesc": "Read the request, then decide."
       },
       "emergencyStop": {
@@ -4011,7 +4108,7 @@
         "systemActor": "Pelago",
         "timeToday": "Today {{time}}",
         "timeYesterday": "Yesterday {{time}}",
-        "title": "Yesterday to today",
+        "title": "Recent results",
         "multiFileLabel": "{{name}} ({{count}} files)",
         "openFailed": "Could not open this result. Try again.",
         "inlineText": "Text",
@@ -4034,9 +4131,9 @@
           "yesterdayTasks": "Yesterday’s tasks"
         },
         "attentionHeading": "Worth checking",
-        "dailyDetails": "Daily breakdown",
+        "dailyDetails": "Cost details",
         "dailyDialogDesc": "Local daily totals (USD) comparing this week with last week.",
-        "dailyDialogTitle": "Daily spend breakdown",
+        "dailyDialogTitle": "Cost details",
         "day": {
           "fri": "Fri",
           "mon": "Mon",
@@ -4049,13 +4146,13 @@
         "deltaFlat": "Same as last week so far",
         "deltaLess": "{{diff}} less than last week so far",
         "deltaMore": "{{diff}} more than last week so far",
-        "empty": "No spend recorded yet",
+        "empty": "No costs recorded yet",
         "last7dFallback": "Last 7 days",
         "lastWeek": "Last week",
-        "legacyFallbackNote": "This host only reports a 7-day rolling total. Update the host to view daily breakdown.",
+        "legacyFallbackNote": "This host only reports a 7-day rolling total. Update the host to view cost details.",
         "legacyTotalLine": "Last 7 days total: {{usd}}",
-        "loadFailed": "Could not load spend and anomalies",
-        "loading": "Loading spend and anomalies…",
+        "loadFailed": "Could not load costs and issues",
+        "loading": "Loading costs and issues…",
         "noAnomalies": "No anomalies",
         "openFullModels": "Open full bill in Model Routing Center",
         "partialEstimatedNote": "Includes about {{usd}} estimated from token counts.",
@@ -4068,7 +4165,7 @@
           "unpricedCalls": "{{count}} unpriced"
         },
         "thisWeek": "This week",
-        "title": "Spend & anomalies",
+        "title": "Costs & issues",
         "today": "Today",
         "unpricedHonestNote": "{{count}} calls had no model price set and are not included in the dollar total."
       },
@@ -4084,7 +4181,9 @@
         "off": "Off",
         "switchAria": "Run {{name}} on schedule",
         "switchFailed": "Could not switch this task. Try again."
-      }
+      },
+      "needsActionCount": "Needs your action: {{count}}",
+      "inProgressCount": "{{count}} in progress"
     },
     "warroom": {
       "rosterAria": "Channel members",
@@ -4175,9 +4274,8 @@
         "aria": "Organization settings and cost panel",
         "tabsAria": "Governance rail sections",
         "overview": "Overview",
-        "approvals": "Needs you",
+        "approvals": "Needs your action",
         "finops": "Cost",
-        "finopsShortTitle": "7-day Model FinOps",
         "callsShort": "· {{calls}} calls",
         "manageLedger": "Open ledger →"
       },
@@ -4264,9 +4362,9 @@
             "direct": "Asked you directly"
           }
         },
-        "chatCardsTitle": "Tasks handed out from this chat",
+        "chatCardsTitle": "Tasks assigned in this chat",
         "chatCardsHeading": "In progress from this chat ({{count}})",
-        "chatSummaryLine": "Handed out {{total}} tasks: {{parts}}",
+        "chatSummaryLine": "Assigned {{total}} tasks: {{parts}}",
         "chatSummaryWaiting": "{{count}} waiting for your answer",
         "chatSummaryWorking": "{{count}} in progress",
         "showAllTasks": "Show all ({{count}})",
@@ -4385,8 +4483,7 @@
         "offline": "Offline",
         "unavailable": "Unavailable",
         "tierNone": "None",
-        "ledgerTitle": "Cost in the last 7 days",
-        "ledgerEmpty": "No model use in the last 7 days.",
+        "ledgerEmpty": "No model was used in this period.",
         "manageRoutingBtn": "Assign models",
         "itemsCount_one": "{{count}} item",
         "itemsCount_other": "{{count}} items",
@@ -4557,7 +4654,7 @@
       "settingsImBridgeDesc": "Use Feishu or Telegram to chat with AI employees, check their status and approve requests. You need no public IP and no extra phone app.",
       "settingsStandaloneSummary": "Control Pelago from your phone through Feishu or Telegram IM Channels (zero public IP, no extra app), or open the full Pelago web app in your mobile browser via LAN / Tailscale sharing.",
       "settingsWebShareCta": "Share this Pelago server",
-      "settingsWebShareDesc": "Generate a browser access link in Settings → Runtime Environments → Share this Pelago server to use the full Pelago web app from your phone or tablet browser.",
+      "settingsWebShareDesc": "Generate a browser access link in Settings → Remote Pelago Servers → Share this computer to use the full Pelago web app from your phone or tablet browser.",
       "settingsWebShareTitle": "Browser Web Client (LAN / Tailscale Sharing)",
       "upstreamAndroidDownload": "Open Upstream {{client}} Android Download",
       "upstreamAndroidShort": "Upstream {{client}} Android",
@@ -4954,7 +5051,7 @@
       "sectionDesc": "Export or import departments, governance, model overrides, shared SOUL/MEMORY, and event rules without secrets.",
       "sectionDescLocal": "Export or import local host departments, governance, model overrides, shared SOUL/MEMORY, and event rules without secrets.",
       "sectionTitle": "Redacted Company Snapshot (.pelago.json)",
-      "settingsGroupDesc": "Back up or migrate redacted local host company configurations (.pelago.json) without keys, tokens, or private chat history. For remote servers, open Org Chart → Governance.",
+      "settingsGroupDesc": "Back up or migrate redacted local host company configurations (.pelago.json) without keys, tokens, or private chat history. For remote servers, open Organization → Approval settings.",
       "settingsGroupTitle": "Company Snapshot",
       "skippedLegacyRulesToast": "Skipped {{count}} incompatible legacy event rule(s) during export.",
       "diffProviders": "Providers: +{{add}} / ~{{update}}",
@@ -5883,7 +5980,7 @@
         "completed": "Completed",
         "failed": "Failed",
         "canceled": "Canceled",
-        "waitsForYou": "Waiting for you"
+        "waitsForYou": "Needs your action"
       },
       "importBlueprint": "Import",
       "exportBlueprint": "Export as file",
@@ -6127,8 +6224,8 @@
         "stepBotNotFound": "Step \"{{title}}\" target bot not found: {{target}}",
         "stepBotPaused": "Step \"{{title}}\" cannot run because bot \"{{bot}}\" is paused.",
         "modelExceedsTierCeiling": "Model \"{{model}}\" (tier {{tier}}) exceeds policy ceiling ({{ceiling}}).",
-        "noModelInTierCeiling": "No healthy model you allow is available within the limit \"{{ceiling}}\". Check Model Tiers & Routing in Model Routing Center.",
-        "noModelInTierCeilingBudgetLocked": "No healthy model you allow is available within the limit \"{{ceiling}}\", because the budget now allows only the economy tier. Check Model Tiers & Routing in Model Routing Center."
+        "noModelInTierCeiling": "No healthy model you allow is available within the limit \"{{ceiling}}\". Check the model levels in Model Routing Center.",
+        "noModelInTierCeilingBudgetLocked": "No healthy model you allow is available within the limit \"{{ceiling}}\", because the budget now allows only the economy tier. Check the model levels in Model Routing Center."
       },
       "bp": {
         "research": {
@@ -6240,7 +6337,7 @@
       "statusFilterAll": "All statuses",
       "statusFilterCompleted": "Completed",
       "statusFilterFailed": "Failed / Canceled",
-      "statusFilterPaused": "Paused / Needs you",
+      "statusFilterPaused": "Paused / Needs your action",
       "savedCount": "{{count}} saved",
       "noRunsTitle": "No runs yet",
       "emptyTitle": "No workflows yet",
@@ -6820,7 +6917,7 @@
       "insertVaultRefTitle": "Insert ${vault:<alias>} reference from Credential Archive",
       "pickerTitle": "Insert Vault Reference",
       "pickerDesc": "Injects the real secret locally at runtime only for authorized employees.",
-      "pickerEmpty": "No proxy-enabled vault credentials yet. Enable Controlled Execution Proxy in Company -> Credential Archive.",
+      "pickerEmpty": "No proxy-enabled vault credentials yet. Enable Controlled Execution Proxy in Shared Brain → Tools and keys.",
       "mcpRefHint": "Supports {{ref}} placeholders resolved locally per authorized employee.",
       "auditOAuthOk": "OAuth2 token check passed",
       "presetsTitle": "Which service?",
@@ -7465,7 +7562,7 @@
       "cmdThemeLight": "Switch Theme: Nebula Aura Light",
       "cmdThemeDark": "Switch Theme: Nebula Aura Violet",
       "cmdThemeSystem": "Switch Theme: System",
-      "cmdOpenModelRouting": "Open Model Routing Center Settings",
+      "cmdOpenModelRouting": "Open Model Routing Center",
       "shortcutHintMac": "⌘P · ⌘⇧P · ⌃R",
       "shortcutHintWin": "Ctrl+P · Ctrl+Shift+P · Ctrl+R"
     },
@@ -7913,21 +8010,21 @@
       "briefingOffEverywhere": "The daily briefing is off, also in your chat apps.",
       "undo": "Undo",
       "switchAria": "Run “{{name}}” automatically",
-      "lookAround": "Employees look for something to do",
-      "tidyUp": "Employees tidy their memory",
+      "lookAround": "Employee check-ins",
+      "tidyUp": "Employee memory tidy-up",
       "everyNight": "Every night after 3 o’clock",
       "everyWeek": "Once a week at night",
       "differentTimes": "Different times for each employee",
       "allEmployees": "All {{count}} employees",
       "someEmployees": "{{active}} of {{count}} employees",
-      "groupUpkeep": "Done by Pelago on its own",
+      "groupUpkeep": "Pelago upkeep",
       "upkeepNote": "These are on from the start and use a little model credit. Turn off what you do not need.",
-      "memoryReview": "Sum up what was learned at work",
+      "memoryReview": "Summary of work experience",
       "memoryReviewWhen": "Once a day. You or a manager decide what is kept",
       "groupWorkflows": "Workflows",
-      "groupRules": "When something happens",
+      "groupRules": "Triggered by events",
       "groupBriefings": "Briefings",
-      "newQuestion": "What would you like to create?",
+      "newQuestion": "Choose a type",
       "newTask": "Scheduled task",
       "newTaskHint": "At a set time (like a daily report at 9 AM)",
       "newRule": "Event rule",
@@ -7955,7 +8052,7 @@
       "keepReminder": "Keep",
       "reminderChatUnavailable": "The chat for this reminder is no longer available.",
       "openReminderChatAria": "Open chat for “{{name}}”",
-      "whichWayTitle": "Which one to use when",
+      "whichWayTitle": "About the types",
       "whichWayNewTask": "New scheduled task",
       "whichWayNewRule": "New event rule",
       "whichWayNewWorkflow": "New workflow",
@@ -8357,10 +8454,10 @@
       "confirmToolBotServer": "From now on, {{name}} can use “{{server}}” without asking. What the tool itself marks as deleting still asks you.",
       "confirmService": "From now on, employees who may use this key can send to {{address}} ({{method}}) without asking. You can take it back anytime.",
       "approvedToast": "Approved. You will not be asked about this kind of thing again.",
-      "title": "Allowed without asking",
+      "title": "Permissions granted",
       "empty": "When you choose “Don't ask about this again” on an approval or turn off asking for a tool, it appears here so you can take it back anytime.",
-      "loading": "Loading what you allowed…",
-      "loadFailed": "Could not load what you allowed.",
+      "loading": "Loading permissions granted…",
+      "loadFailed": "Could not load the permissions granted.",
       "whoAll": "All employees",
       "whatWork": "Run commands and scripts in their own folder",
       "whatToolOne": "Use “{{tool}}” in “{{server}}”",
@@ -8376,7 +8473,7 @@
       "revokeAria": "Take back: {{who}} — {{what}}",
       "revokedToast": "Taken back. Pelago will ask you about this again.",
       "revokeFailed": "Could not take this back. Please try again.",
-      "employeeCountLink": "{{count}} allowed without asking"
+      "employeeCountLink": "{{count}} permissions granted"
     },
     "notifications": {
       "automationResult": {
@@ -8495,11 +8592,11 @@
     },
     "claims": {
       "listSeparator": ", ",
-      "missing": "Could not find the file it names: {{names}}",
-      "untouched": "This file was not changed during the task: {{names}}",
-      "toolsNotUsed": "{{names}} was not connected at the time and was not used",
-      "noWork": "There is no record of any actual work this time. Please check",
-      "allFailed": "None of the steps it tried worked this time. Please check"
+      "missing": "Files in the report were not found: {{names}}",
+      "untouched": "Not changed during the work: {{names}}",
+      "toolsNotUsed": "{{names}}: not connected during the work, not used",
+      "noWork": "No record of work, please check",
+      "allFailed": "No step of the work succeeded, please check"
     },
     "taskDone": {
       "title": "{{name}} finished: {{title}}",
@@ -8519,7 +8616,7 @@
       "notRunning": "{{name}} is not open. Open it and it connects by itself.",
       "otherWhy": "{{name}} does not work: {{why}}",
       "keyRefused": "{{name}} does not accept its key.",
-      "openSettings": "Open settings",
+      "openSettings": "Open tool",
       "signedIn": "You are signed in to {{name}}.",
       "netBlocked": "{{name}} is on this computer or in your private network. Turn on “Allow private / LAN network access” in its settings.",
       "noProgramWhy": "The program of {{name}} was not found on this computer: {{why}}",
@@ -8554,11 +8651,11 @@
       "emergencyStopUnreadable": "Paused because Pelago could not confirm whether automatic runs are stopped."
     },
     "outcome": {
-      "achieved": "Employee says done",
+      "achieved": "Done (employee report)",
       "nothingToDo": "Nothing to do",
-      "needsOwner": "Needs you",
+      "needsOwner": "Needs your action",
       "notSaid": "Not reported",
-      "needsOwnerBannerTitle": "Waiting on you today",
+      "needsOwnerBannerTitle": "Needs your action today",
       "externalRelayedNeeds": "Employee relayed from external content: {{needs}}"
     },
     "needsOwner": {
@@ -8576,9 +8673,9 @@
       "heading": "Today",
       "total": "{{count}} runs",
       "total_one": "{{count}} run",
-      "achieved": "{{count}} employee says done",
+      "achieved": "{{count}} done",
       "nothingToDo": "{{count}} nothing to do",
-      "needsOwner": "{{count}} needs you",
+      "needsOwner": "{{count}} need your action",
       "failed": "{{count}} failed",
       "notSaid": "{{count}} not reported",
       "cost": "Cost {{cost}}"
@@ -8655,20 +8752,21 @@
         "scheduled": "Scheduled",
         "event": "Event",
         "workflow": "Workflow",
-        "delegation": "Delegated"
+        "delegation": "Assigned"
       },
       "outcome": {
         "done": "Done",
         "nothingToDo": "Nothing to do",
-        "needsOwner": "Needs you",
+        "needsOwner": "Needs your action",
         "failed": "Failed",
-        "running": "Running",
+        "running": "In progress",
         "unspecified": "Not reported",
         "trial": "Trial run",
         "stopped": "Stopped",
         "skipped": "Did not run",
         "waitingHandle": "Waiting on {{name}}",
-        "waitingReview": "Waiting on {{name}} to review"
+        "waitingReview": "Waiting on {{name}} to review",
+        "answered": "Answered"
       },
       "durationUnknown": "—",
       "costUnknown": "Unknown",
@@ -8695,7 +8793,7 @@
         "7d": "Last 7 days",
         "30d": "Last 30 days"
       },
-      "quickNeedsYou": "Needs you",
+      "quickNeedsYou": "Needs your action",
       "quickFailed": "Failed",
       "filter": {
         "kind": "Type",
@@ -8712,9 +8810,9 @@
       "todayLabel": "Today",
       "summaryTotal": "Total {{count}}",
       "summaryDone": "Done {{count}}",
-      "summaryNeedsYou": "Needs you {{count}}",
+      "summaryNeedsYou": "Needs your action {{count}}",
       "summaryFailed": "Failed {{count}}",
-      "summaryRunning": "Running {{count}}",
+      "summaryRunning": "In progress {{count}}",
       "partialFailureHeading": "Some run records could not be loaded (other records are still shown):",
       "pausedReason": {
         "gateEscalated": "A check did not pass and needs your decision.",
@@ -8850,6 +8948,9 @@
     "antigravity": {
       "settingsLoadFailed": "Pelago couldn't load your Antigravity sign-in settings. Try again.",
       "settingsSaveFailed": "Pelago couldn't save your Antigravity sign-in settings. Try again."
+    },
+    "codex": {
+      "usageSignInSettingsMessage": "Open Settings → AI Provider Accounts to sign in."
     }
   },
   "terminal": {
@@ -8948,6 +9049,9 @@
         "installLockWaitGivesUp_other": "Waiting for another Pelago install in this distro to finish. If it doesn’t, Pelago stops waiting in about {{count}} minutes.",
         "installLockWaitHolderGone": "The other Pelago install in this distro stopped. Pelago takes over in a few seconds."
       }
+    },
+    "cardSlot": {
+      "needsYou": "Needs your action"
     }
   },
   "notifications": {
@@ -8974,12 +9078,12 @@
   "runtime": {
     "remoteServerPairingErrors": {
       "selfPairingCode": "This pairing code is for this Pelago itself. Generate the code on the other computer instead.",
-      "managedDeployment": "Pelago runs this server on an SSH host for you; its pairing cannot be replaced or removed here. To decommission it, run `pelago environment stop --environment <name> --yes` or use Settings > Pelago on your SSH hosts; for a host that is gone, run `pelago environment forget --environment <name> --yes`.",
+      "managedDeployment": "Pelago runs this server on an SSH host for you; its pairing cannot be replaced or removed here. To decommission it, run `pelago environment stop --environment <name> --yes` or use Settings > Remote Pelago Servers > Pelago on your SSH hosts; for a host that is gone, run `pelago environment forget --environment <name> --yes`.",
       "wslHostDeployment": "Pelago runs this server in a WSL distro for you; its pairing cannot be replaced or removed here. Remove the WSL host in Pelago, or run `pelago environment forget --environment <name> --yes` to remove it without contacting its distro.",
       "sshAccessChangePending": "This server's SSH access change didn't finish. Retry or cancel it under Settings > Remote Pelago Servers > SSH access for paired servers before replacing its pairing or removing it.",
       "sshAccessLinked": "Unlink this server's SSH access under Settings > Remote Pelago Servers > SSH access for paired servers before replacing its pairing or removing it.",
       "alreadyPairedWslHost": "This server is already paired as \"{{name}}\". Pelago manages it as a WSL host, so its pairing cannot be replaced here.",
-      "alreadyPairedManagedDeployment": "This server is already paired as \"{{name}}\". Pelago runs this server on an SSH host for you; its pairing cannot be replaced or removed here. To decommission it, run `pelago environment stop --environment <name> --yes` or use Settings > Pelago on your SSH hosts; for a host that is gone, run `pelago environment forget --environment <name> --yes`.",
+      "alreadyPairedManagedDeployment": "This server is already paired as \"{{name}}\". Pelago runs this server on an SSH host for you; its pairing cannot be replaced or removed here. To decommission it, run `pelago environment stop --environment <name> --yes` or use Settings > Remote Pelago Servers > Pelago on your SSH hosts; for a host that is gone, run `pelago environment forget --environment <name> --yes`.",
       "alreadyPairedSshAccessChangePending": "This server is already paired as \"{{name}}\". This server's SSH access change didn't finish. Retry or cancel it under Settings > Remote Pelago Servers > SSH access for paired servers before replacing its pairing or removing it.",
       "alreadyPairedSshAccessLinked": "This server is already paired as \"{{name}}\". Unlink this server's SSH access under Settings > Remote Pelago Servers > SSH access for paired servers before replacing its pairing or removing it.",
       "alreadyPairedAddAgain": "This server is already paired as \"{{name}}\". To update its connection, add it again under Settings > Remote Pelago Servers.",
@@ -8998,7 +9102,8 @@
     "loading": "Loading…"
   },
   "languages": {
-    "browseOnlineLabel": "View Pelago localization guide on GitHub (UCAS-ZTC/Pelago)"
+    "browseOnlineLabel": "View Pelago localization guide on GitHub (UCAS-ZTC/Pelago)",
+    "installedSwitchFailed": "Installed, but couldn’t switch language. Try again from Settings → Appearance → Language."
   },
   "profileState": {
     "startupFailure": {
@@ -9097,6 +9202,25 @@
     }
   },
   "activityInbox": {
-    "caughtUpDetail": "Employees waiting on you, tasks that need you, and finished work show up here. Work in progress stays on its cards."
+    "caughtUpDetail": "Employees waiting on you, tasks that need you, and finished work show up here. Work in progress stays on its cards.",
+    "itemNeedsYou": "Needs your action",
+    "statusAttention": "Needs your action"
+  },
+  "sourceControl": {
+    "textGeneration": {
+      "errors": {
+        "sourceControlAgentUnsupported": "Choose a supported Source Control AI agent for this action in Settings → Git & Source Control → Source control AI. Supported agents: {{agents}}, or Custom command.",
+        "chatNameAgentUnsupported": "Choose a supported chat name agent for this action in Settings → Chat UI -> Chat names. Supported agents: {{agents}}, or Custom command.",
+        "sourceControlCustomCommandEmpty": "Custom command is empty. Add one in Settings → Git & Source Control → Source control AI.",
+        "chatNameCustomCommandEmpty": "Custom command is empty. Add one in Settings → Chat UI -> Chat names.",
+        "planCustomCommandEmpty": "Custom command is empty. Add one in Settings → Git & Source Control → Source control AI."
+      },
+      "enableSourceControlAi": "Enable Source Control AI in Settings → Git & Source Control."
+    }
+  },
+  "remoteHostBrowserControl": {
+    "description": "Agents on this SSH host can open and use Pelago browser tabs in its workspaces. Tabs it controls show its name. You can change this in Settings → SSH Hosts.",
+    "disallowed": "{{host}} can no longer control browser tabs. Turn it back on in Settings → SSH Hosts.",
+    "failed": "Couldn’t stop {{host}}. Turn off its browser control in Settings → SSH Hosts."
   }
 }

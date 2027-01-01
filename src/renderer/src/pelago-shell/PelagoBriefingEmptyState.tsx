@@ -125,7 +125,7 @@ export function PelagoBriefingEmptyState({
       bullets: [
         t('pelago.briefing.capPipelinesBullet1', 'Each step can be checked and is redone if it does not pass'),
         t('pelago.briefing.capPipelinesBullet2', 'One finished job can start the next, and other programs on your computer can send notices'),
-        t('pelago.briefing.capPipelinesBullet3', 'Connect several model providers and see the cost of the last 7 days')
+        t('pelago.briefing.capPipelinesBullet3', 'Connect several model providers and see what they cost')
       ],
       cta: t('pelago.briefing.capPipelinesCta', 'See Workflows'),
       onClick: onOpenPipelines ?? onOpenBlueprints
