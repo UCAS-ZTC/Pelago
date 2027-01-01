@@ -1,5 +1,6 @@
 // The one place that knows where a chat line carries the report of a workflow run, and in what shape.
 import type { NativeChatTextBlock } from '../../../../shared/native-chat/native-chat-types'
+import { parseClaimsMark, type PelagoClaimsMark } from '../../../../shared/ztc-bots/pelago-claims-mark'
 import type { CountedTool } from '@/components/pelago-workflows/pelago-workflow-tool-use'
 
 /** Written by the host from the record of the run; no employee has a hand in it. */
@@ -15,6 +16,7 @@ export type WorkflowRunReport = {
   /** Full paths. */
   files: string[]
   toolsUsed: CountedTool[]
+  claimsMark?: PelagoClaimsMark | null
 }
 
 const OUTCOMES = ['completed', 'failed', 'canceled'] as const
@@ -58,6 +60,7 @@ export function workflowReportOf(block: NativeChatTextBlock): WorkflowRunReport 
     result: textOrNull(facts.get('result')),
     problem: textOrNull(facts.get('problem')),
     files: Array.isArray(files) ? files.filter(isText) : [],
-    toolsUsed: Array.isArray(tools) ? tools.filter(isCountedTool) : []
+    toolsUsed: Array.isArray(tools) ? tools.filter(isCountedTool) : [],
+    claimsMark: parseClaimsMark(facts.get('claimsMark'))
   }
 }

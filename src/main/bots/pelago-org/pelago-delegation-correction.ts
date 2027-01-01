@@ -1,6 +1,7 @@
 // An employee hands in again before its report was accepted: the new report takes the place of the old one, which stays
 // in the task's history. What already used the old one is told once; nothing is started a second time.
 import type { Bot } from '../../../shared/bot-types'
+import { CLAIMS_ASKED_KEY } from '../../../shared/ztc-bots/pelago-claims-mark'
 import type { PelagoDelegationRecord } from '../../../shared/ztc-bots/pelago-delegation-contract'
 import {
   countReportCorrections,
@@ -75,6 +76,8 @@ function reportContent(
     codeDeliveries: _codes,
     deliverableChecks: _checks,
     verification: _verification,
+    // Whether it was asked about is no word of the employee; a hint that is gone is a change.
+    [CLAIMS_ASKED_KEY]: _asked,
     ...own
   } = parseDelegationResultObject(resultJson)
   const facts = (ledger?.fileFacts ?? []).map(

@@ -26,6 +26,8 @@ import type {
   PelagoVerifiedArtifactSummary,
   ZtcEvidenceRef
 } from '../../../../shared/ztc-bots/pelago-verified-artifact-contract'
+import { CLAIMS_MARK_KEY, parseClaimsMark } from '../../../../shared/ztc-bots/pelago-claims-mark'
+import { PelagoClaimsMarkNote } from '../pelago-org/PelagoClaimsMarkNote'
 import { PelagoVerificationBadge } from '../pelago-evidence/PelagoEvidenceDrawer'
 import { PelagoUngroundedClaimList } from '../pelago-evidence/PelagoNumberDifferenceNote'
 import { PelagoWorkflowToolUses } from '../pelago-workflows/PelagoWorkflowToolUses'
@@ -304,6 +306,8 @@ export function PelagoRunStepTimeline({
                   </span>
                 </div>
               ) : null}
+
+              <PelagoClaimsMarkNote mark={parseClaimsMark(active.output?.[CLAIMS_MARK_KEY])} />
 
               {toolUses ? (
                 <PelagoWorkflowToolUses

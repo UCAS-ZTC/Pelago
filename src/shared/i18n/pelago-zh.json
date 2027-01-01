@@ -12082,6 +12082,14 @@
         "notStartedReason": "{{name}} 的对话没有启动（{{reason}}），还没看到这条消息。"
       }
     },
+    "claims": {
+      "listSeparator": "、",
+      "missing": "没有找到它说的文件：{{names}}",
+      "untouched": "这个文件在这次任务里没有改动过：{{names}}",
+      "toolsNotUsed": "{{names}} 当时还没连上，这次没有用到",
+      "noWork": "这次没有实际操作的记录，请核对",
+      "allFailed": "这次试过的操作都没有成功，请核对"
+    },
     "taskDone": {
       "title": "{{name}} 做好了：{{title}}",
       "open": "看结果"

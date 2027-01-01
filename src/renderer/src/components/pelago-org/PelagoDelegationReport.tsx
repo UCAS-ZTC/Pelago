@@ -7,9 +7,11 @@ import {
   MAIN_AGENT_ROUTING_SOURCE,
   type PelagoDelegationRecord
 } from '../../../../shared/ztc-bots/pelago-delegation-contract'
+import { claimsMarkOfResult } from '../../../../shared/ztc-bots/pelago-claims-mark'
 import type { ZtcEvidenceRef } from '../../../../shared/ztc-bots/pelago-verified-artifact-contract'
 import { isBotAgent } from '../../../../shared/bot-types'
 import { botAgentLabel } from '../bots/bot-presentation'
+import { PelagoClaimsMarkNote } from './PelagoClaimsMarkNote'
 import { PelagoCorrectedReportMark } from './PelagoCorrectedReportMark'
 import { PelagoDelegationDeliverablesStrip } from './PelagoDelegationDeliverablesStrip'
 import { formatLocalizedDelegationNote } from './pelago-delegation-localized-messages'
@@ -58,6 +60,9 @@ export function PelagoDelegationReport({
   return (
     <>
       <PelagoCorrectedReportMark item={item} expanded={expanded} canOpenLocalFile={canOpenLocalFile} />
+      <PelagoClaimsMarkNote
+        mark={item.status === 'submitted' || item.status === 'accepted' ? claimsMarkOfResult(item.resultJson) : null}
+      />
       {summary && expanded ? (
         <CommentMarkdown
           content={summary}

@@ -1,6 +1,7 @@
 // Block builders (progress, metrics, markdown) for Home Dashboard Executive Briefing Cards.
 import { basename } from 'node:path'
 import type { Bot } from '../../../shared/bot-types'
+import { claimsMarkHostWords, claimsMarkOfResult } from '../../../shared/ztc-bots/pelago-claims-mark'
 import type { PelagoDelegationRecord } from '../../../shared/ztc-bots/pelago-delegation-contract'
 import {
   delegationReportCorrection,
@@ -156,6 +157,10 @@ export function buildBriefingCardBlocks(args: {
       mdParts.push(
         `**${t(`Corrected · ${time}`, `已更正 · ${time}`, `已更正 · ${time}`)}**${correction.changeNote ? ` — ${escapeMdInline(scrub(correction.changeNote))}` : ''}`
       )
+    }
+    const claims = claimsMarkOfResult(root.resultJson)
+    if (claims) {
+      mdParts.push(claimsMarkHostWords(claims, locale).map((words) => `> ${escapeMdInline(scrub(words))}`).join('\n>\n'))
     }
     mdParts.push(clampBriefingText(note(root.summary), 1_800))
   } else if (

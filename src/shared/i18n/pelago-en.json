@@ -8452,6 +8452,14 @@
         "notStartedReason": "{{name}}'s chat did not start ({{reason}}), so this message has not been read yet."
       }
     },
+    "claims": {
+      "listSeparator": ", ",
+      "missing": "Could not find the file it names: {{names}}",
+      "untouched": "This file was not changed during the task: {{names}}",
+      "toolsNotUsed": "{{names}} was not connected at the time and was not used",
+      "noWork": "There is no record of any actual work this time. Please check",
+      "allFailed": "None of the steps it tried worked this time. Please check"
+    },
     "taskDone": {
       "title": "{{name}} finished: {{title}}",
       "open": "See result"

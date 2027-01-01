@@ -10,6 +10,7 @@ import type {
   AutomationRunOutputSnapshot,
   AutomationRunSetupSkippedReason
 } from '../../../shared/automations/history/automation-run'
+import type { PelagoClaimsMark } from '../../../shared/ztc-bots/pelago-claims-mark'
 import type { AutomationBotRunTarget } from '../bot-run-target'
 import type { AutomationRepoRunTarget } from '../ownership/run-target-resolution'
 import type { AutomationLaunchGate } from './automation-launch-gate'
@@ -49,6 +50,7 @@ export type AutomationLaunch = {
       deliverables?: AutomationRunDeliverable[] | null
       outcomeFollowupSent?: true
       outcomeFromExternalTrigger?: boolean
+      claimsMark?: PelagoClaimsMark | null
     } & AutomationRunFailureCodeFields
   >
 }

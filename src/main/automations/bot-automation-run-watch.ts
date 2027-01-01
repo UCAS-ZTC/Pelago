@@ -4,6 +4,7 @@ import type { AutomationRun } from '../../shared/automations/history/automation-
 import { automationRunFailure } from '../../shared/automations/history/automation-run-failure-copy'
 import type { AutomationRunOutcome } from '../../shared/automations/history/automation-run-outcome'
 import type { Bot } from '../../shared/bot-types'
+import type { PelagoClaimsMark } from '../../shared/ztc-bots/pelago-claims-mark'
 import type { BotRunCompletion } from '../bots/bot-run-results'
 import type { BotRunSend, BotTurnEnd, BotTurnWatch } from '../bots/bot-run-turn-watch'
 import { untilAborted } from '../pelago-tools/entrance/tool-result-turns'
@@ -99,6 +100,7 @@ export function runBotAutomationWatch(input: {
       deliverables?: { name: string; path: string }[]
       outcomeFollowupSent?: true
       outcomeFromExternalTrigger?: boolean
+      claimsMark?: PelagoClaimsMark
     }
   ) => Promise<BotRunCompletion>
   withdrawnError: () => string
@@ -144,6 +146,7 @@ export function runBotAutomationWatch(input: {
         sessions: input.sessions,
         watchFresh: input.watchFresh,
         gateOpen: input.gateOpen,
+        untilDone: (end, send) => endOfRunTurns(end, { ...input, send }, watchSignal),
         deliver: input.deliver
       })
     })
