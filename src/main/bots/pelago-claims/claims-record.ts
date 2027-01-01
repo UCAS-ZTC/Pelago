@@ -13,6 +13,8 @@ export type WorkRecord = {
   look: CouldHave
   /** What calls that were not refused said and got back, for finding a file's name in it. */
   said: string[]
+  /** What such calls were given, without what they got back. */
+  given: string[]
   /** What calls that only looked got back: names that stand in it were read, not made. */
   read: string[]
   /** Some of what was read is not kept in full: a name may stand in the rest. */
@@ -109,6 +111,7 @@ export class WorkRecordReader {
   private readonly calls = { change: { yes: 0, failed: 0 }, look: { yes: 0, failed: 0 } }
   private readonly record: Omit<WorkRecord, 'change' | 'look'> = {
     said: [],
+    given: [],
     read: [],
     readMore: false,
     folders: [],
@@ -197,7 +200,11 @@ export class WorkRecordReader {
       this.record.read.push(answer.toLowerCase())
       this.record.readMore ||= answer === '' || isCut(call.output)
     } else {
-      this.keep(`${textOf(call.input)}\n${answer.slice(0, MAX_LENGTH)}`)
+      const given = textOf(call.input)
+      this.keep(`${given}\n${answer.slice(0, MAX_LENGTH)}`)
+      if (this.record.given.length < MAX_SAID) {
+        this.record.given.push(given.toLowerCase())
+      }
     }
   }
 }
