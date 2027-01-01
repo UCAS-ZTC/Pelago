@@ -62,9 +62,19 @@ export function splitAsides(text: string): { said: string; asides: string } {
 /** It offers more, or asks how the result is liked. */
 const OFFER =
   /(?:\u9700\u8981|\u8981\u4e0d\u8981|\u8981|\u60f3\u8981|\u5e0c\u671b|\u662f\u5426)(?:\u6211|\u518d|\u7ee7\u7eed|\u7e7c\u7e8c|\u5e2e|\u5e6b|\u53e6|\u5176\u4ed6|\u522b\u7684|\u5225\u7684)|\u8fd8(?:\u6709|\u9700\u8981|\u8981)|\u9084(?:\u6709|\u9700\u8981|\u8981)|\u6ee1\u610f|\u6eff\u610f|\u53ef\u4ee5\u5417|\u53ef\u4ee5\u55ce|\u884c\u5417|\u884c\u55ce|\u5982\u4f55[?\uff1f]$|\u600e\u4e48\u6837|\u600e\u9ebc\u6a23|\b(?:would you like|do you want|want me to|shall i|should i|can i help|anything else|is (?:this|that) (?:ok|fine)|happy with)\b/i
-/** "I need to know the date. Which day is it?", from the first word on. */
+/** "I need to know the date." */
 const NEEDS_TO_KNOW =
-  /^(?:(?:\u8001\u677f|\u8001\u95c6|\u60a8\u597d|\u4f60\u597d)[\uff0c,\uff01!]?\s*)?\u6211(?:\u8fd8|\u9084)?\u9700\u8981(?:\u5148)?(?:\u77e5\u9053|\u786e\u8ba4|\u78ba\u8a8d|\u4e86\u89e3|\u660e\u786e|\u660e\u78ba)/
+  /^(?:(?:\u8001\u677f|\u8001\u95c6|\u60a8\u597d|\u4f60\u597d)[\uff0c,]?\s*)?\u6211(?:\u8fd8|\u9084)?\u9700\u8981(?:\u5148)?(?:\u5411\u60a8|\u5411\u4f60|\u548c\u60a8|\u8ddf\u60a8)?(?:\u77e5\u9053|\u786e\u8ba4|\u78ba\u8a8d|\u4e86\u89e3|\u660e\u786e|\u660e\u78ba)/
+/** "Understood, boss." */
+const IS_COURTESY =
+  /^(?:\u597d(?:\u7684)?|\u660e\u767d(?:\u4e86)?|\u6536\u5230(?:\u4e86)?|\u4e86\u89e3(?:\u4e86)?|\u77e5\u9053\u4e86|\u6ca1\u95ee\u9898|\u6c92\u554f\u984c|\u8001\u677f|\u8001\u95c6|[\u60a8\u4f60]\u597d|\u8c22\u8c22|\u8b1d\u8b1d|[\uff0c,\s])+$/
+/** Something was found out or is listed in the same breath, so it is not only a wish to know. */
+const TELLS_MORE = /\u5df2|\u8fc7|\u904e|[:\uff1a]/
+/** Nothing is said but courtesies, what it needs to know, and the question for it. */
+const onlyNeedsToKnow = (sentences: readonly string[]): boolean => {
+  const isNeed = (one: string): boolean => NEEDS_TO_KNOW.test(one) && one.length <= 50 && !TELLS_MORE.test(one)
+  return sentences.some(isNeed) && sentences.every((one) => isNeed(one) || IS_COURTESY.test(one) || /[?\uff1f]$/.test(one))
+}
 const ASKS_FIRST =
   /\u5148(?:\u95ee|\u554f|\u8bf7\u6559|\u8acb\u6559|\u8bf7\u793a|\u8acb\u793a|(?:\u8ddf|\u5411|\u548c|\u4e0e|\u8207)?(?:\u4f60|\u60a8|\u8001\u677f|\u8001\u95c6)?(?:\u786e\u8ba4|\u78ba\u8a8d|\u6838\u5b9e|\u6838\u5be6))|\b(?:ask|check with|confirm with) (?:you|the owner) (?:first|before)|\bbefore i (?:can )?(?:write|start|begin|go on|continue|finish|do)\b|\bi (?:first )?need to (?:know|ask|confirm)\b/i
 const IS_MISSING =
@@ -84,6 +94,6 @@ export function asksForWhatIsMissing(said: string, asides: string, sentences: re
     !OFFER.test(last) &&
     !HAS_RESULT.test(said) &&
     !DONE_WORK.test(said) &&
-    (NEEDS_TO_KNOW.test(said) || ASKS_FIRST.test(`${said}\n${asides}`) || IS_MISSING.test(said))
+    (onlyNeedsToKnow(sentences) || ASKS_FIRST.test(`${said}\n${asides}`) || IS_MISSING.test(said))
   )
 }
