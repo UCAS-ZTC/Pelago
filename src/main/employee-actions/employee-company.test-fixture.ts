@@ -179,11 +179,11 @@ export async function createCompanyBench() {
   }
 
   /** A command as the engine runs it: Pelago does it itself, or the engine asks, runs it and says that it ended. */
-  const run = async (engine: CompanyEngine, command: string, who: keyof typeof homes = 'alice') => {
+  const run = async (engine: CompanyEngine, command: string, who: keyof typeof homes = 'alice', cwd?: string) => {
     if (engine === 'Pelago Direct') {
-      return tool(engine, 'run_shell', { command }, who)
+      return tool(engine, 'run_shell', { command, ...(cwd === undefined ? {} : { cwd }) }, who)
     }
-    const action: EmployeeAction = { kind: 'command', command, cwd: homes[who] }
+    const action: EmployeeAction = { kind: 'command', command, cwd: cwd ?? homes[who] }
     const callId = `c${(calls += 1)}`
     const said = await desk.answer({
       sessionId: `chat-${who}`,
@@ -199,7 +199,7 @@ export async function createCompanyBench() {
     if (said.kind !== 'allow') {
       return { ran: false, text: said.kind === 'refuse' ? said.reason : said.kind }
     }
-    const { isError, text } = await runHere(command, homes[who])
+    const { isError, text } = await runHere(command, cwd ?? homes[who])
     desk.ended({
       sessionId: `chat-${who}`,
       turnId: `turn-${turn}`,

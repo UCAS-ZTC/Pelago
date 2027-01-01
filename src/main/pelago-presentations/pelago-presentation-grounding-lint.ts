@@ -6,6 +6,7 @@ import type {
   PelagoPresentationSpec
 } from '../../shared/pelago-presentations/pelago-presentation-types'
 import type { PelagoVerifiedArtifact } from '../../shared/ztc-bots/pelago-verified-artifact-contract'
+import { notInOwnersWords } from './pelago-presentation-owner-order'
 import {
   canonicalNumberKeys,
   extractSignificantNumbers,
@@ -26,6 +27,8 @@ export type GroundingLintContext = {
   artifacts?: readonly PelagoVerifiedArtifact[]
   sourceTexts?: readonly GroundingSourceCorpus[]
   strictGrounding?: boolean
+  /** What the owner himself wrote about this work. */
+  ownerWords?: readonly string[]
 }
 
 export type GroundingLintSummary = {
@@ -104,11 +107,7 @@ function buildGroundedCorpusIndex(ctx: GroundingLintContext): {
   const measured: MeasuredNumber[] = []
   const corpusTextsNormalized: string[] = []
 
-  const indexText = (text: string): void => {
-    if (!text) {
-      return
-    }
-    corpusTextsNormalized.push(normalizeForMatch(text))
+  const indexNumbers = (text: string): void => {
     for (const match of text.matchAll(NUMERIC_TOKEN_RE)) {
       for (const key of canonicalNumberKeys(match[0])) {
         groundedNumberKeys.add(key)
@@ -119,6 +118,14 @@ function buildGroundedCorpusIndex(ctx: GroundingLintContext): {
       }
     }
   }
+  const indexText = (text: string): void => {
+    if (text) {
+      corpusTextsNormalized.push(normalizeForMatch(text))
+      indexNumbers(text)
+    }
+  }
+  // A number of the owner's is grounded, but his words prove nothing about what a cited source says.
+  ctx.ownerWords?.forEach(indexNumbers)
 
   for (const artifact of ctx.artifacts ?? []) {
     artifactById.set(artifact.artifactId, artifact)
@@ -164,13 +171,18 @@ export function lintPresentationGrounding(
   for (const slide of spec.slides) {
     const contract = getPresentationLayoutContract(slide.layout)
     if (spec.design.requireCitations && contract.requiresCitation && slide.citations.length === 0) {
-      issues.push({
-        severity,
-        code: 'missing_citations',
-        message: `Slide "${slide.id}" (${slide.layout}) is missing mandatory source citations.`,
-        slideId: slide.id,
-        field: 'citations'
-      })
+      const owner = ctx.ownerWords ?? []
+      const outside = owner.length > 0 ? notInOwnersWords(slide, owner) : null
+      if (outside === null || outside.length > 0) {
+        const named = outside?.slice(0, 3).map((text) => `"${text.slice(0, 60)}"`).join(', ')
+        issues.push({
+          severity,
+          code: 'missing_citations',
+          message: `Slide "${slide.id}" (${slide.layout}) is missing mandatory source citations${named ? `: not in the owner's order: ${named}` : ''}.`,
+          slideId: slide.id,
+          field: 'citations'
+        })
+      }
     }
 
     for (const citation of slide.citations) {

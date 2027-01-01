@@ -77,7 +77,7 @@ export function clearOwnerNamedPlacesCache(): void {
   sessionCache.clear()
 }
 
-function messageTextOf(item: AgentJournalRenderItem): string {
+export function messageTextOf(item: AgentJournalRenderItem): string {
   if (item.body.kind !== 'message') {
     return ''
   }
@@ -98,7 +98,7 @@ function findSubmissionForItem(
 }
 
 /** True only when the journal proves the owner personally typed this message at the host desktop. */
-async function isVerifiedOwnerTypedMessage(
+export async function isVerifiedOwnerTypedMessage(
   item: AgentJournalRenderItem,
   submissions: readonly AgentJournalSubmission[],
   sends: ReturnType<typeof personSendsOf>,

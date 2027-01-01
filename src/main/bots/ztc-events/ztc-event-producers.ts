@@ -13,6 +13,7 @@ import {
   botTurnFailureText,
   isBotGroupMemberSession
 } from '../../../shared/bots/bot-group'
+import { botTurnLastWords } from '../../../shared/bots/bot-turn-last-words'
 import type { Repo } from '../../../shared/repository/repo-types'
 import type { AutomationService } from '../../automations/automation-service'
 import type { TurnEndedVerdict } from '../../native-chat/agent-session-wire/structured-agent-session-turn-context'
@@ -120,6 +121,7 @@ export function emitBotTurnEndedToZtcEvents(
   void Promise.resolve()
     .then(async () => {
       let assistantText: string | undefined
+      let turnText: string | undefined
       let userInitiated = false
       try {
         const host = await requireStructuredHost(runtime)
@@ -146,7 +148,8 @@ export function emitBotTurnEndedToZtcEvents(
             )
           : []
         const reply = botGroupCompletedReply(turnItems)
-        assistantText = reply?.full ?? reply?.text ?? undefined
+        turnText = reply?.full
+        assistantText = reply ? (botTurnLastWords(turnItems) ?? undefined) : undefined
         if (
           !assistantText &&
           (outcome !== 'success' ||
@@ -167,6 +170,7 @@ export function emitBotTurnEndedToZtcEvents(
         turnId,
         outcome,
         assistantText,
+        turnText,
         userInitiated
       })
     })

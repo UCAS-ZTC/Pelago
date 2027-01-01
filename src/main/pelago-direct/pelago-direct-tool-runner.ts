@@ -69,6 +69,7 @@ export type DirectToolRunContext = {
   initialBotId?: string | null
   undoFileChange?: PelagoDirectExecutionGovernanceBridge['undoFileChange']
   inspectSharedFileWrite?: PelagoDirectExecutionGovernanceBridge['inspectSharedFileWrite']
+  readOwnerOrder?: () => Promise<readonly string[]>
   exclusiveCreate?: boolean
   /** The command is a server that stays: no time limit, it ends with its signal. */
   staysOpen?: boolean
