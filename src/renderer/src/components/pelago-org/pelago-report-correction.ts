@@ -11,8 +11,8 @@ import {
 } from '../../../../shared/ztc-bots/pelago-delegation-correction'
 import type { ZtcCardAction } from '../../../../shared/ztc-cards/ztc-card-types'
 
-/** A list may put the new report under the pointer just before the click. */
-const UNDER_THE_CLICK_MS = 3_000
+/** A list may put the new report under the pointer just before the click. It shows it up to three seconds after it came. */
+const UNDER_THE_CLICK_MS = 6_000
 
 const told = new BoundedMap<string, true>({ maxEntries: 200 })
 
