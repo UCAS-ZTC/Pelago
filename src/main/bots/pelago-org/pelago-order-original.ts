@@ -1,7 +1,8 @@
 // What the owner asked for, set beside a result at the moment somebody judges it.
 //
 // A manager wrote "amounts by formula" where the owner had said "quantities, prices and amounts by formula", and then
-// checked the work against those own words. It passed on both levels, though each of them had the owner's words.
+// checked the work against those own words. It passed on both levels, though each of them had the owner's words. Shown
+// those words again, both wondered whether the quantities were meant too, and still passed it without a word.
 import { fenceQuotedText } from '../../../shared/quoted-text-fence'
 import type {
   PelagoDelegationRecord,
@@ -58,7 +59,7 @@ export async function askedForLines(
     )
     return [
       '',
-      'What the owner asked for, word for word. Judge by it, not only by how it was handed on: a point that got lost on the way still counts.',
+      'What the owner asked for, word for word. Judge by it, not only by how it was handed on. Where the result falls short of it, or you wonder what it means, do not let that pass in silence: have it put right, or say it openly when you pass the result on.',
       fenceQuotedText(text)
     ]
   } catch (error) {

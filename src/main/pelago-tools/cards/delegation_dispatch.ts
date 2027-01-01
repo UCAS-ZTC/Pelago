@@ -12,7 +12,7 @@ export const DELEGATION_DISPATCH_CARD = {
       'Dispatch a supervised directive downward to a subordinate or department (`dept:<Name>`). The order you work from goes along word for word, with its files. Pelago automatically tracks progress and wakes you upon completion, failure, or stall.',
     // Says what the property descriptions say that the short form leaves out.
     compactDescription:
-      'Hand work to an employee below you or `dept:<Name>`. The order you work from goes along word for word, with its files. `body`: what to achieve and why, with what you found out, decided or are unsure of; how to do it is theirs to judge. `after`: tasks (id or title) this one builds on; it begins by itself with their result and files, so hand out the whole chain at once. Parts of one matter: same `batch_id`, `expected_count`, `notify_policy: "batch_all"`. Pelago wakes you when it is done or stuck.',
+      'Hand work to an employee below you or `dept:<Name>`. The order you work from goes along word for word, with its files; do not write its requirements again, what you retell changes. `body`: what to achieve and why, with what you found out, decided or are unsure of; how to do it is theirs to judge. `after`: tasks (id or title) this one builds on; it begins by itself with their result and files, so hand out the whole chain at once. Parts of one matter: same `batch_id`, `expected_count`, `notify_policy: "batch_all"`. Pelago wakes you when it is done or stuck.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -24,7 +24,7 @@ export const DELEGATION_DISPATCH_CARD = {
         body: {
           type: 'string',
           description:
-            'What you want this employee to achieve and why, with what you found out, decided or are unsure of. How to do it is theirs to judge. They know who they are, their rules and how to report. As long or short as the matter needs.'
+            'What you want this employee to achieve and why, with what you found out, decided or are unsure of. Name their part of the order, do not write its requirements again: what you retell changes. How to do it is theirs to judge. They know who they are, their rules and how to report. As long or short as the matter needs.'
         },
         acceptance_criteria: {
           type: 'string',
