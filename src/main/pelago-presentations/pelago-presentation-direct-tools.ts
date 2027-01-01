@@ -110,20 +110,19 @@ export async function execDirectGeneratePresentation(
       isError: true
     }
   }
+  const ownerWords = (await ctx.readOwnerOrder?.()) ?? []
   const preflight = runPresentationPreflightWithSkipGrant({
     spec: parsedSpec.data,
     artifacts,
     sourceTexts,
     strictGrounding,
+    ownerWords,
     ctx
   })
-  const { effectiveSpec, preLint } = preflight
+  const { effectiveSpec, refusal } = preflight
   strictGrounding = preflight.strictGrounding
-  if (!preLint.valid) {
-    return {
-      text: `generate_presentation failed (preflight): Preflight linter blocked compilation with ${preLint.errors.length} error(s): ${preLint.errors.map((e) => `[${e.code}] ${e.message}`).join('; ')}`,
-      isError: true
-    }
+  if (refusal) {
+    return { text: `generate_presentation failed (preflight): ${refusal}`, isError: true }
   }
 
   let resolvedMedia
@@ -148,7 +147,7 @@ export async function execDirectGeneratePresentation(
 
   const pipeline = await compileAndVerifyPresentation({
     rawSpec: effectiveSpec,
-    grounding: { artifacts, sourceTexts, strictGrounding },
+    grounding: { artifacts, sourceTexts, strictGrounding, ownerWords },
     resolvedMediaBySlideId: resolvedMedia,
     runVisualQa,
     maxRepairPasses,
@@ -264,7 +263,7 @@ export async function execDirectVerifyPresentation(
         maxBulletsPerSlide: 12,
         maxWordsPerSlide: 300
       }),
-      { artifacts, sourceTexts, strictGrounding: true }
+      { artifacts, sourceTexts, ownerWords: (await ctx.readOwnerOrder?.()) ?? [], strictGrounding: true }
     )
     const numErrors = lint.errors.filter((e) => e.code === 'ungrounded_number')
     preview = {

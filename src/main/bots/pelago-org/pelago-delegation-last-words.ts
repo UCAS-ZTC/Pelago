@@ -1,5 +1,6 @@
 // Whether the last words of a turn are no result: they only ask, or say what the employee is going to do.
 import { isCallAsText } from '../pelago-claims/claims-call-as-text'
+import { asksForWhatIsMissing, splitAsides } from './pelago-delegation-last-words-asides'
 
 const SENTENCE_END = /[\n\u3002\uff01!\uff1b;]+|(?<=[?\uff1f])|\.(?=\s|$)/
 /** "Once you answer I will go on and report the result." Waiting alone is not enough: a finished draft may wait for a yes. */
@@ -24,11 +25,16 @@ const sentencesOf = (text: string): string[] =>
 const isAny = (patterns: readonly RegExp[], text: string): boolean => patterns.some((pattern) => pattern.test(text))
 
 /** True when the last paragraph does nothing but ask or say what will be done, the whole text is one question, or it is
- *  a patch or a call that was written down and not made. */
+ *  a patch or a call that was written down and not made. Remarks, notes and closings behind it change nothing. */
 export function onlyAsksOrAnnounces(text: string): boolean {
   if (isCallAsText(text)) {
     return true
   }
+  const { said, asides } = splitAsides(text)
+  return asksOrAnnounces(text) || (asides !== '' && asksOrAnnounces(said)) || asksForWhatIsMissing(said, asides, sentencesOf(said))
+}
+
+function asksOrAnnounces(text: string): boolean {
   const last = sentencesOf(text.trim().split(/\n\s*\n/).at(-1) ?? '')
   const all = sentencesOf(text)
   if (last.length === 0) {

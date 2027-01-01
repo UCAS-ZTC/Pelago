@@ -58,6 +58,11 @@ if (role === 'writer') {
     const past = [...pastOf(id), text]
     writeFileSync(join(folder, `${id}.json`), JSON.stringify(past))
     note('prompt', { id, text, ...(process.env.STAND_IN_SERVICE ? { service: process.env.STAND_IN_SERVICE } : {}) })
+    // `[[says ...]]` is the answer itself, written as in a web address.
+    const words = /\[\[says ([^\]]+)\]\]/.exec(text)?.[1]
+    if (words) {
+      return decodeURIComponent(words)
+    }
     return process.env.STAND_IN_SERVICE ? `done by ${process.env.STAND_IN_MODEL}` : `answer ${past.length}`
   }
   const opened = (event, id) => {
@@ -98,6 +103,12 @@ if (role === 'writer') {
         child.on('close', (code) => ended({ output, code }))
       }
     }))
+  /** `[[steps]]`: talk, a command, talk, a changed file, and then a result in two messages, the first of two paragraphs. */
+  const STEPS = {
+    first: 'Let me create the page.',
+    second: 'The file is empty, I write it again.',
+    result: ['The page is done.\n\nIt has one title.', 'Nothing else was changed.']
+  }
   let interrupt = null
   const textOf = (blocks) => blocks.map((block) => block.text ?? '').join('\n')
   let turns = 0
@@ -143,6 +154,19 @@ if (role === 'writer') {
           say({ jsonrpc: '2.0', method: 'session/update', params: { sessionId: params.sessionId, update: fields } })
         const speak = (words) =>
           update({ sessionUpdate: 'agent_message_chunk', messageId: `m-${randomUUID()}`, content: { type: 'text', text: words } })
+        if (order.includes('[[steps]]')) {
+          const step = (toolCallId, kind, content) => {
+            const call = { toolCallId, title: toolCallId, kind, ...(kind === 'execute' ? { rawInput: { command: 'echo ok' } } : {}) }
+            update({ sessionUpdate: 'tool_call', status: 'in_progress', ...call })
+            update({ sessionUpdate: 'tool_call_update', status: 'completed', ...call, content: [content] })
+          }
+          speak(STEPS.first)
+          step('step-1', 'execute', { type: 'content', content: { type: 'text', text: 'ok' } })
+          speak(STEPS.second)
+          step('step-2', 'edit', { type: 'diff', path: join(folder, 'page.html'), oldText: '', newText: 'hi' })
+          STEPS.result.forEach(speak)
+          return reply({ stopReason: 'end_turn' })
+        }
         const command = commandIn(order)
         if (command) {
           const toolCallId = `c-${Date.now()}`
@@ -211,6 +235,24 @@ if (role === 'writer') {
             tell('turn/completed', { turn: { id: turnId, status: 'interrupted' } })
           }
           return undefined
+        }
+        if (order.includes('[[steps]]')) {
+          const step = (item, done = {}) => {
+            tell('item/started', { turnId, item: { ...item, ...(done.status ? { status: 'inProgress' } : {}) } })
+            tell('item/completed', { turnId, item: { ...item, ...done } })
+          }
+          const speak = (words, n) => step({ type: 'agentMessage', id: `s${n}-${turnId}`, text: words })
+          const change = { path: join(folder, 'page.html'), kind: { type: 'add' }, diff: 'hi' }
+          speak(STEPS.first, 1)
+          step(
+            { type: 'commandExecution', id: `c-${turnId}`, command: 'echo ok', cwd: folder, commandActions: [] },
+            { status: 'completed', exitCode: 0, aggregatedOutput: 'ok' }
+          )
+          speak(STEPS.second, 2)
+          step({ type: 'fileChange', id: `f-${turnId}`, changes: [change] }, { status: 'completed' })
+          STEPS.result.forEach((words, n) => speak(words, n + 3))
+          tell('thread/status/changed', { status: { type: 'idle' } })
+          return tell('turn/completed', { turn: { id: turnId, status: 'completed' } })
         }
         const command = commandIn(order)
         if (command) {

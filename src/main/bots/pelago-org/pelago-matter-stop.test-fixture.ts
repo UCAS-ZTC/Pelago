@@ -25,6 +25,7 @@ import { clearExecutionApprovalWaitersForTests } from './pelago-exec-approval-re
 import type { PelagoSupervisorDeps } from './pelago-delegation-supervisor-types'
 import { clearMatterRequestGrantsForTests } from './pelago-matter-request-grants'
 import { PelagoOrgHost } from './pelago-org-host'
+import { emitBotTurnEndedToZtcEvents } from '../ztc-events/ztc-event-producers'
 import { clearStoppedTaskChatsForTests } from './pelago-stopped-task-chats'
 
 export { eventually }
@@ -51,7 +52,16 @@ async function openStandInModel(folder: string): Promise<void> {
     const page = /\[\[shows (\d+)\]\]/.exec(order)?.[1]
     // `[[slow cups]]` is waited for only a moment.
     const [, how, waits] = /\[\[(runs|slow) ([\w.-]+)\]\]/.exec(order) ?? []
-    const command = page
+    // `[[steps]]`: talk before each of two commands, then the result, as the stand-in engines do it.
+    const parts = ir.messages.flatMap((message) => message.parts)
+    const steps = parts.some((part) => part.kind === 'text' && part.text.includes('[[steps]]'))
+      ? parts.filter((part) => part.kind === 'tool_result').length
+      : null
+    const words = /\[\[says ([^\]]+)\]\]/.exec(order)?.[1]
+    const talk = steps === null ? decodeURIComponent(words ?? 'answer') : ['Let me create the page.', 'The file is empty, I write it again.'][steps] ?? 'The page is done.\n\nIt has one title.\nNothing else was changed.'
+    const command = steps !== null
+      ? steps < 2 ? `echo step-${steps}` : undefined
+      : page
       ? `python3 -m http.server ${page} --bind 127.0.0.1`
       : waits
         ? `"${process.execPath}" "${ENGINE}" waiter "${folder}" ${waits}`
@@ -62,6 +72,11 @@ async function openStandInModel(folder: string): Promise<void> {
       protocol: 'openai-chat',
       events: (async function* () {
         if (command) {
+          if (steps !== null) {
+            yield { kind: 'block_start', blockKey: 'a', blockKind: 'text' } as const
+            yield { kind: 'block_delta', blockKey: 'a', deltaType: 'text', text: talk } as const
+            yield { kind: 'block_stop', blockKey: 'a' } as const
+          }
           const callId = `call_${randomUUID().slice(0, 8)}`
           yield { kind: 'block_start', blockKey: 't', blockKind: 'tool_call', callId, name: 'run_shell' } as const
           yield { kind: 'block_delta', blockKey: 't', deltaType: 'tool_args', text: JSON.stringify({ command, ...(how === 'slow' ? { timeout_ms: 500 } : how ? { timeout_ms: 300_000 } : {}) }) } as never
@@ -70,7 +85,7 @@ async function openStandInModel(folder: string): Promise<void> {
           return
         }
         yield { kind: 'block_start', blockKey: 'a', blockKind: 'text' } as const
-        yield { kind: 'block_delta', blockKey: 'a', deltaType: 'text', text: 'answer' } as const
+        yield { kind: 'block_delta', blockKey: 'a', deltaType: 'text', text: talk } as const
         yield { kind: 'block_stop', blockKey: 'a' } as const
         yield buildStreamEndEvent('end_turn', NO_USAGE, 0)
       })(),
@@ -79,11 +94,13 @@ async function openStandInModel(folder: string): Promise<void> {
   })
 }
 
-export async function openMatterCompany(agent: StandInAgent) {
+/** `endsAsInApp`: the app itself tells of the end of a turn, with what its own chat record says. */
+export async function openMatterCompany(agent: StandInAgent, { endsAsInApp = false }: { endsAsInApp?: boolean } = {}) {
   const employee = (id: string, name: string, managerBotId: string, role: 'lead' | 'member'): Bot =>
     makeTestBot({ id, name, folderWorkspaceId: `fw-${id}`, agent, chatSessionId: randomUUID(), org: { role, managerBotId } })
   const c = await openFinishedJobCompany({
     isRealTime: true,
+    ...(endsAsInApp ? { hostHooks: () => ({}) } : {}),
     employees: [
       employee('nora', 'Nora', 'chief', 'lead'),
       employee('ben', 'Ben', 'nora', 'lead'),
@@ -146,9 +163,9 @@ export async function openMatterCompany(agent: StandInAgent) {
     id: 'org',
     emit: (event) => {
       if (event.type === 'completion') {
-        const { sessionId, outcome } = event.completion
+        const { sessionId, turnId, outcome } = event.completion
         void eventually(() => expect(c.orgStore.findLatestDelegationBySession(sessionId)).toBeTruthy(), 2_000)
-          .then(() => orgHost.onBotTurnFinished({ botId: c.botOf(sessionId).id, sessionId, outcome, assistantText: 'Done.' }))
+          .then(() => endsAsInApp ? emitBotTurnEndedToZtcEvents(runtime, sessionId, turnId, { outcome }) : orgHost.onBotTurnFinished({ botId: c.botOf(sessionId).id, sessionId, outcome, assistantText: 'Done.' }))
           .catch(() => undefined)
       }
     }

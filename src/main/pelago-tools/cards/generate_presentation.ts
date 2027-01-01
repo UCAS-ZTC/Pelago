@@ -8,7 +8,7 @@ export const GENERATE_PRESENTATION_CARD = {
   group: 'presentation' as const,
   model: {
     description:
-      'Compile an enterprise, source-grounded PowerPoint (.pptx) presentation using the 4-layer Pelago Presentations pipeline (Design Contract -> 0-Token Preflight & Numeric Grounding Linter -> Pure-Node OOXML Compiler -> Vision-LLM Pixel-Level QA >=85 with bounded auto-repair). Every non-cover slide should include citations referencing verified artifacts or source files.',
+      'Compile an enterprise, source-grounded PowerPoint (.pptx) presentation using the 4-layer Pelago Presentations pipeline (Design Contract -> 0-Token Preflight & Numeric Grounding Linter -> Pure-Node OOXML Compiler -> Vision-LLM Pixel-Level QA >=85 with bounded auto-repair). Facts that are not in the owner\'s order need citations of the document or page they come from.',
     compactDescription: null,
     inputSchema: {
       type: 'object',

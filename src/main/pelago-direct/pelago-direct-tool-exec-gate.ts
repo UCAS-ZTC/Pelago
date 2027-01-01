@@ -8,7 +8,7 @@ import { isDirectFileChangeTool } from './pelago-direct-file-write-tools'
 import { classifyExecutionGovernanceGate } from './pelago-direct-governance-policy'
 import { shellSheet } from './pelago-direct-governance-shell-proposal'
 import { judgeOwnPageLook } from './pelago-direct-own-page'
-import { resolveSandboxedDirPath } from './pelago-direct-path-sandbox'
+import { resolveShellFolder } from './pelago-direct-registered-git-exec'
 import { unrunnableDeleteReason } from './pelago-direct-powershell-delete'
 import { pickDirectReadScope } from './pelago-direct-plain-read'
 import { isRestorablePlainDelete } from './pelago-direct-matter-scope'
@@ -196,7 +196,7 @@ export async function evaluateExecutionGovernanceGate(
     const unrunnable = unrunnableDeleteReason(readDirectArgStr(parsedArgs, 'command'), ctx.platform ?? process.platform)
     if (unrunnable) { return { kind: 'deny', reason: unrunnable } }
     // A folder the command may not run in fails anyway, so say it before asking the owner.
-    const folderError = await resolveSandboxedDirPath(ctx.launchDirectory, shellCwd).then(
+    const folderError = await resolveShellFolder(shellCwd, ctx).then(
       () => null,
       (error: unknown) => (error instanceof Error ? error.message : 'Invalid working folder.')
     )

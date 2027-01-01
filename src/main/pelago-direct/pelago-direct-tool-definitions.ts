@@ -167,7 +167,7 @@ export const PELAGO_DIRECT_TOOLS: readonly ModelFabricIrTool[] = [
       properties: {
         command: { type: 'string', description: 'Shell command string to execute.' },
         purpose: { type: 'string', description: 'One short sentence in the language of the user: what this command does for them and why it is needed, without technical words. Whoever is asked to approve the command reads it first.' },
-        cwd: { type: 'string', description: 'Optional relative working subdirectory.' },
+        cwd: { type: 'string', description: 'Optional working folder: a subfolder of your own, or the full path of a shared deliverables folder you may write in.' },
         timeout_ms: { type: 'integer', description: 'How long to wait for it here, in ms (default 30000, max 300000). In an employee\'s chat a command that takes longer is not ended: it runs on in the background and its outcome comes into the chat by itself. Elsewhere it is ended then.' }
       },
       required: ['command', 'purpose']

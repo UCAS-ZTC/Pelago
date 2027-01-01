@@ -232,6 +232,7 @@ export async function dispatchDirectSandboxedToolCall(args: {
       vaultSecrets: liveCtx.secrets,
       undoFileChange: liveCtx.pelagoDirectCollab?.executionGovernance?.undoFileChange,
       inspectSharedFileWrite: bindSharedFileWriteInspector(liveCtx.pelagoDirectCollab?.executionGovernance),
+      readOwnerOrder: async () => (liveCtx.actsForOwner ? await liveCtx.pelagoDirectCollab?.readOwnerOrder?.(liveCtx.sessionId).catch(() => []) : undefined) ?? [],
       ...(pinnedVaultApproval ? { pinnedVaultApproval } : {}),
       ...(pinnedBrowserTarget ? { pinnedBrowserTarget } : {}),
       ...(scriptPins?.length ? { scriptPins } : {})

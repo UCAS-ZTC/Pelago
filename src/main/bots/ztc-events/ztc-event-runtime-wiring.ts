@@ -218,12 +218,13 @@ export class ZtcEventsHost {
     )
   }
 
-  /** Emits `bot.turn.completed` or `bot.turn.failed` with 3-tier structured return extraction. */
-  onBotTurnFinished(input: { botId: string; sessionId: string; turnId: string; outcome: string; assistantText?: string; userInitiated?: boolean }): void {
+  /** Emits `bot.turn.completed` or `bot.turn.failed` with 3-tier structured return extraction: `assistantText` is what
+   *  was said last and stands for the result, `turnText` all that was said, where a result block may stand earlier. */
+  onBotTurnFinished(input: { botId: string; sessionId: string; turnId: string; outcome: string; assistantText?: string; turnText?: string; userInitiated?: boolean }): void {
     // Only true failures emit `bot.turn.failed` (never owner `/stop` cancellation or superseded turns).
     const failed = input.outcome === 'failure'
     const explicit = this.engine.takeExplicitReturn(input.sessionId, 'turn')
-    const fenced = explicit ? null : extractZtcStructuredResult(input.assistantText)
+    const fenced = explicit ? null : (extractZtcStructuredResult(input.assistantText) ?? extractZtcStructuredResult(input.turnText))
     const mergedResult = {
       outcome: input.outcome, ok: !failed, ...turnFailureResult(failed, input),
       outputPreview: startOfReply(input.assistantText ?? ''),
