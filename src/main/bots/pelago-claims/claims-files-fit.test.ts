@@ -113,6 +113,18 @@ describe('a limit in plain words', () => {
     expect(length('\u901a\u77e5', '\u6b63\u6587 100 \u5b57\u4ee5\u5185\n\u5168\u6587 200 \u5b57\u4ee5\u5185')).toBeNull()
   })
 
+  it('holds for the thing in its own phrase, when one sentence asks for several', () => {
+    const body = '\u8981\u7269\u54c1\u6e05\u5355\uff08Excel\uff09\u3001\u5f53\u5929\u6d41\u7a0b\u8868\uff08Word\uff0c\u4e00\u9875\uff09\u3001100 \u5b57\u4ee5\u5185\u7684\u901a\u77e5\u3002'
+    const schedule = '\u6d41\u7a0b\u8868.docx'
+    const notice = 'notice.docx \u62a5\u540d\u901a\u77e5'
+    for (const names of [[schedule, notice], [schedule], [notice]]) {
+      expect(names.map((name) => lengthLimitFor(order('', body), name, names)?.atMost ?? null)).toEqual(names.map((name) => (name === notice ? 100 : null)))
+      expect(names.map((name) => pageLimitFor(order('', body), name, names)?.atMost ?? null)).toEqual(names.map((name) => (name === schedule ? 1 : null)))
+    }
+    const script = '\u4e3b\u6301\u4eba\u4e32\u8bcd.docx'
+    expect(pageLimitFor(order('', '\u64b0\u5199\u4e3b\u6301\u4eba\u4e32\u8bcd\uff0c\u5f62\u6210\u4e00\u9875 Word \u6587\u6863'), script, [script])?.atMost).toBe(1)
+  })
+
   it('is not taken from the point about somebody else\u2019s piece', () => {
     const script = '\u8bfb\u4e66\u65e5\u6d3b\u52a8_\u4e3b\u6301\u4eba\u4e32\u8bcd.docx'
     expect(lengthLimitFor(notices.TWO_PIECES, script, [script])).toBeNull()

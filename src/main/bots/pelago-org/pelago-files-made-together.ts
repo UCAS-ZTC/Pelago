@@ -13,10 +13,42 @@ const CHANGES_READ = 200
 /** What an employee keeps for itself is no part of a job. */
 const OWN_RECORDS = new Set(['agents.md', 'claude.md', 'soul.md', 'memory.md', 'bot.json'])
 
-type Change = PelagoExecFileAfterSnapshot & { canonicalPath: string }
+export type FileChange = PelagoExecFileAfterSnapshot & { canonicalPath: string; at: number }
 
 /** Chat and turn with what was named there last, so that the same words do not stand under every edit. */
 const named = new BoundedMap<string, string>({ maxEntries: 500 })
+
+/** Chats whose files Pelago itself has just looked into, with the turn in which the employee puts right what it found. */
+const lookedInto = new BoundedMap<string, { turnId: string | null }>({ maxEntries: 200 })
+
+/** The next turn of this chat was told what is off in these files: no need to name the others under every edit. */
+export const noteFilesLookedInto = (sessionId: string): void => void lookedInto.set(sessionId, { turnId: null })
+
+function wasLookedInto(sessionId: string, turnId: string): boolean {
+  const look = lookedInto.get(sessionId)
+  if (!look || (look.turnId !== null && look.turnId !== turnId)) {
+    lookedInto.delete(sessionId)
+    return false
+  }
+  look.turnId = turnId
+  return true
+}
+
+/** What an employee changed in one chat, newest first. */
+export async function fileChangesInChat(
+  org: Pick<PelagoOrgRemote, 'listFileAuditsBy'>,
+  botId: string,
+  sessionId: string
+): Promise<FileChange[]> {
+  return (await org.listFileAuditsBy(botId, CHANGES_READ)).flatMap((record): FileChange[] => {
+    const change = decodeFileAuditSnapshots(record)
+    return change?.after.sessionId && sameSession(change.after.sessionId, sessionId)
+      ? [{ ...change.after, canonicalPath: change.canonicalPath, at: record.createdAt }]
+      : []
+  })
+}
+
+export const isOwnRecord = (path: string): boolean => OWN_RECORDS.has(basename(path).toLowerCase())
 
 /** Null: the file is new in this turn, was made alone, or everything made with it was changed too. */
 export async function filesMadeTogetherNote(
@@ -24,24 +56,22 @@ export async function filesMadeTogetherNote(
   input: { botId: string; sessionId: string; turnId: string; path: string }
 ): Promise<string | null> {
   const { botId, sessionId, turnId, path } = input
-  const changes = (await org.listFileAuditsBy(botId, CHANGES_READ)).flatMap((record): Change[] => {
-    const change = decodeFileAuditSnapshots(record)
-    return change?.after.sessionId && sameSession(change.after.sessionId, sessionId)
-      ? [{ ...change.after, canonicalPath: change.canonicalPath }]
-      : []
-  })
-  const isThis = (change: Change): boolean => sameNormalizedPath(change.canonicalPath, path)
+  if (wasLookedInto(sessionId, turnId)) {
+    return null
+  }
+  const changes = await fileChangesInChat(org, botId, sessionId)
+  const isThis = (change: FileChange): boolean => sameNormalizedPath(change.canonicalPath, path)
   const earlierTurns = new Set(
     changes.filter((change) => isThis(change) && change.turnId !== turnId).map((change) => change.turnId)
   )
-  const untouched: Change[] = []
+  const untouched: FileChange[] = []
   for (const change of changes) {
-    const isSame = (other: Change): boolean => sameNormalizedPath(other.canonicalPath, change.canonicalPath)
+    const isSame = (other: FileChange): boolean => sameNormalizedPath(other.canonicalPath, change.canonicalPath)
     if (
       change.turnId &&
       earlierTurns.has(change.turnId) &&
       !isThis(change) &&
-      !OWN_RECORDS.has(basename(change.canonicalPath).toLowerCase()) &&
+      !isOwnRecord(change.canonicalPath) &&
       !untouched.some(isSame) &&
       !changes.some((other) => other.turnId === turnId && isSame(other)) &&
       (await lstat(change.canonicalPath).catch(() => null))?.isFile()

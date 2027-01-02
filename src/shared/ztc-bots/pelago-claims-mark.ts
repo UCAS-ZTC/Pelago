@@ -7,7 +7,7 @@ import type { MessageTranslate } from './pelago-message-translate'
 /** A file that was handed in and does not fit the plain words of the order, or holds words that are no part of it. */
 export type PelagoUnfitFile = {
   readonly name: string
-  readonly what: 'length' | 'pages' | 'formulas' | 'slip' | 'note'
+  readonly what: 'length' | 'pages' | 'formulas' | 'slip' | 'note' | 'number' | 'pieces'
   /** What was counted, and the most the order allows. */
   readonly has?: number
   readonly wants?: number
@@ -15,7 +15,8 @@ export type PelagoUnfitFile = {
   readonly unit?: 'characters' | 'words'
   /** Of a formula that is off: where. */
   readonly cells?: string
-  /** How the order says it; of a note, how it begins; of a formula, what is off. */
+  /** How the order says it; of a note, how it begins; of a formula, what is off; of an old number, where it stands; of
+   *  missing pieces, what was asked for. */
   readonly words: string
 }
 
@@ -35,7 +36,7 @@ export type PelagoClaimsMark = {
 const UnfitFileSchema = lazyZodSchema(() =>
   z.object({
     name: z.string(),
-    what: z.enum(['length', 'pages', 'formulas', 'slip', 'note']),
+    what: z.enum(['length', 'pages', 'formulas', 'slip', 'note', 'number', 'pieces']),
     has: z.number().optional(),
     wants: z.number().optional(),
     unit: z.enum(['characters', 'words']).optional(),
@@ -138,6 +139,10 @@ function unfitWords(t: MessageTranslate, { name, what, has = 0, wants = 0, unit,
       return t('pelago.claims.noFormulas', '{{name}}: formulas asked for, none in the table', { name })
     case 'slip':
       return t('pelago.claims.formulaSlip', '{{name}}: formulas to check, {{cells}}', { name, cells })
+    case 'number':
+      return t('pelago.claims.oldNumber', '{{name}}: still says "{{words}}", now {{wants}}', { name, words, wants })
+    case 'pieces':
+      return t('pelago.claims.piecesMissing', 'Asked for: {{words}}. Files so far: {{has}}', { words, has })
     case 'note':
       return t('pelago.claims.noteInFile', '{{name}}: contains a working note, "{{words}}"', { name, words })
   }
@@ -181,6 +186,8 @@ export const CLAIMS_HOST_WORDS: Readonly<Record<'zh' | 'zh-Hant', Readonly<Recor
     'pelago.claims.tooManyPages': '{{name}}：{{has}} 页，要求不超过 {{wants}} 页',
     'pelago.claims.noFormulas': '{{name}}：要求使用公式，表格中没有公式',
     'pelago.claims.formulaSlip': '{{name}}：公式疑点 {{cells}}',
+    'pelago.claims.oldNumber': '{{name}}：仍写“{{words}}”，现为 {{wants}}',
+    'pelago.claims.piecesMissing': '要求{{words}}，目前文件 {{has}} 个',
     'pelago.claims.noteInFile': '{{name}}：文件中留有制作说明“{{words}}”',
     'pelago.claims.noWork': '无操作记录，请核对',
     'pelago.claims.allFailed': '操作均未成功，请核对'
@@ -195,6 +202,8 @@ export const CLAIMS_HOST_WORDS: Readonly<Record<'zh' | 'zh-Hant', Readonly<Recor
     'pelago.claims.tooManyPages': '{{name}}：{{has}} 頁，要求不超過 {{wants}} 頁',
     'pelago.claims.noFormulas': '{{name}}：要求使用公式，表格中沒有公式',
     'pelago.claims.formulaSlip': '{{name}}：公式疑點 {{cells}}',
+    'pelago.claims.oldNumber': '{{name}}：仍寫「{{words}}」，現為 {{wants}}',
+    'pelago.claims.piecesMissing': '要求{{words}}，目前檔案 {{has}} 個',
     'pelago.claims.noteInFile': '{{name}}：檔案中留有製作說明「{{words}}」',
     'pelago.claims.noWork': '無操作記錄，請核對',
     'pelago.claims.allFailed': '操作均未成功，請核對'
@@ -208,7 +217,7 @@ export function claimsMarkHostWords(mark: PelagoClaimsMark, locale: HostLocale):
   }, mark)
 }
 
-function unfitFact({ name, what, has = 0, unit, words }: PelagoUnfitFile): string {
+function unfitFact({ name, what, has = 0, wants = 0, unit, words }: PelagoUnfitFile): string {
   switch (what) {
     case 'length':
       return unit === 'words'
@@ -218,6 +227,10 @@ function unfitFact({ name, what, has = 0, unit, words }: PelagoUnfitFile): strin
       return `${name} has ${has} pages; the order says "${words}".`
     case 'formulas':
       return `${name} holds no formula, only typed-in numbers; the order says "${words}".`
+    case 'number':
+      return `${name} still says "${words}"; your owner said ${wants} last.`
+    case 'pieces':
+      return `Your owner asked for "${words}" to use; as files there are only ${has}: ${name}.`
     case 'slip':
       return `In ${name}, formulas seem off: ${words}.`
     case 'note':

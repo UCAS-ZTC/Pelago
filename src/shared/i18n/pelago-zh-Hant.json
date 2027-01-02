@@ -12261,6 +12261,8 @@
       "tooManyPages": "{{name}}：{{has}} 頁，要求不超過 {{wants}} 頁",
       "noFormulas": "{{name}}：要求使用公式，表格中沒有公式",
       "formulaSlip": "{{name}}：公式疑點 {{cells}}",
+      "oldNumber": "{{name}}：仍寫「{{words}}」，現為 {{wants}}",
+      "piecesMissing": "要求{{words}}，目前檔案 {{has}} 個",
       "noteInFile": "{{name}}：檔案中留有製作說明「{{words}}」",
       "noWork": "無操作記錄，請核對",
       "allFailed": "操作均未成功，請核對"

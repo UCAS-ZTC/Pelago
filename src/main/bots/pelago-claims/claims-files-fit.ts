@@ -24,18 +24,36 @@ const pagesOf = ({ docx, pptx, pdfPages }: PelagoDeliverableFileFact): number | 
   docx ? (docx.pagesSource === 'estimated' ? undefined : docx.pagesCount) : (pptx?.slideCount ?? pdfPages)
 
 /** Only what does not fit, and only what nobody can read two ways. */
-export function filesThatDoNotFit(order: OrderWords, facts: readonly PelagoDeliverableFileFact[]): PelagoUnfitFile[] {
+export function filesThatDoNotFit(
+  /** One order, or what the owner said one after the other, newest first: the newest word on a thing counts. */
+  said: OrderWords | readonly OrderWords[],
+  facts: readonly PelagoDeliverableFileFact[]
+): PelagoUnfitFile[] {
+  const orders = 'body' in said ? [said] : said
+  const newest = <Limit>(read: (order: OrderWords) => Limit | null): Limit | null => {
+    for (const order of orders) {
+      const limit = read(order)
+      if (limit !== null) {
+        return limit
+      }
+    }
+    return null
+  }
+  /** A file called `notice.txt` is known by its title. */
+  const nameOf = ({ name, text }: PelagoDeliverableFileFact): string =>
+    /\p{Script=Han}/u.test(name) ? name : `${name} ${text?.title ?? ''}`.trim()
   const namesWhere = (has: (fact: PelagoDeliverableFileFact) => unknown): string[] =>
-    facts.filter((fact) => Boolean(has(fact))).map(({ name }) => name)
+    facts.filter((fact) => Boolean(has(fact))).map(nameOf)
   const texts = namesWhere(({ text }) => text)
   const paged = namesWhere(({ docx, pptx, pdfPages }) => docx ?? pptx ?? pdfPages)
   const tables = namesWhere(({ xlsx }) => xlsx)
-  const formulas = formulasAskedFor(order)
+  const formulas = newest(formulasAskedFor)
   return facts.flatMap((fact): PelagoUnfitFile[] => {
     const { name, text, xlsx } = fact
-    const length = text ? lengthLimitFor(order, name, texts) : null
+    const known = nameOf(fact)
+    const length = text ? newest((order) => lengthLimitFor(order, known, texts)) : null
     const counted = text && length ? lengthOf(text, length) : 0
-    const limit = paged.includes(name) ? pageLimitFor(order, name, paged) : null
+    const limit = paged.includes(known) ? newest((order) => pageLimitFor(order, known, paged)) : null
     const pages = pagesOf(fact)
     return [
       ...(length && counted > length.atMost
@@ -50,7 +68,7 @@ export function filesThatDoNotFit(order: OrderWords, facts: readonly PelagoDeliv
       ...(xlsx?.slips?.length
         ? [{ name, what: 'slip' as const, cells: xlsx.slips.map(({ cells }) => cells).join(', '), words: xlsx.slips.map(({ words }) => words).join('; ') }]
         : []),
-      ...(text?.note && !wantsCountInFile(order) ? [{ name, what: 'note' as const, words: text.note }] : [])
+      ...(text?.note && !orders.some(wantsCountInFile) ? [{ name, what: 'note' as const, words: text.note }] : [])
     ]
   })
 }
