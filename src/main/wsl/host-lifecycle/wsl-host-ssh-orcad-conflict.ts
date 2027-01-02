@@ -1,4 +1,5 @@
-/** R25: refuse WSL Add if a known paired server shares the distro orcad's public E2EE key; otherwise one install gets two desktop owners. Other desktops and data dirs outside ~/.orca are unobservable; C4 admission still guards them. */
+/** R25: refuse WSL Add if a known paired server shares the distro orcad's public E2EE key; otherwise one install gets two desktop owners. Other desktops and data dirs outside the home's own are unobservable; C4 admission still guards them. */
+import { REMOTE_HOST_DATA_DIR_NAME } from '../../../shared/app-lifecycle/pelago-data-places'
 import { errorMessage } from '../../../shared/errors/error-message'
 import { listEnvironments } from '../../../shared/remote-runtime/host-store/runtime-environment-store'
 import { E2EE_KEYPAIR_FILENAME } from '../../../shared/remote-runtime/host-store/runtime-e2ee-keypair-file'
@@ -17,7 +18,7 @@ export const ORCAD_PUBLIC_KEY_SED = `sed -n 's/.*"publicKeyB64"[[:space:]]*:[[:s
 /** `home`'s orcad public key; the private key never leaves the distro. */
 export function orcadPublicKeyCommand(home: string): string {
   // The redirect feeds sed, never head: head would print the file's raw first line.
-  return `${ORCAD_PUBLIC_KEY_SED} < "${home}/.orca/${E2EE_KEYPAIR_FILENAME}" 2>/dev/null | head -n 1`
+  return `${ORCAD_PUBLIC_KEY_SED} < "${home}/${REMOTE_HOST_DATA_DIR_NAME}/${E2EE_KEYPAIR_FILENAME}" 2>/dev/null | head -n 1`
 }
 
 const READ_PUBLIC_KEY = orcadPublicKeyCommand('$HOME')

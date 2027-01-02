@@ -2,6 +2,10 @@ import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { readFileSync, statSync } from 'node:fs'
 import {
+  pelagoUserDataFolder,
+  toCurrentPelagoPath
+} from '../../../main/data-places/data-places-in-force'
+import {
   findTransport,
   getRuntimeMetadataPath,
   type RuntimeMetadata
@@ -90,7 +94,8 @@ export function getDefaultUserDataPath(
   homeDir = homedir()
 ): string {
   if (process.env.ORCA_USER_DATA_PATH) {
-    return process.env.ORCA_USER_DATA_PATH
+    // A tool entry or an old terminal may still name the folder from before a move.
+    return toCurrentPelagoPath(process.env.ORCA_USER_DATA_PATH)
   }
   // Fail closed inside structured/employee subprocesses so clearing ORCA_USER_DATA_PATH cannot
   // silently fall back to the owner's profile metadata and impersonate the human CLI.
@@ -119,7 +124,7 @@ export function getPlatformUserDataPath(
         'APPDATA is not set, so the Pelago runtime metadata path cannot be resolved.'
       )
     }
-    return join(appData, 'orca')
+    return pelagoUserDataFolder(appData, 'orca')
   }
   // Match Electron’s packaged userData path.
   return join(process.env.XDG_CONFIG_HOME || join(homeDir, '.config'), 'orca')

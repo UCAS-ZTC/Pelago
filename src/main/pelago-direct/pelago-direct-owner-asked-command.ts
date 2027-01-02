@@ -1,6 +1,7 @@
 // A plain command that is no work in the employee's own folder and that nobody can judge from outside: `terraform plan`,
 // `gh secret set`, `git config --global`. The owner is asked once, under the kind of matter it comes nearest to.
 import { posix } from 'node:path'
+import { withoutPelagoDataDir } from '../../shared/app-lifecycle/pelago-data-places'
 import type {
   PelagoApprovalBoundary,
   PelagoBoundaryActionKind
@@ -27,8 +28,8 @@ const SHOWS_KEY_RE =
 export function showsKey(line: string): boolean {
   const isDatabaseWork = /^sqlite3\s/i.test(line)
   const namesKey = (word: string): boolean => {
-    // Whose folder it is under `.orca` is judged by its place, not by that name.
-    const path = word.replace(/(?:^|\/)\.orca(?=\/|$)/gi, '')
+    // Whose folder it is in Pelago's data folder is judged by its place, not by that name.
+    const path = withoutPelagoDataDir(word)
     return isDatabaseWork && isOrdinaryDatabaseName(posix.basename(path))
       ? false
       : isSensitiveWorkspaceSecretPath(path)

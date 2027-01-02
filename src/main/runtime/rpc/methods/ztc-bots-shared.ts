@@ -1,4 +1,4 @@
-// RPC methods for ~/.orca/bots/_shared (global shared instructions, defaults, memory, and topics).
+// RPC methods for ~/.pelago/bots/_shared (global shared instructions, defaults, memory, and topics).
 import { parseBotMemoryFacts } from '../../../../shared/bot-memory-lines'
 import { runKeyedSerializedOperation } from '../../../../shared/concurrency/keyed-serialized-operations'
 import {

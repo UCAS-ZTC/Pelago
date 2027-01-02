@@ -1,5 +1,6 @@
 // Single-source-of-truth declarative tool registry for Pelago Direct built-in & collaboration tools (R1-19).
 import { posix } from 'node:path'
+import { isPelagoDataDirName } from '../../shared/app-lifecycle/pelago-data-places'
 import {
   BUILTIN_DIRECT_TOOL_DESCRIPTORS,
   type DirectToolAccessKind,
@@ -71,7 +72,7 @@ const SAFE_ENV_TEMPLATE_NAMES = new Set(['.env.example', '.env.sample', '.env.te
 const SENSITIVE_GIT_SUBPATHS = new Set(['config', 'credentials', 'hooks', 'fetch_head', 'info', 'modules'])
 const SENSITIVE_SECRET_NAMES = new Set([
   '.env', '.envrc', '.npmrc', '.pypirc', '.netrc', '.pgpass', '.gitconfig', '.git-credentials',
-  '.orca', '.ssh', '.aws', '.kube', '.docker', '.gnupg',
+  '.ssh', '.aws', '.kube', '.docker', '.gnupg',
   'credentials', 'auth.json', 'bot-tool-credentials.json', 'orca-runtime.json',
   'pelago-model-providers.json', 'pelago-web-search-config.json', 'ztc-local-webhook.json'
 ])
@@ -99,7 +100,7 @@ function normalizeSegmentForSensitivity(seg: string): string {
   return lower.replace(/[. ]+$/, '')
 }
 
-/** Unified workspace sensitive-credential path classifier (canonicalizes traversal segments; blocks `.env*` except templates, keys, `.orca`, `.git/config`, `.git/FETCH_HEAD`, DBs). */
+/** Unified workspace sensitive-credential path classifier (canonicalizes traversal segments; blocks `.env*` except templates, keys, Pelago's data folders, `.git/config`, `.git/FETCH_HEAD`, DBs). */
 export function isSensitiveWorkspaceSecretPath(relPath: string): boolean {
   const normalized = canonicalizeRelPathForSensitivity(relPath)
   if (!normalized) { return false }
@@ -119,6 +120,7 @@ export function isSensitiveWorkspaceSecretPath(relPath: string): boolean {
     }
     if (
       SENSITIVE_SECRET_NAMES.has(seg) ||
+      isPelagoDataDirName(seg) ||
       SENSITIVE_SECRET_PREFIXES.some((p) => seg.startsWith(p)) ||
       SENSITIVE_SECRET_EXTS.some((ext) => seg.endsWith(ext))
     ) {

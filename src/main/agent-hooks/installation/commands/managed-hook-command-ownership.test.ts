@@ -172,19 +172,21 @@ describe('createManagedCommandMatcher ownership across Orca hook builders', () =
     ).toBe(true)
 
     const matchesClaude = createManagedCommandMatcher('claude-hook.sh')
-    expect(matchesClaude(wrapRuntimeHomeHookCommand('claude-hook'))).toBe(true)
-    expect(
-      matchesClaude(wrapRuntimeHomeHookCommand('claude-hook', { neutralJsonWhenMissing: true }))
-    ).toBe(true)
-    expect(
-      matchesClaude(
-        wrapRuntimeHomeHookCommand('claude-hook', {
-          neutralJsonWhenMissing: true,
-          posixExecDrain: false
-        })
+    // Written before a move or after it: an entry that is not recognised would run beside the new one.
+    for (const dataDirName of ['.orca', '.pelago']) {
+      for (const options of [
+        {},
+        { neutralJsonWhenMissing: true },
+        { neutralJsonWhenMissing: true, posixExecDrain: false }
+      ]) {
+        const command = wrapRuntimeHomeHookCommand('claude-hook', { dataDirName, ...options })
+        expect(matchesClaude(command), command).toBe(true)
+        expect(matchesClaude(command.replaceAll(dataDirName, '.other'))).toBe(false)
+      }
+      expect(matchesClaude(wrapRuntimeHomePosixHookCommand('claude-hook', { dataDirName }))).toBe(
+        true
       )
-    ).toBe(true)
-    expect(matchesClaude(wrapRuntimeHomePosixHookCommand('claude-hook'))).toBe(true)
+    }
 
     const matchesAntigravity = createManagedCommandMatcher('antigravity-hook.sh')
     const agyInner = wrapPosixHookCommand(

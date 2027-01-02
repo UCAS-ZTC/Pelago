@@ -1,5 +1,6 @@
 // Sandboxed `list_files` and `grep` tools backed by bundled ripgrep and @orca/process-host.
 import { runProcess } from '@orca/process-host'
+import { PELAGO_DATA_DIR_GLOBS } from '../../shared/app-lifecycle/pelago-data-places'
 import { bundledRipgrepCommand } from '../ripgrep/bundled-ripgrep-path'
 import { spawnBundledRipgrep } from '../ripgrep/bundled-ripgrep-spawn'
 import { runBundledRipgrepTextSearch } from '../ripgrep/bundled-ripgrep-text-search'
@@ -46,7 +47,8 @@ export type DirectSearchToolContext = RegisteredProjectScope & {
 }
 
 const LOCAL_SECRET_SEARCH_EXCLUDE_PATTERN =
-  '.env,.envrc,.npmrc,.netrc,.pypirc,.pgpass,.gitconfig,.git-credentials,.git/**,.orca/**,' +
+  '.env,.envrc,.npmrc,.netrc,.pypirc,.pgpass,.gitconfig,.git-credentials,.git/**,' +
+  `${PELAGO_DATA_DIR_GLOBS.map((name) => `${name}/**`).join(',')},` +
   '.ssh/**,.aws/**,.kube/**,.docker/**,.gnupg/**,id_rsa*,id_ed25519*,id_ecdsa*,id_dsa*,' +
   'bot-tool-credentials*,pelago-*-keys*,pelago-credential-vault*,*.pem,*.key,*.p12,*.pfx,' +
   '*.p8,*.ppk,*.kdbx,*.jks,*.keystore,*.sqlite,*.sqlite3,*.sqlite-wal,*.sqlite-shm,*.db,*.enc,*.enc.bak'

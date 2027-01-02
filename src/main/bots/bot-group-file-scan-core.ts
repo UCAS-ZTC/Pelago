@@ -3,6 +3,7 @@ import type { Stats } from 'node:fs'
 import { lstat } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { dirname, isAbsolute, join, parse, posix, resolve } from 'node:path'
+import { PELAGO_DATA_DIR_NAMES } from '../../shared/app-lifecycle/pelago-data-places'
 import type { BotGroupSharedFileEntry, BotGroupSharedFileZone } from '../../shared/bots/bot-group'
 import { openDirectory, type DirectoryHandle } from '../../shared/open-directory'
 import { isDescendantOrEqual } from '../filesystem/local-file-io/filesystem-path-containment'
@@ -17,7 +18,12 @@ export const DEFAULT_FILE_LIMIT = 50
 export const MAX_FILE_LIMIT = 200
 export const MTIME_TOLERANCE_MS = 1_000
 
-const IGNORED_DIRECTORY_NAMES = new Set(['node_modules', '__pycache__', '.git', '.orca'])
+const IGNORED_DIRECTORY_NAMES = new Set([
+  'node_modules',
+  '__pycache__',
+  '.git',
+  ...PELAGO_DATA_DIR_NAMES
+])
 const EXTRA_SENSITIVE_FILE_NAMES = new Set([
   'credentials.json',
   'credentials.yml',

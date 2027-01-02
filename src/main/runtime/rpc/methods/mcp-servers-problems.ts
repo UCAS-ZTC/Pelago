@@ -1,5 +1,6 @@
 // Host-list MCP problem resolution with safe local validation fallback for pure Pelago Direct hosts.
 import { join } from 'node:path'
+import { employeeDataDir } from '../../../data-places/inner-data-dirs'
 import type { BotToolProblem } from '../../../../shared/bot-tools'
 import {
   botToolProblems,
@@ -77,7 +78,7 @@ export async function resolveHostMcpServerProblems({
   const folderSpec: BotToolsFolder = {
     botId: MCP_HOST_LIST_RELAY_OWNER,
     folder,
-    signInFolder: join(folder, '.orca', 'sign-in'),
+    signInFolder: join(employeeDataDir(folder), 'sign-in'),
     otherBotFolders: []
   }
   const primaryAgent = requestedAgent ?? 'claude'

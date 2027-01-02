@@ -1,5 +1,6 @@
 // Async confined source-file reader for Pelago Verified Artifacts (zero sync fs, UNC/ADS/symlink/TOCTOU safe).
 import { basename, isAbsolute, relative, resolve } from 'node:path'
+import { toCurrentPelagoPath } from '../../data-places/data-places-in-force'
 import { folderWorkspaceKey } from '../../../shared/workspace/identity/workspace-scope'
 import {
   INLINE_TEXT_SOURCE_LABEL,
@@ -100,7 +101,7 @@ export async function resolveArtifactSourceInput(args: {
     callerBotFolder,
     includeSharedBrain = true
   } = args
-  const normalizedFilePath = filePath?.trim() ? filePath : undefined
+  const normalizedFilePath = filePath?.trim() ? toCurrentPelagoPath(filePath) : undefined
   const normalizedText = text?.trim() ? text : undefined
   if (normalizedFilePath && normalizedText) {
     throw new Error('Pass either `filePath` or `text`, not both.')

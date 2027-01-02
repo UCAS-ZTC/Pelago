@@ -1,4 +1,5 @@
 import type { SFTPWrapper } from 'ssh2'
+import { REMOTE_HOST_DATA_DIR_NAME } from '../../shared/app-lifecycle/pelago-data-places'
 import type {
   AgentHookInstallState,
   AgentHookInstallStatus
@@ -171,7 +172,7 @@ export class DevinHookService {
     // Remote hook scripts use POSIX syntax regardless of the local platform.
     const remoteConfigPath = getDevinRemoteConfigPath(remoteHome)
     const remoteScriptFileName = getDevinPosixManagedScriptFileName()
-    const remoteScriptPath = `${remoteHome.replace(/\/$/, '')}/.orca/agent-hooks/${remoteScriptFileName}`
+    const remoteScriptPath = `${remoteHome.replace(/\/$/, '')}/${REMOTE_HOST_DATA_DIR_NAME}/agent-hooks/${remoteScriptFileName}`
     try {
       const body = await readTextFileRemote(sftp, remoteConfigPath)
       const config =

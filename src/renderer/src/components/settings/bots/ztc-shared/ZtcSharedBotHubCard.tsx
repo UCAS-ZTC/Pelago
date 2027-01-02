@@ -1,4 +1,4 @@
-// Unified Shared Bot Hub (~/.orca/bots/_shared): the pages under "Policies & Knowledge", and models and tools.
+// Unified Shared Bot Hub (~/.pelago/bots/_shared): the pages under "Policies & Knowledge", and models and tools.
 import React, { Suspense, useMemo, useState } from 'react'
 import { Loader2 } from 'lucide-react'
 import { lazyWithPreload } from '@/app-shell/startup/lazy-with-retry'

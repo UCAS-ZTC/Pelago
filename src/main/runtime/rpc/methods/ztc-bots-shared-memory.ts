@@ -1,4 +1,4 @@
-// Governed RPC methods for `~/.orca/bots/_shared/MEMORY.md` (`bots.shared.memory.*`).
+// Governed RPC methods for `~/.pelago/bots/_shared/MEMORY.md` (`bots.shared.memory.*`).
 import { parseBotMemoryFacts } from '../../../../shared/bot-memory-lines'
 import {
   ZTC_SHARED_MEMORY_BOT_ID, ZtcSharedEmptyParams, ZtcSharedMemoryAddParams,

@@ -95,7 +95,7 @@ export const PELAGO_ORG_COMMAND_SPECS: CommandSpec[] = [
   },
   {
     path: ['bot', 'dept', 'memory-get'],
-    summary: 'Read a department shared MEMORY.md (~/.orca/bots/_departments/<deptId>/MEMORY.md)',
+    summary: 'Read a department shared MEMORY.md (bots/_departments/<deptId>/MEMORY.md)',
     usage: 'pelago bot dept memory-get --dept <name|id> [--json]',
     allowedFlags: [...GLOBAL_FLAGS, 'dept']
   },

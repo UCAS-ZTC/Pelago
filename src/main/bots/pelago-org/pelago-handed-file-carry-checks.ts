@@ -1,6 +1,7 @@
 // Security guards, read-scope fallback, and formatting helpers for handed-over work auto-carry.
 import { lstat } from 'node:fs/promises'
 import { basename, isAbsolute, relative, resolve } from 'node:path'
+import { toCurrentPelagoPath } from '../../data-places/data-places-in-force'
 import type { Bot } from '../../../shared/bot-types'
 import {
   PELAGO_DELEGATION_MAX_SHARED_FILE_BYTES,
@@ -48,7 +49,7 @@ function isProtectedIdentityOrMemoryRel(rel: string): boolean {
   return Boolean(cleaned && PROTECTED_IDENTITY_MEMORY_RE.test(cleaned))
 }
 
-/** Checks workspace secret patterns without false-triggering on the `.orca/bots/<folder>/` host prefix. */
+/** Checks workspace secret patterns without false-triggering on the `.pelago/bots/<folder>/` host prefix. */
 export function isSensitiveCarryTargetPath(
   absPath: string,
   botsRoot?: string | null,
@@ -220,7 +221,7 @@ export async function resolveOwnerAbsoluteSource(
   | { ok: true; targetPath: string; canonicalKey: string; sizeBytes: number }
   | { ok: false; reason: string; isDir?: boolean }
 > {
-  const norm = normalizeForPlatformFs(rawPath)
+  const norm = toCurrentPelagoPath(normalizeForPlatformFs(rawPath))
   try { assertCleanRawPath(norm) } catch { return { ok: false, reason: 'invalid file path' } }
   if (/^[\\/]{2}/.test(norm) || !isAbsolute(norm)) {
     return { ok: false, reason: 'sender cannot read this path' }

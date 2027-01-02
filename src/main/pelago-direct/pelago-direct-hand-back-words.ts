@@ -1,6 +1,11 @@
 // What an employee reads when a step was not run and nobody was asked about it: which part could not be told, and
 // how to write it so that it runs. The same table serves every engine.
 import { posix } from 'node:path'
+import {
+  isBelowPelagoDataDir,
+  namesPelagoDataDir,
+  withoutPelagoDataDir
+} from '../../shared/app-lifecycle/pelago-data-places'
 import { isPathWithinFolderCaseAware } from '../bots/pelago-registered-project-filter'
 import type { ExecutionApprovalRequestInput } from './pelago-direct-exec-approval-request'
 import { meantPelagoCommands } from './pelago-cli-command-catalog'
@@ -94,14 +99,12 @@ function outsideWord(commands: readonly ShellCommand[], scope: DirectReadScope):
 }
 
 function placeReason(word: string, scope: DirectReadScope): Reason {
-  const isKey = isSensitiveWorkspaceSecretPath(
-    word.replaceAll('\\', '/').replace(/(?:^|\/)\.orca(?=\/|$)/gi, '')
-  )
+  const isKey = isSensitiveWorkspaceSecretPath(withoutPelagoDataDir(word.replaceAll('\\', '/')))
   if (UNKNOWN_PLACE_RE.test(word) && !isKey) {
     const what = `Where \`${cut(word)}\` leads is known only while it runs.`
     return { what, how: 'Write the full path instead.' }
   }
-  if (isKey || !/[\\/]\.orca(?:[\\/]|$)/i.test(word)) {
+  if (isKey || !namesPelagoDataDir(word)) {
     return PASSWORDS
   }
   const shared = sharedReadFolders(scope)[0]
@@ -268,7 +271,7 @@ function reasonOf(command: string, scope: DirectReadScope, cwd: string | undefin
   const outside = outsideWord(commands, scope)
   const place =
     protectedWord(commands, scope, cwd) ??
-    (outside && /[\\/]\.orca[\\/]/i.test(outside) ? outside : null)
+    (outside && isBelowPelagoDataDir(outside) ? outside : null)
   return (
     firstRow(TABLE, look) ??
     (place === null ? firstRow(TABLE_AFTER_PLACES, look)! : placeReason(place, scope))

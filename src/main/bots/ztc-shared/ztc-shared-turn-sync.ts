@@ -110,7 +110,7 @@ async function resolvePendingBaselines(entry: SharedSessionGiven, useMem: boolea
 }
 
 /**
- * Tracks what each running bot session last received of ~/.orca/bots/_shared and its department
+ * Tracks what each running bot session last received of ~/.pelago/bots/_shared and its department
  * charter/memory so edits by the owner or another bot hot-reload on the very next turn without restarting.
  */
 export function createZtcSharedTurnTracker(

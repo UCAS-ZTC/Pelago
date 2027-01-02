@@ -198,7 +198,7 @@ export async function defaultLoadDirectMcpLaunchServers(args: {
   const digests: Record<string, string> = {}
   const takenNames = new Set<string>()
 
-  // 1. Bot-private MCP servers from `<botFolder>/.orca/bot-tools.json` (take precedence on name collision).
+  // 1. Bot-private MCP servers from `<botFolder>/.pelago/bot-tools.json` (take precedence on name collision).
   if (args.bot?.folder) {
     const botSnapshot = await readBotToolsSnapshot(botHomeFolder(args.bot)).catch(() => null)
     if (botSnapshot) {

@@ -2,7 +2,13 @@
 import { mkdir, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { basename, dirname, join } from 'node:path'
+import { pelagoHomeFolder } from '../data-places/data-places-in-force'
 import { getAppEnvironment } from '../../shared/app-lifecycle/app-environment'
+import {
+  PELAGO_DATA_DIR_NAMES,
+  PELAGO_USER_DATA_DIR_NAMES,
+  isMachineDataDirName
+} from '../../shared/app-lifecycle/pelago-data-places'
 import { BOT_MEMORY_SEED_INTRO } from '../../shared/bot-memory-lines'
 import type { Bot } from '../../shared/bot-types'
 import { starterSoul } from '../../shared/bot-soul'
@@ -90,27 +96,25 @@ export type BotsRootPaths = {
   xdgDataHome?: string
 }
 
-// A shared-home SSH server's per-machine data root, `~/.orca-<machine key prefix>`.
-const MACHINE_DATA_ROOT = /^\.orca-[a-f0-9]{8}$/u
-
-/** The hidden Bots project group's folder: `~/.orca/bots` for every profile a real setup runs on
- *  (desktop, shared dev, orcad's defaults, shared-home servers), `<userData>/bots` for any other
- *  data folder, so isolated runs never write into the real setup. */
+/** The hidden Bots project group's folder: `bots` in the home's data folder for every profile a real
+ *  setup runs on (desktop, shared dev, orcad's defaults, shared-home servers), `<userData>/bots` for
+ *  any other data folder, so isolated runs never write into the real setup. Both names of the app's
+ *  folder are known whichever pair is in force: an unknown one would show an empty company. */
 export function botsRootFolder(paths: BotsRootPaths = currentBotsRootPaths()): string {
   // Case-folded: app.setName can recase a default profile's path on case-insensitive disks.
   const comparable = (path: string) => normalizeRuntimePathForComparison(path).toLowerCase()
   const userData = comparable(paths.userData)
   const standardProfiles = [
-    join(paths.appData, 'orca'),
+    ...Object.values(PELAGO_USER_DATA_DIR_NAMES).map((name) => join(paths.appData, name)),
     join(paths.appData, 'orca-dev'),
-    join(paths.home, '.orca'),
+    ...PELAGO_DATA_DIR_NAMES.map((name) => join(paths.home, name)),
     ...(paths.xdgDataHome ? [join(paths.xdgDataHome, 'Orca')] : [])
   ].map(comparable)
   const machineDataRoot =
     comparable(dirname(paths.userData)) === comparable(paths.home) &&
-    MACHINE_DATA_ROOT.test(basename(userData))
+    isMachineDataDirName(basename(userData))
   return standardProfiles.includes(userData) || machineDataRoot
-    ? join(paths.home, '.orca', 'bots')
+    ? join(pelagoHomeFolder(paths.home), 'bots')
     : join(paths.userData, 'bots')
 }
 

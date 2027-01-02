@@ -10020,7 +10020,7 @@
           "05f5c5ab50": "Ajan yanıt bekliyor"
         },
         "OpenAiTranscriptionKeyDialog": {
-          "d246b2bdb3": "Yerel çalışma zamanı anahtarları, mevcut olduğunda Electron şifreli depolama kullanılarak ~/.orca içinde saklanır.",
+          "d246b2bdb3": "Anahtarlar bu bilgisayarda saklanır; sistem destekliyorsa şifrelenir.",
           "c3380e4ca5": "sk-...",
           "2f797018f0": "API anahtarı yapılandırıldı",
           "07ed3e512e": "Ses, yalnızca bir OpenAI konuşma modeli seçildiğinde OpenAI'ye gönderilir.",
@@ -10631,7 +10631,7 @@
           "25b0004fbf": "Terminal etkin",
           "781cb74d22": "Terminal bölmelerinden çalışır.",
           "cb02e00202": "Terminal",
-          "d8c988dab4": "~/.orca/keybindings.json",
+          "d8c988dab4": "keybindings.json",
           "shortcutUnavailable": "Kısayol artık kullanılamıyor.",
           "9a3a3ca03d": "Klavye Kısayolları"
         },
@@ -12376,7 +12376,7 @@
         },
         "repository": {
           "search": {
-            "bc7e504b8e": ".orca/issue-command",
+            "bc7e504b8e": "issue-command",
             "603c68b68c": "orca.yaml",
             "9dc60d7f6d": "github",
             "ec70364df2": "workflow",
@@ -12966,7 +12966,7 @@
           "3c4d5e6f7a": "İstemci varsayılanını geçersiz kılar",
           "4d5e6f7a8b": "İstemci varsayılanını devralır",
           "5e6f7a8b9c": "Sıfırla",
-          "6f7a8b9cad": "Proje başına bir konum için göreli bir yol (ör. .orca/worktrees) veya paylaşılan tek bir klasör için mutlak bir yol kullanın."
+          "6f7a8b9cad": "Proje başına bir konum için göreli bir yol (ör. .worktrees) veya paylaşılan tek bir klasör için mutlak bir yol kullanın."
         },
         "agent-awake-copy": {
           "modeTitle": "Bilgisayarı uyanık tut",

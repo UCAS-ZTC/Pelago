@@ -154,7 +154,7 @@ export function OpenAiCompatibleProviderDialog({
             <Lock className="size-3 shrink-0" />
             {t(
               'auto.components.settings.OpenAiTranscriptionKeyDialog.d246b2bdb3',
-              'Local runtime keys are stored in ~/.orca using Electron encrypted storage when available.'
+              'Keys are stored on this computer, encrypted where the system offers it.'
             )}
           </p>
           <DialogFooter>

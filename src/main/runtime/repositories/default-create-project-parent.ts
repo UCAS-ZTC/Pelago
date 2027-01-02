@@ -6,7 +6,7 @@ import { normalizeRuntimePathForComparison } from '../../../shared/file-access/c
 import { LOCAL_EXECUTION_HOST_ID } from '../../../shared/execution-host/execution-host'
 import { getEffectiveHostSetting } from '../../../shared/execution-host/host-setting-overrides'
 
-/** Where Create project suggests new projects on this host. Ignores the seeded workspaceDir (treating it as user intent nests projects inside the worktree root) and repo-relative ones like .orca/worktrees, which name no folder until there is a repo. */
+/** Where Create project suggests new projects on this host. Ignores the seeded workspaceDir (treating it as user intent nests projects inside the worktree root) and repo-relative ones like .pelago/worktrees, which name no folder until there is a repo. */
 export function getDefaultCreateProjectParent(
   settings: Pick<GlobalSettings, 'hostSettingOverrides'> & { workspaceDir?: string }
 ): string {

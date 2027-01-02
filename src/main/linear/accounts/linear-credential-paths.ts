@@ -1,12 +1,12 @@
+import { pelagoHomeFolder } from '../../data-places/data-places-in-force'
 import { credentialFileExists } from '../../credentials/credential-file-io'
 import { mkdir } from 'node:fs/promises'
-import { homedir } from 'node:os'
 import { join } from 'node:path'
 
 export const LEGACY_WORKSPACE_ID = 'legacy'
 
 function getOrcaDir(): string {
-  return join(homedir(), '.orca')
+  return pelagoHomeFolder()
 }
 
 function getLegacyTokenPath(): string {

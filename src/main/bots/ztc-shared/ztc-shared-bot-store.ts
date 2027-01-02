@@ -1,4 +1,4 @@
-// ZTC shared bot folder (~/.orca/bots/_shared): global SOUL.md, MEMORY.md, memory/*.md, and skills/.
+// ZTC shared bot folder (~/.pelago/bots/_shared): global SOUL.md, MEMORY.md, memory/*.md, and skills/.
 import { join, resolve } from 'node:path'
 import { scoreSharedMemoryLineMatch } from '../../../shared/text/cjk-tokenizer'
 import {
@@ -199,7 +199,7 @@ export function taggedFactText(fact: { text: string; sourceLabel?: string }): st
   return fact.sourceLabel ? `${cleanText} · from: ${fact.sourceLabel}` : cleanText
 }
 
-/** Adds one fact to ~/.orca/bots/_shared/MEMORY.md with optional bot provenance tag (` · from: <name>`). */
+/** Adds one fact to ~/.pelago/bots/_shared/MEMORY.md with optional bot provenance tag (` · from: <name>`). */
 export async function addZtcSharedMemoryFact(
   memory: Pick<BotMemoryRecord, 'change'>,
   input: {

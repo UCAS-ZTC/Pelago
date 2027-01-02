@@ -9816,7 +9816,7 @@
           "05f5c5ab50": "L'agent attend une saisie"
         },
         "OpenAiTranscriptionKeyDialog": {
-          "d246b2bdb3": "Les clés locales d'exécution sont stockées dans ~/.orca via le stockage chiffré d'Electron quand celui-ci est disponible.",
+          "d246b2bdb3": "Les clés sont enregistrées sur cet ordinateur, chiffrées lorsque le système le permet.",
           "c3380e4ca5": "sk-...",
           "2f797018f0": "Clé API configurée",
           "07ed3e512e": "L'audio n'est envoyé à OpenAI que lorsqu'un modèle vocal OpenAI est sélectionné.",
@@ -10428,7 +10428,7 @@
           "25b0004fbf": "Terminal actif",
           "781cb74d22": "S'exécute depuis les volets de terminal.",
           "cb02e00202": "Terminal",
-          "d8c988dab4": "~/.orca/keybindings.json",
+          "d8c988dab4": "keybindings.json",
           "shortcutUnavailable": "Le raccourci n'est plus disponible.",
           "9a3a3ca03d": "Raccourcis clavier"
         },
@@ -12173,7 +12173,7 @@
         },
         "repository": {
           "search": {
-            "bc7e504b8e": ".orca/issue-command",
+            "bc7e504b8e": "issue-command",
             "603c68b68c": "orca.yaml",
             "9dc60d7f6d": "github",
             "ec70364df2": "workflow",
@@ -12763,7 +12763,7 @@
           "3c4d5e6f7a": "Remplace la valeur par défaut du client",
           "4d5e6f7a8b": "Hérite de la valeur par défaut du client",
           "5e6f7a8b9c": "Réinitialiser",
-          "6f7a8b9cad": "Utilisez un chemin relatif (ex. .orca/worktrees) pour un emplacement par projet, ou un chemin absolu pour un dossier partagé unique."
+          "6f7a8b9cad": "Utilisez un chemin relatif (ex. .worktrees) pour un emplacement par projet, ou un chemin absolu pour un dossier partagé unique."
         },
         "agent-awake-copy": {
           "modeTitle": "Empêcher la mise en veille de l'ordinateur",

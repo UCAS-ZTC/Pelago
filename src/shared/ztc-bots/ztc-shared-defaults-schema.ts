@@ -1,4 +1,4 @@
-// ZTC shared bot defaults schema (~/.orca/bots/_shared/defaults.json) and RPC params.
+// ZTC shared bot defaults schema (~/.pelago/bots/_shared/defaults.json) and RPC params.
 import { TOOL_ENTRANCE_ON_BY_DEFAULT } from './pelago-tool-entrance-choice'
 import * as z from 'zod'
 import { AGENT_CHAT_PERMISSION_MODES } from '../agent-launch/permissions/agent-chat-permission-mode'

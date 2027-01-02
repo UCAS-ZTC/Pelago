@@ -1,7 +1,7 @@
-// Encrypted local credential store for Gitea personal access tokens under ~/.orca/gitea-credential.enc.
+// Encrypted local credential store for Gitea personal access tokens under ~/.pelago/gitea-credential.enc.
 import { readFile, unlink } from 'node:fs/promises'
-import { homedir } from 'node:os'
 import { join } from 'node:path'
+import { pelagoHomeFolder } from '../data-places/data-places-in-force'
 import { getSecretStore } from '../../shared/secure-storage/secret-store'
 import {
   credentialFileExists,
@@ -20,7 +20,7 @@ let loadedFromDisk = false
 let customSecretPathOverride: string | null = null
 
 export function getGiteaCredentialPath(): string {
-  return customSecretPathOverride ?? join(homedir(), '.orca', 'gitea-credential.enc')
+  return customSecretPathOverride ?? join(pelagoHomeFolder(), 'gitea-credential.enc')
 }
 
 /** @internal - exposed for tests only */

@@ -1,5 +1,6 @@
 import { homedir } from 'node:os'
 import { join, posix as pathPosix } from 'node:path'
+import { REMOTE_HOST_DATA_DIR_NAME } from '../../shared/app-lifecycle/pelago-data-places'
 import {
   buildManagedCommandHook,
   type HookDefinition
@@ -54,7 +55,7 @@ export function getDshManagedHooksPath(): string {
 export function getDshRemoteManagedHooksPath(remoteHome: string): string {
   return pathPosix.join(
     remoteHome.replace(/\/$/, ''),
-    '.orca',
+    REMOTE_HOST_DATA_DIR_NAME,
     'agent-hooks',
     DSH_MANAGED_HOOKS_FILE_NAME
   )

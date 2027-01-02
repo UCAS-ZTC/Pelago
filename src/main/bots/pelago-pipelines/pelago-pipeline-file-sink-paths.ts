@@ -1,6 +1,7 @@
 // Path validation, workspace root confinement, and symlink-chain guards for `write_file` sinks.
 import { lstat, mkdir, realpath } from 'node:fs/promises'
 import { isAbsolute, join, resolve, sep } from 'node:path'
+import { isPelagoDataDirName } from '../../../shared/app-lifecycle/pelago-data-places'
 import { LOCAL_EXECUTION_HOST_ID } from '../../../shared/execution-host/execution-host'
 import {
   folderWorkspaceKey,
@@ -23,7 +24,6 @@ const FORBIDDEN_SEGMENTS = new Set([
   '.codex',
   '.cursor',
   '.gemini',
-  '.orca',
   '.ssh',
   'node_modules',
   '.npmrc',
@@ -61,7 +61,7 @@ export function assertSafeRelativeSinkPath(relPath: string): string[] {
       throw new Error('Pipeline write_file sink path cannot contain "." or ".." segments.')
     }
     const lower = seg.toLowerCase()
-    if (FORBIDDEN_SEGMENTS.has(lower) || lower === '.env' || lower.startsWith('.env.')) {
+    if (FORBIDDEN_SEGMENTS.has(lower) || isPelagoDataDirName(lower) || lower === '.env' || lower.startsWith('.env.')) {
       throw new Error(`Pipeline write_file sink cannot write into protected path segment "${seg}".`)
     }
   }

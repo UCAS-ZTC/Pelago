@@ -13,13 +13,13 @@ const DRY_RUN_NOTE = '--dry-run shows what would change, before and after, and c
 export const PELAGO_SHARED_SETTINGS_COMMAND_SPECS: CommandSpec[] = [
   {
     path: ['bot', 'shared-soul', 'get'],
-    summary: 'Read global shared instructions (~/.orca/bots/_shared/SOUL.md)',
+    summary: 'Read global shared instructions (bots/_shared/SOUL.md)',
     usage: 'pelago bot shared-soul get [--json]',
     allowedFlags: [...GLOBAL_FLAGS]
   },
   {
     path: ['bot', 'shared-soul', 'set'],
-    summary: 'Update or append to global shared instructions (~/.orca/bots/_shared/SOUL.md)',
+    summary: 'Update or append to global shared instructions (bots/_shared/SOUL.md)',
     usage:
       'pelago bot shared-soul set (--text <md> | --text-file <path> | --append <md>) [--dry-run] [--reason <why>] [--json]',
     allowedFlags: [...GLOBAL_FLAGS, 'text', 'text-file', 'append', 'dry-run', 'reason'],
@@ -28,7 +28,7 @@ export const PELAGO_SHARED_SETTINGS_COMMAND_SPECS: CommandSpec[] = [
   },
   {
     path: ['bot', 'shared-defaults', 'get'],
-    summary: 'Read global new-bot default settings (~/.orca/bots/_shared/defaults.json)',
+    summary: 'Read global new-bot default settings (bots/_shared/defaults.json)',
     usage: 'pelago bot shared-defaults get [--json]',
     allowedFlags: [...GLOBAL_FLAGS]
   },

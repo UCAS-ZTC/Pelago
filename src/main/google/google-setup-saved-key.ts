@@ -5,13 +5,13 @@
 import { randomUUID } from 'node:crypto'
 import { readdir, readFile, rename, rm, stat } from 'node:fs/promises'
 import { basename, join } from 'node:path'
+import { browserClientDownloadDirectory } from '../data-places/browser-downloads-dir'
 import type { Bot } from '../../shared/bot-types'
 import type { GoogleSetupKeyCandidate } from '../../shared/rpc-contract/google-setup-params'
 import { GOOGLE_CLIENT_FILE_MAX_BYTES } from '../../shared/google/google-client-config'
 import { googleSetupAwaitsKey } from '../../shared/google/google-setup-run'
 import { folderWorkspaceKey } from '../../shared/workspace/identity/workspace-scope'
 import { botHomeFolder } from '../bots/bot-home'
-import { BROWSER_CLIENT_DOWNLOAD_WORKSPACE_DIRECTORY } from '../runtime/browser/downloads/browser-client-download-transfers'
 import { clientDownloadCommits } from '../runtime/browser/downloads/client-download-provenance'
 import { parseGoogleClientFile } from './google-client-file'
 import { resolveGoogleConnect } from './google-connect-slot'
@@ -100,7 +100,7 @@ export async function importGoogleSetupKeySavedHere(
   if (!run || !googleSetupAwaitsKey(run) || !connect) {
     return { found: false, candidates: [] }
   }
-  const folder = join(botHomeFolder(bot), BROWSER_CLIENT_DOWNLOAD_WORKSPACE_DIRECTORY)
+  const folder = join(botHomeFolder(bot), browserClientDownloadDirectory())
   await recoverStrandedClaims(folder)
   let name = pick ? basename(pick.name) : null
   if (!pick && run.browserPageId) {

@@ -1,6 +1,7 @@
 // Unified workspace file & command bridge contract + session registry + POSIX containment helpers.
 import { posix } from 'node:path'
 import { createTwoFilesPatch } from 'diff'
+import { isPelagoDataDirName } from '../../../shared/app-lifecycle/pelago-data-places'
 import type { PelagoGovernancePolicy } from '../../../shared/ztc-bots/pelago-org-schema'
 import type { ReadOnlySessionMode } from '../../bots/bot-look-around-policy'
 import type { StructuredChildCliAuthMode } from '../../runtime/agent-session/environment/structured-session-child-env'
@@ -17,7 +18,6 @@ export const WORKSPACE_BRIDGE_MAX_DIFF_COMBINED_BYTES = 512 * 1024
 
 export const WORKSPACE_PROTECTED_SEGMENTS = new Set([
   '.git',
-  '.orca',
   '.husky',
   '.githooks',
   '.gitattributes',
@@ -266,7 +266,7 @@ export function assertProtectedRemoteWorkspacePath(displayPath: string): void {
   }
   const lower = displayPath.toLowerCase()
   const segments = lower.split('/').filter(Boolean)
-  if (segments.some((seg) => seg === '.orca')) {
+  if (segments.some(isPelagoDataDirName)) {
     throw new PathSandboxError(
       'Cannot modify protected Pelago configuration files from coding tools.'
     )

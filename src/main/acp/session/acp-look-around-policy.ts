@@ -60,7 +60,7 @@ export function scopeForPlaces(scope: LookAroundReadScope): LookAroundReadScope 
   }
 }
 
-/** A granted folder root (such as `~/.orca/bots/<id>`) sits under `.orca` by path, so check root
+/** A granted folder root (such as `~/.pelago/bots/<id>`) sits under `.pelago` by path, so check root
  *  equality before applying child-path secret matching to avoid blocking `cwd` or `Get-ChildItem .`. */
 function isGrantedRootPath(normalizedPath: string, folders: readonly string[]): boolean {
   const target = normalizedPath.toLowerCase()

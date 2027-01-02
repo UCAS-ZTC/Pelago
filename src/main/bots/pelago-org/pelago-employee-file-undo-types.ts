@@ -1,5 +1,6 @@
 // Shared types, snapshot decoders, path comparison, and human-readable formatters for employee file undo.
 import { resolve } from 'node:path'
+import { toCurrentPelagoPath } from '../../data-places/data-places-in-force'
 import type {
   PelagoExecFileAfterSnapshot,
   PelagoExecFileBeforeSnapshot,
@@ -67,6 +68,12 @@ function parseJsonObj(raw: string | null): Record<string, unknown> | null {
   }
 }
 
+/** Records are never rewritten, so a path from before a move is led to its present place here. */
+export const atCurrentPlace = (snapshot: Record<string, unknown>): Record<string, unknown> =>
+  typeof snapshot.path === 'string'
+    ? { ...snapshot, path: toCurrentPelagoPath(snapshot.path) }
+    : snapshot
+
 export function decodeFileAuditSnapshots(
   record: PelagoGovernanceAuditRecord
 ): { before: PelagoExecFileBeforeSnapshot; after: PelagoExecFileAfterSnapshot; canonicalPath: string } | null {
@@ -84,8 +91,8 @@ export function decodeFileAuditSnapshots(
   ) {
     return null
   }
-  const before = rawBefore as unknown as PelagoExecFileBeforeSnapshot
-  const after = rawAfter as unknown as PelagoExecFileAfterSnapshot
+  const before = atCurrentPlace(rawBefore) as unknown as PelagoExecFileBeforeSnapshot
+  const after = atCurrentPlace(rawAfter) as unknown as PelagoExecFileAfterSnapshot
   const canonicalPath = normalizeAuditPath(typeof after.path === 'string' && after.path ? after.path : before.path)
   return { before, after, canonicalPath }
 }

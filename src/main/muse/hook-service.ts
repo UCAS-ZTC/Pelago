@@ -2,6 +2,7 @@ import { existsSync, readFileSync, unlinkSync } from 'node:fs'
 import type { SFTPWrapper } from 'ssh2'
 
 // Muse allowlists hook environment variables; persist Orca coordinates to preserve attribution.
+import { REMOTE_HOST_DATA_DIR_NAME } from '../../shared/app-lifecycle/pelago-data-places'
 import type {
   AgentHookInstallState,
   AgentHookInstallStatus
@@ -27,6 +28,7 @@ import {
   getMuseConfigPath,
   getMuseManagedCommand,
   getMuseManagedCommandMatcher,
+  getMuseHooksPointer,
   getMuseManagedHooksPath,
   getMuseManagedScriptPath,
   getMuseRemoteConfigPath,
@@ -167,10 +169,7 @@ export class MuseHookService {
         detail: 'Could not read Muse settings.json'
       }
     }
-    const pointer =
-      typeof source.config.managed_hooks_path === 'string'
-        ? source.config.managed_hooks_path
-        : undefined
+    const pointer = getMuseHooksPointer(source.config)
     return buildStatus(
       source.config,
       pointer,
@@ -193,10 +192,7 @@ export class MuseHookService {
         detail: 'Could not read Muse settings.json'
       }
     }
-    const existingPointer =
-      typeof source.config.managed_hooks_path === 'string'
-        ? source.config.managed_hooks_path
-        : undefined
+    const existingPointer = getMuseHooksPointer(source.config)
     if (existingPointer !== undefined && existingPointer !== managedHooksPath) {
       return {
         agent: 'muse',
@@ -226,7 +222,7 @@ export class MuseHookService {
 
   async installRemote(sftp: SFTPWrapper, remoteHome: string): Promise<AgentHookInstallStatus> {
     const remoteConfigPath = getMuseRemoteConfigPath(remoteHome)
-    const remoteScriptPath = `${remoteHome.replace(/\/$/, '')}/.orca/agent-hooks/muse-hook.sh`
+    const remoteScriptPath = `${remoteHome.replace(/\/$/, '')}/${REMOTE_HOST_DATA_DIR_NAME}/agent-hooks/muse-hook.sh`
     const remoteManagedHooksPath = getMuseRemoteManagedHooksPath(remoteHome)
     try {
       const body = await readTextFileRemote(sftp, remoteConfigPath)
@@ -296,7 +292,7 @@ export class MuseHookService {
       }
     }
     // Builds before the env-var cleanup dropped only the pointer; finish those too.
-    const pointer = source.config.managed_hooks_path
+    const pointer = getMuseHooksPointer(source.config)
     if (pointer === managedHooksPath || (pointer === undefined && hasOrcaEnvVars(source.config))) {
       const nextText = serializeMuseSettings(source.text, undefined)
       if (source.text !== nextText) {

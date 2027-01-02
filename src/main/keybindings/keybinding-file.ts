@@ -1,5 +1,6 @@
 import { existsSync } from 'node:fs'
 import { join, win32 } from 'node:path'
+import { pelagoHomeFolder } from '../data-places/data-places-in-force'
 import { findKeybindingConflicts, formatKeybindingList } from '../../shared/keybindings/formatting'
 import { getKeybindingPlatform, isKeybindingActionId } from '../../shared/keybindings/definitions'
 import {
@@ -58,7 +59,7 @@ export function resolveUserHomePath(
 }
 
 export function getUserKeybindingsPath(homePath: string): string {
-  return join(homePath, '.orca', 'keybindings.json')
+  return join(pelagoHomeFolder(homePath), 'keybindings.json')
 }
 
 export type KeybindingReadOptions = {

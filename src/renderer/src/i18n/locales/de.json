@@ -10017,7 +10017,7 @@
           "05f5c5ab50": "Agent benötigt Eingabe"
         },
         "OpenAiTranscriptionKeyDialog": {
-          "d246b2bdb3": "Schlüssel der lokalen Laufzeitumgebung werden in ~/.orca gespeichert, sofern verfügbar mit der verschlüsselten Speicherung von Electron.",
+          "d246b2bdb3": "Schlüssel werden auf diesem Computer gespeichert, sofern vom System unterstützt verschlüsselt.",
           "c3380e4ca5": "sk-...",
           "2f797018f0": "API-Schlüssel konfiguriert",
           "07ed3e512e": "Audiodaten werden nur an OpenAI gesendet, wenn ein OpenAI-Modell zur Spracherkennung ausgewählt ist.",
@@ -10628,7 +10628,7 @@
           "25b0004fbf": "Terminal aktiv",
           "781cb74d22": "Wird aus Terminalbereichen ausgeführt.",
           "cb02e00202": "Terminal",
-          "d8c988dab4": "~/.orca/keybindings.json",
+          "d8c988dab4": "keybindings.json",
           "shortcutUnavailable": "Das Tastenkürzel ist nicht mehr verfügbar.",
           "9a3a3ca03d": "Tastenkürzel"
         },
@@ -12373,7 +12373,7 @@
         },
         "repository": {
           "search": {
-            "bc7e504b8e": ".orca/issue-command",
+            "bc7e504b8e": "issue-command",
             "603c68b68c": "orca.yaml",
             "9dc60d7f6d": "github",
             "ec70364df2": "Arbeitsablauf",
@@ -12963,7 +12963,7 @@
           "3c4d5e6f7a": "Überschreibt den Client-Standard",
           "4d5e6f7a8b": "Übernimmt den Client-Standard",
           "5e6f7a8b9c": "Zurücksetzen",
-          "6f7a8b9cad": "Einen relativen Pfad (z. B. .orca/worktrees) für einen projektspezifischen Speicherort oder einen absoluten Pfad für einen gemeinsamen Ordner verwenden."
+          "6f7a8b9cad": "Einen relativen Pfad (z. B. .worktrees) für einen projektspezifischen Speicherort oder einen absoluten Pfad für einen gemeinsamen Ordner verwenden."
         },
         "agent-awake-copy": {
           "modeTitle": "Computer wach halten",
