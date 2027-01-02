@@ -1,17 +1,19 @@
-// Visual Org Chart tree with 1-click Set as Chief, reporting line assignment, profile/authority editing, and direct dispatch.
+// The organization as a list: Set as Chief, position and reporting line in place, and the way to an employee's settings and tasks.
 import { useEffect, useRef, useState } from 'react'
 import { Building2, Crown, GitBranch, Send, Shield, SlidersHorizontal, User } from 'lucide-react'
 import { toast } from 'sonner'
+import { openBotSettings } from '@/components/bots/bot-settings-open'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { useTranslate } from '@/i18n/use-translate'
 import { cn } from '@/lib/class-names'
 import { runWithFinally } from '@/lib/run-with-finally'
+import { useEmployeeInDrawer } from '@/pelago-shell/employee-drawer-dock'
 import type { Bot } from '../../../../shared/bot-types'
 import { resolveEffectiveManager } from '../../../../shared/ztc-bots/pelago-department-manager-resolution'
 import type { PelagoDepartmentRecord } from '../../../../shared/ztc-bots/pelago-department-schema'
-import type { PelagoGovernancePolicy, PelagoOrgRole } from '../../../../shared/ztc-bots/pelago-org-schema'
+import type { PelagoOrgRole } from '../../../../shared/ztc-bots/pelago-org-schema'
 import type { PelagoOrgTerminology } from '../../../../shared/ztc-bots/pelago-org-terminology'
 import { listSubtreeBotIds, type OrgTreeNode } from '../../../../shared/ztc-bots/pelago-org-tree'
 import { validateBotOrgAssignment } from '../../../../shared/ztc-bots/pelago-org-tree-validation'
@@ -19,7 +21,6 @@ import { assignPelagoBotOrg, type PelagoOrgRpcTarget } from './pelago-org-client
 import { deduplicatedBotMeta, usePelagoOrgTerminology } from './pelago-org-display'
 import { usePelagoOrgSearchJump } from './pelago-org-panel-state'
 import { PelagoDispatchDialog } from './PelagoDispatchDialog'
-import { PelagoOrgNodeEditDialog } from './PelagoOrgNodeEditDialog'
 
 const OWNER_VALUE = '__owner__'
 
@@ -39,7 +40,6 @@ export function PelagoOrgTreeCard({
   tree,
   departments,
   orgTerminology,
-  policy,
   onChanged
 }: {
   target: PelagoOrgRpcTarget
@@ -47,7 +47,6 @@ export function PelagoOrgTreeCard({
   tree: readonly OrgTreeNode[]
   departments?: readonly PelagoDepartmentRecord[]
   orgTerminology?: PelagoOrgTerminology
-  policy: PelagoGovernancePolicy
   onChanged: () => Promise<void>
 }): React.JSX.Element {
   const t = useTranslate()
@@ -56,7 +55,7 @@ export function PelagoOrgTreeCard({
   const listRef = useRef<HTMLElement>(null)
   const lastJumpNonceRef = useRef<number | null>(null)
   const [busyBotId, setBusyBotId] = useState<string | null>(null)
-  const [editingNode, setEditingNode] = useState<OrgTreeNode | null>(null)
+  const selectedBotId = useEmployeeInDrawer(bots)
   const [dispatchBot, setDispatchBot] = useState<{ id: string; name: string } | null>(null)
 
   useEffect(() => {
@@ -91,6 +90,16 @@ export function PelagoOrgTreeCard({
       matchEl.querySelector<HTMLElement>('button')?.focus({ preventScroll: true })
     }
   }, [departments, searchJump.selectedJump])
+
+  // The list makes room for an employee's settings too; their row stays in view.
+  useEffect(() => {
+    if (selectedBotId) {
+      const row = Array.from(
+        listRef.current?.querySelectorAll<HTMLElement>('[data-pelago-org-list-bot]') ?? []
+      ).find((entry) => entry.dataset.pelagoOrgListBot === selectedBotId)
+      row?.scrollIntoView?.({ block: 'nearest' })
+    }
+  }, [selectedBotId])
 
   const runAssign = async (
     botId: string,
@@ -184,7 +193,7 @@ export function PelagoOrgTreeCard({
           data-pelago-org-search-match={isJumped ? 'jumped' : isSearchMatch ? 'matched' : undefined}
           className={cn(
             'flex flex-wrap items-center justify-between gap-2 rounded-lg px-3 py-2 transition-colors',
-            isJumped
+            isJumped || node.botId === selectedBotId
               ? 'bg-primary/10 ring-2 ring-primary/50'
               : isSearchMatch
                 ? 'bg-muted/45 ring-1 ring-primary/50'
@@ -211,11 +220,17 @@ export function PelagoOrgTreeCard({
                   <Badge variant="referenceLabel">{node.org.department}</Badge>
                 ) : null}
                 {overrideCount > 0 ? (
-                  <Badge variant="outline">
-                    {t('ztc.org.edit.overrideBadge', '{{count}} overrides', {
-                      count: overrideCount
-                    })}
-                  </Badge>
+                  <button
+                    type="button"
+                    onClick={() => openBotSettings(node.botId, 'tab:permissions')}
+                    className="rounded-full outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring"
+                  >
+                    <Badge variant="outline">
+                      {t('ztc.org.edit.overrideBadge', '{{count}} overrides', {
+                        count: overrideCount
+                      })}
+                    </Badge>
+                  </button>
                 ) : null}
                 {node.paused ? (
                   <Badge variant="outline">{t('ztc.org.paused', 'Paused')}</Badge>
@@ -299,9 +314,9 @@ export function PelagoOrgTreeCard({
               </SelectContent>
             </Select>
 
-            <Button size="xs" variant="ghost" disabled={busy} onClick={() => setEditingNode(node)}>
+            <Button size="xs" variant="ghost" disabled={busy} onClick={() => openBotSettings(node.botId)}>
               <SlidersHorizontal className="size-3" />
-              <span>{t('ztc.org.edit.button', 'Profile')}</span>
+              <span>{t('pelago.desk.openSettings', 'Employee settings')}</span>
             </Button>
 
             <Button
@@ -389,11 +404,6 @@ export function PelagoOrgTreeCard({
           )}
         </div>
       </section>
-
-      <PelagoOrgNodeEditDialog
-        node={editingNode} policy={policy} target={target}
-        onClose={() => setEditingNode(null)} onSaved={onChanged}
-      />
 
       <PelagoDispatchDialog
         key={dispatchBot?.id ?? 'closed'} bot={dispatchBot} target={target}

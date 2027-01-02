@@ -25,7 +25,7 @@ import { lookedDay } from '../../../../shared/bots/bot-look-around'
 import type { FolderWorkspace } from '../../../../shared/folder-workspaces/folder-workspace-types'
 import type { useBotPictureSetting } from '../settings/bots/use-bot-picture-setting'
 import { botErrorMessage } from './bot-presentation'
-import { setBotSettingsPlace } from './settings-view/bot-settings-place'
+import { openBotSettings } from './bot-settings-open'
 import { BotPictureButton } from './BotPictureButton'
 import { BotPanelHostLine } from './BotPanelHostLine'
 import { BotRowLineText, useBotRowLine } from './BotRowActivityLine'
@@ -174,12 +174,6 @@ export function BotPanelHeader({
   const folderPath = home?.folderPath ?? null
   const settingsLabel = t('bots.row.settings', 'Bot settings…')
   const moreLabel = t('bots.panel.more', 'More')
-  const setRightSidebarTab = useAppStore((state) => state.setRightSidebarTab)
-  // Settings open in Activity's place, so the gear works from any tab showing this header.
-  const openSettings = (): void => {
-    setBotSettingsPlace('panel', { botId: bot.id, page: null })
-    setRightSidebarTab('bot-activity')
-  }
   const [sharing, setSharing] = useState(false)
   // Running work is already said on the line under the name, so the picture's corner stays empty.
   const working = now.needsYou === 0 && (now.working > 0 || quiet.running !== null)
@@ -228,7 +222,7 @@ export function BotPanelHeader({
             size="icon-sm"
             aria-label={settingsLabel}
             data-bot-panel-gear=""
-            onClick={openSettings}
+            onClick={() => openBotSettings(bot.id)}
           >
             <Settings />
           </Button>

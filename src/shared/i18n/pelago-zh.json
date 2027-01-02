@@ -293,7 +293,8 @@
       "group": {
         "noAccount": "上游兼容云账号"
       },
-      "agent": "AI 程序"
+      "agent": "AI 程序",
+      "muteNotifications": "通知静音"
     },
     "integrations": {
       "gitea": {
@@ -3172,15 +3173,9 @@
         "autoFollowManager": "自动（→ {{name}}）"
       },
       "edit": {
-        "button": "头衔与权限",
-        "title": "组织资料与权限 · {{name}}",
-        "desc": "设置这位员工的头衔、部门和权限。只有你能改。",
         "titleLabel": "头衔（可选）",
         "titlePlaceholder": "例如：增长负责人 / 前端架构",
-        "departmentLabel": "部门（可选）",
         "departmentPlaceholder": "例如：研发部 / 运维组",
-        "authorityTitle": "这位员工可以做什么",
-        "authorityDesc": "默认由角色决定。用开关可以单独给这位员工放开或收紧。",
         "authManageSharedHub": "修改所有员工共用的内容（指令、默认设置、记忆）",
         "authManageEventRules": "修改「事件联动」里的规则",
         "authManageSubordinates": "设置下级员工并给他们分配任务",
@@ -5761,7 +5756,7 @@
     },
     "apps": {
       "custom": {
-        "failedLine": "{{app}} 已添加到 {{bot}}，但尚未登录。请重试，或在「员工设置 → 工具」中将其移除"
+        "failedLine": "{{app}} 已添加到 {{bot}}，但尚未登录。请重试，或在「员工设置 → 工具与技能」中将其移除"
       }
     }
   },
@@ -6916,7 +6911,7 @@
       "needsAttentionSr": "项待处理",
       "channelsAndSquads": "频道与{{squad}}",
       "manageEmployeeAria": "管理 {{name}}",
-      "manageEmployee": "管理资料与头像…",
+      "manageEmployee": "员工设置…",
       "deleteEmployee": "删除员工…",
       "filterRosterAria": "筛选员工和频道",
       "filterRosterPlaceholder": "筛选成员或频道…",
@@ -12395,6 +12390,36 @@
       "action": "恢复",
       "busy": "正在恢复其他工作，请稍后再试。",
       "gone": "这项工作已无法恢复。"
+    },
+    "employeeSettings": {
+      "tabsAria": "设置分组",
+      "tabProfile": "基本信息",
+      "tabPermissions": "权限",
+      "tabRuntime": "运行环境",
+      "tabTools": "工具与技能",
+      "tabMemory": "记忆",
+      "tabSchedule": "日程",
+      "unsaved": "有未保存的更改",
+      "back": "返回{{tab}}",
+      "drawerTitle": "{{name}}的员工设置",
+      "drawerDescription": "这位员工的基本信息、权限、运行环境、工具与技能、记忆和日程",
+      "reportsTo": "汇报给 {{manager}}",
+      "profilePart": "个人资料",
+      "organizationPart": "组织关系",
+      "name": "名字",
+      "nameRequired": "请填写名字。",
+      "nameNotSaved": "名字未保存：{{reason}}",
+      "orgNotSaved": "职位与组织关系未保存：{{reason}}",
+      "rightsPart": "员工权限",
+      "rightsNotSaved": "权限未保存：{{reason}}",
+      "operationPermission": "操作权限",
+      "granted": "授权记录",
+      "modelAndProgram": "模型与程序",
+      "computer": "运行电脑",
+      "soul": "性格与做事方式",
+      "noHome": "无法在此打开 {{name}} 的性格与记忆。它们保存在其文件夹 {{path}} 中。",
+      "scheduledTasks": "定时任务",
+      "departmentName": "部门名称（可选）"
     },
     "approvalRules": {
       "method": "审批方式",

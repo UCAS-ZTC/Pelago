@@ -452,9 +452,6 @@
         "empty": "Create at least one employee first. Then arrange departments and reporting lines here.",
         "autoFollowManager": "Auto (→ {{name}})"
       },
-      "edit": {
-        "desc": "Set this employee's title, team and what they may do. Only you can change this."
-      },
       "approvalAlert": {
         "chatTitleOne": "An employee is waiting for you in chat",
         "chatTitleMany": "{{total}} chats are waiting for you",
@@ -2674,7 +2671,7 @@
     },
     "apps": {
       "custom": {
-        "failedLine": "{{app}} is on {{bot}} but not signed in. Try again, or remove it in Employee settings → Tools."
+        "failedLine": "{{app}} is on {{bot}} but not signed in. Try again, or remove it in Employee settings → Tools & skills."
       }
     },
     "activity": {
@@ -3308,7 +3305,7 @@
       "needsAttentionSr": "needs attention",
       "channelsAndSquads": "Channels & {{squad}}",
       "manageEmployeeAria": "Manage {{name}}",
-      "manageEmployee": "Manage profile & avatar…",
+      "manageEmployee": "Employee settings…",
       "deleteEmployee": "Delete employee…",
       "filterRosterAria": "Filter employees and channels",
       "filterRosterPlaceholder": "Filter roster…",
@@ -8787,6 +8784,36 @@
       "action": "Resume",
       "busy": "Other work is being resumed. Try again in a moment.",
       "gone": "This work can no longer be resumed."
+    },
+    "employeeSettings": {
+      "tabsAria": "Parts of the settings",
+      "tabProfile": "Profile",
+      "tabPermissions": "Permissions",
+      "tabRuntime": "Runtime",
+      "tabTools": "Tools & skills",
+      "tabMemory": "Memory",
+      "tabSchedule": "Schedule",
+      "unsaved": "Unsaved changes",
+      "back": "Back to {{tab}}",
+      "drawerTitle": "Settings of {{name}}",
+      "drawerDescription": "Profile, permissions, runtime, tools, memory and schedule of this employee",
+      "reportsTo": "Reports to {{manager}}",
+      "profilePart": "Personal details",
+      "organizationPart": "Organization",
+      "name": "Name",
+      "nameRequired": "Enter a name.",
+      "nameNotSaved": "The name was not saved: {{reason}}",
+      "orgNotSaved": "Position and reporting line were not saved: {{reason}}",
+      "rightsPart": "Employee permissions",
+      "rightsNotSaved": "The permissions were not saved: {{reason}}",
+      "operationPermission": "Operation permission",
+      "granted": "Permissions granted",
+      "modelAndProgram": "Model and program",
+      "computer": "Computer they work on",
+      "soul": "Personality and working style",
+      "noHome": "Can’t open {{name}}’s personality and memory here. They stay in their folder at {{path}}.",
+      "scheduledTasks": "Scheduled tasks",
+      "departmentName": "Department name (optional)"
     },
     "approvalRules": {
       "method": "Approval method",

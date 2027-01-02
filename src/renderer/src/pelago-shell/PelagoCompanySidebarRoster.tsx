@@ -1,7 +1,10 @@
 // Pinned primary navigation + filter bar and collapsible department roster for PelagoCompanySidebar.
-import React, { useState } from 'react'
+import React from 'react'
 import { ChevronDown, ChevronRight, KeyRound, Plus, Search, X } from 'lucide-react'
+import { openBotSettings } from '@/components/bots/bot-settings-open'
+import { updateBotReporting } from '@/components/bots/bot-update-reporting'
 import { openBotTemplates } from '@/components/bots/templates/bot-templates-open'
+import { useDeleteBot } from '@/components/bots/use-delete-bot'
 import { openPelagoModelConnectDialog } from '@/components/settings/navigation/open-model-connect-dialog'
 import { StatusBarAttentionPill } from '@/components/status-bar/attention/StatusBarAttentionPill'
 import { Badge } from '@/components/ui/badge'
@@ -10,14 +13,9 @@ import { botRefKey } from '@/lib/bot-hosts'
 import { cn } from '@/lib/class-names'
 import type { Bot } from '../../../shared/bot-types'
 import type { ExecutionHostId } from '../../../shared/execution-host/execution-host'
-import type { PelagoDepartmentRecord } from '../../../shared/ztc-bots/pelago-department-schema'
 import type { ResolvedPelagoOrgTerminology } from '../../../shared/ztc-bots/pelago-org-terminology'
 import type { PelagoPrimaryNavItem } from './PelagoCompanySidebarRail'
 import { SidebarShortcutKbd } from './PelagoCompanySidebarWorkingSection'
-import {
-  PelagoSidebarEmployeeInspectorSheet,
-  usePelagoSidebarEmployeeActions
-} from './PelagoSidebarEmployeeInspectorSheet'
 import { PelagoSidebarBotRow, type PelagoRosterGroup } from './PelagoSidebarRosterRows'
 import { usePelagoRovingNav } from './use-pelago-roving-nav'
 import { useActiveEmployees } from './use-active-employees'
@@ -128,7 +126,6 @@ export function PelagoCompanySidebarRoster({
   hostId,
   bots,
   rosterGroups,
-  departments,
   terms,
   activeView,
   activeBotId,
@@ -145,7 +142,6 @@ export function PelagoCompanySidebarRoster({
   hostId: ExecutionHostId
   bots: readonly Bot[]
   rosterGroups: readonly PelagoRosterGroup[]
-  departments?: readonly PelagoDepartmentRecord[]
   terms: ResolvedPelagoOrgTerminology
   activeView: string
   activeBotId: string | null
@@ -160,10 +156,8 @@ export function PelagoCompanySidebarRoster({
   onAfterNavigate?: () => void
 }): React.JSX.Element {
   const t = useTranslate()
-  const [inspectedBotId, setInspectedBotId] = useState<string | null>(null)
-  const employeeActions = usePelagoSidebarEmployeeActions()
+  const deleteBot = useDeleteBot()
   const { count: onlineCount, waitingForModel, readyLabel } = useActiveEmployees(hostId)
-  const inspectedBot = inspectedBotId ? (bots.find((b) => b.id === inspectedBotId) ?? null) : null
 
   const visibleEntries: {
     group: PelagoRosterGroup
@@ -196,172 +190,161 @@ export function PelagoCompanySidebarRoster({
   }
 
   return (
-    <>
-      <section className="flex flex-col gap-2">
-        <div className="flex min-w-0 items-center justify-between gap-1.5 px-2">
-          <div className="flex min-w-0 items-center gap-1.5">
-            <span className="shrink-0 text-2xs font-semibold uppercase tracking-wider text-sidebar-foreground/75">
-              {t('pelago.sidebar.employees', 'Employees')}
-            </span>
-            {waitingForModel > 0 ? (
-              <button
-                type="button"
-                data-pelago-sidebar-connect-model=""
-                onClick={() => openPelagoModelConnectDialog()}
-                title={t('pelago.connectModel.action', 'Connect a model')}
-                className="inline-flex min-w-0 cursor-pointer items-center gap-1 rounded px-1 py-0.5 text-2xs font-medium text-primary transition-colors hover:bg-sidebar-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring motion-reduce:transition-none"
-              >
-                <KeyRound className="size-3 shrink-0" aria-hidden />
-                <span className="truncate tabular-nums">{readyLabel}</span>
-              </button>
-            ) : bots.length > 0 ? (
-              <span
-                data-pelago-sidebar-online-count=""
-                className="inline-flex min-w-0 items-center gap-1 text-2xs text-sidebar-foreground/70 tabular-nums"
-              >
-                <span
-                  aria-hidden
-                  className={cn(
-                    'size-1.5 shrink-0 rounded-full',
-                    onlineCount > 0 ? 'bg-status-success' : 'bg-muted-foreground/50'
-                  )}
-                />
-                <span className="truncate">
-                  {t('pelago.sidebar.onlineCount', '{{count}} online', { count: onlineCount })}
-                </span>
-              </span>
-            ) : null}
-          </div>
-          <button
-            type="button"
-            aria-label={t('pelago.sidebar.hireEmployee', 'Hire employee')}
-            onClick={onHireClick}
-            className="shrink-0 rounded p-0.5 text-sidebar-foreground/75 transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring"
-          >
-            <Plus className="size-3.5" aria-hidden />
-          </button>
-        </div>
-
-        {bots.length === 0 && !isSearching ? (
-          <button
-            type="button"
-            data-pelago-hire-first=""
-            onClick={onHireClick}
-            className="mx-0.5 flex items-center gap-2 rounded-xl border border-dashed border-sidebar-border px-2.5 py-2 text-left text-2xs font-medium text-sidebar-foreground/80 transition-colors hover:border-primary/45 hover:bg-sidebar-accent/50 hover:text-sidebar-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring"
-          >
-            <Plus className="size-3.5 shrink-0" aria-hidden />
-            <span>{t('pelago.sidebar.hireFirst', 'Hire first employee')}</span>
-          </button>
-        ) : null}
-
-        {visibleEntries.map(({ group, collapsed, collapsedBotCount }) => {
-          const depth = Math.min(group.depth ?? 0, 4)
-          const deptId = group.id.startsWith('dept:id:') ? group.id.slice('dept:id:'.length) : null
-          const isEmpty = group.bots.length === 0
-          const deptLabel = group.label ?? ''
-          const addLabel = t('pelago.dept.newEmployeeTooltip', 'Create employee in {{dept}}', {
-            dept: deptLabel
-          })
-          const handleAdd = () => {
-            if (!deptId) {
-              return
-            }
-            openBotTemplates(undefined, {
-              departmentId: deptId,
-              departmentName: deptLabel || undefined,
-              hostId
-            })
-            onAfterNavigate?.()
-          }
-          return (
-            <div
-              key={group.id}
-              style={depth > 0 ? { marginLeft: depth * 10 } : undefined}
-              className={cn(
-                'flex flex-col gap-0.5',
-                depth > 0 && 'border-l border-sidebar-border/70 pl-1.5'
-              )}
+    <section className="flex flex-col gap-2">
+      <div className="flex min-w-0 items-center justify-between gap-1.5 px-2">
+        <div className="flex min-w-0 items-center gap-1.5">
+          <span className="shrink-0 text-2xs font-semibold uppercase tracking-wider text-sidebar-foreground/75">
+            {t('pelago.sidebar.employees', 'Employees')}
+          </span>
+          {waitingForModel > 0 ? (
+            <button
+              type="button"
+              data-pelago-sidebar-connect-model=""
+              onClick={() => openPelagoModelConnectDialog()}
+              title={t('pelago.connectModel.action', 'Connect a model')}
+              className="inline-flex min-w-0 cursor-pointer items-center gap-1 rounded px-1 py-0.5 text-2xs font-medium text-primary transition-colors hover:bg-sidebar-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring motion-reduce:transition-none"
             >
-              {group.label ? (
-                <div className="flex flex-col gap-0.5">
-                  <div className="group/dept flex items-center justify-between gap-1 px-1.5 pb-0.5 text-3xs font-medium text-sidebar-foreground/70">
-                    <button
-                      type="button"
-                      data-pelago-dept-collapse={group.id}
-                      aria-expanded={!collapsed}
-                      onClick={() => onToggleCollapseGroup(group.id)}
-                      className="flex min-w-0 flex-1 items-center gap-1 rounded px-0.5 py-0.5 text-left transition-colors hover:bg-sidebar-accent/50 hover:text-sidebar-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring"
-                    >
-                      {collapsed ? (
-                        <ChevronRight className="size-3 shrink-0 opacity-75" aria-hidden />
-                      ) : (
-                        <ChevronDown className="size-3 shrink-0 opacity-75" aria-hidden />
-                      )}
-                      <span className="min-w-0 flex-1 truncate">{group.label}</span>
-                      {collapsed || collapsedBotCount > 0 ? (
-                        <span className="shrink-0 text-3xs tabular-nums opacity-70">
-                          {collapsedBotCount}
-                        </span>
-                      ) : null}
-                    </button>
-                    {!isEmpty && deptId ? (
-                      <button
-                        type="button"
-                        aria-label={addLabel}
-                        title={addLabel}
-                        onClick={handleAdd}
-                        className="rounded p-0.5 opacity-0 transition-opacity group-hover/dept:opacity-100 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring"
-                      >
-                        <Plus className="size-3" aria-hidden />
-                      </button>
-                    ) : null}
-                  </div>
-                  {!collapsed && isEmpty && deptId ? (
-                    <button
-                      type="button"
-                      data-pelago-empty-dept-add={deptId}
-                      aria-label={addLabel}
-                      onClick={handleAdd}
-                      className="mx-0.5 flex items-center gap-1.5 rounded-lg border border-dashed border-sidebar-border/80 px-2 py-1 text-left text-3xs text-sidebar-foreground/70 transition-colors hover:border-primary/45 hover:bg-sidebar-accent/50 hover:text-sidebar-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring"
-                    >
-                      <Plus className="size-3 shrink-0" aria-hidden />
-                      <span className="truncate">
-                        {t('pelago.dept.emptyAddEmployee', 'Create employee')}
+              <KeyRound className="size-3 shrink-0" aria-hidden />
+              <span className="truncate tabular-nums">{readyLabel}</span>
+            </button>
+          ) : bots.length > 0 ? (
+            <span
+              data-pelago-sidebar-online-count=""
+              className="inline-flex min-w-0 items-center gap-1 text-2xs text-sidebar-foreground/70 tabular-nums"
+            >
+              <span
+                aria-hidden
+                className={cn(
+                  'size-1.5 shrink-0 rounded-full',
+                  onlineCount > 0 ? 'bg-status-success' : 'bg-muted-foreground/50'
+                )}
+              />
+              <span className="truncate">
+                {t('pelago.sidebar.onlineCount', '{{count}} online', { count: onlineCount })}
+              </span>
+            </span>
+          ) : null}
+        </div>
+        <button
+          type="button"
+          aria-label={t('pelago.sidebar.hireEmployee', 'Hire employee')}
+          onClick={onHireClick}
+          className="shrink-0 rounded p-0.5 text-sidebar-foreground/75 transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring"
+        >
+          <Plus className="size-3.5" aria-hidden />
+        </button>
+      </div>
+
+      {bots.length === 0 && !isSearching ? (
+        <button
+          type="button"
+          data-pelago-hire-first=""
+          onClick={onHireClick}
+          className="mx-0.5 flex items-center gap-2 rounded-xl border border-dashed border-sidebar-border px-2.5 py-2 text-left text-2xs font-medium text-sidebar-foreground/80 transition-colors hover:border-primary/45 hover:bg-sidebar-accent/50 hover:text-sidebar-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring"
+        >
+          <Plus className="size-3.5 shrink-0" aria-hidden />
+          <span>{t('pelago.sidebar.hireFirst', 'Hire first employee')}</span>
+        </button>
+      ) : null}
+
+      {visibleEntries.map(({ group, collapsed, collapsedBotCount }) => {
+        const depth = Math.min(group.depth ?? 0, 4)
+        const deptId = group.id.startsWith('dept:id:') ? group.id.slice('dept:id:'.length) : null
+        const isEmpty = group.bots.length === 0
+        const deptLabel = group.label ?? ''
+        const addLabel = t('pelago.dept.newEmployeeTooltip', 'Create employee in {{dept}}', {
+          dept: deptLabel
+        })
+        const handleAdd = () => {
+          if (!deptId) {
+            return
+          }
+          openBotTemplates(undefined, {
+            departmentId: deptId,
+            departmentName: deptLabel || undefined,
+            hostId
+          })
+          onAfterNavigate?.()
+        }
+        return (
+          <div
+            key={group.id}
+            style={depth > 0 ? { marginLeft: depth * 10 } : undefined}
+            className={cn(
+              'flex flex-col gap-0.5',
+              depth > 0 && 'border-l border-sidebar-border/70 pl-1.5'
+            )}
+          >
+            {group.label ? (
+              <div className="flex flex-col gap-0.5">
+                <div className="group/dept flex items-center justify-between gap-1 px-1.5 pb-0.5 text-3xs font-medium text-sidebar-foreground/70">
+                  <button
+                    type="button"
+                    data-pelago-dept-collapse={group.id}
+                    aria-expanded={!collapsed}
+                    onClick={() => onToggleCollapseGroup(group.id)}
+                    className="flex min-w-0 flex-1 items-center gap-1 rounded px-0.5 py-0.5 text-left transition-colors hover:bg-sidebar-accent/50 hover:text-sidebar-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring"
+                  >
+                    {collapsed ? (
+                      <ChevronRight className="size-3 shrink-0 opacity-75" aria-hidden />
+                    ) : (
+                      <ChevronDown className="size-3 shrink-0 opacity-75" aria-hidden />
+                    )}
+                    <span className="min-w-0 flex-1 truncate">{group.label}</span>
+                    {collapsed || collapsedBotCount > 0 ? (
+                      <span className="shrink-0 text-3xs tabular-nums opacity-70">
+                        {collapsedBotCount}
                       </span>
+                    ) : null}
+                  </button>
+                  {!isEmpty && deptId ? (
+                    <button
+                      type="button"
+                      aria-label={addLabel}
+                      title={addLabel}
+                      onClick={handleAdd}
+                      className="rounded p-0.5 opacity-0 transition-opacity group-hover/dept:opacity-100 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring"
+                    >
+                      <Plus className="size-3" aria-hidden />
                     </button>
                   ) : null}
                 </div>
-              ) : null}
-              {!collapsed
-                ? group.bots.map((bot) => (
-                    <PelagoSidebarBotRow
-                      key={`${bot.hostId}:${bot.id}`}
-                      bot={bot}
-                      terms={terms}
-                      isActive={activeView === 'terminal' && activeBotId === bot.id}
-                      needsYouCount={needsYouByBotId.get(bot.id) ?? 0}
-                      isUnread={unreadByBotKey.get(botRefKey(bot)) === true}
-                      shortcutBadge={badgeIndexById?.get(`bot:${bot.id}`)}
-                      onOpen={() => onOpenBot(bot)}
-                      onInspect={() => setInspectedBotId(bot.id)}
-                      onTogglePause={() => void employeeActions.togglePause(bot)}
-                      onDelete={() => void employeeActions.deleteEmployee(bot)}
-                    />
-                  ))
-                : null}
-            </div>
-          )
-        })}
-      </section>
-
-      <PelagoSidebarEmployeeInspectorSheet
-        hostId={hostId}
-        bot={inspectedBot}
-        bots={bots}
-        departments={departments}
-        terms={terms}
-        onClose={() => setInspectedBotId(null)}
-      />
-    </>
+                {!collapsed && isEmpty && deptId ? (
+                  <button
+                    type="button"
+                    data-pelago-empty-dept-add={deptId}
+                    aria-label={addLabel}
+                    onClick={handleAdd}
+                    className="mx-0.5 flex items-center gap-1.5 rounded-lg border border-dashed border-sidebar-border/80 px-2 py-1 text-left text-3xs text-sidebar-foreground/70 transition-colors hover:border-primary/45 hover:bg-sidebar-accent/50 hover:text-sidebar-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring"
+                  >
+                    <Plus className="size-3 shrink-0" aria-hidden />
+                    <span className="truncate">
+                      {t('pelago.dept.emptyAddEmployee', 'Create employee')}
+                    </span>
+                  </button>
+                ) : null}
+              </div>
+            ) : null}
+            {!collapsed
+              ? group.bots.map((bot) => (
+                  <PelagoSidebarBotRow
+                    key={`${bot.hostId}:${bot.id}`}
+                    bot={bot}
+                    terms={terms}
+                    isActive={activeView === 'terminal' && activeBotId === bot.id}
+                    needsYouCount={needsYouByBotId.get(bot.id) ?? 0}
+                    isUnread={unreadByBotKey.get(botRefKey(bot)) === true}
+                    shortcutBadge={badgeIndexById?.get(`bot:${bot.id}`)}
+                    onOpen={() => onOpenBot(bot)}
+                    onInspect={() => openBotSettings(bot.id)}
+                    onTogglePause={() => void updateBotReporting(bot, { paused: !bot.paused })}
+                    onDelete={() => void deleteBot(bot)}
+                  />
+                ))
+              : null}
+          </div>
+        )
+      })}
+    </section>
   )
 }

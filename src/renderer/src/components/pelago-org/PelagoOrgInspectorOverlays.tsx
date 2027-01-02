@@ -1,14 +1,11 @@
-// Right-side Sheet overlay and modal dialogs owned by PelagoOrgChartCanvas.
+// The department's right-side Sheet and the New department dialog owned by PelagoOrgChartCanvas.
 import { useRef } from 'react'
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from '@/components/ui/sheet'
 import { useTranslate } from '@/i18n/use-translate'
 import type { Bot } from '../../../../shared/bot-types'
 import type { PelagoDepartmentRecord } from '../../../../shared/ztc-bots/pelago-department-schema'
-import type { PelagoGovernancePolicy } from '../../../../shared/ztc-bots/pelago-org-schema'
 import type { ResolvedPelagoOrgTerminology } from '../../../../shared/ztc-bots/pelago-org-terminology'
 import { PelagoDepartmentEditorDialog } from './PelagoDepartmentEditorDialog'
-import { PelagoDispatchDialog } from './PelagoDispatchDialog'
-import { PelagoOrgBotInspector } from './PelagoOrgBotInspector'
 import {
   PelagoOrgDepartmentInspector,
   type DeptInspectorDirtyGuardHandle
@@ -20,38 +17,28 @@ export function PelagoOrgInspectorOverlays({
   target,
   bots,
   departments,
-  policy,
   terms,
-  inspectedBot,
   inspectedDept,
   createDeptParentId,
-  dispatchBot,
   onCloseInspector,
   onOpenChannel,
   onStartCreateDept,
   onCreateEmployeeInDept,
   onCloseCreateDept,
-  onStartDispatch,
-  onCloseDispatch,
   onChanged
 }: {
   hostId: string
   target: PelagoOrgRpcTarget
   bots: readonly Bot[]
   departments: readonly PelagoDepartmentRecord[]
-  policy: PelagoGovernancePolicy
   terms: ResolvedPelagoOrgTerminology
-  inspectedBot: Bot | null
   inspectedDept: PelagoDepartmentRecord | null
   createDeptParentId: string | null | undefined
-  dispatchBot: { id: string; name: string } | null
   onCloseInspector: () => void
   onOpenChannel: (groupId: string) => void
   onStartCreateDept: (parentDeptId: string | null) => void
   onCreateEmployeeInDept: (dept: PelagoDepartmentRecord) => void
   onCloseCreateDept: () => void
-  onStartDispatch: (bot: { id: string; name: string }) => void
-  onCloseDispatch: () => void
   onChanged: () => Promise<void>
 }): React.JSX.Element {
   const t = useTranslate()
@@ -75,7 +62,7 @@ export function PelagoOrgInspectorOverlays({
   return (
     <>
       <Sheet
-        open={inspectedBot !== null || inspectedDept !== null}
+        open={inspectedDept !== null}
         onOpenChange={(open) => {
           if (open) {
             return
@@ -98,27 +85,12 @@ export function PelagoOrgInspectorOverlays({
           className="w-full sm:max-w-[min(44rem,52vw)]"
         >
           <SheetTitle className="sr-only">
-            {inspectedBot?.name ??
-              inspectedDept?.name ??
-              t('ztc.org.inspector.fallbackTitle', 'Inspector')}
+            {inspectedDept?.name ?? t('ztc.org.inspector.fallbackTitle', 'Inspector')}
           </SheetTitle>
           <SheetDescription className="sr-only">
             {t('ztc.org.inspector.srDesc', 'Organization inspector panel')}
           </SheetDescription>
-          {inspectedBot ? (
-            <PelagoOrgBotInspector
-              key={`${hostId}:${inspectedBot.id}`}
-              bot={inspectedBot}
-              bots={bots}
-              departments={departments}
-              policy={policy}
-              terms={terms}
-              target={target}
-              onDispatch={onStartDispatch}
-              onChanged={onChanged}
-              onClose={onCloseInspector}
-            />
-          ) : inspectedDept ? (
+          {inspectedDept ? (
             <PelagoOrgDepartmentInspector
               key={`${hostId}:${inspectedDept.deptId}`}
               department={inspectedDept}
@@ -153,13 +125,6 @@ export function PelagoOrgInspectorOverlays({
         terms={terms}
         onClose={onCloseCreateDept}
         onSaved={onChanged}
-      />
-      <PelagoDispatchDialog
-        key={dispatchBot?.id ?? 'closed'}
-        bot={dispatchBot}
-        target={target}
-        onClose={onCloseDispatch}
-        onDispatched={onChanged}
       />
     </>
   )

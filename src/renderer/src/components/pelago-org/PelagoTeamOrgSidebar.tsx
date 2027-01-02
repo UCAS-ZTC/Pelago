@@ -1,7 +1,7 @@
-// Full-height 3-mode Team Sidebar (Departments tree | Executive-only w/ anti-miss Needs You | All Bots flat list), channels & Bot Config Sheet.
-import React, { useEffect, useMemo, useState } from 'react'
+// Full-height 3-mode Team Sidebar (Departments tree | Executive-only w/ anti-miss Needs You | All Bots flat list), channels & bot/group dialogs.
+import React, { useMemo, useState } from 'react'
 import { toast } from 'sonner'
-import { setBotSettingsPlace } from '@/components/bots/settings-view/bot-settings-place'
+import { openBotSettings } from '@/components/bots/bot-settings-open'
 import { useBotGroupDelete } from '@/components/bots/use-bot-group-delete'
 import { useTranslate } from '@/i18n/use-translate'
 import { openBotHomeTab, useBotHomeWorkspaces } from '@/lib/bot-catalog'
@@ -41,9 +41,9 @@ import {
   sortTeamSidebarBots,
   useHostBotNeedsYouMap
 } from './pelago-team-sidebar-sorting'
-import { PelagoBotConfigSheet } from './PelagoBotConfigSheet'
 import { PelagoChannelMetaDialog } from './PelagoChannelMetaDialog'
 import { PelagoTeamChiefFocusView } from './PelagoTeamChiefFocusView'
+import { PelagoTeamSidebarDialogs } from './PelagoTeamSidebarDialogs'
 import {
   PelagoTeamHiddenBotsFold,
   PelagoTeamSidebarEmptyState,
@@ -89,7 +89,6 @@ export function PelagoTeamOrgSidebar({
 
   const [query, setQuery] = useState('')
   const [hiddenExpanded, setHiddenExpanded] = useState(false)
-  const [configBotKey, setConfigBotKey] = useState<string | null>(null)
   const [newMenuOpen, setNewMenuOpen] = useState(false)
   const [newBotOpen, setNewBotOpen] = useState(false)
   const [importOpen, setImportOpen] = useState(false)
@@ -196,13 +195,6 @@ export function PelagoTeamOrgSidebar({
       : pool
   }, [hostGroups, isStandaloneSquads, linkedDeptByGroupId, normalizedQuery])
 
-  const configBot = configBotKey ? (bots.find((b) => botRefKey(b) === configBotKey) ?? null) : null
-  useEffect(() => {
-    if (configBotKey && !configBot) {
-      setBotSettingsPlace('sheet', null)
-    }
-  }, [configBot, configBotKey])
-
   const isBotRowActive = (bot: Bot): boolean =>
     activeView === 'terminal' &&
     activeWorktreeId === folderWorkspaceKey(bot.folderWorkspaceId) &&
@@ -254,10 +246,7 @@ export function PelagoTeamOrgSidebar({
     ledDeptNameByBotId,
     isBotActive: isBotRowActive,
     onOpenChat: (bot) => void openBotChat(bot),
-    onOpenSettings: (bot) => {
-      setBotSettingsPlace('sheet', { botId: bot.id, page: null })
-      setConfigBotKey(botRefKey(bot))
-    },
+    onOpenSettings: (bot) => openBotSettings(bot.id),
     onToggleHidden: togglePelagoBotSidebarHidden
   }
 
@@ -375,13 +364,8 @@ export function PelagoTeamOrgSidebar({
         ) : null}
       </div>
 
-      <PelagoBotConfigSheet
+      <PelagoTeamSidebarDialogs
         hostId={hostId}
-        configBot={configBot}
-        onCloseConfig={() => {
-          setBotSettingsPlace('sheet', null)
-          setConfigBotKey(null)
-        }}
         newBotOpen={newBotOpen}
         onNewBotOpenChange={setNewBotOpen}
         importOpen={importOpen}

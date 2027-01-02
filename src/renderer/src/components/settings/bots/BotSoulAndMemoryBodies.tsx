@@ -74,7 +74,7 @@ export function BotSoulBody({
         <>
           <BotSoulEditor
             file={file}
-            label={t('settings.bots.soul', 'Soul')}
+            label={t('pelago.employeeSettings.soul', 'Personality and working style')}
             onOpenAsFile={onOpenAsFile}
           />
           {footer}
