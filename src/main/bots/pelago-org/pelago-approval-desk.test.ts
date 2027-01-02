@@ -20,7 +20,9 @@ let bots: Bot[]
 let policy: PelagoGovernancePolicy
 let delivered: boolean
 let desk: PelagoApprovalDesk
-const sent: { to: string; sessionId: string | null; prompt: string; messageId: string }[] = []
+const sent: { to: string; sessionId: string | null; prompt: string; messageId: string; delivery: 'queue' | 'now' }[] = []
+/** Chats in which somebody is at work. */
+const atWork = new Set<string>()
 const withdrawn: string[] = []
 /** What each manager read in the turn that just ended. */
 let readInTurn: string[] = []
@@ -39,10 +41,11 @@ function openDesk(): PelagoApprovalDesk {
       // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the rules read only these members.
       [{ deptId: 'web', name: 'Web', headBotId: 'lead', parentDeptId: null }] as unknown as PelagoDepartmentRecord[],
     readPolicy: async () => policy,
-    send: async (to, sessionId, prompt, messageId) => {
-      sent.push({ to: to.id, sessionId, prompt, messageId })
+    send: async (to, sessionId, prompt, messageId, delivery) => {
+      sent.push({ to: to.id, sessionId, prompt, messageId, delivery })
       return { delivered }
     },
+    isTurnRunning: (sessionId) => atWork.has(sessionId),
     withdraw: async (to, _sessionId, proposalId) => void withdrawn.push(`${to.id}:${proposalId}`),
     requestsOfTurn: async () => new Set(readInTurn.flatMap((text) => requestInApprovalNotice(text) ?? [])),
     askOwner: (proposal, silent) =>
@@ -108,6 +111,7 @@ beforeEach(() => {
   policy = 'balanced'
   delivered = true
   sent.length = 0
+  atWork.clear()
   withdrawn.length = 0
   owner.length = 0
   bots = [
@@ -152,6 +156,26 @@ describe('asking a manager', () => {
     const { approverBotId } = await askWork()
     expect(approverBotId).toBeNull()
     expect(sent).toEqual([])
+  })
+})
+
+describe('a manager who is at work', () => {
+  it('gets the request into the running turn and goes on afterwards', async () => {
+    atWork.add('lead-chat')
+    await askWork()
+    expect(sent[0]!.delivery).toBe('now')
+    expect(sent[0]!.prompt).toContain('go on with what you were doing')
+    expect(sent[0]!.prompt).not.toContain('end your turn')
+    expect(readApprovalNotice(sent[0]!.prompt)).toMatchObject({ kind: 'approval', names: ['Writer'] })
+  })
+
+  it('is not disturbed for memory notes, nor for a turn in another chat', async () => {
+    atWork.add('elsewhere')
+    await askWork()
+    atWork.add('lead-chat')
+    await askNotes()
+    expect(sent.map(({ delivery }) => delivery)).toEqual(['queue', 'queue'])
+    expect(sent[0]!.prompt).toContain('end your turn')
   })
 })
 

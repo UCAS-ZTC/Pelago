@@ -6,6 +6,7 @@ import {
   type PelagoGovernanceProposalRecord
 } from '../../../shared/ztc-bots/pelago-governance-contract'
 import { APPROVAL_REQUEST_SOURCE } from '../../../shared/ztc-bots/pelago-work-notice'
+import { getStructuredAgentSessionHost } from '../../native-chat/agent-session-wire/host/structured-agent-session-registry'
 import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
 import { requireStructuredHost } from '../bot-chat-session'
 import { turnMessages } from '../bot-turn-messages'
@@ -51,11 +52,14 @@ export function createRuntimeApprovalDesk(
     // Unreadable settings leave the answer to the owner.
     readPolicy: async () =>
       (await readZtcSharedDefaults().catch(() => null))?.governancePolicy ?? 'approval',
-    send: (bot, sessionId, prompt, messageId) =>
+    send: (bot, sessionId, prompt, messageId, delivery) =>
       sendWorkMessageToBot(input.runtime(), bot, sessionId, prompt, {
         messageId,
-        source: APPROVAL_REQUEST_SOURCE
+        source: APPROVAL_REQUEST_SOURCE,
+        delivery
       }),
+    isTurnRunning: (sessionId) =>
+      getStructuredAgentSessionHost()?.publishedWork(sessionId)?.working ?? false,
     withdraw: withdrawQueuedDelegationWakesForBot,
     requestsOfTurn: (sessionId, turnId) => approvalRequestsOfTurn(input.runtime(), sessionId, turnId)
   })

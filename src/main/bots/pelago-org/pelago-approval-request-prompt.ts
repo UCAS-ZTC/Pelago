@@ -74,8 +74,8 @@ export function buildApprovalRequestPrompt(
   taskTitle: string | null,
   managerAgent: BotAgent = 'pelago-direct',
   managerSessionId: string | null = null,
-  /** They read it before and ended their turn without an answer. */
-  isSecondAsk = false
+  /** isSecondAsk: they read it before and ended their turn without an answer; isMidTurn: they are at work on something. */
+  { isSecondAsk = false, isMidTurn = false }: { isSecondAsk?: boolean; isMidTurn?: boolean } = {}
 ): string {
   const payload = parsePelagoApprovalPayload(proposal.payloadJson)
   const notes = memoryNotesOf(payload)
@@ -136,6 +136,8 @@ export function buildApprovalRequestPrompt(
           `- "reject": it does not fit; say in ${note} what to do instead.`
         ]),
     `- "${passUp}": you cannot judge it, or it needs the owner; say why in ${note}.`,
-    'Then end your turn with one short sentence in your owner\'s language, about the work and not about commands. Start no other work for this.'
+    isMidTurn
+      ? 'Answer it first, the employee stands still. Then go on with what you were doing.'
+      : 'Then end your turn with one short sentence in your owner\'s language, about the work and not about commands. Start no other work for this.'
   ].join('\n')
 }

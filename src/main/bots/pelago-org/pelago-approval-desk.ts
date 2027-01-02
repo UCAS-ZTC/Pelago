@@ -32,8 +32,10 @@ export type ApprovalDeskDeps = {
     bot: Bot,
     sessionId: string | null,
     prompt: string,
-    messageId: string
+    messageId: string,
+    delivery: 'queue' | 'now'
   ) => Promise<{ delivered: boolean }>
+  isTurnRunning: (sessionId: string) => boolean
   /** Takes back a message the manager has not read yet. */
   withdraw: (bot: Bot, sessionId: string | null, proposalId: string) => Promise<unknown>
   /** The requests a manager read in one turn of theirs, by id. */
@@ -117,6 +119,10 @@ export class PelagoApprovalDesk {
         task && task.issuerBotId === approverBotId ? (task.issuerSessionId ?? null) : null
       const isSecondAsk = options.firstAskedAt !== undefined
       this.track(proposal, { sessionId, silent: options.silent, isSecondAsk }, options.firstAskedAt ?? Date.now())
+      // Behind a running turn it could wait for ever: a manager saw that somebody waited for their yes, looked for the
+      // request everywhere, and in the end stood still themselves before a command that needed the owner.
+      const chat = sessionId ?? manager?.chatSessionId
+      const isMidTurn = standsStill(proposal) && Boolean(chat) && this.deps.isTurnRunning(chat!)
       const sent = manager
         ? await this.deps.send(
             manager,
@@ -126,9 +132,10 @@ export class PelagoApprovalDesk {
               task?.title ?? null,
               manager.agent,
               sessionId ?? manager.chatSessionId,
-              isSecondAsk
+              { isSecondAsk, isMidTurn }
             ),
-            buildApprovalWakeMessageId(proposalId, manager.id, Date.now())
+            buildApprovalWakeMessageId(proposalId, manager.id, Date.now()),
+            isMidTurn ? 'now' : 'queue'
           )
         : null
       if (sent?.delivered) {

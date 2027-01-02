@@ -63,6 +63,7 @@ describe('a request a manager read and did not answer', () => {
         return { delivered: true }
       },
       withdraw: async () => undefined,
+      isTurnRunning: () => false,
       requestsOfTurn: (sessionId, turnId) => approvalRequestsOfTurn(runtime, sessionId, turnId),
       askOwner: () => undefined,
       changed: () => undefined
