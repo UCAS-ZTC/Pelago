@@ -21,7 +21,7 @@ import {
 
 /** Synthetic non-error tool_result when a queued steer skips launching remaining tools in a batch. */
 export const STEER_SKIPPED_TOOL_OUTPUT =
-  "Tool execution was skipped because the user sent a new steering message. Read the user's message first before deciding whether to run this tool."
+  "Tool execution was skipped because the user sent a new steering message. Read the user's message first before deciding whether to run this tool. It was not done: if it is still needed, call it again before you end your turn."
 
 /** Bounded extra iteration allowance so steering near the end of a turn still completes cleanly. */
 export const MAX_STEERING_EXTRA_ITERATIONS = 8

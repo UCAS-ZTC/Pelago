@@ -1,10 +1,7 @@
 // Thin producer hooks wiring Orca automations, bot turns, workers, git, and PR checks into ZtcEventEngine.
 import { structuredAgentSessionStartFailureRowIdentity } from '../../../shared/agent-session/failures/structured-agent-session-start-failure-row-key'
 import { agentJournalItemKey } from '../../../shared/agent-session/journal/agent-session-journal-item-key'
-import type {
-  AgentJournalRenderItem,
-  AgentJournalSnapshot
-} from '../../../shared/agent-session/journal/agent-session-journal-types'
+import type { AgentJournalRenderItem, AgentJournalSnapshot } from '../../../shared/agent-session/journal/agent-session-journal-types'
 import type { Bot } from '../../../shared/bot-types'
 import { BoundedMap } from '../../../shared/collections/bounded-map'
 import { isFinalAutomationRunStatus } from '../../../shared/automations/history/automation-run'
@@ -13,6 +10,7 @@ import {
   botTurnFailureText,
   isBotGroupMemberSession
 } from '../../../shared/bots/bot-group'
+import { botTurnLastWords } from '../../../shared/bots/bot-turn-last-words'
 import type { Repo } from '../../../shared/repository/repo-types'
 import type { AutomationService } from '../../automations/automation-service'
 import type { TurnEndedVerdict } from '../../native-chat/agent-session-wire/structured-agent-session-turn-context'
@@ -22,6 +20,8 @@ import { requireStructuredHost } from '../bot-chat-session'
 import { botGroupRoomOfSession } from '../bot-group-runtime'
 import { botOfCaller } from '../bot-of-caller'
 import { personSendsOf, typedInOrcaByPerson } from '../bot-typed-in-orca'
+import { missedRunKind } from '../pelago-duty/pelago-missed-run'
+import { workTurnFacts, type WorkTurnFacts } from '../pelago-duty/pelago-work-turn'
 import { runNeedsNoAttention } from './ztc-event-failure-facts'
 import type { ZtcEventsHost } from './ztc-event-runtime-wiring'
 
@@ -62,10 +62,14 @@ export function attachZtcAutomationRunHook(
       return
     }
     settledRuns.set(run.id, run.status)
+    const automation = store.listAutomations().find((entry) => entry.id === run.automationId)
+    const missed = missedRunKind(run)
+    if (missed) {
+      runtime.ztcEvents?.onAutomationRunMissed(automation, run, missed)
+    }
     if (runNeedsNoAttention(run)) {
       return
     }
-    const automation = store.listAutomations().find((entry) => entry.id === run.automationId)
     runtime.ztcEvents?.onAutomationRunFinished(automation, run)
   }
 }
@@ -108,7 +112,9 @@ export function emitBotTurnEndedToZtcEvents(
   runtime: OrcaRuntimeService,
   sessionId: string,
   turnId: string,
-  ended?: TurnEndedVerdict
+  ended?: TurnEndedVerdict,
+  /** Said in place of what the chat says, when more is known about the failure. */
+  failureText?: string
 ): void {
   const bot = resolveBotForZtcEventSession(runtime, sessionId, undefined)
   if (!bot) {
@@ -118,7 +124,9 @@ export function emitBotTurnEndedToZtcEvents(
   void Promise.resolve()
     .then(async () => {
       let assistantText: string | undefined
+      let turnText: string | undefined
       let userInitiated = false
+      let work: WorkTurnFacts = {}
       try {
         const host = await requireStructuredHost(runtime)
         const reads = await host.journalReads(sessionId)
@@ -135,6 +143,7 @@ export function emitBotTurnEndedToZtcEvents(
         )
         if (!isPipelineSession && !isBotGroupMemberSession(sessionId)) {
           userInitiated = isUserInitiatedTurnInSnapshot(snapshot, turnId)
+          work = workTurnFacts(snapshot, turnId)
         }
         const turnItems = turnRow
           ? snapshot.items.filter(
@@ -144,7 +153,8 @@ export function emitBotTurnEndedToZtcEvents(
             )
           : []
         const reply = botGroupCompletedReply(turnItems)
-        assistantText = reply?.full ?? reply?.text ?? undefined
+        turnText = reply?.full
+        assistantText = reply ? (botTurnLastWords(turnItems) ?? undefined) : undefined
         if (
           !assistantText &&
           (outcome !== 'success' ||
@@ -158,13 +168,16 @@ export function emitBotTurnEndedToZtcEvents(
       } catch {
         // Optional text extraction; Tier 1 explicit return & Tier 3 metadata still run.
       }
+      assistantText = failureText ?? assistantText
       runtime.ztcEvents.onBotTurnFinished({
         botId: bot.id,
         sessionId,
         turnId,
         outcome,
         assistantText,
-        userInitiated
+        turnText,
+        userInitiated,
+        ...work
       })
     })
     .catch(() => {})

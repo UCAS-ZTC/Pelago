@@ -81,3 +81,12 @@ export function refusalWords(answer: {
   const id = answer.proposalId ? ` (${answer.proposalId})` : ''
   return `${who} rejected this request${id}${answer.note ? `: ${answer.note}` : ''}.`
 }
+
+/** Whose no it was goes along with the words, so that every engine can tell its model. */
+export const refusalMarks = (answer: {
+  note?: string | null
+  handedBack?: string
+}): { byPerson?: true; reasonFromPerson?: true } => ({
+  ...(answer.handedBack ? {} : { byPerson: true }),
+  ...(answer.note?.trim() ? { reasonFromPerson: true } : {})
+})

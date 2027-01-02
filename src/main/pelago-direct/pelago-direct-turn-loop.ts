@@ -292,7 +292,7 @@ export async function runPelagoDirectTurnLoop(
         lastToolStepHadNonTextResult = nonText
       }
     })
-    if (batchOutcome === 'interrupted') { return interrupted(iteration) }
+    if (batchOutcome !== 'continue') { return buildOutcome(batchOutcome === 'done' ? 'completed' : 'interrupted', iteration) }
     const circles = goesInCircles()
     if (circles) { return failed(iteration, circles) }
     if (params.steering?.hasPending() && iteration >= effectiveMaxIterations) {

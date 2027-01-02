@@ -164,6 +164,35 @@ describe('W1-02: Schema-aware tool-call self-healing & security redlines', () =>
     expect(healedGrep.args).toEqual({ pattern: '\\d+\\s+\\w+', regex: true })
   })
 
+  // A model wrote this three times in a row; the owner's question waited 20 seconds for it.
+  it('takes a list apart that swallowed the fields behind it, but never gives a risky field a value', () => {
+    const schema = {
+      type: 'object',
+      properties: {
+        question: { type: 'string' },
+        header: { type: 'string' },
+        options: { type: 'array' },
+        command: { type: 'string' }
+      },
+      required: ['question']
+    }
+    const options = [{ id: 'a', label: '950 "all in"' }]
+    const swallowed = `${JSON.stringify(options)}, "question": "How much?"`
+    for (const text of [swallowed, `${swallowed}}`]) {
+      const { args } = repairDirectToolArgsAgainstSchema({ header: 'Budget', options: text }, schema)
+      expect(args).toEqual({ header: 'Budget', options, question: 'How much?' })
+    }
+    for (const text of [
+      `${JSON.stringify(options)}, "command": "rm -rf /"`,
+      `${JSON.stringify(options)}, "header": "Other"`,
+      `${JSON.stringify(options)}, "unknown": 1`,
+      '[not a list'
+    ]) {
+      const given = { header: 'Budget', options: text }
+      expect(repairDirectToolArgsAgainstSchema(given, schema).args).toEqual(given)
+    }
+  })
+
   it('SECURITY REDLINE: never auto-guesses, fuzzy-renames, coerces, or auto-fills high-risk parameters', () => {
     for (const p of ['command', 'url', 'delete', 'force', 'overwrite', 'rm']) {
       expect(isHighRiskToolParameter(p)).toBe(true)

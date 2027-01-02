@@ -7,6 +7,7 @@ import {
   memoryFilesText,
   TIDY_UP_CHATS,
   TIDY_UP_PROMPT_OPENING,
+  TIDY_UP_SPEAKER,
   type TidyUpChat,
   type TidyUpMemoryFile
 } from './bot-memory-tidy-up'
@@ -23,7 +24,7 @@ function opsChatsText(chats: readonly TidyUpChat[]): string {
     const rows = chat.lines.flatMap(({ by, text }) =>
       by === 'owner'
         ? ownerTypedSegments(text).map((segment) => `Owner: ${segment}`)
-        : [`You: ${text.replace(/\s+/g, ' ').trim()}`]
+        : [`${TIDY_UP_SPEAKER[by]}: ${text.replace(/\s+/g, ' ').trim()}`]
     )
     const text = rows.join('\n').slice(-Math.min(TIDY_UP_CHATS.chars, left))
     if (text === '') {

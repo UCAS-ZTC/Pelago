@@ -110,6 +110,28 @@ describe.each(COMPANY_ENGINES)('sending a form on %s', (engine) => {
   })
   afterEach(() => setHostControlledBrowserBridge(null))
 
+  it('ticks a box and chooses without a question, also in an order, and asks for what works at once', async () => {
+    const choice = (label: string, inputType = 'radio', isInForm = true) =>
+      ({ element: { ref: 'e1', tag: 'input', role: inputType, label, inputType, isInForm } })
+    for (const [name, page] of [...PLAIN, ...PLACES.map((place) => [place.label, place] as const)]) {
+      for (const more of [choice('Medium'), choice('Parking', 'checkbox'), choice('Pay by card')]) {
+        open({ ...page, more: { ...page.more, ...more } })
+        expect((await click()).ran, name).toBe(true)
+        expect((await bench.tool(engine, 'browser_type', { ref: 'e1', value: 'true' })).ran, name).toBe(true)
+      }
+    }
+    expect(bench.sheets).toEqual([])
+    for (const more of [
+      ...['Delete my data', 'Publish', 'Share', 'Enable', 'Log out', '\u5220\u9664', '\u516c\u5f00'].map((label) => choice(label, 'checkbox')),
+      choice('Public', 'checkbox', false)
+    ]) {
+      bench.sheets.length = 0
+      open({ label: 'x', more })
+      expect((await click()).ran, JSON.stringify(more)).toBe(false)
+      expect(bench.sheets, JSON.stringify(more)).toHaveLength(1)
+    }
+  })
+
   it('asks before every button that spends money, and names it so', async () => {
     bench.handOut('Submit the form on site.example.com')
     for (const page of ORDERS) {

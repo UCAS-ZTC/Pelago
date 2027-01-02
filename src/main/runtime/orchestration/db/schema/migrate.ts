@@ -27,14 +27,24 @@ import { DROP_REMOVED_WORK_TRIGGERS_SQL } from '../reset/removed-orchestration-w
 
 // CREATE TABLE IF NOT EXISTS won't alter existing tables; migrate atomically before bumping user_version.
 export function migrate(this: OrchestrationDb): void {
-  const storedVersion = this.db.pragma('user_version', { simple: true }) as number
-  const current = resolveOrchestrationMigrationStartVersion(this.db, storedVersion, SCHEMA_VERSION)
-  if (current >= SCHEMA_VERSION) {
+  const startVersion = (): number =>
+    resolveOrchestrationMigrationStartVersion(
+      this.db,
+      this.db.pragma('user_version', { simple: true }) as number,
+      SCHEMA_VERSION
+    )
+  if (startVersion() >= SCHEMA_VERSION) {
     return
   }
 
   this.db.exec('BEGIN IMMEDIATE')
   try {
+    // Read again under the lock: another connection may have migrated the file while this one waited.
+    const current = startVersion()
+    if (current >= SCHEMA_VERSION) {
+      this.db.exec('COMMIT')
+      return
+    }
     this.db.exec(
       'DROP TRIGGER IF EXISTS trg_deliveries_one_outstanding; DROP VIEW IF EXISTS outstanding_deliveries;'
     )

@@ -14,13 +14,13 @@ When you have several AI agents at work, you end up passing messages between cha
 - **Fewer interruptions.** By default only five kinds of matter need your approval, such as publishing, spending money or deleting what belongs to others.
 - **Automate recurring work.** Save it as a workflow or a scheduled task. Work that fails a check goes back to be redone.
 - **Work on real files.** Employees read and write Word, Excel and PowerPoint files, change code and run tests.
-- **Use your own models.** Connect API keys from many services or Ollama on your computer, and see spending and budgets.
+- **Use your own models.** Connect API keys from many services or Ollama on your computer, and see costs and budgets.
 - **Keep data on your computer.** Chats, memory and keys are stored locally.
 
 <p align="center">
   <img src="docs/assets/readme/pelago-ui-briefing.en.png" alt="Pelago home page, called Briefing" width="100%" />
   <br />
-  The home page, called Briefing: what needs your decision, results since yesterday, spending, and an input bar for giving work to the chief of staff (demo company).
+  The home page, called Briefing: Needs your action, Recent results, Costs & issues, and an input bar for giving work to the chief of staff (demo company).
 </p>
 
 <div align="center">
@@ -83,12 +83,12 @@ Anything you already asked for, in a chat or in a task you assigned yourself, co
 - **Office files**: employees can read and write Word, Excel and PowerPoint files, and read PDF and CSV. If they change a file on your computer, you can ask them to undo it.
 - **Source checking**: statements are compared with the original text one by one. Those without a source or with a different number are marked, and you can open the matching place in the original.
 
-### Models and spending
+### Models and costs
 
 - **Model Routing Center**: connect DeepSeek, OpenAI, Anthropic, Google Gemini, OpenRouter, SiliconFlow, Qwen, Zhipu GLM, Kimi, MiniMax, Volcengine Ark, Ollama or a custom endpoint.
 - **Employees stay on the model you choose.** Another model is used only if yours is unavailable, for example disabled or out of quota, and the chat says so. You can switch models at any time and keep the conversation.
 - **What employees run on**: the built-in Pelago Direct by default, with nothing else to install. They can also run on Antigravity or Codex if installed on your computer.
-- **Spending and quota**: set budgets for the company, a department or an employee. The home page shows spending, and a card at the bottom of the sidebar shows the remaining quota.
+- **Costs and quota**: set budgets for the company, a department or an employee. The home page shows the costs of this week, and a card at the bottom of the sidebar shows the remaining quota.
 
 ### Tools and remote use
 
@@ -148,7 +148,7 @@ The pictures show a demo company with made-up data. Pelago has light and dark th
 
 ## Data and security
 
-- Chats, memory, tasks and spending records are stored on your computer.
+- Chats, memory, tasks and cost records are stored on your computer.
 - When a model is called, the relevant content is sent to the model service you chose. With a local model, it is not.
 - Passwords and keys are stored with the encryption of your operating system, and you decide which employees may use them.
 - Usage reporting is switched off in the code.
@@ -187,6 +187,7 @@ Please read [AGENTS.md](AGENTS.md) before changing code.
 
 | Version | Main changes |
 | :-- | :-- |
+| [0.2.24](docs/releases/v0.2.24.md) | Your words on every level, changes reach everybody at once; trouble finds whoever is responsible; matter details; work goes on with another model when an account has no quota left |
 | [0.2.23](docs/releases/v0.2.23.md) | Home page with three cards; approvals for five kinds of matter only; unavailable tools say why; colleagues' replies quoted in the message that asked; quota card |
 | [0.2.22](docs/releases/v0.2.22.md) | Scheduled tasks report their outcome and can have limits, several times and a trial run; one button stops all automatic runs |
 | [0.2.1](docs/releases/v0.2.1.md) | Employees edit files on your computer directly, with undo; company tools are added once for everyone; fixed PowerPoint files that would not open |

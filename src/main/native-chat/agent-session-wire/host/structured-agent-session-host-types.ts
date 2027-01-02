@@ -65,6 +65,7 @@ import type { StructuredAgentRegistry } from '../providers/structured-agent-regi
 import type { StructuredAgentSessionStartupLimits } from '../startup/structured-agent-session-startup-attempt-contract'
 import type { AgentChatPermissionChoice } from '../../../../shared/agent-launch/permissions/agent-chat-permission-mode'
 import type { AgentSessionSwitchResult } from '../../../../shared/agent-session/requests/agent-session-switch-execution'
+import type { ReadCutWorkState } from '../recovery/structured-agent-session-cut-work'
 import type { StructuredAgentSessionTurnContext } from '../structured-agent-session-turn-context'
 import type { ModelFabricSelectionRef } from '../../../../shared/model-fabric/model-fabric-identifiers'
 
@@ -204,7 +205,10 @@ export type StructuredAgentSessionHostDeps = {
   /** Whether picking another saved Antigravity account moves this usage-limited chat; absent: never. */
   canSwitchAntigravityAccount?: (record: AgentSessionRecord) => Promise<boolean>
   now?: () => number
-  idleSweep?: Pick<StructuredAgentSessionIdleSweepDeps, 'intervalMs' | 'idleMs'>
+  idleSweep?: Pick<
+    StructuredAgentSessionIdleSweepDeps,
+    'intervalMs' | 'idleMs' | 'finishedChats' | 'finishedIntervalMs' | 'finishedIdleMs'
+  >
   usageLimitAutoContinue?: {
     isEnabled: () => boolean
     subscribe: (changed: () => void) => () => void
@@ -237,6 +241,8 @@ export type StructuredAgentSessionHostDeps = {
     setUsageLimitedProviders?: (providers: ReadonlySet<AgentSessionRecord['provider']>) => void
   }
   assertQueuedMessageAllowed?: (sessionId: string, messageId: string) => void
+  /** Whether work a stop of the app cut off is still wanted; absent means it always is. */
+  cutWorkState?: ReadCutWorkState
   startupLimits?: Partial<StructuredAgentSessionStartupLimits>
   /** Absent means no dispatch ownership. */
   hasOpenDispatch?: (

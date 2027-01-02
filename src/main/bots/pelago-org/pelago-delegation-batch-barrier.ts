@@ -1,5 +1,6 @@
 // Fan-Out / Fan-In batch barrier, fail-fast circuit-breaker, and busy-superior batch deferral.
 import type { PelagoDelegationRecord } from '../../../shared/ztc-bots/pelago-delegation-contract'
+import { moveWaitingTasks } from './pelago-delegation-after'
 import { callsPelagoTools } from '../ztc-shared/pelago-calls-tools'
 import { buildBatchCompleteWakeMessageId } from './pelago-delegation-batch-incomplete'
 import {
@@ -7,9 +8,11 @@ import {
   resolveHasSuperiorForDelegation,
   runBatchScopeLocked
 } from './pelago-delegation-batch-interim'
+import { askedForLines } from './pelago-order-original'
 import { buildPelagoBatchCompletePrompt } from './pelago-delegation-prompts'
 import { recordInitialFallbackReviewWatch } from './pelago-delegation-review-watchdog'
 import type { PelagoSupervisorDeps } from './pelago-delegation-supervisor-types'
+import { stopMatter, withStopMark } from './pelago-matter-stop-runtime'
 import { resolveLiveHashesForBatchWake } from './pelago-deliverable-checks-flow'
 import { sendDelegationWakeWithExternalTaint } from './pelago-delegation-wake-guard'
 import {
@@ -56,7 +59,7 @@ export async function abortBatchSiblingsOnFailFast(
     }
     const canceled = await store.updateDelegation(
       sib.delegationId,
-      { status: 'canceled', feedback: cancelNote, settledAt: now, lastActivityAt: now },
+      { status: 'canceled', feedback: cancelNote, settledAt: now, lastActivityAt: now, resultJson: withStopMark(sib.resultJson, { at: now, byBotId: null }) },
       now,
       RECOVERABLE_DELEGATION_STATUSES
     )
@@ -64,11 +67,9 @@ export async function abortBatchSiblingsOnFailFast(
       continue
     }
     canceledCount += 1
-    if (canceled.assigneeSessionId && deps.cancelSessionTurn) {
-      await deps
-        .cancelSessionTurn(canceled.assigneeSessionId, canceled.delegationId)
-        .catch(() => undefined)
-    }
+    await stopMatter(deps, { at: now, by: null, root: canceled, reason: cancelNote }).catch((error: unknown) =>
+      console.warn(`[pelago-org] could not stop all of ${canceled.delegationId}:`, error)
+    )
     await deps.syncDelegationBriefingCard?.(canceled).catch(() => undefined)
     await deps.emitEvent({
       type: 'delegation.canceled',
@@ -106,6 +107,11 @@ export async function notifyBatchBarrierIfCompleteUnlocked(
     parentDelegationId: delegation.parentDelegationId
   }
   const store = deps.store()
+  const parent = scope.parentDelegationId ? await store.getDelegation(scope.parentDelegationId) : null
+  if (parent?.status === 'canceled') {
+    // The task they were parts of was stopped: nobody waits for them any more.
+    return 'already_notified'
+  }
   const siblings = await store.listBatchDelegations(scope)
   if (siblings.length === 0) {
     return 'pending'
@@ -172,8 +178,9 @@ export async function notifyBatchBarrierIfCompleteUnlocked(
         target.bot,
         target.sessionId,
         buildPelagoBatchCompletePrompt(delegation.batchId, enrichedSiblings, botsById, {
-          useNativeCollabTools: callsPelagoTools(target.bot.agent),
+          useNativeCollabTools: callsPelagoTools(target.bot.agent, target.sessionId ?? target.bot.chatSessionId),
           liveHashesByDelegationId,
+          askedFor: await askedForLines(store, delegation),
           hasSuperior,
           ...(options?.allowIncompleteTimeout && missingExpectedCount > 0
             ? { missingExpectedCount }
@@ -221,6 +228,8 @@ export async function notifyBatchBarrierIfComplete(
   now = Date.now(),
   options?: { allowIncompleteTimeout?: boolean }
 ): Promise<PelagoBatchBarrierStatus> {
+  // What waited for this one begins, or is given up, before anybody counts who is still at work.
+  await moveWaitingTasks(deps, now)
   if (!isBatchDelegationPolicy(delegation.notifyPolicy) || !delegation.batchId) {
     return 'not_batch'
   }

@@ -15,7 +15,10 @@ export function enqueueSessionFailoverHook<T>(
   const next = prev
     .catch(() => undefined)
     .then(fn)
-    .catch(() => fallback)
+    .catch((error: unknown) => {
+      console.warn('[bots] what follows an ended turn failed', error)
+      return fallback
+    })
   const cleanup = next.finally(() => {
     if (sessionHookChains.get(sessionId) === cleanup) {
       sessionHookChains.delete(sessionId)

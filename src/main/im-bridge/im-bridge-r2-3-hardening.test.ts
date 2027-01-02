@@ -583,7 +583,9 @@ describe('R2-3 Compressed Office (OOXML ZIP) & PDF FlateDecode true decompressio
         chatRouter: { findActiveTargetForSession: () => null },
         transports: { sendMedia: vi.fn() }
       },
+      bots: { list: () => [] },
       pelagoOrg: {
+        listDepartments: async () => [],
         recordAudit: async (entry: Record<string, unknown>) => {
           recordedAudits.push(entry)
         }

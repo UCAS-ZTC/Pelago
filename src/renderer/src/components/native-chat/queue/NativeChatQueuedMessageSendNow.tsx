@@ -1,4 +1,4 @@
-import { CircleStop, CornerDownRight, Send } from 'lucide-react'
+import { CirclePause, Send } from 'lucide-react'
 import { translate } from '@/i18n/i18n'
 import type { Translate } from '@/i18n/use-translate'
 import type { QueuedMessageCard } from '../../../../../shared/agent-session/view/structured-agent-session-queued-cards'
@@ -7,15 +7,18 @@ import {
   type QueuedMessageSendNowAction
 } from '../../../../../shared/agent-session/view/queued-message-send-now-action'
 
-/** Steer's, Interrupt's or Send's label and tooltip (`queuedMessageCardSendNowAction`). */
+/** What sends a waiting message before its turn. By itself it waits until the employee is done; while they work this
+ *  interrupts them, shown as an icon only, and otherwise it is Send (`queuedMessageCardSendNowAction`). */
 export function queuedMessageCardSendNow(
   card: Pick<QueuedMessageCard, 'hold' | 'command'>,
   agentWorking: boolean,
   steerInterrupts: boolean,
   t: Translate = translate
 ): {
-  /** Picks the glyph: Steer's ↳, Interrupt's stop, or Send's paper plane. */
+  /** Picks the glyph: the interrupting pause, or Send's paper plane. */
   action: QueuedMessageSendNowAction
+  /** The employee is at work: the button is an icon, and its words are in the tooltip. */
+  iconOnly: boolean
   label: string
   hint: string
 } {
@@ -23,27 +26,19 @@ export function queuedMessageCardSendNow(
   if (action === 'send') {
     return {
       action,
+      iconOnly: false,
       label: t('components.native-chat.queuedMessages.send', 'Send'),
       hint: t('components.native-chat.queuedMessages.sendHint', 'Send this message now')
     }
   }
-  if (action === 'interrupt') {
-    return {
-      action,
-      label: t('components.native-chat.queuedMessages.interrupt', 'Interrupt & send'),
-      hint: t(
-        'components.native-chat.queuedMessages.interruptHint',
-        "Stop the agent's current turn and send this message now"
-      )
-    }
-  }
   return {
     action,
-    label: t('components.native-chat.queuedMessages.steer', 'Steer'),
-    hint: t(
-      'components.native-chat.queuedMessages.steerHint',
-      'Send now, while the agent keeps working'
-    )
+    iconOnly: true,
+    label: t('pelago.chatQueue.interrupt', 'Interrupt'),
+    hint:
+      action === 'interrupt'
+        ? t('pelago.chatQueue.interruptStopsHint', 'Interrupt: stop the current reply and take this message now')
+        : t('pelago.chatQueue.interruptHint', 'Interrupt: take this message now, then go on with the work')
   }
 }
 
@@ -55,11 +50,5 @@ export function QueuedMessageSendNowIcon({
   action: QueuedMessageSendNowAction
   className: string
 }): React.JSX.Element {
-  return action === 'steer' ? (
-    <CornerDownRight className={className} />
-  ) : action === 'interrupt' ? (
-    <CircleStop className={className} />
-  ) : (
-    <Send className={className} />
-  )
+  return action === 'send' ? <Send className={className} /> : <CirclePause className={className} />
 }

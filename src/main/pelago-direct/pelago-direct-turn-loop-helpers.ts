@@ -26,6 +26,7 @@ import { dispatchDirectToolCall } from './pelago-direct-tool-dispatch'
 import { toolsForDirectMode } from './pelago-direct-tool-policy'
 import { healDirectToolCall } from './pelago-direct-tool-schema-repair'
 import { capRecentToolResultImages } from './pelago-direct-turn-images'
+import { reportEndsTurn } from './pelago-direct-turn-loop-completion'
 import type { PelagoDirectTurnParams, PelagoDirectTurnResult } from './pelago-direct-turn-loop-types'
 import { resolveDirectModelSupportsVision } from './pelago-direct-vision-gate'
 
@@ -103,7 +104,7 @@ export async function executeDirectIterationTools(input: {
   compactToolController?: PelagoDirectCompactToolController
   maxToolResultBytes?: number
   onBatchNonTextResult?: (nonTextResult: boolean) => void
-}): Promise<'continue' | 'interrupted'> {
+}): Promise<'continue' | 'interrupted' | 'done'> {
   const {
     params,
     activeSelection,
@@ -294,5 +295,5 @@ export async function executeDirectIterationTools(input: {
   messages.push({ role: 'user', parts: resultParts })
   capRecentToolResultImages(messages)
   input.onBatchNonTextResult?.(nonTextResult)
-  return 'continue'
+  return reportEndsTurn(params, healedCalls.at(-1), resultParts.at(-1)) ? 'done' : 'continue'
 }

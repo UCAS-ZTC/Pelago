@@ -34,6 +34,7 @@ import {
 } from './pelago-model-ledger-daily-queries'
 import {
   buildUsageSummaryWhereClause,
+  resolveUsageWindow,
   mapRecentRouteRows,
   readHandoffCheckpointRow,
   readSessionUsageTotals,
@@ -225,15 +226,13 @@ export class PelagoModelLedgerStore {
   summarizeUsage(
     options: UsageSummaryQueryOptions = {}
   ): Omit<PelagoModelFinopsSummary, 'budgetAlerts'> {
-    const rawDays = options.windowDays
-    const finiteDays = typeof rawDays === 'number' && Number.isFinite(rawDays) ? rawDays : 7
-    const windowDays = Math.max(1, Math.min(90, Math.floor(finiteDays)))
     const now =
       typeof options.now === 'number' && Number.isFinite(options.now) ? options.now : Date.now()
+    const { windowDays, sinceMs, startMs } = resolveUsageWindow(options, now)
     if (this.closed) {
       return aggregateUsageEventRows([], windowDays, now)
     }
-    const { whereClause, params } = buildUsageSummaryWhereClause(options, now - windowDays * DAY_MS)
+    const { whereClause, params } = buildUsageSummaryWhereClause(options, startMs)
     const rows = this.db
       .prepare(buildSummarizeUsageSql(whereClause))
       .all(
@@ -242,7 +241,7 @@ export class PelagoModelLedgerStore {
         FRONTIER_REF_CACHE_READ_PER_1M,
         ...params
       ) as RawUsageEventRow[]
-    const summary = aggregateUsageEventRows(rows, windowDays, now)
+    const summary = { ...aggregateUsageEventRows(rows, windowDays, now), ...(sinceMs === undefined ? {} : { sinceMs }) }
     const rtkSavings = this.summarizeOutputCompressionSavings(windowDays, now)
     const withRtk = rtkSavings.events > 0 ? { ...summary, outputCompressionSavings: rtkSavings } : summary
     if (!options.includeRecentRoutes) {

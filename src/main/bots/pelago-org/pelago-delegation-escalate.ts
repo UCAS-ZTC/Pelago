@@ -58,7 +58,7 @@ export async function escalatePelagoDelegation(
   // Scheduled automation without a real delegation has no delegator: avoid waking Chief twice alongside run-result needs-owner.
   if (!record && input.callerSessionId && deps.isScheduledAutomationSession?.(input.callerSessionId)) {
     const how =
-      callsPelagoTools(input.callerBot.agent)
+      callsPelagoTools(input.callerBot.agent, input.callerSessionId)
         ? 'call `run_result` with `result: "needs-owner"` and a short `summary`'
         : `run \`${BOT_ORCA_CLI} bot run-result --result needs-owner --summary "<what needs the owner>"\``
     return {

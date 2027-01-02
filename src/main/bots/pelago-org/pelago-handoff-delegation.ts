@@ -19,6 +19,7 @@ import {
   type SubordinateHandoffOutcome,
   type UniqueBotTargetResolution
 } from './pelago-handoff-delegation-helpers'
+import { stillOpen } from './pelago-delegation-order'
 import { formatSkippedSharedFilesNote } from './pelago-handed-file-carry'
 import type { PelagoOrgRemote } from './pelago-org-ops'
 
@@ -37,6 +38,11 @@ export {
 }
 
 const MAX_DELEGATION_BODY_CHARS = 32_000
+
+const sameChat = (a: string | null, b: string | null): boolean => {
+  const main = (id: string): string => (isOrcaSessionId(id) ? canonicalOrcaSessionId(id) : id)
+  return a !== null && b !== null && main(a) === main(b)
+}
 
 export type HandoffEvaluationResult =
   | { kind: 'promoted'; outcome: SubordinateHandoffOutcome }
@@ -71,7 +77,9 @@ async function resolveActiveParentDelegationId(
  * - Subordinate target (direct or skip-level via `listSubtreeBotIds`) on an owner-acting turn:
  *   - 1 matching unreviewed `submitted` delegation (same issuer, target, parent) -> reject with feedback for rework.
  *   - 2+ matching `submitted` delegations -> do not guess; return candidate list asking for `delegation_action`.
- *   - 0 matching `submitted` delegations -> dispatch formal tracked delegation (`notifyPolicy: 'each'`).
+ *   - work this chat gave them still under way -> do not guess whether it is about that; ask the sender. Taken for a new
+ *     task, "60 people now, not 40" had one employee change the same file from two chats at once.
+ *   - none of these -> dispatch formal tracked delegation (`notifyPolicy: 'each'`).
  * - Peer, cross-department, reverse (subordinate -> superior), or non-owner turn:
  *   - Stays ordinary peer mail, with a note when target is not a subordinate in an active org hierarchy.
  */
@@ -126,14 +134,14 @@ export async function evaluateTeammateHandoff(input: {
     activeOnly: true,
     limit: 200
   })
-  const submittedMatches = existingRows
-    .filter(
-      (d) =>
-        d.issuerBotId === senderBot.id &&
-        d.assigneeBotId === targetBot.id &&
-        d.parentDelegationId === parentDelegationId &&
-        d.status === 'submitted'
-    )
+  const given = existingRows.filter(
+    (d) =>
+      d.issuerBotId === senderBot.id &&
+      d.assigneeBotId === targetBot.id &&
+      d.parentDelegationId === parentDelegationId
+  )
+  const submittedMatches = given
+    .filter((d) => d.status === 'submitted')
     .toSorted((a, b) => (b.settledAt ?? b.updatedAt) - (a.settledAt ?? a.updatedAt))
 
   if (submittedMatches.length === 1) {
@@ -169,6 +177,19 @@ export async function evaluateTeammateHandoff(input: {
     return {
       kind: 'promoted',
       outcome: { kind: 'ambiguous_rework', candidates: submittedMatches, targetBot, message }
+    }
+  }
+
+  const underWay = given.filter((d) => stillOpen(d) && sameChat(d.issuerSessionId, senderSessionId))
+  if (underWay.length > 0) {
+    const list = underWay.map((d) => `${d.delegationId} (${d.title})`).join('; ')
+    const how = input.useNativeCollabTools
+      ? 'pass it on with `delegation_progress` (`delegation_id`, `note`, `tells_everyone: true`); they have it at once. If it is a separate matter, hand it out with `delegation_dispatch`.'
+      : 'pass it on with `pelago bot delegation progress --delegation <D-xxx> --note "..." --tells-everyone`; they have it at once. If it is a separate matter, hand it out with `pelago bot dispatch`.'
+    const message = `${targetBot.name} is at work for you on ${list}. Nothing was sent yet: a second task about the same thing would have them do it twice. If this changes or adds to that work, ${how}`
+    return {
+      kind: 'promoted',
+      outcome: { kind: 'under_way', candidates: underWay, targetBot, message }
     }
   }
 

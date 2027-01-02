@@ -64,6 +64,7 @@ export class CompanyToolStates {
   private readonly records = new Map<string, ToolRecord>()
   private readonly trying = new Map<string, number>()
   private readonly starting = new Map<string, number>()
+  private readonly lastStartEnded = new Map<string, number>()
   private loaded: Promise<void> | null = null
   /** Settled at the first use, never by a write that comes later. Null: nowhere to keep it. */
   private path: string | null = null
@@ -116,7 +117,15 @@ export class CompanyToolStates {
 
   /** It takes longer than a turn waits, as when its package is fetched first. */
   setStarting(tool: CompanyToolRef, isStarting: boolean): void {
+    if (!isStarting) {
+      this.lastStartEnded.set(keyOf(tool), Date.now())
+    }
     this.count(this.starting, tool, isStarting)
+  }
+
+  /** Whether it was not ready yet at some time since `since`. */
+  wasStartingSince(tool: CompanyToolRef, since: number): boolean {
+    return this.starting.has(keyOf(tool)) || (this.lastStartEnded.get(keyOf(tool)) ?? 0) >= since
   }
 
   private count(running: Map<string, number>, tool: CompanyToolRef, isRunning: boolean): void {

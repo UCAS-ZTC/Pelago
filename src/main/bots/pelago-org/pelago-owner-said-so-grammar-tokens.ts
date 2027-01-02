@@ -24,7 +24,7 @@ export const LIST_SEP_RE =
 export const DEL_LEAD_RE =
   /^(?:(?:\u6539\u5b8c|\u5199\u5b8c|\u5beb\u5b8c|\u505a\u5b8c|\u5f04\u5b8c|\u5904\u7406\u5b8c|\u8655\u7406\u5b8c|\u6574\u7406\u5b8c|\u6700\u540e|\u6700\u5f8c)(?:\u540e|\u5f8c)?|\u8bf7|\u8acb|\u9ebb\u70e6|\u9ebb\u7169|\u5e2e\u6211|\u5e6b\u6211|\u76f4\u63a5|\u9a6c\u4e0a|\u99ac\u4e0a|\u7acb\u523b|\u5c31|\u987a\u624b|\u9806\u624b|\u5206\u522b|\u5206\u5225|\u4e00\u8d77|\u5148|\b(?:please|just|directly|immediately|finally|when\s+done)\b)\s*/i
 export const ZH_DEL_MOD_RE =
-  /^(?:\u90fd|\u5168\u90e8|\u5168|\u7edf\u7edf|\u7d71\u7d71|\u4e00\u8d77|\u4e00\u5e76|\u4e00\u4f75|\u76f4\u63a5|\u5f7b\u5e95|\u5fb9\u5e95|\u6c38\u4e45|\u5b8c\u5168)\s*/
+  /^(?:\u4e5f|\u90fd|\u5168\u90e8|\u5168|\u7edf\u7edf|\u7d71\u7d71|\u4e00\u8d77|\u4e00\u5e76|\u4e00\u4f75|\u76f4\u63a5|\u5f7b\u5e95|\u5fb9\u5e95|\u6c38\u4e45|\u5b8c\u5168)\s*/
 export const ZH_DEL_VERB_RE =
   /^(?:\u5f7b\u5e95\u5220\u9664|\u5fb9\u5e95\u522a\u9664|\u5f7b\u5e95\u5220\u6389|\u5fb9\u5e95\u522a\u6389|\u6c38\u4e45\u5220\u9664|\u6c38\u4e45\u522a\u9664|\u6c38\u4e45\u5220\u6389|\u6c38\u4e45\u522a\u6389|\u5220\u9664|\u522a\u9664|\u5220\u6389|\u522a\u6389|\u79fb\u9664|\u5220\u4e86\u5427|\u522a\u4e86\u5427)/
 export const EN_DEL_VERB_RE = /^(?:permanently\s+)?\b(?:delete|remove|rm|wipe|purge|erase)\b\s*/i
@@ -112,6 +112,20 @@ function replaceWithBoundary(text: string, token: string, placeholder: string): 
   return { text: replaced, hit }
 }
 
+/** A file right in the company's folder for finished work, where every employee and the owner look: there is one place of
+ *  that kind, so its name alone says which file is meant. */
+const HANDED_OVER_RE = /\/_shared\/deliverables\/[^/]+$/i
+const SHARED_FOLDER_ZH =
+  '(?:\\u5171\\u4eab)?(?:\\u4ea4\\u4ed8|\\u6210\\u679c)?(?:\\u6587\\u4ef6\\u5939|\\u8cc7\\u6599\\u593e|\\u6587\\u4ef6\\u593e|\\u76ee\\u5f55|\\u76ee\\u9304)\\s*(?:\\u91cc\\u9762\\u7684|\\u88e1\\u9762\\u7684|\\u91cc\\u7684|\\u88e1\\u7684|\\u4e0b\\u7684|\\u4e2d\\u7684|\\u91cc|\\u88e1)?\\s*'
+
+/** `\u5171\u4eab\u4ea4\u4ed8\u6587\u4ef6\u5939\u91cc\u7684 a.txt`, `a.txt in the shared folder`: the file alone is left. */
+function withoutSharedFolder(clause: string, fileName: string): string {
+  const file = escapeRegex(fileName)
+  return clause
+    .replace(new RegExp(`${SHARED_FOLDER_ZH}(?=${file}(?:$|[^A-Za-z0-9_.-]))`, 'gi'), ' ')
+    .replace(new RegExp(`(${file})\\s+(?:in|from)\\s+the\\s+shared(?:\\s+deliverables)?\\s+folder\\b`, 'gi'), '$1')
+}
+
 export function tokenizeTargetsInClause(clause: string, request: OwnerSaidSoActionRequest): TokenizedClause {
   const isDel = request.isLastingDelete === true || request.actionKind === 'lasting_delete'
   const matchedTargetIds = new Set<number>()
@@ -125,7 +139,11 @@ export function tokenizeTargetsInClause(clause: string, request: OwnerSaidSoActi
         if (target.parentDirName && target.fileName) {
           entries.push({ id, raw: `${target.parentDirName}/${target.fileName}`, isParentPair: true, parent: target.parentDirName, file: target.fileName })
         }
-        for (const tok of [target.primary, ...(target.aliases ?? [])]) {
+        const isHandedOver = target.fileName !== undefined && HANDED_OVER_RE.test(target.primary.replaceAll('\\', '/'))
+        if (isHandedOver) {
+          work = withoutSharedFolder(work, target.fileName!)
+        }
+        for (const tok of [target.primary, ...(target.aliases ?? []), ...(isHandedOver ? [target.fileName!] : [])]) {
           if (tok.trim()) {
             entries.push({ id, raw: tok.trim() })
           }

@@ -1,9 +1,11 @@
 // Post-merge & worktree-removal synchronization for Delegation codeDeliveries and Home Briefing cards.
 import type { PelagoCodeDeliverySummary } from '../../../shared/ztc-bots/pelago-code-delivery-contract'
 import type { PelagoDelegationRecord } from '../../../shared/ztc-bots/pelago-delegation-contract'
+import { delegationReportVersion } from '../../../shared/ztc-bots/pelago-delegation-correction'
 import { collectActiveModelFabricVaultSecrets } from '../../pelago-direct/pelago-direct-model-catalog'
 import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
 import { syncOwnerDelegationBriefingCard } from './pelago-delegation-briefing-card'
+import { readTasksToResume } from './pelago-tasks-to-resume'
 import {
   mergeDelegationResultJson,
   parseDelegationDeliverables
@@ -109,7 +111,7 @@ export async function syncDelegationsAfterLocalWorktreeLifecycle(
       codeDeliveries: nextDeliveries
     })
     const updated = await store
-      .updateDelegation(record.delegationId, { resultJson: nextResultJson }, now)
+      .updateDelegation(record.delegationId, { resultJson: nextResultJson }, now, undefined, delegationReportVersion(record))
       .catch(() => null)
     if (updated) {
       updatedCount += 1
@@ -130,6 +132,7 @@ export async function syncDelegationsAfterLocalWorktreeLifecycle(
         upsertCard: (card) => runtime.botCards.upsert(card),
         removeCard: (ownerBotId, cardId) => runtime.botCards.remove(ownerBotId, cardId),
         readUiLanguage,
+        readTasksToResume: () => readTasksToResume(runtime),
         getArtifactSummaries: (artifactIds) =>
           runtime.pelagoArtifacts.getManySummaries([...artifactIds]).catch(() => []),
         collectVaultSecrets: () => collectActiveModelFabricVaultSecrets().catch(() => [])

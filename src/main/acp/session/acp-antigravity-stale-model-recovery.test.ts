@@ -1,3 +1,4 @@
+import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -51,6 +52,7 @@ function configFor(currentValue: string, models: readonly string[]) {
 
 async function openAntigravityChat(configure: (agent: AcpScriptedAgent, index: number) => void) {
   const spec = { ...acpLaunchSpecFor('antigravity')!, resumePreference: 'resume' as const }
+  const home = await mkdtemp(join(tmpdir(), 'agy-recovery-'))
   const agents: AcpScriptedAgent[] = []
   const children: FakeAcpChild[] = []
   let host: StructuredAgentSessionHost | undefined
@@ -64,7 +66,7 @@ async function openAntigravityChat(configure: (agent: AcpScriptedAgent, index: n
       prefixArgs: [],
       args: [],
       cwd: tmpdir(),
-      env: {},
+      env: { HOME: home, USERPROFILE: home },
       envToDelete: [],
       fullAccess: false,
       resume: id ? { sessionId: id, key: id, mayBeUnsaved: async () => false, lossKeys: [] } : null
@@ -113,6 +115,7 @@ async function openAntigravityChat(configure: (agent: AcpScriptedAgent, index: n
     await router.closeAll()
     await rig.dispose()
     agents.forEach((scripted) => scripted.close())
+    await rm(home, { recursive: true, force: true })
   })
   const request = async (target: AcpScriptedAgent, method: string, index = 0) => {
     const frames = () => target.frames.filter((frame) => frame.method === method)

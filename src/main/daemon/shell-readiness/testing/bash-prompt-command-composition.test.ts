@@ -38,7 +38,8 @@ function runInteractiveBash(
       input,
       encoding: 'utf8',
       env: { ...process.env, HOME: tempHome, ORCA_SHELL_FEATURES: 'ready', TERM: 'xterm' },
-      timeout: 5000
+      // A busy computer takes seconds to start a login shell; a loop would still be caught.
+      timeout: 25_000
     }
   )
   expect(result.error).toBeUndefined()

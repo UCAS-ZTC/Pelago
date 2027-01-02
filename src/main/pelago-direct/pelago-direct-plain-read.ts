@@ -4,6 +4,7 @@ import { lstatSync, readFileSync, realpathSync } from 'node:fs'
 import { dirname, posix, resolve } from 'node:path'
 import { isStarterSoul } from '../../shared/bot-soul'
 import type { ExternalWriteScope } from '../bots/owner-named-places/owner-named-write-policy'
+import { isSecretWorkFile } from './pelago-direct-database-names'
 import { isSensitiveWorkspaceSecretPath } from './pelago-direct-tool-registry'
 
 const BOT_HOME_ROOT_RE = /(?:^|\/)\.orca\/bots\/[^/]+$/i
@@ -16,6 +17,8 @@ export type DirectReadScope = {
   launchDirectory?: string
   /** The employee whose session it is. */
   botId?: string
+  /** The engine they work on. */
+  agent?: string
   /** False for external triggers, which keep the full path rules. */
   actsForOwner?: boolean
   /** Folders the host granted this session for reading only. */
@@ -42,6 +45,7 @@ export function pickDirectReadScope(ctx: DirectReadScope): DirectReadScope {
   return {
     launchDirectory: ctx.launchDirectory,
     botId: ctx.botId,
+    agent: ctx.agent,
     actsForOwner: ctx.actsForOwner,
     readonlyAllowedDirs: ctx.readonlyAllowedDirs,
     readonlyAllowedFiles: ctx.readonlyAllowedFiles,
@@ -58,9 +62,7 @@ function posixPath(raw: string): string {
   return posix.normalize(raw.trim().replaceAll('\\', '/')).replace(/\/+$/, '')
 }
 
-function isAbsolutePath(path: string): boolean {
-  return path.startsWith('/') || /^[a-z]:\//i.test(path)
-}
+const isAbsolutePath = (path: string): boolean => path.startsWith('/') || /^[a-z]:\//i.test(path)
 
 function relativeInside(path: string, folder: string): string | null {
   return isAbsolutePath(folder) && path.toLowerCase().startsWith(`${folder.toLowerCase()}/`)
@@ -86,6 +88,9 @@ export function sharedReadFolders(scope: DirectReadScope): string[] {
       .filter((folder) => SHARED_READONLY_FOLDER_RE.test(folder))
   ]
 }
+
+/** A folder of the company, as opposed to somebody's project that is granted for reading. */
+export const isCompanySharedFolder = (folder: string): boolean => SHARED_READONLY_FOLDER_RE.test(posixPath(folder))
 
 /** All folders whose ordinary files this session may read without asking: the shared ones and, for a manager,
  *  the homes of the employees below them. Changing anything in those homes is another matter. */
@@ -285,7 +290,7 @@ function isPlainFileIn(
     !hasUnsafeWindowsSegment(relative) &&
     // `server.pem::$DATA` opens `server.pem`.
     !relative.includes(':') &&
-    !isSensitiveWorkspaceSecretPath(relative)
+    !isSecretWorkFile(relative)
   )
 }
 
@@ -295,7 +300,7 @@ export function isSecretBehindLink(realPath: string): boolean {
   const inCompany = /\/\.orca\/bots\/(.+)$/i.exec(path)?.[1]
   return inCompany === undefined
     ? isSensitiveWorkspaceSecretPath(path)
-    : !/^_(?:shared|departments)\//i.test(inCompany) || isSensitiveWorkspaceSecretPath(inCompany)
+    : !/^_(?:shared|departments)\//i.test(inCompany) || isSecretWorkFile(inCompany)
 }
 
 /** An ordinary file of an employee working for the owner in their own home, not in a coding worktree. */

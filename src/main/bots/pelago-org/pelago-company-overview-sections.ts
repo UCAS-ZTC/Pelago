@@ -1,14 +1,13 @@
 // Pure section builders for approvals, delegations, and manager subtree scoping in company overview.
 import type { UnifiedApprovalAsk } from '../../../shared/approvals/unified-approval-ask'
 import type { Bot } from '../../../shared/bot-types'
-import {
-  PELAGO_ACTIVE_DELEGATION_STATUSES,
-  type PelagoDelegationRecord
-} from '../../../shared/ztc-bots/pelago-delegation-contract'
+import type { PelagoDelegationRecord } from '../../../shared/ztc-bots/pelago-delegation-contract'
+import { isDelegationOpen, isDelegationToResume } from '../../../shared/ztc-bots/pelago-delegation-in-progress'
 import type { PelagoDelegationQuestionRecord } from '../../../shared/ztc-bots/pelago-delegation-question-contract'
 import type { PelagoDepartmentRecord } from '../../../shared/ztc-bots/pelago-department-schema'
 import type { PelagoGovernanceProposalRecord } from '../../../shared/ztc-bots/pelago-governance-contract'
 import { normalizeBotOrg } from '../../../shared/ztc-bots/pelago-org-tree'
+import { isTaskInTrouble, isTroubleOpen } from '../../../shared/ztc-bots/pelago-owner-attention'
 import type {
   PelagoPipelineDefinition,
   PelagoPipelineRun
@@ -31,7 +30,6 @@ import type {
 
 export const OVERVIEW_MAX_EXAMPLES = 5
 const FAILED_DELEGATION_WINDOW_MS = 7 * 24 * 60 * 60 * 1000
-const ACTIVE_STATUS_SET = new Set<string>(PELAGO_ACTIVE_DELEGATION_STATUSES)
 
 export type OverviewScopeFilter = {
   isCompanyWide: boolean
@@ -221,6 +219,7 @@ export function buildDelegationsSection(
   scope: OverviewScopeFilter
 ): OverviewDelegationsSection {
   const inProgress: OverviewDelegationItem[] = []
+  const toResume: OverviewDelegationItem[] = []
   const overdue: OverviewDelegationItem[] = []
   const awaitingAcceptance: OverviewDelegationItem[] = []
   const recentFailed: { item: OverviewDelegationItem; at: number }[] = []
@@ -231,16 +230,21 @@ export function buildDelegationsSection(
     .toSorted((a, b) => a.lastActivityAt - b.lastActivityAt)
 
   for (const d of scoped) {
+    if (isTaskInTrouble(d) && !isTroubleOpen(d)) {
+      continue
+    }
     const base: OverviewDelegationItem = {
       delegationId: d.delegationId,
       assignee: overviewSafeText(overviewNameOf(d.assigneeBotId, scope), scope, 40),
       title: overviewSafeText(d.title, scope, 90)
     }
     const waitingAnswer = d.liveProgress?.source === 'waiting_answer'
-    if (
+    if (isDelegationToResume(d)) {
+      toResume.push({ ...base, detail: d.liveProgress!.note })
+    } else if (
       !waitingAnswer &&
       (d.status === 'stalled' ||
-        (ACTIVE_STATUS_SET.has(d.status) &&
+        (isDelegationOpen(d) &&
           scope.now - d.lastActivityAt - (d.waitingPausedMs ?? 0) >= d.timeoutMs))
     ) {
       const wait = formatShortWait(Math.max(0, scope.now - d.lastActivityAt), scope.locale)
@@ -248,7 +252,7 @@ export function buildDelegationsSection(
         ...base,
         detail: fillOverviewCopy(COMPANY_OVERVIEW_COPY[scope.locale].builder.silentPrefix, { wait })
       })
-    } else if (ACTIVE_STATUS_SET.has(d.status)) {
+    } else if (isDelegationOpen(d)) {
       const elapsed = formatOverviewDuration(Math.max(0, scope.now - d.createdAt), scope.locale)
       const note =
         d.liveProgress?.note && d.liveProgress.source !== 'status'
@@ -281,6 +285,7 @@ export function buildDelegationsSection(
   recentFailed.sort((a, b) => b.at - a.at)
   return {
     inProgress: { total: inProgress.length, items: inProgress.slice(0, OVERVIEW_MAX_EXAMPLES) },
+    toResume: { total: toResume.length, items: toResume.slice(0, OVERVIEW_MAX_EXAMPLES) },
     overdue: { total: overdue.length, items: overdue.slice(0, OVERVIEW_MAX_EXAMPLES) },
     awaitingAcceptance: { total: awaitingAcceptance.length, items: awaitingAcceptance.slice(0, OVERVIEW_MAX_EXAMPLES) },
     failed: { total: recentFailed.length, items: recentFailed.slice(0, OVERVIEW_MAX_EXAMPLES).map((e) => e.item) },

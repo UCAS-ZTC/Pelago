@@ -54,6 +54,7 @@ export function PelagoBriefingDecisionsCardView({
   onSelectFilter,
   onOpenAll,
   onOpenItem,
+  onOpenMatter = onOpenItem,
   onRetry,
   onActivateQuietItem
 }: {
@@ -70,6 +71,8 @@ export function PelagoBriefingDecisionsCardView({
   onSelectFilter: (next: BriefingDecisionFilter) => void
   onOpenAll: () => void
   onOpenItem: (item: PelagoNeedsYouItem) => void
+  /** The name of a row opens the whole matter; its button, what it asks for. */
+  onOpenMatter?: (item: PelagoNeedsYouItem) => void
   onRetry: () => void
   onActivateQuietItem?: (item: PelagoNeedsYouItem) => void
 }): React.JSX.Element {
@@ -80,7 +83,7 @@ export function PelagoBriefingDecisionsCardView({
     [entries, filter, left]
   )
   const visible = filtered.slice(0, HOME_DECISIONS_MAX_VISIBLE)
-  const title = t('pelago.briefing.decisions.title', 'Needs your decision')
+  const title = t('pelago.briefing.decisions.title', 'Needs your action')
   const showOfflineEmpty = offline && !hasLoaded && counts.all === 0
   const showOfflineCached = offline && (hasLoaded || counts.all > 0)
 
@@ -200,7 +203,7 @@ export function PelagoBriefingDecisionsCardView({
         >
           <Loader2 className="size-5 animate-spin motion-reduce:animate-none" aria-hidden />
           <p className="text-xs">
-            {t('pelago.briefing.decisions.loading', 'Loading pending decisions…')}
+            {t('pelago.briefing.decisions.loading', 'Loading what needs your action…')}
           </p>
         </div>
       ) : error && counts.all === 0 ? (
@@ -226,7 +229,7 @@ export function PelagoBriefingDecisionsCardView({
           <div className="flex flex-1 flex-col items-center justify-center gap-2 py-10 text-center text-muted-foreground">
             <CheckCircle2 className="size-6 text-status-success" aria-hidden />
             <p className="text-sm font-semibold text-foreground">
-              {t('pelago.briefing.decisions.empty', 'Nothing waiting on your decision')}
+              {t('pelago.briefing.decisions.empty', 'Nothing needs your action')}
             </p>
           </div>
           {quietItems.length > 0 && onActivateQuietItem ? (
@@ -268,7 +271,7 @@ export function PelagoBriefingDecisionsCardView({
                   <CategoryIcon category={entry.category} />
                   <button
                     type="button"
-                    onClick={() => onOpenItem(entry.item)}
+                    onClick={() => onOpenMatter(entry.item)}
                     className="min-w-0 flex-1 cursor-pointer rounded-sm text-left focus-visible:outline-2 focus-visible:outline-ring"
                   >
                     <div

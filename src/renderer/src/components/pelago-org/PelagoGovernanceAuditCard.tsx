@@ -67,7 +67,7 @@ export function PelagoGovernanceAuditCard({
             <History className="size-4 shrink-0 text-primary" aria-hidden />
             <div className="min-w-0">
               <CardTitle>
-                {t('ztc.org.audit.title', 'What employees changed (you can undo it)')}
+                {t('ztc.org.audit.title', 'Changes by employees (can be undone)')}
               </CardTitle>
               <CardDescription>
                 {t(

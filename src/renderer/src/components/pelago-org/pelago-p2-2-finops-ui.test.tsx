@@ -50,7 +50,7 @@ afterEach(() => {
 })
 
 describe('P2-2 transparent FinOps headline & routing trace panel', () => {
-  it('never merges measured and estimated USD into an unlabeled headline total', () => {
+  it('adds measured and estimated USD up as Home does, and says how much of it is estimated', () => {
     const headline = formatTransparentFinopsHeadline(
       baseSummary({
         measuredCostUsd: 0.25,
@@ -62,13 +62,12 @@ describe('P2-2 transparent FinOps headline & routing trace panel', () => {
       }),
       fallbackT
     )
-    // Primary MUST show Measured API ($0.25) only — NEVER $0.65!
-    expect(headline.primaryValue).toBe('$0.25')
+    expect(headline.primaryValue).toBe('$0.65')
+    expect(headline.primaryBasisLabel).toBe('in all, $0.40 of it estimated')
     expect(headline.primaryKind).toBe('measured')
-    expect(headline.secondaryBadges.some((b) => b.kind === 'estimated' && b.text.includes('$0.40'))).toBe(true)
     expect(headline.secondaryBadges.some((b) => b.kind === 'unmetered' && b.text.includes('3'))).toBe(true)
     expect(headline.secondaryBadges.some((b) => b.kind === 'escalated' && b.text.includes('1'))).toBe(true)
-    expect(headline.compactLine).not.toContain('$0.65')
+    expect(headline.compactLine).toContain('$0.65 ($0.40 est.)')
   })
 
   it('shows unmetered subscription calls distinctly with plain wording instead of misleading $0.00 API', () => {
@@ -102,15 +101,15 @@ describe('P2-2 transparent FinOps headline & routing trace panel', () => {
     const zh = readBasis('src/shared/i18n/pelago-zh.json')
     const zhHant = readBasis('src/shared/i18n/pelago-zh-Hant.json')
 
-    expect(en.measured).toBe('Actual spend')
+    expect(en.measured).toBe('Actual cost')
     expect(en.estimatedApi).toBe('Estimated')
     expect(en.unmeteredCount).not.toContain('unmetered')
-    expect(zh.measured).toBe('实际花费')
+    expect(zh.measured).toBe('实际成本')
     expect(zh.estimatedApi).toBe('大约')
-    expect(zh.estimatedTitle).toContain('大约')
+    expect(zh.estimatedTitle).toContain('估算')
     expect(zh.measured).not.toContain('API')
     expect(zh.estimatedApi).not.toContain('API')
-    expect(zhHant.measured).toBe('實際花費')
+    expect(zhHant.measured).toBe('實際成本')
     expect(zhHant.estimatedApi).toBe('大約')
   })
 

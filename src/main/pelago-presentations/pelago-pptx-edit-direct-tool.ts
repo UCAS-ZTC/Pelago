@@ -13,6 +13,7 @@ import {
   writeOfficeFile
 } from '../pelago-office-files/pelago-office-file-output'
 import { OfficeInputError } from '../pelago-office-files/pelago-office-xml'
+import { internalNumberInChanges } from './pelago-presentation-grounding-gate'
 import {
   collectEditPresentationImagePaths,
   editPptxBytes,
@@ -28,6 +29,10 @@ export async function execDirectEditPresentation(
   const sourcePath = readOfficePath(args, '.pptx')
   const saveAsPath = readOptionalOfficeSaveAsPath(args, '.pptx')
   const changes = parseEditPresentationChanges(args.changes)
+  const internal = internalNumberInChanges(args.changes)
+  if (internal) {
+    return { text: internal, isError: true }
+  }
 
   let source: Awaited<ReturnType<typeof readOfficeFile>>
   try {

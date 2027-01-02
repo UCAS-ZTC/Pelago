@@ -12,6 +12,9 @@ import {
   buildPelagoBatchCompletePrompt,
   formatDelegationDeliverableRefLines
 } from './pelago-delegation-batch-complete-prompt'
+import { acceptVersionWords, correctedReportNoteLine } from './pelago-delegation-correction-prompts'
+import { orderContextLines, type OrderContext } from './pelago-delegation-order'
+import { filesUnderAllNames } from './pelago-order-original'
 import { formatSharedReferenceFilesPromptLines } from './pelago-delegation-shared-files-cleanup'
 import type { CurrentFileHashResult } from './pelago-deliverable-file-facts'
 import { rewriteTextFromStagedSharedFiles } from './pelago-handed-file-refs'
@@ -24,6 +27,14 @@ export function delegationOriginTag(origin: Bot | null): string {
     ? `${inlineUntrusted(origin.name)} (${inlineUntrusted(normalizeBotOrg(origin).title ?? normalizeBotOrg(origin).role)})`
     : PELAGO_OWNER_ORIGIN_LABEL
   return `From: ${label}`
+}
+
+/** A result goes back to the employee before anybody else sees it. */
+export function resultCheckHeader(
+  record: Pick<PelagoDelegationRecord, 'delegationId'>,
+  issuer: Bot | null
+): string {
+  return `[Pelago Result Check \u00b7 Delegation ${record.delegationId} \u00b7 ${delegationOriginTag(issuer)}]`
 }
 
 /** The issuer's word on the work, for the helpers of the one who takes it on. */
@@ -50,6 +61,14 @@ export function buildPelagoRetryNote(what: string): string {
   ].join('\n')
 }
 
+/** A manager is there to be asked. The owner may be away for hours: with three files finished, a whole order stood still
+ *  over the price of a chair. */
+function whenSomethingIsMissing(asksOwner: boolean, how: string): string {
+  return asksOwner
+    ? `Decide creative/content choices yourself and note them on delivery. When concrete facts (numbers, names, prices) are missing and the work is of use without them, never make them up: mark their place as open, hand the work in and name them in the report. Ask the owner first ${how} only when the answer decides how the work is done; finish unaffected parts, then pause \u2014 the task stays in progress while you wait.`
+    : `Decide creative/content choices yourself and note them on delivery; only ask ${how} when concrete facts (numbers, names, prices) are missing or unclear, finish unaffected parts, then pause \u2014 the task stays in progress while you wait.`
+}
+
 export function buildPelagoDirectivePrompt(
   record: PelagoDelegationRecord,
   issuer: Bot | null,
@@ -58,6 +77,8 @@ export function buildPelagoDirectivePrompt(
     fallbackCliReport?: boolean
     issuerHome?: string | null
     display?: { title?: string; body?: string; acceptanceCriteria?: string | null }
+    /** The orders above this one and the colleagues beside it. */
+    order?: { context: OrderContext; nameOf: (botId: string) => string }
   }
 ): string {
   const activeFiles = record.sharedFilesCleanedAt ? undefined : record.sharedFiles
@@ -76,8 +97,8 @@ export function buildPelagoDirectivePrompt(
   const reportLines = options?.useNativeCollabTools
     ? [
         `When done, save deliverable files in your Shared Deliverable Workspace and call \`delegation_report\` (in the same language as the task) with \`delegation_id: "${record.delegationId}"\`, a concise \`summary\`, and optional \`deliverable_paths\` / \`checks\` / \`artifact_ids\`.`,
-        `Decide creative/content choices yourself and note them on delivery; only ask via \`delegation_ask\` (\`question\`, optional \`options\`) when concrete facts (numbers, names, prices) are missing or unclear, finish unaffected parts, then pause — the task stays in progress while you wait.`,
-        `To share a brief one-sentence progress update (no invented percentages), call \`delegation_progress\` (\`note\`).`,
+        whenSomethingIsMissing(issuer === null, 'via `delegation_ask` (`question`, optional `options`)'),
+        `Pelago itself shows what you are doing and whom you wait for. When others on this order must now do something differently because of what you find or hear, call \`delegation_progress\` with \`note\` and \`tells_everyone: true\`: it reaches all of them at once.`,
         `Reserve \`delegation_escalate\` (\`delegation_id: "${record.delegationId}"\`, \`reason\`, \`severity: "blocker"\`) for when the task truly cannot continue.`,
         ...(options?.fallbackCliReport
           ? [
@@ -87,8 +108,11 @@ export function buildPelagoDirectivePrompt(
       ]
     : [
         `When done, save deliverable files in your Shared Deliverable Workspace and report (in the same language as the task) in ONE standalone command (no \`&&\` or \`;\`; no double quotes inside single quotes): \`${BOT_ORCA_CLI} bot report --delegation ${record.delegationId} (--summary "<deliverable>" | --summary-file <path>) [--deliverables "<abs-path1,abs-path2>"] [--checks "a; b" | --checks-file <path>] [--artifacts "<art_id1,art_id2>"]\``,
-        `Decide creative/content choices yourself and note them on delivery; only ask (\`${BOT_ORCA_CLI} bot delegation ask --question "<one sentence>" [--option "<choice>"]...\`) when concrete facts (numbers, names, prices) are missing or unclear, finish unaffected parts, then pause — the task stays in progress while you wait.`,
-        `To share a brief one-sentence progress update (no invented percentages): \`${BOT_ORCA_CLI} bot delegation progress --note "<what you are doing now>"\`.`,
+        whenSomethingIsMissing(
+          issuer === null,
+          `(\`${BOT_ORCA_CLI} bot delegation ask --question "<one sentence>" [--option "<choice>"]...\`)`
+        ),
+        `Pelago itself shows what you are doing and whom you wait for. When others on this order must now do something differently because of what you find or hear: \`${BOT_ORCA_CLI} bot delegation progress --note "<what changed>" --tells-everyone\` reaches all of them at once.`,
         `Reserve \`${BOT_ORCA_CLI} bot escalate --delegation ${record.delegationId} --reason "<blocker>"\` for when the task truly cannot continue.`
       ]
   const sharedFileLines = formatSharedReferenceFilesPromptLines(activeFiles, issuer)
@@ -104,9 +128,23 @@ export function buildPelagoDirectivePrompt(
     ...subAgentHintLines(record),
     '',
     fenceQuotedText(body),
+    ...(options?.order
+      ? orderContextLines(
+          options.order.context,
+          options.order.nameOf,
+          PELAGO_OWNER_ORIGIN_LABEL,
+          (text) =>
+            rewriteTextFromStagedSharedFiles(
+              text,
+              filesUnderAllNames(activeFiles, options.order?.context.above ?? []),
+              options.issuerHome
+            )
+        )
+      : []),
     ...(sharedFileLines.length > 0 ? ['', ...sharedFileLines] : []),
     '',
     ...reportLines,
+    'If you find a mistake after you handed in, report again with all files before it is accepted: the new report replaces the earlier one.',
     'Note: If your turn ends without an explicit report and no child tasks or workers are active, Pelago auto-captures your final reply for your superior.'
   ].join('\n')
 }
@@ -131,6 +169,8 @@ export function buildPelagoSuperiorWakePrompt(
     useNativeCollabTools?: boolean
     hasSuperior?: boolean
     liveHashes?: ReadonlyMap<string, CurrentFileHashResult>
+    /** The owner's words the result is judged by (`askedForLines`). */
+    askedFor?: readonly string[]
   }
 ): string {
   const who = inlineUntrusted(assigneeName)
@@ -159,14 +199,13 @@ export function buildPelagoSuperiorWakePrompt(
   return [
     header,
     `Task: ${inlineUntrusted(delegation.title)}`,
-    ...(kind === 'corrected_report'
-      ? ['Note: This is a corrected formal report replacing the earlier auto-captured summary.']
-      : []),
+    ...(kind === 'corrected_report' ? [correctedReportNoteLine(delegation)] : []),
     '',
     fenceQuotedText(detail),
     ...(deliverableLines.length > 0 ? ['', ...deliverableLines] : []),
+    ...(options?.askedFor ?? []),
     '',
-    nextActionsLine
+    [nextActionsLine, acceptVersionWords(delegation, Boolean(options?.useNativeCollabTools))].filter(Boolean).join(' ')
   ].join('\n')
 }
 

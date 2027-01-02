@@ -17,7 +17,7 @@ vi.mock('@/components/app-rail/app-rail-navigation', () => ({
   navigateFromRail: (fn: () => void) => fn()
 }))
 vi.mock('@/components/app-rail/use-pelago-rail-attention', () => ({
-  usePelagoPublishedAttention: () => ({ homeNeedsYou: 0, teamPendingApprovals: 0 })
+  usePelagoPublishedAttention: () => ({ homeNeedsYou: 0 })
 }))
 vi.mock('@/components/bots/bot-session-open', () => ({
   openBotChatTab: (...args: unknown[]) => mocks.openBotChatTab(...args)

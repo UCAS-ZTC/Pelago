@@ -140,8 +140,10 @@ export function computeDepartmentEfficiency(
       bucket.failed += tasks
       failed += tasks
     } else {
-      bucket.active += tasks
-      active += tasks
+      // What waits to be resumed is one of all, and in none of the states.
+      const working = tasks - (tally.toResume ?? 0)
+      bucket.active += working
+      active += working
     }
   }
 

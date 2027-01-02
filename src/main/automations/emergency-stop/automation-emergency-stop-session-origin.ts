@@ -3,11 +3,14 @@
 // Owner chats, owner face-to-face delegations, manual workflows, and any session whose origin cannot be
 // clearly established are treated as owner work and allowed to continue uninterrupted.
 import { isOrcaSessionId } from '../../../shared/agent-session/identity/orca-session-address'
-import { pelagoWorkNotice } from '../../../shared/ztc-bots/pelago-work-notice'
+import { pelagoWorkOrigin } from '../../../shared/ztc-bots/pelago-work-notice'
 import { getStructuredAgentSessionHost } from '../../native-chat/agent-session-wire/host/structured-agent-session-registry'
 import { canonicalOrcaSessionId } from '../../runtime/orchestration/addressing/session-lineage/canonical-orca-session-id'
 import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
+import { isPelagosWordToGoOn } from './automation-run-chat-turns'
 
+/** Messages by which a workflow, an event or a call to whoever is responsible begins work. */
+const AUTOMATIC_ORIGINS: ReadonlySet<string> = new Set(['pipeline', 'event', 'duty'])
 const AUTOMATIC_PIPELINE_TRIGGERS = new Set(['schedule', 'event', 'a2a'])
 const MAX_DELEGATION_ORIGIN_DEPTH = 3
 
@@ -32,7 +35,7 @@ async function journalSaysAutomaticSession(sessionId: string): Promise<boolean> 
     const reads = await host.journalReads(sessionId)
     const { snapshot } = await reads.operationWindow({ latestTurns: 3, withoutToolOutput: true })
     const userMessages = snapshot.items.filter(
-      (item) => item.body.kind === 'message' && item.body.role === 'user'
+      ({ body }) => body.kind === 'message' && body.role === 'user' && !isPelagosWordToGoOn(body)
     )
     if (userMessages.length === 0) {
       return false
@@ -44,15 +47,10 @@ async function journalSaysAutomaticSession(sessionId: string): Promise<boolean> 
       return false
     }
     if (latest.body.automationRun !== undefined) {
-      return true
+      // "Run now" is the owner's own start.
+      return latest.body.automationRun.trigger !== 'manual'
     }
-    if (latest.body.origin === 'connector' && !latest.body.asker && !latest.body.memorySource) {
-      return true
-    }
-    if (pelagoWorkNotice(latest.body)?.mark.origin === 'pipeline') {
-      return true
-    }
-    return false
+    return AUTOMATIC_ORIGINS.has(pelagoWorkOrigin(latest.body) ?? '')
   } catch {
     // Unreadable or unavailable journal -> fail open to owner work per policy.
     return false

@@ -1,5 +1,4 @@
 // SQLite store for Pelago Governance Audit, Approval Proposals, and Event-Driven Delegations.
-import { randomUUID } from 'node:crypto'
 import type { PelagoDelegationStatus } from '../../../shared/ztc-bots/pelago-delegation-contract'
 import type {
   PelagoGovernanceAuditRecord,
@@ -28,30 +27,22 @@ import {
   findDelegationsForArtifactRow,
   getDelegationRow,
   hasOpenChildDelegationsRow,
-  hasSweepableDelegationsRow,
-  listBatchDelegationsRow,
+  hasSweepableDelegationsRow, listBatchDelegationsRow,
   listDelegationRows,
   listStallCandidateRows,
   touchDelegationActivityRow,
-  updateDelegationRow
+  updateDelegationRow,
+  type DelegationListFilter
 } from './pelago-delegation-queries'
-import {
-  findLatestDelegationBySessionRow,
-  readBotDelegationChatStatesRow,
-  type BotDelegationChatStates
-} from './pelago-delegation-chat-states'
+import { findLatestDelegationBySessionRow, readBotDelegationChatStatesRow, type BotDelegationChatStates } from './pelago-delegation-chat-states'
 import type {
   PelagoDepartmentRecord,
   PelagoGroupMetaRecord
 } from '../../../shared/ztc-bots/pelago-department-schema'
 import * as deptQ from './pelago-department-queries'
-import {
-  auditRowToRecord,
-  delegationRowToRecord,
-  prunePelagoOrgRetentionRows,
-  type PelagoOrgPruneResult
-} from './pelago-org-rows'
+import { auditRowToRecord, delegationRowToRecord, prunePelagoOrgRetentionRows, type PelagoOrgPruneResult } from './pelago-org-rows'
 import { listSubmittedReviewCandidateRows } from './pelago-delegation-review-queries'
+import * as correctionQ from './pelago-delegation-correction-queries'
 import * as batchQ from './pelago-delegation-batch-queries'
 import * as sharedFilesQ from './pelago-delegation-shared-files-queries'
 import * as proposalQ from './pelago-proposal-queries'
@@ -63,10 +54,15 @@ import * as emergencyStopQ from './pelago-automation-emergency-stop-queries'
 import { listDelegationsKeysetRows, type PelagoDelegationsKeysetFilter } from './pelago-delegation-keyset-queries'
 import { queryBriefingFinishedDelegationsRow, type PelagoBriefingDelegationsFilter } from './pelago-delegation-finished-queries'
 import { readDelegationStateRows, readOwnerWaitingRow, readTaskTallyRows, type OwnerWaitingFilter } from './pelago-owner-waiting-queries'
+import { appendAuditRow } from './pelago-audit-queries'
 import * as toolTicketQ from './pelago-tool-ticket-queries'
+import * as afterQ from './pelago-task-after-queries'
+import { listOrderNoteRows, listOrderRootRows, type OrderNote, saveOrderNoteRow } from './pelago-order-note-queries'
+import * as matterStopQ from './pelago-matter-stop-queries'
+import * as matterQ from './pelago-matter-queries'
 import { runPelagoOrgMigrations } from './pelago-org-migrations'
 
-export const PELAGO_ORG_SCHEMA_VERSION = 13
+export const PELAGO_ORG_SCHEMA_VERSION = 14
 export const PELAGO_ORG_WRITE_FLOOR = 5
 
 const ORG_PRUNE_EVERY_WRITES = 100
@@ -122,15 +118,7 @@ export class PelagoOrgStore {
 
   appendAudit(input: PelagoAuditAppendInput, now = Date.now()): PelagoGovernanceAuditRecord {
     return this.write(() => {
-      const auditId = `A-${randomUUID().replaceAll('-', '').slice(0, 16)}`
-      this.db.prepare(
-        'INSERT INTO pelago_governance_audit (audit_id, actor_kind, actor_bot_id, actor_bot_name, authorized_by_bot_id, delegation_id, action, target_id, summary, reason, before_json, after_json, rolled_back_at, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, ?)'
-      ).run(
-        auditId, input.actorKind, input.actorBotId ?? null, input.actorBotName ?? null,
-        input.authorizedByBotId ?? null, input.delegationId ?? null, input.action, input.targetId,
-        input.summary, input.reason ?? null, input.beforeJson ?? null, input.afterJson ?? null, now
-      )
-      const created = this.getAudit(auditId)!
+      const created = appendAuditRow(this.db, input, now)
       this.maybePruneRetention(now)
       return created
     })
@@ -214,12 +202,15 @@ export class PelagoOrgStore {
   findActiveDelegationBySession = (id: string) => findActiveDelegationBySessionRow(this.db, id)
   findLatestDelegationBySession = (id: string) => findLatestDelegationBySessionRow(this.db, id)
   findDelegationsForArtifact = (artifactId: string, sessionId?: string | null) => findDelegationsForArtifactRow(this.db, artifactId, sessionId)
-  updateDelegation = (id: string, patch: PelagoDelegationUpdatePatch, now = Date.now(), expected?: readonly PelagoDelegationStatus[]) => this.write(() => {
-    const updated = updateDelegationRow(this.db, id, patch, now, expected)
+  /** With `reportVersion` the change is for that report only; null once another one stands there. */
+  updateDelegation = (id: string, patch: PelagoDelegationUpdatePatch, now = Date.now(), expected?: readonly PelagoDelegationStatus[], reportVersion?: number) => this.write(() => {
+    const updated = reportVersion === undefined ? updateDelegationRow(this.db, id, patch, now, expected) : correctionQ.updateDelegationAtReportVersionRow(this.db, id, patch, now, expected, reportVersion)
     if (updated && updated.settledAt !== null) { this.maybePruneRetention(now) }
     return updated
   })
-  listDelegations = (filter: { botId?: string; batchId?: string; parentDelegationId?: string; activeOnly?: boolean; limit?: number } = {}) => listDelegationRows(this.db, filter)
+  keepLateReport = (input: correctionQ.KeepLateReportInput, now = Date.now()) => this.write(() => correctionQ.keepLateReportRow(this.db, input, now))
+  replaceSubmittedReport = (input: correctionQ.ReplaceSubmittedReportInput, now = Date.now()) => this.write(() => correctionQ.replaceSubmittedReportRow(this.db, input, now))
+  listDelegations = (filter: DelegationListFilter = {}) => listDelegationRows(this.db, filter)
   listDelegationsKeyset = (filter: PelagoDelegationsKeysetFilter = {}) => listDelegationsKeysetRows(this.db, filter)
   queryBriefingDelegations = (filter: PelagoBriefingDelegationsFilter) => queryBriefingFinishedDelegationsRow(this.db, filter)
   readOwnerWaiting = (filter: OwnerWaitingFilter) => readOwnerWaitingRow(this.db, filter)
@@ -243,6 +234,17 @@ export class PelagoOrgStore {
   listPendingBatchInterimCandidates = () => sharedFilesQ.listPendingBatchInterimCandidateRows(this.db, delegationRowToRecord)
   claimBatchInterimNotifications = (items: readonly sharedFilesQ.BatchInterimClaimItem[]) => this.write(() => sharedFilesQ.claimBatchInterimNotificationsRow(this.db, items))
   unclaimBatchInterimNotifications = (items: readonly sharedFilesQ.BatchInterimClaimItem[]) => this.write(() => sharedFilesQ.unclaimBatchInterimNotificationsRow(this.db, items))
+  listTasksBelow = (ids: readonly string[]) => matterStopQ.listTasksBelowRows(this.db, ids)
+  listLooseTasksOfChats = (sessionIds: readonly string[], since: number) => matterStopQ.listLooseTasksOfChatsRows(this.db, sessionIds, since)
+  listUnfinishedMatterStops = () => matterStopQ.listUnfinishedMatterStopRows(this.db)
+  listStoppedTaskChats = (since: number) => matterStopQ.listStoppedTaskChatRows(this.db, since)
+  listMatterAudits = (ids: readonly string[]) => matterStopQ.listMatterAuditRows(this.db, ids)
+  listMatterSheets = (ids: readonly string[], sessionIds: readonly string[]) => matterStopQ.listMatterSheetRows(this.db, ids, sessionIds)
+  readMatterTopTask = (id: string) => matterQ.readMatterTopTaskRow(this.db, id)
+  readTaskOfChatAt = (sessionIds: readonly string[], at: number) => matterQ.readTaskOfChatAtRow(this.db, sessionIds, at)
+  listMatterSheetsOfAllTime = (query: matterQ.MatterRecordsQuery) => matterQ.listMatterSheetsOfAllTimeRows(this.db, query)
+  listFilesOfChats = (chats: matterQ.MatterRecordsQuery['chats']) => matterQ.listFilesOfChatsRows(this.db, chats)
+  listMatterQuestions = (query: Pick<matterQ.MatterRecordsQuery, 'delegationIds' | 'runIds'>) => matterQ.listMatterQuestionRows(this.db, query)
   listDepartments = (): PelagoDepartmentRecord[] => deptQ.listDepartmentRows(this.db)
   getDepartment = (id: string): PelagoDepartmentRecord | null => deptQ.getDepartmentRow(this.db, id)
   upsertDepartment = (input: deptQ.PelagoDepartmentUpsertRowInput, now = Date.now()) => this.write(() => deptQ.upsertDepartmentRow(this.db, input, now))
@@ -266,20 +268,18 @@ export class PelagoOrgStore {
     this.write(() => standingQ.recordStandingPermissionUsesBatch(this.db, updates))
   upsertAutomationGuard = (input: autoGuardQ.AutomationGuardUpsertInput, now = Date.now()) =>
     this.write(() => autoGuardQ.upsertAutomationGuardRow(this.db, input, now))
-  getAutomationGuard = (automationId: string, dayKey: string, kind: autoGuardQ.AutomationGuardKind) =>
-    autoGuardQ.getAutomationGuardRow(this.db, automationId, dayKey, kind)
+  getAutomationGuard = (automationId: string, dayKey: string, kind: autoGuardQ.AutomationGuardKind) => autoGuardQ.getAutomationGuardRow(this.db, automationId, dayKey, kind)
   resolveAutomationGuard = (input: autoGuardQ.AutomationGuardResolveInput, now = Date.now()) =>
     this.write(() => autoGuardQ.resolveAutomationGuardRows(this.db, input, now))
-  listActiveAutomationGuards = (kind?: autoGuardQ.AutomationGuardKind, dayKey?: string) =>
-    autoGuardQ.listActiveAutomationGuardRows(this.db, kind, dayKey)
+  listActiveAutomationGuards = (kind?: autoGuardQ.AutomationGuardKind, dayKey?: string) => autoGuardQ.listActiveAutomationGuardRows(this.db, kind, dayKey)
+  listAutomationNeedsOfRuns = () => autoGuardQ.listAutomationNeedOfRunRows(this.db)
   setBotDailySchedulePause = (botId: string, dayKey: string, paused: boolean, sourceAutomationId?: string | null, now = Date.now()) =>
     this.write(() => autoGuardQ.setBotDailySchedulePauseRow(this.db, botId, dayKey, paused, sourceAutomationId ?? null, now))
   isBotSchedulePausedForDay = (botId: string, dayKey: string, options?: { timezone?: string; now?: number }) =>
     autoGuardQ.isBotSchedulePausedForDayRow(this.db, botId, dayKey, options)
   enqueueDeferredAutomationEvent = (input: { automationId: string; eventKey: string; eventJson: string; reason: string }, now = Date.now()) =>
     this.write(() => deferredEventsQ.enqueueDeferredAutomationEventRow(this.db, input, now))
-  listPendingDeferredAutomationEvents = (automationId?: string) =>
-    deferredEventsQ.listPendingDeferredAutomationEventRows(this.db, automationId)
+  listPendingDeferredAutomationEvents = (automationId?: string) => deferredEventsQ.listPendingDeferredAutomationEventRows(this.db, automationId)
   markDeferredAutomationEventReplayed = (id: number, now = Date.now()) =>
     this.write(() => deferredEventsQ.markDeferredAutomationEventReplayedRow(this.db, id, now))
   createDelegationQuestion = (input: questionQ.PelagoDelegationQuestionCreateInput, now = Date.now()) =>
@@ -289,29 +289,23 @@ export class PelagoOrgStore {
     questionId: string, patch: questionQ.PelagoDelegationQuestionUpdatePatch, now = Date.now(),
     expected?: readonly ('open' | 'answered' | 'canceled' | 'closed')[]
   ) => this.write(() => questionQ.updateDelegationQuestionRow(this.db, questionId, patch, now, expected))
-  listDelegationQuestions = (filter?: questionQ.PelagoDelegationQuestionListFilter) =>
-    questionQ.listDelegationQuestionsRow(this.db, filter)
-  hasOpenQuestionForDelegation = (delegationId: string, direction?: 'upward' | 'downward') =>
-    questionQ.hasOpenQuestionForDelegationRow(this.db, delegationId, direction)
-  hasOpenQuestionForSession = (sessionId: string, direction?: 'upward' | 'downward') =>
-    questionQ.hasOpenQuestionForSessionRow(this.db, sessionId, direction)
+  listDelegationQuestions = (filter?: questionQ.PelagoDelegationQuestionListFilter) => questionQ.listDelegationQuestionsRow(this.db, filter)
+  hasOpenQuestionForDelegation = (delegationId: string, direction?: 'upward' | 'downward') => questionQ.hasOpenQuestionForDelegationRow(this.db, delegationId, direction)
+  hasOpenQuestionForSession = (sessionId: string, direction?: 'upward' | 'downward') => questionQ.hasOpenQuestionForSessionRow(this.db, sessionId, direction)
   closeOpenQuestionsForDelegation = (delegationId: string, status: 'canceled' | 'closed', closeReason: string, now = Date.now()) =>
     this.write(() => questionQ.closeOpenQuestionsForDelegationRow(this.db, delegationId, status, closeReason, now))
   closeOpenQuestionsForPipelineRun = (pipelineRunId: string, status: 'canceled' | 'closed', closeReason: string, now = Date.now()) =>
     this.write(() => questionQ.closeOpenQuestionsForPipelineRunRow(this.db, pipelineRunId, status, closeReason, now))
   closeOpenQuestionsForPipelineStep = (pipelineRunId: string, pipelineStepId: string, status: 'canceled' | 'closed', closeReason: string, now = Date.now()) =>
     this.write(() => questionQ.closeOpenQuestionsForPipelineStepRow(this.db, pipelineRunId, pipelineStepId, status, closeReason, now))
-  listUndeliveredAnsweredQuestions = (botId?: string) =>
-    questionQ.listUndeliveredAnsweredQuestionsRow(this.db, botId)
+  listUndeliveredAnsweredQuestions = (botId?: string) => questionQ.listUndeliveredAnsweredQuestionsRow(this.db, botId)
   readAutomationEmergencyStop = () => emergencyStopQ.readAutomationEmergencyStopRow(this.db)
   writeAutomationEmergencyStop = (input: emergencyStopQ.WriteEmergencyStopRowInput, now = Date.now()) =>
     this.write(() => emergencyStopQ.writeAutomationEmergencyStopRow(this.db, input, now))
   setAutomationEmergencyStopReplaying = (replaying: boolean, now = Date.now()) =>
     this.write(() => emergencyStopQ.setAutomationEmergencyStopReplayingRow(this.db, replaying, now))
-  listPendingDeferredEventsByReasonPrefix = (reasonPrefix: string) =>
-    emergencyStopQ.listPendingDeferredEventsByReasonPrefixRow(this.db, reasonPrefix)
-  markDeferredEventsReplayedByIds = (ids: readonly number[], now = Date.now()) =>
-    this.write(() => emergencyStopQ.markDeferredEventsReplayedByIdsRow(this.db, ids, now))
+  listPendingDeferredEventsByReasonPrefix = (reasonPrefix: string) => emergencyStopQ.listPendingDeferredEventsByReasonPrefixRow(this.db, reasonPrefix)
+  markDeferredEventsReplayedByIds = (ids: readonly number[], now = Date.now()) => this.write(() => emergencyStopQ.markDeferredEventsReplayedByIdsRow(this.db, ids, now))
   saveToolTicket = (row: Parameters<typeof toolTicketQ.saveToolTicketRow>[1]) => this.write(() => toolTicketQ.saveToolTicketRow(this.db, row))
   markToolTicketDelivered = (ticketId: string, now = Date.now()) => this.write(() => toolTicketQ.markToolTicketDeliveredRow(this.db, ticketId, now))
   listUndeliveredToolTickets = () => toolTicketQ.listUndeliveredToolTicketRows(this.db)
@@ -319,4 +313,12 @@ export class PelagoOrgStore {
   findToolEntranceKey = (keyHash: string) => toolTicketQ.findToolEntranceKeyRow(this.db, keyHash)
   readToolEntranceTold = (sessionId: string) => toolTicketQ.readToolEntranceToldRow(this.db, sessionId)
   saveToolEntranceTold = (sessionId: string, told: string) => this.write(() => toolTicketQ.saveToolEntranceToldRow(this.db, sessionId, told))
+  saveOrderNote = (rootIds: readonly string[], note: OrderNote) => this.write(() => saveOrderNoteRow(this.db, rootIds, note))
+  listOrderNotes = (rootIds: readonly string[]) => listOrderNoteRows(this.db, rootIds)
+  listOrderRoots = (originNoteId: string) => listOrderRootRows(this.db, originNoteId)
+  saveTaskAfter = (id: string, afterIds: readonly string[], batchId: string, now = Date.now()) => this.write(() => afterQ.saveTaskAfterRows(this.db, id, afterIds, batchId, now))
+  listTasksBefore = (id: string) => afterQ.listTasksBeforeRows(this.db, id)
+  listTasksAfter = (id: string) => afterQ.listTasksAfterRows(this.db, id, delegationRowToRecord)
+  listWaitingTasks = () => afterQ.listWaitingTaskRows(this.db, delegationRowToRecord)
+  listTaskWaits = () => afterQ.listTaskWaitRows(this.db)
 }

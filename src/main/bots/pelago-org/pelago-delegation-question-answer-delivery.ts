@@ -8,8 +8,9 @@ import {
   usesToolEntrancePromptFallback
 } from '../ztc-shared/pelago-calls-tools'
 import { markNextTurnReadExternalContent } from '../../pelago-direct/pelago-direct-turn-external-reads'
-import { markAnswerBehindTurn } from './pelago-delegation-answer-behind-turn'
+import { isAskingTurnUnfinished, markAnswerBehindTurn, unmarkAnswerBehindTurn } from './pelago-delegation-answer-behind-turn'
 import { buildPelagoDirectivePrompt } from './pelago-delegation-prompts'
+import { botNames, orderContextOf } from './pelago-delegation-order'
 import {
   buildAssigneeReplyPrompt,
   buildDelegationAnswerPrompt,
@@ -79,7 +80,7 @@ export type AnswerDeliveryOutcome =
   | { delivered: true; sessionId: string | null; replacedSession: boolean }
   | { delivered: false; error: string }
 
-function buildContinueInFreshChatPrompt(args: {
+async function buildContinueInFreshChatPrompt(args: {
   deps: PelagoSupervisorDeps
   delegation: PelagoDelegationRecord
   question: PelagoDelegationQuestionRecord
@@ -87,13 +88,17 @@ function buildContinueInFreshChatPrompt(args: {
   answererLabel: string
   answerText: string
   tainted: boolean
-}): string {
+}): Promise<string> {
   const bots = args.deps.listBots()
   const issuer = args.delegation.issuerBotId
     ? (bots.find((b) => b.id === args.delegation.issuerBotId) ?? null)
     : null
   const root = resolveOptionalBotsRoot(args.deps.botsRoot)
   const directive = buildPelagoDirectivePrompt(args.delegation, issuer, {
+    order: {
+      context: await orderContextOf(args.deps.store(), args.delegation),
+      nameOf: botNames(bots)
+    },
     useNativeCollabTools: callsPelagoTools(args.askerBot.agent),
     fallbackCliReport: usesToolEntrancePromptFallback(args.askerBot.agent),
     issuerHome: issuer && issuer.folder && root ? botHomeFolder(issuer, root) : undefined
@@ -132,7 +137,10 @@ export async function deliverUpwardAnswerToAsker(args: {
 
   if (origReachable && origSessionId) {
     try {
-      const behindTurn = deps.isTurnRunning?.(origSessionId) ?? false
+      if (isAskingTurnUnfinished(origSessionId) || deps.isTurnRunning?.(origSessionId)) {
+        // Before it is sent: the end of that turn may be looked at while the answer is on its way.
+        markAnswerBehindTurn(origSessionId)
+      }
       const sent = await sendQuestionMessage(deps, askerBot, origSessionId, prompt, {
         taskKind: delegation?.routing?.taskKind ?? 'delegation_general',
         messageId,
@@ -140,9 +148,6 @@ export async function deliverUpwardAnswerToAsker(args: {
         ...(tainted ? { readExternalContent: true } : {})
       })
       if (sent.delivered) {
-        if (behindTurn) {
-          markAnswerBehindTurn(origSessionId)
-        }
         if (tainted && sent.sessionId) {
           markNextTurnReadExternalContent(sent.sessionId)
         }
@@ -151,12 +156,17 @@ export async function deliverUpwardAnswerToAsker(args: {
     } catch {
       // Fall through to fresh delegation session replacement if available.
     }
+    unmarkAnswerBehindTurn(origSessionId)
   }
 
   // Fallback for delegations whose original chat is missing/unusable: start a fresh isolated session carrying the answer.
+  const latest = delegation && (await deps.store().getDelegation(delegation.delegationId))
+  if (latest?.status === 'canceled') {
+    return { delivered: false, error: 'The task was stopped.' }
+  }
   if (delegation) {
     try {
-      const continuePrompt = buildContinueInFreshChatPrompt({
+      const continuePrompt = await buildContinueInFreshChatPrompt({
         deps,
         delegation,
         question,

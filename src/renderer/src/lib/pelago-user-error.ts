@@ -3,6 +3,11 @@ import { translate } from '@/i18n/i18n'
 import type { Translate } from '@/i18n/use-translate'
 import { displayIpcErrorMessage } from '@/runtime/errors/ipc-error'
 import { sanitizePelagoUserText } from '../../../shared/i18n/pelago-brand-copy'
+import {
+  PELAGO_SYSTEM_NOTE_KEY,
+  PELAGO_SYSTEM_NOTE_WORDS,
+  readPelagoSystemNote
+} from '../../../shared/ztc-bots/pelago-system-note'
 
 type ErrorPatternRule = {
   matches: (lower: string) => boolean
@@ -139,6 +144,10 @@ export function formatPelagoUiError(
   const cleaned = sanitizePelagoUserText(displayIpcErrorMessage(raw, t) ?? raw).trim()
   if (!cleaned) {
     return fallback ? sanitizePelagoUserText(fallback) : ''
+  }
+  const note = readPelagoSystemNote(cleaned)
+  if (note) {
+    return t(`${PELAGO_SYSTEM_NOTE_KEY}.${note.id}`, PELAGO_SYSTEM_NOTE_WORDS[note.id][0], note.params)
   }
   const lower = cleaned.toLowerCase()
   for (const rule of ERROR_PATTERN_RULES) {

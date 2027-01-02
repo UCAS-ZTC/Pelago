@@ -17,9 +17,16 @@ import type {
 } from '../../../shared/ztc-bots/pelago-org-schema'
 import type { PelagoVerifiedArtifactSummary } from '../../../shared/ztc-bots/pelago-verified-artifact-contract'
 import type { PelagoColleagueAskNotice } from '../../../shared/ztc-bots/pelago-colleague-ask-row'
+import type { WorkRecordRequest } from '../pelago-claims/claims-check'
+import type { WorkRecord } from '../pelago-claims/claims-record'
+import type { ToolsAskedFor, ToolsNotThere } from '../pelago-claims/claims-tools-not-there'
+import type { readChatTurn } from './pelago-delegation-chat-turn'
 import type { DelegationSessionRouteBinding } from './pelago-delegation-routing'
 import type { IssuerSharedFileReadScope } from './pelago-delegation-shared-files'
+import type { MatterStopPorts } from './pelago-matter-stop-types'
 import type { PelagoOrgRemote } from './pelago-org-ops'
+import type { OwnerWords } from './pelago-owner-words-of-turn'
+import type { TasksToResume } from './pelago-tasks-to-resume'
 
 export type PelagoDelegationDispatchInput = {
   issuerBot: Bot | null
@@ -31,6 +38,8 @@ export type PelagoDelegationDispatchInput = {
   batchId?: string
   expectedCount?: number
   parentDelegationId?: string
+  /** Tasks this one builds on, by id or title: it begins with their result as soon as they are handed in. */
+  after?: readonly string[]
   notifyPolicy?: PelagoDelegationNotifyPolicy
   grantScopes?: readonly PelagoDelegationGrantScope[]
   timeoutMinutes?: number
@@ -81,7 +90,8 @@ export type PelagoSupervisorDeps = {
     sessionId: string | null,
     delegationId: string,
     options?: { keepMessageId?: string }
-  ) => Promise<void>
+    /** How many still waited there. */
+  ) => Promise<number | void>
   withdrawQueuedBatchInterimWakes?: (
     bot: Bot,
     sessionId: string | null,
@@ -112,10 +122,15 @@ export type PelagoSupervisorDeps = {
       messageId?: string
       delivery?: 'queue' | 'now'
       readExternalContent?: boolean
+      source?: string
     }
   ) => Promise<{ sessionId: string; delivered: boolean }>
+  /** What the owner said in the turn this chat is in now, word for word; null when it is not the owner's turn. */
+  ownerWordsOfTurn?: (sessionId: string) => Promise<OwnerWords | null>
   hasSession?: (sessionId: string) => boolean
   isTurnRunning?: (sessionId: string) => boolean
+  /** The turn a report comes from, by the chat record; see `pelago-delegation-chat-turn.ts`. */
+  readChatTurn?: typeof readChatTurn
   findActivePipelineStepBySession?: (
     sessionId: string
   ) => Promise<ActivePipelineStepContext | null>
@@ -128,6 +143,8 @@ export type PelagoSupervisorDeps = {
   }) => Promise<{ blocked: true; kind: 'skip-step' | 'use-tool'; what: string; message: string } | null>
   notifyOwnerQuestion?: (question: PelagoDelegationQuestionRecord) => Promise<void>
   cancelSessionTurn?: (sessionId: string, delegationId?: string) => Promise<void>
+  /** How a stopped matter reaches its chats, programs, runs, sheets, requests and reminders. Absent: only turns end. */
+  matterStop?: MatterStopPorts
   hasActiveWorkersForSession: (sessionId: string) => boolean
   /** Open colleague questions or peer handoffs sent from `sessionId` still awaiting a reply. */
   hasOpenPeerRequestsForSession?: (sessionId: string) => boolean
@@ -140,6 +157,8 @@ export type PelagoSupervisorDeps = {
     result?: Record<string, unknown>
   }) => Promise<unknown>
   notifyChanged: () => void
+  /** How long a part that came in waits for the other parts before the manager looks at it alone. */
+  interimGatherMs?: number
   now?: () => number
   botsRoot?: string | null
   sweepExpiredPeerHandoffSharedFiles?: (now: number) => Promise<number>
@@ -156,6 +175,10 @@ export type PelagoSupervisorDeps = {
   ) => Promise<PelagoCodeDeliverySummary[]>
   /** Collects file paths written directly in the subordinate's own session journal. */
   collectSessionWrittenFiles?: (sessionId: string) => Promise<readonly string[]>
+  /** What the chats of a task show of the work done; null when they cannot be read. Absent: results are not compared. */
+  readWorkRecord?: (request: WorkRecordRequest) => Promise<WorkRecord | null>
+  /** Connected tools the task asked for that were not there while it was done. */
+  toolsNotThere?: (input: ToolsAskedFor) => Promise<ToolsNotThere>
   trackDeliveryPullRequests?: (input: {
     text?: string
     deliveries: readonly PelagoCodeDeliverySummary[]
@@ -166,6 +189,8 @@ export type PelagoSupervisorDeps = {
   getArtifactSummaries?: (
     artifactIds: readonly string[]
   ) => Promise<readonly PelagoVerifiedArtifactSummary[]>
+  /** Tasks whose work the end of the app cut off and that wait for the owner to have it resumed. */
+  readTasksToResume?: () => Promise<TasksToResume>
   syncDelegationBriefingCard?: (delegation: PelagoDelegationRecord) => Promise<void>
   /** Writes a wordless colleague-ask marker in the issuing chat's current turn for reply pairing. */
   recordColleagueAsk?: (sessionId: string, notice: PelagoColleagueAskNotice) => Promise<unknown> | void

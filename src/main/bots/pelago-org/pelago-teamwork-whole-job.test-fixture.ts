@@ -147,6 +147,7 @@ export async function createWholeJobHarness(options?: {
   departments?: PelagoDepartmentRecord[]
   initialNow?: number
   agent?: BotAgent
+  deps?: Partial<PelagoSupervisorDeps>
 }) {
   const root = await mkdtemp(join(tmpdir(), 'pelago-whole-job-'))
   const botsRoot = join(root, '.orca', 'bots')
@@ -239,7 +240,8 @@ export async function createWholeJobHarness(options?: {
     },
     emitEvent: async (ev) => { events.push({ type: ev.type, subject: ev.subject, payload: ev.payload }) },
     notifyChanged: () => undefined,
-    now: () => clock
+    now: () => clock,
+    ...options?.deps
   })
 
   let supervisor = new PelagoDelegationSupervisor(buildDeps())

@@ -14,6 +14,7 @@ import { formatAllowedFoldersRefusal } from '../../pelago-direct/pelago-direct-p
 import { windowsFsPath } from '../../wsl/filesystem/wsl-unc-drive-fs-path'
 import type { ReadOnlySessionMode } from '../bot-look-around-policy'
 import { grantTargetForResolvedExternalPath } from './approved-external-read-places'
+import { handBackFolderOnce } from './folder-beside-named-file'
 import {
   resolveOwnerNamedPlace,
   reverifyOwnerNamedPlace
@@ -142,6 +143,8 @@ export async function evaluateExternalReadAccess(input: {
   sessionTempDirs?: readonly string[]
   actsForOwner?: boolean
   readOnlyMode?: ReadOnlySessionMode | null
+  /** The chat that looks. */
+  sessionId?: string
   allowTraversalAskOnce?: boolean
   policyOptions?: OwnerNamedPathPolicyOptions
 }): Promise<ExternalReadEvalResult> {
@@ -211,6 +214,11 @@ export async function evaluateExternalReadAccess(input: {
   const grant = await grantTargetForResolvedExternalPath(resolved, policyOptions)
   if (!grant) {
     return forbiddenWithHint(resolved.path)
+  }
+  const handedBack =
+    resolved.kind === 'dir' ? handBackFolderOnce(input.sessionId, resolved.path, allReadFiles, platform) : null
+  if (handedBack) {
+    return { kind: 'forbidden', reason: handedBack }
   }
   return { kind: 'ask_read_grant', grant, resolvedPath: resolved.path }
 }

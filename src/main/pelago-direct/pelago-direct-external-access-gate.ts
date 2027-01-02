@@ -60,7 +60,7 @@ export type ExecutionGateResult =
       preCapturedFileTarget?: PreExecutionAuditState['fileTarget']
       scriptPins?: readonly OrdinaryWorkScriptPin[]
     }
-  | { kind: 'deny'; reason: string; reasonFromPerson?: boolean }
+  | { kind: 'deny'; reason: string; reasonFromPerson?: boolean; byPerson?: boolean }
   | { kind: 'interrupted'; message: string }
 
 const EXTERNAL_READ_PATH_ARGS: Readonly<Record<string, string>> = {
@@ -134,7 +134,8 @@ export async function evaluateExternalAccessGovernanceGate(args: {
       subordinateHomes: ctx.subordinateHomes,
       sessionTempDirs: ctx.sessionTempDirs,
       actsForOwner: ctx.actsForOwner,
-      readOnlyMode: ctx.readOnlyMode
+      readOnlyMode: ctx.readOnlyMode,
+      sessionId: ctx.sessionId
     })
     if (readEval.kind === 'internal') {
       return null

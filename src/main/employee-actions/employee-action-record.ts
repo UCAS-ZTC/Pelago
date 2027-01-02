@@ -15,7 +15,7 @@ import {
 } from '../pelago-direct/pelago-direct-tool-dispatch-helpers'
 import { isDirectFileChangeTool } from '../pelago-direct/pelago-direct-file-write-tools'
 import { type EmployeeAction, partsOf } from './employee-action'
-import type { EmployeeActionRequest, EmployeeActionResult } from './employee-action'
+import type { EmployeeActionRequest, EmployeeActionResult, EmployeeTypedInput } from './employee-action'
 import type { EmployeeActionDeskPorts } from './employee-action-desk'
 import type { EmployeeToolCall } from './employee-action-rules'
 import {
@@ -26,6 +26,8 @@ import {
   createEmployeeSharedFileGuard,
   type EmployeeSharedFileGuard
 } from './employee-shared-file-guard'
+import { changedSince } from './employee-unasked-command'
+import { recordTyped } from './employee-typed-input'
 import { shellLook } from './employee-shell-looks'
 import { settleSharedAfterCommand } from '../pelago-direct/pelago-direct-shared-watch'
 
@@ -78,20 +80,30 @@ export function createEmployeeActionRecord(ports: EmployeeActionDeskPorts): {
   ) => Promise<void>
   withSharedWriteGuard: EmployeeSharedFileGuard['withGuard']
   ended: (result: EmployeeActionResult) => void
+  typed: (input: EmployeeTypedInput) => void
 } {
   const sharedGuard = createEmployeeSharedFileGuard()
   const expected = new Map<string, Expected>()
   const recorded = new BoundedMap<string, true>({ maxEntries: MAX_RECORDED })
+  /** Up to when the changes in a chat's folders are in the record, so that none is told twice. */
+  const checkedUntil = new BoundedMap<string, number>({ maxEntries: MAX_EXPECTED })
   /** One after the other: the record keeps the order of the work, and each change is compared with the file before
    *  the next one is looked at. */
   let writing: Promise<void> = Promise.resolve()
   const keyOf = (sessionId: string, callId: string): string => JSON.stringify([sessionId, callId])
 
-  const recordUnasked = async (result: EmployeeActionResult): Promise<void> => {
+  const recordUnasked = async (
+    result: EmployeeActionResult,
+    checkedBefore: number
+  ): Promise<void> => {
     const employee = ports.employeeOf(result.sessionId)
     const hasFiles = !result.failed && !result.isReadOnlyUnlessAsked && hasFileMutationParts(result)
+    const { unaskedSince } = result
+    // A command that is known to have run may have changed files before it failed.
     const commands =
-      result.failed || result.isReadOnlyUnlessAsked ? [] : unaskedCommands(result.action)
+      result.isReadOnlyUnlessAsked || (result.failed && unaskedSince === undefined)
+        ? []
+        : unaskedCommands(result.action)
     if (!employee || (!hasFiles && commands.length === 0)) {
       return
     }
@@ -109,7 +121,12 @@ export function createEmployeeActionRecord(ports: EmployeeActionDeskPorts): {
       ({ args }) => shellLook(String(args.command), textOf(args.cwd), ctx) === null
     )
     for (const call of auditedCommands) {
-      await recordPostExecutionAudit(pendingCall(call, result.callId), call.args, ctx, {}, { isError: false })
+      const pre = unaskedSince === undefined ? {} : await changedSince(Math.max(unaskedSince, checkedBefore), ctx)
+      const notice = await settleSharedAfterCommand(pre, ctx, result.callId)
+      if (notice) {
+        result.tell?.(notice)
+      }
+      await recordPostExecutionAudit(pendingCall(call, result.callId), call.args, ctx, pre, { isError: result.failed })
     }
   }
 
@@ -188,6 +205,13 @@ export function createEmployeeActionRecord(ports: EmployeeActionDeskPorts): {
       }
     },
     withSharedWriteGuard: sharedGuard.withGuard,
+    typed: (input) => {
+      writing = writing
+        .then(() => recordTyped(ports, input))
+        .catch((error: unknown) =>
+          console.warn('[employee-actions] could not record what an employee typed', error)
+        )
+    },
     ended: (result) => {
       sharedGuard.ended(result.sessionId, result.callId, result.failed)
       const key = keyOf(result.sessionId, result.callId)
@@ -198,7 +222,13 @@ export function createEmployeeActionRecord(ports: EmployeeActionDeskPorts): {
       const entry = expected.get(key)
       expected.delete(key)
       writing = writing
-        .then(() => (entry ? recordExpected(entry, result) : recordUnasked(result)))
+        .then(() => {
+          const checkedBefore = checkedUntil.get(result.sessionId) ?? 0
+          if (entry || result.unaskedSince !== undefined) {
+            checkedUntil.set(result.sessionId, Date.now())
+          }
+          return entry ? recordExpected(entry, result) : recordUnasked(result, checkedBefore)
+        })
         .catch((error: unknown) =>
         console.warn('[employee-actions] could not record what an employee changed', error)
       )

@@ -1,3 +1,4 @@
+import { isRemarkOnOwnRulesFile } from '../threads/codex-rules-that-ask'
 import {
   unhandledProviderFrameJournalItem,
   type UnhandledProviderFrameJournalItem
@@ -83,7 +84,7 @@ export class CodexJournalGenericFrames {
     payload: unknown,
     threadId: string
   ): CodexJournalTranslationAdmission {
-    if (this.failures.observe(kind, payload)) {
+    if (this.failures.observe(kind, payload) || isRemarkOnOwnRulesFile(kind, payload)) {
       return CODEX_JOURNAL_ADMITTED
     }
     if (kind === 'notification:error' && !readCodexErrorWillRetry(payload)) {

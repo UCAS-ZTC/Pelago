@@ -54,6 +54,7 @@ const LAYERS_OVER_THREAD = new Set([
   'legacyManagedConfigTomlFromFile',
   'legacyManagedConfigTomlFromMdm'
 ])
+const READS_ONLY = 'This run can only read; suggest it as a next step instead.'
 const SERVER_NAME = /^[A-Za-z0-9_-]+$/
 const CONFIG_READ_TIMEOUT_MS = 10_000
 
@@ -118,17 +119,17 @@ function requestedCommand(params: unknown): string | null {
 export function codexReadOnlyAnswer(
   request: Pick<CodexAppServerServerRequest, 'method' | 'params'>,
   mode: ReadOnlySessionMode = 'look-around'
-): { result: unknown } | { error: string } | null {
+): { result: unknown; why?: string } | { error: string } | null {
   switch (request.method) {
     case CODEX_COMMAND_APPROVAL_METHOD: {
       const command = mode === 'look-around' ? requestedCommand(request.params) : null
-      const allowed =
-        command !== null &&
-        lookAroundShellDecision(command, codexCommandShells()).decision === 'allow'
-      return { result: { decision: allowed ? 'accept' : 'decline' } }
+      const answer = command === null ? null : lookAroundShellDecision(command, codexCommandShells())
+      return answer?.decision === 'allow'
+        ? { result: { decision: 'accept' } }
+        : { result: { decision: 'decline' }, why: answer?.reason ?? READS_ONLY }
     }
     case CODEX_FILE_CHANGE_APPROVAL_METHOD:
-      return { result: { decision: 'decline' } }
+      return { result: { decision: 'decline' }, why: READS_ONLY }
     case CODEX_MCP_ELICITATION_METHOD:
       return { result: { action: 'decline', content: null, _meta: null } }
     case CODEX_USER_INPUT_METHOD:

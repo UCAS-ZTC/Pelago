@@ -1,6 +1,7 @@
 // A bot's sessions are native chats in its home folder; its Chat is the one ongoing one, shared by the owner in Orca and by its direct messages.
 import { OWNER_ACTS_FOR } from '../../shared/bots/bot-acts-for'
 import { randomUUID } from 'node:crypto'
+import type { AgentJournalTypedBy } from '../../shared/agent-session/journal/agent-journal-typed-by'
 import type { AgentMessageSource } from '../../shared/agent-session/journal/agent-session-message-source'
 import { isAgentSessionProviderSwitchReleased } from '../../shared/agent-session/lifecycle/provider-switch/agent-session-provider-switch-release'
 import type { Bot } from '../../shared/bot-types'
@@ -77,6 +78,13 @@ export type BotChatSender =
   | 'connector'
   | { kind: 'took-over'; tookOver: TookOverNotice }
 
+type BotTurnRoute = {
+  executionOptions?: Record<string, string>
+  routingHint?: TurnRoutingHint
+  /** Where a person typed it, as the transport proved it. */
+  typedBy?: AgentJournalTypedBy
+}
+
 type Delivered = { sessionId: string; outcome: StructuredSessionTurnOutcome; fingerprint: string }
 
 // One Chat change per bot at a time, so two first messages cannot each create a Chat.
@@ -151,7 +159,7 @@ export function botChatSessions(deps: BotChatDependencies) {
     text: string,
     from?: BotChatSender,
     run?: BotRunFields,
-    turnRoute?: { executionOptions?: Record<string, string>; routingHint?: TurnRoutingHint }
+    turnRoute?: BotTurnRoute
   ): Promise<Delivered> => {
     const sender =
       from === 'bot-created' || from === 'card-answer' || from === 'connector'
@@ -160,7 +168,9 @@ export function botChatSessions(deps: BotChatDependencies) {
           ? { origin: 'took-over' as const, tookOver: from.tookOver }
           : from
             ? { from }
-            : {}
+            : turnRoute?.typedBy
+              ? { typedBy: turnRoute.typedBy }
+              : {}
     const body = { ...botMessageBody(text, run), ...sender }
     const operationId = run?.messageId ?? mintAgentSessionOperationId(Date.now())
     assertBotRunWanted(run)
@@ -230,12 +240,7 @@ export function botChatSessions(deps: BotChatDependencies) {
     text: string,
     from?: BotChatSender,
     run?: BotRunFields,
-    options?: {
-      ensureVisible?: boolean
-      onOpened?: (bot: Bot) => Promise<void>
-      executionOptions?: Record<string, string>
-      routingHint?: TurnRoutingHint
-    }
+    options?: BotTurnRoute & { ensureVisible?: boolean; onOpened?: (bot: Bot) => Promise<void> }
   ): Promise<Delivered> =>
     deliverUnderLock(botId, async (host, bot, admitting) => {
       const openedId = await open(host, bot)
@@ -245,7 +250,8 @@ export function botChatSessions(deps: BotChatDependencies) {
       }
       return deliver(host, admitting, botId, sessionId, text, from, run, {
         executionOptions: options?.executionOptions,
-        routingHint: options?.routingHint
+        routingHint: options?.routingHint,
+        typedBy: options?.typedBy
       })
     })
 
@@ -256,7 +262,7 @@ export function botChatSessions(deps: BotChatDependencies) {
     text: string,
     run?: BotRunFields,
     from?: BotChatSender,
-    turnRoute?: { executionOptions?: Record<string, string>; routingHint?: TurnRoutingHint }
+    turnRoute?: BotTurnRoute
   ): Promise<Delivered> =>
     deliverUnderLock(botId, async (host, _bot, admitting) =>
       deliver(host, admitting, botId, sessionId, text, from, run, turnRoute)

@@ -90,11 +90,11 @@ export function buildPelagoHierarchyCommandHints(input: {
   if (auth.manageSubordinates && directReports.length > 0) {
     if (useNativeCollab) {
       hints.push(
-        '- **Dispatch & supervise**: Call `delegation_dispatch` (supports `shared_files`, `batch_id`, `expected_count`, `notify_policy` `each`|`batch_all`|`fail_fast_cancel`; use `teammate_send` only for peers). Dispatch directly to the doer for one small task needing no middle synthesis; when 2+ tasks need the same data, gather it once and pass `shared_files`. Track via `delegation_list` before interrupting, settle via `delegation_action`, answer/check in via `delegation_answer`/`delegation_ask`. When a reported file carries a check record, do not repeat those checks.'
+        '- **Dispatch & supervise**: Call `delegation_dispatch` (supports `shared_files`, `batch_id`, `expected_count`, `notify_policy` `each`|`batch_all`|`fail_fast_cancel`; use `teammate_send` only for peers). The order you work from goes along word for word: add what to achieve, why, and what you found out or doubt. How is theirs to judge; they know their own rules. Hand out parts that build on each other at once: `after` names the earlier one, its result goes straight on. Dispatch directly to the doer for one small task needing no middle synthesis; when 2+ tasks need the same data, gather it once and pass `shared_files`. Track via `delegation_list` before interrupting, settle via `delegation_action`, answer/check in via `delegation_answer`/`delegation_ask`. When a reported file carries a check record, do not repeat those checks.'
       )
     } else {
       hints.push(
-        `- **Dispatch & supervise**: ONE standalone command: \`${cli} bot dispatch --to <subordinate|dept:Name> --title "<task>" --body "..." [--files "<p1,p2>"] [--batch <id> --expected-count <N> --notify each|batch_all|fail_fast_cancel]\` (use \`${cli} orchestration send --type question\` for peers). Dispatch directly to the doer for one small task; when 2+ tasks need the same data, gather once and attach \`--files\`. Track/settle via \`${cli} bot delegation list|accept|reject|cancel|answer|ask\`. When a reported file carries a check record, do not repeat those checks.`
+        `- **Dispatch & supervise**: ONE standalone command: \`${cli} bot dispatch --to <subordinate|dept:Name> --title "<task>" --body "..." [--files "<p1,p2>"] [--after <D-xxx>] [--batch <id> --expected-count <N> --notify each|batch_all|fail_fast_cancel]\` (use \`${cli} orchestration send --type question\` for peers). Your own order goes along word for word: add aim, reasons, findings and doubts; how is theirs to judge, and they know their rules. Parts that build on each other go out at once: \`--after\` passes the earlier result on. Dispatch directly to the doer for one small task; when 2+ tasks need the same data, gather once and attach \`--files\`. Settle via \`${cli} bot delegation list|accept|reject|cancel|answer|ask\`. When a reported file carries a check record, do not repeat those checks.`
       )
     }
   }
@@ -160,11 +160,11 @@ export function buildPelagoHierarchyCommandHints(input: {
   if (directManager) {
     if (useNativeCollab) {
       hints.push(
-        `- **Report, ask & escalate**: Save deliverables in Shared Deliverable Workspace and call \`delegation_report\` (live updates: \`delegation_progress\`). Ask the assigner first via \`delegation_ask\` when unclear; call \`delegation_escalate\` only when truly blocked (do not spam ${inlineUntrusted(terms.ownerLabel)}).`
+        `- **Report, ask & escalate**: Save deliverables in Shared Deliverable Workspace and call \`delegation_report\`. Pass on what changes the work of others: \`delegation_progress\` with \`tells_everyone\`. Ask the assigner first via \`delegation_ask\` when unclear; call \`delegation_escalate\` only when truly blocked (do not spam ${inlineUntrusted(terms.ownerLabel)}).`
       )
     } else {
       hints.push(
-        `- **Report, ask & escalate**: ONE standalone command: \`${cli} bot report --delegation <D-xxx> --summary "..." [--deliverables "<p1,p2>"] [--checks "..."]\`, \`${cli} bot delegation progress\`, \`${cli} bot delegation ask\`, and \`${cli} bot escalate\` only when truly blocked (do not spam ${inlineUntrusted(terms.ownerLabel)}).`
+        `- **Report, ask & escalate**: ONE standalone command: \`${cli} bot report --delegation <D-xxx> --summary "..." [--deliverables "<p1,p2>"] [--checks "..."]\`, \`${cli} bot delegation ask\`, and \`${cli} bot escalate\` only when truly blocked (do not spam ${inlineUntrusted(terms.ownerLabel)}).`
       )
     }
   } else if (selfOrg.role === 'chief') {

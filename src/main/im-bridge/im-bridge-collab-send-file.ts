@@ -2,8 +2,11 @@
 import { basename } from 'node:path'
 import type { Bot } from '../../shared/bot-types'
 import { IM_BRIDGE_CHANNELS, type ImBridgeChannelId } from '../../shared/im-bridge/im-bridge-schemas'
+import { mayContactOwner } from '../../shared/ztc-bots/pelago-org-authority'
+import { resolveEscalationTargetBot } from '../../shared/ztc-bots/pelago-org-tree'
 import { sliceAtCodeUnitLimit } from '../../shared/text/surrogate-safe-text-slice'
 import { botHomeFolder } from '../bots/bot-home'
+import { newestTurnIsWork } from '../bots/pelago-duty/pelago-work-turn'
 import { collectActiveModelFabricVaultSecrets } from '../pelago-direct/pelago-direct-model-catalog'
 import { scrubVaultProxyText } from '../pelago-direct/pelago-direct-vault-scrubber'
 import type { OrcaRuntimeService } from '../runtime/orca-runtime'
@@ -34,6 +37,28 @@ export async function isChatAppConnected(runtime: OrcaRuntimeService): Promise<b
   return IM_BRIDGE_CHANNELS.some((channel) => config[channel].enabled && Boolean(config[channel].pairedOwner))
 }
 
+/** An employee who answers to a manager sends the owner a file when the owner asked them: in this chat, by a task of
+ *  the owner's own or by a schedule. Not for work that came from a colleague or from an event. */
+async function assertMayReachOwner(
+  runtime: OrcaRuntimeService,
+  bot: Bot,
+  sessionId: string
+): Promise<void> {
+  const bots = runtime.bots.list()
+  const departments = await runtime.pelagoOrg.listDepartments().catch(() => [])
+  if (mayContactOwner(bot, bots, departments)) {
+    return
+  }
+  const delegation = await runtime.pelagoOrg.findActiveDelegationForSession(sessionId)
+  if (delegation ? delegation.issuerBotId === null : !(await newestTurnIsWork(runtime, sessionId))) {
+    return
+  }
+  const manager = resolveEscalationTargetBot(bots, bot.id, departments)
+  throw new Error(
+    `Not sent: what goes to the owner goes through ${manager?.name ?? 'your manager'}. Save the file in your Shared Deliverable Workspace and hand it in with your report; they pass it on.`
+  )
+}
+
 export async function sendCollabImFile(
   runtime: OrcaRuntimeService,
   callerBot: Bot,
@@ -48,6 +73,7 @@ export async function sendCollabImFile(
     secrets?: readonly string[]
   }
 ): Promise<Record<string, unknown>> {
+  await assertMayReachOwner(runtime, callerBot, sessionId)
   const { config } = await runtime.imBridge.configStore.readConfig()
   const activePending = runtime.imBridge.chatRouter.findActiveTargetForSession(sessionId)
   const targetChannels: {

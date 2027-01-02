@@ -1,11 +1,18 @@
 # Pelago Tool Cards
 
-All 63 Pelago-owned built-in tools (every `office`, `presentation`, `web`, `browser`, `vault`, `server`, and `collab` tool — including `delegation`, `approval`, `company`, `teammate`, `subordinate`, `shared_memory`, `dashboard_card`, `pipeline`, `model`, `code`, `automation`, `runs`, `a2a`, `im_send_file`, `draft_email`, `workspace_list`, `artifact_inspect` — plus `read_file`, `extract_grounded`, `undo_file_change`, and `resolve_reference`) have one plain-data card split by process boundary:
+All 64 Pelago-owned built-in tools (every `office`, `presentation`, `web`, `browser`, `vault`, `server`, and `collab` tool — including `delegation`, `approval`, `company`, `teammate`, `subordinate`, `shared_memory`, `dashboard_card`, `pipeline`, `model`, `code`, `automation`, `runs`, `a2a`, `im_send_file`, `draft_email`, `workspace_list`, `artifact_inspect` — plus `read_file`, `extract_grounded`, `undo_file_change`, and `resolve_reference`) have one plain-data card split by process boundary:
 
 - `src/shared/pelago-tools/cards/<tool>.ts` (`PelagoToolSharedCard`): renderer/CLI/mobile-safe metadata (icon category, activity name, i18n tool-words key, line-label spec, CLI command, `PELAGO_EMPLOYEE_TOOLS` flag, approval kind/copy). Shared approval copy lives in `src/shared/pelago-tools/shared-approval-specs.ts`. Never imports `src/main`.
 - `src/main/pelago-tools/cards/<tool>.ts` (`PelagoToolCard`): spreads its shared card and adds model description/schema, compact description/keywords, `DirectToolDescriptor`, aliases/no-fuzzy, CLI command tier, `--from` spec, delegation progress phrase key, background promotion, and trilingual tool-word verification strings. Shared fragments live in `src/main/pelago-tools/cards/shared-snippets.ts`; sub-group exports live in `src/main/pelago-tools/card-group-exports.ts`.
 
 Engine-owned / Pelago-Direct-only core tools (`list_files`, `grep`, `write_file`, `edit_file`, `delete_file`, `run_shell`, `ask_user_question`, `run_batch_script`, `model_run`) stay uncarded by design. Cards hold **what a tool is**, never **how it runs** (execution, argument parsing, approval logic, role visibility, SSRF/URL guards, and secret injection stay in their own modules). Required fields are enforced at compile time via `satisfies`; plain-object lookups by tool name must use `Object.hasOwn`.
+
+## The entrance for Antigravity and Codex (`entrance/`)
+
+- **Short list**: a chat lists about a dozen tools by role (`coreEntranceTools` in `src/shared/ztc-bots/pelago-tool-entrance.ts`, with the counts behind the choice) plus `find_tools` and `use_tool`; under 15,000 characters, fenced by `tool-entrance-find.test.ts`. A new card is found and callable at once; it enters the list only by being added there.
+- **Why `use_tool`**: Codex 0.180 reads the list once and ignores `tools/list_changed` (its feature `mcp_tool_list_changed` is off, and changed nothing when on); Antigravity has no stream here to hear it on. So found tools are called by name, on both engines alike. `unwrapToolUse` turns the call into the real one before tickets, rules, record and chat row see it.
+- **Who is told what**: `tool-entrance-chats.ts` notes at each engine start whether that chat got the entrance. Pass the chat to `callsPelagoTools(agent, sessionId)` wherever it is known. `tool-entrance-turn-context.ts` adds, ahead of a message that names a tool, how this very chat reaches it, and tells an old chat once about the change.
+- **Default**: one line, `TOOL_ENTRANCE_ON_BY_DEFAULT` in `src/shared/ztc-bots/pelago-tool-entrance-choice.ts`. What an owner set by hand stays.
 
 ## Adding a new tool today
 

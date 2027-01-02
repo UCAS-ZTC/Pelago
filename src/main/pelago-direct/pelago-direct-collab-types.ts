@@ -73,6 +73,7 @@ export type PelagoDirectCollabServices = PelagoDirectExtraCollabServices & {
       batchId?: string
       expectedCount?: number
       parentDelegationId?: string
+      after?: string[]
       notifyPolicy?: PelagoDelegationNotifyPolicy
       tier?: PelagoRoutableTier
       specialty?: PelagoModelSpecialty
@@ -90,6 +91,7 @@ export type PelagoDirectCollabServices = PelagoDirectExtraCollabServices & {
       deliverablePaths?: string[]
       checks?: string[]
       artifactIds?: string[]
+      correctionNote?: string
     }
   ) => Promise<Record<string, unknown>>
   escalateDelegation: (
@@ -108,6 +110,8 @@ export type PelagoDirectCollabServices = PelagoDirectExtraCollabServices & {
       action: 'accept' | 'reject' | 'cancel'
       feedback?: string
       note?: string
+      reportVersion?: number
+      openParts?: 'stop' | 'keep'
     }
   ) => Promise<Record<string, unknown>>
   /** A manager answers an employee's request that waits for them. */
@@ -138,7 +142,7 @@ export type PelagoDirectCollabServices = PelagoDirectExtraCollabServices & {
   ) => Promise<Record<string, unknown>>
   recordDelegationProgress?: (
     caller: PelagoDirectCollabCaller,
-    input: { delegationId?: string; note: string }
+    input: { delegationId?: string; note: string; tellsEveryone?: boolean }
   ) => Promise<Record<string, unknown>>
   sendTeammateMessage?: (
     caller: PelagoDirectCollabCaller,

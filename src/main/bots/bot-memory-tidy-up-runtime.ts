@@ -1,4 +1,5 @@
 // The runtime's one Tidy-up runner, ticked with Look around's on the automation scheduler.
+import { taskCorrections } from './pelago-org/pelago-task-corrections'
 import { open, readdir, readFile } from 'node:fs/promises'
 import { isBotBackgroundRun } from './bot-background-run-records'
 import { join } from 'node:path'
@@ -151,25 +152,11 @@ export function runtimeTidyUpRunner(runtime: OrcaRuntimeService): BotTidyUpRunne
           chats.push({ title: record.conversationName ?? null, lines })
         }
       }
-      // Also surface recent owner-accepted delegations involving this bot so operational lessons consolidate.
       if (chats.length < TIDY_UP_CHATS.max) {
-        const delegations = await runtime.pelagoOrg
-          .listDelegations({ botId: bot.id, limit: 12 })
-          .catch(() => [])
-        const acceptedLines = delegations
-          .filter(
-            (d) =>
-              d.status === 'accepted' &&
-              (d.settledAt ?? d.updatedAt) >= since &&
-              Boolean(d.summary?.trim())
-          )
-          .slice(0, 6)
-          .flatMap((d) => [
-            { by: 'owner' as const, text: `Accepted task "${d.title}"${d.feedback ? ` (Feedback: ${d.feedback})` : ''}` },
-            { by: 'bot' as const, text: (d.summary ?? '').trim().slice(0, 500) }
-          ])
-        if (acceptedLines.length > 0) {
-          chats.push({ title: 'Accepted Delegations', lines: acceptedLines })
+        const tasks = await runtime.pelagoOrg.listDelegations({ botId: bot.id, limit: 50 }).catch(() => [])
+        const lines = taskCorrections(tasks, bot.id, since)
+        if (lines.length > 0) {
+          chats.push({ title: 'Work of yours that was sent back', lines })
         }
       }
       return chats

@@ -1,5 +1,6 @@
 // After a workflow has run: how it ended, in the chat the workflow was made in.
 import { Workflow } from 'lucide-react'
+import { PelagoClaimsMarkNote } from '@/components/pelago-org/PelagoClaimsMarkNote'
 import { quotedFactsWords } from '@/components/pelago-pipelines/pelago-quoted-facts-words'
 import { endedRunWords } from '@/components/pelago-pipelines/pelago-run-stop-words'
 import { PelagoWorkflowRunFacts } from '@/components/pelago-workflows/PelagoWorkflowRunFacts'
@@ -40,7 +41,8 @@ export function NativeChatWorkflowReportCard({
       }
       title={report.name}
     >
-      <div className="mt-2">
+      <div className="mt-2 flex flex-col gap-2">
+        <PelagoClaimsMarkNote mark={report.claimsMark ?? null} />
         <PelagoWorkflowRunFacts
           title={t('pelago.workflows.report.title', 'Report')}
           status={outcome}

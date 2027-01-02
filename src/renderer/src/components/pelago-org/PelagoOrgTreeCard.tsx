@@ -311,7 +311,7 @@ export function PelagoOrgTreeCard({
               onClick={() => setDispatchBot({ id: node.botId, name: node.name })}
             >
               <Send className="size-3" />
-              <span>{t('ztc.org.dispatchAction', 'Give a task')}</span>
+              <span>{t('ztc.org.dispatchAction', 'Assign a task')}</span>
             </Button>
           </div>
         </div>

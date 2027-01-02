@@ -30,7 +30,7 @@ export function acpBackgroundTaskStopId(childId: string): string | undefined {
   return childId.startsWith(TASK_ID_PREFIX) ? childId.slice(TASK_ID_PREFIX.length) : undefined
 }
 
-function backgroundTaskBlocks(event: ProviderTimelineEvent) {
+export function backgroundTaskBlocks(event: ProviderTimelineEvent) {
   return event.type === 'item.update' && 'body' in event && event.body.kind === 'message'
     ? event.body.blocks.filter(isBackgroundTaskBlock)
     : []

@@ -4,31 +4,33 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { useTranslate } from '@/i18n/use-translate'
+import { FINOPS_PERIODS, type FinopsPeriod } from '../../../../shared/ztc-bots/pelago-finops-period'
 import type { PelagoModelFinopsSummary } from '../../../../shared/ztc-bots/pelago-model-finops-types'
+import { finopsPeriodLabel } from './pelago-finops-period-label'
 
 export function PelagoModelFinopsCardHeader({
   data,
   scope,
-  windowDays,
+  period,
   offline,
   isLoading,
   confirmClear,
   clearing,
   onScopeChange,
-  onWindowDaysChange,
+  onPeriodChange,
   onConfirmClearChange,
   onClearLedger,
   onRefresh
 }: {
   data: PelagoModelFinopsSummary | null
   scope: 'all' | 'company' | 'engineering'
-  windowDays: 7 | 30
+  period: FinopsPeriod
   offline: boolean
   isLoading: boolean
   confirmClear: boolean
   clearing: boolean
   onScopeChange: (next: 'all' | 'company' | 'engineering') => void
-  onWindowDaysChange: (days: 7 | 30) => void
+  onPeriodChange: (next: FinopsPeriod) => void
   onConfirmClearChange: (next: boolean) => void
   onClearLedger: () => void
   onRefresh: () => void
@@ -100,20 +102,20 @@ export function PelagoModelFinopsCardHeader({
             aria-label={t('ztc.finops.windowAria', 'Time window')}
             className="inline-flex rounded-md border border-border bg-background p-0.5"
           >
-            {([7, 30] as const).map((days) => (
+            {FINOPS_PERIODS.map((days) => (
               <button
                 key={days}
                 type="button"
                 disabled={clearing || offline}
-                aria-pressed={windowDays === days}
-                onClick={() => onWindowDaysChange(days)}
+                aria-pressed={period === days}
+                onClick={() => onPeriodChange(days)}
                 className={
-                  windowDays === days
+                  period === days
                     ? 'rounded-sm bg-accent px-2 py-0.5 text-3xs font-medium text-accent-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring'
                     : 'rounded-sm px-2 py-0.5 text-3xs text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring'
                 }
               >
-                {days === 7 ? t('ztc.finops.days7', '7d') : t('ztc.finops.days30', '30d')}
+                {finopsPeriodLabel(days, t)}
               </button>
             ))}
           </div>

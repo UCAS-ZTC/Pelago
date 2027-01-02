@@ -6,6 +6,7 @@ import { hasAppEnvironment } from '../../../shared/app-lifecycle/app-environment
 import type { Bot } from '../../../shared/bot-types'
 import { clampUtf8TextPrefix } from '../../../shared/text/utf8-byte-limits'
 import type { PelagoDelegationRecord } from '../../../shared/ztc-bots/pelago-delegation-contract'
+import { CLAIMS_ASKED_KEY, CLAIMS_MARK_KEY } from '../../../shared/ztc-bots/pelago-claims-mark'
 import {
   parsePelagoCodeDeliverySummary,
   type PelagoCodeDeliverySummary
@@ -49,7 +50,8 @@ const RESERVED_DELEGATION_RESULT_KEYS = new Set([
   'codeDeliveries',
   'deliverableChecks',
   'fileFacts',
-  'reportChecks'
+  'reportChecks',
+  CLAIMS_MARK_KEY, CLAIMS_ASKED_KEY
 ])
 
 export type ParsedDelegationDeliverables = {
@@ -185,9 +187,10 @@ export function mergeDelegationResultJson(
   return JSON.stringify({ ...base, ...patch })
 }
 
-function safeDelegationFilename(delegationId: string): string {
+/** A later version has a file of its own, so the earlier report in the history can still be read in full. */
+function safeDelegationFilename(delegationId: string, version = 1): string {
   const cleaned = delegationId.replace(/[^A-Za-z0-9._-]/g, '_')
-  return `${cleaned || 'delegation'}-report.md`
+  return `${cleaned || 'delegation'}-report${version > 1 ? `-${version}` : ''}.md`
 }
 
 function resolveDelegationReportsBaseDir(args: {
@@ -255,6 +258,8 @@ export async function persistFullDelegationReport(args: {
   issuerBot?: Bot | null
   departments?: readonly PelagoDepartmentRecord[]
   fullText: string
+  /** Which report of the task this is; see `delegationReportVersion`. */
+  version?: number
   botsRoot?: string | null
   vaultSecrets?: readonly string[]
 }): Promise<string | null> {
@@ -304,7 +309,7 @@ export async function persistFullDelegationReport(args: {
     if (!isDescendantOrEqual(realDir, realBotsRoot)) {
       return null
     }
-    const targetPath = join(realDir, safeDelegationFilename(args.delegation.delegationId))
+    const targetPath = join(realDir, safeDelegationFilename(args.delegation.delegationId, args.version))
     const existingInfo = await lstat(windowsFsPath(targetPath)).catch((err: unknown) =>
       isENOENT(err) ? null : Promise.reject(err)
     )

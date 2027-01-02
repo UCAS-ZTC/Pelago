@@ -13,10 +13,11 @@ import {
   canonicalSharedGuardKey,
   getInFlightOrRecentSharedAuthor
 } from './pelago-direct-shared-file-guard'
+import { MAX_SAVED, MAX_SAVED_BYTES } from './pelago-direct-shared-folder-listing'
 import { saveSharedFile, type SharedFileBefore } from './pelago-direct-shared-shell-gate'
 import type { DirectToolDispatchContext } from './pelago-direct-tool-dispatch-helpers'
 
-type Noted = { path: string; stamp: string; size: number }
+type Noted = { path: string; stamp: string; size: number; changedAt: number; bornAt: number }
 /** Whose it was before the command, and a free name beside it. */
 type Saved = SharedFileBefore & { isOwn: boolean; author?: string | null; freeName?: string }
 export type SharedWatch = {
@@ -31,9 +32,6 @@ export type SharedOutcome = { changed: string[]; changedWithoutCopy: string[] }
 
 const MAX_NOTED = 2000
 const MAX_FOLDERS = 1000
-/** A script may pick its files by a pattern that nobody can read, so all of an ordinary shared folder is saved. */
-const MAX_SAVED = 1000
-const MAX_SAVED_BYTES = 128 * 1024 * 1024
 const SAVED_AT_ONCE = 16
 /** Without its name in the command a file is saved only when that is quick. */
 const SMALL_FILE_BYTES = 2 * 1024 * 1024
@@ -71,7 +69,9 @@ async function noteFolders(
         noted.set(canonicalSharedGuardKey(path), {
           path,
           stamp: `${info.size}:${info.mtimeMs}`,
-          size: info.size
+          size: info.size,
+          changedAt: Math.max(info.mtimeMs, info.ctimeMs),
+          bornAt: info.birthtimeMs
         })
       }
     })
@@ -92,7 +92,8 @@ async function textsOf(
   return [command, ...scripts].join('\n').toLowerCase()
 }
 
-/** What is saved before the command: the files it names whatever their size, then the small ones, smallest first. */
+/** What is saved before the command: the files it names whatever their size, then the small ones, smallest first. A
+ *  script may pick its files by a pattern that nobody can read, so all of an ordinary shared folder is saved. */
 function filesAtRisk(
   noted: ReadonlyMap<string, Noted>,
   isNamed: (file: Noted) => boolean,
@@ -151,6 +152,26 @@ export async function watchSharedFolders(
     }
   )
   return { since, noted, saved, expected }
+}
+
+/** For a command that was heard of only after it had begun: the older files that changed since then. Nothing could be
+ *  saved, and a file that is gone is not seen. */
+export async function watchSharedAfterwards(
+  since: number,
+  ctx: DirectToolDispatchContext
+): Promise<SharedWatch | null> {
+  const folders = ctx.writableAllowedDirs ?? []
+  if (folders.length === 0 || ctx.permissionMode === 'full-access') {
+    return null
+  }
+  const { noted } = await noteFolders(folders)
+  const changed = [...noted].filter(([, file]) => file.changedAt >= since && file.bornAt < since)
+  return {
+    since,
+    noted: new Map(changed.map(([key, file]) => [key, { ...file, stamp: 'unknown' }])),
+    saved: new Map(),
+    expected: new Set()
+  }
 }
 
 const lookAt = (absPath: string, ctx: DirectToolDispatchContext) => ({

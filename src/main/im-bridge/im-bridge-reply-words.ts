@@ -61,7 +61,7 @@ const REPLY_WORDS: Record<PelagoDigestLocale, ImReplyWords> = {
   en: {
     unknownCommand: (name) => `Unknown command \`/${name}\`. Send \`/help\` for supported commands.`,
     status: (employees, tasks, approvals) =>
-      `**Pelago Status** · ${employees} employees · ${tasks} tasks under way · ${approvals} pending approvals`,
+      `**Pelago Status** · ${employees} employees · ${tasks} tasks in progress · ${approvals} pending approvals`,
     noEmployees: 'No employees yet. Hire one in Pelago on your computer.',
     employeeState: { paused: 'paused', working: 'working', idle: 'free' },
     someUnreadable: '(Some records could not be read just now.)',
@@ -121,14 +121,14 @@ const REPLY_WORDS: Record<PelagoDigestLocale, ImReplyWords> = {
   zh: {
     unknownCommand: (name) => `没有 \`/${name}\` 这个指令。发送 \`/help\` 查看可用的指令。`,
     status: (employees, tasks, approvals) =>
-      `**Pelago 现状** · ${employees} 名员工 · ${tasks} 项任务进行中 · ${approvals} 项等你审批`,
+      `**Pelago 现状** · ${employees} 名员工 · ${tasks} 项任务进行中 · ${approvals} 项待你审批`,
     noEmployees: '还没有员工。请先在电脑上的 Pelago 里招聘。',
-    employeeState: { paused: '已暂停', working: '正在做事', idle: '空闲' },
+    employeeState: { paused: '已暂停', working: '工作中', idle: '空闲' },
     someUnreadable: '（有些记录暂时读不到。）',
     nothingToApprove: '没有等你审批的事项。',
     approvalsTitle: '**等你审批**',
     fromCompany: (count) => `**员工的申请（${count}）**`,
-    fromChats: (count) => `**正在进行的对话（${count}）**`,
+    fromChats: (count) => `**进行中的对话（${count}）**`,
     fromOtherTools: (count) => `**其他工具的申请（${count}）**`,
     cardsSent: (count) => `已在下面发送 ${count} 张审批卡片。`,
     toUsage: '用法：/to <员工名字，或 $chief>',
@@ -159,7 +159,7 @@ const REPLY_WORDS: Record<PelagoDigestLocale, ImReplyWords> = {
     started: (name, run) => `已启动工作流程 **${name}** · \`${run}\``,
     runNotFound: (id) => `没有找到这次运行：${id}`,
     runState: '状态',
-    runCost: '花费',
+    runCost: '成本',
     runError: '原因',
     pausing: (run) => `${run} 做完当前步骤后会暂停。`,
     resumed: (run) => `已继续 ${run}。`,
@@ -170,8 +170,8 @@ const REPLY_WORDS: Record<PelagoDigestLocale, ImReplyWords> = {
     workflowUsage: `用法：${WORKFLOW_COMMANDS}`,
     runStatus: {
       submitted: '等待开始',
-      working: '运行中',
-      'input-required': '等你决定',
+      working: '进行中',
+      'input-required': '待你决定',
       completed: '已完成',
       failed: '没有完成',
       canceled: '已取消'
@@ -180,14 +180,14 @@ const REPLY_WORDS: Record<PelagoDigestLocale, ImReplyWords> = {
   'zh-Hant': {
     unknownCommand: (name) => `沒有 \`/${name}\` 這個指令。傳送 \`/help\` 檢視可用的指令。`,
     status: (employees, tasks, approvals) =>
-      `**Pelago 現況** · ${employees} 名員工 · ${tasks} 項任務進行中 · ${approvals} 項等你審批`,
+      `**Pelago 現況** · ${employees} 名員工 · ${tasks} 項任務進行中 · ${approvals} 項待你審批`,
     noEmployees: '還沒有員工。請先在電腦上的 Pelago 裡招聘。',
-    employeeState: { paused: '已暫停', working: '正在做事', idle: '空閒' },
+    employeeState: { paused: '已暫停', working: '工作中', idle: '空閒' },
     someUnreadable: '（有些記錄暫時讀不到。）',
     nothingToApprove: '沒有等你審批的事項。',
     approvalsTitle: '**等你審批**',
     fromCompany: (count) => `**員工的申請（${count}）**`,
-    fromChats: (count) => `**正在進行的對話（${count}）**`,
+    fromChats: (count) => `**進行中的對話（${count}）**`,
     fromOtherTools: (count) => `**其他工具的申請（${count}）**`,
     cardsSent: (count) => `已在下面傳送 ${count} 張審批卡片。`,
     toUsage: '用法：/to <員工名字，或 $chief>',
@@ -218,7 +218,7 @@ const REPLY_WORDS: Record<PelagoDigestLocale, ImReplyWords> = {
     started: (name, run) => `已啟動工作流程 **${name}** · \`${run}\``,
     runNotFound: (id) => `沒有找到這次執行：${id}`,
     runState: '狀態',
-    runCost: '花費',
+    runCost: '成本',
     runError: '原因',
     pausing: (run) => `${run} 做完目前步驟後會暫停。`,
     resumed: (run) => `已繼續 ${run}。`,
@@ -229,8 +229,8 @@ const REPLY_WORDS: Record<PelagoDigestLocale, ImReplyWords> = {
     workflowUsage: `用法：${WORKFLOW_COMMANDS}`,
     runStatus: {
       submitted: '等待開始',
-      working: '執行中',
-      'input-required': '等你決定',
+      working: '進行中',
+      'input-required': '待你決定',
       completed: '已完成',
       failed: '沒有完成',
       canceled: '已取消'

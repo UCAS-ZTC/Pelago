@@ -1,7 +1,14 @@
-// Event-driven bot wake dispatcher tagging inbound wakes as non-owner connector origin.
+// Wakes an employee for an event rule.
+//
+// The rule is the company's own: the owner or a manager set it up, as they set up a schedule. So the employee works
+// under their usual limits. The event's data may be a stranger's: then the turn counts as one that has read something
+// from outside, like a turn that read a web page. Treating the whole turn as a stranger's left the employee unable to
+// look at anything, to report it or to ask their manager.
 import { randomUUID } from 'node:crypto'
 import { resolveDynamicOrgBotTarget } from '../../../shared/ztc-bots/pelago-org-tree'
 import type { ZtcEventEnvelope } from '../../../shared/ztc-events/ztc-event-types'
+import { markOutsideWords } from '../../../shared/ztc-bots/pelago-outside-words'
+import { EVENT_RULE_SOURCE } from '../../../shared/ztc-bots/pelago-work-notice'
 import { rememberFoundingSessionTurnRouting } from '../../native-chat/agent-session-wire/journal-ingress/pelago-turn-routing-cache'
 import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
 import { runtimeBotChats, startBotSession } from '../bot-chat-session'
@@ -17,6 +24,14 @@ export type ZtcEventBotWakeOutcome = {
   target: 'chat' | 'new_chat'
   /** The message it sent, by which the turn it opened is found again. */
   messageId?: string
+}
+
+/** Kinds of event only Pelago itself writes; neither an employee nor an outside program can send one. */
+const OWN_EVENT_RE = /^(?:automation|bot\.turn|delegation|pipeline|worker|proposal|audit)\./
+
+/** Whether the words in an event may be a stranger's. */
+export function eventHoldsOutsideWords(event: Pick<ZtcEventEnvelope, 'type' | 'source'>): boolean {
+  return event.source === 'local.webhook' || !OWN_EVENT_RE.test(event.type)
 }
 
 export async function wakeBotFromZtcEvent(
@@ -41,9 +56,10 @@ export async function wakeBotFromZtcEvent(
   if (bot.paused) {
     throw new Error(`Target bot "${bot.name}" is paused.`)
   }
-  // Stamp `origin: 'connector'` without an owner asker so `readBotActingTurnWithin` & `firstMessageActsFor`
-  // classify event-driven wakes as `{ kind: 'unknown' }` (`turnActsForOwner === false`), enforcing `externalMaxTier`.
-  // Never pass untrusted event payload text as `textHint` (prevents `/tier` prompt injection).
+  const memorySource = eventHoldsOutsideWords(input.event)
+    ? markOutsideWords(EVENT_RULE_SOURCE)
+    : EVENT_RULE_SOURCE
+  // `actsForOwner: false` keeps an event from choosing an expensive model (`externalMaxTier`). Never pass untrusted event payload text as `textHint` (prevents `/tier` prompt injection).
   let routed: Awaited<ReturnType<typeof resolveTaskRouteForBot>> = null
   try {
     routed = await resolveTaskRouteForBot(runtime, bot, {
@@ -74,7 +90,7 @@ export async function wakeBotFromZtcEvent(
       message: {
         text: input.prompt,
         clientMessageId: messageId,
-        run: { origin: 'connector' }
+        run: { memorySource }
       }
     })
     if (sessionId !== preSessionId && routed?.applied) {
@@ -91,8 +107,8 @@ export async function wakeBotFromZtcEvent(
   const delivered = await runtimeBotChats(runtime).sendToChat(
     bot.id,
     input.prompt,
-    'connector',
     undefined,
+    { memorySource },
     routed?.applied
       ? {
           executionOptions: routed.turnModelId ? { model: routed.turnModelId } : undefined,

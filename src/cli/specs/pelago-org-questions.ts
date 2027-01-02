@@ -30,10 +30,12 @@ export const PELAGO_ORG_QUESTION_SPECS: CommandSpec[] = [
   },
   {
     path: ['bot', 'delegation', 'progress'],
-    summary: 'Record one short sentence of current progress on your active task without waking anyone',
+    summary:
+      'Record one short sentence of current progress without waking anyone, or with --tells-everyone tell everybody at work on the same order what they must do differently now',
     usage:
-      'pelago bot delegation progress [<D-xxx>] (--note <sentence> | --note-file <path>) [--delegation <D-xxx>] [--id <D-xxx>] [--json]',
+      'pelago bot delegation progress [<D-xxx>] (--note <sentence> | --note-file <path>) [--tells-everyone] [--delegation <D-xxx>] [--id <D-xxx>] [--json]',
     positionalArgs: ['id'],
-    allowedFlags: [...GLOBAL_FLAGS, 'id', 'delegation', 'note', 'note-file']
+    allowedFlags: [...GLOBAL_FLAGS, 'id', 'delegation', 'note', 'note-file', 'tells-everyone'],
+    booleanFlags: ['tells-everyone']
   }
 ]

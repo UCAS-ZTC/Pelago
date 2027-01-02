@@ -1,11 +1,30 @@
 import { continuationFailureOutcome } from './structured-agent-session-restart-failure-ledger'
 import type { StructuredAgentSessionLogger } from '../host/structured-agent-session-logger'
-import type { StructuredAgentSessionContinuationOutcome } from './structured-agent-session-restart-continuation'
-import type { StructuredAgentSessionResumeOutcome } from './structured-agent-session-restart-resume-runner'
+import {
+  RESTART_CONTINUATION_SUPERSEDED,
+  type StructuredAgentSessionContinuationOutcome
+} from './structured-agent-session-restart-continuation'
+import {
+  STRUCTURED_AGENT_SESSION_RESUME_NOT_ELIGIBLE,
+  type StructuredAgentSessionResumeOutcome
+} from './structured-agent-session-restart-resume-runner'
 import type {
   StructuredAgentSessionResumeCandidate,
   StructuredAgentSessionResumeFailure
 } from './structured-agent-session-restart-resume-set'
+
+/** Chats that no longer needed it by their turn: answered, stopped or done meanwhile. Nothing failed there. */
+export function neededNoResume(
+  resumed: readonly StructuredAgentSessionResumeOutcome[]
+): readonly string[] {
+  return resumed.flatMap(({ outcome, reason, sessionId }) =>
+    outcome === 'refused' &&
+    (reason === STRUCTURED_AGENT_SESSION_RESUME_NOT_ELIGIBLE ||
+      reason === RESTART_CONTINUATION_SUPERSEDED)
+      ? [sessionId]
+      : []
+  )
+}
 
 export function unstartedRestartRefusals(
   resumed: readonly StructuredAgentSessionResumeOutcome[],

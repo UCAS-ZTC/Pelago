@@ -33,7 +33,8 @@ export type ResolvedOwnerNamedPlace = {
   lexicalPath: string
   /** True when the lexical path itself was already a symlink at extraction time. */
   wasSymlink: boolean
-  /** False when a file place was derived only from a parent folder during delegation (never bypasses folder edit approval). */
+  /** False for a file derived only from a parent folder during delegation (never bypasses folder edit approval), and
+   *  for any place only the owner's words name, not the task itself: it may be read, not written to. */
   fileEditAllowed?: boolean
 }
 
@@ -47,6 +48,8 @@ const UNQUOTED_POSIX_PATH_RE =
 
 const LOOKS_ABS_PATH_RE = /^(?:[A-Za-z]:[\\/]|\/(?!\/))/
 const TRAILING_CLAUSE_PUNCT_RE = /[,;:!?\u3002\uff0c\uff1b\uff1a\uff01\uff1f\u3001]+$/
+/** The full stop of a sentence, not a name made of dots. */
+const FULL_STOP_RE = /(?<=[^.\\/])\.$/
 const ASCII_CLAUSE_PUNCT_RE = /^[,;:!?]$/
 
 function isGluedCutChar(ch: string): boolean {
@@ -156,7 +159,9 @@ async function findExistingLexicalPath(candidate: RawPathCandidate): Promise<str
     const info = await probePathLstat(clean)
     return info ? clean : null
   }
-  const trimmed = stripNonRootTrailingSlashes(candidate.raw.replace(TRAILING_CLAUSE_PUNCT_RE, ''))
+  const trimmed = stripNonRootTrailingSlashes(
+    candidate.raw.replace(TRAILING_CLAUSE_PUNCT_RE, '').replace(FULL_STOP_RE, '')
+  )
   if (!trimmed) {
     return null
   }

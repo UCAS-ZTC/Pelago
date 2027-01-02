@@ -35,7 +35,8 @@ export const PelagoBotAuthoritySchema = lazyZodSchema(() =>
     manageEventRules: z.boolean().optional().catch(undefined),
     manageSubordinates: z.boolean().optional().catch(undefined),
     allowShellEventRules: z.boolean().optional().catch(undefined),
-    allowAutoCreateSubordinates: z.boolean().optional().catch(undefined)
+    allowAutoCreateSubordinates: z.boolean().optional().catch(undefined),
+    contactOwner: z.boolean().optional().catch(undefined)
   })
 )
 
@@ -46,7 +47,8 @@ export const PelagoBotAuthorityInputSchema = lazyZodSchema(() =>
     manageEventRules: z.boolean().optional(),
     manageSubordinates: z.boolean().optional(),
     allowShellEventRules: z.boolean().optional(),
-    allowAutoCreateSubordinates: z.boolean().optional()
+    allowAutoCreateSubordinates: z.boolean().optional(),
+    contactOwner: z.boolean().optional()
   })
 )
 

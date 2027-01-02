@@ -30,17 +30,24 @@ import {
   type StructuredAgentSessionContinuationOutcome,
   RESTART_CONTINUATION_SUPERSEDED
 } from './structured-agent-session-restart-continuation'
+import { isCutWorkOver, type ReadCutWorkState } from './structured-agent-session-cut-work'
 import type { StructuredAgentSessionLogger } from '../host/structured-agent-session-logger'
 
 type FailureCapsule = Pick<
   AgentSessionRecoveryCapsule,
-  'listFailed' | 'completeResume' | 'failResume' | 'rollbackResume' | 'dismiss' | 'clearAll'
+  | 'listFailed'
+  | 'completeResume'
+  | 'failResume'
+  | 'rollbackResume'
+  | 'dismiss'
+  | 'clearAll'
+  | 'forgetSuperseded'
 >
 
 export type StructuredAgentSessionRestartFailureLedger = {
   read: () => Promise<AgentSessionResumeFailureRecord[]>
   /** Saved failure rows a surface can show; retry eligibility is checked separately. */
-  list: () => Promise<StructuredAgentSessionResumeFailure[]>
+  list: (only?: ReadonlySet<string>) => Promise<StructuredAgentSessionResumeFailure[]>
   /** File failures or complete reservations, then reopen only rows still owned by this action. */
   settle: (
     operationId: string,
@@ -76,6 +83,7 @@ export function createStructuredAgentSessionRestartFailureLedger(deps: {
   deliveredSince: (marker: AgentSessionResumeMarker) => Promise<boolean>
   /** Preserve newer-chat failures for compatible builds, hidden here. */
   savedByNewerOrca: (sessionId: string) => boolean
+  cutWork?: ReadCutWorkState
   logger: StructuredAgentSessionLogger
   now: () => number
   /** Share the capsule mutation lane with offer operations. */
@@ -93,6 +101,19 @@ export function createStructuredAgentSessionRestartFailureLedger(deps: {
     }
   }
 
+  const forget = ({ marker: { sessionId, recordedAt }, failedAt }: AgentSessionResumeFailureRecord): void => {
+    void deps
+      .enqueue(async () =>
+        deps.capsule?.forgetSuperseded([{ sessionId, recordedAt, failedAt }], deps.now())
+      )
+      .catch(() => {
+        deps.logger.warn('pruning a restart failure of ended work failed', {
+          scope: 'restart-failure-prune',
+          sessionId
+        })
+      })
+  }
+
   const toRow = async (
     failure: AgentSessionResumeFailureRecord
   ): Promise<StructuredAgentSessionResumeFailure[]> => {
@@ -102,6 +123,13 @@ export function createStructuredAgentSessionRestartFailureLedger(deps: {
       deps.savedByNewerOrca(failure.marker.sessionId) ||
       (await deps.deliveredSince(failure.marker))
     ) {
+      return []
+    }
+    const cutWork = (await deps.cutWork?.(failure.marker)) ?? 'open'
+    if (cutWork !== 'open') {
+      if (isCutWorkOver(cutWork)) {
+        forget(failure)
+      }
       return []
     }
     const model = normalizeOptionalField(record.options?.model, AGENT_MODEL_MAX_LENGTH)
@@ -126,8 +154,8 @@ export function createStructuredAgentSessionRestartFailureLedger(deps: {
     ]
   }
 
-  const list = async (): Promise<StructuredAgentSessionResumeFailure[]> => {
-    const failures = await read()
+  const list = async (only?: ReadonlySet<string>): Promise<StructuredAgentSessionResumeFailure[]> => {
+    const failures = (await read()).filter(({ marker }) => only?.has(marker.sessionId) ?? true)
     const rows: StructuredAgentSessionResumeFailure[] = []
     for (const failure of failures) {
       rows.push(...(await toRow(failure)))

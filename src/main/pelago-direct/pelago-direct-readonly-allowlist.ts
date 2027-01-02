@@ -6,7 +6,8 @@ import {
   isENOENT
 } from '../filesystem/local-file-io/filesystem-path-containment'
 import { windowsFsPath } from '../wsl/filesystem/wsl-unc-drive-fs-path'
-import { isSecretBehindLink } from './pelago-direct-plain-read'
+import { isOrdinaryDatabaseFile } from './pelago-direct-database-names'
+import { isCompanySharedFolder, isSecretBehindLink } from './pelago-direct-plain-read'
 import {
   assertCleanRawPath,
   assertNoSymlinkBetween,
@@ -47,7 +48,8 @@ export type AllowedExternalRead = {
 
 function assertSafeExternalReadSegments(realRoot: string, targetPath: string): void {
   const rel = relative(realRoot, targetPath)
-  if (hasSensitiveExternalRelativePath(rel)) {
+  const isSharedDatabase = isCompanySharedFolder(realRoot) && isOrdinaryDatabaseFile(rel)
+  if (hasSensitiveExternalRelativePath(rel) && !isSharedDatabase) {
     throw new PathSandboxError(
       `Refusing to read sensitive file "${toDisplayRelPath(realRoot, targetPath)}" from external read-only directory.`
     )

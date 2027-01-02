@@ -1,7 +1,7 @@
 // A request reaches the nearest manager who may answer it, and never stays with one who does not.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Bot } from '../../../shared/bot-types'
-import { readApprovalNotice } from '../../../shared/ztc-bots/pelago-approval-notice-text'
+import { readApprovalNotice, requestInApprovalNotice } from '../../../shared/ztc-bots/pelago-approval-notice-text'
 import type { PelagoDepartmentRecord } from '../../../shared/ztc-bots/pelago-department-schema'
 import type { PelagoGovernanceProposalRecord } from '../../../shared/ztc-bots/pelago-governance-contract'
 import { memoryNotesFields } from '../../../shared/ztc-bots/pelago-memory-notes'
@@ -20,8 +20,12 @@ let bots: Bot[]
 let policy: PelagoGovernancePolicy
 let delivered: boolean
 let desk: PelagoApprovalDesk
-const sent: { to: string; sessionId: string | null; prompt: string; messageId: string }[] = []
+const sent: { to: string; sessionId: string | null; prompt: string; messageId: string; delivery: 'queue' | 'now' }[] = []
+/** Chats in which somebody is at work. */
+const atWork = new Set<string>()
 const withdrawn: string[] = []
+/** What each manager read in the turn that just ended. */
+let readInTurn: string[] = []
 const owner: { proposalId: string; silent: boolean; note: string | null }[] = []
 
 const bot = (id: string, over: Record<string, unknown> = {}): Bot =>
@@ -37,11 +41,13 @@ function openDesk(): PelagoApprovalDesk {
       // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the rules read only these members.
       [{ deptId: 'web', name: 'Web', headBotId: 'lead', parentDeptId: null }] as unknown as PelagoDepartmentRecord[],
     readPolicy: async () => policy,
-    send: async (to, sessionId, prompt, messageId) => {
-      sent.push({ to: to.id, sessionId, prompt, messageId })
+    send: async (to, sessionId, prompt, messageId, delivery) => {
+      sent.push({ to: to.id, sessionId, prompt, messageId, delivery })
       return { delivered }
     },
+    isTurnRunning: (sessionId) => atWork.has(sessionId),
     withdraw: async (to, _sessionId, proposalId) => void withdrawn.push(`${to.id}:${proposalId}`),
+    requestsOfTurn: async () => new Set(readInTurn.flatMap((text) => requestInApprovalNotice(text) ?? [])),
     askOwner: (proposal, silent) =>
       void owner.push({ proposalId: proposal.proposalId, silent, note: proposal.decisionNote }),
     changed: () => undefined
@@ -105,6 +111,7 @@ beforeEach(() => {
   policy = 'balanced'
   delivered = true
   sent.length = 0
+  atWork.clear()
   withdrawn.length = 0
   owner.length = 0
   bots = [
@@ -152,6 +159,26 @@ describe('asking a manager', () => {
   })
 })
 
+describe('a manager who is at work', () => {
+  it('gets the request into the running turn and goes on afterwards', async () => {
+    atWork.add('lead-chat')
+    await askWork()
+    expect(sent[0]!.delivery).toBe('now')
+    expect(sent[0]!.prompt).toContain('go on with what you were doing')
+    expect(sent[0]!.prompt).not.toContain('end your turn')
+    expect(readApprovalNotice(sent[0]!.prompt)).toMatchObject({ kind: 'approval', names: ['Writer'] })
+  })
+
+  it('is not disturbed for memory notes, nor for a turn in another chat', async () => {
+    atWork.add('elsewhere')
+    await askWork()
+    atWork.add('lead-chat')
+    await askNotes()
+    expect(sent.map(({ delivery }) => delivery)).toEqual(['queue', 'queue'])
+    expect(sent[0]!.prompt).toContain('end your turn')
+  })
+})
+
 describe('a manager who does not answer', () => {
   it('hands work to the owner after ten minutes and takes the message back', async () => {
     const { proposalId } = await askWork()
@@ -186,6 +213,47 @@ describe('a manager who does not answer', () => {
     await vi.advanceTimersByTimeAsync(WORK_ANSWER_MS * 2)
     expect(owner).toEqual([])
     expect(live(proposalId).status).toBe('approved')
+  })
+})
+
+describe('a manager whose turn ends without an answer', () => {
+  const ends = (texts: string[], botId = 'lead') => {
+    readInTurn = texts
+    return desk.managerTurnFinished({ botId, sessionId: 'lead-chat', turnId: 'turn' })
+  }
+
+  it('is asked once more at once, then the next manager is', async () => {
+    const { proposalId } = await askWork()
+    await ends([sent[0]!.prompt])
+    expect(sent.map(({ to }) => to)).toEqual(['lead', 'lead'])
+    expect(sent[1]!.messageId.slice(14)).toBe(sent[0]!.messageId.slice(14))
+    expect(sent[1]!.prompt).toContain('gave no answer')
+    expect(readApprovalNotice(sent[1]!.prompt)).toEqual(readApprovalNotice(sent[0]!.prompt))
+    await ends([sent[1]!.prompt])
+    await vi.waitFor(() => expect(sent.at(-1)?.to).toBe('chief'))
+    expect(live(proposalId)).toMatchObject({ status: 'pending', approverBotId: 'chief' })
+    expect(sent.at(-1)!.prompt).not.toContain('gave no answer')
+    expect(owner).toEqual([])
+  })
+
+  it('has no more time than ten minutes in all', async () => {
+    const { proposalId } = await askWork()
+    await vi.advanceTimersByTimeAsync(WORK_ANSWER_MS / 2)
+    await ends([sent[0]!.prompt])
+    await vi.advanceTimersByTimeAsync(WORK_ANSWER_MS / 2 + 1)
+    expect(owner).toMatchObject([{ proposalId }])
+  })
+
+  it('is left alone over a turn in which they read no request, or answered it, or only notes wait', async () => {
+    const { proposalId } = await askWork()
+    await ends(['Something else'])
+    await ends([sent[0]!.prompt], 'chief')
+    store.decideProposal(proposalId, 'approved')
+    desk.settled(proposalId)
+    await ends([sent[0]!.prompt])
+    await askNotes()
+    await ends([sent[1]!.prompt])
+    expect(sent).toHaveLength(2)
   })
 })
 

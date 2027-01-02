@@ -51,13 +51,9 @@ export function plainCommandOf(command: string): PlainCommand | null {
     SCRIPT_RE.test(words[0]) ||
     words.some((word) => POWERSHELL_PLACE_RE.test(word)) ||
     isShell(cmd.program) ||
-    (isCodeProgram(cmd.program) && !startsWebServer(words))
+    isCodeProgram(cmd.program)
   ) {
     return null
   }
   return { program: cmd.program, args: words.slice(1), line: line.replace(/\s+/g, ' '), cmd }
 }
-
-/** `python -m http.server`: no code of the employee's, a program that others can reach. */
-export const startsWebServer = (words: readonly string[]): boolean =>
-  words[1] === '-m' && words[2] === 'http.server'

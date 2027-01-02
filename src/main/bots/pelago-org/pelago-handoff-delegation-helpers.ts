@@ -35,7 +35,8 @@ export type SubordinateHandoffOutcome =
       message: string
     }
   | {
-      kind: 'ambiguous_rework'
+      /** `under_way`: they are at work on something for this chat, which the message may be about. */
+      kind: 'ambiguous_rework' | 'under_way'
       candidates: PelagoDelegationRecord[]
       targetBot: Bot
       message: string
@@ -44,7 +45,7 @@ export type SubordinateHandoffOutcome =
 export type HandoffDelegationReceipt = {
   ok: boolean
   promotedToDelegation: true
-  handoffAction: 'dispatched' | 'rework_requested' | 'ambiguous_rework'
+  handoffAction: SubordinateHandoffOutcome['kind']
   delegationId?: string
   status?: PelagoDelegationRecord['status']
   revisionCount?: number
@@ -161,7 +162,14 @@ export function buildHandoffReworkFeedback(
   return combined.slice(0, MAX_REWORK_FEEDBACK_CHARS)
 }
 
-/** Looks up the active delegation bound to `sessionId`, falling back to an unreviewed auto-captured submission. */
+const LATEST_TAKES_A_REPORT: ReadonlySet<PelagoDelegationRecord['status']> = new Set([
+  'submitted',
+  'accepted',
+  'canceled'
+])
+
+/** The active delegation bound to `sessionId`, else its last one: a report handed in again corrects it while nobody has
+ *  accepted it, and is told what to do instead once somebody has. */
 export async function findReportableDelegationBySession(
   store: Pick<PelagoOrgRemote, 'findActiveDelegationBySession' | 'findLatestDelegationBySession'>,
   sessionId: string,
@@ -174,8 +182,7 @@ export async function findReportableDelegationBySession(
   const latest = await store.findLatestDelegationBySession(sessionId)
   if (
     latest &&
-    latest.status === 'submitted' &&
-    latest.autoCaptured &&
+    LATEST_TAKES_A_REPORT.has(latest.status) &&
     (!callerBotId || latest.assigneeBotId === callerBotId)
   ) {
     return latest
@@ -190,11 +197,11 @@ export function formatPeerHandoffNonSubordinateNote(targetName: string): string 
 export function buildHandoffDelegationReceipt(
   outcome: SubordinateHandoffOutcome
 ): HandoffDelegationReceipt {
-  if (outcome.kind === 'ambiguous_rework') {
+  if ('candidates' in outcome) {
     return {
       ok: false,
       promotedToDelegation: true,
-      handoffAction: 'ambiguous_rework',
+      handoffAction: outcome.kind,
       assigneeBotId: outcome.targetBot.id,
       assigneeBotName: outcome.targetBot.name,
       candidates: outcome.candidates.map((d) => ({

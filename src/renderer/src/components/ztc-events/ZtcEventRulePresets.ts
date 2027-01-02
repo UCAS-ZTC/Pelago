@@ -13,6 +13,7 @@ export const ZTC_LOCAL_WEBHOOK_DEFAULT_TOPIC = 'local.webhook'
 const BUILT_IN_EVENT_TRIGGER_FALLBACKS: Readonly<Record<string, string>> = {
   'automation.completed': 'Scheduled task finished',
   'automation.failed': 'Scheduled task failed',
+  'automation.missed': 'Scheduled task did not run',
   'bot.turn.completed': 'Employee replied',
   'bot.turn.failed': 'Employee reply failed',
   'worker.done': 'Background task finished',

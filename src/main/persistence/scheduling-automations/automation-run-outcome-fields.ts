@@ -7,6 +7,7 @@ import {
   isAutomationRunOutcome,
   type AutomationRunDeliverable
 } from '../../../shared/automations/history/automation-run-outcome'
+import { parseClaimsMark } from '../../../shared/ztc-bots/pelago-claims-mark'
 
 function normalizeDeliverables(
   list: readonly AutomationRunDeliverable[] | null | undefined
@@ -42,6 +43,7 @@ type OutcomeFields = Pick<
   | 'deliverables'
   | 'outcomeFollowupSent'
   | 'outcomeFromExternalTrigger'
+  | 'claimsMark'
 >
 
 /** Returns a shallow copy of `current` without outcome fields so explicit `null` clears replace them. */
@@ -55,6 +57,7 @@ export function stripAutomationRunOutcomeFields<T extends Partial<OutcomeFields>
     deliverables: _d,
     outcomeFollowupSent: _of,
     outcomeFromExternalTrigger: _oe,
+    claimsMark: _cm,
     ...rest
   } = current
   return rest
@@ -87,7 +90,10 @@ export function mergeAutomationRunOutcomeFields(
   const outcomeFromExternalTrigger =
     result.outcomeFromExternalTrigger ?? current.outcomeFromExternalTrigger
 
+  const claimsMark = parseClaimsMark(Object.hasOwn(result, 'claimsMark') ? result.claimsMark : current.claimsMark)
+
   return {
+    ...(claimsMark ? { claimsMark } : {}),
     ...(outcome !== undefined ? { outcome } : {}),
     ...(outcomeSummary !== undefined && outcomeSummary !== null ? { outcomeSummary } : {}),
     ...(outcomeNeeds !== undefined && outcomeNeeds !== null ? { outcomeNeeds } : {}),

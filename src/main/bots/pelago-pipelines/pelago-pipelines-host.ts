@@ -220,6 +220,10 @@ export class PelagoPipelinesHost {
     }
   }
 
+  /** Nothing starts there by itself again, also after a restart. */
+  listStoppedStepChats = async (since: number) =>
+    (await this.hasActiveStore()) ? this.store().listStoppedStepChats(since) : []
+
   async isSessionActiveInPipelineRun(sessionId: string, runId: string): Promise<boolean> {
     if (!(await this.hasActiveStore())) {
       return false

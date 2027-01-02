@@ -13,6 +13,8 @@ export type RecipientAgentResolver = (lookup: {
 
 export type RecipientTeammateReplyMode = 'direct' | 'tools' | 'cli'
 
+const SESSION_HANDLE = 'orca_session_id:'
+
 let pelagoDirectRecipientPredicate: PelagoDirectRecipientPredicate | null = null
 let recipientAgentResolver: RecipientAgentResolver | null = null
 
@@ -34,18 +36,21 @@ export function resolveRecipientReplyMode(lookup: {
   botId?: string
   recipientAgent?: string
 }): RecipientTeammateReplyMode {
+  const sessionId = lookup.toHandle?.startsWith(SESSION_HANDLE)
+    ? lookup.toHandle.slice(SESSION_HANDLE.length)
+    : undefined
   if (lookup.recipientAgent !== undefined) {
     if (lookup.recipientAgent === 'pelago-direct') {
       return 'direct'
     }
-    return callsPelagoTools(lookup.recipientAgent) ? 'tools' : 'cli'
+    return callsPelagoTools(lookup.recipientAgent, sessionId) ? 'tools' : 'cli'
   }
   const resolvedAgent = recipientAgentResolver?.(lookup)
   if (resolvedAgent) {
     if (resolvedAgent === 'pelago-direct') {
       return 'direct'
     }
-    return callsPelagoTools(resolvedAgent) ? 'tools' : 'cli'
+    return callsPelagoTools(resolvedAgent, sessionId) ? 'tools' : 'cli'
   }
   return pelagoDirectRecipientPredicate?.(lookup) === true ? 'direct' : 'cli'
 }

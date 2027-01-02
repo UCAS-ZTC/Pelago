@@ -69,6 +69,8 @@ export type PelagoDelegationProgressSource =
   | 'waiting_answer'
   | 'waiting_approval'
   | 'waiting_subordinate'
+  /** The end of the app cut the work off, and only the owner's word takes it up again. */
+  | 'waiting_resume'
   | 'tool_activity'
   | 'status'
 
@@ -77,6 +79,7 @@ export type PelagoDelegationWaitingKind =
   | 'owner_answer'
   | 'approval'
   | 'subordinate'
+  | 'resume'
 
 export type PelagoDelegationLiveProgress = {
   /** Single-sentence description of real current work or wait reason (never a fabricated percentage). */
@@ -87,7 +90,12 @@ export type PelagoDelegationLiveProgress = {
   waitingOnKind?: PelagoDelegationWaitingKind | null
   waitingOnBotId?: string | null
   waitingOnName?: string | null
+  /** The employee below whose approval or answer the owner owes, or whose work is to be resumed, when this task itself
+   *  asks for nothing. */
+  waitingBelowName?: string | null
   waitingSinceAt?: number | null
+  /** The chats to resume, while it waits for that. */
+  resumeSessionIds?: string[]
   openQuestionId?: string | null
   openQuestionText?: string | null
   /** Wall elapsed milliseconds since the task started. */
@@ -96,6 +104,8 @@ export type PelagoDelegationLiveProgress = {
 
 export const PELAGO_DELEGATION_QUESTION_MAX_OPTIONS = 6
 export const PELAGO_DELEGATION_PROGRESS_NOTE_MAX_CHARS = 280
+/** With `tellsEveryone` the note is a change of the order, not a line about progress. */
+export const PELAGO_ORDER_CHANGE_NOTE_MAX_CHARS = 8_000
 
 export const PelagoDelegationAskParams = lazyZodSchema(() =>
   z.strictObject({
@@ -121,9 +131,14 @@ export const PelagoDelegationAnswerParams = lazyZodSchema(() =>
 export const PelagoDelegationProgressParams = lazyZodSchema(() =>
   z.strictObject({
     delegationId: z.string().trim().min(1).max(64).optional(),
-    note: z.string().trim().min(1).max(PELAGO_DELEGATION_PROGRESS_NOTE_MAX_CHARS),
+    note: z.string().trim().min(1).max(PELAGO_ORDER_CHANGE_NOTE_MAX_CHARS),
+    tellsEveryone: z.boolean().optional(),
     ...pelagoBotCallerFields()
-  })
+  }).refine(
+    ({ note, tellsEveryone }) =>
+      tellsEveryone === true || note.length <= PELAGO_DELEGATION_PROGRESS_NOTE_MAX_CHARS,
+    `A progress note has at most ${PELAGO_DELEGATION_PROGRESS_NOTE_MAX_CHARS} characters.`
+  )
 )
 
 export const PelagoDelegationQuestionsListParams = lazyZodSchema(() =>

@@ -1,9 +1,7 @@
 // Zero-token IM slash commands: /pair, /status, /briefing, /approvals, /to, /stop, /model, /help.
 import type { Bot } from '../../shared/bot-types'
-import {
-  PELAGO_ACTIVE_DELEGATION_STATUSES,
-  type PelagoDelegationRecord
-} from '../../shared/ztc-bots/pelago-delegation-contract'
+import type { PelagoDelegationRecord } from '../../shared/ztc-bots/pelago-delegation-contract'
+import { countDelegationsInProgress } from '../../shared/ztc-bots/pelago-delegation-in-progress'
 import type { PelagoDepartmentRecord } from '../../shared/ztc-bots/pelago-department-schema'
 import {
   buildPelagoOperatingDigest,
@@ -194,8 +192,7 @@ export class ImBridgeCommandRouter {
       defaultBotId: context.defaultBotId,
       departments
     })
-    const activeStatuses = new Set<string>(PELAGO_ACTIVE_DELEGATION_STATUSES)
-    const activeDelegations = delegations.filter((d) => activeStatuses.has(d.status)).length
+    const activeDelegations = countDelegationsInProgress(delegations)
     return {
       handled: true,
       markdown: true,

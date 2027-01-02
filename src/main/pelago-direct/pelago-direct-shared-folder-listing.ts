@@ -5,6 +5,9 @@ import { basename, dirname, join } from 'node:path'
 import { windowsFsPath } from '../wsl/filesystem/wsl-unc-drive-fs-path'
 
 export const MAX_SHARED_FILES = 200
+/** What a command changes or takes away is saved before it runs, up to this much. */
+export const MAX_SAVED = 1000
+export const MAX_SAVED_BYTES = 128 * 1024 * 1024
 /** Empty folders hold no files, yet each of them takes time. */
 const MAX_FOLDERS = 400
 

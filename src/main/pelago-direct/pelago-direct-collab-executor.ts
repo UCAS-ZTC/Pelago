@@ -24,10 +24,7 @@ import { executeDirectExtraCollabTool } from './pelago-direct-collab-executor-ex
 import { executeDirectDelegationQuestionTool } from './pelago-direct-collab-question-ops'
 import { type addCompanyToolFor, executeDirectCompanyCollabTool } from './pelago-direct-collab-company-tool'
 import { executeDirectPipelineCollabTool } from './pelago-direct-collab-pipeline-tool'
-import {
-  isPelagoDirectA2aToolName,
-  type PelagoDirectCollabToolName
-} from './pelago-direct-collab-tool-defs'
+import { isPelagoDirectA2aToolName, type PelagoDirectCollabToolName } from './pelago-direct-collab-tool-defs'
 import type { PelagoDirectCollabCaller, PelagoDirectCollabServices } from './pelago-direct-collab-types'
 import { scrubDirectToolText } from './pelago-direct-output-sanitizer'
 import { withRealLineBreaksIn } from './pelago-direct-written-line-breaks'
@@ -78,6 +75,7 @@ export async function executeDirectCollabTool(
           batchId: optBoundedStr(args, 'batch_id', 80),
           expectedCount: optBoundedInt(args, 'expected_count', 1, 200),
           parentDelegationId: optBoundedStr(args, 'parent_delegation_id', 80),
+          after: optStrArray(args, 'after')?.slice(0, 5),
           notifyPolicy: optEnum<PelagoDelegationNotifyPolicy>(args, 'notify_policy', [
             'each',
             'batch_all',
@@ -100,7 +98,7 @@ export async function executeDirectCollabTool(
           summary: reqBoundedStr(args, 'summary', 32_000),
           deliverablePaths: optStrArray(args, 'deliverable_paths'),
           checks: optStrArray(args, 'checks'),
-          artifactIds: optStrArray(args, 'artifact_ids')
+          artifactIds: optStrArray(args, 'artifact_ids'), correctionNote: optBoundedStr(args, 'correction_note', 1_000)
         })
         break
       case 'delegation_escalate':
@@ -122,7 +120,7 @@ export async function executeDirectCollabTool(
           ...(batchId ? { batchId } : {}),
           action,
           feedback: optBoundedStr(args, 'feedback', 4_000),
-          note: optBoundedStr(args, 'note', 1_000)
+          note: optBoundedStr(args, 'note', 1_000), reportVersion: optBoundedInt(args, 'report_version', 1, 10_000), openParts: optEnum(args, 'open_parts', ['stop', 'keep'] as const)
         })
         break
       }

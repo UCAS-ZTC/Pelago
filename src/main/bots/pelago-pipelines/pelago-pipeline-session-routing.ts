@@ -17,6 +17,7 @@ import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
 import { requireStructuredHost } from '../bot-structured-host'
 import { readModelCatalogOverrides } from '../pelago-model-routing/pelago-model-registry-store'
 import { resolveBotModelRouteRuntime } from '../pelago-model-routing/pelago-model-router-runtime'
+import { keepModelOfSession } from '../pelago-model-routing/pelago-quota-failover-state'
 
 export type DelegationSessionRoute = {
   sessionId?: string
@@ -154,8 +155,10 @@ export async function resolveDelegationSessionRoute(args: {
       ? bot.launch
       : { ...bot.launch, model: modelId }
     const routedBot = buildBotWithRouting(bot, bot.agent, nextLaunch, explicitFabric, false)
+    const sessionId = randomUUID()
+    keepModelOfSession(sessionId)
     return {
-      sessionId: randomUUID(),
+      sessionId,
       bot: routedBot,
       ...(explicitFabric !== undefined ? { modelFabric: explicitFabric } : {}),
       modelUsed: explicitFabric ? `${explicitFabric.providerId}@${explicitFabric.modelId}` : modelId,

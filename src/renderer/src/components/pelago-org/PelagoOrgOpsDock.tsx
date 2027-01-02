@@ -8,12 +8,15 @@ import { cn } from '@/lib/class-names'
 import type { Bot } from '../../../../shared/bot-types'
 import type { PelagoDelegationRecord } from '../../../../shared/ztc-bots/pelago-delegation-contract'
 import type { PelagoDepartmentRecord } from '../../../../shared/ztc-bots/pelago-department-schema'
+import { finopsPeriodOf } from '../../../../shared/ztc-bots/pelago-finops-period'
 import type { PelagoModelFinopsSummary } from '../../../../shared/ztc-bots/pelago-model-finops-types'
 import { PelagoDelegationsCard } from './PelagoDelegationsCard'
 import { PelagoDepartmentEfficiencyCard } from './PelagoDepartmentEfficiencyCard'
 import { PelagoManagerApprovals } from './PelagoManagerApprovals'
 import { PelagoModelFinopsCard } from './PelagoModelFinopsCard'
+import { PelagoOrgNeedsActionSection } from './PelagoOrgNeedsActionSection'
 import { PelagoProposalsAndAuditCard } from './PelagoProposalsAndAuditCard'
+import { finopsPeriodLabel } from './pelago-finops-period-label'
 import type { PelagoOrgRpcTarget, PelagoOrgStateSnapshot } from './pelago-org-client'
 import {
   formatHonestFinopsSavings,
@@ -30,6 +33,7 @@ export function PelagoOrgOpsDock({
   hostId,
   target,
   hostOffline,
+  orgState,
   refreshSeq,
   finops: providedFinops,
   bots,
@@ -54,6 +58,7 @@ export function PelagoOrgOpsDock({
   hostId: string
   target: PelagoOrgRpcTarget
   hostOffline: boolean
+  orgState: PelagoOrgStateSnapshot | null
   refreshSeq: number
   finops?: PelagoModelFinopsSummary | null
   bots: readonly Bot[]
@@ -86,8 +91,7 @@ export function PelagoOrgOpsDock({
     target,
     offline: hostOffline || providedFinops !== undefined,
     scope: 'company',
-    refreshSeq,
-    windowDays: 7
+    refreshSeq
   })
   const finops = providedFinops !== undefined ? providedFinops : fetchedFinops
   const tierShares = useMemo(() => (finops ? computeFinopsTierShares(finops) : []), [finops])
@@ -100,6 +104,8 @@ export function PelagoOrgOpsDock({
     () => (finops ? formatHonestFinopsSavings(finops, t) : null),
     [finops, t]
   )
+
+  const periodLabel = finopsPeriodLabel(finopsPeriodOf(finops), t)
 
   return (
     <section
@@ -161,7 +167,7 @@ export function PelagoOrgOpsDock({
               <span className="flex min-w-0 items-center gap-2 text-xs font-semibold text-foreground">
                 <ListChecks className="size-3.5 shrink-0 text-ztc-chart-2" aria-hidden />
                 <span className="truncate">
-                  {t('ztc.org.strip.delegationsSummary', 'Current and recent delegated tasks')}
+                  {t('ztc.org.strip.delegationsSummary', 'Recent tasks')}
                 </span>
               </span>
               {showDelegations ? (
@@ -172,7 +178,7 @@ export function PelagoOrgOpsDock({
             </span>
             <span className="flex w-full items-end justify-between gap-2">
               <span className="text-2xs text-muted-foreground tabular-nums">
-                {t('ztc.org.dock.delegationsSubtitle', '{{active}} active · {{total}} total', {
+                {t('ztc.org.dock.delegationsSubtitle', '{{active}} in progress · {{total}} recent', {
                   active: activeDelegations,
                   total: delegations.length
                 })}
@@ -243,7 +249,8 @@ export function PelagoOrgOpsDock({
                 </span>
                 <span className="flex min-w-0 flex-wrap items-center justify-between gap-x-2 gap-y-1">
                   <span className="min-w-0 truncate text-2xs text-muted-foreground tabular-nums">
-                    {t('ztc.org.dock.finopsSubtitle', '{{spend}} (7d) · {{calls}} calls', {
+                    {t('ztc.org.dock.finopsSubtitle', '{{period}}: {{spend}} · {{calls}} calls', {
+                      period: periodLabel,
                       spend: finopsCompactLine,
                       calls: finops.totalCalls
                     })}
@@ -264,12 +271,22 @@ export function PelagoOrgOpsDock({
                 <span className="text-2xs text-muted-foreground">
                   {t('ztc.finops.stripHint', 'Use · savings · budget')}
                 </span>
-                <Badge variant="secondary">{t('ztc.home.bento.window7d', '7d')}</Badge>
+                <Badge variant="secondary">{periodLabel}</Badge>
               </span>
             )}
           </span>
         </button>
       </div>
+
+      <PelagoOrgNeedsActionSection
+        hostId={hostId}
+        target={target}
+        bots={bots}
+        orgState={orgState}
+        offline={hostOffline}
+        refreshSeq={refreshSeq}
+        onRefresh={onRefresh}
+      />
 
       {showAudit ? (
         <>

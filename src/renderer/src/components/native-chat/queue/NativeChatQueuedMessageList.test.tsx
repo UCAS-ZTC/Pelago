@@ -238,13 +238,16 @@ function hiddenAtRest(element: HTMLElement): boolean {
   return false
 }
 
-it('gives every queued row its own Steer at rest, with Edit and Delete hidden until hover or focus', () => {
+it('gives every queued row its own icon to interrupt at rest, with Edit and Delete hidden until hover or focus', () => {
   const queue = controller([card(1), card(2), card(3)], { isWorking: true })
   renderQueue(queue)
   const rows = screen.getAllByRole('listitem')
   expect(rows).toHaveLength(3)
   rows.forEach((row, index) => {
-    const steer = within(row).getByRole('button', { name: 'Steer' })
+    const steer = within(row).getByRole('button', { name: 'Interrupt' })
+    // An icon and nothing beside it; without a press the message waits for the end of the turn.
+    expect(steer.textContent).toBe('')
+    expect(steer.querySelector('svg')).not.toBeNull()
     expect(hiddenAtRest(steer)).toBe(false)
     expect(hiddenAtRest(within(row).getByRole('button', { name: 'Edit message' }))).toBe(true)
     expect(hiddenAtRest(within(row).getByRole('button', { name: 'Delete' }))).toBe(true)

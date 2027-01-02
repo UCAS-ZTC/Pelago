@@ -2,6 +2,7 @@
 export const ZTC_BUILT_IN_EVENT_TYPES = [
   'automation.completed',
   'automation.failed',
+  'automation.missed',
   'worker.done',
   'worker.failed',
   'bot.turn.completed',

@@ -97,7 +97,7 @@ export function PelagoStandingPermissionsCard({
               <span className="flex min-w-0 items-center gap-2">
                 <ShieldCheck className="size-4 shrink-0 text-primary" aria-hidden />
                 <span className="min-w-0 break-words text-sm font-semibold text-foreground">
-                  {t('pelago.standing.title', 'Allowed without asking')}
+                  {t('pelago.standing.title', 'Permissions granted')}
                 </span>
                 <Badge
                   variant={permissions.length > 0 ? 'secondary' : 'outline'}
@@ -137,7 +137,7 @@ export function PelagoStandingPermissionsCard({
               {loading && permissions.length === 0 ? (
                 <div className="flex items-center gap-2 py-3 text-xs text-muted-foreground">
                   <Loader2 className="size-3.5 animate-spin motion-reduce:animate-none" aria-hidden />
-                  <span>{t('pelago.standing.loading', 'Loading what you allowed…')}</span>
+                  <span>{t('pelago.standing.loading', 'Loading permissions granted…')}</span>
                 </div>
               ) : error && permissions.length === 0 ? (
                 <div
@@ -145,7 +145,7 @@ export function PelagoStandingPermissionsCard({
                   className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-destructive/40 bg-destructive/5 px-3 py-2 text-xs text-destructive"
                 >
                   <span className="min-w-0 break-words">
-                    {t('pelago.standing.loadFailed', 'Could not load what you allowed.')}
+                    {t('pelago.standing.loadFailed', 'Could not load the permissions granted.')}
                   </span>
                   <Button type="button" size="xs" variant="outline" onClick={() => void reload(false)}>
                     <RefreshCw className="size-3" aria-hidden />
@@ -161,7 +161,7 @@ export function PelagoStandingPermissionsCard({
                 </p>
               ) : (
                 <ul
-                  aria-label={t('pelago.standing.title', 'Allowed without asking')}
+                  aria-label={t('pelago.standing.title', 'Permissions granted')}
                   className="flex min-w-0 flex-col gap-2"
                 >
                   {permissions.map((item) => {

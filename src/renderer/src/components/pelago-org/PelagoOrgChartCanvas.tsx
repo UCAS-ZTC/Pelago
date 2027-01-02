@@ -5,6 +5,7 @@ import { useBotGroups } from '@/lib/bot-group-list'
 import { cn } from '@/lib/class-names'
 import type { Bot } from '../../../../shared/bot-types'
 import type { PelagoDelegationRecord } from '../../../../shared/ztc-bots/pelago-delegation-contract'
+import { countDelegationsInProgress } from '../../../../shared/ztc-bots/pelago-delegation-in-progress'
 import type { PelagoDepartmentRecord } from '../../../../shared/ztc-bots/pelago-department-schema'
 import { buildDepartmentTreeNodes } from '../../../../shared/ztc-bots/pelago-department-tree'
 import type { PelagoGovernancePolicy } from '../../../../shared/ztc-bots/pelago-org-schema'
@@ -22,7 +23,6 @@ import { PelagoOrgInspectorOverlays } from './PelagoOrgInspectorOverlays'
 import { PelagoOrgPyramidStage } from './PelagoOrgPyramidStage'
 import type { PelagoOrgRpcTarget } from './pelago-org-client'
 import {
-  ACTIVE_DELEGATION_STATUSES,
   computeDetachedOwnerBots,
   computeDirectUnderChiefTree,
   computePyramidTaskStats,
@@ -104,7 +104,7 @@ export function PelagoOrgChartCanvas(props: {
   )
   const taskStatsByBotId = useMemo(() => computePyramidTaskStats(delegations), [delegations])
   const activeDelegationCount = useMemo(
-    () => delegations.filter((d) => ACTIVE_DELEGATION_STATUSES.has(d.status)).length,
+    () => countDelegationsInProgress(delegations),
     [delegations]
   )
   const detachedOwnerBots = useMemo(

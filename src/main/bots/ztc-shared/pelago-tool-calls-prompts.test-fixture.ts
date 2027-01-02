@@ -249,6 +249,11 @@ export function makeSnapshotSupervisorDepsFactory(
   capturedSends: string[]
 ) {
   const baseStore = {
+    listWaitingTasks: async () => [],
+    listTasksAfter: async () => [],
+    listTasksBefore: async () => [],
+    listOrderNotes: async () => [],
+    listOrderRoots: async () => [],
     createDelegation: async () => baseDel,
     getDelegation: async () => baseDel,
     updateDelegation: async (_id: string, patch: Partial<PelagoDelegationRecord>) => ({

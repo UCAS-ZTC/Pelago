@@ -7,6 +7,7 @@ import {
   usePelagoCompanyDeskMounted,
   usePelagoTopBarMounted
 } from '@/pelago-shell/pelago-topbar-context'
+import { usePelagoPublishedAttention } from '../app-rail/use-pelago-rail-attention'
 import { useAppStore } from '@/store/index'
 import { writePersistedZtcDashboardNavState } from '@/store/slices/ui/ui-slice-task-actions'
 import { usePelagoPipelinesData } from '../pelago-pipelines/use-pelago-pipelines-data'
@@ -53,6 +54,7 @@ export default function ZtcDashboardPage(): React.JSX.Element {
   }, [integrationsSubTab, section, sharedHubTab])
 
   const state = usePelagoDashboardState(section)
+  const { homeNeedsYou: needsActionCount } = usePelagoPublishedAttention()
   const {
     activeHost,
     activeTarget,
@@ -199,7 +201,7 @@ export default function ZtcDashboardPage(): React.JSX.Element {
                   <div className="scrollbar-none min-w-0 flex-1 overflow-x-auto pr-2 [mask-image:linear-gradient(to_right,black_0,black_calc(100%-12px),transparent_100%)] @[38rem]/team-pane:pr-0 @[38rem]/team-pane:[mask-image:none]">
                     <PelagoSectionTabsBar
                       section={section}
-                      pendingApprovalCount={state.pendingApprovalCount}
+                      needsActionCount={needsActionCount}
                       onSelectSection={setSection}
                     />
                   </div>

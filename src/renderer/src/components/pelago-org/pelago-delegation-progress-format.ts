@@ -6,14 +6,13 @@ import type {
   PelagoDelegationLiveProgress,
   PelagoDelegationQuestionRecord
 } from '../../../../shared/ztc-bots/pelago-delegation-question-contract'
+import { withoutRecordIds } from '../../../../shared/ztc-bots/pelago-record-ids'
 import type { AnswerPelagoDelegationQuestionRpcResult } from './pelago-org-question-client'
 
 const INTERNAL_ID_TOKEN_RE = /\b(?:D|Q)-[0-9a-zA-Z]{6,32}\b|\bdlg_[0-9a-zA-Z_-]+\b/g
 
 export function stripDelegationInternalIds(raw: string): string {
-  return raw
-    .replace(INTERNAL_ID_TOKEN_RE, '')
-    .replace(/\(\s*\)/g, '')
+  return withoutRecordIds(raw, INTERNAL_ID_TOKEN_RE)
     .replace(/\s{2,}/g, ' ')
     .trim()
 }
@@ -46,6 +45,21 @@ export function formatDelegationWaitingLabel(
 ): string | null {
   if (!lp?.waitingOnKind) {
     return null
+  }
+  const below = lp.waitingBelowName
+  if (lp.waitingOnKind === 'resume') {
+    return below
+      ? t('pelago.org.delegation.waiting.belowResume', '{{name}} waits to resume', { name: below })
+      : t('pelago.org.delegation.waiting.resume', 'Waiting to resume')
+  }
+  if (below) {
+    return lp.waitingOnKind === 'approval'
+      ? t('pelago.org.delegation.waiting.belowApproval', '{{name}} waits for your approval', {
+          name: below
+        })
+      : t('pelago.org.delegation.waiting.belowAnswer', '{{name}} waits for your answer', {
+          name: below
+        })
   }
   if (lp.waitingOnKind === 'owner_answer') {
     return t('pelago.org.delegation.waiting.ownerAnswer', 'Waiting for your answer')
@@ -87,6 +101,9 @@ export function formatDelegationNowDoing(
   }
   if (lp?.source === 'waiting_approval' || lp?.source === 'waiting_subordinate') {
     return formatDelegationWaitingLabel(lp, t) ?? stripDelegationInternalIds(lp.note)
+  }
+  if (lp?.source === 'waiting_resume') {
+    return t('pelago.org.delegation.activity.cutOff', 'Cut off when Pelago closed. Resume it to go on.')
   }
   if (lp?.source === 'explicit' && lp.note.trim()) {
     return stripDelegationInternalIds(lp.note)

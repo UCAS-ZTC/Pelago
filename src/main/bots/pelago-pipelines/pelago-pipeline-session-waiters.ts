@@ -6,6 +6,7 @@ import { hasOpenPipelineQuestionForSession } from '../pelago-org/pelago-delegati
 
 const MAX_APPROVAL_WAIT_EXTENSION_MS = 24 * 60 * 60_000
 const APPROVAL_DEFER_POLL_MS = 30_000
+const MAX_ENDED_TURNS = 200
 
 /** What the waiter answers when the time is up, as `waitForTurn` writes it below. */
 export const PIPELINE_SESSION_TIMED_OUT_RE = /^Step timed out after \d+ms\.$/
@@ -47,6 +48,8 @@ export class PipelineSessionWaiterRegistry {
   private readonly isolatedSessions = new Set<string>()
   /** The turn that ended with a question, per chat: its end is told twice and is never the step's result. */
   private readonly askingTurns = new Map<string, string>()
+  /** The turn whose end was the last answer of a chat: told once more, it is not the end of the next one. */
+  private readonly endedTurns = new Map<string, string>()
 
   hasActiveSession(sessionId: string): boolean {
     return this.waiters.has(sessionId) || this.sessionBots.has(sessionId)
@@ -190,7 +193,10 @@ export class PipelineSessionWaiterRegistry {
     structuredResult?: Record<string, unknown> | null
     error?: string
   }): void {
-    if (input.turnId !== undefined && this.askingTurns.get(input.sessionId) === input.turnId) {
+    if (
+      input.turnId !== undefined &&
+      (this.askingTurns.get(input.sessionId) === input.turnId || this.endedTurns.get(input.sessionId) === input.turnId)
+    ) {
       return
     }
     // Keep the workflow step waiting when the employee stopped its turn solely to await a question answer, or a yes.
@@ -215,6 +221,14 @@ export class PipelineSessionWaiterRegistry {
     }
     const waiter = this.waiters.get(input.sessionId)
     if (waiter) {
+      if (input.turnId !== undefined) {
+        // Old ones first: only the last few can still be told again.
+        this.endedTurns.delete(input.sessionId)
+        this.endedTurns.set(input.sessionId, input.turnId)
+        for (const oldest of this.endedTurns.size > MAX_ENDED_TURNS ? [...this.endedTurns.keys()].slice(0, 1) : []) {
+          this.endedTurns.delete(oldest)
+        }
+      }
       waiter.resolve(payload)
       return
     }
@@ -255,6 +269,7 @@ export class PipelineSessionWaiterRegistry {
     this.pendingSettlements.clear()
     this.runSessions.clear()
     this.sessionBots.clear()
+    this.endedTurns.clear()
     this.isolatedSessions.clear()
   }
 }

@@ -454,7 +454,7 @@ describe('collectCompanyOverview trilingual output & numeric parity', () => {
     expect(byLang.en.text).toContain('1 older failure')
     expect(byLang.en.text).toContain('1 automation, 1 event rule, 1 workflow')
     expect(byLang.en.text).toContain('4 items')
-    expect(byLang.en.text).toContain('1 more item, check Home > Needs You')
+    expect(byLang.en.text).toContain('1 more item, see Briefing > Needs your action')
 
     // Verify tight truncation preserves unread/count formatting in all three locales.
     for (const lang of ['en', 'zh', 'zh-Hant'] as const) {

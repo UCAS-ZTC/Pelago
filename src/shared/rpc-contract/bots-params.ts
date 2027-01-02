@@ -67,7 +67,9 @@ export const BotChat = lazyZodSchema(() => z.object({ botId: requiredString('Mis
 /** Owner-only direct send into a bot's Home Chat (e.g. Pelago Home "Ask Chief" bar). */
 export const BotChatSend = lazyZodSchema(() =>
   BotChat.extend({
-    text: z.string().trim().min(1, 'Missing message text').max(100_000)
+    text: z.string().trim().min(1, 'Missing message text').max(100_000),
+    /** Every word of it was typed by the owner: nothing a window title, a colleague or a workflow supplied. */
+    ownWords: z.literal(true).optional()
   })
 )
 export type BotChatSendParams = z.infer<typeof BotChatSend>

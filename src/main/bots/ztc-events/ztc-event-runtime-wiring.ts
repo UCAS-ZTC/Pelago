@@ -16,11 +16,16 @@ import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
 import type { BotsDbWorkerClient } from '../db-worker/bots-db-worker-client'
 import type { ZtcCardsHost } from '../ztc-cards/ztc-cards-host'
 import { resolvePipelineSessionTurnError } from '../pelago-pipelines/pelago-pipeline-session-waiters'
+import { createRuntimeDutyRouter } from '../pelago-duty/pelago-duty-host'
+import { missedRunEvent, type MissedRunKind } from '../pelago-duty/pelago-missed-run'
+import type { PelagoDutyRouter } from '../pelago-duty/pelago-duty-router'
 import { isPipelinePrivilegedForEvent } from './ztc-event-bot-emit-guard'
 import { wakeBotFromZtcEvent } from './ztc-event-bot-wake'
 import { runEventPipelineRoute, runSandboxedEventCommand } from './ztc-event-command-runner'
+import type { WorkTurnFacts } from '../pelago-duty/pelago-work-turn'
 import { ZtcEventEngine } from './ztc-event-engine'
 import {
+  automationRunErrorText,
   buildAutomationFinishedEvent,
   eventWordsLocale,
   startOfReply,
@@ -41,12 +46,14 @@ import {
 } from './ztc-event-deferred-replay'
 import { isRuntimeEmergencyStopped } from '../../automations/emergency-stop/automation-emergency-stop-gate'
 import { ztcEventsStoreFile, type ZtcEventsRemote } from './ztc-events-ops'
+import { pipelineOutcomeForRule } from './ztc-event-pipeline-outcome'
 import { ZtcLocalWebhookServer } from './ztc-local-webhook'
 
 export class ZtcEventsHost {
   private readonly stores = new Map<string, ZtcEventsRemote>()
   private readonly transientFailures = new TransientChatFailureTracker()
   private disposed = false
+  private readonly duty: PelagoDutyRouter
   readonly engine: ZtcEventEngine
   readonly webhook: ZtcLocalWebhookServer
 
@@ -58,7 +65,9 @@ export class ZtcEventsHost {
       notify: () => void
     }
   ) {
+    this.duty = createRuntimeDutyRouter(deps.runtime, () => this.store(), () => this.hasActiveStore(), deps.notify)
     this.engine = new ZtcEventEngine({
+      duty: this.duty,
       store: () => this.store(),
       botCards: deps.botCards,
       resolveBotId: (selector, actorBotId) => {
@@ -169,12 +178,11 @@ export class ZtcEventsHost {
         if (this.disposed) {
           return undefined
         }
-        if (active) {
-          return this.engine.emit(enrichPelagoEventActor(this.deps.runtime(), build()))
+        const event = enrichPelagoEventActor(this.deps.runtime(), build())
+        if (active || this.duty.finds(event)) {
+          return this.engine.emit(event)
         }
-        if (this.engine.hasEventListeners()) {
-          this.engine.emitListenersOnly(enrichPelagoEventActor(this.deps.runtime(), build()))
-        }
+        this.engine.emitListenersOnly(event)
         return undefined
       })
       .catch((error: unknown) => console.warn(`[ztc-events] ${label} emit failed`, error))
@@ -182,7 +190,7 @@ export class ZtcEventsHost {
 
   startWebhookIfEnabled(): void {
     startZtcEventsBackgroundServices({
-      runtime: this.deps.runtime(),
+      runtime: this.deps.runtime(), duty: this.duty,
       engine: this.engine,
       hasActiveStore: () => this.hasActiveStore(),
       webhook: this.webhook,
@@ -195,6 +203,7 @@ export class ZtcEventsHost {
       return
     }
     this.disposed = true
+    this.duty.dispose()
     this.engine.dispose()
     this.stores.clear()
     this.transientFailures.clear()
@@ -218,12 +227,18 @@ export class ZtcEventsHost {
     )
   }
 
-  /** Emits `bot.turn.completed` or `bot.turn.failed` with 3-tier structured return extraction. */
-  onBotTurnFinished(input: { botId: string; sessionId: string; turnId: string; outcome: string; assistantText?: string; userInitiated?: boolean }): void {
+  /** A scheduled run that did not take place although nobody decided so. */
+  onAutomationRunMissed(automation: Automation | undefined, run: AutomationRun, missed: MissedRunKind): void {
+    this.emitPassiveEvent('missed run', () => missedRunEvent(automation, run, missed, automationRunErrorText(run)))
+  }
+
+  /** Emits `bot.turn.completed` or `bot.turn.failed` with 3-tier structured return extraction: `assistantText` is what
+   *  was said last and stands for the result, `turnText` all that was said, where a result block may stand earlier. */
+  onBotTurnFinished(input: { botId: string; sessionId: string; turnId: string; outcome: string; assistantText?: string; turnText?: string; userInitiated?: boolean } & WorkTurnFacts): void {
     // Only true failures emit `bot.turn.failed` (never owner `/stop` cancellation or superseded turns).
     const failed = input.outcome === 'failure'
     const explicit = this.engine.takeExplicitReturn(input.sessionId, 'turn')
-    const fenced = explicit ? null : extractZtcStructuredResult(input.assistantText)
+    const fenced = explicit ? null : (extractZtcStructuredResult(input.assistantText) ?? extractZtcStructuredResult(input.turnText))
     const mergedResult = {
       outcome: input.outcome, ok: !failed, ...turnFailureResult(failed, input),
       outputPreview: startOfReply(input.assistantText ?? ''),
@@ -258,6 +273,7 @@ export class ZtcEventsHost {
             botId: input.botId,
             sessionId: input.sessionId,
             turnId: input.turnId,
+            ...(input.workTurn ? { workTurn: true, openedBy: input.openedBy } : {}),
             ...turnFailureOwner(runtime, { sessionId: input.sessionId, failed, delegated: Boolean(activeDel), homeChatId: runtime.bots.list().find((bot) => bot.id === input.botId)?.chatSessionId, botId: input.botId, error: mergedResult.error, userInitiated: input.userInitiated, transientTracker: this.transientFailures })
           },
           result: mergedResult
@@ -305,24 +321,11 @@ export class ZtcEventsHost {
 
   /** Feeds async pipeline terminal outcomes (`completed` / `failed` / `canceled`) back into the originating event rule's circuit breaker & trace. */
   async onPipelineRunSettled(run: PelagoPipelineRun): Promise<void> {
-    if (this.disposed || run.dryRunSinks) { return }
-    if (run.status !== 'completed' && run.status !== 'failed' && run.status !== 'canceled') { return }
-    const cursorObj = run.cursor as unknown as Record<string, unknown>
-    const ruleId = typeof cursorObj?.sourceEventRuleId === 'string' && cursorObj.sourceEventRuleId.trim()
-      ? cursorObj.sourceEventRuleId.trim() : null
-    if (!ruleId || !(await this.hasActiveStore())) { return }
-    const dispatchId = typeof cursorObj?.sourceEventDispatchId === 'string' && cursorObj.sourceEventDispatchId.trim()
-      ? cursorObj.sourceEventDispatchId.trim() : null
-    const outcomeStatus: 'ok' | 'failed' | 'canceled' =
-      run.status === 'completed' ? 'ok' : run.status === 'canceled' ? 'canceled' : 'failed'
-    await this.engine
-      .recordAsyncRuleOutcome({
-        ruleId, dispatchId, ok: outcomeStatus === 'ok', status: outcomeStatus,
-        error: run.errorMessage ?? null, finishedAt: run.settledAt ?? Date.now()
-      })
-      .catch((error: unknown) => {
-        console.warn('[ztc-events] failed to record async pipeline circuit-breaker outcome', error)
-      })
+    const outcome = this.disposed || run.dryRunSinks ? null : pipelineOutcomeForRule(run)
+    if (!outcome || !(await this.hasActiveStore())) { return }
+    await this.engine.recordAsyncRuleOutcome(outcome).catch((error: unknown) => {
+      console.warn('[ztc-events] failed to record async pipeline circuit-breaker outcome', error)
+    })
   }
 }
 

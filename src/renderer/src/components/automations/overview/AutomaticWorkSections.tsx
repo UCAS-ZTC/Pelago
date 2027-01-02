@@ -42,7 +42,7 @@ export function AutomaticWorkSections({
     },
     {
       id: 'rules',
-      label: t('pelago.automatic.groupRules', 'When something happens'),
+      label: t('pelago.automatic.groupRules', 'Triggered by events'),
       rows: work.rules
     },
     {

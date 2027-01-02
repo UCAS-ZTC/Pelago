@@ -1,5 +1,10 @@
 // Shared Pelago Direct collaboration ops & argument parser for delegation_ask, delegation_answer, delegation_progress.
 import type { Bot } from '../../shared/bot-types'
+import {
+  PELAGO_DELEGATION_PROGRESS_NOTE_MAX_CHARS,
+  PELAGO_ORDER_CHANGE_NOTE_MAX_CHARS
+} from '../../shared/ztc-bots/pelago-delegation-question-contract'
+import { isNoteForOthers } from '../bots/pelago-org/pelago-colleague-task-chat'
 import type { OrcaRuntimeService } from '../runtime/orca-runtime'
 import {
   optBoundedStr,
@@ -69,8 +74,18 @@ export async function recordCollabDelegationProgress(
   runtime: OrcaRuntimeService,
   callerBot: Bot,
   sessionId: string,
-  input: { delegationId?: string; note: string }
+  input: { delegationId?: string; note: string; tellsEveryone?: boolean }
 ): Promise<Record<string, unknown>> {
+  const about = { callerBot, callerSessionId: sessionId, delegationId: input.delegationId }
+  if (input.tellsEveryone || (await isNoteForOthers(runtime.pelagoOrg.store(), about))) {
+    const told = await runtime.pelagoOrg.supervisor.changeOrder({
+      callerBot,
+      callerSessionId: sessionId,
+      delegationId: input.delegationId,
+      note: input.note
+    })
+    return { ok: true, ...told }
+  }
   const delegation = await runtime.pelagoOrg.supervisor.recordProgress({
     callerBot,
     callerSessionId: sessionId,
@@ -114,8 +129,14 @@ export async function executeDirectDelegationQuestionTool(
   if (!services.recordDelegationProgress) {
     throw new Error('Delegation progress service is unavailable in this session.')
   }
+  const tellsEveryone = args.tells_everyone === true
   return services.recordDelegationProgress(caller, {
-    note: reqBoundedStr(args, 'note', 280),
-    delegationId: optBoundedStr(args, 'delegation_id', 80)
+    note: reqBoundedStr(
+      args,
+      'note',
+      tellsEveryone ? PELAGO_ORDER_CHANGE_NOTE_MAX_CHARS : PELAGO_DELEGATION_PROGRESS_NOTE_MAX_CHARS
+    ),
+    delegationId: optBoundedStr(args, 'delegation_id', 80),
+    ...(tellsEveryone ? { tellsEveryone } : {})
   })
 }

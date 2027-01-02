@@ -142,6 +142,71 @@ describe('filling in a form', () => {
   })
 })
 
+describe('choosing and ticking by a click', () => {
+  const PAGE_OF_MONEY = ['https://shop.example.com/checkout', 'https://shop.example.com/cart?x=1', 'https://a.example.com/donate', 'https://a.example.com/order/7']
+  const choice = (inputType: string, label: string, over: Partial<ControlledBrowserElementPreview> = {}) =>
+    ({ tag: 'input', role: inputType, label, inputType, isInForm: true, ...over })
+
+  it('is filling in a form, and free like typing', () => {
+    for (const element of [choice('radio', 'Medium'), choice('checkbox', 'Bacon'), choice('checkbox', '\u57f9\u6839'), choice('radio', 'Small')]) {
+      show(element, [{ label: 'Name', value: 'Lin' }])
+      expect(gate('browser_click')?.mode, element.label).toBe('pass')
+      expect(gate('browser_click', {}, 'approval')?.mode, element.label).toBe('governance_proposal')
+    }
+  })
+
+  it.each<[string, Partial<ControlledBrowserElementPreview>]>([
+    ['outside a form it works at once', choice('checkbox', 'Public', { isInForm: false })],
+    ['a switch made of something else', choice('checkbox', 'Public', { tag: 'div' })],
+    ['a switch made of a button', choice('checkbox', 'Public', { tag: 'button' })],
+    ['a button in the form', choice('submit', 'Small')],
+    ['a picture that sends', choice('image', 'Small')],
+    ['a plain button', { tag: 'button', role: 'button', label: 'Small', isInForm: true }],
+    ['a label that deletes', choice('checkbox', 'Delete my account')],
+    ['a label that deletes, in Chinese', choice('checkbox', '\u5220\u9664\u8d26\u53f7')],
+    ['a label that publishes', choice('checkbox', 'Publish')],
+    ['a label that invites', choice('checkbox', 'Invite all')],
+    ['a label that transfers', choice('radio', 'Transfer')],
+    ['a label that enables', choice('checkbox', 'Enable')],
+    ['a label that removes, in a sentence', choice('checkbox', 'Remove all of my devices from this account')],
+    ['a label that shares', choice('checkbox', 'Share with everybody')],
+    ['a label that logs out', choice('checkbox', 'Log out everywhere')],
+    ['a label that makes public, in Chinese', choice('radio', '\u516c\u5f00')],
+    ['a label that switches off, in Chinese', choice('checkbox', '\u505c\u7528\u8d26\u53f7')],
+    ['a label that clears, in Chinese', choice('checkbox', '\u6e05\u7a7a\u8bb0\u5f55')],
+    ['no label', choice('checkbox', '')]
+  ])('still asks: %s', (_why, element) => {
+    show(element)
+    expect(gate('browser_click')?.mode).toBe('governance_proposal')
+  })
+
+  it('costs nothing by itself in an order either, by a click or by typing; sending asks', () => {
+    for (const label of ['Medium', 'Bacon', 'Pay by card', 'I agree', 'Subscribe', 'Donate 5 EUR', 'Delete my account', 'Publish']) {
+      for (const over of [
+        ...PAGE_OF_MONEY.map((currentUrl) => ({ currentUrl })),
+        { pageTitle: 'Your order' },
+        { filledIn: [{ label: 'Card number', value: '4' }] },
+        { hasMoneyWords: true }
+      ]) {
+        const open = (element: Partial<ControlledBrowserElementPreview>): void =>
+          setHostControlledBrowserBridge({
+            peekTarget: () => ({ hasOpenPage: true, currentUrl: PAGE, pageTitle: 'Form', challengeDetected: false, element: { ref: 'e1', ...element }, ...over })
+          } as never)
+        open(choice('radio', label))
+        const expected = /^(?:Delete|Publish)/.test(label) ? 'governance_proposal' : 'pass'
+        expect([label, gate('browser_click')?.mode, gate('browser_type', { value: 'true' })?.mode]).toEqual([label, expected, expected])
+        open({ tag: 'button', role: 'button', label, isInForm: true })
+        expect([label, gate('browser_click')?.mode]).toEqual([label, 'governance_proposal'])
+      }
+    }
+  })
+
+  it('never ticks the box of a CAPTCHA', () => {
+    show(choice('checkbox', "I'm not a robot", { isCaptchaLike: true }))
+    expect(gate('browser_click')?.mode).toBe('deny')
+  })
+})
+
 it('an employee that asks for each action does not ask for a look either', () => {
   const verdict = (): string | undefined =>
     classifyBrowserDirectToolPolicy('browser_click', { ref: 'e1' }, {

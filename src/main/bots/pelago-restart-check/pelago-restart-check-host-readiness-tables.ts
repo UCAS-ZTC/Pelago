@@ -59,12 +59,12 @@ export const RESTART_CHECK_READINESS_COPY: Readonly<Record<PelagoDigestLocale, R
     aStep: 'a step',
     actionHints: {
       agents_settings: 'install or check this program in Settings -> Agents',
-      accounts_settings: 'sign in under Settings -> Accounts',
+      accounts_settings: 'sign in under Settings -> AI Provider Accounts',
       model_routing: 'open Model Routing Center to fix',
       employee_settings: 'open this employee settings to update',
-      company_tools_mcp: 'open Integrations -> MCP to fix',
-      company_tools_providers: 'open Integrations -> Services to reconnect',
-      company_tools_vault: 'open Shared Hub -> Shared Tools to update'
+      company_tools_mcp: 'open Automations -> Integrations -> Connected Tools to fix',
+      company_tools_providers: 'open Automations -> Integrations -> Online Services to reconnect',
+      company_tools_vault: 'open Shared Brain -> Tools and keys to update'
     },
     uncheckedSources: {
       model_routing: 'Model Routing Center',
@@ -117,13 +117,13 @@ export const RESTART_CHECK_READINESS_COPY: Readonly<Record<PelagoDigestLocale, R
     unnamed: '未命名项',
     aStep: '某个步骤',
     actionHints: {
-      agents_settings: '去「设置 -> 员工程序」安装或查看',
-      accounts_settings: '去「设置 -> 账号」重新登录',
+      agents_settings: '去「设置 -> AI 程序」安装或查看',
+      accounts_settings: '去「设置 -> AI 提供商账户」重新登录',
       model_routing: '去「模型路由中心」修改',
       employee_settings: '打开这位员工的设置修改',
-      company_tools_mcp: '去「集成 -> 工具服务」查看',
-      company_tools_providers: '去「集成 -> 外部服务」重新登录',
-      company_tools_vault: '去「公司共享 -> 共用工具」修改'
+      company_tools_mcp: '去「自动化 -> 工具与集成 -> 连接的工具」查看',
+      company_tools_providers: '去「自动化 -> 工具与集成 -> 在线服务」重新登录',
+      company_tools_vault: '去「共享大脑 -> 工具和密钥」修改'
     },
     uncheckedSources: {
       model_routing: '模型路由中心',
@@ -145,11 +145,11 @@ export const RESTART_CHECK_READINESS_COPY: Readonly<Record<PelagoDigestLocale, R
       workflow_step_missing_model: '步骤「{{step}}」选用的模型已停用或不在模型路由中心，跑到这里会失败',
       workflow_invalid_next_run: '算不出下次定时时间，不会按计划启动',
       paused_employee_blocks_work: '已暂停，名下 {{count}} 项定时任务或工作流暂时不会跑',
-      employee_program_missing: '没安装，员工「{{who}}」没法干活',
-      employee_program_missing_many: '没安装，影响 {{count}} 位员工干活',
-      employee_not_signed_in: '没登录，员工「{{who}}」没法干活',
+      employee_program_missing: '没安装，员工「{{who}}」无法工作',
+      employee_program_missing_many: '没安装，影响 {{count}} 位员工工作',
+      employee_not_signed_in: '没登录，员工「{{who}}」无法工作',
       employee_not_signed_in_many: '没登录，影响 {{count}} 位员工',
-      employee_model_missing: '模型已停用或删除，员工「{{who}}」没法干活',
+      employee_model_missing: '模型已停用或删除，员工「{{who}}」无法工作',
       employee_model_missing_many: '模型已停用或删除，影响 {{count}} 位员工',
       employee_provider_no_key: '没有可用密钥，员工「{{who}}」发不出请求',
       employee_provider_no_key_many: '没有可用密钥，影响 {{count}} 位员工',
@@ -176,13 +176,13 @@ export const RESTART_CHECK_READINESS_COPY: Readonly<Record<PelagoDigestLocale, R
     unnamed: '未命名項',
     aStep: '某個步驟',
     actionHints: {
-      agents_settings: '去「設定 -> 員工程式」安裝或查看',
-      accounts_settings: '去「設定 -> 帳號」重新登入',
+      agents_settings: '去「設定 -> AI 程式」安裝或查看',
+      accounts_settings: '去「設定 -> AI 供應商帳戶」重新登入',
       model_routing: '去「模型路由中心」修改',
       employee_settings: '打開這位員工的設定修改',
-      company_tools_mcp: '去「整合 -> 工具服務」查看',
-      company_tools_providers: '去「整合 -> 外部服務」重新登入',
-      company_tools_vault: '去「公司共享 -> 共用工具」修改'
+      company_tools_mcp: '去「自動化 -> 工具與整合 -> 連接的工具」查看',
+      company_tools_providers: '去「自動化 -> 工具與整合 -> 線上服務」重新登入',
+      company_tools_vault: '去「共享大腦 -> 工具和金鑰」修改'
     },
     uncheckedSources: {
       model_routing: '模型路由中心',

@@ -1,10 +1,9 @@
 // Checks whether a run's `needs_owner` pause is STILL actively paused today on its actual host.
 import { useEffect, useMemo, useState } from 'react'
-import { callRuntimeRpc } from '@/runtime/rpc/calls/runtime-rpc-call'
+import { fetchPelagoOrgState } from '@/components/pelago-org/pelago-org-client'
 import type { RuntimeClientTarget } from '../../../../../shared/remote-runtime/host-catalog/runtime-client-target'
 import { automationDayKey } from '../../../../../shared/automations/automation-limits'
 import type { AutomationRun } from '../../../../../shared/automations/history/automation-run'
-import type { PelagoAutomationNeedsOwnerRecord } from '../../../../../shared/automations/history/automation-run-outcome'
 import type { AutomationAuthorityRef } from '../../../../../shared/automations/ownership/automation-owner-ref'
 import { getAutomationAuthorityTarget } from '../hosts/automation-host-client'
 
@@ -44,11 +43,7 @@ export function useAutomationNeedsOwnerActiveToday(
       return
     }
     let cancelled = false
-    void callRuntimeRpc<{ automationNeedsOwner?: PelagoAutomationNeedsOwnerRecord[] }>(
-      hostTarget,
-      'pelago.org.state',
-      {}
-    )
+    void fetchPelagoOrgState(hostTarget)
       .then((state) => {
         if (cancelled) {
           return

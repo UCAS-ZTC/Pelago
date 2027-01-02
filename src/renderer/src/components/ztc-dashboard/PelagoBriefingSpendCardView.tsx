@@ -81,7 +81,7 @@ export function PelagoBriefingSpendCardView({
   onRetry: () => void
 }): React.JSX.Element {
   const t = useTranslate()
-  const title = t('pelago.briefing.spend.title', 'Spend & anomalies')
+  const title = t('pelago.briefing.spend.title', 'Costs & issues')
   const usdPrefix = viewModel.allEstimated ? '~' : ''
   const showOfflineEmpty = offline && !hasLoaded && !viewModel.hasAnyUsage
   const showOfflineCached = offline && (hasLoaded || viewModel.hasAnyUsage)
@@ -146,7 +146,7 @@ export function PelagoBriefingSpendCardView({
             onClick={onOpenDailyDetails}
             className="inline-flex min-h-[30px] shrink-0 cursor-pointer items-center gap-0.5 rounded-[7px] px-1.5 text-xs text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring @[64rem]/briefing-board:text-[13px] @[80rem]/briefing-board:text-sm"
           >
-            <span>{t('pelago.briefing.spend.dailyDetails', 'Daily breakdown')}</span>
+            <span>{t('pelago.briefing.spend.dailyDetails', 'Cost details')}</span>
             <ChevronRight className="size-3.5" aria-hidden />
           </button>
         ) : null}
@@ -172,7 +172,7 @@ export function PelagoBriefingSpendCardView({
           className="mb-2 flex items-center justify-between gap-2 rounded-lg border border-destructive/30 bg-destructive/[0.06] px-3 py-1.5 text-xs text-destructive"
         >
           <span className="min-w-0 truncate">
-            {t('pelago.briefing.spend.loadFailed', 'Could not load spend and anomalies')}
+            {t('pelago.briefing.spend.loadFailed', 'Could not load costs and issues')}
           </span>
           <Button type="button" size="xs" variant="outline" onClick={onRetry}>
             {t('ztc.commandCenter.retry', 'Retry')}
@@ -198,7 +198,7 @@ export function PelagoBriefingSpendCardView({
         >
           <Loader2 className="size-5 animate-spin motion-reduce:animate-none" aria-hidden />
           <p className="text-xs">
-            {t('pelago.briefing.spend.loading', 'Loading spend and anomalies…')}
+            {t('pelago.briefing.spend.loading', 'Loading costs and issues…')}
           </p>
         </div>
       ) : error && !viewModel.hasAnyUsage ? (
@@ -209,7 +209,7 @@ export function PelagoBriefingSpendCardView({
         >
           <AlertTriangle className="size-6 text-destructive" aria-hidden />
           <p className="text-sm font-semibold text-foreground">
-            {t('pelago.briefing.spend.loadFailed', 'Could not load spend and anomalies')}
+            {t('pelago.briefing.spend.loadFailed', 'Could not load costs and issues')}
           </p>
           <Button type="button" size="xs" variant="outline" onClick={onRetry}>
             <RefreshCw className="size-3.5" aria-hidden />
@@ -224,7 +224,7 @@ export function PelagoBriefingSpendCardView({
           <div className="flex flex-1 flex-col items-center justify-center gap-2 py-10 text-center text-muted-foreground">
             <Wallet className="size-6" aria-hidden />
             <p className="text-sm font-semibold text-foreground">
-              {t('pelago.briefing.spend.empty', 'No spend recorded yet')}
+              {t('pelago.briefing.spend.empty', 'No costs recorded yet')}
             </p>
           </div>
           {anomaliesBlock}
@@ -293,7 +293,7 @@ export function PelagoBriefingSpendCardView({
                 <p className="text-xs text-muted-foreground">
                   {t(
                     'pelago.briefing.spend.legacyFallbackNote',
-                    'This host only reports a 7-day rolling total. Update the host to view daily breakdown.'
+                    'This host only reports a 7-day rolling total. Update the host to view cost details.'
                   )}
                 </p>
               </div>

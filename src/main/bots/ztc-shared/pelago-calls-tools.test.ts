@@ -5,7 +5,6 @@ import { join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { Bot } from '../../../shared/bot-types'
 import { LOCAL_EXECUTION_HOST_ID } from '../../../shared/execution-host/execution-host'
-import { TOOL_ENTRANCE_TOOLS } from '../../../shared/ztc-bots/pelago-tool-entrance'
 import { registerPelagoDirectRuntimeRecipientPredicate } from '../../pelago-direct/pelago-direct-collab-teammate-ops'
 import {
   toolEntranceSection,
@@ -23,6 +22,13 @@ import { BOT_ORCA_CLI } from '../bot-cli-command'
 import { botsRootFolder, localBotHomeFilesystem } from '../bot-home'
 import { botRulesSections } from '../bot-preamble'
 import { botRequestView, type BotRequestRecord } from '../bot-request-view'
+import { automationOutcomeFollowupPrompt } from '../../automations/bot-automation-outcome-flow'
+import {
+  forgetChatToolEntrances,
+  noteChatToolEntrance,
+  writingForChat
+} from '../../pelago-tools/entrance/tool-entrance-chats'
+import { formatMatterRequestCommand } from '../pelago-org/pelago-matter-request-tool-match'
 import {
   callsPelagoTools,
   isToolEntranceEnabledCached,
@@ -48,6 +54,44 @@ afterEach(() => {
   while (tempDirs.length > 0) {
     rmSync(tempDirs.pop()!, { recursive: true, force: true })
   }
+})
+
+describe('the words of one chat', () => {
+  afterEach(forgetChatToolEntrances)
+
+  it('follow what its engine got at its start, whatever the switch says since', async () => {
+    resetToolEntranceEnabledCache(true)
+    noteChatToolEntrance('with', 'pelago')
+    noteChatToolEntrance('without', null)
+    for (const agent of ['antigravity', 'codex']) {
+      expect(callsPelagoTools(agent, 'with')).toBe(true)
+      expect(callsPelagoTools(agent, 'without')).toBe(false)
+      expect(usesToolEntrancePromptFallback(agent, 'with')).toBe(false)
+      // Nobody knows: both are named.
+      for (const unknown of ['new', null, undefined]) {
+        expect(callsPelagoTools(agent, unknown)).toBe(true)
+        expect(usesToolEntrancePromptFallback(agent, unknown)).toBe(true)
+      }
+      await writingForChat('without', async () => expect(callsPelagoTools(agent)).toBe(false))
+      expect(callsPelagoTools(agent)).toBe(true)
+    }
+    expect(callsPelagoTools('pelago-direct', 'without')).toBe(true)
+    // Off: the entrance turns every call away, also in a chat that has it.
+    resetToolEntranceEnabledCache(false)
+    expect(callsPelagoTools('codex', 'with')).toBe(false)
+  })
+
+  it('reach refusals, questions and the instructions', async () => {
+    resetToolEntranceEnabledCache(true)
+    noteChatToolEntrance('without', null)
+    vi.spyOn(localBotHomeFilesystem, 'readText').mockResolvedValue(JSON.stringify({ toolEntranceEnabled: true }))
+    expect(formatMatterRequestCommand('codex', 'skip-step', 'x', 'without')).toContain('bot approval request')
+    expect(formatMatterRequestCommand('codex', 'skip-step', 'x')).toContain('approval_request(')
+    expect(automationOutcomeFollowupPrompt('codex', { sessionId: 'without' })).toContain('bot run-result')
+    expect(isPelagoDirectRecipient({ toHandle: 'orca_session_id:without', recipientAgent: 'codex' })).toBe(false)
+    expect(await toolEntranceSection('codex', 'without')).toBeNull()
+    expect(await toolEntranceSection('codex', 'new')).toContain('find_tools')
+  })
 })
 
 describe('callsPelagoTools synchronous predicate & defaults cache', () => {
@@ -242,7 +286,7 @@ describe('callsPelagoTools synchronous predicate & defaults cache', () => {
     expect(callsPelagoTools('codex')).toBe(true)
   })
 
-  it('keeps tool-entrance instructions concise with all TOOL_ENTRANCE_TOOLS and waiting/fallback rules', async () => {
+  it('keeps tool-entrance instructions short: how to reach every tool, waiting and the commands', async () => {
     vi.spyOn(localBotHomeFilesystem, 'readText').mockResolvedValue(
       JSON.stringify({ toolEntranceEnabled: true })
     )
@@ -250,12 +294,12 @@ describe('callsPelagoTools synchronous predicate & defaults cache', () => {
     expect(await toolEntranceSection('claude')).toBeNull()
     const section = await toolEntranceSection('antigravity')
     expect(section).not.toBeNull()
-    for (const tool of TOOL_ENTRANCE_TOOLS) {
-      expect(section!).toContain(`\`${tool}\``)
-      expect(updatedToolInstructions()).toContain(`\`${tool}\``)
+    for (const text of [section!, updatedToolInstructions()]) {
+      expect(text).toContain('`use_tool`')
+      expect(text).toContain('`find_tools`')
+      expect(text).toContain(`use the matching \`${BOT_ORCA_CLI}\` command`)
+      expect(text.length).toBeLessThan(800)
     }
-    expect(section!).toContain('Call them directly')
-    expect(section!).toContain('if missing from your tool list')
     expect(section!).toContain('do not resend it')
     expect(updatedToolInstructions()).toContain('instructions updated')
     expect(updatedToolInstructions()).toContain('do not resend it')

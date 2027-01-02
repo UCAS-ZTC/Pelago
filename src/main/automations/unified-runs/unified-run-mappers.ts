@@ -48,10 +48,12 @@ function isTrialAutomationRun(run: ReadonlyAutomationRun): boolean {
 
 function mapAutomationOutcome(
   run: ReadonlyAutomationRun,
-  automation: Automation | undefined
+  automation: Automation | undefined,
+  answered: boolean
 ): {
   outcome: UnifiedRunOutcome
   isTrial: boolean
+  isAnswered?: true
 } {
   const isTrial = isTrialAutomationRun(run)
   if (!isFinalAutomationRunStatus(run.status)) {
@@ -73,7 +75,10 @@ function mapAutomationOutcome(
     return { outcome: 'skipped', isTrial }
   }
   if (run.outcome === 'needs_owner') {
-    return { outcome: 'needs_owner', isTrial }
+    // How it went on after the answer is in the chat; the run itself asks for nothing any more.
+    return answered
+      ? { outcome: 'unspecified', isTrial, isAnswered: true }
+      : { outcome: 'needs_owner', isTrial }
   }
   if (isTrial) {
     return { outcome: 'trial', isTrial: true }
@@ -127,6 +132,8 @@ export function mapAutomationRunToUnified(input: {
   now: number
   scrub: TextScrubber
   translate?: UnifiedRunTranslate
+  /** From `createAnsweredRuns`. */
+  isAnswered?: (run: ReadonlyAutomationRun, automation: Automation | undefined) => boolean
 }): UnifiedRunItem {
   const { run, automation, botNameById, now, scrub } = input
   const t = input.translate ?? englishTranslate
@@ -139,7 +146,11 @@ export function mapAutomationRunToUnified(input: {
     name: clean(item.name, scrub) || basenameOfPath(item.path),
     path: scrub(item.path)
   }))
-  const { outcome, isTrial } = mapAutomationOutcome(run, automation)
+  const { outcome, isTrial, isAnswered } = mapAutomationOutcome(
+    run,
+    automation,
+    input.isAnswered?.(run, automation) ?? false
+  )
   const localizedError = formatAutomationReasonWithTranslate(t, {
     error: run.error,
     errorCode: run.errorCode,
@@ -158,6 +169,7 @@ export function mapAutomationRunToUnified(input: {
     durationMs: automationDurationMs(run, now),
     outcome,
     ...(isTrial ? { isTrial: true } : {}),
+    ...(isAnswered ? { isAnswered } : {}),
     summary: clean(formatSystemNoteWithTranslate(t, run.outcomeSummary), scrub),
     needsText: clean(formatSystemNoteWithTranslate(t, run.outcomeNeeds), scrub),
     errorText: clean(localizedError, scrub),

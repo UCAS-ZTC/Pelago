@@ -2,6 +2,7 @@
 // is put into the thread itself, once, without a turn and without a row in the chat.
 import type { EmployeeActionDesk } from '../../../employee-actions/employee-action'
 import type { CodexAppServerConnection } from '../../app-server/codex-app-server-connection-types'
+import { openCodexEmployeeThread } from './codex-employee-thread'
 import { openCodexThread, type CodexOpenedThread } from './codex-structured-thread-open'
 
 type News = Pick<EmployeeActionDesk, 'toolNews'> | undefined
@@ -11,13 +12,18 @@ export async function openToldCodexThread(
   connection: Pick<CodexAppServerConnection, 'request'>,
   launch: Parameters<typeof openCodexThread>[1] & {
     sessionId: string
-    desk: News
+    desk: Pick<EmployeeActionDesk, 'toolNews' | 'covers'> | undefined
     readOnly?: unknown
+    codexHome?: string | null
   },
   timeoutMs: number | null | undefined,
   signal?: AbortSignal
 ): Promise<CodexOpenedThread> {
-  const opened = await openCodexThread(connection, launch, timeoutMs, signal)
+  const open = (given: typeof launch): Promise<CodexOpenedThread> =>
+    openCodexThread(connection, given, timeoutMs, signal)
+  const opened = launch.desk?.covers(launch.sessionId)
+    ? await openCodexEmployeeThread(connection, launch, open)
+    : await open(launch)
   if (!launch.readOnly) {
     await tellCodexThreadNews(connection, launch.desk, {
       sessionId: launch.sessionId,

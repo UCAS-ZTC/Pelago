@@ -11,15 +11,18 @@ import { Button } from '@/components/ui/button'
 import { useTranslate, type Translate } from '@/i18n/use-translate'
 import { cn } from '@/lib/class-names'
 import type { PelagoDelegationRecord } from '../../../../shared/ztc-bots/pelago-delegation-contract'
+import { isDelegationToResume } from '../../../../shared/ztc-bots/pelago-delegation-in-progress'
 import type { PelagoDelegationGrantScope } from '../../../../shared/ztc-bots/pelago-org-schema'
 import type { ZtcEvidenceRef } from '../../../../shared/ztc-bots/pelago-verified-artifact-contract'
 import { PelagoDelegationReport } from './PelagoDelegationReport'
 import { PelagoDelegationReworkButton } from './PelagoDelegationReworkButton'
+import { PelagoResumeButton } from './PelagoResumeButton'
 import {
   formatDelegationElapsed,
   formatDelegationNowDoing,
   formatDelegationWaitingLabel
 } from './pelago-delegation-progress-format'
+import type { PelagoOrgRpcTarget } from './pelago-org-client'
 import {
   canAcceptDelegation,
   canSendBackDelegation,
@@ -72,6 +75,7 @@ function labelGrant(scope: PelagoDelegationGrantScope, t: Translate): string {
 
 export function PelagoDelegationRow({
   item,
+  target,
   issuerName,
   assigneeName,
   canOpenLocalFile = false,
@@ -81,11 +85,13 @@ export function PelagoDelegationRow({
   rowRef,
   onToggleExpand,
   onOpenSession,
+  onOpenMatter = onOpenSession,
   onAction,
   onInspectArtifact,
   onCodeAccepted
 }: {
   item: PelagoDelegationRecord
+  target: PelagoOrgRpcTarget
   issuerName: string
   assigneeName: string
   canOpenLocalFile?: boolean
@@ -95,6 +101,8 @@ export function PelagoDelegationRow({
   rowRef?: (el: HTMLDivElement | null) => void
   onToggleExpand: () => void
   onOpenSession: () => void
+  /** The page of the matter this task belongs to. */
+  onOpenMatter?: () => void
   /** True once the host took the action. */
   onAction: (action: PelagoDelegationAction, feedback?: string) => Promise<boolean>
   onInspectArtifact?: (evidence: ZtcEvidenceRef) => void
@@ -114,6 +122,7 @@ export function PelagoDelegationRow({
   const isActive =
     item.status === 'assigned' || item.status === 'in_progress' || item.status === 'rejected'
   const waitingLabel = isActive ? formatDelegationWaitingLabel(item.liveProgress, t) : null
+  const isToResume = isDelegationToResume(item)
   const nowDoing = isActive ? formatDelegationNowDoing(item, t) : null
   const elapsedLabel = isActive
     ? formatDelegationElapsed(item.liveProgress?.elapsedMs, t)
@@ -137,9 +146,12 @@ export function PelagoDelegationRow({
     >
       <div className="flex min-w-0 flex-wrap items-start justify-between gap-1.5">
         <div className="flex min-w-0 max-w-full flex-wrap items-center gap-1.5">
-          <Badge variant={statusVariant(item.status)} className="max-w-full">
-            <span className="truncate">{labelDelegationStatus(item.status, t)}</span>
-          </Badge>
+          {/* It is not in progress while it waits to be resumed, so that stands in its place. */}
+          {isToResume ? null : (
+            <Badge variant={statusVariant(item.status)} className="max-w-full">
+              <span className="truncate">{labelDelegationStatus(item.status, t)}</span>
+            </Badge>
+          )}
           {waitingLabel ? (
             <Badge variant="warning" className="max-w-full">
               <span className="truncate">{waitingLabel}</span>
@@ -173,6 +185,7 @@ export function PelagoDelegationRow({
           ) : null}
         </div>
         <div className="flex min-w-0 max-w-full flex-wrap items-center gap-1">
+          {isToResume ? <PelagoResumeButton target={target} sessionIds={item.liveProgress?.resumeSessionIds} /> : null}
           {item.assigneeSessionId || item.assigneeBotId ? (
             <Button size="xs" variant="ghost" onClick={onOpenSession}>
               <ExternalLink className="size-3 shrink-0" aria-hidden />
@@ -220,26 +233,21 @@ export function PelagoDelegationRow({
               <span>
                 {isDismissClose
                   ? t('ztc.org.delegation.dismiss', 'Close')
-                  : t('ztc.org.delegation.cancel', 'Cancel')}
+                  : t('ztc.org.delegation.cancel', 'Stop this matter')}
               </span>
             </Button>
           ) : null}
         </div>
       </div>
 
-      {item.assigneeSessionId || item.assigneeBotId ? (
-        <button
-          type="button"
-          onClick={onOpenSession}
-          className="min-w-0 max-w-full cursor-pointer break-words text-left text-xs font-medium leading-snug text-foreground underline-offset-2 hover:underline focus-visible:rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-        >
-          {item.title}
-        </button>
-      ) : (
-        <div className="min-w-0 max-w-full break-words text-xs font-medium leading-snug text-foreground">
-          {item.title}
-        </div>
-      )}
+      <button
+        type="button"
+        data-pelago-open-matter={item.delegationId}
+        onClick={onOpenMatter}
+        className="min-w-0 max-w-full cursor-pointer break-words text-left text-xs font-medium leading-snug text-foreground underline-offset-2 hover:underline focus-visible:rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      >
+        {item.title}
+      </button>
 
       <div className="min-w-0 break-words text-2xs text-muted-foreground">
         {issuerName} → {assigneeName}

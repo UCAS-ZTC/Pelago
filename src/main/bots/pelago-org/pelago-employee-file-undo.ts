@@ -22,6 +22,7 @@ import {
   type LiveFileCheck,
   type ResolvedUndoTarget
 } from './pelago-employee-file-undo-plan'
+import { undoDeletedFolder } from './pelago-employee-folder-undo'
 import {
   formatByteSize,
   formatShortClock,
@@ -201,6 +202,11 @@ export async function executeEmployeeFileUndo(
     return { isError: true, text: 'Paused or unknown employees cannot undo file changes.' }
   }
 
+  const folder = await undoDeletedFolder(runtime, input, (file) => executeEmployeeFileUndo(runtime, file))
+  if (folder) {
+    return folder
+  }
+
   const plan = await planEmployeeFileUndo(runtime, { ...input, botName: actorBot.name })
   if (plan.kind === 'reply') {
     return plan.result
@@ -285,7 +291,8 @@ export async function executeEmployeeFileUndo(
 
   const backupNote =
     backups.length > 0 ? ` Backed up the previous version first (${backups.join(', ')}).` : ''
-  const redoNote = ` To bring back what was undone, use ${redoFlagHint(input.invokedViaEmployeeCli)}.`
+  const leftNote = plan.leftInTurn > 0 ? ` Earlier changes of this same turn stay (${plan.leftInTurn}); undo again to go further back.` : ''
+  const redoNote = `${leftNote} To bring back what was undone, use ${redoFlagHint(input.invokedViaEmployeeCli)}.`
   const count = plan.selectedBatch.filter((entry) => input.redo === true || entry.after.isUndo !== true).length
   const countWords = `${count} change${count === 1 ? '' : 's'}`
 

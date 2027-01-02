@@ -15,6 +15,7 @@ import {
   type PelagoRoutableTier
 } from './pelago-model-registry-schema'
 import type { BotAgent } from '../bots/bot-agent-ids'
+import { OPEN_PARTS_CHOICES } from './pelago-matter-stop-contract'
 import { PELAGO_ARTIFACT_ID_PATTERN } from './pelago-verified-artifact-contract'
 import type { PelagoDelegationLiveProgress } from './pelago-delegation-question-contract'
 
@@ -94,7 +95,15 @@ export type PelagoDelegationRevisionEntry = {
   feedback: string | null
   sessionId?: string | null
   settledAt?: number | null
-  rejectedAt: number
+  rejectedAt?: number
+  /** Set when the employee replaced this report before anybody accepted it; see `pelago-delegation-correction.ts`. */
+  correctedAt?: number
+  /** What the report that took its place changed, in the employee's words. */
+  changeNote?: string
+  /** With `correctedAt`: only other words, before anybody had read it. It bears no mark and uses up no correction. */
+  isReworded?: true
+  /** Handed in after the task was sent back, by a turn that did not know of it: a note, never the task's report. */
+  isTooLate?: true
 }
 
 export type PelagoDelegationReviewWatchState = {
@@ -151,6 +160,10 @@ export type PelagoDelegationRecord = {
   waitingPausedMs?: number
   waitingStartedAt?: number | null
   liveProgress?: PelagoDelegationLiveProgress | null
+  /** Failed, passed up or without progress, and dealt with since; found when it is read, never stored. */
+  dealtWithAt?: number
+  /** Only on the answer to a report that was handed in again: what became of it, for the employee. */
+  reportReceipt?: { outcome: 'corrected' | 'reworded' | 'unchanged'; message: string }
 }
 
 export const PelagoDelegationDispatchParams = lazyZodSchema(() =>
@@ -163,6 +176,7 @@ export const PelagoDelegationDispatchParams = lazyZodSchema(() =>
       batchId: z.string().trim().min(1).max(64).optional(),
       expectedCount: z.number().int().min(1).max(200).optional(),
       parentDelegationId: z.string().trim().min(1).max(64).optional(),
+      after: z.array(z.string().trim().min(1).max(160)).max(5).optional(),
       notifyPolicy: z.enum(PELAGO_DELEGATION_NOTIFY_POLICIES).optional(),
       grantScopes: z.array(z.enum(PELAGO_DELEGATION_GRANT_SCOPES)).max(5).optional(),
       timeoutMinutes: z
@@ -212,6 +226,7 @@ export const PelagoDelegationReportParams = lazyZodSchema(() =>
       .max(20)
       .optional(),
     checks: z.array(z.string().max(4_000)).max(50).optional(),
+    correctionNote: z.string().trim().max(1_000).optional(),
     ...pelagoBotCallerFields()
   })
 )
@@ -235,6 +250,8 @@ export type PelagoDelegationBatchSkipReason =
   | 'canceled'
   | 'escalated'
   | 'stalled'
+  | 'report_corrected'
+  | 'open_parts'
   | 'state_changed'
 
 export type PelagoDelegationBatchSkippedItem = {
@@ -260,16 +277,25 @@ export const PelagoDelegationActionParams = lazyZodSchema(() =>
       action: z.enum(['accept', 'reject', 'cancel']),
       feedback: z.string().trim().max(8_000).optional(),
       note: z.string().trim().max(1_000).optional(),
+      /** The version the caller looked at; needed to accept a report that was corrected. */
+      reportVersion: z.number().int().min(1).max(10_000).optional(),
+      /** Accepting a task with open parts: whether they stop or go on. */
+      openParts: z.enum(OPEN_PARTS_CHOICES).optional(),
       ...pelagoBotCallerFields()
     })
     .refine(
       (p) => Boolean(p.delegationId) !== Boolean(p.batchId),
       'Provide either delegationId or batchId, not both.'
     )
+    .refine((p) => !p.openParts || p.action === 'accept', 'openParts goes with "accept".')
     .refine(
       (p) => !p.batchId || p.action === 'accept',
       'Batch action is only supported for "accept".'
     )
+)
+
+export const PelagoDelegationStopPreviewParams = lazyZodSchema(() =>
+  z.strictObject({ delegationId: z.string().min(1).max(80) })
 )
 
 export const PelagoDelegationListParams = lazyZodSchema(() =>

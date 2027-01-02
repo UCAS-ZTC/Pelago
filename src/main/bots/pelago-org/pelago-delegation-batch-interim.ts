@@ -2,6 +2,7 @@
 import type { Bot } from '../../../shared/bot-types'
 import { runKeyedSerializedOperation } from '../../../shared/concurrency/keyed-serialized-operations'
 import type { PelagoDelegationRecord } from '../../../shared/ztc-bots/pelago-delegation-contract'
+import { delegationReportVersion } from '../../../shared/ztc-bots/pelago-delegation-correction'
 import type { PelagoDepartmentRecord } from '../../../shared/ztc-bots/pelago-department-schema'
 import { callsPelagoTools } from '../ztc-shared/pelago-calls-tools'
 import {
@@ -70,6 +71,7 @@ export async function persistOverflowSummaries(
         issuerBot: item.issuerBotId ? (botById.get(item.issuerBotId) ?? null) : null,
         departments,
         fullText: text,
+        version: delegationReportVersion(item),
         botsRoot: deps.botsRoot,
         vaultSecrets
       })
@@ -80,7 +82,7 @@ export async function persistOverflowSummaries(
         fullReportPath: persistedPath
       })
       await Promise.resolve(
-        store.updateDelegation(item.delegationId, { resultJson: nextResultJson }, now)
+        store.updateDelegation(item.delegationId, { resultJson: nextResultJson }, now, undefined, delegationReportVersion(item))
       ).catch(() => null)
       return { ...item, resultJson: nextResultJson }
     })
@@ -118,13 +120,26 @@ async function flushBatchScopeInterimReviewLocked(
     const status = await notifyBatchBarrierIfCompleteUnlocked(deps, siblings[0]!, now)
     return status === 'fired'
   }
+  // What a colleague already goes on with is judged by them, and with the rest at the end.
+  const isHandedOn = await Promise.all(
+    siblings.map(async ({ delegationId }) => (await store.listTasksAfter(delegationId)).length > 0)
+  )
   const pending = siblings.filter(
-    (item) =>
+    (item, index) =>
       item.status === 'submitted' &&
       item.notifyPolicy === 'batch_all' &&
-      item.interimNotifiedRevision !== item.revisionCount
+      item.interimNotifiedRevision !== item.revisionCount &&
+      !isHandedOn[index]
   )
   if (pending.length === 0) {
+    return false
+  }
+  // Parts of one matter mostly come in close together. Whoever judges them is not woken for each: the first one waits a
+  // little for the rest, and only when those take longer is it looked at before.
+  const gatherMs = deps.interimGatherMs ?? 0
+  const hasWaited = pending.some((item) => now - (item.settledAt ?? item.updatedAt) >= gatherMs)
+  if (!hasWaited && !options?.correctedIds) {
+    deps.armWatchdog?.()
     return false
   }
   const bots = deps.listBots()
@@ -171,7 +186,7 @@ async function flushBatchScopeInterimReviewLocked(
     allSiblings: siblings,
     expectedCount: expectedCount > 0 ? expectedCount : null,
     botsById,
-    useNativeCollabTools: callsPelagoTools(target.bot.agent),
+    useNativeCollabTools: callsPelagoTools(target.bot.agent, target.sessionId ?? target.bot.chatSessionId),
     hasSuperior,
     correctedIds: options?.correctedIds,
     liveHashesByDelegationId: await resolveLiveHashesForBatchWake(enriched)

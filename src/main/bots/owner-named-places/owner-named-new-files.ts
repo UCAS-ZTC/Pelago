@@ -17,7 +17,9 @@ export async function newFilesOfTask(
   parentPlaces: readonly ResolvedOwnerNamedPlace[],
   policyOptions?: OwnerNamedPathPolicyOptions
 ): Promise<ResolvedOwnerNamedPlace[]> {
-  const folders = parentPlaces.filter((place) => place.kind === 'dir' && !place.wasSymlink)
+  const folders = parentPlaces.filter(
+    (place) => place.kind === 'dir' && !place.wasSymlink && place.fileEditAllowed !== false
+  )
   if (folders.length === 0) {
     return []
   }

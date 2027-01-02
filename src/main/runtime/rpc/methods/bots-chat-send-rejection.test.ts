@@ -40,4 +40,28 @@ describe('bots.chat.send', () => {
     const response = mapRuntimeError('1', { runtimeId: 'r' } as never, error)
     expect(response.error).toMatchObject({ message: 'No model.', data: { rejection } })
   })
+
+  it('marks a message as the owner\'s own only when they typed every word of it', async () => {
+    sendToChat.mockResolvedValue({ sessionId: 's-1', outcome: { kind: 'sent' } })
+    const method = BOT_KICKOFF_METHODS.find((entry) => entry.name === 'bots.chat.send')
+    const handler = method?.handler as unknown as (
+      params: unknown,
+      context: unknown
+    ) => Promise<unknown>
+    const markOfLast = (): unknown => sendToChat.mock.lastCall?.[4]?.typedBy
+
+    await handler({ botId: 'bot-1', text: 'hi', ownWords: true }, context)
+    expect(markOfLast()).toEqual({ by: 'host' })
+    // It waits for an employee at work, as in the chat, where its card offers to interrupt them (the owner's choice).
+    expect(sendToChat.mock.lastCall?.[3]).not.toHaveProperty('delivery')
+    await handler({ botId: 'bot-1', text: '[Context: a page]\nhi' }, context)
+    expect(markOfLast()).toBeUndefined()
+
+    sendToChat.mockClear()
+    const fromShell = { ...context, caller: { kind: 'local-cli' } }
+    await expect(handler({ botId: 'bot-1', text: 'hi', ownWords: true }, fromShell)).rejects.toThrow(
+      /desktop owner/
+    )
+    expect(sendToChat).not.toHaveBeenCalled()
+  })
 })

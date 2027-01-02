@@ -15,6 +15,10 @@ import {
   AutomationRuns,
   AutomationUpdate
 } from '../../../../../shared/rpc-contract/automations/automation-params'
+import {
+  readShownRuns,
+  withShownLastRuns
+} from '../../../../automations/unified-runs/unified-run-answered'
 import { summarizeTodayAutomationRuns } from '../../../../../shared/automations/history/automation-run-outcome'
 import {
   createAutomationWithLimitGovernance,
@@ -82,19 +86,22 @@ export const AUTOMATION_METHODS = [
       )
       const scoped = await filterAndEnrichAutomationList(listed, params, context)
       const fired = firedWaits(context.runtime, scoped.automations)
-      const scopedIds = new Set(scoped.automations.map((entry) => entry.id))
-      const todaySummary = (() => {
+      const scopedById = new Map(scoped.automations.map((entry) => [entry.id, entry]))
+      const shown = await readShownRuns(context.runtime)
+      const allRuns = (() => {
         try {
-          const allRuns = context.runtime
+          return context.runtime
             .listAutomationRuns()
-            .filter((run) => scopedIds.has(run.automationId))
-          return summarizeTodayAutomationRuns(allRuns)
+            .filter((run) => scopedById.has(run.automationId))
+            .map((run) => shown(run, scopedById.get(run.automationId)))
         } catch {
           return undefined
         }
       })()
+      const todaySummary = allRuns && summarizeTodayAutomationRuns(allRuns)
       return {
         ...scoped,
+        items: withShownLastRuns(scoped.items, allRuns ?? []),
         ...(readsGoogleRules(context)
           ? {}
           : {
@@ -238,13 +245,19 @@ export const AUTOMATION_METHODS = [
     name: 'automation.runs',
     permission: 'workspace',
     params: AutomationRuns,
-    handler: (params, { runtime, requestId }) => {
+    handler: async (params, { runtime, requestId }) => {
+      const shown = await readShownRuns(runtime)
+      const automations = new Map(
+        (runtime.listAutomations?.() ?? []).map((entry) => [entry.id, entry])
+      )
+      const asShown = (run: AutomationRun): AutomationRun =>
+        withProductName(shown(run, automations.get(run.automationId)))
       if (params.runId !== undefined) {
         if (!params.automationId) {
           throw new Error('A run id requires an automation id.')
         }
         return {
-          run: withProductName(
+          run: asShown(
             runtime.showAutomationRun(params.automationId, params.runId, params.expectedOwner)
           )
         }
@@ -257,7 +270,7 @@ export const AUTOMATION_METHODS = [
           params.cursor
         )
         return previewAutomationRunsPage(
-          { ...page, runs: page.runs.map(withProductName) },
+          { ...page, runs: page.runs.map(asShown) },
           remoteRpcContentBudget(requestId ?? '')
         )
       }
@@ -268,12 +281,12 @@ export const AUTOMATION_METHODS = [
           params.limit,
           params.cursor
         )
-        return { ...page, runs: page.runs.map(withProductName) }
+        return { ...page, runs: page.runs.map(asShown) }
       }
       return {
         runs: runtime
           .listAutomationRuns(params.automationId, params.expectedOwner)
-          .map(withProductName)
+          .map(asShown)
       }
     }
   }),

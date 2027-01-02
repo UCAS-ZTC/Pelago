@@ -6,7 +6,7 @@ export const DELEGATION_REPORT_CARD = {
   group: 'collab' as const,
   model: {
     description:
-      'Submit your completed deliverable report upward for an assigned delegation. Prefer this native tool over shell commands.',
+      'Submit your completed deliverable report upward for an assigned delegation. Found a mistake after handing in? Report again, complete with all files, before it is accepted: the new report replaces the earlier one.',
     compactDescription: 'Submit your task progress or final deliverable summary to your manager.',
     inputSchema: {
       type: 'object',
@@ -14,7 +14,7 @@ export const DELEGATION_REPORT_CARD = {
         delegation_id: {
           type: 'string',
           description:
-            'Optional delegation ID (`D-...`); defaults to the active delegation bound to this session.'
+            'Optional (`D-...`); defaults to your active task.'
         },
         summary: {
           type: 'string',
@@ -23,13 +23,13 @@ export const DELEGATION_REPORT_CARD = {
         deliverable_paths: {
           type: 'array',
           description:
-            'Optional absolute paths of deliverable files written into your workspace or Shared Deliverable Workspaces.',
+            'Optional absolute paths of the files you hand in.',
           items: { type: 'string' }
         },
         checks: {
           type: 'array',
           description:
-            'Optional list of checks you ran and their outcomes (one sentence each, max 12).',
+            'Optional: checks you ran, with their outcome (one sentence each, max 12).',
           items: { type: 'string' }
         },
         artifact_ids: {
@@ -37,6 +37,11 @@ export const DELEGATION_REPORT_CARD = {
           description:
             'Optional VerifiedArtifact IDs (`art_...`) produced by `extract_grounded` or received from subordinates.',
           items: { type: 'string' }
+        },
+        correction_note: {
+          type: 'string',
+          description:
+            'Only when you correct a report you already handed in: one short line on what changed.'
         }
       },
       required: ['summary']

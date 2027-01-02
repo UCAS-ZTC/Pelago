@@ -14,6 +14,7 @@ import type { KeptAgentRebind } from '../../../native-chat/agent-session-wire/st
 import {
   continueHandedWorkOnlyAtLaunch,
   createPruningReservationCallback,
+  endStoppedWorkOfKept,
   listKeptRunningProviderRelays,
   resolveGlobalLaunchContinuationBatch,
   resolveLaunchEmergencyStopSuppression,
@@ -59,6 +60,8 @@ export type StructuredAgentSessionLaunchContinuationDeps = {
   /** Chats whose detached agent the terminal host idle-stopped after its work ended: not cut. */
   finishedWhileDetached?: () => ReadonlySet<string>
   rebindKeptAgent?: (sessionId: string) => Promise<KeptAgentRebind>
+  /** Ends what a kept agent still does when its work was stopped; asked once it is attached again. */
+  endStoppedWork?: (sessionId: string) => Promise<void>
   /** Handed-over employee work auto-resumes on restart even when global resume-on-restart is off. */
   handedWork?: HandedWorkLaunchContinuationDeps
   /** Fail-closed global emergency stop check: suppresses ONLY automatic-origin session resume after restart. */
@@ -82,14 +85,15 @@ export async function continueStructuredAgentSessionsAtLaunch(
     [...listedKept],
     KEPT_REBIND_CONCURRENCY,
     async (sessionId) => {
-      const rebound = await (
-        deps.rebindKeptAgent?.(sessionId) ?? Promise.resolve('unresolved')
-      ).catch((error: unknown) => {
+      const rebinding = deps.rebindKeptAgent?.(sessionId) ?? Promise.resolve('unresolved')
+      const rebound = await rebinding.catch((error: unknown) => {
         console.warn('[agent-session] reattaching a kept chat agent failed', error)
         return 'unresolved' as const
       })
       if (rebound === 'gone') {
         gone.add(sessionId)
+      } else {
+        await endStoppedWorkOfKept(deps, sessionId)
       }
     }
   )
@@ -246,7 +250,8 @@ export function structuredAgentSessionLaunchContinuationDeps(
   resumeWorkOnRestart: () => boolean,
   handedWork?: HandedWorkLaunchContinuationDeps,
   isEmergencyStopped?: () => Promise<boolean>,
-  isAutomaticSession?: (sessionId: string) => Promise<boolean>
+  isAutomaticSession?: (sessionId: string) => Promise<boolean>,
+  endStoppedWork?: (sessionId: string) => Promise<void>
 ): StructuredAgentSessionLaunchContinuationDeps | undefined {
   return host
     ? {
@@ -254,6 +259,7 @@ export function structuredAgentSessionLaunchContinuationDeps(
         store: host.deps.store,
         ...(isEmergencyStopped ? { isEmergencyStopped } : {}),
         ...(isAutomaticSession ? { isAutomaticSession } : {}),
+        ...(endStoppedWork ? { endStoppedWork } : {}),
         startedAt: Math.trunc(performance.timeOrigin),
         previousRunStartedAt: () =>
           previousAgentSessionRuntimeStartedAt(

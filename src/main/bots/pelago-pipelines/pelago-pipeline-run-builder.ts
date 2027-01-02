@@ -115,6 +115,7 @@ export function buildInitialPipelineRun(params: {
       : {}),
     ancestorPipelineIds: [...(input.ancestorPipelineIds ?? [])],
     ...(input.trial ? { trialOfRevision: input.trial.revision } : {}),
+    ...(input.originSessionId ? { originSessionId: input.originSessionId } : {}),
     totalStepExecutions: 0
   }
   if (typeof input.untrustedEventSource === 'boolean') {

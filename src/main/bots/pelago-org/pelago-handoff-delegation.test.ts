@@ -241,6 +241,74 @@ describe('Requirement 1 & 2: subordinate handoff promotion vs peer/reverse/new_c
   )
 })
 
+describe('a message to somebody already at work on something for this chat', () => {
+  // "60 people now, not 40" became a second task, and one employee changed the same file from two chats at once.
+  it.each(['direct', 'cli'] as const)('opens no second task, and asks what it is about (%s)', async (mode) => {
+    const f = createOrgHandoffFixture(cleanups)
+    // Codex and Claude type commands, and are told the command.
+    f.opsLead.agent = mode === 'cli' ? 'codex' : 'pelago-direct'
+    const chat = f.opsLead.chatSessionId!
+    const tell = (sessionId: string): Promise<unknown> =>
+      mode === 'direct'
+        ? f.viaDirect(f.opsLead, sessionId, { toBot: 'OpsSub', kind: 'handoff', subject: '60 people', body: '60 people now, not 40.' })
+        : f.viaCliRpc(sessionId, { to: 'bot:OpsSub', type: 'handoff', subject: '60 people', body: '60 people now, not 40.' })
+    const task = await f.supervisor.dispatch({
+      issuerBot: f.opsLead,
+      issuerSessionId: chat,
+      toBot: f.opsSub.id,
+      title: 'Speech',
+      body: 'For 40 people.'
+    })
+    const woken = f.woken.length
+
+    const answer = (await tell(chat)) as Record<string, unknown>
+    expect(answer).toMatchObject({
+      ok: false,
+      handoffAction: 'under_way',
+      candidates: [{ delegationId: task.delegationId, title: 'Speech' }]
+    })
+    expect(answer.next).toContain(mode === 'direct' ? '`delegation_progress`' : 'pelago bot delegation progress')
+    expect(answer.next).toContain(mode === 'direct' ? '`delegation_dispatch`' : 'pelago bot dispatch')
+    expect(f.store.listDelegations({})).toHaveLength(1)
+    expect(f.woken).toHaveLength(woken)
+
+    // Once it is over, a message is a new task again.
+    await f.supervisor.actOnDelegation({ callerBot: f.opsLead, delegationId: task.delegationId, action: 'cancel' })
+    expect(await tell(chat)).toMatchObject({ ok: true, handoffAction: 'dispatched' })
+  })
+})
+
+describe('a word to a colleague on the same order', () => {
+  // It went to their own chat, which knew of no such work: "I have no notice of that", and both kept the old number.
+  it.each(['direct', 'cli'] as const)('reaches the chat in which they do their part (%s)', async (mode) => {
+    const f = createOrgHandoffFixture(cleanups)
+    // The bench opens this one as everybody's own chat.
+    const OWN_CHAT = '22222222-2222-4222-8222-222222222222'
+    /** The chat the word arrives in. */
+    const tell = async (from: typeof f.opsLead, sessionId: string, to: string, body: string): Promise<unknown> => {
+      const sent = (await (mode === 'direct'
+        ? f.viaDirect(from, sessionId, { toBot: to, kind: 'question', subject: '60 people', body })
+        : f.viaCliRpc(sessionId, { to: `bot:${to}`, type: 'question', subject: '60 people', body }))) as Record<string, unknown>
+      const { message } = (sent.receipt ?? sent) as { message: { to_handle: string } }
+      return message.to_handle.replace('orca_session_id:', '')
+    }
+    const hand = (toBot: string, title: string, batchId = 'reading-day') =>
+      f.supervisor.dispatch({ issuerBot: f.chief, issuerSessionId: f.chief.chatSessionId, toBot, title, body: 'For 40 people.', batchId, expectedCount: 2, notifyPolicy: 'batch_all' })
+    const speech = await hand(f.opsLead.id, 'Speech')
+    const notice = await hand(f.finLead.id, 'Notice')
+
+    expect(await tell(f.finLead, notice.assigneeSessionId!, 'OpsLead', 'It is 60 now.')).toBe(speech.assigneeSessionId)
+    // The chief handed it out from their own chat, and is written to there.
+    expect(await tell(f.finLead, notice.assigneeSessionId!, 'Chief', 'Is it 60 now?')).toBe(OWN_CHAT)
+    // From a chat that has nothing to do with it, their own chat is the right one.
+    expect(await tell(f.finLead, f.finLead.chatSessionId!, 'OpsLead', 'Lunch?')).toBe(OWN_CHAT)
+
+    // And so it is once the work is over.
+    await f.supervisor.actOnDelegation({ callerBot: f.chief, delegationId: speech.delegationId, action: 'cancel' })
+    expect(await tell(f.finLead, notice.assigneeSessionId!, 'OpsLead', 'Thanks for the speech?')).toBe(OWN_CHAT)
+  })
+})
+
 describe('Validation fences: paused, missing, duplicate names, self, depth, permission, budget', () => {
   it.each(['direct', 'cli'] as const)(
     'refuses paused target, unknown target, duplicate names, and self cleanly (%s)',

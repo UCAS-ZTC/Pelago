@@ -4,6 +4,7 @@ import type { PelagoDelegationQuestionRecord } from '../../../shared/ztc-bots/pe
 import { getStructuredAgentSessionHost } from '../../native-chat/agent-session-wire/host/structured-agent-session-registry'
 import { getRuntimeDesktopSurface } from '../../runtime/construction/runtime-desktop-surface'
 import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
+import { readChatTurn } from './pelago-delegation-chat-turn'
 import { checkBlockedApprovalForQuestion } from './pelago-delegation-question-approval-match'
 import type { ActivePipelineStepContext } from './pelago-delegation-supervisor-types'
 import { isRunningScheduledTask } from './pelago-unattended-work'
@@ -71,10 +72,13 @@ export function buildQuestionRuntimeDeps(runtime: () => OrcaRuntimeService) {
       prompt: string,
       routing?: Parameters<typeof sendWorkMessageToBot>[4]
     ) => sendWorkMessageToBot(runtime(), bot, sessionId, prompt, routing),
+    ownerWordsOfTurn: async (sessionId: string) =>
+      (await import('./pelago-owner-words-of-turn')).ownerWordsOfTurn(runtime(), sessionId),
     hasSession: (sessionId: string) => hasPersistedOrOpenSession(sessionId),
     // Whether it works on a turn now. An agent whose program is merely open (`agentRunning`) is waiting for the answer.
     isTurnRunning: (sessionId: string) =>
       getStructuredAgentSessionHost()?.publishedWork(sessionId)?.working ?? false,
+    readChatTurn,
     findActivePipelineStepBySession: (sessionId: string) =>
       findActivePipelineStepContextForSession(runtime(), sessionId),
     isPipelineRunActive: (runId: string) => isPipelineRunStillActive(runtime(), runId),

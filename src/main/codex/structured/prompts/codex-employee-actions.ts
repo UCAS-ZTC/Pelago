@@ -15,19 +15,19 @@ import type {
   CodexSession,
   CodexStructuredSessionAdapterDeps
 } from '../session-lifecycle/codex-structured-session-state'
-import {
-  AFTER_REFUSAL_LINES,
-  refusedStepLine,
-  type RefusedStep
-} from '../../../employee-actions/employee-refusal-words'
 import { markTurnReadExternalContent } from '../../../pelago-direct/pelago-direct-turn-external-reads'
 import {
   codexFileChanges,
   codexItemAction,
   readCodexEmployeeAction
 } from './codex-employee-action-reader'
+import { onlyForThisTime, replyTo } from './codex-employee-card'
+import { readCodexTyping } from './codex-employee-typing'
+import { CodexCommandSandboxes } from './codex-command-sandbox'
 import { routeCodexEmployeeUserInput } from './codex-employee-question-bridge'
-import { CODEX_MCP_ELICITATION_METHOD, CODEX_USER_INPUT_METHOD } from './codex-prompt-registry'
+import { CODEX_COMMAND_APPROVAL_METHOD, CODEX_USER_INPUT_METHOD } from './codex-prompt-registry'
+import { codexRefusalNotice, tellCodexThread } from './codex-step-notice'
+import { noteCodexCommandApproved } from '../items/codex-command-lifecycle'
 
 type Review = { sessionId: string; requestId: number | string; turnId: string | null; controller: AbortController }
 type SessionWork = {
@@ -41,7 +41,10 @@ export class CodexEmployeeActions {
   private readonly bySession = new WeakMap<CodexSession, SessionWork>()
   private readonly reviews = new Set<Review>()
 
-  constructor(private readonly desk: () => EmployeeActionDesk | undefined) {}
+  constructor(
+    private readonly desk: () => EmployeeActionDesk | undefined,
+    private readonly sandboxes = new CodexCommandSandboxes()
+  ) {}
 
   private workOf(session: CodexSession): SessionWork {
     let work = this.bySession.get(session)
@@ -95,6 +98,10 @@ export class CodexEmployeeActions {
       }
       return
     }
+    if (method === 'turn/started' && desk.covers(sessionId)) {
+      this.sandboxes.learn(session)
+      return
+    }
     if (method === 'mcpServer/startupStatus/updated') {
       const server = readString(record, 'name')
       if (server && record.status === 'failed' && desk.covers(sessionId)) {
@@ -107,6 +114,13 @@ export class CodexEmployeeActions {
       const known = itemId ? this.bySession.get(session)?.running.get(itemId) : undefined
       if (itemId && known) {
         this.workOf(session).running.set(itemId, { ...known, changes: record.changes })
+      }
+      return
+    }
+    const typing = readCodexTyping(method, record, this.workOf(session).running)
+    if (typing !== 'other') {
+      if (typing !== 'nothing' && desk.covers(sessionId)) {
+        desk.typed?.({ sessionId, folder: folderOf(session), ...typing })
       }
       return
     }
@@ -129,7 +143,7 @@ export class CodexEmployeeActions {
     }
     const { running, finished } = this.workOf(session)
     if (method === 'item/started') {
-      running.set(id, item)
+      running.set(id, { ...item, announcedAt: Date.now() })
       return
     }
     if (finished.get(id)) {
@@ -154,13 +168,11 @@ export class CodexEmployeeActions {
         callId: id,
         folder: folderOf(session),
         action,
-        // Without full access, Codex runs unasked commands in a read-only sandbox; fileChange items mutate files even in accept-edits.
-        isReadOnlyUnlessAsked:
-          mergedItem.type !== 'fileChange' && /^(?:ask|accept-edits)$/.test(permissionOf(session)),
+        ...this.sandboxes.ofUnasked(session, permissionOf(session), mergedItem, known.announcedAt),
         failed:
           mergedItem.status !== 'completed' ||
           (typeof mergedItem.exitCode === 'number' && mergedItem.exitCode !== 0),
-        tell: (notice) => void inject(session, session.threadId, notice),
+        tell: (notice) => void tellCodexThread(session.connection, session.threadId, notice),
         ...(fileChanges.length > 0 ? { fileChanges } : {})
       })
     }
@@ -171,10 +183,11 @@ export class CodexEmployeeActions {
     sessionId: string,
     session: CodexSession | undefined,
     request: CodexAppServerServerRequest,
-    askInChat: (session: CodexSession | undefined) => void
+    askInChat: (session: CodexSession | undefined, request: CodexAppServerServerRequest) => void
   ): void {
-    if (!session || !this.takes(sessionId, session, request, () => askInChat(session))) {
-      askInChat(session)
+    const asked = this.desk()?.covers(sessionId) ? onlyForThisTime(request) : request
+    if (!session || !this.takes(sessionId, session, request, () => askInChat(session, asked))) {
+      askInChat(session, asked)
     }
   }
 
@@ -206,7 +219,7 @@ export class CodexEmployeeActions {
       if (!taken) { this.reviews.delete(review) }
       return taken
     }
-    const read = readCodexEmployeeAction(request, asMap(this.workOf(session).running))
+    const read = readCodexEmployeeAction(request, new Map(this.workOf(session).running.entries()))
     if (!read) {
       return false
     }
@@ -239,7 +252,8 @@ export class CodexEmployeeActions {
       })
       .then(async (answer) => {
         if (answer.kind === 'refuse' && !answer.interrupted && isLive()) {
-          await tellWhy(session, request, { ...answer, action: read.action })
+          const threadId = readString(readRecord(request.params), 'threadId') ?? session.threadId
+          await tellCodexThread(session.connection, threadId, codexRefusalNotice({ ...answer, action: read.action }))
         }
         // Codex withdrew it, or is gone.
         if (review.controller.signal.aborted || !isLive()) {
@@ -249,6 +263,9 @@ export class CodexEmployeeActions {
           askInChat()
           return
         }
+        if (answer.kind === 'allow' && request.method === CODEX_COMMAND_APPROVAL_METHOD) {
+          noteCodexCommandApproved(readString(readRecord(request.params), 'threadId') ?? session.threadId, read.itemId)
+        }
         session.connection.respond(request.id, replyTo(request.method, answer.kind === 'allow'))
       })
       .catch((error: unknown) =>
@@ -256,35 +273,6 @@ export class CodexEmployeeActions {
       )
       .finally(() => this.reviews.delete(review))
     return true
-  }
-}
-
-/** Codex only tells its model "rejected by user". The reason is laid beside that answer, where the model reads it at
- *  its next step; an older Codex does not know the request and goes on without it. */
-async function tellWhy(
-  session: CodexSession,
-  request: CodexAppServerServerRequest,
-  step: RefusedStep
-): Promise<void> {
-  await inject(
-    session,
-    readString(readRecord(request.params), 'threadId') ?? session.threadId,
-    ['[Pelago: this step was not run]', refusedStepLine(step), '', ...AFTER_REFUSAL_LINES].join('\n')
-  )
-}
-
-async function inject(session: CodexSession, threadId: string, text: string): Promise<void> {
-  try {
-    await session.connection.request(
-      'thread/inject_items',
-      {
-        threadId,
-        items: [{ type: 'message', role: 'user', content: [{ type: 'input_text', text }] }]
-      },
-      { timeoutMs: 3_000 }
-    )
-  } catch (error) {
-    console.warn('[employee-actions] Codex could not be told about a step', error)
   }
 }
 
@@ -306,20 +294,4 @@ function permissionOf(session: CodexSession): AgentChatPermissionChoice {
 
 function folderOf(session: CodexSession): string {
   return session.permissions?.cwd ?? ''
-}
-
-function asMap(
-  running: BoundedMap<string, Record<string, unknown>>
-): ReadonlyMap<string, Record<string, unknown>> {
-  return new Map(running.entries())
-}
-
-/** Only ever for this one call: never "for this session". */
-function replyTo(method: string, allowed: boolean): Record<string, unknown> {
-  if (method !== CODEX_MCP_ELICITATION_METHOD) {
-    return { decision: allowed ? 'accept' : 'decline' }
-  }
-  return allowed
-    ? { action: 'accept', content: null, _meta: null }
-    : { action: 'cancel', content: null, _meta: { codex_approval_cancellation_reason: 'user' } }
 }

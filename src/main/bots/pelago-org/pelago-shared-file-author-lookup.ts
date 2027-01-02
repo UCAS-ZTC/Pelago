@@ -9,8 +9,8 @@ import type { PelagoGovernanceAuditRecord } from '../../../shared/ztc-bots/pelag
 import { isENOENT } from '../../filesystem/local-file-io/filesystem-path-containment'
 import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
 import { windowsFsPath } from '../../wsl/filesystem/wsl-unc-drive-fs-path'
-import { parseDelegationDeliverables } from './pelago-delegation-deliverables'
 import { decodeFileAuditSnapshots, sameNormalizedPath } from './pelago-employee-file-undo-types'
+import { delegationDeliverablesMatch } from './pelago-shared-file-delegation-rules'
 import type { SharedFileAuthorInfo } from './pelago-shared-file-overwrite-rules'
 
 const MAX_LIVE_HASH_BYTES = 100 * 1024 * 1024
@@ -163,7 +163,8 @@ export function resolveAuthorFromAudits(
   return { author: null, modifiedOutOfBand }
 }
 
-/** True when every recorded change since the file was made is this employee's, and it is as they left it. */
+/** True when every recorded change since the file was made is this employee's, and it is as they left it. What an undo
+ *  of theirs brought back is as they left it too; then the undone changes are looked at as well, and have to be theirs. */
 export function isSoleAuthor(
   audits: Parameters<typeof resolveAuthorFromAudits>[1],
   absPath: string,
@@ -171,9 +172,10 @@ export function isSoleAuthor(
   liveSha256: string | null
 ): boolean {
   let isFirst = true
+  let isAfterUndo = false
   let madeIt = false
   for (const record of audits) {
-    const parsed = record.rolledBackAt === null ? decodeFileAuditSnapshots(record) : null
+    const parsed = record.rolledBackAt === null || isAfterUndo ? decodeFileAuditSnapshots(record) : null
     if (!parsed || !sameNormalizedPath(parsed.canonicalPath, absPath)) {
       continue
     }
@@ -182,6 +184,9 @@ export function isSoleAuthor(
     }
     if (record.actorBotId !== botId || (isFirst && (!liveSha256 || parsed.after.sha256 !== liveSha256))) {
       return false
+    }
+    if (isFirst) {
+      isAfterUndo = parsed.after.isUndo === true
     }
     isFirst = false
     madeIt = !parsed.before.existed
@@ -229,20 +234,7 @@ export function resolveAuthorFromDelegations(
 ): SharedFileAuthorInfo | null {
   const sorted = [...delegations].sort((a, b) => (b.settledAt ?? b.updatedAt) - (a.settledAt ?? a.updatedAt))
   for (const del of sorted) {
-    const parsed = parseDelegationDeliverables(del.resultJson)
-    const hitDirect =
-      parsed.deliverablePaths.some((p) => sameNormalizedPath(p, absPath)) ||
-      (parsed.fullReportPath !== null && sameNormalizedPath(parsed.fullReportPath, absPath))
-    const hitRevision =
-      !hitDirect &&
-      (del.revisionHistory ?? []).some((rev) => {
-        const revParsed = parseDelegationDeliverables(rev.resultJson)
-        return (
-          revParsed.deliverablePaths.some((p) => sameNormalizedPath(p, absPath)) ||
-          (revParsed.fullReportPath !== null && sameNormalizedPath(revParsed.fullReportPath, absPath))
-        )
-      })
-    if (!hitDirect && !hitRevision) {
+    if (!delegationDeliverablesMatch(del, absPath)) {
       continue
     }
     return {

@@ -146,6 +146,46 @@ describe.each(['pelago-direct', 'antigravity', 'codex'] as const)('on %s', (agen
     expect(bench.audits.map(({ kind }) => kind)).toEqual(['exec.server', 'exec.server', 'exec.server'])
   })
 
+  it('runs a line of looks, and hands back the one part that is none', async () => {
+    await save({ use: 'ask' })
+    const looks = '/bin/uname -a && /usr/bin/whoami; (ss -tulpn 2>/dev/null || netstat -tulpn) | head -5; command -v tar && tar --version'
+    const archive = 'busybox uptime; cd ~ && md5sum *.csv && tar -tzvf b/a.tgz | head; for m in a b; do tar -xzOf b/a.tgz ./$m.csv | sha256sum; done; diff a.csv b.csv || true'
+    for (const command of [looks, archive]) {
+      expect(await reach(agent, 'server_run', { server: 'box', command })).toContain('hello from the server')
+    }
+    for (const [part, command] of [
+      ['sudo -n true', 'uname -a; sudo -n true && echo OK; ls -la ~'],
+      ['curl -s ifconfig.me', 'ls -la /home/agent && curl -s ifconfig.me']
+    ] as const) {
+      const text = await reach(agent, 'server_run', { server: 'box', command })
+      expect(text).toContain(`The part \`${part}\` is no plain look`)
+      expect(text).toContain('your owner was not asked')
+    }
+    expect(await reach(agent, 'server_run', { server: 'box', command: 'printenv' })).toContain('with or without a yes')
+    expect(bench.sheets).toEqual([])
+    expect(server.commands).toEqual([looks, archive])
+    bench.setApprove(false)
+    await reach(agent, 'server_run', { server: 'box', command: 'ls && (cd /srv && rm a.csv)' })
+    expect(bench.sheets).toHaveLength(1)
+    expect(server.commands).toEqual([looks, archive])
+  })
+
+  it('runs nothing that only looks like a look', async () => {
+    await save({ use: 'ask' })
+    bench.setApprove(false)
+    for (const command of [
+      'ls; (rm x)', 'ls\nrm x', 'echo ok\nreboot', '(ls) > /etc/motd', 'ls | tee x', 'ls | xargs rm', 'find ~ -delete', 'find ~ -exec cat {} +', 'sed -i s/a/b/ x',
+      "awk 'BEGIN{system(1)}'", 'command rm x', 'tar --version; tar xf a.tar', './tar --version', '/tmp/ls', '/usr/bin/../../tmp/ls', 'crontab -r', 'dpkg -i a.deb',
+      'echo $(reboot)', 'echo `reboot`', 'ls & reboot', 'f() { reboot; }; f', 'sudo ls', 'cat ~/.ssh/id_rsa', '(cat /srv/app/.env)', 'ls; env', '/bin/cat /etc/shadow',
+      'tar -tf a.tar --to-command=sh', 'tar -I sh -tf a.tar', 'tar -tf a.tar --use-compress-program=sh', 'tar -tf a.tar --checkpoint-action=exec=sh', 'tar -tf host:a.tar', 'tar -xzO -f a.tgz x -C /etc',
+      'tar -xzf a.tgz', 'unzip a.zip', 'gzip -v a', 'busybox sh', 'busybox rm a', 'base64 -d a', "find . -fprintf /etc/x '%p'", 'find . \\( -name x -exec rm {} + \\)', 'cat /srv/app/*', "sed 's/a/b/e' x",
+      'for f in a b; do rm $f; done', 'for p in /etc/shadow; do cat $p; done', 'diff -r /srv /home'
+    ]) {
+      expect(await reach(agent, 'server_run', { server: 'box', command }), command).not.toContain('hello from the server')
+    }
+    expect(server.commands).toEqual([])
+  })
+
   it('asks every time while the owner approves everything', async () => {
     await save()
     bench.setPolicy('approval')

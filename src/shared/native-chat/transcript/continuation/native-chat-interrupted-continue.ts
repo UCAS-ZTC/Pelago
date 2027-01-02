@@ -1,7 +1,20 @@
 // Continue an Orca-stopped turn: which cut is offered, and when a failed attempt still shows.
 
 import type { StructuredAgentSessionHostCapabilityState } from '../../../agent-session/capabilities/structured-agent-session-host-capability'
+import type { AgentJournalRenderItem } from '../../../agent-session/journal/agent-session-journal-types'
+import { agentJournalSubmissionKey } from '../../../agent-session/journal/agent-session-journal-item-key'
+import { MATTER_STOP_ROW_PREFIX } from '../../../agent-session/lifecycle/stopping/agent-session-stop-row-identity'
 import type { NativeChatOrcaStopCut } from './native-chat-orca-stop-cut'
+
+/** Its matter was stopped after the cut: going on is no longer offered there, only a new message starts work again. */
+export function wasMatterStoppedAfterCut(
+  items: readonly Pick<AgentJournalRenderItem, 'itemId'>[],
+  cut: Pick<NativeChatOrcaStopCut, 'turnItemId'>
+): boolean {
+  const turn = items.findLastIndex(({ itemId }) => itemId === cut.turnItemId)
+  const note = agentJournalSubmissionKey(MATTER_STOP_ROW_PREFIX)
+  return items.slice(turn + 1).some(({ itemId }) => itemId.startsWith(note))
+}
 
 /** `asked`: the cut this client asked to continue, hidden until the journal shows what came of it. */
 export type NativeChatInterruptedContinueAttempt = {

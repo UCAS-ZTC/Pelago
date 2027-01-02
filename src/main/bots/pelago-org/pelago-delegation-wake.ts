@@ -1,10 +1,13 @@
 // Superior wake routing and delegation settlement notifications (re-exporting batch barrier helpers).
+import { askedForLines } from './pelago-order-original'
+import { tellWhoeverGoesOn } from './pelago-delegation-after'
 import type { Bot } from '../../../shared/bot-types'
 import {
   PELAGO_TERMINAL_DELEGATION_STATUSES,
   type PelagoDelegationRecord,
   type PelagoDelegationStatus
 } from '../../../shared/ztc-bots/pelago-delegation-contract'
+import { delegationReportReplacement } from '../../../shared/ztc-bots/pelago-delegation-correction'
 import type { PelagoDepartmentRecord } from '../../../shared/ztc-bots/pelago-department-schema'
 import { resolveEscalationTargetBot } from '../../../shared/ztc-bots/pelago-org-tree'
 import { callsPelagoTools } from '../ztc-shared/pelago-calls-tools'
@@ -13,6 +16,7 @@ import {
   type PelagoSuperiorWakeKind
 } from './pelago-delegation-prompts'
 import type { PelagoSupervisorDeps } from './pelago-delegation-supervisor'
+import { refreshOpenPartsAbove } from './pelago-matter-open-parts'
 import { recordInitialFallbackReviewWatch } from './pelago-delegation-review-watchdog'
 import {
   buildDelegationWakeMessageId,
@@ -111,12 +115,19 @@ export async function wakeDelegationSuperior(
       kind === 'auto_captured' ||
       kind === 'late_recovery')
   if (!target.bot) {
-    if (isSubmittedWake) {
+    if (isSubmittedWake && !effectiveDelegation.reviewWatch) {
       await recordInitialFallbackReviewWatch(deps, effectiveDelegation, null, bots, wakeNow)
     }
     return
   }
-  const messageId = buildDelegationWakeMessageId(effectiveDelegation, kind, wakeNow)
+  const standing =
+    kind === 'corrected_report' || kind === 'reported' ? delegationReportReplacement(effectiveDelegation) : null
+  const messageId = buildDelegationWakeMessageId(
+    effectiveDelegation,
+    kind,
+    wakeNow,
+    standing ? `v${standing.version}` : undefined
+  )
   await deps
     .withdrawQueuedDelegationWakes?.(target.bot, target.sessionId, effectiveDelegation.delegationId, {
       keepMessageId: messageId
@@ -136,7 +147,12 @@ export async function wakeDelegationSuperior(
     assignee?.name ?? effectiveDelegation.assigneeBotId,
     kind,
     detail,
-    { useNativeCollabTools: callsPelagoTools(target.bot.agent), liveHashes, hasSuperior }
+    {
+      useNativeCollabTools: callsPelagoTools(target.bot.agent, target.sessionId ?? target.bot.chatSessionId),
+      liveHashes,
+      hasSuperior,
+      ...(isSubmittedWake ? { askedFor: await askedForLines(deps.store(), effectiveDelegation) } : {})
+    }
   )
   await sendDelegationWakeWithExternalTaint(
     deps,
@@ -146,7 +162,12 @@ export async function wakeDelegationSuperior(
     { messageId },
     [effectiveDelegation]
   )
-  if (isSubmittedWake && target.bot.id !== effectiveDelegation.issuerBotId) {
+  if (
+    isSubmittedWake &&
+    target.bot.id !== effectiveDelegation.issuerBotId &&
+    // A correction passes nobody over a second time.
+    !effectiveDelegation.reviewWatch
+  ) {
     await recordInitialFallbackReviewWatch(deps, effectiveDelegation, target.bot, bots, wakeNow)
   }
 }
@@ -157,13 +178,19 @@ export async function notifySuperiorOnDelegationSettlement(
   now = Date.now(),
   options?: {
     previousStatus?: PelagoDelegationStatus
-    replacedAutoCaptured?: boolean
+    replacesEarlierReport?: boolean
     wasBatchNotifiedBefore?: boolean
   }
 ): Promise<void> {
   if (delegation.status === 'submitted' && delegation.issuerBotId !== null) {
     deps.armWatchdog?.()
   }
+  if (delegation.status === 'submitted' && (delegation.revisionCount > 0 || options?.replacesEarlierReport)) {
+    await tellWhoeverGoesOn(deps, delegation, now).catch((error: unknown) => {
+      console.warn('[pelago-org] could not tell who goes on with a task that it was done again', error)
+    })
+  }
+  await refreshOpenPartsAbove(deps, delegation, now).catch(() => undefined)
   if (isBatchDelegationPolicy(delegation.notifyPolicy) && delegation.batchId) {
     const barrierStatus = await notifyBatchBarrierIfComplete(deps, delegation, now)
     if (barrierStatus === 'deferred') {
@@ -178,7 +205,7 @@ export async function notifySuperiorOnDelegationSettlement(
         deps,
         delegation,
         now,
-        options?.replacedAutoCaptured
+        options?.replacesEarlierReport
           ? { correctedIds: new Set([delegation.delegationId]) }
           : undefined
       )
@@ -188,7 +215,7 @@ export async function notifySuperiorOnDelegationSettlement(
       )
       // Skip spurious late_recovery when a concurrent same-ms sibling already included this row in Batch Complete.
       const includedInConcurrentBatch =
-        !options?.replacedAutoCaptured &&
+        !options?.replacesEarlierReport &&
         options?.wasBatchNotifiedBefore === false &&
         fresh?.batchNotifiedAt !== null
       if (includedInConcurrentBatch) {
@@ -197,7 +224,7 @@ export async function notifySuperiorOnDelegationSettlement(
       await wakeDelegationSuperior(
         deps,
         delegation,
-        options?.replacedAutoCaptured ? 'corrected_report' : 'late_recovery',
+        options?.replacesEarlierReport ? 'corrected_report' : 'late_recovery',
         delegation.summary ?? '(no summary)'
       )
     }
@@ -208,7 +235,7 @@ export async function notifySuperiorOnDelegationSettlement(
     delegation,
     delegation.autoCaptured
       ? 'auto_captured'
-      : options?.replacedAutoCaptured
+      : options?.replacesEarlierReport
         ? 'corrected_report'
         : 'reported',
     delegation.summary ?? '(no summary)'

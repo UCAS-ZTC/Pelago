@@ -15,6 +15,7 @@ import { readAgentSessionRecordStore } from '../../runtime/orchestration/address
 import { botChatReads } from '../bot-chat-reads'
 import { botGroupRoomOfSession, runtimeBotGroups } from '../bot-group-runtime'
 import { isUntrustedEventPipelineRun } from '../pelago-pipelines/pelago-pipeline-signals'
+import { whySentBack } from './pelago-task-corrections'
 
 const MAX_SNIPPET_CHARS = 360
 const MAX_TOTAL_SOURCE_CHARS = 18_000
@@ -193,19 +194,20 @@ export async function collectCombatMemoryCorpus(
     }
   }
 
-  // 2. Accepted delegations (`status === 'accepted'`)
+  // 2. Accepted delegations (`status === 'accepted'`) that were sent back before: what was wrong is what can be learned.
+  // What was merely delivered stands with its task; put here, "60 people in 6 groups" was offered as company memory.
   const delegations = await runtime.pelagoOrg.listDelegations({ limit: 40 }).catch(() => [])
   for (const d of delegations) {
     if (counts.delegations >= MAX_ITEMS_PER_CATEGORY) {
       break
     }
     const ts = d.settledAt ?? d.updatedAt
-    if (d.status !== 'accepted' || ts < sinceMs || !d.summary?.trim()) {
+    if (d.status !== 'accepted' || ts < sinceMs || !whySentBack(d)) {
       continue
     }
     const assignee = botById.get(d.assigneeBotId)
     const dept = assignee?.org?.departmentId ? deptById.get(assignee.org.departmentId) : undefined
-    const body = cleanSnippet(`Task: ${d.title} | Outcome: ${d.summary}`, secrets)
+    const body = cleanSnippet(`Task: ${d.title} | Sent back because: ${whySentBack(d)}`, secrets)
     if (!body) {
       continue
     }

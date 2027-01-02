@@ -1,4 +1,5 @@
 // Runtime host for Pelago Org Governance (audit, proposals) and Zero-Token Event-Driven Delegations.
+import { readAgain } from '../db-worker/bots-db-read-again'
 import type { PelagoDelegationRecord } from '../../../shared/ztc-bots/pelago-delegation-contract'
 import type { PelagoDepartmentRecord, PelagoGroupMetaRecord } from '../../../shared/ztc-bots/pelago-department-schema'
 import type { PelagoGovernanceProposalRecord, PelagoProposalStatus } from '../../../shared/ztc-bots/pelago-governance-contract'
@@ -10,11 +11,7 @@ import { getProfileUserDataPath } from '../../orca-profiles/profile-storage-path
 import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
 import type { BotsDbWorkerClient } from '../db-worker/bots-db-worker-client'
 import { buildPelagoSupervisorDeps } from './pelago-delegation-session-cancel'
-import {
-  handleOrgBotRequestFailed,
-  handleOrgBotTurnFinished,
-  handleOrgBotUnavailable
-} from './pelago-org-host-bot-events'
+import { handleOrgBotRequestFailed, handleOrgBotTurnFinished, handleOrgBotUnavailable } from './pelago-org-host-bot-events'
 import { createRuntimeApprovalDesk } from './pelago-approval-desk-runtime'
 import { PelagoDelegationSupervisor } from './pelago-delegation-supervisor'
 import {
@@ -24,14 +21,13 @@ import {
   type PelagoOrgLifecycle
 } from './pelago-org-host-lifecycle'
 import { pelagoOrgStoreFile, type PelagoOrgRemote } from './pelago-org-ops'
+import type { DelegationListFilter } from './pelago-delegation-list-queries'
 import type { PelagoDepartmentUpsertRowInput, PelagoGroupMetaUpsertRowInput } from './pelago-department-queries'
 import type { PelagoAuditAppendInput, PelagoProposalCreateInput } from './pelago-org-store'
 import type { ProposalDecision, ProposalDecisionExtra } from './pelago-proposal-queries'
 import type { StandingPermissionUpsertInput } from './pelago-standing-permission-queries'
-import {
-  createPelagoStandingHostOps,
-  type PelagoStandingHostOps
-} from './pelago-standing-permission-use-buffer'
+import { createPelagoStandingHostOps, type PelagoStandingHostOps } from './pelago-standing-permission-use-buffer'
+import { refreshTaskCardOfProposal } from './pelago-proposal-task-card'
 import { createPelagoTaskReads } from './pelago-task-reads'
 import { createPelagoAutomationGuardHostOps, type PelagoAutomationGuardHostOps } from './pelago-automation-guard-host-ops'
 
@@ -47,6 +43,7 @@ export class PelagoOrgHost {
   private readonly proposalListeners = new Set<(event: PelagoProposalLifecycleEvent) => void>()
   private readonly standing: PelagoStandingHostOps
   private readonly lifecycle: PelagoOrgLifecycle
+  private readonly refreshTaskCard: (proposal: PelagoGovernanceProposalRecord | null) => void
   private disposed = false
   private readonly unregisterResolvers: () => void
   readonly supervisor: PelagoDelegationSupervisor
@@ -68,16 +65,16 @@ export class PelagoOrgHost {
       notifySaved: (op) => this.notifySaved(op),
       notifySettingsChanged: () => this.deps.runtime().notifyBotsChanged?.({ kinds: ['settings'] })
     })
-    this.supervisor = new PelagoDelegationSupervisor(
-      buildPelagoSupervisorDeps({
-        store: () => this.store(),
-        listDepartments: () => this.listDepartments(),
-        runtime: deps.runtime,
-        notify: deps.notify,
-        readUiLanguage: deps.readUiLanguage,
-        armWatchdog: () => this.armStallWatchdog()
-      })
-    )
+    const supervisorDeps = buildPelagoSupervisorDeps({
+      store: () => this.store(),
+      listDepartments: () => this.listDepartments(),
+      runtime: deps.runtime,
+      notify: deps.notify,
+      readUiLanguage: deps.readUiLanguage,
+      armWatchdog: () => this.armStallWatchdog()
+    })
+    this.supervisor = new PelagoDelegationSupervisor(supervisorDeps)
+    this.refreshTaskCard = (proposal) => refreshTaskCardOfProposal(supervisorDeps, proposal)
     this.approvals = createRuntimeApprovalDesk({
       store: () => this.store(),
       listDepartments: () => this.listDepartments(),
@@ -99,7 +96,7 @@ export class PelagoOrgHost {
       store: () => this.store(),
       notifyProposalDecided: (closed) => this.notifyProposalDecided(closed),
       approvals: this.approvals,
-      supervisor: this.supervisor
+      supervisor: this.supervisor, ensureChatHost: () => this.deps.runtime().ensureStructuredAgentSessionHost()
     })
     this.automationGuards = createPelagoAutomationGuardHostOps({
       hasActiveStore: () => this.hasActiveStore(),
@@ -156,11 +153,11 @@ export class PelagoOrgHost {
   }
 
   onBotTurnFinished = (input: {
-    botId: string; sessionId: string; outcome: string; assistantText?: string; structuredResult?: Record<string, unknown> | null
+    botId: string; sessionId: string; turnId?: string; outcome: string; assistantText?: string; structuredResult?: Record<string, unknown> | null
   }) => handleOrgBotTurnFinished(this.botHookDeps(), input)
 
-  onBotRequestFailed = (failure: StructuredAgentSessionRequestFailure) =>
-    handleOrgBotRequestFailed(this.botHookDeps(), failure)
+  onBotRequestFailed = (failure: StructuredAgentSessionRequestFailure, why?: string) =>
+    handleOrgBotRequestFailed(this.botHookDeps(), failure, why)
 
   onBotUnavailable = (botId: string, reason: string) =>
     handleOrgBotUnavailable(this.botHookDeps(), botId, reason)
@@ -182,6 +179,7 @@ export class PelagoOrgHost {
     return () => this.proposalListeners.delete(listener)
   }
   private emitProposalEvent(event: PelagoProposalLifecycleEvent): void {
+    this.refreshTaskCard(event.proposal)
     for (const listener of this.proposalListeners) {
       try { listener(event) } catch (err) { console.warn('[pelago-org] proposal listener threw', err) }
     }
@@ -193,7 +191,7 @@ export class PelagoOrgHost {
     const approverBotId = await this.approvals.managerIdFor(input)
     const saved = await this.notifySaved(() => this.store().createProposal({ ...input, approverBotId }))
     const silent = options?.silentImPush === true
-    if (saved.approverBotId) { void this.approvals.ask(saved, { silent }) } else { this.askOwner(saved, silent) }
+    if (saved.approverBotId) { this.refreshTaskCard(saved); void this.approvals.ask(saved, { silent }) } else { this.askOwner(saved, silent) }
     return saved
   }
   /** What waits for the owner; requests a manager is asked about are not among them. */
@@ -218,7 +216,7 @@ export class PelagoOrgHost {
     id: string, decision: ProposalDecision, note?: string | null, options?: { silent?: boolean; extra?: ProposalDecisionExtra }
   ) => {
     const saved = await this.notifySaved(() => this.store().decideProposal(id, decision, note, undefined, options?.extra))
-    if (saved && !options?.silent) { this.notifyProposalDecided(saved) }
+    if (saved && !options?.silent) { this.notifyProposalDecided(saved) } else { this.refreshTaskCard(saved) }
     return saved
   }
   decideProposalWithScreenAskId = async (
@@ -228,19 +226,20 @@ export class PelagoOrgHost {
     const res = await this.store().decideProposalWithScreenAskId(id, decision, note, expectedScreenAskId, undefined, options?.extra)
     if (res.ok) {
       this.deps.notify()
-      if (!options?.silent) { this.notifyProposalDecided(res.proposal) }
+      if (!options?.silent) { this.notifyProposalDecided(res.proposal) } else { this.refreshTaskCard(res.proposal) }
     }
     return res
   }
-  revertProposalToPending = (id: string, before?: ProposalDecisionExtra) =>
-    this.notifySaved(() => this.store().revertProposalToPending(id, before))
-  listDelegations = async (
-    filter: { botId?: string; batchId?: string; activeOnly?: boolean; limit?: number } = {}
-  ) => ((await this.hasActiveStore()) ? this.store().listDelegations(filter) : [])
+  revertProposalToPending = async (id: string, before?: ProposalDecisionExtra) => {
+    const saved = await this.notifySaved(() => this.store().revertProposalToPending(id, before))
+    this.refreshTaskCard(saved)
+    return saved
+  }
+  listDelegations = async (filter: DelegationListFilter = {}) => ((await this.hasActiveStore()) ? this.store().listDelegations(filter) : [])
+  listTaskWaits = async () => ((await this.hasActiveStore()) ? this.store().listTaskWaits() : [])
   listDelegationQuestions = async (filter: Parameters<PelagoOrgRemote['listDelegationQuestions']>[0] = {}) =>
     (await this.hasActiveStore()) ? this.store().listDelegationQuestions(filter) : []
-  getDelegationQuestion = async (questionId: string) =>
-    (await this.hasActiveStore()) ? this.store().getDelegationQuestion(questionId) : null
+  getDelegationQuestion = async (questionId: string) => (await this.hasActiveStore()) ? this.store().getDelegationQuestion(questionId) : null
   listDelegationsKeyset = this.taskReads.listKeyset
   listDepartmentsCached(): readonly PelagoDepartmentRecord[] {
     return this.departmentsByPath.get(pelagoOrgStoreFile(getProfileUserDataPath())) ?? []
@@ -249,7 +248,7 @@ export class PelagoOrgHost {
     const path = pelagoOrgStoreFile(getProfileUserDataPath())
     const gen = (this.departmentsGenByPath.get(path) ?? 0) + 1
     this.departmentsGenByPath.set(path, gen)
-    const rows = (await this.hasActiveStore(path)) ? await this.storeAt(path).listDepartments() : []
+    const rows = await readAgain(async () => ((await this.hasActiveStore(path)) ? this.storeAt(path).listDepartments() : []))
     if (!this.disposed && this.departmentsGenByPath.get(path) === gen) {
       this.departmentsByPath.set(path, rows)
     }

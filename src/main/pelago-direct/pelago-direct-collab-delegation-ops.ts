@@ -1,8 +1,10 @@
 // Delegation dispatch, report, escalate, action, and listing operations for Pelago Direct collaboration services.
+import type { MatterStopItem, MatterStopResult } from '../../shared/ztc-bots/pelago-matter-stop-contract'
 import type { Bot } from '../../shared/bot-types'
-import { isOrgAncestor } from '../../shared/ztc-bots/pelago-org-tree'
+import { delegationReportCorrection, delegationReportReplacement, delegationReportVersion } from '../../shared/ztc-bots/pelago-delegation-correction'
 import { parseDelegationDeliverables } from '../bots/pelago-org/pelago-delegation-deliverables'
 import { enrichDelegationsWithLiveProgress } from '../bots/pelago-org/pelago-delegation-live-progress'
+import { tasksVisibleTo } from '../bots/pelago-org/pelago-delegation-order'
 import { enrichDelegationReportResult } from '../bots/pelago-org/pelago-delegation-report-enrichment'
 import { formatSkippedSharedFilesNote } from '../bots/pelago-org/pelago-handed-file-carry'
 import type { OrcaRuntimeService } from '../runtime/orca-runtime'
@@ -29,6 +31,7 @@ export async function dispatchCollabDelegation(
     batchId: input.batchId,
     expectedCount: input.expectedCount,
     parentDelegationId: input.parentDelegationId,
+    after: input.after,
     notifyPolicy: input.notifyPolicy,
     timeoutMinutes: input.timeoutMinutes,
     tier: input.tier,
@@ -44,6 +47,9 @@ export async function dispatchCollabDelegation(
     assigneeBotId: delegation.assigneeBotId,
     status: delegation.status,
     batchId: delegation.batchId,
+    ...(input.after?.length && delegation.assigneeSessionId === null
+      ? { begins: 'by itself, with their result and files, as soon as what it builds on is handed in' }
+      : {}),
     ...(delegation.routing ? { routing: delegation.routing } : {}),
     ...(delegation.sharedFiles?.length ? { sharedFiles: delegation.sharedFiles } : {}),
     ...(delegation.skippedSharedFiles?.length
@@ -72,13 +78,21 @@ export async function reportCollabDelegation(
     callerSessionId: sessionId,
     delegationId: input.delegationId,
     summary: input.summary,
-    result: enrichedResult
+    result: enrichedResult,
+    correctionNote: input.correctionNote
   })
   return {
     ok: true,
     delegationId: delegation.delegationId,
     status: delegation.status,
-    settledAt: delegation.settledAt
+    settledAt: delegation.settledAt,
+    ...(delegation.reportReceipt ? { report: delegation.reportReceipt.outcome, note: delegation.reportReceipt.message } : {}),
+    // The owner reads the closing words in the chat of a task they gave; a colleague reads the report alone.
+    ...(delegation.issuerBotId !== null &&
+    delegation.status === 'submitted' &&
+    delegation.assigneeSessionId === sessionId
+      ? { turnEnds: true as const }
+      : {})
   }
 }
 
@@ -111,14 +125,30 @@ export async function escalateCollabDelegation(
   }
 }
 
+/** What an employee hears of a stop: what ended with it, what still runs and what stays done. */
+function stopFacts(stops: readonly MatterStopResult[]): Record<string, unknown> {
+  const name = ({ kind, title, who }: MatterStopItem): string => `${kind}: ${title}${who ? ` (${who})` : ''}`
+  const stopped = stops.flatMap((stop) => stop.stopped.map(name))
+  const stillRunning = stops.flatMap((stop) => stop.stillRunning.map(name))
+  const cannotTakeBack = stops.flatMap((stop) => stop.cannotTakeBack.map(({ kind, target }) => `${kind}: ${target}`))
+  return {
+    ...(stopped.length > 0 ? { stoppedWithIt: stopped } : {}),
+    ...(stillRunning.length > 0 ? { stillRunning } : {}),
+    ...(cannotTakeBack.length > 0 ? { cannotTakeBack } : {})
+  }
+}
+
 export async function actOnCollabDelegation(
   runtime: OrcaRuntimeService,
   callerBot: Bot,
-  input: Parameters<PelagoDirectCollabServices['actOnDelegation']>[1]
+  input: Parameters<PelagoDirectCollabServices['actOnDelegation']>[1],
+  callerSessionId?: string
 ): ReturnType<PelagoDirectCollabServices['actOnDelegation']> {
   const vaultSecrets = await collectActiveModelFabricVaultSecrets().catch(() => [])
   const safeFeedback = input.feedback ? scrubDirectToolText(input.feedback, vaultSecrets) : undefined
   const safeNote = input.note ? scrubDirectToolText(input.note, vaultSecrets) : undefined
+  const stops: MatterStopResult[] = []
+  const onStopped = (result: MatterStopResult): void => void stops.push(result)
   if (input.batchId) {
     if (input.action !== 'accept') {
       throw new Error('Batch action is only supported for "accept".')
@@ -127,10 +157,13 @@ export async function actOnCollabDelegation(
       callerBot,
       batchId: input.batchId,
       feedback: safeFeedback,
-      note: safeNote
+      note: safeNote,
+      openParts: input.openParts,
+      onStopped
     })
     return {
       ok: true,
+      ...stopFacts(stops),
       batchId: batch.batchId,
       acceptedCount: batch.acceptedCount,
       skippedCount: batch.skippedCount,
@@ -143,10 +176,14 @@ export async function actOnCollabDelegation(
   }
   const delegation = await runtime.pelagoOrg.supervisor.actOnDelegation({
     callerBot,
+    ...(callerSessionId ? { callerSessionId } : {}),
     delegationId: input.delegationId,
     action: input.action,
     feedback: safeFeedback,
-    note: safeNote
+    note: safeNote,
+    reportVersion: input.reportVersion,
+    openParts: input.openParts,
+    onStopped
   })
   if (input.action === 'reject' && delegation.status === 'in_progress') {
     runtime.pelagoOrg.armStallWatchdog()
@@ -156,6 +193,7 @@ export async function actOnCollabDelegation(
     ok: true,
     delegationId: delegation.delegationId,
     status: delegation.status,
+    ...stopFacts(stops),
     revisionCount: delegation.revisionCount,
     ...(delegation.sharedFiles?.length ? { sharedFiles: delegation.sharedFiles } : {}),
     ...(delegation.skippedSharedFiles?.length
@@ -181,14 +219,7 @@ export async function listCollabDelegations(
     runtime.pelagoOrg.listDepartments().catch(() => [])
   ])
   const bots = runtime.bots.list()
-  const scoped = all
-    .filter(
-      (d) =>
-        d.assigneeBotId === callerBot.id ||
-        d.issuerBotId === callerBot.id ||
-        isOrgAncestor(bots, callerBot.id, d.assigneeBotId, departments)
-    )
-    .slice(0, limit)
+  const scoped = tasksVisibleTo(callerBot.id, all, bots, departments).slice(0, limit)
   const enriched = await enrichDelegationsWithLiveProgress(runtime, scoped).catch(() => scoped)
   const botNameById = new Map(bots.map((b) => [b.id, b.name]))
   const formatElapsed = (ms: number): string => {
@@ -212,12 +243,14 @@ export async function listCollabDelegations(
       const lp = d.liveProgress
       const elapsedMs = lp?.elapsedMs ?? Math.max(0, Date.now() - d.createdAt)
       const waitingOn =
-        lp?.waitingOnName ?? (lp?.waitingOnKind === 'owner_answer' ? 'owner' : null)
+        lp?.waitingOnName ?? (lp?.waitingOnKind === 'owner_answer' || lp?.waitingOnKind === 'resume' ? 'owner' : null)
       return {
         delegationId: d.delegationId,
         parentDelegationId: d.parentDelegationId,
         title: scrub(d.title),
         status: d.status,
+        ...(delegationReportCorrection(d) ? { correctedReport: true } : {}),
+        ...(delegationReportReplacement(d) ? { reportVersion: delegationReportVersion(d) } : {}),
         assigneeBotId: d.assigneeBotId,
         assigneeName: botNameById.get(d.assigneeBotId) ?? d.assigneeBotId,
         issuerBotId: d.issuerBotId,

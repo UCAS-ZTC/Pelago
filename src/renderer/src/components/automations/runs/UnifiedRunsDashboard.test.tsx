@@ -97,9 +97,9 @@ describe('UnifiedRunsDashboard', () => {
     const summaryBar = container.querySelector('[data-unified-runs-today-summary]')!
     expect(summaryBar.textContent).toContain('Total 3')
     expect(summaryBar.textContent).toContain('Done 1')
-    expect(summaryBar.textContent).toContain('Needs you 1')
+    expect(summaryBar.textContent).toContain('Needs your action 1')
     expect(summaryBar.textContent).toContain('Failed 1')
-    expect(summaryBar.textContent).toContain('Running 0')
+    expect(summaryBar.textContent).toContain('In progress 0')
 
     // Unknown cost displays "Unknown", never "$0.00".
     const unknownCostCells = container.querySelectorAll('[data-unified-run-cost="unknown"]')

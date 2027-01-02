@@ -22,6 +22,7 @@ import { copyAgyLoginIntoOrcaHome } from './agy-login-copy'
 import { restoreSelectedAntigravityAccount } from './native-account-launch'
 import { ANTIGRAVITY_CHAT_HOME_FOLDER } from './antigravity-chat-home'
 import { AntigravitySignInSentence, writeAntigravityChatSettings } from './antigravity-chat-account'
+import { installTypedInputHookInOwnHome } from './antigravity-typed-input-hook'
 import { resolveAgentPlatformProject } from './antigravity-agent-platform-project'
 import {
   AGY_HOME_SKILL_FOLDERS,
@@ -72,8 +73,8 @@ function refusal(text: string, purpose: 'chat' | 'listing'): Error {
 
 async function missingKey(): Promise<string> {
   return (await hasAntigravityChatApiKey())
-    ? "The Gemini API key saved for Antigravity can't be read on this computer. Save it again under Settings → Accounts → Antigravity."
-    : "No Gemini API key is saved for Antigravity, and GEMINI_API_KEY isn't set. Add a key under Settings → Accounts → Antigravity."
+    ? "The Gemini API key saved for Antigravity can't be read on this computer. Save it again under Settings → AI Provider Accounts → Antigravity."
+    : "No Gemini API key is saved for Antigravity, and GEMINI_API_KEY isn't set. Add a key under Settings → AI Provider Accounts → Antigravity."
 }
 
 /** Validates credentials for a saved API-key or Agent Platform override on agy's own home. */
@@ -123,6 +124,9 @@ function orcaHomeAccount(folderName: string, role: 'chat' | 'naming' = 'chat'): 
         await linkAntigravityUserSkills(home, user, process.platform, AGY_HOME_SKILL_FOLDERS)
         // agy reads the user's rules from its home, as from ~/.gemini.
         await copyAntigravityUserRules(home, user)
+        if (purpose !== 'listing') {
+          await installTypedInputHookInOwnHome(home)
+        }
       }
       await writeAntigravityChatSettings(home, auth, env, assertCurrent)
       // Google chats here use agy's login too, so they (and their listings) follow the selected

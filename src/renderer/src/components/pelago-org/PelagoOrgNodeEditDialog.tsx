@@ -28,6 +28,11 @@ type AuthorityKey = keyof PelagoBotAuthority
 
 const AUTHORITY_ITEMS: readonly { key: AuthorityKey; labelKey: string; fallback: string }[] = [
   {
+    key: 'contactOwner',
+    labelKey: 'ztc.org.edit.authContactOwner',
+    fallback: 'Turn to you directly (others go through their manager)'
+  },
+  {
     key: 'manageSharedHub',
     labelKey: 'ztc.org.edit.authManageSharedHub',
     fallback: 'Change what all employees share (instructions, defaults, memory)'

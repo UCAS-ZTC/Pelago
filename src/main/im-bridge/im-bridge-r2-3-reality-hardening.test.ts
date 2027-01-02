@@ -418,7 +418,11 @@ describe('R2-3 Hardening #4 & #7: Modern PDF /Predictor 12 & 2 decoding, XMP spl
         chatRouter: { findActiveTargetForSession: () => null },
         transports: { sendMedia: vi.fn() }
       },
-      pelagoOrg: { recordAudit: async (entry: Record<string, unknown>) => { audits.push(entry) } }
+      bots: { list: () => [] },
+      pelagoOrg: {
+        listDepartments: async () => [],
+        recordAudit: async (entry: Record<string, unknown>) => { audits.push(entry) }
+      }
     } as unknown as Parameters<typeof sendCollabImFile>[0]
 
     await expect(

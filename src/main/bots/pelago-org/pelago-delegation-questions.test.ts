@@ -578,7 +578,8 @@ describe('Task K: delegation questions, escalation, guards, and live progress', 
       expect(liveExplicit.note).toBe('Writing export-csv.ts header columns')
       expect(liveExplicit.note).not.toContain('%')
 
-      // Req 10: issuer proactively asks active assignee -> queued without interrupting task.
+      // Req 10: issuer proactively asks active assignee -> into the running turn, which goes on. Behind it, the old
+      // version was handed in before the question was read.
       const checkIn = await h.supervisor.askQuestion({
         callerBot: chief,
         callerSessionId: 'sess-chief',
@@ -588,7 +589,7 @@ describe('Task K: delegation questions, escalation, guards, and live progress', 
       expect(checkIn.ok).toBe(true)
       expect(checkIn.direction).toBe('downward')
       expect(h.delivered.at(-1)?.botId).toBe('dev')
-      expect(h.delivered.at(-1)?.delivery).toBe('queue')
+      expect(h.delivered.at(-1)?.delivery).toBe('now')
       expect(h.store.getDelegation(del.delegationId)?.status).toBe('in_progress')
 
       // Assignee replies to downward check-in -> routed back to issuer.

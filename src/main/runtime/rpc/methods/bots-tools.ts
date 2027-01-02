@@ -276,7 +276,7 @@ export const BOT_TOOLS_METHODS = [
       const owned = await ownedSignIn.connectOwnedBotTool(botHomeFolder(bot), params.name, context)
       return (
         owned ??
-        (await bringHostTool(bot, params.name, context.pairedDeviceId === undefined ? params.callerSessionId : undefined)) ??
+        (await bringHostTool(bot, params.name, context.pairedDeviceId === undefined ? params.callerSessionId : undefined, { runtime: context.runtime })) ??
         (await botSignIn.connectBotTool(bot.id, params.name, () =>
           botToolsHome(context.runtime, bot)
         ))

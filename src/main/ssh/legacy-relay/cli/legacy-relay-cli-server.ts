@@ -53,7 +53,7 @@ const COMMANDS: ReadonlySet<string> = new Set(
 export const LEGACY_RELAY_CLI_CONTROL_OFF =
   'This terminal was started by an older version of Orca. Its orca orchestration commands reach ' +
   `this desktop only when "${DESKTOP_BROWSER_BRIDGE_SETTING_LABEL}" is on for this host in ` +
-  'Settings > SSH. Otherwise, run them in a new terminal on this host.'
+  'Settings > SSH Hosts. Otherwise, run them in a new terminal on this host.'
 
 export const LEGACY_RELAY_CLI_UNSUPPORTED =
   'This terminal was started by an older version of Orca, so only orca orchestration check, ' +

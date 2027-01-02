@@ -16,12 +16,14 @@ import {
 import type { PelagoDelegationRecord } from '../../../../shared/ztc-bots/pelago-delegation-contract'
 import { delegationNeedsOwner } from '../../../../shared/ztc-bots/pelago-owner-attention'
 import { proposalActorWords } from '@/lib/pelago-memory-source'
+import { approvalMatterTitle } from '../pelago-org/pelago-approval-matter-title'
 import { memoryNotesOfProposal } from '../../../../shared/ztc-bots/pelago-memory-notes'
 import { computeScreenAskIdForProposal } from '../../../../shared/approvals/screen-ask-id'
 import type { PelagoWorkflowDraft } from '../../../../shared/ztc-bots/pelago-workflow-plan'
 import { workflowWhenWords } from '../pelago-workflows/pelago-workflow-plan-words'
 import { workflowGateAsk } from '../pelago-org/pelago-workflow-gate-ask'
 import type { PelagoOrgStateSnapshot } from '../pelago-org/pelago-org-client'
+import { correctedLabel } from '../pelago-org/pelago-report-correction'
 import { labelDelegationStatus } from '../pelago-org/PelagoDelegationRow'
 import { approvalHeadline, approvalPurpose } from '../pelago-org/pelago-approval-copy'
 import { companyToolAsk } from '../pelago-org/pelago-company-tool-ask'
@@ -65,7 +67,7 @@ export function buildPelagoNeedsYouItems({
   now = Date.now()
 }: {
   hostId: ExecutionHostId
-  orgState: PelagoOrgStateSnapshot | null
+  orgState: Partial<PelagoOrgStateSnapshot> | null
   accessRequests: readonly HostAccessRequest[]
   botNeedsYou: readonly BotNeedsYouEntry[]
   dashboardCards: readonly DashboardCard[]
@@ -103,7 +105,7 @@ export function buildPelagoNeedsYouItems({
     const notes = memoryNotesOfProposal(proposal)
     const gate = workflowGateAsk(proposal, t)
     const tool = companyToolAsk(proposal, t)
-    let briefTitle = notes.length > 0 || gate || tool ? approvalHeadline(proposal, t) : formatted.title
+    let briefTitle = notes.length > 0 || gate || tool ? approvalHeadline(proposal, t) : approvalMatterTitle(proposal, t)
     if (isA2aApproval) {
       try {
         const parsed = JSON.parse(proposal.payloadJson || '{}') as {
@@ -234,7 +236,7 @@ export function buildPelagoNeedsYouItems({
       priority: delegationPriority(del.status),
       createdAt: del.updatedAt,
       title: del.title,
-      subtitle: `${assignee} · ${gist || detail}`,
+      subtitle: [assignee, isSubmitted ? correctedLabel(del, t) : null, gist || detail].filter(Boolean).join(' · '),
       ...(gist ? { tidyGist: gist } : {}),
       delegation: del
     })

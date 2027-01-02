@@ -365,16 +365,23 @@ describe('Scenario 6: manager handoff via Direct & CLI, parent single-settle, bu
     expect(directRes.handoffAction).toBe('dispatched')
     const child1Id = String(directRes.delegationId)
 
-    // Subordinate is ALREADY busy on child1 when Lead sends a second CLI handoff -> opens isolated session!
+    // Subordinate is ALREADY busy on child1 when Lead sends a second CLI handoff -> it may be about child1, so the
+    // Lead is asked; a task handed out as a separate one opens an isolated session.
     const cliRes = (await f.viaCliRpc(leadSession, {
       to: 'bot:OpsSub',
       type: 'handoff',
       subject: 'CLI 子任务',
       body: '并行处理另一份检查。'
     })) as Record<string, unknown>
-    expect(cliRes.promotedToDelegation).toBe(true)
-    expect(cliRes.handoffAction).toBe('dispatched')
-    const child2Id = String(cliRes.delegationId)
+    expect(cliRes).toMatchObject({ ok: false, handoffAction: 'under_way' })
+    const { delegationId: child2Id } = await f.supervisor.dispatch({
+      issuerBot: f.opsLead,
+      issuerSessionId: leadSession,
+      toBot: f.opsSub.id,
+      parentDelegationId: parent.delegationId,
+      title: 'CLI 子任务',
+      body: '并行处理另一份检查。'
+    })
     expect(child2Id).not.toBe(child1Id)
     const child1 = f.store.getDelegation(child1Id)!
     const child2 = f.store.getDelegation(child2Id)!
@@ -455,9 +462,9 @@ describe('Scenario 6: manager handoff via Direct & CLI, parent single-settle, bu
         callerBot: f.opsLead,
         callerSessionId: leadSession,
         delegationId: parent.delegationId,
-        summary: '重复汇报'
+        summary: '两份转活均已验收并汇总。'
       })
-    ).rejects.toThrow(/cannot accept a new report/i)
+    ).resolves.toMatchObject({ reportReceipt: { outcome: 'unchanged' } })
 
     // Depth limit exceeded (> PELAGO_MAX_DELEGATION_DEPTH = 4) -> rejected cleanly, no peer mail leak!
     const deepParent = f.store.createDelegation({

@@ -204,7 +204,7 @@ export async function prepareDaemonReplacement(
     if (liveSessionCount !== null && liveSessionCount > 0) {
       if (health === 'pty-spawn-unhealthy') {
         console.warn(
-          `[daemon] DEGRADED MODE: preserving daemon that failed the PTY spawn health check because it owns ${liveSessionCount} live session${liveSessionCount === 1 ? '' : 's'}. Existing sessions keep working; fresh terminals run on the local provider WITHOUT daemon persistence until you restart the daemon (Manage Sessions → Restart).`
+          `[daemon] DEGRADED MODE: preserving daemon that failed the PTY spawn health check because it owns ${liveSessionCount} live session${liveSessionCount === 1 ? '' : 's'}. Existing sessions keep working; fresh terminals run on the local provider WITHOUT daemon persistence until you restart the daemon (Settings → Terminal → Manage sessions).`
         )
         return preserveDaemon('degraded-new-pty-fallback')
       }
@@ -232,7 +232,7 @@ export async function prepareDaemonReplacement(
   if (killOutcome.liveOwnerSurvived) {
     // Preserve an unconfirmed live owner in degraded mode; fresh PTYs use the local provider.
     console.warn(
-      '[daemon] DEGRADED MODE: adopting a daemon that could not be confirmed stopped. Existing sessions keep working; fresh terminals run on the local provider WITHOUT daemon persistence until you restart the daemon (Manage Sessions → Restart).'
+      '[daemon] DEGRADED MODE: adopting a daemon that could not be confirmed stopped. Existing sessions keep working; fresh terminals run on the local provider WITHOUT daemon persistence until you restart the daemon (Settings → Terminal → Manage sessions).'
     )
     try {
       return await preserveDaemon('degraded-new-pty-fallback')

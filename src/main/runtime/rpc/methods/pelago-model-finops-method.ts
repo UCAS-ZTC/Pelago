@@ -125,6 +125,7 @@ export const PELAGO_MODEL_FINOPS_METHOD = defineMethod({
         : undefined
       const rawSummary = await ledger.summarizeUsage({
         windowDays: params.windowDays ?? 7,
+        ...(params.sinceMs === undefined ? {} : { sinceMs: params.sinceMs }),
         ...(scopedBot ? { botId: scopedBot.id } : {}),
         ...(deptId ? { deptId, departments, memberBotIds: deptMemberBotIds } : {}),
         ...(usageScope && usageScope !== 'all' ? { scope: usageScope } : {}),

@@ -125,7 +125,7 @@ async function assertNotManagedServerHost(targetId: string): Promise<void> {
 
 function managedServerHostRemovalError(): Error {
   return new Error(
-    'Pelago runs on this host. Use Stop… under Settings › Pelago on your SSH hosts to stop it and remove it from the host first, or Forget… there if the host is gone.'
+    'Pelago runs on this host. Use Stop… under Settings › Remote Pelago Servers › Pelago on your SSH hosts to stop it and remove it from the host first, or Forget… there if the host is gone.'
   )
 }
 

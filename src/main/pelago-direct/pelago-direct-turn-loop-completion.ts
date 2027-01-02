@@ -5,7 +5,7 @@ import {
 } from '../../shared/agent-session/lifecycle/empty-answer-guard'
 import type { ModelFabricSelectionRef } from '../../shared/model-fabric/model-fabric-identifiers'
 import type { PelagoRoutableTier } from '../../shared/ztc-bots/pelago-model-registry-schema'
-import type { ModelFabricIrMessage } from '../model-fabric/model-fabric-ir-types'
+import type { ModelFabricIrMessage, ModelFabricIrPart } from '../model-fabric/model-fabric-ir-types'
 import { scrubDirectToolText } from './pelago-direct-output-sanitizer'
 import type { DirectStreamIterationResult } from './pelago-direct-stream-iteration'
 import type { PelagoDirectTurnParams } from './pelago-direct-turn-loop-helpers'
@@ -120,4 +120,22 @@ export function evaluateZeroBodyCompletion(input: {
     return { action: 'retry', reasoningOnlyRetries: reasoningOnlyRetries + 1 }
   }
   return { action: 'fail', errorMessage: decision.errorText }
+}
+
+/** A report to a colleague is the last word of a turn. Asked once more, the model only tells an empty chat that it has
+ *  reported, and that costs as much as any other step. */
+export function reportEndsTurn(
+  params: PelagoDirectTurnParams,
+  call: { name: string } | undefined,
+  result: ModelFabricIrPart | undefined
+): boolean {
+  return (
+    call?.name === 'delegation_report' &&
+    result?.kind === 'tool_result' &&
+    !result.isError &&
+    /"turnEnds":\s*true/.test(result.text) &&
+    !params.backgroundJobs?.getRunningSummaryForModelContext() &&
+    // Last, because it closes the turn for messages: one that came in just now is still read.
+    (params.steering?.trySealIfEmpty() ?? true)
+  )
 }

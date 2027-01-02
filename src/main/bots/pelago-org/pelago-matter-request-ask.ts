@@ -33,7 +33,7 @@ import {
 } from './pelago-matter-request-grants'
 import { matterRequestHardFloorRefusal } from './pelago-matter-request-safety'
 import { verifyMatterRequestTarget } from './pelago-matter-request-verify'
-import { scheduledTaskOfChat } from './pelago-unattended-work'
+import { unattendedWorkOfChat } from '../pelago-duty/pelago-work-turn'
 
 export type MatterRequestAsker = {
   bot: Bot
@@ -55,19 +55,6 @@ function normalizeKind(raw: string): PelagoMatterRequestKind {
     return cleaned
   }
   throw new InvalidArgumentError('kind must be "skip-step" or "use-tool".')
-}
-
-/** Unreadable run records leave the request with the owner. */
-function readScheduledTask(
-  runtime: OrcaRuntimeService,
-  sessionId: string,
-  botId: string
-): string | null {
-  try {
-    return scheduledTaskOfChat(runtime, sessionId, botId)
-  } catch {
-    return null
-  }
 }
 
 export async function requestMatterApprovalForEmployee(
@@ -134,7 +121,7 @@ export async function requestMatterApprovalForEmployee(
   const cleanWhy = scrubDirectToolText(why, secrets).slice(0, 400)
   const scheduledTask = verified.delegationId
     ? null
-    : readScheduledTask(runtime, mainSessionId, asker.bot.id)
+    : await unattendedWorkOfChat(runtime, mainSessionId, asker.bot.id)
   const payload: PelagoMatterRequestPayload = {
     kind: 'matter_request',
     requestKind: kind,

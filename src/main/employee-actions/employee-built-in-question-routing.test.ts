@@ -288,6 +288,7 @@ describe('Built-in ask-user interception across all 3 engines (Item 11)', () => 
       })
       const convBySession = new Map<string, { location: { workspaceId: string } }>([
         ['chat-dev', { location: { workspaceId: folderWorkspaceKey('fw-dev') } }],
+        ['chat-chief', { location: { workspaceId: folderWorkspaceKey('fw-chief') } }],
         [del.assigneeSessionId!, { location: { workspaceId: folderWorkspaceKey('fw-dev') } }]
       ])
       setStructuredAgentSessionHost({
@@ -309,6 +310,7 @@ describe('Built-in ask-user interception across all 3 engines (Item 11)', () => 
         },
         pelagoOrg: {
           findActiveDelegationForSession: async (sid: string) => store.findActiveDelegationBySession(sid),
+          listDelegations: async (filter: Parameters<PelagoOrgStore['listDelegations']>[0]) => store.listDelegations(filter),
           getDelegationQuestion: async (qid: string) => store.getDelegationQuestion(qid),
           supervisor
         },
@@ -325,6 +327,17 @@ describe('Built-in ask-user interception across all 3 engines (Item 11)', () => 
         question: 'Can I format as PDF?'
       })
       expect(ownRes).toEqual({ handled: false })
+
+      // A card in the chief's chat would hold back what Dev hands in meanwhile; once Dev is done, a card is fine again.
+      const ofChief = { sessionId: 'chat-chief', question: 'Which budget?', options: ['800', '950'] }
+      expect(await routeBuiltInEmployeeQuestion(runtime, ofChief)).toMatchObject({
+        handled: true,
+        kind: 'refused',
+        message: expect.stringContaining('in your message')
+      })
+      store.updateDelegation(del.delegationId, { status: 'submitted' })
+      expect(await routeBuiltInEmployeeQuestion(runtime, ofChief)).toEqual({ handled: false })
+      store.updateDelegation(del.delegationId, { status: 'in_progress' })
 
       // Delegation session (`del.assigneeSessionId`) IS intercepted, asks Chief, and resolves in-turn when Chief answers!
       const beforeDeliveries = delivered.length

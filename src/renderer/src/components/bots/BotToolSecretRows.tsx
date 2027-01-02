@@ -206,7 +206,7 @@ export function BotToolSecretRows({
                         <p className="py-1.5 text-3xs text-muted-foreground">
                           {t(
                             'pelago.vault.pickerEmpty',
-                            'No proxy-enabled vault credentials yet. Enable Controlled Execution Proxy in Company -> Credential Archive.'
+                            'No proxy-enabled vault credentials yet. Enable Controlled Execution Proxy in Shared Brain → Tools and keys.'
                           )}
                         </p>
                       ) : (

@@ -35,6 +35,7 @@ import {
   askUpwardForPipelineStep,
   questionTargetDisplayName
 } from './pelago-delegation-question-subflows'
+import { noteTurnAsks } from './pelago-delegation-answer-behind-turn'
 import type { PelagoSupervisorDeps } from './pelago-delegation-supervisor-types'
 import { RECOVERABLE_DELEGATION_STATUSES } from './pelago-delegation-wake'
 
@@ -88,7 +89,7 @@ export async function askDelegationQuestion(
   const safeOptions = cleanQuestionOptions(input.options, scrub)
   const callerAgent = input.callerBot?.agent ?? 'pelago-direct'
 
-  const approvalHint = detectApprovalRequestInQuestion(safeQuestion, callerAgent)
+  const approvalHint = detectApprovalRequestInQuestion(safeQuestion, callerAgent, input.callerSessionId)
   if (input.callerBot && input.callerSessionId && deps.checkBlockedApprovalForQuestion) {
     const blocked = await deps
       .checkBlockedApprovalForQuestion({
@@ -117,6 +118,9 @@ export async function askDelegationQuestion(
     })
   }
 
+  if (input.callerSessionId) {
+    noteTurnAsks(input.callerSessionId)
+  }
   let targetDelegation: PelagoDelegationRecord | null = null
   if (input.delegationId) {
     targetDelegation = await store.getDelegation(input.delegationId)
@@ -192,7 +196,7 @@ export async function askDelegationQuestion(
     )
     if (isScheduled) {
       const how =
-        callsPelagoTools(callerAgent)
+        callsPelagoTools(callerAgent, input.callerSessionId)
           ? 'call `run_result` with `result: "needs-owner"` and a short `summary`'
           : `run \`${BOT_ORCA_CLI} bot run-result --result needs-owner --summary "<what needs the owner>"\``
       return {

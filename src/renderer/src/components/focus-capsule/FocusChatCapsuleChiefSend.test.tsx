@@ -82,7 +82,10 @@ describe('focus capsule message to the Chief of Staff', () => {
   it('closes and clears after the message is taken', async () => {
     sendFromCapsule('Plan the week')
     await waitFor(() =>
-      expect(mocks.openBotHomeTab).toHaveBeenCalledWith(chief, { send: 'Plan the week' })
+      expect(mocks.openBotHomeTab).toHaveBeenCalledWith(chief, {
+        send: 'Plan the week',
+        ownWords: true
+      })
     )
     expect(screen.queryByRole('textbox')).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: 'Ask AI...' }))

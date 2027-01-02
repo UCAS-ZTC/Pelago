@@ -1,4 +1,8 @@
 // Shared contracts for the global automation emergency stop switch and held-work resume flow.
+import type { MatterStopItem } from '../ztc-bots/pelago-matter-stop-contract'
+
+/** Stands on everything the stop ended when nobody gave a reason; people read it in their language. */
+export const EMERGENCY_STOP_REASON = 'Stopped because all automatic runs were stopped.'
 
 export const EMERGENCY_STOP_DEFERRED_REASON_PREFIX = 'emergencyStop'
 export const EMERGENCY_STOP_EVENT_REASON = 'emergencyStop'
@@ -13,8 +17,21 @@ export type EmergencyStopActorKind = 'owner' | 'bot'
 export type EmergencyStopHeldItemSummary = {
   id: string
   kind: 'event' | 'ztc_event' | 'once'
+  /** The rule or the scheduled task that will run for it. */
   title: string
+  /** When it happened, or when a reminder was due. */
   occurredAt: number
+  /** What happened, from the event's own record. */
+  about?: HeldEventFacts
+}
+
+export type HeldEventFacts = {
+  /** One of Pelago's own events, which a rule waits for; without it, something from a connected service. */
+  type?: string
+  who?: string
+  /** The task, scheduled task, workflow or message it is about. */
+  what?: string
+  error?: string
 }
 
 export type AutomationEmergencyStopState = {
@@ -40,6 +57,8 @@ export type AutomationEmergencyStopStatusResponse = AutomationEmergencyStopState
   heldEventsCount: number
   heldOnceCount: number
   heldItems: EmergencyStopHeldItemSummary[]
+  /** Something the owner started by hand is at work; stopping everything automatic leaves it alone. */
+  ownRunsGoOn?: boolean
 }
 
 export type AutomationEmergencyStopSetResult =
@@ -53,7 +72,11 @@ export type AutomationEmergencyStopSetResult =
         pipelines: number
         lookAround: number
         tidyUp: number
+        /** Tasks that were handed on from them, at every depth. */
+        tasks: number
       }
+      /** What the stop could not end, by name. */
+      stillRunning?: MatterStopItem[]
       resumeSummary?: {
         mode: EmergencyStopResumeMode
         heldCount: number

@@ -314,6 +314,6 @@ export function resolveModelRoute(
     }
   }
   throw new InvalidArgumentError(
-    `No authorized, healthy model is available within tier ceiling "${effectiveCeiling}"${request.budgetHardLocked ? ' (budget locked to economy)' : ''}. Check Model Routing Center -> Model Tiers & Routing.`
+    `No authorized, healthy model is available within tier ceiling "${effectiveCeiling}"${request.budgetHardLocked ? ' (budget locked to economy)' : ''}. Check the model levels in Model Routing Center.`
   )
 }

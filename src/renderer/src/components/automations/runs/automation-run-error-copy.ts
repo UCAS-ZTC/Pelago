@@ -1,5 +1,5 @@
 import { classifyProviderError } from '@/components/native-chat/messages/diagnostics/provider-error-classification'
-import { formatLocalizedDelegationNote } from '@/components/pelago-org/pelago-delegation-localized-messages'
+import { plainFailureReason } from '@/components/pelago-org/pelago-failure-reason'
 import { translate } from '@/i18n/i18n'
 import {
   AUTOMATION_RUN_FAILURE_COPY as EN,
@@ -248,7 +248,7 @@ function blockedAgentText(reason: string, agentLabel: string | undefined): strin
 function modelServiceErrorText(error: string): string {
   const status = MODEL_SERVICE_ERROR.exec(error)
   const headline = status ? classifyProviderError(error, translate)?.headline : null
-  return headline ? `${headline} (HTTP ${status?.[1]})` : formatLocalizedDelegationNote(translate, error)
+  return headline ? `${headline} (HTTP ${status?.[1]})` : plainFailureReason(translate, error).text
 }
 
 /** Old records and older hosts omit the code; newer hosts may send unknown codes. Both show `error`. */
@@ -265,4 +265,16 @@ export function automationRunErrorText(
     return blocked ? blockedAgentText(blocked[1], agentLabel) : modelServiceErrorText(run.error)
   }
   return COPY[run.errorCode](run.errorParams) ?? run.error
+}
+
+/** What was recorded, where the text above only says it in plain words. */
+export function automationRunErrorOriginal(
+  run: Pick<AutomationRun, 'error'> & Partial<Pick<AutomationRun, 'errorCode'>>
+): string | null {
+  return run.error === null ||
+    isAutomationRunFailureCode(run.errorCode) ||
+    BLOCKED_AGENT_ERROR.test(run.error) ||
+    MODEL_SERVICE_ERROR.test(run.error)
+    ? null
+    : plainFailureReason(translate, run.error).original
 }

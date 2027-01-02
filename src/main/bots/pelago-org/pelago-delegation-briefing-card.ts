@@ -6,6 +6,10 @@ import {
   type PelagoDelegationRecord,
   type PelagoDelegationStatus
 } from '../../../shared/ztc-bots/pelago-delegation-contract'
+import { isDelegationToResume } from '../../../shared/ztc-bots/pelago-delegation-in-progress'
+import { claimsMarkOfResult } from '../../../shared/ztc-bots/pelago-claims-mark'
+import type { PelagoGovernanceProposalRecord } from '../../../shared/ztc-bots/pelago-governance-contract'
+import { MAX_OWNER_PROPOSALS } from '../../../shared/ztc-bots/pelago-owner-waiting-contract'
 import { PELAGO_MAX_DELEGATION_DEPTH } from '../../../shared/ztc-bots/pelago-org-schema'
 import type { PelagoVerifiedArtifactSummary } from '../../../shared/ztc-bots/pelago-verified-artifact-contract'
 import type { ZtcCardStatus } from '../../../shared/ztc-cards/ztc-card-types'
@@ -37,6 +41,9 @@ import {
   readRecentSessionToolActivity
 } from './pelago-delegation-live-progress'
 import type { PelagoOrgRemote } from './pelago-org-ops'
+import { openProposalByTask, ownerWaitsBelow } from './pelago-owner-waits-below'
+import { progressToResume } from './pelago-delegation-resume-progress'
+import type { TasksToResume } from './pelago-tasks-to-resume'
 
 const briefingCardLocks = new Map<string, Promise<void>>()
 
@@ -55,11 +62,14 @@ const isReworkingRoot = (root: PelagoDelegationRecord): boolean =>
   root.status === 'rejected' || (root.status === 'in_progress' && root.revisionCount > 0)
 
 function cardStatusForDelegation(root: PelagoDelegationRecord, verdict?: string): ZtcCardStatus {
+  if (isDelegationToResume(root)) {
+    return 'warn'
+  }
   if (root.status === 'assigned' || root.status === 'in_progress' || root.status === 'rejected') {
     return 'running'
   }
   if (root.status === 'submitted') {
-    return verdict === 'partial' || verdict === 'ungrounded' ? 'warn' : 'ok'
+    return verdict === 'partial' || verdict === 'ungrounded' || claimsMarkOfResult(root.resultJson) ? 'warn' : 'ok'
   }
   if (root.status === 'accepted') {
     return 'ok'
@@ -160,6 +170,14 @@ async function buildBriefingCardInput(
   }
 }
 
+async function readOpenProposals(store: PelagoOrgRemote): Promise<PelagoGovernanceProposalRecord[]> {
+  const [managers, owners] = await Promise.all([
+    store.listManagerProposals(),
+    store.listOwnerProposals(MAX_OWNER_PROPOSALS)
+  ])
+  return [...managers, ...owners]
+}
+
 async function resolveOwnerRootDelegation(
   store: PelagoOrgRemote,
   delegation: PelagoDelegationRecord
@@ -185,6 +203,7 @@ export async function syncOwnerDelegationBriefingCard(
     removeCard?: (ownerBotId: string, cardId: string) => Promise<unknown>
     uiLanguage?: string | null
     readUiLanguage?: () => string | undefined
+    readTasksToResume?: () => Promise<TasksToResume>
     collectVaultSecrets?: () => Promise<readonly string[]>
     getArtifactSummaries?: (
       artifactIds: readonly string[]
@@ -205,15 +224,18 @@ export async function syncOwnerDelegationBriefingCard(
       await deps.removeCard?.(freshRoot.assigneeBotId, cardId).catch(() => undefined)
       return
     }
-    const [descendants, vaultSecrets, openQuestions] = await Promise.all([
+    const [descendants, vaultSecrets, openQuestions, openProposals, toResume] = await Promise.all([
       collectDescendantDelegations(deps.store, freshRoot.delegationId),
       deps.collectVaultSecrets ? deps.collectVaultSecrets().catch(() => []) : Promise.resolve([]),
       deps.store.listDelegationQuestions
         ? deps.store
             .listDelegationQuestions({ openOnly: true, direction: 'upward', limit: 100 })
             .catch(() => [])
-        : Promise.resolve([])
+        : Promise.resolve([]),
+      readOpenProposals(deps.store).catch(() => []),
+      deps.readTasksToResume?.()
     ])
+    const proposalByDel = openProposalByTask(openProposals)
     const botNameById = new Map(liveBots.map((bot) => [bot.id, bot.name]))
     const qByDel = new Map(
       openQuestions.filter((q) => Boolean(q.delegationId)).map((q) => [q.delegationId!, q])
@@ -221,28 +243,36 @@ export async function syncOwnerDelegationBriefingCard(
     const resolvedLocale = resolveBriefingLocale(
       resolveActiveOrgPreambleLocale(deps.readUiLanguage?.() ?? deps.uiLanguage ?? undefined)
     )
+    const waitsBelow = ownerWaitsBelow(
+      { tasks: [freshRoot, ...descendants], questions: openQuestions, proposals: openProposals },
+      botNameById,
+      resolvedLocale
+    )
     const now = Date.now()
     const scrub = (s: string) => scrubDirectToolText(s, vaultSecrets)
     const withProgress = async (entry: PelagoDelegationRecord): Promise<PelagoDelegationRecord> => {
       const openQ = qByDel.get(entry.delegationId) ?? null
+      const pendingProposal = proposalByDel.get(entry.delegationId) ?? null
       const isActive =
         entry.status === 'assigned' || entry.status === 'in_progress' || entry.status === 'rejected'
       const toolActivity =
-        !openQ && isActive
+        !openQ && !pendingProposal && isActive
           ? await readRecentSessionToolActivity(entry.assigneeSessionId, resolvedLocale)
           : null
       return {
         ...entry,
-        liveProgress: computeDelegationLiveProgress({
+        liveProgress: progressToResume(computeDelegationLiveProgress({
           delegation: entry,
           botNameById,
           openUpwardQuestion: openQ,
+          pendingProposal,
           openChildren: descendants.filter((c) => c.parentDelegationId === entry.delegationId),
+          ownerWaitBelow: waitsBelow.get(entry.delegationId),
           toolActivity,
           scrub,
           locale: resolvedLocale,
           now
-        })
+        }), toResume?.get(entry.delegationId), botNameById, resolvedLocale)
       }
     }
     const [enrichedRoot, enrichedDescendants] = await Promise.all([

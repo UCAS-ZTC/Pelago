@@ -92,31 +92,37 @@ export function matchUseToolCandidates(
 export function formatMatterRequestCommand(
   botAgent: Bot['agent'],
   kind: 'use-tool' | 'skip-step',
-  requestName: string
+  requestName: string,
+  sessionId?: string
 ): string {
   const safeName = requestName.replace(/["\r\n]/g, ' ').trim()
-  if (callsPelagoTools(botAgent)) {
+  if (callsPelagoTools(botAgent, sessionId)) {
     return `approval_request({ kind: "${kind}", what: "${safeName}", why: "<brief reason>" })`
   }
   return `pelago bot approval request --kind ${kind} --what "${safeName}" --why "<brief reason>"`
 }
 
-export function formatUseToolRequestCommand(botAgent: Bot['agent'], requestName: string): string {
-  return formatMatterRequestCommand(botAgent, 'use-tool', requestName)
+export function formatUseToolRequestCommand(
+  botAgent: Bot['agent'],
+  requestName: string,
+  sessionId?: string
+): string {
+  return formatMatterRequestCommand(botAgent, 'use-tool', requestName, sessionId)
 }
 
 /** Formats a disambiguation refusal listing all matched tools without guessing. */
 export function formatAmbiguousToolRefusal(
   what: string,
   botAgent: Bot['agent'],
-  matches: readonly UseToolCandidate[]
+  matches: readonly UseToolCandidate[],
+  sessionId?: string
 ): string {
   const lines = matches
     .filter((m) => m.listableWhenUnknown || m.blocked)
     .map((m) => {
       const label = m.listableWhenUnknown ? m.requestName : m.displayTarget
       const status = m.blocked ? 'blocked' : 'already allowed'
-      return `- ${label} (${status}): ${formatUseToolRequestCommand(botAgent, m.requestName)}`
+      return `- ${label} (${status}): ${formatUseToolRequestCommand(botAgent, m.requestName, sessionId)}`
     })
   return [
     `Your request "${what}" matches multiple tools, so no approval sheet was created. Pick one and re-run:`,
@@ -128,14 +134,15 @@ export function formatAmbiguousToolRefusal(
 export function formatUnrecognizedToolRefusal(
   what: string,
   botAgent: Bot['agent'],
-  candidates: readonly UseToolCandidate[]
+  candidates: readonly UseToolCandidate[],
+  sessionId?: string
 ): string {
   const blockedListable = candidates.filter((c) => c.blocked && c.listableWhenUnknown)
   if (blockedListable.length === 0) {
     return `No blocked tool matching "${what}" was found, and no general tool is currently blocked for you. If a specific saved service or server was blocked by name, pass its exact name.`
   }
   const lines = blockedListable.map(
-    (c) => `- ${c.requestName} (${c.displayTarget}): ${formatUseToolRequestCommand(botAgent, c.requestName)}`
+    (c) => `- ${c.requestName} (${c.displayTarget}): ${formatUseToolRequestCommand(botAgent, c.requestName, sessionId)}`
   )
   return [
     `Could not match "${what}" to a blocked tool. Tools currently blocked for you that you can request:`,

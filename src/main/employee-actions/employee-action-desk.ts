@@ -50,6 +50,8 @@ import {
 import { isEntranceCall, isUselessWait, WAIT_COMMAND_REFUSAL } from './employee-entrance-calls'
 import { sharedFilesOf } from './employee-shared-file-guard'
 import { isRepeatOfTurn } from './employee-repeats'
+import { noteOwnServer, ownPageVerdicts } from './employee-own-pages'
+import { typedStartRefusal } from './employee-typed-programs'
 import { wasGivenBefore, withApprovalMeta, withInstalledTools } from './employee-standing-yes'
 import type { EmployeeSession } from './employee-tool-context'
 
@@ -180,12 +182,9 @@ export function createEmployeeActionDesk(ports: EmployeeActionDeskPorts): Employ
     if (!(await ports.actsForOwner(request.sessionId, request.turnId))) {
       return IN_CHAT
     }
-    if (employee.bot.paused) {
-      return refuse(PAUSED_EMPLOYEE_TOOL_REASON)
-    }
-    if (isRepeatOfTurn(request)) {
-      return refuse(REPEAT_REFUSAL)
-    }
+    if (employee.bot.paused) { return refuse(PAUSED_EMPLOYEE_TOOL_REASON) }
+    const turnedBack = typedStartRefusal(request) ?? (isRepeatOfTurn(request) ? REPEAT_REFUSAL : null)
+    if (turnedBack) { return refuse(turnedBack) }
     const ctx = await ports.context(employee, request)
     const governancePolicy =
       (await ctx.pelagoDirectCollab?.readGovernancePolicy().catch(() => null)) ?? 'approval'
@@ -202,7 +201,7 @@ export function createEmployeeActionDesk(ports: EmployeeActionDeskPorts): Employ
       governancePolicy,
       isIsolatedStep: employee.isIsolatedStep
     }
-    const judged = await resolveGitContentVerdicts(
+    const judged = (await ownPageVerdicts(action, employee, governancePolicy)) ?? await resolveGitContentVerdicts(
       judgeEmployeeAction(action, {
         ...actionScope,
         isAutomationTrial: isTrial,
@@ -300,7 +299,7 @@ export function createEmployeeActionDesk(ports: EmployeeActionDeskPorts): Employ
 
   return {
     covers: (sessionId) => ports.employeeOf(sessionId) !== null,
-    answer,
+    answer: async (request) => noteOwnServer(await answer(request), request, ports.employeeOf(request.sessionId)),
     toolServerFailed: (server) => void noteServerNotStarted(server),
     ended: (result) => {
       if (atEntrance(result.sessionId, result.action)) {
@@ -310,6 +309,7 @@ export function createEmployeeActionDesk(ports: EmployeeActionDeskPorts): Employ
       noteToolUses(result)
       record.ended(result)
     },
+    typed: record.typed,
     ...(ports.readScope ? { readScope: ports.readScope } : {}),
     ...(ports.askDelegator ? { askDelegator: ports.askDelegator } : {})
   }

@@ -6,7 +6,7 @@ export const DELEGATION_ASK_CARD = {
   group: 'collab' as const,
   model: {
     description:
-      'Ask whoever assigned your active task or workflow step a clarifying question (task stays in progress while waiting; finish unaffected parts first, then pause). Can also forward an open question upward via `question_id`, or ask a follow-up on a task you issued via `delegation_id`.',
+      'Ask whoever gave you the active task or workflow step (it stays open; finish what does not depend on the answer first, then pause). `question_id` passes an open question upward; `delegation_id` asks about a task you issued.',
     compactDescription:
       'Ask whoever gave you this task when something is missing or unclear; never hand in a guess or a placeholder.',
     inputSchema: {
@@ -18,18 +18,18 @@ export const DELEGATION_ASK_CARD = {
         },
         options: {
           type: 'array',
-          description: 'Optional short choices (up to 6) to make answering faster.',
+          description: 'Optional short choices (up to 6).',
           items: { type: 'string' }
         },
         delegation_id: {
           type: 'string',
           description:
-            'Optional delegation ID (`D-...`). Omit for your active task/workflow step, or pass a task you issued to check in without interrupting it.'
+            'Optional: a task you issued (`D-...`), to check in without interrupting it. Omit for your own task or step.'
         },
         question_id: {
           type: 'string',
           description:
-            'Optional open question ID (`Q-...`) currently waiting on you, to pass it upward to your own delegator.'
+            'Optional: an open question (`Q-...`) that waits on you, to pass it upward.'
         }
       },
       required: ['question']

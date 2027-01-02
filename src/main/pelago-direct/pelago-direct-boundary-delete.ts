@@ -11,6 +11,15 @@ const DELETE_PROGS = new Set([
   'rm', 'rmdir', 'del', 'remove-item', 'rimraf', 'shred', 'unlink', 'rd', 'ri', 'erase', 'clear-content'
 ])
 
+/** `-ErrorAction SilentlyContinue`: only these words are its value; whatever else stands there is taken for a file. */
+const ON_ERROR_RE = /^-(?:erroraction|ea|warningaction|wa)$/i
+const ON_ERROR_VALUE_RE = /^(?:silentlycontinue|ignore|continue|stop)$/i
+
+/** `'a.txt','b.txt'` reaches the reader as one word: a list when it has folders in it or each part is a file name. */
+export const isNameList = (word: string): boolean =>
+  word.includes(',') &&
+  (word.endsWith(',') || /[\\/]/.test(word) || word.split(',').every((part) => /^[^\s,][^,]*\.\w{1,8}$/.test(part)))
+
 /** Parses concrete delete targets from shell commands; wildcards, dynamic vars, or identity files stay standalone. */
 export function parseDeleteCommandTarget(
   cmd: ShellCommand,
@@ -71,7 +80,7 @@ export function parseDeleteCommandTarget(
       return
     }
     // Split comma-joined paths (`'a','b'` -> `a,b`) when no spaces separate them.
-    if (cleaned.includes(',') && /[\\/]/.test(cleaned)) {
+    if (isNameList(cleaned)) {
       for (const piece of cleaned.split(',')) {
         const part = piece.trim()
         if (part) {
@@ -85,6 +94,10 @@ export function parseDeleteCommandTarget(
   const paths: string[] = []
   for (let i = 0; i < cmd.args.length; i += 1) {
     const arg = cmd.args[i]!
+    if (ON_ERROR_RE.test(arg) && ON_ERROR_VALUE_RE.test(cmd.args[i + 1] ?? '')) {
+      i += 1
+      continue
+    }
     if (/^-(?:path|literalpath)$/i.test(arg) && cmd.args[i + 1]) {
       let j = i + 1
       while (j < cmd.args.length) {

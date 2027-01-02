@@ -11,6 +11,7 @@ import {
 } from '@/components/ui/select'
 import { Switch } from '@/components/ui/switch'
 import { useTranslate } from '@/i18n/use-translate'
+import { openModelRoutingCenter } from '@/components/settings/navigation/open-model-routing-center'
 import { useAppStore } from '@/store'
 import type { ImBridgeSnapshot } from '../../../../shared/im-bridge/im-bridge-schemas'
 import type { UpdateImVoiceInput } from './pelago-im-bridge-client'
@@ -55,9 +56,9 @@ export function PelagoImVoiceSettingsCard({
     return t('pelago.imBridge.voice.sourceSpeechProvider', 'Desktop Speech Provider')
   }
 
-  const openSettingsPane = (pane: 'voice' | 'models') => {
+  const openVoiceSettings = () => {
     const store = useAppStore.getState()
-    store.openSettingsTarget({ pane, repoId: null })
+    store.openSettingsTarget({ pane: 'voice', repoId: null })
     store.openSettingsPage()
   }
 
@@ -171,7 +172,7 @@ export function PelagoImVoiceSettingsCard({
               type="button"
               size="xs"
               variant="outline"
-              onClick={() => openSettingsPane('voice')}
+              onClick={openVoiceSettings}
             >
               <Mic className="size-3" aria-hidden />
               <span>{t('pelago.imBridge.voice.openVoiceSettings', 'Open Voice Settings')}</span>
@@ -180,7 +181,7 @@ export function PelagoImVoiceSettingsCard({
               type="button"
               size="xs"
               variant="outline"
-              onClick={() => openSettingsPane('models')}
+              onClick={openModelRoutingCenter}
             >
               <SlidersHorizontal className="size-3" aria-hidden />
               <span>

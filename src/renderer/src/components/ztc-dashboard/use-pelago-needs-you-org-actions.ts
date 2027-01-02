@@ -31,7 +31,7 @@ export function usePelagoNeedsYouOrgActions({
   onRefreshOrg
 }: {
   hostId: ExecutionHostId
-  orgState: PelagoOrgStateSnapshot | null
+  orgState: Pick<PelagoOrgStateSnapshot, 'pendingProposals'> | null
   target: PelagoOrgRpcTarget
   onRefreshOrg: () => Promise<void>
 }) {

@@ -60,7 +60,16 @@ async function stillRunning(
   threadId: string,
   timeoutMs: number
 ): Promise<Set<string>> {
-  const running = new Set<string>()
+  return new Set((await listTerminals(rpc, threadId, timeoutMs)).keys())
+}
+
+/** By process, with the command it belongs to. */
+async function listTerminals(
+  rpc: CodexTerminalRpc,
+  threadId: string,
+  timeoutMs: number
+): Promise<Map<string, string | null>> {
+  const running = new Map<string, string | null>()
   let cursor: string | null = null
   for (let page = 0; page < MAX_LIST_PAGES; page++) {
     const reply = readRecord(
@@ -71,9 +80,9 @@ async function stillRunning(
       )
     )
     for (const terminal of Array.isArray(reply.data) ? reply.data : []) {
-      const processId = readRecord(terminal).processId
+      const { processId, itemId } = readRecord(terminal)
       if (typeof processId === 'string') {
-        running.add(processId)
+        running.set(processId, typeof itemId === 'string' ? itemId : null)
       }
     }
     cursor = typeof reply.nextCursor === 'string' ? reply.nextCursor : null
@@ -82,6 +91,25 @@ async function stillRunning(
     }
   }
   throw new Error('codex app-server listed more background terminals than Orca reads')
+}
+
+/** The processes of these commands, as Codex lists them. */
+export async function terminalsOfCodexCommands(
+  rpc: CodexTerminalRpc,
+  commands: readonly { threadId: string; itemId: string }[],
+  timeoutMs: number | undefined
+): Promise<CodexBackgroundTerminal[]> {
+  const found: CodexBackgroundTerminal[] = []
+  for (const threadId of new Set(commands.map((command) => command.threadId))) {
+    const running = await listTerminals(rpc, threadId, boundedTimeout(timeoutMs))
+    const wanted = new Set(commands.filter((command) => command.threadId === threadId).map(({ itemId }) => itemId))
+    for (const [processId, itemId] of running) {
+      if (itemId !== null && wanted.has(itemId)) {
+        found.push({ threadId, processId })
+      }
+    }
+  }
+  return found
 }
 
 /** Every background terminal a thread still runs; none once the thread is unloaded (which ends

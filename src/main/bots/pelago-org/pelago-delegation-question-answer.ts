@@ -19,6 +19,7 @@ import {
 import { withdrawQuestionWakesForHops } from './pelago-delegation-question-routing'
 import { untrackOpenPipelineQuestionForSession } from './pelago-delegation-question-session-state'
 import { resolveDelegationQuestionWaiter } from './pelago-delegation-question-waiters'
+import { keepOwnerAnswer } from './pelago-order-origin'
 import type { PelagoSupervisorDeps } from './pelago-delegation-supervisor-types'
 import { RECOVERABLE_DELEGATION_STATUSES } from './pelago-delegation-wake'
 
@@ -256,9 +257,7 @@ export async function answerDelegationQuestion(
   if (!answered) {
     const latest = (await store.getDelegationQuestion(question.questionId)) ?? question
     const alreadyAnswered = latest.status === 'answered'
-    const answeredByName = alreadyAnswered
-      ? resolveQuestionAnswererName(bots, latest.answeredByBotId)
-      : null
+    const answeredByName = alreadyAnswered ? resolveQuestionAnswererName(bots, latest.answeredByBotId) : null
     return {
       ok: false,
       taskEnded: latest.status === 'canceled' || latest.status === 'closed',
@@ -278,6 +277,7 @@ export async function answerDelegationQuestion(
   await withdrawQuestionWakesForHops(deps, question, bots)
 
   if (answered.direction === 'upward' && delegation) {
+    await keepOwnerAnswer(deps, delegation, answered)
     const resumed = await finalizeDelegationWaitWindowIfIdle(
       deps,
       delegation,

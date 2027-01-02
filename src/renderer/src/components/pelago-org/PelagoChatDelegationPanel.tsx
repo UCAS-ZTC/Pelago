@@ -6,9 +6,13 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { useTranslate } from '@/i18n/use-translate'
 import type { RuntimeClientTarget } from '../../../../shared/remote-runtime/host-catalog/runtime-client-target'
-import { PELAGO_ACTIVE_DELEGATION_STATUSES } from '../../../../shared/ztc-bots/pelago-delegation-contract'
+import { isDelegationOpen, isDelegationToResume } from '../../../../shared/ztc-bots/pelago-delegation-in-progress'
+import { getRuntimeTargetHostId } from '@/runtime/rpc/targets/runtime-client-target'
+import { openPelagoMatter } from '../pelago-matter/pelago-matter-open'
 import { PelagoDelegationQuestionForm } from './PelagoDelegationQuestionForm'
+import { PelagoResumeButton } from './PelagoResumeButton'
 import { orgBotNames } from './PelagoManagerApprovals'
+import { openDelegationAssigneeSession } from './pelago-delegation-session-open'
 import {
   answerPelagoDelegationQuestionRpc,
   usePelagoOrgState
@@ -22,7 +26,6 @@ import {
   showDelegationQuestionAnswerToast
 } from './pelago-delegation-progress-format'
 
-const ACTIVE_STATUS_SET = new Set<string>(PELAGO_ACTIVE_DELEGATION_STATUSES)
 const INITIAL_VISIBLE_TASKS = 5
 
 export function PelagoChatDelegationPanel({
@@ -47,7 +50,7 @@ export function PelagoChatDelegationPanel({
       (q.originOwnerSessionId === sessionId || q.currentTargetSessionId === sessionId)
   )
   const issuedTasks = (state?.delegations ?? []).filter(
-    (d) => d.issuerSessionId === sessionId && ACTIVE_STATUS_SET.has(d.status)
+    (d) => d.issuerSessionId === sessionId && isDelegationOpen(d)
   )
 
   // Avoid showing the same task twice: exclude delegations already shown in an expanded question or approval card.
@@ -95,12 +98,16 @@ export function PelagoChatDelegationPanel({
     (d) =>
       shownInQuestionIds.has(d.delegationId) || d.liveProgress?.waitingOnKind === 'owner_answer'
   ).length
-  const workingCount = Math.max(0, issuedTasks.length - waitingForAnswerCount)
+  const toResumeCount = issuedTasks.filter((d) => !shownInQuestionIds.has(d.delegationId) && isDelegationToResume(d)).length
+  const workingCount = Math.max(0, issuedTasks.length - waitingForAnswerCount - toResumeCount)
   const summaryParts = [
     waitingForAnswerCount > 0
       ? t('pelago.org.delegation.chatSummaryWaiting', '{{count}} waiting for your answer', {
           count: waitingForAnswerCount
         })
+      : null,
+    toResumeCount > 0
+      ? t('pelago.org.delegation.chatSummaryToResume', '{{count}} waiting to resume', { count: toResumeCount })
       : null,
     workingCount > 0
       ? t('pelago.org.delegation.chatSummaryWorking', '{{count}} in progress', {
@@ -110,7 +117,7 @@ export function PelagoChatDelegationPanel({
   ].filter(Boolean)
   const summaryLine = t(
     'pelago.org.delegation.chatSummaryLine',
-    'Handed out {{total}} tasks: {{parts}}',
+    'Assigned {{total}} tasks: {{parts}}',
     {
       total: issuedTasks.length,
       parts: summaryParts.join(', ')
@@ -173,7 +180,7 @@ export function PelagoChatDelegationPanel({
 
       {expandableTasks.length > 0 ? (
         <section
-          aria-label={t('pelago.org.delegation.chatCardsTitle', 'Tasks handed out from this chat')}
+          aria-label={t('pelago.org.delegation.chatCardsTitle', 'Tasks assigned in this chat')}
           data-pelago-chat-task-cards=""
           className="flex flex-col gap-1.5 rounded-lg border border-border/70 bg-muted/20 px-2.5 py-2"
         >
@@ -209,9 +216,22 @@ export function PelagoChatDelegationPanel({
                     className="flex flex-col gap-1 rounded-md border border-border/60 bg-card px-2.5 py-2"
                   >
                     <div className="flex min-w-0 flex-wrap items-center justify-between gap-1.5">
-                      <span className="min-w-0 truncate text-xs font-medium text-foreground">
+                      <button
+                        type="button"
+                        data-pelago-open-matter={task.delegationId}
+                        title={task.title}
+                        onClick={() =>
+                          openPelagoMatter({
+                            hostId: getRuntimeTargetHostId(target),
+                            ref: { kind: 'task', id: task.delegationId },
+                            otherwise: () =>
+                              void openDelegationAssigneeSession({ delegation: task, assigneeName: assignee, target, t })
+                          })
+                        }
+                        className="min-w-0 cursor-pointer truncate rounded-sm text-left text-xs font-medium text-foreground underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                      >
                         {assignee} · {task.title}
-                      </span>
+                      </button>
                       <div className="flex shrink-0 items-center gap-1.5">
                         {waitingLabel ? (
                           <Badge variant="warning">{waitingLabel}</Badge>
@@ -220,6 +240,9 @@ export function PelagoChatDelegationPanel({
                             {t('ztc.org.delegation.status.inProgress', 'In Progress')}
                           </Badge>
                         )}
+                        {isDelegationToResume(task) ? (
+                          <PelagoResumeButton target={target} sessionIds={task.liveProgress?.resumeSessionIds} />
+                        ) : null}
                         {elapsed ? (
                           <span className="inline-flex items-center gap-0.5 text-3xs text-muted-foreground tabular-nums">
                             <Clock className="size-3" aria-hidden />

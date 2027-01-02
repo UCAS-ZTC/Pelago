@@ -165,11 +165,11 @@ describe('the states', () => {
       row({ id: 'm_1', kind: 'tool_server', name: 'Box', where: 'npx box-mcp', addedBy: null, asksFirst: true })
     ])
     const server = line('v_1').textContent
-    for (const text of ['Agent box', 'Server', 'agent@203.0.113.7:22022', 'Web, Data', 'Ada', 'Mei', '3 minutes ago', '12 times in 7 days', 'Does not ask you']) {
+    for (const text of ['Agent box', 'Server', 'agent@203.0.113.7:22022', 'Web, Data', 'Ada', 'Mei', '3 minutes ago', '12 times in 7 days', 'No approval needed']) {
       expect(server).toContain(text)
     }
     const other = line('m_1').textContent
-    for (const text of ['Tool server', 'npx box-mcp', 'You', 'Not used yet', 'Asks you before changes']) {
+    for (const text of ['Tool server', 'npx box-mcp', 'You', 'Not used yet', 'Changes need approval']) {
       expect(other).toContain(text)
     }
   })
@@ -326,7 +326,7 @@ describe('do-not-ask switch and standing permissions link in the tools table', (
     await open([row({ id: 'm_1', kind: 'tool_server', name: 'Box', where: 'npx box-mcp', asksFirst: true })])
     const toggle = within(line('m_1')).getByRole('switch', { name: 'Do not ask me: Box' })
     expect(toggle.getAttribute('aria-checked')).toBe('false')
-    expect(line('m_1').textContent).toContain('Asks you before changes')
+    expect(line('m_1').textContent).toContain('Changes need approval')
 
     fireEvent.click(toggle)
     await waitFor(() =>
@@ -335,12 +335,12 @@ describe('do-not-ask switch and standing permissions link in the tools table', (
       ])
     )
     await waitFor(() => expect(toggle.getAttribute('aria-checked')).toBe('true'))
-    expect(line('m_1').textContent).toContain('Does not ask you')
+    expect(line('m_1').textContent).toContain('No approval needed')
 
     fireEvent.click(toggle)
     await waitFor(() => expect(sent('bots.standing.revoke')).toEqual([{ id: 'sp-box' }]))
     await waitFor(() => expect(toggle.getAttribute('aria-checked')).toBe('false'))
-    expect(line('m_1').textContent).toContain('Asks you before changes')
+    expect(line('m_1').textContent).toContain('Changes need approval')
   })
 
   it('uses the same switch for servers and web services, and links to Allowed without asking', async () => {
@@ -393,7 +393,7 @@ describe('do-not-ask switch and standing permissions link in the tools table', (
         )
       )
 
-      fireEvent.click(screen.getByRole('button', { name: 'See what runs without asking' }))
+      fireEvent.click(screen.getByRole('button', { name: 'See permissions granted' }))
       expect(openPage).toHaveBeenCalledWith('org')
       expect(navHook.result.current).not.toBeNull()
       if (navHook.result.current) {

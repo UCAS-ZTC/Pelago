@@ -1,7 +1,12 @@
 // Block builders (progress, metrics, markdown) for Home Dashboard Executive Briefing Cards.
 import { basename } from 'node:path'
 import type { Bot } from '../../../shared/bot-types'
+import { claimsMarkHostWords, claimsMarkOfResult } from '../../../shared/ztc-bots/pelago-claims-mark'
 import type { PelagoDelegationRecord } from '../../../shared/ztc-bots/pelago-delegation-contract'
+import {
+  delegationReportCorrection,
+  reportCorrectionTime
+} from '../../../shared/ztc-bots/pelago-delegation-correction'
 import { pelagoSystemNoteText } from '../../../shared/ztc-bots/pelago-system-note'
 import type { ZtcCardBlock, ZtcMetricItem } from '../../../shared/ztc-cards/ztc-card-types'
 import {
@@ -146,6 +151,17 @@ export function buildBriefingCardBlocks(args: {
       `${t('**Why it was canceled**: ', '**取消原因**：', '**取消原因**：')}${clampBriefingText(note(root.feedback), 600)}`
     )
   } else if ((root.status === 'submitted' || root.status === 'accepted') && root.summary?.trim()) {
+    const correction = delegationReportCorrection(root)
+    if (correction) {
+      const time = reportCorrectionTime(correction.correctedAt)
+      mdParts.push(
+        `**${t(`Corrected · ${time}`, `已更正 · ${time}`, `已更正 · ${time}`)}**${correction.changeNote ? ` — ${escapeMdInline(scrub(correction.changeNote))}` : ''}`
+      )
+    }
+    const claims = claimsMarkOfResult(root.resultJson)
+    if (claims) {
+      mdParts.push(claimsMarkHostWords(claims, locale).map((words) => `> ${escapeMdInline(scrub(words))}`).join('\n>\n'))
+    }
     mdParts.push(clampBriefingText(note(root.summary), 1_800))
   } else if (
     (root.status === 'failed' || root.status === 'escalated' || root.status === 'stalled') &&
@@ -170,7 +186,13 @@ export function buildBriefingCardBlocks(args: {
               `等${child.liveProgress.waitingOnName ?? '你'}回答`,
               `等${child.liveProgress.waitingOnName ?? '你'}回答`
             )
-          : childStatusLabel(child.status, locale)
+          : child.liveProgress?.source === 'waiting_approval'
+            ? t(
+                `Waiting for ${child.liveProgress.waitingOnName ?? 'your'} approval`,
+                `等${child.liveProgress.waitingOnName ?? '你'}审批`,
+                `等${child.liveProgress.waitingOnName ?? '你'}審批`
+              )
+            : childStatusLabel(child, locale)
       const childNow =
         (child.status === 'assigned' || child.status === 'in_progress' || child.status === 'rejected') &&
         child.liveProgress?.note &&

@@ -94,6 +94,10 @@ function localizeOutsideToolTarget(
     : rawTarget
 }
 
+/** An address of this computer, with or without a port: nothing outside is meant. */
+const isOnThisComputer = (target: string | undefined): boolean =>
+  /^(?:127(?:\.\d{1,3}){3}|localhost|\[?::1\]?)(?::\d+)?$/i.test(target?.trim() ?? '')
+
 export function formatBoundaryCrossing(
   detail: PelagoApprovalBoundaryDetail | null,
   boundary: PelagoApprovalBoundary | null,
@@ -145,6 +149,10 @@ export function formatBoundaryCrossing(
   if (detailKey && target && effective.detail) {
     return t(detailKey, BOUNDARY_SHEET_WORDS[detailKey]![0], { target, detail: effective.detail })
   }
+  if (effective.actionKind === 'web_send' && isOnThisComputer(target)) {
+    const key = 'ztc.org.boundaryCross.webLocalTarget'
+    return t(key, BOUNDARY_SHEET_WORDS[key]![0], { target })
+  }
   const [withKey, withoutKey] = BOUNDARY_ACTION_KEYS[effective.actionKind]
   return target
     ? t(withKey, BOUNDARY_SHEET_WORDS[withKey]![0], { target })
@@ -158,8 +166,9 @@ export function boundaryHeadline(
   t: ApprovalTranslateFn
 ): string | null {
   const boundary = readPelagoApprovalBoundary(payload)
-  const kind = readPelagoApprovalBoundaryDetail(payload)?.actionKind
-  const key = kind && ACTION_HEADLINE_KEYS[kind]
+  const detail = readPelagoApprovalBoundaryDetail(payload)
+  const isLocal = detail?.actionKind === 'web_send' && isOnThisComputer(detail.target)
+  const key = isLocal ? 'ztc.org.boundaryAsk.localProgram' : detail && ACTION_HEADLINE_KEYS[detail.actionKind]
   if (key) {
     return t(key, BOUNDARY_SHEET_WORDS[key]![0], { actor })
   }

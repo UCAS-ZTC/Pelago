@@ -34,7 +34,7 @@ export function PelagoEmployeeStandingLink({
       <span className="flex min-w-0 items-center gap-2">
         <ShieldCheck className="size-3.5 shrink-0 text-primary" aria-hidden />
         <span className="min-w-0 break-words font-medium">
-          {t('pelago.standing.employeeCountLink', '{{count}} allowed without asking', { count })}
+          {t('pelago.standing.employeeCountLink', '{{count}} permissions granted', { count })}
         </span>
       </span>
       <ChevronRight className="size-3.5 shrink-0 text-muted-foreground" aria-hidden />

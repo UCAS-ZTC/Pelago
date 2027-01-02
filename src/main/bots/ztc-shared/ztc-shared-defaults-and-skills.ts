@@ -12,6 +12,7 @@ import {
   type PelagoOrgTerminologyInput
 } from '../../../shared/ztc-bots/pelago-org-terminology'
 import { normalizeWebDomainList } from '../../../shared/ztc-bots/pelago-web-access-policy'
+import { toolEntranceChoice } from '../../../shared/ztc-bots/pelago-tool-entrance-choice'
 import { findChiefBot } from '../../../shared/ztc-bots/pelago-org-tree'
 import { ZTC_SHARED_DEFAULTS_FILE } from '../../../shared/ztc-bots/ztc-shared-bot-contract'
 import { normalizeOperatingDigestSchedule } from '../../../shared/ztc-bots/pelago-operating-digest-schedule'
@@ -103,7 +104,7 @@ export function normalizeZtcSharedDefaults(
     operatingDigestSchedule: normalizeOperatingDigestSchedule(raw?.operatingDigestSchedule),
     combatMemoryAutoEnabled: raw?.combatMemoryAutoEnabled !== false,
     combatMemoryDaytimeCatchup: raw?.combatMemoryDaytimeCatchup !== false,
-    toolEntranceEnabled: raw?.toolEntranceEnabled === true,
+    ...toolEntranceChoice(raw),
     orgTerminology: normalizeOrgTerminology(raw?.orgTerminology)
   }
 }
@@ -151,7 +152,10 @@ export async function writeZtcSharedDefaults(
   const folder = await ensureZtcSharedBotFolder(fs, botsRoot)
   const normalized = normalizeZtcSharedDefaults(next)
   const target = join(folder, ZTC_SHARED_DEFAULTS_FILE)
-  const payload = `${JSON.stringify(normalized, null, 2)}\n`
+  const { toolEntranceEnabled, ...others } = normalized
+  // What only follows the default is not saved, so that a later default reaches it.
+  const saved = normalized.toolEntranceChosen ? { ...others, toolEntranceEnabled } : others
+  const payload = `${JSON.stringify(saved, null, 2)}\n`
   await (typeof fs.replaceBytes === 'function'
     ? fs.replaceBytes(target, Buffer.from(payload, 'utf8'))
     : fs.writeText(target, payload))

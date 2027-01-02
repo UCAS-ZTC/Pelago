@@ -6,6 +6,7 @@ import {
 } from '../bots/pelago-registered-project-filter'
 import { decodeWindowsShellOutput } from '../windows/windows-shell-output-decoding'
 import { windowsFsPath } from '../wsl/filesystem/wsl-unc-drive-fs-path'
+import { isWritableShellWorkingDir } from './pelago-direct-ordinary-work'
 import { scrubDirectToolText } from './pelago-direct-output-sanitizer'
 import { resolveSandboxedDirPath } from './pelago-direct-path-sandbox'
 import { resolveSafeDirectReadOnlyGitArgs } from './pelago-direct-readonly-git-inspect'
@@ -30,6 +31,21 @@ export type SafeDirectReadOnlyGitStepsResolution =
   | { kind: 'steps'; steps: DirectReadOnlyGitStep[] }
   | { kind: 'refused'; reason: string }
 
+/** The folder a command starts in: the employee's own, or a shared one it may write in, by the check that judges
+ *  `cd <folder>; ...`. The sandbox then resolves it without following a link, as it does for the file tools. */
+export async function resolveShellFolder(
+  cwd: string | undefined,
+  scope: RegisteredProjectScope & { launchDirectory: string },
+  readonlyAllowedDirs?: readonly string[]
+): Promise<string> {
+  const isShared = cwd !== undefined && isWritableShellWorkingDir(cwd, scope)
+  const { dirPath } = await resolveSandboxedDirPath(scope.launchDirectory, cwd, {
+    readonlyAllowedDirs,
+    writableAllowedDirs: isShared ? scope.writableAllowedDirs : undefined
+  })
+  return dirPath
+}
+
 /** Resolves shell `cwd`, permitting registered project roots ONLY for validated read-only Git commands. */
 export async function resolveDirectShellWorkingDir(
   command: string,
@@ -40,12 +56,7 @@ export async function resolveDirectShellWorkingDir(
     Boolean(gitScope.cwd && regDirs.length > 0) &&
     (parseStrictReadOnlyGitCommand(command, { ...gitScope, skipRepoConfigCheck: true }) !== null ||
       parseRegisteredProjectReadOnlyGitChain(command, gitScope, { skipRepoConfigCheck: true }) !== null)
-  const { dirPath } = await resolveSandboxedDirPath(
-    gitScope.launchDirectory,
-    gitScope.cwd,
-    allowRegisteredGitCwd ? { readonlyAllowedDirs: regDirs } : undefined
-  )
-  return dirPath
+  return resolveShellFolder(gitScope.cwd, gitScope, allowRegisteredGitCwd ? regDirs : undefined)
 }
 
 /** Resolves single OR chained (`cd &&`, `;`, `&&`) read-only Git commands into hardened direct git steps. */

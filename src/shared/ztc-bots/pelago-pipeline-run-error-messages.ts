@@ -2,6 +2,10 @@
 import { formatLocalizedGateReason } from './pelago-pipeline-gate-reason-messages'
 import type { MessageTranslate } from './pelago-message-translate'
 import { workflowCheckReason } from './pelago-pipeline-feedback-words'
+import {
+  PELAGO_SYSTEM_NOTE_WORDS,
+  readPelagoSystemNote
+} from './pelago-system-note'
 
 function formatRunErrorInternal(t: MessageTranslate, errorMessage: string, depth: number): string {
   const trimmed = errorMessage.trim()
@@ -152,16 +156,19 @@ function formatRunErrorInternal(t: MessageTranslate, errorMessage: string, depth
     return noModelInCeiling[2]
       ? t(
           'pelago.pipelines.runError.noModelInTierCeilingBudgetLocked',
-          'No healthy model you allow is available within the limit "{{ceiling}}", because the budget now allows only the economy tier. Check Model Tiers & Routing in Model Routing Center.',
+          'No healthy model you allow is available within the limit "{{ceiling}}", because the budget now allows only the economy tier. Check the model levels in Model Routing Center.',
           { ceiling: noModelInCeiling[1]! }
         )
       : t(
           'pelago.pipelines.runError.noModelInTierCeiling',
-          'No healthy model you allow is available within the limit "{{ceiling}}". Check Model Tiers & Routing in Model Routing Center.',
+          'No healthy model you allow is available within the limit "{{ceiling}}". Check the model levels in Model Routing Center.',
           { ceiling: noModelInCeiling[1]! }
         )
   }
-  return errorMessage
+  const note = readPelagoSystemNote(trimmed)
+  return note
+    ? t(`ztc.org.delegation.systemError.${note.id}`, PELAGO_SYSTEM_NOTE_WORDS[note.id][0], note.params)
+    : errorMessage
 }
 
 /** Localizes common backend pipeline run/step error strings while preserving custom/unknown errors verbatim. */

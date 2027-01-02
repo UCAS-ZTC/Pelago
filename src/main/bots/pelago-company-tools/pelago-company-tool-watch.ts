@@ -123,9 +123,13 @@ export async function lookAtToolServers(names: readonly string[], ports: Ports =
 export async function noteServerNotStarted(server: string, ports: Ports = PORTS): Promise<void> {
   const listFolder = ports.listFolder()
   for (const id of await ownWay(listFolder, (name) => name === server)) {
+    const tool = { kind: 'tool_server' as const, id }
+    // The engine gave up waiting; the chat that runs now does its work without this tool.
+    companyToolStates().setStarting(tool, true)
     await ask(id, listFolder, ports).catch((error: unknown) =>
       console.warn('[company-tools] could not look at a tool server that did not start', error)
     )
+    companyToolStates().setStarting(tool, false)
   }
 }
 

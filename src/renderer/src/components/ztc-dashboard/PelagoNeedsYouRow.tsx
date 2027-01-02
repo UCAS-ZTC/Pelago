@@ -35,6 +35,7 @@ import {
   extractStagedWritePreview,
   PelagoStagedWriteDiffPreview
 } from '@/components/pelago-org/PelagoStagedWriteDiffPreview'
+import { claimsMarkOfResult, claimsMarkWords } from '../../../../shared/ztc-bots/pelago-claims-mark'
 import type { PelagoCodeDeliverySummary } from '../../../../shared/ztc-bots/pelago-code-delivery-contract'
 import type { PelagoDelegationRecord } from '../../../../shared/ztc-bots/pelago-delegation-contract'
 import { memoryNotesOfProposal } from '../../../../shared/ztc-bots/pelago-memory-notes'
@@ -132,6 +133,8 @@ export function PelagoNeedsYouRow({
 
   // A finished task needs the width: its words on top, its files and answers below.
   const isResult = item.kind === 'delegation' && item.delegation.status === 'submitted'
+  const claimsMark = isResult ? claimsMarkOfResult(item.delegation.resultJson) : null
+  const claimsWords = claimsMark ? claimsMarkWords(t, claimsMark) : []
   const files = isResult && parsedDeliv ? deliverableFilesOf(parsedDeliv) : []
   const triageButtons = (
     <PelagoNeedsYouTriageButtons
@@ -210,6 +213,11 @@ export function PelagoNeedsYouRow({
           >
             {item.subtitle}
           </span>
+          {claimsWords.map((words) => (
+            <span key={words} data-pelago-claims-mark="" className="mt-0.5 line-clamp-2 block text-2xs text-status-warning-text">
+              {words}
+            </span>
+          ))}
           {codeDelivery ? (
             <span className="mt-0.5 inline-flex max-w-full flex-wrap items-center gap-1.5 font-mono text-3xs text-muted-foreground">
               <GitBranch className="size-3 shrink-0 text-primary" aria-hidden />

@@ -165,6 +165,10 @@ export function readDelegationNotice(text: string): PelagoNoticeText | null {
       text: nextFence(lines, 1)?.text ?? ''
     }
   }
+  if (head === 'Result Check') {
+    // Pelago itself sent it back, so it names nobody.
+    return { kind: 'update', names: [], text: nextFence(lines, 1)?.text ?? '' }
+  }
   if (head?.startsWith('auto-escalation on rework (')) {
     // The note about the stronger model stands above the rework request itself.
     return readDelegationNotice(lines.slice(1).join('\n'))
@@ -202,6 +206,17 @@ export function readDelegationNotice(text: string): PelagoNoticeText | null {
     return {
       kind: head === 'Batch Fail-Fast Aborted' ? 'unfinished' : 'result',
       ...readBatch(lines)
+    }
+  }
+  if (head === 'Change') {
+    const title = valueOf(lines, 'Task')
+    const first = nextFence(lines, 1)
+    // The owner's words, when there are any, stand before those of the one who passed them on.
+    const second = first ? nextFence(lines, first.next) : null
+    return {
+      kind: 'update',
+      names: originName(rest.find((part) => part.startsWith('From: '))),
+      text: paragraphs(title ? boldLine(title) : '', first?.text ?? '', second?.text ?? '')
     }
   }
   if (head === 'Batch Incomplete') {

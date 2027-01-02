@@ -10,7 +10,12 @@ import {
   deliverPendingAnswersForBot,
   reconcileQuestionsOnStartup
 } from './pelago-delegation-question-lifecycle'
+import { followResumeWaits, giveUpCutWork } from './pelago-delegation-cut-work'
+import type { MatterStopPreview } from '../../../shared/ztc-bots/pelago-matter-stop-contract'
+import { finishMatterStops, listTasksOfMatter, previewMatterStop, stopMatter } from './pelago-matter-stop-runtime'
+import { type OrderChangeInput, tellEveryoneOnOrder } from './pelago-order-change'
 import type { PelagoSupervisorDeps } from './pelago-delegation-supervisor-types'
+import type { MatterStopInput } from './pelago-matter-stop-types'
 
 export class PelagoDelegationSupervisorBase {
   private readonly opLocks = new Map<string, Promise<unknown>>()
@@ -31,6 +36,34 @@ export class PelagoDelegationSupervisorBase {
     }
   }
 
+  protected lockDelegation = <T>(delegationId: string, fn: () => Promise<T>): Promise<T> =>
+    this.withKeyLock(`del:${delegationId}`, fn)
+
+  /** What stopping this task would stop besides it, and what it cannot undo. */
+  previewStop = async (delegationId: string): Promise<MatterStopPreview> => {
+    const root = await this.deps.store().getDelegation(delegationId)
+    if (!root) {
+      throw new Error(`Delegation not found: ${delegationId}`)
+    }
+    return previewMatterStop(this.deps, root, this.now())
+  }
+
+  /** The tasks that page and stop of a matter agree on. */
+  tasksOfMatter = (of: Parameters<typeof listTasksOfMatter>[1]) => listTasksOfMatter(this.deps, of)
+
+  /** Stops what these chats work on and everything handed on from them, as when a workflow run is stopped. */
+  stopWorkOfChats = (
+    input: Pick<MatterStopInput, 'tasks' | 'keepsReminders' | 'reason'> & { chats: readonly string[]; title: string }
+  ) => stopMatter(this.deps, { at: this.now(), by: null, lock: this.lockDelegation, ...input })
+
+  finishMatterStops = (ensureChatHost?: () => Promise<unknown>, now = this.now()) =>
+    finishMatterStops(this.deps, now, this.lockDelegation, ensureChatHost)
+
+  /** The owner does not want the cut work of these chats resumed. */
+  giveUpCutWork = (sessionIds: readonly string[]) => giveUpCutWork(this.deps, sessionIds, this.lockDelegation, this.now())
+
+  followResumeWaits = (delegationIds: readonly string[]) => followResumeWaits(this.deps, delegationIds, this.now())
+
   askQuestion = (input: Parameters<typeof askDelegationQuestion>[2]) =>
     this.withKeyLock(
       input.questionId
@@ -50,6 +83,12 @@ export class PelagoDelegationSupervisorBase {
     this.withKeyLock(
       input.delegationId ? `del:${input.delegationId}` : `prog:${input.callerBot.id}`,
       () => recordDelegationProgress(this.deps, this.now(), input)
+    )
+
+  /** A change of an order people are already at work on: saved with it and told to all of them at once. */
+  changeOrder = (input: OrderChangeInput) =>
+    this.withKeyLock(`change:${input.callerBot.id}`, () =>
+      tellEveryoneOnOrder(this.deps, this.now(), input)
     )
 
   reconcileQuestionsOnStartup = (now = this.now()) =>

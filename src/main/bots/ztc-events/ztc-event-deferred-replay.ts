@@ -1,4 +1,5 @@
 // Deferred emergency-stop rule-event replay and host-side deferral helpers for ZtcEventEngine.
+import type { PelagoDutyRouter } from '../pelago-duty/pelago-duty-router'
 import { access } from 'node:fs/promises'
 import { EMERGENCY_STOP_ZTC_EVENT_REASON } from '../../../shared/automations/automation-emergency-stop'
 import {
@@ -215,6 +216,7 @@ export function buildWorkerFinishedEventInput(
 /** Boots startup reconciliation routines for org, pipelines, emergency-stop sequential replay, subruns, and webhook. */
 export function startZtcEventsBackgroundServices(input: {
   runtime: OrcaRuntimeService
+  duty: Pick<PelagoDutyRouter, 'resume'>
   engine: ZtcEventEngine
   hasActiveStore: () => Promise<boolean>
   webhook: ZtcLocalWebhookServer
@@ -230,6 +232,9 @@ export function startZtcEventsBackgroundServices(input: {
   )
   const orgReady = input.runtime.pelagoOrg.reconcileOnStartup()
   const pipeReady = input.runtime.pelagoPipelines.start()
+  void Promise.allSettled([orgReady]).then(() => input.duty.resume()).catch((error: unknown) => {
+    console.warn('[pelago-duty] could not take up what was waiting', error)
+  })
   void Promise.allSettled([orgReady, pipeReady])
     .then(() =>
       input.isDisposed() ? undefined : resumeEmergencyStopReplayOnStartup(input.runtime)

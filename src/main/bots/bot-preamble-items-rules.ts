@@ -58,9 +58,11 @@ export function whichWayLine(agent: BotAgent, orgTier: BotPromptOrgTier): string
     orgTier === 'member'
       ? ''
       : ` work for somebody below you: ${useTools ? '`delegation_dispatch`' : `\`${cli} bot dispatch\``}, always, also for a small job;`
+  // While colleagues work for a manager no card opens at all (`pelago-delegation-native-ask.ts`).
+  const goOn = orgTier === 'member' ? ' and go on with the rest meanwhile' : ' in your message and go on'
   return `- One way for each kind of work, no second one beside it:${handOver} a quick question to a colleague: ${
     useTools ? '`teammate_send`' : `\`${cli} orchestration send --type question\``
-  }; a question to your owner: here in the chat; when they have to choose between options, with ${isDirect ? '`ask_user_question`' : 'your own question tool (try it, also where it once did not work)'}, which puts up a card they can click; when the answer can wait, ask all the same and go on with the rest meanwhile; once later or on a schedule: an automation; "when X happens, do Y": an event rule; three or more steps that build on each other, with a check between them: a workflow. When two would do, take the one named first here.`
+  }; a question to your owner: here in the chat; when they have to choose between options, with ${isDirect ? '`ask_user_question`' : 'your own question tool (try it, also where it once did not work)'}; when the answer can wait, ask all the same${goOn}; once later or on a schedule: an automation; "when X happens, do Y": an event rule; three or more steps that build on each other, with a check between them: a workflow. When two would do, take the one named first here.`
 }
 
 /** Coordination & delegation boundary rule tailored to flat mode vs Chief/Lead/Member tiers. */

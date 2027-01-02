@@ -79,6 +79,7 @@ export async function handleExternalEmployeeActions(input: {
           sessionTempDirs: ctx.sessionTempDirs,
           actsForOwner: ctx.actsForOwner,
           readOnlyMode: ctx.readOnlyMode,
+          sessionId: ctx.sessionId,
           allowTraversalAskOnce: true
         })
         if (readEval.kind === 'internal') {

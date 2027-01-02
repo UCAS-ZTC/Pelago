@@ -4,11 +4,11 @@ import { runWslProcess } from '../../wsl/execution/wsl-runner'
 import { scrubDirectToolText } from '../pelago-direct-output-sanitizer'
 import { resolveSandboxedDirPath } from '../pelago-direct-path-sandbox'
 import { applyPostScrubRtkFilterAndRecord } from '../pelago-direct-rtk-output-filter'
-import {
-  DIRECT_SHELL_DEFAULT_TIMEOUT_MS,
-  DIRECT_SHELL_MAX_TIMEOUT_MS
-} from '../pelago-direct-shell-runner'
+import { shellWaitMs } from '../pelago-direct-command-life'
 import type { DirectBridgeRunCommandArgs } from './direct-workspace-bridge'
+
+/** The longest a timer can be set to. */
+const NO_LIMIT_MS = 2 ** 31 - 1
 
 export async function runLocalWslDirectCommand(
   rootPath: string,
@@ -17,14 +17,7 @@ export async function runLocalWslDirectCommand(
 ) {
   const { dirPath } = await resolveSandboxedDirPath(rootPath, args.cwd)
   const guestDir = parseWslUncPath(dirPath) ?? wslTarget
-  const rawTimeout = args.timeoutMs ?? DIRECT_SHELL_DEFAULT_TIMEOUT_MS
-  const timeoutMs = Math.max(
-    500,
-    Math.min(
-      Number.isFinite(rawTimeout) ? Math.floor(rawTimeout) : DIRECT_SHELL_DEFAULT_TIMEOUT_MS,
-      DIRECT_SHELL_MAX_TIMEOUT_MS
-    )
-  )
+  const timeoutMs = args.life ? NO_LIMIT_MS : shellWaitMs(args.timeoutMs)
   const res = await runWslProcess({
     distro: guestDir.distro,
     loginPath: 'preferred',

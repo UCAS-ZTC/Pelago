@@ -27,7 +27,7 @@ import {
   isExternalEventWorkflowSession,
   resolveStandingActorBot
 } from '../bots/pelago-org/pelago-standing-permissions'
-import { scheduledTaskOfChat } from '../bots/pelago-org/pelago-unattended-work'
+import { unattendedWorkOfChat } from '../bots/pelago-duty/pelago-work-turn'
 import type { VaultStandingCallRequest } from '../bots/pelago-vault/pelago-credential-vault-owner-words'
 import type { OrcaRuntimeService } from '../runtime/orca-runtime'
 import {
@@ -220,7 +220,7 @@ export async function requestExecutionApprovalOnHost(
     }
   }
 
-  const scheduledTask = delegationId ? null : scheduledTaskOfChat(runtime, mainSessionId, actor.botId)
+  const scheduledTask = delegationId ? null : await unattendedWorkOfChat(runtime, mainSessionId, actor.botId)
   const matterTitle =
     foundMatter?.ownTaskTitle ??
     scheduledTask ??

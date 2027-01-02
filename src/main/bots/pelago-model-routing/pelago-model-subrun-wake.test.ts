@@ -545,6 +545,8 @@ describe('D2 Round 2: external-content taint propagates across woken turns (subr
     const interimDeps = {
       store: () => ({
         listBatchDelegations: async () => interimSibs,
+        listWaitingTasks: async () => [],
+        listTasksAfter: async () => [],
         claimBatchInterimNotifications: async () => ['del-i1'],
         unclaimBatchInterimNotifications: async () => 1
       }),
@@ -589,6 +591,8 @@ describe('D2 Round 2: external-content taint propagates across woken turns (subr
     const batchDeps = {
       store: () => ({
         listBatchDelegations: async () => batchSibs,
+        listWaitingTasks: async () => [],
+        listTasksAfter: async () => [],
         claimBatchNotification: async () => true,
         unclaimBatchNotification: async () => 1
       }),

@@ -1,4 +1,4 @@
-// Shared transparent FinOps spend & routing-label formatters (never merges Measured + Estimated into an unlabeled total).
+// Shared transparent FinOps spend & routing-label formatters (a sum says how much of it is estimated).
 import type { PelagoModelFinopsSummary } from '../../../../shared/ztc-bots/pelago-model-finops-types'
 import { formatFinopsUsd } from './use-pelago-finops-preview'
 
@@ -33,21 +33,19 @@ export function formatTransparentFinopsHeadline(
   const secondaryBadges: TransparentFinopsBadge[] = []
 
   let primaryValue = formatFinopsUsd(0)
-  let primaryBasisLabel = t('pelago.finops.basis.measured', 'Actual spend')
+  let primaryBasisLabel = t('pelago.finops.basis.measured', 'Actual cost')
   let primaryKind: TransparentFinopsHeadline['primaryKind'] = 'measured'
 
   if (measured > 0) {
-    primaryValue = formatFinopsUsd(measured)
-    primaryBasisLabel = t('pelago.finops.basis.measured', 'Actual spend')
+    // The same sum as on Home, which adds both up.
+    primaryValue = formatFinopsUsd(measured + estimated)
+    primaryBasisLabel =
+      estimated > 0
+        ? t('pelago.finops.basis.partlyEstimated', 'in all, {{usd}} of it estimated', {
+            usd: formatFinopsUsd(estimated)
+          })
+        : t('pelago.finops.basis.measured', 'Actual cost')
     primaryKind = 'measured'
-    if (estimated > 0) {
-      secondaryBadges.push({
-        kind: 'estimated',
-        text: t('pelago.finops.basis.plusEstimated', '+ about {{usd}} (est.)', {
-          usd: formatFinopsUsd(estimated)
-        })
-      })
-    }
     if (unmeteredCalls > 0) {
       secondaryBadges.push({
         kind: 'unmetered',
@@ -121,12 +119,15 @@ export function formatTransparentFinopsHeadline(
   }
 
   const compactParts: string[] = []
-  if (measured > 0) {
+  if (measured > 0 && estimated > 0) {
+    compactParts.push(
+      `${formatFinopsUsd(measured + estimated)} (${t('pelago.finops.basis.partlyEstimatedShort', '{{usd}} est.', { usd: formatFinopsUsd(estimated) })})`
+    )
+  } else if (measured > 0) {
     compactParts.push(
       `${formatFinopsUsd(measured)} ${t('pelago.finops.basis.measuredShort', 'actual')}`
     )
-  }
-  if (estimated > 0) {
+  } else if (estimated > 0) {
     compactParts.push(
       `~${formatFinopsUsd(estimated)} ${t('pelago.finops.basis.estimatedShort', 'est.')}`
     )

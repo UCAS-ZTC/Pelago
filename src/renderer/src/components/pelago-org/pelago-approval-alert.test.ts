@@ -85,6 +85,32 @@ describe('syncPelagoApprovalAlert', () => {
     expect(warning).toHaveBeenCalledTimes(2)
   })
 
+  it('does not come up again when fewer wait: it is put right in place, or goes', () => {
+    vi.useFakeTimers()
+    try {
+      const [a, b, c] = ['less-a', 'less-b', 'less-c'].map((proposalId, index) =>
+        sensitiveReadProposal({ proposalId, createdAt: index })
+      )
+      syncPelagoApprovalAlert(HOST, [a!, b!, c!], [])
+      expect(warning).toHaveBeenCalledTimes(1)
+      vi.advanceTimersByTime(20_000)
+      syncPelagoApprovalAlert(HOST, [b!, c!], [])
+      expect(lastAlert().title).toBe('2 approvals are waiting for you')
+      expect(lastAlert().options.duration).toBe(10_000)
+
+      // The one it spoke of was decided elsewhere.
+      syncPelagoApprovalAlert(HOST, [b!], [])
+      expect(dismiss).toHaveBeenCalledTimes(1)
+      expect(warning).toHaveBeenCalledTimes(2)
+      // A list that comes back after a gap holds nothing new.
+      syncPelagoApprovalAlert(HOST, [], [])
+      syncPelagoApprovalAlert(HOST, [b!, c!], [])
+      expect(warning).toHaveBeenCalledTimes(2)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   it('goes away once everything is decided', () => {
     syncPelagoApprovalAlert(HOST, [sensitiveReadProposal()], [])
     syncPelagoApprovalAlert(HOST, [], [])

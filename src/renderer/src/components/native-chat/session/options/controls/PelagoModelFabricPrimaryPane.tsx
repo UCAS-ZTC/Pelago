@@ -16,6 +16,7 @@ import type { ZtcSharedRuntimeTarget } from '@/components/settings/bots/ztc-shar
 import { useTranslate } from '@/i18n/use-translate'
 import { getAgentLabel } from '@/lib/agent-catalog/agent-catalog'
 import { cn } from '@/lib/class-names'
+import { openModelRoutingCenter } from '@/components/settings/navigation/open-model-routing-center'
 import { useAppStore } from '@/store/index'
 import { isExternalAgentVisibleInPelago } from '../../../../../../../shared/agent-launch/catalog/pelago-external-agent-policy'
 import type { BotAgent } from '../../../../../../../shared/bot-types'
@@ -199,9 +200,7 @@ export function PelagoModelFabricPrimaryPane({
 
   const openModelsSettings = (): void => {
     onClose()
-    const store = useAppStore.getState()
-    store.openSettingsTarget({ pane: 'models', repoId: null })
-    store.openSettingsPage()
+    openModelRoutingCenter()
   }
   const openExternalAgentsSettings = (): void => {
     onClose()

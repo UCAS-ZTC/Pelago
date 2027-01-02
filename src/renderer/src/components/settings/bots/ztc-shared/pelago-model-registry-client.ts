@@ -1,7 +1,14 @@
 // Typed renderer RPC client for Pelago customizable model classification registry & 3-layer routing policy.
 import { ownBotHost } from '@/lib/bot-hosts'
 import { callRuntimeRpc } from '@/runtime/rpc/calls/runtime-rpc-call'
-import type { PelagoLocalDayRange } from '../../../../../../shared/ztc-bots/pelago-briefing-dates'
+import {
+  resolveBrowserTimeZone,
+  type PelagoLocalDayRange
+} from '../../../../../../shared/ztc-bots/pelago-briefing-dates'
+import {
+  startOfLocalWeekMs,
+  type FinopsPeriod
+} from '../../../../../../shared/ztc-bots/pelago-finops-period'
 import type { EffectivePelagoModelPolicy } from '../../../../../../shared/ztc-bots/pelago-model-policy-resolution'
 import type {
   PelagoModelFinopsDailySummary,
@@ -118,8 +125,15 @@ export function savePelagoModelPolicy(
   return callRuntimeRpc(target, 'pelago.models.policySet', params)
 }
 
-export function fetchPelagoModelFinopsSummary(
+/** An older host refuses a start it does not know; the last 7 days are the nearest it can say. */
+function knowsNoStart(error: unknown): boolean {
+  return error instanceof Error && /sinceMs|unrecognized key/i.test(error.message)
+}
+
+/** Costs of one period; `finopsPeriodOf` tells which period the answer is about. */
+export async function fetchPelagoModelFinopsSummary(
   params: {
+    period?: FinopsPeriod
     windowDays?: number
     botId?: string
     deptId?: string
@@ -128,7 +142,20 @@ export function fetchPelagoModelFinopsSummary(
   } = {},
   target: ZtcSharedRuntimeTarget = defaultTarget()
 ): Promise<PelagoModelFinopsSummary> {
-  return callRuntimeRpc<PelagoModelFinopsSummary>(target, 'pelago.models.finopsSummary', params)
+  const { period, ...rest } = params
+  const ask = (when: { windowDays?: number; sinceMs?: number }): Promise<PelagoModelFinopsSummary> =>
+    callRuntimeRpc<PelagoModelFinopsSummary>(target, 'pelago.models.finopsSummary', { ...rest, ...when })
+  if (period !== 'week') {
+    return ask(period === undefined ? {} : { windowDays: period })
+  }
+  try {
+    return await ask({ sinceMs: startOfLocalWeekMs(Date.now(), resolveBrowserTimeZone()) })
+  } catch (error) {
+    if (knowsNoStart(error)) {
+      return ask({ windowDays: 7 })
+    }
+    throw error
+  }
 }
 
 export function fetchPelagoModelFinopsDaily(

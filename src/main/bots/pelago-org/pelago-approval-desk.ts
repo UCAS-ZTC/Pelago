@@ -32,21 +32,32 @@ export type ApprovalDeskDeps = {
     bot: Bot,
     sessionId: string | null,
     prompt: string,
-    messageId: string
+    messageId: string,
+    delivery: 'queue' | 'now'
   ) => Promise<{ delivered: boolean }>
+  isTurnRunning: (sessionId: string) => boolean
   /** Takes back a message the manager has not read yet. */
   withdraw: (bot: Bot, sessionId: string | null, proposalId: string) => Promise<unknown>
+  /** The requests a manager read in one turn of theirs, by id. */
+  requestsOfTurn: (sessionId: string, turnId: string) => Promise<ReadonlySet<string>>
   /** Called when a request begins to wait for the owner. */
   askOwner: (proposal: PelagoGovernanceProposalRecord, silent: boolean) => void
   changed: () => void
 }
 
 type OpenRequest = {
+  proposal: PelagoGovernanceProposalRecord
   managerBotId: string
   sessionId: string | null
   silent: boolean
+  askedAt: number
+  isSecondAsk: boolean
   timer: ReturnType<typeof setTimeout>
 }
+
+/** An employee waits for it in the middle of their work. */
+const standsStill = ({ action }: Pick<PelagoGovernanceProposalRecord, 'action'>): boolean =>
+  isPelagoExecutionGovernanceAction(action) || action === 'approval.matter_request'
 
 export class PelagoApprovalDesk {
   private readonly open = new Map<string, OpenRequest>()
@@ -88,7 +99,7 @@ export class PelagoApprovalDesk {
   /** Puts a waiting request in front of its manager. */
   async ask(
     proposal: PelagoGovernanceProposalRecord,
-    options: { silent: boolean }
+    options: { silent: boolean; firstAskedAt?: number }
   ): Promise<void> {
     const { proposalId, approverBotId } = proposal
     const manager = this.deps.listBots().find((bot) => bot.id === approverBotId)
@@ -106,13 +117,25 @@ export class PelagoApprovalDesk {
       // The chat the task was given in knows most about it.
       const sessionId =
         task && task.issuerBotId === approverBotId ? (task.issuerSessionId ?? null) : null
-      this.track(proposal, { sessionId, silent: options.silent }, Date.now())
+      const isSecondAsk = options.firstAskedAt !== undefined
+      this.track(proposal, { sessionId, silent: options.silent, isSecondAsk }, options.firstAskedAt ?? Date.now())
+      // Behind a running turn it could wait for ever: a manager saw that somebody waited for their yes, looked for the
+      // request everywhere, and in the end stood still themselves before a command that needed the owner.
+      const chat = sessionId ?? manager?.chatSessionId
+      const isMidTurn = standsStill(proposal) && Boolean(chat) && this.deps.isTurnRunning(chat!)
       const sent = manager
         ? await this.deps.send(
             manager,
             sessionId,
-            buildApprovalRequestPrompt(proposal, task?.title ?? null, manager.agent),
-            buildApprovalWakeMessageId(proposalId, manager.id, Date.now())
+            buildApprovalRequestPrompt(
+              proposal,
+              task?.title ?? null,
+              manager.agent,
+              sessionId ?? manager.chatSessionId,
+              { isSecondAsk, isMidTurn }
+            ),
+            buildApprovalWakeMessageId(proposalId, manager.id, Date.now()),
+            isMidTurn ? 'now' : 'queue'
           )
         : null
       if (sent?.delivered) {
@@ -126,15 +149,11 @@ export class PelagoApprovalDesk {
 
   private track(
     proposal: PelagoGovernanceProposalRecord,
-    entry: Pick<OpenRequest, 'sessionId' | 'silent'>,
+    entry: Pick<OpenRequest, 'sessionId' | 'silent' | 'isSecondAsk'>,
     askedAt: number
   ): void {
     this.forget(proposal.proposalId)
-    const allowed =
-      isPelagoExecutionGovernanceAction(proposal.action) ||
-      proposal.action === 'approval.matter_request'
-        ? WORK_ANSWER_MS
-        : NOTES_ANSWER_MS
+    const allowed = standsStill(proposal) ? WORK_ANSWER_MS : NOTES_ANSWER_MS
     const timer = setTimeout(
       () => void this.passOn(proposal, null, { toOwner: true }),
       Math.min(allowed, Math.max(MIN_ANSWER_MS, askedAt + allowed - Date.now()))
@@ -142,7 +161,9 @@ export class PelagoApprovalDesk {
     timer.unref?.()
     this.open.set(proposal.proposalId, {
       ...entry,
+      proposal,
       managerBotId: proposal.approverBotId!,
+      askedAt,
       timer
     })
   }
@@ -162,6 +183,23 @@ export class PelagoApprovalDesk {
     const manager = entry && this.deps.listBots().find((bot) => bot.id === entry.managerBotId)
     if (manager) {
       void this.deps.withdraw(manager, entry.sessionId, proposalId).catch(() => undefined)
+    }
+  }
+
+  /** A turn of a manager is over. What they read in it and left unanswered is put to them once more at once, and goes on
+   *  to whoever is above them if they leave it again: one manager forgot a request when the owner broke in with a
+   *  change, and the employee stood still until the clock ran out. */
+  async managerTurnFinished(turn: { botId: string; sessionId: string; turnId: string }): Promise<void> {
+    const waiting = [...this.open.values()].filter(
+      ({ managerBotId, proposal }) => managerBotId === turn.botId && standsStill(proposal)
+    )
+    const read = waiting.length > 0 ? await this.deps.requestsOfTurn(turn.sessionId, turn.turnId) : null
+    for (const entry of waiting) {
+      const { proposal, silent, askedAt } = entry
+      if (!read?.has(proposal.proposalId) || this.open.get(proposal.proposalId) !== entry) {
+        continue
+      }
+      await (entry.isSecondAsk ? this.passOn(proposal, null) : this.ask(proposal, { silent, firstAskedAt: askedAt }))
     }
   }
 
@@ -202,7 +240,7 @@ export class PelagoApprovalDesk {
     const active = new Set(this.deps.listBots().flatMap((bot) => (bot.paused ? [] : [bot.id])))
     for (const proposal of waiting) {
       if (active.has(proposal.approverBotId ?? '')) {
-        this.track(proposal, { sessionId: null, silent: true }, proposal.createdAt)
+        this.track(proposal, { sessionId: null, silent: true, isSecondAsk: false }, proposal.createdAt)
       } else {
         await this.passOn(proposal, null)
       }

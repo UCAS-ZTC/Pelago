@@ -1,7 +1,9 @@
 import type { AgentSessionPromptResponse } from '../../../../shared/agent-session/requests/prompts/agent-session-question-answer'
 import type { CodexAppServerConnection } from '../../app-server/codex-app-server-connection-types'
 import { CODEX_PROMPT_MAX_ANSWER_BYTES } from './codex-prompt-registry-bounds'
+import { noteCodexCommandApproved } from '../items/codex-command-lifecycle'
 import {
+  CODEX_COMMAND_APPROVAL_METHOD,
   CODEX_MCP_ELICITATION_METHOD,
   CODEX_USER_INPUT_METHOD,
   type CodexPendingPrompt,
@@ -142,5 +144,8 @@ export function answerCodexPrompt(
   }
   // Forget before responding to prevent duplicate replies.
   registry.forget(prompt)
+  if (prompt.method === CODEX_COMMAND_APPROVAL_METHOD && String(reply.decision).startsWith('accept')) {
+    noteCodexCommandApproved(prompt.threadId, prompt.codexItemId)
+  }
   connection.respond(prompt.requestId, reply)
 }

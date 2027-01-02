@@ -2,6 +2,7 @@
 import type { Bot } from '../../../shared/bot-types'
 import type { PelagoCodeDeliverySummary } from '../../../shared/ztc-bots/pelago-code-delivery-contract'
 import type { PelagoDelegationRecord } from '../../../shared/ztc-bots/pelago-delegation-contract'
+import { delegationReportVersion } from '../../../shared/ztc-bots/pelago-delegation-correction'
 import { botHomeFolder } from '../bot-home'
 import { BOT_ORCA_CLI } from '../bot-preamble'
 import {
@@ -17,6 +18,7 @@ import {
   buildPelagoReworkPrompt,
   buildPelagoRetryNote
 } from './pelago-delegation-prompts'
+import { botNames, orderContextOf } from './pelago-delegation-order'
 import { cleanupStagedDelegationSharedFiles, resolveOptionalBotsRoot } from './pelago-delegation-shared-files-cleanup'
 import type { PelagoSupervisorDeps } from './pelago-delegation-supervisor'
 import { prepareAndStageReworkCarriedFiles } from './pelago-peer-handoff-shared-files'
@@ -112,6 +114,8 @@ export async function maybePersistFullDelegationReport(
     issuerBot,
     departments,
     fullText,
+    // What is handed in already stays; this report comes after it.
+    version: delegationReportVersion(record) + (record.status === 'submitted' ? 1 : 0),
     botsRoot: deps.botsRoot,
     vaultSecrets
   })
@@ -148,6 +152,7 @@ export async function retryFailedSubordinateTurn(
     : null
   const rootForRetry = resolveOptionalBotsRoot(deps.botsRoot)
   const retryPrompt = `${buildPelagoDirectivePrompt(record, issuer, {
+    order: { context: await orderContextOf(store, record), nameOf: botNames(deps.listBots()) },
     useNativeCollabTools: callsPelagoTools(retryRoute.bot.agent),
     fallbackCliReport: usesToolEntrancePromptFallback(retryRoute.bot.agent),
     issuerHome: issuer && issuer.folder && rootForRetry ? botHomeFolder(issuer, rootForRetry) : undefined
@@ -210,7 +215,7 @@ export async function deliverPelagoReworkTurn(args: {
   // so none is woken by it.
   const origin = record.issuerBotId ? callerBot : null
   const reworkHintFor = (agent: Bot['agent']): string =>
-    callsPelagoTools(agent)
+    callsPelagoTools(agent, record.assigneeSessionId)
       ? 'Please revise and resubmit via the native `delegation_report` tool.'
       : `Please revise and resubmit via \`${BOT_ORCA_CLI} bot report\`.`
   let newlyStaged: NonNullable<PelagoDelegationRecord['sharedFiles']> = []

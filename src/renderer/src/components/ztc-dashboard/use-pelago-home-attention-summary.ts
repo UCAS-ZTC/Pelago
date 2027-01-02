@@ -1,8 +1,8 @@
 // Aggregates live attention counts across all Needs-You sources for Briefing Home state routing.
 import type { Bot } from '../../../../shared/bot-types'
 import type { ExecutionHostId } from '../../../../shared/execution-host/execution-host'
+import { countDelegationsInProgress, isDelegationOpen } from '../../../../shared/ztc-bots/pelago-delegation-in-progress'
 import type { PelagoOrgStateSnapshot } from '../pelago-org/pelago-org-client'
-import { ACTIVE_DELEGATION_STATUSES } from '../pelago-org/pelago-org-pyramid-metrics'
 import { usePelagoOwnerDecisions } from './use-pelago-owner-decisions'
 import type { ZtcCardsRuntimeTarget } from './ztc-cards-client'
 
@@ -38,10 +38,10 @@ export function usePelagoHomeAttentionSummary({
   hasOrgActivity: boolean
 } {
   const { counts } = usePelagoOwnerDecisions({ hostId, target, bots, orgState, enabled: !offline })
-  const activeDelegations = (orgState?.delegations ?? []).filter((d) =>
-    ACTIVE_DELEGATION_STATUSES.has(d.status)
-  ).length
-  const hasOrgActivity = pendingApprovalCount > 0 || activeDelegations > 0 || counts.all > 0
+  const activeDelegations = countDelegationsInProgress(orgState?.delegations ?? [])
+  // A task that waits to be resumed is not at work, but it is no quiet company either.
+  const hasOpenTask = orgState?.delegations?.some(isDelegationOpen) ?? false
+  const hasOrgActivity = pendingApprovalCount > 0 || hasOpenTask || counts.all > 0
 
   return { activeDelegations, totalNeedsYouCount: counts.all, hasOrgActivity }
 }

@@ -1,5 +1,7 @@
 // CLI commands for Pelago hierarchical delegations: dispatch, report, escalate, and delegation list/accept/reject/cancel.
 import type { PelagoDelegationRecord } from '../../shared/ztc-bots/pelago-delegation-contract'
+import type { MatterStopResult } from '../../shared/ztc-bots/pelago-matter-stop-contract'
+import { formatStopLines } from './pelago-delegation-stop-format'
 import { handleBotDelegationAccept } from './pelago-delegation-batch-format'
 import { PELAGO_DELEGATION_QUESTION_HANDLERS } from './pelago-delegation-questions-cli'
 import { parseReportChecksFlags } from './pelago-report-checks-flag'
@@ -14,7 +16,7 @@ import {
   PELAGO_MIN_DELEGATION_TIMEOUT_MINUTES,
   type PelagoDelegationGrantScope
 } from '../../shared/ztc-bots/pelago-org-schema'
-import { getBooleanFlag, getOptionalStringFlag } from '../arguments/flags'
+import { getBooleanFlag, getOptionalStringFlag, getRepeatedStringFlag } from '../arguments/flags'
 import { getTextOrFileFlag } from '../arguments/text-or-file-flag'
 import type { CommandHandler } from '../dispatch/dispatch'
 import { printResult } from '../output/command-result-output'
@@ -26,10 +28,7 @@ function parseGrantScopes(raw: string | undefined): PelagoDelegationGrantScope[]
   if (!raw?.trim()) {
     return undefined
   }
-  const scopes = raw
-    .split(',')
-    .map((item) => item.trim())
-    .filter(Boolean)
+  const scopes = raw.split(',').map((item) => item.trim()).filter(Boolean)
   const valid = new Set<string>(PELAGO_DELEGATION_GRANT_SCOPES)
   for (const scope of scopes) {
     if (!valid.has(scope)) {
@@ -97,6 +96,7 @@ export const PELAGO_DELEGATION_HANDLERS: Record<string, CommandHandler> = {
       }
     }
     const parentDelegationId = getOptionalStringFlag(flags, 'parent')?.trim()
+    const after = getRepeatedStringFlag(flags, 'after').map((one) => one.trim()).filter(Boolean)
     const notifyPolicy = getOptionalStringFlag(flags, 'notify')?.trim()
     const grantScopes = parseGrantScopes(getOptionalStringFlag(flags, 'grant'))
     const sharedFiles = parseDispatchSharedFilesFlag(flags)
@@ -146,6 +146,7 @@ export const PELAGO_DELEGATION_HANDLERS: Record<string, CommandHandler> = {
         ...(batchId ? { batchId } : {}),
         ...(expectedCount !== undefined ? { expectedCount } : {}),
         ...(parentDelegationId ? { parentDelegationId } : {}),
+        ...(after.length > 0 ? { after } : {}),
         ...(notifyPolicy ? { notifyPolicy } : {}),
         ...(grantScopes ? { grantScopes } : {}),
         ...(sharedFiles ? { sharedFiles } : {}),
@@ -203,6 +204,7 @@ export const PELAGO_DELEGATION_HANDLERS: Record<string, CommandHandler> = {
       }
     }
     const checks = parseReportChecksFlags(flags)
+    const correctionNote = getOptionalStringFlag(flags, 'correction')?.trim()
     const res = await callBots<{ delegation: PelagoDelegationRecord }>(
       client,
       'bots.delegation.report',
@@ -212,7 +214,7 @@ export const PELAGO_DELEGATION_HANDLERS: Record<string, CommandHandler> = {
         ...(result ? { result } : {}),
         ...(artifactIds?.length ? { artifactIds } : {}),
         ...(deliverablePaths?.length ? { deliverablePaths } : {}),
-        ...(checks?.length ? { checks } : {}),
+        ...(checks?.length ? { checks } : {}), ...(correctionNote ? { correctionNote } : {}),
         ...pelagoCliBotCaller()
       }
     )
@@ -220,7 +222,7 @@ export const PELAGO_DELEGATION_HANDLERS: Record<string, CommandHandler> = {
       res,
       json,
       ({ delegation }) =>
-        `Reported completion for ${delegation.delegationId}. Your superior has been notified.`
+        delegation.reportReceipt?.message ?? `Reported completion for ${delegation.delegationId}. Your superior has been notified.`
     )
   },
 
@@ -299,12 +301,12 @@ export const PELAGO_DELEGATION_HANDLERS: Record<string, CommandHandler> = {
       throw new RuntimeClientError('invalid_argument', 'Missing --id <D-xxx>')
     }
     const feedback = getTextOrFileFlag(flags, 'feedback')
-    const res = await callBots<{ delegation: PelagoDelegationRecord }>(
+    const res = await callBots<{ delegation: PelagoDelegationRecord; stop?: MatterStopResult }>(
       client,
       'bots.delegation.action',
       { delegationId, action: 'cancel', ...(feedback ? { feedback } : {}), ...pelagoCliBotCaller() }
     )
-    printResult(res, json, ({ delegation }) => `Canceled delegation ${delegation.delegationId}.`)
+    printResult(res, json, ({ delegation, stop }) => `Canceled delegation ${delegation.delegationId}.${formatStopLines(stop)}`)
   },
 
   ...PELAGO_DELEGATION_QUESTION_HANDLERS

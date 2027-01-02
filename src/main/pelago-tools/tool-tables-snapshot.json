@@ -240,7 +240,7 @@
         },
         {
           "name": "run_shell",
-          "description": "Run a shell command inside the workspace directory with a bounded timeout. In default Ask mode, arbitrary shell commands pause the whole turn waiting for manual owner approval—do NOT use run_shell for ls/dir/find/tree/cat/head/date/pwd or probing parent folders; always use list_files, read_file, and grep instead. Do NOT run a script to check, re-read, or count pages, words, characters, or Excel formulas: read_file and Office write tools already report them. When invoking governed `pelago bot ...` commands, run ONE single standalone command per call (never chain with `&&`, `;`, or `|`, and avoid double quotes inside single quotes—save rich/structured outputs into shared deliverable files instead).",
+          "description": "Run a shell command inside the workspace directory. In default Ask mode, arbitrary shell commands pause the whole turn waiting for manual owner approval—do NOT use run_shell for ls/dir/find/tree/cat/head/date/pwd or probing parent folders; always use list_files, read_file, and grep instead. Do NOT run a script to check, re-read, or count pages, words, characters, or Excel formulas: read_file and Office write tools already report them. When invoking governed `pelago bot ...` commands, run ONE single standalone command per call (never chain with `&&`, `;`, or `|`, and avoid double quotes inside single quotes—save rich/structured outputs into shared deliverable files instead).",
           "inputSchema": {
             "type": "object",
             "properties": {
@@ -254,11 +254,11 @@
               },
               "cwd": {
                 "type": "string",
-                "description": "Optional relative working subdirectory."
+                "description": "Optional working folder: a subfolder of your own, or the full path of a shared deliverables folder you may write in."
               },
               "timeout_ms": {
                 "type": "integer",
-                "description": "Timeout in ms (default 30000, max 300000)."
+                "description": "How long to wait for it here, in ms (default 30000, max 300000). In an employee's chat a command that takes longer is not ended: it runs on in the background and its outcome comes into the chat by itself. Elsewhere it is ended then."
               }
             },
             "required": [
@@ -423,17 +423,17 @@
         },
         {
           "name": "undo_file_change",
-          "description": "Undo changes to a file and restore the real earlier bytes from Pelago snapshot storage. Use this whenever the owner asks to undo, revert, restore, or go back to a previous version instead of manually editing text back. Without extra options, restores the file to before the latest owner message batch in this chat. Called again it goes one step further back; redo: true brings back what was undone. Pass steps to revert the last N changes, list: true to view undoable changes, or even_if_changed: true ONLY after the owner explicitly agrees to overwrite a later edit.",
+          "description": "Undo changes to a file and restore the real earlier bytes from Pelago snapshot storage. Use this whenever the owner asks to undo, revert, restore, or go back to a previous version instead of manually editing text back. Without extra options, restores the file to before the latest owner message batch in this chat; changes of this same turn go back one at a time. Called again it goes one step further back; redo: true brings back what was undone. Pass steps to revert the last N changes, list: true to view undoable changes, or even_if_changed: true ONLY after the owner explicitly agrees to overwrite a later edit.",
           "inputSchema": {
             "type": "object",
             "properties": {
               "path": {
                 "type": "string",
-                "description": "Workspace-relative path, or absolute path inside an authorized Shared Deliverable Workspace."
+                "description": "Workspace-relative path, or absolute path inside an authorized Shared Deliverable Workspace. A folder you deleted in this chat comes back with all its files."
               },
               "steps": {
                 "type": "integer",
-                "description": "Optional number of recent changes to undo (>= 1). Omit to undo the latest owner-message batch."
+                "description": "Optional number of recent changes to undo (>= 1). Omit to undo the latest owner-message batch, or the last change if you made it in this turn."
               },
               "list": {
                 "type": "boolean",
@@ -455,7 +455,7 @@
         },
         {
           "name": "generate_presentation",
-          "description": "Compile an enterprise, source-grounded PowerPoint (.pptx) presentation using the 4-layer Pelago Presentations pipeline (Design Contract -> 0-Token Preflight & Numeric Grounding Linter -> Pure-Node OOXML Compiler -> Vision-LLM Pixel-Level QA >=85 with bounded auto-repair). Every non-cover slide should include citations referencing verified artifacts or source files.",
+          "description": "Compile an enterprise, source-grounded PowerPoint (.pptx) presentation using the 4-layer Pelago Presentations pipeline (Design Contract -> 0-Token Preflight & Numeric Grounding Linter -> Pure-Node OOXML Compiler -> Vision-LLM Pixel-Level QA >=85 with bounded auto-repair). Facts that are not in the owner's order need citations of the document or page they come from.",
           "inputSchema": {
             "type": "object",
             "properties": {
@@ -465,7 +465,7 @@
               },
               "spec": {
                 "type": "object",
-                "description": "The deck: { title, subtitle?, author?, themeId? (\"nebula-aura-light\"|\"nebula-aura-dark\"|\"corporate-clean\"), aspectRatio? (\"16:9\"|\"4:3\"), slides: [{ id, layout, title, subtitle?, bullets?: [\"...\"], speakerNotes?, citations?: [{ claimText, sourceLabel, lineStart?, lineEnd?, artifactId?, spanId? }] }] }. Each layout has its own field: \"kpi-grid\": kpis: [{ label, value, delta?, detail?, tone? (\"positive\"|\"warning\"|\"negative\") }]; \"two-column\": leftColumn and rightColumn: { heading?, bullets }; \"chart\": chart: { chartType (\"bar\"|\"column\"|\"line\"|\"pie\"), title?, categories: [\"...\"], series: [{ name, values: [1] }], showLegend?, showValues?, valueAxisTitle? }; \"table\": table: { headers, rows, highlightRows?, caption? }; \"timeline\": timeline: [{ date, title, detail? }]; \"quote\": quote: { text, attribution }; \"summary\", or \"two-column\" without rightColumn: media: { kind (\"png\" for a PNG or JPG file | \"svg\"), path or svg, altText, caption? }; \"cover\" and \"agenda\" need none. A photo may be used as it comes from the phone, from any folder you may read: Pelago turns it upright and makes it smaller, no script."
+                "description": "The deck: { title, subtitle?, author?, themeId? (\"nebula-aura-light\"|\"nebula-aura-dark\"|\"corporate-clean\"), aspectRatio? (\"16:9\"|\"4:3\"), slides: [{ id, layout, title, subtitle?, bullets?: [\"...\"], speakerNotes?, citations?: [{ claimText, sourceLabel, lineStart?, lineEnd?, artifactId?, spanId? }] }] }. Each layout has its own field: \"kpi-grid\": kpis: [{ label, value, delta?, detail?, tone? (\"positive\"|\"warning\"|\"negative\") }]; \"two-column\": leftColumn and rightColumn: { heading?, bullets }; \"chart\": chart: { chartType (\"bar\"|\"column\"|\"line\"|\"pie\"), title?, categories: [\"...\"], series: [{ name, values: [1] }], showLegend?, showValues?, valueAxisTitle? }; \"table\": table: { headers, rows, highlightRows?, caption? }; \"timeline\": timeline: [{ date, title, detail? }]; \"quote\": quote: { text, attribution }; \"summary\", or \"two-column\" without rightColumn: media: { kind (\"png\" for a PNG or JPG file | \"svg\"), path or svg, altText, caption? }; \"cover\" and \"agenda\" need none. citations name where a fact comes from (a document, a web page) and stand on the slide. What the owner said in the order needs none; never cite the order or a task number. A photo may be used as it comes from the phone, from any folder you may read: Pelago turns it upright and makes it smaller, no script."
               },
               "artifact_ids": {
                 "type": "array",
@@ -1872,7 +1872,7 @@
       "collabTools": [
         {
           "name": "delegation_dispatch",
-          "description": "Dispatch a supervised directive downward to a subordinate or department (`dept:<Name>`). Pelago automatically tracks progress and wakes you upon completion, failure, or stall.",
+          "description": "Hand work to a subordinate or department (`dept:<Name>`). The order you work from goes along word for word, with its files. Pelago wakes you when it is done or stuck.",
           "inputSchema": {
             "type": "object",
             "properties": {
@@ -1886,23 +1886,30 @@
               },
               "body": {
                 "type": "string",
-                "description": "Full detailed task instructions (multiline and Chinese punctuation fully supported)."
+                "description": "What to achieve and why, with what you found out, decided or are unsure of. Name their part of the order, do not write its requirements again: what you retell changes. How to do it is theirs to judge."
               },
               "acceptance_criteria": {
                 "type": "string",
-                "description": "Optional objective criteria defining when this task is complete."
+                "description": "Optional: what must be true when the task is done."
               },
               "batch_id": {
                 "type": "string",
-                "description": "Optional batch identifier shared across parallel fan-out tasks."
+                "description": "Optional: one name for all tasks of a batch."
               },
               "expected_count": {
                 "type": "integer",
-                "description": "Total tasks in this parallel batch (used with batch_id)."
+                "description": "How many tasks the batch has."
               },
               "parent_delegation_id": {
                 "type": "string",
-                "description": "Optional parent delegation ID (`D-...`) when breaking down a larger directive."
+                "description": "Optional: the larger task (`D-...`) this is a part of."
+              },
+              "after": {
+                "type": "array",
+                "description": "Tasks you handed out that this one builds on (`D-...` or the exact title). It begins by itself with their result and files: hand out the whole chain at once.",
+                "items": {
+                  "type": "string"
+                }
               },
               "notify_policy": {
                 "type": "string",
@@ -1911,11 +1918,11 @@
                   "batch_all",
                   "fail_fast_cancel"
                 ],
-                "description": "When to wake you: `each`, `batch_all` (interim review as each arrives plus Batch Complete), or `fail_fast_cancel`."
+                "description": "When to wake you: `each`, `batch_all` (each arrival, then Batch Complete) or `fail_fast_cancel`."
               },
               "shared_files": {
                 "type": "array",
-                "description": "Optional readable file paths (up to 5, <= 20 MB each) copied to the assignee under received/<delegationId>/ to share one gathered dataset across tasks.",
+                "description": "Optional readable file paths (up to 5, <= 20 MB each), copied to the assignee.",
                 "items": {
                   "type": "string"
                 }
@@ -1927,7 +1934,7 @@
                   "balanced",
                   "frontier"
                 ],
-                "description": "Optional: the tier that suits the sub-agents of the subordinate. The subordinate itself works on its own model."
+                "description": "Optional: the tier for their sub-agents. They themselves work on their own model."
               },
               "task_kind": {
                 "type": "string",
@@ -1935,11 +1942,11 @@
                   "delegation_code",
                   "delegation_general"
                 ],
-                "description": "Optional routing task kind (`delegation_code` for coding/debugging, `delegation_general` for non-code tasks)."
+                "description": "Optional: `delegation_code` for coding or debugging, else `delegation_general`."
               },
               "specialty": {
                 "type": "string",
-                "description": "Optional: the specialty that suits the sub-agents of the subordinate."
+                "description": "Optional: the specialty for their sub-agents."
               },
               "timeout_minutes": {
                 "type": "integer",
@@ -1955,13 +1962,13 @@
         },
         {
           "name": "delegation_report",
-          "description": "Submit your completed deliverable report upward for an assigned delegation. Prefer this native tool over shell commands.",
+          "description": "Submit your completed deliverable report upward for an assigned delegation. Found a mistake after handing in? Report again, complete with all files, before it is accepted: the new report replaces the earlier one.",
           "inputSchema": {
             "type": "object",
             "properties": {
               "delegation_id": {
                 "type": "string",
-                "description": "Optional delegation ID (`D-...`); defaults to the active delegation bound to this session."
+                "description": "Optional (`D-...`); defaults to your active task."
               },
               "summary": {
                 "type": "string",
@@ -1969,14 +1976,14 @@
               },
               "deliverable_paths": {
                 "type": "array",
-                "description": "Optional absolute paths of deliverable files written into your workspace or Shared Deliverable Workspaces.",
+                "description": "Optional absolute paths of the files you hand in.",
                 "items": {
                   "type": "string"
                 }
               },
               "checks": {
                 "type": "array",
-                "description": "Optional list of checks you ran and their outcomes (one sentence each, max 12).",
+                "description": "Optional: checks you ran, with their outcome (one sentence each, max 12).",
                 "items": {
                   "type": "string"
                 }
@@ -1987,6 +1994,10 @@
                 "items": {
                   "type": "string"
                 }
+              },
+              "correction_note": {
+                "type": "string",
+                "description": "Only when you correct a report you already handed in: one short line on what changed."
               }
             },
             "required": [
@@ -2024,17 +2035,17 @@
         },
         {
           "name": "delegation_action",
-          "description": "Accept, reject (with rework feedback), or cancel a delegation, or batch-accept reported delegations you issued (`action: \"accept\"` with `batch_id`).",
+          "description": "Accept, reject (with rework feedback) or cancel a task you handed out. `action: \"accept\"` with `batch_id` accepts a whole batch. Cancelling also stops everything handed on from it.",
           "inputSchema": {
             "type": "object",
             "properties": {
               "delegation_id": {
                 "type": "string",
-                "description": "Target delegation ID (`D-...`). Pass either `delegation_id` or `batch_id`."
+                "description": "The task (`D-...`). Pass either this or `batch_id`."
               },
               "batch_id": {
                 "type": "string",
-                "description": "Batch ID to accept all reported delegations you issued (only with `action: \"accept\"`)."
+                "description": "Accepts all reported tasks of this batch (only with `action: \"accept\"`)."
               },
               "action": {
                 "type": "string",
@@ -2052,6 +2063,18 @@
               "feedback": {
                 "type": "string",
                 "description": "Rework feedback (required when rejecting) or cancellation reason."
+              },
+              "report_version": {
+                "type": "integer",
+                "description": "Needed to accept a corrected report: the version number that came with the report you looked at."
+              },
+              "open_parts": {
+                "type": "string",
+                "enum": [
+                  "stop",
+                  "keep"
+                ],
+                "description": "Accepting while parts below are still open: `stop` stops them, `keep` lets them go on. Needed only then."
               }
             },
             "required": [
@@ -2082,7 +2105,7 @@
         },
         {
           "name": "delegation_ask",
-          "description": "Ask whoever assigned your active task or workflow step a clarifying question (task stays in progress while waiting; finish unaffected parts first, then pause). Can also forward an open question upward via `question_id`, or ask a follow-up on a task you issued via `delegation_id`.",
+          "description": "Ask whoever gave you the active task or workflow step (it stays open; finish what does not depend on the answer first, then pause). `question_id` passes an open question upward; `delegation_id` asks about a task you issued.",
           "inputSchema": {
             "type": "object",
             "properties": {
@@ -2092,18 +2115,18 @@
               },
               "options": {
                 "type": "array",
-                "description": "Optional short choices (up to 6) to make answering faster.",
+                "description": "Optional short choices (up to 6).",
                 "items": {
                   "type": "string"
                 }
               },
               "delegation_id": {
                 "type": "string",
-                "description": "Optional delegation ID (`D-...`). Omit for your active task/workflow step, or pass a task you issued to check in without interrupting it."
+                "description": "Optional: a task you issued (`D-...`), to check in without interrupting it. Omit for your own task or step."
               },
               "question_id": {
                 "type": "string",
-                "description": "Optional open question ID (`Q-...`) currently waiting on you, to pass it upward to your own delegator."
+                "description": "Optional: an open question (`Q-...`) that waits on you, to pass it upward."
               }
             },
             "required": [
@@ -2134,17 +2157,21 @@
         },
         {
           "name": "delegation_progress",
-          "description": "Write a short one-sentence status update of what you are doing right now on your active task. Wakes nobody; never invent percentages.",
+          "description": "Pass on a change with `tells_everyone: true`: others on this order, or you in another chat, must now do something differently. Each of them stops work to read it, so never use it to confirm, to say how far you are, or to repeat the order. Without `tells_everyone` the note wakes nobody, and is rarely needed: Pelago shows your progress by itself.",
           "inputSchema": {
             "type": "object",
             "properties": {
               "note": {
                 "type": "string",
-                "description": "One plain sentence describing your real current activity (<= 280 chars)."
+                "description": "One plain sentence on what you do now (<= 280 chars). With `tells_everyone`: who has to do what differently now, and why."
               },
               "delegation_id": {
                 "type": "string",
-                "description": "Optional delegation ID (`D-...`); defaults to the active task in this session."
+                "description": "Optional (`D-...`); defaults to your active task. Any task of the order will do."
+              },
+              "tells_everyone": {
+                "type": "boolean",
+                "description": "True only when somebody has to do something differently now: everybody at work on the order gets it at once, your own other chats too. What the owner said in this turn goes along word for word, so don't retell it."
               }
             },
             "required": [
@@ -5009,10 +5036,10 @@
         },
         {
           "name": "delegation_dispatch",
-          "category": "collaboration",
+          "category": "core",
           "compactTool": {
             "name": "delegation_dispatch",
-            "description": "Dispatch a supervised directive downward to a subordinate or department (`dept:<Name>`).",
+            "description": "Hand work to an employee below you or `dept:<Name>`. The order you work from goes along word for word, with its files; do not write its requirements again, what you retell changes. `body`: what to achieve and why, with what you found out, decided or are unsure of; how to do it is theirs to judge. `after`: tasks (id or title) this one builds on; it begins by itself with their result and files, so hand out the whole chain at once. Parts of one matter: same `batch_id`, `expected_count`, `notify_policy: \"batch_all\"`. Pelago wakes you when it is done or stuck. Something changes while they are at work: `delegation_progress` (`delegation_id`, `note`, `tells_everyone: true`) reaches them all at once.",
             "inputSchema": {
               "type": "object",
               "properties": {
@@ -5036,6 +5063,12 @@
                 },
                 "parent_delegation_id": {
                   "type": "string"
+                },
+                "after": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
                 },
                 "notify_policy": {
                   "type": "string",
@@ -5113,6 +5146,9 @@
                   "items": {
                     "type": "string"
                   }
+                },
+                "correction_note": {
+                  "type": "string"
                 }
               },
               "required": [
@@ -5152,10 +5188,10 @@
         },
         {
           "name": "delegation_action",
-          "category": "collaboration",
+          "category": "core",
           "compactTool": {
             "name": "delegation_action",
-            "description": "Accept, reject (with rework feedback), or cancel a delegation, or batch-accept reported delegations you issued (`action:",
+            "description": "Accept, reject (`feedback` says what to do again) or cancel a task you handed out, with everything handed on from it; `batch_id` accepts a whole batch.",
             "inputSchema": {
               "type": "object",
               "properties": {
@@ -5178,6 +5214,16 @@
                 },
                 "feedback": {
                   "type": "string"
+                },
+                "report_version": {
+                  "type": "integer"
+                },
+                "open_parts": {
+                  "type": "string",
+                  "enum": [
+                    "stop",
+                    "keep"
+                  ]
                 }
               },
               "required": [
@@ -5267,7 +5313,7 @@
           "category": "collaboration",
           "compactTool": {
             "name": "delegation_progress",
-            "description": "Write a short one-sentence status update of what you are doing right now on your active task.",
+            "description": "Pass on a change with `tells_everyone: true`: others on this order, or you in another chat, must now do something differ",
             "inputSchema": {
               "type": "object",
               "properties": {
@@ -5276,6 +5322,9 @@
                 },
                 "delegation_id": {
                   "type": "string"
+                },
+                "tells_everyone": {
+                  "type": "boolean"
                 }
               },
               "required": [
@@ -6819,7 +6868,7 @@
         ]
       ],
       "initialController": {
-        "initialToolCount": 16,
+        "initialToolCount": 18,
         "totalAuthorizedToolCount": 72,
         "initialDeferredCategories": [
           "files_extra",
@@ -7360,6 +7409,82 @@
             }
           },
           {
+            "name": "delegation_dispatch",
+            "description": "Hand work to an employee below you or `dept:<Name>`. The order you work from goes along word for word, with its files; do not write its requirements again, what you retell changes. `body`: what to achieve and why, with what you found out, decided or are unsure of; how to do it is theirs to judge. `after`: tasks (id or title) this one builds on; it begins by itself with their result and files, so hand out the whole chain at once. Parts of one matter: same `batch_id`, `expected_count`, `notify_policy: \"batch_all\"`. Pelago wakes you when it is done or stuck. Something changes while they are at work: `delegation_progress` (`delegation_id`, `note`, `tells_everyone: true`) reaches them all at once.",
+            "inputSchema": {
+              "type": "object",
+              "properties": {
+                "to_bot": {
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "body": {
+                  "type": "string"
+                },
+                "acceptance_criteria": {
+                  "type": "string"
+                },
+                "batch_id": {
+                  "type": "string"
+                },
+                "expected_count": {
+                  "type": "integer"
+                },
+                "parent_delegation_id": {
+                  "type": "string"
+                },
+                "after": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "notify_policy": {
+                  "type": "string",
+                  "enum": [
+                    "each",
+                    "batch_all",
+                    "fail_fast_cancel"
+                  ]
+                },
+                "shared_files": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "tier": {
+                  "type": "string",
+                  "enum": [
+                    "economy",
+                    "balanced",
+                    "frontier"
+                  ]
+                },
+                "task_kind": {
+                  "type": "string",
+                  "enum": [
+                    "delegation_code",
+                    "delegation_general"
+                  ]
+                },
+                "specialty": {
+                  "type": "string"
+                },
+                "timeout_minutes": {
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "to_bot",
+                "title",
+                "body"
+              ]
+            }
+          },
+          {
             "name": "delegation_report",
             "description": "Submit your task progress or final deliverable summary to your manager.",
             "inputSchema": {
@@ -7388,10 +7513,55 @@
                   "items": {
                     "type": "string"
                   }
+                },
+                "correction_note": {
+                  "type": "string"
                 }
               },
               "required": [
                 "summary"
+              ]
+            }
+          },
+          {
+            "name": "delegation_action",
+            "description": "Accept, reject (`feedback` says what to do again) or cancel a task you handed out, with everything handed on from it; `batch_id` accepts a whole batch.",
+            "inputSchema": {
+              "type": "object",
+              "properties": {
+                "delegation_id": {
+                  "type": "string"
+                },
+                "batch_id": {
+                  "type": "string"
+                },
+                "action": {
+                  "type": "string",
+                  "enum": [
+                    "accept",
+                    "reject",
+                    "cancel"
+                  ]
+                },
+                "note": {
+                  "type": "string"
+                },
+                "feedback": {
+                  "type": "string"
+                },
+                "report_version": {
+                  "type": "integer"
+                },
+                "open_parts": {
+                  "type": "string",
+                  "enum": [
+                    "stop",
+                    "keep"
+                  ]
+                }
+              },
+              "required": [
+                "action"
               ]
             }
           },
@@ -7470,7 +7640,7 @@
           },
           {
             "name": "enable_tools",
-            "description": "Load more of your tools; look here before you say that you cannot do something. Categories: files_extra(delete_file,ask_user_question,resolve_reference,generate_presentation,edit_presentation,run_batch_script); web_research(extract_grounded,verify_presentation,web_fetch); browser(browser_open,browser_snapshot,browser_click,browser_type,browser_scroll,browser_screenshot); vault(vault_list_credentials,vault_http_request,server_run,server_copy,company_tool_add); collaboration(delegation_dispatch,delegation_escalate,delegation_action,delegation_list,delegation_answer,delegation_progress,approval_decide,model_runs,model_stop,company_overview,company_checkup,teammate_send,dashboard_card_upsert,shared_memory_read,shared_memory_write,im_send_file,draft_email,subordinate_inspect,subordinate_write,governance_matrix,run_result,automation_create,automation_edit,automation_trial_accept,run_history,automation_emergency_stop); pipelines(pipeline_list,pipeline_create,pipeline_run,pipeline_run_status); dev_code(workspace_list,code_task_start,code_branch_inspect,artifact_inspect); a2a(a2a_list_peers,a2a_delegate).",
+            "description": "Load more of your tools; look here before you say that you cannot do something. Categories: files_extra(delete_file,ask_user_question,resolve_reference,generate_presentation,edit_presentation,run_batch_script); web_research(extract_grounded,verify_presentation,web_fetch); browser(browser_open,browser_snapshot,browser_click,browser_type,browser_scroll,browser_screenshot); vault(vault_list_credentials,vault_http_request,server_run,server_copy,company_tool_add); collaboration(delegation_escalate,delegation_list,delegation_answer,delegation_progress,approval_decide,model_runs,model_stop,company_overview,company_checkup,teammate_send,dashboard_card_upsert,shared_memory_read,shared_memory_write,im_send_file,draft_email,subordinate_inspect,subordinate_write,governance_matrix,run_result,automation_create,automation_edit,automation_trial_accept,run_history,automation_emergency_stop); pipelines(pipeline_list,pipeline_create,pipeline_run,pipeline_run_status); dev_code(workspace_list,code_task_start,code_branch_inspect,artifact_inspect); a2a(a2a_list_peers,a2a_delegate).",
             "inputSchema": {
               "type": "object",
               "properties": {
@@ -8078,7 +8248,7 @@
       {
         "name": "delegation_dispatch",
         "accessKind": "collab",
-        "compactCategory": "collaboration",
+        "compactCategory": "core",
         "untrustedOutput": false,
         "managerOnly": true
       },
@@ -8152,7 +8322,7 @@
       {
         "name": "delegation_action",
         "accessKind": "collab",
-        "compactCategory": "collaboration",
+        "compactCategory": "core",
         "untrustedOutput": false,
         "managerOnly": true
       },
@@ -8533,7 +8703,7 @@
       {
         "name": "delegation_dispatch",
         "accessKind": "collab",
-        "compactCategory": "collaboration",
+        "compactCategory": "core",
         "untrustedOutput": false,
         "managerOnly": true
       },
@@ -8607,7 +8777,7 @@
       {
         "name": "delegation_action",
         "accessKind": "collab",
-        "compactCategory": "collaboration",
+        "compactCategory": "core",
         "untrustedOutput": false,
         "managerOnly": true
       },
@@ -10232,6 +10402,34 @@
         "view"
       ],
       [
+        "ports",
+        "view"
+      ],
+      [
+        "diagnostics memory",
+        "view"
+      ],
+      [
+        "terminal-daemon status",
+        "view"
+      ],
+      [
+        "serve service status",
+        "view"
+      ],
+      [
+        "environment list",
+        "view"
+      ],
+      [
+        "workspace cleanup preview",
+        "view"
+      ],
+      [
+        "workspace cleanup report",
+        "view"
+      ],
+      [
         "host list",
         "view"
       ],
@@ -10533,6 +10731,30 @@
       ],
       [
         "orchestration task-list",
+        "view"
+      ],
+      [
+        "orchestration run-current",
+        "view"
+      ],
+      [
+        "orchestration run-list",
+        "view"
+      ],
+      [
+        "orchestration run-show",
+        "view"
+      ],
+      [
+        "orchestration request-show",
+        "view"
+      ],
+      [
+        "orchestration dispatch-show",
+        "view"
+      ],
+      [
+        "orchestration gate-list",
         "view"
       ],
       [
@@ -10973,10 +11195,6 @@
       ],
       [
         "search",
-        "owner"
-      ],
-      [
-        "ports",
         "owner"
       ],
       [
@@ -11608,10 +11826,6 @@
         "owner"
       ],
       [
-        "diagnostics memory",
-        "owner"
-      ],
-      [
         "emulator list",
         "owner"
       ],
@@ -11677,10 +11891,6 @@
       ],
       [
         "environment add",
-        "owner"
-      ],
-      [
-        "environment list",
         "owner"
       ],
       [
@@ -12080,31 +12290,11 @@
         "owner"
       ],
       [
-        "orchestration run-current",
-        "owner"
-      ],
-      [
-        "orchestration run-list",
-        "owner"
-      ],
-      [
-        "orchestration run-show",
-        "owner"
-      ],
-      [
         "orchestration task-create",
         "owner"
       ],
       [
         "orchestration dispatch",
-        "owner"
-      ],
-      [
-        "orchestration request-show",
-        "owner"
-      ],
-      [
-        "orchestration dispatch-show",
         "owner"
       ],
       [
@@ -12157,10 +12347,6 @@
       ],
       [
         "orchestration gate-resolve",
-        "owner"
-      ],
-      [
-        "orchestration gate-list",
         "owner"
       ],
       [
@@ -12364,10 +12550,6 @@
         "owner"
       ],
       [
-        "serve service status",
-        "owner"
-      ],
-      [
         "serve service uninstall",
         "owner"
       ],
@@ -12480,10 +12662,6 @@
         "owner"
       ],
       [
-        "terminal-daemon status",
-        "owner"
-      ],
-      [
         "terminal-daemon restart",
         "owner"
       ],
@@ -12500,15 +12678,7 @@
         "owner"
       ],
       [
-        "workspace cleanup preview",
-        "owner"
-      ],
-      [
         "workspace cleanup run",
-        "owner"
-      ],
-      [
-        "workspace cleanup report",
         "owner"
       ],
       [
@@ -12627,6 +12797,12 @@
       ]
     ],
     "groups": [
+      "diagnostics",
+      "terminal-daemon",
+      "serve service",
+      "environment",
+      "workspace",
+      "workspace cleanup",
       "host",
       "project",
       "repo",
@@ -12698,9 +12874,7 @@
       "mouse",
       "chat",
       "computer",
-      "diagnostics",
       "emulator",
-      "environment",
       "file",
       "drive",
       "docs",
@@ -12730,16 +12904,12 @@
       "profile",
       "profile state",
       "serve restore",
-      "serve service",
       "speech",
       "speech openai-key",
       "terminal",
-      "terminal-daemon",
       "vm",
       "vm env",
       "vm recipe",
-      "workspace",
-      "workspace cleanup",
       "pipeline"
     ]
   },
@@ -18233,8 +18403,8 @@
           "key": "pelago.toolWords.delegationDispatch",
           "defaultValue": "Assign a task",
           "en": "Assign a task",
-          "zh": "派任务",
-          "zh-Hant": "派任務"
+          "zh": "分配任务",
+          "zh-Hant": "分配任務"
         }
       ],
       [
@@ -18267,8 +18437,8 @@
           "key": "pelago.toolWords.delegationList",
           "defaultValue": "Look at assigned tasks",
           "en": "Look at assigned tasks",
-          "zh": "查看派出的任务",
-          "zh-Hant": "查看派出的任務"
+          "zh": "查看已分配任务",
+          "zh-Hant": "查看已分配任務"
         }
       ],
       [
@@ -18441,8 +18611,8 @@
           "key": "pelago.toolWords.a2aDelegate",
           "defaultValue": "Assign a task to an outside team",
           "en": "Assign a task to an outside team",
-          "zh": "派任务给外部团队",
-          "zh-Hant": "派任務給外部團隊"
+          "zh": "分配任务给外部团队",
+          "zh-Hant": "分配任務給外部團隊"
         }
       ],
       [
@@ -18724,7 +18894,7 @@
         ],
         [
           "delegationDispatch",
-          "派任务"
+          "分配任务"
         ],
         [
           "delegationReport",
@@ -18736,7 +18906,7 @@
         ],
         [
           "delegationList",
-          "查看派出的任务"
+          "查看已分配任务"
         ],
         [
           "a2aListPeers",
@@ -18744,7 +18914,7 @@
         ],
         [
           "a2aDelegate",
-          "派任务给外部团队"
+          "分配任务给外部团队"
         ],
         [
           "approvalDecide",
@@ -18830,7 +19000,7 @@
         ],
         [
           "delegationDispatch",
-          "派任務"
+          "分配任務"
         ],
         [
           "delegationReport",
@@ -18842,7 +19012,7 @@
         ],
         [
           "delegationList",
-          "查看派出的任務"
+          "查看已分配任務"
         ],
         [
           "a2aListPeers",
@@ -18850,7 +19020,7 @@
         ],
         [
           "a2aDelegate",
-          "派任務給外部團隊"
+          "分配任務給外部團隊"
         ],
         [
           "approvalDecide",
@@ -18907,6 +19077,8 @@
         "waitingApprovalManager": "Waiting for {{name}} to approve",
         "waitingApprovalOwner": "Waiting for your approval",
         "waitingSubordinate": "Waiting on {{names}}",
+        "toResume": "Cut off when Pelago closed; goes on when the owner resumes it",
+        "toResumeBelow": "Work of {{name}} was cut off when Pelago closed; goes on when the owner resumes it",
         "withAge": "{{note}} ({{age}} ago)",
         "toolWriteFile": "Editing {{file}}",
         "toolWriteGeneric": "Editing files",
@@ -18956,6 +19128,8 @@
         "waitingApprovalManager": "等{{name}}审批",
         "waitingApprovalOwner": "等你审批",
         "waitingSubordinate": "等{{names}}完成",
+        "toResume": "Pelago 关闭时中断，恢复后继续",
+        "toResumeBelow": "{{name}}的工作在 Pelago 关闭时中断，恢复后继续",
         "withAge": "{{note}}（{{age}}前）",
         "toolWriteFile": "正在改写 {{file}}",
         "toolWriteGeneric": "正在修改文件",
@@ -18963,7 +19137,7 @@
         "toolReadGeneric": "正在查阅文件",
         "toolSearchFiles": "正在查找文件",
         "toolListFiles": "正在查看目录文件",
-        "toolShell": "正在跑命令或检查",
+        "toolShell": "正在运行命令或检查",
         "toolWebSearch": "正在网上搜资料",
         "toolWebRead": "正在查网页资料",
         "toolBrowser": "正在查看网页",
@@ -18975,9 +19149,9 @@
         "toolDocRead": "正在读文档",
         "toolSpreadsheet": "正在编辑表格",
         "toolSlides": "正在制作幻灯片",
-        "toolDispatch": "正在派活",
+        "toolDispatch": "正在分配任务",
         "toolReport": "正在提交汇报",
-        "toolAsk": "正在向派活人提问",
+        "toolAsk": "正在向任务分配人提问",
         "toolAnswer": "正在回复问题",
         "toolCheckProgress": "正在查看任务进展",
         "toolOverview": "正在查看公司概览",
@@ -18991,12 +19165,12 @@
         "toolNotes": "正在整理记录",
         "toolHelper": "正在协调助手处理",
         "toolNamed": "正在用 {{tool}}",
-        "statusSubmitted": "已汇报，等你验收",
+        "statusSubmitted": "已汇报，待你验收",
         "statusAccepted": "已完成并验收",
         "statusCanceled": "已取消",
-        "statusFailed": "出错停下来了",
+        "statusFailed": "执行失败",
         "statusEscalated": "已请上级协助",
-        "statusStalled": "一段时间没动静",
+        "statusStalled": "长时间无进展",
         "statusWorking": "正在处理任务"
       },
       "zh-Hant": {
@@ -19005,6 +19179,8 @@
         "waitingApprovalManager": "等{{name}}審批",
         "waitingApprovalOwner": "等你審批",
         "waitingSubordinate": "等{{names}}完成",
+        "toResume": "Pelago 關閉時中斷，恢復後繼續",
+        "toResumeBelow": "{{name}}的工作在 Pelago 關閉時中斷，恢復後繼續",
         "withAge": "{{note}}（{{age}}前）",
         "toolWriteFile": "正在改寫 {{file}}",
         "toolWriteGeneric": "正在修改檔案",
@@ -19024,9 +19200,9 @@
         "toolDocRead": "正在閱讀文件",
         "toolSpreadsheet": "正在編輯試算表",
         "toolSlides": "正在製作簡報",
-        "toolDispatch": "正在派工",
+        "toolDispatch": "正在分配任務",
         "toolReport": "正在提交回報",
-        "toolAsk": "正在向派工的人提問",
+        "toolAsk": "正在向任務分配人提問",
         "toolAnswer": "正在回覆問題",
         "toolCheckProgress": "正在查看任務進展",
         "toolOverview": "正在查看公司概覽",
@@ -19040,12 +19216,12 @@
         "toolNotes": "正在整理紀錄",
         "toolHelper": "正在協調助手處理",
         "toolNamed": "正在使用 {{tool}}",
-        "statusSubmitted": "已回報，等你驗收",
+        "statusSubmitted": "已回報，待你驗收",
         "statusAccepted": "已完成並驗收",
         "statusCanceled": "已取消",
-        "statusFailed": "出錯停下來了",
+        "statusFailed": "執行失敗",
         "statusEscalated": "已請上級協助",
-        "statusStalled": "一段時間沒動靜",
+        "statusStalled": "長時間無進展",
         "statusWorking": "正在處理任務"
       }
     },
@@ -19160,8 +19336,8 @@
             "withFile": "Running commands or checks"
           },
           "zh": {
-            "plain": "正在跑命令或检查",
-            "withFile": "正在跑命令或检查"
+            "plain": "正在运行命令或检查",
+            "withFile": "正在运行命令或检查"
           },
           "zh-Hant": {
             "plain": "正在執行命令或檢查",
@@ -19364,8 +19540,8 @@
             "withFile": "Running commands or checks"
           },
           "zh": {
-            "plain": "正在跑命令或检查",
-            "withFile": "正在跑命令或检查"
+            "plain": "正在运行命令或检查",
+            "withFile": "正在运行命令或检查"
           },
           "zh-Hant": {
             "plain": "正在執行命令或檢查",
@@ -19585,12 +19761,12 @@
             "withFile": "Handing out a subtask"
           },
           "zh": {
-            "plain": "正在派活",
-            "withFile": "正在派活"
+            "plain": "正在分配任务",
+            "withFile": "正在分配任务"
           },
           "zh-Hant": {
-            "plain": "正在派工",
-            "withFile": "正在派工"
+            "plain": "正在分配任務",
+            "withFile": "正在分配任務"
           }
         }
       ],
@@ -19636,12 +19812,12 @@
             "withFile": "Handing out a subtask"
           },
           "zh": {
-            "plain": "正在派活",
-            "withFile": "正在派活"
+            "plain": "正在分配任务",
+            "withFile": "正在分配任务"
           },
           "zh-Hant": {
-            "plain": "正在派工",
-            "withFile": "正在派工"
+            "plain": "正在分配任務",
+            "withFile": "正在分配任務"
           }
         }
       ],
@@ -19670,12 +19846,12 @@
             "withFile": "Asking a question"
           },
           "zh": {
-            "plain": "正在向派活人提问",
-            "withFile": "正在向派活人提问"
+            "plain": "正在向任务分配人提问",
+            "withFile": "正在向任务分配人提问"
           },
           "zh-Hant": {
-            "plain": "正在向派工的人提問",
-            "withFile": "正在向派工的人提問"
+            "plain": "正在向任務分配人提問",
+            "withFile": "正在向任務分配人提問"
           }
         }
       ],
@@ -20558,8 +20734,8 @@
             "withFile": "Running commands or checks"
           },
           "zh": {
-            "plain": "正在跑命令或检查",
-            "withFile": "正在跑命令或检查"
+            "plain": "正在运行命令或检查",
+            "withFile": "正在运行命令或检查"
           },
           "zh-Hant": {
             "plain": "正在執行命令或檢查",
@@ -20756,8 +20932,8 @@
             "withFile": "Running commands or checks"
           },
           "zh": {
-            "plain": "正在跑命令或检查",
-            "withFile": "正在跑命令或检查"
+            "plain": "正在运行命令或检查",
+            "withFile": "正在运行命令或检查"
           },
           "zh-Hant": {
             "plain": "正在執行命令或檢查",
@@ -20774,8 +20950,8 @@
             "withFile": "Running commands or checks"
           },
           "zh": {
-            "plain": "正在跑命令或检查",
-            "withFile": "正在跑命令或检查"
+            "plain": "正在运行命令或检查",
+            "withFile": "正在运行命令或检查"
           },
           "zh-Hant": {
             "plain": "正在執行命令或檢查",
@@ -20792,8 +20968,8 @@
             "withFile": "Running commands or checks"
           },
           "zh": {
-            "plain": "正在跑命令或检查",
-            "withFile": "正在跑命令或检查"
+            "plain": "正在运行命令或检查",
+            "withFile": "正在运行命令或检查"
           },
           "zh-Hant": {
             "plain": "正在執行命令或檢查",
@@ -20990,12 +21166,12 @@
             "withFile": "Handing out a subtask"
           },
           "zh": {
-            "plain": "正在派活",
-            "withFile": "正在派活"
+            "plain": "正在分配任务",
+            "withFile": "正在分配任务"
           },
           "zh-Hant": {
-            "plain": "正在派工",
-            "withFile": "正在派工"
+            "plain": "正在分配任務",
+            "withFile": "正在分配任務"
           }
         }
       ],
@@ -21026,8 +21202,8 @@
             "withFile": "Running commands or checks"
           },
           "zh": {
-            "plain": "正在跑命令或检查",
-            "withFile": "正在跑命令或检查"
+            "plain": "正在运行命令或检查",
+            "withFile": "正在运行命令或检查"
           },
           "zh-Hant": {
             "plain": "正在執行命令或檢查",
@@ -21044,12 +21220,12 @@
             "withFile": "Handing out a subtask"
           },
           "zh": {
-            "plain": "正在派活",
-            "withFile": "正在派活"
+            "plain": "正在分配任务",
+            "withFile": "正在分配任务"
           },
           "zh-Hant": {
-            "plain": "正在派工",
-            "withFile": "正在派工"
+            "plain": "正在分配任務",
+            "withFile": "正在分配任務"
           }
         }
       ],
@@ -21080,12 +21256,12 @@
             "withFile": "Asking a question"
           },
           "zh": {
-            "plain": "正在向派活人提问",
-            "withFile": "正在向派活人提问"
+            "plain": "正在向任务分配人提问",
+            "withFile": "正在向任务分配人提问"
           },
           "zh-Hant": {
-            "plain": "正在向派工的人提問",
-            "withFile": "正在向派工的人提問"
+            "plain": "正在向任務分配人提問",
+            "withFile": "正在向任務分配人提問"
           }
         }
       ],
@@ -21116,12 +21292,12 @@
             "withFile": "Handing out a subtask"
           },
           "zh": {
-            "plain": "正在派活",
-            "withFile": "正在派活"
+            "plain": "正在分配任务",
+            "withFile": "正在分配任务"
           },
           "zh-Hant": {
-            "plain": "正在派工",
-            "withFile": "正在派工"
+            "plain": "正在分配任務",
+            "withFile": "正在分配任務"
           }
         }
       ],
@@ -21134,8 +21310,8 @@
             "withFile": "Running commands or checks"
           },
           "zh": {
-            "plain": "正在跑命令或检查",
-            "withFile": "正在跑命令或检查"
+            "plain": "正在运行命令或检查",
+            "withFile": "正在运行命令或检查"
           },
           "zh-Hant": {
             "plain": "正在執行命令或檢查",
@@ -21152,8 +21328,8 @@
             "withFile": "Running commands or checks"
           },
           "zh": {
-            "plain": "正在跑命令或检查",
-            "withFile": "正在跑命令或检查"
+            "plain": "正在运行命令或检查",
+            "withFile": "正在运行命令或检查"
           },
           "zh-Hant": {
             "plain": "正在執行命令或檢查",
@@ -21170,8 +21346,8 @@
             "withFile": "Running commands or checks"
           },
           "zh": {
-            "plain": "正在跑命令或检查",
-            "withFile": "正在跑命令或检查"
+            "plain": "正在运行命令或检查",
+            "withFile": "正在运行命令或检查"
           },
           "zh-Hant": {
             "plain": "正在執行命令或檢查",
@@ -21188,8 +21364,8 @@
             "withFile": "Running commands or checks"
           },
           "zh": {
-            "plain": "正在跑命令或检查",
-            "withFile": "正在跑命令或检查"
+            "plain": "正在运行命令或检查",
+            "withFile": "正在运行命令或检查"
           },
           "zh-Hant": {
             "plain": "正在執行命令或檢查",
@@ -21206,12 +21382,12 @@
             "withFile": "Handing out a subtask"
           },
           "zh": {
-            "plain": "正在派活",
-            "withFile": "正在派活"
+            "plain": "正在分配任务",
+            "withFile": "正在分配任务"
           },
           "zh-Hant": {
-            "plain": "正在派工",
-            "withFile": "正在派工"
+            "plain": "正在分配任務",
+            "withFile": "正在分配任務"
           }
         }
       ],
@@ -21224,12 +21400,12 @@
             "withFile": "Handing out a subtask"
           },
           "zh": {
-            "plain": "正在派活",
-            "withFile": "正在派活"
+            "plain": "正在分配任务",
+            "withFile": "正在分配任务"
           },
           "zh-Hant": {
-            "plain": "正在派工",
-            "withFile": "正在派工"
+            "plain": "正在分配任務",
+            "withFile": "正在分配任務"
           }
         }
       ],
@@ -21404,8 +21580,8 @@
             "withFile": "Running commands or checks"
           },
           "zh": {
-            "plain": "正在跑命令或检查",
-            "withFile": "正在跑命令或检查"
+            "plain": "正在运行命令或检查",
+            "withFile": "正在运行命令或检查"
           },
           "zh-Hant": {
             "plain": "正在執行命令或檢查",
@@ -21440,12 +21616,12 @@
             "withFile": "Handing out a subtask"
           },
           "zh": {
-            "plain": "正在派活",
-            "withFile": "正在派活"
+            "plain": "正在分配任务",
+            "withFile": "正在分配任务"
           },
           "zh-Hant": {
-            "plain": "正在派工",
-            "withFile": "正在派工"
+            "plain": "正在分配任務",
+            "withFile": "正在分配任務"
           }
         }
       ],
@@ -21476,8 +21652,8 @@
             "withFile": "Running commands or checks"
           },
           "zh": {
-            "plain": "正在跑命令或检查",
-            "withFile": "正在跑命令或检查"
+            "plain": "正在运行命令或检查",
+            "withFile": "正在运行命令或检查"
           },
           "zh-Hant": {
             "plain": "正在執行命令或檢查",
@@ -21494,8 +21670,8 @@
             "withFile": "Running commands or checks"
           },
           "zh": {
-            "plain": "正在跑命令或检查",
-            "withFile": "正在跑命令或检查"
+            "plain": "正在运行命令或检查",
+            "withFile": "正在运行命令或检查"
           },
           "zh-Hant": {
             "plain": "正在執行命令或檢查",
@@ -21512,8 +21688,8 @@
             "withFile": "Running commands or checks"
           },
           "zh": {
-            "plain": "正在跑命令或检查",
-            "withFile": "正在跑命令或检查"
+            "plain": "正在运行命令或检查",
+            "withFile": "正在运行命令或检查"
           },
           "zh-Hant": {
             "plain": "正在執行命令或檢查",
@@ -21548,8 +21724,8 @@
             "withFile": "Running commands or checks"
           },
           "zh": {
-            "plain": "正在跑命令或检查",
-            "withFile": "正在跑命令或检查"
+            "plain": "正在运行命令或检查",
+            "withFile": "正在运行命令或检查"
           },
           "zh-Hant": {
             "plain": "正在執行命令或檢查",
@@ -21566,8 +21742,8 @@
             "withFile": "Running commands or checks"
           },
           "zh": {
-            "plain": "正在跑命令或检查",
-            "withFile": "正在跑命令或检查"
+            "plain": "正在运行命令或检查",
+            "withFile": "正在运行命令或检查"
           },
           "zh-Hant": {
             "plain": "正在執行命令或檢查",
@@ -21584,8 +21760,8 @@
             "withFile": "Running commands or checks"
           },
           "zh": {
-            "plain": "正在跑命令或检查",
-            "withFile": "正在跑命令或检查"
+            "plain": "正在运行命令或检查",
+            "withFile": "正在运行命令或检查"
           },
           "zh-Hant": {
             "plain": "正在執行命令或檢查",
@@ -21602,8 +21778,8 @@
             "withFile": "Running commands or checks"
           },
           "zh": {
-            "plain": "正在跑命令或检查",
-            "withFile": "正在跑命令或检查"
+            "plain": "正在运行命令或检查",
+            "withFile": "正在运行命令或检查"
           },
           "zh-Hant": {
             "plain": "正在執行命令或檢查",
@@ -21620,8 +21796,8 @@
             "withFile": "Running commands or checks"
           },
           "zh": {
-            "plain": "正在跑命令或检查",
-            "withFile": "正在跑命令或检查"
+            "plain": "正在运行命令或检查",
+            "withFile": "正在运行命令或检查"
           },
           "zh-Hant": {
             "plain": "正在執行命令或檢查",
@@ -21638,8 +21814,8 @@
             "withFile": "Running commands or checks"
           },
           "zh": {
-            "plain": "正在跑命令或检查",
-            "withFile": "正在跑命令或检查"
+            "plain": "正在运行命令或检查",
+            "withFile": "正在运行命令或检查"
           },
           "zh-Hant": {
             "plain": "正在執行命令或檢查",
@@ -21656,8 +21832,8 @@
             "withFile": "Running commands or checks"
           },
           "zh": {
-            "plain": "正在跑命令或检查",
-            "withFile": "正在跑命令或检查"
+            "plain": "正在运行命令或检查",
+            "withFile": "正在运行命令或检查"
           },
           "zh-Hant": {
             "plain": "正在執行命令或檢查",
@@ -22395,6 +22571,8 @@
         "outside_tool",
         "install_package",
         "system_change",
+        "serve_others",
+        "serve_folder",
         "secret_read",
         "skip_step",
         "unclear",
@@ -22515,6 +22693,22 @@
             "{{actor}} wants to change a server",
             "{{actor}} 想改服务器",
             "{{actor}} 想改伺服器"
+          ]
+        ],
+        [
+          "ztc.org.boundaryAsk.localProgram",
+          [
+            "{{actor}} wants to use another program on this computer",
+            "{{actor}} 想用这台电脑上的另一个程序",
+            "{{actor}} 想用這台電腦上的另一個程式"
+          ]
+        ],
+        [
+          "ztc.org.boundaryAsk.serveOthers",
+          [
+            "{{actor}} wants to let other computers open a page on this one",
+            "{{actor}} 想让其他电脑也能打开这台电脑上的网页",
+            "{{actor}} 想讓其他電腦也能打開這台電腦上的網頁"
           ]
         ],
         [
@@ -22790,6 +22984,14 @@
           ]
         ],
         [
+          "ztc.org.boundaryCross.webLocalTarget",
+          [
+            "Send a request to a program on this computer: {{target}}",
+            "向这台电脑上的一个程序发送请求：{{target}}",
+            "向這台電腦上的一個程式傳送請求：{{target}}"
+          ]
+        ],
+        [
           "ztc.org.boundaryCross.webSend",
           [
             "Send a request to an external site",
@@ -22998,6 +23200,46 @@
           ]
         ],
         [
+          "ztc.org.boundaryCross.serveOthersTarget",
+          [
+            "Let other computers in the network open the page from the folder {{target}}",
+            "让同一网络里的其他电脑也能打开文件夹 {{target}} 里的网页",
+            "讓同一網路裡的其他電腦也能打開資料夾 {{target}} 裡的網頁"
+          ]
+        ],
+        [
+          "ztc.org.boundaryCross.serveOthers",
+          [
+            "Let other computers open a page on this one",
+            "让其他电脑也能打开这台电脑上的网页",
+            "讓其他電腦也能打開這台電腦上的網頁"
+          ]
+        ],
+        [
+          "ztc.org.boundaryCross.serveOthersWithTarget",
+          [
+            "Let other computers open a page on this one, with {{detail}}",
+            "用 {{detail}} 让其他电脑也能打开这台电脑上的网页",
+            "用 {{detail}} 讓其他電腦也能打開這台電腦上的網頁"
+          ]
+        ],
+        [
+          "ztc.org.boundaryCross.serveFolderTarget",
+          [
+            "Show the folder {{target}} as a page in the browser; everything in it can be opened there",
+            "把文件夹 {{target}} 当网页在浏览器里打开，里面的文件都能看到",
+            "把資料夾 {{target}} 當網頁在瀏覽器裡打開，裡面的檔案都看得到"
+          ]
+        ],
+        [
+          "ztc.org.boundaryCross.serveFolder",
+          [
+            "Show a folder as a page in the browser",
+            "把一个文件夹当网页在浏览器里打开",
+            "把一個資料夾當網頁在瀏覽器裡打開"
+          ]
+        ],
+        [
           "ztc.org.boundaryCross.secretReadTarget",
           [
             "Read protected sensitive data: {{target}}",
@@ -23173,6 +23415,20 @@
           [
             "ztc.org.boundaryCross.systemChangeTarget",
             "ztc.org.boundaryCross.systemChange"
+          ]
+        ],
+        [
+          "serve_others",
+          [
+            "ztc.org.boundaryCross.serveOthersTarget",
+            "ztc.org.boundaryCross.serveOthers"
+          ]
+        ],
+        [
+          "serve_folder",
+          [
+            "ztc.org.boundaryCross.serveFolderTarget",
+            "ztc.org.boundaryCross.serveFolder"
           ]
         ],
         [
@@ -25529,7 +25785,7 @@
         "notes": [
           "Word: --from is Markdown (headings, lists, tables, links, quotes, local PNG/JPG images ![caption](path) or ![caption](path){width=8cm} (at most half a page high by themselves; a phone photo is turned upright and made smaller for you), <!-- pagebreak -->). Optional top --- block for layout: font_size (pt, 8-36), line_spacing (1-3), space_after (pt, 0-72), first_line_indent (chars, 0-8), align (left|center|right|justify), heading_align (left|center), margins (cm, 0.5-6), page (A4|Letter portrait|landscape), header, footer, page_numbers (true|false). Example: ---\\nfont_size: 12\\nline_spacing: 1.5\\nspace_after: 6\\npage_numbers: true\\n---\\n# Title. To change only layout, add or edit the top settings on the same Markdown and rewrite—the wording stays unchanged. Returns layout, page estimate, page fill ratio, and word counts.",
           "Excel: --from is a JSON list of sheets (options: name, title, rows, header, filter, total_rows, number_formats, column_widths, wrap_columns, charts). Amounts are numbers without quotes; date strings in a date-formatted column (yyyy-mm-dd, yyyy年m月d日, m/d) become real Excel dates; \"=\" starts a formula (common Excel functions work); formulas and chart ranges use final Excel row numbers (1 title line -> header row 2, first data row 3). Example: [{\"name\":\"Sales\",\"title\":\"Dec Daily Sales\",\"rows\":[[\"Date\",\"Revenue\"],[\"2026-12-01\",1200],[\"2026-12-02\",1500],[\"Total\",\"=SUM(B3:B4)\"]],\"filter\":true,\"total_rows\":1,\"number_formats\":[{\"column\":\"A\",\"format\":\"yyyy-mm-dd\"},{\"column\":\"B\",\"format\":\"#,##0.00\"}],\"charts\":[{\"type\":\"line\",\"title\":\"Trend\",\"categories\":\"A3:A4\",\"series\":[{\"name\":\"Revenue\",\"values\":\"B3:B4\"}]}]}]. Returns row layout, filter/chart summary, calculated values, and ref warnings (check files with bot doc read, no script needed).",
-          "PowerPoint: --from is JSON: { title, subtitle?, author?, themeId? (\"nebula-aura-light\"|\"nebula-aura-dark\"|\"corporate-clean\"), aspectRatio? (\"16:9\"|\"4:3\"), slides: [{ id, layout, title, subtitle?, bullets?: [\"...\"], speakerNotes?, citations?: [{ claimText, sourceLabel, lineStart?, lineEnd?, artifactId?, spanId? }] }] }. Each layout has its own field: \"kpi-grid\": kpis: [{ label, value, delta?, detail?, tone? (\"positive\"|\"warning\"|\"negative\") }]; \"two-column\": leftColumn and rightColumn: { heading?, bullets }; \"chart\": chart: { chartType (\"bar\"|\"column\"|\"line\"|\"pie\"), title?, categories: [\"...\"], series: [{ name, values: [1] }], showLegend?, showValues?, valueAxisTitle? }; \"table\": table: { headers, rows, highlightRows?, caption? }; \"timeline\": timeline: [{ date, title, detail? }]; \"quote\": quote: { text, attribution }; \"summary\", or \"two-column\" without rightColumn: media: { kind (\"png\" for a PNG or JPG file | \"svg\"), path or svg, altText, caption? }; \"cover\" and \"agenda\" need none. A photo may be used as it comes from the phone, from any folder you may read: Pelago turns it upright and makes it smaller, no script."
+          "PowerPoint: --from is JSON: { title, subtitle?, author?, themeId? (\"nebula-aura-light\"|\"nebula-aura-dark\"|\"corporate-clean\"), aspectRatio? (\"16:9\"|\"4:3\"), slides: [{ id, layout, title, subtitle?, bullets?: [\"...\"], speakerNotes?, citations?: [{ claimText, sourceLabel, lineStart?, lineEnd?, artifactId?, spanId? }] }] }. Each layout has its own field: \"kpi-grid\": kpis: [{ label, value, delta?, detail?, tone? (\"positive\"|\"warning\"|\"negative\") }]; \"two-column\": leftColumn and rightColumn: { heading?, bullets }; \"chart\": chart: { chartType (\"bar\"|\"column\"|\"line\"|\"pie\"), title?, categories: [\"...\"], series: [{ name, values: [1] }], showLegend?, showValues?, valueAxisTitle? }; \"table\": table: { headers, rows, highlightRows?, caption? }; \"timeline\": timeline: [{ date, title, detail? }]; \"quote\": quote: { text, attribution }; \"summary\", or \"two-column\" without rightColumn: media: { kind (\"png\" for a PNG or JPG file | \"svg\"), path or svg, altText, caption? }; \"cover\" and \"agenda\" need none. citations name where a fact comes from (a document, a web page) and stand on the slide. What the owner said in the order needs none; never cite the order or a task number. A photo may be used as it comes from the phone, from any folder you may read: Pelago turns it upright and makes it smaller, no script."
         ]
       },
       {

@@ -188,7 +188,7 @@ describe('pelago-operating-digest', () => {
       activeBots: 1,
       pausedBots: 1,
       completedDelegations: 1,
-      activeDelegations: 1,
+      activeDelegations: 0,
       stalledDelegations: 1,
       waitingForOwner: 3,
       totalEvents: 5,
@@ -210,10 +210,10 @@ describe('pelago-operating-digest', () => {
     }
     const kpis = result.cardPayload.blocks.find((b) => b.id === 'digest-kpis')
     expect(kpis?.type === 'metrics' ? kpis.items : []).toEqual([
-      { label: 'Waiting for you', value: '3', delta: 'Needs your decision' },
+      { label: 'Needs your action', value: '3', delta: 'Open Home to answer' },
       { label: 'Tasks done', value: '1' },
-      { label: 'Tasks under way', value: '1', delta: '1 without progress for too long' },
-      { label: 'Things that went wrong', value: '5', delta: 'Listed below' },
+      { label: 'Tasks in progress', value: '0', delta: '1 more without progress for too long' },
+      { label: 'Problems', value: '5', delta: 'Listed below' },
       { label: 'Employees', value: '2', delta: '1 paused' },
       { label: 'Cost', value: 'About $1.65' }
     ])
@@ -273,7 +273,7 @@ describe('pelago-operating-digest', () => {
       rules: [],
       labels: pelagoDigestLabels('zh')
     })
-    expect(result.summaryText).toContain('- **完成的任务**：0（另有 1 个没做成）')
+    expect(result.summaryText).toContain('- **已完成任务**：0（另有 1 个失败）')
     expect(result.summaryText).not.toContain('did not succeed')
   })
 
@@ -348,7 +348,7 @@ describe('pelago-operating-digest', () => {
     })
     const table = result.cardPayload.blocks.find((b) => b.type === 'table')
     expect(table?.type === 'table' ? table.columns.map((c) => c.label) : []).toEqual([
-      '出了什么问题',
+      '问题',
       '员工或任务',
       '时间'
     ])
@@ -356,7 +356,7 @@ describe('pelago-operating-digest', () => {
     expect(cells).toEqual([
       ['定时任务失败（2 次）', '每日新闻', '6月10日 16:50'],
       ['员工回复失败', '小王', '6月10日 16:35'],
-      ['任务太久没有进展', '写周报', '6月10日 16:30'],
+      ['任务长时间无进展', '写周报', '6月10日 16:30'],
       ['定时任务失败', '-', '6月10日 16:20']
     ])
     expect(result.cardPayload.subtitle).toBe('近 24 小时 · 只统计数字 · 6月10日 17:00')
@@ -405,7 +405,7 @@ describe('pelago-operating-digest', () => {
     expect(problems.map((problem) => problem.about)).toEqual(['checks kept failing'])
     const tiles = cardPayload.blocks.find((block) => block.type === 'metrics')
     expect(tiles?.type === 'metrics' ? tiles.items[0] : null).toMatchObject({
-      label: 'Waiting for you',
+      label: 'Needs your action',
       value: '2'
     })
   })

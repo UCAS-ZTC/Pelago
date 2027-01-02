@@ -180,6 +180,8 @@ export type PelagoPipelineCursor = {
   ancestorPipelineIds?: string[]
   /** A trial of a waiting plan: which revision. The run keeps that definition to its end. */
   trialOfRevision?: number
+  /** The employee's chat that started the run: it ends when the task of that chat is stopped. */
+  originSessionId?: string
   totalStepExecutions: number
 }
 
