@@ -19,6 +19,7 @@ import {
   requestMatterApprovalForEmployee,
   type MatterRequestAsker
 } from '../bots/pelago-org/pelago-matter-request-ask'
+import { companyOf } from '../bots/pelago-org/pelago-delegation-question-runtime-deps'
 import { readRuntimeOwnerOrderWords } from '../bots/owner-named-places/owner-order-words'
 import type { OrcaRuntimeService } from '../runtime/orca-runtime'
 import {
@@ -32,6 +33,7 @@ import {
   editCollabAutomation
 } from './pelago-direct-collab-automation-ops'
 import type { PelagoDirectCollabCaller } from './pelago-direct-collab-types'
+import { notesOnSearch } from './pelago-direct-notes-after-search'
 
 export type PelagoDirectExtraCollabServices = {
   /** What the owner himself wrote about the work of this chat, also above it in the task it works on. */
@@ -52,6 +54,11 @@ export type PelagoDirectExtraCollabServices = {
     caller: PelagoDirectCollabCaller,
     input: { question: string; options?: readonly string[]; signal?: AbortSignal }
   ) => Promise<BuiltInEmployeeQuestionOutcome>
+  /** What the company has written down on the words of a search that found nothing in the files; null for nothing. */
+  notesOnSearch?: (
+    caller: PelagoDirectCollabCaller,
+    input: { pattern: string; secrets: readonly string[] }
+  ) => Promise<string | null>
   requestMatterApproval?: (
     caller: PelagoDirectCollabCaller,
     input: Pick<MatterRequestAsker, 'signal' | 'onNotice'> & {
@@ -107,6 +114,11 @@ export function createPelagoDirectExtraCollabServices(
         ...(input.options ? { options: input.options } : {}),
         ...(input.signal ? { signal: input.signal } : {})
       }),
+    notesOnSearch: async (caller, input) =>
+      notesOnSearch(
+        { bot: await requireVerifiedOwnerBot(runtime, caller), ...(await companyOf(runtime)) },
+        { sessionId: caller.sessionId, ...input }
+      ),
     requestMatterApproval: async (caller, { kind, what, why, signal, onNotice }) => {
       const bot = await requireVerifiedOwnerBot(runtime, caller, { allowPersonaDevTools: true })
       const text = await requestMatterApprovalForEmployee(

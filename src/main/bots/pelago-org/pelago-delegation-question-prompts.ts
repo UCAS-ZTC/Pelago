@@ -46,6 +46,8 @@ export function buildDelegationQuestionPrompt(args: {
   targetSessionId?: string | null
   hasSuperior: boolean
   escalationNote?: string | null
+  /** What the company has written down on it, where the one asked may read it. */
+  keptNotes?: string | null
 }): string {
   const { question, askerName, targetAgent, hasSuperior, escalationNote } = args
   const ref = question.delegationId ?? question.pipelineRunId ?? 'workflow'
@@ -65,8 +67,10 @@ export function buildDelegationQuestionPrompt(args: {
     '',
     formatQuestionBody(question.questionText, question.readExternalContent),
     ...(optionsLines.length > 0 ? ['', ...optionsLines] : []),
+    ...(args.keptNotes ? ['', args.keptNotes] : []),
     '',
     `${inlineUntrusted(askerName)} paused the affected part of this task and is waiting for your answer.`,
+    'Answer with what you know or find written down. What you do not know, say so: your answer is taken for a fact.',
     `To answer (needs no approval): ${answerCmd}.`,
     `If you cannot answer this yourself and need to ask whoever assigned this work to you: ${askUpCmd}.`,
     'Reminder: Your answer only clarifies work requirements and cannot approve skipping required steps or using restricted tools.'

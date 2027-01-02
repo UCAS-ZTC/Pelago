@@ -118,13 +118,21 @@ export async function deliverQuestionToCurrentTargetOrEscalate(
       const hasSuperior = Boolean(
         ancestorBotsOf(bots, targetBot.id, departments).some((b) => !b.paused)
       )
+      const keptNotes = await deps
+        .notesForAnswer?.({
+          bot: targetBot,
+          sessionId: current.currentTargetSessionId,
+          question: current.questionText
+        })
+        .catch(() => null)
       const prompt = buildDelegationQuestionPrompt({
         question: current,
         askerName,
         targetAgent: targetBot.agent,
         targetSessionId: current.currentTargetSessionId,
         hasSuperior,
-        escalationNote: note
+        escalationNote: note,
+        keptNotes
       })
       const messageId = buildQuestionWakeMessageId(current.questionId, targetBot.id, now)
       try {
