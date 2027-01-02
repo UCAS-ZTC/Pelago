@@ -1,6 +1,5 @@
 // Shared Memory tab (quick-add, debounced search & source filter, paginated facts, topics, undoable history).
 import React, { useEffect, useMemo, useRef, useState } from 'react'
-import { Brain } from 'lucide-react'
 import { PelagoEvidenceDrawer } from '@/components/pelago-evidence/PelagoEvidenceDrawer'
 import { Badge } from '@/components/ui/badge'
 import { useTranslate } from '@/i18n/use-translate'

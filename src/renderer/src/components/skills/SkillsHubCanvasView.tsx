@@ -24,7 +24,9 @@ export function SkillsHubCanvasView({
         className="flex h-full min-h-0 min-w-0 flex-1 flex-col bg-background text-foreground [--rail-page-gutter:24px] @max-[40rem]/rail-page:[--rail-page-gutter:16px]"
       >
         <PelagoPageTabs />
-        <div className={cn(PELAGO_PAGE_COLUMN, 'shrink-0 pt-4 pb-2')}>{header}</div>
+        <div className="scrollbar-sleek shrink-0 overflow-y-hidden [scrollbar-gutter:stable]">
+          <div className={cn(PELAGO_PAGE_COLUMN, 'pt-4 pb-2')}>{header}</div>
+        </div>
         <RailPageScroll
           as="section"
           className="scrollbar-sleek flex min-h-0 flex-1 flex-col overflow-y-auto"

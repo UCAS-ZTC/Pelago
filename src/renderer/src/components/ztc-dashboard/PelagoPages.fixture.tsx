@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { stubBots } from '../../component-fixtures/fixture-bots'
 import { defineFixture, type ComponentFixture } from '../../component-fixtures/component-fixture'
 import type { AppChromeLayout } from '@/app-shell/chrome/use-app-chrome-layout'
+import AutomationsPage from '@/components/automations/AutomationsPage'
 import { ConfirmationDialogProvider } from '@/components/dismiss/confirmation/confirmation-dialog'
 import SkillsPage from '@/components/skills/SkillsPage'
 import ZtcDashboardPage from './ZtcDashboardPage'
@@ -85,7 +86,7 @@ const ANSWERS = {
   'pelago.modelFabric.list': {
     providers: [
       {
-        id: 'deepseek', name: 'DeepSeek', protocol: 'openai-chat', baseUrl: 'https://api.deepseek.com/v1', enabled: true, authHeaderMode: 'bearer',
+        id: 'deepseek', label: 'DeepSeek', protocol: 'openai-chat', baseUrl: 'https://api.deepseek.com/v1', enabled: true, authHeaderMode: 'bearer',
         allowPrivateNetwork: false, createdAt: 1, updatedAt: 1, keys: [{ id: 'k1', label: '\u516c\u53f8', preview: '****7f3a', enabled: true, createdAt: 1, status: 'ok' }],
         models: [{ id: 'deepseek-chat', displayName: 'DeepSeek Chat', enabled: true }]
       }
@@ -100,6 +101,11 @@ const ANSWERS = {
     estimatedCostUsd: 0, frontierBaselineUsd: 0, estimatedSavingsUsd: 0, estimatedSavingsPercent: 0, totalQuotaUnits: 0, frontierBaselineQuotaUnits: 0,
     savedQuotaUnits: 0, failoverCalls: 0, byTier: [], byAgent: [], byBot: [], budgetAlerts: []
   },
+  'pelago.models.finopsDaily': { days: [], totalCostUsd: 0 },
+  'automation.emergencyStop.get': { stopped: false, engaged: false, active: false, updatedAt: null },
+  'automation.unifiedRuns.briefingRecent': { items: [], sourceErrors: [], total: 0 },
+  'automation.unifiedRuns.list': { items: [], sourceErrors: [], nextCursor: null, total: 0 },
+  'bots.items.owner.list': { items: [] },
   'pelago.im.status': {
     vaultProtected: true,
     feishu: { enabled: false, domain: 'feishu', appId: '', hasSecret: false, allowPrivateNetwork: false, useSystemProxy: true, briefingTime: '09:00', pushSubscriptions: {} },
@@ -115,6 +121,17 @@ const ANSWERS = {
   'events.webhook.status': { webhook: { enabled: false, listening: false, port: 8787, url: null, tokenPreview: null } }
 }
 
+const SKILLS = {
+  skills: [
+    ['\u6570\u636e\u6c47\u603b', '\u628a\u591a\u4efd\u8868\u683c\u5408\u6210\u4e00\u4efd\uff0c\u6807\u51fa\u5f02\u5e38\u503c\u3002'],
+    ['\u516c\u4f17\u53f7\u6392\u7248', '\u6309\u54c1\u724c\u89c4\u8303\u6392\u7248\uff0c\u68c0\u67e5\u9519\u522b\u5b57\u3002']
+  ].map(([name, description], index) => ({
+    id: `s${index}`, name, description, providers: ['agent-skills'], sourceKind: 'home', sourceLabel: '~/.agents/skills', rootPath: '/home/mei/.agents/skills',
+    directoryPath: `/home/mei/.agents/skills/s${index}`, skillFilePath: `/home/mei/.agents/skills/s${index}/SKILL.md`, installed: true, updatedAt: now - DAY
+  })),
+  sources: [], scannedAt: now
+}
+
 const LAYOUT = {
   activeView: 'ztc-dashboard', activeTabCanExpand: false, appRailVisible: false, creationLayoutActive: false, hasActiveWorktree: false,
   isFullScreen: false, leftSidebarStyle: {}, leftTitlebarChromeLayout: { shouldMount: false, isFloating: false, showToggle: false },
@@ -125,7 +142,6 @@ function Window({ width }: { width: number }): React.JSX.Element {
   const [startEl, setStartEl] = useState<HTMLDivElement | null>(null)
   const [endEl, setEndEl] = useState<HTMLDivElement | null>(null)
   const activeView = useAppStore((s) => s.activeView)
-  const isSkills = activeView === 'skills'
   const inner = width - 270
   const noop = (): void => undefined
   return (
@@ -150,7 +166,7 @@ function Window({ width }: { width: number }): React.JSX.Element {
                   onStartSlotRef={setStartEl} onEndSlotRef={setEndEl}
                 />
                 <div data-pelago-framed-stage="true" className="relative mr-2 mb-2 flex min-h-0 flex-1 flex-col overflow-clip rounded-xl border border-border bg-background shadow-xs">
-                  {isSkills ? <SkillsPage /> : <ZtcDashboardPage />}
+                  {activeView === 'skills' ? <SkillsPage /> : activeView === 'automations' ? <AutomationsPage /> : <ZtcDashboardPage />}
                 </div>
               </div>
             </div>
@@ -167,8 +183,10 @@ function shot(open: () => void, { width = 1710, store = {} }: { width?: number; 
     width: width + 32,
     setup: () => {
       stubBots(PEOPLE, undefined, { results: ANSWERS })
+      Reflect.set(window.api, 'skills', { ...window.api.skills, discover: async () => SKILLS })
       useAppStore.setState((state) => ({
         settings: { ...(state.settings ?? getDefaultSettings('/home/mei')), uiLanguage: 'zh' as never },
+        runtimeEnvironmentCatalogSettled: true,
         ...store
       }))
       open()
@@ -189,6 +207,7 @@ export const models = shot(openTab('models'))
 export const tools = shot(openTab('tools'))
 export const chatApps = shot(openTab('chat-apps'))
 export const skills = shot(() => useAppStore.getState().openSkillsPage())
+export const automations = shot(() => useAppStore.getState().openAutomationsPage())
 export const workflows = shot(() => useAppStore.getState().openZtcDashboardPage('pipelines'))
 export const events = shot(() => useAppStore.getState().openZtcDashboardPage('events'))
 export const briefing = shot(() => useAppStore.getState().openZtcDashboardPage('cards'))
