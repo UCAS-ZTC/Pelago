@@ -1356,6 +1356,12 @@ import {
   PelagoVaultUpsertParams
 } from '../ztc-bots/pelago-credential-vault-schema'
 import {
+  PelagoDataMoveDeleteOldParams,
+  PelagoDataMovePrepareEarlierParams,
+  PelagoDataMoveStatusParams,
+  PelagoDataMoveTakeOverParams
+} from '../ztc-bots/pelago-data-move-contract'
+import {
   PelagoDelegationActionParams,
   PelagoDelegationDispatchParams,
   PelagoDelegationEscalateParams,
@@ -2678,6 +2684,10 @@ export const RPC_PARAMS_BY_METHOD = {
   'pelago.browser.listProfiles': PelagoBrowserListProfilesParams,
   'pelago.browser.openLoginWindow': PelagoBrowserOpenLoginParams,
   'pelago.browser.status': PelagoBrowserStatusParams,
+  'pelago.dataMove.deleteOld': PelagoDataMoveDeleteOldParams,
+  'pelago.dataMove.prepareEarlier': PelagoDataMovePrepareEarlierParams,
+  'pelago.dataMove.status': PelagoDataMoveStatusParams,
+  'pelago.dataMove.takeOver': PelagoDataMoveTakeOverParams,
   'pelago.digest.generate': PelagoDigestGenerateParams,
   'pelago.digest.status': PelagoDigestStatusParams,
   'pelago.ide.inlineRewrite': PelagoIdeInlineRewriteParams,

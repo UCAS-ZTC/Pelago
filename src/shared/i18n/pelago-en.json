@@ -9004,6 +9004,41 @@
     "memoryScope": {
       "company": "Whole company",
       "label": "Whose memory"
+    },
+    "dataFolder": {
+      "title": "Data folder",
+      "waiting": "The company data is still in the old folder.",
+      "waitingNext": "Pelago asks again at the next start.",
+      "startNow": "Restart and move",
+      "moved": "Moved on {{date}}: {{employees}} employees and groups, {{chats}} chats, {{size}}.",
+      "newFolder": "In use",
+      "oldFolder": "Backup",
+      "details": "Report",
+      "leftOut": "Not taken along, comes back by itself",
+      "toolKeys": "Saved tool sign-ins that could not be opened before the move either: {{count}}",
+      "damagedDatabases": "Damaged before the move, copied as they were",
+      "unknownTables": "Copied without changing the paths inside",
+      "notCopied": "Could not be copied",
+      "linksNotMade": "Links that could not be made",
+      "separatedFiles": "Files that were shared with another folder and are separate now",
+      "namesOldFolder": "Files of employees that still name the old folder",
+      "longPaths": "Paths too long for some programs",
+      "notText": "Settings files that could not be read as text",
+      "backupChanged": "{{count}} files changed in the backup after the move.",
+      "takeOver": "Take over",
+      "takenBeside": "Both versions are kept: {{name}}",
+      "takeFailed": "The file could not be copied.",
+      "deletable": "The backup is no longer needed and can be deleted.",
+      "delete": "Delete backup",
+      "deleteConfirm": "Delete these folders into the recycle bin?",
+      "deleteForGood": "The recycle bin did not take the folders. Delete them for good?",
+      "deleted": "Backup deleted",
+      "deleteRefused": "The backup is still needed and was not deleted.",
+      "prepareEarlier": "Prepare for the earlier version",
+      "prepareConfirm": "Pelago restarts and copies the newest data back into the old folder.",
+      "restart": "Restart",
+      "cancel": "Cancel",
+      "cutTranscripts": "Claude chats that begin anew because of long folder names: {{count}}"
     }
   },
   "crashReport": {
@@ -9608,5 +9643,100 @@
     "description": "Agents on this SSH host can open and use Pelago browser tabs in its workspaces. Tabs it controls show its name. You can change this in Settings → SSH Hosts.",
     "disallowed": "{{host}} can no longer control browser tabs. Turn it back on in Settings → SSH Hosts.",
     "failed": "Couldn’t stop {{host}}. Turn off its browser control in Settings → SSH Hosts."
+  },
+  "dataMove": {
+    "button": {
+      "start": "Start",
+      "later": "Later",
+      "hold": "Pause",
+      "goOn": "Continue",
+      "endTerminals": "Close terminals and continue",
+      "takeOrca": "Copy the data",
+      "startEmpty": "Start empty",
+      "retry": "Try again",
+      "open": "Open Pelago",
+      "close": "Close"
+    },
+    "time": {
+      "underOne": "less than 1 minute",
+      "minutes": "about {{count}} min"
+    },
+    "count": {
+      "title": "Counting your company data",
+      "text": "Nothing is changed yet."
+    },
+    "offer": {
+      "title": "Move the company data to a new folder",
+      "text": "Pelago copies all data, checks the copy and then uses it. The old folder stays as a backup."
+    },
+    "fact": {
+      "size": "Size",
+      "time": "Time",
+      "employees": "Employees and groups",
+      "chats": "Chats",
+      "missing": "Missing space",
+      "file": "File"
+    },
+    "terminals": {
+      "title": "Terminals are still open",
+      "text": "Programs in them can still write into the old folder. They must be closed before the move."
+    },
+    "orca": {
+      "title": "Take over a copy of your data from {{program}}?",
+      "text": "This computer holds data of the program {{program}}. It stays as it is in both cases."
+    },
+    "step": {
+      "count": "Counting files",
+      "copy": "Copying files",
+      "databases": "Checking records",
+      "compare": "Comparing with the old folder",
+      "switch": "Switching to the new folder",
+      "check": "Checking the new folder",
+      "finish": "Finishing"
+    },
+    "progress": {
+      "bytes": "{{done}} of {{total}}"
+    },
+    "working": {
+      "title": "Moving the company data",
+      "held": "The move is paused"
+    },
+    "moved": {
+      "title": "The company data has moved",
+      "text": "The old folder is a backup now. Details are in Settings, Storage."
+    },
+    "putOff": {
+      "title": "The move is postponed",
+      "text": "Nothing is lost: Pelago works on with the old folder."
+    },
+    "reason": {
+      "later": "You chose to do it later.",
+      "running": "Pelago is still running on this computer. Close it first.",
+      "terminals": "Terminals were open that could not be closed.",
+      "space": "The disk does not have enough free space.",
+      "target": "The new folder already holds other files. Rename that folder.",
+      "disk": "The data lies on a network drive, not on a disk of this computer.",
+      "link": "The data folder is a link to another place.",
+      "file": "A file could not be read or written. Another program may hold it.",
+      "changing": "Another program keeps writing into the old folder.",
+      "keys": "The saved passwords could not be opened with the new folder.",
+      "differs": "The copy was not the same as the original. Check the disk.",
+      "failed": "The move stopped because of a fault.",
+      "state": "The saved company data is damaged. Pelago repairs it when it opens; then start the move again."
+    },
+    "back": {
+      "title": "Prepare for the earlier version",
+      "text": "Pelago copies the newest data back into the old folder. What lies there now is kept under another name. Afterwards install the earlier version.",
+      "doneTitle": "Ready for the earlier version",
+      "doneText": "The newest data lies in the old folder. Install the earlier version of Pelago now.",
+      "putOffTitle": "The preparation is postponed",
+      "putOffText": "Nothing is lost: Pelago works on with the new folder."
+    },
+    "oldVersionRuns": "An earlier version of Pelago is running on this computer. Close it, then open Pelago again.",
+    "finder": {
+      "title": "The company data is still in the old folder",
+      "text": "This version cannot take it over. Install version {{version}} first; it moves the data. Then install this version again.",
+      "button": "Get version {{version}}"
+    }
   }
 }

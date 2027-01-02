@@ -8,6 +8,7 @@ import { thisAppOrcaCliLauncher } from '../../cli/launchers/this-app-orca-cli-la
 import { mcpHostListFolder } from '../mcp-host-list-folder'
 import { onMcpHostListChanged } from '../mcp-host-list-changes'
 import { McpAgentFileLedger } from './mcp-agent-file-ledger'
+import { dataFolderBeforeMove, takeOutEntriesOfOldFolder } from './mcp-agent-file-moved-folder'
 import { syncMcpAgentFiles, type McpAgentFileSyncDeps } from './mcp-agent-file-sync'
 
 export function startMcpAgentFileSync(options?: {
@@ -26,6 +27,7 @@ export function startMcpAgentFileSync(options?: {
     log: (message) => console.warn(message),
     ...(options?.isAgentEnabled ? { isAgentEnabled: options.isAgentEnabled } : {})
   })
+  const oldDataFolder = dataFolderBeforeMove()
   let running = false
   let again = false
   const run = async (): Promise<void> => {
@@ -35,6 +37,11 @@ export function startMcpAgentFileSync(options?: {
     }
     running = true
     try {
+      if (oldDataFolder) {
+        await takeOutEntriesOfOldFolder(deps(), oldDataFolder).catch((error: unknown) =>
+          console.warn('[mcp-servers] couldn\u2019t take out the entries of the old folder:', error)
+        )
+      }
       do {
         again = false
         await syncMcpAgentFiles(deps()).catch((error: unknown) =>
