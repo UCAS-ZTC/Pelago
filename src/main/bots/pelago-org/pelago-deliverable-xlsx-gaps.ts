@@ -2,7 +2,7 @@
 // gap between two filled cells of a column, a typed number between two formulas.
 import type { ParsedWorksheet, ParsedWorksheetCell } from '../../pelago-grounding/pelago-xlsx-cell-reader'
 import { columnLetters } from '../../pelago-office-files/pelago-xlsx-cells'
-import { isOpenPlace } from './pelago-deliverable-text-facts'
+import { isOpenPlace } from '../pelago-claims/claims-open-places'
 
 export type PelagoXlsxGaps = {
   /** Columns whose numbers are typed in: "D4:D8 (quantity)". */

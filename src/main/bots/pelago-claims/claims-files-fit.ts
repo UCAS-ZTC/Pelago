@@ -1,7 +1,10 @@
 // Compares the files that were handed in with what the order says in plain words. Whoever made them hears it in the
 // answer to the report and can put it right at once; whoever checks them reads the same.
-import type { PelagoUnfitFile } from '../../../shared/ztc-bots/pelago-claims-mark'
+import { CLAIMS_MARK_KEY, parseClaimsMark, type PelagoUnfitFile } from '../../../shared/ztc-bots/pelago-claims-mark'
+import type { PelagoDelegationRecord } from '../../../shared/ztc-bots/pelago-delegation-contract'
 import type { TextMeasure } from '../../pelago-direct/pelago-direct-text-length'
+import { parseDelegationResultObject } from '../pelago-org/pelago-delegation-deliverables'
+import { parseDeliverableChecksLedger } from '../pelago-org/pelago-deliverable-checks-ledger'
 import type { PelagoDeliverableFileFact } from '../pelago-org/pelago-deliverable-file-facts'
 import {
   formulasAskedFor,
@@ -47,4 +50,16 @@ export function filesThatDoNotFit(order: OrderWords, facts: readonly PelagoDeliv
       ...(text?.note && !wantsCountInFile(order) ? [{ name, what: 'note' as const, words: text.note }] : [])
     ]
   })
+}
+
+/** The result once some of its files were put right: what did not fit in them is looked at again. */
+export function withUnfitFiles(
+  record: PelagoDelegationRecord,
+  changed: readonly PelagoDeliverableFileFact[]
+): string {
+  const { [CLAIMS_MARK_KEY]: before, ...result } = parseDelegationResultObject(record.resultJson)
+  const now = new Map(changed.map((fact) => [fact.path, fact]))
+  const facts = (parseDeliverableChecksLedger(record.resultJson)?.fileFacts ?? []).map((fact) => now.get(fact.path) ?? fact)
+  const mark = parseClaimsMark({ ...parseClaimsMark(before), unfit: filesThatDoNotFit(record, facts) })
+  return JSON.stringify(mark ? { ...result, [CLAIMS_MARK_KEY]: mark } : result)
 }

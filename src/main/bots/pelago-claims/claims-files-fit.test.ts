@@ -7,6 +7,7 @@ import { textFactOf } from '../pelago-org/pelago-deliverable-text-facts'
 import { filesThatDoNotFit } from './claims-files-fit'
 import { pieceOfFile } from './claims-note-in-file'
 import * as notices from './claims-notices.test-fixture'
+import { openPlacesIn } from './claims-open-places'
 import { formulasAskedFor, lengthLimitFor, pageLimitFor } from './claims-order-limits'
 
 const textFile = (name: string, text: string): PelagoDeliverableFileFact => ({
@@ -59,6 +60,10 @@ describe('a note of the maker in the file', () => {
     ['a title with a number of people', '\u5206\u7ec4\u540d\u5355\uff0812 \u4eba\uff09\n\n\u5f20\u4e09\u3001\u674e\u56db\u3001\u738b\u4e94\u3001\u8d75\u516d\u3002']
   ])('is not seen in %s', (_what, text) => {
     expect(pieceOfFile(text).note).toBeNull()
+  })
+
+  it('is found in traditional characters, and told as it is written', () => {
+    expect(pieceOfFile('\u5831\u540d\u901a\u77e5\n\n\u6b61\u8fce\u5831\u540d\u3002\n\n\u4ee5\u4e0b\u70ba\u8aaa\u660e\uff0c\u4e0d\u5c6c\u65bc\u6b63\u6587\uff1a\n- \u6b63\u6587\u5b57\u6578\uff1a5').note).toBe('\u4ee5\u4e0b\u70ba\u8aaa\u660e\uff0c\u4e0d\u5c6c\u65bc\u6b63\u6587\uff1a')
   })
 
   it('is part of the piece where the order wants the count at its end', () => {
@@ -155,4 +160,8 @@ describe('a limit in plain words', () => {
     expect(filesThatDoNotFit(order('\u6e05\u5355', '\u4e0d\u7528\u516c\u5f0f'), [table(0)])).toEqual([])
     expect(formulasAskedFor(order('\u4ef7\u76ee\u8868'))).toBeNull()
   })
+})
+
+it('open places are told as they are written, also in traditional characters', () => {
+  expect(openPlacesIn('\u5831\u540d\uff1a\u3010\u5831\u540d\u65b9\u5f0f\u5f85\u78ba\u8a8d\u3011\uff0c\u806f\u7d61\u4eba ____\uff0c\u5f85\u5b9a\u4e8b\u9879\u898b\u4e0b\u9031')).toEqual(['\u3010\u5831\u540d\u65b9\u5f0f\u5f85\u78ba\u8a8d\u3011', '____'])
 })

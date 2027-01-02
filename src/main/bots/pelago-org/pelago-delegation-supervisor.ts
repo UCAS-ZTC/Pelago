@@ -18,6 +18,7 @@ import { acceptPelagoDelegationBatch } from './pelago-delegation-batch-accept'
 import { batchWith, beginAfter, tasksBefore } from './pelago-delegation-after'
 import { botNames, orderWords } from './pelago-delegation-order'
 import { keepOrigin, orderContextForDispatch } from './pelago-order-origin'
+import { putRightLines } from './pelago-delegation-put-right'
 import { buildPelagoDirectivePrompt } from './pelago-delegation-prompts'
 import { recordDelegationColleagueAsk } from './pelago-colleague-ask-chat-row'
 import {
@@ -157,7 +158,7 @@ export class PelagoDelegationSupervisor extends PelagoDelegationSupervisorBase {
       sessionId = await this.deps.startSubordinateSession(
         target,
         buildPelagoDirectivePrompt(created, input.issuerBot, {
-          order: { context: order, nameOf: botNames(bots) },
+          order: { context: order, nameOf: botNames(bots) }, putRight: await putRightLines(store, created, bots),
           useNativeCollabTools: callsPelagoTools(effectiveAgent),
           fallbackCliReport: usesToolEntrancePromptFallback(effectiveAgent),
           ...(rewritten

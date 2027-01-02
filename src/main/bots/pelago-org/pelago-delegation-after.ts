@@ -15,6 +15,7 @@ import { callsPelagoTools, usesToolEntrancePromptFallback } from '../ztc-shared/
 import { parseDelegationDeliverables } from './pelago-delegation-deliverables'
 import { failDelegationDispatch, routeForDispatch } from './pelago-delegation-dispatch-failure'
 import { botNames, orderContextOf } from './pelago-delegation-order'
+import { putRightLines } from './pelago-delegation-put-right'
 import { buildPelagoDirectivePrompt } from './pelago-delegation-prompts'
 import { stageDelegationSharedFiles } from './pelago-delegation-shared-files'
 import { prepareDispatchSharedFiles } from './pelago-delegation-shared-files-cleanup'
@@ -164,6 +165,7 @@ async function begin(
     const agent = route?.bot.agent ?? target.agent
     const prompt = buildPelagoDirectivePrompt(task, issuer, {
       order: { context: await orderContextOf(store, task), nameOf: botNames(bots) },
+      putRight: await putRightLines(store, task, bots),
       useNativeCollabTools: callsPelagoTools(agent),
       fallbackCliReport: usesToolEntrancePromptFallback(agent)
     })

@@ -47,6 +47,8 @@ export type PelagoDeliverableAcceptanceEntry = {
   fileHashes: Record<string, string>
   unreadablePaths?: string[]
   note?: string
+  /** Files in which whoever accepted put something right first. */
+  putRight?: string[]
 }
 
 export type PelagoDeliverableVerificationSnapshot = {
@@ -220,9 +222,10 @@ function parseAcceptanceEntries(raw: unknown): PelagoDeliverableAcceptanceEntry[
     if (!isPlainObject(item) || typeof item.delegationId !== 'string' || typeof item.actorName !== 'string') {
       continue
     }
-    const unreadablePaths = Array.isArray(item.unreadablePaths)
-      ? item.unreadablePaths.filter((p): p is string => typeof p === 'string' && p.trim().length > 0)
-      : []
+    const pathsIn = (raw: unknown): string[] =>
+      Array.isArray(raw) ? raw.filter((p): p is string => typeof p === 'string' && p.trim().length > 0) : []
+    const unreadablePaths = pathsIn(item.unreadablePaths)
+    const putRight = pathsIn(item.putRight)
     out.push({
       actorBotId: typeof item.actorBotId === 'string' ? item.actorBotId : null,
       actorName: item.actorName,
@@ -230,6 +233,7 @@ function parseAcceptanceEntries(raw: unknown): PelagoDeliverableAcceptanceEntry[
       acceptedAt: typeof item.acceptedAt === 'number' && Number.isFinite(item.acceptedAt) ? item.acceptedAt : 0,
       fileHashes: parseHashMap(item.fileHashes),
       ...(unreadablePaths.length > 0 ? { unreadablePaths } : {}),
+      ...(putRight.length > 0 ? { putRight } : {}),
       ...(typeof item.note === 'string' && item.note.trim() ? { note: item.note.trim() } : {})
     })
   }

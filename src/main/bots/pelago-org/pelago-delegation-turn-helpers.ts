@@ -19,6 +19,7 @@ import {
   buildPelagoReworkPrompt,
   buildPelagoRetryNote
 } from './pelago-delegation-prompts'
+import { changedByManagerLines, filesPutRightBy } from './pelago-delegation-put-right'
 import { checkFindingLine } from './pelago-delegation-sent-back-answer'
 import { botNames, orderContextOf } from './pelago-delegation-order'
 import { cleanupStagedDelegationSharedFiles, resolveOptionalBotsRoot } from './pelago-delegation-shared-files-cleanup'
@@ -248,7 +249,10 @@ export async function deliverPelagoReworkTurn(args: {
       origin,
       effectiveFiles,
       origin && feedback?.trim()
-        ? [checkFindingLine(origin.name, callsPelagoTools(assignee.agent, record.assigneeSessionId))]
+        ? [
+            ...changedByManagerLines(await filesPutRightBy(store, record, origin.id).catch(() => []), origin.name),
+            checkFindingLine(origin.name, callsPelagoTools(assignee.agent, record.assigneeSessionId))
+          ]
         : []
     )
     const deliveredSessionId = await deps.sendToBotSession(

@@ -2,6 +2,7 @@
 // maker left a note to somebody in it.
 import { measureText, textLengthWords, type TextMeasure } from '../../pelago-direct/pelago-direct-text-length'
 import { pieceOfFile } from '../pelago-claims/claims-note-in-file'
+import { openPlacesIn } from '../pelago-claims/claims-open-places'
 
 export type PelagoDeliverableTextFact = TextMeasure & {
   /** How a note of the maker in the file begins. */
@@ -15,18 +16,10 @@ const TEXT_FILE = /\.(?:md|markdown|txt)$/i
 /** Longer ones are records and logs, whose length nobody asked for. */
 const MAX_TEXT_BYTES = 2 * 1024 * 1024
 const MAX_SHOWN = 4
-const OPEN_WORDS = '待定|待补充?|待填写?|待确认|待完善|请填写|未填|TBD|TODO|to be (?:confirmed|announced|added|filled in)'
-const OPEN_PLACE = new RegExp(
-  `[【[（(][^】\\]）)\\n]{0,20}(?:${OPEN_WORDS})[^】\\]）)\\n]{0,20}[】\\]）)]|(?:${OPEN_WORDS})(?!事项|项目|名单)|_{3,}|\\b[xX]{3,}\\b`,
-  'g'
-)
-const WHOLE_CELL_OPEN = new RegExp(`^\\W*(?:${OPEN_WORDS}|_{2,}|[xX]{2,}|[?\\uff1f]+)\\W*$`, 'i')
-
-export const isOpenPlace = (cell: string): boolean => WHOLE_CELL_OPEN.test(cell)
 
 export function textFactOf(text: string): PelagoDeliverableTextFact {
   const { piece, note } = pieceOfFile(text)
-  const open = (piece.match(OPEN_PLACE) ?? []).map((place) => place.slice(0, 24))
+  const open = openPlacesIn(piece).map((place) => place.slice(0, 24))
   return { ...measureText(piece), note, open: [...new Set(open)].slice(0, MAX_SHOWN), openCount: open.length }
 }
 

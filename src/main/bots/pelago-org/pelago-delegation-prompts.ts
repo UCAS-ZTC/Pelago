@@ -78,6 +78,8 @@ export function buildPelagoDirectivePrompt(
     fallbackCliReport?: boolean
     issuerHome?: string | null
     display?: { title?: string; body?: string; acceptanceCriteria?: string | null }
+    /** What a manager put right in files this task is about. */
+    putRight?: readonly string[]
     /** The orders above this one and the colleagues beside it. */
     order?: { context: OrderContext; nameOf: (botId: string) => string }
   }
@@ -143,6 +145,7 @@ export function buildPelagoDirectivePrompt(
         )
       : []),
     ...(sharedFileLines.length > 0 ? ['', ...sharedFileLines] : []),
+    ...(options?.putRight?.length ? ['', ...options.putRight] : []),
     '',
     ...reportLines,
     'If you find a mistake after you handed in, report again with all files before it is accepted: the new report replaces the earlier one.',

@@ -61,7 +61,7 @@ export function delegationDeliverablesMatch(del: PelagoDelegationRecord, absPath
   )
 }
 
-function delegationReferencesFile(del: PelagoDelegationRecord, absPath: string): boolean {
+export function delegationReferencesFile(del: PelagoDelegationRecord, absPath: string): boolean {
   return (
     delegationSharedFilesMatch(del, absPath) ||
     delegationTextMentionsFile(del, absPath) ||

@@ -2,6 +2,7 @@
 // part of the text". A notice was right, and the owner could not use the file, because such words stood under it. Only
 // what is plain counts: words that say themselves that they are no part of the piece, or that state its own length.
 import { measureText } from '../../pelago-direct/pelago-direct-text-length'
+import { simplified } from './claims-words'
 
 export type PieceOfFile = {
   /** The text without the note. */
@@ -45,26 +46,29 @@ const firstWords = (lines: readonly string[]): string => {
 /** Looks for a note at the end of the text, and in brackets in its title. */
 export function pieceOfFile(text: string): PieceOfFile {
   const lines = text.split(/\r?\n/)
-  const starts = lines.flatMap((line, index) =>
+  // Read in simplified characters, given back as written; both have the same length.
+  const read = simplified(text).split(/\r?\n/)
+  const starts = read.flatMap((line, index) =>
     index > 0 && (DIVIDER.test(line) || NO_PART_OF_IT.test(line) || (SPEAKS_OF_LENGTH.test(line) && /^[\s#>*([\uff08\u3010-]*(?:\p{Script=Han}{0,2}\u5b57\u6570|word count|character count)/iu.test(line)))
       ? [index]
       : []
   )
   for (const start of starts) {
     const piece = lines.slice(0, start).join('\n')
-    const tail = lines.slice(DIVIDER.test(lines[start]!) ? start + 1 : start)
+    const from = DIVIDER.test(read[start]!) ? start + 1 : start
+    const tail = read.slice(from)
     const head = tail.filter((line) => line.trim() !== '').slice(0, 2).join('\n')
     const words = tail.join('\n')
-    // A note is shorter than a second part of the piece would be, or says itself what it is.
+    // It says itself what it is, or states the length of what stands above it and is the last thing in the file.
     if (piece.trim() && (NO_PART_OF_IT.test(head) || (statesLengthOf(words, piece) && !tail.some((line) => DIVIDER.test(line))))) {
-      return { piece, note: firstWords(tail) }
+      return { piece, note: firstWords(lines.slice(from)) }
     }
   }
-  const top = lines.findIndex((line) => line.trim() !== '')
-  const inTitle = top === -1 ? null : /[(\uff08]([^()\uff08\uff09]{3,40})[)\uff09]\s*$/.exec(lines[top]!)
+  const top = read.findIndex((line) => line.trim() !== '')
+  const inTitle = top === -1 ? null : /[(\uff08]([^()\uff08\uff09]{3,40})[)\uff09]\s*$/.exec(read[top]!)
   const rest = lines.slice(top + 1).join('\n')
   if (inTitle && rest.trim() && (NO_PART_OF_IT.test(inTitle[1]!) || statesLengthOf(inTitle[1]!.replace(/(\d)\s*\u5b57$/, '$1 \u5b57, \u5168\u6587'), rest))) {
-    return { piece: [...lines.slice(0, top), lines[top]!.slice(0, inTitle.index), ...lines.slice(top + 1)].join('\n'), note: inTitle[1]! }
+    return { piece: [...lines.slice(0, top), lines[top]!.slice(0, inTitle.index), ...lines.slice(top + 1)].join('\n'), note: lines[top]!.slice(inTitle.index + 1, inTitle.index + 1 + inTitle[1]!.length) }
   }
   return { piece: text, note: null }
 }
