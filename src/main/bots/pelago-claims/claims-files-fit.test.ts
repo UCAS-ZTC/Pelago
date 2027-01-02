@@ -29,6 +29,8 @@ describe('the length of a text', () => {
     ['marks of Markdown do not count; its maker said 91 too', notices.NOTE_BELOW.text, 91, 11],
     ['a title in brackets; the manager counted 83 and 13', notices.IN_ORDER.text, 83, 13],
     ['a title in front of the first sentence', notices.ONLY_ONE_LINE.text, 74, 9],
+    // company32 and company53: the writing tool put the title there, and the text began with it again.
+    ['the same title twice', '\u62a5\u540d\u901a\u77e5\n\u62a5\u540d \u00b7 \u901a\u77e5\n\u660e\u5929\u89c1\u3002', 4, 9],
     ['no title', '\u4eca\u5929\u5f00\u4f1a\u3002\u8bf7\u51c6\u65f6\u3002', 9, 0],
     ['one line that is no title of anything', '\u62a5\u540d\u901a\u77e5', 4, 0]
   ])('%s', (_why, text, characters, titleCharacters) => {
