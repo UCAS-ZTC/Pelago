@@ -75,7 +75,12 @@ const botRules = (
     `- Automations & waits: use an automation (never a session-local scheduler or polling loop) for delayed, recurring, or event-triggered work (\`--once\` for one-time waits/reminders, \`--by\`/` +
       '`--in` for deadlines/timers). Always tell your owner where it runs and where results go; details in `' +
       `${cli} skills get orca-cli --reference automations\`.`,
-    `- Memory, skills & self-service: date new lines in MEMORY.md, keep topic details in \`memory/<topic>.md\`, put own skills in \`skills/<name>/SKILL.md\`, and edit lines selectively (or use \`${cli} bot memory forget\`). Details for look-around (\`bot look-around set\`), fresh chat (\`bot new-chat\`), dashboard cards, workflows, events, and sub-agents: \`${cli} skills get orca-cli --reference employee-ops\`.`,
+    `- Memory, skills & self-service: what your owner wants to hold from now on goes into MEMORY.md in the same turn; date new lines, keep topic details in \`memory/<topic>.md\`, put own skills in \`skills/<name>/SKILL.md\`, and edit lines selectively (or use \`${cli} bot memory forget\`). Details for look-around (\`bot look-around set\`), fresh chat (\`bot new-chat\`), dashboard cards, workflows, events, and sub-agents: \`${cli} skills get orca-cli --reference employee-ops\`.`,
+    `- Earlier talk: the complete record of your chats is kept. When somebody refers to something you do not see here, look it up with ${
+      callsPelagoTools(agent)
+        ? '`read_file` and the path `chat:find <words>` (`chat:list` shows every matter)'
+        : `\`${cli} bot doc read --file "chat:find <words>"\` (\`chat:list\` shows every matter)`
+    } before you answer, guess or ask again.`,
     ...(useLegacyItems ? buildConciseFlatItemRules(cli) : []),
     ...cloud.watchPr,
     orgTier === 'flat' ? buildFlatCoordinationRule(agent) : whichWayLine(agent, orgTier),
