@@ -1,3 +1,4 @@
+import { isAgentSessionLeftThreads, type AgentSessionLeftThread } from './agent-session-left-threads'
 import type { AgentSessionAccountHome } from '../accounts/agent-session-account-home'
 import { isAgentSessionAccountHome } from '../accounts/agent-session-account-home'
 import {
@@ -130,6 +131,8 @@ export type AgentSessionProviderSwitchFields = {
   providerSwitchedAt?: AgentSessionJournalPosition
   /** Runtime fence stamped at the most recent provider switch commit; rejects stale pre-switch options. */
   providerSwitchedAtFence?: number
+  /** Conversations of its own program the chat went on from, oldest first. */
+  leftProviderThreads?: AgentSessionLeftThread[]
 }
 
 export type AgentSessionSwitchProviderResult = {
@@ -267,8 +270,10 @@ export function hasValidOptionalProviderSwitchFields(record: {
   providerHandlePool?: unknown
   providerSwitchedAt?: unknown
   providerSwitchedAtFence?: unknown
+  leftProviderThreads?: unknown
 }): boolean {
   return (
+    (record.leftProviderThreads === undefined || isAgentSessionLeftThreads(record.leftProviderThreads)) &&
     (record.pendingProviderSwitch === undefined ||
       isAgentSessionPendingProviderSwitch(record.pendingProviderSwitch)) &&
     (record.providerHandoff === undefined ||

@@ -65,6 +65,7 @@ export function commitAgentSessionRewindCompletion(
     retained: _retained,
     hydrationVerified: _hydrationVerified,
     providerRevert: _providerRevert,
+    emptiesThread,
     ...current
   } = rewind
   if (current.providerFork) {
@@ -88,6 +89,18 @@ export function commitAgentSessionRewindCompletion(
       ? { forkedFrom: { ...record.forkedFrom, childBoundary } }
       : {}),
     providerHandleChain: rewindProviderChain(record, rewind, fence),
+    // The thread is empty again, and what went ahead of its first message has to go ahead of the next one.
+    ...(emptiesThread
+      ? {
+          providerHandoff: {
+            fromProvider: record.provider,
+            toProvider: record.provider,
+            switchedAt: Date.now(),
+            mode: 'folded' as const,
+            contextRequired: true as const
+          }
+        }
+      : {}),
     rewind: {
       ...current,
       phase: 'completed',

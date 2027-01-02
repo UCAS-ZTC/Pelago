@@ -21793,7 +21793,10 @@
           "triedSearch": "Aramayı denedi",
           "triedList": "Listelemeyi denedi",
           "triedFetch": "Getirmeyi denedi",
-          "triedSearchWeb": "Web'de aramayı denedi"
+          "triedSearchWeb": "Web'de aramayı denedi",
+          "readingRecord": "Sohbet geçmişine bakılıyor",
+          "readRecord": "Sohbet geçmişine bakıldı",
+          "triedReadRecord": "Sohbet geçmişine bakmayı denedi"
         },
         "runBrowserOne": "Tarayıcıyı kullandı",
         "runPlanOne": "Plan güncellendi",

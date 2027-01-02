@@ -15,7 +15,7 @@ import {
   type EnrichedHandoffResult
 } from './pelago-provider-handoff-enrichment'
 import { composeAndUpgradeHandoffResult } from './pelago-handoff-checkpoint-hook'
-import { foldHandoffItems } from './pelago-handoff-folded-history'
+import { foldHandoffItems, handoffPreamble } from './pelago-handoff-folded-history'
 import {
   encodePersistedAgentSessionProviderHandleChain,
   type StructuredAgentId
@@ -275,7 +275,7 @@ export async function buildStructuredAgentSessionProviderHandoffPayload(
       isDelta,
       truncated: context.truncated === true,
       fromProvider: handoff?.fromProvider,
-      defaultPreamble: PROVIDER_HANDOFF_PREAMBLE,
+      defaultPreamble: handoffPreamble(handoff?.mode, PROVIDER_HANDOFF_PREAMBLE),
       defaultCloser: PROVIDER_HANDOFF_CLOSER,
       excerpt,
       messageCount: messages.length,

@@ -20965,7 +20965,10 @@
           "triedSearch": "검색 시도",
           "triedList": "목록 표시 시도",
           "triedFetch": "가져오기 시도",
-          "triedSearchWeb": "웹 검색 시도"
+          "triedSearchWeb": "웹 검색 시도",
+          "readingRecord": "채팅 기록 확인 중",
+          "readRecord": "채팅 기록 확인",
+          "triedReadRecord": "채팅 기록 확인 시도"
         },
         "runBrowserOne": "브라우저를 사용했습니다",
         "runPlanOne": "계획을 업데이트했습니다",

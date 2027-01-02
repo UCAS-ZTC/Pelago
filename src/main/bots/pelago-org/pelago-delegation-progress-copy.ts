@@ -15,6 +15,7 @@ export type DelegationProgressCopy = {
   toolWriteGeneric: string
   toolReadFile: string
   toolReadGeneric: string
+  toolReadRecord: string
   toolSearchFiles: string
   toolListFiles: string
   toolShell: string
@@ -67,6 +68,7 @@ const PROGRESS_COPY_EN: DelegationProgressCopy = {
   toolWriteGeneric: 'Editing files',
   toolReadFile: 'Reading {{file}}',
   toolReadGeneric: 'Inspecting files',
+  toolReadRecord: 'Looking in the chat record',
   toolSearchFiles: 'Searching files',
   toolListFiles: 'Checking folder contents',
   toolShell: 'Running commands or checks',
@@ -119,6 +121,7 @@ const PROGRESS_COPY_ZH: DelegationProgressCopy = {
   toolWriteGeneric: '正在修改文件',
   toolReadFile: '正在查看 {{file}}',
   toolReadGeneric: '正在查阅文件',
+  toolReadRecord: '正在查阅聊天记录',
   toolSearchFiles: '正在查找文件',
   toolListFiles: '正在查看目录文件',
   toolShell: '正在运行命令或检查',
@@ -171,6 +174,7 @@ const PROGRESS_COPY_ZH_HANT: DelegationProgressCopy = {
   toolWriteGeneric: '正在修改檔案',
   toolReadFile: '正在查看 {{file}}',
   toolReadGeneric: '正在查閱檔案',
+  toolReadRecord: '正在查閱聊天記錄',
   toolSearchFiles: '正在搜尋檔案',
   toolListFiles: '正在查看目錄檔案',
   toolShell: '正在執行命令或檢查',

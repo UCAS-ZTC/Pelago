@@ -21169,7 +21169,10 @@
           "triedSearch": "Intentó buscar",
           "triedList": "Intentó listar",
           "triedFetch": "Intentó obtener",
-          "triedSearchWeb": "Intentó buscar en la web"
+          "triedSearchWeb": "Intentó buscar en la web",
+          "readingRecord": "Consultando el historial del chat",
+          "readRecord": "Consultó el historial del chat",
+          "triedReadRecord": "Intentó consultar el historial del chat"
         },
         "runBrowserOne": "Se usó el navegador",
         "runPlanOne": "Se actualizó el plan",

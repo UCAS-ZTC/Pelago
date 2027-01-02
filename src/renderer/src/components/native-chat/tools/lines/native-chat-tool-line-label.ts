@@ -56,5 +56,11 @@ export function nativeChatToolRowVerb(
       return t('components.native-chat.tool.row.searchedWeb', 'Searched the web')
     case 'triedSearchWeb':
       return t('components.native-chat.tool.row.triedSearchWeb', 'Tried to search the web')
+    case 'readingRecord':
+      return t('components.native-chat.tool.row.readingRecord', 'Looking in the chat record')
+    case 'readRecord':
+      return t('components.native-chat.tool.row.readRecord', 'Looked in the chat record')
+    case 'triedReadRecord':
+      return t('components.native-chat.tool.row.triedReadRecord', 'Tried to look in the chat record')
   }
 }

@@ -178,14 +178,14 @@ export function dayListText(
   return [...days].map(([day, lines]) => `${day}\n${lines.join('\n')}`).join('\n')
 }
 
-export function weekListText(matters: readonly ChatMatter[]): string {
+export function weekListText(matters: readonly ChatMatter[], noteOn: (matter: ChatMatter) => string): string {
   const weeks = new Map<string, { to: string; entries: string[] }>()
   for (const matter of matters) {
     const date = new Date(matter.turns[0]!.startedAt)
     const monday = new Date(date.getFullYear(), date.getMonth(), date.getDate() - ((date.getDay() + 6) % 7))
     const sunday = new Date(monday.getFullYear(), monday.getMonth(), monday.getDate() + 6)
     const week = weeks.get(chatDay(monday.getTime())) ?? { to: chatDay(sunday.getTime()), entries: [] }
-    week.entries.push(`M${matter.number} ${safeWords(matter.title)}`)
+    week.entries.push(`M${matter.number} ${safeWords(matter.title)}${noteOn(matter)}`)
     weeks.set(chatDay(monday.getTime()), week)
   }
   return [...weeks].map(([from, { to, entries }]) => `- ${from} to ${to}: ${entries.join('; ')}`).join('\n')

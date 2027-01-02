@@ -1,5 +1,7 @@
 // Host lifecycle hooks that drive staged provider-switch commit and provider handoff clearing.
 import type { ProviderSwitchHostContext } from './structured-agent-session-provider-switch-readiness'
+import type { AgentJournalSubmission } from '../../../../shared/agent-session/journal/agent-session-journal-types'
+import { beginFreshConversation } from './structured-agent-session-fresh-conversation'
 import { commitPendingStructuredAgentSessionProviderSwitch } from './structured-agent-session-provider-switch-commit'
 
 export function createHostProviderSwitchHooks(
@@ -41,6 +43,16 @@ export function createHostProviderSwitchHooks(
         ? commitPendingStructuredAgentSessionProviderSwitch(getContext(), sessionId, options)
         : Promise.resolve(false)
     },
+    /** A failure here costs the message nothing: it goes to the thread the chat has. */
+    beginFreshConversation: (sessionId: string, next: AgentJournalSubmission): Promise<boolean> =>
+      beginFreshConversation(getContext(), sessionId, next).catch((error: unknown) => {
+        input.deps.logger.warn('a fresh conversation could not begin', {
+          scope: 'fresh-conversation',
+          sessionId,
+          error
+        })
+        return false
+      }),
     clearProviderHandoff: async (sessionId: string): Promise<void> => {
       const ctx = getContext()
       if (!ctx.deps.store.getRecord(sessionId)?.providerHandoff) {

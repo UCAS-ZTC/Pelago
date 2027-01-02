@@ -11,6 +11,7 @@ import {
 import { getRuntimePathBasename } from '../../../shared/file-access/cross-platform-path'
 import { nextFence } from '../../../shared/ztc-bots/pelago-notice-text'
 import { isReplayedStop } from '../pelago-direct-journal-replay-units'
+import { asToldCalls } from './chat-command-calls'
 
 export type ChatRecordItem = Pick<
   AgentJournalRenderItem,
@@ -149,12 +150,14 @@ export function chatTurns(items: readonly ChatRecordItem[], before = 0): ChatTur
     turn.items.push(item)
     turn.endedAt = Math.max(turn.endedAt, item.observedAt)
     if (body.kind === 'tool-call' && body.state !== 'running') {
-      turn.calls.push({
-        name: body.name,
-        input: fieldsOf(body.input),
-        output: body.output?.head ?? '',
-        failed: body.state === 'failed'
-      })
+      turn.calls.push(
+        ...asToldCalls({
+          name: body.name,
+          input: fieldsOf(body.input),
+          output: body.output?.head ?? '',
+          failed: body.state === 'failed'
+        })
+      )
     } else if (body.kind === 'message' && body.role === 'assistant' && body.state !== 'running') {
       const text = messageText(body)
       if (text && !isQuietBotResult(text)) {

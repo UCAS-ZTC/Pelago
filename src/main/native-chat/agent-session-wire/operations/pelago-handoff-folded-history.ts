@@ -8,11 +8,31 @@ export type PelagoFoldedHistory = { text: string; throughSequence: number }
 
 export type PelagoHistoryFolder = (args: {
   record: AgentSessionRecord
-  reads: Pick<AgentSessionJournalReads, 'contextFloor' | 'visitItems' | 'cursor'>
+  reads: Pick<AgentSessionJournalReads, 'contextFloor' | 'visitItems' | 'cursor' | 'newestTurn'>
   currentItemId: string
 }) => Promise<PelagoFoldedHistory | null>
 
 let folder: PelagoHistoryFolder | null = null
+
+/** Whether a chat should go on in a fresh conversation of its own program now: a matter is finished, nothing is open,
+ *  and what would be left behind is worth it. Asked at the start of a turn, when the host found nothing running. */
+export type PelagoFreshStartJudge = (
+  args: Parameters<PelagoHistoryFolder>[0]
+) => Promise<boolean>
+
+let judge: PelagoFreshStartJudge | null = null
+
+export function registerPelagoFreshStartJudge(next: PelagoFreshStartJudge | null): void {
+  judge = next
+}
+
+export const shouldStartAfresh: PelagoFreshStartJudge = async (args) => (judge ? judge(args) : false)
+
+const FRESH_CONVERSATION_PREAMBLE =
+  '[Pelago: this chat goes on here in a fresh conversation, so that its long past need not be carried along. Nothing else changed: everything agreed still holds. What was said and done until now follows; none of it is a new request.]'
+
+export const handoffPreamble = (mode: string | undefined, ofAnotherProgram: string): string =>
+  mode === 'folded' ? FRESH_CONVERSATION_PREAMBLE : ofAnotherProgram
 
 export function registerPelagoHistoryFolder(next: PelagoHistoryFolder | null): void {
   folder = next

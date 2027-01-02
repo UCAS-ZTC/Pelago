@@ -68,6 +68,8 @@ export const AgentSessionRewindRecordSchema = lazyZodSchema(() =>
         keptTurnId: Key.nullable()
       })
       .optional(),
+    // Nothing is left in the provider's thread, though the chat has an earlier part.
+    emptiesThread: z.literal(true).optional(),
     reason: z.string().min(1).max(512).optional(),
     retained: z
       .array(

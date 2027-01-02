@@ -177,6 +177,11 @@ export async function rewindStructuredAgentSession(
                 }
               : {}),
             ...(proof?.ok ? { providerRevert: proof.revert } : {}),
+            // The first message after a switch or a fresh start carried all that was before it.
+            ...('keptTurnId' in cut && cut.keptTurnId === null &&
+            (record.providerSwitchedAt || record.leftProviderThreads?.length)
+              ? { emptiesThread: true as const }
+              : {}),
             ...(contextFloor && record.providerContextBoundary
               ? {
                   contextClearOperationId: record.providerContextBoundary.operationId,

@@ -112,6 +112,30 @@ describe('earlier matters', () => {
     expect(open).toContain('read_file(path="chat:M4")')
   })
 
+  it('keep in sight what was said in no usual words, unless it is in the notes of the employee', async () => {
+    const chat = new ChatScript()
+      .owner('Our house colour is teal.')
+      .says('Good to know.')
+      .wait(DAY)
+      .owner('My wife reads these letters too.')
+      .call('edit_file', { path: 'MEMORY.md', old_text: '', new_text: 'The wife of the owner reads the letters.' }, 'Edited MEMORY.md.')
+      .says('Noted.')
+      .wait(DAY)
+      .owner('Thanks a lot!')
+      .says('You are welcome.')
+      .wait(DAY)
+      .errand('Write the invitation. Please no pictures in it.', 'invitation.docx', 'The invitation is ready.')
+    for (let index = 0; index < 8; index += 1) {
+      chat.wait(3 * DAY).errand(`Errand ${index}.`, `f${index}.md`, 'Done.')
+    }
+    const { fold } = await given(chat)
+    const said = /# Said without asking for work[\s\S]*?\n\n/.exec(fold!)![0]
+    expect(said).toContain('M1: "Our house colour is teal."')
+    expect(said).not.toContain('wife')
+    expect(said).not.toContain('Thanks')
+    expect(fold).toContain('(said then: "Please no pictures in it.")')
+  })
+
   it('become a list by day and by week when they are long ago, each with the number that opens it', async () => {
     const chat = new ChatScript()
     for (let index = 1; index <= 30; index += 1) {

@@ -3,6 +3,7 @@ import type {
   AgentSessionConversationView
 } from '../../../../shared/agent-session/lifecycle/leases/agent-session-conversation-view'
 import type { StructuredAgentId } from '../../../../shared/agent-session/lifecycle/provider-handles/agent-session-provider-handle'
+import { heldProviderThreads } from '../../../../shared/agent-session/lifecycle/provider-switch/agent-session-left-threads'
 import { agentSessionOwnerObservationVerdict } from '../../../../shared/agent-session/lifecycle/leases/agent-session-lease-adjudication'
 import { structuredAgentRuntimeMetadata } from '../../../runtime/agent-session/installation/structured-agent-runtime-metadata'
 import {
@@ -30,10 +31,11 @@ export function listStructuredProviderSessionOwnership(
 ): StructuredProviderSessionOwnership[] {
   return records.flatMap((record) => {
     const history = structuredAgentRuntimeMetadata(record.provider)?.sessionHistory
-    const head = record.providerHandleChain.at(-1)
+    const held = heldProviderThreads(record)
+    const head = held.at(-1)
     const headKey = head ? recordConversationKey(record, head) : null
     return history && headKey
-      ? record.providerHandleChain.flatMap((link) => {
+      ? held.flatMap((link) => {
           const key = recordConversationKey(record, link)
           return key
             ? [

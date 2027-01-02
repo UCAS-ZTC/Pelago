@@ -21793,7 +21793,10 @@
           "triedSearch": "Suchen versucht",
           "triedList": "Auflisten versucht",
           "triedFetch": "Abrufen versucht",
-          "triedSearchWeb": "Websuche versucht"
+          "triedSearchWeb": "Websuche versucht",
+          "readingRecord": "Sieht im Chatverlauf nach",
+          "readRecord": "Im Chatverlauf nachgesehen",
+          "triedReadRecord": "Nachsehen im Chatverlauf versucht"
         },
         "runBrowserOne": "Browser verwendet",
         "runPlanOne": "Plan aktualisiert",
