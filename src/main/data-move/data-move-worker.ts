@@ -35,6 +35,7 @@ export type DataMoveThreadOptions = {
   plan: DataMovePlan
   work: DataMoveWork['work']
   takeOrcaData?: boolean
+  claudeProjects?: string[]
   onProgress: (progress: DataMoveProgress) => void
   /** Opens one sealed value, to prove the key of this computer works in the new folder. */
   openSealed: (sealed: Buffer) => unknown
@@ -55,6 +56,7 @@ export function startDataMoveThread(options: DataMoveThreadOptions): RunningData
     plan: options.plan,
     work: options.work,
     takeOrcaData: options.takeOrcaData === true,
+    claudeProjects: options.claudeProjects ?? [],
     control
   }
   const worker = spawnWorkerThread(options.entry ?? dataMoveWorkerPath(), {

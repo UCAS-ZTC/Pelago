@@ -17,9 +17,10 @@ const USAGE = `Usage: data-move-cli --from-home DIR [--from-data DIR] --to-home 
   --named-home DIR      where the company used to lie, when --from-home is a copy of it
   --named-data DIR      the same for --from-data
   --back                fill the old names from the new ones
+  --claude-projects DIR a folder with transcripts of Claude that follow the employees
   --stop-at POINT       end the process hard at a point, for rehearsals of an interruption:
                         counted, copied, databases, texts, before-compare, ready, rename-0, rename-1,
-                        switched, copy-N (in the middle of the N-th file)
+                        switched, transcripts, copy-N (in the middle of the N-th file)
   --quiet               no progress`
 
 const kill = (): never => {
@@ -68,6 +69,7 @@ async function main(argv: string[]): Promise<number> {
       'count-only': { type: 'boolean' },
       run: { type: 'boolean' },
       back: { type: 'boolean' },
+      'claude-projects': { type: 'string' },
       'stop-at': { type: 'string' },
       quiet: { type: 'boolean' },
       help: { type: 'boolean' }
@@ -113,13 +115,14 @@ async function main(argv: string[]): Promise<number> {
     print({ ...count, leftOut: list.leftOut, notCopied: list.notCopied })
     return 0
   }
-  return move(deps)
+  return move(deps, values['claude-projects'])
 }
 
-async function move(deps: DataMoveDeps): Promise<number> {
+async function move(deps: DataMoveDeps, claudeProjects?: string): Promise<number> {
   const outcome = await visitDataMove({
     ...deps,
     takeOrcaData: true,
+    claudeProjects: claudeProjects ? [claudeProjects] : [],
     openOneKey: async () => 'nothing-sealed'
   })
   print({ dataFolder: journalRoot(deps.plan).to, ...outcome })

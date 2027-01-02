@@ -96,6 +96,7 @@ async function main(): Promise<void> {
       keys,
       now: () => new Date(),
       takeOrcaData: work.takeOrcaData,
+      claudeProjects: work.claudeProjects,
       openOneKey: async () => {
         const answer = await ask((id) => ({ kind: 'ask-key', id }))
         return answer.kind === 'key' ? answer.result : 'does-not-open'

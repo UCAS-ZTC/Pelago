@@ -93,7 +93,12 @@ export async function syncMcpAgentFiles(deps: McpAgentFileSyncDeps): Promise<voi
             .filter((s) => !s.agentsOff.includes(agent))
             .map((s): [string, McpAgentFileEntry] => [
               mcpAgentFileEntryName(s.name, deps.userDataPath),
-              mcpAgentFileEntry({ userDataPath: deps.userDataPath, launcher }, s.id, agent, deps.context.platform)
+              mcpAgentFileEntry(
+                { userDataPath: deps.userDataPath, launcher },
+                s.id,
+                agent,
+                deps.context.platform
+              )
             ])
         : []
     try {
@@ -113,7 +118,11 @@ async function syncAgentFile(
   if (!location) {
     return
   }
-  const edit: McpAgentFileEdit = { agent, format: location.format, markers: mcpAgentFileMarkers(deps.userDataPath) }
+  const edit: McpAgentFileEdit = {
+    agent,
+    format: location.format,
+    markers: mcpAgentFileMarkers(deps.userDataPath)
+  }
   // A file Orca wrote where GROK_HOME (or the others) used to point loses its entries too.
   for (const [path, record] of Object.entries((await deps.ledger.read()).files)) {
     if (record.agent === agent && path !== location.path) {

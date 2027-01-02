@@ -2,6 +2,7 @@
 // it, and the first start and the watch over the old folder compare with it.
 import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
+import type { CarriedTranscripts } from './data-move-claude-transcripts'
 import { replaceFileText } from './data-move-disk'
 import type { MovedDatabase } from './data-move-databases'
 import { sourceOf, type DataMoveList, type LeftOutPlace } from './data-move-list'
@@ -35,6 +36,8 @@ export type DataMoveReport = {
   databases: MovedDatabase[]
   texts: Omit<MovedTexts, 'notText'>
   leftOut: LeftOutPlace[]
+  /** Written after the switch. */
+  transcripts?: CarriedTranscripts
   /** Each of these is named to the owner. */
   remarks: {
     damagedDatabases: string[]
@@ -129,6 +132,19 @@ export const employeesIn = (list: DataMoveList): string[] =>
 
 export const writeDataMoveReport = (plan: DataMovePlan, report: DataMoveReport): Promise<void> =>
   replaceFileText(join(stagedRecordFolder(plan), REPORT), `${JSON.stringify(report, null, 2)}\n`)
+
+export async function addToReport(
+  dataFolder: string,
+  more: Pick<DataMoveReport, 'transcripts'>
+): Promise<void> {
+  const report = await readDataMoveReport(dataFolder)
+  if (report) {
+    await replaceFileText(
+      join(dataFolder, DATA_MOVE_RECORD_FOLDER, REPORT),
+      `${JSON.stringify({ ...report, ...more }, null, 2)}\n`
+    )
+  }
+}
 
 /** `dataFolder` is the staged or the moved data folder. */
 export async function readDataMoveReport(dataFolder: string): Promise<DataMoveReport | null> {

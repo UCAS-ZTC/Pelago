@@ -123,6 +123,13 @@ export const DATA_MOVE_FILE_RULES: readonly DataMoveRule[] = [
     /^(?:orca-e2ee-keypair|orca-devices|host-installation|orca-host-instance)\.json$/
   ),
   rule('data', 'text', 'records of Pelago', /^(?:profiles\/[^/]+\/)?[^/]+\.json$/),
+  // Holds the files of other programs word for word; the synchroniser takes the old entries out by it.
+  rule(
+    'data',
+    'copy',
+    'entries made in files of other programs',
+    /^mcp-servers\/\.(?:orca|pelago)\/agent-files-ledger\.json$/
+  ),
   rule('data', 'text', 'tool list of the company', /^mcp-servers\/(?:[^/]+\/)?[^/]+\.json$/),
   rule(
     'data',

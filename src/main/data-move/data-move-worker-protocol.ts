@@ -11,6 +11,8 @@ export type DataMoveWork = {
   /** `count` reads only. */
   work: 'count' | 'move'
   takeOrcaData: boolean
+  /** Where Claude keeps its transcripts. */
+  claudeProjects: string[]
   /** Two numbers both threads see: held, and called off. */
   control: SharedArrayBuffer
 }

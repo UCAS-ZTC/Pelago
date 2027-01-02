@@ -129,7 +129,8 @@ describe.each(['two', 'one'] as const)('%s folder layout', (layout) => {
     'ready',
     'rename-0',
     ...(layout === 'two' ? ['rename-1'] : []),
-    'switched'
+    'switched',
+    'transcripts'
   ])(
     'ended at %s',
     async (name) => {

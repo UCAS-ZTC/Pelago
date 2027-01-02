@@ -23,6 +23,7 @@ import { mainI18n, prepareEarlyMainUiLanguage, translateMain } from '../i18n/mai
 import { stopLocalTerminalDaemons } from '../daemon/launch/local-terminal-daemon-stop'
 import { argvRequestsServeMode } from '../startup/serve-launch/serve-mode-argv'
 import { isBackgroundLaunch } from '../window/activation/foreground-activation-policy'
+import { claudeProjectFolders } from './data-move-claude-transcripts'
 import { standingOfDataMove } from './data-move-decide'
 import { guideDataMove, type DataMoveGuideEnd } from './data-move-guide'
 import { dataMovePlanFor, journalRoot, type DataMovePlan } from './data-move-plan'
@@ -207,6 +208,7 @@ async function visit(plan: DataMovePlan, parents: PelagoDataParents): Promise<Da
         startDataMoveThread({
           ...options,
           plan,
+          claudeProjects: claudeProjectFolders(parents.homeDir, process.env),
           openSealed: (sealed) => guardedSafeStorage.decryptString(sealed)
         }),
       now: Date.now
