@@ -1,7 +1,7 @@
 // What an employee asks for after the data folder has moved, still under the old name. A file named to one of
 // Pelago's own tools is looked for at its present place, before any rule sees it. A command, and a file that
 // another engine opens by itself, cannot be changed on the way: they come back with the new place named.
-import type { EmployeeAction } from '../employee-actions/employee-action'
+import type { EmployeeAction, EmployeeActionAnswer } from '../employee-actions/employee-action'
 import { oldPelagoPathsIn, pelagoDataPlaces, toCurrentPelagoPath } from './data-places-in-force'
 
 /** Names under which the tools take files and folders. What stands under any other name is text. */
@@ -39,6 +39,20 @@ export function toolArgumentsAtCurrentPlaces(
     : (withCurrentPaths(args, false, 0) as Record<string, unknown>)
 }
 
+type ParsedArguments =
+  | { ok: true; value: Record<string, unknown>; repaired?: boolean }
+  | { ok: false; error: string }
+
+/** The same for a call as it came; what goes to somebody else's tool server is left as it is. */
+export const parsedAtCurrentPlaces = (
+  tool: string,
+  given: ParsedArguments,
+  { mcpToolMeta }: { mcpToolMeta?: ReadonlyMap<string, unknown> }
+): ParsedArguments =>
+  given.ok && !mcpToolMeta?.has(tool)
+    ? { ...given, value: toolArgumentsAtCurrentPlaces(tool, given.value) }
+    : given
+
 const MOST_NAMED = 3
 type Moved = { old: string; current: string }
 
@@ -62,8 +76,16 @@ const movedPaths = (paths: readonly string[]): Moved[] =>
 export const movedPlaceWords = (command: unknown): string | null =>
   typeof command === 'string' ? movedCommandWords(oldPelagoPathsIn(command)) : null
 
-/** The same for what an employee on another engine is about to do by itself. */
-export function movedPlaceWordsOfAction(action: EmployeeAction): string | null {
+/** What a command of Pelago Direct gets instead of being run; null when it names no old place. */
+export function movedCommandAnswer(
+  tool: string,
+  { command }: Record<string, unknown>
+): { text: string; isError: true } | null {
+  const text = tool === 'run_shell' ? movedPlaceWords(command) : null
+  return text === null ? null : { text, isError: true }
+}
+
+function movedPlaceWordsOfAction(action: EmployeeAction): string | null {
   switch (action.kind) {
     case 'command':
       return (
@@ -89,4 +111,15 @@ export function movedPlaceWordsOfAction(action: EmployeeAction): string | null {
     default:
       return null
   }
+}
+
+/** The same for what an employee on another engine is about to do by itself; null for anybody else. */
+export function movedPlaceAnswer(
+  { sessionId, action }: { sessionId: string; action: EmployeeAction },
+  { employeeOf }: { employeeOf: (sessionId: string) => unknown }
+): Promise<EmployeeActionAnswer> | null {
+  const reason = movedPlaceWordsOfAction(action)
+  return reason !== null && employeeOf(sessionId)
+    ? Promise.resolve({ kind: 'refuse', reason })
+    : null
 }

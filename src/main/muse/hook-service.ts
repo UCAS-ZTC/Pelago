@@ -2,7 +2,6 @@ import { existsSync, readFileSync, unlinkSync } from 'node:fs'
 import type { SFTPWrapper } from 'ssh2'
 
 // Muse allowlists hook environment variables; persist Orca coordinates to preserve attribution.
-import { toCurrentPelagoPath } from '../data-places/data-places-in-force'
 import { REMOTE_HOST_DATA_DIR_NAME } from '../../shared/app-lifecycle/pelago-data-places'
 import type {
   AgentHookInstallState,
@@ -29,6 +28,7 @@ import {
   getMuseConfigPath,
   getMuseManagedCommand,
   getMuseManagedCommandMatcher,
+  getMuseHooksPointer,
   getMuseManagedHooksPath,
   getMuseManagedScriptPath,
   getMuseRemoteConfigPath,
@@ -169,10 +169,7 @@ export class MuseHookService {
         detail: 'Could not read Muse settings.json'
       }
     }
-    const pointer =
-      typeof source.config.managed_hooks_path === 'string'
-        ? source.config.managed_hooks_path
-        : undefined
+    const pointer = getMuseHooksPointer(source.config)
     return buildStatus(
       source.config,
       pointer,
@@ -195,11 +192,7 @@ export class MuseHookService {
         detail: 'Could not read Muse settings.json'
       }
     }
-    // Ours from before a move; anybody else's pointer comes back unchanged.
-    const existingPointer =
-      typeof source.config.managed_hooks_path === 'string'
-        ? toCurrentPelagoPath(source.config.managed_hooks_path)
-        : undefined
+    const existingPointer = getMuseHooksPointer(source.config)
     if (existingPointer !== undefined && existingPointer !== managedHooksPath) {
       return {
         agent: 'muse',
@@ -299,10 +292,7 @@ export class MuseHookService {
       }
     }
     // Builds before the env-var cleanup dropped only the pointer; finish those too.
-    const pointer =
-      typeof source.config.managed_hooks_path === 'string'
-        ? toCurrentPelagoPath(source.config.managed_hooks_path)
-        : undefined
+    const pointer = getMuseHooksPointer(source.config)
     if (pointer === managedHooksPath || (pointer === undefined && hasOrcaEnvVars(source.config))) {
       const nextText = serializeMuseSettings(source.text, undefined)
       if (source.text !== nextText) {

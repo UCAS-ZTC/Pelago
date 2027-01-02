@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import { pelagoHomeDirName } from '../../../data-places/data-places-in-force'
+import { browserClientDownloadDirectory } from '../../../data-places/browser-downloads-dir'
 import {
   BROWSER_CLIENT_FILE_CHANNEL_MAX_ACTIVE_DOWNLOADS,
   BROWSER_CLIENT_FILE_CHANNEL_TRANSFER_MAX_BYTES,
@@ -11,10 +11,6 @@ import {
   normalizeBrowserDownloadFilename
 } from '../../../../shared/browser/downloads/browser-download-filename'
 import type { RuntimeFileMutationExpectation } from '../../files/file-mutation-expectation'
-
-// Remote downloads need an in-workspace home reachable through containment-checked transfers.
-export const browserClientDownloadDirectory = (): string =>
-  `${pelagoHomeDirName()}/browser-downloads`
 
 type TransferMutation = { workspaceId: string; expectation: RuntimeFileMutationExpectation }
 export type BrowserClientDownloadTransferDependencies = {

@@ -4,6 +4,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { browserClientDownloadDirectory } from './browser-downloads-dir'
 import type { PelagoDataPair } from '../../shared/app-lifecycle/pelago-data-places'
 import { changeBotToolServers, readBotToolServers } from '../bots/bot-tools-file'
 import { botToolsPath } from '../bots/bot-tools-path'
@@ -11,7 +12,6 @@ import {
   enqueuePendingRescuedContext,
   readPendingRescuedContext
 } from '../bots/pelago-bot-rescued-context-store'
-import { browserClientDownloadDirectory } from '../runtime/browser/downloads/browser-client-download-transfers'
 import {
   newFolderSetupRunnerPath,
   removeFolderSetupRunnerFiles
