@@ -1,12 +1,23 @@
-// Where a bot's settings view stands in each of its two hosts: the bot's right panel and Settings › Bots.
+// Where an employee's settings stand in each of their two hosts (the drawer and Settings › Bots), and which tab or
+// subpage a link lands on.
 import { useSyncExternalStore } from 'react'
 import { translate } from '@/i18n/i18n'
 
-/** One drill-in of the view; the root has none. */
-export type BotSettingsPage =
-  | 'agent'
-  | 'permissions'
-  | 'computer'
+export const EMPLOYEE_SETTINGS_TABS = [
+  'profile',
+  'permissions',
+  'runtime',
+  'tools',
+  'memory',
+  'schedule'
+] as const
+export type EmployeeSettingsTab = (typeof EMPLOYEE_SETTINGS_TABS)[number]
+
+/** A part of a tab that links name. */
+export type EmployeeSettingsSection = 'agent' | 'permissions' | 'computer'
+
+/** One drill-in of a tab. */
+export type EmployeeSettingsSubpage =
   | 'look-around'
   | 'tidy-up'
   | 'soul'
@@ -17,20 +28,77 @@ export type BotSettingsPage =
   | 'skills'
   | 'sharing'
 
-export type BotSettingsHost = 'panel' | 'page' | 'sheet'
+/** What a link can name: a part of a tab, or a subpage. */
+export type BotSettingsPage = EmployeeSettingsSection | EmployeeSettingsSubpage
 
-/** The bot the host shows; `page` null is the root. `memoryTab` opens Memory on its History. */
+/** A link's target; absent opens the first tab. */
+export type BotSettingsLink = BotSettingsPage | 'memory-history' | `tab:${EmployeeSettingsTab}`
+
+export type BotSettingsHost = 'page' | 'sheet'
+
+/** The bot the host shows; `page` null is `tab` itself. `memoryTab` opens Memory on its History. */
 export type BotSettingsPlace = {
   botId: string
   page: BotSettingsPage | null
+  tab?: EmployeeSettingsTab
   memoryTab?: 'history'
 }
 
-let places: Record<BotSettingsHost, BotSettingsPlace | null> = {
-  panel: null,
-  page: null,
-  sheet: null
+const TAB_OF_PAGE: Record<BotSettingsPage, EmployeeSettingsTab> = {
+  agent: 'runtime',
+  permissions: 'permissions',
+  computer: 'runtime',
+  'look-around': 'schedule',
+  'tidy-up': 'memory',
+  soul: 'memory',
+  memory: 'memory',
+  connectors: 'tools',
+  'who-can-ask': 'permissions',
+  tools: 'tools',
+  skills: 'tools',
+  sharing: 'tools'
 }
+
+export type EmployeeSettingsLanding = {
+  tab: EmployeeSettingsTab
+  subpage: EmployeeSettingsSubpage | null
+  section: EmployeeSettingsSection | null
+}
+
+/** The tab a place shows, with the subpage open over it or the part of it to bring into view. */
+export function employeeSettingsLanding(place: BotSettingsPlace | null): EmployeeSettingsLanding {
+  const page = place?.page ?? null
+  if (page === null) {
+    return { tab: place?.tab ?? 'profile', subpage: null, section: null }
+  }
+  const tab = TAB_OF_PAGE[page]
+  return page === 'agent' || page === 'permissions' || page === 'computer'
+    ? { tab, subpage: null, section: page }
+    : { tab, subpage: page, section: null }
+}
+
+function isTabLink(link: BotSettingsLink): link is `tab:${EmployeeSettingsTab}` {
+  return link.startsWith('tab:')
+}
+
+export function botSettingsLinkPlace(
+  botId: string,
+  link: BotSettingsLink | undefined
+): BotSettingsPlace {
+  if (link === undefined) {
+    return { botId, page: null }
+  }
+  if (link === 'memory-history') {
+    return { botId, page: 'memory', memoryTab: 'history' }
+  }
+  if (isTabLink(link)) {
+    const tab = EMPLOYEE_SETTINGS_TABS.find((entry) => link === `tab:${entry}`)
+    return { botId, page: null, tab }
+  }
+  return { botId, page: link }
+}
+
+let places: Record<BotSettingsHost, BotSettingsPlace | null> = { page: null, sheet: null }
 const listeners = new Set<() => void>()
 
 function subscribe(listener: () => void): () => void {
@@ -38,7 +106,7 @@ function subscribe(listener: () => void): () => void {
   return () => listeners.delete(listener)
 }
 
-/** Shows `place` in `host`; null closes the panel's view, or returns Settings to the Bots list. */
+/** Shows `place` in `host`; null forgets it, so Settings returns to the Bots list. */
 export function setBotSettingsPlace(host: BotSettingsHost, place: BotSettingsPlace | null): void {
   places = { ...places, [host]: place }
   listeners.forEach((listener) => listener())
@@ -54,20 +122,14 @@ export function useBotSettingsPlace(host: BotSettingsHost, botId: string): BotSe
   return place?.botId === botId ? place : null
 }
 
-export function botSettingsPageTitle(page: BotSettingsPage): string {
+export function employeeSubpageTitle(page: EmployeeSettingsSubpage): string {
   switch (page) {
-    case 'agent':
-      return translate('bots.settingsView.agent', 'Agent and model')
-    case 'permissions':
-      return translate('settings.bots.permissions', 'Permissions')
-    case 'computer':
-      return translate('bots.settingsView.computer', 'Computer')
     case 'look-around':
       return translate('settings.bots.lookAround.title', 'Look around')
     case 'tidy-up':
       return translate('settings.bots.tidyUp.title', 'Memory upkeep')
     case 'soul':
-      return translate('settings.bots.soul', 'Soul')
+      return translate('pelago.employeeSettings.soul', 'Personality and working style')
     case 'memory':
       return translate('settings.bots.memory', 'Memory')
     case 'connectors':

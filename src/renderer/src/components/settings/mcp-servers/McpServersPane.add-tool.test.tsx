@@ -43,9 +43,9 @@ afterEach(cleanup)
 it('opens the box to paste into on this computer, with the catalog one step away', () => {
   render(<McpServersPane target={{ kind: 'local' }} hostName="This computer" onOpenServer={vi.fn()} />)
   fireEvent.click(screen.getByRole('button', { name: 'Add tool' }))
-  expect(screen.getByLabelText('Paste what you were given, just as it is')).toBeTruthy()
+  expect(screen.getByLabelText('Content from the provider')).toBeTruthy()
   expect(screen.queryByText('the catalog')).toBeNull()
-  fireEvent.click(screen.getByRole('button', { name: 'Fill in something else' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Tool server' }))
   expect(screen.getByText('the catalog')).toBeTruthy()
 })
 

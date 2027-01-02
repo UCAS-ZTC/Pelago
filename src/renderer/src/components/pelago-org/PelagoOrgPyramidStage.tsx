@@ -93,6 +93,7 @@ export function PelagoOrgPyramidStage(props: PyramidStageProps): React.JSX.Eleme
       hasBranches,
       deptRoots: props.deptRoots,
       selectedJump: searchJump.selectedJump,
+      selectedBotId: props.selectedBotId,
       onZoomChange: props.onZoomChange,
       onAutoFitZoom: props.onAutoFitZoom,
       onSelectBot: props.onSelectBot,
@@ -214,7 +215,7 @@ export function PelagoOrgPyramidStage(props: PyramidStageProps): React.JSX.Eleme
         }}
         className={cn(
           // Inset-0 decouples viewport clientHeight from zoomed content so Auto-Fit fills the stage without ratcheting.
-          'scrollbar-sleek absolute inset-0 flex flex-col overflow-auto bg-muted/20 px-6 pt-6 pb-[calc(3.5rem+var(--pelago-floating-bar-reserve,0px))] outline-none select-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring',
+          'scrollbar-sleek absolute inset-0 flex scroll-p-4 flex-col overflow-auto bg-muted/20 px-6 pt-6 pb-[calc(3.5rem+var(--pelago-floating-bar-reserve,0px))] outline-none select-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring',
           panning ? 'cursor-grabbing' : 'cursor-grab',
           spaceHeld && '[&_*]:cursor-grab',
           panning && '[&_*]:cursor-grabbing'

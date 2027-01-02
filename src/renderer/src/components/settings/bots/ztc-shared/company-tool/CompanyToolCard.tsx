@@ -12,12 +12,45 @@ import {
   PELAGO_KEPT_SECRET_REFS_IN_TEXT,
   type PelagoCompanyToolKind
 } from '../../../../../../../shared/ztc-bots/pelago-company-tool'
+import { codesIn, withOtherKey } from '../../../../../../../shared/ztc-bots/pelago-tool-reading-address'
 import type { ToolForm } from './company-tool-form'
 import { CompanyToolSecretField, ServerFields, WebServiceFields } from './CompanyToolFields'
 
 export function CompanyToolIcon({ kind }: { kind: PelagoCompanyToolKind }): React.JSX.Element {
   const Icon = kind === 'computer' ? Server : kind === 'web_service' ? Globe : Plug
   return <Icon className="size-3.5 text-primary" aria-hidden />
+}
+
+/** Which of the keys in the text belongs to this address; their values stay out of sight. */
+function KeyChoice({
+  form,
+  onChange
+}: {
+  form: ToolForm
+  onChange: (form: ToolForm) => void
+}): React.JSX.Element {
+  const t = useTranslate()
+  const name = useId()
+  const chosen = codesIn(JSON.stringify(form.draft))[0]
+  return (
+    <fieldset className="flex min-w-0 flex-col gap-1.5 text-xs">
+      <legend className="mb-1">{t('pelago.tools.whichKey', 'Key for this address')}</legend>
+      {form.keys?.map(({ ref, label }, index) => (
+        <label key={ref} className="flex min-w-0 items-center gap-2">
+          <input
+            type="radio"
+            name={name}
+            className="accent-primary"
+            checked={chosen === ref}
+            onChange={() => onChange({ ...form, draft: withOtherKey(form.draft, ref) })}
+          />
+          <span className="truncate">
+            {label || t('pelago.tools.keyNumber', 'Key {{number}}', { number: index + 1 })}
+          </span>
+        </label>
+      ))}
+    </fieldset>
+  )
 }
 
 export function CompanyToolCard({
@@ -56,7 +89,7 @@ export function CompanyToolCard({
       role="group"
       aria-label={draft.name}
       data-company-tool-kind={draft.kind}
-      className="flex min-w-0 flex-col gap-2.5 rounded-lg border border-border bg-card p-3"
+      className="flex min-w-0 flex-col gap-3 border-l-2 border-border pl-4"
     >
       <p className="flex items-center gap-1.5 text-xs font-semibold text-foreground">
         <CompanyToolIcon kind={draft.kind} />
@@ -93,6 +126,7 @@ export function CompanyToolCard({
           )}
         </p>
       ) : null}
+      {form.keys && missing.includes('whichKey') ? <KeyChoice form={form} onChange={onChange} /> : null}
       {isServer && (isMoreOpen || missing.includes('user')) ? (
         <ServerFields
           draft={draft}

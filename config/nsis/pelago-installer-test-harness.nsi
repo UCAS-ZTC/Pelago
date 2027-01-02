@@ -28,22 +28,22 @@ OutFile "${HARNESS_OUT_FILE}"
   !define PRODUCT_NAME "Pelago"
 !endif
 !ifndef PRODUCT_FILENAME
-  !define PRODUCT_FILENAME "Orca"
+  !define PRODUCT_FILENAME "Pelago"
 !endif
 !ifndef APP_EXECUTABLE_FILENAME
-  !define APP_EXECUTABLE_FILENAME "Orca.exe"
+  !define APP_EXECUTABLE_FILENAME "Pelago.exe"
 !endif
 !ifndef APP_FILENAME
-  !define APP_FILENAME "Pelago"
+  !define APP_FILENAME "orca"
 !endif
 !ifndef APP_PRODUCT_FILENAME
-  !define APP_PRODUCT_FILENAME "Orca"
+  !define APP_PRODUCT_FILENAME "Pelago"
 !endif
 !ifndef APP_PACKAGE_NAME
   !define APP_PACKAGE_NAME "orca"
 !endif
 !ifndef APP_ID
-  !define APP_ID "com.stablyai.orca.rollback-test"
+  !define APP_ID "com.ucasztc.pelago.rollback-test"
 !endif
 !ifndef APP_DESCRIPTION
   !define APP_DESCRIPTION "Pelago - AI Company OS & Focused Coding Workspace"
@@ -63,6 +63,9 @@ OutFile "${HARNESS_OUT_FILE}"
 !ifndef UNINSTALL_REGISTRY_KEY
   !define UNINSTALL_REGISTRY_KEY "Software\PelagoRollbackTestHarness\Uninstall"
 !endif
+; Where the harness seeds a Pelago up to 0.2.24 (Orca.exe) or an original Orca.
+!define PELAGO_FORMER_INSTALL_KEY "Software\PelagoRollbackTestHarness\FormerInstall"
+!define PELAGO_FORMER_UNINSTALL_KEY "Software\PelagoRollbackTestHarness\FormerUninstall"
 
 !include "LogicLib.nsh"
 !include "FileFunc.nsh"
@@ -92,6 +95,7 @@ Var installMode
   Var newStartMenuLink
   Var newDesktopLink
   Var oldShortcutName
+  Var keepShortcuts
   Var harnessPayloadMode
   Var harnessSimUninstallFail
   Var harnessRunFullShellHooks
@@ -134,7 +138,7 @@ Var installMode
       Delete "$INSTDIR\${APP_EXECUTABLE_FILENAME}"
       StrCpy $R0 5
     ${Else}
-      ; Only wipe if a previous registry entry or existing Orca.exe existed (upgrade path).
+      ; Only wipe if a previous registry entry or existing program existed (upgrade path).
       ReadRegStr $R1 SHELL_CONTEXT "${INSTALL_REGISTRY_KEY}" "InstallLocation"
       ${If} $R1 != ""
       ${OrIf} ${FileExists} "$INSTDIR\${APP_EXECUTABLE_FILENAME}"
@@ -185,7 +189,7 @@ Var installMode
     Call HarnessWriteFile
 
     ${If} $harnessPayloadMode == "corrupt_exe"
-      ; 0-byte Orca.exe (truncated extraction)
+      ; 0-byte Pelago.exe (truncated extraction)
       Push "$INSTDIR\${APP_EXECUTABLE_FILENAME}"
       Push ""
       Call HarnessWriteFile
@@ -282,6 +286,7 @@ Function .onInit
     StrCpy $newStartMenuLink ""
     StrCpy $newDesktopLink ""
     StrCpy $oldShortcutName ""
+    StrCpy $keepShortcuts "false"
     StrCpy $harnessPayloadMode "healthy"
     StrCpy $harnessSimUninstallFail "0"
     StrCpy $harnessRunFullShellHooks "0"
@@ -360,6 +365,9 @@ Section "install"
     ${Else}
       !ifmacrodef PELAGO_POST_INSTALL_VERIFY
         !insertmacro PELAGO_POST_INSTALL_VERIFY
+      !endif
+      !ifmacrodef PELAGO_FORGET_FORMER_INSTALL
+        !insertmacro PELAGO_FORGET_FORMER_INSTALL
       !endif
       !ifmacrodef PELAGO_POST_INSTALL_COMMIT
         !insertmacro PELAGO_POST_INSTALL_COMMIT

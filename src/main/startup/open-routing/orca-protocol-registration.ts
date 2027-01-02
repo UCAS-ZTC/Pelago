@@ -4,12 +4,27 @@ export const REGISTERED_PROTOCOL_SCHEMES = ['pelago', 'orca'] as const
 
 type ProtocolRegistrationApp = Pick<
   App,
-  'isPackaged' | 'isDefaultProtocolClient' | 'setAsDefaultProtocolClient'
+  | 'isPackaged'
+  | 'isDefaultProtocolClient'
+  | 'setAsDefaultProtocolClient'
+  | 'getApplicationNameForProtocol'
 >
+
+/** An original Orca on this computer owns `orca://`; each start of Pelago must not take it away. */
+function belongsToOrca(app: ProtocolRegistrationApp, scheme: string): boolean {
+  if (scheme !== 'orca') {
+    return false
+  }
+  try {
+    return /^orca\b/i.test(app.getApplicationNameForProtocol('orca://'))
+  } catch {
+    return false
+  }
+}
 
 function registerProtocol(app: ProtocolRegistrationApp, scheme: string): boolean {
   try {
-    if (app.isDefaultProtocolClient(scheme)) {
+    if (app.isDefaultProtocolClient(scheme) || belongsToOrca(app, scheme)) {
       return false
     }
     return app.setAsDefaultProtocolClient(scheme)

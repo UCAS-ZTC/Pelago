@@ -12,6 +12,7 @@ describe('registerOrcaProtocolClient', () => {
   it('does not register on non-Windows, unpackaged, or non-desktop launches', () => {
     const app = {
       isPackaged: true,
+      getApplicationNameForProtocol: vi.fn(() => 'Pelago'),
       isDefaultProtocolClient: vi.fn(() => false),
       setAsDefaultProtocolClient: vi.fn(() => true)
     }
@@ -32,6 +33,7 @@ describe('registerOrcaProtocolClient', () => {
     const registered: string[] = []
     const app = {
       isPackaged: true,
+      getApplicationNameForProtocol: vi.fn(() => 'Pelago'),
       isDefaultProtocolClient: vi.fn(() => false),
       setAsDefaultProtocolClient: vi.fn((scheme: string) => {
         registered.push(scheme)
@@ -43,9 +45,33 @@ describe('registerOrcaProtocolClient', () => {
     expect(registered).toEqual([...REGISTERED_PROTOCOL_SCHEMES])
   })
 
+  it('leaves orca:// to an original Orca and takes it when nobody has it', () => {
+    const registeredBeside = (owner: string) => {
+      const registered: string[] = []
+      registerOrcaProtocolClient(
+        {
+          isPackaged: true,
+          isDefaultProtocolClient: () => false,
+          getApplicationNameForProtocol: () => owner,
+          setAsDefaultProtocolClient: (scheme: string) => {
+            registered.push(scheme)
+            return true
+          }
+        },
+        { platform: 'win32', desktopLaunch: true }
+      )
+      return registered
+    }
+    expect(registeredBeside('Orca')).toEqual(['pelago'])
+    expect(registeredBeside('Orca.exe')).toEqual(['pelago'])
+    expect(registeredBeside('')).toEqual(['pelago', 'orca'])
+    expect(registeredBeside('Pelago')).toEqual(['pelago', 'orca'])
+  })
+
   it('registers only missing schemes and returns false when both are already registered', () => {
     const alreadyOrcaOnly = {
       isPackaged: true,
+      getApplicationNameForProtocol: vi.fn(() => 'Pelago'),
       isDefaultProtocolClient: vi.fn((scheme: string) => scheme === 'orca'),
       setAsDefaultProtocolClient: vi.fn(() => true)
     }
@@ -57,6 +83,7 @@ describe('registerOrcaProtocolClient', () => {
 
     const alreadyBoth = {
       isPackaged: true,
+      getApplicationNameForProtocol: vi.fn(() => 'Pelago'),
       isDefaultProtocolClient: vi.fn(() => true),
       setAsDefaultProtocolClient: vi.fn(() => true)
     }
@@ -70,6 +97,7 @@ describe('registerOrcaProtocolClient', () => {
     const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {})
     const app = {
       isPackaged: true,
+      getApplicationNameForProtocol: vi.fn(() => 'Pelago'),
       isDefaultProtocolClient: vi.fn(() => false),
       setAsDefaultProtocolClient: vi.fn((scheme: string) => {
         if (scheme === 'pelago') {

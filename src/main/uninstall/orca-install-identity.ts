@@ -93,7 +93,11 @@ async function otherWindowsBuild(
     }
     for (const exeName of WINDOWS_EXE_NAMES) {
       if (await input.exists(win32.join(dir, exeName))) {
-        return `Pelago in ${dir}`
+        // Up to 0.2.24 Pelago was called Orca.exe too; only Pelago ships pelago.exe.
+        const isPelago =
+          exeName === 'Pelago.exe' ||
+          (await input.exists(win32.join(dir, 'resources', 'bin', 'pelago.exe')))
+        return `${isPelago ? 'Pelago' : 'Orca'} in ${dir}`
       }
     }
   }

@@ -70,10 +70,14 @@ function pruneStaleProblems(
 }
 
 /**
- * `withChecks`: also the servers found in the host's agents and one problems check, which starts the
- * servers; only the list page shows them.
+ * `withChecks`: also the servers found in the host's agents and one problems check, which asks the
+ * servers; only the list page shows them. `checksOnOpen` false: that check waits for `refresh`.
  */
-export function useMcpServers(target: RuntimeClientTarget, withChecks = false): McpServersState {
+export function useMcpServers(
+  target: RuntimeClientTarget,
+  withChecks = false,
+  checksOnOpen = withChecks
+): McpServersState {
   const host = useStableMcpTarget(target)
   const hostId = getRuntimeTargetHostId(host)
   const [state, setState] = useState<HostScopedState>(() => emptyState(hostId))
@@ -214,12 +218,14 @@ export function useMcpServers(target: RuntimeClientTarget, withChecks = false): 
     if (!withChecks) {
       return
     }
-    void checkProblems()
+    if (checksOnOpen) {
+      void checkProblems()
+    }
     return () => {
       cancelActiveProblemsCheck()
       setCheckingProblems(false)
     }
-  }, [cancelActiveProblemsCheck, checkProblems, withChecks])
+  }, [cancelActiveProblemsCheck, checkProblems, checksOnOpen, withChecks])
 
   const scoped = state.hostId === hostId ? state : emptyState(hostId)
   return {

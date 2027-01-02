@@ -2,6 +2,8 @@
 import { openEventRule, openWorkflow } from '@/components/automations/overview/automatic-work-requests'
 import { openBotAutomation } from '@/components/bots/bot-automation-open'
 import { requestFocusPipelineRun } from '@/components/pelago-pipelines/pelago-pipeline-run-focus'
+import { openConnectedToolsPage } from '@/components/settings/navigation/open-connected-tools-page'
+import { ownBotHost } from '@/lib/bot-hosts'
 import { callRuntimeRpc } from '@/runtime/rpc/calls/runtime-rpc-call'
 import { useAppStore } from '@/store/index'
 import type { ZtcDashboardSection } from '@/store/slices/ui/ui-slice-contract-core'
@@ -100,6 +102,8 @@ export function openRestartCheckFindingTarget(
         store.openZtcDashboardPage('shared', { sharedTab: 'vault' })
       } else if (actionTarget.subTab === 'providers') {
         store.openZtcDashboardPage('integrations', { integrationsTab: 'providers' })
+      } else if (actionTarget.toolId) {
+        openConnectedToolsPage(ownBotHost().target, actionTarget.toolId)
       } else {
         store.openZtcDashboardPage('integrations', { integrationsTab: 'mcp' })
       }

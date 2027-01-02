@@ -19,7 +19,7 @@ import {
   parseVaultRefTokens
 } from '../../../shared/ztc-bots/pelago-credential-vault-proxy'
 import { hasToolServerVaultRefs, toolServerTexts } from '../../../shared/ztc-bots/pelago-tool-server-refs'
-import { newBotToolCredentialId, readBotToolCredential } from '../bot-tool-credentials'
+import { newBotToolCredentialId, readBotToolOAuth } from '../bot-tool-credentials'
 import type { BotToolNewCredential } from '../bot-tools-file'
 import { classifyAddedBotTool } from '../tool-oauth/bot-tool-owned-sign-in'
 import { changeHostEntries, readHostEntries, type HostEntry } from '../../mcp-servers/mcp-host-list'
@@ -29,6 +29,7 @@ import { isForbiddenVaultInjectionEnvKey } from '../../pelago-direct/pelago-dire
 import type { CompanyToolContext } from './pelago-company-tool-context'
 import { PelagoCompanyToolError } from './pelago-company-tool-error'
 import { codesOf, runTexts } from './pelago-company-tool-secrets'
+import { tidyKeysOf, withStoredHeaders } from './pelago-company-tool-server-keys'
 import { vaultVisibility } from './pelago-company-tool-visibility'
 
 type Draft = Extract<PelagoCompanyToolDraft, { kind: 'tool_server' }>
@@ -48,12 +49,6 @@ async function existingServer(draft: Draft, folder: string): Promise<HostEntry |
   return found
 }
 
-/** The server with the header values that are kept apart from the list. */
-export function withStoredHeaders(server: BotToolServer, folder: string): BotToolServer {
-  const stored = 'url' in server && server.credential ? readBotToolCredential(folder, server.credential) : null
-  return 'url' in server && stored ? { ...server, headers: stored.headers } : server
-}
-
 /** What the draft leaves out stays as it was, unless the address leads to another host. */
 function serverOf(draft: Draft, before: BotToolServer | null): BotToolServer {
   const { run } = draft
@@ -65,12 +60,16 @@ function serverOf(draft: Draft, before: BotToolServer | null): BotToolServer {
   }
   const isSameHost = before && 'url' in before && new URL(bareUrl(before.url)).host === new URL(bareUrl(run.url)).host
   const headers = run.headers ?? (isSameHost ? before.headers : undefined)
+  // The owner's switch stays as it is; a new host is judged by its address.
+  const isPrivateAllowed = isSameHost
+    ? before.allowPrivateNetwork === true
+    : isPrivateOrLoopbackHostname(new URL(bareUrl(run.url)).hostname)
   return {
     name: 'tool',
     url: run.url,
     transport: 'http',
     ...(headers ? { headers } : {}),
-    ...(isPrivateOrLoopbackHostname(new URL(bareUrl(run.url)).hostname) ? { allowPrivateNetwork: true } : {})
+    ...(isPrivateAllowed ? { allowPrivateNetwork: true } : {})
   }
 }
 
@@ -151,12 +150,24 @@ function serverName(draft: Draft, server: BotToolServer): string {
   return slug.length > 1 ? slug.toLowerCase() : botToolNameFrom(botToolDetail(server))
 }
 
+const hasSavedValue = (server: BotToolServer): boolean =>
+  hasToolServerVaultRefs(server) || ('url' in server && Object.keys(server.headers ?? {}).length > 0)
+
+/** The server with the sign-in it has, when the draft leaves its address as it is and brings no key. */
+function withItsSignIn(server: BotToolServer, before: BotToolServer | undefined, folder: string): BotToolServer | null {
+  const credential = before && 'url' in before ? before.credential : undefined
+  return 'url' in server && before && 'url' in before && credential && before.url === server.url &&
+    !hasSavedValue(server) && readBotToolOAuth(folder, credential)
+    ? { ...server, credential }
+    : null
+}
+
 /** Without a saved value the server may ask to sign in; one that cannot be reached now is kept as given. */
 async function ready(
   server: BotToolServer,
   signal: AbortSignal | undefined
 ): Promise<{ server: BotToolServer; credentials: Map<string, BotToolNewCredential> }> {
-  if ('url' in server && (hasToolServerVaultRefs(server) || Object.keys(server.headers ?? {}).length > 0)) {
+  if ('url' in server && hasSavedValue(server)) {
     const id = newBotToolCredentialId()
     const { headers = {}, ...rest } = server
     // Kept apart from the list, so that every agent goes through the relay, which puts the saved key in.
@@ -194,7 +205,10 @@ export async function saveToolServer(
     const filled = inTexts(plan.server, (text) =>
       text.replace(PELAGO_KEPT_SECRET_REFS_IN_TEXT, (code) => refOf.get(code) ?? code)
     )
-    const { server, credentials } = await ready(filled, context.signal)
+    const signedIn = withItsSignIn(filled, plan.entry?.server, listFolder)
+    const { server, credentials } = signedIn
+      ? { server: signedIn, credentials: new Map<string, BotToolNewCredential>() }
+      : await ready(filled, context.signal)
     const wanted = serverName(draft, plan.server)
     await changeHostEntries(
       listFolder,
@@ -226,37 +240,7 @@ export async function saveToolServer(
     throw error
   }
   await store.dropKeptSecrets(plan.codes)
-  await tidyKeysOf(id, context, draft.forWhom, added)
+  await tidyKeysOf(id, context, { forWhom: draft.forWhom }, added)
   const { entries } = await readHostEntries(listFolder)
   return { id, name: entries.find((entry) => entry.id === id)?.server.name ?? draft.name }
-}
-
-/** Saved keys the server no longer names go; the others follow it to whoever may use it now. */
-async function tidyKeysOf(
-  serverId: string,
-  { store, listFolder }: CompanyToolContext,
-  forWhom: Draft['forWhom'],
-  added: readonly string[]
-): Promise<void> {
-  const { entries: servers } = await readHostEntries(listFolder)
-  const server = servers.find((entry) => entry.id === serverId)?.server
-  const used = new Set(
-    (server ? toolServerTexts(withStoredHeaders(server, listFolder)) : []).flatMap((text) =>
-      parseVaultRefTokens(text).map(({ entryRef }) => entryRef)
-    )
-  )
-  const { entries } = await store.listEntries()
-  for (const entry of entries.filter(
-    ({ id, toolServer }) => toolServer?.serverId === serverId && !added.includes(id)
-  )) {
-    await (used.has(entry.id)
-      ? store.upsertEntry({
-          id: entry.id,
-          label: entry.label,
-          category: entry.category,
-          serviceName: entry.serviceName,
-          ...vaultVisibility(forWhom)
-        })
-      : store.deleteEntry(entry.id))
-  }
 }

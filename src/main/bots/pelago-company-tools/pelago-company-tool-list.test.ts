@@ -99,9 +99,9 @@ describe('the table', () => {
     ])
     const rows = await table()
     expect(rows.map(({ name, kind, where, forWhom, asksFirst, state }) => ({ name, kind, where, forWhom, asksFirst, state }))).toEqual([
-      { name: 'Build server', kind: 'computer', where: 'root@203.0.113.7:22022', forWhom: { who: 'departments', names: ['Research'] }, asksFirst: false, state: 'not_tried' },
+      { name: 'Build server', kind: 'computer', where: 'root@203.0.113.7:22022', forWhom: { who: 'departments', ids: ['dept-a'], names: ['Research'] }, asksFirst: false, state: 'not_tried' },
       { name: 'Charts', kind: 'tool_server', where: expect.stringMatching(/--api-key \$\{vault:v_\w+\}$/), forWhom: { who: 'everyone' }, asksFirst: true, state: 'not_tried' },
-      { name: 'Exa search', kind: 'web_service', where: 'https://api.exa.ai/search', forWhom: { who: 'employees', names: ['Emil'] }, asksFirst: true, state: 'not_tried' },
+      { name: 'Exa search', kind: 'web_service', where: 'https://api.exa.ai/search', forWhom: { who: 'employees', ids: ['bot-2'], names: ['Emil'] }, asksFirst: true, state: 'not_tried' },
       { name: 'old', kind: 'tool_server', where: 'https://old.example.com/mcp?api_key=[redacted]&region=eu', forWhom: { who: 'everyone' }, asksFirst: true, state: 'not_tried' }
     ])
     for (const secret of secrets) {

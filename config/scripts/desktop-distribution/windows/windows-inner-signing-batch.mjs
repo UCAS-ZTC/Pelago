@@ -14,7 +14,9 @@ import {
 import { dirname, extname, join, resolve } from 'node:path'
 
 const UNINSTALLER_REL_PATH = 'uninstaller/orca-uninstaller.exe'
-const ALWAYS_STAGE_PER_ARCH = new Set(['Orca.exe', UNINSTALLER_REL_PATH])
+// Pelago.exe in Pelago releases, Orca.exe in a build without ZTC_ORCA_RELEASE.
+const MAIN_EXECUTABLES = ['Pelago.exe', 'Orca.exe']
+const ALWAYS_STAGE_PER_ARCH = new Set([...MAIN_EXECUTABLES, UNINSTALLER_REL_PATH])
 const PE32_MAGIC = 0x10b
 const PE32PLUS_MAGIC = 0x20b
 
@@ -168,8 +170,8 @@ export function combineInnerSigningBatch({
     }
 
     const listedRelPaths = readSigningList(listPath).map(toPosixPath)
-    if (!listedRelPaths.includes('Orca.exe')) {
-      throw new Error(`Missing Orca.exe in ${arch} inner signing list`)
+    if (!MAIN_EXECUTABLES.some((name) => listedRelPaths.includes(name))) {
+      throw new Error(`Missing ${MAIN_EXECUTABLES.join(' or ')} in ${arch} inner signing list`)
     }
     const allRelPaths = [...listedRelPaths, UNINSTALLER_REL_PATH]
     const archEntries = {}

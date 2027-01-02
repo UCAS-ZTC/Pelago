@@ -1,4 +1,4 @@
-// Collapsible recent activity card for Pelago Credential Vault (shows real load errors instead of false empty state).
+// The newest entries of the record of saved keys (shows real load errors instead of a false empty state).
 import { AlertCircle, Loader2, RefreshCw } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -20,17 +20,7 @@ export function PelagoCredentialVaultAuditCard({
 }): React.JSX.Element {
   const t = useTranslate()
   return (
-    <div className="flex flex-col gap-2 rounded-xl border border-border bg-card p-3.5">
-      <div className="flex items-center justify-between gap-2">
-        <span className="text-xs font-semibold text-foreground">
-          {t('pelago.vault.auditHeading', 'Recent Activity (No Secrets Logged)')}
-        </span>
-        {!error ? (
-          <span className="text-2xs text-muted-foreground">
-            {t('pelago.vault.auditCount', '{{count}} entries', { count: audits.length })}
-          </span>
-        ) : null}
-      </div>
+    <div className="flex flex-col gap-2">
       {error ? (
         <div
           role="alert"
@@ -55,13 +45,13 @@ export function PelagoCredentialVaultAuditCard({
           {t('pelago.vault.auditEmpty', 'No activity recorded yet.')}
         </p>
       ) : (
-        <div className="scrollbar-sleek max-h-44 space-y-1 overflow-y-auto text-2xs">
+        <div className="scrollbar-sleek max-h-[60dvh] divide-y divide-border/70 overflow-y-auto text-[13px]">
           {audits.map((row) => {
             const detailText = row.detail ? formatVaultAuditDetail(row.detail, t) : null
             return (
               <div
                 key={row.id}
-                className="flex min-w-0 flex-wrap items-center justify-between gap-2 rounded border border-border/50 bg-muted/20 px-2.5 py-1"
+                className="flex min-w-0 flex-wrap items-center justify-between gap-2 py-2"
               >
                 <div className="flex min-w-0 max-w-full flex-wrap items-center gap-1.5">
                   <Badge variant="outline">{vaultAuditActionLabel(row.action, t)}</Badge>

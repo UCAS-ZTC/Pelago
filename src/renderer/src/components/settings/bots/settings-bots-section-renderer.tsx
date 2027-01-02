@@ -8,7 +8,7 @@ import {
 } from '../host-scope/SettingsHostScopePicker'
 import { SettingsSection } from '../section-layout/SettingsSection'
 import type { SettingsRenderContext } from '../page/settings-render-context'
-import { BotSettingsView } from '../../bots/settings-view/BotSettingsView'
+import { EmployeeSettings } from '../../employee-settings/EmployeeSettings'
 import {
   readBotSettingsPlace,
   setBotSettingsPlace
@@ -35,7 +35,7 @@ function BotSettingsSectionBody({ botId }: { botId: string }): React.JSX.Element
   )
   // Re-key by bot so one bot's drafts never show on another's page.
   return bot ? (
-    <BotSettingsView
+    <EmployeeSettings
       key={bot.id}
       bot={bot}
       host="page"

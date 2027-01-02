@@ -4,6 +4,7 @@ import type { PelagoExternalReadGrant } from '../../../shared/ztc-bots/pelago-go
 import { extractPelagoCommandFilePaths } from '../../pelago-direct/pelago-cli-command-check'
 import { withReadableDrivePaths } from '../../pelago-direct/pelago-direct-command-quotes'
 import { tokenizeStrictSingleCommand } from '../../pelago-direct/pelago-direct-command-tokenizer'
+import { asFileHashLook } from '../../pelago-direct/pelago-direct-file-hash-command'
 import { isOwnCliRead } from '../../pelago-direct/pelago-direct-own-cli-read'
 import type { DirectReadScope } from '../../pelago-direct/pelago-direct-plain-read'
 import { splitReadOnlyChain, splitTrailingPlainFilters } from '../../pelago-direct/pelago-direct-readonly-chain'
@@ -78,8 +79,9 @@ function extractCandidatePathsFromView(view: string): string[] {
   if (searched) {
     return searched
   }
-  if (LOOK_PATH_PROGRAMS.has(prog)) {
-    return extractLookPathWords(prog, tokens.slice(1)) ?? []
+  const look = asFileHashLook(prog, tokens.slice(1))
+  if (LOOK_PATH_PROGRAMS.has(look.program)) {
+    return extractLookPathWords(look.program, look.rest) ?? []
   }
   return []
 }

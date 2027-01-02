@@ -87,7 +87,8 @@ export function mapDbHealthOutcomesToFindings(
 }
 
 function isTimeoutError(error: unknown): boolean {
-  return /time(?:d\s*)?-?\s*out/i.test(error instanceof Error ? error.message : String(error))
+  // `still exiting`: it was not looked at, for the one before it is not done yet.
+  return /time(?:d\s*)?-?\s*out|still exiting/i.test(error instanceof Error ? error.message : String(error))
 }
 
 export async function runRestartCheckDatabases(args: {
@@ -114,7 +115,8 @@ export async function runRestartCheckDatabases(args: {
   }
   const outcomes: SqliteDatabaseHealthOutcome[] = []
   const catchSkipped: PelagoRestartCheckSkippedDb[] = []
-  for (const entry of dbEntries) {
+  // The big ones last, so that one that takes too long keeps no small one waiting.
+  for (const entry of [...dbEntries].sort((a, b) => (a.bytes ?? 0) - (b.bytes ?? 0))) {
     if (args.isDisposed()) {
       break
     }

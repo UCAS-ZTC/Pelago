@@ -6,7 +6,8 @@ import { callRuntimeRpc } from '@/runtime/rpc/calls/runtime-rpc-call'
 import {
   PELAGO_COMPANY_TOOL_LIST_METHOD,
   type PelagoCompanyToolListResult,
-  type PelagoCompanyToolRow
+  type PelagoCompanyToolRow,
+  type PelagoCompanyToolSource
 } from '../../../../shared/ztc-bots/pelago-company-tool'
 
 const TRYING_MS = 3_000
@@ -16,6 +17,8 @@ export type CompanyToolRows = {
   rows: readonly PelagoCompanyToolRow[] | null
   readAt: number
   failed: boolean
+  /** Stores whose tools are missing from `rows`. */
+  unread: readonly PelagoCompanyToolSource[]
   reload: () => Promise<void>
 }
 
@@ -23,19 +26,20 @@ export function useCompanyToolRows(enabled = true): CompanyToolRows {
   const [read, setRead] = useState<Omit<CompanyToolRows, 'reload'>>({
     rows: null,
     readAt: 0,
-    failed: false
+    failed: false,
+    unread: []
   })
   const turn = useRef(0)
   const reload = useCallback(async (): Promise<void> => {
     const mine = ++turn.current
     try {
-      const { tools } = await callRuntimeRpc<PelagoCompanyToolListResult>(
+      const { tools, unread } = await callRuntimeRpc<PelagoCompanyToolListResult>(
         ownBotHost().target,
         PELAGO_COMPANY_TOOL_LIST_METHOD,
         {}
       )
       if (mine === turn.current) {
-        setRead({ rows: tools, readAt: Date.now(), failed: false })
+        setRead({ rows: tools, readAt: Date.now(), failed: false, unread: unread ?? [] })
       }
     } catch {
       if (mine === turn.current) {

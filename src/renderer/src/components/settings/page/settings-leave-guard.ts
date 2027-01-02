@@ -5,6 +5,27 @@ type Registration = { confirmLeave: ConfirmLeave }
 let current: Registration | null = null
 let pending: { registration: Registration; controller: AbortController } | null = null
 
+/** A page inside Settings with unsaved changes of its own, such as an employee's settings. */
+let draftGuard: (() => Promise<boolean>) | null = null
+
+export function registerSettingsDraftGuard(ask: () => Promise<boolean>): () => void {
+  draftGuard = ask
+  return () => {
+    if (draftGuard === ask) {
+      draftGuard = null
+    }
+  }
+}
+
+export function hasSettingsDraftGuard(): boolean {
+  return draftGuard !== null
+}
+
+/** True when the page shown has nothing unsaved, or the owner discards it. */
+export function askSettingsDraftGuard(): Promise<boolean> {
+  return draftGuard ? draftGuard() : Promise.resolve(true)
+}
+
 /**
  * Settings registers its discard check per mount (one registration = one Settings visit). Unregistering aborts a
  * confirmation still open for that visit, so it can't outlive Settings or block the next visit.

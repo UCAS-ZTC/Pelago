@@ -3,7 +3,8 @@
 ;
 ; Guarantees:
 ;   1. Before uninstallOldVersion wipes an existing installation, critical runtime files
-;      (Orca.exe, resources/, locales/, optional swiftshader/, root DLLs/paks/uninstaller)
+;      (Pelago.exe, or Orca.exe up to 0.2.24, resources/, locales/, optional swiftshader/,
+;      root DLLs/paks/uninstaller)
 ;      are staged into a temporary sibling same-volume directory and atomically promoted to
 ;      <INSTDIR>.pelago-backup (never recursing into userData/app-data or NTFS reparse points).
 ;      If the sibling parent directory is unwritable, falls back to a persistent writable
@@ -14,7 +15,7 @@
 ;      or source-matched persistent fallback when $INSTDIR is missing/corrupt) are preserved
 ;      and adopted across interrupted upgrades.
 ;   4. After unpacking new files, deterministic integrity verification validates:
-;        - $INSTDIR\${APP_EXECUTABLE_FILENAME} (Orca.exe) non-empty regular file
+;        - $INSTDIR\${APP_EXECUTABLE_FILENAME} (Pelago.exe) non-empty regular file
 ;        - $INSTDIR\resources\app.asar (or fallback resources\app\package.json) non-empty
 ;        - $INSTDIR\resources\app.asar.unpacked\out\cli\index.js (or resources\app\out\cli\index.js) non-empty
 ;        - $INSTDIR\resources\bin\pelago.exe and $INSTDIR\resources\bin\orca.exe non-empty
@@ -665,7 +666,7 @@
     FunctionEnd
 
     ; Stages critical installation payload from srcInstDir into dstDir:
-    ;   - all top-level regular files (Orca.exe, root DLLs/paks/dat/bin/ico, Uninstall *.exe)
+    ;   - all top-level regular files (main program, root DLLs/paks/dat/bin/ico, Uninstall *.exe)
     ;   - resources/, locales/, and optional swiftshader/ subdirectories
     ; Explicitly excludes arbitrary subdirectories, userData/app-data, and NTFS reparse points.
     ; Honors $pelagoCopyContinueOnError: fail-fast during backup staging ("0"), best-effort during
@@ -689,7 +690,7 @@
       ${If} $R4 == -1
         StrCpy $R7 "0"
       ${Else}
-        ; 1. Copy all regular top-level files (Orca.exe, root DLLs, paks, uninstaller, etc.)
+        ; 1. Copy all regular top-level files (main program, root DLLs, paks, uninstaller, etc.)
         ClearErrors
         FindFirst $R2 $R3 "$R0\*.*"
         ${IfNot} ${Errors}
@@ -894,7 +895,7 @@
         Pop $R1
         StrCpy $pelagoCopyContinueOnError "0"
         ${If} $R1 == "1"
-          !insertmacro PELAGO_CHECK_NONEMPTY_FILE "$pelagoCleanInstDir\${APP_EXECUTABLE_FILENAME}" $R1
+          !insertmacro PELAGO_CHECK_NONEMPTY_FILE "$pelagoCleanInstDir\$pelagoOldExe" $R1
           ${If} $R1 == "1"
             ; If the backup contained resources\app.asar, also verify it restored non-empty.
             !insertmacro PELAGO_CHECK_NONEMPTY_FILE "$pelagoBackupDir\resources\app.asar" $R1
@@ -977,6 +978,9 @@
         ${If} $pelagoRegComments != ""
           WriteRegStr SHELL_CONTEXT "${UNINSTALL_REGISTRY_KEY}" "Comments" $pelagoRegComments
         ${EndIf}
+        ${If} $pelagoLeftoverDir != ""
+          WriteRegStr SHELL_CONTEXT "${INSTALL_REGISTRY_KEY}" "${PELAGO_LEFTOVER_VALUE}" $pelagoLeftoverDir
+        ${EndIf}
         WriteRegDWORD SHELL_CONTEXT "${UNINSTALL_REGISTRY_KEY}" "NoModify" 1
         WriteRegDWORD SHELL_CONTEXT "${UNINSTALL_REGISTRY_KEY}" "NoRepair" 1
         ClearErrors
@@ -1054,7 +1058,7 @@
           ${Else}
             ; Even if one locked file prevented a 100% clean copy, restore ARP/InstallLocation
             ; metadata if the main executable is intact on disk, and KEEP the backup preserved.
-            !insertmacro PELAGO_CHECK_NONEMPTY_FILE "$pelagoCleanInstDir\${APP_EXECUTABLE_FILENAME}" $R0
+            !insertmacro PELAGO_CHECK_NONEMPTY_FILE "$pelagoCleanInstDir\$pelagoOldExe" $R0
             ${If} $R0 == "1"
               Call PelagoRestoreRegistry
             ${EndIf}
@@ -1063,6 +1067,16 @@
         ${Else}
           !insertmacro PELAGO_LOG "rollback_skipped_unsafe_instdir backupPreserved=$pelagoBackupDir"
         ${EndIf}
+      ${ElseIf} $pelagoFormerDir != ""
+      ${AndIf} $pelagoFormerDir != $INSTDIR
+        ; The former Pelago in its own folder was not touched, which is as good as a backup; only the
+        ; new files have to go.
+        Push $INSTDIR
+        Call PelagoRemoveProgramFiles
+        Pop $R0
+        StrCpy $pelagoHasBackup "1"
+        StrCpy $pelagoRollbackSucceeded "1"
+        !insertmacro PELAGO_LOG "rollback_former_install_kept dir=$pelagoFormerDir cleaned=$R0"
       ${EndIf}
 
       ; Dismiss Pelago one-click progress window before displaying any modal dialog or exiting.
@@ -1088,6 +1102,8 @@
       SetErrorLevel 2
       Quit
     FunctionEnd
+
+    !insertmacro PELAGO_FORMER_INSTALL_FUNCTIONS
   !macroend
 
   !macro customInit
@@ -1119,6 +1135,7 @@
       !insertmacro PELAGO_CHOOSE_LANGUAGE
     !endif
     Call PelagoEnsureLogPath
+    Call PelagoFindFormerInstall
     !insertmacro PELAGO_LOG "init version=${VERSION} language=$LANGUAGE instdir=$INSTDIR"
   !macroend
 
@@ -1145,14 +1162,30 @@
         Call PelagoDeleteTreeWithRetry
         Pop $R1
 
+        ; Unregistered new files beside a registered former Pelago are an attempt that was cut off,
+        ; not an installation to go back to.
+        ${If} $pelagoFormerDir != ""
+        ${AndIf} $pelagoReplacesFormer != "1"
+          ReadRegStr $R1 SHELL_CONTEXT "${INSTALL_REGISTRY_KEY}" "InstallLocation"
+          ${If} $R1 == ""
+            Push $pelagoCleanInstDir
+            Call PelagoRemoveProgramFiles
+            Pop $R1
+          ${EndIf}
+        ${EndIf}
+
         ; Check whether $INSTDIR currently has an intact existing installation.
-        !insertmacro PELAGO_CHECK_NONEMPTY_FILE "$pelagoCleanInstDir\${APP_EXECUTABLE_FILENAME}" $R1
+        Push $pelagoCleanInstDir
+        Call PelagoFindMainExe
+        Pop $R1
 
         ${If} $R1 != "1"
           ; Crash-recovery case 1: verified sibling backup exists.
           !insertmacro PELAGO_CHECK_NONEMPTY_FILE "$pelagoBackupDir\${PELAGO_BACKUP_MARKER}" $R2
           ${If} $R2 == "1"
-            !insertmacro PELAGO_CHECK_NONEMPTY_FILE "$pelagoBackupDir\${APP_EXECUTABLE_FILENAME}" $R2
+            Push $pelagoBackupDir
+            Call PelagoFindMainExe
+            Pop $R2
             ${If} $R2 == "1"
               StrCpy $pelagoHasBackup "1"
               StrCpy $pelagoBackupAdopted "1"
@@ -1174,7 +1207,9 @@
           ${AndIf} $pelagoFallbackBackupDir != ""
             !insertmacro PELAGO_CHECK_NONEMPTY_FILE "$pelagoFallbackBackupDir\${PELAGO_BACKUP_MARKER}" $R2
             ${If} $R2 == "1"
-              !insertmacro PELAGO_CHECK_NONEMPTY_FILE "$pelagoFallbackBackupDir\${APP_EXECUTABLE_FILENAME}" $R2
+              Push $pelagoFallbackBackupDir
+              Call PelagoFindMainExe
+              Pop $R2
               ${If} $R2 == "1"
                 Push "$pelagoFallbackBackupDir\${PELAGO_BACKUP_SOURCE_FILE}"
                 Call PelagoReadFirstLine
@@ -1243,7 +1278,7 @@
 
           ; Verify the staged copy itself contains a non-empty main executable before promoting it.
           ${If} $R2 == "1"
-            !insertmacro PELAGO_CHECK_NONEMPTY_FILE "$pelagoBackupTmpDir\${APP_EXECUTABLE_FILENAME}" $R2
+            !insertmacro PELAGO_CHECK_NONEMPTY_FILE "$pelagoBackupTmpDir\$pelagoOldExe" $R2
           ${EndIf}
 
           ${If} $R2 == "1"
@@ -1301,6 +1336,19 @@
       ${EndIf}
     ${EndIf}
 
+    ; electron-builder does not know the registration of a former Pelago, so its uninstallOldVersion
+    ; does nothing for it: take the former files out of the shared folder here. The backup is ready.
+    ${If} $pelagoReplacesFormer == "1"
+    ${AndIf} $pelagoHasBackup == "1"
+      Push $INSTDIR
+      Call PelagoRemoveProgramFiles
+      Pop $R0
+      ${If} $R0 != "1"
+        StrCpy $pelagoVerifyFailReason "former_files_in_use"
+        Call PelagoPerformRollback
+      ${EndIf}
+    ${EndIf}
+
     Pop $R2
     Pop $R1
     Pop $R0
@@ -1328,7 +1376,7 @@
       Push $R1
       StrCpy $pelagoVerifyFailReason ""
 
-      ; 1. Main Electron executable ($INSTDIR\Orca.exe)
+      ; 1. Main Electron executable ($INSTDIR\Pelago.exe)
       !insertmacro PELAGO_CHECK_NONEMPTY_FILE "$appExe" $R0
       ${If} $R0 != "1"
         StrCpy $pelagoVerifyFailReason "missing_or_empty_exe"
