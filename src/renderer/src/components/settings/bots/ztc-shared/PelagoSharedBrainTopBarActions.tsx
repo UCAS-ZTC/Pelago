@@ -11,6 +11,7 @@ import type { ZtcSharedHubTab } from '@/store/slices/ui/ui-slice-contract-core'
 export function PelagoSharedBrainInlineTabs({
   currentTab,
   hasDepartments,
+  hasApprovals = false,
   hostPicker,
   loading,
   offline = false,
@@ -19,6 +20,7 @@ export function PelagoSharedBrainInlineTabs({
 }: {
   currentTab: ZtcSharedHubTab
   hasDepartments: boolean
+  hasApprovals?: boolean
   hostPicker?: ReactNode
   loading: boolean
   offline?: boolean
@@ -30,13 +32,17 @@ export function PelagoSharedBrainInlineTabs({
   const deptTabs: { id: ZtcSharedHubTab; label: string }[] = hasDepartments
     ? [{ id: 'departments', label: t('pelago.shared.tabDeptMemory', 'Dept Memory') }]
     : []
+  const approvalTabs: { id: ZtcSharedHubTab; label: string }[] = hasApprovals
+    ? [{ id: 'approvals', label: t('pelago.shared.tabApprovalRules', 'Approval rules') }]
+    : []
   const tabs: { id: ZtcSharedHubTab; label: string }[] = [
     { id: 'memory', label: t('ztc.shared.tabMemory', 'Shared Memory') },
     { id: 'instructions', label: t('ztc.shared.tabInstructions', 'Company Rules') },
     ...deptTabs,
     { id: 'vault', label: t('pelago.shared.tabVault', 'Tools and keys') },
     { id: 'defaults', label: t('ztc.shared.tabDefaults', 'Skills & Defaults') },
-    { id: 'models', label: t('ztc.shared.tabModels', 'Model Routing') }
+    { id: 'models', label: t('ztc.shared.tabModels', 'Model Routing') },
+    ...approvalTabs
   ]
   const handleKeyDown = (event: KeyboardEvent<HTMLButtonElement>, index: number): void => {
     let next: number | null = null

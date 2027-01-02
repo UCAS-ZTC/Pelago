@@ -15,6 +15,7 @@ import {
   List,
   MessageSquare,
   Plug,
+  ShieldCheck,
   Smartphone,
   Waypoints,
   Workflow,
@@ -77,8 +78,16 @@ function buildDomainJumpEntries(
       title: t('ztc.team.title', 'Bot Team & Governance'),
       domainLabel: teamLabel,
       icon: Bot,
-      keywords: ['bot', 'bots', 'team', 'org', 'chief', '团队', '组织', '幕僚长', '审批', '授权记录', '你放行过的事', '進行中', '进行中', '正在处理', '團隊', '組織', '幕僚長', '審批', '授權記錄', '你放行過的事', '正在處理'],
+      keywords: ['bot', 'bots', 'team', 'org', 'chief', '团队', '组织', '幕僚长', '审批', '進行中', '进行中', '正在处理', '團隊', '組織', '幕僚長', '審批', '正在處理'],
       run: () => exitSettingsAndRun((s) => s.openZtcDashboardPage('org'))
+    },
+    {
+      id: 'jump-approval-rules',
+      title: t('ztc.cmdJ.openApprovalRulesTitle', 'Open Approval rules'),
+      domainLabel: teamLabel,
+      icon: ShieldCheck,
+      keywords: ['approval', 'permissions granted', 'governance', '审批规则', '审批设置', '审批方式', '授权记录', '你放行过的事', '治理', '審批規則', '審批設定', '審批方式', '授權記錄', '你放行過的事'],
+      run: () => exitSettingsAndRun((s) => s.openZtcDashboardPage('shared', { sharedTab: 'approvals' }))
     },
     {
       id: 'jump-team-shared',

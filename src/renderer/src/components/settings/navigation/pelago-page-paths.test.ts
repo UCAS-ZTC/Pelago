@@ -78,8 +78,7 @@ const PARTS_OF_PAGES = {
   organization: [
     [`${ORG}/PelagoOrgGovernanceRail.tsx`, 'pelago.org.rail.overview'],
     [`${ORG}/PelagoOrgGovernanceRail.tsx`, 'pelago.org.rail.approvals'],
-    [`${ORG}/PelagoOrgGovernanceRail.tsx`, 'pelago.org.rail.finops'],
-    [`${ORG}/PelagoOrgTopBarControls.tsx`, 'ztc.org.strip.governanceBtn']
+    [`${ORG}/PelagoOrgGovernanceRail.tsx`, 'pelago.org.rail.finops']
   ],
   briefing: [
     [`${DASHBOARD}/PelagoBriefingDecisionsCardView.tsx`, 'pelago.briefing.decisions.title'],

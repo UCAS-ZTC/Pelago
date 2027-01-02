@@ -50,6 +50,7 @@ describe('the whole pages', () => {
   it.each([
     ['pelago-open-models', 'shared', 'models'],
     ['pelago-open-company-tools', 'shared', 'vault'],
+    ['pelago-open-approval-rules', 'shared', 'approvals'],
     ['pelago-open-workflows', 'pipelines', 'memory']
   ])('has an entry in Ctrl+K: %s', async (id, section, tab) => {
     const action = getPelagoNavigationQuickActions().find((entry) => entry.id === id)
@@ -74,6 +75,34 @@ describe('the old names', () => {
       expect(getMatchingPelagoDomainJumps(old, false, english).length).toBeGreaterThan(0)
     }
   )
+})
+
+// "Approval settings", "what you let through", "governance", and the record itself.
+describe('the approval rules, which were on the Organization page', () => {
+  it.each([
+    '\u5ba1\u6279\u8bbe\u7f6e',
+    '\u4f60\u653e\u884c\u8fc7\u7684\u4e8b',
+    '\u6cbb\u7406',
+    '\u6388\u6743\u8bb0\u5f55',
+    '\u5be9\u6279\u8a2d\u5b9a',
+    'governance'
+  ])('are found in both searches by %s', async (word) => {
+    const actions = getPelagoNavigationQuickActions().filter((action) =>
+      action.verbKeywords?.includes(word)
+    )
+    expect(actions.map(({ id }) => id)).toEqual(['pelago-open-approval-rules'])
+    const jump = getMatchingPelagoDomainJumps(word, false, english).find(
+      ({ id }) => id === 'jump-approval-rules'
+    )
+    jump!.run()
+    await vi.waitFor(() =>
+      expect(where()).toMatchObject({
+        activeView: 'ztc-dashboard',
+        ztcDashboardSection: 'shared',
+        ztcSharedHubTab: 'approvals'
+      })
+    )
+  })
 })
 
 it('shows the voice settings without "Advanced options", since chats show a microphone', () => {

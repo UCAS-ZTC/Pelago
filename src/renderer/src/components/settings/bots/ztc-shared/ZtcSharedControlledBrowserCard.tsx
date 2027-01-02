@@ -312,7 +312,7 @@ export function ZtcSharedControlledBrowserCard({
       <p className="text-2xs leading-relaxed text-muted-foreground">
         {t(
           'pelago.controlledBrowser.description',
-          'Built-in employees open websites (such as OA, ERP, or admin dashboards) in a separate browser profile that never touches your personal cookies or passwords. When a site asks for QR/SMS login or CAPTCHA, sign in yourself below—employees never bypass CAPTCHAs, and Strict Mode asks your approval before clicks or form submissions.'
+          'Built-in employees open websites (such as OA, ERP, or admin dashboards) in a separate browser profile that never touches your personal cookies or passwords. When a site asks for QR/SMS login or CAPTCHA, sign in yourself below—employees never bypass CAPTCHAs, and with the approval method “Ask every time” clicks and form entries are put to you first.'
         )}
       </p>
 

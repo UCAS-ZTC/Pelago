@@ -170,8 +170,10 @@ export function PelagoEmployeeOverviewTab({
         target={target}
         offline={offline}
         onOpen={() => {
-          requestPelagoOrgStandingNavigation()
-          onJump((s) => s.openZtcDashboardPage('org'))
+          onJump((s) => {
+            requestPelagoOrgStandingNavigation({ botId: bot.id })
+            s.openZtcDashboardPage('shared', { sharedTab: 'approvals' })
+          })
         }}
       />
 

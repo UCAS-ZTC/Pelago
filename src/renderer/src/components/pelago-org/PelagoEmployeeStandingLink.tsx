@@ -1,7 +1,10 @@
 // Quiet one-line link in an employee's profile showing how many things run without asking; hidden when zero.
 import { ChevronRight, ShieldCheck } from 'lucide-react'
 import { useTranslate } from '@/i18n/use-translate'
+import { getRuntimeTargetHostId } from '@/runtime/rpc/targets/runtime-client-target'
+import { setSharedPelagoHostId } from '../ztc-dashboard/use-pelago-host-selection'
 import type { PelagoOrgRpcTarget } from './pelago-org-client'
+import { namePelagoOrgStandingEmployee } from './pelago-org-rail-navigation'
 import { countStandingPermissionsForBot } from './pelago-standing-client'
 import { usePelagoStandingPermissions } from './use-pelago-standing-permissions'
 
@@ -28,7 +31,12 @@ export function PelagoEmployeeStandingLink({
     <button
       type="button"
       data-pelago-employee-standing-link=""
-      onClick={onOpen}
+      onClick={() => {
+        // The records are kept on the computer the employee works on.
+        setSharedPelagoHostId(getRuntimeTargetHostId(target))
+        onOpen()
+        namePelagoOrgStandingEmployee(botId)
+      }}
       className="flex w-full min-w-0 items-center justify-between gap-2 rounded-lg border border-border/80 bg-muted/20 px-3 py-2 text-left text-xs text-foreground transition-colors hover:bg-accent/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none"
     >
       <span className="flex min-w-0 items-center gap-2">

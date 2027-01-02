@@ -1,4 +1,4 @@
-// Plain-language parsing and wording for standing offers on approval sheets and rows in "Allowed without asking".
+// Plain-language parsing and wording for standing offers on approval sheets and rows of the permission record.
 import type { Translate } from '@/i18n/use-translate'
 import { parsePelagoApprovalPayload, type PelagoApprovalRequestInput } from '../../../../shared/ztc-bots/pelago-approval-request-kind'
 import { PelagoVaultStandingCallSchema } from '../../../../shared/ztc-bots/pelago-credential-vault-calls'
@@ -104,18 +104,22 @@ export function approvalStandingChoice(
   return null
 }
 
-/** Plain-language labels for one row in the "Allowed without asking" list. */
+/** One line of the permission record: who may do what, and the same in two parts for the table. */
 export function describeStandingPermission(
   item: PelagoStandingPermission,
   t: Translate
-): { who: string; what: string } {
-  const who = item.bot?.name ?? t('pelago.standing.whoAll', 'All employees')
+): { who: string; what: string; content: string; scope: string } {
   const { what } = item
+  const who = item.bot?.name ?? t('pelago.standing.whoAll', 'All employees')
+  // A saved service or server stays closed to employees it was not given to.
+  const whoMayUse = item.bot?.name ?? t('pelago.standing.whoMayUse', 'Employees with access')
   switch (what.kind) {
     case 'work':
       return {
         who,
-        what: t('pelago.standing.whatWork', 'Run commands and scripts in their own folder')
+        what: t('pelago.standing.whatWork', 'Run commands and scripts in their own folder'),
+        content: t('pelago.standing.contentWork', 'Run commands and scripts'),
+        scope: t('pelago.standing.scopeWork', 'Own folder')
       }
     case 'tool':
       return {
@@ -128,22 +132,36 @@ export function describeStandingPermission(
               })
             : t('pelago.standing.whatToolServer', 'Use any tool in “{{server}}”', {
                 server: what.serverName
-              })
+              }),
+        content:
+          what.tool !== null
+            ? t('pelago.standing.contentToolOne', 'Use “{{tool}}”', { tool: what.tool })
+            : t(
+                'pelago.standing.contentToolServer',
+                'Use everything except deleting and reading keys'
+              ),
+        scope: t('pelago.standing.scopeTool', 'External tool “{{server}}”', {
+          server: what.serverName
+        })
       }
     case 'service':
       return {
-        who,
+        who: whoMayUse,
         what: t('pelago.standing.whatService', 'Call “{{name}}” ({{address}})', {
           name: what.name,
           address: what.address
-        })
+        }),
+        content: t('pelago.standing.contentService', 'Call “{{name}}”', { name: what.name }),
+        scope: what.address
       }
     case 'server':
       return {
-        who,
+        who: whoMayUse,
         what: t('pelago.standing.whatServer', 'Work on server “{{name}}”', {
           name: what.name
-        })
+        }),
+        content: t('pelago.standing.contentServer', 'Change the server'),
+        scope: t('pelago.standing.scopeServer', 'Server “{{name}}”', { name: what.name })
       }
   }
 }

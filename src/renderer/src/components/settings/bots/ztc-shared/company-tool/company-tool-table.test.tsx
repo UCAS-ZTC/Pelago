@@ -343,7 +343,7 @@ describe('do-not-ask switch and standing permissions link in the tools table', (
     expect(line('m_1').textContent).toContain('Changes need approval')
   })
 
-  it('uses the same switch for servers and web services, and links to Allowed without asking', async () => {
+  it('uses the same switch for servers and web services, and links to the permission record', async () => {
     const openPage = vi.fn()
     const origOpen = useAppStore.getState().openZtcDashboardPage
     useAppStore.setState({ openZtcDashboardPage: openPage })
@@ -394,7 +394,7 @@ describe('do-not-ask switch and standing permissions link in the tools table', (
       )
 
       fireEvent.click(screen.getByRole('button', { name: 'See permissions granted' }))
-      expect(openPage).toHaveBeenCalledWith('org')
+      expect(openPage).toHaveBeenCalledWith('shared', { sharedTab: 'approvals' })
       expect(navHook.result.current).not.toBeNull()
       if (navHook.result.current) {
         consumePelagoOrgStandingNavigation(navHook.result.current.nonce)
