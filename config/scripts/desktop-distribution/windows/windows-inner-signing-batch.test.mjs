@@ -97,22 +97,22 @@ describe('windows-inner-signing-batch', () => {
     writeFileSync(join(cacheDir, elevateCacheFile), badElevate)
     writeFileSync(join(cacheDir, 'deadbeef.dll'), 'stale')
 
-    writeStageFile('x64', 'Orca.exe', x64Orca)
+    writeStageFile('x64', 'Pelago.exe', x64Orca)
     writeStageFile('x64', 'resources/elevate.exe', elevate)
     writeStageFile('x64', 'resources/ripgrep/win32-x64/rg.exe', rgX64)
     writeStageFile('x64', 'uninstaller/orca-uninstaller.exe', uninstaller)
     writeFileSync(
       join(inputDir, 'x64', 'inner-signing-list.txt'),
-      'Orca.exe\r\nresources\\elevate.exe\r\nresources\\ripgrep\\win32-x64\\rg.exe\r\n'
+      'Pelago.exe\r\nresources\\elevate.exe\r\nresources\\ripgrep\\win32-x64\\rg.exe\r\n'
     )
 
-    writeStageFile('arm64', 'Orca.exe', arm64Orca)
+    writeStageFile('arm64', 'Pelago.exe', arm64Orca)
     writeStageFile('arm64', 'resources/elevate.exe', elevate)
     writeStageFile('arm64', 'resources/ripgrep/win32-x64/rg.exe', rgX64)
     writeStageFile('arm64', 'uninstaller/orca-uninstaller.exe', uninstaller)
     writeFileSync(
       join(inputDir, 'arm64', 'inner-signing-list.txt'),
-      'Orca.exe\r\nresources\\elevate.exe\r\nresources\\ripgrep\\win32-x64\\rg.exe\r\n'
+      'Pelago.exe\r\nresources\\elevate.exe\r\nresources\\ripgrep\\win32-x64\\rg.exe\r\n'
     )
 
     const result = combineInnerSigningBatch({

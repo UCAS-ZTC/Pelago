@@ -74,6 +74,9 @@
       StrCpy $0 "install"
       IfFileExists "$appExe" 0 +2
       StrCpy $0 "update"
+      ${If} $pelagoFormerDir != ""
+        StrCpy $0 "update"
+      ${EndIf}
       System::Call 'kernel32::GetCurrentProcessId() i .r1'
       ClearErrors
       Exec '"$PLUGINSDIR\PelagoSetup.exe" $1 "${VERSION}" $0 $pelagoLanguage $HWNDPARENT'
@@ -135,6 +138,9 @@
     !if "${PHASE}" == "register"
       !ifmacrodef PELAGO_POST_INSTALL_VERIFY
         !insertmacro PELAGO_POST_INSTALL_VERIFY
+      !endif
+      !ifmacrodef PELAGO_RETIRE_FORMER_INSTALL
+        !insertmacro PELAGO_RETIRE_FORMER_INSTALL
       !endif
     !endif
     !ifdef ONE_CLICK

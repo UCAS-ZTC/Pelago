@@ -88,12 +88,14 @@ export function installedElectronCandidates(
     ]
   }
   if (platform === 'win32') {
-    return [
-      ...(environment.LOCALAPPDATA
-        ? [joinPath(environment.LOCALAPPDATA, 'Programs', 'Orca', 'Orca.exe')]
-        : []),
-      ...(environment.ProgramFiles ? [joinPath(environment.ProgramFiles, 'Orca', 'Orca.exe')] : [])
-    ]
+    const roots = [
+      environment.LOCALAPPDATA ? joinPath(environment.LOCALAPPDATA, 'Programs') : null,
+      environment.ProgramFiles ?? null
+    ].filter((root): root is string => Boolean(root))
+    // Orca: the original program, and Pelago up to 0.2.24.
+    return ['Pelago', 'Orca'].flatMap((name) =>
+      roots.map((root) => joinPath(root, name, `${name}.exe`))
+    )
   }
   const servedAppImage = environment[ORCA_SERVE_APPIMAGE_ENV]
   return [

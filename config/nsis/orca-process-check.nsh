@@ -4,7 +4,7 @@
 ; one CimInstance is empty in PowerShell 5.1), so the old uninstaller then failed on busy files and
 ; a silent update exited with code 2. This walks the process list in-process and stops every
 ; process whose image is under $INSTDIR\. The terminal daemon normally runs from a relocated copy
-; outside $INSTDIR, so terminals survive; never fall back to matching Orca.exe by name, which would
+; outside $INSTDIR, so terminals survive; never fall back to matching the program by name, which would
 ; also stop that copy. A daemon that could not be relocated runs from $INSTDIR and is stopped like
 ; any other process: it holds the files being replaced, so sparing it would fail the update.
 ; An update gives the quitting app ORCA_UPDATE_EXIT_GRACE_MS to exit on its own (Orca's exit
@@ -22,7 +22,57 @@
   !error "orca-process-check.nsh assumes a 32-bit NSIS (PROCESSENTRY32W is 556 bytes)"
 !endif
 
-!macro customCheckAppRunning
+; Ends every process whose image is below DIR (no backslash at its end), without asking or waiting.
+!macro ORCA_END_PROCESSES_UNDER DIR
+  Push $R0
+  Push $R1
+  Push $R2
+  Push $R3
+  Push $R4
+  Push $R5
+  Push $R6
+  System::Call "kernel32::CreateToolhelp32Snapshot(i 2, i 0) p .R0"
+  System::Alloc 556
+  Pop $R1
+  ${If} $R0 <> -1
+  ${AndIf} $R1 <> 0
+    System::Call "*$R1(i 556)"
+    System::Call "kernel32::Process32FirstW(p R0, p R1) i .R2"
+    ${DoWhile} $R2 != 0
+      System::Call "*$R1(i, i, i .R3)"
+      ; PROCESS_QUERY_LIMITED_INFORMATION | PROCESS_TERMINATE
+      System::Call "kernel32::OpenProcess(i 0x1001, i 0, i R3) p .R4"
+      ${If} $R4 != 0
+        System::Call "kernel32::QueryFullProcessImageNameW(p R4, i 0, w .R5, *i ${NSIS_MAX_STRLEN}) i .R6"
+        ${If} $R6 != 0
+          StrLen $R6 "${DIR}\"
+          StrCpy $R5 $R5 $R6
+          ${If} $R5 == "${DIR}\"
+            System::Call "kernel32::TerminateProcess(p R4, i 1)"
+          ${EndIf}
+        ${EndIf}
+        System::Call "kernel32::CloseHandle(p R4)"
+      ${EndIf}
+      System::Call "kernel32::Process32NextW(p R0, p R1) i .R2"
+    ${Loop}
+  ${EndIf}
+  ${If} $R0 <> -1
+    System::Call "kernel32::CloseHandle(p R0)"
+  ${EndIf}
+  ${If} $R1 <> 0
+    System::Free $R1
+  ${EndIf}
+  Pop $R6
+  Pop $R5
+  Pop $R4
+  Pop $R3
+  Pop $R2
+  Pop $R1
+  Pop $R0
+!macroend
+
+; DIR must not end with a backslash.
+!macro ORCA_CHECK_RUNNING_UNDER DIR
   Push $0
   Push $1
   Push $2
@@ -50,7 +100,7 @@
     ; $3 is this pass's start; $1 is how far past the grace deadline it is.
     System::Call "kernel32::GetTickCount() i .r3"
     IntOp $1 $3 - $R8
-    ; $R7 counts processes still running from $INSTDIR on this pass.
+    ; $R7 counts processes still running from DIR on this pass.
     StrCpy $R7 0
     System::Call "kernel32::CreateToolhelp32Snapshot(i 2, i 0) p .R0"
     ; PROCESSENTRY32W: nine 4-byte fields, then WCHAR szExeFile[260].
@@ -77,9 +127,9 @@
             System::Call "kernel32::CloseHandle(p R4)"
             ${If} $R6 != 0
               ; StrCmp is case-insensitive; the separator keeps a sibling like "Orca-old" out.
-              StrLen $R6 "$INSTDIR\"
+              StrLen $R6 "${DIR}\"
               StrCpy $R5 $R5 $R6
-              ${If} $R5 == "$INSTDIR\"
+              ${If} $R5 == "${DIR}\"
                 IntOp $R7 $R7 + 1
                 ; $0 is set only after a pass that found something (and, on a manual install,
                 ; after the user agreed), so nothing is terminated before that.
@@ -159,7 +209,14 @@
   Pop $2
   Pop $1
   Pop $0
+!macroend
+
+!macro customCheckAppRunning
+  !insertmacro ORCA_CHECK_RUNNING_UNDER $INSTDIR
   !ifndef BUILD_UNINSTALLER
+    !ifmacrodef PELAGO_CHECK_FORMER_RUNNING
+      !insertmacro PELAGO_CHECK_FORMER_RUNNING
+    !endif
     !ifmacrodef PELAGO_BEFORE_UNINSTALL_OLD_VERSION
       !insertmacro PELAGO_BEFORE_UNINSTALL_OLD_VERSION
     !endif
