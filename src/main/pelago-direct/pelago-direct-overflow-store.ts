@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os'
 import { isAbsolute, join, relative, resolve } from 'node:path'
 import { getAppEnvironment, hasAppEnvironment } from '../../shared/app-lifecycle/app-environment'
 import { isDescendantOrEqual } from '../filesystem/local-file-io/filesystem-path-containment'
+import { isChatRecordPath } from './chat-folding/chat-record-path'
 import { windowsFsPath } from '../wsl/filesystem/wsl-unc-drive-fs-path'
 import { readDirectRegularTextFile } from './pelago-direct-file-io'
 import {
@@ -201,6 +202,9 @@ export async function resolveSessionOverflowReadPath(
   overflowBaseDir?: string
 ): Promise<SessionOverflowReadResolution> {
   const cleaned = assertCleanRawPath(rawPath)
+  if (isChatRecordPath(cleaned)) {
+    return { kind: 'allowed', targetPath: cleaned, displayPath: cleaned }
+  }
   if (!isAbsolute(cleaned)) {
     return { kind: 'not-overflow' }
   }

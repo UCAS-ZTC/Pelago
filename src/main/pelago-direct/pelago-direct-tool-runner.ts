@@ -70,6 +70,8 @@ export type DirectToolRunContext = {
   initialBotId?: string | null
   undoFileChange?: PelagoDirectExecutionGovernanceBridge['undoFileChange']
   inspectSharedFileWrite?: PelagoDirectExecutionGovernanceBridge['inspectSharedFileWrite']
+  /** Which chats besides its own a turn may read, by the host's records. */
+  canReadOwnAgentSession?: (targetSessionId: string) => boolean
   readOwnerOrder?: () => Promise<readonly string[]>
   exclusiveCreate?: boolean
   /** The command is a server that stays: no time limit, it ends with its signal. */
@@ -202,10 +204,7 @@ async function execEditFile(
   }
 }
 
-async function execDeleteFile(
-  args: Record<string, unknown>,
-  ctx: DirectToolRunContext
-): Promise<DirectToolExecutionOutput> {
+async function execDeleteFile(args: Record<string, unknown>, ctx: DirectToolRunContext): Promise<DirectToolExecutionOutput> {
   const rawPath = requiredString(args, 'path')
   const res = await resolveSessionBridge(ctx).deleteFile(rawPath, bridgeWriteOpts(ctx))
   return { text: `Deleted ${res.displayPath}.`, isError: false }

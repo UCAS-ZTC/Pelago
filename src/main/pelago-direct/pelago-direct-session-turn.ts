@@ -211,9 +211,9 @@ export async function executePelagoDirectSessionTurn(
       liveStandingInstructions
     })
     const supportsVision = await resolveDirectTurnSupportsVisionWithProbe({ selection: policyResult.selection, modelFabricService, userParts: resolvedInput.parts, replayImageLimit, reads: args.reads, sessionId: args.sessionId, compactionStorageRoot: args.compactionStorageRoot, skipItemIds: args.steering?.trackedUserItemIds ?? args.skipIds, botId: liveBot && !personaUnavailable ? liveBot.id : undefined, signal: args.controller.signal, emitNotice })
-    const { replay, floorKey, replayCompactedNoticeEmitted, scrubbedHistory } =
+    const { replay, floorKey, replayCompactedNoticeEmitted, scrubbedHistory, matterHint } =
       await replayAndScrubDirectTurnHistory({
-        args, contextBudget: assembled.contextBudget, replayImageLimit, supportsVision, imageOpts, vaultSecrets, emitNotice
+        args, contextBudget: assembled.contextBudget, replayImageLimit, supportsVision, imageOpts, vaultSecrets, emitNotice, foldEarlier: !assembled.toolsDisabled && args.readOnlyMode !== 'reply-only'
       })
     syncTurnCalibrationAfterL1Clearing({
       sessionId: args.sessionId,
@@ -263,7 +263,7 @@ export async function executePelagoDirectSessionTurn(
         assembled,
         scrubbedHistory,
         ...(replay.maxSequence && replay.maxSequence > 0 ? { replayCheckpointAnchor: { floorKey, epoch: replay.epoch ?? null, throughSequence: replay.maxSequence, priorCompactedMessages: replay.compactedMessages } } : {}),
-        userParts: resolvedInput.parts,
+        userParts: matterHint ? [{ kind: 'text', text: matterHint }, ...resolvedInput.parts] : resolvedInput.parts,
         modelFabricService,
         replayCompactedNoticeEmitted,
         emitNotice,

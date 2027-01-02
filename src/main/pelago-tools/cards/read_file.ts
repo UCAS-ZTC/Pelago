@@ -15,7 +15,7 @@ export const READ_FILE_CARD = {
         path: {
           type: 'string',
           description:
-            'Workspace-relative path, or absolute path inside an authorized read-only project workspace, attachment, or owner-named folder/file.'
+            'Path in the workspace, an authorized project, attachment or owner-named place. "chat:list", "chat:find <words>": record of your chats.'
         },
         start_line: { type: 'integer', description: '1-based inclusive start line.' },
         end_line: { type: 'integer', description: '1-based inclusive end line.' },

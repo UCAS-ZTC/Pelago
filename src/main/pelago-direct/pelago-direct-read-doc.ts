@@ -27,6 +27,8 @@ import {
   MAX_DIRECT_READ_FILE_BYTES
 } from './pelago-direct-file-io'
 import { readDirectPlainOrImageFile } from './pelago-direct-read-image'
+import { isChatRecordPath } from './chat-folding/chat-record-path'
+import { execReadChatRecord } from './chat-folding/chat-record-tool'
 import { resolveSessionOverflowReadPath } from './pelago-direct-overflow-store'
 import { resolveSandboxedReadPath } from './pelago-direct-path-sandbox'
 import type { DirectToolExecutionOutput, DirectToolRunContext } from './pelago-direct-tool-runner'
@@ -98,6 +100,12 @@ export async function execDirectReadFile(
       text: `read_file failed: end_page (${endPage}) cannot be less than start_page (${startPage}).`,
       isError: true
     }
+  }
+  if (isChatRecordPath(rawPath)) {
+    return execReadChatRecord(rawPath, ctx, {
+      start: optionalPositiveInt(args, 'start_line') ?? 1,
+      end: optionalPositiveInt(args, 'end_line')
+    })
   }
   const sheetName = optionalTrimmedString(args, 'sheet_name')
   const outlineOnly = args.outline_only === true

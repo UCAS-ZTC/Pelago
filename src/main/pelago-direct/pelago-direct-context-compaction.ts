@@ -15,6 +15,7 @@ import {
   isDigestTextPart,
   scrubReplayedIrMessages
 } from './pelago-direct-compaction-digest'
+import { compactBesidesChatFold } from './chat-folding/chat-fold-carry'
 import { estimateIrMessageTokens } from './pelago-direct-context-budget'
 import { boundUtf8HeadTail } from './pelago-direct-output-sanitizer'
 import { clearIrToolOutputsWithWatermark } from './pelago-direct-tool-clearing'
@@ -38,10 +39,8 @@ export function compactDirectContextThreeTier(
   messages: readonly ModelFabricIrMessage[],
   options: Omit<ThreeTierCompactionOptions, 'l0Fallback'>
 ): Promise<ThreeTierCompactionResult> {
-  return runThreeTierContextCompaction(messages, {
-    ...options,
-    l0Fallback: compactLiveTurnMessages
-  })
+  const full: ThreeTierCompactionOptions = { ...options, l0Fallback: compactLiveTurnMessages }
+  return compactBesidesChatFold(messages, full, runThreeTierContextCompaction)
 }
 
 function mergeIntoRoleList(

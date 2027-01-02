@@ -3,6 +3,8 @@ import { isRootAgentJournalItem } from '../../shared/agent-session/journal/agent
 import type { AgentJournalRenderItem } from '../../shared/agent-session/journal/agent-session-journal-types'
 import type { ModelFabricIrMessage } from '../model-fabric/model-fabric-ir-types'
 import type { AgentSessionJournalReads } from '../native-chat/agent-session-journal/journal-reads'
+import { replayBehindFold } from './chat-folding/chat-fold-replay'
+import { opensChatTurn } from './chat-folding/chat-turns'
 import { estimateIrMessageTokens } from './pelago-direct-context-budget'
 import {
   applyCompactionCheckpointToReplayResult,
@@ -46,20 +48,24 @@ export type DirectJournalReplayResult = {
   priorCompactionCount?: number
   /** Post-floor root user message texts captured BEFORE compaction (preserves attachment allowlists). */
   postFloorUserTexts?: string[]
+  /** For a new message that is about a matter shown only as an overview: which one, and how to open it. */
+  hintFor?: (message: string) => string | null
+}
+
+type JournalToIrOptions = {
+  maxBytes?: number
+  maxTokens?: number
+  perMessageMaxBytes?: number
+  perToolMaxBytes?: number
+  digestMaxBytes?: number
+  skipItemIds?: ReadonlySet<string>
+  supportsVision?: boolean
 }
 
 /** Converts post-floor root journal rows into alternating canonical IR messages with deterministic compaction on overflow. */
 export function journalItemsToIrMessagesWithMeta(
   items: readonly Pick<AgentJournalRenderItem, 'itemId' | 'body' | 'agentId'>[],
-  options: {
-    maxBytes?: number
-    maxTokens?: number
-    perMessageMaxBytes?: number
-    perToolMaxBytes?: number
-    digestMaxBytes?: number
-    skipItemIds?: ReadonlySet<string>
-    supportsVision?: boolean
-  } = {}
+  options: JournalToIrOptions = {}
 ): DirectJournalReplayResult {
   const tokenLimit =
     options.maxTokens !== undefined && Number.isFinite(options.maxTokens) && options.maxTokens > 0
@@ -177,15 +183,7 @@ export function journalItemsToIrMessagesWithMeta(
 
 export function journalItemsToIrMessages(
   items: readonly Pick<AgentJournalRenderItem, 'itemId' | 'body' | 'agentId'>[],
-  options: {
-    maxBytes?: number
-    maxTokens?: number
-    perMessageMaxBytes?: number
-    perToolMaxBytes?: number
-    digestMaxBytes?: number
-    skipItemIds?: ReadonlySet<string>
-    supportsVision?: boolean
-  } = {}
+  options: JournalToIrOptions = {}
 ): ModelFabricIrMessage[] {
   return journalItemsToIrMessagesWithMeta(items, options).messages
 }
@@ -206,6 +204,8 @@ export async function replayJournalToIrMessagesWithMeta(
     skipItemIds?: ReadonlySet<string>
     supportsVision?: boolean
     imageReplay?: DirectJournalImageReplayOptions
+    /** Show earlier matters as overviews. Only for a model with tools, which can open them. */
+    foldEarlier?: boolean
   } = {}
 ): Promise<DirectJournalReplayResult> {
   for (let attempt = 0; attempt < 2; attempt += 1) {
@@ -223,9 +223,11 @@ export async function replayJournalToIrMessagesWithMeta(
     const preCheckpointUserTexts: string[] = []
     let priorCompactionCount = 0
     let maxSequence = floorSeq
+    let turnsBefore = 0
     await reads.visitItems(
       { kinds: ['message', 'tool-call', 'status'], ...(options.signal ? { signal: options.signal } : {}) },
       (_itemId, sequence, body, _attribution, item) => {
+        if (sequence <= Math.max(floorSeq, checkpoint?.throughSequence ?? 0) && opensChatTurn(item)) { turnsBefore += 1 }
         if (floorSeq > 0 && sequence <= floorSeq) { return }
         if (body.kind === 'status') {
           if (isRootAgentJournalItem(item) && body.presentation === 'compaction') {
@@ -249,7 +251,7 @@ export async function replayJournalToIrMessagesWithMeta(
     const afterEpoch = (await reads.cursor?.())?.epoch
     if (beforeEpoch && afterEpoch && beforeEpoch !== afterEpoch && attempt === 0) { continue }
     collected.sort((a, b) => a.sequence - b.sequence || (a.sequenceIndex ?? 0) - (b.sequenceIndex ?? 0))
-    const result = journalItemsToIrMessagesWithMeta(collected, options)
+    const { result, items: inFull, hintFor } = replayBehindFold(collected, { ...options, turnsBefore }, journalItemsToIrMessagesWithMeta)
     if (checkpoint) {
       maxSequence = applyCompactionCheckpointToReplayResult({
         checkpoint, result, preCheckpointUserTexts, maxSequence,
@@ -264,7 +266,7 @@ export async function replayJournalToIrMessagesWithMeta(
         downgradeIrMessagesForVisionCapability(result.messages, effectiveSupportsVision)
         const placeholderLimit = Math.max(1, options.imageReplay.maxImages ?? 2)
         await hydrateRecentReplayImages({
-          items: collected,
+          items: inFull,
           messages: result.messages,
           skipItemIds: options.skipItemIds,
           imageReplay: {
@@ -285,7 +287,7 @@ export async function replayJournalToIrMessagesWithMeta(
         const effectiveMaxImages = Math.min(options.imageReplay.maxImages ?? 2, maxImgByBudget)
         if (effectiveMaxImages > 0) {
           await hydrateRecentReplayImages({
-            items: collected,
+            items: inFull,
             messages: result.messages,
             skipItemIds: options.skipItemIds,
             imageReplay: {
@@ -303,6 +305,7 @@ export async function replayJournalToIrMessagesWithMeta(
       floorKey,
       epoch: beforeEpoch ?? null,
       maxSequence,
+      hintFor,
       ...(priorCompactionCount > 0 ? { priorCompactionCount } : {})
     }
   }

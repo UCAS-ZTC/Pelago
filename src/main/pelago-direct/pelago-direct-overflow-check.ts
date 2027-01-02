@@ -2,6 +2,7 @@
 import { lstatSync, realpathSync } from 'node:fs'
 import { isAbsolute, join, relative, resolve } from 'node:path'
 import { isDescendantOrEqual } from '../filesystem/local-file-io/filesystem-path-containment'
+import { isChatRecordPath } from './chat-folding/chat-record-path'
 import { windowsFsPath } from '../wsl/filesystem/wsl-unc-drive-fs-path'
 import {
   resolveDefaultOverflowBaseDir,
@@ -27,6 +28,10 @@ export function isOwnSessionOverflowFilePathSync(
 ): boolean {
   const sid = sessionId?.trim()
   const cleaned = rawPath.trim()
+  // The record of a chat is no file; whose chats a turn may read is settled where it is read.
+  if (sid && isChatRecordPath(cleaned)) {
+    return true
+  }
   if (!sid || !cleaned || cleaned.includes('\0') || !isAbsolute(cleaned)) {
     return false
   }

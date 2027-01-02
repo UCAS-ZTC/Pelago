@@ -46,7 +46,7 @@ function extractToolInputPath(input: unknown): string {
   return ''
 }
 
-function resolveReplayUntrustedLabel(body: {
+export function replayUntrustedLabel(body: {
   name: string
   input: unknown
   untrustedSourceLabel?: string
@@ -73,7 +73,7 @@ function resolveReplayUntrustedLabel(body: {
   return null
 }
 
-function neutralizeReplayFenceSpoofing(raw: string): string {
+export function neutralizeReplayFenceSpoofing(raw: string): string {
   return raw
     .replace(/>{3,}/g, '>>')
     .replace(/<{3,}/g, '<<')
@@ -257,9 +257,9 @@ export function buildReplayUnitsFromJournalItems(
         : body.state === 'failed'
           ? '(tool call failed)'
           : '(ok)'
-      const replayUntrustedLabel = body.output?.head ? resolveReplayUntrustedLabel(body) : null
-      const outputText = replayUntrustedLabel
-        ? untrustedContent(replayUntrustedLabel, neutralizeReplayFenceSpoofing(rawOutputText))
+      const outsideLabel = body.output?.head ? replayUntrustedLabel(body) : null
+      const outputText = outsideLabel
+        ? untrustedContent(outsideLabel, neutralizeReplayFenceSpoofing(rawOutputText))
         : rawOutputText
       const callMsg: ModelFabricIrMessage = {
         role: 'assistant',
