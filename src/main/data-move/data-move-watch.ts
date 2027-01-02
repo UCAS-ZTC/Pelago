@@ -17,6 +17,8 @@ import { DataMovePutOff } from './data-move-put-off'
 const WATCH = 'watch.json'
 /** More than this is not read by anybody; the number is enough. */
 const MAX_CHANGES = 50
+/** The time passes through a number with a fraction on its way, which loses less than this. */
+const SAME_TIME_NS = 2_000n
 
 export type OldFolderChange = DataMoveChange & { canTake: boolean }
 
@@ -153,6 +155,9 @@ export async function takeOverOldFile(
   return { path: target, beside }
 }
 
+export const isSameTime = (left: bigint, right: bigint): boolean =>
+  left - right < SAME_TIME_NS && right - left < SAME_TIME_NS
+
 /** The move gives each copy the time of its original; another time means somebody worked on it. */
 async function isAsMoved(plan: DataMovePlan, path: string, target: string): Promise<boolean> {
   const stats = await lstat(target, { bigint: true }).catch(() => null)
@@ -163,7 +168,7 @@ async function isAsMoved(plan: DataMovePlan, path: string, target: string): Prom
   const entry = list?.entries.find(
     (row) => plan.roots[row.root].roles.includes('home') && row.path === path
   )
-  return entry !== undefined && BigInt(entry.mtimeNs) / 1_000_000n === stats.mtimeNs / 1_000_000n
+  return entry !== undefined && isSameTime(BigInt(entry.mtimeNs), stats.mtimeNs)
 }
 
 function freeNameBeside(path: string): string {

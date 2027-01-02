@@ -192,7 +192,8 @@ export async function copyContentChecked(
 /** Time and right to write, as the original has them. */
 export async function keepTimesAndRights(source: string, target: string): Promise<void> {
   const original = await stat(source)
-  await utimes(target, original.atime, original.mtime)
+  // In seconds with a fraction: a Date is rounded to the nearest millisecond, in either direction.
+  await utimes(target, original.atimeMs / 1000, original.mtimeMs / 1000)
   await chmod(target, original.mode & 0o777)
 }
 

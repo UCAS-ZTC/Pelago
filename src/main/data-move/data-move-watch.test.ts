@@ -1,6 +1,6 @@
 // The backup after the move: changes are seen, a file can be taken over without losing either version,
 // and the folder may go only when nothing needs it.
-import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { existsSync, mkdtempSync, readFileSync, rmSync, statSync, utimesSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, expect, it } from 'vitest'
@@ -19,7 +19,9 @@ import {
 import { dataMovePlan, type DataMovePlan } from './data-move-plan'
 import { visitDataMove } from './data-move-session'
 import { exactTree } from './data-move-tree.test-fixture'
+import { keepTimesAndRights } from './data-move-copy'
 import {
+  isSameTime,
   readOldFolderWatch,
   takeOverOldFile,
   watchOldFolders,
@@ -96,6 +98,17 @@ it('takes a file over, with the paths led to the new folder, and both versions w
   // Changed once more, it is shown once more.
   put(inOld('MEMORY.md'), 'and again')
   expect((await look()).changes).toHaveLength(1)
+})
+
+it('a copy has the time of its original, whatever the fraction of the millisecond', async () => {
+  for (let index = 0; index < 50; index++) {
+    const source = put(join(root, 'times', `${index}`))
+    utimesSync(source, 1_798_000_000 + index * 0.00037, 1_798_000_000 + index * 0.00037)
+    const copy = put(join(root, 'copies', `${index}`))
+    await keepTimesAndRights(source, copy)
+    const [from, to] = [source, copy].map((path) => statSync(path, { bigint: true }).mtimeNs)
+    expect(isSameTime(from, to), String(from - to)).toBe(true)
+  }
 })
 
 it('takes over only what it has shown', async () => {

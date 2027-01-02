@@ -9,6 +9,7 @@ import { realDataMoveDisk, type DataMoveDisk } from './data-move-disk'
 import { noKeys } from './data-move-keys'
 import { dataMovePlan, journalRoot } from './data-move-plan'
 import { DataMovePutOff } from './data-move-put-off'
+import { employeesIn, longPathsIn } from './data-move-report'
 import { countDataMove, type DataMoveDeps } from './data-move-run'
 import { visitDataMove, type DataMoveSessionDeps } from './data-move-session'
 import { splitCompany } from './data-move-split'
@@ -131,7 +132,13 @@ async function main(argv: string[]): Promise<number> {
   }
   if (values['count-only']) {
     const { list, ...count } = await countDataMove(deps)
-    print({ ...count, leftOut: list.leftOut, notCopied: list.notCopied })
+    print({
+      ...count,
+      employees: employeesIn(list),
+      longPaths: longPathsIn(plan, list),
+      leftOut: list.leftOut,
+      notCopied: list.notCopied
+    })
     return 0
   }
   return move(deps, values['claude-projects'])
