@@ -20,7 +20,7 @@ import { createStructuredClaudeRuntimeAdapter } from './structured-claude-runtim
 import { nameChatFromClaudeRename } from '../naming/claude-user-rename'
 import { claudeAtRestDiscovery, codexAtRestSkillRoots } from './structured-agent-at-rest-discovery'
 import { acpListsCommandsAtRest } from '../../../acp/discovery/acp-model-discovery-policy'
-import { isEmployeeSession } from '../launch/structured-employee-skills'
+import { isEmployeeSession, withAntigravityEmployeeSkills } from '../launch/structured-employee-skills'
 import type { AcpLaunchSpec } from '../../../acp/launch/acp-launch-contract'
 import { acpStructuredAgentDefinition } from '../../../acp/session/acp-structured-agent-definitions'
 import type { SavedProviderTurnReads } from '../../../native-chat/agent-session-journal/journal-provider-turn-saved'
@@ -196,7 +196,10 @@ function createAcpAdapter(
     const { deps, followUps } = context
     const savedSession = savedProviderTurns(context)
     const definition = acpStructuredAgentDefinition(spec)
-    const sources = structuredAgentLaunchSources(context)
+    const sources =
+      spec.agent === 'antigravity'
+        ? withAntigravityEmployeeSkills(deps, structuredAgentLaunchSources(context))
+        : structuredAgentLaunchSources(context)
     const part = acpStructuredLaunchPart(spec, {
       savedSession,
       ...deps.acpLaunchCommand,
