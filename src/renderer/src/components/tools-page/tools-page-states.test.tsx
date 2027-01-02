@@ -23,6 +23,7 @@ vi.mock('@/components/pelago-org/pelago-org-client', async (original) => ({
 }))
 
 import { ConfirmationDialogProvider } from '@/components/dismiss/confirmation/confirmation-dialog'
+import { openToolsPage } from '@/components/settings/navigation/open-tools-page'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import { getProviderRuntimeContextKey } from '@/runtime/hosts/observations/provider-runtime-context'
 import { RuntimeRpcCallError } from '@/runtime/rpc/calls/runtime-rpc-result'
@@ -364,5 +365,62 @@ describe('online services', () => {
     expect(refreshPreflightStatus).not.toHaveBeenCalled()
     fireEvent.click(screen.getByRole('button', { name: 'Check' }))
     expect(refreshPreflightStatus).toHaveBeenCalledWith({ force: true, wakeWslDistro: true })
+  })
+})
+
+describe('a link to the page', () => {
+  beforeEach(() => {
+    Element.prototype.scrollIntoView ??= () => undefined
+  })
+  const arrive = async (aim: Parameters<typeof openToolsPage>[0], props = {}): Promise<void> => {
+    openToolsPage(aim)
+    await waitFor(() => expect(useAppStore.getState().ztcSharedHubTab).toBe('tools'))
+    show(props)
+    await screen.findByText('Status')
+  }
+
+  it('opens the tool it means, also when the list comes later', async () => {
+    await arrive({ toolId: 't1' })
+    await waitFor(() => expect(drawer()?.querySelector('h2')?.textContent).toBe('Orders'))
+  })
+
+  it('shows the list when the tool is gone', async () => {
+    await arrive({ toolId: 'gone' })
+    await screen.findByRole('button', { name: 'Orders' })
+    expect(drawer()).toBeNull()
+  })
+
+  it('opens the window for adding', async () => {
+    await arrive({ add: true })
+    expect(await screen.findByRole('dialog', { name: 'Add a tool' })).toBeTruthy()
+  })
+
+  it('opens an online service that is not connected among those that can be', async () => {
+    await arrive({ online: 'github' })
+    await waitFor(() => expect(document.querySelector('[role="dialog"] #integrations-github')).not.toBeNull())
+  })
+
+  it('does not open a tool of another computer on this one', async () => {
+    host.hosts = [...host.hosts, { hostId: 'runtime:office', target: OFFICE }]
+    openToolsPage({ target: OFFICE, toolId: 't1' })
+    await waitFor(() => expect(useAppStore.getState().ztcSharedHubTab).toBe('tools'))
+    show()
+    await screen.findByRole('button', { name: 'Orders' })
+    expect(drawer()).toBeNull()
+    cleanup()
+    answers['mcpServers.list'] = () => ({ servers: [server('t1', 'maps')], agentFiles: {} })
+    show({ target: OFFICE })
+    await waitFor(() => expect(drawer()?.querySelector('h2')?.textContent).toBe('Maps'))
+  })
+
+  it('says when a tool of another computer could not be asked', async () => {
+    answers['mcpServers.list'] = () => ({ servers: [server('t7', 'maps')], agentFiles: {} })
+    answers['mcpServers.problems'] = () => ({ problems: {}, answered: [] })
+    show({ target: OFFICE })
+    fireEvent.keyDown(await screen.findByRole('button', { name: 'More: Maps' }), { key: 'Enter' })
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'Test' }))
+    await waitFor(() =>
+      expect(host.toast.warning).toHaveBeenCalledWith(expect.stringContaining('could not be checked'))
+    )
   })
 })

@@ -1,5 +1,5 @@
 // The five entrances with their pages as an owner sees them: left rail, top bar, tabs and page together.
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { stubBots } from '../../component-fixtures/fixture-bots'
 import { defineFixture, type ComponentFixture } from '../../component-fixtures/component-fixture'
 import type { AppChromeLayout } from '@/app-shell/chrome/use-app-chrome-layout'
@@ -101,7 +101,7 @@ const ANSWERS = {
     estimatedCostUsd: 0, frontierBaselineUsd: 0, estimatedSavingsUsd: 0, estimatedSavingsPercent: 0, totalQuotaUnits: 0, frontierBaselineQuotaUnits: 0,
     savedQuotaUnits: 0, failoverCalls: 0, byTier: [], byAgent: [], byBot: [], budgetAlerts: []
   },
-  'pelago.models.finopsDaily': { days: [], totalCostUsd: 0 },
+  'pelago.models.finopsDaily': { days: [], budgetAlerts: [], generatedAt: now },
   'automation.emergencyStop.get': { stopped: false, engaged: false, active: false, updatedAt: null },
   'automation.unifiedRuns.briefingRecent': { items: [], sourceErrors: [], total: 0 },
   'automation.unifiedRuns.list': { items: [], sourceErrors: [], nextCursor: null, total: 0 },
@@ -143,12 +143,16 @@ function Window({ width }: { width: number }): React.JSX.Element {
   const [endEl, setEndEl] = useState<HTMLDivElement | null>(null)
   const activeView = useAppStore((s) => s.activeView)
   const inner = width - 270
+  const slots = useMemo(
+    () => ({ startEl, endEl, headerInnerWidth: inner, availableWidth: inner }),
+    [endEl, inner, startEl]
+  )
   const noop = (): void => undefined
   return (
     <ConfirmationDialogProvider>
       <PelagoCompanyDeskMountedContext.Provider value={true}>
         <PelagoTopBarMountedContext.Provider value={true}>
-          <PelagoTopBarSlotsContext.Provider value={{ startEl, endEl, headerInnerWidth: inner, availableWidth: inner }}>
+          <PelagoTopBarSlotsContext.Provider value={slots}>
             <div data-pelago-shell="company-desk" data-pelago-has-topbar="" className="flex overflow-hidden bg-sidebar" style={{ width, height: 913 }}>
               <PelagoCompanySidebar
                 hostId="local" bots={PEOPLE} groups={[]} departments={DEPARTMENTS as never}

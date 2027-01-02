@@ -680,11 +680,9 @@ describe('R4-1B Gate 2 Empirical Challenger Suite', () => {
     if (quickModelsMatch?.[1] !== 'Model Routing Center') {
       violations.push(`pelago-en.json quickModelsTitle="${quickModelsMatch?.[1] ?? 'missing'}"`)
     }
-    const pelagoEn = JSON.parse(pelagoEnContent) as {
-      pelago?: { shared?: { tabModelsShort?: string } }
-    }
-    if (pelagoEn.pelago?.shared?.tabModelsShort !== 'Model Routing Center') {
-      violations.push(`pelago-en.json pelago.shared.tabModelsShort="${pelagoEn.pelago?.shared?.tabModelsShort}"`)
+    const pelagoEn = JSON.parse(pelagoEnContent) as { pelago?: { nav?: { models?: string } } }
+    if (pelagoEn.pelago?.nav?.models !== 'Model Routing Center') {
+      violations.push(`pelago-en.json pelago.nav.models="${pelagoEn.pelago?.nav?.models}"`)
     }
 
     for (const dir of ['src/renderer/src/components/settings', 'src/renderer/src/components/stats', 'src/main/pelago-direct']) {
