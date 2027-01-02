@@ -2726,6 +2726,11 @@
     }
   },
   "pelago": {
+    "dataPlaces": {
+      "markUnreadable": "Pelago cannot read the file that says where your data is:\n{{path}}\n\nYour data has not been changed. Restart the computer and start Pelago again. If this message comes back, restore the file from a backup.",
+      "markMissing": "The file that says where your data is, is missing:\n{{path}}\n\nYour data has not been changed. Restore the file from the recycle bin or from a backup, then start Pelago again.",
+      "homeMissing": "Your data was moved to this folder, but the folder is missing:\n{{path}}\n\nRestore it from the recycle bin or from a backup, then start Pelago again."
+    },
     "keptSecret": {
       "password": "Password",
       "key": "Key",

@@ -1,4 +1,5 @@
 import { dirname, join, resolve } from 'node:path'
+import { toCurrentPelagoPath } from '../../../main/data-places/data-places-in-force'
 import { SERVE_USER_DATA_PATH_ENV } from '../../../shared/remote-runtime/serve-supervisor/serve-user-data-path'
 import { getPlatformUserDataPath } from './metadata'
 
@@ -10,7 +11,7 @@ function launchesDevApp(env: NodeJS.ProcessEnv): boolean {
 /** Resolve absolutely: the launched child runs from the app root, not the caller’s cwd. */
 export function resolveLaunchUserDataPath(env: NodeJS.ProcessEnv = process.env): string {
   if (env.ORCA_USER_DATA_PATH) {
-    return resolve(env.ORCA_USER_DATA_PATH)
+    return resolve(toCurrentPelagoPath(env.ORCA_USER_DATA_PATH))
   }
   if (launchesDevApp(env)) {
     return resolve(

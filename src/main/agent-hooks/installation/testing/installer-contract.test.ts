@@ -216,7 +216,7 @@ describe('wrapRuntimeHomeHookCommand', () => {
 
     const result = runProcessSync({
       program: shell,
-      args: ['-c', wrapRuntimeHomeHookCommand('claude-hook')],
+      args: ['-c', wrapRuntimeHomeHookCommand('claude-hook', { dataDirName: '.orca' })],
       env: {
         ...paneEnv,
         HOME: destinationHome.replaceAll('\\', '/'),
@@ -234,7 +234,10 @@ describe('wrapRuntimeHomeHookCommand', () => {
       program: shell,
       args: [
         '-c',
-        wrapRuntimeHomeHookCommand('missing-orca-hook', { neutralJsonWhenMissing: true })
+        wrapRuntimeHomeHookCommand('missing-orca-hook', {
+          dataDirName: '.orca',
+          neutralJsonWhenMissing: true
+        })
       ],
       // Outside an Orca pane the Windows branch exits by design, leaving this large input unread.
       env: {

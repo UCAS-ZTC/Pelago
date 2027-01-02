@@ -3,6 +3,11 @@ import { realpathSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { posix } from 'node:path'
 import { hasAppEnvironment } from '../../shared/app-lifecycle/app-environment'
+import {
+  PELAGO_DATA_DIR_NAMES,
+  isPelagoDataDirName,
+  isPelagoDataSegment
+} from '../../shared/app-lifecycle/pelago-data-places'
 import type { PelagoGovernancePolicy } from '../../shared/ztc-bots/pelago-org-schema'
 import { getProfileUserDataPath } from '../orca-profiles/profile-storage-paths'
 import {
@@ -37,8 +42,7 @@ const UNC_OR_DEVICE_RE = /^[\\/]{2}/
 const TRAVERSAL_SEG_RE = /(?:^|[\\/])\.\.(?:$|[\\/])/
 const WIN_DRIVE_ABS_RE = /^[a-z]:[\\/]/i
 const WIN_DRIVE_ROOT_RE = /^[a-z]:\/?$/i
-const ORCA_DATA_SEGMENT_RE = /^\.orca(?:-[a-f0-9]{8})?$/i
-const BOT_HOME_ORCA_ROOT_RE = /^(.*\/\.orca)\/bots\/[^/]+$/i
+const BOT_HOME_DATA_ROOT_RE = /^(.*\/([^/]+))\/bots\/[^/]+$/i
 
 const WIN_FORBIDDEN_TOP_DIRS = new Set([
   'windows', 'program files', 'program files (x86)', 'programdata',
@@ -114,8 +118,9 @@ function collectDefaultPelagoDataDirs(options: RegisteredProjectFilterOptions): 
   if (botsRoot) {
     const cleanBots = normPosix(botsRoot)
     raw.push(cleanBots)
-    if (/(?:^|\/)\.orca\/bots$/i.test(cleanBots)) {
-      raw.push(posix.dirname(cleanBots))
+    const dataDir = posix.dirname(cleanBots)
+    if (posix.basename(cleanBots).toLowerCase() === 'bots' && isPelagoDataDirName(posix.basename(dataDir))) {
+      raw.push(dataDir)
     }
   }
   if (options.userDataDirs !== undefined) {
@@ -129,8 +134,8 @@ function collectDefaultPelagoDataDirs(options: RegisteredProjectFilterOptions): 
     }
   }
   if (options.launchDirectory) {
-    const orcaMatch = BOT_HOME_ORCA_ROOT_RE.exec(normPosix(options.launchDirectory))
-    if (orcaMatch?.[1]) { raw.push(orcaMatch[1]) }
+    const match = BOT_HOME_DATA_ROOT_RE.exec(normPosix(options.launchDirectory))
+    if (match?.[1] && isPelagoDataDirName(match[2] ?? '')) { raw.push(match[1]) }
   }
   const out = new Set<string>()
   for (const entry of raw) {
@@ -207,9 +212,11 @@ export function isDisallowedRegisteredProjectPath(
   }
   for (const home of collectHomeDirs(options)) {
     if (isSameOrDescendantFolded(home, norm)) { return true }
-    const orcaInHome = `${home.replace(/\/+$/, '')}/.orca`
-    if (isSameOrDescendantFolded(norm, orcaInHome) || isSameOrDescendantFolded(orcaInHome, norm)) {
-      return true
+    for (const name of PELAGO_DATA_DIR_NAMES) {
+      const dataInHome = `${home.replace(/\/+$/, '')}/${name}`
+      if (isSameOrDescendantFolded(norm, dataInHome) || isSameOrDescendantFolded(dataInHome, norm)) {
+        return true
+      }
     }
   }
   for (const dataDir of collectDefaultPelagoDataDirs(options)) {
@@ -218,7 +225,7 @@ export function isDisallowedRegisteredProjectPath(
     }
   }
   const segs = (isWinAbs ? norm.slice(3) : norm).split('/').filter(Boolean)
-  if (segs.some((seg) => ORCA_DATA_SEGMENT_RE.test(seg) || isSensitiveExternalPathSegment(seg))) {
+  if (segs.some((seg) => isPelagoDataSegment(seg) || isSensitiveExternalPathSegment(seg))) {
     return true
   }
   return isSensitiveWorkspaceSecretPath(norm)

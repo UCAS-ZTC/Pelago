@@ -1,7 +1,7 @@
 // Seal legacy integration credentials after key loading; gh/glab own their tokens separately.
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
-import { homedir } from 'node:os'
 import { join } from 'node:path'
+import { pelagoHomeFolder } from '../../data-places/data-places-in-force'
 import type { SecretStore } from '../../../shared/secure-storage/secret-store'
 import { classifyUnenvelopedCredential } from '../../../shared/secure-storage/secret-at-rest-protection'
 import {
@@ -49,7 +49,7 @@ function encFilesIn(dir: string): string[] {
 
 /** Keep credentials outside disposable ORCA_USER_DATA roots. */
 export function orcadCredentialRoot(): string {
-  return join(homedir(), '.orca')
+  return pelagoHomeFolder()
 }
 
 function listPlaintextCredentialTargets(): PlaintextCredentialTarget[] {

@@ -27,6 +27,8 @@ export const PELAGO_DATA_DIR_NAMES: readonly string[] = [
 
 /** Regex source for either name, without slashes and without anchors. */
 export const PELAGO_DATA_DIR_SOURCE = String.raw`\.(?:orca|pelago)`
+/** The same for grep -E and other tools that know no `(?:`. */
+export const PELAGO_DATA_DIR_NAME_ERE = String.raw`\.(orca|pelago)`
 
 /** Put behind a folder name while it is being copied, set aside after a failed move, or put aside
  *  before a way back. All of them hold keys, so the closing rules cover them too. */
@@ -39,15 +41,42 @@ const DATA_SEGMENT_RE = new RegExp(
   `^${PELAGO_DATA_DIR_SOURCE}(?:-[a-f0-9]{8})?${ASIDE_SOURCE}$`,
   'iu'
 )
+const MACHINE_DIR_RE = /^\.orca-[a-f0-9]{8}$/u
+const DATA_DIR_RE = new RegExp(`^${PELAGO_DATA_DIR_SOURCE}${ASIDE_SOURCE}$`, 'iu')
 const USER_DATA_SEGMENT_RE = new RegExp(`^(?:orca|pelago)${ASIDE_SOURCE}$`, 'iu')
 
 /** True for one path part that is a data folder of the home, old or new, in any state of a move,
  *  including a shared-home server's `<name>-<machine key>`. */
 export const isPelagoDataSegment = (segment: string): boolean => DATA_SEGMENT_RE.test(segment)
 
+/** A shared-home server's data folder for one machine, `<old name>-<machine key prefix>`. */
+export const isMachineDataDirName = (segment: string): boolean => MACHINE_DIR_RE.test(segment)
+
+/** The same as `isPelagoDataSegment` without the folders of shared-home servers. */
+export const isPelagoDataDirName = (segment: string): boolean => DATA_DIR_RE.test(segment)
+
 /** True for one path part under `%APPDATA%` that is the app's data folder, old or new. */
 export const isPelagoUserDataSegment = (segment: string): boolean =>
   USER_DATA_SEGMENT_RE.test(segment)
+
+/** What every search leaves out, as glob names without slashes. */
+export const PELAGO_DATA_DIR_GLOBS: readonly string[] = PELAGO_DATA_DIR_NAMES.flatMap((name) => [
+  name,
+  name + PELAGO_MOVING_SUFFIX,
+  `${name}${PELAGO_FAILED_SUFFIX}*`,
+  `${name}${PELAGO_BEFORE_SUFFIX}*`
+])
+
+const NAMES_DATA_DIR_RE = new RegExp(String.raw`[\\/]${PELAGO_DATA_DIR_SOURCE}(?:[\\/]|$)`, 'i')
+const BELOW_DATA_DIR_RE = new RegExp(String.raw`[\\/]${PELAGO_DATA_DIR_SOURCE}[\\/]`, 'i')
+const DATA_DIR_PARTS_RE = new RegExp(String.raw`(?:^|\/)${PELAGO_DATA_DIR_SOURCE}(?=\/|$)`, 'gi')
+
+/** True when either folder is a part of this path, or only when the path goes on below it. */
+export const namesPelagoDataDir = (path: string): boolean => NAMES_DATA_DIR_RE.test(path)
+export const isBelowPelagoDataDir = (path: string): boolean => BELOW_DATA_DIR_RE.test(path)
+
+/** The path without the folder's name, to judge the rest of it by its own names. Forward slashes only. */
+export const withoutPelagoDataDir = (path: string): string => path.replace(DATA_DIR_PARTS_RE, '')
 
 /** Lies in the new userData and, as a twin, in the new home folder. */
 export const PELAGO_HOME_MARK_FILE = 'pelago-home.json'

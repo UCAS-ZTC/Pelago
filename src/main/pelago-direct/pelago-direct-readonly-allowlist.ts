@@ -6,6 +6,7 @@ import {
   isENOENT
 } from '../filesystem/local-file-io/filesystem-path-containment'
 import { windowsFsPath } from '../wsl/filesystem/wsl-unc-drive-fs-path'
+import { sharedSkillsRe } from './pelago-direct-company-folders'
 import { isOrdinaryDatabaseFile } from './pelago-direct-database-names'
 import { isCompanySharedFolder, isSecretBehindLink } from './pelago-direct-plain-read'
 import {
@@ -163,9 +164,7 @@ async function matchAllowedDirCandidate(
       continue
     }
     const allowedRootAbs = resolve(windowsFsPath(allowedDir))
-    const isSharedSkillsLink = /(?:^|[\\/])\.orca[\\/]bots[\\/]_shared[\\/]skills(?:[\\/]|$)/i.test(
-      allowedRootAbs
-    )
+    const isSharedSkillsLink = sharedSkillsRe().test(allowedRootAbs)
     const allowedRootInfo = await lstat(windowsFsPath(allowedRootAbs)).catch(() => null)
     if (
       !allowedRootInfo ||

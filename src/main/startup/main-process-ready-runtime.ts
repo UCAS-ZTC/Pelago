@@ -1,8 +1,8 @@
+import { pelagoHomeFolder } from '../data-places/data-places-in-force'
 import { readBrowserTabLiveRowFields } from '../browser/guest-lifecycle/manager/browser-tab-live-row-fields'
 import { ORCA_LAYOUT_OWNER_IS_MAIN } from '../../shared/workspace-layout/layout-owner-switch'
 import { app, nativeTheme, shell, webContents } from 'electron'
 import { access } from 'node:fs/promises'
-import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { performance } from 'node:perf_hooks'
 import { initializeSharedCodexServerRollout } from '../codex/app-server/shared-servers/codex-shared-server-rollout'
@@ -149,7 +149,7 @@ function startThemeAndSpeech(store: Store, fallbackMs: number): void {
       claudeThemeSyncChecking = true
       let needsSync = settings.claudeCodeThemeSync === true
       if (!needsSync) {
-        needsSync = await access(join(homedir(), '.orca', 'claude-theme-sync.json'))
+        needsSync = await access(join(pelagoHomeFolder(), 'claude-theme-sync.json'))
           .then(() => true)
           .catch(() => false)
       }

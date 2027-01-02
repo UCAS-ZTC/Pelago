@@ -1,7 +1,7 @@
 // Encrypted local credential store for Azure DevOps PAT/tokens under ~/.orca/azure-devops-credential.enc.
 import { readFile, unlink } from 'node:fs/promises'
-import { homedir } from 'node:os'
 import { join } from 'node:path'
+import { pelagoHomeFolder } from '../data-places/data-places-in-force'
 import { getSecretStore } from '../../shared/secure-storage/secret-store'
 import {
   credentialFileExists,
@@ -22,7 +22,7 @@ let loadedFromDisk = false
 let customSecretPathOverride: string | null = null
 
 export function getAzureDevOpsCredentialPath(): string {
-  return customSecretPathOverride ?? join(homedir(), '.orca', 'azure-devops-credential.enc')
+  return customSecretPathOverride ?? join(pelagoHomeFolder(), 'azure-devops-credential.enc')
 }
 
 /** @internal - exposed for tests only */

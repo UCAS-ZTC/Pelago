@@ -13,6 +13,7 @@ import { homedir } from 'node:os'
 import { dirname, join, posix as pathPosix } from 'node:path'
 import { randomUUID } from 'node:crypto'
 import type { SFTPWrapper } from 'ssh2'
+import { REMOTE_HOST_DATA_DIR_NAME } from '../../shared/app-lifecycle/pelago-data-places'
 import type {
   AgentHookInstallState,
   AgentHookInstallStatus
@@ -250,7 +251,7 @@ export class KimiHookService {
     const remoteConfigPath = pathPosix.join(remoteHome, '.kimi-code', 'config.toml')
     const remoteScriptPath = pathPosix.join(
       remoteHome,
-      '.orca',
+      REMOTE_HOST_DATA_DIR_NAME,
       'agent-hooks',
       POSIX_SCRIPT_FILE_NAME
     )

@@ -6342,6 +6342,11 @@
     }
   },
   "pelago": {
+    "dataPlaces": {
+      "markUnreadable": "无法读取数据位置记录文件：\n{{path}}\n\n数据没有改动。请重新启动电脑，再打开 Pelago。如果仍出现此提示，请从备份恢复该文件。",
+      "markMissing": "缺少数据位置记录文件：\n{{path}}\n\n数据没有改动。请从回收站或备份恢复该文件，再打开 Pelago。",
+      "homeMissing": "数据已迁移到以下文件夹，但该文件夹不存在：\n{{path}}\n\n请从回收站或备份恢复该文件夹，再打开 Pelago。"
+    },
     "keptSecret": {
       "password": "密码",
       "key": "密钥",

@@ -1,4 +1,5 @@
 import type { SFTPWrapper } from 'ssh2'
+import { REMOTE_HOST_DATA_DIR_NAME } from '../../../../shared/app-lifecycle/pelago-data-places'
 import type { AgentHookInstallStatus } from '../../../../shared/agent-hook-listener/configuration/agent-hook-types'
 import {
   createManagedCommandMatcher,
@@ -40,8 +41,8 @@ export async function installCodexHooksRemote(
   // WSL must match runtime script paths/commands to avoid trust-key races; SSH uses guest-home scripts.
   const redirectedCodexHome = options?.codexHomeDir?.replace(/\/$/, '')
   const remoteScriptPath = redirectedCodexHome
-    ? `${redirectedCodexHome}/.orca/agent-hooks/codex-hook.sh`
-    : `${remoteHome.replace(/\/$/, '')}/.orca/agent-hooks/codex-hook.sh`
+    ? `${redirectedCodexHome}/${REMOTE_HOST_DATA_DIR_NAME}/agent-hooks/codex-hook.sh`
+    : `${remoteHome.replace(/\/$/, '')}/${REMOTE_HOST_DATA_DIR_NAME}/agent-hooks/codex-hook.sh`
   try {
     const config = await readHooksJsonRemote(sftp, remoteConfigPath)
     if (!config) {

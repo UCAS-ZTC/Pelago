@@ -5,7 +5,7 @@ import { join, relative } from 'node:path'
 import { expect, it } from 'vitest'
 
 /** Lower it when the test says so; never raise it. */
-const LINES_LEFT = 298
+const LINES_LEFT = 190
 
 const SOURCE = join(process.cwd(), 'src')
 const ALLOWED = [

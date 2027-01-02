@@ -1,5 +1,6 @@
 import { app, dialog } from 'electron'
 import { prepareEarlyMainUiLanguage, translateMain } from '../i18n/main-i18n'
+import { formatPelagoDataPlacesFailure } from '../data-places/data-places-failure-text'
 import { formatProfileStateStartupFailure } from '../persistence/profile-state/startup/profile-state-startup-failure'
 import { isBackgroundLaunch } from '../window/activation/foreground-activation-policy'
 import { mainProcessState as state } from './main-process-state'
@@ -35,6 +36,7 @@ export function handleMainProcessPreflightFailure(error: unknown, exitCode = 1):
     try {
       // Built here so Linux reads the system-language catalog loaded after ready.
       const message =
+        formatPelagoDataPlacesFailure(error, translateMain) ??
         formatProfileStateStartupFailure(error, translateMain) ??
         (error instanceof Error ? error.message : String(error))
       dialog.showErrorBox(translateMain('startupFailure.title', 'Orca could not start'), message)

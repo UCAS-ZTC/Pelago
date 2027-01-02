@@ -1,4 +1,5 @@
 // Quoted POSIX command builders & sensitive-file filters for `SshFallbackWorkspaceBridge`.
+import { PELAGO_DATA_DIR_GLOBS } from '../../../shared/app-lifecycle/pelago-data-places'
 import { quotePosixShell } from '../../../shared/shell/launch/shell-argument-quoting'
 import { isSshCommandExitError, isSshExecTimeout } from '../../ssh/remote-exec/remote-exec-command'
 import { scrubDirectToolText } from '../pelago-direct-output-sanitizer'
@@ -64,15 +65,14 @@ export function buildRemoteGrepScript(targetPosix: string, args: DirectBridgeGre
     '!**/*.key',
     '--iglob',
     '!**/*.pem',
-    '--iglob',
-    '!**/.orca/**',
+    ...PELAGO_DATA_DIR_GLOBS.flatMap((name) => ['--iglob', `!**/${name}/**`]),
     '--iglob',
     '!**/.ssh/**'
   ]
   const grepFlags = ['-rnI', ...(args.caseSensitive ? [] : ['-i']), ...(args.regex ? ['-E'] : ['-F'])]
   return (
     `cd ${quotePosixShell(targetPosix)} && ` +
-    `(if command -v rg >/dev/null 2>&1; then rg ${rgFlags.map(quotePosixShell).join(' ')} -- ${quotePosixShell(args.pattern)} .; else grep ${grepFlags.map(quotePosixShell).join(' ')} --exclude-dir=.git --exclude-dir=.orca --exclude-dir=.ssh --exclude='.env' --exclude='.env.*' --exclude='*.env' --exclude='*.key' --exclude='*.pem' -- ${quotePosixShell(args.pattern)} .; fi)`
+    `(if command -v rg >/dev/null 2>&1; then rg ${rgFlags.map(quotePosixShell).join(' ')} -- ${quotePosixShell(args.pattern)} .; else grep ${grepFlags.map(quotePosixShell).join(' ')} --exclude-dir=.git ${PELAGO_DATA_DIR_GLOBS.map((name) => `--exclude-dir=${quotePosixShell(name)}`).join(' ')} --exclude-dir=.ssh --exclude='.env' --exclude='.env.*' --exclude='*.env' --exclude='*.key' --exclude='*.pem' -- ${quotePosixShell(args.pattern)} .; fi)`
   )
 }
 

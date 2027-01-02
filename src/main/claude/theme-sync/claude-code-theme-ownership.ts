@@ -1,6 +1,7 @@
 import { readFile } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
+import { pelagoHomeFolder } from '../../data-places/data-places-in-force'
 import { isDefinitiveAbsence } from '../../../shared/errors/definitive-filesystem-absence'
 import {
   isPlainObject,
@@ -23,7 +24,7 @@ type OwnershipByConfigDir = Map<string, ClaudeThemeOwnership>
 
 // Why under ~/.orca, not userData: every Orca build on this machine must agree on what it replaced.
 function ownershipPath(): string {
-  return join(homedir(), '.orca', 'claude-theme-sync.json')
+  return join(pelagoHomeFolder(), 'claude-theme-sync.json')
 }
 
 /** Every config dir Orca took over, keyed by path; null when the record exists but cannot be read. */

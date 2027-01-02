@@ -1,4 +1,5 @@
 // Words for a step that is handed back although it reads as a plain one: each says which other way leads there.
+import { namesPelagoDataDir } from '../../shared/app-lifecycle/pelago-data-places'
 import { isPathWithinFolderCaseAware } from '../bots/pelago-registered-project-filter'
 import { showsWhatIsPrivate } from './pelago-cli-command-catalog'
 import type { ShellCommand } from './pelago-direct-command-words'
@@ -50,7 +51,7 @@ const isIn = (path: string, folders: readonly string[]): boolean =>
   )
 const isFullPathElsewhere = (path: string, scope: DirectReadScope): boolean =>
   /^(?:[a-z]:[\\/]|\/\w)/i.test(path) &&
-  !/[\\/]\.orca(?:[\\/]|$)/i.test(path) &&
+  !namesPelagoDataDir(path) &&
   !isIn(path, allLookFolders(scope))
 
 /** A redirect into a folder the employee may only read. */

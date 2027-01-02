@@ -1,6 +1,7 @@
 // Strict writable external allowlist resolver for authorized Shared Deliverable Zones (symlink & sensitive-file safe).
 import { lstat } from 'node:fs/promises'
 import { dirname, isAbsolute, relative, resolve } from 'node:path'
+import { isPelagoDataDirName } from '../../shared/app-lifecycle/pelago-data-places'
 import {
   isDescendantOrEqual,
   isENOENT
@@ -27,7 +28,6 @@ export type DirectWriteSandboxOptions = {
 }
 
 const PROTECTED_WRITABLE_SEGMENTS = new Set([
-  '.orca',
   '.claude',
   '.agents',
   '.codex',
@@ -58,7 +58,9 @@ export function hasProtectedWritableExternalPath(relPath: string): boolean {
   if (segments[0] === 'delegations') {
     return true
   }
-  return segments.some((segment) => PROTECTED_WRITABLE_SEGMENTS.has(segment))
+  return segments.some(
+    (segment) => PROTECTED_WRITABLE_SEGMENTS.has(segment) || isPelagoDataDirName(segment)
+  )
 }
 
 /** These folders are the company's own, so an ordinary database there is somebody's work. */

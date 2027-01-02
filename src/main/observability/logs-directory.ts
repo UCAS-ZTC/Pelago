@@ -1,3 +1,4 @@
+import { pelagoUserDataFolder } from '../data-places/data-places-in-force'
 import { getAppEnvironment, hasAppEnvironment } from '../../shared/app-lifecycle/app-environment'
 import { homedir, platform } from 'node:os'
 import { join } from 'node:path'
@@ -13,7 +14,7 @@ function getUserDataDir(): string {
     return join(home, 'Library', 'Application Support', 'Orca')
   }
   if (platform() === 'win32') {
-    return join(process.env.APPDATA ?? home, 'Orca')
+    return pelagoUserDataFolder(process.env.APPDATA ?? home)
   }
   return join(home, '.config', 'Orca')
 }

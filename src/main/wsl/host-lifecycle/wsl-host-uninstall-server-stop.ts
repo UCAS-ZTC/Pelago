@@ -1,6 +1,7 @@
 // Uninstall only: end each running WSL host's terminals and orcad, so its distro can stop.
 // No paired connection exists by then, so the server's own CLI inside the distro stands in for RPC.
 import { z } from 'zod'
+import { REMOTE_HOST_DATA_DIR_NAME } from '../../../shared/app-lifecycle/pelago-data-places'
 import { lazyZodSchema } from '../../../shared/schema/lazy-zod-schema'
 import { errorMessage } from '../../../shared/errors/error-message'
 import { quotePosixShell } from '../../../shared/shell/launch/shell-argument-quoting'
@@ -22,7 +23,7 @@ import type { WslOrcadHostTarget } from '../orcad/wsl-orcad-host-target'
 export const WSL_HOST_UNINSTALL_STOP_TIMEOUT_MS = 30_000
 
 /** orcad writes this launcher into its data root; older slots without a CLI have none. */
-const GUEST_CLI = '"$HOME/.orca/cli/bin/orca"'
+const GUEST_CLI = `"$HOME/${REMOTE_HOST_DATA_DIR_NAME}/cli/bin/orca"`
 
 const TerminalListSchema = lazyZodSchema(() =>
   z.object({
