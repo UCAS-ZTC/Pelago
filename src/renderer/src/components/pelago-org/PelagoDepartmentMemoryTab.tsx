@@ -1,4 +1,4 @@
-// Scoped per-department MEMORY.md editor tab (~/.orca/bots/_departments/<deptId>/MEMORY.md) with encrypted drafts & CAS.
+// Scoped per-department MEMORY.md editor tab (~/.pelago/bots/_departments/<deptId>/MEMORY.md) with encrypted drafts & CAS.
 import { useEffect, useId, useRef } from 'react'
 import { AlertCircle, Loader2, RefreshCw } from 'lucide-react'
 import { PelagoDraftStatusBanner } from '@/components/pelago-drafts/PelagoDraftStatusBanner'

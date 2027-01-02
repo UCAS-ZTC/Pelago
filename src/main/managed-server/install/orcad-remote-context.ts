@@ -1,3 +1,4 @@
+import { REMOTE_HOST_DATA_DIR_NAME } from '../../../shared/app-lifecycle/pelago-data-places'
 import type { NodeRuntimeTarget } from '../../../shared/node-runtime/node-runtime-pin'
 import type { SshTarget } from '../../../shared/remote-runtime/ssh/ssh-types'
 import type { OrcadActivationRecord } from '../activation/orcad-activation-record'
@@ -148,7 +149,7 @@ export async function resolveOrcadMachineHome(
     return {
       loginHome,
       orcadHome: loginHome,
-      userDataDir: joinRemotePath(host, loginHome, '.orca')
+      userDataDir: joinRemotePath(host, loginHome, REMOTE_HOST_DATA_DIR_NAME)
     }
   }
   const probe = parseOrcadMachineHomeProbe(
@@ -182,7 +183,7 @@ export async function resolveOrcadMachineHome(
     return {
       loginHome,
       orcadHome: loginHome,
-      userDataDir: joinRemotePath(host, loginHome, '.orca')
+      userDataDir: joinRemotePath(host, loginHome, REMOTE_HOST_DATA_DIR_NAME)
     }
   }
   const orcadHome = orcadMachineHomeDir(host, loginHome, decision.machineKey)

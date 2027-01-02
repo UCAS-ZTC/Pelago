@@ -1,5 +1,6 @@
 import process from 'node:process'
 import { startBackendCore } from '../../backend/core-runtime'
+import { keepFreshPelagoDataPlaces } from '../../data-places/fresh-data-places-mark'
 import { resolveUserDataPath } from './orcad-app-paths'
 import { prepareOrcadCliLauncher } from '../serve-startup/orcad-cli-launcher'
 import { installOrcadHostAdapters, runOrcadQuitHandlers } from './orcad-host-adapters'
@@ -10,6 +11,7 @@ import { ORCA_SERVE_SUPERVISED_ENV } from '../../../shared/remote-runtime/serve-
 
 /** Resolve after transport readiness publishes the desktop-compatible serve payload. */
 export async function startOrcad(options: OrcadOptions = {}): Promise<OrcadHandle> {
+  keepFreshPelagoDataPlaces()
   installOrcadHostAdapters()
   // Inherited terminal identity must not fence orcad’s CLI children to the launching desktop.
   stampRuntimeSourceEnv(process.env, null)

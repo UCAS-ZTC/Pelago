@@ -1,4 +1,4 @@
-import { basename, extname, join, win32 } from 'node:path'
+import { basename, extname, join } from 'node:path'
 import {
   buildManagedCommandHook,
   MANAGED_HOOK_TIMEOUT_SECONDS,
@@ -10,11 +10,13 @@ import {
   removeManagedCommands,
   withPreviousManagedAsync
 } from '../../agent-hooks/installation/commands/managed-hook-command-matching'
-import { getSharedManagedScriptPath } from '../../agent-hooks/installation/scripts/managed-hook-script-path'
+import {
+  dataDirNameOfHookScript,
+  getSharedManagedScriptPath
+} from '../../agent-hooks/installation/scripts/managed-hook-script-path'
 import { isPlainObject } from '../../agent-hooks/installation/configuration/hooks-json-read'
 import { isSafeUnicodeWindowsBatchHookPath } from '../../agent-hooks/installation/commands/windows-hook-command'
 import { wrapWindowsPowerShellEncodedCommand } from '../../agent-hooks/installation/commands/windows-powershell-hook-launcher'
-import { quotePowerShellLiteral } from '../../../shared/shell/launch/powershell-native-argument'
 import { getWindowsNativeHookAgent } from '../../agent-hooks/installation/commands/windows-native-hook-executable'
 import {
   wrapRuntimeHomeHookCommand,
@@ -22,6 +24,7 @@ import {
 } from '../../agent-hooks/installation/commands/runtime-home-hook-command'
 import { wrapWindowsDirectCmdHookCommand } from '../../agent-hooks/installation/commands/windows-direct-cmd-hook-command'
 import { buildWindowsNativeHookGuard } from '../../agent-hooks/installation/commands/windows-native-hook-guard-command'
+import { getWindowsPowerShellLifecycleCommand } from './claude-powershell-lifecycle-command'
 import { hookDefaultConfigDir } from './hook-default-config-dir'
 import { withPlannedAsync, type ClaudeManagedHookPlan } from './claude-managed-hook-events'
 import {
@@ -107,13 +110,18 @@ export function getManagedCommand(
   scriptPath: string,
   options: { neutralJsonWhenMissing?: boolean } = {}
 ): string {
-  return wrapRuntimeHomeHookCommand(getScriptBaseName(scriptPath), options)
+  return wrapRuntimeHomeHookCommand(getScriptBaseName(scriptPath), {
+    ...options,
+    dataDirName: dataDirNameOfHookScript(scriptPath)
+  })
 }
 
 // Claude adds the full PostCompact command to the model's context after compaction.
 export function getRemoteManagedEventCommand(eventName: string, scriptPath: string): string {
   return eventName === 'PostCompact'
-    ? wrapRuntimeHomePosixHookCommand(getScriptBaseName(scriptPath))
+    ? wrapRuntimeHomePosixHookCommand(getScriptBaseName(scriptPath), {
+        dataDirName: dataDirNameOfHookScript(scriptPath)
+      })
     : getRemoteManagedCommand(scriptPath)
 }
 
@@ -167,16 +175,6 @@ export function getWindowsManagedLifecycleHook(scriptPath: string): HookCommandC
     }),
     timeout: MANAGED_HOOK_TIMEOUT_SECONDS
   }
-}
-
-function getWindowsPowerShellLifecycleCommand(scriptPath: string): string {
-  const scriptFileName = win32.basename(scriptPath)
-  const quotedRelativePath = quotePowerShellLiteral(`.orca\\agent-hooks\\${scriptFileName}`)
-  return (
-    `$scriptPath = Join-Path $env:USERPROFILE ${quotedRelativePath}; ` +
-    'if (Test-Path -LiteralPath $scriptPath -PathType Leaf) { & $scriptPath; exit $LASTEXITCODE }; ' +
-    "[Console]::In.ReadToEnd() | Out-Null; Write-Output '{}'; exit 0"
-  )
 }
 
 export function hasSameManagedHookInvocation(

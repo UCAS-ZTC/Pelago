@@ -1,6 +1,7 @@
 // Answers what an employee on another engine asks before it acts. The rules decide; where they say "ask", the
 // request becomes the same sheet Pelago Direct makes: one for a matter, first to the manager where one may
 // answer, in every place where sheets are shown. The engine waits meanwhile.
+import { movedPlaceAnswer } from '../data-places/old-paths-in-orders'
 import { isActiveAutomationTrialSession } from '../automations/run-history/automation-run-result-registry'
 import { noteEngineToolCall, noteServerNotStarted } from '../bots/pelago-company-tools/pelago-company-tool-watch'
 import type { PelagoGovernancePolicy } from '../../shared/ztc-bots/pelago-org-schema'
@@ -299,7 +300,7 @@ export function createEmployeeActionDesk(ports: EmployeeActionDeskPorts): Employ
 
   return {
     covers: (sessionId) => ports.employeeOf(sessionId) !== null,
-    answer: async (request) => noteOwnServer(await answer(request), request, ports.employeeOf(request.sessionId)),
+    answer: async (request) => noteOwnServer(await (movedPlaceAnswer(request, ports) ?? answer(request)), request, ports.employeeOf(request.sessionId)),
     toolServerFailed: (server) => void noteServerNotStarted(server),
     ended: (result) => {
       if (atEntrance(result.sessionId, result.action)) {

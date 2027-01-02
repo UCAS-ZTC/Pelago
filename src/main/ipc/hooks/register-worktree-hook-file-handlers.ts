@@ -9,6 +9,7 @@ import { isFolderRepo } from '../../../shared/repository/repo-kind'
 import { joinWorktreeRelativePath } from '../../runtime/files/paths/runtime-relative-paths'
 import {
   readIssueCommandUnlessWslStopped,
+  REMOTE_ISSUE_COMMAND_PATH,
   writeIssueCommandUnlessWslStopped
 } from '../../workspace-hooks/issue-command-file'
 import { broadcastWhenWslDistroRunning } from '../preflight/preflight-wsl-refusal-retry'
@@ -47,7 +48,7 @@ export function registerWorktreeHookFileHandlers(
           localContent: null,
           sharedContent: null,
           effectiveContent: null,
-          localFilePath: joinWorktreeRelativePath(repo.path, '.orca/issue-command'),
+          localFilePath: joinWorktreeRelativePath(repo.path, REMOTE_ISSUE_COMMAND_PATH),
           source: 'none' as const
         }
       }

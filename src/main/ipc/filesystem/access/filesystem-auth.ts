@@ -1,4 +1,5 @@
 import { resolve, dirname, basename } from 'node:path'
+import { toCurrentPelagoPath } from '../../../data-places/data-places-in-force'
 import type { RuntimeStore } from '../../../runtime/construction/runtime-store-contract'
 import { lstatWithoutArchiveLock } from '../../../filesystem/asar-transparent-fs'
 import {
@@ -69,7 +70,7 @@ export async function resolveAuthorizedPath(
   store: RuntimeStore,
   options: ResolveAuthorizedPathOptions = {}
 ): Promise<string> {
-  const resolvedTarget = resolve(targetPath)
+  const resolvedTarget = resolve(toCurrentPelagoPath(targetPath))
   // Reuse store-derived roots while fully checking each candidate.
   const allowedRoots = createAllowedRootsSnapshot(store, options.extraRoots, options.exactRoots)
   if (!(await isPathAllowedIncludingRegisteredWorktrees(resolvedTarget, store, { allowedRoots }))) {

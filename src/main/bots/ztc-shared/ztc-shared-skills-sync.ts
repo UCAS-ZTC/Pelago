@@ -1,4 +1,4 @@
-// Shared skills pool (~/.orca/bots/_shared/skills) discovery, containment check, and per-bot symlinking.
+// Shared skills pool (~/.pelago/bots/_shared/skills) discovery, containment check, and per-bot symlinking.
 import { lstat, mkdir, readdir, readlink, realpath, symlink, unlink } from 'node:fs/promises'
 import { join, resolve, sep } from 'node:path'
 import { BOT_AGENT_SKILLS_FOLDERS } from '../../../shared/bots/bot-package'
@@ -32,7 +32,7 @@ function isWithinNormalizedDir(candidate: string, parent: string): boolean {
   return normCandidate.startsWith(prefix)
 }
 
-/** True when `folder` resolves inside `~/.orca/bots/_shared/skills`, so bot-own scans skip shared links. */
+/** True when `folder` resolves inside `~/.pelago/bots/_shared/skills`, so bot-own scans skip shared links. */
 export async function isInsideZtcSharedSkillsDir(
   folder: string,
   botsRoot: string = botsRootFolder()
@@ -46,7 +46,7 @@ export async function isInsideZtcSharedSkillsDir(
   )
 }
 
-/** Lists valid skills installed in ~/.orca/bots/_shared/skills/<name>/SKILL.md. */
+/** Lists valid skills installed in ~/.pelago/bots/_shared/skills/<name>/SKILL.md. */
 export async function listZtcSharedSkills(
   botsRoot: string = botsRootFolder()
 ): Promise<(ZtcSharedSkillSummary & { entry: string })[]> {
@@ -75,7 +75,7 @@ export async function listZtcSharedSkills(
 }
 
 /**
- * Links ~/.orca/bots/_shared/skills/<entry> into a bot's .claude/skills and .agents/skills folders
+ * Links ~/.pelago/bots/_shared/skills/<entry> into a bot's .claude/skills and .agents/skills folders
  * (using prefix `ztc-shared-` to avoid shadowing bot-own skills) and removes stale links when a
  * shared skill is deleted or the bot opts out.
  */

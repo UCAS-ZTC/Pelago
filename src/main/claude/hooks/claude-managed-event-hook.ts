@@ -4,6 +4,7 @@ import {
   usesPosixExecHookDrain,
   wrapRuntimeHomeHookCommand
 } from '../../agent-hooks/installation/commands/runtime-home-hook-command'
+import { dataDirNameOfHookScript } from '../../agent-hooks/installation/scripts/managed-hook-script-path'
 import {
   CLAUDE_HOOK_SETTINGS,
   getManagedLifecycleHook,
@@ -57,18 +58,20 @@ export function getManagedEventHook(
     : hook
 }
 
-const previousPosixCommandByBaseName = new Map<string, string>()
+const previousPosixCommandByScript = new Map<string, string>()
 
-function getPreviousPosixManagedCommand(scriptBaseName: string): string {
-  const cached = previousPosixCommandByBaseName.get(scriptBaseName)
+function getPreviousPosixManagedCommand(scriptBaseName: string, dataDirName: string): string {
+  const key = `${dataDirName}/${scriptBaseName}`
+  const cached = previousPosixCommandByScript.get(key)
   if (cached !== undefined) {
     return cached
   }
   const command = wrapRuntimeHomeHookCommand(scriptBaseName, {
+    dataDirName,
     neutralJsonWhenMissing: true,
     posixExecDrain: false
   })
-  previousPosixCommandByBaseName.set(scriptBaseName, command)
+  previousPosixCommandByScript.set(key, command)
   return command
 }
 
@@ -91,7 +94,13 @@ export function getInstalledManagedEventHookForms(
     }
     return [
       current,
-      { ...current, command: getPreviousPosixManagedCommand(settings.scriptBaseName) }
+      {
+        ...current,
+        command: getPreviousPosixManagedCommand(
+          settings.scriptBaseName,
+          dataDirNameOfHookScript(scriptPath)
+        )
+      }
     ]
   }
   // Blocking events MUST use the .cmd -> pelago-gate.ps1 launcher (never pass-through orca-agent-hook.exe).

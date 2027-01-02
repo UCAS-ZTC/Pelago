@@ -7,6 +7,7 @@ import {
   resolveAuthorizedPath,
   type ResolveAuthorizedPathOptions
 } from './filesystem-auth'
+import { toCurrentPelagoPath } from '../../../data-places/data-places-in-force'
 import { isDescendantOrEqual } from '../../../filesystem/local-file-io/filesystem-path-containment'
 import { getFloatingWorkspaceFileRoots } from '../../worktrees/floating-workspace-directory'
 import { isDeviceNamespacePath, isNetworkSharePath } from './automatic-load-path-text'
@@ -160,6 +161,10 @@ function isOpenedDocument(targetPath: unknown, documentPath: string): boolean {
   )
 }
 
+/** A link in an old chat may name the folder from before a move. The renderer's value is not checked yet. */
+const atCurrentPlace = (path: string): string =>
+  typeof path === 'string' ? toCurrentPelagoPath(path) : path
+
 // Unknown IPC access kinds fall back to ordinary project-root authorization.
 function parseLocalFileAccess(access: unknown): LocalFileAccess | undefined {
   if (typeof access !== 'object' || access === null || !('kind' in access)) {
@@ -176,7 +181,7 @@ function parseLocalFileAccess(access: unknown): LocalFileAccess | undefined {
     'documentPath' in access &&
     typeof access.documentPath === 'string'
   ) {
-    return { kind: 'document-folder', documentPath: access.documentPath }
+    return { kind: 'document-folder', documentPath: atCurrentPlace(access.documentPath) }
   }
   if (access.kind === 'project-folder-link') {
     return { kind: 'project-folder-link' }
@@ -186,7 +191,7 @@ function parseLocalFileAccess(access: unknown): LocalFileAccess | undefined {
     'documentPath' in access &&
     typeof access.documentPath === 'string'
   ) {
-    return { kind: 'document-resource', documentPath: access.documentPath }
+    return { kind: 'document-resource', documentPath: atCurrentPlace(access.documentPath) }
   }
   return undefined
 }
@@ -235,11 +240,12 @@ function declaredKindRule(
 
 /** Declared access adds paths beyond project roots without refusing paths the default check allows. */
 export async function resolveLocalRequestPath(
-  targetPath: string,
+  requestedPath: string,
   access: unknown,
   store: RuntimeStore,
   operation: LocalRequestOperation
 ): Promise<string> {
+  const targetPath = atCurrentPlace(requestedPath)
   // Rename operates on link entries, not their resolved targets.
   const options = { preserveSymlink: operation === 'rename-from' || operation === 'rename-to' }
   const fileAccess = parseLocalFileAccess(access)
@@ -277,7 +283,8 @@ export async function resolveLocalRenamePaths(
 ): Promise<{ from: string; to: string }> {
   const fileAccess = parseLocalFileAccess(access)
   const renameAccess =
-    fileAccess?.kind === 'document-folder' && isOpenedDocument(oldPath, fileAccess.documentPath)
+    fileAccess?.kind === 'document-folder' &&
+    isOpenedDocument(atCurrentPlace(oldPath), fileAccess.documentPath)
       ? USER_FILE_ACCESS
       : undefined
   return {

@@ -1,4 +1,5 @@
 import { win32 as pathWin32 } from 'node:path'
+import { REMOTE_HOST_DATA_DIR_NAME } from '../../../../shared/app-lifecycle/pelago-data-places'
 import {
   MANAGED_HOOK_TIMEOUT_SECONDS,
   type HookDefinition
@@ -183,7 +184,9 @@ export function removeStaleWslRuntimeManagedHookTrustEntries(
     managedEventLabels: CODEX_MANAGED_EVENT_LABELS,
     timeoutSec: MANAGED_HOOK_TIMEOUT_SECONDS,
     buildManagedCommand: (linuxRuntimeHome) =>
-      wrapReadablePosixHookCommand(`${linuxRuntimeHome}/.orca/agent-hooks/codex-hook.sh`),
+      wrapReadablePosixHookCommand(
+        `${linuxRuntimeHome}/${REMOTE_HOST_DATA_DIR_NAME}/agent-hooks/codex-hook.sh`
+      ),
     priorLedgerHomes
   })
 }

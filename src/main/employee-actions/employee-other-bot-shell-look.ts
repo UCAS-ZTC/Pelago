@@ -1,6 +1,7 @@
-// Refuses read-only shell commands that browse `.orca/bots` or another employee's private folder directly
+// Refuses read-only shell commands that browse the folder of all employees or another employee's private folder directly
 // (without popping a `secret` approval sheet), while leaving all secrets, mutating, and uncertain commands untouched.
 import { posix } from 'node:path'
+import { folderInForcePattern } from '../data-places/folder-in-force-pattern'
 import { programNeedsAnswer } from '../pelago-direct/pelago-direct-command-programs'
 import { reachesProtectedPlace } from '../pelago-direct/pelago-direct-command-reach'
 import { commandReadings } from '../pelago-direct/pelago-direct-command-words'
@@ -27,6 +28,9 @@ type OtherBotLookScope = DirectReadScope & {
 
 const MAX_LOOK_COMMAND_LENGTH = 1200
 const DISCARD_TARGETS = new Set(['/dev/null', '$null', 'nul', '&1'])
+const botsRootOfHomeRe = folderInForcePattern(
+  (dir) => new RegExp(String.raw`^(.*\/${dir}\/bots)\/[^/]+$`, 'i')
+)
 const SECRET_CMD_RE =
   /(?:^|[\s;&|("'\x60/\\{=])(?:printenv|cmdkey|get-credential|convertfrom-securestring|security|vault|op|pass|gpg|env)(?:\.(?:exe|cmd|bat|ps1))?(?=$|[\s;&|)"'\x60}])|(?:^|\s)env:(?=$|[\s;|)\\*])|\/proc\/[^\s/]+\/environ\b|\$env:\w*(?:api_?key|token|secret|passw(?:or)?d|credential)|\$\{?[A-Z0-9_]*(?:API_?KEY|TOKEN|SECRET|PASSWORD|PASSWD|CREDENTIALS?)(?![A-Za-z])/i
 const HIDDEN_EXEC_RE =
@@ -185,7 +189,7 @@ function readingsArePureReadOnly(
         return false
       }
     }
-    // Defense in depth: once `.orca/bots` itself is treated as non-protected, the command must touch ZERO other protected places.
+    // Defense in depth: once the folder of all employees itself is treated as non-protected, the command must touch ZERO other protected places.
     if (botsRootScope && reachesProtectedPlace(reading.commands, botsRootScope, cwd)) {
       return false
     }
@@ -208,7 +212,7 @@ function isPlainPathInsideBotsRoot(
   }
   const segments = rel.split('/').filter(Boolean)
   const first = segments[0] ?? ''
-  // Restrict to `.orca/bots` itself and individual employee homes (not unauthorized `_departments`/`_shared` folders or `bot.json` config).
+  // Restrict to the folder of all employees itself and individual employee homes (not unauthorized `_departments`/`_shared` folders or `bot.json` config).
   if (first.startsWith('_')) {
     return false
   }
@@ -222,7 +226,7 @@ function isPlainPathInsideBotsRoot(
 
 /**
  * Returns a direct refusal reason ONLY when `command` is a strictly read-only file/folder look whose sole
- * blocked target is `.orca/bots` or another employee's non-secret folder. Returns `null` for everything else
+ * blocked target is the folder of all employees or another employee's non-secret folder. Returns `null` for everything else
  * so allowed looks still run and secrets/mutating/uncertain commands keep existing protection unchanged.
  */
 export function otherEmployeeFolderShellLookRefusal(
@@ -239,7 +243,7 @@ export function otherEmployeeFolderShellLookRefusal(
     return null
   }
   const homeNorm = toPosixTrimmed(scope.launchDirectory!)
-  const botsRoot = /^(.*\/\.orca\/bots)\/[^/]+$/i.exec(homeNorm)?.[1]
+  const botsRoot = botsRootOfHomeRe().exec(homeNorm)?.[1]
   if (!botsRoot) {
     return null
   }

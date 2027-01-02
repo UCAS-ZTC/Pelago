@@ -1,4 +1,5 @@
 import type { DirEntry } from '../../../../../../shared/file-listing/directory-entry'
+import { PELAGO_DATA_DIR_NAMES } from '../../../../../../shared/app-lifecycle/pelago-data-places'
 import type { RuntimeClientTarget } from '../../../../../../shared/remote-runtime/host-catalog/runtime-client-target'
 import type { RuntimeFileOperationArgs } from '@/runtime/files/runtime-file-client-types'
 import { readRuntimeDirectory } from '@/runtime/files/reads/runtime-directory-read'
@@ -7,7 +8,8 @@ import { runtimePathExists } from '@/runtime/files/metadata/runtime-file-metadat
 import { basename, joinPath } from '../../../path'
 import { normalizeRelativePath } from '../../../../../../shared/file-access/cross-platform-path'
 
-const MARKDOWN_TEMPLATE_ROOT = '.orca/templates'
+// A project may come from before the folder's new name, or from another computer that still uses the old one.
+const MARKDOWN_TEMPLATE_ROOTS = PELAGO_DATA_DIR_NAMES.map((name) => `${name}/templates`)
 const MARKDOWN_TEMPLATE_MAX_DEPTH = 8
 const MARKDOWN_TEMPLATE_MAX_COUNT = 100
 
@@ -134,11 +136,28 @@ export async function listMarkdownDocumentTemplates(
   worktreePath: string
 ): Promise<MarkdownDocumentTemplate[]> {
   const templates: MarkdownDocumentTemplate[] = []
-  const rootPath = joinPath(worktreePath, MARKDOWN_TEMPLATE_ROOT)
+  for (const root of MARKDOWN_TEMPLATE_ROOTS) {
+    await collectTemplates(context, worktreePath, root, templates)
+  }
+  return templates.sort((a, b) => {
+    const nameCompare = a.name.localeCompare(b.name)
+    return nameCompare === 0
+      ? a.templateRelativePath.localeCompare(b.templateRelativePath)
+      : nameCompare
+  })
+}
+
+async function collectTemplates(
+  context: RuntimeFileOperationArgs,
+  worktreePath: string,
+  root: string,
+  templates: MarkdownDocumentTemplate[]
+): Promise<void> {
+  const rootPath = joinPath(worktreePath, root)
 
   // Missing template directories are normal; probe quietly to avoid optional-feature IPC errors.
   if (!(await runtimePathExists(context, rootPath))) {
-    return []
+    return
   }
 
   async function visitDirectory(
@@ -182,9 +201,7 @@ export async function listMarkdownDocumentTemplates(
       }
 
       const templateRelativePath = entryRelativePath
-      const rootRelativePath = normalizeRelativePath(
-        `${MARKDOWN_TEMPLATE_ROOT}/${templateRelativePath}`
-      )
+      const rootRelativePath = normalizeRelativePath(`${root}/${templateRelativePath}`)
       templates.push({
         id: rootRelativePath,
         name: titleFromName(entry.name),
@@ -197,13 +214,6 @@ export async function listMarkdownDocumentTemplates(
   }
 
   await visitDirectory(rootPath, '', 0)
-
-  return templates.sort((a, b) => {
-    const nameCompare = a.name.localeCompare(b.name)
-    return nameCompare === 0
-      ? a.templateRelativePath.localeCompare(b.templateRelativePath)
-      : nameCompare
-  })
 }
 
 export async function readMarkdownDocumentTemplateContent(

@@ -6343,6 +6343,11 @@
     }
   },
   "pelago": {
+    "dataPlaces": {
+      "markUnreadable": "無法讀取資料位置記錄檔案：\n{{path}}\n\n資料沒有變更。請重新啟動電腦，再開啟 Pelago。如果仍出現此提示，請從備份還原該檔案。",
+      "markMissing": "缺少資料位置記錄檔案：\n{{path}}\n\n資料沒有變更。請從資源回收筒或備份還原該檔案，再開啟 Pelago。",
+      "homeMissing": "資料已遷移到以下資料夾，但該資料夾不存在：\n{{path}}\n\n請從資源回收筒或備份還原該資料夾，再開啟 Pelago。"
+    },
     "keptSecret": {
       "password": "密碼",
       "key": "金鑰",
@@ -8109,6 +8114,7 @@
         "overviewSoul": "公司約定",
         "overviewSkills": "共享技能",
         "storagePath": "本機目錄",
+        "openFolderFailed": "無法開啟資料夾。",
         "charsShort": "{{count}} 字"
       },
       "tabVault": "工具和金鑰",

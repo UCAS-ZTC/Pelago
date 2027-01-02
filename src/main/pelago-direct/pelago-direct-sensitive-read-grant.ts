@@ -1,5 +1,6 @@
 // Scoped Gate-1 approval store & sensitive/protected path assertions for Pelago Direct path sandboxing.
 import { AsyncLocalStorage } from 'node:async_hooks'
+import { isPelagoDataDirName } from '../../shared/app-lifecycle/pelago-data-places'
 import { PathSandboxError, toDisplayRelPath } from './pelago-direct-path-primitives'
 import { type DirectReadScope, isPlainReadableFile } from './pelago-direct-plain-read'
 import {
@@ -10,7 +11,6 @@ import {
 const approvedSensitiveReadStore = new AsyncLocalStorage<ReadonlySet<string>>()
 const ALWAYS_PROTECTED_PATH_SEGMENTS = new Set([
   '.git',
-  '.orca',
   '.husky',
   '.githooks',
   '.gitattributes',
@@ -84,7 +84,7 @@ export function assertSensitiveReadAllowed(
   }
 }
 
-/** Blocks coding tool writes/deletes into `.orca`, `.git`, and git hook configuration directories. */
+/** Blocks coding tool writes/deletes into Pelago's data folders, `.git`, and git hook configuration directories. */
 export function assertNotProtectedBotToolsPath(
   realRoot: string,
   resolved: string,
@@ -92,13 +92,18 @@ export function assertNotProtectedBotToolsPath(
 ): void {
   for (const candidate of [resolved, realTarget]) {
     const relPosix = toDisplayRelPath(realRoot, candidate).toLowerCase()
-    if (relPosix === '.orca/bot-tools.json' || relPosix.startsWith('.orca/bot-tool-credentials')) {
+    const segments = relPosix.split('/').filter(Boolean)
+    const inDataDir = isPelagoDataDirName(segments[0] ?? '')
+    if (
+      inDataDir &&
+      (segments.slice(1).join('/') === 'bot-tools.json' ||
+        segments[1]?.startsWith('bot-tool-credentials') === true)
+    ) {
       throw new PathSandboxError(
         'Cannot modify protected Pelago MCP tool configuration files from coding tools.'
       )
     }
-    const segments = relPosix.split('/').filter(Boolean)
-    if (segments.includes('.orca')) {
+    if (segments.some(isPelagoDataDirName)) {
       throw new PathSandboxError(
         'Cannot modify protected Pelago configuration files from coding tools.'
       )

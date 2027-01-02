@@ -1,4 +1,4 @@
-// Typed renderer RPC client for ~/.orca/bots/_shared (global shared instructions, memory, skills, defaults).
+// Typed renderer RPC client for ~/.pelago/bots/_shared (global shared instructions, memory, skills, defaults).
 import { useEffect, useState } from 'react'
 import { i18n } from '@/i18n/i18n'
 import { botHostTarget, ownBotHost } from '@/lib/bot-hosts'

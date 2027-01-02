@@ -1,4 +1,4 @@
-// Durable, fail-closed host-scoped storage for `~/.orca/bots/_shared/model-catalog-overrides.json` and `model-policy.json`.
+// Durable, fail-closed host-scoped storage for `~/.pelago/bots/_shared/model-catalog-overrides.json` and `model-policy.json`.
 // All mutating RPC callers MUST enforce `ownerOnly` so bots can never reclassify expensive models as `economy`.
 import { mkdir, readFile, stat } from 'node:fs/promises'
 import { dirname, join } from 'node:path'

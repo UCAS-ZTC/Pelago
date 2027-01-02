@@ -2,6 +2,7 @@
 // model to a file tool instead; another engine has no such tool here, and its request can only be allowed or
 // refused. So the command itself is allowed to run, and is read far more strictly than a hint would need.
 import { posix } from 'node:path'
+import { folderInForcePattern } from '../data-places/folder-in-force-pattern'
 import type { PelagoWebAccessPolicy } from '../../shared/ztc-bots/pelago-web-access-policy'
 import {
   registeredProjectFolders,
@@ -253,11 +254,15 @@ export function shellLook(command: string, cwd: string | undefined, scope: LookS
   return seen
 }
 
+const dataRootOfHomeRe = folderInForcePattern(
+  (dir) => new RegExp(String.raw`^(.*\/${dir})\/bots\/[^/]+\/?$`, 'i')
+)
+
 /** A look at the place where Pelago keeps the company's data: other employees' homes, settings, chats. Nobody needs it
  *  for their work, and an owner asked about it could only guess. Null for any other command. */
 export function lookAtCompanyData(command: string, cwd: string | undefined, scope: LookScope): string | null {
   const home = scope.launchDirectory?.replaceAll('\\', '/') ?? ''
-  const root = /^(.*\/\.orca)\/bots\/[^/]+\/?$/i.exec(home)?.[1]
+  const root = dataRootOfHomeRe().exec(home)?.[1]
   if (!root) {
     return null
   }

@@ -2,13 +2,14 @@
 import { randomUUID } from 'node:crypto'
 import { mkdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
+import { employeeDataDir } from '../data-places/inner-data-dirs'
 import { runKeyedSerializedOperation } from '../../shared/concurrency/keyed-serialized-operations'
 import { redactSecretLike } from '../../shared/crash-reporting/crash-report-redaction'
 import { renameFileWithWindowsRetryAsync } from '../../shared/file-write/windows-retry-file-operations'
 import { fenceQuotedText, inlineUntrusted } from '../../shared/quoted-text-fence'
 import { InvalidArgumentError } from '../runtime/rpc/core'
 
-const RESCUE_RELATIVE_PATH = join('.orca', 'pelago-rescued-context.json')
+const RESCUE_FILE_NAME = 'pelago-rescued-context.json'
 export const MAX_PENDING_RESCUES = 3
 const MAX_GLOBAL_PENDING_RESCUES = 12
 const MAX_TOTAL_CHARS = 36_000
@@ -36,7 +37,7 @@ export type PendingRescuedContextRead = {
 }
 
 function rescueFilePath(folder: string): string {
-  return join(folder, RESCUE_RELATIVE_PATH)
+  return join(employeeDataDir(folder), RESCUE_FILE_NAME)
 }
 
 export function redactRescuedTokens(value: string): string {

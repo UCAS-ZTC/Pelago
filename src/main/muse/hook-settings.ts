@@ -1,6 +1,8 @@
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { readFile } from 'node:fs/promises'
+import { toCurrentPelagoPath } from '../data-places/data-places-in-force'
+import { REMOTE_HOST_DATA_DIR_NAME } from '../../shared/app-lifecycle/pelago-data-places'
 import {
   buildManagedCommandHook,
   type HookDefinition
@@ -56,13 +58,20 @@ export function getMuseManagedHooksPath(): string {
   return getSharedManagedScriptPath(MUSE_MANAGED_HOOKS_FILE_NAME)
 }
 
+/** Where the settings look for hooks. Ours from before a move comes back as the present one, so that it is
+ *  written new; anybody else's comes back unchanged. */
+export const getMuseHooksPointer = (config: Record<string, unknown>): string | undefined =>
+  typeof config.managed_hooks_path === 'string'
+    ? toCurrentPelagoPath(config.managed_hooks_path)
+    : undefined
+
 export function getMuseRemoteConfigPath(remoteHome: string): string {
   // SFTP does not expose remote XDG_CONFIG_HOME; use Muse's default path.
   return `${remoteHome.replace(/\/$/, '')}/.config/muse/settings.json`
 }
 
 export function getMuseRemoteManagedHooksPath(remoteHome: string): string {
-  return `${remoteHome.replace(/\/$/, '')}/.orca/agent-hooks/${MUSE_MANAGED_HOOKS_FILE_NAME}`
+  return `${remoteHome.replace(/\/$/, '')}/${REMOTE_HOST_DATA_DIR_NAME}/agent-hooks/${MUSE_MANAGED_HOOKS_FILE_NAME}`
 }
 
 export function getMuseManagedCommand(scriptPath: string): string {

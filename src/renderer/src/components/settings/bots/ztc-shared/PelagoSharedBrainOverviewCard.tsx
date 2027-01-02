@@ -1,7 +1,10 @@
 // Compact Knowledge Snapshot & local storage footer section for PelagoSharedBrainSideRail.
 import { BookOpen, Brain, FolderOpen, Layers, Sparkles } from 'lucide-react'
+import { toast } from 'sonner'
+import { Button } from '@/components/ui/button'
 import { useTranslate } from '@/i18n/use-translate'
 import { cn } from '@/lib/class-names'
+import { LOCAL_EXECUTION_HOST_ID } from '../../../../../../shared/execution-host/execution-host'
 import type { ZtcSharedHubTab } from '@/store/slices/ui/ui-slice-contract-core'
 
 export function PelagoSharedBrainOverviewCard({
@@ -12,6 +15,7 @@ export function PelagoSharedBrainOverviewCard({
   soulChars,
   sharedSkillCount,
   folder,
+  isLocalHost = false,
   onSelectTab
 }: {
   embedded?: boolean
@@ -21,9 +25,20 @@ export function PelagoSharedBrainOverviewCard({
   soulChars?: number
   sharedSkillCount: number
   folder?: string
+  /** The folder lies on this computer, so it can be opened here. */
+  isLocalHost?: boolean
   onSelectTab?: (tab: ZtcSharedHubTab) => void
 }): React.JSX.Element {
   const t = useTranslate()
+
+  const openFolder = async (path: string): Promise<void> => {
+    const result = await window.api.shell
+      .openInFileManager(path, LOCAL_EXECUTION_HOST_ID)
+      .catch(() => null)
+    if (!result?.ok) {
+      toast.error(t('pelago.shared.rail.openFolderFailed', 'Could not open the folder.'))
+    }
+  }
 
   const items: readonly {
     key: string
@@ -113,17 +128,28 @@ export function PelagoSharedBrainOverviewCard({
       </div>
 
       {folder ? (
-        <div className="space-y-1 border-t border-border/60 pt-2.5 pr-12">
-          <div className="flex items-center gap-1 text-3xs font-medium text-muted-foreground">
-            <FolderOpen className="size-3 shrink-0" aria-hidden />
-            <span>{t('pelago.shared.rail.storagePath', 'Local folder')}</span>
-          </div>
-          <p
-            title={folder}
-            className="truncate rounded-md bg-muted/40 px-2 py-1 font-mono text-3xs text-muted-foreground"
-          >
-            {folder}
-          </p>
+        <div className="border-t border-border/60 pt-2.5 pr-12">
+          {isLocalHost ? (
+            <Button
+              type="button"
+              size="xs"
+              variant="ghost"
+              data-pelago-shared-brain-open-folder=""
+              title={folder}
+              onClick={() => void openFolder(folder)}
+            >
+              <FolderOpen className="size-3" aria-hidden />
+              <span>{t('pelago.skills.openFolder', 'Open Folder')}</span>
+            </Button>
+          ) : (
+            <span
+              title={folder}
+              className="inline-flex items-center gap-1 text-3xs text-muted-foreground"
+            >
+              <FolderOpen className="size-3 shrink-0" aria-hidden />
+              <span>{t('pelago.shared.rail.storagePath', 'Local folder')}</span>
+            </span>
+          )}
         </div>
       ) : null}
     </section>

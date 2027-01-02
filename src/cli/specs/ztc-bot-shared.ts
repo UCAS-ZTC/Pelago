@@ -46,14 +46,14 @@ export const ZTC_BOT_SHARED_COMMAND_SPECS: CommandSpec[] = [
   },
   {
     path: ['bot', 'shared-memory', 'topic-read'],
-    summary: 'Read a shared memory topic file from ~/.orca/bots/_shared/memory/',
+    summary: 'Read a shared memory topic file from bots/_shared/memory/',
     usage: 'pelago bot shared-memory topic-read <name.md> [--json]',
     allowedFlags: [...GLOBAL_FLAGS, 'name'],
     positionalArgs: ['name']
   },
   {
     path: ['bot', 'shared-memory', 'topic-write'],
-    summary: 'Write a shared memory topic file in ~/.orca/bots/_shared/memory/',
+    summary: 'Write a shared memory topic file in bots/_shared/memory/',
     usage:
       'pelago bot shared-memory topic-write <name.md> (--text <content> | --text-file <path>) [--json]',
     allowedFlags: [...GLOBAL_FLAGS, 'name', 'text', 'text-file'],
@@ -61,7 +61,7 @@ export const ZTC_BOT_SHARED_COMMAND_SPECS: CommandSpec[] = [
   },
   {
     path: ['bot', 'shared-memory', 'topic-delete'],
-    summary: 'Delete a shared memory topic file from ~/.orca/bots/_shared/memory/',
+    summary: 'Delete a shared memory topic file from bots/_shared/memory/',
     usage: 'pelago bot shared-memory topic-delete <name.md> [--reason <why>] [--json]',
     allowedFlags: [...GLOBAL_FLAGS, 'name', 'reason'],
     positionalArgs: ['name']

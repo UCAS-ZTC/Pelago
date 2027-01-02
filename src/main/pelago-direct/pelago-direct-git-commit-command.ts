@@ -1,11 +1,14 @@
 // Strict positive-allowlist parser & direct zero-shell argv builder for safe local-branch `git commit` commands.
+import { isPelagoDataDirName } from '../../shared/app-lifecycle/pelago-data-places'
 import { tokenizeStrictSingleCommand } from './pelago-direct-command-tokenizer'
 import type { GovernedParsedToken } from './pelago-direct-worker-command'
 
 // Rejects control/BiDi chars, wildcards, shell metacharacters, `:` (git pathspec/drive), `@` (PowerShell splat),
 // while safely allowing Unicode (e.g. Chinese) relative file paths.
 const UNSAFE_REL_PATH_CHAR_RE = /[\p{Cc}\p{Cf}<>|&;$`"'*?{}():@]/u
-const PROTECTED_SEGMENT_RE = /^(?:\.git|\.orca|\.env(?:\..+)?)$/i
+const PROTECTED_SEGMENT_RE = /^(?:\.git|\.env(?:\..+)?)$/i
+const isProtectedSegment = (seg: string): boolean =>
+  PROTECTED_SEGMENT_RE.test(seg) || isPelagoDataDirName(seg)
 const SAFE_GIT_ADD_FLAGS = new Set(['-A', '--all', '-u', '--update'])
 const SAFE_GIT_COMMIT_BOOL_FLAGS = new Set([
   '-a',
@@ -51,7 +54,7 @@ export function isSafeGitRelativePathToken(tok: GovernedParsedToken): boolean {
   for (const seg of segments) {
     // Strip Windows NTFS trailing dots/spaces before checking reserved/protected names.
     const ntfsNorm = seg.replace(/[. ]+$/g, '')
-    if (seg === '..' || ntfsNorm === '..' || PROTECTED_SEGMENT_RE.test(seg) || PROTECTED_SEGMENT_RE.test(ntfsNorm)) {
+    if (seg === '..' || ntfsNorm === '..' || isProtectedSegment(seg) || isProtectedSegment(ntfsNorm)) {
       return false
     }
   }

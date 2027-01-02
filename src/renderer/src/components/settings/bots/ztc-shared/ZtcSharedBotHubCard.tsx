@@ -1,4 +1,4 @@
-// Unified Shared Bot Hub (~/.orca/bots/_shared): frameless 2-col knowledge OS in Pelago Company Desk.
+// Unified Shared Bot Hub (~/.pelago/bots/_shared): frameless 2-col knowledge OS in Pelago Company Desk.
 import React, { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Loader2 } from 'lucide-react'
 import { lazyWithPreload } from '@/app-shell/startup/lazy-with-retry'
