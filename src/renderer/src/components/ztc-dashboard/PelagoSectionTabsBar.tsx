@@ -1,61 +1,66 @@
-// Team domain 3-tab navigation bar (Org & Governance / Shared Brain / Playbooks & Templates).
-import { Compass, GitBranch, Layers } from 'lucide-react'
+// The entrances about people, rules, models and tools, for a page that is shown without the left rail (Zen Focus).
+import { BookOpen, GitBranch, Layers } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { useTranslate } from '@/i18n/use-translate'
+import {
+  goToPelagoPlace,
+  pelagoGroupName,
+  pelagoGroupOf,
+  useCurrentPelagoPlace
+} from '@/pelago-shell/pelago-page-places'
 import type { ZtcDashboardSection } from '@/store/slices/ui/ui-slice-contract-core'
 
 export function PelagoSectionTabsBar({
   section,
   needsActionCount,
-  onSelectSection
+  onOpenOrg
 }: {
   section: ZtcDashboardSection
   needsActionCount: number
-  onSelectSection: (section: ZtcDashboardSection) => void
+  onOpenOrg: () => void
 }): React.JSX.Element {
   const t = useTranslate()
+  const group = pelagoGroupOf(useCurrentPelagoPlace())
+  const isOrg = section === 'org'
   return (
     <div className="flex w-max flex-nowrap items-center gap-1">
       <Button
         size="toolbar"
-        aria-current={section === 'org' ? 'page' : undefined}
-        variant={section === 'org' ? 'secondary' : 'ghost'}
-        onClick={() => onSelectSection('org')}
+        aria-current={isOrg ? 'page' : undefined}
+        variant={isOrg ? 'secondary' : 'ghost'}
+        onClick={onOpenOrg}
       >
         <GitBranch className="size-3.5" aria-hidden />
-        <span>{t('ztc.commandCenter.tabs.org', 'Organization')}</span>
+        <span>{t('pelago.nav.organization', 'Organization')}</span>
         {needsActionCount > 0 ? (
           <Badge
             variant="default"
-            aria-label={t(
-              'pelago.briefing.needsActionCount',
-              'Needs your action: {{count}}',
-              { count: needsActionCount }
-            )}
+            aria-label={t('pelago.briefing.needsActionCount', 'Needs your action: {{count}}', {
+              count: needsActionCount
+            })}
           >
             {needsActionCount}
           </Badge>
         ) : null}
       </Button>
-      <Button
-        size="toolbar"
-        aria-current={section === 'shared' ? 'page' : undefined}
-        variant={section === 'shared' ? 'secondary' : 'ghost'}
-        onClick={() => onSelectSection('shared')}
-      >
-        <Layers className="size-3.5" aria-hidden />
-        <span>{t('ztc.commandCenter.tabs.shared', 'Shared Hub')}</span>
-      </Button>
-      <Button
-        size="toolbar"
-        aria-current={section === 'guide' ? 'page' : undefined}
-        variant={section === 'guide' ? 'secondary' : 'ghost'}
-        onClick={() => onSelectSection('guide')}
-      >
-        <Compass className="size-3.5" aria-hidden />
-        <span>{t('ztc.commandCenter.tabs.guide', 'Playbooks')}</span>
-      </Button>
+      {(
+        [
+          ['policies', BookOpen, 'policies'],
+          ['models-tools', Layers, 'models']
+        ] as const
+      ).map(([id, Icon, first]) => (
+        <Button
+          key={id}
+          size="toolbar"
+          aria-current={group === id ? 'page' : undefined}
+          variant={group === id ? 'secondary' : 'ghost'}
+          onClick={() => goToPelagoPlace(first)}
+        >
+          <Icon className="size-3.5" aria-hidden />
+          <span>{pelagoGroupName(id, t)}</span>
+        </Button>
+      ))}
     </div>
   )
 }

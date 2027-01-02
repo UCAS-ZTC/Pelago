@@ -233,7 +233,7 @@ export function buildZtcEventPresets(
         name: t('ztc.events.editor.route.presetWebhookName', 'Update a card with data from another program'),
         description: t(
           'ztc.events.editor.route.presetWebhookDesc',
-          'When a script or program on your computer sends data, a Home card is created or updated at no model cost. Turn on receiving below first.'
+          'When a script or program on your computer sends data, a Home card is created or updated, at no model cost. Turn on receiving in Settings → Advanced first.'
         ),
         eventTypes: ['local.webhook', 'local.webhook.*'],
         matchMode: 'all',

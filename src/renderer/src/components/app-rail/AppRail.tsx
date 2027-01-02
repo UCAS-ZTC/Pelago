@@ -75,7 +75,7 @@ export function AppRail({
     activeView === 'artifacts'
   const hubActive =
     (activeView === 'ztc-dashboard' &&
-      (ztcSection === 'events' || ztcSection === 'integrations')) ||
+      ztcSection === 'events') ||
     activeView === 'automations' ||
     activeView === 'skills' ||
     activeView === 'plugins'
@@ -206,7 +206,7 @@ export function AppRail({
             />
           </RailItem>
 
-          <RailItem tooltip={t('ztc.rail.teamFull', 'Bot Team, Org & Shared Brain')}>
+          <RailItem tooltip={t('ztc.rail.teamFull', 'Employees, organization, policies and knowledge')}>
             <AppRailButton
               itemId="pelago-team"
               icon={
@@ -216,7 +216,7 @@ export function AppRail({
                   aria-hidden
                 />
               }
-              label={t('ztc.rail.teamFull', 'Bot Team, Org & Shared Brain')}
+              label={t('ztc.rail.teamFull', 'Employees, organization, policies and knowledge')}
               shortLabel={t('ztc.rail.team', 'Team')}
               badgeCount={attention.homeNeedsYou}
               active={teamActive}

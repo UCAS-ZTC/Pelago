@@ -1,6 +1,5 @@
 import { cancelSettingsListReveal } from '../section-layout/settings-list-scroll'
 import { resolveGeneralSubPage } from '../general/general-sub-pages'
-import { runtimeTargetEnvironmentId } from '@/runtime/rpc/targets/runtime-client-target'
 import { useEffect } from 'react'
 import { ORCA_AUTOMATIC_UPDATE_PREPARE_EVENT } from '../../../../../shared/updater/updater-renderer-events'
 import { toast } from 'sonner'
@@ -28,6 +27,7 @@ import {
   cancelPendingSettingsTargetFocus,
   holdSettingsTargetFocusRequest
 } from '../navigation/settings-target-focus'
+import { isFormerSettingsPane, openPageOfFormerSettings } from '../navigation/open-whole-page'
 import { resolveCloudSafeSettingsTarget } from '../navigation/pelago-cloud-compat-settings-quarantine'
 
 function isSettingsShortcutBlocked(event: KeyboardEvent): boolean {
@@ -47,9 +47,7 @@ export function useSettingsPageEffects(
     activeSectionId,
     setActiveSectionId,
     setGeneralSubPage,
-    setMcpServerSubPage,
     setSettingsSearchQuery,
-    settingsHostScope,
     clearSettingsTarget,
     fetchKeybindings,
     fetchSettings,
@@ -88,14 +86,6 @@ export function useSettingsPageEffects(
       setGeneralSubPage(null)
     }
   }, [activeSectionId, setGeneralSubPage])
-
-  // A server's page is one host's; another host or section goes back to the list.
-  const settingsHostKey = runtimeTargetEnvironmentId(settingsHostScope.target)
-  useEffect(() => {
-    setMcpServerSubPage((page) =>
-      page && activeSectionId === 'mcp-servers' && page.host === settingsHostKey ? page : null
-    )
-  }, [activeSectionId, settingsHostKey, setMcpServerSubPage])
 
   useEffect(() => {
     fetchSettings()
@@ -204,6 +194,12 @@ export function useSettingsPageEffects(
     if (!settings || !settingsNavigationTarget) {
       return
     }
+    // A link into a part that has moved out of Settings; clearing it first keeps it from being followed twice.
+    if (isFormerSettingsPane(settingsNavigationTarget.pane)) {
+      clearSettingsTarget()
+      openPageOfFormerSettings(settingsNavigationTarget)
+      return
+    }
 
     const rawPaneSectionId = getSettingsSectionId(
       settingsNavigationTarget.pane,
@@ -234,28 +230,13 @@ export function useSettingsPageEffects(
     if (target.pane === 'general') {
       setGeneralSubPage(resolveGeneralSubPage(target.sectionId))
     }
-    if (target.pane === 'mcp-servers') {
-      const serverId = target.sectionId
-      const host = target.hostScope ?? settingsHostScope.target
-      setMcpServerSubPage(
-        serverId
-          ? {
-              id: serverId,
-              title: translate('settings.mcpServers.serverFallbackTitle', 'MCP server'),
-              host: runtimeTargetEnvironmentId(host)
-            }
-          : null
-      )
-    }
     cancelSettingsListReveal()
     consumeSettingsNavigation(target)
     // A newer navigation supersedes any focus an earlier deep link is still waiting to give.
     cancelPendingSettingsTargetFocus({ pendingFocusTargetRef, pendingFocusWatchRef })
     pendingNavSectionRef.current = paneSectionId
     pendingScrollTargetRef.current =
-      target.pane === 'bots' || target.pane === 'mcp-servers'
-        ? paneSectionId
-        : (target.sectionId ?? paneSectionId)
+      target.pane === 'bots' ? paneSectionId : (target.sectionId ?? paneSectionId)
     if (target.focusFirstControl && target.sectionId) {
       holdSettingsTargetFocusRequest(
         { pendingFocusTargetRef, pendingFocusWatchRef },
@@ -308,9 +289,7 @@ export function useSettingsPageEffects(
     consumeSettingsNavigation,
     setActiveSectionId,
     setGeneralSubPage,
-    setMcpServerSubPage,
     setSettingsSearchQuery,
-    settingsHostScope.target,
     setSettingsProjectHostSelection,
     setSshHostAddIntentSignal,
     settings,

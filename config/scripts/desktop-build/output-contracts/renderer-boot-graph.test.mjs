@@ -134,7 +134,7 @@ describe('R1-07 renderer boot graph contracts & static split invariants', () => 
       'PelagoOrgPanel',
       'PelagoPipelinesPanel',
       'ZtcEventsPanel',
-      'PelagoHubIntegrationsPanel',
+      'PelagoImBridgePanel',
       'ZtcSharedBotHubCard',
       'PelagoPlaybookGuideTab',
       'PelagoHomeBentoView',
@@ -145,20 +145,12 @@ describe('R1-07 renderer boot graph contracts & static split invariants', () => 
       )
     }
 
-    const integrationsSrc = read(
-      'src/renderer/src/components/ztc-dashboard/PelagoHubIntegrationsPanel.tsx'
+    const advancedSrc = read(
+      'src/renderer/src/components/settings/advanced/PelagoOutsideConnections.tsx'
     )
-    for (const forbidden of [
-      'PelagoA2aPanel',
-      'PelagoImBridgePanel',
-      'IntegrationsPane',
-      'McpServersSettings'
-    ]) {
-      expect(
-        integrationsSrc,
-        `PelagoHubIntegrationsPanel must not statically import ${forbidden}`
-      ).not.toMatch(staticImportRe(forbidden))
-    }
+    expect(advancedSrc, 'Other teams must load once they are asked for').not.toMatch(
+      staticImportRe('PelagoA2aPanel')
+    )
 
     const sharedHubSrc = read(
       'src/renderer/src/components/settings/bots/ztc-shared/ZtcSharedBotHubCard.tsx'

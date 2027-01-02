@@ -43,7 +43,6 @@ import {
 import { buildWorkflowSettingsSections } from './settings-navigation-workflow-sections'
 import { useWindowsTerminalCapabilityOwnerKey } from '../../../runtime/hosts/capabilities/useWindowsTerminalCapabilityOwnerKey'
 import { useUiLanguageRevision } from '@/i18n/use-ui-language-revision'
-import { useMcpServersAvailable } from './use-mcp-servers-available'
 import {
   getOptInOnlyExperimentVisibility,
   type OptInOnlyExperimentVisibility
@@ -52,7 +51,6 @@ import { isDashboardToggleShortcutVisible } from '../shortcuts/shortcuts-search'
 import { isOrcaAccountSelfDeleteAvailable } from '../../../../../shared/orca-profiles/account-deletion'
 import { isFloatingWorkspaceInSettings } from '../../../../../shared/settings/floating-workspace-cohort'
 import { selectFloatingWorkspaceShortcutsActive } from '../../../store/slices/keybindings/floating-workspace-shortcuts-selector'
-import type { RuntimeClientTarget } from '../../../../../shared/remote-runtime/host-catalog/runtime-client-target'
 import { useTranslate, type Translate } from '@/i18n/use-translate'
 import type { SettingsNavSection } from '@/components/settings/navigation/settings-navigation-types'
 import type { Repo } from '../../../../../shared/repository/repo-types'
@@ -91,7 +89,6 @@ export function buildSettingsNavigationMetadata(
     showTerminalAttentionExperiment = false,
     isLinearConnected = false,
     accountSelfDeleteAvailable = false,
-    mcpServersAvailable = false,
     pelagoEnabledExternalAgents = [],
     pelagoCloudCompatEnabled = false,
     dashboardToggleShortcutVisible = showAgentDashboardExperiment,
@@ -137,7 +134,6 @@ export function buildSettingsNavigationMetadata(
     },
     isLinearConnected,
     accountSelfDeleteAvailable,
-    mcpServersAvailable,
     pelagoEnabledExternalAgents,
     pelagoCloudCompatEnabled,
     dashboardToggleShortcutVisible,
@@ -162,10 +158,8 @@ export function buildSettingsNavigationMetadata(
 
 const NO_SETTINGS_NAV_SECTIONS: SettingsNavSection[] = []
 
-/** `pickedHost`: Settings' own host picker, which can show MCP servers on a host the default isn't.
- *  `optInOnlyExperimentRows`: the Settings page's per-visit rows; elsewhere the live settings decide. */
+/** `optInOnlyExperimentRows`: the Settings page's per-visit rows; elsewhere the live settings decide. */
 export function useSettingsNavigationMetadata(
-  pickedHost?: RuntimeClientTarget,
   enabled = true,
   optInOnlyExperimentRows?: OptInOnlyExperimentVisibility
 ): SettingsNavSection[] {
@@ -212,10 +206,6 @@ export function useSettingsNavigationMetadata(
   )
   // Why: navigation is shared with the palette, which has no host picker.
   const runtimeTarget = defaultScopeHost(settings)
-  const mcpServersAvailable = useMcpServersAvailable(
-    isWebClient ? { kind: 'local' } : runtimeTarget,
-    isWebClient ? undefined : pickedHost
-  )
   const capabilityLoadTarget = isWebClient ? { kind: 'local' as const } : runtimeTarget
   const windowsTerminalCapabilities = useWindowsTerminalCapabilities(
     isWindows || isWebClient || runtimeTarget.kind === 'environment',
@@ -256,7 +246,6 @@ export function useSettingsNavigationMetadata(
               showTerminalAttentionExperiment: optInOnlyExperiments.terminalAttention,
               isLinearConnected,
               accountSelfDeleteAvailable,
-              mcpServersAvailable,
               pelagoEnabledExternalAgents: settings?.pelagoEnabledExternalAgents,
               pelagoCloudCompatEnabled,
               dashboardToggleShortcutVisible,
@@ -291,7 +280,6 @@ export function useSettingsNavigationMetadata(
       optInOnlyExperiments.terminalAttention,
       isLinearConnected,
       accountSelfDeleteAvailable,
-      mcpServersAvailable,
       settings?.pelagoEnabledExternalAgents,
       pelagoCloudCompatEnabled,
       dashboardToggleShortcutVisible,

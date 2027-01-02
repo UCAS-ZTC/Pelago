@@ -63,7 +63,7 @@ function classifyCreateError(error: unknown): CreateHostedReviewResult {
       ok: false,
       code: 'auth_required',
       error:
-        'Create PR failed: Gitea is not authenticated. Next step: set PELAGO_GITEA_TOKEN (or ORCA_GITEA_TOKEN) and configure your Gitea server URL in Settings > Integrations (or set PELAGO_GITEA_API_BASE_URL).',
+        'Create PR failed: Gitea is not authenticated. Next step: set PELAGO_GITEA_TOKEN (or ORCA_GITEA_TOKEN) and configure your Gitea server URL in Models & Tools > Tools (or set PELAGO_GITEA_API_BASE_URL).',
       reason: 'auth_required'
     }
   }

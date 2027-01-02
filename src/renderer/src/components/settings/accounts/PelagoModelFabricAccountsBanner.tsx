@@ -38,7 +38,7 @@ export function PelagoModelFabricAccountsBanner({
             <p className="text-xs leading-relaxed text-muted-foreground">
               {t(
                 'pelago.accounts.modelFabricDesc',
-                'Manage API keys, custom addresses, local Ollama models, and backup model groups for DeepSeek, OpenAI, Anthropic, Gemini, MiniMax, and Qwen in Shared Brain → Model Routing Center.'
+                'Manage API keys, custom addresses, local Ollama models, and backup model groups for DeepSeek, OpenAI, Anthropic, Gemini, MiniMax, and Qwen in Models & Tools → Models.'
               )}
             </p>
           </div>

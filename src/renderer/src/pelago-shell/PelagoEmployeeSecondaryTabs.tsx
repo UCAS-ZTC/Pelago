@@ -17,6 +17,7 @@ import { useTranslate } from '@/i18n/use-translate'
 import { selectFolderWorkspaceOnHost } from '@/store/folder-workspaces/folder-workspace-record-index'
 import { useAppStore } from '@/store/index'
 import type { PelagoOrgRpcTarget } from '@/components/pelago-org/pelago-org-client'
+import { showPelagoPlace } from './pelago-page-places'
 import type { Bot } from '../../../shared/bot-types'
 import { LOCAL_EXECUTION_HOST_ID } from '../../../shared/execution-host/execution-host'
 import { PelagoEmployeeDeliverablesSection } from './PelagoEmployeeDeliverablesSection'
@@ -49,7 +50,7 @@ export function PelagoEmployeeMemoryTab({
             <p className="text-2xs text-muted-foreground">
               {t(
                 'pelago.desk.noCharterYet',
-                'No custom SOUL.md summary yet. Give instructions in chat or add a charter in Shared Brain.'
+                'No job description yet. Tell the employee in the chat what to do, or write it in Employee settings.'
               )}
             </p>
           )}
@@ -66,12 +67,12 @@ export function PelagoEmployeeMemoryTab({
             {departmentName
               ? t(
                   'pelago.desk.memoryScopeDept',
-                  'Inherits company-wide conventions and {{dept}} shared memory automatically across sessions.',
+                  'Follows the company policies and remembers the shared memory of {{dept}} in every chat.',
                   { dept: departmentName }
                 )
               : t(
                   'pelago.desk.memoryScopeCompany',
-                  'Inherits company-wide conventions and shared memory automatically across sessions.'
+                  'Follows the company policies and remembers the shared memory in every chat.'
                 )}
           </p>
           <div className="flex flex-wrap gap-1.5">
@@ -80,28 +81,22 @@ export function PelagoEmployeeMemoryTab({
               size="xs"
               variant="outline"
               onClick={() =>
-                onJump((s) => {
-                  s.setZtcSharedHubTab('memory')
-                  s.openZtcDashboardPage('shared')
-                })
+                onJump(() => showPelagoPlace('memory'))
               }
             >
               <Brain className="size-3" aria-hidden />
-              <span>{t('pelago.nav.sharedBrain', 'Shared Brain')}</span>
+              <span>{t('pelago.page.memory', 'Memory')}</span>
             </Button>
             <Button
               type="button"
               size="xs"
               variant="ghost"
               onClick={() =>
-                onJump((s) => {
-                  s.setZtcSharedHubTab('instructions')
-                  s.openZtcDashboardPage('shared')
-                })
+                onJump(() => showPelagoPlace('policies'))
               }
             >
               <BookOpen className="size-3" aria-hidden />
-              <span>{t('pelago.desk.sharedInstructions', 'Instructions')}</span>
+              <span>{t('pelago.page.companyPolicies', 'Company policies')}</span>
             </Button>
             <Button
               type="button"

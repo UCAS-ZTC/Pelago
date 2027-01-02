@@ -13,7 +13,6 @@ import {
 import { PelagoStatusBarModeSetting } from '@/pelago-shell/PelagoAppearanceShellControls'
 import { getPelagoExperienceModeQuickActions } from '@/components/cmd-j/pelago-experience-mode-quick-actions'
 import { AppRail } from '@/components/app-rail/AppRail'
-import { PelagoDomainSubBar } from '@/components/app-rail/PelagoDomainSubBar'
 import {
   createAppCommandHandlers,
   type AppShortcutState
@@ -300,28 +299,13 @@ describe('W2-A [二.9] Render-time cloud quarantine, descriptions, quota copy, e
     expect(screen.getByText('Shared Codex servers')).toBeTruthy()
   })
 
-  it('omits & Plugins from Hub rail label and domain sub-bar when Cloud Compat is off and strips help@stably.ai', () => {
-    const { rerender } = render(
+  it('omits & Plugins from the Hub label when Cloud Compat is off and strips help@stably.ai', () => {
+    render(
       <TooltipProvider>
         <AppRail listVisible={false} />
-        <PelagoDomainSubBar />
       </TooltipProvider>
     )
-    expect(
-      screen.getByRole('navigation', { name: 'Hub — Automation, Events & Skills' })
-    ).toBeTruthy()
     expect(document.body.innerHTML).not.toContain('& Plugins')
-
-    useAppStore.setState({ settings: makeSettings({ pelagoCloudCompatEnabled: true }) })
-    rerender(
-      <TooltipProvider>
-        <AppRail listVisible={false} />
-        <PelagoDomainSubBar />
-      </TooltipProvider>
-    )
-    expect(
-      screen.getByRole('navigation', { name: 'Hub — Automation, Events, Skills & Plugins' })
-    ).toBeTruthy()
 
     cleanup()
     render(

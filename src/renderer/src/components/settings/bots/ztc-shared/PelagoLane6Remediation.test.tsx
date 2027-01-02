@@ -221,17 +221,17 @@ describe('Lane 6 remediation guarantees', () => {
       sharedSkills: []
     }
     mocks.readZtcSharedHub.mockResolvedValue(hub)
-    const first = render(<ZtcSharedBotHubCard defaultTab="instructions" />)
+    const first = render(<ZtcSharedBotHubCard activeTab="instructions" />)
     fireEvent.change(await screen.findByDisplayValue('Original'), {
       target: { value: '未保存的章程' }
     })
     first.unmount()
     mocks.readZtcSharedHub.mockResolvedValue({ ...hub, soul: 'External', soulSignature: 'v2' })
-    const second = render(<ZtcSharedBotHubCard defaultTab="instructions" />)
+    const second = render(<ZtcSharedBotHubCard activeTab="instructions" />)
     expect(await screen.findByDisplayValue('未保存的章程')).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: /Reload disk version/i }))
     second.unmount()
-    render(<ZtcSharedBotHubCard defaultTab="instructions" />)
+    render(<ZtcSharedBotHubCard activeTab="instructions" />)
     expect(await screen.findByDisplayValue('External')).toBeTruthy()
   })
 
@@ -303,7 +303,7 @@ describe('Lane 6 remediation guarantees', () => {
         soulSignature: 'sig-4'
       })
 
-    const { container } = render(<ZtcSharedBotHubCard defaultTab="instructions" />)
+    const { container } = render(<ZtcSharedBotHubCard activeTab="instructions" />)
     const textarea = (await screen.findByRole('textbox')) as HTMLTextAreaElement
     expect(textarea.value).toBe('# Disk v1')
 

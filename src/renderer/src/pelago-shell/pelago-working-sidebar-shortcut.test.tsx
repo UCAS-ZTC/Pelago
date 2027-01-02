@@ -105,7 +105,7 @@ function renderSidebar() {
 }
 
 describe('Working sidebar keyboard shortcut parity', () => {
-  it('opens the employee busy chat for both mouse click and Ctrl+7 shortcut, while roster Ctrl+8 opens the main chat', () => {
+  it('opens the employee busy chat for both mouse click and Ctrl+6 shortcut, while roster Ctrl+7 opens the main chat', () => {
     const { container } = renderSidebar()
     const workingRow = container.querySelector('[data-pelago-working-row="bot-analyst"]')
     expect(workingRow).toBeTruthy()
@@ -118,9 +118,9 @@ describe('Working sidebar keyboard shortcut parity', () => {
 
     vi.clearAllMocks()
 
-    // Keyboard shortcut Ctrl+7 targets the same Working row (right after 6 primary nav items).
+    // Keyboard shortcut Ctrl+6 targets the same Working row (right after the five entrances).
     act(() => {
-      window.dispatchEvent(new KeyboardEvent('keydown', { key: '7', ctrlKey: true }))
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: '6', ctrlKey: true }))
     })
     expect(mocks.openBotChatTab).toHaveBeenCalledTimes(1)
     expect(mocks.openBotChatTab).toHaveBeenCalledWith(BOT, BUSY_SESSION)
@@ -128,16 +128,16 @@ describe('Working sidebar keyboard shortcut parity', () => {
 
     vi.clearAllMocks()
 
-    // Keyboard shortcut Ctrl+8 targets the regular roster row for the same employee -> main chat.
+    // Keyboard shortcut Ctrl+7 targets the regular roster row for the same employee -> main chat.
     act(() => {
-      window.dispatchEvent(new KeyboardEvent('keydown', { key: '8', ctrlKey: true }))
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: '7', ctrlKey: true }))
     })
     expect(mocks.openBotHomeTab).toHaveBeenCalledTimes(1)
     expect(mocks.openBotHomeTab).toHaveBeenCalledWith(BOT)
     expect(mocks.openBotChatTab).not.toHaveBeenCalled()
   })
 
-  it('opens the main chat for both mouse click and Ctrl+7 when the main chat itself is working', () => {
+  it('opens the main chat for both mouse click and Ctrl+6 when the main chat itself is working', () => {
     const now = Date.now()
     useAppStore.setState((state) => ({
       agentStatusByPaneKey: state.agentStatusByPaneKey.replace([
@@ -167,8 +167,59 @@ describe('Working sidebar keyboard shortcut parity', () => {
 
     vi.clearAllMocks()
     act(() => {
-      window.dispatchEvent(new KeyboardEvent('keydown', { key: '7', ctrlKey: true }))
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: '6', ctrlKey: true }))
     })
     expect(mocks.openBotChatTab).toHaveBeenCalledWith(BOT, HOME_SESSION)
+  })
+})
+
+describe('the entrances of the left rail', () => {
+  const entrances = (): string[] =>
+    [...document.querySelectorAll<HTMLElement>('[data-pelago-nav]')].map(
+      (button) => button.querySelector('span')!.textContent!
+    )
+  const where = () => {
+    const { activeView, ztcDashboardSection, ztcSharedHubTab } = useAppStore.getState()
+    return [activeView, ztcDashboardSection, ztcSharedHubTab]
+  }
+  const press = async (key: string): Promise<void> => {
+    await act(async () => {
+      window.dispatchEvent(new KeyboardEvent('keydown', { key, ctrlKey: true }))
+    })
+  }
+  const FIVE = ['Briefing', 'Organization', 'Policies & Knowledge', 'Automations', 'Models & Tools']
+
+  it('are five while there is no project; the home folder is none', () => {
+    useAppStore.setState({ repos: [{ id: 'home', displayName: '~', path: '/home/mei' }] as never })
+    renderSidebar()
+    expect(entrances()).toEqual(FIVE)
+  })
+
+  it('have the projects last, so that the first project does not move the others', () => {
+    useAppStore.setState({
+      repos: [
+        { id: 'home', displayName: '~', path: '/home/mei' },
+        { id: 'shop', displayName: 'shop', path: '/work/shop' }
+      ] as never
+    })
+    renderSidebar()
+    expect(entrances()).toEqual([...FIVE, 'Projects'])
+    expect(document.querySelector('[data-pelago-nav="projects"]')!.textContent).toContain('1')
+  })
+
+  it('open by Ctrl+1 to 5 in their order', async () => {
+    renderSidebar()
+    await press('3')
+    expect(where()).toEqual(['ztc-dashboard', 'shared', 'memory'])
+    await press('5')
+    expect(where()).toEqual(['ztc-dashboard', 'shared', 'models'])
+    await press('3')
+    expect(where()).toEqual(['ztc-dashboard', 'shared', 'instructions'])
+    await press('2')
+    expect(where()[1]).toBe('org')
+    await press('4')
+    expect(where()[0]).toBe('automations')
+    await press('1')
+    expect(where().slice(0, 2)).toEqual(['ztc-dashboard', 'cards'])
   })
 })

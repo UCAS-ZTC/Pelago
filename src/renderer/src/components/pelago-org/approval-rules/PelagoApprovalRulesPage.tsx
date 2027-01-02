@@ -1,4 +1,4 @@
-// "Approval rules" in Shared Brain: how employees ask for approval, who approves, and what was allowed for good.
+// "Approval rules" in Policies & Knowledge: how employees ask for approval, who approves, and what was allowed for good.
 import { useEffect, useState } from 'react'
 import { AlertCircle, Loader2, RefreshCw } from 'lucide-react'
 import { Button } from '@/components/ui/button'

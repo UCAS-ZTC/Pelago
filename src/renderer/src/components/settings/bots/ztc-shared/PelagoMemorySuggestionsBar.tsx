@@ -234,11 +234,10 @@ export function PelagoMemorySuggestionsBar({
   return (
     <div
       data-pelago-memory-suggestions-bar=""
-      className="flex min-w-0 flex-col gap-2.5 rounded-xl border border-border bg-card/80 p-3 shadow-xs"
+      className="flex min-w-0 flex-col gap-3 rounded-xl border border-border bg-card px-5 py-4 pelago-surface-card"
     >
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="flex min-w-0 flex-1 basis-60 items-start gap-2">
-          <Sparkles className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden />
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-1.5 text-xs font-semibold text-foreground">
               <span>

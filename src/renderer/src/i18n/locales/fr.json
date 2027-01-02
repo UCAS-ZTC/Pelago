@@ -1813,7 +1813,6 @@
       },
       "empty": {
         "copied": "{{count}} serveurs copiés depuis {{host}}",
-        "title": "Aucun serveur MCP sur {{host}}",
         "copyFrom": "Copier depuis {{host}}"
       },
       "addServer": "Ajouter un serveur",
@@ -1825,7 +1824,6 @@
         "saved": "{{name}} enregistré",
         "sharedOn": "{{name}} partage un seul processus",
         "sharedOff": "{{name}} s'exécute une fois par session",
-        "signedOut": "Déconnecté de {{name}}",
         "removed": "{{name}} supprimé",
         "workspaces": "{{name}} : {{workspaces}}",
         "added": "{{name}} ajouté",
@@ -1890,16 +1888,8 @@
         "unreachable": "Impossible de joindre {{host}}"
       },
       "signIn": "Se connecter",
-      "signInActions": "Actions de connexion",
       "signInAgain": "Se reconnecter",
       "signOut": "Se déconnecter",
-      "loading": "Lecture des serveurs MCP…",
-      "remove": {
-        "title": "Supprimer {{name}} ?",
-        "line": "Les nouvelles sessions sur {{host}} ne l'auront plus. Ses valeurs enregistrées et sa connexion sont supprimées.",
-        "confirm": "Supprimer",
-        "button": "Supprimer le serveur"
-      },
       "found": {
         "onlyIn": "{{agents}} · {{projects}} uniquement",
         "move": "Déplacer vers Orca",
@@ -1908,7 +1898,6 @@
         "open": "Ouvrir",
         "copied": "{{name}} copié vers Orca",
         "title": "Dans vos agents",
-        "summary": "{{count}} serveurs trouvés dans {{agents}}",
         "moveAll": "Tout déplacer vers Orca"
       },
       "signedInToast": "Connecté à {{name}}",
@@ -1940,11 +1929,6 @@
         "allLine": "Orca les retire des paramètres de {{agents}} et en conserve une sauvegarde.",
         "confirm": "Déplacer"
       },
-      "yours": "Les vôtres",
-      "fromPlugins": "Issus des plugins",
-      "unsupported": "Les serveurs MCP ne sont pas disponibles sur {{host}}.",
-      "title": "Serveurs MCP",
-      "description": "Serveurs que vos agents peuvent utiliser. Les modifications s'appliquent aux nouvelles sessions.",
       "repo": {
         "on": "Activé dans ce dépôt",
         "add": "Ajouter un serveur pour ce dépôt",
@@ -3256,8 +3240,6 @@
         "85f4fd7710": "Sources de tâches",
         "ab4b21b58e": "Nommage des branches, refs de base et Git AI Author.",
         "09607cb0fe": "Git & gestion de code source",
-        "33a5e1d597": "Connectez GitHub, GitLab, Linear et les services d'hébergement de sources.",
-        "2b043783ef": "Intégrations",
         "2cd4ea75da": "Valeurs par défaut des espaces de travail, configuration de l'app et maintenance.",
         "13241992bd": "Général",
         "724c440e72": "prise en main",
@@ -10348,8 +10330,6 @@
           "b79b5b31e9": "Shells, moteur de rendu, sessions et comportement du terminal.",
           "3de4bbb841": "Terminal",
           "cfa34f4465": "Nommage des branches, refs de base et Git AI Author.",
-          "b07041697f": "Connectez GitHub, GitLab, Linear et les services d'hébergement de sources.",
-          "c9ca101a3b": "Intégrations",
           "f9b77539fd": "Valeurs par défaut des espaces de travail, configuration de l'app et maintenance.",
           "7807c11c4d": "Général",
           "6855b0f77d": "Terminez les workflows essentiels qui rendent Orca utile au travail parallèle avec des agents.",
@@ -10607,11 +10587,7 @@
           "7c5d7fdc20": "GitLab",
           "e14063e727": "GitHub",
           "connectProviderTitle": "Connecter {{provider}}",
-          "connectCodeHostDescription": "Installez et authentifiez la CLI sous Intégrations pour qu'Orca puisse charger les issues.",
-          "connectionCheckUnavailable": "Orca n'a pas pu vérifier cette connexion. Réessayez, ou ouvrez Intégrations pour le détail de la configuration.",
           "retryConnection": "Réessayer",
-          "openIntegrations": "Intégrations",
-          "connectInIntegrations": "Ouvrir les intégrations",
           "connectJiraTitle": "Connecter Jira",
           "connectJiraDescription": "Ajoutez un site Jira Cloud ou une instance auto-hébergée avec un jeton d'API ou un PAT.",
           "manageJira": "Gérer les clés",
@@ -10626,7 +10602,6 @@
           "incompleteBannerBody": "Masquez les fournisseurs que vous n'utilisez pas, ou dépliez une carte et terminez ses étapes.",
           "providersDescription": "Chaque carte décrit la connexion (et le skill pour Linear), ainsi que son affichage dans Tâches.",
           "integrationsHint": "Les identifiants de tous les fournisseurs se trouvent aussi sous",
-          "integrationsLink": "Intégrations",
           "skillHint": ". Une fois Linear connecté, des exemples d'utilisation restent disponibles sous Paramètres → Linear.",
           "incompleteBannerBodyWithLinear": "Masquez les fournisseurs que vous n'utilisez pas, ou dépliez une carte et terminez ses étapes. Pour Linear : accès API, skill d'agent et Afficher dans Tâches.",
           "30255b39dc": "Fournisseurs de tâches"
@@ -13306,8 +13281,7 @@
           "skillTitle": "Skill Linear",
           "howToUse": "Prompts d'exemple",
           "howToUseDescription": "Cliquez sur une carte pour copier un prompt. Utilisez-les dans un worktree lié à Linear après l'installation de la skill.",
-          "manageConnectionHint": "Consultez les espaces de travail Linear connectés et les clés d'API dans",
-          "manageConnectionLink": "Intégrations"
+          "manageConnectionHint": "Consultez les espaces de travail Linear connectés et les clés d'API dans"
         },
         "MobileRelayBetaNotice": {
           "notice": "Orca Relay est en bêta."
@@ -16809,7 +16783,6 @@
           "showMoreAgents": "Afficher {{value0}} autres agents →"
         },
         "IntegrationsStep": {
-          "277f30eb34": "Linear, GitLab, Bitbucket, Azure DevOps, Gitea et Jira se trouvent dans Paramètres > Intégrations.",
           "3a3e360289": "Autres sources de tâches",
           "80e3ce0bc9": "Revérifier",
           "04ef416712": "Ajouter l'accès Linear",
@@ -24383,7 +24356,6 @@
       "title": "Projet Jira par défaut",
       "description": "Faites de ce projet le projet par défaut du sélecteur d'issues Jira et de la liste Tâches. Vous pouvez le modifier pour chaque worktree.",
       "none": "Aucun projet par défaut",
-      "connect": "Connectez Jira dans Intégrations pour choisir un projet.",
       "keywordJira": "jira",
       "keywordDefaultProject": "projet par défaut",
       "keywordIssuePicker": "sélecteur d'issues"
@@ -25353,10 +25325,8 @@
     "createReviewFailure": {
       "authRequiredCommand": "{{providerName}} n'est pas authentifié. Étape suivante : exécutez {{command}} dans cet environnement.",
       "authRequiredVariable": "{{providerName}} n'est pas authentifié. Étape suivante : définissez {{variable}} dans cet environnement.",
-      "authRequiredBitbucket": "Bitbucket n'est pas authentifié. Étape suivante : connectez Bitbucket dans Paramètres > Intégrations, ou définissez ORCA_BITBUCKET_* dans cet environnement.",
       "signInHintCommand": "Exécutez {{command}} dans cet environnement",
       "signInHintVariable": "Définissez {{variable}} dans cet environnement",
-      "signInHintBitbucket": "Connectez Bitbucket dans Paramètres > Intégrations",
       "dirty": "commitez ou abandonnez les modifications locales avant de créer une {{reviewLabel}}.",
       "detachedHead": "passez sur une branche avant de créer une {{reviewLabel}}.",
       "defaultBranch": "choisissez une branche de fonctionnalité avant de créer une {{reviewLabel}}.",

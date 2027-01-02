@@ -19,6 +19,7 @@ import { matchesSettingsSearch } from '../search/settings-search'
 import { useAppStore } from '../../../store/index'
 import { OrcaUninstallSection } from './uninstall/OrcaUninstallSection'
 import { PelagoCompanyBackupSettings } from './PelagoCompanyBackupSettings'
+import { PelagoOutsideConnections } from './PelagoOutsideConnections'
 import { PelagoDataFolderCard } from './PelagoDataFolderCard'
 import { PelagoStorageDiagnosticsCard } from './PelagoStorageDiagnosticsCard'
 import { PelagoSupportSettingsCard } from '@/components/pelago-support/PelagoSupportSettingsCard'
@@ -219,6 +220,8 @@ export function AdvancedPane({ settings, updateSettings }: AdvancedPaneProps): R
           <PelagoDataFolderCard />
         </SearchableSetting>
       </SettingsGroup>
+
+      <PelagoOutsideConnections />
 
       {showWindowsIntegration ? (
         <SettingsGroup

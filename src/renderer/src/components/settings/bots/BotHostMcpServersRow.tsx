@@ -15,7 +15,7 @@ import type { BotHostSharedTool } from '../../../../../shared/bot-tools'
 import { normalizeMcpAgentId, type McpServer } from '../../../../../shared/mcp-servers/mcp-servers'
 import type { McpServerList } from '@/runtime/mcp-servers/mcp-servers-client'
 import { ztcIsHostMcpDisabledForBot } from '../../../../../shared/ztc-bots/ztc-bot-shared-defaults'
-import { openMcpServersSettings } from '../navigation/open-mcp-servers-settings'
+import { openToolsPage } from '../navigation/open-tools-page'
 import { useMcpServers, useStableMcpTarget } from '../mcp-servers/use-mcp-servers'
 import { mcpAgentLabel, mcpAgentProblemText, mcpServerTitle } from '../mcp-servers/mcp-server-words'
 
@@ -208,7 +208,7 @@ export function BotHostMcpServersRow({
           variant="link-muted"
           size="inlineText"
           className="shrink-0"
-          onClick={() => openMcpServersSettings(target)}
+          onClick={() => openToolsPage({ target })}
         >
           {t('settings.bots.tools.hostMcpManage', 'Manage')}
         </Button>

@@ -2,8 +2,8 @@
 // The remove button of a shared skill: asks once more, removes, and offers to undo.
 import { cleanup, fireEvent, render, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type * as SharedBotClient from './ztc-shared-bot-client'
-import type * as OrgClient from '../../../pelago-org/pelago-org-client'
+import type * as SharedBotClient from '@/components/settings/bots/ztc-shared/ztc-shared-bot-client'
+import type * as OrgClient from '@/components/pelago-org/pelago-org-client'
 
 type ToastOptions = { action?: { label: string; onClick: () => void } }
 
@@ -14,7 +14,7 @@ const mocks = vi.hoisted(() => ({
   error: vi.fn()
 }))
 
-vi.mock('./ztc-shared-bot-client', async (importOriginal) => ({
+vi.mock('@/components/settings/bots/ztc-shared/ztc-shared-bot-client', async (importOriginal) => ({
   ...(await importOriginal<typeof SharedBotClient>()),
   removeZtcSharedSkill: (...args: unknown[]) => mocks.remove(...args)
 }))
@@ -24,7 +24,7 @@ vi.mock('@/components/pelago-org/pelago-org-client', async (importOriginal) => (
 }))
 vi.mock('sonner', () => ({ toast: { success: mocks.success, error: mocks.error } }))
 
-import { ZtcSharedSkillTile } from './ZtcSharedSkillTile'
+import { SharedSkillRemoveButton } from './SharedSkillRemoveButton'
 
 const SKILL = { name: 'Daily report', description: 'Write it.', folder: '/s/daily-report', entry: 'daily-report' }
 const button = (): HTMLElement | null => document.querySelector('[data-ztc-shared-skill-remove]')
@@ -32,12 +32,12 @@ const button = (): HTMLElement | null => document.querySelector('[data-ztc-share
 beforeEach(() => vi.clearAllMocks())
 afterEach(cleanup)
 
-describe('ZtcSharedSkillTile', () => {
+describe('SharedSkillRemoveButton', () => {
   it('removes after a second click and brings the skill back with Undo', async () => {
     mocks.remove.mockResolvedValue({ auditId: 'A-1' })
     mocks.rollback.mockResolvedValue({})
     const onChanged = vi.fn()
-    render(<ZtcSharedSkillTile skill={SKILL} removable onChanged={onChanged} />)
+    render(<SharedSkillRemoveButton skill={SKILL} onChanged={onChanged} />)
     fireEvent.click(button()!)
     expect(mocks.remove).not.toHaveBeenCalled()
     fireEvent.blur(button()!)
@@ -54,16 +54,14 @@ describe('ZtcSharedSkillTile', () => {
 
   it('shows why it could not be removed', async () => {
     mocks.remove.mockRejectedValue(new Error('in use'))
-    render(<ZtcSharedSkillTile skill={SKILL} removable />)
+    render(<SharedSkillRemoveButton skill={SKILL} />)
     fireEvent.click(button()!)
     fireEvent.click(button()!)
     await waitFor(() => expect(mocks.error).toHaveBeenCalledWith('in use'))
   })
 
-  it('has no button on another computer or for an older host', () => {
-    const { rerender } = render(<ZtcSharedSkillTile skill={SKILL} removable={false} />)
-    expect(button()).toBeNull()
-    rerender(<ZtcSharedSkillTile skill={{ ...SKILL, entry: undefined }} removable />)
+  it('has no button for a host that does not name the entry', () => {
+    render(<SharedSkillRemoveButton skill={{ ...SKILL, entry: undefined }} />)
     expect(button()).toBeNull()
   })
 })

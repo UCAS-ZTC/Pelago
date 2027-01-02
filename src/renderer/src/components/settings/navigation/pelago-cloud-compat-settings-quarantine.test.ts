@@ -115,7 +115,6 @@ describe('buildCapabilitySettingsSections voice copy', () => {
       optInOnlyExperiments: { agentDashboard: false, terminalAttention: false },
       isLinearConnected: false,
       accountSelfDeleteAvailable: false,
-      mcpServersAvailable: false,
       repos: [],
       bots: []
     })

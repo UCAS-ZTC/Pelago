@@ -47,7 +47,7 @@ export const RESTART_CHECK_UNCHECKED_WORDS: Readonly<Record<PelagoDigestLocale, 
       employee_tool: 'Tool "{{name}}" of employee "{{employee}}"',
       employee_tools: 'Tools of employee "{{employee}}"',
       shared_list: 'List of shared web services and servers',
-      connected_list: 'List of connected tools',
+      connected_list: 'List of tool services',
       last_states: 'Last check results of the company tools',
       google: 'Google accounts'
     }
@@ -72,7 +72,7 @@ export const RESTART_CHECK_UNCHECKED_WORDS: Readonly<Record<PelagoDigestLocale, 
       employee_tool: '员工「{{employee}}」的工具「{{name}}」',
       employee_tools: '员工「{{employee}}」的工具',
       shared_list: '共用接口和服务器的清单',
-      connected_list: '连接的工具的清单',
+      connected_list: '工具服务的清单',
       last_states: '公司工具的上次检查结果',
       google: 'Google 账号'
     }
@@ -97,7 +97,7 @@ export const RESTART_CHECK_UNCHECKED_WORDS: Readonly<Record<PelagoDigestLocale, 
       employee_tool: '員工「{{employee}}」的工具「{{name}}」',
       employee_tools: '員工「{{employee}}」的工具',
       shared_list: '共用介面和伺服器的清單',
-      connected_list: '連接的工具的清單',
+      connected_list: '工具服務的清單',
       last_states: '公司工具的上次檢查結果',
       google: 'Google 帳號'
     }

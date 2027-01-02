@@ -44,7 +44,8 @@ describe('renderLinearSettingsSection', () => {
   it('renders a non-blank setup guidance card with Pelago copy when Linear is disconnected', () => {
     const openSettingsTarget = vi.fn()
     const openSettingsPage = vi.fn()
-    useAppStore.setState({ openSettingsTarget, openSettingsPage })
+    const openZtcDashboardPage = vi.fn()
+    useAppStore.setState({ openSettingsTarget, openSettingsPage, openZtcDashboardPage })
 
     const section = renderLinearSettingsSection(makeContext(false))
     expect(section).not.toBeNull()
@@ -55,9 +56,7 @@ describe('renderLinearSettingsSection', () => {
     expect(screen.queryByText(/Orca/i)).toBeNull()
 
     fireEvent.click(screen.getByRole('button', { name: /Connect Linear/i }))
-    expect(openSettingsTarget).toHaveBeenCalledWith(
-      expect.objectContaining({ pane: 'integrations', repoId: null })
-    )
+    expect(openZtcDashboardPage).toHaveBeenCalledWith('shared', { sharedTab: 'tools' })
 
     fireEvent.click(screen.getByRole('button', { name: /Task sources/i }))
     expect(openSettingsTarget).toHaveBeenCalledWith({ pane: 'tasks', repoId: null })

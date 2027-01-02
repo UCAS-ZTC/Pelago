@@ -1,3 +1,4 @@
+import { useWorktreeJumpPaletteQuickActionSelection } from './use-worktree-jump-palette-quick-action-selection'
 import { advanceBotPaletteGeneration } from '@/components/bots/reveal-bot-sidebar-row'
 import type { WorktreeJumpPaletteBotScope } from '../use-worktree-jump-palette-bot-scope'
 import { skipPaletteExitAnimation } from './worktree-jump-palette-exit-animation'
@@ -13,10 +14,9 @@ import { queueWorkspaceActivationTerminalFocus } from '@/lib/workspace/activatio
 import type { BrowserPaletteSearchResult } from '@/lib/browser/palette/browser-palette-search'
 import type { SimulatorPaletteSearchResult } from '@/lib/simulator/search/simulator-palette-search-types'
 import type { WorkspaceTabPaletteSearchResult } from '@/lib/workspace/search/tabs/workspace-tab-palette-results'
-import type { CmdJActionResult, CmdJSettingsResult } from '@/components/cmd-j/palette-results'
+import type { CmdJSettingsResult } from '@/components/cmd-j/palette-results'
 import type { CmdJProjectSearchResult } from '@/components/cmd-j/palette-project-results'
 import { openWholePageOfSection } from '@/components/settings/navigation/open-whole-page'
-import { getUnavailableQuickActionMessage } from '../../cmd-j/quick-action-context'
 import { getSettingsTargetFromSectionId } from '../worktree-jump-palette-settings-target'
 import type { Worktree } from '../../../../../shared/worktree/types'
 import { useAppStore } from '@/store/index'
@@ -178,44 +178,12 @@ export function useWorktreeJumpPaletteSelectionActions({
     },
     [dismissForSelection, openSettingsPage, openSettingsTarget, recordFeatureInteraction]
   )
-  const handleSelectQuickAction = useCallback(
-    (action: CmdJActionResult) => {
-      if (action.disabled) {
-        return
-      }
-      if (action.sourceQuery !== undefined && liveQueryRef.current.trim() !== action.sourceQuery) {
-        return
-      }
-      dismissForSelection()
-      const context = buildQuickActionContext()
-      void action
-        .run(context)
-        .then((result) => {
-          if (result.status === 'unavailable') {
-            toast.error(getUnavailableQuickActionMessage(action.title, result.reason))
-            return
-          }
-          if (action.id === 'create-workspace') {
-            recordFeatureInteraction('cmd-j-create-workspace')
-            return
-          }
-          recordFeatureInteraction('cmd-j-quick-action')
-        })
-        .catch((error: unknown) => {
-          if (!action.id.startsWith('plugin:')) {
-            toast.error(error instanceof Error ? error.message : String(error))
-            return
-          }
-          toast.error(
-            translate(
-              'auto.components.WorktreeJumpPalette.pluginCommandFailed',
-              'Could not run the plugin command.'
-            )
-          )
-        })
-    },
-    [buildQuickActionContext, dismissForSelection, liveQueryRef, recordFeatureInteraction]
-  )
+  const handleSelectQuickAction = useWorktreeJumpPaletteQuickActionSelection({
+    buildQuickActionContext,
+    dismissForSelection,
+    liveQueryRef,
+    recordFeatureInteraction
+  })
   const handleSelectProjectTarget = useCallback(
     (result: CmdJProjectSearchResult) => {
       skipRestoreFocusRef.current = true

@@ -209,7 +209,7 @@ export function buildPelagoGovernanceMatrix(
               ? 'Global shared SOUL.md edits apply directly in Mode B (autonomous) with audit rollback.'
               : 'Global shared SOUL.md edits stage a Before -> After diff and require founder approval to activate.'
         )
-      : makeEntry('shared_soul.set', 'denied', 'none', 'Requires Shared Hub management authority.'),
+      : makeEntry('shared_soul.set', 'denied', 'none', 'Requires authority over policies and knowledge.'),
     auth.manageSharedHub
       ? makeEntry(
           'shared_defaults.set',
@@ -221,27 +221,27 @@ export function buildPelagoGovernanceMatrix(
               ? 'Global shared defaults edits apply directly in Mode B (autonomous) with audit rollback (privilege policy changes remain founder-only).'
               : 'Global shared defaults edits stage a Before -> After diff and require founder approval to activate (privilege policy changes remain founder-only).'
         )
-      : makeEntry('shared_defaults.set', 'denied', 'none', 'Requires Shared Hub management authority.'),
+      : makeEntry('shared_defaults.set', 'denied', 'none', 'Requires authority over policies and knowledge.'),
     auth.manageSharedHub
       ? makeEntry(
           'shared_memory.edit',
           globalEffect,
           'global',
           globalEffect === 'approval'
-            ? 'Shared Brain MEMORY.md and topic edits queue for founder approval (Mode C).'
-            : 'Shared Brain MEMORY.md and topic edits apply directly with secret blocking and scrubbed audit snapshots.'
+            ? 'Shared memory and topic edits queue for founder approval (Mode C).'
+            : 'Shared memory and topic edits apply directly with secret blocking and scrubbed audit snapshots.'
         )
-      : makeEntry('shared_memory.edit', 'denied', 'none', 'Requires Shared Hub management authority.'),
+      : makeEntry('shared_memory.edit', 'denied', 'none', 'Requires authority over policies and knowledge.'),
     auth.manageSharedHub
       ? makeEntry(
           'shared_memory.undo',
           globalEffect,
           'global',
           globalEffect === 'approval'
-            ? 'Shared Brain MEMORY.md undo operations queue for founder approval (Mode C).'
-            : 'Shared Brain MEMORY.md undo applies directly with scrubbed audit snapshots.'
+            ? 'Shared memory undo operations queue for founder approval (Mode C).'
+            : 'Shared memory undo applies directly with scrubbed audit snapshots.'
         )
-      : makeEntry('shared_memory.undo', 'denied', 'none', 'Requires Shared Hub management authority.'),
+      : makeEntry('shared_memory.undo', 'denied', 'none', 'Requires authority over policies and knowledge.'),
     auth.manageSharedHub
       ? makeEntry(
           'shared_skill.edit',
@@ -251,7 +251,7 @@ export function buildPelagoGovernanceMatrix(
             ? 'Chief adds and removes shared skills directly with audit rollback when the owner asks in chat without external reads; stages for approval otherwise.'
             : 'Adding or removing shared skills stages every file and requires founder approval to activate.'
         )
-      : makeEntry('shared_skill.edit', 'denied', 'none', 'Requires Shared Hub management authority.'),
+      : makeEntry('shared_skill.edit', 'denied', 'none', 'Requires authority over policies and knowledge.'),
     auth.manageEventRules
       ? makeEntry(
           'event_rule.upsert',

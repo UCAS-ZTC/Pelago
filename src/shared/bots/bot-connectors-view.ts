@@ -50,7 +50,7 @@ export const GH_MISSING = 'Install the GitHub CLI (gh) on this computer, then ru
 export const GH_UNREAD =
   "Pelago couldn't read gh's sign-in on this computer; `gh auth status` shows it."
 export const LINEAR_NO_KEY =
-  'Connect Linear to your bot, or add a Linear API key in Settings › Integrations.'
+  'Connect Linear to your bot, or add a Linear API key in Models & Tools › Tools.'
 
 // linear: a Linear API key or a Connect Linear login on this computer.
 // google: the Google accounts connected on this computer; absent from hosts that report none.

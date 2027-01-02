@@ -198,7 +198,7 @@ export async function resolveCardOwner(
       const auth = effectiveBotAuthority(callerBot, defaults?.governancePolicy ?? 'approval')
       if (!auth.manageSharedHub || auth.requiresOwnerApprovalForGlobalConfig) {
         throw new InvalidArgumentError(
-          'Modifying shared company dashboard cards requires Shared Hub authority (restricted under Mode C).'
+          'Modifying shared company dashboard cards requires authority over the company settings (restricted under Mode C).'
         )
       }
       if (params.cardId) {

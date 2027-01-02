@@ -79,7 +79,7 @@ export function PelagoTeamOpsQuickInitCard({
                 throw new Error(
                   t(
                     'ztc.shared.soulConflictPreserved',
-                    'Company rules changed elsewhere. Your draft is safe — choose Overwrite or Reload.'
+                    'Company policies changed elsewhere. Your draft is safe — choose Overwrite or Reload.'
                   )
                 )
               }

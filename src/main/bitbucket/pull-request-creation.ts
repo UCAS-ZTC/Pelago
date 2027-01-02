@@ -49,7 +49,7 @@ function classifyCreateError(error: unknown): CreateHostedReviewResult {
       ok: false,
       code: 'auth_required',
       error:
-        'Create PR failed: Bitbucket is not authenticated. Next step: connect Bitbucket in Settings > Integrations, or set ORCA_BITBUCKET_* in this environment.',
+        'Create PR failed: Bitbucket is not authenticated. Next step: connect Bitbucket in Models & Tools > Tools, or set ORCA_BITBUCKET_* in this environment.',
       reason: 'auth_required'
     }
   }
@@ -136,7 +136,7 @@ export async function createBitbucketPullRequest(
       ok: false,
       code: 'auth_required',
       error:
-        'Create PR failed: Bitbucket is not connected. Next step: connect Bitbucket in Settings > Integrations.',
+        'Create PR failed: Bitbucket is not connected. Next step: connect Bitbucket in Models & Tools > Tools.',
       reason: 'auth_required'
     }
   }

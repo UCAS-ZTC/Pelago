@@ -3,7 +3,6 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import { useAppStore } from '@/store/index'
-import { PelagoDomainSubBar } from '@/components/app-rail/PelagoDomainSubBar'
 import SkillsPage from './SkillsPage'
 
 const mocks = vi.hoisted(() => ({
@@ -88,7 +87,7 @@ afterEach(() => {
   setCloudCompat(false)
 })
 
-describe('SkillsPage & PelagoDomainSubBar dead cloud skill sharing gate', () => {
+describe('SkillsPage dead cloud skill sharing gate', () => {
   it('hides Share skills, Install from link, and Shared links in SkillsPage when pelagoCloudCompatEnabled is false', async () => {
     render(
       <TooltipProvider>
@@ -109,7 +108,6 @@ describe('SkillsPage & PelagoDomainSubBar dead cloud skill sharing gate', () => 
     // Pelago Direct team skills banner + actual shared skills from bots/_shared/skills are visible.
     expect(screen.getByText(/Company Shared Skills/i)).toBeTruthy()
     expect(screen.getByText('daily-briefing')).toBeTruthy()
-    expect(screen.getByRole('button', { name: /Manage in Shared Brain/i })).toBeTruthy()
   })
 
   it('shows Share skills, Install from link, and Shared links when pelagoCloudCompatEnabled is true', async () => {
@@ -128,25 +126,6 @@ describe('SkillsPage & PelagoDomainSubBar dead cloud skill sharing gate', () => 
     expect(screen.getByRole('button', { name: /Share skills/i })).toBeTruthy()
     expect(screen.getAllByRole('button', { name: /Install from link/i }).length).toBeGreaterThan(0)
     expect(screen.getByText(/Shared links/i)).toBeTruthy()
-  })
-
-  it('hides Skill sharing, Shared links, Plugins, and Artifact sharing settings in PelagoDomainSubBar when standalone', () => {
-    useAppStore.setState({ activeView: 'skills' })
-    const { rerender } = render(<PelagoDomainSubBar />)
-    expect(screen.queryByRole('button', { name: /Skill sharing/i })).toBeNull()
-    expect(screen.queryByRole('button', { name: /Shared links/i })).toBeNull()
-    expect(screen.queryByRole('button', { name: /^Plugins$/i })).toBeNull()
-
-    useAppStore.setState({ activeView: 'artifacts' })
-    rerender(<PelagoDomainSubBar />)
-    expect(screen.queryByRole('button', { name: /Sharing settings/i })).toBeNull()
-
-    setCloudCompat(true)
-    useAppStore.setState({ activeView: 'skills' })
-    rerender(<PelagoDomainSubBar />)
-    expect(screen.getByRole('button', { name: /Skill sharing/i })).toBeTruthy()
-    expect(screen.getByRole('button', { name: /Shared links/i })).toBeTruthy()
-    expect(screen.getByRole('button', { name: /^Plugins$/i })).toBeTruthy()
   })
 
   it('shows error with Retry in PelagoSharedSkillsCard on RPC failure and clears stale skills when runtimeTarget is null', async () => {

@@ -4,16 +4,21 @@ import { JiraConnectDialog } from '@/components/integrations/task-trackers/jira-
 import { GiteaServerUrlForm } from '@/components/integrations/source-control/GiteaServerUrlForm'
 import { GiteaCredentialForm } from '@/components/integrations/source-control/TokenForgeCredentialForm'
 import type { AddToolChoice } from '@/components/settings/bots/ztc-shared/company-tool/AddCompanyToolForm'
-import { IntegrationsPane } from '@/components/settings/integrations/IntegrationsPane'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { useTranslate } from '@/i18n/use-translate'
+import type { OnlineProvider } from './online-service-rows'
+import { OnlineServiceCards } from './OnlineServiceCards'
+import { ONLINE_SERVICE_ANCHORS } from './online-services-search'
 
 export function OnlineServicesDialog({
   choice,
+  showFirst,
   onClose,
   onChecked
 }: {
   choice: Extract<AddToolChoice, { kind: 'online' }>
+  /** The card a link asked for, brought into view among the others. */
+  showFirst?: OnlineProvider
   onClose: () => void
   /** Something was saved: the code services are asked again. */
   onChecked: () => void
@@ -46,14 +51,19 @@ export function OnlineServicesDialog({
             </DialogTitle>
           </DialogHeader>
         </div>
-        <div className="scrollbar-sleek min-h-0 flex-1 overflow-y-auto px-7.5 pb-7">
+        <div
+          ref={(element) => {
+            const anchor = showFirst && ONLINE_SERVICE_ANCHORS[showFirst]
+            element?.querySelector(`#${anchor}`)?.scrollIntoView({ block: 'start' })
+          }}
+          className="scrollbar-sleek min-h-0 flex-1 overflow-y-auto px-7.5 pb-7">
           {service === 'gitea' ? (
             <div className="flex flex-col gap-4">
               <GiteaServerUrlForm initialUrl={address ?? null} onSaved={onChecked} />
               <GiteaCredentialForm onSaved={onChecked} />
             </div>
           ) : (
-            <IntegrationsPane />
+            <OnlineServiceCards />
           )}
         </div>
       </DialogContent>

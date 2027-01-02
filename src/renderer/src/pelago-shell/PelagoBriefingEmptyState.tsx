@@ -100,17 +100,17 @@ export function PelagoBriefingEmptyState({
       id: 'brain',
       icon: Brain,
       wellClass: 'bg-ztc-chart-2/12 text-ztc-chart-2',
-      title: t('pelago.briefing.capBrainTitle', 'Shared Brain & Memory'),
+      title: t('pelago.briefing.capBrainTitle', 'Policies & Knowledge'),
       desc: t(
         'pelago.briefing.capBrainDesc',
-        'Company rules, memory and finished files that every employee can use.'
+        'Company policies, memory and finished files that every employee can use.'
       ),
       bullets: [
-        t('pelago.briefing.capBrainBullet1', 'Write a rule once, and every employee follows it from the next reply on'),
+        t('pelago.briefing.capBrainBullet1', 'Write a policy once, and every employee follows it from the next reply on'),
         t('pelago.briefing.capBrainBullet2', 'Each department also has its own memory, so topics do not mix'),
         t('pelago.briefing.capBrainBullet3', 'Passwords and keys are stored encrypted on this computer, and you choose who may use them')
       ],
-      cta: t('pelago.briefing.capBrainCta', 'Open Shared Brain'),
+      cta: t('pelago.briefing.capBrainCta', 'Open Policies & Knowledge'),
       onClick: onOpenSharedBrain ?? onHireEmployee
     },
     {

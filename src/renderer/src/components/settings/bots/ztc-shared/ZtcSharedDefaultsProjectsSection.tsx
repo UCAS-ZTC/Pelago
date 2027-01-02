@@ -24,26 +24,18 @@ export function formatRepoSkillLabel(repo: { id: string; displayName?: string; p
 export function ZtcSharedDefaultsProjectsSection({
   repos,
   selectedProjects,
-  frameless,
   disabled,
   onToggle
 }: {
   repos: readonly { id: string; displayName?: string; path: string }[]
   selectedProjects: ReadonlySet<string>
-  frameless: boolean
   disabled: boolean
   onToggle: (repoId: string, checked: boolean) => void
 }): React.JSX.Element {
   const t = useTranslate()
 
   return (
-    <div
-      className={
-        frameless
-          ? 'space-y-3 rounded-xl border border-border bg-card p-4 pelago-surface-card'
-          : 'space-y-2 py-3'
-      }
-    >
+    <div className="space-y-3 rounded-xl border border-border bg-card px-5 py-4 pelago-surface-card">
       <div className="space-y-0.5">
         <p className="text-sm font-medium text-foreground">
           {t('ztc.shared.defaults.defaultSkillProjects', 'Default skill projects')}
@@ -64,8 +56,8 @@ export function ZtcSharedDefaultsProjectsSection({
               title={repo.path}
               className={
                 checked
-                  ? 'flex min-w-0 max-w-full cursor-pointer items-start gap-2.5 rounded-lg border border-primary/50 bg-accent/60 px-3 py-2.5 text-xs font-medium text-accent-foreground transition-colors'
-                  : 'flex min-w-0 max-w-full cursor-pointer items-start gap-2.5 rounded-lg border border-border/75 bg-muted/20 px-3 py-2.5 text-xs text-foreground transition-colors hover:bg-muted/45 pelago-inset-well'
+                  ? 'flex min-w-0 max-w-full cursor-pointer items-start gap-2.5 rounded-lg bg-accent/60 px-3 py-2 text-xs font-medium text-accent-foreground transition-colors'
+                  : 'flex min-w-0 max-w-full cursor-pointer items-start gap-2.5 rounded-lg px-3 py-2 text-xs text-foreground transition-colors hover:bg-muted/45'
               }
             >
               <Checkbox

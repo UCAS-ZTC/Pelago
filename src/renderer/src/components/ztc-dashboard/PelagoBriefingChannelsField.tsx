@@ -4,7 +4,7 @@ import { Button } from '@/components/ui/button'
 import { Label } from '@/components/ui/label'
 import { Switch } from '@/components/ui/switch'
 import { useTranslate } from '@/i18n/use-translate'
-import { useAppStore } from '@/store/index'
+import { showPelagoPlace } from '@/pelago-shell/pelago-page-places'
 import { parseBriefingTime } from '../../../../shared/ztc-bots/pelago-operating-digest-schedule'
 import { briefingChannelName, type BriefingChannel } from './pelago-briefing-channels'
 
@@ -25,7 +25,7 @@ export function PelagoBriefingChannelsField({
   const t = useTranslate()
   const connect = (): void => {
     onLeave()
-    useAppStore.getState().openZtcDashboardPage('integrations', { integrationsTab: 'im-bridge' })
+    showPelagoPlace('chat-apps')
   }
   return (
     <div className="space-y-2.5 rounded-lg border border-border bg-muted/20 p-3">

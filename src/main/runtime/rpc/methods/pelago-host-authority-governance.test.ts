@@ -213,7 +213,7 @@ describe('Item 3: self-owned resource removal & undo with host authority checks'
     ).rejects.toThrow(/own dashboard cards/i)
     await expect(
       removeCard.handler({ cardId: 'c-owner', shared: true } as never, ctxA)
-    ).rejects.toThrow(/Shared Hub/i)
+    ).rejects.toThrow(/company settings/i)
     await expect(
       removeCard.handler({ cardId: 'c-own', callerSessionId: 'sess-bot-b' } as never, ctxA)
     ).rejects.toThrow(/does not match/i)
@@ -364,16 +364,16 @@ describe('Item 3: self-owned resource removal & undo with host authority checks'
     // 3. Alice CANNOT forget the owner's line or Chief's/Bob's line (routed through shared_memory.edit -> denied for member)
     await expect(
       forgetMethod.handler({ fact: 'Company rule by owner' } as never, ctxA)
-    ).rejects.toThrow(/Shared Hub/i)
+    ).rejects.toThrow(/company settings/i)
     await expect(
       forgetMethod.handler({ fact: 'Note by Bob' } as never, ctxA)
-    ).rejects.toThrow(/Shared Hub/i)
+    ).rejects.toThrow(/company settings/i)
 
     // 4. In strict (approval) mode, even own line goes through shared_memory.edit (Chief gets proposal, member refused)
     mocks.policy = 'approval'
     await expect(
       forgetMethod.handler({ fact: 'Alice store inventory checked' } as never, ctxA)
-    ).rejects.toThrow(/Shared Hub/i)
+    ).rejects.toThrow(/company settings/i)
     const chiefApproval = (await forgetMethod.handler(
       { fact: 'Company rule by owner' } as never,
       botContext(runtime, 'sess-chief')

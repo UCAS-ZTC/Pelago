@@ -361,7 +361,7 @@ describe('R1-1 Research-Grade Web Engine & Real Web Grounding', () => {
           searchConfig: { provider: 'auto' },
           fetchOptions: { customTransport }
         })
-      ).rejects.toThrow(/Shared Brain -> Skills & Defaults/i)
+      ).rejects.toThrow(/Policies & Knowledge -> New employee defaults/i)
     })
   })
 

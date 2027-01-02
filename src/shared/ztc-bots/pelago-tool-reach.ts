@@ -88,15 +88,15 @@ export function toolReachNextStep(
       return 'Ask the owner to open the program; it then connects by itself.'
     case 'secret_missing':
     case 'secret_refused':
-      return 'The owner enters its key in Settings, Connected tools.'
+      return 'The owner enters its key in Models & Tools, Tools.'
     case 'network_blocked':
-      return 'Tell the owner: open Settings, Connected tools, this tool, turn on "Allow private / LAN network access" and save. Do not call its address yourself.'
+      return 'Tell the owner: open Models & Tools, Tools, this tool, turn on "Allow private / LAN network access" and save. Do not call its address yourself.'
     case 'program_missing':
-      return 'Tell the owner to install the program, or to correct the command in Settings, Connected tools.'
+      return 'Tell the owner to install the program, or to correct the command in Models & Tools, Tools.'
     case 'folder_missing':
-      return 'Tell the owner to correct the folder in Settings, Connected tools, this tool.'
+      return 'Tell the owner to correct the folder in Models & Tools, Tools, this tool.'
     case 'address_refused':
-      return 'Tell the owner to correct the address in Settings, Connected tools, this tool.'
+      return 'Tell the owner to correct the address in Models & Tools, Tools, this tool.'
     default:
       return 'Tell the owner this reason if they ask; do not call its address yourself.'
   }

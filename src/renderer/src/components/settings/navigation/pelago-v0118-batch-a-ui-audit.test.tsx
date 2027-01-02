@@ -63,7 +63,6 @@ describe('v0.1.18 Batch A ghost search removal & copy audit', () => {
         optInOnlyExperiments: { agentDashboard: false, terminalAttention: false },
         isLinearConnected: false,
         accountSelfDeleteAvailable: false,
-        mcpServersAvailable: false,
         repos: [],
         bots: []
       },

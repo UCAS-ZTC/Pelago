@@ -150,7 +150,7 @@ export async function appendPipelineScopedMemory(
   if (mem.scope === 'shared') {
     if (!run.actsForOwner) {
       throw new Error(
-        'Only owner-authorized pipeline runs can write to company Shared Brain memory.'
+        'Only owner-authorized pipeline runs can write to the shared memory of the company.'
       )
     }
     const res = await addZtcSharedMemoryFact(runtime.bots.memory, {
@@ -158,7 +158,7 @@ export async function appendPipelineScopedMemory(
       sourceLabel: mem.sourceLabel,
       by: author
     })
-    message = res.alreadyInMemory ? 'Memory already recorded' : 'Appended to Shared Brain'
+    message = res.alreadyInMemory ? 'Memory already recorded' : 'Appended to shared memory'
     scopeKey = 'shared'
   } else if (mem.scope === 'department') {
     if (!run.actsForOwner) {

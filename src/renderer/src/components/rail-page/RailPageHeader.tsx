@@ -100,7 +100,7 @@ export function RailPageHeader({
   const railVisible = useAppStore(selectAppRailVisible)
   const topbarMounted = usePelagoTopBarMounted()
   const topBarSlots = usePelagoTopBarSlots()
-  const { availableWidth, hasInlineSubNav } = topBarSlots
+  const { availableWidth } = topBarSlots
   const hasCountOrBadge = typeof count === 'number' || Boolean(badge)
   const hasStartControls = hasCountOrBadge || Boolean(scope)
   const hasSecondaryControls = hasStartControls || Boolean(meta) || Boolean(actions)
@@ -119,7 +119,7 @@ export function RailPageHeader({
     return srHeading
   }
 
-  const minPortalWidth = scope ? (hasInlineSubNav ? 1060 : 820) : hasInlineSubNav ? 720 : 480
+  const minPortalWidth = scope ? 820 : 480
   const waitingTopBarSlot =
     topbarMounted &&
     portalToTopBar &&

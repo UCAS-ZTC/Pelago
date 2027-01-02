@@ -1,6 +1,6 @@
-// The MCP servers page's rows: a server (opens its page), Add a server, and a server found in an agent.
+// Rows of tool services: the state of one, "Add", and one found in another AI program.
 import React from 'react'
-import { ChevronRight, Copy, Ellipsis, FileText, Plus } from 'lucide-react'
+import { Copy, Ellipsis, FileText, Plus } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import {
   DropdownMenu,
@@ -21,9 +21,8 @@ import { mcpAgentLabel, mcpServerTitle } from './mcp-server-words'
 
 // The settings shell pads every row 9px; 42px inside makes the 60px row of a tool list.
 const ROW_BODY = 'flex min-h-[42px] w-full items-center gap-3'
-const ROW = `${ROW_BODY} text-left outline-none focus-visible:rounded-md focus-visible:ring-2 focus-visible:ring-ring/50`
 
-export const MCP_STATUS_DOT: Record<McpRowStatus['tone'], string | null> = {
+const MCP_STATUS_DOT: Record<McpRowStatus['tone'], string | null> = {
   success: null,
   attention: 'bg-status-warning',
   failed: 'bg-destructive'
@@ -56,64 +55,6 @@ export function McpStatusLine({
         </span>
       ) : null}
     </span>
-  )
-}
-
-/** A server on the list: a click opens its page; one that needs a sign-in also offers Sign in. */
-export function McpServerListRow({
-  name,
-  detail,
-  line,
-  status,
-  summary,
-  onOpen,
-  onSignIn
-}: {
-  name: string
-  detail: string
-  line: string
-  status: McpRowStatus | null
-  summary: string
-  onOpen: () => void
-  onSignIn?: () => void
-}): React.JSX.Element {
-  const t = useTranslate()
-  const title = mcpServerTitle(name)
-  return (
-    <div data-settings-row="" className="relative flex items-center gap-3">
-      <button type="button" onClick={onOpen} className={cn(ROW, 'min-w-0 flex-1')}>
-        <BotToolLogo name={name} detail={detail} />
-        <span className="min-w-0 flex-1">
-          <span className="block truncate text-sm leading-5 font-medium" title={title}>
-            {title}
-          </span>
-          <McpStatusLine line={line} status={status} />
-        </span>
-        {onSignIn ? null : (
-          <span className="flex max-w-[min(55%,28rem)] min-w-0 shrink-0 items-center gap-2 text-xs text-muted-foreground">
-            <span className="truncate" title={summary}>
-              {summary}
-            </span>
-            <ChevronRight className="size-4 shrink-0" />
-          </span>
-        )}
-      </button>
-      {onSignIn ? (
-        <span className="flex shrink-0 items-center gap-2">
-          <Button variant="secondary" size="pill" className="shrink-0" onClick={onSignIn}>
-            {t('settings.mcpServers.signIn', 'Sign in')}
-          </Button>
-          <button
-            type="button"
-            onClick={onOpen}
-            aria-label={t('settings.mcpServers.openServer', 'Open {{name}}', { name: title })}
-            className="flex size-6 items-center justify-center rounded-md text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50"
-          >
-            <ChevronRight className="size-4 shrink-0" />
-          </button>
-        </span>
-      ) : null}
-    </div>
   )
 }
 

@@ -96,7 +96,7 @@ export async function upsertCollabDashboardCard(
     const auth = effectiveBotAuthority(callerBot, defaults?.governancePolicy ?? 'approval')
     if (!auth.manageSharedHub || auth.requiresOwnerApprovalForGlobalConfig) {
       throw new Error(
-        'Publishing shared company briefing cards requires Shared Hub authority (restricted under Mode C).'
+        'Publishing shared company briefing cards requires authority over the company settings (restricted under Mode C).'
       )
     }
   }

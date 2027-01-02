@@ -7,6 +7,7 @@ import {
   usePelagoCompanyDeskMounted,
   usePelagoTopBarMounted
 } from '@/pelago-shell/pelago-topbar-context'
+import { PELAGO_PAGE_COLUMN, PelagoPageTabs } from '@/pelago-shell/PelagoPageTabs'
 import { usePendingPelagoOrgStandingNavigation } from '../pelago-org/pelago-org-rail-navigation'
 import { usePelagoPublishedAttention } from '../app-rail/use-pelago-rail-attention'
 import { useAppStore } from '@/store/index'
@@ -40,13 +41,12 @@ export default function ZtcDashboardPage(): React.JSX.Element {
   const setSection = useAppStore((s) => s.setZtcDashboardSection)
   const sharedHubTab = useAppStore((s) => s.ztcSharedHubTab)
   const setSharedHubTab = useAppStore((s) => s.setZtcSharedHubTab)
-  const integrationsSubTab = useAppStore((s) => s.ztcIntegrationsSubTab)
   const closePage = useAppStore((s) => s.closeZtcDashboardPage)
   const openModal = useAppStore((s) => s.openModal)
   const detailsFallback = t('ztc.cards.detailsFallback', 'Card Details')
   const pendingStanding = usePendingPelagoOrgStandingNavigation()
 
-  // The permission record is in Shared Brain; some callers still open the Organization page for it.
+  // The permission record is under "Approval rules"; some callers still open the Organization page for it.
   useLayoutEffect(() => {
     if (pendingStanding && section === 'org') {
       setSharedHubTab('approvals')
@@ -58,10 +58,9 @@ export default function ZtcDashboardPage(): React.JSX.Element {
     preloadDashboardSection(section)
     writePersistedZtcDashboardNavState({
       ztcDashboardSection: section,
-      ztcSharedHubTab: sharedHubTab,
-      ztcIntegrationsSubTab: integrationsSubTab
+      ztcSharedHubTab: sharedHubTab
     })
-  }, [integrationsSubTab, section, sharedHubTab])
+  }, [section, sharedHubTab])
 
   const state = usePelagoDashboardState(section)
   const { homeNeedsYou: needsActionCount } = usePelagoPublishedAttention()
@@ -74,16 +73,13 @@ export default function ZtcDashboardPage(): React.JSX.Element {
     isTeam,
     isPipelines,
     isEvents,
-    isIntegrations,
     bots,
     cards,
     filteredCards,
     loading,
     eventsData,
     org,
-    liveDrillDown,
-    mcpSubPage,
-    setMcpSubPage
+    liveDrillDown
   } = state
   const homePipelinesData = usePelagoPipelinesData({
     hostId: activeHost.hostId,
@@ -91,13 +87,7 @@ export default function ZtcDashboardPage(): React.JSX.Element {
     enabled: isHome && !hostOffline && bots.length > 0
   })
 
-  const handleDashboardEscape = useCallback(() => {
-    if (isIntegrations && mcpSubPage && useAppStore.getState().ztcIntegrationsSubTab === 'mcp') {
-      setMcpSubPage(null)
-      return
-    }
-    setSection('cards')
-  }, [isIntegrations, mcpSubPage, setMcpSubPage, setSection])
+  const handleDashboardEscape = useCallback(() => setSection('cards'), [setSection])
 
   usePelagoDashboardEscape({
     enabled: !isHome,
@@ -137,7 +127,6 @@ export default function ZtcDashboardPage(): React.JSX.Element {
     <PelagoDashboardPageHeader
       isHome={isHome}
       isTeam={isTeam}
-      isIntegrations={isIntegrations}
       isPipelines={section === 'pipelines'}
       cardCount={cards.length}
       filteredCardCount={filteredCards.length}
@@ -212,7 +201,7 @@ export default function ZtcDashboardPage(): React.JSX.Element {
                     <PelagoSectionTabsBar
                       section={section}
                       needsActionCount={needsActionCount}
-                      onSelectSection={setSection}
+                      onOpenOrg={() => setSection('org')}
                     />
                   </div>
                 }
@@ -231,6 +220,7 @@ export default function ZtcDashboardPage(): React.JSX.Element {
               />
             </>
           ) : null}
+          <PelagoPageTabs />
           <RailPageScroll
             ref={scrollRef}
             onScroll={(event) =>
@@ -245,8 +235,7 @@ export default function ZtcDashboardPage(): React.JSX.Element {
                 section === 'org' ||
                 section === 'shared' ||
                 isPipelines ||
-                isEvents ||
-                isIntegrations) &&
+                isEvents) &&
                 'flex flex-col'
             )}
           >
@@ -254,17 +243,18 @@ export default function ZtcDashboardPage(): React.JSX.Element {
               className={cn(
                 'flex flex-col gap-3.5 py-4',
                 section === 'org'
-                  ? 'min-h-0 flex-1 gap-3 py-3'
-                  : 'mx-auto w-full max-w-[min(108rem,100%)]',
-                (isHome || section === 'shared' || isPipelines || isEvents || isIntegrations) &&
-                  'min-h-full min-w-0 shrink-0 grow',
-                RAIL_PAGE_GUTTER_X
+                  ? cn('min-h-0 flex-1 gap-3 py-3', RAIL_PAGE_GUTTER_X)
+                  : // The list of tools centers itself and uses the rest of a wide window for its drawer.
+                    section === 'shared' && sharedHubTab !== 'tools'
+                    ? PELAGO_PAGE_COLUMN
+                    : cn('mx-auto w-full max-w-[min(108rem,100%)]', RAIL_PAGE_GUTTER_X),
+                (isHome || section === 'shared' || isPipelines || isEvents) &&
+                  'min-h-full min-w-0 shrink-0 grow'
               )}
             >
               <PelagoDashboardSectionContent
                 section={section}
                 sharedHubTab={sharedHubTab}
-                integrationsSubTab={integrationsSubTab}
                 isTopBarMounted={isTopBarMounted}
                 state={state}
                 homePipelines={homePipelinesData.pipelines}

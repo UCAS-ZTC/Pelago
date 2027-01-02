@@ -2,8 +2,8 @@
 import { openEventRule, openWorkflow } from '@/components/automations/overview/automatic-work-requests'
 import { openBotAutomation } from '@/components/bots/bot-automation-open'
 import { requestFocusPipelineRun } from '@/components/pelago-pipelines/pelago-pipeline-run-focus'
-import { openConnectedToolsPage } from '@/components/settings/navigation/open-connected-tools-page'
-import { ownBotHost } from '@/lib/bot-hosts'
+import { openToolsPage } from '@/components/settings/navigation/open-tools-page'
+import { showPelagoPlace } from '@/pelago-shell/pelago-page-places'
 import { callRuntimeRpc } from '@/runtime/rpc/calls/runtime-rpc-call'
 import { useAppStore } from '@/store/index'
 import type { ZtcDashboardSection } from '@/store/slices/ui/ui-slice-contract-core'
@@ -86,28 +86,17 @@ export function openRestartCheckFindingTarget(
       store.openSettingsPage()
       return
     }
-    case 'model_routing': {
-      useAppStore.getState().openZtcDashboardPage('shared', { sharedTab: 'models' })
+    case 'model_routing':
+      showPelagoPlace('models')
       return
-    }
     case 'employee_settings': {
       const store = useAppStore.getState()
       store.openSettingsTarget({ pane: 'bots', repoId: null, sectionId: actionTarget.botId })
       store.openSettingsPage()
       return
     }
-    case 'company_tools': {
-      const store = useAppStore.getState()
-      if (actionTarget.subTab === 'vault') {
-        store.openZtcDashboardPage('shared', { sharedTab: 'vault' })
-      } else if (actionTarget.subTab === 'providers') {
-        store.openZtcDashboardPage('integrations', { integrationsTab: 'providers' })
-      } else if (actionTarget.toolId) {
-        openConnectedToolsPage(ownBotHost().target, actionTarget.toolId)
-      } else {
-        store.openZtcDashboardPage('integrations', { integrationsTab: 'mcp' })
-      }
-    }
+    case 'company_tools':
+      openToolsPage({ toolId: actionTarget.toolId })
   }
 }
 

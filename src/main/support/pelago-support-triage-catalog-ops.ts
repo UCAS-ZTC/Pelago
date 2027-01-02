@@ -17,7 +17,7 @@ export const OPS_FAILURE_CATALOG: readonly FailureCatalogEntry[] = [
         'Run the built-in IM Bridge Diagnostics check and click Reconnect.',
         'If pairing expired, start a fresh owner pairing code from the IM Bridge panel.'
       ],
-      settingsHint: 'Automations -> Integrations -> Chat Apps'
+      settingsHint: 'Models & Tools -> Chat apps'
     },
     zh: {
       title: 'IM 桥接 Token 失效或通道断连',
@@ -29,7 +29,7 @@ export const OPS_FAILURE_CATALOG: readonly FailureCatalogEntry[] = [
         '点击 IM 桥接页内置的「诊断」与「重新连接」验证通道连通性。',
         '如配对已过期，在界面中重新发起一次主人配对。'
       ],
-      settingsHint: '自动化 -> 工具与集成 -> 聊天软件'
+      settingsHint: '模型与工具 -> 聊天软件'
     },
     'zh-Hant': {
       title: 'IM 橋接 Token 失效或通道斷線',
@@ -41,7 +41,7 @@ export const OPS_FAILURE_CATALOG: readonly FailureCatalogEntry[] = [
         '點擊 IM 橋接頁內建的「診斷」與「重新連線」驗證通道連通性。',
         '若配對已過期，請在介面中重新啟動擁有者配對。'
       ],
-      settingsHint: '自動化 -> 工具與整合 -> 聊天軟體'
+      settingsHint: '模型與工具 -> 聊天軟體'
     }
   },
   {
@@ -101,7 +101,7 @@ export const OPS_FAILURE_CATALOG: readonly FailureCatalogEntry[] = [
         'Review any workspace hook output in the failed run to see which rule rejected the action.',
         'Adjust the budget threshold or add a secondary failover key/provider if hitting upstream rate limits.'
       ],
-      settingsHint: 'Model Routing Center, Shared Brain -> Approval rules'
+      settingsHint: 'Model Routing Center, Policies & Knowledge -> Approval rules'
     },
     zh: {
       title: 'Hook 门禁、治理策略或预算 / 限流拦截',
@@ -113,7 +113,7 @@ export const OPS_FAILURE_CATALOG: readonly FailureCatalogEntry[] = [
         '查看触发拦截的 Hook 输出信息，核对被拒绝的规则条件。',
         '若频繁触发上游限流，可在模型路由中心为同一 Provider 添加备用 Key 或配置故障转移路由组。'
       ],
-      settingsHint: '模型路由中心；共享大脑 -> 审批规则'
+      settingsHint: '模型路由中心；制度与知识 -> 审批规则'
     },
     'zh-Hant': {
       title: 'Hook 門禁、治理策略或預算／限流攔截',
@@ -125,7 +125,7 @@ export const OPS_FAILURE_CATALOG: readonly FailureCatalogEntry[] = [
         '檢視觸發攔截的 Hook 輸出訊息，核對被拒絕的規則條件。',
         '若頻繁觸發上游限流，可在模型路由中心為同一 Provider 新增備用 Key 或設定故障轉移路由群組。'
       ],
-      settingsHint: '模型路由中心；共享大腦 -> 審批規則'
+      settingsHint: '模型路由中心；制度與知識 -> 審批規則'
     }
   },
   {

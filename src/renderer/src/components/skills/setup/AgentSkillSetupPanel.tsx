@@ -231,7 +231,7 @@ function BundledAgentSkillSetupPanel({
     >
       {t(
         'pelago.skills.externalCliOnlyNote',
-        "This built-in skill is for external coding tools (such as Claude Code or Codex). If you only use Pelago's built-in employees, add shared skills under Shared Brain → Skills & Defaults."
+        'This built-in skill is for external coding tools (such as Claude Code or Codex). If you only use Pelago\'s built-in employees, add shared skills under Models & Tools → Skills.'
       )}
     </p>
   ) : null

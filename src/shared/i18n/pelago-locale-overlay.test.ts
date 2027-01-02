@@ -63,7 +63,7 @@ describe('applyPelagoLocaleOverlay', () => {
 
     expect(instance.t('upstream.keepMe')).toBe('保留上游词条')
     expect(instance.t('ztc.commandCenter.title')).toBe('指挥中心')
-    expect(instance.t('ztc.shared.hubTitle')).toBe('团队共享中心')
+    expect(instance.t('ztc.shared.loadFailed')).toBe('没能加载此页。')
     expect(instance.t('ztc.events.editor.triggerLabels.delegation.failed')).toBe('下级任务执行失败')
     expect(instance.t('pelago.desk.sessionMenuLabel')).toBe('员工的对话')
     expect(instance.t('pelago.desk.tabOverview')).toBe('档案')
@@ -95,7 +95,7 @@ describe('applyPelagoLocaleOverlay', () => {
 
     expect(instance.t('upstream.keepMe')).toBe('保留上游詞條')
     expect(instance.t('ztc.commandCenter.title')).toBe('指揮中心')
-    expect(instance.t('ztc.shared.hubTitle')).toBe('團隊共享中心')
+    expect(instance.t('ztc.shared.loadFailed')).toBe('沒能載入此頁。')
     expect(instance.t('ztc.cards.time.justNow')).toBe('剛剛')
     expect(instance.t('ztc.org.policy.shortBalanced')).toBe('重要事項先問')
     expect(instance.t('settings.general.about.version', { version: '0.0.1' })).toBe('Pelago v0.0.1')

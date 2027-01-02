@@ -222,7 +222,7 @@ export async function runZeroKeySearchProviders(input: {
     return fallbackOutcome
   }
   const hint = antiBotReason
-    ? ' Consider configuring an official search API key (Brave, Tavily, Exa, Serper, Bocha, or self-hosted SearXNG) in Shared Brain -> Skills & Defaults.'
+    ? ' Consider configuring an official search API key (Brave, Tavily, Exa, Serper, Bocha, or self-hosted SearXNG) in Policies & Knowledge -> New employee defaults.'
     : ''
   throw new Error(
     `Web search failed across all providers (${errors.join('; ') || 'network unreachable'}).${hint}`

@@ -25,7 +25,8 @@ import {
   buildPlanAAccountsSearchEntries,
   buildPlanAAgentsSearchEntries
 } from './navigation/pelago-plan-a-settings-search'
-import { getMatchingPelagoDomainJumps } from './navigation/PelagoSettingsDomainJumps'
+import { getAdvancedSearchEntry } from './advanced/advanced-search'
+import { getMatchingPelagoDomainJumps } from './navigation/pelago-settings-domain-jumps'
 import { SettingsSidebar } from './navigation/SettingsSidebar'
 import { renderStatsSettingsSection } from './page/settings-interface-secondary-section-renderers'
 import type { SettingsRenderContext } from './page/settings-render-context'
@@ -376,23 +377,19 @@ describe('[P0-8] Plan A Settings Alignment across Accounts, Stats, Agents, Chat,
       />
     )
 
-    const imJumpButton = screen.getByRole('option', { name: /Feishu \/ Telegram IM Channels/i })
+    const imJumpButton = screen.getByRole('option', { name: /Chat apps/i })
     fireEvent.click(imJumpButton)
     expect(closeSettingsPage).toHaveBeenCalledTimes(1)
-    expect(openZtcDashboardPage).toHaveBeenCalledWith('integrations', {
-      integrationsTab: 'im-bridge'
-    })
+    expect(openZtcDashboardPage).toHaveBeenCalledWith('shared', { sharedTab: 'chat-apps' })
 
-    // Verify A2A, Vault, and SOP first-class jumps too.
+    // The vault and SOP jump too; other teams (A2A) are a part of Settings itself.
     closeSettingsPage.mockClear()
     openZtcDashboardPage.mockClear()
-    getMatchingPelagoDomainJumps('A2A', false, translate, false)[0]?.run()
-    expect(openZtcDashboardPage).toHaveBeenLastCalledWith('integrations', {
-      integrationsTab: 'a2a'
-    })
+    expect(getMatchingPelagoDomainJumps('A2A', false, translate, false)).toEqual([])
+    expect(getAdvancedSearchEntry().otherTeams.keywords).toContain('a2a')
 
     getMatchingPelagoDomainJumps('Vault', false, translate, false)[0]?.run()
-    expect(openZtcDashboardPage).toHaveBeenLastCalledWith('shared', { sharedTab: 'vault' })
+    expect(openZtcDashboardPage).toHaveBeenLastCalledWith('shared', { sharedTab: 'tools' })
 
     getMatchingPelagoDomainJumps('SOP', false, translate, false)[0]?.run()
     expect(openZtcDashboardPage).toHaveBeenLastCalledWith('pipelines')

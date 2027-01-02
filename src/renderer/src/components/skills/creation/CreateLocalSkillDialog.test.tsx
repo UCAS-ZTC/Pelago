@@ -10,7 +10,7 @@ import {
   openLocalSkillsFolder,
   toLocalSkillSlug
 } from './CreateLocalSkillDialog'
-import { ZtcSharedDefaultsTab } from '@/components/settings/bots/ztc-shared/ZtcSharedDefaultsTab'
+import { PelagoSharedSkillsCard } from '../catalog/PelagoSharedSkillsCard'
 
 const mocks = vi.hoisted(() => ({
   createDir: vi.fn(),
@@ -127,20 +127,19 @@ describe('Local skill workflow & Shared Skills folder open (Item 4)', () => {
     expect(onOpenChange).toHaveBeenCalledWith(false)
   })
 
-  it('opens the shared skills folder via shell IPC from ZtcSharedDefaultsTab, saves directly to shared pool without OS picker, and refreshes Shared Brain (C-08)', async () => {
+  it('opens the shared skills folder via shell IPC from the Skills page, and saves to the shared skills without the OS picker (C-08)', async () => {
     expect(await openLocalSkillsFolder('/home/user/.orca/bots/_shared/skills')).toBe(true)
     expect(mocks.openInFileManager).toHaveBeenCalledWith(
       '/home/user/.orca/bots/_shared/skills',
       LOCAL_EXECUTION_HOST_ID
     )
 
-    // The tab also draws the web-search settings, which load on their own once it is open.
     const runtimeCall = vi.fn(async ({ method }: { method: string }) => ({
       ok: true,
       result:
-        method === 'pelago.webSearch.getConfig'
-          ? { provider: 'auto', searxngBaseUrl: null, providers: {}, protection: null }
-          : { filesApplied: 1 }
+        method === 'bots.shared.skills.import'
+          ? { filesApplied: 1 }
+          : { folder: '/home/user/.orca/bots/_shared', sharedSkills: [], defaults: {} }
     }))
     window.api = {
       ...window.api,
@@ -148,30 +147,31 @@ describe('Local skill workflow & Shared Skills folder open (Item 4)', () => {
     } as unknown as typeof window.api
 
     mocks.openInFileManager.mockClear()
-    const onSkillsChanged = vi.fn()
+    const onCreate = vi.fn()
     render(
-      <ZtcSharedDefaultsTab
-        folder="/home/user/.orca/bots/_shared"
-        defaults={{}}
-        sharedSkills={[]}
-        onUpdated={vi.fn()}
-        onSkillsChanged={onSkillsChanged}
-      />
+      <PelagoSharedSkillsCard runtimeTarget={{ kind: 'local' }} onCreateLocalSkill={onCreate} />
     )
-
-    const folderBtn = document.querySelector('[data-ztc-shared-skills-open-folder]')
-    expect(folderBtn).not.toBeNull()
-    fireEvent.click(folderBtn as Element)
+    const button = (name: string): Element =>
+      document.querySelector(`[data-pelago-shared-skills-${name}]`)!
+    await waitFor(() => expect(button('open-folder')).not.toBeNull())
+    fireEvent.click(button('open-folder'))
     expect(mocks.openInFileManager).toHaveBeenCalledWith(
       '/home/user/.orca/bots/_shared/skills',
       LOCAL_EXECUTION_HOST_ID
     )
+    fireEvent.click(button('create'))
+    expect(onCreate).toHaveBeenCalledTimes(1)
 
-    const createBtn = document.querySelector('[data-ztc-shared-skills-create]')
-    expect(createBtn).not.toBeNull()
-    fireEvent.click(createBtn as Element)
-    expect(document.querySelector('[data-pelago-create-local-skill-dialog]')).not.toBeNull()
-
+    const onCreated = vi.fn()
+    render(
+      <CreateLocalSkillDialog
+        open
+        onOpenChange={vi.fn()}
+        sharedSkillsDir="/home/user/.orca/bots/_shared/skills"
+        defaultScope="shared"
+        onCreated={onCreated}
+      />
+    )
     fireEvent.change(screen.getByLabelText('Skill name'), { target: { value: 'Release Guide' } })
     fireEvent.click(screen.getByRole('button', { name: 'Create Skill' }))
 
@@ -192,7 +192,7 @@ describe('Local skill workflow & Shared Skills folder open (Item 4)', () => {
       )
     })
     expect(mocks.pickDirectory).not.toHaveBeenCalled()
-    expect(onSkillsChanged).toHaveBeenCalledTimes(1)
+    expect(onCreated).toHaveBeenCalledTimes(1)
   })
 
   it('auto-generates a deterministic ASCII slug for pure Chinese skill names so 1-click creation works smoothly (D-06/D-07)', async () => {

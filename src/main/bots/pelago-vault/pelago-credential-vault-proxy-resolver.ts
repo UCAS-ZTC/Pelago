@@ -160,7 +160,7 @@ export function resolveVaultEntrySecretForScope(input: {
     return {
       ok: false,
       code: 'proxy_disabled',
-      reason: `Controlled execution proxy is disabled for credential "${entry.label}". Enable it in Shared Brain -> Tools and keys.`,
+      reason: `Controlled execution proxy is disabled for credential "${entry.label}". Enable it in Models & Tools -> Tools.`,
       entryId: entry.id,
       entryLabel: entry.label
     }

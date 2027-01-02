@@ -1402,7 +1402,6 @@
       },
       "empty": {
         "copied": "{{host}}에서 서버 {{count}}개를 복사했습니다",
-        "title": "{{host}}에 MCP 서버가 없습니다",
         "copyFrom": "{{host}}에서 복사"
       },
       "addServer": "서버 추가",
@@ -1414,7 +1413,6 @@
         "saved": "{{name}}을(를) 저장했습니다",
         "sharedOn": "{{name}}이(가) 프로세스 하나를 공유합니다",
         "sharedOff": "{{name}}이(가) 세션마다 따로 실행됩니다",
-        "signedOut": "{{name}}에서 로그아웃했습니다",
         "removed": "{{name}}을(를) 제거했습니다",
         "workspaces": "{{name}}: {{workspaces}}",
         "added": "{{name}}을(를) 추가했습니다",
@@ -1473,16 +1471,8 @@
         "unreachable": "{{host}}에 연결할 수 없음"
       },
       "signIn": "로그인",
-      "signInActions": "로그인 작업",
       "signInAgain": "다시 로그인",
       "signOut": "로그아웃",
-      "loading": "MCP 서버를 읽는 중…",
-      "remove": {
-        "title": "{{name}}을(를) 제거하시겠습니까?",
-        "line": "{{host}}의 새 세션에서는 이 서버를 사용할 수 없습니다. 저장된 값과 로그인 정보가 삭제됩니다.",
-        "confirm": "제거",
-        "button": "서버 제거"
-      },
       "found": {
         "onlyIn": "{{agents}} · {{projects}}에서만",
         "move": "Orca로 이동",
@@ -1491,7 +1481,6 @@
         "open": "열기",
         "copied": "{{name}}을(를) Orca로 복사했습니다",
         "title": "내 에이전트에 있는 서버",
-        "summary": "{{agents}}에서 서버 {{count}}개를 찾았습니다",
         "moveAll": "모두 Orca로 이동"
       },
       "signedInToast": "{{name}}에 로그인했습니다",
@@ -1523,11 +1512,6 @@
         "allLine": "Orca가 {{agents}} 설정에서 서버를 제거하고 백업을 보관합니다.",
         "confirm": "이동"
       },
-      "yours": "내 서버",
-      "fromPlugins": "플러그인 제공",
-      "unsupported": "{{host}}에서는 MCP 서버를 사용할 수 없습니다.",
-      "title": "MCP 서버",
-      "description": "에이전트가 사용할 수 있는 서버입니다. 변경 사항은 새 세션부터 적용됩니다.",
       "repo": {
         "on": "이 저장소에서 사용",
         "add": "이 저장소에 서버 추가",
@@ -2834,8 +2818,6 @@
         "85f4fd7710": "작업 소스",
         "ab4b21b58e": "브랜치 이름 지정, 기준 참조 및 Git AI Author.",
         "09607cb0fe": "Git 및 소스 제어",
-        "33a5e1d597": "GitHub, GitLab, Linear 및 소스 호스팅 서비스를 연결하세요.",
-        "2b043783ef": "연동",
         "2cd4ea75da": "워크스페이스 기본값, 앱 설정 및 유지 관리.",
         "13241992bd": "일반",
         "724c440e72": "시작하기",
@@ -9730,8 +9712,6 @@
           "b79b5b31e9": "셸, 렌더러, 세션, 터미널 동작.",
           "3de4bbb841": "터미널",
           "cfa34f4465": "브랜치 이름 지정, 기준 참조 및 Git AI Author.",
-          "b07041697f": "GitHub, GitLab, Linear 및 소스 호스팅 서비스를 연결하세요.",
-          "c9ca101a3b": "연동",
           "f9b77539fd": "워크스페이스 기본값, 앱 설정 및 유지 관리.",
           "7807c11c4d": "일반",
           "6855b0f77d": "Orca를 병렬 에이전트 작업에 유용하게 만드는 핵심 워크플로를 완료합니다.",
@@ -9989,11 +9969,7 @@
           "7c5d7fdc20": "GitLab",
           "e14063e727": "GitHub",
           "connectProviderTitle": "{{provider}} 연결",
-          "connectCodeHostDescription": "Orca가 이슈를 불러올 수 있도록 연동에서 CLI를 설치하고 인증하세요.",
-          "connectionCheckUnavailable": "Orca가 이 연결을 확인하지 못했습니다. 다시 시도하거나 연동을 열어 설정 세부 정보를 확인하세요.",
           "retryConnection": "다시 시도",
-          "openIntegrations": "연동",
-          "connectInIntegrations": "연동 열기",
           "connectJiraTitle": "Jira 연결",
           "connectJiraDescription": "API 토큰 또는 PAT로 Jira Cloud 사이트나 자체 호스팅 인스턴스를 추가하세요.",
           "manageJira": "키 관리",
@@ -10008,7 +9984,6 @@
           "incompleteBannerBody": "사용하지 않는 공급자를 숨기거나 카드를 펼쳐 단계를 완료하세요.",
           "providersDescription": "각 카드에서 연결, 작업 표시 여부, Linear의 경우 스킬 설정까지 진행할 수 있습니다.",
           "integrationsHint": "모든 공급자의 자격 증명은 다음에서도 관리할 수 있습니다:",
-          "integrationsLink": "연동",
           "skillHint": ". Linear를 연결한 후 사용 예시는 설정 → Linear에서 확인할 수 있습니다.",
           "incompleteBannerBodyWithLinear": "사용하지 않는 공급자를 숨기거나 카드를 펼쳐 단계를 완료하세요. Linear에는 API 액세스, 에이전트 스킬, 작업에 표시가 필요합니다.",
           "30255b39dc": "작업 공급자"
@@ -12764,8 +12739,7 @@
           "skillTitle": "Linear 스킬",
           "howToUse": "프롬프트 예시",
           "howToUseDescription": "카드를 클릭해 프롬프트를 복사하세요. 스킬을 설치한 후 Linear에 연결된 워크스페이스에서 사용하세요.",
-          "manageConnectionHint": "연결된 Linear 워크스페이스와 API 키는 다음에서 확인할 수 있습니다.",
-          "manageConnectionLink": "연동"
+          "manageConnectionHint": "연결된 Linear 워크스페이스와 API 키는 다음에서 확인할 수 있습니다."
         },
         "MobileRelayBetaNotice": {
           "notice": "Orca Relay는 베타 버전입니다."
@@ -16180,7 +16154,6 @@
           "showMoreAgents": "에이전트 {{value0}}개 더 보기→"
         },
         "IntegrationsStep": {
-          "277f30eb34": "Linear, GitLab, Bitbucket, Azure DevOps, Gitea 및 Jira는 설정 > 연동에 있습니다.",
           "3a3e360289": "더 많은 작업 소스",
           "80e3ce0bc9": "재확인",
           "04ef416712": "Linear 연결 추가",
@@ -23609,7 +23582,6 @@
       "title": "기본 Jira 프로젝트",
       "description": "Jira 이슈 선택기와 작업 목록을 이 프로젝트로 기본 설정합니다. 워크트리마다 변경할 수 있습니다.",
       "none": "기본 프로젝트 없음",
-      "connect": "프로젝트를 선택하려면 연동에서 Jira를 연결하세요.",
       "keywordJira": "Jira",
       "keywordDefaultProject": "기본 프로젝트",
       "keywordIssuePicker": "이슈 선택기"
@@ -24921,10 +24893,8 @@
     "createReviewFailure": {
       "authRequiredCommand": "{{providerName}}이(가) 인증되지 않았습니다. 다음 단계: 이 환경에서 {{command}}을(를) 실행하세요.",
       "authRequiredVariable": "{{providerName}}이(가) 인증되지 않았습니다. 다음 단계: 이 환경에서 {{variable}}을(를) 설정하세요.",
-      "authRequiredBitbucket": "Bitbucket이 인증되지 않았습니다. 다음 단계: 설정 > 연동에서 Bitbucket을 연결하거나 이 환경에서 ORCA_BITBUCKET_*을(를) 설정하세요.",
       "signInHintCommand": "이 환경에서 {{command}}을(를) 실행하세요",
       "signInHintVariable": "이 환경에서 {{variable}}을(를) 설정하세요",
-      "signInHintBitbucket": "설정 > 연동에서 Bitbucket을 연결하세요",
       "dirty": "{{reviewLabel}}을 만들기 전에 로컬 변경 사항을 커밋하거나 버리세요.",
       "detachedHead": "{{reviewLabel}}을 만들기 전에 브랜치로 전환하세요.",
       "defaultBranch": "{{reviewLabel}}을 만들기 전에 기능 브랜치를 선택하세요.",

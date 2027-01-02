@@ -90,7 +90,7 @@ export function promptHostSwitchSoulDiscard(params: {
       title: params.t('ztc.shared.hostSwitchDirtyTitle', 'Discard unsaved changes?'),
       description: params.t(
         'ztc.shared.hostSwitchDirtyDesc',
-        'You switched computers with unsaved edits to company rules. Discard them, or keep your draft until you return.'
+        'You switched computers with unsaved edits to company policies. Discard them, or keep your draft until you return.'
       )
     })
     .then((discard) => {

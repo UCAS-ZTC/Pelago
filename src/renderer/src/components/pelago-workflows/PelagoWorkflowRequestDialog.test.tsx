@@ -18,6 +18,7 @@ const app = vi.hoisted(() => ({
   openModal: vi.fn(),
   openPage: vi.fn()
 }))
+vi.mock('@/components/settings/navigation/open-tools-page', () => ({ openToolsPage: app.openPage }))
 vi.mock('sonner', () => ({ toast: app.toast }))
 vi.mock('@/lib/bot-catalog', () => ({ openBotHomeTab: app.open, sendBotChatMessage: vi.fn() }))
 vi.mock('@/components/bots/bot-send-failure', () => ({
@@ -34,7 +35,7 @@ vi.mock('@/components/settings/navigation/open-model-connect-dialog', () => ({
 }))
 vi.mock('@/store/index', () => ({
   useAppStore: (select: (state: unknown) => unknown) =>
-    select({ openModal: app.openModal, openZtcDashboardPage: app.openPage })
+    select({ openModal: app.openModal })
 }))
 
 import { PelagoWorkflowRequestDialog } from './PelagoWorkflowRequestDialog'
@@ -126,7 +127,7 @@ describe('"New workflow"', () => {
   it('leads to the page where tools are added when there are none', () => {
     show()
     fireEvent.click(screen.getByRole('button', { name: 'Add tools' }))
-    expect(app.openPage).toHaveBeenCalledWith('integrations', { integrationsTab: 'mcp' })
+    expect(app.openPage).toHaveBeenCalledWith()
   })
 
   it('says when no model is connected, and offers the way to one', () => {

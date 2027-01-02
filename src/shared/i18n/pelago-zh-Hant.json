@@ -27,8 +27,6 @@
         "moveAll": "全部移至 Pelago",
         "movedMany_other": "已將 {{count}} 個伺服器移至 Pelago",
         "movedMany_one": "已將 {{count}} 個伺服器移至 Pelago",
-        "summary_one": "在 {{agents}} 中找到 {{count}} 個伺服器",
-        "summary_other": "在 {{agents}} 中找到 {{count}} 個伺服器",
         "title": "在其他 AI 工具裡找到的"
       },
       "move": {
@@ -76,7 +74,6 @@
         "restartIdle_one": "重新啟動 {{count}} 個閒置工作階段",
         "restartIdle_other": "重新啟動 {{count}} 個閒置工作階段"
       },
-      "backToList": "返回工具清單",
       "custom": {
         "addMany_one": "新增 {{count}} 個伺服器",
         "addMany_other": "新增 {{count}} 個伺服器",
@@ -95,7 +92,7 @@
         "copied_other": "已從 {{host}} 複製 {{count}} 個伺服器",
         "copiedPartial": "發生錯誤前已複製 {{copied}} / {{total}} 個伺服器：{{reason}}",
         "copyProgress": "正在從 {{host}} 複製伺服器（{{done}} / {{total}}）… 不會複製已儲存的金鑰與登入資訊。",
-        "title": "{{host}}上還沒有連接工具",
+        "title": "{{host}}上還沒有工具",
         "copyFrom": "從{{host}}複製"
       },
       "agents": {
@@ -112,21 +109,10 @@
         "argsInvalid": "請檢查是否有未閉合的引號或不支援的 Shell 運算子。"
       },
       "status": {
-        "ready": "連線已驗證",
-        "notChecked": "尚未檢查",
         "couldNotCheck": "這次沒能檢查，不知道它能不能用。",
         "startFailed": "無法在 {{host}} 上啟動"
       },
-      "remove": {
-        "removing": "正在移除…",
-        "button": "移除工具",
-        "line": "{{host}}上的新對話將不再使用它，已儲存的金鑰和登入資訊也會一起刪除。"
-      },
       "retry": "重試",
-      "unreadableOnHost": "無法在 {{host}} 上讀取已儲存的登入資訊或金鑰",
-      "checkingConnection": "正在檢查連線…",
-      "checkConnection": "檢查連線",
-      "serverFallbackTitle": "MCP 伺服器",
       "openServer": "開啟 {{name}}",
       "signInStarting": "正在啟動登入…",
       "signInChecking": "正在檢查 {{app}}…",
@@ -140,15 +126,13 @@
         "allowPrivateNetwork": "允許存取區域網路或內網位址",
         "allowPrivateNetworkHint": "只有當內網網址指向公司或家庭區域網路（如 10.x、192.168.x、Tailscale）時才開啟。雲端中繼資料位址仍會自動攔截。"
       },
-      "description": "員工和 AI 程式能用的連接工具（MCP），修改會在新對話裡生效。",
-      "title": "連接的工具（MCP）",
+      "title": "工具服務（MCP）",
       "addServer": "新增工具",
       "add": {
         "title": "新增工具（MCP）"
       },
-      "loading": "正在讀取已連接的工具…",
-      "unsupported": "{{host}}暫不支援連接工具（MCP）。",
-      "yours": "已連接的工具",
+      "loading": "正在讀取工具…",
+      "unsupported": "{{host}}暫不支援工具服務（MCP）。",
       "catalog": {
         "caption": "常用工具",
         "search": "搜尋工具",
@@ -564,7 +548,7 @@
           "8acf3f22e0": "Pelago 統計、Claude／Codex／OpenCode／Muse Token 分析及 Grok 訂閱用量",
           "01f9d36292": "為 Pelago 與編碼 Agent 設定行動裝置模擬器",
           "6855b0f77d": "完成讓多位員工並行工作的核心準備步驟",
-          "475980f53d": "透過 Pelago 協調多個 AI 程式同時工作（部門和彙報關係請前往「組織架構」與「共享大腦」）",
+          "475980f53d": "透過 Pelago 協調多個 AI 程式同時工作（部門和彙報關係請前往「組織架構」）",
           "21f09426ea": "預設透過「模型路由中心」管理自己的 API 金鑰；僅在「設定 → AI 程式」啟用外部工具時，才需要在這裡管理第三方登入帳號。",
           "linearDescription": "Linear 在 Pelago 中的用法、設定清單、技能與提示範例",
           "remoteServersDescription": "在另一台電腦上執行 Pelago 服務，並在這裡直接操作",
@@ -579,8 +563,8 @@
           "9bedd2a6e5": "使編碼代理能夠透過 Pelago 傳遞上下文並協調臨時子任務"
         },
         "TasksPane": {
-          "connectCodeHostDescription": "在「自動化 → 工具與整合」中安裝並驗證 CLI，以便 Pelago 載入議題",
-          "connectionCheckUnavailable": "Pelago 無法檢查此連線；請重試，或開啟「自動化 → 工具與整合」查看詳情"
+          "connectCodeHostDescription": "在「模型與工具 → 工具」中安裝並驗證 CLI，以便 Pelago 載入議題",
+          "connectionCheckUnavailable": "Pelago 無法檢查此連線；請重試，或開啟「模型與工具 → 工具」查看詳情"
         },
         "MobilePane": {
           "dd3cd78d04": "使用 Pelago 手機伴侶掃描",
@@ -2330,7 +2314,7 @@
     },
     "brand": {
       "name": "Pelago",
-      "tagline": "層級多員工協同指揮台 · 共享大腦、即時卡片與事件驅動"
+      "tagline": "層級多員工協同指揮台 · 制度與知識、即時卡片與事件驅動"
     },
     "commandCenter": {
       "title": "指揮中心",
@@ -2338,10 +2322,7 @@
       "refresh": "重新整理指揮中心",
       "tabs": {
         "cards": "總覽與卡片",
-        "org": "組織架構",
-        "events": "事件聯動",
-        "shared": "團隊共享中心",
-        "guide": "玩法範本"
+        "events": "事件聯動"
       },
       "tasksAndRoutines": "任務與定時任務",
       "loadDemoCard": "載入範例卡片",
@@ -2370,7 +2351,6 @@
         "googleReady": "Google 已接入",
         "googleUnconfigured": "Google 未接入",
         "rulesActive": "{{count}} 條聯動已開啟",
-        "openShared": "管理共享中心",
         "openMcp": "管理 MCP",
         "openEvents": "管理事件聯動",
         "openGuide": "快速上手"
@@ -2380,7 +2360,7 @@
         "subtitle": "員工、共享內容、定時任務和最近發生的事都在這裡，點一下可以看詳情",
         "badge": "內建態勢",
         "metricBots": "活躍員工",
-        "metricBotsSub": "都會遵守公司約定和記憶",
+        "metricBotsSub": "都會遵守公司制度，記得共享記憶",
         "metricMcp": "宿主共享 MCP",
         "metricMcpSub": "預設放行，可單員工屏蔽",
         "metricRules": "啟用事件規則",
@@ -2394,7 +2374,6 @@
         "emitTest": "發送測試事件",
         "testEmitted": "測試事件已傳送。",
         "testEmitFailed": "發送測試事件失敗。",
-        "openSharedHub": "開啟團隊共享中心",
         "openEventsTab": "設定事件聯動"
       },
       "guide": {
@@ -2429,9 +2408,9 @@
           "evalRouterDone": "已建立範例圖表，並開始記錄任務得分。",
           "evalRouterDoneNoBot": "已建立範例圖表，並開始記錄任務得分。建立員工後再點一次，得分低時才會有人來查。",
           "sharedBrainTitle": "4. 給所有員工訂一條共同約定",
-          "sharedBrainDesc": "在共享大腦裡寫入一條約定：用簡潔的中文回覆，重要結論用要點或表格。所有員工從下一則回覆起都會看到，你可以隨時修改。",
+          "sharedBrainDesc": "在共享記憶裡寫入一條：用簡潔的中文回覆，重要結論用要點或表格。所有員工從下一則回覆起都會看到，你可以隨時修改。",
           "sharedBrainAction": "寫入這條約定",
-          "sharedBrainDone": "約定已寫入共享大腦，可以隨時在那裡修改。",
+          "sharedBrainDone": "已寫入共享記憶，可以隨時在那裡修改。",
           "gitPrTitle": "5. 程式碼檢查沒通過時叫員工來看",
           "gitPrDesc": "寫程式碼的團隊適用。Pelago 發現程式碼合併請求（PR）的自動檢查沒通過時，會叫一位員工來看原因。",
           "gitPrAction": "開啟檢查提醒",
@@ -2453,7 +2432,6 @@
         "subtitle": "在這裡給 AI 員工分工、交代任務、查看進展，就像帶一個真實的團隊。",
         "card4Title": "組織架構和審批",
         "card4Desc": "自己安排總裁助理、部門和小組，決定哪些事員工可以直接做。下屬做完會自動回報，出了問題會馬上告訴你。",
-        "card1Title": "全員工共享大腦與工具",
         "card1Desc": "寫一次，所有員工都會遵守和記得。共享技能和已接入的工具，新員工也會自動用上，可以單獨給某位員工關掉。",
         "card2Title": "首頁卡片",
         "card2Desc": "員工可隨時刷新折線/面積/柱狀/圓餅圖與可排序表格，點擊任意資料點即可側滑下鑽詳情與觸發操作。",
@@ -2776,7 +2754,7 @@
           "presetWorkerRoute": "叫員工來查",
           "presetWorkerPrompt": "一個背景任務失敗了。請查明原因，並提出修復建議。",
           "presetWebhookName": "用其他程式的資料更新卡片",
-          "presetWebhookDesc": "你電腦上的腳本或程式發來資料後，首頁卡片會自動新增或更新，不消耗模型額度。要先開啟下方的接收開關。",
+          "presetWebhookDesc": "你電腦上的腳本或程式傳來資料後，首頁卡片會自動新建或更新，不消耗模型額度。要先在「設定 → 進階」開啟接收開關。",
           "presetWebhookRoute": "用收到的資料更新卡片",
           "presetWebhookDetail": "步驟：{{result.step}}\n\n數值：{{result.value}}\n\n{{result.summary}}",
           "presetHierarchyName": "下級任務出問題時記到卡片",
@@ -2957,23 +2935,19 @@
       }
     },
     "shared": {
-      "hubTitle": "團隊共享中心",
       "allBotsBadge": "全員工共享",
       "hubDesc": "寫在這裡的要求、記憶和技能，所有員工都會用到，以後新建的員工也一樣。",
-      "refreshAria": "重新整理共享大腦",
-      "loading": "正在載入共享大腦…",
-      "loadFailed": "沒能載入共享大腦。",
+      "loading": "正在載入…",
+      "loadFailed": "沒能載入此頁。",
       "retry": "重試",
-      "tabInstructions": "公司約定",
       "tabMemory": "共享記憶",
-      "tabDefaults": "共享技能與預設設定",
-      "instructionsAria": "全公司的共享約定",
+      "instructionsAria": "公司制度",
       "discard": "放棄變更",
       "saving": "儲存中…",
       "saveInstructions": "儲存",
-      "soulConflict": "公司約定剛在別處改過，已顯示最新內容。",
-      "soulSaved": "公司約定已儲存，所有員工從下一則回覆起都會遵守。",
-      "soulSaveFailed": "沒能儲存公司約定",
+      "soulConflict": "公司制度剛在別處改過，已顯示最新內容。",
+      "soulSaved": "公司制度已儲存，所有員工從下一則回覆起都會遵守。",
+      "soulSaveFailed": "沒能儲存公司制度",
       "memory": {
         "inputAria": "新增共享記憶",
         "placeholder": "寫一條所有員工都要記住的事，例如：回答盡量簡短",
@@ -3041,39 +3015,33 @@
       "defaults": {
         "saved": "新員工預設設定已儲存",
         "saveFailed": "無法儲存預設設定",
-        "skillsPoolTitle": "共享技能",
-        "skillsPoolEmpty": "還沒有共享技能。點下方「新增技能」寫一份，或把技能資料夾放進共享目錄，所有員工都會自動用上。",
-        "defaultAgent": "新員工預設用什麼執行",
+        "defaultAgent": "預設執行程式",
         "defaultAgentDesc": "新建員工時預設選它，之後可以給每位員工單獨改。",
         "followHost": "跟隨這台電腦的設定",
-        "defaultPermission": "新員工預設能做什麼",
+        "defaultPermission": "預設權限",
         "defaultPermissionDesc": "新建員工未單獨指定權限時自動套用。",
         "sameAsChats": "與一般對話一致",
         "permAsk": "操作前詢問",
         "permAcceptEdits": "自動接受編輯",
         "permAuto": "自動模式",
         "permFullAccess": "完整存取權",
-        "linkAllProjects": "使用本機所有專案裡的技能",
+        "linkAllProjects": "使用本機所有專案的技能",
         "linkAllProjectsDesc": "新員工會自動用上這台電腦所有專案裡已有的技能。",
         "defaultSkillProjects": "只用這些專案裡的技能",
         "defaultSkillProjectsDesc": "勾選後，新員工會自動用上這些專案裡的技能。",
-        "teamRoster": "讓每位員工知道團隊裡有誰、負責什麼",
+        "teamRoster": "向員工提供團隊名冊",
         "teamRosterDesc": "讓每位員工都知道團隊裡其他成員的名字與專長，方便 @ 協作與任務交接。",
-        "hostMcp": "新員工預設可以使用已接入的工具",
-        "hostMcpDesc": "新員工可以使用「自動化 → 工具與整合 → 連接的工具」裡所有已開啟的工具，也可以單獨為某位員工關掉。",
-        "googleDefault": "新員工預設可以使用已登入的 Google 帳號",
+        "hostMcp": "使用這台電腦上的工具",
+        "hostMcpDesc": "新員工可以使用「模型與工具 → 工具」裡所有已開啟的工具服務，也可以單獨為某位員工關掉。",
+        "googleDefault": "使用已登入的 Google 帳號",
         "googleDefaultDesc": "包括這台電腦上已登入的 Gmail、日曆和雲端硬碟。",
-        "inheritSoulMemory": "新員工預設使用公司約定和共享記憶",
-        "inheritSoulMemoryDesc": "新員工會自動遵守公司約定，也會記得共享記憶。",
-        "inheritSkills": "新員工預設使用共享技能",
-        "inheritSkillsDesc": "新員工會自動用上全部共享技能。",
         "toolEntrance": "Codex 和 Antigravity 員工直接使用 Pelago 的工具",
         "toolEntranceDesc": "不再拼指令，直接呼叫工具。等你核准時先停下，你核准後自動接著做。已開啟的聊天下次啟動時生效。"
       },
       "perBot": {
         "groupTitle": "和全公司共享的內容",
-        "soulTitle": "使用公司約定",
-        "soulDetail": "遵守寫給所有員工的公司約定",
+        "soulTitle": "使用公司制度",
+        "soulDetail": "遵守寫給所有員工的公司制度",
         "memoryTitle": "使用共享記憶",
         "memoryDetail": "記得所有員工都要記住的事，內容更新後自動生效",
         "skillsTitle": "使用共享技能",
@@ -3082,30 +3050,23 @@
       "newBotBanner": {
         "prefix": "新員工會自動用上：",
         "soulMemory": "公司共享規則與記憶",
-        "hostMcp": "{{count}} 個已連接的工具",
-        "hostMcpAny": "這台電腦上已連接的工具",
+        "hostMcp": "{{count}} 個工具",
+        "hostMcpAny": "這台電腦上的工具",
         "google": "Google 帳號",
         "skills": "{{count}} 個共享技能",
         "customize": "前往修改公司預設設定"
       },
-      "deptMemoriesTitle": "每個{{unit}}自己的記憶",
-      "deptMemoriesDesc": "每個{{unit}}有自己的記憶，只有該{{unit}}的員工會讀到，不會干擾其他{{unit}}。",
-      "openOrgChartBtn": "去架構圖管理",
-      "deptMemoriesEmpty": "還沒有建立{{unit}}。可以去「組織架構」新增，或去「玩法範本」一鍵搭建公司架構。",
-      "deptMemoriesSheetDesc": "編輯這個{{unit}}自己的記憶",
-      "tabModels": "模型分配",
-      "title": "共享大腦",
-      "discardSoulDesc": "你對公司約定的修改還沒有儲存，離開後會遺失。",
+      "discardSoulDesc": "你對公司制度的修改還沒有儲存，離開後會遺失。",
       "discardSoulTitle": "放棄沒儲存的修改？",
       "hostSwitchDirtyTitle": "放棄沒儲存的修改？",
-      "hostSwitchDirtyDesc": "你對公司約定的修改還沒有儲存。可以放棄，也可以留著，等切回這台電腦時接著改。",
+      "hostSwitchDirtyDesc": "你對公司制度的修改還沒有儲存。可以放棄，也可以留著，等切回這台電腦時接著改。",
       "soulDraftKeptForHost": "上一台電腦上沒儲存的修改已經留著。",
-      "soulConflictDetail": "你開啟之後，別人或某位員工改過公司約定。請選擇用你的內容覆蓋，或者改看最新內容。",
+      "soulConflictDetail": "你開啟之後，別人或某位員工改過公司制度。請選擇用你的內容覆蓋，或者改看最新內容。",
       "soulConflictOverwrite": "用我的內容覆蓋",
       "draftStorageFailed": "沒儲存的內容無法暫時存放，請在關閉前儲存。",
-      "soulConflictPreserved": "公司約定剛在別處改過，你的修改還在。請選擇覆蓋或看最新內容。",
+      "soulConflictPreserved": "公司制度剛在別處改過，你的修改還在。請選擇覆蓋或看最新內容。",
       "soulConflictReload": "看最新內容",
-      "soulConflictTitle": "公司約定剛在別處改過，你的修改還在"
+      "soulConflictTitle": "公司制度剛在別處改過，你的修改還在"
     },
     "hostMcp": {
       "showServers": "展開檢視共享 MCP 清單",
@@ -3203,7 +3164,7 @@
         "batchIdRequired": "選擇「批次彙總」或「一個失敗就全部取消」時，請填寫批次 ID。"
       },
       "actions": {
-        "shared_soul.set": "修改公司約定",
+        "shared_soul.set": "修改公司制度",
         "shared_defaults.set": "更新全域預設設定",
         "shared_memory.edit": "修改共享記憶",
         "shared_memory.undo": "復原共享記憶",
@@ -3354,7 +3315,7 @@
         "server": "在這台伺服器上執行其他命令、傳輸檔案時不再詢問。",
         "service": "可以繼續向這個服務的這個地址傳送請求，不再詢問。",
         "approveAddress": "批准，以後這個地址不再問",
-        "addressEffect": "以後能用這個密鑰的員工都可以向 {{address}}（{{method}}）傳送請求，不再問你。可以在「工具和金鑰」裡取消。",
+        "addressEffect": "以後能用這個密鑰的員工都可以向 {{address}}（{{method}}）傳送請求，不再問你。可以在「模型與工具 → 工具」裡取消。",
         "addressToast": "已批准。以後這個地址不再問你。",
         "outward": "這件事裡再傳送到同一個目標時不再反覆詢問；換了目標仍會問你。",
         "outwardTarget": "這件事裡再傳送到 {{target}} 時不再反覆詢問；換了目標仍會問你。",
@@ -3532,7 +3493,7 @@
         "grantScopes": {
           "manage_own_rules": "管理自己的事件規則",
           "manage_own_soul": "修改自己的工作說明",
-          "manage_shared_hub": "修改共享大腦"
+          "manage_shared_hub": "修改公司制度、共享記憶和共享技能"
         },
         "cancel": "終止事項",
         "status": {
@@ -3843,7 +3804,7 @@
           "skill": "技能",
           "employeeMemory": "員工的私有記憶"
         },
-        "secretRefused": "這看起來是真的密碼或金鑰，不能寫進{{place}}。請讓老闆在「共享大腦 → 工具和金鑰」裡儲存。"
+        "secretRefused": "這看起來是真的密碼或金鑰，不能寫進{{place}}。請讓老闆在「模型與工具 → 工具」裡儲存。"
       },
       "workflowGate": {
         "agree": "同意，繼續",
@@ -3975,7 +3936,7 @@
       "home": "總控",
       "homeFull": "Pelago 總控台與收件匣",
       "team": "團隊",
-      "teamFull": "員工團隊、組織架構與共享大腦",
+      "teamFull": "員工、組織架構、制度與知識",
       "code": "工程",
       "codeFull": "程式碼工程與工作區",
       "hub": "擴充",
@@ -4105,7 +4066,6 @@
     },
     "code": {
       "tabs": {
-        "workbench": "返回工作台",
         "externalTasks": "外部任務",
         "artifacts": "產出物"
       },
@@ -4128,35 +4088,18 @@
       }
     },
     "hub": {
-      "eventsTitle": "事件聯動與本機 Webhook",
-      "integrationsTitle": "工具與整合",
-      "tabs": {
-        "events": "事件聯動",
-        "schedules": "自動化總覽",
-        "skills": "技能",
-        "plugins": "外掛",
-        "mcpLink": "工具與整合"
-      },
       "integrations": {
-        "tabsAria": "工具與整合子頁",
-        "mcpTab": "連接的工具",
-        "providersTab": "線上服務",
         "taskSourcesBtn": "任務來源篩選",
-        "mcpDesc": "連接的工具（MCP）可以讓員工直接操作外部軟體，例如查資料庫、讀寫文件或操作設計軟體。右上角可以切換其他電腦。",
         "providersDesc": "使用桌面工作區憑證一站式連線 GitHub、GitLab、Bitbucket、Azure DevOps、Gitea、Linear 與 Jira；已連線的平台會自動出現在工程模式的任務頁。",
-        "mcpDescSingleHost": "連接的工具（MCP）可以讓員工直接操作這台電腦上的外部軟體，例如查資料庫、讀寫文件或操作設計軟體。",
         "linearSkillBtn": "Linear 技能",
-        "imBridgeTab": "聊天軟體",
         "a2aTab": "其他團隊"
       }
     },
     "settings": {
-      "sharedBrainLinkTitle": "團隊共享大腦與組織治理",
-      "sharedBrainLinkDesc": "全域 SOUL.md、共享記憶、預設 MCP 繼承與層級組織架構已移至「組織架構」與「共享大腦」。",
-      "openTeamShared": "前往團隊檢視",
+      "sharedBrainLinkTitle": "制度與知識、組織架構",
+      "sharedBrainLinkDesc": "公司制度、共享記憶和新員工預設設定在「制度與知識」，部門和彙報關係在「組織架構」。",
+      "openTeamShared": "開啟",
       "jumpToWorkspace": "位於其他工作域",
-      "relocatedHint": "員工、MCP、技能與外掛已歸整至對應工作域",
-      "footerHub": "MCP 與擴充",
       "footerDisk": "磁碟空間",
       "groups": {
         "generalAppearance": "通用與外觀",
@@ -4167,7 +4110,6 @@
         "privacySecurity": "隱私、安全與權限",
         "statsAdvanced": "統計與進階"
       },
-      "relocatedHintWeb": "MCP 與技能已歸整至對應工作域",
       "dismissChecklist": "隱藏入門清單（仍可透過設定搜尋開啟）"
     },
     "mode": {
@@ -4203,15 +4145,13 @@
       "openHomeDesc": "直連總裁助理、處理跨全站待辦收件匣並檢視即時態勢卡片。",
       "openTeamOrgTitle": "開啟組織架構",
       "openTeamOrgDesc": "管理部門和彙報關係、處理待你確認的事項，並查看已分配任務。",
-      "openSharedBrainTitle": "開啟共享大腦",
-      "openSharedBrainDesc": "查看和修改公司約定、共享記憶、共享技能和新員工的預設設定。",
       "openPlaybooksTitle": "開啟玩法範本",
       "openPlaybooksDesc": "一鍵裝配多員工協同情境與公司藍圖範本。",
       "openEventsTitle": "開啟事件聯動",
       "openEventsDesc": "設定一件事完成或失敗後自動做什麼，並接收其他程式的通知。",
       "openSchedulesTitle": "開啟自動化總覽",
       "openSchedulesDesc": "檢視和設定所有自動進行的工作。",
-      "openSkillsTitle": "開啟技能庫",
+      "openSkillsTitle": "開啟技能",
       "openSkillsDesc": "管理可供員工與 AI 程式重複使用的技能。",
       "openPluginsTitle": "開啟外掛管理",
       "openPluginsDesc": "管理已安裝的外掛與宣告式擴充能力。",
@@ -4223,8 +4163,6 @@
       "openMobileDesc": "配對並連線相容的行動端協同用戶端。",
       "toggleCodeModeTitle": "切換工程側欄模式（簡潔 / 工作區樹）",
       "toggleCodeModeDesc": "在公司模式與工程模式（四欄編碼 IDE）之間一鍵切換。",
-      "openIntegrationsTitle": "開啟工具與整合",
-      "openIntegrationsDesc": "設定 MCP 伺服器、本機工具與外部整合。",
       "modeSimpleTitle": "切換至公司模式",
       "modeSimpleDesc": "回到 AI 公司：員工、任務和簡報。終端機會在背景繼續執行。",
       "modeProTitle": "切換至工程模式",
@@ -4238,19 +4176,22 @@
       "openAutomationsTitle": "開啟定時任務",
       "openModelsTitle": "開啟模型路由中心",
       "openModelsDesc": "接入 AI 服務，按檔位選擇模型，設定成本上限。",
-      "openCompanyToolsTitle": "開啟工具和金鑰",
+      "openCompanyToolsTitle": "開啟工具",
       "openCompanyToolsDesc": "查看員工能用的工具、伺服器和金鑰，並新增。",
       "openWorkflowsTitle": "開啟工作流程",
       "openWorkflowsDesc": "查看、啟動和修改按固定步驟進行的工作。",
       "openApprovalRulesTitle": "開啟審批規則",
-      "openApprovalRulesDesc": "選擇員工需要先問你的事項，查看或撤回授權記錄。"
-    },
-    "domainSubBar": {
-      "shareSkillsSettings": "分享設定",
-      "sharedLinksSettings": "共用連結",
-      "taskSettings": "任務源設定",
-      "artifactSettings": "分享設定",
-      "mobileSettings": "行動端設定"
+      "openApprovalRulesDesc": "選擇員工需要先問你的事項，查看或撤回授權記錄。",
+      "openPoliciesTitle": "開啟制度與知識",
+      "openPoliciesDesc": "編寫所有員工都要遵守的公司制度。",
+      "openMemoryTitle": "開啟記憶",
+      "openMemoryDesc": "查看和修改全公司和各部門的記憶。",
+      "openDefaultsTitle": "開啟新員工預設設定",
+      "openDefaultsDesc": "設定新員工的程式、權限和工具，以及員工的網頁搜尋。",
+      "openChatAppsTitle": "開啟聊天軟體",
+      "openChatAppsDesc": "連接飛書、Telegram、釘釘等，在那裡與員工對話。",
+      "openRunsTitle": "開啟執行記錄",
+      "openRunsDesc": "查看自動執行的事項、時間和結果。"
     },
     "onboarding": {
       "badge": "快速上手 · 3 步",
@@ -6523,7 +6464,6 @@
         "answered": "這件事已經處理過了。",
         "detailsShort": "詳情",
         "open": "在工具表裡看",
-        "openAll": "看全部公司工具和狀態",
         "askToggleFailed": "沒能更新這項設定。"
       },
       "sheet": {
@@ -6847,7 +6787,7 @@
       "bento": {
         "quickLinksTitle": "公司控制台",
         "quickLinksHint": "隨時設定",
-        "quickBrainDesc": "團隊的約定、記憶和密碼",
+        "quickBrainDesc": "公司制度、記憶和審批規則",
         "quickModelsTitle": "模型路由中心",
         "quickModelsDesc": "接入 AI 模型，查看成本",
         "quickPipelinesTitle": "工作流程",
@@ -6882,10 +6822,8 @@
       "briefing": "簡報",
       "organization": "組織架構",
       "projects": "專案工作區",
-      "sharedBrain": "共享大腦",
       "automations": "自動化",
-      "schedules": "總覽",
-      "skills": "技能庫",
+      "skills": "技能",
       "plugins": "外掛",
       "tasks": "任務",
       "artifacts": "產物",
@@ -6893,10 +6831,11 @@
       "diskSpace": "磁碟空間",
       "settings": "設定",
       "events": "事件聯動",
-      "integrations": "工具與整合",
       "playbooks": "玩法範本",
       "pipelines": "工作流程",
-      "models": "模型路由中心"
+      "models": "模型路由中心",
+      "policies": "制度與知識",
+      "modelsAndTools": "模型與工具"
     },
     "sidebar": {
       "aria": "公司工作台導覽",
@@ -6985,11 +6924,10 @@
       "department": "所屬部門",
       "managesLabel": "直屬下級",
       "charterLabel": "工作說明",
-      "noCharterYet": "還沒有寫工作說明。可以直接在對話裡告訴它該怎麼做，也可以在共享大腦裡補充。",
+      "noCharterYet": "還沒有寫工作說明。可以直接在對話裡告訴它該怎麼做，也可以在員工設定裡補充。",
       "memoryScope": "會記得什麼",
-      "memoryScopeDept": "每次對話都會記得公司約定和「{{dept}}」的共享記憶。",
-      "memoryScopeCompany": "每次對話都會記得公司約定和共享記憶。",
-      "sharedInstructions": "公司約定",
+      "memoryScopeDept": "每次對話都會遵守公司制度，也會記得「{{dept}}」的共享記憶。",
+      "memoryScopeCompany": "每次對話都會遵守公司制度，也會記得共享記憶。",
       "workspaceDir": "工作目錄",
       "hostLabel": "所在電腦",
       "deliverablesAndEvidence": "交付的成果",
@@ -7140,14 +7078,14 @@
         "general": "通用助手",
         "generalDesc": "不附帶公司員工人設與記憶的通用開發助手",
         "heading": "協作員工身分",
-        "tooltip": "選擇哪位員工協助這個專案。員工會帶上自己的職責、公司約定和部門記憶。",
+        "tooltip": "選擇哪位員工協助這個專案。員工會帶上自己的職責、公司制度和部門記憶。",
         "switchNote": "切換或解綁員工身分將平滑開啟新對話，避免不同員工記憶串味。",
         "switchedToEmployee": "已指派「{{name}}」協助目前程式碼庫。",
         "switchedToGeneral": "已切換為通用助手。",
         "unavailableNotice": "原指派員工已暫停或移除，目前已退回為通用助手。",
         "unbind": "重設",
         "boundBadge": "目前員工：{{name}}",
-        "welcomeDescBound": "{{name}}會按自己的職責、公司約定和部門記憶，協助你做這個專案。",
+        "welcomeDescBound": "{{name}}會按自己的職責、公司制度和部門記憶，協助你做這個專案。",
         "unavailableLabel": "不可用員工"
       },
       "promptExplainFile": "解釋 {{file}} 的核心邏輯與流程",
@@ -7459,14 +7397,13 @@
       "voice": {
         "description": "使用已設定的語音 API 端點進行語音輸入。"
       },
-      "relocatedHintStandalone": "員工、MCP 與技能已歸整至對應工作域",
       "appearance": {
         "appIconDescWindows": "選擇工作列與視窗切換器中顯示的應用程式圖示。"
       },
       "linear": {
         "description": "Linear 在 Pelago 中的用法、設定清單、技能與提示範例。",
         "notConnectedTitle": "連接 Linear 以啟用 Linear 技能",
-        "notConnectedDesc": "請先在「整合」中新增 Linear API Key，或設定任務來源。連接後即可安裝 Linear 代理技能、瀏覽工單並關聯工作區。",
+        "notConnectedDesc": "請先在「模型與工具 → 工具」中新增 Linear API Key，或設定任務來源。連接後即可安裝 Linear 代理技能、瀏覽工單並關聯工作區。",
         "connectBtn": "連接 Linear",
         "openTasksBtn": "任務來源設定"
       },
@@ -7528,14 +7465,6 @@
         "thisDevice": "這台裝置"
       },
       "search": {
-        "imChannelsTitle": "飛書 / Telegram IM 通道",
-        "imChannelsDesc": "設定飛書長連線或 Telegram Bot 輪詢，實現零公網 IP 手機遙控與審批。",
-        "a2aTitle": "跨團隊 A2A",
-        "a2aDesc": "發布唯讀可驗證 SOP 技能並連線外部 A2A 對端團隊。",
-        "vaultTitle": "工具和金鑰",
-        "vaultDesc": "員工能用的伺服器、網路服務、密碼和金鑰，加密存在這台電腦上。",
-        "pipelinesTitle": "工作流程",
-        "pipelinesDesc": "讓幾位員工按固定步驟完成一件事，每一步都可以檢查，沒通過就重做。",
         "openWorkspaceCta": "前往開啟 →"
       },
       "cliPath": {
@@ -7566,7 +7495,14 @@
         "enableTitle": "不搶焦點子母畫面（PiP）員工監控",
         "enableDesc": "AI 員工執行受控瀏覽器或桌面自動化時，在右下角顯示不搶焦點的懸浮預覽，支援一鍵急停與接管操作。"
       },
-      "statusBarEngineeringOnlyHint": "僅在工程模式有效。"
+      "statusBarEngineeringOnlyHint": "僅在工程模式有效。",
+      "companyPagesHint": "員工、工具和技能有各自的頁面",
+      "outside": {
+        "title": "外部接入",
+        "otherTeamsDesc": "與其他 Pelago 團隊或 AI 團隊協作（A2A 協定）。",
+        "webhook": "接收其他程式的通知（Webhook）",
+        "webhookDesc": "本機程式可以傳來結果，觸發事件規則。"
+      }
     },
     "cmdJ": {
       "toggleShellTitle": "切換殼層佈局（公司工作台 / 經典圖示軌）",
@@ -7613,8 +7549,8 @@
       "summaryQuietOne": "{{bots}} 位員工 · 沒有待處理事項",
       "capTeamTitle": "AI 團隊",
       "capTeamDesc": "把事情交給總裁助理，由總助分給合適的員工，檢查結果後向你回報。",
-      "capBrainTitle": "共享大腦與記憶",
-      "capBrainDesc": "公司的約定、記憶和交付檔案，所有員工都能用。",
+      "capBrainTitle": "制度與知識",
+      "capBrainDesc": "公司的制度、記憶和交付檔案，所有員工都能用。",
       "capPipelinesTitle": "重複的工作和 AI 模型",
       "capPipelinesDesc": "把經常重複的工作存成固定步驟。簡單的步驟用省錢的模型，難的用更強的模型。",
       "heroEyebrow": "Pelago AI 公司工作台",
@@ -7632,10 +7568,10 @@
       "capTeamBullet2": "哪些事員工可以自己做由你決定，改過的檔案可以撤銷",
       "capTeamBullet3": "可以和整個部門在一個群裡聊，用 @ 點名某位員工",
       "capTeamCta": "開啟組織架構",
-      "capBrainBullet1": "公司約定寫一次，所有員工從下一則回覆起都會照做",
+      "capBrainBullet1": "公司制度寫一次，所有員工從下一則回覆起都會照做",
       "capBrainBullet2": "每個部門還有自己的記憶，不同的事不會混在一起",
       "capBrainBullet3": "密碼和金鑰加密儲存在這台電腦上，誰能用由你決定",
-      "capBrainCta": "進入共享大腦",
+      "capBrainCta": "開啟制度與知識",
       "capPipelinesBullet1": "每一步都能檢查品質，沒通過就自動重做",
       "capPipelinesBullet2": "一件事完成後自動接著做下一件，也能接收你電腦上其他程式的通知",
       "capPipelinesBullet3": "可以接入多家模型，並查看成本",
@@ -7811,7 +7747,7 @@
       "charterTitle": "部門職責",
       "noCharter": "尚未填寫部門或頻道職責，可前往「組織架構」補充說明。",
       "membersTitle": "頻道成員",
-      "memoryHint": "頻道裡的成員都會記得公司約定和共享記憶。",
+      "memoryHint": "頻道裡的成員都會遵守公司制度，也會記得共享記憶。",
       "newThreadShort": "新增話題",
       "starter": {
         "alignTitle": "說明頻道目標",
@@ -8066,11 +8002,7 @@
       }
     },
     "shared": {
-      "tabSoulShort": "公司約定",
-      "tabDeptMemory": "部門記憶",
-      "tabModelsShort": "模型路由中心",
-      "soulDesc": "全公司員工都要遵守的約定。改動從他們的下一次回覆開始生效。",
-      "writeMemoryBtn": "寫入記憶",
+      "soulDesc": "全公司員工都要遵守的制度。改動從他們的下一次回覆開始生效。",
       "memory": {
         "searchPlaceholder": "搜尋共享記憶…",
         "searchAria": "搜尋共享記憶",
@@ -8088,36 +8020,21 @@
         "autoDistillToggle": "每天自動總結",
         "daytimeCatchupToggle": "夜裡關機時，白天空閒再補上",
         "lastDistillMeta": "上次執行 {{time}}{{runner}}",
-        "companyCharterRunner": "公司約定"
+        "companyCharterRunner": "公司制度"
       },
       "rail": {
-        "aria": "共享大腦狀態概覽",
-        "inheritanceTitle": "新員工預設能用什麼",
-        "inheritanceHint": "對以後新建的員工生效。數字表示現在有幾位員工在用。",
-        "soulRow": "公司約定",
         "skillsRow": "共享技能",
-        "itemsCount": "{{count}} 條",
-        "tiersTitle": "各檔位的模型",
         "offline": "離線",
-        "unavailable": "無法使用",
-        "tierModelsCount": "{{count}} 個模型",
-        "tierNone": "暫無",
-        "ledgerEmpty": "這段時間沒有用過模型。",
-        "manageRoutingBtn": "分配模型",
-        "itemsCount_one": "{{count}} 條",
-        "itemsCount_other": "{{count}} 條",
-        "tierModelsCount_one": "{{count}} 個模型",
-        "tierModelsCount_other": "{{count}} 個模型",
-        "overviewTitle": "這裡存了什麼",
+        "overviewTitle": "儲存內容",
         "overviewFacts": "共享記憶",
         "overviewTopics": "專題檔案",
-        "overviewSoul": "公司約定",
         "overviewSkills": "共享技能",
         "storagePath": "本機目錄",
-        "openFolderFailed": "無法開啟資料夾。",
-        "charsShort": "{{count}} 字"
+        "charsShort": "{{count}} 字",
+        "allDefaults": "全部設定",
+        "inUseHint": "正在使用的員工",
+        "openFolderFailed": "無法開啟資料夾。"
       },
-      "tabVault": "工具和金鑰",
       "soul": {
         "saved": "已儲存",
         "unsaved": "未儲存",
@@ -8132,9 +8049,9 @@
         "fileLabel": "儲存在本機檔案"
       },
       "defaults": {
-        "coreTitle": "執行方式和權限",
-        "integrationsTitle": "團隊資訊和已接入的工具",
-        "skillsCount": "{{count}} 項技能"
+        "startTitle": "新員工",
+        "teamTitle": "團隊與工具",
+        "inUse": "正在使用的員工：{{inUse}}"
       },
       "vault": {
         "showingCount": "顯示 {{shown}} / {{total}} 個"
@@ -8711,7 +8628,7 @@
       "agentName": "Pelago Direct",
       "noCliHint": "沒有安裝 Codex 或 Claude 也沒關係：在「模型路由中心」填一個 API 金鑰，或連接本機的 Ollama，就可以開始對話。",
       "openModelFabric": "設定 API 金鑰 / Ollama…",
-      "noReadyModel": "還沒有可用的 AI 模型。請在「模型路由中心」填寫 API 金鑰或連接 Ollama，也可以在下面換成別的執行方式。",
+      "noReadyModel": "還沒有可用的 AI 模型。請在「模型與工具 → 模型」填寫 API 金鑰或連接 Ollama，也可以在下面換成別的執行方式。",
       "compactionCountOne": "{{base}} · 已歸納 {{count}} 則早期訊息",
       "compactionCount": "{{base}} · 已歸納 {{count}} 則早期訊息",
       "compactionToolClearedOne": "{{base}} · 已清理 {{count}} 筆舊工具輸出",
@@ -9057,7 +8974,7 @@
         "saved": "已更新員工模型來源。",
         "warnMissing": "所選模型服務已被刪除，請換一個模型，或改回使用程式內建模型。",
         "warnDisabled": "所選供應商已在模型路由中心停用。",
-        "warnNoKey": "所選供應商缺少可用 API 金鑰，請前往共享大腦 → 模型路由中心新增。",
+        "warnNoKey": "所選供應商缺少可用 API 金鑰，請在「模型與工具 → 模型」中新增。",
         "harnessTitle": "由哪個程式執行",
         "incompatibleShort": "不相容",
         "nativeOnly": "僅支援內建模型",
@@ -9359,8 +9276,8 @@
       "bpCodeSummary": "一位員工在單獨的程式碼副本裡修改，先跑測試，再由負責檢查的員工看品質和安全。沒通過就帶著意見重做，最多做 3 輪，還不行就暫停，請你決定。",
       "bpCodeFlow": "修改程式碼 → 執行測試 → 檢查品質和安全 → 重做或完成",
       "bpBriefingTitle": "多人分頭收集，彙整成一份簡報",
-      "bpBriefingSummary": "兩位員工同時收集不同來源的消息，再由總裁助理整理成一份簡報，放到首頁並存入共享大腦。有一路沒收集到就暫停，請你決定。",
-      "bpBriefingFlow": "分頭收集 → 確認都已完成 → 整理簡報 → 存入共享大腦",
+      "bpBriefingSummary": "兩位員工同時收集不同來源的消息，再由總裁助理整理成一份簡報，放到首頁並存入共享記憶。有一路沒收集到就暫停，請你決定。",
+      "bpBriefingFlow": "分頭收集 → 確認都已完成 → 整理簡報 → 存入共享記憶",
       "bpAuditTitle": "核對資料並列出異常",
       "bpAuditSummary": "員工從資料裡擷取數字，逐個核對原文，對不上就重做一次。由你確認後才發布。",
       "bpAuditFlow": "摘出數字 → 核對原文 → 你來批准",
@@ -9420,7 +9337,7 @@
       "personaModeLabel": "職責與記憶",
       "personaInherit": "帶上員工的職責和記憶",
       "personaStateless": "不帶職責和記憶",
-      "personaInheritHint": "員工會按自己的職責、公司約定和部門記憶來做。",
+      "personaInheritHint": "員工會按自己的職責、公司制度和部門記憶來做。",
       "personaStatelessHint": "不會用到公司的內部資訊，適合開放給別人使用。",
       "outputKeyPlaceholder": "例如 summary_report -> {{state.summary_report}}",
       "shellExpectedExitCodeLabel": "預期結束碼 (0–255)",
@@ -9522,8 +9439,8 @@
       "runInspectorTitle": "執行進度",
       "runInspectorDesc": "這裡顯示每一步做到哪裡，檢查有沒有通過。",
       "evalTitle": "換個模型再跑一遍，比較結果",
-      "evalDesc": "用更省錢的模型或這台電腦上的 Ollama，把最近 1 到 5 次執行再跑一遍，比較品質和費用。不會更新首頁卡片和共享大腦，也不會發出訊息。",
-      "evalSandboxGuarantee": "沙盒隔離保護：重放期間會關閉即時卡片、共享大腦、核驗產出寫入、費用帳本和 IM 提醒，不會影響生產資料。",
+      "evalDesc": "用更省錢的模型或這台電腦上的 Ollama，把最近 1 到 5 次執行再跑一遍，比較品質和費用。不會更新首頁卡片和共享記憶，也不會發出訊息。",
+      "evalSandboxGuarantee": "沙盒隔離保護：重放期間會關閉即時卡片、共享記憶、核驗產出寫入、費用帳本和 IM 提醒，不會影響生產資料。",
       "evalCandidateModel": "候選模型 / 檔位",
       "evalCustomModelPlaceholder": "或輸入 provider@model（如 ollama@qwen2.5:14b）",
       "evalPickRuns": "選擇基線執行（{{n}}/5）",
@@ -9643,7 +9560,7 @@
       "importCapabilitiesTitle": "高權限能力提示",
       "importCapabilityRemote": "呼叫外部 A2A 對端節點：{{ids}}",
       "importCapabilitySubpipeline": "呼叫本地子流程：{{ids}}",
-      "importCapabilitySharedSink": "寫入團隊共享大腦記憶或全域即時卡片。",
+      "importCapabilitySharedSink": "寫入共享記憶或全域即時卡片。",
       "importCapabilityImSink": "發送外部 IM 通知（飛書 / Telegram）。",
       "importCapabilityConcreteBots": "引用了宿主機特定員工 ID：{{ids}}",
       "importShellGateTransitive": "（透過子流程 {{id}} 間接呼叫）",
@@ -9651,7 +9568,7 @@
       "unstaffedStep": "請編輯「{{step}}」並指定在職員工後再執行。",
       "noEmployeesToRun": "請先招募一名在職員工後再執行「{{step}}」。",
       "bpUnstaffed": "執行前，請先為「{{role}}」選一位在職員工。也可以先建立，暫不執行。",
-      "bpNoA2aPeers": "還沒有連接合作團隊。可以先建立，之後在「工具與整合」的「跨團隊 A2A」裡連接對方，再來執行。",
+      "bpNoA2aPeers": "還沒有連接合作團隊。可以先建立，之後在「設定 → 進階」的「其他團隊」裡連接對方，再來執行。",
       "bpWorkspaceLabel": "要修改的專案",
       "bpNoWorkspaces": "還沒有專案。執行前請先新增一個程式碼儲存庫或本機資料夾；現在也可以先建立。",
       "pickFileFailed": "無法取得本機檔案路徑。",
@@ -9692,14 +9609,14 @@
       "sinkRemove": "刪除",
       "sinkCardTitle": "標題",
       "sinkMarkdown": "內容",
-      "sinkScopeShared": "所有員工（共享大腦）",
+      "sinkScopeShared": "所有員工（共享記憶）",
       "sinkScopeDepartment": "一個部門",
       "sinkScopeBot": "一位員工",
       "sinkFact": "要記住的內容",
       "sinkImMessage": "訊息內容",
       "sinkPatchPreserved": "已保留圖表序列增量寫入（{{card}} · {{series}}）。",
       "bpA2aReadOnlyTitle": "讓外部團隊可以向你提問",
-      "bpA2aReadOnlySummary": "一個只回答問題、不會改動任何檔案的小服務。建好後，在「工具與整合」的「跨團隊 A2A」裡開放它，合作團隊就能使用。",
+      "bpA2aReadOnlySummary": "一個只回答問題、不會改動任何檔案的小服務。建好後，在「設定 → 進階」的「其他團隊」裡開放它，合作團隊就能使用。",
       "bpA2aReadOnlyFlow": "收到問題 → 寫出回答 → 檢查內容是否完整",
       "catchUpLabel": "錯過時間後補做：",
       "catchUpOff": "不補",
@@ -9793,8 +9710,8 @@
       "importCapabilityWriteFileSink": "將檔案寫入你的工作區或共享匯出目錄（write_file 輸出落點）。",
       "importMemoryBotOption": "員工：{{name}}",
       "importMemoryDeptOption": "部門：{{name}}",
-      "importMemoryFallbackShared": "共享大腦（預設回退）",
-      "importMemoryRebindNotice": "已從 {{n}} 個 append_memory 寫入落點中移除原主機專屬的部門/員工 ID。請在下方重新綁定目標，或保留「共享大腦」回退，以免執行時失敗。",
+      "importMemoryFallbackShared": "共享記憶（預設回退）",
+      "importMemoryRebindNotice": "已從 {{n}} 個 append_memory 寫入落點中移除原主機專屬的部門/員工 ID。請在下方重新綁定目標，或保留「共享記憶」回退，以免執行時失敗。",
       "importMemoryTargetSelect": "{{title}} 的記憶寫入目標",
       "jsonPathAddClause": "新增條件",
       "jsonPathAll": "全部符合 (AND)",
@@ -9989,7 +9906,7 @@
       "cronInvalidSyntax": "Cron 語法無效，請使用標準 5 欄位格式（如 0 9 * * 1-5）或 @daily / @weekdays。",
       "memoryScopeDepartment": "部門",
       "memoryScopeBot": "員工",
-      "memoryScopeShared": "共享大腦",
+      "memoryScopeShared": "共享記憶",
       "discardComposerDesc": "還沒有儲存的步驟和設定會遺失。",
       "discardComposerTitle": "放棄未儲存的工作流程變更？",
       "filterStatusAria": "依狀態篩選執行紀錄",
@@ -10458,7 +10375,7 @@
       "aliasLabel": "引用別名（選填）",
       "aliasPlaceholder": "例如：github_api 或 linear_token",
       "aliasInvalid": "請僅使用小寫字母、數字、底線或連字號（須以字母或數字開頭）。",
-      "aliasHint": "在連接工具（MCP）設定裡填 {{ref}} 即可自動引用；密碼只在這台電腦發請求時自動填入，絕不給 AI 看。",
+      "aliasHint": "在工具服務的設定裡填 {{ref}} 即可自動引用；密碼只在這台電腦發請求時自動填入，絕不給 AI 看。",
       "proxyEnableLabel": "允許授權員工安全代發請求（不揭露密碼）",
       "proxyEnableDesc": "開啟後，授權員工可以透過這台電腦自動帶上密碼去存取指定網站或工具，AI 和聊天紀錄全程看不到密碼明文。",
       "allowedHostsLabel": "允許存取的網站網域（必填）",
@@ -10525,7 +10442,7 @@
       "insertVaultRefTitle": "從本機憑證檔案庫插入 ${vault:<別名>} 引用",
       "pickerTitle": "插入憑證檔案庫引用",
       "pickerDesc": "執行時僅對受權員工於本機宿主端就地注入真實密文，不在此儲存明文。",
-      "pickerEmpty": "本機尚無已開啟受控代理的憑證項目，請先於「共享大腦 -> 工具和金鑰」中開啟受控執行代理。",
+      "pickerEmpty": "本機尚無已開啟受控代理的憑證項目，請先於「模型與工具 → 工具」中開啟受控執行代理。",
       "mcpRefHint": "支援 {{ref}} 預留位置，執行時依員工即時權限於本機就地注入。",
       "auditOAuthOk": "OAuth2 權杖驗證通過",
       "presetsTitle": "要用哪個服務？",
@@ -10720,7 +10637,6 @@
       "recheckFailedToast": "無法重新檢查技能狀態。",
       "sharedTeamTitle": "公司共享技能",
       "sharedTeamDesc": "技能是一份操作說明，員工遇到這類工作時會照著做。放在公司共享資料夾裡的技能，所有員工都會用。",
-      "openSharedBrainBtn": "去共享大腦管理",
       "sharedTeamOffline": "重新連線後即可檢視公司共享技能。",
       "sharedTeamLoading": "正在載入公司共享技能…",
       "sharedTeamError": "沒能載入公司共享技能：{{detail}}",
@@ -10742,7 +10658,7 @@
       "destinationShared": "共享技能池 / 自訂目錄",
       "editMarkdownAction": "編輯說明",
       "editMarkdownLabel": "編輯操作說明",
-      "externalCliOnlyNote": "這個內建技能是給外部程式工具（如 Claude Code、Codex）用的。如果你只用 Pelago 內建員工，直接到「共享大腦 → 共享技能與預設設定」新增共享技能就行。",
+      "externalCliOnlyNote": "這個內建技能是給外部程式工具（如 Claude Code、Codex）用的。如果你只用 Pelago 內建員工，直接到「模型與工具 → 技能」新增共享技能就行。",
       "loadingMarkdown": "正在讀取技能說明…",
       "openFolder": "開啟資料夾",
       "openFolderFailed": "無法在此裝置上開啟技能資料夾。",
@@ -10767,7 +10683,6 @@
       "sharedPoolDirectHint": "會儲存到公司共享資料夾，所有員工馬上就能用。",
       "autoAsciiSlugHint": "已自動產生英文資料夾名「{{slug}}」，也可以在上方修改。",
       "invalidSlugHint": "只能用小寫字母、數字或連字號（如 release-check）。",
-      "sharedFolderLabel": "共享資料夾",
       "providerUniversal": "通用",
       "instructionsHeading": "操作說明"
     },
@@ -10881,7 +10796,7 @@
     },
     "accounts": {
       "modelFabricTitle": "Pelago 模型路由中心與 API 金鑰",
-      "modelFabricDesc": "在「共享大腦 → 模型路由中心」裡統一管理 DeepSeek、OpenAI、Anthropic、Gemini、MiniMax、通義千問、本機 Ollama 等 AI 服務的金鑰與備用切換。",
+      "modelFabricDesc": "在「模型與工具 → 模型」裡統一管理 DeepSeek、OpenAI、Anthropic、Gemini、MiniMax、通義千問、本機 Ollama 等 AI 服務的金鑰與備用切換。",
       "openModelFabric": "開啟模型路由中心",
       "externalHiddenTitle": "外部程式工具帳號已隱藏",
       "externalHiddenDesc": "Pelago 內建員工直接透過模型路由中心執行，不需要登入外部程式工具。如果你另外開啟了 Claude Code、Codex、Cursor 等外部工具，它們的帳號設定會自動出現在這裡。",
@@ -10908,11 +10823,6 @@
       "directNoticeTitle": "工作階段歷史同時索引 Pelago Direct 與外部 CLI 工作階段",
       "directNoticeBody": "開箱就能搜尋 Pelago Direct 員工對話和工作區聊天紀錄；如果還想搜尋外部程式工具的紀錄，請到「設定 → AI 程式」啟用對應工具。",
       "noCodeWorktreeTooltip": "請先發起一次 Pelago Direct 對話或新增一個專案，再於右側邊欄瀏覽工作階段歷史。"
-    },
-    "hub": {
-      "integrations": {
-        "linearSetupBtn": "連接 Linear"
-      }
     },
     "automations": {
       "botTarget": {
@@ -10988,8 +10898,8 @@
       "git": "Git"
     },
     "webAccess": {
-      "sectionTitle": "員工聯網搜尋（內建標配）",
-      "companyDefaultLabel": "預設允許員工上網查資料、看網頁",
+      "sectionTitle": "網頁搜尋與讀取",
+      "companyDefaultLabel": "允許搜尋和讀取網頁",
       "companyDefaultDesc": "內建員工不用裝外掛就能上網查資料、讀網頁內容。系統會自動攔截本機、內網和雲端中繼資料位址並防網頁惡意指令；審批方式為「每次都問」時，上網請求會先請你核准。",
       "allowedDomainsLabel": "只允許存取這些網站（選填）",
       "allowedDomainsPlaceholder": "留空 = 允許全部公網網域（如 github.com, docs.python.org）",
@@ -11505,7 +11415,7 @@
     },
     "mcp": {
       "lostLoginDetail": "Pelago 在本機找不到此工具已儲存的登入資訊或金鑰，請在 Pelago 中重新登入或重新填寫金鑰。",
-      "unreadableLoginDetail": "Pelago 無法在這台電腦上讀取此工具已儲存的登入資訊或金鑰，請在「連接的工具」裡重新登入或重新填寫金鑰。",
+      "unreadableLoginDetail": "Pelago 無法在這台電腦上讀取此工具已儲存的登入資訊或金鑰，請在「模型與工具 → 工具」裡重新登入或重新填寫金鑰。",
       "emptyHint": "連接工具（MCP）後，員工就能直接用它做事，例如查資料庫、讀寫文件或操作設計軟體。點右側「新增工具」開始連接。",
       "folder": "在哪個資料夾裡啟動",
       "folderHint": "只有要從某個資料夾讀取設定的工具才需要填，其他留空。"
@@ -11673,7 +11583,8 @@
       "whichWayNewWorkflow": "新增工作流程",
       "whichWayOneOff": "只做一次的事，直接在聊天裡交給員工。",
       "whichWayAskChief": "也可以直接用一句話告訴{{name}}，填好後會給你確認。",
-      "whichWayOpenChief": "打開聊天"
+      "whichWayOpenChief": "打開聊天",
+      "playbooksHint": "現成的工作方式，可以直接套用"
     },
     "unfinishedWork": {
       "titleWorkflow": "工作流程「{{name}}」沒有完成",
@@ -11980,7 +11891,7 @@
         "openAccounts": "去登入",
         "openModelRouting": "打開模型路由中心",
         "openEmployeeSettings": "打開員工設定",
-        "openSharedTools": "打開共用工具",
+        "openSharedTools": "開啟工具",
         "openServices": "重新登入",
         "openTools": "查看工具"
       },
@@ -12585,7 +12496,7 @@
         "other": "執行異常"
       },
       "approval": {
-        "byRules": "按公司規則",
+        "byRules": "按審批規則",
         "service": "向此地址傳送內容前需審批，讀取無需審批。",
         "serviceReads": "此地址僅用於讀取，無需審批。",
         "server": "查看無需審批；改動伺服器時，每個事項審批一次。",
@@ -12633,6 +12544,24 @@
         "alreadyOnline": "{{name}} 已作為線上服務連線。"
       },
       "signInNow": "登入"
+    },
+    "page": {
+      "companyPolicies": "公司制度",
+      "memory": "記憶",
+      "newEmployeeDefaults": "新員工預設設定",
+      "models": "模型",
+      "tools": "工具",
+      "chatApps": "聊天軟體",
+      "refresh": "重新整理",
+      "moved": "「{{former}}」已移至 {{path}}",
+      "former": {
+        "connectedTools": "連接的工具",
+        "integrations": "整合"
+      }
+    },
+    "memoryScope": {
+      "company": "全公司",
+      "label": "記憶範圍"
     },
     "dataFolder": {
       "title": "資料夾",
@@ -13176,8 +13105,8 @@
       "unstagedFilesIncludingUntrackedDescription_one": "這將還原 {{count}} 個檔案中未暫存的變更，並永久刪除其中的未追蹤檔案。此操作無法復原。"
     },
     "createReviewFailure": {
-      "authRequiredGitea": "Gitea 尚未完成驗證。下一步：請在此環境中設定 ORCA_GITEA_TOKEN，並在「設定 → 整合」中填入 Gitea 伺服器位址（或設定 ORCA_GITEA_API_BASE_URL）。",
-      "signInHintGitea": "請設定 ORCA_GITEA_TOKEN 並在「設定 → 整合」中填入你的 Gitea 伺服器位址"
+      "authRequiredGitea": "Gitea 尚未完成驗證。下一步：請在此環境中設定 ORCA_GITEA_TOKEN，並在「模型與工具 → 工具」中填入 Gitea 伺服器位址（或設定 ORCA_GITEA_API_BASE_URL）。",
+      "signInHintGitea": "請設定 ORCA_GITEA_TOKEN 並在「模型與工具 → 工具」中填入你的 Gitea 伺服器位址"
     },
     "textGeneration": {
       "errors": {
@@ -13455,10 +13384,10 @@
       "customizeTools": "逐項選擇",
       "capWebBrowser": "聯網和開啟網頁",
       "capGoogle": "Google 帳號",
-      "capMcpCount": "這台電腦上已連接的工具（{{enabled}}/{{total}}）",
-      "capMcpAny": "這台電腦上已連接的工具",
+      "capMcpCount": "這台電腦上的工具（{{enabled}}/{{total}}）",
+      "capMcpAny": "這台電腦上的工具",
       "notConnected": "未連線",
-      "hostMcpListLabel": "這台電腦上已連接的工具",
+      "hostMcpListLabel": "這台電腦上的工具",
       "roleChief": "幕僚長 / 總裁助理",
       "roleEngineering": "工程研發",
       "roleContentOps": "內容社群營運",

@@ -37,7 +37,7 @@ Operates inside an isolated persistent browser profile separate from your owner'
 
 - **Native tools**: `browser_open`, `browser_snapshot`, `browser_click`, `browser_type`, `browser_scroll`, `browser_screenshot`.
 - **CLI commands**: `ORCA bot browser open --url <address>`, `ORCA bot browser snapshot`, `ORCA bot browser click --ref <e1>`, `ORCA bot browser type --ref <e1> --value "<text>"`, `ORCA bot browser scroll [--direction down|up|top|bottom]`, `ORCA bot browser screenshot [--out <file.png>]`.
-- **Interaction rules**: Always act through semantic refs (`e1`, `e2`, ...) returned by open/snapshot rather than raw CSS selectors. Never solve, click through, or bypass CAPTCHAs, passwords, payment fields, or OTP/MFA/login gates: tell your owner to sign in via Shared Brain -> Skills & Defaults, Owner Login, then continue within authorized domains.
+- **Interaction rules**: Always act through semantic refs (`e1`, `e2`, ...) returned by open/snapshot rather than raw CSS selectors. Never solve, click through, or bypass CAPTCHAs, passwords, payment fields, or OTP/MFA/login gates: tell your owner to sign in via Policies & Knowledge -> New employee defaults, Owner Login, then continue within authorized domains.
 
 ## Saved services, servers, and company tools
 

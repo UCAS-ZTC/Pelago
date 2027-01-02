@@ -27,7 +27,7 @@ import {
 } from '../../../../../shared/agent-session/view/agent-session-mcp-server-presentation'
 import { MCP_SERVERS_RUNTIME_CAPABILITY } from '../../../../../shared/mcp-servers/mcp-servers'
 import { useStructuredAgentSessionHostCapability } from '@/runtime/native-chat/host-capabilities/structured-agent-session-host-capability'
-import { openConnectedToolsPage } from '@/components/settings/navigation/open-connected-tools-page'
+import { openToolsPage } from '@/components/settings/navigation/open-tools-page'
 import {
   McpServerSignInDialog,
   type McpSignInServer
@@ -140,7 +140,7 @@ export function NativeChatMcpTray({
         dismissSignIn={panel.dismissSignIn}
         openUrl={openSignInPage}
         onClose={onClose}
-        {...(managed ? { manageServers: () => openConnectedToolsPage(host) } : {})}
+        {...(managed ? { manageServers: () => openToolsPage({ target: host }) } : {})}
       />
       <McpServerSignInDialog
         target={host}

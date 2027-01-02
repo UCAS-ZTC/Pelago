@@ -75,7 +75,7 @@ it('follows the tool from the yes to working or to what is wrong', async () => {
   changed()
   await screen.findByText('Works')
   fireEvent.click(screen.getByRole('button', { name: 'See the table of tools' }))
-  expect(mocks.openPage).toHaveBeenCalledWith('shared', { sharedTab: 'vault' })
+  expect(mocks.openPage).toHaveBeenCalledWith('shared', { sharedTab: 'tools' })
   fireEvent.click(screen.getByRole('button', { name: 'Dismiss' }))
   expect(view.container.querySelector('[data-pelago-answered-tool]')).toBeNull()
 })

@@ -1,4 +1,4 @@
-// Main Cross-Team A2A panel hosted inside Automations -> Integrations -> Cross-Team A2A (zero topbar bloat).
+// Other teams (A2A), in Settings > Advanced > External access.
 import { Info, RefreshCw, ShieldCheck, WifiOff } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { LoadingSpinner } from '@/components/ui/LoadingSpinner'

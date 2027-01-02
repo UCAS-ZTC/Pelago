@@ -1,5 +1,6 @@
 import { RailPageNav } from '@/components/rail-page/RailPageToolbar'
 import { useTranslate } from '@/i18n/use-translate'
+import { usePelagoPageTabs } from '@/pelago-shell/PelagoPageTabs'
 import type { AutomationsPageController } from './use-automations-page-controller'
 
 export function useAutomationsListChrome(
@@ -30,28 +31,28 @@ export function useAutomationsListChrome(
       ? // Every listed automation, before search and filters (waits are never listed).
         list.searchCounts.hostRowCount + otherCount
       : null
-  const tabs = (current: 'automations' | 'runs'): React.ReactNode => (
-    <RailPageNav
-      label={label}
-      items={[
-        {
-          key: 'automations',
-          label: t('pelago.automatic.tabAll', 'All'),
-          current: current === 'automations',
-          onSelect: navigation.showList
-        },
-        {
-          key: 'runs',
-          label: t('auto.components.automations.AutomationListToolbar.runs', 'Runs'),
-          current: current === 'runs',
-          itemProps: { 'data-contextual-tour-target': 'automations-runs' },
-          onSelect: () => {
-            hostCatalog.selectHost({ kind: 'all' })
-            navigation.showRuns()
-          }
-        }
-      ]}
-    />
-  )
+  const pageTabs = usePelagoPageTabs()
+  // The runs are a part of this page, not a page of their own: only it knows which of the two is open.
+  const tabs = (current: 'automations' | 'runs'): React.ReactNode =>
+    pageTabs ? (
+      <RailPageNav
+        label={pageTabs.label}
+        items={pageTabs.items.map((item) =>
+          item.key === 'automations'
+            ? { ...item, current: current === 'automations', onSelect: navigation.showList }
+            : item.key === 'runs'
+              ? {
+                  ...item,
+                  current: current === 'runs',
+                  itemProps: { 'data-contextual-tour-target': 'automations-runs' },
+                  onSelect: () => {
+                    hostCatalog.selectHost({ kind: 'all' })
+                    navigation.showRuns()
+                  }
+                }
+              : item
+        )}
+      />
+    ) : null
   return { label, count, tabs }
 }

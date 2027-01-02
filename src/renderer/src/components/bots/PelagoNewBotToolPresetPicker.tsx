@@ -56,11 +56,11 @@ export function PelagoNewBotToolPresetPicker({
   if (draft.hostMcpEnabled) {
     summaryParts.push(
       hostMcps.length > 0
-        ? t('w35.toolPreset.capMcpCount', 'Connected tools on this computer ({{enabled}}/{{total}})', {
+        ? t('w35.toolPreset.capMcpCount', 'Tools on this computer ({{enabled}}/{{total}})', {
             enabled: enabledMcps.length,
             total: hostMcps.length
           })
-        : t('w35.toolPreset.capMcpAny', 'Connected tools on this computer')
+        : t('w35.toolPreset.capMcpAny', 'Tools on this computer')
     )
   }
   const skillCount = hub?.sharedSkills.length ?? 0
@@ -196,14 +196,14 @@ export function PelagoNewBotToolPresetPicker({
                   controller.setCapability('hostMcpEnabled', checked === true)
                 }
               />
-              <span>{t('w35.toolPreset.capMcpAny', 'Connected tools on this computer')}</span>
+              <span>{t('w35.toolPreset.capMcpAny', 'Tools on this computer')}</span>
             </label>
           </div>
 
           {draft.hostMcpEnabled && hostMcps.length > 0 ? (
             <div className="space-y-1">
               <div className="text-3xs font-medium text-muted-foreground">
-                {t('w35.toolPreset.hostMcpListLabel', 'Tools connected on this computer')}
+                {t('w35.toolPreset.hostMcpListLabel', 'Tools on this computer')}
               </div>
               <div className="flex flex-wrap gap-1.5">
                 {hostMcps.map((server) => {

@@ -62,65 +62,6 @@ export function buildPlanAAgentsSearchEntries(args: {
   )
 }
 
-export const PELAGO_WORKSPACE_SEARCH_TARGET_IDS = {
-  imBridge: 'pelago-workspace-jump-im-bridge',
-  a2a: 'pelago-workspace-jump-a2a',
-  vault: 'pelago-workspace-jump-vault',
-  pipelines: 'pelago-workspace-jump-pipelines'
-} as const
-
-export function buildPelagoWorkspaceSearchEntries(t: Translate = translate): SettingsSearchEntry[] {
-  return [
-    {
-      targetSectionId: PELAGO_WORKSPACE_SEARCH_TARGET_IDS.imBridge,
-      title: t('pelago.settings.search.imChannelsTitle', 'Feishu / Telegram IM Channels'),
-      description: t(
-        'pelago.settings.search.imChannelsDesc',
-        'Configure Feishu long connection or Telegram Bot polling for zero-public-IP mobile remote control.'
-      ),
-      keywords: [
-        'im',
-        'im bridge',
-        'im channels',
-        'feishu',
-        'lark',
-        'telegram',
-        '飞书',
-        '飞书通道',
-        '手机遥控',
-        'im 通道'
-      ]
-    },
-    {
-      targetSectionId: PELAGO_WORKSPACE_SEARCH_TARGET_IDS.a2a,
-      title: t('pelago.settings.search.a2aTitle', 'Cross-Team A2A'),
-      description: t(
-        'pelago.settings.search.a2aDesc',
-        'Expose verified read-only SOP skills and connect external A2A peer teams.'
-      ),
-      keywords: ['a2a', 'agent card', 'cross-team', '跨团队', '对端团队']
-    },
-    {
-      targetSectionId: PELAGO_WORKSPACE_SEARCH_TARGET_IDS.vault,
-      title: t('pelago.settings.search.vaultTitle', 'Tools and keys'),
-      description: t(
-        'pelago.settings.search.vaultDesc',
-        'Servers, web services, passwords and keys that employees may use, stored encrypted on this computer.'
-      ),
-      keywords: ['tool', 'server', 'vps', 'ssh', 'password', 'key', '工具', '服务器', '密码', '密钥', '伺服器', '密碼', '金鑰', 'vault', 'credential', 'credentials', '凭据', '凭据档案', '凭据库', '钥匙串']
-    },
-    {
-      targetSectionId: PELAGO_WORKSPACE_SEARCH_TARGET_IDS.pipelines,
-      title: t('pelago.settings.search.pipelinesTitle', 'Workflows'),
-      description: t(
-        'pelago.settings.search.pipelinesDesc',
-        'Have several employees do a job in fixed steps, with checks and a redo when a check fails.'
-      ),
-      keywords: ['sop', 'pipeline', 'pipelines', 'workflow', '产线', '流水线', '自动化']
-    }
-  ]
-}
-
 export function buildPlanAAccountsSearchEntries(
   enabledExternalAgents?: readonly TuiAgent[] | null,
   t: Translate = translate
@@ -131,7 +72,7 @@ export function buildPlanAAccountsSearchEntries(
       title: t('pelago.accounts.modelFabricTitle', 'Pelago Model Routing Center & API Keys'),
       description: t(
         'pelago.accounts.modelFabricDesc',
-        'Manage API keys, custom addresses, local Ollama models, and backup model groups for DeepSeek, OpenAI, Anthropic, Gemini, MiniMax, and Qwen in Shared Brain → Model Routing Center.'
+        'Manage API keys, custom addresses, local Ollama models, and backup model groups for DeepSeek, OpenAI, Anthropic, Gemini, MiniMax, and Qwen in Models & Tools → Models.'
       ),
       keywords: [
         'model routing center',

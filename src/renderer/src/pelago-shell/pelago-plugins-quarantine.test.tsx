@@ -12,7 +12,7 @@ import { renderPluginsSettingsSection } from '@/components/settings/page/setting
 import { useAppStore } from '@/store/index'
 import { PelagoEngineeringNarrowDrawer } from './PelagoEngineeringNarrowDrawer'
 import { PelagoIdeExplorerSidebar } from './PelagoIdeExplorerSidebar'
-import { buildPelagoTopBarSubNav } from './use-pelago-topbar-tabs'
+import { PelagoPageTabs } from './PelagoPageTabs'
 
 vi.mock('@/components/app-rail/use-pelago-rail-attention', () => ({
   usePelagoPublishedAttention: () => ({ activeDelegations: 0, workingAgents: 0, homeNeedsYou: 0 })
@@ -20,10 +20,6 @@ vi.mock('@/components/app-rail/use-pelago-rail-attention', () => ({
 vi.mock('@/components/right-sidebar/file-explorer/panel/FileExplorer', () => ({
   default: () => <div data-testid="file-explorer-stub" />
 }))
-
-const identityT = ((_key: string, fallback?: string) => fallback ?? _key) as Parameters<
-  typeof buildPelagoTopBarSubNav
->[0]['t']
 
 function setPluginFlags(flags: {
   pelagoCloudCompatEnabled: boolean
@@ -56,59 +52,15 @@ afterEach(() => {
 })
 
 describe('[P0-7] Plugins Cloud-Compat Quarantine across all 4 bypass surfaces', () => {
-  it('hides Plugins tab in buildPelagoTopBarSubNav unless both cloudCompatEnabled and pluginSystemEnabled are true', () => {
-    const offTabs = buildPelagoTopBarSubNav({
-      activeView: 'skills',
-      ztcSection: 'cards',
-      sharedHubTab: 'memory',
-      isWebClient: false,
-      t: identityT
-    }).tabs
-    expect(offTabs.map((tab) => tab.id)).not.toContain('plugins')
-
-    setPluginFlags({ pelagoCloudCompatEnabled: true, pluginSystemEnabled: false })
-    const cloudOnlyTabs = buildPelagoTopBarSubNav({
-      activeView: 'skills',
-      ztcSection: 'cards',
-      sharedHubTab: 'memory',
-      isWebClient: false,
-      t: identityT
-    }).tabs
-    expect(cloudOnlyTabs.map((tab) => tab.id)).not.toContain('plugins')
-
-    setPluginFlags({ pelagoCloudCompatEnabled: true, pluginSystemEnabled: true })
-    const enabledTabs = buildPelagoTopBarSubNav({
-      activeView: 'skills',
-      ztcSection: 'cards',
-      sharedHubTab: 'memory',
-      isWebClient: false,
-      t: identityT
-    }).tabs
-    expect(enabledTabs.map((tab) => tab.id)).toContain('plugins')
-  })
-
-  it('puts scheduled tasks first, with and without the cloud mode', () => {
-    setPluginFlags({ pelagoCloudCompatEnabled: false, pluginSystemEnabled: false })
-    const standaloneTabs = buildPelagoTopBarSubNav({
-      activeView: 'ztc-dashboard',
-      ztcSection: 'pipelines',
-      sharedHubTab: 'memory',
-      isWebClient: false,
-      t: identityT
-    }).tabs
-    expect(standaloneTabs.map((tab) => tab.id)).toContain('pipelines')
-    expect(standaloneTabs.map((tab) => tab.id)).toContain('events')
-    expect(standaloneTabs[0]?.id).toBe('automations')
-
-    setPluginFlags({ pelagoCloudCompatEnabled: true, pluginSystemEnabled: false })
-    const compatTabs = buildPelagoTopBarSubNav({
-      activeView: 'ztc-dashboard',
-      ztcSection: 'pipelines',
-      sharedHubTab: 'memory',
-      isWebClient: false,
-      t: identityT
-    }).tabs
-    expect(compatTabs[0]?.id).toBe('automations')
+  it.each([
+    [false, false, false],
+    [true, false, false],
+    [true, true, true]
+  ])('has the tab Plugins only with cloud mode %s and plugins %s on', (cloud, plugins, isShown) => {
+    setPluginFlags({ pelagoCloudCompatEnabled: cloud, pluginSystemEnabled: plugins })
+    useAppStore.setState({ activeView: 'skills' })
+    render(<PelagoPageTabs />)
+    expect(screen.queryByRole('button', { name: 'Plugins' }) !== null).toBe(isShown)
   })
 
   it('hides Plugins drawer button in PelagoEngineeringNarrowDrawer unless both cloudCompatEnabled and pluginSystemEnabled are true', () => {

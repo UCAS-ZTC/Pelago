@@ -62,9 +62,9 @@ export const RESTART_CHECK_READINESS_COPY: Readonly<Record<PelagoDigestLocale, R
       accounts_settings: 'sign in under Settings -> AI Provider Accounts',
       model_routing: 'open Model Routing Center to fix',
       employee_settings: 'open this employee settings to update',
-      company_tools_mcp: 'open Automations -> Integrations -> Connected Tools to fix',
-      company_tools_providers: 'open Automations -> Integrations -> Online Services to reconnect',
-      company_tools_vault: 'open Shared Brain -> Tools and keys to update'
+      company_tools_mcp: 'open Models & Tools -> Tools to fix',
+      company_tools_providers: 'open Models & Tools -> Tools to reconnect',
+      company_tools_vault: 'open Models & Tools -> Tools to update'
     },
     uncheckedSources: {
       model_routing: 'Model Routing Center',
@@ -121,9 +121,9 @@ export const RESTART_CHECK_READINESS_COPY: Readonly<Record<PelagoDigestLocale, R
       accounts_settings: '去「设置 -> AI 提供商账户」重新登录',
       model_routing: '去「模型路由中心」修改',
       employee_settings: '打开这位员工的设置修改',
-      company_tools_mcp: '去「自动化 -> 工具与集成 -> 连接的工具」查看',
-      company_tools_providers: '去「自动化 -> 工具与集成 -> 在线服务」重新登录',
-      company_tools_vault: '去「共享大脑 -> 工具和密钥」修改'
+      company_tools_mcp: '去「模型与工具 -> 工具」查看',
+      company_tools_providers: '去「模型与工具 -> 工具」重新登录',
+      company_tools_vault: '去「模型与工具 -> 工具」修改'
     },
     uncheckedSources: {
       model_routing: '模型路由中心',
@@ -180,9 +180,9 @@ export const RESTART_CHECK_READINESS_COPY: Readonly<Record<PelagoDigestLocale, R
       accounts_settings: '去「設定 -> AI 供應商帳戶」重新登入',
       model_routing: '去「模型路由中心」修改',
       employee_settings: '打開這位員工的設定修改',
-      company_tools_mcp: '去「自動化 -> 工具與整合 -> 連接的工具」查看',
-      company_tools_providers: '去「自動化 -> 工具與整合 -> 線上服務」重新登入',
-      company_tools_vault: '去「共享大腦 -> 工具和金鑰」修改'
+      company_tools_mcp: '去「模型與工具 -> 工具」查看',
+      company_tools_providers: '去「模型與工具 -> 工具」重新登入',
+      company_tools_vault: '去「模型與工具 -> 工具」修改'
     },
     uncheckedSources: {
       model_routing: '模型路由中心',

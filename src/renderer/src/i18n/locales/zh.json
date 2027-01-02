@@ -1400,7 +1400,7 @@
       },
       "empty": {
         "copied": "已从 {{host}} 复制 {{count}} 个服务器",
-        "title": "{{host}} 上没有 MCP 服务器",
+        "title": "{{host}}上还没有工具",
         "copyFrom": "从 {{host}} 复制"
       },
       "addServer": "添加服务器",
@@ -1412,7 +1412,6 @@
         "saved": "已保存 {{name}}",
         "sharedOn": "{{name}} 现共用一个进程",
         "sharedOff": "{{name}} 现在每个会话中单独运行",
-        "signedOut": "已从 {{name}} 退出登录",
         "removed": "已移除 {{name}}",
         "workspaces": "{{name}}：{{workspaces}}",
         "added": "已添加 {{name}}",
@@ -1465,16 +1464,9 @@
         "unreachable": "无法连接到 {{host}}"
       },
       "signIn": "登录",
-      "signInActions": "登录操作",
       "signInAgain": "重新登录",
       "signOut": "退出登录",
-      "loading": "正在读取 MCP 服务器…",
-      "remove": {
-        "title": "移除 {{name}}？",
-        "line": "{{host}} 上的新会话将不再使用它。其已保存的值和登录信息会被删除",
-        "confirm": "移除",
-        "button": "移除服务器"
-      },
+      "loading": "正在读取工具…",
       "found": {
         "onlyIn": "{{agents}} · 仅限 {{projects}}",
         "move": "移至 Orca",
@@ -1483,7 +1475,6 @@
         "open": "打开",
         "copied": "已将 {{name}} 复制到 Orca",
         "title": "来自你的智能体",
-        "summary": "在 {{agents}} 中找到 {{count}} 个服务器",
         "moveAll": "全部移至 Orca"
       },
       "signedInToast": "已登录 {{name}}",
@@ -1515,11 +1506,8 @@
         "allLine": "Orca 会将它们从 {{agents}} 的设置中移除，并保留备份",
         "confirm": "移动"
       },
-      "yours": "你的服务器",
-      "fromPlugins": "来自插件",
-      "unsupported": "{{host}} 上无法使用 MCP 服务器",
-      "title": "MCP 服务器",
-      "description": "你的智能体可以使用的服务器。更改将应用于新会话",
+      "unsupported": "{{host}}暂不支持工具服务（MCP）。",
+      "title": "工具服务（MCP）",
       "repo": {
         "on": "在此仓库中已开启",
         "add": "为此仓库添加服务器",
@@ -2830,8 +2818,6 @@
         "85f4fd7710": "任务来源",
         "ab4b21b58e": "分支命名、基础引用和 Git AI Author",
         "09607cb0fe": "Git 和源代码控制",
-        "33a5e1d597": "连接 GitHub、GitLab、Linear 和代码托管服务",
-        "2b043783ef": "集成",
         "2cd4ea75da": "工作区默认值、应用设置与维护",
         "13241992bd": "通用",
         "724c440e72": "入门",
@@ -9649,15 +9635,13 @@
           "b79b5b31e9": "Shell、渲染器、会话和终端行为",
           "3de4bbb841": "终端",
           "cfa34f4465": "分支命名、基础引用和 Git AI Author",
-          "b07041697f": "连接 GitHub、GitLab、Linear 和代码托管服务",
-          "c9ca101a3b": "集成",
           "f9b77539fd": "工作区默认值、应用设置与维护",
           "7807c11c4d": "通用",
           "6855b0f77d": "完成 Orca 并行智能体工作流所需的核心步骤",
           "6d119427ef": "入门清单",
           "5063bb47a5": "语音",
           "7118953f14": "让智能体控制本机应用",
-          "475980f53d": "通过 Orca 协调多个编码智能体",
+          "475980f53d": "通过 Pelago 协调多个 AI 程序同时工作（部门和汇报关系请前往「组织架构」）",
           "00c3a7950d": "编排",
           "21f09426ea": "Orca 可直接使用你现有的提供商登录，需要在账户间切换时再添加账户",
           "ec1ba547f7": "管理智能体、默认项与命令",
@@ -9908,11 +9892,11 @@
           "7c5d7fdc20": "GitLab",
           "e14063e727": "GitHub",
           "connectProviderTitle": "连接 {{provider}}",
-          "connectCodeHostDescription": "在集成中安装并验证 CLI，以便 Orca 加载议题",
-          "connectionCheckUnavailable": "Orca 无法检查此连接，请重试，或打开“集成”查看设置详情",
+          "connectCodeHostDescription": "在「模型与工具 → 工具」中安装并验证 CLI，以便 Pelago 加载议题",
+          "connectionCheckUnavailable": "Pelago 无法检查此连接；请重试，或打开「模型与工具 → 工具」查看详情",
           "retryConnection": "重试",
-          "openIntegrations": "集成",
-          "connectInIntegrations": "打开集成",
+          "openIntegrations": "工具",
+          "connectInIntegrations": "打开工具",
           "connectJiraTitle": "连接 Jira",
           "connectJiraDescription": "使用 API 令牌或 PAT 添加 Jira Cloud 站点或自托管实例",
           "manageJira": "管理密钥",
@@ -9927,7 +9911,7 @@
           "incompleteBannerBody": "隐藏不用的提供商，或展开卡片完成其中的步骤",
           "providersDescription": "每张卡片会引导你完成连接与任务显示，Linear 还包括技能设置",
           "integrationsHint": "各提供商的凭据也可在",
-          "integrationsLink": "集成",
+          "integrationsLink": "工具",
           "skillHint": " 中管理，连接 Linear 后，可到设置 → Linear 查看使用示例",
           "incompleteBannerBodyWithLinear": "隐藏不用的提供商，或展开卡片完成其中的步骤，Linear 需要 API 访问权限、智能体技能，并在任务中显示",
           "30255b39dc": "任务提供者"
@@ -12717,7 +12701,7 @@
           "howToUse": "提示词示例",
           "howToUseDescription": "点击卡片即可复制提示词，安装技能后，请在关联 Linear 的工作区中使用",
           "manageConnectionHint": "可在此查看已连接的 Linear 工作区和 API 密钥：",
-          "manageConnectionLink": "集成"
+          "manageConnectionLink": "工具"
         },
         "MobileRelayBetaNotice": {
           "notice": "Orca Relay 目前处于测试阶段"
@@ -16146,7 +16130,7 @@
           "showMoreAgents": "显示另外 {{value0}} 个智能体→"
         },
         "IntegrationsStep": {
-          "277f30eb34": "Linear、GitLab、Bitbucket、Azure DevOps、Gitea 和 Jira 位于“设置”>“集成”中",
+          "277f30eb34": "Linear、GitLab、Bitbucket、Azure DevOps、Gitea 和 Jira 位于「模型与工具 → 工具」中",
           "3a3e360289": "更多任务来源",
           "80e3ce0bc9": "重新检查",
           "04ef416712": "添加 Linear 访问",
@@ -23446,7 +23430,7 @@
       "title": "默认 Jira 项目",
       "description": "将 Jira 议题选择器和任务列表默认设为此项目，你可以为每个工作树单独更改",
       "none": "无默认项目",
-      "connect": "在集成中连接 Jira 以选择项目",
+      "connect": "在「模型与工具 → 工具」中连接 Jira 以选择项目",
       "keywordJira": "Jira",
       "keywordDefaultProject": "默认项目",
       "keywordIssuePicker": "议题选择器"
@@ -24733,10 +24717,10 @@
     "createReviewFailure": {
       "authRequiredCommand": "{{providerName}} 未通过身份验证。下一步：在此环境中运行 {{command}}",
       "authRequiredVariable": "{{providerName}} 未通过身份验证。下一步：在此环境中设置 {{variable}}",
-      "authRequiredBitbucket": "Bitbucket 未通过身份验证。下一步：在「设置 → 集成」中连接 Bitbucket，或在此环境中设置 ORCA_BITBUCKET_*",
+      "authRequiredBitbucket": "Bitbucket 未通过身份验证。下一步：在「模型与工具 → 工具」中连接 Bitbucket，或在此环境中设置 ORCA_BITBUCKET_*",
       "signInHintCommand": "在此环境中运行 {{command}}",
       "signInHintVariable": "在此环境中设置 {{variable}}",
-      "signInHintBitbucket": "在「设置 → 集成」中连接 Bitbucket",
+      "signInHintBitbucket": "在「模型与工具 → 工具」中连接 Bitbucket",
       "dirty": "请在创建 {{reviewLabel}} 之前提交或放弃本地更改",
       "detachedHead": "请在创建 {{reviewLabel}} 之前切换到某个分支",
       "defaultBranch": "请在创建 {{reviewLabel}} 之前选择功能分支",

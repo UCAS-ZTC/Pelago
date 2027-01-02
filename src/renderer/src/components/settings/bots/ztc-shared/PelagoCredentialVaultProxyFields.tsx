@@ -109,7 +109,7 @@ export function PelagoCredentialVaultProxyFields({
           <p className="text-3xs text-muted-foreground">
             {t(
               'pelago.vault.aliasHint',
-              'Use {{ref}} in Connected Tools (MCP) settings. This computer fills in the secret locally when sending requests—never shown to AI.',
+              'Use {{ref}} in the settings of a tool service. This computer fills in the secret locally when sending requests—never shown to AI.',
               { ref: formatVaultRef(trimmedAlias && !check.aliasInvalid ? trimmedAlias : 'my_api') }
             )}
           </p>

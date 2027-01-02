@@ -22,14 +22,14 @@ export function PelagoCombatMemoryAutoStrip({
   const runnerDisplay = memStatus?.lastRunnerLabel
     ? memStatus.lastRunnerLabel === '__company_charter__' ||
       memStatus.lastRunnerLabel === 'Company Charter'
-      ? t('pelago.shared.memory.companyCharterRunner', 'Company rules')
+      ? t('pelago.shared.memory.companyCharterRunner', 'Company policies')
       : memStatus.lastRunnerLabel
     : ''
 
   return (
     <div
       data-pelago-memory-auto-strip=""
-      className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border/60 bg-muted/20 px-2.5 py-2 text-2xs"
+      className="flex flex-wrap items-center justify-between gap-2 text-2xs"
     >
       <div className="flex flex-wrap items-center gap-3">
         <label className="inline-flex items-center gap-1.5 text-foreground">

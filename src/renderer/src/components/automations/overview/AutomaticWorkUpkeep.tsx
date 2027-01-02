@@ -183,7 +183,7 @@ export function AutomaticWorkUpkeep({
           icon={BookOpenCheck}
           name={t('pelago.automatic.memoryReview', 'Summary of work experience')}
           when={t('pelago.automatic.memoryReviewWhen', 'Once a day. You or a manager decide what is kept')}
-          who={t('pelago.nav.sharedBrain', 'Shared Brain')}
+          who={t('pelago.nav.policies', 'Policies & Knowledge')}
           on={memoryReview.autoEnabled}
           nextAt={null}
           last={

@@ -16,11 +16,11 @@ export function CodeHostSetupSteps(
   const connectionDescription = props.unavailable
     ? t(
         'auto.components.settings.TasksPane.connectionCheckUnavailable',
-        "Orca couldn't check this connection. Try again, or open Integrations for setup details."
+        'Pelago couldn\'t check this connection. Try again, or open Models & Tools → Tools for setup details.'
       )
     : t(
         'auto.components.settings.TasksPane.connectCodeHostDescription',
-        'Install and authenticate the CLI under Integrations so Orca can load issues.'
+        'Install and authenticate the CLI under Models & Tools → Tools so Pelago can load issues.'
       )
 
   return (
@@ -44,10 +44,10 @@ export function CodeHostSetupSteps(
             {props.unavailable
               ? t('auto.components.settings.TasksPane.retryConnection', 'Try again')
               : props.connected
-                ? t('auto.components.settings.TasksPane.openIntegrations', 'Integrations')
+                ? t('auto.components.settings.TasksPane.openIntegrations', 'Tools')
                 : t(
                     'auto.components.settings.TasksPane.connectInIntegrations',
-                    'Open Integrations'
+                    'Open Tools'
                   )}
           </Button>
         }

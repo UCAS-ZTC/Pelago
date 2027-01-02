@@ -59,8 +59,6 @@ describe('Domain E fixes (E-02, E-P2-2, E-P2-5, E-P2-6, E-P2-8)', () => {
         settingsNavigationTarget: null,
         settingsSearchQuery: '',
         generalSubPage: null,
-        mcpServerSubPage: null,
-        setMcpServerSubPage: vi.fn(),
         isWebClient: false,
         settingsHostScope: { target: { kind: 'local' }, available: true },
         runtimeEnvironments: [],

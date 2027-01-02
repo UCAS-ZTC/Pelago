@@ -157,7 +157,7 @@ export function PelagoPipelineBlueprintDeployDialog({
                     <span>
                       {t(
                         'pelago.pipelines.bpNoA2aPeers',
-                        'No partner team is connected yet. You can create this now, connect a team under Integrations, Cross-Team A2A, and run it later.'
+                        'No partner team is connected yet. You can create this now, connect a team in Settings → Advanced, under Other Teams, and run it later.'
                       )}
                     </span>
                   </div>

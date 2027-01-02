@@ -2,9 +2,7 @@ import { LinearIcon } from '@/components/icons/LinearIcon'
 import { getModelsPaneSearchEntries } from '@/components/settings/models/models-search'
 import { getComputerUsePaneSearchEntries } from '@/components/settings/computer-use/computer-use-search'
 import { getGeneralPaneSearchEntries } from '@/components/settings/general/general-search'
-import { getIntegrationsPaneSearchEntries } from '@/components/settings/integrations/integrations-search'
 import { getLinearAgentSkillPaneSearchEntries } from '@/components/settings/skills/linear/linear-agent-skill-search'
-import { getMcpServersPaneSearchEntries } from '@/components/settings/mcp-servers/mcp-servers-search'
 import { getMobileSettingsPaneSearchEntries } from '@/components/settings/mobile/mobile-settings-search'
 import { getOrcaAccountSettingsSearchEntries } from '@/components/settings/accounts/orca/orca-account-settings-search'
 import { getOrchestrationPaneSearchEntries } from '@/components/settings/orchestration/orchestration-search'
@@ -14,7 +12,6 @@ import { translate } from '@/i18n/i18n'
 import type { Translate } from '@/i18n/use-translate'
 import type { SettingsNavSection } from '@/components/settings/navigation/settings-navigation-types'
 import {
-  Blocks,
   Bot,
   BrushCleaning,
   CircleUserRound,
@@ -22,7 +19,6 @@ import {
   Mic,
   MousePointerClick,
   Network,
-  Plug,
   SlidersHorizontal,
   Smartphone,
   UserCog
@@ -38,7 +34,6 @@ export function buildCapabilitySettingsSections(
     isLocalWindowsHost,
     isWebClient,
     isLinearConnected,
-    mcpServersAvailable = false,
     pelagoEnabledExternalAgents = []
   }: SettingsNavigationBuildOptions,
   t: Translate = translate
@@ -71,21 +66,6 @@ export function buildCapabilitySettingsSections(
       }),
       group: 'capabilities'
     },
-    ...(mcpServersAvailable
-      ? [
-          {
-            id: 'mcp-servers',
-            title: t('settings.mcpServers.title', 'Connected tools (MCP)'),
-            description: t(
-              'settings.mcpServers.description',
-              'External tools (MCP) your employees and AI apps can use. Changes apply to new chats.'
-            ),
-            icon: Plug,
-            searchEntries: getMcpServersPaneSearchEntries(t),
-            group: 'capabilities' as const
-          }
-        ]
-      : []),
     {
       id: 'accounts',
       title: t('auto.hooks.useSettingsNavigationMetadata.f70ac54d38', 'AI Provider Accounts'),
@@ -203,17 +183,6 @@ export function buildSetupSettingsSections(
           }
         ]
       : []),
-    {
-      id: 'integrations',
-      title: t('auto.hooks.useSettingsNavigationMetadata.2b043783ef', 'Integrations'),
-      description: t(
-        'auto.hooks.useSettingsNavigationMetadata.33a5e1d597',
-        'Connect GitHub, GitLab, Linear, and source-hosting services.'
-      ),
-      icon: Blocks,
-      searchEntries: getIntegrationsPaneSearchEntries(),
-      group: 'setup'
-    },
     ...(showDesktopOnlySettings
       ? [
           {

@@ -1,4 +1,4 @@
-// Page header bar shared across Pelago Home, Team, Tools & Integrations, and Events surfaces.
+// Page header of Home, the organization, workflows and event rules while the top bar is hidden.
 import { Sparkles } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { useTranslate } from '@/i18n/use-translate'
@@ -8,7 +8,6 @@ import { RailPageHeader, RailPageRefreshButton } from '../rail-page/RailPageHead
 export function PelagoDashboardPageHeader({
   isHome,
   isTeam,
-  isIntegrations,
   isPipelines = false,
   cardCount,
   filteredCardCount,
@@ -24,7 +23,6 @@ export function PelagoDashboardPageHeader({
 }: {
   isHome: boolean
   isTeam: boolean
-  isIntegrations: boolean
   isPipelines?: boolean
   cardCount: number
   filteredCardCount: number
@@ -47,11 +45,9 @@ export function PelagoDashboardPageHeader({
           ? t('ztc.home.title', 'Pelago Home')
           : isTeam
             ? t('ztc.team.title', 'Bot Team & Governance')
-            : isIntegrations
-              ? t('ztc.hub.integrationsTitle', 'Integrations')
-              : isPipelines
-                ? t('pelago.pipelines.title', 'Workflows')
-                : t('ztc.hub.eventsTitle', 'Events & Local Webhook')
+            : isPipelines
+              ? t('pelago.pipelines.title', 'Workflows')
+              : t('pelago.nav.events', 'Events')
       }
       count={isHome && cardCount > 0 ? filteredCardCount : undefined}
       close={{

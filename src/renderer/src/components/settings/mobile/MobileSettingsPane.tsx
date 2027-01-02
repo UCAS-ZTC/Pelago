@@ -12,17 +12,12 @@ import {
   ORCA_UPSTREAM_IOS_APP_STORE_URL
 } from '../../mobile/mobile-platform-copy'
 import { openAppHttpLink } from '@/lib/browser/navigation/app-http-link-open'
+import { goToPelagoPlace } from '@/pelago-shell/pelago-page-places'
 
 export function MobileSettingsPane(): React.JSX.Element {
   const t = useTranslate()
   const cloudCompatEnabled = useAppStore((s) => s.settings?.pelagoCloudCompatEnabled === true)
-  const openImChannels = (): void => {
-    const state = useAppStore.getState()
-    if (state.activeView === 'settings') {
-      state.closeSettingsPage()
-    }
-    state.openZtcDashboardPage('integrations', { integrationsTab: 'im-bridge' })
-  }
+  const openImChannels = (): void => goToPelagoPlace('chat-apps')
   const openShareServer = (): void => {
     const state = useAppStore.getState()
     state.openSettingsTarget({ pane: 'servers', repoId: null, sectionId: 'share-computer' })

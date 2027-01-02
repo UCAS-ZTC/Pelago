@@ -122,9 +122,9 @@ export const PELAGO_PIPELINE_BLUEPRINTS: readonly PelagoPipelineBlueprint[] = [
     titleFallback: 'Gather from several places into one brief',
     summaryKey: 'pelago.pipelines.bpBriefingSummary',
     summaryFallback:
-      'Two employees gather news from different sources at the same time. The Chief of Staff turns it into one brief on Home and saves it to the Shared Brain. If one source fails, the run pauses for you.',
+      'Two employees gather news from different sources at the same time. The Chief of Staff turns it into one brief on Home and saves it to the shared memory. If one source fails, the run pauses for you.',
     flowPreviewKey: 'pelago.pipelines.bpBriefingFlow',
-    flowPreviewFallback: 'Gather separately → Check both are done → Write the brief → Save to Shared Brain',
+    flowPreviewFallback: 'Gather separately → Check both are done → Write the brief → Save to shared memory',
     hasShellGate: false,
     defaultState: {
       topic: 'AI Agent Industry & Product Releases',

@@ -4,7 +4,7 @@ import { linearError, type LinearAgentAccessError } from './linear-access-errors
 export function linearNotConnectedError(): LinearAgentAccessError {
   return linearError('linear_not_connected', 'Linear is not signed in on this computer.', {
     nextSteps: [
-      'Connect Linear to your bot (or add a Linear API key in Settings › Integrations), then retry.'
+      'Connect Linear to your bot (or add a Linear API key in Models & Tools › Tools), then retry.'
     ]
   })
 }

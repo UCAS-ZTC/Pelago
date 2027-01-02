@@ -104,7 +104,7 @@ function requireApiKey(provider: string, apiKey: string | null): string {
   const clean = apiKey?.trim() ?? ''
   if (!clean) {
     throw new Error(
-      `${provider} search is selected, but no API key is saved. Add an API key in Shared Brain -> Skills & Defaults or switch back to Auto (Zero-Key).`
+      `${provider} search is selected, but no API key is saved. Add an API key in Policies & Knowledge -> New employee defaults or switch back to Auto (Zero-Key).`
     )
   }
   return clean
@@ -269,7 +269,7 @@ export async function executeOfficialSearchProvider(
       if (!normalized.url) {
         throw new Error(
           normalized.error ??
-            'SearXNG is selected, but no valid SearXNG URL is configured in Shared Brain -> Skills & Defaults.'
+            'SearXNG is selected, but no valid SearXNG URL is configured in Policies & Knowledge -> New employee defaults.'
         )
       }
       const parsedBase = new URL(normalized.url)

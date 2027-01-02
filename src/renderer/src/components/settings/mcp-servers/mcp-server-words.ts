@@ -70,7 +70,7 @@ export function localizeMcpProblemDetail(
   if (UNREADABLE_LOGIN_DETAIL_RE.test(formatted)) {
     return t(
       'pelago.mcp.unreadableLoginDetail',
-      'Pelago can’t open this tool’s saved sign-in or key on this computer. Sign in again, or enter its key again, in Connected Tools.'
+      'Pelago can’t open this tool’s saved sign-in or key on this computer. Sign in again, or enter its key again, in Models & Tools → Tools.'
     )
   }
   return formatted
@@ -159,32 +159,6 @@ export function mcpServerStatus(
     }
   }
   return null
-}
-
-/** "All agents", "6 of 9 agents", "No agents"; just the off ones counted while the host lists its agents. */
-export function mcpAgentsSummary(
-  server: McpServer,
-  agents: readonly string[] | null,
-  t: Translate
-): string {
-  const total = agents?.length ?? null
-  const on =
-    agents === null ? null : agents.filter((agent) => !server.agentsOff.includes(agent)).length
-  if (on === null || total === null) {
-    // Until the host lists its agents, only the ones turned off are known.
-    return server.agentsOff.length === 0
-      ? t('settings.mcpServers.agents.all', 'All')
-      : t('settings.mcpServers.agents.someOff', '{{count}} agents off', {
-          count: server.agentsOff.length,
-          defaultValue_one: '{{count}} agent off'
-        })
-  }
-  if (on === total) {
-    return t('settings.mcpServers.agents.all', 'All')
-  }
-  return on === 0
-    ? t('settings.mcpServers.agents.none', 'None')
-    : t('settings.mcpServers.agents.some', '{{on}} of {{total}} agents', { on, total })
 }
 
 export function mcpWorkspacesSummaryText(summary: McpWorkspacesSummary, t: Translate): string {

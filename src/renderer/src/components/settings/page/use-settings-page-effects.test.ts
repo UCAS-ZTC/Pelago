@@ -25,7 +25,6 @@ function runPageEffects(options: {
   const clearSettingsTarget = vi.fn()
   const consumeSettingsNavigation = vi.fn()
   const setGeneralSubPage = vi.fn()
-  const setMcpServerSubPage = vi.fn()
   const setActiveSectionId = vi.fn()
   const setSettingsSearchQuery = vi.fn()
   const setHighlightedSettingsTarget = vi.fn()
@@ -40,7 +39,6 @@ function runPageEffects(options: {
     activeSectionId: options.activeSectionId ?? 'general',
     setActiveSectionId,
     setGeneralSubPage,
-    setMcpServerSubPage,
     setSettingsSearchQuery,
     settingsHostScope: { target: { kind: 'local' as const }, available: true },
     clearSettingsTarget,

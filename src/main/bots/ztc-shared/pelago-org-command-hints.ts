@@ -130,7 +130,7 @@ export function buildPelagoHierarchyCommandHints(input: {
 
   if (auth.manageSharedHub) {
     hints.push(
-      `- **Departments & Shared Hub** (after \`${cli} bot\`): \`dept list|create|update|delete|assign|sync-channel\`, \`shared-soul|shared-defaults get|set\`, \`shared-skills list|show|add|remove\`, \`shared-memory search --departments\`, \`org tree|assign\`.`
+      `- **Departments, policies & knowledge** (after \`${cli} bot\`): \`dept list|create|update|delete|assign|sync-channel\`, \`shared-soul|shared-defaults get|set\`, \`shared-skills list|show|add|remove\`, \`shared-memory search --departments\`, \`org tree|assign\`.`
     )
   }
 

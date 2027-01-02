@@ -5,7 +5,7 @@ import { Plug } from 'lucide-react'
 import { McpServerSignInDialog, type McpSignInServer } from '@/components/settings/mcp-servers/McpServerSignInDialog'
 import { mcpServerNeedsSignIn, mcpServerTitle } from '@/components/settings/mcp-servers/mcp-server-words'
 import { useMcpServers, useStableMcpTarget } from '@/components/settings/mcp-servers/use-mcp-servers'
-import { openConnectedToolsPage } from '@/components/settings/navigation/open-connected-tools-page'
+import { openToolsPage } from '@/components/settings/navigation/open-tools-page'
 import { useSettingsHostLabel } from '@/components/settings/host-scope/use-host-setting'
 import { Button } from '@/components/ui/button'
 import { useTranslate, type Translate } from '@/i18n/use-translate'
@@ -159,7 +159,7 @@ export function NativeChatToolNeedsRow({
             type="button"
             size="xs"
             variant="outline"
-            onClick={() => openConnectedToolsPage(target, serverId ?? undefined)}
+            onClick={() => openToolsPage({ target, toolId: serverId ?? undefined })}
           >
             {t('pelago.toolNeeds.openSettings', 'Open tool')}
           </Button>

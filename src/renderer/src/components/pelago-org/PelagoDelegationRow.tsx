@@ -32,7 +32,7 @@ import {
 const GRANT_FALLBACKS: Record<PelagoDelegationGrantScope, string> = {
   manage_own_rules: 'Own Event Rules',
   manage_own_soul: 'Own SOUL',
-  manage_shared_hub: 'Shared Hub'
+  manage_shared_hub: 'Change company policies, shared memory and shared skills'
 }
 
 function statusVariant(

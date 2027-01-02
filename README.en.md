@@ -57,7 +57,7 @@ There is no installer for macOS or Linux; you have to [run Pelago from source](#
 ### Organization and teamwork
 
 - **Organization**: set up departments, managers and reporting lines. Tasks are handed down the line and results are reported back up.
-- **Shared Brain**: write company rules, department memory and skills once. All employees can use them, including new ones.
+- **Policies & Knowledge**: write company policies, shared memory and department memory once. All employees follow and remember them, including new ones.
 - **Follow-up on tasks**: when an employee finishes, fails or makes no progress for too long, Pelago tells whoever assigned the task. The program does this check itself, without using any model quota.
 - **Replies between colleagues**: when one employee asks another, the answer is quoted in the message that asked.
 
@@ -71,7 +71,7 @@ By default you are asked about only five kinds of matter:
 4. changing a server, installing software or changing system settings;
 5. using a tool, folder or permission the employee was not given.
 
-Publishing, sending, deleting and server changes count as approved if you named the target yourself, in a chat or in a task you assigned. Choose the approval method in Shared Brain → Approval rules: “Ask if important” is the default, “Ask every time” is stricter and “Employees decide” is looser. The permissions you granted are listed there too, and you can take them back at any time.
+Publishing, sending, deleting and server changes count as approved if you named the target yourself, in a chat or in a task you assigned. Choose the approval method in Policies & Knowledge → Approval rules: “Ask if important” is the default, “Ask every time” is stricter and “Employees decide” is looser. The permissions you granted are listed there too, and you can take them back at any time.
 
 ### Workflows and automation
 
@@ -119,9 +119,9 @@ The pictures show a demo company with made-up data. Pelago has light and dark th
       <strong>Organization</strong>: departments, employees and reporting lines
     </td>
     <td width="50%" valign="top">
-      <img src="docs/assets/readme/pelago-ui-shared-brain.en.png" alt="Pelago Shared Brain" width="100%" />
+      <img src="docs/assets/readme/pelago-ui-shared-brain.en.png" alt="Pelago Policies & Knowledge" width="100%" />
       <br />
-      <strong>Shared Brain</strong>: rules that every employee should remember
+      <strong>Policies & Knowledge</strong>: what every employee follows and remembers
     </td>
   </tr>
   <tr>

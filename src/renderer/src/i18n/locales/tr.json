@@ -2140,7 +2140,6 @@
       },
       "empty": {
         "copied": "{{host}} üzerindeki {{count}} sunucu kopyalandı",
-        "title": "{{host}} üzerinde MCP sunucusu yok",
         "copyFrom": "{{host}} cihazından kopyala"
       },
       "addServer": "Sunucu ekle",
@@ -2152,7 +2151,6 @@
         "saved": "{{name}} kaydedildi",
         "sharedOn": "{{name}} tek bir işlemi paylaşıyor",
         "sharedOff": "{{name}} her oturumda ayrı çalışıyor",
-        "signedOut": "{{name}} oturumu kapatıldı",
         "removed": "{{name}} kaldırıldı",
         "workspaces": "{{name}}: {{workspaces}}",
         "added": "{{name}} eklendi",
@@ -2211,16 +2209,8 @@
         "unreachable": "{{host}} adresine ulaşılamıyor"
       },
       "signIn": "Oturum aç",
-      "signInActions": "Oturum açma işlemleri",
       "signInAgain": "Tekrar oturum aç",
       "signOut": "Oturumu kapat",
-      "loading": "MCP sunucuları okunuyor…",
-      "remove": {
-        "title": "{{name}} kaldırılsın mı?",
-        "line": "{{host}} üzerindeki yeni oturumlarda bu sunucu olmayacak. Kayıtlı değerleri ve oturum açma bilgileri silinir.",
-        "confirm": "Kaldır",
-        "button": "Sunucuyu kaldır"
-      },
       "found": {
         "onlyIn": "{{agents}} · yalnızca {{projects}}",
         "move": "Orca'ya taşı",
@@ -2229,7 +2219,6 @@
         "open": "Aç",
         "copied": "{{name}} Orca'ya kopyalandı",
         "title": "Ajanlarınızda",
-        "summary": "{{agents}} içinde {{count}} sunucu bulundu",
         "moveAll": "Tümünü Orca'ya taşı"
       },
       "signedInToast": "{{name}} için oturum açıldı",
@@ -2261,11 +2250,6 @@
         "allLine": "Orca bunları {{agents}} ayarlarından kaldırır ve bir yedeğini tutar.",
         "confirm": "Taşı"
       },
-      "yours": "Sizinkiler",
-      "fromPlugins": "Eklentilerden",
-      "unsupported": "MCP sunucuları {{host}} üzerinde kullanılamıyor.",
-      "title": "MCP sunucuları",
-      "description": "Ajanlarınızın kullanabileceği sunucular. Değişiklikler yeni oturumlarda geçerli olur.",
       "repo": {
         "on": "Bu repoda açık",
         "add": "Bu repo için sunucu ekle",
@@ -3573,8 +3557,6 @@
         "85f4fd7710": "Görev Kaynakları",
         "ab4b21b58e": "Branch adlandırma, taban referanslar ve Git AI Yazarı.",
         "09607cb0fe": "Git ve Kaynak Kontrolü",
-        "33a5e1d597": "GitHub, GitLab, Linear ve kaynak barındırma hizmetlerini bağlayın.",
-        "2b043783ef": "Entegrasyonlar",
         "2cd4ea75da": "Çalışma alanı varsayılanları, uygulama kurulumu ve bakım.",
         "13241992bd": "Genel",
         "724c440e72": "başlarken",
@@ -10551,8 +10533,6 @@
           "b79b5b31e9": "Kabuklar, render motoru, oturumlar ve terminal davranışı.",
           "3de4bbb841": "Terminal",
           "cfa34f4465": "Branch adlandırması, taban ref'leri ve Git AI Yazarı.",
-          "b07041697f": "GitHub, GitLab, Linear ve kaynak barındırma hizmetlerine bağlanın.",
-          "c9ca101a3b": "Entegrasyonlar",
           "f9b77539fd": "Çalışma alanı varsayılanları, uygulama kurulumu ve bakım.",
           "7807c11c4d": "Genel",
           "6855b0f77d": "Orca'yı paralel ajan çalışması için kullanışlı kılan temel iş akışlarını tamamlayın.",
@@ -10810,11 +10790,7 @@
           "7c5d7fdc20": "GitLab",
           "e14063e727": "GitHub",
           "connectProviderTitle": "{{provider}} bağlantısı kur",
-          "connectCodeHostDescription": "Orca'nın sorunları yükleyebilmesi için CLI'yi Entegrasyonlar altından kurun ve kimlik doğrulayın.",
-          "connectionCheckUnavailable": "Orca bu bağlantıyı kontrol edemedi. Tekrar deneyin veya kurulum ayrıntıları için Entegrasyonlar'ı açın.",
           "retryConnection": "Tekrar dene",
-          "openIntegrations": "Entegrasyonlar",
-          "connectInIntegrations": "Entegrasyonları aç",
           "connectJiraTitle": "Jira bağlantısı kur",
           "connectJiraDescription": "API belirteci veya PAT ile bir Jira Cloud sitesi veya kendi barındırdığınız bir örnek ekleyin.",
           "manageJira": "Anahtarları yönet",
@@ -10829,7 +10805,6 @@
           "incompleteBannerBody": "Kullanmadığınız sağlayıcıları gizleyin veya bir kartı genişletip adımlarını tamamlayın.",
           "providersDescription": "Her kart bağlantı adımlarını (ve Linear için beceriyi) ve Görevler'de görünüp görünmediğini gösterir.",
           "integrationsHint": "Tüm sağlayıcıların kimlik bilgileri de şurada bulunur:",
-          "integrationsLink": "Entegrasyonlar",
           "skillHint": ". Linear bağlandıktan sonra kullanım örnekleri Ayarlar → Linear altında kalır.",
           "incompleteBannerBodyWithLinear": "Kullanmadığınız sağlayıcıları gizleyin veya bir kartı genişletip adımlarını tamamlayın. Linear için: API erişimi, ajan becerisi ve Görevler'de Göster.",
           "30255b39dc": "Görev Sağlayıcıları"
@@ -13508,8 +13483,7 @@
           "skillTitle": "Linear becerisi",
           "howToUse": "Örnek istemler",
           "howToUseDescription": "Bir istemi kopyalamak için karta tıklayın. Beceri yüklendikten sonra bunları Linear'a bağlı bir worktree'de kullanın.",
-          "manageConnectionHint": "Bağlı Linear çalışma alanlarını ve API anahtarlarını şurada gözden geçirin:",
-          "manageConnectionLink": "Entegrasyonlar"
+          "manageConnectionHint": "Bağlı Linear çalışma alanlarını ve API anahtarlarını şurada gözden geçirin:"
         },
         "MobileRelayBetaNotice": {
           "notice": "Orca Relay beta aşamasındadır."
@@ -16940,7 +16914,6 @@
           "showMoreAgents": "{{value0}} ajan daha göster →"
         },
         "IntegrationsStep": {
-          "277f30eb34": "Linear, GitLab, Bitbucket, Azure DevOps, Gitea ve Jira, Ayarlar > Entegrasyonlar'da bulunur.",
           "3a3e360289": "Diğer görev kaynakları",
           "80e3ce0bc9": "Yeniden kontrol et",
           "04ef416712": "Linear erişimi ekle",
@@ -24356,7 +24329,6 @@
       "title": "Varsayılan Jira projesi",
       "description": "Jira sorun seçicisi ve Görevler listesinde varsayılan olarak bu projeyi kullanın. Her worktree için değiştirebilirsiniz.",
       "none": "Varsayılan proje yok",
-      "connect": "Proje seçmek için Entegrasyonlar bölümünden Jira'yı bağlayın.",
       "keywordJira": "jira",
       "keywordDefaultProject": "varsayılan proje",
       "keywordIssuePicker": "sorun seçicisi"
@@ -24969,10 +24941,8 @@
     "createReviewFailure": {
       "authRequiredCommand": "{{providerName}} için kimlik doğrulaması yapılmamış. Sonraki adım: bu ortamda {{command}} komutunu çalıştırın.",
       "authRequiredVariable": "{{providerName}} için kimlik doğrulaması yapılmamış. Sonraki adım: bu ortamda {{variable}} değişkenini ayarlayın.",
-      "authRequiredBitbucket": "Bitbucket için kimlik doğrulaması yapılmamış. Sonraki adım: Ayarlar > Entegrasyonlar bölümünden Bitbucket'ı bağlayın veya bu ortamda ORCA_BITBUCKET_* değişkenlerini ayarlayın.",
       "signInHintCommand": "Bu ortamda {{command}} komutunu çalıştırın",
       "signInHintVariable": "Bu ortamda {{variable}} değişkenini ayarlayın",
-      "signInHintBitbucket": "Ayarlar > Entegrasyonlar bölümünden Bitbucket'ı bağlayın",
       "dirty": "{{reviewLabel}} oluşturmadan önce yerel değişiklikleri commit'leyin veya atın.",
       "detachedHead": "{{reviewLabel}} oluşturmadan önce bir branch'e geçin.",
       "defaultBranch": "{{reviewLabel}} oluşturmadan önce bir özellik branch'i seçin.",

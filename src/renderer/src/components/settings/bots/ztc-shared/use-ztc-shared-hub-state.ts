@@ -156,7 +156,7 @@ export function useZtcSharedHubState({
             setError(
               err instanceof Error
                 ? err.message
-                : tRef.current('ztc.shared.loadFailed', 'Failed to load shared bot configuration')
+                : tRef.current('ztc.shared.loadFailed', 'Could not load this page.')
             )
           }
         },
@@ -238,7 +238,7 @@ export function useZtcSharedHubState({
           }
           if ('ok' in result && !result.ok) {
             setSoulConflict({ diskSoul: result.soul, diskSignature: result.soulSignature })
-            toast.error(t('ztc.shared.soulConflictPreserved', 'Company rules changed elsewhere. Your draft is safe — choose Overwrite or Reload.'))
+            toast.error(t('ztc.shared.soulConflictPreserved', 'Company policies changed elsewhere. Your draft is safe — choose Overwrite or Reload.'))
             return
           }
           const nextSignature = 'soulSignature' in result ? result.soulSignature : expectedSig
@@ -249,10 +249,10 @@ export function useZtcSharedHubState({
           setSoulConflict(null)
           setSoulRestored(null)
           setData((prev) => (prev ? { ...prev, soul: draftToSave, soulSignature: nextSignature } : prev))
-          toast.success(t('ztc.shared.soulSaved', 'Company rules saved. Every employee follows them from their next reply.'))
+          toast.success(t('ztc.shared.soulSaved', 'Company policies saved. Every employee follows them from their next reply.'))
         } catch (err: unknown) {
           if (mountedRef.current && targetKeyRef.current === callTarget) {
-            toast.error(err instanceof Error ? err.message : t('ztc.shared.soulSaveFailed', 'Could not save company rules'))
+            toast.error(err instanceof Error ? err.message : t('ztc.shared.soulSaveFailed', 'Could not save company policies'))
           }
         }
       },

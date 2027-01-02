@@ -1,7 +1,8 @@
 // Company Desk hub canvas layout for SkillsPage with pinned toolbar/selection bar and RailPage container context.
 import { useRef, type ReactNode } from 'react'
 import { cn } from '@/lib/class-names'
-import { RAIL_PAGE_GUTTER_X, RailPageRootProvider, RailPageScroll } from '../rail-page/RailPage'
+import { PELAGO_PAGE_COLUMN, PelagoPageTabs } from '@/pelago-shell/PelagoPageTabs'
+import { RailPageRootProvider, RailPageScroll } from '../rail-page/RailPage'
 
 export function SkillsHubCanvasView({
   header,
@@ -22,13 +23,9 @@ export function SkillsHubCanvasView({
         data-skills-page-hub-canvas="true"
         className="flex h-full min-h-0 min-w-0 flex-1 flex-col bg-background text-foreground [--rail-page-gutter:24px] @max-[40rem]/rail-page:[--rail-page-gutter:16px]"
       >
-        <div
-          className={cn(
-            'mx-auto w-full max-w-[min(108rem,100%)] shrink-0 pt-4 pb-2',
-            RAIL_PAGE_GUTTER_X
-          )}
-        >
-          {header}
+        <PelagoPageTabs />
+        <div className="scrollbar-sleek shrink-0 overflow-y-hidden [scrollbar-gutter:stable]">
+          <div className={cn(PELAGO_PAGE_COLUMN, 'pt-4 pb-2')}>{header}</div>
         </div>
         <RailPageScroll
           as="section"
@@ -36,8 +33,8 @@ export function SkillsHubCanvasView({
         >
           <div
             className={cn(
-              'mx-auto flex min-h-full w-full max-w-[min(108rem,100%)] min-w-0 shrink-0 grow flex-col gap-3.5 pb-4 pt-1.5',
-              RAIL_PAGE_GUTTER_X
+              PELAGO_PAGE_COLUMN,
+              'flex min-h-full min-w-0 shrink-0 grow flex-col gap-3.5 pt-1.5 pb-4'
             )}
             data-skills-page-list="true"
           >

@@ -343,7 +343,7 @@ export function PelagoIdeAgentEmptyWelcome({
           {boundEmployeeName
             ? t(
                 'pelago.ide.employeeSelector.welcomeDescBound',
-                '{{name}} helps you with this project and follows its role, the company rules and its department’s memory.',
+                '{{name}} helps you with this project and follows its role, the company policies and its department’s memory.',
                 { name: boundEmployeeName }
               )
             : t(

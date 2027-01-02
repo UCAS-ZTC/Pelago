@@ -17,7 +17,7 @@ export type SettingsNavInstallStatus =
   | 'needs-attention'
   | 'checking'
 
-const SETTINGS_NAV_TARGETS = [
+export const SETTINGS_NAV_TARGETS = [
   'general',
   'workspace-cleanup',
   'integrations',

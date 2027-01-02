@@ -110,7 +110,7 @@ export function ZtcSharedSoulEditor({
       title: t('ztc.shared.discardSoulTitle', 'Discard unsaved changes?'),
       description: t(
         'ztc.shared.discardSoulDesc',
-        'Your changes to company rules are not saved and will be lost.'
+        'Your changes to company policies are not saved and will be lost.'
       )
     })
     if (!ok) {
@@ -134,38 +134,24 @@ export function ZtcSharedSoulEditor({
       )}
     >
       {frameless ? (
-        <div className="flex flex-wrap items-start justify-between gap-2">
-          <div className="min-w-0 space-y-0.5">
-            <h2 className="text-sm font-semibold text-foreground">
-              {t('ztc.shared.tabInstructions', 'Company Rules')}
-            </h2>
-            <p className="max-w-[72ch] text-2xs leading-relaxed text-muted-foreground">
-              {t(
-                'pelago.shared.soulDesc',
-                'Rules every employee in the company follows. A change applies from their next reply.'
-              )}
-            </p>
-          </div>
-          <div className="flex shrink-0 items-center gap-2 text-3xs tabular-nums">
-            <span className="rounded-md bg-muted/60 px-2 py-0.5 font-mono text-muted-foreground">
-              {t('pelago.shared.soul.stats', '{{lines}} lines · {{chars}} chars', {
-                lines: lineCount,
-                chars: charCount
-              })}
-            </span>
-            <span
-              className={cn(
-                'rounded-md border px-2 py-0.5 font-medium',
-                dirty
-                  ? 'border-[var(--status-warning-border)] bg-[var(--status-warning-background)] text-foreground'
-                  : 'border-border/70 bg-card text-muted-foreground'
-              )}
-            >
-              {dirty
-                ? t('pelago.shared.soul.unsaved', 'Unsaved')
-                : t('pelago.shared.soul.saved', 'Saved')}
-            </span>
-          </div>
+        <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1 text-xs text-muted-foreground">
+          <p className="max-w-[72ch]">
+            {t(
+              'pelago.shared.soulDesc',
+              'Policies every employee in the company follows. A change applies from their next reply.'
+            )}
+          </p>
+          <p className="shrink-0 tabular-nums">
+            {dirty ? (
+              <span className="mr-2 font-medium text-foreground">
+                {t('pelago.shared.soul.unsaved', 'Unsaved')}
+              </span>
+            ) : null}
+            {t('pelago.shared.soul.stats', '{{lines}} lines · {{chars}} chars', {
+              lines: lineCount,
+              chars: charCount
+            })}
+          </p>
         </div>
       ) : null}
       <PelagoDraftStatusBanner
@@ -181,11 +167,11 @@ export function ZtcSharedSoulEditor({
         legacySoulConflictAttr
         conflictTitle={t(
           'ztc.shared.soulConflictTitle',
-          'Company rules changed elsewhere — your draft is safe'
+          'Company policies changed elsewhere — your draft is safe'
         )}
         conflictDetail={t(
           'ztc.shared.soulConflictDetail',
-          'Someone or an employee updated company rules since you opened this page. Choose whether to overwrite with your draft or load the latest version.'
+          'Someone or an employee updated company policies since you opened this page. Choose whether to overwrite with your draft or load the latest version.'
         )}
         onReloadDisk={onReloadConflict}
         onOverwriteMine={onOverwriteConflict}
@@ -220,17 +206,17 @@ export function ZtcSharedSoulEditor({
             ? 'min-h-[clamp(12rem,36dvh,20rem)] flex-1 resize-none'
             : 'min-h-[12rem]'
         }
-        aria-label={t('ztc.shared.instructionsAria', 'Company rules for all employees')}
+        aria-label={t('ztc.shared.instructionsAria', 'Company policies for all employees')}
       />
       <div
         className={cn(
           'flex flex-wrap items-center justify-between gap-2',
-          frameless && 'border-t border-border/70 pt-3'
+          frameless && 'pt-1'
         )}
       >
         <span
           title={soulDisplayPath}
-          className="inline-flex min-w-0 max-w-full items-center gap-1.5 rounded-md bg-muted/45 px-2 py-1 text-2xs text-muted-foreground"
+          className="inline-flex min-w-0 max-w-full items-center gap-1.5 text-2xs text-muted-foreground"
         >
           <FileText className="size-3 shrink-0 text-muted-foreground/80" aria-hidden />
           <span className="truncate">

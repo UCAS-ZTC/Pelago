@@ -135,8 +135,6 @@ describe('update item rules', () => {
   ])('at %i px takes the room of one version item', (headerInnerWidth, size) => {
     const base = {
       headerInnerWidth,
-      activeView: 'ztc-dashboard' as const,
-      ztcSection: 'overview' as never,
       multiHost: false
     }
     const both = computePelagoTopBarBudget({

@@ -23,7 +23,7 @@ vi.mock('@/components/settings/mcp-servers/McpServerSignInDialog', () => ({
     return null
   }
 }))
-vi.mock('@/components/settings/navigation/open-connected-tools-page', () => ({ openConnectedToolsPage: page.open }))
+vi.mock('@/components/settings/navigation/open-tools-page', () => ({ openToolsPage: page.open }))
 vi.mock('@/components/settings/host-scope/use-host-setting', () => ({ useSettingsHostLabel: () => 'PC' }))
 
 import { NativeChatToolNeedsRow } from './NativeChatToolNeedsRow'
@@ -82,7 +82,7 @@ it.each([
   show(need, detail)
   expect(screen.getByText(words)).toBeTruthy()
   fireEvent.click(screen.getByRole('button', { name: '打开工具' }))
-  expect(page.open).toHaveBeenCalledWith(expect.anything(), 'tool-1')
+  expect(page.open).toHaveBeenCalledWith({ target: expect.anything(), toolId: 'tool-1' })
 })
 
 it('says what comes by itself without a button, and leads to the settings otherwise', () => {
@@ -93,5 +93,5 @@ it('says what comes by itself without a button, and leads to the settings otherw
   show('does_not_start', 'command not found')
   expect(screen.getByText('Notion 启动不了：command not found')).toBeTruthy()
   fireEvent.click(screen.getByRole('button', { name: '打开工具' }))
-  expect(page.open).toHaveBeenCalledWith(expect.anything(), 'tool-1')
+  expect(page.open).toHaveBeenCalledWith({ target: expect.anything(), toolId: 'tool-1' })
 })

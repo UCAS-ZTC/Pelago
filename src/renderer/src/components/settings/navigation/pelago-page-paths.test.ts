@@ -5,7 +5,12 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import type { Translate } from '@/i18n/use-translate'
-import { buildPelagoTopBarSubNav } from '@/pelago-shell/use-pelago-topbar-tabs'
+import {
+  pelagoGroupName,
+  pelagoPlaceName,
+  pelagoPlacesOfGroup,
+  type PelagoPageGroup
+} from '@/pelago-shell/pelago-page-places'
 import { sanitizePelagoUserText } from '../../../../../shared/i18n/pelago-brand-copy'
 import { mergeLocaleCatalogWithOverlay } from '../../../../../shared/i18n/pelago-locale-overlay-apply'
 import {
@@ -63,7 +68,6 @@ const ALL_SETTINGS: SettingsNavigationBuildOptions = {
   isDev: true,
   optInOnlyExperiments: {} as SettingsNavigationBuildOptions['optInOnlyExperiments'],
   isLinearConnected: true,
-  mcpServersAvailable: true,
   pelagoCloudCompatEnabled: true,
   repos: [],
   bots: []
@@ -84,12 +88,6 @@ const PARTS_OF_PAGES = {
     [`${DASHBOARD}/PelagoBriefingDecisionsCardView.tsx`, 'pelago.briefing.decisions.title'],
     [`${DASHBOARD}/PelagoBriefingRecentResultsCardView.tsx`, 'pelago.briefing.results.title'],
     [`${DASHBOARD}/PelagoBriefingSpendCardView.tsx`, 'pelago.briefing.spend.title']
-  ],
-  integrations: [
-    [`${DASHBOARD}/PelagoHubIntegrationsPanel.tsx`, 'ztc.hub.integrations.mcpTab'],
-    [`${DASHBOARD}/PelagoHubIntegrationsPanel.tsx`, 'ztc.hub.integrations.providersTab'],
-    [`${DASHBOARD}/PelagoHubIntegrationsPanel.tsx`, 'ztc.hub.integrations.imBridgeTab'],
-    [`${DASHBOARD}/PelagoHubIntegrationsPanel.tsx`, 'ztc.hub.integrations.a2aTab']
   ],
   employee: [
     [`${EMPLOYEE}/EmployeeSettingsChrome.tsx`, 'pelago.employeeSettings.tabProfile'],
@@ -123,19 +121,18 @@ function placesOf(words: ReadonlyMap<string, string>): Places {
     ...buildInterfaceSettingsSections(ALL_SETTINGS, t),
     ...buildRemoteSettingsSections(ALL_SETTINGS, { title: '' }, t)
   ].map(({ title }) => title)
-  const tabs = (section: 'shared' | 'pipelines') =>
-    buildPelagoTopBarSubNav({
-      activeView: 'ztc-dashboard',
-      ztcSection: section,
-      sharedHubTab: 'memory',
-      isWebClient: false,
-      cloudCompatEnabled: true,
-      pluginSystemEnabled: true,
-      t
-    }).tabs.map(({ label }) => label)
+  const page = (group: PelagoPageGroup): [string, ReadonlySet<string>] => [
+    pelagoGroupName(group, t),
+    new Set(
+      pelagoPlacesOfGroup(group, {
+        isWebClient: false,
+        cloudCompatEnabled: true,
+        pluginSystemEnabled: true
+      }).map((place) => pelagoPlaceName(place, t))
+    )
+  ]
   const parts = (page: keyof typeof PARTS_OF_PAGES) =>
     new Set(PARTS_OF_PAGES[page].map((part) => words.get(part[1]) ?? englishOf(part) ?? ''))
-  const integrations = t('pelago.nav.integrations', 'Integrations')
   return {
     roots: new Map([
       [t('pelago.nav.settings', 'Settings'), new Set([
@@ -144,13 +141,13 @@ function placesOf(words: ReadonlyMap<string, string>): Places {
           words.get(SETTINGS_PROJECTS[1]) ?? englishOf(SETTINGS_PROJECTS) ?? ''
         ])],
       [t('pelago.nav.organization', 'Organization'), parts('organization')],
-      [t('pelago.nav.automations', 'Automations'), new Set(tabs('pipelines'))],
-      [t('pelago.nav.sharedBrain', 'Shared Brain'), new Set(tabs('shared'))],
+      page('policies'),
+      page('automations'),
+      page('models-tools'),
       [t('pelago.nav.briefing', 'Briefing'), parts('briefing')],
-      [t('pelago.desk.openSettings', 'Employee settings'), parts('employee')],
-      [integrations, parts('integrations')]
+      [t('pelago.desk.openSettings', 'Employee settings'), parts('employee')]
     ]),
-    pages: new Map([[integrations, parts('integrations')]])
+    pages: new Map()
   }
 }
 
@@ -244,6 +241,37 @@ function sourceTexts(): { where: string; text: string }[] {
     }))
   })
 }
+
+// What pages were called before; "Shared Brain", "company rules" and the lists of tools that are one list now.
+const FORMER =
+  /\u5171\u4eab\u5927[\u8111\u8166]|\u516c\u53f8\u7ea6\u5b9a|\u516c\u53f8\u7d04\u5b9a|\u5de5\u5177(?:\u4e0e\u96c6\u6210|\u8207\u6574\u5408)|\u5de5\u5177\u548c(?:\u5bc6\u94a5|\u91d1\u9470)|(?:\u8fde|\u9023)\u63a5\u7684\u5de5\u5177|\u5171\u4eab\u4e2d\u5fc3|\u6280\u80fd(?:\u5e93|\u5eab)|Shared (?:Brain|Hub)|[Cc]ompany [Rr]ules|Tools and keys|Connected [Tt]ools|Online Services/
+
+describe('former names of pages', () => {
+  it.each(LOCALES)('stand in no text that is shown (%s catalog)', (locale) => {
+    const left = [...WORDS.get(locale)!].filter(
+      ([key, text]) => FORMER.test(text) && !key.startsWith('pelago.page.former.')
+    )
+    expect(left).toEqual([])
+  })
+
+  it('stand in no text in the code, except where the searches keep them', () => {
+    const out = execFileSync(
+      'git',
+      ['grep', '-nIE', "Shared Brain|Shared Hub|Company [Rr]ules|Tools and keys|Connected [Tt]ools|Online Services", '--', 'src/main/**/*.ts', 'src/shared/**/*.ts', 'src/cli/**/*.ts', 'src/renderer/src/**/*.ts', 'src/renderer/src/**/*.tsx'],
+      { cwd: ROOT, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 }
+    )
+    const left = out.split('\n').filter((line) => {
+      const text = line.split(':').slice(2).join(':')
+      return (
+        text !== '' &&
+        !/\.test(?:-|\.)|\.fixture\.|release-notes|pelago-former-names/.test(line.split(':')[0]!) &&
+        !/^\s*(?:\/\/|\*|\/\*|\{\/\*)/.test(text) &&
+        !text.includes('pelago.page.former.')
+      )
+    })
+    expect(left).toEqual([])
+  })
+})
 
 describe('paths in texts', () => {
   it('uses names of parts that their page shows', () => {

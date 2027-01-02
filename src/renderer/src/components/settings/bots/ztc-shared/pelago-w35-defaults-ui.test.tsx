@@ -234,7 +234,7 @@ describe('W3.5 UI checks (5f, 5g-2, 5g-3)', () => {
     }
 
     render(<PelagoNewBotToolPresetPicker controller={makeController('content_ops')} />)
-    expect(screen.getByText(/Connected tools on this computer \(1\/2\)/)).toBeTruthy()
+    expect(screen.getByText(/Tools on this computer \(1\/2\)/)).toBeTruthy()
     fireEvent.click(document.querySelector('[data-pelago-tool-preset-toggle-details]') as HTMLElement)
     expect(document.querySelector('[data-pelago-tool-preset-mcp="mcp-xhs"]')).not.toBeNull()
     expect(document.querySelector('[data-pelago-tool-preset-mcp="mcp-arxiv"]')).not.toBeNull()
