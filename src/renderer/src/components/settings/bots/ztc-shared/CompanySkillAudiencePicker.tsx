@@ -2,7 +2,6 @@
 import { useState } from 'react'
 import { ChevronDown } from 'lucide-react'
 import { toast } from 'sonner'
-import { Button } from '@/components/ui/button'
 import {
   DropdownMenu,
   DropdownMenuCheckboxItem,
@@ -50,7 +49,8 @@ export function CompanySkillAudiencePicker({
   const t = useTranslate()
   // Kept while the menu is open and saved when it closes, so that several choices are one change.
   const [draft, setDraft] = useState<Chosen | null>(null)
-  const [saving, setSaving] = useState(false)
+  // What is being saved: shown at once, and dropped again when saving fails.
+  const [pending, setPending] = useState<Chosen | null>(null)
   const saved = audienceOfSkill(audiences, skill)
   // Somebody who is gone cannot be unticked, so a choice made here starts without them.
   const known: Chosen = {
@@ -61,9 +61,10 @@ export function CompanySkillAudiencePicker({
       people?.employees.some((employee) => employee.id === id)
     )
   }
-  const shown = draft ?? known
+  const chosen = draft ?? pending
+  const shown = chosen ?? known
   const isWholeCompany =
-    shown.departmentIds.length + shown.employeeIds.length === 0 && (draft !== null || saved === null)
+    shown.departmentIds.length + shown.employeeIds.length === 0 && (chosen !== null || saved === null)
   const names = people
     ? [
         ...people.departments.filter(({ id }) => shown.departmentIds.includes(id)),
@@ -78,7 +79,7 @@ export function CompanySkillAudiencePicker({
         t('pelago.skills.audience.nobody', 'Nobody (the department or employee no longer exists)')
 
   const save = async (next: Chosen): Promise<void> => {
-    setSaving(true)
+    setPending(next)
     try {
       const result = await saveZtcSharedDefaults({ skillAudiences: [{ skill, ...next }] }, target)
       onUpdated(result.defaults)
@@ -92,7 +93,7 @@ export function CompanySkillAudiencePicker({
           : t('pelago.skills.audience.saveFailed', 'Could not save whom the skill is for')
       )
     }
-    setSaving(false)
+    setPending(null)
   }
 
   const onOpenChange = (open: boolean): void => {
@@ -110,23 +111,21 @@ export function CompanySkillAudiencePicker({
   return (
     <DropdownMenu open={draft !== null} onOpenChange={onOpenChange}>
       <DropdownMenuTrigger asChild>
-        <Button
+        <button
           type="button"
-          size="xs"
-          variant="ghost"
-          disabled={disabled || saving || people === null}
+          disabled={disabled || pending !== null || people === null}
           data-company-skill-audience={skill}
           aria-label={t('pelago.skills.audience.aria', 'Whom the skill {{name}} is for: {{who}}', {
             name,
             who
           })}
-          className="max-w-full self-start"
+          className="mt-auto inline-flex max-w-full cursor-pointer items-center gap-1 self-start rounded-sm pt-0.5 text-2xs text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-default"
         >
           <span className="truncate">
             {t('pelago.skills.audience.for', 'For: {{who}}', { who })}
           </span>
           <ChevronDown className="size-3 shrink-0" aria-hidden="true" />
-        </Button>
+        </button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="start" density="compact" className="max-h-80 max-w-72">
         <DropdownMenuCheckboxItem

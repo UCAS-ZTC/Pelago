@@ -83,6 +83,29 @@ describe('whom a company skill is for, in the settings', () => {
     await waitFor(() => expect(onUpdated).toHaveBeenCalledOnce())
   })
 
+  it('shows the new choice as soon as the menu closes, and the old one again when saving fails', async () => {
+    let fail: (error: Error) => void = () => {}
+    const answer = mocks.rpc.getMockImplementation()!
+    mocks.rpc.mockImplementation((...args: unknown[]) =>
+      args[1] === 'bots.shared.saveDefaults'
+        ? new Promise((_resolve, reject) => (fail = reject))
+        : answer(...args)
+    )
+    pool({})
+    await open()
+    pick('Sales')
+    close()
+    expect(screen.getByText('For: Sales')).toBeTruthy()
+    fail(new Error('busy'))
+    expect(await screen.findByText('For: Whole company')).toBeTruthy()
+  })
+
+  it('keeps the path to the folder out of the card, as a hint on the name', () => {
+    pool({})
+    expect(screen.queryByText(SKILL.folder)).toBeNull()
+    expect(screen.getByText('Figma').getAttribute('title')).toBe(SKILL.folder)
+  })
+
   it('names those chosen, goes back to the whole company, and saves nothing that did not change', async () => {
     pool({ skillAudiences: [{ skill: 'figma', departmentIds: ['d-sales'], employeeIds: ['b-anna'] }] })
     expect(await screen.findByText('For: Sales, Anna')).toBeTruthy()
