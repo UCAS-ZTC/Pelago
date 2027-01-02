@@ -428,6 +428,7 @@ const electronBuilderConfig = applyZtcElectronBuilderOverrides({
     'out/main/daemon/endpoint/publication/daemon-{socket-endpoint-path,private-file-modes}.js',
     'out/main/copilot/**',
     'out/main/cursor/**',
+    'out/main/data-places/data-places-in-force.js',
     'out/main/droid/**',
     'out/main/gitlab/projects/project-ref-parser.js',
     'out/main/grok/**',

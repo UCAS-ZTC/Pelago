@@ -6,6 +6,8 @@ export const CLI_MAIN_ENTRY_NAMES = [
   'worker-threads/worker-send-ledger',
   'agent-hooks/installation/managed-agent-hook-controls',
   'gitlab/projects/project-ref-parser',
+  // Which data folders are in force; the command line has to look in the same ones as the app.
+  'data-places/data-places-in-force',
   'orca-profiles/profile-index-store',
   'claude-accounts/runtime-auth/keychain',
   // The CLI checks a relocated runtime socket dir before it sends the auth token.
