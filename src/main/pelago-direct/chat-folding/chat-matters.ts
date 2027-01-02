@@ -125,6 +125,11 @@ function titleOf({ opener, calls }: ChatTurn): string {
   return title.length > 70 ? `${title.slice(0, 69)}\u2026` : title
 }
 
+/** A file, a title or a subject comes up again in other matters: a report written anew each day is not one endless
+ *  matter. Numbers belong to one matter for good. */
+const SAME_NAME_MS = 12 * 60 * 60_000
+const isNumberKey = (key: string): boolean => /^[DQP]-/.test(key)
+
 /** The matters of a chat, in the order they came up. Every turn is in exactly one. */
 export function chatMatters(turns: readonly ChatTurn[]): ChatMatter[] {
   const matters: ChatMatter[] = []
@@ -132,7 +137,13 @@ export function chatMatters(turns: readonly ChatTurn[]): ChatMatter[] {
   let previous: ChatMatter | undefined
   for (const [index, turn] of turns.entries()) {
     const known = (keys: readonly string[]): ChatMatter | undefined =>
-      keys.map((key) => byKey.get(key)).find((found) => found !== undefined)
+      keys
+        .map((key) => {
+          const found = byKey.get(key)
+          const isLongAgo = found && turn.startedAt - found.turns.at(-1)!.endedAt > SAME_NAME_MS
+          return isLongAgo && !isNumberKey(key) ? undefined : found
+        })
+        .find((found) => found !== undefined)
     const opened = openerKeys(turn)
     const acted = actedOn(turn)
     let matter =
@@ -145,7 +156,7 @@ export function chatMatters(turns: readonly ChatTurn[]): ChatMatter[] {
     }
     matter.turns.push(turn)
     for (const key of [...opened, ...acted, ...broughtUp(turn)]) {
-      if (!byKey.has(key)) {
+      if (!byKey.has(key) || !isNumberKey(key)) {
         byKey.set(key, matter)
       }
     }

@@ -101,7 +101,8 @@ export async function runPelagoDirectManualCompaction(
     maxBytes: budget.liveTurnMaxBytes,
     perMessageMaxBytes: budget.perMessageReplayBytes,
     perToolMaxBytes: budget.perToolReplayBytes,
-    digestMaxBytes: budget.digestMaxBytes
+    digestMaxBytes: budget.digestMaxBytes,
+    foldEarlier: profile.supportsTools !== false
   })
   const baseSecrets = await collectActiveModelFabricVaultSecrets().catch(() => [])
   const vaultSecrets = withDirectBotTokenSecret(baseSecrets, session.deps.botToolsToken)
