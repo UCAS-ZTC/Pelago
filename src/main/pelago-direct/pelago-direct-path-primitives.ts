@@ -1,6 +1,7 @@
 // Low-level canonicalization, Windows name safety, and symlink-walk primitives for Pelago Direct sandboxing.
 import { lstat, mkdir } from 'node:fs/promises'
 import { dirname, join, relative, resolve, sep } from 'node:path'
+import { toCurrentPelagoPath } from '../data-places/data-places-in-force'
 import {
   isDescendantOrEqual,
   isENOENT
@@ -57,7 +58,8 @@ export function assertCleanRawPath(rawPath: string): string {
   if (process.platform === 'win32' && WIN_DRIVE_RELATIVE_RE.test(rawPath)) {
     throw new PathSandboxError('Drive-relative Windows paths are not allowed.')
   }
-  return rawPath
+  // Every rule that follows judges the present place.
+  return toCurrentPelagoPath(rawPath)
 }
 
 export function assertSafeRelativeSegments(realRoot: string, resolved: string): void {

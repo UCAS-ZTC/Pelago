@@ -1,4 +1,5 @@
 // Per-call policy gate, CAS approval/question prompts, journal revision, and diff emission.
+import { movedPlaceWords, toolArgumentsAtCurrentPlaces } from '../data-places/old-paths-in-orders'
 import { lookAtBackgroundCommand } from './pelago-direct-background-look'
 import { repeatVerdict } from './pelago-direct-repeat-guard'
 import { randomUUID } from 'node:crypto'
@@ -79,7 +80,11 @@ async function runDirectToolCall(
   call: PendingDirectToolCall,
   ctx: DirectToolDispatchContext
 ): Promise<DirectToolDispatchOutcome> {
-  const parsed = parseDirectToolArgsJson(call.argsJson)
+  const given = parseDirectToolArgsJson(call.argsJson)
+  const parsed =
+    given.ok && !ctx.mcpToolMeta?.has(call.name)
+      ? { ...given, value: toolArgumentsAtCurrentPlaces(call.name, given.value) }
+      : given
   // Unique recordId per invocation prevents repeating `call_0` IDs from overwriting prior journal rows.
   const toolIdentity = buildDirectJournalIdentity(
     ctx.agent,
@@ -137,6 +142,12 @@ async function runDirectToolCall(
     const text = await answerToolSearch(ctx, parsed.value)
     emitToolRow('completed', text)
     return makeDirectToolResult(call, text, false, ctx.secrets, undefined, ctx.maxToolResultBytes)
+  }
+
+  const moved = call.name === 'run_shell' ? movedPlaceWords(parsed.value.command) : null
+  if (moved) {
+    emitToolRow('failed', moved)
+    return makeDirectToolResult(call, moved, true, ctx.secrets, undefined, ctx.maxToolResultBytes)
   }
 
   const looked = await lookAtBackgroundCommand(ctx, call.name, parsed.value.command)
