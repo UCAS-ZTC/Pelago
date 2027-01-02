@@ -18,6 +18,11 @@ const MAX_EXPAND_PER_CALL = 12
 const MAX_OWN_TOOLS_AT_START = 8
 const MAX_OWN_TOOLS_DESCRIBED = 20
 
+/** What a tool makes necessary is there from its first use on, without a step to fetch it: whoever has handed work out has
+ *  to pass changes on. Added behind all others once, while the chat is short, so what is cached before stays. */
+const COMPANIONS: Readonly<Record<string, readonly string[]>> = { delegation_dispatch: ['delegation_progress'] }
+export const withItsCompanions = (toolName: string): string[] => [toolName, ...(COMPANIONS[toolName] ?? [])]
+
 const LOADED_TOOLS_RE = /^Enabled \d+ tool\(s\) for subsequent steps: ([\w-]+(?:, [\w-]+)*)\./
 /** The tools that an earlier answer of `enable_tools` said are there from now on. */
 export function toolsNamedAsLoaded(answer: string): string[] {
@@ -209,7 +214,11 @@ export function createCompactToolController(
       }
       return tools
     },
-    autoActivateIfAuthorized: (toolName: string) => appendAuthorized(toolName),
+    autoActivateIfAuthorized: (toolName: string) => {
+      const isNew = appendAuthorized(toolName)
+      withItsCompanions(toolName).slice(1).forEach(appendAuthorized)
+      return isNew
+    },
     admit: (tools) => {
       for (const tool of tools.filter(({ name }) => !authorizedByName.has(name))) {
         authorizedByName.set(tool.name, tool)

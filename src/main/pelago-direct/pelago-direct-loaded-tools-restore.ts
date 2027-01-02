@@ -2,7 +2,7 @@
 // model that then finds them missing does not ask for them again: it runs something useless in their place.
 import { isRootAgentJournalItem } from '../../shared/agent-session/journal/agent-session-journal-producer'
 import type { AgentSessionJournalReads } from '../native-chat/agent-session-journal/journal-reads'
-import { ENABLE_TOOLS_TOOL_NAME, toolsNamedAsLoaded } from './pelago-direct-compact-tools'
+import { ENABLE_TOOLS_TOOL_NAME, toolsNamedAsLoaded, withItsCompanions } from './pelago-direct-compact-tools'
 
 type Reads = Pick<AgentSessionJournalReads, 'contextFloor' | 'visitItems' | 'cursor'>
 
@@ -30,7 +30,7 @@ export async function restoreLoadedTools(
         return
       }
       const names =
-        body.name === ENABLE_TOOLS_TOOL_NAME ? toolsNamedAsLoaded(body.output?.head ?? '') : [body.name]
+        body.name === ENABLE_TOOLS_TOOL_NAME ? toolsNamedAsLoaded(body.output?.head ?? '') : withItsCompanions(body.name)
       found.push({ sequence, index: item.sequenceIndex ?? 0, names })
     }
   )

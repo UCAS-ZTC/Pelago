@@ -29,6 +29,27 @@ const shown = (loaded: Set<string>): string[] =>
     .getActiveTools()
     .map(({ name }) => name)
 
+describe('handing work out', () => {
+  const all = [...TOOLS, tool('delegation_dispatch'), tool('delegation_progress'), tool('delegation_list')]
+  const names = (loaded: Set<string>): string[] =>
+    createCompactToolController(all, loaded).getActiveTools().map(({ name }) => name)
+
+  it('puts the tool for passing changes on behind all that is there, once, and it stays after a restart', async () => {
+    const loaded = new Set<string>()
+    const live = createCompactToolController(all, loaded)
+    const before = live.getActiveTools().map(({ name }) => name)
+    expect(before).toContain('delegation_dispatch')
+    expect(before).not.toContain('delegation_progress')
+    live.autoActivateIfAuthorized('delegation_dispatch')
+    live.autoActivateIfAuthorized('delegation_dispatch')
+    expect(live.getActiveTools().map(({ name }) => name)).toEqual([...before, 'delegation_progress'])
+    expect(names(loaded)).toEqual([...before, 'delegation_progress'])
+    const after = new Set<string>()
+    await restoreLoadedTools(after, chat([{ sequence: 4, name: 'delegation_dispatch' }]).reads)
+    expect(names(after)).toEqual([...before, 'delegation_progress'])
+  })
+})
+
 describe('tools that a chat had loaded before Pelago was restarted', () => {
   const answer = createCompactToolController(TOOLS, new Set()).expand({ categories: ['collaboration'] }).text
 
