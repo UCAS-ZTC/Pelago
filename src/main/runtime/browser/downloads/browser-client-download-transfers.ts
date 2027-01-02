@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto'
+import { pelagoHomeDirName } from '../../../data-places/data-places-in-force'
 import {
   BROWSER_CLIENT_FILE_CHANNEL_MAX_ACTIVE_DOWNLOADS,
   BROWSER_CLIENT_FILE_CHANNEL_TRANSFER_MAX_BYTES,
@@ -12,7 +13,8 @@ import {
 import type { RuntimeFileMutationExpectation } from '../../files/file-mutation-expectation'
 
 // Remote downloads need an in-workspace home reachable through containment-checked transfers.
-export const BROWSER_CLIENT_DOWNLOAD_WORKSPACE_DIRECTORY = '.orca/browser-downloads'
+export const browserClientDownloadDirectory = (): string =>
+  `${pelagoHomeDirName()}/browser-downloads`
 
 type TransferMutation = { workspaceId: string; expectation: RuntimeFileMutationExpectation }
 export type BrowserClientDownloadTransferDependencies = {
@@ -238,7 +240,7 @@ export class BrowserClientDownloadTransferStore {
       pageHostGeneration: input.pageHostGeneration,
       workspaceId: input.workspaceId,
       // Server-generated so a client-chosen transfer id never names a file it did not create.
-      tempRelativePath: `${BROWSER_CLIENT_DOWNLOAD_WORKSPACE_DIRECTORY}/.incoming-${randomUUID()}`,
+      tempRelativePath: `${browserClientDownloadDirectory()}/.incoming-${randomUUID()}`,
       pinnedExpectation: null,
       ownsTempFile: false,
       bytesWritten: 0,
@@ -259,7 +261,7 @@ export class BrowserClientDownloadTransferStore {
     const safeFilename = normalizeBrowserDownloadFilename(filename, platform)
     for (let attempt = 0; attempt < MAX_BROWSER_DOWNLOAD_COLLISION_ATTEMPTS; attempt += 1) {
       const candidate = buildBrowserDownloadCollisionCandidate(safeFilename, attempt)
-      const finalRelativePath = `${BROWSER_CLIENT_DOWNLOAD_WORKSPACE_DIRECTORY}/${candidate}`
+      const finalRelativePath = `${browserClientDownloadDirectory()}/${candidate}`
       if (
         await this.dependencies.exists({
           workspaceId: session.workspaceId,

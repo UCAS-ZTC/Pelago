@@ -3,6 +3,7 @@ import type { GitRuntimeOptions } from '../../git/command-runner/git-runtime-opt
 import type { Repo } from '../../../shared/repository/repo-types'
 import {
   readIssueCommandUnlessWslStopped,
+  REMOTE_ISSUE_COMMAND_PATH,
   writeIssueCommandUnlessWslStopped
 } from '../../workspace-hooks/issue-command-file'
 import { isFolderRepo } from '../../../shared/repository/repo-kind'
@@ -43,7 +44,7 @@ export class RuntimeRepositoryIssueCommand {
       localContent: null,
       sharedContent: null,
       effectiveContent: null,
-      localFilePath: joinWorktreeRelativePath(repo.path, '.orca/issue-command'),
+      localFilePath: joinWorktreeRelativePath(repo.path, REMOTE_ISSUE_COMMAND_PATH),
       source: 'none' as const
     }
   }

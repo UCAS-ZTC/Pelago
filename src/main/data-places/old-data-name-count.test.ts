@@ -5,7 +5,7 @@ import { join, relative } from 'node:path'
 import { expect, it } from 'vitest'
 
 /** Lower it when the test says so; never raise it. */
-const LINES_LEFT = 190
+const LINES_LEFT = 166
 
 const SOURCE = join(process.cwd(), 'src')
 const ALLOWED = [
@@ -17,7 +17,7 @@ const TEST_FILE_RE =
   /\.(?:test|spec|e2e)\.|(?:^|[/.-])(?:test-)?fixtures?(?:[/.-]|$)|test-(?:harness|support|helpers)|\/testing\//
 const SOURCE_FILE_RE = /\.(?:ts|tsx|mts|mjs|cjs|js|json)$/
 // The folder, also as `\.orca` in a regex; not `com.stablyai.orca`, `window.orca` or `.orca-remote`.
-const OLD_NAME_RE = /(?<![A-Za-z0-9_)\]?!])\.orca(?![A-Za-z0-9_-]|\.localhost)/
+const OLD_NAME_RE = /(?<![A-Za-z0-9_)\]?!.])\.orca(?![A-Za-z0-9_-]|\.localhost)/
 
 function linesWithOldName(): Map<string, number> {
   const found = new Map<string, number>()

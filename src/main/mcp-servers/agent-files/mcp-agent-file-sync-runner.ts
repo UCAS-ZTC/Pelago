@@ -1,6 +1,7 @@
 // Background watcher that keeps external CLI agents' MCP config files synchronized with host list changes.
 import { homedir } from 'node:os'
 import { join } from 'node:path'
+import { employeeDataDir } from '../../data-places/inner-data-dirs'
 import { getAppEnvironment } from '../../../shared/app-lifecycle/app-environment'
 import type { McpFileAgent } from '../../../shared/mcp-servers/mcp-servers'
 import { thisAppOrcaCliLauncher } from '../../cli/launchers/this-app-orca-cli-launcher'
@@ -21,7 +22,7 @@ export function startMcpAgentFileSync(options?: {
     userDataPath,
     launcher,
     context: { homeDir: homedir(), env: process.env, platform: process.platform },
-    ledger: new McpAgentFileLedger(join(folder, '.orca', 'agent-files-ledger.json')),
+    ledger: new McpAgentFileLedger(join(employeeDataDir(folder), 'agent-files-ledger.json')),
     log: (message) => console.warn(message),
     ...(options?.isAgentEnabled ? { isAgentEnabled: options.isAgentEnabled } : {})
   })
