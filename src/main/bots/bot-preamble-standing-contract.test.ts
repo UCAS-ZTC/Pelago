@@ -1,5 +1,5 @@
 // Contract tests for standing instruction slimming: 10 never-weaken rules, Category (b) fail-open gating,
-// cross-engine on-demand guide parity (including Pelago Direct), Prompt Cache prefix stability, and budgets.
+// cross-engine on-demand guide parity (including Pelago Direct), and Prompt Cache prefix stability (sizes: `bot-standing-text.test.ts`).
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -14,8 +14,6 @@ import { parseSafeGovernedCliCommandArgv } from '../pelago-direct/pelago-direct-
 import { classifyExecutionGovernanceGate } from '../pelago-direct/pelago-direct-governance-policy'
 import { isOwnCliRead } from '../pelago-direct/pelago-direct-own-cli-read'
 import { buildDirectTurnSystemPrompts } from '../pelago-direct/pelago-direct-turn-prompts'
-import { toolEntranceSection } from '../pelago-tools/entrance/tool-entrance-instructions'
-import { localBotHomeFilesystem } from './bot-home'
 import { buildBotPreamble, type BotPromptOrgTier } from './bot-preamble'
 import { resolveBotPromptCapabilities, type BotPromptCapabilities } from './bot-prompt-capabilities'
 import { createPelagoCredentialVaultStore } from './pelago-vault/pelago-credential-vault-store'
@@ -427,7 +425,7 @@ describe('On-demand reference guides parity across Pelago Direct, Antigravity, a
   })
 })
 
-describe('Prompt Cache prefix stability & target character budgets', () => {
+describe('Prompt Cache prefix stability', () => {
   it('keeps static preamble prefix byte-identical when connection capabilities flip, and keeps Direct standing ahead of dynamic date/hints', () => {
     for (const agent of ENGINES) {
       const allOff = buildBotPreamble({
@@ -485,66 +483,5 @@ describe('Prompt Cache prefix stability & target character budgets', () => {
     expect(standingIdx).toBeGreaterThan(0)
     expect(runtimeIdx).toBeGreaterThan(standingIdx)
     expect(clockIdx).toBeGreaterThan(runtimeIdx)
-  })
-
-  it('does not grow into the absurd for member and chief across all 3 engines (ON and OFF)', async () => {
-    const chief = makeBot('c1', 'Chief', 'pelago-direct', { role: 'chief', managerBotId: null })
-    const lead = makeBot('l1', 'Lead', 'pelago-direct', { role: 'lead', managerBotId: 'c1' })
-    const member = makeBot('m1', 'Member', 'pelago-direct', { role: 'member', managerBotId: 'l1' })
-    const peer = makeBot('p1', 'Peer', 'pelago-direct', { role: 'member', managerBotId: 'c1' })
-
-    const origRead = localBotHomeFilesystem.readText.bind(localBotHomeFilesystem)
-    try {
-      for (const toolEntrance of [false, true]) {
-        resetToolEntranceEnabledCache(toolEntrance)
-        localBotHomeFilesystem.readText = async (target: string) =>
-          target.endsWith('defaults.json')
-            ? JSON.stringify({ toolEntranceEnabled: toolEntrance })
-            : origRead(target)
-
-        for (const agent of ENGINES) {
-          for (const tier of ['member', 'chief'] as const) {
-            const self = tier === 'chief' ? chief : member
-            const preamble = buildBotPreamble({
-              name: self.name,
-              agent,
-              soul: '# Role\n\nDeliver accurate and concise work.',
-              memory: '- 2026-12-30 Keep updates factual.',
-              cloudCompat: false,
-              orgTier: tier,
-              capabilities: ALL_ON
-            })
-            const roster = await buildPelagoOrgRosterSection({
-              selfBotId: self.id,
-              sessionAgent: agent,
-              allBots: [chief, lead, member, peer],
-              departments: [],
-              policy: 'balanced',
-              fs: { readText: async () => null },
-              botsRoot: '/virtual-bots'
-            })
-            const entrance = await toolEntranceSection(agent)
-            const standing = [preamble, roster, entrance].filter(Boolean).join('\n\n')
-            const total =
-              agent === 'pelago-direct'
-                ? buildDirectTurnSystemPrompts({
-                    hasExposedMcp: true,
-                    hasWebAccess: true,
-                    hasControlledBrowser: true,
-                    hasVaultProxy: true,
-                    hasA2aCollab: true,
-                    liveStandingInstructions: standing,
-                    now: new Date(2026, 11, 31, 10, 0, 0)
-                  }).join('\n\n').length
-                : standing.length
-            // Only against the absurd. A close ceiling made us cut useful sentences to fit a number.
-            const limit = 30_000
-            expect(total, `${agent}/${tier}/entrance=${toolEntrance}`).toBeLessThanOrEqual(limit)
-          }
-        }
-      }
-    } finally {
-      localBotHomeFilesystem.readText = origRead
-    }
   })
 })

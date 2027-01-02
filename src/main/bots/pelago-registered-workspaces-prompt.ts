@@ -13,7 +13,8 @@ import {
   type RegisteredWorkspaceWorktreeRow
 } from './pelago-registered-workspaces'
 
-const MAX_PROMPT_WORKSPACES = 24
+/** With their own line; the others follow with name and folder. */
+const DESCRIBED_WORKSPACES = 24
 
 function dedupeKey(absPath: string): string {
   return process.platform === 'win32' ? absPath.toLowerCase() : absPath
@@ -113,15 +114,15 @@ export function formatRegisteredWorkspacesSection(
   if (!workspaces?.length) {
     return null
   }
-  const shown = workspaces.slice(0, MAX_PROMPT_WORKSPACES)
+  const shown = workspaces.slice(0, DESCRIBED_WORKSPACES)
   const lines = shown.map(
     (ws) =>
       `- **${inlineUntrusted(ws.name)}** (${ws.kind}, id=\`${inlineUntrusted(ws.worktreeId)}\`): \`${inlineUntrusted(ws.rootPath)}\``
   )
-  const overflow =
-    workspaces.length > shown.length
-      ? `\n- … (${workspaces.length - shown.length} more workspaces omitted)`
-      : ''
+  const others = workspaces
+    .slice(DESCRIBED_WORKSPACES)
+    .map((ws) => `${inlineUntrusted(ws.name)} \`${inlineUntrusted(ws.rootPath)}\``)
+  const overflow = others.length > 0 ? `\n- Also: ${others.join('; ')}` : ''
   return (
     [
       '## Registered Project & Folder Workspaces (Read-Only Access)',

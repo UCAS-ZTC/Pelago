@@ -30,8 +30,8 @@ function canonicalPathKey(absPath: string): string {
   return process.platform === 'win32' || process.platform === 'darwin' ? norm.toLowerCase() : norm
 }
 
-function lookupBotName(runtime: OrcaRuntimeService, botId: string | null | undefined): string | null {
-  if (!botId || !runtime.bots?.enabled?.()) {
+function lookupBotName(runtime: OrcaRuntimeService | null, botId: string | null | undefined): string | null {
+  if (!botId || !runtime?.bots?.enabled?.()) {
     return null
   }
   return runtime.bots.list().find((bot) => bot.id === botId)?.name ?? null
@@ -103,7 +103,7 @@ export type AuditedAuthor = {
   leftBy?: SharedFileAuthorInfo
 }
 
-function authorOfRecord(runtime: OrcaRuntimeService, record: PelagoGovernanceAuditRecord): SharedFileAuthorInfo {
+function authorOfRecord(runtime: OrcaRuntimeService | null, record: PelagoGovernanceAuditRecord): SharedFileAuthorInfo {
   const botId = record.actorBotId ?? null
   return {
     botId,
@@ -120,7 +120,8 @@ function authorOfRecord(runtime: OrcaRuntimeService, record: PelagoGovernanceAud
  * who made the change (`modifiedOutOfBand`); an undo gives it back to whoever wrote what was brought back.
  */
 export function resolveAuthorFromAudits(
-  runtime: OrcaRuntimeService,
+  /** For the name of an author the record does not name; null where nobody needs it. */
+  runtime: OrcaRuntimeService | null,
   audits: readonly Awaited<ReturnType<OrcaRuntimeService['pelagoOrg']['listFileAudits']>>[number][],
   absPath: string,
   liveSha256: string | null

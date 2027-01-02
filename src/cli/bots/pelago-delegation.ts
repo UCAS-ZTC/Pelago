@@ -1,5 +1,6 @@
 // CLI commands for Pelago hierarchical delegations: dispatch, report, escalate, and delegation list/accept/reject/cancel.
 import type { PelagoDelegationRecord } from '../../shared/ztc-bots/pelago-delegation-contract'
+import { countedRevisions } from '../../shared/ztc-bots/pelago-delegation-send-back'
 import { HANDED_OUT_WORDS } from '../../shared/ztc-bots/pelago-handed-out-words'
 import type { MatterStopResult } from '../../shared/ztc-bots/pelago-matter-stop-contract'
 import { formatStopLines } from './pelago-delegation-stop-format'
@@ -7,7 +8,9 @@ import { handleBotDelegationAccept } from './pelago-delegation-batch-format'
 import { PELAGO_DELEGATION_QUESTION_HANDLERS } from './pelago-delegation-questions-cli'
 import { parseReportChecksFlags } from './pelago-report-checks-flag'
 import {
+  formatCliAgreement,
   formatCliDelegationListRow,
+  type ListedAgreement,
   formatCliSkippedSharedFilesSuffix,
   parseDispatchSharedFilesFlag
 } from './pelago-delegation-shared-files-cli'
@@ -121,14 +124,8 @@ export const PELAGO_DELEGATION_HANDLERS: Record<string, CommandHandler> = {
     const maxRevRaw = getOptionalStringFlag(flags, 'max-revisions')?.trim()
     let maxRevisions: number | undefined
     if (maxRevRaw !== undefined) {
-      if (!/^\d+$/.test(maxRevRaw)) {
-        throw new RuntimeClientError(
-          'invalid_argument',
-          '--max-revisions must be an integer between 1 and 10.'
-        )
-      }
-      maxRevisions = Number.parseInt(maxRevRaw, 10)
-      if (!Number.isSafeInteger(maxRevisions) || maxRevisions < 1 || maxRevisions > 10) {
+      maxRevisions = /^\d+$/.test(maxRevRaw) ? Number.parseInt(maxRevRaw, 10) : 0
+      if (maxRevisions < 1 || maxRevisions > 10) {
         throw new RuntimeClientError(
           'invalid_argument',
           '--max-revisions must be an integer between 1 and 10.'
@@ -259,7 +256,7 @@ export const PELAGO_DELEGATION_HANDLERS: Record<string, CommandHandler> = {
     const botId = botSelector ? (await findBot(client, botSelector)).id : undefined
     const batchId = getOptionalStringFlag(flags, 'batch')?.trim()
     const activeOnly = getBooleanFlag(flags, 'active') || undefined
-    const res = await callBots<{ delegations: PelagoDelegationRecord[] }>(
+    const res = await callBots<{ delegations: PelagoDelegationRecord[]; agreements?: ListedAgreement[] }>(
       client,
       'bots.delegation.list',
       {
@@ -269,10 +266,10 @@ export const PELAGO_DELEGATION_HANDLERS: Record<string, CommandHandler> = {
         ...pelagoCliBotCaller()
       }
     )
-    printResult(res, json, ({ delegations }) =>
+    printResult(res, json, ({ delegations, agreements = [] }) =>
       delegations.length === 0
         ? 'No delegations recorded.'
-        : delegations.map(formatCliDelegationListRow).join('\n')
+        : [...delegations.map(formatCliDelegationListRow), ...agreements.map(formatCliAgreement)].join('\n')
     )
   },
 
@@ -292,7 +289,7 @@ export const PELAGO_DELEGATION_HANDLERS: Record<string, CommandHandler> = {
     printResult(res, json, ({ delegation }) =>
       delegation.status === 'escalated'
         ? `Delegation ${delegation.delegationId} exceeded max revisions and was escalated.`
-        : `Requested rework (${delegation.revisionCount}/${delegation.maxRevisions}) for ${delegation.delegationId}.${formatCliSkippedSharedFilesSuffix(delegation)}`
+        : `Requested rework (${countedRevisions(delegation)}/${delegation.maxRevisions}) for ${delegation.delegationId}.${formatCliSkippedSharedFilesSuffix(delegation)}`
     )
   },
 

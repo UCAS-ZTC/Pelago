@@ -15,13 +15,17 @@ import type {
 } from '../../../shared/ztc-bots/pelago-pipeline-contract'
 import {
   ZTC_SHARED_FOLDER_NAME,
+  ZTC_SHARED_MEMORY_LINE_CAP,
   ztcBotSharedMemoryEnabled,
   ztcBotSharedSoulEnabled
 } from '../../../shared/ztc-bots/ztc-shared-bot-contract'
+import { sliceAtCodeUnitLimit } from '../../../shared/text/surrogate-safe-text-slice'
 import { scrubDirectToolText } from '../../pelago-direct/pelago-direct-output-sanitizer'
 import { windowsFsPath } from '../../wsl/filesystem/wsl-unc-drive-fs-path'
 import { botsRootFolder, localBotHomeFilesystem, type BotHomeFilesystem } from '../bot-home'
+import { capBotMemoryIndex } from '../bot-cli-command'
 import { PELAGO_DEPARTMENTS_FOLDER } from '../pelago-org/pelago-department-memory'
+import { clipDepartmentMemory } from '../pelago-org/pelago-department-memory-clip'
 import {
   hasMeaningfulSharedMemory,
   hasMeaningfulSharedSoul
@@ -29,22 +33,17 @@ import {
 import { isUntrustedEventPipelineRun } from './pelago-pipeline-signals'
 
 const MAX_READ_BYTES = 48 * 1024
-const MAX_TOTAL_PERSONA_CHARS = 8_500
-const MAX_EMPLOYEE_SOUL_CHARS = 2_500
-const MAX_SHARED_SOUL_CHARS = 1_800
-const MAX_DEPT_CHARTER_CHARS = 1_500
-const MAX_DEPT_MEMORY_CHARS = 1_800
-const MAX_EMPLOYEE_MEMORY_CHARS = 1_200
-const MAX_SHARED_MEMORY_CHARS = 1_000
 const INVISIBLE_BIDI_RE = /[\u200b-\u200f\u2028\u2029\u202a-\u202e\u2060-\u206f\ufeff]/g
 
-function clipAndScrub(raw: string, maxChars: number, vaultSecrets: readonly string[]): string {
-  const cleaned = scrubDirectToolText(raw, vaultSecrets).replace(INVISIBLE_BIDI_RE, '').trim()
-  if (!cleaned) {
-    return ''
-  }
-  return cleaned.length > maxChars ? `${cleaned.slice(0, maxChars)}\n...(truncated)` : cleaned
+function scrubbed(raw: string, vaultSecrets: readonly string[]): string {
+  return scrubDirectToolText(raw, vaultSecrets).replace(INVISIBLE_BIDI_RE, '').trim()
 }
+
+/** The step has one reply and no tools, so it cannot look anything up: the employee's texts stand here whole, as in its
+ *  own chats, unless the model's window is too small. A Chinese character can be a whole token, so a quarter of the
+ *  window in characters leaves the step itself most of it. */
+const roomFor = (contextWindowTokens: number | undefined): number =>
+  Math.floor((contextWindowTokens ?? 128_000) / 4)
 
 function isInsideRoot(rootReal: string, candidate: string): boolean {
   const a = process.platform === 'win32' ? rootReal.toLowerCase() : rootReal
@@ -193,70 +192,68 @@ export async function buildPelagoPipelineDirectSystemPrompt(args: {
     roleLabels ? `Role & Organization: ${inlineUntrusted(roleLabels)}.` : ''
   ].filter(Boolean)
 
-  const maxTotalPersonaChars =
-    args.contextWindowTokens && args.contextWindowTokens <= 8_192
-      ? 2_200
-      : args.contextWindowTokens && args.contextWindowTokens <= 16_384
-        ? 4_500
-        : args.contextWindowTokens && args.contextWindowTokens <= 32_768
-          ? 6_500
-          : MAX_TOTAL_PERSONA_CHARS
-  const scale = maxTotalPersonaChars / MAX_TOTAL_PERSONA_CHARS
-  const cap = (base: number) => Math.max(320, Math.floor(base * scale))
-  let usedChars = blocks.join('\n').length
+  let room = roomFor(args.contextWindowTokens) - blocks.join('\n').length
+  const leftOut: string[] = []
   const pushSection = (heading: string, note: string, content: string): void => {
     if (!content) {
       return
     }
-    const remaining = maxTotalPersonaChars - usedChars
-    if (remaining < 160) {
+    const name = heading.replace(/^#+ /, '')
+    const space = room - heading.length - note.length - 20
+    if (space < 160 && content.length > space) {
+      leftOut.push(name)
       return
     }
-    const clipped =
-      content.length > remaining - 120
-        ? `${content.slice(0, Math.max(40, remaining - 136))}\n...(truncated)`
-        : content
-    const piece = `${heading}\n${note}\n${fenceQuotedText(clipped)}`
+    const shown = content.length > space ? sliceAtCodeUnitLimit(content, space) : content
+    if (shown !== content) {
+      leftOut.push(`${name} after its first ${shown.length} characters`)
+    }
+    const piece = `${heading}\n${note}\n${fenceQuotedText(shown)}`
     blocks.push(piece)
-    usedChars += piece.length + 2
+    room -= piece.length + 2
   }
 
   pushSection(
     '### Employee Persona & Instructions (SOUL.md)',
     '[Pelago: Persona context below — follow style and role principles.]',
-    clipAndScrub(ownSoulRaw, cap(MAX_EMPLOYEE_SOUL_CHARS), vaultSecrets)
+    scrubbed(ownSoulRaw, vaultSecrets)
   )
   if (inheritSharedSoul && sharedSoulRaw && hasMeaningfulSharedSoul(sharedSoulRaw)) {
     pushSection(
       '### Company Charter & Shared Rules (_shared/SOUL.md)',
       '[Pelago: Company charter below — reference guidelines.]',
-      clipAndScrub(sharedSoulRaw, cap(MAX_SHARED_SOUL_CHARS), vaultSecrets)
+      scrubbed(sharedSoulRaw, vaultSecrets)
     )
   }
   if (selfDept) {
     pushSection(
       `### Department Charter (${inlineUntrusted(selfDept.name)})`,
       '[Pelago: Department charter below — follow team standards.]',
-      clipAndScrub(selfDept.charter ?? '', cap(MAX_DEPT_CHARTER_CHARS), vaultSecrets)
+      scrubbed(selfDept.charter ?? '', vaultSecrets)
     )
     pushSection(
       `### Department Shared Memory (${inlineUntrusted(selfDept.name)})`,
       '[Pelago: Department shared notes and conventions below.]',
-      clipAndScrub(deptMemoryRaw, cap(MAX_DEPT_MEMORY_CHARS), vaultSecrets)
+      clipDepartmentMemory(scrubbed(deptMemoryRaw, vaultSecrets), 'a step that has tools')
     )
   }
   pushSection(
     '### Employee Working Memory (MEMORY.md)',
     '[Pelago: Working notes below (reference context).]',
-    clipAndScrub(ownMemoryRaw, cap(MAX_EMPLOYEE_MEMORY_CHARS), vaultSecrets)
+    capBotMemoryIndex(scrubbed(ownMemoryRaw, vaultSecrets))
   )
   if (inheritSharedMemory && sharedMemoryRaw && hasMeaningfulSharedMemory(sharedMemoryRaw)) {
     pushSection(
       '### Company Shared Memory (_shared/MEMORY.md)',
       '[Pelago: Company shared notes below (reference context).]',
-      clipAndScrub(sharedMemoryRaw, cap(MAX_SHARED_MEMORY_CHARS), vaultSecrets)
+      capBotMemoryIndex(scrubbed(sharedMemoryRaw, vaultSecrets), ZTC_SHARED_MEMORY_LINE_CAP)
     )
   }
 
+  if (leftOut.length > 0) {
+    blocks.push(
+      `[Pelago: this model's window had no room for ${leftOut.join('; ')}. Where the step needs it, say so in the result instead of guessing.]`
+    )
+  }
   return [blocks.join('\n\n')]
 }

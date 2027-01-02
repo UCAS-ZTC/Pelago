@@ -4,6 +4,19 @@ import * as z from 'zod'
 import { lazyZodSchema } from '../schema/lazy-zod-schema'
 import type { MessageTranslate } from './pelago-message-translate'
 
+/** A file that was handed in and does not fit the plain words of the order, or holds words that are no part of it. */
+export type PelagoUnfitFile = {
+  readonly name: string
+  readonly what: 'length' | 'pages' | 'formulas' | 'note'
+  /** What was counted, and the most the order allows. */
+  readonly has?: number
+  readonly wants?: number
+  /** For a length. */
+  readonly unit?: 'characters' | 'words'
+  /** How the order says it; of a note, how it begins. */
+  readonly words: string
+}
+
 export type PelagoClaimsMark = {
   /** Files it says it made or hands over, and that are not there. */
   readonly missing: readonly string[]
@@ -13,7 +26,20 @@ export type PelagoClaimsMark = {
   readonly work: 'none' | 'failed' | null
   /** Connected tools the task asked for that were not there while it was done. */
   readonly toolsNotUsed: readonly string[]
+  /** Only there when something does not fit. */
+  readonly unfit?: readonly PelagoUnfitFile[]
 }
+
+const UnfitFileSchema = lazyZodSchema(() =>
+  z.object({
+    name: z.string(),
+    what: z.enum(['length', 'pages', 'formulas', 'note']),
+    has: z.number().optional(),
+    wants: z.number().optional(),
+    unit: z.enum(['characters', 'words']).optional(),
+    words: z.string()
+  })
+)
 
 /** As a chat row keeps it. */
 export const PelagoClaimsMarkSchema = lazyZodSchema(() =>
@@ -21,7 +47,8 @@ export const PelagoClaimsMarkSchema = lazyZodSchema(() =>
     missing: z.array(z.string()),
     untouched: z.array(z.string()),
     work: z.enum(['none', 'failed']).nullable(),
-    toolsNotUsed: z.array(z.string())
+    toolsNotUsed: z.array(z.string()),
+    unfit: z.array(UnfitFileSchema).optional()
   })
 )
 
@@ -41,18 +68,29 @@ const namesOf = (raw: unknown): string[] =>
         .map((name) => name.slice(0, MAX_NAME))
     : []
 
+function unfitOf(raw: unknown): PelagoUnfitFile[] {
+  return (Array.isArray(raw) ? raw : []).slice(0, MAX_NAMES).flatMap((entry) => {
+    const file = UnfitFileSchema.safeParse(entry)
+    return file.success
+      ? [{ ...file.data, name: file.data.name.slice(0, MAX_NAME), words: file.data.words.slice(0, MAX_NAME) }]
+      : []
+  })
+}
+
 export function parseClaimsMark(raw: unknown): PelagoClaimsMark | null {
   if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) {
     return null
   }
   const given = raw as Partial<Record<keyof PelagoClaimsMark, unknown>>
+  const unfit = unfitOf(given.unfit)
   const mark: PelagoClaimsMark = {
     missing: namesOf(given.missing),
     untouched: namesOf(given.untouched),
     work: given.work === 'none' || given.work === 'failed' ? given.work : null,
-    toolsNotUsed: namesOf(given.toolsNotUsed)
+    toolsNotUsed: namesOf(given.toolsNotUsed),
+    ...(unfit.length > 0 ? { unfit } : {})
   }
-  return mark.missing.length + mark.untouched.length + mark.toolsNotUsed.length > 0 || mark.work ? mark : null
+  return mark.missing.length + mark.untouched.length + mark.toolsNotUsed.length + unfit.length > 0 || mark.work ? mark : null
 }
 
 /** Reads it from a task's `resultJson`. */
@@ -78,8 +116,24 @@ export function joinClaimsMarks(marks: readonly (PelagoClaimsMark | null)[]): Pe
     missing: all('missing'),
     untouched: all('untouched'),
     toolsNotUsed: all('toolsNotUsed'),
+    unfit: given.flatMap(({ unfit = [] }) => unfit),
     work: given.find(({ work }) => work === 'none')?.work ?? given.find(({ work }) => work)?.work ?? null
   })
+}
+
+function unfitWords(t: MessageTranslate, { name, what, has = 0, wants = 0, unit, words }: PelagoUnfitFile): string {
+  switch (what) {
+    case 'length':
+      return unit === 'words'
+        ? t('pelago.claims.tooManyWords', '{{name}}: {{has}} words, at most {{wants}} asked for', { name, has, wants })
+        : t('pelago.claims.tooLong', '{{name}}: {{has}} characters, at most {{wants}} asked for', { name, has, wants })
+    case 'pages':
+      return t('pelago.claims.tooManyPages', '{{name}}: {{has}} pages, at most {{wants}} asked for', { name, has, wants })
+    case 'formulas':
+      return t('pelago.claims.noFormulas', '{{name}}: formulas asked for, none in the table', { name })
+    case 'note':
+      return t('pelago.claims.noteInFile', '{{name}}: contains a working note, "{{words}}"', { name, words })
+  }
 }
 
 /** One short sentence for each thing that does not fit. */
@@ -97,6 +151,7 @@ export function claimsMarkWords(t: MessageTranslate, mark: PelagoClaimsMark): st
     ...(mark.toolsNotUsed.length > 0
       ? [t('pelago.claims.toolsNotUsed', '{{names}}: not connected during the work, not used', names(mark.toolsNotUsed))]
       : []),
+    ...(mark.unfit ?? []).map((file) => unfitWords(t, file)),
     ...(mark.work === 'none'
       ? [t('pelago.claims.noWork', 'No record of work, please check')]
       : mark.work === 'failed'
@@ -114,6 +169,11 @@ export const CLAIMS_HOST_WORDS: Readonly<Record<'zh' | 'zh-Hant', Readonly<Recor
     'pelago.claims.missing': '未找到报告中的文件：{{names}}',
     'pelago.claims.untouched': '执行期间未改动：{{names}}',
     'pelago.claims.toolsNotUsed': '{{names}} 执行时未连接，未使用',
+    'pelago.claims.tooLong': '{{name}}：{{has}} 字，要求不超过 {{wants}} 字',
+    'pelago.claims.tooManyWords': '{{name}}：{{has}} 词，要求不超过 {{wants}} 词',
+    'pelago.claims.tooManyPages': '{{name}}：{{has}} 页，要求不超过 {{wants}} 页',
+    'pelago.claims.noFormulas': '{{name}}：要求使用公式，表格中没有公式',
+    'pelago.claims.noteInFile': '{{name}}：文件中留有制作说明“{{words}}”',
     'pelago.claims.noWork': '无操作记录，请核对',
     'pelago.claims.allFailed': '操作均未成功，请核对'
   },
@@ -122,6 +182,11 @@ export const CLAIMS_HOST_WORDS: Readonly<Record<'zh' | 'zh-Hant', Readonly<Recor
     'pelago.claims.missing': '未找到報告中的檔案：{{names}}',
     'pelago.claims.untouched': '執行期間未改動：{{names}}',
     'pelago.claims.toolsNotUsed': '{{names}} 執行時未連線，未使用',
+    'pelago.claims.tooLong': '{{name}}：{{has}} 字，要求不超過 {{wants}} 字',
+    'pelago.claims.tooManyWords': '{{name}}：{{has}} 詞，要求不超過 {{wants}} 詞',
+    'pelago.claims.tooManyPages': '{{name}}：{{has}} 頁，要求不超過 {{wants}} 頁',
+    'pelago.claims.noFormulas': '{{name}}：要求使用公式，表格中沒有公式',
+    'pelago.claims.noteInFile': '{{name}}：檔案中留有製作說明「{{words}}」',
     'pelago.claims.noWork': '無操作記錄，請核對',
     'pelago.claims.allFailed': '操作均未成功，請核對'
   }
@@ -134,11 +199,27 @@ export function claimsMarkHostWords(mark: PelagoClaimsMark, locale: HostLocale):
   }, mark)
 }
 
+function unfitFact({ name, what, has = 0, unit, words }: PelagoUnfitFile): string {
+  switch (what) {
+    case 'length':
+      return unit === 'words'
+        ? `${name} has ${has} words without its title; the order says "${words}".`
+        : `${name} has ${has} characters (punctuation counts, spaces do not, the title only if the order says so); the order says "${words}".`
+    case 'pages':
+      return `${name} has ${has} pages; the order says "${words}".`
+    case 'formulas':
+      return `${name} holds no formula, only typed-in numbers; the order says "${words}".`
+    case 'note':
+      return `${name} holds a note about the work that is no part of the piece ("${words}"). Whoever uses the file gets it too; what is meant for whoever checks it belongs in the report.`
+  }
+}
+
 /** The exact facts, for the employee and for whoever checks the work. */
 export function claimsFacts(mark: PelagoClaimsMark): string[] {
   return [
     ...mark.missing.map((name) => `The report names ${name}; it does not exist.`),
     ...mark.untouched.map((name) => `The report says ${name} was changed; it was not touched since the task began.`),
+    ...(mark.unfit ?? []).map(unfitFact),
     ...mark.toolsNotUsed.map((name) => `The connected tool ${name} was not there yet while the answer was made, and it was not used.`),
     ...(mark.work === 'none'
       ? ['No tool ran in this task that could have done what the report says.']

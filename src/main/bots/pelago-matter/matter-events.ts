@@ -197,6 +197,11 @@ export function eventsOf(
     ...records.added.map(
       (words): PelagoMatterEvent => ({ id: words.id, at: words.at, kind: 'instructed', who: null, outcome: null, ...noteOf(words.text) })
     ),
+    ...records.agreements.map(
+      (one): PelagoMatterEvent => ({
+        id: one.noteId, at: one.createdAt, kind: 'agreed', who: nameOf(one.fromBotId), outcome: null, note: one.text
+      })
+    ),
     ...tasks.flatMap(({ task }) => taskEvents(task, task.delegationId === topId, nameOf)),
     ...sheets.map(sheetEvent),
     ...questions.map(

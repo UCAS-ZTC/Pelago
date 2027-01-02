@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 import type { PelagoDepartmentRecord } from '../../../shared/ztc-bots/pelago-department-schema'
 import { localBotHomeFilesystem } from '../bot-home'
 import { createBotMemoryRecord } from '../bot-memory-record'
+import { DELEGATION_DISPATCH_CARD } from '../../pelago-tools/cards/delegation_dispatch'
 import { BOT_ORCA_CLI, botRulesSections, buildBotPreamble } from '../bot-preamble'
 import { writePelagoDepartmentMemory } from '../pelago-org/pelago-department-memory'
 import { registerPelagoGroupContextResolver } from '../pelago-org/pelago-group-context-registry'
@@ -285,11 +286,11 @@ describe('ZTC shared prompt and shared memory engine', () => {
     expect(await tracker.plan('s-head')).toBeNull()
     shouldFailRead = false
 
-    // Now change memory with emoji straddling the 4000-code-unit boundary -> must truncate surrogate-safely.
-    memContent = `${'y'.repeat(3_999)}🚀after`
+    // Now change memory with emoji straddling the boundary of one huge note -> must be cut surrogate-safely, and say so.
+    memContent = `${'y'.repeat(11_999)}🚀after`
     const updatedPlan = await tracker.plan('s-head')
     expect(updatedPlan).not.toBeNull()
-    expect(updatedPlan?.text).toContain('...(truncated)')
+    expect(updatedPlan?.text).toContain('(the first 12000 of 12006 characters of this note; the rest with')
     // Ensure no lone high surrogate (0xD800-0xDBFF) exists in the injected text.
     expect(/[\uD800-\uDBFF](?![\uDC00-\uDFFF])/.test(updatedPlan!.text)).toBe(false)
     updatedPlan?.commit()
@@ -328,7 +329,7 @@ describe('ZTC shared prompt and shared memory engine', () => {
     expect(preamble).toContain('### Shared Topic Knowledge')
     expect(preamble).toContain('memory/architecture.md')
     expect(preamble).toContain('All services talk via SQLite WAL + JSON-RPC.')
-    expect(preamble).toContain('...(truncated)')
+    expect(preamble).toContain('for the rest when it matters)')
 
     // Opting out of shared memory suppresses topic knowledge too.
     const optedOut = buildBotPreamble({
@@ -555,8 +556,8 @@ describe('ZTC shared prompt and shared memory engine', () => {
     expect(leadSection).toContain('Release freeze is Friday 17:00 UTC')
     expect(leadSection).toContain('Your Direct Reports')
     expect(leadSection).toContain('delegation_dispatch')
-    expect(leadSection).toContain('expected_count')
-    expect(leadSection).toContain('fail_fast_cancel')
+    // How a batch is handed out stands with the tool, which every manager has in its list.
+    expect(DELEGATION_DISPATCH_CARD.model.compactDescription).toContain('`expected_count`')
     expect(leadSection).not.toContain('Peers & Other Teammates')
     expect(leadSection).not.toContain('Mira')
     expect(leadSection).not.toContain('Company Department Directory')
@@ -662,7 +663,6 @@ describe('ZTC shared prompt and shared memory engine', () => {
       memory: null
     })
     expect(directPreamble).toContain('teammate_send')
-    expect(directPreamble).toContain('delegation_dispatch')
     expect(directPreamble).toContain('NEVER invoke `run_shell` with')
     expect(directPreamble).not.toContain('orchestration send --to bot:')
 
@@ -717,7 +717,6 @@ describe('ZTC shared prompt and shared memory engine', () => {
         botsRoot: root
       })
       expect(hierarchySection).not.toBeNull()
-      expect(hierarchySection).toContain('teammate_send')
       expect(hierarchySection).not.toContain('orchestration send --to bot:')
 
       const flatSection = await buildPelagoOrgRosterSection({

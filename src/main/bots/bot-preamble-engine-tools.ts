@@ -19,7 +19,7 @@ export function engineStaticToolLines(agent: BotAgent, cli: string): string[] {
   if (agent === 'pelago-direct') {
     return [
       '- Office & PDF files (including owner-named files in this chat): `read_file` reads them; edit an owner-named file in place with `edit_document`, `edit_spreadsheet`, or `edit_presentation`; create new files in your workspace or an owner-named folder with `create_document`, `create_spreadsheet`, or `generate_presentation` (slides: tool category "files_extra"); restore earlier files with `undo_file_change`. For another non-forbidden path, call the tool directly so Pelago asks once instead of giving up. Never use a script. A file you save is delivered in Pelago.',
-      '- Approvals, refs, email & subtasks: `approval_request` (one-task exception), `approval_decide`, `resolve_reference` (`pelago://...`), `draft_email`, `model_runs` / `model_stop`.',
+      '- References & email: `resolve_reference` (`pelago://...`), `draft_email`.',
       companyToolLine('call `company_tool_add` (tool category "vault")'),
       SHOW_PAGE_LINE,
       `- Office, web, browser, vault, and delivery details: \`${cli} skills get orca-cli --reference employee-docs-and-web\`.`
@@ -37,7 +37,7 @@ export function engineStaticToolLines(agent: BotAgent, cli: string): string[] {
     `- Office & PDF files: \`${cli} bot doc read\`, \`${cli} bot doc write\`, \`${cli} bot doc edit\`, \`${cli} bot doc undo\`, \`${cli} bot doc check\` (\`--help\` for formats/change types). You can directly edit a file the owner named in this chat, or save a new file in an owner-named folder; for another non-forbidden path, call the tool directly so Pelago asks once. Never use a script. A file you save is delivered in Pelago.`,
     SHOW_PAGE_LINE,
     companyToolLine(`write a draft file and run \`${cli} bot company-tool add --from <draft.json>\``),
-    `- References, email & approvals: \`${cli} bot ref show --uri <pelago://...>\`, \`${cli} bot email draft\`, \`${cli} bot approval decide\`, \`${cli} bot approval request --kind skip-step|use-tool\`.`,
+    `- References, email & approvals: \`${cli} bot ref show --uri <pelago://...>\`, \`${cli} bot email draft\`, \`${cli} bot approval decide\`.`,
     `- Plain files & CLI hygiene: use your own file tools${agent === 'codex' ? ' (`apply_patch` writes and edits)' : ''}, not shell. Run \`${cli}\` commands one at a time, on one line, without pipes or redirects; put long or special-character text in a file with \`--from\` or \`-file\`. If one is rejected for its form, rewrite it and retry. Details: \`${cli} skills get orca-cli --reference employee-docs-and-web\`.`
   ]
 }

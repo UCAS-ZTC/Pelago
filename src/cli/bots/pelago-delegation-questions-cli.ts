@@ -68,6 +68,7 @@ export const PELAGO_DELEGATION_QUESTION_HANDLERS: Record<string, CommandHandler>
     if (!note) {
       throw new RuntimeClientError('invalid_argument', 'Missing --note <sentence> or --note-file <path>')
     }
+    const agreement = getTextOrFileFlag(flags, 'agreement')
     const delegationId =
       getOptionalStringFlag(flags, 'delegation')?.trim() ??
       getOptionalStringFlag(flags, 'id')?.trim()
@@ -82,6 +83,7 @@ export const PELAGO_DELEGATION_QUESTION_HANDLERS: Record<string, CommandHandler>
         ...(delegationId ? { delegationId } : {}),
         note,
         ...(getBooleanFlag(flags, 'tells-everyone') ? { tellsEveryone: true } : {}),
+        ...(agreement ? { agreement } : {}),
         ...pelagoCliBotCaller()
       }
     )

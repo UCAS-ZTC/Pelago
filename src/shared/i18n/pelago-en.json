@@ -8640,6 +8640,11 @@
       "missing": "Files in the report were not found: {{names}}",
       "untouched": "Not changed during the work: {{names}}",
       "toolsNotUsed": "{{names}}: not connected during the work, not used",
+      "tooLong": "{{name}}: {{has}} characters, at most {{wants}} asked for",
+      "tooManyWords": "{{name}}: {{has}} words, at most {{wants}} asked for",
+      "tooManyPages": "{{name}}: {{has}} pages, at most {{wants}} asked for",
+      "noFormulas": "{{name}}: formulas asked for, none in the table",
+      "noteInFile": "{{name}}: contains a working note, \"{{words}}\"",
       "noWork": "No record of work, please check",
       "allFailed": "No step of the work succeeded, please check"
     },
@@ -8751,6 +8756,7 @@
       "noProgress": "No progress recorded yet.",
       "files": "Files ({{count}})",
       "event": {
+        "agreed": "{{who}} updated the current agreement",
         "handedOn": "{{who}} gave {{to}}: {{title}}",
         "handedIn": "{{who}} reported the result",
         "corrected": "{{who}} corrected the result",

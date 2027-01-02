@@ -1997,7 +1997,7 @@
               },
               "correction_note": {
                 "type": "string",
-                "description": "Only when you correct a report you already handed in: one short line on what changed."
+                "description": "What changed in a corrected report; or why work that was sent back is right as it is."
               }
             },
             "required": [
@@ -2062,7 +2062,7 @@
               },
               "feedback": {
                 "type": "string",
-                "description": "Rework feedback (required when rejecting) or cancellation reason."
+                "description": "To reject: what is wrong, where, against what. To cancel: why."
               },
               "report_version": {
                 "type": "integer",
@@ -2157,21 +2157,25 @@
         },
         {
           "name": "delegation_progress",
-          "description": "Pass on a change with `tells_everyone: true`: others on this order, or you in another chat, must now do something differently. Each of them stops work to read it, so never use it to confirm, to say how far you are, or to repeat the order. Without `tells_everyone` the note wakes nobody, and is rarely needed: Pelago shows your progress by itself.",
+          "description": "Pass on a change with `tells_everyone: true`: others on this order, or you in another chat, must now do something differently. Each stops work to read it, so never use it to confirm, report or repeat. Without it the note wakes nobody; Pelago shows your progress by itself.",
           "inputSchema": {
             "type": "object",
             "properties": {
               "note": {
                 "type": "string",
-                "description": "One plain sentence on what you do now (<= 280 chars). With `tells_everyone`: who has to do what differently now, and why."
+                "description": "What you do now, in a sentence (<= 280 chars). With `tells_everyone`: who must do what differently now, and why."
               },
               "delegation_id": {
                 "type": "string",
-                "description": "Optional (`D-...`); defaults to your active task. Any task of the order will do."
+                "description": "`D-...`, any task of the order; defaults to your active one."
               },
               "tells_everyone": {
                 "type": "boolean",
-                "description": "True only when somebody has to do something differently now: everybody at work on the order gets it at once, your own other chats too. What the owner said in this turn goes along word for word, so don't retell it."
+                "description": "Reaches everybody at work on the order, your other chats too, with the owner's words of this turn; don't retell those."
+              },
+              "agreement": {
+                "type": "string",
+                "description": "If you are responsible for the matter: what holds now, whole and short. Replaces earlier changes; who handed in already is asked whether it touches them."
               }
             },
             "required": [
@@ -2980,7 +2984,7 @@
         },
         {
           "name": "shared_memory_read",
-          "description": "What the company has written down: prices, terms, contacts, dates, rules. With `query` it searches the company memory, the memory of every department you may read and the company skills at once; without it, it reads one memory.",
+          "description": "What the company and its departments have written down (prices, terms, contacts, dates, rules). `query` searches every memory you may read and the company skills; without it you read one memory.",
           "inputSchema": {
             "type": "object",
             "properties": {
@@ -2990,15 +2994,15 @@
                   "company",
                   "department"
                 ],
-                "description": "Which memory to read; `department` with a `query` leaves out the company memory. Default `company`."
+                "description": "Default `company`; `department` leaves the company memory out."
               },
               "department_id": {
                 "type": "string",
-                "description": "Only this department; to read, it defaults to your own."
+                "description": "Only this department; defaults to your own."
               },
               "query": {
                 "type": "string",
-                "description": "A few words to look for."
+                "description": "Words to look for: returns the lines that hold them."
               }
             }
           }
@@ -3916,7 +3920,7 @@
           "category": "files_extra",
           "compactTool": {
             "name": "delete_file",
-            "description": "Delete a regular file inside the workspace or an authorized Shared Deliverable Workspace (never directories or symlinks)",
+            "description": "Delete a regular file inside the workspace or an authorized Shared Deliverable Workspace (never directories or symlinks).",
             "inputSchema": {
               "type": "object",
               "properties": {
@@ -4012,7 +4016,7 @@
           "category": "web_research",
           "compactTool": {
             "name": "extract_grounded",
-            "description": "Extract or deterministically verify structured facts grounded to exact UTF-16 character offsets and line numbers in a wo",
+            "description": "Extract or deterministically verify structured facts grounded to exact UTF-16 character offsets and line numbers in a workspace file, inline text, or a saved web_fetch snapshot artifact (via artifact_id), persisting a claim-verified VerifiedArtifact.",
             "inputSchema": {
               "type": "object",
               "properties": {
@@ -4137,7 +4141,7 @@
           "category": "files_extra",
           "compactTool": {
             "name": "generate_presentation",
-            "description": "Compile an enterprise, source-grounded PowerPoint (.pptx) presentation using the 4-layer Pelago Presentations pipeline (",
+            "description": "Compile an enterprise, source-grounded PowerPoint (.pptx) presentation using the 4-layer Pelago Presentations pipeline (Design Contract -> 0-Token Preflight & Numeric Grounding Linter -> Pure-Node OOXML Compiler -> Vision-LLM Pixel-Level QA >=85 with bounded auto-repair).",
             "inputSchema": {
               "type": "object",
               "properties": {
@@ -4181,7 +4185,7 @@
           "category": "web_research",
           "compactTool": {
             "name": "verify_presentation",
-            "description": "Inspect and verify an existing .pptx presentation inside the workspace: validates OOXML ZIP/XML integrity, extracts slid",
+            "description": "Inspect and verify an existing .pptx presentation inside the workspace: validates OOXML ZIP/XML integrity, extracts slides & Source Grounding Trail speaker notes, checks numeric/citation grounding against VerifiedArtifacts or source files, and optionally runs Vision-LLM pixel-level QA (>=85 gate).",
             "inputSchema": {
               "type": "object",
               "properties": {
@@ -4215,7 +4219,7 @@
           "category": "files_extra",
           "compactTool": {
             "name": "edit_presentation",
-            "description": "Edit an existing .pptx in place or save a copy via save_as; untouched slides, masters, themes, animations, and media sta",
+            "description": "Edit an existing .pptx in place or save a copy via save_as; untouched slides, masters, themes, animations, and media stay byte-identical.",
             "inputSchema": {
               "type": "object",
               "properties": {
@@ -4666,7 +4670,7 @@
           "category": "files_extra",
           "compactTool": {
             "name": "run_batch_script",
-            "description": "Run a small sandboxed JS orchestration script inside an isolated Worker/VM (no require, process, fs, net, fetch, or sh) ",
+            "description": "Run a small sandboxed JS orchestration script inside an isolated Worker/VM (no require, process, fs, net, fetch, or sh) that batches multiple authorized workspace/research tool calls via `await pelagoTool(name, args)` and returns a compact aggregated result.",
             "inputSchema": {
               "type": "object",
               "properties": {
@@ -4719,7 +4723,7 @@
           "category": "web_research",
           "compactTool": {
             "name": "web_fetch",
-            "description": "Fetch and extract readable content from a public http(s) webpage, hosted PDF/DOCX/XLSX/PPTX document, or dynamic JavaScr",
+            "description": "Fetch and extract readable content from a public http(s) webpage, hosted PDF/DOCX/XLSX/PPTX document, or dynamic JavaScript SPA page with SSRF/intranet protection, timeout guards, and size caps.",
             "inputSchema": {
               "type": "object",
               "properties": {
@@ -4756,7 +4760,7 @@
           "category": "browser",
           "compactTool": {
             "name": "browser_open",
-            "description": "Open an authorized http(s) URL in Pelago's isolated controlled browser profile (separate from the user's personal browse",
+            "description": "Open an authorized http(s) URL in Pelago's isolated controlled browser profile (separate from the user's personal browser) and return a semantic page snapshot with interactive element refs (e1, e2, ...).",
             "inputSchema": {
               "type": "object",
               "properties": {
@@ -4778,7 +4782,7 @@
           "category": "browser",
           "compactTool": {
             "name": "browser_snapshot",
-            "description": "Read the current controlled browser page's live semantic structure (headings, tables, text) and fresh interactive elemen",
+            "description": "Read the current controlled browser page's live semantic structure (headings, tables, text) and fresh interactive element refs (e1, e2, ...) without relying on fragile CSS selectors.",
             "inputSchema": {
               "type": "object",
               "properties": {
@@ -4794,7 +4798,7 @@
           "category": "browser",
           "compactTool": {
             "name": "browser_click",
-            "description": "Click an interactive element (button, link, tab, menu item) in the controlled browser using its semantic ref (e.g.",
+            "description": "Click an interactive element (button, link, tab, menu item) in the controlled browser using its semantic ref (e.g. \"e4\") from the latest browser_open/browser_snapshot.",
             "inputSchema": {
               "type": "object",
               "properties": {
@@ -4816,7 +4820,7 @@
           "category": "browser",
           "compactTool": {
             "name": "browser_type",
-            "description": "Fill text into an input/textarea, choose an option in a <select> dropdown (by value or visible label), or toggle a check",
+            "description": "Fill text into an input/textarea, choose an option in a <select> dropdown (by value or visible label), or toggle a checkbox/radio in the controlled browser by semantic ref (e.g. \"e2\").",
             "inputSchema": {
               "type": "object",
               "properties": {
@@ -4848,7 +4852,7 @@
           "category": "browser",
           "compactTool": {
             "name": "browser_scroll",
-            "description": "Scroll the controlled browser viewport (down/up/top/bottom) or scroll a semantic ref into view, optionally waiting for d",
+            "description": "Scroll the controlled browser viewport (down/up/top/bottom) or scroll a semantic ref into view, optionally waiting for dynamic content to render, and return an updated page snapshot.",
             "inputSchema": {
               "type": "object",
               "properties": {
@@ -4873,7 +4877,7 @@
           "category": "browser",
           "compactTool": {
             "name": "browser_screenshot",
-            "description": "Capture a viewport screenshot of the current controlled browser page and return the image directly for multimodal visual",
+            "description": "Capture a viewport screenshot of the current controlled browser page and return the image directly for multimodal visual verification of charts, layout, tables, or submission confirmations.",
             "inputSchema": {
               "type": "object",
               "properties": {
@@ -4892,7 +4896,7 @@
           "category": "vault",
           "compactTool": {
             "name": "vault_list_credentials",
-            "description": "List the services your owner saved with a key and the servers you may work on (kind \"server\"), each with how to use it (",
+            "description": "List the services your owner saved with a key and the servers you may work on (kind \"server\"), each with how to use it (howToUse), the address to call (callMethod, callAddress), what runs without asking, and whether it works right now (state; problem says why not); your tool servers stand in toolServers.",
             "inputSchema": {
               "type": "object",
               "properties": {}
@@ -4969,7 +4973,7 @@
           "category": "vault",
           "compactTool": {
             "name": "server_run",
-            "description": "Run one command on a server your owner saved, over SSH.",
+            "description": "Run one command on a server your owner saved (`server`: its name from vault_list_credentials), over SSH. Pelago signs in itself. Each call starts a new shell. For work longer than timeout_seconds (at most 600) start it in the background (nohup ... > job.log 2>&1 &) and look at its log later.",
             "inputSchema": {
               "type": "object",
               "properties": {
@@ -5036,7 +5040,7 @@
           "category": "core",
           "compactTool": {
             "name": "delegation_dispatch",
-            "description": "Hand work to an employee below you or `dept:<Name>`. The order you work from goes along word for word, with its files; do not write its requirements again, what you retell changes. `body`: what to achieve and why, with what you found out, decided or are unsure of; how to do it is theirs to judge. `after`: tasks (id or title) this one builds on; it begins by itself with their result and files, so hand out the whole chain at once. Parts of one matter: same `batch_id`, `expected_count`, `notify_policy: \"batch_all\"`. Pelago wakes you when it is done or stuck. Something changes while they are at work: `delegation_progress` (`delegation_id`, `note`, `tells_everyone: true`) reaches them all at once.",
+            "description": "Hand work to an employee below you or `dept:<Name>`. The order you work from goes along word for word, with its files; do not write its requirements again, what you retell changes. `body`: what to achieve and why, with what you found out, decided or are unsure of; how to do it is theirs to judge. `after`: tasks (id or title) this one builds on; it begins by itself with their result and files, so hand out the whole chain at once. Parts of one matter: same `batch_id`, `expected_count`, `notify_policy: \"batch_all\"`. Pelago wakes you when it is done or stuck. If something changes meanwhile: `delegation_progress`.",
             "inputSchema": {
               "type": "object",
               "properties": {
@@ -5256,7 +5260,7 @@
           "category": "core",
           "compactTool": {
             "name": "delegation_ask",
-            "description": "Ask whoever gave you this task when something is missing or unclear; never hand in a guess or a placeholder.",
+            "description": "Ask whoever gave you this task when something it depends on is missing or unclear; never hand in a guess as a fact.",
             "inputSchema": {
               "type": "object",
               "properties": {
@@ -5310,7 +5314,7 @@
           "category": "collaboration",
           "compactTool": {
             "name": "delegation_progress",
-            "description": "Pass on a change with `tells_everyone: true`: others on this order, or you in another chat, must now do something differ",
+            "description": "Pass on a change with `tells_everyone: true`: others on this order, or you in another chat, must now do something differently. Each stops work to read it, so never use it to confirm, report or repeat. `note`: who must do what differently now, and why; the owner's words of this turn go along. `agreement`, from whoever is responsible for the matter: what holds now, whole and short.",
             "inputSchema": {
               "type": "object",
               "properties": {
@@ -5322,6 +5326,9 @@
                 },
                 "tells_everyone": {
                   "type": "boolean"
+                },
+                "agreement": {
+                  "type": "string"
                 }
               },
               "required": [
@@ -5375,7 +5382,7 @@
           "category": "core",
           "compactTool": {
             "name": "approval_request",
-            "description": "Ask your manager (or the owner) for a one-task exception: either to skip a blocking workflow/grounding/review step (`ski",
+            "description": "Ask your manager (or the owner) for a one-task exception: either to skip a blocking workflow/grounding/review step (`skip-step`) or to use an outside tool/service/server blocked by your permissions (`use-tool`).",
             "inputSchema": {
               "type": "object",
               "properties": {
@@ -5406,7 +5413,7 @@
           "category": "collaboration",
           "compactTool": {
             "name": "model_runs",
-            "description": "List your own model subtasks (running, completed, failed, canceled) or inspect one subtask by id to check progress and r",
+            "description": "List your own model subtasks (running, completed, failed, canceled) or inspect one subtask by id to check progress and read its full result.",
             "inputSchema": {
               "type": "object",
               "properties": {
@@ -5631,7 +5638,7 @@
           "category": "collaboration",
           "compactTool": {
             "name": "company_overview",
-            "description": "Read one concise status overview of the company (for Chief of Staff) or your subordinate team (for managers with subordi",
+            "description": "Read one concise status overview of the company (for Chief of Staff) or your subordinate team (for managers with subordinates): pending owner items, delegations, 24h failures, broken company tools, model tier health, today/yesterday spend and remaining budget, and paused/busy employees.",
             "inputSchema": {
               "type": "object",
               "properties": {}
@@ -5643,7 +5650,7 @@
           "category": "collaboration",
           "compactTool": {
             "name": "company_checkup",
-            "description": "Read or refresh the local company pre-work check-up report (Chief of Staff only, read-only, no approval needed, spends z",
+            "description": "Read or refresh the local company pre-work check-up report (Chief of Staff only, read-only, no approval needed, spends zero model quota): checks active local employees, shared company external tools, broken references/schedules/workflows, stuck work, and company SQLite databases.",
             "inputSchema": {
               "type": "object",
               "properties": {
@@ -5659,7 +5666,7 @@
           "category": "collaboration",
           "compactTool": {
             "name": "teammate_send",
-            "description": "Ask a peer or cross-department colleague (`question` or peer `handoff`) in-process; assign work to subordinates with `de",
+            "description": "Ask a peer or cross-department colleague (`question` or peer `handoff`) in-process; assign work to subordinates with `delegation_dispatch` instead (a subordinate `handoff` without `new_chat` is automatically tracked as a formal delegation).",
             "inputSchema": {
               "type": "object",
               "properties": {
@@ -5803,7 +5810,7 @@
           "category": "pipelines",
           "compactTool": {
             "name": "pipeline_list",
-            "description": "List the workflows you can start, or, with `tools_of`, the tools the owner added that this colleague can use (servers wi",
+            "description": "List the workflows you can start, or, with `tools_of`, the tools the owner added that this colleague can use (servers with their operations, and skills).",
             "inputSchema": {
               "type": "object",
               "properties": {
@@ -6036,7 +6043,7 @@
           "category": "pipelines",
           "compactTool": {
             "name": "pipeline_run",
-            "description": "Start a workflow; pause, resume or cancel a run you started; or pass on what the owner answered to a plan you handed in ",
+            "description": "Start a workflow; pause, resume or cancel a run you started; or pass on what the owner answered to a plan you handed in (`confirm_plan`, `try_plan`, `discard_plan`), only after they answered.",
             "inputSchema": {
               "type": "object",
               "properties": {
@@ -6127,7 +6134,7 @@
           "category": "collaboration",
           "compactTool": {
             "name": "shared_memory_write",
-            "description": "Add or propose an update to Company Shared Memory or Department Shared Memory (strictly obeys company governance policy ",
+            "description": "Add or propose an update to Company Shared Memory or Department Shared Memory (strictly obeys company governance policy and creates an owner approval proposal when required).",
             "inputSchema": {
               "type": "object",
               "properties": {
@@ -6170,7 +6177,7 @@
           "category": "collaboration",
           "compactTool": {
             "name": "im_send_file",
-            "description": "Send a generated report, document, spreadsheet, or image from your workspace or deliverables folder directly back to the",
+            "description": "Send a generated report, document, spreadsheet, or image from your workspace or deliverables folder directly back to the owner via paired IM (Feishu/Telegram).",
             "inputSchema": {
               "type": "object",
               "properties": {
@@ -6199,7 +6206,7 @@
           "category": "collaboration",
           "compactTool": {
             "name": "draft_email",
-            "description": "Create a reviewable email draft in Pelago Email Draft-Only Bridge (DLP-checked; autonomous sending is structurally disab",
+            "description": "Create a reviewable email draft in Pelago Email Draft-Only Bridge (DLP-checked; autonomous sending is structurally disabled — the human owner reviews and exports/sends externally).",
             "inputSchema": {
               "type": "object",
               "properties": {
@@ -6241,7 +6248,7 @@
           "category": "dev_code",
           "compactTool": {
             "name": "workspace_list",
-            "description": "List all owner-registered code repositories and local project workspaces available on this host (with repo ID, name, kin",
+            "description": "List all owner-registered code repositories and local project workspaces available on this host (with repo ID, name, kind, default branch, and active isolated worktrees).",
             "inputSchema": {
               "type": "object",
               "properties": {
@@ -6294,7 +6301,7 @@
           "category": "dev_code",
           "compactTool": {
             "name": "code_branch_inspect",
-            "description": "Inspect an isolated code branch or worker dispatch (status, branch name, base ref, changed files, added/removed lines, v",
+            "description": "Inspect an isolated code branch or worker dispatch (status, branch name, base ref, changed files, added/removed lines, verification check results, and optional bounded unified diff preview).",
             "inputSchema": {
               "type": "object",
               "properties": {
@@ -6319,7 +6326,7 @@
           "category": "dev_code",
           "compactTool": {
             "name": "artifact_inspect",
-            "description": "List, inspect, or re-verify persisted Verified Artifacts (`art_...`) you are authorized to access (including subordinate",
+            "description": "List, inspect, or re-verify persisted Verified Artifacts (`art_...`) you are authorized to access (including subordinate deliverables under your supervision).",
             "inputSchema": {
               "type": "object",
               "properties": {
@@ -6409,7 +6416,7 @@
           "category": "collaboration",
           "compactTool": {
             "name": "subordinate_inspect",
-            "description": "Directly inspect an authorized subordinate employee profile, SOUL.md (with soulSha256), scrubbed private MEMORY.md / top",
+            "description": "Directly inspect an authorized subordinate employee profile, SOUL.md (with soulSha256), scrubbed private MEMORY.md / topics, and private skills (strictly denied for peers, superiors, or unrelated departments).",
             "inputSchema": {
               "type": "object",
               "properties": {
@@ -6495,7 +6502,7 @@
           "category": "collaboration",
           "compactTool": {
             "name": "governance_matrix",
-            "description": "Inspect the live explainable Pelago governance permission matrix showing whether each action executes directly, stages f",
+            "description": "Inspect the live explainable Pelago governance permission matrix showing whether each action executes directly, stages for approval, requires approval, or is denied.",
             "inputSchema": {
               "type": "object",
               "properties": {
@@ -6703,7 +6710,7 @@
           "category": "collaboration",
           "compactTool": {
             "name": "automation_trial_accept",
-            "description": "Activate a finished trial on one of your own scheduled tasks AFTER you showed the owner the trial result and the owner c",
+            "description": "Activate a finished trial on one of your own scheduled tasks AFTER you showed the owner the trial result and the owner confirmed in this chat (e.g. said \"yes\" / \"可以\").",
             "inputSchema": {
               "type": "object",
               "properties": {
@@ -6722,7 +6729,7 @@
           "category": "collaboration",
           "compactTool": {
             "name": "run_history",
-            "description": "Read-only unified list of automatic runs (scheduled tasks, event triggers, workflows, and delegated tasks) visible to yo",
+            "description": "Read-only unified list of automatic runs (scheduled tasks, event triggers, workflows, and delegated tasks) visible to your role, with today summary and cursor pagination.",
             "inputSchema": {
               "type": "object",
               "properties": {
@@ -6786,7 +6793,7 @@
           "category": "collaboration",
           "compactTool": {
             "name": "automation_emergency_stop",
-            "description": "Check status of, stop, or resume all automatic runs (scheduled tasks, event triggers, scheduled/event workflows, schedul",
+            "description": "Check status of, stop, or resume all automatic runs (scheduled tasks, event triggers, scheduled/event workflows, scheduled briefings).",
             "inputSchema": {
               "type": "object",
               "properties": {
@@ -7404,7 +7411,7 @@
           },
           {
             "name": "delegation_dispatch",
-            "description": "Hand work to an employee below you or `dept:<Name>`. The order you work from goes along word for word, with its files; do not write its requirements again, what you retell changes. `body`: what to achieve and why, with what you found out, decided or are unsure of; how to do it is theirs to judge. `after`: tasks (id or title) this one builds on; it begins by itself with their result and files, so hand out the whole chain at once. Parts of one matter: same `batch_id`, `expected_count`, `notify_policy: \"batch_all\"`. Pelago wakes you when it is done or stuck. Something changes while they are at work: `delegation_progress` (`delegation_id`, `note`, `tells_everyone: true`) reaches them all at once.",
+            "description": "Hand work to an employee below you or `dept:<Name>`. The order you work from goes along word for word, with its files; do not write its requirements again, what you retell changes. `body`: what to achieve and why, with what you found out, decided or are unsure of; how to do it is theirs to judge. `after`: tasks (id or title) this one builds on; it begins by itself with their result and files, so hand out the whole chain at once. Parts of one matter: same `batch_id`, `expected_count`, `notify_policy: \"batch_all\"`. Pelago wakes you when it is done or stuck. If something changes meanwhile: `delegation_progress`.",
             "inputSchema": {
               "type": "object",
               "properties": {
@@ -7561,7 +7568,7 @@
           },
           {
             "name": "delegation_ask",
-            "description": "Ask whoever gave you this task when something is missing or unclear; never hand in a guess or a placeholder.",
+            "description": "Ask whoever gave you this task when something it depends on is missing or unclear; never hand in a guess as a fact.",
             "inputSchema": {
               "type": "object",
               "properties": {
@@ -7588,7 +7595,7 @@
           },
           {
             "name": "approval_request",
-            "description": "Ask your manager (or the owner) for a one-task exception: either to skip a blocking workflow/grounding/review step (`ski",
+            "description": "Ask your manager (or the owner) for a one-task exception: either to skip a blocking workflow/grounding/review step (`skip-step`) or to use an outside tool/service/server blocked by your permissions (`use-tool`).",
             "inputSchema": {
               "type": "object",
               "properties": {

@@ -17,9 +17,8 @@ import { callsPelagoTools } from '../ztc-shared/pelago-calls-tools'
 import { readZtcSharedRawFiles } from '../ztc-shared/ztc-shared-bot-store'
 import { buildZtcSharedPreambleParts } from '../ztc-shared/ztc-shared-topics-preamble'
 import { readPelagoDepartmentMemory } from './pelago-department-memory'
+import { clipDepartmentMemory } from './pelago-department-memory-clip'
 
-/** The end of its own department's memory stands in an employee's chat; see `clipDepartmentMemory`. */
-const OWN_NOTES_IN_CHAT_CHARS = 4_000
 const MAX_NOTES = 5
 /** One note is a line or two; a page written into one line is shown by its beginning. */
 const MAX_NOTE_CHARS = 800
@@ -64,7 +63,7 @@ async function readKeptNotes(reader: NotesReader): Promise<KeptNote[]> {
   for (const dept of departmentsOpenTo(bot, departments)) {
     const text = (await readPelagoDepartmentMemory(dept.deptId).catch(() => '')).trim()
     const head = bots.find((one) => one.id === dept.headBotId && one.id !== bot.id)?.name ?? null
-    add(`memory of ${dept.name}`, head, text, dept.deptId === ownId ? text.slice(-OWN_NOTES_IN_CHAT_CHARS) : '')
+    add(`memory of ${dept.name}`, head, text, dept.deptId === ownId ? clipDepartmentMemory(text, '') : '')
   }
   if (ztcBotSharedMemoryEnabled(bot)) {
     const files = await readZtcSharedRawFiles().catch(() => null)

@@ -7,7 +7,7 @@ import type { PelagoDepartmentRecord } from '../../../shared/ztc-bots/pelago-dep
 import { localBotHomeFilesystem } from '../bot-home'
 import { buildPelagoOrgRosterSection } from '../ztc-shared/pelago-org-preamble'
 import { writePelagoDepartmentMemory } from './pelago-department-memory'
-import { clipDepartmentMemory, MAX_DEPARTMENT_MEMORY_CHARS } from './pelago-department-memory-clip'
+import { clipDepartmentMemory, NEWEST_DEPARTMENT_NOTES_CHARS } from './pelago-department-memory-clip'
 
 const roots: string[] = []
 afterEach(() => {
@@ -16,34 +16,49 @@ afterEach(() => {
   }
 })
 
+const WAY = '`shared_memory_read`'
+
 const note = (n: number): string => `- [2027-01-01] Lesson ${n}: ${'detail '.repeat(20)}end${n}.`
 
 describe('clipDepartmentMemory', () => {
   it('leaves a file alone that fits', () => {
     const text = [note(1), note(2)].join('\n')
-    expect(clipDepartmentMemory(text)).toBe(text)
+    expect(clipDepartmentMemory(text, WAY)).toBe(text)
   })
 
-  it('keeps the newest notes whole and says how many older lines are left out', () => {
+  it('keeps the newest notes whole and names every older one, with the way to read it', () => {
     const text = Array.from({ length: 60 }, (_, i) => note(i + 1)).join('\n')
-    const shown = clipDepartmentMemory(text)
+    const shown = clipDepartmentMemory(text, WAY)
     const lines = shown.split('\n')
     expect(lines.at(-1)).toBe(note(60))
-    expect(shown).not.toContain('Lesson 1:')
-    expect(lines[0]).toBe(`(${60 - (lines.length - 1)} older lines of this MEMORY.md not shown)`)
+    const older = 60 - (lines.length - 1)
+    expect(lines[0]).toContain(`(${older} older notes, here only by their first words`)
+    expect(lines[0]).toContain(WAY)
+    for (let n = 1; n <= older; n += 1) {
+      expect(lines[0]).toContain(`Lesson ${n}: detail`)
+    }
+    expect(shown).not.toContain('end1.')
     expect(lines.slice(1).every((line) => /^- .*end\d+\.$/.test(line))).toBe(true)
-    expect(lines.slice(1).join('\n').length).toBeLessThanOrEqual(MAX_DEPARTMENT_MEMORY_CHARS)
+    expect(lines.slice(1).join('\n').length).toBeLessThanOrEqual(NEWEST_DEPARTMENT_NOTES_CHARS)
   })
 
   it('does not begin in the middle of a note that runs over several lines', () => {
-    const shown = clipDepartmentMemory('- first\n  more of first\n- second\n  more of second', 42)
-    expect(shown).toBe('(2 older lines of this MEMORY.md not shown)\n- second\n  more of second')
+    const shown = clipDepartmentMemory('- first\n  more of first\n- second\n  more of second', WAY, 42)
+    expect(shown.split('\n').slice(1).join('\n')).toBe('- second\n  more of second')
+    expect(shown).toContain('(1 older note,')
+    expect(shown).toContain('first more of first')
   })
 
-  it('shows the beginning of one note that is longer than everything allowed', () => {
-    const shown = clipDepartmentMemory(`- old\n- ${'x'.repeat(5_000)}`)
-    expect(shown.startsWith('- xxx')).toBe(true)
-    expect(shown.endsWith('...(truncated)')).toBe(true)
+  it('shows the newest note whole however long it is', () => {
+    const long = `- ${'x'.repeat(5_000)}`
+    const shown = clipDepartmentMemory(`- old\n${long}`, WAY)
+    expect(shown.endsWith(`\n${long}`)).toBe(true)
+    expect(shown).toContain(': old)')
+  })
+
+  it('counts what it can no longer name', () => {
+    const text = Array.from({ length: 260 }, (_, i) => note(i + 1)).join('\n')
+    expect(clipDepartmentMemory(text, WAY)).toMatch(/ \| and \d+ older still\)/)
   })
 })
 
@@ -79,6 +94,8 @@ describe('a department with a long memory', () => {
       policy: 'balanced'
     })
     expect(section).toContain('Lesson 60:')
-    expect(section).not.toContain('Lesson 1:')
+    expect(section).toContain('Lesson 1: detail')
+    expect(section).not.toContain('end1.')
+    expect(section).toContain('`shared_memory_read` (`scope: "department"`')
   })
 })

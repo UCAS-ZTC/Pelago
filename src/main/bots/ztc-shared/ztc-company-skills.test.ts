@@ -281,7 +281,7 @@ describe('what somebody who leads people sees', () => {
       leadsCompany,
       subtreeIds: new Set(subtree),
       searchWay: 'search',
-      labels: { department: 'Department', owner: 'Owner' },
+      departmentLabel: 'Department',
       fs: localBotHomeFilesystem,
       botsRoot: root
     })

@@ -130,14 +130,15 @@ describe('a change of an order people are at work on', () => {
       note: '椅子和分组都要跟着改。'
     })
 
-    expect(c.chats()).toEqual(['task-chief-读书日活动', 'task-exec-借用清单', 'task-servers-清点椅子'])
+    expect(c.chats()).toEqual(['task-chief-读书日活动', 'task-exec-借用清单', 'task-plan-主持人串词', 'task-servers-清点椅子'])
     for (const [, , prompt] of c.sent) {
       expect(prompt).toContain(OWNER_SAID)
       expect(prompt).toContain('椅子和分组都要跟着改。')
     }
     const to = (chat: string): Sent => c.sent.find(([, sessionId]) => sessionId === chat)!
-    // What was handed in before is for the one who judges it, and for nobody else.
-    expect(to('task-chief-读书日活动')[2]).toContain(`${plan.delegationId} (规划处主管: 主持人串词)`)
+    // What was handed in before is asked of whoever made it, and nobody else has to judge it.
+    expect(to('task-plan-主持人串词')[2]).toContain('You handed this part in before the change')
+    expect(to('task-chief-读书日活动')[2]).not.toContain(plan.delegationId)
     expect(to('task-exec-借用清单')[2]).not.toContain(plan.delegationId)
     // In the middle of a long turn the owner's word does not wait for its end.
     expect(to('task-exec-借用清单')[3]?.delivery).toBe('now')
@@ -147,7 +148,7 @@ describe('a change of an order people are at work on', () => {
     expect(told.message).toContain('幕僚长 (you, in your other chat)')
     expect(told.notReached).toEqual([])
     const ids = c.sent.map(([, , , routing]) => routing?.messageId)
-    expect(new Set(ids).size).toBe(3)
+    expect(new Set(ids).size).toBe(4)
     expect(ids.every((id) => /^\d{13}-[0-9a-f]{32}$/.test(id ?? ''))).toBe(true)
     expect(exec.status).toBe('in_progress')
   })

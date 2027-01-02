@@ -1186,7 +1186,7 @@
       "category": "collaboration",
       "compactTool": {
         "name": "model_runs",
-        "description": "List your own model subtasks (running, completed, failed, canceled) or inspect one subtask by id to check progress and r",
+        "description": "List your own model subtasks (running, completed, failed, canceled) or inspect one subtask by id to check progress and read its full result.",
         "inputSchema": {
           "type": "object",
           "properties": {
@@ -1234,7 +1234,7 @@
       "category": "pipelines",
       "compactTool": {
         "name": "pipeline_list",
-        "description": "List the workflows you can start, or, with `tools_of`, the tools the owner added that this colleague can use (servers wi",
+        "description": "List the workflows you can start, or, with `tools_of`, the tools the owner added that this colleague can use (servers with their operations, and skills).",
         "inputSchema": {
           "type": "object",
           "properties": {
@@ -1467,7 +1467,7 @@
       "category": "pipelines",
       "compactTool": {
         "name": "pipeline_run",
-        "description": "Start a workflow; pause, resume or cancel a run you started; or pass on what the owner answered to a plan you handed in ",
+        "description": "Start a workflow; pause, resume or cancel a run you started; or pass on what the owner answered to a plan you handed in (`confirm_plan`, `try_plan`, `discard_plan`), only after they answered.",
         "inputSchema": {
           "type": "object",
           "properties": {
@@ -1564,7 +1564,7 @@
       "category": "dev_code",
       "compactTool": {
         "name": "code_branch_inspect",
-        "description": "Inspect an isolated code branch or worker dispatch (status, branch name, base ref, changed files, added/removed lines, v",
+        "description": "Inspect an isolated code branch or worker dispatch (status, branch name, base ref, changed files, added/removed lines, verification check results, and optional bounded unified diff preview).",
         "inputSchema": {
           "type": "object",
           "properties": {
@@ -1741,7 +1741,7 @@
       "category": "collaboration",
       "compactTool": {
         "name": "automation_trial_accept",
-        "description": "Activate a finished trial on one of your own scheduled tasks AFTER you showed the owner the trial result and the owner c",
+        "description": "Activate a finished trial on one of your own scheduled tasks AFTER you showed the owner the trial result and the owner confirmed in this chat (e.g. said \"yes\" / \"可以\").",
         "inputSchema": {
           "type": "object",
           "properties": {
@@ -1760,7 +1760,7 @@
       "category": "web_research",
       "compactTool": {
         "name": "extract_grounded",
-        "description": "Extract or deterministically verify structured facts grounded to exact UTF-16 character offsets and line numbers in a wo",
+        "description": "Extract or deterministically verify structured facts grounded to exact UTF-16 character offsets and line numbers in a workspace file, inline text, or a saved web_fetch snapshot artifact (via artifact_id), persisting a claim-verified VerifiedArtifact.",
         "inputSchema": {
           "type": "object",
           "properties": {

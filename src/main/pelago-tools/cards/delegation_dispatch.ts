@@ -12,7 +12,7 @@ export const DELEGATION_DISPATCH_CARD = {
       'Hand work to a subordinate or department (`dept:<Name>`). The order you work from goes along word for word, with its files. Pelago wakes you when it is done or stuck.',
     // Says what the property descriptions say that the short form leaves out.
     compactDescription:
-      'Hand work to an employee below you or `dept:<Name>`. The order you work from goes along word for word, with its files; do not write its requirements again, what you retell changes. `body`: what to achieve and why, with what you found out, decided or are unsure of; how to do it is theirs to judge. `after`: tasks (id or title) this one builds on; it begins by itself with their result and files, so hand out the whole chain at once. Parts of one matter: same `batch_id`, `expected_count`, `notify_policy: "batch_all"`. Pelago wakes you when it is done or stuck. Something changes while they are at work: `delegation_progress` (`delegation_id`, `note`, `tells_everyone: true`) reaches them all at once.',
+      'Hand work to an employee below you or `dept:<Name>`. The order you work from goes along word for word, with its files; do not write its requirements again, what you retell changes. `body`: what to achieve and why, with what you found out, decided or are unsure of; how to do it is theirs to judge. `after`: tasks (id or title) this one builds on; it begins by itself with their result and files, so hand out the whole chain at once. Parts of one matter: same `batch_id`, `expected_count`, `notify_policy: "batch_all"`. Pelago wakes you when it is done or stuck. If something changes meanwhile: `delegation_progress`.',
     inputSchema: {
       type: 'object',
       properties: {

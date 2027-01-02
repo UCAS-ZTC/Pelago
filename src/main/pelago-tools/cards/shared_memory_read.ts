@@ -24,7 +24,7 @@ export const SHARED_MEMORY_READ_CARD = {
         },
         query: {
           type: 'string',
-          description: 'A few words to look for.'
+          description: 'Words to look for: returns the lines that hold them.'
         }
       }
     },

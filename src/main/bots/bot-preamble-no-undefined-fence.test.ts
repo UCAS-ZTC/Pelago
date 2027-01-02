@@ -312,11 +312,26 @@ describe('Issue 5b fence: role-tiered prompt assembly strips conflicting legacy 
     expect(resolveBotPromptOrgTier(member, all, [])).toBe('member')
   })
 
-  it('strips legacy single-bot item/offer clutter in hierarchy mode and scopes governance by role tier', () => {
+  it('strips legacy single-bot item/offer clutter in hierarchy mode and scopes governance by role tier', async () => {
     const chiefExt = botRulesSections('antigravity', false, 'chief')
     const leadExt = botRulesSections('antigravity', false, 'lead')
     const memberExt = botRulesSections('antigravity', false, 'member')
     const memberDirect = botRulesSections('pelago-direct', false, 'member')
+    // What a post may change stands with its place in the company, once.
+    const company = [
+      makeBot('c', 'Chief', 'antigravity', { role: 'chief' }),
+      makeBot('l', 'Lead', 'antigravity', { role: 'lead', managerBotId: 'c', departmentId: 'ops' }),
+      makeBot('m', 'Member', 'antigravity', { role: 'member', managerBotId: 'l', departmentId: 'ops' })
+    ]
+    const placeOf = (selfBotId: string): Promise<string | null> =>
+      buildPelagoOrgRosterSection({
+        selfBotId,
+        allBots: company,
+        departments: [{ deptId: 'ops', name: 'Ops', headBotId: 'l', parentDeptId: null, charter: null } as never],
+        policy: 'balanced',
+        fs: { readText: async () => null },
+        botsRoot: '/virtual-bots'
+      })
 
     for (const sec of [chiefExt, leadExt, memberExt, memberDirect]) {
       expect(sec.tools).not.toContain('bot item list')
@@ -325,16 +340,17 @@ describe('Issue 5b fence: role-tiered prompt assembly strips conflicting legacy 
     }
 
     // Chief gets full org, shared hub, departments, and governed subordinate creation.
-    expect(chiefExt.tools).toContain('bot shared-soul set')
-    expect(chiefExt.tools).toContain('bot shared-defaults set')
-    expect(chiefExt.tools).toContain('bot create --name')
+    const [chiefPlace, leadPlace] = await Promise.all(['c', 'l'].map(placeOf))
+    expect(chiefPlace).toContain('bot shared-soul get|set')
+    expect(chiefPlace).toContain('bot shared-defaults get|set')
+    expect(chiefPlace).toContain('bot create --name')
     expect(chiefExt.rules).toContain('bot dispatch')
 
     // Lead gets department/subtree governance without global shared-hub admin commands.
-    expect(leadExt.tools).toContain('bot dept memory-get|memory-set')
-    expect(leadExt.tools).toContain('bot configure')
-    expect(leadExt.tools).not.toContain('bot shared-soul set')
-    expect(leadExt.tools).not.toContain('bot shared-defaults set')
+    expect(leadPlace).toContain('bot dept memory-get|memory-set')
+    expect(leadPlace).toContain('bot configure')
+    expect(`${leadExt.tools}${leadPlace}`).not.toContain('bot shared-soul')
+    expect(`${leadExt.tools}${leadPlace}`).not.toContain('bot shared-defaults')
 
     // Member gets concise execution & upward reporting without Chief/Lead administration clutter.
     expect(memberExt.tools).toContain('bot report')
@@ -345,8 +361,7 @@ describe('Issue 5b fence: role-tiered prompt assembly strips conflicting legacy 
     expect(memberExt.tools).not.toContain('bot create --name')
 
     // Pelago Direct member uses native upward reporting & peer tools without delegation_dispatch.
-    expect(memberDirect.tools).toContain('delegation_report')
-    expect(memberDirect.tools).toContain('delegation_escalate')
+    expect(memberDirect.rules).toContain('delegation_report')
     expect(memberDirect.tools).not.toContain('delegation_dispatch')
     expect(memberDirect.rules).not.toContain('delegation_dispatch')
   })

@@ -1,4 +1,5 @@
 // End-to-end and unit tests for the Pelago Direct native `pipeline_create` tool.
+import { PIPELINE_CREATE_CARD } from '../pelago-tools/cards/pipeline_create'
 import { describe, expect, it, vi } from 'vitest'
 import type { Bot } from '../../shared/bot-types'
 import { LOCAL_EXECUTION_HOST_ID } from '../../shared/execution-host/execution-host'
@@ -566,8 +567,10 @@ describe('pipeline_create native tool', () => {
     expect(cliRoster).not.toContain('pipeline_create')
     expect(cliRoster).toContain('bot pipeline create --file')
     expect(cliRoster).toContain('bot pipeline confirm|try|discard')
+    // The tool says it to whoever takes the tool; whoever types the command reads it here.
+    expect(PIPELINE_CREATE_CARD.model.description).toContain('Ask the owner back at most once')
+    expect(cliRoster).toContain('Ask back at most once')
     for (const roster of [chiefRoster, cliRoster]) {
-      expect(roster).toContain('Ask back at most once')
       expect(roster).toContain('it is not active before that')
     }
   })

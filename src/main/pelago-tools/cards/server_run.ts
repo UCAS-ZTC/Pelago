@@ -11,7 +11,8 @@ export const SERVER_RUN_CARD = {
   model: {
     description:
       'Run one command on a server your owner saved, over SSH. Pelago signs in itself; you never see or need the password. Each call starts a new shell. Returns exit code, output and errors. For work longer than timeout_seconds start it in the background (nohup ... > job.log 2>&1 &) and look at its log later.',
-    compactDescription: null,
+    compactDescription:
+      'Run one command on a server your owner saved (`server`: its name from vault_list_credentials), over SSH. Pelago signs in itself. Each call starts a new shell. For work longer than timeout_seconds (at most 600) start it in the background (nohup ... > job.log 2>&1 &) and look at its log later.',
     inputSchema: {
       type: 'object',
       properties: {

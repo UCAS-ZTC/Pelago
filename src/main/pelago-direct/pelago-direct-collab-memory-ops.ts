@@ -31,9 +31,10 @@ import {
   auditBotSharedMemoryAction, boundedBeforeSharedMemoryJson, createSharedMemoryProposal,
   linkSharedMemoryEvidence, validateSharedMemoryEvidence
 } from '../runtime/rpc/methods/ztc-bots-shared-memory-audit'
+import { restOfMemory, searchRawSharedMemory } from './pelago-direct-shared-memory-search'
 import { collectAllPelagoCredentialVaultSecrets } from '../bots/pelago-vault/pelago-credential-vault-store'
 import { assertNoSecretsInStagedWrite } from '../bots/pelago-org/pelago-subordinate-fs-safe'
-import { searchKeptByCompany, searchRawSharedMemory } from './pelago-direct-collab-memory-search'
+import { searchKeptByCompany } from './pelago-direct-collab-memory-search'
 import { collectActiveModelFabricVaultSecrets } from './pelago-direct-model-catalog'
 import { scrubDirectToolText } from './pelago-direct-output-sanitizer'
 
@@ -92,7 +93,7 @@ export async function readCollabSharedMemory(
       throw new Error('Company shared memory access is disabled for this employee.')
     }
     const mem = (await readZtcSharedRawFiles()).memory ?? ''
-    return { scope: 'company', memory: mem.slice(0, 12_000), truncated: mem.length > 12_000 }
+    return { scope: 'company', memory: mem.slice(0, 12_000), ...restOfMemory(mem) }
   }
   const departments = await runtime.pelagoOrg.listDepartments()
   const targetDeptId =
@@ -114,7 +115,7 @@ export async function readCollabSharedMemory(
   if (query) {
     return { scope: 'department', departmentId: dept.deptId, departmentName: dept.name, query, matches: searchRawSharedMemory({ memory: text }, query) }
   }
-  return { scope: 'department', departmentId: dept.deptId, departmentName: dept.name, text: text.slice(0, 12_000), truncated: text.length > 12_000 }
+  return { scope: 'department', departmentId: dept.deptId, departmentName: dept.name, text: text.slice(0, 12_000), ...restOfMemory(text) }
 }
 
 export async function writeCollabSharedMemory(

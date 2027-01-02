@@ -165,6 +165,8 @@ export function eventWords(
   switch (event.kind) {
     case 'instructed':
       return says(t('pelago.matter.event.instructed', '{{who}} added instructions', { who }), 'plain', event.note)
+    case 'agreed':
+      return says(t('pelago.matter.event.agreed', '{{who}} updated the current agreement', { who }), 'plain', event.note)
     case 'handed_on':
       if ((event.count ?? 1) > 1) {
         return says(

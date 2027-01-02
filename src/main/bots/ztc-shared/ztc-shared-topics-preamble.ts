@@ -272,12 +272,14 @@ export function formatZtcSharedTopicsPreamble(
     const redacted = redactSecretLike(raw)
     const remaining = MAX_SHARED_TOPICS_TOTAL_CHARS - usedChars
     if (remaining < 120) {
-      indexedOnly.push(`- \`memory/${safeName}\``)
+      indexedOnly.push(`- \`memory/${safeName}\`: ${inlineUntrusted(redacted.split('\n', 1)[0]!.replace(/^#+\s*/, ''), 100)}`)
       continue
     }
     const budget = Math.min(MAX_SINGLE_TOPIC_CHARS, remaining)
     const clipped =
-      redacted.length > budget ? `${redacted.slice(0, budget)}\n...(truncated)` : redacted
+      redacted.length > budget
+        ? `${redacted.slice(0, budget)}\n(the first ${budget} of ${redacted.length} characters; read \`~/.orca/bots/_shared/memory/${safeName}\` for the rest when it matters)`
+        : redacted
     usedChars += clipped.length
     inlineBlocks.push(`#### memory/${safeName}\n${fenceQuotedText(clipped)}`)
   }

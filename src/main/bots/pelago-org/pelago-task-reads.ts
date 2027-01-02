@@ -10,6 +10,7 @@ import type { PelagoDelegationQuestionRecord } from '../../../shared/ztc-bots/pe
 import type { PelagoGovernanceProposalRecord } from '../../../shared/ztc-bots/pelago-governance-contract'
 import type { PelagoDelegationsKeysetFilter } from './pelago-delegation-keyset-queries'
 import type { ChatFile, MatterRecordsQuery } from './pelago-matter-queries'
+import type { OrderNote } from './pelago-order-note-queries'
 import type { PelagoOrgRemote } from './pelago-org-ops'
 import type { OwnerWaitingFilter } from './pelago-owner-waiting-queries'
 
@@ -27,6 +28,8 @@ export type PelagoTaskReads = {
   questionsOfMatter(
     query: Pick<MatterRecordsQuery, 'delegationIds' | 'runIds'>
   ): Promise<PelagoDelegationQuestionRecord[]>
+  /** What held at each time, as whoever is responsible wrote it down. */
+  agreementsOfMatter(delegationIds: readonly string[]): Promise<OrderNote[]>
   filesOfChats(chats: MatterRecordsQuery['chats']): Promise<ChatFile[]>
 }
 
@@ -56,6 +59,8 @@ export function createPelagoTaskReads(
       (await hasActiveStoreStrict()) ? store().listMatterSheetsOfAllTime(query) : [],
     questionsOfMatter: async (query) =>
       (await hasActiveStoreStrict()) ? store().listMatterQuestions(query) : [],
+    agreementsOfMatter: async (ids) =>
+      (await hasActiveStoreStrict()) ? store().listAgreements(ids) : [],
     filesOfChats: async (chats) =>
       (await hasActiveStoreStrict()) ? store().listFilesOfChats(chats) : []
   }

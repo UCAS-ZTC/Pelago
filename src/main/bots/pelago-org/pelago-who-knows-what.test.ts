@@ -104,7 +104,7 @@ describe('the chief knows who knows what', () => {
     expect(line('规划处')).toContain('notes on 会议室; 约客户见面; 云帆公司的联系人换了; 读书日')
     expect(line('宣传部')).toContain('对外邮件落款; 对外文字; 报价和邮件里金额; 海报底色')
     expect(line('秘书处')).toBe('- **秘书处** (id=`dept-office`, head=秘书处主管)')
-    expect(roster).toContain('look up there (`shared_memory_read` with a `query`) or ask the head')
+    expect(roster).toContain('(`shared_memory_read` with a `query`), or ask the head')
     // Names of subjects, and not what stands there.
     for (const content of ['1960', '周敏', '青禾', '二楼']) {
       expect(roster).not.toContain(content)

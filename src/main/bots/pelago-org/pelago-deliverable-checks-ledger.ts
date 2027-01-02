@@ -89,6 +89,8 @@ export function recordAcceptanceOnResultJson(args: {
   note?: string
   vaultSecrets?: readonly string[]
   extraFileFacts?: readonly PelagoDeliverableFileFact[]
+  /** Files the one who accepts put right, measured again: these are accepted as they stand now. */
+  putRight?: readonly PelagoDeliverableFileFact[]
 }): string | undefined {
   const existing = parseDeliverableChecksLedger(args.resultJson)
   const safeNote = sanitizeAcceptanceNote(args.note, args.vaultSecrets)
@@ -101,6 +103,9 @@ export function recordAcceptanceOnResultJson(args: {
     if (!factByKey.has(key)) {
       factByKey.set(key, fact)
     }
+  }
+  for (const fact of args.putRight ?? []) {
+    factByKey.set(normalizeDeliverablePathKey(fact.path), fact)
   }
   const fileFacts = [...factByKey.values()]
   const artifactVerification =
@@ -122,7 +127,8 @@ export function recordAcceptanceOnResultJson(args: {
     acceptedAt: args.acceptedAt,
     fileHashes,
     ...(unreadablePaths.length > 0 ? { unreadablePaths } : {}),
-    ...(safeNote ? { note: safeNote } : {})
+    ...(safeNote ? { note: safeNote } : {}),
+    ...(args.putRight?.length ? { putRight: args.putRight.map(({ path }) => path) } : {})
   }
   const nextAcceptances = [...(existing?.acceptances ?? []), entry].slice(-MAX_LEDGER_ACCEPTANCES)
   const nextLedger: PelagoDeliverableChecksLedger = {

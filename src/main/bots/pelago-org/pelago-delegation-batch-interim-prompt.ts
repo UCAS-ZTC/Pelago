@@ -9,7 +9,6 @@ import { fenceQuotedText, inlineUntrusted } from '../../../shared/quoted-text-fe
 import type { PelagoDelegationRecord } from '../../../shared/ztc-bots/pelago-delegation-contract'
 import { delegationReportCorrection } from '../../../shared/ztc-bots/pelago-delegation-correction'
 import type { PelagoDepartmentRecord } from '../../../shared/ztc-bots/pelago-department-schema'
-import { JUDGE_RESULT_WORDS } from '../../../shared/ztc-bots/pelago-handed-out-words'
 import { ancestorBotsOf } from '../../../shared/ztc-bots/pelago-org-tree'
 import type { PelagoSupervisorDeps } from './pelago-delegation-supervisor-types'
 import { unsettledQueuedMessages } from '../../native-chat/agent-session-wire/delivery/structured-agent-session-queued-stop'
@@ -18,6 +17,7 @@ import { canonicalOrcaSessionId } from '../../runtime/orchestration/addressing/s
 import { mintAgentSessionOperationId } from '../../runtime/orchestration/mailbox/structured-pointer/structured-pointer-operation-id'
 import { BOT_ORCA_CLI } from '../bot-preamble'
 import { formatCodeDeliveryPromptLines } from './pelago-code-delivery-summary'
+import { reviewWaysWords } from './pelago-delegation-review-words'
 import { correctedRowLines } from './pelago-delegation-correction-prompts'
 import {
   DELEGATION_BATCH_INLINE_SUMMARY_CHARS,
@@ -199,11 +199,11 @@ export function buildPelagoBatchInterimReviewPrompt(args: {
   return [
     `[Pelago Batch Interim Review \u00b7 Batch ${inlineUntrusted(batchId)} \u00b7 ${settledCount}/${totalCount} \u00b7 ${idList} \u00b7 ${whoList}]`,
     `Progress: ${settledCount} of ${totalCount} tasks in batch "${inlineUntrusted(batchId)}" have arrived${progressSuffix}. Still in progress: ${stillWorking}.`,
-    `Review ${pendingItems.length === 1 ? 'this deliverable' : 'these deliverables'} now (accept or reject for rework). ${JUDGE_RESULT_WORDS} ${holdRule}`,
+    `Review ${pendingItems.length === 1 ? 'this deliverable' : 'these deliverables'} now (accept or reject for rework). ${holdRule}`,
     '',
     ...rows,
     '',
-    `Next actions: ${settleAction}; ${quietTail}`
+    `Next actions: ${settleAction}; ${quietTail} ${reviewWaysWords(Boolean(useNativeCollabTools))}`
   ].join('\n')
 }
 

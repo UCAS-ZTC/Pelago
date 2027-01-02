@@ -2,7 +2,6 @@
 // has to know first which department wrote something down.
 import type { Bot } from '../../shared/bot-types'
 import { askedWords } from '../../shared/text/asked-words'
-import { scoreSharedMemoryLineMatch } from '../../shared/text/cjk-tokenizer'
 import { foundSkillsText } from '../../shared/skills/company-skill-words'
 import type { PelagoDepartmentRecord } from '../../shared/ztc-bots/pelago-department-schema'
 import { ztcBotSharedMemoryEnabled } from '../../shared/ztc-bots/ztc-shared-bot-contract'
@@ -11,33 +10,10 @@ import { departmentsOpenTo, notesOnWords, noteShownToChat } from '../bots/pelago
 import { searchCompanySkills } from '../bots/ztc-shared/ztc-company-skills'
 import { readZtcSharedRawFiles } from '../bots/ztc-shared/ztc-shared-bot-store'
 import type { OrcaRuntimeService } from '../runtime/orca-runtime'
+import { searchRawSharedMemory } from './pelago-direct-shared-memory-search'
 
 const MAX_PARTLY = 10
-
-export function searchRawSharedMemory(
-  raw: { memory: string | null; topics?: readonly { name: string; content: string | null }[] },
-  query: string
-): { file: string; line: number; text: string }[] {
-  const trimmed = query.trim()
-  if (!trimmed) { return [] }
-  const scored: { file: string; line: number; text: string; score: number; order: number }[] = []
-  let order = 0
-  const scan = (file: string, content: string | null): void => {
-    if (!content) { return }
-    const lines = content.split(/\r?\n/)
-    for (let i = 0; i < lines.length; i += 1) {
-      const line = lines[i]!
-      const score = scoreSharedMemoryLineMatch(line, trimmed)
-      if (score > 0) {
-        scored.push({ file, line: i + 1, text: line.trim().slice(0, 280), score, order: order++ })
-      }
-    }
-  }
-  scan('MEMORY.md', raw.memory)
-  for (const topic of raw.topics ?? []) { scan(`memory/${topic.name}`, topic.content) }
-  scored.sort((a, b) => b.score - a.score || a.order - b.order)
-  return scored.slice(0, 25).map(({ file, line, text }) => ({ file, line, text }))
-}
+const MAX_PART_CHARS = 2_000
 
 type DepartmentMatch = { department: string; departmentId: string; line: number; text: string }
 
@@ -97,7 +73,7 @@ export async function searchKeptByCompany(
     ...(shownPartly.length > 0
       ? {
           note: `No note holds all of these words. ${partly.length > shownPartly.length ? `The best ${shownPartly.length} of ${partly.length}` : 'These'} hold some of them.`,
-          partMatches: shownPartly.map(({ place, text }) => ({ place, text: text.slice(0, 280) }))
+          partMatches: shownPartly.map(({ place, text }) => ({ place, text: text.slice(0, MAX_PART_CHARS) }))
         }
       : {}),
     searched: [...(isMemoryOn ? ['company memory'] : []), ...inDepartments.searched],

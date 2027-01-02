@@ -49,7 +49,7 @@ export type PelagoDirectExtraCollabServices = {
   ) => Promise<Record<string, unknown>>
   recordDelegationProgress?: (
     caller: PelagoDirectCollabCaller,
-    input: { delegationId?: string; note: string; tellsEveryone?: boolean }
+    input: { delegationId?: string; note: string; tellsEveryone?: boolean; agreement?: string }
   ) => Promise<Record<string, unknown>>
   askDelegatorInTurn?: (
     caller: PelagoDirectCollabCaller,

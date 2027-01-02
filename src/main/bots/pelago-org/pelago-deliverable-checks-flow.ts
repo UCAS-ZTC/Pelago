@@ -1,7 +1,9 @@
 // Thin orchestration glue connecting deliverable file facts & check ledgers into report, accept, and wake flows.
 import type { Bot } from '../../../shared/bot-types'
 import type { PelagoDelegationRecord } from '../../../shared/ztc-bots/pelago-delegation-contract'
-import { parseDelegationDeliverables } from './pelago-delegation-deliverables'
+import { withUnfitFiles } from '../pelago-claims/claims-files-fit'
+import { filesPutRightBy } from './pelago-delegation-put-right'
+import { parseDelegationDeliverables, parseDelegationResultObject } from './pelago-delegation-deliverables'
 import { collectDescendantDelegations } from './pelago-delegation-rollup'
 import type { PelagoSupervisorDeps } from './pelago-delegation-supervisor-types'
 import {
@@ -135,6 +137,24 @@ export async function prepareReportDeliverableChecks(args: {
   return Object.keys(rawPayload).length > 0 ? rawPayload : undefined
 }
 
+/** The same record for an answer the host takes at the end of a turn: who forgets to report is measured like the others. */
+export async function withDeliverableChecksJson(
+  args: Omit<Parameters<typeof prepareReportDeliverableChecks>[0], 'resultPayload' | 'callerBot' | 'revisionEpoch'>,
+  resultJson: string | null
+): Promise<string | null> {
+  const { record } = args
+  if (parseDelegationDeliverables(resultJson).deliverablePaths.length === 0) {
+    return resultJson
+  }
+  const payload = await prepareReportDeliverableChecks({
+    ...args,
+    callerBot: null,
+    resultPayload: parseDelegationResultObject(resultJson),
+    revisionEpoch: record.revisionCount > 0 ? (record.revisionStartedAt ?? record.updatedAt) : null
+  })
+  return payload ? JSON.stringify(payload) : resultJson
+}
+
 export type ReportPelagoDelegationInput = {
   callerBot: Bot | null
   callerSessionId?: string
@@ -168,15 +188,17 @@ export async function applyAcceptanceToResultJson(args: {
   )
   const extraFileFacts = missingPaths.length > 0 ? await inspectDeliverableFiles(missingPaths) : []
   const actorName = callerBot?.name ?? 'Owner'
+  const putRight = callerBot ? await filesPutRightBy(deps.store(), record, callerBot.id).catch(() => []) : []
   return recordAcceptanceOnResultJson({
-    resultJson: record.resultJson,
+    resultJson: putRight.length > 0 ? withUnfitFiles(record, putRight) : record.resultJson,
     delegationId: record.delegationId,
     actorBotId: callerBot?.id ?? null,
     actorName,
     acceptedAt,
     note,
     vaultSecrets,
-    extraFileFacts
+    extraFileFacts,
+    putRight
   })
 }
 

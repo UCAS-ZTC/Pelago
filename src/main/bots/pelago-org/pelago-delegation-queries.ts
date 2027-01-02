@@ -8,6 +8,7 @@ import { withStoodBefore } from '../../../shared/ztc-bots/pelago-matter-stop-con
 import type SyncDatabase from '../../sqlite/sync-database'
 import { taskReader } from './pelago-delegation-dealt-with'
 export { listBatchDelegationsRow, listDelegationRows, type DelegationListFilter } from './pelago-delegation-list-queries'
+import { listOpenPartRows, patchPartVersionRow } from './pelago-agreement-queries'
 import { hasSubmittedReviewCandidatesRow } from './pelago-delegation-review-queries'
 import {
   claimBatchNotificationForIdsRow,
@@ -190,7 +191,8 @@ export function hasSweepableDelegationsRow(db: SyncDatabase, now?: number): bool
     hasSubmittedReviewCandidatesRow(db) ||
     hasPendingBatchInterimCandidatesRow(db) ||
     hasPendingBatchSettlementRow(db, now) ||
-    hasOpenEmployeeTargetedQuestionsRow(db)
+    hasOpenEmployeeTargetedQuestionsRow(db) ||
+    listOpenPartRows(db).length > 0
   )
 }
 
@@ -219,6 +221,12 @@ export function applyStartupGraceRow(
        WHERE status IN ('assigned', 'in_progress', 'rejected') AND stall_notified_at IS NULL`
     )
     .run(now, graceMs)
+  // A question about a change may still wait in a chat, so its time begins anew as well.
+  for (const { delegationId, version, check } of listOpenPartRows(db)) {
+    if (check === 'sent') {
+      patchPartVersionRow(db, delegationId, { askedAt: now }, now, undefined, version)
+    }
+  }
   return changed.changes > 0 || hasSweepableDelegationsRow(db)
 }
 

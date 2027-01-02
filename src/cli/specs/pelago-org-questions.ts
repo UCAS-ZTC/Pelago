@@ -31,11 +31,11 @@ export const PELAGO_ORG_QUESTION_SPECS: CommandSpec[] = [
   {
     path: ['bot', 'delegation', 'progress'],
     summary:
-      'Record one short sentence of current progress without waking anyone, or with --tells-everyone tell everybody at work on the same order what they must do differently now',
+      'Record one short sentence of current progress without waking anyone, or with --tells-everyone tell everybody at work on the same order what they must do differently now; --agreement: what holds now on the whole matter, from whoever is responsible for it',
     usage:
-      'pelago bot delegation progress [<D-xxx>] (--note <sentence> | --note-file <path>) [--tells-everyone] [--delegation <D-xxx>] [--id <D-xxx>] [--json]',
+      'pelago bot delegation progress [<D-xxx>] (--note <sentence> | --note-file <path>) [--tells-everyone] [--agreement <text> | --agreement-file <path>] [--delegation <D-xxx>] [--id <D-xxx>] [--json]',
     positionalArgs: ['id'],
-    allowedFlags: [...GLOBAL_FLAGS, 'id', 'delegation', 'note', 'note-file', 'tells-everyone'],
+    allowedFlags: [...GLOBAL_FLAGS, 'id', 'delegation', 'note', 'note-file', 'tells-everyone', 'agreement', 'agreement-file'],
     booleanFlags: ['tells-everyone']
   }
 ]

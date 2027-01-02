@@ -32,7 +32,9 @@ import { resolveActivePelagoGroupContext } from './pelago-org/pelago-group-conte
 export const PELAGO_DELIVERABLES_SUBDIR = 'deliverables'
 export const PELAGO_SHARED_EXPORTS_SUBDIR = 'exports'
 
-const MAX_DEPARTMENT_DELIVERABLE_ZONES = 20
+/** Against the absurd; a company's snapshot takes as many. At twenty a chief could not open the files and notes of the
+ *  twenty-first department, and was told that it was not authorized. */
+const MAX_DEPARTMENT_DELIVERABLE_ZONES = 100
 
 export type SharedDeliverableZoneKind = 'company' | 'department' | 'channel' | 'company_exports'
 
