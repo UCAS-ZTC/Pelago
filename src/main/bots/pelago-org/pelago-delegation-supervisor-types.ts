@@ -25,6 +25,7 @@ import type { DelegationSessionRouteBinding } from './pelago-delegation-routing'
 import type { IssuerSharedFileReadScope } from './pelago-delegation-shared-files'
 import type { MatterStopPorts } from './pelago-matter-stop-types'
 import type { PelagoOrgRemote } from './pelago-org-ops'
+import type { OwnerTurn } from './pelago-owner-turn-record'
 import type { OwnerWords } from './pelago-owner-words-of-turn'
 import type { TasksToResume } from './pelago-tasks-to-resume'
 
@@ -129,6 +130,10 @@ export type PelagoSupervisorDeps = {
   ownerWordsOfTurn?: (sessionId: string) => Promise<OwnerWords | null>
   hasSession?: (sessionId: string) => boolean
   isTurnRunning?: (sessionId: string) => boolean
+  /** Its turn stands still until a person answers something in the chat. */
+  isTurnWaiting?: (sessionId: string) => boolean
+  /** What the owner wrote in a turn that has ended, and what was done after it; null when it was not the owner's. */
+  readOwnerTurn?: (sessionId: string, turnId?: string) => Promise<OwnerTurn | null>
   /** The turn a report comes from, by the chat record; see `pelago-delegation-chat-turn.ts`. */
   readChatTurn?: typeof readChatTurn
   findActivePipelineStepBySession?: (

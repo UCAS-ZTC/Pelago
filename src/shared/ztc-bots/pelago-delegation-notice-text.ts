@@ -211,6 +211,9 @@ export function readDelegationNotice(text: string): PelagoNoticeText | null {
   if (head === 'Change Answers') {
     return { kind: 'result', ...readBatch(lines) }
   }
+  if (head === 'Change Reminder') {
+    return { kind: 'unsent', names: [], text: nextFence(lines, 1)?.text ?? '' }
+  }
   if (head === 'Change') {
     const title = valueOf(lines, 'Task')
     // The owner's words, when there are any, those of the one who passed them on, then what holds now. What was done
@@ -223,7 +226,7 @@ export function readDelegationNotice(text: string): PelagoNoticeText | null {
       fence = nextFence(lines, fence.next)
     }
     return {
-      kind: 'update',
+      kind: 'change',
       names: originName(rest.find((part) => part.startsWith('From: '))),
       text: paragraphs(title ? boldLine(title) : '', ...words)
     }

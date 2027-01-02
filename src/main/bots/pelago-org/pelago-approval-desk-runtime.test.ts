@@ -75,6 +75,7 @@ describe('a request a manager read and did not answer', () => {
       supervisor: {
         onSubordinateTurnFinished: async () => undefined,
         onIssuerTurnFinished: async () => 0,
+        remindOfOwnerWords: async () => undefined,
         flushPendingBatchInterimReviews: async () => 0
       }
     } as unknown as PelagoOrgBotHookDeps

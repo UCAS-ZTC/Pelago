@@ -23,7 +23,7 @@ import { stageDelegationSharedFiles } from './pelago-delegation-shared-files'
 import { prepareDispatchSharedFiles } from './pelago-delegation-shared-files-cleanup'
 import type { PelagoDelegationDispatchInput, PelagoSupervisorDeps } from './pelago-delegation-supervisor-types'
 import { notifyBatchBarrierIfComplete, RECOVERABLE_DELEGATION_STATUSES } from './pelago-delegation-wake'
-import { sendChange } from './pelago-order-change'
+import { sendChange } from './pelago-change-send'
 import type { OrderNote } from './pelago-order-note-queries'
 
 const MAX_SHARED_FILES = 5

@@ -41,7 +41,8 @@ export const pipelineStepSource = (pipelineName: string): string =>
 /** result: work came back; unfinished: it failed or stopped; question: it needs a decision; redo: sent back
  *  for another try; assigned: new work; step: a pipeline's step; check: code checks failed; event: a rule
  *  fired; update: a delegation message this build cannot read further; approval: an employee's request for
- *  its manager to answer. */
+ *  its manager to answer; change: something changed on the order; unsent: what the owner said has not gone on to those
+ *  at work on it. */
 export type PelagoWorkNoticeKind =
   | 'result'
   | 'unfinished'
@@ -53,6 +54,8 @@ export type PelagoWorkNoticeKind =
   | 'event'
   | 'update'
   | 'approval'
+  | 'change'
+  | 'unsent'
 
 /** The heading a row of that kind takes. */
 export type PelagoWorkHeading = `work-${PelagoWorkNoticeKind}`
@@ -287,7 +290,7 @@ export function pelagoWorkNoticeText(
   return noticeOf(blocks, mark.origin)?.text
 }
 
-const NO_REPORT_KINDS: ReadonlySet<PelagoWorkNoticeKind> = new Set(['assigned', 'redo', 'approval'])
+const NO_REPORT_KINDS: ReadonlySet<PelagoWorkNoticeKind> = new Set(['assigned', 'redo', 'approval', 'unsent'])
 
 /** A report, a failure or a fired rule as one line for lists: whom it is from, then its first words.
  *  Null for a task, a rework or a request between employees, and for everyone else's messages. */

@@ -6582,6 +6582,8 @@
       "addAnyway": "仍然再加一個"
     },
     "workNotice": {
+      "change": "要求變更",
+      "unsent": "尚未轉達",
       "result": "回報",
       "unfinished": "未完成",
       "question": "求助",

@@ -3,22 +3,17 @@
 //
 // Before, a change reached only the chat it was said in. The work went on elsewhere with the old numbers, or stopped
 // and asked the owner what the owner had just said.
-import { createHash, randomUUID } from 'node:crypto'
+import { randomUUID } from 'node:crypto'
 import type { Bot } from '../../../shared/bot-types'
 import { inlineUntrusted } from '../../../shared/quoted-text-fence'
 import type { PelagoDelegationRecord } from '../../../shared/ztc-bots/pelago-delegation-contract'
 import { isOrgAncestor } from '../../../shared/ztc-bots/pelago-org-tree'
-import { markOutsideWords } from '../../../shared/ztc-bots/pelago-outside-words'
-import { DELEGATION_UPDATE_SOURCE } from '../../../shared/ztc-bots/pelago-work-notice'
 import { scrubDirectToolText } from '../../pelago-direct/pelago-direct-output-sanitizer'
 import { hasTurnReadExternalContent } from '../../pelago-direct/pelago-direct-turn-external-reads'
-import { moveChangeChecks } from './pelago-change-check'
-import { changeKey, changeMessageId } from './pelago-change-message'
-import { changeHeader, changeLines } from './pelago-change-prompts'
+import { gatheredChanges } from './pelago-change-message'
+import { gatherChange, sendChange, sendVersion } from './pelago-change-send'
 import type { Agreement } from './pelago-agreement-queries'
-import { markAnswerBehindTurn } from './pelago-delegation-answer-behind-turn'
 import { botNames, stillOpen } from './pelago-delegation-order'
-import { sendQuestionMessage } from './pelago-delegation-question-delivery'
 import type { PelagoSupervisorDeps } from './pelago-delegation-supervisor-types'
 import type { OrderNote } from './pelago-order-note-queries'
 import {
@@ -30,10 +25,10 @@ import {
   onlyLookedUp,
   sameChat,
   speaksForMatter,
-  wholeOrderOf,
-  type Listener
+  wholeOrderOf
 } from './pelago-order-people'
 import type { PelagoOrgRemote } from './pelago-org-ops'
+import { reminderKey } from './pelago-owner-words-reminder'
 
 const MAX_NOTE_CHARS = 8_000
 const SAME_MATTER_MS = 10 * 60_000
@@ -57,8 +52,6 @@ export type OrderChangeTold = {
   notReached: string[]
   message: string
 }
-
-const hex16 = (text: string): string => createHash('sha256').update(text).digest('hex').slice(0, 16)
 
 async function taskMeant(
   store: PelagoOrgRemote,
@@ -95,70 +88,6 @@ async function taskMeant(
           .join(', ')}.`
       : 'You have no open task it could be about. Hand the work out as a new task.'
   )
-}
-
-export function orderChangePrompt(
-  note: OrderNote,
-  to: Pick<Listener, 'tasks' | 'done'>,
-  nameOf: (botId: string) => string,
-  agreement: Agreement | null = null
-): string {
-  const [task] = to.tasks
-  return [
-    changeHeader(task!.delegationId, nameOf(note.fromBotId), agreement?.version),
-    `Task: ${inlineUntrusted(task!.title)}`,
-    '',
-    ...changeLines(note, agreement, nameOf),
-    '',
-    agreement?.text
-      ? 'Everybody at work on the order has this now. Work out what it means for your part, for what is already made too, and go on from there. If it does not fit, say so to whoever gave you the task.'
-      : 'Something changed on the order you are at work on. It counts over what you were told before, and everybody at work on it hears it now, so nobody needs to pass it on. Work out what it means for your part, for what is already made too, and go on from there. If it does not touch your part, go on as before. If it does not fit, say so to whoever gave you the task.',
-    ...(to.done.length > 0
-      ? [
-          `You already have these back, made before the change: ${listed(to.done, nameOf)}. Judge each: if it no longer holds, have it done again.`
-        ]
-      : [])
-  ].join('\n')
-}
-
-/** Into the running turn: a planner handed in the old plan while a colleague's "the place closes at 16:30" waited two
- *  minutes for the end of that turn. Words from outside wait, because only the start of a turn can set its limits.
- *  False when the chat could not be reached. */
-export async function sendChange(
-  deps: PelagoSupervisorDeps,
-  now: number,
-  note: OrderNote,
-  to: Listener,
-  nameOf: (botId: string) => string,
-  agreement: Agreement | null = null
-): Promise<boolean> {
-  const running = deps.isTurnRunning?.(to.sessionId) ?? false
-  const [task] = to.tasks
-  const messageId = agreement
-    ? changeMessageId(changeKey(task!.delegationId), `v${agreement.version}`, now, now)
-    : `${String(now).padStart(13, '0')}-${hex16(note.noteId)}${hex16(`${note.noteId}:${to.sessionId}`)}`
-  if (agreement?.text) {
-    // The text holds all there is to know, so an earlier version nobody read yet goes.
-    await deps
-      .withdrawQueuedDelegationWakes?.(to.bot, to.sessionId, changeKey(task!.delegationId), { keepMessageId: messageId })
-      .catch(() => undefined)
-  }
-  const sent = await sendQuestionMessage(deps, to.bot, to.sessionId, orderChangePrompt(note, to, nameOf, agreement), {
-    taskKind: task!.routing?.taskKind ?? 'delegation_general',
-    messageId,
-    delivery: running && !note.outside ? 'now' : 'queue',
-    ...(note.outside
-      ? { readExternalContent: true, source: markOutsideWords(DELEGATION_UPDATE_SOURCE) }
-      : {})
-  }).catch((error: unknown) => {
-    console.warn('[pelago-org] a change did not reach a chat', error)
-    return { delivered: false }
-  })
-  if (sent.delivered && running && note.outside) {
-    // The end of the running turn is no report yet: the change opens the next one.
-    markAnswerBehindTurn(to.sessionId)
-  }
-  return sent.delivered
 }
 
 export async function tellEveryoneOnOrder(
@@ -213,7 +142,10 @@ export async function tellEveryoneOnOrder(
   const holdsNow = written !== null && isSaidAgain && (await store.readAgreement(topIds))?.text === written ? null : written
   // Told once more for the next task of the same order: the first call reached everybody already, so this is only for
   // whoever does the task it names.
-  const again = isSaidAgain && holdsNow === null
+  const callingChat = callerSessionId ? sameChat(callerSessionId) : null
+  // Said already in this turn, and not gone out yet: this completes it.
+  const open = [...gatheredChanges(deps)].find(([, one]) => one.chat === callingChat && topIds.includes(one.matterId))
+  const again = !open && isSaidAgain && holdsNow === null
   const note: OrderNote = {
     noteId: randomUUID(),
     kind: 'change',
@@ -223,11 +155,10 @@ export async function tellEveryoneOnOrder(
     outside,
     createdAt: now
   }
-  const callingChat = callerSessionId ? sameChat(callerSessionId) : null
   const nameOf = botNames(bots)
   const { agreement, asked, notAsked } =
     isResponsible && !again && !input.isOnlyNote
-      ? await saveVersion(store, order, note, holdsNow, callingChat)
+      ? await saveVersion(store, order, note, holdsNow, callingChat, open?.[1].version)
       : { agreement: null, asked: [], notAsked: [] }
   if (!agreement) {
     await store.saveOrderNote(topIds, note)
@@ -235,29 +166,41 @@ export async function tellEveryoneOnOrder(
   const all = listenersOf(order, bots, callingChat)
   // Whoever is asked answers for the part itself, so nobody has to judge it a second time.
   const own = agreement ? [] : all.own
-  const gone = again ? [] : all.gone
-  const listeners = again
-    ? all.listeners.filter(
-        ({ bot, tasks }) =>
-          bot.id === record.assigneeBotId && tasks.some(({ delegationId }) => delegationId === record.delegationId)
-      )
-    : all.listeners.map((to) => (agreement ? { ...to, done: [] } : to))
-  const reached = await Promise.all(
-    listeners.map((to) => sendChange(deps, now, note, to, nameOf, agreement))
-  )
+  let reached = all.listeners
+  let missed: typeof reached = []
+  let waits = false
   if (agreement) {
-    for (const to of listeners.filter((_, index) => reached[index])) {
-      const ids = to.tasks.filter((task) => task.assigneeBotId === to.bot.id).map(({ delegationId }) => delegationId)
-      await store.notePartsGiven(ids, agreement.version, now)
+    if (open) {
+      gatheredChanges(deps).delete(open[0])
     }
-    await moveChangeChecks(deps, now)
+    const change = { matterId: topIds[0]!, chat: callingChat ?? '', version: agreement.version, partIds: [...order.tasks, ...asked].map(({ delegationId }) => delegationId) }
+    waits = callerSessionId !== undefined && (deps.isTurnRunning?.(callerSessionId) ?? false)
+    if (waits) {
+      gatherChange(deps, now, { ...change, sessionId: callerSessionId! })
+    } else {
+      ;({ reached, missed } = await sendVersion(deps, now, change))
+    }
+  } else {
+    const listeners = again
+      ? all.listeners.filter(
+          ({ bot, tasks }) =>
+            bot.id === record.assigneeBotId && tasks.some(({ delegationId }) => delegationId === record.delegationId)
+        )
+      : all.listeners
+    const sent = await Promise.all(listeners.map((to) => sendChange(deps, now, note, to, nameOf)))
+    reached = listeners.filter((_, index) => sent[index])
+    missed = listeners.filter((_, index) => !sent[index])
+  }
+  if (callerSessionId && callingChat) {
+    // Passed on, so nobody needs to be reminded of it.
+    await deps.withdrawQueuedDelegationWakes?.(callerBot, callerSessionId, reminderKey(callingChat)).catch(() => undefined)
   }
   deps.notifyChanged()
   const names = (ids: readonly string[]): string[] => [...new Set(ids)].map(nameOf)
   const listedNames = (who: readonly string[]): string =>
     who.map((name) => (name === callerBot.name ? `${name} (you, in your other chat)` : name)).join(', ')
-  const told = names(listeners.filter((_, index) => reached[index]).map(({ bot }) => bot.id))
-  const notReached = names([...listeners.filter((_, index) => !reached[index]).map(({ bot }) => bot.id), ...gone])
+  const told = names(reached.map(({ bot }) => bot.id))
+  const notReached = names([...missed.map(({ bot }) => bot.id), ...(again ? [] : all.gone)])
   const beside = (
     await store.listDelegations({ botId: callerBot.id, activeOnly: true, limit: 50 })
   ).filter(
@@ -277,12 +220,14 @@ export async function tellEveryoneOnOrder(
       `Saved with the order${agreement ? ` (version ${agreement.version})` : ''}: whoever joins later reads it too.`,
       again
         ? `Everybody at work on this order has the owner's words from you already; this addition went only to ${told.length > 0 ? listedNames(told) : 'the order, because nobody is at work on that task now'}.`
-        : told.length > 0
+        : waits
+          ? `It goes out as one message when this turn ends${told.length > 0 ? `, to everybody at work on this order: ${listedNames(told)}` : ''}. So this one call is enough for all of them. Another one in this turn only adds to it, and its \`agreement\` takes the place of this one.`
+          : told.length > 0
           ? `Told now${ownerWords ? ", with the owner's own words" : ''}: everybody at work on this order, ${listedNames(told)}. One call reaches them all, whichever of its tasks you name.`
           : 'Nobody else is at work on it right now.',
       ...(notReached.length > 0 ? [`Not reached: ${notReached.join(', ')}.`] : []),
       ...(asked.length > 0
-        ? [`Handed in before the change, and asked by Pelago whether it touches them: ${listed(asked, nameOf)}. They put right what it touches; whoever gave them their part gets all answers in one message. Let the result go out after that, not before.`]
+        ? [`Handed in before the change, and ${waits ? 'then ' : ''}asked by Pelago whether it touches them: ${listed(asked, nameOf)}. They put right what it touches, so do not send it back yourself; whoever gave them their part gets all answers in one message. Let the result go out after that, not before.`]
         : []),
       ...(notAsked.length > 0
         ? [`Not asked, because they only looked something up: ${listed(notAsked, nameOf)}. Have it looked up again if the change touches it.`]
@@ -303,7 +248,8 @@ async function saveVersion(
   order: { tops: PelagoDelegationRecord[]; tasks: PelagoDelegationRecord[] },
   note: OrderNote,
   text: string | null,
-  callingChat: string | null
+  callingChat: string | null,
+  completes?: number
 ): Promise<{ agreement: Agreement | null; asked: PelagoDelegationRecord[]; notAsked: PelagoDelegationRecord[] }> {
   const beside = await acceptedBeside(store, order.tops)
   const rootIds = [...order.tops, ...beside.tops].map(({ delegationId }) => delegationId)
@@ -315,14 +261,17 @@ async function saveVersion(
   const notAsked = done.filter((task) => onlyLookedUp(task, changed))
   const asked = done.filter((task) => !notAsked.includes(task))
   const idsOf = (some: readonly PelagoDelegationRecord[]): string[] => some.map(({ delegationId }) => delegationId)
+  const ownIds = idsOf(tasks.filter((task) => isOwn(task) && !isHandedIn(task)))
   const version = await store.saveNewVersion({
     rootIds,
     change: note,
     text,
     atWorkIds: idsOf(tasks.filter((task) => !isHandedIn(task) && task.status !== 'canceled')),
-    askedIds: idsOf(asked)
+    askedIds: idsOf(asked),
+    completes,
+    ownIds
   })
   // The one who writes it knows it.
-  await store.notePartsGiven(idsOf(tasks.filter((task) => isOwn(task) && !isHandedIn(task))), version, 0)
+  await store.notePartsGiven(ownIds, version, 0)
   return { agreement: await store.readAgreement(rootIds), asked, notAsked }
 }

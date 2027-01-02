@@ -9,7 +9,7 @@ import { markOutsideWords } from '../../../shared/ztc-bots/pelago-outside-words'
 import { scrubDirectToolText } from '../../pelago-direct/pelago-direct-output-sanitizer'
 import type { PartVersion } from './pelago-agreement-queries'
 import { tellAnswers } from './pelago-change-answers'
-import { changeKey, changeMessageId, hasReadChange, isBeingAsked } from './pelago-change-message'
+import { changeKey, changeMessageId, gatheredChanges, hasReadChange, isBeingAsked } from './pelago-change-message'
 import { changeCheckPrompt, type CheckedPart } from './pelago-change-prompts'
 import { moveWaitingTasks } from './pelago-delegation-after'
 import { chatGoesOn } from './pelago-delegation-chat-turn'
@@ -228,8 +228,9 @@ async function moveOnce(deps: PelagoSupervisorDeps, now: number): Promise<boolea
     return false
   }
   const waiting = new Set(open.filter(({ part }) => isBeingAsked(part)).map(({ part }) => part.delegationId))
+  const notYet = new Set([...gatheredChanges(deps).values()].flatMap(({ partIds }) => partIds))
   let hasAsked = false
-  for (const one of open.filter(({ part }) => part.check === 'due')) {
+  for (const one of open.filter(({ part }) => part.check === 'due' && !notYet.has(part.delegationId))) {
     const id = one.task.delegationId
     const before = await store.listTasksBefore(id)
     const isInput = ({ task }: CheckedPart): boolean => task.parentDelegationId === id || before.includes(task.delegationId)

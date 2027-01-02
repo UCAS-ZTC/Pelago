@@ -8,6 +8,7 @@ import {
 import { scrubDirectToolText } from '../../pelago-direct/pelago-direct-output-sanitizer'
 import { buildPelagoDirectivePrompt, buildPelagoRetryNote } from './pelago-delegation-prompts'
 import { moveChangeChecks } from './pelago-change-check'
+import { sendGathered } from './pelago-change-send'
 import { moveWaitingTasks } from './pelago-delegation-after'
 import { botNames } from './pelago-delegation-order'
 import { orderContextToGive } from './pelago-order-origin'
@@ -51,6 +52,7 @@ export async function sweepStalledPelagoDelegations(
   reminders: BatchIncompleteReminders = new Map()
 ): Promise<PelagoDelegationRecord[]> {
   const store = deps.store()
+  await sendGathered(deps, now)
   await moveChangeChecks(deps, now)
   await moveWaitingTasks(deps, now)
   const candidates = await store.listStallCandidates(now)

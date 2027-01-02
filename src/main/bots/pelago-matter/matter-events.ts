@@ -1,7 +1,7 @@
 // What happened in a matter, oldest first: only what changes where it stands. Sheets and steps that only follow each
 // other are told in one line.
-import { correctedReports, delegationReportCorrection } from '../../../shared/ztc-bots/pelago-delegation-correction'
-import type { PelagoDelegationRecord } from '../../../shared/ztc-bots/pelago-delegation-contract'
+import { correctedReports } from '../../../shared/ztc-bots/pelago-delegation-correction'
+import type { PelagoDelegationRecord, PelagoDelegationRevisionEntry } from '../../../shared/ztc-bots/pelago-delegation-contract'
 import type { PelagoMatterEvent } from '../../../shared/ztc-bots/pelago-matter-contract'
 import { stoodBeforeOf } from '../../../shared/ztc-bots/pelago-matter-stop-contract'
 import type { PelagoGovernanceProposalRecord } from '../../../shared/ztc-bots/pelago-governance-contract'
@@ -19,6 +19,13 @@ const MAX_SHEET_PAYLOAD = 6_000
 const noteOf = (text: string | null | undefined): { note?: string } => {
   const line = text?.replace(/\s+/g, ' ').trim().slice(0, MAX_NOTE)
   return line ? { note: line } : {}
+}
+
+/** The first report of a round came before it was reworded, and accepting it wrote another time over its own. */
+function handedInAt(task: PelagoDelegationRecord, entry: PelagoDelegationRevisionEntry): number {
+  const first = task.revisionHistory?.find((one) => one.revision === entry.revision && one.isTooLate !== true && one.autoCaptured !== true) ?? entry
+  const accepted = first.status === 'accepted' ? stoodBeforeOf({ resultJson: first.resultJson ?? null })?.at : undefined
+  return accepted ?? first.settledAt ?? first.correctedAt!
 }
 
 function taskEvents(task: PelagoDelegationRecord, isTop: boolean, nameOf: NameOf): PelagoMatterEvent[] {
@@ -42,17 +49,22 @@ function taskEvents(task: PelagoDelegationRecord, isTop: boolean, nameOf: NameOf
       })
     }
   }
-  for (const entry of correctedReports(task)) {
-    if (entry.autoCaptured !== true) {
-      events.push({
-        ...base,
-        id: `${id}:corrected:${entry.correctedAt}`,
-        at: entry.correctedAt!,
-        kind: 'corrected',
-        ...noteOf(entry.changeNote)
-      })
+  // Each report that another one took the place of: when the first of its round came, then what corrected it.
+  const corrected = correctedReports(task).filter((entry) => entry.autoCaptured !== true)
+  const corrections = corrected.map((entry): PelagoMatterEvent => ({
+    ...base,
+    id: `${id}:corrected:${entry.correctedAt}`,
+    at: entry.correctedAt!,
+    kind: 'corrected',
+    ...noteOf(entry.changeNote)
+  }))
+  corrected.forEach((entry, index) => {
+    if (corrected[index - 1]?.revision !== entry.revision) {
+      events.push({ ...base, id: `${id}:in:${entry.revision}`, at: handedInAt(task, entry), kind: 'handed_in' })
     }
-  }
+  })
+  events.push(...corrections)
+  const standsSince = corrected.at(-1)?.revision === task.revisionCount ? corrections.at(-1) : undefined
   const at = task.settledAt ?? task.updatedAt
   const before = stoodBeforeOf(task)
   const trouble = (kind: 'failed' | 'escalated' | 'stalled', since: number): PelagoMatterEvent => ({
@@ -69,16 +81,18 @@ function taskEvents(task: PelagoDelegationRecord, isTop: boolean, nameOf: NameOf
     case 'submitted':
     case 'accepted': {
       const files = filesOfResult(task.resultJson).paths.map(nameOfPath)
-      // A correction already says that the report came.
-      if (task.status === 'accepted' || !delegationReportCorrection(task) || files.length > 0) {
+      const stands = { ...(files.length > 0 ? { files } : {}), outcome: task.status === 'accepted' ? ('yes' as const) : ('open' as const) }
+      if (standsSince) {
+        // The correction is the report that stands now.
+        events[events.indexOf(standsSince)] = { ...standsSince, ...stands }
+      } else {
         events.push({
           ...base,
           id: `${id}:in`,
           // Accepting it overwrote the time at which it came.
           at: before?.status === 'submitted' ? before.at : at,
           kind: 'handed_in',
-          ...(files.length > 0 ? { files } : {}),
-          outcome: task.status === 'accepted' ? 'yes' : 'open'
+          ...stands
         })
       }
       break
@@ -89,7 +103,7 @@ function taskEvents(task: PelagoDelegationRecord, isTop: boolean, nameOf: NameOf
       events.push(trouble(task.status, task.status === 'stalled' ? (task.stallNotifiedAt ?? at) : at))
       break
     case 'canceled':
-      if (before?.status === 'submitted') {
+      if (before?.status === 'submitted' && !standsSince) {
         events.push({ ...base, id: `${id}:in`, at: before.at, kind: 'handed_in' })
       }
       events.push({ ...base, id: `${id}:stopped`, at, kind: 'stopped', ...noteOf(task.feedback) })

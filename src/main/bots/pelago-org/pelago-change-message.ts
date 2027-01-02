@@ -44,3 +44,26 @@ export async function partsAsked(store: Pick<PelagoOrgRemote, 'listOpenParts'>):
     return new Set()
   }
 }
+
+/** A change that is saved and goes out when the turn that passes it on ends. */
+export type GatheredChange = {
+  sessionId: string
+  /** The same chat under the name it is compared by. */
+  chat: string
+  /** The first task of the matter. */
+  matterId: string
+  version: number
+  /** All parts of it: none is asked before, nor one that is handed in meanwhile. */
+  partIds: readonly string[]
+  /** When it was last added to. */
+  at: number
+}
+
+const gathered = new WeakMap<PelagoSupervisorDeps, Map<string, GatheredChange>>()
+
+/** By chat and matter. Nothing is lost with it: a restart sends from what is saved with the parts. */
+export function gatheredChanges(deps: PelagoSupervisorDeps): Map<string, GatheredChange> {
+  const known = gathered.get(deps) ?? new Map<string, GatheredChange>()
+  gathered.set(deps, known)
+  return known
+}
