@@ -6,12 +6,15 @@ import { join } from 'node:path'
 import { isCustomAgentId } from '../../../shared/source-control/ai/generation/commit-message-agent-spec'
 import { LOCAL_COMMIT_MESSAGE_HOST_KEY } from '../../../shared/source-control/ai/generation/commit-message-host-key'
 import { registerPelagoHandoffCheckpointResolver } from '../../native-chat/agent-session-wire/operations/pelago-handoff-checkpoint-hook'
+import { registerPelagoHistoryFolder } from '../../native-chat/agent-session-wire/operations/pelago-handoff-folded-history'
+import { foldedPast } from '../../pelago-direct/chat-folding/chat-fold-handoff'
 import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
 import { runGenerationRequest } from '../../text-generation/agent-generation-request'
 import { resolveCommitMessageSettings } from '../../text-generation/commit-message-text-generation'
 import { prepareLocalCommitMessageAgentEnv } from '../../text-generation/execution/commit-message-agent-environment'
 import { spawnSourceControlAgent } from '../../text-generation/execution/source-control-agent-launch'
 import { cancelLocalGeneration } from '../../text-generation/execution/source-control-generation-lanes'
+import { callsPelagoTools } from '../ztc-shared/pelago-calls-tools'
 import { resolveBotForZtcEventSession } from '../ztc-events/ztc-event-producers'
 import {
   registerHandoffCheckpointRunner,
@@ -28,6 +31,16 @@ import { loadEffectiveModelPolicyForBot } from './pelago-model-router-runtime'
 import { tryRunHandoffCheckpointViaModelFabric } from './pelago-model-subrun-http'
 
 export function registerDefaultHandoffCheckpointHooks(runtime: OrcaRuntimeService): void {
+  registerPelagoHistoryFolder(async ({ record, reads, currentItemId }) =>
+    resolveBotForZtcEventSession(runtime, record.sessionId, undefined)
+      ? foldedPast({
+          reads,
+          currentItemId,
+          hasPelagoTools: callsPelagoTools(record.provider, record.sessionId),
+          now: Date.now()
+        })
+      : null
+  )
   registerPelagoHandoffCheckpointResolver(async (args) => {
     const bot = resolveBotForZtcEventSession(runtime, args.sessionId, undefined)
     const smartCheckpoint = bot

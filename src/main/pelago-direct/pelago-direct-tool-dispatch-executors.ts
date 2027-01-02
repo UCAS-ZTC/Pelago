@@ -19,6 +19,7 @@ import {
   makeDirectToolResult,
   makeDirectToolResultWithOverflow,
   makeFencedUntrustedToolResultWithOverflow,
+  resolveOwnAgentReadCheck,
   type DirectToolDispatchContext,
   type DirectToolDispatchOutcome
 } from './pelago-direct-tool-dispatch-helpers'
@@ -232,6 +233,7 @@ export async function dispatchDirectSandboxedToolCall(args: {
       governancePolicy,
       vaultSecrets: liveCtx.secrets,
       undoFileChange: liveCtx.pelagoDirectCollab?.executionGovernance?.undoFileChange,
+      canReadOwnAgentSession: resolveOwnAgentReadCheck(liveCtx),
       inspectSharedFileWrite: bindSharedFileWriteInspector(liveCtx.pelagoDirectCollab?.executionGovernance),
       readOwnerOrder: async () => (liveCtx.actsForOwner ? await liveCtx.pelagoDirectCollab?.readOwnerOrder?.(liveCtx.sessionId).catch(() => []) : undefined) ?? [],
       ...(pinnedVaultApproval ? { pinnedVaultApproval } : {}),

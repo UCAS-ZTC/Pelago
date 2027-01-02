@@ -1,5 +1,6 @@
 // Shared checks built on `pelago-cli-command-catalog`: short waits, CLI file-flag boundary checks,
 // catalog-driven view matching, and Tier 1/2 Pelago command verification inside compound commands.
+import { isChatRecordPath } from './chat-folding/chat-record-path'
 import type { PelagoGovernancePolicy } from '../../shared/ztc-bots/pelago-org-schema'
 import { resolvePelagoCliCommand } from './pelago-cli-command-catalog'
 import { parseGovernedTokens } from './pelago-direct-command-tokenizer'
@@ -165,6 +166,8 @@ export function extractPelagoCommandFilePaths(
       continue
     }
     const pathValue = value ?? ''
+    // The record of an employee's own chats is no file.
+    if (key === 'bot doc read' && isFileFlag && isChatRecordPath(pathValue)) { continue }
     if (isSourcesFlag) {
       const items = pathValue.split(',').map((item) => item.trim())
       readOnlySourcePaths.push(...(items.length > 0 ? items : ['']))

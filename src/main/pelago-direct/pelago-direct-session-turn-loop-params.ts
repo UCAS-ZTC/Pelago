@@ -22,6 +22,7 @@ import {
   scrubReplayedIrMessages
 } from './pelago-direct-journal-replay'
 import { resolveDirectUserMessageParts } from './pelago-direct-attachments'
+import { scrubDirectToolText } from './pelago-direct-output-sanitizer'
 import type { DirectContextBudget } from './pelago-direct-context-budget'
 import type { DirectModelContextProfile } from './pelago-direct-context-usage'
 import type { PelagoDirectCompactToolController } from './pelago-direct-compact-tools'
@@ -87,6 +88,7 @@ export async function replayAndScrubDirectTurnHistory(input: {
   imageOpts: Parameters<typeof resolveDirectUserMessageParts>[1]
   vaultSecrets: readonly string[]
   emitNotice: NonNullable<PelagoDirectTurnParams['emitNotice']>
+  foldEarlier?: boolean
 }) {
   const { args, contextBudget, replayImageLimit, supportsVision, imageOpts, vaultSecrets, emitNotice } = input
   const shouldInspectHistoryImages = replayImageLimit > 0 || !supportsVision
@@ -104,6 +106,7 @@ export async function replayAndScrubDirectTurnHistory(input: {
     perToolMaxBytes: contextBudget.perToolReplayBytes,
     digestMaxBytes: contextBudget.digestMaxBytes,
     supportsVision,
+    foldEarlier: input.foldEarlier === true,
     ...(imageReplay ? { imageReplay } : {})
   })
   const floorKey = replay.floorKey ?? '0'
@@ -117,6 +120,7 @@ export async function replayAndScrubDirectTurnHistory(input: {
   }
   return {
     replay, floorKey, replayCompactedNoticeEmitted,
+    matterHint: scrubDirectToolText(replay.hintFor?.(args.text) ?? '', vaultSecrets),
     scrubbedHistory: scrubReplayedIrMessages(replay.messages, vaultSecrets)
   }
 }

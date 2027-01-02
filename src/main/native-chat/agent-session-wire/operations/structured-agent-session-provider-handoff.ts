@@ -15,6 +15,7 @@ import {
   type EnrichedHandoffResult
 } from './pelago-provider-handoff-enrichment'
 import { composeAndUpgradeHandoffResult } from './pelago-handoff-checkpoint-hook'
+import { foldHandoffItems } from './pelago-handoff-folded-history'
 import {
   encodePersistedAgentSessionProviderHandleChain,
   type StructuredAgentId
@@ -260,16 +261,15 @@ export async function buildStructuredAgentSessionProviderHandoffPayload(
   if (scopedItems.length === 0) {
     return null
   }
-  const priorSubmissions = context.submissions.filter(
-    (submission) => submission.clientMessageId !== currentClientMessageId
-  )
+  const past = await foldHandoffItems(scopedItems, isDelta, { record: options?.record, reads: journal.reads, currentItemId })
+  const priorSubmissions = context.submissions.filter(({ clientMessageId: id }) => id !== currentClientMessageId && !past.tells(agentJournalSubmissionKey(id)))
   const messages = projectStructuredAgentSessionMessages(
-    scopedItems,
+    past.items,
     [],
     priorSubmissions,
     projectSavedChatContextItems
   )
-  const excerpt = buildAgentSessionHandoffContext(messages)
+  const excerpt = `${past.text}${buildAgentSessionHandoffContext(messages)}`
   return composeAndUpgradeHandoffResult(
     {
       isDelta,
@@ -279,7 +279,8 @@ export async function buildStructuredAgentSessionProviderHandoffPayload(
       defaultCloser: PROVIDER_HANDOFF_CLOSER,
       excerpt,
       messageCount: messages.length,
-      items: scopedItems
+      items: scopedItems,
+      isFolded: past.text !== ''
     },
     options?.record
   )

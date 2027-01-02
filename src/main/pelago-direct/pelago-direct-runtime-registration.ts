@@ -7,6 +7,7 @@ import type {
   StructuredAgentRuntimeRegistration
 } from '../runtime/agent-session/installation/structured-agent-runtime-registration-types'
 import { structuredAgentLaunchSources } from '../runtime/agent-session/launch/structured-agent-launch-composition'
+import { installChatRecordHost } from './chat-folding/chat-record-host'
 import { PELAGO_DIRECT_RUNTIME_METADATA } from './pelago-direct-runtime-metadata'
 import { createJournalAttachmentClaimChecker } from './pelago-direct-attachment-files'
 import { PelagoDirectSessionAdapter } from './pelago-direct-session-adapter'
@@ -14,6 +15,7 @@ import { PelagoDirectSessionAdapter } from './pelago-direct-session-adapter'
 function createPelagoDirectAdapter(
   context: StructuredAgentAdapterContext
 ): StructuredAgentRuntimeAdapter {
+  installChatRecordHost()
   const sources = structuredAgentLaunchSources(context)
   const isAttachmentUploadClaimed = createJournalAttachmentClaimChecker(
     context.journalDatabase.stateDirectory
