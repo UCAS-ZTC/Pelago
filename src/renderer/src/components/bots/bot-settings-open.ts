@@ -2,72 +2,61 @@ import { useAppStore } from '@/store'
 import { openBotHome, readBots } from '@/lib/bot-catalog'
 import { folderWorkspaceKey } from '../../../../shared/workspace/identity/workspace-scope'
 import {
-  isPelagoBotSettingsSheetHosted,
   openPelagoBotSettingsSheet,
   requestPelagoDrawerChats
 } from '@/pelago-shell/pelago-context-drawer-events'
+import { askSettingsDraftGuard, hasSettingsDraftGuard } from '../settings/page/settings-leave-guard'
 import { botConnectorRowKey, openBotConnectorPage } from './bot-connector-page'
 import type { Bot } from '../../../../shared/bot-types'
 import {
-  type BotSettingsHost,
-  type BotSettingsPage,
-  type BotSettingsPlace as BotSettingsViewPlace,
+  botSettingsLinkPlace,
+  type BotSettingsLink,
+  readBotSettingsPlace,
   setBotSettingsPlace
 } from './settings-view/bot-settings-place'
 
-/** A subpage of the bot's settings, or Memory on its History; absent opens the root. */
-export type BotSettingsPlace = BotSettingsPage | 'memory-history'
+/** A tab, a part or a subpage of the bot's settings, or Memory on its History; absent opens the first tab. */
+export type BotSettingsPlace = BotSettingsLink
 
-function viewPlace(botId: string, place: BotSettingsPlace | undefined): BotSettingsViewPlace {
-  if (place === 'memory-history') {
-    return { botId, page: 'memory', memoryTab: 'history' }
-  }
-  return { botId, page: place ?? null }
-}
-
-/** The bot in Settings › Bots, its view at `place`. */
-export function openBotSettingsPage(botId: string, place?: BotSettingsPlace): void {
+function showBotSettingsPage(botId: string, place: BotSettingsPlace | undefined): void {
   const { openSettingsTarget, openSettingsPage } = useAppStore.getState()
-  setBotSettingsPlace('page', viewPlace(botId, place))
+  setBotSettingsPlace('page', botSettingsLinkPlace(botId, place))
   openSettingsTarget({ pane: 'bots', repoId: null, sectionId: botId })
   openSettingsPage()
 }
 
-/** The bot's page with its panel's Activity tab showing its settings; false when its page can't open. */
-function openBotSettingsPanel(bot: Bot, place: BotSettingsPlace | undefined): boolean {
-  if (isPelagoBotSettingsSheetHosted() && openPelagoBotSettingsSheet(bot, place)) {
-    return true
+/** The bot in Settings › Bots, its view at `place`; asks first when another one shown there has unsaved changes. */
+export function openBotSettingsPage(botId: string, place?: BotSettingsPlace): void {
+  if (!hasSettingsDraftGuard() || readBotSettingsPlace('page')?.botId === botId) {
+    showBotSettingsPage(botId, place)
+    return
   }
-  if (!openBotHome(bot)) {
-    return false
-  }
-  setBotSettingsPlace('panel', viewPlace(bot.id, place))
-  const { setRightSidebarTab, setRightSidebarOpen } = useAppStore.getState()
-  setRightSidebarTab('bot-activity')
-  setRightSidebarOpen(true)
-  return true
-}
-
-/** The host a link opens the view in: Settings while Settings shows, else the bot's panel. */
-function linkHost(): BotSettingsHost {
-  return useAppStore.getState().activeView === 'settings' ? 'page' : 'panel'
+  void askSettingsDraftGuard().then((allowed) => {
+    if (allowed) {
+      showBotSettingsPage(botId, place)
+    }
+  })
 }
 
 /**
- * The bot's settings at `place`, in the host the link was clicked in: Settings › Bots from Settings,
- * else the bot's panel, which switches to the bot's page first. Settings when its page can't open.
+ * The bot's settings at `place`, where the link was clicked: Settings › Bots from Settings, else the
+ * drawer over the page that shows. Settings when no drawer is mounted or the bot isn't known here.
  */
 export function openBotSettings(botId: string, place?: BotSettingsPlace): void {
   const bot = readBots().find((entry) => entry.id === botId)
-  if (linkHost() === 'page' || !bot || !openBotSettingsPanel(bot, place)) {
+  if (
+    useAppStore.getState().activeView === 'settings' ||
+    !bot ||
+    !openPelagoBotSettingsSheet(bot, place)
+  ) {
     openBotSettingsPage(botId, place)
   }
 }
 
-/** The bot's page with its Connectors tab showing; false when its page can't open. */
+/** The bot's Connectors, in the drawer or else on its page's Connectors tab; false when neither can open. */
 export function openBotConnectorsTab(bot: Bot, entryKey?: string): boolean {
   openBotConnectorPage(entryKey === undefined ? null : botConnectorRowKey(bot, entryKey))
-  if (isPelagoBotSettingsSheetHosted() && openPelagoBotSettingsSheet(bot, 'connectors')) {
+  if (openPelagoBotSettingsSheet(bot, 'connectors')) {
     return true
   }
   if (!openBotHome(bot)) {

@@ -4,7 +4,7 @@
 // in installer, one-click+C# banner, and uninstaller modes, then executes real Windows
 // upgrade/rollback scenarios and asserts byte-for-byte restoration.
 
-import { execFileSync } from 'node:child_process'
+import { execFileSync, spawnSync } from 'node:child_process'
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -23,7 +23,14 @@ import {
   seedV1Registry,
   writeFileTree
 } from './rollback-verification-helpers.mjs'
+import { verifyFormerInstall } from './verify-former-install.mjs'
 import { verifyInstallerLanguage, verifyInstallerWindows } from './verify-installer-windows.mjs'
+
+/** The line of `whoami /priv` that decides whether denied rights count for this process. */
+function privileges() {
+  const { stdout } = spawnSync('whoami.exe', ['/priv'], { encoding: 'utf8' })
+  return stdout.split(/\r?\n/).find((line) => line.includes('SeRestorePrivilege')) ?? 'no SeRestorePrivilege'
+}
 
 async function main() {
   assert(process.platform === 'win32', 'run-rollback-verification.mjs must run on Windows')
@@ -44,6 +51,7 @@ async function main() {
     compileHarness(toolset, oneClickExe, ['-DONE_CLICK'])
     console.log('[pelago-installer-verify] Compiling BUILD_UNINSTALLER harness (-WX)...')
     compileHarness(toolset, uninstallerExe, ['-DBUILD_UNINSTALLER'])
+    console.log(`[pelago-installer-verify] Started with: ${privileges()}`)
     console.log('[pelago-installer-verify] All 3 NSIS -WX compile targets passed with 0 warnings!')
 
     // 2. Scenario A: Simulated verification failure via CLI flag /PELAGO_SIMULATE_UPGRADE_VERIFY_FAIL
@@ -170,8 +178,8 @@ async function main() {
       })
       assert(exitCode === 0, `Healthy upgrade expected exit 0, got ${exitCode}`)
       assert(
-        readFileSync(join(instDir, 'Orca.exe'), 'utf8') === 'PELAGO_V2_BINARY_PAYLOAD',
-        'Healthy upgrade: Orca.exe not updated to v2'
+        readFileSync(join(instDir, 'Pelago.exe'), 'utf8') === 'PELAGO_V2_BINARY_PAYLOAD',
+        'Healthy upgrade: Pelago.exe not updated to v2'
       )
       assert(
         readFileSync(join(instDir, 'resources', 'app.asar'), 'utf8') ===
@@ -198,7 +206,7 @@ async function main() {
       )
     }
 
-    // 7. Scenario F: Crash-recovery adoption (missing $INSTDIR\Orca.exe + valid existing .pelago-backup)
+    // 7. Scenario F: Crash-recovery adoption (missing $INSTDIR\Pelago.exe + valid existing .pelago-backup)
     {
       const instDir = join(workDir, 'scenario-crash-recovery')
       const logPath = join(workDir, 'scenario-crash-recovery.log')
@@ -329,7 +337,7 @@ async function main() {
       const backupDir = `${instDir}.pelago-backup`
       assert(
         existsSync(join(backupDir, '.pelago-backup-ready')) &&
-          existsSync(join(backupDir, 'Orca.exe')),
+          existsSync(join(backupDir, 'Pelago.exe')),
         'Locked-file rollback: backup directory was deleted despite incomplete file copy'
       )
       assert(
@@ -380,20 +388,26 @@ async function main() {
         execFileSync('icacls.exe', [lockedParent, '/remove:d', userAccount], { stdio: 'ignore' })
       }
 
+      const logText = readFileSync(logPath, 'utf8')
+      // A process whose restore privilege is switched on may write in spite of denied rights, and then the
+      // backup is rightly made beside the folder. Seen on GitHub when this was started from Git Bash.
+      assert(
+        logText.includes('backup_sibling_unwritable'),
+        `The locked parent folder was writable, so this scenario tests nothing here. Start it from PowerShell.\n${privileges()}\n${logText}`
+      )
       assert(
         existsSync(join(fallbackBackupDir, '.pelago-backup-ready')) &&
           existsSync(join(fallbackBackupDir, '.pelago-backup-source')) &&
-          existsSync(join(fallbackBackupDir, 'Orca.exe')),
-        `Persistent fallback backup did not survive installer exit at ${fallbackBackupDir}`
+          existsSync(join(fallbackBackupDir, 'Pelago.exe')),
+        `Persistent fallback backup did not survive installer exit at ${fallbackBackupDir}\n${logText}`
       )
-      const logText = readFileSync(logPath, 'utf8')
       assert(
         logText.includes(`backup_sibling_unwritable fallback=${fallbackBackupDir}`) &&
           logText.includes(`rollback_restore_failed backupPreserved=${fallbackBackupDir}`),
         `Persistent fallback log missing expected entries:\n${logText}`
       )
 
-      rmSync(join(instDir, 'Orca.exe'), { force: true })
+      rmSync(join(instDir, 'Pelago.exe'), { force: true })
       const adoptExit = runInstaller(installerExe, {
         instDir,
         extraArgs: ['/PELAGO_SIMULATE_UPGRADE_VERIFY_FAIL'],
@@ -416,7 +430,7 @@ async function main() {
       writeFileTree(fallbackBackupDir, {
         '.pelago-backup-ready': 'pelago-backup-ready',
         '.pelago-backup-source': `${instDir}\r\n`,
-        'Orca.exe': 'STALE_FALLBACK'
+        'Pelago.exe': 'STALE_FALLBACK'
       })
       const commitExit = runInstaller(installerExe, {
         instDir,
@@ -436,6 +450,7 @@ async function main() {
       )
     }
 
+    await verifyFormerInstall(installerExe, workDir)
     verifyInstallerLanguage(installerExe, workDir)
     await verifyInstallerWindows(toolset, workDir)
 

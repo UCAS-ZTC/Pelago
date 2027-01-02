@@ -12,6 +12,7 @@ import {
   getHostPelagoCredentialVaultStore,
   PelagoCredentialVaultError
 } from '../../../bots/pelago-vault/pelago-credential-vault-store'
+import { noteEntryRegisteredByOwner } from '../../../bots/pelago-company-tools/pelago-company-tool-registered'
 import { noteServiceAnswer } from '../../../bots/pelago-company-tools/pelago-company-tool-use'
 import { runVaultConnectivityTest } from '../../../pelago-direct/pelago-direct-vault-connectivity'
 import { defineMethod, InvalidArgumentError } from '../core'
@@ -56,6 +57,9 @@ export const PELAGO_CREDENTIAL_VAULT_METHODS = [
       )
       try {
         const entry = await getHostPelagoCredentialVaultStore().upsertEntry(params)
+        if (!params.id) {
+          noteEntryRegisteredByOwner(entry)
+        }
         context.runtime.notifyBotsChanged?.({ kinds: ['settings'] })
         return { entry }
       } catch (err) {

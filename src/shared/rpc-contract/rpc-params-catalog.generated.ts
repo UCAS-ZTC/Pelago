@@ -1335,6 +1335,7 @@ import { NetworkPortForwardAttachParams } from '../workspace/ports/port-forward-
 import {
   PelagoCompanyToolListParams,
   PelagoCompanyToolSaveParams,
+  PelagoCompanyToolSetFactsParams,
   PelagoCompanyToolTryParams,
   PelagoDropKeptSecretsParams,
   PelagoKeepSecretsParams
@@ -1369,9 +1370,11 @@ import {
   PelagoDelegationQuestionsListParams
 } from '../ztc-bots/pelago-delegation-question-contract'
 import { PelagoDepartmentGenerateCharterParams } from '../ztc-bots/pelago-department-charter-defaults'
+import { PelagoDepartmentMemorySearchParams } from '../ztc-bots/pelago-department-memory-search'
 import {
   PelagoDepartmentAssignParams,
   PelagoDepartmentDeleteParams,
+  PelagoDepartmentMemoryForgetParams,
   PelagoDepartmentMemoryGetParams,
   PelagoDepartmentMemorySaveParams,
   PelagoDepartmentSyncChannelParams,
@@ -1451,6 +1454,12 @@ import {
   PelagoRestartCheckDismissParams,
   PelagoRestartCheckGetParams
 } from '../ztc-bots/pelago-restart-check-contract'
+import {
+  PelagoSharedSkillsAddParams,
+  PelagoSharedSkillsListParams,
+  PelagoSharedSkillsRemoveParams,
+  PelagoSharedSkillsShowParams
+} from '../ztc-bots/pelago-shared-skill-contract'
 import {
   PelagoStandingAllowParams,
   PelagoStandingListParams,
@@ -1751,6 +1760,7 @@ export const RPC_PARAMS_BY_METHOD = {
   'bots.chats.unseen': null,
   'bots.companyTool.list': PelagoCompanyToolListParams,
   'bots.companyTool.save': PelagoCompanyToolSaveParams,
+  'bots.companyTool.setFacts': PelagoCompanyToolSetFactsParams,
   'bots.companyTool.try': PelagoCompanyToolTryParams,
   'bots.composio.add': ComposioBot,
   'bots.composio.app': ComposioApp,
@@ -1862,8 +1872,10 @@ export const RPC_PARAMS_BY_METHOD = {
   'bots.org.departments.assign': PelagoDepartmentAssignParams,
   'bots.org.departments.delete': PelagoDepartmentDeleteParams,
   'bots.org.departments.generateCharter': PelagoDepartmentGenerateCharterParams,
+  'bots.org.departments.memory.forget': PelagoDepartmentMemoryForgetParams,
   'bots.org.departments.memory.get': PelagoDepartmentMemoryGetParams,
   'bots.org.departments.memory.save': PelagoDepartmentMemorySaveParams,
+  'bots.org.departments.memory.search': PelagoDepartmentMemorySearchParams,
   'bots.org.departments.syncChannel': PelagoDepartmentSyncChannelParams,
   'bots.org.departments.upsert': PelagoDepartmentUpsertParams,
   'bots.org.governance.matrix': PelagoGovernanceMatrixParams,
@@ -1896,8 +1908,12 @@ export const RPC_PARAMS_BY_METHOD = {
   'bots.shared.memory.undo': ZtcSharedMemoryUndoParams,
   'bots.shared.saveDefaults': ZtcSharedSaveDefaultsParams,
   'bots.shared.saveSoul': ZtcSharedSaveSoulParams,
+  'bots.shared.skills.add': PelagoSharedSkillsAddParams,
   'bots.shared.skills.export': ZtcSharedSkillsExportParams,
   'bots.shared.skills.import': ZtcSharedSkillsImportParams,
+  'bots.shared.skills.list': PelagoSharedSkillsListParams,
+  'bots.shared.skills.remove': PelagoSharedSkillsRemoveParams,
+  'bots.shared.skills.show': PelagoSharedSkillsShowParams,
   'bots.shared.topic.delete': ZtcSharedTopicDeleteParams,
   'bots.shared.topic.read': ZtcSharedTopicReadParams,
   'bots.shared.topic.write': ZtcSharedTopicWriteParams,

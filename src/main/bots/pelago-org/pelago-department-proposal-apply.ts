@@ -25,6 +25,7 @@ import {
   writePelagoDepartmentMemory,
   writePelagoDepartmentMemoryChecked
 } from './pelago-department-memory'
+import { forgetDepartmentMemoryFact } from './pelago-department-memory-forget'
 import {
   DEPARTMENT_MEMORY_APPEND_MAX_CHARS,
   departmentMemoryStates
@@ -35,6 +36,7 @@ import {
 } from './pelago-department-memory-snapshot'
 import { applyDepartmentDelete, applyDepartmentMemberAssign } from './pelago-department-mutations'
 import { departmentMemoryChangedText } from './pelago-governance-refusal-copy'
+import { exactMemoryFact } from './pelago-memory-forget-match'
 import { serializeScrubbedAuditSnapshot } from './pelago-shared-hub-governance'
 import { assertNoSecretsInStagedWrite } from './pelago-subordinate-fs-safe'
 
@@ -82,7 +84,7 @@ function memoryLine({ text, sourceLabel }: AddedNote): { fact: string; line: str
   const source = sourceLabel?.replace(/[\r\n]+/g, ' ').trim().slice(0, 80)
   return {
     fact,
-    line: `- [${today}] ${fact}${source ? ` · from: ${source}` : ''}`
+    line: `- ${today} ${fact}${source ? ` · from: ${source}` : ''}`
   }
 }
 
@@ -183,12 +185,27 @@ export async function applyApprovedDepartmentProposal(
   if (action === 'department.memory.set') {
     const rawDeptId =
       typeof payload.deptId === 'string' && payload.deptId.trim() ? payload.deptId.trim() : targetId
-    const op = payload.op === 'append' ? 'append' : 'replace'
     const dept = await runtime.pelagoOrg.getDepartment(rawDeptId)
     if (!dept) {
       throw new InvalidArgumentError(`Department no longer exists: ${rawDeptId}`)
     }
-    if (op === 'append') {
+    if (payload.op === 'forget') {
+      const fact = typeof payload.fact === 'string' ? payload.fact.trim() : ''
+      if (!fact) {
+        throw new InvalidArgumentError('Invalid department.memory.set forget proposal: missing fact.')
+      }
+      return withPelagoDepartmentMemoryLock(rawDeptId, async () => {
+        const { before, after } = await forgetDepartmentMemoryFact(rawDeptId, (memory) =>
+          exactMemoryFact(memory, fact)
+        )
+        return {
+          beforeJson: await serializeScrubbedAuditSnapshot(before),
+          afterJson: await serializeScrubbedAuditSnapshot(after),
+          auditTargetId: rawDeptId
+        }
+      })
+    }
+    if (payload.op === 'append') {
       const text = typeof payload.text === 'string' ? payload.text : ''
       const sourceLabel = typeof payload.sourceLabel === 'string' ? payload.sourceLabel : null
       const notes = memoryNotesOf(payload).length > 0 ? keptMemoryNotes(payload) : [{ text, sourceLabel }]

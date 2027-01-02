@@ -337,7 +337,6 @@ export function PelagoCompanySidebar({
                 hostId={hostId}
                 bots={bots}
                 rosterGroups={visibleRosterGroups}
-                departments={departments}
                 terms={terms}
                 activeView={activeView}
                 activeBotId={activeBotId}

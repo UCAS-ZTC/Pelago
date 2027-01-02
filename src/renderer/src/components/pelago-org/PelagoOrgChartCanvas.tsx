@@ -2,13 +2,15 @@
 import { useCallback, useMemo, useState } from 'react'
 import { openBotTemplates } from '@/components/bots/templates/bot-templates-open'
 import { useBotGroups } from '@/lib/bot-group-list'
+import { openBotSettings } from '@/components/bots/bot-settings-open'
+import { useEmployeeInDrawer } from '@/pelago-shell/employee-drawer-dock'
+import { requestPelagoBotSettingsSheetClose } from '@/pelago-shell/pelago-context-drawer-events'
 import { cn } from '@/lib/class-names'
 import type { Bot } from '../../../../shared/bot-types'
 import type { PelagoDelegationRecord } from '../../../../shared/ztc-bots/pelago-delegation-contract'
 import { countDelegationsInProgress } from '../../../../shared/ztc-bots/pelago-delegation-in-progress'
 import type { PelagoDepartmentRecord } from '../../../../shared/ztc-bots/pelago-department-schema'
 import { buildDepartmentTreeNodes } from '../../../../shared/ztc-bots/pelago-department-tree'
-import type { PelagoGovernancePolicy } from '../../../../shared/ztc-bots/pelago-org-schema'
 import type {
   PelagoOrgTerminology,
   ResolvedPelagoOrgTerminology
@@ -31,8 +33,6 @@ import {
 } from './pelago-org-pyramid-metrics'
 import { usePelagoOrgCanvasActions } from './use-pelago-org-canvas-actions'
 
-type InspectorTarget = { kind: 'bot'; botId: string } | { kind: 'dept'; deptId: string } | null
-
 export function PelagoOrgChartCanvas(props: {
   hostId: string
   target: PelagoOrgRpcTarget
@@ -40,7 +40,6 @@ export function PelagoOrgChartCanvas(props: {
   tree: readonly OrgTreeNode[]
   departments: readonly PelagoDepartmentRecord[]
   delegations: readonly PelagoDelegationRecord[]
-  policy: PelagoGovernancePolicy
   terms: ResolvedPelagoOrgTerminology
   rawTerminology?: PelagoOrgTerminology | null
   viewMode: 'pyramid' | 'list'
@@ -76,7 +75,8 @@ export function PelagoOrgChartCanvas(props: {
     setFitSeq((n) => n + 1)
   }, [onAutoFitChange])
   const [hoveredBotId, setHoveredBotId] = useState<string | null>(null)
-  const [inspector, setInspector] = useState<InspectorTarget>(null)
+  const [inspectedDeptId, setInspectedDeptId] = useState<string | null>(null)
+  const selectedBotId = useEmployeeInDrawer(bots)
   const [internalCreateDeptParentId, setInternalCreateDeptParentId] = useState<string | null>()
   const createDeptParentId = props.onCreateDeptParentIdChange
     ? props.createDeptParentId
@@ -92,7 +92,6 @@ export function PelagoOrgChartCanvas(props: {
       }),
     [hostId]
   )
-  const [dispatchBot, setDispatchBot] = useState<{ id: string; name: string } | null>(null)
   const [tidyDismissed, setTidyDismissed] = useState(false)
 
   const botById = useMemo(() => new Map(bots.map((bot) => [bot.id, bot])), [bots])
@@ -116,12 +115,20 @@ export function PelagoOrgChartCanvas(props: {
     [bots, chiefBot, departments, props.tree]
   )
 
-  const inspectedBot = inspector?.kind === 'bot' ? (botById.get(inspector.botId) ?? null) : null
-  const inspectedDept =
-    inspector?.kind === 'dept'
-      ? (departments.find((d) => d.deptId === inspector.deptId) ?? null)
-      : null
-  const focusBotId = hoveredBotId ?? inspectedBot?.id ?? null
+  const selectBot = (botId: string): void => {
+    if (botId !== selectedBotId) {
+      openBotSettings(botId)
+    }
+  }
+  const selectDept = (dept: PelagoDepartmentRecord): void => {
+    void requestPelagoBotSettingsSheetClose().then((closed) => {
+      if (closed) {
+        setInspectedDeptId(dept.deptId)
+      }
+    })
+  }
+  const inspectedDept = departments.find((d) => d.deptId === inspectedDeptId) ?? null
+  const focusBotId = hoveredBotId ?? selectedBotId
   const { highlightedBotIds, highlightedDeptIds } = useMemo(
     () => computeReportingHighlight(focusBotId, botById, bots, departments),
     [botById, bots, departments, focusBotId]
@@ -199,15 +206,15 @@ export function PelagoOrgChartCanvas(props: {
           deptRoots={deptTree.roots}
           directUnderChiefTree={directUnderChiefTree}
           botById={botById}
-          selectedBotId={inspectedBot?.id ?? null}
+          selectedBotId={selectedBotId}
           selectedDeptId={inspectedDept?.deptId ?? null}
           focusBotId={focusBotId}
           highlightedBotIds={highlightedBotIds}
           highlightedDeptIds={highlightedDeptIds}
           collapsedDeptIds={props.collapsedDeptIds}
           taskStatsByBotId={taskStatsByBotId}
-          onSelectBot={(botId) => setInspector({ kind: 'bot', botId })}
-          onSelectDept={(dept) => setInspector({ kind: 'dept', deptId: dept.deptId })}
+          onSelectBot={selectBot}
+          onSelectDept={selectDept}
           onHoverBot={setHoveredBotId}
           onToggleCollapse={(deptId) =>
             props.onCollapsedDeptIdsChange((prev) => {
@@ -228,10 +235,10 @@ export function PelagoOrgChartCanvas(props: {
           <PelagoOrgUnassignedPool
             bots={poolBots}
             terms={terms}
-            selectedBotId={inspectedBot?.id ?? null}
+            selectedBotId={selectedBotId}
             highlightedBotIds={highlightedBotIds}
             taskStatsByBotId={taskStatsByBotId}
-            onSelectBot={(botId) => setInspector({ kind: 'bot', botId })}
+            onSelectBot={selectBot}
             onHoverBot={setHoveredBotId}
             onDropUnassign={actions.handleDropUnassign}
           />
@@ -243,19 +250,14 @@ export function PelagoOrgChartCanvas(props: {
         target={target}
         bots={bots}
         departments={departments}
-        policy={props.policy}
         terms={terms}
-        inspectedBot={inspectedBot}
         inspectedDept={inspectedDept}
         createDeptParentId={props.suppressCreateDeptDialog ? undefined : createDeptParentId}
-        dispatchBot={dispatchBot}
-        onCloseInspector={() => setInspector(null)}
+        onCloseInspector={() => setInspectedDeptId(null)}
         onOpenChannel={actions.handleOpenChannel}
         onStartCreateDept={(parentId) => setCreateDeptParentId(parentId)}
         onCreateEmployeeInDept={handleCreateEmployeeInDept}
         onCloseCreateDept={() => setCreateDeptParentId(undefined)}
-        onStartDispatch={(b) => setDispatchBot(b)}
-        onCloseDispatch={() => setDispatchBot(null)}
         onChanged={onChanged}
       />
     </>

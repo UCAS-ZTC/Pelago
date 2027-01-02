@@ -10,7 +10,8 @@ export const PELAGO_STAGED_ARTIFACT_KINDS = [
   'soul',
   'description',
   'private_memory',
-  'private_skill'
+  'private_skill',
+  'shared_skill'
 ] as const
 export type PelagoStagedArtifactKind = (typeof PELAGO_STAGED_ARTIFACT_KINDS)[number]
 

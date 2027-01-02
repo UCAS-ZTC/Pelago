@@ -116,7 +116,8 @@ export function usePendingPelagoOrgItemFocus(): PelagoOrgItemFocusTarget | null 
   )
 }
 
-export type PelagoOrgStandingNavigationRequest = { nonce: number }
+/** `botId`: only what applies to this employee is shown first. */
+export type PelagoOrgStandingNavigationRequest = { nonce: number; botId?: string }
 
 let pendingStanding: PelagoOrgStandingNavigationRequest | null = null
 const standingListeners = new Set<() => void>()
@@ -127,10 +128,19 @@ function emitStanding(): void {
   }
 }
 
-/** Requests expanding the governance card and "Allowed without asking" list on the Organization page. */
-export function requestPelagoOrgStandingNavigation(): void {
-  pendingStanding = { nonce: nextNonce++ }
+/** Asks for the permission record, which is in Shared Brain under "Approval rules". A caller that still opens the
+ *  Organization page is brought there by the dashboard. */
+export function requestPelagoOrgStandingNavigation(input: { botId?: string } = {}): void {
+  pendingStanding = { nonce: nextNonce++, ...(input.botId ? { botId: input.botId } : {}) }
   emitStanding()
+}
+
+/** Adds whose records are meant to a request that is open and does not say so itself. */
+export function namePelagoOrgStandingEmployee(botId: string): void {
+  if (pendingStanding && !pendingStanding.botId) {
+    pendingStanding = { ...pendingStanding, botId }
+    emitStanding()
+  }
 }
 
 export function consumePelagoOrgStandingNavigation(nonce: number): void {

@@ -25,9 +25,6 @@ import type { BotNeedsYouAsks } from './BotNeedsYouSection'
 import { BotUpcomingSection } from './BotUpcomingSection'
 import { useBotForWorkspace, useBotGroupForWorkspace } from './bot-workspace'
 import { BotGroupItemsPanel } from './BotGroupItemsPanel'
-import { setBotSettingsPlace, useBotSettingsPlace } from './settings-view/bot-settings-place'
-import { BotSettingsView, type BotSettingsSheetControl } from './settings-view/BotSettingsView'
-import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet'
 import {
   BOT_ITEM_GROUP_IDS,
   BOT_ITEM_NO_FILTER,
@@ -47,12 +44,7 @@ import { useBotItemBackFocus } from './items/use-bot-item-back-focus'
 import { useBotItemsShownList } from './items/use-bot-items-shown-list'
 import { useRightSidebarGutterResize } from '@/components/right-sidebar/layout/right-sidebar-gutter-resize'
 
-/** Focus after the panel shows Activity again: the gear that opened settings. */
-function focusGearAfterClose(panel: HTMLElement | null): void {
-  requestAnimationFrame(() => panel?.querySelector<HTMLElement>('[data-bot-panel-gear]')?.focus())
-}
-
-/** The right sidebar's Activity panel: a bot's header and Activity list or its settings, a group's
+/** The right sidebar's Activity panel: a bot's header and Activity list, a group's
  *  members' items, or the focused chat's workers. */
 export default function BotActivityPanel(): React.JSX.Element | null {
   const workspaceId = useAppStore((s) => s.activeWorktreeId)
@@ -64,118 +56,7 @@ export default function BotActivityPanel(): React.JSX.Element | null {
   if (!bot) {
     return <ChatWorkersActivity />
   }
-  return <BotActivityOrSettings key={bot.id} bot={bot} />
-}
-
-function BotActivityOrSettings({ bot }: { bot: Bot }): React.JSX.Element {
-  const t = useTranslate()
-  const settings = useBotSettingsPlace('panel', bot.id)
-  const panel = React.useRef<HTMLDivElement | null>(null)
-  const sheetControlRef = React.useRef<BotSettingsSheetControl | null>(null)
-  const sheetHadFocusRef = React.useRef(false)
-  const deletedRef = React.useRef(false)
-  const settingsOpen = Boolean(settings)
-
-  React.useEffect(() => {
-    if (settingsOpen) {
-      deletedRef.current = false
-    }
-  }, [settingsOpen])
-
-  React.useEffect(() => {
-    return () => {
-      setBotSettingsPlace('panel', null)
-    }
-  }, [])
-
-  const closeImmediate = (): void => {
-    setBotSettingsPlace('panel', null)
-  }
-
-  const closeDeleted = (): void => {
-    deletedRef.current = true
-    closeImmediate()
-  }
-
-  const requestCloseWithGuard = (): void => {
-    const control = sheetControlRef.current
-    if (!control) {
-      closeImmediate()
-      return
-    }
-    void control.askLeave().then((allowed) => {
-      if (allowed) {
-        closeImmediate()
-      }
-    })
-  }
-
-  return (
-    <div ref={panel} className="flex min-h-0 flex-1 flex-col">
-      <BotActivityTab bot={bot} />
-      <Sheet
-        open={settingsOpen}
-        onOpenChange={(open) => {
-          if (!open) {
-            requestCloseWithGuard()
-          }
-        }}
-      >
-        <SheetContent
-          side="right"
-          showCloseButton={false}
-          onFocusCapture={() => {
-            sheetHadFocusRef.current = true
-          }}
-          onBlurCapture={(event) => {
-            if (!event.currentTarget.contains(event.relatedTarget as Node | null)) {
-              sheetHadFocusRef.current = false
-            }
-          }}
-          onCloseAutoFocus={(event) => {
-            event.preventDefault()
-            const shouldRestoreGear = !deletedRef.current && sheetHadFocusRef.current
-            sheetHadFocusRef.current = false
-            deletedRef.current = false
-            if (shouldRestoreGear) {
-              focusGearAfterClose(panel.current)
-            }
-          }}
-          onEscapeKeyDown={(event) => {
-            event.preventDefault()
-            if (
-              event.target instanceof Element &&
-              event.target.closest('[data-inline-escape-scope]') !== null
-            ) {
-              return
-            }
-            if (sheetControlRef.current) {
-              void sheetControlRef.current.handleEscape(event.target)
-            } else {
-              closeImmediate()
-            }
-          }}
-          onPointerDownOutside={(event) => {
-            event.preventDefault()
-            requestCloseWithGuard()
-          }}
-        >
-          <SheetTitle className="sr-only">
-            {t('ztc.team.sidebar.configureBotNamed', 'Configure {{name}}', { name: bot.name })}
-          </SheetTitle>
-          {settings ? (
-            <BotSettingsView
-              bot={bot}
-              host="panel"
-              sheetControlRef={sheetControlRef}
-              onExit={closeImmediate}
-              onDeleted={closeDeleted}
-            />
-          ) : null}
-        </SheetContent>
-      </Sheet>
-    </div>
-  )
+  return <BotActivityTab key={bot.id} bot={bot} />
 }
 
 function BotActivityTab({ bot }: { bot: Bot }): React.JSX.Element {

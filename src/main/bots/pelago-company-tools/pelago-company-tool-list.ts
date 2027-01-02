@@ -1,7 +1,13 @@
 // The owner's one table: servers, web services and tool servers, however they came in, and those that wait for a yes.
 import { botToolDetail, type BotToolServer } from '../../../shared/bot-tools'
+import type { Bot } from '../../../shared/bot-types'
 import { MCP_SERVER_AGENTS } from '../../../shared/mcp-servers/mcp-servers'
-import type { PelagoCompanyToolDraft, PelagoCompanyToolRow } from '../../../shared/ztc-bots/pelago-company-tool'
+import type {
+  PelagoCompanyToolDraft,
+  PelagoCompanyToolListResult,
+  PelagoCompanyToolRow,
+  PelagoCompanyToolSource
+} from '../../../shared/ztc-bots/pelago-company-tool'
 import {
   PELAGO_COMPANY_TOOL_ACTION,
   readCompanyToolRequest
@@ -15,6 +21,7 @@ import type { PelagoDepartmentRecord } from '../../../shared/ztc-bots/pelago-dep
 import { hostToolAudienceOf } from '../../mcp-servers/mcp-host-list-audience'
 import { mcpServerSettingsOf, readHostServerDigests } from '../../mcp-servers/mcp-host-list-launch'
 import { readHostEntries, type HostEntry } from '../../mcp-servers/mcp-host-list'
+import { pluginMarkOf } from '../../mcp-servers/mcp-plugin-server-mark'
 import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
 import { scrubDirectToolText } from '../../pelago-direct/pelago-direct-output-sanitizer'
 import { isToolServerAllowedWithoutAsking } from '../pelago-org/pelago-standing-permissions'
@@ -23,50 +30,23 @@ import { companyToolContext, type CompanyToolContext } from './pelago-company-to
 import { isSecretName } from './pelago-company-tool-secrets'
 import { titleOfToolEntry } from './pelago-company-tool-title'
 import { companyToolStates, type CompanyToolRef, type CompanyToolStates, type CompanyToolStatus } from './pelago-company-tool-state'
+import { forWhomOf, limitsOf, vaultForWhom, type ToolUserNames } from './pelago-company-tool-users'
 
-type ForWhom = PelagoCompanyToolRow['forWhom']
-type Names = { employees: ReadonlyMap<string, string>; departments: ReadonlyMap<string, string> }
-type Line = Pick<PelagoCompanyToolRow, 'name' | 'where' | 'forWhom' | 'asksFirst'> & {
+type Line = Pick<
+  PelagoCompanyToolRow,
+  'name' | 'where' | 'forWhom' | 'asksFirst' | 'plugin' | 'howToUse' | 'limited'
+> & {
   tool: CompanyToolRef
   addedAt: number | null
   /** What is known without any try; it goes before the record. */
   state?: Pick<PelagoCompanyToolRow, 'state' | 'problem'>
 }
 
-const named = (ids: readonly string[], names: ReadonlyMap<string, string>): string[] =>
-  ids.map((id) => names.get(id) ?? id)
-
-function forWhomOf(forWhom: PelagoCompanyToolDraft['forWhom'], names: Names): ForWhom {
-  switch (forWhom.who) {
-    case 'everyone':
-      return { who: 'everyone' }
-    case 'departments':
-      return { who: 'departments', names: named(forWhom.departmentIds, names.departments) }
-    case 'employees':
-      return forWhom.employeeIds.length === 0
-        ? { who: 'nobody' }
-        : { who: 'employees', names: named(forWhom.employeeIds, names.employees) }
-  }
-}
-
-function vaultForWhom(entry: PelagoCredentialVaultSummary, names: Names): ForWhom {
-  switch (entry.visibility) {
-    case 'all_bots':
-      return { who: 'everyone' }
-    case 'departments':
-      return { who: 'departments', names: named(entry.authorizedDepartmentIds, names.departments) }
-    case 'bots':
-      return { who: 'employees', names: named(entry.authorizedBotIds, names.employees) }
-    default:
-      return { who: 'nobody' }
-  }
-}
-
 const serverPlace = (server: { host: string; port: number; user: string }): string =>
   `${server.user}@${server.host}${server.port === 22 ? '' : `:${server.port}`}`
 
 /** Null for a mere saved login, which no employee can use as a tool. */
-export function lineOfEntry(entry: PelagoCredentialVaultSummary, names: Names): Line | null {
+export function lineOfEntry(entry: PelagoCredentialVaultSummary, names: ToolUserNames): Line | null {
   const { computer, proxy } = entry
   if (entry.toolServer || (!computer && !proxy?.enabled)) {
     return null
@@ -85,6 +65,9 @@ export function lineOfEntry(entry: PelagoCredentialVaultSummary, names: Names): 
     forWhom: vaultForWhom(entry, names),
     asksFirst: computer ? computer.use === 'ask' : isAskedAbout,
     addedAt: entry.createdAt,
+    plugin: null,
+    howToUse: entry.howToUse ?? null,
+    limited: null,
     ...(hasKey ? {} : { state: { state: 'fails' as const, problem: 'secret_missing' as const } })
   }
 }
@@ -125,11 +108,14 @@ export const titleOfServer = titleOfToolEntry
 
 function lineOfServer(
   entry: HostEntry,
-  names: Names,
+  names: ToolUserNames,
+  bots: readonly Bot[],
   standingPermissions: readonly StoredStandingPermission[],
   liveDigest: string | undefined
 ): Line {
   const { agentsOff } = mcpServerSettingsOf(entry.extras)
+  const plugin = pluginMarkOf(entry.extras)
+  const isOff = MCP_SERVER_AGENTS.every((agent) => agentsOff.includes(agent))
   return {
     tool: { kind: 'tool_server', id: entry.id },
     name: titleOfServer(entry),
@@ -137,7 +123,10 @@ function lineOfServer(
     forWhom: forWhomOf(hostToolAudienceOf(entry.extras), names),
     asksFirst: !isToolServerAllowedWithoutAsking(standingPermissions, entry.id, liveDigest),
     addedAt: null,
-    ...(MCP_SERVER_AGENTS.every((agent) => agentsOff.includes(agent)) ? { state: { state: 'off' as const, problem: null } } : {})
+    plugin: plugin && { name: plugin.name },
+    howToUse: typeof entry.extras.howToUse === 'string' && entry.extras.howToUse ? entry.extras.howToUse : null,
+    limited: isOff ? null : limitsOf(entry, bots),
+    ...(isOff ? { state: { state: 'off' as const, problem: null } } : {})
   }
 }
 
@@ -161,7 +150,7 @@ const asksFirst = (draft: PelagoCompanyToolDraft): boolean =>
       ? draft.method !== 'GET' && !draft.withoutAsking
       : true
 
-async function waitingRows(runtime: OrcaRuntimeService, names: Names): Promise<PelagoCompanyToolRow[]> {
+async function waitingRows(runtime: OrcaRuntimeService, names: ToolUserNames): Promise<PelagoCompanyToolRow[]> {
   const waiting = await runtime.pelagoOrg.listProposals('pending', 200)
   return waiting.flatMap((proposal): PelagoCompanyToolRow[] => {
     const request = proposal.action === PELAGO_COMPANY_TOOL_ACTION ? readCompanyToolRequest(proposal.payloadJson) : null
@@ -179,10 +168,15 @@ async function waitingRows(runtime: OrcaRuntimeService, names: Names): Promise<P
             forWhom: forWhomOf(request.draft.forWhom, names),
             addedBy: { botId: proposal.actorBotId, name: proposal.actorBotName },
             addedAt: proposal.createdAt,
+            registered: 'known',
+            plugin: null,
+            howToUse: request.draft.howToUse || null,
+            limited: null,
             asksFirst: asksFirst(request.draft),
             lastUse: null,
             recentUses: 0,
-            proposalId: proposal.proposalId
+            proposalId: proposal.proposalId,
+            changesToolId: request.changes?.id ?? null
           }
         ]
       : []
@@ -194,36 +188,67 @@ const rowOf = ({ tool, state, addedAt, ...line }: Line, status: CompanyToolStatu
   ...tool,
   ...status,
   addedAt: status.addedAt ?? addedAt,
+  registered: status.addedAt === null ? 'unknown' : 'known',
   ...(state && status.state !== 'trying' ? state : {}),
-  proposalId: null
+  proposalId: null,
+  changesToolId: null
 })
 
-export async function listCompanyTools(
+/** Every store for itself: one that cannot be read is named in `unread`, and the tools of the others still come. */
+export async function readCompanyTools(
   runtime: OrcaRuntimeService,
   context: Pick<CompanyToolContext, 'store' | 'listFolder'> = companyToolContext(runtime),
   states: CompanyToolStates = companyToolStates()
-): Promise<PelagoCompanyToolRow[]> {
-  const [vault, servers, hostDigests, standingPermissions, departments, secrets] = await Promise.all([
-    context.store.listEntries(),
-    // A list that cannot be read has its own message on the page of the tool servers.
-    readHostEntries(context.listFolder).then(({ entries }) => entries, () => []),
+): Promise<PelagoCompanyToolListResult> {
+  const unread: PelagoCompanyToolSource[] = []
+  const orUnread = async <T>(source: PelagoCompanyToolSource, read: Promise<T>, none: T): Promise<T> =>
+    read.catch((error: unknown) => {
+      // The error may repeat what stands in the store.
+      console.warn(`[company-tools] ${source} could not be read (${error instanceof Error ? error.name : 'error'})`)
+      unread.push(source)
+      return none
+    })
+  const bots = runtime.bots.list()
+  const [entries, servers, hostDigests, standingPermissions, departments, secrets] = await Promise.all([
+    orUnread('vault', context.store.listEntries().then((vault) => vault.entries), []),
+    orUnread('tool_servers', readHostEntries(context.listFolder).then((list) => list.entries), []),
     readHostServerDigests(context.listFolder).catch(() => new Map()),
     runtime.pelagoOrg.listStandingPermissions?.().catch(() => []) ?? Promise.resolve([]),
     runtime.pelagoOrg.listDepartments().catch((): PelagoDepartmentRecord[] => []),
     context.store.listAllSecretValues()
   ])
-  const names: Names = {
-    employees: new Map(runtime.bots.list().map(({ id, name }) => [id, name])),
+  const names: ToolUserNames = {
+    employees: new Map(bots.map(({ id, name }) => [id, name])),
     departments: new Map(departments.map(({ deptId, name }) => [deptId, name]))
   }
   const lines = [
-    ...vault.entries.flatMap((entry) => lineOfEntry(entry, names) ?? []),
+    ...entries.flatMap((entry) => lineOfEntry(entry, names) ?? []),
     ...servers.map((entry) =>
-      lineOfServer(entry, names, standingPermissions, hostDigests.get(entry.id)?.digest)
+      lineOfServer(entry, names, bots, standingPermissions, hostDigests.get(entry.id)?.digest)
     )
   ]
   const statuses = await states.statusOf(lines.map(({ tool }) => tool))
   const rows = lines.map((line, index) => rowOf(line, statuses[index]!))
-  const all = [...(await waitingRows(runtime, names)), ...rows.sort((a, b) => a.name.localeCompare(b.name))]
-  return all.map((row) => ({ ...row, where: scrubDirectToolText(row.where, secrets), name: scrubDirectToolText(row.name, secrets) }))
+  const waiting = await orUnread('requests', waitingRows(runtime, names), [])
+  const clean = (text: string): string => scrubDirectToolText(text, secrets)
+  return {
+    tools: [...waiting, ...rows.sort((a, b) => a.name.localeCompare(b.name))].map((row) => ({
+      ...row,
+      where: clean(row.where),
+      name: clean(row.name),
+      howToUse: row.howToUse && clean(row.howToUse)
+    })),
+    unread
+  }
+}
+
+/** All of them, or an error: whoever counts them must not take a missing store for an empty one. */
+export async function listCompanyTools(
+  ...args: Parameters<typeof readCompanyTools>
+): Promise<PelagoCompanyToolRow[]> {
+  const { tools, unread } = await readCompanyTools(...args)
+  if (unread.length > 0) {
+    throw new Error(`Some tools could not be read: ${unread.join(', ')}.`)
+  }
+  return tools
 }

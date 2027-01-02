@@ -31,6 +31,7 @@ import {
 import { addMcpServers } from '../../../mcp-servers/mcp-host-list-add'
 import { withMcpAgentProblems } from '../../../mcp-servers/mcp-agent-problems'
 import { mcpServerConnection } from '../../../mcp-servers/mcp-server-connection'
+import { noteServersRegisteredByOwner } from '../../../bots/pelago-company-tools/pelago-company-tool-registered'
 import { removeHostToolServer } from '../../../bots/pelago-company-tools/pelago-company-tool-rollback'
 import { defineMethod } from '../core'
 import { mcpServersOfPaste } from '../../../mcp-servers/mcp-server-paste'
@@ -83,6 +84,7 @@ export const MCP_SERVER_METHODS = [
             signal: context.signal,
             workspaces: params.workspaces
           })
+          noteServersRegisteredByOwner(servers)
           return { ...changed(servers[0]), servers }
         },
         'written'

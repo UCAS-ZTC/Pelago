@@ -168,6 +168,7 @@ export type ZtcSharedHubTab =
   | 'vault'
   | 'defaults'
   | 'models'
+  | 'approvals'
 export type ZtcIntegrationsSubTab = 'mcp' | 'providers' | 'im-bridge' | 'a2a'
 
 export type UISliceCore = {

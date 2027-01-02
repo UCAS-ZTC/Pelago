@@ -8,8 +8,8 @@
 ; #10138/#23225: electron-builder’s APP_ASSOCIATE overwrites the extension’s default without backup,
 ; and APP_UNASSOCIATE never restores it. Register only additive ProgID/OpenWithProgids/SupportedTypes
 ; entries; never write the extension’s default handler. Sync extensions with isOsOpenedDocumentName().
-!define MARKDOWN_PROGID "Orca.Markdown"
-!define TABULAR_PROGID "Orca.Tabular"
+!define /ifndef MARKDOWN_PROGID "Orca.Markdown"
+!define /ifndef TABULAR_PROGID "Orca.Tabular"
 
 !macro ORCA_REGISTER_DOCUMENT_OPEN_WITH EXT PROGID
   WriteRegNone SHELL_CONTEXT "Software\Classes\${EXT}\OpenWithProgids" "${PROGID}"
@@ -29,7 +29,7 @@
 !macroend
 
 ; keepShortcuts leaves the first install's .lnk untouched on update. If the shell resolved it while the
-; old uninstaller had moved Orca.exe to $PLUGINSDIR\old-install, link tracking retargeted it there.
+; old uninstaller had moved the program to $PLUGINSDIR\old-install, link tracking retargeted it there.
 ; Rewrite only a shortcut whose stored target is that moved copy, with the same args and AUMI as
 ; electron-builder's addStartMenuLink/addDesktopLink, so pins, taskbar grouping and any user
 ; customization (args, icon, hotkey, working dir) on a healthy shortcut are kept.
@@ -175,6 +175,9 @@
   !ifmacrodef PELAGO_POST_INSTALL_VERIFY
     !insertmacro PELAGO_POST_INSTALL_VERIFY
   !endif
+  !ifmacrodef PELAGO_FORGET_FORMER_INSTALL
+    !insertmacro PELAGO_FORGET_FORMER_INSTALL
+  !endif
   !insertmacro ORCA_REGISTER_DOCUMENT_PROGID "${MARKDOWN_PROGID}" "Markdown Document"
   !insertmacro ORCA_REGISTER_DOCUMENT_PROGID "${TABULAR_PROGID}" "Tabular Document"
   !insertmacro ORCA_REGISTER_DOCUMENT_OPEN_WITH ".md" "${MARKDOWN_PROGID}"
@@ -223,8 +226,20 @@
     ${endIf}
     nsExec::Exec 'taskkill /F /IM "${APP_EXECUTABLE_FILENAME}" $2'
     Pop $0
-    nsExec::Exec 'taskkill /F /IM "orca-terminal-daemon.exe" $2'
-    Pop $0
+    ; These run from a folder that another Orca of this user shares, under names it uses too.
+    !insertmacro ORCA_OTHER_INSTALL_STATE $1
+    ${if} $1 == "none"
+      nsExec::Exec 'taskkill /F /IM "orca-terminal-daemon.exe" $2'
+      Pop $0
+      ${if} $installMode == "all"
+        SetShellVarContext current
+      ${endIf}
+      !insertmacro ORCA_END_PROCESSES_UNDER "$LOCALAPPDATA\Orca\daemon-host"
+      !insertmacro ORCA_END_PROCESSES_UNDER "$LOCALAPPDATA\Orca\daemon-host-profiles"
+      ${if} $installMode == "all"
+        SetShellVarContext all
+      ${endIf}
+    ${endIf}
     ; WSL hosts: the detached wsl.exe holders and each host's server keep their distros running. Orca
     ; ends only the holders its profile recorded, each checked by pid, start time and command line.
     ; The last install for this user also stops each recorded host's server in a running distro: the
@@ -304,6 +319,17 @@
     ; Remove document ProgIDs/OpenWithProgids only on real uninstall so a failed update preserves them.
     DeleteRegKey SHELL_CONTEXT "Software\Classes\${MARKDOWN_PROGID}"
     DeleteRegKey SHELL_CONTEXT "Software\Classes\${TABULAR_PROGID}"
+    !ifdef PELAGO_FORMER_EXE
+      ; Kept by pelago-former-install.nsh for a user who had made it the default program.
+      ReadRegStr $1 HKCU "Software\Classes\Orca.Markdown\shell\open\command" ""
+      ${if} $1 == '"$INSTDIR\${APP_EXECUTABLE_FILENAME}" "%1"'
+        DeleteRegKey HKCU "Software\Classes\Orca.Markdown"
+      ${endIf}
+      ReadRegStr $1 HKCU "Software\Classes\Orca.Tabular\shell\open\command" ""
+      ${if} $1 == '"$INSTDIR\${APP_EXECUTABLE_FILENAME}" "%1"'
+        DeleteRegKey HKCU "Software\Classes\Orca.Tabular"
+      ${endIf}
+    !endif
     !insertmacro ORCA_UNREGISTER_DOCUMENT_OPEN_WITH ".md" "${MARKDOWN_PROGID}"
     !insertmacro ORCA_UNREGISTER_DOCUMENT_OPEN_WITH ".markdown" "${MARKDOWN_PROGID}"
     !insertmacro ORCA_UNREGISTER_DOCUMENT_OPEN_WITH ".mdx" "${MARKDOWN_PROGID}"

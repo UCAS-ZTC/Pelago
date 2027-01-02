@@ -39,9 +39,12 @@ import {
   readZtcSharedDefaults,
   writeZtcSharedDefaults
 } from '../../../bots/ztc-shared/ztc-shared-defaults-and-skills'
+import { defaultsPatchRightsOfEmployee } from '../../../bots/ztc-shared/ztc-shared-defaults-rights'
 import { defineMethod } from '../core'
 import { assertHostDesktopOwner } from './bots-caller-gates'
+import { PELAGO_SHARED_SKILLS_METHODS } from './pelago-shared-skills-methods'
 import { ZTC_BOTS_SHARED_MEMORY_METHODS } from './ztc-bots-shared-memory'
+import { sharedHubPreview } from './ztc-bots-shared-preview'
 import { ZTC_BOTS_SHARED_TOPIC_METHODS } from './ztc-bots-shared-topics'
 
 const sharedDefaultsQueues = new Map<string, Promise<void>>()
@@ -74,10 +77,11 @@ export const ZTC_BOTS_SHARED_METHODS = [
         defaults,
         memoryProvenance,
         memoryProvenanceByFact,
-        sharedSkills: sharedSkills.map(({ name, description, folder }) => ({
+        sharedSkills: sharedSkills.map(({ name, description, folder, entry }) => ({
           name,
           description,
-          folder
+          folder,
+          entry
         }))
       }
     }
@@ -102,11 +106,16 @@ export const ZTC_BOTS_SHARED_METHODS = [
         }
         const gate = await authorizePelagoGovernance(context, params, {
           action: 'shared_defaults.set',
-          touchesPrivilegePolicy
+          ...(resolved.isAgent
+            ? defaultsPatchRightsOfEmployee(before, params.defaults)
+            : { touchesPrivilegePolicy })
         })
         const staged = buildSharedDefaultsStagedPayload(before, params.defaults)
         if (gate.actorKind === 'bot') {
           await assertNoSecretsInStagedWrite(staged.diff.afterContent, '_shared/defaults.json')
+        }
+        if (params.dryRun) {
+          return { defaults: before, ...(await sharedHubPreview(gate, staged.diff)) }
         }
         if (gate.verdict === 'propose') {
           const proposal = await context.runtime.pelagoOrg.createProposal({
@@ -173,7 +182,7 @@ export const ZTC_BOTS_SHARED_METHODS = [
       if (gate.actorKind === 'bot') {
         await assertNoSecretsInStagedWrite(params.text, '_shared/SOUL.md')
       }
-      if (gate.verdict === 'propose') {
+      if (gate.verdict === 'propose' || params.dryRun) {
         if (
           params.expectedSignature !== undefined &&
           params.expectedSignature !== before.soulSignature
@@ -186,6 +195,12 @@ export const ZTC_BOTS_SHARED_METHODS = [
           }
         }
         const staged = buildSharedSoulStagedPayload(before.soul, params.text)
+        if (params.dryRun || gate.verdict !== 'propose') {
+          return {
+            soulSignature: before.soulSignature,
+            ...(await sharedHubPreview(gate, staged.diff))
+          }
+        }
         const proposal = await context.runtime.pelagoOrg.createProposal({
           actorBotId: gate.actorBot.id,
           actorBotName: gate.actorBot.name,
@@ -268,5 +283,6 @@ export const ZTC_BOTS_SHARED_METHODS = [
       return getCombatMemoryConsolidationStatus()
     }
   }),
-  ...ZTC_BOTS_SHARED_TOPIC_METHODS
+  ...ZTC_BOTS_SHARED_TOPIC_METHODS,
+  ...PELAGO_SHARED_SKILLS_METHODS
 ] as const

@@ -8,6 +8,7 @@ import { printResult } from '../output/command-result-output'
 import { RuntimeClientError } from '../runtime/connection/types'
 import { callBots, findBot } from './bot'
 import { pelagoCliBotCaller } from './pelago-governance'
+import { formatDepartmentMatches, searchDepartmentMemories } from './pelago-shared-memory-search-cli'
 import { formatLocalTime } from '../output/local-time'
 
 export const ZTC_BOT_SHARED_MEMORY_HANDLERS: Record<string, CommandHandler> = {
@@ -75,12 +76,14 @@ export const ZTC_BOT_SHARED_MEMORY_HANDLERS: Record<string, CommandHandler> = {
     const botId = selector ? (await findBot(client, selector)).id : undefined
     const result = await callBots<{
       forgot: boolean
+      fact?: string
       pendingApproval?: boolean
       proposal?: { proposalId: string }
     }>(client, 'bots.shared.memory.forget', {
       ...pelagoCliBotCaller(),
       ...(botId ? { botId } : {}),
-      fact
+      fact,
+      allowPart: true
     })
     if (!result.result.pendingApproval && !result.result.forgot) {
       throw new RuntimeClientError(
@@ -91,7 +94,7 @@ export const ZTC_BOT_SHARED_MEMORY_HANDLERS: Record<string, CommandHandler> = {
     printResult(result, json, (value) =>
       value.pendingApproval
         ? `Queued shared memory removal for owner approval (${value.proposal?.proposalId ?? 'pending'}).`
-        : 'Forgot from shared memory.'
+        : `Forgot from shared memory${value.fact ? `: ${value.fact}` : '.'}`
     )
   },
   'bot shared-memory search': async ({ flags, client, json }) => {
@@ -104,6 +107,16 @@ export const ZTC_BOT_SHARED_MEMORY_HANDLERS: Record<string, CommandHandler> = {
       'bots.shared.memory.search',
       { query }
     )
+    if (flags.has('departments')) {
+      const departments = await searchDepartmentMemories(client, query)
+      printResult({ ...result, result: { ...result.result, departments } }, json, (value) =>
+        [
+          ...value.matches.map((item) => `[${item.file}] ${item.line}`),
+          formatDepartmentMatches(value.departments)
+        ].join('\n')
+      )
+      return
+    }
     printResult(result, json, (value) =>
       value.matches.length === 0
         ? 'No shared memory matches found.'

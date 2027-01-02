@@ -116,7 +116,7 @@ describe('[R1-50] Org Chart clickable empty Chief slot & responsive top-bar labe
     expect(props.onAppointChief).toHaveBeenCalledWith('bot-alice')
   })
 
-  it('keeps the Terminology and Approval settings labels visible at 840px top-bar width', () => {
+  it('keeps the Terminology and Channel replies labels visible at 840px top-bar width', () => {
     const startEl = document.createElement('div')
     const endEl = document.createElement('div')
     document.body.append(startEl, endEl)
@@ -130,20 +130,23 @@ describe('[R1-50] Org Chart clickable empty Chief slot & responsive top-bar labe
         viewMode="pyramid"
         policyBadgeText="Supervised"
         timeoutMinutes={15}
+        target={{ kind: 'local' }}
         chiefGroupTriage
         terms={terms}
-        policyExpanded={false}
         loading={false}
         onViewModeChange={vi.fn()}
         onOpenTerms={vi.fn()}
-        onTogglePolicy={vi.fn()}
+        onSettingSaved={vi.fn(async () => {})}
         onCreateDept={vi.fn()}
         onRefresh={vi.fn()}
       />
     )
 
     expect(endEl.textContent).toContain('Terminology')
-    expect(endEl.textContent).toContain('Approval settings')
+    expect(endEl.textContent).toContain('Channel replies')
+    expect(endEl.textContent).not.toContain('Approval')
+    // Only a browser, which has no page "Advanced", keeps the backup here.
+    expect(endEl.querySelector('[aria-label="Company Snapshot"]')).toBeNull()
     expect(endEl.textContent).toContain('New Department')
     topBarSlotsMock.startEl = null
     topBarSlotsMock.endEl = null

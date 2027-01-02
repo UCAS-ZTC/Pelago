@@ -67,7 +67,14 @@ function tasks(count: number, assigneeBotId: string, status: PelagoDelegationSta
     const end = at + minutes * MINUTE
     store().updateDelegation(
       delegationId,
-      { status, ...(status === 'accepted' ? { settledAt: end } : {}) },
+      status === 'accepted'
+        ? {
+            status,
+            // Looked at a day after it was handed in, which is no time of work.
+            settledAt: end + 1_440 * MINUTE,
+            resultJson: JSON.stringify({ stoodBefore: { status: 'submitted', at: end } })
+          }
+        : { status },
       end
     )
   }

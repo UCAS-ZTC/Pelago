@@ -206,7 +206,7 @@ export function PelagoSidebarBotRow({
           {onInspect ? (
             <DropdownMenuItem onSelect={onInspect}>
               <SlidersHorizontal className="size-3.5" aria-hidden />
-              <span>{t('pelago.sidebar.manageEmployee', 'Manage profile & avatar…')}</span>
+              <span>{t('pelago.sidebar.manageEmployee', 'Employee settings…')}</span>
             </DropdownMenuItem>
           ) : null}
           {onTogglePause ? (

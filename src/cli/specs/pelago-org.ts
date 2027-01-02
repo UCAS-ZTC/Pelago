@@ -1,40 +1,11 @@
-// CLI command specs for Pelago governance (shared-soul, shared-defaults, org, configure) and delegations.
+// CLI command specs for Pelago governance (org, configure) and delegations.
 import { CLI_GLOBAL_FLAGS as GLOBAL_FLAGS } from '../../shared/cli/cli-argument-boundary'
 import type { CommandSpec } from '../discovery/command-spec'
 import { PELAGO_ORG_QUESTION_SPECS } from './pelago-org-questions'
+import { PELAGO_SHARED_SETTINGS_COMMAND_SPECS } from './pelago-shared-settings'
 
 export const PELAGO_ORG_COMMAND_SPECS: CommandSpec[] = [
-  {
-    path: ['bot', 'shared-soul', 'get'],
-    summary: 'Read global shared instructions (bots/_shared/SOUL.md)',
-    usage: 'pelago bot shared-soul get [--json]',
-    allowedFlags: [...GLOBAL_FLAGS]
-  },
-  {
-    path: ['bot', 'shared-soul', 'set'],
-    summary: 'Update or append to global shared instructions (bots/_shared/SOUL.md)',
-    usage:
-      'pelago bot shared-soul set (--text <md> | --text-file <path> | --append <md>) [--reason <why>] [--json]',
-    allowedFlags: [...GLOBAL_FLAGS, 'text', 'text-file', 'append', 'reason']
-  },
-  {
-    path: ['bot', 'shared-defaults', 'get'],
-    summary: 'Read global new-bot default settings (bots/_shared/defaults.json)',
-    usage: 'pelago bot shared-defaults get [--json]',
-    allowedFlags: [...GLOBAL_FLAGS]
-  },
-  {
-    path: ['bot', 'shared-defaults', 'set'],
-    summary: 'Update global shared bot defaults',
-    usage:
-      'pelago bot shared-defaults set [--agent <agent|none>] [--permission-mode <mode|none>] [--inherit-soul true|false] [--inherit-memory true|false] [--inherit-skills true|false] [--team-roster true|false] [--host-mcp true|false] [--google true|false] [--web-access true|false] [--link-all-projects true|false] [--delegation-timeout <1..1440>] [--chief-group-triage true|false] [--digest-mode ai|zero_token] [--daily-digest true|false] [--daily-digest-time <HH:MM>] [--weekly-digest true|false] [--weekly-digest-day <0..6>] [--weekly-digest-time <HH:MM>] [--reason <why>] [--json]',
-    allowedFlags: [
-      ...GLOBAL_FLAGS, 'agent', 'permission-mode', 'inherit-soul', 'inherit-memory',
-      'inherit-skills', 'team-roster', 'host-mcp', 'google', 'web-access', 'link-all-projects',
-      'delegation-timeout', 'chief-group-triage', 'digest-mode', 'daily-digest',
-      'daily-digest-time', 'weekly-digest', 'weekly-digest-day', 'weekly-digest-time', 'reason'
-    ]
-  },
+  ...PELAGO_SHARED_SETTINGS_COMMAND_SPECS,
   {
     path: ['bot', 'org', 'tree'],
     summary: 'Show the Pelago hierarchical organization tree and governance policy',

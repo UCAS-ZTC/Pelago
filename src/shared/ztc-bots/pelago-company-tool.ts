@@ -50,17 +50,21 @@ export type PelagoComputer = z.infer<typeof PelagoComputerSchema>
 /** Text in which a code stands where the password or key belongs, as in "Bearer k3f9a2b7". */
 const textWithCodes = () => line(2_000)
 
+const forWhom = () =>
+  z.discriminatedUnion('who', [
+    z.strictObject({ who: z.literal('everyone') }),
+    z.strictObject({ who: z.literal('departments'), departmentIds: z.array(line(64)).min(1).max(50) }),
+    z.strictObject({ who: z.literal('employees'), employeeIds: z.array(line(64)).min(1).max(100) })
+  ])
+const howToUse = () => z.string().trim().max(1_000)
+
 const common = () => ({
   /** Set to change a tool that exists. */
   id: line(64).optional(),
   name: line(80),
   /** What employees read: what it is for, how to call it, what to mind. */
-  howToUse: z.string().trim().max(1_000).optional(),
-  forWhom: z.discriminatedUnion('who', [
-    z.strictObject({ who: z.literal('everyone') }),
-    z.strictObject({ who: z.literal('departments'), departmentIds: z.array(line(64)).min(1).max(50) }),
-    z.strictObject({ who: z.literal('employees'), employeeIds: z.array(line(64)).min(1).max(100) })
-  ])
+  howToUse: howToUse().optional(),
+  forWhom: forWhom()
 })
 
 export const PelagoCompanyToolDraftSchema = lazyZodSchema(() =>
@@ -123,6 +127,7 @@ export const PELAGO_KEEP_SECRETS_METHOD = 'bots.vault.keepSecrets'
 export const PELAGO_DROP_KEPT_SECRETS_METHOD = 'bots.vault.dropKeptSecrets'
 export const PELAGO_COMPANY_TOOL_SAVE_METHOD = 'bots.companyTool.save'
 export const PELAGO_COMPANY_TOOL_TRY_METHOD = 'bots.companyTool.try'
+export const PELAGO_COMPANY_TOOL_SET_FACTS_METHOD = 'bots.companyTool.setFacts'
 
 export const PelagoKeepSecretsParams = lazyZodSchema(() =>
   z.strictObject({
@@ -149,6 +154,18 @@ export const PelagoCompanyToolSaveParams = lazyZodSchema(() =>
 export const PelagoCompanyToolTryParams = lazyZodSchema(() =>
   z.strictObject({ id: line(64), kind: z.enum(PELAGO_COMPANY_TOOL_KINDS) })
 )
+
+/** What employees see of a tool server, changed by itself: its address, keys and sign-in stay as they are. */
+export const PelagoCompanyToolSetFactsParams = lazyZodSchema(() =>
+  z.strictObject({
+    id: line(64),
+    title: line(80).optional(),
+    forWhom: forWhom().optional(),
+    /** An empty text takes it away. */
+    howToUse: howToUse().optional()
+  })
+)
+export type PelagoCompanyToolFacts = z.infer<typeof PelagoCompanyToolSetFactsParams>
 
 /** Where a tool stands, for the owner's table. */
 export const PELAGO_COMPANY_TOOL_STATES = [
@@ -190,6 +207,15 @@ export const PELAGO_COMPANY_TOOL_PROBLEMS = [
 ] as const
 export type PelagoCompanyToolProblem = (typeof PELAGO_COMPANY_TOOL_PROBLEMS)[number]
 
+export type PelagoCompanyToolLimits = {
+  /** AI programs it is switched off for. */
+  programs: string[]
+  /** It is switched off in some projects. */
+  isOffInProjects: boolean
+  /** Employees it is switched off for. */
+  employees: string[]
+}
+
 /** One line of the table: all kinds together, whichever way they came in. Holds no secret. */
 export type PelagoCompanyToolRow = {
   /** Of the tool; of the request while it waits for the owner. */
@@ -204,18 +230,34 @@ export type PelagoCompanyToolRow = {
   detail: string | null
   /** When the state was last found out, by a try or by a use. */
   checkedAt: number | null
-  forWhom: { who: 'everyone' | 'nobody' } | { who: 'departments' | 'employees'; names: string[] }
-  /** The employee who registered it; null: the owner. */
+  /** `ids` and `names` in the same order. */
+  forWhom: { who: 'everyone' | 'nobody' } | { who: 'departments' | 'employees'; ids: string[]; names: string[] }
+  /** The employee who registered it; null: the owner, where `registered` is known. */
   addedBy: { botId: string; name: string } | null
   addedAt: number | null
+  /** Unknown for what came in before it was noted down, or by another way than Pelago's own windows. */
+  registered: 'known' | 'unknown'
+  /** The plugin it belongs to, which alone changes it. */
+  plugin: { name: string } | null
+  /** What employees read; null: nothing. */
+  howToUse: string | null
+  /** What keeps a tool server from some of those it is for. */
+  limited: PelagoCompanyToolLimits | null
   asksFirst: boolean
   lastUse: { at: number; employee: string; ok: boolean } | null
   /** Uses in the last seven days. */
   recentUses: number
   /** The open sheet, while it waits for the owner. */
   proposalId: string | null
+  /** The saved tool that the open sheet changes; it stands in the table too. */
+  changesToolId: string | null
 }
 
 export const PELAGO_COMPANY_TOOL_LIST_METHOD = 'bots.companyTool.list'
 export const PelagoCompanyToolListParams = lazyZodSchema(() => z.strictObject({}))
-export type PelagoCompanyToolListResult = { tools: PelagoCompanyToolRow[] }
+/** A store that could not be read: its tools are missing from the answer. */
+export type PelagoCompanyToolSource = 'vault' | 'tool_servers' | 'requests'
+export type PelagoCompanyToolListResult = {
+  tools: PelagoCompanyToolRow[]
+  unread: PelagoCompanyToolSource[]
+}

@@ -71,6 +71,7 @@ describe('Pelago localDesktopOwnerOnly fail-closed gate (Security C1)', () => {
       'bots.vault.dropKeptSecrets': { refs: ['k3f9a2b7'] },
       'bots.companyTool.list': {},
       'bots.companyTool.save': { draft: {} },
+      'bots.companyTool.setFacts': { id: 'v_1', title: 'x' },
       'bots.companyTool.try': { id: 'v_1', kind: 'computer' }
     }
     expect(PELAGO_COMPANY_TOOL_METHODS.map(({ name }) => name).toSorted()).toEqual(Object.keys(params).toSorted())

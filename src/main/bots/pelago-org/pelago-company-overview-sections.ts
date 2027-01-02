@@ -19,6 +19,12 @@ import {
   fillOverviewCopy,
   formatOverviewDuration
 } from './pelago-company-overview-copy'
+import {
+  pipelineRunCommand,
+  questionAnswerCommand,
+  readGatePipelineId,
+  workflowPlanCommand
+} from './pelago-company-overview-commands'
 import { cleanText } from './pelago-operating-digest-context'
 import type {
   OverviewApprovalItem,
@@ -32,6 +38,8 @@ export const OVERVIEW_MAX_EXAMPLES = 5
 const FAILED_DELEGATION_WINDOW_MS = 7 * 24 * 60 * 60 * 1000
 
 export type OverviewScopeFilter = {
+  /** Who reads the overview and would run its commands. */
+  callerBotId: string
   isCompanyWide: boolean
   subordinateIds: ReadonlySet<string>
   subordinateNames: ReadonlySet<string>
@@ -68,21 +76,6 @@ export function pipelineInOverviewScope(
   if (initiatedByBotId && scope.subordinateIds.has(initiatedByBotId)) { return true }
   const ownerId = pipelinesById.get(pipelineId)?.ownerBotId
   return Boolean(ownerId && scope.subordinateIds.has(ownerId))
-}
-
-function readGatePipelineId(payloadJson: string): string | null {
-  try {
-    const parsed = JSON.parse(payloadJson) as unknown
-    if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
-      const id = (parsed as { pipelineId?: unknown }).pipelineId
-      if (typeof id === 'string' && id.trim()) {
-        return id.trim()
-      }
-    }
-  } catch {
-    // Ignore malformed payload JSON and fall back to run lookup.
-  }
-  return null
 }
 
 export function buildApprovalsSection(input: {
@@ -132,7 +125,7 @@ export function buildApprovalsSection(input: {
       who: overviewSafeText(actorDisplay, scope, 40),
       what: overviewSafeText(proposal.summary || proposal.action, scope, 100),
       createdAt: proposal.createdAt,
-      ...(isGate ? { command: `pelago bot pipeline status ${proposal.targetId}` } : {})
+      ...(isGate ? { command: pipelineRunCommand(matchedRun, 'needs_owner', scope) } : {})
     })
   }
 
@@ -162,7 +155,7 @@ export function buildApprovalsSection(input: {
       who: overviewSafeText(overviewNameOf(draft.createdByBotId, scope), scope, 40),
       what: overviewSafeText(what, scope, 100),
       createdAt: draft.updatedAt,
-      command: `pelago bot pipeline show ${draft.pipelineId}`
+      ...workflowPlanCommand(draft, scope)
     })
   }
 
@@ -190,7 +183,7 @@ export function buildApprovalsSection(input: {
       ),
       what: overviewSafeText(run.pipelineName, scope, 100),
       createdAt: run.updatedAt,
-      command: `pelago bot pipeline status ${run.runId}`
+      command: pipelineRunCommand(run, 'needs_owner', scope)
     })
   }
 
@@ -203,7 +196,7 @@ export function buildApprovalsSection(input: {
       who: overviewSafeText(overviewNameOf(q.askerBotId, scope), scope, 40),
       what: overviewSafeText(q.questionText, scope, 100),
       createdAt: q.createdAt,
-      command: `pelago bot delegation answer ${q.questionId} --text "..."`
+      ...questionAnswerCommand(q, scope)
     })
   }
 

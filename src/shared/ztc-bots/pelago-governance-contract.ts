@@ -35,6 +35,7 @@ export const PELAGO_GOVERNANCE_ACTIONS = [
   'shared_defaults.set',
   'shared_memory.edit',
   'shared_memory.undo',
+  'shared_skill.edit',
   'event_rule.upsert',
   'event_rule.toggle',
   'event_rule.delete',

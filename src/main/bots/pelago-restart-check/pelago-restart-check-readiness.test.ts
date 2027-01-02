@@ -615,6 +615,19 @@ describe('Zero-false-positive guards B2 through B9', () => {
     expect(brokenRes.findings).toHaveLength(1)
     expect(brokenRes.findings[0]!.kind).toBe('company_tool_google_disconnected')
     expect(brokenRes.findings[0]!.actionTarget).toEqual({ kind: 'company_tools', subTab: 'providers' })
+
+    // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the check reads only these members.
+    const staff = [
+      { id: 'b-off', name: 'Off', hostId: 'local', google: false },
+      { id: 'b-other', name: 'Other', hostId: 'local', google: true, googleAccounts: ['a@example.com'] },
+      { id: 'b-user', name: 'User', hostId: 'local', google: true, googleAccounts: ['b@example.com'] }
+    ] as unknown as Bot[]
+    const forUser = await collectCompanyToolFindings(
+      { bots: staff, now: NOW },
+      { ...baseDeps, listGoogleAccounts: async () => disconnectedAccounts },
+      new AbortController().signal
+    )
+    expect(forUser.findings[0]!.actionTarget).toEqual({ kind: 'employee_settings', botId: 'b-user', place: 'connectors' })
   })
 
   it('does not call a remote tool broken because it cannot be reached, as on a computer that is offline', async () => {
@@ -638,7 +651,9 @@ describe('Zero-false-positive guards B2 through B9', () => {
       )
     const offline = await check('failed')
     expect(offline.findings).toEqual([])
-    expect(offline.uncheckedParts).toEqual([{ source: 'company_tools', reason: 'read_failed' }])
+    expect(offline.uncheckedParts).toEqual([
+      { source: 'company_tools', reason: 'read_failed', items: [{ kind: 'tool', name: 'Notes', reason: 'unreachable' }] }
+    ])
     expect((await check('failed', 'unreachable')).findings).toEqual([])
     expect((await check('sign-in')).findings).toHaveLength(1)
   })

@@ -114,20 +114,21 @@ export async function attachToPelago({ port, shotsDir, timeoutMs = 60_000 }) {
 }
 
 /** Starts the installed app the way a shortcut does, with only a debugging port added. */
-export async function startPelago({ exePath, port, shotsDir, logFile }) {
+export async function startPelago({ exePath, port, shotsDir, logFile, appArguments = [] }) {
   const env = Object.fromEntries(
     // The test job's own settings must not change how the app starts.
     Object.entries(process.env).filter(([name]) => !/^(ORCA_|PELAGO_|ZTC_|ELECTRON_|NODE_OPTIONS)/.test(name))
   )
   const child = spawn(
     exePath,
-    [`--remote-debugging-port=${port}`, '--enable-logging=file', `--log-file=${logFile}`],
+    [`--remote-debugging-port=${port}`, '--enable-logging=file', `--log-file=${logFile}`, ...appArguments],
     { cwd: path.dirname(exePath), env, detached: true, stdio: 'ignore' }
   )
   child.unref()
   const app = await attachToPelago({ port, shotsDir, timeoutMs: 120_000 })
   return {
     ...app,
+    pid: child.pid,
     /** Quits as the menu does, so that everything is saved, and waits until the app is gone. */
     async quit() {
       const { webSocketDebuggerUrl } = await getJson(port, 'version')

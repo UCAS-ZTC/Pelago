@@ -11,8 +11,7 @@ const mocks = vi.hoisted(() => ({
   bots: [] as Bot[],
   openBotHome: vi.fn((_bot?: Bot) => true),
   botItemPaneCalls: [] as { botId: string; uid: string }[],
-  groupItemsPanelCalls: [] as { groupId: string }[],
-  settingsSheetBotIds: [] as { botId: string; page: string | null }[]
+  groupItemsPanelCalls: [] as { groupId: string }[]
 }))
 
 vi.mock('sonner', () => ({
@@ -109,46 +108,10 @@ vi.mock('./PelagoDepartmentSecondaryTabs', () => ({
   PelagoDepartmentWorkspaceTab: () => <div data-testid="dept-workspace-tab" />
 }))
 
-vi.mock('@/components/bots/settings-view/BotSettingsView', () => ({
-  BotSettingsView: ({
-    bot,
-    host,
-    sheetControlRef,
-    onExit,
-    onDeleted
-  }: {
-    bot: Bot
-    host: string
-    sheetControlRef?: React.MutableRefObject<{
-      askLeave: () => Promise<boolean>
-      handleEscape: (target?: EventTarget | null) => Promise<void>
-    } | null>
-    onExit: () => void
-    onDeleted: () => void
-  }) => {
-    const place = readBotSettingsPlace(host as 'panel' | 'page' | 'sheet')
-    mocks.settingsSheetBotIds.push({ botId: bot.id, page: place?.page ?? null })
-    if (sheetControlRef) {
-      sheetControlRef.current = {
-        askLeave: async () => true,
-        handleEscape: async () => {
-          const cur = readBotSettingsPlace(host as 'panel' | 'page' | 'sheet')
-          if (cur?.page) {
-            setBotSettingsPlace(host as 'panel' | 'page' | 'sheet', { botId: bot.id, page: null })
-          } else {
-            onExit()
-          }
-        }
-      }
-    }
-    return (
-      <div data-testid="mock-bot-settings-view" data-host={host} data-page={place?.page ?? 'root'}>
-        <span>{`Settings for ${bot.name} (${place?.page ?? 'root'})`}</span>
-        <button type="button" onClick={onDeleted}>
-          Delete Bot
-        </button>
-      </div>
-    )
+vi.mock('@/components/employee-settings/EmployeeSettings', () => ({
+  EmployeeSettings: ({ bot, host }: { bot: Bot; host: 'page' | 'sheet' }) => {
+    const page = readBotSettingsPlace(host)?.page ?? 'root'
+    return <div data-testid="mock-employee-settings" data-host={host} data-page={page}>{bot.name}</div>
   }
 }))
 
@@ -193,10 +156,8 @@ beforeEach(() => {
   mocks.bots = [mia]
   mocks.botItemPaneCalls = []
   mocks.groupItemsPanelCalls = []
-  mocks.settingsSheetBotIds = []
   useAppStore.setState(initialStore, true)
   setPelagoDrawerOverride('closed')
-  setBotSettingsPlace('panel', null)
   setBotSettingsPlace('sheet', null)
   setBotSettingsPlace('page', null)
 })
@@ -204,7 +165,6 @@ beforeEach(() => {
 afterEach(() => {
   cleanup()
   setPelagoDrawerOverride('auto')
-  setBotSettingsPlace('panel', null)
   setBotSettingsPlace('sheet', null)
   setBotSettingsPlace('page', null)
   useAppStore.setState(initialStore, true)
@@ -302,7 +262,7 @@ describe('Company Desk bot and group dead-click fixes (Y27, Y29, Y31, Y33)', () 
     expect(screen.getByTestId('drawer-override').textContent).toBe('open')
   })
 
-  it('routes openBotSettings(botId, place) to a live mounted BotSettingsView sheet when PelagoShellDialogs is mounted (Y33)', async () => {
+  it('routes openBotSettings(botId, place) to a live mounted employee settings drawer when PelagoShellDialogs is mounted (Y33)', async () => {
     render(
       <TooltipProvider>
         <PelagoShellDialogs
@@ -320,7 +280,7 @@ describe('Company Desk bot and group dead-click fixes (Y27, Y29, Y31, Y33)', () 
     })
 
     await waitFor(() => {
-      const view = screen.getByTestId('mock-bot-settings-view')
+      const view = screen.getByTestId('mock-employee-settings')
       expect(view.getAttribute('data-host')).toBe('sheet')
       expect(view.getAttribute('data-page')).toBe('tools')
     })

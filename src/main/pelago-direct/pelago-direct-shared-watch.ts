@@ -5,6 +5,7 @@ import type { Dirent } from 'node:fs'
 import { lstat, readdir, readFile } from 'node:fs/promises'
 import { basename, join } from 'node:path'
 import { forEachWithConcurrency } from '../../shared/concurrency/map-with-concurrency'
+import { createReadOnce } from '../bots/pelago-org/pelago-shared-file-content-before'
 import { windowsFsPath } from '../wsl/filesystem/wsl-unc-drive-fs-path'
 import { inspectCommandScripts } from './pelago-direct-script-inspect'
 import {
@@ -15,11 +16,11 @@ import {
 } from './pelago-direct-shared-file-guard'
 import { MAX_SAVED, MAX_SAVED_BYTES } from './pelago-direct-shared-folder-listing'
 import { saveSharedFile, type SharedFileBefore } from './pelago-direct-shared-shell-gate'
+import { isTimeInDoubt, makerBefore, type MakerBefore } from './pelago-direct-shared-watch-maker'
 import type { DirectToolDispatchContext } from './pelago-direct-tool-dispatch-helpers'
 
-type Noted = { path: string; stamp: string; size: number; changedAt: number; bornAt: number }
-/** Whose it was before the command, and a free name beside it. */
-type Saved = SharedFileBefore & { isOwn: boolean; author?: string | null; freeName?: string }
+type Noted = { path: string; stamp: string; size: number; changedAt: number; bornAt: number; modifiedAt: number }
+type Saved = SharedFileBefore & { isNamed: boolean; modifiedAt: number }
 export type SharedWatch = {
   since: number
   noted: ReadonlyMap<string, Noted>
@@ -71,7 +72,8 @@ async function noteFolders(
           stamp: `${info.size}:${info.mtimeMs}`,
           size: info.size,
           changedAt: Math.max(info.mtimeMs, info.ctimeMs),
-          bornAt: info.birthtimeMs
+          bornAt: info.birthtimeMs,
+          modifiedAt: info.mtimeMs
         })
       }
     })
@@ -128,26 +130,15 @@ export async function watchSharedFolders(
   const reach = `${cwd ?? ''}\n${text}`.toLowerCase()
   const isFolderNamed = folders.some((folder) => reach.includes(basename(folder).toLowerCase()))
   const isNamed = ({ path }: Noted): boolean => text.includes(basename(path).toLowerCase())
-  const inspect = bindSharedFileWriteInspector(ctx.pelagoDirectCollab?.executionGovernance)
   const saved = new Map<string, Saved>()
   const unexpected = new Map([...noted].filter(([key]) => !expected.has(key)))
   await forEachWithConcurrency(
     filesAtRisk(unexpected, isNamed, isFolderNamed),
     SAVED_AT_ONCE,
     async ([key, noticed]) => {
-      const { path } = noticed
-      const file = await saveSharedFile(path, ctx).catch(() => null)
+      const file = await saveSharedFile(noticed.path, ctx).catch(() => null)
       if (file?.before.blobId) {
-        // The same rule as for `cp`.
-        const found = await inspect?.(lookAt(path, ctx)).catch(() => null)
-        saved.set(key, {
-          ...file,
-          // A file without any record is the employee's to write when the command names it, like with `cp`.
-          isOwn: found?.kind === 'allow' && (found.reason !== 'no_record' || isNamed(noticed)),
-          ...(found?.kind === 'block'
-            ? { author: found.author.actorName, freeName: found.suggestedFileName }
-            : {})
-        })
+        saved.set(key, { ...file, isNamed: isNamed(noticed), modifiedAt: noticed.modifiedAt })
       }
     }
   )
@@ -212,11 +203,30 @@ export async function settleSharedAfterCommand(
   const { noted: now, isWhole } = await noteFolders(ctx.writableAllowedDirs ?? [])
   const outcome: SharedOutcome = { changed: [], changedWithoutCopy: [] }
   const lines: string[] = []
-  for (const [key, { path, stamp }] of watch.noted) {
+  const once = createReadOnce()
+  const contentNow = (path: string) =>
+    bridge.capturePreFileSnapshot({
+      absPath: path,
+      displayPath: path,
+      isExternalSharedMutation: true,
+      isBotHomeSession: true,
+      readOnlyHashOnly: true
+    })
+  /** What cannot be read now is judged by its time alone. */
+  const isAsBefore = async (noticed: Noted, at: Noted | undefined, saved: Saved | undefined) => {
+    if (at?.stamp !== noticed.stamp || !saved || !isTimeInDoubt(noticed, at, watch.since)) {
+      return at?.stamp === noticed.stamp
+    }
+    const live = await contentNow(noticed.path)
+    return !live || live.sha256 === saved.before.sha256
+  }
+  for (const [key, noticed] of watch.noted) {
+    const { path } = noticed
     const isGone = !now.has(key)
+    const saved = watch.saved.get(key)
     if (
       watch.expected.has(key) ||
-      now.get(key)?.stamp === stamp ||
+      (await isAsBefore(noticed, now.get(key), saved)) ||
       (isGone && !isWhole) ||
       isWrittenByOthers(key, watch.since, ctx.botId ?? ctx.initialBotId ?? undefined)
     ) {
@@ -227,22 +237,17 @@ export async function settleSharedAfterCommand(
     if (known?.kind === 'block' ? known.author.botId : known && !isGone) {
       continue
     }
-    const saved = watch.saved.get(key)
     if (!saved) {
       outcome.changedWithoutCopy.push(basename(path))
       continue
     }
-    const live = await bridge.capturePreFileSnapshot({
-      absPath: path,
-      displayPath: path,
-      isExternalSharedMutation: true,
-      isBotHomeSession: true,
-      readOnlyHashOnly: true
-    })
+    const live = await contentNow(path)
     if (live?.existed && live.sha256 === saved.before.sha256) {
       continue
     }
-    if (saved.isOwn && isQuick) {
+    // Asked only now: in a folder of hundreds of files the records took many times as long as the command.
+    const maker = await makerBefore(saved, watch.since, inspect, { ...lookAt(path, ctx), once })
+    if (maker.isOwn && isQuick) {
       pre.sharedFiles?.push(saved)
       continue
     }
@@ -260,7 +265,7 @@ export async function settleSharedAfterCommand(
       extraSecrets: ctx.secrets
     })
     outcome.changed.push(basename(path))
-    lines.push(changedWords(saved, isGone, ctx.onOtherEngine === true))
+    lines.push(changedWords(path, maker, isGone, ctx.onOtherEngine === true))
   }
   if (outcome.changedWithoutCopy.length > 0) {
     lines.push(
@@ -272,7 +277,8 @@ export async function settleSharedAfterCommand(
 }
 
 function changedWords(
-  { absPath, isOwn, author, freeName }: Saved,
+  absPath: string,
+  { isOwn, author, freeName }: MakerBefore,
   isGone: boolean,
   onOtherEngine: boolean
 ): string {

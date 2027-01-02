@@ -363,7 +363,8 @@ describe('collectCompanyOverview', () => {
     expect(text).toContain('[审批] 阿丽：修改研究员人设（编号 P-app-1）')
     expect(text).toContain('[审批] 阿丽：运行脚本检查（编号 P-exec-1）')
     expect(text).toContain('[确认单] 阿丽：保存CRM工具（编号 P-tool-1）')
-    expect(text).toContain('pelago bot pipeline status run-gate-1')
+    // Alice started it, so the chief cannot open this one run; the history lists it.
+    expect(text).toContain('pelago bot runs --kind workflow --outcome needs_owner')
     expect(text).toContain('还有 1 项')
     // 2. Delegations: recent 7d failures listed, older >7d counted without examples
     expect(text).toContain('进行中 1、超期未动 1、等验收 1、失败 1（另有 2 项更早的失败）')
@@ -379,7 +380,8 @@ describe('collectCompanyOverview', () => {
     expect(text).toContain('自动化 1、事件规则 1、工作流程 1')
     expect(text).toContain('pelago automations runs --id auto-1')
     expect(text).toContain('pelago event rules list')
-    expect(text).toContain('pelago bot pipeline status run-fail-1')
+    expect(text).toContain('run-fail-1')
+    expect(text).toContain('pelago bot runs --kind workflow --outcome failed')
     expect(text).not.toContain('auto-old')
     expect(text).not.toContain('run-fail-old')
     // 4. Broken company tools
@@ -450,8 +452,8 @@ describe('collectCompanyOverview', () => {
         makeDelegation({ delegationId: 'D-sub-b', assigneeBotId: 'sub-b', title: '投放广告', status: 'failed', lastError: '预算不足' })
       ],
       companyTools: [
-        { id: 'tool-a', name: '研发CI机', kind: 'computer', state: 'fails', problem: 'unreachable', forWhom: { who: 'departments', names: ['研发部'] } } as PelagoCompanyToolRow,
-        { id: 'tool-b', name: '市场投放API', kind: 'web_service', state: 'fails', problem: 'unreachable', forWhom: { who: 'departments', names: ['市场部'] } } as PelagoCompanyToolRow
+        { id: 'tool-a', name: '研发CI机', kind: 'computer', state: 'fails', problem: 'unreachable', forWhom: { who: 'departments', ids: ['d-rd'], names: ['研发部'] } } as PelagoCompanyToolRow,
+        { id: 'tool-b', name: '市场投放API', kind: 'web_service', state: 'fails', problem: 'unreachable', forWhom: { who: 'departments', ids: ['d-mk'], names: ['市场部'] } } as PelagoCompanyToolRow
       ],
       todayByBot: [
         { botId: 'sub-a', cost: 1.5 },

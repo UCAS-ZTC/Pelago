@@ -21,6 +21,7 @@ import { rollbackSecretRemovedText } from './pelago-governance-refusal-copy'
 import { auditSnapshotLostSecrets } from './pelago-shared-hub-governance'
 import { rollbackSubordinateStagedWriteAudit } from './pelago-subordinate-staged-write'
 import { rollbackSharedMemoryAudit } from './pelago-shared-memory-rollback'
+import { rollbackSharedSkillAudit } from './pelago-shared-skill-governance'
 import { rollbackGitCommitAudit } from './pelago-exec-git-rollback'
 import {
   previewFileAuditRollback,
@@ -236,6 +237,9 @@ export async function rollbackPelagoAuditRecordWithDetail(
       case 'shared_memory.edit':
       case 'shared_memory.undo':
         await rollbackSharedMemoryAudit(runtime, audit, before)
+        break
+      case 'shared_skill.edit':
+        await rollbackSharedSkillAudit(runtime, before, parseSnapshot(audit.afterJson))
         break
       case 'exec.file_write':
       case 'exec.file_delete': {

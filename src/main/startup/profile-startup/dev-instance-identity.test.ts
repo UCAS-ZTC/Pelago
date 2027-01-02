@@ -12,7 +12,7 @@ describe('dev-instance-identity', () => {
 
     expect(identity.name).toBe('Pelago')
     expect(identity.appName).toBe('Pelago')
-    expect(identity.appUserModelId).toBe('com.stablyai.orca')
+    expect(identity.appUserModelId).toBe('com.ucasztc.pelago')
     expect(identity.isDev).toBe(false)
     expect(shouldApplyPreReadyAppName(identity)).toBe(false)
   })
@@ -25,7 +25,7 @@ describe('dev-instance-identity', () => {
 
     expect(identity.name).toBe('Pelago: feat/pelago')
     expect(identity.appName).toBe('Pelago Dev')
-    expect(identity.appUserModelId).toMatch(/^com\.stablyai\.orca\.dev\.[0-9a-f]{10}$/)
+    expect(identity.appUserModelId).toMatch(/^com\.ucasztc\.pelago\.dev\.[0-9a-f]{10}$/)
     expect(identity.isDev).toBe(true)
     expect(shouldApplyPreReadyAppName(identity)).toBe(true)
   })
@@ -52,7 +52,7 @@ describe('dev-instance-identity', () => {
     const canonicalUserDataPath = 'C:\\Users\\alice\\AppData\\Roaming\\Orca'
     applyReadyAppIdentity(host, identity, canonicalUserDataPath, { platform: 'win32' })
 
-    expect(setAppUserModelId).toHaveBeenCalledWith('com.stablyai.orca')
+    expect(setAppUserModelId).toHaveBeenCalledWith('com.ucasztc.pelago')
     expect(setName).toHaveBeenCalledWith('Pelago')
     expect(setPath).toHaveBeenCalledWith('userData', canonicalUserDataPath)
     expect(currentUserData).toBe(canonicalUserDataPath)

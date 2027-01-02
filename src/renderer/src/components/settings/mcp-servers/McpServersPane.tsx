@@ -1,27 +1,14 @@
 // Settings › MCP servers: the picked host's servers by where they come from. Yours (added in Orca),
 // From plugins, and In your agents (set up inside an agent, with Move to Orca).
-import React, { useRef, useState } from 'react'
+import React, { useState } from 'react'
 import { Loader2, RefreshCw } from 'lucide-react'
-import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
-import { useConfirmationDialog } from '@/components/dismiss/confirmation/confirmation-dialog-context'
 import { useIntlLocale, useTranslate } from '@/i18n/use-translate'
 import { isPairedWebClientWindow } from '@/app-shell/chrome/desktop-window-chrome'
-import { botToolErrorMessage } from '@/components/bots/bot-tools-client'
-import type { BotToolInput } from '../../../../../shared/bot-tools'
 import type { RuntimeClientTarget } from '../../../../../shared/remote-runtime/host-catalog/runtime-client-target'
-import {
-  mcpMoveRemovesFrom,
-  type DiscoveredMcpServer
-} from '../../../../../shared/mcp-servers/mcp-servers'
+import { mcpMoveRemovesFrom } from '../../../../../shared/mcp-servers/mcp-servers'
 import { getRuntimeTargetHostId } from '@/runtime/rpc/targets/runtime-client-target'
-import {
-  addMcpServer,
-  importMcpServer,
-  readMcpServerDetails,
-  type McpServerDetails,
-  type McpServerView
-} from '@/runtime/mcp-servers/mcp-servers-client'
+import type { McpServerView } from '@/runtime/mcp-servers/mcp-servers-client'
 import { SettingsGroup } from '../section-layout/SettingsGroup'
 import { useMcpServers, useStableMcpTarget } from './use-mcp-servers'
 import { useMcpServerAgents } from './mcp-server-agents'
@@ -38,22 +25,11 @@ import {
 } from './mcp-server-words'
 import { McpAddServerRow, McpDiscoveredRow, McpServerListRow } from './McpServerRows'
 import { McpServerSignInDialog, type McpSignInServer } from './McpServerSignInDialog'
-import { AddCompanyToolDialog } from '../bots/ztc-shared/company-tool/AddCompanyToolDialog'
+import { AddToolDialog } from '@/components/tools-page/AddToolDialog'
 import { McpServersAddDialog } from './McpServersAddDialog'
 import { McpEmptyHost } from './McpEmptyHost'
-import { showMcpServerChangeToast } from './mcp-server-change-toast'
-import { useMountedRef } from '@/hooks/useMountedRef'
-
-const LOCAL: RuntimeClientTarget = { kind: 'local' }
-
-/** The server as another host adds it: the same address or command, without its saved values. */
-function withoutSecrets({ server }: McpServerDetails): BotToolInput {
-  return 'url' in server
-    ? { name: server.name, url: server.url, transport: 'http', headers: [] }
-    : { name: server.name, command: server.command, args: server.args, env: [] }
-}
-
-type CopyProgress = { done: number; total: number; fromHost: string }
+import { useMcpCopyFromLocal } from './use-mcp-copy-from-local'
+import { useMcpFoundServers } from './use-mcp-found-servers'
 
 export function McpServersPane({
   target: given,
@@ -66,9 +42,7 @@ export function McpServersPane({
 }): React.JSX.Element {
   const t = useTranslate()
   const locale = useIntlLocale()
-  const confirm = useConfirmationDialog()
   const target = useStableMcpTarget(given)
-  const mountedRef = useMountedRef()
   const { list, discovered, problems, error, refreshing, checkingProblems, refresh } =
     useMcpServers(target, true)
   const agents = useMcpServerAgents(target)
@@ -76,9 +50,8 @@ export function McpServersPane({
   const [adding, setAdding] = useState(false)
   const [pasting, setPasting] = useState(false)
   const [signingIn, setSigningIn] = useState<McpSignInServer | null>(null)
-  const [moving, setMoving] = useState<ReadonlySet<string>>(new Set())
-  const [copyProgress, setCopyProgress] = useState<CopyProgress | null>(null)
-  const copyingRef = useRef(false)
+  const { moving, move, runImport } = useMcpFoundServers(target)
+  const { copyProgress, runCopyFromLocal } = useMcpCopyFromLocal(target)
 
   if (!list) {
     return (
@@ -128,131 +101,6 @@ export function McpServersPane({
         }
       />
     )
-  }
-
-  const runCopyFromLocal = (localIds: readonly string[], localName: string): void => {
-    if (copyingRef.current || localIds.length === 0) {
-      return
-    }
-    copyingRef.current = true
-    setCopyProgress({ done: 0, total: localIds.length, fromHost: localName })
-    let copied = 0
-    void (async () => {
-      for (const id of localIds) {
-        const details = await readMcpServerDetails(LOCAL, id)
-        await addMcpServer(target, { config: withoutSecrets(details) })
-        copied += 1
-        if (mountedRef.current) {
-          setCopyProgress({ done: copied, total: localIds.length, fromHost: localName })
-        }
-      }
-      await showMcpServerChangeToast(
-        target,
-        t('settings.mcpServers.empty.copied', 'Copied {{count}} servers from {{host}}', {
-          count: copied,
-          host: localName,
-          defaultValue_one: 'Copied {{count}} server from {{host}}'
-        })
-      )
-    })()
-      .catch((caught: unknown) => {
-        const reason = botToolErrorMessage(caught)
-        if (copied > 0) {
-          toast.error(
-            t(
-              'settings.mcpServers.empty.copiedPartial',
-              'Copied {{copied}} of {{total}} servers before an error: {{reason}}',
-              { copied, total: localIds.length, reason }
-            )
-          )
-        } else {
-          toast.error(reason)
-        }
-      })
-      .finally(() => {
-        copyingRef.current = false
-        if (mountedRef.current) {
-          setCopyProgress(null)
-        }
-      })
-  }
-
-  const runImport = (servers: readonly DiscoveredMcpServer[], mode: 'move' | 'copy'): void => {
-    const keys = servers.map((server) => server.key)
-    setMoving((current) => new Set([...current, ...keys]))
-    let imported = 0
-    void (async () => {
-      // One at a time: each move edits the same agent files.
-      for (const server of servers) {
-        await importMcpServer(target, server, mode)
-        imported += 1
-      }
-      const title =
-        mode === 'copy'
-          ? t('settings.mcpServers.found.copied', 'Copied {{name}} to Orca', {
-              name: mcpServerTitle(servers[0]?.name ?? '')
-            })
-          : imported === 1
-            ? t('settings.mcpServers.found.moved', 'Moved {{name}} to Orca', {
-                name: mcpServerTitle(servers[0]?.name ?? '')
-              })
-            : t('settings.mcpServers.found.movedMany', 'Moved {{count}} servers to Orca', {
-                count: imported,
-                defaultValue_one: 'Moved {{count}} server to Orca'
-              })
-      await showMcpServerChangeToast(target, title)
-    })()
-      .catch((caught: unknown) => {
-        const reason = botToolErrorMessage(caught)
-        if (imported > 0) {
-          toast.error(
-            t(
-              'settings.mcpServers.found.movedPartial',
-              'Moved {{moved}} of {{total}} servers before an error: {{reason}}',
-              { moved: imported, total: servers.length, reason }
-            )
-          )
-        } else {
-          toast.error(reason)
-        }
-      })
-      .finally(() => {
-        if (mountedRef.current) {
-          setMoving((current) => new Set([...current].filter((key) => !keys.includes(key))))
-        }
-      })
-  }
-  const move = async (servers: readonly DiscoveredMcpServer[]): Promise<void> => {
-    const one = servers.length === 1 ? servers[0] : undefined
-    const agentNames = mcpAgentNames(
-      [...new Set(servers.flatMap((server) => mcpMoveRemovesFrom(server)))],
-      locale
-    )
-    const ok = await confirm({
-      title: one
-        ? t('settings.mcpServers.move.title', 'Move {{name}} to Orca?', {
-            name: mcpServerTitle(one.name)
-          })
-        : t('settings.mcpServers.move.allTitle', 'Move {{count}} servers to Orca?', {
-            count: servers.length,
-            defaultValue_one: 'Move {{count}} server to Orca?'
-          }),
-      description: one
-        ? t(
-            'settings.mcpServers.move.line',
-            'Orca uses a new or existing entry on this host’s MCP server list. It tries to remove eligible copies from the settings for {{agents}}. Before removing entries from a settings file, Orca backs up that file.',
-            { agents: agentNames }
-          )
-        : t(
-            'settings.mcpServers.move.allLine',
-            'Orca moves servers one at a time, stopping if one fails. For each server it reaches, it uses a new or existing entry on this host’s MCP server list and tries to remove eligible copies from the settings for {{agents}}. Before removing entries from a settings file, Orca backs up that file.',
-            { agents: agentNames }
-          ),
-      confirmLabel: t('settings.mcpServers.move.confirm', 'Move')
-    })
-    if (ok) {
-      runImport(servers, 'move')
-    }
   }
 
   const movable = discovered.filter(
@@ -381,12 +229,19 @@ export function McpServersPane({
           {firstRun ? null : foundGroup}
         </>
       )}
-      <AddCompanyToolDialog
-        open={pasting}
-        onClose={() => setPasting(false)}
-        onSaved={refresh}
-        onFillInMyself={() => setAdding(true)}
-      />
+      {canOpenLocalFile ? (
+        <AddToolDialog
+          open={pasting}
+          isOwn
+          target={target}
+          hostName={hostName}
+          servers={list.servers}
+          onClose={() => setPasting(false)}
+          onSaved={async () => refresh()}
+          onOpenServer={(id) => onOpenServer(id, t('settings.mcpServers.serverFallbackTitle', 'MCP server'))}
+          onCheckOnline={refresh}
+        />
+      ) : null}
       <McpServersAddDialog
         target={target}
         servers={list.servers}

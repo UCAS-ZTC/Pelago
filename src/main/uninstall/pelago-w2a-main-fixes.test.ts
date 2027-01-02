@@ -167,7 +167,7 @@ describe('W2-A [二.9] Install identity keeps legacy fallback while displaying P
     })
     expect(linuxDebPelago.removeAppCommand).toBe('sudo apt remove pelago')
 
-    const winOther = await resolveOrcaInstallIdentity({
+    const windowsBuildBeside = (present: string[]) => resolveOrcaInstallIdentity({
       platform: 'win32',
       isPackaged: true,
       exePath: 'C:\\Users\\dev\\AppData\\Local\\Programs\\Pelago\\Pelago.exe',
@@ -177,8 +177,15 @@ describe('W2-A [二.9] Install identity keeps legacy fallback while displaying P
         ProgramFiles: 'C:\\Program Files'
       },
       linuxPackageType: null,
-      exists: async (p) => p === 'C:\\Program Files\\Orca\\Orca.exe'
+      exists: async (p) => present.includes(p)
     })
-    expect(winOther.otherOrcaBuildName).toBe('Pelago in C:\\Program Files\\Orca')
+    const orca = 'C:\\Program Files\\Orca'
+    expect((await windowsBuildBeside([`${orca}\\Orca.exe`])).otherOrcaBuildName).toBe(`Orca in ${orca}`)
+    // Pelago up to 0.2.24 was Orca.exe as well.
+    expect(
+      (await windowsBuildBeside([`${orca}\\Orca.exe`, `${orca}\\resources\\bin\\pelago.exe`]))
+        .otherOrcaBuildName
+    ).toBe(`Pelago in ${orca}`)
+    expect((await windowsBuildBeside([])).otherOrcaBuildName).toBeNull()
   })
 })

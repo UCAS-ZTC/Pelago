@@ -59,6 +59,8 @@ export const READ_COMMANDS: Record<string, readonly (readonly string[])[]> = {
     ['bot', 'shared-soul', 'get'],
     ['bot', 'shared-defaults', 'get'],
     ['bot', 'shared-memory', 'history'],
+    ['bot', 'shared-skills', 'list'],
+    ['bot', 'shared-skills', 'show'],
     ['webhooks', 'list'],
     ['webhooks', 'show'],
     ['webhooks', 'check'],

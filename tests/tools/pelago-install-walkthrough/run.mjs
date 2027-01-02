@@ -1,22 +1,21 @@
 #!/usr/bin/env node
 // Installs Pelago on a Windows that never had it, uses it, updates or removes it. For GitHub's machines only:
 // it installs into the normal place and works with the normal user data.
-//   run.mjs clean  --setup <setup.exe>
-//   run.mjs update --setup <setup.exe> --from-release v0.1.39
+//   run.mjs clean --setup <setup.exe>
+//   run.mjs <scenario> --setup <setup.exe> --from-release v0.2.24
+// Scenarios: clean, and those at the end of identity-scenarios.mjs.
 import { spawnSync } from 'node:child_process'
-import { existsSync, mkdirSync, readdirSync } from 'node:fs'
+import { existsSync, mkdirSync, readdirSync, readFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { parseArgs } from 'node:util'
 import { startFakeUpstreamServer } from '../../e2e/pelago/pelago-cdp-harness.mjs'
-import {
-  locateInstalledExe,
-  resolveInstaller,
-  silentInstall
-} from '../win-update-e2e/installer-steps.mjs'
+import { locateInstalledExe, silentInstall } from '../win-update-e2e/installer-steps.mjs'
 import { runCommandSync } from '../win-update-e2e/powershell-runner.mjs'
 import { startPelago } from './app-driver.mjs'
-import { buildOlderCompany, checkCompanyAfterUpdate } from './company-before-update.mjs'
 import { snapshotCompany, walkThroughFirstUse } from './first-use.mjs'
+import { identityScenarios } from './identity-scenarios.mjs'
+import { checkOnePelago } from './windows-identity.mjs'
 
 if (process.platform !== 'win32' || process.env.GITHUB_ACTIONS !== 'true') {
   console.error('This installs and removes the real Pelago, so it only runs on a GitHub Windows machine.')
@@ -45,11 +44,12 @@ const model = {
 }
 
 let runs = 0
-function start(exePath) {
+function start(exePath, appArguments = []) {
   runs += 1
   const name = `start-${runs}`
   return startPelago({
     exePath,
+    appArguments,
     port: 9333 + runs,
     shotsDir: path.join(out, name),
     logFile: path.join(out, `${name}.log`)
@@ -88,8 +88,9 @@ function expectNoErrors(app) {
 }
 
 /** Removes the app with the command Windows runs from "Installed apps". */
-async function removeAndCheck() {
-  const folder = path.dirname(locateInstalledExe())
+async function removeAndCheck(folder = path.dirname(locateInstalledExe())) {
+  const data = path.join(process.env.USERPROFILE, '.orca')
+  const hadData = existsSync(data)
   const { stdout } = runCommandSync(
     `(Get-ItemProperty 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\*' | ` +
       `Where-Object { $_.DisplayName -like 'Pelago*' }).QuietUninstallString`
@@ -99,7 +100,7 @@ async function removeAndCheck() {
   spawnSync(command, { shell: true, stdio: 'inherit' })
   // The uninstaller goes on in a copy of itself after the command has returned.
   const deadline = Date.now() + 120_000
-  while (existsSync(path.join(folder, 'Orca.exe')) || footprint().apps.length > 0) {
+  while (existsSync(path.join(folder, 'Pelago.exe')) || footprint().apps.length > 0) {
     if (Date.now() > deadline) {
       console.log(describeLeftovers(folder))
       throw new Error('Pelago was still installed two minutes after removing it.')
@@ -109,16 +110,13 @@ async function removeAndCheck() {
   console.log('ok: removing Pelago deletes the program')
   const left = footprint()
   expect(left.shortcuts === 0 && left.apps.length === 0, 'no shortcut and no entry stays behind')
-  expect(
-    existsSync(path.join(process.env.USERPROFILE, '.orca')),
-    'employees, chats and files stay on the disk after removing'
-  )
+  expect(existsSync(data) === hadData, 'employees, chats and files stay on the disk after removing')
 }
 
 function describeLeftovers(folder) {
   const files = existsSync(folder) ? readdirSync(folder).slice(0, 40).join(', ') : 'none'
   const { stdout } = runCommandSync(
-    `Get-CimInstance Win32_Process | Where-Object { $_.Name -match 'orca|uninst|Au_|Un_' } | ` +
+    `Get-CimInstance Win32_Process | Where-Object { $_.Name -match 'orca|pelago|uninst|Au_|Un_' } | ` +
       `ForEach-Object { "$($_.ProcessId) $($_.Name) $($_.CommandLine)" }`
   )
   return `files left: ${files}\nprocesses:\n${stdout.trim() || 'none'}`
@@ -128,6 +126,7 @@ async function clean() {
   expect(locateInstalledExe() === null, 'this Windows never had Pelago')
   const installed = silentInstall(setup)
   checkInstalled(installed)
+  checkOnePelago({})
 
   const first = await start(installed.exePath)
   const company = await walkThroughFirstUse(first, model)
@@ -143,35 +142,32 @@ async function clean() {
   expect(!(await second.screenText()).includes('快速上手'), 'the welcome steps do not come back')
   expectNoErrors(second)
   await second.quit()
+  checkOnePelago({ started: true })
   await removeAndCheck()
 }
 
-async function update() {
-  const older = silentInstall(
-    resolveInstaller({ releaseTag: values['from-release'], assetPattern: '*windows-setup.exe' })
-  )
-  const [olderName] = footprint().apps
-  const before = await start(older.exePath)
-  const company = await buildOlderCompany(before, model)
-  await before.quit()
-
-  const newer = silentInstall(setup, { updated: true })
-  checkInstalled(newer)
-  // Right after a release a test build has the same file version, so the full name in "Installed apps" decides.
-  const [newerName] = footprint().apps
-  expect(newerName !== olderName, `updated from ${olderName} to ${newerName}`)
-  const after = await start(newer.exePath)
-  await checkCompanyAfterUpdate(after, model, company)
-  expectNoErrors(after)
-  await after.quit()
-  console.log('ok: employees, department, tasks, schedule, model service and chats survived the update')
+const scenarios = {
+  clean,
+  ...identityScenarios({
+    setup,
+    fromRelease: values['from-release'],
+    model,
+    out,
+    start,
+    removePelago: removeAndCheck
+  })
 }
 
 try {
-  await { clean, update }[scenario]()
+  if (!scenarios[scenario]) {
+    throw new Error(`Unknown scenario. Known: ${Object.keys(scenarios).join(', ')}`)
+  }
+  await scenarios[scenario]()
   console.log(`\nPASSED: ${scenario}`)
   process.exit(0)
 } catch (error) {
+  const log = path.join(tmpdir(), 'pelago-installer.log')
+  console.error(`\nInstaller log:\n${existsSync(log) ? readFileSync(log, 'utf8') : 'none'}`)
   console.error(`\nFAILED: ${scenario}\n${error.stack}`)
   process.exit(1)
 }

@@ -4,6 +4,7 @@ import type {
   PelagoCompanyToolKind,
   PelagoCompanyToolProblem,
   PelagoCompanyToolRow,
+  PelagoCompanyToolSource,
   PelagoCompanyToolState
 } from '../../../../shared/ztc-bots/pelago-company-tool'
 
@@ -114,6 +115,19 @@ export function toolProblemWords(
         todo: t('pelago.companyTool.todo.other', 'See the message under Details.')
       }
   }
+}
+
+/** Which tools are missing from the list because their store could not be read. */
+export function unreadToolsWords(unread: readonly PelagoCompanyToolSource[], t: Translate): string {
+  return unread
+    .map((source) =>
+      source === 'tool_servers'
+        ? t('pelago.tools.unread.services', 'Tool services could not be read.')
+        : source === 'vault'
+          ? t('pelago.tools.unread.vault', 'Web services and servers could not be read.')
+          : t('pelago.tools.unread.requests', 'Requests of employees could not be read.')
+    )
+    .join(' ')
 }
 
 export function toolUsersWords(forWhom: PelagoCompanyToolRow['forWhom'], t: Translate): string {

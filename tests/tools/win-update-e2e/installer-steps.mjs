@@ -1,4 +1,5 @@
-// Drive per-user oneClick NSIS /S install/update/uninstall. Discover Orca.exe under Programs with case tolerance; install directory casing varies.
+// Drive per-user oneClick NSIS /S install/update/uninstall. Discover Pelago.exe (Orca.exe up to 0.2.24)
+// under Programs with case tolerance; install directory casing varies.
 
 import { existsSync, mkdtempSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -7,31 +8,35 @@ import { spawnSync } from 'node:child_process'
 import { assertWin32 } from './platform-guard.mjs'
 import { runCommandSync } from './powershell-runner.mjs'
 
-const PRODUCT_NAME = 'Orca'
-const EXE_NAME = 'Orca.exe'
+// Newest name first: for a moment of an update both programs are there.
+export const EXE_NAMES = ['Pelago.exe', 'Orca.exe']
+const DEFAULT_FOLDERS = ['Pelago', 'Orca']
 
 /** Programs root that per-user oneClick NSIS installs into. */
-function programsRoot() {
+export function programsRoot() {
   const localAppData =
     process.env.LOCALAPPDATA ?? path.join(process.env.USERPROFILE ?? '', 'AppData', 'Local')
   return path.join(localAppData, 'Programs')
 }
 
 // Resolve local installer or download its GitHub release with one gh call.
-export function resolveInstaller({ localPath, releaseTag, assetPattern }) {
+export function resolveInstaller({ localPath, releaseTag, assetPattern, repo = null }) {
   if (localPath) {
     if (!existsSync(localPath)) {
       throw new Error(`Installer not found: ${localPath}`)
     }
     return path.resolve(localPath)
   }
-  if (!releaseTag) {
+  if (!releaseTag && !repo) {
     throw new Error('resolveInstaller: neither localPath nor releaseTag provided')
   }
   const outDir = mkdtempSync(path.join(tmpdir(), 'orca-e2e-installer-'))
   const result = spawnSync(
     'gh',
-    ['release', 'download', releaseTag, '--pattern', assetPattern, '--dir', outDir],
+    // Without a tag: the latest release.
+    ['release', 'download', releaseTag, '--pattern', assetPattern, '--dir', outDir]
+      .concat(repo ? ['--repo', repo] : [])
+      .filter(Boolean),
     { encoding: 'utf8' }
   )
   if (result.status !== 0) {
@@ -88,13 +93,13 @@ export function silentInstall(
     // Report both versions when a mismatched exe exists, distinguishing comparison failure from missing output.
     const found = locateInstalledExe(installDir)
     throw new Error(
-      `Installed ${EXE_NAME} exists at ${found} but its version ` +
+      `Installed program exists at ${found} but its version ` +
         `(${getExeVersion(found)}) never matched the installer's (${targetVersion}) within ${timeoutMs}ms`
     )
   }
   if (!exePath) {
     const where = installDir ?? programsRoot()
-    throw new Error(`Installed ${EXE_NAME} did not appear under ${where} within ${timeoutMs}ms`)
+    throw new Error(`No installed ${EXE_NAMES.join(' or ')} appeared under ${where} within ${timeoutMs}ms`)
   }
   return { exePath, version: getExeVersion(exePath) }
 }
@@ -120,20 +125,19 @@ function waitForInstalledExe(timeoutMs, installDir = null, expectedVersion = nul
   return null
 }
 
-// Use fixed isolated installDir/Orca.exe or case-tolerant per-user Programs discovery.
+// Use the program in the fixed isolated installDir or case-tolerant per-user Programs discovery.
 export function locateInstalledExe(installDir = null) {
   if (installDir) {
-    const exe = path.join(installDir, EXE_NAME)
-    return existsSync(exe) ? exe : null
+    return EXE_NAMES.map((name) => path.join(installDir, name)).find((exe) => existsSync(exe)) ?? null
   }
   const root = programsRoot()
   if (!existsSync(root)) {
     return null
   }
   const { stdout } = runCommandSync(
-    `Get-ChildItem -Path '${root}' -Directory -ErrorAction SilentlyContinue | ` +
-      `ForEach-Object { Join-Path $_.FullName '${EXE_NAME}' } | ` +
-      `Where-Object { Test-Path $_ } | Select-Object -First 1`
+    `$folders = @(Get-ChildItem -Path '${root}' -Directory -ErrorAction SilentlyContinue); ` +
+      `foreach ($name in '${EXE_NAMES.join("','")}') { $folders | ` +
+      `ForEach-Object { Join-Path $_.FullName $name } | Where-Object { Test-Path $_ } }`
   )
   const line = stdout.trim().split('\n')[0]?.trim()
   return line && existsSync(line) ? line : null
@@ -163,18 +167,18 @@ export function silentUninstall(installDir, { allowDefaultLocation = false } = {
     throw new Error('silentUninstall requires an explicit install directory (no scan fallback)')
   }
   const resolved = path.resolve(installDir)
-  if (!allowDefaultLocation && pathsEqual(resolved, path.join(programsRoot(), PRODUCT_NAME))) {
+  if (!allowDefaultLocation && DEFAULT_FOLDERS.some((name) => pathsEqual(resolved, path.join(programsRoot(), name)))) {
     throw new Error(
       `Refusing to uninstall the default install location "${resolved}" — this is where a ` +
         `developer's REAL Orca lives. Isolated mode must target a separate --install-dir.`
     )
   }
-  const exe = path.join(resolved, EXE_NAME)
-  if (!existsSync(exe)) {
+  const exe = locateInstalledExe(resolved)
+  if (!exe) {
     return false
   }
   const exeDir = resolved
-  const uninstaller = path.join(exeDir, `Uninstall ${PRODUCT_NAME}.exe`)
+  const uninstaller = path.join(exeDir, `Uninstall ${path.basename(exe)}`)
   if (!existsSync(uninstaller)) {
     return false
   }

@@ -18,6 +18,7 @@ import {
 } from '../../../shared/ztc-bots/pelago-owner-waiting-contract'
 import type SyncDatabase from '../../sqlite/sync-database'
 import { taskReader } from './pelago-delegation-dealt-with'
+import { delegationWorkMs, wasClosedWhileBlocked } from './pelago-delegation-work-time'
 
 export type OwnerWaitingFilter = {
   now: number
@@ -136,30 +137,48 @@ export function readOwnerWaitingRow(
   }
 }
 
-export function readTaskTallyRows(db: SyncDatabase): PelagoTaskTally[] {
-  return db
+/** How many tasks each employee has in which state. Work time and outcome are told as in the run history. */
+export function readTaskTallyRows(db: SyncDatabase, now: number = Date.now()): PelagoTaskTally[] {
+  const tallies = new Map<string, PelagoTaskTally>()
+  const tallyOf = (key: Pick<PelagoTaskTally, 'assigneeBotId' | 'status' | 'fromOwner'>): PelagoTaskTally => {
+    const id = JSON.stringify([key.assigneeBotId, key.status, key.fromOwner])
+    const tally = tallies.get(id) ?? { ...key, tasks: 0, reworks: 0, timedTasks: 0, timedMs: 0 }
+    tallies.set(id, tally)
+    return tally
+  }
+  for (const row of db
     .prepare(
       `SELECT assignee_bot_id, status, COALESCE(issuer_bot_id, '') = '' AS from_owner,
-              COUNT(*) AS tasks,
-              SUM(revision_count) AS reworks,
-              SUM(status = 'accepted' AND COALESCE(settled_at >= created_at, 0)) AS timed_tasks,
-              SUM(CASE WHEN status = 'accepted' AND settled_at >= created_at
-                       THEN settled_at - created_at ELSE 0 END) AS timed_ms
+              COUNT(*) AS tasks, SUM(revision_count) AS reworks
        FROM pelago_delegations
-       WHERE status != 'canceled'
+       WHERE status NOT IN ('canceled', 'accepted')
        GROUP BY assignee_bot_id, status, from_owner`
     )
-    .all()
-    .map((row) => ({
+    .all()) {
+    const tally = tallyOf({
       assigneeBotId: String(row.assignee_bot_id),
       // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: stored from validated PelagoDelegationStatus.
       status: String(row.status) as PelagoDelegationStatus,
-      fromOwner: Number(row.from_owner) === 1,
-      tasks: Number(row.tasks),
-      reworks: Number(row.reworks),
-      timedTasks: Number(row.timed_tasks),
-      timedMs: Number(row.timed_ms)
-    }))
+      fromOwner: Number(row.from_owner) === 1
+    })
+    tally.tasks += Number(row.tasks)
+    tally.reworks += Number(row.reworks)
+  }
+  const read = taskReader(db)
+  for (const row of db.prepare("SELECT * FROM pelago_delegations WHERE status = 'accepted'").all()) {
+    const task = read(row)
+    const tally = tallyOf({
+      assigneeBotId: task.assigneeBotId,
+      status: wasClosedWhileBlocked(task) ? 'failed' : 'accepted',
+      fromOwner: !task.issuerBotId
+    })
+    const workMs = tally.status === 'accepted' ? delegationWorkMs(task, now) : null
+    tally.tasks += 1
+    tally.reworks += task.revisionCount
+    tally.timedTasks += workMs === null ? 0 : 1
+    tally.timedMs += workMs ?? 0
+  }
+  return [...tallies.values()]
 }
 
 /** Ids nobody knows (another host's, or long removed) are left out. */
