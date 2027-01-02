@@ -257,6 +257,14 @@ function createAcpAdapter(
       },
       ...(deps.readProcessStartTime ? { readProcessStartTime: deps.readProcessStartTime } : {}),
       onDispatchSettledLate: followUps.onDispatchSettledLate,
+      onInputFree: (sessionId) => context.host()?.wakeQueuedMessages(sessionId),
+      onWordsUnread: async (unread) => {
+        const host = context.host()
+        if (!host) {
+          throw new Error('the chat host is gone')
+        }
+        await host.keepUnreadWords(unread)
+      },
       persistResumePoint: async ({ sessionId, fence, handle }) => {
         await context.store.updateRecord(sessionId, {
           kind: 'resume-point',

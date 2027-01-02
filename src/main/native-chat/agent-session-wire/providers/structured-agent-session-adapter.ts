@@ -299,6 +299,9 @@ export type StructuredAgentSessionAdapter = AdapterControls & {
     fence: number
     generation: string
   }): (() => boolean) | undefined
+  /** The agent takes no message now, although its turn may run: a request of its own waits for an answer, or its run is
+   *  ending. The host keeps the message and is told when to ask again (`StructuredAgentSessionHost.wakeQueuedMessages`). */
+  inputHeld?(sessionId: string): boolean
   /** Undefined without a live child; then the host conservatively treats unanswered sends as held. */
   heldSends?(sessionId: string): ReadonlySet<string> | undefined
   /** Prove this acquisition’s root alive for lease renewal; absent/false falls back to PID probing. */

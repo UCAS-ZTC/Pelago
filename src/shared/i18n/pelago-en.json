@@ -8798,6 +8798,7 @@
         "runDone": "Workflow finished: {{title}}",
         "file": "{{who}} delivered a file",
         "handedOnSome": "{{who}} assigned {{count}} tasks",
+        "instructedWaits": "{{who}} added instructions (queued)",
         "instructed": "{{who}} added instructions"
       },
       "outcome": {
@@ -8821,6 +8822,7 @@
         "send": "Send",
         "hint": "Goes to {{name}}.",
         "sentNow": "Sent. {{name}} takes it into account now.",
+        "queued": "Queued. {{name}} gets it once the approval of the current step is decided.",
         "sentNext": "Sent. {{name}} reads it after the current step.",
         "handedIn": "{{name}} has reported the result. Use \"Request Rework\" to say what should change.",
         "ended": "Not sent: this matter has ended.",

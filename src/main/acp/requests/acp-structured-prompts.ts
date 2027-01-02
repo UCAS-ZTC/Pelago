@@ -21,6 +21,7 @@ import type { AcpRequestContext } from '../transport/acp-json-rpc-peer'
 import type { AcpStructuredLane } from '../journal/acp-structured-lane'
 import type { AcpRefusalContinuation } from '../turns/acp-refusal-continuation'
 import type { AcpEmptyAnswerGuard } from '../turns/acp-empty-answer-continuation'
+import type { AcpInputHold } from '../turns/acp-input-hold'
 import type { AcpEmployeeActions } from './acp-employee-actions'
 
 type OpenRequest = {
@@ -52,7 +53,9 @@ export class AcpStructuredPrompts {
     /** Present on dialects that continue a turn after a permission refusal ends it silently. */
     readonly refusalContinuation?: AcpRefusalContinuation,
     /** Observes non-text deliverables and empty completions on this ACP session. */
-    readonly emptyAnswerGuard?: AcpEmptyAnswerGuard
+    readonly emptyAnswerGuard?: AcpEmptyAnswerGuard,
+    /** Present on dialects that refuse another prompt while one of these requests is open. */
+    readonly inputHold?: AcpInputHold
   ) {}
 
   get size(): number {

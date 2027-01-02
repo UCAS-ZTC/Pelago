@@ -35,6 +35,10 @@ import { rewindStructuredAgentSession } from '../rewind/structured-agent-session
 import type { StructuredAgentSessionClientDelivery } from '../publication/subscribers/structured-agent-session-client-delivery'
 
 import type { StructuredAgentSessionConversations } from './structured-agent-session-conversations'
+import {
+  keepStructuredUnreadWords,
+  type StructuredUnreadWords
+} from '../delivery/structured-agent-session-unread-words'
 import type * as conversation from '../delivery/structured-agent-session-host-delivery'
 import type { StructuredAgentSessionHostRuntimeState } from './structured-agent-session-host-runtime-state'
 import type { wireStructuredAgentSessionQueuedMessages } from '../delivery/structured-agent-session-queued-wiring'
@@ -168,6 +172,7 @@ export function structuredAgentSessionMutationDelegates(
     ) => readStructuredAgentSessionOptions(context(), sessionId, reader),
     settleLateDispatch: (input: Parameters<typeof settleStructuredAgentSessionLateDispatch>[1]) =>
       settleStructuredAgentSessionLateDispatch(context(), input),
+    keepUnreadWords: (unread: StructuredUnreadWords) => keepStructuredUnreadWords(context(), unread),
     removeStatus: (sessions: readonly RemovedStatusSession[]) => context().removeStatus(sessions)
   }
 }

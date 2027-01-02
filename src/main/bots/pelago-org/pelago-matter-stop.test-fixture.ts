@@ -96,14 +96,15 @@ async function openStandInModel(folder: string): Promise<void> {
   })
 }
 
-/** `endsAsInApp`: the app itself tells of the end of a turn, with what its own chat record says. */
+/** `endsAsInApp`: the app itself tells of the end of a turn, with what its own chat record says, and of its failure. */
 export async function openMatterCompany(agent: StandInAgent, { endsAsInApp = false }: { endsAsInApp?: boolean } = {}) {
   const employee = (id: string, name: string, managerBotId: string, role: 'lead' | 'member'): Bot =>
     makeTestBot({ id, name, folderWorkspaceId: `fw-${id}`, agent, chatSessionId: randomUUID(), org: { role, managerBotId } })
   const c = await openFinishedJobCompany({
     isRealTime: true,
     // The end of a turn is told once, by the org host below and not by the simpler supervisor of this fixture as well.
-    hostHooks: () => ({}),
+    hostHooks: (ofRuntime) =>
+      endsAsInApp ? { onRequestFailure: (failure) => ofRuntime['botSessions'].requestFailed(failure) } : {},
     employees: [
       employee('nora', 'Nora', 'chief', 'lead'),
       employee('ben', 'Ben', 'nora', 'lead'),

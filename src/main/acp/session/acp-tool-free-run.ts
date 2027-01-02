@@ -119,7 +119,10 @@ export function acpRunRequests(
   }
   return {
     onPermission: acpStructuredPermissionHandler(session, launch.spec, prompts),
-    onRequest: (method, params, context) => prompts.handle(method, params, context)
+    onRequest: (method, params, context) => {
+      const answer = prompts.handle(method, params, context)
+      return prompts.inputHold?.until(answer) ?? answer
+    }
   }
 }
 

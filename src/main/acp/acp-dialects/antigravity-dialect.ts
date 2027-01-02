@@ -218,6 +218,9 @@ function promptErrorDetail(error: AcpAgentError): string | undefined {
 // agy 1.5+ retries an empty model reply until it gets output, sending this text each time.
 const RETRY_NOTICE = /^\s*\u26a0 (Model produced invalid output\.)\s*$/
 
+// "Can't add this prompt to session <id>: the running prompt is waiting for a permission or question answer; ..."
+const PROMPT_WHILE_ASKING = /running prompt is waiting for a (?:permission|question)/
+
 // Non-warning failure notices from agy or Orca's server: rejected key, missing gcloud
 // credentials, or an agent it could not rebuild (whose reason may span lines).
 const TURN_FAILURE_NOTICE =
@@ -322,6 +325,8 @@ export const ANTIGRAVITY_ACP_DIALECT: AcpDialect = {
   withheldCommands: ['logout'],
   // agy acp yields an active prompt on a concurrent session/prompt without cancelling background work.
   promptSteers: true,
+  refusesPromptWhileAsking: (error) =>
+    PROMPT_WHILE_ASKING.test(acpErrorDataWords(error.data) ?? '') || PROMPT_WHILE_ASKING.test(error.message),
   // agy acp returns end_turn silently right after a permission rejection instead of letting the model continue.
   continueAfterRefusal: true,
   // agy acp can end_turn after reasoning only with a bare newline; nudge once before failing.

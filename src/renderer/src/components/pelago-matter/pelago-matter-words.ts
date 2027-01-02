@@ -164,7 +164,9 @@ export function eventWords(
   ): { line: string; note: string; tone: MatterEventTone } => ({ line, tone, note: note.filter(Boolean).join(DOT) })
   switch (event.kind) {
     case 'instructed':
-      return says(t('pelago.matter.event.instructed', '{{who}} added instructions', { who }), 'plain', event.note)
+      return event.outcome === 'open'
+        ? says(t('pelago.matter.event.instructedWaits', '{{who}} added instructions (queued)', { who }), 'open', event.note)
+        : says(t('pelago.matter.event.instructed', '{{who}} added instructions', { who }), 'plain', event.note)
     case 'handed_on':
       if ((event.count ?? 1) > 1) {
         return says(
@@ -265,6 +267,13 @@ export function instructWords(
     case 'now':
     case 'started':
       return { isSent: true, text: t('pelago.matter.instruct.sentNow', 'Sent. {{name}} takes it into account now.', { name }) }
+    case 'waits':
+      return {
+        isSent: true,
+        text: t('pelago.matter.instruct.queued', 'Queued. {{name}} gets it once the approval of the current step is decided.', {
+          name
+        })
+      }
     case 'next':
       return {
         isSent: true,

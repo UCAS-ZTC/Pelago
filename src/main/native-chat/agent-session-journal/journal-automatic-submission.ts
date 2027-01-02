@@ -19,6 +19,10 @@ export type JournalAutomaticSelection = {
   /** Whether other agents' mail may join a running turn. False where the provider can only take a
    *  new message by cancelling its prompt (`steering: 'queue'`); that mail waits for the turn's end. */
   mailJoinsTurn: boolean
+  /** The agent takes nothing now (`StructuredAgentSessionAdapter.inputHeld`), so no card goes. */
+  inputHeld?: boolean
+  /** The running turn waits for a yes or no: what is meant for it goes once it has that. */
+  turnWaitsForYes?: boolean
   /** Journal cursor of the most recent harness switch; cards queued earlier drop stale provider options. */
   ignoreCardOptionsBefore?: AgentSessionJournalPosition
 }

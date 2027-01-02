@@ -5,12 +5,15 @@ import type {
   PelagoMatterRef
 } from '../../../shared/ztc-bots/pelago-matter-contract'
 import { englishTranslate } from '../../../shared/i18n/english-translate'
+import type { StructuredAgentSessionHost } from '../../native-chat/agent-session-wire/host/structured-agent-session-host'
+import { structuredTurnHoldsInput } from '../../native-chat/agent-session-wire/delivery/structured-agent-session-input-waits'
 import { getStructuredAgentSessionHost } from '../../native-chat/agent-session-wire/host/structured-agent-session-registry'
 import { getRuntimeDesktopSurface } from '../../runtime/construction/runtime-desktop-surface'
 import type { AgentJournalTypedBy } from '../../../shared/agent-session/journal/agent-journal-typed-by'
 import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
 import { runtimeBotChats } from '../bot-chat-session'
 import { isDeliveredTurnAccepted } from '../pelago-org/pelago-delegation-wake-guard'
+import { hasPendingExecutionApprovalForSession } from '../pelago-org/pelago-exec-approval-registry'
 import { isSharedEmployeeChat } from '../pelago-org/pelago-matter-chat-stop'
 import { isStoppedTaskChat } from '../pelago-org/pelago-stopped-task-chats'
 import { addedMessageId } from './matter-chat-order'
@@ -66,14 +69,29 @@ export async function addMatterInstructions(
   if (!isDeliveredTurnAccepted(outcome)) {
     return { outcome: 'unreachable', name }
   }
-  // A chat at work keeps every message first and hands it to its engine at the next chance; only then it is "now".
-  const isTaken =
-    outcome.kind !== 'queued' ||
-    (await host
-      ?.waitForSendSettlement(sessionId, outcome.clientMessageId, { until: 'handed-over', budgetMs: TAKEN_WITHIN_MS })
-      .catch(() => undefined)) !== undefined
   if (matter.task) {
     await runtime.pelagoOrg.store().touchDelegationActivity(matter.task.delegationId)
   }
-  return { outcome: !isTaken ? 'next' : isWorking ? 'now' : 'started', name }
+  const taken = outcome.kind === 'queued' && host ? await whenTaken(host, sessionId, outcome.clientMessageId) : 'taken'
+  return { outcome: taken === 'taken' ? (isWorking ? 'now' : 'started') : taken, name }
+}
+
+/** A chat at work keeps every message first and hands it to its engine at the next chance. Only what the engine took is
+ *  "now": Antigravity may hand one back, which then waits again. */
+async function whenTaken(
+  host: StructuredAgentSessionHost,
+  sessionId: string,
+  messageId: string
+): Promise<'taken' | 'waits' | 'next' | 'unreachable'> {
+  const holdsInput = (): boolean => structuredTurnHoldsInput(host.deps.adapter, sessionId)
+  const settled = hasPendingExecutionApprovalForSession(sessionId)
+    ? undefined
+    : await host
+        .waitForSendSettlement(sessionId, messageId, { until: 'dispatched', budgetMs: TAKEN_WITHIN_MS })
+        .catch(() => undefined)
+  if (!settled) {
+    return holdsInput() ? 'waits' : 'next'
+  }
+  const state = 'queued' in settled.value ? 'rejected' : settled.value.submission.dispatchState
+  return state === 'rejected' ? 'unreachable' : state === 'accepted' ? 'taken' : 'next'
 }

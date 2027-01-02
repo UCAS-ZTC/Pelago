@@ -100,6 +100,7 @@ async function openNormalAntigravityRig(options: { employeeActions?: EmployeeAct
     ...(options.employeeActions ? { employeeActions: options.employeeActions } : {}),
     connect: (input, connectOptions) => new FakeAcpChild(input, connectOptions, agent),
     onDispatchSettledLate: (settlement) => host?.settleLateDispatch(settlement),
+    onInputFree: (sessionId) => host?.wakeQueuedMessages(sessionId),
     onEvent: (event) => host?.handleAdapterEvent(event)
   })
   const agents = new StructuredAgentRegistry([
@@ -294,7 +295,7 @@ describe('Antigravity normal-chat refusal continuation', () => {
     ).toBe(1_900)
   })
 
-  it('does not continue after Stop or when the owner steers with a new message', async () => {
+  it('does not continue after Stop, and takes what the owner writes after a no into the same work', async () => {
     // Case 1: Owner presses Stop after a refusal.
     const stopChat = await openNormalAntigravityRig()
     const stopSend = stopChat.rig.send('Run step 1.')
@@ -334,7 +335,8 @@ describe('Antigravity normal-chat refusal continuation', () => {
     })
     expect(stopChat.promptFrames()).toHaveLength(1)
 
-    // Case 2: Owner steers with a new message before end_turn; host delivers owner's steer instead of continuing.
+    // Case 2: Owner steers with a new message before end_turn. Antigravity never reads a prompt that reaches it while
+    // it ends its run after a no, so the message waits for that end and joins the run that goes on with the no.
     const steerChat = await openNormalAntigravityRig()
     const steerSend = steerChat.rig.send('Edit c.txt.')
     expect(await steerSend.result).toMatchObject({ ok: true })
@@ -359,10 +361,16 @@ describe('Antigravity normal-chat refusal continuation', () => {
 
     const ownerInterrupt = steerChat.rig.send('Forget c.txt, summarize README instead.')
     expect(await ownerInterrupt.result).toMatchObject({ ok: true })
-    const p2 = await steerChat.waitPrompt(1)
-    expect(PromptParams.parse(p2.params).prompt[0]!.text).toBe('Forget c.txt, summarize README instead.')
+    await new Promise((resolve) => setTimeout(resolve, 100))
+    expect(steerChat.promptFrames()).toHaveLength(1)
+    expect(await steerChat.rig.drafts()).toMatchObject([{ state: 'waiting' }])
 
     steerChat.agent.reply(p1, { stopReason: 'end_turn' })
+    const goesOn = await steerChat.waitPrompt(1)
+    expect(PromptParams.parse(goesOn.params).prompt[0]!.text).toContain('was refused')
+    const p2 = await steerChat.waitPrompt(2)
+    expect(PromptParams.parse(p2.params).prompt[0]!.text).toBe('Forget c.txt, summarize README instead.')
+    steerChat.agent.reply(goesOn, { stopReason: 'end_turn' })
     steerChat.agent.notify('session/update', {
       sessionId: 'agy-chat-1',
       update: {
@@ -379,8 +387,7 @@ describe('Antigravity normal-chat refusal continuation', () => {
             .length
       ).toBe(2)
     })
-    // Only the initial turn + the owner's steer were sent; no continuation prompt.
-    expect(steerChat.promptFrames()).toHaveLength(2)
+    expect(steerChat.promptFrames()).toHaveLength(3)
   })
 
   it('includes rule reasons inline, quotes reviewer notes safely, truncates long commands, and skips spoke/adopted/non-Antigravity/tidy-up', async () => {

@@ -4,31 +4,16 @@ import { adoptSavedAcpPromptTurn } from '../journal/acp-saved-prompt-turn'
 import { acpPromptTurnId, type AcpPromptOpening } from '../timeline/acp-prompt-turns'
 import { AcpAgentError, AcpConnectionClosedError } from '../transport/acp-errors'
 import { resolveAcpTurnResultContinuation } from './acp-turn-result-continuation'
-import type { AcpSteerCancel } from './acp-steer-cancel'
 import {
   openAcpPromptTurn,
   rejectAcpPreOpenSend,
   sendAcpTurnPrompt,
   settleAcpActiveAgentFailure,
   settleAcpUnexpectedError,
-  type AcpInFlightTurn,
-  type AcpTurnSettlementSink
+  type AcpInFlightTurn
 } from './acp-structured-turn-settlement'
-import type { AcpStructuredTurnsDeps, AcpTurnSend } from './acp-turn-dispatch-contract'
-
-export type AcpTurnFlightContext = {
-  deps: AcpStructuredTurnsDeps
-  sink: AcpTurnSettlementSink
-  steerCancel: AcpSteerCancel<AcpTurnSend>
-  isEnded: () => boolean
-  isStopped: () => boolean
-  isPreparingSteers: () => boolean
-  holdsSteers: () => boolean
-  markEnded: () => void
-  clearStop: () => void
-  advanceSteers: () => void
-  notifyIdle: () => void
-}
+import type { AcpTurnSend } from './acp-turn-dispatch-contract'
+import type { AcpTurnFlightContext } from './acp-turn-flight-context'
 
 /** Owns the active prompt and at most one overlapping steer on the wire. */
 export class AcpTurnFlight {
@@ -54,6 +39,7 @@ export class AcpTurnFlight {
       !this.active.send.adopted &&
       this.steering === null &&
       !this.ctx.isStopped() &&
+      !this.ctx.deps.inputHold?.held &&
       !this.ctx.steerCancel.isCancelled(this.active.send) &&
       !this.ctx.isPreparingSteers() &&
       !this.ctx.isEnded()
@@ -106,7 +92,32 @@ export class AcpTurnFlight {
   launchSteer(send: AcpTurnSend): void {
     const entry: AcpInFlightTurn = { send, sent: false }
     this.steering = entry
+    this.ctx.stalled?.joined(send.clientMessageId)
     this.send(entry, acpPromptTurnId(send.clientMessageId))
+  }
+
+  takeSteering(): string | null {
+    const id = this.steering?.send.clientMessageId ?? null
+    this.steering = null
+    return id
+  }
+
+  /** Its run ended before the agent read it; the next turn has it. */
+  endUnread(entry: AcpInFlightTurn, failure?: string): void {
+    const { lane, now } = this.ctx.deps
+    const id = entry.send.clientMessageId
+    const result: PromptResponse = { stopReason: failure === undefined ? 'end_turn' : 'error' }
+    lane.apply(lane.translator.promptResult(id, result, now(), undefined, failure))
+    this.ctx.sink.accept(id)
+    this.finish(entry)
+  }
+
+  /** The agent answered the running prompt. True when that turn is being ended already. */
+  private answered(entry: AcpInFlightTurn): boolean {
+    this.ctx.deps.inputHold?.promptEnded()
+    const isTaken = this.ctx.stalled?.takes(entry) === true
+    this.ctx.stalled?.promptEnded(this.steering !== null)
+    return isTaken
   }
 
   interruptActive(reason: AcpPromptCancel): void {
@@ -201,7 +212,7 @@ export class AcpTurnFlight {
       entry.settled = { ok: true, result }
       return
     }
-    if (this.active !== entry) {
+    if (this.active !== entry || this.answered(entry)) {
       return
     }
     const { lane } = this.ctx.deps
@@ -240,7 +251,7 @@ export class AcpTurnFlight {
       this.onSteerError(entry, error)
       return
     }
-    if (this.active !== entry) {
+    if (this.active !== entry || this.answered(entry)) {
       return
     }
     if (!(error instanceof AcpAgentError)) {
@@ -260,6 +271,7 @@ export class AcpTurnFlight {
       return
     }
     this.steering = null
+    this.ctx.stalled?.refused(entry.send.clientMessageId)
     rejectAcpPreOpenSend(this.ctx.deps, this.ctx.sink, entry.send.clientMessageId, error)
     if (
       this.ctx.deps.lane.translator.sessionLost(error) &&

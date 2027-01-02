@@ -18,6 +18,7 @@ import type { Bot } from '../../shared/bot-types'
 import { createBotLookupIndex } from '../../shared/bots/bot-lookup-index'
 import type { BotChatRow } from '../../shared/bots/bot-chat-row'
 import type { BotItemMail } from './bot-items-schema'
+import { unlessOnlyRefused } from './bot-refused-message'
 import {
   botNeedsYouInChatNote,
   createBotOwnerChatCheck,
@@ -162,7 +163,7 @@ export function botSessionHooks(runtime: OrcaRuntimeService): BotSessionHooks {
   return {
     turnEnded: (sessionId, turnId, ended) => botTurnEnded(runtime, sessionId, turnId, ended),
     turnReplied: (sessionId, turnId) => botTurnReplied(runtime, sessionId, turnId),
-    requestFailed: (failure) => {
+    requestFailed: unlessOnlyRefused(runtime, (failure) => {
       toolEntranceTurnEnded(runtime, failure.sessionId, undefined, failure)
       const settleFailedDownstream = (failureText?: string): void => {
         void flushPendingModelSubrunWakesForSession(runtime, failure.sessionId).catch(() => undefined)
@@ -201,7 +202,7 @@ export function botSessionHooks(runtime: OrcaRuntimeService): BotSessionHooks {
           }
         })
         .catch(() => settleFailedDownstream())
-    },
+    }),
     groupRoomOf: (sessionId) => botGroupRoomOfSession(runtime, sessionId),
     // A stalled read never holds a message back: past the bound, this turn goes without it.
     // With the bot's live work, which rides the same resend-on-change key; a slow live-work read

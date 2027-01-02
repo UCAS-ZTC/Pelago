@@ -195,7 +195,14 @@ export function eventsOf(
   const topId = root.kind === 'task' ? root.task.delegationId : null
   const events: PelagoMatterEvent[] = [
     ...records.added.map(
-      (words): PelagoMatterEvent => ({ id: words.id, at: words.at, kind: 'instructed', who: null, outcome: null, ...noteOf(words.text) })
+      (words): PelagoMatterEvent => ({
+        id: words.id,
+        at: words.at,
+        kind: 'instructed',
+        who: null,
+        outcome: words.isWaiting ? 'open' : null,
+        ...noteOf(words.text)
+      })
     ),
     ...tasks.flatMap(({ task }) => taskEvents(task, task.delegationId === topId, nameOf)),
     ...sheets.map(sheetEvent),

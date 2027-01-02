@@ -117,7 +117,7 @@ export type PelagoMatterFile = {
 }
 
 export type PelagoMatterEventKind =
-  /** The owner added something. */
+  /** The owner added something; while it is open the employee has not got it yet. */
   | 'instructed'
   | 'handed_on'
   | 'handed_in'
@@ -201,9 +201,11 @@ export type PelagoMatterDetails = {
   unread: PelagoMatterSource[]
 }
 
-/** now: it reads it in the turn it works on; next: when that turn ends; started: it rested and begins with it. */
+/** now: it reads it in the turn it works on; waits: in the queue until the approval its turn waits for is decided; next:
+ *  with its next step or when that turn ends; started: it rested and begins with it. */
 export type PelagoMatterInstructOutcome =
   | 'now'
+  | 'waits'
   | 'next'
   | 'started'
   /** Nothing was sent. */

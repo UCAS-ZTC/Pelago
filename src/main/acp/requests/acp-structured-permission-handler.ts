@@ -1,4 +1,7 @@
-import { RequestPermissionResponseSchema } from '../generated/acp-protocol.generated'
+import {
+  RequestPermissionResponseSchema,
+  type RequestPermissionRequest
+} from '../generated/acp-protocol.generated'
 import type { AcpPermissionHandler } from '../protocol/acp-permission-requests'
 import { acpAnswersRequests } from '../launch/acp-launch-permission-modes'
 import type { AcpLaunchSpec } from '../launch/acp-launch-contract'
@@ -9,10 +12,12 @@ import type { AcpStructuredPrompts } from './acp-structured-prompts'
 /** A chat's permission answers: none while nobody can answer, Orca's own in full access, else the person's. */
 export function acpStructuredPermissionHandler(
   session: () => childState.AcpStructuredChild | null,
-  _spec: AcpLaunchSpec,
+  spec: AcpLaunchSpec,
   prompts: AcpStructuredPrompts
 ): AcpPermissionHandler {
-  return (request, context) => {
+  const isQuestion = (request: RequestPermissionRequest, { dialect }: AcpLaunchSpec): boolean =>
+    dialect.request?.('session/request_permission', request)?.body.kind === 'question'
+  const decide: AcpPermissionHandler = (request, context) => {
     const child = session()
     if (!childState.isAcpReadySession(child) || !child.turns?.acceptsRequests) {
       // Nobody can answer during Stop, a steer or teardown.
@@ -55,9 +60,13 @@ export function acpStructuredPermissionHandler(
     const byRules =
       modeValue === 'plan' ||
       running === null ||
-      child.spec.dialect.request?.('session/request_permission', request)?.body.kind === 'question'
+      isQuestion(request, child.spec)
         ? null
         : (prompts.employeeActions?.answer(request, context, child, running) ?? null)
     return byRules === null ? ask() : byRules.then((reply) => reply ?? ask())
   }
+  const { inputHold } = prompts
+  return inputHold
+    ? (request, context) => inputHold.permission(request, decide(request, context), isQuestion(request, spec))
+    : decide
 }
