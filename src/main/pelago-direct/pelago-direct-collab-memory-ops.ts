@@ -58,7 +58,7 @@ export function searchRawSharedMemory(
       const line = lines[i]!
       const score = scoreSharedMemoryLineMatch(line, trimmed)
       if (score > 0) {
-        scored.push({ file, line: i + 1, text: line.trim().slice(0, 280), score, order: order++ })
+        scored.push({ file, line: i + 1, text: line.trim().slice(0, MAX_COMPANY_MEMORY_FACT_CHARS), score, order: order++ })
       }
     }
   }
@@ -98,6 +98,12 @@ async function authorizeInProcessBotGovernance(
   return decision
 }
 
+/** What an answer leaves out of a long memory, and how to get at it. */
+const restOfMemory = (text: string): { truncated: boolean; note?: string } =>
+  text.length > 12_000
+    ? { truncated: true, note: `${text.length - 12_000} more characters follow. Give words in \`query\` to find the lines you need in the whole of it.` }
+    : { truncated: false }
+
 export async function readCollabSharedMemory(
   runtime: OrcaRuntimeService,
   callerBot: Bot,
@@ -113,7 +119,7 @@ export async function readCollabSharedMemory(
       return { scope: 'company', query: q, matches: searchRawSharedMemory(raw, q) }
     }
     const mem = raw.memory ?? ''
-    return { scope: 'company', memory: mem.slice(0, 12_000), truncated: mem.length > 12_000 }
+    return { scope: 'company', memory: mem.slice(0, 12_000), ...restOfMemory(mem) }
   }
   const departments = await runtime.pelagoOrg.listDepartments()
   const targetDeptId =
@@ -137,7 +143,7 @@ export async function readCollabSharedMemory(
     const q = input.query.trim()
     return { scope: 'department', departmentId: dept.deptId, departmentName: dept.name, query: q, matches: searchRawSharedMemory({ memory: text }, q) }
   }
-  return { scope: 'department', departmentId: dept.deptId, departmentName: dept.name, text: text.slice(0, 12_000), truncated: text.length > 12_000 }
+  return { scope: 'department', departmentId: dept.deptId, departmentName: dept.name, text: text.slice(0, 12_000), ...restOfMemory(text) }
 }
 
 export async function writeCollabSharedMemory(

@@ -9,8 +9,10 @@ import {
   listSubtreeBotIds,
   normalizeBotOrg
 } from '../../../shared/ztc-bots/pelago-org-tree'
+import { namedOnlyLines } from './pelago-org-roster-rest'
 
-const MAX_INDIRECT_REPORTS = 30
+/** With their own line; whoever comes after them stands there by name. */
+const DESCRIBED_INDIRECT_REPORTS = 30
 
 export function buildPelagoIndirectReportsSection(
   selfBotId: string,
@@ -25,7 +27,7 @@ export function buildPelagoIndirectReportsSection(
   if (indirect.length === 0) {
     return []
   }
-  const lines = indirect.slice(0, MAX_INDIRECT_REPORTS).map((bot) => {
+  const lines = indirect.slice(0, DESCRIBED_INDIRECT_REPORTS).map((bot) => {
     const manager = ancestorBotsOf(allBots, bot.id, departments)[0]
     const org = normalizeBotOrg(bot)
     const facts = [
@@ -36,11 +38,13 @@ export function buildPelagoIndirectReportsSection(
     ].filter((fact): fact is string => Boolean(fact))
     return `- **${inlineUntrusted(bot.name)}** (${inlineUntrusted(facts.join(', '))})`
   })
-  const rest = indirect.length - lines.length
   return [
     '',
     '### Your Indirect Reports (direct for small single tasks; via manager for synthesis)',
     ...lines,
-    ...(rest > 0 ? [`- ...and ${rest} more`] : [])
+    ...namedOnlyLines(
+      indirect.slice(DESCRIBED_INDIRECT_REPORTS),
+      new Map(departments.map((entry) => [entry.deptId, entry]))
+    )
   ]
 }

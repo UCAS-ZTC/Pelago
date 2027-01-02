@@ -8,29 +8,26 @@ import type { PelagoDepartmentRecord } from '../../shared/ztc-bots/pelago-depart
 import { ancestorDepartmentsOf } from '../../shared/ztc-bots/pelago-department-tree'
 import { deduplicateOrgLabels } from '../../shared/ztc-bots/pelago-org-terminology'
 import { normalizeBotOrg } from '../../shared/ztc-bots/pelago-org-tree'
-import { ztcBotSharedMemoryEnabled, ztcBotSharedSoulEnabled } from '../../shared/ztc-bots/ztc-shared-bot-contract'
+import {
+  ZTC_SHARED_MEMORY_LINE_CAP,
+  ztcBotSharedMemoryEnabled,
+  ztcBotSharedSoulEnabled
+} from '../../shared/ztc-bots/ztc-shared-bot-contract'
 import { scrubDirectToolText } from '../pelago-direct/pelago-direct-output-sanitizer'
 import { assertNoSymlinkBetween } from '../pelago-direct/pelago-direct-path-primitives'
 import { windowsFsPath } from '../wsl/filesystem/wsl-unc-drive-fs-path'
 import { botHomeFolder, botsRootFolder, localBotHomeFilesystem, type BotHomeFilesystem } from './bot-home'
+import { capBotMemoryIndex } from './bot-cli-command'
 import { readPelagoDepartmentMemory } from './pelago-org/pelago-department-memory'
+import { clipDepartmentMemory, departmentMemoryWay } from './pelago-org/pelago-department-memory-clip'
 import { readZtcSharedRawFiles } from './ztc-shared/ztc-shared-bot-store'
 
 const MAX_READ_BYTES = 64 * 1024
-const MAX_EMPLOYEE_SOUL_CHARS = 3_500
-const MAX_SHARED_SOUL_CHARS = 3_000
-const MAX_DEPT_CHARTER_CHARS = 2_000
-const MAX_DEPT_MEMORY_CHARS = 3_000
-const MAX_EMPLOYEE_MEMORY_CHARS = 2_500
-const MAX_SHARED_MEMORY_CHARS = 2_000
 const INVISIBLE_BIDI_RE = /[\u200b-\u200f\u2028\u2029\u202a-\u202e\u2060-\u206f\ufeff]/g
 
-function clipAndScrub(raw: string, maxChars: number, vaultSecrets: readonly string[]): string {
-  const cleaned = scrubDirectToolText(raw, vaultSecrets).replace(INVISIBLE_BIDI_RE, '').trim()
-  if (!cleaned) {
-    return ''
-  }
-  return cleaned.length > maxChars ? `${cleaned.slice(0, maxChars)}\n...(truncated)` : cleaned
+/** Whole, as in the employee's own chats: an instruction cut off in the middle is one nobody can follow. */
+function scrubbed(raw: string, vaultSecrets: readonly string[]): string {
+  return scrubDirectToolText(raw, vaultSecrets).replace(INVISIBLE_BIDI_RE, '').trim()
 }
 
 async function readSafeLocalMarkdown(
@@ -144,7 +141,7 @@ export async function buildPelagoEmployeeIdePersona(input: {
     '- **Scope**: Stay strictly inside this project workspace for reading, editing, and verification. Follow your role, company charter, and department conventions below.'
   ]
 
-  const ownSoul = clipAndScrub(ownSoulRaw, MAX_EMPLOYEE_SOUL_CHARS, vaultSecrets)
+  const ownSoul = scrubbed(ownSoulRaw, vaultSecrets)
   if (ownSoul) {
     sections.push(
       '',
@@ -154,7 +151,7 @@ export async function buildPelagoEmployeeIdePersona(input: {
     )
   }
 
-  const sharedSoul = clipAndScrub(sharedSoulRaw, MAX_SHARED_SOUL_CHARS, vaultSecrets)
+  const sharedSoul = scrubbed(sharedSoulRaw, vaultSecrets)
   if (sharedSoul) {
     sections.push(
       '',
@@ -165,7 +162,7 @@ export async function buildPelagoEmployeeIdePersona(input: {
   }
 
   if (selfDept) {
-    const deptCharter = clipAndScrub(selfDept.charter ?? '', MAX_DEPT_CHARTER_CHARS, vaultSecrets)
+    const deptCharter = scrubbed(selfDept.charter ?? '', vaultSecrets)
     if (deptCharter) {
       sections.push(
         '',
@@ -174,7 +171,10 @@ export async function buildPelagoEmployeeIdePersona(input: {
         fenceQuotedText(deptCharter)
       )
     }
-    const deptMemory = clipAndScrub(deptMemoryRaw ?? '', MAX_DEPT_MEMORY_CHARS, vaultSecrets)
+    const deptMemory = clipDepartmentMemory(
+      scrubbed(deptMemoryRaw ?? '', vaultSecrets),
+      departmentMemoryWay(inlineUntrusted(selfDept.deptId), false)
+    )
     if (deptMemory) {
       sections.push(
         '',
@@ -185,7 +185,7 @@ export async function buildPelagoEmployeeIdePersona(input: {
     }
   }
 
-  const ownMemory = clipAndScrub(ownMemoryRaw, MAX_EMPLOYEE_MEMORY_CHARS, vaultSecrets)
+  const ownMemory = capBotMemoryIndex(scrubbed(ownMemoryRaw, vaultSecrets))
   if (ownMemory) {
     sections.push(
       '',
@@ -195,7 +195,10 @@ export async function buildPelagoEmployeeIdePersona(input: {
     )
   }
 
-  const sharedMemory = clipAndScrub(sharedMemoryRaw, MAX_SHARED_MEMORY_CHARS, vaultSecrets)
+  const sharedMemory = capBotMemoryIndex(
+    scrubbed(sharedMemoryRaw, vaultSecrets),
+    ZTC_SHARED_MEMORY_LINE_CAP
+  )
   if (sharedMemory) {
     sections.push(
       '',

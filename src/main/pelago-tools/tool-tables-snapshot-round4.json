@@ -1096,7 +1096,7 @@
       "category": "collaboration",
       "compactTool": {
         "name": "delegation_progress",
-        "description": "Pass on a change with `tells_everyone: true`: others on this order, or you in another chat, must now do something differ",
+        "description": "Pass on a change with `tells_everyone: true`: others on this order, or you in another chat, must now do something differently.",
         "inputSchema": {
           "type": "object",
           "properties": {
@@ -1121,7 +1121,7 @@
       "category": "collaboration",
       "compactTool": {
         "name": "teammate_send",
-        "description": "Ask a peer or cross-department colleague (`question` or peer `handoff`) in-process; assign work to subordinates with `de",
+        "description": "Ask a peer or cross-department colleague (`question` or peer `handoff`) in-process; assign work to subordinates with `delegation_dispatch` instead (a subordinate `handoff` without `new_chat` is automatically tracked as a formal delegation).",
         "inputSchema": {
           "type": "object",
           "properties": {
@@ -1294,7 +1294,7 @@
       "category": "collaboration",
       "compactTool": {
         "name": "shared_memory_write",
-        "description": "Add or propose an update to Company Shared Memory or Department Shared Memory (strictly obeys company governance policy ",
+        "description": "Add or propose an update to Company Shared Memory or Department Shared Memory (strictly obeys company governance policy and creates an owner approval proposal when required).",
         "inputSchema": {
           "type": "object",
           "properties": {
@@ -1337,7 +1337,7 @@
       "category": "dev_code",
       "compactTool": {
         "name": "workspace_list",
-        "description": "List all owner-registered code repositories and local project workspaces available on this host (with repo ID, name, kin",
+        "description": "List all owner-registered code repositories and local project workspaces available on this host (with repo ID, name, kind, default branch, and active isolated worktrees).",
         "inputSchema": {
           "type": "object",
           "properties": {
@@ -1358,7 +1358,7 @@
       "category": "dev_code",
       "compactTool": {
         "name": "artifact_inspect",
-        "description": "List, inspect, or re-verify persisted Verified Artifacts (`art_...`) you are authorized to access (including subordinate",
+        "description": "List, inspect, or re-verify persisted Verified Artifacts (`art_...`) you are authorized to access (including subordinate deliverables under your supervision).",
         "inputSchema": {
           "type": "object",
           "properties": {
@@ -1400,7 +1400,7 @@
       "category": "collaboration",
       "compactTool": {
         "name": "subordinate_inspect",
-        "description": "Directly inspect an authorized subordinate employee profile, SOUL.md (with soulSha256), scrubbed private MEMORY.md / top",
+        "description": "Directly inspect an authorized subordinate employee profile, SOUL.md (with soulSha256), scrubbed private MEMORY.md / topics, and private skills (strictly denied for peers, superiors, or unrelated departments).",
         "inputSchema": {
           "type": "object",
           "properties": {
@@ -1486,7 +1486,7 @@
       "category": "collaboration",
       "compactTool": {
         "name": "governance_matrix",
-        "description": "Inspect the live explainable Pelago governance permission matrix showing whether each action executes directly, stages f",
+        "description": "Inspect the live explainable Pelago governance permission matrix showing whether each action executes directly, stages for approval, requires approval, or is denied.",
         "inputSchema": {
           "type": "object",
           "properties": {

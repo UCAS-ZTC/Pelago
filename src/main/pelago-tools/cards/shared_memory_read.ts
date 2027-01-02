@@ -19,11 +19,11 @@ export const SHARED_MEMORY_READ_CARD = {
         department_id: {
           type: 'string',
           description:
-            'Department ID (required when `scope` is `department`; defaults to your own department).'
+            'Another department you may read; your own without it.'
         },
         query: {
           type: 'string',
-          description: 'Optional keyword search query (supported for `company` scope).'
+          description: 'Words to look for: returns the lines that hold them, from the whole memory.'
         }
       },
       required: ['scope']

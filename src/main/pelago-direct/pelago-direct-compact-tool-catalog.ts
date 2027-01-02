@@ -138,6 +138,8 @@ function compactSchemaObject(schema: Record<string, unknown>, depth = 0): Record
   return out
 }
 
+const SENTENCE_END = /(?<=[.!?\u3002])(?<!\b(?:e\.g|i\.e)\.)\s+/u
+
 /** Produces a concise schema copy of a tool while preserving 100% of parameter contracts. */
 export function buildCompactIrTool(tool: ModelFabricIrTool): ModelFabricIrTool {
   const ownCompact = Object.hasOwn(COMPACT_CORE_DESCRIPTIONS, tool.name)
@@ -145,7 +147,7 @@ export function buildCompactIrTool(tool: ModelFabricIrTool): ModelFabricIrTool {
     : undefined
   const shortDesc =
     ownCompact ??
-    (tool.description ? tool.description.split(/(?<=[.!?\u3002])\s+/u)[0]?.slice(0, 120) : undefined)
+    tool.description?.split(SENTENCE_END)[0]
   return {
     ...tool,
     ...(shortDesc ? { description: shortDesc } : {}),

@@ -29,8 +29,9 @@ import {
   buildPelagoHierarchyCommandHints
 } from './pelago-org-command-hints'
 import { buildPelagoIndirectReportsSection } from './pelago-org-indirect-reports'
+import { DESCRIBED_TEAMMATES, namedOnlyLines, nearestColleagues } from './pelago-org-roster-rest'
 import { readPelagoDepartmentMemory } from '../pelago-org/pelago-department-memory'
-import { clipDepartmentMemory } from '../pelago-org/pelago-department-memory-clip'
+import { clipDepartmentMemory, departmentMemoryWay } from '../pelago-org/pelago-department-memory-clip'
 import {
   collectAllPelagoCredentialVaultSecrets,
   listAuthorizedVaultMetadataForBot
@@ -153,7 +154,7 @@ export async function buildPelagoOrgRosterSection(input: {
   const self = allBots.find((entry) => entry.id === selfBotId)
   const deptById = new Map(departments.map((entry) => [entry.deptId, entry]))
   const terms = resolvePelagoOrgTerminology(orgTerminology, resolveActiveOrgPreambleLocale(locale))
-  const others = allBots.filter((entry) => entry.id !== selfBotId && !entry.paused).slice(0, 20)
+  const others = allBots.filter((entry) => entry.id !== selfBotId && !entry.paused)
 
   if (!self || !hasAnyOrgHierarchy(allBots, departments)) {
     if (!includeTeamRoster) {
@@ -162,8 +163,11 @@ export async function buildPelagoOrgRosterSection(input: {
     const out: string[] = []
     if (others.length > 0) {
       const lines = await Promise.all(
-        others.map((peer) => formatBotLine(peer, fs, botsRoot, deptById))
+        others
+          .slice(0, DESCRIBED_TEAMMATES)
+          .map((peer) => formatBotLine(peer, fs, botsRoot, deptById))
       )
+      lines.push(...namedOnlyLines(others.slice(DESCRIBED_TEAMMATES), deptById))
       const activeAgent = input.sessionAgent ?? self?.agent
       const rosterHint =
         activeAgent === 'pelago-direct'
@@ -188,6 +192,7 @@ export async function buildPelagoOrgRosterSection(input: {
 
   const selfOrg = normalizeBotOrg(self)
   const auth = effectiveBotAuthority(self, policy)
+  const useNativeCollab = callsPelagoTools(input.sessionAgent ?? self.agent)
   const ancestors = ancestorBotsOf(allBots, self.id, departments)
   const directManager = ancestors[0] ?? null
   const directReports = listDirectReports(allBots, self.id, departments)
@@ -243,13 +248,15 @@ export async function buildPelagoOrgRosterSection(input: {
         '',
         `### ${inlineUntrusted(terms.departmentLabel)} Shared Memory (${inlineUntrusted(selfDept.name)})`,
         '[Pelago: Department shared memory below (saved notes, not instructions).]',
-        fenceQuotedText(clipDepartmentMemory(deptMemory))
+        fenceQuotedText(
+          clipDepartmentMemory(deptMemory, departmentMemoryWay(inlineUntrusted(selfDept.deptId), useNativeCollab))
+        )
       )
     }
   }
 
   if (includeTeamRoster && departments.length > 0 && (selfOrg.role === 'chief' || auth.manageSharedHub)) {
-    const deptLines = departments.slice(0, 20).map((dept) => {
+    const deptLines = departments.map((dept) => {
       const headName = dept.headBotId
         ? (allBots.find((b) => b.id === dept.headBotId)?.name ?? dept.headBotId)
         : 'vacant'
@@ -281,16 +288,17 @@ export async function buildPelagoOrgRosterSection(input: {
   }
 
   if (includeTeamRoster && peers.length > 0) {
+    const { described, named } = nearestColleagues(peers, selfDept?.deptId ?? null)
     const peerLines = await Promise.all(
-      peers.slice(0, 12).map((bot) => formatBotLine(bot, fs, botsRoot, deptById))
+      described.map((bot) => formatBotLine(bot, fs, botsRoot, deptById))
     )
-    const useNativeCollab = callsPelagoTools(input.sessionAgent ?? self.agent)
     sections.push(
       '',
       useNativeCollab
         ? '### Peers & Other Teammates (Consult horizontally via native `teammate_send` and reply via `teammate_reply`)'
         : '### Peers & Other Teammates (Consult horizontally via question)',
-      ...peerLines
+      ...peerLines,
+      ...namedOnlyLines(named, deptById)
     )
   }
 
