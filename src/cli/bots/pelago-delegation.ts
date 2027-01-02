@@ -123,14 +123,8 @@ export const PELAGO_DELEGATION_HANDLERS: Record<string, CommandHandler> = {
     const maxRevRaw = getOptionalStringFlag(flags, 'max-revisions')?.trim()
     let maxRevisions: number | undefined
     if (maxRevRaw !== undefined) {
-      if (!/^\d+$/.test(maxRevRaw)) {
-        throw new RuntimeClientError(
-          'invalid_argument',
-          '--max-revisions must be an integer between 1 and 10.'
-        )
-      }
-      maxRevisions = Number.parseInt(maxRevRaw, 10)
-      if (!Number.isSafeInteger(maxRevisions) || maxRevisions < 1 || maxRevisions > 10) {
+      maxRevisions = /^\d+$/.test(maxRevRaw) ? Number.parseInt(maxRevRaw, 10) : 0
+      if (maxRevisions < 1 || maxRevisions > 10) {
         throw new RuntimeClientError(
           'invalid_argument',
           '--max-revisions must be an integer between 1 and 10.'
