@@ -21,6 +21,8 @@ export type ReplaceSubmittedReportInput = {
   changeNote: string | null
   /** Only other words, before anybody had read the earlier ones. */
   isReworded?: boolean
+  /** Asked about a change after it was handed in: an accepted task opens again, and it counts as no correction. */
+  answersChange?: boolean
 }
 
 export type KeepLateReportInput = {
@@ -50,10 +52,10 @@ export function replaceSubmittedReportRow(
 ): ReplaceSubmittedReportResult {
   return runInWalTransaction(db, () => {
     const current = getDelegationRow(db, input.delegationId)
-    if (current?.status !== 'submitted') {
+    if (!current || !(current.status === 'submitted' || (input.answersChange && current.status === 'accepted'))) {
       return { outcome: 'not_submitted', delegation: current }
     }
-    if (!current.autoCaptured && !input.isReworded && countReportCorrections(current) >= MAX_REPORT_CORRECTIONS) {
+    if (!current.autoCaptured && !input.isReworded && !input.answersChange && countReportCorrections(current) >= MAX_REPORT_CORRECTIONS) {
       return { outcome: 'too_many', delegation: current }
     }
     const replaced: PelagoDelegationRevisionEntry = {
@@ -67,18 +69,20 @@ export function replaceSubmittedReportRow(
       settledAt: current.settledAt,
       correctedAt: now,
       ...(input.isReworded ? { isReworded: true as const } : {}),
+      ...(input.answersChange ? { answersChange: true as const } : {}),
       ...(input.changeNote ? { changeNote: input.changeNote } : {})
     }
     // Whoever gave the task and was already told of this batch item hears of its correction once more.
-    const isToldAgain = current.notifyPolicy === 'batch_all' && (current.batchNotifiedAt ?? null) === null
+    const isToldAgain = !input.answersChange && current.notifyPolicy === 'batch_all' && (current.batchNotifiedAt ?? null) === null
+    const opensAgain = current.status === 'accepted' ? 1 : 0
     // Since when the task waits for somebody's word, and who was reminded of it, stays as it was: the lists and counts
     // on Home do not move. The host's own note was no report, so with the first real one the waiting begins.
     db.prepare(
       `UPDATE pelago_delegations SET
-         auto_captured = 0, summary = ?, result_json = ?, revision_history_json = ?, settled_at = ?, last_activity_at = ?,
+         status = 'submitted', auto_captured = 0, summary = ?, result_json = ?, revision_history_json = ?, settled_at = ?, last_activity_at = ?,
          interim_notified_revision = CASE WHEN ? THEN NULL ELSE interim_notified_revision END,
-         review_watch_json = CASE WHEN auto_captured = 1 THEN NULL ELSE review_watch_json END,
-         updated_at = CASE WHEN auto_captured = 1 THEN ? ELSE updated_at END
+         review_watch_json = CASE WHEN auto_captured = 1 OR ? THEN NULL ELSE review_watch_json END,
+         updated_at = CASE WHEN auto_captured = 1 OR ? THEN ? ELSE updated_at END
        WHERE delegation_id = ?`
     ).run(
       input.summary,
@@ -87,6 +91,8 @@ export function replaceSubmittedReportRow(
       now,
       now,
       isToldAgain ? 1 : 0,
+      opensAgain,
+      opensAgain,
       now,
       input.delegationId
     )

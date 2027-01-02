@@ -18,7 +18,9 @@ import {
   buildPelagoReworkPrompt,
   buildPelagoRetryNote
 } from './pelago-delegation-prompts'
-import { botNames, orderContextOf } from './pelago-delegation-order'
+import { botNames } from './pelago-delegation-order'
+import { partsBeingAsked } from './pelago-change-before-report'
+import { orderContextToGive } from './pelago-order-origin'
 import { cleanupStagedDelegationSharedFiles, resolveOptionalBotsRoot } from './pelago-delegation-shared-files-cleanup'
 import type { PelagoSupervisorDeps } from './pelago-delegation-supervisor'
 import { prepareAndStageReworkCarriedFiles } from './pelago-peer-handoff-shared-files'
@@ -54,6 +56,7 @@ export async function hasPendingDelegationWork(
     ((await deps.store().hasOpenQuestionForDelegation?.(delegationId)) ?? false) ||
     (await deps.store().hasOpenChildDelegations(delegationId)) ||
     (await deps.store().hasPendingExpectedBatchChildren(delegationId)) ||
+    (await partsBeingAsked(deps.store(), delegationId)) ||
     deps.hasActiveWorkersForSession(sessionId) ||
     deps.hasOpenPeerRequestsForSession?.(sessionId) === true
   )
@@ -115,7 +118,7 @@ export async function maybePersistFullDelegationReport(
     departments,
     fullText,
     // What is handed in already stays; this report comes after it.
-    version: delegationReportVersion(record) + (record.status === 'submitted' ? 1 : 0),
+    version: delegationReportVersion(record) + (record.status === 'submitted' || record.status === 'accepted' ? 1 : 0),
     botsRoot: deps.botsRoot,
     vaultSecrets
   })
@@ -152,7 +155,7 @@ export async function retryFailedSubordinateTurn(
     : null
   const rootForRetry = resolveOptionalBotsRoot(deps.botsRoot)
   const retryPrompt = `${buildPelagoDirectivePrompt(record, issuer, {
-    order: { context: await orderContextOf(store, record), nameOf: botNames(deps.listBots()) },
+    order: { context: await orderContextToGive(store, record), nameOf: botNames(deps.listBots()) },
     useNativeCollabTools: callsPelagoTools(retryRoute.bot.agent),
     fallbackCliReport: usesToolEntrancePromptFallback(retryRoute.bot.agent),
     issuerHome: issuer && issuer.folder && rootForRetry ? botHomeFolder(issuer, rootForRetry) : undefined

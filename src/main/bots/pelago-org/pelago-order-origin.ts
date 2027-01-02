@@ -4,6 +4,7 @@ import { scrubDirectToolText } from '../../pelago-direct/pelago-direct-output-sa
 import { orderContextOf, ordersAbove, type OrderContext } from './pelago-delegation-order'
 import type { PelagoDelegationDispatchInput, PelagoSupervisorDeps } from './pelago-delegation-supervisor-types'
 import type { OrderNote } from './pelago-order-note-queries'
+import type { PelagoOrgRemote } from './pelago-org-ops'
 import type { PelagoDelegationQuestionRecord } from '../../../shared/ztc-bots/pelago-delegation-question-contract'
 import type { PelagoDelegationRecord } from '../../../shared/ztc-bots/pelago-delegation-contract'
 
@@ -46,12 +47,32 @@ export async function orderContextForDispatch(
   )
 }
 
+/** What a task that begins is part of; from here on its employee knows what holds now. */
+export async function orderContextToGive(
+  store: PelagoOrgRemote,
+  record: PelagoDelegationRecord
+): Promise<OrderContext> {
+  const order = await orderContextOf(store, record)
+  await noteGiven(store, record.delegationId, order)
+  return order
+}
+
+async function noteGiven(store: PelagoOrgRemote, delegationId: string, { agreement }: OrderContext): Promise<void> {
+  if (agreement) {
+    await store.notePartsGiven([delegationId], agreement.version, 0).catch((error: unknown) => {
+      console.warn('[pelago-org] could not note which version a task was given', error)
+    })
+  }
+}
+
 /** Keeps the owner's words with the new first task, for everybody who joins later. */
 export async function keepOrigin(
   deps: PelagoSupervisorDeps,
   delegationId: string,
-  { above, origin }: OrderContext
+  order: OrderContext
 ): Promise<void> {
+  const { above, origin } = order
+  await noteGiven(deps.store(), delegationId, order)
   if (above.length === 0 && origin) {
     await deps.store().saveOrderNote([delegationId], origin).catch((error: unknown) => {
       console.warn('[pelago-org] could not keep what the owner said with a task', error)

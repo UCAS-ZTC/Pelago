@@ -5,7 +5,7 @@
 // notice", and the two agreed to keep the old number.
 import type { Bot } from '../../../shared/bot-types'
 import type { PelagoDelegationRecord } from '../../../shared/ztc-bots/pelago-delegation-contract'
-import { sameChat, wholeOrderOf } from './pelago-order-change'
+import { sameChat, wholeOrderOf } from './pelago-order-people'
 import type { PelagoOrgRemote } from './pelago-org-ops'
 
 const isIn = (sessionId: string | null, chat: string): sessionId is string =>
