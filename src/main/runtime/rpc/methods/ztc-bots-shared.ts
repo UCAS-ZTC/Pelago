@@ -33,11 +33,14 @@ import {
   writeZtcSharedSoul
 } from '../../../bots/ztc-shared/ztc-shared-bot-store'
 import {
+  describeSkillAudiences,
+  readTidySharedDefaults,
+  saveSharedDefaultsPatch,
+  tidySkillAudiences
+} from '../../../bots/ztc-shared/ztc-company-skill-audience-saving'
+import {
   defaultsPatchTouchesPrivilegePolicy,
-  listZtcSharedSkills,
-  mergeZtcSharedDefaultsPatch,
-  readZtcSharedDefaults,
-  writeZtcSharedDefaults
+  listZtcSharedSkills
 } from '../../../bots/ztc-shared/ztc-shared-defaults-and-skills'
 import { defineMethod } from '../core'
 import { assertHostDesktopOwner } from './bots-caller-gates'
@@ -54,10 +57,14 @@ export const ZTC_BOTS_SHARED_METHODS = [
     handler: async (params, context) => {
       const [snapshot, defaults, sharedSkills, memoryProvenance] = await Promise.all([
         readZtcSharedSnapshot(undefined, undefined, params.locale),
-        readZtcSharedDefaults(),
+        readTidySharedDefaults(),
         listZtcSharedSkills(),
         context.runtime.pelagoArtifacts.listMemoryProvenance('shared').catch(() => [])
       ])
+      // Somebody may have removed a skill by hand; what was said for it goes too.
+      void runKeyedSerializedOperation(sharedDefaultsQueues, 'shared-defaults', tidySkillAudiences).catch(
+        () => false
+      )
       const provByHash = new Map<string, (typeof memoryProvenance)[number]>()
       for (const row of memoryProvenance) {
         provByHash.set(row.factHash, row)
@@ -74,7 +81,8 @@ export const ZTC_BOTS_SHARED_METHODS = [
         defaults,
         memoryProvenance,
         memoryProvenanceByFact,
-        sharedSkills: sharedSkills.map(({ name, description, folder }) => ({
+        sharedSkills: sharedSkills.map(({ entry, name, description, folder }) => ({
+          entry,
           name,
           description,
           folder
@@ -88,7 +96,7 @@ export const ZTC_BOTS_SHARED_METHODS = [
     params: ZtcSharedSaveDefaultsParams,
     handler: async (params, context) => {
       return runKeyedSerializedOperation(sharedDefaultsQueues, 'shared-defaults', async () => {
-        const before = await readZtcSharedDefaults()
+        const before = await readTidySharedDefaults()
         const touchesPrivilegePolicy = defaultsPatchTouchesPrivilegePolicy(before, params.defaults)
         const resolved = resolveCallerBotFromRpc(context, params)
         const touchesMemorySchedulePolicy =
@@ -104,6 +112,14 @@ export const ZTC_BOTS_SHARED_METHODS = [
           action: 'shared_defaults.set',
           touchesPrivilegePolicy
         })
+        const { skillAudiences, ...otherDefaults } = params.defaults
+        const skillsSummary =
+          skillAudiences?.length &&
+          (await describeSkillAudiences(skillAudiences, {
+            bots: context.runtime.bots.list(),
+            departments: await context.runtime.pelagoOrg.listDepartments()
+          }))
+        const isOnlySkills = skillsSummary && Object.keys(otherDefaults).length === 0
         const staged = buildSharedDefaultsStagedPayload(before, params.defaults)
         if (gate.actorKind === 'bot') {
           await assertNoSecretsInStagedWrite(staged.diff.afterContent, '_shared/defaults.json')
@@ -116,7 +132,9 @@ export const ZTC_BOTS_SHARED_METHODS = [
             delegationId: gate.delegationId,
             action: 'shared_defaults.set',
             targetId: '_shared/defaults.json',
-            summary: `Update shared global bot defaults (${staged.diff.diffSummary})`,
+            summary: isOnlySkills
+              ? skillsSummary
+              : `Update shared global bot defaults (${staged.diff.diffSummary})`,
             reason: params.reason ?? null,
             payloadJson: JSON.stringify(staged.payload)
           })
@@ -130,9 +148,7 @@ export const ZTC_BOTS_SHARED_METHODS = [
             message: formatStagedWriteQueuedMessage(proposal.proposalId)
           }
         }
-        const next = await writeZtcSharedDefaults(
-          mergeZtcSharedDefaultsPatch(before, params.defaults)
-        )
+        const next = await saveSharedDefaultsPatch(before, params.defaults)
         context.runtime.pelagoDesktopBriefing?.syncFromDefaults()
         context.runtime.notifyBotsChanged({ kinds: ['settings'] })
         if (typeof context.runtime.pelagoOrg?.recordAudit === 'function') {
@@ -144,7 +160,7 @@ export const ZTC_BOTS_SHARED_METHODS = [
             delegationId: gate.delegationId,
             action: 'shared_defaults.set',
             targetId: '_shared/defaults.json',
-            summary: 'Updated shared global bot defaults',
+            summary: isOnlySkills ? skillsSummary : 'Updated shared global bot defaults',
             reason: params.reason ?? null,
             beforeJson: await serializeScrubbedAuditSnapshot({ defaults: before }),
             afterJson: await serializeScrubbedAuditSnapshot({ defaults: next })

@@ -50,6 +50,18 @@ function rulesAsk(command) {
 }
 let items = 0
 
+/** As Codex: every skill in the home folder of whoever started it. */
+function userSkills() {
+  const folder = join(process.env.HOME, '.agents', 'skills')
+  return (existsSync(folder) ? readdirSync(folder) : []).map((name) => ({
+    name,
+    description: name,
+    path: join(folder, name, 'SKILL.md'),
+    scope: 'user',
+    enabled: true
+  }))
+}
+
 const run = (command) =>
   new Promise((done) => {
     const child = execFile('bash', ['-c', command], { cwd: process.cwd() }, (error, stdout) =>
@@ -133,8 +145,9 @@ createInterface({ input: process.stdin }).on('line', (line) => {
           { name: { type: 'user', file: join(process.env.CODEX_HOME, 'config.toml'), profile: null }, disabledReason: null }
         ]
       })
-    case 'model/list':
     case 'skills/list':
+      return reply({ data: params.cwds.map((cwd) => ({ cwd, skills: userSkills(), errors: [] })) })
+    case 'model/list':
     case 'thread/backgroundTerminals/list':
     case 'thread/turns/list':
       return reply({ data: [], nextCursor: null })

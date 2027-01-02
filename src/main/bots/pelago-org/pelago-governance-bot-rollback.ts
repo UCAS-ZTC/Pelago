@@ -4,7 +4,6 @@ import { BOT_AGENTS, type BotAgent } from '../../../shared/bots/bot-record-schem
 import { modelFabricSelectionsEqual } from '../../../shared/model-fabric/model-fabric-identifiers'
 import { ModelFabricSelectionSchema } from '../../../shared/model-fabric/model-fabric-schemas'
 import type { PelagoGovernanceAuditRecord } from '../../../shared/ztc-bots/pelago-governance-contract'
-import { ztcBotSharedSkillsEnabled } from '../../../shared/ztc-bots/ztc-shared-bot-contract'
 import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
 import { InvalidArgumentError } from '../../runtime/rpc/core'
 import { dropUnreadBotRequests } from '../../runtime/rpc/methods/orchestration/messaging/bot-request-outcome'
@@ -12,7 +11,7 @@ import { botHomeFolder } from '../bot-home'
 import { linkBotOwnSkills } from '../bot-own-skills'
 import { releaseHeldBotMail } from '../bot-paused-mail'
 import { syncBotActiveSessionsAfterModelUpdate } from '../pelago-bot-provider-switch'
-import { syncZtcSharedSkillsForBot } from '../ztc-shared/ztc-shared-defaults-and-skills'
+import { linkCompanySkills } from '../ztc-shared/ztc-company-skills'
 import {
   removeBotHomeRegularFileSafe,
   writeBotHomeRegularFileSafe
@@ -107,10 +106,7 @@ export async function rollbackBotConfigureAudit(
     (prevAgent !== undefined && prevAgent !== target.agent) ||
     prevInheritSharedSkills !== undefined
   ) {
-    await syncZtcSharedSkillsForBot(
-      botHomeFolder(restored),
-      ztcBotSharedSkillsEnabled(restored)
-    ).catch(() => {})
+    await linkCompanySkills(restored, () => runtime.pelagoOrg.listDepartments()).catch(() => {})
   }
   if (before.paused === true && !target.paused) {
     await dropUnreadBotRequests(runtime, restored.id, 'paused')

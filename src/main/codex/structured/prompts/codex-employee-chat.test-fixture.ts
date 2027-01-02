@@ -80,6 +80,7 @@ export async function createEmployeeChatBench() {
             cwd: home,
             codexHome,
             resumeThreadId: null,
+            ...(isEmployee ? { isEmployee: true as const } : {}),
             permissionPolicy: codexStructuredPermissionPolicy(permissionMode === 'full-access' ? 'full-access' : 'ask'),
             env: { PATH: process.env.PATH ?? '', HOME: bench.root, CODEX_HOME: codexHome },
             envToDelete: []

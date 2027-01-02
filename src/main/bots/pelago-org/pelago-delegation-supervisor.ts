@@ -46,6 +46,7 @@ import {
 } from './pelago-delegation-turn-hook'
 import { assertChatMayHandOut, assertNotStoppedMeanwhile } from './pelago-matter-handout-guard'
 import { matterStopPorts } from './pelago-matter-stop-runtime'
+import { moveChangeChecks, noteChangeAnswer } from './pelago-change-check'
 import { takeAnswerBehindTurn } from './pelago-delegation-answer-behind-turn'
 import { PelagoDelegationSupervisorBase } from './pelago-delegation-supervisor-base'
 import type {
@@ -251,6 +252,7 @@ export class PelagoDelegationSupervisor extends PelagoDelegationSupervisorBase {
     if (input.outcome === 'superseded') {
       return null
     }
+    await noteChangeAnswer(this.deps, this.now(), input).catch((error: unknown) => console.warn('[pelago-org] an answer to a change was not noted', error))
     const lookup = await this.deps.store().findActiveDelegationBySession(input.sessionId)
     if (!lookup || lookup.assigneeBotId !== input.botId) {
       this.reportedMidTurnSessions.delete(input.sessionId)
@@ -288,7 +290,7 @@ export class PelagoDelegationSupervisor extends PelagoDelegationSupervisorBase {
   actOnDelegation = (input: Parameters<typeof actOnPelagoDelegation>[2]) =>
     this.withKeyLock(`del:${input.delegationId}`, () =>
       actOnPelagoDelegation(this.deps, this.now(), { ...input, lock: this.lockDelegation })
-    )
+    ).finally(() => moveChangeChecks(this.deps, this.now()))
   acceptBatch = (input: Parameters<typeof acceptPelagoDelegationBatch>[3]) =>
     acceptPelagoDelegationBatch(
       this.deps,

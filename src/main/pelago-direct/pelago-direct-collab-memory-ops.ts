@@ -1,6 +1,7 @@
 // Governed shared & department memory operations for Pelago Direct native collaboration tools.
 import { scoreSharedMemoryLineMatch } from '../../shared/text/cjk-tokenizer'
 import type { Bot } from '../../shared/bot-types'
+import { foundSkillsText } from '../../shared/skills/company-skill-words'
 import { normalizeBotOrg } from '../../shared/ztc-bots/pelago-org-tree'
 import { ztcBotSharedMemoryEnabled } from '../../shared/ztc-bots/ztc-shared-bot-contract'
 import {
@@ -22,6 +23,7 @@ import {
   readZtcSharedSnapshot,
   serializedZtcSharedMemoryOp
 } from '../bots/ztc-shared/ztc-shared-bot-store'
+import { searchCompanySkills } from '../bots/ztc-shared/ztc-company-skills'
 import { readZtcSharedDefaults } from '../bots/ztc-shared/ztc-shared-defaults-and-skills'
 import type { OrcaRuntimeService } from '../runtime/orca-runtime'
 import {
@@ -29,11 +31,8 @@ import {
   recordDepartmentAudit
 } from '../runtime/rpc/methods/pelago-department-aux-methods'
 import {
-  auditBotSharedMemoryAction,
-  boundedBeforeSharedMemoryJson,
-  createSharedMemoryProposal,
-  linkSharedMemoryEvidence,
-  validateSharedMemoryEvidence
+  auditBotSharedMemoryAction, boundedBeforeSharedMemoryJson, createSharedMemoryProposal,
+  linkSharedMemoryEvidence, validateSharedMemoryEvidence
 } from '../runtime/rpc/methods/ztc-bots-shared-memory-audit'
 import { collectAllPelagoCredentialVaultSecrets } from '../bots/pelago-vault/pelago-credential-vault-store'
 import { assertNoSecretsInStagedWrite } from '../bots/pelago-org/pelago-subordinate-fs-safe'
@@ -104,13 +103,17 @@ export async function readCollabSharedMemory(
   input: { scope: 'company' | 'department'; departmentId?: string; query?: string }
 ): Promise<Record<string, unknown>> {
   if (input.scope === 'company') {
-    if (!ztcBotSharedMemoryEnabled(callerBot)) {
+    const query = input.query?.trim()
+    const skills = query ? await searchCompanySkills(query, callerBot) : null
+    const isMemoryOn = ztcBotSharedMemoryEnabled(callerBot)
+    if (!isMemoryOn && !skills) {
       throw new Error('Company shared memory access is disabled for this employee.')
     }
-    const raw = await readZtcSharedRawFiles()
-    if (input.query?.trim()) {
-      const q = input.query.trim()
-      return { scope: 'company', query: q, matches: searchRawSharedMemory(raw, q) }
+    const raw = isMemoryOn ? await readZtcSharedRawFiles() : { memory: '' }
+    if (query) {
+      const matches = searchRawSharedMemory(raw, query)
+      const found = skills && foundSkillsText(skills, matches.length > 0)
+      return { scope: 'company', query, matches, ...(found ? { skills: found } : {}) }
     }
     const mem = raw.memory ?? ''
     return { scope: 'company', memory: mem.slice(0, 12_000), truncated: mem.length > 12_000 }

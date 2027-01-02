@@ -2,6 +2,7 @@
 import { isOrcaSessionId } from '../../../shared/agent-session/identity/orca-session-address'
 import type { Bot } from '../../../shared/bot-types'
 import { countedRevisions } from '../../../shared/ztc-bots/pelago-delegation-send-back'
+import { HANDED_OUT_WORDS } from '../../../shared/ztc-bots/pelago-handed-out-words'
 import { hasAnyOrgHierarchy, listSubtreeBotIds } from '../../../shared/ztc-bots/pelago-org-tree'
 import { collectActiveModelFabricVaultSecrets } from '../../pelago-direct/pelago-direct-model-catalog'
 import { scrubDirectToolText } from '../../pelago-direct/pelago-direct-output-sanitizer'
@@ -207,7 +208,7 @@ export async function evaluateTeammateHandoff(input: {
     notifyPolicy: 'each'
   })
   const skippedNote = formatSkippedSharedFilesNote(delegation.skippedSharedFiles)
-  const baseMsg = `Dispatched to ${targetBot.name} as formal task ${delegation.delegationId}. Pelago tracks progress and will wake you when it finishes or needs attention.`
+  const baseMsg = `Dispatched to ${targetBot.name} as formal task ${delegation.delegationId}. Pelago tracks progress and will wake you when it finishes or needs attention. ${HANDED_OUT_WORDS}`
   const message = skippedNote ? `${baseMsg} ${skippedNote}` : baseMsg
   return {
     kind: 'promoted',

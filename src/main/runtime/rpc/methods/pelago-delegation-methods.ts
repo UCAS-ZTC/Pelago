@@ -11,6 +11,7 @@ import { DelegationReportCorrectedError } from '../../../bots/pelago-org/pelago-
 import { DelegationOpenPartsError } from '../../../bots/pelago-org/pelago-matter-open-parts'
 import { enrichDelegationReportResult } from '../../../bots/pelago-org/pelago-delegation-report-enrichment'
 import { enrichDelegationsWithLiveProgress } from '../../../bots/pelago-org/pelago-delegation-live-progress'
+import { agreementsAbout } from '../../../bots/pelago-org/pelago-agreement-list'
 import { tasksVisibleTo } from '../../../bots/pelago-org/pelago-delegation-order'
 import {
   isLocalHumanCliCaller,
@@ -294,8 +295,10 @@ export const PELAGO_DELEGATION_METHODS = [
       const enriched = await enrichDelegationsWithLiveProgress(context.runtime, limited).catch(
         () => limited
       )
+      const { agreements } = await agreementsAbout(() => context.runtime.pelagoOrg.store(), limited)
       return {
-        delegations: enriched
+        delegations: enriched,
+        ...(agreements.length > 0 ? { agreements } : {})
       }
     }
   }),

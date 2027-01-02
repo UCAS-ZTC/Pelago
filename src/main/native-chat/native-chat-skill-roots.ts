@@ -1,4 +1,5 @@
 // The skill folders a chat loads beside the agent's own: Orca's visuals skill, then each linked project's.
+import { basename, dirname, join } from 'node:path'
 
 /** One skills folder, in the shapes the agents take it. */
 export type NativeChatSkillRoot = {
@@ -38,31 +39,37 @@ export const NO_LINKED_SKILLS: LinkedSkills = { root: null, projects: [] }
 /** A linked project's skills as a list names them. */
 export type LinkedSkillListing = Pick<LinkedSkillProject, 'name' | 'skills'>
 
-// Codex budgets its skill list at 2% of context; the whole index stays well under that.
-const INDEX_MAX_CHARS = 12_000
+// Codex budgets its skill list at 2% of context; the described part of the index stays well under that.
+const DESCRIBED_MAX_CHARS = 12_000
+
+/** The rest by folder name, which with its path is enough to open one: no skill is left out. */
+function namedSkills(skills: readonly LinkedProjectSkill[]): string[] {
+  const byParent = new Map<string, string[]>()
+  for (const { skillFile } of skills) {
+    const folder = dirname(skillFile)
+    byParent.set(dirname(folder), [...(byParent.get(dirname(folder)) ?? []), basename(folder)])
+  }
+  return [...byParent].map(
+    ([parent, names]) =>
+      `  - By name only, each in ${join(parent, '<name>', 'SKILL.md')}: ${names.join(', ')}`
+  )
+}
 
 function skillIndex(projects: readonly LinkedSkillListing[]): string[] {
   const lines = ['These are not loaded as your skills. When one fits, read its SKILL.md first:']
   let size = lines[0]!.length
-  const fits = (line: string): boolean => size + line.length + 1 <= INDEX_MAX_CHARS
-  for (const [projectIndex, project] of projects.entries()) {
-    const header = `- ${project.name}:`
-    if (!fits(header)) {
-      lines.push(`- ${projects.length - projectIndex} more projects not listed`)
-      break
-    }
-    lines.push(header)
-    size += header.length + 1
-    for (const [index, skill] of project.skills.entries()) {
-      const line = `  - ${skill.name}: ${skill.description} → ${skill.skillFile}`
-      if (!fits(line)) {
-        lines.push(`  - ${project.skills.length - index} more not listed`)
-        size += 30
+  for (const project of projects) {
+    lines.push(`- ${project.name}:`)
+    const described: string[] = []
+    for (const skill of project.skills) {
+      const line = `  - ${skill.name}: ${skill.description} \u2192 ${skill.skillFile}`
+      if (size + line.length + 1 > DESCRIBED_MAX_CHARS) {
         break
       }
-      lines.push(line)
+      described.push(line)
       size += line.length + 1
     }
+    lines.push(...described, ...namedSkills(project.skills.slice(described.length)))
   }
   return lines
 }

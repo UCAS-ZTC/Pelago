@@ -487,7 +487,7 @@ describe('Prompt Cache prefix stability & target character budgets', () => {
     expect(clockIdx).toBeGreaterThan(runtimeIdx)
   })
 
-  it('meets <= 14,000 chars for ordinary member and <= 18,000 chars for chief across all 3 engines (ON and OFF)', async () => {
+  it('does not grow into the absurd for member and chief across all 3 engines (ON and OFF)', async () => {
     const chief = makeBot('c1', 'Chief', 'pelago-direct', { role: 'chief', managerBotId: null })
     const lead = makeBot('l1', 'Lead', 'pelago-direct', { role: 'lead', managerBotId: 'c1' })
     const member = makeBot('m1', 'Member', 'pelago-direct', { role: 'member', managerBotId: 'l1' })
@@ -537,7 +537,8 @@ describe('Prompt Cache prefix stability & target character budgets', () => {
                     now: new Date(2026, 11, 31, 10, 0, 0)
                   }).join('\n\n').length
                 : standing.length
-            const limit = tier === 'member' ? 14_000 : 18_000
+            // Only against the absurd. A close ceiling made us cut useful sentences to fit a number.
+            const limit = 30_000
             expect(total, `${agent}/${tier}/entrance=${toolEntrance}`).toBeLessThanOrEqual(limit)
           }
         }

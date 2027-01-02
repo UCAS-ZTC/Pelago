@@ -19,9 +19,11 @@ import {
   buildPelagoReworkPrompt,
   buildPelagoRetryNote
 } from './pelago-delegation-prompts'
+import { botNames } from './pelago-delegation-order'
 import { changedByManagerLines, filesPutRightBy } from './pelago-delegation-put-right'
 import { checkFindingLine } from './pelago-delegation-sent-back-answer'
-import { botNames, orderContextOf } from './pelago-delegation-order'
+import { partsBeingAsked } from './pelago-change-before-report'
+import { orderContextToGive } from './pelago-order-origin'
 import { cleanupStagedDelegationSharedFiles, resolveOptionalBotsRoot } from './pelago-delegation-shared-files-cleanup'
 import type { PelagoSupervisorDeps } from './pelago-delegation-supervisor'
 import { prepareAndStageReworkCarriedFiles } from './pelago-peer-handoff-shared-files'
@@ -30,23 +32,6 @@ import {
   notifyBatchBarrierIfComplete,
   RECOVERABLE_DELEGATION_STATUSES
 } from './pelago-delegation-wake'
-
-/** Removes server-only delivery keys (`fullReportPath`, `codeDelivery`, `codeDeliveries`) from caller result payloads. */
-export function stripServerOnlyReportResultKeys(
-  payload: Record<string, unknown> | undefined
-): Record<string, unknown> | undefined {
-  if (
-    !payload ||
-    !('fullReportPath' in payload || 'codeDelivery' in payload || 'codeDeliveries' in payload)
-  ) {
-    return payload
-  }
-  const { fullReportPath: _a, codeDelivery: _b, codeDeliveries: _c, ...rest } = payload
-  void _a
-  void _b
-  void _c
-  return Object.keys(rest).length > 0 ? rest : undefined
-}
 
 export async function hasPendingDelegationWork(
   deps: PelagoSupervisorDeps,
@@ -57,6 +42,7 @@ export async function hasPendingDelegationWork(
     ((await deps.store().hasOpenQuestionForDelegation?.(delegationId)) ?? false) ||
     (await deps.store().hasOpenChildDelegations(delegationId)) ||
     (await deps.store().hasPendingExpectedBatchChildren(delegationId)) ||
+    (await partsBeingAsked(deps.store(), delegationId)) ||
     deps.hasActiveWorkersForSession(sessionId) ||
     deps.hasOpenPeerRequestsForSession?.(sessionId) === true
   )
@@ -118,7 +104,7 @@ export async function maybePersistFullDelegationReport(
     departments,
     fullText,
     // What is handed in already stays; this report comes after it.
-    version: delegationReportVersion(record) + (record.status === 'submitted' ? 1 : 0),
+    version: delegationReportVersion(record) + (record.status === 'submitted' || record.status === 'accepted' ? 1 : 0),
     botsRoot: deps.botsRoot,
     vaultSecrets
   })
@@ -155,7 +141,7 @@ export async function retryFailedSubordinateTurn(
     : null
   const rootForRetry = resolveOptionalBotsRoot(deps.botsRoot)
   const retryPrompt = `${buildPelagoDirectivePrompt(record, issuer, {
-    order: { context: await orderContextOf(store, record), nameOf: botNames(deps.listBots()) },
+    order: { context: await orderContextToGive(store, record), nameOf: botNames(deps.listBots()) },
     useNativeCollabTools: callsPelagoTools(retryRoute.bot.agent),
     fallbackCliReport: usesToolEntrancePromptFallback(retryRoute.bot.agent),
     issuerHome: issuer && issuer.folder && rootForRetry ? botHomeFolder(issuer, rootForRetry) : undefined

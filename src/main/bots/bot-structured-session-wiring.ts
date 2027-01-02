@@ -17,12 +17,10 @@ import { setToolCallerDirectory } from '../mcp-servers/tool-caller-scope'
 import { sessionHostMcpDelivered } from '../mcp-servers/session-host-mcp-delivery'
 import { createBotTurnContext } from './bot-turn-context'
 import { withZtcSharedTurnContext } from './ztc-shared/ztc-shared-turn-context'
-import {
-  readZtcSharedDefaults,
-  syncZtcSharedSkillsForBot
-} from './ztc-shared/ztc-shared-defaults-and-skills'
+import { linkCompanySkills } from './ztc-shared/ztc-company-skills'
+import { withCompanySkillsTurnContext } from './ztc-shared/ztc-company-skills-turn-context'
+import { readZtcSharedDefaults } from './ztc-shared/ztc-shared-defaults-and-skills'
 import { resolveEffectiveWebAccessPolicy } from '../../shared/ztc-bots/pelago-web-access-policy'
-import { ztcBotSharedSkillsEnabled } from '../../shared/ztc-bots/ztc-shared-bot-contract'
 import { resolveBotFirstRunRules } from './bot-preamble'
 import { isPelagoCloudCompatEnabled } from '../startup/cloud-startup/pelago-cloud-compat-gate'
 import { linkBotOwnSkills } from './bot-own-skills'
@@ -120,7 +118,8 @@ export function botStructuredSessionWiring(
     undefined,
     { ...(deps.listDepartments ? { listDepartments: deps.listDepartments } : {}), getLocale: readUiLanguage }
   )
-  const turnContext = withToolEntranceTurnContext(sharedTurnContext, {
+  const skillsTurnContext = withCompanySkillsTurnContext(sharedTurnContext, botById, deps.listDepartments)
+  const turnContext = withToolEntranceTurnContext(skillsTurnContext, {
     news: toolNewsForChat,
     toolsBesideList: chatToolsBesideList
   })
@@ -208,8 +207,8 @@ export function botStructuredSessionWiring(
         await linkBotOwnSkills(botHomeFolder(bot)).catch((e: unknown) =>
           console.warn("[bots] the bot's own skills could not be linked", bot.id, e)
         )
-        await syncZtcSharedSkillsForBot(botHomeFolder(bot), ztcBotSharedSkillsEnabled(bot)).catch(
-          (e: unknown) => console.warn('[bots] shared skills could not be linked', bot.id, e)
+        await linkCompanySkills(bot, deps.listDepartments).catch((e: unknown) =>
+          console.warn('[bots] shared skills could not be linked', bot.id, e)
         )
       }
     },

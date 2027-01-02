@@ -1,6 +1,7 @@
 // Shared Pelago Direct collaboration ops & argument parser for delegation_ask, delegation_answer, delegation_progress.
 import type { Bot } from '../../shared/bot-types'
 import {
+  PELAGO_AGREEMENT_MAX_CHARS,
   PELAGO_DELEGATION_PROGRESS_NOTE_MAX_CHARS,
   PELAGO_ORDER_CHANGE_NOTE_MAX_CHARS
 } from '../../shared/ztc-bots/pelago-delegation-question-contract'
@@ -74,15 +75,17 @@ export async function recordCollabDelegationProgress(
   runtime: OrcaRuntimeService,
   callerBot: Bot,
   sessionId: string,
-  input: { delegationId?: string; note: string; tellsEveryone?: boolean }
+  input: { delegationId?: string; note: string; tellsEveryone?: boolean; agreement?: string }
 ): Promise<Record<string, unknown>> {
   const about = { callerBot, callerSessionId: sessionId, delegationId: input.delegationId }
-  if (input.tellsEveryone || (await isNoteForOthers(runtime.pelagoOrg.store(), about))) {
+  if (input.tellsEveryone || input.agreement || (await isNoteForOthers(runtime.pelagoOrg.store(), about))) {
     const told = await runtime.pelagoOrg.supervisor.changeOrder({
       callerBot,
       callerSessionId: sessionId,
       delegationId: input.delegationId,
-      note: input.note
+      note: input.note,
+      agreement: input.agreement,
+      isOnlyNote: !input.tellsEveryone && !input.agreement
     })
     return { ok: true, ...told }
   }
@@ -129,7 +132,8 @@ export async function executeDirectDelegationQuestionTool(
   if (!services.recordDelegationProgress) {
     throw new Error('Delegation progress service is unavailable in this session.')
   }
-  const tellsEveryone = args.tells_everyone === true
+  const agreement = optBoundedStr(args, 'agreement', PELAGO_AGREEMENT_MAX_CHARS)
+  const tellsEveryone = args.tells_everyone === true || agreement !== undefined
   return services.recordDelegationProgress(caller, {
     note: reqBoundedStr(
       args,
@@ -137,6 +141,7 @@ export async function executeDirectDelegationQuestionTool(
       tellsEveryone ? PELAGO_ORDER_CHANGE_NOTE_MAX_CHARS : PELAGO_DELEGATION_PROGRESS_NOTE_MAX_CHARS
     ),
     delegationId: optBoundedStr(args, 'delegation_id', 80),
-    ...(tellsEveryone ? { tellsEveryone } : {})
+    ...(tellsEveryone ? { tellsEveryone } : {}),
+    ...(agreement ? { agreement } : {})
   })
 }

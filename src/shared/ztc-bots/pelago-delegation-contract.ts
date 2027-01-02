@@ -102,6 +102,8 @@ export type PelagoDelegationRevisionEntry = {
   changeNote?: string
   /** With `correctedAt`: only other words, before anybody had read it. It bears no mark and uses up no correction. */
   isReworded?: true
+  /** With `correctedAt`: handed in again because something changed on the matter since, which is no mistake of the maker. */
+  answersChange?: true
   /** Handed in after the task was sent back, by a turn that did not know of it: a note, never the task's report. */
   isTooLate?: true
 }

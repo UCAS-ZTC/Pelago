@@ -15,6 +15,7 @@ import {
   readZtcSharedSnapshot, searchZtcSharedMemory, serializedZtcSharedMemoryOp,
   ZtcSharedMemoryFactConflictError
 } from '../../../bots/ztc-shared/ztc-shared-bot-store'
+import { searchCompanySkills } from '../../../bots/ztc-shared/ztc-company-skills'
 import {
   searchSharedBrainDerivedMemory
 } from '../../../bots/memory-index/shared-memory-derived-index'
@@ -280,12 +281,14 @@ export const ZTC_BOTS_SHARED_MEMORY_METHODS = [
     name: 'bots.shared.memory.search',
     permission: 'workspace',
     params: ZtcSharedMemorySearchParams,
-    handler: async (params) => {
-      const [matches, semanticPreview] = await Promise.all([
+    handler: async (params, context) => {
+      const { callerBot } = resolveCallerBotFromRpc(context, {})
+      const [matches, skills, semanticPreview] = await Promise.all([
         searchZtcSharedMemory(params.query),
+        searchCompanySkills(params.query, callerBot),
         searchSharedBrainDerivedMemory(params.query, { dryRun: params.dryRun, limit: params.limit, orderBy: params.orderBy }).catch(() => null)
       ])
-      return { matches, ...(semanticPreview ? { semanticPreview } : {}) }
+      return { matches, ...(skills ? { skills } : {}), ...(semanticPreview ? { semanticPreview } : {}) }
     }
   })
 ] as const

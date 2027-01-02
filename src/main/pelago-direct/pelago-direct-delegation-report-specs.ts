@@ -48,7 +48,7 @@ export const DELEGATION_ANSWER_SPEC: GovernedFlagSpec = {
 }
 
 export const DELEGATION_PROGRESS_SPEC: GovernedFlagSpec = {
-  valueFlags: new Set(['--id', '--delegation', '--note']),
+  valueFlags: new Set(['--id', '--delegation', '--note', '--agreement']),
   boolFlags: new Set(['--json', '--tells-everyone'])
 }
 

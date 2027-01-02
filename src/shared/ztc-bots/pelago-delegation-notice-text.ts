@@ -208,15 +208,24 @@ export function readDelegationNotice(text: string): PelagoNoticeText | null {
       ...readBatch(lines)
     }
   }
+  if (head === 'Change Answers') {
+    return { kind: 'result', ...readBatch(lines) }
+  }
   if (head === 'Change') {
     const title = valueOf(lines, 'Task')
-    const first = nextFence(lines, 1)
-    // The owner's words, when there are any, stand before those of the one who passed them on.
-    const second = first ? nextFence(lines, first.next) : null
+    // The owner's words, when there are any, those of the one who passed them on, then what holds now. What was done
+    // again because of it stands in rows further down.
+    const words: string[] = []
+    const rows = lines.findIndex((line) => BATCH_ROW_RE.test(line))
+    let fence = nextFence(lines, 1)
+    while (fence && (rows === -1 || fence.next <= rows)) {
+      words.push(fence.text)
+      fence = nextFence(lines, fence.next)
+    }
     return {
       kind: 'update',
       names: originName(rest.find((part) => part.startsWith('From: '))),
-      text: paragraphs(title ? boldLine(title) : '', first?.text ?? '', second?.text ?? '')
+      text: paragraphs(title ? boldLine(title) : '', ...words)
     }
   }
   if (head === 'Batch Incomplete') {

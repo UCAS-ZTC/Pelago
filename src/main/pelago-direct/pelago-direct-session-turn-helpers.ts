@@ -243,6 +243,7 @@ export async function prepareDirectSessionLaunchContext(args: {
       launchDirectory: args.launchDirectory,
       initialBot: args.initialBot,
       linkedProjects: linked.projects,
+      listDepartments: args.listDepartments,
       botsRoot: args.botsRoot
     })
     skillsPrompt = discovered.skillsPrompt

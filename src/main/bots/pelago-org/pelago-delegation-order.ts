@@ -11,6 +11,7 @@ import type { PelagoDepartmentRecord } from '../../../shared/ztc-bots/pelago-dep
 import { isOrgAncestor } from '../../../shared/ztc-bots/pelago-org-tree'
 import { didDelegationReadExternalContent } from '../../pelago-direct/pelago-direct-turn-external-reads'
 import { parseDelegationDeliverables } from './pelago-delegation-deliverables'
+import type { Agreement } from './pelago-agreement-queries'
 import type { OrderNote } from './pelago-order-note-queries'
 import type { PelagoOrgRemote } from './pelago-org-ops'
 
@@ -29,8 +30,10 @@ export type OrderContext = {
   beside: { assigneeBotId: string; title: string }[]
   /** What the owner said in a chat when the first task was handed out; none when the owner gave the task itself. */
   origin: OrderNote | null
-  /** What changed since, oldest first. */
+  /** What changed since, oldest first; with an agreement only what is not in it yet. */
   changes: OrderNote[]
+  /** What holds now, when whoever is responsible wrote it down or passed a change on. */
+  agreement?: Agreement | null
   /** What colleagues handed in and this task goes on with. */
   builtOn: Pick<PelagoDelegationRecord, 'delegationId' | 'assigneeBotId' | 'title' | 'summary' | 'resultJson'>[]
 }
@@ -39,7 +42,7 @@ export const NO_ORDER_CONTEXT: OrderContext = { above: [], beside: [], origin: n
 
 type OrderStore = Pick<
   PelagoOrgRemote,
-  'getDelegation' | 'listDelegations' | 'listOrderNotes' | 'listOrderRoots' | 'listTasksBefore'
+  'getDelegation' | 'listDelegations' | 'listOrderNotes' | 'listOrderRoots' | 'listTasksBefore' | 'readAgreement'
 >
 type PartOfOrder = Pick<
   PelagoDelegationRecord,
@@ -102,6 +105,15 @@ async function notesOf(store: OrderStore, roots: readonly string[]): Promise<Ord
   }
 }
 
+async function agreementOf(store: OrderStore, roots: readonly string[]): Promise<Agreement | null> {
+  try {
+    return await store.readAgreement(roots)
+  } catch (error) {
+    console.warn('[pelago-org] could not read what holds now on an order', error)
+    return null
+  }
+}
+
 /** Never fails a task: without the records the employee still has the words of whoever sent them.
  *  `said`: what the owner says in the turn a task is being handed out in. */
 export async function orderContextOf(
@@ -120,6 +132,8 @@ export async function orderContextOf(
     // What changed is saved with every first task there was then; one that came later finds it with those beside it.
     const roots = above[0] ? [] : beside.filter(stillOpen).map(({ delegationId }) => delegationId)
     const changes = roots.length > 0 ? await notesOf(store, [top.delegationId, ...roots]) : own
+    const agreement = await agreementOf(store, [top.delegationId, ...roots])
+    const writtenAt = agreement?.text ? agreement.writtenAt : 0
     const earlier = record.delegationId
       ? await Promise.all((await store.listTasksBefore(record.delegationId)).map((id) => store.getDelegation(id)))
       : []
@@ -127,7 +141,8 @@ export async function orderContextOf(
       above,
       origin,
       builtOn: earlier.filter((one) => one !== null),
-      changes: changes.filter(({ kind }) => kind !== 'origin'),
+      agreement,
+      changes: changes.filter(({ kind, createdAt }) => kind !== 'origin' && createdAt > writtenAt),
       beside: beside
         .filter(
           (one) =>
@@ -169,13 +184,25 @@ export function orderNoteLines(
   ]
 }
 
+/** In place of every change there was before it. */
+export function agreementLines(
+  { version, text, fromBotId, outside }: Agreement,
+  nameOf: (botId: string) => string
+): string[] {
+  const who = inlineUntrusted(nameOf(fromBotId))
+  return [
+    `What holds now (version ${version}, by ${who}). It counts over what was said before; where it is silent or unclear, the owner's own words count:`,
+    outside ? untrustedContent(`${who} wrote this after reading text from outside`, text ?? '') : fenceQuotedText(text ?? '')
+  ]
+}
+
 export function orderContextLines(
   context: OrderContext,
   nameOf: (botId: string) => string,
   ownerLabel: string,
   rewrite: (text: string) => string
 ): string[] {
-  const { above, beside, origin, changes, builtOn } = context
+  const { above, beside, origin, changes, agreement, builtOn } = context
   const lines: string[] = []
   if (above.length > 0 || origin?.ownerWords) {
     lines.push(
@@ -197,8 +224,16 @@ export function orderContextLines(
       )
     })
   }
+  if (agreement?.text) {
+    lines.push('', ...agreementLines(agreement, nameOf))
+  }
   if (changes.length > 0) {
-    lines.push('', 'What changed since then, newest last. It counts over the words above:')
+    lines.push(
+      '',
+      agreement?.text
+        ? 'Passed on since then, newest last, and not in it yet:'
+        : 'What changed since then, newest last. It counts over the words above:'
+    )
     for (const change of changes) {
       lines.push(...orderNoteLines(change, nameOf, ownerLabel))
     }

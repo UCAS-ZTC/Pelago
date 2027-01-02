@@ -658,6 +658,7 @@ describe('Part 1B: delegation dispatch, rework, retry, restart & security bounda
     expect((res.sharedFiles as unknown[]).length).toBe(1)
     expect((res.skippedSharedFiles as { path: string }[])[0]!.path).toBe('MEMORY.md')
     expect(String(res.note)).toContain('MEMORY.md')
+    expect(String(res.theirs)).toContain('do not look it up or make it yourself as well')
   })
 
   it('30. owner (issuerBot=null) dispatch carries external absolute file while still blocking secrets and identity files', async () => {

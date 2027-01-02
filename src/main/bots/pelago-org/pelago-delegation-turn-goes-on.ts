@@ -7,6 +7,7 @@ import { askedOnce, howToReport, noteAskedOnce } from '../pelago-claims/claims-d
 import { callsPelagoTools } from '../ztc-shared/pelago-calls-tools'
 import { BOT_ORCA_CLI } from '../bot-preamble'
 import { chatGoesOn, knowsOfSendBack } from './pelago-delegation-chat-turn'
+import { changeBeforeReport } from './pelago-change-before-report'
 import { answersNotRead } from './pelago-delegation-answer-not-read'
 import { onlyAsksOrAnnounces } from './pelago-delegation-last-words'
 import { resultCheckHeader } from './pelago-delegation-prompts'
@@ -119,6 +120,10 @@ export async function assertKnowsOfSendBack(
     const answers = await answersNotRead(deps, record, report.sessionId)
     if (answers) {
       throw new Error(answers)
+    }
+    const change = await changeBeforeReport(deps, record, report.sessionId, now)
+    if (change) {
+      throw new Error(change)
     }
     return
   }

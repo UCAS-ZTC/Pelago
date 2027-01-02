@@ -12,10 +12,12 @@ import {
   markNextTurnReadExternalContent
 } from '../../pelago-direct/pelago-direct-turn-external-reads'
 import { callsPelagoTools, usesToolEntrancePromptFallback } from '../ztc-shared/pelago-calls-tools'
+import { partsAsked } from './pelago-change-message'
 import { parseDelegationDeliverables } from './pelago-delegation-deliverables'
 import { failDelegationDispatch, routeForDispatch } from './pelago-delegation-dispatch-failure'
-import { botNames, orderContextOf } from './pelago-delegation-order'
+import { botNames } from './pelago-delegation-order'
 import { putRightLines } from './pelago-delegation-put-right'
+import { orderContextToGive } from './pelago-order-origin'
 import { buildPelagoDirectivePrompt } from './pelago-delegation-prompts'
 import { stageDelegationSharedFiles } from './pelago-delegation-shared-files'
 import { prepareDispatchSharedFiles } from './pelago-delegation-shared-files-cleanup'
@@ -164,7 +166,7 @@ async function begin(
     })
     const agent = route?.bot.agent ?? target.agent
     const prompt = buildPelagoDirectivePrompt(task, issuer, {
-      order: { context: await orderContextOf(store, task), nameOf: botNames(bots) },
+      order: { context: await orderContextToGive(store, task), nameOf: botNames(bots) },
       putRight: await putRightLines(store, task, bots),
       useNativeCollabTools: callsPelagoTools(agent),
       fallbackCliReport: usesToolEntrancePromptFallback(agent)
@@ -251,6 +253,7 @@ export async function moveWaitingTasks(deps: PelagoSupervisorDeps, now: number):
   try {
     while (moveAgain.delete(deps)) {
       const store = deps.store()
+      const asked = await partsAsked(store)
       for (const waiting of await store.listWaitingTasks()) {
         const before = await Promise.all(
           (await store.listTasksBefore(waiting.delegationId)).map((id) => store.getDelegation(id))
@@ -258,7 +261,11 @@ export async function moveWaitingTasks(deps: PelagoSupervisorDeps, now: number):
         const lost = before.find(isLost)
         if (lost !== undefined) {
           await giveUp(deps, waiting, lost, now)
-        } else if (before.every((one): one is PelagoDelegationRecord => one !== null && isIn(one))) {
+        } else if (
+          before.every((one): one is PelagoDelegationRecord => one !== null && isIn(one)) &&
+          // What it builds on is being looked at again because something changed.
+          !before.some(({ delegationId }) => asked.has(delegationId))
+        ) {
           await begin(deps, waiting, before, now)
         }
       }

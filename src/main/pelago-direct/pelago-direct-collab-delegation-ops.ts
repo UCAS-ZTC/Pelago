@@ -1,9 +1,11 @@
 // Delegation dispatch, report, escalate, action, and listing operations for Pelago Direct collaboration services.
 import type { MatterStopItem, MatterStopResult } from '../../shared/ztc-bots/pelago-matter-stop-contract'
 import type { Bot } from '../../shared/bot-types'
+import { HANDED_OUT_WORDS } from '../../shared/ztc-bots/pelago-handed-out-words'
 import { delegationReportCorrection, delegationReportReplacement, delegationReportVersion } from '../../shared/ztc-bots/pelago-delegation-correction'
 import { parseDelegationDeliverables } from '../bots/pelago-org/pelago-delegation-deliverables'
 import { enrichDelegationsWithLiveProgress } from '../bots/pelago-org/pelago-delegation-live-progress'
+import { agreementsAbout } from '../bots/pelago-org/pelago-agreement-list'
 import { tasksVisibleTo } from '../bots/pelago-org/pelago-delegation-order'
 import { enrichDelegationReportResult } from '../bots/pelago-org/pelago-delegation-report-enrichment'
 import { formatSkippedSharedFilesNote } from '../bots/pelago-org/pelago-handed-file-carry'
@@ -47,6 +49,7 @@ export async function dispatchCollabDelegation(
     assigneeBotId: delegation.assigneeBotId,
     status: delegation.status,
     batchId: delegation.batchId,
+    theirs: HANDED_OUT_WORDS,
     ...(input.after?.length && delegation.assigneeSessionId === null
       ? { begins: 'by itself, with their result and files, as soon as what it builds on is handed in' }
       : {}),
@@ -230,8 +233,10 @@ export async function listCollabDelegations(
     const rem = mins % 60
     return rem > 0 ? `${hours}h ${rem}m` : `${hours}h`
   }
+  const matters = await agreementsAbout(() => runtime.pelagoOrg.store(), scoped)
   return {
     count: enriched.length,
+    ...(matters.agreements.length > 0 ? { agreements: matters.agreements.map((one) => ({ ...one, text: scrub(one.text) })) } : {}),
     delegations: enriched.map((d) => {
       const deliv = parseDelegationDeliverables(d.resultJson)
       const safeCodes = deliv.codeDeliveries.map((cd) => ({
@@ -249,6 +254,7 @@ export async function listCollabDelegations(
         parentDelegationId: d.parentDelegationId,
         title: scrub(d.title),
         status: d.status,
+        ...(matters.unconfirmed.has(d.delegationId) ? { madeBeforeLastChange: true } : {}),
         ...(delegationReportCorrection(d) ? { correctedReport: true } : {}),
         ...(delegationReportReplacement(d) ? { reportVersion: delegationReportVersion(d) } : {}),
         assigneeBotId: d.assigneeBotId,

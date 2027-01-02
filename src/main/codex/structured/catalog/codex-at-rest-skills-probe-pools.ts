@@ -13,6 +13,7 @@ const FAILED_START_BACKOFF_MS = [10_000, 30_000, 90_000, 5 * 60_000] as const
 
 export type FolderRequest = {
   cwd: string
+  isEmployee: boolean
   isCurrent: () => boolean
   admitted: () => void
   answer: PromiseWithResolvers<AtRestCommandScan>

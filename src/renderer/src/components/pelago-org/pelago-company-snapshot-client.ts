@@ -28,6 +28,7 @@ import {
   listLiveHostBotsForSnapshot
 } from './pelago-company-snapshot-bots-topics'
 import { exportSnapshotGroupMetaFromHost } from './pelago-company-snapshot-group-meta'
+import { exportSnapshotSkillAudiences } from './pelago-company-snapshot-skill-audiences'
 import { exportSnapshotSharedSkills } from './pelago-company-snapshot-skills'
 import {
   fetchPelagoDepartmentMemory,
@@ -275,7 +276,11 @@ export async function exportPelagoCompanySnapshotFromHost(target: PelagoOrgRpcTa
     ...(snapshotA2aPeers ? { a2aPeers: snapshotA2aPeers } : {})
   }
 
-  const snapshot = PelagoCompanySnapshotSchema.parse(rawSnapshot)
+  const skillAudiences = exportSnapshotSkillAudiences(d.skillAudiences, rawSnapshot)
+  const snapshot = PelagoCompanySnapshotSchema.parse({
+    ...rawSnapshot,
+    ...(skillAudiences ? { skillAudiences } : {})
+  })
   return {
     snapshot,
     findings: scanPelagoSnapshotSecrets(snapshot),

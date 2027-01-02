@@ -141,12 +141,14 @@ export const PELAGO_DELEGATION_QUESTION_METHODS = [
       )
       try {
         const about = { callerBot: callerBot!, callerSessionId: verifiedSessionId, delegationId: params.delegationId }
-        if (params.tellsEveryone || (await isNoteForOthers(context.runtime.pelagoOrg.store(), about))) {
+        if (params.tellsEveryone || params.agreement || (await isNoteForOthers(context.runtime.pelagoOrg.store(), about))) {
           const told = await context.runtime.pelagoOrg.supervisor.changeOrder({
             callerBot: callerBot!,
             callerSessionId: verifiedSessionId,
             delegationId: params.delegationId,
-            note: params.note
+            note: params.note,
+            agreement: params.agreement,
+            isOnlyNote: !params.tellsEveryone && !params.agreement
           })
           return { ok: true, ...told }
         }
