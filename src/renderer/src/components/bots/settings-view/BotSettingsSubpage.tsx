@@ -4,7 +4,6 @@ import { useAppStore } from '@/store'
 import type { Bot } from '../../../../../shared/bot-types'
 import type { BotUpdateParams } from '../../../../../shared/rpc-contract/bots-params'
 import { BotConnectorsSection } from '../../settings/bots/BotConnectorsSection'
-import { BotAgentSettings, BotPermissionSettings } from '../../settings/bots/BotGeneralSettings'
 import type { BotHome } from '../../settings/bots/bot-home-files'
 import { openBotHomeFileTab } from '../../settings/bots/bot-home-file-open'
 import { BotLookAroundSection } from '../../settings/bots/BotLookAroundSection'
@@ -13,9 +12,8 @@ import { BotMemoryBody, BotSoulBody } from '../../settings/bots/BotSoulAndMemory
 import { BotTidyUpSection } from '../../settings/bots/BotTidyUpSection'
 import { BotToolsSection } from '../../settings/bots/BotToolsSection'
 import { botFolderDisplay } from '../bot-presentation'
-import { BotComputerPage } from './BotComputerPage'
 import { BotMemoryTopicFiles } from './BotMemoryTopicFiles'
-import type { BotSettingsPlace } from './bot-settings-place'
+import type { EmployeeSettingsSubpage } from './bot-settings-place'
 import { BotSharingPage } from './BotSharingPage'
 import { BotWhoCanAskPage } from './BotWhoCanAskPage'
 
@@ -26,13 +24,13 @@ function SoulPage({ bot, home }: { bot: Bot; home: BotHome }): React.JSX.Element
 }
 
 /** The bot's home folder isn't loaded in this window, so its files can't be read here. */
-function NoHome({ bot }: { bot: Bot }): React.JSX.Element {
+export function NoBotHome({ bot }: { bot: Bot }): React.JSX.Element {
   const t = useTranslate()
   return (
     <p className="px-1 text-xs leading-5 text-muted-foreground">
       {t(
-        'bots.settingsView.noHome',
-        'Can’t open {{name}}’s soul and memory here. They stay in its folder at {{path}}.',
+        'pelago.employeeSettings.noHome',
+        'Can’t open {{name}}’s personality and memory here. They stay in their folder at {{path}}.',
         { name: bot.name, path: botFolderDisplay(bot.folder) }
       )}
     </p>
@@ -42,42 +40,39 @@ function NoHome({ bot }: { bot: Bot }): React.JSX.Element {
 export function BotSettingsSubpage({
   bot,
   home,
-  place,
+  page,
+  memoryTab,
   update
 }: {
   bot: Bot
   home: BotHome | null
-  place: BotSettingsPlace & { page: NonNullable<BotSettingsPlace['page']> }
+  page: EmployeeSettingsSubpage
+  /** Memory opens on its facts, or on its History. */
+  memoryTab?: 'history'
   update: Update
 }): React.ReactNode {
   const cloudCompatEnabled = useAppStore(
     (state) => state.settings?.pelagoCloudCompatEnabled === true
   )
-  switch (place.page) {
-    case 'agent':
-      return <BotAgentSettings bot={bot} update={update} />
-    case 'permissions':
-      return <BotPermissionSettings bot={bot} update={update} />
-    case 'computer':
-      return <BotComputerPage bot={bot} folderPath={home?.folderPath ?? null} />
+  switch (page) {
     case 'look-around':
       return <BotLookAroundSection bot={bot} update={update} />
     case 'tidy-up':
       return <BotTidyUpSection bot={bot} update={update} />
     case 'soul':
-      return home ? <SoulPage bot={bot} home={home} /> : <NoHome bot={bot} />
+      return home ? <SoulPage bot={bot} home={home} /> : <NoBotHome bot={bot} />
     case 'memory':
       return home ? (
         <BotMemoryBody
           bot={bot}
           home={home}
-          defaultTab={place.memoryTab === 'history' ? 'history' : 'facts'}
+          defaultTab={memoryTab ?? 'facts'}
           onOpenAsFile={() => openBotHomeFileTab(bot, home, 'MEMORY.md')}
         >
           <BotMemoryTopicFiles bot={bot} home={home} />
         </BotMemoryBody>
       ) : (
-        <NoHome bot={bot} />
+        <NoBotHome bot={bot} />
       )
     case 'connectors':
       return <BotConnectorsSection bot={bot} />

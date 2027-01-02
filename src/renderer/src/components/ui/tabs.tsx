@@ -36,7 +36,11 @@ const tabsListVariants = cva(
         // A small segmented switcher: 24px segments in a 2px track.
         segmented: 'p-0.5 group-data-[orientation=horizontal]/tabs:h-7',
         // Tabs that are a panel's header row: unpadded 12px labels, underline on the row's bottom border.
-        header: 'gap-4 p-0 group-data-[orientation=horizontal]/tabs:h-full'
+        header: 'gap-4 p-0 group-data-[orientation=horizontal]/tabs:h-full',
+        // The parts of a settings form: 14px labels spread over a hairline, the active one in the primary color. They
+        // scroll sideways where they don't fit.
+        settings:
+          'scrollbar-none w-full justify-between gap-4 overflow-x-auto overflow-y-hidden border-b border-border p-0 group-data-[orientation=horizontal]/tabs:h-12'
       }
     },
     defaultVariants: {
@@ -73,7 +77,9 @@ function TabsTrigger({ className, ...props }: React.ComponentProps<typeof TabsPr
         'group-data-[size=sm]/tabs-list:gap-1 group-data-[size=sm]/tabs-list:text-xs',
         'group-data-[size=segmented]/tabs-list:h-6 group-data-[size=segmented]/tabs-list:text-xs',
         'group-data-[size=header]/tabs-list:h-full group-data-[size=header]/tabs-list:flex-none group-data-[size=header]/tabs-list:border-0 group-data-[size=header]/tabs-list:px-0 group-data-[size=header]/tabs-list:py-0 group-data-[size=header]/tabs-list:text-xs group-data-[size=header]/tabs-list:font-normal group-data-[size=header]/tabs-list:data-[state=active]:font-medium group-data-[size=header]/tabs-list:group-data-[orientation=horizontal]/tabs:after:bottom-[-1px]',
+        'group-data-[size=settings]/tabs-list:h-full group-data-[size=settings]/tabs-list:flex-none group-data-[size=settings]/tabs-list:rounded-none group-data-[size=settings]/tabs-list:border-0 group-data-[size=settings]/tabs-list:px-0.5 group-data-[size=settings]/tabs-list:font-normal group-data-[size=settings]/tabs-list:focus-visible:ring-inset group-data-[size=settings]/tabs-list:data-[state=active]:font-semibold group-data-[size=settings]/tabs-list:group-data-[orientation=horizontal]/tabs:after:bottom-0 group-data-[size=settings]/tabs-list:after:bg-primary',
         'data-[state=active]:bg-background data-[state=active]:text-foreground dark:data-[state=active]:border-input dark:data-[state=active]:bg-input/30 dark:data-[state=active]:text-foreground',
+        'group-data-[size=settings]/tabs-list:data-[state=active]:text-primary dark:group-data-[size=settings]/tabs-list:data-[state=active]:text-primary',
         'after:absolute after:bg-foreground after:opacity-0 after:transition-opacity group-data-[orientation=horizontal]/tabs:after:inset-x-0 group-data-[orientation=horizontal]/tabs:after:bottom-[-5px] group-data-[orientation=horizontal]/tabs:after:h-0.5 group-data-[orientation=vertical]/tabs:after:inset-y-0 group-data-[orientation=vertical]/tabs:after:-right-1 group-data-[orientation=vertical]/tabs:after:w-0.5 group-data-[variant=line]/tabs-list:data-[state=active]:after:opacity-100',
         className
       )}

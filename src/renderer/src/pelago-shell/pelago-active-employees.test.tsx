@@ -34,10 +34,9 @@ vi.mock('@/components/settings/bots/ztc-shared/pelago-model-fabric-client', () =
 vi.mock('@/components/settings/navigation/open-model-connect-dialog', () => ({
   openPelagoModelConnectDialog: mocks.openModels
 }))
-vi.mock('./PelagoSidebarEmployeeInspectorSheet', () => ({
-  PelagoSidebarEmployeeInspectorSheet: () => null,
-  usePelagoSidebarEmployeeActions: () => ({ togglePause: vi.fn(), deleteEmployee: vi.fn() })
-}))
+vi.mock('@/components/bots/bot-settings-open', () => ({ openBotSettings: vi.fn() }))
+vi.mock('@/components/bots/bot-update-reporting', () => ({ updateBotReporting: vi.fn() }))
+vi.mock('@/components/bots/use-delete-bot', () => ({ useDeleteBot: () => vi.fn() }))
 vi.mock('./PelagoSidebarRosterRows', () => ({
   PelagoSidebarBotRow: ({ bot }: { bot: Bot }) => <div data-testid={`bot-row-${bot.id}`} />
 }))

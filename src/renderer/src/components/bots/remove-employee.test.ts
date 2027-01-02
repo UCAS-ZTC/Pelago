@@ -19,7 +19,7 @@ vi.mock('@/components/sidebar/workspace-actions/deletion/folder-workspace-delete
 }))
 vi.mock('@/lib/bot-catalog', () => ({ deleteBot: vi.fn(), updateBot: vi.fn() }))
 
-import { removePelagoEmployee } from './PelagoOrgBotInspectorHeader'
+import { removeEmployee } from './use-delete-bot'
 
 const bot = { id: 'b1', hostId: 'local', folderWorkspaceId: 'home-1' } as unknown as Bot
 
@@ -31,20 +31,20 @@ describe('letting an employee go', () => {
     mocks.removed = true
   })
 
-  it('goes Home when their own page was open', async () => {
-    expect(await removePelagoEmployee(bot)).toBe(true)
-    expect(state.openZtcDashboardPage).toHaveBeenCalledOnce()
+  it('goes to Organization when their own page was open', async () => {
+    expect(await removeEmployee(bot)).toBe(true)
+    expect(state.openZtcDashboardPage).toHaveBeenCalledExactlyOnceWith('org')
   })
 
   it('leaves the owner where they are otherwise', async () => {
     state.activeWorktreeId = folderWorkspaceKey('home-2')
-    await removePelagoEmployee(bot)
+    await removeEmployee(bot)
     state.activeWorktreeId = folderWorkspaceKey('home-1')
     state.activeView = 'ztc-dashboard'
-    await removePelagoEmployee(bot)
+    await removeEmployee(bot)
     state.activeView = 'terminal'
     mocks.removed = undefined
-    await removePelagoEmployee(bot)
+    await removeEmployee(bot)
     expect(state.openZtcDashboardPage).not.toHaveBeenCalled()
   })
 })

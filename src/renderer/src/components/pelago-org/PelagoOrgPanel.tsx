@@ -5,7 +5,7 @@ import { Button } from '@/components/ui/button'
 import { useTranslate } from '@/i18n/use-translate'
 import { useBotHostOffline } from '@/lib/bot-host-views'
 import { cn } from '@/lib/class-names'
-import { useElementInnerWidth } from '@/pelago-shell/pelago-stage-geometry'
+import { usePanelBesideDrawer } from '@/pelago-shell/employee-drawer-dock'
 import { usePelagoTopBarMounted, usePelagoTopBarSlots } from '@/pelago-shell/pelago-topbar-context'
 import type { Bot } from '../../../../shared/bot-types'
 import {
@@ -71,7 +71,7 @@ export function PelagoOrgPanel({
   const topBarSlots = usePelagoTopBarSlots()
   const topBarInnerWidth = topBarSlots.availableWidth
   const [panelEl, setPanelEl] = useState<HTMLDivElement | null>(null)
-  const panelWidth = useElementInnerWidth(panelEl)
+  const { drawerDocked, panelWidth } = usePanelBesideDrawer(panelEl)
 
   const hostOffline = useBotHostOffline(normalizeExecutionHostId(hostId) ?? LOCAL_EXECUTION_HOST_ID)
   const terms = usePelagoOrgTerminology(state?.orgTerminology, hostId)
@@ -270,10 +270,10 @@ export function PelagoOrgPanel({
       <div
         className={cn(
           'grid grid-cols-1 gap-3',
-          isWideRail &&
-            (fillViewport
-              ? 'min-h-0 flex-1 grid-cols-[minmax(0,1fr)_clamp(20rem,24%,28rem)] grid-rows-[minmax(0,1fr)] items-stretch'
-              : 'grid-cols-[minmax(0,1fr)_clamp(20rem,24%,28rem)] items-start')
+          fillViewport && 'min-h-0 flex-1 grid-rows-[minmax(0,1fr)] items-stretch',
+          isWideRail && !fillViewport && 'items-start',
+          // An employee's settings beside the chart stand where the rail does.
+          isWideRail && !drawerDocked && 'grid-cols-[minmax(0,1fr)_clamp(20rem,24%,28rem)]'
         )}
       >
         <div className={cn('flex min-w-0 flex-col gap-3', fillViewport && 'min-h-0')}>
@@ -297,7 +297,6 @@ export function PelagoOrgPanel({
                 tree={state?.tree ?? []}
                 departments={departments}
                 delegations={delegations}
-                policy={resolvedPolicy}
                 terms={terms}
                 rawTerminology={state?.orgTerminology}
                 viewMode={viewMode}
@@ -368,29 +367,31 @@ export function PelagoOrgPanel({
         </div>
 
         {isWideRail ? (
-          <PelagoOrgGovernanceRail
-            hostId={hostId}
-            target={target}
-            hostOffline={hostOffline}
-            orgState={state}
-            isCompanyDesk={isCompanyDesk}
-            fillHeight={fillViewport}
-            activeTab={railTab}
-            focusRequest={railFocusRequest}
-            onSelectTab={setRailTab}
-            refreshSeq={combinedCardSeq}
-            finops={finops}
-            bots={bots}
-            botNameById={botNameById}
-            departments={departments}
-            pendingProposals={pendingProposals}
-            managerApprovals={state?.managerApprovals}
-            recentAudits={recentAudits}
-            delegations={delegations}
-            activeDelegations={activeDelegations}
-            onRefresh={onRefresh}
-            onFinopsMutated={bumpFinopsPreview}
-          />
+          <div className={drawerDocked ? 'hidden' : 'contents'}>
+            <PelagoOrgGovernanceRail
+              hostId={hostId}
+              target={target}
+              hostOffline={hostOffline}
+              orgState={state}
+              isCompanyDesk={isCompanyDesk}
+              fillHeight={fillViewport}
+              activeTab={railTab}
+              focusRequest={railFocusRequest}
+              onSelectTab={setRailTab}
+              refreshSeq={combinedCardSeq}
+              finops={finops}
+              bots={bots}
+              botNameById={botNameById}
+              departments={departments}
+              pendingProposals={pendingProposals}
+              managerApprovals={state?.managerApprovals}
+              recentAudits={recentAudits}
+              delegations={delegations}
+              activeDelegations={activeDelegations}
+              onRefresh={onRefresh}
+              onFinopsMutated={bumpFinopsPreview}
+            />
+          </div>
         ) : null}
       </div>
 

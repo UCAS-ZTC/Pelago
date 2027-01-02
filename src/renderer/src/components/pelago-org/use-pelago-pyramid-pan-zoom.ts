@@ -7,6 +7,9 @@ import type { PelagoOrgSearchJumpTarget } from './pelago-org-panel-state'
 
 export const PYRAMID_AUTO_FIT_MIN_ZOOM = 0.55
 
+/** An employee's settings beside the chart leave the chart to be worked in. */
+const DRAWER_BESIDE_CHART = '[data-employee-drawer="docked"]'
+
 const SPACE_PAN_BLOCKED_SELECTOR =
   'input, textarea, select, [contenteditable="true"], button, a, summary, [role="button"], [role="switch"], [role="checkbox"], [role="tab"], [role="menuitem"], [role="option"], [role="combobox"]'
 
@@ -15,6 +18,19 @@ function isEditableElement(target: EventTarget | null): boolean {
     return false
   }
   return Boolean(target.closest(SPACE_PAN_BLOCKED_SELECTOR))
+}
+
+function findNode(
+  viewportEl: HTMLElement,
+  kind: PelagoOrgSearchJumpTarget['kind'],
+  id: string
+): HTMLElement | null {
+  const attr = kind === 'bot' ? 'data-pelago-org-bot-node' : 'data-pelago-org-dept-node'
+  const escaped =
+    typeof CSS !== 'undefined' && typeof CSS.escape === 'function'
+      ? CSS.escape(id)
+      : id.replace(/["\\]/g, '\\$&')
+  return viewportEl.querySelector<HTMLElement>(`[${attr}="${escaped}"]`)
 }
 
 function findDeptInTree(
@@ -40,6 +56,7 @@ export function usePelagoPyramidPanZoom({
   hasBranches,
   deptRoots,
   selectedJump,
+  selectedBotId,
   onZoomChange,
   onAutoFitZoom,
   onSelectBot,
@@ -51,6 +68,8 @@ export function usePelagoPyramidPanZoom({
   hasBranches: boolean
   deptRoots: readonly DepartmentTreeNode[]
   selectedJump: PelagoOrgSearchJumpTarget | null
+  /** The employee whose settings are open. */
+  selectedBotId: string | null
   onZoomChange: (updater: (z: number) => number) => void
   onAutoFitZoom: (next: number) => void
   onSelectBot: (botId: string) => void
@@ -141,7 +160,7 @@ export function usePelagoPyramidPanZoom({
       if (
         event.code !== 'Space' ||
         event.repeat ||
-        hasVisibleOverlay() ||
+        hasVisibleOverlay({ ignoreSelector: DRAWER_BESIDE_CHART }) ||
         isEditableElement(event.target) ||
         isEditableElement(document.activeElement)
       ) {
@@ -210,6 +229,29 @@ export function usePelagoPyramidPanZoom({
     }
   }, [panning])
 
+  // The chart gives way to the open settings: the employee they are about stays in view, at every width and zoom.
+  useEffect(() => {
+    const viewportEl = viewportRef.current
+    if (!selectedBotId || !viewportEl) {
+      return
+    }
+    let rafId = 0
+    const observer = new ResizeObserver(() => {
+      cancelAnimationFrame(rafId)
+      rafId = requestAnimationFrame(() =>
+        findNode(viewportEl, 'bot', selectedBotId)?.scrollIntoView({
+          block: 'nearest',
+          inline: 'nearest'
+        })
+      )
+    })
+    observer.observe(viewportEl)
+    return () => {
+      cancelAnimationFrame(rafId)
+      observer.disconnect()
+    }
+  }, [selectedBotId, zoom])
+
   useEffect(() => {
     if (!selectedJump || lastJumpNonceRef.current === selectedJump.nonce) {
       return
@@ -220,13 +262,7 @@ export function usePelagoPyramidPanZoom({
       if (!viewportEl) {
         return
       }
-      const attr =
-        selectedJump.kind === 'bot' ? 'data-pelago-org-bot-node' : 'data-pelago-org-dept-node'
-      const escaped =
-        typeof CSS !== 'undefined' && typeof CSS.escape === 'function'
-          ? CSS.escape(selectedJump.id)
-          : selectedJump.id.replace(/["\\]/g, '\\$&')
-      const matchEl = viewportEl.querySelector<HTMLElement>(`[${attr}="${escaped}"]`)
+      const matchEl = findNode(viewportEl, selectedJump.kind, selectedJump.id)
       if (matchEl) {
         matchEl.scrollIntoView({ behavior: 'smooth', block: 'center', inline: 'center' })
         const focusable = matchEl.matches('button')

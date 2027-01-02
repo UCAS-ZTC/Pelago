@@ -59,6 +59,8 @@ export function buildBotSettingsSections({
       {
         title: bot.name,
         keywords: [
+          translate('pelago.employeeSettings.soul', 'Personality and working style'),
+          // Its name before; still what some look for.
           translate('settings.bots.soul', 'Soul'),
           translate('settings.bots.memory', 'Memory'),
           translate('settings.bots.permissions', 'Permissions'),

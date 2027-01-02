@@ -293,7 +293,8 @@
       "group": {
         "noAccount": "上游相容雲帳號"
       },
-      "agent": "AI 程式"
+      "agent": "AI 程式",
+      "muteNotifications": "通知靜音"
     },
     "integrations": {
       "gitea": {
@@ -5755,7 +5756,7 @@
     },
     "apps": {
       "custom": {
-        "failedLine": "{{app}} 已加入 {{bot}}，但尚未登入。請重試，或在「員工設定 → 工具」中移除。"
+        "failedLine": "{{app}} 已加入 {{bot}}，但尚未登入。請重試，或在「員工設定 → 工具與技能」中移除。"
       }
     }
   },
@@ -6946,7 +6947,7 @@
       "needsAttentionSr": "項待處理",
       "channelsAndSquads": "頻道與{{squad}}",
       "manageEmployeeAria": "管理 {{name}}",
-      "manageEmployee": "管理資料與頭像…",
+      "manageEmployee": "員工設定…",
       "deleteEmployee": "刪除員工…",
       "filterRosterAria": "篩選員工與頻道",
       "filterRosterPlaceholder": "篩選成員或頻道…",
@@ -12409,6 +12410,35 @@
       "action": "恢復",
       "busy": "正在恢復其他工作，請稍後再試。",
       "gone": "這項工作已無法恢復。"
+    },
+    "employeeSettings": {
+      "tabsAria": "設定分組",
+      "tabProfile": "基本資訊",
+      "tabPermissions": "權限",
+      "tabRuntime": "執行環境",
+      "tabTools": "工具與技能",
+      "tabMemory": "記憶",
+      "tabSchedule": "日程",
+      "unsaved": "有未儲存的變更",
+      "back": "返回{{tab}}",
+      "drawerTitle": "{{name}}的員工設定",
+      "drawerDescription": "這位員工的基本資訊、權限、執行環境、工具與技能、記憶和日程",
+      "reportsTo": "彙報給 {{manager}}",
+      "profilePart": "個人資料",
+      "organizationPart": "組織關係",
+      "name": "名字",
+      "nameRequired": "請填寫名字。",
+      "nameNotSaved": "名字未儲存：{{reason}}",
+      "orgNotSaved": "職位與組織關係未儲存：{{reason}}",
+      "rightsPart": "員工權限",
+      "rightsNotSaved": "權限未儲存：{{reason}}",
+      "operationPermission": "操作權限",
+      "granted": "授權記錄",
+      "modelAndProgram": "模型與程式",
+      "computer": "執行電腦",
+      "soul": "性格與做事方式",
+      "noHome": "無法在此開啟 {{name}} 的性格與記憶。它們保存在其資料夾 {{path}} 中。",
+      "scheduledTasks": "定時任務"
     }
   },
   "crashReport": {

@@ -8,8 +8,6 @@ import type {
   PelagoDepartmentKind,
   PelagoDepartmentRecord
 } from '../../../../shared/ztc-bots/pelago-department-schema'
-import type { PelagoBotAuthority, PelagoOrgRole } from '../../../../shared/ztc-bots/pelago-org-schema'
-import { cleanBotAuthorityOverrides } from './PelagoOrgBotAuthorityList'
 
 const FLOATING_PORTAL_SELECTOR =
   '[data-slot="select-content"], [data-slot="popover-content"], [data-slot="dropdown-menu-content"], [data-slot="dialog-content"], [data-radix-popper-content-wrapper]'
@@ -170,48 +168,6 @@ export function setsEqual(a: readonly string[], b: readonly string[]): boolean {
   }
   const setA = new Set(a)
   return b.every((item) => setA.has(item))
-}
-
-export type BotInspectorBaseline = {
-  role: PelagoOrgRole
-  title: string
-  level: string
-  departmentId: string | null
-  managerBotId: string | null
-  authorityJson: string
-}
-
-export function buildBotInspectorBaseline(input: {
-  role: PelagoOrgRole
-  title?: string | null
-  level?: string | null
-  departmentId: string | null
-  managerBotId: string | null
-  authority: PelagoBotAuthority
-}): BotInspectorBaseline {
-  return {
-    role: input.role,
-    title: (input.title ?? '').trim(),
-    level: (input.level ?? '').trim(),
-    departmentId: input.role === 'chief' ? null : input.departmentId,
-    managerBotId: input.role === 'chief' ? null : input.managerBotId,
-    authorityJson: JSON.stringify(cleanBotAuthorityOverrides(input.authority))
-  }
-}
-
-export function isBotInspectorDirty(
-  baseline: BotInspectorBaseline,
-  current: Parameters<typeof buildBotInspectorBaseline>[0]
-): boolean {
-  const next = buildBotInspectorBaseline(current)
-  return (
-    next.role !== baseline.role ||
-    next.title !== baseline.title ||
-    next.level !== baseline.level ||
-    next.departmentId !== baseline.departmentId ||
-    next.managerBotId !== baseline.managerBotId ||
-    next.authorityJson !== baseline.authorityJson
-  )
 }
 
 export type DeptInspectorBaseline = {

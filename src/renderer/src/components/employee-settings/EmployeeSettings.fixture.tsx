@@ -1,26 +1,23 @@
-// A bot's settings view with real-shaped data: the root and every subpage in the panel host, the root at page width.
-import { useState } from 'react'
-import { createPortal } from 'react-dom'
-import { Copy } from 'lucide-react'
-import { Button } from '@/components/ui/button'
-import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
+// An employee's settings with real-shaped data: every tab and subpage in the drawer, and the tabs in Settings.
 import { stampBotHost } from '@/lib/bot-catalog-snapshot'
 import { withBotConnectorRuntime } from '@/lib/bot-connector-host-calls.test-fixture'
-import { botPackageName } from '../../../../../shared/bots/bot-share-status'
-import { defineFixture } from '../../../component-fixtures/component-fixture'
-import { stubBots } from '../../../component-fixtures/fixture-bots'
+import { botPackageName } from '../../../../shared/bots/bot-share-status'
+import { defineFixture } from '../../component-fixtures/component-fixture'
+import { stubBots } from '../../component-fixtures/fixture-bots'
 import { createCompatibleRuntimeStatusResponse } from '@/runtime/rpc/testing/runtime-compatibility-test-fixture'
 import { makeFolderWorkspace } from '@/store/folder-workspaces/folder-workspace.test-fixture'
-import { ConfirmationDialogProvider } from '../../dismiss/confirmation/confirmation-dialog'
-import type { Bot } from '../../../../../shared/bot-types'
-import type { PublicKnownRuntimeEnvironment } from '../../../../../shared/remote-runtime/host-catalog/runtime-environments'
-import type { Repo } from '../../../../../shared/repository/repo-types'
+import { ConfirmationDialogProvider } from '../dismiss/confirmation/confirmation-dialog'
+import type { Bot } from '../../../../shared/bot-types'
+import type { PublicKnownRuntimeEnvironment } from '../../../../shared/remote-runtime/host-catalog/runtime-environments'
+import type { PelagoDepartmentRecord } from '../../../../shared/ztc-bots/pelago-department-schema'
+import type { Repo } from '../../../../shared/repository/repo-types'
 import {
   type BotSettingsHost,
-  type BotSettingsPage,
+  type BotSettingsLink,
+  botSettingsLinkPlace,
   setBotSettingsPlace
-} from './bot-settings-place'
-import { BotSettingsView } from './BotSettingsView'
+} from '../bots/settings-view/bot-settings-place'
+import { EmployeeSettings } from './EmployeeSettings'
 const now = Date.now()
 const HOUR = 60 * 60 * 1000
 
@@ -41,6 +38,24 @@ const builder: Bot = {
   google: true,
   skillProjects: ['orca', 'website'],
   chatSessionId: null,
+  createdAt: 1,
+  updatedAt: 1,
+  org: { role: 'lead', departmentId: 'dept-tools', title: 'Toolsmith', level: 'M2' }
+}
+
+const department: PelagoDepartmentRecord = {
+  deptId: 'dept-tools',
+  name: 'Tooling',
+  kind: 'department',
+  kindLabel: null,
+  parentDeptId: null,
+  headBotId: null,
+  linkedGroupId: null,
+  autoSyncChannel: false,
+  charter: null,
+  accentToken: 'primary',
+  sortOrder: 0,
+  modelPolicy: null,
   createdAt: 1,
   updatedAt: 1
 }
@@ -135,6 +150,17 @@ function stub(bot: Bot = builder): void {
     'bots.memory.history': () => ({ rows: [] }),
     'bots.list': () => ({ bots: [bot] }),
     'bots.share.status': () => ({ status: 'ok', value: [] }),
+    'bots.org.state': () => ({
+      tree: [],
+      departments: [department],
+      governancePolicy: 'balanced',
+      defaultDelegationTimeoutMinutes: 30,
+      chiefGroupTriage: true,
+      pendingProposals: [],
+      recentAudits: [],
+      delegations: []
+    }),
+    'bots.standing.list': () => ({ permissions: [] }),
     'bots.groups.list': () => ({ groups: [] })
   }
   Reflect.set(window.api, 'runtime', {
@@ -160,13 +186,13 @@ function stub(bot: Bot = builder): void {
 function View({ host, bot }: { host: BotSettingsHost; bot: Bot }): React.JSX.Element {
   return (
     <ConfirmationDialogProvider>
-      {host === 'panel' ? (
-        <div className="flex h-[900px] flex-col bg-sidebar">
-          <BotSettingsView bot={bot} host="panel" onExit={() => {}} onDeleted={() => {}} />
+      {host === 'sheet' ? (
+        <div className="flex h-[860px] flex-col bg-dialog-surface">
+          <EmployeeSettings bot={bot} host="sheet" onExit={() => {}} onDeleted={() => {}} />
         </div>
       ) : (
         <div className="settings-view-shell bg-background px-8 pt-6 pb-12">
-          <BotSettingsView bot={bot} host="page" onExit={() => {}} onDeleted={() => {}} />
+          <EmployeeSettings bot={bot} host="page" onExit={() => {}} onDeleted={() => {}} />
         </div>
       )}
     </ConfirmationDialogProvider>
@@ -186,8 +212,8 @@ const store = {
 
 function at(
   host: BotSettingsHost,
-  page: BotSettingsPage | null,
-  width = 380,
+  link: BotSettingsLink | undefined,
+  width = 608,
   bot: Bot = builder,
   more?: () => void
 ) {
@@ -197,7 +223,7 @@ function at(
     setup: () => {
       stub(bot)
       more?.()
-      setBotSettingsPlace(host, { botId: bot.id, page })
+      setBotSettingsPlace(host, botSettingsLinkPlace(bot.id, link))
     },
     render: () => <View host={host} bot={bot} />
   })
@@ -235,19 +261,21 @@ function linkedLinear(): void {
   })
 }
 
-export const root = at('panel', null)
-export const rootNarrow = at('panel', null, 260)
-export const rootPage = at('page', null, 900)
-export const agent = at('panel', 'agent')
-export const permissions = at('panel', 'permissions')
-export const computer = at('panel', 'computer')
-export const lookAround = at('panel', 'look-around')
-export const tidyUp = at('panel', 'tidy-up')
-export const soul = at('panel', 'soul')
-export const memory = at('panel', 'memory')
-export const connectors = at('panel', 'connectors')
-export const whoCanAsk = at('panel', 'who-can-ask')
-export const tools = at('panel', 'tools')
+export const profile = at('sheet', undefined)
+export const profileNarrow = at('sheet', undefined, 380)
+export const permissions = at('sheet', 'tab:permissions')
+export const runtime = at('sheet', 'tab:runtime')
+export const toolsAndSkills = at('sheet', 'tab:tools')
+export const memoryTab = at('sheet', 'tab:memory')
+export const schedule = at('sheet', 'tab:schedule')
+export const profilePage = at('page', undefined, 900)
+export const lookAround = at('sheet', 'look-around')
+export const tidyUp = at('sheet', 'tidy-up')
+export const soul = at('sheet', 'soul')
+export const memory = at('sheet', 'memory')
+export const connectors = at('sheet', 'connectors')
+export const whoCanAsk = at('sheet', 'who-can-ask')
+export const tools = at('sheet', 'tools')
 // The tools it gets from its agent, open: each with its brand's logo where one is known.
 export const toolsInherited = {
   ...tools,
@@ -259,9 +287,9 @@ export const toolsInherited = {
     await new Promise((resolve) => setTimeout(resolve, 150))
   }
 }
-export const skills = at('panel', 'skills')
-export const sharing = at('panel', 'sharing')
-export const sharingNarrow = at('panel', 'sharing', 260)
+export const skills = at('sheet', 'skills')
+export const sharing = at('sheet', 'sharing')
+export const sharingNarrow = at('sheet', 'sharing', 260)
 
 /** The bot's live link, as Orca Cloud lists it. */
 function sharedLink(): void {
@@ -292,16 +320,16 @@ function sharedLink(): void {
         : runtime.call(request)
   })
 }
-export const sharingShared = at('panel', 'sharing', 380, builder, sharedLink)
-export const rootShared = at('panel', null, 380, builder, sharedLink)
+export const sharingShared = at('sheet', 'sharing', 608, builder, sharedLink)
+export const toolsShared = at('sheet', 'tab:tools', 608, builder, sharedLink)
 export const memoryPage = at('page', 'memory', 900)
-export const whoCanAskEmpty = at('panel', 'who-can-ask', 380, {
+export const whoCanAskEmpty = at('sheet', 'who-can-ask', 608, {
   ...builder,
   slack: null,
   linear: null,
   github: null
 })
-export const whoCanAskPeople = at('panel', 'who-can-ask', 380, withPeople, linkedLinear)
+export const whoCanAskPeople = at('sheet', 'who-can-ask', 608, withPeople, linkedLinear)
 
 // Made from Dara's link: who shared it and when, with its original a click away.
 const fromLink: Bot = {
@@ -314,22 +342,16 @@ const fromLink: Bot = {
     sharedAt: '2026-11-08T15:00:00.000Z'
   }
 }
-export const rootFromLink = at('panel', null, 380, fromLink)
-export const rootFromLinkNarrow = at('panel', null, 260, fromLink)
+export const rootFromLink = at('sheet', undefined, 608, fromLink)
+export const rootFromLinkNarrow = at('sheet', undefined, 380, fromLink)
 // A long sharer name: it truncates, and View original stays whole.
-export const rootFromLinkLongName = at('panel', null, 260, {
+export const rootFromLinkLongName = at('sheet', undefined, 380, {
   ...fromLink,
   sharedFrom: fromLink.sharedFrom && {
     ...fromLink.sharedFrom,
     sharedBy: 'Alexandria Catherine Montgomery-Whitfield'
   }
 })
-
-// The fixture frame adds 16px padding on each side of the panel.
-export const density280 = at('panel', null, 280 + 32)
-export const density353 = at('panel', null, 353 + 32)
-export const density480 = at('panel', null, 480 + 32)
-export const density240 = at('panel', null, 240 + 32)
 
 const studio: PublicKnownRuntimeEnvironment = {
   id: 'studio',
@@ -342,12 +364,12 @@ const studio: PublicKnownRuntimeEnvironment = {
   preferredEndpointId: 'studio'
 }
 
-// Long values at the narrowest panel: a long bot name, server name, people list and project list.
-export const longValues240 = defineFixture({
+// Long values in a narrow drawer: a long bot name, server name, people list and project list.
+export const longValues = defineFixture({
   ...at(
-    'panel',
-    null,
-    240 + 32,
+    'sheet',
+    undefined,
+    380,
     stampBotHost('runtime:studio', {
       ...withPeople,
       name: 'Release notes and changelog builder'
@@ -365,48 +387,4 @@ export const longValues240 = defineFixture({
     }
   ),
   store: { ...store, runtimeEnvironments: [studio] }
-})
-
-function HeaderWithDuplicate(): React.JSX.Element {
-  const [frame, setFrame] = useState<HTMLDivElement | null>(null)
-  const actions = frame?.querySelector('[data-slot="bot-settings-actions"]')
-  return (
-    <div ref={setFrame}>
-      {density280.render()}
-      {actions &&
-        createPortal(
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <Button
-                variant="muted-field-icon"
-                size="icon-sm"
-                className="size-7"
-                aria-label="Duplicate"
-              >
-                <Copy className="size-3.5" />
-              </Button>
-            </TooltipTrigger>
-            <TooltipContent side="bottom">Duplicate</TooltipContent>
-          </Tooltip>,
-          actions
-        )}
-    </div>
-  )
-}
-
-export const density280WithDuplicate = defineFixture({
-  ...density280,
-  render: () => <HeaderWithDuplicate />
-})
-
-/** Share's tooltip, on hover. */
-export const shareTooltip = defineFixture({
-  ...density280,
-  interact: async (frame) => {
-    await new Promise((resolve) => setTimeout(resolve, 150))
-    frame
-      .querySelector('[data-slot="bot-settings-actions"] button')
-      ?.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, pointerType: 'mouse' }))
-    await new Promise((resolve) => setTimeout(resolve, 900))
-  }
 })

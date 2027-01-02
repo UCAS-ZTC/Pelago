@@ -1,4 +1,4 @@
-// A bot's general settings, one subpage each: its agent and model, and its permissions.
+// Two parts of an employee's settings: their agent and model, and the permission their work starts with.
 import { useMemo } from 'react'
 import { Check } from 'lucide-react'
 import { toast } from 'sonner'
@@ -40,7 +40,15 @@ import { useBotSettingsModel } from './use-bot-settings-model'
 type Update = (updates: BotUpdateParams['updates']) => Promise<Bot | null>
 
 /** Agent and model: the picker, under its label at any width; switching agents asks first. */
-export function BotAgentSettings({ bot, update }: { bot: Bot; update: Update }): React.JSX.Element {
+export function BotAgentSettings({
+  bot,
+  update,
+  onPolicySaved
+}: {
+  bot: Bot
+  update: Update
+  onPolicySaved?: () => void | Promise<void>
+}): React.JSX.Element {
   const t = useTranslate()
   const menu = useBotAgentMenu(bot.hostId, true, bot.agent)
   const worktreeId = folderWorkspaceKey(bot.folderWorkspaceId)
@@ -48,7 +56,7 @@ export function BotAgentSettings({ bot, update }: { bot: Bot; update: Update }):
   const confirmAgentSwitch = useConfirmBotAgentSwitch()
   const hostTarget = useMemo(() => botHostTarget(bot.hostId), [bot.hostId])
   const hostOffline = useBotHostOffline(bot.hostId)
-  // The permission has its own subpage; the picker sets the agent and what it runs on.
+  // The permission has its own tab; the picker sets the agent and what it runs on.
   const setAgentSetup = async ({ agent, launch }: BotAgentSetup): Promise<void> => {
     const clearFabric = Boolean(
       bot.modelFabric && (agent !== bot.agent || launch?.model !== undefined)
@@ -92,8 +100,13 @@ export function BotAgentSettings({ bot, update }: { bot: Bot; update: Update }):
     nextAgent: Bot['agent'],
     modelFabric: Bot['modelFabric'] | null
   ): Promise<void> => {
+    const saved = (): void => {
+      toast.success(t('pelago.modelFabric.picker.saved', 'Employee model source updated.'))
+    }
     if (nextAgent === bot.agent) {
-      await update({ modelFabric })
+      if (await update({ modelFabric })) {
+        saved()
+      }
       return
     }
     const needConfirm = !isAgentSessionProviderSwitchReleased() || isBotToolsOffAgent(nextAgent)
@@ -102,6 +115,7 @@ export function BotAgentSettings({ bot, update }: { bot: Bot; update: Update }):
     }
     const updated = await update({ agent: nextAgent, modelFabric })
     if (updated) {
+      saved()
       await openBotChat(updated).catch((error: unknown) => toast.error(botErrorMessage(error)))
     }
   }
@@ -156,6 +170,7 @@ export function BotAgentSettings({ bot, update }: { bot: Bot; update: Update }):
         initialPolicy={bot.modelPolicy}
         target={hostTarget}
         disabled={hostOffline}
+        onSaved={onPolicySaved}
       />
     </div>
   )

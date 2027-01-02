@@ -109,14 +109,14 @@ export function BotRowMenuFooter({
   offline: boolean
 }): React.JSX.Element {
   const t = useTranslate()
-  const handleDelete = useDeleteBot(bot)
+  const deleteBot = useDeleteBot()
   return (
     <>
       <ContextMenuSeparator />
       <ContextMenuItem
         variant="destructive"
         disabled={offline}
-        onSelect={() => void handleDelete()}
+        onSelect={() => void deleteBot(bot)}
       >
         <Trash2 className="size-3.5" />
         {t('bots.row.delete', 'Delete bot')}

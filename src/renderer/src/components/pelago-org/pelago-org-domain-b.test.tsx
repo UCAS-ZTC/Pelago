@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Bot } from '../../../../shared/bot-types'
 import type { PelagoDepartmentRecord } from '../../../../shared/ztc-bots/pelago-department-schema'
@@ -27,15 +27,6 @@ vi.mock('@/lib/bot-group-list', () => ({
 }))
 vi.mock('@/lib/bot-host-views', () => ({
   useBotHostOffline: () => false
-}))
-vi.mock('@/components/bots/use-bot-agent-choices', () => ({
-  useBotAgentMenu: () => ({ choices: [] })
-}))
-vi.mock('@/components/bots/bot-home-chat-confirm', () => ({
-  useConfirmBotAgentSwitch: () => vi.fn(async () => true)
-}))
-vi.mock('@/components/bots/PelagoBotModelFabricPicker', () => ({
-  PelagoBotModelFabricPicker: () => null
 }))
 vi.mock('./PelagoModelPolicyOverrideSection', () => ({
   PelagoModelPolicyOverrideSection: () => null
@@ -75,10 +66,8 @@ vi.mock('sonner', () => ({
   toast: { success: vi.fn(), error: vi.fn(), info: vi.fn(), warning: vi.fn() }
 }))
 
-import { TooltipProvider } from '@/components/ui/tooltip'
 import { DepartmentAccentSwatches } from './PelagoDepartmentFormControls'
 import { PelagoDepartmentEditorDialog } from './PelagoDepartmentEditorDialog'
-import { PelagoOrgBotInspector } from './PelagoOrgBotInspector'
 import { PelagoOrgChartCanvas } from './PelagoOrgChartCanvas'
 import { PyramidEmployeePill } from './PelagoOrgPyramidEmployeePill'
 import { PelagoOrgTreeCard } from './PelagoOrgTreeCard'
@@ -189,7 +178,6 @@ describe('Domain B Org Chart, List View, Accent Labels & Employee Inspector fixe
         tree={tree}
         departments={[]}
         delegations={[]}
-        policy="balanced"
         terms={terms}
         viewMode="pyramid"
         zoom={1}
@@ -212,52 +200,6 @@ describe('Domain B Org Chart, List View, Accent Labels & Employee Inspector fixe
     expect(screen.getByRole('button', { name: 'Amber' })).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Emerald' })).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Rose' })).toBeTruthy()
-  })
-
-  it('supports inline rename, avatar edit trigger, and 2-step employee delete in PelagoOrgBotInspector (P1 B-02)', async () => {
-    const terms = resolvePelagoOrgTerminology({ preset: 'pragmatic' }, 'en')
-    const bot = makeBot('dev-1', 'Old Name', { role: 'member' })
-    const onChanged = vi.fn(async () => undefined)
-    const onClose = vi.fn()
-    orgMocks.updateBot.mockResolvedValue({ ...bot, name: 'New Name' })
-    orgMocks.deleteBot.mockResolvedValue(undefined)
-
-    render(
-      <TooltipProvider>
-        <PelagoOrgBotInspector
-          bot={bot}
-          bots={[bot]}
-          departments={[]}
-          policy="balanced"
-          terms={terms}
-          target={{ kind: 'local' }}
-          onDispatch={vi.fn()}
-          onChanged={onChanged}
-          onClose={onClose}
-        />
-      </TooltipProvider>
-    )
-
-    // Avatar picture editor button is accessible.
-    expect(screen.getByRole('button', { name: /Edit bot picture/i })).toBeTruthy()
-
-    // Inline name edit saves via updateBot.
-    fireEvent.click(screen.getByRole('button', { name: /Rename Old Name/i }))
-    const nameInput = screen.getByRole('textbox', { name: /Bot name/i })
-    fireEvent.change(nameInput, { target: { value: 'New Name' } })
-    fireEvent.keyDown(nameInput, { key: 'Enter' })
-    fireEvent.blur(nameInput)
-    await waitFor(() => {
-      expect(orgMocks.updateBot).toHaveBeenCalledWith(bot, { name: 'New Name' })
-    })
-
-    // 2-step Delete Employee calls deleteBot and closes inspector.
-    fireEvent.click(screen.getByRole('button', { name: /Delete Employee/i }))
-    fireEvent.click(screen.getByRole('button', { name: /Confirm Delete/i }))
-    await waitFor(() => {
-      expect(orgMocks.deleteBot).toHaveBeenCalledWith(bot)
-      expect(onClose).toHaveBeenCalledTimes(1)
-    })
   })
 
   it('excludes Chief of Staff from Department Head options in Create Department dialog (P1 B-06)', () => {
