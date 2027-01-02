@@ -116,7 +116,7 @@
               },
               "path": {
                 "type": "string",
-                "description": "Optional relative subdirectory (default \".\"), or absolute path inside an authorized read-only project or owner-named folder."
+                "description": "Optional relative subdirectory or file (default \".\"), or absolute path inside an authorized read-only project or owner-named folder."
               },
               "glob": {
                 "type": "string",
