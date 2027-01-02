@@ -12,6 +12,7 @@ import {
   buildPelagoBatchCompletePrompt,
   formatDelegationDeliverableRefLines
 } from './pelago-delegation-batch-complete-prompt'
+import { reviewWaysWords } from './pelago-delegation-review-words'
 import { acceptVersionWords, correctedReportNoteLine } from './pelago-delegation-correction-prompts'
 import { orderContextLines, type OrderContext } from './pelago-delegation-order'
 import { filesUnderAllNames } from './pelago-order-original'
@@ -205,7 +206,14 @@ export function buildPelagoSuperiorWakePrompt(
     ...(deliverableLines.length > 0 ? ['', ...deliverableLines] : []),
     ...(options?.askedFor ?? []),
     '',
-    [nextActionsLine, acceptVersionWords(delegation, Boolean(options?.useNativeCollabTools))].filter(Boolean).join(' ')
+    [
+      nextActionsLine,
+      acceptVersionWords(delegation, Boolean(options?.useNativeCollabTools)),
+      // Only work that was handed in can be accepted, left or put right.
+      delegation.status === 'submitted' ? reviewWaysWords(Boolean(options?.useNativeCollabTools)) : ''
+    ]
+      .filter(Boolean)
+      .join(' ')
   ].join('\n')
 }
 
@@ -231,12 +239,15 @@ export function buildPelagoReworkPrompt(
   maxRevisions: number,
   feedback: string,
   origin: Bot | null,
-  sharedFiles?: readonly PelagoDelegationSharedFile[]
+  sharedFiles?: readonly PelagoDelegationSharedFile[],
+  /** For a manager's words: how the employee can answer them. */
+  more: readonly string[] = []
 ): string {
   const sharedLines = formatSharedReferenceFilesPromptLines(sharedFiles, origin)
   return [
     `[Pelago Rework Request (${revision}/${maxRevisions}) · Delegation ${delegationId} · ${delegationOriginTag(origin)}]`,
     fenceQuotedText(feedback),
+    ...(more.length > 0 ? ['', ...more] : []),
     ...(sharedLines.length > 0 ? ['', ...sharedLines] : [])
   ].join('\n')
 }

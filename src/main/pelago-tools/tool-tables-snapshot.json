@@ -1997,7 +1997,7 @@
               },
               "correction_note": {
                 "type": "string",
-                "description": "Only when you correct a report you already handed in: one short line on what changed."
+                "description": "What changed in a corrected report; or why work that was sent back is right as it is."
               }
             },
             "required": [
@@ -2062,7 +2062,7 @@
               },
               "feedback": {
                 "type": "string",
-                "description": "Rework feedback (required when rejecting) or cancellation reason."
+                "description": "To reject: what is wrong, where, against what. To cancel: why."
               },
               "report_version": {
                 "type": "integer",

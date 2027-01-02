@@ -6,6 +6,7 @@ import type {
 } from '../../../shared/ztc-bots/pelago-delegation-contract'
 import { callsPelagoTools } from '../ztc-shared/pelago-calls-tools'
 import { buildPelagoSuperiorWakePrompt } from './pelago-delegation-prompts'
+import { lastAnswerFor } from './pelago-delegation-review-pause'
 import { targetReportsToSuperiorBot } from './pelago-delegation-batch-interim-prompt'
 import { escalateReviewToSuperiorOrOwner } from './pelago-delegation-review-escalation'
 import type { PelagoSupervisorDeps } from './pelago-delegation-supervisor-types'
@@ -136,9 +137,13 @@ export async function sweepSubmittedPelagoDelegations(
 
       const targetSessionId =
         currentTargetId === fresh.issuerBotId ? fresh.issuerSessionId : null
+      const answered = await lastAnswerFor(store, fresh, currentTargetId)
+      if (answered === 'open') {
+        return
+      }
 
       if (!watch) {
-        if (now - baseTime < SUBMITTED_REVIEW_REMIND_MS) {
+        if (now - Math.max(baseTime, answered) < SUBMITTED_REVIEW_REMIND_MS) {
           return
         }
         if (await deps.isSuperiorBusyWithDelegation?.(currentBot, targetSessionId, fresh)) {
@@ -201,7 +206,7 @@ export async function sweepSubmittedPelagoDelegations(
         return
       }
 
-      if (now - watch.lastNotifiedAt < SUBMITTED_REVIEW_ESCALATE_MS) {
+      if (now - Math.max(watch.lastNotifiedAt, answered) < SUBMITTED_REVIEW_ESCALATE_MS) {
         return
       }
       if (await deps.isSuperiorBusyWithDelegation?.(currentBot, targetSessionId, fresh)) {

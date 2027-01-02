@@ -6,6 +6,7 @@ import { useMountedRef } from '@/hooks/useMountedRef'
 import { useTranslate } from '@/i18n/use-translate'
 import { runWithFinally } from '@/lib/run-with-finally'
 import type { PelagoDelegationRecord } from '../../../../shared/ztc-bots/pelago-delegation-contract'
+import { countedRevisions } from '../../../../shared/ztc-bots/pelago-delegation-send-back'
 import {
   delegationReportReplacement,
   delegationReportVersion
@@ -33,7 +34,7 @@ export function canSendBackDelegation(item: PelagoDelegationRecord): boolean {
     item.status === 'submitted' ||
     item.status === 'stalled' ||
     ((item.status === 'escalated' || item.status === 'failed') &&
-      item.revisionCount < item.maxRevisions)
+      countedRevisions(item) < item.maxRevisions)
   )
 }
 

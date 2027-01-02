@@ -5,6 +5,7 @@ import type { PelagoDelegationRecord } from '../../../shared/ztc-bots/pelago-del
 import { BOT_ORCA_CLI } from '../bot-preamble'
 import { openPartsLine } from './pelago-matter-open-parts'
 import { formatCodeDeliveryPromptLines } from './pelago-code-delivery-summary'
+import { reviewWaysWords } from './pelago-delegation-review-words'
 import { correctedRowLines } from './pelago-delegation-correction-prompts'
 import {
   DELEGATION_BATCH_INLINE_SUMMARY_CHARS,
@@ -89,6 +90,9 @@ function buildBatchCompleteFooter(
         ? `Review the reported deliverable above (${id}) and settle it via native tool \`delegation_action\` (\`delegation_id: "${id}"\`, \`action: "accept" | "reject"\`).`
         : `Review the reported deliverable above (${id}) and run \`${BOT_ORCA_CLI} bot delegation accept --id ${id}\` or \`${BOT_ORCA_CLI} bot delegation reject --id ${id} --feedback "..."\`.`
     )
+  }
+  if (awaitingReview.length > 0) {
+    parts.push(reviewWaysWords(useNativeCollabTools))
   }
   if (stopped.length > 0) {
     const stoppedList = stopped.map((item) => `${item.delegationId} (${item.status})`).join(', ')

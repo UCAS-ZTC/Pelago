@@ -23,6 +23,7 @@ import { assertTakesReport, handInReportAgain } from './pelago-delegation-correc
 import { claimsOfEndedTurn, reportKeptWhileAsked, withClaimsOfReport } from '../pelago-claims/claims-delegation'
 import { chatGoesOn } from './pelago-delegation-chat-turn'
 import { assertKnowsOfSendBack, filesNamedIn, turnIsNotTheResult } from './pelago-delegation-turn-goes-on'
+import { answerReceipt, withSentBackAnswer } from './pelago-delegation-sent-back-answer'
 import { takeAnswerBehindTurn } from './pelago-delegation-answer-behind-turn'
 import { applySubtreeDeliverableRollupToResult } from './pelago-delegation-rollup'
 import { prepareReportDeliverableChecks, withDeliverableChecksJson, type ReportPelagoDelegationInput } from './pelago-deliverable-checks-flow'
@@ -92,6 +93,7 @@ export async function reportPelagoDelegationLocked(
   if (collected.length > 0) {
     resultPayload = { ...resultPayload, codeDelivery: collected[0], codeDeliveries: collected }
   }
+  resultPayload = await withSentBackAnswer(record, resultPayload, { summary: safeSummary, note: input.correctionNote, paths: input.deliverablePaths, secrets: vaultSecrets })
   resultPayload = await applySubtreeDeliverableRollupToResult({
     store,
     delegationId: record.delegationId,
@@ -171,7 +173,7 @@ export async function reportPelagoDelegationLocked(
     previousStatus: record.status,
     wasBatchNotifiedBefore: record.batchNotifiedAt !== null
   })
-  return updated
+  return { ...updated, ...answerReceipt(updated.resultJson) }
 }
 
 /** Deterministic zero-token harvest on `bot.turn.completed` / `bot.turn.failed`. */

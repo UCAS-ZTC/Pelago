@@ -17,6 +17,7 @@ import { canonicalOrcaSessionId } from '../../runtime/orchestration/addressing/s
 import { mintAgentSessionOperationId } from '../../runtime/orchestration/mailbox/structured-pointer/structured-pointer-operation-id'
 import { BOT_ORCA_CLI } from '../bot-preamble'
 import { formatCodeDeliveryPromptLines } from './pelago-code-delivery-summary'
+import { reviewWaysWords } from './pelago-delegation-review-words'
 import { correctedRowLines } from './pelago-delegation-correction-prompts'
 import {
   DELEGATION_BATCH_INLINE_SUMMARY_CHARS,
@@ -202,7 +203,7 @@ export function buildPelagoBatchInterimReviewPrompt(args: {
     '',
     ...rows,
     '',
-    `Next actions: ${settleAction}; ${quietTail}`
+    `Next actions: ${settleAction}; ${quietTail} ${reviewWaysWords(Boolean(useNativeCollabTools))}`
   ].join('\n')
 }
 

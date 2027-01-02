@@ -41,7 +41,7 @@ export const DELEGATION_REPORT_CARD = {
         correction_note: {
           type: 'string',
           description:
-            'Only when you correct a report you already handed in: one short line on what changed.'
+            'What changed in a corrected report; or why work that was sent back is right as it is.'
         }
       },
       required: ['summary']

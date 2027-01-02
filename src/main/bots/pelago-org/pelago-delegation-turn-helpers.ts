@@ -2,6 +2,7 @@
 import type { Bot } from '../../../shared/bot-types'
 import type { PelagoCodeDeliverySummary } from '../../../shared/ztc-bots/pelago-code-delivery-contract'
 import type { PelagoDelegationRecord } from '../../../shared/ztc-bots/pelago-delegation-contract'
+import { countedRevisions } from '../../../shared/ztc-bots/pelago-delegation-send-back'
 import { delegationReportVersion } from '../../../shared/ztc-bots/pelago-delegation-correction'
 import { botHomeFolder } from '../bot-home'
 import { BOT_ORCA_CLI } from '../bot-preamble'
@@ -18,6 +19,7 @@ import {
   buildPelagoReworkPrompt,
   buildPelagoRetryNote
 } from './pelago-delegation-prompts'
+import { checkFindingLine } from './pelago-delegation-sent-back-answer'
 import { botNames, orderContextOf } from './pelago-delegation-order'
 import { cleanupStagedDelegationSharedFiles, resolveOptionalBotsRoot } from './pelago-delegation-shared-files-cleanup'
 import type { PelagoSupervisorDeps } from './pelago-delegation-supervisor'
@@ -204,10 +206,9 @@ export async function deliverPelagoReworkTurn(args: {
   rejected: PelagoDelegationRecord
   callerBot: Bot | null
   feedback?: string
-  nextRevision: number
   now: number
 }): Promise<{ rejected: PelagoDelegationRecord; deliveryError: unknown }> {
-  const { deps, assignee, record, callerBot, feedback, nextRevision, now } = args
+  const { deps, assignee, record, callerBot, feedback, now } = args
   const store = deps.store()
   let rejected = args.rejected
   let deliveryError: unknown = null
@@ -241,11 +242,14 @@ export async function deliverPelagoReworkTurn(args: {
     }
     const prompt = buildPelagoReworkPrompt(
       record.delegationId,
-      nextRevision,
+      countedRevisions(rejected),
       record.maxRevisions,
       carried.deliveredFeedback ?? reworkHintFor(assignee.agent),
       origin,
-      effectiveFiles
+      effectiveFiles,
+      origin && feedback?.trim()
+        ? [checkFindingLine(origin.name, callsPelagoTools(assignee.agent, record.assigneeSessionId))]
+        : []
     )
     const deliveredSessionId = await deps.sendToBotSession(
       assignee,

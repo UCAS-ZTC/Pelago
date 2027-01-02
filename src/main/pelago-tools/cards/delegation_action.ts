@@ -32,7 +32,7 @@ export const DELEGATION_ACTION_CARD = {
         },
         feedback: {
           type: 'string',
-          description: 'Rework feedback (required when rejecting) or cancellation reason.'
+          description: 'To reject: what is wrong, where, against what. To cancel: why.'
         },
         report_version: {
           type: 'integer',

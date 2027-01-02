@@ -6,6 +6,7 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { Textarea } from '@/components/ui/textarea'
 import { useTranslate } from '@/i18n/use-translate'
 import type { PelagoDelegationRecord } from '../../../../shared/ztc-bots/pelago-delegation-contract'
+import { countedRevisions } from '../../../../shared/ztc-bots/pelago-delegation-send-back'
 
 export function PelagoDelegationReworkButton({
   item,
@@ -13,7 +14,7 @@ export function PelagoDelegationReworkButton({
   size = 'xs',
   onSend
 }: {
-  item: Pick<PelagoDelegationRecord, 'revisionCount' | 'maxRevisions'>
+  item: Pick<PelagoDelegationRecord, 'revisionCount' | 'revisionHistory' | 'resultJson' | 'maxRevisions'>
   busy: boolean
   size?: 'xs' | 'sm'
   /** True once the host took it; the form keeps the words otherwise. */
@@ -45,7 +46,7 @@ export function PelagoDelegationReworkButton({
         <div className="flex flex-col gap-2 p-3">
           <div className="text-xs font-semibold text-foreground">
             {t('ztc.org.delegation.reworkTitle', 'Request Rework ({{next}}/{{max}})', {
-              next: item.revisionCount + 1,
+              next: countedRevisions(item) + 1,
               max: item.maxRevisions
             })}
           </div>

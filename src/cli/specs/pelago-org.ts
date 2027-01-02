@@ -250,7 +250,7 @@ export const PELAGO_ORG_COMMAND_SPECS: CommandSpec[] = [
     path: ['bot', 'report'],
     summary: 'Report structured completion of an assigned delegation upward to your superior',
     usage:
-      'pelago bot report [--delegation <D-xxx>] (--summary <deliverable> | --summary-file <path>) [--deliverables <path1,path2>] [--checks "a; b" | --checks-file <path>] [--artifacts <art_1,art_2>] [--correction <what changed>] [--result-json <json>] [--json]',
+      'pelago bot report [--delegation <D-xxx>] (--summary <deliverable> | --summary-file <path>) [--deliverables <path1,path2>] [--checks "a; b" | --checks-file <path>] [--artifacts <art_1,art_2>] [--correction <what changed, or why work that was sent back is right as it is>] [--result-json <json>] [--json]',
     allowedFlags: [
       ...GLOBAL_FLAGS,
       'delegation',
@@ -287,7 +287,7 @@ export const PELAGO_ORG_COMMAND_SPECS: CommandSpec[] = [
   {
     path: ['bot', 'delegation', 'reject'],
     summary: 'Reject a subordinate deliverable with feedback to request rework',
-    usage: 'pelago bot delegation reject --id <D-xxx> [--feedback <str> | --feedback-file <path>] [--json]',
+    usage: 'pelago bot delegation reject --id <D-xxx> [--feedback <what is wrong, where, compared with what> | --feedback-file <path>] [--json]',
     allowedFlags: [...GLOBAL_FLAGS, 'id', 'feedback', 'feedback-file']
   },
   {

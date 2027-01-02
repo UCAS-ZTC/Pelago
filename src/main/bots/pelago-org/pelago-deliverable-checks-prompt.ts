@@ -20,6 +20,7 @@ import {
   shortSha256
 } from './pelago-deliverable-criteria-match'
 import type { CurrentFileHashResult } from './pelago-deliverable-file-facts'
+import { sentBackAnswerLines } from './pelago-delegation-sent-back-answer'
 
 /** Bounds the fenced body strictly to `maxChars` while preserving warnings, facts, acceptances, and unchecked gaps. */
 function buildBoundedFencedBlock(
@@ -152,7 +153,10 @@ export function formatDeliverableChecksPromptLines(args: {
 }): string[] {
   const ledger = parseDeliverableChecksLedger(args.delegation.resultJson)
   const indent = args.indent ?? ''
-  const claims = claimsPromptLines(args.delegation.resultJson, indent)
+  const claims = [
+    ...sentBackAnswerLines(args.delegation.resultJson, indent),
+    ...claimsPromptLines(args.delegation.resultJson, indent)
+  ]
   if (!ledger) {
     return claims
   }
