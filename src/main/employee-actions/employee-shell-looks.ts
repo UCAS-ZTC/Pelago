@@ -13,6 +13,7 @@ import { readOnlyPythonCommandOpens } from '../pelago-direct/pelago-direct-pytho
 import { withReadableDrivePaths } from '../pelago-direct/pelago-direct-command-quotes'
 import { tokenizeStrictSingleCommand } from '../pelago-direct/pelago-direct-command-tokenizer'
 import { isOwnAgentRead, ownCliReadFiles } from '../pelago-direct/pelago-direct-own-cli-read'
+import { asFileHashLook } from '../pelago-direct/pelago-direct-file-hash-command'
 import {
   hasUnsafeWindowsSegment,
   isEmployeeHome,
@@ -113,7 +114,7 @@ function lookPart(
     tokenizeStrictSingleCommand(withReadableDrivePaths(withSafePsFilterPatterns(part)), {
       allowQuotedCommaLists: true
     }) ?? []
-  const [first, ...rest] = tokens
+  const [first, ...written] = tokens
   if (!first || first.wasQuoted) {
     return null
   }
@@ -154,7 +155,7 @@ function lookPart(
       ? { folder, paths: places.flatMap((path) => (path === null ? [] : [path])) }
       : null
   }
-  const program = first.text.toLowerCase().replace(/\.exe$/, '')
+  const { program, rest } = asFileHashLook(first.text.toLowerCase().replace(/\.exe$/, ''), written)
   if (PRINTING_CMDS.has(program)) {
     return { folder, paths: [] }
   }

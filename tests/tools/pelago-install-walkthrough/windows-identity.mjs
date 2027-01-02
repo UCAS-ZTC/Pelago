@@ -88,7 +88,10 @@ export function checkOnePelago({ folder = PELAGO_FOLDER, userSettings = false, s
   for (const place of ['desktop', 'startMenu', ...(userSettings ? ['taskbar'] : [])]) {
     const named = ours.filter((link) => link.place === place && link.name === 'Pelago')
     expect(
-      named.length === 1 && same(named[0].target, exe) && named[0].appId === PELAGO_APP_ID,
+      named.length === 1 &&
+        same(named[0].target, exe) &&
+        same(named[0].folder, folder) &&
+        named[0].appId === PELAGO_APP_ID,
       `${place}: one shortcut Pelago, it starts the new program and carries the new appId`
     )
   }
@@ -133,13 +136,15 @@ function startEntries(seen) {
   }
 }
 
-/** No trace of the former program; for a machine without an original Orca. */
+/** No trace of the former program in this user account. An Orca for all users (HKLM) has the same key. */
 export function checkFormerGone(folder = FORMER_FOLDER) {
   const seen = readIdentity()
   expect(!existsSync(path.join(folder, 'Orca.exe')), `no Orca.exe in ${folder}`)
-  expect(!existsSync(FORMER_FOLDER) && !existsSync(`${FORMER_FOLDER}.pelago-backup`), 'its folder is gone')
+  const left = existsSync(FORMER_FOLDER) ? readdirSync(FORMER_FOLDER, { recursive: true }) : null
+  expect(left === null, `its folder is gone${left ? `. Still in it: ${left.join(', ') || 'nothing'}` : ''}`)
+  expect(!existsSync(`${FORMER_FOLDER}.pelago-backup`), 'no backup of it is left')
   expect(
-    seen.apps.every((app) => app.key !== FORMER_GUID) && !registryText('HKCU').trim(),
+    seen.apps.every((app) => app.hive !== 'HKCU' || app.key !== FORMER_GUID) && !registryText('HKCU').trim(),
     'its registration is gone'
   )
   expect(!seen.commands.orcaMarkdown && !seen.commands.orcaTabular, 'its file types are gone')

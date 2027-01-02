@@ -30,6 +30,8 @@
 !define /ifndef PELAGO_FORMER_INSTALL_KEY "Software\2b325ec9-0ed1-575f-ad70-e08307aee879"
 !define /ifndef PELAGO_FORMER_UNINSTALL_KEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\2b325ec9-0ed1-575f-ad70-e08307aee879"
 !define PELAGO_FORMER_EXE "Orca.exe"
+; In the registration of the new program: a former folder that could not be removed completely.
+!define PELAGO_LEFTOVER_VALUE "FormerFolder"
 
 !ifndef BUILD_UNINSTALLER
   ; Folder of a former Pelago, or "". It can be $INSTDIR itself.
@@ -44,6 +46,8 @@
   ; The former Orca.exe whose links are being moved to $appExe, and its folder.
   Var /GLOBAL pelagoGoneExe
   Var /GLOBAL pelagoGoneDir
+  ; What is left of a former Pelago from this or an earlier update, or "".
+  Var /GLOBAL pelagoLeftoverDir
 
   ; $INSTDIR is checked by the including macro; this covers a former Pelago in another folder.
   !macro PELAGO_CHECK_FORMER_RUNNING
@@ -53,6 +57,8 @@
   ; After the new files were verified, before anything is registered.
   !macro PELAGO_RETIRE_FORMER_INSTALL
     Call PelagoRetireFormerInstall
+    ; New shortcuts take this as their "Start in" folder.
+    SetOutPath $INSTDIR
     ; The shortcuts were moved to the new program. Keep them, and keep a deleted one deleted on an
     ; update, instead of making new ones.
     ${If} $pelagoFormerDir != ""
@@ -200,6 +206,7 @@
       StrCpy $pelagoOldExe "${APP_EXECUTABLE_FILENAME}"
       StrCpy $pelagoGoneExe ""
       StrCpy $pelagoGoneDir ""
+      ReadRegStr $pelagoLeftoverDir HKCU "${INSTALL_REGISTRY_KEY}" "${PELAGO_LEFTOVER_VALUE}"
 
       Call PelagoUserProgramsFolder
       Pop $R5
@@ -629,6 +636,43 @@
           DeleteRegKey HKCU "${PELAGO_FORMER_INSTALL_KEY}"
           !insertmacro PELAGO_LOG "former_registration_removed"
         ${EndIf}
+      ${EndIf}
+      Call PelagoClearLeftover
+      ClearErrors
+      Pop $R0
+    FunctionEnd
+
+    ; Something (a virus scanner, a terminal standing in it) can hold the former folder or a file in
+    ; it. Nothing leads there any more; try again now, and if need be at every later update.
+    Function PelagoClearLeftover
+      Push $R0
+      ${If} $pelagoFormerDir != ""
+      ${AndIf} $pelagoFormerDir != $INSTDIR
+        StrCpy $pelagoLeftoverDir $pelagoFormerDir
+      ${EndIf}
+      ${If} $pelagoLeftoverDir != ""
+        ReadRegStr $R0 HKCU "${PELAGO_FORMER_INSTALL_KEY}" "InstallLocation"
+        Push $R0
+        Call PelagoTrimFolder
+        Pop $R0
+        ${If} $R0 == $pelagoLeftoverDir
+        ${OrIf} $pelagoLeftoverDir == $INSTDIR
+        ${OrIf} ${FileExists} "$pelagoLeftoverDir\${PELAGO_FORMER_EXE}"
+          ; An original Orca was installed there since: not ours any more.
+          StrCpy $pelagoLeftoverDir ""
+        ${ElseIf} ${FileExists} "$pelagoLeftoverDir\*.*"
+          Push $pelagoLeftoverDir
+          Call PelagoRemoveProgramFiles
+          Pop $R0
+          SetOutPath $INSTDIR
+        ${EndIf}
+      ${EndIf}
+      ${If} $pelagoLeftoverDir != ""
+      ${AndIf} ${FileExists} "$pelagoLeftoverDir\*.*"
+        WriteRegStr HKCU "${INSTALL_REGISTRY_KEY}" "${PELAGO_LEFTOVER_VALUE}" $pelagoLeftoverDir
+        !insertmacro PELAGO_LOG "former_folder_left dir=$pelagoLeftoverDir"
+      ${Else}
+        DeleteRegValue HKCU "${INSTALL_REGISTRY_KEY}" "${PELAGO_LEFTOVER_VALUE}"
       ${EndIf}
       ClearErrors
       Pop $R0

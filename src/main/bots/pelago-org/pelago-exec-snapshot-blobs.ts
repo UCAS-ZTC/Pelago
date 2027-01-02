@@ -12,6 +12,7 @@ import { getProfileUserDataPath } from '../../orca-profiles/profile-storage-path
 import { canonicalAcrossWsl } from '../../pelago-direct/pelago-direct-path-primitives'
 import { InvalidArgumentError } from '../../runtime/rpc/core'
 import { windowsFsPath } from '../../wsl/filesystem/wsl-unc-drive-fs-path'
+import { isWholeCopy, noteWholeCopy, stampOfCopy } from './pelago-exec-snapshot-kept-copies'
 
 /** As much as an Office file may have: a deck with a few photos is over 2 MB at once, and its owner wants undo too. */
 export const BLOB_SNAPSHOT_MAX_BYTES = 100 * 1024 * 1024
@@ -142,6 +143,10 @@ async function enforceBlobStoreQuota(dir: string): Promise<void> {
     if (total <= Math.floor(BLOB_STORE_MAX_TOTAL_BYTES * 0.8)) {
       break
     }
+    // A command may have come to rely on it since the list was read.
+    if ((await lstat(item.full).catch(() => null))?.mtimeMs !== item.mtimeMs) {
+      continue
+    }
     await unlink(item.full).catch(() => undefined)
     total -= item.size
   }
@@ -167,16 +172,22 @@ async function keepBlobStoreInQuota(dir: string): Promise<void> {
 
 export async function writeContentAddressedBlob(sha256: string, bytes: Buffer): Promise<string> {
   const dir = rollbackBlobsDir()
-  await mkdir(dir, { recursive: true, mode: 0o700 })
   const dest = join(dir, `${sha256}.blob`)
+  if (await isWholeCopy(dest)) {
+    return sha256
+  }
+  await mkdir(dir, { recursive: true, mode: 0o700 })
+  const stamp = await stampOfCopy(dest)
   const existing = await readRegularFileBytesSafe(dest, BLOB_SNAPSHOT_MAX_BYTES).catch(() => null)
   if (existing && existing.kind === 'ok' && existing.sha256 === sha256) {
+    await noteWholeCopy(dest, stamp)
     return sha256
   }
   if (existing !== null) {
     await unlink(windowsFsPath(dest)).catch(() => undefined)
   }
   await writeExclusiveSecureFile(dest, bytes)
+  await noteWholeCopy(dest, await stampOfCopy(dest))
   void keepBlobStoreInQuota(dir).catch(() => undefined)
   return sha256
 }
