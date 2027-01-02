@@ -1,6 +1,12 @@
 // Unit tests proving small-window (8K/16K/32K) Tier 1 protection for SOUL, MEMORY, Shared Instructions & Org/Department Charter.
+import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { resolveStandingInstructionsMaxBytes } from './pelago-direct-context-budget'
+import {
+  COMPANY_SKILL_SEARCH,
+  COMPANY_SKILLS_HEADING,
+  formatDirectSkillsSection
+} from './pelago-direct-skills-scan'
 import { compactStandingInstructionsByPriority } from './pelago-direct-standing-budget'
 
 function buildRealisticStandingInstructions(): string {
@@ -96,5 +102,52 @@ describe('pelago-direct-standing-budget small-window Tier 1 persona & charter pr
     expect(compacted).not.toContain('RULES_DROP')
     // Angle fence opened in SOUL.md MUST be closed cleanly even after truncation.
     expect((compacted.match(/^<<<$/gm) ?? []).length).toBe((compacted.match(/^>>>$/gm) ?? []).length)
+  })
+})
+
+describe('skills in a small window', () => {
+  const skills = (count: number) =>
+    formatDirectSkillsSection([
+      {
+        heading: COMPANY_SKILLS_HEADING,
+        search: COMPANY_SKILL_SEARCH,
+        skills: Array.from({ length: count }, (_, n) => ({
+          name: `Skill ${n}`,
+          description: `What it does \u2192 in words ${'d'.repeat(300)}`,
+          skillFile: join('shared', 'skills', `skill-${n}`, 'SKILL.md')
+        }))
+      }
+    ])!
+  const withSkills = (count: number, maxBytes: number): string => {
+    const text = compactStandingInstructionsByPriority(
+      `## Employee Persona (SOUL.md)\n${'SOUL '.repeat(4_000)}\n\n${skills(count)}`,
+      maxBytes
+    )
+    expect(Buffer.byteLength(text, 'utf8')).toBeLessThanOrEqual(maxBytes)
+    return text
+  }
+
+  it('are all named with the way to read them, however long the rest is', () => {
+    // 12 KB: what a model of unknown window gets. 40 skills are by name already.
+    for (const count of [25, 40]) {
+      const text = withSkills(count, resolveStandingInstructionsMaxBytes(32_768)!)
+      for (let n = 0; n < count; n += 1) {
+        expect(text).toMatch(new RegExp(`skill-${n}\\b`))
+      }
+      expect(text).toContain(join('shared', 'skills', '<name>', 'SKILL.md'))
+      expect(text).toContain('SOUL SOUL')
+    }
+  })
+
+  it('say how many are left out and what finds them where even the names are too many', () => {
+    expect(withSkills(300, 3 * 1024)).toMatch(/, and \d+ more: `shared_memory_read`.* finds them/)
+  })
+
+  it('keep their descriptions where there is room', () => {
+    const text = compactStandingInstructionsByPriority(
+      `## Employee Persona (SOUL.md)\nSOUL\n\n${skills(3)}\n\n## Rules & Guidelines\n${'r'.repeat(20_000)}`,
+      12 * 1024
+    )
+    expect(text).toContain('- Skill 0: What it does')
   })
 })

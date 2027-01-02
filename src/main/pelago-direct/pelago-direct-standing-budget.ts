@@ -1,5 +1,6 @@
 // Priority-preserving, fence-safe standing instructions trimmer so 8K/16K/32K models never lose SOUL, MEMORY, Charter, or Deliverables.
 import { clampUtf8TextPrefix } from '../../shared/text/utf8-byte-limits'
+import { skillsSectionByName } from './pelago-direct-skills-scan'
 
 type StandingSection = {
   index: number
@@ -143,6 +144,17 @@ export function compactStandingInstructionsByPriority(raw: string, maxBytes: num
   const kept = new Map<number, string>()
   let remaining = maxBytes
 
+  // Skills come first, by name only and with at most a quarter of the room: an employee that does not know of a skill
+  // cannot read it, and no other section says so. They get their descriptions back when everything else fits too.
+  const skills = sections.flatMap((section) => {
+    const byName = skillsSectionByName(section.body, Math.floor(maxBytes / 4))
+    return byName ? [{ ...section, byName }] : []
+  })[0]
+  if (skills) {
+    kept.set(skills.index, skills.byName)
+    remaining -= Buffer.byteLength(skills.byName, 'utf8') + 2
+  }
+
   // Share Tier 1 budget fairly when multiple Tier 1 sections (e.g. SOUL.md + MEMORY.md) together exceed `maxBytes`.
   const tier1 = orderedByPriority.filter((s) => s.priority === 1)
   const tier1Total = tier1.reduce((sum, s) => sum + Buffer.byteLength(s.body, 'utf8') + 2, 0)
@@ -181,6 +193,10 @@ export function compactStandingInstructionsByPriority(raw: string, maxBytes: num
       kept.set(sec.index, trimmedSec)
       remaining -= Buffer.byteLength(trimmedSec, 'utf8') + 2
     }
+  }
+
+  if (skills && Buffer.byteLength(skills.body, 'utf8') <= remaining + Buffer.byteLength(skills.byName, 'utf8')) {
+    kept.set(skills.index, skills.body)
   }
 
   if (kept.size === 0 && orderedByPriority[0]) {

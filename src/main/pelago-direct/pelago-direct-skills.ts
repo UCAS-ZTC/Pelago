@@ -23,7 +23,10 @@ import {
 } from '../native-chat/native-chat-skill-roots'
 import { assertNoSymlinkBetween } from './pelago-direct-path-sandbox'
 import {
+  COMPANY_SKILL_SEARCH,
+  COMPANY_SKILLS_HEADING,
   formatDirectSkillsSection,
+  MEANT_FOR_YOU_HEADING,
   resolveSafeContainedSubdir,
   scanContainedSkillsDir,
   type DirectDiscoveredSkill
@@ -77,8 +80,6 @@ async function collectVerifiedLinkedSkillDirs(
   }
   return [...dirs]
 }
-
-const COMPANY_SKILL_SEARCH = '`shared_memory_read` (`scope: "company"`, `query`)'
 
 const ENGINEERING_SKILL_SUBDIRS = [join('.agents', 'skills'), join('.claude', 'skills')] as const
 
@@ -243,11 +244,11 @@ export async function discoverPelagoDirectSkills(input: {
       skills: ownSkills,
       isOwn: true
     },
-    { heading: '### Company Skills Meant for You', skills: sharedSkills.near, isOwn: true },
+    { heading: MEANT_FOR_YOU_HEADING, skills: sharedSkills.near, isOwn: true, search: COMPANY_SKILL_SEARCH },
     {
-      heading: '### Shared Company Skills',
+      heading: COMPANY_SKILLS_HEADING,
       skills: sharedSkills.company,
-      ...(input.initialBot ? { lookUp: `${COMPANY_SKILL_SEARCH} tells what it does` } : {})
+      ...(input.initialBot ? { search: COMPANY_SKILL_SEARCH } : {})
     },
     { heading: '### User Global Skills', skills: globalSkills }
   ])
