@@ -20,6 +20,7 @@ import {
   type MatterRequestAsker
 } from '../bots/pelago-org/pelago-matter-request-ask'
 import { companyOf } from '../bots/pelago-org/pelago-delegation-question-runtime-deps'
+import { filesMadeTogetherNote } from '../bots/pelago-org/pelago-files-made-together'
 import { readRuntimeOwnerOrderWords } from '../bots/owner-named-places/owner-order-words'
 import type { OrcaRuntimeService } from '../runtime/orca-runtime'
 import {
@@ -54,6 +55,13 @@ export type PelagoDirectExtraCollabServices = {
     caller: PelagoDirectCollabCaller,
     input: { question: string; options?: readonly string[]; signal?: AbortSignal }
   ) => Promise<BuiltInEmployeeQuestionOutcome>
+  /** After a change: the files made together with this one that were not changed in this turn; null for none. */
+  filesMadeTogether?: (input: {
+    botId: string
+    sessionId: string
+    turnId: string
+    path: string
+  }) => Promise<string | null>
   /** What the company has written down on the words of a search that found nothing in the files; null for nothing. */
   notesOnSearch?: (
     caller: PelagoDirectCollabCaller,
@@ -114,6 +122,7 @@ export function createPelagoDirectExtraCollabServices(
         ...(input.options ? { options: input.options } : {}),
         ...(input.signal ? { signal: input.signal } : {})
       }),
+    filesMadeTogether: (input) => filesMadeTogetherNote(runtime.pelagoOrg, input),
     notesOnSearch: async (caller, input) =>
       notesOnSearch(
         { bot: await requireVerifiedOwnerBot(runtime, caller), ...(await companyOf(runtime)) },
