@@ -2,6 +2,7 @@
 // Earlier work/recovered errors fold behind that answer, while failed turns end visibly on their error.
 // Failed hooks never fail the turn: those that end it stay visible below the answer, earlier ones fold as work.
 
+import { nativeChatMendedAttemptCounts } from '../../tools/native-chat-mended-attempts'
 import { nativeChatReportBeforeMarker } from '../turns/native-chat-quiet-turns'
 import type { NativeChatTurnFoldRow } from './native-chat-turn-fold-row'
 
@@ -14,7 +15,7 @@ export type NativeChatTurnFold = {
   foldedToolRows: ReadonlySet<number>
   /** Offer disclosure only for turns that actually hide rows or inline tool calls. */
   foldableTurnKeys: ReadonlySet<string>
-  /** Failed tool call count currently hidden inside each collapsed turn. */
+  /** Failed tool calls that no later call of the turn made good, currently hidden inside each collapsed turn. */
   foldedFailedToolCounts: ReadonlyMap<string, number>
 }
 
@@ -160,6 +161,32 @@ export function nativeChatTurnAnswerRows(
   return answers
 }
 
+/** Failed calls per row that the same turn did not make good later. */
+function unmendedFailures(
+  rows: readonly NativeChatTurnFoldRow[],
+  settledTurnKeys: ReadonlySet<string>
+): (index: number) => number {
+  const withTools = new Map<string, number[]>()
+  for (const [index, { turnKey, toolAttempts }] of rows.entries()) {
+    if (turnKey !== undefined && toolAttempts && settledTurnKeys.has(turnKey)) {
+      const indices = withTools.get(turnKey)
+      if (indices) {
+        indices.push(index)
+      } else {
+        withTools.set(turnKey, [index])
+      }
+    }
+  }
+  const mended = new Map<number, number>()
+  for (const indices of withTools.values()) {
+    if (indices.some((index) => rows[index]!.failedToolCount > 0)) {
+      const counts = nativeChatMendedAttemptCounts(indices.map((index) => rows[index]!.toolAttempts!))
+      indices.forEach((index, at) => mended.set(index, counts[at]!))
+    }
+  }
+  return (index) => Math.max(0, rows[index]!.failedToolCount - (mended.get(index) ?? 0))
+}
+
 /** Fold settled, unexpanded turns when they gain a duration/status row. Running turns stay open; newly settled turns start collapsed without separate disclosure cleanup. */
 export function nativeChatTurnFold({
   rows,
@@ -181,6 +208,7 @@ export function nativeChatTurnFold({
   const foldedToolRows = new Set<number>()
   const foldableTurnKeys = new Set<string>()
   const foldedFailedToolCounts = new Map<string, number>()
+  const failuresOf = unmendedFailures(rows, settledTurnKeys)
   const addFailedTools = (turnKey: string, count: number): void => {
     if (count > 0) {
       foldedFailedToolCounts.set(turnKey, (foldedFailedToolCounts.get(turnKey) ?? 0) + count)
@@ -204,7 +232,7 @@ export function nativeChatTurnFold({
         foldableTurnKeys.add(turnKey)
         if (!expandedTurnKeys.has(turnKey)) {
           foldedToolRows.add(index)
-          addFailedTools(turnKey, row.failedToolCount)
+          addFailedTools(turnKey, failuresOf(index))
         }
       }
       continue
@@ -216,7 +244,7 @@ export function nativeChatTurnFold({
     foldableTurnKeys.add(turnKey)
     if (!expandedTurnKeys.has(turnKey)) {
       foldedRows.add(index)
-      addFailedTools(turnKey, row.failedToolCount)
+      addFailedTools(turnKey, failuresOf(index))
     }
   }
   return { foldedRows, foldedToolRows, foldableTurnKeys, foldedFailedToolCounts }
