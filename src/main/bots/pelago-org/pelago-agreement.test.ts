@@ -7,6 +7,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 import type { Bot } from '../../../shared/bot-types'
 import type { PelagoDelegationRecord, PelagoDelegationStatus } from '../../../shared/ztc-bots/pelago-delegation-contract'
 import { DELEGATION_UPDATE_SOURCE, pelagoWorkNotice, pelagoWorkNoticeText } from '../../../shared/ztc-bots/pelago-work-notice'
+import { executeDirectDelegationQuestionTool } from '../../pelago-direct/pelago-direct-collab-question-ops'
 import SyncDatabase from '../../sqlite/sync-database'
 import { agreementsAbout } from './pelago-agreement-list'
 import type { ChatTurnState } from './pelago-delegation-chat-turn'
@@ -475,6 +476,22 @@ describe('before a result goes out', () => {
     expect(c.withdrawn).toContain(`${chat} change:${poster.delegationId}`)
     await c.report(PRESS, poster, '海报 60 人版。')
     expect(c.store().readPartVersion(poster.delegationId)).toMatchObject({ madeFrom: 1, check: null })
+  })
+})
+
+describe('the tool', () => {
+  it('passes what holds now on as a change for everybody, and refuses a book instead of cutting it', async () => {
+    const taken: unknown[] = []
+    const call = (args: Record<string, unknown>) =>
+      executeDirectDelegationQuestionTool('delegation_progress', args, {} as never, {
+        recordDelegationProgress: async (_caller: unknown, input: unknown) => {
+          taken.push(input)
+          return {}
+        }
+      } as never)
+    await call({ note: '60 人，不是 40 人。', agreement: FIRST })
+    expect(taken).toEqual([{ note: '60 人，不是 40 人。', tellsEveryone: true, agreement: FIRST }])
+    await expect(call({ note: '改。', agreement: 'x'.repeat(20_001) })).rejects.toThrow(/exceeds maximum length/)
   })
 })
 

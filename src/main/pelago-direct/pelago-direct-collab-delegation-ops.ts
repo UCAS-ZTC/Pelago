@@ -4,6 +4,7 @@ import type { Bot } from '../../shared/bot-types'
 import { delegationReportCorrection, delegationReportReplacement, delegationReportVersion } from '../../shared/ztc-bots/pelago-delegation-correction'
 import { parseDelegationDeliverables } from '../bots/pelago-org/pelago-delegation-deliverables'
 import { enrichDelegationsWithLiveProgress } from '../bots/pelago-org/pelago-delegation-live-progress'
+import { agreementsAbout } from '../bots/pelago-org/pelago-agreement-list'
 import { tasksVisibleTo } from '../bots/pelago-org/pelago-delegation-order'
 import { enrichDelegationReportResult } from '../bots/pelago-org/pelago-delegation-report-enrichment'
 import { formatSkippedSharedFilesNote } from '../bots/pelago-org/pelago-handed-file-carry'
@@ -230,8 +231,10 @@ export async function listCollabDelegations(
     const rem = mins % 60
     return rem > 0 ? `${hours}h ${rem}m` : `${hours}h`
   }
+  const matters = await agreementsAbout(() => runtime.pelagoOrg.store(), scoped)
   return {
     count: enriched.length,
+    ...(matters.agreements.length > 0 ? { agreements: matters.agreements.map((one) => ({ ...one, text: scrub(one.text) })) } : {}),
     delegations: enriched.map((d) => {
       const deliv = parseDelegationDeliverables(d.resultJson)
       const safeCodes = deliv.codeDeliveries.map((cd) => ({
@@ -249,6 +252,7 @@ export async function listCollabDelegations(
         parentDelegationId: d.parentDelegationId,
         title: scrub(d.title),
         status: d.status,
+        ...(matters.unconfirmed.has(d.delegationId) ? { madeBeforeLastChange: true } : {}),
         ...(delegationReportCorrection(d) ? { correctedReport: true } : {}),
         ...(delegationReportReplacement(d) ? { reportVersion: delegationReportVersion(d) } : {}),
         assigneeBotId: d.assigneeBotId,

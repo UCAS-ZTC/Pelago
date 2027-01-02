@@ -6,7 +6,9 @@ import { handleBotDelegationAccept } from './pelago-delegation-batch-format'
 import { PELAGO_DELEGATION_QUESTION_HANDLERS } from './pelago-delegation-questions-cli'
 import { parseReportChecksFlags } from './pelago-report-checks-flag'
 import {
+  formatCliAgreement,
   formatCliDelegationListRow,
+  type ListedAgreement,
   formatCliSkippedSharedFilesSuffix,
   parseDispatchSharedFilesFlag
 } from './pelago-delegation-shared-files-cli'
@@ -258,7 +260,7 @@ export const PELAGO_DELEGATION_HANDLERS: Record<string, CommandHandler> = {
     const botId = botSelector ? (await findBot(client, botSelector)).id : undefined
     const batchId = getOptionalStringFlag(flags, 'batch')?.trim()
     const activeOnly = getBooleanFlag(flags, 'active') || undefined
-    const res = await callBots<{ delegations: PelagoDelegationRecord[] }>(
+    const res = await callBots<{ delegations: PelagoDelegationRecord[]; agreements?: ListedAgreement[] }>(
       client,
       'bots.delegation.list',
       {
@@ -268,10 +270,10 @@ export const PELAGO_DELEGATION_HANDLERS: Record<string, CommandHandler> = {
         ...pelagoCliBotCaller()
       }
     )
-    printResult(res, json, ({ delegations }) =>
+    printResult(res, json, ({ delegations, agreements = [] }) =>
       delegations.length === 0
         ? 'No delegations recorded.'
-        : delegations.map(formatCliDelegationListRow).join('\n')
+        : [...delegations.map(formatCliDelegationListRow), ...agreements.map(formatCliAgreement)].join('\n')
     )
   },
 

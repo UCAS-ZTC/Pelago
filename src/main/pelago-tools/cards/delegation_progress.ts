@@ -6,24 +6,29 @@ export const DELEGATION_PROGRESS_CARD = {
   group: 'collab' as const,
   model: {
     description:
-      'Pass on a change with `tells_everyone: true`: others on this order, or you in another chat, must now do something differently. Each of them stops work to read it, so never use it to confirm, to say how far you are, or to repeat the order. Without `tells_everyone` the note wakes nobody, and is rarely needed: Pelago shows your progress by itself.',
+      'Pass on a change with `tells_everyone: true`: others on this order, or you in another chat, must now do something differently. Each stops work to read it, so never use it to confirm, report or repeat. Without it the note wakes nobody; Pelago shows your progress by itself.',
     compactDescription: null,
     inputSchema: {
       type: 'object',
       properties: {
         note: {
           type: 'string',
-          description: 'One plain sentence on what you do now (<= 280 chars). With `tells_everyone`: who has to do what differently now, and why.'
+          description: 'What you do now, in a sentence (<= 280 chars). With `tells_everyone`: who must do what differently now, and why.'
         },
         delegation_id: {
           type: 'string',
           description:
-            'Optional (`D-...`); defaults to your active task. Any task of the order will do.'
+            '`D-...`, any task of the order; defaults to your active one.'
         },
         tells_everyone: {
           type: 'boolean',
           description:
-            "True only when somebody has to do something differently now: everybody at work on the order gets it at once, your own other chats too. What the owner said in this turn goes along word for word, so don't retell it."
+            "Reaches everybody at work on the order, your other chats too, with the owner's words of this turn; don't retell those."
+        },
+        agreement: {
+          type: 'string',
+          description:
+            'If you are responsible for the matter: what holds now, whole and short. Replaces earlier changes; who handed in already is asked whether it touches them.'
         }
       },
       required: ['note']

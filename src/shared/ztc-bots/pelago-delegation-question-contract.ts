@@ -106,6 +106,8 @@ export const PELAGO_DELEGATION_QUESTION_MAX_OPTIONS = 6
 export const PELAGO_DELEGATION_PROGRESS_NOTE_MAX_CHARS = 280
 /** With `tellsEveryone` the note is a change of the order, not a line about progress. */
 export const PELAGO_ORDER_CHANGE_NOTE_MAX_CHARS = 8_000
+/** What holds now on a matter. Only against a pasted book: a longer one is refused, never cut. */
+export const PELAGO_AGREEMENT_MAX_CHARS = 20_000
 
 export const PelagoDelegationAskParams = lazyZodSchema(() =>
   z.strictObject({
@@ -133,10 +135,11 @@ export const PelagoDelegationProgressParams = lazyZodSchema(() =>
     delegationId: z.string().trim().min(1).max(64).optional(),
     note: z.string().trim().min(1).max(PELAGO_ORDER_CHANGE_NOTE_MAX_CHARS),
     tellsEveryone: z.boolean().optional(),
+    agreement: z.string().trim().min(1).max(PELAGO_AGREEMENT_MAX_CHARS).optional(),
     ...pelagoBotCallerFields()
   }).refine(
-    ({ note, tellsEveryone }) =>
-      tellsEveryone === true || note.length <= PELAGO_DELEGATION_PROGRESS_NOTE_MAX_CHARS,
+    ({ note, tellsEveryone, agreement }) =>
+      tellsEveryone === true || agreement !== undefined || note.length <= PELAGO_DELEGATION_PROGRESS_NOTE_MAX_CHARS,
     `A progress note has at most ${PELAGO_DELEGATION_PROGRESS_NOTE_MAX_CHARS} characters.`
   )
 )
