@@ -452,9 +452,6 @@
         "empty": "Create at least one employee first. Then arrange departments and reporting lines here.",
         "autoFollowManager": "Auto (→ {{name}})"
       },
-      "edit": {
-        "desc": "Set this employee's title, team and what they may do. Only you can change this."
-      },
       "approvalAlert": {
         "chatTitleOne": "An employee is waiting for you in chat",
         "chatTitleMany": "{{total}} chats are waiting for you",
@@ -8861,7 +8858,8 @@
       "computer": "Computer they work on",
       "soul": "Personality and working style",
       "noHome": "Can’t open {{name}}’s personality and memory here. They stay in their folder at {{path}}.",
-      "scheduledTasks": "Scheduled tasks"
+      "scheduledTasks": "Scheduled tasks",
+      "departmentName": "Department name (optional)"
     },
     "approvalRules": {
       "method": "Approval method",

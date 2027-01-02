@@ -109,8 +109,7 @@ async function expectLanding({ tab, subpage, part }: Landing): Promise<void> {
     expect(screen.queryByRole('region')).toBeNull()
   }
   if (part) {
-    expect(screen.getAllByRole('heading', { level: 3 }).map((entry) => entry.textContent)).toContain(part)
-    expect(intoView.some((entry) => entry.querySelector('h3')?.textContent === part)).toBe(true)
+    expect(intoView.map((entry) => entry.textContent).join()).toContain(part)
   }
 }
 

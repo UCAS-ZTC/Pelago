@@ -3,7 +3,10 @@ import { useCallback, useState } from 'react'
 import { useResetOtherBotConnectorPage } from '@/components/bots/bot-connector-page'
 import { openBotAutomations } from '@/components/bots/bot-automation-open'
 import { updateBotReporting } from '@/components/bots/bot-update-reporting'
-import { SettingsControlsOffContext } from '@/components/bots/settings-view/BotSettingsRows'
+import {
+  SettingsControlsOffContext,
+  SettingsFlatContext
+} from '@/components/bots/settings-view/BotSettingsRows'
 import { BotSettingsSubpage } from '@/components/bots/settings-view/BotSettingsSubpage'
 import { BotSettingsLeaveGuardContext } from '@/components/bots/settings-view/bot-settings-leave-guard'
 import {
@@ -328,7 +331,9 @@ export function EmployeeSettings({
                     <div
                       className={cn('flex min-w-0 flex-col gap-6', offline ? 'opacity-60' : null)}
                     >
-                      {tabBody(entry)}
+                      <SettingsFlatContext.Provider value={true}>
+                        {tabBody(entry)}
+                      </SettingsFlatContext.Provider>
                     </div>
                   </TabsContent>
                 ))}

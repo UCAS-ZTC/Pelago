@@ -3173,15 +3173,9 @@
         "autoFollowManager": "自動（→ {{name}}）"
       },
       "edit": {
-        "button": "頭銜與權限",
-        "title": "組織資料與權限 · {{name}}",
-        "desc": "設定這位員工的頭銜、部門和權限。只有你能改。",
         "titleLabel": "頭銜（選填）",
         "titlePlaceholder": "例如：成長負責人 / 前端架構",
-        "departmentLabel": "部門（選填）",
         "departmentPlaceholder": "例如：研發部 / 維運組",
-        "authorityTitle": "這位員工可以做什麼",
-        "authorityDesc": "預設由角色決定。用開關可以單獨給這位員工放開或收緊。",
         "authManageSharedHub": "修改所有員工共用的內容（指令、預設設定、記憶）",
         "authManageEventRules": "修改「事件聯動」裡的規則",
         "authManageSubordinates": "設定下級員工並給他們分配任務",
@@ -12470,7 +12464,8 @@
       "computer": "執行電腦",
       "soul": "性格與做事方式",
       "noHome": "無法在此開啟 {{name}} 的性格與記憶。它們保存在其資料夾 {{path}} 中。",
-      "scheduledTasks": "定時任務"
+      "scheduledTasks": "定時任務",
+      "departmentName": "部門名稱（選填）"
     },
     "approvalRules": {
       "method": "審批方式",

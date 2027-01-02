@@ -12,6 +12,8 @@ export type EmployeeProfile = {
   level: string
   title: string
   departmentId: string | null
+  /** What their department is called while they are in none of the company's. */
+  department: string
   managerBotId: string | null
 }
 
@@ -59,6 +61,7 @@ export function savedEmployeeProfile(bot: Pick<Bot, 'name' | 'org'>): EmployeePr
     level: org.level ?? '',
     title: org.title ?? '',
     departmentId: org.departmentId,
+    department: org.department ?? '',
     managerBotId: org.managerBotId
   }
 }
@@ -85,6 +88,12 @@ export function changedEmployeeProfile(
   if ((draft.role ?? saved.role) !== 'chief') {
     if (draft.departmentId !== undefined && draft.departmentId !== saved.departmentId) {
       changed.departmentId = draft.departmentId
+    } else if (
+      saved.departmentId === null &&
+      draft.department !== undefined &&
+      draft.department.trim() !== saved.department
+    ) {
+      changed.department = draft.department
     }
     if (draft.managerBotId !== undefined && draft.managerBotId !== saved.managerBotId) {
       changed.managerBotId = draft.managerBotId

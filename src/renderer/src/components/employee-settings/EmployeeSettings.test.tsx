@@ -171,6 +171,19 @@ describe('what a tab saves', () => {
     expect(screen.queryByRole('alert')).toBeNull()
   })
 
+  it('keeps a name for the department of somebody who is in none of the company', async () => {
+    await openDrawer('he')
+    expect(screen.queryByRole('textbox', { name: 'Department name (optional)' })).toBeNull()
+    act(() => host.writeElsewhere('he', { org: { role: 'member', departmentId: null } }))
+    await waitFor(() => expect(field('Department name (optional)').disabled).toBe(false))
+    type('Department name (optional)', ' Front desk ')
+    await save()
+    expect(host.writes).toEqual([
+      { method: 'bots.org.assign', params: { botId: 'he', department: 'Front desk' } }
+    ])
+    expect(host.bot('he').org?.department).toBe('Front desk')
+  })
+
   it('does not send an empty name', async () => {
     await openDrawer('he')
     type('Name', '  ')
@@ -219,6 +232,11 @@ describe('what a tab saves', () => {
     await openDrawer('he')
     fireEvent.click(screen.getByRole('switch', { name: 'Task complete' }))
     await waitFor(() => expect(host.bot('he').notifications.taskComplete).toBe(false))
+    pick(/^Permissions/)
+    fireEvent.click(screen.getByRole('combobox', { name: 'Operation permission' }))
+    fireEvent.click(await screen.findByRole('option', { name: 'Same as chats' }))
+    await waitFor(() => expect(host.bot('he').permissionMode ?? null).toBeNull())
+    expect(screen.queryByRole('button', { name: 'Save' })).toBeNull()
     for (const name of [/^Runtime/, /^Tools & skills/, /^Memory/, /^Schedule/]) {
       pick(name)
       expect(document.querySelector('[data-slot="employee-settings-footer"]')).toBeNull()

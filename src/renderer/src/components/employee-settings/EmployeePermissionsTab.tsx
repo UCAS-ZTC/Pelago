@@ -1,23 +1,19 @@
 // Permissions: what the employee may do in the company, who may ask them, how far their work goes without asking, and
 // what was granted for good.
 import { useContext } from 'react'
-import { Users } from 'lucide-react'
+import { ChevronRight } from 'lucide-react'
 import { ACCOUNT_CONNECTORS } from '@/components/bots/bot-connectors'
 import { whoCanAskValue } from '@/components/bots/bot-settings-row-states'
 import { pairedServerAsksOn } from '@/components/bots/paired-server-asks-on'
-import {
-  SettingsControlsOffContext,
-  SettingsInsetGroup,
-  SettingsInsetRow
-} from '@/components/bots/settings-view/BotSettingsRows'
+import { SettingsControlsOffContext } from '@/components/bots/settings-view/BotSettingsRows'
 import type { EmployeeSettingsSubpage } from '@/components/bots/settings-view/bot-settings-place'
 import { PelagoEmployeeStandingLink } from '@/components/pelago-org/PelagoEmployeeStandingLink'
-import { BotPermissionSettings } from '@/components/settings/bots/BotGeneralSettings'
 import { useTranslate } from '@/i18n/use-translate'
 import { useAccessRequests } from '@/lib/bot-access-requests'
 import { botMembersFrom, type Bot } from '../../../../shared/bot-types'
 import { LOCAL_EXECUTION_HOST_ID } from '../../../../shared/execution-host/execution-host'
 import type { BotUpdateParams } from '../../../../shared/rpc-contract/bots-params'
+import { EmployeeOperationPermission } from './EmployeeOperationPermission'
 import {
   EmployeeSettingsErrors,
   EmployeeSettingsPart,
@@ -79,27 +75,22 @@ export function EmployeePermissionsTab({
           </p>
         ) : null}
       </EmployeeSettingsPart>
-      {showWhoCanAsk ? (
-        <EmployeeSettingsPart separated>
-          <SettingsInsetGroup>
-            <SettingsInsetRow
-              icon={<Users />}
-              title={t('bots.settingsView.whoCanAsk', 'Who can ask')}
-              value={whoCanAsk}
-              page="who-can-ask"
-              onOpen={() => open('who-can-ask')}
-            />
-          </SettingsInsetGroup>
-        </EmployeeSettingsPart>
-      ) : null}
-      <EmployeeSettingsPart
-        title={t('pelago.employeeSettings.operationPermission', 'Operation permission')}
-        section="permissions"
-        separated
-      >
-        <fieldset disabled={controlsOff} className="min-w-0">
-          <BotPermissionSettings bot={bot} update={update} />
-        </fieldset>
+      <EmployeeSettingsPart section="permissions" separated className="gap-4">
+        {showWhoCanAsk ? (
+          <button
+            type="button"
+            data-settings-page="who-can-ask"
+            onClick={() => open('who-can-ask')}
+            className="flex min-h-9 w-full min-w-0 items-center justify-between gap-3 rounded-sm text-left text-sm font-medium text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            {t('bots.settingsView.whoCanAsk', 'Who can ask')}
+            <span className="flex min-w-0 items-center gap-1.5 text-[13px] font-normal text-muted-foreground">
+              <span className="truncate">{whoCanAsk}</span>
+              <ChevronRight className="size-3.5 shrink-0" aria-hidden />
+            </span>
+          </button>
+        ) : null}
+        <EmployeeOperationPermission bot={bot} disabled={controlsOff} update={update} />
       </EmployeeSettingsPart>
       <PelagoEmployeeStandingLink
         botId={bot.id}

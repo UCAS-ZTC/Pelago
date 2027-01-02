@@ -8,7 +8,7 @@ import {
 import type { PelagoDepartmentRecord } from '../../../../shared/ztc-bots/pelago-department-schema'
 import type { EmployeeProfile, EmployeeProfileDraft } from './employee-settings-drafts'
 
-type OrgChanges = Omit<Parameters<typeof assignPelagoBotOrg>[0], 'botId' | 'authority' | 'department'>
+type OrgChanges = Omit<Parameters<typeof assignPelagoBotOrg>[0], 'botId' | 'authority'>
 
 /**
  * The organization part of the changed Profile fields; null when only the name changed. `managerBotId` is the reporting
@@ -22,7 +22,8 @@ export function employeeOrgChanges(
   const changes: OrgChanges = {
     ...(changed.role === undefined ? {} : { role: changed.role }),
     ...(changed.title === undefined ? {} : { title: changed.title.trim() || null }),
-    ...(changed.level === undefined ? {} : { level: changed.level.trim() || null })
+    ...(changed.level === undefined ? {} : { level: changed.level.trim() || null }),
+    ...(changed.department === undefined ? {} : { department: changed.department.trim() || null })
   }
   if (changed.role === 'chief') {
     return { ...changes, departmentId: null, managerBotId: null, demoteExistingChief: true }

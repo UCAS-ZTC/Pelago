@@ -24,6 +24,7 @@ type AssignParams = {
   role?: PelagoOrgRole
   title?: string | null
   level?: string | null
+  department?: string | null
   departmentId?: string | null
   managerBotId?: string | null
   authority?: PelagoBotAuthority | null
@@ -98,14 +99,18 @@ export function startEmployeeHost(company: {
     }
     return bot
   }
-  const write = (id: string, change: Partial<Bot>): Bot => {
-    const next = { ...find(id), ...change }
-    bots = bots.map((entry) => (entry.id === id ? next : entry))
+  const keep = (next: Bot): Bot => {
+    bots = bots.map((entry) => (entry.id === next.id ? next : entry))
     return next
   }
+  const write = (id: string, change: Partial<Bot>): Bot => keep({ ...find(id), ...change })
   const assign = (params: AssignParams): { bot: Bot } => {
     const target = find(params.botId)
-    const org = buildBotOrgRecord(normalizeBotOrg(target), params)
+    const department =
+      params.departmentId === undefined
+        ? params.department
+        : (departments.find((entry) => entry.deptId === params.departmentId)?.name ?? null)
+    const org = buildBotOrgRecord(normalizeBotOrg(target), { ...params, department })
     const check = validateBotOrgAssignment(bots, target.id, org, departments)
     if (!check.ok) {
       throw new HostRefusal({ code: 'invalid_argument', message: check.message })
@@ -125,7 +130,7 @@ export function startEmployeeHost(company: {
         return { bots }
       case 'bots.update': {
         const { botId, updates } = params as BotUpdateParams
-        return { bot: write(botId, applyBotUpdates(find(botId), updates)) }
+        return { bot: keep(applyBotUpdates(find(botId), updates)) }
       }
       case 'bots.delete':
         bots = bots.filter((entry) => entry.id !== (params as { botId: string }).botId)

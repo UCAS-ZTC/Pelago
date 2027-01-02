@@ -149,7 +149,6 @@ describe('Domain B Org Chart, List View, Accent Labels & Employee Inspector fixe
         tree={tree}
         departments={depts}
         orgTerminology={{ preset: 'pragmatic' }}
-        policy="balanced"
         onChanged={vi.fn(async () => undefined)}
       />
     )

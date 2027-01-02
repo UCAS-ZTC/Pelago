@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 // The drawer beside the Organization page: the chart stays usable and shows whose settings are open, and the page's
 // layout stays what it was before it made room.
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { openBotSettings } from '@/components/bots/bot-settings-open'
 import { ConfirmationDialogProvider } from '@/components/dismiss/confirmation/confirmation-dialog'
@@ -13,6 +13,7 @@ import {
 import { setEmployeeDrafts } from '@/components/employee-settings/employee-settings-drafts'
 import { PelagoOrgPanel } from '@/components/pelago-org/PelagoOrgPanel'
 import { usePelagoOrgState } from '@/components/pelago-org/pelago-org-client'
+import { ORG_PANEL_STATE_STORAGE_KEY } from '@/components/pelago-org/pelago-org-panel-state'
 import { resetPelagoOrgStateForTests } from '@/components/pelago-org/use-pelago-org-state'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import { useHostBots } from '@/lib/bot-catalog'
@@ -32,7 +33,11 @@ beforeEach(() => {
   startEmployeeHost({
     bots: [
       testEmployee('zhou', 'Zhou Ning', { role: 'chief' }),
-      testEmployee('lin', 'Lin Xia', { role: 'lead', departmentId: 'market' }),
+      testEmployee('lin', 'Lin Xia', {
+        role: 'lead',
+        departmentId: 'market',
+        authority: { contactOwner: true }
+      }),
       testEmployee('he', 'He Xiaoman', { role: 'member', departmentId: 'market' })
     ],
     departments: [testDepartment('market', 'Marketing', 'lin')]
@@ -51,6 +56,7 @@ afterEach(() => {
   cleanup()
   setEmployeeDrafts({ id: 'he', hostId: 'local' }, { profile: {}, rights: {} })
   resetPelagoOrgStateForTests()
+  window.localStorage.removeItem(ORG_PANEL_STATE_STORAGE_KEY)
   window.matchMedia = realMatchMedia
 })
 
@@ -70,7 +76,7 @@ function Organization(): React.JSX.Element {
   )
 }
 
-async function showPage(): Promise<void> {
+async function showPage(ready = (): HTMLElement | null => person('he')): Promise<void> {
   render(
     <TooltipProvider>
       <ConfirmationDialogProvider>
@@ -79,11 +85,13 @@ async function showPage(): Promise<void> {
       </ConfirmationDialogProvider>
     </TooltipProvider>
   )
-  await waitFor(() => expect(person('he')).toBeTruthy())
+  await waitFor(() => expect(ready()).toBeTruthy())
 }
 
 const person = (id: string): HTMLElement | null =>
   document.querySelector(`[data-pelago-org-bot-node="${id}"]`)
+const row = (id: string): HTMLElement | null =>
+  document.querySelector(`[data-pelago-org-list-bot="${id}"]`)
 const shown = (): string | null =>
   document.querySelector('[data-employee-settings]')?.getAttribute('data-employee-settings') ?? null
 
@@ -103,6 +111,18 @@ describe('an employee’s settings on the Organization page', () => {
     fireEvent.click(person('lin')!)
     await waitFor(() => expect(shown()).toBe('lin'))
     expect(person('lin')!.className).toContain('ring-primary/40')
+  })
+
+  it('open from the list too, on the profile or, from the mark of own permissions, on those', async () => {
+    window.localStorage.setItem(ORG_PANEL_STATE_STORAGE_KEY, JSON.stringify({ viewMode: 'list' }))
+    await showPage(() => row('he'))
+    fireEvent.click(within(row('he')!).getByRole('button', { name: 'Employee settings' }))
+    await waitFor(() => expect(shown()).toBe('he'))
+    expect(screen.getByRole('tab', { selected: true }).textContent).toBe('Profile')
+    expect(row('he')!.className).toContain('ring-primary/50')
+    fireEvent.click(within(row('lin')!).getByRole('button', { name: '1 overrides' }))
+    await waitFor(() => expect(shown()).toBe('lin'))
+    expect(screen.getByRole('tab', { selected: true }).textContent).toBe('Permissions')
   })
 
   it('give focus back to the employee in the chart', async () => {

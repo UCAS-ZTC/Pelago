@@ -1,5 +1,6 @@
 // When an employee's settings stand beside the Organization page instead of over it, and the room the page gives them.
 import { useState } from 'react'
+import { isSameBot, type BotRef } from '@/lib/bot-hosts'
 import { useAppStore } from '@/store/index'
 import { usePelagoBotSettingsSheetRequest } from './pelago-context-drawer-events'
 import { useElementInnerWidth, useMediaQueryMatch } from './pelago-stage-geometry'
@@ -14,6 +15,12 @@ export function useOnOrganizationPage(): boolean {
   return useAppStore(
     (state) => state.activeView === 'ztc-dashboard' && state.ztcDashboardSection === 'org'
   )
+}
+
+/** Who of `bots` the open drawer is about, whatever opened it. */
+export function useEmployeeInDrawer(bots: readonly BotRef[]): string | null {
+  const shown = usePelagoBotSettingsSheetRequest()?.bot
+  return shown && bots.some((bot) => isSameBot(bot, shown)) ? shown.id : null
 }
 
 export function useEmployeeDrawerDocked(): boolean {

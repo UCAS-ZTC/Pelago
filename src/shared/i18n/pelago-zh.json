@@ -3173,15 +3173,9 @@
         "autoFollowManager": "自动（→ {{name}}）"
       },
       "edit": {
-        "button": "头衔与权限",
-        "title": "组织资料与权限 · {{name}}",
-        "desc": "设置这位员工的头衔、部门和权限。只有你能改。",
         "titleLabel": "头衔（可选）",
         "titlePlaceholder": "例如：增长负责人 / 前端架构",
-        "departmentLabel": "部门（可选）",
         "departmentPlaceholder": "例如：研发部 / 运维组",
-        "authorityTitle": "这位员工可以做什么",
-        "authorityDesc": "默认由角色决定。用开关可以单独给这位员工放开或收紧。",
         "authManageSharedHub": "修改所有员工共用的内容（指令、默认设置、记忆）",
         "authManageEventRules": "修改「事件联动」里的规则",
         "authManageSubordinates": "设置下级员工并给他们分配任务",
@@ -12470,7 +12464,8 @@
       "computer": "运行电脑",
       "soul": "性格与做事方式",
       "noHome": "无法在此打开 {{name}} 的性格与记忆。它们保存在其文件夹 {{path}} 中。",
-      "scheduledTasks": "定时任务"
+      "scheduledTasks": "定时任务",
+      "departmentName": "部门名称（可选）"
     },
     "approvalRules": {
       "method": "审批方式",

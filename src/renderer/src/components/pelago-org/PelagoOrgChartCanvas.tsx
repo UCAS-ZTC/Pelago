@@ -3,10 +3,8 @@ import { useCallback, useMemo, useState } from 'react'
 import { openBotTemplates } from '@/components/bots/templates/bot-templates-open'
 import { useBotGroups } from '@/lib/bot-group-list'
 import { openBotSettings } from '@/components/bots/bot-settings-open'
-import {
-  requestPelagoBotSettingsSheetClose,
-  usePelagoBotSettingsSheetRequest
-} from '@/pelago-shell/pelago-context-drawer-events'
+import { useEmployeeInDrawer } from '@/pelago-shell/employee-drawer-dock'
+import { requestPelagoBotSettingsSheetClose } from '@/pelago-shell/pelago-context-drawer-events'
 import { cn } from '@/lib/class-names'
 import type { Bot } from '../../../../shared/bot-types'
 import type { PelagoDelegationRecord } from '../../../../shared/ztc-bots/pelago-delegation-contract'
@@ -78,7 +76,7 @@ export function PelagoOrgChartCanvas(props: {
   }, [onAutoFitChange])
   const [hoveredBotId, setHoveredBotId] = useState<string | null>(null)
   const [inspectedDeptId, setInspectedDeptId] = useState<string | null>(null)
-  const shownSettings = usePelagoBotSettingsSheetRequest()
+  const selectedBotId = useEmployeeInDrawer(bots)
   const [internalCreateDeptParentId, setInternalCreateDeptParentId] = useState<string | null>()
   const createDeptParentId = props.onCreateDeptParentIdChange
     ? props.createDeptParentId
@@ -117,11 +115,6 @@ export function PelagoOrgChartCanvas(props: {
     [bots, chiefBot, departments, props.tree]
   )
 
-  // The employee whose settings are open, whatever opened them.
-  const selectedBotId =
-    shownSettings?.bot.hostId === hostId && botById.has(shownSettings.bot.id)
-      ? shownSettings.bot.id
-      : null
   const selectBot = (botId: string): void => {
     if (botId !== selectedBotId) {
       openBotSettings(botId)

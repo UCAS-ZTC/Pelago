@@ -22,6 +22,7 @@ import { folderWorkspaceKey } from '../../../../shared/workspace/identity/worksp
 import type { EffectiveManagerSource } from '../../../../shared/ztc-bots/pelago-department-manager-resolution'
 import type { PelagoOrgRole } from '../../../../shared/ztc-bots/pelago-org-schema'
 import type { ResolvedPelagoOrgTerminology } from '../../../../shared/ztc-bots/pelago-org-terminology'
+import { normalizeBotOrg } from '../../../../shared/ztc-bots/pelago-org-tree'
 import {
   EmployeeSettingsErrors,
   EmployeeSettingsField,
@@ -58,11 +59,14 @@ function lineSourceText(
 function ReportingFields({
   org,
   form,
-  disabled
+  disabled,
+  inDepartment
 }: {
   org: EmployeeSettingsOrg
   form: EmployeeProfileForm
   disabled: boolean
+  /** As saved. */
+  inDepartment: boolean
 }): React.JSX.Element {
   const t = useTranslate()
   const id = useId()
@@ -74,6 +78,15 @@ function ReportingFields({
     : (departments.find((dept) => dept.deptId === departmentId)?.deptId ?? NO_DEPARTMENT)
   const manager = org.bots.find((entry) => entry.id === form.effective.managerBotId)
   const source = lineSourceText(form.effective.source, terms, t)
+  // A chosen manager is named in the list itself; the automatic line says who it leads to.
+  const leadsTo = (
+    <>
+      {t('ztc.org.inspector.effectiveLine', 'Reports to: {{manager}}', {
+        manager: manager ? managerLabel(manager, terms) : terms.ownerLabel
+      })}
+      {source ? ` · ${source}` : null}
+    </>
+  )
   return (
     <>
       <EmployeeSettingsField label={terms.departmentLabel} htmlFor={`${id}-department`}>
@@ -99,17 +112,25 @@ function ReportingFields({
           </SelectContent>
         </Select>
       </EmployeeSettingsField>
+      {org.ready && !inDepartment && departmentId === null ? (
+        <EmployeeSettingsField
+          label={t('pelago.employeeSettings.departmentName', 'Department name (optional)')}
+          htmlFor={`${id}-department-name`}
+        >
+          <Input
+            id={`${id}-department-name`}
+            value={form.values.department}
+            maxLength={48}
+            disabled={disabled}
+            placeholder={t('ztc.org.edit.departmentPlaceholder', 'e.g. Engineering / Ops')}
+            onChange={(event) => form.change({ department: event.target.value })}
+          />
+        </EmployeeSettingsField>
+      ) : null}
       <EmployeeSettingsField
         label={t('ztc.org.inspector.reportingOverride', 'Reporting Line')}
         htmlFor={`${id}-manager`}
-        hint={
-          <>
-            {t('ztc.org.inspector.effectiveLine', 'Reports to: {{manager}}', {
-              manager: manager ? managerLabel(manager, terms) : terms.ownerLabel
-            })}
-            {source ? ` · ${source}` : null}
-          </>
-        }
+        hint={form.managerBotId ? undefined : leadsTo}
       >
         <Select
           value={org.ready ? (form.managerBotId ?? AUTOMATIC_LINE) : ''}
@@ -304,7 +325,12 @@ export function EmployeeProfileTab({
           separated
           className="gap-5"
         >
-          <ReportingFields org={org} form={form} disabled={orgDisabled} />
+          <ReportingFields
+            org={org}
+            form={form}
+            disabled={orgDisabled}
+            inDepartment={normalizeBotOrg(bot).departmentId !== null}
+          />
         </EmployeeSettingsPart>
       )}
       <NotificationsPart bot={bot} update={update} />

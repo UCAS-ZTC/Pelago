@@ -313,7 +313,6 @@ export function PelagoOrgPanel({
                   tree={state?.tree ?? []}
                   departments={departments}
                   orgTerminology={state?.orgTerminology}
-                  policy={resolvedPolicy}
                   onChanged={onRefresh}
                 />
               </div>

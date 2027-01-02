@@ -25,7 +25,7 @@ function SoulAndMemoryRows({
   const t = useTranslate()
   const topicFiles = useBotMemoryTopicCount(home)
   return (
-    <SettingsInsetGroup>
+    <>
       <SettingsInsetRow
         icon={<Smile />}
         title={t('pelago.employeeSettings.soul', 'Personality and working style')}
@@ -39,7 +39,7 @@ function SoulAndMemoryRows({
         page="memory"
         onOpen={() => open('memory')}
       />
-    </SettingsInsetGroup>
+    </>
   )
 }
 
@@ -59,9 +59,10 @@ export function EmployeeMemoryTab({
   const tidyUpTitle = t('settings.bots.tidyUp.title', 'Memory upkeep')
   return (
     <>
-      {home ? <SoulAndMemoryRows home={home} open={open} /> : <NoBotHome bot={bot} />}
-      {tidyUpSupported(bot.agent) ? (
-        <SettingsInsetGroup>
+      {home ? null : <NoBotHome bot={bot} />}
+      <SettingsInsetGroup>
+        {home ? <SoulAndMemoryRows home={home} open={open} /> : null}
+        {tidyUpSupported(bot.agent) ? (
           <SettingsInsetRow
             icon={<Moon />}
             title={tidyUpTitle}
@@ -76,8 +77,8 @@ export function EmployeeMemoryTab({
               />
             }
           />
-        </SettingsInsetGroup>
-      ) : null}
+        ) : null}
+      </SettingsInsetGroup>
     </>
   )
 }
