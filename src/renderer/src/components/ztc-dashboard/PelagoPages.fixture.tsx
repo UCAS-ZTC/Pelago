@@ -101,9 +101,15 @@ const ANSWERS = {
     estimatedCostUsd: 0, frontierBaselineUsd: 0, estimatedSavingsUsd: 0, estimatedSavingsPercent: 0, totalQuotaUnits: 0, frontierBaselineQuotaUnits: 0,
     savedQuotaUnits: 0, failoverCalls: 0, byTier: [], byAgent: [], byBot: [], budgetAlerts: []
   },
-  'pelago.models.finopsDaily': { days: [], budgetAlerts: [], generatedAt: now },
-  'automation.emergencyStop.get': { stopped: false, engaged: false, active: false, updatedAt: null },
-  'automation.unifiedRuns.briefingRecent': { items: [], sourceErrors: [], total: 0 },
+  'pelago.models.finopsDaily': {
+    days: [0.8, 1.2, 0.6, 1.9, 1.1, 0.3, 0.2, 1.4, 0.9, 1.6, 2.1, 1.3, 0, 0].map((measuredCostUsd, index) => ({
+      dayKey: new Date(now - (13 - index) * DAY).toISOString().slice(0, 10), measuredCostUsd, estimatedCostUsd: 0, measuredCalls: 9, estimatedCalls: 0,
+      unpricedCalls: 0, unmeteredCalls: 0, localFreeCalls: 0, totalCalls: 9, totalQuotaUnits: 9, byTier: [], byBot: [], byModel: []
+    })),
+    budgetAlerts: [], generatedAt: now
+  },
+  'automation.emergencyStop.get': { stopped: false, updatedAt: null, heldCount: 0, heldEventsCount: 0, heldOnceCount: 0, heldItems: [] },
+  'automation.unifiedRuns.briefingRecent': { items: [], sourceErrors: [], failingSchedules: [], total: 0 },
   'automation.unifiedRuns.list': { items: [], sourceErrors: [], nextCursor: null, total: 0 },
   'bots.items.owner.list': { items: [] },
   'pelago.im.status': {
