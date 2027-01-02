@@ -1,4 +1,4 @@
-// Per-department shared MEMORY.md store under ~/.orca/bots/_departments/<deptId>/MEMORY.md.
+// Per-department shared MEMORY.md store under ~/.pelago/bots/_departments/<deptId>/MEMORY.md.
 import { rm, rmdir } from 'node:fs/promises'
 import { join, posix, resolve, sep } from 'node:path'
 import { getDiskBaselineSignature } from '../../../shared/file-write/disk-baseline-signature'

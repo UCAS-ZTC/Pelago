@@ -9142,7 +9142,7 @@
           "05f5c5ab50": "智能体需要输入"
         },
         "OpenAiTranscriptionKeyDialog": {
-          "d246b2bdb3": "本地运行时密钥使用 Electron 加密存储(如果可用)存储在 ~/.orca 中",
+          "d246b2bdb3": "密钥保存在这台电脑上，系统支持时会加密保存",
           "c3380e4ca5": "sk-...",
           "2f797018f0": "API 密钥已配置",
           "07ed3e512e": "仅当选择 OpenAI 语音模型时，音频才会发送到 OpenAI",
@@ -9749,7 +9749,7 @@
           "25b0004fbf": "终端活跃",
           "781cb74d22": "从终端窗口运行",
           "cb02e00202": "终端",
-          "d8c988dab4": "~/.orca/keybindings.json",
+          "d8c988dab4": "keybindings.json",
           "shortcutUnavailable": "此快捷键已不再可用",
           "9a3a3ca03d": "键盘快捷键"
         },
@@ -11528,7 +11528,7 @@
         },
         "repository": {
           "search": {
-            "bc7e504b8e": ".orca/issue-command",
+            "bc7e504b8e": "issue-command",
             "603c68b68c": "orca.yaml",
             "9dc60d7f6d": "GitHub",
             "ec70364df2": "工作流程",
@@ -12337,7 +12337,7 @@
           "3c4d5e6f7a": "覆盖客户端默认值",
           "4d5e6f7a8b": "继承客户端默认值",
           "5e6f7a8b9c": "重置",
-          "6f7a8b9cad": "使用相对路径(例如 .orca/worktrees)可让每个项目使用各自的位置，使用绝对路径则所有项目共用一个文件夹"
+          "6f7a8b9cad": "使用相对路径(例如 .worktrees)可让每个项目使用各自的位置，使用绝对路径则所有项目共用一个文件夹"
         },
         "ProviderHostScopeControl": {
           "scope_label": "{{value0}}：{{value1}}",

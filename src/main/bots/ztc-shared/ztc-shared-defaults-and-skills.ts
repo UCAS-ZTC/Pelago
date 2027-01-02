@@ -1,4 +1,4 @@
-// ZTC shared defaults (~/.orca/bots/_shared/defaults.json) and compact team roster builder.
+// ZTC shared defaults (~/.pelago/bots/_shared/defaults.json) and compact team roster builder.
 import { join } from 'node:path'
 import { isBotAgent, BOT_MAX_SKILL_PROJECTS, type Bot, type BotAgent } from '../../../shared/bot-types'
 import { getRepoRoutingConnectionId } from '../../../shared/execution-host/execution-host'
@@ -162,7 +162,7 @@ export async function writeZtcSharedDefaults(
   return recordDefaultRootToolEntrance(botsRoot, botsRootFolder(), normalized)
 }
 
-/** Applies global defaults from ~/.orca/bots/_shared/defaults.json to a newly created bot draft. */
+/** Applies global defaults from ~/.pelago/bots/_shared/defaults.json to a newly created bot draft. */
 export async function applyZtcSharedDefaultsToDraft(
   draft: Omit<Bot, 'folder' | 'folderWorkspaceId'>,
   input: BotCreateParams,

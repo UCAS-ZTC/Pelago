@@ -49,7 +49,7 @@ function isProtectedIdentityOrMemoryRel(rel: string): boolean {
   return Boolean(cleaned && PROTECTED_IDENTITY_MEMORY_RE.test(cleaned))
 }
 
-/** Checks workspace secret patterns without false-triggering on the `.orca/bots/<folder>/` host prefix. */
+/** Checks workspace secret patterns without false-triggering on the `.pelago/bots/<folder>/` host prefix. */
 export function isSensitiveCarryTargetPath(
   absPath: string,
   botsRoot?: string | null,

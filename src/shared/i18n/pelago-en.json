@@ -4533,6 +4533,7 @@
         "overviewSoul": "Company rules",
         "overviewSkills": "Shared Skills",
         "storagePath": "Local folder",
+        "openFolderFailed": "Could not open the folder.",
         "charsShort": "{{count}} chars"
       },
       "tabVault": "Tools and keys",

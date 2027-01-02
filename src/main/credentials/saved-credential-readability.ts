@@ -2,7 +2,7 @@ import { readFile } from 'node:fs/promises'
 import { getSecretStore } from '../../shared/secure-storage/secret-store'
 
 export type SavedCredentialUnreadable =
-  /** Desktop safeStorage and orcad host keys cannot decrypt each other's files in ~/.orca. */
+  /** Desktop safeStorage and orcad host keys cannot decrypt each other's files in ~/.pelago. */
   'sealed-elsewhere' | 'unreadable'
 
 export type SavedCredentialFile = {

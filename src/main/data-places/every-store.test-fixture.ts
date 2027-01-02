@@ -129,7 +129,7 @@ export async function useEveryStore(word: string, userData: string): Promise<str
     workspaces: []
   })
   linearFile.resetCredentialCaches()
-  read.push(await linear.loadToken('ws-1'), await linearFile.getWorkspaceFile())
+  read.push(await linear.loadToken({ workspaceId: 'ws-1' }), await linearFile.getWorkspaceFile())
   const minimax = await import('../minimax/minimax-cookie-store')
   await minimax.saveMiniMaxSessionCookie(key)
   read.push(await minimax.readMiniMaxSessionCookie())

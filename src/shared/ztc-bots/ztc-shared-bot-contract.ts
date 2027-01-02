@@ -5,7 +5,7 @@ import { OptionalString } from '../rpc-contract/rpc-param-primitives'
 import { pelagoBotCallerFields } from './pelago-governance-contract'
 import { ZtcEvidenceRefSchema } from './pelago-verified-artifact-rpc-params'
 
-/** Underscore-prefixed directory under ~/.orca/bots/, guaranteed never to collide with BotSchema.folder. */
+/** Underscore-prefixed directory under ~/.pelago/bots/, guaranteed never to collide with BotSchema.folder. */
 export const ZTC_SHARED_FOLDER_NAME = '_shared'
 export const ZTC_SHARED_SOUL_FILE = 'SOUL.md'
 export const ZTC_SHARED_MEMORY_FILE = 'MEMORY.md'

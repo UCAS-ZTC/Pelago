@@ -1,4 +1,4 @@
-// Symlink/junction-safe atomic read/write/delete for `~/.orca/bots/_shared/memory/<topic>.md`.
+// Symlink/junction-safe atomic read/write/delete for `~/.pelago/bots/_shared/memory/<topic>.md`.
 import { randomUUID } from 'node:crypto'
 import { constants as fsConstants } from 'node:fs'
 import { lstat, open, realpath, rename, unlink } from 'node:fs/promises'
