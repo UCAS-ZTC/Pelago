@@ -2,7 +2,7 @@
 // tasks and questions, batches, subjects, files), never by guessing at the topic.
 import { getRuntimePathBasename } from '../../../shared/file-access/cross-platform-path'
 import { inlineUntrusted } from '../../../shared/quoted-text-fence'
-import { idsIn, textAt, toolNameOf } from './chat-ledger'
+import { dispatchedId, idsIn, textAt, toolNameOf } from './chat-ledger'
 import { searchTerms } from './chat-search'
 import type { ChatCall, ChatTurn } from './chat-turns'
 
@@ -74,7 +74,7 @@ function broughtUp(turn: ChatTurn): string[] {
     }
     const batch = textAt(call.input, 'batch_id')
     const title = textAt(call.input, 'title')
-    const made = /"(?:delegationId|questionId)":\s*"([DQ]-[0-9a-f]+)"/.exec(call.output)?.[1]
+    const made = name === 'delegation_dispatch' ? dispatchedId(call.output) : idsIn(call.output).find((id) => id.startsWith('Q-'))
     return [...(made ? [made] : []), ...(batch ? [`batch:${batch}`] : []), ...(title ? [taskKey(title)] : [])]
   })
 }

@@ -37,6 +37,10 @@ export const idsIn = (text: string): string[] => [...new Set(text.match(ID_RE) ?
 /** The tool a call names, without the name of the server that other engines put before it. */
 export const toolNameOf = (call: ChatCall): string => call.name.replace(/^(?:mcp__)?pelago(?:__|[/.])/, '')
 
+/** The number a handed-out task got, as the tool or as the command answers it. */
+export const dispatchedId = (output: string): string | undefined =>
+  (/"delegationId":\s*"(D-[0-9a-f]+)"/.exec(output) ?? /^Dispatched (D-[0-9a-f]+)/m.exec(output))?.[1]
+
 export const isOpenTask = (task: HandedOutTask): boolean => OPEN_STATES.has(task.state)
 
 function settle(ledger: ChatLedger, id: string, state: string, more?: { title?: string; to?: string }): void {
@@ -82,7 +86,7 @@ function readCall(ledger: ChatLedger, call: ChatCall): void {
   const at = (key: string): string => textAt(input, key)
   switch (toolNameOf(call)) {
     case 'delegation_dispatch': {
-      const id = /"delegationId":\s*"(D-[0-9a-f]+)"/.exec(output)?.[1]
+      const id = dispatchedId(output)
       if (id) {
         ledger.tasks.set(id, { id, title: at('title'), to: at('to_bot'), state: 'out' })
       }
@@ -100,8 +104,8 @@ function readCall(ledger: ChatLedger, call: ChatCall): void {
       ledger.handedIn.add(at('delegation_id') || (/"delegationId":\s*"(D-[0-9a-f]+)"/.exec(output)?.[1] ?? ''))
       break
     case 'delegation_ask': {
-      const id = /"questionId":\s*"(Q-[0-9a-f]+)"/.exec(output)?.[1]
-      if (id && /"status":\s*"open"/.test(output)) {
+      const id = /\bQ-[0-9a-f]{6,32}\b/.exec(output)?.[0]
+      if (id && !/"status":\s*"answered"/.test(output)) {
         const who = /"waitingOn":\s*"([^"\n]+)"/.exec(output)?.[1]
         ledger.waiting.set(id, `question to ${who ?? 'whoever gave the task'}: ${at('question')}`)
       }
