@@ -47,7 +47,7 @@ describe('the saved page', () => {
       keep(saved)
       expect(readPersistedZtcDashboardNavState()).toEqual({
         ztcDashboardSection: 'cards',
-        ztcSharedHubTab: 'memory'
+        ztcSharedHubTab: 'instructions'
       })
     }
   )

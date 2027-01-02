@@ -126,7 +126,7 @@ describe('"New workflow"', () => {
   it('leads to the page where tools are added when there are none', () => {
     show()
     fireEvent.click(screen.getByRole('button', { name: 'Add tools' }))
-    expect(app.openPage).toHaveBeenCalledWith('integrations', { integrationsTab: 'mcp' })
+    expect(app.openPage).toHaveBeenCalledWith('shared', { sharedTab: 'tools' })
   })
 
   it('says when no model is connected, and offers the way to one', () => {

@@ -1962,7 +1962,6 @@
         "saved": "已儲存 {{name}}",
         "sharedOn": "{{name}} 改為共用單一行程",
         "sharedOff": "{{name}} 改為每個工作階段各自執行",
-        "signedOut": "已登出 {{name}}",
         "removed": "已移除 {{name}}",
         "workspaces": "{{name}}：{{workspaces}}",
         "added": "已新增 {{name}}",
@@ -2015,16 +2014,9 @@
         "unreachable": "無法連線至 {{host}}"
       },
       "signIn": "登入",
-      "signInActions": "登入操作",
       "signInAgain": "重新登入",
       "signOut": "登出",
       "loading": "正在讀取工具…",
-      "remove": {
-        "title": "要移除 {{name}} 嗎？",
-        "line": "{{host}} 上的新工作階段將無法使用它。它已儲存的值和登入資訊都會被刪除。",
-        "confirm": "移除",
-        "button": "移除伺服器"
-      },
       "found": {
         "onlyIn": "{{agents}} · 僅限 {{projects}}",
         "move": "移至 Orca",
@@ -2033,7 +2025,6 @@
         "open": "開啟",
         "copied": "已將 {{name}} 複製到 Orca",
         "title": "在你的代理程式中",
-        "summary": "在 {{agents}} 中找到 {{count}} 個伺服器",
         "moveAll": "全部移至 Orca"
       },
       "signedInToast": "已登入 {{name}}",
@@ -2065,11 +2056,8 @@
         "allLine": "Orca 會將它們從 {{agents}} 的設定中移除，並保留備份。",
         "confirm": "移動"
       },
-      "yours": "你的伺服器",
-      "fromPlugins": "來自外掛",
       "unsupported": "{{host}}暫不支援工具服務（MCP）。",
       "title": "工具服務（MCP）",
-      "description": "你的代理程式可使用的伺服器。變更會套用至新的工作階段。",
       "repo": {
         "on": "已在此存放庫中開啟",
         "add": "為此存放庫新增伺服器",
@@ -3522,8 +3510,6 @@
         "85f4fd7710": "任務來源",
         "ab4b21b58e": "分支命名、基礎參照和 Git AI Author。",
         "09607cb0fe": "Git 和原始碼控制",
-        "33a5e1d597": "連線 GitHub、GitLab、Linear 和原始碼代管服務。",
-        "2b043783ef": "整合",
         "2cd4ea75da": "工作區預設值、應用程式設定和維護。",
         "13241992bd": "一般",
         "724c440e72": "入門",
@@ -10387,8 +10373,6 @@
           "b79b5b31e9": "Shell、算繪器、工作階段和終端機行為。",
           "3de4bbb841": "終端機",
           "cfa34f4465": "分支命名、基底參照和 Git AI Author。",
-          "b07041697f": "連線 GitHub、GitLab、Linear 和原始碼代管服務。",
-          "c9ca101a3b": "整合",
           "f9b77539fd": "工作區預設值、應用程式設定和維護。",
           "7807c11c4d": "一般",
           "6855b0f77d": "完成核心工作流程，讓 Orca 有效協助代理程式並行工作。",

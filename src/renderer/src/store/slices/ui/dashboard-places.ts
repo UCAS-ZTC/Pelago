@@ -4,7 +4,7 @@ import type { ZtcDashboardSection, ZtcSharedHubTab } from './ui-slice-contract-c
 
 export type DashboardPlace = { section: ZtcDashboardSection; sharedTab: ZtcSharedHubTab }
 
-const FIRST_PAGE: DashboardPlace = { section: 'cards', sharedTab: 'memory' }
+const FIRST_PAGE: DashboardPlace = { section: 'cards', sharedTab: 'instructions' }
 
 const SECTIONS: ReadonlySet<unknown> = new Set<ZtcDashboardSection>([
   'cards',

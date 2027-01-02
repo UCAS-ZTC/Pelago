@@ -293,7 +293,7 @@ describe('online services', () => {
     await waitFor(() => expect(rowKeys()).toEqual(['local:jira:one', 'local:jira:two', 'local:linear:w1', 'local:tool_server:t1']))
     const row = document.querySelector<HTMLElement>('[data-tools-row="local:jira:one"]')!
     expect(row.textContent).toContain('Key stored')
-    expect(row.textContent).toContain('By company rules')
+    expect(row.textContent).toContain('By approval rules')
     expect(row.querySelector('img')).toBeNull()
     // Opening tries no key, which would open the keychain.
     expect(test).not.toHaveBeenCalled()

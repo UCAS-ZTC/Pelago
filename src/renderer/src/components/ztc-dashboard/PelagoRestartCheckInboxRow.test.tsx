@@ -600,20 +600,18 @@ describe('PelagoNeedsYouInbox post-restart self-check integration', () => {
     fireEvent.click(
       within(screen.getByText('Tool “Jira MCP”').closest('li')!).getByRole('button', { name: 'Open tools' })
     )
-    expect(openZtcDashboardPageMock).toHaveBeenCalledWith('integrations', { integrationsTab: 'mcp' })
+    expect(openZtcDashboardPageMock).toHaveBeenLastCalledWith('shared', { sharedTab: 'tools' })
 
     fireEvent.click(
       within(screen.getByText('Google').closest('li')!).getByRole('button', { name: 'Reconnect' })
     )
-    expect(openZtcDashboardPageMock).toHaveBeenCalledWith('integrations', {
-      integrationsTab: 'providers'
-    })
+    expect(openZtcDashboardPageMock).toHaveBeenLastCalledWith('shared', { sharedTab: 'tools' })
 
     fireEvent.click(
       within(screen.getByText('Web service “CRM API”').closest('li')!).getByRole('button', {
-        name: 'Open shared tools'
+        name: 'Open tools'
       })
     )
-    expect(openZtcDashboardPageMock).toHaveBeenCalledWith('shared', { sharedTab: 'vault' })
+    expect(openZtcDashboardPageMock).toHaveBeenLastCalledWith('shared', { sharedTab: 'tools' })
   })
 })

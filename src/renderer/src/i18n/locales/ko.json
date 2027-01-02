@@ -1413,7 +1413,6 @@
         "saved": "{{name}}을(를) 저장했습니다",
         "sharedOn": "{{name}}이(가) 프로세스 하나를 공유합니다",
         "sharedOff": "{{name}}이(가) 세션마다 따로 실행됩니다",
-        "signedOut": "{{name}}에서 로그아웃했습니다",
         "removed": "{{name}}을(를) 제거했습니다",
         "workspaces": "{{name}}: {{workspaces}}",
         "added": "{{name}}을(를) 추가했습니다",
@@ -1472,15 +1471,8 @@
         "unreachable": "{{host}}에 연결할 수 없음"
       },
       "signIn": "로그인",
-      "signInActions": "로그인 작업",
       "signInAgain": "다시 로그인",
       "signOut": "로그아웃",
-      "remove": {
-        "title": "{{name}}을(를) 제거하시겠습니까?",
-        "line": "{{host}}의 새 세션에서는 이 서버를 사용할 수 없습니다. 저장된 값과 로그인 정보가 삭제됩니다.",
-        "confirm": "제거",
-        "button": "서버 제거"
-      },
       "found": {
         "onlyIn": "{{agents}} · {{projects}}에서만",
         "move": "Orca로 이동",
@@ -1489,7 +1481,6 @@
         "open": "열기",
         "copied": "{{name}}을(를) Orca로 복사했습니다",
         "title": "내 에이전트에 있는 서버",
-        "summary": "{{agents}}에서 서버 {{count}}개를 찾았습니다",
         "moveAll": "모두 Orca로 이동"
       },
       "signedInToast": "{{name}}에 로그인했습니다",
@@ -1521,9 +1512,6 @@
         "allLine": "Orca가 {{agents}} 설정에서 서버를 제거하고 백업을 보관합니다.",
         "confirm": "이동"
       },
-      "yours": "내 서버",
-      "fromPlugins": "플러그인 제공",
-      "description": "에이전트가 사용할 수 있는 서버입니다. 변경 사항은 새 세션부터 적용됩니다.",
       "repo": {
         "on": "이 저장소에서 사용",
         "add": "이 저장소에 서버 추가",
@@ -2830,8 +2818,6 @@
         "85f4fd7710": "작업 소스",
         "ab4b21b58e": "브랜치 이름 지정, 기준 참조 및 Git AI Author.",
         "09607cb0fe": "Git 및 소스 제어",
-        "33a5e1d597": "GitHub, GitLab, Linear 및 소스 호스팅 서비스를 연결하세요.",
-        "2b043783ef": "연동",
         "2cd4ea75da": "워크스페이스 기본값, 앱 설정 및 유지 관리.",
         "13241992bd": "일반",
         "724c440e72": "시작하기",
@@ -9726,8 +9712,6 @@
           "b79b5b31e9": "셸, 렌더러, 세션, 터미널 동작.",
           "3de4bbb841": "터미널",
           "cfa34f4465": "브랜치 이름 지정, 기준 참조 및 Git AI Author.",
-          "b07041697f": "GitHub, GitLab, Linear 및 소스 호스팅 서비스를 연결하세요.",
-          "c9ca101a3b": "연동",
           "f9b77539fd": "워크스페이스 기본값, 앱 설정 및 유지 관리.",
           "7807c11c4d": "일반",
           "6855b0f77d": "Orca를 병렬 에이전트 작업에 유용하게 만드는 핵심 워크플로를 완료합니다.",

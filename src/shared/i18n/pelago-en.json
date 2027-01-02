@@ -43,10 +43,6 @@
           "hierarchyDone": "Turned on. Delegated tasks in trouble will be noted on a Home card."
         }
       },
-      "tabs": {
-        "org": "Organization",
-        "guide": "Playbooks"
-      },
       "pulse": {
         "noEventsYet": "No recorded events yet. Click \"Send test event\" above or open Playbooks to assemble a workflow."
       },
@@ -86,7 +82,6 @@
       "openPlaybooksDesc": "One-click multi-employee workflow recipes & company blueprints.",
       "openSkillsDesc": "Manage reusable skills across coding agents and employees.",
       "openAutomationsTitle": "Open Schedules",
-      "openIntegrationsDesc": "Configure MCP servers, local tools, and outbound integrations.",
       "modeSimpleTitle": "Switch to Company Mode",
       "modeProTitle": "Switch to Engineering Mode",
       "modeProDesc": "Go to the window for writing code. Company tasks keep running in the background.",
@@ -96,8 +91,6 @@
       "openCompanyToolsDesc": "See every tool, server and key the employees can use, and add new ones.",
       "openWorkflowsTitle": "Open Workflows",
       "openWorkflowsDesc": "See, start and change work that runs in fixed steps.",
-      "openSharedBrainTitle": "Open Shared Brain",
-      "openIntegrationsTitle": "Open Integrations",
       "openApprovalRulesTitle": "Open Approval rules",
       "openApprovalRulesDesc": "Choose what employees ask you about, and see or take back the permissions you granted.",
       "openPoliciesTitle": "Open Policies & Knowledge",
@@ -367,21 +360,17 @@
       "defaults": {
         "hostMcpDesc": "New employees can use every tool service that is on under Models & Tools → Tools. You can turn tools off for a single employee.",
         "saved": "Default settings for new employees saved",
-        "skillsPoolEmpty": "No shared skills yet. Click \"New Skill\" below, or place a skill folder into the company shared folder so every employee can use it.",
-        "defaultAgent": "Default engine for new employees",
+        "defaultAgent": "Default program",
         "defaultAgentDesc": "Used automatically when creating a new employee. You can change it for any employee later.",
         "defaultPermissionDesc": "Applied automatically when a new employee has no custom permission override.",
         "linkAllProjectsDesc": "New employees automatically use skills found in your local projects.",
         "defaultSkillProjectsDesc": "Checked repositories have their skills linked automatically for every new employee.",
-        "teamRoster": "Tell every employee who is on the team",
+        "teamRoster": "Team roster for every employee",
         "teamRosterDesc": "Helps every employee know teammate names and specialties for @mentions and handoffs.",
         "googleDefaultDesc": "New employees automatically share signed-in local Google services (Gmail / Calendar / Drive).",
-        "inheritSoulMemoryDesc": "New employees automatically follow company policies and read shared memories.",
-        "inheritSkillsDesc": "New employees automatically use all skills in the company shared folder.",
         "toolEntrance": "Codex and Antigravity employees use Pelago's tools directly",
         "toolEntranceDesc": "They call a tool instead of typing a command. While something waits for your approval they stop, and go on by themselves once you approve. Open chats change over the next time they start."
       },
-      "deptMemoriesEmpty": "No {{unit}} yet. Create one in Organization, or pick a ready-made company structure in Playbooks.",
       "memory": {
         "placeholder": "Something every employee should remember, for example: answer briefly",
         "added": "Saved. Every employee uses it from the next reply on.",
@@ -429,7 +418,6 @@
         "consolidateNoModel": "Not summarized: no AI model is ready yet. Connect one in Model Routing Center.",
         "consolidateFailed": "Could not summarize memories right now. Please try again later."
       },
-      "title": "Shared Brain",
       "discardSoulDesc": "Your changes to company policies are not saved and will be lost.",
       "discardSoulTitle": "Discard unsaved changes?",
       "hostSwitchDirtyTitle": "Discard unsaved changes?",
@@ -1030,10 +1018,8 @@
     },
     "hub": {
       "integrations": {
-        "imBridgeTab": "Chat Apps",
         "a2aTab": "Other Teams"
-      },
-      "integrationsTitle": "Integrations"
+      }
     },
     "finops": {
       "failoverNotice": "{{from}} has no quota left right now. This chat uses {{to}} instead. Send your message again to go on.",
@@ -2133,7 +2119,6 @@
         "staleTerminalsAllBusy_other": "{{count}} running sessions are still working. Restart them when idle to reconnect Pelago’s MCP servers."
       },
       "refresh": "Refresh",
-      "backToList": "Back to connected tools",
       "status": {
         "couldNotCheck": "It could not be checked just now, so nobody knows whether it works."
       },
@@ -2142,7 +2127,6 @@
         "allowPrivateNetworkHint": "Turn on only if an internal address points to your private network (such as 10.x, 192.168.x, or Tailscale). Cloud metadata addresses stay blocked."
       },
       "title": "Tool services (MCP)",
-      "description": "External tools (MCP) your employees and AI apps can use. Changes apply to new chats.",
       "empty": {
         "title": "No tools on {{host}} yet",
         "copyFrom": "Copy from {{host}}",
@@ -2155,7 +2139,6 @@
       "loading": "Loading tools…",
       "unsupported": "Tool services (MCP) are not available on {{host}}.",
       "unreachable": "Can’t reach {{host}}. Check that it’s online and connected, then try again.",
-      "yours": "Your tools",
       "catalog": {
         "caption": "Available tools",
         "search": "Search tools",
@@ -2167,10 +2150,6 @@
         "sourceLabel": "Tool address, command, or setup text",
         "sourceHint": "Paste the tool’s address, command, or config, or fill in the fields below.",
         "nameTaken": "A tool named {{name}} already exists. Choose another name."
-      },
-      "remove": {
-        "button": "Remove tool",
-        "line": "New chats on {{host}} won’t have it. Its saved keys and sign-in will be deleted."
       },
       "shared": {
         "title": "Share one running instance across employees",
@@ -2922,7 +2901,6 @@
         "answered": "This was answered already.",
         "detailsShort": "Details",
         "open": "See the table of tools",
-        "openAll": "See all tools of the company and their state",
         "askToggleFailed": "Could not update this setting."
       },
       "sheet": {
@@ -3281,9 +3259,7 @@
       "briefing": "Briefing",
       "organization": "Organization",
       "projects": "Projects",
-      "sharedBrain": "Shared Brain",
       "automations": "Automations",
-      "schedules": "Overview",
       "skills": "Skills",
       "plugins": "Plugins",
       "tasks": "Tasks",
@@ -3292,7 +3268,6 @@
       "diskSpace": "Disk Space",
       "settings": "Settings",
       "events": "Events",
-      "integrations": "Integrations",
       "playbooks": "Playbooks",
       "pipelines": "Workflows",
       "models": "Model Routing Center",
@@ -3390,7 +3365,6 @@
       "memoryScope": "Shared Context",
       "memoryScopeDept": "Follows the company policies and remembers the shared memory of {{dept}} in every chat.",
       "memoryScopeCompany": "Follows the company policies and remembers the shared memory in every chat.",
-      "sharedInstructions": "Instructions",
       "workspaceDir": "Workspace Directory",
       "hostLabel": "Host",
       "deliverablesAndEvidence": "Deliverables & Evidence",
@@ -3860,7 +3834,6 @@
       "voice": {
         "description": "Voice dictation using configured speech API endpoints."
       },
-      "relocatedHintStandalone": "Bots, MCP & Skills moved to workspaces",
       "appearance": {
         "appIconDescWindows": "Choose the app icon shown in the taskbar and window switcher."
       },
@@ -3903,14 +3876,6 @@
         "thisDevice": "This device"
       },
       "search": {
-        "imChannelsTitle": "Feishu / Telegram IM Channels",
-        "imChannelsDesc": "Configure Feishu long connection or Telegram Bot polling for zero-public-IP mobile remote control.",
-        "a2aTitle": "Cross-Team A2A",
-        "a2aDesc": "Expose verified read-only SOP skills and connect external A2A peer teams.",
-        "vaultTitle": "Tools and keys",
-        "vaultDesc": "Servers, web services, passwords and keys that employees may use, stored encrypted on this computer.",
-        "pipelinesTitle": "Workflows",
-        "pipelinesDesc": "Have several employees do a job in fixed steps, with checks and a redo when a check fails.",
         "openWorkspaceCta": "Open →"
       },
       "navigation": {
@@ -4474,11 +4439,7 @@
       }
     },
     "shared": {
-      "tabSoulShort": "Company policies",
-      "tabDeptMemory": "Dept Memory",
-      "tabModelsShort": "Model Routing Center",
-      "soulDesc": "Rules every employee in the company follows. A change applies from their next reply.",
-      "writeMemoryBtn": "Add memory",
+      "soulDesc": "Policies every employee in the company follows. A change applies from their next reply.",
       "memory": {
         "searchPlaceholder": "Search memory…",
         "searchAria": "Search shared memory",
@@ -4499,27 +4460,11 @@
         "companyCharterRunner": "Company policies"
       },
       "rail": {
-        "aria": "Shared Brain status overview",
-        "inheritanceTitle": "What new employees can use",
-        "inheritanceHint": "Applies to new employees. The numbers show how many employees use it now.",
-        "soulRow": "Company policies",
         "skillsRow": "Shared Skills",
-        "tiersTitle": "Models by level",
         "offline": "Offline",
-        "unavailable": "Unavailable",
-        "tierNone": "None",
-        "ledgerEmpty": "No model was used in this period.",
-        "manageRoutingBtn": "Assign models",
-        "itemsCount_one": "{{count}} item",
-        "itemsCount_other": "{{count}} items",
-        "tierModelsCount_one": "{{count}} model",
-        "tierModelsCount_other": "{{count}} models",
-        "itemsCount": "{{count}} items",
-        "tierModelsCount": "{{count}} models",
         "overviewTitle": "Stored content",
         "overviewFacts": "Memories",
         "overviewTopics": "Topics",
-        "overviewSoul": "Company policies",
         "overviewSkills": "Shared Skills",
         "storagePath": "Local folder",
         "charsShort": "{{count}} chars",
@@ -4527,7 +4472,6 @@
         "inUseHint": "Employees who use it now",
         "openFolderFailed": "Could not open the folder."
       },
-      "tabVault": "Tools and keys",
       "soul": {
         "saved": "Saved",
         "unsaved": "Unsaved",
@@ -4542,9 +4486,6 @@
         "fileLabel": "Saved locally"
       },
       "defaults": {
-        "coreTitle": "Agent & Permissions",
-        "integrationsTitle": "Team Context & Integrations",
-        "skillsCount": "{{count}} skills",
         "startTitle": "New employees",
         "teamTitle": "Team and tools",
         "inUse": "Employees who use it now: {{inUse}}"
@@ -7133,7 +7074,6 @@
       "recheckFailedToast": "Could not re-check skill status.",
       "sharedTeamTitle": "Company Shared Skills",
       "sharedTeamDesc": "A skill is a set of instructions employees follow when they do that kind of work. Skills in the company shared folder are used by all employees.",
-      "openSharedBrainBtn": "Manage in Shared Brain",
       "sharedTeamOffline": "Connect to this computer to load company shared skills.",
       "sharedTeamLoading": "Loading company shared skills…",
       "sharedTeamError": "Could not load company shared skills: {{detail}}",
@@ -7180,7 +7120,6 @@
       "skillNameLabel": "Skill name",
       "skillNamePlaceholder": "Release Checklist",
       "skillSlugLabel": "Folder name",
-      "sharedFolderLabel": "Shared folder",
       "providerUniversal": "General",
       "instructionsHeading": "Instructions"
     },
@@ -7322,11 +7261,6 @@
       "directNoticeBody": "Search covers Pelago Direct AI employee conversations and workspace chats out of the box. Enable external CLI harnesses in Settings → Agents to include their transcripts in the same index.",
       "noCodeWorktreeTooltip": "Start a Pelago Direct conversation or add a project first to browse Session History in the right sidebar."
     },
-    "hub": {
-      "integrations": {
-        "linearSetupBtn": "Linear setup"
-      }
-    },
     "automations": {
       "botTarget": {
         "resultsToThreadUnsupported": "The event's thread (requires event-thread replies)"
@@ -7374,8 +7308,8 @@
       "git": "Git"
     },
     "webAccess": {
-      "sectionTitle": "Web Search & Reading (Built-in Employees)",
-      "companyDefaultLabel": "Let built-in employees search and read webpages by default",
+      "sectionTitle": "Web search and reading",
+      "companyDefaultLabel": "Employees may search and read webpages",
       "companyDefaultDesc": "Built-in employees can search public web info and read pages with no plugins needed. Local, intranet, and cloud metadata addresses are always blocked, webpage content is isolated against prompt injection, and with the approval method “Ask every time” a request is put to you first.",
       "allowedDomainsLabel": "Allowed Websites (optional)",
       "allowedDomainsPlaceholder": "Empty = all public domains (e.g. github.com, docs.python.org)",

@@ -171,6 +171,15 @@ export function ToolsPage({
           onAdd={() => setIsAdding(true)}
         />
         <ToolsNotices list={list} hostName={hostName} isOffline={isOffline} />
+        {copyProgress ? (
+          <p role="status" className="text-[13px] text-muted-foreground">
+            {t(
+              'settings.mcpServers.empty.copyProgress',
+              'Copying servers from {{host}} ({{done}} of {{total}})… Saved keys and sign-ins aren’t copied.',
+              { host: copyProgress.fromHost, done: copyProgress.done, total: copyProgress.total }
+            )}
+          </p>
+        ) : null}
         {isEmpty && !isOwn ? (
           <McpEmptyHost
             target={target}

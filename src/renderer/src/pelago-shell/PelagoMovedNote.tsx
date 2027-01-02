@@ -12,7 +12,7 @@ export function PelagoMovedNote(): React.JSX.Element | null {
   useEffect(() => (isHere ? clearMovedPageNote : undefined), [isHere])
   return isHere ? (
     <p role="status" data-pelago-moved-note="" className="pt-3 text-xs text-muted-foreground">
-      {t('pelago.page.moved', '{{former}} moved to {{path}}', {
+      {t('pelago.page.moved', '“{{former}}” has moved to {{path}}', {
         former: note.formerName,
         path: pelagoPlacePath(note.place, t)
       })}

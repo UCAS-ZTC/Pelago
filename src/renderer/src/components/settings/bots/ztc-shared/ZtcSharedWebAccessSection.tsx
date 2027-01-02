@@ -79,14 +79,14 @@ export function ZtcSharedWebAccessSection({
       className="space-y-3 rounded-xl border border-border bg-card px-5 py-4 pelago-surface-card"
     >
       <h2 className="text-[15px] font-semibold text-foreground">
-        {t('pelago.webAccess.sectionTitle', 'Web Search & Reading (Built-in Employees)')}
+        {t('pelago.webAccess.sectionTitle', 'Web search and reading')}
       </h2>
 
       <SettingsSwitchRow
         className="gap-x-8 py-1"
         label={t(
           'pelago.webAccess.companyDefaultLabel',
-          'Let built-in employees search and read webpages by default'
+          'Employees may search and read webpages'
         )}
         description={t(
           'pelago.webAccess.companyDefaultDesc',

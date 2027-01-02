@@ -3068,7 +3068,6 @@
         "saved": "{{name}} salvo",
         "sharedOn": "{{name}} compartilha um único processo",
         "sharedOff": "{{name}} é executado uma vez por sessão",
-        "signedOut": "Você saiu de {{name}}",
         "removed": "{{name}} removido",
         "workspaces": "{{name}}: {{workspaces}}",
         "added": "{{name}} adicionado",
@@ -3133,15 +3132,8 @@
         "unreachable": "Não é possível alcançar {{host}}"
       },
       "signIn": "Entrar",
-      "signInActions": "Ações de login",
       "signInAgain": "Entrar novamente",
       "signOut": "Sair",
-      "remove": {
-        "title": "Remover {{name}}?",
-        "line": "As novas sessões em {{host}} não vão tê-lo. Os valores salvos e o login dele são excluídos.",
-        "confirm": "Remover",
-        "button": "Remover servidor"
-      },
       "found": {
         "onlyIn": "{{agents}} · somente {{projects}}",
         "move": "Mover para o Orca",
@@ -3150,7 +3142,6 @@
         "open": "Abrir",
         "copied": "{{name}} copiado para o Orca",
         "title": "Nos seus agentes",
-        "summary": "Servidores encontrados em {{agents}}: {{count}}",
         "moveAll": "Mover todos para o Orca"
       },
       "signedInToast": "Conectado a {{name}}",
@@ -3182,9 +3173,6 @@
         "allLine": "O Orca os remove das configurações de {{agents}} e mantém um backup.",
         "confirm": "Mover"
       },
-      "yours": "Seus",
-      "fromPlugins": "De plugins",
-      "description": "Servidores que seus agentes podem usar. As alterações valem para novas sessões.",
       "repo": {
         "on": "Ativado neste repositório",
         "add": "Adicionar um servidor para este repositório",
@@ -3776,8 +3764,6 @@
         "85f4fd7710": "Origens de Tarefas",
         "ab4b21b58e": "Nomenclatura de branch, refs base e Autor de IA do Git.",
         "09607cb0fe": "Git e Controle de Versão",
-        "33a5e1d597": "Conecte GitHub, GitLab, Linear e serviços de hospedagem de código.",
-        "2b043783ef": "Integrações",
         "2cd4ea75da": "Padrões de espaço de trabalho, configuração do aplicativo e manutenção.",
         "13241992bd": "Geral",
         "724c440e72": "primeiros passos",
@@ -6856,8 +6842,6 @@
           "b79b5b31e9": "Shells, renderização, sessões e comportamento do terminal.",
           "3de4bbb841": "Terminal",
           "cfa34f4465": "Nomenclatura de branch, refs base e Autor de IA do Git.",
-          "b07041697f": "Conecte GitHub, GitLab, Linear e serviços de hospedagem de código.",
-          "c9ca101a3b": "Integrações",
           "f9b77539fd": "Padrões de espaço de trabalho, configuração do aplicativo e manutenção.",
           "7807c11c4d": "Geral",
           "6855b0f77d": "Conclua os fluxos de trabalho essenciais que tornam o Orca útil para trabalho paralelo com agentes.",

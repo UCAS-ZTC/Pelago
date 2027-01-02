@@ -98,7 +98,7 @@ export function PelagoCompanySidebar({
   const activeView = useAppStore((s) => s.activeView)
   const ztcSection = useAppStore((s) => s.ztcDashboardSection)
   const ztcSharedHubTab = useAppStore((s) => s.ztcSharedHubTab)
-  const repoCount = useAppStore((s) => s.repos.length)
+  const repoCount = useAppStore((s) => s.repos.filter((repo) => repo.displayName !== '~').length)
   const fallbackGroupRoomId = useAppStore(selectActiveBotGroupRoomId)
   const resolvedActiveGroupId = activeGroupId !== undefined ? activeGroupId : fallbackGroupRoomId
   const terms = usePelagoOrgTerminology(undefined, hostId)

@@ -189,7 +189,7 @@ describe('PelagoPipelineSinksEditor append_memory scope selectors', () => {
 
     // Switching scope to shared drops stale departmentId
     fireEvent.click(screen.getByRole('combobox', { name: 'Who may remember it' }))
-    fireEvent.click(await screen.findByText('Everyone (shared brain)'))
+    fireEvent.click(await screen.findByText('Everyone (shared memory)'))
     expect(latest[0]).toEqual({
       kind: 'append_memory',
       scope: 'shared',

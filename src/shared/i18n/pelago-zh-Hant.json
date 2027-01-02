@@ -27,8 +27,6 @@
         "moveAll": "全部移至 Pelago",
         "movedMany_other": "已將 {{count}} 個伺服器移至 Pelago",
         "movedMany_one": "已將 {{count}} 個伺服器移至 Pelago",
-        "summary_one": "在 {{agents}} 中找到 {{count}} 個伺服器",
-        "summary_other": "在 {{agents}} 中找到 {{count}} 個伺服器",
         "title": "在其他 AI 工具裡找到的"
       },
       "move": {
@@ -76,7 +74,6 @@
         "restartIdle_one": "重新啟動 {{count}} 個閒置工作階段",
         "restartIdle_other": "重新啟動 {{count}} 個閒置工作階段"
       },
-      "backToList": "返回工具清單",
       "custom": {
         "addMany_one": "新增 {{count}} 個伺服器",
         "addMany_other": "新增 {{count}} 個伺服器",
@@ -112,21 +109,10 @@
         "argsInvalid": "請檢查是否有未閉合的引號或不支援的 Shell 運算子。"
       },
       "status": {
-        "ready": "連線已驗證",
-        "notChecked": "尚未檢查",
         "couldNotCheck": "這次沒能檢查，不知道它能不能用。",
         "startFailed": "無法在 {{host}} 上啟動"
       },
-      "remove": {
-        "removing": "正在移除…",
-        "button": "移除工具",
-        "line": "{{host}}上的新對話將不再使用它，已儲存的金鑰和登入資訊也會一起刪除。"
-      },
       "retry": "重試",
-      "unreadableOnHost": "無法在 {{host}} 上讀取已儲存的登入資訊或金鑰",
-      "checkingConnection": "正在檢查連線…",
-      "checkConnection": "檢查連線",
-      "serverFallbackTitle": "MCP 伺服器",
       "openServer": "開啟 {{name}}",
       "signInStarting": "正在啟動登入…",
       "signInChecking": "正在檢查 {{app}}…",
@@ -140,7 +126,6 @@
         "allowPrivateNetwork": "允許存取區域網路或內網位址",
         "allowPrivateNetworkHint": "只有當內網網址指向公司或家庭區域網路（如 10.x、192.168.x、Tailscale）時才開啟。雲端中繼資料位址仍會自動攔截。"
       },
-      "description": "員工和 AI 程式能用的連接工具（MCP），修改會在新對話裡生效。",
       "title": "工具服務（MCP）",
       "addServer": "新增工具",
       "add": {
@@ -148,7 +133,6 @@
       },
       "loading": "正在讀取工具…",
       "unsupported": "{{host}}暫不支援工具服務（MCP）。",
-      "yours": "已連接的工具",
       "catalog": {
         "caption": "常用工具",
         "search": "搜尋工具",
@@ -2338,10 +2322,7 @@
       "refresh": "重新整理指揮中心",
       "tabs": {
         "cards": "總覽與卡片",
-        "org": "組織架構",
-        "events": "事件聯動",
-        "shared": "團隊共享中心",
-        "guide": "玩法範本"
+        "events": "事件聯動"
       },
       "tasksAndRoutines": "任務與定時任務",
       "loadDemoCard": "載入範例卡片",
@@ -2370,7 +2351,6 @@
         "googleReady": "Google 已接入",
         "googleUnconfigured": "Google 未接入",
         "rulesActive": "{{count}} 條聯動已開啟",
-        "openShared": "管理共享中心",
         "openMcp": "管理 MCP",
         "openEvents": "管理事件聯動",
         "openGuide": "快速上手"
@@ -2394,7 +2374,6 @@
         "emitTest": "發送測試事件",
         "testEmitted": "測試事件已傳送。",
         "testEmitFailed": "發送測試事件失敗。",
-        "openSharedHub": "開啟團隊共享中心",
         "openEventsTab": "設定事件聯動"
       },
       "guide": {
@@ -2453,7 +2432,6 @@
         "subtitle": "在這裡給 AI 員工分工、交代任務、查看進展，就像帶一個真實的團隊。",
         "card4Title": "組織架構和審批",
         "card4Desc": "自己安排總裁助理、部門和小組，決定哪些事員工可以直接做。下屬做完會自動回報，出了問題會馬上告訴你。",
-        "card1Title": "全公司的制度、知識與工具",
         "card1Desc": "寫一次，所有員工都會遵守和記得。共享技能和已接入的工具，新員工也會自動用上，可以單獨給某位員工關掉。",
         "card2Title": "首頁卡片",
         "card2Desc": "員工可隨時刷新折線/面積/柱狀/圓餅圖與可排序表格，點擊任意資料點即可側滑下鑽詳情與觸發操作。",
@@ -2776,7 +2754,7 @@
           "presetWorkerRoute": "叫員工來查",
           "presetWorkerPrompt": "一個背景任務失敗了。請查明原因，並提出修復建議。",
           "presetWebhookName": "用其他程式的資料更新卡片",
-          "presetWebhookDesc": "你電腦上的腳本或程式發來資料後，首頁卡片會自動新增或更新，不消耗模型額度。要先開啟下方的接收開關。",
+          "presetWebhookDesc": "你電腦上的腳本或程式傳來資料後，首頁卡片會自動新建或更新，不消耗模型額度。要先在「設定 → 進階」開啟接收開關。",
           "presetWebhookRoute": "用收到的資料更新卡片",
           "presetWebhookDetail": "步驟：{{result.step}}\n\n數值：{{result.value}}\n\n{{result.summary}}",
           "presetHierarchyName": "下級任務出問題時記到卡片",
@@ -2960,13 +2938,10 @@
       "hubTitle": "團隊共享中心",
       "allBotsBadge": "全員工共享",
       "hubDesc": "寫在這裡的要求、記憶和技能，所有員工都會用到，以後新建的員工也一樣。",
-      "refreshAria": "重新整理共享大腦",
       "loading": "正在載入…",
       "loadFailed": "沒能載入此頁。",
       "retry": "重試",
-      "tabInstructions": "公司制度",
       "tabMemory": "共享記憶",
-      "tabDefaults": "共享技能與預設設定",
       "instructionsAria": "公司制度",
       "discard": "放棄變更",
       "saving": "儲存中…",
@@ -3041,32 +3016,26 @@
       "defaults": {
         "saved": "新員工預設設定已儲存",
         "saveFailed": "無法儲存預設設定",
-        "skillsPoolTitle": "共享技能",
-        "skillsPoolEmpty": "還沒有共享技能。點下方「新增技能」寫一份，或把技能資料夾放進共享目錄，所有員工都會自動用上。",
-        "defaultAgent": "新員工預設用什麼執行",
+        "defaultAgent": "預設執行程式",
         "defaultAgentDesc": "新建員工時預設選它，之後可以給每位員工單獨改。",
         "followHost": "跟隨這台電腦的設定",
-        "defaultPermission": "新員工預設能做什麼",
+        "defaultPermission": "預設權限",
         "defaultPermissionDesc": "新建員工未單獨指定權限時自動套用。",
         "sameAsChats": "與一般對話一致",
         "permAsk": "操作前詢問",
         "permAcceptEdits": "自動接受編輯",
         "permAuto": "自動模式",
         "permFullAccess": "完整存取權",
-        "linkAllProjects": "使用本機所有專案裡的技能",
+        "linkAllProjects": "使用本機所有專案的技能",
         "linkAllProjectsDesc": "新員工會自動用上這台電腦所有專案裡已有的技能。",
         "defaultSkillProjects": "只用這些專案裡的技能",
         "defaultSkillProjectsDesc": "勾選後，新員工會自動用上這些專案裡的技能。",
-        "teamRoster": "讓每位員工知道團隊裡有誰、負責什麼",
+        "teamRoster": "向員工提供團隊名冊",
         "teamRosterDesc": "讓每位員工都知道團隊裡其他成員的名字與專長，方便 @ 協作與任務交接。",
         "hostMcp": "使用這台電腦上的工具",
         "hostMcpDesc": "新員工可以使用「模型與工具 → 工具」裡所有已開啟的工具服務，也可以單獨為某位員工關掉。",
-        "googleDefault": "新員工預設可以使用已登入的 Google 帳號",
+        "googleDefault": "使用已登入的 Google 帳號",
         "googleDefaultDesc": "包括這台電腦上已登入的 Gmail、日曆和雲端硬碟。",
-        "inheritSoulMemory": "新員工預設使用公司制度和共享記憶",
-        "inheritSoulMemoryDesc": "新員工會自動遵守公司制度，也會記得共享記憶。",
-        "inheritSkills": "新員工預設使用共享技能",
-        "inheritSkillsDesc": "新員工會自動用上全部共享技能。",
         "toolEntrance": "Codex 和 Antigravity 員工直接使用 Pelago 的工具",
         "toolEntranceDesc": "不再拼指令，直接呼叫工具。等你核准時先停下，你核准後自動接著做。已開啟的聊天下次啟動時生效。"
       },
@@ -3088,13 +3057,6 @@
         "skills": "{{count}} 個共享技能",
         "customize": "前往修改公司預設設定"
       },
-      "deptMemoriesTitle": "每個{{unit}}自己的記憶",
-      "deptMemoriesDesc": "每個{{unit}}有自己的記憶，只有該{{unit}}的員工會讀到，不會干擾其他{{unit}}。",
-      "openOrgChartBtn": "去架構圖管理",
-      "deptMemoriesEmpty": "還沒有建立{{unit}}。可以去「組織架構」新增，或去「玩法範本」一鍵搭建公司架構。",
-      "deptMemoriesSheetDesc": "編輯這個{{unit}}自己的記憶",
-      "tabModels": "模型分配",
-      "title": "共享大腦",
       "discardSoulDesc": "你對公司制度的修改還沒有儲存，離開後會遺失。",
       "discardSoulTitle": "放棄沒儲存的修改？",
       "hostSwitchDirtyTitle": "放棄沒儲存的修改？",
@@ -4105,7 +4067,6 @@
     },
     "code": {
       "tabs": {
-        "workbench": "返回工作台",
         "externalTasks": "外部任務",
         "artifacts": "產出物"
       },
@@ -4128,25 +4089,10 @@
       }
     },
     "hub": {
-      "eventsTitle": "事件聯動與本機 Webhook",
-      "integrationsTitle": "工具與整合",
-      "tabs": {
-        "events": "事件聯動",
-        "schedules": "自動化總覽",
-        "skills": "技能",
-        "plugins": "外掛",
-        "mcpLink": "工具與整合"
-      },
       "integrations": {
-        "tabsAria": "工具與整合子頁",
-        "mcpTab": "連接的工具",
-        "providersTab": "線上服務",
         "taskSourcesBtn": "任務來源篩選",
-        "mcpDesc": "連接的工具（MCP）可以讓員工直接操作外部軟體，例如查資料庫、讀寫文件或操作設計軟體。右上角可以切換其他電腦。",
         "providersDesc": "使用桌面工作區憑證一站式連線 GitHub、GitLab、Bitbucket、Azure DevOps、Gitea、Linear 與 Jira；已連線的平台會自動出現在工程模式的任務頁。",
-        "mcpDescSingleHost": "連接的工具（MCP）可以讓員工直接操作這台電腦上的外部軟體，例如查資料庫、讀寫文件或操作設計軟體。",
         "linearSkillBtn": "Linear 技能",
-        "imBridgeTab": "聊天軟體",
         "a2aTab": "其他團隊"
       }
     },
@@ -4155,8 +4101,6 @@
       "sharedBrainLinkDesc": "公司制度、共享記憶和新員工預設設定在「制度與知識」，部門和彙報關係在「組織架構」。",
       "openTeamShared": "開啟",
       "jumpToWorkspace": "位於其他工作域",
-      "relocatedHint": "員工、MCP、技能與外掛已歸整至對應工作域",
-      "footerHub": "MCP 與擴充",
       "footerDisk": "磁碟空間",
       "groups": {
         "generalAppearance": "通用與外觀",
@@ -4167,7 +4111,6 @@
         "privacySecurity": "隱私、安全與權限",
         "statsAdvanced": "統計與進階"
       },
-      "relocatedHintWeb": "MCP 與技能已歸整至對應工作域",
       "dismissChecklist": "隱藏入門清單（仍可透過設定搜尋開啟）"
     },
     "mode": {
@@ -4203,8 +4146,6 @@
       "openHomeDesc": "直連總裁助理、處理跨全站待辦收件匣並檢視即時態勢卡片。",
       "openTeamOrgTitle": "開啟組織架構",
       "openTeamOrgDesc": "管理部門和彙報關係、處理待你確認的事項，並查看已分配任務。",
-      "openSharedBrainTitle": "開啟共享大腦",
-      "openSharedBrainDesc": "查看和修改公司制度、共享記憶、共享技能和新員工的預設設定。",
       "openPlaybooksTitle": "開啟玩法範本",
       "openPlaybooksDesc": "一鍵裝配多員工協同情境與公司藍圖範本。",
       "openEventsTitle": "開啟事件聯動",
@@ -4223,8 +4164,6 @@
       "openMobileDesc": "配對並連線相容的行動端協同用戶端。",
       "toggleCodeModeTitle": "切換工程側欄模式（簡潔 / 工作區樹）",
       "toggleCodeModeDesc": "在公司模式與工程模式（四欄編碼 IDE）之間一鍵切換。",
-      "openIntegrationsTitle": "開啟工具與整合",
-      "openIntegrationsDesc": "設定 MCP 伺服器、本機工具與外部整合。",
       "modeSimpleTitle": "切換至公司模式",
       "modeSimpleDesc": "回到 AI 公司：員工、任務和簡報。終端機會在背景繼續執行。",
       "modeProTitle": "切換至工程模式",
@@ -4254,13 +4193,6 @@
       "openChatAppsDesc": "連接飛書、Telegram、釘釘等，在那裡與員工對話。",
       "openRunsTitle": "開啟執行記錄",
       "openRunsDesc": "查看自動執行的事項、時間和結果。"
-    },
-    "domainSubBar": {
-      "shareSkillsSettings": "分享設定",
-      "sharedLinksSettings": "共用連結",
-      "taskSettings": "任務源設定",
-      "artifactSettings": "分享設定",
-      "mobileSettings": "行動端設定"
     },
     "onboarding": {
       "badge": "快速上手 · 3 步",
@@ -6528,7 +6460,6 @@
         "answered": "這件事已經處理過了。",
         "detailsShort": "詳情",
         "open": "在工具表裡看",
-        "openAll": "看全部公司工具和狀態",
         "askToggleFailed": "沒能更新這項設定。"
       },
       "sheet": {
@@ -6887,9 +6818,7 @@
       "briefing": "簡報",
       "organization": "組織架構",
       "projects": "專案工作區",
-      "sharedBrain": "共享大腦",
       "automations": "自動化",
-      "schedules": "總覽",
       "skills": "技能",
       "plugins": "外掛",
       "tasks": "任務",
@@ -6898,7 +6827,6 @@
       "diskSpace": "磁碟空間",
       "settings": "設定",
       "events": "事件聯動",
-      "integrations": "工具與整合",
       "playbooks": "玩法範本",
       "pipelines": "工作流程",
       "models": "模型路由中心",
@@ -6996,7 +6924,6 @@
       "memoryScope": "會記得什麼",
       "memoryScopeDept": "每次對話都會遵守公司制度，也會記得「{{dept}}」的共享記憶。",
       "memoryScopeCompany": "每次對話都會遵守公司制度，也會記得共享記憶。",
-      "sharedInstructions": "公司制度",
       "workspaceDir": "工作目錄",
       "hostLabel": "所在電腦",
       "deliverablesAndEvidence": "交付的成果",
@@ -7466,7 +7393,6 @@
       "voice": {
         "description": "使用已設定的語音 API 端點進行語音輸入。"
       },
-      "relocatedHintStandalone": "員工、MCP 與技能已歸整至對應工作域",
       "appearance": {
         "appIconDescWindows": "選擇工作列與視窗切換器中顯示的應用程式圖示。"
       },
@@ -7535,14 +7461,6 @@
         "thisDevice": "這台裝置"
       },
       "search": {
-        "imChannelsTitle": "飛書 / Telegram IM 通道",
-        "imChannelsDesc": "設定飛書長連線或 Telegram Bot 輪詢，實現零公網 IP 手機遙控與審批。",
-        "a2aTitle": "跨團隊 A2A",
-        "a2aDesc": "發布唯讀可驗證 SOP 技能並連線外部 A2A 對端團隊。",
-        "vaultTitle": "工具和金鑰",
-        "vaultDesc": "員工能用的伺服器、網路服務、密碼和金鑰，加密存在這台電腦上。",
-        "pipelinesTitle": "工作流程",
-        "pipelinesDesc": "讓幾位員工按固定步驟完成一件事，每一步都可以檢查，沒通過就重做。",
         "openWorkspaceCta": "前往開啟 →"
       },
       "cliPath": {
@@ -8080,11 +7998,7 @@
       }
     },
     "shared": {
-      "tabSoulShort": "公司制度",
-      "tabDeptMemory": "部門記憶",
-      "tabModelsShort": "模型路由中心",
-      "soulDesc": "全公司員工都要遵守的約定。改動從他們的下一次回覆開始生效。",
-      "writeMemoryBtn": "寫入記憶",
+      "soulDesc": "全公司員工都要遵守的制度。改動從他們的下一次回覆開始生效。",
       "memory": {
         "searchPlaceholder": "搜尋共享記憶…",
         "searchAria": "搜尋共享記憶",
@@ -8105,27 +8019,11 @@
         "companyCharterRunner": "公司制度"
       },
       "rail": {
-        "aria": "共享大腦狀態概覽",
-        "inheritanceTitle": "新員工預設能用什麼",
-        "inheritanceHint": "對以後新建的員工生效。數字表示現在有幾位員工在用。",
-        "soulRow": "公司制度",
         "skillsRow": "共享技能",
-        "itemsCount": "{{count}} 條",
-        "tiersTitle": "各檔位的模型",
         "offline": "離線",
-        "unavailable": "無法使用",
-        "tierModelsCount": "{{count}} 個模型",
-        "tierNone": "暫無",
-        "ledgerEmpty": "這段時間沒有用過模型。",
-        "manageRoutingBtn": "分配模型",
-        "itemsCount_one": "{{count}} 條",
-        "itemsCount_other": "{{count}} 條",
-        "tierModelsCount_one": "{{count}} 個模型",
-        "tierModelsCount_other": "{{count}} 個模型",
         "overviewTitle": "儲存內容",
         "overviewFacts": "共享記憶",
         "overviewTopics": "專題檔案",
-        "overviewSoul": "公司制度",
         "overviewSkills": "共享技能",
         "storagePath": "本機目錄",
         "charsShort": "{{count}} 字",
@@ -8133,7 +8031,6 @@
         "inUseHint": "正在使用的員工",
         "openFolderFailed": "無法開啟資料夾。"
       },
-      "tabVault": "工具和金鑰",
       "soul": {
         "saved": "已儲存",
         "unsaved": "未儲存",
@@ -8148,9 +8045,6 @@
         "fileLabel": "儲存在本機檔案"
       },
       "defaults": {
-        "coreTitle": "執行方式和權限",
-        "integrationsTitle": "團隊資訊和已接入的工具",
-        "skillsCount": "{{count}} 項技能",
         "startTitle": "新員工",
         "teamTitle": "團隊與工具",
         "inUse": "正在使用的員工：{{inUse}}"
@@ -10739,7 +10633,6 @@
       "recheckFailedToast": "無法重新檢查技能狀態。",
       "sharedTeamTitle": "公司共享技能",
       "sharedTeamDesc": "技能是一份操作說明，員工遇到這類工作時會照著做。放在公司共享資料夾裡的技能，所有員工都會用。",
-      "openSharedBrainBtn": "去共享大腦管理",
       "sharedTeamOffline": "重新連線後即可檢視公司共享技能。",
       "sharedTeamLoading": "正在載入公司共享技能…",
       "sharedTeamError": "沒能載入公司共享技能：{{detail}}",
@@ -10786,7 +10679,6 @@
       "sharedPoolDirectHint": "會儲存到公司共享資料夾，所有員工馬上就能用。",
       "autoAsciiSlugHint": "已自動產生英文資料夾名「{{slug}}」，也可以在上方修改。",
       "invalidSlugHint": "只能用小寫字母、數字或連字號（如 release-check）。",
-      "sharedFolderLabel": "共享資料夾",
       "providerUniversal": "通用",
       "instructionsHeading": "操作說明"
     },
@@ -10928,11 +10820,6 @@
       "directNoticeBody": "開箱就能搜尋 Pelago Direct 員工對話和工作區聊天紀錄；如果還想搜尋外部程式工具的紀錄，請到「設定 → AI 程式」啟用對應工具。",
       "noCodeWorktreeTooltip": "請先發起一次 Pelago Direct 對話或新增一個專案，再於右側邊欄瀏覽工作階段歷史。"
     },
-    "hub": {
-      "integrations": {
-        "linearSetupBtn": "連接 Linear"
-      }
-    },
     "automations": {
       "botTarget": {
         "resultsToThreadUnsupported": "事件所屬執行緒（需啟用事件執行緒回覆）"
@@ -11007,8 +10894,8 @@
       "git": "Git"
     },
     "webAccess": {
-      "sectionTitle": "員工聯網搜尋（內建標配）",
-      "companyDefaultLabel": "預設允許員工上網查資料、看網頁",
+      "sectionTitle": "網頁搜尋與讀取",
+      "companyDefaultLabel": "允許搜尋和讀取網頁",
       "companyDefaultDesc": "內建員工不用裝外掛就能上網查資料、讀網頁內容。系統會自動攔截本機、內網和雲端中繼資料位址並防網頁惡意指令；審批方式為「每次都問」時，上網請求會先請你核准。",
       "allowedDomainsLabel": "只允許存取這些網站（選填）",
       "allowedDomainsPlaceholder": "留空 = 允許全部公網網域（如 github.com, docs.python.org）",

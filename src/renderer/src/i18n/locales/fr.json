@@ -1824,7 +1824,6 @@
         "saved": "{{name}} enregistré",
         "sharedOn": "{{name}} partage un seul processus",
         "sharedOff": "{{name}} s'exécute une fois par session",
-        "signedOut": "Déconnecté de {{name}}",
         "removed": "{{name}} supprimé",
         "workspaces": "{{name}} : {{workspaces}}",
         "added": "{{name}} ajouté",
@@ -1889,15 +1888,8 @@
         "unreachable": "Impossible de joindre {{host}}"
       },
       "signIn": "Se connecter",
-      "signInActions": "Actions de connexion",
       "signInAgain": "Se reconnecter",
       "signOut": "Se déconnecter",
-      "remove": {
-        "title": "Supprimer {{name}} ?",
-        "line": "Les nouvelles sessions sur {{host}} ne l'auront plus. Ses valeurs enregistrées et sa connexion sont supprimées.",
-        "confirm": "Supprimer",
-        "button": "Supprimer le serveur"
-      },
       "found": {
         "onlyIn": "{{agents}} · {{projects}} uniquement",
         "move": "Déplacer vers Orca",
@@ -1906,7 +1898,6 @@
         "open": "Ouvrir",
         "copied": "{{name}} copié vers Orca",
         "title": "Dans vos agents",
-        "summary": "{{count}} serveurs trouvés dans {{agents}}",
         "moveAll": "Tout déplacer vers Orca"
       },
       "signedInToast": "Connecté à {{name}}",
@@ -1938,9 +1929,6 @@
         "allLine": "Orca les retire des paramètres de {{agents}} et en conserve une sauvegarde.",
         "confirm": "Déplacer"
       },
-      "yours": "Les vôtres",
-      "fromPlugins": "Issus des plugins",
-      "description": "Serveurs que vos agents peuvent utiliser. Les modifications s'appliquent aux nouvelles sessions.",
       "repo": {
         "on": "Activé dans ce dépôt",
         "add": "Ajouter un serveur pour ce dépôt",
@@ -3252,8 +3240,6 @@
         "85f4fd7710": "Sources de tâches",
         "ab4b21b58e": "Nommage des branches, refs de base et Git AI Author.",
         "09607cb0fe": "Git & gestion de code source",
-        "33a5e1d597": "Connectez GitHub, GitLab, Linear et les services d'hébergement de sources.",
-        "2b043783ef": "Intégrations",
         "2cd4ea75da": "Valeurs par défaut des espaces de travail, configuration de l'app et maintenance.",
         "13241992bd": "Général",
         "724c440e72": "prise en main",
@@ -10344,8 +10330,6 @@
           "b79b5b31e9": "Shells, moteur de rendu, sessions et comportement du terminal.",
           "3de4bbb841": "Terminal",
           "cfa34f4465": "Nommage des branches, refs de base et Git AI Author.",
-          "b07041697f": "Connectez GitHub, GitLab, Linear et les services d'hébergement de sources.",
-          "c9ca101a3b": "Intégrations",
           "f9b77539fd": "Valeurs par défaut des espaces de travail, configuration de l'app et maintenance.",
           "7807c11c4d": "Général",
           "6855b0f77d": "Terminez les workflows essentiels qui rendent Orca utile au travail parallèle avec des agents.",

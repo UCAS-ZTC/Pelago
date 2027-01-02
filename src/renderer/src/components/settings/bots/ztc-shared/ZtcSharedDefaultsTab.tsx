@@ -131,7 +131,7 @@ export function ZtcSharedDefaultsTab({
         <DefaultsCard title={t('pelago.shared.defaults.startTitle', 'New employees')}>
           <SettingsRow
             className="gap-x-6"
-            label={t('ztc.shared.defaults.defaultAgent', 'Default engine for new employees')}
+            label={t('ztc.shared.defaults.defaultAgent', 'Default program')}
             description={t(
               'ztc.shared.defaults.defaultAgentDesc',
               'Used automatically when creating a new employee. You can change it for any employee later.'
@@ -149,7 +149,7 @@ export function ZtcSharedDefaultsTab({
                 }}
               >
                 <SelectTrigger
-                  aria-label={t('ztc.shared.defaults.defaultAgent', 'Default engine for new employees')}
+                  aria-label={t('ztc.shared.defaults.defaultAgent', 'Default program')}
                   size="sm"
                 >
                   <SelectValue />
@@ -169,7 +169,7 @@ export function ZtcSharedDefaultsTab({
           />
           <SettingsRow
             className="gap-x-6"
-            label={t('ztc.shared.defaults.defaultPermission', 'Default permission mode')}
+            label={t('ztc.shared.defaults.defaultPermission', 'Default permission')}
             description={t(
               'ztc.shared.defaults.defaultPermissionDesc',
               'Applied automatically when a new employee has no custom permission override.'
@@ -187,7 +187,7 @@ export function ZtcSharedDefaultsTab({
                 }}
               >
                 <SelectTrigger
-                  aria-label={t('ztc.shared.defaults.defaultPermission', 'Default permission mode')}
+                  aria-label={t('ztc.shared.defaults.defaultPermission', 'Default permission')}
                   size="sm"
                 >
                   <SelectValue />
@@ -222,7 +222,7 @@ export function ZtcSharedDefaultsTab({
         <DefaultsCard title={t('pelago.shared.defaults.teamTitle', 'Team and tools')}>
           <SettingsSwitchRow
             className="gap-x-6"
-            label={t('ztc.shared.defaults.teamRoster', 'Tell every employee who is on the team')}
+            label={t('ztc.shared.defaults.teamRoster', 'Team roster for every employee')}
             description={t(
               'ztc.shared.defaults.teamRosterDesc',
               'Helps every employee know teammate names and specialties for @mentions and handoffs.'
@@ -251,7 +251,7 @@ export function ZtcSharedDefaultsTab({
           />
           <SettingsSwitchRow
             className="gap-x-6"
-            label={t('ztc.shared.defaults.googleDefault', 'Share Host Google accounts by default')}
+            label={t('ztc.shared.defaults.googleDefault', 'Use the signed-in Google accounts')}
             description={t(
               'ztc.shared.defaults.googleDefaultDesc',
               'New employees automatically share signed-in local Google services (Gmail / Calendar / Drive).'
@@ -266,7 +266,7 @@ export function ZtcSharedDefaultsTab({
             className="gap-x-6"
             label={t(
               'ztc.shared.defaults.linkAllProjects',
-              'Auto-link all local projects’ skills on new bots'
+              'Use the skills of all local projects'
             )}
             description={t(
               'ztc.shared.defaults.linkAllProjectsDesc',

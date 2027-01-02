@@ -20,7 +20,7 @@ describe('McpEmptyHost & useSettingsHostLabel plain copy', () => {
     expect(screen.getByTestId('host-label').textContent).toBe('This computer')
   })
 
-  it('explains what connected tools (MCP) do and shows the Add tool action in the empty state', () => {
+  it('explains what tool services (MCP) do and shows the Add tool action in the empty state', () => {
     render(
       <McpEmptyHost
         target={{ kind: 'local' }}
@@ -33,7 +33,7 @@ describe('McpEmptyHost & useSettingsHostLabel plain copy', () => {
       />
     )
 
-    expect(screen.getByText('No connected tools on This computer yet')).toBeTruthy()
+    expect(screen.getByText('No tools on This computer yet')).toBeTruthy()
     expect(screen.getByText(/Once you connect a tool \(MCP\)/i)).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Add tool' })).toBeTruthy()
   })

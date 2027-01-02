@@ -223,9 +223,9 @@ export function ZtcSharedMemoryFactList({
   }
 
   return (
-    <div className="flex flex-1 flex-col justify-between gap-3">
+    <div className="flex flex-col gap-3">
       {pinnedEditCard}
-      <ul className="grid grid-cols-1 gap-2.5 @[68rem]/team-pane:grid-cols-2">
+      <ul className="flex flex-col divide-y divide-border/70 rounded-xl border border-border bg-card px-5 pelago-surface-card">
         {visibleFacts.map((fact) => {
           const key = fact.source?.toLowerCase()
           const matchedBot = key ? (botById.get(key) ?? botByName.get(key)) : undefined
@@ -234,9 +234,9 @@ export function ZtcSharedMemoryFactList({
           return (
             <li
               key={fact.line}
-              className="flex items-start justify-between gap-3 rounded-xl border border-border bg-card p-3.5 pelago-surface-card transition-colors hover:border-foreground/15"
+              className="flex items-start justify-between gap-3 py-3"
             >
-              <div className="min-w-0 flex-1 space-y-2">
+              <div className="min-w-0 flex-1 space-y-1.5">
                 {isEditing ? (
                   <ZtcSharedMemoryFactEditRow
                     originalFactText={fact.text}
@@ -250,9 +250,9 @@ export function ZtcSharedMemoryFactList({
                     onClose={closeEdit}
                   />
                 ) : (
-                  <p className="text-xs leading-relaxed break-words text-foreground">{fact.text}</p>
+                  <p className="text-[13px] leading-relaxed break-words text-foreground">{fact.text}</p>
                 )}
-                <div className="flex min-w-0 flex-wrap items-center gap-2 text-3xs text-muted-foreground">
+                <div className="flex min-w-0 flex-wrap items-center gap-2 text-3xs text-muted-foreground empty:hidden">
                   {matchedBot ? (
                     <span title={matchedBot.name} className="inline-flex min-w-0 max-w-full items-center gap-1.5 font-medium text-foreground/85">
                       <BotAvatar bot={matchedBot} className="size-4 shrink-0 rounded text-3xs" />

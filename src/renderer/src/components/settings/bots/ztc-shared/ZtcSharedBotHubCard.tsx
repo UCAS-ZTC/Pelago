@@ -282,12 +282,15 @@ export function ZtcSharedBotHubCard({
 
   return (
     <div data-pelago-shared-brain="" className="flex min-h-full w-full min-w-0 flex-1 flex-col gap-4">
-      <PelagoPageRefreshButton
-        inTopBar={inTopBar}
-        busy={loading}
-        offline={offline}
-        onRefresh={handleRefresh}
-      />
+      {/* The list of tools has its own button, which also asks every address again. */}
+      {currentTab === 'tools' ? null : (
+        <PelagoPageRefreshButton
+          inTopBar={inTopBar}
+          busy={loading}
+          offline={offline}
+          onRefresh={handleRefresh}
+        />
+      )}
       {isAlone ? null : statusFallback}
       <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-5 @[58rem]/team-pane:flex-row">
         <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-4">

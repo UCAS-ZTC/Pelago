@@ -6,7 +6,7 @@ import { applyApprovedDepartmentProposal } from './pelago-department-proposal-ap
 const synth = (...parts: string[]) => parts.join('')
 
 describe('memory secret guard across shared, department, and private memory', () => {
-  it('blocks Chinese and English secrets with a plain-language Shared Brain Vault hint', async () => {
+  it('blocks Chinese and English secrets with a plain hint where to keep them', async () => {
     const cnPassword = synth('\u5bc6\u7801\uff1a', 'Abc123', '!@#')
     const cnKey = synth('\u79d8\u94a5=', 'k9m8x7', '_q2p')
     const cnOtp = synth('\u9a8c\u8bc1\u7801\uff1a', '582', '910')
@@ -14,7 +14,7 @@ describe('memory secret guard across shared, department, and private memory', ()
 
     for (const sample of [cnPassword, cnKey, cnOtp, enPassword]) {
       await expect(assertNoSecretsInStagedWrite(sample, '_shared/MEMORY.md', [])).rejects.toThrow(
-        /password or key.*Shared Brain.*Tools and keys/i
+        /password or key.*Models & Tools.*Tools/i
       )
     }
   })

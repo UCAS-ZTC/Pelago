@@ -52,7 +52,8 @@ export function PelagoPageTabs(): React.JSX.Element | null {
   }
   const column = group === 'automations' ? WIDE_COLUMN : PELAGO_PAGE_COLUMN
   return (
-    <div data-pelago-page-tabs="" className="shrink-0">
+    // The same room for a scrollbar as the page below has, so that both columns have the same edges.
+    <div data-pelago-page-tabs="" className="scrollbar-sleek shrink-0 overflow-y-hidden [scrollbar-gutter:stable]">
       <div className={cn(column, group === 'automations' ? undefined : 'pt-3')}>
         <div className="border-b border-border">
           <div className="scrollbar-none h-10.5 overflow-x-auto overflow-y-hidden">

@@ -2151,7 +2151,6 @@
         "saved": "{{name}} kaydedildi",
         "sharedOn": "{{name}} tek bir işlemi paylaşıyor",
         "sharedOff": "{{name}} her oturumda ayrı çalışıyor",
-        "signedOut": "{{name}} oturumu kapatıldı",
         "removed": "{{name}} kaldırıldı",
         "workspaces": "{{name}}: {{workspaces}}",
         "added": "{{name}} eklendi",
@@ -2210,15 +2209,8 @@
         "unreachable": "{{host}} adresine ulaşılamıyor"
       },
       "signIn": "Oturum aç",
-      "signInActions": "Oturum açma işlemleri",
       "signInAgain": "Tekrar oturum aç",
       "signOut": "Oturumu kapat",
-      "remove": {
-        "title": "{{name}} kaldırılsın mı?",
-        "line": "{{host}} üzerindeki yeni oturumlarda bu sunucu olmayacak. Kayıtlı değerleri ve oturum açma bilgileri silinir.",
-        "confirm": "Kaldır",
-        "button": "Sunucuyu kaldır"
-      },
       "found": {
         "onlyIn": "{{agents}} · yalnızca {{projects}}",
         "move": "Orca'ya taşı",
@@ -2227,7 +2219,6 @@
         "open": "Aç",
         "copied": "{{name}} Orca'ya kopyalandı",
         "title": "Ajanlarınızda",
-        "summary": "{{agents}} içinde {{count}} sunucu bulundu",
         "moveAll": "Tümünü Orca'ya taşı"
       },
       "signedInToast": "{{name}} için oturum açıldı",
@@ -2259,9 +2250,6 @@
         "allLine": "Orca bunları {{agents}} ayarlarından kaldırır ve bir yedeğini tutar.",
         "confirm": "Taşı"
       },
-      "yours": "Sizinkiler",
-      "fromPlugins": "Eklentilerden",
-      "description": "Ajanlarınızın kullanabileceği sunucular. Değişiklikler yeni oturumlarda geçerli olur.",
       "repo": {
         "on": "Bu repoda açık",
         "add": "Bu repo için sunucu ekle",
@@ -3569,8 +3557,6 @@
         "85f4fd7710": "Görev Kaynakları",
         "ab4b21b58e": "Branch adlandırma, taban referanslar ve Git AI Yazarı.",
         "09607cb0fe": "Git ve Kaynak Kontrolü",
-        "33a5e1d597": "GitHub, GitLab, Linear ve kaynak barındırma hizmetlerini bağlayın.",
-        "2b043783ef": "Entegrasyonlar",
         "2cd4ea75da": "Çalışma alanı varsayılanları, uygulama kurulumu ve bakım.",
         "13241992bd": "Genel",
         "724c440e72": "başlarken",
@@ -10547,8 +10533,6 @@
           "b79b5b31e9": "Kabuklar, render motoru, oturumlar ve terminal davranışı.",
           "3de4bbb841": "Terminal",
           "cfa34f4465": "Branch adlandırması, taban ref'leri ve Git AI Yazarı.",
-          "b07041697f": "GitHub, GitLab, Linear ve kaynak barındırma hizmetlerine bağlanın.",
-          "c9ca101a3b": "Entegrasyonlar",
           "f9b77539fd": "Çalışma alanı varsayılanları, uygulama kurulumu ve bakım.",
           "7807c11c4d": "Genel",
           "6855b0f77d": "Orca'yı paralel ajan çalışması için kullanışlı kılan temel iş akışlarını tamamlayın.",

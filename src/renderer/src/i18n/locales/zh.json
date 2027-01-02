@@ -1412,7 +1412,6 @@
         "saved": "已保存 {{name}}",
         "sharedOn": "{{name}} 现共用一个进程",
         "sharedOff": "{{name}} 现在每个会话中单独运行",
-        "signedOut": "已从 {{name}} 退出登录",
         "removed": "已移除 {{name}}",
         "workspaces": "{{name}}：{{workspaces}}",
         "added": "已添加 {{name}}",
@@ -1465,16 +1464,9 @@
         "unreachable": "无法连接到 {{host}}"
       },
       "signIn": "登录",
-      "signInActions": "登录操作",
       "signInAgain": "重新登录",
       "signOut": "退出登录",
       "loading": "正在读取工具…",
-      "remove": {
-        "title": "移除 {{name}}？",
-        "line": "{{host}} 上的新会话将不再使用它。其已保存的值和登录信息会被删除",
-        "confirm": "移除",
-        "button": "移除服务器"
-      },
       "found": {
         "onlyIn": "{{agents}} · 仅限 {{projects}}",
         "move": "移至 Orca",
@@ -1483,7 +1475,6 @@
         "open": "打开",
         "copied": "已将 {{name}} 复制到 Orca",
         "title": "来自你的智能体",
-        "summary": "在 {{agents}} 中找到 {{count}} 个服务器",
         "moveAll": "全部移至 Orca"
       },
       "signedInToast": "已登录 {{name}}",
@@ -1515,11 +1506,8 @@
         "allLine": "Orca 会将它们从 {{agents}} 的设置中移除，并保留备份",
         "confirm": "移动"
       },
-      "yours": "你的服务器",
-      "fromPlugins": "来自插件",
       "unsupported": "{{host}}暂不支持工具服务（MCP）。",
       "title": "工具服务（MCP）",
-      "description": "你的智能体可以使用的服务器。更改将应用于新会话",
       "repo": {
         "on": "在此仓库中已开启",
         "add": "为此仓库添加服务器",
@@ -2830,8 +2818,6 @@
         "85f4fd7710": "任务来源",
         "ab4b21b58e": "分支命名、基础引用和 Git AI Author",
         "09607cb0fe": "Git 和源代码控制",
-        "33a5e1d597": "连接 GitHub、GitLab、Linear 和代码托管服务",
-        "2b043783ef": "集成",
         "2cd4ea75da": "工作区默认值、应用设置与维护",
         "13241992bd": "通用",
         "724c440e72": "入门",
@@ -9649,8 +9635,6 @@
           "b79b5b31e9": "Shell、渲染器、会话和终端行为",
           "3de4bbb841": "终端",
           "cfa34f4465": "分支命名、基础引用和 Git AI Author",
-          "b07041697f": "连接 GitHub、GitLab、Linear 和代码托管服务",
-          "c9ca101a3b": "集成",
           "f9b77539fd": "工作区默认值、应用设置与维护",
           "7807c11c4d": "通用",
           "6855b0f77d": "完成 Orca 并行智能体工作流所需的核心步骤",

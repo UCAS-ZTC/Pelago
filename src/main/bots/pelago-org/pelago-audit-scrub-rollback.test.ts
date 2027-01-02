@@ -172,7 +172,7 @@ describe('approving a shared memory request', () => {
     await writeSafeZtcSharedFile('MEMORY.md', '- Old rule\n')
     const id = queue(payload)
 
-    await expect(approve(id)).rejects.toThrow(/password or key.*Shared Brain/i)
+    await expect(approve(id)).rejects.toThrow(/password or key.*Models & Tools/i)
     expect((await readZtcSharedSnapshot()).memory).toBe('- Old rule\n')
     expect(await readZtcSharedTopic('guide.md')).toBeNull()
     expect(store.getProposal(id)?.status).toBe('pending')

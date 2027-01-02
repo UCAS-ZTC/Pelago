@@ -91,6 +91,7 @@ export function PelagoSidebarFooter({
 
       <PelagoSidebarQuotaCard variant="card" />
 
+      <div className="@container/sidebar-foot">
       <div className="flex items-center justify-between gap-1">
         <div className="flex min-w-0 items-center gap-1">
           <button
@@ -163,13 +164,16 @@ export function PelagoSidebarFooter({
               onAfterNavigate?.()
             }}
             className={cn(
-              'inline-flex size-6 items-center justify-center rounded-md transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring',
+              'inline-flex h-7 items-center justify-center gap-1 rounded-md px-1.5 text-2xs font-medium whitespace-nowrap transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring',
               activeView === 'settings'
                 ? 'bg-sidebar-accent text-sidebar-accent-foreground ring-1 ring-border/75'
                 : 'text-sidebar-foreground/75 hover:bg-sidebar-accent/60 hover:text-sidebar-foreground'
             )}
           >
             <Settings className="size-3.5" aria-hidden />
+            <span className="@max-[14.5rem]/sidebar-foot:hidden">
+              {t('pelago.nav.settings', 'Settings')}
+            </span>
           </button>
 
           <PelagoShellMoreMenu
@@ -183,6 +187,7 @@ export function PelagoSidebarFooter({
             onOpenFeedback={onOpenFeedback}
           />
         </div>
+      </div>
       </div>
     </div>
   )

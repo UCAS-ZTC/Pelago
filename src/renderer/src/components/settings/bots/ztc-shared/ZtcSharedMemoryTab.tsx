@@ -199,10 +199,9 @@ function ZtcSharedMemoryTabInner({
         </div>
       ) : null}
 
-      <section className="flex min-h-[18rem] flex-1 flex-col gap-3">
+      <section className="flex flex-col gap-3">
         <div className="flex flex-wrap items-center justify-between gap-2 px-0.5">
           <div className="flex min-w-0 items-center gap-1.5 text-xs font-semibold text-foreground">
-            <Brain className="size-3.5 shrink-0 text-primary" aria-hidden />
             <span>{t('pelago.shared.memory.factsTitle', 'Shared memories')}</span>
             <Badge variant="secondary">
               <span className="tabular-nums">{facts.length}</span>
@@ -269,7 +268,7 @@ function ZtcSharedMemoryTabInner({
         onClose={() => setActiveEvidence(null)}
       />
 
-      <div className="rounded-xl border border-border bg-card p-3.5 pelago-surface-card">
+      <div className="rounded-xl border border-border bg-card px-5 py-3.5 pelago-surface-card">
         <ZtcSharedTopicEditor
           topics={topics}
           folder={folder}

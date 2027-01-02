@@ -2151,7 +2151,6 @@
         "saved": "{{name}} gespeichert",
         "sharedOn": "{{name}} teilt sich einen Prozess",
         "sharedOff": "{{name}} läuft einmal pro Sitzung",
-        "signedOut": "Von {{name}} abgemeldet",
         "removed": "{{name}} entfernt",
         "workspaces": "{{name}}: {{workspaces}}",
         "added": "{{name}} hinzugefügt",
@@ -2210,15 +2209,8 @@
         "unreachable": "{{host}} nicht erreichbar"
       },
       "signIn": "Anmelden",
-      "signInActions": "Anmeldeaktionen",
       "signInAgain": "Erneut anmelden",
       "signOut": "Abmelden",
-      "remove": {
-        "title": "{{name}} entfernen?",
-        "line": "Neue Sitzungen auf {{host}} haben ihn nicht mehr. Seine gespeicherten Werte und die Anmeldung werden gelöscht.",
-        "confirm": "Entfernen",
-        "button": "Server entfernen"
-      },
       "found": {
         "onlyIn": "{{agents}} · nur {{projects}}",
         "move": "Zu Orca verschieben",
@@ -2227,7 +2219,6 @@
         "open": "Öffnen",
         "copied": "{{name}} in Orca kopiert",
         "title": "In deinen Agenten",
-        "summary": "{{count}} Server in {{agents}} gefunden",
         "moveAll": "Alle zu Orca verschieben"
       },
       "signedInToast": "Bei {{name}} angemeldet",
@@ -2259,9 +2250,6 @@
         "allLine": "Orca entfernt sie aus den Einstellungen von {{agents}} und behält eine Sicherung.",
         "confirm": "Verschieben"
       },
-      "yours": "Deine",
-      "fromPlugins": "Aus Plugins",
-      "description": "Server, die deine Agenten verwenden können. Änderungen gelten für neue Sitzungen.",
       "repo": {
         "on": "In diesem Repo aktiv",
         "add": "Server für dieses Repo hinzufügen",
@@ -3569,8 +3557,6 @@
         "85f4fd7710": "Aufgabenquellen",
         "ab4b21b58e": "Branch-Benennung, Basisreferenzen und Git AI Author.",
         "09607cb0fe": "Git & Quellcodeverwaltung",
-        "33a5e1d597": "GitHub, GitLab, Linear und Dienste zum Hosten von Quellcode verbinden.",
-        "2b043783ef": "Integrationen",
         "2cd4ea75da": "Standardeinstellungen für Arbeitsbereiche, App-Einrichtung und Wartung.",
         "13241992bd": "Allgemein",
         "724c440e72": "Erste Schritte",
@@ -10544,8 +10530,6 @@
           "b79b5b31e9": "Shells, Renderer, Sitzungen und Terminalverhalten.",
           "3de4bbb841": "Terminal",
           "cfa34f4465": "Branch-Benennung, Basisreferenzen und Git AI Author.",
-          "b07041697f": "GitHub, GitLab, Linear und Dienste zum Hosten von Quellcode verbinden.",
-          "c9ca101a3b": "Integrationen",
           "f9b77539fd": "Standardeinstellungen für Arbeitsbereiche, App-Einrichtung und Wartung.",
           "7807c11c4d": "Allgemein",
           "6855b0f77d": "Die grundlegenden Abläufe abschließen, die Orca für die parallele Arbeit mit Agenten nützlich machen.",

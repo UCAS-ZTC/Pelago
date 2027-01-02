@@ -68,7 +68,12 @@ beforeEach(() => {
       activeView: 'terminal',
       ztcDashboardSection: 'cards',
       ztcSharedHubTab: 'memory',
-      settings: { ...before.settings, pelagoCloudCompatEnabled: true, pluginSystemEnabled: true } as never
+      settings: {
+        ...before.settings,
+        pelagoCloudCompatEnabled: true,
+        pluginSystemEnabled: true,
+        floatingWorkspaceInSettings: true
+      } as never
     },
     true
   )
