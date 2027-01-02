@@ -1,9 +1,9 @@
 // Shared per-key lock and delegation Q&A / progress base class for PelagoDelegationSupervisor.
 import {
   answerDelegationQuestion,
-  askDelegationQuestion,
   recordDelegationProgress
 } from './pelago-delegation-questions'
+import { askDelegationQuestionNotesFirst } from './pelago-delegation-question-notes-first'
 import {
   closeAndWithdrawPipelineQuestions,
   closeAndWithdrawPipelineStepQuestions,
@@ -64,14 +64,14 @@ export class PelagoDelegationSupervisorBase {
 
   followResumeWaits = (delegationIds: readonly string[]) => followResumeWaits(this.deps, delegationIds, this.now())
 
-  askQuestion = (input: Parameters<typeof askDelegationQuestion>[2]) =>
+  askQuestion = (input: Parameters<typeof askDelegationQuestionNotesFirst>[2]) =>
     this.withKeyLock(
       input.questionId
         ? `q:${input.questionId}`
         : input.delegationId
           ? `del:${input.delegationId}`
           : `ask:${input.callerSessionId ?? input.callerBot?.id ?? 'owner'}`,
-      () => askDelegationQuestion(this.deps, this.now(), input)
+      () => askDelegationQuestionNotesFirst(this.deps, this.now(), input)
     )
 
   answerQuestion = (input: Parameters<typeof answerDelegationQuestion>[2]) =>

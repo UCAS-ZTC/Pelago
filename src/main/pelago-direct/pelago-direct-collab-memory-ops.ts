@@ -1,6 +1,5 @@
 // Governed shared & department memory operations for Pelago Direct native collaboration tools.
 import type { Bot } from '../../shared/bot-types'
-import { foundSkillsText } from '../../shared/skills/company-skill-words'
 import { normalizeBotOrg } from '../../shared/ztc-bots/pelago-org-tree'
 import { ztcBotSharedMemoryEnabled } from '../../shared/ztc-bots/ztc-shared-bot-contract'
 import {
@@ -9,20 +8,19 @@ import {
   writePelagoDepartmentMemory
 } from '../bots/pelago-org/pelago-department-memory'
 import { departmentMemorySnapshot } from '../bots/pelago-org/pelago-department-memory-snapshot'
+import { departmentsOpenTo } from '../bots/pelago-org/pelago-kept-notes'
 import {
   evaluatePelagoGovernanceAccess,
   type PelagoGovernanceDecision,
   type PelagoGovernanceRequest
 } from '../bots/pelago-org/pelago-governance-gate'
 import { isLookAroundOrTidyUpSession, resolveGovernanceTurnContext } from '../bots/pelago-org/pelago-governance-turn-context'
-import { collectAuthorizedDepartmentsForDeliverables } from '../bots/pelago-shared-deliverables'
 import {
   addZtcSharedMemoryFact,
   readZtcSharedRawFiles,
   readZtcSharedSnapshot,
   serializedZtcSharedMemoryOp
 } from '../bots/ztc-shared/ztc-shared-bot-store'
-import { searchCompanySkills } from '../bots/ztc-shared/ztc-company-skills'
 import { readZtcSharedDefaults } from '../bots/ztc-shared/ztc-shared-defaults-and-skills'
 import type { OrcaRuntimeService } from '../runtime/orca-runtime'
 import {
@@ -36,6 +34,7 @@ import {
 import { restOfMemory, searchRawSharedMemory } from './pelago-direct-shared-memory-search'
 import { collectAllPelagoCredentialVaultSecrets } from '../bots/pelago-vault/pelago-credential-vault-store'
 import { assertNoSecretsInStagedWrite } from '../bots/pelago-org/pelago-subordinate-fs-safe'
+import { searchKeptByCompany } from './pelago-direct-collab-memory-search'
 import { collectActiveModelFabricVaultSecrets } from './pelago-direct-model-catalog'
 import { scrubDirectToolText } from './pelago-direct-output-sanitizer'
 
@@ -77,22 +76,23 @@ async function authorizeInProcessBotGovernance(
 export async function readCollabSharedMemory(
   runtime: OrcaRuntimeService,
   callerBot: Bot,
-  input: { scope: 'company' | 'department'; departmentId?: string; query?: string }
+  input: { scope?: 'company' | 'department'; departmentId?: string; query?: string },
+  sessionId?: string
 ): Promise<Record<string, unknown>> {
-  if (input.scope === 'company') {
-    const query = input.query?.trim()
-    const skills = query ? await searchCompanySkills(query, callerBot) : null
-    const isMemoryOn = ztcBotSharedMemoryEnabled(callerBot)
-    if (!isMemoryOn && !skills) {
+  const query = input.query?.trim()
+  const scope = input.scope ?? (input.departmentId?.trim() ? 'department' : 'company')
+  if (query && (scope === 'company' || !input.departmentId?.trim())) {
+    return searchKeptByCompany(runtime, callerBot, {
+      query,
+      withCompany: scope === 'company',
+      ...(sessionId ? { sessionId } : {})
+    })
+  }
+  if (scope === 'company') {
+    if (!ztcBotSharedMemoryEnabled(callerBot)) {
       throw new Error('Company shared memory access is disabled for this employee.')
     }
-    const raw = isMemoryOn ? await readZtcSharedRawFiles() : { memory: '' }
-    if (query) {
-      const matches = searchRawSharedMemory(raw, query)
-      const found = skills && foundSkillsText(skills, matches.length > 0)
-      return { scope: 'company', query, matches, ...(found ? { skills: found } : {}) }
-    }
-    const mem = raw.memory ?? ''
+    const mem = (await readZtcSharedRawFiles()).memory ?? ''
     return { scope: 'company', memory: mem.slice(0, 12_000), ...restOfMemory(mem) }
   }
   const departments = await runtime.pelagoOrg.listDepartments()
@@ -108,14 +108,12 @@ export async function readCollabSharedMemory(
   if (!dept) {
     throw new Error(`Department not found: ${targetDeptId}`)
   }
-  const authorized = collectAuthorizedDepartmentsForDeliverables(callerBot, departments)
-  if (!authorized.some((d) => d.deptId === targetDeptId)) {
+  if (!departmentsOpenTo(callerBot, departments).some((d) => d.deptId === targetDeptId)) {
     throw new Error(`Not authorized to read department memory for ${targetDeptId}.`)
   }
   const text = await readPelagoDepartmentMemory(targetDeptId)
-  if (input.query?.trim()) {
-    const q = input.query.trim()
-    return { scope: 'department', departmentId: dept.deptId, departmentName: dept.name, query: q, matches: searchRawSharedMemory({ memory: text }, q) }
+  if (query) {
+    return { scope: 'department', departmentId: dept.deptId, departmentName: dept.name, query, matches: searchRawSharedMemory({ memory: text }, query) }
   }
   return { scope: 'department', departmentId: dept.deptId, departmentName: dept.name, text: text.slice(0, 12_000), ...restOfMemory(text) }
 }

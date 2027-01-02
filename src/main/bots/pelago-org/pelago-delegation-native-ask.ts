@@ -6,7 +6,11 @@ import { PELAGO_ACTIVE_DELEGATION_STATUSES } from '../../../shared/ztc-bots/pela
 import { employeeOfSession } from '../../employee-actions/employee-tool-context'
 import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
 import { canonicalOrcaSessionId } from '../../runtime/orchestration/addressing/session-lineage/canonical-orca-session-id'
-import { findActivePipelineStepContextForSession } from './pelago-delegation-question-runtime-deps'
+import { notesInsteadOfAsking } from './pelago-ask-after-notes'
+import {
+  companyOf,
+  findActivePipelineStepContextForSession
+} from './pelago-delegation-question-runtime-deps'
 import {
   registerDelegationQuestionWaiter,
   resolveDelegationQuestionWaiter
@@ -76,6 +80,19 @@ export async function routeBuiltInEmployeeQuestion(
   // Employee's own chat with the owner (no active delegation, workflow step, or scheduled run):
   // leave built-in in-chat question cards unchanged.
   if (!activeDelegation && !activePipeline && !isScheduled) {
+    const notes = await companyOf(runtime)
+      .then((company) =>
+        notesInsteadOfAsking({
+          bot: employee.bot,
+          ...company,
+          sessionId: input.sessionId,
+          question: questionText
+        })
+      )
+      .catch(() => null)
+    if (notes) {
+      return { handled: true, kind: 'refused', message: notes }
+    }
     return (await colleaguesWorkFor(runtime, employee.bot.id, input.sessionId))
       ? { handled: true, kind: 'refused', message: WRITE_IT }
       : { handled: false }

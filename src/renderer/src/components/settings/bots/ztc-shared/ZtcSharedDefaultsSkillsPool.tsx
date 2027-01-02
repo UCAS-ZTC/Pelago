@@ -142,15 +142,14 @@ export function ZtcSharedDefaultsSkillsPool({
               className="flex min-w-0 flex-col gap-1 rounded-lg border border-border/75 bg-muted/20 px-3 py-2.5 pelago-inset-well"
               title={skill.description}
             >
-              <span className="truncate text-xs font-medium text-foreground">{skill.name}</span>
+              <span className="truncate text-xs font-medium text-foreground" title={skill.folder}>
+                {skill.name}
+              </span>
               {skill.description ? (
                 <p className="line-clamp-2 text-2xs leading-relaxed text-muted-foreground">
                   {skill.description}
                 </p>
               ) : null}
-              <span className="truncate font-mono text-3xs text-muted-foreground/80">
-                {skill.folder}
-              </span>
               {skill.entry ? (
                 <CompanySkillAudiencePicker
                   skill={skill.entry}

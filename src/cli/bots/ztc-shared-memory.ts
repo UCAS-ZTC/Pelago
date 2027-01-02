@@ -9,6 +9,7 @@ import { printResult } from '../output/command-result-output'
 import { RuntimeClientError } from '../runtime/connection/types'
 import { callBots, findBot } from './bot'
 import { pelagoCliBotCaller } from './pelago-governance'
+import { formatDepartmentMatches, searchDepartmentMemories } from './pelago-shared-memory-search-cli'
 import { formatLocalTime } from '../output/local-time'
 
 export const ZTC_BOT_SHARED_MEMORY_HANDLERS: Record<string, CommandHandler> = {
@@ -105,16 +106,27 @@ export const ZTC_BOT_SHARED_MEMORY_HANDLERS: Record<string, CommandHandler> = {
       'bots.shared.memory.search',
       { query }
     )
-    printResult(result, json, ({ matches, skills }) =>
-      [
-        matches.length === 0
-          ? 'No shared memory matches found.'
-          : matches.map((item) => `[${item.file}] ${item.line}`).join('\n'),
-        // A host older than this command says nothing about skills.
-        skills ? foundSkillsText(skills, matches.length > 0) : null
-      ]
-        .filter(Boolean)
-        .join('\n\n')
+    const departments = flags.has('departments')
+      ? await searchDepartmentMemories(client, query)
+      : undefined
+    printResult(
+      { ...result, result: { ...result.result, ...(departments ? { departments } : {}) } },
+      json,
+      ({ matches, skills }) =>
+        [
+          matches.length > 0
+            ? matches.map((item) => `[${item.file}] ${item.line}`).join('\n')
+            : departments
+              ? null
+              : 'No shared memory matches found.',
+          departments ? formatDepartmentMatches(departments) : null,
+          // A host older than this command says nothing about skills.
+          skills
+            ? foundSkillsText(skills, matches.length + (departments?.matches.length ?? 0) > 0)
+            : null
+        ]
+          .filter(Boolean)
+          .join('\n\n')
     )
   },
   'bot shared-memory topic-read': async ({ flags, client, json }) => {

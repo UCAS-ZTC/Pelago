@@ -11,7 +11,8 @@ import { invalidatePelagoDirectMcpForBot } from '../../pelago-direct/pelago-dire
 import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
 import { InvalidArgumentError } from '../../runtime/rpc/core'
 import { deleteBotWithSecurityCleanup } from '../bot-delete-cleanup'
-import { writeZtcSharedDefaults } from '../ztc-shared/ztc-shared-defaults-and-skills'
+import { restoreSharedDefaults } from '../ztc-shared/ztc-company-skill-audience-saving'
+import { normalizeZtcSharedDefaults } from '../ztc-shared/ztc-shared-defaults-and-skills'
 import { writeZtcSharedSoul } from '../ztc-shared/ztc-shared-bot-store'
 import { syncAffectedPelagoDepartmentChannels } from './pelago-department-channel-sync'
 import { buildBotOrgRecord } from './pelago-department-mutations'
@@ -111,7 +112,10 @@ export async function rollbackPelagoAuditRecordWithDetail(
             'No previous shared defaults snapshot available to roll back.'
           )
         }
-        await writeZtcSharedDefaults(before.defaults as ZtcSharedBotDefaults)
+        await restoreSharedDefaults(
+          normalizeZtcSharedDefaults(before.defaults as ZtcSharedBotDefaults),
+          parseSnapshot(audit.afterJson).defaults
+        )
         runtime.pelagoDesktopBriefing?.syncFromDefaults()
         runtime.notifyBotsChanged?.({ kinds: ['settings'] })
         break

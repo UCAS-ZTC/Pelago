@@ -6,33 +6,33 @@ export const SHARED_MEMORY_READ_CARD = {
   group: 'collab' as const,
   model: {
     description:
-      'Read or search Company Shared Memory (`company`) or your authorized Department Shared Memory (`department`).',
-    compactDescription: null,
+      'What the company and its departments have written down (prices, terms, contacts, dates, rules). `query` searches every memory you may read and the company skills; without it you read one memory.',
+    // Whoever does not see it searches the files, finds nothing and asks the owner, or makes something up.
+    compactDescription:
+      'Search what the company and its departments have written down (prices, terms, contacts, dates, rules) with `query`; without it, read one memory.',
     inputSchema: {
       type: 'object',
       properties: {
         scope: {
           type: 'string',
           enum: ['company', 'department'],
-          description: 'Memory scope to read.'
+          description: 'Default `company`; `department` leaves the company memory out.'
         },
         department_id: {
           type: 'string',
-          description:
-            'Another department you may read; your own without it.'
+          description: 'Only this department; defaults to your own.'
         },
         query: {
           type: 'string',
-          description: 'Words to look for: returns the lines that hold them, from the whole memory.'
+          description: 'Words to look for: returns the lines that hold them.'
         }
-      },
-      required: ['scope']
+      }
     },
     searchKeywords: [] as const
   },
   descriptor: {
     accessKind: 'collab' as const,
-    compactCategory: 'collaboration' as const,
+    compactCategory: 'core' as const,
     untrustedOutput: false,
     managerOnly: false,
     readOnlyCollab: true

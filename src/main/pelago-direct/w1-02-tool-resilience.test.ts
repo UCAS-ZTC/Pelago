@@ -193,6 +193,17 @@ describe('W1-02: Schema-aware tool-call self-healing & security redlines', () =>
     }
   })
 
+  it('takes a number that brought the comma of the JSON around it along, and nothing that is no number', () => {
+    const schema = {
+      type: 'object',
+      properties: { end_line: { type: 'integer' }, share: { type: 'number' }, note: { type: 'string' } }
+    }
+    const repair = (args: Record<string, unknown>) => repairDirectToolArgsAgainstSchema(args, schema).args
+    expect(repair({ end_line: '253,' })).toEqual({ end_line: 253 })
+    expect(repair({ end_line: ' 253 }', share: '0.5,\n' })).toEqual({ end_line: 253, share: 0.5 })
+    expect(repair({ end_line: '253, 260', note: '5,' })).toEqual({ end_line: '253, 260', note: '5,' })
+  })
+
   it('SECURITY REDLINE: never auto-guesses, fuzzy-renames, coerces, or auto-fills high-risk parameters', () => {
     for (const p of ['command', 'url', 'delete', 'force', 'overwrite', 'rm']) {
       expect(isHighRiskToolParameter(p)).toBe(true)

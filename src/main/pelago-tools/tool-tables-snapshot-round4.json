@@ -1046,7 +1046,7 @@
       "category": "core",
       "compactTool": {
         "name": "delegation_ask",
-        "description": "Ask whoever gave you this task when something is missing or unclear; never hand in a guess or a placeholder.",
+        "description": "Ask whoever gave you this task when something it depends on is missing or unclear; never hand in a guess as a fact.",
         "inputSchema": {
           "type": "object",
           "properties": {
@@ -1269,10 +1269,10 @@
     },
     {
       "name": "shared_memory_read",
-      "category": "collaboration",
+      "category": "core",
       "compactTool": {
         "name": "shared_memory_read",
-        "description": "Read or search Company Shared Memory (`company`) or your authorized Department Shared Memory (`department`).",
+        "description": "Search what the company and its departments have written down (prices, terms, contacts, dates, rules) with `query`; without it, read one memory.",
         "inputSchema": {
           "type": "object",
           "properties": {
@@ -1289,10 +1289,7 @@
             "query": {
               "type": "string"
             }
-          },
-          "required": [
-            "scope"
-          ]
+          }
         }
       }
     },

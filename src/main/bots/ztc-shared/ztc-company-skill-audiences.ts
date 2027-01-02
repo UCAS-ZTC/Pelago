@@ -2,7 +2,7 @@
 // by hand too, and put another of the same name there later; so a skill that is not for everybody carries a small mark
 // in its folder, and an entry holds only for the folder with its mark.
 import { randomUUID } from 'node:crypto'
-import { lstat, readdir, readFile, readlink, writeFile } from 'node:fs/promises'
+import { lstat, readdir, readFile, readlink, unlink, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import {
   audienceOfSkill,
@@ -88,6 +88,44 @@ export async function skillAudiencesInForce(
     })
   )
   return mergeSkillAudiences([], held.flat())
+}
+
+/** Where the chief's command keeps removed skills, so that its undo can put them back. */
+const REMOVED_SKILLS_FOLDER = 'removed-skills'
+
+/** The entries to keep: those that hold, and those of a removed skill that an undo can still bring back. They hold
+ *  for nothing meanwhile, because only the removed folder carries their mark. */
+export async function skillAudiencesToKeep(
+  saved: readonly SkillAudience[],
+  botsRoot: string = botsRootFolder()
+): Promise<SkillAudience[]> {
+  const held = await skillAudiencesInForce(saved, botsRoot)
+  const rest = saved.filter((entry) => entry.mark && !held.some(({ mark }) => mark === entry.mark))
+  const removedDir = join(ztcSharedBotsFolder(botsRoot), REMOVED_SKILLS_FOLDER)
+  const removed = rest.length > 0 ? ((await skillFolders(removedDir)) ?? []) : []
+  const marks = await Promise.all(removed.map((folder) => markOfSkill(removedDir, folder)))
+  // A skill that is there now goes before a removed one of the same name.
+  return mergeSkillAudiences(
+    rest.filter((entry) => marks.includes(entry.mark)),
+    held
+  )
+}
+
+/** After "for whom" was taken back: a skill that was for everybody before has no mark either, and is as it was. */
+export async function unmarkSkills(
+  before: readonly SkillAudience[],
+  after: readonly SkillAudience[],
+  botsRoot: string = botsRootFolder()
+): Promise<void> {
+  const skillsDir = ztcSharedSkillsFolder(botsRoot)
+  const folders = (await skillFolders(skillsDir)) ?? []
+  for (const { skill, mark } of after) {
+    const folder = folders.find((name) => audienceOfSkill([{ skill, departmentIds: [], employeeIds: [] }], name))
+    const isNew = mark && !mark.startsWith('link:') && !before.some((entry) => entry.mark === mark)
+    if (folder && isNew && (await markOfSkill(skillsDir, folder)) === mark) {
+      await unlink(join(skillsDir, folder, SKILL_MARK_FILE)).catch(() => undefined)
+    }
+  }
 }
 
 /** What holds now, read from the company settings; unreadable settings hold nobody back from a skill. */

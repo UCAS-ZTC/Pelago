@@ -7,13 +7,14 @@ import type { PelagoDepartmentRecord } from '../../../shared/ztc-bots/pelago-dep
 import type { AgentJournalMessageItem } from '../../../shared/agent-session/journal/agent-session-journal-types'
 import { companySkillsForEmployee } from '../../antigravity/antigravity-employee-skills'
 import { discoverPelagoDirectSkills } from '../../pelago-direct/pelago-direct-skills'
+import { localBotHomeFilesystem } from '../bot-home'
 import {
   markSkillAudiences,
   readSkillAudiencesInForce
 } from './ztc-company-skill-audiences'
 import { companySkillsOf, linkCompanySkills, searchCompanySkills } from './ztc-company-skills'
 import { borrowSkillsSection, withCompanySkillsTurnContext } from './ztc-company-skills-turn-context'
-import { buildDepartmentSkillsSection } from './ztc-department-skills-section'
+import { buildDepartmentDirectory } from './ztc-department-directory'
 import {
   mergeZtcSharedDefaultsPatch,
   readZtcSharedDefaults,
@@ -273,24 +274,30 @@ describe('what somebody who leads people sees', () => {
     { ...employee('carl', 'sales'), name: 'Carl' }
   ] as never[]
   const section = (self: number, leadsCompany: boolean, subtree: string[]) =>
-    buildDepartmentSkillsSection({
+    buildDepartmentDirectory({
       self: bots[self]!,
       allBots: bots,
       departments: DEPARTMENTS,
       leadsCompany,
       subtreeIds: new Set(subtree),
+      searchWay: 'search',
+      departmentLabel: 'Department',
+      fs: localBotHomeFilesystem,
       botsRoot: root
     })
 
   it('is one line per department with names only, for a head just its own part, for others nothing', async () => {
-    expect(await section(0, true, ['lead', 'carl'])).toEqual([])
+    const plain = (await section(0, true, ['lead', 'carl'])).join('\n')
+    expect(plain).toContain('- **DESIGN** (id=`design`')
+    expect(plain).not.toContain('kills')
     await setFor('figma', ['design'])
     await setFor('quotes', [], ['carl'])
     const chief = await section(0, true, ['lead', 'carl'])
-    expect(chief.slice(3)).toEqual(['- **DESIGN**: figma', '- **Carl**: quotes'])
+    expect(chief.find((line) => line.startsWith('- **DESIGN**'))).toMatch(/\): skills figma$/)
+    expect(chief.at(-1)).toBe('- **Carl**: skills quotes')
     expect(chief.join('\n')).toContain('--skill-for')
     const head = await section(1, false, ['someone'])
-    expect(head.slice(3)).toEqual(['- **DESIGN**: figma'])
+    expect(head.slice(3)).toEqual([expect.stringMatching(/^- \*\*DESIGN\*\* .*: skills figma$/)])
     expect(head.join('\n')).not.toContain('--skill-for')
     expect(await section(2, false, [])).toEqual([])
   })

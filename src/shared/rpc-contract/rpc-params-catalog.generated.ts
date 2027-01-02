@@ -1369,6 +1369,7 @@ import {
   PelagoDelegationQuestionsListParams
 } from '../ztc-bots/pelago-delegation-question-contract'
 import { PelagoDepartmentGenerateCharterParams } from '../ztc-bots/pelago-department-charter-defaults'
+import { PelagoDepartmentMemorySearchParams } from '../ztc-bots/pelago-department-memory-search'
 import {
   PelagoDepartmentAssignParams,
   PelagoDepartmentDeleteParams,
@@ -1864,6 +1865,7 @@ export const RPC_PARAMS_BY_METHOD = {
   'bots.org.departments.generateCharter': PelagoDepartmentGenerateCharterParams,
   'bots.org.departments.memory.get': PelagoDepartmentMemoryGetParams,
   'bots.org.departments.memory.save': PelagoDepartmentMemorySaveParams,
+  'bots.org.departments.memory.search': PelagoDepartmentMemorySearchParams,
   'bots.org.departments.syncChannel': PelagoDepartmentSyncChannelParams,
   'bots.org.departments.upsert': PelagoDepartmentUpsertParams,
   'bots.org.governance.matrix': PelagoGovernanceMatrixParams,

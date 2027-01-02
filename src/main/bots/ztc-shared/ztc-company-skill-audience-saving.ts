@@ -3,13 +3,19 @@ import type { Bot } from '../../../shared/bot-types'
 import type { PelagoDepartmentRecord } from '../../../shared/ztc-bots/pelago-department-schema'
 import {
   audienceOfSkill,
+  readSkillAudiences,
   SKILL_AUDIENCE_SUMMARY_PREFIX,
   SKILL_FOR_WHOLE_COMPANY,
   type SkillAudience
 } from '../../../shared/ztc-bots/pelago-skill-audience'
 import { inlineUntrusted } from '../../../shared/quoted-text-fence'
 import { InvalidArgumentError } from '../../runtime/rpc/core'
-import { markSkillAudiences, skillAudiencesInForce } from './ztc-company-skill-audiences'
+import {
+  markSkillAudiences,
+  skillAudiencesInForce,
+  skillAudiencesToKeep,
+  unmarkSkills
+} from './ztc-company-skill-audiences'
 import {
   mergeZtcSharedDefaultsPatch,
   readZtcSharedDefaults,
@@ -20,11 +26,28 @@ import { listZtcSharedSkills } from './ztc-shared-skills-sync'
 type Defaults = Awaited<ReturnType<typeof readZtcSharedDefaults>>
 type DefaultsPatch = Parameters<typeof mergeZtcSharedDefaultsPatch>[1]
 
-/** The settings without entries of skills that are gone, so that none waits there for a later skill of that name. */
+const withAudiences = (
+  { skillAudiences: _replaced, ...others }: Defaults,
+  skillAudiences: readonly SkillAudience[]
+): Defaults => (skillAudiences.length > 0 ? { ...others, skillAudiences: [...skillAudiences] } : others)
+
+/** The settings without entries of skills that are gone for good. */
 export async function readTidySharedDefaults(): Promise<Defaults> {
-  const { skillAudiences, ...others } = await readZtcSharedDefaults()
-  const held = skillAudiences ? await skillAudiencesInForce(skillAudiences) : []
-  return held.length > 0 ? { ...others, skillAudiences: held } : others
+  const saved = await readZtcSharedDefaults()
+  return withAudiences(saved, await skillAudiencesToKeep(saved.skillAudiences ?? []))
+}
+
+/** The settings as they are shown: only what holds for the skills that are there. */
+export async function shownSharedDefaults(saved?: Defaults): Promise<Defaults> {
+  const defaults = saved ?? (await readZtcSharedDefaults())
+  return withAudiences(defaults, await skillAudiencesInForce(defaults.skillAudiences ?? []))
+}
+
+/** Takes a change of the settings back, as its record has them before and after. */
+export async function restoreSharedDefaults(before: Defaults, after: unknown): Promise<void> {
+  await writeZtcSharedDefaults(before)
+  const changed = after && typeof after === 'object' && 'skillAudiences' in after ? after.skillAudiences : []
+  await unmarkSkills(before.skillAudiences ?? [], readSkillAudiences(changed))
 }
 
 /** Writes the entries of removed skills out of the settings; true when there were any. */

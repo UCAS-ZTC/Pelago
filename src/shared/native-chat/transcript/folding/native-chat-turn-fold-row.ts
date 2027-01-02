@@ -27,6 +27,10 @@ import {
   type NativeChatRole
 } from '../../native-chat-types'
 import { isNativeChatOrcaCard } from '../../native-chat-orca-card'
+import {
+  nativeChatToolAttempts,
+  type NativeChatToolAttempt
+} from '../../tools/native-chat-mended-attempts'
 import { nativeChatToolRunOutcome } from '../../tools/native-chat-tool-run-outcome'
 
 /** Each surface supplies its own row-content results so folding sees exactly the prose it renders. */
@@ -61,6 +65,8 @@ export type NativeChatTurnFoldRow = {
   hasFoldableTools: boolean
   /** Count of failed tool calls on this row (used for collapsed status-bar failure badges). */
   failedToolCount: number
+  /** The row's tool calls, to tell a failure nobody put right from an attempt a later call made good. */
+  toolAttempts?: readonly NativeChatToolAttempt[]
 }
 
 const rowFacts = new WeakMap<NativeChatMessage, NativeChatTurnFoldRow>()
@@ -167,7 +173,8 @@ function deriveTurnFoldRow(
     failedToolCount:
       (content.tools.length > 0
         ? nativeChatToolRunOutcome(content.tools, { activeTurnIsWorking: false }).failedCallCount
-        : 0) + failedCommandTaskCount
+        : 0) + failedCommandTaskCount,
+    ...(content.tools.length > 0 ? { toolAttempts: nativeChatToolAttempts(content.tools) } : {})
   }
   const speaks =
     message.role === 'assistant' &&

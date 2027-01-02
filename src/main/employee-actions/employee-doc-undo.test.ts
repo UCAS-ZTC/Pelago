@@ -17,6 +17,7 @@ import { formatHelp } from '../../cli/discovery/help'
 import { COMMAND_SPECS } from '../../cli/specs'
 import { AcpEmployeeActions } from '../acp/requests/acp-employee-actions'
 import { inProcessPelagoOrg } from '../bots/pelago-org/pelago-org-ops'
+import { filesMadeTogetherNote } from '../bots/pelago-org/pelago-files-made-together'
 import { PelagoOrgStore } from '../bots/pelago-org/pelago-org-store'
 import { CodexEmployeeActions } from '../codex/structured/prompts/codex-employee-actions'
 import type { CodexSession } from '../codex/structured/session-lifecycle/codex-structured-session-state'
@@ -511,5 +512,39 @@ describe('CLI `pelago bot doc undo` handler, flags, help, --json, and command al
     expect(isEmployeeToolCommand('pelago bot doc undo --file "draft.md" --list')).toBe(true)
     expect(isEmployeeToolCommand('pelago bot doc undo --file "draft.md" --even-if-changed')).toBe(true)
     expect(isEmployeeToolCommand('pelago bot doc undo --file "draft.md"; rm -rf .')).toBe(false)
+  })
+})
+
+describe('files made together', () => {
+  const run = async (turnId: string, name: string, args: Record<string, unknown>): Promise<string> => {
+    const collab = {
+      ...directCtx.pelagoDirectCollab,
+      filesMadeTogether: (input: Parameters<typeof filesMadeTogetherNote>[1]) =>
+        filesMadeTogetherNote(runtime.pelagoOrg as never, input)
+    } as never
+    const out = await dispatchDirectToolCall(
+      { callId: `${turnId}-${name}-${JSON.stringify(args)}`, name, argsJson: JSON.stringify(args) },
+      { ...directCtx, turnId, pelagoDirectCollab: collab }
+    )
+    return out.kind === 'result' && out.part.kind === 'tool_result' ? out.part.text : ''
+  }
+
+  it('a change in one names the others that were not changed, until each was looked at', async () => {
+    await run('turn-0', 'write_file', { path: '别的事.txt', content: 'x' })
+    await run('turn-1', 'write_file', { path: '清单.txt', content: '椅子 40 把' })
+    await run('turn-1', 'write_file', { path: '流程.txt', content: '40 人，4 组' })
+    const last = await run('turn-1', 'write_file', { path: '通知.txt', content: '预计 40 人' })
+    expect(last).not.toContain('Made together')
+
+    const first = await run('turn-2', 'write_file', { path: '清单.txt', content: '椅子 60 把' })
+    expect(first).toContain('not changed in this turn: ')
+    expect(first).toContain('流程.txt')
+    expect(first).toContain('通知.txt')
+    expect(first).not.toContain('别的事.txt')
+    const second = await run('turn-2', 'edit_file', { path: '流程.txt', old_text: '40 人', new_text: '60 人' })
+    expect(second).toContain('not changed in this turn: "通知.txt"')
+    // Said once: the next change of the same files does not say it again.
+    expect(await run('turn-2', 'edit_file', { path: '流程.txt', old_text: '4 组', new_text: '6 组' })).not.toContain('Made together')
+    expect(await run('turn-2', 'write_file', { path: '通知.txt', content: '预计 60 人' })).not.toContain('Made together')
   })
 })

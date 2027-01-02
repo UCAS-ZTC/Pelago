@@ -118,12 +118,12 @@ export type DirectSkillGroup = {
   skills: readonly DirectDiscoveredSkill[]
   /** What the employee works with every day: listed with descriptions however many skills there are beside it. */
   isOwn?: boolean
-  /** How to look up what a skill of this group does without opening it. */
-  lookUp?: string
+  /** The search that finds a skill of this group and tells what it does. */
+  search?: string
 }
 
 /** Folder names, because the path to each SKILL.md follows from them. */
-function namesByFolder(group: DirectSkillGroup): string[] {
+function namesByFolder(group: DirectSkillGroup, maxNames = MAX_NAMES): string[] {
   const byParent = new Map<string, string[]>()
   for (const skill of group.skills) {
     const folder = dirname(skill.skillFile)
@@ -132,11 +132,74 @@ function namesByFolder(group: DirectSkillGroup): string[] {
     byParent.set(dirname(folder), names)
   }
   return [...byParent].map(([parent, names]) => {
-    const rest = names.length - MAX_NAMES
-    const more = rest > 0 ? `, and ${rest} more: list that folder` : ''
-    const lookUp = group.lookUp ? `; ${group.lookUp}` : ''
-    return `By name only, because there are ${names.length}. Read \`${join(parent, '<name>', 'SKILL.md')}\` when a name fits your task${lookUp}: ${names.slice(0, MAX_NAMES).join(', ')}${more}`
+    const rest = names.length - maxNames
+    const more = rest > 0 ? `, and ${rest} more: ${group.search ? `${group.search} finds them` : 'list that folder'}` : ''
+    const lookUp = group.search ? `; ${group.search} tells what it does` : ''
+    return `${names.length} by name only. Read \`${join(parent, '<name>', 'SKILL.md')}\` when a name fits your task${lookUp}: ${names.slice(0, maxNames).join(', ')}${more}`
   })
+}
+
+const SECTION_TITLE = 'Available Skills'
+export const MEANT_FOR_YOU_HEADING = '### Company Skills Meant for You'
+export const COMPANY_SKILLS_HEADING = '### Shared Company Skills'
+const COMPANY_SKILL_HEADINGS = new Set([MEANT_FOR_YOU_HEADING, COMPANY_SKILLS_HEADING])
+export const COMPANY_SKILL_SEARCH = '`shared_memory_read` (`scope: "company"`, `query`)'
+const NAMED_SKILLS_RE =
+  /^\d+ by name only\. Read `(.+)[\\/]<name>[\\/]SKILL\.md` .*?(?:fits your task|tells what it does): (.+)$/
+const DESCRIBED_SKILL_RE = /^- .* \u2192 (\S.*[\\/]SKILL\.md)$/
+
+/**
+ * The same section for a model with little room: skills by name only, with the way to read them. Null for any other
+ * section of the instructions. Lines that are no skill, such as how to borrow one, stay as they are.
+ */
+export function skillsSectionByName(section: string, maxBytes: number): string | null {
+  if (!section.startsWith(`## ${SECTION_TITLE}\n`)) {
+    return null
+  }
+  // A group with more names than the room allows says how many are left and how to find them.
+  for (let maxNames = MAX_NAMES; maxNames > 0; maxNames = Math.floor(maxNames / 2)) {
+    const text = describedByName(section, maxNames)
+    if (Buffer.byteLength(text, 'utf8') <= maxBytes) {
+      return text
+    }
+  }
+  return null
+}
+
+/** The skills a line of the section stands for: one with its description, or many by name. */
+function skillFilesIn(line: string): string[] {
+  const described = DESCRIBED_SKILL_RE.exec(line)?.[1]
+  const [, parent, names] = NAMED_SKILLS_RE.exec(line) ?? []
+  return described
+    ? [described]
+    : parent && names
+      ? names.split(', ').map((name) => join(parent, name, 'SKILL.md'))
+      : []
+}
+
+function describedByName(section: string, maxNames: number): string {
+  const lines: string[] = []
+  let heading = ''
+  let described: DirectDiscoveredSkill[] = []
+  const flush = (): void => {
+    if (described.length > 0) {
+      const search = COMPANY_SKILL_HEADINGS.has(heading) ? COMPANY_SKILL_SEARCH : undefined
+      lines.push(...namesByFolder({ heading, skills: described, ...(search ? { search } : {}) }, maxNames))
+    }
+    described = []
+  }
+  for (const line of section.split('\n')) {
+    heading = line.startsWith('### ') ? line : heading
+    const files = skillFilesIn(line)
+    if (files.length > 0) {
+      described.push(...files.map((skillFile) => ({ name: '', description: '', skillFile })))
+    } else {
+      flush()
+      lines.push(line)
+    }
+  }
+  flush()
+  return lines.join('\n')
 }
 
 /** Every skill of every group is in it: with its description, or where there are too many to choose from, by name. */
@@ -147,9 +210,9 @@ export function formatDirectSkillsSection(groups: readonly DirectSkillGroup[]): 
   }
   const total = filled.reduce((sum, group) => sum + group.skills.length, 0)
   const lines = [
-    '## Available Skills',
+    `## ${SECTION_TITLE}`,
     '',
-    'When a task matches a skill below, call `read_file` on its `SKILL.md` path first and follow its workflow:'
+    'Before you begin, call `read_file` on the `SKILL.md` of each skill below that fits the task or a part of it, and follow them; one task can need several:'
   ]
   for (const group of filled) {
     const isInFull = total <= EASY_CHOICE || (group.isOwn && group.skills.length <= MAX_LISTED_IN_FULL)

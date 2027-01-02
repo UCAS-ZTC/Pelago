@@ -47,7 +47,16 @@ export async function finalizeSandboxedToolOutcome(args: {
     vaultAuditMeta: executed.vaultAuditMeta,
     browserAuditMeta: executed.browserAuditMeta
   })
-  const resultText = finalizeDirectUndoAndHint(toolName, parsedArgs, executed, liveCtx, preAudit)
+  const target = preAudit.fileTarget
+  const { sessionId, turnId, botId } = liveCtx
+  const together =
+    !executed.isError && isDirectFileChangeTool(toolName) && target?.before?.existed && turnId && botId
+      ? await liveCtx.pelagoDirectCollab
+          ?.filesMadeTogether?.({ botId, sessionId, turnId, path: target.absPath })
+          .catch(() => null)
+      : null
+  const finished = finalizeDirectUndoAndHint(toolName, parsedArgs, executed, liveCtx, preAudit)
+  const resultText = together ? `${finished}\n${together}` : finished
   if (liveCtx.signal.aborted) {
     emitToolRow('failed', executed.text || 'Tool call interrupted.', 'interrupted')
     return { kind: 'interrupted' }

@@ -24,6 +24,8 @@ type JsonSchemaNode = {
 }
 
 const NUMERIC_STRING_RE = /^[+-]?(?:\d+\.?\d*|\.\d+)$/
+/** The comma or bracket after the number, taken along from the JSON around it: `end_line: "253,"`. */
+const LEFT_OVER_FROM_JSON = /[\s,;}\]]+$/
 
 function collectSchemaTypes(prop: JsonSchemaNode | undefined): Set<string> {
   const out = new Set<string>()
@@ -97,8 +99,9 @@ function coerceSafeScalarValue(key: string, value: unknown, prop: JsonSchemaNode
   }
   if (typeof value === 'string') {
     const trimmed = value.trim()
-    if ((types.has('integer') || types.has('number')) && NUMERIC_STRING_RE.test(trimmed)) {
-      const num = Number(trimmed)
+    const digits = trimmed.replace(LEFT_OVER_FROM_JSON, '')
+    if ((types.has('integer') || types.has('number')) && NUMERIC_STRING_RE.test(digits)) {
+      const num = Number(digits)
       if (Number.isFinite(num) && (types.has('number') || Number.isInteger(num))) {
         return num
       }

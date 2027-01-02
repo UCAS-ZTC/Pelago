@@ -30,9 +30,10 @@ import {
 } from './pelago-org-command-hints'
 import { buildPelagoIndirectReportsSection } from './pelago-org-indirect-reports'
 import { DESCRIBED_TEAMMATES, namedOnlyLines, nearestColleagues } from './pelago-org-roster-rest'
-import { buildDepartmentSkillsSection } from './ztc-department-skills-section'
+import { buildDepartmentDirectory } from './ztc-department-directory'
 import { readPelagoDepartmentMemory } from '../pelago-org/pelago-department-memory'
 import { clipDepartmentMemory, departmentMemoryWay } from '../pelago-org/pelago-department-memory-clip'
+import { notesSearchWay } from '../pelago-org/pelago-kept-notes'
 import {
   buildPelagoGroupPurposeSection,
   resolveActiveOrgPreambleLocale
@@ -213,20 +214,19 @@ export async function buildPelagoOrgRosterSection(input: {
     }
   }
 
-  if (includeTeamRoster && departments.length > 0 && (selfOrg.role === 'chief' || auth.manageSharedHub)) {
-    const deptLines = departments.map((dept) => {
-      const headName = dept.headBotId
-        ? (allBots.find((b) => b.id === dept.headBotId)?.name ?? dept.headBotId)
-        : 'vacant'
-      const parentName = dept.parentDeptId
-        ? (deptById.get(dept.parentDeptId)?.name ?? dept.parentDeptId)
-        : null
-      return `- **${inlineUntrusted(dept.name)}** (id=\`${inlineUntrusted(dept.deptId)}\`, head=${inlineUntrusted(headName)}${parentName ? `, parent=${inlineUntrusted(parentName)}` : ''})`
-    })
+  if (includeTeamRoster) {
     sections.push(
-      '',
-      `### Company ${inlineUntrusted(terms.departmentLabel)} Directory`,
-      ...deptLines
+      ...(await buildDepartmentDirectory({
+        self,
+        allBots,
+        departments,
+        leadsCompany: selfOrg.role === 'chief' || auth.manageSharedHub,
+        subtreeIds,
+        searchWay: notesSearchWay(input.sessionAgent ?? self.agent),
+        departmentLabel: terms.departmentLabel,
+        fs,
+        botsRoot
+      }))
     )
   }
 
@@ -243,10 +243,6 @@ export async function buildPelagoOrgRosterSection(input: {
 
   if (includeTeamRoster) {
     sections.push(...buildPelagoIndirectReportsSection(self.id, allBots, departments))
-    const leadsCompany = selfOrg.role === 'chief' || auth.manageSharedHub
-    sections.push(
-      ...(await buildDepartmentSkillsSection({ self, allBots, departments, leadsCompany, subtreeIds, botsRoot }))
-    )
   }
 
   if (includeTeamRoster && peers.length > 0) {
