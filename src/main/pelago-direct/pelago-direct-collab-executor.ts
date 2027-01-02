@@ -198,7 +198,6 @@ export async function executeDirectCollabTool(
         break
       case 'shared_memory_read': {
         const scope = optEnum(args, 'scope', ['company', 'department'] as const)
-        if (!scope) { throw new Error('Argument "scope" must be "company" or "department".') }
         result = await ctx.services.readSharedMemory(caller, {
           scope, departmentId: optBoundedStr(args, 'department_id', 80), query: optBoundedStr(args, 'query', 240)
         })

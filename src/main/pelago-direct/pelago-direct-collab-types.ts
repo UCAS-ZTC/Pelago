@@ -206,7 +206,7 @@ export type PelagoDirectCollabServices = PelagoDirectExtraCollabServices & {
   readSharedMemory: (
     caller: PelagoDirectCollabCaller,
     input: {
-      scope: 'company' | 'department'
+      scope?: 'company' | 'department'
       departmentId?: string
       query?: string
     }

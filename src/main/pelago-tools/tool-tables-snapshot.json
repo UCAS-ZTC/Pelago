@@ -2980,7 +2980,7 @@
         },
         {
           "name": "shared_memory_read",
-          "description": "Read or search Company Shared Memory (`company`) or your authorized Department Shared Memory (`department`).",
+          "description": "What the company has written down: prices, terms, contacts, dates, rules. With `query` it searches the company memory, the memory of every department you may read and the company skills at once; without it, it reads one memory.",
           "inputSchema": {
             "type": "object",
             "properties": {
@@ -2990,20 +2990,17 @@
                   "company",
                   "department"
                 ],
-                "description": "Memory scope to read."
+                "description": "Which memory to read; `department` with a `query` leaves out the company memory. Default `company`."
               },
               "department_id": {
                 "type": "string",
-                "description": "Department ID (required when `scope` is `department`; defaults to your own department)."
+                "description": "Only this department; to read, it defaults to your own."
               },
               "query": {
                 "type": "string",
-                "description": "Optional keyword search query (supported for `company` scope)."
+                "description": "A few words to look for."
               }
-            },
-            "required": [
-              "scope"
-            ]
+            }
           }
         },
         {
@@ -6101,10 +6098,10 @@
         },
         {
           "name": "shared_memory_read",
-          "category": "collaboration",
+          "category": "core",
           "compactTool": {
             "name": "shared_memory_read",
-            "description": "Read or search Company Shared Memory (`company`) or your authorized Department Shared Memory (`department`).",
+            "description": "Search what the company and its departments have written down (prices, terms, contacts, dates, rules) with `query`; without it, read one memory.",
             "inputSchema": {
               "type": "object",
               "properties": {
@@ -6121,10 +6118,7 @@
                 "query": {
                   "type": "string"
                 }
-              },
-              "required": [
-                "scope"
-              ]
+              }
             }
           }
         },
@@ -6868,7 +6862,7 @@
         ]
       ],
       "initialController": {
-        "initialToolCount": 18,
+        "initialToolCount": 19,
         "totalAuthorizedToolCount": 72,
         "initialDeferredCategories": [
           "files_extra",
@@ -7639,8 +7633,30 @@
             }
           },
           {
+            "name": "shared_memory_read",
+            "description": "Search what the company and its departments have written down (prices, terms, contacts, dates, rules) with `query`; without it, read one memory.",
+            "inputSchema": {
+              "type": "object",
+              "properties": {
+                "scope": {
+                  "type": "string",
+                  "enum": [
+                    "company",
+                    "department"
+                  ]
+                },
+                "department_id": {
+                  "type": "string"
+                },
+                "query": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          {
             "name": "enable_tools",
-            "description": "Load more of your tools; look here before you say that you cannot do something. Categories: files_extra(delete_file,ask_user_question,resolve_reference,generate_presentation,edit_presentation,run_batch_script); web_research(extract_grounded,verify_presentation,web_fetch); browser(browser_open,browser_snapshot,browser_click,browser_type,browser_scroll,browser_screenshot); vault(vault_list_credentials,vault_http_request,server_run,server_copy,company_tool_add); collaboration(delegation_escalate,delegation_list,delegation_answer,delegation_progress,approval_decide,model_runs,model_stop,company_overview,company_checkup,teammate_send,dashboard_card_upsert,shared_memory_read,shared_memory_write,im_send_file,draft_email,subordinate_inspect,subordinate_write,governance_matrix,run_result,automation_create,automation_edit,automation_trial_accept,run_history,automation_emergency_stop); pipelines(pipeline_list,pipeline_create,pipeline_run,pipeline_run_status); dev_code(workspace_list,code_task_start,code_branch_inspect,artifact_inspect); a2a(a2a_list_peers,a2a_delegate).",
+            "description": "Load more of your tools; look here before you say that you cannot do something. Categories: files_extra(delete_file,ask_user_question,resolve_reference,generate_presentation,edit_presentation,run_batch_script); web_research(extract_grounded,verify_presentation,web_fetch); browser(browser_open,browser_snapshot,browser_click,browser_type,browser_scroll,browser_screenshot); vault(vault_list_credentials,vault_http_request,server_run,server_copy,company_tool_add); collaboration(delegation_escalate,delegation_list,delegation_answer,delegation_progress,approval_decide,model_runs,model_stop,company_overview,company_checkup,teammate_send,dashboard_card_upsert,shared_memory_write,im_send_file,draft_email,subordinate_inspect,subordinate_write,governance_matrix,run_result,automation_create,automation_edit,automation_trial_accept,run_history,automation_emergency_stop); pipelines(pipeline_list,pipeline_create,pipeline_run,pipeline_run_status); dev_code(workspace_list,code_task_start,code_branch_inspect,artifact_inspect); a2a(a2a_list_peers,a2a_delegate).",
             "inputSchema": {
               "type": "object",
               "properties": {
@@ -8406,7 +8422,7 @@
       {
         "name": "shared_memory_read",
         "accessKind": "collab",
-        "compactCategory": "collaboration",
+        "compactCategory": "core",
         "untrustedOutput": false,
         "readOnlyCollab": true
       },
@@ -8861,7 +8877,7 @@
       {
         "name": "shared_memory_read",
         "accessKind": "collab",
-        "compactCategory": "collaboration",
+        "compactCategory": "core",
         "untrustedOutput": false,
         "readOnlyCollab": true
       },
