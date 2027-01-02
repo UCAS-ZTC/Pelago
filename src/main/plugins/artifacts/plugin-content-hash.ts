@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto'
 import { createReadStream } from 'node:fs'
 import { lstat, readdir } from 'node:fs/promises'
 import { join, relative } from 'node:path'
+import { PELAGO_DATA_DIR_NAMES } from '../../../shared/app-lifecycle/pelago-data-places'
 import { pluginPathSegmentError } from '../../../shared/plugins/installation/plugin-path-safety'
 
 // Immutable installs use sorted path/content hashes and reject symlinks to stay self-contained.
@@ -16,7 +17,7 @@ type PluginFile = { path: string; size: number }
 // .git, so nothing they run escapes the content hash.
 export const DEV_FOLDER_SKIPPED_DIRECTORIES: ReadonlySet<string> = new Set([
   '.git',
-  '.orca',
+  ...PELAGO_DATA_DIR_NAMES,
   'node_modules'
 ])
 

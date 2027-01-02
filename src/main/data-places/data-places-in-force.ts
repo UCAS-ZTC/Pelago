@@ -143,11 +143,21 @@ function windowsAppDataDir(homeDir: string, env: NodeJS.ProcessEnv): string | nu
 const decided = new Map<string, PelagoDataPlacesDecision>()
 let installed: PelagoDataPlacesDecision | null = null
 
+/** Accounts without an entry and without HOME (some containers) have none. */
+function userHome(): string {
+  try {
+    return homedir()
+  } catch {
+    return ''
+  }
+}
+
 /** The pair in force. Read from the disk once per process; a move ends with a new start. */
-export function pelagoDataPlaces(homeDir: string = homedir()): PelagoDataPlacesDecision {
+export function pelagoDataPlaces(): PelagoDataPlacesDecision {
   if (installed) {
     return installed
   }
+  const homeDir = userHome()
   const appDataDir = windowsAppDataDir(homeDir, process.env)
   // One entry in a real process. Tests change their home within one process.
   const key = `${process.platform}\0${homeDir}\0${appDataDir ?? ''}`
@@ -164,9 +174,12 @@ export function pelagoDataPlaces(homeDir: string = homedir()): PelagoDataPlacesD
   return decision
 }
 
-/** The data folder in the user's home: `~/.orca` or `~/.pelago`. */
+/** The name of the data folder in the user's home: `.orca` or `.pelago`. */
+export const pelagoHomeDirName = (): string => PELAGO_HOME_DIR_NAMES[pelagoDataPlaces().pair]
+
+/** The data folder in the user's home. `homeDir` is for callers that were given another home. */
 export const pelagoHomeFolder = (homeDir: string = homedir()): string =>
-  join(homeDir, PELAGO_HOME_DIR_NAMES[pelagoDataPlaces(homeDir).pair])
+  join(homeDir, pelagoHomeDirName())
 
 /** The app's data folder below `appDataDir`. `oldName` keeps the spelling a caller always used. */
 export const pelagoUserDataFolder = (

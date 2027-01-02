@@ -1,5 +1,6 @@
 // Shared file-type, executable/audio-video magic, and anti-exfiltration secret guards for Vault Proxy file I/O (R2-1).
 import { basename, extname } from 'node:path'
+import { isPelagoDataDirName } from '../../shared/app-lifecycle/pelago-data-places'
 import {
   hasExcessiveNullBytes,
   IM_BLOCKED_BASENAME_RE,
@@ -30,7 +31,7 @@ const CODE_EXTS = new Set([
 ])
 
 const VAULT_PROTECTED_SEGMENTS = new Set([
-  '.orca', '.claude', '.cursor', '.agents', '.codex', '.gemini',
+  '.claude', '.cursor', '.agents', '.codex', '.gemini',
   '.ssh', '.aws', '.gnupg', '.kube', '.docker',
   '.mcp.json', 'bot.json', 'soul.md', 'memory.md'
 ])
@@ -65,7 +66,11 @@ const VAULT_BINARY_MAX_TOTAL_BYTES = 16 * 1024 * 1024
 
 function isBlockedSingleSegment(seg: string): boolean {
   const lower = seg.trim().toLowerCase()
-  return !lower ? false : VAULT_PROTECTED_SEGMENTS.has(lower) || isSensitiveExternalPathSegment(seg)
+  return !lower
+    ? false
+    : VAULT_PROTECTED_SEGMENTS.has(lower) ||
+        isPelagoDataDirName(lower) ||
+        isSensitiveExternalPathSegment(seg)
 }
 
 export function isBlockedVaultFileExtOrName(

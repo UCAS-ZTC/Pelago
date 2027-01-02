@@ -1,4 +1,5 @@
 // Recursive case-insensitive Git negative pathspecs & strict external-trigger `git log` metadata allowlist (R2-02).
+import { PELAGO_DATA_DIR_GLOBS } from '../../shared/app-lifecycle/pelago-data-places'
 import { hasShortNameSegment, hasUnsafeWindowsSegment } from './pelago-direct-plain-read'
 import { isSensitiveWorkspaceSecretPath } from './pelago-direct-path-sandbox'
 
@@ -100,7 +101,7 @@ export const READONLY_GIT_NEGATIVE_PATHSPECS: readonly string[] = [
   ':(exclude,glob,icase)**/.git-credentials',
   ':(exclude,glob,icase)**/.git/config',
   ':(exclude,glob,icase)**/.git/FETCH_HEAD',
-  ':(exclude,glob,icase)**/.orca/**',
+  ...PELAGO_DATA_DIR_GLOBS.map((name) => `:(exclude,glob,icase)**/${name}/**`),
   ':(exclude,glob,icase)**/.ssh/**',
   ':(exclude,glob,icase)**/.aws/**',
   ':(exclude,glob,icase)**/.kube/**',

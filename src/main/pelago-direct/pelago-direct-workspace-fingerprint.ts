@@ -1,6 +1,7 @@
 // Lightweight bounded pre/post workspace directory fingerprinter for honest `exec.shell` file-change auditing.
 import { lstat, readdir } from 'node:fs/promises'
 import { join, relative } from 'node:path'
+import { PELAGO_DATA_DIR_NAMES } from '../../shared/app-lifecycle/pelago-data-places'
 import type { PelagoExecShellWorkspaceChanges } from '../../shared/ztc-bots/pelago-governance-contract'
 import { windowsFsPath } from '../wsl/filesystem/wsl-unc-drive-fs-path'
 import { scrubDirectToolText } from './pelago-direct-output-sanitizer'
@@ -18,7 +19,7 @@ const SKIP_DIR_NAMES = new Set([
   '.venv',
   '__pycache__',
   '.cache',
-  '.orca',
+  ...PELAGO_DATA_DIR_NAMES,
   '.next',
   '.nuxt',
   'target'

@@ -2,6 +2,7 @@
 import { homedir } from 'node:os'
 import { posix } from 'node:path'
 import { hasAppEnvironment } from '../../../shared/app-lifecycle/app-environment'
+import { isPelagoDataSegment } from '../../../shared/app-lifecycle/pelago-data-places'
 import { hasUnsafeWindowsSegment } from '../../pelago-direct/pelago-direct-plain-read'
 import { isSensitiveExternalPathSegment } from '../../pelago-direct/pelago-direct-readonly-allowlist'
 import { isSensitiveWorkspaceSecretPath } from '../../pelago-direct/pelago-direct-tool-registry'
@@ -22,7 +23,6 @@ const UNC_OR_DEVICE_RE = /^[\\/]{2}/
 const TRAVERSAL_SEG_RE = /(?:^|[\\/])\.\.(?:$|[\\/])/
 const WIN_DRIVE_ABS_RE = /^[a-z]:[\\/]/i
 const WIN_DRIVE_ROOT_RE = /^[a-z]:\/?$/i
-const ORCA_DATA_SEGMENT_RE = /^\.orca(?:-[a-f0-9]{8})?$/i
 
 const WIN_FORBIDDEN_TOP_DIRS = new Set([
   'windows',
@@ -295,7 +295,7 @@ export function isForbiddenOwnerNamedPath(
 
   const segments = (isWinAbs ? norm.slice(3) : norm).split('/').filter(Boolean)
   for (const seg of segments) {
-    if (ORCA_DATA_SEGMENT_RE.test(seg) || isSensitiveExternalPathSegment(seg)) {
+    if (isPelagoDataSegment(seg) || isSensitiveExternalPathSegment(seg)) {
       return true
     }
   }

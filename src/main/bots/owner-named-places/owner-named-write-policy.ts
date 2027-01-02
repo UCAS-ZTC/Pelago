@@ -2,6 +2,7 @@
 import { access } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { basename, dirname, extname, resolve } from 'node:path'
+import { isPelagoDataSegment } from '../../../shared/app-lifecycle/pelago-data-places'
 import {
   isForbiddenOwnerNamedPath,
   normalizeComparablePath,
@@ -275,7 +276,7 @@ export function explainForbiddenOwnerNamedPath(
   ) {
     return `\u4e0d\u80fd\u76f4\u63a5${verbZh}\u6574\u4e2a\u78c1\u76d8\u6839\u76ee\u5f55\u6216\u7528\u6237\u4e3b\u76ee\u5f55\uff0c\u8bf7\u6307\u5b9a\u91cc\u9762\u7684\u5177\u4f53\u5b50\u6587\u4ef6\u5939\u6216\u6587\u4ef6\u3002(Cannot ${verbEn} a drive root or home directory directly; specify a subfolder or file inside it.)`
   }
-  if (segs.some((s) => s === '.orca' || /^\.orca-[a-f0-9]{8}$/i.test(s))) {
+  if (segs.some(isPelagoDataSegment)) {
     if (segs.includes('bots')) {
       return `\u8fd9\u4e2a\u4f4d\u7f6e\u5c5e\u4e8e\u5176\u4ed6\u5458\u5de5\u7684\u79c1\u4eba\u5de5\u4f5c\u76ee\u5f55\uff0c\u4e0d\u80fd\u76f4\u63a5${verbZh}\u3002(Cannot ${verbEn} another employee's private folder.)`
     }

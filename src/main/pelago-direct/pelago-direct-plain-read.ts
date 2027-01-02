@@ -1,16 +1,12 @@
 // Which files are an employee's ordinary working files, and which reads need the owner's approval. Employee homes and the company's shared folders all sit under
-// `.orca/bots`, so by path alone every file in them looks like a protected `.orca` file.
+// `bots` in Pelago's data folder, so by path alone every file in them looks like a protected file of that folder.
 import { lstatSync, readFileSync, realpathSync } from 'node:fs'
 import { dirname, posix, resolve } from 'node:path'
 import { isStarterSoul } from '../../shared/bot-soul'
 import type { ExternalWriteScope } from '../bots/owner-named-places/owner-named-write-policy'
+import { botHomeRootRe, insideBotsRe, sharedReadonlyFolderRe } from './pelago-direct-company-folders'
 import { isSecretWorkFile } from './pelago-direct-database-names'
 import { isSensitiveWorkspaceSecretPath } from './pelago-direct-tool-registry'
-
-const BOT_HOME_ROOT_RE = /(?:^|\/)\.orca\/bots\/[^/]+$/i
-/** Read-only grants also list whole registered projects, so only the company's own folders count here. */
-const SHARED_READONLY_FOLDER_RE =
-  /(?:^|\/)\.orca\/bots\/(?:_shared\/(?:deliverables|exports|skills)|_departments\/[^/]+\/deliverables)(?:\/[^/]+)*$/i
 
 export type DirectReadScope = {
   /** The session's workspace root. */
@@ -73,7 +69,7 @@ function relativeInside(path: string, folder: string): string | null {
 /** True for an employee's own working folder, as opposed to a project or a coding worktree. */
 export function isEmployeeHome(folder: string | undefined): boolean {
   const home = folder ? posixPath(folder) : ''
-  return isAbsolutePath(home) && BOT_HOME_ROOT_RE.test(home)
+  return isAbsolutePath(home) && botHomeRootRe().test(home)
 }
 
 /** The shared company folders this session may read; none for external triggers. */
@@ -85,12 +81,12 @@ export function sharedReadFolders(scope: DirectReadScope): string[] {
     ...(scope.writableAllowedDirs ?? []).map(posixPath),
     ...(scope.readonlyAllowedDirs ?? [])
       .map(posixPath)
-      .filter((folder) => SHARED_READONLY_FOLDER_RE.test(folder))
+      .filter((folder) => sharedReadonlyFolderRe().test(folder))
   ]
 }
 
 /** A folder of the company, as opposed to somebody's project that is granted for reading. */
-export const isCompanySharedFolder = (folder: string): boolean => SHARED_READONLY_FOLDER_RE.test(posixPath(folder))
+export const isCompanySharedFolder = (folder: string): boolean => sharedReadonlyFolderRe().test(posixPath(folder))
 
 /** All folders whose ordinary files this session may read without asking: the shared ones and, for a manager,
  *  the homes of the employees below them. Changing anything in those homes is another matter. */
@@ -297,7 +293,7 @@ function isPlainFileIn(
 /** True when a link inside a shared folder's path leads to a secret or to somebody's own files. */
 export function isSecretBehindLink(realPath: string): boolean {
   const path = posixPath(realPath)
-  const inCompany = /\/\.orca\/bots\/(.+)$/i.exec(path)?.[1]
+  const inCompany = insideBotsRe().exec(path)?.[1]
   return inCompany === undefined
     ? isSensitiveWorkspaceSecretPath(path)
     : !/^_(?:shared|departments)\//i.test(inCompany) || isSecretWorkFile(inCompany)
