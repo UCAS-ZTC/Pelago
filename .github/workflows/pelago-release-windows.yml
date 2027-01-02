@@ -300,8 +300,8 @@ jobs:
             if (pkg.version !== expectedVersion) throw new Error('package.json version ' + pkg.version + ' does not match release version ' + expectedVersion);
             if (cfg.productName !== 'Pelago') throw new Error('Unexpected productName: ' + cfg.productName);
             if (cfg.compression !== 'maximum') throw new Error('Expected compression maximum, got: ' + cfg.compression);
-            if (cfg.appId !== 'com.stablyai.orca') throw new Error('Expected in-place upgrade appId com.stablyai.orca, got: ' + cfg.appId);
-            if (cfg.win?.executableName !== 'Orca') throw new Error('Expected preserved win.executableName Orca, got: ' + cfg.win?.executableName);
+            if (cfg.appId !== 'com.ucasztc.pelago') throw new Error('Expected appId com.ucasztc.pelago, got: ' + cfg.appId);
+            if (cfg.win?.executableName !== 'Pelago') throw new Error('Expected win.executableName Pelago, got: ' + cfg.win?.executableName);
             if (cfg.extraMetadata?.productName) throw new Error('extraMetadata.productName must remain unset to preserve userData path');
             if (cfg.extraMetadata?.version !== expectedVersion) throw new Error('Unexpected version: ' + cfg.extraMetadata?.version);
             if (path.basename(cfg.nsis?.include || '') !== 'pelago-installer.nsh') throw new Error('Expected nsis.include to end with pelago-installer.nsh, got: ' + cfg.nsis?.include);

@@ -152,7 +152,7 @@ export function McpServerAgentsGroup({
 
   return (
     <SettingsGroup
-      title={t('settings.mcpServers.agents.title', 'Who can use it')}
+      title={t('settings.mcpServers.agents.title', 'AI programs')}
       action={
         agents.length > 1 ? (
           <Button

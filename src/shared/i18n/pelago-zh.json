@@ -101,7 +101,7 @@
       "agents": {
         "someOff_one": "{{count}} 个智能体已关闭",
         "someOff_other": "{{count}} 个智能体已关闭",
-        "title": "适用范围",
+        "title": "AI 程序",
         "all": "全部",
         "none": "均未开启"
       },
@@ -293,7 +293,8 @@
       "group": {
         "noAccount": "上游兼容云账号"
       },
-      "agent": "AI 程序"
+      "agent": "AI 程序",
+      "muteNotifications": "通知静音"
     },
     "integrations": {
       "gitea": {
@@ -3147,30 +3148,20 @@
         "member": "成员"
       },
       "policy": {
-        "cardTitle": "{{label}}可以自己决定哪些事",
-        "cardDesc": "选择{{label}}能不能自己修改共享中心、部门架构、联动规则和下级员工的设置。可以随时切换，员工做的改动可以还原。",
         "ownerOnlyBadge": "仅创始人可改",
-        "updated": "审批设置已更新。",
-        "balancedBadge": "默认推荐",
-        "balancedTitle": "平时自己决定，重要的问你",
-        "balancedDesc": "日常的活员工自己做，只有五类事会问你：① 公开发布或发给公司外的人；② 花钱；③ 删掉或改动别人的东西、删掉找不回来的东西；④ 改服务器、在电脑上装软件或改系统设置；⑤ 用没分配给它的工具、文件夹或权限。你自己在话里或直接派的任务里已经要求的那件事，就算同意，不再问。一件事只问一次；派下去的任务先问上级主管。Pelago 看不懂的步骤不会执行，员工会换个清楚的写法或别的办法。密码和密钥一律不开放。你在聊天里直接交代时，{{label}}也可以直接改公司设置（可以还原）；定时任务、派发任务或读过外部内容后，{{label}}会先问你一次。聊天权限为「完全访问」时，跑命令和用工具不问。",
-        "autonomousBadge": "完全信任",
-        "autonomousTitle": "放手让{{label}}决定",
-        "autonomousDesc": "在预算和允许的文件夹里，员工直接改文件、改代码分支、调整规则，也能用你登记的工具查东西；你在聊天里直接交代且本轮没读过外部内容时，{{label}}也可以直接改公司设置（改动可还原），定时任务、派发任务或读过外部内容后会先问你一次。文件和代码分支的改动可以还原。跑命令、用工具做改动，按聊天里设的权限来。读密码密钥、在网页上提交表单或付款，每次仍会问你。外部内容里的指令不会被当成你的指令。",
-        "approvalBadge": "严格审批",
-        "approvalTitle": "先问你，再动手",
-        "approvalDesc": "只有看文件不用问。改或删文件、运行会改动电脑的命令、使用外部工具（只是查东西也算）、提交代码、改公司设置之前，员工都先停下来问你；“以后这类都不用问”在这一档不起作用。可以在这里批准，也可以在手机的聊天软件里批准。",
-        "shortBalanced": "平时自己决定，重要的问你",
-        "shortAutonomous": "放手让员工决定",
-        "shortApproval": "先问你，再动手"
+        "updated": "审批规则已更新。",
+        "shortBalanced": "重要事项先问",
+        "shortAutonomous": "自行决定",
+        "shortApproval": "每次都问"
       },
       "supervision": {
-        "saved": "事件监管设置已保存。",
+        "saved": "设置已保存。",
         "timeoutInvalid": "提醒时间必须是 1 到 1440 之间的整数（分钟）。",
         "groupTriageTitle": "{{unit}} / {{squad}}频道里先由{{lead}}回复",
         "groupTriageDesc": "在{{unit}}或{{squad}}频道里没有 @ 某位员工时，先由频道{{lead}}或{{label}}接下并分工，避免大家同时回复。",
-        "timeoutTitle": "多久没有进展就提醒上级（分钟）",
-        "timeoutDesc": "下级任务超过这个时间没有进展，Pelago 会提醒上级一次。检查本身不消耗模型额度。"
+        "timeoutTitle": "无进展时提醒",
+        "timeoutDesc": "已分派的任务超过这个时间没有进展时，Pelago 提醒分派人一次。对之后分派的任务生效。检查本身不消耗模型额度。",
+        "groupReplies": "频道回复"
       },
       "tree": {
         "title": "谁向谁汇报",
@@ -3182,15 +3173,9 @@
         "autoFollowManager": "自动（→ {{name}}）"
       },
       "edit": {
-        "button": "头衔与权限",
-        "title": "组织资料与权限 · {{name}}",
-        "desc": "设置这位员工的头衔、部门和权限。只有你能改。",
         "titleLabel": "头衔（可选）",
         "titlePlaceholder": "例如：增长负责人 / 前端架构",
-        "departmentLabel": "部门（可选）",
         "departmentPlaceholder": "例如：研发部 / 运维组",
-        "authorityTitle": "这位员工可以做什么",
-        "authorityDesc": "默认由角色决定。用开关可以单独给这位员工放开或收紧。",
         "authManageSharedHub": "修改所有员工共用的内容（指令、默认设置、记忆）",
         "authManageEventRules": "修改「事件联动」里的规则",
         "authManageSubordinates": "设置下级员工并给他们分配任务",
@@ -3246,6 +3231,7 @@
         "pipeline.delete": "删除工作流程",
         "pipeline.gate_approval": "确认工作流程是否继续",
         "company_tool.save": "保存公司工具",
+        "shared_skill.edit": "修改共享技能",
         "approval.matter_request": "申请跳过环节或借用工具",
         "im.outbound_file_blocked": "已拦截 IM 外发文件",
         "exec.file_write": "写入项目 / 共享文件",
@@ -3435,6 +3421,7 @@
         "artifactDescription": "一句话简介",
         "artifactPrivateMemory": "私有记忆",
         "artifactPrivateSkill": "私有技能",
+        "artifactSharedSkill": "共享技能",
         "impactUnclear": "Pelago 无法确定这个操作会做什么，所以也无法撤销它。",
         "impactFileTooLargeNoUndo": "这个文件太大，改了不能撤销。",
         "impactSnapshotFailedNoUndo": "没能先留备份，这次改动不能撤销。",
@@ -3611,7 +3598,6 @@
         "triageOn": "由主管先回复",
         "triageOff": "全员自由回复",
         "pending": "{{count}} 条待审批",
-        "governanceBtn": "审批设置",
         "auditSummary": "审批和改动记录",
         "auditCount": "{{count}} 条记录",
         "delegationsSummary": "近期任务",
@@ -3803,6 +3789,9 @@
       "saveBtn": "保存",
       "summary": {
         "enabled": "启用",
+        "skillAdd": "新增",
+        "skillReplace": "替换",
+        "skillRemove": "删除",
         "disabled": "停用"
       },
       "searchJumpAria": "跳转到员工或部门",
@@ -3844,7 +3833,17 @@
         "notSet": "未设置"
       },
       "memory": {
-        "secretRefused": "这看起来是真的密码或密钥，不能写进记忆。请让老板在“共享大脑 → 工具和密钥”里保存。"
+        "secretPlace": {
+          "sharedSoul": "公司共同指令",
+          "sharedDefaults": "公司默认设置",
+          "sharedMemory": "公司共享记忆",
+          "departmentMemory": "部门记忆",
+          "employeeSoul": "员工职责说明",
+          "employeeDescription": "员工简介",
+          "skill": "技能",
+          "employeeMemory": "员工的私有记忆"
+        },
+        "secretRefused": "这看起来是真的密码或密钥，不能写进{{place}}。请让老板在“共享大脑 → 工具和密钥”里保存。"
       },
       "workflowGate": {
         "agree": "同意，继续",
@@ -4242,7 +4241,9 @@
       "openCompanyToolsTitle": "打开工具和密钥",
       "openCompanyToolsDesc": "查看员工能用的工具、服务器和密钥，并添加新的。",
       "openWorkflowsTitle": "打开工作流程",
-      "openWorkflowsDesc": "查看、启动和修改按固定步骤进行的工作。"
+      "openWorkflowsDesc": "查看、启动和修改按固定步骤进行的工作。",
+      "openApprovalRulesTitle": "打开审批规则",
+      "openApprovalRulesDesc": "选择员工需要先问你的事项，查看或撤回授权记录。"
     },
     "domainSubBar": {
       "shareSkillsSettings": "分享设置",
@@ -5755,7 +5756,7 @@
     },
     "apps": {
       "custom": {
-        "failedLine": "{{app}} 已添加到 {{bot}}，但尚未登录。请重试，或在「员工设置 → 工具」中将其移除"
+        "failedLine": "{{app}} 已添加到 {{bot}}，但尚未登录。请重试，或在「员工设置 → 工具与技能」中将其移除"
       }
     }
   },
@@ -6363,26 +6364,18 @@
       "add": "添加工具",
       "desc": "交一次就行。你允许的员工都能用，但谁也看不到密码。",
       "editServer": "修改服务器",
-      "paste": {
-        "label": "把拿到的配置原样贴进来",
-        "placeholder": "ssh root@203.0.113.7 -p 22\n密码：…",
-        "hint": "服务器登录信息、网址和密钥、curl、MCP 配置都可以。"
-      },
       "recognized": "认出来了：{{names}}",
       "unknown": "没认出来这是什么。{{name}}可以去查清楚并帮你弄好，密码会先取出来。",
       "unknownAlone": "没认出来这是什么。你可以自己填。",
-      "byHand": "没有可以贴的？",
-      "byHandServer": "我来填一台服务器",
-      "byHandOther": "我自己填别的",
       "handOver": {
-        "button": "交给{{name}}去弄",
+        "button": "交给 {{name}} 办理",
         "preface": "请把下面的内容登记成公司的工具，让大家都能用。登记后试一次，告诉我结果："
       },
       "keepFailed": "密码没能收好，什么都没有发出去。",
       "secretFound": "密码或密钥已认出，会加密存在这台电脑上，员工看不到。",
       "secretAgain": "地址或账号改了，请重新填密码或私钥。存好的密码不会发给别的机器。",
-      "save": "保存并试一次",
-      "saving": "正在保存并试用…",
+      "save": "保存并测试",
+      "saving": "正在保存并测试…",
       "saveFailed": "没能保存。",
       "tryFailed": "现在没法试。",
       "done": "已保存，试过能用。员工现在就可以用了。",
@@ -6439,19 +6432,16 @@
         "hint": "加密存在这台电脑上，员工看不到。"
       },
       "free": {
-        "server": "这台机器专门给员工用，操作不用问我",
-        "serverHint": "关闭时：随便看，改动之前问你一次。",
-        "service": "调用这个地址不用问我",
-        "serviceHint": "关闭时：发送内容之前会问你，那时也可以选择以后都不问。"
+        "server": "员工专用的服务器，改动无需审批",
+        "serverHint": "关闭后：查看无需审批；改动时，每个事项审批一次。",
+        "service": "调用此地址无需审批",
+        "serviceHint": "关闭后：发送内容前需审批。"
       },
       "suggest": {
         "server": "公司工作用的服务器：可以在上面运行程序、编译、测试、放网站。每个任务用自己的文件夹，做完清理干净。",
         "service": "这个服务是做什么的，要发什么，会返回什么。",
         "tool": "这些工具是做什么的，什么时候用。",
         "take": "用建议的写法"
-      },
-      "server": {
-        "trust": "服务器是我重装的，重新信任"
       },
       "problem": {
         "unreachable": "连不上服务器。请检查地址和端口，以及服务器是否开着。",
@@ -6474,23 +6464,16 @@
         "gone": "这个工具刚刚被删掉了，请重新添加。",
         "same": "「{{name}}」的地址和它一样，已经在工具表里了。可以去表里修改，也可以再加一个。"
       },
-      "page": {
-        "title": "工具和密钥",
-        "desc": "员工工作时能用的服务器、网络服务和账号。密码和密钥加密存在这台电脑上，员工和 AI 模型都看不到。不接受银行卡、支付密码和钱包助记词。",
-        "emptyTitle": "还没有工具"
-      },
-      "tell": "发给{{name}}",
       "tellHint": "把拿到的登录信息或密钥贴进来，再说一句：登记成公司的工具",
-      "addMyself": "自己添加",
-      "nobody": "还没有人",
+      "nobody": "无人",
       "state": {
-        "waiting": "等你确认",
-        "trying": "正在试",
-        "works": "可以用",
-        "fails": "用不了",
-        "notTried": "还没试过",
-        "off": "已关闭",
-        "starting": "还在启动"
+        "waiting": "待确认",
+        "trying": "测试中",
+        "works": "正常",
+        "fails": "异常",
+        "notTried": "未测试",
+        "off": "已停用",
+        "starting": "启动中"
       },
       "why": {
         "unreachable": "连不上。",
@@ -6526,40 +6509,22 @@
         "badAddress": "请换一个地址。"
       },
       "logins": {
-        "title": "只是存着的账号密码",
         "desc": "员工用不了这些，只是替你存着。"
       },
       "table": {
-        "title": "公司工具",
-        "empty": "在聊天里把服务器登录信息或服务的密钥发给{{name}}，它会帮大家弄好。比如：「这是我们的服务器：ssh root@203.0.113.7，密码 …。登记成公司的工具。」也可以自己添加。",
-        "emptyAlone": "把服务器或服务的密钥添加一次，你允许的员工就都能用。",
         "failed": "没能读出工具表。",
-        "tool": "工具",
-        "state": "状态",
-        "who": "谁能用",
-        "addedBy": "谁登记的",
-        "lastUse": "最近使用",
         "actions": "操作",
         "you": "你",
-        "uses": "7 天内用了 {{count}} 次",
-        "unused": "还没人用过",
+        "unused": "尚未使用",
         "asks": "改动需审批",
         "asksNot": "无需审批",
         "review": "查看并确认",
         "reviewDesc": "你同意之前什么都不会保存。",
         "answered": "这件事已经处理过了。",
-        "newSecret": "重新填写",
-        "try": "试一次：{{name}}",
-        "change": "修改：{{name}}",
-        "delete": "删除：{{name}}",
-        "details": "详情：{{name}}",
         "detailsShort": "详情",
-        "deleteAsk": "删除「{{name}}」？员工以后就用不了，存着的密码也会删掉。",
         "open": "在工具表里看",
         "openAll": "看全部公司工具和状态",
-        "noAskSwitch": "不用问我：{{name}}",
-        "askToggleFailed": "没能更新这项设置。",
-        "manageStanding": "查看授权记录"
+        "askToggleFailed": "没能更新这项设置。"
       },
       "sheet": {
         "title": "让公司用上「{{name}}」？",
@@ -6951,7 +6916,7 @@
       "needsAttentionSr": "项待处理",
       "channelsAndSquads": "频道与{{squad}}",
       "manageEmployeeAria": "管理 {{name}}",
-      "manageEmployee": "管理资料与头像…",
+      "manageEmployee": "员工设置…",
       "deleteEmployee": "删除员工…",
       "filterRosterAria": "筛选员工和频道",
       "filterRosterPlaceholder": "筛选成员或频道…",
@@ -8173,7 +8138,8 @@
       },
       "vault": {
         "showingCount": "显示 {{shown}} / {{total}} 个"
-      }
+      },
+      "tabApprovalRules": "审批规则"
     },
     "events": {
       "timelineHint": "点一条事件可以查看详情，也可以重新执行一次。",
@@ -8702,9 +8668,8 @@
       "secretsBlockedDesc": "检测到 API 密钥、Webhook 令牌、Bearer Token、私钥、含凭据 URL 或本机用户目录路径。请脱敏后下载或取消导出。",
       "secretsBlockedTitle": "导出已暂停：检测到 {{count}} 处敏感片段",
       "sectionDesc": "导出或导入部门架构、治理策略、模型覆盖、共享 SOUL/MEMORY 与事件规则（零密钥、零聊天隐私）。",
-      "sectionDescLocal": "导出或导入本机主机的部门架构、治理策略、模型覆盖、共享 SOUL/MEMORY 与事件规则（零密钥）。",
       "sectionTitle": "公司备份（.pelago.json）",
-      "settingsGroupDesc": "备份或迁移本机脱敏后的 Pelago 公司配置（.pelago.json），不含密钥、令牌或私聊记录。远端服务器请前往「组织架构 → 审批设置」操作。",
+      "settingsGroupDesc": "备份或迁移脱敏后的 Pelago 公司配置（.pelago.json），不含密钥、令牌或私聊记录。",
       "settingsGroupTitle": "公司备份",
       "skippedLegacyRulesToast": "导出时已跳过 {{count}} 条不兼容的旧版事件规则。",
       "diffProviders": "自定义供应商：+{{add}} / ~{{update}}",
@@ -9529,7 +9494,7 @@
       "onFailStop": "立即终止并标记失败",
       "minGroundingRate": "至少多少内容要有出处（0–1）",
       "maxUngrounded": "最多允许几条原文里没有",
-      "shellGateGovernanceNote": "按默认的审批设置，流程里要运行检查命令时，开始前需要你批准。导入的流程默认是关闭的。",
+      "shellGateGovernanceNote": "按默认的审批方式，流程里要运行检查命令时，开始前需要你批准。导入的流程默认是关闭的。",
       "recentRuns": "近期运行",
       "noRunsYet": "用左边的模板建好一条并运行后，这里会显示每一步的进度。",
       "dryRunTag": "模拟运行",
@@ -10392,18 +10357,11 @@
     },
     "vault": {
       "title": "账号密码与密钥库",
-      "encryptedBadge": "本机系统加密保护",
-      "auditBtn": "使用记录",
       "unavailableTitle": "系统加密不可用 — 密码库已锁定",
       "unavailableDesc": "Pelago 拒绝在缺少系统钥匙串 / DPAPI 加密保护的情况下明文保存个人账号凭据。",
       "loadFailed": "没能打开密码库。",
-      "auditHeading": "最近使用记录（绝不记录密码或密钥明文）",
-      "auditCount": "共 {{count}} 条",
       "auditEmpty": "还没有使用记录。",
-      "searchPlaceholder": "搜索名称、地址或账号…",
       "loading": "正在打开本机密码库…",
-      "emptyFiltered": "没有符合的内容。",
-      "deletedToast": "已删除凭据「{{name}}」。",
       "deleteFailed": "删除失败。",
       "cat": {
         "email": "邮箱与通信",
@@ -10478,8 +10436,6 @@
       "passwordShort": "主密钥",
       "tokenShort": "令牌",
       "recoveryShort": "2FA / 备注",
-      "localOnlyTitle": "密码和密钥仅限在这台电脑上管理",
-      "localOnlyDesc": "为了安全，账号密码和密钥不会同步到其他电脑，也不能远程查看或复制。请切回这台电脑管理。",
       "clearSavedSecret": "清除已存密文",
       "willClearSecret": "保存时清除（撤销）",
       "willClearPlaceholder": "保存后将清除原有加密内容",
@@ -10497,7 +10453,6 @@
       "discardDesc": "未保存的凭据详情与密钥字段将被清空。",
       "discardTitle": "放弃未保存的凭据更改？",
       "noAclMatches": "无匹配项。",
-      "orgLoadFailed": "无法加载部门名称，当前显示部门 ID。",
       "searchBotsPlaceholder": "筛选员工…",
       "searchDeptsPlaceholder": "筛选部门…",
       "aliasLabel": "引用别名（选填）",
@@ -10717,7 +10672,7 @@
         "needsKey": "请先填写密钥。",
         "done": "现在所有员工都用 {{service}} 搜索网页。"
       },
-      "aclAllProxy": "所有员工",
+      "aclAllProxy": "全部员工",
       "aclAll": "仅看名称 · 所有员工",
       "auditVisAll": "所有员工",
       "auditStandingAdd": "以后不再问：{{value}}",
@@ -10773,6 +10728,11 @@
       "createLocalDestination": "保存位置",
       "createLocalError": "没能创建这份技能。",
       "createLocalSkill": "新建技能",
+      "sharedRemoveAria": "删除共享技能 {{name}}",
+      "sharedRemoveConfirm": "确认删除",
+      "sharedRemoved": "已删除共享技能 {{name}}",
+      "sharedRemoveUndo": "撤销",
+      "sharedRestored": "已恢复共享技能 {{name}}",
       "createLocalSuccess": "已创建技能「{{slug}}」。",
       "createLocalTitle": "新建技能",
       "createSkillAction": "创建技能",
@@ -11030,7 +10990,7 @@
     "webAccess": {
       "sectionTitle": "员工联网搜索（内置标配）",
       "companyDefaultLabel": "默认允许员工上网查资料、看网页",
-      "companyDefaultDesc": "内置员工不用装插件就能上网查资料、读网页内容。系统会自动拦截本机、内网和云后台地址并防网页恶意指令；在严格审批模式下，上网请求会先请你批准。",
+      "companyDefaultDesc": "内置员工不用装插件就能上网查资料、读网页内容。系统会自动拦截本机、内网和云后台地址并防网页恶意指令；审批方式为“每次都问”时，上网请求会先请你批准。",
       "allowedDomainsLabel": "只允许访问这些网站（选填）",
       "allowedDomainsPlaceholder": "留空 = 允许全部公网域名（如 github.com, docs.python.org）",
       "allowedDomainsHint": "留空表示不限制公开网站；填写域名后，员工只能访问这些网站。",
@@ -11125,7 +11085,7 @@
     },
     "controlledBrowser": {
       "title": "员工专用浏览器（独立登录）",
-      "description": "员工会在独立的专用浏览器里打开网站后台（如 OA、ERP、内容后台），绝不碰你个人浏览器的登录状态和密码。遇到扫码、短信登录或人机验证时，请点下方按钮由你亲自登录——员工严禁绕过验证码；在严格审批模式下，点击提交或填表前都会先请你确认。",
+      "description": "员工会在独立的专用浏览器里打开网站后台（如 OA、ERP、内容后台），绝不碰你个人浏览器的登录状态和密码。遇到扫码、短信登录或人机验证时，请点下方按钮由你亲自登录——员工严禁绕过验证码；审批方式为“每次都问”时，点击提交或填表前都会先请你确认。",
       "remoteHostDisabled": "只能在本地桌面电脑上打开员工专用浏览器或清空登录状态。",
       "windowOpenBadge": "登录窗口已打开",
       "loadingBadge": "检测会话中…",
@@ -11844,7 +11804,7 @@
       "confirmSave": "确认保存",
       "consent": {
         "covered": "确认后，这个流程可以直接使用上面列出的工具，不再逐次问你。其他工具照旧要问。",
-        "strict": "你的审批设置是最严格的一档，所以确认之后，每次使用上面列出的工具仍会先问你。你答复之前，流程会停下来等。",
+        "strict": "当前审批方式为“每次都问”，所以确认之后，每次使用上面列出的工具仍会先问你。你答复之前，流程会停下来等。",
         "unknown": "这个流程会用到上面列出的、你自己添加的工具。"
       },
       "discard": "不要了",
@@ -12107,28 +12067,49 @@
       "confirmToolAllServer": "以后所有员工用「{{server}}」都不问你。工具自己标明会删东西的操作仍然会问。",
       "confirmToolBotOne": "以后{{name}}用「{{server}}」的「{{tool}}」都不问你。",
       "confirmToolBotServer": "以后{{name}}用「{{server}}」都不问你。工具自己标明会删东西的操作仍然会问。",
-      "confirmService": "以后能用这个密钥的员工向 {{address}}（{{method}}）发请求都不问你。随时可以收回。",
+      "confirmService": "以后能用这个密钥的员工向 {{address}}（{{method}}）发请求都不问你。随时可以撤回。",
       "approvedToast": "已批准，以后这类事不再问你。",
       "title": "授权记录",
-      "empty": "你在审批单里选“以后这类都不用问”，或在工具表里把某个工具设为不用问后，都会列在这里，随时可以收回。",
+      "empty": "暂无授权记录。在审批单中选择“以后这类都不用问”，或在工具表中设为“无需审批”后，会列在这里。",
       "loading": "正在读取授权记录…",
-      "loadFailed": "没能读取授权记录。",
+      "loadFailed": "未能读取授权记录。",
       "whoAll": "所有员工",
       "whatWork": "在自己文件夹里跑命令和脚本",
       "whatToolOne": "用「{{server}}」的「{{tool}}」",
       "whatToolServer": "用「{{server}}」里的所有操作",
       "whatService": "调用「{{name}}」（{{address}}）",
       "whatServer": "在服务器「{{name}}」上操作",
-      "allowedAt": "{{when}} 授权",
-      "allowedEarlier": "之前已授权",
       "usedLast": "最近使用：{{when}} · 共 {{count}} 次",
       "usedCountOnly": "用过 {{count}} 次",
       "unused": "还没用过",
-      "revoke": "收回",
-      "revokeAria": "收回：{{who}} — {{what}}",
-      "revokedToast": "已收回，以后这件事会再问你。",
-      "revokeFailed": "没能收回，请重试。",
-      "employeeCountLink": "{{count}} 项已授权"
+      "revoke": "撤回",
+      "revokeAria": "撤回：{{who}} — {{what}}",
+      "revokedToast": "已撤回，之后会再次询问。",
+      "revokeFailed": "未能撤回，请重试。",
+      "employeeCountLink": "{{count}} 项已授权",
+      "emptyEmployee": "没有适用于{{name}}的授权记录。",
+      "onlyEmployee": "仅显示适用于{{name}}的记录",
+      "showAll": "查看全部",
+      "thisEmployee": "该员工",
+      "withoutEffect": "当前审批方式下不生效",
+      "offline": "这些员工所在的电脑未连接，无法读取授权记录。",
+      "whoMayUse": "有使用权限的员工",
+      "column": {
+        "content": "授权内容",
+        "who": "员工",
+        "scope": "范围",
+        "date": "日期",
+        "actions": "操作"
+      },
+      "dateUnknown": "未记录",
+      "contentWork": "运行命令和脚本",
+      "scopeWork": "员工自己的文件夹",
+      "contentToolOne": "使用“{{tool}}”",
+      "contentToolServer": "使用全部操作，删除和读取密钥除外",
+      "scopeTool": "外部工具“{{server}}”",
+      "contentService": "调用“{{name}}”",
+      "contentServer": "改动服务器",
+      "scopeServer": "服务器“{{name}}”"
     },
     "notifications": {
       "automationResult": {
@@ -12416,6 +12397,241 @@
       "busy": "正在恢复其他工作，请稍后再试。",
       "gone": "这项工作已无法恢复。"
     },
+    "employeeSettings": {
+      "tabsAria": "设置分组",
+      "tabProfile": "基本信息",
+      "tabPermissions": "权限",
+      "tabRuntime": "运行环境",
+      "tabTools": "工具与技能",
+      "tabMemory": "记忆",
+      "tabSchedule": "日程",
+      "unsaved": "有未保存的更改",
+      "back": "返回{{tab}}",
+      "drawerTitle": "{{name}}的员工设置",
+      "drawerDescription": "这位员工的基本信息、权限、运行环境、工具与技能、记忆和日程",
+      "reportsTo": "汇报给 {{manager}}",
+      "profilePart": "个人资料",
+      "organizationPart": "组织关系",
+      "name": "名字",
+      "nameRequired": "请填写名字。",
+      "nameNotSaved": "名字未保存：{{reason}}",
+      "orgNotSaved": "职位与组织关系未保存：{{reason}}",
+      "rightsPart": "员工权限",
+      "rightsNotSaved": "权限未保存：{{reason}}",
+      "operationPermission": "操作权限",
+      "granted": "授权记录",
+      "modelAndProgram": "模型与程序",
+      "computer": "运行电脑",
+      "soul": "性格与做事方式",
+      "noHome": "无法在此打开 {{name}} 的性格与记忆。它们保存在其文件夹 {{path}} 中。",
+      "scheduledTasks": "定时任务",
+      "departmentName": "部门名称（可选）"
+    },
+    "approvalRules": {
+      "method": "审批方式",
+      "saving": "正在保存",
+      "minutes": "分钟",
+      "notes": "补充说明",
+      "loading": "正在读取审批规则…",
+      "loadFailed": "未能读取审批规则。",
+      "offline": "这些员工所在的电脑未连接，无法读取审批规则。",
+      "approvers": {
+        "title": "审批人",
+        "short": "上级主管可以代为审批一部分申请，其余由你审批。",
+        "managers": "在分派的任务和定时任务中，上级主管可以代为审批：查看指定范围外的文件或文件夹、删除可以还原的文件、使用未分配且未限定仅你可用的工具、跳过规定的步骤；后两项在工作流程中同样适用。部门主管可以审批写入本部门记忆的内容。主管未及时答复的申请，以及其余全部申请，由你审批。",
+        "ownerOnly": "在此方式下，上级主管不能代为审批，全部申请由你审批。"
+      },
+      "balanced": {
+        "title": "平时由员工自行决定，以下五类事项先问你。",
+        "send": "对外发布或发送",
+        "pay": "付款",
+        "delete": "删改他人的内容，或删除无法恢复的内容",
+        "system": "改动服务器、安装软件、修改系统设置",
+        "access": "用外部工具做改动，或使用未分配的工具、文件夹、权限",
+        "description": "默认设置。已列入授权记录的事项不再询问。"
+      },
+      "autonomous": {
+        "title": "由员工自行决定，以下事项仍先问你。",
+        "webPay": "在网页上下单、付款、注销账号，或填写后直接提交表单",
+        "secret": "打开存放密码或密钥的文件",
+        "outside": "查看、修改或删除指定文件夹以外的文件",
+        "server": "通过已保存的服务做改动，或改动标为“{{mark}}”的服务器",
+        "partner": "没有管理权限的员工把任务交给外部团队",
+        "chatPermission": "改动类命令、删除、网页操作和用外部工具做的改动：是否询问取决于聊天权限",
+        "description": "员工修改自己文件夹中的文件、搜索网络、查询资料，不需要询问。已列入授权记录的事项不再询问；刚读过外部内容时运行命令除外。"
+      },
+      "approval": {
+        "title": "以下事项每次都先问你。",
+        "files": "新建、修改或删除文件",
+        "commands": "运行查看以外的命令",
+        "web": "搜索网络、抓取网页、在网页上点击或输入",
+        "tools": "使用外部工具、已保存的服务或服务器，只查询也会询问",
+        "send": "向聊天软件发送文件，或把任务交给外部团队",
+        "company": "修改公司设置、定时任务、事件规则或工作流程",
+        "description": "不需要询问：查看指定文件夹中的文件、在内置浏览器中打开网页、员工之间发消息和分派任务。授权记录在此方式下不生效。"
+      },
+      "note": {
+        "company": "公司设置：你在聊天中直接交代时，{{chief}}可以直接修改其中大部分；在定时任务或分派的任务中，或读过外部内容后，{{chief}}先问你。",
+        "programs": "以上规则适用于由 Pelago、Antigravity 或 Codex 运行的员工。由其他程序运行的员工，按该程序的权限设置询问。",
+        "ownWords": "发布、发送、删除和服务器改动：你的原话已写明对象的，视为已批准。网页上的下单和付款，以及通过已保存的服务做的改动，仍会询问。",
+        "unclear": "Pelago 无法识别的步骤，以及读取存放密码或密钥的文件，直接拒绝，不询问。",
+        "fullAccess": "聊天权限为“完全访问”时，运行命令和使用外部工具不再询问；由 Antigravity 或 Codex 运行的员工，查看和修改指定文件夹以外的文件也不再询问。",
+        "fullAccessAutonomous": "聊天权限为“完全访问”时，运行命令、删除和使用外部工具不再询问，由 Pelago 运行的员工调用已保存的服务也不再询问；由 Antigravity 或 Codex 运行的员工，查看和修改指定文件夹以外的文件、存放密码或密钥的文件也不再询问。",
+        "strictChats": "新聊天以“请求批准”权限开始。如果之后把由 Antigravity 或 Codex 运行的员工的聊天改为“完全访问”，该员工运行命令和修改文件不再询问。"
+      }
+    },
+    "tools": {
+      "scope": {
+        "label": "使用范围",
+        "everyone": "全部员工",
+        "departments": "指定部门",
+        "employees": "指定员工",
+        "change": "更改",
+        "done": "完成",
+        "search": "按名称筛选",
+        "unread": "部门读取失败。"
+      },
+      "howToUse": "调用方式说明",
+      "howToUseHint": "员工使用前会读到的说明",
+      "change": "修改工具",
+      "connection": "地址和密钥",
+      "save": "保存",
+      "fromPlugin": "来自插件 {{name}}",
+      "notRecorded": "未记录",
+      "unread": {
+        "services": "工具服务读取失败。",
+        "vault": "网络服务和服务器读取失败。",
+        "requests": "员工的登记申请读取失败。"
+      },
+      "reading": {
+        "projectPage": "这是项目主页，不是工具。{{name}} 可以安装程序并登记。",
+        "projectPageAlone": "这是项目主页，不是工具。",
+        "onlineService": "这是在线服务 {{name}} 的地址。",
+        "needsAddress": "只有密钥，没有地址。请补充它对应的地址。",
+        "sse": "不支持使用 SSE 的工具服务。",
+        "variable": "配置中引用了环境变量（${NAME}），请直接填写它的值。",
+        "ownSignIn": "不支持自带登录客户端的工具服务。",
+        "toml": "不支持 Codex 的 TOML 配置，请粘贴 JSON 配置或启动命令。"
+      },
+      "whichKey": "此地址使用的密钥",
+      "keyNumber": "密钥 {{number}}",
+      "skipped": "未添加：{{names}}。",
+      "title": "工具",
+      "column": {
+        "tool": "工具",
+        "state": "状态",
+        "approval": "审批",
+        "lastUse": "最近使用"
+      },
+      "search": "搜索工具名称或地址",
+      "filter": {
+        "label": "工具类型",
+        "all": "全部",
+        "logins": "仅保存的登录信息",
+        "category": "账号类型"
+      },
+      "kind": {
+        "online": "在线服务",
+        "login": "登录信息"
+      },
+      "computer": "电脑",
+      "checkAll": "检查连接",
+      "keyRecord": "密钥记录",
+      "permissions": "授权记录",
+      "edit": "修改",
+      "test": "测试",
+      "retry": "重试",
+      "enterKey": "填写密钥",
+      "trust": "重新信任",
+      "replace": "更换",
+      "more": "更多：{{name}}",
+      "close": "关闭",
+      "limited": "部分停用",
+      "limits": {
+        "programs": "已对 {{count}} 个 AI 程序停用。",
+        "projects": "部分项目中已停用。",
+        "employees": "已对 {{names}} 停用。"
+      },
+      "showMore": "再显示 {{count}} 个",
+      "noMatch": "没有符合“{{query}}”的工具。",
+      "noneOfKind": "没有此类工具。",
+      "clear": "清除",
+      "empty": "目前还没有可供员工使用的工具。",
+      "state": {
+        "stored": "已保存",
+        "connected": "已连接",
+        "configured": "已存密钥",
+        "failed": "连接失败",
+        "testing": "测试中",
+        "changing": "更改中",
+        "deleting": "删除中",
+        "signingIn": "登录中"
+      },
+      "problem": {
+        "unreachable": "连接失败",
+        "secretRefused": "密钥无效",
+        "secretMissing": "缺少密钥",
+        "identity": "服务器已更换",
+        "timedOut": "响应超时",
+        "noStart": "启动失败",
+        "signIn": "需要登录",
+        "notRunning": "程序未打开",
+        "netBlocked": "内网访问未开启",
+        "noProgram": "缺少程序",
+        "noFolder": "缺少文件夹",
+        "badAddress": "地址不可用",
+        "other": "运行异常"
+      },
+      "approval": {
+        "byRules": "按公司规则",
+        "service": "向此地址发送内容前需审批，读取无需审批。",
+        "serviceReads": "此地址仅用于读取，无需审批。",
+        "server": "查看无需审批；改动服务器时，每个事项审批一次。",
+        "toolService": "除读取外，每次使用前需审批。关闭后，读取密钥和删除仍需审批。"
+      },
+      "keySaved": "已由系统加密保存",
+      "signIn": "登录",
+      "changeRequested": "{{name}} 申请修改此工具。",
+      "included": "包含的工具",
+      "includedCut": "最近一次测试中的前 {{count}} 个",
+      "registeredBy": "登记人",
+      "registeredOn": "登记日期",
+      "usesInWeek": "7 天使用次数",
+      "advanced": "高级",
+      "lastAnswer": "最近一次返回",
+      "delete": {
+        "title": "删除 {{name}}？",
+        "used": "7 天内使用 {{count}} 次，最近一次是 {{name}}（{{when}}）。",
+        "running": "正在进行的对话在下次启动前仍可使用。",
+        "key": "保存的密钥将一并删除，无法恢复。",
+        "button": "删除"
+      },
+      "notice": {
+        "offline": "没有网络连接，以下为最近一次的状态。",
+        "ownOnly": "网络服务和服务器只保存在本机，此处不显示。",
+        "codeUnasked": "尚未检查 GitHub、GitLab 等代码服务。",
+        "check": "检查"
+      },
+      "found": {
+        "line": "{{programs}} 中还有 {{count}} 个工具",
+        "show": "查看"
+      },
+      "add": {
+        "desc": "网址、密钥、配置、登录信息都可以，Pelago 会自动识别。",
+        "paste": "对方提供的内容",
+        "placeholder": "粘贴对方给您的内容",
+        "byHand": "没有可粘贴的内容",
+        "recognized": "识别为",
+        "keyHidden": "密钥已隐藏",
+        "editNamed": "修改 {{name}}",
+        "asToolService": "此地址是工具服务",
+        "addressOfKey": "服务地址",
+        "continue": "继续",
+        "connect": "连接 {{name}}",
+        "alreadyOnline": "{{name}} 已作为在线服务连接。"
+      },
+      "signInNow": "登录"
+    },
     "dataFolder": {
       "title": "数据文件夹",
       "waiting": "公司数据仍在旧文件夹中。",
@@ -12676,6 +12892,7 @@
         "interrupted": "还没做完就中断了。",
         "default": "等待你决定。"
       },
+      "closedWhileBlocked": "上报受阻后结案，没有交付。受阻原因：{{reason}}",
       "sourceLoadFailed": "{{source}}的记录没读出来，其余照常显示。",
       "sourceLoadFailedDetails": "查看详情"
     },

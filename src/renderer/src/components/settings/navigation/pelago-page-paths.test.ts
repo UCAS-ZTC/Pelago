@@ -71,15 +71,14 @@ const ALL_SETTINGS: SettingsNavigationBuildOptions = {
 
 const ORG = 'src/renderer/src/components/pelago-org'
 const DASHBOARD = 'src/renderer/src/components/ztc-dashboard'
-const EMPLOYEE = 'src/renderer/src/components/bots/settings-view'
+const EMPLOYEE = 'src/renderer/src/components/employee-settings'
 
 /** Names of parts inside a page; the source of that page has to use the key. */
 const PARTS_OF_PAGES = {
   organization: [
     [`${ORG}/PelagoOrgGovernanceRail.tsx`, 'pelago.org.rail.overview'],
     [`${ORG}/PelagoOrgGovernanceRail.tsx`, 'pelago.org.rail.approvals'],
-    [`${ORG}/PelagoOrgGovernanceRail.tsx`, 'pelago.org.rail.finops'],
-    [`${ORG}/PelagoOrgTopBarControls.tsx`, 'ztc.org.strip.governanceBtn']
+    [`${ORG}/PelagoOrgGovernanceRail.tsx`, 'pelago.org.rail.finops']
   ],
   briefing: [
     [`${DASHBOARD}/PelagoBriefingDecisionsCardView.tsx`, 'pelago.briefing.decisions.title'],
@@ -93,9 +92,12 @@ const PARTS_OF_PAGES = {
     [`${DASHBOARD}/PelagoHubIntegrationsPanel.tsx`, 'ztc.hub.integrations.a2aTab']
   ],
   employee: [
-    [`${EMPLOYEE}/BotSettingsRoot.tsx`, 'settings.bots.agent'],
-    [`${EMPLOYEE}/BotSettingsRoot.tsx`, 'settings.bots.permissions'],
-    [`${EMPLOYEE}/BotSettingsRoot.tsx`, 'settings.bots.tools.title']
+    [`${EMPLOYEE}/EmployeeSettingsChrome.tsx`, 'pelago.employeeSettings.tabProfile'],
+    [`${EMPLOYEE}/EmployeeSettingsChrome.tsx`, 'pelago.employeeSettings.tabPermissions'],
+    [`${EMPLOYEE}/EmployeeSettingsChrome.tsx`, 'pelago.employeeSettings.tabRuntime'],
+    [`${EMPLOYEE}/EmployeeSettingsChrome.tsx`, 'pelago.employeeSettings.tabTools'],
+    [`${EMPLOYEE}/EmployeeSettingsChrome.tsx`, 'pelago.employeeSettings.tabMemory'],
+    [`${EMPLOYEE}/EmployeeSettingsChrome.tsx`, 'pelago.employeeSettings.tabSchedule']
   ]
 } as const
 

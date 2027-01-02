@@ -5,7 +5,7 @@ import { Button } from '@/components/ui/button'
 import { useTranslate } from '@/i18n/use-translate'
 import { useBotHostOffline } from '@/lib/bot-host-views'
 import { cn } from '@/lib/class-names'
-import { useElementInnerWidth } from '@/pelago-shell/pelago-stage-geometry'
+import { usePanelBesideDrawer } from '@/pelago-shell/employee-drawer-dock'
 import { usePelagoTopBarMounted, usePelagoTopBarSlots } from '@/pelago-shell/pelago-topbar-context'
 import type { Bot } from '../../../../shared/bot-types'
 import {
@@ -13,7 +13,7 @@ import {
   normalizeExecutionHostId
 } from '../../../../shared/execution-host/execution-host'
 import { PelagoDepartmentEditorDialog } from './PelagoDepartmentEditorDialog'
-import { PelagoGovernancePolicySection } from './PelagoGovernancePolicySection'
+import { approvalMethodName } from './approval-rules/approval-rules-copy'
 import { PelagoOrgChartCanvas } from './PelagoOrgChartCanvas'
 import { PelagoOrgCompactStrip } from './PelagoOrgCompactStrip'
 import { PelagoOrgGovernanceRail } from './PelagoOrgGovernanceRail'
@@ -71,7 +71,7 @@ export function PelagoOrgPanel({
   const topBarSlots = usePelagoTopBarSlots()
   const topBarInnerWidth = topBarSlots.availableWidth
   const [panelEl, setPanelEl] = useState<HTMLDivElement | null>(null)
-  const panelWidth = useElementInnerWidth(panelEl)
+  const { drawerDocked, panelWidth } = usePanelBesideDrawer(panelEl)
 
   const hostOffline = useBotHostOffline(normalizeExecutionHostId(hostId) ?? LOCAL_EXECUTION_HOST_ID)
   const terms = usePelagoOrgTerminology(state?.orgTerminology, hostId)
@@ -80,7 +80,6 @@ export function PelagoOrgPanel({
   const panelState = usePersistedOrgPanelState(pendingRailNav?.tab)
   const { viewMode, setViewMode, zoom, setZoom, autoFit, setAutoFit, collapsedDeptIds, setCollapsedDeptIds, railTab, setRailTab } = panelState
   const [createDeptParentId, setCreateDeptParentId] = useState<string | null>()
-  const [policyExpanded, setPolicyExpanded] = useState(false)
   const [termsOpen, setTermsOpen] = useState(false)
   const [hotspotTeamOpen, setHotspotTeamOpen] = useState(false)
   const { searchQuery, setSearchQuery, deptNameById, searchJumpContextValue, handleSearchJump } =
@@ -181,12 +180,7 @@ export function PelagoOrgPanel({
   const showAudit = auditOpenOverride ?? pendingProposals.length > 0
   const showDelegations = delegationsOpenOverride ?? delegations.some(isDelegationOpen)
 
-  const policyBadgeText =
-    resolvedPolicy === 'autonomous'
-      ? t('ztc.org.policy.shortAutonomous', 'Employees decide on their own')
-      : resolvedPolicy === 'approval'
-        ? t('ztc.org.policy.shortApproval', 'Asks you before doing')
-        : t('ztc.org.policy.shortBalanced', 'Ordinary work on its own, asks you about important things')
+  const policyBadgeText = approvalMethodName(resolvedPolicy, t)
   const timeoutText = t('ztc.org.strip.timeout', 'Alert after {{min}} min', { min: timeoutMinutes })
   const triageText = chiefGroupTriage
     ? t('ztc.org.strip.triageOn', 'Lead replies first')
@@ -214,14 +208,14 @@ export function PelagoOrgPanel({
         viewMode={viewMode}
         policyBadgeText={policyBadgeText}
         timeoutMinutes={timeoutMinutes}
+        target={target}
         chiefGroupTriage={chiefGroupTriage}
         terms={terms}
-        policyExpanded={policyExpanded}
         loading={loading}
         onViewModeChange={setViewMode}
         onOpenTerms={() => setTermsOpen(true)}
         onOpenHotspotTeam={() => setHotspotTeamOpen(true)}
-        onTogglePolicy={() => setPolicyExpanded((v) => !v)}
+        onSettingSaved={onRefresh}
         onCreateDept={() => setCreateDeptParentId(null)}
         onRefresh={() => void handleRefreshAll()}
       />
@@ -245,35 +239,25 @@ export function PelagoOrgPanel({
           policyBadgeText={policyBadgeText}
           timeoutText={timeoutText}
           triageText={triageText}
+          target={target}
+          chiefGroupTriage={chiefGroupTriage}
           terms={terms}
-          policyExpanded={policyExpanded}
           loading={loading}
           onViewModeChange={setViewMode}
           onCreateDept={() => setCreateDeptParentId(null)}
           onOpenTerms={() => setTermsOpen(true)}
-          onTogglePolicy={() => setPolicyExpanded((v) => !v)}
+          onSettingSaved={onRefresh}
           onRefresh={() => void handleRefreshAll()}
         />
       ) : null}
 
-      <PelagoGovernancePolicySection
-        expanded={policyExpanded}
-        onOpenPolicy={() => setPolicyExpanded(true)}
-        hostId={hostId}
-        target={target}
-        policy={resolvedPolicy}
-        timeoutMinutes={timeoutMinutes}
-        chiefGroupTriage={chiefGroupTriage}
-        onSaved={onRefresh}
-      />
-
       <div
         className={cn(
           'grid grid-cols-1 gap-3',
-          isWideRail &&
-            (fillViewport
-              ? 'min-h-0 flex-1 grid-cols-[minmax(0,1fr)_clamp(20rem,24%,28rem)] grid-rows-[minmax(0,1fr)] items-stretch'
-              : 'grid-cols-[minmax(0,1fr)_clamp(20rem,24%,28rem)] items-start')
+          fillViewport && 'min-h-0 flex-1 grid-rows-[minmax(0,1fr)] items-stretch',
+          isWideRail && !fillViewport && 'items-start',
+          // An employee's settings beside the chart stand where the rail does.
+          isWideRail && !drawerDocked && 'grid-cols-[minmax(0,1fr)_clamp(20rem,24%,28rem)]'
         )}
       >
         <div className={cn('flex min-w-0 flex-col gap-3', fillViewport && 'min-h-0')}>
@@ -297,7 +281,6 @@ export function PelagoOrgPanel({
                 tree={state?.tree ?? []}
                 departments={departments}
                 delegations={delegations}
-                policy={resolvedPolicy}
                 terms={terms}
                 rawTerminology={state?.orgTerminology}
                 viewMode={viewMode}
@@ -330,7 +313,6 @@ export function PelagoOrgPanel({
                   tree={state?.tree ?? []}
                   departments={departments}
                   orgTerminology={state?.orgTerminology}
-                  policy={resolvedPolicy}
                   onChanged={onRefresh}
                 />
               </div>
@@ -368,29 +350,31 @@ export function PelagoOrgPanel({
         </div>
 
         {isWideRail ? (
-          <PelagoOrgGovernanceRail
-            hostId={hostId}
-            target={target}
-            hostOffline={hostOffline}
-            orgState={state}
-            isCompanyDesk={isCompanyDesk}
-            fillHeight={fillViewport}
-            activeTab={railTab}
-            focusRequest={railFocusRequest}
-            onSelectTab={setRailTab}
-            refreshSeq={combinedCardSeq}
-            finops={finops}
-            bots={bots}
-            botNameById={botNameById}
-            departments={departments}
-            pendingProposals={pendingProposals}
-            managerApprovals={state?.managerApprovals}
-            recentAudits={recentAudits}
-            delegations={delegations}
-            activeDelegations={activeDelegations}
-            onRefresh={onRefresh}
-            onFinopsMutated={bumpFinopsPreview}
-          />
+          <div className={drawerDocked ? 'hidden' : 'contents'}>
+            <PelagoOrgGovernanceRail
+              hostId={hostId}
+              target={target}
+              hostOffline={hostOffline}
+              orgState={state}
+              isCompanyDesk={isCompanyDesk}
+              fillHeight={fillViewport}
+              activeTab={railTab}
+              focusRequest={railFocusRequest}
+              onSelectTab={setRailTab}
+              refreshSeq={combinedCardSeq}
+              finops={finops}
+              bots={bots}
+              botNameById={botNameById}
+              departments={departments}
+              pendingProposals={pendingProposals}
+              managerApprovals={state?.managerApprovals}
+              recentAudits={recentAudits}
+              delegations={delegations}
+              activeDelegations={activeDelegations}
+              onRefresh={onRefresh}
+              onFinopsMutated={bumpFinopsPreview}
+            />
+          </div>
         ) : null}
       </div>
 

@@ -46,7 +46,7 @@ Reference guide for Pelago company employees (Chief of Staff, Department Leads, 
 - **Departments & Shared Hub (Chief; dept memory also for department heads)**:
   - Departments: `ORCA bot dept list|create|update|delete|assign|sync-channel|memory-forget`.
   - Department memory: `shared_memory_read` / `shared_memory_write` (`scope: "department"`, `department_id`) or `ORCA bot dept memory-get|memory-set --dept <dept-id>`.
-  - Shared Hub & Org lines: `ORCA bot shared-soul get|set`, `ORCA bot shared-defaults get|set`, `ORCA bot shared-memory forget|undo|topic-delete`, `ORCA bot org tree|assign`.
+  - Shared Hub & Org lines: `ORCA bot shared-soul get|set`, `ORCA bot shared-defaults get|set`, `ORCA bot shared-memory forget|undo|topic-delete`, `ORCA bot shared-skills add|remove`, `ORCA bot org tree|assign`. Add `--dry-run` to shared-soul, shared-defaults and shared-skills to see the change first.
 - **Approvals**:
   - Under `balanced` policy the owner is asked about five things only: publishing or sending to people outside; spending money; deleting or changing what belongs to others or cannot be brought back; changing a server, installing software or changing system settings; using a tool, folder or right that was not given. The owner's own words that already ask for it are the yes. Everything else runs, or comes back with how to write it plainly.
   - Decide an approval routed to you as a manager: `approval_decide` / `ORCA bot approval decide --id <P-...> --decision approve|reject|pass-up`.

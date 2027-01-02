@@ -13,6 +13,7 @@ import {
   Layers,
   List,
   Plug,
+  ShieldCheck,
   Smartphone,
   Waypoints,
   Workflow,
@@ -84,7 +85,7 @@ export function getPelagoNavigationQuickActions(): CmdJQuickAction[] {
       'ztc.cmdJ.openTeamOrgDesc',
       'Manage departments and reporting lines, answer approval requests and follow delegated tasks.',
       Bot,
-      'team org chief governance approvals permissions granted in progress 团队 组织架构 幕僚长 审批 待我处理 进行中 正在处理 授权记录 你放行过的事 分配任务 派任务 團隊 組織架構 幕僚長 審批 待我處理 進行中 正在處理 授權記錄 你放行過的事 分配任務 派任務',
+      'team org chief approvals in progress 团队 组织架构 幕僚长 审批 待我处理 进行中 正在处理 分配任务 派任务 團隊 組織架構 幕僚長 審批 待我處理 進行中 正在處理 分配任務 派任務',
       nav((s) => s.openZtcDashboardPage('org'))
     ),
     makeAction(
@@ -116,6 +117,16 @@ export function getPelagoNavigationQuickActions(): CmdJQuickAction[] {
       KeyRound,
       'tools keys vault password server vps ssh 工具 工具和密钥 密钥 密码 服务器 工具和金鑰 金鑰 密碼 伺服器',
       nav((s) => s.openZtcDashboardPage('shared', { sharedTab: 'vault' }))
+    ),
+    makeAction(
+      'pelago-open-approval-rules',
+      'ztc.cmdJ.openApprovalRulesTitle',
+      'Open Approval rules',
+      'ztc.cmdJ.openApprovalRulesDesc',
+      'Choose what employees ask you about, and see or take back the permissions you granted.',
+      ShieldCheck,
+      'approval approvals rules settings governance permissions granted 审批 审批规则 审批设置 审批方式 授权记录 你放行过的事 治理 審批 審批規則 審批設定 審批方式 授權記錄 你放行過的事',
+      nav((s) => s.openZtcDashboardPage('shared', { sharedTab: 'approvals' }))
     ),
     makeAction(
       'pelago-open-workflows',

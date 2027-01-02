@@ -7,6 +7,7 @@ import {
 } from '../../worker-threads/worker-thread-entry-path'
 import { WorkerThreadRequestQueue } from '../../worker-threads/worker-thread-request-queue'
 import { BotsDbNotAnsweredError } from './bots-db-read-again'
+import { HEALTH_CHECK_MAX_MS, healthCheckTimeMs } from './bots-db-health-check-time'
 import type {
   WorkerRequestTransport,
   WorkerThreadFactory
@@ -227,16 +228,27 @@ export class BotsDbWorkerClient {
           STORAGE_RECLAIM_TIMEOUT_MS
         )) as PelagoStorageReclaimResult,
       healthCheck: async (entry, options) => {
-        const budget = Math.max(1_000, Math.min(8_000, (options?.timeBudgetMs ?? 2_500) + 2_500))
+        const timeBudgetMs = options?.timeBudgetMs ?? healthCheckTimeMs(entry.bytes ?? 0)
+        // A thread that was ended stays until SQLite has read its table, and nothing new starts before that.
+        await checks.endedThreadGone(HEALTH_CHECK_MAX_MS)
         return (await checks.call(
           'storage',
           '__storage__',
           'healthCheck',
-          [entry, options ?? {}],
-          budget
+          [entry, { ...options, timeBudgetMs }],
+          Math.max(1_000, timeBudgetMs + 2_500)
         )) as SqliteDatabaseHealthOutcome
       }
     }
+  }
+
+  private async endedThreadGone(waitMs: number): Promise<void> {
+    let timer: NodeJS.Timeout | undefined
+    const waited = new Promise<void>((resolve) => {
+      timer = setTimeout(resolve, waitMs)
+    })
+    await Promise.race([this.queue.retired(), waited])
+    clearTimeout(timer)
   }
 
   dispose(): void {

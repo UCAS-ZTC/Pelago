@@ -1,5 +1,5 @@
 // When the old folders may go, and how. Only a click of the owner deletes them, into the recycle bin.
-import { existsSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { readFile, rm } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { PELAGO_HOME_DIR_NAMES } from '../../shared/app-lifecycle/pelago-data-places'
@@ -51,15 +51,37 @@ export function whyOldFolderStays(facts: {
   return facts.terminals === 'none' ? null : 'terminals-open'
 }
 
-/** The program Orca in its own places. It works with the same folders, and they are its data. */
+/**
+ * The program Orca in its own places. It works with the old folders, and they are its data. Pelago up to
+ * 0.2.24 had the same place and the same program name; the files beside the program tell them apart, as
+ * in config/nsis/pelago-former-install.nsh.
+ */
 export function isOrcaInstalled(env: NodeJS.ProcessEnv, ownExecutable: string): boolean {
   const own = dirname(ownExecutable).toLowerCase()
   return [
     env.LOCALAPPDATA && join(env.LOCALAPPDATA, 'Programs', 'Orca'),
     env.ProgramFiles && join(env.ProgramFiles, 'Orca')
   ].some((folder) =>
-    Boolean(folder && folder.toLowerCase() !== own && existsSync(join(folder, 'Orca.exe')))
+    Boolean(
+      folder &&
+      folder.toLowerCase() !== own &&
+      existsSync(join(folder, 'Orca.exe')) &&
+      !isFormerPelago(folder)
+    )
   )
+}
+
+function isFormerPelago(folder: string): boolean {
+  if (existsSync(join(folder, 'resources', 'bin', 'pelago.exe'))) {
+    return true
+  }
+  try {
+    return /^repo:\s*Pelago\s*$/im.test(
+      readFileSync(join(folder, 'resources', 'app-update.yml'), 'utf8')
+    )
+  } catch {
+    return false
+  }
 }
 
 /** Settings of other programs in which Pelago registers itself. */

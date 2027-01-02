@@ -9,7 +9,7 @@ import {
   setInstalledFontsUnavailable
 } from '../appearance/fonts/installed-font-list'
 import type { SettingsStoreModel } from './use-settings-store-model'
-import { registerSettingsLeaveGuard } from './settings-leave-guard'
+import { askSettingsDraftGuard, registerSettingsLeaveGuard } from './settings-leave-guard'
 import type { SettingsDeepLinkTargetWatch } from '../navigation/settings-deep-link-target-watcher'
 import {
   applySettingsTargetHighlightBleed,
@@ -245,6 +245,9 @@ export function useSettingsInteractionController(model: SettingsInteractionModel
 
   const confirmDiscardSourceControlAiPromptChanges = useCallback(
     async (signal?: AbortSignal): Promise<boolean> => {
+      if (!(await askSettingsDraftGuard())) {
+        return false
+      }
       if (!hasUnsavedSourceControlAiPromptChanges) {
         return true
       }

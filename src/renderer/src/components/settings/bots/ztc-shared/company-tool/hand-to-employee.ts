@@ -13,6 +13,16 @@ export function employeeForTools(bots: readonly Bot[]): Bot | null {
   return workflowContact(bots, null)
 }
 
+/** Opens the chat of the employee, with a hint of what to send there. */
+export async function tellEmployee(bot: Bot, t: Translate): Promise<boolean> {
+  return openBotHomeTab(bot, {
+    hint: t(
+      'pelago.companyTool.tellHint',
+      'Paste the login or key you were given, and say: register it as a tool of the company'
+    )
+  }).catch(() => false)
+}
+
 export async function handToEmployee(bot: Bot, pasted: PastedTool, t: Translate): Promise<boolean> {
   const secrets = [...pasted.secrets.values()]
   const refs = await keepSecrets(secrets, pasted.hosts)

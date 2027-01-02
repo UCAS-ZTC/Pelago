@@ -1,4 +1,4 @@
-import { PELAGO_DATA_DIR_NAMES } from '../../../../shared/app-lifecycle/pelago-data-places'
+import { isBrowserClientDownload } from '../../../data-places/browser-downloads-dir'
 import type {
   BranchSwitchTarget,
   BranchSwitchCreation
@@ -117,10 +117,7 @@ function changedFilesReason(status: GitStatusResult): string {
   if (submodule) {
     return `Commit, stash or clean the changes inside submodule ${submodule.path} before switching branches.`
   }
-  if (
-    first &&
-    PELAGO_DATA_DIR_NAMES.some((name) => first.path.startsWith(`${name}/browser-downloads/`))
-  ) {
+  if (first && isBrowserClientDownload(first.path)) {
     return `Move or delete the downloaded file ${first.path} before switching branches.`
   }
   const files = count === 1 ? `1 changed file (${first?.path ?? ''})` : `${count} changed files`

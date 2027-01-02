@@ -173,6 +173,8 @@ export type ZtcSharedSkillSummary = {
   name: string
   description: string
   folder: string
+  /** Its folder name in the pool, which removing takes; an older host sends none. */
+  entry?: string
 }
 
 /** Strict RPC input variant so invalid values fail validation instead of being silently dropped. */
@@ -212,6 +214,8 @@ export const ZtcSharedBotDefaultsInputSchema = lazyZodSchema(() =>
 export const ZtcSharedSaveDefaultsParams = lazyZodSchema(() =>
   z.strictObject({
     defaults: ZtcSharedBotDefaultsInputSchema,
+    /** Shows what would change and changes nothing. */
+    dryRun: z.boolean().optional(),
     ...pelagoBotCallerFields()
   })
 )

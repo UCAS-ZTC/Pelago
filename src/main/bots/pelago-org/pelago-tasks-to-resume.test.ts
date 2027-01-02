@@ -131,7 +131,7 @@ describe.skipIf(process.platform === 'win32')('tasks the end of the app cut off'
     expect(matter).toMatchObject({ state: 'to_resume', othersRunning: 0, endedAt: null, canInstruct: true })
     expect([...matter.resumes!].sort()).toEqual([top.chat, low.chat].sort())
     const section = buildDelegationsSection(await shown(c), {
-      isCompanyWide: true, subordinateIds: new Set(), subordinateNames: new Set(), subordinateDeptNames: new Set(),
+      callerBotId: 'chief', isCompanyWide: true, subordinateIds: new Set(), subordinateNames: new Set(), subordinateDeptNames: new Set(),
       botNameById: new Map(), secrets: [], now: Date.now(), windowStart: 0, locale: 'en'
     })
     expect([section.inProgress.total, section.overdue.total, section.toResume?.total]).toEqual([0, 0, 3])

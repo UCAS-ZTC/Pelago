@@ -2,8 +2,7 @@
 import type {
   UnifiedRunDeliverable,
   UnifiedRunItem,
-  UnifiedRunOutcome,
-  UnifiedRunWaitingFor
+  UnifiedRunOutcome
 } from '../../../shared/automations/unified-run-history'
 import {
   formatEventDispatchErrorWithTranslate,
@@ -13,88 +12,21 @@ import {
 } from '../../../shared/automations/unified-run-reason-format'
 import { englishTranslate } from '../../../shared/i18n/english-translate'
 import type { PelagoDelegationRecord } from '../../../shared/ztc-bots/pelago-delegation-contract'
-import { isDelegationOpen } from '../../../shared/ztc-bots/pelago-delegation-in-progress'
 import { delegationReportCorrection } from '../../../shared/ztc-bots/pelago-delegation-correction'
-import {
-  delegationAsksOwner,
-  delegationNeedsOwner,
-  isTaskInTrouble,
-  isTroubleOpen
-} from '../../../shared/ztc-bots/pelago-owner-attention'
 import type { ZtcEventRule } from '../../../shared/ztc-events/ztc-event-types'
 import { parseDelegationDeliverables } from '../../bots/pelago-org/pelago-delegation-deliverables'
+import { delegationWorkMs, wasClosedWhileBlocked } from '../../bots/pelago-org/pelago-delegation-work-time'
 import type { ZtcEventDispatchWithContext } from '../../bots/ztc-events/ztc-events-dispatch-keyset'
 import { getStructuredAgentSessionHost } from '../../native-chat/agent-session-wire/host/structured-agent-session-registry'
+import { cleanUnifiedText, mapDelegationOutcomeAndWait, type TextScrubber } from './unified-run-delegation-outcome'
 import { wakeMessageOf } from './unified-run-wake-outcomes'
 
-export type TextScrubber = (text: string) => string
-
-export function cleanUnifiedText(text: string | null | undefined, scrub: TextScrubber): string | null {
-  if (!text) {
-    return null
-  }
-  const trimmed = scrub(text).trim()
-  return trimmed ? trimmed.slice(0, 320) : null
-}
+export { cleanUnifiedText, type TextScrubber }
 
 export function basenameOfPath(filePath: string): string {
   const normalized = filePath.replace(/\\/g, '/')
   const idx = normalized.lastIndexOf('/')
   return idx !== -1 ? normalized.slice(idx + 1) || filePath : filePath
-}
-
-function mapDelegationOutcomeAndWait(
-  del: PelagoDelegationRecord,
-  botNameById: ReadonlyMap<string, string>,
-  scrub: TextScrubber,
-  now: number,
-  isToResume: boolean
-): { outcome: UnifiedRunOutcome; waitingFor?: UnifiedRunWaitingFor } {
-  const issuerName = del.issuerBotId
-    ? (cleanUnifiedText(botNameById.get(del.issuerBotId) ?? del.issuerBotId, scrub) ?? del.issuerBotId)
-    : null
-  if (isToResume && isDelegationOpen(del)) {
-    const botId = del.assigneeBotId
-    // Nobody works on it, so it counts neither as in progress nor as an end.
-    return {
-      outcome: 'unspecified',
-      waitingFor: { kind: 'resume', botId, botName: cleanUnifiedText(botNameById.get(botId) ?? botId, scrub) ?? botId }
-    }
-  }
-  switch (del.status) {
-    case 'accepted':
-      return { outcome: 'done' }
-    case 'assigned':
-    case 'in_progress':
-      return { outcome: 'running' }
-    case 'rejected':
-      return { outcome: del.settledAt === null ? 'running' : 'failed' }
-    case 'submitted':
-    case 'escalated':
-    case 'stalled':
-      // Home asks the same question, so a task waits for the owner here exactly when it does there.
-      if (delegationAsksOwner(del, now)) {
-        return { outcome: 'needs_owner' }
-      }
-      if (isTaskInTrouble(del) && !isTroubleOpen(del)) {
-        return { outcome: 'failed' }
-      }
-      if (del.issuerBotId === null || delegationNeedsOwner(del, now)) {
-        return { outcome: 'nothing_to_do' }
-      }
-      return {
-        outcome: 'running',
-        waitingFor: {
-          kind: del.status === 'submitted' ? 'review' : 'handle',
-          botId: del.issuerBotId,
-          botName: issuerName!
-        }
-      }
-    case 'failed':
-      return { outcome: 'failed' }
-    case 'canceled':
-      return { outcome: 'stopped' }
-  }
 }
 
 export function mapDelegationToUnified(input: {
@@ -132,18 +64,20 @@ export function mapDelegationToUnified(input: {
   for (const artifactId of parsed.artifactIds) {
     deliverables.push({ name: artifactId, artifactId })
   }
-  const durationMs =
-    del.settledAt !== null
-      ? Math.max(0, del.settledAt - del.createdAt)
-      : del.status === 'assigned' ||
-          del.status === 'in_progress' ||
-          (del.status === 'rejected' && del.settledAt === null)
-        ? Math.max(0, now - del.createdAt)
-        : null
   const botName = botNameById.get(del.assigneeBotId) ?? del.assigneeBotId
   const { outcome, waitingFor } = mapDelegationOutcomeAndWait(del, botNameById, scrub, now, input.isToResume === true)
   const localizedSummary = cleanUnifiedText(formatSystemNoteWithTranslate(t, del.summary), scrub)
-  const localizedError = cleanUnifiedText(formatSystemNoteWithTranslate(t, del.lastError), scrub)
+  const reason = formatSystemNoteWithTranslate(t, del.lastError)
+  const localizedError = cleanUnifiedText(
+    wasClosedWhileBlocked(del)
+      ? t(
+          'automations.unifiedRuns.closedWhileBlocked',
+          'Closed after the employee reported a blocker; nothing was handed in. Blocker: {{reason}}',
+          { reason: reason ?? '' }
+        )
+      : reason,
+    scrub
+  )
   return {
     id: `del:${del.delegationId}`,
     kind: 'delegation',
@@ -151,7 +85,8 @@ export function mapDelegationToUnified(input: {
     botId: del.assigneeBotId,
     botName: cleanUnifiedText(botName, scrub),
     occurredAt: del.createdAt,
-    durationMs,
+    durationMs: delegationWorkMs(del, now),
+    openBetween: { from: del.createdAt, until: del.settledAt },
     outcome,
     ...(waitingFor ? { waitingFor } : {}),
     ...(del.status === 'submitted' && delegationReportCorrection(del) ? { isCorrectedReport: true } : {}),

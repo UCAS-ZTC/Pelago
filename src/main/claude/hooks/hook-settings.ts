@@ -1,6 +1,4 @@
-import { basename, extname, join, win32 } from 'node:path'
-import { isPelagoDataDirName } from '../../../shared/app-lifecycle/pelago-data-places'
-import { pelagoHomeDirName } from '../../data-places/data-places-in-force'
+import { basename, extname, join } from 'node:path'
 import {
   buildManagedCommandHook,
   MANAGED_HOOK_TIMEOUT_SECONDS,
@@ -12,11 +10,13 @@ import {
   removeManagedCommands,
   withPreviousManagedAsync
 } from '../../agent-hooks/installation/commands/managed-hook-command-matching'
-import { getSharedManagedScriptPath } from '../../agent-hooks/installation/scripts/managed-hook-script-path'
+import {
+  dataDirNameOfHookScript,
+  getSharedManagedScriptPath
+} from '../../agent-hooks/installation/scripts/managed-hook-script-path'
 import { isPlainObject } from '../../agent-hooks/installation/configuration/hooks-json-read'
 import { isSafeUnicodeWindowsBatchHookPath } from '../../agent-hooks/installation/commands/windows-hook-command'
 import { wrapWindowsPowerShellEncodedCommand } from '../../agent-hooks/installation/commands/windows-powershell-hook-launcher'
-import { quotePowerShellLiteral } from '../../../shared/shell/launch/powershell-native-argument'
 import { getWindowsNativeHookAgent } from '../../agent-hooks/installation/commands/windows-native-hook-executable'
 import {
   wrapRuntimeHomeHookCommand,
@@ -24,6 +24,7 @@ import {
 } from '../../agent-hooks/installation/commands/runtime-home-hook-command'
 import { wrapWindowsDirectCmdHookCommand } from '../../agent-hooks/installation/commands/windows-direct-cmd-hook-command'
 import { buildWindowsNativeHookGuard } from '../../agent-hooks/installation/commands/windows-native-hook-guard-command'
+import { getWindowsPowerShellLifecycleCommand } from './claude-powershell-lifecycle-command'
 import { hookDefaultConfigDir } from './hook-default-config-dir'
 import { withPlannedAsync, type ClaudeManagedHookPlan } from './claude-managed-hook-events'
 import {
@@ -105,14 +106,6 @@ function getScriptBaseName(scriptPath: string): string {
   return extension ? scriptFileName.slice(0, -extension.length) : scriptFileName
 }
 
-/** The data folder in `<home>/<data folder>/agent-hooks/<script>`, here or on a remote host. */
-export function dataDirNameOfHookScript(scriptPath: string): string {
-  const [dataDir, hooksDir] = scriptPath.split(/[\\/]+/).slice(-3)
-  return hooksDir === 'agent-hooks' && dataDir && isPelagoDataDirName(dataDir)
-    ? dataDir
-    : pelagoHomeDirName()
-}
-
 export function getManagedCommand(
   scriptPath: string,
   options: { neutralJsonWhenMissing?: boolean } = {}
@@ -182,18 +175,6 @@ export function getWindowsManagedLifecycleHook(scriptPath: string): HookCommandC
     }),
     timeout: MANAGED_HOOK_TIMEOUT_SECONDS
   }
-}
-
-function getWindowsPowerShellLifecycleCommand(scriptPath: string): string {
-  const scriptFileName = win32.basename(scriptPath)
-  const quotedRelativePath = quotePowerShellLiteral(
-    `${dataDirNameOfHookScript(scriptPath)}\\agent-hooks\\${scriptFileName}`
-  )
-  return (
-    `$scriptPath = Join-Path $env:USERPROFILE ${quotedRelativePath}; ` +
-    'if (Test-Path -LiteralPath $scriptPath -PathType Leaf) { & $scriptPath; exit $LASTEXITCODE }; ' +
-    "[Console]::In.ReadToEnd() | Out-Null; Write-Output '{}'; exit 0"
-  )
 }
 
 export function hasSameManagedHookInvocation(

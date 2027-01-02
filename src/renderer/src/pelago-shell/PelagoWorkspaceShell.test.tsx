@@ -35,6 +35,7 @@ vi.mock('./pelago-stage-geometry', () => ({
   useActiveWorktreeHasVisibleBrowserPane: () => false,
   useCompanySidebarTreeAutoCollapse: () => {},
   useElementInnerWidth: () => 1280,
+  useMediaQueryMatch: () => false,
   useNarrowShellDrawers: () => ({
     drawerOpen: false,
     setDrawerOpen: vi.fn(),

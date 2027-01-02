@@ -14,8 +14,12 @@ export const TEST_REG_ROOT = 'HKCU\\Software\\PelagoRollbackTestHarness'
 export const TEST_INSTALL_KEY = `${TEST_REG_ROOT}\\Install`
 export const TEST_UNINSTALL_KEY = `${TEST_REG_ROOT}\\Uninstall`
 
+/** A Pelago up to 0.2.24, or an original Orca: both registered here. */
+export const TEST_FORMER_INSTALL_KEY = `${TEST_REG_ROOT}\\FormerInstall`
+export const TEST_FORMER_UNINSTALL_KEY = `${TEST_REG_ROOT}\\FormerUninstall`
+
 export const V1_FIXTURE_FILES = {
-  'Orca.exe': 'PELAGO_V1_ELECTRON_EXECUTABLE_BYTES_0131',
+  'Pelago.exe': 'PELAGO_V1_ELECTRON_EXECUTABLE_BYTES_0131',
   'ffmpeg.dll': 'PELAGO_V1_FFMPEG_DLL_BYTES',
   'icudtl.dat': 'PELAGO_V1_ICU_DATA_BYTES',
   'resources.pak': 'PELAGO_V1_CHROMIUM_RESOURCES_PAK',
@@ -137,13 +141,24 @@ export function cleanTestRegistry() {
   spawnSync('reg.exe', ['delete', TEST_REG_ROOT, '/f'], { stdio: 'ignore' })
 }
 
+function add(key, name, value) {
+  execFileSync('reg.exe', ['add', key, '/v', name, '/t', 'REG_SZ', '/d', value, '/f'], {
+    stdio: 'ignore'
+  })
+}
+
+/** Registers `instDir` the way electron-builder did for com.stablyai.orca. */
+export function seedFormerRegistry(instDir, { name = 'Pelago' } = {}) {
+  cleanTestRegistry()
+  add(TEST_FORMER_INSTALL_KEY, 'InstallLocation', instDir)
+  add(TEST_FORMER_INSTALL_KEY, 'KeepShortcuts', 'true')
+  add(TEST_FORMER_INSTALL_KEY, 'ShortcutName', name)
+  add(TEST_FORMER_UNINSTALL_KEY, 'DisplayName', name)
+  add(TEST_FORMER_UNINSTALL_KEY, 'DisplayVersion', '0.2.24')
+}
+
 export function seedV1Registry(instDir) {
   cleanTestRegistry()
-  const add = (key, name, value) => {
-    execFileSync('reg.exe', ['add', key, '/v', name, '/t', 'REG_SZ', '/d', value, '/f'], {
-      stdio: 'ignore'
-    })
-  }
   add(TEST_INSTALL_KEY, 'InstallLocation', instDir)
   add(TEST_INSTALL_KEY, 'KeepShortcuts', 'true')
   add(TEST_INSTALL_KEY, 'ShortcutName', 'Pelago')

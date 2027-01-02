@@ -30,7 +30,7 @@ const WORD = ['Tr1al', 'Only', '9931'].join('-')
 const KEY = ['0571', 'b196', 'b718', '46f9', '82a4'].join('-')
 const onSaved = vi.fn(async () => undefined)
 const onClose = vi.fn()
-const onFillInMyself = vi.fn()
+const onChoose = vi.fn()
 
 function open(server: PelagoCredentialVaultSummary | null = null): void {
   render(
@@ -39,12 +39,12 @@ function open(server: PelagoCredentialVaultSummary | null = null): void {
       server={server}
       onClose={onClose}
       onSaved={onSaved}
-      onFillInMyself={onFillInMyself}
+      onChoose={onChoose}
     />
   )
 }
 const paste = (text: string): void => {
-  fireEvent.change(screen.getByLabelText('Paste what you were given, just as it is'), {
+  fireEvent.change(screen.getByLabelText('Content from the provider'), {
     target: { value: text }
   })
 }
@@ -60,7 +60,14 @@ const savedDraft = async () => {
   await waitFor(() => expect(sent('bots.companyTool.save')).toHaveLength(1))
   return sent('bots.companyTool.save')[0].draft
 }
-const card = (name: string): HTMLElement => screen.getByRole('group', { name })
+/** The fields of a recognized tool, behind its line. */
+const card = (name: string): HTMLElement => {
+  const edit = screen.queryByRole('button', { name: `Edit ${name}` })
+  if (edit?.getAttribute('aria-expanded') === 'false') {
+    fireEvent.click(edit)
+  }
+  return screen.getByRole('group', { name })
+}
 
 beforeEach(() => {
   let next = 0
@@ -187,7 +194,7 @@ describe('what is not recognized', () => {
   it('goes to the assistant of the chief, codes in place of the secret', async () => {
     open()
     paste(`BOXCLOUD_API_KEY=${KEY}`)
-    expect(screen.getByText(/Pelago does not recognize this. Ada can look it up/)).toBeTruthy()
+    expect(screen.getByText('A key without an address. Add the address it is for.')).toBeTruthy()
     press('Leave it to Ada')
     await waitFor(() => expect(onClose).toHaveBeenCalled())
     const [bot, options] = mocks.openHome.mock.calls[0]!
@@ -196,6 +203,79 @@ describe('what is not recognized', () => {
     expect(options.draft).toContain('BOXCLOUD_API_KEY=\u3014Key k0vault0\u3015')
     expect(options.draft).not.toContain(KEY)
     expect(sent('bots.companyTool.save')).toEqual([])
+  })
+
+  it('says that a link to a project is no tool, and that the assistant can install it', () => {
+    open()
+    paste('https://github.com/acme/mcp-server')
+    expect(screen.getByText(/the page of a project, not a tool. Ada can install the program/)).toBeTruthy()
+    expect(screen.queryByText('Recognized as')).toBeNull()
+    paste('Our notes about the trip')
+    expect(screen.getByText(/Pelago does not recognize this. Ada can look it up/)).toBeTruthy()
+  })
+
+  it('lets the owner choose between two keys, without showing them', async () => {
+    open()
+    paste(`https://api.example.com/v1\nApp key: ${KEY}\nApp secret: ${KEY}x`)
+    fireEvent.click(screen.getByRole('radio', { name: 'App secret' }))
+    expect(card('Example').textContent).not.toContain(KEY)
+    press('Save and try once')
+    await savedDraft()
+    expect(sent('bots.vault.keepSecrets')).toEqual([
+      expect.objectContaining({ secrets: [{ kind: 'key', value: `${KEY}x` }] })
+    ])
+  })
+
+  it('asks for the address of a key that stands alone, and knows some keys by their beginning', async () => {
+    open()
+    paste(`api_key: ${KEY}`)
+    fireEvent.change(screen.getByLabelText('Address of the service'), { target: { value: 'https://api.exa.ai/search' } })
+    press('Continue')
+    expect(card('Exa').textContent).toContain('x-api-key')
+    const tavily = ['tvly', 'a1b2c3d4e5f6g7h8i9'].join('-')
+    paste(tavily)
+    press('Save and try once')
+    expect(await savedDraft()).toMatchObject({ name: 'Tavily', method: 'POST', address: 'https://api.tavily.com/search' })
+  })
+
+  it('takes no bank card and no words of a wallet, and hands them to nobody', async () => {
+    open()
+    paste(['4111', '1111', '1111', '1111'].join(' '))
+    expect(screen.getByText(/^Bank cards, payment PINs/)).toBeTruthy()
+    press('Leave it to Ada')
+    await waitFor(() => expect(mocks.openHome).toHaveBeenCalled())
+    expect(mocks.openHome.mock.calls[0]![1]).not.toHaveProperty('draft')
+  })
+
+  it('leaves out what has no tick, and turns an address without a key into a tool service on a click', async () => {
+    open()
+    paste(JSON.stringify({ mcpServers: { box: { command: 'npx', args: ['box-mcp'] }, map: { command: 'npx', args: ['map-mcp'] } } }))
+    fireEvent.click(screen.getByRole('checkbox', { name: 'box' }))
+    press('Save and try once')
+    expect(await savedDraft()).toMatchObject({ name: 'map' })
+    cleanup()
+    mocks.rpc.mockClear()
+    open()
+    paste('https://tools.example.com/orders')
+    expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Save and try once' }).disabled).toBe(true)
+    press('This address is a tool service')
+    press('Save and try once')
+    expect(await savedDraft()).toMatchObject({ kind: 'tool_server', run: { by: 'url', url: 'https://tools.example.com/orders' } })
+  })
+
+  it('never shows a pasted key, and hides a typed one when the box is left', () => {
+    open()
+    const box = screen.getByLabelText<HTMLTextAreaElement>('Content from the provider')
+    paste(`Orders\nhttps://orders.example.com/mcp\nkey: ${KEY}`)
+    expect(box.value).toContain('\u3014Key k0000000\u3015')
+    expect(document.body.innerHTML).not.toContain(KEY)
+    let typed = `${box.value}\ntoken: `
+    for (const sign of KEY) {
+      typed += sign
+      fireEvent.change(box, { target: { value: typed } })
+    }
+    fireEvent.blur(box)
+    expect(box.value).not.toContain(KEY)
   })
 
   it('stays open with the text when the secret cannot be kept', async () => {
@@ -210,9 +290,13 @@ describe('what is not recognized', () => {
 
   it('leads to the long form and to a server filled in by hand', async () => {
     open()
-    press('Fill in something else')
-    expect(onFillInMyself).toHaveBeenCalledTimes(1)
-    press('Fill in a server')
+    press('Web service')
+    press('Tool server')
+    press('Online service')
+    await waitFor(() =>
+      expect(onChoose.mock.calls.map(([choice]) => choice.kind)).toEqual(['web_service', 'tool_server', 'online'])
+    )
+    press('Server')
     fill('Name', 'Box')
     fill('Address', 'box.example.com')
     fill('Password, or the whole private key', WORD)
@@ -252,6 +336,7 @@ it('says in the language of the app why a try failed, and changes the same tool 
   press('Save and try once')
   await screen.findByText('Saved, but the try did not work.')
   press('Change')
+  card('203.0.113.7')
   fill('Name', 'Box')
   press('Save and try once')
   await waitFor(() => expect(sent('bots.companyTool.save')).toHaveLength(2))

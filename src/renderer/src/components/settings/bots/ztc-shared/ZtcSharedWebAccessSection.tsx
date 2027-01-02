@@ -100,7 +100,7 @@ export function ZtcSharedWebAccessSection({
         )}
         description={t(
           'pelago.webAccess.companyDefaultDesc',
-          'Built-in employees can search public web info and read pages with no plugins needed. Local, intranet, and cloud metadata addresses are always blocked, webpage content is isolated against prompt injection, and Strict Mode asks for your approval first.'
+          'Built-in employees can search public web info and read pages with no plugins needed. Local, intranet, and cloud metadata addresses are always blocked, webpage content is isolated against prompt injection, and with the approval method “Ask every time” a request is put to you first.'
         )}
         checked={defaults.defaultWebAccessEnabled !== false}
         disabled={disabled}

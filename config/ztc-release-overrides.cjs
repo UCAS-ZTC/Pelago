@@ -16,6 +16,12 @@ const PELAGO_DESCRIPTION = 'Pelago — AI Company OS & Focused Coding Workspace'
 const PELAGO_AUTHOR = 'Pelago Contributors'
 // Matches INSTALL_BUNDLE_IDS in src/main/uninstall/orca-install-identity.ts.
 const PELAGO_MAC_APP_ID = 'com.pelago.app'
+// Own identity since 0.2.25, so that Pelago and an original Orca no longer replace each other. The
+// installer takes over from Orca.exe / com.stablyai.orca: config/nsis/pelago-former-install.nsh.
+// Keep the appId in sync with BASE_APP_USER_MODEL_ID in
+// src/main/startup/profile-startup/dev-instance-identity.ts, or notifications lose their name.
+const PELAGO_WIN_APP_ID = 'com.ucasztc.pelago'
+const PELAGO_WIN_EXECUTABLE_NAME = 'Pelago'
 const PELAGO_MAC_ARTIFACT_NAME = 'Pelago-${version}-${arch}.${ext}'
 const PELAGO_LINUX_ARTIFACT_NAME = 'Pelago-${version}-${arch}.${ext}'
 
@@ -112,11 +118,10 @@ function applyZtcElectronBuilderOverrides(config, options = {}) {
   }
   const verifyUpdateCodeSignature = Boolean(pelagoWinSignPublisher)
 
-  // Keep Windows appId ('com.stablyai.orca'), win.executableName ('Orca'), and omit extraMetadata.productName
-  // so existing Windows installs upgrade in place without drifting %APPDATA%\Orca or breaking moved-dir updates.
+  // extraMetadata.productName stays unset: it would move the data folder of every Windows installation.
   return {
     ...config,
-    appId: isMacTarget ? pelagoMacAppId : config.appId,
+    appId: isMacTarget ? pelagoMacAppId : isWinTarget ? PELAGO_WIN_APP_ID : config.appId,
     productName: PELAGO_PRODUCT_NAME,
     compression: 'maximum',
     copyright: PELAGO_COPYRIGHT,
@@ -129,6 +134,7 @@ function applyZtcElectronBuilderOverrides(config, options = {}) {
     },
     win: {
       ...config.win,
+      executableName: PELAGO_WIN_EXECUTABLE_NAME,
       signtoolOptions: existingSigntoolOptions,
       verifyUpdateCodeSignature
     },
@@ -200,6 +206,8 @@ module.exports = {
   PELAGO_DESCRIPTION,
   PELAGO_AUTHOR,
   PELAGO_MAC_APP_ID,
+  PELAGO_WIN_APP_ID,
+  PELAGO_WIN_EXECUTABLE_NAME,
   PELAGO_MAC_ARTIFACT_NAME,
   PELAGO_LINUX_ARTIFACT_NAME,
   getPelagoWindowsInstallerArtifactName,

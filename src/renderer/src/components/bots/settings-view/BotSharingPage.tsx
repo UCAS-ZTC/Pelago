@@ -11,16 +11,16 @@ import { useOrcaCloudSignedOut } from '../orca-cloud-signed-out'
 import { BotShareOfflineRow, BotShareUpdatedLine } from '../sharing/BotShareDialog'
 import { BotSharePreview } from '../sharing/BotShareFlow'
 import { useBotShareLink, type LinkRead } from '../sharing/use-bot-share-link'
-import type { BotSettingsPage } from './bot-settings-place'
+import type { EmployeeSettingsSubpage } from './bot-settings-place'
 import { SettingsInsetGroup, SettingsInsetRow } from './BotSettingsRows'
 
-/** The bot's sharing as a row: On or Off, opening Settings › Sharing. */
+/** The bot's sharing as a row: On or Off, opening Sharing. */
 export function BotSharingGroup({
   bot,
   open
 }: {
   bot: Bot
-  open: (page: BotSettingsPage) => void
+  open: (page: EmployeeSettingsSubpage) => void
 }): React.JSX.Element {
   const t = useTranslate()
   const { read } = useBotShareLink(bot, undefined, useOrcaCloudSignedOut())

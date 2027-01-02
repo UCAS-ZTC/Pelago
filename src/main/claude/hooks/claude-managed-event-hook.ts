@@ -4,9 +4,9 @@ import {
   usesPosixExecHookDrain,
   wrapRuntimeHomeHookCommand
 } from '../../agent-hooks/installation/commands/runtime-home-hook-command'
+import { dataDirNameOfHookScript } from '../../agent-hooks/installation/scripts/managed-hook-script-path'
 import {
   CLAUDE_HOOK_SETTINGS,
-  dataDirNameOfHookScript,
   getManagedLifecycleHook,
   getRemoteManagedEventCommand,
   type NativeHookFormOptions

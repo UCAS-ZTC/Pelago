@@ -32,6 +32,8 @@ const DESKTOP_ONLY_PROPOSAL_ACTIONS: ReadonlySet<PelagoGovernanceAction> = new S
   'event_rule.toggle',
   'event_rule.delete',
   'shared_defaults.set',
+  // Its files can be compared in the window only.
+  'shared_skill.edit',
   // It spends the owner's key.
   'company_tool.save'
 ])

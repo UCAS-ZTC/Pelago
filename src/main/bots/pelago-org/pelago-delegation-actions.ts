@@ -259,6 +259,7 @@ export async function actOnPelagoDelegation(
     feedback: rejectFeedback,
     ...(record.assigneeSessionId ? { sessionId: record.assigneeSessionId } : {}),
     settledAt: record.settledAt,
+    ...(record.revisionStartedAt ? { startedAt: record.revisionStartedAt } : {}),
     rejectedAt: now
   })
   let rejected = await store.updateDelegation(

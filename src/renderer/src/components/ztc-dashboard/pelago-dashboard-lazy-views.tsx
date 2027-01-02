@@ -58,6 +58,14 @@ export const LazyPelagoDepartmentMemoriesHubSection = lazyWithPreload(
   { reloadKey: 'pelago-dashboard-dept-memories' }
 )
 
+export const LazyPelagoApprovalRulesPage = lazyWithPreload(
+  () =>
+    import('../pelago-org/approval-rules/PelagoApprovalRulesPage').then((module) => ({
+      default: module.PelagoApprovalRulesPage
+    })),
+  { reloadKey: 'pelago-dashboard-approval-rules' }
+)
+
 export const LazyPelagoPlaybookGuideTab = lazyWithPreload(
   () =>
     import('./PelagoPlaybookGuideTab').then((module) => ({

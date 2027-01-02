@@ -1,5 +1,5 @@
 // Item-level CLI commands for department MEMORY.md: `bot dept memory-add`, `memory-forget`, `memory-search`.
-import { addBotMemoryFact, botMemoryDate, parseBotMemoryFacts } from '../../shared/bot-memory-lines'
+import { addBotMemoryFact, botMemoryDate } from '../../shared/bot-memory-lines'
 import { botMemoryFactHasWords } from '../../shared/bot-memory-quick-add'
 import { scoreSharedMemoryLineMatch } from '../../shared/text/cjk-tokenizer'
 import type { PelagoDepartmentRecord } from '../../shared/ztc-bots/pelago-department-schema'
@@ -19,6 +19,13 @@ type RequireDept = (
 type DeptSaveResult = {
   ok?: boolean
   conflict?: boolean
+  pendingApproval?: boolean
+  proposal?: { proposalId: string }
+}
+
+type DeptForgetResult = {
+  forgot: boolean
+  fact?: string
   pendingApproval?: boolean
   proposal?: { proposalId: string }
 }
@@ -81,36 +88,23 @@ export function buildPelagoDepartmentMemoryHandlers(
       if (!fact) {
         throw new RuntimeClientError('invalid_argument', 'Missing --fact <words>')
       }
-      const current = await callBots<{ deptId: string; text: string; signature?: string }>(
-        client,
-        'bots.org.departments.memory.get',
-        { deptId: dept.deptId }
-      )
-      const lower = fact.toLowerCase()
-      const facts = parseBotMemoryFacts(current.result.text)
-      const target =
-        facts.find((f) => f.text.toLowerCase() === lower) ??
-        facts.find((f) => f.text.toLowerCase().includes(lower))
-      if (!target) {
+      const reason = getOptionalStringFlag(flags, 'reason')
+      const res = await callBots<DeptForgetResult>(client, 'bots.org.departments.memory.forget', {
+        deptId: dept.deptId,
+        fact,
+        ...pelagoCliBotCaller(),
+        ...(reason ? { reason } : {})
+      })
+      if (!res.result.pendingApproval && !res.result.forgot) {
         throw new RuntimeClientError(
           'invalid_argument',
           `No line in department "${dept.name}" MEMORY.md states that fact.`
         )
       }
-      const lines = current.result.text.replace(/\r\n/g, '\n').split('\n')
-      const nextText = lines.filter((_, idx) => idx !== target.line).join('\n')
-      const reason = getOptionalStringFlag(flags, 'reason')
-      const saved = await callBots<DeptSaveResult>(client, 'bots.org.departments.memory.save', {
-        deptId: dept.deptId,
-        text: nextText,
-        ...(current.result.signature ? { expectedSignature: current.result.signature } : {}),
-        ...pelagoCliBotCaller(),
-        ...(reason ? { reason } : {})
-      })
-      printResult(saved, json, (val) =>
+      printResult(res, json, (val) =>
         val.pendingApproval
           ? `Queued department memory removal for owner approval (${val.proposal?.proposalId ?? 'pending'}).`
-          : `Forgot fact from department "${dept.name}" MEMORY.md.`
+          : `Forgot from department "${dept.name}" MEMORY.md: ${val.fact ?? fact}`
       )
     },
 

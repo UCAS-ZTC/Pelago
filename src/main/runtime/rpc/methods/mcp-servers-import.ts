@@ -23,6 +23,7 @@ import { AgentMcpConfigEditError } from '../../../mcp-servers/agent-configs/agen
 import { hasMcpAgentProblem } from '../../../mcp-servers/mcp-agent-problems'
 import { thisAppOrcaCliLauncher } from '../../../cli/launchers/this-app-orca-cli-launcher'
 import { terminalMcpAdapterFor } from '../../../mcp-servers/terminal/terminal-mcp-adapters'
+import { noteServersRegisteredByOwner } from '../../../bots/pelago-company-tools/pelago-company-tool-registered'
 import { addMcpServers } from '../../../mcp-servers/mcp-host-list-add'
 import { findOwnMcpServer, readMcpAgentFiles } from '../../../mcp-servers/mcp-host-list-file-reads'
 import { McpServersError } from '../../../mcp-servers/mcp-servers-error'
@@ -130,6 +131,7 @@ export async function importAgentMcpServer(
       agentsOff
     })
     added = true
+    noteServersRegisteredByOwner([saved!])
     return saved!
   }
   try {

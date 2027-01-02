@@ -2,18 +2,22 @@
 import { createContext, useContext } from 'react'
 import { ChevronRight } from 'lucide-react'
 import { cn } from '@/lib/class-names'
-import type { BotSettingsPage } from './bot-settings-place'
+import type { EmployeeSettingsSubpage } from './bot-settings-place'
 
 /** True while the bot's host is unreachable: rows still open their subpage; their end controls are off. */
 export const SettingsControlsOffContext = createContext(false)
 
+/** True on the tabs of an employee's settings: rows lie on the page itself, in line with its fields and titles. */
+export const SettingsFlatContext = createContext(false)
+
 // Hairlines between rows start at the text, under an icon only when both rows have one.
-const INSET_GROUP = cn(
-  'overflow-hidden rounded-[10px] bg-foreground/[0.035]',
+const GROUP_HAIRLINES = cn(
   '[&>*+*]:relative [&>*+*]:before:pointer-events-none [&>*+*]:before:absolute [&>*+*]:before:top-0',
-  "[&>*+*]:before:right-0 [&>*+*]:before:left-3 [&>*+*]:before:border-t [&>*+*]:before:border-border [&>*+*]:before:content-['']",
-  '[&>[data-row-icon]+[data-row-icon]]:before:left-[38px]'
+  "[&>*+*]:before:right-0 [&>*+*]:before:border-t [&>*+*]:before:border-border [&>*+*]:before:content-['']"
 )
+const INSET_GROUP =
+  'overflow-hidden rounded-[10px] bg-foreground/[0.035] [&>*+*]:before:left-3 [&>[data-row-icon]+[data-row-icon]]:before:left-[38px]'
+const FLAT_GROUP = '[&>*+*]:before:left-0 [&>[data-row-icon]+[data-row-icon]]:before:left-[26px]'
 
 export function SettingsInsetGroup({
   title,
@@ -29,18 +33,30 @@ export function SettingsInsetGroup({
   children: React.ReactNode
   className?: string
 }): React.JSX.Element {
+  const flat = useContext(SettingsFlatContext)
   return (
     <section className={cn('flex min-w-0 flex-col gap-1.5', className)}>
       {title || action ? (
-        <div className="flex min-h-5 items-center gap-1.5 px-3">
-          <h3 className="flex min-w-0 flex-1 items-center gap-1.5 text-xs font-medium text-muted-foreground">
+        <div className={cn('flex min-h-5 items-center gap-1.5', flat ? null : 'px-3')}>
+          <h3
+            className={cn(
+              'flex min-w-0 flex-1 items-center gap-1.5',
+              flat
+                ? 'text-[15px] leading-5 font-semibold text-foreground'
+                : 'text-xs font-medium text-muted-foreground'
+            )}
+          >
             {title}
           </h3>
           {action}
         </div>
       ) : null}
-      <div className={INSET_GROUP}>{children}</div>
-      {foot ? <p className="px-3 text-xs leading-[17px] text-muted-foreground">{foot}</p> : null}
+      <div className={cn(GROUP_HAIRLINES, flat ? FLAT_GROUP : INSET_GROUP)}>{children}</div>
+      {foot ? (
+        <p className={cn('text-xs leading-[17px] text-muted-foreground', flat ? null : 'px-3')}>
+          {foot}
+        </p>
+      ) : null}
     </section>
   )
 }
@@ -57,7 +73,7 @@ type SettingsInsetRowProps = {
   end?: React.ReactNode
   onOpen?: () => void
   /** The subpage it opens, so Back returns focus here. */
-  page?: BotSettingsPage
+  page?: EmployeeSettingsSubpage
   /** Wraps the end control under the text when the host is narrow. */
   wrapEnd?: boolean
   muted?: boolean
@@ -65,7 +81,9 @@ type SettingsInsetRowProps = {
 }
 
 const ROW =
-  'flex min-h-11 w-full min-w-0 items-center gap-2.5 py-2 pr-2.5 pl-3 in-data-bot-settings-root:min-h-9 in-data-bot-settings-root:py-1 text-left text-[13px] outline-none'
+  'flex min-h-11 w-full min-w-0 items-center gap-2.5 py-2 text-left outline-none'
+const INSET_ROW = 'pr-2.5 pl-3 text-[13px]'
+const FLAT_ROW = 'text-sm'
 
 function RowText({
   icon,
@@ -83,7 +101,7 @@ function RowText({
       {icon ? (
         <span
           className={cn(
-            'flex w-4 shrink-0 justify-center text-muted-foreground [&_svg]:size-4 in-data-bot-settings-root:[&_svg]:size-3.5',
+            'flex w-4 shrink-0 justify-center text-muted-foreground [&_svg]:size-4',
             detail ? 'self-start pt-px' : null
           )}
         >
@@ -136,6 +154,8 @@ export function SettingsInsetRow({
   ...text
 }: SettingsInsetRowProps): React.JSX.Element {
   const controlsOff = useContext(SettingsControlsOffContext)
+  const flat = useContext(SettingsFlatContext)
+  const row = cn(ROW, flat ? FLAT_ROW : INSET_ROW)
   if (onOpen && end === undefined) {
     return (
       <button
@@ -144,7 +164,7 @@ export function SettingsInsetRow({
         data-row-icon={text.icon ? '' : undefined}
         onClick={onOpen}
         className={cn(
-          ROW,
+          row,
           'transition-colors hover:bg-accent/60 focus-visible:bg-accent/60',
           className
         )}
@@ -158,7 +178,7 @@ export function SettingsInsetRow({
     <div
       data-row-icon={text.icon ? '' : undefined}
       className={cn(
-        ROW,
+        row,
         wrapEnd ? '@max-[300px]/settings-view:flex-wrap' : null,
         onOpen ? 'transition-colors has-[>button:hover]:bg-accent/60' : null,
         className
@@ -170,7 +190,10 @@ export function SettingsInsetRow({
           type="button"
           data-settings-page={page}
           onClick={onOpen}
-          className="-my-2 -ml-3 flex min-w-0 flex-1 items-center gap-2.5 self-stretch py-2 pl-3 in-data-bot-settings-root:-my-1 in-data-bot-settings-root:py-1 text-left outline-none focus-visible:bg-accent/60"
+          className={cn(
+            '-my-2 flex min-w-0 flex-1 items-center gap-2.5 self-stretch py-2 text-left outline-none focus-visible:bg-accent/60',
+            flat ? null : '-ml-3 pl-3'
+          )}
         >
           <RowText {...text} />
         </button>

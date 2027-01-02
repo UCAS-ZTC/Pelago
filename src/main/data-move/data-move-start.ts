@@ -21,6 +21,7 @@ import { isBackgroundLaunch } from '../window/activation/foreground-activation-p
 import { closeOldFolders, lookAtOldFoldersLater } from './data-move-after'
 import { finishInterruptedWayBack, isWayBackRequested } from './data-move-back'
 import { findUnmovedCompany } from './data-move-finder'
+import { isAnyStart, isWithoutWindow } from './data-move-no-window'
 import { dataMovePlanFor, journalRoot } from './data-move-plan'
 import {
   beginDataMoveVisit,
@@ -29,14 +30,10 @@ import {
   mayPassOnce
 } from './data-move-visit'
 
-/** Lets a build that is not installed, or one with its own profile folder, go through the move. */
-export const PELAGO_DATA_MOVE_ANY_START_ENV = 'PELAGO_DATA_MOVE_ANY_START'
-
 function isInstalledApp(): boolean {
   return (
     process.platform === 'win32' &&
-    (process.env[PELAGO_DATA_MOVE_ANY_START_ENV] === '1' ||
-      (app.isPackaged && !app.commandLine.hasSwitch('user-data-dir')))
+    (isAnyStart() || (app.isPackaged && !app.commandLine.hasSwitch('user-data-dir')))
   )
 }
 
@@ -102,7 +99,7 @@ function decideThisStart(argv: readonly string[]): boolean {
     return true
   }
   // A server and a start in the background have nobody to ask. They use the folders in force.
-  const hasOwner = !argvRequestsServeMode(argv) && !isBackgroundLaunch()
+  const hasOwner = !argvRequestsServeMode(argv) && (!isBackgroundLaunch() || isWithoutWindow())
   const newData = journalRoot(dataMovePlanFor(parents)).to
   const oldData = journalRoot(dataMovePlanFor(parents)).from
   const mark = decision.reason === 'mark' ? markIn(newData) : null

@@ -1,4 +1,5 @@
 // Shared word/pattern list for operations that always require standalone approval (never auto-allowed).
+import { CERTUTIL_BEYOND_HASH_RE } from './pelago-direct-file-hash-command'
 
 /** The name anywhere it stands as a word of its own, also after a folder path or inside quotes. */
 const anywhere = (names: string): RegExp =>
@@ -35,7 +36,8 @@ export const SINGLE_APPROVAL_WORDS: readonly RegExp[] = [
   /\bgit\s+push\b/i,
   anywhere('kubectl|terraform|pulumi|ansible-playbook|gcloud|vercel|netlify|wrangler|flyctl|heroku|firebase|stripe|doctl|aliyun|tccli|gsutil|azcopy|s3cmd'),
   // Network and outbound sending
-  anywhere('curl|wget|iwr|irm|invoke-webrequest|invoke-restmethod|start-bitstransfer|bitsadmin|certutil|xh|httpie|wscat|websocat|grpcurl'),
+  anywhere('curl|wget|iwr|irm|invoke-webrequest|invoke-restmethod|start-bitstransfer|bitsadmin|xh|httpie|wscat|websocat|grpcurl'),
+  CERTUTIL_BEYOND_HASH_RE,
   anywhere('scp|sftp|rsync|rclone|ncat|netcat|socat|telnet|sendmail|send-mailmessage|mailx|mutt|msmtp'),
   /\bnet\.webclient\b|\bhttpclient\b|\bdownload(?:file|string|data)\s*\(|\burlopen\b|\burlretrieve\b|\bfetch\s*\(/i,
   /\b(?:requests|httpx)\.(?:get|post|put|patch|delete|request|stream|session|client)\b|\bhttps?['"]?\)?\.(?:get|request)\s*\(/i,

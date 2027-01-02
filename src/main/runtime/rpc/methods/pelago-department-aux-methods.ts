@@ -11,7 +11,8 @@ import { runtimeBotGroups } from '../../../bots/bot-group-runtime'
 import { generatePelagoDepartmentCharter } from '../../../bots/pelago-org/pelago-department-charter-ai'
 import {
   departmentMemoryProposalPayload,
-  type DepartmentMemoryEdit
+  type DepartmentMemoryEdit,
+  type DepartmentMemoryForget
 } from '../../../bots/pelago-org/pelago-department-memory-proposal'
 import {
   readPelagoDepartmentMemory,
@@ -27,9 +28,9 @@ import {
 import { assertNoSecretsInStagedWrite } from '../../../bots/pelago-org/pelago-subordinate-fs-safe'
 import type { OrcaRuntimeService } from '../../orca-runtime'
 import { defineMethod, InvalidArgumentError } from '../core'
-import { getContextBotCliAuth } from '../server/bot-cli-auth-tokens'
 import { localDesktopOwnerOnly } from './bots-caller-gates'
-import { departmentsReadableByCallerBot } from './pelago-department-read-access'
+import { PELAGO_DEPARTMENT_MEMORY_SEARCH_METHOD } from './pelago-department-memory-search-method'
+import { assertMayReadDepartmentMemory } from './pelago-department-read-access'
 
 export type DeptGate = Awaited<ReturnType<typeof authorizePelagoGovernance>>
 export type BotDeptGate = Extract<DeptGate, { actorKind: 'bot' }>
@@ -63,7 +64,7 @@ export const queueDepartmentProposal = async (
       reason: reason ?? null,
       payloadJson: JSON.stringify(
         action === 'department.memory.set'
-          ? await departmentMemoryProposalPayload(targetId, payload as DepartmentMemoryEdit)
+          ? await departmentMemoryProposalPayload(targetId, payload as DepartmentMemoryEdit | DepartmentMemoryForget)
           : payload
       )
     })
@@ -191,18 +192,13 @@ export const PELAGO_DEPARTMENT_AUX_METHODS = [
       if (!(await context.runtime.pelagoOrg.getDepartment(params.deptId))) {
         throw new InvalidArgumentError(`Department not found: ${params.deptId}`)
       }
-      if (getContextBotCliAuth(context) !== null) {
-        const departments = await context.runtime.pelagoOrg.listDepartments().catch(() => [])
-        if (!departmentsReadableByCallerBot(context, departments).has(params.deptId)) {
-          throw new InvalidArgumentError(
-            `Not authorized to read department MEMORY.md for ${params.deptId}.`
-          )
-        }
-      }
+      await assertMayReadDepartmentMemory(context, params.deptId)
       const text = await readPelagoDepartmentMemory(params.deptId)
       return { deptId: params.deptId, text, signature: getDiskBaselineSignature(text) }
     }
   }),
+
+  PELAGO_DEPARTMENT_MEMORY_SEARCH_METHOD,
 
   defineMethod({
     name: 'bots.org.departments.memory.save',

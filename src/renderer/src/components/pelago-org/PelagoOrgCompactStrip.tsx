@@ -1,8 +1,12 @@
 // Inline governance status & toolbar strip shown when TopBar portal controls are unavailable.
-import { Building2, GitBranch, Plus, RefreshCw, ShieldCheck, SlidersHorizontal } from 'lucide-react'
+import { Building2, GitBranch, Plus, RefreshCw, ShieldCheck } from 'lucide-react'
+import { isWebClientLocation } from '@/app-shell/platform/web-client-location'
 import { Button } from '@/components/ui/button'
 import { useTranslate } from '@/i18n/use-translate'
 import { cn } from '@/lib/class-names'
+import { PelagoCompanyBackupButton } from './PelagoCompanyBackupButton'
+import { PelagoOrgGroupReplyButton } from './PelagoOrgGroupReplyButton'
+import type { PelagoOrgRpcTarget } from './pelago-org-client'
 import type { usePelagoOrgTerminology } from './pelago-org-display'
 
 export function PelagoOrgCompactStrip({
@@ -10,26 +14,28 @@ export function PelagoOrgCompactStrip({
   policyBadgeText,
   timeoutText,
   triageText,
+  target,
+  chiefGroupTriage,
   terms,
-  policyExpanded,
   loading,
   onViewModeChange,
   onCreateDept,
   onOpenTerms,
-  onTogglePolicy,
+  onSettingSaved,
   onRefresh
 }: {
   viewMode: 'pyramid' | 'list'
   policyBadgeText: string
   timeoutText: string
   triageText: string
+  target: PelagoOrgRpcTarget
+  chiefGroupTriage: boolean
   terms: ReturnType<typeof usePelagoOrgTerminology>
-  policyExpanded: boolean
   loading: boolean
   onViewModeChange: (mode: 'pyramid' | 'list') => void
   onCreateDept: () => void
   onOpenTerms: () => void
-  onTogglePolicy: () => void
+  onSettingSaved: () => Promise<void>
   onRefresh: () => void
 }): React.JSX.Element {
   const t = useTranslate()
@@ -72,15 +78,15 @@ export function PelagoOrgCompactStrip({
             })}
           </span>
         </Button>
-        <Button
-          size="xs"
-          variant={policyExpanded ? 'secondary' : 'outline'}
-          aria-expanded={policyExpanded}
-          onClick={onTogglePolicy}
-        >
-          <SlidersHorizontal className="size-3" aria-hidden />
-          <span>{t('ztc.org.strip.governanceBtn', 'Approval settings')}</span>
-        </Button>
+        <PelagoOrgGroupReplyButton
+          target={target}
+          terms={terms}
+          chiefGroupTriage={chiefGroupTriage}
+          onSaved={onSettingSaved}
+        />
+        {isWebClientLocation() ? (
+          <PelagoCompanyBackupButton target={target} size="icon-xs" onImported={onSettingSaved} />
+        ) : null}
         <Button
           size="icon-xs"
           variant="ghost"

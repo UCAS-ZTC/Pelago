@@ -190,3 +190,11 @@ export function useZtcSharedBotDefaults(
   }, [enabled, hostId])
   return defaults
 }
+
+/** Takes a skill from all employees; the audit entry can bring it back. */
+export function removeZtcSharedSkill(
+  entry: string,
+  target: ZtcSharedRuntimeTarget = defaultTarget()
+): Promise<{ auditId?: string | null }> {
+  return callRuntimeRpc(target, 'bots.shared.skills.remove', { name: entry })
+}

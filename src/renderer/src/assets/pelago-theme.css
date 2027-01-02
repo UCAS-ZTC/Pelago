@@ -952,6 +952,32 @@
   top: calc(var(--window-controls-height, 0px) + 1rem);
 }
 
+/* An employee's settings beside the Organization page: below the top bar, and the page makes room for them
+   (employee-drawer-dock.ts reckons with the same width). */
+[data-slot='sheet-content'][data-side='right'][data-employee-drawer='docked'] {
+  top: var(--window-controls-height, 0px);
+  height: auto;
+  padding-top: 0;
+  border-top-width: 1px;
+  border-top-left-radius: 16px;
+  box-shadow: none;
+  background-color: var(--card) !important;
+}
+
+:root:has([data-pelago-shell='company-desk'][data-pelago-has-topbar])
+  [data-slot='sheet-content'][data-side='right'][data-employee-drawer='docked'] {
+  top: 44px;
+}
+
+:root:has([data-pelago-shell='company-desk'][data-pelago-tier='pro'][data-pelago-has-topbar])
+  [data-slot='sheet-content'][data-side='right'][data-employee-drawer='docked'] {
+  top: 38px;
+}
+
+:root:has([data-employee-drawer='docked'][data-state='open']) [data-pelago-stage] {
+  margin-right: 620px;
+}
+
 /* Calibrate dark floating surface elevation & input contrast on non-classic or plugin themes (e.g. Nebula Aura Midnight/Dark where --popover sits darker than --card). */
 :root.dark:is(:not([data-pelago-theme='classic']), [data-plugin-theme])
   :is(

@@ -29,6 +29,7 @@ import {
   ztcSharedSkillsFolder
 } from './ztc-shared-folder'
 import { readSafeZtcSharedFile, writeSafeZtcSharedFile } from './ztc-shared-safe-fs'
+import { withoutRepeatedMatches } from './ztc-shared-memory-matches'
 import { readZtcSharedTopic } from './ztc-shared-topic-store'
 
 let sharedMemoryOpChain: Promise<unknown> = Promise.resolve()
@@ -295,26 +296,18 @@ export async function searchZtcSharedMemory(
   }
   scored.sort((a, b) => b.score - a.score || a.order - b.order)
   const merged = scored.slice(0, 100).map(({ file, line }) => ({ file, line }))
-  const normalizeMatchKey = (file: string, line: string): string =>
-    `${file}\0${line.trim().replace(/^[-*+]\s+/, '').trim()}`
   if (fs === localBotHomeFilesystem) {
     try {
       const semantic = await searchSharedBrainDerivedMemory(trimmedQuery, { botsRoot, limit: 24 })
-      const seen = new Set(merged.map((m) => normalizeMatchKey(m.file, m.line)))
       for (const hit of semantic.hits) {
-        if (hit.hybridScore <= 0) { continue }
-        const relFile = hit.sourceId.startsWith('shared:') ? hit.sourceId.slice(7) : ZTC_SHARED_MEMORY_FILE
-        const key = normalizeMatchKey(relFile, hit.content)
-        if (!seen.has(key)) {
-          seen.add(key)
-          merged.push({ file: relFile, line: hit.content })
-        }
+        const file = hit.sourceId.startsWith('shared:') ? hit.sourceId.slice(7) : ZTC_SHARED_MEMORY_FILE
+        merged.push({ file, line: hit.content })
       }
     } catch {
       // Never let optional derived index issues block plain Markdown search.
     }
   }
-  return merged.slice(0, 100)
+  return withoutRepeatedMatches(merged).slice(0, 100)
 }
 
 export {

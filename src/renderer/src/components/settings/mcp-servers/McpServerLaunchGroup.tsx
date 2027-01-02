@@ -2,7 +2,6 @@
 // server, Connection (name, URL and headers) for an HTTP server. Edits stay unsaved until saved
 // explicitly or submitted with Enter, and never get clobbered by background refreshes while dirty.
 import React, { useEffect, useId, useMemo, useRef, useState } from 'react'
-import { Loader2, RefreshCw } from 'lucide-react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -28,6 +27,7 @@ import { SettingsGroup } from '../section-layout/SettingsGroup'
 import { formatMcpLaunchArgs, parseMcpLaunchArgs } from './mcp-server-launch-args'
 import { mcpServerTitle } from './mcp-server-words'
 import { showMcpServerChangeToast } from './mcp-server-change-toast'
+import { McpServerLaunchLoading } from './McpServerLaunchLoading'
 import { McpServerSharedProcessDisclosure } from './McpServerSharedProcessDisclosure'
 import { McpServerFolderField } from './McpServerFolderField'
 import { McpPrivateNetworkToggle } from './McpPrivateNetworkToggle'
@@ -55,6 +55,8 @@ export function McpServerLaunchGroup({
   server,
   platform,
   readOnly,
+  withoutName = false,
+  onDirtyChange,
   onSaved
 }: {
   target: RuntimeClientTarget
@@ -62,6 +64,9 @@ export function McpServerLaunchGroup({
   platform: NodeJS.Platform
   /** A plugin's server: its details are the plugin's. */
   readOnly: boolean
+  /** Where the tool has its name in words beside these fields. */
+  withoutName?: boolean
+  onDirtyChange?: (dirty: boolean) => void
   /** Called after a successful save (e.g. so the page can update its title after a rename). */
   onSaved?: (updated: McpServerView) => void
 }): React.JSX.Element {
@@ -183,35 +188,17 @@ export function McpServerLaunchGroup({
   }, [allowPrivateNetwork, argsFixed, argsLine, command, draft, nextDraft, readOnly, savedSnapshot])
   useEffect(() => {
     dirtyRef.current = dirty
-  }, [dirty])
+    onDirtyChange?.(dirty)
+  }, [dirty, onDirtyChange])
 
   if (!details || !draft || !nextDraft || !savedSnapshot) {
     return (
-      <SettingsGroup title={groupTitle}>
-        {loadError ? (
-          <div
-            data-settings-row=""
-            className="flex flex-wrap items-center justify-between gap-3 py-3"
-          >
-            <p className="min-w-0 flex-1 text-sm text-destructive" role="alert">
-              {loadError}
-            </p>
-            <Button variant="outline" size="sm" onClick={() => setRevision((value) => value + 1)}>
-              <RefreshCw />
-              {t('settings.mcpServers.retry', 'Retry')}
-            </Button>
-          </div>
-        ) : loading ? (
-          <div
-            data-settings-row=""
-            className="flex items-center gap-2 py-3 text-sm text-muted-foreground"
-            role="status"
-          >
-            <Loader2 className="size-4 animate-spin motion-reduce:animate-none" />
-            <span>{t('settings.mcpServers.launch.loading', 'Reading server details…')}</span>
-          </div>
-        ) : null}
-      </SettingsGroup>
+      <McpServerLaunchLoading
+        title={groupTitle}
+        error={loadError}
+        loading={loading}
+        onRetry={() => setRevision((value) => value + 1)}
+      />
     )
   }
 
@@ -285,18 +272,20 @@ export function McpServerLaunchGroup({
         }}
       >
         <fieldset disabled={readOnly || saving} className="min-w-0 space-y-3 py-4">
-          <Field label={t('settings.mcpServers.launch.name', 'Name')}>
-            {(fieldId) => (
-              <Input
-                id={fieldId}
-                className="h-7"
-                maxLength={64}
-                aria-invalid={draft.name !== '' && !BOT_TOOL_NAME_PATTERN.test(draft.name)}
-                value={draft.name}
-                onChange={(event) => setDraft({ ...draft, name: event.target.value })}
-              />
-            )}
-          </Field>
+          {withoutName ? null : (
+            <Field label={t('settings.mcpServers.launch.name', 'Name')}>
+              {(fieldId) => (
+                <Input
+                  id={fieldId}
+                  className="h-7"
+                  maxLength={64}
+                  aria-invalid={draft.name !== '' && !BOT_TOOL_NAME_PATTERN.test(draft.name)}
+                  value={draft.name}
+                  onChange={(event) => setDraft({ ...draft, name: event.target.value })}
+                />
+              )}
+            </Field>
+          )}
           {command ? (
             <>
               <Field label={t('settings.mcpServers.launch.command', 'Command')}>

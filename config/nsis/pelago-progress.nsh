@@ -74,7 +74,13 @@
       StrCpy $0 "install"
       IfFileExists "$appExe" 0 +2
       StrCpy $0 "update"
+      ${If} $pelagoFormerDir != ""
+        StrCpy $0 "update"
+      ${EndIf}
       System::Call 'kernel32::GetCurrentProcessId() i .r1'
+      ; The updater starts this installer in the folder of the old program. The window would inherit
+      ; that as its working folder and keep Windows from removing it.
+      SetOutPath $TEMP
       ClearErrors
       Exec '"$PLUGINSDIR\PelagoSetup.exe" $1 "${VERSION}" $0 $pelagoLanguage $HWNDPARENT'
       IfErrors pelagoFallback
@@ -135,6 +141,9 @@
     !if "${PHASE}" == "register"
       !ifmacrodef PELAGO_POST_INSTALL_VERIFY
         !insertmacro PELAGO_POST_INSTALL_VERIFY
+      !endif
+      !ifmacrodef PELAGO_RETIRE_FORMER_INSTALL
+        !insertmacro PELAGO_RETIRE_FORMER_INSTALL
       !endif
     !endif
     !ifdef ONE_CLICK

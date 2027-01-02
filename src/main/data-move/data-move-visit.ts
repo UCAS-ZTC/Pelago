@@ -8,7 +8,7 @@ import { app, type Event } from 'electron'
 import type { PelagoDataParents } from '../../shared/app-lifecycle/pelago-data-places'
 import { setSecretStore } from '../../shared/secure-storage/secret-store'
 import { stopLocalTerminalDaemons } from '../daemon/launch/local-terminal-daemon-stop'
-import { markFreshPelagoDataPlaces } from '../data-places/fresh-data-places-mark'
+import { writePelagoHomeMark } from '../data-places/fresh-data-places-mark'
 import { ElectronSecretStore } from '../host/electron-secret-store'
 import { guardedSafeStorage, prepareWindowsSafeStorage } from '../host/safe-storage-availability'
 import { mainI18n, prepareEarlyMainUiLanguage, translateMain } from '../i18n/main-i18n'
@@ -16,7 +16,9 @@ import { forgetWayBack } from './data-move-back'
 import { claudeProjectFolders } from './data-move-claude-transcripts'
 import { standingOfDataMove } from './data-move-decide'
 import { guideDataMove, guideWayBack, type DataMoveGuideEnd } from './data-move-guide'
+import { dataMoveWithoutWindow, isWithoutWindow } from './data-move-no-window'
 import { dataMovePlanFor, journalRoot, type DataMovePlan } from './data-move-plan'
+import { assertTargetsAreFree } from './data-move-space'
 import { takeHooksOutOfOtherPrograms } from './data-move-take-hooks-out'
 import { terminalsOfOldFolder } from './data-move-terminals'
 import { openDataMoveWindow } from './data-move-window'
@@ -122,12 +124,22 @@ function startOwnProfile(dataFolder: string): void {
   app.setPath('sessionData', profile)
 }
 
+/** The owner leaves Orca's data to Orca: Pelago begins in its own folders and never asks again. */
+async function beginEmpty(plan: DataMovePlan): Promise<void> {
+  await assertTargetsAreFree(plan)
+  const since = new Date().toISOString()
+  // The data folder first: its mark decides, and the other one alone would look like a lost company.
+  for (const root of plan.roots.toReversed()) {
+    writePelagoHomeMark(root.to, { format: 1, origin: 'fresh', state: 'confirmed', since })
+  }
+}
+
 async function guide(plan: DataMovePlan, visit: DataMoveVisit): Promise<DataMoveGuideEnd> {
   app.on('window-all-closed', (event?: Event) => event?.preventDefault?.())
   await prepareEarlyMainUiLanguage()
   await prepareWindowsSafeStorage()
   setSecretStore(new ElectronSecretStore())
-  const window = await openDataMoveWindow()
+  const window = isWithoutWindow() ? dataMoveWithoutWindow() : await openDataMoveWindow()
   app.on('second-instance', () => window.focus())
   const dataFolder = journalRoot(plan).from
   const ports: Parameters<typeof guideDataMove>[0] = {
@@ -160,7 +172,7 @@ async function guide(plan: DataMovePlan, visit: DataMoveVisit): Promise<DataMove
     }
     const end = await guideDataMove(ports)
     if (end === 'empty') {
-      markFreshPelagoDataPlaces(visit.parents)
+      await beginEmpty(plan)
     }
     return end
   } finally {

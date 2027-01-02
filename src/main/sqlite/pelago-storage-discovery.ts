@@ -14,6 +14,7 @@ export type PelagoDiscoveredDatabase = {
   path: string
   name: string
   category: PelagoStorageDatabaseCategory
+  bytes?: number
 }
 
 export function classifyPelagoDatabaseCategory(fileName: string): PelagoStorageDatabaseCategory {
@@ -107,7 +108,8 @@ async function addIfRegularSqliteFile(
     out.push({
       path: canonical,
       name,
-      category: classifyPelagoDatabaseCategory(name)
+      category: classifyPelagoDatabaseCategory(name),
+      bytes: info.size
     })
   } catch {
     // Missing or inaccessible file is skipped silently.

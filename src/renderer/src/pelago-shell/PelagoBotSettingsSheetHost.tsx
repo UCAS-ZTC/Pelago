@@ -1,119 +1,151 @@
-// Shell-level BotSettingsView slide-over Sheet host so external openBotSettings(botId, place) links work from any Pelago view.
-import { useEffect, useRef } from 'react'
-import {
-  BotSettingsView,
-  type BotSettingsSheetControl
-} from '@/components/bots/settings-view/BotSettingsView'
-import {
-  setBotSettingsPlace,
-  type BotSettingsPlace as BotSettingsViewPlace
-} from '@/components/bots/settings-view/bot-settings-place'
-import type { BotSettingsPlace } from '@/components/bots/bot-settings-open'
-import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet'
+// The one drawer with an employee's settings, mounted by the shell: every link to them opens here. On the Organization
+// page it stands beside the chart; on every other page it covers the page's right side.
+import { useCallback, useEffect, useRef } from 'react'
+import { EmployeeSettings } from '@/components/employee-settings/EmployeeSettings'
+import type { EmployeeSettingsControl } from '@/components/employee-settings/use-employee-settings-screens'
+import { Sheet, SheetContent, SheetDescription, SheetTitle } from '@/components/ui/sheet'
 import { useTranslate } from '@/i18n/use-translate'
 import { useBots } from '@/lib/bot-catalog'
+import { isSameBot } from '@/lib/bot-hosts'
+import { useEmployeeDrawerDocked, useOnOrganizationPage } from './employee-drawer-dock'
 import {
   closePelagoBotSettingsSheet,
+  registerPelagoBotSettingsSheetGuard,
   registerPelagoBotSettingsSheetHost,
+  requestPelagoBotSettingsSheetClose,
   usePelagoBotSettingsSheetRequest
 } from './pelago-context-drawer-events'
 
-function toSheetViewPlace(
-  botId: string,
-  place: BotSettingsPlace | undefined
-): BotSettingsViewPlace {
-  if (place === 'memory-history') {
-    return { botId, page: 'memory', memoryTab: 'history' }
-  }
-  return { botId, page: place ?? null }
+/** Leaving the Organization page closes a drawer that stood beside it; unsaved changes are asked about there. */
+function useCloseWhenChartLeaves(docked: boolean): void {
+  const onOrganizationPage = useOnOrganizationPage()
+  const wasDocked = useRef(docked)
+  useEffect(() => {
+    if (wasDocked.current && !docked && !onOrganizationPage) {
+      void requestPelagoBotSettingsSheetClose()
+    }
+    wasDocked.current = docked
+  }, [docked, onOrganizationPage])
 }
 
 export function PelagoBotSettingsSheetHost(): React.JSX.Element {
   const t = useTranslate()
   const request = usePelagoBotSettingsSheetRequest()
   const liveBots = useBots(request !== null)
-  const sheetControlRef = useRef<BotSettingsSheetControl | null>(null)
+  const docked = useEmployeeDrawerDocked()
+  const controlRef = useRef<EmployeeSettingsControl | null>(null)
+  const returnFocusTo = useRef<HTMLElement | null>(null)
+  useCloseWhenChartLeaves(docked)
 
   useEffect(() => registerPelagoBotSettingsSheetHost(), [])
-
+  useEffect(
+    () =>
+      registerPelagoBotSettingsSheetGuard(
+        () => controlRef.current?.askLeave() ?? Promise.resolve(true)
+      ),
+    []
+  )
+  const opener = request?.opener ?? null
   useEffect(() => {
-    if (!request) {
-      return undefined
+    // The request is gone by the time the closed drawer gives focus back.
+    if (request) {
+      returnFocusTo.current = opener
     }
-    setBotSettingsPlace('sheet', toSheetViewPlace(request.bot.id, request.place))
-    return undefined
-  }, [request])
+  }, [opener, request])
 
-  const activeBot = request
-    ? (liveBots.find(
-        (entry) => entry.id === request.bot.id && entry.hostId === request.bot.hostId
-      ) ?? request.bot)
+  const liveBot = request
+    ? (liveBots.find((entry) => isSameBot(entry, request.bot)) ?? null)
     : null
-
-  const closeImmediate = (): void => {
-    setBotSettingsPlace('sheet', null)
+  const activeBot = liveBot ?? request?.bot ?? null
+  const closeAfterDelete = useCallback((): void => {
+    returnFocusTo.current = null
     closePelagoBotSettingsSheet()
-  }
-
-  const requestCloseWithGuard = (): void => {
-    const control = sheetControlRef.current
-    if (!control) {
-      closeImmediate()
-      return
+  }, [])
+  // Deleted elsewhere while shown: nothing is left to set.
+  const wasListed = useRef(false)
+  useEffect(() => {
+    if (request && wasListed.current && !liveBot) {
+      closeAfterDelete()
     }
-    void control.askLeave().then((allowed) => {
-      if (allowed) {
-        closeImmediate()
-      }
-    })
-  }
+    wasListed.current = request !== null && liveBot !== null
+  }, [closeAfterDelete, liveBot, request])
+  const requestClose = (): void => void requestPelagoBotSettingsSheetClose()
 
   return (
     <Sheet
       open={activeBot !== null}
+      modal={!docked}
       onOpenChange={(open) => {
         if (!open) {
-          requestCloseWithGuard()
+          requestClose()
         }
       }}
     >
       <SheetContent
         side="right"
         showCloseButton={false}
+        data-employee-drawer={docked ? 'docked' : 'over'}
+        className="w-[min(608px,calc(100vw-48px))] max-w-none sm:max-w-none"
+        onOpenAutoFocus={(event) => {
+          // Not the picture button, the first control, whose tooltip would open with the drawer.
+          event.preventDefault()
+          if (event.currentTarget instanceof HTMLElement) {
+            event.currentTarget.focus()
+          }
+        }}
+        onCloseAutoFocus={(event) => {
+          event.preventDefault()
+          const active = document.activeElement
+          const wasHere =
+            !active ||
+            active === document.body ||
+            (event.currentTarget instanceof HTMLElement && event.currentTarget.contains(active))
+          const target = returnFocusTo.current
+          returnFocusTo.current = null
+          if (wasHere && target?.isConnected) {
+            target.focus()
+          }
+        }}
         onEscapeKeyDown={(event) => {
           event.preventDefault()
-          if (
-            event.target instanceof Element &&
-            event.target.closest('[data-inline-escape-scope]') !== null
-          ) {
-            return
-          }
-          if (sheetControlRef.current) {
-            void sheetControlRef.current.handleEscape(event.target)
+          if (controlRef.current) {
+            void controlRef.current.handleEscape(event.target)
           } else {
-            closeImmediate()
+            requestClose()
           }
         }}
         onPointerDownOutside={(event) => {
           event.preventDefault()
-          requestCloseWithGuard()
+          if (!docked) {
+            requestClose()
+          }
+        }}
+        onFocusOutside={(event) => {
+          // Beside the chart both can be worked in.
+          if (docked) {
+            event.preventDefault()
+          }
         }}
       >
         <SheetTitle className="sr-only">
-          {activeBot
-            ? t('ztc.team.sidebar.configureBotNamed', 'Configure {{name}}', {
-                name: activeBot.name
-              })
-            : t('ztc.team.sidebar.configureBot', 'Configure bot')}
+          {t('pelago.employeeSettings.drawerTitle', 'Settings of {{name}}', {
+            name: activeBot?.name ?? ''
+          })}
         </SheetTitle>
+        <SheetDescription className="sr-only">
+          {t(
+            'pelago.employeeSettings.drawerDescription',
+            'Profile, permissions, runtime, tools, memory and schedule of this employee'
+          )}
+        </SheetDescription>
         {activeBot ? (
-          <BotSettingsView
+          <EmployeeSettings
             key={`${activeBot.hostId}:${activeBot.id}`}
             bot={activeBot}
             host="sheet"
-            sheetControlRef={sheetControlRef}
-            onExit={closeImmediate}
-            onDeleted={closeImmediate}
+            controlRef={controlRef}
+            onExit={closePelagoBotSettingsSheet}
+            onDeleted={closeAfterDelete}
           />
         ) : null}
       </SheetContent>

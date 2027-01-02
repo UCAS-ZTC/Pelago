@@ -6,9 +6,9 @@ import {
   PELAGO_HOME_DIR_NAMES,
   PELAGO_HOME_MARK_FILE,
   PELAGO_USER_DATA_DIR_NAMES,
-  type PelagoDataParents,
   type PelagoHomeMark
 } from '../../shared/app-lifecycle/pelago-data-places'
+import { pelagoDataPlaces } from './data-places-in-force'
 
 /** Whole or not at all: half a mark would stop every later start. */
 export function writePelagoHomeMark(folder: string, mark: PelagoHomeMark): void {
@@ -24,14 +24,12 @@ export function writePelagoHomeMark(folder: string, mark: PelagoHomeMark): void 
   }
 }
 
-/** For a computer without any data: from now on the new pair counts, whatever appears beside it later.
- *  The mark goes first and its twin second; the other way round a stop between them would look like a
- *  lost mark. */
-export function markFreshPelagoDataPlaces(
-  { homeDir, appDataDir }: PelagoDataParents,
-  now: Date = new Date()
-): void {
-  if (!appDataDir) {
+/** At the start of the app and of a server: on a computer without any data the new pair counts from now on,
+ *  whatever appears beside it later. The mark goes first and its twin second; the other way round a stop
+ *  between them would look like a lost mark. */
+export function keepFreshPelagoDataPlaces(now: Date = new Date()): void {
+  const { reason, homeDir, appDataDir } = pelagoDataPlaces()
+  if (reason !== 'fresh' || !appDataDir) {
     return
   }
   const mark: PelagoHomeMark = {

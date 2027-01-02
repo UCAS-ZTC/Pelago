@@ -197,4 +197,9 @@ it('knows the program Orca from Pelago itself', () => {
   put(own)
   expect(isOrcaInstalled(env, '/x/Pelago.exe')).toBe(true)
   expect(isOrcaInstalled(env, own)).toBe(false)
+  // Pelago up to 0.2.24 lay in the same place under the same name.
+  const update = put(join(programs, 'Orca', 'resources', 'app-update.yml'), 'repo: Pelago\n')
+  expect(isOrcaInstalled(env, '/x/Pelago.exe')).toBe(false)
+  put(update, 'repo: orca\n')
+  expect(isOrcaInstalled(env, '/x/Pelago.exe')).toBe(true)
 })

@@ -10,6 +10,7 @@ import type {
 } from '../../../../shared/ztc-bots/pelago-pipeline-contract'
 import { DashboardSectionBoundary } from './PelagoDashboardErrorFallbacks'
 import {
+  LazyPelagoApprovalRulesPage,
   LazyPelagoDepartmentMemoriesHubSection,
   LazyPelagoHomeBentoView,
   LazyPelagoHubIntegrationsPanel,
@@ -236,6 +237,24 @@ export function PelagoDashboardSectionContent({
               />
             </DashboardSectionBoundary>
           }
+          renderApprovalRules={(refreshSignal) => (
+            <DashboardSectionBoundary
+              boundaryId="pelago.dashboard.approval-rules"
+              resetKey={`${activeHost.hostId}:approval-rules`}
+            >
+              <LazyPelagoApprovalRulesPage
+                key={activeHost.hostId}
+                hostId={activeHost.hostId}
+                target={activeTarget}
+                bots={bots}
+                state={org.state}
+                error={org.error}
+                offline={hostOffline}
+                refreshSignal={refreshSignal}
+                onRefresh={org.refresh}
+              />
+            </DashboardSectionBoundary>
+          )}
         />
       </DashboardSectionBoundary>
     )

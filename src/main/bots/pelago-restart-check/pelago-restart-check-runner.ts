@@ -169,7 +169,8 @@ export async function executeRestartCheckRun(input: {
             now,
             logWarn,
             runner: deps.runCompanyTools
-              ? (signal) => deps.runCompanyTools!({ bots: botsForTools, signal, now: checkedAt })
+              ? (signal, notePending) =>
+                  deps.runCompanyTools!({ bots: botsForTools, signal, now: checkedAt, notePending })
               : undefined
           })
         : Promise.resolve<ExtraCategoryRunResult | null>(null)

@@ -97,7 +97,7 @@ describe('applyPelagoLocaleOverlay', () => {
     expect(instance.t('ztc.commandCenter.title')).toBe('指揮中心')
     expect(instance.t('ztc.shared.hubTitle')).toBe('團隊共享中心')
     expect(instance.t('ztc.cards.time.justNow')).toBe('剛剛')
-    expect(instance.t('ztc.org.policy.balancedTitle')).toBe('平時自己決定，重要的問你')
+    expect(instance.t('ztc.org.policy.shortBalanced')).toBe('重要事項先問')
     expect(instance.t('settings.general.about.version', { version: '0.0.1' })).toBe('Pelago v0.0.1')
     expect(instance.t('ztc.about.attribution')).toBe('MIT 協議開源 · UCAS-ZTC/Pelago')
   })

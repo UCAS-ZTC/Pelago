@@ -38,11 +38,18 @@ async function persistGiteaApiBaseUrl(
   }
 }
 
-export function GiteaServerUrlForm({ onSaved }: { onSaved: () => void }): React.JSX.Element {
+export function GiteaServerUrlForm({
+  initialUrl = null,
+  onSaved
+}: {
+  /** An address the owner gave already; it still has to be saved. */
+  initialUrl?: string | null
+  onSaved: () => void
+}): React.JSX.Element {
   const t = useTranslate()
   const savedUrl = useAppStore((s) => s.settings?.giteaApiBaseUrl ?? '')
   const updateSettings = useAppStore((s) => s.updateSettings)
-  const [draft, setDraft] = useState<string | null>(null)
+  const [draft, setDraft] = useState<string | null>(initialUrl)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const value = draft ?? savedUrl

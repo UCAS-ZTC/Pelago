@@ -8,6 +8,11 @@
 !define ORCA_REG_EXPAND_SZ 2
 
 !macro ORCA_REMOVE_USER_PATH_ENTRY DIR
+  !insertmacro ORCA_REPLACE_USER_PATH_ENTRY "${DIR}" ""
+!macroend
+
+; Puts NEW at the place of DIR, or drops DIR when NEW is "".
+!macro ORCA_REPLACE_USER_PATH_ENTRY DIR NEW
   Push $R0
   Push $R1
   Push $R2
@@ -46,6 +51,13 @@
       ${if} $R6 == ";"
       ${orIf} $R6 == ""
         ; LogicLib == is case-insensitive, as Windows paths are.
+        !if "${NEW}" != ""
+          ${if} $R4 == $R9
+          ${orIf} $R4 == "$R9\"
+            StrCpy $R7 1
+            StrCpy $R4 "${NEW}"
+          ${endIf}
+        !endif
         ${if} $R4 == $R9
         ${orIf} $R4 == "$R9\"
           StrCpy $R7 1
