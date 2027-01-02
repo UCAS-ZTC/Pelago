@@ -11,6 +11,8 @@ import { buildPelagoEmployeeIdePersona } from '../pelago-employee-ide-persona'
 import { buildPelagoPipelineDirectSystemPrompt } from '../pelago-pipelines/pelago-pipeline-direct-persona'
 import { buildPelagoOrgRosterSection } from './pelago-org-preamble'
 import { makeSnapshotBot, SAMPLE_DEPT } from './pelago-tool-calls-prompts.test-fixture'
+import { formatRegisteredWorkspacesSection } from '../pelago-registered-workspaces'
+import { collectAuthorizedDepartmentsForDeliverables } from '../pelago-shared-deliverables'
 import { formatZtcSharedTopicsPreamble } from './ztc-shared-topics-preamble'
 
 const roots: string[] = []
@@ -69,6 +71,21 @@ describe('a large company', () => {
   it('shows the chief every department', async () => {
     const text = await roster('chief')
     expect(DEPARTMENTS.filter(({ name }) => !text.includes(`- **${name}** (id=`))).toEqual([])
+  })
+
+  it('lets the chief open the files and notes of every department', () => {
+    expect(collectAuthorizedDepartmentsForDeliverables(LARGE_COMPANY[0]!, DEPARTMENTS)).toHaveLength(DEPARTMENTS.length)
+  })
+
+  it('shows every folder the owner registered', () => {
+    const workspaces = Array.from({ length: 30 }, (_, i) => ({
+      name: `Project${i}x`,
+      kind: 'folder',
+      worktreeId: `w${i}`,
+      rootPath: `/work/p${i}x`
+    }))
+    const text = formatRegisteredWorkspacesSection(workspaces as never)!
+    expect(workspaces.filter(({ name, rootPath }) => !text.includes(name) || !text.includes(rootPath))).toEqual([])
   })
 
   it('without departments names whoever comes after those it describes', async () => {
