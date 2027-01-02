@@ -74,7 +74,8 @@ export function identityScenarios(tools) {
       const started = await waitForStart(app.pid)
       feed.close()
       expect(started.path.toLowerCase() === PELAGO_EXE.toLowerCase(), `the update starts ${started.path}`)
-      await sleep(15_000)
+      // The installer was started in the former folder, so the new program removes that folder.
+      await waitUntilGone(FORMER_FOLDER)
       checkOnePelago({ userSettings: true, started: true })
       checkFormerGone()
       await endPelago()
@@ -274,6 +275,14 @@ async function waitForStart(formerPid) {
     await sleep(3000)
   }
   throw new Error(`The updated app was not started. Running: ${JSON.stringify(readIdentity().processes)}`)
+}
+
+async function waitUntilGone(folder) {
+  const deadline = Date.now() + 90_000
+  await sleep(15_000)
+  while (existsSync(folder) && Date.now() < deadline) {
+    await sleep(2000)
+  }
 }
 
 async function endPelago() {

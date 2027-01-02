@@ -978,6 +978,9 @@
         ${If} $pelagoRegComments != ""
           WriteRegStr SHELL_CONTEXT "${UNINSTALL_REGISTRY_KEY}" "Comments" $pelagoRegComments
         ${EndIf}
+        ${If} $pelagoLeftoverDir != ""
+          WriteRegStr SHELL_CONTEXT "${INSTALL_REGISTRY_KEY}" "${PELAGO_LEFTOVER_VALUE}" $pelagoLeftoverDir
+        ${EndIf}
         WriteRegDWORD SHELL_CONTEXT "${UNINSTALL_REGISTRY_KEY}" "NoModify" 1
         WriteRegDWORD SHELL_CONTEXT "${UNINSTALL_REGISTRY_KEY}" "NoRepair" 1
         ClearErrors

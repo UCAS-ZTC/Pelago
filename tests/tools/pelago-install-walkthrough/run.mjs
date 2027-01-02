@@ -5,7 +5,8 @@
 //   run.mjs <scenario> --setup <setup.exe> --from-release v0.2.24
 // Scenarios: clean, and those at the end of identity-scenarios.mjs.
 import { spawnSync } from 'node:child_process'
-import { existsSync, mkdirSync, readdirSync } from 'node:fs'
+import { existsSync, mkdirSync, readdirSync, readFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { parseArgs } from 'node:util'
 import { startFakeUpstreamServer } from '../../e2e/pelago/pelago-cdp-harness.mjs'
@@ -165,6 +166,8 @@ try {
   console.log(`\nPASSED: ${scenario}`)
   process.exit(0)
 } catch (error) {
+  const log = path.join(tmpdir(), 'pelago-installer.log')
+  console.error(`\nInstaller log:\n${existsSync(log) ? readFileSync(log, 'utf8') : 'none'}`)
   console.error(`\nFAILED: ${scenario}\n${error.stack}`)
   process.exit(1)
 }
