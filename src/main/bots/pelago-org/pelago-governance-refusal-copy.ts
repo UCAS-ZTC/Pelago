@@ -52,7 +52,7 @@ export function stagedSecretRefusedText(targetLabel: string): string {
   const { key, words } = placeOf(targetLabel)
   return translate(
     'ztc.org.memory.secretRefused',
-    'This looks like a real password or key and cannot be saved in {{place}}. Ask the owner to save it in Models & Tools → Tools instead.',
+    'This looks like a real password or key and cannot be saved in {{place}}. Ask the owner to save it in Models & Tools \u2192 Tools instead.',
     { place: translate(`ztc.org.memory.secretPlace.${key}`, words) }
   )
 }
