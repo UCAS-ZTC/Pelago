@@ -178,8 +178,11 @@ export async function updateMcpServer(
         throw nameTaken(input.name)
       }
       // Sharing one process is only for a command server; an HTTP replacement drops it.
-      const { sharedProcess: _shared, ...extras } = previous.extras
-      const next = 'url' in server ? { ...previous, server, extras } : { ...previous, server }
+      const { sharedProcess: _shared, ...withoutShared } = previous.extras
+      const kept = 'url' in server ? withoutShared : previous.extras
+      // The name given here is the one the owner sees from now on; a title of its own would hide it.
+      const isRenamed = input.name !== previous.server.name && kept.title !== undefined
+      const next = { ...previous, server, extras: isRenamed ? { ...kept, title: input.name } : kept }
       return entries.map((entry) => (entry === previous ? next : entry))
     },
     {
@@ -205,7 +208,7 @@ export async function removeMcpServer(id: string, folder = mcpHostListFolder()):
 }
 
 /** Changes one server's extra keys inside the file's transaction, so concurrent switches don't drop each other. */
-async function changeMcpServerExtras(
+export async function changeMcpServerExtras(
   id: string,
   change: (entry: HostEntry) => Record<string, unknown>,
   folder: string

@@ -32,6 +32,8 @@ type JiraConnectDialogProps = {
   open: boolean
   onOpenChange: (open: boolean) => void
   onConnected?: () => void
+  /** An address the owner gave already. */
+  initialSiteUrl?: string
   overlayClassName?: string
   contentClassName?: string
 }
@@ -45,6 +47,7 @@ export function JiraConnectDialog({
   open,
   onOpenChange,
   onConnected,
+  initialSiteUrl = '',
   overlayClassName,
   contentClassName
 }: JiraConnectDialogProps): React.JSX.Element {
@@ -66,7 +69,7 @@ export function JiraConnectDialog({
 
   const [instanceType, setInstanceType] = useState<JiraInstanceType>('cloud')
   const [serverAuthMethod, setServerAuthMethod] = useState<ServerAuthMethod>('pat')
-  const [siteUrl, setSiteUrl] = useState('')
+  const [siteUrl, setSiteUrl] = useState(initialSiteUrl)
   const [email, setEmail] = useState('')
   const [apiToken, setApiToken] = useState('')
   const [connectState, setConnectState] = useState<ConnectState>('idle')
@@ -79,7 +82,7 @@ export function JiraConnectDialog({
     if (open) {
       setInstanceType('cloud')
       setServerAuthMethod('pat')
-      setSiteUrl('')
+      setSiteUrl(initialSiteUrl)
       setEmail('')
       setApiToken('')
       setConnectState('idle')
@@ -120,7 +123,7 @@ export function JiraConnectDialog({
   }
 
   // Keep typed credentials on backdrop clicks; mode switches clear them, while explicit dismissal remains available.
-  const isDraftDirty = (): boolean => siteUrl !== '' || email !== '' || apiToken !== ''
+  const isDraftDirty = (): boolean => siteUrl !== initialSiteUrl || email !== '' || apiToken !== ''
   const guardOutsideDismiss = preventOutsideDismissWhenDirty(isDraftDirty)
 
   const handleConnect = async (): Promise<void> => {

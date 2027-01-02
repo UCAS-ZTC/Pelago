@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { PelagoCompanyToolDraftSchema } from './pelago-company-tool'
 import { findSecrets } from './pelago-secret-find'
 import { readToolConfig } from './pelago-tool-reading'
+import { withOtherKey } from './pelago-tool-reading-address'
 
 // Put together here, so that no secret-shaped text stands in the file.
 const WORD = ['Tr1al', 'Only', '9931'].join('-')
@@ -159,7 +160,7 @@ describe('what is not recognized', () => {
   it('keeps the secret back all the same', () => {
     const { reading, values } = read(`BOXCLOUD_API_KEY=${KEY}`)
     expect(values).toEqual([KEY])
-    expect(reading).toEqual({ is: 'unknown', hasSecret: true })
+    expect(reading).toEqual({ is: 'unknown', hasSecret: true, why: { is: 'needs_address' } })
   })
   it.each([
     '帮我写一份今天的日报，发给 zhang@example.com',
@@ -183,4 +184,90 @@ it('gives a repeated password the same value, and names the hosts without it', (
   const { parts, hosts } = findSecrets(`密码: ${HARD}\n再说一遍 ${HARD} 主机 vps.example.com`)
   expect(parts.filter((part) => typeof part !== 'string').map((part) => part.value)).toEqual([HARD, HARD])
   expect(hosts).toEqual(['vps.example.com'])
+})
+
+describe('a tool as the owner has it in hand', () => {
+  it('reads the picture: a name, an address and a key on lines of their own', () => {
+    const { tool, values } = read(`订单系统\nhttps://orders.example.com/mcp\n密钥 ${KEY}`)
+    expect(values).toEqual([KEY])
+    expect(tool).toEqual({
+      missing: [],
+      draft: {
+        kind: 'tool_server',
+        name: '订单系统',
+        forWhom: { who: 'everyone' },
+        run: { by: 'url', url: 'https://orders.example.com/mcp', headers: { Authorization: 'Bearer k0abcdef' } }
+      }
+    })
+  })
+  it('keeps an address of tools alone, and one with the name of its header', () => {
+    expect(read('https://orders.example.com/mcp').tool?.draft).toMatchObject({ run: { by: 'url', url: 'https://orders.example.com/mcp' } })
+    expect(read(`https://orders.example.com/mcp\nx-api-key: ${KEY}`).tool?.draft).toMatchObject({
+      kind: 'tool_server', run: { headers: { 'x-api-key': 'k0abcdef' } }
+    })
+  })
+  it.each([
+    ['a block', (json: string) => `\`\`\`json\n${json}\n\`\`\``],
+    ['words around it', (json: string) => `Put this into your settings:\n\n${json}\n\nThen start again.`]
+  ])('cuts JSON out of %s', (_name, around) => {
+    const json = JSON.stringify({ mcpServers: { box: { command: 'npx', args: ['-y', 'box-mcp'], env: { BOX_API_KEY: KEY } }, map: { url: 'https://map.example.com/mcp' } } }, null, 2)
+    const { reading } = read(around(json))
+    expect(reading.is === 'tools' && reading.tools.map(({ draft }) => draft.name)).toEqual(['box', 'map'])
+  })
+  it('names what it leaves out of several, and why', () => {
+    const json = JSON.stringify({ mcpServers: { box: { command: 'npx', args: ['box-mcp'] }, old: { type: 'sse', url: 'https://old.example.com/sse' } } })
+    expect(read(json).reading).toMatchObject({ is: 'tools', skipped: ['old'], why: { is: 'unsupported', what: 'sse' } })
+  })
+  it.each([
+    [JSON.stringify({ mcpServers: { a: { type: 'sse', url: 'https://a.example.com/sse' } } }), 'sse'],
+    [JSON.stringify({ mcpServers: { a: { command: 'npx', args: ['a-mcp'], env: { HOME_DIR: '${HOME}' } } } }), 'variable'],
+    [JSON.stringify({ mcpServers: { a: { type: 'http', url: 'https://a.example.com/mcp', oauth: { clientId: 'abc' } } } }), 'own_sign_in'],
+    ['[mcp_servers.box]\ncommand = "npx"\nargs = ["box-mcp"]', 'toml']
+  ])('says why it cannot read this: %#', (source, what) => {
+    expect(read(source).reading).toEqual({ is: 'unknown', hasSecret: false, why: { is: 'unsupported', what } })
+  })
+  it.each([
+    ['cmd /c npx -y box-mcp', 'box', 'cmd'],
+    ['"C:\\Program Files\\Orders\\orders.exe" --stdio', 'orders', 'C:\\Program Files\\Orders\\orders.exe'],
+    ['C:\\tools\\orders.exe --stdio', 'orders', 'C:\\tools\\orders.exe']
+  ])('starts a program: %s', (source, name, command) => {
+    expect(read(source).tool?.draft).toMatchObject({ kind: 'tool_server', name, run: { by: 'command', command } })
+  })
+  it('takes a curl example of a server of tools for one', () => {
+    const { tool } = read(`curl -X POST https://orders.example.com/mcp -H 'Content-Type: application/json' -H 'Authorization: Bearer ${SK}' -d '{"method":"tools/list"}'`)
+    expect(tool?.draft).toMatchObject({
+      kind: 'tool_server', run: { url: 'https://orders.example.com/mcp', headers: { Authorization: 'Bearer k0abcdef' } }
+    })
+  })
+  it('asks for the key of an address without one', () => {
+    expect(read('https://api.example.com/v1/items').tool).toMatchObject({ missing: ['secret', 'keyGoes'], draft: { kind: 'web_service', name: 'Example' } })
+    expect(read('天气\nhttps://api.example.com/v1').tool?.draft.name).toBe('天气')
+  })
+  it('asks which of two keys it is', () => {
+    const { tool } = read(`https://api.example.com/v1\nApp key: ${KEY}\nApp secret: ${SK}`)
+    expect(tool?.missing).toContain('whichKey')
+    expect(tool?.keys).toEqual([{ ref: 'k0abcdef', label: 'App key' }, { ref: 'k1abcdef', label: 'App secret' }])
+    expect(withOtherKey(tool!.draft, 'k1abcdef')).toMatchObject({ secretRef: 'k1abcdef' })
+  })
+  it.each([
+    'https://github.com/acme/mcp-server',
+    'https://gitlab.com/acme/mcp',
+    'https://www.npmjs.com/package/box-mcp',
+    'https://github.com/acme/orders'
+  ])('never takes the page of a project for a tool: %s', (source) => {
+    const why = { is: 'project_page', address: source }
+    expect(read(source).reading).toEqual({ is: 'unknown', hasSecret: false, why })
+    expect(read(`${source}\nkey: ${KEY}`).reading).toMatchObject({ is: 'unknown', why })
+  })
+  it('keeps the addresses of GitHub and GitLab that are tools', () => {
+    expect(read('https://api.githubcopilot.com/mcp/').tool?.draft.kind).toBe('tool_server')
+    expect(read('https://gitlab.com/api/v4/mcp').tool?.draft.kind).toBe('tool_server')
+  })
+  it.each([
+    ['https://acme.atlassian.net/jira/software', 'jira', 'https://acme.atlassian.net'],
+    ['https://linear.app/acme/team', 'linear', 'https://linear.app'],
+    ['https://gitea.acme.dev/', 'gitea', 'https://gitea.acme.dev']
+  ])('leads to the online service: %s', (source, service, address) => {
+    expect(read(source).reading).toMatchObject({ is: 'unknown', why: { is: 'online_service', service, address } })
+  })
 })

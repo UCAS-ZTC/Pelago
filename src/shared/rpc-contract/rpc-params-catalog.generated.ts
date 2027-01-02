@@ -1335,6 +1335,7 @@ import { NetworkPortForwardAttachParams } from '../workspace/ports/port-forward-
 import {
   PelagoCompanyToolListParams,
   PelagoCompanyToolSaveParams,
+  PelagoCompanyToolSetFactsParams,
   PelagoCompanyToolTryParams,
   PelagoDropKeptSecretsParams,
   PelagoKeepSecretsParams
@@ -1759,6 +1760,7 @@ export const RPC_PARAMS_BY_METHOD = {
   'bots.chats.unseen': null,
   'bots.companyTool.list': PelagoCompanyToolListParams,
   'bots.companyTool.save': PelagoCompanyToolSaveParams,
+  'bots.companyTool.setFacts': PelagoCompanyToolSetFactsParams,
   'bots.companyTool.try': PelagoCompanyToolTryParams,
   'bots.composio.add': ComposioBot,
   'bots.composio.app': ComposioApp,

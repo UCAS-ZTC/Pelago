@@ -10,6 +10,8 @@ import { localCode, type LocalSecrets } from './pasted-tool'
 export type ToolForm = {
   draft: PelagoCompanyToolDraft
   missing: PelagoReadTool['missing']
+  /** The keys that stood in the text, when it is not clear which of them belongs here. */
+  keys?: PelagoReadTool['keys']
   /** Typed into the one field for it; replaces the secret that was read. */
   typedSecret: string
 }

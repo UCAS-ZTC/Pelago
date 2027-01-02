@@ -2,18 +2,21 @@
 import {
   PELAGO_COMPANY_TOOL_LIST_METHOD,
   PELAGO_COMPANY_TOOL_SAVE_METHOD,
+  PELAGO_COMPANY_TOOL_SET_FACTS_METHOD,
   PELAGO_COMPANY_TOOL_TRY_METHOD,
   PELAGO_DROP_KEPT_SECRETS_METHOD,
   PELAGO_KEEP_SECRETS_METHOD,
   PelagoCompanyToolListParams,
   PelagoCompanyToolSaveParams,
+  PelagoCompanyToolSetFactsParams,
   PelagoCompanyToolTryParams,
   PelagoDropKeptSecretsParams,
   PelagoKeepSecretsParams
 } from '../../../../shared/ztc-bots/pelago-company-tool'
 import { companyToolContext } from '../../../bots/pelago-company-tools/pelago-company-tool-context'
 import { PelagoCompanyToolError } from '../../../bots/pelago-company-tools/pelago-company-tool-error'
-import { listCompanyTools } from '../../../bots/pelago-company-tools/pelago-company-tool-list'
+import { setToolServerFacts } from '../../../bots/pelago-company-tools/pelago-company-tool-facts'
+import { readCompanyTools } from '../../../bots/pelago-company-tools/pelago-company-tool-list'
 import { saveCompanyToolOnce } from '../../../bots/pelago-company-tools/pelago-company-tool-save'
 import { tryCompanyTool } from '../../../bots/pelago-company-tools/pelago-company-tool-try'
 import {
@@ -45,7 +48,7 @@ export const PELAGO_COMPANY_TOOL_METHODS = [
     params: PelagoCompanyToolListParams,
     handler: async (_params, context) => {
       localDesktopOwnerOnly(context, REFUSAL)
-      return { tools: await told(() => listCompanyTools(context.runtime)) }
+      return told(() => readCompanyTools(context.runtime))
     }
   }),
   defineMethod({
@@ -74,6 +77,16 @@ export const PELAGO_COMPANY_TOOL_METHODS = [
       localDesktopOwnerOnly(context, REFUSAL)
       const tools = companyToolContext(context.runtime, context.signal)
       return { tool: await told(() => saveCompanyToolOnce(draft, tools, again)) }
+    }
+  }),
+  defineMethod({
+    name: PELAGO_COMPANY_TOOL_SET_FACTS_METHOD,
+    permission: 'workspace',
+    params: PelagoCompanyToolSetFactsParams,
+    handler: async (params, context) => {
+      localDesktopOwnerOnly(context, REFUSAL)
+      await told(() => setToolServerFacts(params, companyToolContext(context.runtime)))
+      return { changed: params.id }
     }
   }),
   defineMethod({
