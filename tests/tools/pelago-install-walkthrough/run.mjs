@@ -3,18 +3,21 @@
 // it installs into the normal place and works with the normal user data.
 //   run.mjs clean --setup <setup.exe>
 //   run.mjs <scenario> --setup <setup.exe> --from-release v0.2.24
-// Scenarios: clean, and those at the end of identity-scenarios.mjs.
+// Scenarios: clean, and those at the end of identity-scenarios.mjs and data-move-scenarios.mjs.
 import { spawnSync } from 'node:child_process'
 import { existsSync, mkdirSync, readdirSync, readFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { parseArgs } from 'node:util'
 import { startFakeUpstreamServer } from '../../e2e/pelago/pelago-cdp-harness.mjs'
-import { locateInstalledExe, silentInstall } from '../win-update-e2e/installer-steps.mjs'
+import { locateInstalledExe, resolveInstaller, silentInstall } from '../win-update-e2e/installer-steps.mjs'
 import { runCommandSync } from '../win-update-e2e/powershell-runner.mjs'
-import { startPelago } from './app-driver.mjs'
+import { appAt, launchPelago, startPelago } from './app-driver.mjs'
+import { dataMoveScenarios } from './data-move-scenarios.mjs'
 import { snapshotCompany, walkThroughFirstUse } from './first-use.mjs'
 import { identityScenarios } from './identity-scenarios.mjs'
+import { runAsOtherUser } from './other-user.mjs'
+import { bearerHash, madeUpKey } from './stand-in-tool.mjs'
 import { checkOnePelago } from './windows-identity.mjs'
 
 if (process.platform !== 'win32' || process.env.GITHUB_ACTIONS !== 'true') {
@@ -27,6 +30,7 @@ const { positionals, values } = parseArgs({
   options: {
     setup: { type: 'string' },
     'from-release': { type: 'string' },
+    'former-setup': { type: 'string' },
     out: { type: 'string', default: 'pelago-install-walkthrough' }
   }
 })
@@ -38,22 +42,37 @@ mkdirSync(out, { recursive: true })
 const upstream = await startFakeUpstreamServer()
 const model = {
   baseUrl: `${upstream.baseUrl}/v1`,
-  key: ['stand', 'in', 'key'].join('-'),
+  key: madeUpKey(),
   replyPrefix: upstream.state.replyPrefix,
-  requestCount: () => upstream.state.requests.length
+  requestCount: () => upstream.state.requests.length,
+  /** Requests that came with exactly the saved key, and those with another one. */
+  keyCount: () => upstream.state.requests.filter(cameWithKey).length,
+  wrongKeyCount: () => upstream.state.requests.filter((request) => !cameWithKey(request)).length
+}
+function cameWithKey(request) {
+  return request.authHeaderHash === bearerHash(model.key)
 }
 
 let runs = 0
-function start(exePath, appArguments = []) {
+/** Every start has its own port, pictures and log. */
+function nextStart() {
   runs += 1
   const name = `start-${runs}`
-  return startPelago({
-    exePath,
-    appArguments,
-    port: 9333 + runs,
-    shotsDir: path.join(out, name),
-    logFile: path.join(out, `${name}.log`)
-  })
+  return { port: 9333 + runs, shotsDir: path.join(out, name), logFile: path.join(out, `${name}.log`) }
+}
+const start = (exePath, appArguments = []) => startPelago({ exePath, appArguments, ...nextStart() })
+
+/** A start that is not waited for, because it does something else before it shows a window. */
+function launch(exePath, extraEnv) {
+  const next = nextStart()
+  return { ...next, pid: launchPelago({ exePath, extraEnv, ...next }) }
+}
+const attach = ({ port, shotsDir }) => appAt({ port, shotsDir })
+
+let former = values['former-setup'] ? path.resolve(values['former-setup']) : null
+function formerSetup() {
+  former ??= resolveInstaller({ releaseTag: values['from-release'], assetPattern: '*windows-setup.exe' })
+  return former
 }
 
 /** What Windows shows of the installed app: its shortcuts and its line in "Installed apps". */
@@ -155,7 +174,10 @@ const scenarios = {
     out,
     start,
     removePelago: removeAndCheck
-  })
+  }),
+  ...dataMoveScenarios({ setup, formerSetup, model, out, start, launch, attach, removePelago: removeAndCheck }),
+  'move-data-other-user': () =>
+    runAsOtherUser({ scenario: 'move-data', setup, formerSetup: formerSetup(), out })
 }
 
 try {

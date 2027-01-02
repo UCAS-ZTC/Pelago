@@ -6,6 +6,7 @@ import type { DataMoveWindow } from './data-move-window'
 
 export const PELAGO_DATA_MOVE_ANY_START_ENV = 'PELAGO_DATA_MOVE_ANY_START'
 const LOG_ENV = 'PELAGO_DATA_MOVE_LOG'
+const STOP_AT_ENV = 'PELAGO_DATA_MOVE_STOP_AT'
 
 /** `1` lets a build that is not installed, or one with its own profile folder, go through the move. */
 export const isAnyStart = (env: NodeJS.ProcessEnv = process.env): boolean =>
@@ -14,6 +15,10 @@ export const isAnyStart = (env: NodeJS.ProcessEnv = process.env): boolean =>
 /** `auto` does the same without a window, also for a start in the background. */
 export const isWithoutWindow = (env: NodeJS.ProcessEnv = process.env): boolean =>
   env[PELAGO_DATA_MOVE_ANY_START_ENV] === 'auto'
+
+/** Ends the process hard at this point, as a power cut would. Only without a window, so never for an owner. */
+export const pointToStopAt = (env: NodeJS.ProcessEnv = process.env): string | null =>
+  (isWithoutWindow(env) && env[STOP_AT_ENV]) || null
 
 export function dataMoveWithoutWindow(
   log: string | undefined = process.env[LOG_ENV]

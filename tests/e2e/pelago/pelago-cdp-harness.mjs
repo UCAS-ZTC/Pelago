@@ -226,7 +226,8 @@ export async function launchPelagoWithCdp({
   }
 }
 
-export async function createCdpSession(wsUrl) {
+/** `enable`: a browser's own address knows no pages, so it is asked with an empty list. */
+export async function createCdpSession(wsUrl, { enable = ['Runtime', 'Page'] } = {}) {
   const ws = new WebSocket(wsUrl)
   await new Promise((resolve, reject) => {
     ws.addEventListener('open', () => resolve(undefined), { once: true })
@@ -288,8 +289,9 @@ export async function createCdpSession(wsUrl) {
         reject(err instanceof Error ? err : new Error(String(err)))
       }
     })
-  await send('Runtime.enable')
-  await send('Page.enable')
+  for (const domain of enable) {
+    await send(`${domain}.enable`)
+  }
   return {
     send,
     errors,

@@ -113,8 +113,8 @@ export async function attachToPelago({ port, shotsDir, timeoutMs = 60_000 }) {
   }
 }
 
-/** Starts the installed app the way a shortcut does, with only a debugging port added. */
-export async function startPelago({ exePath, port, shotsDir, logFile, appArguments = [] }) {
+/** Starts the installed app the way a shortcut does, with only a debugging port added. Not waited for. */
+export function launchPelago({ exePath, port, logFile, appArguments = [], extraEnv = {} }) {
   const env = Object.fromEntries(
     // The test job's own settings must not change how the app starts.
     Object.entries(process.env).filter(([name]) => !/^(ORCA_|PELAGO_|ZTC_|ELECTRON_|NODE_OPTIONS)/.test(name))
@@ -122,13 +122,26 @@ export async function startPelago({ exePath, port, shotsDir, logFile, appArgumen
   const child = spawn(
     exePath,
     [`--remote-debugging-port=${port}`, '--enable-logging=file', `--log-file=${logFile}`, ...appArguments],
-    { cwd: path.dirname(exePath), env, detached: true, stdio: 'ignore' }
+    { cwd: path.dirname(exePath), env: { ...env, ...extraEnv }, detached: true, stdio: 'ignore' }
   )
   child.unref()
-  const app = await attachToPelago({ port, shotsDir, timeoutMs: 120_000 })
+  return child.pid
+}
+
+/** Starts the app and waits for its window. */
+export async function startPelago({ port, shotsDir, ...start }) {
+  const startedPid = launchPelago({ port, ...start })
+  return appAt({ port, shotsDir, startedPid })
+}
+
+/** The running app behind `port`, with the way to quit it. */
+export async function appAt({ port, shotsDir, startedPid = null, timeoutMs = 120_000 }) {
+  const app = await attachToPelago({ port, shotsDir, timeoutMs })
+  // An app that started itself anew is no longer the process that was started here.
+  const pid = (await mainProcessId(port)) ?? startedPid
   return {
     ...app,
-    pid: child.pid,
+    pid,
     /** Quits as the menu does, so that everything is saved, and waits until the app is gone. */
     async quit() {
       const { webSocketDebuggerUrl } = await getJson(port, 'version')
@@ -139,7 +152,7 @@ export async function startPelago({ exePath, port, shotsDir, logFile, appArgumen
       })
       browser.send(JSON.stringify({ id: 1, method: 'Browser.close' }))
       const deadline = Date.now() + 40_000
-      while (isRunning(child.pid)) {
+      while (isRunning(pid)) {
         if (Date.now() > deadline) {
           throw new Error('The app did not quit within 40 seconds.')
         }
@@ -149,7 +162,20 @@ export async function startPelago({ exePath, port, shotsDir, logFile, appArgumen
   }
 }
 
-function isRunning(pid) {
+async function mainProcessId(port) {
+  const { webSocketDebuggerUrl } = await getJson(port, 'version')
+  const browser = await createCdpSession(webSocketDebuggerUrl, { enable: [] })
+  try {
+    const { processInfo } = await browser.send('SystemInfo.getProcessInfo')
+    return processInfo.find((entry) => entry.type === 'browser')?.id ?? null
+  } catch {
+    return null
+  } finally {
+    browser.close()
+  }
+}
+
+export function isRunning(pid) {
   try {
     process.kill(pid, 0)
     return true
