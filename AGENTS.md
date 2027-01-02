@@ -11,7 +11,12 @@ Before modifying hardened subsystems — packaging & `orcad-template`, Model Rou
 - **Product name**: `Pelago`.
 - **Model gateway / routing subsystem name**: `模型路由中心` (ZH) / `Model Routing Center` (EN).
 - **NEVER** emit legacy or forbidden terms (`Magpie`, `Model Fabric`, `模型织网`, `模型织物`, `模型織網`, `模型織物`, or user-facing `Orca` brand prose) in UI copy, CLI help/output, dialogs, error envelopes, or locale catalogs.
-- **Preserve upgrade & technical identifiers**: Do NOT rename protected technical identifiers (`appId: com.stablyai.orca`, `win.executableName: Orca`, `orcad`, `.orca`, `orca.yaml`, `pelago.modelFabric.*` RPC prefixes, or unset `extraMetadata.productName` on Windows).
+- **Preserve upgrade & technical identifiers**: Do NOT rename protected technical identifiers (`appId: com.stablyai.orca`, `win.executableName: Orca`, `orcad`, `orca.yaml`, `pelago.modelFabric.*` RPC prefixes, or unset `extraMetadata.productName` on Windows).
+- **User data folders**: on Windows user data lives in `~/.pelago` and `%APPDATA%\Pelago` as soon as the mark `pelago-home.json` is there, and in `~/.orca` and `%APPDATA%\Orca` before that. Linux, macOS, WSL and remote hosts keep the old names.
+  - Only `src/shared/app-lifecycle/pelago-data-places.ts`, `src/main/data-places/` and `src/main/data-move/` know the names. Everything else asks `pelagoHomeFolder()` / `pelagoUserDataFolder()`; **NEVER** join a folder name by hand.
+  - Security rules that **close** the data folder take both names at all times; rules that **open** something (own home, shared folders) take only the name in force.
+  - A missing or unreadable mark **MUST** stop the start. **NEVER** fall back to the old folders, never write to them after a move, and never show an empty company while old data is there.
+  - Keep `old-data-name-count`, `guards-with-both-names` and `every-store-in-one-pair` in `src/main/data-places/` passing; the count may only fall.
 - Keep `src/shared/i18n/pelago-brand-boundary-guard.test.ts` passing with zero violations.
 
 ## 2. Zero-Trust Security Fences

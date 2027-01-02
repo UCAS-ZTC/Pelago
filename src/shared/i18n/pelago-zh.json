@@ -8149,6 +8149,7 @@
         "overviewSoul": "公司约定",
         "overviewSkills": "共享技能",
         "storagePath": "本地目录",
+        "openFolderFailed": "无法打开文件夹。",
         "charsShort": "{{count}} 字"
       },
       "tabVault": "工具和密钥",

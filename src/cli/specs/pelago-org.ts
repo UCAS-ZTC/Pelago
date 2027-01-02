@@ -6,20 +6,20 @@ import { PELAGO_ORG_QUESTION_SPECS } from './pelago-org-questions'
 export const PELAGO_ORG_COMMAND_SPECS: CommandSpec[] = [
   {
     path: ['bot', 'shared-soul', 'get'],
-    summary: 'Read global shared instructions (~/.orca/bots/_shared/SOUL.md)',
+    summary: 'Read global shared instructions (bots/_shared/SOUL.md)',
     usage: 'pelago bot shared-soul get [--json]',
     allowedFlags: [...GLOBAL_FLAGS]
   },
   {
     path: ['bot', 'shared-soul', 'set'],
-    summary: 'Update or append to global shared instructions (~/.orca/bots/_shared/SOUL.md)',
+    summary: 'Update or append to global shared instructions (bots/_shared/SOUL.md)',
     usage:
       'pelago bot shared-soul set (--text <md> | --text-file <path> | --append <md>) [--reason <why>] [--json]',
     allowedFlags: [...GLOBAL_FLAGS, 'text', 'text-file', 'append', 'reason']
   },
   {
     path: ['bot', 'shared-defaults', 'get'],
-    summary: 'Read global new-bot default settings (~/.orca/bots/_shared/defaults.json)',
+    summary: 'Read global new-bot default settings (bots/_shared/defaults.json)',
     usage: 'pelago bot shared-defaults get [--json]',
     allowedFlags: [...GLOBAL_FLAGS]
   },
@@ -124,7 +124,7 @@ export const PELAGO_ORG_COMMAND_SPECS: CommandSpec[] = [
   },
   {
     path: ['bot', 'dept', 'memory-get'],
-    summary: 'Read a department shared MEMORY.md (~/.orca/bots/_departments/<deptId>/MEMORY.md)',
+    summary: 'Read a department shared MEMORY.md (bots/_departments/<deptId>/MEMORY.md)',
     usage: 'pelago bot dept memory-get --dept <name|id> [--json]',
     allowedFlags: [...GLOBAL_FLAGS, 'dept']
   },

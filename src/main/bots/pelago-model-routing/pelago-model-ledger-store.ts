@@ -1,5 +1,5 @@
 // Dedicated WAL SQLite ledger for Tier 3 handoff checkpoints & persistent FinOps model usage events.
-// Stored at `~/.orca/bots/_shared/pelago-model-ledger.sqlite` so upstream journal schemas stay untouched.
+// Stored at `~/.pelago/bots/_shared/pelago-model-ledger.sqlite` so upstream journal schemas stay untouched.
 import type {
   PelagoHandoffCheckpointSummary,
   PelagoModelDailySpendBucket,

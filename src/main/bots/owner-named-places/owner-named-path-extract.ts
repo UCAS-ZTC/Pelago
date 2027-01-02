@@ -1,6 +1,7 @@
 // Extracts and filesystem-verifies owner-named absolute paths from chat text (excluding third-party quotes).
 import { stat } from 'node:fs/promises'
 import { resolve } from 'node:path'
+import { toCurrentPelagoPath } from '../../data-places/data-places-in-force'
 import { realpathAcrossWslDriveMount, windowsFsPath } from '../../wsl/filesystem/wsl-unc-drive-fs-path'
 import {
   isForbiddenOwnerNamedPath,
@@ -78,7 +79,8 @@ export function extractRawPathCandidates(text: string): RawPathCandidate[] {
   }
   const out: RawPathCandidate[] = []
   const seen = new Set<string>()
-  const add = (raw: string, quoted: boolean): void => {
+  const add = (written: string, quoted: boolean): void => {
+    const raw = toCurrentPelagoPath(written)
     if (out.length >= MAX_RAW_PATH_CANDIDATES || raw.length > MAX_RAW_PATH_CHARS) {
       return
     }

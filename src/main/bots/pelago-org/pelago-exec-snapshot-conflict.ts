@@ -1,5 +1,6 @@
 // Rollback conflict inspection (bounded scrubbed diff) and target path validation.
 import { relative, resolve } from 'node:path'
+import { atCurrentPlace } from './pelago-employee-file-undo-types'
 import type {
   PelagoAuditRollbackPreview,
   PelagoExecFileAfterSnapshot,
@@ -72,7 +73,7 @@ export async function validateFileRollbackContext(
   if (rawBefore.kind !== 'exec_file_before' || typeof rawBefore.path !== 'string') {
     throw new InvalidArgumentError('Audit entry is missing a valid pre-mutation file snapshot.')
   }
-  const before = rawBefore as unknown as PelagoExecFileBeforeSnapshot
+  const before = atCurrentPlace(rawBefore) as unknown as PelagoExecFileBeforeSnapshot
   if (before.irreversible === true) {
     const reason = before.snapshotOmittedReason
     throw new InvalidArgumentError(
@@ -85,7 +86,7 @@ export async function validateFileRollbackContext(
       'Audit entry is missing post-mutation metadata for conflict verification.'
     )
   }
-  const after = rawAfter as unknown as PelagoExecFileAfterSnapshot
+  const after = atCurrentPlace(rawAfter) as unknown as PelagoExecFileAfterSnapshot
 
   const rawTarget = resolve(windowsFsPath(before.path))
   const authorizedRoots = await collectAuthorizedRollbackRoots(runtime, before, actorBotId)

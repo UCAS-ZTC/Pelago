@@ -22,7 +22,7 @@ export type ClaudeThemeOwnership = {
 
 type OwnershipByConfigDir = Map<string, ClaudeThemeOwnership>
 
-// Why under ~/.orca, not userData: every Orca build on this machine must agree on what it replaced.
+// Why under ~/.pelago, not userData: every Orca build on this machine must agree on what it replaced.
 function ownershipPath(): string {
   return join(pelagoHomeFolder(), 'claude-theme-sync.json')
 }

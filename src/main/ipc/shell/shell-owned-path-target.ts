@@ -1,5 +1,6 @@
 import { isAbsolute, normalize, win32 } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { toCurrentPelagoPath } from '../../data-places/data-places-in-force'
 import { parseRoutableExecutionHostId } from '../../../shared/execution-host/execution-host'
 import { statWithoutArchiveLock } from '../../filesystem/asar-transparent-fs'
 import type { ShellOpenLocalPathFailureReason } from '../../../shared/shell/opening/shell-open-types'
@@ -7,7 +8,7 @@ import { resolveWindowsPathAccess } from '../../windows/windows-path-access-host
 
 export async function pathExists(pathValue: string): Promise<boolean> {
   try {
-    await statWithoutArchiveLock(pathValue)
+    await statWithoutArchiveLock(toCurrentPelagoPath(pathValue))
     return true
   } catch {
     return false
@@ -28,7 +29,7 @@ export async function validateLocalPathTarget(
   if (!options?.allowUnc && UNC_OR_DEVICE_PATH_RE.test(pathValue)) {
     return { ok: false, reason: 'not-absolute' }
   }
-  const normalizedPath = pathApi.normalize(pathValue)
+  const normalizedPath = pathApi.normalize(toCurrentPelagoPath(pathValue))
   if (!pathApi.isAbsolute(normalizedPath)) {
     return { ok: false, reason: 'not-absolute' }
   }

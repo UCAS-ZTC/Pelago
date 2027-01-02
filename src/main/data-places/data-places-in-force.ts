@@ -10,6 +10,7 @@ import {
   PELAGO_USER_DATA_DIR_NAMES,
   currentPelagoPath,
   currentPelagoPathsInText,
+  oldPelagoPathsInText,
   parsePelagoHomeMark,
   type PelagoDataPair,
   type PelagoDataPlaces
@@ -201,6 +202,9 @@ export const toCurrentPelagoPath = (path: string): string =>
 
 export const toCurrentPelagoPathsInText = (text: string): string =>
   currentPelagoPathsInText(text, pelagoDataPlaces())
+
+export const oldPelagoPathsIn = (text: string): { old: string; current: string }[] =>
+  oldPelagoPathsInText(text, pelagoDataPlaces())
 
 /** For tests on other systems than Windows. Null goes back to reading the disk. */
 export function installPelagoDataPlacesForTests(decision: PelagoDataPlacesDecision | null): void {

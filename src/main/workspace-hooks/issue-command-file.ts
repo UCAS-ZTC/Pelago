@@ -1,7 +1,10 @@
-// .orca/issue-command is local; orca.yaml supplies the tracked project default.
+// `issue-command` in the project's Pelago folder is local; orca.yaml supplies the tracked project default.
 import { readFileSync, existsSync, mkdirSync, writeFileSync, rmSync } from 'node:fs'
 import { lstat, realpath } from 'node:fs/promises'
-import { isAbsolute, join, relative, sep } from 'node:path'
+import { basename, dirname, isAbsolute, join, relative, sep } from 'node:path'
+import { REMOTE_HOST_DATA_DIR_NAME } from '../../shared/app-lifecycle/pelago-data-places'
+import { projectDataDirName, projectDataDirNames } from '../data-places/inner-data-dirs'
+import { pelagoHomeDirName } from '../data-places/data-places-in-force'
 import { loadHooks } from './hooks'
 import { gitExecFileAsync } from '../git/command-runner/git-exec-file'
 import {
@@ -17,12 +20,22 @@ import {
 
 type IssueCommandGitOptions = GitRuntimeOptions | (() => GitRuntimeOptions)
 
-const ORCA_DIR = '.orca'
 const ISSUE_COMMAND_FILENAME = 'issue-command'
 
+/** Where the command of a repo lies that is not read here; the name of the folder is that of its host. */
+export const REMOTE_ISSUE_COMMAND_PATH = `${REMOTE_HOST_DATA_DIR_NAME}/${ISSUE_COMMAND_FILENAME}`
+
+/** The file that counts: the one under the name in force, else one from before a move. */
 export function getIssueCommandFilePath(repoPath: string): string {
-  return join(repoPath, ORCA_DIR, ISSUE_COMMAND_FILENAME)
+  return join(
+    repoPath,
+    projectDataDirName(repoPath, ISSUE_COMMAND_FILENAME),
+    ISSUE_COMMAND_FILENAME
+  )
 }
+
+/** The folder of the command that was read, so that its trust is judged on the same file. */
+const folderNameOf = (filePath: string): string => basename(dirname(filePath))
 
 export function getSharedIssueCommand(repoPath: string): string | null {
   return loadHooks(repoPath)?.issueCommand?.trim() || null
@@ -51,22 +64,19 @@ async function isContainedWithinRepo(repoPath: string, targetPath: string): Prom
   }
 }
 
-async function hasIssueCommandSymlink(repoPath: string): Promise<boolean> {
+async function hasIssueCommandSymlink(filePath: string): Promise<boolean> {
   try {
-    const [dirStat, fileStat] = await Promise.all([
-      lstat(join(repoPath, ORCA_DIR)),
-      lstat(getIssueCommandFilePath(repoPath))
-    ])
+    const [dirStat, fileStat] = await Promise.all([lstat(dirname(filePath)), lstat(filePath)])
     return dirStat.isSymbolicLink() || fileStat.isSymbolicLink()
   } catch {
     return true
   }
 }
 
-/** A submodule or nested repo at .orca commits the file in an index the outer ls-files never lists. */
-async function isOrcaDirNestedRepo(repoPath: string): Promise<boolean> {
+/** A submodule or nested repo at this folder commits the file in an index the outer ls-files never lists. */
+async function isOrcaDirNestedRepo(filePath: string): Promise<boolean> {
   try {
-    await lstat(join(repoPath, ORCA_DIR, '.git'))
+    await lstat(join(dirname(filePath), '.git'))
     return true
   } catch (error) {
     return !(error instanceof Error && 'code' in error && error.code === 'ENOENT')
@@ -116,7 +126,7 @@ export async function readIssueCommandUnlessWslStopped(
         if (
           result.source === 'local' &&
           options.wakeWslDistro &&
-          (await isIssueCommandUntracked(repoPath, options.gitOptions))
+          (await isIssueCommandUntracked(repoPath, result.localFilePath, options.gitOptions))
         ) {
           return { ...result, localUntracked: true as const }
         }
@@ -174,21 +184,25 @@ export async function writeIssueCommand(
   content: string,
   options: IssueCommandGitOptions = {}
 ): Promise<void> {
-  const filePath = getIssueCommandFilePath(repoPath)
+  const dirName = pelagoHomeDirName()
+  const filePath = join(repoPath, dirName, ISSUE_COMMAND_FILENAME)
   const trimmed = content.trim()
 
   try {
     if (!trimmed) {
-      rmSync(filePath, { force: true })
+      // One under the old name would count again as soon as the newer is gone.
+      for (const name of projectDataDirNames()) {
+        rmSync(join(repoPath, name, ISSUE_COMMAND_FILENAME), { force: true })
+      }
       return
     }
 
-    const orcaDir = join(repoPath, ORCA_DIR)
+    const orcaDir = join(repoPath, dirName)
     if (!existsSync(orcaDir)) {
       mkdirSync(orcaDir, { recursive: true })
     }
-    if (!(await isIssueCommandIgnoredByGit(repoPath, options))) {
-      ensureOrcaDirIgnored(repoPath)
+    if (!(await isIssueCommandIgnoredByGit(repoPath, dirName, options))) {
+      ensureOrcaDirIgnored(repoPath, dirName)
     }
     writeFileSync(filePath, `${trimmed}\n`, 'utf-8')
   } catch (err) {
@@ -199,20 +213,26 @@ export async function writeIssueCommand(
 
 async function isIssueCommandUntracked(
   repoPath: string,
+  filePath: string,
   options: IssueCommandGitOptions = {}
 ): Promise<boolean> {
-  // Never auto-trust a symlinked .orca dir or issue-command file: a tracked symlink fools git ls-files.
+  // Never auto-trust a symlinked folder or issue-command file: a tracked symlink fools git ls-files.
   if (
-    (await hasIssueCommandSymlink(repoPath)) ||
-    (await isOrcaDirNestedRepo(repoPath)) ||
-    !(await isContainedWithinRepo(repoPath, getIssueCommandFilePath(repoPath)))
+    (await hasIssueCommandSymlink(filePath)) ||
+    (await isOrcaDirNestedRepo(filePath)) ||
+    !(await isContainedWithinRepo(repoPath, filePath))
   ) {
     return false
   }
   try {
     // icase: macOS/Windows check a committed `.Orca/issue-command` out as this very file.
     const { stdout } = await gitExecFileAsync(
-      ['ls-files', '-z', '--', `:(icase,literal)${ORCA_DIR}/${ISSUE_COMMAND_FILENAME}`],
+      [
+        'ls-files',
+        '-z',
+        '--',
+        `:(icase,literal)${folderNameOf(filePath)}/${ISSUE_COMMAND_FILENAME}`
+      ],
       gitOptionsForWorktree(repoPath, typeof options === 'function' ? options() : options)
     )
     return stdout.split('\0').every((trackedPath) => !trackedPath)
@@ -225,10 +245,11 @@ async function isIssueCommandUntracked(
 /** Consult Git before changing shared ignore rules for a private override. */
 async function isIssueCommandIgnoredByGit(
   repoPath: string,
+  dirName: string,
   options: IssueCommandGitOptions = {}
 ): Promise<boolean> {
   try {
-    const issueCommandPath = `${ORCA_DIR}/${ISSUE_COMMAND_FILENAME}`
+    const issueCommandPath = `${dirName}/${ISSUE_COMMAND_FILENAME}`
     const ignored = await checkIgnoredPaths(
       repoPath,
       [issueCommandPath],
@@ -242,20 +263,20 @@ async function isIssueCommandIgnoredByGit(
   }
 }
 
-function ensureOrcaDirIgnored(repoPath: string): void {
+function ensureOrcaDirIgnored(repoPath: string, dirName: string): void {
   const gitignorePath = join(repoPath, '.gitignore')
   try {
     if (existsSync(gitignorePath)) {
       const content = readFileSync(gitignorePath, 'utf-8')
-      if (/^\.orca\/?$/m.test(content)) {
+      if (content.split(/\r?\n/).some((line) => line === dirName || line === `${dirName}/`)) {
         return
       }
       const separator = content.endsWith('\n') ? '' : '\n'
-      writeFileSync(gitignorePath, `${content}${separator}.orca\n`, 'utf-8')
+      writeFileSync(gitignorePath, `${content}${separator}${dirName}\n`, 'utf-8')
     } else {
-      writeFileSync(gitignorePath, '.orca\n', 'utf-8')
+      writeFileSync(gitignorePath, `${dirName}\n`, 'utf-8')
     }
   } catch {
-    console.warn('[hooks] Could not update .gitignore to exclude .orca')
+    console.warn(`[hooks] Could not update .gitignore to exclude ${dirName}`)
   }
 }

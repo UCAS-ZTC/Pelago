@@ -1,10 +1,10 @@
 import { createHash, randomUUID } from 'node:crypto'
 import { rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
+import { projectDataDirNames } from '../data-places/inner-data-dirs'
+import { pelagoHomeDirName } from '../data-places/data-places-in-force'
 import { FOLDER_WORKSPACE_INSTANCE_SEPARATOR } from '../../shared/worktree/id'
 import { windowsFsPath } from '../wsl/filesystem/wsl-unc-drive-fs-path'
-
-const FOLDER_RUNNER_DIR = '.orca'
 
 // One directory per workspace, so removal deletes it without listing its siblings' runners.
 function runnerDirName(worktreeId: string): string {
@@ -27,7 +27,7 @@ export function newFolderSetupRunnerPath(
 ): string {
   return join(
     folderPath,
-    FOLDER_RUNNER_DIR,
+    pelagoHomeDirName(),
     runnerDirName(worktreeId),
     `${randomUUID()}.${extension}`
   )
@@ -45,8 +45,10 @@ export async function removeFolderSetupRunnerFiles(
   folderPath: string,
   worktreeId: string
 ): Promise<void> {
-  const dir = windowsFsPath(join(folderPath, FOLDER_RUNNER_DIR, runnerDirName(worktreeId)))
-  await rm(dir, { recursive: true, force: true }).catch((error: unknown) => {
-    console.warn(`[hooks] could not remove setup runners in ${dir}:`, error)
-  })
+  for (const name of projectDataDirNames()) {
+    const dir = windowsFsPath(join(folderPath, name, runnerDirName(worktreeId)))
+    await rm(dir, { recursive: true, force: true }).catch((error: unknown) => {
+      console.warn(`[hooks] could not remove setup runners in ${dir}:`, error)
+    })
+  }
 }

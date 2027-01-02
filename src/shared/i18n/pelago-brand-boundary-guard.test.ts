@@ -48,7 +48,9 @@ describe('sanitizePelagoUserText brand, terminology, and protected-span contract
       'pelago://pair?code=xyz',
       'https://example.com/Orca/docs',
       '~/.orca/config.json',
+      '~/.pelago/config.json',
       '%APPDATA%\\Orca\\config.json',
+      '%APPDATA%\\Pelago\\config.json',
       'C:\\Users\\dev\\Orca\\app.log',
       '/usr/local/bin/orca',
       '/Users/dev/Orca/data',
@@ -72,7 +74,8 @@ describe('sanitizePelagoUserText brand, terminology, and protected-span contract
       'magpie/copilot/gpt-4o',
       '@Orca',
       'orcad',
-      '.orca'
+      '.orca',
+      '.pelago'
     ]
     const sentence = `Tokens: ${protectedTokens.join(' | ')} -- Orca uses Model Fabric and Magpie.`
     const sanitized = sanitizePelagoUserText(sentence, {

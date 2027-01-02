@@ -249,6 +249,23 @@ export const pelagoPathsInTextToPair = (
 export const currentPelagoPath = (path: string, places: PelagoDataPlaces): string =>
   places.pair === 'old' ? path : pelagoPathInPair(path, 'new', places)
 
+/** The old paths a text names, each with its present name; empty while the old pair is in force. */
+export function oldPelagoPathsInText(
+  text: string,
+  places: PelagoDataPlaces
+): { old: string; current: string }[] {
+  const found = new Map<string, string>()
+  if (places.pair === 'new') {
+    for (const [old] of text.matchAll(patternFor(places, false))) {
+      const current = pelagoPathInPair(old, 'new', places)
+      if (current !== old) {
+        found.set(old, current)
+      }
+    }
+  }
+  return [...found].map(([old, current]) => ({ old, current }))
+}
+
 /** The same for all paths inside a text. */
 export const currentPelagoPathsInText = (text: string, places: PelagoDataPlaces): string =>
   places.pair === 'old' ? text : pelagoPathsInTextToPair(text, 'new', places)

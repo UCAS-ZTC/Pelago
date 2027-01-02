@@ -1,4 +1,4 @@
-// Inline topic file viewer/creator/editor/deleter for ~/.orca/bots/_shared/memory/<topic>.md with encrypted drafts & CAS.
+// Inline topic file viewer/creator/editor/deleter for ~/.pelago/bots/_shared/memory/<topic>.md with encrypted drafts & CAS.
 import React, { useRef } from 'react'
 import { FileText, Loader2, Plus, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'

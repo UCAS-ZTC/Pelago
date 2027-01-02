@@ -49,9 +49,10 @@ export type FakeSheetDetail = FakeSheet & {
 
 export type EngineBench = Awaited<ReturnType<typeof createEngineBench>>
 
-export async function createEngineBench() {
+/** `dataDirName` is for tests with the new folder in force. */
+export async function createEngineBench(dataDirName = '.orca') {
   const root = await realpath(await mkdtemp(join(tmpdir(), 'pelago-engines-')))
-  const home = join(root, '.orca', 'bots', 'bot-1')
+  const home = join(root, dataDirName, 'bots', 'bot-1')
   const project = join(root, 'project')
   const scratchDir = join(root, '.gemini', 'antigravity-cli', 'brain', 'agy-1', 'scratch')
   const stepsDir = join(root, '.gemini', 'antigravity-cli', 'brain', 'agy-1', '.system_generated', 'steps')
@@ -60,7 +61,7 @@ export async function createEngineBench() {
   await mkdir(scratchDir, { recursive: true })
   await mkdir(stepsDir, { recursive: true })
   /** The folder Pelago gives every chat, inside its own data folder. */
-  const chatScratchDir = nativeChatScratchFolderFor(join(root, '.orca'), 'chat-1')
+  const chatScratchDir = nativeChatScratchFolderFor(join(root, dataDirName), 'chat-1')
   await mkdir(chatScratchDir, { recursive: true })
   for (const name of ['notes.md', 'draft.md', 'SOUL.md', 'MEMORY.md', '.env', 'memory/a.md']) {
     await writeFile(join(home, name), `text of ${name}`)

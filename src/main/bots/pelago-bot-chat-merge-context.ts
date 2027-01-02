@@ -1,5 +1,5 @@
 // One-click legacy bot chat context rescue: validates ownership & `/clear` lineage, extracts a
-// redacted excerpt, enqueues it in `<botHome>/.orca/pelago-rescued-context.json`, and posts a notice.
+// redacted excerpt, enqueues it in `<botHome>/.pelago/pelago-rescued-context.json`, and posts a notice.
 import { randomUUID } from 'node:crypto'
 import { isOrcaSessionId } from '../../shared/agent-session/identity/orca-session-address'
 import { AGENT_JOURNAL_THREAD_SCOPE } from '../../shared/agent-session/journal/agent-session-journal-types'

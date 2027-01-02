@@ -2,6 +2,7 @@ import { existsSync, readFileSync, unlinkSync } from 'node:fs'
 import type { SFTPWrapper } from 'ssh2'
 
 // Muse allowlists hook environment variables; persist Orca coordinates to preserve attribution.
+import { toCurrentPelagoPath } from '../data-places/data-places-in-force'
 import { REMOTE_HOST_DATA_DIR_NAME } from '../../shared/app-lifecycle/pelago-data-places'
 import type {
   AgentHookInstallState,
@@ -194,9 +195,10 @@ export class MuseHookService {
         detail: 'Could not read Muse settings.json'
       }
     }
+    // Ours from before a move; anybody else's pointer comes back unchanged.
     const existingPointer =
       typeof source.config.managed_hooks_path === 'string'
-        ? source.config.managed_hooks_path
+        ? toCurrentPelagoPath(source.config.managed_hooks_path)
         : undefined
     if (existingPointer !== undefined && existingPointer !== managedHooksPath) {
       return {
@@ -297,7 +299,10 @@ export class MuseHookService {
       }
     }
     // Builds before the env-var cleanup dropped only the pointer; finish those too.
-    const pointer = source.config.managed_hooks_path
+    const pointer =
+      typeof source.config.managed_hooks_path === 'string'
+        ? toCurrentPelagoPath(source.config.managed_hooks_path)
+        : undefined
     if (pointer === managedHooksPath || (pointer === undefined && hasOrcaEnvVars(source.config))) {
       const nextText = serializeMuseSettings(source.text, undefined)
       if (source.text !== nextText) {

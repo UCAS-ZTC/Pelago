@@ -1,4 +1,8 @@
 import {
+  REMOTE_HOST_DATA_DIR_NAME,
+  isPelagoDataDirName
+} from '../../../../shared/app-lifecycle/pelago-data-places'
+import {
   botFailure,
   botFailureText,
   readBotFailure,
@@ -32,9 +36,25 @@ export function botAgentLabel(agent: TerminalAgent): string {
 
 const IS_WINDOWS = navigator.userAgent.includes('Windows')
 
+/** The data folder of this computer, told by any home that is loaded; before one is, nobody knows it here. */
+function loadedDataDirName(): string | null {
+  for (const { folderPath } of useAppStore.getState().folderWorkspaces) {
+    const parts = folderPath.split(/[\\/]/)
+    const name = parts[parts.lastIndexOf('bots') - 1]
+    if (name && isPelagoDataDirName(name)) {
+      return name
+    }
+  }
+  return null
+}
+
 /** A bot's home, shown from the user's home rather than as a full path. */
 export function botFolderDisplay(folder: string, windows = IS_WINDOWS): string {
-  return windows ? `%USERPROFILE%\\.orca\\bots\\${folder}` : `~/.orca/bots/${folder}`
+  const dataDir = windows ? loadedDataDirName() : REMOTE_HOST_DATA_DIR_NAME
+  if (dataDir === null) {
+    return `bots\\${folder}`
+  }
+  return windows ? `%USERPROFILE%\\${dataDir}\\bots\\${folder}` : `~/${dataDir}/bots/${folder}`
 }
 
 /** A bot chat its agent refused, as native chat words it. Its host calls itself this computer, so

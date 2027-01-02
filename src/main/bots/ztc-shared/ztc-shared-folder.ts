@@ -1,4 +1,4 @@
-// Path helpers and idempotent folder initialization for ~/.orca/bots/_shared.
+// Path helpers and idempotent folder initialization for ~/.pelago/bots/_shared.
 import { join } from 'node:path'
 import {
   buildLocalizedSharedMemorySeed,
@@ -17,7 +17,7 @@ export function ztcSharedSkillsFolder(botsRoot: string = botsRootFolder()): stri
   return join(ztcSharedBotsFolder(botsRoot), 'skills')
 }
 
-/** Idempotently initializes ~/.orca/bots/_shared without overwriting user-edited files. */
+/** Idempotently initializes ~/.pelago/bots/_shared without overwriting user-edited files. */
 export async function ensureZtcSharedBotFolder(
   fs: Pick<BotHomeFilesystem, 'makeDirectory' | 'writeText'> = localBotHomeFilesystem,
   botsRoot: string = botsRootFolder(),

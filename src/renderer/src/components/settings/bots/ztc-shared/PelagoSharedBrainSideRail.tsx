@@ -346,6 +346,7 @@ export function PelagoSharedBrainSideRail({
           soulChars={soulChars}
           sharedSkillCount={sharedSkillCount}
           folder={folder}
+          isLocalHost={targetEnvId === null && hostId === LOCAL_EXECUTION_HOST_ID}
           onSelectTab={onSelectTab}
         />
       </div>

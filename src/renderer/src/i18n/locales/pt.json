@@ -6146,7 +6146,7 @@
         },
         "repository": {
           "search": {
-            "bc7e504b8e": ".orca/issue-command",
+            "bc7e504b8e": "issue-command",
             "603c68b68c": "orca.yaml",
             "9dc60d7f6d": "github",
             "ec70364df2": "fluxo de trabalho",
@@ -9581,7 +9581,7 @@
           "25b0004fbf": "Terminal ativo",
           "781cb74d22": "Executado a partir de painéis de terminal.",
           "cb02e00202": "Terminal",
-          "d8c988dab4": "~/.orca/keybindings.json",
+          "d8c988dab4": "keybindings.json",
           "shortcutUnavailable": "O atalho não está mais disponível.",
           "9a3a3ca03d": "Atalhos de Teclado"
         },
@@ -10039,7 +10039,7 @@
           "2b077b5544": "Prompt copiado."
         },
         "OpenAiTranscriptionKeyDialog": {
-          "d246b2bdb3": "As chaves do runtime local são armazenadas em ~/.orca usando armazenamento criptografado do Electron quando disponível.",
+          "d246b2bdb3": "As chaves são salvas neste computador, criptografadas quando o sistema permite.",
           "c3380e4ca5": "sk-...",
           "2f797018f0": "Chave de API configurada",
           "07ed3e512e": "O áudio é enviado à OpenAI somente quando um modelo de voz da OpenAI é selecionado.",
@@ -10219,7 +10219,7 @@
           "3c4d5e6f7a": "Substitui o padrão do cliente",
           "4d5e6f7a8b": "Herda o padrão do cliente",
           "5e6f7a8b9c": "Redefinir",
-          "6f7a8b9cad": "Use um caminho relativo (ex.: .orca/worktrees) para um local por projeto, ou um caminho absoluto para uma pasta compartilhada única."
+          "6f7a8b9cad": "Use um caminho relativo (ex.: .worktrees) para um local por projeto, ou um caminho absoluto para uma pasta compartilhada única."
         },
         "agent-awake-copy": {
           "modeTitle": "Manter o computador ativo",

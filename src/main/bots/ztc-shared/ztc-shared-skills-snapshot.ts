@@ -1,4 +1,4 @@
-// Safe zero-symlink export & import of `~/.orca/bots/_shared/skills/*` text files for `.pelago.json` v2 snapshots.
+// Safe zero-symlink export & import of `~/.pelago/bots/_shared/skills/*` text files for `.pelago.json` v2 snapshots.
 import { randomBytes } from 'node:crypto'
 import { lstat, mkdir, readdir, readFile, realpath, rename, unlink, writeFile } from 'node:fs/promises'
 import { basename, dirname, join, resolve, sep } from 'node:path'
@@ -81,7 +81,7 @@ async function walkSkillFiles(
   }
 }
 
-/** Reads UTF-8 text files under `~/.orca/bots/_shared/skills/<skillName>/...` without following symlinks. */
+/** Reads UTF-8 text files under `~/.pelago/bots/_shared/skills/<skillName>/...` without following symlinks. */
 export async function exportZtcSharedSkillFiles(botsRoot: string = botsRootFolder()): Promise<{
   files: PelagoSnapshotSharedSkillFile[]
   truncatedCount: number
@@ -126,7 +126,7 @@ async function writeSkillFileAtomic(targetPath: string, content: string): Promis
   }
 }
 
-/** Writes snapshot shared skill text files into `~/.orca/bots/_shared/skills` with strict symlink/path confinement. */
+/** Writes snapshot shared skill text files into `~/.pelago/bots/_shared/skills` with strict symlink/path confinement. */
 export async function importZtcSharedSkillFiles(
   mode: PelagoSnapshotImportMode,
   files: readonly PelagoSnapshotSharedSkillFile[],
