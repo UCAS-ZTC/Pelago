@@ -13,8 +13,14 @@ import { matterHintText, mattersSpokenOf } from './chat-matter-hint'
 import { chatTurns, messageText, type ChatRecordItem, type ChatTurn } from './chat-turns'
 
 const ROOM_WITHOUT_A_LIMIT = 60_000
-// Always the widest, whatever the model: the moments of folding must not move when the model changes.
-const CAPS = { msgCap: PER_MESSAGE_REPLAY_BYTES, toolCap: PER_TOOL_REPLAY_BYTES, toolArgsCap: MAX_TOOL_ARGS_JSON_BYTES }
+// Always the widest, whatever the model: the moments of folding must not move when the model changes. Read when needed,
+// not when this file loads: it lies on a ring of imports, where the numbers can still be missing, and then nothing
+// would ever be folded.
+const widestCaps = () => ({
+  msgCap: PER_MESSAGE_REPLAY_BYTES,
+  toolCap: PER_TOOL_REPLAY_BYTES,
+  toolArgsCap: MAX_TOOL_ARGS_JSON_BYTES
+})
 
 type ReplayLimits = { maxTokens?: number; maxBytes?: number }
 
@@ -41,7 +47,7 @@ export function foldReplayedItems<T extends ChatRecordItem>(
 ): FoldedReplay<T> {
   const turns = chatTurns(items, options.turnsBefore)
   const tokensOf = (turn: ChatTurn): number =>
-    buildReplayUnitsFromJournalItems(turn.items, CAPS).units.reduce((sum, { tokens }) => sum + tokens, 0)
+    buildReplayUnitsFromJournalItems(turn.items, widestCaps()).units.reduce((sum, { tokens }) => sum + tokens, 0)
   const fold = foldChat({ turns, tokensOf, room: options.maxTokens ?? ROOM_WITHOUT_A_LIMIT, now: options.now, startsAfresh: options.startsAfresh })
   if (!fold) {
     return notFolded(items)
