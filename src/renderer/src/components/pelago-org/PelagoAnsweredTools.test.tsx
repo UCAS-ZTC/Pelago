@@ -46,7 +46,7 @@ const row = (over: Partial<PelagoCompanyToolRow>): PelagoCompanyToolRow => ({
   id: 'v_1', kind: 'computer', name: 'Agent box', where: 'agent@203.0.113.7', state: 'trying',
   problem: null, detail: null, checkedAt: null, forWhom: { who: 'everyone' },
   addedBy: { botId: 'bot-7', name: 'Ops Lead' }, addedAt: 2_000, asksFirst: true, lastUse: null,
-  recentUses: 0, proposalId: null, ...over
+  recentUses: 0, proposalId: null, changesToolId: null, registered: 'known', plugin: null, howToUse: null, limited: null, ...over
 })
 const chat = <PelagoChatApprovals sessionId="chat-1" target={{ kind: 'local' }} />
 const changed = (): void => act(() => emitBotsChangedWindowEvent('local', { kinds: ['settings'] }))

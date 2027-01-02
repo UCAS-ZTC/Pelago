@@ -12409,6 +12409,42 @@
       "action": "恢復",
       "busy": "正在恢復其他工作，請稍後再試。",
       "gone": "這項工作已無法恢復。"
+    },
+    "tools": {
+      "scope": {
+        "label": "使用範圍",
+        "everyone": "全部員工",
+        "departments": "指定部門",
+        "employees": "指定員工",
+        "change": "更改",
+        "done": "完成",
+        "search": "依名稱篩選"
+      },
+      "howToUse": "呼叫方式說明",
+      "howToUseHint": "員工使用前會讀到的說明",
+      "change": "修改工具",
+      "connection": "地址和金鑰",
+      "save": "儲存",
+      "fromPlugin": "來自外掛 {{name}}",
+      "notRecorded": "未記錄",
+      "unread": {
+        "services": "工具服務讀取失敗。",
+        "vault": "網路服務和伺服器讀取失敗。",
+        "requests": "員工的登記申請讀取失敗。"
+      },
+      "reading": {
+        "projectPage": "這是專案主頁，不是工具。{{name}} 可以安裝程式並登記。",
+        "projectPageAlone": "這是專案主頁，不是工具。",
+        "onlineService": "這是線上服務 {{name}} 的地址。",
+        "needsAddress": "只有金鑰，沒有地址。請補充它對應的地址。",
+        "sse": "不支援使用 SSE 的工具服務。",
+        "variable": "設定中引用了環境變數（${NAME}），請直接填寫它的值。",
+        "ownSignIn": "不支援自帶登入用戶端的工具服務。",
+        "toml": "不支援 Codex 的 TOML 設定，請貼上 JSON 設定或啟動命令。"
+      },
+      "whichKey": "此地址使用的金鑰",
+      "keyNumber": "金鑰 {{number}}",
+      "skipped": "未新增：{{names}}。"
     }
   },
   "crashReport": {

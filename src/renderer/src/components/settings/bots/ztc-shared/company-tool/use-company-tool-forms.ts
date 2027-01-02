@@ -5,7 +5,14 @@ import type { PelagoCredentialVaultSummary } from '../../../../../../../shared/z
 import type { ToolForm } from './company-tool-form'
 import { readPastedTool, type PastedTool } from './pasted-tool'
 
-const NO_TOOL: PastedTool = { tools: [], secrets: new Map(), hosts: [], textWithCodes: '' }
+const NO_TOOL: PastedTool = {
+  tools: [],
+  secrets: new Map(),
+  hosts: [],
+  textWithCodes: '',
+  why: null,
+  skipped: []
+}
 
 /** Null for an entry that is no server. */
 export function formOfServer(entry: PelagoCredentialVaultSummary): ToolForm | null {

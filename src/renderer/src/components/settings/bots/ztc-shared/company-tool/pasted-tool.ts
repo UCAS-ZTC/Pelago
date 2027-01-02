@@ -6,7 +6,11 @@ import {
   PELAGO_KEPT_SECRET_REFS_IN_TEXT,
   type PelagoCompanyToolDraft
 } from '../../../../../../../shared/ztc-bots/pelago-company-tool'
-import { readToolConfig, type PelagoReadTool } from '../../../../../../../shared/ztc-bots/pelago-tool-reading'
+import {
+  readToolConfig,
+  type PelagoReadTool,
+  type PelagoUnreadReason
+} from '../../../../../../../shared/ztc-bots/pelago-tool-reading'
 
 export type LocalSecrets = ReadonlyMap<string, FoundSecret>
 
@@ -15,6 +19,9 @@ export type PastedTool = {
   secrets: LocalSecrets
   hosts: string[]
   textWithCodes: string
+  why: PelagoUnreadReason | null
+  /** Names in the text that Pelago cannot add. */
+  skipped: readonly string[]
 }
 
 /** `slot` keeps the codes of what was pasted apart from those of what was typed. */
@@ -34,7 +41,9 @@ export function readPastedTool(text: string, platform: NodeJS.Platform): PastedT
     tools: reading.is === 'tools' ? reading.tools : [],
     secrets,
     hosts: found.hosts,
-    textWithCodes
+    textWithCodes,
+    why: reading.why ?? null,
+    skipped: (reading.is === 'tools' && reading.skipped) || []
   }
 }
 

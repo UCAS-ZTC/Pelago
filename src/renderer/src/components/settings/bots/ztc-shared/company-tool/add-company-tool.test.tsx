@@ -187,7 +187,7 @@ describe('what is not recognized', () => {
   it('goes to the assistant of the chief, codes in place of the secret', async () => {
     open()
     paste(`BOXCLOUD_API_KEY=${KEY}`)
-    expect(screen.getByText(/Pelago does not recognize this. Ada can look it up/)).toBeTruthy()
+    expect(screen.getByText('A key without an address. Add the address it is for.')).toBeTruthy()
     press('Leave it to Ada')
     await waitFor(() => expect(onClose).toHaveBeenCalled())
     const [bot, options] = mocks.openHome.mock.calls[0]!
@@ -196,6 +196,27 @@ describe('what is not recognized', () => {
     expect(options.draft).toContain('BOXCLOUD_API_KEY=\u3014Key k0vault0\u3015')
     expect(options.draft).not.toContain(KEY)
     expect(sent('bots.companyTool.save')).toEqual([])
+  })
+
+  it('says that a link to a project is no tool, and that the assistant can install it', () => {
+    open()
+    paste('https://github.com/acme/mcp-server')
+    expect(screen.getByText(/the page of a project, not a tool. Ada can install the program/)).toBeTruthy()
+    expect(screen.queryByRole('group')).toBeNull()
+    paste('Our notes about the trip')
+    expect(screen.getByText(/Pelago does not recognize this. Ada can look it up/)).toBeTruthy()
+  })
+
+  it('lets the owner choose between two keys, without showing them', async () => {
+    open()
+    paste(`https://api.example.com/v1\nApp key: ${KEY}\nApp secret: ${KEY}x`)
+    fireEvent.click(screen.getByRole('radio', { name: 'App secret' }))
+    expect(card('Example').textContent).not.toContain(KEY)
+    press('Save and try once')
+    await savedDraft()
+    expect(sent('bots.vault.keepSecrets')).toEqual([
+      expect.objectContaining({ secrets: [{ kind: 'key', value: `${KEY}x` }] })
+    ])
   })
 
   it('stays open with the text when the secret cannot be kept', async () => {

@@ -519,7 +519,7 @@ describe('PelagoNeedsYouInbox post-restart self-check integration', () => {
         category: 'company_tool',
         kind: 'company_tool_mcp_failed',
         subjectName: 'Jira MCP',
-        actionTarget: { kind: 'company_tools', subTab: 'mcp' },
+        actionTarget: { kind: 'company_tools', subTab: 'mcp', toolId: 'mcp-1' },
         detectedAt: 50_000
       },
       {

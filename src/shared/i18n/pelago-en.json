@@ -8793,6 +8793,42 @@
       "action": "Resume",
       "busy": "Other work is being resumed. Try again in a moment.",
       "gone": "This work can no longer be resumed."
+    },
+    "tools": {
+      "scope": {
+        "label": "Used by",
+        "everyone": "All employees",
+        "departments": "Departments",
+        "employees": "Chosen employees",
+        "change": "Change",
+        "done": "Done",
+        "search": "Filter by name"
+      },
+      "howToUse": "Instructions",
+      "howToUseHint": "What employees read before they use it",
+      "change": "Change the tool",
+      "connection": "Address and keys",
+      "save": "Save",
+      "fromPlugin": "From the plugin {{name}}",
+      "notRecorded": "Not recorded",
+      "unread": {
+        "services": "Tool services could not be read.",
+        "vault": "Web services and servers could not be read.",
+        "requests": "Requests of employees could not be read."
+      },
+      "reading": {
+        "projectPage": "This is the page of a project, not a tool. {{name}} can install the program and register it.",
+        "projectPageAlone": "This is the page of a project, not a tool.",
+        "onlineService": "This is an address of {{name}}, an online service.",
+        "needsAddress": "A key without an address. Add the address it is for.",
+        "sse": "Tool services that use SSE are not supported.",
+        "variable": "The settings take a value from the environment (${NAME}). Put the value itself there.",
+        "ownSignIn": "Tool services with a sign-in client of their own are not supported.",
+        "toml": "Settings in the TOML format of Codex are not supported. Paste the JSON format or the start command."
+      },
+      "whichKey": "Key for this address",
+      "keyNumber": "Key {{number}}",
+      "skipped": "Not added: {{names}}."
     }
   },
   "crashReport": {

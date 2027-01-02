@@ -66,6 +66,11 @@ const row = (over: Partial<PelagoCompanyToolRow> = {}): PelagoCompanyToolRow => 
   lastUse: null,
   recentUses: 0,
   proposalId: null,
+  changesToolId: null,
+  registered: 'known',
+  plugin: null,
+  howToUse: null,
+  limited: null,
   ...over
 })
 
@@ -160,7 +165,7 @@ describe('the states', () => {
       row({
         lastUse: { at: Date.now() - 3 * 60_000, employee: 'Mei', ok: true },
         recentUses: 12,
-        forWhom: { who: 'departments', names: ['Web', 'Data'] }
+        forWhom: { who: 'departments', ids: ['d1', 'd2'], names: ['Web', 'Data'] }
       }),
       row({ id: 'm_1', kind: 'tool_server', name: 'Box', where: 'npx box-mcp', addedBy: null, asksFirst: true })
     ])
@@ -256,6 +261,57 @@ describe('what can be done with a line', () => {
     await waitFor(() => expect(change.disabled).toBe(false))
     fireEvent.click(change)
     expect(await screen.findByRole('dialog', { name: 'Change the server' })).toBeTruthy()
+  })
+})
+
+describe('a tool server in the table', () => {
+  const box = (over: Partial<PelagoCompanyToolRow> = {}) =>
+    row({ id: 'm_1', kind: 'tool_server', name: 'Box', where: 'https://box.example.com/mcp', addedBy: null, ...over })
+
+  it('is changed in place: only what was changed is sent', async () => {
+    await open([box()])
+    fireEvent.click(screen.getByRole('button', { name: 'Change: Box' }))
+    const dialog = screen.getByRole('dialog', { name: 'Change the tool' })
+    fireEvent.change(within(dialog).getByLabelText('Name'), { target: { value: 'Orders' } })
+    fireEvent.click(within(dialog).getByRole('radio', { name: 'Chosen employees' }))
+    const save = within(dialog).getByRole<HTMLButtonElement>('button', { name: 'Save' })
+    // Chosen, but nobody in it yet.
+    expect(save.disabled).toBe(true)
+    fireEvent.click(within(dialog).getByRole('checkbox', { name: 'Ada' }))
+    fireEvent.click(save)
+    await waitFor(() =>
+      expect(sent('bots.companyTool.setFacts')).toEqual([
+        { id: 'm_1', title: 'Orders', forWhom: { who: 'employees', employeeIds: ['b2'] } }
+      ])
+    )
+  })
+
+  it('is signed in to without leaving the page', async () => {
+    await open([box({ state: 'fails', problem: 'sign_in_needed' })])
+    fireEvent.click(within(line('m_1')).getByRole('button', { name: 'Sign in' }))
+    await waitFor(() => expect(sent('mcpServers.signIn.start')).toEqual([expect.objectContaining({ id: 'm_1' })]))
+  })
+
+  it('of a plugin is not changed or deleted here, and nobody is named who is not known', async () => {
+    await open([box({ plugin: { name: 'Acme' }, registered: 'unknown' })])
+    const shown = line('m_1')
+    expect(shown.textContent).toContain('From the plugin Acme')
+    expect(shown.textContent).toContain('Not recorded')
+    expect(within(shown).queryByRole('button', { name: /Change|Delete/ })).toBeNull()
+    expect(within(shown).getByRole('button', { name: 'Try once: Box' })).toBeTruthy()
+  })
+
+  it('says which store could not be read, and shows the others', async () => {
+    mocks.rpc.mockImplementation(async (_target: unknown, method: string) =>
+      method === 'bots.companyTool.list'
+        ? { tools: [row()], unread: ['tool_servers'] }
+        : method === 'bots.vault.list'
+          ? { available: true, protection: { kind: 'os-keychain' }, entries: [entry()] }
+          : {}
+    )
+    await open([])
+    expect(screen.getByRole('alert').textContent).toContain('Tool services could not be read.')
+    expect(line('v_1')).toBeTruthy()
   })
 })
 

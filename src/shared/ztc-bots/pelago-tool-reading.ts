@@ -2,36 +2,46 @@
 // in place of the passwords and keys already (`findSecrets`). What is not recognized goes to an employee.
 import { parse as parseJsonc, type ParseError } from 'jsonc-parser'
 import { parseMcpServersPaste } from '../bot-tool-paste'
-import type { BotToolServer } from '../bot-tools'
+import { botToolNameFrom, type BotToolServer } from '../bot-tools'
 import { tokenizeCustomCommandTemplate } from '../source-control/ai/generation/commit-message-prompt'
-import { PELAGO_KEPT_SECRET_REFS_IN_TEXT, type PelagoCompanyToolDraft } from './pelago-company-tool'
+import type { PelagoCompanyToolDraft } from './pelago-company-tool'
+import {
+  codesIn,
+  isToolServerAddress,
+  plainUrl,
+  readAddress,
+  reasonOfAddress,
+  toolServerAt,
+  WEB_METHODS,
+  webService
+} from './pelago-tool-reading-address'
 import { readServerLogins } from './pelago-tool-reading-server'
 
 export type PelagoReadTool = {
   /** For everyone, changes ask: the owner decides otherwise. */
   draft: PelagoCompanyToolDraft
-  /** `user` and `keyGoes` hold a guess. */
-  missing: ('user' | 'secret' | 'keyGoes')[]
+  /** `user` and `keyGoes` hold a guess; `whichKey`: one of `keys` is in the draft, and it may be the wrong one. */
+  missing: ('user' | 'secret' | 'keyGoes' | 'whichKey')[]
+  keys?: { ref: string; label: string }[]
 }
-export type PelagoToolReading = { is: 'tools'; tools: PelagoReadTool[] } | { is: 'unknown'; hasSecret: boolean }
 
-type WebService = Extract<PelagoCompanyToolDraft, { kind: 'web_service' }>
-type Method = WebService['method']
+/** Why a text is no tool as it stands. */
+export type PelagoUnreadReason =
+  | { is: 'project_page'; address: string }
+  | { is: 'online_service'; service: 'jira' | 'linear' | 'gitea'; address: string }
+  | { is: 'unsupported'; what: 'sse' | 'variable' | 'own_sign_in' | 'toml' }
+  /** A key, and no address it belongs to. */
+  | { is: 'needs_address' }
 
-const METHODS: readonly Method[] = ['GET', 'POST', 'PUT', 'PATCH']
+export type PelagoToolReading =
+  /** `skipped`: names in the same text that Pelago cannot add, and why. */
+  | { is: 'tools'; tools: PelagoReadTool[]; skipped?: string[]; why?: PelagoUnreadReason }
+  | { is: 'unknown'; hasSecret: boolean; why?: PelagoUnreadReason }
+
 const STARTS_A_TOOL_SERVER =
-  /^\s*(?:\$\s+)?(?:[A-Z_][A-Z0-9_]*=\S+\s+)*(?:npx|uvx|uv|pipx|bunx|pnpm|node|deno|python3?|docker|(?:claude|codex)\s+mcp\s+add(?:-json)?)\s/m
-const TOOL_SERVER_ADDRESS = /^https?:\/\/\S*(?:[/.]mcp\b|\bmcp\.|\/sse\b)\S*$/i
-/** Services that want the key in a header of their own. */
-const OWN_HEADER: ReadonlyMap<string, string> = new Map([
-  ['api.exa.ai', 'x-api-key'],
-  ['api.anthropic.com', 'x-api-key'],
-  ['api.search.brave.com', 'X-Subscription-Token'],
-  ['google.serper.dev', 'X-API-KEY']
-])
-const BEARER_HOSTS: ReadonlySet<string> = new Set(['api.tavily.com', 'api.openai.com', 'api.github.com', 'api.notion.com', 'api.deepseek.com'])
-
-const codesIn = (text: string): string[] => [...new Set(text.match(PELAGO_KEPT_SECRET_REFS_IN_TEXT))]
+  /^\s*(?:\$\s+)?(?:[A-Z_][A-Z0-9_]*=\S+\s+)*(?:npx|uvx|uv|pipx|bunx|pnpm|node|deno|python3?|docker|cmd(?:\.exe)?\s+\/c|(?:claude|codex)\s+mcp\s+add(?:-json)?)\s/m
+/** One line that starts with the full path of a program. */
+const PROGRAM_PATH = /^\s*(?:"[A-Za-z]:\\[^"\r\n]+"|[A-Za-z]:\\\S+\.(?:exe|cmd|bat)|"?\/(?:usr|opt|home|Users|bin|snap|Applications)\/[^\r\n]+)[^\r\n]*$/
 
 function parseJson(text: string): unknown {
   const errors: ParseError[] = []
@@ -43,20 +53,24 @@ function parseJson(text: string): unknown {
   return errors.length === 0 && typeof value === 'object' && value !== null ? value : undefined
 }
 
-function plainUrl(raw: string): URL | null {
-  try {
-    const url = new URL(raw.replace(/[),.;\u3002\uff0c\uff1b]+$/, ''))
-    return url.protocol === 'https:' || url.protocol === 'http:' ? url : null
-  } catch {
-    return null
-  }
+/** The settings inside a ``` block or between words. */
+function jsonPart(text: string): string | null {
+  const block = /```[a-z]*[ \t]*\r?\n([\s\S]*?)```/i.exec(text)?.[1]
+  const [from, to] = [text.indexOf('{'), text.lastIndexOf('}')]
+  return [block, from !== -1 && to > from ? text.slice(from, to + 1) : undefined].find(
+    (part) => part !== undefined && parseJson(part) !== undefined
+  ) ?? null
 }
 
-/** api.exa.ai -> Exa */
-function serviceName(url: URL): string {
-  const labels = url.hostname.split('.')
-  const word = /^[\d.:[\]]+$/.test(url.hostname) || labels.length < 2 ? url.hostname : labels.at(-2)!
-  return word.charAt(0).toUpperCase() + word.slice(1)
+/** `cmd /c npx box-mcp` and the full path of a program say their name further on. */
+function nameOf(server: BotToolServer): string {
+  if ('url' in server) {
+    return server.name
+  }
+  const isShell = /^cmd(?:\.exe)?$/i.test(server.command) && /^\/c$/i.test(server.args[0] ?? '')
+  const program = /([^\\/]+?)(?:\.\w+)?$/.exec(server.command)?.[1] ?? ''
+  const name = isShell ? botToolNameFrom(server.args.slice(1).join(' ')) : server.name
+  return name === 'tool' && /[\\/]/.test(server.command) ? program : name
 }
 
 function toolServer(server: BotToolServer): PelagoReadTool {
@@ -71,14 +85,47 @@ function toolServer(server: BotToolServer): PelagoReadTool {
 }
 
 function readToolServers(text: string, json: unknown, platform: NodeJS.Platform): PelagoReadTool[] {
-  if (json === undefined && !STARTS_A_TOOL_SERVER.test(text) && !TOOL_SERVER_ADDRESS.test(text.trim())) {
+  const url = plainUrl(text.trim())
+  const isAddressAlone = url !== null && !/\s/.test(text.trim()) && isToolServerAddress(url)
+  if (json === undefined && !STARTS_A_TOOL_SERVER.test(text) && !PROGRAM_PATH.test(text.trim()) && !isAddressAlone) {
     return []
   }
   try {
-    return parseMcpServersPaste(text, platform).map(toolServer)
+    return parseMcpServersPaste(text, platform).map((server) =>
+      toolServer(json === undefined ? { ...server, name: nameOf(server) } : server)
+    )
   } catch {
     return []
   }
+}
+
+const objectOf = (value: unknown): Record<string, unknown> | null =>
+  typeof value === 'object' && value !== null && !Array.isArray(value) ? Object.fromEntries(Object.entries(value)) : null
+
+/** The names in a block of settings that Pelago cannot add as they stand. */
+function unreadInBlock(json: unknown, platform: NodeJS.Platform): string[] {
+  const root = objectOf(json)
+  return Object.entries(objectOf(root?.mcpServers ?? root?.servers) ?? {}).flatMap(([name, entry]) =>
+    readToolServers(JSON.stringify({ mcpServers: { [name]: entry } }), entry, platform).length === 0 ? [name] : []
+  )
+}
+
+function unsupportedIn(text: string, json: unknown): PelagoUnreadReason | undefined {
+  if (/^\s*\[mcp_servers\.[^\]\r\n]+\]/m.test(text)) {
+    return { is: 'unsupported', what: 'toml' }
+  }
+  if (json === undefined && !STARTS_A_TOOL_SERVER.test(text)) {
+    return undefined
+  }
+  const what =
+    /"(?:type|transport)"\s*:\s*"sse"|--transport[ =]sse\b/i.test(text)
+      ? 'sse'
+      : (json === undefined ? /\$\{?[A-Za-z_]\w*/ : /\$\{[A-Za-z_]\w*/).test(text)
+        ? 'variable'
+        : /"(?:oauth|client_?id)"\s*:|--client-id\b/i.test(text)
+          ? 'own_sign_in'
+          : null
+  return what ? { is: 'unsupported', what } : undefined
 }
 
 function curlWords(text: string): string[] | null {
@@ -119,77 +166,17 @@ function readCurl(text: string): PelagoReadTool | null {
       url ??= plainUrl(words[index]!)
     }
   }
-  const verb = METHODS.find((name) => name === (method || (body ? 'POST' : 'GET')))
-  if (!url || !verb) {
+  const verb = WEB_METHODS.find((name) => name === (method || (body ? 'POST' : 'GET')))
+  if (!url || !verb || reasonOfAddress(url)) {
     return null
+  }
+  if (isToolServerAddress(url) && !login) {
+    const own = headers.filter(([name]) => !/^(?:content-type|accept|mcp-[a-z-]+)$/i.test(name))
+    return toolServerAt(url, Object.fromEntries(own), botToolNameFrom(url.href))
   }
   const others = headers.filter(([, value]) => codesIn(value).length === 0).map(([name, value]) => `${name}: ${value}`)
   const sample = [`${verb} ${url.origin}${url.pathname}`, ...others, ...(body && codesIn(body).length === 0 ? [body] : [])].join('\n')
   return webService({ url, method: verb, headers, login, howToUse: sample.length <= 1_000 && (others.length > 0 || body) ? sample : undefined })
-}
-
-function webService(input: {
-  url: URL
-  method: Method
-  headers: readonly [string, string][]
-  login: string
-  howToUse?: string
-  code?: string
-  headerSaid?: string
-}): PelagoReadTool {
-  const { url } = input
-  const query = [...url.searchParams].find(([, value]) => codesIn(value).length > 0)
-  const header = input.headers.find(([, value]) => codesIn(value).length > 0)
-  const own = input.headerSaid ?? OWN_HEADER.get(url.hostname)
-  const before = header?.[1].slice(0, header[1].search(PELAGO_KEPT_SECRET_REFS_IN_TEXT)) ?? ''
-  const isBearer = header?.[0].toLowerCase() === 'authorization' && /^bearer\s+$/i.test(before)
-  const keyGoes: WebService['keyGoes'] = header
-    ? isBearer
-      ? { as: 'bearer' }
-      : { as: 'header', name: header[0], ...(before ? { prefix: before } : {}) }
-    : query
-      ? { as: 'query', name: query[0] }
-      : codesIn(input.login).length > 0
-        ? { as: 'basic', account: input.login.split(':')[0]! || 'user' }
-        : own
-          ? { as: 'header', name: own }
-          : { as: 'bearer' }
-  const secretRef = codesIn(header?.[1] ?? query?.[1] ?? input.login)[0] ?? input.code
-  const isGuess = !header && !query && !codesIn(input.login).length && !own && !BEARER_HOSTS.has(url.hostname)
-  return {
-    draft: {
-      kind: 'web_service',
-      name: serviceName(url),
-      forWhom: { who: 'everyone' },
-      method: input.method,
-      address: `${url.origin}${url.pathname}`,
-      keyGoes,
-      withoutAsking: false,
-      ...(input.howToUse ? { howToUse: input.howToUse } : {}),
-      ...(secretRef ? { secretRef } : {})
-    },
-    missing: [...(secretRef ? [] : (['secret'] as const)), ...(isGuess ? (['keyGoes'] as const) : [])]
-  }
-}
-
-function readAddressWithKey(text: string, codes: readonly string[]): PelagoReadTool | null {
-  const said = /(?<![A-Za-z])(GET|POST|PUT|PATCH)\s+(https?:\/\/[^\s"'<>\uff0c\u3002]+)/.exec(text)
-  const url = plainUrl(said?.[2] ?? /https?:\/\/[^\s"'<>\uff0c\u3002]+/i.exec(text)?.[0] ?? '')
-  if (!url || codes.length !== 1) {
-    return null
-  }
-  const code = codes[0]!
-  // "Token: <key>" is what the vendor calls it, "x-api-key: <key>" is a header.
-  const headerSaid = new RegExp(`\\b(x-[a-z-]*(?:key|token|secret))["'\`]?\\s*[:=]?\\s*\\W{0,3}[^\\s:]{0,12}\\s*${code}`, 'i').exec(text)?.[1] ?? /\bx-api-key\b/i.exec(text)?.[0]
-  const isBearer = new RegExp(`Bearer\\s+\\W?[^\\s:]{0,12}\\s*${code}`, 'i').test(text)
-  return webService({
-    url,
-    method: METHODS.find((name) => name === said?.[1]) ?? 'GET',
-    headers: isBearer ? [['Authorization', `Bearer ${code}`]] : [],
-    login: '',
-    code,
-    headerSaid
-  })
 }
 
 /** `privateKeys`: the codes that stand for private keys. */
@@ -199,15 +186,24 @@ export function readToolConfig(
   privateKeys: ReadonlySet<string> = new Set()
 ): PelagoToolReading {
   // The chat shows a code inside a sign: only the code counts here.
-  const text = textWithCodes.replace(/\u3014[^\u3014\u3015]*?(k\d[0-9a-z]{6})\u3015/g, '$1')
-  const codes = codesIn(text)
+  const given = textWithCodes.replace(/\u3014[^\u3014\u3015]*?(k\d[0-9a-z]{6})\u3015/g, '$1')
+  const codes = codesIn(given)
+  const isCurl = curlWords(given) !== null
+  const part = parseJson(given) === undefined && !isCurl && !STARTS_A_TOOL_SERVER.test(given) ? jsonPart(given) : null
+  const text = part ?? given
   const json = parseJson(text)
   const curl = json === undefined ? readCurl(text) : null
   const servers = curl ? [] : readServerLogins(text, json, codes, privateKeys)
   const tools = curl ? [curl] : servers.length > 0 ? servers : readToolServers(text, json, platform)
+  const unsupported = unsupportedIn(text, json)
   if (tools.length > 0) {
-    return { is: 'tools', tools }
+    const skipped = servers.length > 0 ? [] : unreadInBlock(json, platform)
+    return { is: 'tools', tools, ...(skipped.length > 0 ? { skipped, ...(unsupported ? { why: unsupported } : {}) } : {}) }
   }
-  const service = readAddressWithKey(text, codes)
-  return service ? { is: 'tools', tools: [service] } : { is: 'unknown', hasSecret: codes.length > 0 }
+  const address = plainUrl(given.match(/https?:\/\/[^\s"'<>\uff0c\u3002]+/i)?.[0] ?? '')
+  const why = unsupported ?? (address ? reasonOfAddress(address) : codes.length === 1 ? ({ is: 'needs_address' } as const) : null)
+  const service = why || isCurl ? null : readAddress(given, codes)
+  return service
+    ? { is: 'tools', tools: [service] }
+    : { is: 'unknown', hasSecret: codes.length > 0, ...(why ? { why } : {}) }
 }

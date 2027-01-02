@@ -7,6 +7,7 @@ import { DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/co
 import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
 import { useTranslate } from '@/i18n/use-translate'
+import { unreadReasonWords } from '@/lib/company-tool/tool-reading-words'
 import type { Bot } from '../../../../../../../shared/bot-types'
 import type { PelagoCredentialVaultSummary } from '../../../../../../../shared/ztc-bots/pelago-credential-vault-schema'
 import type { PelagoDepartmentRecord } from '../../../../../../../shared/ztc-bots/pelago-department-schema'
@@ -195,7 +196,9 @@ export function AddCompanyToolForm({
                 className="flex flex-col items-start gap-2 rounded-lg border border-border bg-muted/30 p-3 text-xs text-foreground"
               >
                 <p>
-                  {contact
+                  {pasted.why
+                    ? unreadReasonWords(pasted.why, contact?.name ?? null, t)
+                    : contact
                     ? t(
                         'pelago.companyTool.unknown',
                         'Pelago does not recognize this. {{name}} can look it up and set it up for you; passwords are taken out first.',
@@ -219,6 +222,12 @@ export function AddCompanyToolForm({
                   {t('pelago.companyTool.byHandOther', 'Fill in something else')}
                 </Button>
               </div>
+            ) : null}
+            {forms.length > 0 && pasted.skipped.length > 0 ? (
+              <p role="status" className="text-xs text-muted-foreground">
+                {t('pelago.tools.skipped', 'Not added: {{names}}.', { names: pasted.skipped.join(', ') })}{' '}
+                {pasted.why ? unreadReasonWords(pasted.why, contact?.name ?? null, t) : null}
+              </p>
             ) : null}
             {forms.map((form, index) => (
               <CompanyToolCard

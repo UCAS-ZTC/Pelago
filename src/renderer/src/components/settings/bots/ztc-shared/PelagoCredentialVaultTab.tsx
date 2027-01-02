@@ -312,6 +312,7 @@ export function PelagoCredentialVaultTab({
           tools={tools}
           entries={vaultState?.entries ?? []}
           bots={bots}
+          departments={departments}
           canAdd={isStronglyEncrypted}
           onEditEntry={(entry) => {
             setEditingEntry(entry)

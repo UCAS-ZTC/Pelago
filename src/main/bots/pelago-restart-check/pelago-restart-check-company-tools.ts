@@ -3,6 +3,7 @@
 import type { BotToolProblem, BotToolServer } from '../../../shared/bot-tools'
 import type { Bot } from '../../../shared/bot-types'
 import { LOCAL_EXECUTION_HOST_ID } from '../../../shared/execution-host/execution-host'
+import { botGoogleAccess, botMayUseGoogleAccount } from '../../../shared/google/google-bot-accounts'
 import type { GoogleAccountView } from '../../../shared/google/google-connect-types'
 import type {
   PelagoCompanyToolProblem,
@@ -39,6 +40,21 @@ export type CompanyToolsCheckDeps = {
 const EMPTY_NAMES = {
   employees: new Map<string, string>(),
   departments: new Map<string, string>()
+}
+
+/** A Google sign-in is renewed in the settings of an employee who uses it; nowhere else is a place for it. */
+function googleTarget(
+  disconnected: readonly GoogleAccountView[],
+  bots: readonly Bot[]
+): PelagoRestartCheckFinding['actionTarget'] {
+  const local = bots.filter((bot) => !bot.paused && bot.hostId === LOCAL_EXECUTION_HOST_ID)
+  const user =
+    local.find((bot) =>
+      disconnected.some(({ email }) => botMayUseGoogleAccount(botGoogleAccess(bot), email))
+    ) ?? local[0]
+  return user
+    ? { kind: 'employee_settings', botId: user.id, place: 'connectors' }
+    : { kind: 'company_tools', subTab: 'providers' }
 }
 
 export async function collectCompanyToolFindings(
@@ -124,7 +140,7 @@ export async function collectCompanyToolFindings(
             : item.ref.kind === 'computer'
               ? 'company_tool_server_failed'
               : 'company_tool_api_failed'
-        const subTab: 'mcp' | 'vault' = item.ref.kind === 'tool_server' ? 'mcp' : 'vault'
+        const subTab = item.ref.kind === 'tool_server' ? ('mcp' as const) : ('vault' as const)
         // One that rests is listed once: its mark stays the same for as long as nobody reaches it.
         const problemTag = item.missingKey ? 'secret_missing' : restsSince === null ? (rec?.problem ?? 'fails') : 'rests'
         addFinding({
@@ -134,7 +150,7 @@ export async function collectCompanyToolFindings(
           kind,
           subjectName: item.name,
           ...(restsSince === null ? {} : { restsSince }),
-          actionTarget: { kind: 'company_tools', subTab, ...(subTab === 'mcp' ? { toolId: item.ref.id } : {}) },
+          actionTarget: { kind: 'company_tools', subTab, toolId: item.ref.id },
           detectedAt: now
         })
       }
@@ -190,7 +206,7 @@ export async function collectCompanyToolFindings(
         kind: 'company_tool_google_disconnected',
         subjectName: 'Google',
         affectedCount: disconnected.length,
-        actionTarget: { kind: 'company_tools', subTab: 'providers' },
+        actionTarget: googleTarget(disconnected, bots ?? []),
         detectedAt: now
       })
     }

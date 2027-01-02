@@ -55,6 +55,7 @@ export function CompanyToolTable({
   detailsOf,
   onReview,
   onEdit,
+  onSignIn,
   onChanged
 }: {
   rows: readonly PelagoCompanyToolRow[]
@@ -66,6 +67,7 @@ export function CompanyToolTable({
   detailsOf: (entry: PelagoCredentialVaultSummary) => React.ReactNode
   onReview: (proposalId: string) => void
   onEdit: (tool: PelagoCompanyToolRow) => void
+  onSignIn: (tool: PelagoCompanyToolRow) => void
   onChanged: () => Promise<void>
 }): React.JSX.Element {
   const t = useTranslate()
@@ -124,6 +126,7 @@ export function CompanyToolTable({
               more={entry ? detailsOf(entry) : undefined}
               onReview={onReview}
               onEdit={() => onEdit(tool)}
+              onSignIn={() => onSignIn(tool)}
               onChanged={onChanged}
             />
           )

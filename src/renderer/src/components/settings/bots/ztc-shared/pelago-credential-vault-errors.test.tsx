@@ -44,7 +44,7 @@ vi.mock('@/components/pelago-org/pelago-org-client', () => ({
 }))
 
 vi.mock('@/lib/company-tool/use-company-tool-rows', () => ({
-  useCompanyToolRows: () => ({ rows: [], readAt: 0, failed: false, reload: async () => undefined })
+  useCompanyToolRows: () => ({ rows: [], readAt: 0, failed: false, unread: [], reload: async () => undefined })
 }))
 
 vi.mock('./pelago-credential-vault-client', async (importOriginal) => {

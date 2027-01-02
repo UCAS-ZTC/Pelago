@@ -7,10 +7,8 @@ import { CompanyToolState } from '@/components/company-tool/CompanyToolState'
 import { findToolServerStandingPermission } from '@/components/pelago-org/pelago-standing-client'
 import { Button } from '@/components/ui/button'
 import { Switch } from '@/components/ui/switch'
-import { openConnectedToolsPage } from '@/components/settings/navigation/open-connected-tools-page'
 import { useIntlLocale, useTranslate } from '@/i18n/use-translate'
 import { formatUiRelativeTime } from '@/i18n/relative-time-format'
-import { ownBotHost } from '@/lib/bot-hosts'
 import { cn } from '@/lib/class-names'
 import { companyToolKindWords } from '@/lib/company-tool/company-tool-words'
 import { toolUsersWords } from '@/lib/company-tool/company-tool-state-words'
@@ -52,6 +50,7 @@ export function CompanyToolTableRow({
   more,
   onReview,
   onEdit,
+  onSignIn,
   onChanged
 }: {
   tool: PelagoCompanyToolRow
@@ -64,6 +63,7 @@ export function CompanyToolTableRow({
   more?: React.ReactNode
   onReview: (proposalId: string) => void
   onEdit: () => void
+  onSignIn: () => void
   onChanged: () => Promise<void>
 }): React.JSX.Element {
   const t = useTranslate()
@@ -134,7 +134,11 @@ export function CompanyToolTableRow({
         </span>
         <div className="min-w-0">
           <p className="break-words text-xs font-semibold text-foreground">{tool.name}</p>
-          <p className="text-2xs text-muted-foreground">{companyToolKindWords(tool.kind, t)}</p>
+          <p className="text-2xs text-muted-foreground">
+            {tool.plugin
+              ? t('pelago.tools.fromPlugin', 'From the plugin {{name}}', { name: tool.plugin.name })
+              : companyToolKindWords(tool.kind, t)}
+          </p>
           <p className="line-clamp-2 break-all font-mono text-3xs text-muted-foreground" title={tool.where}>
             {tool.where}
           </p>
@@ -153,7 +157,7 @@ export function CompanyToolTableRow({
           </Button>
         ) : null}
         {tool.state === 'fails' && tool.problem === 'sign_in_needed' ? (
-          <Button type="button" size="xs" variant="outline" onClick={() => openConnectedToolsPage(ownBotHost().target, tool.id)}>
+          <Button type="button" size="xs" variant="outline" onClick={onSignIn}>
             {t('pelago.toolNeeds.toSignIn', 'Sign in')}
           </Button>
         ) : null}
@@ -202,7 +206,9 @@ export function CompanyToolTableRow({
         )}
       </Cell>
       <Cell label={t('pelago.companyTool.table.addedBy', 'Registered by')}>
-        {tool.addedBy?.name ?? t('pelago.companyTool.table.you', 'You')}
+        {tool.registered === 'unknown'
+          ? t('pelago.tools.notRecorded', 'Not recorded')
+          : (tool.addedBy?.name ?? t('pelago.companyTool.table.you', 'You'))}
       </Cell>
       <Cell label={t('pelago.companyTool.table.lastUse', 'Last used')}>
         {lastUse ? (
@@ -232,6 +238,8 @@ export function CompanyToolTableRow({
             >
               {work === 'trying' ? spinner : <Play aria-hidden />}
             </Button>
+            {tool.plugin ? null : (
+            <>
             <Button
               type="button"
               size="icon-xs"
@@ -254,6 +262,8 @@ export function CompanyToolTableRow({
             >
               <Trash2 aria-hidden />
             </Button>
+            </>
+            )}
           </>
         )}
         {tool.detail || more ? (

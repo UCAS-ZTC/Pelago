@@ -12409,6 +12409,42 @@
       "action": "恢复",
       "busy": "正在恢复其他工作，请稍后再试。",
       "gone": "这项工作已无法恢复。"
+    },
+    "tools": {
+      "scope": {
+        "label": "使用范围",
+        "everyone": "全部员工",
+        "departments": "指定部门",
+        "employees": "指定员工",
+        "change": "更改",
+        "done": "完成",
+        "search": "按名称筛选"
+      },
+      "howToUse": "调用方式说明",
+      "howToUseHint": "员工使用前会读到的说明",
+      "change": "修改工具",
+      "connection": "地址和密钥",
+      "save": "保存",
+      "fromPlugin": "来自插件 {{name}}",
+      "notRecorded": "未记录",
+      "unread": {
+        "services": "工具服务读取失败。",
+        "vault": "网络服务和服务器读取失败。",
+        "requests": "员工的登记申请读取失败。"
+      },
+      "reading": {
+        "projectPage": "这是项目主页，不是工具。{{name}} 可以安装程序并登记。",
+        "projectPageAlone": "这是项目主页，不是工具。",
+        "onlineService": "这是在线服务 {{name}} 的地址。",
+        "needsAddress": "只有密钥，没有地址。请补充它对应的地址。",
+        "sse": "不支持使用 SSE 的工具服务。",
+        "variable": "配置中引用了环境变量（${NAME}），请直接填写它的值。",
+        "ownSignIn": "不支持自带登录客户端的工具服务。",
+        "toml": "不支持 Codex 的 TOML 配置，请粘贴 JSON 配置或启动命令。"
+      },
+      "whichKey": "此地址使用的密钥",
+      "keyNumber": "密钥 {{number}}",
+      "skipped": "未添加：{{names}}。"
     }
   },
   "crashReport": {

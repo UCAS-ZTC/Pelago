@@ -450,8 +450,8 @@ describe('collectCompanyOverview', () => {
         makeDelegation({ delegationId: 'D-sub-b', assigneeBotId: 'sub-b', title: '投放广告', status: 'failed', lastError: '预算不足' })
       ],
       companyTools: [
-        { id: 'tool-a', name: '研发CI机', kind: 'computer', state: 'fails', problem: 'unreachable', forWhom: { who: 'departments', names: ['研发部'] } } as PelagoCompanyToolRow,
-        { id: 'tool-b', name: '市场投放API', kind: 'web_service', state: 'fails', problem: 'unreachable', forWhom: { who: 'departments', names: ['市场部'] } } as PelagoCompanyToolRow
+        { id: 'tool-a', name: '研发CI机', kind: 'computer', state: 'fails', problem: 'unreachable', forWhom: { who: 'departments', ids: ['d-rd'], names: ['研发部'] } } as PelagoCompanyToolRow,
+        { id: 'tool-b', name: '市场投放API', kind: 'web_service', state: 'fails', problem: 'unreachable', forWhom: { who: 'departments', ids: ['d-mk'], names: ['市场部'] } } as PelagoCompanyToolRow
       ],
       todayByBot: [
         { botId: 'sub-a', cost: 1.5 },
