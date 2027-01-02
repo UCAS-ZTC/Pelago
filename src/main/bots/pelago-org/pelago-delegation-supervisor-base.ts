@@ -13,6 +13,7 @@ import {
 import { followResumeWaits, giveUpCutWork } from './pelago-delegation-cut-work'
 import type { MatterStopPreview } from '../../../shared/ztc-bots/pelago-matter-stop-contract'
 import { finishMatterStops, listTasksOfMatter, previewMatterStop, stopMatter } from './pelago-matter-stop-runtime'
+import { remindOfOwnerWords } from './pelago-owner-words-reminder'
 import { type OrderChangeInput, tellEveryoneOnOrder } from './pelago-order-change'
 import type { PelagoSupervisorDeps } from './pelago-delegation-supervisor-types'
 import type { MatterStopInput } from './pelago-matter-stop-types'
@@ -90,6 +91,10 @@ export class PelagoDelegationSupervisorBase {
     this.withKeyLock(`change:${input.callerBot.id}`, () =>
       tellEveryoneOnOrder(this.deps, this.now(), input)
     )
+
+  /** The owner wrote something, the turn has ended, and those at work on it have heard nothing. */
+  remindOfOwnerWords = (input: Parameters<typeof remindOfOwnerWords>[2]) =>
+    remindOfOwnerWords(this.deps, this.now(), input)
 
   reconcileQuestionsOnStartup = (now = this.now()) =>
     this.withKeyLock('sweep:questions', () => reconcileQuestionsOnStartup(this.deps, now))

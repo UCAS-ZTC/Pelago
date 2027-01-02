@@ -9,6 +9,7 @@ import { notesForAnswer, notesInsteadOfAsking } from './pelago-ask-after-notes'
 import { readChatTurn } from './pelago-delegation-chat-turn'
 import { checkBlockedApprovalForQuestion } from './pelago-delegation-question-approval-match'
 import type { ActivePipelineStepContext } from './pelago-delegation-supervisor-types'
+import { readOwnerTurn } from './pelago-owner-turn-record'
 import { isRunningScheduledTask } from './pelago-unattended-work'
 import { sendWorkMessageToBot } from './pelago-work-message'
 
@@ -89,6 +90,7 @@ export function buildQuestionRuntimeDeps(runtime: () => OrcaRuntimeService) {
     isTurnWaiting: (sessionId: string) =>
       (getStructuredAgentSessionHost()?.publishedWork(sessionId)?.actionablePrompts.length ?? 0) > 0,
     readChatTurn,
+    readOwnerTurn,
     findActivePipelineStepBySession: (sessionId: string) =>
       findActivePipelineStepContextForSession(runtime(), sessionId),
     isPipelineRunActive: (runId: string) => isPipelineRunStillActive(runtime(), runId),

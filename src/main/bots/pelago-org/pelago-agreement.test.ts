@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 import type { Bot } from '../../../shared/bot-types'
+import { isSuperiorDelegationPrompt } from '../../../shared/orchestration/workers/dispatched-worker-attention'
 import type { PelagoDelegationRecord, PelagoDelegationStatus } from '../../../shared/ztc-bots/pelago-delegation-contract'
 import { DELEGATION_UPDATE_SOURCE, pelagoWorkNotice, pelagoWorkNoticeText } from '../../../shared/ztc-bots/pelago-work-notice'
 import { executeDirectDelegationQuestionTool } from '../../pelago-direct/pelago-direct-collab-question-ops'
@@ -16,6 +17,7 @@ import { buildPelagoDirectivePrompt } from './pelago-delegation-prompts'
 import { PelagoDelegationSupervisor } from './pelago-delegation-supervisor'
 import type { PelagoSupervisorDeps } from './pelago-delegation-supervisor-types'
 import { onlyLookedUp } from './pelago-order-people'
+import { callReaches, type OwnerTurn } from './pelago-owner-turn-record'
 import { inProcessPelagoOrg } from './pelago-org-ops'
 import { PelagoOrgStore } from './pelago-org-store'
 
@@ -47,6 +49,7 @@ function company(options: { bots?: Bot[]; ownerSays?: string; running?: string[]
   const withdrawn: string[] = []
   const started: string[] = []
   const turns = new Map<string, ChatTurnState>()
+  const ownerTurns = new Map<string, OwnerTurn>()
   const remote = inProcessPelagoOrg(() => store)
   const makeSupervisor = (): PelagoDelegationSupervisor =>
     new PelagoDelegationSupervisor({
@@ -71,6 +74,7 @@ function company(options: { bots?: Bot[]; ownerSays?: string; running?: string[]
       ownerWordsOfTurn: async (sessionId) => (options.ownerSays ? { id: `${sessionId}:m1`, words: options.ownerSays } : null),
       readChatTurn: async (sessionId) => turns.get(sessionId) ?? null,
       isTurnRunning: (sessionId) => options.running?.includes(sessionId) ?? false,
+      readOwnerTurn: async (sessionId) => ownerTurns.get(sessionId) ?? null,
       hasActiveWorkersForSession: () => false,
       emitEvent: async () => {},
       notifyChanged: () => {},
@@ -83,6 +87,7 @@ function company(options: { bots?: Bot[]; ownerSays?: string; running?: string[]
     withdrawn,
     started,
     turns,
+    ownerTurns,
     remote,
     supervisor: makeSupervisor(),
     store: () => store,
@@ -547,6 +552,83 @@ describe('several calls about one matter in one turn', () => {
     expect(to(c.take())).toEqual([parts[2]!.assigneeSessionId])
     c.turns.set(parts[0]!.assigneeSessionId!, { turnId: 't1', startedAt: c.clock.now - 30_000, told: [], added: [], isBusy: true })
     await expect(c.report(PLAN, parts[0]!, '流程 40 人版。')).rejects.toThrow(FIRST)
+  })
+})
+
+describe('what the owner says while the work is out', () => {
+  const chat = CHIEF.chatSessionId!
+  const WORDS = '对了，人数改成 60 人，分 6 组，其他不变。'
+  const ended = async (c: ReturnType<typeof company>, answer: string, turn: Partial<OwnerTurn> = {}) => {
+    c.ownerTurns.set(chat, { messageId: 'm1', words: WORDS, isPassedOn: false, hasWorked: false, ...turn })
+    await c.supervisor.remindOfOwnerWords({ botId: 'chief', sessionId: chat, outcome: 'success', assistantText: answer })
+    return c.take()
+  }
+  const out = () => {
+    const c = company()
+    c.hand(CHIEF, PLAN, '流程表', null, 'in_progress', { fromChat: chat })
+    c.hand(CHIEF, EXEC, '物品清单', null, 'submitted', { fromChat: chat })
+    return c
+  }
+
+  it('a promise to tell the departments that nothing was done about comes back at once, and only once', async () => {
+    const c = out()
+    // The very words of a chief who called nothing.
+    const sent = await ended(c, '收到人数调整为 60 人、分 6 组的指令。我同步通知各部门更新：')
+    expect(to(sent)).toEqual([chat])
+    expect(sent[0]!.text).toContain(WORDS)
+    expect(sent[0]!.text).toMatch(/规划处主管: 流程表.*执行处主管: 物品清单/)
+    expect(sent[0]!.text).toContain('leave it')
+    expect(await ended(c, '我同步通知各部门更新：')).toEqual([])
+    const blocks = [{ type: 'text' as const, text: sent[0]!.text }]
+    const shown = pelagoWorkNotice({ blocks, memorySource: DELEGATION_UPDATE_SOURCE })!
+    expect([shown.mark.kind, pelagoWorkNoticeText(blocks, shown.mark)]).toEqual(['unsent', WORDS])
+    expect(isSuperiorDelegationPrompt(sent[0]!.text)).toBe(true)
+  })
+
+  it('is no matter for a reminder once something was passed on, or when nothing is out', async () => {
+    expect(await ended(out(), '已通知各部门。', { messageId: 'm2', isPassedOn: true })).toEqual([])
+    expect(await ended(company(), '我同步通知各部门更新。', { messageId: 'm3' })).toEqual([])
+    const c = out()
+    c.clock.now += 1_000
+    for (const { delegationId } of c.store().listDelegations({})) {
+      c.store().updateDelegation(delegationId, { status: 'accepted' }, c.clock.now)
+    }
+    expect(await ended(c, '我同步通知各部门更新。', { messageId: 'm4' })).toEqual([])
+  })
+
+  it.each([
+    ['谢谢，辛苦了。', '不客气。', {}],
+    ['进展怎么样？', '流程表还在做，清单已交回。', {}],
+    ['帮我把桌面壁纸换成蓝色的。', '换好了。', { hasWorked: true }],
+    ['顺便说一句，昨天的咖啡真好喝。', '那就好。', {}],
+    ['请自己写三段流程表的介绍，不用交给别人。', '写好了。', { hasWorked: true }],
+    ['人数改成 60 人。', '是两场各 60 人，还是一共 60 人？', {}]
+  ])('leaves alone what plainly is about something else, or is asked back first: %s', async (words, answer, turn) => {
+    expect(await ended(out(), answer, { messageId: words, words, ...turn })).toEqual([])
+  })
+
+  it.each([
+    ['流程表用蓝色标题。', '好的，用蓝色。'],
+    ['改到周六吧。', '好的，周六。'],
+    // A chief of an earlier trial, who told nobody either.
+    [WORDS, '我会把底稿和主持串词同步改成 60 人、6 组，核对分享时间和物资预算。'],
+    ['Make it 60 people instead of 40.', 'Done.'],
+    ['谢谢。', '不客气，我已经告诉规划处主管了。']
+  ])('asks about what may touch it: %s', async (words, answer) => {
+    expect(await ended(out(), answer, { messageId: `${words}!`, words })).toHaveLength(1)
+  })
+
+  it.each([
+    [{ name: 'delegation_progress', input: { note: 'x' }, state: 'completed' }, true],
+    [{ name: 'mcp__pelago__delegation_dispatch', input: {}, state: 'completed' }, true],
+    [{ name: 'call_mcp_tool', input: { ServerName: 'pelago', ToolName: 'teammate_send' }, state: 'completed' }, true],
+    [{ name: 'shell', input: { command: 'pelago bot delegation progress D-1 --note "60" --tells-everyone' }, state: 'completed' }, true],
+    [{ name: 'delegation_action', input: { action: 'reject' }, state: 'completed' }, true],
+    [{ name: 'delegation_action', input: { action: 'accept' }, state: 'completed' }, false],
+    [{ name: 'delegation_progress', input: { note: 'x' }, state: 'failed' }, false],
+    [{ name: 'delegation_list', input: {}, state: 'completed' }, false]
+  ])('counts a call that reached colleagues, on every engine: %j', (call, reaches) => {
+    expect(callReaches(call)).toBe(reaches)
   })
 })
 

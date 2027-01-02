@@ -43,6 +43,9 @@ export async function handleOrgBotTurnFinished(
   })
   if (input.outcome !== 'superseded') {
     await deps.supervisor.onIssuerTurnFinished(input).catch(() => 0)
+    await deps.supervisor.remindOfOwnerWords(input).catch((error: unknown) => {
+      console.warn('[pelago-org] could not look whether the owner\u2019s words were passed on', error)
+    })
     await deps.supervisor.flushPendingBatchInterimReviews({ botId: input.botId }).catch(() => 0)
   }
 }

@@ -71,4 +71,23 @@ describe.skipIf(process.platform === 'win32').each(ENGINES)('a change after part
       expect(waiting[0]).not.toContain('The script for the host is written.')
     })
   })
+
+  it('a promise to tell the others, and nothing done: the chief hears of it in the same chat', { timeout: 60_000 }, async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const c = await openMatterCompany(agent, { endsAsInApp: true })
+    company = c
+    const top = await c.handOut(null, 'chief', 'Reading day', says('I hand it out.'))
+    await eventually(() => expect(c.status(top.delegationId)).toBe('submitted'))
+    const list = await c.handOut('chief', 'ben', 'List', c.works('list.txt'), top.chat)
+    await c.working(list.chat)
+    const reminders = async () => (await c.texts(top.chat)).filter((text) => text.startsWith('[Pelago Change Reminder'))
+    await c.ask(top.chat, `Make it 60 people instead of 40. ${says('I am telling everybody now.')}`)
+    await eventually(async () => expect(await reminders()).toHaveLength(1))
+    expect((await reminders())[0]).toContain(`${list.delegationId} (Ben: List)`)
+    // The turn it opens is Pelago's own, so its end brings no second one; thanks bring none either.
+    await c.ask(top.chat, `Thanks. ${says('You are welcome.')}`)
+    await eventually(async () => expect((await c.texts(top.chat)).filter((text) => text === 'You are welcome.')).toHaveLength(1))
+    await new Promise((resolve) => setTimeout(resolve, 1_000))
+    expect(await reminders()).toHaveLength(1)
+  })
 })

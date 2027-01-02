@@ -28,6 +28,7 @@ import {
   wholeOrderOf
 } from './pelago-order-people'
 import type { PelagoOrgRemote } from './pelago-org-ops'
+import { reminderKey } from './pelago-owner-words-reminder'
 
 const MAX_NOTE_CHARS = 8_000
 const SAME_MATTER_MS = 10 * 60_000
@@ -189,6 +190,10 @@ export async function tellEveryoneOnOrder(
     const sent = await Promise.all(listeners.map((to) => sendChange(deps, now, note, to, nameOf)))
     reached = listeners.filter((_, index) => sent[index])
     missed = listeners.filter((_, index) => !sent[index])
+  }
+  if (callerSessionId && callingChat) {
+    // Passed on, so nobody needs to be reminded of it.
+    await deps.withdrawQueuedDelegationWakes?.(callerBot, callerSessionId, reminderKey(callingChat)).catch(() => undefined)
   }
   deps.notifyChanged()
   const names = (ids: readonly string[]): string[] => [...new Set(ids)].map(nameOf)
