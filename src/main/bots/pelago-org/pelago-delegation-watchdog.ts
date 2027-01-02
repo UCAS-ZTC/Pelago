@@ -7,8 +7,10 @@ import {
 } from '../ztc-shared/pelago-calls-tools'
 import { scrubDirectToolText } from '../../pelago-direct/pelago-direct-output-sanitizer'
 import { buildPelagoDirectivePrompt, buildPelagoRetryNote } from './pelago-delegation-prompts'
+import { moveChangeChecks } from './pelago-change-check'
 import { moveWaitingTasks } from './pelago-delegation-after'
-import { botNames, orderContextOf } from './pelago-delegation-order'
+import { botNames } from './pelago-delegation-order'
+import { orderContextToGive } from './pelago-order-origin'
 import {
   type BatchIncompleteReminders,
   sweepAbandonedIncompleteBatches
@@ -49,6 +51,7 @@ export async function sweepStalledPelagoDelegations(
   reminders: BatchIncompleteReminders = new Map()
 ): Promise<PelagoDelegationRecord[]> {
   const store = deps.store()
+  await moveChangeChecks(deps, now)
   await moveWaitingTasks(deps, now)
   const candidates = await store.listStallCandidates(now)
   const toResume = candidates.length > 0 ? await deps.readTasksToResume?.() : undefined
@@ -109,7 +112,7 @@ export async function sweepStalledPelagoDelegations(
             : null
           const rootForStall = resolveOptionalBotsRoot(deps.botsRoot)
           const retryPrompt = `${buildPelagoDirectivePrompt(candidate, issuer, {
-            order: { context: await orderContextOf(store, candidate), nameOf: botNames(deps.listBots()) },
+            order: { context: await orderContextToGive(store, candidate), nameOf: botNames(deps.listBots()) },
             useNativeCollabTools: callsPelagoTools(retryRoute.bot.agent),
             fallbackCliReport: usesToolEntrancePromptFallback(retryRoute.bot.agent),
             issuerHome: issuer && issuer.folder && rootForStall ? botHomeFolder(issuer, rootForStall) : undefined

@@ -20,6 +20,7 @@ import {
 } from './pelago-delegation-deliverables'
 import { withOpenParts, withOpenPartsJson } from './pelago-matter-open-parts'
 import { assertTakesReport, handInReportAgain } from './pelago-delegation-correction'
+import { mayAnswerChange } from './pelago-change-check'
 import { claimsOfEndedTurn, reportKeptWhileAsked, withClaimsOfReport } from '../pelago-claims/claims-delegation'
 import { chatGoesOn } from './pelago-delegation-chat-turn'
 import { assertKnowsOfSendBack, filesNamedIn, turnIsNotTheResult } from './pelago-delegation-turn-goes-on'
@@ -68,7 +69,8 @@ export async function reportPelagoDelegationLocked(
   if (input.callerBot && record.assigneeBotId !== input.callerBot.id) {
     throw new Error(`Delegation ${record.delegationId} is assigned to another bot.`)
   }
-  assertTakesReport(deps.listBots(), record, input.callerBot)
+  const answersChange = input.callerBot !== null && (await mayAnswerChange(store, record))
+  if (!answersChange) { assertTakesReport(deps.listBots(), record, input.callerBot) }
   const vaultSecrets = (await deps.collectVaultSecrets?.().catch(() => [])) ?? []
   const safeSummary = scrubDirectToolText(input.summary, vaultSecrets)
   await assertKnowsOfSendBack(deps, record, { summary: safeSummary, files: filesNamedIn(input), sessionId: input.callerSessionId }, now)
@@ -107,18 +109,16 @@ export async function reportPelagoDelegationLocked(
     explicitDeliverablePaths: input.deliverablePaths, explicitChecks: input.checks, revisionEpoch
   })
   resultPayload = await withOpenParts(deps, record.delegationId, resultPayload)
-  const isHandedIn = record.status === 'submitted'
-  const noteReported = (): void => {
-    if (record.assigneeSessionId && input.callerSessionId === record.assigneeSessionId) { reportedMidTurnSessions.add(record.assigneeSessionId) }
-  }
+  const isHandedIn = record.status === 'submitted' || answersChange
+  const noteReported = (): void => { if (record.assigneeSessionId && input.callerSessionId === record.assigneeSessionId) { reportedMidTurnSessions.add(record.assigneeSessionId) } }
   resultPayload = await withClaimsOfReport(deps, record, resultPayload, { report: safeSummary, isByEmployee: input.callerBot !== null, hasBranch: collected.length > 0, isCorrection: isHandedIn, now }, REPORTABLE_DELEGATION_STATUSES)
   const handInAgain = async (): Promise<PelagoDelegationRecord> => {
-    const again = await handInReportAgain({ deps, record, callerBot: input.callerBot, summary: safeSummary, resultPayload, changeNote: input.correctionNote, callerSessionId: input.callerSessionId, vaultSecrets, now })
+    const again = await handInReportAgain({ deps, record, callerBot: input.callerBot, summary: safeSummary, resultPayload, answersChange, changeNote: input.correctionNote, callerSessionId: input.callerSessionId, vaultSecrets, now })
     noteReported()
     return again
   }
   // A correction is always looked at, even where the first report needed no check.
-  if (isHandedIn && !record.autoCaptured) { return handInAgain() }
+  if (isHandedIn && (answersChange || !record.autoCaptured)) { return handInAgain() }
   const persistedPath = await maybePersistFullDelegationReport(deps, record, safeSummary, vaultSecrets)
   if (persistedPath) {
     resultPayload = { ...resultPayload, fullReportPath: persistedPath }

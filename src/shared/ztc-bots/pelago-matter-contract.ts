@@ -119,6 +119,8 @@ export type PelagoMatterFile = {
 export type PelagoMatterEventKind =
   /** The owner added something. */
   | 'instructed'
+  /** Whoever is responsible wrote down what holds now. */
+  | 'agreed'
   | 'handed_on'
   | 'handed_in'
   | 'corrected'

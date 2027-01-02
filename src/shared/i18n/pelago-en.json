@@ -8751,6 +8751,7 @@
       "noProgress": "No progress recorded yet.",
       "files": "Files ({{count}})",
       "event": {
+        "agreed": "{{who}} updated the current agreement",
         "handedOn": "{{who}} gave {{to}}: {{title}}",
         "handedIn": "{{who}} reported the result",
         "corrected": "{{who}} corrected the result",

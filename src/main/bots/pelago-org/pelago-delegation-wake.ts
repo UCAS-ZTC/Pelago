@@ -1,6 +1,7 @@
 // Superior wake routing and delegation settlement notifications (re-exporting batch barrier helpers).
 import { askedForLines } from './pelago-order-original'
 import { tellWhoeverGoesOn } from './pelago-delegation-after'
+import { moveChangeChecks, noteHandedIn } from './pelago-change-check'
 import type { Bot } from '../../../shared/bot-types'
 import {
   PELAGO_TERMINAL_DELEGATION_STATUSES,
@@ -191,6 +192,12 @@ export async function notifySuperiorOnDelegationSettlement(
     })
   }
   await refreshOpenPartsAbove(deps, delegation, now).catch(() => undefined)
+  const isToldWithOthers = delegation.status === 'submitted' && (await noteHandedIn(deps, delegation, now).catch(() => false))
+  await moveChangeChecks(deps, now)
+  if (isToldWithOthers) {
+    // The answer to a change: whoever gave the task out gets it together with the others.
+    return
+  }
   if (isBatchDelegationPolicy(delegation.notifyPolicy) && delegation.batchId) {
     const barrierStatus = await notifyBatchBarrierIfComplete(deps, delegation, now)
     if (barrierStatus === 'deferred') {
