@@ -8,13 +8,16 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 vi.mock('electron', () => ({
   app: { isPackaged: false, commandLine: { hasSwitch: () => false }, getPath: () => '' },
   BrowserWindow: class {},
+  dialog: {},
+  ipcMain: {},
   nativeTheme: {},
   safeStorage: {},
   session: {},
   shell: {}
 }))
 
-import { argumentsAfterDataMove, mayPassOnce, startDataMoveInstead } from './data-move-start'
+import { startDataMoveInstead } from './data-move-start'
+import { argumentsAfterDataMove, mayPassOnce } from './data-move-visit'
 import { dataMovePlan } from './data-move-plan'
 
 let root = ''

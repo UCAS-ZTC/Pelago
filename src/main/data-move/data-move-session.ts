@@ -53,7 +53,7 @@ export async function visitDataMove(deps: DataMoveSessionDeps): Promise<DataMove
 }
 
 /** Whatever happens, the window gets a reason, and a file is named when there is one. */
-function putOffFor(error: unknown): DataMovePutOff {
+export function putOffFor(error: unknown): DataMovePutOff {
   if (error instanceof DataMovePutOff) {
     return error
   }

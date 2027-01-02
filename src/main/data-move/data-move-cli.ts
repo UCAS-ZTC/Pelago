@@ -2,13 +2,14 @@
 // process in the middle. It has no window and no key of Windows; it never looks for the real folders.
 import { stat, writeFile } from 'node:fs/promises'
 import { parseArgs } from 'node:util'
+import { visitWayBack } from './data-move-back'
 import type { DataMoveProgress } from './data-move-control'
 import { realDataMoveDisk, type DataMoveDisk } from './data-move-disk'
 import { noKeys } from './data-move-keys'
 import { dataMovePlan, journalRoot } from './data-move-plan'
 import { DataMovePutOff } from './data-move-put-off'
 import { countDataMove, type DataMoveDeps } from './data-move-run'
-import { visitDataMove } from './data-move-session'
+import { visitDataMove, type DataMoveSessionDeps } from './data-move-session'
 import { volumesOfThisComputer } from './data-move-space'
 
 const USAGE = `Usage: data-move-cli --from-home DIR [--from-data DIR] --to-home DIR [--to-data DIR]
@@ -16,7 +17,7 @@ const USAGE = `Usage: data-move-cli --from-home DIR [--from-data DIR] --to-home 
   --run                 copy, check, compare, switch, check the first start
   --named-home DIR      where the company used to lie, when --from-home is a copy of it
   --named-data DIR      the same for --from-data
-  --back                fill the old names from the new ones
+  --back                the way back: --from-* are the new folders, --to-* the old ones
   --claude-projects DIR a folder with transcripts of Claude that follow the employees
   --stop-at POINT       end the process hard at a point, for rehearsals of an interruption:
                         counted, copied, databases, texts, before-compare, ready, rename-0, rename-1,
@@ -119,12 +120,17 @@ async function main(argv: string[]): Promise<number> {
 }
 
 async function move(deps: DataMoveDeps, claudeProjects?: string): Promise<number> {
-  const outcome = await visitDataMove({
+  const session: DataMoveSessionDeps = {
     ...deps,
     takeOrcaData: true,
     claudeProjects: claudeProjects ? [claudeProjects] : [],
     openOneKey: async () => 'nothing-sealed'
-  })
+  }
+  if (deps.plan.direction === 'old') {
+    print({ kind: 'back', ...(await visitWayBack(session)) })
+    return 0
+  }
+  const outcome = await visitDataMove(session)
   print({ dataFolder: journalRoot(deps.plan).to, ...outcome })
   return outcome.kind === 'set-aside' ? 1 : 0
 }

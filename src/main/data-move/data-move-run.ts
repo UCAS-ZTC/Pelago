@@ -90,44 +90,64 @@ export async function countDataMove(
 /** Copies, checks, compares and switches. Afterwards the new pair is in force, but not yet confirmed. */
 export async function runDataMove(deps: DataMoveDeps): Promise<DataMoveReport> {
   const { plan, disk } = deps
-  const reached = deps.reached ?? (async () => {})
-  const startedAt = deps.now().toISOString()
   const between = await isBetweenTheRenames(plan)
   if (!between) {
     await assertTargetsAreFree(plan)
   }
-  const journal = await DataMoveJournal.open(plan, { id: randomUUID(), since: startedAt })
-  let report: DataMoveReport | null = null
-  try {
+  const report = await withJournal(deps, async (journal, startedAt) => {
     if (between) {
       if ((await changesInOldFolders(deps, journal)).length === 0) {
-        await journal.close()
-        return await finishSwitch(deps)
+        return null
       }
       // The old pair was in force and somebody worked in it: the copy is brought up to date first.
       await undoFirstRenames(plan, disk)
     }
-    await unmarkReady(plan)
-    for (let round = 1; ; round++) {
-      report = await bringCopyUpToDate(deps, journal, startedAt)
-      await reached('before-compare')
-      tell(deps, 'compare')
-      const changes = await changesInOldFolders(deps, journal)
-      if (changes.length === 0) {
-        break
-      }
-      if (round === MAX_ROUNDS) {
-        throw new DataMovePutOff('keeps-changing', changes[0].path)
-      }
-      await journal.step('reopened')
-    }
-    await deps.control.check()
-    await markReady(plan, journal.state.id, startedAt)
-    await reached('ready')
+    return prepareRounds(deps, journal, startedAt)
+  })
+  return finishSwitch(deps, report)
+}
+
+/** Everything but the switch: a checked copy beside the folders it will replace. */
+export const prepareCopy = (deps: DataMoveDeps): Promise<DataMoveReport> =>
+  withJournal(deps, (journal, startedAt) => prepareRounds(deps, journal, startedAt))
+
+/** Closed before any folder gets another name: Windows does not rename a folder with an open file. */
+async function withJournal<T>(
+  deps: DataMoveDeps,
+  work: (journal: DataMoveJournal, startedAt: string) => Promise<T>
+): Promise<T> {
+  const startedAt = deps.now().toISOString()
+  const journal = await DataMoveJournal.open(deps.plan, { id: randomUUID(), since: startedAt })
+  try {
+    return await work(journal, startedAt)
   } finally {
     await journal.close().catch(() => {})
   }
-  return finishSwitch(deps, report)
+}
+
+async function prepareRounds(
+  deps: DataMoveDeps,
+  journal: DataMoveJournal,
+  startedAt: string
+): Promise<DataMoveReport> {
+  const reached = deps.reached ?? (async () => {})
+  await unmarkReady(deps.plan)
+  for (let round = 1; ; round++) {
+    const report = await bringCopyUpToDate(deps, journal, startedAt)
+    await reached('before-compare')
+    tell(deps, 'compare')
+    const changes = await changesInOldFolders(deps, journal)
+    if (changes.length === 0) {
+      await deps.control.check()
+      await markReady(deps.plan, journal.state.id, startedAt)
+      await reached('ready')
+      return report
+    }
+    if (round === MAX_ROUNDS) {
+      throw new DataMovePutOff('keeps-changing', changes[0].path)
+    }
+    await journal.step('reopened')
+  }
 }
 
 const DOWNLOADS = new Set(

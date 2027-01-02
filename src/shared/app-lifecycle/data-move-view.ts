@@ -10,6 +10,7 @@ export type DataMoveAct =
   | 'start-empty'
   | 'retry'
   | 'open'
+  | 'close'
 
 export const DATA_MOVE_ACTS: readonly DataMoveAct[] = [
   'start',
@@ -20,7 +21,8 @@ export const DATA_MOVE_ACTS: readonly DataMoveAct[] = [
   'take-orca',
   'start-empty',
   'retry',
-  'open'
+  'open',
+  'close'
 ]
 
 export type DataMoveView = {

@@ -1,102 +1,64 @@
-// Decides at the very start of the app whether this start belongs to the move of the data folders. Then
-// nothing else of Pelago runs: the mover works with a throw-away profile, and Pelago starts anew after it.
-import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
-import { rm } from 'node:fs/promises'
-import { homedir, tmpdir } from 'node:os'
+// Decides at the very start of the app whether this start belongs to the move of the data folders, and
+// closes the old folders behind a company that has moved.
+import { readFileSync } from 'node:fs'
+import { homedir } from 'node:os'
 import { join } from 'node:path'
-import { app, type Event } from 'electron'
+import { app, dialog, shell } from 'electron'
 import {
   PELAGO_HOME_MARK_FILE,
   parsePelagoHomeMark,
-  type PelagoDataParents
+  type PelagoDataParents,
+  type PelagoHomeMark
 } from '../../shared/app-lifecycle/pelago-data-places'
-import { setSecretStore } from '../../shared/secure-storage/secret-store'
 import {
   decidePelagoDataPlaces,
   pelagoDataMoveTurnedOn,
   type PelagoDataPlacesDecision
 } from '../data-places/data-places-in-force'
-import { markFreshPelagoDataPlaces } from '../data-places/fresh-data-places-mark'
-import { ElectronSecretStore } from '../host/electron-secret-store'
-import { guardedSafeStorage, prepareWindowsSafeStorage } from '../host/safe-storage-availability'
-import { mainI18n, prepareEarlyMainUiLanguage, translateMain } from '../i18n/main-i18n'
-import { stopLocalTerminalDaemons } from '../daemon/launch/local-terminal-daemon-stop'
+import { prepareEarlyMainUiLanguage, translateMain } from '../i18n/main-i18n'
 import { argvRequestsServeMode } from '../startup/serve-launch/serve-mode-argv'
 import { isBackgroundLaunch } from '../window/activation/foreground-activation-policy'
-import { claudeProjectFolders } from './data-move-claude-transcripts'
-import { standingOfDataMove } from './data-move-decide'
-import { guideDataMove, type DataMoveGuideEnd } from './data-move-guide'
-import { dataMovePlanFor, journalRoot, type DataMovePlan } from './data-move-plan'
-import { terminalsOfOldFolder } from './data-move-terminals'
-import { openDataMoveWindow } from './data-move-window'
-import { startDataMoveThread } from './data-move-worker'
+import { closeOldFolders, lookAtOldFoldersLater } from './data-move-after'
+import { finishInterruptedWayBack, isWayBackRequested } from './data-move-back'
+import { findUnmovedCompany } from './data-move-finder'
+import { dataMovePlanFor, journalRoot } from './data-move-plan'
+import {
+  beginDataMoveVisit,
+  dataMoveProfileFolder,
+  forgetProfileLater,
+  mayPassOnce
+} from './data-move-visit'
 
 /** Lets a build that is not installed, or one with its own profile folder, go through the move. */
 export const PELAGO_DATA_MOVE_ANY_START_ENV = 'PELAGO_DATA_MOVE_ANY_START'
-/** Left in the throw-away profile: the start right after the mover goes past the question once. */
-const PASS = 'pass-once'
-const PASS_COUNTS_MS = 5 * 60 * 1000
-/** One name for all starts, so a second one finds the first. */
-const PROFILE = 'pelago-data-move'
 
-export const dataMoveProfileFolder = (): string => join(tmpdir(), PROFILE)
-
-/** True once: the note is taken away with the first look. */
-export function mayPassOnce(profile: string, now: number): boolean {
-  const note = join(profile, PASS)
-  try {
-    const at = Number(readFileSync(note, 'utf8'))
-    rmSync(note, { force: true })
-    return Math.abs(now - at) < PASS_COUNTS_MS
-  } catch {
-    return false
-  }
-}
-
-/** Arguments for the start after the mover. A profile folder that was named follows the data. */
-export function argumentsAfterDataMove(
-  argv: readonly string[],
-  plan: DataMovePlan,
-  end: DataMoveGuideEnd
-): string[] {
-  const { from, to } = journalRoot(plan)
-  return argv.map((arg) =>
-    end !== 'old' && arg.toLowerCase() === `--user-data-dir=${from}`.toLowerCase()
-      ? `--user-data-dir=${to}`
-      : arg
-  )
-}
-
-function belongsToTheMove(argv: readonly string[]): boolean {
-  if (process.platform !== 'win32' || argvRequestsServeMode(argv) || isBackgroundLaunch()) {
-    return false
-  }
+function isInstalledApp(): boolean {
   return (
-    process.env[PELAGO_DATA_MOVE_ANY_START_ENV] === '1' ||
-    (app.isPackaged && !app.commandLine.hasSwitch('user-data-dir'))
+    process.platform === 'win32' &&
+    (process.env[PELAGO_DATA_MOVE_ANY_START_ENV] === '1' ||
+      (app.isPackaged && !app.commandLine.hasSwitch('user-data-dir')))
   )
 }
 
 /** As the ordinary start does it: Windows is asked; a named profile folder goes by the environment. */
-function appDataFolder(homeDir: string): string {
+function parentsOfThisUser(): PelagoDataParents {
+  const homeDir = homedir()
   const named = process.env.APPDATA?.trim() || join(homeDir, 'AppData', 'Roaming')
   if (app.commandLine.hasSwitch('user-data-dir')) {
-    return named
+    return { homeDir, appDataDir: named }
   }
   try {
-    return app.getPath('appData') || named
+    return { homeDir, appDataDir: app.getPath('appData') || named }
   } catch {
-    return named
+    return { homeDir, appDataDir: named }
   }
 }
 
-function decide(): PelagoDataPlacesDecision | null {
-  const homeDir = homedir()
+function decide(parents: PelagoDataParents): PelagoDataPlacesDecision | null {
   try {
     return decidePelagoDataPlaces({
+      ...parents,
       platform: process.platform,
-      homeDir,
-      appDataDir: appDataFolder(homeDir),
       turnedOn: pelagoDataMoveTurnedOn()
     })
   } catch {
@@ -105,119 +67,86 @@ function decide(): PelagoDataPlacesDecision | null {
   }
 }
 
-function isUnconfirmed(dataFolder: string): boolean {
+function markIn(dataFolder: string): PelagoHomeMark | null {
   try {
-    const text = readFileSync(join(dataFolder, PELAGO_HOME_MARK_FILE), 'utf8')
-    return parsePelagoHomeMark(text)?.state === 'switched'
+    return parsePelagoHomeMark(readFileSync(join(dataFolder, PELAGO_HOME_MARK_FILE), 'utf8'))
   } catch {
+    return null
+  }
+}
+
+/** True when this start belongs to the mover, or must not go on. */
+export function startDataMoveInstead(argv: readonly string[] = process.argv): boolean {
+  if (!isInstalledApp()) {
+    return false
+  }
+  try {
+    return decideThisStart(argv)
+  } catch (error) {
+    // The mover may fail; then Pelago starts with the folders in force, which are complete.
+    console.error('[data-move] Could not look at the data folders:', error)
     return false
   }
 }
 
-/** True when the mover has taken this start. */
-export function startDataMoveInstead(argv: readonly string[] = process.argv): boolean {
-  if (!belongsToTheMove(argv)) {
+function decideThisStart(argv: readonly string[]): boolean {
+  const parents = parentsOfThisUser()
+  finishInterruptedWayBack(parents)
+  const decision = decide(parents)
+  if (!decision) {
     return false
   }
-  const decision = decide()
-  if (!decision?.appDataDir) {
-    return false
-  }
-  const plan = dataMovePlanFor(decision)
-  const isCheck = decision.reason === 'mark' && isUnconfirmed(journalRoot(plan).to)
-  if (
-    (decision.reason !== 'old-data' && !isCheck) ||
-    mayPassOnce(dataMoveProfileFolder(), Date.now())
-  ) {
-    forgetProfileLater()
-    return false
-  }
-  startOwnProfile(journalRoot(plan)[isCheck ? 'to' : 'from'])
-  if (!app.requestSingleInstanceLock()) {
-    app.exit(0)
+  const unmoved = findUnmovedCompany(decision, translateMain)
+  if (unmoved) {
+    void explainUnmovedCompany(decision)
     return true
   }
-  void app
-    .whenReady()
-    .then(() => visit(plan, decision))
-    .catch((error: unknown) => {
-      console.error('[data-move] The mover ended with a fault:', error)
-      return 'old' as const
-    })
-    .then((end) => {
-      if (end === 'old') {
-        writeFileSync(join(dataMoveProfileFolder(), PASS), String(Date.now()))
-      }
-      app.relaunch({ args: argumentsAfterDataMove(argv.slice(1), plan, end) })
-      app.exit(0)
-    })
-  return true
-}
-
-/**
- * The key for all sealed values lies in `Local State` of the data folder, sealed by Windows for this
- * user. Electron reads it from the profile folder while it starts, so the copy must be there now.
- */
-function startOwnProfile(dataFolder: string): void {
-  const profile = dataMoveProfileFolder()
-  mkdirSync(profile, { recursive: true })
-  const keyFile = join(dataFolder, 'Local State')
-  if (existsSync(keyFile)) {
-    try {
-      copyFileSync(keyFile, join(profile, 'Local State'))
-    } catch (error) {
-      // Held by a second start, which copied the same file. A wrong key shows before the copy begins.
-      console.warn('[data-move] Could not copy the key file:', error)
+  // A server and a start in the background have nobody to ask. They use the folders in force.
+  const hasOwner = !argvRequestsServeMode(argv) && !isBackgroundLaunch()
+  const newData = journalRoot(dataMovePlanFor(parents)).to
+  const oldData = journalRoot(dataMovePlanFor(parents)).from
+  const mark = decision.reason === 'mark' ? markIn(newData) : null
+  if (hasOwner && !mayPassOnce(dataMoveProfileFolder(), Date.now())) {
+    if (decision.reason === 'old-data') {
+      beginDataMoveVisit({ parents, work: 'move', keyFolder: oldData }, argv)
+      return true
+    }
+    if (mark?.state === 'switched') {
+      beginDataMoveVisit({ parents, work: 'move', keyFolder: newData }, argv)
+      return true
+    }
+    if (mark && isWayBackRequested(newData)) {
+      beginDataMoveVisit({ parents, work: 'back', keyFolder: newData }, argv)
+      return true
     }
   }
-  app.setPath('userData', profile)
-  app.setPath('sessionData', profile)
-}
-
-/** The mover has just ended and its helpers may still hold files. What stays, goes another time. */
-function forgetProfileLater(): void {
-  const profile = dataMoveProfileFolder()
-  if (existsSync(profile)) {
-    setTimeout(() => {
-      void rm(profile, { recursive: true, force: true }).catch(() => {})
-    }, 60_000).unref()
+  forgetProfileLater()
+  // A company that began in the new folders has no backup, and folders with the old names are Orca's.
+  if (mark?.origin === 'moved') {
+    if (!closeOldFolders(dataMovePlanFor(parents), hasOwner)) {
+      return true
+    }
+    lookAtOldFoldersLater(dataMovePlanFor(parents))
   }
+  return false
 }
 
-async function visit(plan: DataMovePlan, parents: PelagoDataParents): Promise<DataMoveGuideEnd> {
-  app.on('window-all-closed', (event?: Event) => event?.preventDefault?.())
+async function explainUnmovedCompany(decision: PelagoDataPlacesDecision): Promise<void> {
+  await app.whenReady()
   await prepareEarlyMainUiLanguage()
-  await prepareWindowsSafeStorage()
-  setSecretStore(new ElectronSecretStore())
-  const window = await openDataMoveWindow()
-  app.on('second-instance', () => window.focus())
-  const oldData = journalRoot(plan).from
-  try {
-    const end = await guideDataMove({
-      words: {
-        lang: mainI18n.language,
-        t: (key, fallback, values) => translateMain(key, fallback, values)
-      },
-      standing: await standingOfDataMove(plan),
-      show: window.show,
-      nextAct: window.nextAct,
-      onAct: window.onAct,
-      terminals: () => terminalsOfOldFolder(oldData),
-      endTerminals: () => stopLocalTerminalDaemons(oldData),
-      work: (options) =>
-        startDataMoveThread({
-          ...options,
-          plan,
-          claudeProjects: claudeProjectFolders(parents.homeDir, process.env),
-          openSealed: (sealed) => guardedSafeStorage.decryptString(sealed)
-        }),
-      now: Date.now
+  const words = findUnmovedCompany(decision, translateMain)
+  if (words && !isBackgroundLaunch()) {
+    const { response } = await dialog.showMessageBox({
+      type: 'info',
+      title: 'Pelago',
+      message: words.title,
+      detail: words.text,
+      buttons: [words.button, translateMain('dataMove.button.close', 'Close')],
+      cancelId: 1
     })
-    if (end === 'empty') {
-      markFreshPelagoDataPlaces(parents)
+    if (response === 0) {
+      await shell.openExternal(words.url)
     }
-    return end
-  } finally {
-    window.close()
   }
+  app.exit(1)
 }

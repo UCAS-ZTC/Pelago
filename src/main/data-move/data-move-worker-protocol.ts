@@ -5,11 +5,15 @@ import type { ResealedKeys } from './data-move-keys'
 import type { DataMovePlan } from './data-move-plan'
 import type { DataMovePutOffReason } from './data-move-put-off'
 import type { DataMoveOutcome } from './data-move-session'
+import type { WayBackOutcome } from './data-move-back'
+import type { OldFolderWatch } from './data-move-watch'
 
 export type DataMoveWork = {
   plan: DataMovePlan
-  /** `count` reads only. */
-  work: 'count' | 'move'
+  /** `count` reads only. `back`: to the earlier version. `watch`: looks at the old folders. */
+  work: 'count' | 'move' | 'back' | 'watch'
+  /** For `watch`: this look belongs to a start of Pelago. */
+  countsAsStart?: boolean
   takeOrcaData: boolean
   /** Where Claude keeps its transcripts. */
   claudeProjects: string[]
@@ -35,6 +39,8 @@ export type DataMoveFromThread =
   | { kind: 'ask-reseal'; id: number; from: string; to: string; text: string }
   | { kind: 'counted'; count: DataMoveCounted }
   | { kind: 'outcome'; outcome: DataMoveOutcome }
+  | { kind: 'back'; outcome: WayBackOutcome }
+  | { kind: 'watched'; watch: OldFolderWatch | null }
   | { kind: 'put-off'; reason: DataMovePutOffReason; detail: string | null }
 
 export type DataMoveToThread =

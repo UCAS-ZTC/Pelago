@@ -8818,7 +8818,22 @@
       "separatedFiles": "Files that were shared with another folder and are separate now",
       "namesOldFolder": "Files of employees that still name the old folder",
       "longPaths": "Paths too long for some programs",
-      "notText": "Settings files that could not be read as text"
+      "notText": "Settings files that could not be read as text",
+      "backupChanged": "{{count}} files changed in the backup after the move.",
+      "takeOver": "Take over",
+      "takenBeside": "Both versions are kept: {{name}}",
+      "takeFailed": "The file could not be copied.",
+      "deletable": "The backup is no longer needed and can be deleted.",
+      "delete": "Delete backup",
+      "deleteConfirm": "Delete these folders into the recycle bin?",
+      "deleteForGood": "The recycle bin did not take the folders. Delete them for good?",
+      "deleted": "Backup deleted",
+      "deleteRefused": "The backup is still needed and was not deleted.",
+      "prepareEarlier": "Prepare for the earlier version",
+      "prepareConfirm": "Pelago restarts and copies the newest data back into the old folder.",
+      "restart": "Restart",
+      "cancel": "Cancel",
+      "cutTranscripts": "Claude chats that begin anew because of long folder names: {{count}}"
     }
   },
   "crashReport": {
@@ -9433,7 +9448,8 @@
       "takeOrca": "Copy the data",
       "startEmpty": "Start empty",
       "retry": "Try again",
-      "open": "Open Pelago"
+      "open": "Open Pelago",
+      "close": "Close"
     },
     "time": {
       "underOne": "less than 1 minute",
@@ -9500,6 +9516,20 @@
       "keys": "The saved passwords could not be opened with the new folder.",
       "differs": "The copy was not the same as the original. Check the disk.",
       "failed": "The move stopped because of a fault."
+    },
+    "back": {
+      "title": "Prepare for the earlier version",
+      "text": "Pelago copies the newest data back into the old folder. What lies there now is kept under another name. Afterwards install the earlier version.",
+      "doneTitle": "Ready for the earlier version",
+      "doneText": "The newest data lies in the old folder. Install the earlier version of Pelago now.",
+      "putOffTitle": "The preparation is postponed",
+      "putOffText": "Nothing is lost: Pelago works on with the new folder."
+    },
+    "oldVersionRuns": "An earlier version of Pelago is running on this computer. Close it, then open Pelago again.",
+    "finder": {
+      "title": "The company data is still in the old folder",
+      "text": "This version cannot take it over. Install version {{version}} first; it moves the data. Then install this version again.",
+      "button": "Get version {{version}}"
     }
   }
 }

@@ -18,26 +18,29 @@ export type FirstStartVerdict =
   | { good: true }
   | { good: false; fault: FirstStartFault; detail: string }
 
+/** Looks at the folders in force, or at the finished copy before it gets their names. */
 export async function checkFirstStart(
   plan: DataMovePlan,
-  openOneKey: () => Promise<'opened' | 'nothing-sealed' | 'does-not-open'>
+  openOneKey: () => Promise<'opened' | 'nothing-sealed' | 'does-not-open'>,
+  at: 'to' | 'stage' = 'to'
 ): Promise<FirstStartVerdict> {
-  const report = await readDataMoveReport(plan.roots.at(-1)!.to)
+  const folders = plan.roots.map((root) => root[at])
+  const report = await readDataMoveReport(folders.at(-1)!)
   if (!report) {
     return { good: false, fault: 'no-report', detail: '' }
   }
   // A start in the background or a command can have worked in the new pair before this check. Then the
   // numbers of the report are history, and only what cannot be opened is a fault.
   const isUntouched = (
-    await Promise.all(report.databases.map((moved) => isAsFinished(plan, moved)))
+    await Promise.all(report.databases.map((moved) => isAsFinished(folders, moved)))
   ).every(Boolean)
-  const present = new Set(await readdir(join(plan.roots[0].to, 'bots')).catch(() => []))
+  const present = new Set(await readdir(join(folders[0], 'bots')).catch(() => []))
   const missing = report.employees.find((employee) => !present.has(employee))
   if (missing !== undefined && (isUntouched || present.size === 0)) {
     return { good: false, fault: 'employee-missing', detail: missing }
   }
   for (const moved of report.databases) {
-    const path = join(plan.roots[moved.root].to, moved.path)
+    const path = join(folders[moved.root], moved.path)
     if (!(await stat(path).catch(() => null))?.isFile()) {
       return { good: false, fault: 'database-missing', detail: moved.path }
     }
@@ -54,8 +57,8 @@ export async function checkFirstStart(
     : { good: true }
 }
 
-async function isAsFinished(plan: DataMovePlan, moved: MovedDatabase): Promise<boolean> {
-  const path = join(plan.roots[moved.root].to, moved.path)
+async function isAsFinished(folders: readonly string[], moved: MovedDatabase): Promise<boolean> {
+  const path = join(folders[moved.root], moved.path)
   const [file, unsaved] = await Promise.all([
     stat(path).catch(() => null),
     stat(`${path}-wal`).catch(() => null)

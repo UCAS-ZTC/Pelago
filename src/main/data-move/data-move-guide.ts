@@ -5,6 +5,9 @@ import type { DataMoveStanding } from './data-move-decide'
 import type { DataMovePutOffReason } from './data-move-put-off'
 import type { OldTerminals } from './data-move-terminals'
 import {
+  backDoneView,
+  backOfferView,
+  backPutOffView,
   countingView,
   movedView,
   offerView,
@@ -33,15 +36,18 @@ export type DataMoveGuidePorts = {
   terminals: () => Promise<OldTerminals>
   endTerminals: () => Promise<void>
   work: (options: {
-    work: 'count' | 'move'
+    work: 'count' | 'move' | 'back'
     takeOrcaData: boolean
     onProgress: (progress: DataMoveProgress) => void
   }) => RunningDataMove
   now: () => number
 }
 
-/** `old`: Pelago starts with the old folders. `empty`: the owner leaves Orca's data alone. */
-export type DataMoveGuideEnd = 'moved' | 'old' | 'empty'
+/**
+ * `old`: Pelago starts with the folders it had. `empty`: the owner leaves Orca's data alone. `back`: the
+ * old folders are ready for the earlier version, and this one must not start again.
+ */
+export type DataMoveGuideEnd = 'moved' | 'old' | 'empty' | 'back'
 
 export async function guideDataMove(ports: DataMoveGuidePorts): Promise<DataMoveGuideEnd> {
   let takeOrcaData = false
@@ -126,14 +132,52 @@ async function count(ports: DataMoveGuidePorts, takeOrcaData: boolean): Promise<
   return (await ports.nextAct()) === 'start' ? null : { end: 'old' }
 }
 
-async function move(ports: DataMoveGuidePorts, takeOrcaData: boolean): Promise<DataMoveResult> {
+/** To the earlier version, after the owner asked for it in Settings. */
+export async function guideWayBack(
+  ports: DataMoveGuidePorts,
+  takeOutHooks: () => Promise<void>
+): Promise<DataMoveGuideEnd> {
+  for (;;) {
+    ports.show(backOfferView(ports.words))
+    if ((await ports.nextAct()) !== 'start') {
+      return 'old'
+    }
+    if ((await ports.terminals()) !== 'none') {
+      await ports.endTerminals().catch(() => {})
+    }
+    // The earlier version does not know the new entries and would add its own beside them.
+    await takeOutHooks()
+    const result = await move(ports, false, 'back')
+    if (result.kind === 'back') {
+      ports.show(backDoneView(ports.words))
+      await ports.nextAct()
+      return 'back'
+    }
+    const reason = result.kind === 'put-off' ? result.reason : 'failed'
+    if (reason === 'later') {
+      return 'old'
+    }
+    ports.show(
+      backPutOffView(ports.words, reason, result.kind === 'put-off' ? result.detail : null)
+    )
+    if ((await ports.nextAct()) !== 'retry') {
+      return 'old'
+    }
+  }
+}
+
+async function move(
+  ports: DataMoveGuidePorts,
+  takeOrcaData: boolean,
+  work: 'move' | 'back' = 'move'
+): Promise<DataMoveResult> {
   let latest: DataMoveProgress = { step: 'count', files: 0, totalFiles: 0, bytes: 0, totalBytes: 0 }
   let held = false
   const speed = measureSpeed(ports.now)
   const draw = (): void =>
     ports.show(workingView(ports.words, latest, { held, secondsLeft: speed(latest, held) }))
   const running = ports.work({
-    work: 'move',
+    work,
     takeOrcaData,
     onProgress: (progress) => {
       latest = progress
@@ -163,7 +207,7 @@ async function settle(ports: DataMoveGuidePorts, result: DataMoveResult): Promis
   if (result.kind === 'put-off') {
     return result.reason === 'later' ? { end: 'old' } : putOff(result.reason, result.detail)
   }
-  if (result.kind === 'counted') {
+  if (result.kind !== 'outcome') {
     return putOff('failed')
   }
   if (result.outcome.kind === 'set-aside') {

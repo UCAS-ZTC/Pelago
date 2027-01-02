@@ -1,7 +1,7 @@
 // Claude keeps the transcript of a chat in a folder named after the place where the chat ran, and
 // continues a chat only from there. The employees' places have new names now, so their transcripts get a
 // second name below the new ones. Nothing is taken away: the old names lead to the same files.
-import { copyFile, link, lstat, mkdir, readdir, realpath } from 'node:fs/promises'
+import { copyFile, link, lstat, mkdir, readdir, readFile, realpath, rm } from 'node:fs/promises'
 import { join } from 'node:path'
 import {
   claudeProjectBucketNameBelowScope,
@@ -75,6 +75,23 @@ async function distinctFolders(
   return [...new Set(real.filter((folder) => folder !== null))]
 }
 
+/**
+ * Where two names of one file were not possible, the other name holds a copy of an earlier day. When it
+ * is only the beginning of the present transcript, it makes room; anything else stays.
+ */
+async function takeAwayBeginning(source: string, target: string): Promise<void> {
+  const [now, before] = await Promise.all(
+    [source, target].map((path) => lstat(path).catch(() => null))
+  )
+  if (!now || !before || before.ino === now.ino || before.size >= now.size) {
+    return
+  }
+  const [whole, beginning] = await Promise.all([readFile(source), readFile(target)])
+  if (whole.subarray(0, beginning.length).equals(beginning)) {
+    await rm(target)
+  }
+}
+
 async function giveSecondNames(
   from: string,
   to: string,
@@ -92,6 +109,7 @@ async function giveSecondNames(
       await giveSecondNames(source, target, carried)
     } else if (entry.isFile()) {
       try {
+        await takeAwayBeginning(source, target)
         await link(source, target).catch(async (error: unknown) => {
           if (errorCode(error) === 'EEXIST') {
             throw error

@@ -12434,7 +12434,22 @@
       "separatedFiles": "原與其他資料夾共用、現已獨立的檔案",
       "namesOldFolder": "員工檔案中仍寫有舊資料夾路徑",
       "longPaths": "對部分程式過長的路徑",
-      "notText": "無法按文字讀取的設定檔"
+      "notText": "無法按文字讀取的設定檔",
+      "backupChanged": "遷移後備份中有 {{count}} 個檔案變動。",
+      "takeOver": "複製到新資料夾",
+      "takenBeside": "兩個版本均已保留：{{name}}",
+      "takeFailed": "檔案未能複製。",
+      "deletable": "備份已不再需要，可以刪除。",
+      "delete": "刪除備份",
+      "deleteConfirm": "將這些資料夾刪除到資源回收筒？",
+      "deleteForGood": "資源回收筒無法容納，是否徹底刪除？",
+      "deleted": "備份已刪除",
+      "deleteRefused": "備份仍需保留，未刪除。",
+      "prepareEarlier": "為退回舊版做準備",
+      "prepareConfirm": "Pelago 將重新啟動，並把最新資料複製回舊資料夾。",
+      "restart": "重新啟動",
+      "cancel": "取消",
+      "cutTranscripts": "因資料夾名稱過長而重新開始的 Claude 對話：{{count}} 個"
     }
   },
   "crashReport": {
@@ -13272,7 +13287,8 @@
       "takeOrca": "複製資料",
       "startEmpty": "從空白開始",
       "retry": "重試",
-      "open": "開啟 Pelago"
+      "open": "開啟 Pelago",
+      "close": "關閉"
     },
     "time": {
       "underOne": "不到 1 分鐘",
@@ -13339,6 +13355,20 @@
       "keys": "新資料夾無法開啟已儲存的密碼。",
       "differs": "副本與原件不一致，請檢查磁碟。",
       "failed": "遷移因故障中止。"
+    },
+    "back": {
+      "title": "為退回舊版做準備",
+      "text": "Pelago 把最新資料複製回舊資料夾，舊資料夾現有內容改名保留。完成後請安裝舊版。",
+      "doneTitle": "可以安裝舊版了",
+      "doneText": "最新資料已在舊資料夾中，請現在安裝舊版 Pelago。",
+      "putOffTitle": "準備已延後",
+      "putOffText": "資料沒有遺失，Pelago 繼續使用新資料夾。"
+    },
+    "oldVersionRuns": "這台電腦上正在執行舊版 Pelago。請先關閉舊版，再開啟 Pelago。",
+    "finder": {
+      "title": "公司資料仍在舊資料夾中",
+      "text": "此版本無法遷移資料。請先安裝 {{version}} 版完成遷移，再安裝此版本。",
+      "button": "取得 {{version}} 版"
     }
   }
 }

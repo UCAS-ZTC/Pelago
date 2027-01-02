@@ -1,14 +1,16 @@
 // The thread of the mover. Everything that reads, copies or checks happens here.
 import { parentPort, workerData } from 'node:worker_threads'
 import { setTimeout as wait } from 'node:timers/promises'
+import { visitWayBack } from './data-move-back'
 import type { DataMoveControl, DataMoveProgress } from './data-move-control'
 import { realDataMoveDisk } from './data-move-disk'
 import type { DataMoveKeys } from './data-move-keys'
 import { DataMovePutOff } from './data-move-put-off'
 import { countDataMove } from './data-move-run'
-import { visitDataMove } from './data-move-session'
+import { visitDataMove, type DataMoveSessionDeps } from './data-move-session'
 import { volumesOfThisComputer } from './data-move-space'
 import { keepPutOff } from './data-move-status'
+import { watchOldFolders } from './data-move-watch'
 import {
   CALLED_OFF,
   HELD,
@@ -84,7 +86,18 @@ async function main(): Promise<void> {
       tell({ kind: 'counted', count })
       return
     }
-    const outcome = await visitDataMove({
+    if (work.work === 'watch') {
+      const now = new Date()
+      const watch = await watchOldFolders(
+        work.plan,
+        realDataMoveDisk,
+        now,
+        work.countsAsStart === true
+      )
+      tell({ kind: 'watched', watch })
+      return
+    }
+    const session: DataMoveSessionDeps = {
       ...shared,
       control: {
         ...control,
@@ -101,9 +114,18 @@ async function main(): Promise<void> {
         const answer = await ask((id) => ({ kind: 'ask-key', id }))
         return answer.kind === 'key' ? answer.result : 'does-not-open'
       }
-    })
-    tell({ kind: 'outcome', outcome })
+    }
+    tell(
+      work.work === 'back'
+        ? { kind: 'back', outcome: await visitWayBack(session) }
+        : { kind: 'outcome', outcome: await visitDataMove(session) }
+    )
   } catch (error) {
+    if (work.work === 'watch') {
+      console.warn('[data-move] Could not look at the old folders:', error)
+      tell({ kind: 'watched', watch: null })
+      return
+    }
     const record = await keepPutOff(work.plan, error, new Date().toISOString(), bytes)
     tell({ kind: 'put-off', reason: record.reason, detail: record.detail })
   } finally {

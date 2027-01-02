@@ -162,6 +162,14 @@ async function readJournal(path: string): Promise<JournalLine[]> {
   })
 }
 
+/** Content of the originals at the time of the move, by entry. */
+export async function readMovedHashes(folder: string): Promise<Map<string, string>> {
+  const lines = await readJournal(join(folder, DATA_MOVE_RECORD_FOLDER, JOURNAL))
+  return new Map(
+    lines.flatMap((line) => (line.line === 'file' ? [[line.key, line.hash] as const] : []))
+  )
+}
+
 /** `folder` is the data folder itself, staged or in force. */
 export async function readMovedList(folder: string): Promise<DataMoveList | null> {
   const text = await readFile(join(folder, DATA_MOVE_RECORD_FOLDER, LIST), 'utf8').catch(

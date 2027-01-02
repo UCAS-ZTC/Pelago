@@ -31,7 +31,8 @@ const button = ({ t }: DataMoveWordsPort, act: DataMoveAct): DataMoveView['butto
     'take-orca': () => t('dataMove.button.takeOrca', 'Copy the data'),
     'start-empty': () => t('dataMove.button.startEmpty', 'Start empty'),
     retry: () => t('dataMove.button.retry', 'Try again'),
-    open: () => t('dataMove.button.open', 'Open Pelago')
+    open: () => t('dataMove.button.open', 'Open Pelago'),
+    close: () => t('dataMove.button.close', 'Close')
   }[act]()
 })
 
@@ -201,3 +202,42 @@ export const putOffView = (
     },
     ['open', 'retry']
   )
+
+export const backOfferView = (port: DataMoveWordsPort): DataMoveView =>
+  view(
+    port,
+    {
+      title: port.t('dataMove.back.title', 'Prepare for the earlier version'),
+      text: port.t(
+        'dataMove.back.text',
+        'Pelago copies the newest data back into the old folder. What lies there now is kept under another name. Afterwards install the earlier version.'
+      )
+    },
+    ['start', 'later']
+  )
+
+export const backDoneView = (port: DataMoveWordsPort): DataMoveView =>
+  view(
+    port,
+    {
+      title: port.t('dataMove.back.doneTitle', 'Ready for the earlier version'),
+      text: port.t(
+        'dataMove.back.doneText',
+        'The newest data lies in the old folder. Install the earlier version of Pelago now.'
+      )
+    },
+    ['close']
+  )
+
+export const backPutOffView = (
+  port: DataMoveWordsPort,
+  reason: DataMovePutOffReason,
+  detail: string | null
+): DataMoveView => ({
+  ...putOffView(port, reason, detail),
+  title: port.t('dataMove.back.putOffTitle', 'The preparation is postponed'),
+  text: `${putOffWords(port.t, reason)} ${port.t(
+    'dataMove.back.putOffText',
+    'Nothing is lost: Pelago works on with the new folder.'
+  )}`
+})

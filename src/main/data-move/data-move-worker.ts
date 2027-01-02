@@ -10,6 +10,8 @@ import { keysOfThisProcess, opensASavedKey } from './data-move-keys'
 import type { DataMovePlan } from './data-move-plan'
 import { DataMovePutOff } from './data-move-put-off'
 import type { DataMoveOutcome } from './data-move-session'
+import type { WayBackOutcome } from './data-move-back'
+import type { OldFolderWatch } from './data-move-watch'
 import {
   CALLED_OFF,
   HELD,
@@ -22,6 +24,8 @@ import {
 export type DataMoveResult =
   | { kind: 'counted'; count: DataMoveCounted }
   | { kind: 'outcome'; outcome: DataMoveOutcome }
+  | { kind: 'back'; outcome: WayBackOutcome }
+  | { kind: 'watched'; watch: OldFolderWatch | null }
   | { kind: 'put-off'; reason: DataMovePutOff['reason']; detail: string | null }
 
 export type RunningDataMove = {
@@ -35,6 +39,7 @@ export type DataMoveThreadOptions = {
   plan: DataMovePlan
   work: DataMoveWork['work']
   takeOrcaData?: boolean
+  countsAsStart?: boolean
   claudeProjects?: string[]
   onProgress: (progress: DataMoveProgress) => void
   /** Opens one sealed value, to prove the key of this computer works in the new folder. */
@@ -56,6 +61,7 @@ export function startDataMoveThread(options: DataMoveThreadOptions): RunningData
     plan: options.plan,
     work: options.work,
     takeOrcaData: options.takeOrcaData === true,
+    countsAsStart: options.countsAsStart === true,
     claudeProjects: options.claudeProjects ?? [],
     control
   }
