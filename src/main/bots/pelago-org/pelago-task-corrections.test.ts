@@ -60,3 +60,16 @@ describe('what goes from finished work into the memory', () => {
     expect(text).not.toContain('Owner: 数量也要用公式。')
   })
 })
+
+it('tells what a manager put right itself, and not what was put right below a lead', () => {
+  const acceptance = (delegationId: string, note: string) => ({
+    actorBotId: 'lead', actorName: '\u4e1a\u52a1\u4e3b\u7ba1', delegationId, acceptedAt: 20, fileHashes: {}, note, putRight: ['/d/a.md']
+  })
+  const resultJson = JSON.stringify({
+    deliverableChecks: { fileFacts: [], reportChecks: [], acceptances: [acceptance('D-1', '\u5220\u6389\u91cd\u590d\u7684\u6807\u9898'), acceptance('D-2', '\u4e0d\u5173\u6211\u4e8b')] }
+  })
+  expect(taskCorrections([task('\u4e32\u8bcd', { delegationId: 'D-1', resultJson })], 'me', 10)).toEqual([
+    { by: 'manager', text: 'Put something right in your work on "\u4e32\u8bcd" before accepting it: \u5220\u6389\u91cd\u590d\u7684\u6807\u9898' }
+  ])
+  expect(taskCorrections([task('\u4e32\u8bcd', { delegationId: 'D-1', resultJson })], 'me', 30)).toEqual([])
+})

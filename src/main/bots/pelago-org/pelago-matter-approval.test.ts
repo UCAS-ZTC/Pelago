@@ -448,9 +448,9 @@ describe('reading a text file', () => {
         contextFor('writer') as never
       ).then((res) => JSON.stringify(res))
     expect(await read({})).toContain(
-      '9 characters without spaces, 6 of them Chinese; without heading lines: 6 characters without spaces, 4 of them Chinese'
+      '6 characters with punctuation, without spaces and without the title, 4 of them Chinese; with the title 8'
     )
-    expect(await read({ start_line: 2 })).not.toContain('characters without spaces')
+    expect(await read({ start_line: 2 })).not.toContain('characters with punctuation')
   })
 })
 

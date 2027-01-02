@@ -8,6 +8,9 @@ import {
   resolveHasSuperiorForDelegation,
   runBatchScopeLocked
 } from './pelago-delegation-batch-interim'
+import { answersAbout, noteAnswersTold } from './pelago-change-answers'
+import { partsAsked } from './pelago-change-message'
+import { sinceChangeLines } from './pelago-change-prompts'
 import { askedForLines } from './pelago-order-original'
 import { buildPelagoBatchCompletePrompt } from './pelago-delegation-prompts'
 import { recordInitialFallbackReviewWatch } from './pelago-delegation-review-watchdog'
@@ -149,6 +152,12 @@ export async function notifyBatchBarrierIfCompleteUnlocked(
     deps.armWatchdog?.()
     return 'deferred'
   }
+  const asked = await partsAsked(store)
+  if (siblings.some(({ delegationId }) => asked.has(delegationId)) && !failFastTriggered && !options?.allowIncompleteTimeout) {
+    // Something changed after a part came in, and its maker looks at it again: the last answer fires this.
+    deps.armWatchdog?.()
+    return 'deferred'
+  }
   const claimed = await store.claimBatchNotification({
     ...scope,
     now,
@@ -172,15 +181,17 @@ export async function notifyBatchBarrierIfCompleteUnlocked(
     )
     const liveHashesByDelegationId = await resolveLiveHashesForBatchWake(enrichedSiblings)
     const messageId = buildBatchCompleteWakeMessageId(scope, enrichedSiblings, now)
+    const answers = await answersAbout(store, enrichedSiblings)
+    const usesTools = callsPelagoTools(target.bot.agent, target.sessionId ?? target.bot.chatSessionId)
     try {
       await sendDelegationWakeWithExternalTaint(
         deps,
         target.bot,
         target.sessionId,
         buildPelagoBatchCompletePrompt(delegation.batchId, enrichedSiblings, botsById, {
-          useNativeCollabTools: callsPelagoTools(target.bot.agent, target.sessionId ?? target.bot.chatSessionId),
+          useNativeCollabTools: usesTools,
           liveHashesByDelegationId,
-          askedFor: await askedForLines(store, delegation),
+          askedFor: [...sinceChangeLines(answers), ...(await askedForLines(store, delegation))],
           hasSuperior,
           ...(options?.allowIncompleteTimeout && missingExpectedCount > 0
             ? { missingExpectedCount }
@@ -189,6 +200,7 @@ export async function notifyBatchBarrierIfCompleteUnlocked(
         { messageId },
         enrichedSiblings
       )
+      await noteAnswersTold(store, answers, now)
     } catch (error) {
       await Promise.resolve(store.unclaimBatchNotification({ ...scope, claimedAt: now })).catch(
         () => 0

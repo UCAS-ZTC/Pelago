@@ -11,6 +11,7 @@ import { Button } from '@/components/ui/button'
 import { useTranslate, type Translate } from '@/i18n/use-translate'
 import { cn } from '@/lib/class-names'
 import type { PelagoDelegationRecord } from '../../../../shared/ztc-bots/pelago-delegation-contract'
+import { countedRevisions } from '../../../../shared/ztc-bots/pelago-delegation-send-back'
 import { isDelegationToResume } from '../../../../shared/ztc-bots/pelago-delegation-in-progress'
 import type { PelagoDelegationGrantScope } from '../../../../shared/ztc-bots/pelago-org-schema'
 import type { ZtcEvidenceRef } from '../../../../shared/ztc-bots/pelago-verified-artifact-contract'
@@ -164,11 +165,11 @@ export function PelagoDelegationRow({
               </span>
             </Badge>
           ) : null}
-          {item.revisionCount > 0 ? (
+          {countedRevisions(item) > 0 ? (
             <Badge variant="secondary" className="max-w-full">
               <span className="truncate">
                 {t('ztc.org.delegation.revisionBadge', 'Rev {{count}}/{{max}}', {
-                  count: item.revisionCount,
+                  count: countedRevisions(item),
                   max: item.maxRevisions
                 })}
               </span>

@@ -6,13 +6,13 @@ import type {
   PelagoDelegationRecord,
   PelagoDelegationSharedFile
 } from '../../../shared/ztc-bots/pelago-delegation-contract'
-import { JUDGE_RESULT_WORDS } from '../../../shared/ztc-bots/pelago-handed-out-words'
 import { normalizeBotOrg } from '../../../shared/ztc-bots/pelago-org-tree'
 import { BOT_ORCA_CLI } from '../bot-preamble'
 import {
   buildPelagoBatchCompletePrompt,
   formatDelegationDeliverableRefLines
 } from './pelago-delegation-batch-complete-prompt'
+import { reviewWaysWords } from './pelago-delegation-review-words'
 import { acceptVersionWords, correctedReportNoteLine } from './pelago-delegation-correction-prompts'
 import { orderContextLines, type OrderContext } from './pelago-delegation-order'
 import { filesUnderAllNames } from './pelago-order-original'
@@ -78,6 +78,8 @@ export function buildPelagoDirectivePrompt(
     fallbackCliReport?: boolean
     issuerHome?: string | null
     display?: { title?: string; body?: string; acceptanceCriteria?: string | null }
+    /** What a manager put right in files this task is about. */
+    putRight?: readonly string[]
     /** The orders above this one and the colleagues beside it. */
     order?: { context: OrderContext; nameOf: (botId: string) => string }
   }
@@ -143,6 +145,7 @@ export function buildPelagoDirectivePrompt(
         )
       : []),
     ...(sharedFileLines.length > 0 ? ['', ...sharedFileLines] : []),
+    ...(options?.putRight?.length ? ['', ...options.putRight] : []),
     '',
     ...reportLines,
     'If you find a mistake after you handed in, report again with all files before it is accepted: the new report replaces the earlier one.',
@@ -209,8 +212,11 @@ export function buildPelagoSuperiorWakePrompt(
     [
       nextActionsLine,
       acceptVersionWords(delegation, Boolean(options?.useNativeCollabTools)),
-      delegation.status === 'submitted' ? JUDGE_RESULT_WORDS : ''
-    ].filter(Boolean).join(' ')
+      // Only work that was handed in can be accepted, left or put right.
+      delegation.status === 'submitted' ? reviewWaysWords(Boolean(options?.useNativeCollabTools)) : ''
+    ]
+      .filter(Boolean)
+      .join(' ')
   ].join('\n')
 }
 
@@ -236,12 +242,15 @@ export function buildPelagoReworkPrompt(
   maxRevisions: number,
   feedback: string,
   origin: Bot | null,
-  sharedFiles?: readonly PelagoDelegationSharedFile[]
+  sharedFiles?: readonly PelagoDelegationSharedFile[],
+  /** For a manager's words: how the employee can answer them. */
+  more: readonly string[] = []
 ): string {
   const sharedLines = formatSharedReferenceFilesPromptLines(sharedFiles, origin)
   return [
     `[Pelago Rework Request (${revision}/${maxRevisions}) · Delegation ${delegationId} · ${delegationOriginTag(origin)}]`,
     fenceQuotedText(feedback),
+    ...(more.length > 0 ? ['', ...more] : []),
     ...(sharedLines.length > 0 ? ['', ...sharedLines] : [])
   ].join('\n')
 }

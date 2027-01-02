@@ -1,6 +1,10 @@
 // Objective file-fact formatting & conservative acceptance-criteria gap matching for check prompts.
 import { redactSecretLike } from '../../../shared/crash-reporting/crash-report-redaction'
 import { scrubDirectToolText } from '../../pelago-direct/pelago-direct-output-sanitizer'
+import { onlyLengthLimit, type LengthLimit, type OrderAsksFor } from '../pelago-claims/claims-order-limits'
+import { lengthOf } from '../pelago-claims/claims-files-fit'
+import { textFactWords } from './pelago-deliverable-text-facts'
+import { xlsxGapWords } from './pelago-deliverable-xlsx-gaps'
 import type {
   PelagoDeliverableAcceptanceEntry,
   PelagoDeliverableChecksLedger,
@@ -91,7 +95,8 @@ function formatByteSize(bytes: number): string {
 export function formatDeliverableFileFactLine(
   fact: PelagoDeliverableFileFact,
   vaultSecrets?: readonly string[],
-  displayName?: string
+  displayName?: string,
+  asksFor: OrderAsksFor = { length: false, formulas: false }
 ): string {
   const name = scrubPromptLine(displayName ?? fact.name, vaultSecrets)
   if (!fact.readable) {
@@ -101,9 +106,11 @@ export function formatDeliverableFileFactLine(
   if (fact.parseError) {
     return `- File ${name}: ${meta}; could not read .${fact.kind} details (${scrubPromptLine(fact.parseError, vaultSecrets)})`
   }
+  const textWords = fact.text ? textFactWords(fact.text, asksFor.length || !fact.docx) : ''
+  const textPart = textWords ? `; text: ${scrubPromptLine(textWords, vaultSecrets)}` : ''
   if (fact.docx) {
     const d = fact.docx
-    return `- File ${name}: ${meta}; .docx: ${d.pagesSummary}; layout: ${d.layoutSummary}; ${d.images} image(s); ${d.wordCountSummary}`
+    return `- File ${name}: ${meta}; .docx: ${d.pagesSummary}; layout: ${d.layoutSummary}; ${d.images} image(s); ${d.wordCountSummary}${textPart}`
   }
   if (fact.xlsx) {
     const x = fact.xlsx
@@ -119,12 +126,12 @@ export function formatDeliverableFileFactLine(
       x.totals.length > 0
         ? `; totals: ${x.totals.map((t) => scrubPromptLine(t, vaultSecrets)).join(', ')}`
         : ''
-    return `- File ${name}: ${meta}; .xlsx: sheets [${sheetDesc}${extra}]; ${x.formulaCount} formula(s); ${errPart}${totalsPart}`
+    return `- File ${name}: ${meta}; .xlsx: sheets [${sheetDesc}${extra}]; ${x.formulaCount} formula(s); ${errPart}${totalsPart}${xlsxGapWords(x, asksFor.formulas, (words) => scrubPromptLine(words, vaultSecrets))}`
   }
   if (fact.pptx) {
     return `- File ${name}: ${meta}; .pptx: ${fact.pptx.slideCount} slide(s)`
   }
-  return `- File ${name}: ${meta}`
+  return `- File ${name}: ${meta}${textPart}`
 }
 
 function tokenizeClause(text: string): string[] {
@@ -147,6 +154,12 @@ function tokenizeClause(text: string): string[] {
   return [...new Set(tokens)]
 }
 
+/** All texts that were handed in are short enough, by the count that is told beside them. */
+function textsKeep(limit: LengthLimit, facts: readonly PelagoDeliverableFileFact[]): boolean {
+  const texts = facts.flatMap(({ text }) => (text ? [text] : []))
+  return texts.length > 0 && texts.every((text) => lengthOf(text, limit) <= limit.atMost)
+}
+
 function objectiveFactsCoverClause(
   clause: string,
   facts: readonly PelagoDeliverableFileFact[],
@@ -157,6 +170,8 @@ function objectiveFactsCoverClause(
   const cleanPptx = facts.some((f) => f.readable && !f.parseError && Boolean(f.pptx))
   if (asksOnlyForPages(clause) && (cleanDocx || cleanPptx)) { return true }
   if (WORD_COUNT_ONLY_RE.test(clause) && cleanDocx) { return true }
+  const limit = onlyLengthLimit(clause)
+  if (limit && textsKeep(limit, facts)) { return true }
   if (IMAGE_COUNT_ONLY_RE.test(clause) && cleanDocx) { return true }
   if (FORMULA_ERR_CUE_RE.test(clause) && cleanXlsx.some((f) => f.xlsx!.errorCellCount === 0)) { return true }
   return Boolean(FACT_CHECK_CUE_RE.test(clause) && verification?.verdict === 'verified')

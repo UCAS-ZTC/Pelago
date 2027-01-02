@@ -248,7 +248,6 @@ async function capturePromptsForEngine(engine: BotAgent) {
     record: baseDel,
     rejected: baseDel,
     callerBot: lead,
-    nextRevision: 1,
     now: SNAPSHOT_NOW
   })
   const reworkDefaultFeedback = capturedSends[0] ?? ''

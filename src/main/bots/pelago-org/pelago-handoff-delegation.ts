@@ -1,6 +1,7 @@
 // Shared promotion of superior->subordinate handoff messages into tracked Pelago delegations or rework.
 import { isOrcaSessionId } from '../../../shared/agent-session/identity/orca-session-address'
 import type { Bot } from '../../../shared/bot-types'
+import { countedRevisions } from '../../../shared/ztc-bots/pelago-delegation-send-back'
 import { HANDED_OUT_WORDS } from '../../../shared/ztc-bots/pelago-handed-out-words'
 import { hasAnyOrgHierarchy, listSubtreeBotIds } from '../../../shared/ztc-bots/pelago-org-tree'
 import { collectActiveModelFabricVaultSecrets } from '../../pelago-direct/pelago-direct-model-catalog'
@@ -160,7 +161,7 @@ export async function evaluateTeammateHandoff(input: {
     const skippedNote = formatSkippedSharedFilesNote(rejected.skippedSharedFiles)
     const baseMsg =
       rejected.status === 'in_progress'
-        ? `Returned ${targetBot.name}'s submitted task ${rejected.delegationId} for rework with your feedback (revision ${rejected.revisionCount}/${rejected.maxRevisions}). Pelago will wake you when it is resubmitted.`
+        ? `Returned ${targetBot.name}'s submitted task ${rejected.delegationId} for rework with your feedback (revision ${countedRevisions(rejected)}/${rejected.maxRevisions}). Pelago will wake you when it is resubmitted.`
         : `Existing submitted task ${rejected.delegationId} for ${targetBot.name} could not be sent back for another revision (${rejected.lastError ?? rejected.status}) and is now ${rejected.status}.`
     const message = skippedNote ? `${baseMsg} ${skippedNote}` : baseMsg
     return {

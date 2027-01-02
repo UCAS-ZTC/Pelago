@@ -15,6 +15,7 @@ import {
 } from '../../pelago-grounding/pelago-xlsx-workbook-meta'
 import { columnLetters } from '../../pelago-office-files/pelago-xlsx-cells'
 import { ExcelError } from '../../pelago-office-files/pelago-xlsx-values'
+import { findXlsxGaps, type PelagoXlsxGaps } from './pelago-deliverable-xlsx-gaps'
 
 const MAX_REPORTED_SHEETS = 12
 const MAX_REPORTED_ERROR_SAMPLES = 4
@@ -41,7 +42,7 @@ export type PelagoDeliverableXlsxFact = {
   errorCellCount: number
   errorSamples?: string[]
   totals: string[]
-}
+} & PelagoXlsxGaps
 
 function isErrorCell(value: unknown, kind: string, displayText: string): boolean {
   return kind === 'error' || value instanceof ExcelError || KNOWN_EXCEL_ERROR_RE.test(displayText)
@@ -189,6 +190,8 @@ export function analyzeXlsxObjectiveFacts(
     formulaCount,
     errorCellCount,
     ...(errorSamples.length > 0 ? { errorSamples } : {}),
-    totals
+    totals,
+    // A long label is a sentence about the total, not the name of its row.
+    ...findXlsxGaps(parsedSheets, (label) => label.length <= 12 && TOTAL_LABEL_RE.test(label))
   }
 }

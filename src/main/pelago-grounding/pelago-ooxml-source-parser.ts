@@ -251,3 +251,13 @@ export function extractDocxGroundingSource(
     docxMetrics
   }
 }
+
+/** The words of the document itself, a line for each paragraph and each row of a table; no headers and footers. */
+export function extractDocxBodyText(data: Uint8Array, label = 'document.docx'): string {
+  const docXml = openOoxmlZipArchive(data, label).readXmlEntry('word/document.xml')
+  const lines: string[] = []
+  if (docXml) {
+    extractDocxPartBlocks(docXml, (line) => lines.push(line) > 0, () => true)
+  }
+  return lines.join('\n')
+}

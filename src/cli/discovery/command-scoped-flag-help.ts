@@ -64,7 +64,7 @@ const COMMAND_SCOPED_FLAG_HELP: Record<string, Record<string, string>> = {
   'bot report': {
     checks: '--checks <text>        Semicolon-separated checks you ran and their outcomes (max 12)',
     'checks-file': '--checks-file <path>   File with one check per line or JSON string array (max 12)',
-    correction: '--correction <text>    What changed, when you correct a report you already handed in'
+    correction: '--correction <text>    What changed, when you correct a report you already handed in; or why the finding is not right, when work was sent back'
   },
   'bot delegation accept': {
     id: '--id <D-xxx>           Delegation ID to accept',

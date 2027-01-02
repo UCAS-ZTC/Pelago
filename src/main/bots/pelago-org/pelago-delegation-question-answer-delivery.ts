@@ -10,7 +10,8 @@ import {
 import { markNextTurnReadExternalContent } from '../../pelago-direct/pelago-direct-turn-external-reads'
 import { isAskingTurnUnfinished, markAnswerBehindTurn, unmarkAnswerBehindTurn } from './pelago-delegation-answer-behind-turn'
 import { buildPelagoDirectivePrompt } from './pelago-delegation-prompts'
-import { botNames, orderContextOf } from './pelago-delegation-order'
+import { botNames } from './pelago-delegation-order'
+import { orderContextToGive } from './pelago-order-origin'
 import {
   buildAssigneeReplyPrompt,
   buildDelegationAnswerPrompt,
@@ -96,7 +97,7 @@ async function buildContinueInFreshChatPrompt(args: {
   const root = resolveOptionalBotsRoot(args.deps.botsRoot)
   const directive = buildPelagoDirectivePrompt(args.delegation, issuer, {
     order: {
-      context: await orderContextOf(args.deps.store(), args.delegation),
+      context: await orderContextToGive(args.deps.store(), args.delegation),
       nameOf: botNames(bots)
     },
     useNativeCollabTools: callsPelagoTools(args.askerBot.agent),

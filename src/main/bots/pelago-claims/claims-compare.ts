@@ -106,6 +106,13 @@ export const factLines = (asked: PelagoClaimsMark): string => claimsFacts(asked)
 export const WHAT_NOW =
   'If the task asks for this work, do it now, or say plainly in your report what was not done. Make nothing the task does not ask for.'
 
+const WHAT_NOW_WITH_FILES =
+  'Pelago counts the same way for you and for whoever checks it, so nobody needs to count again. Look at the file: if the order means it so, put it right now. If the order means it otherwise, leave it as it is and say why in your report.'
+
+/** What the employee can do about what was found. */
+export const whatNow = ({ missing, untouched, work, unfit }: PelagoClaimsMark): string =>
+  [missing.length + untouched.length > 0 || work ? WHAT_NOW : '', unfit ? WHAT_NOW_WITH_FILES : ''].filter(Boolean).join(' ')
+
 /** `askAgain` answers null when the employee could not be asked or its turn did not end well; then the first answer stays. */
 export async function answerOnceMore<Answer>(input: {
   first: Answer

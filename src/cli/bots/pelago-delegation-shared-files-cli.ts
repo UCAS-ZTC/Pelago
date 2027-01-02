@@ -79,3 +79,8 @@ export function formatCliSkippedSharedFilesSuffix(item: PelagoDelegationRecord):
   const list = item.skippedSharedFiles.map((s) => `${s.path} (${s.reason})`).join('; ')
   return ` Referenced file(s) not attached: ${list}.`
 }
+
+export type ListedAgreement = { version: number; text: string; delegationIds: string[] }
+
+export const formatCliAgreement = ({ version, text, delegationIds }: ListedAgreement): string =>
+  `What holds now for ${delegationIds.join(', ')} (version ${version}):\n${text}`

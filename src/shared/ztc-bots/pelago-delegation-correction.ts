@@ -77,9 +77,9 @@ export function countRewordings(task: ReportedTask): number {
   return replacedInRound(task).filter((entry) => entry.isReworded === true).length
 }
 
-/** Replacing the host's note is the first report, so it uses up no correction. */
+/** Replacing the host's note is the first report, and following a change no correction. */
 export function countReportCorrections(task: Pick<ReportedTask, 'revisionHistory'>): number {
-  return correctedReports(task).filter((entry) => entry.autoCaptured !== true).length
+  return correctedReports(task).filter((entry) => entry.autoCaptured !== true && entry.answersChange !== true).length
 }
 
 /** When the employee first handed in this round: a correction is no news of its own. */

@@ -12,6 +12,7 @@ import { getStructuredAgentSessionHost } from '../../native-chat/agent-session-w
 import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
 import { enrichDelegationsWithLiveProgress } from '../pelago-org/pelago-delegation-live-progress'
 import { isSharedEmployeeChat } from '../pelago-org/pelago-matter-chat-stop'
+import type { OrderNote } from '../pelago-org/pelago-order-note-queries'
 import { expandSessionLineageIds, sessionAddresses } from '../pelago-org/pelago-session-open-work'
 import { readChatsToResume } from '../pelago-org/pelago-tasks-to-resume'
 import { OPEN_END, readOwnerWords, type OwnerWords } from './matter-chat-order'
@@ -42,6 +43,8 @@ export type MatterRecords = {
   requests: { id: string; title: string; toBotId: string; since: number }[]
   /** What the owner added after the order was given. */
   added: OwnerWords[]
+  /** What held at each time, as whoever is responsible wrote it down. */
+  agreements: OrderNote[]
   /** The chat of an order, or of a run, works at this moment. */
   isChatWorking: boolean
   /** That chat was cut off by the end of the app and waits to be resumed. */
@@ -235,7 +238,7 @@ export async function readMatterRecords(
   const runIds = workflows.map(({ run }) => run.runId)
   const { taskReads } = runtime.pelagoOrg
   const ownNow = own.filter((chat) => root.kind === 'chat' && chat.until === OPEN_END).map((chat) => chat.sessionId)
-  const [tasks, sheets, questions, requests, added, toResume] = await Promise.all([
+  const [tasks, sheets, questions, requests, added, agreements, toResume] = await Promise.all([
     enrichDelegationsWithLiveProgress(runtime, unique, now).catch(() => unique),
     read(
       'sheets',
@@ -250,6 +253,7 @@ export async function readMatterRecords(
     read('questions', () => taskReads.questionsOfMatter({ delegationIds, runIds }), []),
     read('colleagues', () => requestsOf(runtime, chats), []),
     read('chat', () => addedTo(runtime, root), []),
+    read('tasks', () => taskReads.agreementsOfMatter(delegationIds), []),
     read('chat', () => readChatsToResume(ownNow), new Map<string, number>())
   ])
   return {
@@ -261,6 +265,7 @@ export async function readMatterRecords(
     questions,
     requests,
     added,
+    agreements,
     isChatWorking: own.some(
       (chat) => chat.until === OPEN_END && getStructuredAgentSessionHost()?.publishedWork(chat.sessionId)?.working === true
     ),

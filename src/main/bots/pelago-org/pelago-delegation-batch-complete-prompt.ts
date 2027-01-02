@@ -2,10 +2,10 @@
 import { fenceQuotedText, inlineUntrusted } from '../../../shared/quoted-text-fence'
 import { openPartsOf } from '../../../shared/ztc-bots/pelago-matter-stop-contract'
 import type { PelagoDelegationRecord } from '../../../shared/ztc-bots/pelago-delegation-contract'
-import { JUDGE_RESULT_WORDS } from '../../../shared/ztc-bots/pelago-handed-out-words'
 import { BOT_ORCA_CLI } from '../bot-preamble'
 import { openPartsLine } from './pelago-matter-open-parts'
 import { formatCodeDeliveryPromptLines } from './pelago-code-delivery-summary'
+import { reviewWaysWords } from './pelago-delegation-review-words'
 import { correctedRowLines } from './pelago-delegation-correction-prompts'
 import {
   DELEGATION_BATCH_INLINE_SUMMARY_CHARS,
@@ -19,7 +19,7 @@ function sanitizeInlineCodeRef(text: string, max: number): string {
 }
 
 export function formatDelegationDeliverableRefLines(
-  delegation: Pick<PelagoDelegationRecord, 'delegationId' | 'resultJson' | 'acceptanceCriteria'>,
+  delegation: Parameters<typeof formatDeliverableChecksPromptLines>[0]['delegation'],
   indent = '',
   liveHashes?: ReadonlyMap<string, CurrentFileHashResult>,
   includeChecks = true
@@ -92,7 +92,7 @@ function buildBatchCompleteFooter(
     )
   }
   if (awaitingReview.length > 0) {
-    parts.push(JUDGE_RESULT_WORDS)
+    parts.push(reviewWaysWords(useNativeCollabTools))
   }
   if (stopped.length > 0) {
     const stoppedList = stopped.map((item) => `${item.delegationId} (${item.status})`).join(', ')

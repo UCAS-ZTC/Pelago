@@ -6,6 +6,7 @@ import type {
   PelagoDelegationStatus
 } from '../../../shared/ztc-bots/pelago-delegation-contract'
 import { delegationReportVersion } from '../../../shared/ztc-bots/pelago-delegation-correction'
+import { countedRevisions } from '../../../shared/ztc-bots/pelago-delegation-send-back'
 import { matterStopMarkOf, type MatterStopResult, type OpenPartsChoice } from '../../../shared/ztc-bots/pelago-matter-stop-contract'
 import { effectiveBotAuthority } from '../../../shared/ztc-bots/pelago-org-authority'
 import { isOrgAncestor } from '../../../shared/ztc-bots/pelago-org-tree'
@@ -213,8 +214,13 @@ export async function actOnPelagoDelegation(
     )
   }
 
+  if (input.callerBot && !input.feedback?.trim()) {
+    throw new Error(
+      `Not sent back: say in \`feedback\` what is wrong with ${record.delegationId}, where, and what you compared it with. If nothing in it has to change, leave it as it is or accept it.`
+    )
+  }
   const nextRevision = record.revisionCount + 1
-  if (nextRevision > record.maxRevisions) {
+  if (countedRevisions(record) + 1 > record.maxRevisions) {
     const reason = `Exceeded maximum rework revisions (${record.maxRevisions}).`
     const escalated = await store.updateDelegation(
       record.delegationId,
@@ -285,7 +291,6 @@ export async function actOnPelagoDelegation(
     rejected,
     callerBot: input.callerBot,
     feedback: input.feedback,
-    nextRevision,
     now
   })
   rejected = outcome.rejected

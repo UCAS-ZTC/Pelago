@@ -39,7 +39,12 @@ export function ensureOrderNoteMigrations(conn: SyncDatabase): void {
 }
 
 /** One order can have several first tasks (a batch); the note stands with each of them. */
-export function saveOrderNoteRow(db: SyncDatabase, rootIds: readonly string[], note: OrderNote): void {
+export function saveOrderNoteRow(
+  db: SyncDatabase,
+  rootIds: readonly string[],
+  note: OrderNote,
+  kind: OrderNote['kind'] | 'agreement' = note.kind
+): void {
   const insert = db.prepare(
     `INSERT OR IGNORE INTO pelago_order_notes
        (note_id, root_id, kind, from_bot_id, note, owner_words, outside, created_at)
@@ -49,7 +54,7 @@ export function saveOrderNoteRow(db: SyncDatabase, rootIds: readonly string[], n
     insert.run(
       note.noteId,
       rootId,
-      note.kind,
+      kind,
       note.fromBotId,
       note.text,
       note.ownerWords,
@@ -62,7 +67,17 @@ export function saveOrderNoteRow(db: SyncDatabase, rootIds: readonly string[], n
 
 const KINDS: readonly OrderNote['kind'][] = ['origin', 'change', 'answer']
 
-/** Oldest first; each note once. */
+export const orderNoteOfRow = (row: Record<string, unknown>): OrderNote => ({
+  noteId: String(row.note_id),
+  kind: KINDS.find((kind) => kind === row.kind) ?? 'change',
+  fromBotId: String(row.from_bot_id),
+  text: String(row.note),
+  ownerWords: typeof row.owner_words === 'string' ? row.owner_words : null,
+  outside: Number(row.outside) === 1,
+  createdAt: Number(row.created_at)
+})
+
+/** Oldest first; each note once. What holds now is read by `readAgreementRow`. */
 export function listOrderNoteRows(db: SyncDatabase, rootIds: readonly string[]): OrderNote[] {
   if (rootIds.length === 0) {
     return []
@@ -70,24 +85,11 @@ export function listOrderNoteRows(db: SyncDatabase, rootIds: readonly string[]):
   const rows = db
     .prepare(
       `SELECT DISTINCT note_id, kind, from_bot_id, note, owner_words, outside, created_at
-       FROM pelago_order_notes WHERE root_id IN (${rootIds.map(() => '?').join(', ')})
+       FROM pelago_order_notes WHERE root_id IN (${rootIds.map(() => '?').join(', ')}) AND kind <> 'agreement'
        ORDER BY created_at DESC, note_id LIMIT ${MAX_READ}`
     )
     .all(...rootIds)
-  return rows
-    .map((entry) => {
-      const row = entry as Record<string, unknown>
-      return {
-        noteId: String(row.note_id),
-        kind: KINDS.find((kind) => kind === row.kind) ?? 'change',
-        fromBotId: String(row.from_bot_id),
-        text: String(row.note),
-        ownerWords: typeof row.owner_words === 'string' ? row.owner_words : null,
-        outside: Number(row.outside) === 1,
-        createdAt: Number(row.created_at)
-      }
-    })
-    .toReversed()
+  return rows.map((row) => orderNoteOfRow(row as Record<string, unknown>)).toReversed()
 }
 
 /** The first tasks that were handed out on the same words of the owner. */

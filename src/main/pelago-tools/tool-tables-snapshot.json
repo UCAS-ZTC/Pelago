@@ -1997,7 +1997,7 @@
               },
               "correction_note": {
                 "type": "string",
-                "description": "Only when you correct a report you already handed in: one short line on what changed."
+                "description": "What changed in a corrected report; or why work that was sent back is right as it is."
               }
             },
             "required": [
@@ -2062,7 +2062,7 @@
               },
               "feedback": {
                 "type": "string",
-                "description": "Rework feedback (required when rejecting) or cancellation reason."
+                "description": "To reject: what is wrong, where, against what. To cancel: why."
               },
               "report_version": {
                 "type": "integer",
@@ -2157,21 +2157,25 @@
         },
         {
           "name": "delegation_progress",
-          "description": "Pass on a change with `tells_everyone: true`: others on this order, or you in another chat, must now do something differently. Each of them stops work to read it, so never use it to confirm, to say how far you are, or to repeat the order. Without `tells_everyone` the note wakes nobody, and is rarely needed: Pelago shows your progress by itself.",
+          "description": "Pass on a change with `tells_everyone: true`: others on this order, or you in another chat, must now do something differently. Each stops work to read it, so never use it to confirm, report or repeat. Without it the note wakes nobody; Pelago shows your progress by itself.",
           "inputSchema": {
             "type": "object",
             "properties": {
               "note": {
                 "type": "string",
-                "description": "One plain sentence on what you do now (<= 280 chars). With `tells_everyone`: who has to do what differently now, and why."
+                "description": "What you do now, in a sentence (<= 280 chars). With `tells_everyone`: who must do what differently now, and why."
               },
               "delegation_id": {
                 "type": "string",
-                "description": "Optional (`D-...`); defaults to your active task. Any task of the order will do."
+                "description": "`D-...`, any task of the order; defaults to your active one."
               },
               "tells_everyone": {
                 "type": "boolean",
-                "description": "True only when somebody has to do something differently now: everybody at work on the order gets it at once, your own other chats too. What the owner said in this turn goes along word for word, so don't retell it."
+                "description": "Reaches everybody at work on the order, your other chats too, with the owner's words of this turn; don't retell those."
+              },
+              "agreement": {
+                "type": "string",
+                "description": "If you are responsible for the matter: what holds now, whole and short. Replaces earlier changes; who handed in already is asked whether it touches them."
               }
             },
             "required": [
@@ -5039,7 +5043,7 @@
           "category": "core",
           "compactTool": {
             "name": "delegation_dispatch",
-            "description": "Hand work to an employee below you or `dept:<Name>`. The order you work from goes along word for word, with its files; do not write its requirements again, what you retell changes. `body`: what to achieve and why, with what you found out, decided or are unsure of; how to do it is theirs to judge. `after`: tasks (id or title) this one builds on; it begins by itself with their result and files, so hand out the whole chain at once. Parts of one matter: same `batch_id`, `expected_count`, `notify_policy: \"batch_all\"`. Pelago wakes you when it is done or stuck. Something changes while they are at work: `delegation_progress` (`delegation_id`, `note`, `tells_everyone: true`) reaches them all at once.",
+            "description": "Hand work to an employee below you or `dept:<Name>`. The order you work from goes along word for word, with its files; do not write its requirements again, what you retell changes. `body`: what to achieve and why, with what you found out, decided or are unsure of; how to do it is theirs to judge. `after`: tasks (id or title) this one builds on; it begins by itself with their result and files, so hand out the whole chain at once. Parts of one matter: same `batch_id`, `expected_count`, `notify_policy: \"batch_all\"`. Pelago wakes you when it is done or stuck. If something changes meanwhile: `delegation_progress`.",
             "inputSchema": {
               "type": "object",
               "properties": {
@@ -5313,7 +5317,7 @@
           "category": "collaboration",
           "compactTool": {
             "name": "delegation_progress",
-            "description": "Pass on a change with `tells_everyone: true`: others on this order, or you in another chat, must now do something differently. Each of them stops work to read it, so never use it to confirm, to say how far you are, or to repeat the order. `note`: who has to do what differently now, and why; what the owner said in this turn goes along word for word.",
+            "description": "Pass on a change with `tells_everyone: true`: others on this order, or you in another chat, must now do something differently. Each stops work to read it, so never use it to confirm, report or repeat. `note`: who must do what differently now, and why; the owner's words of this turn go along. `agreement`, from whoever is responsible for the matter: what holds now, whole and short.",
             "inputSchema": {
               "type": "object",
               "properties": {
@@ -5325,6 +5329,9 @@
                 },
                 "tells_everyone": {
                   "type": "boolean"
+                },
+                "agreement": {
+                  "type": "string"
                 }
               },
               "required": [
@@ -7410,7 +7417,7 @@
           },
           {
             "name": "delegation_dispatch",
-            "description": "Hand work to an employee below you or `dept:<Name>`. The order you work from goes along word for word, with its files; do not write its requirements again, what you retell changes. `body`: what to achieve and why, with what you found out, decided or are unsure of; how to do it is theirs to judge. `after`: tasks (id or title) this one builds on; it begins by itself with their result and files, so hand out the whole chain at once. Parts of one matter: same `batch_id`, `expected_count`, `notify_policy: \"batch_all\"`. Pelago wakes you when it is done or stuck. Something changes while they are at work: `delegation_progress` (`delegation_id`, `note`, `tells_everyone: true`) reaches them all at once.",
+            "description": "Hand work to an employee below you or `dept:<Name>`. The order you work from goes along word for word, with its files; do not write its requirements again, what you retell changes. `body`: what to achieve and why, with what you found out, decided or are unsure of; how to do it is theirs to judge. `after`: tasks (id or title) this one builds on; it begins by itself with their result and files, so hand out the whole chain at once. Parts of one matter: same `batch_id`, `expected_count`, `notify_policy: \"batch_all\"`. Pelago wakes you when it is done or stuck. If something changes meanwhile: `delegation_progress`.",
             "inputSchema": {
               "type": "object",
               "properties": {

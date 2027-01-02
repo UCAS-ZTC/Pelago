@@ -1,17 +1,11 @@
 {
   "lastChange": {
-    "why": "Managers decide who does a piece of work before they read its material, and hand the files on with it: in real runs two of three chiefs read all of it first. Also measured one chat after the other now: the first record mixed chats with and without the tools.",
+    "why": "An employee responsible for a matter can say what holds now, so the tool that passes on a change names it; managers still decide who does a piece of work before they read its material.",
     "sections": [
-      "codex, chief: Hierarchy & Governance Commands 3353 -> 2918",
-      "codex, chief: Pelago tools 0 -> 476",
-      "codex, lead: Hierarchy & Governance Commands 3131 -> 2716",
-      "codex with commands, lead: Pelago tools 476 -> 0",
-      "codex, member: Pelago tools 0 -> 476",
-      "antigravity, chief: Hierarchy & Governance Commands 3353 -> 2918",
-      "antigravity, chief: Pelago tools 0 -> 476",
-      "antigravity, lead: Hierarchy & Governance Commands 3131 -> 2716",
-      "antigravity with commands, lead: Pelago tools 476 -> 0",
-      "antigravity, member: Pelago tools 0 -> 476"
+      "pelago-direct, chief: Tool list 13444 -> 13359",
+      "pelago-direct, lead: Tool list 13402 -> 13317",
+      "codex, member: Tool list 7514 -> 7576",
+      "antigravity, member: Tool list 7514 -> 7576"
     ]
   },
   "characters": {
@@ -28,7 +22,7 @@
       "Hierarchy & Governance Commands": 2918,
       "Work Folders of the Employees Below You": 216,
       "Shared Deliverable Workspaces": 500,
-      "Tool list": 13444
+      "Tool list": 13359
     },
     "pelago-direct, lead": {
       "Beginning": 889,
@@ -43,7 +37,7 @@
       "Hierarchy & Governance Commands": 2716,
       "Work Folders of the Employees Below You": 216,
       "Shared Deliverable Workspaces": 566,
-      "Tool list": 13402
+      "Tool list": 13317
     },
     "pelago-direct, member": {
       "Beginning": 886,
@@ -71,7 +65,7 @@
       "Hierarchy & Governance Commands": 2918,
       "Shared Deliverable Workspaces": 365,
       "Pelago tools": 476,
-      "Tool list": 8599
+      "Tool list": 8576
     },
     "codex with commands, chief": {
       "Beginning": 76,
@@ -99,7 +93,7 @@
       "Hierarchy & Governance Commands": 2716,
       "Shared Deliverable Workspaces": 431,
       "Pelago tools": 476,
-      "Tool list": 8599
+      "Tool list": 8576
     },
     "codex with commands, lead": {
       "Beginning": 81,
@@ -126,7 +120,7 @@
       "Hierarchy & Governance Commands": 431,
       "Shared Deliverable Workspaces": 431,
       "Pelago tools": 476,
-      "Tool list": 7514
+      "Tool list": 7576
     },
     "codex with commands, member": {
       "Beginning": 78,
@@ -153,7 +147,7 @@
       "Hierarchy & Governance Commands": 2918,
       "Shared Deliverable Workspaces": 365,
       "Pelago tools": 476,
-      "Tool list": 8599
+      "Tool list": 8576
     },
     "antigravity with commands, chief": {
       "Beginning": 76,
@@ -181,7 +175,7 @@
       "Hierarchy & Governance Commands": 2716,
       "Shared Deliverable Workspaces": 431,
       "Pelago tools": 476,
-      "Tool list": 8599
+      "Tool list": 8576
     },
     "antigravity with commands, lead": {
       "Beginning": 81,
@@ -208,7 +202,7 @@
       "Hierarchy & Governance Commands": 431,
       "Shared Deliverable Workspaces": 431,
       "Pelago tools": 476,
-      "Tool list": 7514
+      "Tool list": 7576
     },
     "antigravity with commands, member": {
       "Beginning": 78,

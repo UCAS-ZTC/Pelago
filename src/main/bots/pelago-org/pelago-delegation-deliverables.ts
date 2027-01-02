@@ -7,6 +7,7 @@ import type { Bot } from '../../../shared/bot-types'
 import { clampUtf8TextPrefix } from '../../../shared/text/utf8-byte-limits'
 import type { PelagoDelegationRecord } from '../../../shared/ztc-bots/pelago-delegation-contract'
 import { CLAIMS_ASKED_KEY, CLAIMS_MARK_KEY } from '../../../shared/ztc-bots/pelago-claims-mark'
+import { SENT_BACK_ANSWER_KEY } from '../../../shared/ztc-bots/pelago-delegation-send-back'
 import {
   parsePelagoCodeDeliverySummary,
   type PelagoCodeDeliverySummary
@@ -50,8 +51,7 @@ const RESERVED_DELEGATION_RESULT_KEYS = new Set([
   'codeDeliveries',
   'deliverableChecks',
   'fileFacts',
-  'reportChecks',
-  CLAIMS_MARK_KEY, CLAIMS_ASKED_KEY
+  'reportChecks', CLAIMS_MARK_KEY, CLAIMS_ASKED_KEY, SENT_BACK_ANSWER_KEY
 ])
 
 export type ParsedDelegationDeliverables = {

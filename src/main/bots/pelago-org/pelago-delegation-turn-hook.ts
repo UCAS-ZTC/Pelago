@@ -20,21 +20,20 @@ import {
 } from './pelago-delegation-deliverables'
 import { withOpenParts, withOpenPartsJson } from './pelago-matter-open-parts'
 import { assertTakesReport, handInReportAgain } from './pelago-delegation-correction'
+import { mayAnswerChange } from './pelago-change-check'
 import { claimsOfEndedTurn, reportKeptWhileAsked, withClaimsOfReport } from '../pelago-claims/claims-delegation'
 import { chatGoesOn } from './pelago-delegation-chat-turn'
 import { assertKnowsOfSendBack, filesNamedIn, turnIsNotTheResult } from './pelago-delegation-turn-goes-on'
+import { answerReceipt, withSentBackAnswer } from './pelago-delegation-sent-back-answer'
 import { takeAnswerBehindTurn } from './pelago-delegation-answer-behind-turn'
 import { applySubtreeDeliverableRollupToResult } from './pelago-delegation-rollup'
-import {
-  prepareReportDeliverableChecks,
-  type ReportPelagoDelegationInput
-} from './pelago-deliverable-checks-flow'
+import { prepareReportDeliverableChecks, withDeliverableChecksJson, type ReportPelagoDelegationInput } from './pelago-deliverable-checks-flow'
 import {
   collectAndTrackDelegationCodeDeliveries,
   hasPendingDelegationWork,
-  maybePersistFullDelegationReport,
-  stripServerOnlyReportResultKeys
+  maybePersistFullDelegationReport
 } from './pelago-delegation-turn-helpers'
+import { stripServerOnlyReportResultKeys } from './pelago-delegation-report-payload'
 import { maybeAcceptDelegationWithReviewSkipGrant } from './pelago-delegation-review-skip'
 import { closeAndWithdrawDelegationQuestions } from './pelago-delegation-question-lifecycle'
 import { collectDelegationDeliverablesSnapshot, settleFailedSubordinateTurn } from './pelago-delegation-turn-failure'
@@ -68,7 +67,8 @@ export async function reportPelagoDelegationLocked(
   if (input.callerBot && record.assigneeBotId !== input.callerBot.id) {
     throw new Error(`Delegation ${record.delegationId} is assigned to another bot.`)
   }
-  assertTakesReport(deps.listBots(), record, input.callerBot)
+  const answersChange = input.callerBot !== null && (await mayAnswerChange(store, record))
+  if (!answersChange) { assertTakesReport(deps.listBots(), record, input.callerBot) }
   const vaultSecrets = (await deps.collectVaultSecrets?.().catch(() => [])) ?? []
   const safeSummary = scrubDirectToolText(input.summary, vaultSecrets)
   await assertKnowsOfSendBack(deps, record, { summary: safeSummary, files: filesNamedIn(input), sessionId: input.callerSessionId }, now)
@@ -95,6 +95,7 @@ export async function reportPelagoDelegationLocked(
   if (collected.length > 0) {
     resultPayload = { ...resultPayload, codeDelivery: collected[0], codeDeliveries: collected }
   }
+  resultPayload = await withSentBackAnswer(record, resultPayload, { summary: safeSummary, note: input.correctionNote, paths: input.deliverablePaths, secrets: vaultSecrets })
   resultPayload = await applySubtreeDeliverableRollupToResult({
     store,
     delegationId: record.delegationId,
@@ -107,18 +108,16 @@ export async function reportPelagoDelegationLocked(
     explicitDeliverablePaths: input.deliverablePaths, explicitChecks: input.checks, revisionEpoch
   })
   resultPayload = await withOpenParts(deps, record.delegationId, resultPayload)
-  const isHandedIn = record.status === 'submitted'
-  const noteReported = (): void => {
-    if (record.assigneeSessionId && input.callerSessionId === record.assigneeSessionId) { reportedMidTurnSessions.add(record.assigneeSessionId) }
-  }
+  const isHandedIn = record.status === 'submitted' || answersChange
+  const noteReported = (): void => { if (record.assigneeSessionId && input.callerSessionId === record.assigneeSessionId) { reportedMidTurnSessions.add(record.assigneeSessionId) } }
   resultPayload = await withClaimsOfReport(deps, record, resultPayload, { report: safeSummary, isByEmployee: input.callerBot !== null, hasBranch: collected.length > 0, isCorrection: isHandedIn, now }, REPORTABLE_DELEGATION_STATUSES)
   const handInAgain = async (): Promise<PelagoDelegationRecord> => {
-    const again = await handInReportAgain({ deps, record, callerBot: input.callerBot, summary: safeSummary, resultPayload, changeNote: input.correctionNote, callerSessionId: input.callerSessionId, vaultSecrets, now })
+    const again = await handInReportAgain({ deps, record, callerBot: input.callerBot, summary: safeSummary, resultPayload, answersChange, changeNote: input.correctionNote, callerSessionId: input.callerSessionId, vaultSecrets, now })
     noteReported()
     return again
   }
   // A correction is always looked at, even where the first report needed no check.
-  if (isHandedIn && !record.autoCaptured) { return handInAgain() }
+  if (isHandedIn && (answersChange || !record.autoCaptured)) { return handInAgain() }
   const persistedPath = await maybePersistFullDelegationReport(deps, record, safeSummary, vaultSecrets)
   if (persistedPath) {
     resultPayload = { ...resultPayload, fullReportPath: persistedPath }
@@ -174,7 +173,7 @@ export async function reportPelagoDelegationLocked(
     previousStatus: record.status,
     wasBatchNotifiedBefore: record.batchNotifiedAt !== null
   })
-  return updated
+  return { ...updated, ...answerReceipt(updated.resultJson) }
 }
 
 /** Deterministic zero-token harvest on `bot.turn.completed` / `bot.turn.failed`. */
@@ -251,6 +250,7 @@ export async function handleSubordinateTurnFinished(
       now
     })
   }
+  nextResultJson = await withDeliverableChecksJson({ deps, record, now, vaultSecrets }, nextResultJson)
   const claims = await claimsOfEndedTurn(deps, record, nextResultJson, { report: rawAssistantText, hasBranch: deliv.hasCodeDeliveries, now }, RECOVERABLE_DELEGATION_STATUSES)
   if (claims.wasSentBack) { return (await store.getDelegation(record.delegationId)) ?? record }
   nextResultJson = claims.resultJson

@@ -160,6 +160,8 @@ export async function handInReportAgain(args: {
   summary: string
   resultPayload: Record<string, unknown> | undefined
   changeNote: string | undefined
+  /** Something changed on the matter since: it uses up no correction, and an accepted task opens again. */
+  answersChange?: boolean
   callerSessionId?: string
   vaultSecrets: readonly string[]
   now: number
@@ -184,6 +186,7 @@ export async function handInReportAgain(args: {
   // Only other words: the same files and checks, no number that was not there, and nothing the employee calls a change.
   const isReworded =
     !replacesHostNote &&
+    !args.answersChange &&
     !args.changeNote?.trim() &&
     countRewordings(record) < MAX_REWORDINGS &&
     reportContent(record.delegationId, '', payloadJson) === reportContent(record.delegationId, '', record.resultJson) &&
@@ -200,7 +203,8 @@ export async function handInReportAgain(args: {
       summary,
       resultJson: resultPayload ? JSON.stringify(resultPayload) : null,
       changeNote: changeNote.slice(0, MAX_CORRECTION_NOTE_CHARS) || null,
-      isReworded
+      isReworded,
+      answersChange: args.answersChange
     },
     now
   )

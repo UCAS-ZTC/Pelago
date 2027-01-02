@@ -102,6 +102,8 @@ export type PelagoDelegationRevisionEntry = {
   changeNote?: string
   /** With `correctedAt`: only other words, before anybody had read it. It bears no mark and uses up no correction. */
   isReworded?: true
+  /** With `correctedAt`: handed in again because something changed on the matter since, which is no mistake of the maker. */
+  answersChange?: true
   /** Handed in after the task was sent back, by a turn that did not know of it: a note, never the task's report. */
   isTooLate?: true
 }
@@ -163,7 +165,7 @@ export type PelagoDelegationRecord = {
   /** Failed, passed up or without progress, and dealt with since; found when it is read, never stored. */
   dealtWithAt?: number
   /** Only on the answer to a report that was handed in again: what became of it, for the employee. */
-  reportReceipt?: { outcome: 'corrected' | 'reworded' | 'unchanged'; message: string }
+  reportReceipt?: { outcome: 'corrected' | 'reworded' | 'unchanged' | 'answered'; message: string }
 }
 
 export const PelagoDelegationDispatchParams = lazyZodSchema(() =>
