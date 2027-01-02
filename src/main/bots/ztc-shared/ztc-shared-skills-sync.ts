@@ -82,7 +82,9 @@ export async function listZtcSharedSkills(
 export async function syncZtcSharedSkillsForBot(
   botHome: string,
   enabled: boolean,
-  botsRoot: string = botsRootFolder()
+  botsRoot: string = botsRootFolder(),
+  /** The entries meant for this bot; absent: all. Each turn starts by leaving just those (`linkCompanySkills`). */
+  meantFor?: ReadonlySet<string>
 ): Promise<void> {
   const realHome = await realpath(botHome).catch(() => null)
   if (!realHome) {
@@ -90,7 +92,9 @@ export async function syncZtcSharedSkillsForBot(
   }
   const sharedDir = ztcSharedSkillsFolder(botsRoot)
   const realSharedDir = await realpath(sharedDir).catch(() => sharedDir)
-  const sharedSkills = enabled ? await listZtcSharedSkills(botsRoot) : []
+  const sharedSkills = (enabled ? await listZtcSharedSkills(botsRoot) : []).filter(
+    (skill) => meantFor?.has(skill.entry) ?? true
+  )
   const wantedLinks = new Map(
     sharedSkills.map((skill) => [`${SHARED_SKILL_LINK_PREFIX}${skill.entry}`, skill.folder])
   )

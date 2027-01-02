@@ -6,6 +6,7 @@ import {
   CodexAppServerUnsupportedError,
   isCodexMethodNotFoundError
 } from '../../app-server/codex-app-server-session'
+import { personalCodexSkills } from '../launch/codex-personal-skills'
 import { isRecord } from '../../../../shared/agent-status/child-work/agent-status-child-work-value-guards'
 
 export const CODEX_SKILLS_LIST_METHOD = 'skills/list'
@@ -79,12 +80,32 @@ function entrySkillRows(entry: unknown): AgentSessionSlashCommand[] {
 export async function requestCodexSkillReport(
   connection: Pick<CodexAppServerConnection, 'request'> | CodexAppServerRpc,
   cwd: string,
-  options: { forceReload?: boolean; timeoutMs?: number } = {}
+  options: {
+    forceReload?: boolean
+    timeoutMs?: number
+    /** See `withoutPersonalRows`; absent for the owner's own chats. */
+    employeeSkillRoots?: readonly string[]
+  } = {}
 ): Promise<AgentSessionSlashCommand[]> {
   const answer = await connection.request(
     CODEX_SKILLS_LIST_METHOD,
     { cwds: [cwd], ...(options.forceReload ? { forceReload: true } : {}) },
     options.timeoutMs !== undefined ? { timeoutMs: options.timeoutMs } : undefined
   )
-  return [...codexReportCommandRows(), ...codexSkillRows(answer, cwd)]
+  const rows = [...codexReportCommandRows(), ...codexSkillRows(answer, cwd)]
+  return options.employeeSkillRoots
+    ? withoutPersonalRows(rows, answer, cwd, options.employeeSkillRoots)
+    : rows
+}
+
+/** An employee's menu: what its thread has, which opens without the owner's personal skills. `roots`: the skill
+ *  folders Pelago gives the chat. */
+export async function withoutPersonalRows(
+  rows: readonly AgentSessionSlashCommand[],
+  answer: unknown,
+  cwd: string,
+  roots: readonly string[]
+): Promise<AgentSessionSlashCommand[]> {
+  const personal = await personalCodexSkills(answer, cwd, roots)
+  return rows.filter((row) => row.kind !== 'skill' || !row.path || !personal.has(row.path))
 }

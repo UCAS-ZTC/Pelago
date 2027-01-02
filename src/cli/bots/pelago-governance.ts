@@ -15,6 +15,7 @@ import { printResult } from '../output/command-result-output'
 import { RuntimeClientError } from '../runtime/connection/types'
 import { callBots, findBot } from './bot'
 import { botConfigureHandler } from './pelago-bot-configure-cli'
+import { readSkillAudienceFlags } from './pelago-skill-audience-flags'
 
 export function pelagoCliBotCaller(): { callerSessionId?: string; botToken?: string } {
   const callerSessionId = readInjectedAgentSessionId()
@@ -164,6 +165,10 @@ export const PELAGO_GOVERNANCE_HANDLERS: Record<string, CommandHandler> = {
     if (weeklyTime !== undefined) { digestSchedule.weeklyTime = weeklyTime }
     if (Object.keys(digestSchedule).length > 0) {
       patch.operatingDigestSchedule = digestSchedule
+    }
+    const skillAudience = await readSkillAudienceFlags(client, flags)
+    if (skillAudience) {
+      patch.skillAudiences = [skillAudience]
     }
     if (Object.keys(patch).length === 0) {
       throw new RuntimeClientError(

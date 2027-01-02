@@ -1,6 +1,7 @@
 // Contained filesystem scanning and prompt section formatting for Pelago Direct skills.
 import { lstat, open, readdir, realpath, stat } from 'node:fs/promises'
-import { join } from 'node:path'
+import { basename, dirname, join } from 'node:path'
+import { skillLine } from '../../shared/skills/company-skill-words'
 import {
   declaredSkillMetadata,
   summarizeSkillMarkdown
@@ -15,7 +16,6 @@ export type DirectDiscoveredSkill = {
 }
 
 const MAX_SKILL_HEADER_BYTES = 64 * 1024
-const MAX_DIRECT_SKILLS_SECTION_CHARS = 12_000
 const CONTROL_CHAR_RE = /\p{Cc}+/gu
 
 function cleanSingleLine(value: string): string {
@@ -106,49 +106,54 @@ export async function resolveSafeContainedSubdir(
   return realSub
 }
 
-export function formatDirectSkillsSection(
-  ownSkills: readonly DirectDiscoveredSkill[],
-  sharedSkills: readonly DirectDiscoveredSkill[],
-  ownHeading = '### Your Skills',
-  globalSkills: readonly DirectDiscoveredSkill[] = []
-): string | null {
-  if (ownSkills.length === 0 && sharedSkills.length === 0 && globalSkills.length === 0) {
+// From about 30 on, choosing among descriptions goes wrong more and more often, and fewer skills are used at all; a
+// short first choice, then a closer look, keeps working.
+const EASY_CHOICE = 30
+// No employee comes near this; only a folder somebody filled by accident does.
+const MAX_LISTED_IN_FULL = 200
+const MAX_NAMES = 2_000
+
+export type DirectSkillGroup = {
+  heading: string
+  skills: readonly DirectDiscoveredSkill[]
+  /** What the employee works with every day: listed with descriptions however many skills there are beside it. */
+  isOwn?: boolean
+  /** How to look up what a skill of this group does without opening it. */
+  lookUp?: string
+}
+
+/** Folder names, because the path to each SKILL.md follows from them. */
+function namesByFolder(group: DirectSkillGroup): string[] {
+  const byParent = new Map<string, string[]>()
+  for (const skill of group.skills) {
+    const folder = dirname(skill.skillFile)
+    const names = byParent.get(dirname(folder)) ?? []
+    names.push(cleanSingleLine(basename(folder)))
+    byParent.set(dirname(folder), names)
+  }
+  return [...byParent].map(([parent, names]) => {
+    const rest = names.length - MAX_NAMES
+    const more = rest > 0 ? `, and ${rest} more: list that folder` : ''
+    const lookUp = group.lookUp ? `; ${group.lookUp}` : ''
+    return `By name only, because there are ${names.length}. Read \`${join(parent, '<name>', 'SKILL.md')}\` when a name fits your task${lookUp}: ${names.slice(0, MAX_NAMES).join(', ')}${more}`
+  })
+}
+
+/** Every skill of every group is in it: with its description, or where there are too many to choose from, by name. */
+export function formatDirectSkillsSection(groups: readonly DirectSkillGroup[]): string | null {
+  const filled = groups.filter((group) => group.skills.length > 0)
+  if (filled.length === 0) {
     return null
   }
-  const lines: string[] = [
+  const total = filled.reduce((sum, group) => sum + group.skills.length, 0)
+  const lines = [
     '## Available Skills',
     '',
     'When a task matches a skill below, call `read_file` on its `SKILL.md` path first and follow its workflow:'
   ]
-  let size = lines.join('\n').length
-  const pushBounded = (line: string): boolean => {
-    if (size + line.length + 1 > MAX_DIRECT_SKILLS_SECTION_CHARS) {
-      return false
-    }
-    lines.push(line)
-    size += line.length + 1
-    return true
+  for (const group of filled) {
+    const isInFull = total <= EASY_CHOICE || (group.isOwn && group.skills.length <= MAX_LISTED_IN_FULL)
+    lines.push('', group.heading, ...(isInFull ? group.skills.map(skillLine) : namesByFolder(group)))
   }
-  const appendGroup = (heading: string, skills: readonly DirectDiscoveredSkill[]): void => {
-    if (skills.length === 0) {
-      return
-    }
-    if (!pushBounded('') || !pushBounded(heading)) {
-      return
-    }
-    for (let i = 0; i < skills.length; i += 1) {
-      const skill = skills[i]!
-      const line = skill.description
-        ? `- ${skill.name}: ${skill.description} → ${skill.skillFile}`
-        : `- ${skill.name} → ${skill.skillFile}`
-      if (!pushBounded(line)) {
-        lines.push(`- ${skills.length - i} more skills not listed`)
-        break
-      }
-    }
-  }
-  appendGroup(ownHeading, ownSkills)
-  appendGroup('### Shared Company Skills', sharedSkills)
-  appendGroup('### User Global Skills', globalSkills)
   return lines.join('\n')
 }

@@ -6,6 +6,8 @@ import { isCodexSkillsListUnsupported, requestCodexSkillReport } from './codex-s
 type CodexSkillReportDeps = {
   connection: Pick<CodexAppServerConnection, 'request'>
   cwd: string
+  /** Set for an employee's chat, whose menu leaves the owner's personal skills out. */
+  employeeSkillRoots?: readonly string[]
   sessionId: string
   /** Drop late answers from superseded children. */
   isCurrent: () => boolean
@@ -52,6 +54,9 @@ export class CodexSkillReport {
     try {
       const commands = await requestCodexSkillReport(this.deps.connection, this.deps.cwd, {
         forceReload,
+        ...(this.deps.employeeSkillRoots
+          ? { employeeSkillRoots: this.deps.employeeSkillRoots }
+          : {}),
         ...(this.deps.timeoutMs !== undefined ? { timeoutMs: this.deps.timeoutMs } : {})
       })
       if (!this.deps.isCurrent()) {

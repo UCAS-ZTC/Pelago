@@ -8,7 +8,13 @@ import {
   openLocalSkillsFolder
 } from '@/components/skills/creation/CreateLocalSkillDialog'
 import { useTranslate } from '@/i18n/use-translate'
-import type { ZtcSharedSkillSummary } from '../../../../../../shared/ztc-bots/ztc-shared-defaults-schema'
+import type {
+  ZtcSharedBotDefaults,
+  ZtcSharedSkillSummary
+} from '../../../../../../shared/ztc-bots/ztc-shared-defaults-schema'
+import { CompanySkillAudiencePicker } from './CompanySkillAudiencePicker'
+import { useCompanyPeople } from './use-company-people'
+import type { ZtcSharedRuntimeTarget } from './ztc-shared-bot-client'
 
 export function joinDisplayPath(base: string, child: string): string {
   const sep = base.includes('\\') ? '\\' : '/'
@@ -20,17 +26,24 @@ export function ZtcSharedDefaultsSkillsPool({
   sharedSkills,
   isLocalHost,
   offline,
+  defaults,
+  target,
+  onUpdated,
   onSkillsChanged
 }: {
   folder: string
   sharedSkills: readonly ZtcSharedSkillSummary[]
   isLocalHost: boolean
   offline: boolean
+  defaults: ZtcSharedBotDefaults
+  target?: ZtcSharedRuntimeTarget
+  onUpdated: (next: ZtcSharedBotDefaults) => void
   onSkillsChanged?: () => void | Promise<void>
 }): React.JSX.Element {
   const t = useTranslate()
   const [createSkillOpen, setCreateSkillOpen] = useState(false)
   const skillsPath = joinDisplayPath(folder, 'skills')
+  const people = useCompanyPeople(target, !offline && sharedSkills.length > 0)
 
   return (
     <div className="flex flex-1 flex-col gap-3 rounded-xl border border-border bg-card p-4 pelago-surface-card">
@@ -88,6 +101,12 @@ export function ZtcSharedDefaultsSkillsPool({
           ) : null}
         </div>
       </div>
+      <p className="text-2xs leading-relaxed text-muted-foreground">
+        {t(
+          'pelago.skills.personalNotForEmployees',
+          'Skills you installed for yourself are not given to employees. Add the ones they should use here.'
+        )}
+      </p>
       {sharedSkills.length === 0 ? (
         <div className="flex min-h-[10rem] flex-1 flex-col items-center justify-center gap-3 rounded-xl border border-border/75 px-6 py-8 text-center pelago-empty-stage pelago-inset-well">
           <div className="flex size-11 items-center justify-center rounded-2xl bg-primary/10 text-primary ring-1 ring-primary/15">
@@ -132,6 +151,17 @@ export function ZtcSharedDefaultsSkillsPool({
               <span className="truncate font-mono text-3xs text-muted-foreground/80">
                 {skill.folder}
               </span>
+              {skill.entry ? (
+                <CompanySkillAudiencePicker
+                  skill={skill.entry}
+                  name={skill.name}
+                  audiences={defaults.skillAudiences ?? []}
+                  people={people}
+                  target={target}
+                  disabled={offline}
+                  onUpdated={onUpdated}
+                />
+              ) : null}
             </div>
           ))}
         </div>

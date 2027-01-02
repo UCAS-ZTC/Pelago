@@ -48,6 +48,7 @@ import {
   sortSnapshotPipelinesChildrenFirst,
   type SnapshotIdRemapContext
 } from './pelago-company-snapshot-remap'
+import { importSnapshotSkillAudiences } from './pelago-company-snapshot-skill-audiences'
 import { importSnapshotSharedSkills } from './pelago-company-snapshot-skills'
 import { savePelagoGovernanceSettings, type PelagoOrgRpcTarget } from './pelago-org-client'
 
@@ -147,7 +148,7 @@ export async function applyPelagoSnapshotImport(params: {
   } = params
   const {
     orgState, sharedHub, modelCatalog, rulesRes, modelFabricRes,
-    liveProviderSummaries, pipelinesRes, liveBots
+    liveProviderSummaries, pipelinesRes, liveBots, liveSharedSkills
   } = await fetchLiveSnapshotState(target)
   const preExistingBotIds = new Set(liveBots.map((bot) => bot.id))
 
@@ -204,6 +205,9 @@ export async function applyPelagoSnapshotImport(params: {
   const { topicsApplied, botsApplied, botIdMap } = await importSnapshotTopicsAndBots({
     incoming, existingTopics: sharedHub.topics ?? [],
     departmentIdMap: snapshotIdToLiveId, knownProviderIds, knownRouteGroupIds, target, mode
+  })
+  await importSnapshotSkillAudiences({
+    incoming, liveSkills: liveSharedSkills, departmentIdMap: snapshotIdToLiveId, botIdMap, mode, target
   })
   await restoreSnapshotDepartmentHeads({
     incoming, snapshotIdToLiveId, mode, target, preExistingBotIds

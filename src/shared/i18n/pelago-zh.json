@@ -3065,7 +3065,7 @@
         "inheritSoulMemory": "新员工默认使用公司约定和共享记忆",
         "inheritSoulMemoryDesc": "新员工会自动遵守公司约定，也会记得共享记忆。",
         "inheritSkills": "新员工默认使用共享技能",
-        "inheritSkillsDesc": "新员工会自动用上全部共享技能。",
+        "inheritSkillsDesc": "新员工会自动用上适用于他的共享技能。",
         "toolEntrance": "Codex 和 Antigravity 员工直接使用 Pelago 的工具",
         "toolEntranceDesc": "不再拼命令，直接调用工具。等你批准时先停下，你批准后自动接着做。已打开的聊天下次启动时生效。"
       },
@@ -10758,7 +10758,18 @@
       "recheckedToast": "已重新检查技能状态。",
       "recheckFailedToast": "无法重新检查技能状态。",
       "sharedTeamTitle": "公司共享技能",
-      "sharedTeamDesc": "技能是一份操作说明，员工遇到这类工作时会照着做。放在公司共享文件夹里的技能，所有员工都会用。",
+      "audience": {
+        "change": "技能「{{skill}}」适用：{{who}}",
+        "for": "适用：{{who}}",
+        "aria": "技能「{{name}}」适用：{{who}}",
+        "wholeCompany": "全公司",
+        "departments": "部门（含下级部门）",
+        "employees": "员工",
+        "nobody": "无（原来的部门或员工已不存在）",
+        "saved": "已保存，员工从下一次回复起生效。",
+        "saveFailed": "没能保存技能的适用范围"
+      },
+      "sharedTeamDesc": "技能是一份操作说明，员工遇到这类工作时会照着做。放在公司共享文件夹里的技能，所有员工都会用；也可以只给某些部门或员工。",
       "openSharedBrainBtn": "去共享大脑管理",
       "sharedTeamOffline": "重新连接后即可查看公司共享技能。",
       "sharedTeamLoading": "正在加载公司共享技能…",
@@ -10802,6 +10813,7 @@
       "autoAsciiSlugHint": "已自动生成英文文件夹名「{{slug}}」，也可以在上方修改。",
       "invalidSlugHint": "只能用小写字母、数字或短横线（如 release-check）。",
       "sharedFolderLabel": "共享文件夹",
+      "personalNotForEmployees": "你为自己安装的技能不会交给员工；要给员工用的，请添加到这里。",
       "providerUniversal": "通用",
       "instructionsHeading": "操作说明"
     },

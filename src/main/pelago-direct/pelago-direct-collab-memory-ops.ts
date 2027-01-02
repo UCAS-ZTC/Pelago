@@ -1,6 +1,6 @@
 // Governed shared & department memory operations for Pelago Direct native collaboration tools.
-import { scoreSharedMemoryLineMatch } from '../../shared/text/cjk-tokenizer'
 import type { Bot } from '../../shared/bot-types'
+import { foundSkillsText } from '../../shared/skills/company-skill-words'
 import { normalizeBotOrg } from '../../shared/ztc-bots/pelago-org-tree'
 import { ztcBotSharedMemoryEnabled } from '../../shared/ztc-bots/ztc-shared-bot-contract'
 import {
@@ -22,6 +22,7 @@ import {
   readZtcSharedSnapshot,
   serializedZtcSharedMemoryOp
 } from '../bots/ztc-shared/ztc-shared-bot-store'
+import { searchCompanySkills } from '../bots/ztc-shared/ztc-company-skills'
 import { readZtcSharedDefaults } from '../bots/ztc-shared/ztc-shared-defaults-and-skills'
 import type { OrcaRuntimeService } from '../runtime/orca-runtime'
 import {
@@ -29,44 +30,19 @@ import {
   recordDepartmentAudit
 } from '../runtime/rpc/methods/pelago-department-aux-methods'
 import {
-  auditBotSharedMemoryAction,
-  boundedBeforeSharedMemoryJson,
-  createSharedMemoryProposal,
-  linkSharedMemoryEvidence,
-  validateSharedMemoryEvidence
+  auditBotSharedMemoryAction, boundedBeforeSharedMemoryJson, createSharedMemoryProposal,
+  linkSharedMemoryEvidence, validateSharedMemoryEvidence
 } from '../runtime/rpc/methods/ztc-bots-shared-memory-audit'
+import { restOfMemory, searchRawSharedMemory } from './pelago-direct-shared-memory-search'
 import { collectAllPelagoCredentialVaultSecrets } from '../bots/pelago-vault/pelago-credential-vault-store'
 import { assertNoSecretsInStagedWrite } from '../bots/pelago-org/pelago-subordinate-fs-safe'
 import { collectActiveModelFabricVaultSecrets } from './pelago-direct-model-catalog'
 import { scrubDirectToolText } from './pelago-direct-output-sanitizer'
 
+export { searchRawSharedMemory }
+
 const MAX_COMPANY_MEMORY_FACT_CHARS = 2_000
 const MAX_DEPARTMENT_MEMORY_CHARS = 120_000
-
-export function searchRawSharedMemory(
-  raw: { memory: string | null; topics?: readonly { name: string; content: string | null }[] },
-  query: string
-): { file: string; line: number; text: string }[] {
-  const trimmed = query.trim()
-  if (!trimmed) { return [] }
-  const scored: { file: string; line: number; text: string; score: number; order: number }[] = []
-  let order = 0
-  const scan = (file: string, content: string | null): void => {
-    if (!content) { return }
-    const lines = content.split(/\r?\n/)
-    for (let i = 0; i < lines.length; i += 1) {
-      const line = lines[i]!
-      const score = scoreSharedMemoryLineMatch(line, trimmed)
-      if (score > 0) {
-        scored.push({ file, line: i + 1, text: line.trim().slice(0, MAX_COMPANY_MEMORY_FACT_CHARS), score, order: order++ })
-      }
-    }
-  }
-  scan('MEMORY.md', raw.memory)
-  for (const topic of raw.topics ?? []) { scan(`memory/${topic.name}`, topic.content) }
-  scored.sort((a, b) => b.score - a.score || a.order - b.order)
-  return scored.slice(0, 25).map(({ file, line, text }) => ({ file, line, text }))
-}
 
 async function authorizeInProcessBotGovernance(
   runtime: OrcaRuntimeService,
@@ -98,25 +74,23 @@ async function authorizeInProcessBotGovernance(
   return decision
 }
 
-/** What an answer leaves out of a long memory, and how to get at it. */
-const restOfMemory = (text: string): { truncated: boolean; note?: string } =>
-  text.length > 12_000
-    ? { truncated: true, note: `${text.length - 12_000} more characters follow. Give words in \`query\` to find the lines you need in the whole of it.` }
-    : { truncated: false }
-
 export async function readCollabSharedMemory(
   runtime: OrcaRuntimeService,
   callerBot: Bot,
   input: { scope: 'company' | 'department'; departmentId?: string; query?: string }
 ): Promise<Record<string, unknown>> {
   if (input.scope === 'company') {
-    if (!ztcBotSharedMemoryEnabled(callerBot)) {
+    const query = input.query?.trim()
+    const skills = query ? await searchCompanySkills(query, callerBot) : null
+    const isMemoryOn = ztcBotSharedMemoryEnabled(callerBot)
+    if (!isMemoryOn && !skills) {
       throw new Error('Company shared memory access is disabled for this employee.')
     }
-    const raw = await readZtcSharedRawFiles()
-    if (input.query?.trim()) {
-      const q = input.query.trim()
-      return { scope: 'company', query: q, matches: searchRawSharedMemory(raw, q) }
+    const raw = isMemoryOn ? await readZtcSharedRawFiles() : { memory: '' }
+    if (query) {
+      const matches = searchRawSharedMemory(raw, query)
+      const found = skills && foundSkillsText(skills, matches.length > 0)
+      return { scope: 'company', query, matches, ...(found ? { skills: found } : {}) }
     }
     const mem = raw.memory ?? ''
     return { scope: 'company', memory: mem.slice(0, 12_000), ...restOfMemory(mem) }

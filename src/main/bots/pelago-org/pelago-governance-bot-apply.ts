@@ -7,7 +7,6 @@ import type { PelagoGovernanceProposalRecord } from '../../../shared/ztc-bots/pe
 import type { PelagoBotOrg } from '../../../shared/ztc-bots/pelago-org-schema'
 import { findChiefBot, normalizeBotOrg } from '../../../shared/ztc-bots/pelago-org-tree'
 import { validateBotOrgAssignment } from '../../../shared/ztc-bots/pelago-org-tree-validation'
-import { ztcBotSharedSkillsEnabled } from '../../../shared/ztc-bots/ztc-shared-bot-contract'
 import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
 import { InvalidArgumentError } from '../../runtime/rpc/core'
 import { dropUnreadBotRequests } from '../../runtime/rpc/methods/orchestration/messaging/bot-request-outcome'
@@ -15,7 +14,7 @@ import { botHomeFolder } from '../bot-home'
 import { linkBotOwnSkills } from '../bot-own-skills'
 import { releaseHeldBotMail } from '../bot-paused-mail'
 import { syncBotActiveSessionsAfterModelUpdate } from '../pelago-bot-provider-switch'
-import { syncZtcSharedSkillsForBot } from '../ztc-shared/ztc-shared-defaults-and-skills'
+import { linkCompanySkills } from '../ztc-shared/ztc-company-skills'
 import { syncAffectedPelagoDepartmentChannels } from './pelago-department-channel-sync'
 import { buildBotOrgRecord } from './pelago-department-mutations'
 import {
@@ -213,9 +212,7 @@ export async function applyApprovedBotConfigureProposal(
     (parsedAgent !== undefined && parsedAgent !== prev.agent) ||
     typeof payload.inheritSharedSkills === 'boolean'
   ) {
-    await syncZtcSharedSkillsForBot(botHomeFolder(saved), ztcBotSharedSkillsEnabled(saved)).catch(
-      () => {}
-    )
+    await linkCompanySkills(saved, () => runtime.pelagoOrg.listDepartments()).catch(() => {})
   }
   if (parsedAgent !== undefined || parsedLaunch !== undefined || parsedFabric !== undefined) {
     await syncBotActiveSessionsAfterModelUpdate(runtime, saved, {

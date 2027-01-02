@@ -12,11 +12,10 @@ import {
   isValidSnapshotSkillName,
   isValidSnapshotSkillRelPath
 } from '../../../shared/ztc-bots/pelago-company-snapshot-sections'
-import { botsRootFolder, botHomeFolder } from '../bot-home'
+import { botsRootFolder } from '../bot-home'
 import type { Bot } from '../../../shared/bot-types'
-import { ztcBotSharedSkillsEnabled } from '../../../shared/ztc-bots/ztc-shared-bot-contract'
 import { ztcSharedSkillsFolder } from './ztc-shared-bot-store'
-import { syncZtcSharedSkillsForBot } from './ztc-shared-skills-sync'
+import { linkCompanySkills, type ListDepartments } from './ztc-company-skills'
 
 const MAX_SKILL_FILE_BYTES = 100_000
 const MAX_SKILL_WALK_DEPTH = 6
@@ -179,17 +178,14 @@ export async function importAndSyncZtcSharedSkillFiles(
   mode: PelagoSnapshotImportMode,
   files: readonly PelagoSnapshotSharedSkillFile[],
   bots: readonly Bot[],
-  botsRoot: string = botsRootFolder()
+  botsRoot: string = botsRootFolder(),
+  listDepartments?: ListDepartments
 ): Promise<{ filesApplied: number; skillsTouched: string[] }> {
   const res = await importZtcSharedSkillFiles(mode, files, botsRoot)
   if (res.filesApplied > 0) {
     await Promise.all(
       bots.map((bot) =>
-        syncZtcSharedSkillsForBot(
-          botHomeFolder(bot, botsRoot),
-          ztcBotSharedSkillsEnabled(bot),
-          botsRoot
-        ).catch(() => {})
+        linkCompanySkills(bot, listDepartments, botsRoot).catch(() => {})
       )
     )
   }

@@ -56,16 +56,16 @@ function sectionSizes(text: string): Record<string, number> {
 }
 
 async function sizesNow(): Promise<Sizes> {
-  const entries = await Promise.all(
-    everybody.map(async (one) => {
-      const { text, tools } = await textOf(one)
-      return [
-        one.who,
-        { ...sectionSizes(text), ...(one.entrance ? { 'Tool list': JSON.stringify(JSON.parse(tools)).length } : {}) }
-      ] as const
-    })
-  )
-  return Object.fromEntries(entries)
+  const sizes: Sizes = {}
+  // One after the other: whether the tools are switched on holds for the whole company.
+  for (const one of everybody) {
+    const { text, tools } = await textOf(one)
+    sizes[one.who] = {
+      ...sectionSizes(text),
+      ...(one.entrance ? { 'Tool list': JSON.stringify(JSON.parse(tools)).length } : {})
+    }
+  }
+  return sizes
 }
 
 function changes(before: Sizes, now: Sizes): string[] {

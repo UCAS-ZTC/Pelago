@@ -125,6 +125,9 @@ export function ZtcSharedDefaultsTab({
         sharedSkills={sharedSkills}
         isLocalHost={isLocalHost}
         offline={offline}
+        defaults={defaults}
+        target={target}
+        onUpdated={onUpdated}
         onSkillsChanged={onSkillsChanged}
       />
 
@@ -372,7 +375,7 @@ export function ZtcSharedDefaultsTab({
                 )}
                 description={t(
                   'ztc.shared.defaults.inheritSkillsDesc',
-                  'New employees automatically use all skills in the company shared folder.'
+                  'New employees automatically use the company skills that are meant for them.'
                 )}
                 checked={defaults.defaultInheritSharedSkills !== false}
                 disabled={controlsDisabled}

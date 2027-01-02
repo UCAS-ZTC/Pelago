@@ -10,7 +10,7 @@ const mocks = vi.hoisted(() => ({
   listGroups: vi.fn(),
   readZtcSharedDefaults: vi.fn(async () => ({ governancePolicy: 'balanced' })),
   linkBotOwnSkills: vi.fn(async () => undefined),
-  syncZtcSharedSkillsForBot: vi.fn(async () => undefined),
+  linkCompanySkills: vi.fn(async () => undefined),
   showBotSessionTab: vi.fn(async () => undefined)
 }))
 
@@ -35,8 +35,10 @@ vi.mock('./bot-group-runtime', () => ({
 }))
 
 vi.mock('./ztc-shared/ztc-shared-defaults-and-skills', () => ({
-  readZtcSharedDefaults: () => mocks.readZtcSharedDefaults(),
-  syncZtcSharedSkillsForBot: () => mocks.syncZtcSharedSkillsForBot()
+  readZtcSharedDefaults: () => mocks.readZtcSharedDefaults()
+}))
+vi.mock('./ztc-shared/ztc-company-skills', () => ({
+  linkCompanySkills: () => mocks.linkCompanySkills()
 }))
 
 vi.mock('./bot-own-skills', () => ({
