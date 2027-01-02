@@ -2,6 +2,8 @@
 import type { ReadOnlySessionMode } from '../../../bots/bot-look-around-policy'
 
 export type CodexBotLaunchOptions = {
+  /** The chat is an employee's: its thread opens without the owner's personal skills. */
+  isEmployee?: true
   /** Given to a new thread only: a resumed one keeps those it started with. */
   developerInstructions?: string
   /** A bot's look-around or tidy-up: the host answers its approvals by this mode. */

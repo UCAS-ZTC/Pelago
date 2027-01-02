@@ -7197,6 +7197,7 @@
       "skillNamePlaceholder": "Release Checklist",
       "skillSlugLabel": "Folder name",
       "sharedFolderLabel": "Shared folder",
+      "personalNotForEmployees": "Skills you installed for yourself are not given to employees. Add the ones they should use here.",
       "providerUniversal": "General",
       "instructionsHeading": "Instructions"
     },
