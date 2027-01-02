@@ -1,9 +1,5 @@
 // CLI commands for Bot & Owner governance: shared-soul, shared-defaults, org tree/assign, and bot configure.
 import { readUtf8FlagFileSync } from '../arguments/read-flag-file'
-import {
-  readInjectedAgentSessionId,
-  readInjectedBotToken
-} from '../../shared/agent-session/lifecycle/launch/agent-session-caller-env'
 import type { ZtcSharedBotSnapshot } from '../../shared/ztc-bots/ztc-shared-bot-contract'
 import type { ZtcSharedBotDefaults } from '../../shared/ztc-bots/ztc-shared-defaults-schema'
 import type { PelagoDepartmentRecord } from '../../shared/ztc-bots/pelago-department-schema'
@@ -15,16 +11,10 @@ import { printResult } from '../output/command-result-output'
 import { RuntimeClientError } from '../runtime/connection/types'
 import { callBots, findBot } from './bot'
 import { botConfigureHandler } from './pelago-bot-configure-cli'
+import { pelagoCliBotCaller } from './pelago-cli-bot-caller'
 import { readSkillAudienceFlags } from './pelago-skill-audience-flags'
 
-export function pelagoCliBotCaller(): { callerSessionId?: string; botToken?: string } {
-  const callerSessionId = readInjectedAgentSessionId()
-  const botToken = readInjectedBotToken()
-  return {
-    ...(callerSessionId ? { callerSessionId } : {}),
-    ...(botToken ? { botToken } : {})
-  }
-}
+export { pelagoCliBotCaller }
 
 function parseBoolFlag(raw: string | undefined, flag: string): boolean | undefined {
   if (raw === undefined) {

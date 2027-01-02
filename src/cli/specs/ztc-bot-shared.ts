@@ -25,8 +25,12 @@ export const ZTC_BOT_SHARED_COMMAND_SPECS: CommandSpec[] = [
   {
     path: ['bot', 'shared-memory', 'search'],
     summary: 'Search shared MEMORY.md, shared memory/*.md topics and company skills',
-    usage: 'pelago bot shared-memory search --query <words> [--json]',
-    allowedFlags: [...GLOBAL_FLAGS, 'query']
+    usage: 'pelago bot shared-memory search --query <words> [--departments] [--json]',
+    allowedFlags: [...GLOBAL_FLAGS, 'query', 'departments'],
+    booleanFlags: ['departments'],
+    notes: [
+      '--departments also searches department memories: all of them for the Chief of Staff, for a manager the departments they lead, for everybody else their own.'
+    ]
   },
   {
     path: ['bot', 'shared-memory', 'history'],
