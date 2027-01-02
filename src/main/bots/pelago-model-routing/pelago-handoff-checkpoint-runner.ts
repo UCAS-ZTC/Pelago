@@ -6,8 +6,12 @@ import { join } from 'node:path'
 import { isCustomAgentId } from '../../../shared/source-control/ai/generation/commit-message-agent-spec'
 import { LOCAL_COMMIT_MESSAGE_HOST_KEY } from '../../../shared/source-control/ai/generation/commit-message-host-key'
 import { registerPelagoHandoffCheckpointResolver } from '../../native-chat/agent-session-wire/operations/pelago-handoff-checkpoint-hook'
-import { registerPelagoHistoryFolder } from '../../native-chat/agent-session-wire/operations/pelago-handoff-folded-history'
+import {
+  registerPelagoFreshStartJudge,
+  registerPelagoHistoryFolder
+} from '../../native-chat/agent-session-wire/operations/pelago-handoff-folded-history'
 import { foldedPast } from '../../pelago-direct/chat-folding/chat-fold-handoff'
+import { isWorthAFreshStart, readFreshStart } from '../../pelago-direct/chat-folding/chat-fresh-start'
 import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
 import { runGenerationRequest } from '../../text-generation/agent-generation-request'
 import { resolveCommitMessageSettings } from '../../text-generation/commit-message-text-generation'
@@ -28,6 +32,7 @@ import { PELAGO_ROUTABLE_TIERS } from '../../../shared/ztc-bots/pelago-model-reg
 import { checkBotLayeredBudgetLockReason } from './pelago-layered-budget'
 import { readCompanyModelPolicy } from './pelago-model-registry-store'
 import { loadEffectiveModelPolicyForBot } from './pelago-model-router-runtime'
+import { hasOpenWorkInChat } from './pelago-fresh-start'
 import { tryRunHandoffCheckpointViaModelFabric } from './pelago-model-subrun-http'
 
 export function registerDefaultHandoffCheckpointHooks(runtime: OrcaRuntimeService): void {
@@ -41,6 +46,19 @@ export function registerDefaultHandoffCheckpointHooks(runtime: OrcaRuntimeServic
         })
       : null
   )
+  registerPelagoFreshStartJudge(async ({ record, reads, currentItemId }) => {
+    const bot = resolveBotForZtcEventSession(runtime, record.sessionId, undefined)
+    if (!bot || bot.paused || process.env.PELAGO_CHAT_FOLDING === 'off') {
+      return false
+    }
+    const reading = await readFreshStart({
+      reads,
+      currentItemId,
+      threadBeganAfter: record.leftProviderThreads ? record.providerSwitchedAt : undefined,
+      now: Date.now()
+    })
+    return isWorthAFreshStart(reading) && !(await hasOpenWorkInChat(runtime, bot.id, record.sessionId))
+  })
   registerPelagoHandoffCheckpointResolver(async (args) => {
     const bot = resolveBotForZtcEventSession(runtime, args.sessionId, undefined)
     const smartCheckpoint = bot

@@ -5,6 +5,7 @@ import {
 } from '../../native-chat/conversation-adoption/structured-agent-cli-conversations'
 import type { StructuredAgentRuntimeMetadata } from '../../runtime/agent-session/installation/structured-agent-runtime-registration-types'
 import { commandName, commandProgramIndex, shellCommands } from './shell-command-words'
+import { heldProviderThreads } from '../../../shared/agent-session/lifecycle/provider-switch/agent-session-left-threads'
 import type { StructuredAgentId } from '../../../shared/agent-session/lifecycle/provider-handles/agent-session-provider-handle'
 import { parseWslUncPath } from '../../../shared/file-access/wsl-paths'
 import type { AgentSessionConversationView } from '../../../shared/agent-session/lifecycle/leases/agent-session-conversation-view'
@@ -167,10 +168,11 @@ const ownershipKey = (ownership: { provider: string; providerSessionId: string }
   `${ownership.provider}\0${ownership.providerSessionId}`
 
 // Every link of a chat whose agent lists history, as `listStructuredProviderSessionOwnership` keys it.
-const ownershipKeys: AgentSessionConversationKeys = ({ provider, providerHandleChain }) => {
+const ownershipKeys: AgentSessionConversationKeys = (chat) => {
+  const { provider } = chat
   const history = structuredAgentRuntimeMetadata(provider)?.sessionHistory
   return history
-    ? providerHandleChain.map((link) =>
+    ? heldProviderThreads(chat).map((link) =>
         ownershipKey({ provider, providerSessionId: history.rowSessionId(link) })
       )
     : []

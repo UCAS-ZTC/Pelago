@@ -2,6 +2,7 @@
 // /clear lineage and writes its tombstone. From then on nothing opens, sends to, lists or adopts it;
 // its journal rows page out in the background. Workers it started, memory, items, connector threads
 // and the agent's own transcript stay.
+import { heldProviderThreads } from '../../../shared/agent-session/lifecycle/provider-switch/agent-session-left-threads'
 import type { AgentSessionRecord } from '../../../shared/agent-session/lifecycle/agent-session-record'
 import { isOrcaSessionId } from '../../../shared/agent-session/identity/orca-session-address'
 import { isBotGroupMemberSession } from '../../../shared/bots/bot-group'
@@ -55,9 +56,10 @@ function chatLineage(
 /** Every provider conversation the chat's records name, as Session History rows them. */
 function chatConversations(records: readonly AgentSessionRecord[]): DeletedChatConversation[] {
   const conversations = new Map<string, DeletedChatConversation>()
-  for (const { provider, providerHandleChain } of records) {
+  for (const record of records) {
+    const { provider } = record
     const history = structuredAgentRuntimeMetadata(provider)?.sessionHistory
-    for (const link of providerHandleChain) {
+    for (const link of heldProviderThreads(record)) {
       const providerSessionId = history ? history.rowSessionId(link) : link.handle.nativeId
       conversations.set(`${provider}\0${providerSessionId}`, { provider, providerSessionId })
     }
@@ -117,7 +119,7 @@ function commitChatDeletion(
 function codexRootThreadIds(record: AgentSessionRecord): string[] {
   return [
     ...new Set(
-      record.providerHandleChain.map((link) => link.handle.nativeId).filter((id) => id.length > 0)
+      heldProviderThreads(record).map((link) => link.handle.nativeId).filter((id) => id.length > 0)
     )
   ]
 }

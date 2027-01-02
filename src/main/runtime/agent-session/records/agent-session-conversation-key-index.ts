@@ -1,4 +1,5 @@
 import type { AgentSessionConversationView } from '../../../../shared/agent-session/lifecycle/leases/agent-session-conversation-view'
+import { heldProviderThreads } from '../../../../shared/agent-session/lifecycle/provider-switch/agent-session-left-threads'
 import {
   agentSessionExecutionLocationsEqual,
   agentSessionScopeKey,
@@ -14,7 +15,7 @@ import { clearSuccessor } from './agent-session-sender-identity-revision'
 /** What keys may depend on: a write that leaves these alone (a lease renewal) moves no key. */
 type AgentSessionConversationKeyInputs = Pick<
   AgentSessionConversationView,
-  'provider' | 'location' | 'providerHandleChain' | 'conversationCommand'
+  'provider' | 'location' | 'providerHandleChain' | 'conversationCommand' | 'leftProviderThreads'
 >
 
 /** The lookup keys one chat answers to. Pass a module-level function: the store keeps one index
@@ -24,7 +25,7 @@ export type AgentSessionConversationKeys = (
 ) => readonly string[]
 
 const nativeIdKeys: AgentSessionConversationKeys = (view) =>
-  view.providerHandleChain.map(({ handle }) => handle.nativeId)
+  heldProviderThreads(view).map(({ handle }) => handle.nativeId)
 
 const scopeKeys: AgentSessionConversationKeys = (view) => [agentSessionScopeKey(view.location)]
 
@@ -230,6 +231,7 @@ function sameKeyInputs(
     before.provider === after.provider &&
     clearSuccessor(before) === clearSuccessor(after) &&
     agentSessionExecutionLocationsEqual(before.location, after.location) &&
+    before.leftProviderThreads?.length === after.leftProviderThreads?.length &&
     before.providerHandleChain.length === after.providerHandleChain.length &&
     before.providerHandleChain.every((link, index) => {
       const next = after.providerHandleChain[index]!

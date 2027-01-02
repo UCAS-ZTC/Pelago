@@ -44,6 +44,8 @@ export function useHarnessSwitchLabels() {
         return t('ztc.modelSwitch.handoffMode.excerpt', 'Excerpt')
       case 'checkpoint':
         return t('ztc.modelSwitch.handoffMode.checkpoint', 'Smart summary')
+      // The same program in a fresh conversation: no switch, and no row that would name it.
+      case 'folded':
       case undefined:
         return null
     }

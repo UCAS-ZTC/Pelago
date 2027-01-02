@@ -54,7 +54,7 @@ export async function composeAndUpgradeHandoffResult(
         input.defaultPreamble,
         input.defaultCloser
       )
-  if (!result || !record) {
+  if (!result || !record || record.providerHandoff?.mode === 'folded') {
     return result
   }
   const text = `${runsOnNote(record)}\n\n${result.text}`

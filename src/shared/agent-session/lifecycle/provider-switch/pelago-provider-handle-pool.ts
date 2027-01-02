@@ -68,7 +68,8 @@ export type PelagoRoutingSource = (typeof PELAGO_ROUTING_SOURCES)[number]
 export const PELAGO_ROUTING_TIERS = ['economy', 'balanced', 'frontier'] as const
 export type PelagoRoutingTier = (typeof PELAGO_ROUTING_TIERS)[number]
 
-export const PELAGO_HANDOFF_MODES = ['delta', 'excerpt', 'checkpoint'] as const
+/** `folded`: the same program goes on in a new conversation of its own, from overviews of the chat. */
+export const PELAGO_HANDOFF_MODES = ['delta', 'excerpt', 'checkpoint', 'folded'] as const
 export type PelagoHandoffMode = (typeof PELAGO_HANDOFF_MODES)[number]
 
 export type AgentSessionPooledProviderHandle = {

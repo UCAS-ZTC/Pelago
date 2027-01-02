@@ -129,7 +129,7 @@ export function createStructuredAgentSessionConversationDelivery(input: {
     stopOutgrownAgent: (sessionId, onlyIf) =>
       input.stopAgent(sessionId, { cause: 'evict', resting: true, ...(onlyIf ? { onlyIf } : {}) })
   })
-  const { commitPendingProviderSwitch, clearProviderHandoff } = createHostProviderSwitchHooks({
+  const { commitPendingProviderSwitch, beginFreshConversation, clearProviderHandoff } = createHostProviderSwitchHooks({
     ...input,
     startFlights,
     reconcileLeases,
@@ -145,7 +145,12 @@ export function createStructuredAgentSessionConversationDelivery(input: {
     trackStart: input.trackStart,
     startProviderChild: input.startProviderChild,
     stopPermissionTransitionChild: (sessionId) => input.stopAgent(sessionId, { cause: 'evict' }),
-    retireOutgrownChild,
+    retireOutgrownChild: async (sessionId, continuingId, next) => {
+      if (next) {
+        await beginFreshConversation(sessionId, next)
+      }
+      await retireOutgrownChild(sessionId, continuingId, next)
+    },
     commitPendingProviderSwitch: (sessionId) =>
       commitPendingProviderSwitch(sessionId, { reconcile: true }),
     clearProviderHandoff,
