@@ -1373,6 +1373,7 @@ import { PelagoDepartmentMemorySearchParams } from '../ztc-bots/pelago-departmen
 import {
   PelagoDepartmentAssignParams,
   PelagoDepartmentDeleteParams,
+  PelagoDepartmentMemoryForgetParams,
   PelagoDepartmentMemoryGetParams,
   PelagoDepartmentMemorySaveParams,
   PelagoDepartmentSyncChannelParams,
@@ -1869,6 +1870,7 @@ export const RPC_PARAMS_BY_METHOD = {
   'bots.org.departments.assign': PelagoDepartmentAssignParams,
   'bots.org.departments.delete': PelagoDepartmentDeleteParams,
   'bots.org.departments.generateCharter': PelagoDepartmentGenerateCharterParams,
+  'bots.org.departments.memory.forget': PelagoDepartmentMemoryForgetParams,
   'bots.org.departments.memory.get': PelagoDepartmentMemoryGetParams,
   'bots.org.departments.memory.save': PelagoDepartmentMemorySaveParams,
   'bots.org.departments.memory.search': PelagoDepartmentMemorySearchParams,

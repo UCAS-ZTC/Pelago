@@ -3,6 +3,8 @@ import type { PelagoDelegationRecord } from '../../../shared/ztc-bots/pelago-del
 import { delegationAsksOwner } from '../../../shared/ztc-bots/pelago-owner-attention'
 import type SyncDatabase from '../../sqlite/sync-database'
 import { taskReader } from './pelago-delegation-dealt-with'
+import { wasClosedWhileBlocked } from './pelago-delegation-work-time'
+import { delegationRowToRecord } from './pelago-org-rows'
 
 export const PELAGO_DELEGATION_FINISHED_INDEX_SQL = `
 CREATE INDEX IF NOT EXISTS idx_pelago_del_finished_at
@@ -110,6 +112,15 @@ export function queryBriefingFinishedDelegationsRow(
        WHERE ${baseWhere}`
     )
     .get(filter.sinceMs, filter.untilMs)
+  // Counted as the list shows them: closed after the employee was blocked is no finished work.
+  const closedBlocked = db
+    .prepare(
+      `SELECT * FROM pelago_delegations
+       WHERE ${baseWhere}
+         AND +status = 'accepted' AND TRIM(COALESCE(last_error, '')) <> '' AND TRIM(COALESCE(summary, '')) = ''`
+    )
+    .all(filter.sinceMs, filter.untilMs)
+    .filter((row) => wasClosedWhileBlocked(delegationRowToRecord(row))).length
 
   const taskIds = uniqueNonEmpty(filter.taskIds)
   const linkedTaskIds =
@@ -154,8 +165,8 @@ export function queryBriefingFinishedDelegationsRow(
 
   return {
     items,
-    doneCount: Number(countsRow?.done_count ?? 0),
-    failedCount: Number(countsRow?.failed_count ?? 0),
+    doneCount: Number(countsRow?.done_count ?? 0) - closedBlocked,
+    failedCount: Number(countsRow?.failed_count ?? 0) + closedBlocked,
     linkedArtifactIds,
     linkedTaskIds,
     linkedSessionIds

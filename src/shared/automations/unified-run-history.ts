@@ -84,8 +84,10 @@ export type UnifiedRunItem = {
   botName: string | null
   /** Primary ordering timestamp in epoch ms. */
   occurredAt: number
-  /** Duration in ms when measurable, null otherwise. */
+  /** Duration in ms when measurable, null otherwise. Of a delegation: the time its employee worked on it. */
   durationMs: number | null
+  /** Of a delegation: from when until when it was open (null: still is); its cost is counted between the two. */
+  openBetween?: { from: number; until: number | null }
   outcome: UnifiedRunOutcome
   /** Set on manager-issued delegations awaiting that manager's attention or review (not the owner's), and on those that
    *  wait to be resumed. */

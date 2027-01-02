@@ -76,12 +76,14 @@ export const ZTC_BOT_SHARED_MEMORY_HANDLERS: Record<string, CommandHandler> = {
     const botId = selector ? (await findBot(client, selector)).id : undefined
     const result = await callBots<{
       forgot: boolean
+      fact?: string
       pendingApproval?: boolean
       proposal?: { proposalId: string }
     }>(client, 'bots.shared.memory.forget', {
       ...pelagoCliBotCaller(),
       ...(botId ? { botId } : {}),
-      fact
+      fact,
+      allowPart: true
     })
     if (!result.result.pendingApproval && !result.result.forgot) {
       throw new RuntimeClientError(
@@ -92,7 +94,7 @@ export const ZTC_BOT_SHARED_MEMORY_HANDLERS: Record<string, CommandHandler> = {
     printResult(result, json, (value) =>
       value.pendingApproval
         ? `Queued shared memory removal for owner approval (${value.proposal?.proposalId ?? 'pending'}).`
-        : 'Forgot from shared memory.'
+        : `Forgot from shared memory${value.fact ? `: ${value.fact}` : '.'}`
     )
   },
   'bot shared-memory search': async ({ flags, client, json }) => {

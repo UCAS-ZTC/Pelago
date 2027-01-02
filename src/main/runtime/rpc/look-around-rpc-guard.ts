@@ -49,6 +49,7 @@ const LOOK_AROUND_BLOCKED_PELAGO_METHODS = new Set([
   'bots.org.departments.delete',
   'bots.org.departments.assign',
   'bots.org.departments.memory.save',
+  'bots.org.departments.memory.forget',
   'bots.org.groupMeta.set',
   'bots.delegation.dispatch',
   'bots.delegation.report',

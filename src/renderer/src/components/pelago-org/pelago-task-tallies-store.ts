@@ -23,20 +23,17 @@ export const resetTaskTalliesForTests = store.resetForTests
 export function talliesOfTasks(tasks: readonly PelagoDelegationRecord[]): PelagoTaskTally[] {
   return tasks
     .filter((task) => task.status !== 'canceled')
-    .map((task) => {
-      const timedMs =
-        task.status === 'accepted' && task.settledAt !== null ? task.settledAt - task.createdAt : -1
-      return {
-        assigneeBotId: task.assigneeBotId,
-        status: task.status,
-        fromOwner: !task.issuerBotId,
-        tasks: 1,
-        toResume: isDelegationToResume(task) ? 1 : 0,
-        reworks: task.revisionCount,
-        timedTasks: timedMs >= 0 ? 1 : 0,
-        timedMs: Math.max(0, timedMs)
-      }
-    })
+    .map((task) => ({
+      assigneeBotId: task.assigneeBotId,
+      status: task.status,
+      fromOwner: !task.issuerBotId,
+      tasks: 1,
+      toResume: isDelegationToResume(task) ? 1 : 0,
+      reworks: task.revisionCount,
+      // Only the host knows how long was worked: from start to end a task also waits to be looked at.
+      timedTasks: 0,
+      timedMs: 0
+    }))
 }
 
 /** `tallies` is null while the host counts, and when it cannot and the window knows only its newest tasks. */

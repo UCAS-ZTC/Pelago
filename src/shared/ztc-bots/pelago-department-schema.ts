@@ -171,6 +171,15 @@ export const PelagoDepartmentMemorySaveParams = lazyZodSchema(() =>
   })
 )
 
+/** `fact`: the whole fact, or a part of it that fits only one. */
+export const PelagoDepartmentMemoryForgetParams = lazyZodSchema(() =>
+  z.strictObject({
+    deptId: PelagoDepartmentIdSchema,
+    fact: z.string().trim().min(1, 'Missing fact to forget').max(4_000),
+    ...pelagoBotCallerFields()
+  })
+)
+
 export type PelagoDepartmentUpsertInput = z.infer<typeof PelagoDepartmentUpsertParams>
 export type PelagoDepartmentDeleteInput = z.infer<typeof PelagoDepartmentDeleteParams>
 export type PelagoDepartmentAssignInput = z.infer<typeof PelagoDepartmentAssignParams>

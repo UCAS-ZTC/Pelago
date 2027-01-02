@@ -13,6 +13,7 @@ import {
   snapshotSharedProvenanceForFacts,
   type SharedProvenanceSnapshot
 } from './pelago-shared-memory-provenance-snap'
+import { exactMemoryFact } from './pelago-memory-forget-match'
 import { addNotesToSharedMemory } from './pelago-shared-memory-notes'
 import { assertNoSecretsInStagedWrite } from './pelago-subordinate-fs-safe'
 import {
@@ -29,6 +30,8 @@ import {
 import { MAX_ZTC_SHARED_MEMORY_BYTES } from '../ztc-shared/ztc-shared-safe-fs'
 
 const MAX_FACT_LEN = 2_000
+/** A fact with its date and source in front and behind. */
+const MAX_FORGET_LINE_LEN = 2_200
 const MAX_TOPIC_CONTENT_LEN = 200_000
 
 export type SharedMemoryProposalResult = {
@@ -233,10 +236,14 @@ export async function applyApprovedSharedMemoryProposal(
 
     if (op === 'forget') {
       const fact = typeof payload.fact === 'string' ? payload.fact.trim() : ''
-      if (!fact || fact.length > MAX_FACT_LEN) {
+      if (!fact || fact.length > MAX_FORGET_LINE_LEN) {
         throw new InvalidArgumentError('Invalid shared memory forget proposal: missing fact.')
       }
-      const canonical = parseBotMemoryFacts(`- ${fact.replace(/^[-*]\s+/, '')}`)[0]?.text ?? fact
+      // Only what the sheet says in full; a part of it was settled before it was asked.
+      const canonical =
+        exactMemoryFact(beforeSnap.memory, fact)?.text ??
+        parseBotMemoryFacts(`- ${fact.replace(/^[-*]\s+/, '')}`)[0]?.text ??
+        fact
       const beforeProvenance = await snapshotSharedProvenanceForFacts(runtime, [canonical, fact])
       const folder = await ensureZtcSharedBotFolder()
       const forgot = await runtime.bots.memory.forget(ZTC_SHARED_MEMORY_BOT_ID, folder, fact, {

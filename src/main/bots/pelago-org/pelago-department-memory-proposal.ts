@@ -11,12 +11,17 @@ export const DEPARTMENT_MEMORY_APPEND_MAX_CHARS = 2_000
 const LIST_LINE = /^[-*]\s/
 
 export type DepartmentMemoryEdit = { text: string; expectedSignature?: string }
+/** Takes one line out. `fact` is the line as it stands in the file; `text` repeats it for whoever shows the sheet. */
+export type DepartmentMemoryForget = { op: 'forget'; fact: string; text: string }
 
 /** Turns a proposed MEMORY.md text into what approval will apply. */
 export async function departmentMemoryProposalPayload(
   deptId: string,
-  proposed: DepartmentMemoryEdit
+  proposed: DepartmentMemoryEdit | DepartmentMemoryForget
 ): Promise<Record<string, unknown>> {
+  if ('op' in proposed) {
+    return { deptId, ...proposed }
+  }
   const current = await readPelagoDepartmentMemory(deptId)
   const signature = getDiskBaselineSignature(current)
   if (proposed.expectedSignature !== undefined && proposed.expectedSignature !== signature) {

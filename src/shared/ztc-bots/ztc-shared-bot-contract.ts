@@ -102,6 +102,8 @@ export const ZtcSharedMemoryEditParams = lazyZodSchema(() =>
 export const ZtcSharedMemoryForgetParams = lazyZodSchema(() =>
   z.strictObject({
     fact: z.string().trim().min(1, 'Missing fact to forget').max(2_000),
+    /** From a command: a part of the fact will do when it fits only one. A click names the fact itself. */
+    allowPart: z.boolean().optional(),
     botId: OptionalString,
     ...pelagoBotCallerFields()
   })

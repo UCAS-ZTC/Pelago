@@ -5,7 +5,11 @@ import type {
   PelagoPipelineStepExecution,
   PelagoPipelineTrajectoryEvent
 } from '../../shared/ztc-bots/pelago-pipeline-contract'
-import type { PelagoWorkflowDraft } from '../../shared/ztc-bots/pelago-workflow-plan'
+import {
+  PELAGO_WORKFLOW_DRAFT_METHODS,
+  type PelagoWorkflowDraft,
+  type PelagoWorkflowDraftGetResult
+} from '../../shared/ztc-bots/pelago-workflow-plan'
 import { getBooleanFlag, getOptionalStringFlag } from '../arguments/flags'
 import type { CommandHandler } from '../dispatch/dispatch'
 import { printResult } from '../output/command-result-output'
@@ -56,8 +60,22 @@ export const PELAGO_PIPELINE_HANDLERS: Record<string, CommandHandler> = {
       'pelago.pipelines.get',
       { pipelineId, ...pelagoCliBotCaller() }
     )
-    const pipeline = requireFound(res.result.pipeline, `Pipeline not found: ${pipelineId}`)
-    printResult(res, json, () => JSON.stringify(pipeline, null, 2))
+    if (res.result.pipeline) {
+      printResult(res, json, ({ pipeline }) => JSON.stringify(pipeline, null, 2))
+      return
+    }
+    // Not switched on yet: the plan, for whoever may see plans. Everybody else hears that there is nothing.
+    const plan = await callBots<PelagoWorkflowDraftGetResult>(client, PELAGO_WORKFLOW_DRAFT_METHODS.get, {
+      pipelineId,
+      ...pelagoCliBotCaller()
+    })
+    const draft = requireFound(plan.result.draft, `Pipeline not found: ${pipelineId}`)
+    printResult(
+      { ...plan, result: { pipeline: null, state: 'plan_waiting_for_confirmation', switchedOn: false, draft } },
+      json,
+      () =>
+        `Plan, waiting for the owner's confirmation, not switched on yet: "${draft.name}", revision ${draft.revision}.\n${JSON.stringify(draft, null, 2)}`
+    )
   },
 
   'bot pipeline upsert': async ({ flags, client, json }) => {

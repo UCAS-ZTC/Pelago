@@ -170,7 +170,7 @@ function createRuntimeServiceEntry(runtime: OrcaRuntimeService): RuntimeEntry {
         },
         signal
       ),
-    runCompanyTools: ({ bots, signal, now }) =>
+    runCompanyTools: ({ bots, signal, now, notePending }) =>
       collectCompanyToolFindings(
         { bots, now },
         {
@@ -210,7 +210,8 @@ function createRuntimeServiceEntry(runtime: OrcaRuntimeService): RuntimeEntry {
               })
             })
         },
-        signal
+        signal,
+        notePending
       ),
     notifyChanged: () => runtime.notifyBotsChanged?.({ kinds: ['org'] })
   })
