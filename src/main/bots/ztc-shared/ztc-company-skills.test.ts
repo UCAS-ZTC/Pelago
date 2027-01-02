@@ -5,12 +5,13 @@ import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import type { PelagoDepartmentRecord } from '../../../shared/ztc-bots/pelago-department-schema'
 import type { AgentJournalMessageItem } from '../../../shared/agent-session/journal/agent-session-journal-types'
+import { companySkillsForEmployee } from '../../antigravity/antigravity-employee-skills'
 import { discoverPelagoDirectSkills } from '../../pelago-direct/pelago-direct-skills'
 import {
   markSkillAudiences,
   readSkillAudiencesInForce
 } from './ztc-company-skill-audiences'
-import { companySkillsOf, searchCompanySkills } from './ztc-company-skills'
+import { companySkillsOf, linkCompanySkills, searchCompanySkills } from './ztc-company-skills'
 import { borrowSkillsSection, withCompanySkillsTurnContext } from './ztc-company-skills-turn-context'
 import { buildDepartmentSkillsSection } from './ztc-department-skills-section'
 import {
@@ -293,4 +294,22 @@ describe('what somebody who leads people sees', () => {
     expect(head.join('\n')).not.toContain('--skill-for')
     expect(await section(2, false, [])).toEqual([])
   })
+})
+
+it('an employee on Antigravity, which ignores the links, is told of those meant for it and no others', async () => {
+  addSkill('letters')
+  addSkill('react')
+  await setFor('react', ['design'])
+  const told = async (departmentId: string): Promise<string | null> => {
+    const ben = employee('ben', departmentId)
+    mkdirSync(join(root, ben.folder), { recursive: true })
+    await linkCompanySkills(ben, listDepartments, root)
+    return companySkillsForEmployee(join(root, ben.folder))
+  }
+  const inOffice = await told('office')
+  expect(inOffice).toContain('letters')
+  expect(inOffice).not.toContain('react')
+  // After a move into a department below the one the skill is meant for.
+  expect(await told('web')).toContain('react')
+  expect(await told('sales')).not.toContain('react')
 })
