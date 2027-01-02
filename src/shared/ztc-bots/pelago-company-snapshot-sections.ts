@@ -167,6 +167,19 @@ export const SnapshotSharedSkillFileSchema = lazyZodSchema(() =>
 )
 export type PelagoSnapshotSharedSkillFile = z.infer<typeof SnapshotSharedSkillFileSchema>
 
+/** Skills not meant for the whole company, by the snapshot's own department and employee ids. */
+export const SnapshotSkillAudiencesSchema = lazyZodSchema(() =>
+  z
+    .array(
+      z.strictObject({
+        skillName: z.string().refine(isValidSnapshotSkillName),
+        departmentIds: z.array(z.string().min(1).max(200)).max(500),
+        employeeIds: z.array(z.string().min(1).max(200)).max(500)
+      })
+    )
+    .max(500)
+)
+
 /** Portable zero-secret AI employee blueprint entry for `.pelago.json` v2 migration. */
 export const SnapshotBotSchema = lazyZodSchema(() =>
   z.strictObject({

@@ -9,6 +9,7 @@ import {
   SnapshotDepartmentSchema,
   SnapshotGroupMetaSchema,
   SnapshotSharedDefaultsSchema,
+  SnapshotSkillAudiencesSchema,
   SnapshotSharedSkillFileSchema,
   SnapshotSharedTopicSchema,
   type PelagoSnapshotDepartment
@@ -174,6 +175,7 @@ export const PelagoCompanySnapshotSchema = lazyZodSchema(() =>
         .array(SnapshotSharedSkillFileSchema)
         .max(PELAGO_SNAPSHOT_MAX_SKILL_FILES)
         .optional(),
+      skillAudiences: SnapshotSkillAudiencesSchema.optional(),
       bots: z.array(SnapshotBotSchema).max(PELAGO_SNAPSHOT_MAX_BOTS).optional(),
       groupMeta: z.array(SnapshotGroupMetaSchema).max(PELAGO_SNAPSHOT_MAX_GROUP_META).optional(),
       sharedDefaults: SnapshotSharedDefaultsSchema.optional(),
