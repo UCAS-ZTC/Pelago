@@ -20,6 +20,7 @@ import { createStructuredClaudeRuntimeAdapter } from './structured-claude-runtim
 import { nameChatFromClaudeRename } from '../naming/claude-user-rename'
 import { claudeAtRestDiscovery, codexAtRestSkillRoots } from './structured-agent-at-rest-discovery'
 import { acpListsCommandsAtRest } from '../../../acp/discovery/acp-model-discovery-policy'
+import { isEmployeeSession } from '../launch/structured-employee-skills'
 import type { AcpLaunchSpec } from '../../../acp/launch/acp-launch-contract'
 import { acpStructuredAgentDefinition } from '../../../acp/session/acp-structured-agent-definitions'
 import type { SavedProviderTurnReads } from '../../../native-chat/agent-session-journal/journal-provider-turn-saved'
@@ -75,7 +76,8 @@ function createCodexAdapter(context: StructuredAgentAdapterContext): StructuredA
       ...(deps.prepareCodexCatalogProbeHome
         ? { prepareHome: deps.prepareCodexCatalogProbeHome }
         : {}),
-      skillRoots: codexAtRestSkillRoots(deps)
+      skillRoots: codexAtRestSkillRoots(deps),
+      isEmployeeSession: (record) => isEmployeeSession(deps, record)
     }),
     resolveLaunch: withManagedCodexProvider<CodexStructuredLaunch>(
       withSupportedCodexCli(
@@ -85,6 +87,7 @@ function createCodexAdapter(context: StructuredAgentAdapterContext): StructuredA
           codexStructuredLaunchPart({
             resolveLaunchArgs: () => deps.resolveLaunchArgs('codex'),
             savedSession: savedProviderTurns(context),
+            isEmployeeSession: (record) => isEmployeeSession(deps, record),
             ...(deps.prepareLaunchAccountHome
               ? { prepareLaunchAccountHome: deps.prepareLaunchAccountHome }
               : {}),

@@ -25,6 +25,7 @@ import { codexProviderHandleLink } from '../acquisition/codex-structured-owner-i
 import { openToldCodexThread } from '../threads/codex-thread-news'
 import { codexOpenCatchUps } from '../threads/codex-structured-thread-catch-up'
 import { withCodexSkillRootsThreadConfig } from '../launch/codex-structured-skill-roots'
+import { codexLaunchSkillRoots, withoutPersonalCodexSkills } from '../launch/codex-personal-skills'
 import { codexReadOnlyMcpOff } from '../prompts/codex-structured-read-only'
 import { NATIVE_CHAT_SCRATCH_DIR_ENV } from '../../../native-chat/conversation-files/native-chat-visuals-delivery'
 import {
@@ -103,15 +104,13 @@ export async function openCodexStructuredSession(
     ? await waitForPromiseWithSignal(codexReadOnlyMcpOff(connection, launch.cwd), openInput.signal)
     : null
   current()
+  const log = { sessionId, ...(deps.logger ? { logger: deps.logger } : {}) }
   const threadLaunch = await waitForPromiseWithSignal(
     withCodexSkillRootsThreadConfig(
       connection,
       mcpOff ? { ...launch, threadConfig: { ...launch.threadConfig, ...mcpOff } } : launch,
-      {
-        sessionId,
-        ...(deps.logger ? { logger: deps.logger } : {})
-      }
-    ),
+      log
+    ).then((rooted) => withoutPersonalCodexSkills(connection, rooted, log)),
     openInput.signal
   )
   current()
@@ -287,6 +286,7 @@ export async function openCodexStructuredSession(
   session.skillReport = new CodexSkillReport({
     connection,
     cwd: launch.cwd,
+    ...(launch.isEmployee ? { employeeSkillRoots: codexLaunchSkillRoots(launch) } : {}),
     sessionId,
     isCurrent: () => sessions.get(sessionId) === session && !session.ended,
     publish: () => input.events?.publish(),

@@ -66,6 +66,8 @@ export type CodexStructuredLaunchPartDeps = {
   }) => Promise<StructuredAgentCommand> | StructuredAgentCommand
   /** Threads share pooled app-servers, which the terminal daemon doesn't run. */
   sharedServers?: () => boolean
+  /** Whether the chat is an employee's, not one of the owner's own. */
+  isEmployeeSession?: (record: AgentSessionRecord) => boolean
   /** Bot web-access policy; disables Codex's unfiltered built-in web_search when off or domain-scoped. */
   resolveSessionWebAccessPolicy?: (record: AgentSessionRecord) => Promise<PelagoWebAccessPolicy | null>
 }
@@ -261,6 +263,7 @@ export function codexStructuredLaunchPart(
         ...(basis.permissionMode === 'own'
           ? {}
           : { permissionPolicy: codexStructuredPermissionPolicy(basis.permissionMode ?? 'ask') }),
+        ...(basis.readOnly || deps.isEmployeeSession?.(record) ? { isEmployee: true as const } : {}),
         ...(model ? { model } : {}),
         ...(developerInstructions ? { developerInstructions } : {}),
         ...(visuals ? { visuals } : {}),

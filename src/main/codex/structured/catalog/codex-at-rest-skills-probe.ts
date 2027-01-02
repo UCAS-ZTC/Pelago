@@ -23,6 +23,7 @@ import {
   codexFolderSkillReport,
   codexSkillRows,
   codexReportCommandRows,
+  withoutPersonalRows,
   isCodexSkillsListUnsupported
 } from './codex-skill-list'
 import { createCodexSkillSourcesStamp } from './codex-skill-sources-stamp'
@@ -46,6 +47,8 @@ export type CodexAtRestSkillsDeps = CodexStructuredInvocationDeps & {
   prepareHome?: (home: string) => void | Promise<void>
   /** The skill roots a chat's launch would give Codex (`codexSkillRoots`); none for most chats. */
   skillRoots?: (record: AgentSessionRecord) => Promise<string[]>
+  /** Whether the chat is an employee's, whose menu leaves the owner's personal skills out. */
+  isEmployeeSession?: (record: AgentSessionRecord) => boolean
   now?: () => number
   runSession?: typeof runCodexAppServerSession
   sleep?: (ms: number) => Promise<void>
@@ -126,6 +129,7 @@ export function createCodexAtRestSkillCatalog(deps: CodexAtRestSkillsDeps): AtRe
       const stopPromoting = Pools.promoteOnDemand(demand, () => pool.owner ?? owner)
       const request: Pools.FolderRequest = {
         cwd,
+        isEmployee: deps.isEmployeeSession?.(record) === true,
         isCurrent,
         admitted,
         answer: Promise.withResolvers<AtRestCommandScan>(),
@@ -235,7 +239,7 @@ export async function probe(
             const live = batch.filter((request) => pool.active.has(request))
             live.forEach((request) => request.admitted())
             if (live.length > 0) {
-              await answer(rpc, live, signal)
+              await answer(rpc, live, pool.roots, signal)
             }
           } catch (error) {
             batch.forEach((request) =>
@@ -269,6 +273,7 @@ export async function probe(
 async function answer(
   rpc: CodexAppServerRpc,
   batch: Pools.FolderRequest[],
+  roots: readonly string[],
   signal: AbortSignal
 ): Promise<void> {
   let reply: unknown
@@ -306,7 +311,12 @@ async function answer(
     Pools.settle(
       request,
       commands
-        ? { commands, fromAgent: true }
+        ? {
+            commands: request.isEmployee
+              ? await withoutPersonalRows(commands, reply, request.cwd, roots)
+              : commands,
+            fromAgent: true
+          }
         : new Error(`codex listed no skills entry for ${request.cwd}`)
     )
   }
