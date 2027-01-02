@@ -57,8 +57,8 @@ function assertPelagoWindowsReleaseWorkflowContract(cfg, expectedVersion) {
   const expectedRepo = 'Pelago'
   expect(cfg.productName).toBe('Pelago')
   expect(cfg.compression).toBe('maximum')
-  expect(cfg.appId).toBe('com.stablyai.orca')
-  expect(cfg.win?.executableName).toBe('Orca')
+  expect(cfg.appId).toBe('com.ucasztc.pelago')
+  expect(cfg.win?.executableName).toBe('Pelago')
   expect(cfg.extraMetadata?.productName).toBeUndefined()
   expect(cfg.extraMetadata?.version).toBe(expectedVersion)
   expect(basename(cfg.nsis?.include || '')).toBe('pelago-installer.nsh')
@@ -102,7 +102,7 @@ describe('Pelago cross-platform release packaging overrides', () => {
     expect(upstream.linux?.desktop?.entry?.Name).toBeUndefined()
   })
 
-  it('registers pelago:// + orca:// protocols while preserving in-place upgrade identity and CLI shims', () => {
+  it('registers pelago:// + orca:// protocols with the Windows identity of its own and both CLI shims', () => {
     const cfg = loadReleaseConfig({
       ZTC_ORCA_RELEASE: '1',
       ZTC_BUILD_VERSION: '0.2.0',
@@ -113,9 +113,9 @@ describe('Pelago cross-platform release packaging overrides', () => {
       PELAGO_WIN_SIGN_PUBLISHER: undefined
     })
 
-    expect(cfg.appId).toBe('com.stablyai.orca')
+    expect(cfg.appId).toBe('com.ucasztc.pelago')
     expect(cfg.productName).toBe('Pelago')
-    expect(cfg.win?.executableName).toBe('Orca')
+    expect(cfg.win?.executableName).toBe('Pelago')
     expect(cfg.extraMetadata?.productName).toBeUndefined()
     expect(cfg.extraMetadata?.version).toBe('0.2.0')
     expect(cfg.protocols).toEqual([{ name: 'Pelago', schemes: ['pelago', 'orca'] }])
@@ -175,7 +175,7 @@ describe('Pelago cross-platform release packaging overrides', () => {
     })
     expect(arm64WinCfg.nsis?.artifactName).toBe('Pelago-${version}-windows-setup-arm64.${ext}')
 
-    // Opt-in code signing slot via PELAGO_WIN_SIGN_PUBLISHER keeps upgrade identity intact.
+    // Opt-in code signing slot via PELAGO_WIN_SIGN_PUBLISHER keeps the identity intact.
     const signedWinCfg = applyZtcElectronBuilderOverrides(upstream, {
       env: {
         ZTC_ORCA_RELEASE: '1',
@@ -185,8 +185,8 @@ describe('Pelago cross-platform release packaging overrides', () => {
       argv: ['node', 'electron-builder', '--win'],
       platform: 'win32'
     })
-    expect(signedWinCfg.appId).toBe('com.stablyai.orca')
-    expect(signedWinCfg.win?.executableName).toBe('Orca')
+    expect(signedWinCfg.appId).toBe('com.ucasztc.pelago')
+    expect(signedWinCfg.win?.executableName).toBe('Pelago')
     expect(signedWinCfg.extraMetadata?.productName).toBeUndefined()
     expect(basename(signedWinCfg.nsis?.include || '')).toBe('pelago-installer.nsh')
     expect(signedWinCfg.win?.signtoolOptions?.publisherName).toBe('Pelago Contributors')
@@ -333,6 +333,8 @@ describe('Pelago cross-platform release packaging overrides', () => {
     for (const cfg of [linuxViaFlag, linuxViaHost]) {
       expect(cfg.productName).toBe('Pelago')
       expect(cfg.copyright).toBe('Copyright © 2026 Pelago Contributors')
+      expect(cfg.appId).toBe('com.stablyai.orca')
+      expect(cfg.linux?.executableName).toBe('orca-ide')
       expect(cfg.linux?.desktop?.entry?.Name).toBe('Pelago')
       expect(cfg.linux?.desktop?.entry?.Comment).toBe(
         'Pelago — AI Company OS & Focused Coding Workspace'

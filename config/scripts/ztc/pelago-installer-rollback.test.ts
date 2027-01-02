@@ -178,9 +178,10 @@ describe('Pelago Windows NSIS transactional upgrade rollback', () => {
   const hooksNsh = readNsis('orca-installer-hooks.nsh')
   const processCheckNsh = readNsis('orca-process-check.nsh')
 
-  it('wires pelago-installer.nsh with rollback, hooks, and progress includes in deterministic order', () => {
+  it('wires pelago-installer.nsh with former-install, rollback, hooks, and progress includes in deterministic order', () => {
     const lines = stripNsisComments(installerNsh)
     expect(lines).toEqual([
+      '!include "${__FILEDIR__}\\pelago-former-install.nsh"',
       '!include "${__FILEDIR__}\\pelago-upgrade-rollback.nsh"',
       '!include "${__FILEDIR__}\\orca-installer-hooks.nsh"',
       '!include "${__FILEDIR__}\\pelago-progress.nsh"'
@@ -190,10 +191,13 @@ describe('Pelago Windows NSIS transactional upgrade rollback', () => {
   it('preserves balanced NSIS preprocessor directives, macros, functions, and LogicLib blocks across all scripts', () => {
     const files = [
       'pelago-installer.nsh',
+      'pelago-former-install.nsh',
       'pelago-upgrade-rollback.nsh',
       'pelago-progress.nsh',
       'orca-installer-hooks.nsh',
       'orca-process-check.nsh',
+      'orca-other-install-check.nsh',
+      'orca-user-path-cleanup.nsh',
       'pelago-explorer-context-menu.nsh',
       'pelago-installer-test-harness.nsi'
     ]
@@ -222,14 +226,14 @@ describe('Pelago Windows NSIS transactional upgrade rollback', () => {
         } else if (/^!endif\b/i.test(line)) {
           ifdefDepth -= 1
         }
-        if (/^\$\{(?:If|IfNot)\}\b/i.test(line)) {
+        if (/^\$\{(?:If|IfNot)\}/i.test(line)) {
           logicIfDepth += 1
-        } else if (/^\$\{EndIf\}\b/i.test(line)) {
+        } else if (/^\$\{EndIf\}/i.test(line)) {
           logicIfDepth -= 1
         }
-        if (/^\$\{(?:Do|DoWhile)\}\b/i.test(line)) {
+        if (/^\$\{(?:Do|DoWhile|DoUntil)\}/i.test(line)) {
           loopDepth += 1
-        } else if (/^\$\{(?:Loop|LoopUntil)\}\b/i.test(line)) {
+        } else if (/^\$\{(?:Loop|LoopUntil)\}/i.test(line)) {
           loopDepth -= 1
         }
         expect(macroDepth, `${file}: negative macro depth at "${line}"`).toBeGreaterThanOrEqual(0)
@@ -333,7 +337,7 @@ describe('Pelago Windows NSIS transactional upgrade rollback', () => {
   })
 
   it('verifies deterministic packaged layout invariants and supports simulated failure flag and env var', () => {
-    // Must check Orca.exe, app.asar (or app/package.json), unpacked CLI entry, and Windows CLI launchers.
+    // Must check Pelago.exe, app.asar (or app/package.json), unpacked CLI entry, and Windows CLI launchers.
     expect(rollbackNsh).toContain('!insertmacro PELAGO_CHECK_NONEMPTY_FILE "$appExe"')
     expect(rollbackNsh).toContain(
       '!insertmacro PELAGO_CHECK_NONEMPTY_FILE "$INSTDIR\\resources\\app.asar"'

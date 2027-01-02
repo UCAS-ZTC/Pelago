@@ -23,6 +23,7 @@ import {
   seedV1Registry,
   writeFileTree
 } from './rollback-verification-helpers.mjs'
+import { verifyFormerInstall } from './verify-former-install.mjs'
 import { verifyInstallerLanguage, verifyInstallerWindows } from './verify-installer-windows.mjs'
 
 async function main() {
@@ -170,8 +171,8 @@ async function main() {
       })
       assert(exitCode === 0, `Healthy upgrade expected exit 0, got ${exitCode}`)
       assert(
-        readFileSync(join(instDir, 'Orca.exe'), 'utf8') === 'PELAGO_V2_BINARY_PAYLOAD',
-        'Healthy upgrade: Orca.exe not updated to v2'
+        readFileSync(join(instDir, 'Pelago.exe'), 'utf8') === 'PELAGO_V2_BINARY_PAYLOAD',
+        'Healthy upgrade: Pelago.exe not updated to v2'
       )
       assert(
         readFileSync(join(instDir, 'resources', 'app.asar'), 'utf8') ===
@@ -198,7 +199,7 @@ async function main() {
       )
     }
 
-    // 7. Scenario F: Crash-recovery adoption (missing $INSTDIR\Orca.exe + valid existing .pelago-backup)
+    // 7. Scenario F: Crash-recovery adoption (missing $INSTDIR\Pelago.exe + valid existing .pelago-backup)
     {
       const instDir = join(workDir, 'scenario-crash-recovery')
       const logPath = join(workDir, 'scenario-crash-recovery.log')
@@ -329,7 +330,7 @@ async function main() {
       const backupDir = `${instDir}.pelago-backup`
       assert(
         existsSync(join(backupDir, '.pelago-backup-ready')) &&
-          existsSync(join(backupDir, 'Orca.exe')),
+          existsSync(join(backupDir, 'Pelago.exe')),
         'Locked-file rollback: backup directory was deleted despite incomplete file copy'
       )
       assert(
@@ -383,7 +384,7 @@ async function main() {
       assert(
         existsSync(join(fallbackBackupDir, '.pelago-backup-ready')) &&
           existsSync(join(fallbackBackupDir, '.pelago-backup-source')) &&
-          existsSync(join(fallbackBackupDir, 'Orca.exe')),
+          existsSync(join(fallbackBackupDir, 'Pelago.exe')),
         `Persistent fallback backup did not survive installer exit at ${fallbackBackupDir}`
       )
       const logText = readFileSync(logPath, 'utf8')
@@ -393,7 +394,7 @@ async function main() {
         `Persistent fallback log missing expected entries:\n${logText}`
       )
 
-      rmSync(join(instDir, 'Orca.exe'), { force: true })
+      rmSync(join(instDir, 'Pelago.exe'), { force: true })
       const adoptExit = runInstaller(installerExe, {
         instDir,
         extraArgs: ['/PELAGO_SIMULATE_UPGRADE_VERIFY_FAIL'],
@@ -416,7 +417,7 @@ async function main() {
       writeFileTree(fallbackBackupDir, {
         '.pelago-backup-ready': 'pelago-backup-ready',
         '.pelago-backup-source': `${instDir}\r\n`,
-        'Orca.exe': 'STALE_FALLBACK'
+        'Pelago.exe': 'STALE_FALLBACK'
       })
       const commitExit = runInstaller(installerExe, {
         instDir,
@@ -436,6 +437,7 @@ async function main() {
       )
     }
 
+    await verifyFormerInstall(installerExe, workDir)
     verifyInstallerLanguage(installerExe, workDir)
     await verifyInstallerWindows(toolset, workDir)
 

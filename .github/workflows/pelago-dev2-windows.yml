@@ -13,6 +13,11 @@ on:
         required: false
         type: string
         default: ''
+      installer_rules:
+        description: 'Only the quick check of the installer scripts (a few minutes, no build of the app).'
+        required: false
+        type: boolean
+        default: false
       codex_sandbox:
         description: "Only try Codex's Windows sandbox on a fresh machine (no model, no account)."
         required: false
@@ -24,7 +29,7 @@ permissions:
   actions: read
 
 concurrency:
-  group: pelago-dev2-windows-${{ github.ref }}-${{ inputs.codex_sandbox && 'codex-sandbox' || inputs.installer_run || 'build' }}
+  group: pelago-dev2-windows-${{ github.ref }}-${{ inputs.codex_sandbox && 'codex-sandbox' || inputs.installer_rules && 'installer-rules' || inputs.installer_run || 'build' }}
   cancel-in-progress: true
 
 env:
@@ -61,9 +66,44 @@ jobs:
           path: codex-sandbox-report
           if-no-files-found: warn
 
+  installer-rules:
+    name: Installer scripts with a stand-in program
+    if: ${{ !inputs.installer_run && !inputs.codex_sandbox }}
+    runs-on: windows-2022
+    timeout-minutes: 20
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+        with:
+          fetch-depth: 1
+          persist-credentials: false
+
+      - name: Setup pnpm
+        uses: pnpm/setup@v2
+        with:
+          install: false
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version-file: package.json
+          cache: pnpm
+
+      - name: Install dependencies (no native rebuilds)
+        uses: nick-fields/retry@v4
+        with:
+          timeout_minutes: 10
+          max_attempts: 3
+          retry_wait_seconds: 30
+          command: pnpm install --frozen-lockfile --ignore-scripts
+
+      - name: Compile the installer scripts and run backup, rollback and takeover
+        shell: bash
+        run: node config/nsis/run-rollback-verification.mjs
+
   windows-tests:
     name: Windows-only tests
-    if: ${{ !inputs.installer_run && !inputs.codex_sandbox }}
+    if: ${{ !inputs.installer_run && !inputs.codex_sandbox && !inputs.installer_rules }}
     runs-on: windows-2022
     timeout-minutes: 45
     steps:
@@ -115,7 +155,7 @@ jobs:
 
   windows-installer:
     name: Windows test installer
-    if: ${{ !inputs.installer_run && !inputs.codex_sandbox }}
+    if: ${{ !inputs.installer_run && !inputs.codex_sandbox && !inputs.installer_rules }}
     runs-on: windows-2022
     timeout-minutes: 90
     steps:
@@ -191,14 +231,23 @@ jobs:
   windows-install-walkthrough:
     name: Installed on a fresh Windows (${{ matrix.scenario }})
     needs: windows-installer
-    if: ${{ !cancelled() && !inputs.codex_sandbox && (needs.windows-installer.result == 'success' || inputs.installer_run) }}
+    if: ${{ !cancelled() && !inputs.codex_sandbox && !inputs.installer_rules && (needs.windows-installer.result == 'success' || inputs.installer_run) }}
     runs-on: windows-2022
-    timeout-minutes: 25
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
-        # clean: never had Pelago; update: has the last published version with a small company in it.
-        scenario: [clean, update]
+        # clean: never had Pelago. All others start from the last published version (Orca.exe) or an Orca:
+        # tests/tools/pelago-install-walkthrough/README.md.
+        scenario:
+          - clean
+          - update
+          - update-by-updater
+          - rollback
+          - own-folder
+          - beside-orca
+          - real-orca
+          - going-back
     steps:
       - name: Checkout repository
         uses: actions/checkout@v6
@@ -228,7 +277,8 @@ jobs:
         run: |
           set -euo pipefail
           SETUP="$(find test-installer -name '*-windows-setup.exe' | head -1)"
-          FROM="$(gh release view --repo "$GITHUB_REPOSITORY" --json tagName --jq .tagName)"
+          # The last version whose program was Orca.exe; later ones no longer prove the change of name.
+          FROM=v0.2.24
           node tests/tools/pelago-install-walkthrough/run.mjs "$SCENARIO" --setup "$SETUP" --from-release "$FROM"
 
       - name: Keep the pictures of every step

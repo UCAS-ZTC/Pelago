@@ -3,7 +3,9 @@ import path from 'node:path'
 import type { AppIdentity } from '../../../shared/app-lifecycle/identity/app-identity'
 
 const BASE_APP_NAME = 'Pelago'
-const BASE_APP_USER_MODEL_ID = 'com.stablyai.orca'
+// Used on Windows only. Must equal PELAGO_WIN_APP_ID in config/ztc-release-overrides.cjs, which the
+// installer writes into the shortcuts.
+const BASE_APP_USER_MODEL_ID = 'com.ucasztc.pelago'
 const MAX_LABEL_LENGTH = 80
 
 export type DevInstanceIdentity = AppIdentity & {

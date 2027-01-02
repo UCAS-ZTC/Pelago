@@ -6,6 +6,7 @@ on:
       - 'config/nsis/**'
       - 'config/electron-builder.config.cjs'
       - 'config/ztc-release-overrides.cjs'
+      - 'config/scripts/ztc/pelago-former-install.test.ts'
       - 'config/scripts/ztc/pelago-installer-rollback.test.ts'
       - 'config/scripts/ztc/pelago-installer-window.test.ts'
       - '.github/workflows/pelago-installer-ci.yml'
@@ -15,6 +16,7 @@ on:
       - 'config/nsis/**'
       - 'config/electron-builder.config.cjs'
       - 'config/ztc-release-overrides.cjs'
+      - 'config/scripts/ztc/pelago-former-install.test.ts'
       - 'config/scripts/ztc/pelago-installer-rollback.test.ts'
       - 'config/scripts/ztc/pelago-installer-window.test.ts'
       - '.github/workflows/pelago-installer-ci.yml'
@@ -88,13 +90,13 @@ jobs:
 
       - name: Run installer rollback Vitest contract suite
         shell: pwsh
-        run: pnpm exec vitest run --config config/vitest.config.ts config/scripts/ztc/pelago-installer-rollback.test.ts config/scripts/ztc/pelago-installer-window.test.ts
+        run: pnpm exec vitest run --config config/vitest.config.ts config/scripts/ztc/pelago-former-install.test.ts config/scripts/ztc/pelago-installer-rollback.test.ts config/scripts/ztc/pelago-installer-window.test.ts
 
       - name: Lint installer verification scripts and tests
         shell: pwsh
         run: |
-          pnpm exec oxlint -c .oxlintrc.json config/scripts/ztc/pelago-installer-rollback.test.ts config/scripts/ztc/pelago-installer-window.test.ts config/nsis/run-rollback-verification.mjs config/nsis/rollback-verification-helpers.mjs config/nsis/verify-installer-windows.mjs
-          pnpm exec oxlint --config config/oxlint-js-plugins.json config/scripts/ztc/pelago-installer-rollback.test.ts config/scripts/ztc/pelago-installer-window.test.ts config/nsis/run-rollback-verification.mjs config/nsis/rollback-verification-helpers.mjs config/nsis/verify-installer-windows.mjs
+          pnpm exec oxlint -c .oxlintrc.json config/scripts/ztc/pelago-former-install.test.ts config/scripts/ztc/pelago-installer-rollback.test.ts config/scripts/ztc/pelago-installer-window.test.ts config/nsis/run-rollback-verification.mjs config/nsis/rollback-verification-helpers.mjs config/nsis/verify-former-install.mjs config/nsis/verify-installer-windows.mjs
+          pnpm exec oxlint --config config/oxlint-js-plugins.json config/scripts/ztc/pelago-former-install.test.ts config/scripts/ztc/pelago-installer-rollback.test.ts config/scripts/ztc/pelago-installer-window.test.ts config/nsis/run-rollback-verification.mjs config/nsis/rollback-verification-helpers.mjs config/nsis/verify-former-install.mjs config/nsis/verify-installer-windows.mjs
 
       - name: Privacy leak check
         shell: pwsh
