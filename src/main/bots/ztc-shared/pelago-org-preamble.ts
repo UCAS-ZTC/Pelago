@@ -294,9 +294,7 @@ export async function buildPelagoOrgRosterSection(input: {
     )
     sections.push(
       '',
-      useNativeCollab
-        ? '### Peers & Other Teammates (Consult horizontally via native `teammate_send` and reply via `teammate_reply`)'
-        : '### Peers & Other Teammates (Consult horizontally via question)',
+      '### Peers & Other Teammates (Not below you: ask them, or hand over what is theirs)',
       ...peerLines,
       ...namedOnlyLines(named, deptById)
     )

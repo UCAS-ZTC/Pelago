@@ -7,7 +7,8 @@ export const DELEGATION_PROGRESS_CARD = {
   model: {
     description:
       'Pass on a change with `tells_everyone: true`: others on this order, or you in another chat, must now do something differently. Each of them stops work to read it, so never use it to confirm, to say how far you are, or to repeat the order. Without `tells_everyone` the note wakes nobody, and is rarely needed: Pelago shows your progress by itself.',
-    compactDescription: null,
+    compactDescription:
+      'Pass on a change with `tells_everyone: true`: others on this order, or you in another chat, must now do something differently. Each of them stops work to read it, so never use it to confirm, to say how far you are, or to repeat the order. `note`: who has to do what differently now, and why; what the owner said in this turn goes along word for word.',
     inputSchema: {
       type: 'object',
       properties: {

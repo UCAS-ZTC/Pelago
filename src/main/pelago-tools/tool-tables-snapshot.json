@@ -4972,7 +4972,7 @@
           "category": "vault",
           "compactTool": {
             "name": "server_run",
-            "description": "Run one command on a server your owner saved, over SSH.",
+            "description": "Run one command on a server your owner saved (`server`: its name from vault_list_credentials), over SSH. Pelago signs in itself. Each call starts a new shell. For work longer than timeout_seconds (at most 600) start it in the background (nohup ... > job.log 2>&1 &) and look at its log later.",
             "inputSchema": {
               "type": "object",
               "properties": {
@@ -5313,7 +5313,7 @@
           "category": "collaboration",
           "compactTool": {
             "name": "delegation_progress",
-            "description": "Pass on a change with `tells_everyone: true`: others on this order, or you in another chat, must now do something differently.",
+            "description": "Pass on a change with `tells_everyone: true`: others on this order, or you in another chat, must now do something differently. Each of them stops work to read it, so never use it to confirm, to say how far you are, or to repeat the order. `note`: who has to do what differently now, and why; what the owner said in this turn goes along word for word.",
             "inputSchema": {
               "type": "object",
               "properties": {

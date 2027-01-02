@@ -3,6 +3,7 @@
 import { isToolEntranceTool } from '../../../shared/ztc-bots/pelago-tool-entrance'
 import { listSubtreeBotIds } from '../../../shared/ztc-bots/pelago-org-tree'
 import { inlineUntrusted } from '../../../shared/quoted-text-fence'
+import type { ModelFabricIrTool } from '../../model-fabric/model-fabric-ir-types'
 import type { EmployeeSession } from '../../employee-actions/employee-tool-context'
 import { createPelagoDirectCollabServices } from '../../pelago-direct/pelago-direct-collab-services'
 import { selectDirectCollabToolsForSession } from '../../pelago-direct/pelago-direct-collab-tool-defs'
@@ -41,15 +42,17 @@ export async function entranceToolsFor(
   })
   return toolsForDirectMode(null, 'default', [], collabTools, web?.enabled === true, true)
     .filter((tool) => isToolEntranceTool(tool.name))
-    .map((tool) => ({
-      name: tool.name,
-      description: tool.description ?? '',
-      inputSchema: tool.inputSchema as Record<string, unknown>,
-      annotations: {
-        readOnlyHint: LOOKING_KINDS.has(defaultDirectToolRegistry.get(tool.name)?.accessKind ?? '')
-      }
-    }))
+    .map(entranceTool)
 }
+
+export const entranceTool = (tool: ModelFabricIrTool): EntranceMcpTool => ({
+  name: tool.name,
+  description: tool.description ?? '',
+  inputSchema: tool.inputSchema as Record<string, unknown>,
+  annotations: {
+    readOnlyHint: LOOKING_KINDS.has(defaultDirectToolRegistry.get(tool.name)?.accessKind ?? '')
+  }
+})
 
 /** What was asked, in a few words, for the message that brings the result. */
 export function requestLabel(tool: string, args: Record<string, unknown>): string {

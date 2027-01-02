@@ -21,7 +21,7 @@ import {
   buildCoreSafetyAndIntegrityRules
 } from './bot-preamble-core-rules'
 import {
-  buildBotOrgCoordinationRule,
+  buildFlatCoordinationRule,
   whichWayLine,
   buildBotToolLines,
   buildCloudCompatRuleLines,
@@ -78,8 +78,7 @@ const botRules = (
     `- Memory, skills & self-service: date new lines in MEMORY.md, keep topic details in \`memory/<topic>.md\`, put own skills in \`skills/<name>/SKILL.md\`, and edit lines selectively (or use \`${cli} bot memory forget\`). Details for look-around (\`bot look-around set\`), fresh chat (\`bot new-chat\`), dashboard cards, workflows, events, and sub-agents: \`${cli} skills get orca-cli --reference employee-ops\`.`,
     ...(useLegacyItems ? buildConciseFlatItemRules(cli) : []),
     ...cloud.watchPr,
-    buildBotOrgCoordinationRule(agent, orgTier),
-    ...(orgTier === 'flat' ? [] : [whichWayLine(agent, orgTier)]),
+    orgTier === 'flat' ? buildFlatCoordinationRule(agent) : whichWayLine(agent, orgTier),
     ...ztcSharedBotRuleLines(agent, orgTier),
     // agy tells its model this whenever its server starts again, and it runs slower commands as background tasks.
     ...(agent === 'antigravity'

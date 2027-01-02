@@ -7,7 +7,6 @@ import type { Bot, BotAgent } from '../../shared/bot-types'
 import { normalizeCommandPositionals, parseArgs, validateCommandAndFlags } from '../../cli/arguments/args'
 import { PELAGO_DELEGATION_HANDLERS } from '../../cli/bots/pelago-delegation'
 import { PELAGO_ORG_COMMAND_SPECS } from '../../cli/specs/pelago-org'
-import { botRulesSections } from '../bots/bot-preamble'
 import { buildPelagoSuperiorWakePrompt } from '../bots/pelago-org/pelago-delegation-prompts'
 import { PelagoDelegationSupervisor } from '../bots/pelago-org/pelago-delegation-supervisor'
 import { parseDeliverableChecksLedger } from '../bots/pelago-org/pelago-deliverable-checks-ledger'
@@ -284,11 +283,10 @@ describe('3-engine parity for report --checks/--checks-file and accept --note/--
     expect(promptsByEngine.get('pelago-direct')).not.toContain('Not checked by anybody yet:')
     expect(promptsByEngine.get('pelago-direct')).toContain('tone warm')
 
-    // All three engines carry BOTH new rules in system rules & org roster without contradictions
+    // All three engines carry both rules, each where it is needed.
     for (const agent of ENGINES) {
-      const chiefRules = botRulesSections(agent, false, 'chief').rules
-      expect(chiefRules, `${agent} chief rules`).toContain('do not repeat those checks')
-      expect(chiefRules, `${agent} chief rules`).toContain('directly to the doer')
+      // Said with the record itself, at the moment somebody judges the result.
+      expect(promptsByEngine.get(agent), agent).toContain('do not repeat checks already done')
 
       const chief = makeBot('chief', 'Chief', agent, { role: 'chief', managerBotId: null })
       const lead = makeBot('lead', 'OpsLead', agent, { role: 'lead', managerBotId: 'chief' })
@@ -301,7 +299,6 @@ describe('3-engine parity for report --checks/--checks-file and accept --note/--
         fs: { readText: async () => null },
         botsRoot: bench.root
       })
-      expect(roster, `${agent} roster`).toContain('do not repeat those checks')
       expect(roster, `${agent} roster`).toContain('directly to the doer')
       expect(roster, `${agent} indirect heading`).not.toContain('direct them through the manager named here')
     }

@@ -287,9 +287,7 @@ describe('Requirement 6 & CLI formatting parity', () => {
       botsRoot: '/tmp/bots'
     })
     expect(directRoster).toContain('delegation_dispatch')
-    expect(directRoster).toContain('teammate_send')
     expect(cliRoster).toContain('bot dispatch')
-    expect(cliRoster).toContain('orchestration send')
 
     expect(botRulesSections('pelago-direct', false, 'lead').rules).toContain('delegation_dispatch')
     expect(botRulesSections('pelago-direct', false, 'lead').rules).toContain('teammate_send')

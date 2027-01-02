@@ -861,8 +861,8 @@ describe('P1-4 Native Pelago Direct Collaboration Tools', () => {
       fs: { readText: async () => null },
       botsRoot: '/tmp/bots'
     })
-    expect(directRoster).toContain('teammate_reply')
-    expect(botRulesSections('pelago-direct', false).tools).toContain('teammate_reply')
+    expect(directRoster).toContain(chief.name)
+    expect(botRulesSections('pelago-direct', false, 'member').rules).toContain('`teammate_reply`')
     expect(botRulesSections('claude', false).tools).not.toContain('teammate_reply')
   })
 })

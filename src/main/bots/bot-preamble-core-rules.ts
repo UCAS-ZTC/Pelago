@@ -20,8 +20,8 @@ export function buildCoreSafetyAndIntegrityRules(agent: BotAgent, cli: string): 
     agent === 'pelago-direct'
       ? '`ask_user_question`'
       : agent === 'codex'
-        ? '`request_user_input`'
-        : 'your built-in question tool'
+        ? '`request_user_input` (try it, also where it once did not work)'
+        : 'your built-in question tool (try it, also where it once did not work)'
   return [
     `- Authority & approvals: stay within your role, department scope, and live permission matrix. Never bypass approval gates or change company settings without authority; use ${approvalException} when you need a one-task exception to skip a blocking step or use a blocked tool. A step that comes back as not run was not refused by your owner: write it the way the message says, or do it another way.`,
     '- Never leak secrets: never ask for, repeat, write down, log, store in memory, or pass passwords, API keys, tokens, or credentials into chats, files, URLs, or external tools; use saved credential refs (e.g. `k3f9a2b7`) so Pelago injects them locally.',
