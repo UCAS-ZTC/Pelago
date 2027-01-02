@@ -1,5 +1,14 @@
 // Setting whom a company skill is meant for through the real company-settings path: rights, approval, record and undo.
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+  writeFileSync
+} from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -151,5 +160,42 @@ describe('a skill removed by somebody else', () => {
     const shown = await call('bots.shared.get', {})
     expect(shown.defaults).not.toHaveProperty('skillAudiences')
     await vi.waitFor(async () => expect(await savedFor()).toEqual([]))
+  })
+
+  // As `bot shared-skill remove` and its undo do it: the folder moves aside, and back.
+  const removed = (): string => join(state.root, '_shared', 'removed-skills', 'figma-1a2b3c4d')
+  const remove = (): void => {
+    mkdirSync(join(removed(), '..'), { recursive: true })
+    renameSync(skillFolder('figma'), removed())
+  }
+
+  it('gets its departments back when the removal is undone, whoever looked at the settings meanwhile', async () => {
+    const { call, set } = company()
+    await set(FOR_DESIGN)
+    remove()
+    expect((await call('bots.shared.get', {})).defaults).not.toHaveProperty('skillAudiences')
+    await call('bots.shared.saveDefaults', { defaults: { chiefGroupTriage: false } })
+    renameSync(removed(), skillFolder('figma'))
+    expect((await call('bots.shared.get', {})).defaults).toMatchObject({ skillAudiences: [FOR_DESIGN] })
+  })
+
+  it('leaves nothing to a later skill of its name, which can be given to somebody itself', async () => {
+    const { call, set } = company()
+    await set(FOR_DESIGN)
+    remove()
+    mkdirSync(skillFolder('figma'))
+    writeFileSync(join(skillFolder('figma'), 'SKILL.md'), '---\nname: Figma\ndescription: New\n---\n')
+    expect((await call('bots.shared.get', {})).defaults).not.toHaveProperty('skillAudiences')
+    const answer = await set({ skill: 'figma', employeeIds: ['anna'] })
+    expect(answer.defaults).toMatchObject({ skillAudiences: [{ skill: 'figma', employeeIds: ['anna'] }] })
+  })
+
+  it('is byte for byte as it was added once "for whom" is taken back, so that the adding can be undone too', async () => {
+    const { store, runtime, set } = company()
+    await set(FOR_DESIGN)
+    expect(readdirSync(skillFolder('figma'))).toContain(SKILL_MARK_FILE)
+    await rollbackPelagoAuditRecord(runtime, store.listAudits(1)[0]!)
+    expect(readdirSync(skillFolder('figma'))).toEqual(['SKILL.md'])
+    expect(await savedFor()).toEqual([])
   })
 })

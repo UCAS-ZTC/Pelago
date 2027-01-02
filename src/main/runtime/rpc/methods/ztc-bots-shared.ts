@@ -36,6 +36,7 @@ import {
   describeSkillAudiences,
   readTidySharedDefaults,
   saveSharedDefaultsPatch,
+  shownSharedDefaults,
   tidySkillAudiences
 } from '../../../bots/ztc-shared/ztc-company-skill-audience-saving'
 import {
@@ -57,7 +58,7 @@ export const ZTC_BOTS_SHARED_METHODS = [
     handler: async (params, context) => {
       const [snapshot, defaults, sharedSkills, memoryProvenance] = await Promise.all([
         readZtcSharedSnapshot(undefined, undefined, params.locale),
-        readTidySharedDefaults(),
+        shownSharedDefaults(),
         listZtcSharedSkills(),
         context.runtime.pelagoArtifacts.listMemoryProvenance('shared').catch(() => [])
       ])
@@ -139,7 +140,7 @@ export const ZTC_BOTS_SHARED_METHODS = [
             payloadJson: JSON.stringify(staged.payload)
           })
           return {
-            defaults: before,
+            defaults: await shownSharedDefaults(before),
             pendingApproval: true,
             staged: true,
             proposal,
@@ -166,7 +167,7 @@ export const ZTC_BOTS_SHARED_METHODS = [
             afterJson: await serializeScrubbedAuditSnapshot({ defaults: next })
           })
         }
-        return { defaults: next }
+        return { defaults: await shownSharedDefaults(next) }
       })
     }
   }),
