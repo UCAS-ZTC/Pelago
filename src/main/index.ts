@@ -16,6 +16,7 @@ import {
 } from './startup/main-window/main-window-actions'
 import { openMainWindow as openMainWindowController } from './startup/main-window/main-window-controller'
 import { mainProcessState as state } from './startup/main-process-state'
+import { startDataMoveInstead } from './data-move/data-move-start'
 import { runMainProcessPreflight } from './startup/main-process-preflight'
 import { runWslHolderUninstallPreflight } from './startup/uninstall/wsl-holder-uninstall-preflight'
 import { runAgentHooksUninstallPreflight } from './startup/uninstall/agent-hooks-uninstall-preflight'
@@ -170,6 +171,7 @@ ignoreInheritedWslHostsGateState()
 const preflightReady =
   !runWslHolderUninstallPreflight() &&
   !runAgentHooksUninstallPreflight() &&
+  !startDataMoveInstead() &&
   runMainProcessPreflight({
     focusExistingWindow,
     requestDesktopActivation

@@ -56,6 +56,7 @@ import { PELAGO_CREDENTIAL_VAULT_METHODS } from './pelago-credential-vault-metho
 import { PELAGO_STANDING_PERMISSION_METHODS } from './pelago-standing-permission-methods'
 import { PELAGO_WEB_SEARCH_METHODS } from './pelago-web-search-methods'
 import { PELAGO_CONTROLLED_BROWSER_METHODS } from './pelago-controlled-browser-methods'
+import { PELAGO_DATA_MOVE_METHODS } from './pelago-data-move-methods'
 import { PELAGO_STORAGE_METHODS } from './pelago-storage-methods'
 import { PELAGO_SUPPORT_METHODS } from './pelago-support-methods'
 import { PELAGO_WINDOWS_METHODS } from './pelago-windows-methods'
@@ -121,6 +122,7 @@ export const BOT_RPC_METHODS = [
   ...PELAGO_COMPANY_TOOL_METHODS,
   ...PELAGO_WEB_SEARCH_METHODS,
   ...PELAGO_CONTROLLED_BROWSER_METHODS,
+  ...PELAGO_DATA_MOVE_METHODS,
   ...PELAGO_STORAGE_METHODS,
   ...PELAGO_SUPPORT_METHODS,
   ...PELAGO_WINDOWS_METHODS,

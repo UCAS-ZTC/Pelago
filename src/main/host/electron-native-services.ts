@@ -1,4 +1,5 @@
-import { ipcMain, powerMonitor, session } from 'electron'
+import { ipcMain, powerMonitor, session, shell } from 'electron'
+import { setOldFolderTrash } from '../data-move/data-move-old-folder'
 import { setPtyHostBindings } from '../ipc/pty/pty-host-bindings'
 import { electronRuntimeDesktopSurface } from './electron-runtime-desktop-surface'
 import { setRuntimeDesktopSurface } from '../runtime/construction/runtime-desktop-surface'
@@ -45,6 +46,8 @@ export function installElectronNativeServices(): void {
       module.rasterizePdfPagesWithElectron(req)
     )
   )
+  // The old data folders go into the recycle bin; only the desktop has one.
+  setOldFolderTrash((path) => shell.trashItem(path))
   installElectronJournalReaderHost()
   installElectronHeavyWorkerHost()
 }

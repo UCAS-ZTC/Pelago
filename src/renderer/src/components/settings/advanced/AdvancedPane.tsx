@@ -19,6 +19,7 @@ import { matchesSettingsSearch } from '../search/settings-search'
 import { useAppStore } from '../../../store/index'
 import { OrcaUninstallSection } from './uninstall/OrcaUninstallSection'
 import { PelagoCompanyBackupSettings } from './PelagoCompanyBackupSettings'
+import { PelagoDataFolderCard } from './PelagoDataFolderCard'
 import { PelagoStorageDiagnosticsCard } from './PelagoStorageDiagnosticsCard'
 import { PelagoSupportSettingsCard } from '@/components/pelago-support/PelagoSupportSettingsCard'
 import { PelagoWindowsIntegrationCard } from './PelagoWindowsIntegrationCard'
@@ -195,7 +196,10 @@ export function AdvancedPane({ settings, updateSettings }: AdvancedPaneProps): R
           'Describe a problem and the assistant helps you find the cause. It also works offline and without a model.'
         )}
       >
-        <SearchableSetting {...getAdvancedSearchEntry().troubleshootingSupport} id="advanced-troubleshooting-support">
+        <SearchableSetting
+          {...getAdvancedSearchEntry().troubleshootingSupport}
+          id="advanced-troubleshooting-support"
+        >
           <PelagoSupportSettingsCard />
         </SearchableSetting>
       </SettingsGroup>
@@ -204,11 +208,15 @@ export function AdvancedPane({ settings, updateSettings }: AdvancedPaneProps): R
         title={t('pelago.storage.settingsGroupTitle', 'Storage & Data')}
         description={t(
           'pelago.storage.settingsGroupDesc',
-          'See how much disk space Pelago\'s records, search index and model usage history take on this computer, and free unused space safely.'
+          "See how much disk space Pelago's records, search index and model usage history take on this computer, and free unused space safely."
         )}
       >
-        <SearchableSetting {...getAdvancedSearchEntry().storageReclaim} id="advanced-storage-reclaim">
+        <SearchableSetting
+          {...getAdvancedSearchEntry().storageReclaim}
+          id="advanced-storage-reclaim"
+        >
           <PelagoStorageDiagnosticsCard />
+          <PelagoDataFolderCard />
         </SearchableSetting>
       </SettingsGroup>
 
