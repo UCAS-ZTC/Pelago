@@ -11,9 +11,11 @@ import type { AcpSteerCancel } from './acp-steer-cancel'
 import type { AcpInFlightTurn } from './acp-structured-turn-settlement'
 import type { AcpStructuredTurnsDeps, AcpTurnSend } from './acp-turn-dispatch-contract'
 
-/** agy took 12 and 17 ms from the no to that line, both times it was seen. After a no no model and no command of the run
- *  is at work that could be slow; as soon as one is, this is not waited for at all. */
+/** agy took 12 and 17 ms from the no to that line, both times it was seen. After a no neither the model nor a command of
+ *  the run is at work that could be slow. */
 export const ACP_STALLED_AFTER_NO_MS = 6_000
+/** Something of the model came after the no all the same: then only so long a silence says that nothing more comes. */
+const SILENT_AFTER_NO_MS = 10 * 60_000
 
 type Flight = {
   readonly active: AcpInFlightTurn | null
@@ -59,14 +61,14 @@ export class AcpStalledTurn {
     } else if (update.sessionUpdate !== 'tool_call' && isModelAtWork(update)) {
       this.unread = this.unread.filter(({ hasStepEnded }) => !hasStepEnded)
     }
-    if (isModelAtWork(update) && !this.ending) {
-      this.disarm()
+    if (isModelAtWork(update) && this.timer && !this.ending) {
+      this.lookAfter(SILENT_AFTER_NO_MS)
     }
   }
 
   answeredNo(): void {
     if (this.unread.length > 0 && !this.ending) {
-      this.arm(ACP_STALLED_AFTER_NO_MS, () => this.look())
+      this.lookAfter(ACP_STALLED_AFTER_NO_MS)
     }
   }
 
@@ -92,6 +94,10 @@ export class AcpStalledTurn {
     this.ending = null
   }
 
+  private lookAfter(ms: number): void {
+    this.arm(ms, () => this.look())
+  }
+
   private look(): void {
     const entry = this.ctx.flight().active
     if (!entry || this.ctx.isOver() || this.unread.length === 0) {
@@ -99,7 +105,7 @@ export class AcpStalledTurn {
     }
     if (this.isAtWork(entry)) {
       // A command goes on and wakes the model when it ends, however long it takes.
-      this.arm(ACP_STALLED_AFTER_NO_MS, () => this.look())
+      this.lookAfter(ACP_STALLED_AFTER_NO_MS)
       return
     }
     void this.handOn(entry)
