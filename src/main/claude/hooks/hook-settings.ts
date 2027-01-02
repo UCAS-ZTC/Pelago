@@ -1,4 +1,6 @@
 import { basename, extname, join, win32 } from 'node:path'
+import { isPelagoDataDirName } from '../../../shared/app-lifecycle/pelago-data-places'
+import { pelagoHomeDirName } from '../../data-places/data-places-in-force'
 import {
   buildManagedCommandHook,
   MANAGED_HOOK_TIMEOUT_SECONDS,
@@ -103,17 +105,30 @@ function getScriptBaseName(scriptPath: string): string {
   return extension ? scriptFileName.slice(0, -extension.length) : scriptFileName
 }
 
+/** The data folder in `<home>/<data folder>/agent-hooks/<script>`, here or on a remote host. */
+export function dataDirNameOfHookScript(scriptPath: string): string {
+  const [dataDir, hooksDir] = scriptPath.split(/[\\/]+/).slice(-3)
+  return hooksDir === 'agent-hooks' && dataDir && isPelagoDataDirName(dataDir)
+    ? dataDir
+    : pelagoHomeDirName()
+}
+
 export function getManagedCommand(
   scriptPath: string,
   options: { neutralJsonWhenMissing?: boolean } = {}
 ): string {
-  return wrapRuntimeHomeHookCommand(getScriptBaseName(scriptPath), options)
+  return wrapRuntimeHomeHookCommand(getScriptBaseName(scriptPath), {
+    ...options,
+    dataDirName: dataDirNameOfHookScript(scriptPath)
+  })
 }
 
 // Claude adds the full PostCompact command to the model's context after compaction.
 export function getRemoteManagedEventCommand(eventName: string, scriptPath: string): string {
   return eventName === 'PostCompact'
-    ? wrapRuntimeHomePosixHookCommand(getScriptBaseName(scriptPath))
+    ? wrapRuntimeHomePosixHookCommand(getScriptBaseName(scriptPath), {
+        dataDirName: dataDirNameOfHookScript(scriptPath)
+      })
     : getRemoteManagedCommand(scriptPath)
 }
 
@@ -171,7 +186,9 @@ export function getWindowsManagedLifecycleHook(scriptPath: string): HookCommandC
 
 function getWindowsPowerShellLifecycleCommand(scriptPath: string): string {
   const scriptFileName = win32.basename(scriptPath)
-  const quotedRelativePath = quotePowerShellLiteral(`.orca\\agent-hooks\\${scriptFileName}`)
+  const quotedRelativePath = quotePowerShellLiteral(
+    `${dataDirNameOfHookScript(scriptPath)}\\agent-hooks\\${scriptFileName}`
+  )
   return (
     `$scriptPath = Join-Path $env:USERPROFILE ${quotedRelativePath}; ` +
     'if (Test-Path -LiteralPath $scriptPath -PathType Leaf) { & $scriptPath; exit $LASTEXITCODE }; ' +

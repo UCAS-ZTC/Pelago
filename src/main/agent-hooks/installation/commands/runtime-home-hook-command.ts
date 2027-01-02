@@ -20,12 +20,17 @@ function assertManagedScriptBaseName(scriptBaseName: string): void {
   }
 }
 
+/** The command finds its script below HOME when it runs: on this computer in the folder in force, on a
+ *  remote host in that host's own folder. */
+type HookDataDir = { dataDirName: string }
+
 function buildPosixBranch(
   scriptBaseName: string,
+  dataDirName: string,
   missingScriptFallback: string,
   options: { requireHome?: boolean; requirePane?: boolean } = {}
 ): string {
-  const posixScript = `"\${HOME-}/.orca/agent-hooks/${scriptBaseName}.sh"`
+  const posixScript = `"\${HOME-}/${dataDirName}/agent-hooks/${scriptBaseName}.sh"`
   const homeGuard = options.requireHome ? '[ -n "${HOME-}" ] && ' : ''
   const paneGuard = options.requirePane ? `${POSIX_ORCA_PANE_GUARD} && ` : ''
   const parentCapture =
@@ -36,9 +41,14 @@ function buildPosixBranch(
 }
 
 // Claude echoes this command after /compact and the event is rare, so it stays short and unguarded.
-export function wrapRuntimeHomePosixHookCommand(scriptBaseName: string): string {
+export function wrapRuntimeHomePosixHookCommand(
+  scriptBaseName: string,
+  { dataDirName }: HookDataDir
+): string {
   assertManagedScriptBaseName(scriptBaseName)
-  return buildPosixBranch(scriptBaseName, POSIX_HOOK_STDIN_DRAIN_COMMAND, { requireHome: true })
+  return buildPosixBranch(scriptBaseName, dataDirName, POSIX_HOOK_STDIN_DRAIN_COMMAND, {
+    requireHome: true
+  })
 }
 
 export function usesPosixExecHookDrain(scriptBaseName: string): boolean {
@@ -47,11 +57,12 @@ export function usesPosixExecHookDrain(scriptBaseName: string): boolean {
 
 export function wrapRuntimeHomeHookCommand(
   scriptBaseName: string,
-  options: { neutralJsonWhenMissing?: boolean; posixExecDrain?: boolean } = {}
+  options: HookDataDir & { neutralJsonWhenMissing?: boolean; posixExecDrain?: boolean }
 ): string {
+  const { dataDirName } = options
   assertManagedScriptBaseName(scriptBaseName)
   // Grok rejects unresolved bare variables even in untaken platform branches.
-  const windowsScript = `"\${HOME-}/.orca/agent-hooks/${scriptBaseName}.cmd"`
+  const windowsScript = `"\${HOME-}/${dataDirName}/agent-hooks/${scriptBaseName}.cmd"`
   const drain = POSIX_HOOK_STDIN_DRAIN_COMMAND
   const neutralJson = options.neutralJsonWhenMissing ? `printf '{}\\n'` : ''
   const useExecDrain =
@@ -72,13 +83,13 @@ export function wrapRuntimeHomeHookCommand(
   const missingScriptFallback = `case "\${OSTYPE-}" in msys*|cygwin*|win32*) ${windowsMissingScriptFallback} ;; *) ${posixMissingScriptFallback} ;; esac`
   const powershell = '"${SYSTEMROOT-}/System32/WindowsPowerShell/v1.0/powershell.exe"'
   const powershellFallback = options.neutralJsonWhenMissing ? "; Write-Output '{}'" : ''
-  const powershellCommand = `$homePath = $env:HOME -replace '^/([A-Za-z])/', '$1:/'; $scriptPath = Join-Path $homePath '.orca\\agent-hooks\\${scriptBaseName}.cmd'; if (Test-Path -LiteralPath $scriptPath -PathType Leaf) { & $scriptPath; exit $LASTEXITCODE }${powershellFallback}; ${WINDOWS_POWERSHELL_HOOK_ENVIRONMENT_GUARD}; [Console]::In.ReadToEnd() | Out-Null; exit 0`
+  const powershellCommand = `$homePath = $env:HOME -replace '^/([A-Za-z])/', '$1:/'; $scriptPath = Join-Path $homePath '${dataDirName}\\agent-hooks\\${scriptBaseName}.cmd'; if (Test-Path -LiteralPath $scriptPath -PathType Leaf) { & $scriptPath; exit $LASTEXITCODE }${powershellFallback}; ${WINDOWS_POWERSHELL_HOOK_ENVIRONMENT_GUARD}; [Console]::In.ReadToEnd() | Out-Null; exit 0`
   const encodedCommand = encodeWindowsPowerShellHookCommand(powershellCommand)
   // Match native launcher switches to preserve AV compatibility across both entry paths.
   const powershellInvocation = `${powershell} ${WINDOWS_POWERSHELL_HOOK_SWITCHES} -EncodedCommand ${encodedCommand}`
   const encodedWindowsBranch = `if [ -f ${powershell} ]; then ${powershellInvocation}; else ${windowsMissingScriptFallback}; fi`
   const windowsBranch = `if [ -f ${windowsScript} ]; then case "\${HOME-}" in ${WINDOWS_GIT_BASH_RUNTIME_HOME_UNSAFE}) ${encodedWindowsBranch} ;; *) ${windowsScript} ;; esac; else ${windowsMissingScriptFallback}; fi`
-  const posixBranch = buildPosixBranch(scriptBaseName, posixMissingScriptFallback, {
+  const posixBranch = buildPosixBranch(scriptBaseName, dataDirName, posixMissingScriptFallback, {
     requirePane: true
   })
   // Shell-owned OSTYPE avoids spawning a process for each platform check.

@@ -261,7 +261,7 @@ describe('Droid managed hooks', () => {
     expect(matches(posix)).toBe(true)
     expect(matches(`/bin/sh '${posix}'`)).toBe(true)
     expect(matches(wrapPosixHookCommand(posix))).toBe(true)
-    expect(matches(wrapRuntimeHomeHookCommand('droid-hook'))).toBe(true)
+    expect(matches(wrapRuntimeHomeHookCommand('droid-hook', { dataDirName: '.orca' }))).toBe(true)
     expect(matches(wrapWindowsHookCommand(winCmd))).toBe(true)
     expect(matches('C:/Users/u/.orca/agent-hooks/orca-agent-hook.exe droid')).toBe(true)
 

@@ -26,7 +26,9 @@ export const PELAGO_DATA_DIR_NAMES: readonly string[] = [
 ]
 
 /** Regex source for either name, without slashes and without anchors. */
-const PELAGO_DATA_DIR_SOURCE = String.raw`\.(?:orca|pelago)`
+export const PELAGO_DATA_DIR_SOURCE = String.raw`\.(?:orca|pelago)`
+/** The same for grep -E and other tools that know no `(?:`. */
+export const PELAGO_DATA_DIR_NAME_ERE = String.raw`\.(orca|pelago)`
 
 /** Put behind a folder name while it is being copied, set aside after a failed move, or put aside
  *  before a way back. All of them hold keys, so the closing rules cover them too. */
@@ -39,6 +41,7 @@ const DATA_SEGMENT_RE = new RegExp(
   `^${PELAGO_DATA_DIR_SOURCE}(?:-[a-f0-9]{8})?${ASIDE_SOURCE}$`,
   'iu'
 )
+const MACHINE_DIR_RE = /^\.orca-[a-f0-9]{8}$/u
 const DATA_DIR_RE = new RegExp(`^${PELAGO_DATA_DIR_SOURCE}${ASIDE_SOURCE}$`, 'iu')
 const USER_DATA_SEGMENT_RE = new RegExp(`^(?:orca|pelago)${ASIDE_SOURCE}$`, 'iu')
 
@@ -46,7 +49,10 @@ const USER_DATA_SEGMENT_RE = new RegExp(`^(?:orca|pelago)${ASIDE_SOURCE}$`, 'iu'
  *  including a shared-home server's `<name>-<machine key>`. */
 export const isPelagoDataSegment = (segment: string): boolean => DATA_SEGMENT_RE.test(segment)
 
-/** The same without the folders of shared-home servers. */
+/** A shared-home server's data folder for one machine, `<old name>-<machine key prefix>`. */
+export const isMachineDataDirName = (segment: string): boolean => MACHINE_DIR_RE.test(segment)
+
+/** The same as `isPelagoDataSegment` without the folders of shared-home servers. */
 export const isPelagoDataDirName = (segment: string): boolean => DATA_DIR_RE.test(segment)
 
 /** True for one path part under `%APPDATA%` that is the app's data folder, old or new. */
