@@ -1,7 +1,18 @@
 {
   "lastChange": {
-    "why": "First record, taken after what stood twice, what a post cannot use and what a receipt says anyway had been taken out.",
-    "sections": []
+    "why": "Managers decide who does a piece of work before they read its material, and hand the files on with it: in real runs two of three chiefs read all of it first.",
+    "sections": [
+      "pelago-direct, chief: Hierarchy & Governance Commands 2806 -> 2918",
+      "pelago-direct, lead: Hierarchy & Governance Commands 2604 -> 2716",
+      "codex, chief: Hierarchy & Governance Commands 3241 -> 3353",
+      "codex with commands, chief: Hierarchy & Governance Commands 3241 -> 3353",
+      "codex, lead: Hierarchy & Governance Commands 3019 -> 3131",
+      "codex with commands, lead: Hierarchy & Governance Commands 3019 -> 3131",
+      "antigravity, chief: Hierarchy & Governance Commands 3241 -> 3353",
+      "antigravity with commands, chief: Hierarchy & Governance Commands 3241 -> 3353",
+      "antigravity, lead: Hierarchy & Governance Commands 3019 -> 3131",
+      "antigravity with commands, lead: Hierarchy & Governance Commands 3019 -> 3131"
+    ]
   },
   "characters": {
     "pelago-direct, chief": {
@@ -14,7 +25,7 @@
       "Company Department Directory": 172,
       "Your Direct Reports": 209,
       "Your Indirect Reports": 428,
-      "Hierarchy & Governance Commands": 2806,
+      "Hierarchy & Governance Commands": 2918,
       "Work Folders of the Employees Below You": 216,
       "Shared Deliverable Workspaces": 500,
       "Tool list": 13444
@@ -29,7 +40,7 @@
       "Department Charter": 192,
       "Your Direct Reports": 153,
       "Peers & Other Teammates": 380,
-      "Hierarchy & Governance Commands": 2604,
+      "Hierarchy & Governance Commands": 2716,
       "Work Folders of the Employees Below You": 216,
       "Shared Deliverable Workspaces": 566,
       "Tool list": 13402
@@ -57,7 +68,7 @@
       "Company Department Directory": 172,
       "Your Direct Reports": 185,
       "Your Indirect Reports": 428,
-      "Hierarchy & Governance Commands": 3241,
+      "Hierarchy & Governance Commands": 3353,
       "Shared Deliverable Workspaces": 364,
       "Tool list": 8599
     },
@@ -71,7 +82,7 @@
       "Company Department Directory": 172,
       "Your Direct Reports": 185,
       "Your Indirect Reports": 428,
-      "Hierarchy & Governance Commands": 3241,
+      "Hierarchy & Governance Commands": 3353,
       "Shared Deliverable Workspaces": 364
     },
     "codex, lead": {
@@ -84,7 +95,7 @@
       "Department Charter": 192,
       "Your Direct Reports": 137,
       "Peers & Other Teammates": 332,
-      "Hierarchy & Governance Commands": 3019,
+      "Hierarchy & Governance Commands": 3131,
       "Shared Deliverable Workspaces": 431,
       "Pelago tools": 476,
       "Tool list": 8599
@@ -99,7 +110,7 @@
       "Department Charter": 192,
       "Your Direct Reports": 137,
       "Peers & Other Teammates": 332,
-      "Hierarchy & Governance Commands": 3019,
+      "Hierarchy & Governance Commands": 3131,
       "Shared Deliverable Workspaces": 431,
       "Pelago tools": 476
     },
@@ -138,7 +149,7 @@
       "Company Department Directory": 172,
       "Your Direct Reports": 203,
       "Your Indirect Reports": 428,
-      "Hierarchy & Governance Commands": 3241,
+      "Hierarchy & Governance Commands": 3353,
       "Shared Deliverable Workspaces": 364,
       "Tool list": 8599
     },
@@ -152,7 +163,7 @@
       "Company Department Directory": 172,
       "Your Direct Reports": 203,
       "Your Indirect Reports": 428,
-      "Hierarchy & Governance Commands": 3241,
+      "Hierarchy & Governance Commands": 3353,
       "Shared Deliverable Workspaces": 364
     },
     "antigravity, lead": {
@@ -165,7 +176,7 @@
       "Department Charter": 192,
       "Your Direct Reports": 149,
       "Peers & Other Teammates": 368,
-      "Hierarchy & Governance Commands": 3019,
+      "Hierarchy & Governance Commands": 3131,
       "Shared Deliverable Workspaces": 431,
       "Pelago tools": 476,
       "Tool list": 8599
@@ -180,7 +191,7 @@
       "Department Charter": 192,
       "Your Direct Reports": 149,
       "Peers & Other Teammates": 368,
-      "Hierarchy & Governance Commands": 3019,
+      "Hierarchy & Governance Commands": 3131,
       "Shared Deliverable Workspaces": 431,
       "Pelago tools": 476
     },

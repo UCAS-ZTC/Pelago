@@ -42,9 +42,10 @@ function buildLiveGovernanceMatrixSummary(
 }
 
 /** Decided before anybody is asked. In our trials chiefs did well when left to judge, but made a second time themselves
- *  what they had just handed out, at up to three times the cost. */
+ *  what they had just handed out, at up to three times the cost; told not to, two of three still read all the material
+ *  before they handed it on. */
 const whoDoesItHint = (ownerLabel: string): string =>
-  `- **Who does it**: Whoever ${ownerLabel} or your manager names for it. Otherwise judge by the work: do it yourself when you have what it takes; give it to the one below you whose knowledge, tools, rights or standing duty it needs. One person makes a piece whole; several only for big parts that do not need each other, because a hand-over costs more than a small part is worth. What you handed out is theirs: do not look it up or make it yourself meanwhile.`
+  `- **Who does it** (settled before you open the material; a look at what there is and how big it is will do): Whoever ${ownerLabel} or your manager names for it. Otherwise judge by the work: do it yourself when you have what it takes; give it to the one below you whose knowledge, tools, rights or standing duty it needs. One person makes a piece whole; several only for big parts that do not need each other, because a hand-over costs more than a small part is worth. What you hand out goes with its files and is theirs: do not look it up or make it yourself meanwhile.`
 
 export function buildIsolatedCodeChangesHint(
   useNativeCollab = false,
