@@ -193,9 +193,10 @@ export async function enrichUnifiedRunsPage(
       if (item.openTarget.kind !== 'delegation' || !item.openTarget.sessionId) {
         return
       }
-      const untilMs = item.durationMs !== null ? item.occurredAt + item.durationMs + 1_000 : now
+      const from = item.openBetween?.from ?? item.occurredAt
+      const until = item.openBetween?.until ?? null
       const totals = await ledger!
-        .readSessionsUsage([item.openTarget.sessionId], item.occurredAt - 1_000, untilMs)
+        .readSessionsUsage([item.openTarget.sessionId], from - 1_000, until !== null ? until + 1_000 : now)
         .catch(() => null)
       if (totals && (totals.countedCalls ?? 0) > 0 && Number.isFinite(totals.costUsd)) {
         item.cost = {

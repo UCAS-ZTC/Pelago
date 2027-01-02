@@ -8,6 +8,8 @@ import { parseAndRepairDirectToolArgsJson } from './pelago-direct-tool-args-repa
 
 const MAX_JOURNAL_INPUT_STR_BYTES = 2 * 1024
 const MAX_JOURNAL_INPUT_ENTRIES = 24
+const MAX_JOURNAL_INPUT_DEPTH = 4
+const DEEPER_PART_LEFT_OUT = '(left out of this record; the call had it in full)'
 
 export function addDirectIrUsage(acc: ModelFabricIrUsage, next: ModelFabricIrUsage): void {
   acc.inputTokens += next.inputTokens
@@ -73,8 +75,10 @@ export function scrubAndBoundDirectInput(
   secrets: readonly string[],
   depth = 0
 ): unknown {
-  if (depth > 4) {
-    return '[nested]'
+  // The cells of a table lie five levels down. An employee who found "[nested]" in its own earlier call took that for
+  // what it had written, and made a right table a second time.
+  if (depth > MAX_JOURNAL_INPUT_DEPTH && value !== null && typeof value === 'object') {
+    return DEEPER_PART_LEFT_OUT
   }
   if (typeof value === 'string') {
     const scrubbed = scrubDirectToolText(value, secrets)

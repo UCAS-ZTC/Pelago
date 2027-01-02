@@ -94,6 +94,7 @@ vi.mock('../pelago-org/PelagoTeamOrgDrawerTrigger', () => ({
   PelagoTeamOrgDrawerTrigger: () => null
 }))
 
+import { requestPelagoOrgStandingNavigation } from '../pelago-org/pelago-org-rail-navigation'
 import ZtcDashboardPage from './ZtcDashboardPage'
 
 const initialStoreState = useAppStore.getState()
@@ -150,4 +151,28 @@ describe('R1-07 & R1-21 ZtcDashboardPage lazy section routing & error boundary i
     )
     await waitFor(() => expect(screen.getByTestId('lazy-org-view')).toBeTruthy())
   })
+
+  it('brings a request for the permission record from the Organization page to the approval rules', async () => {
+    // As the editor of an employee does it: ask, then open the page the record used to be on.
+    requestPelagoOrgStandingNavigation({ botId: 'mei' })
+    useAppStore.getState().openZtcDashboardPage('org')
+    const { container } = render(
+      <TooltipProvider>
+        <ZtcDashboardPage />
+      </TooltipProvider>
+    )
+    // The rest of Shared Brain cannot be read here; the page does not need it.
+    await waitFor(
+      () => expect(container.querySelector('[data-pelago-standing-filter]')).not.toBeNull(),
+      { timeout: 10_000 }
+    )
+    expect(useAppStore.getState()).toMatchObject({
+      ztcDashboardSection: 'shared',
+      ztcSharedHubTab: 'approvals'
+    })
+    expect(screen.queryByTestId('lazy-org-view')).toBeNull()
+    // The request is used up: the Organization page opens again.
+    useAppStore.getState().openZtcDashboardPage('org')
+    await waitFor(() => expect(screen.getByTestId('lazy-org-view')).toBeTruthy(), { timeout: 10_000 })
+  }, 30_000)
 })

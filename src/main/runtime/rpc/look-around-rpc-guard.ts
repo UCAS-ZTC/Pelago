@@ -49,6 +49,7 @@ const LOOK_AROUND_BLOCKED_PELAGO_METHODS = new Set([
   'bots.org.departments.delete',
   'bots.org.departments.assign',
   'bots.org.departments.memory.save',
+  'bots.org.departments.memory.forget',
   'bots.org.groupMeta.set',
   'bots.delegation.dispatch',
   'bots.delegation.report',
@@ -61,6 +62,8 @@ const LOOK_AROUND_BLOCKED_PELAGO_METHODS = new Set([
   'bots.shared.memory.forget',
   'bots.shared.memory.undo',
   'bots.shared.topic.write',
+  'bots.shared.skills.add',
+  'bots.shared.skills.remove',
   'bots.cards.upsert',
   'bots.cards.patchPoint',
   'bots.cards.remove'

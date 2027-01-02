@@ -129,8 +129,8 @@ export function EmployeeSettings({
     }
   }
   const openGranted = (): void => {
-    requestPelagoOrgStandingNavigation()
-    useAppStore.getState().openZtcDashboardPage('org')
+    requestPelagoOrgStandingNavigation({ botId: bot.id })
+    useAppStore.getState().openZtcDashboardPage('shared', { sharedTab: 'approvals' })
   }
   const openAutomations = (): void =>
     openBotAutomations({

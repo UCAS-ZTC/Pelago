@@ -41,12 +41,19 @@ export async function revokePelagoStandingPermission(
   return callRuntimeRpc(target, PELAGO_STANDING_REVOKE_METHOD, { id })
 }
 
-/** Permissions that apply to `botId`: those granted for this employee plus company-wide ones (`bot === null`). */
+/** What applies to `botId`: granted to this employee, or to everybody (`bot === null`). */
+export function standingPermissionsForBot(
+  permissions: readonly PelagoStandingPermission[],
+  botId: string
+): readonly PelagoStandingPermission[] {
+  return permissions.filter((entry) => entry.bot === null || entry.bot.id === botId)
+}
+
 export function countStandingPermissionsForBot(
   permissions: readonly PelagoStandingPermission[],
   botId: string
 ): number {
-  return permissions.filter((entry) => entry.bot === null || entry.bot.id === botId).length
+  return standingPermissionsForBot(permissions, botId).length
 }
 
 /** Whole-server standing permission matching a tool server row in the company tools table. */

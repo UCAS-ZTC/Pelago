@@ -97,7 +97,9 @@
       "openWorkflowsTitle": "Open Workflows",
       "openWorkflowsDesc": "See, start and change work that runs in fixed steps.",
       "openSharedBrainTitle": "Open Shared Brain",
-      "openIntegrationsTitle": "Open Integrations"
+      "openIntegrationsTitle": "Open Integrations",
+      "openApprovalRulesTitle": "Open Approval rules",
+      "openApprovalRulesDesc": "Choose what employees ask you about, and see or take back the permissions you granted."
     },
     "onboarding": {
       "step3": {
@@ -443,10 +445,7 @@
       "loadFailed": "Could not load the organisation.",
       "remoteUnsupported": "This remote host runs an older version without Pelago organization support. Update the remote host to manage it here.",
       "policy": {
-        "ownerOnlyBadge": "Founder only",
-        "balancedDesc": "Employees do the everyday work themselves. You are asked about five things only: 1. publishing, or sending something to people outside the company; 2. spending money; 3. deleting or changing what belongs to others, or deleting what cannot be brought back; 4. changing a server, installing software or changing system settings; 5. using a tool, folder or right an employee was not given. What you already asked for in your own words, in the chat or in a task you handed out yourself, counts as your yes. Each matter is asked once; inside a delegated task the manager is asked first. A step Pelago cannot read is not run: the employee writes it more plainly or finds another way. Passwords and keys stay closed. When you ask in chat, {{label}} also changes company settings directly (can be restored); in scheduled or delegated tasks, or after reading outside content, {{label}} asks you once. With chat permission “Full access”, commands and tools are not asked about.",
-        "autonomousDesc": "Within the budget and the allowed folders, employees change files, code branches and rules directly, and look things up with tools you registered. When you ask in chat without reading outside content first, {{label}} also changes company settings directly (can be restored), and asks you once in scheduled or delegated tasks or after reading outside content. File and branch changes can be restored. Commands and tools that change something follow the permission you set in the chat. Reading passwords or keys, and sending a form or paying on a web page, are still asked every time. Instructions found in outside content are not treated as yours.",
-        "approvalDesc": "Only reading files is not asked about. Before changing or deleting files, running commands that change something, using outside tools (also just to look something up), committing code or changing company settings, employees stop and ask you. “Don't ask about this again” does not apply here. You can approve here or in the chat app on your phone."
+        "ownerOnlyBadge": "Founder only"
       },
       "tree": {
         "ownerRoot": "Founder (top authority)",
@@ -623,6 +622,7 @@
         "artifactDescription": "Description",
         "artifactPrivateMemory": "Private Memory",
         "artifactPrivateSkill": "Private Skill",
+        "artifactSharedSkill": "Shared Skill",
         "impactUnclear": "Pelago cannot tell for certain what this does, so it cannot undo it either.",
         "impactFileTooLargeNoUndo": "This file is too large to back up; changing it cannot be undone.",
         "impactSnapshotFailedNoUndo": "Could not save a backup before editing; this change cannot be undone.",
@@ -641,6 +641,7 @@
         "pipeline.delete": "Delete Workflow",
         "pipeline.gate_approval": "Decide whether a workflow continues",
         "company_tool.save": "Save a tool for the company",
+        "shared_skill.edit": "Change Shared Skills",
         "approval.matter_request": "Skip a step or use an outside tool",
         "im.outbound_file_blocked": "Blocked IM Outbound File",
         "exec.file_write": "Write Project / Shared File",
@@ -725,6 +726,9 @@
       },
       "summary": {
         "enabled": "Enable",
+        "skillAdd": "Add",
+        "skillReplace": "Replace",
+        "skillRemove": "Remove",
         "disabled": "Disable"
       },
       "audit": {
@@ -840,7 +844,17 @@
         "notSet": "not set"
       },
       "memory": {
-        "secretRefused": "This looks like a real password or key and cannot be saved in memory. Ask the owner to save it in Shared Brain → Tools and keys instead."
+        "secretPlace": {
+          "sharedSoul": "the company's shared instructions",
+          "sharedDefaults": "the company defaults",
+          "sharedMemory": "the company's shared memory",
+          "departmentMemory": "the department memory",
+          "employeeSoul": "the employee's role description",
+          "employeeDescription": "the employee's description",
+          "skill": "a skill",
+          "employeeMemory": "the employee's private memory"
+        },
+        "secretRefused": "This looks like a real password or key and cannot be saved in {{place}}. Ask the owner to save it in Shared Brain → Tools and keys instead."
       },
       "workflowGate": {
         "agree": "Agree and go on",
@@ -4551,7 +4565,8 @@
       },
       "vault": {
         "showingCount": "Showing {{shown}} / {{total}}"
-      }
+      },
+      "tabApprovalRules": "Approval rules"
     },
     "events": {
       "timelineHint": "Click an event to see its details or run it again.",
@@ -5080,9 +5095,8 @@
       "secretsBlockedDesc": "API keys, webhook tokens, bearer tokens, private keys, credentialed URLs, or local home paths were found. Redact before downloading or cancel.",
       "secretsBlockedTitle": "Export paused: {{count}} sensitive pattern(s) detected",
       "sectionDesc": "Export or import departments, governance, model overrides, shared SOUL/MEMORY, and event rules without secrets.",
-      "sectionDescLocal": "Export or import local host departments, governance, model overrides, shared SOUL/MEMORY, and event rules without secrets.",
       "sectionTitle": "Redacted Company Snapshot (.pelago.json)",
-      "settingsGroupDesc": "Back up or migrate redacted local host company configurations (.pelago.json) without keys, tokens, or private chat history. For remote servers, open Organization → Approval settings.",
+      "settingsGroupDesc": "Back up or move the company configuration (.pelago.json), without keys, tokens or private chat history.",
       "settingsGroupTitle": "Company Snapshot",
       "skippedLegacyRulesToast": "Skipped {{count}} incompatible legacy event rule(s) during export.",
       "diffProviders": "Providers: +{{add}} / ~{{update}}",
@@ -5916,7 +5930,7 @@
       "onFailStop": "Stop & Fail Run",
       "minGroundingRate": "Share that must have a source (0–1)",
       "maxUngrounded": "Claims allowed that are not in the source",
-      "shellGateGovernanceNote": "With the usual approval setting, a workflow that runs a check command needs your approval before it starts. Imported ones are switched off at first.",
+      "shellGateGovernanceNote": "With the default approval method, a workflow that runs a check command needs your approval before it starts. Imported ones are switched off at first.",
       "recentRuns": "Recent Runs",
       "noRunsYet": "Create a workflow from a template and run it. The progress of each step appears here.",
       "dryRunTag": "test run",
@@ -7156,6 +7170,11 @@
       "createLocalDestination": "Destination",
       "createLocalError": "Could not create this skill.",
       "createLocalSkill": "New Skill",
+      "sharedRemoveAria": "Remove shared skill {{name}}",
+      "sharedRemoveConfirm": "Confirm removal",
+      "sharedRemoved": "Shared skill {{name}} removed",
+      "sharedRemoveUndo": "Undo",
+      "sharedRestored": "Shared skill {{name}} restored",
       "createLocalSuccess": "Created skill \"{{slug}}\".",
       "createLocalTitle": "New Skill",
       "createSkillAction": "Create Skill",
@@ -7381,7 +7400,7 @@
     "webAccess": {
       "sectionTitle": "Web Search & Reading (Built-in Employees)",
       "companyDefaultLabel": "Let built-in employees search and read webpages by default",
-      "companyDefaultDesc": "Built-in employees can search public web info and read pages with no plugins needed. Local, intranet, and cloud metadata addresses are always blocked, webpage content is isolated against prompt injection, and Strict Mode asks for your approval first.",
+      "companyDefaultDesc": "Built-in employees can search public web info and read pages with no plugins needed. Local, intranet, and cloud metadata addresses are always blocked, webpage content is isolated against prompt injection, and with the approval method “Ask every time” a request is put to you first.",
       "allowedDomainsLabel": "Allowed Websites (optional)",
       "allowedDomainsPlaceholder": "Empty = all public domains (e.g. github.com, docs.python.org)",
       "allowedDomainsHint": "Leave blank to allow all public websites, or add domains to limit research to trusted sites.",
@@ -7476,7 +7495,7 @@
     },
     "controlledBrowser": {
       "title": "Dedicated Employee Browser (Isolated)",
-      "description": "Built-in employees open websites (such as OA, ERP, or admin dashboards) in a separate browser profile that never touches your personal cookies or passwords. When a site asks for QR/SMS login or CAPTCHA, sign in yourself below—employees never bypass CAPTCHAs, and Strict Mode asks your approval before clicks or form submissions.",
+      "description": "Built-in employees open websites (such as OA, ERP, or admin dashboards) in a separate browser profile that never touches your personal cookies or passwords. When a site asks for QR/SMS login or CAPTCHA, sign in yourself below—employees never bypass CAPTCHAs, and with the approval method “Ask every time” clicks and form entries are put to you first.",
       "remoteHostDisabled": "Employee browser login and sign-out controls are only available on the local desktop computer.",
       "windowOpenBadge": "Login window open",
       "loadingBadge": "Checking session…",
@@ -8222,7 +8241,7 @@
       "confirmSave": "Confirm and save",
       "consent": {
         "covered": "Once you confirm, this workflow may use the tools listed above without asking you each time. Other tools still ask first.",
-        "strict": "Your approval settings are strict, so you are still asked before every single use of the tools listed above. A run waits until you answer.",
+        "strict": "Your approval method is “Ask every time”, so you are still asked before every single use of the tools listed above. A run waits until you answer.",
         "unknown": "This workflow uses the tools of your own that are listed above."
       },
       "discard": "Drop it",
@@ -8488,7 +8507,7 @@
       "confirmService": "From now on, employees who may use this key can send to {{address}} ({{method}}) without asking. You can take it back anytime.",
       "approvedToast": "Approved. You will not be asked about this kind of thing again.",
       "title": "Permissions granted",
-      "empty": "When you choose “Don't ask about this again” on an approval or turn off asking for a tool, it appears here so you can take it back anytime.",
+      "empty": "Nothing was granted yet. What you allow with “Don't ask about this again” on an approval, or set to “No approval needed” in the table of tools, is listed here.",
       "loading": "Loading permissions granted…",
       "loadFailed": "Could not load the permissions granted.",
       "whoAll": "All employees",
@@ -8497,8 +8516,6 @@
       "whatToolServer": "Use any tool in “{{server}}”",
       "whatService": "Call “{{name}}” ({{address}})",
       "whatServer": "Work on server “{{name}}”",
-      "allowedAt": "Allowed {{when}}",
-      "allowedEarlier": "Allowed earlier",
       "usedLast": "Last used {{when}} · {{count}} times",
       "usedCountOnly": "Used {{count}} times",
       "unused": "Not used yet",
@@ -8506,7 +8523,30 @@
       "revokeAria": "Take back: {{who}} — {{what}}",
       "revokedToast": "Taken back. Pelago will ask you about this again.",
       "revokeFailed": "Could not take this back. Please try again.",
-      "employeeCountLink": "{{count}} permissions granted"
+      "employeeCountLink": "{{count}} permissions granted",
+      "emptyEmployee": "Nothing was granted to {{name}}.",
+      "onlyEmployee": "Only what applies to {{name}}",
+      "showAll": "Show all",
+      "thisEmployee": "this employee",
+      "withoutEffect": "Without effect while every matter is asked about",
+      "offline": "The computer these employees work on is not connected, so the permissions granted cannot be read.",
+      "whoMayUse": "Employees with access",
+      "column": {
+        "content": "Permission",
+        "who": "Employee",
+        "scope": "Scope",
+        "date": "Date",
+        "actions": "Actions"
+      },
+      "dateUnknown": "Not recorded",
+      "contentWork": "Run commands and scripts",
+      "scopeWork": "Own folder",
+      "contentToolOne": "Use “{{tool}}”",
+      "contentToolServer": "Use everything except deleting and reading keys",
+      "scopeTool": "External tool “{{server}}”",
+      "contentService": "Call “{{name}}”",
+      "contentServer": "Change the server",
+      "scopeServer": "Server “{{name}}”"
     },
     "notifications": {
       "automationResult": {
@@ -8822,6 +8862,59 @@
       "soul": "Personality and working style",
       "noHome": "Can’t open {{name}}’s personality and memory here. They stay in their folder at {{path}}.",
       "scheduledTasks": "Scheduled tasks"
+    },
+    "approvalRules": {
+      "method": "Approval method",
+      "saving": "Saving",
+      "minutes": "minutes",
+      "notes": "Notes",
+      "loading": "Reading the approval rules…",
+      "loadFailed": "The approval rules could not be read.",
+      "offline": "The computer these employees work on is not connected, so the approval rules cannot be read.",
+      "approvers": {
+        "title": "Approver",
+        "short": "Superior managers can answer some requests for you. All others come to you.",
+        "managers": "In assigned and scheduled tasks, a superior manager can answer for you: reading a file or folder outside the assigned ones, deleting a file that can be restored, using a tool that was not assigned and is not reserved for you, and skipping a required step. The last two also apply to workflows. The head of a department can answer additions to its memory. A request that is not answered in time comes to you, and so do all other requests.",
+        "ownerOnly": "Superior managers cannot approve for you here. Every request comes to you."
+      },
+      "balanced": {
+        "title": "Employees decide on ordinary work. These five kinds of matter are put to you first.",
+        "send": "Publishing, or sending to people outside the company",
+        "pay": "Paying",
+        "delete": "Deleting or changing what belongs to others, or deleting what cannot be restored",
+        "system": "Changing a server, installing software or changing system settings",
+        "access": "Changing something with an external tool, or using a tool, folder or right that was not assigned",
+        "description": "This is the default. What is listed under “Permissions granted” is not asked about again."
+      },
+      "autonomous": {
+        "title": "Employees decide on their own. These matters are still put to you first.",
+        "webPay": "Ordering, paying or closing an account on a web page, or typing into a form and submitting it at once",
+        "secret": "Opening files that hold passwords or keys",
+        "outside": "Reading, changing or deleting files outside the assigned folders",
+        "server": "Changing something through a saved service, or on a server marked “{{mark}}”",
+        "partner": "Handing work to an outside team, for employees without management rights",
+        "chatPermission": "Commands that change something, deletions, actions on web pages and changes with external tools: whether they ask depends on the permission of the chat",
+        "description": "Employees change files in their own folder, search the web and look things up without asking. What is listed under “Permissions granted” is not asked about again, except commands right after reading outside content."
+      },
+      "approval": {
+        "title": "These matters are put to you first, every time.",
+        "files": "Creating, changing or deleting files",
+        "commands": "Running commands that do more than look",
+        "web": "Searching the web, fetching a page, clicking or typing on a page",
+        "tools": "Using external tools, saved services or servers, also just to look something up",
+        "send": "Sending files to a chat app, or handing work to an outside team",
+        "company": "Changing company settings, scheduled tasks, event rules or workflows",
+        "description": "Not asked about: looking at files in the assigned folders, opening a page in the built-in browser, and messages and tasks between employees. “Permissions granted” has no effect."
+      },
+      "note": {
+        "company": "Company settings: the {{chief}} can change most of them directly when you ask for it in the chat. In scheduled or assigned tasks, and after reading outside content, the {{chief}} asks you first.",
+        "programs": "These rules apply to employees who run on Pelago, Antigravity or Codex. Employees on other programs ask by the permission setting of that program.",
+        "ownWords": "Publishing, sending, deleting and server changes: if your own words name the target, they count as your approval. Orders and payments on web pages, and changes through saved services, are still put to you.",
+        "unclear": "Steps Pelago cannot read, and reading files with passwords or keys, are refused without asking you.",
+        "fullAccess": "If a chat has the permission “Full access”, commands and external tools are not asked about. Employees on Antigravity or Codex then also read and change files outside the assigned folders without asking.",
+        "fullAccessAutonomous": "If a chat has the permission “Full access”, commands, deletions and external tools are not asked about, and employees on Pelago call saved services without asking. Employees on Antigravity or Codex then also read and change files outside the assigned folders, and files with passwords or keys, without asking.",
+        "strictChats": "New chats start with the permission “Ask for approval”. If you then set a chat of an employee on Antigravity or Codex to “Full access”, that employee runs commands and changes files without asking."
+      }
     }
   },
   "crashReport": {
@@ -9023,6 +9116,7 @@
         "interrupted": "Interrupted before finishing.",
         "default": "Waiting for your decision."
       },
+      "closedWhileBlocked": "Closed after the employee reported a blocker; nothing was handed in. Blocker: {{reason}}",
       "sourceLoadFailed": "Could not load {{source}} records; other records are still shown.",
       "sourceLoadFailedDetails": "Technical details"
     },

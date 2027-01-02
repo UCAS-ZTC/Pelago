@@ -31,7 +31,8 @@ const RESTRICTED_READABLE_AUDIT_ACTIONS: ReadonlySet<PelagoGovernanceAuditRecord
     'shared_soul.set',
     'shared_defaults.set',
     'shared_memory.edit',
-    'shared_memory.undo'
+    'shared_memory.undo',
+    'shared_skill.edit'
   ])
 
 /** Set on a snapshot that lost a secret to scrubbing: what is left is not what was there. */

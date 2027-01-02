@@ -13,7 +13,7 @@ import {
   normalizeExecutionHostId
 } from '../../../../shared/execution-host/execution-host'
 import { PelagoDepartmentEditorDialog } from './PelagoDepartmentEditorDialog'
-import { PelagoGovernancePolicySection } from './PelagoGovernancePolicySection'
+import { approvalMethodName } from './approval-rules/approval-rules-copy'
 import { PelagoOrgChartCanvas } from './PelagoOrgChartCanvas'
 import { PelagoOrgCompactStrip } from './PelagoOrgCompactStrip'
 import { PelagoOrgGovernanceRail } from './PelagoOrgGovernanceRail'
@@ -80,7 +80,6 @@ export function PelagoOrgPanel({
   const panelState = usePersistedOrgPanelState(pendingRailNav?.tab)
   const { viewMode, setViewMode, zoom, setZoom, autoFit, setAutoFit, collapsedDeptIds, setCollapsedDeptIds, railTab, setRailTab } = panelState
   const [createDeptParentId, setCreateDeptParentId] = useState<string | null>()
-  const [policyExpanded, setPolicyExpanded] = useState(false)
   const [termsOpen, setTermsOpen] = useState(false)
   const [hotspotTeamOpen, setHotspotTeamOpen] = useState(false)
   const { searchQuery, setSearchQuery, deptNameById, searchJumpContextValue, handleSearchJump } =
@@ -181,12 +180,7 @@ export function PelagoOrgPanel({
   const showAudit = auditOpenOverride ?? pendingProposals.length > 0
   const showDelegations = delegationsOpenOverride ?? delegations.some(isDelegationOpen)
 
-  const policyBadgeText =
-    resolvedPolicy === 'autonomous'
-      ? t('ztc.org.policy.shortAutonomous', 'Employees decide on their own')
-      : resolvedPolicy === 'approval'
-        ? t('ztc.org.policy.shortApproval', 'Asks you before doing')
-        : t('ztc.org.policy.shortBalanced', 'Ordinary work on its own, asks you about important things')
+  const policyBadgeText = approvalMethodName(resolvedPolicy, t)
   const timeoutText = t('ztc.org.strip.timeout', 'Alert after {{min}} min', { min: timeoutMinutes })
   const triageText = chiefGroupTriage
     ? t('ztc.org.strip.triageOn', 'Lead replies first')
@@ -214,14 +208,14 @@ export function PelagoOrgPanel({
         viewMode={viewMode}
         policyBadgeText={policyBadgeText}
         timeoutMinutes={timeoutMinutes}
+        target={target}
         chiefGroupTriage={chiefGroupTriage}
         terms={terms}
-        policyExpanded={policyExpanded}
         loading={loading}
         onViewModeChange={setViewMode}
         onOpenTerms={() => setTermsOpen(true)}
         onOpenHotspotTeam={() => setHotspotTeamOpen(true)}
-        onTogglePolicy={() => setPolicyExpanded((v) => !v)}
+        onSettingSaved={onRefresh}
         onCreateDept={() => setCreateDeptParentId(null)}
         onRefresh={() => void handleRefreshAll()}
       />
@@ -245,27 +239,17 @@ export function PelagoOrgPanel({
           policyBadgeText={policyBadgeText}
           timeoutText={timeoutText}
           triageText={triageText}
+          target={target}
+          chiefGroupTriage={chiefGroupTriage}
           terms={terms}
-          policyExpanded={policyExpanded}
           loading={loading}
           onViewModeChange={setViewMode}
           onCreateDept={() => setCreateDeptParentId(null)}
           onOpenTerms={() => setTermsOpen(true)}
-          onTogglePolicy={() => setPolicyExpanded((v) => !v)}
+          onSettingSaved={onRefresh}
           onRefresh={() => void handleRefreshAll()}
         />
       ) : null}
-
-      <PelagoGovernancePolicySection
-        expanded={policyExpanded}
-        onOpenPolicy={() => setPolicyExpanded(true)}
-        hostId={hostId}
-        target={target}
-        policy={resolvedPolicy}
-        timeoutMinutes={timeoutMinutes}
-        chiefGroupTriage={chiefGroupTriage}
-        onSaved={onRefresh}
-      />
 
       <div
         className={cn(

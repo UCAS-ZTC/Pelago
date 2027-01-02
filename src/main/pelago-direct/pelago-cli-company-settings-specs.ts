@@ -81,7 +81,7 @@ export const BOT_COMPANY_SETTINGS_THREE_WORD_SPECS: ReadonlyMap<string, CompanyS
       'shared-soul set',
       {
         key: 'bot shared-soul set',
-        flags: spec('text text-file append reason')
+        flags: spec('text text-file append reason', 'dry-run')
       }
     ],
     [
@@ -89,8 +89,25 @@ export const BOT_COMPANY_SETTINGS_THREE_WORD_SPECS: ReadonlyMap<string, CompanyS
       {
         key: 'bot shared-defaults set',
         flags: spec(
-          'agent permission-mode inherit-soul inherit-memory inherit-skills team-roster host-mcp google web-access link-all-projects delegation-timeout chief-group-triage digest-mode daily-digest daily-digest-time weekly-digest weekly-digest-day weekly-digest-time reason'
+          'agent permission-mode inherit-soul inherit-memory inherit-skills team-roster host-mcp google web-access link-all-projects delegation-timeout chief-group-triage digest-mode daily-digest daily-digest-time weekly-digest weekly-digest-day weekly-digest-time web-allow web-block combat-memory combat-memory-daytime terms skill-projects reason',
+          'dry-run'
         )
+      }
+    ],
+    [
+      // The host reads the source itself, only from places this employee may read, so no path is checked here.
+      'shared-skills add',
+      {
+        key: 'bot shared-skills add',
+        flags: spec('source name reason', 'replace dry-run')
+      }
+    ],
+    [
+      'shared-skills remove',
+      {
+        key: 'bot shared-skills remove',
+        flags: spec('name reason', 'dry-run'),
+        positional: 'topic-name'
       }
     ],
     [

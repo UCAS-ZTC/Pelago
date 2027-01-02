@@ -36,7 +36,8 @@ import { execDirectUndoFileChange } from './pelago-direct-undo-tool-def'
 import { officeToolInsteadOfText } from './pelago-direct-file-write-tools'
 import { memoryRewriteRefusal } from './pelago-direct-own-memory-guard'
 import { runWithSharedFileCreationGuard } from './pelago-direct-shared-file-guard'
-import { execDirectGrep, execDirectListFiles } from './pelago-direct-search-tools'
+import { execDirectListFiles } from './pelago-direct-search-tools'
+import { execDirectGrepAsMeant } from './pelago-direct-grep-as-meant'
 import type { PelagoDirectToolName } from './pelago-direct-tool-definitions'
 import { execDirectWebFetch, execDirectWebSearch } from './pelago-direct-web-executor'
 import type { PelagoWebAuditMeta } from './pelago-direct-web-governance'
@@ -268,7 +269,7 @@ async function execRunShell(
 const DIRECT_SANDBOXED_TOOL_EXECUTORS = {
   read_file: (args, ctx) => execDirectReadFile(args, ctx),
   list_files: (args, ctx) => execDirectListFiles(args, ctx),
-  grep: (args, ctx) => execDirectGrep(args, ctx),
+  grep: (args, ctx) => execDirectGrepAsMeant(args, ctx),
   write_file: (args, ctx) => execWriteFile(args, ctx),
   edit_file: (args, ctx) => execEditFile(args, ctx),
   delete_file: (args, ctx) => execDeleteFile(args, ctx),

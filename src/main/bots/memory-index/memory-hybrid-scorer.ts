@@ -1,6 +1,7 @@
 // Pure-TS BM25 + Float32Array cosine + memory-chronology hybrid ranker.
 import type { DerivedMemorySearchHit } from './memory-index-types'
 import { cosineSimilarityFloat32, tokenizeForMemorySearch } from './memory-local-embedder'
+import { memoryQueryTerms } from './memory-query-terms'
 
 export type IndexedMemoryCandidate = {
   entryId: string
@@ -34,14 +35,39 @@ const BM25_B = 0.75
 // Default strict floor when BM25 = 0 so random hash collisions or unrelated text never pollute injection.
 const DEFAULT_MIN_SEMANTIC_ONLY_COSINE = 0.42
 
+const MEMORY_FILE_RE = /(?:^|[\\/])MEMORY\.md$/i
+
+/** The title a MEMORY.md bears over all its entries ("Company memory") says nothing about one of them. */
+function titleTokensOf(candidates: readonly IndexedMemoryCandidate[]): ReadonlyMap<string, ReadonlySet<string>> {
+  const sections = new Map<string, string[]>()
+  for (const { sourceId, filePath, section } of candidates) {
+    if (MEMORY_FILE_RE.test(filePath)) {
+      const seen = sections.get(sourceId) ?? []
+      seen.push(section)
+      sections.set(sourceId, seen)
+    }
+  }
+  const titles = new Map<string, ReadonlySet<string>>()
+  for (const [sourceId, [first, ...others]] of sections) {
+    if (others.length > 0 && others.every((section) => section === first)) {
+      titles.set(sourceId, new Set(tokenizeForMemorySearch(first!)))
+    }
+  }
+  return titles
+}
+
 /** Ranks derived memory entries using BM25 lexical matching + Float32Array cosine + chronology recency. */
 export function rankHybridMemoryCandidates(options: HybridRankOptions): DerivedMemorySearchHit[] {
   const { candidates, query, queryVector } = options
   if (candidates.length === 0) {
     return []
   }
-  const queryTerms = [...new Set(tokenizeForMemorySearch(query))]
-  const docTokensList = candidates.map((c) => tokenizeForMemorySearch(`${c.section} ${c.content}`))
+  const queryTerms = memoryQueryTerms(query)
+  const titleTokens = titleTokensOf(candidates)
+  const docTokensList = candidates.map((c) => [
+    ...tokenizeForMemorySearch(c.section).filter((token) => !titleTokens.get(c.sourceId)?.has(token)),
+    ...tokenizeForMemorySearch(c.content)
+  ])
   const totalDocs = candidates.length
   const avgDocLen = Math.max(
     1,
@@ -68,10 +94,19 @@ export function rankHybridMemoryCandidates(options: HybridRankOptions): DerivedM
   }
   const tsSpan = Math.max(1, maxTs - minTs)
 
+  const idfOf = new Map(
+    queryTerms.map((term) => {
+      const df = docFreq.get(term) ?? 0
+      return [term, Math.log(1 + (totalDocs - df + 0.5) / (df + 0.5))] as const
+    })
+  )
+  const queryWeight = Math.max(0.0001, [...idfOf.values()].reduce((acc, idf) => acc + idf, 0))
+
   const rawScored = candidates.map((c, idx) => {
     const counts = docTermCounts[idx]!
     const docLen = docTokensList[idx]!.length
     let bm25Raw = 0
+    let matchedWeight = 0
     const matchedTerms: string[] = []
     for (const term of queryTerms) {
       const tf = counts.get(term) ?? 0
@@ -79,8 +114,8 @@ export function rankHybridMemoryCandidates(options: HybridRankOptions): DerivedM
         continue
       }
       matchedTerms.push(term)
-      const df = docFreq.get(term) ?? 0
-      const idf = Math.log(1 + (totalDocs - df + 0.5) / (df + 0.5))
+      const idf = idfOf.get(term)!
+      matchedWeight += idf
       bm25Raw += idf * ((tf * (BM25_K1 + 1)) / (tf + BM25_K1 * (1 - BM25_B + BM25_B * (docLen / avgDocLen))))
     }
     const rawCosine = cosineSimilarityFloat32(queryVector, c.embedding)
@@ -89,6 +124,7 @@ export function rankHybridMemoryCandidates(options: HybridRankOptions): DerivedM
     return {
       candidate: c,
       bm25Raw,
+      coverage: matchedWeight / queryWeight,
       rawCosine,
       vectorScore,
       recencyScore,
@@ -98,7 +134,7 @@ export function rankHybridMemoryCandidates(options: HybridRankOptions): DerivedM
 
   const minCosine = options.minSemanticOnlyCosine ?? DEFAULT_MIN_SEMANTIC_ONLY_COSINE
   const relevant =
-    queryTerms.length > 0
+    query.trim() !== ''
       ? rawScored.filter((s) => s.bm25Raw > 0 || s.rawCosine >= minCosine)
       : rawScored
   if (relevant.length === 0) {
@@ -112,7 +148,8 @@ export function rankHybridMemoryCandidates(options: HybridRankOptions): DerivedM
   const wRec = options.recencyWeight / totalWeight
 
   const hits: DerivedMemorySearchHit[] = relevant.map((s) => {
-    const bm25Score = s.bm25Raw > 0 ? Math.min(1, s.bm25Raw / maxBm25) : 0
+    // The best hit is not a full match by itself: it counts as much as it covers of what was asked.
+    const bm25Score = s.bm25Raw > 0 ? Math.min(1, s.bm25Raw / maxBm25) * s.coverage : 0
     const hybridScore = Number(
       (s.vectorScore * wVec + bm25Score * wBm25 + s.recencyScore * wRec).toFixed(6)
     )

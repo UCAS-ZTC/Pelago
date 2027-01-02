@@ -8,6 +8,7 @@ import { COMPANY_OVERVIEW_COPY } from '../../main/bots/pelago-org/pelago-company
 import { DELEGATION_PROGRESS_COPY } from '../../main/bots/pelago-org/pelago-delegation-progress-copy'
 import { OWNER_WAITS_BELOW_WORDS } from '../../main/bots/pelago-org/pelago-owner-waits-below'
 import { RESTART_CHECK_READINESS_COPY } from '../../main/bots/pelago-restart-check/pelago-restart-check-host-readiness-tables'
+import { RESTART_CHECK_UNCHECKED_WORDS } from '../../main/bots/pelago-restart-check/pelago-restart-check-unchecked-words'
 import { RESTART_CHECK_HOST_COPY } from '../../main/bots/pelago-restart-check/pelago-restart-check-host-tables'
 import { pelagoDigestLabels } from '../ztc-bots/pelago-operating-digest-words'
 import { SIMPLE_WORKFLOW_COPY } from '../ztc-bots/pelago-simple-workflow-copy'
@@ -41,7 +42,8 @@ const VERIFIED_TRILINGUAL_INLINE_FILES = new Set<string>([
   'src/main/bots/pelago-org/pelago-operating-digest-prompt.ts',
   'src/main/bots/pelago-org/pelago-owner-waits-below.ts',
   'src/main/bots/pelago-restart-check/pelago-restart-check-host-readiness-tables.ts',
-  'src/main/bots/pelago-restart-check/pelago-restart-check-host-tables.ts'
+  'src/main/bots/pelago-restart-check/pelago-restart-check-host-tables.ts',
+  'src/main/bots/pelago-restart-check/pelago-restart-check-unchecked-words.ts'
 ])
 
 const VERIFIED_SPLIT_LOCALE_GROUPS = [
@@ -139,6 +141,7 @@ describe('Host-side trilingual copy guard', () => {
       ['OWNER_WAITS_BELOW_WORDS', OWNER_WAITS_BELOW_WORDS],
       ['RESTART_CHECK_HOST_COPY', RESTART_CHECK_HOST_COPY],
       ['RESTART_CHECK_READINESS_COPY', RESTART_CHECK_READINESS_COPY],
+      ['RESTART_CHECK_UNCHECKED_WORDS', RESTART_CHECK_UNCHECKED_WORDS],
       ['COMPANY_TOOL_WORDS', COMPANY_TOOL_WORDS],
       ['SIMPLE_WORKFLOW_COPY', SIMPLE_WORKFLOW_COPY],
       [

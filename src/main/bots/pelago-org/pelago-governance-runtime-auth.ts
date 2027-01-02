@@ -28,6 +28,7 @@ function isPrivilegedGovernanceMutationForBrowser(request: PelagoGovernanceReque
     case 'shared_defaults.set':
     case 'shared_memory.edit':
     case 'shared_memory.undo':
+    case 'shared_skill.edit':
     case 'department.memory.set':
     case 'group_meta.set':
     case 'event_rule.upsert':

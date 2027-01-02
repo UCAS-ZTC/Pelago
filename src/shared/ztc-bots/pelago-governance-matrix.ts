@@ -19,6 +19,7 @@ export const PELAGO_GOVERNANCE_MATRIX_ACTIONS = [
   'shared_defaults.set',
   'shared_memory.edit',
   'shared_memory.undo',
+  'shared_skill.edit',
   'event_rule.upsert'
 ] as const
 
@@ -241,6 +242,16 @@ export function buildPelagoGovernanceMatrix(
             : 'Shared Brain MEMORY.md undo applies directly with scrubbed audit snapshots.'
         )
       : makeEntry('shared_memory.undo', 'denied', 'none', 'Requires Shared Hub management authority.'),
+    auth.manageSharedHub
+      ? makeEntry(
+          'shared_skill.edit',
+          chiefCleanDirect ? 'direct' : 'staged_approval',
+          'global',
+          chiefCleanDirect
+            ? 'Chief adds and removes shared skills directly with audit rollback when the owner asks in chat without external reads; stages for approval otherwise.'
+            : 'Adding or removing shared skills stages every file and requires founder approval to activate.'
+        )
+      : makeEntry('shared_skill.edit', 'denied', 'none', 'Requires Shared Hub management authority.'),
     auth.manageEventRules
       ? makeEntry(
           'event_rule.upsert',

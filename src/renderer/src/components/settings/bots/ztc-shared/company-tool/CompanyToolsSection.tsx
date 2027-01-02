@@ -49,7 +49,7 @@ export function CompanyToolsSection({
   }
   const openStanding = (): void => {
     requestPelagoOrgStandingNavigation()
-    useAppStore.getState().openZtcDashboardPage('org')
+    useAppStore.getState().openZtcDashboardPage('shared', { sharedTab: 'approvals' })
   }
 
   const tell = async (): Promise<void> => {

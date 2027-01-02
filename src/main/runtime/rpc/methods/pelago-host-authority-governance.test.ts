@@ -340,7 +340,7 @@ describe('Item 3: self-owned resource removal & undo with host authority checks'
       { fact: 'Alice store inventory checked' } as never,
       ctxA
     )
-    expect(resOwn).toEqual({ forgot: true })
+    expect(resOwn).toEqual({ forgot: true, fact: expect.stringContaining('Alice store inventory checked') })
     const afterForget = await readZtcSharedSnapshot()
     expect(parseBotMemoryFacts(afterForget.memory).map((f) => f.text)).not.toContain(
       'Alice store inventory checked'
