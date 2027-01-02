@@ -207,7 +207,7 @@ export function PelagoSharedSkillsCard({
               >
                 {t(
                   'pelago.skills.sharedTeamDesc',
-                  'A skill is a set of instructions employees follow when they do that kind of work. Skills in the company shared folder are used by all employees.'
+                  'A skill is a set of instructions employees follow when they do that kind of work. Skills in the company shared folder are used by all employees, unless you choose departments or employees for a skill.'
                 )}
               </p>
             </div>

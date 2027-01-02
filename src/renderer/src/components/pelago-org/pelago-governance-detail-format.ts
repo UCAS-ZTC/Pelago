@@ -2,6 +2,7 @@
 import type { Translate } from '@/i18n/use-translate'
 import { formatAutomationLimitsChangesList } from '../../../../shared/ztc-bots/pelago-automation-limits-approval-copy'
 import type { PelagoGovernanceAction } from '../../../../shared/ztc-bots/pelago-governance-contract'
+import { skillAudienceChangeWords } from './pelago-skill-audience-words'
 
 const QUOTED_TOKEN_RE = /"([^"\n]{1,64})"/
 /** The summary of a suggested note, as `pelago-combat-memory-proposals.ts` writes it. */
@@ -98,7 +99,7 @@ export function extractGovernanceDetailHint(
     case 'shared_defaults.set': {
       const defaultsObj = readNestedObject(payload, 'defaults') ?? readNestedObject(after, 'defaults')
       const keys = defaultsObj ? Object.keys(defaultsObj).slice(0, 3) : []
-      return keys.length > 0 ? keys.join(', ') : null
+      return skillAudienceChangeWords(strippedSummary, t) ?? (keys.join(', ') || null)
     }
     case 'shared_memory.edit':
     case 'shared_memory.undo': {
