@@ -101,6 +101,8 @@ export type PelagoToolSharedCard = {
   readonly name: string
   readonly command: string | null
   readonly employeeTool: boolean
+  /** It only looks (reads, searches, lists) and changes nothing; the same as the main card's descriptor says. */
+  readonly readOnly?: true
   readonly approval: PelagoToolApprovalSpec | null
   readonly display: PelagoToolDisplaySpec
 }

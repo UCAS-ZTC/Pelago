@@ -15,7 +15,7 @@ export type NativeChatTurnFold = {
   foldedToolRows: ReadonlySet<number>
   /** Offer disclosure only for turns that actually hide rows or inline tool calls. */
   foldableTurnKeys: ReadonlySet<string>
-  /** Failed tool calls that no later call of the turn made good, currently hidden inside each collapsed turn. */
+  /** Failed tool calls that left something undone when the turn ended, currently hidden inside each collapsed turn. */
   foldedFailedToolCounts: ReadonlyMap<string, number>
 }
 
@@ -161,12 +161,22 @@ export function nativeChatTurnAnswerRows(
   return answers
 }
 
-/** Failed calls per row that the same turn did not make good later. */
+/** Failed calls per row that left something undone when the turn ended. */
 function unmendedFailures(
   rows: readonly NativeChatTurnFoldRow[],
+  answers: ReadonlySet<number>,
   settledTurnKeys: ReadonlySet<string>
 ): (index: number) => number {
   const withTools = new Map<string, number[]>()
+  /** The last answer of each turn, or -1 where a failure ended it. */
+  const answeredAt = new Map<string, number>()
+  for (const index of answers) {
+    const { turnKey, role } = rows[index]!
+    if (turnKey !== undefined) {
+      const last = answeredAt.get(turnKey) ?? 0
+      answeredAt.set(turnKey, role === 'assistant' && last >= 0 ? Math.max(last, index) : -1)
+    }
+  }
   for (const [index, { turnKey, toolAttempts }] of rows.entries()) {
     if (turnKey !== undefined && toolAttempts && settledTurnKeys.has(turnKey)) {
       const indices = withTools.get(turnKey)
@@ -178,9 +188,16 @@ function unmendedFailures(
     }
   }
   const mended = new Map<number, number>()
-  for (const indices of withTools.values()) {
+  for (const [turnKey, indices] of withTools) {
     if (indices.some((index) => rows[index]!.failedToolCount > 0)) {
-      const counts = nativeChatMendedAttemptCounts(indices.map((index) => rows[index]!.toolAttempts!))
+      const answer = answeredAt.get(turnKey)
+      const counts = nativeChatMendedAttemptCounts(
+        indices.map((index) => ({
+          attempts: rows[index]!.toolAttempts!,
+          isAnswered: answer !== undefined && answer >= index
+        })),
+        answer === -1
+      )
       indices.forEach((index, at) => mended.set(index, counts[at]!))
     }
   }
@@ -208,7 +225,7 @@ export function nativeChatTurnFold({
   const foldedToolRows = new Set<number>()
   const foldableTurnKeys = new Set<string>()
   const foldedFailedToolCounts = new Map<string, number>()
-  const failuresOf = unmendedFailures(rows, settledTurnKeys)
+  const failuresOf = unmendedFailures(rows, answers, settledTurnKeys)
   const addFailedTools = (turnKey: string, count: number): void => {
     if (count > 0) {
       foldedFailedToolCounts.set(turnKey, (foldedFailedToolCounts.get(turnKey) ?? 0) + count)

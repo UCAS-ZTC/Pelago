@@ -1,7 +1,9 @@
-// Which failed tool calls of a turn a later call of the same turn made good: the same work on the same thing, done in
-// the end. For a reader of the finished turn such an attempt is nothing that was left undone.
+// Which failed tool calls of a turn leave nothing undone for a reader of the finished turn: those a later call of the
+// same turn made good (the same work on the same thing, done in the end), and look-ups the turn did without.
 import { agentJournalToolCallLifecycle } from '../../agent-session/journal/agent-journal-tool-call-lifecycle'
+import { SHARED_TOOL_CARD_BY_NAME } from '../../pelago-tools'
 import { queryWords } from '../../text/query-words'
+import { TOOL_ENTRANCE_SERVER } from '../../ztc-bots/pelago-tool-entrance'
 import type { NativeChatBlock } from '../native-chat-types'
 import { nativeChatToolCategory } from './native-chat-tool-icon'
 import { pairToolBlocks } from './native-chat-tool-pairs'
@@ -13,6 +15,8 @@ export type NativeChatToolAttempt = {
   on: string | null
   /** For a change inside a file, the input it is told from another change of the same file by. */
   change?: unknown
+  /** It only reads, searches or lists. */
+  isLookUp: boolean
   failed: boolean
   succeeded: boolean
 }
@@ -39,6 +43,18 @@ const UNDOING_TOOL_RE = /delete|remove|undo/i
 const CHANGING_TOOL_RE = /edit|replace/i
 const WRITING = 'writing a file'
 const WRITING_TOOL_RE = /^(?:write|edit|create)_(?:file|document|spreadsheet)$|^write_to_file$|^replace_file_content$/
+
+const LOOKING_CATEGORIES = new Set(['read', 'search', 'listFiles', 'webSearch'])
+const ENTRANCE_PREFIX = `mcp__${TOOL_ENTRANCE_SERVER}__`
+
+/** Pelago's own tools say it on their card; the files and search tools of the engines by their kind. */
+function isLookUp(name: string, input: unknown): boolean {
+  const word = name.trim().replace(ENTRANCE_PREFIX, '')
+  const card = SHARED_TOOL_CARD_BY_NAME.get(word)
+  return card
+    ? card.readOnly === true
+    : LOOKING_CATEGORIES.has(nativeChatToolCategory(word, undefined, input) ?? '')
+}
 
 function inputText(input: unknown, key: string): string | null {
   if (typeof input === 'string') {
@@ -120,6 +136,7 @@ export function nativeChatToolAttempts(blocks: readonly NativeChatBlock[]): Nati
         work,
         on: subjectOf(call.input, work),
         ...changeOf(call.name, call.input),
+        isLookUp: isLookUp(call.name, call.input),
         failed,
         succeeded: !failed && (state === 'completed' || (state === undefined && result !== undefined))
       }
@@ -150,19 +167,26 @@ function madeGood(attempt: NativeChatToolAttempt, later: NativeChatToolAttempt):
   )
 }
 
-/** How many failed attempts of each row a later call made good; `rows` are one turn's, in their order. */
+/** How many failed attempts of each row leave nothing undone; `rows` are one turn's, in their order. */
 export function nativeChatMendedAttemptCounts(
-  rows: readonly (readonly NativeChatToolAttempt[])[]
+  rows: readonly {
+    attempts: readonly NativeChatToolAttempt[]
+    /** The agent still had something to say here or later. */
+    isAnswered: boolean
+  }[],
+  /** An error ended the turn: then nobody knows what it could do without. */
+  brokeOff: boolean
 ): number[] {
   const counts = rows.map(() => 0)
   const done: NativeChatToolAttempt[] = []
   for (let row = rows.length - 1; row >= 0; row -= 1) {
-    for (const attempt of rows[row]!.toReversed()) {
+    for (const attempt of rows[row]!.attempts.toReversed()) {
       if (attempt.succeeded) {
         done.push(attempt)
       } else if (
         attempt.failed &&
-        done.some((later) => madeGood(attempt, later))
+        ((attempt.isLookUp && !brokeOff && (rows[row]!.isAnswered || done.length > 0)) ||
+          done.some((later) => madeGood(attempt, later)))
       ) {
         counts[row]! += 1
       }

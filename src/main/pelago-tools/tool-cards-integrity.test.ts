@@ -637,4 +637,15 @@ describe('tool cards integrity: zero overlap and complete generation', () => {
     expect(HANDWRITTEN_ARGS_FROM_FILE_TOOLS).toEqual([])
     expect(new Set(PELAGO_DIRECT_TOOL_NAMES).size).toBe(PELAGO_DIRECT_TOOL_NAMES.length)
   })
+
+  it('says on the shared card, which the window reads, whether a tool only looks', () => {
+    for (const card of TOOL_CARDS) {
+      const { name, descriptor } = card
+      const readOnly = 'readOnly' in card && card.readOnly
+      const onlyLooks =
+        descriptor.readOnlyCollab ||
+        ['strict_read_only', 'read_only', 'web'].includes(descriptor.accessKind)
+      expect(readOnly === true, name).toBe(onlyLooks)
+    }
+  })
 })

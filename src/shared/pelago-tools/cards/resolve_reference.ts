@@ -4,6 +4,7 @@ export const RESOLVE_REFERENCE_SHARED_CARD = {
   name: 'resolve_reference',
   command: 'bot ref show',
   employeeTool: true,
+  readOnly: true,
   approval: null,
   display: {
     iconCategory: null,

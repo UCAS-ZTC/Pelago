@@ -4,6 +4,7 @@ export const PIPELINE_LIST_SHARED_CARD = {
   name: 'pipeline_list',
   command: 'bot pipeline list',
   employeeTool: false,
+  readOnly: true,
   approval: null,
   display: {
     iconCategory: null,

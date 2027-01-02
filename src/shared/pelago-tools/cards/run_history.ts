@@ -4,6 +4,7 @@ export const RUN_HISTORY_SHARED_CARD = {
   name: 'run_history',
   command: 'bot runs',
   employeeTool: true,
+  readOnly: true,
   approval: null,
   display: {
     iconCategory: 'listFiles',

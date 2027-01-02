@@ -5,6 +5,7 @@ export const WEB_SEARCH_SHARED_CARD = {
   name: 'web_search',
   command: 'bot web search',
   employeeTool: true,
+  readOnly: true,
   approval: SHARED_APPROVAL_SPECS.web_access,
   display: {
     iconCategory: 'webSearch',

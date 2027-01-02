@@ -4,6 +4,7 @@ export const A2A_LIST_PEERS_SHARED_CARD = {
   name: 'a2a_list_peers',
   command: 'bot a2a list',
   employeeTool: true,
+  readOnly: true,
   approval: null,
   display: {
     iconCategory: 'listFiles',
