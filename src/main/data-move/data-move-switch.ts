@@ -1,6 +1,6 @@
 // The switch: two renames. Until the second one the old pair is in force; from it on, the new one.
 // Every stop in between leaves a state the next start recognises by the marks and the journal.
-import { mkdir, open, readFile, rm, stat } from 'node:fs/promises'
+import { open, readFile, rm, stat } from 'node:fs/promises'
 import { join } from 'node:path'
 import {
   PELAGO_BEFORE_SUFFIX,
@@ -199,12 +199,4 @@ export async function continueSettingAside(
     }
   }
   return false
-}
-
-/** A mark for a company that starts new: there was nothing to move. */
-export async function markFreshPair(folders: readonly string[], since: string): Promise<void> {
-  for (const folder of folders) {
-    await mkdir(folder, { recursive: true, mode: 0o700 })
-    await writeMark(folder, { format: 1, origin: 'fresh', state: 'confirmed', since, move: '' })
-  }
 }

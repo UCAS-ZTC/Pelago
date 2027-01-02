@@ -1,19 +1,9 @@
 // A move that cannot go on is put off: the old folders stay in force and Pelago starts as always.
 
+import type { PelagoDataMovePutOffReason } from '../../shared/ztc-bots/pelago-data-move-contract'
+
 /** Each reason has a sentence of its own in the window and in Settings. */
-export type DataMovePutOffReason =
-  | 'later'
-  | 'pelago-running'
-  | 'terminals-running'
-  | 'no-space'
-  | 'target-exists'
-  | 'not-a-local-disk'
-  | 'folder-is-a-link'
-  | 'file-unreadable'
-  | 'keeps-changing'
-  | 'keys-do-not-open'
-  | 'copy-differs'
-  | 'failed'
+export type DataMovePutOffReason = PelagoDataMovePutOffReason
 
 export class DataMovePutOff extends Error {
   constructor(

@@ -66,6 +66,10 @@ class RootWalk {
   ) {}
 
   async walk(): Promise<void> {
+    if (!(await lstat(this.root.from).catch(() => null))) {
+      // Only one of the two folders was ever used. The other one begins empty.
+      return
+    }
     await this.folder('')
     for (const { path, names, links } of this.firstNames.values()) {
       if (links > names.length && !isSharedHistory(this.root.roles, path)) {

@@ -6,6 +6,7 @@ import {
   readlinkSync,
   rmSync,
   statSync,
+  utimesSync,
   writeFileSync
 } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -186,15 +187,23 @@ describe.each(['two', 'one'] as const)('a company in %s folder layout', (layout)
     await confirmMove(plan)
     expect(mark()).toMatchObject({ state: 'confirmed' })
 
-    const db = new Database(join(newData(company), 'pelago-org.sqlite'))
+    const path = join(newData(company), 'pelago-org.sqlite')
+    const finished = statSync(path)
+    const db = new Database(path)
     db.exec("DELETE FROM pelago_delegations WHERE delegation_id = 'open'")
     db.close()
+    // Work after the switch, for example of a start in the background, is no fault of the copy.
+    expect(await checkFirstStart(plan, opened)).toEqual({ good: true })
+    utimesSync(path, finished.atimeMs / 1000, finished.mtimeMs / 1000)
     expect(await checkFirstStart(plan, opened)).toMatchObject({ fault: 'database-differs' })
     rmSync(join(company.toHome, 'bots', 'wang'), { recursive: true })
     expect(await checkFirstStart(plan, opened)).toMatchObject({
       fault: 'employee-missing',
       detail: 'wang'
     })
+    writeFileSync(path, 'no longer a database')
+    rmSync(join(company.toHome, 'bots', 'lin'), { recursive: true })
+    expect(await checkFirstStart(plan, opened)).toMatchObject({ good: false })
   })
 })
 

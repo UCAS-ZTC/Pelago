@@ -12414,6 +12414,26 @@
       "action": "恢復",
       "busy": "正在恢復其他工作，請稍後再試。",
       "gone": "這項工作已無法恢復。"
+    },
+    "dataFolder": {
+      "title": "資料夾",
+      "waiting": "公司資料仍在舊資料夾中。",
+      "waitingNext": "Pelago 下次啟動時會再次詢問。",
+      "startNow": "重新啟動並遷移",
+      "moved": "{{date}} 遷移：{{employees}} 個員工與群組，{{chats}} 個對話，{{size}}。",
+      "newFolder": "使用中",
+      "oldFolder": "備份",
+      "details": "遷移報告",
+      "leftOut": "未遷移，會自動重新產生",
+      "toolKeys": "遷移前就已無法開啟的工具登入資訊：{{count}} 項",
+      "damagedDatabases": "遷移前已損壞，按原樣複製",
+      "unknownTables": "已複製，其中的路徑未變更",
+      "notCopied": "無法複製",
+      "linksNotMade": "未能建立的連結",
+      "separatedFiles": "原與其他資料夾共用、現已獨立的檔案",
+      "namesOldFolder": "員工檔案中仍寫有舊資料夾路徑",
+      "longPaths": "對部分程式過長的路徑",
+      "notText": "無法按文字讀取的設定檔"
     }
   },
   "crashReport": {
@@ -13239,6 +13259,85 @@
   "emulator": {
     "errors": {
       "noDeviceSpecified": "未指定模擬器裝置。請在「設定 → 行動裝置模擬器」中選擇預設裝置，或傳入裝置。"
+    }
+  },
+  "dataMove": {
+    "button": {
+      "start": "開始",
+      "later": "稍後",
+      "hold": "暫停",
+      "goOn": "繼續",
+      "endTerminals": "關閉終端機並繼續",
+      "takeOrca": "複製資料",
+      "startEmpty": "從空白開始",
+      "retry": "重試",
+      "open": "開啟 Pelago"
+    },
+    "time": {
+      "underOne": "不到 1 分鐘",
+      "minutes": "約 {{count}} 分鐘"
+    },
+    "count": {
+      "title": "正在統計公司資料",
+      "text": "此時還沒有任何變更。"
+    },
+    "offer": {
+      "title": "公司資料移至新資料夾",
+      "text": "Pelago 複製全部資料，核對無誤後改用新資料夾。舊資料夾保留作備份。"
+    },
+    "fact": {
+      "size": "大小",
+      "time": "用時",
+      "employees": "員工與群組",
+      "chats": "對話",
+      "missing": "缺少空間",
+      "file": "檔案"
+    },
+    "terminals": {
+      "title": "仍有終端機未關閉",
+      "text": "終端機裡的程式仍可能寫入舊資料夾，遷移前需要關閉。"
+    },
+    "orca": {
+      "title": "複製一份 {{program}} 的資料？",
+      "text": "這台電腦上有 {{program}} 程式的資料。無論如何選擇，原資料都不會變更。"
+    },
+    "step": {
+      "count": "統計檔案",
+      "copy": "複製檔案",
+      "databases": "核對記錄",
+      "compare": "與舊資料夾比對",
+      "switch": "切換到新資料夾",
+      "check": "檢查新資料夾",
+      "finish": "收尾"
+    },
+    "progress": {
+      "bytes": "{{done}} / {{total}}"
+    },
+    "working": {
+      "title": "正在遷移公司資料",
+      "held": "遷移已暫停"
+    },
+    "moved": {
+      "title": "公司資料遷移完成",
+      "text": "舊資料夾現在是備份。詳情見「設定」中的「儲存」。"
+    },
+    "putOff": {
+      "title": "遷移已延後",
+      "text": "資料沒有遺失，Pelago 繼續使用舊資料夾。"
+    },
+    "reason": {
+      "later": "你選擇了稍後遷移。",
+      "running": "這台電腦上仍有 Pelago 在執行，請先關閉。",
+      "terminals": "有終端機無法關閉。",
+      "space": "磁碟剩餘空間不足。",
+      "target": "新資料夾裡已有其他檔案，請為那個資料夾改名。",
+      "disk": "資料在網路磁碟機上，不在本機磁碟上。",
+      "link": "資料夾是指向別處的連結。",
+      "file": "有檔案無法讀寫，可能正被其他程式佔用。",
+      "changing": "有其他程式不斷寫入舊資料夾。",
+      "keys": "新資料夾無法開啟已儲存的密碼。",
+      "differs": "副本與原件不一致，請檢查磁碟。",
+      "failed": "遷移因故障中止。"
     }
   }
 }

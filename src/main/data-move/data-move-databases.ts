@@ -23,6 +23,8 @@ export type MovedDatabase = {
   keptRows: number
   /** Was damaged before the move: lies in the new folder exactly as in the old one. */
   damaged: boolean
+  /** Time of the finished copy. Another one later means that Pelago has worked with it. */
+  finishedMs: number
   unknownTables: string[]
 }
 
@@ -68,6 +70,9 @@ export async function moveDatabases(deps: DataMoveCopyDeps): Promise<MovedDataba
     if (basename(main.path) === 'agent-session-domain.db' && !moved[index].damaged) {
       keepConvertedMark(deps, main)
     }
+  }
+  for (const [index, main] of mains.entries()) {
+    moved[index].finishedMs = Math.floor((await lstat(stagedPathOf(deps.plan, main))).mtimeMs)
   }
   await deps.journal.flush()
   return moved
@@ -120,7 +125,8 @@ async function moveDatabase(
     rows: {},
     changedRows: 0,
     keptRows: 0,
-    unknownTables: []
+    unknownTables: [],
+    finishedMs: 0
   }
   if (main.size === 0) {
     return { ...empty, damaged: false }

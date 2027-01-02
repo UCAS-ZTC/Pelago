@@ -3,7 +3,7 @@ import { readdir, stat } from 'node:fs/promises'
 import { basename, join } from 'node:path'
 import Database from '../sqlite/sync-database'
 import { companyDatabaseFor } from './data-move-database-table'
-import { rowsPerTable } from './data-move-databases'
+import { rowsPerTable, type MovedDatabase } from './data-move-databases'
 import type { DataMovePlan } from './data-move-plan'
 import { readDataMoveReport } from './data-move-report'
 
@@ -26,12 +26,15 @@ export async function checkFirstStart(
   if (!report) {
     return { good: false, fault: 'no-report', detail: '' }
   }
-  const home = plan.roots[0].to
-  const present = new Set(await readdir(join(home, 'bots')).catch(() => []))
-  for (const employee of report.employees) {
-    if (!present.has(employee)) {
-      return { good: false, fault: 'employee-missing', detail: employee }
-    }
+  // A start in the background or a command can have worked in the new pair before this check. Then the
+  // numbers of the report are history, and only what cannot be opened is a fault.
+  const isUntouched = (
+    await Promise.all(report.databases.map((moved) => isAsFinished(plan, moved)))
+  ).every(Boolean)
+  const present = new Set(await readdir(join(plan.roots[0].to, 'bots')).catch(() => []))
+  const missing = report.employees.find((employee) => !present.has(employee))
+  if (missing !== undefined && (isUntouched || present.size === 0)) {
+    return { good: false, fault: 'employee-missing', detail: missing }
   }
   for (const moved of report.databases) {
     const path = join(plan.roots[moved.root].to, moved.path)
@@ -40,7 +43,7 @@ export async function checkFirstStart(
     }
     // A damaged one is the owner's old trouble, not a fault of the move.
     if (!moved.damaged && companyDatabaseFor(basename(path))) {
-      const fault = differs(path, moved.rows)
+      const fault = faultIn(path, moved.rows, isUntouched)
       if (fault) {
         return { good: false, fault: 'database-differs', detail: `${moved.path}: ${fault}` }
       }
@@ -51,19 +54,34 @@ export async function checkFirstStart(
     : { good: true }
 }
 
+async function isAsFinished(plan: DataMovePlan, moved: MovedDatabase): Promise<boolean> {
+  const path = join(plan.roots[moved.root].to, moved.path)
+  const [file, unsaved] = await Promise.all([
+    stat(path).catch(() => null),
+    stat(`${path}-wal`).catch(() => null)
+  ])
+  // A missing file is a fault of its own, not a sign of work.
+  return file === null || (Math.floor(file.mtimeMs) === moved.finishedMs && !unsaved?.size)
+}
+
 /** Read only: a start that fails must leave the new pair as the move made it. */
-function differs(path: string, rows: Record<string, number>): string | null {
+function faultIn(path: string, rows: Record<string, number>, isUntouched: boolean): string | null {
   if (Object.keys(rows).length === 0) {
     return null
   }
   let db: Database.Database | null = null
   try {
     db = new Database(path, { readonly: true, fileMustExist: true })
+    if (!isUntouched) {
+      const verdict = String(db.pragma('quick_check(1)', { simple: true }))
+      return verdict === 'ok' ? null : verdict
+    }
     const now = rowsPerTable(db)
-    const other = Object.keys(rows).find(
-      (table) => !table.startsWith('profile_state_document_parts') && now[table] !== rows[table]
+    return (
+      Object.keys(rows).find(
+        (table) => !table.startsWith('profile_state_document_parts') && now[table] !== rows[table]
+      ) ?? null
     )
-    return other ?? null
   } catch (error) {
     return error instanceof Error ? error.message : String(error)
   } finally {

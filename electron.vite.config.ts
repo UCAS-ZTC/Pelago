@@ -307,6 +307,7 @@ export const electronViteConfig: UserConfig = {
           index: resolve('src/renderer/index.html'),
           popout: resolve('src/renderer/popout.html'),
           space: resolve('src/renderer/space.html'),
+          dataMove: resolve('src/renderer/data-move.html'),
           web: resolve('src/renderer/web-index.html')
         }
       }

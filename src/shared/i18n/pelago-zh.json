@@ -12414,6 +12414,26 @@
       "action": "恢复",
       "busy": "正在恢复其他工作，请稍后再试。",
       "gone": "这项工作已无法恢复。"
+    },
+    "dataFolder": {
+      "title": "数据文件夹",
+      "waiting": "公司数据仍在旧文件夹中。",
+      "waitingNext": "Pelago 下次启动时会再次询问。",
+      "startNow": "重启并迁移",
+      "moved": "{{date}} 迁移：{{employees}} 个员工和群组，{{chats}} 个对话，{{size}}。",
+      "newFolder": "使用中",
+      "oldFolder": "备份",
+      "details": "迁移报告",
+      "leftOut": "未迁移，会自动重新生成",
+      "toolKeys": "迁移前就已无法打开的工具登录信息：{{count}} 项",
+      "damagedDatabases": "迁移前已损坏，按原样复制",
+      "unknownTables": "已复制，其中的路径未改动",
+      "notCopied": "无法复制",
+      "linksNotMade": "未能建立的链接",
+      "separatedFiles": "原与其他文件夹共用、现已独立的文件",
+      "namesOldFolder": "员工文件中仍写有旧文件夹路径",
+      "longPaths": "对部分程序过长的路径",
+      "notText": "无法按文本读取的设置文件"
     }
   },
   "crashReport": {
@@ -13239,6 +13259,85 @@
   "emulator": {
     "errors": {
       "noDeviceSpecified": "未指定模拟器设备。请在「设置 → 移动设备模拟器」中选择默认设备，或传入设备"
+    }
+  },
+  "dataMove": {
+    "button": {
+      "start": "开始",
+      "later": "稍后",
+      "hold": "暂停",
+      "goOn": "继续",
+      "endTerminals": "关闭终端并继续",
+      "takeOrca": "复制数据",
+      "startEmpty": "从空白开始",
+      "retry": "重试",
+      "open": "打开 Pelago"
+    },
+    "time": {
+      "underOne": "不到 1 分钟",
+      "minutes": "约 {{count}} 分钟"
+    },
+    "count": {
+      "title": "正在统计公司数据",
+      "text": "此时还没有任何改动。"
+    },
+    "offer": {
+      "title": "公司数据迁移到新文件夹",
+      "text": "Pelago 复制全部数据，核对无误后改用新文件夹。旧文件夹保留作备份。"
+    },
+    "fact": {
+      "size": "大小",
+      "time": "用时",
+      "employees": "员工和群组",
+      "chats": "对话",
+      "missing": "缺少空间",
+      "file": "文件"
+    },
+    "terminals": {
+      "title": "仍有终端未关闭",
+      "text": "终端里的程序仍可能写入旧文件夹，迁移前需要关闭。"
+    },
+    "orca": {
+      "title": "复制一份 {{program}} 的数据？",
+      "text": "这台电脑上有 {{program}} 程序的数据。无论如何选择，原数据都不会改动。"
+    },
+    "step": {
+      "count": "统计文件",
+      "copy": "复制文件",
+      "databases": "核对记录",
+      "compare": "与旧文件夹对比",
+      "switch": "切换到新文件夹",
+      "check": "检查新文件夹",
+      "finish": "收尾"
+    },
+    "progress": {
+      "bytes": "{{done}} / {{total}}"
+    },
+    "working": {
+      "title": "正在迁移公司数据",
+      "held": "迁移已暂停"
+    },
+    "moved": {
+      "title": "公司数据迁移完成",
+      "text": "旧文件夹现在是备份。详情见“设置”中的“存储”。"
+    },
+    "putOff": {
+      "title": "迁移已推迟",
+      "text": "数据没有丢失，Pelago 继续使用旧文件夹。"
+    },
+    "reason": {
+      "later": "你选择了稍后迁移。",
+      "running": "这台电脑上仍有 Pelago 在运行，请先关闭。",
+      "terminals": "有终端无法关闭。",
+      "space": "磁盘剩余空间不足。",
+      "target": "新文件夹里已有其他文件，请给那个文件夹改名。",
+      "disk": "数据在网络驱动器上，不在本机磁盘上。",
+      "link": "数据文件夹是指向别处的链接。",
+      "file": "有文件无法读写，可能正被其他程序占用。",
+      "changing": "有其他程序不断写入旧文件夹。",
+      "keys": "新文件夹无法打开已保存的密码。",
+      "differs": "副本与原件不一致，请检查磁盘。",
+      "failed": "迁移因故障中止。"
     }
   }
 }

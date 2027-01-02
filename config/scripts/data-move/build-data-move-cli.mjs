@@ -15,9 +15,9 @@ const BANNER = [
   'const __dirname = __dirOf(__filename);'
 ].join(' ')
 
-export async function buildDataMoveCli(outfile) {
+export async function buildDataMoveCli(outfile, entry = 'data-move-cli.ts') {
   await build({
-    entryPoints: [join(ROOT, 'src/main/data-move/data-move-cli.ts')],
+    entryPoints: [join(ROOT, 'src/main/data-move', entry)],
     outfile,
     bundle: true,
     platform: 'node',
