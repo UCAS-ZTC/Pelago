@@ -81,7 +81,7 @@ export const PELAGO_DIRECT_TOOLS: readonly ModelFabricIrTool[] = [
         path: {
           type: 'string',
           description:
-            'Optional relative subdirectory (default "."), or absolute path inside an authorized read-only project or owner-named folder.'
+            'Optional relative subdirectory or file (default "."), or absolute path inside an authorized read-only project or owner-named folder.'
         },
         glob: { type: 'string', description: 'Optional file glob filter (e.g. "*.ts").' },
         case_sensitive: { type: 'boolean', description: 'Match case strictly (default false).' },
