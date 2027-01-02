@@ -7,6 +7,7 @@ import type { AcpStructuredConnection } from '../process/acp-structured-connecti
 import type { AcpStructuredLane } from '../journal/acp-structured-lane'
 import type { AgentJournalAnsweredTurnIdentity } from '../../../shared/agent-session/journal/agent-session-journal-types'
 import type { ContentBlock } from '../generated/acp-protocol.generated'
+import type { AcpInputHold } from './acp-input-hold'
 import type { AcpRefusalContinuationController } from './acp-refusal-continuation'
 import type { AcpEmptyAnswerController } from './acp-empty-answer-continuation'
 
@@ -15,7 +16,8 @@ export type AcpDispatchSettlement = { clientMessageId: string } & (
       providerIdentity: AgentJournalItemIdentity
       answeredInTurn?: AgentJournalAnsweredTurnIdentity
     }
-  | ({ state: 'rejected' } & AgentJournalDispatchRejection)
+  /** `unrun`: it never ran, so a message from the queue goes back there and is sent again. */
+  | ({ state: 'rejected'; unrun?: true } & AgentJournalDispatchRejection)
   | { state: 'unknown'; reason: string }
 )
 
@@ -29,7 +31,7 @@ export type AcpTurnSend = {
 export type AcpSteerMode = 'mail' | 'steer' | 'cancel'
 
 export type AcpStructuredTurnsDeps = {
-  connection: Pick<AcpStructuredConnection, 'prompt' | 'cancel' | 'requestExtension'>
+  connection: Pick<AcpStructuredConnection, 'prompt' | 'cancel' | 'requestExtension' | 'retireSharedServer'>
   steeringSessionId?: string
   withdrawRequests: () => void
   lane: AcpStructuredLane
@@ -49,6 +51,11 @@ export type AcpStructuredTurnsDeps = {
   refusalContinuation?: AcpRefusalContinuationController
   /** Detects empty normal completions, nudges once when enabled, and otherwise fails visibly. */
   emptyAnswer?: AcpEmptyAnswerController
+  /** Present for an agent that refuses another prompt while one of its requests is open. */
+  inputHold?: AcpInputHold
+  onInputFree?: () => void
+  keepUnread?: (unread: { clientMessageIds: string[]; refused: string | null }) => Promise<void>
+  onKeepUnreadFailed?: (error: unknown) => void
   /** True while interactive prompts or host reviews are open on this session. */
   hasPendingPrompts?: () => boolean
 }

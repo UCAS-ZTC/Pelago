@@ -12355,6 +12355,7 @@
         "runDone": "工作流程已完成：{{title}}",
         "file": "{{who}} 交付文件",
         "handedOnSome": "{{who}} 分派 {{count}} 项任务",
+        "instructedWaits": "{{who}} 补充要求（已排队）",
         "instructed": "{{who}} 补充要求"
       },
       "outcome": {
@@ -12378,6 +12379,7 @@
         "send": "发送",
         "hint": "发送给 {{name}}。",
         "sentNow": "已发送，{{name}} 正在处理。",
+        "queued": "已排队，当前步骤的审批有结果后，{{name}} 就会收到。",
         "sentNext": "已发送，{{name}} 完成当前步骤后处理。",
         "handedIn": "{{name}} 已提交结果，请用“退回修改”说明需要更改的内容。",
         "ended": "未发送：这个事项已结束。",

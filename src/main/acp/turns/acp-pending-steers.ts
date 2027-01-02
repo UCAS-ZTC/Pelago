@@ -46,6 +46,8 @@ export class AcpPendingSteers {
       /** Remaining ms to defer a promptRequired cancel while the active turn still has live work. */
       liveWorkWaitMs?: () => number
       onSettled: () => void
+      /** The agent takes no prompt now: what waits here goes back, where it outlives the app. */
+      holdsInput?: () => boolean
     }
   ) {}
 
@@ -70,6 +72,12 @@ export class AcpPendingSteers {
   }
 
   advance(): void {
+    if (this.turns.holdsInput?.()) {
+      for (const { send } of this.queue.splice(0)) {
+        this.giveBack(send.clientMessageId)
+      }
+      return
+    }
     const next = this.queue[0]
     if (!next || this.inFlight || this.ended) {
       return
@@ -112,11 +120,17 @@ export class AcpPendingSteers {
     }
   }
 
-  reject(clientMessageId: string, fact: SubmissionRejectionFact): void {
+  /** It did not run and nobody refused it for good: back to the queue it came from, to be sent again. */
+  giveBack(clientMessageId: string): void {
+    this.reject(clientMessageId, agentSessionFailureFact('notDelivered'), true)
+  }
+
+  reject(clientMessageId: string, fact: SubmissionRejectionFact, unrun = false): void {
     if (this.unsettled.delete(clientMessageId)) {
       this.deps.settle({
         clientMessageId,
         state: 'rejected',
+        ...(unrun ? { unrun: true as const } : {}),
         ...agentSessionFailureWords(fact, { surface: 'rejection', agentName: this.deps.agentName })
       })
     }

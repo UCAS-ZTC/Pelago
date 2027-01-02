@@ -2,13 +2,18 @@
 // it between two orders came from the first of them. A message that joined a turn under way, or that was sent as more
 // instructions for an order, belongs to that order and is none of its own. Nothing is said when the chat cannot tell.
 import { createHash } from 'node:crypto'
-import type { AgentJournalRenderItem } from '../../../shared/agent-session/journal/agent-session-journal-types'
+import type {
+  AgentJournalMessageItem,
+  AgentJournalRenderItem
+} from '../../../shared/agent-session/journal/agent-session-journal-types'
+import { parseAgentJournalItemKey } from '../../../shared/agent-session/journal/agent-session-journal-item-key'
 import {
   AGENT_SESSION_RESTART_CONTINUATION_MESSAGE,
   AGENT_SESSION_RESTART_WORK_CONTINUATION_MESSAGE
 } from '../../../shared/agent-session/lifecycle/stopping/agent-session-restart-continuation'
 import { RUN_RESULT_NOTE_START, withoutHostNotes } from '../../../shared/ztc-bots/pelago-host-notes'
 import { isBotGroupMemberSession } from '../../../shared/bots/bot-group'
+import { unsettledQueuedMessages } from '../../native-chat/agent-session-wire/delivery/structured-agent-session-queued-stop'
 import { getStructuredAgentSessionHost } from '../../native-chat/agent-session-wire/host/structured-agent-session-registry'
 
 export type ChatSpan = { from: number; until: number }
@@ -23,11 +28,18 @@ export type ChatOrder = {
   added: OwnerWords[]
 }
 
-export type OwnerWords = { id: string; text: string; at: number }
+export type OwnerWords = {
+  id: string
+  text: string
+  at: number
+  /** In the queue of the chat: the employee has not got it yet. */
+  isWaiting?: true
+}
 
 /** Later than any record; a number, because the database has no infinity. */
 export const OPEN_END = Number.MAX_SAFE_INTEGER
 const MAX_ADDED = 30
+const MAX_WAITED = 100
 
 const hex16 = (text: string): string => createHash('sha256').update(text).digest('hex').slice(0, 16)
 const ADDED_TAG = hex16('pelago:matter-instructions')
@@ -47,13 +59,14 @@ const isWrittenByHost = (preview: string): boolean =>
     (message) => message.slice(0, 80) === preview.replace(/^Orca restarted/, 'Pelago restarted').slice(0, 80)
   )
 
+const textOfBody = ({ blocks }: Pick<AgentJournalMessageItem, 'blocks'>): string =>
+  blocks
+    .flatMap((block) => (block.type === 'text' ? [block.text] : []))
+    .join('\n')
+    .trim()
+
 const textOf = (item: AgentJournalRenderItem | null): string =>
-  item?.body.kind === 'message'
-    ? item.body.blocks
-        .flatMap((block) => (block.type === 'text' ? [block.text] : []))
-        .join('\n')
-        .trim()
-    : ''
+  item?.body.kind === 'message' ? textOfBody(item.body) : ''
 
 /** The prompt of a schedule's run, or what Pelago adds to it: it ends the order before it and is none itself. */
 const isOfRun = (item: AgentJournalRenderItem | null): boolean =>
@@ -70,13 +83,15 @@ class OwnerMessages {
   private constructor(
     readonly sessionId: string,
     private readonly entries: readonly { itemId: string; preview: string; turnKey?: string }[],
-    private readonly read: (itemId: string) => Promise<AgentJournalRenderItem | null>
+    private readonly read: (itemId: string) => Promise<AgentJournalRenderItem | null>,
+    /** The id a message waited under before it was handed over, which says what it was added to. */
+    waitedAs: ReadonlyMap<string, string>
   ) {
     const byId = new Map(entries.map((entry, index) => [entry.itemId, index]))
     const byHash = new Map(entries.map((entry, index) => [hex16(entry.itemId), index]))
     this.orders = []
     entries.forEach(({ itemId, turnKey }, index) => {
-      const [, order, tag] = ADDED_ID.exec(itemId) ?? []
+      const [, order, tag] = ADDED_ID.exec(waitedAs.get(itemId) ?? itemId) ?? []
       const before = tag === ADDED_TAG ? byHash.get(order!) : turnKey === undefined ? undefined : byId.get(turnKey)
       this.orders.push(before !== undefined && before < index ? this.orders[before]! : index)
     })
@@ -96,7 +111,17 @@ class OwnerMessages {
       host.journalReads(sessionId)
     ])
     const own = entries.filter(({ preview }) => !isWrittenByHost(preview))
-    return new OwnerMessages(sessionId, own, (itemId) => reads.item(itemId))
+    const waitedAs = new Map<string, string>()
+    await Promise.all(
+      own.slice(-MAX_WAITED).map(async ({ itemId }) => {
+        const identity = parseAgentJournalItemKey(itemId)
+        const send = identity?.provider === 'orca' ? await reads.submission(identity.clientMessageId) : undefined
+        if (send?.queuedMessageId) {
+          waitedAs.set(itemId, send.queuedMessageId)
+        }
+      })
+    )
+    return new OwnerMessages(sessionId, own, (itemId) => reads.item(itemId), waitedAs)
   }
 
   private itemAt(index: number): Promise<AgentJournalRenderItem | null> {
@@ -176,6 +201,24 @@ export const readChatOrderAt = async (sessionId: string, at: number): Promise<Ch
 
 export const readChatOrder = async (sessionId: string, messageId: string): Promise<ChatOrder | null> =>
   (await OwnerMessages.open(sessionId))?.order(messageId) ?? null
+
+/** What the owner added and the employee has not got yet; with `orderId` only what was added to that order. */
+export async function readWaitingWords(sessionId: string, orderId?: string): Promise<OwnerWords[]> {
+  const host = getStructuredAgentSessionHost()
+  if (!host?.deps.store.getConversation(sessionId)) {
+    return []
+  }
+  const cards = await unsettledQueuedMessages((await host.conversation(sessionId)).journal)
+  return cards.flatMap(({ messageId, state, body }) => {
+    const [, order, tag] = ADDED_ID.exec(messageId) ?? []
+    const text = withoutHostNotes(textOfBody(body))
+    const isOfOrder = orderId === undefined || (tag === ADDED_TAG && order === hex16(orderId))
+    const isOwners = !body.from && body.origin === undefined && !body.memorySource && !body.automationRun && body.typedBy?.by !== 'agent'
+    return state === 'waiting' && isOfOrder && isOwners && text !== '' && !isWrittenByHost(text)
+      ? [{ id: messageId, text, at: Number(/^\d{13}/.exec(messageId)?.[0] ?? Date.now()), isWaiting: true as const }]
+      : []
+  })
+}
 
 /** What the owner wrote in the chat of a task, which is about nothing else: all of it adds to that task. */
 export const readOwnerWords = async (sessionId: string): Promise<OwnerWords[]> =>

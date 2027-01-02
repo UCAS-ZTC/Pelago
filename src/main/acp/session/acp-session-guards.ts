@@ -11,6 +11,7 @@ import { AcpStructuredPrompts } from '../requests/acp-structured-prompts'
 import { acpNoModelSelected } from '../turns/acp-model-command'
 import { createAcpEmptyAnswerGuard } from '../turns/acp-empty-answer-continuation'
 import { createAcpRefusalContinuation } from '../turns/acp-refusal-continuation'
+import { AcpInputHold } from '../turns/acp-input-hold'
 import { AcpStructuredTurns } from '../turns/acp-structured-turns'
 import type { AcpStructuredTurnsDeps } from '../turns/acp-turn-dispatch-contract'
 import {
@@ -73,6 +74,7 @@ export async function createAcpSessionGuards(input: {
   if (lookAroundGuard) {
     await lookAroundGuard.preloadScope(signal)
   }
+  const inputHold = spec.dialect.refusesPromptWhileAsking ? new AcpInputHold() : undefined
   const prompts = new AcpStructuredPrompts(
     () => slot.lane,
     () => {
@@ -91,7 +93,8 @@ export async function createAcpSessionGuards(input: {
             }
           ),
     refusalContinuation,
-    emptyAnswerGuard
+    emptyAnswerGuard,
+    inputHold
   )
   return {
     lookAroundGuard,
@@ -106,11 +109,15 @@ export async function createAcpSessionGuards(input: {
         )
       }
       connection.subscribe((event: AcpSessionEvent) =>
+        inputHold?.observe(event, slot.reattaching || slot.lane === null)
+      )
+      connection.subscribe((event: AcpSessionEvent) =>
         emptyAnswerGuard.observeEvent(event, slot.reattaching || slot.lane === null)
       )
     },
     dispose: () => {
       lookAroundGuard?.dispose()
+      inputHold?.dispose()
     }
   }
 }
@@ -129,10 +136,11 @@ export function createAcpHandshakeTurns(input: {
   now: () => number
   onSettled: AcpStructuredTurnsDeps['settle']
   onSessionLost: AcpStructuredTurnsDeps['sessionLost']
-  stopGraceMs?: number
+  deps: Pick<AcpStructuredSessionAdapterDeps, 'stopGraceMs' | 'onInputFree' | 'onWordsUnread' | 'logger'>
+  sessionId: string
   onCancelTimeout?: AcpStructuredTurnsDeps['onCancelTimeout']
 }): AcpStructuredTurns {
-  const { spec, initialized, prompts, options } = input
+  const { spec, initialized, prompts, options, deps, sessionId } = input
   return new AcpStructuredTurns({
     steeringSessionId: spec.dialect.sessionSteering?.(initialized)
       ? input.startedSessionId
@@ -148,8 +156,22 @@ export function createAcpHandshakeTurns(input: {
     sessionLost: input.onSessionLost,
     keepSessionAfterLoss: (error) =>
       !input.resumed && spec.dialect.sessionLossNeedsResume?.(error) === true,
-    cancelGraceMs: input.stopGraceMs,
+    cancelGraceMs: deps.stopGraceMs,
     onCancelTimeout: input.onCancelTimeout,
+    inputHold: prompts.inputHold,
+    onInputFree: () => deps.onInputFree?.(sessionId),
+    keepUnread: async (unread) => {
+      if (!deps.onWordsUnread) {
+        throw new Error('nobody keeps the messages the agent did not read')
+      }
+      await deps.onWordsUnread({ sessionId, ...unread })
+    },
+    onKeepUnreadFailed: (error) =>
+      deps.logger?.warn('messages the agent did not read could not be kept', {
+        scope: 'acp-stalled-turn',
+        sessionId,
+        error
+      }),
     modelRefusal: (error) => acpNoModelSelected(spec.dialect, options, error),
     refusalContinuation: prompts.refusalContinuation,
     emptyAnswer: prompts.emptyAnswerGuard,

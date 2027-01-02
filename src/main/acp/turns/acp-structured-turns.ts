@@ -7,6 +7,7 @@ import type {
 import type { PromptResponse } from '../generated/acp-protocol.generated'
 import { acpPromptTurnId, type AcpPromptOpening } from '../timeline/acp-prompt-turns'
 import { ACP_PROMPT_REQUIRED_GRACE_MS, AcpPendingSteers } from './acp-pending-steers'
+import { AcpStalledTurn } from './acp-stalled-turn'
 import { AcpSteerCancel } from './acp-steer-cancel'
 import { AcpTurnFlight } from './acp-structured-turn-flight'
 import {
@@ -25,6 +26,7 @@ export class AcpStructuredTurns {
   readonly steerCancel: AcpSteerCancel<Send>
   private readonly steers: AcpPendingSteers
   private readonly flight: AcpTurnFlight
+  private readonly stalled: AcpStalledTurn | null
   /** Mail and a person's Steer join a running prompt via steering extension or concurrent prompt instead of cancelling. */
   readonly steersMail: boolean
   private readonly idleWaiters = new AcpTurnIdleWaiters()
@@ -55,12 +57,23 @@ export class AcpStructuredTurns {
               ACP_PROMPT_REQUIRED_GRACE_MS
             )
           : 0,
-      onSettled: () => this.notifyIdle()
+      onSettled: () => this.notifyIdle(),
+      holdsInput: () => this.holdsInput
     })
+    this.stalled = deps.inputHold
+      ? new AcpStalledTurn({
+          deps,
+          steerCancel: this.steerCancel,
+          giveBack: (id) => this.steers.giveBack(id),
+          isOver: () => this.ended || this.stopped,
+          flight: () => this.flight
+        })
+      : null
     this.flight = new AcpTurnFlight({
       deps,
       sink: this.steers,
       steerCancel: this.steerCancel,
+      stalled: this.stalled,
       isEnded: () => this.ended,
       isStopped: () => this.stopAt !== null,
       isPreparingSteers: () => this.preparingSteers > 0,
@@ -73,6 +86,13 @@ export class AcpStructuredTurns {
       },
       advanceSteers: () => this.steers.advance(),
       notifyIdle: () => this.notifyIdle()
+    })
+    deps.inputHold?.bind({
+      endsWithNo: (sessionId) =>
+        this.flight.active !== null && sessionId === deps.lane.translator.providerSessionId,
+      onNo: () => this.stalled?.answeredNo(),
+      onUpdate: (update) => this.stalled?.observe(update),
+      onFree: () => deps.onInputFree?.()
     })
     if (deps.steeringSessionId !== undefined) {
       deps.lane.onTurnOpened(() => {
@@ -110,6 +130,15 @@ export class AcpStructuredTurns {
     )
   }
 
+  /** The agent would refuse another prompt now, or never read it: whoever has one keeps it. */
+  get holdsInput(): boolean {
+    const { inputHold } = this.deps
+    return (
+      inputHold !== undefined &&
+      (inputHold.held || this.stalled?.isEnding === true || this.steerCancel.is('recycling'))
+    )
+  }
+
   get heldSends(): ReadonlySet<string> {
     return this.steers.unsettled
   }
@@ -141,6 +170,7 @@ export class AcpStructuredTurns {
       }
     }
     this.withdrawals += 1
+    this.stalled?.clear()
     this.steerCancel.clear()
     const withdrawn = this.steers.stop()
     this.notifyIdle()
@@ -187,6 +217,10 @@ export class AcpStructuredTurns {
       return
     }
     this.steers.unsettled.add(send.clientMessageId)
+    if (this.holdsInput) {
+      this.steers.giveBack(send.clientMessageId)
+      return
+    }
     if (!this.running && !this.steers.held && !this.steerCancel.is('recycling')) {
       this.flight.start(send)
       return
@@ -212,6 +246,7 @@ export class AcpStructuredTurns {
   /** Teardown rejects held steers; unconfirmed in-flight sends remain unknown. */
   end(reason: string, cause?: Error): void {
     this.ended = true
+    this.stalled?.clear()
     this.deps.refusalContinuation?.clearTurn()
     this.flight.cancelPromoted = null
     this.steers.end(reason, this.steerCancel.end())

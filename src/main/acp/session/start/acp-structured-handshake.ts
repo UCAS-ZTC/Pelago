@@ -296,7 +296,8 @@ export async function initializeAcpStructuredSession(
     now,
     onSettled,
     onSessionLost: input.onSessionLost,
-    stopGraceMs: deps.stopGraceMs,
+    deps,
+    sessionId: child.sessionId,
     onCancelTimeout: input.onCancelTimeout
   })
   if (deferredPermission !== undefined) {

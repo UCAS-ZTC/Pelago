@@ -22,6 +22,22 @@ export type AcpTurnSettlementSink = {
   accept: (clientMessageId: string) => void
   reject: (clientMessageId: string, fact: SubmissionRejectionFact) => void
   unknown: (clientMessageId: string, reason: string) => void
+  giveBack: (clientMessageId: string) => void
+}
+
+/** Refused only because a request of the running prompt is open: that is the end of nothing, and it is sent again. */
+function gaveBackPromptWhileAsking(
+  deps: Pick<AcpStructuredTurnsDeps, 'dialect' | 'inputHold'>,
+  sink: Pick<AcpTurnSettlementSink, 'giveBack'>,
+  clientMessageId: string,
+  error: AcpAgentError
+): boolean {
+  if (!deps.inputHold || deps.dialect?.refusesPromptWhileAsking?.(error) !== true) {
+    return false
+  }
+  deps.inputHold.refusedPrompt()
+  sink.giveBack(clientMessageId)
+  return true
 }
 
 export function openAcpPromptTurn(
@@ -125,11 +141,14 @@ export async function runAcpCompactTurn(
 }
 
 export function rejectAcpPreOpenSend(
-  deps: Pick<AcpStructuredTurnsDeps, 'dialect' | 'lane' | 'modelRefusal'>,
-  sink: Pick<AcpTurnSettlementSink, 'reject'>,
+  deps: Pick<AcpStructuredTurnsDeps, 'dialect' | 'inputHold' | 'lane' | 'modelRefusal'>,
+  sink: Pick<AcpTurnSettlementSink, 'giveBack' | 'reject'>,
   clientMessageId: string,
   error: AcpAgentError
 ): void {
+  if (gaveBackPromptWhileAsking(deps, sink, clientMessageId, error)) {
+    return
+  }
   const detail = acpPromptErrorDetail(deps.dialect ?? GENERIC_ACP_DIALECT, error)
   const signedOut = deps.lane.translator.authenticationRequired(error)
   const noModel = deps.modelRefusal?.(error)
@@ -137,15 +156,17 @@ export function rejectAcpPreOpenSend(
 }
 
 export function settleAcpActiveAgentFailure(
-  deps: Pick<AcpStructuredTurnsDeps, 'lane' | 'modelRefusal' | 'now'>,
-  sink: Pick<AcpTurnSettlementSink, 'accept' | 'reject'>,
+  deps: Pick<AcpStructuredTurnsDeps, 'dialect' | 'inputHold' | 'lane' | 'modelRefusal' | 'now'>,
+  sink: Pick<AcpTurnSettlementSink, 'accept' | 'giveBack' | 'reject'>,
   send: AcpTurnSend,
   error: AcpAgentError
 ): Error | undefined {
   const { lane } = deps
   const settled = settleAcpAgentPromptError(deps, send.clientMessageId, error)
   if ('rejection' in settled) {
-    sink.reject(send.clientMessageId, settled.rejection)
+    if (!gaveBackPromptWhileAsking(deps, sink, send.clientMessageId, error)) {
+      sink.reject(send.clientMessageId, settled.rejection)
+    }
   } else {
     lane.apply(settled.events)
     if (send.adopted) {
@@ -165,7 +186,7 @@ export function settleAcpUnexpectedError(
 }
 
 export function settleAcpEndedTurns(
-  deps: Pick<AcpStructuredTurnsDeps, 'dialect' | 'lane' | 'modelRefusal' | 'now'>,
+  deps: Pick<AcpStructuredTurnsDeps, 'dialect' | 'inputHold' | 'lane' | 'modelRefusal' | 'now'>,
   sink: AcpTurnSettlementSink,
   inFlight: { active: AcpInFlightTurn | null; steering: AcpInFlightTurn | null },
   reason: string,

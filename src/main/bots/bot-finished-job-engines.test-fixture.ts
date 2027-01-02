@@ -23,7 +23,7 @@ import type { AgentSessionRecordStore } from '../runtime/agent-session/records/a
 const ENGINE = join(__dirname, '__fixtures__', 'stand-in-engine.mjs')
 export type EngineNote = { event: string; pid: number; cwd: string; id?: string; text?: string; role?: string; service?: string }
 
-/** What answers the questions of Codex about its commands; without it nobody is asked. Set before the company opens. */
+/** What answers the questions of the engines about their commands; without it nobody is asked. Set before the company opens. */
 export const standInRules: { current: EmployeeActionDesk | null } = { current: null }
 
 export function openStandInEngines({
@@ -80,7 +80,10 @@ export function openStandInEngines({
     readLaunch: (identity) => acpLaunch(identity.sessionId),
     connect: createAcpAgentConnection,
     readProcessStartTime: async () => 1,
+    ...(standInRules.current ? { employeeActions: standInRules.current } : {}),
     onDispatchSettledLate: (settlement) => host().settleLateDispatch(settlement),
+    onInputFree: (sessionId) => host().wakeQueuedMessages(sessionId),
+    onWordsUnread: (unread) => host().keepUnreadWords(unread),
     onEvent: (event) => host().handleAdapterEvent(event)
   })
   const codex = new CodexStructuredSessionAdapter({

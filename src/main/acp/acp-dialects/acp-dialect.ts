@@ -224,6 +224,9 @@ export type AcpDialect = {
   /** A second `session/prompt` sent while one runs steers it in place without `session/cancel`;
    *  requires the agent to reply to the active prompt before emitting the steered prompt's updates. */
   promptSteers?: true
+  /** Whether the agent refused a prompt only because a request of the running one is still open. An agent that has
+   *  this takes no prompt then; the message waits and goes as soon as the request is answered. */
+  refusesPromptWhileAsking?(error: AcpAgentError): boolean
   /** After a refused permission ends a prompt silently with `end_turn`, send an internal
    *  continuation prompt in the same Pelago turn so the agent can proceed or report status. */
   continueAfterRefusal?: true

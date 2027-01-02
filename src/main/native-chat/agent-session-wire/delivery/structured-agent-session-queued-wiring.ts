@@ -19,6 +19,7 @@ import {
   republish,
   updateQueuedStructuredAgentMessage
 } from './structured-agent-session-queued-edit'
+import { createStructuredYesWatch, structuredInputWaits } from './structured-agent-session-input-waits'
 import { moveQueuedStructuredAgentMessage } from './structured-agent-session-queued-move'
 import {
   providerRelayMayKeepChat,
@@ -57,7 +58,12 @@ export function wireStructuredAgentSessionQueuedMessages(
       const stopping = await ctx.readStopping(sessionId)
       const child = sessions.get(sessionId)?.child
       const record = ctx.deps.store.getRecord(sessionId)
+      const waits = structuredInputWaits(ctx.deps.adapter, sessionId)
+      if (waits.turnWaitsForYes) {
+        watchForYes(sessionId)
+      }
       return {
+        ...waits,
         authority: captureHostStructuredAgentSessionWork(
           { store: ctx.deps.store, sessions },
           sessionId,
@@ -104,7 +110,9 @@ export function wireStructuredAgentSessionQueuedMessages(
   const republishing = new Set<string>()
   /** Publish the queue again and look for work: what it can hand over may have changed with no write. */
   const refresh = (sessionId: string) => {
-    if (sessions.get(sessionId)?.journal && !republishing.has(sessionId)) {
+    const waiting = sessions.get(sessionId)?.journal.queuedMessages.waitingCount()
+    // An empty queue has nothing to show or to hand over.
+    if (sessions.get(sessionId)?.journal && waiting !== 0 && !republishing.has(sessionId)) {
       republishing.add(sessionId)
       void context()
         .serialize(sessionId, async () => {
@@ -119,6 +127,7 @@ export function wireStructuredAgentSessionQueuedMessages(
     }
     drain.schedule(sessionId)
   }
+  const watchForYes = createStructuredYesWatch(refresh)
   return {
     drain,
     refresh,

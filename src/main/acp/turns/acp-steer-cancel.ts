@@ -53,6 +53,18 @@ export class AcpSteerCancel<TSend> {
     }
   }
 
+  /** The agent is past its run and answers nothing any more: a new process takes the next message. */
+  recycle(settleTurn: () => void): void {
+    const { onCancelTimeout, agentName } = this.deps
+    if (!onCancelTimeout || this.state !== 'idle') {
+      settleTurn()
+      return
+    }
+    this.state = 'recycling'
+    settleTurn()
+    onCancelTimeout(`${agentName} did not go on after a refused request`)
+  }
+
   end(): boolean {
     const recycled = this.state === 'recycling'
     this.clear(this.active ?? undefined, true)

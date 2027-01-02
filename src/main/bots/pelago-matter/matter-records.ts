@@ -14,7 +14,7 @@ import { enrichDelegationsWithLiveProgress } from '../pelago-org/pelago-delegati
 import { isSharedEmployeeChat } from '../pelago-org/pelago-matter-chat-stop'
 import { expandSessionLineageIds, sessionAddresses } from '../pelago-org/pelago-session-open-work'
 import { readChatsToResume } from '../pelago-org/pelago-tasks-to-resume'
-import { OPEN_END, readOwnerWords, type OwnerWords } from './matter-chat-order'
+import { OPEN_END, readOwnerWords, readWaitingWords, type OwnerWords } from './matter-chat-order'
 import {
   automationRunEnd,
   automationRunStart,
@@ -184,10 +184,13 @@ function ownChats(root: MatterRoot): MatterChat[] {
 
 async function addedTo(runtime: OrcaRuntimeService, root: MatterRoot): Promise<OwnerWords[]> {
   if (root.kind === 'chat') {
-    return root.order.added
+    const { sessionId, messageId, added } = root.order
+    return [...added, ...(await readWaitingWords(sessionId, messageId))]
   }
   const chat = root.kind === 'task' ? root.task.assigneeSessionId : null
-  return chat && !isSharedEmployeeChat(runtime, chat) ? readOwnerWords(chat) : []
+  return chat && !isSharedEmployeeChat(runtime, chat)
+    ? [...(await readOwnerWords(chat)), ...(await readWaitingWords(chat))]
+    : []
 }
 
 export async function readMatterRecords(

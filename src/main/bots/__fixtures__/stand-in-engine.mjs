@@ -91,12 +91,14 @@ if (role === 'writer') {
   const hasNoQuota = () => existsSync(join(folder, `no-quota-${service || role}`))
   const QUOTA_WORDS = 'Individual quota reached. Please upgrade your subscription to increase your limits. Resets in 2h30m0s.'
   /** `[[runs cups]]` is a command as the engine itself tells of it, which outlives the turn; `[[keeps page]]` is a web page,
-   *  which Antigravity is told to keep as a daemon; `[[asks cups]]` runs on too, and Codex asks for a yes first. */
+   *  which Antigravity is told to keep as a daemon; `[[asks cups]]` runs on too, and Codex asks for a yes first.
+   *  `[[wants cups]]` asks on both, and the turn lasts as long as the command. */
   const reported = (text) =>
-    [...text.matchAll(/\[\[(runs|keeps|asks) ([\w.-]+)\]\]/g)].map(([, how, name]) => ({
+    [...text.matchAll(/\[\[(runs|keeps|asks|wants) ([\w.-]+)\]\]/g)].map(([, how, name]) => ({
       name,
       isKept: how === 'keeps',
-      asks: how === 'asks',
+      asks: how === 'asks' || how === 'wants',
+      waits: how === 'wants',
       callId: `call-${name}`,
       command: how === 'keeps' && role !== 'acp' ? 'python3 -m http.server 18233' : `node waiter ${name}`,
       begin: (ended) => {
@@ -114,6 +116,118 @@ if (role === 'writer') {
     result: ['The page is done.\n\nIt has one title.', 'Nothing else was changed.']
   }
   let interrupt = null
+  /** What was asked of Pelago and waits for its answer. */
+  const answers = new Map()
+  /** `[[thinks a]]`: the model is at its first step until the test writes `end-a`. */
+  const thinks = async (order) => {
+    const name = /\[\[thinks ([\w.-]+)\]\]/.exec(order)?.[1]
+    while (name && !existsSync(join(folder, `end-${name}`))) {
+      await new Promise((resolve) => setTimeout(resolve, 20))
+    }
+  }
+  /** The run of Antigravity's model as its server and its log show it (1.6, 2027-01-02). A prompt that comes while one
+   *  runs makes that one end at once and is read with the next step. While a permission is asked for, it is refused. A no
+   *  ends the run; then a prompt that was not read yet waits for a run that nobody begins, also after a cancel. */
+  const agy = {
+    run: null,
+    begin(sessionId, reply) {
+      this.run = { sessionId, reply, unread: [], isAsking: false, isWatching: false, isStuck: false }
+      return this.run
+    },
+    takes(id, sessionId, told, reply) {
+      const { run } = this
+      if (existsSync(join(folder, 'refuses'))) {
+        // For a reason of its own, which has nothing to do with a question.
+        note('refused', { id: sessionId, text: told })
+        say({ jsonrpc: '2.0', id, error: { code: -32602, message: 'This prompt is too long.' } })
+        return false
+      }
+      if (!run) {
+        return true
+      }
+      if (run.isAsking) {
+        note('refused', { id: sessionId, text: told })
+        const message = `Can't add this prompt to session ${sessionId}: the running prompt is waiting for a permission or question answer; answer it or send session/cancel, then send this prompt again.`
+        say({ jsonrpc: '2.0', id, error: { code: -32600, message } })
+        return false
+      }
+      note('added', { id: sessionId, text: told })
+      run.reply({ stopReason: 'end_turn' })
+      run.reply = reply
+      run.unread.push(told)
+      if (run.isWatching) {
+        this.read(run)
+      }
+      return false
+    },
+    read(run) {
+      for (const text of run.unread.splice(0)) {
+        note('read', { id: run.sessionId, text })
+      }
+    },
+    end(run, stopReason) {
+      if (this.run === run) {
+        this.run = null
+        run.reply({ stopReason })
+      }
+    },
+    cancel() {
+      const { run } = this
+      if (run?.isStuck) {
+        note('cancel-unanswered', { id: run.sessionId })
+      } else if (run) {
+        this.end(run, 'cancelled')
+      }
+    }
+  }
+  const agyAsks = async (run, order, answer, update) => {
+    const { sessionId } = run
+    const say1 = (sessionUpdate, text) => update({ sessionUpdate, messageId: `m-${randomUUID()}`, content: { type: 'text', text } })
+    say1('agent_thought_chunk', 'I look at it.')
+    await thinks(order)
+    update({ sessionUpdate: 'usage_update', used: 100, size: 1000 })
+    for (const { callId, command, begin } of reported(order)) {
+      const call = { toolCallId: callId, title: command, kind: 'execute', rawInput: { CommandLine: command } }
+      update({ sessionUpdate: 'tool_call', status: 'in_progress', ...call })
+      update({ sessionUpdate: 'tool_call_update', toolCallId: callId, status: 'pending' })
+      run.isAsking = true
+      // `[[late]]`: its question is on the way, and Pelago does not know of it before the test writes `end-late`.
+      await thinks(order.includes('[[late]]') ? '[[thinks late]]' : '')
+      const { outcome } = await new Promise((resolve) => {
+        const id = `ask-${callId}-${process.pid}`
+        answers.set(id, resolve)
+        const options = [
+          { optionId: 'once', kind: 'allow_once', name: 'Allow once' },
+          { optionId: 'deny', kind: 'reject_once', name: 'Reject once' }
+        ]
+        say({ jsonrpc: '2.0', id, method: 'session/request_permission', params: { sessionId, toolCall: { ...call, status: 'pending' }, options } })
+      })
+      run.isAsking = false
+      if (agy.run !== run) {
+        return
+      }
+      update({ sessionUpdate: 'tool_call_update', toolCallId: callId, status: 'in_progress' })
+      if (outcome?.optionId !== 'once') {
+        update({ sessionUpdate: 'tool_call_update', toolCallId: callId, status: 'failed' })
+        if (run.unread.length > 0) {
+          run.isStuck = true
+          note('idle', { id: sessionId, text: `IDLE while ${run.unread.length} of the turn's ${run.unread.length + 1} user inputs are still to arrive; waiting for the turn's run` })
+          return
+        }
+        agy.end(run, 'end_turn')
+        return
+      }
+      run.isWatching = true
+      agy.read(run)
+      const code = await new Promise((resolve) => begin((ended) => resolve(ended.code)))
+      run.isWatching = false
+      update({ sessionUpdate: 'tool_call_update', toolCallId: callId, status: code ? 'failed' : 'completed', rawOutput: { exit_code: code } })
+    }
+    agy.read(run)
+    say1('agent_thought_chunk', 'I have all I need.')
+    say1('agent_message_chunk', answer)
+    agy.end(run, 'end_turn')
+  }
   const textOf = (blocks) => blocks.map((block) => block.text ?? '').join('\n')
   let turns = 0
   let mode = 'default'
@@ -150,13 +264,19 @@ if (role === 'writer') {
       case 'session/prompt': {
         const told = textOf(params.prompt)
         const order = ownPart(told)
+        if (!agy.takes(id, params.sessionId, told, reply)) {
+          return undefined
+        }
         const text = answer(params.sessionId, told)
         if (startCommands(order)) {
-          interrupt = () => reply({ stopReason: 'cancelled' })
+          agy.begin(params.sessionId, reply)
           return undefined
         }
         const update = (fields) =>
           say({ jsonrpc: '2.0', method: 'session/update', params: { sessionId: params.sessionId, update: fields } })
+        if (reported(order).some(({ waits }) => waits)) {
+          return agyAsks(agy.begin(params.sessionId, reply), order, text, update)
+        }
         const speak = (words) =>
           update({ sessionUpdate: 'agent_message_chunk', messageId: `m-${randomUUID()}`, content: { type: 'text', text: words } })
         if (order.includes('[[steps]]')) {
@@ -203,8 +323,7 @@ if (role === 'writer') {
         return reply({ stopReason: 'end_turn' })
       }
       case 'session/cancel':
-        interrupt?.()
-        interrupt = null
+        agy.cancel()
         return undefined
       case 'session/set_config_option':
         mode = params.configId === 'mode' ? params.value : mode
@@ -214,8 +333,7 @@ if (role === 'writer') {
     }
   }
 
-  /** What was asked of Pelago and waits for its answer, and the commands that run since. */
-  const answers = new Map()
+  /** The commands that run since Pelago said yes. */
   const terminals = new Map()
   const codex = async ({ id, method, params }) => {
     const reply = (result) => say({ id, result })
@@ -272,7 +390,8 @@ if (role === 'writer') {
             item: { ...ran, status: 'completed', exitCode: 0, aggregatedOutput: 'ok' }
           })
         }
-        for (const { callId, command, begin } of reported(order).filter(({ asks }) => asks)) {
+        await thinks(order)
+        for (const { callId, command, begin, waits } of reported(order).filter(({ asks }) => asks)) {
           // Codex tells of it before the yes: no process yet, and as if it were an ordinary command.
           const item = { type: 'commandExecution', id: callId, command, cwd: folder, source: 'agent', processId: null }
           tell('item/started', { turnId, item: { ...item, status: 'inProgress' } })
@@ -284,11 +403,16 @@ if (role === 'writer') {
             tell('item/completed', { turnId, item: { ...item, status: 'declined' } })
             continue
           }
+          const ended = Promise.withResolvers()
           const child = begin(({ output, code }) => {
             terminals.delete(callId)
             tell('item/completed', { turnId, item: { ...item, processId: callId, status: code ? 'failed' : 'completed', aggregatedOutput: output, exitCode: code ?? 1 } })
+            ended.resolve()
           })
           terminals.set(callId, child)
+          if (waits) {
+            await ended.promise
+          }
         }
         for (const { callId, command, begin } of reported(order).filter(({ asks }) => !asks)) {
           const item = { type: 'commandExecution', id: callId, command, cwd: folder, source: 'unifiedExecStartup', processId: callId }
@@ -309,6 +433,18 @@ if (role === 'writer') {
         tell('item/completed', { turnId, item: said })
         tell('thread/status/changed', { status: { type: 'idle' } })
         return tell('turn/completed', { turn: { id: turnId, status: 'completed' } })
+      }
+      case 'turn/steer': {
+        // Codex takes it at any time, also while it asks for a yes, and reads it with the next step.
+        const { threadId, expectedTurnId: turnId, clientUserMessageId } = params
+        const text = textOf(params.input)
+        const asked = { type: 'userMessage', id: `u-${clientUserMessageId}`, clientId: clientUserMessageId, content: [] }
+        note('added', { id: threadId, text })
+        reply({ turnId })
+        say({ method: 'item/started', params: { threadId, turnId, item: asked } })
+        say({ method: 'item/completed', params: { threadId, turnId, item: asked } })
+        note('read', { id: threadId, text })
+        return undefined
       }
       case 'turn/interrupt':
         reply({})

@@ -2,6 +2,7 @@ import type { JournalCurrentWorkAuthority } from '../../agent-session-journal/jo
 import type { StructuredAgentSessionProviderChild } from '../host/structured-agent-session-host-types'
 import type { StructuredAgentSessionAdapter } from '../providers/structured-agent-session-adapter'
 import { structuredAgentSessionChildAcceptsInput } from './structured-agent-session-input-readiness'
+import { structuredTurnHoldsInput } from './structured-agent-session-input-waits'
 import { codexTurnOptionsDiffer } from '../options/structured-agent-session-message-options'
 import type { AgentSessionRecord } from '../../../../shared/agent-session/lifecycle/agent-session-record'
 import type { SqlAgentSessionJournal as AgentSessionJournal } from '../../agent-session-journal/journal-sql-store'
@@ -76,6 +77,7 @@ export function canSteerStructuredQueuedMessage(
     !input.record.pendingProviderSwitch &&
     input.work &&
     input.child &&
+    !structuredTurnHoldsInput(input.adapter, input.record.sessionId) &&
     structuredAgentSessionChildAcceptsInput({ ...input, current: true }) &&
     !codexTurnOptionsDiffer(input.record, effectiveOptions, input.child, input.adapter)
   )
