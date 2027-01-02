@@ -29,6 +29,7 @@ import type { OrcaRuntimeService } from '../../orca-runtime'
 import { defineMethod, InvalidArgumentError } from '../core'
 import { getContextBotCliAuth } from '../server/bot-cli-auth-tokens'
 import { localDesktopOwnerOnly } from './bots-caller-gates'
+import { PELAGO_DEPARTMENT_MEMORY_SEARCH_METHOD } from './pelago-department-memory-search-method'
 import { departmentsReadableByCallerBot } from './pelago-department-read-access'
 
 export type DeptGate = Awaited<ReturnType<typeof authorizePelagoGovernance>>
@@ -203,6 +204,8 @@ export const PELAGO_DEPARTMENT_AUX_METHODS = [
       return { deptId: params.deptId, text, signature: getDiskBaselineSignature(text) }
     }
   }),
+
+  PELAGO_DEPARTMENT_MEMORY_SEARCH_METHOD,
 
   defineMethod({
     name: 'bots.org.departments.memory.save',

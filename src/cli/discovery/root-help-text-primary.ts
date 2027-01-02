@@ -111,6 +111,7 @@ export const ROOT_HELP_TEXT_PRIMARY = [
   '  bot card                  Manage live dashboard metric cards (list|show|upsert|patch|remove)',
   '  bot shared-memory         Manage company shared memory & topic docs (list|add|forget|search|topic-read|topic-write)',
   '  bot shared-soul|shared-defaults  Read or update company-wide soul and default policies',
+  '  bot shared-skills         List, show, add or remove the skills all employees inherit',
   '  bot tools host-mcp        Toggle shared host MCP servers or mute/unmute one server for a bot',
   '  bot return                Record a structured JSON return payload for the current turn',
   '  bot reply                 Answer, as the bot, where this run was woken',

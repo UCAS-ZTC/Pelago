@@ -23,6 +23,10 @@ export type PelagoGovernanceRequest = {
   existingEventRuleCreatorBotId?: string | null
   /** True when the request tries to modify `governancePolicy` or elevate high-risk authority. */
   touchesPrivilegePolicy?: boolean
+  /** The fields behind `touchesPrivilegePolicy`, when they can be named in the refusal. */
+  ownerOnlyFields?: readonly string[]
+  /** True for a shared setting that only the chief may ask for, whatever Shared Hub permission others were given. */
+  chiefOnly?: boolean
   /** True when `shared_memory.edit` takes away notes instead of adding or rewriting some. */
   removesSharedMemory?: boolean
   /** True when `department.delete` also deletes the department's channel, whose messages cannot be brought back. */

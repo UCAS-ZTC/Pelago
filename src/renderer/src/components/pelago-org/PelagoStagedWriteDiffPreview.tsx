@@ -24,7 +24,8 @@ function isArtifactKind(value: unknown): value is PelagoStagedArtifactKind {
     value === 'soul' ||
     value === 'description' ||
     value === 'private_memory' ||
-    value === 'private_skill'
+    value === 'private_skill' ||
+    value === 'shared_skill'
   )
 }
 
@@ -102,6 +103,8 @@ function artifactKindLabel(
       return t('ztc.org.proposals.artifactPrivateMemory', 'Private Memory')
     case 'private_skill':
       return t('ztc.org.proposals.artifactPrivateSkill', 'Private Skill')
+    case 'shared_skill':
+      return t('ztc.org.proposals.artifactSharedSkill', 'Shared Skill')
   }
 }
 

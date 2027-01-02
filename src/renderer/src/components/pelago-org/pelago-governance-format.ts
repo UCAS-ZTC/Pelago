@@ -26,6 +26,7 @@ const ACTION_FALLBACKS: Record<PelagoGovernanceAction, string> = {
   'shared_defaults.set': 'Update Shared Defaults',
   'shared_memory.edit': 'Edit Shared Memory',
   'shared_memory.undo': 'Undo Shared Memory',
+  'shared_skill.edit': 'Change Shared Skills',
   'event_rule.upsert': 'Save Event Rule',
   'event_rule.toggle': 'Toggle Event Rule',
   'event_rule.delete': 'Delete Event Rule',

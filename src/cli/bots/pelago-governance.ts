@@ -1,11 +1,6 @@
-// CLI commands for Bot & Owner governance: shared-soul, shared-defaults, org tree/assign, and bot configure.
+// CLI commands for Bot & Owner governance: shared-soul, org tree/assign, and bot configure.
 import { readUtf8FlagFileSync } from '../arguments/read-flag-file'
-import {
-  readInjectedAgentSessionId,
-  readInjectedBotToken
-} from '../../shared/agent-session/lifecycle/launch/agent-session-caller-env'
 import type { ZtcSharedBotSnapshot } from '../../shared/ztc-bots/ztc-shared-bot-contract'
-import type { ZtcSharedBotDefaults } from '../../shared/ztc-bots/ztc-shared-defaults-schema'
 import type { PelagoDepartmentRecord } from '../../shared/ztc-bots/pelago-department-schema'
 import { resolveDepartmentBySelector } from '../../shared/ztc-bots/pelago-department-tree'
 import type { OrgTreeNode } from '../../shared/ztc-bots/pelago-org-tree'
@@ -15,28 +10,11 @@ import { printResult } from '../output/command-result-output'
 import { RuntimeClientError } from '../runtime/connection/types'
 import { callBots, findBot } from './bot'
 import { botConfigureHandler } from './pelago-bot-configure-cli'
+import { pelagoCliBotCaller } from './pelago-cli-bot-caller'
+import { PELAGO_SHARED_DEFAULTS_HANDLERS } from './pelago-shared-defaults-cli'
+import { formatStagedWriteCliOutput, type StagedWriteCliResponse } from './pelago-subordinate-cli'
 
-export function pelagoCliBotCaller(): { callerSessionId?: string; botToken?: string } {
-  const callerSessionId = readInjectedAgentSessionId()
-  const botToken = readInjectedBotToken()
-  return {
-    ...(callerSessionId ? { callerSessionId } : {}),
-    ...(botToken ? { botToken } : {})
-  }
-}
-
-function parseBoolFlag(raw: string | undefined, flag: string): boolean | undefined {
-  if (raw === undefined) {
-    return undefined
-  }
-  if (raw === 'true') {
-    return true
-  }
-  if (raw === 'false') {
-    return false
-  }
-  throw new RuntimeClientError('invalid_argument', `${flag} must be true or false.`)
-}
+export { pelagoCliBotCaller }
 
 function formatOrgTreeLines(nodes: readonly OrgTreeNode[], indent = ''): string[] {
   const lines: string[] = []
@@ -79,114 +57,31 @@ export const PELAGO_GOVERNANCE_HANDLERS: Record<string, CommandHandler> = {
       expectedSignature = current.result.soulSignature
       text = `${current.result.soul.trimEnd()}\n\n${appendText.trim()}\n`
     }
-    const res = await callBots<{
-      soulSignature: string
-      pendingApproval?: boolean
-      proposal?: { proposalId: string }
-    }>(client, 'bots.shared.saveSoul', {
+    const res = await callBots<
+      StagedWriteCliResponse & { soulSignature: string; conflict?: boolean }
+    >(client, 'bots.shared.saveSoul', {
       text: text ?? '',
+      ...(flags.has('dry-run') ? { dryRun: true } : {}),
       ...(expectedSignature ? { expectedSignature } : {}),
       ...pelagoCliBotCaller(),
       ...(reason ? { reason } : {})
     })
+    if (res.result.conflict) {
+      throw new RuntimeClientError(
+        'invalid_argument',
+        'The shared SOUL.md changed in the meantime, so nothing was written. Run the command again.'
+      )
+    }
     printResult(res, json, (val) =>
-      val.pendingApproval
+      val.dryRun
+        ? formatStagedWriteCliOutput(val, '')
+        : val.pendingApproval
         ? `Queued shared SOUL update for owner approval (${val.proposal?.proposalId ?? 'pending'}).`
         : 'Updated global shared SOUL.md.'
     )
   },
 
-  'bot shared-defaults get': async ({ client, json }) => {
-    const res = await callBots<{ defaults: ZtcSharedBotDefaults }>(client, 'bots.shared.get', {})
-    printResult(res, json, ({ defaults }) => JSON.stringify(defaults, null, 2))
-  },
-
-  'bot shared-defaults set': async ({ flags, client, json }) => {
-    const patch: Record<string, unknown> = {}
-    const agent = getOptionalStringFlag(flags, 'agent')
-    if (agent !== undefined) {
-      patch.defaultAgent = agent === 'none' ? null : agent
-    }
-    const perm = getOptionalStringFlag(flags, 'permission-mode')
-    if (perm !== undefined) {
-      patch.defaultPermissionMode = perm === 'none' ? null : perm
-    }
-    const bools: [string, string][] = [
-      ['inherit-soul', 'defaultInheritSharedSoul'],
-      ['inherit-memory', 'defaultInheritSharedMemory'],
-      ['inherit-skills', 'defaultInheritSharedSkills'],
-      ['team-roster', 'injectTeamRoster'],
-      ['host-mcp', 'defaultHostMcpEnabled'],
-      ['google', 'defaultGoogleEnabled'],
-      ['web-access', 'defaultWebAccessEnabled'],
-      ['link-all-projects', 'linkAllLocalProjects'],
-      ['chief-group-triage', 'chiefGroupTriage']
-    ]
-    for (const [flag, key] of bools) {
-      const parsed = parseBoolFlag(getOptionalStringFlag(flags, flag), `--${flag}`)
-      if (parsed !== undefined) {
-        patch[key] = parsed
-      }
-    }
-    const timeoutRaw = getOptionalStringFlag(flags, 'delegation-timeout')?.trim()
-    if (timeoutRaw !== undefined) {
-      if (!/^\d+$/.test(timeoutRaw)) {
-        throw new RuntimeClientError('invalid_argument', '--delegation-timeout must be an integer (1..1440).')
-      }
-      const minutes = Number.parseInt(timeoutRaw, 10)
-      if (!Number.isSafeInteger(minutes) || minutes < 1 || minutes > 1440) {
-        throw new RuntimeClientError('invalid_argument', '--delegation-timeout must be between 1 and 1440 minutes.')
-      }
-      patch.defaultDelegationTimeoutMinutes = minutes
-    }
-    const digestMode = getOptionalStringFlag(flags, 'digest-mode')?.trim()
-    if (digestMode !== undefined) {
-      if (digestMode !== 'ai' && digestMode !== 'zero_token') {
-        throw new RuntimeClientError('invalid_argument', '--digest-mode must be ai or zero_token.')
-      }
-      patch.operatingDigestMode = digestMode
-    }
-    const digestSchedule: Record<string, unknown> = {}
-    const dailyDigest = parseBoolFlag(getOptionalStringFlag(flags, 'daily-digest'), '--daily-digest')
-    if (dailyDigest !== undefined) { digestSchedule.dailyEnabled = dailyDigest }
-    const dailyTime = getOptionalStringFlag(flags, 'daily-digest-time')?.trim()
-    if (dailyTime !== undefined) { digestSchedule.dailyTime = dailyTime }
-    const weeklyDigest = parseBoolFlag(getOptionalStringFlag(flags, 'weekly-digest'), '--weekly-digest')
-    if (weeklyDigest !== undefined) { digestSchedule.weeklyEnabled = weeklyDigest }
-    const weeklyDayRaw = getOptionalStringFlag(flags, 'weekly-digest-day')?.trim()
-    if (weeklyDayRaw !== undefined) {
-      if (!/^[0-6]$/.test(weeklyDayRaw)) {
-        throw new RuntimeClientError('invalid_argument', '--weekly-digest-day must be 0 (Sun) through 6 (Sat).')
-      }
-      digestSchedule.weeklyDay = Number.parseInt(weeklyDayRaw, 10)
-    }
-    const weeklyTime = getOptionalStringFlag(flags, 'weekly-digest-time')?.trim()
-    if (weeklyTime !== undefined) { digestSchedule.weeklyTime = weeklyTime }
-    if (Object.keys(digestSchedule).length > 0) {
-      patch.operatingDigestSchedule = digestSchedule
-    }
-    if (Object.keys(patch).length === 0) {
-      throw new RuntimeClientError(
-        'invalid_argument',
-        'Provide at least one default flag to update (e.g. --agent, --web-access, --delegation-timeout, --daily-digest).'
-      )
-    }
-    const reason = getOptionalStringFlag(flags, 'reason')
-    const res = await callBots<{
-      defaults: ZtcSharedBotDefaults
-      pendingApproval?: boolean
-      proposal?: { proposalId: string }
-    }>(client, 'bots.shared.saveDefaults', {
-      defaults: patch,
-      ...pelagoCliBotCaller(),
-      ...(reason ? { reason } : {})
-    })
-    printResult(res, json, (val) =>
-      val.pendingApproval
-        ? `Queued shared defaults change for owner approval (${val.proposal?.proposalId ?? 'pending'}).`
-        : 'Updated global shared bot defaults.'
-    )
-  },
+  ...PELAGO_SHARED_DEFAULTS_HANDLERS,
 
   'bot org tree': async ({ client, json }) => {
     const res = await callBots<{
