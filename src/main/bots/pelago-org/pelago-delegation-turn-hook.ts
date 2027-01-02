@@ -25,10 +25,7 @@ import { chatGoesOn } from './pelago-delegation-chat-turn'
 import { assertKnowsOfSendBack, filesNamedIn, turnIsNotTheResult } from './pelago-delegation-turn-goes-on'
 import { takeAnswerBehindTurn } from './pelago-delegation-answer-behind-turn'
 import { applySubtreeDeliverableRollupToResult } from './pelago-delegation-rollup'
-import {
-  prepareReportDeliverableChecks,
-  type ReportPelagoDelegationInput
-} from './pelago-deliverable-checks-flow'
+import { prepareReportDeliverableChecks, withDeliverableChecksJson, type ReportPelagoDelegationInput } from './pelago-deliverable-checks-flow'
 import {
   collectAndTrackDelegationCodeDeliveries,
   hasPendingDelegationWork,
@@ -251,6 +248,7 @@ export async function handleSubordinateTurnFinished(
       now
     })
   }
+  nextResultJson = await withDeliverableChecksJson({ deps, record, now, vaultSecrets }, nextResultJson)
   const claims = await claimsOfEndedTurn(deps, record, nextResultJson, { report: rawAssistantText, hasBranch: deliv.hasCodeDeliveries, now }, RECOVERABLE_DELEGATION_STATUSES)
   if (claims.wasSentBack) { return (await store.getDelegation(record.delegationId)) ?? record }
   nextResultJson = claims.resultJson

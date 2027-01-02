@@ -18,6 +18,8 @@ import { extractPptxGroundingSource } from '../../pelago-grounding/pelago-pptx-s
 import { formatWordExactPagesLine } from '../../pelago-office-files/pelago-docx-exact-pages-read'
 import { getActiveWordPageCounter } from '../../pelago-office-files/pelago-docx-word-pages'
 import { windowsFsPath } from '../../wsl/filesystem/wsl-unc-drive-fs-path'
+import { extractDocxBodyText } from '../../pelago-grounding/pelago-ooxml-source-parser'
+import { textFactOf, textFactOfFile, type PelagoDeliverableTextFact } from './pelago-deliverable-text-facts'
 import {
   analyzeXlsxObjectiveFacts,
   type PelagoDeliverableXlsxFact,
@@ -56,6 +58,8 @@ export type PelagoDeliverableFileFact = {
   docx?: PelagoDeliverableDocxFact
   xlsx?: PelagoDeliverableXlsxFact
   pptx?: { slideCount: number }
+  /** The words of a Word document or a plain text file. */
+  text?: PelagoDeliverableTextFact
 }
 
 export type CurrentFileHashResult =
@@ -239,7 +243,8 @@ export async function inspectDeliverableFileFacts(
     mtimeMs
   }
   if (kind === 'other') {
-    return base
+    const text = textFactOfFile(name, bytes)
+    return text ? { ...base, text } : base
   }
   if (!bytes) {
     return { ...base, parseError: 'file exceeds 50 MB Office detail inspection limit' }
@@ -249,7 +254,7 @@ export async function inspectDeliverableFileFacts(
   }
   try {
     if (kind === 'docx') {
-      return { ...base, docx: inspectDocxObjectiveFacts(bytes, name, sha256) }
+      return { ...base, docx: inspectDocxObjectiveFacts(bytes, name, sha256), text: textFactOf(extractDocxBodyText(bytes, name)) }
     }
     if (kind === 'xlsx') {
       return { ...base, xlsx: analyzeXlsxObjectiveFacts(bytes, name) }

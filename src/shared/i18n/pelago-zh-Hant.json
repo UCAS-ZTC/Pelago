@@ -12244,6 +12244,11 @@
       "missing": "未找到報告中的檔案：{{names}}",
       "untouched": "執行期間未改動：{{names}}",
       "toolsNotUsed": "{{names}} 執行時未連線，未使用",
+      "tooLong": "{{name}}：{{has}} 字，要求不超過 {{wants}} 字",
+      "tooManyWords": "{{name}}：{{has}} 詞，要求不超過 {{wants}} 詞",
+      "tooManyPages": "{{name}}：{{has}} 頁，要求不超過 {{wants}} 頁",
+      "noFormulas": "{{name}}：要求使用公式，表格中沒有公式",
+      "noteInFile": "{{name}}：檔案中留有製作說明「{{words}}」",
       "noWork": "無操作記錄，請核對",
       "allFailed": "操作均未成功，請核對"
     },

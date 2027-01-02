@@ -1,7 +1,7 @@
 // Thin orchestration glue connecting deliverable file facts & check ledgers into report, accept, and wake flows.
 import type { Bot } from '../../../shared/bot-types'
 import type { PelagoDelegationRecord } from '../../../shared/ztc-bots/pelago-delegation-contract'
-import { parseDelegationDeliverables } from './pelago-delegation-deliverables'
+import { parseDelegationDeliverables, parseDelegationResultObject } from './pelago-delegation-deliverables'
 import { collectDescendantDelegations } from './pelago-delegation-rollup'
 import type { PelagoSupervisorDeps } from './pelago-delegation-supervisor-types'
 import {
@@ -133,6 +133,24 @@ export async function prepareReportDeliverableChecks(args: {
     rawPayload.deliverableChecks = rolledLedger
   }
   return Object.keys(rawPayload).length > 0 ? rawPayload : undefined
+}
+
+/** The same record for an answer the host takes at the end of a turn: who forgets to report is measured like the others. */
+export async function withDeliverableChecksJson(
+  args: Omit<Parameters<typeof prepareReportDeliverableChecks>[0], 'resultPayload' | 'callerBot' | 'revisionEpoch'>,
+  resultJson: string | null
+): Promise<string | null> {
+  const { record } = args
+  if (parseDelegationDeliverables(resultJson).deliverablePaths.length === 0) {
+    return resultJson
+  }
+  const payload = await prepareReportDeliverableChecks({
+    ...args,
+    callerBot: null,
+    resultPayload: parseDelegationResultObject(resultJson),
+    revisionEpoch: record.revisionCount > 0 ? (record.revisionStartedAt ?? record.updatedAt) : null
+  })
+  return payload ? JSON.stringify(payload) : resultJson
 }
 
 export type ReportPelagoDelegationInput = {

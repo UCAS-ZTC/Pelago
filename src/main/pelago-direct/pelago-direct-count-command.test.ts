@@ -15,7 +15,7 @@ describe('counting a text', () => {
     `[regex]::Matches('${POST}', '[\\u4e00-\\u9fff]').Count`
   ])('is answered at once: %s', (command) => {
     const reason = countingReason(command)
-    expect(reason).toContain(`${ALL} characters without spaces, ${HAN} of them Chinese`)
+    expect(reason).toContain(`${ALL} characters with punctuation, without spaces, ${HAN} of them Chinese`)
     expect(reason).toContain('Nothing was run')
   })
 

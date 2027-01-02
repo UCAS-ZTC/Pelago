@@ -47,5 +47,5 @@ export function countingReason(command: string, onOtherEngine = false): string |
     return null
   }
   const read = onOtherEngine ? '`pelago bot doc read --file <path>`' : 'the read_file tool'
-  return `Nothing was run. A count never needs a script or your owner's approval: read the file with ${read}. The first lines say how long the text is, how many of it are Chinese characters, and the same without the headings.`
+  return `Nothing was run. A count never needs a script or your owner's approval: read the file with ${read}. The first lines say how long the text is, how many of it are Chinese characters, and the length with the title and without it.`
 }

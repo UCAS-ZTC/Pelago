@@ -4,6 +4,7 @@ import { fenceQuotedText } from '../../../shared/quoted-text-fence'
 import {
   CLAIMS_ASKED_KEY,
   CLAIMS_MARK_KEY,
+  parseClaimsMark,
   type PelagoClaimsMark
 } from '../../../shared/ztc-bots/pelago-claims-mark'
 import type {
@@ -16,11 +17,13 @@ import {
   mergeDelegationResultJson,
   parseDelegationResultObject
 } from '../pelago-org/pelago-delegation-deliverables'
+import { parseDeliverableChecksLedger } from '../pelago-org/pelago-deliverable-checks-ledger'
 import { resultCheckHeader } from '../pelago-org/pelago-delegation-prompts'
 import type { PelagoSupervisorDeps } from '../pelago-org/pelago-delegation-supervisor-types'
 import { RECOVERABLE_DELEGATION_STATUSES } from '../pelago-org/pelago-delegation-wake'
 import { callsPelagoTools } from '../ztc-shared/pelago-calls-tools'
-import { compareWithRecord, factLines, WHAT_NOW, type ClaimsFound } from './claims-compare'
+import { compareWithRecord, factLines, whatNow, type ClaimsFound } from './claims-compare'
+import { filesThatDoNotFit } from './claims-files-fit'
 
 type Asked = {
   /** Of which try of the task; another try is asked anew. */
@@ -48,7 +51,19 @@ const agentOf = (record: PelagoDelegationRecord, bot: Bot): BotAgent => {
   return routed && isBotAgent(routed) ? routed : bot.agent
 }
 
+/** What does not fit the record, and the files that do not fit the order. */
 async function findingOf(
+  deps: PelagoSupervisorDeps,
+  record: PelagoDelegationRecord,
+  handIn: HandIn
+): Promise<ClaimsFound | null> {
+  const found = await claimsFindingOf(deps, record, handIn)
+  const unfit = filesThatDoNotFit(record, parseDeliverableChecksLedger(handIn.resultJson)?.fileFacts ?? [])
+  const mark = parseClaimsMark({ ...found?.mark, unfit })
+  return mark ? { asked: parseClaimsMark({ ...found?.asked, unfit }), mark } : null
+}
+
+async function claimsFindingOf(
   deps: PelagoSupervisorDeps,
   record: PelagoDelegationRecord,
   handIn: HandIn
@@ -79,6 +94,8 @@ async function findingOf(
 
 type HandIn = {
   report: string
+  /** What goes with it, with the facts about its files. */
+  resultJson: string | null
   /** The employee hands it in itself, within its turn; else its turn has ended. */
   isMidTurn: boolean
   /** Its work lies in a branch of its own. */
@@ -113,12 +130,12 @@ export function noteAskedOnce(
   )
 }
 
-function askedAgain(record: PelagoDelegationRecord, deps: PelagoSupervisorDeps, facts: string): string {
+function askedAgain(record: PelagoDelegationRecord, deps: PelagoSupervisorDeps, asked: PelagoClaimsMark): string {
   return [
     resultCheckHeader(record, deps.listBots().find(({ id }) => id === record.issuerBotId) ?? null),
-    'Before your result goes on, Pelago compared it with its record of this task:',
-    fenceQuotedText(facts),
-    `${WHAT_NOW} Then ${howToReport(deps, record)} with the whole result. This is asked only once.`
+    'Before your result goes on, Pelago compared it with its record of this task and with the order:',
+    fenceQuotedText(factLines(asked)),
+    `${whatNow(asked)} Then ${howToReport(deps, record)} with the whole result. This is asked only once.`
   ].join('\n')
 }
 
@@ -127,12 +144,12 @@ export async function withClaimsOfReport(
   deps: PelagoSupervisorDeps,
   record: PelagoDelegationRecord,
   payload: Record<string, unknown> | undefined,
-  { isByEmployee, ...handIn }: Omit<HandIn, 'isMidTurn'> & { isByEmployee: boolean },
+  { isByEmployee, ...handIn }: Omit<HandIn, 'isMidTurn' | 'resultJson'> & { isByEmployee: boolean },
   statuses: readonly PelagoDelegationStatus[]
 ): Promise<Record<string, unknown> | undefined> {
   // The owner's own word on a task is not compared with anything.
   const { mark } = isByEmployee
-    ? await checkHandedInClaims(deps, record, { ...handIn, isMidTurn: true }, statuses)
+    ? await checkHandedInClaims(deps, record, { ...handIn, resultJson: payload ? JSON.stringify(payload) : null, isMidTurn: true }, statuses)
     : { mark: null }
   return mark ? { ...payload, [CLAIMS_MARK_KEY]: mark } : payload
 }
@@ -142,11 +159,11 @@ export async function claimsOfEndedTurn(
   deps: PelagoSupervisorDeps,
   record: PelagoDelegationRecord,
   resultJson: string | null,
-  handIn: Omit<HandIn, 'isMidTurn' | 'isCorrection'>,
+  handIn: Omit<HandIn, 'isMidTurn' | 'isCorrection' | 'resultJson'>,
   statuses: readonly PelagoDelegationStatus[]
 ): Promise<{ resultJson: string | null; wasSentBack: boolean }> {
   const { mark, wasSentBack } = await checkHandedInClaims(
-    deps, record, { ...handIn, isMidTurn: false, isCorrection: false }, statuses
+    deps, record, { ...handIn, resultJson, isMidTurn: false, isCorrection: false }, statuses
   )
   return { resultJson: mark ? mergeDelegationResultJson(resultJson, { [CLAIMS_MARK_KEY]: mark }) : resultJson, wasSentBack }
 }
@@ -185,14 +202,13 @@ async function checkHandedInClaims(
   if (!noted) {
     return marked
   }
-  const facts = factLines(finding.asked)
   if (isMidTurn) {
     throw new Error(
-      `Not handed in yet. Pelago compared your report with its record of this task:\n${facts}\n${WHAT_NOW} Then hand it in again; this is asked only once.`
+      `Not handed in yet. Pelago compared your report with its record of this task and with the order:\n${factLines(finding.asked)}\n${whatNow(finding.asked)} Then hand it in again; this is asked only once.`
     )
   }
   try {
-    const answeredIn = await deps.sendToBotSession(bot, sessionId, askedAgain(record, deps, facts), {
+    const answeredIn = await deps.sendToBotSession(bot, sessionId, askedAgain(record, deps, finding.asked), {
       taskKind: record.routing?.taskKind ?? 'delegation_general'
     })
     if (answeredIn && answeredIn !== sessionId) {

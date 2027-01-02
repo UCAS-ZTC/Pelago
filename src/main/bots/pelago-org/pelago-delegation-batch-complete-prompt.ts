@@ -18,7 +18,7 @@ function sanitizeInlineCodeRef(text: string, max: number): string {
 }
 
 export function formatDelegationDeliverableRefLines(
-  delegation: Pick<PelagoDelegationRecord, 'delegationId' | 'resultJson' | 'acceptanceCriteria'>,
+  delegation: Parameters<typeof formatDeliverableChecksPromptLines>[0]['delegation'],
   indent = '',
   liveHashes?: ReadonlyMap<string, CurrentFileHashResult>,
   includeChecks = true

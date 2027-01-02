@@ -14,6 +14,7 @@ import {
   type PelagoDeliverableFileKind,
   type PelagoDeliverableXlsxFact
 } from './pelago-deliverable-file-facts'
+import { parseTextFact } from './pelago-deliverable-text-facts'
 
 export const MAX_REPORT_CHECKS = 12
 export const MAX_CHECK_ITEM_CHARS = 240
@@ -160,6 +161,10 @@ export function parseDeliverableFileFacts(raw: unknown): PelagoDeliverableFileFa
     }
     if (isPlainObject(item.pptx) && typeof item.pptx.slideCount === 'number') {
       fact.pptx = { slideCount: item.pptx.slideCount }
+    }
+    const text = parseTextFact(item.text)
+    if (text) {
+      fact.text = text
     }
     out.push(fact)
   }
