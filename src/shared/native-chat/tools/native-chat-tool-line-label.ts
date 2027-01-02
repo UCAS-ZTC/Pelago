@@ -1,3 +1,4 @@
+import { BOT_CHAT_ID_PREFIX } from '../../bots/bot-chat-row'
 import { SHARED_TOOL_CARD_BY_NAME, type PelagoToolLineLabelSpec } from '../../pelago-tools'
 import { nativeChatCommandLanguage } from './native-chat-command-language'
 import { isNativeChatFileCountPath } from './native-chat-edit-patch-files'
@@ -201,6 +202,8 @@ export function nativeChatToolLineLabel(
   const filePath =
     (category === 'read' || category === 'fileChange') &&
     display.filePath !== null &&
+    // `chat:M12` is the record of a chat and opens no file.
+    !display.filePath.startsWith(BOT_CHAT_ID_PREFIX) &&
     !(call.name === 'Diff' && isNativeChatFileCountPath(display.filePath))
       ? display.filePath
       : null
