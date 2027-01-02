@@ -11,7 +11,7 @@ const mocks = vi.hoisted(() => ({
   syncBotActiveSessionsAfterModelUpdate: vi.fn<(...args: unknown[]) => Promise<unknown>>(
     async () => {}
   ),
-  syncZtcSharedSkillsForBot: vi.fn<(...args: unknown[]) => Promise<void>>(async () => {}),
+  linkCompanySkills: vi.fn<(...args: unknown[]) => Promise<void>>(async () => {}),
   linkBotOwnSkills: vi.fn<(...args: unknown[]) => Promise<void>>(async () => {}),
   readText: vi.fn<(...args: unknown[]) => Promise<string | null>>(async () => '# Initial SOUL\n'),
   writeText: vi.fn<(...args: unknown[]) => Promise<void>>(async () => {})
@@ -37,8 +37,9 @@ vi.mock('../../../bots/pelago-bot-provider-switch', () => ({
   syncBotActiveSessionsAfterModelUpdate: (...args: unknown[]) =>
     mocks.syncBotActiveSessionsAfterModelUpdate(...args)
 }))
-vi.mock('../../../bots/ztc-shared/ztc-shared-defaults-and-skills', () => ({
-  syncZtcSharedSkillsForBot: (...args: unknown[]) => mocks.syncZtcSharedSkillsForBot(...args)
+vi.mock('../../../bots/ztc-shared/ztc-shared-defaults-and-skills', () => ({}))
+vi.mock('../../../bots/ztc-shared/ztc-company-skills', () => ({
+  linkCompanySkills: (...args: unknown[]) => mocks.linkCompanySkills(...args)
 }))
 vi.mock('../../../bots/bot-own-skills', () => ({
   linkBotOwnSkills: (...args: unknown[]) => mocks.linkBotOwnSkills(...args)
@@ -86,7 +87,7 @@ beforeEach(() => {
   mocks.applyDepartmentMemberAssign.mockResolvedValue({})
   mocks.dropUnreadBotRequests.mockResolvedValue()
   mocks.syncBotActiveSessionsAfterModelUpdate.mockResolvedValue(undefined)
-  mocks.syncZtcSharedSkillsForBot.mockResolvedValue()
+  mocks.linkCompanySkills.mockResolvedValue()
   mocks.linkBotOwnSkills.mockResolvedValue()
   mocks.readText.mockResolvedValue('# Initial SOUL\n')
   mocks.writeText.mockResolvedValue()

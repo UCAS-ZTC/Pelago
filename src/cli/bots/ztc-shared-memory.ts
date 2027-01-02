@@ -1,5 +1,6 @@
 // CLI commands for `orca bot shared-memory`: list, add, forget, search, and topic read/write.
 import { join } from 'node:path'
+import { foundSkillsText, type FoundSkills } from '../../shared/skills/company-skill-words'
 import type { ZtcSharedBotSnapshot } from '../../shared/ztc-bots/ztc-shared-bot-contract'
 import { getOptionalStringFlag } from '../arguments/flags'
 import { readUtf8FlagFileSync } from '../arguments/read-flag-file'
@@ -99,15 +100,21 @@ export const ZTC_BOT_SHARED_MEMORY_HANDLERS: Record<string, CommandHandler> = {
     if (!query) {
       throw new RuntimeClientError('invalid_argument', 'Missing --query')
     }
-    const result = await callBots<{ matches: { file: string; line: string }[] }>(
+    const result = await callBots<{ matches: { file: string; line: string }[]; skills?: FoundSkills }>(
       client,
       'bots.shared.memory.search',
       { query }
     )
-    printResult(result, json, (value) =>
-      value.matches.length === 0
-        ? 'No shared memory matches found.'
-        : value.matches.map((item) => `[${item.file}] ${item.line}`).join('\n')
+    printResult(result, json, ({ matches, skills }) =>
+      [
+        matches.length === 0
+          ? 'No shared memory matches found.'
+          : matches.map((item) => `[${item.file}] ${item.line}`).join('\n'),
+        // A host older than this command says nothing about skills.
+        skills ? foundSkillsText(skills, matches.length > 0) : null
+      ]
+        .filter(Boolean)
+        .join('\n\n')
     )
   },
   'bot shared-memory topic-read': async ({ flags, client, json }) => {

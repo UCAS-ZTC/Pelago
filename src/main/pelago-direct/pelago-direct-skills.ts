@@ -14,6 +14,9 @@ import {
   ztcSharedSkillsFolder
 } from '../bots/ztc-shared/ztc-shared-bot-store'
 import { isDescendantOrEqual } from '../filesystem/local-file-io/filesystem-path-containment'
+import { borrowSkillLine } from '../../shared/skills/company-skill-words'
+import type { SplitSkills } from '../../shared/ztc-bots/pelago-skill-audience'
+import { splitCompanySkills, type ListDepartments } from '../bots/ztc-shared/ztc-company-skills'
 import {
   linkedSkillsSection,
   type LinkedSkillProject
@@ -75,6 +78,8 @@ async function collectVerifiedLinkedSkillDirs(
   return [...dirs]
 }
 
+const COMPANY_SKILL_SEARCH = '`shared_memory_read` (`scope: "company"`, `query`)'
+
 const ENGINEERING_SKILL_SUBDIRS = [join('.agents', 'skills'), join('.claude', 'skills')] as const
 
 /** Discovers Bot Own Skills, Shared Skills/Memory, Workspace Skills (Engineering Mode), and Linked Skills. */
@@ -82,20 +87,22 @@ export async function discoverPelagoDirectSkills(input: {
   launchDirectory: string
   initialBot:
     | (Pick<Bot, 'id' | 'paused'> &
-        Partial<Pick<Bot, 'inheritSharedSkills' | 'inheritSharedMemory'>>)
+        Partial<Pick<Bot, 'inheritSharedSkills' | 'inheritSharedMemory' | 'org'>>)
     | null
   linkedProjects: readonly LinkedSkillProject[]
+  /** Which company skills are meant for the employee depends on its departments. */
+  listDepartments?: ListDepartments
   botsRoot?: string
   homeDir?: string | null
 }): Promise<{
   skillsPrompt: string | null
   readonlyAllowedDirs: string[]
-  /** The employee's own and the company's, as listed in the prompt. */
+  /** Every skill the employee may use: its own and all of the company's, borrowed ones too. */
   skills: DirectDiscoveredSkill[]
 }> {
   const allowedDirSet = new Set<string>()
   let ownSkills: DirectDiscoveredSkill[] = []
-  let sharedSkills: DirectDiscoveredSkill[] = []
+  let sharedSkills: SplitSkills<DirectDiscoveredSkill> = { near: [], company: [], others: [] }
   let globalSkills: DirectDiscoveredSkill[] = []
   const realLaunch = await realpath(input.launchDirectory).catch(() => null)
   const resolvedBotsRoot = input.botsRoot ?? (hasAppEnvironment() ? botsRootFolder() : null)
@@ -120,7 +127,17 @@ export async function discoverPelagoDirectSkills(input: {
     }
     const scannedShared = await scanContainedSkillsDir(sharedDir)
     if (scannedShared) {
-      sharedSkills = scannedShared.skills
+      // All of them may be read: a skill is no right, and one meant for somebody else may be borrowed.
+      sharedSkills = input.initialBot
+        ? await splitCompanySkills(
+            input.initialBot,
+            scannedShared.skills,
+            (skill) => basename(dirname(skill.skillFile)),
+            // Unread, they leave it what its own department has: better than a turn without any list.
+            async () => (await input.listDepartments?.().catch(() => [])) ?? [],
+            realBotsRoot
+          )
+        : { near: [], company: scannedShared.skills, others: [] }
       for (const dir of scannedShared.skillDirs) {
         allowedDirSet.add(dir)
       }
@@ -188,7 +205,7 @@ export async function discoverPelagoDirectSkills(input: {
     if (realHomeDir && realHomeDir !== realLaunch) {
       const seenGlobal = new Set<string>([
         ...ownSkills.map((s) => s.name.toLowerCase()),
-        ...sharedSkills.map((s) => s.name.toLowerCase())
+        ...sharedSkills.company.map((s) => s.name.toLowerCase())
       ])
       const discoveredGlobal: DirectDiscoveredSkill[] = []
       for (const relSub of ENGINEERING_SKILL_SUBDIRS) {
@@ -220,17 +237,29 @@ export async function discoverPelagoDirectSkills(input: {
     allowedDirSet.add(linkedDir)
   }
 
-  const directSection = formatDirectSkillsSection(
-    ownSkills,
-    sharedSkills,
-    input.initialBot === null ? '### Workspace Skills' : '### Your Skills',
-    globalSkills
-  )
+  const directSection = formatDirectSkillsSection([
+    {
+      heading: input.initialBot === null ? '### Workspace Skills' : '### Your Skills',
+      skills: ownSkills,
+      isOwn: true
+    },
+    { heading: '### Company Skills Meant for You', skills: sharedSkills.near, isOwn: true },
+    {
+      heading: '### Shared Company Skills',
+      skills: sharedSkills.company,
+      ...(input.initialBot ? { lookUp: `${COMPANY_SKILL_SEARCH} tells what it does` } : {})
+    },
+    { heading: '### User Global Skills', skills: globalSkills }
+  ])
+  const borrowSection =
+    sharedSkills.others.length > 0
+      ? borrowSkillLine(sharedSkills.others.length, COMPANY_SKILL_SEARCH)
+      : null
   const linkedSection = linkedSkillsSection(input.linkedProjects, input.linkedProjects)
-  const sections = [directSection, linkedSection].filter((part): part is string => Boolean(part))
+  const sections = [directSection, borrowSection, linkedSection].filter((part): part is string => Boolean(part))
   return {
     skillsPrompt: sections.length > 0 ? sections.join('\n\n') : null,
     readonlyAllowedDirs: [...allowedDirSet],
-    skills: [...ownSkills, ...sharedSkills]
+    skills: [...ownSkills, ...sharedSkills.near, ...sharedSkills.company, ...sharedSkills.others]
   }
 }

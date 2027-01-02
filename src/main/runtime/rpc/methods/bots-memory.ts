@@ -245,7 +245,13 @@ export const BOT_MEMORY_METHODS = [
     params: ZtcSharedSkillsImportParams,
     handler: async (params, context) => {
       assertHostDesktopOwner(context, 'Only the host desktop owner can import shared skills.')
-      return importAndSyncZtcSharedSkillFiles(params.mode, params.files, context.runtime.bots.list())
+      return importAndSyncZtcSharedSkillFiles(
+        params.mode,
+        params.files,
+        context.runtime.bots.list(),
+        undefined,
+        () => context.runtime.pelagoOrg.listDepartments()
+      )
     }
   })
 ]

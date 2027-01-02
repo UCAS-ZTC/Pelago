@@ -148,6 +148,7 @@ export async function refreshDirectStandingInstructions(args: {
         launchDirectory,
         initialBot: liveBot,
         linkedProjects: linked.projects,
+        listDepartments: args.listDepartments,
         botsRoot: args.botsRoot
       })
       skillsPrompt = discovered.skillsPrompt

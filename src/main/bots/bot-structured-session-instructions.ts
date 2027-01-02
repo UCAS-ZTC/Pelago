@@ -35,6 +35,8 @@ import {
 } from './pelago-shared-deliverables'
 import { botSessionInstructions } from './bot-session-instructions'
 import type { BotTurnContext } from './bot-turn-context'
+import { companySkillsOf } from './ztc-shared/ztc-company-skills'
+import { borrowSkillsSection } from './ztc-shared/ztc-company-skills-turn-context'
 import { appendZtcTeamRoster } from './ztc-shared/ztc-shared-defaults-and-skills'
 
 export type BotStructuredSessionWiringDeps = {
@@ -189,13 +191,22 @@ async function composeBotSessionInstructions(
     cloudCompat,
     capabilities
   )
+  const agent = botSessionAgent(homeBot.agent, record.provider)
+  // Pelago Direct's own list of skills says it already.
+  const borrow =
+    base && agent !== 'pelago-direct'
+      ? await companySkillsOf(homeBot, async () => departments).then(
+          (skills) => borrowSkillsSection(skills, agent),
+          () => null
+        )
+      : null
   const withRoster = await appendZtcTeamRoster(
-    base,
+    borrow ? `${base}\n\n${borrow}` : base,
     homeBot,
     allBots,
     listDepartments ? async () => departments : undefined,
     readUiLanguage(),
-    botSessionAgent(homeBot.agent, record.provider),
+    agent,
     true,
     capabilities?.hasGitRepos
   )

@@ -13,7 +13,6 @@ import type { BotLaunch } from '../../shared/bots/bot-launch'
 import type { BotModelSyncWarning } from '../../shared/bots/bot-model-sync'
 import { redactSecretLike } from '../../shared/crash-reporting/crash-report-redaction'
 import { isManagedModelFabricAgent } from '../../shared/model-fabric/model-fabric-harness-capabilities'
-import { ztcBotSharedSkillsEnabled } from '../../shared/ztc-bots/ztc-shared-bot-contract'
 import { supportedStructuredSeedOptions } from '../runtime/agent-session/installation/structured-agent-runtime-metadata'
 import { mintAgentSessionOperationId } from '../runtime/orchestration/mailbox/structured-pointer/structured-pointer-operation-id'
 import { hasAppEnvironment } from '../../shared/app-lifecycle/app-environment'
@@ -26,7 +25,7 @@ import { showBotSessionTab } from './bot-session-tab-show'
 import { botStartOptions } from './bot-start-options'
 import { requireStructuredHost } from './bot-structured-host'
 import { scheduleCodexManagedCatalogPrewarm } from '../codex/structured/launch/codex-managed-model-catalog-prewarm'
-import { syncZtcSharedSkillsForBot } from './ztc-shared/ztc-shared-defaults-and-skills'
+import { linkCompanySkills } from './ztc-shared/ztc-company-skills'
 
 const MAX_STALE_FENCE_ATTEMPTS = 3
 
@@ -246,10 +245,7 @@ export async function syncBotAfterOwnerModelUpdate(
     void linkBotOwnSkills(botHomeFolder(updated)).catch(() => {})
   }
   if (flags.inheritSharedSkills || flags.agent) {
-    await syncZtcSharedSkillsForBot(
-      botHomeFolder(updated),
-      ztcBotSharedSkillsEnabled(updated)
-    ).catch(() => {})
+    await linkCompanySkills(updated, () => runtime.pelagoOrg.listDepartments()).catch(() => {})
   }
   const modelFabricChanged =
     Boolean(flags.modelFabric) &&
