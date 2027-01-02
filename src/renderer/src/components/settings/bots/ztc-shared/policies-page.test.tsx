@@ -136,7 +136,8 @@ describe('the panel beside', () => {
 
   it('has the three switches with who uses them, what is stored, and the folder only as a button', async () => {
     render(page('instructions'))
-    const shown = await waitFor(() => panel()!)
+    await waitFor(() => expect(panel()).not.toBeNull())
+    const shown = panel()!
     expect(within(shown).getAllByRole('heading').map((heading) => heading.textContent)).toEqual([
       'New employee defaults',
       'Stored content'

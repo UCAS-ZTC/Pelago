@@ -376,7 +376,7 @@ describe('a link to the page', () => {
     openToolsPage(aim)
     await waitFor(() => expect(useAppStore.getState().ztcSharedHubTab).toBe('tools'))
     show(props)
-    await screen.findByText('Status')
+    await waitFor(() => expect(rowKeys()).toContain('local:tool_server:t1'))
   }
 
   it('opens the tool it means, also when the list comes later', async () => {
