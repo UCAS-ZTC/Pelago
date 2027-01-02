@@ -4,6 +4,7 @@ export const COMPANY_CHECKUP_SHARED_CARD = {
   name: 'company_checkup',
   command: 'bot checkup',
   employeeTool: true,
+  readOnly: true,
   approval: null,
   display: {
     iconCategory: 'listFiles',

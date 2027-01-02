@@ -4,6 +4,7 @@ export const SUBORDINATE_INSPECT_SHARED_CARD = {
   name: 'subordinate_inspect',
   command: 'bot inspect',
   employeeTool: false,
+  readOnly: true,
   approval: null,
   display: {
     iconCategory: null,

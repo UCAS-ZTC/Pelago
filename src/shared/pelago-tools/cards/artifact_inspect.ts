@@ -4,6 +4,7 @@ export const ARTIFACT_INSPECT_SHARED_CARD = {
   name: 'artifact_inspect',
   command: 'bot artifact show',
   employeeTool: false,
+  readOnly: true,
   approval: null,
   display: {
     iconCategory: 'search',

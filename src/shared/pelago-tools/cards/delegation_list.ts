@@ -4,6 +4,7 @@ export const DELEGATION_LIST_SHARED_CARD = {
   name: 'delegation_list',
   command: 'bot delegation list',
   employeeTool: false,
+  readOnly: true,
   approval: null,
   display: {
     iconCategory: 'listFiles',

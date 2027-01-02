@@ -4,6 +4,7 @@ export const WORKSPACE_LIST_SHARED_CARD = {
   name: 'workspace_list',
   command: 'repo list',
   employeeTool: false,
+  readOnly: true,
   approval: null,
   display: {
     iconCategory: 'listFiles',

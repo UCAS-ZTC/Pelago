@@ -7,6 +7,10 @@ const FILE = 'D:\\company\\deliverables\\schedule.docx'
 
 /** The mark on a finished, folded turn whose calls each have a row of their own. */
 function mark(...calls: Call[]): number {
+  return markOfTurn(calls)
+}
+
+function markOfTurn(calls: Call[], end?: { role: 'assistant' | 'system'; failed: boolean }): number {
   const rows = calls.map(([name, input, ok], n) => {
     const blocks: NativeChatBlock[] = [
       { type: 'tool-call', callId: `c${n}`, name, input, state: ok ? 'completed' : 'failed' },
@@ -18,6 +22,16 @@ function mark(...calls: Call[]): number {
       undefined
     )
   })
+  if (end) {
+    const text: NativeChatBlock = { type: 'text', text: 'The end.', ...(end.failed ? { tone: 'error' } : {}) }
+    rows.push(
+      nativeChatTurnFoldRow(
+        { id: 'end', role: end.role, blocks: [text], timestamp: 99, source: 'transcript' },
+        't1',
+        undefined
+      )
+    )
+  }
   return (
     nativeChatTurnFold({ rows, settledTurnKeys: new Set(['t1']), expandedTurnKeys: new Set() })
       .foldedFailedToolCounts.get('t1') ?? 0
@@ -57,5 +71,33 @@ describe('the mark of what a finished turn did not complete', () => {
     expect(mark(['exec', { command: ['npm', 'test'] }, false], ['exec', { command: ['dir'] }, true])).toBe(1)
     expect(mark(['delete_file', { path: FILE }, false], written)).toBe(1)
     expect(mark(['browser_click', { ref: 'e1' }, false], ['browser_click', { ref: 'e2' }, true])).toBe(1)
+  })
+
+  it('leaves out a look-up the answer did without, and nothing that does something', () => {
+    const answered = { role: 'assistant', failed: false } as const
+    const lookUps: Call[] = [
+      ['grep', { path: 'D:\\company', pattern: 'x' }, false],
+      ['read_file', { path: FILE }, false],
+      ['list_files', {}, false],
+      ['Grep', { pattern: 'x' }, false],
+      ['web_search', { query: 'x' }, false],
+      ['shared_memory_read', { scope: 'company' }, false],
+      ['mcp__pelago__delegation_list', {}, false]
+    ]
+    expect(markOfTurn(lookUps, answered)).toBe(0)
+    // A task often ends with its report and no more words.
+    expect(mark(...lookUps, ['delegation_report', { delegation_id: 'D-1' }, true])).toBe(0)
+    // Nothing came after them, or the turn broke off.
+    expect(markOfTurn(lookUps)).toBe(lookUps.length)
+    expect(markOfTurn(lookUps, { role: 'system', failed: true })).toBe(lookUps.length)
+    const doing: Call[] = [
+      ['run_shell', { command: 'dir' }, false],
+      ['write_file', { path: FILE }, false],
+      ['teammate_send', { to_bot: 'Anna' }, false],
+      ['delegation_dispatch', { to_bot: 'Anna' }, false],
+      ['shared_memory_write', { scope: 'company' }, false],
+      ['mcp__other__read_file', { path: FILE }, false]
+    ]
+    expect(markOfTurn(doing, answered)).toBe(doing.length)
   })
 })

@@ -5,6 +5,7 @@ export const READ_FILE_SHARED_CARD = {
   name: 'read_file',
   command: null,
   employeeTool: true,
+  readOnly: true,
   approval: SHARED_APPROVAL_SPECS.sensitive_read,
   display: {
     iconCategory: 'read',

@@ -4,6 +4,7 @@ export const GOVERNANCE_MATRIX_SHARED_CARD = {
   name: 'governance_matrix',
   command: 'bot governance matrix',
   employeeTool: false,
+  readOnly: true,
   approval: null,
   display: {
     iconCategory: null,
