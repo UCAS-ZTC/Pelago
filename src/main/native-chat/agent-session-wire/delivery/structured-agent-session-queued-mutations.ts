@@ -122,9 +122,6 @@ export function sendQueuedStructuredAgentMessage(
       if (hold === 'blocked') {
         return structuredAgentSessionSendBlock(record) ?? invalid('This conversation cannot send.')
       }
-      if (hold === 'prompt') {
-        return invalid('Answer the pending request before sending this message.')
-      }
       const row = await Promise.resolve(ctx.journal.queuedMessages.get(messageId))
       if (!row) {
         return invalid('No queued message by that id.')
@@ -143,20 +140,22 @@ export function sendQueuedStructuredAgentMessage(
       if (row.body.command && work.working()) {
         return invalid("A command can't be sent while the agent is working.")
       }
-      // Work that can't take input yet (starting, stopping, a different Codex choice) gets the card
-      // as a steer: the queue hands it over once it can, or as the next message after this turn.
+      // Work that can't take input yet (starting, stopping, a request that waits for an answer, a
+      // different Codex choice) gets the card as a steer: the queue hands it over once it can, or as
+      // the next message after this turn.
       if (
-        (work.activeTurnId() !== null || work.queueState().owedEnteredSubmissions.length > 0) &&
-        !canSteerStructuredQueuedMessage(
-          {
-            record,
-            work,
-            child: context.sessions.get(ctx.sessionId)?.child,
-            stopping: await context.readStopping(ctx.sessionId),
-            adapter: context.deps.adapter
-          },
-          row
-        )
+        hold === 'prompt' ||
+        ((work.activeTurnId() !== null || work.queueState().owedEnteredSubmissions.length > 0) &&
+          !canSteerStructuredQueuedMessage(
+            {
+              record,
+              work,
+              child: context.sessions.get(ctx.sessionId)?.child,
+              stopping: await context.readStopping(ctx.sessionId),
+              adapter: context.deps.adapter
+            },
+            row
+          ))
       ) {
         const card = (await ctx.journal.queuedMessages.steerWhenReady(messageId)) ?? row
         return { ok: true, value: { clientMessageId: operationId, queued: queuedReceipt(card) } }

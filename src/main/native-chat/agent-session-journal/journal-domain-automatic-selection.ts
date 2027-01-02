@@ -11,12 +11,15 @@ export function selectJournalAutomaticSubmission(
   facts: JournalSqlQueueFacts
 ) {
   const child = selection.child
+  if (selection.inputHeld) {
+    return { kind: 'selected' as const, card: null, steer: false, command: false }
+  }
   return selectJournalEligibleQueueCard(
     scope,
     selection.authority,
     now,
     facts,
-    true,
+    selection.turnWaitsForYes !== true,
     undefined,
     Boolean(
       child?.ready &&

@@ -12,6 +12,8 @@ export type StructuredAgentSessionRequestFailure = {
   kind: 'turn' | 'refused-send'
   id: string
   outcome: 'failure' | 'interruption'
+  /** For a refused message: a turn runs all the same, so only the message was refused and nothing ended. */
+  turnGoesOn?: () => Promise<boolean>
   capturePendingOutput?: () => (() => boolean) | undefined
   death?: NonNullable<StructuredAgentSessionHostSession['lastEndedChild']> &
     AgentSessionFailureWordsContext
@@ -230,6 +232,14 @@ export class StructuredAgentSessionRequestFailures {
       id: request.id,
       outcome,
       death,
+      ...(request.kind === 'refused-send'
+        ? {
+            turnGoesOn: () =>
+              journal.readInOrder(
+                async (reads) => (await reads.runningRequest())?.turnState === 'running'
+              )
+          }
+        : {}),
       capturePendingOutput: () =>
         clientMessageId && generation
           ? this.deps.capturePendingOutput?.({

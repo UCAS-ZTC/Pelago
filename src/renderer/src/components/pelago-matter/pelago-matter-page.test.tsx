@@ -62,6 +62,7 @@ import { FIXTURE_NOW, fixtureEvent, fixturePart, fixtureSheet } from './pelago-m
 import { PelagoMatterProgress } from './PelagoMatterSections'
 import { closePelagoMatter, openPelagoMatter } from './pelago-matter-open'
 import { PelagoMatterHost } from './PelagoMatterHost'
+import { instructWords } from './pelago-matter-words'
 
 const BOTS = ['Nora', 'Ben', 'Kim'].map(
   (name) =>
@@ -120,8 +121,10 @@ function openCompany(): void {
       item: async (itemId: string) => {
         const order = orders.find((entry) => entry.itemId === itemId)!
         return { observedAt: order.at, body: { kind: 'message', role: 'user', blocks: [{ type: 'text', text: order.text }] } }
-      }
+      },
+      submission: async () => undefined
     }),
+    conversation: async () => ({ journal: { queuedMessages: { list: async () => [] } } }),
     publishedWork: () => ({ working: false }),
     hasSession: () => false
   } as never)
@@ -459,6 +462,23 @@ describe('the page', () => {
     expect(asked.textContent?.match(/Good morning/g)).toHaveLength(1)
     // Nothing in the list says it: then the last line does.
     expect(progress([]).textContent).toContain('Waiting for your approval')
+  })
+
+  it('says of added words whether they still wait or have arrived', () => {
+    const events = [
+      fixtureEvent({ kind: 'instructed', who: null, note: 'Large cups too.' }),
+      fixtureEvent({ kind: 'instructed', who: null, note: 'Name the price.', outcome: 'open' })
+    ]
+    const list = render(<PelagoMatterProgress matter={{ state: 'running', parts: [], events }} now={FIXTURE_NOW} />).container
+    expect([...list.querySelectorAll('li')].map((line) => /added instructions( \(queued\))?/.exec(line.textContent ?? '')?.[0])).toEqual([
+      'added instructions',
+      'added instructions (queued)'
+    ])
+    const say = (key: string, words: string) => (key.endsWith('.queued') ? words : '')
+    expect(instructWords({ outcome: 'waits', name: 'Nora' }, say as never)).toEqual({
+      isSent: true,
+      text: 'Queued. {{name}} gets it once the approval of the current step is decided.'
+    })
   })
 
   it('shows the whole order on request exactly when it is cut', async () => {

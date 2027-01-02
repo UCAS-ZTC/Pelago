@@ -16,6 +16,7 @@ import { admitAcpDispatch, rejectedAcpDispatch } from '../turns/acp-dispatch-rej
 import type { AcpStructuredSession } from './acp-structured-session-contract'
 
 import { applyAcpMessageOptions, mailModelCommand } from '../turns/acp-message-execution-options'
+import { acpInputHeld, acpSteeringMode } from './acp-session-input'
 import * as stop from '../turns/acp-structured-stop'
 import { acpDispatchPrompt } from '../turns/acp-prompt-content'
 import {
@@ -290,17 +291,10 @@ export class AcpStructuredSessionAdapter implements SessionAdapter {
     return session ? childState.isAcpReadySession(session) && session.turns.running : false
   }
 
-  steeringMode: SessionAdapter['steeringMode'] = (sessionId) => {
-    const session = this.children.sessions.get(sessionId)
-    // One mail at a time: the host keeps later mail until a held steer settles.
-    return childState.isAcpReadySession(session) &&
-      session.turns.running &&
-      session.turns.steersMail &&
-      !session.turns.holdsSteers &&
-      !this.preparingMail.get(session)
-      ? 'inject'
-      : 'queue'
-  }
+  steeringMode: SessionAdapter['steeringMode'] = (sessionId) =>
+    acpSteeringMode(this.children.sessions.get(sessionId), this.preparingMail)
+
+  inputHeld = (sessionId: string): boolean => acpInputHeld(this.children.sessions.get(sessionId))
 
   confirmIdle: NonNullable<SessionAdapter['confirmIdle']> = (sessionId) =>
     acpChildConfirmIdle(this.children.sessions.get(sessionId))

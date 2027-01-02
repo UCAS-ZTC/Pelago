@@ -166,6 +166,8 @@ export class StructuredAgentSessionAdapterRouter implements Adapter {
 
   steeringMode = (id: string) => this.liveOwnerOrNull(id)?.steeringMode?.(id)
 
+  inputHeld = (id: string): boolean => this.liveOwnerOrNull(id)?.inputHeld?.(id) ?? false
+
   requiresModelTransitionRestart: NonNullable<Adapter['requiresModelTransitionRestart']> = (
     input
   ) => this.liveOwnerOrNull(input.sessionId)?.requiresModelTransitionRestart?.(input) ?? false

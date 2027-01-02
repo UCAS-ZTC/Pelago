@@ -12267,6 +12267,7 @@
         "runDone": "工作流程已完成：{{title}}",
         "file": "{{who}} 交付檔案",
         "handedOnSome": "{{who}} 分派 {{count}} 項任務",
+        "instructedWaits": "{{who}} 補充要求（已排隊）",
         "instructed": "{{who}} 補充要求"
       },
       "outcome": {
@@ -12290,6 +12291,7 @@
         "send": "傳送",
         "hint": "傳送給 {{name}}。",
         "sentNow": "已傳送，{{name}} 正在處理。",
+        "queued": "已排隊，目前步驟的審批有結果後，{{name}} 就會收到。",
         "sentNext": "已傳送，{{name}} 完成目前步驟後處理。",
         "handedIn": "{{name}} 已提交結果，請用「退回修改」說明需要更改的內容。",
         "ended": "未傳送：這個事項已結束。",

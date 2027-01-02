@@ -1,10 +1,8 @@
 import { restoreJournalSqlFailure } from '../../agent-session-journal/journal-sql-failure'
-import {
-  QUEUED_MESSAGE_PAUSED_SEND_FAILED,
-  type AgentSessionQueueBatchBlock,
-  type AgentSessionQueuedMessage,
-  type AgentSessionQueuedMessagePausedReason,
-  type AgentSessionQueuePause
+import type {
+  AgentSessionQueueBatchBlock,
+  AgentSessionQueuedMessage,
+  AgentSessionQueuePause
 } from '../../../../shared/agent-session/requests/agent-session-queued-message-wire'
 import type { AgentSessionRecordStore } from '../../../runtime/agent-session/records/agent-session-record-store'
 import type { SqlAgentSessionJournal as AgentSessionJournal } from '../../agent-session-journal/journal-sql-store'
@@ -15,8 +13,11 @@ import {
   visibleResumableQueuePause,
   type DerivedQueuePause
 } from '../../agent-session-journal/queued-messages/queued-message-pause'
+import { computePublishedQueuedMessages } from './structured-agent-session-published-cards'
+import { structuredTurnHoldsInput } from './structured-agent-session-input-waits'
 import { structuredQueuePauses } from './structured-agent-session-queued-pause'
 import type { StructuredQueueGateInput } from './structured-agent-session-queued-gate'
+import type { StructuredAgentSessionAdapter } from '../providers/structured-agent-session-adapter'
 import type { StructuredAgentSessionCurrentWorkHost } from '../observations/structured-agent-session-host-current-work'
 import { captureHostStructuredAgentSessionWork } from '../observations/structured-agent-session-read-work'
 import { StructuredAgentSessionObservedWork } from '../observations/structured-agent-session-observed-work'
@@ -43,6 +44,8 @@ type QueueSendGate = (
   | (StructuredQueueGateInput & {
       state: ReturnType<StructuredAgentSessionObservedWork['queueState']>
       selected: QueuedMessageRow | null
+      /** What is meant for the running turn waits in the queue all the same, and is shown there. */
+      holdsInput?: boolean
     })
   | null
 >
@@ -50,6 +53,7 @@ type QueueSendGate = (
 export function structuredQueueSendGate(
   host: StructuredAgentSessionCurrentWorkHost & {
     store: Pick<AgentSessionRecordStore, 'getRecord'>
+    adapter?: Pick<StructuredAgentSessionAdapter, 'inputHeld'>
   },
   sessionId: string,
   now: () => number,
@@ -81,62 +85,15 @@ export function structuredQueueSendGate(
       authority: captureHostStructuredAgentSessionWork(host, sessionId, journal),
       work,
       state: work.queueState(),
-      selected: answer.queue.card
+      selected: answer.queue.card,
+      holdsInput: !!host.adapter && structuredTurnHoldsInput(host.adapter, sessionId)
     }
   }
-}
-
-/** Waiting and returned rows only. `paused` is a per-card hold (a failed conversion); a person's
- *  Stop pauses the queue, published once beside it. */
-function computePublishedQueuedMessages(
-  rows: readonly QueuedMessageRow[]
-): AgentSessionQueuedMessage[] {
-  const published: AgentSessionQueuedMessage[] = []
-  for (const row of rows) {
-    if (row.state !== 'waiting' && row.state !== 'returned') {
-      continue
-    }
-    const held = row.state === 'waiting' && row.holdReason !== null
-    const steers =
-      row.state === 'waiting' &&
-      !held &&
-      row.deliveryMode === 'steer' &&
-      row.unattended === false &&
-      row.body.command === undefined
-    let body = row.body
-    let itemOwner = row.body.itemOwner
-    if (itemOwner !== undefined) {
-      const { itemOwner: extracted, ...wireBody } = row.body
-      itemOwner = extracted
-      body = wireBody
-    }
-    published.push({
-      messageId: row.messageId,
-      position: row.position,
-      body,
-      state: row.state,
-      ...(itemOwner ? { itemOwner } : {}),
-      ...(held ? { paused: true as const } : {}),
-      // Unknown stored reasons remain plain holds.
-      ...(held && isPublishedPausedReason(row.holdReason) ? { pausedReason: row.holdReason } : {}),
-      ...(row.state === 'returned' ? { returnedReason: row.returnedReason } : {}),
-      ...(row.state === 'returned' && row.returnedRejection
-        ? { returnedRejection: row.returnedRejection }
-        : {}),
-      ...(steers ? { steers: true as const } : {})
-    })
-  }
-  return published
-}
-
-function isPublishedPausedReason(
-  reason: string | null
-): reason is AgentSessionQueuedMessagePausedReason {
-  return reason === QUEUED_MESSAGE_PAUSED_SEND_FAILED
 }
 
 type ListMemo = {
   key: string
+  holdsInput: boolean
   floor: string
   serialized: string
   list: AgentSessionQueuedMessage[]
@@ -209,22 +166,26 @@ function publishBatchBlock(
   return next
 }
 
-async function publishedQueueRows(journal: AgentSessionJournal): Promise<ListMemo> {
+async function publishedQueueRows(
+  journal: AgentSessionJournal,
+  holdsInput = listMemos.get(journal)?.holdsInput ?? false
+): Promise<ListMemo> {
   const key = journal.queuedMessages.revision()
   const floor = JSON.stringify(journal.reopenFloor())
   const memo = listMemos.get(journal)
-  if (memo && memo.key === key && memo.floor === floor) {
+  if (memo && memo.key === key && memo.floor === floor && memo.holdsInput === holdsInput) {
     return memo
   }
   const rows = await journal.queuedMessages.list()
   const pauses = await structuredQueuePauses(journal)
-  const list = computePublishedQueuedMessages(rows)
+  const list = computePublishedQueuedMessages(rows, holdsInput)
   if (list.length >= 2) {
     list[0]!.batchRevision = queueBatchRevision(journal.physicalCursor().epoch, rows, pauses)
   }
   const serialized = JSON.stringify(list)
   const next = {
     key,
+    holdsInput,
     floor,
     serialized,
     list: memo?.serialized === serialized ? memo.list : list,
@@ -251,8 +212,8 @@ export async function readQueuePublication(
   inLane = false
 ): Promise<QueuePublication | null> {
   const read = async () => {
-    const memo = await publishedQueueRows(journal)
-    const { rows: cardRows, pauses } = memo
+    const known = await publishedQueueRows(journal)
+    const { rows: cardRows, pauses } = known
     const personal = { queue: { cards: new Map(cardRows.map((row) => [row.messageId, row])) } }
     const resumable = visibleResumableQueuePause(pauses, cardRows)
     // The input order indexes pending sends, so a held queue never rescans history.
@@ -260,6 +221,7 @@ export async function readQueuePublication(
     if (!input) {
       return null
     }
+    const memo = await publishedQueueRows(journal, input.holdsInput === true)
     const { state } = input
     const sending = state.owedSendingSubmissions
     const pause =

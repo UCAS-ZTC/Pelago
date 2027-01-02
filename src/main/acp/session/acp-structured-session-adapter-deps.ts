@@ -54,6 +54,15 @@ export type AcpStructuredSessionAdapterDeps = {
     producer?: StructuredAgentSessionChildWorkProducer
   ) => void
   onDispatchSettledLate?: (settlement: { sessionId: string } & AcpDispatchSettlement) => void
+  /** The agent takes prompts again after one of its requests kept it from that. */
+  onInputFree?: (sessionId: string) => void
+  /** Messages that reached the agent and were never read, because its run ended first: the host gives them to the
+   *  chat's next turn. `refused` is what the no that ended the run was about. Settled once they are saved. */
+  onWordsUnread?: (input: {
+    sessionId: string
+    clientMessageIds: string[]
+    refused: string | null
+  }) => Promise<void>
   persistResumePoint?: (input: {
     sessionId: string
     fence: number

@@ -97,12 +97,8 @@ jobs:
           retry_wait_seconds: 30
           command: pnpm install --frozen-lockfile --ignore-scripts
 
-      - name: Show why the next step is not started from Git Bash
-        shell: bash
-        run: whoami.exe //priv | grep -E 'SeBackup|SeRestore'
-
       - name: Compile the installer scripts and run backup, rollback and takeover
-        # Started from Git Bash, denied rights did not count (see the line above), which one test needs.
+        # Started from Git Bash, denied rights did not count, which one test needs; the test says so itself.
         shell: pwsh
         run: node config/nsis/run-rollback-verification.mjs
 
