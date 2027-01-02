@@ -29,6 +29,7 @@ import {
 } from './pelago-shared-file-overwrite-rules'
 
 import { isStandingOrderFor } from './pelago-shared-file-standing-order'
+import { type ReadOnce, recordsBefore, type SharedFileContentBefore } from './pelago-shared-file-content-before'
 
 export { suggestFreeSiblingFileName }
 export type { SharedFileAuthorInfo, SharedFileOverwriteDecision }
@@ -45,6 +46,10 @@ export type SharedFileWriteInspectInput = {
   forceNewOnly?: boolean
   /** Before a file is taken away: only its one and only author counts, by the records of who wrote it. */
   forceSoleAuthor?: boolean
+  /** After a command: whose it was with the content that stood there before it, not with what stands there now. */
+  stoodBefore?: SharedFileContentBefore
+  /** For many files at once: what is the same for all of them is read a single time. */
+  once?: ReadOnce
   inFlightOrRecentAuthor?: SharedFileAuthorInfo | null
   reservedPathKeys?: ReadonlySet<string>
   readVerifiedOwnerMessages?: (sessionId: string, turnId?: string) => Promise<OwnerVerifiedMessage[]>
@@ -69,7 +74,9 @@ export async function evaluateSharedFileWriteGuard(
   runtime: OrcaRuntimeService,
   input: SharedFileWriteInspectInput
 ): Promise<SharedFileOverwriteDecision> {
-  const live = await readLiveFileMeta(input.absPath).catch(() => ({ exists: false as const }))
+  const live = input.stoodBefore
+    ? { exists: true as const, ...input.stoodBefore }
+    : await readLiveFileMeta(input.absPath).catch(() => ({ exists: false as const }))
   const inFlightAuthor = hydrateAuthorName(runtime, input.inFlightOrRecentAuthor)
 
   if (!live.exists) {
@@ -104,13 +111,15 @@ export async function evaluateSharedFileWriteGuard(
     return { kind: 'block', message: '', suggestedFileName: '', author: author ?? UNKNOWN_SHARED_FILE_AUTHOR }
   }
 
+  const once: ReadOnce = input.once ?? ((_name, read) => read())
   let auditReadFailed = false
   let auditLookup: AuditedAuthor = {
     author: null,
     modifiedOutOfBand: false
   }
   try {
-    const audits = await runtime.pelagoOrg.listFileAudits(2000, basename(input.absPath))
+    const listed = await runtime.pelagoOrg.listFileAudits(2000, basename(input.absPath))
+    const audits = input.stoodBefore ? recordsBefore(listed, input.stoodBefore) : listed
     auditLookup = resolveAuthorFromAudits(runtime, audits, input.absPath, live.sha256)
   } catch {
     auditReadFailed = true
@@ -127,10 +136,12 @@ export async function evaluateSharedFileWriteGuard(
   let allDelegations: PelagoDelegationRecord[] = []
   let activeDelegation: PelagoDelegationRecord | null = null
   try {
-    const [listed, active] = await Promise.all([
-      runtime.pelagoOrg.listDelegations({ limit: 200 }),
-      runtime.pelagoOrg.findActiveDelegationForSession(input.sessionId)
-    ])
+    const [listed, active] = await once('delegations', () =>
+      Promise.all([
+        runtime.pelagoOrg.listDelegations({ limit: 200 }),
+        runtime.pelagoOrg.findActiveDelegationForSession(input.sessionId)
+      ])
+    )
     allDelegations = listed
     activeDelegation = active
   } catch {
@@ -156,13 +167,12 @@ export async function evaluateSharedFileWriteGuard(
     if (effectiveAuthor.botId !== null && effectiveAuthor.botId === input.callerBotId) {
       return { kind: 'allow', reason: 'self_authored' }
     }
-    const ownerMessages = input.readVerifiedOwnerMessages
-      ? await input.readVerifiedOwnerMessages(input.sessionId, input.turnId).catch(() => [])
-      : await collectVerifiedOwnerMessagesForMatter(
-          input.sessionId,
-          ownerDepsForRuntime(runtime),
-          input.turnId
-        ).catch(() => [])
+    const { readVerifiedOwnerMessages: readMessages, sessionId, turnId } = input
+    const ownerMessages = await once('messages', () =>
+      readMessages
+        ? readMessages(sessionId, turnId)
+        : collectVerifiedOwnerMessagesForMatter(sessionId, ownerDepsForRuntime(runtime), turnId)
+    ).catch(() => [])
     if (matchesOwnerExplicitOverwrite(ownerMessages, input.absPath)) {
       return { kind: 'allow', reason: 'owner_explicit' }
     }
