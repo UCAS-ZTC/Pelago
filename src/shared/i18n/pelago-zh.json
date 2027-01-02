@@ -12355,6 +12355,7 @@
       "noProgress": "暂无进展记录。",
       "files": "文件（{{count}}）",
       "event": {
+        "agreed": "{{who}} 更新了当前约定",
         "handedOn": "{{who}} 交给 {{to}}：{{title}}",
         "handedIn": "{{who}} 提交结果",
         "corrected": "{{who}} 更正结果",

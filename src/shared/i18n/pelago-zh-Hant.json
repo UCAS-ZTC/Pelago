@@ -12355,6 +12355,7 @@
       "noProgress": "暫無進展記錄。",
       "files": "檔案（{{count}}）",
       "event": {
+        "agreed": "{{who}} 更新了目前約定",
         "handedOn": "{{who}} 交給 {{to}}：{{title}}",
         "handedIn": "{{who}} 提交結果",
         "corrected": "{{who}} 更正結果",
