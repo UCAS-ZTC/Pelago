@@ -10662,6 +10662,14 @@
         "view"
       ],
       [
+        "bot shared-skills list",
+        "view"
+      ],
+      [
+        "bot shared-skills show",
+        "view"
+      ],
+      [
         "bot model catalog",
         "view"
       ],
@@ -11087,6 +11095,14 @@
       ],
       [
         "bot shared-defaults set",
+        "host"
+      ],
+      [
+        "bot shared-skills add",
+        "host"
+      ],
+      [
+        "bot shared-skills remove",
         "host"
       ],
       [
@@ -12830,6 +12846,7 @@
       "bot shared-memory",
       "bot shared-soul",
       "bot shared-defaults",
+      "bot shared-skills",
       "bot model",
       "bot pipeline",
       "bot vault",

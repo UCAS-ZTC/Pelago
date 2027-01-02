@@ -30,6 +30,7 @@ import { applyApprovedAutomationLimitsProposal } from '../../runtime/rpc/methods
 import { applyApprovedMatterRequest } from './pelago-matter-request-ask'
 import { applyApprovedPipelineProposal } from '../pelago-pipelines/pelago-pipeline-governance-apply'
 import { applyApprovedSharedMemoryProposal } from './pelago-shared-memory-governance'
+import { applyApprovedSharedSkillProposal } from './pelago-shared-skill-governance'
 import { resumeApprovedExecutionProposal } from './pelago-governance-exec-resume'
 export { rollbackPelagoAuditRecord } from './pelago-governance-rollback'
 
@@ -72,6 +73,13 @@ export async function applyApprovedPelagoProposal(
     }
     case 'shared_defaults.set': {
       const applied = await applyApprovedSharedDefaultsProposal(runtime, payload)
+      beforeJson = applied.beforeJson
+      afterJson = applied.afterJson
+      auditTargetId = applied.auditTargetId
+      break
+    }
+    case 'shared_skill.edit': {
+      const applied = await applyApprovedSharedSkillProposal(runtime, payload)
       beforeJson = applied.beforeJson
       afterJson = applied.afterJson
       auditTargetId = applied.auditTargetId

@@ -61,6 +61,8 @@ const LOOK_AROUND_BLOCKED_PELAGO_METHODS = new Set([
   'bots.shared.memory.forget',
   'bots.shared.memory.undo',
   'bots.shared.topic.write',
+  'bots.shared.skills.add',
+  'bots.shared.skills.remove',
   'bots.cards.upsert',
   'bots.cards.patchPoint',
   'bots.cards.remove'

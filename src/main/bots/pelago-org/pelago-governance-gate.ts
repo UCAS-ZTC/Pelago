@@ -68,8 +68,9 @@ export function evaluatePelagoGovernanceAccess(
   if (input.request.touchesPrivilegePolicy) {
     return {
       verdict: 'deny',
-      message:
-        'Only your human owner can change the governance policy mode (A/B/C) or grant Chief/high-risk authority.'
+      message: input.request.ownerOnlyFields?.length
+        ? `Only your human owner can change these, in the Pelago window: ${input.request.ownerOnlyFields.join(', ')}.`
+        : 'Only your human owner can change the governance policy mode (A/B/C) or grant Chief/high-risk authority.'
     }
   }
 
@@ -96,7 +97,8 @@ export function evaluatePelagoGovernanceAccess(
     action === 'shared_soul.set' ||
     action === 'shared_defaults.set' ||
     action === 'shared_memory.edit' ||
-    action === 'shared_memory.undo'
+    action === 'shared_memory.undo' ||
+    action === 'shared_skill.edit'
   ) {
     return evaluateSharedHubCompanyConfig(companyCtx)
   }

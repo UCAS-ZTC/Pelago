@@ -9,6 +9,7 @@ import {
 } from '@/components/skills/creation/CreateLocalSkillDialog'
 import { useTranslate } from '@/i18n/use-translate'
 import type { ZtcSharedSkillSummary } from '../../../../../../shared/ztc-bots/ztc-shared-defaults-schema'
+import { ZtcSharedSkillTile } from './ZtcSharedSkillTile'
 
 export function joinDisplayPath(base: string, child: string): string {
   const sep = base.includes('\\') ? '\\' : '/'
@@ -118,21 +119,12 @@ export function ZtcSharedDefaultsSkillsPool({
       ) : (
         <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,15rem),1fr))] gap-2.5">
           {sharedSkills.map((skill) => (
-            <div
+            <ZtcSharedSkillTile
               key={skill.folder}
-              className="flex min-w-0 flex-col gap-1 rounded-lg border border-border/75 bg-muted/20 px-3 py-2.5 pelago-inset-well"
-              title={skill.description}
-            >
-              <span className="truncate text-xs font-medium text-foreground">{skill.name}</span>
-              {skill.description ? (
-                <p className="line-clamp-2 text-2xs leading-relaxed text-muted-foreground">
-                  {skill.description}
-                </p>
-              ) : null}
-              <span className="truncate font-mono text-3xs text-muted-foreground/80">
-                {skill.folder}
-              </span>
-            </div>
+              skill={skill}
+              removable={isLocalHost && !offline}
+              onChanged={onSkillsChanged}
+            />
           ))}
         </div>
       )}

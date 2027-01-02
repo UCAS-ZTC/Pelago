@@ -623,6 +623,7 @@
         "artifactDescription": "Description",
         "artifactPrivateMemory": "Private Memory",
         "artifactPrivateSkill": "Private Skill",
+        "artifactSharedSkill": "Shared Skill",
         "impactUnclear": "Pelago cannot tell for certain what this does, so it cannot undo it either.",
         "impactFileTooLargeNoUndo": "This file is too large to back up; changing it cannot be undone.",
         "impactSnapshotFailedNoUndo": "Could not save a backup before editing; this change cannot be undone.",
@@ -641,6 +642,7 @@
         "pipeline.delete": "Delete Workflow",
         "pipeline.gate_approval": "Decide whether a workflow continues",
         "company_tool.save": "Save a tool for the company",
+        "shared_skill.edit": "Change Shared Skills",
         "approval.matter_request": "Skip a step or use an outside tool",
         "im.outbound_file_blocked": "Blocked IM Outbound File",
         "exec.file_write": "Write Project / Shared File",
@@ -725,6 +727,9 @@
       },
       "summary": {
         "enabled": "Enable",
+        "skillAdd": "Add",
+        "skillReplace": "Replace",
+        "skillRemove": "Remove",
         "disabled": "Disable"
       },
       "audit": {
@@ -7156,6 +7161,11 @@
       "createLocalDestination": "Destination",
       "createLocalError": "Could not create this skill.",
       "createLocalSkill": "New Skill",
+      "sharedRemoveAria": "Remove shared skill {{name}}",
+      "sharedRemoveConfirm": "Confirm removal",
+      "sharedRemoved": "Shared skill {{name}} removed",
+      "sharedRemoveUndo": "Undo",
+      "sharedRestored": "Shared skill {{name}} restored",
       "createLocalSuccess": "Created skill \"{{slug}}\".",
       "createLocalTitle": "New Skill",
       "createSkillAction": "Create Skill",

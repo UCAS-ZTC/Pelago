@@ -14,6 +14,7 @@ These Pelago-native commands work completely locally in standalone mode (zero ex
 | Extract, verify, or inspect source-grounded local artifacts | `ORCA bot artifact extract\|verify\|list\|show\|remove ...` |
 | Read or update company shared memory and topic docs | `ORCA bot shared-memory list\|add\|forget\|search\|topic-read\|topic-write ...` |
 | Read or update company shared soul & defaults | `ORCA bot shared-soul get\|set`, `ORCA bot shared-defaults get\|set` |
+| List, show, add or remove the skills all employees inherit | `ORCA bot shared-skills list\|show\|add\|remove ...` |
 | Manage departments, department memory & org tree | `ORCA bot dept list\|create\|update\|delete\|assign\|sync-channel\|memory-get\|memory-set`, `ORCA bot org tree\|assign`, `ORCA bot configure` |
 | Inspect, run, or switch bot Model Routing Center bindings | `ORCA bot model catalog\|run\|switch ...` |
 | Manage live dashboard metric cards | `ORCA bot card list\|show\|upsert\|patch\|remove ...` |

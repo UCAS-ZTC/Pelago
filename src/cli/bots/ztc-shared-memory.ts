@@ -8,6 +8,7 @@ import { printResult } from '../output/command-result-output'
 import { RuntimeClientError } from '../runtime/connection/types'
 import { callBots, findBot } from './bot'
 import { pelagoCliBotCaller } from './pelago-governance'
+import { formatDepartmentMatches, searchDepartmentMemories } from './pelago-shared-memory-search-cli'
 import { formatLocalTime } from '../output/local-time'
 
 export const ZTC_BOT_SHARED_MEMORY_HANDLERS: Record<string, CommandHandler> = {
@@ -104,6 +105,16 @@ export const ZTC_BOT_SHARED_MEMORY_HANDLERS: Record<string, CommandHandler> = {
       'bots.shared.memory.search',
       { query }
     )
+    if (flags.has('departments')) {
+      const departments = await searchDepartmentMemories(client, query)
+      printResult({ ...result, result: { ...result.result, departments } }, json, (value) =>
+        [
+          ...value.matches.map((item) => `[${item.file}] ${item.line}`),
+          formatDepartmentMatches(value.departments)
+        ].join('\n')
+      )
+      return
+    }
     printResult(result, json, (value) =>
       value.matches.length === 0
         ? 'No shared memory matches found.'

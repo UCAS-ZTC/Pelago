@@ -12,7 +12,7 @@ import type { CommandHandler } from '../dispatch/dispatch'
 import { printResult } from '../output/command-result-output'
 import { RuntimeClientError } from '../runtime/connection/types'
 import { callBots, findBot } from './bot'
-import { pelagoCliBotCaller } from './pelago-governance'
+import { pelagoCliBotCaller } from './pelago-cli-bot-caller'
 import { formatStagedWriteCliOutput, type StagedWriteCliResponse } from './pelago-subordinate-cli'
 
 function parseBoolFlag(raw: string | undefined, flag: string): boolean | undefined {

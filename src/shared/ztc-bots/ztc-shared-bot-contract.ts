@@ -76,6 +76,8 @@ export const ZtcSharedSaveSoulParams = lazyZodSchema(() =>
   z.strictObject({
     text: z.string().max(100_000),
     expectedSignature: z.string().max(128).optional(),
+    /** Shows what would change and changes nothing. */
+    dryRun: z.boolean().optional(),
     ...pelagoBotCallerFields()
   })
 )

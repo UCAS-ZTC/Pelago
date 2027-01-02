@@ -57,7 +57,7 @@ export function evaluateSharedHubCompanyConfig(ctx: CompanyConfigEvalContext): P
   const { action } = input.request
   const allowedByRole = auth.manageSharedHub
   const allowedByGrant = hasDelegationGrant(delegation, 'manage_shared_hub')
-  if (!allowedByRole && !allowedByGrant) {
+  if ((!allowedByRole && !allowedByGrant) || (input.request.chiefOnly && auth.role !== 'chief')) {
     return deny(
       `${bot.name} does not have Shared Hub governance permission. ${CHIEF_ONLY_COMPANY_SETTINGS_HINT}`
     )
@@ -72,6 +72,8 @@ export function evaluateSharedHubCompanyConfig(ctx: CompanyConfigEvalContext): P
   }
   const requiresApproval =
     auth.requiresOwnerApprovalForGlobalConfig ||
+    // Files every employee follows: from anybody but the chief they always wait for the owner.
+    action === 'shared_skill.edit' ||
     ((action === 'shared_soul.set' || action === 'shared_defaults.set') &&
       input.policy !== 'autonomous')
   return {
