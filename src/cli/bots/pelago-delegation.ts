@@ -1,5 +1,6 @@
 // CLI commands for Pelago hierarchical delegations: dispatch, report, escalate, and delegation list/accept/reject/cancel.
 import type { PelagoDelegationRecord } from '../../shared/ztc-bots/pelago-delegation-contract'
+import { HANDED_OUT_WORDS } from '../../shared/ztc-bots/pelago-handed-out-words'
 import type { MatterStopResult } from '../../shared/ztc-bots/pelago-matter-stop-contract'
 import { formatStopLines } from './pelago-delegation-stop-format'
 import { handleBotDelegationAccept } from './pelago-delegation-batch-format'
@@ -161,7 +162,7 @@ export const PELAGO_DELEGATION_HANDLERS: Record<string, CommandHandler> = {
       res,
       json,
       ({ delegation }) =>
-        `Dispatched ${delegation.delegationId} -> ${delegation.assigneeBotId} (${delegation.title}) [notify=${delegation.notifyPolicy}${delegation.sharedFiles?.length ? ` files=${delegation.sharedFiles.length}` : ''}].${formatCliSkippedSharedFilesSuffix(delegation)}`
+        `Dispatched ${delegation.delegationId} -> ${delegation.assigneeBotId} (${delegation.title}) [notify=${delegation.notifyPolicy}${delegation.sharedFiles?.length ? ` files=${delegation.sharedFiles.length}` : ''}].${delegation.issuerBotId ? ` ${HANDED_OUT_WORDS}` : ''}${formatCliSkippedSharedFilesSuffix(delegation)}`
     )
   },
 

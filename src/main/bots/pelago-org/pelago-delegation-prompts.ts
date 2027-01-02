@@ -6,6 +6,7 @@ import type {
   PelagoDelegationRecord,
   PelagoDelegationSharedFile
 } from '../../../shared/ztc-bots/pelago-delegation-contract'
+import { JUDGE_RESULT_WORDS } from '../../../shared/ztc-bots/pelago-handed-out-words'
 import { normalizeBotOrg } from '../../../shared/ztc-bots/pelago-org-tree'
 import { BOT_ORCA_CLI } from '../bot-preamble'
 import {
@@ -205,7 +206,11 @@ export function buildPelagoSuperiorWakePrompt(
     ...(deliverableLines.length > 0 ? ['', ...deliverableLines] : []),
     ...(options?.askedFor ?? []),
     '',
-    [nextActionsLine, acceptVersionWords(delegation, Boolean(options?.useNativeCollabTools))].filter(Boolean).join(' ')
+    [
+      nextActionsLine,
+      acceptVersionWords(delegation, Boolean(options?.useNativeCollabTools)),
+      delegation.status === 'submitted' ? JUDGE_RESULT_WORDS : ''
+    ].filter(Boolean).join(' ')
   ].join('\n')
 }
 

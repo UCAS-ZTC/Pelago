@@ -1,6 +1,7 @@
 // Delegation dispatch, report, escalate, action, and listing operations for Pelago Direct collaboration services.
 import type { MatterStopItem, MatterStopResult } from '../../shared/ztc-bots/pelago-matter-stop-contract'
 import type { Bot } from '../../shared/bot-types'
+import { HANDED_OUT_WORDS } from '../../shared/ztc-bots/pelago-handed-out-words'
 import { delegationReportCorrection, delegationReportReplacement, delegationReportVersion } from '../../shared/ztc-bots/pelago-delegation-correction'
 import { parseDelegationDeliverables } from '../bots/pelago-org/pelago-delegation-deliverables'
 import { enrichDelegationsWithLiveProgress } from '../bots/pelago-org/pelago-delegation-live-progress'
@@ -47,6 +48,7 @@ export async function dispatchCollabDelegation(
     assigneeBotId: delegation.assigneeBotId,
     status: delegation.status,
     batchId: delegation.batchId,
+    theirs: HANDED_OUT_WORDS,
     ...(input.after?.length && delegation.assigneeSessionId === null
       ? { begins: 'by itself, with their result and files, as soon as what it builds on is handed in' }
       : {}),

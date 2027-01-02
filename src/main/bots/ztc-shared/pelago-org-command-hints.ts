@@ -39,6 +39,11 @@ function buildLiveGovernanceMatrixSummary(
   return `- **Live Permission Matrix (\`policy=${matrix.policy}\`, \`role=${matrix.role}\`)**: ${parts.join('; ')}.`
 }
 
+/** Decided before anybody is asked. In our trials chiefs did well when left to judge, but made a second time themselves
+ *  what they had just handed out, at up to three times the cost. */
+const whoDoesItHint = (ownerLabel: string): string =>
+  `- **Who does it**: Whoever ${ownerLabel} or your manager names for it. Otherwise judge by the work: do it yourself when you have what it takes; give it to the one below you whose knowledge, tools, rights or standing duty it needs. One person makes a piece whole; several only for big parts that do not need each other, because a hand-over costs more than a small part is worth. What you handed out is theirs: do not look it up or make it yourself meanwhile, go on with what is left for you or end your turn. When it comes back, judge it against the order and sample what matters most; what is wrong goes back with the reason.`
+
 export function buildIsolatedCodeChangesHint(
   useNativeCollab = false,
   agent: BotAgent = 'pelago-direct'
@@ -88,6 +93,7 @@ export function buildPelagoHierarchyCommandHints(input: {
   }
 
   if (auth.manageSubordinates && directReports.length > 0) {
+    hints.push(whoDoesItHint(inlineUntrusted(terms.ownerLabel)))
     if (useNativeCollab) {
       hints.push(
         '- **Dispatch & supervise**: Call `delegation_dispatch` (supports `shared_files`, `batch_id`, `expected_count`, `notify_policy` `each`|`batch_all`|`fail_fast_cancel`; use `teammate_send` only for peers). The order you work from goes along word for word: add what to achieve, why, and what you found out or doubt. How is theirs to judge; they know their own rules. Hand out parts that build on each other at once: `after` names the earlier one, its result goes straight on. Dispatch directly to the doer for one small task needing no middle synthesis; when 2+ tasks need the same data, gather it once and pass `shared_files`. Track via `delegation_list` before interrupting, settle via `delegation_action`, answer/check in via `delegation_answer`/`delegation_ask`. When a reported file carries a check record, do not repeat those checks.'
@@ -170,8 +176,8 @@ export function buildPelagoHierarchyCommandHints(input: {
   } else if (selfOrg.role === 'chief') {
     hints.push(
       useNativeCollab
-        ? `- **${inlineUntrusted(terms.chiefLabel)} protocol**: Break multi-step initiatives into \`delegation_dispatch\` tasks, settle with \`delegation_action\`, and publish one concise brief + \`dashboard_card_upsert\`.`
-        : `- **${inlineUntrusted(terms.chiefLabel)} protocol**: Break multi-step initiatives into \`${cli} bot dispatch\` tasks, settle reports, and present one concise brief + updated Dashboard cards.`
+        ? `- **${inlineUntrusted(terms.chiefLabel)} protocol**: Settle what comes back with \`delegation_action\` and publish one concise brief + \`dashboard_card_upsert\`.`
+        : `- **${inlineUntrusted(terms.chiefLabel)} protocol**: Settle reports and present one concise brief + updated Dashboard cards.`
     )
   }
 

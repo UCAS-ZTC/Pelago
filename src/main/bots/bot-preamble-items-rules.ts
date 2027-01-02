@@ -57,7 +57,7 @@ export function whichWayLine(agent: BotAgent, orgTier: BotPromptOrgTier): string
   const handOver =
     orgTier === 'member'
       ? ''
-      : ` work for somebody below you: ${useTools ? '`delegation_dispatch`' : `\`${cli} bot dispatch\``}, always, also for a small job;`
+      : ` work for somebody below you: ${useTools ? '`delegation_dispatch`' : `\`${cli} bot dispatch\``};`
   // While colleagues work for a manager no card opens at all (`pelago-delegation-native-ask.ts`).
   const goOn = orgTier === 'member' ? ' and go on with the rest meanwhile' : ' in your message and go on'
   return `- One way for each kind of work, no second one beside it:${handOver} a quick question to a colleague: ${
