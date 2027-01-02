@@ -57,13 +57,13 @@ export const COPIED_FILES = words(`
 export const COPIED_FOLDERS = words(`
   NativeMessagingHosts Partitions agent-hooks agent-runtimes agent-session-attachments
   agent-session-runtimes agent-skill-share-operations app-icon backend-service bot-cli-sessions
-  bot-linked-skills bot-memory-history bot-share-candidates bot-share-downloads bot-slack-icons
+  bot-linked-skills bot-share-candidates bot-share-downloads bot-slack-icons
   bot-tool-sign-in browser-extensions browser-session-cookies browser-sidecar-profile chat-scratch
   claude-agent-teams-bin cli clipboard-publishers codex-model-catalogs
-  codex-state-db-backfill-locks compaction-archives daemon-host folder-snapshots google
+  codex-state-db-backfill-locks compaction-archives daemon-host google
   google-setup-keys linux-orca-cli-shim native-chat-visuals orca-identity-backups
   orca-terminal-attribution orcad-artifacts pelago-direct pelago-direct-overflow
-  pelago-libreoffice pelago-pipeline-snapshots pelago-word-page-count plugins plugins-data
+  pelago-libreoffice pelago-word-page-count plugins plugins-data
   serve-supervisor shell-wrappers sidekicks skill-share-preparations staged-saves
   terminal-history terminal-render-desync-evidence wsl-distro-holders wsl-managed-cli
   wsl-move-slept-scrollback
@@ -71,9 +71,9 @@ export const COPIED_FOLDERS = words(`
 
 /** Folders in which some files are rewritten; the file table says which. */
 export const MIXED_FOLDERS = words(`
-  antigravity-agy-chat antigravity-chat bot-tool-credentials bots claude-agent-view
+  antigravity-agy-chat antigravity-chat bot-memory-history bot-tool-credentials bots claude-agent-view
   claude-hook-plugin claude-profiles codex-account-history codex-accounts codex-real-home-hooks
-  codex-runtime-home codex-session-backfill host-settings mcp-servers profile-move-intents profiles
+  codex-runtime-home codex-session-backfill folder-snapshots host-settings mcp-servers pelago-pipeline-snapshots profile-move-intents profiles
   skill-installs
 `)
 

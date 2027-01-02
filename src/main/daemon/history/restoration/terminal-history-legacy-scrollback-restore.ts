@@ -1,5 +1,6 @@
 import { join } from 'node:path'
 import { existsSync } from 'node:fs'
+import { toCurrentPelagoPath } from '../../../data-places/data-places-in-force'
 import type { SessionMeta } from '../storage/terminal-history-metadata'
 import type { ColdRestoreInfo } from './terminal-history-cold-restore-info'
 import { getHistorySessionDirName } from '../storage/history-paths'
@@ -29,7 +30,7 @@ export async function detectColdRestoreFromLegacyScrollback(
       snapshotAnsi: truncated,
       scrollbackAnsi: truncated,
       rehydrateSequences: '',
-      cwd: meta.cwd,
+      cwd: toCurrentPelagoPath(meta.cwd),
       cols: meta.cols,
       rows: meta.rows,
       modes: {

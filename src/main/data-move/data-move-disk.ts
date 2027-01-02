@@ -22,16 +22,24 @@ export type DataMoveDisk = {
   makeLink: (target: string, path: string, kind: 'junction' | 'dir' | 'file') => Promise<void>
 }
 
-/** A virus scanner opens a new file for a moment; a program that keeps it does not let go. */
-async function patiently<T>(work: () => Promise<T>): Promise<T> {
+/** What Windows answers while another program has a file open. Elsewhere these are about rights. */
+const HELD_CODES = process.platform === 'win32' ? ['EBUSY', 'EPERM', 'EACCES'] : ['EBUSY']
+/** Ten seconds in all. A virus scanner or OneDrive lets go of a file sooner; a program that keeps it
+ *  does not, and then the file is named to the owner. */
+const LONGEST_ATTEMPTS = 14
+
+export async function patiently<T>(
+  work: () => Promise<T>,
+  pause: (ms: number) => Promise<unknown> = wait
+): Promise<T> {
   for (let attempt = 1; ; attempt++) {
     try {
       return await work()
     } catch (error) {
-      if (attempt >= 6 || !['EBUSY', 'EPERM', 'EACCES'].includes(errorCode(error) ?? '')) {
+      if (attempt >= LONGEST_ATTEMPTS || !HELD_CODES.includes(errorCode(error) ?? '')) {
         throw error
       }
-      await wait(attempt * 50)
+      await pause(Math.min(1000, 50 * 2 ** (attempt - 1)))
     }
   }
 }
@@ -109,7 +117,7 @@ export const realDataMoveDisk: DataMoveDisk = {
 /** Puts `text` in place of `path` by a rename: never into a file that may have a second name. */
 export async function replaceFileText(path: string, text: string): Promise<void> {
   const temporary = `${path}.pelago-move`
-  await rm(temporary, { force: true })
+  await patiently(() => rm(temporary, { force: true }))
   const handle = await open(temporary, 'wx', 0o600)
   try {
     await handle.writeFile(text, 'utf8')
@@ -117,5 +125,5 @@ export async function replaceFileText(path: string, text: string): Promise<void>
   } finally {
     await handle.close()
   }
-  await rename(temporary, path)
+  await patiently(() => rename(temporary, path))
 }

@@ -98,8 +98,7 @@ describe.each(['two', 'one'] as const)('a company in %s folder layout', (layout)
     expect(report.leftOut.map((place) => place.path)).toEqual(
       expect.arrayContaining(['Cache', 'logs', 'Partitions/mail/Code Cache'])
     )
-    // The accepted export keeps its bytes: the database remembers its hash.
-    expect(textOf(data, 'orca-data.json')).toContain(JSON.stringify(company.fromHome).slice(1, -1))
+    expect(textOf(data, 'orca-data.json')).toContain(JSON.stringify(company.toHome).slice(1, -1))
 
     const profile = openWritableProfileStateDatabase(join(data, 'profile-state.db'), 'default')
     const { state } = readProfileStateParsedSnapshot(profile.db)

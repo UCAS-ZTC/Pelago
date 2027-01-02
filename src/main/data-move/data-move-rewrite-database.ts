@@ -2,7 +2,11 @@
 // transaction. Never opens a database of the old folders.
 import type Database from '../sqlite/sync-database'
 import { ensureProfileStateDocumentPartsTables } from '../persistence/profile-state/document-parts/profile-state-document-parts'
-import { PROFILE_STATE_DATABASE_SCHEMA_VERSION } from '../persistence/profile-state/database/profile-state-database-schema'
+import {
+  PROFILE_STATE_DATABASE_SCHEMA_VERSION,
+  PROFILE_STATE_META_LEGACY_JSON_ACCEPTANCE
+} from '../persistence/profile-state/database/profile-state-database-schema'
+import { readProfileStateJsonAcceptance } from '../persistence/profile-state/legacy-json/profile-state-json-acceptance'
 import { hashProfileStatePayload } from '../persistence/profile-state/documents/profile-state-document-validation'
 import {
   readProfileStateSnapshot,
@@ -45,6 +49,8 @@ export function rewriteDatabase(
   options: {
     /** A converted chat database keeps its original as it was; only the new one is rewritten. */
     leaveAsHistory?: boolean
+    /** Hash of `orca-data.json` and its exports before the move → after it. */
+    acceptedJson?: ReadonlyMap<string, string>
   } = {}
 ): RewrittenDatabase {
   const tables = ordinaryTables(db)
@@ -58,6 +64,7 @@ export function rewriteDatabase(
   }
   if (database.name === 'profile-state') {
     result.changedRows = rewriteProfileState(db, paths)
+    acceptChangedJson(db, options.acceptedJson ?? new Map())
     return result
   }
   db.exec('BEGIN IMMEDIATE')
@@ -162,6 +169,28 @@ function rewriteProfileState(db: Database.Database, paths: DataMovePathMap): num
   }
   validateProfileStateSnapshot(db)
   return replacements.length
+}
+
+/**
+ * The database knows the older `orca-data.json` beside it by its hash, and any other file there counts as
+ * a second, different company. The move changes the paths in that file, so its new hash is noted.
+ */
+function acceptChangedJson(db: Database.Database, hashes: ReadonlyMap<string, string>): void {
+  const marker = readProfileStateJsonAcceptance(db)
+  if (!marker || hashes.size === 0) {
+    return
+  }
+  const renewed = <T extends { jsonHash: string }>(version: T): T => ({
+    ...version,
+    jsonHash: hashes.get(version.jsonHash) ?? version.jsonHash
+  })
+  db.prepare('UPDATE profile_state_meta SET value = ? WHERE key = ?').run(
+    JSON.stringify({
+      ...renewed(marker),
+      ...(marker.pending ? { pending: renewed(marker.pending) } : {})
+    }),
+    PROFILE_STATE_META_LEGACY_JSON_ACCEPTANCE
+  )
 }
 
 function rewriteOlderProfileState(db: Database.Database, paths: DataMovePathMap): number {

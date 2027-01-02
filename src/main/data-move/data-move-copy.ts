@@ -4,7 +4,12 @@ import { chmod, lstat, mkdir, readdir, rm, stat, utimes } from 'node:fs/promises
 import { join } from 'node:path'
 import { DATA_MOVE_RECORD_FOLDER, type DataMovePlan } from './data-move-plan'
 import type { DataMoveControl } from './data-move-control'
-import { SMALL_FILE_BYTES, type CopiedContent, type DataMoveDisk } from './data-move-disk'
+import {
+  patiently,
+  SMALL_FILE_BYTES,
+  type CopiedContent,
+  type DataMoveDisk
+} from './data-move-disk'
 import type { DataMoveJournal } from './data-move-journal'
 import { makeMovedLink } from './data-move-links'
 import {
@@ -176,7 +181,7 @@ export async function copyContentChecked(
 ): Promise<CopiedContent> {
   for (let attempt = 1; ; attempt++) {
     // The name may be a second name of the original from an interrupted run: it goes, and only it.
-    await rm(target, { force: true })
+    await patiently(() => rm(target, { force: true }))
     const copied = await disk.copyContent(source, target).catch((error: unknown) => {
       throw putOffForFile(error, source)
     })
@@ -193,8 +198,8 @@ export async function copyContentChecked(
 export async function keepTimesAndRights(source: string, target: string): Promise<void> {
   const original = await stat(source)
   // In seconds with a fraction: a Date is rounded to the nearest millisecond, in either direction.
-  await utimes(target, original.atimeMs / 1000, original.mtimeMs / 1000)
-  await chmod(target, original.mode & 0o777)
+  await patiently(() => utimes(target, original.atimeMs / 1000, original.mtimeMs / 1000))
+  await patiently(() => chmod(target, original.mode & 0o777))
 }
 
 async function copyFile(deps: DataMoveCopyDeps, entry: DataMoveEntry): Promise<void> {

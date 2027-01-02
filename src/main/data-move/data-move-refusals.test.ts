@@ -16,7 +16,7 @@ import { afterEach, beforeEach, expect, it } from 'vitest'
 import { buildCompany, put, type TestCompany } from './data-move-company.test-fixture'
 import { createDataMoveControl, quietControl } from './data-move-control'
 import { standingOfDataMove } from './data-move-decide'
-import { realDataMoveDisk, type DataMoveDisk } from './data-move-disk'
+import { patiently, realDataMoveDisk, type DataMoveDisk } from './data-move-disk'
 import { noKeys } from './data-move-keys'
 import { lockOldFolders } from './data-move-lock'
 import { dataMovePlan, type DataMovePlan } from './data-move-plan'
@@ -131,6 +131,25 @@ it('a file nobody may read stops the move and is named', async () => {
   expect(existsSync(company.toData!)).toBe(false)
   chmodSync(held, 0o644)
   expect((await visit()).kind).toBe('moved')
+})
+
+it('a file that is held for some seconds is waited for, one that stays held is not', async () => {
+  const waited: number[] = []
+  const pause = async (ms: number) => void waited.push(ms)
+  let tries = 0
+  const held = (times: number) => async () => {
+    tries += 1
+    if (tries <= times) {
+      throw failure('EBUSY')
+    }
+    return 'read'
+  }
+  expect(await patiently(held(9), pause)).toBe('read')
+  tries = 0
+  await expect(patiently(held(99), pause)).rejects.toMatchObject({ code: 'EBUSY' })
+  const longest = waited.slice(9).reduce((sum, ms) => sum + ms, 0)
+  expect(longest).toBeGreaterThan(8000)
+  expect(longest).toBeLessThan(12_000)
 })
 
 it('a folder where nobody may write stops the move', async () => {

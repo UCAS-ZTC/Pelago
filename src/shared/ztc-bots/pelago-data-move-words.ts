@@ -35,6 +35,11 @@ export function putOffWords(t: DataMoveTranslate, reason: PelagoDataMovePutOffRe
       t('dataMove.reason.keys', 'The saved passwords could not be opened with the new folder.'),
     'copy-differs': () =>
       t('dataMove.reason.differs', 'The copy was not the same as the original. Check the disk.'),
+    'state-damaged': () =>
+      t(
+        'dataMove.reason.state',
+        'The saved company data is damaged. Pelago repairs it when it opens; then start the move again.'
+      ),
     failed: () => t('dataMove.reason.failed', 'The move stopped because of a fault.')
   }[reason]()
 }

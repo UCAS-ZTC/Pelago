@@ -23,6 +23,7 @@ export type PelagoDataMovePutOffReason =
   | 'keeps-changing'
   | 'keys-do-not-open'
   | 'copy-differs'
+  | 'state-damaged'
   | 'failed'
 
 /** Names of files the owner may want to look at. */

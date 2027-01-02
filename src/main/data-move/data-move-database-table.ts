@@ -32,7 +32,9 @@ const KEY_VALUE_CACHE = { meta: { way: 'none', why: 'version of a cache' } } as 
 export const COMPANY_DATABASES: readonly CompanyDatabase[] = [
   {
     name: 'profile-state',
-    file: /^profile-state\.db$/,
+    // With its backups: the recovery puts one of them in the place of a broken database, or takes single
+    // documents out of it.
+    file: /^profile-state\.db(?:\.backup\..+\.db)?$/,
     // Written through the store's own writer, because each document carries a hash.
     tables: {
       ...each(
@@ -43,7 +45,7 @@ export const COMPANY_DATABASES: readonly CompanyDatabase[] = [
         'profile_state_automation_runs profile_state_automation_runs_meta',
         'finished runs of schedules'
       ),
-      ...none('profile_state_meta', 'revision and accepted hash of the older file')
+      ...none('profile_state_meta', 'revision, and the hash of orca-data.json, which is made anew')
     }
   },
   {

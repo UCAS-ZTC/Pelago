@@ -1,4 +1,5 @@
 import type { TerminalOscLinkRange } from '../../../../shared/terminal/links/terminal-osc-link-ranges'
+import { toCurrentPelagoPath } from '../../../data-places/data-places-in-force'
 import type { SessionMeta } from '../storage/terminal-history-metadata'
 import type { TerminalModes } from '../../protocol/terminal-modes'
 import type { TerminalOwner } from '../../../../shared/terminal/pty/lifecycle/terminal-owner'
@@ -65,7 +66,8 @@ export function coldRestoreInfoFromSnapshot(
     scrollbackAnsi,
     oscLinks: snapshot.oscLinks,
     rehydrateSequences: snapshot.rehydrateSequences,
-    cwd: cwd ?? meta.cwd,
+    // A terminal from before the move of the data folders opens in the present place.
+    cwd: toCurrentPelagoPath(cwd ?? meta.cwd),
     cols: snapshot.cols,
     rows: snapshot.rows,
     scrollbackLines: snapshot.scrollbackLines,

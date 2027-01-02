@@ -2,6 +2,7 @@
 // Always made from the original, never from an earlier copy, so it can be repeated after any stop.
 import { lstat, readFile, rename } from 'node:fs/promises'
 import { basename, dirname, join } from 'node:path'
+import { salvageLineHash } from '../bots/bot-memory-salvage'
 import { storageSegmentForKey } from '../filesystem/folder-snapshot/folder-snapshot-types'
 import { hashWorktreeId } from '../pty/history/terminal-history-id'
 import { skillInstallStateKey } from '../skills/transaction-state/skill-install-provenance'
@@ -55,7 +56,7 @@ export async function moveTexts(
       await moveToolKeys(deps, entry, before, owners, keys, moved.toolKeys)
     } else if (!before.isText) {
       moved.notText.push(sourceOf(deps.plan, entry))
-    } else if (!isAcceptedExport(deps, entry)) {
+    } else {
       moved.changedFiles += await moveText(deps, entry, before.text)
     }
   }
@@ -103,20 +104,32 @@ async function copyOriginal(
 }
 
 /**
- * `orca-data.json` beside a database is an old export. The database remembers its hash, and a changed
- * file would count as a second, different company.
+ * Lines taken out of a memory are kept under a hash of their words. With a new path in it a line has
+ * other words, and its own hash would no longer lead to it.
  */
-function isAcceptedExport(deps: DataMoveCopyDeps, entry: DataMoveEntry): boolean {
-  if (basename(entry.path) !== 'orca-data.json') {
-    return false
+function withNewLineHashes(before: string, after: string): string {
+  try {
+    const old = JSON.parse(before) as SalvageFile
+    const moved = JSON.parse(after) as SalvageFile
+    for (const [bot, { sources }] of Object.entries(old.bots)) {
+      const now = moved.bots[bot].sources
+      moved.bots[bot].sources = Object.fromEntries(
+        Object.entries(sources).map(([hash, source]) => {
+          const line = now[hash]
+          const isOwnHash = salvageLineHash(source.month, source.line) === hash
+          return [isOwnHash ? salvageLineHash(line.month, line.line) : hash, line]
+        })
+      )
+    }
+    return JSON.stringify(moved)
+  } catch {
+    // Not the file it should be; its reader says so, as before the move.
+    return after
   }
-  const folder = entry.path.slice(0, -'orca-data.json'.length)
-  return deps.list.entries.some(
-    (other) =>
-      other.root === entry.root &&
-      (other.path === `${folder}profile-state.db` ||
-        other.path === `${folder}profile-state.db.authority`)
-  )
+}
+
+type SalvageFile = {
+  bots: Record<string, { sources: Record<string, { month: string; line: string }> }>
 }
 
 async function moveText(
@@ -124,10 +137,12 @@ async function moveText(
   entry: DataMoveEntry,
   before: string
 ): Promise<number> {
-  const after = deps.paths.text(before)
-  if (after === before) {
+  const changed = deps.paths.text(before)
+  if (changed === before) {
     return 0
   }
+  const after =
+    entry.path === 'bot-memory-salvage.json' ? withNewLineHashes(before, changed) : changed
   const source = sourceOf(deps.plan, entry)
   const target = stagedPathOf(deps.plan, entry)
   await replaceFileText(target, after)

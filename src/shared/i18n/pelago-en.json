@@ -9742,7 +9742,8 @@
       "changing": "Another program keeps writing into the old folder.",
       "keys": "The saved passwords could not be opened with the new folder.",
       "differs": "The copy was not the same as the original. Check the disk.",
-      "failed": "The move stopped because of a fault."
+      "failed": "The move stopped because of a fault.",
+      "state": "The saved company data is damaged. Pelago repairs it when it opens; then start the move again."
     },
     "back": {
       "title": "Prepare for the earlier version",

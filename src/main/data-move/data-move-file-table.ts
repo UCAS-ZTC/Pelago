@@ -111,14 +111,6 @@ export const DATA_MOVE_FILE_RULES: readonly DataMoveRule[] = [
   rule(
     'data',
     'copy',
-    'exports and backups of a profile',
-    /^(?:profiles\/[^/]+\/)?orca-data\.json\..+$/
-  ),
-  // Its hash is accepted inside the database; a changed file would stop the start.
-  rule('data', 'text', 'profile as a file', /^(?:profiles\/[^/]+\/)?orca-data\.json$/),
-  rule(
-    'data',
-    'copy',
     'identity of this installation',
     /^(?:orca-e2ee-keypair|orca-devices|host-installation|orca-host-instance)\.json$/
   ),
@@ -129,6 +121,15 @@ export const DATA_MOVE_FILE_RULES: readonly DataMoveRule[] = [
     'copy',
     'entries made in files of other programs',
     /^mcp-servers\/\.(?:orca|pelago)\/agent-files-ledger\.json$/
+  ),
+  // A memory line is put back or undone by its words, so both sides must name the same place.
+  rule('data', 'text', 'history of memory', /^bot-memory-history\/[^/]+\.json$/),
+  // What an undo reads first: from which folder a snapshot was taken and where its copies lie.
+  rule(
+    'data',
+    'text',
+    'records for undoing changes of files',
+    /^(?:folder-snapshots\/[^/]+\/(?:pre-rollback-backup\/backup-)?|pelago-pipeline-snapshots\/[^/]+\/(?:pre-apply-backup\/backup-)?)manifest\.json$/
   ),
   rule('data', 'text', 'tool list of the company', /^mcp-servers\/(?:[^/]+\/)?[^/]+\.json$/),
   rule(
@@ -168,10 +169,32 @@ export const DATA_MOVE_FILE_RULES: readonly DataMoveRule[] = [
 
 export type DataMoveTreatment = Pick<DataMoveRule, 'way' | 'what'> & { downloadable: boolean }
 
+/**
+ * The copy of an earlier moment that a program reads when the file itself is broken: `x.json.bak`, the
+ * ring `x.json.bak.1`, `.claude.json.backup.<time>`, `x.json.previous`. It must lead to the same places
+ * as the file. What was put aside as broken (`.bad-`, `.corrupt-`) is evidence and is never read.
+ */
+const SPARE_COPY_RE = /(?:\.\d+\.[0-9a-f]+)?\.(?:bak(?:\.\d+)?|backup(?:\.\d+)?|previous)$/
+/** A whole state put aside as broken. */
+const EVIDENCE_RE = /(?:^|\/)profile-state-corrupt-[^/]+\//
+
 const AS_IS: DataMoveTreatment = { way: 'copy', what: 'other files', downloadable: false }
 
 /** `path` is relative to the root, with `/`. */
 export function treatmentOf(roles: readonly DataMoveRole[], path: string): DataMoveTreatment {
+  if (EVIDENCE_RE.test(path)) {
+    return { way: 'copy', what: 'states put aside as broken', downloadable: false }
+  }
+  const original = path
+    .replace(SPARE_COPY_RE, '')
+    // Claude keeps its spare copies in a folder of their own.
+    .replace(/^(claude-profiles\/[^/]+\/home\/)backups\//, '$1')
+  if (original !== path) {
+    const treatment = treatmentOf(roles, original)
+    if (treatment.way === 'text') {
+      return treatment
+    }
+  }
   const name = path.slice(path.lastIndexOf('/') + 1)
   const inEmployeeFolder = new RegExp(`^${EMPLOYEE}/`).test(path)
   // A database of the company is one wherever it lies, but never inside an employee's own work.

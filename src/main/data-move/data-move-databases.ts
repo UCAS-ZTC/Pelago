@@ -1,6 +1,6 @@
 // The databases of the company: copied together with their unsaved pages, and only the copy is opened.
 // It must be sound, and after the paths are rewritten it must hold as many rows as before.
-import { lstat, rm } from 'node:fs/promises'
+import { lstat, readFile, rm } from 'node:fs/promises'
 import { basename, dirname, join } from 'node:path'
 import Database from '../sqlite/sync-database'
 import { captureJournalLegacySourceReceipt } from '../native-chat/agent-session-journal/database/journal-legacy-source-capture'
@@ -8,6 +8,7 @@ import {
   JOURNAL_LEGACY_SOURCE_RECEIPT,
   sameJournalLegacySource
 } from '../native-chat/agent-session-journal/database/journal-legacy-source-receipt'
+import { hashProfileStatePayload } from '../persistence/profile-state/documents/profile-state-document-validation'
 import { copyContentChecked, type DataMoveCopyDeps } from './data-move-copy'
 import { companyDatabaseFor, databasePartOf } from './data-move-database-table'
 import { entryKey, sourceOf, stagedPathOf, type DataMoveEntry } from './data-move-list'
@@ -132,7 +133,8 @@ async function moveDatabase(
     return { ...empty, damaged: false }
   }
   try {
-    return { ...empty, ...checkAndRewrite(deps, main), damaged: false }
+    const acceptedJson = await hashesOfProfileFiles(deps, main)
+    return { ...empty, ...checkAndRewrite(deps, main, acceptedJson), damaged: false }
   } catch (error) {
     if (!isDamage(error)) {
       throw new DataMovePutOff(
@@ -142,6 +144,10 @@ async function moveDatabase(
           cause: error
         }
       )
+    }
+    if (await isStateInUse(deps, main)) {
+      // Pelago repairs it from its backups. Here the sound parts would keep the old places.
+      throw new DataMovePutOff('state-damaged', main.path, { cause: error })
     }
     // It was like this before. Opening may have touched the copy, so it is brought again as it is.
     await copyRaw(deps, main, parts)
@@ -174,15 +180,58 @@ function hasSameRows(before: Record<string, number>, after: Record<string, numbe
   return [...tables].every((table) => isOwnParts(table) || before[table] === after[table])
 }
 
-function checkAndRewrite(
+/** The profile Pelago opens with; those of other profiles are only kept. */
+async function isStateInUse(deps: DataMoveCopyDeps, main: DataMoveEntry): Promise<boolean> {
+  if (basename(main.path) !== 'profile-state.db') {
+    return false
+  }
+  try {
+    const index: unknown = JSON.parse(
+      await readFile(join(deps.plan.roots[main.root].from, 'orca-profile-index.json'), 'utf8')
+    )
+    const active =
+      typeof index === 'object' && index !== null && 'activeProfileId' in index
+        ? index.activeProfileId
+        : null
+    return main.path === `profiles/${String(active)}/profile-state.db`
+  } catch {
+    return main.path === 'profile-state.db'
+  }
+}
+
+/** `orca-data.json` and its exports beside a profile database: their hash now and after the move. */
+async function hashesOfProfileFiles(
   deps: DataMoveCopyDeps,
   main: DataMoveEntry
+): Promise<Map<string, string>> {
+  const hashes = new Map<string, string>()
+  if (!basename(main.path).startsWith('profile-state.db')) {
+    return hashes
+  }
+  const folder = main.path.slice(0, -basename(main.path).length)
+  for (const entry of deps.list.entries) {
+    if (
+      entry.root === main.root &&
+      entry.way === 'text' &&
+      entry.path.startsWith(`${folder}orca-data.json`)
+    ) {
+      const text = await readFile(sourceOf(deps.plan, entry), 'utf8')
+      hashes.set(hashProfileStatePayload(text), hashProfileStatePayload(deps.paths.text(text)))
+    }
+  }
+  return hashes
+}
+
+function checkAndRewrite(
+  deps: DataMoveCopyDeps,
+  main: DataMoveEntry,
+  acceptedJson: ReadonlyMap<string, string>
 ): Pick<MovedDatabase, 'rows' | 'changedRows' | 'keptRows' | 'unknownTables'> {
   const database = companyDatabaseFor(basename(main.path))
   if (!database) {
     throw new Error('not in the table of databases')
   }
-  const db = new Database(stagedPathOf(deps.plan, main), { fileMustExist: true })
+  const db = new Database(stagedPathOf(deps.plan, main), { fileMustExist: true, timeout: 10_000 })
   try {
     db.pragma('foreign_keys = OFF')
     db.pragma('wal_checkpoint(TRUNCATE)')
@@ -194,6 +243,7 @@ function checkAndRewrite(
     const broken = brokenReferences(db)
     const domain = `${dirname(main.path) === '.' ? '' : `${dirname(main.path)}/`}agent-session-domain.db`
     const rewritten = rewriteDatabase(db, database, deps.paths, {
+      acceptedJson,
       leaveAsHistory:
         basename(main.path) === 'agent-session-journal.db' &&
         deps.list.entries.some((entry) => entry.root === main.root && entry.path === domain)
