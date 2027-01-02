@@ -118,7 +118,7 @@ export function PelagoWorkflowDraftAnswers({
             : asksEveryCall
               ? t(
                   'pelago.workflows.consent.strict',
-                  'Your approval settings are strict, so you are still asked before every single use of the tools listed above. A run waits until you answer.'
+                  'Your approval method is “Ask every time”, so you are still asked before every single use of the tools listed above. A run waits until you answer.'
                 )
               : t(
                   'pelago.workflows.consent.covered',

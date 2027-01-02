@@ -7,6 +7,7 @@ import {
   usePelagoCompanyDeskMounted,
   usePelagoTopBarMounted
 } from '@/pelago-shell/pelago-topbar-context'
+import { usePendingPelagoOrgStandingNavigation } from '../pelago-org/pelago-org-rail-navigation'
 import { usePelagoPublishedAttention } from '../app-rail/use-pelago-rail-attention'
 import { useAppStore } from '@/store/index'
 import { writePersistedZtcDashboardNavState } from '@/store/slices/ui/ui-slice-task-actions'
@@ -43,6 +44,15 @@ export default function ZtcDashboardPage(): React.JSX.Element {
   const closePage = useAppStore((s) => s.closeZtcDashboardPage)
   const openModal = useAppStore((s) => s.openModal)
   const detailsFallback = t('ztc.cards.detailsFallback', 'Card Details')
+  const pendingStanding = usePendingPelagoOrgStandingNavigation()
+
+  // The permission record is in Shared Brain; some callers still open the Organization page for it.
+  useLayoutEffect(() => {
+    if (pendingStanding && section === 'org') {
+      setSharedHubTab('approvals')
+      setSection('shared')
+    }
+  }, [pendingStanding, section, setSection, setSharedHubTab])
 
   useEffect(() => {
     preloadDashboardSection(section)

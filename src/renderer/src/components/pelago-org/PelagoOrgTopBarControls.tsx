@@ -7,14 +7,17 @@ import {
   LayoutList,
   Plus,
   RefreshCw,
-  ShieldCheck,
-  SlidersHorizontal
+  ShieldCheck
 } from 'lucide-react'
+import { isWebClientLocation } from '@/app-shell/platform/web-client-location'
 import { Button } from '@/components/ui/button'
 import { useTranslate } from '@/i18n/use-translate'
 import { cn } from '@/lib/class-names'
 import { usePelagoTopBarSlots } from '@/pelago-shell/pelago-topbar-context'
 import type { ResolvedPelagoOrgTerminology } from '../../../../shared/ztc-bots/pelago-org-terminology'
+import { PelagoCompanyBackupButton } from './PelagoCompanyBackupButton'
+import { PelagoOrgGroupReplyButton } from './PelagoOrgGroupReplyButton'
+import type { PelagoOrgRpcTarget } from './pelago-org-client'
 
 export const ORG_TOPBAR_MIN_WIDTH = 700
 export const ORG_TOPBAR_POLICY_PILL_WIDTH = 1140
@@ -25,14 +28,14 @@ export function PelagoOrgTopBarControls({
   viewMode,
   policyBadgeText,
   timeoutMinutes,
+  target,
   chiefGroupTriage,
   terms,
-  policyExpanded,
   loading,
   onViewModeChange,
   onOpenTerms,
   onOpenHotspotTeam,
-  onTogglePolicy,
+  onSettingSaved,
   onCreateDept,
   onRefresh
 }: {
@@ -41,14 +44,14 @@ export function PelagoOrgTopBarControls({
   viewMode: 'pyramid' | 'list'
   policyBadgeText: string
   timeoutMinutes: number
+  target: PelagoOrgRpcTarget
   chiefGroupTriage: boolean
   terms: ResolvedPelagoOrgTerminology
-  policyExpanded: boolean
   loading: boolean
   onViewModeChange: (mode: 'pyramid' | 'list') => void
   onOpenTerms: () => void
   onOpenHotspotTeam?: () => void
-  onTogglePolicy: () => void
+  onSettingSaved: () => Promise<void>
   onCreateDept: () => void
   onRefresh: () => void
 }): React.JSX.Element | null {
@@ -66,7 +69,6 @@ export function PelagoOrgTopBarControls({
   const termsLabel = t('ztc.org.terms.btnLabel', 'Terminology ({{chief}})', {
     chief: terms.chiefLabel
   })
-  const governanceLabel = t('ztc.org.strip.governanceBtn', 'Approval settings')
   const newDeptLabel = t('ztc.org.dept.newBtn', 'New {{unit}}', { unit: terms.departmentLabel })
   const refreshLabel = t('ztc.commandCenter.refresh', 'Refresh dashboard')
   const timeoutText = t('ztc.org.strip.timeout', 'Alert after {{min}} min', { min: timeoutMinutes })
@@ -154,18 +156,17 @@ export function PelagoOrgTopBarControls({
         <Building2 className="size-3" aria-hidden />
         {showSecondaryLabels ? <span>{t('pelago.org.termsShort', 'Terminology')}</span> : null}
       </Button>
-      <Button
-        type="button"
-        size={showSecondaryLabels ? 'xs' : 'icon-xs'}
-        variant={policyExpanded ? 'secondary' : 'outline'}
-        aria-expanded={policyExpanded}
-        title={governanceLabel}
-        aria-label={governanceLabel}
-        onClick={onTogglePolicy}
-      >
-        <SlidersHorizontal className="size-3" aria-hidden />
-        {showSecondaryLabels ? <span>{governanceLabel}</span> : null}
-      </Button>
+      <PelagoOrgGroupReplyButton
+        target={target}
+        terms={terms}
+        chiefGroupTriage={chiefGroupTriage}
+        showLabel={showSecondaryLabels}
+        onSaved={onSettingSaved}
+      />
+      {/* In a browser there is no page "Advanced" in Settings, where the desktop has the backup. */}
+      {isWebClientLocation() ? (
+        <PelagoCompanyBackupButton target={target} size="icon-xs" onImported={onSettingSaved} />
+      ) : null}
       <Button
         type="button"
         size={showCtaLabel ? 'xs' : 'icon-xs'}

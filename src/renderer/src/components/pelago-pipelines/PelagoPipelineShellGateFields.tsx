@@ -214,7 +214,7 @@ export function PelagoPipelineShellGateFields({
       <p className="text-3xs text-muted-foreground">
         {t(
           'pelago.pipelines.shellGateGovernanceNote',
-          'With the usual approval setting, a workflow that runs a check command needs your approval before it starts. Imported ones are switched off at first.'
+          'With the default approval method, a workflow that runs a check command needs your approval before it starts. Imported ones are switched off at first.'
         )}
       </p>
     </div>

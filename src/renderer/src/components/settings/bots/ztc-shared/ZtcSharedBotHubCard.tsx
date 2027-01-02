@@ -64,6 +64,7 @@ export function ZtcSharedBotHubCard({
   target,
   hostPicker,
   departmentMemoriesSlot,
+  renderApprovalRules,
   defaultTab = 'memory',
   activeTab,
   onTabChange,
@@ -75,6 +76,8 @@ export function ZtcSharedBotHubCard({
   target?: ZtcSharedRuntimeTarget
   hostPicker?: React.ReactNode
   departmentMemoriesSlot?: React.ReactNode
+  /** The page of approval rules, which reads its own data; the number grows with every "Refresh". */
+  renderApprovalRules?: (refreshSignal: number) => React.ReactNode
   defaultTab?: ZtcSharedHubTabId
   activeTab?: ZtcSharedHubTabId
   onTabChange?: (tab: ZtcSharedHubTabId) => void
@@ -88,7 +91,11 @@ export function ZtcSharedBotHubCard({
   const [refreshTick, setRefreshTick] = useState(0)
   const rawTab = activeTab ?? internalTab
   const currentTab: ZtcSharedHubTabId =
-    rawTab === 'departments' && !departmentMemoriesSlot ? 'memory' : rawTab
+    (rawTab === 'departments' && !departmentMemoriesSlot) ||
+    (rawTab === 'approvals' && !renderApprovalRules)
+      ? 'memory'
+      : rawTab
+  const isApprovals = currentTab === 'approvals'
   const targetEnvId = target && target.kind === 'environment' ? target.environmentId : null
   const targetKey = targetEnvId ? `env:${targetEnvId}` : 'local'
   const hasTarget = target !== undefined
@@ -257,7 +264,8 @@ export function ZtcSharedBotHubCard({
           Boolean(data) &&
           currentTab !== 'memory' &&
           currentTab !== 'models' &&
-          currentTab !== 'vault'
+          currentTab !== 'vault' &&
+          !isApprovals
         }
         loading={loading}
         offline={offline}
@@ -268,6 +276,7 @@ export function ZtcSharedBotHubCard({
         <PelagoSharedBrainInlineTabs
           currentTab={currentTab}
           hasDepartments={Boolean(departmentMemoriesSlot)}
+          hasApprovals={Boolean(renderApprovalRules)}
           hostPicker={hostPicker}
           loading={loading}
           offline={offline}
@@ -275,8 +284,12 @@ export function ZtcSharedBotHubCard({
           onRefresh={handleRefresh}
         />
       ) : null}
-      {statusFallback}
-      {data ? (
+      {isApprovals ? null : statusFallback}
+      {isApprovals ? (
+        <div role="tabpanel" className="flex min-w-0 flex-1 flex-col">
+          {renderApprovalRules?.(refreshTick)}
+        </div>
+      ) : data ? (
         <div role="tabpanel" className="flex min-h-0 min-w-0 flex-1 flex-col">
           {currentTab === 'models' ? (
             modelsNode

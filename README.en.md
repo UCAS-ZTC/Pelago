@@ -71,7 +71,7 @@ By default you are asked about only five kinds of matter:
 4. changing a server, installing software or changing system settings;
 5. using a tool, folder or permission the employee was not given.
 
-Anything you already asked for, in a chat or in a task you assigned yourself, counts as approved. You can also choose a stricter setting (ask before every change) or a looser one (let employees decide).
+Publishing, sending, deleting and server changes count as approved if you named the target yourself, in a chat or in a task you assigned. Choose the approval method in Shared Brain → Approval rules: “Ask if important” is the default, “Ask every time” is stricter and “Employees decide” is looser. The permissions you granted are listed there too, and you can take them back at any time.
 
 ### Workflows and automation
 

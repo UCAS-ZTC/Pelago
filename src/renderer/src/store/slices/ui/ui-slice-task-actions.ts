@@ -33,7 +33,8 @@ const VALID_SHARED_TABS = new Set<ZtcSharedHubTab>([
   'departments',
   'vault',
   'defaults',
-  'models'
+  'models',
+  'approvals'
 ])
 const VALID_INTEGRATIONS_TABS = new Set<ZtcIntegrationsSubTab>([
   'mcp',
