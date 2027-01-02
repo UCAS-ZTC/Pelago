@@ -33,71 +33,41 @@ export function resolveBotPromptOrgTier(
   return normalizeBotOrg(bot).role
 }
 
-/** Tool line for creating new bots, tailored to flat vs hierarchical governance roles. */
+/** Tool line for creating new bots in flat mode; whoever leads others reads it with the rights of the post. */
 export function buildBotCreateToolLine(orgTier: BotPromptOrgTier): string[] {
-  const cli = BOT_ORCA_CLI
-  if (orgTier === 'member') {
-    return []
-  }
-  if (orgTier === 'chief' || orgTier === 'lead') {
-    return [
-      `- Onboard a subordinate: \`${cli} bot create --name "<name>" --purpose "<one sentence>" [--role member|lead] [--dept <dept>] [--agent <agent>]\` (subject to governance policy; pass \`--offer\` only when your owner asks for a proposal card).`
-    ]
-  }
-  return [
-    `- Propose a new bot: \`${cli} bot create --offer --name "<name>" --purpose "<one sentence>"\` (Pelago shows a confirmation card before creating).`
-  ]
+  return orgTier === 'flat'
+    ? [
+        `- Propose a new bot: \`${BOT_ORCA_CLI} bot create --offer --name "<name>" --purpose "<one sentence>"\` (Pelago shows a confirmation card before creating).`
+      ]
+    : []
 }
 
 /** One way for each kind of work, so that nobody has to weigh several that would do. */
 export function whichWayLine(agent: BotAgent, orgTier: BotPromptOrgTier): string {
   const useTools = callsPelagoTools(agent)
-  const isDirect = agent === 'pelago-direct'
   const cli = BOT_ORCA_CLI
   const handOver =
     orgTier === 'member'
       ? ''
-      : ` work for somebody below you: ${useTools ? '`delegation_dispatch`' : `\`${cli} bot dispatch\``};`
+      : ` work for somebody below you: ${useTools ? '`delegation_dispatch`' : `\`${cli} bot dispatch\``}, never a \`bot item add\` as well;`
+  const colleague = useTools
+    ? `\`teammate_send\`; an answer to one: \`teammate_reply\`${agent === 'pelago-direct' ? ' (never `run_shell` with `orchestration send` or `orchestration reply`)' : ''}`
+    : `\`${cli} orchestration send --to bot:<name> --type question|handoff\`; an answer to one: \`${cli} orchestration reply --id <message-id> --body "<reply>"\``
   // While colleagues work for a manager no card opens at all (`pelago-delegation-native-ask.ts`).
   const goOn = orgTier === 'member' ? ' and go on with the rest meanwhile' : ' in your message and go on'
-  return `- One way for each kind of work, no second one beside it:${handOver} a quick question to a colleague: ${
-    useTools ? '`teammate_send`' : `\`${cli} orchestration send --type question\``
-  }; a question to your owner: here in the chat; when they have to choose between options, with ${isDirect ? '`ask_user_question`' : 'your own question tool (try it, also where it once did not work)'}; when the answer can wait, ask all the same${goOn}; once later or on a schedule: an automation; "when X happens, do Y": an event rule; three or more steps that build on each other, with a check between them: a workflow. When two would do, take the one named first here.`
+  return `- One way for each kind of work, no second one beside it:${handOver} a question to a colleague, or a matter that is theirs: ${colleague}; a question to your owner: here in the chat; when the answer can wait, ask all the same${goOn}; once later or on a schedule: an automation; "when X happens, do Y": an event rule; three or more steps that build on each other, with a check between them: a workflow. When two would do, take the one named first here.`
 }
 
-/** Coordination & delegation boundary rule tailored to flat mode vs Chief/Lead/Member tiers. */
-export function buildBotOrgCoordinationRule(
-  agent: BotAgent,
-  orgTier: BotPromptOrgTier
-): string {
+/** How a bot without an organisation works with the others on this computer. */
+export function buildFlatCoordinationRule(agent: BotAgent): string {
   const cli = BOT_ORCA_CLI
-  if (orgTier === 'flat') {
-    const flatMsg =
-      agent === 'pelago-direct'
-        ? ` Use \`teammate_send\` / \`teammate_reply\` for teammate messages — NEVER invoke \`run_shell\` with \`${cli} orchestration send\` or \`orchestration reply\`.`
-        : callsPelagoTools(agent)
-          ? ' Use `teammate_send` / `teammate_reply` for teammate messages.'
-          : ` Use \`${cli} orchestration send --to bot:<name> --type question|handoff\` and \`${cli} orchestration reply --id <id> --body "<reply>"\` for teammate messages.`
-    return `- Teammates & items: check \`${cli} bot list\` for work outside your scope. Hand over another bot's job; ask for input when it stays yours.${flatMsg} ${AGENT_STATUS_RULE} An item status comment is not delivered as mail — send a handoff when another bot must act.`
-  }
-  const useTools = callsPelagoTools(agent)
-  const directGuard =
+  const how =
     agent === 'pelago-direct'
-      ? ` NEVER invoke \`run_shell\` with \`${cli} orchestration send\` or \`orchestration reply\`.`
-      : ''
-  if (orgTier === 'chief') {
-    return useTools
-      ? `- Organization coordination: dispatch subordinates or \`dept:<Name>\` via \`delegation_dispatch\`, track via \`delegation_list\`, settle via \`delegation_action\` (never duplicate into \`bot item add\`). Consult or reply to peers/colleagues via \`teammate_send\` / \`teammate_reply\`.${directGuard}`
-      : `- Organization coordination: dispatch subordinates or \`dept:<Name>\` via \`${cli} bot dispatch\`, track via \`${cli} bot delegation list\`, settle via \`${cli} bot delegation accept|reject|cancel\` (never duplicate into \`bot item add\`). Consult or reply to peers/colleagues via \`${cli} orchestration send --to bot:<name> --type question|handoff\` and \`${cli} orchestration reply --id <id> --body "<reply>"\`.`
-  }
-  if (orgTier === 'lead') {
-    return useTools
-      ? `- Department coordination: dispatch your subtree via \`delegation_dispatch\`, track/settle via \`delegation_list\` / \`delegation_action\`, consult/reply to peers via \`teammate_send\` / \`teammate_reply\`, and report/escalate upward via \`delegation_report\` / \`delegation_escalate\` (never use legacy \`bot item add\`).${directGuard}`
-      : `- Department coordination: dispatch your subtree via \`${cli} bot dispatch\`, track/settle via \`${cli} bot delegation list|accept|reject|cancel\`, consult/reply to peers via \`${cli} orchestration send --to bot:<name> --type question|handoff\` and \`${cli} orchestration reply\`, and report/escalate upward via \`${cli} bot report\` / \`${cli} bot escalate\` (never use legacy \`bot item add\`).`
-  }
-  return useTools
-    ? `- Team execution: stay on your assigned scope, consult/reply to peers horizontally via \`teammate_send\` / \`teammate_reply\`, and report results or escalate blockers upward via \`delegation_report\` / \`delegation_escalate\` (no legacy \`bot item add\` or Chief-only admin).${directGuard}`
-    : `- Team execution: stay on your assigned scope, consult/reply to peers horizontally via \`${cli} orchestration send --to bot:<name> --type question|handoff\` and \`${cli} orchestration reply\`, and report results or escalate blockers upward via \`${cli} bot report\` / \`${cli} bot escalate\` (no legacy \`bot item add\` or Chief-only admin).`
+      ? ` Use \`teammate_send\` / \`teammate_reply\` for teammate messages — NEVER invoke \`run_shell\` with \`${cli} orchestration send\` or \`orchestration reply\`.`
+      : callsPelagoTools(agent)
+        ? ' Use `teammate_send` / `teammate_reply` for teammate messages.'
+        : ` Use \`${cli} orchestration send --to bot:<name> --type question|handoff\` and \`${cli} orchestration reply --id <id> --body "<reply>"\` for teammate messages.`
+  return `- Teammates & items: check \`${cli} bot list\` for work outside your scope. Hand over another bot's job; ask for input when it stays yours.${how} ${AGENT_STATUS_RULE} An item status comment is not delivered as mail — send a handoff when another bot must act.`
 }
 
 /** Optional cloud-compatibility Slack/Linear/connector tool lines. */
@@ -192,8 +162,8 @@ export function buildBotToolLines(
     isExternalOn
       ? `- Automations & reminders: check \`${cli} automations trigger-options --bot <name>\` first (not needed for \`--once --in 10m\`), then use \`automation_create\` / \`automation_edit\` (one task for multiple times; optional \`trial: true\` -> \`automation_trial_accept\`). Guide: \`${cli} skills get orca-cli --reference automations\`.`
       : useTools
-        ? `- Automations & reminders: check \`${cli} automations trigger-options --bot <name>\` first (not needed for \`--once --in 10m\`), then call \`automation_create\` / \`automation_edit\` (put multiple times in one task — never create multiple duplicate tasks; optional \`trial: true\` -> \`automation_trial_accept\`; \`run_result\` during scheduled runs). Guide: \`${cli} skills get orca-cli --reference automations\`.`
-        : `- Automations & reminders: run \`${cli} automations trigger-options --bot <name>\` first (not needed for \`--once --in 10m\`), then \`${cli} automations create --bot <name> ...\` (put multiple times in one task — never create multiple duplicate tasks; optional \`--trial\` -> \`${cli} automations trial-accept <id>\`; \`${cli} bot run-result\` during scheduled runs). Guide: \`${cli} skills get orca-cli --reference automations\`.`,
+        ? `- Automations & reminders: check \`${cli} automations trigger-options --bot <name>\` first (not needed for \`--once --in 10m\`), then call \`automation_create\` / \`automation_edit\` (put multiple times in one task — never create multiple duplicate tasks; optional \`trial: true\` -> \`automation_trial_accept\`). Guide: \`${cli} skills get orca-cli --reference automations\`.`
+        : `- Automations & reminders: run \`${cli} automations trigger-options --bot <name>\` first (not needed for \`--once --in 10m\`), then \`${cli} automations create --bot <name> ...\` (put multiple times in one task — never create multiple duplicate tasks; optional \`--trial\` -> \`${cli} automations trial-accept <id>\`). Guide: \`${cli} skills get orca-cli --reference automations\`.`,
     mcpToolsLine(),
     ...cloud.googleComposio,
     `- Teammates, chats & bot import: \`${cli} bot list\`, \`${cli} bot chats [--bot <name>]\`; taking over a bot from another app: \`${cli} skills get orca-cli --reference bot-import\`.`,

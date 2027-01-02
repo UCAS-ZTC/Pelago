@@ -41,6 +41,9 @@ describe('who does it is decided before work is handed out', () => {
       const text = await rosterOf(id, agent)
       expect(text.split('**Who does it**').length, id).toBe(2)
       expect(text).toContain('do it yourself when you have what it takes')
+      // Reading it all first and handing it on then is making it twice as well.
+      expect(text).toContain('settled before you open the material')
+      expect(text).toContain('goes with its files')
       // The other direction: what somebody else knows, may or has to do stays theirs.
       expect(text).toContain('whose knowledge, tools, rights or standing duty it needs')
       expect(text).toContain('do not look it up or make it yourself meanwhile')

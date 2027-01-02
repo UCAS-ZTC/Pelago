@@ -19,6 +19,7 @@ import { createBotTurnContext } from './bot-turn-context'
 import { withZtcSharedTurnContext } from './ztc-shared/ztc-shared-turn-context'
 import { linkCompanySkills } from './ztc-shared/ztc-company-skills'
 import { withCompanySkillsTurnContext } from './ztc-shared/ztc-company-skills-turn-context'
+import { withDepartmentNotesTurnContext } from './ztc-shared/ztc-department-notes-turn-context'
 import { readZtcSharedDefaults } from './ztc-shared/ztc-shared-defaults-and-skills'
 import { resolveEffectiveWebAccessPolicy } from '../../shared/ztc-bots/pelago-web-access-policy'
 import { resolveBotFirstRunRules } from './bot-preamble'
@@ -119,7 +120,8 @@ export function botStructuredSessionWiring(
     { ...(deps.listDepartments ? { listDepartments: deps.listDepartments } : {}), getLocale: readUiLanguage }
   )
   const skillsTurnContext = withCompanySkillsTurnContext(sharedTurnContext, botById, deps.listDepartments)
-  const turnContext = withToolEntranceTurnContext(skillsTurnContext, {
+  const notesTurnContext = withDepartmentNotesTurnContext(skillsTurnContext, botById, deps.listDepartments)
+  const turnContext = withToolEntranceTurnContext(notesTurnContext, {
     news: toolNewsForChat,
     toolsBesideList: chatToolsBesideList
   })

@@ -41,9 +41,7 @@ const BOOTSTRAP_RULE_PARITY: readonly RulePair[] = [
   { rule: 'teammate @-mention send', direct: 'teammate_send', cli: 'orchestration send --to bot:<name>' },
   { rule: 'teammate reply', direct: 'teammate_reply', cli: 'orchestration reply' },
   { rule: 'chief downward dispatch', tiers: ['chief'], direct: 'delegation_dispatch', cli: 'bot dispatch' },
-  { rule: 'chief delegation list & settle', tiers: ['chief'], direct: 'delegation_list', cli: 'bot delegation list' },
   { rule: 'lead downward dispatch', tiers: ['lead'], direct: 'delegation_dispatch', cli: 'bot dispatch' },
-  { rule: 'lead delegation list', tiers: ['lead'], direct: 'delegation_list', cli: 'bot delegation list' },
   { rule: 'lead & member upward report/escalate', tiers: ['lead', 'member'], direct: 'delegation_report', cli: 'bot report' },
   { rule: 'which-way hierarchy routing', tiers: ['chief', 'lead', 'member'], direct: 'One way for each kind of work', cli: 'One way for each kind of work' },
   { rule: 'shared memory access', direct: 'shared_memory_read', cli: 'bot shared-memory' },
@@ -200,12 +198,15 @@ describe('startup and bootstrap instruction parity across pelago-direct, antigra
       if (agent === 'pelago-direct') {
         expect(section).toContain('`company_overview`')
         expect(section).toContain('`delegation_dispatch`')
-        expect(section).toContain('`teammate_reply`')
+        expect(section).toContain('`delegation_list`')
+        expect(section).toContain('`delegation_action`')
+        expect(preamble).toContain('`teammate_reply`')
         expect(preamble).toContain('`code_task_start`')
       } else {
         expect(section).toContain('bot overview')
         expect(section).toContain('bot dispatch')
-        expect(section).toContain('orchestration reply')
+        expect(section).toContain('bot delegation list|accept|reject|cancel|answer|ask')
+        expect(preamble).toContain('orchestration reply')
         expect(preamble).toContain(`--agent ${agent}`)
         expect(preamble).not.toContain('--agent pelago-direct')
       }

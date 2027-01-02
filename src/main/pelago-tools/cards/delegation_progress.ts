@@ -7,7 +7,8 @@ export const DELEGATION_PROGRESS_CARD = {
   model: {
     description:
       'Pass on a change with `tells_everyone: true`: others on this order, or you in another chat, must now do something differently. Each stops work to read it, so never use it to confirm, report or repeat. Without it the note wakes nobody; Pelago shows your progress by itself.',
-    compactDescription: null,
+    compactDescription:
+      'Pass on a change with `tells_everyone: true`: others on this order, or you in another chat, must now do something differently. Each stops work to read it, so never use it to confirm, report or repeat. `note`: who must do what differently now, and why; the owner\'s words of this turn go along. `agreement`, from whoever is responsible for the matter: what holds now, whole and short.',
     inputSchema: {
       type: 'object',
       properties: {

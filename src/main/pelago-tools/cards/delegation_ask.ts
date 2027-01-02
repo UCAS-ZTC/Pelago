@@ -8,7 +8,7 @@ export const DELEGATION_ASK_CARD = {
     description:
       'Ask whoever gave you the active task or workflow step (it stays open; finish what does not depend on the answer first, then pause). `question_id` passes an open question upward; `delegation_id` asks about a task you issued.',
     compactDescription:
-      'Ask whoever gave you this task when something is missing or unclear; never hand in a guess or a placeholder.',
+      'Ask whoever gave you this task when something it depends on is missing or unclear; never hand in a guess as a fact.',
     inputSchema: {
       type: 'object',
       properties: {

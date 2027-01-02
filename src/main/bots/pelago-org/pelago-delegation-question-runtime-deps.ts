@@ -1,9 +1,11 @@
 // Runtime bridge helpers wiring delegation questions to structured sessions, pipelines, schedules, approval verification, and localized owner notices.
+import type { Bot } from '../../../shared/bot-types'
 import { englishTranslate } from '../../../shared/i18n/english-translate'
 import type { PelagoDelegationQuestionRecord } from '../../../shared/ztc-bots/pelago-delegation-question-contract'
 import { getStructuredAgentSessionHost } from '../../native-chat/agent-session-wire/host/structured-agent-session-registry'
 import { getRuntimeDesktopSurface } from '../../runtime/construction/runtime-desktop-surface'
 import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
+import { notesForAnswer, notesInsteadOfAsking } from './pelago-ask-after-notes'
 import { readChatTurn } from './pelago-delegation-chat-turn'
 import { checkBlockedApprovalForQuestion } from './pelago-delegation-question-approval-match'
 import type { ActivePipelineStepContext } from './pelago-delegation-supervisor-types'
@@ -64,6 +66,12 @@ export async function isPipelineRunStillActive(
   return run.status === 'submitted' || run.status === 'working' || run.status === 'input-required'
 }
 
+/** Who there is and which departments, as the search in the company's notes needs it. */
+export const companyOf = async (runtime: OrcaRuntimeService) => ({
+  bots: runtime.bots.list(),
+  departments: await runtime.pelagoOrg.listDepartments().catch(() => [])
+})
+
 export function buildQuestionRuntimeDeps(runtime: () => OrcaRuntimeService) {
   return {
     deliverWorkMessage: (
@@ -86,6 +94,10 @@ export function buildQuestionRuntimeDeps(runtime: () => OrcaRuntimeService) {
       isRunningScheduledTask(runtime(), sessionId),
     checkBlockedApprovalForQuestion: (input: Parameters<typeof checkBlockedApprovalForQuestion>[1]) =>
       checkBlockedApprovalForQuestion(runtime(), input),
+    notesInsteadOfAsking: async (input: { bot: Bot; sessionId: string; question: string }) =>
+      notesInsteadOfAsking({ ...input, ...(await companyOf(runtime())) }),
+    notesForAnswer: async (input: { bot: Bot; sessionId: string | null; question: string }) =>
+      notesForAnswer({ ...input, ...(await companyOf(runtime())) }),
     notifyOwnerQuestion: async (question: PelagoDelegationQuestionRecord) => {
       const rt = runtime()
       const fallbackName = sayOwnerNotice(

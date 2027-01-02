@@ -141,6 +141,14 @@ export type PelagoSupervisorDeps = {
     sessionId: string
     question: string
   }) => Promise<{ blocked: true; kind: 'skip-step' | 'use-tool'; what: string; message: string } | null>
+  /** What the company has written down on a question, for the one about to ask it; null when it goes out. */
+  notesInsteadOfAsking?: (input: {
+    bot: Bot
+    sessionId: string
+    question: string
+  }) => Promise<string | null>
+  /** The same for the one who is asked. */
+  notesForAnswer?: (input: { bot: Bot; sessionId: string | null; question: string }) => Promise<string | null>
   notifyOwnerQuestion?: (question: PelagoDelegationQuestionRecord) => Promise<void>
   cancelSessionTurn?: (sessionId: string, delegationId?: string) => Promise<void>
   /** How a stopped matter reaches its chats, programs, runs, sheets, requests and reminders. Absent: only turns end. */

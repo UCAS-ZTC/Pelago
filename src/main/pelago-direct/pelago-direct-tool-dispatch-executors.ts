@@ -19,6 +19,7 @@ import {
   makeDirectToolResult,
   makeDirectToolResultWithOverflow,
   makeFencedUntrustedToolResultWithOverflow,
+  resolveOwnAgentReadCheck,
   type DirectToolDispatchContext,
   type DirectToolDispatchOutcome
 } from './pelago-direct-tool-dispatch-helpers'
@@ -46,6 +47,7 @@ import {
   noteSandboxedExternalRead
 } from './pelago-direct-turn-external-reads'
 import type { PinnedVaultApprovalState } from './pelago-direct-vault-precheck'
+import { withNotesAfterSearch } from './pelago-direct-notes-after-search'
 import { settleSharedAfterCommand } from './pelago-direct-shared-watch'
 
 export { makeDirectToolResult }
@@ -231,6 +233,7 @@ export async function dispatchDirectSandboxedToolCall(args: {
       governancePolicy,
       vaultSecrets: liveCtx.secrets,
       undoFileChange: liveCtx.pelagoDirectCollab?.executionGovernance?.undoFileChange,
+      canReadOwnAgentSession: resolveOwnAgentReadCheck(liveCtx),
       inspectSharedFileWrite: bindSharedFileWriteInspector(liveCtx.pelagoDirectCollab?.executionGovernance),
       readOwnerOrder: async () => (liveCtx.actsForOwner ? await liveCtx.pelagoDirectCollab?.readOwnerOrder?.(liveCtx.sessionId).catch(() => []) : undefined) ?? [],
       ...(pinnedVaultApproval ? { pinnedVaultApproval } : {}),
@@ -238,7 +241,7 @@ export async function dispatchDirectSandboxedToolCall(args: {
       ...(scriptPins?.length ? { scriptPins } : {})
     })
     const notice = await settleSharedAfterCommand(preAudit, liveCtx, call.callId)
-    return notice ? { ...out, text: `${notice}\n\n${out.text}` } : out
+    return withNotesAfterSearch(notice ? { ...out, text: `${notice}\n\n${out.text}` } : out, toolName, parsedArgs, liveCtx)
   }
   const approvedSensitivePaths = collectApprovedSensitiveReadPaths(toolName, parsedArgs, liveCtx)
   const invokeSandboxed = (jobSignal: AbortSignal) => {

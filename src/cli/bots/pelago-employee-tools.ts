@@ -1,5 +1,6 @@
 // Pelago Direct's built-in tools as commands: answering a request, sending a file, saved passwords, Office files, browser, web.
 import { resolve } from 'node:path'
+import { BOT_CHAT_ID_PREFIX } from '../../shared/bots/bot-chat-row'
 import type { PelagoEmployeeTool } from '../../shared/ztc-bots/pelago-employee-tool-contract'
 import { getBooleanFlag } from '../arguments/flags'
 import type { CommandHandler } from '../dispatch/dispatch'
@@ -142,8 +143,10 @@ export const PELAGO_EMPLOYEE_TOOL_HANDLERS: Record<string, CommandHandler> = {
   },
   'bot doc read': async (context) => {
     const { cwd, flags } = context
+    const file = required(flags, 'file')
     await run(context, 'read_file', {
-      path: resolve(cwd, required(flags, 'file')),
+      // `chat:M12` names the record of a chat, not a file in this folder.
+      path: file.startsWith(BOT_CHAT_ID_PREFIX) ? file : resolve(cwd, file),
       start_page: whole(flags, 'start-page'),
       end_page: whole(flags, 'end-page'),
       sheet_name: text(flags, 'sheet-name'),

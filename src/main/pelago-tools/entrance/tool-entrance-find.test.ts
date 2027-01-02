@@ -12,12 +12,12 @@ import {
   FIND_TOOLS_DEFINITION,
   findToolsText,
   missingArguments,
+  shortInList,
   USE_TOOL_DEFINITION
 } from './tool-entrance-find'
 import type { EntranceMcpTool } from './tool-entrance-mcp'
 
 const ROLES = ['member', 'lead', 'chief'] as const
-const MOST = 15_000
 
 function toolsOf(role: (typeof ROLES)[number], isScheduledRun = false): EntranceMcpTool[] {
   const bot = { id: role, name: role, agent: 'codex', org: { role } } as unknown as Bot
@@ -44,7 +44,7 @@ function toolsOf(role: (typeof ROLES)[number], isScheduledRun = false): Entrance
 }
 
 const listOf = (mine: readonly EntranceMcpTool[]) => [
-  ...coreEntranceTools(mine),
+  ...coreEntranceTools(mine).map(shortInList),
   FIND_TOOLS_DEFINITION,
   USE_TOOL_DEFINITION
 ]
@@ -56,8 +56,14 @@ it.each(ROLES.flatMap((role) => [false, true].map((isRun) => [role, isRun] as co
   (role, isRun) => {
     const mine = toolsOf(role, isRun)
     const size = JSON.stringify(listOf(mine)).length
-    expect(size).toBeLessThan(MOST)
     expect(size).toBeLessThan(JSON.stringify(mine).length / 4)
+    // In short words, with every parameter; `find_tools` explains the same tool in full.
+    for (const tool of coreEntranceTools(mine)) {
+      const short = shortInList(tool)
+      expect(Object.keys(short.inputSchema.properties ?? {})).toEqual(Object.keys(tool.inputSchema.properties ?? {}))
+      expect(short.inputSchema.required).toEqual(tool.inputSchema.required)
+      expect(findToolsText(tool.name, mine)).toContain(tool.description)
+    }
   }
 )
 

@@ -9,6 +9,7 @@ import {
 import { queryWords } from '../../../shared/text/query-words'
 import { TOOL_CARD_BY_NAME, TOOL_CARDS } from '../index'
 import {
+  buildCompactIrTool,
   classifyCompactToolCategory,
   COMPACT_CATEGORY_SYNONYMS
 } from '../../pelago-direct/pelago-direct-compact-tool-catalog'
@@ -16,6 +17,15 @@ import { matchesDirectToolKeyword } from '../../pelago-direct/pelago-direct-comp
 import type { EntranceMcpTool } from './tool-entrance-mcp'
 
 const MAX_FOUND = 5
+
+/** A tool as it stands in the list, which goes along with every call: in the short words Pelago Direct uses for the
+ *  same. `find_tools` shows all it takes to whoever needs more. */
+export const shortInList = (tool: EntranceMcpTool): EntranceMcpTool => ({
+  ...buildCompactIrTool(tool),
+  description: buildCompactIrTool(tool).description ?? tool.description,
+  annotations: tool.annotations
+})
+
 const CHIEF_ONLY = new Set(['company_checkup', 'automation_emergency_stop'])
 
 /** The same text for every employee: Antigravity keeps one file per tool for all of them, so a name that only some may
@@ -60,7 +70,7 @@ const MORE_WORDS: Readonly<Record<string, readonly string[]>> = {
 
 export const FIND_TOOLS_DEFINITION: EntranceMcpTool = {
   name: FIND_TOOLS,
-  description: `Finds more of your Pelago tools by what you want to do and shows what each takes; call them with \`${USE_TOOL}\`. Look here before you say that you cannot do something, or write a script for it. There are, as your role allows: ${BESIDE.join(', ')}; and for those who lead others also overview, check-up, stop all, subordinates and approvals.`,
+  description: `Finds more of your Pelago tools by what you want to do and shows what each takes; call them with \`${USE_TOOL}\`. Look here before you say that you cannot do something, or write a script for it. It also explains a tool of your list in full, by its name. There are, as your role allows: ${BESIDE.join(', ')}; and for those who lead others also overview, check-up, stop all, subordinates and approvals.`,
   inputSchema: {
     type: 'object',
     properties: {

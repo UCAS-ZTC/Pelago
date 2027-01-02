@@ -226,7 +226,7 @@ export function createPelagoDirectCollabServices(
         input
       ),
     readSharedMemory: async (caller, input) =>
-      readCollabSharedMemory(runtime, await requireVerifiedOwnerBot(runtime, caller), input),
+      readCollabSharedMemory(runtime, await requireVerifiedOwnerBot(runtime, caller), input, caller.sessionId),
     writeSharedMemory: async (caller, input) =>
       writeCollabSharedMemory(
         runtime,

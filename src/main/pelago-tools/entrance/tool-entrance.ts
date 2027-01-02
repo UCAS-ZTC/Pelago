@@ -15,6 +15,7 @@ import type { PelagoEmployeeToolRunResult } from '../../../shared/ztc-bots/pelag
 import type { EmployeeSession } from '../../employee-actions/employee-tool-context'
 import {
   FIND_TOOLS_DEFINITION,
+  shortInList,
   findToolsText,
   missingArguments,
   USE_TOOL_DEFINITION
@@ -101,7 +102,7 @@ export class ToolEntrance {
         }
         const core = coreEntranceTools(await this.ports.toolsOf(employee, chat.sessionId))
         this.listed.set(chat.sessionId, new Set(core.map(({ name }) => name)))
-        return [...core, FIND_TOOLS_DEFINITION, USE_TOOL_DEFINITION]
+        return [...core.map(shortInList), FIND_TOOLS_DEFINITION, USE_TOOL_DEFINITION]
       },
       call: (name, args) => this.call(chat, name, args, request.signal)
     })
