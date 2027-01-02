@@ -6,6 +6,7 @@ import {
   TOOL_ENTRANCE_TOOLS,
   USE_TOOL
 } from '../../../shared/ztc-bots/pelago-tool-entrance'
+import { queryWords } from '../../../shared/text/query-words'
 import { TOOL_CARD_BY_NAME, TOOL_CARDS } from '../index'
 import {
   classifyCompactToolCategory,
@@ -92,19 +93,6 @@ export const USE_TOOL_DEFINITION: EntranceMcpTool = {
 
 const isLatin = (word: string): boolean => /^[\x20-\x7e]+$/.test(word)
 
-/** Latin words as they stand; of other scripts, which put no space between words, every two characters. */
-function wordsOf(query: string): string[] {
-  const parts = query.toLowerCase().split(/[\s,./_\-:;"'()\u3001\u3002\uff0c\uff1a\uff1b]+/).filter(Boolean)
-  const words = parts.flatMap((part) =>
-    isLatin(part)
-      ? part.length > 1 ? [part] : []
-      : [...part].length < 3
-        ? [part]
-        : [...part].slice(0, -1).map((char, index) => char + [...part][index + 1])
-  )
-  return [...new Set(words)]
-}
-
 function scoreOf(tool: EntranceMcpTool, query: string, words: readonly string[]): number {
   const names = query.split(/[^a-z0-9_]+/)
   if (names.includes(tool.name)) {
@@ -132,7 +120,7 @@ const takes = (tool: EntranceMcpTool): string => `Parameters: ${JSON.stringify(t
 /** `mine`: what this employee may use in this chat. Nothing else is found or named. */
 export function findToolsText(query: string, mine: readonly EntranceMcpTool[]): string {
   const asked = query.trim().toLowerCase().slice(0, 400)
-  const words = wordsOf(asked)
+  const words = queryWords(asked)
   const ranked = mine
     .map((tool) => ({ tool, score: scoreOf(tool, asked, words) }))
     .filter(({ score }) => score > 0)

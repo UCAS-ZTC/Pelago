@@ -24,7 +24,7 @@ export const ZTC_BOT_SHARED_COMMAND_SPECS: CommandSpec[] = [
   },
   {
     path: ['bot', 'shared-memory', 'search'],
-    summary: 'Search global shared MEMORY.md and shared memory/*.md topics',
+    summary: 'Search shared MEMORY.md, shared memory/*.md topics and company skills',
     usage: 'pelago bot shared-memory search --query <words> [--json]',
     allowedFlags: [...GLOBAL_FLAGS, 'query']
   },

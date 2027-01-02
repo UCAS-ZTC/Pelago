@@ -29,6 +29,7 @@ import {
   buildPelagoHierarchyCommandHints
 } from './pelago-org-command-hints'
 import { buildPelagoIndirectReportsSection } from './pelago-org-indirect-reports'
+import { buildDepartmentSkillsSection } from './ztc-department-skills-section'
 import { readPelagoDepartmentMemory } from '../pelago-org/pelago-department-memory'
 import { clipDepartmentMemory } from '../pelago-org/pelago-department-memory-clip'
 import {
@@ -278,6 +279,10 @@ export async function buildPelagoOrgRosterSection(input: {
 
   if (includeTeamRoster) {
     sections.push(...buildPelagoIndirectReportsSection(self.id, allBots, departments))
+    const leadsCompany = selfOrg.role === 'chief' || auth.manageSharedHub
+    sections.push(
+      ...(await buildDepartmentSkillsSection({ self, allBots, departments, leadsCompany, subtreeIds, botsRoot }))
+    )
   }
 
   if (includeTeamRoster && peers.length > 0) {

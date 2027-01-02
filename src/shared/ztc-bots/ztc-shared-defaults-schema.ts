@@ -15,6 +15,7 @@ import {
   PelagoOrgTerminologySchema,
   type PelagoOrgTerminology
 } from './pelago-org-terminology'
+import { readSkillAudiences, SkillAudiencePatchSchema } from './pelago-skill-audience'
 import { PELAGO_WEB_ACCESS_MAX_DOMAINS } from './pelago-web-access-policy'
 
 export const PELAGO_OPERATING_DIGEST_MODES = ['ai', 'zero_token'] as const
@@ -110,6 +111,8 @@ export const ZtcSharedBotDefaultsSchema = lazyZodSchema(() =>
     toolEntranceEnabled: z.boolean().optional().catch(undefined),
     /** The line above was set by hand, so a new default leaves it alone; never sent, only saved. */
     toolEntranceChosen: z.boolean().optional().catch(undefined),
+    /** Company skills that are not meant for everybody; a skill without an entry is for the whole company. */
+    skillAudiences: z.unknown().transform(readSkillAudiences).optional(),
     orgTerminology: PelagoOrgTerminologySchema.optional().catch(undefined)
   })
 )
@@ -140,7 +143,11 @@ export const DEFAULT_ZTC_SHARED_BOT_DEFAULTS: Required<
 > &
   Pick<
     ZtcSharedBotDefaults,
-    'defaultAgent' | 'defaultPermissionMode' | 'defaultSkillProjects' | 'toolEntranceChosen'
+    | 'defaultAgent'
+    | 'defaultPermissionMode'
+    | 'defaultSkillProjects'
+    | 'toolEntranceChosen'
+    | 'skillAudiences'
   > & {
     operatingDigestSchedule: PelagoOperatingDigestSchedule
     orgTerminology: PelagoOrgTerminology
@@ -170,6 +177,8 @@ export const DEFAULT_ZTC_SHARED_BOT_DEFAULTS: Required<
 }
 
 export type ZtcSharedSkillSummary = {
+  /** The name of its folder; absent from a host older than this field. */
+  entry?: string
   name: string
   description: string
   folder: string
@@ -205,6 +214,7 @@ export const ZtcSharedBotDefaultsInputSchema = lazyZodSchema(() =>
     operatingDigestSchedule: PelagoOperatingDigestScheduleInputSchema.optional(),
     combatMemoryAutoEnabled: z.boolean().optional(),
     combatMemoryDaytimeCatchup: z.boolean().optional(),
+    skillAudiences: SkillAudiencePatchSchema.optional(),
     orgTerminology: PelagoOrgTerminologyInputSchema.optional()
   })
 )

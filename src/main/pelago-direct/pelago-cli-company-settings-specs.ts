@@ -89,7 +89,7 @@ export const BOT_COMPANY_SETTINGS_THREE_WORD_SPECS: ReadonlyMap<string, CompanyS
       {
         key: 'bot shared-defaults set',
         flags: spec(
-          'agent permission-mode inherit-soul inherit-memory inherit-skills team-roster host-mcp google web-access link-all-projects delegation-timeout chief-group-triage digest-mode daily-digest daily-digest-time weekly-digest weekly-digest-day weekly-digest-time reason'
+          'agent permission-mode inherit-soul inherit-memory inherit-skills team-roster host-mcp google web-access link-all-projects delegation-timeout chief-group-triage digest-mode daily-digest daily-digest-time weekly-digest weekly-digest-day weekly-digest-time skill skill-for reason'
         )
       }
     ],

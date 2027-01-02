@@ -365,7 +365,7 @@
         "teamRosterDesc": "Helps every employee know teammate names and specialties for @mentions and handoffs.",
         "googleDefaultDesc": "New employees automatically share signed-in local Google services (Gmail / Calendar / Drive).",
         "inheritSoulMemoryDesc": "New employees automatically follow company rules and read shared memories.",
-        "inheritSkillsDesc": "New employees automatically use all skills in the company shared folder.",
+        "inheritSkillsDesc": "New employees automatically use the company skills that are meant for them.",
         "toolEntrance": "Codex and Antigravity employees use Pelago's tools directly",
         "toolEntranceDesc": "They call a tool instead of typing a command. While something waits for your approval they stop, and go on by themselves once you approve. Open chats change over the next time they start."
       },
@@ -7142,7 +7142,18 @@
       "recheckedToast": "Skill status re-checked.",
       "recheckFailedToast": "Could not re-check skill status.",
       "sharedTeamTitle": "Company Shared Skills",
-      "sharedTeamDesc": "A skill is a set of instructions employees follow when they do that kind of work. Skills in the company shared folder are used by all employees.",
+      "audience": {
+        "change": "skill {{skill}} for {{who}}",
+        "for": "For: {{who}}",
+        "aria": "Whom the skill {{name}} is for: {{who}}",
+        "wholeCompany": "Whole company",
+        "departments": "Departments, with those below them",
+        "employees": "Employees",
+        "nobody": "Nobody (the department or employee no longer exists)",
+        "saved": "Saved. It applies from each employee’s next reply.",
+        "saveFailed": "Could not save whom the skill is for"
+      },
+      "sharedTeamDesc": "A skill is a set of instructions employees follow when they do that kind of work. Skills in the company shared folder are used by all employees, unless you choose departments or employees for a skill.",
       "openSharedBrainBtn": "Manage in Shared Brain",
       "sharedTeamOffline": "Connect to this computer to load company shared skills.",
       "sharedTeamLoading": "Loading company shared skills…",

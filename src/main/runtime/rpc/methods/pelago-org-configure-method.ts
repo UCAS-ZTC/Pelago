@@ -1,7 +1,6 @@
 // RPC handler for `bots.org.configureBot` (subordinate SOUL.md, description, shared inheritance, pause, dry-run).
 import { PelagoConfigureBotParams } from '../../../../shared/ztc-bots/pelago-governance-contract'
 import type { PelagoStagedArtifactDiff } from '../../../../shared/ztc-bots/pelago-subordinate-rw-contract'
-import { ztcBotSharedSkillsEnabled } from '../../../../shared/ztc-bots/ztc-shared-bot-contract'
 import { botHomeFolder } from '../../../bots/bot-home'
 import { linkBotOwnSkills } from '../../../bots/bot-own-skills'
 import { releaseHeldBotMail } from '../../../bots/bot-paused-mail'
@@ -20,7 +19,7 @@ import {
   verifyStagedArtifactCas,
   writeBotHomeRegularFileSafe
 } from '../../../bots/pelago-org/pelago-subordinate-staged-write'
-import { syncZtcSharedSkillsForBot } from '../../../bots/ztc-shared/ztc-shared-defaults-and-skills'
+import { linkCompanySkills } from '../../../bots/ztc-shared/ztc-company-skills'
 import { defineMethod, InvalidArgumentError } from '../core'
 import { dropUnreadBotRequests } from './orchestration/messaging/bot-request-outcome'
 
@@ -247,7 +246,7 @@ export const PELAGO_CONFIGURE_BOT_METHOD = defineMethod({
       void linkBotOwnSkills(botHomeFolder(bot)).catch(() => {})
     }
     if ((params.agent !== undefined && params.agent !== target.agent) || params.inheritSharedSkills !== undefined) {
-      await syncZtcSharedSkillsForBot(botHomeFolder(bot), ztcBotSharedSkillsEnabled(bot)).catch(() => {})
+      await linkCompanySkills(bot, () => context.runtime.pelagoOrg.listDepartments()).catch(() => {})
     }
     let modelSyncWarning
     if (touchesDefaultModel) {

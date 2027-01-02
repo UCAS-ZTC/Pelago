@@ -8,7 +8,13 @@ import {
   openLocalSkillsFolder
 } from '@/components/skills/creation/CreateLocalSkillDialog'
 import { useTranslate } from '@/i18n/use-translate'
-import type { ZtcSharedSkillSummary } from '../../../../../../shared/ztc-bots/ztc-shared-defaults-schema'
+import type {
+  ZtcSharedBotDefaults,
+  ZtcSharedSkillSummary
+} from '../../../../../../shared/ztc-bots/ztc-shared-defaults-schema'
+import { CompanySkillAudiencePicker } from './CompanySkillAudiencePicker'
+import { useCompanyPeople } from './use-company-people'
+import type { ZtcSharedRuntimeTarget } from './ztc-shared-bot-client'
 
 export function joinDisplayPath(base: string, child: string): string {
   const sep = base.includes('\\') ? '\\' : '/'
@@ -20,17 +26,24 @@ export function ZtcSharedDefaultsSkillsPool({
   sharedSkills,
   isLocalHost,
   offline,
+  defaults,
+  target,
+  onUpdated,
   onSkillsChanged
 }: {
   folder: string
   sharedSkills: readonly ZtcSharedSkillSummary[]
   isLocalHost: boolean
   offline: boolean
+  defaults: ZtcSharedBotDefaults
+  target?: ZtcSharedRuntimeTarget
+  onUpdated: (next: ZtcSharedBotDefaults) => void
   onSkillsChanged?: () => void | Promise<void>
 }): React.JSX.Element {
   const t = useTranslate()
   const [createSkillOpen, setCreateSkillOpen] = useState(false)
   const skillsPath = joinDisplayPath(folder, 'skills')
+  const people = useCompanyPeople(target, !offline && sharedSkills.length > 0)
 
   return (
     <div className="flex flex-1 flex-col gap-3 rounded-xl border border-border bg-card p-4 pelago-surface-card">
@@ -132,6 +145,17 @@ export function ZtcSharedDefaultsSkillsPool({
               <span className="truncate font-mono text-3xs text-muted-foreground/80">
                 {skill.folder}
               </span>
+              {skill.entry ? (
+                <CompanySkillAudiencePicker
+                  skill={skill.entry}
+                  name={skill.name}
+                  audiences={defaults.skillAudiences ?? []}
+                  people={people}
+                  target={target}
+                  disabled={offline}
+                  onUpdated={onUpdated}
+                />
+              ) : null}
             </div>
           ))}
         </div>

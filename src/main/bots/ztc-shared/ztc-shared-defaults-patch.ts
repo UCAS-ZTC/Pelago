@@ -2,6 +2,7 @@
 import { normalizeOperatingDigestSchedule } from '../../../shared/ztc-bots/pelago-operating-digest-schedule'
 import { sameOperatingDigestSchedule } from '../../../shared/ztc-bots/pelago-operating-digest-schedule'
 import type { PelagoOrgTerminologyInput } from '../../../shared/ztc-bots/pelago-org-terminology'
+import { mergeSkillAudiences } from '../../../shared/ztc-bots/pelago-skill-audience'
 import { sameNormalizedWebDomains } from '../../../shared/ztc-bots/pelago-web-access-policy'
 import type {
   DEFAULT_ZTC_SHARED_BOT_DEFAULTS,
@@ -73,6 +74,9 @@ export function mergeZtcSharedDefaultsPatch(
     ...before,
     ...patch,
     ...(patch.toolEntranceEnabled === undefined ? {} : { toolEntranceChosen: true }),
+    ...(patch.skillAudiences === undefined
+      ? {}
+      : { skillAudiences: mergeSkillAudiences(before.skillAudiences ?? [], patch.skillAudiences) }),
     operatingDigestSchedule,
     orgTerminology
   }

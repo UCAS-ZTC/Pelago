@@ -105,6 +105,7 @@ export function normalizeZtcSharedDefaults(
     combatMemoryAutoEnabled: raw?.combatMemoryAutoEnabled !== false,
     combatMemoryDaytimeCatchup: raw?.combatMemoryDaytimeCatchup !== false,
     ...toolEntranceChoice(raw),
+    ...(raw?.skillAudiences?.length ? { skillAudiences: raw.skillAudiences } : {}),
     orgTerminology: normalizeOrgTerminology(raw?.orgTerminology)
   }
 }

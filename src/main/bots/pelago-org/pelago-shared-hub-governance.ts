@@ -10,9 +10,12 @@ import { readZtcSharedSnapshot, writeZtcSharedSoul } from '../ztc-shared/ztc-sha
 import {
   mergeZtcSharedDefaultsPatch,
   normalizeZtcSharedDefaults,
-  readZtcSharedDefaults,
-  writeZtcSharedDefaults
+  type readZtcSharedDefaults
 } from '../ztc-shared/ztc-shared-defaults-and-skills'
+import {
+  readTidySharedDefaults,
+  saveSharedDefaultsPatch
+} from '../ztc-shared/ztc-company-skill-audience-saving'
 import {
   assertNoSecretsInStagedWrite,
   blankControlChars,
@@ -272,7 +275,7 @@ export async function applyApprovedSharedDefaultsProposal(
   runtime: OrcaRuntimeService,
   payload: Record<string, unknown>
 ): Promise<{ beforeJson: string; afterJson: string; auditTargetId: string }> {
-  const before = await readZtcSharedDefaults()
+  const before = await readTidySharedDefaults()
   if (typeof payload.baseSha256 === 'string') {
     verifyStagedArtifactCas(
       formatSharedDefaultsCanonicalJson(before),
@@ -286,7 +289,7 @@ export async function applyApprovedSharedDefaultsProposal(
     formatSharedDefaultsCanonicalJson(merged),
     '_shared/defaults.json'
   )
-  const saved = await writeZtcSharedDefaults(merged)
+  const saved = await saveSharedDefaultsPatch(before, nextPatch)
   runtime.pelagoDesktopBriefing?.syncFromDefaults()
   runtime.notifyBotsChanged?.({ kinds: ['settings'] })
   return {
