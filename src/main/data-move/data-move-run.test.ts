@@ -32,6 +32,7 @@ import { quietControl } from './data-move-control'
 import { realDataMoveDisk } from './data-move-disk'
 import { checkFirstStart } from './data-move-first-start'
 import { keysOfThisProcess } from './data-move-keys'
+import { companyDatabaseFor } from './data-move-database-table'
 import { dataMovePlan, type DataMovePlan } from './data-move-plan'
 import { runDataMove, type DataMoveDeps } from './data-move-run'
 import { confirmMove } from './data-move-switch'
@@ -195,6 +196,29 @@ describe.each(['two', 'one'] as const)('a company in %s folder layout', (layout)
       detail: 'wang'
     })
   })
+})
+
+it('a search of the new databases for the old folders finds them only in history', async () => {
+  const company = await buildCompany(root, 'two')
+  const report = await runDataMove(depsFor(dataMovePlan(company)))
+  expect(report.remarks.unknownTables).toEqual([])
+  let history = 0
+  for (const moved of report.databases) {
+    const database = companyDatabaseFor(moved.path.slice(moved.path.lastIndexOf('/') + 1))!
+    const path = join(moved.root === 0 ? company.toHome : newData(company), moved.path)
+    const db = new Database(path, { readonly: true })
+    for (const table of Object.keys(moved.rows)) {
+      const text = JSON.stringify(db.prepare(`SELECT * FROM "${table}"`).all())
+      const namesOld =
+        text.includes(`${company.fromHome}/`) || text.includes(`${company.fromData}/`)
+      const treatment = database.tables[table]
+      const isHistory = treatment.way === 'history' || (treatment.way === 'must' && treatment.where)
+      history += namesOld ? 1 : 0
+      expect({ table, namesOld: namesOld && !isHistory }).toEqual({ table, namesOld: false })
+    }
+    db.close()
+  }
+  expect(history).toBeGreaterThan(2)
 })
 
 it('a database that was damaged before travels as it is and is named', async () => {

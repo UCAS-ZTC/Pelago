@@ -265,6 +265,9 @@ export const databasePartOf = (
     : null
 }
 
-/** Engine tables and indexes of SQLite itself. */
+/** Engine tables and indexes of SQLite itself, and the version line every Pelago database has. */
 export const isInternalTable = (name: string): boolean =>
-  name.startsWith('sqlite_') || /_(?:fts|vocab)(?:_[a-z]+)?$/.test(name) || name.startsWith('_sqlx')
+  name === 'schema_meta' ||
+  name.startsWith('sqlite_') ||
+  /_(?:fts|vocab)(?:_[a-z]+)?$/.test(name) ||
+  name.startsWith('_sqlx')

@@ -1,14 +1,13 @@
 // Turns the old folders into the new ones inside stored text. The forms of a path (slashes, `~`,
 // `%APPDATA%`, `file:///`, `/mnt/c/`) are the business of the central place; this file adds JSON and,
 // for a rehearsal, targets with other names.
-import { basename, dirname, join } from 'node:path'
 import {
   PELAGO_HOME_DIR_NAMES,
   PELAGO_USER_DATA_DIR_NAMES,
   pelagoPathInPair,
   pelagoPathsInTextToPair
 } from '../../shared/app-lifecycle/pelago-data-places'
-import { namedParents, type DataMovePlan } from './data-move-plan'
+import { namedParents, parentOfNamed, type DataMovePlan } from './data-move-plan'
 
 export type DataMovePathMap = {
   /** One whole path. */
@@ -20,6 +19,7 @@ export type DataMovePathMap = {
 }
 
 const escapeRegex = (text: string): string => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+const nameOf = (folder: string): string => folder.slice(parentOfNamed(folder).length + 1)
 const fold = (path: string): string => path.replace(/[\\/]+/g, '/').toLowerCase()
 
 /** In a rehearsal the copied company named other folders than the ones that are being filled. */
@@ -70,9 +70,9 @@ export function dataMovePathMap(
     if (!named) {
       return []
     }
-    const from = join(dirname(named), known[plan.direction])
+    const from = `${parentOfNamed(named)}/${known[plan.direction]}`
     // A folder that never had one of the known names is only moved, not renamed.
-    const hasKnownName = Object.values(known).some((name) => fold(name) === fold(basename(named)))
+    const hasKnownName = Object.values(known).some((name) => fold(name) === fold(nameOf(named)))
     const change = relocation(hasKnownName ? from : named, root.to)
     return change ? [change] : []
   })
@@ -109,8 +109,8 @@ export function dataMovePathMap(
     ...new Set(
       [
         PELAGO_USER_DATA_DIR_NAMES[plan.direction === 'new' ? 'old' : 'new'],
-        basename(plan.named.home),
-        ...(plan.named.data ? [basename(plan.named.data)] : [])
+        nameOf(plan.named.home),
+        ...(plan.named.data ? [nameOf(plan.named.data)] : [])
       ].map((name) => name.toLowerCase())
     )
   ]

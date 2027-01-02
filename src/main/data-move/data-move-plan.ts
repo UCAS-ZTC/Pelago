@@ -1,6 +1,6 @@
 // What one move is about: the folders it reads, the folders it fills and how paths are spelled in the
 // data. The mover knows no other source of folders, so a test or a rehearsal can hand it any copy.
-import { dirname, join, resolve } from 'node:path'
+import { join, resolve } from 'node:path'
 import {
   PELAGO_HOME_DIR_NAMES,
   PELAGO_MOVING_SUFFIX,
@@ -101,10 +101,13 @@ export function dataMovePlanFor(
   )
 }
 
+/** Pure text, so a path of Windows is understood on every system. */
+export const parentOfNamed = (folder: string): string => folder.replace(/[\\/]+[^\\/]+[\\/]*$/, '')
+
 /** The parents the data itself speaks of. */
 export const namedParents = (plan: DataMovePlan): PelagoDataParents => ({
-  homeDir: dirname(plan.named.home),
-  appDataDir: plan.named.data ? dirname(plan.named.data) : null
+  homeDir: parentOfNamed(plan.named.home),
+  appDataDir: plan.named.data ? parentOfNamed(plan.named.data) : null
 })
 
 export const journalRoot = (plan: DataMovePlan): DataMoveRoot => plan.roots.at(-1)!

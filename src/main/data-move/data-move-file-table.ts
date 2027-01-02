@@ -61,6 +61,8 @@ export const DATA_MOVE_FILE_RULES: readonly DataMoveRule[] = [
     'browser cache',
     new RegExp(`^Partitions/[^/]+/(?:${CHROMIUM_CACHES})(?:/|$)`)
   ),
+  // Says that Windows rights were given to this very folder; the new one needs its own.
+  rule('data', 'left-out', 'rights of the old folder', /^windows-acl-grant\.json$/),
   rule('data', 'left-out', 'crash records', /^Crashpad(?:\/|$)/),
   rule('data', 'left-out', 'logs', /^(?:logs|hang-captures)(?:\/|$)/),
   rule('data', 'left-out', 'downloaded archives of skills', /^skill-installs\/downloads(?:\/|$)/),
@@ -134,6 +136,7 @@ export const DATA_MOVE_FILE_RULES: readonly DataMoveRule[] = [
     'records on Codex',
     /^codex-(?:runtime-home|account-history|session-backfill|accounts\/[^/]+)\/[^/]+\.(?:json|jsonl)$/
   ),
+  rule('data', 'text', 'hooks of Codex', /^codex-real-home-hooks\/[^/]+\.json$/),
   rule(
     'data',
     'text',
