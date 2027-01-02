@@ -86,6 +86,10 @@ export function mapDbHealthOutcomesToFindings(
   return { findings, skipped }
 }
 
+function isTimeoutError(error: unknown): boolean {
+  return /time(?:d\s*)?-?\s*out/i.test(error instanceof Error ? error.message : String(error))
+}
+
 export async function runRestartCheckDatabases(args: {
   discoverDatabases: () => Promise<readonly PelagoDiscoveredDatabase[] | null>
   checkDatabase: (entry: PelagoDiscoveredDatabase) => Promise<SqliteDatabaseHealthOutcome>
@@ -121,7 +125,7 @@ export async function runRestartCheckDatabases(args: {
       catchSkipped.push({
         name: entry.name,
         dbArea: entry.category,
-        reason: 'timeout',
+        reason: isTimeoutError(error) ? 'timeout' : 'unreadable',
         elapsedMs: Math.max(0, args.now() - checkStart)
       })
       args.logWarn(`[restart-check] database check timed out or failed for ${entry.name}, skipping`, error)

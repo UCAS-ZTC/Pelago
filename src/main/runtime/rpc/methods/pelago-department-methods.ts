@@ -25,6 +25,7 @@ import {
   recordDepartmentAudit,
   stripPelagoCaller
 } from './pelago-department-aux-methods'
+import { PELAGO_DEPARTMENT_MEMORY_FORGET_METHOD } from './pelago-department-memory-forget-method'
 
 export const PELAGO_DEPARTMENT_METHODS = [
   defineMethod({
@@ -260,5 +261,6 @@ export const PELAGO_DEPARTMENT_METHODS = [
     }
   }),
 
-  ...PELAGO_DEPARTMENT_AUX_METHODS
+  ...PELAGO_DEPARTMENT_AUX_METHODS,
+  PELAGO_DEPARTMENT_MEMORY_FORGET_METHOD
 ] as const

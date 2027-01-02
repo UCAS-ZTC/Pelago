@@ -107,7 +107,7 @@ describe('department memory requests', () => {
   it('adds a fact that is only part of a longer known line, and not one already stated', async () => {
     const partial = await propose(`${START}- Ship\n`)
     await decide(partial)
-    expect(await readPelagoDepartmentMemory(DEPT)).toMatch(/\] Ship\n$/)
+    expect(await readPelagoDepartmentMemory(DEPT)).toMatch(/\n- \d{4}-\d{2}-\d{2} Ship\n$/)
 
     const known = queueRaw({ deptId: DEPT, op: 'append', text: 'ship on mondays.' })
     const before = await readPelagoDepartmentMemory(DEPT)
@@ -149,6 +149,6 @@ describe('department memory requests', () => {
 
     const added = queueRaw({ deptId: DEPT, op: 'append', text: 'Added', sourceLabel: 'Frontend' })
     expect((await decide(added)).ok).toBe(true)
-    expect(await readPelagoDepartmentMemory(DEPT)).toMatch(/\] Added \u00b7 from: Frontend\n$/)
+    expect(await readPelagoDepartmentMemory(DEPT)).toMatch(/\n- \d{4}-\d{2}-\d{2} Added \u00b7 from: Frontend\n$/)
   })
 })

@@ -17,7 +17,7 @@ import { buildBoundedDirectDiff } from '../../pelago-direct/pelago-direct-file-i
 import { scrubDirectToolText } from '../../pelago-direct/pelago-direct-output-sanitizer'
 import { InvalidArgumentError } from '../../runtime/rpc/core'
 import { collectAllPelagoCredentialVaultSecrets } from '../pelago-vault/pelago-credential-vault-store'
-import { memorySecretRefusedText } from './pelago-governance-refusal-copy'
+import { stagedSecretRefusedText } from './pelago-governance-refusal-copy'
 
 const MAX_SUBORDINATE_FILE_BYTES = 256 * 1024
 const NOFOLLOW_FLAG = typeof fsConstants.O_NOFOLLOW === 'number' ? fsConstants.O_NOFOLLOW : 0
@@ -230,14 +230,14 @@ export function blankControlChars(text: string): string {
 /** Rejects secret-shaped tokens or active vault credentials before staging or writing. */
 export async function assertNoSecretsInStagedWrite(
   content: string,
-  _targetLabel: string,
+  targetLabel: string,
   vaultSecrets?: readonly string[]
 ): Promise<void> {
   const secrets =
     vaultSecrets ?? (await collectAllPelagoCredentialVaultSecrets().catch(() => []))
   const normalized = blankControlChars(content)
   if (scrubDirectToolText(normalized, secrets) !== normalized) {
-    throw new InvalidArgumentError(memorySecretRefusedText())
+    throw new InvalidArgumentError(stagedSecretRefusedText(targetLabel))
   }
 }
 

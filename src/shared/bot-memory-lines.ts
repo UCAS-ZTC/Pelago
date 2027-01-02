@@ -11,7 +11,7 @@ export const BOT_MEMORY_INDEX_LINE_CAP = 200
 export type BotMemoryFact = {
   /** Index into the file's lines, so an edit touches only this line. */
   line: number
-  /** `YYYY-MM-DD`, when the line starts with one. */
+  /** `YYYY-MM-DD`, when the line starts with one, in brackets or not. */
   date: string | null
   text: string
   /** Where Orca saw it come from; null for the owner's own and the owner's chat. */
@@ -26,7 +26,9 @@ export const BOT_MEMORY_SEED_INTRO =
   'One line per fact, newest first. Longer notes go in memory/<topic>.md.'
 // Headings ("# x", never "#123"), table rows, HTML comments and rules (---, ***, ===, * * *).
 const NOT_A_FACT = /^(?:#{1,6}(?:\s|$)|\||<!--|[\s*_=:-]+$)/
-const DATED_TEXT = /^(\d{4}-\d{2}-\d{2})(?:\s*[:\u2013\u2014-]\s*|\s+)(.*)$/
+// Up to 0.2.24 an approved note was written with its date in brackets.
+const DATED_TEXT =
+  /^(?:(\d{4}-\d{2}-\d{2})|\[(\d{4}-\d{2}-\d{2})\])(?:\s*[:\u2013\u2014-]\s*|\s+)(.*)$/
 
 function splitLines(text: string): { lines: string[]; eol: string } {
   return { lines: text.split(/\r?\n/), eol: text.includes('\r\n') ? '\r\n' : '\n' }
@@ -90,11 +92,11 @@ function factParts(raw: string): FactParts | null {
   }
   const prefix = listed ? listed[1] : (/^\s*/.exec(raw)?.[0] ?? '')
   const dated = DATED_TEXT.exec(body)
-  const text = dated ? dated[2].trim() : body
+  const text = dated ? dated[3].trim() : body
   const at = text.lastIndexOf(BOT_MEMORY_SOURCE_SEPARATOR)
   return {
     prefix,
-    date: dated?.[1] ?? null,
+    date: dated?.[1] ?? dated?.[2] ?? null,
     text: at > 0 ? text.slice(0, at).trim() : text,
     source: at > 0 ? text.slice(at + BOT_MEMORY_SOURCE_SEPARATOR.length).trim() || null : null
   }
@@ -343,7 +345,11 @@ export function addBotMemoryFact(text: string, fact: string, date: string): stri
   const line = factLine('- ', date, next)
   const facts = lineFacts(lines)
   const key = rawFactKey(line)
-  if (facts.some((parts) => parts !== null && factKey(parts.text) === key)) {
+  // Given with its own date, it may be a line of the file already, however the date is written there.
+  const dated = factParts(`- ${next}`)
+  const isSameDay = (parts: FactParts): boolean =>
+    dated !== null && dated.date !== null && dated.date === parts.date && factKey(dated.text) === factKey(parts.text)
+  if (facts.some((parts) => parts !== null && (factKey(parts.text) === key || isSameDay(parts)))) {
     return text
   }
   // Above the first list line, so prose a file opens with stays first; with none, above a fence

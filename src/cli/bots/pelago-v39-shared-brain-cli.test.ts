@@ -82,6 +82,11 @@ describe('Pelago v0.1.39 Shared Brain & Department Memory CLI toolchain', () => 
           deptMemory = String(params.text ?? '')
           return { result: { ok: true, deptId: 'eng', text: deptMemory } }
         }
+        if (method === 'bots.org.departments.memory.forget') {
+          // Which fact that is, and whether it is only one, is the host's to say.
+          expect(params).toMatchObject({ deptId: 'eng', fact: 'GPU server' })
+          return { result: { forgot: true, fact: '2026-12-30 Keep release gate green on GPU server.' } }
+        }
         if (method === 'bots.shared.saveDefaults') {
           savedDefaultsPatch = (params.defaults as Record<string, unknown>) ?? null
           return { result: { defaults: savedDefaultsPatch } }
@@ -122,7 +127,7 @@ describe('Pelago v0.1.39 Shared Brain & Department Memory CLI toolchain', () => 
       cwd: '/',
       json: false
     })
-    expect(deptMemory).not.toContain('Keep release gate green on GPU server.')
+    expect(out.join('\n')).toContain('Forgot from department "Engineering" MEMORY.md: 2026-12-30 Keep release gate green')
 
     await PELAGO_GOVERNANCE_HANDLERS['bot shared-defaults set']!({
       flags: new Map([

@@ -638,7 +638,9 @@ describe('Zero-false-positive guards B2 through B9', () => {
       )
     const offline = await check('failed')
     expect(offline.findings).toEqual([])
-    expect(offline.uncheckedParts).toEqual([{ source: 'company_tools', reason: 'read_failed' }])
+    expect(offline.uncheckedParts).toEqual([
+      { source: 'company_tools', reason: 'read_failed', items: [{ kind: 'tool', name: 'Notes', reason: 'unreachable' }] }
+    ])
     expect((await check('failed', 'unreachable')).findings).toEqual([])
     expect((await check('sign-in')).findings).toHaveLength(1)
   })

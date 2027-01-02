@@ -840,7 +840,17 @@
         "notSet": "not set"
       },
       "memory": {
-        "secretRefused": "This looks like a real password or key and cannot be saved in memory. Ask the owner to save it in Shared Brain → Tools and keys instead."
+        "secretPlace": {
+          "sharedSoul": "the company's shared instructions",
+          "sharedDefaults": "the company defaults",
+          "sharedMemory": "the company's shared memory",
+          "departmentMemory": "the department memory",
+          "employeeSoul": "the employee's role description",
+          "employeeDescription": "the employee's description",
+          "skill": "a skill",
+          "employeeMemory": "the employee's private memory"
+        },
+        "secretRefused": "This looks like a real password or key and cannot be saved in {{place}}. Ask the owner to save it in Shared Brain → Tools and keys instead."
       },
       "workflowGate": {
         "agree": "Agree and go on",
@@ -8994,6 +9004,7 @@
         "interrupted": "Interrupted before finishing.",
         "default": "Waiting for your decision."
       },
+      "closedWhileBlocked": "Closed after the employee reported a blocker; nothing was handed in. Blocker: {{reason}}",
       "sourceLoadFailed": "Could not load {{source}} records; other records are still shown.",
       "sourceLoadFailedDetails": "Technical details"
     },

@@ -621,6 +621,7 @@ describe('Task K: delegation questions, escalation, guards, and live progress', 
       const overviewSection = buildDelegationsSection(
         [{ ...h.store.getDelegation(del.delegationId)!, liveProgress: liveWaiting }],
         {
+          callerBotId: 'chief',
           isCompanyWide: true,
           subordinateIds: new Set(['dev']),
           subordinateNames: new Set(['Dev']),

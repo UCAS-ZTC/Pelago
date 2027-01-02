@@ -190,6 +190,7 @@ export async function collectCompanyOverview(
       .catch(() => []) ?? Promise.resolve([])
   ])
   const scope: OverviewScopeFilter = {
+    callerBotId: callerBot.id,
     isCompanyWide: isChief,
     subordinateIds,
     subordinateNames: new Set(subordinateList.map((id) => botNameById.get(id) ?? id)),

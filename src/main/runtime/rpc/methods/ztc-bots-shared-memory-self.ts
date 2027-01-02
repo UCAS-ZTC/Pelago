@@ -7,6 +7,7 @@ import { ZTC_SHARED_MEMORY_BOT_ID } from '../../../../shared/ztc-bots/ztc-shared
 import { botTurnFor } from '../../../bots/bot-turn-for'
 import { syncSharedBrainDerivedMemoryIndex } from '../../../bots/memory-index/shared-memory-derived-index'
 import { resolveCallerBotFromRpc } from '../../../bots/pelago-org/pelago-governance-runtime-auth'
+import { exactMemoryFact, memoryFactToForget } from '../../../bots/pelago-org/pelago-memory-forget-match'
 import { resolveBotForZtcEventSession } from '../../../bots/ztc-events/ztc-event-producers'
 import {
   ensureZtcSharedBotFolder,
@@ -49,9 +50,17 @@ type VerifiedSelfCaller = {
   verifiedSessionId: string
 }
 
-function normalizeFactKey(raw: string): string {
-  const parsed = parseBotMemoryFacts(`- ${raw.trim().replace(/^[-*]\s+/, '')}`)[0]
-  return parsed ? parsed.text.replace(/\s+/g, ' ').trim() : ''
+/** The fact a request names. A click names it in full; it may be gone from the file and still in the record. */
+export function sharedFactToForget(
+  memory: string,
+  asked: { fact: string; allowPart?: boolean }
+): { text: string; raw: string } | null {
+  if (asked.allowPart) {
+    return memoryFactToForget(memory, asked.fact, 'shared memory')
+  }
+  const line = asked.fact.trim().replace(/^[-*]\s+/, '')
+  const text = parseBotMemoryFacts(`- ${line}`)[0]?.text ?? line
+  return exactMemoryFact(memory, asked.fact) ?? { text, raw: line }
 }
 
 async function resolveSelfSharedMemoryCaller(
@@ -101,33 +110,38 @@ async function resolveSelfSharedMemoryCaller(
  */
 export async function trySelfForgetSharedMemoryFact(
   context: RpcContext,
-  params: { fact: string; botId?: string; reason?: string; callerSessionId?: string; botToken?: string }
-): Promise<{ forgot: boolean } | null> {
+  params: {
+    fact: string
+    allowPart?: boolean
+    botId?: string
+    reason?: string
+    callerSessionId?: string
+    botToken?: string
+  }
+): Promise<{ forgot: boolean; fact?: string } | null> {
   const self = await resolveSelfSharedMemoryCaller(context, params)
   if (!self) {
-    return null
-  }
-  const wantedKey = normalizeFactKey(params.fact)
-  if (!wantedKey) {
     return null
   }
   context.runtime.bots.assertEnabled()
   return serializedZtcSharedMemoryOp(async () => {
     const beforeSnap = await readZtcSharedSnapshot()
-    const matched = parseBotMemoryFacts(beforeSnap.memory).filter(
-      (entry) => entry.text.replace(/\s+/g, ' ').trim() === wantedKey
-    )
+    const fact = sharedFactToForget(beforeSnap.memory, params)
+    const words = (text: string): string => text.replace(/\s+/g, ' ').trim()
+    const matched = fact
+      ? parseBotMemoryFacts(beforeSnap.memory).filter((entry) => words(entry.text) === words(fact.text))
+      : []
     const allSelfAuthored =
       matched.length > 0 &&
       matched.every((entry) => entry.source !== null && entry.source === self.callerBot.name)
-    if (!allSelfAuthored) {
+    if (!fact || !allSelfAuthored) {
       return null
     }
     const folder = await ensureZtcSharedBotFolder()
     const forgot = await context.runtime.bots.memory.forget(
       ZTC_SHARED_MEMORY_BOT_ID,
       folder,
-      params.fact,
+      fact.raw,
       { kind: 'bot', sessionId: self.verifiedSessionId }
     )
     if (forgot) {
@@ -145,7 +159,7 @@ export async function trySelfForgetSharedMemoryFact(
           delegationId: null
         },
         'shared_memory.edit',
-        `Forgot own shared memory fact: ${params.fact.slice(0, 100)}`,
+        `Forgot own shared memory fact: ${fact.raw.slice(0, 100)}`,
         params.reason,
         boundedBeforeSharedMemoryJson(beforeSnap.memory),
         JSON.stringify({ forgot, ...(afterSnap ? { memory: afterSnap.memory } : {}) })
@@ -153,7 +167,7 @@ export async function trySelfForgetSharedMemoryFact(
       context.runtime.notifyBotsChanged({ kinds: ['settings'] })
       void syncSharedBrainDerivedMemoryIndex().catch(() => undefined)
     }
-    return { forgot }
+    return { forgot, ...(forgot ? { fact: fact.raw } : {}) }
   })
 }
 

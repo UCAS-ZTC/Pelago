@@ -116,10 +116,29 @@ export type PelagoRestartCheckUncheckedReason =
   | 'truncated'
   | 'unverified'
 
+/** One tool, tool list or employee whose tools could not be checked. Names only: no address, path or key. */
+export type PelagoRestartCheckUncheckedItem = {
+  kind:
+    | 'tool'
+    | 'web_service'
+    | 'server'
+    | 'employee_tool'
+    | 'employee_tools'
+    | 'shared_list'
+    | 'connected_list'
+    | 'last_states'
+    | 'google'
+  name?: string
+  employeeName?: string
+  reason: 'unreachable' | 'read_failed' | 'timeout'
+}
+
 export type PelagoRestartCheckUncheckedPart = {
   source: PelagoRestartCheckSourceName
   reason: PelagoRestartCheckUncheckedReason
   detail?: string
+  /** What exactly was not checked, where a part covers several things. */
+  items?: PelagoRestartCheckUncheckedItem[]
 }
 
 export type PelagoRestartCheckSkippedDb = {

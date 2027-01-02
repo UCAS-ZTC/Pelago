@@ -26,6 +26,7 @@ import type {
   ZtcEventRule,
   ZtcEventRuleLastRuns
 } from '../../../shared/ztc-events/ztc-event-types'
+import { pipelineRunCommand } from './pelago-company-overview-commands'
 import { COMPANY_OVERVIEW_COPY, fillOverviewCopy } from './pelago-company-overview-copy'
 import { routesStayWithinBotIds } from './pelago-governance-route-scope'
 import {
@@ -152,7 +153,7 @@ export function buildFailures24hSection(input: {
       id: run.runId,
       name: overviewSafeText(run.pipelineName, scope, 60) || run.pipelineId,
       reason: overviewSafeText(run.errorMessage, scope, 90) || builder.executionFailed,
-      command: `pelago bot pipeline status ${run.runId}`
+      command: pipelineRunCommand(run, 'failed', scope)
     }))
 
   return {

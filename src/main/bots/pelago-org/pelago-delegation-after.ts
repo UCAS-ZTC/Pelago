@@ -178,6 +178,7 @@ async function begin(
         assigneeSessionId: sessionId,
         status: 'in_progress',
         waitingStartedAt: null,
+        revisionStartedAt: now,
         lastActivityAt: now,
         ...(route?.meta ? { routingJson: JSON.stringify(route.meta) } : {})
       },

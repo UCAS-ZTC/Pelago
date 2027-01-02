@@ -95,6 +95,8 @@ export type PelagoDelegationRevisionEntry = {
   feedback: string | null
   sessionId?: string | null
   settledAt?: number | null
+  /** When work on this round began; noted where it is neither the start of the task nor the last time it was sent back. */
+  startedAt?: number
   rejectedAt?: number
   /** Set when the employee replaced this report before anybody accepted it; see `pelago-delegation-correction.ts`. */
   correctedAt?: number

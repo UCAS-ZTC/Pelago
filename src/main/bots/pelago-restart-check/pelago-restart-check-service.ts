@@ -26,6 +26,7 @@ import {
 import { buildRestartCheckReport, executeRestartCheckRun } from './pelago-restart-check-runner'
 import type {
   ExtraCategoryRunResult,
+  NotePendingItems,
   PelagoRestartCheckPagedSource
 } from './pelago-restart-check-service-helpers'
 
@@ -63,6 +64,7 @@ export type PelagoRestartCheckDeps = {
     bots: readonly Bot[] | null
     signal: AbortSignal
     now: number
+    notePending?: NotePendingItems
   }) => Promise<ExtraCategoryRunResult>
   periodicIntervalMs?: number
   extraCategoryTimeoutMs?: number

@@ -2,8 +2,7 @@
 import { parseBotMemoryFacts } from '../../../../shared/bot-memory-lines'
 import {
   ZTC_SHARED_MEMORY_BOT_ID, ZtcSharedEmptyParams, ZtcSharedMemoryAddParams,
-  ZtcSharedMemoryEditParams, ZtcSharedMemoryForgetParams, ZtcSharedMemorySearchParams,
-  ZtcSharedMemoryUndoParams
+  ZtcSharedMemoryEditParams, ZtcSharedMemorySearchParams, ZtcSharedMemoryUndoParams
 } from '../../../../shared/ztc-bots/ztc-shared-bot-contract'
 import { botOfCaller } from '../../../bots/bot-of-caller'
 import {
@@ -23,11 +22,8 @@ import {
   boundedBeforeSharedMemoryJson, createSharedMemoryProposal,
   linkSharedMemoryEvidence, validateSharedMemoryEvidence
 } from './ztc-bots-shared-memory-audit'
-import {
-  finalizeSharedMemoryMutation,
-  trySelfForgetSharedMemoryFact,
-  trySelfUndoSharedMemory
-} from './ztc-bots-shared-memory-self'
+import { ZTC_BOTS_SHARED_MEMORY_FORGET_METHOD } from './ztc-bots-shared-memory-forget'
+import { finalizeSharedMemoryMutation, trySelfUndoSharedMemory } from './ztc-bots-shared-memory-self'
 
 export const ZTC_BOTS_SHARED_MEMORY_METHODS = [
   defineMethod({
@@ -154,63 +150,7 @@ export const ZTC_BOTS_SHARED_MEMORY_METHODS = [
       })
     }
   }),
-  defineMethod({
-    name: 'bots.shared.memory.forget',
-    permission: 'workspace',
-    params: ZtcSharedMemoryForgetParams,
-    handler: async (params, context) => {
-      const selfResult = await trySelfForgetSharedMemoryFact(context, params)
-      if (selfResult !== null) {
-        return selfResult
-      }
-      const gate = await authorizePelagoGovernance(context, params, {
-        action: 'shared_memory.edit',
-        removesSharedMemory: true
-      })
-      if (gate.verdict === 'propose') {
-        const proposal = await createSharedMemoryProposal(
-          context.runtime,
-          gate,
-          'shared_memory.edit',
-          `Forget shared memory fact: ${params.fact.slice(0, 120)}`,
-          params.reason,
-          { op: 'forget', fact: params.fact }
-        )
-        return { forgot: false, pendingApproval: true, proposal }
-      }
-      context.runtime.bots.assertEnabled()
-      const resolved = resolveCallerBotFromRpc(context, params)
-      return serializedZtcSharedMemoryOp(async () => {
-        const beforeSnap = gate.actorKind === 'bot' ? await readZtcSharedSnapshot() : null
-        const folder = await ensureZtcSharedBotFolder()
-        const by =
-          gate.actorKind === 'bot' && resolved.verifiedSessionId
-            ? { kind: 'bot' as const, sessionId: resolved.verifiedSessionId }
-            : { kind: 'owner' as const }
-        const forgot = await context.runtime.bots.memory.forget(
-          ZTC_SHARED_MEMORY_BOT_ID,
-          folder,
-          params.fact,
-          by
-        )
-        if (forgot) {
-          const canonicalFact =
-            parseBotMemoryFacts(`- ${params.fact.trim().replace(/^[-*]\s+/, '')}`)[0]?.text ??
-            params.fact
-          await context.runtime.pelagoArtifacts
-            .unlinkMemoryProvenance('shared', canonicalFact)
-            .catch(() => false)
-          await finalizeSharedMemoryMutation({
-            runtime: context.runtime, gate, action: 'shared_memory.edit',
-            summary: `Forgot shared memory fact: ${params.fact.slice(0, 100)}`, reason: params.reason,
-            beforeJson: boundedBeforeSharedMemoryJson(beforeSnap?.memory),
-            afterPayload: { forgot }
-          })
-        }
-        return { forgot }
-      })
-    }
-  }),
+  ZTC_BOTS_SHARED_MEMORY_FORGET_METHOD,
   defineMethod({
     name: 'bots.shared.memory.history',
     permission: 'workspace',

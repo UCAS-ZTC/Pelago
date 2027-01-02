@@ -3844,7 +3844,17 @@
         "notSet": "未设置"
       },
       "memory": {
-        "secretRefused": "这看起来是真的密码或密钥，不能写进记忆。请让老板在“共享大脑 → 工具和密钥”里保存。"
+        "secretPlace": {
+          "sharedSoul": "公司共同指令",
+          "sharedDefaults": "公司默认设置",
+          "sharedMemory": "公司共享记忆",
+          "departmentMemory": "部门记忆",
+          "employeeSoul": "员工职责说明",
+          "employeeDescription": "员工简介",
+          "skill": "技能",
+          "employeeMemory": "员工的私有记忆"
+        },
+        "secretRefused": "这看起来是真的密码或密钥，不能写进{{place}}。请让老板在“共享大脑 → 工具和密钥”里保存。"
       },
       "workflowGate": {
         "agree": "同意，继续",
@@ -12635,6 +12645,7 @@
         "interrupted": "还没做完就中断了。",
         "default": "等待你决定。"
       },
+      "closedWhileBlocked": "上报受阻后结案，没有交付。受阻原因：{{reason}}",
       "sourceLoadFailed": "{{source}}的记录没读出来，其余照常显示。",
       "sourceLoadFailedDetails": "查看详情"
     },
