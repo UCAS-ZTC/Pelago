@@ -1,5 +1,11 @@
 import { mkdirSync } from 'node:fs'
 import { win32 } from 'node:path'
+import {
+  pelagoDataPlaces,
+  pelagoUserDataDirName,
+  setPelagoAppDataDir
+} from '../../data-places/data-places-in-force'
+import { markFreshPelagoDataPlaces } from '../../data-places/fresh-data-places-mark'
 
 export const LEGACY_WINDOWS_USER_DATA_DIR = 'Orca'
 
@@ -11,7 +17,8 @@ export type WindowsAppDataPathHost = {
   commandLine: { hasSwitch(name: string): boolean }
 }
 
-/** Pin production Windows userData to %APPDATA%\Orca so v0.1.x upgrades keep existing profiles, SQLite DBs, and encrypted vaults. */
+/** One folder for every name the production app has had, so upgrades keep profiles, databases and keys. Which
+ *  folder that is, old or new, is decided in `main/data-places/`. */
 export function resolveWindowsUserDataDirName(
   host: Pick<WindowsAppDataPathHost, 'getName' | 'isPackaged'>
 ): string {
@@ -69,6 +76,16 @@ export function ensureWindowsAppDataPath(
   if (host.commandLine.hasSwitch('user-data-dir')) {
     return
   }
-  // Keep packaged userData on %APPDATA%\Orca while bypassing Electron's unsafe provider.
-  host.setPath('userData', win32.join(appData, resolveWindowsUserDataDirName(host)))
+  const dirName = resolveWindowsUserDataDirName(host)
+  if (dirName !== LEGACY_WINDOWS_USER_DATA_DIR) {
+    host.setPath('userData', win32.join(appData, dirName))
+    return
+  }
+  // Decided here, before anything reads userData, while bypassing Electron's unsafe provider.
+  setPelagoAppDataDir(appData)
+  const places = pelagoDataPlaces()
+  if (places.reason === 'fresh') {
+    markFreshPelagoDataPlaces(places)
+  }
+  host.setPath('userData', win32.join(appData, pelagoUserDataDirName()))
 }

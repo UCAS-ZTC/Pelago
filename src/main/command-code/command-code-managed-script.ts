@@ -1,3 +1,4 @@
+import { pelagoUserDataDirName } from '../data-places/data-places-in-force'
 import { buildPosixFormHookPostCommand } from '../agent-hooks/installation/scripts/hook-post-command'
 import { ORCA_AGENT_HOOKS_DISABLED_ENV } from '../../shared/agent-hook-listener/transport/agent-hook-suppression-env'
 import { buildPosixScrubSafeEnvRestoreLines } from '../../shared/agent-hook-listener/transport/agent-hook-scrub-safe-env'
@@ -35,7 +36,7 @@ export function buildCommandCodeManagedScript(
       '  set "ORCA_COMMAND_CODE_ENDPOINT_DIR=%%~fD\\agent-hooks"',
       '  call :scanEndpointDir',
       ')',
-      'set "ORCA_COMMAND_CODE_ENDPOINT_DIR=%APPDATA%\\orca\\agent-hooks"',
+      `set "ORCA_COMMAND_CODE_ENDPOINT_DIR=%APPDATA%\\${pelagoUserDataDirName('orca')}\\agent-hooks"`,
       'call :scanEndpointDir',
       'exit /b 0',
       ':scanEndpointDir',

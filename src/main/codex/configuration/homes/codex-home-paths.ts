@@ -13,6 +13,10 @@ import {
 import { homedir } from 'node:os'
 import { dirname, join } from 'node:path'
 import {
+  pelagoUserDataFolder,
+  toCurrentPelagoPath
+} from '../../../data-places/data-places-in-force'
+import {
   clearCopiedResourceMarker,
   markCopiedResource,
   targetIsOwnedFallbackCopy
@@ -73,14 +77,17 @@ export function getCodexSessionBackfillStateDirPath(): string {
 
 export function getOrcaUserDataPath(): string {
   if (process.env.ORCA_USER_DATA_PATH) {
-    return process.env.ORCA_USER_DATA_PATH
+    return toCurrentPelagoPath(process.env.ORCA_USER_DATA_PATH)
   }
   // Offline CLI hooks run outside Electron and must resolve the same userData path.
   if (process.platform === 'darwin') {
     return join(homedir(), 'Library', 'Application Support', 'orca')
   }
   if (process.platform === 'win32') {
-    return join(process.env.APPDATA ?? join(homedir(), 'AppData', 'Roaming'), 'orca')
+    return pelagoUserDataFolder(
+      process.env.APPDATA ?? join(homedir(), 'AppData', 'Roaming'),
+      'orca'
+    )
   }
   return join(process.env.XDG_CONFIG_HOME || join(homedir(), '.config'), 'orca')
 }
