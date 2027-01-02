@@ -38,18 +38,22 @@ function runsOnNote(record: AgentSessionRecord): string {
 }
 
 export async function composeAndUpgradeHandoffResult(
-  input: Parameters<typeof composeEnrichedHandoffResult>[0],
+  input: Parameters<typeof composeEnrichedHandoffResult>[0] & { isFolded?: boolean },
   record: AgentSessionRecord | undefined
 ): Promise<EnrichedHandoffResult | null> {
-  const result = await upgradeHandoffWithCheckpoint(
-    composeEnrichedHandoffResult(input),
-    record,
-    input.items,
-    input.isDelta,
-    Boolean(input.truncated),
-    input.defaultPreamble,
-    input.defaultCloser
-  )
+  const composed = composeEnrichedHandoffResult(input)
+  // Overviews with the way to the record need no summary, which would lose that way.
+  const result = input.isFolded
+    ? composed
+    : await upgradeHandoffWithCheckpoint(
+        composed,
+        record,
+        input.items,
+        input.isDelta,
+        Boolean(input.truncated),
+        input.defaultPreamble,
+        input.defaultCloser
+      )
   if (!result || !record) {
     return result
   }
