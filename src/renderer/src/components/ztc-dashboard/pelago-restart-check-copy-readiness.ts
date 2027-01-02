@@ -62,7 +62,7 @@ export function formatExtraRestartCheckActionLabel(
       return t('pelago.restartCheck.action.openEmployeeSettings', 'Open employee settings')
     case 'company_tools':
       if (target.subTab === 'vault') {
-        return t('pelago.restartCheck.action.openSharedTools', 'Open shared tools')
+        return t('pelago.restartCheck.action.openSharedTools', 'Open tools')
       }
       if (target.subTab === 'providers') {
         return t('pelago.restartCheck.action.openServices', 'Reconnect')

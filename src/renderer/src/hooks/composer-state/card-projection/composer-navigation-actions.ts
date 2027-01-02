@@ -15,6 +15,7 @@ type ComposerNavigationActionsInput = Pick<
 >
 
 import { useCallback } from 'react'
+import { openToolsPage } from '@/components/settings/navigation/open-tools-page'
 import { getTaskSourceRuntimeSettings } from '../../../../../shared/work-items/task-source-context'
 
 export function useComposerNavigationActions(input: ComposerNavigationActionsInput) {
@@ -46,14 +47,11 @@ export function useComposerNavigationActions(input: ComposerNavigationActionsInp
       if (!selected) {
         return
       }
-      openSettingsTarget({ pane: 'integrations', repoId: null })
-      openSettingsPage()
       closeModal()
+      openToolsPage({ online: 'jira' })
     })
   }, [
     closeModal,
-    openSettingsPage,
-    openSettingsTarget,
     setActiveRuntimeEnvironmentPreference,
     smartNameJiraSourceContext
   ])

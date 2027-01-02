@@ -43,7 +43,7 @@ export function PelagoPipelineBlueprintCapabilityCard({
     notices.push(
       t(
         'pelago.pipelines.importCapabilitySharedSink',
-        'Writes to Shared Brain memory or global Live Cards.'
+        'Writes to the shared memory or global Live Cards.'
       )
     )
   }
@@ -123,7 +123,7 @@ function labelMemoryScope(
     case 'bot':
       return t('pelago.pipelines.memoryScopeBot', 'Employee')
     default:
-      return t('pelago.pipelines.memoryScopeShared', 'Shared Brain')
+      return t('pelago.pipelines.memoryScopeShared', 'Shared memory')
   }
 }
 
@@ -154,7 +154,7 @@ export function PelagoPipelineBlueprintMemoryRebindCard({
         <span>
           {t(
             'pelago.pipelines.importMemoryRebindNotice',
-            'Host-specific department/bot IDs were stripped from {{n}} append_memory sink(s). Rebind each target below or keep the Shared Brain fallback so runs do not fail.',
+            'Host-specific department/bot IDs were stripped from {{n}} append_memory sink(s). Rebind each target below or keep the shared memory fallback so runs do not fail.',
             { n: sinks.length }
           )}
         </span>
@@ -192,7 +192,7 @@ export function PelagoPipelineBlueprintMemoryRebindCard({
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value={SHARED_FALLBACK_VALUE}>
-                    {t('pelago.pipelines.importMemoryFallbackShared', 'Shared Brain (fallback)')}
+                    {t('pelago.pipelines.importMemoryFallbackShared', 'Shared memory (fallback)')}
                   </SelectItem>
                   {departments.map((dept) => (
                     <SelectItem key={dept.deptId} value={`${DEPT_PREFIX}${dept.deptId}`}>

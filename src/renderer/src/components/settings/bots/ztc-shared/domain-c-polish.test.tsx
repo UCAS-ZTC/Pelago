@@ -6,7 +6,7 @@ import { alignmentStatusLabel } from '@/components/pelago-evidence/PelagoEvidenc
 import { PelagoDigestCardFooter } from '@/components/ztc-dashboard/PelagoDigestControls'
 import { buildZtcDemoCardPayload } from '@/components/ztc-dashboard/ztc-sample-card'
 import { PelagoBriefingHeader } from '@/pelago-shell/PelagoBriefingEmptyAndHeader'
-import { resolvePelagoTopBarTitle } from '@/pelago-shell/use-pelago-topbar-tabs'
+import { resolvePelagoTopBarTitle } from '@/pelago-shell/pelago-page-places'
 import { useAppStore } from '@/store/index'
 import {
   memoryHistoryActorLabel,
@@ -140,26 +140,22 @@ describe('Domain C fixes (C-05, C-07, C-10, C-13, C-15, C-16)', () => {
         activeView: 'ztc-dashboard',
         ztcSection: 'shared',
         sharedHubTab: 'models',
-        activeBot: null,
-        activeGroup: null,
-        activeGroupThreadId: null,
+        entityName: null,
         activeIdeWorkspaceLabel: null,
         t: fakeT
       })
-    ).toBe('Model Routing Center')
+    ).toBe('Models & Tools')
 
     expect(
       resolvePelagoTopBarTitle({
         activeView: 'ztc-dashboard',
         ztcSection: 'shared',
         sharedHubTab: 'memory',
-        activeBot: null,
-        activeGroup: null,
-        activeGroupThreadId: null,
+        entityName: null,
         activeIdeWorkspaceLabel: null,
         t: fakeT
       })
-    ).toBe('Shared Brain')
+    ).toBe('Policies & Knowledge')
 
     const artifactsAction = getPelagoNavigationQuickActions().find(
       (a) => a.id === 'pelago-open-artifacts'

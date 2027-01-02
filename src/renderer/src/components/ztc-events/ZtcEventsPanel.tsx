@@ -9,6 +9,7 @@ import {
 import { ShownCard } from '@/components/automations/overview/ShownCard'
 import { useConfirmationDialog } from '@/components/dismiss/confirmation/confirmation-dialog-context'
 import { Badge } from '@/components/ui/badge'
+import { openOutsideConnection } from '@/components/settings/navigation/open-outside-connection'
 import { Button } from '@/components/ui/button'
 import { useTranslate } from '@/i18n/use-translate'
 import { runWithFinally } from '@/lib/run-with-finally'
@@ -26,7 +27,6 @@ import { buildZtcEventPresets, type ZtcRuleDraft } from './ZtcEventRulePresets'
 import { ZtcEventRulesEmptyStage } from './ZtcEventRulesEmptyStage'
 import { ZtcEventStreamTimelineCard } from './ZtcEventStreamTimelineCard'
 import { ZtcEventTraceSheet } from './ZtcEventTraceSheet'
-import { ZtcLocalWebhookCard } from './ZtcLocalWebhookCard'
 import {
   deleteZtcEventRule,
   emitZtcEvent,
@@ -343,12 +343,23 @@ export function ZtcEventsPanel({
             )}
           </section>
 
-          <ZtcLocalWebhookCard
-            key={scopeKey}
-            webhook={webhook}
-            target={target}
-            onChanged={refresh}
-          />
+          <p className="flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground">
+            <span>
+              {t('pelago.settings.outside.webhook', 'Notices from other programs (webhook)')}
+              {': '}
+              {webhook?.listening
+                ? t('ztc.events.webhook.listening', 'On · port {{port}}', { port: webhook.port })
+                : t('ztc.events.webhook.stopped', 'Off')}
+            </span>
+            <Button
+              type="button"
+              variant="link"
+              size="inlineText"
+              onClick={() => openOutsideConnection('webhook')}
+            >
+              {t('pelago.nav.settings', 'Settings')}
+            </Button>
+          </p>
         </div>
 
         <ZtcEventStreamTimelineCard

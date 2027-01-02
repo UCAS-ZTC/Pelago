@@ -88,7 +88,7 @@ vi.mock('@/lib/bot-group-list', () => ({
   useBotGroups: () => []
 }))
 
-import { PelagoDepartmentMemoriesHubSection } from '@/components/pelago-org/PelagoDepartmentMemoriesHubSection'
+import { PelagoDepartmentMemorySection } from '@/components/pelago-org/PelagoDepartmentMemorySection'
 import { PelagoDepartmentMemoryTab } from '@/components/pelago-org/PelagoDepartmentMemoryTab'
 import { PelagoOrgDepartmentInspector } from '@/components/pelago-org/PelagoOrgDepartmentInspector'
 import { resolvePelagoOrgTerminology } from '../../../../shared/ztc-bots/pelago-org-terminology'
@@ -230,7 +230,7 @@ describe('Pillar 1 Track 1 Audit Regressions', () => {
     expect(box.value).toBe('my-draft')
   })
 
-  it('[P1-3] clears dept-memory draft on confirmed Discard in PelagoOrgDepartmentInspector and PelagoDepartmentMemoriesHubSection', async () => {
+  it('[P1-3] clears dept-memory draft on confirmed Discard in PelagoOrgDepartmentInspector and PelagoDepartmentMemorySection', async () => {
     const dept = makeDept('dept-discard', 'Discard Dept')
     mocks.fetchDeptMemory.mockResolvedValue({ deptId: dept.deptId, text: 'initial', signature: getDiskBaselineSignature('initial') })
     const onClose = vi.fn()
@@ -263,19 +263,20 @@ describe('Pillar 1 Track 1 Audit Regressions', () => {
     await waitFor(() => expect(deptMemoryScopedDrafts.get(draftScopeKey(['local', dept.deptId]))).toBeUndefined())
     cleanup()
 
-    // Now verify PelagoDepartmentMemoriesHubSection clears draft when switching departments with confirmed discard!
+    // Now verify PelagoDepartmentMemorySection clears draft when switching departments with confirmed discard!
     const deptA = makeDept('dept-hub-a', 'Hub A')
     const deptB = makeDept('dept-hub-b', 'Hub B')
     mocks.fetchDeptMemory.mockResolvedValue({ deptId: deptA.deptId, text: 'base', signature: getDiskBaselineSignature('base') })
     const confirmTrue = vi.fn(async () => true)
+    const onSelect = vi.fn()
     render(
       <ConfirmationDialogContext.Provider value={confirmTrue}>
-        <PelagoDepartmentMemoriesHubSection
+        <PelagoDepartmentMemorySection
           hostId="local"
           target={{ kind: 'local' }}
           departments={[deptA, deptB]}
-          frame="card"
-          onOpenOrg={vi.fn()}
+          deptId={null}
+          onSelect={onSelect}
         />
       </ConfirmationDialogContext.Provider>
     )
@@ -285,6 +286,7 @@ describe('Pillar 1 Track 1 Audit Regressions', () => {
     expect(deptMemoryScopedDrafts.get(draftScopeKey(['local', 'dept-hub-a']))?.text).toBe('hub dirty')
     fireEvent.click(screen.getByRole('button', { name: /Hub B/i }))
     await waitFor(() => expect(deptMemoryScopedDrafts.get(draftScopeKey(['local', 'dept-hub-a']))).toBeUndefined())
+    expect(onSelect).toHaveBeenCalledWith('dept-hub-b')
   })
 
   it('[P1-4 & P1-5] keeps non-conflict inline edit when filtered out, and recovers deleted & page-2 (>50) fact edits via encrypted manifest', async () => {

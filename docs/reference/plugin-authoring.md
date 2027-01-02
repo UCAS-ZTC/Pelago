@@ -451,7 +451,7 @@ ones the user added themselves. Each one has a `name` and either a `url` (a remo
 }
 ```
 
-- They appear in Automations → Integrations → Connected Tools under **From plugins**, on each host where the plugin is
+- They appear in Models & Tools → Tools under **From plugins**, on each host where the plugin is
   installed and enabled. The user picks the agents and workspaces each one is on for; the address
   and command stay yours.
 - A server that asks for a sign-in gets Orca's own sign-in, which every agent then uses. Don't put

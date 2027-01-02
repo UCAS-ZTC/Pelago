@@ -30,7 +30,6 @@ export type SettingsNavigationBuildOptions = {
   /** Signed-in desktop with the server's `account.selfDelete` capability flag. */
   accountSelfDeleteAvailable?: boolean
   /** This computer or the default host serves `mcpServers.*`. */
-  mcpServersAvailable?: boolean
   /** Plan A opt-in external CLI/IDE harnesses enabled by the user. */
   pelagoEnabledExternalAgents?: readonly TuiAgent[]
   /** Optional Cloud Compatibility flag; hides cloud-only shortcuts like `view.plugins` when off. */

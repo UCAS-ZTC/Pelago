@@ -9,6 +9,7 @@ import { useOrcaTeamFeatureBlocked } from '@/lib/orca-team-policy'
 import { runtimeTargetEnvironmentId } from '@/runtime/rpc/targets/runtime-client-target'
 import { useAppStore } from '@/store/index'
 import { useAppStateValue } from '@/store/retained-views/app-state-view'
+import { showPelagoPlace } from '@/pelago-shell/pelago-page-places'
 import { SettingsSwitchRow } from '../form-controls/SettingsFormControls'
 import type { SettingsHostScope } from '../host-scope/settings-host-scope'
 import { matchesSettingsSearch } from '../search/settings-search'
@@ -98,12 +99,12 @@ export function BotsSettingsPane({
               <Layers className="size-4 shrink-0 text-muted-foreground" aria-hidden />
               <div className="min-w-0">
                 <div className="text-sm font-medium text-foreground">
-                  {t('ztc.settings.sharedBrainLinkTitle', 'Team Shared Brain & Org Governance')}
+                  {t('ztc.settings.sharedBrainLinkTitle', 'Policies, knowledge and organization')}
                 </div>
                 <p className="text-xs text-muted-foreground">
                   {t(
                     'ztc.settings.sharedBrainLinkDesc',
-                    'Manage shared SOUL.md, memory, default MCP inheritance, and bot hierarchy in the Team workspace.'
+                    'Company policies, shared memory and the defaults for new employees are in Policies & Knowledge; departments and reporting lines are in Organization.'
                   )}
                 </p>
               </div>
@@ -118,11 +119,11 @@ export function BotsSettingsPane({
                   if (s.activeView === 'settings') {
                     s.closeSettingsPage()
                   }
-                  useAppStore.getState().openZtcDashboardPage('shared')
+                  showPelagoPlace('policies')
                 })
               }
             >
-              <span>{t('ztc.settings.openTeamShared', 'Open in Team')}</span>
+              <span>{t('ztc.settings.openTeamShared', 'Open')}</span>
               <ArrowUpRight className="size-3.5" />
             </Button>
           </div>

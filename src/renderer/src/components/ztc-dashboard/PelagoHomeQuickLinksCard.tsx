@@ -1,8 +1,9 @@
 // Balanced companion quick-links card paired with Org Pulse on Pelago Home before FinOps usage accumulates.
-import { ArrowRight, Brain, Compass, Layers, Sparkles, Workflow } from 'lucide-react'
+import { ArrowRight, BookOpen, Compass, Layers, Sparkles, Workflow } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { useTranslate } from '@/i18n/use-translate'
 import type { ZtcDashboardSection } from '@/store/slices/ui/ui-slice-contract-core'
+import { showPelagoPlace } from '@/pelago-shell/pelago-page-places'
 
 export function PelagoHomeQuickLinksCard({
   onOpenOrg,
@@ -15,11 +16,11 @@ export function PelagoHomeQuickLinksCard({
   const quickLinks = [
     {
       id: 'shared-brain',
-      icon: Brain,
+      icon: BookOpen,
       wellClass: 'bg-primary/10 text-primary',
-      title: t('pelago.nav.sharedBrain', 'Shared Brain'),
-      desc: t('pelago.home.bento.quickBrainDesc', 'Your team\'s rules, memory and passwords'),
-      onClick: () => onOpenOrg('shared')
+      title: t('pelago.nav.policies', 'Policies & Knowledge'),
+      desc: t('pelago.home.bento.quickBrainDesc', 'Company policies, memory and approval rules'),
+      onClick: () => showPelagoPlace('policies')
     },
     {
       id: 'model-routing',

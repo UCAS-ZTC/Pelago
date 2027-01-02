@@ -81,7 +81,6 @@ export function PelagoWorkspaceShell({
   const showWhatsNewPill = !layout.zenMode && whatsNewSeen !== appVersion
   const topBar = usePelagoTopBarSlotState({
     zenMode: layout.zenMode,
-    activeView: layout.activeView,
     multiHost: hostOptions.length > 1,
     showWhatsNewPill,
     isEngineeringMode

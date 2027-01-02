@@ -74,8 +74,7 @@ const budget = {
   showWideHost: false,
   showEngineeringLabel: true,
   updateItemSize: null,
-  extraRightReserve: 0,
-  showInlineSubNav: false
+  extraRightReserve: 0
 }
 
 beforeEach(() => {

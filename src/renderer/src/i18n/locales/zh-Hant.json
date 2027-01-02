@@ -1950,7 +1950,7 @@
       },
       "empty": {
         "copied": "已從 {{host}} 複製 {{count}} 個伺服器",
-        "title": "{{host}} 上沒有 MCP 伺服器",
+        "title": "{{host}}上還沒有工具",
         "copyFrom": "從 {{host}} 複製"
       },
       "addServer": "新增伺服器",
@@ -2018,7 +2018,7 @@
       "signInActions": "登入操作",
       "signInAgain": "重新登入",
       "signOut": "登出",
-      "loading": "正在讀取 MCP 伺服器…",
+      "loading": "正在讀取工具…",
       "remove": {
         "title": "要移除 {{name}} 嗎？",
         "line": "{{host}} 上的新工作階段將無法使用它。它已儲存的值和登入資訊都會被刪除。",
@@ -2067,8 +2067,8 @@
       },
       "yours": "你的伺服器",
       "fromPlugins": "來自外掛",
-      "unsupported": "{{host}} 上無法使用 MCP 伺服器。",
-      "title": "MCP 伺服器",
+      "unsupported": "{{host}}暫不支援工具服務（MCP）。",
+      "title": "工具服務（MCP）",
       "description": "你的代理程式可使用的伺服器。變更會套用至新的工作階段。",
       "repo": {
         "on": "已在此存放庫中開啟",
@@ -10395,7 +10395,7 @@
           "6d119427ef": "入門清單",
           "5063bb47a5": "語音",
           "7118953f14": "使代理程式能夠控制你電腦上的任何應用程式。",
-          "475980f53d": "透過 Orca 協調多個程式開發代理程式。",
+          "475980f53d": "透過 Pelago 協調多個 AI 程式同時工作（部門和彙報關係請前往「組織架構」）",
           "00c3a7950d": "編排",
           "21f09426ea": "可選。Orca 可與你現有的供應商登入配合使用；僅當你希望 Orca 幫助在帳戶之間切換時才新增帳戶。",
           "ec1ba547f7": "管理 AI 代理程式、設定預設代理程式並自訂命令。",
@@ -10646,11 +10646,11 @@
           "7c5d7fdc20": "GitLab",
           "e14063e727": "GitHub",
           "connectProviderTitle": "連線 {{provider}}",
-          "connectCodeHostDescription": "在整合中安裝並驗證 CLI，以便 Orca 載入議題。",
-          "connectionCheckUnavailable": "Orca 無法檢查此連線。請重試，或開啟「整合」檢視設定詳情。",
+          "connectCodeHostDescription": "在「模型與工具 → 工具」中安裝並驗證 CLI，以便 Pelago 載入議題",
+          "connectionCheckUnavailable": "Pelago 無法檢查此連線；請重試，或開啟「模型與工具 → 工具」查看詳情",
           "retryConnection": "重試",
-          "openIntegrations": "整合",
-          "connectInIntegrations": "開啟整合",
+          "openIntegrations": "工具",
+          "connectInIntegrations": "開啟工具",
           "connectJiraTitle": "連線 Jira",
           "connectJiraDescription": "使用 API 權杖或 PAT 新增 Jira Cloud 網站或自行架設的執行個體。",
           "manageJira": "管理金鑰",
@@ -10665,7 +10665,7 @@
           "incompleteBannerBody": "隱藏不使用的供應商，或展開卡片並完成其中的步驟。",
           "providersDescription": "每張卡片都會引導你完成連線、任務顯示設定；Linear 還包括技能設定。",
           "integrationsHint": "所有供應商的憑證也可在此管理：",
-          "integrationsLink": "整合",
+          "integrationsLink": "工具",
           "skillHint": "。連線 Linear 後，可在設定 → Linear 中檢視使用示例。",
           "incompleteBannerBodyWithLinear": "隱藏不使用的供應商，或展開卡片並完成其中的步驟。Linear 需要 API 存取權限、代理程式技能以及在任務中顯示。",
           "30255b39dc": "任務提供者"
@@ -13345,7 +13345,7 @@
           "howToUse": "提示詞範例",
           "howToUseDescription": "點選卡片即可複製提示詞。安裝技能後，請在關聯 Linear 的工作樹中使用。",
           "manageConnectionHint": "檢視已連線的 Linear 工作區和 API 金鑰，請前往",
-          "manageConnectionLink": "整合"
+          "manageConnectionLink": "工具"
         },
         "MobileRelayBetaNotice": {
           "notice": "Orca Relay 目前處於測試階段。"
@@ -16742,7 +16742,7 @@
           "showMoreAgents": "再顯示 {{value0}} 個代理程式 →"
         },
         "IntegrationsStep": {
-          "277f30eb34": "Linear、GitLab、Bitbucket、Azure DevOps、Gitea 和 Jira 位於「設定」>「整合」中。",
+          "277f30eb34": "Linear、GitLab、Bitbucket、Azure DevOps、Gitea 和 Jira 位於「模型與工具 → 工具」中。",
           "3a3e360289": "更多任務來源",
           "80e3ce0bc9": "重新檢查",
           "04ef416712": "新增 Linear 存取",
@@ -24016,7 +24016,7 @@
       "title": "預設 Jira 專案",
       "description": "將 Jira 議題選擇器和任務清單預設設為此專案。你可以為每個工作樹單獨更改。",
       "none": "無預設專案",
-      "connect": "在整合中連線 Jira 以選擇專案。",
+      "connect": "在「模型與工具 → 工具」中連線 Jira 以選擇專案。",
       "keywordJira": "Jira",
       "keywordDefaultProject": "預設專案",
       "keywordIssuePicker": "議題選擇器"
@@ -24622,10 +24622,10 @@
     "createReviewFailure": {
       "authRequiredCommand": "{{providerName}} 尚未通過身分驗證。下一步：在此環境中執行 {{command}}。",
       "authRequiredVariable": "{{providerName}} 尚未通過身分驗證。下一步：在此環境中設定 {{variable}}。",
-      "authRequiredBitbucket": "Bitbucket 尚未通過身分驗證。下一步：在「設定 → 整合」中連結 Bitbucket，或在此環境中設定 ORCA_BITBUCKET_*。",
+      "authRequiredBitbucket": "Bitbucket 尚未通過身分驗證。下一步：在「模型與工具 → 工具」中連結 Bitbucket，或在此環境中設定 ORCA_BITBUCKET_*。",
       "signInHintCommand": "在此環境中執行 {{command}}",
       "signInHintVariable": "在此環境中設定 {{variable}}",
-      "signInHintBitbucket": "在「設定 → 整合」中連結 Bitbucket",
+      "signInHintBitbucket": "在「模型與工具 → 工具」中連結 Bitbucket",
       "dirty": "請先提交或捨棄本機變更，再建立 {{reviewLabel}}。",
       "detachedHead": "請先切換至分支，再建立 {{reviewLabel}}。",
       "defaultBranch": "請先選擇功能分支，再建立 {{reviewLabel}}。",

@@ -1399,7 +1399,6 @@
       },
       "empty": {
         "copied": "{{host}} から {{count}} 個のサーバーをコピーしました",
-        "title": "{{host}} に MCP サーバーはありません",
         "copyFrom": "{{host}} からコピー"
       },
       "addServer": "サーバーを追加",
@@ -1467,7 +1466,6 @@
       "signInActions": "サインインの操作",
       "signInAgain": "もう一度サインイン",
       "signOut": "サインアウト",
-      "loading": "MCP サーバーを読み込み中…",
       "remove": {
         "title": "{{name}} を削除しますか？",
         "line": "{{host}} の新規セッションでは使用できなくなります。保存された値とサインイン情報は削除されます。",
@@ -1516,8 +1514,6 @@
       },
       "yours": "自分のサーバー",
       "fromPlugins": "プラグインから",
-      "unsupported": "{{host}} では MCP サーバーを利用できません。",
-      "title": "MCP サーバー",
       "description": "Agent が使用できるサーバーです。変更は新規セッションに適用されます。",
       "repo": {
         "on": "このリポジトリでオン",
@@ -9910,11 +9906,7 @@
           "7c5d7fdc20": "GitLab",
           "e14063e727": "GitHub",
           "connectProviderTitle": "{{provider}} に接続",
-          "connectCodeHostDescription": "Orca が Issue を読み込めるように、連携で CLI をインストールして認証します。",
-          "connectionCheckUnavailable": "Orca はこの接続を確認できませんでした。もう一度試すか、連携を開いてセットアップの詳細を確認してください。",
           "retryConnection": "再試行",
-          "openIntegrations": "連携",
-          "connectInIntegrations": "連携を開く",
           "connectJiraTitle": "Jira に接続",
           "connectJiraDescription": "API トークンまたは PAT を使って Jira Cloud サイトまたはセルフホスト環境を追加します。",
           "manageJira": "キーを管理",
@@ -9929,7 +9921,6 @@
           "incompleteBannerBody": "使用しないプロバイダーを非表示にするか、カードを展開して手順を完了してください。",
           "providersDescription": "各カードで接続、タスクへの表示、Linear の場合はスキル設定を進められます。",
           "integrationsHint": "すべてのプロバイダーの認証情報は次の場所でも管理できます：",
-          "integrationsLink": "連携",
           "skillHint": "。Linear の接続後、使用例は設定 → Linear で確認できます。",
           "incompleteBannerBodyWithLinear": "使用しないプロバイダーを非表示にするか、カードを展開して手順を完了してください。Linear では API アクセス、Agent スキル、タスクへの表示が必要です。",
           "30255b39dc": "タスクプロバイダー"
@@ -12646,8 +12637,7 @@
           "skillTitle": "Linear スキル",
           "howToUse": "プロンプト例",
           "howToUseDescription": "カードをクリックするとプロンプトをコピーできます。スキルのインストール後、Linear にリンクしたワークツリーで使用してください。",
-          "manageConnectionHint": "接続済みの Linear ワークスペースと API キーは次の場所で確認できます：",
-          "manageConnectionLink": "連携"
+          "manageConnectionHint": "接続済みの Linear ワークスペースと API キーは次の場所で確認できます："
         },
         "MobileRelayBetaNotice": {
           "notice": "Orca Relay はベータ版です。"
@@ -16024,7 +16014,6 @@
           "showMoreAgents": "{{value0}} 件の Agent をさらに表示 →"
         },
         "IntegrationsStep": {
-          "277f30eb34": "Linear、GitLab、Bitbucket、Azure DevOps、Gitea、Jira は [設定] > [連携] にあります。",
           "3a3e360289": "その他のタスクソース",
           "80e3ce0bc9": "再確認",
           "04ef416712": "Linear アクセスを追加",
@@ -23314,7 +23303,6 @@
       "title": "デフォルトの Jira プロジェクト",
       "description": "Jira の Issue ピッカーとタスクリストのデフォルトをこのプロジェクトに設定します。ワークツリーごとに変更できます。",
       "none": "デフォルトプロジェクトなし",
-      "connect": "プロジェクトを選択するには、連携で Jira に接続してください。",
       "keywordJira": "Jira",
       "keywordDefaultProject": "デフォルトプロジェクト",
       "keywordIssuePicker": "Issue ピッカー"
@@ -24598,10 +24586,8 @@
     "createReviewFailure": {
       "authRequiredCommand": "{{providerName}} が認証されていません。次の手順: この環境で {{command}} を実行してください。",
       "authRequiredVariable": "{{providerName}} が認証されていません。次の手順: この環境で {{variable}} を設定してください。",
-      "authRequiredBitbucket": "Bitbucket が認証されていません。次の手順: 設定 > 連携 で Bitbucket を接続するか、この環境で ORCA_BITBUCKET_* を設定してください。",
       "signInHintCommand": "この環境で {{command}} を実行してください",
       "signInHintVariable": "この環境で {{variable}} を設定してください",
-      "signInHintBitbucket": "設定 > 連携 で Bitbucket を接続してください",
       "dirty": "{{reviewLabel}} を作成する前に、ローカルの変更をコミットするか破棄してください。",
       "detachedHead": "{{reviewLabel}} を作成する前に、ブランチに切り替えてください。",
       "defaultBranch": "{{reviewLabel}} を作成する前に、フィーチャーブランチを選んでください。",

@@ -27,10 +27,8 @@ import {
 import { WorkspaceCleanupNavProgress } from '../../workspace-cleanup/removal/run/WorkspaceCleanupNavProgress'
 import { scrollActiveSettingsNavItemIntoView } from './settings-navigation-foundations'
 import { SettingsSearchField, SettingsSearchResultsList } from './SettingsSidebarSearch'
-import {
-  getMatchingPelagoDomainJumps,
-  PelagoSettingsSidebarDomainFooter
-} from './PelagoSettingsDomainJumps'
+import { getMatchingPelagoDomainJumps } from './pelago-settings-domain-jumps'
+import { PelagoSettingsSidebarDomainFooter } from './PelagoSettingsDomainJumps'
 import { PelagoSettingsAdvancedToggle } from './PelagoSettingsAdvancedToggle'
 import {
   filterPelagoSettingsSidebarGroups,
@@ -388,7 +386,7 @@ export function SettingsSidebar({
         </div>
       )}
       {isSearching ? null : (
-        <PelagoSettingsSidebarDomainFooter cloudCompatEnabled={cloudCompatEnabled} />
+        <PelagoSettingsSidebarDomainFooter />
       )}
     </aside>
   )

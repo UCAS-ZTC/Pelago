@@ -15,8 +15,7 @@ vi.mock('@/pelago-shell/pelago-topbar-context', () => ({
     startEl: topBarSlotsMock.startEl,
     endEl: topBarSlotsMock.endEl,
     headerInnerWidth: 840,
-    availableWidth: 840,
-    hasInlineSubNav: false
+    availableWidth: 840
   })
 }))
 

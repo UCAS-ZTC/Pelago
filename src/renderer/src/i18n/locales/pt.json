@@ -53,10 +53,8 @@
     "createReviewFailure": {
       "authRequiredCommand": "{{providerName}} não está autenticado. Próximo passo: execute {{command}} neste ambiente.",
       "authRequiredVariable": "{{providerName}} não está autenticado. Próximo passo: defina {{variable}} neste ambiente.",
-      "authRequiredBitbucket": "Bitbucket não está autenticado. Próximo passo: conecte o Bitbucket em Configurações > Integrações ou defina ORCA_BITBUCKET_* neste ambiente.",
       "signInHintCommand": "Execute {{command}} neste ambiente",
       "signInHintVariable": "Defina {{variable}} neste ambiente",
-      "signInHintBitbucket": "Conecte o Bitbucket em Configurações > Integrações",
       "dirty": "faça commit das alterações locais ou descarte-as antes de criar um(a) {{reviewLabel}}.",
       "detachedHead": "mude para uma branch antes de criar um(a) {{reviewLabel}}.",
       "defaultBranch": "escolha uma branch de funcionalidade antes de criar um(a) {{reviewLabel}}.",
@@ -3059,7 +3057,6 @@
       },
       "empty": {
         "copied": "Servidores copiados de {{host}}: {{count}}",
-        "title": "Nenhum servidor MCP em {{host}}",
         "copyFrom": "Copiar de {{host}}"
       },
       "addServer": "Adicionar um servidor",
@@ -3139,7 +3136,6 @@
       "signInActions": "Ações de login",
       "signInAgain": "Entrar novamente",
       "signOut": "Sair",
-      "loading": "Lendo servidores MCP…",
       "remove": {
         "title": "Remover {{name}}?",
         "line": "As novas sessões em {{host}} não vão tê-lo. Os valores salvos e o login dele são excluídos.",
@@ -3188,8 +3184,6 @@
       },
       "yours": "Seus",
       "fromPlugins": "De plugins",
-      "unsupported": "Os servidores MCP não estão disponíveis em {{host}}.",
-      "title": "Servidores MCP",
       "description": "Servidores que seus agentes podem usar. As alterações valem para novas sessões.",
       "repo": {
         "on": "Ativado neste repositório",
@@ -4621,7 +4615,6 @@
           "showMoreAgents": "Mostrar mais {{value0}} agentes →"
         },
         "IntegrationsStep": {
-          "277f30eb34": "Linear, GitLab, Bitbucket, Azure DevOps, Gitea e Jira estão em Configurações > Integrações.",
           "3a3e360289": "Mais origens de tarefas",
           "80e3ce0bc9": "Verificar novamente",
           "04ef416712": "Adicionar acesso ao Linear",
@@ -8373,11 +8366,7 @@
           "7c5d7fdc20": "GitLab",
           "e14063e727": "GitHub",
           "connectProviderTitle": "Conectar {{provider}}",
-          "connectCodeHostDescription": "Instale e autentique a CLI em Integrações para que o Orca possa carregar issues.",
-          "connectionCheckUnavailable": "O Orca não conseguiu verificar esta conexão. Tente novamente, ou abra Integrações para ver detalhes de configuração.",
           "retryConnection": "Tentar novamente",
-          "openIntegrations": "Integrações",
-          "connectInIntegrations": "Abrir integrações",
           "connectJiraTitle": "Conectar Jira",
           "connectJiraDescription": "Adicione um site do Jira Cloud ou uma instância auto-hospedada com um token de API ou PAT.",
           "manageJira": "Gerenciar chaves",
@@ -8392,7 +8381,6 @@
           "incompleteBannerBody": "Oculte provedores que você não usa, ou expanda um cartão e conclua suas etapas.",
           "providersDescription": "Cada cartão guia pela conexão (e pela skill, no caso do Linear) e se ele aparece em Tarefas.",
           "integrationsHint": "As credenciais de todos os provedores também estão em",
-          "integrationsLink": "Integrações",
           "skillHint": ". Depois que o Linear estiver conectado, os exemplos de uso permanecem em Configurações → Linear.",
           "incompleteBannerBodyWithLinear": "Oculte provedores que você não usa, ou expanda um cartão e conclua suas etapas. Para o Linear: acesso à API, a skill de agente e Mostrar em Tarefas.",
           "30255b39dc": "Provedores de Tarefas"
@@ -9983,8 +9971,7 @@
           "skillTitle": "Skill do Linear",
           "howToUse": "Exemplos de prompts",
           "howToUseDescription": "Clique em um cartão para copiar um prompt. Use-os em uma worktree vinculada ao Linear depois que a skill for instalada.",
-          "manageConnectionHint": "Revise os espaços de trabalho do Linear conectados e as chaves de API em",
-          "manageConnectionLink": "Integrações"
+          "manageConnectionHint": "Revise os espaços de trabalho do Linear conectados e as chaves de API em"
         },
         "PluginConsentProvenance": {
           "official": "Oficial",
@@ -25528,7 +25515,6 @@
       "title": "Projeto padrão do Jira",
       "description": "Usar este projeto como padrão no seletor de issues do Jira e na lista de Tarefas. Você pode alterar isso para cada worktree.",
       "none": "Nenhum projeto padrão",
-      "connect": "Conecte o Jira em Integrações para escolher um projeto.",
       "keywordJira": "jira",
       "keywordDefaultProject": "projeto padrão",
       "keywordIssuePicker": "seletor de issues"

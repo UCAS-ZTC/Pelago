@@ -1,4 +1,5 @@
 // SessionStorage persistence & validation for Company <-> Engineering mode workspace memory.
+import { readDashboardPlace } from '@/store/slices/ui/dashboard-places'
 import type { ZtcDashboardSection } from '@/store/slices/ui/ui-slice-contract-core'
 import {
   normalizeExecutionHostId,
@@ -23,15 +24,6 @@ export type PersistedModeWorkspaceMemory = {
 
 const MODE_MEMORY_STORAGE_KEY = 'pelago.modeWorkspaceMemory.v1'
 
-const VALID_SECTIONS = new Set<string>([
-  'cards',
-  'org',
-  'pipelines',
-  'events',
-  'integrations',
-  'shared',
-  'guide'
-])
 const VALID_COMPANY_VIEWS = new Set<string>(['automations', 'skills', 'plugins', 'mobile'])
 const VALID_ENG_VIEWS = new Set<string>(['tasks', 'artifacts', 'plugins', 'skills'])
 
@@ -44,8 +36,12 @@ function parseCompanySurface(value: unknown): SavedCompanySurface | null {
     return null
   }
   const rec = value as Record<string, unknown>
-  if (rec.kind === 'dashboard' && typeof rec.section === 'string' && VALID_SECTIONS.has(rec.section)) {
-    return { kind: 'dashboard', section: rec.section as ZtcDashboardSection }
+  if (rec.kind === 'dashboard' && typeof rec.section === 'string') {
+    // The tab is kept beside it in the navigation state; an unknown section opens the first page.
+    return {
+      kind: 'dashboard',
+      section: readDashboardPlace({ ztcDashboardSection: rec.section }).section
+    }
   }
   if (rec.kind === 'bot-workspace' && typeof rec.worktreeId === 'string' && rec.worktreeId) {
     return { kind: 'bot-workspace', worktreeId: rec.worktreeId, hostId: parseHostId(rec.hostId) }

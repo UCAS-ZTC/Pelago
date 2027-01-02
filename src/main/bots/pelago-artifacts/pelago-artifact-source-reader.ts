@@ -164,7 +164,7 @@ export async function resolveArtifactSourceInput(args: {
   const lexicalRoot = findMostSpecificArtifactRoot(allowedRoots, resolvedCandidate)
   if (isAgentCaller && !lexicalRoot) {
     throw new Error(
-      'Agent file reads are confined to the active workspace, bot home, or shared brain.'
+      'Agent file reads are confined to the active workspace, bot home, or shared memory.'
     )
   }
   if (isAgentCaller && lexicalRoot) {
@@ -192,7 +192,7 @@ export async function resolveArtifactSourceInput(args: {
   const matchedRoot = findMostSpecificArtifactRoot(allowedRoots, realCandidate)
   if (isAgentCaller && !matchedRoot) {
     throw new Error(
-      'Agent file reads are confined to the active workspace, bot home, or shared brain.'
+      'Agent file reads are confined to the active workspace, bot home, or shared memory.'
     )
   }
   if (isAgentCaller) {

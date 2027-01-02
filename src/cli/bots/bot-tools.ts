@@ -62,7 +62,7 @@ export function formatBotTools(
   const agent = AGENT_NAMES[tools.agent] ?? tools.agent
   const lines: string[] = []
   if (tools.hostMcpServers !== false && (hostActive.length > 0 || hostMuted.length > 0)) {
-    lines.push('Shared from host (Automations -> Integrations -> Connected Tools):')
+    lines.push('Shared from host (Models & Tools -> Tools):')
     for (const tool of hostActive) {
       lines.push(`  ${tool.name}  ${tool.detail}${tool.reach ? `  (${toolReachInList(tool)})` : ''}`)
     }

@@ -1435,7 +1435,6 @@
       },
       "empty": {
         "copied": "Servidores copiados de {{host}}: {{count}}",
-        "title": "No hay servidores MCP en {{host}}",
         "copyFrom": "Copiar de {{host}}"
       },
       "addServer": "Agregar un servidor",
@@ -1515,7 +1514,6 @@
       "signInActions": "Acciones de inicio de sesión",
       "signInAgain": "Volver a iniciar sesión",
       "signOut": "Cerrar sesión",
-      "loading": "Leyendo servidores MCP…",
       "remove": {
         "title": "¿Quitar {{name}}?",
         "line": "Las sesiones nuevas en {{host}} no lo tendrán. Se eliminan sus valores guardados y su inicio de sesión.",
@@ -1564,8 +1562,6 @@
       },
       "yours": "Tuyos",
       "fromPlugins": "De plugins",
-      "unsupported": "Los servidores MCP no están disponibles en {{host}}.",
-      "title": "Servidores MCP",
       "description": "Servidores que tus agentes pueden usar. Los cambios se aplican a las sesiones nuevas.",
       "repo": {
         "on": "Activado en este repositorio",
@@ -10191,11 +10187,7 @@
           "7c5d7fdc20": "GitLab",
           "e14063e727": "GitHub",
           "connectProviderTitle": "Conectar {{provider}}",
-          "connectCodeHostDescription": "Instala y autentica la CLI en Integraciones para que Orca pueda cargar incidencias.",
-          "connectionCheckUnavailable": "Orca no pudo comprobar esta conexión. Inténtalo de nuevo o abre Integraciones para ver los detalles de configuración.",
           "retryConnection": "Intentar de nuevo",
-          "openIntegrations": "Integraciones",
-          "connectInIntegrations": "Abrir integraciones",
           "connectJiraTitle": "Conectar Jira",
           "connectJiraDescription": "Añade un sitio de Jira Cloud o una instancia autohospedada con un token de API o PAT.",
           "manageJira": "Administrar claves",
@@ -10210,7 +10202,6 @@
           "incompleteBannerBody": "Oculta los proveedores que no uses o expande una tarjeta y completa sus pasos.",
           "providersDescription": "Cada tarjeta guía la conexión (y la habilidad, en Linear) y si aparece en Tareas.",
           "integrationsHint": "Las credenciales de todos los proveedores también están en",
-          "integrationsLink": "Integraciones",
           "skillHint": ". Después de conectar Linear, los ejemplos de uso están en Ajustes → Linear.",
           "incompleteBannerBodyWithLinear": "Oculta los proveedores que no uses o expande una tarjeta y completa sus pasos. Para Linear: acceso a la API, la habilidad del agente y Mostrar en Tareas.",
           "30255b39dc": "Proveedores de tareas"
@@ -12956,8 +12947,7 @@
           "skillTitle": "Habilidad de Linear",
           "howToUse": "Prompts de ejemplo",
           "howToUseDescription": "Haz clic en una tarjeta para copiar un prompt. Úsalos en un espacio de trabajo vinculado a Linear después de instalar la habilidad.",
-          "manageConnectionHint": "Revisa los espacios de trabajo de Linear conectados y las claves de API en",
-          "manageConnectionLink": "Integraciones"
+          "manageConnectionHint": "Revisa los espacios de trabajo de Linear conectados y las claves de API en"
         },
         "MobileRelayBetaNotice": {
           "notice": "Orca Relay está en fase beta."
@@ -16437,7 +16427,6 @@
           "showMoreAgents": "Mostrar {{value0}} agentes más →"
         },
         "IntegrationsStep": {
-          "277f30eb34": "Linear, GitLab, Bitbucket, Azure DevOps, Gitea y Jira se encuentran en Configuración > Integraciones.",
           "3a3e360289": "Más fuentes de tareas",
           "80e3ce0bc9": "Volver a comprobar",
           "04ef416712": "Agregar acceso Linear",
@@ -24015,7 +24004,6 @@
       "title": "Proyecto de Jira predeterminado",
       "description": "Usa este proyecto de forma predeterminada para el selector de incidencias de Jira y la lista de Tareas. Puedes cambiarlo para cada worktree.",
       "none": "Sin proyecto predeterminado",
-      "connect": "Conecta Jira en Integraciones para elegir un proyecto.",
       "keywordJira": "jira",
       "keywordDefaultProject": "proyecto predeterminado",
       "keywordIssuePicker": "selector de incidencias"
@@ -25975,10 +25963,8 @@
     "createReviewFailure": {
       "authRequiredCommand": "{{providerName}} no está autenticado. Siguiente paso: ejecuta {{command}} en este entorno.",
       "authRequiredVariable": "{{providerName}} no está autenticado. Siguiente paso: define {{variable}} en este entorno.",
-      "authRequiredBitbucket": "Bitbucket no está autenticado. Siguiente paso: conecta Bitbucket en Ajustes > Integraciones o define ORCA_BITBUCKET_* en este entorno.",
       "signInHintCommand": "Ejecuta {{command}} en este entorno",
       "signInHintVariable": "Define {{variable}} en este entorno",
-      "signInHintBitbucket": "Conecta Bitbucket en Ajustes > Integraciones",
       "dirty": "haz commit de los cambios locales o descártalos antes de crear {{reviewLabel}}.",
       "detachedHead": "cambia a una rama antes de crear {{reviewLabel}}.",
       "defaultBranch": "elige una rama de características antes de crear {{reviewLabel}}.",

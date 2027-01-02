@@ -7,6 +7,8 @@ import { isWebClientLocation } from '@/app-shell/platform/web-client-location'
 import { useTranslate } from '@/i18n/use-translate'
 import { useAppStore } from '@/store/index'
 import type { ZtcDashboardSection } from '@/store/slices/ui/ui-slice-contract-core'
+import { openToolsPage } from '@/components/settings/navigation/open-tools-page'
+import { showPelagoPlace } from '@/pelago-shell/pelago-page-places'
 import { usePelagoOrgTerminology } from '../pelago-org/pelago-org-display'
 import { useMcpServers, useStableMcpTarget } from '../settings/mcp-servers/use-mcp-servers'
 import type { ZtcCardsRuntimeTarget } from './ztc-cards-client'
@@ -46,7 +48,7 @@ export function PelagoSystemStatusStrip({
   const webClient = isWebClientLocation()
   const openBotSettings = () => {
     if (webClient) {
-      onNavigateSection('shared')
+      showPelagoPlace('defaults')
       return
     }
     const { openSettingsTarget, openSettingsPage } = useAppStore.getState()
@@ -72,7 +74,7 @@ export function PelagoSystemStatusStrip({
         badge: null,
         icon: Plug,
         wellClass: 'bg-ztc-chart-2/12 text-ztc-chart-2',
-        onClick: () => onNavigateSection('integrations')
+        onClick: () => openToolsPage({ target: stableTarget })
       },
       {
         id: 'rules',
@@ -168,14 +170,14 @@ export function PelagoSystemStatusStrip({
         ) : null}
       </Button>
 
-      <Button size="xs" variant="ghost" onClick={() => onNavigateSection('shared')}>
+      <Button size="xs" variant="ghost" onClick={() => onNavigateSection('org')}>
         <BotIcon className="size-3.5 text-muted-foreground" />
         <span>
           {t('ztc.commandCenter.readiness.bots', '{{count}} employees', { count: botCount })}
         </span>
       </Button>
 
-      <Button size="xs" variant="ghost" onClick={() => onNavigateSection('integrations')}>
+      <Button size="xs" variant="ghost" onClick={() => openToolsPage({ target: stableTarget })}>
         <Plug className="size-3.5 text-muted-foreground" />
         <span>
           {mcpLoading

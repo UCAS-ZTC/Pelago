@@ -110,7 +110,7 @@ export function ZtcSharedSoulEditor({
       title: t('ztc.shared.discardSoulTitle', 'Discard unsaved changes?'),
       description: t(
         'ztc.shared.discardSoulDesc',
-        'Your changes to company rules are not saved and will be lost.'
+        'Your changes to company policies are not saved and will be lost.'
       )
     })
     if (!ok) {
@@ -181,11 +181,11 @@ export function ZtcSharedSoulEditor({
         legacySoulConflictAttr
         conflictTitle={t(
           'ztc.shared.soulConflictTitle',
-          'Company rules changed elsewhere — your draft is safe'
+          'Company policies changed elsewhere — your draft is safe'
         )}
         conflictDetail={t(
           'ztc.shared.soulConflictDetail',
-          'Someone or an employee updated company rules since you opened this page. Choose whether to overwrite with your draft or load the latest version.'
+          'Someone or an employee updated company policies since you opened this page. Choose whether to overwrite with your draft or load the latest version.'
         )}
         onReloadDisk={onReloadConflict}
         onOverwriteMine={onOverwriteConflict}
@@ -220,7 +220,7 @@ export function ZtcSharedSoulEditor({
             ? 'min-h-[clamp(12rem,36dvh,20rem)] flex-1 resize-none'
             : 'min-h-[12rem]'
         }
-        aria-label={t('ztc.shared.instructionsAria', 'Company rules for all employees')}
+        aria-label={t('ztc.shared.instructionsAria', 'Company policies for all employees')}
       />
       <div
         className={cn(

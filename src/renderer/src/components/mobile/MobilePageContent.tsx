@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button'
 import { useTranslate } from '@/i18n/use-translate'
 import { usePelagoTopBarMounted } from '@/pelago-shell/pelago-topbar-context'
 import { useAppStore } from '@/store/index'
+import { showPelagoPlace } from '@/pelago-shell/pelago-page-places'
 import type { ImBridgeSnapshot } from '../../../../shared/im-bridge/im-bridge-schemas'
 import type { PairingNetworkInterface } from '../../../../shared/remote-runtime/pairing/pairing-address-auto-selection'
 import { HeroFlow, type Platform, type StepIndex } from './MobileHero'
@@ -135,7 +136,7 @@ export function MobilePageContent({
     }
   }, [cloudCompatEnabled])
   const openImChannels = (): void => {
-    useAppStore.getState().openZtcDashboardPage('integrations', { integrationsTab: 'im-bridge' })
+    showPelagoPlace('chat-apps')
   }
   const openAdvancedSettings = (): void => {
     const store = useAppStore.getState()

@@ -13,7 +13,6 @@ type SettingsGroupProps = {
 const CAPABILITY_SECTIONS = new Set([
   'models',
   'agents',
-  'mcp-servers',
   'accounts',
   'orchestration',
   'linear',
@@ -26,7 +25,6 @@ const SETUP_WORKFLOW_SECTIONS = new Set([
   'setup-guide',
   'general',
   'workspace-cleanup',
-  'integrations',
   'mobile',
   'automations',
   'artifacts',
@@ -68,9 +66,6 @@ const CapabilitySettingsGroup = lazy(() =>
       if (id === 'agents') {
         return m.renderAgentsSettingsSection(context, t)
       }
-      if (id === 'mcp-servers') {
-        return m.renderMcpServersSettingsSection(context, t)
-      }
       if (id === 'accounts') {
         return m.renderAccountsSettingsSection(context, t)
       }
@@ -100,9 +95,6 @@ const SetupWorkflowSettingsGroup = lazy(() =>
       }
       if (id === 'workspace-cleanup') {
         return m.renderWorkspaceCleanupSettingsSection(context, t)
-      }
-      if (id === 'integrations') {
-        return m.renderIntegrationsSettingsSection(context, t)
       }
       if (id === 'mobile') {
         return m.renderMobileSettingsSection(context, t)

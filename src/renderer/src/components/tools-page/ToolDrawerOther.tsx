@@ -61,7 +61,7 @@ export function ToolDrawerOnline({
           <FactLine label={t('pelago.companyTool.fact.account', 'Account')}>{service.account}</FactLine>
         ) : null}
         <FactLine label={t('pelago.tools.column.approval', 'Approval')}>
-          {t('pelago.tools.approval.byRules', 'By company rules')}
+          {t('pelago.tools.approval.byRules', 'By approval rules')}
         </FactLine>
       </dl>
       <div className="border-t border-border/70 pt-2 [&>*]:-mx-4">

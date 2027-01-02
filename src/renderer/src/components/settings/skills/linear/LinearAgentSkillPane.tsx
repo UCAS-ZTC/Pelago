@@ -28,7 +28,7 @@ import { LinearAgentSkillNotes } from './LinearAgentSkillNotes'
 import { getLinearAgentSkillPaneSearchEntries } from './linear-agent-skill-search'
 import { SearchableSetting } from '../../section-layout/SearchableSetting'
 import { SkillUsageExamplesSection } from '../../../skills/examples/SkillUsageExamplesSection'
-import { LINEAR_INTEGRATION_SECTION_ID } from '../../../integrations/task-trackers/task-provider-integration-section-ids'
+import { openToolsPage } from '../../navigation/open-tools-page'
 import { useLinearAgentSkillSetup } from '../../../../hooks/skills/installation/use-linear-agent-skill-setup'
 import { useTranslate } from '@/i18n/use-translate'
 
@@ -61,14 +61,7 @@ export function LinearAgentSkillPane(): React.JSX.Element {
     openSettingsTarget({ pane: 'tasks', repoId: null })
   }
 
-  const openIntegrationSettings = (): void => {
-    openSettingsPage()
-    openSettingsTarget({
-      pane: 'integrations',
-      repoId: null,
-      sectionId: LINEAR_INTEGRATION_SECTION_ID
-    })
-  }
+  const openIntegrationSettings = (): void => openToolsPage({ online: 'linear' })
 
   const visibleInTasks = normalizeVisibleTaskProviders(settings?.visibleTaskProviders).includes(
     'linear'
@@ -148,7 +141,7 @@ export function LinearAgentSkillPane(): React.JSX.Element {
           className="h-auto p-0 text-xs align-baseline"
           onClick={openIntegrationSettings}
         >
-          {t('auto.components.settings.LinearAgentSkillPane.manageConnectionLink', 'Integrations')}
+          {t('auto.components.settings.LinearAgentSkillPane.manageConnectionLink', 'Tools')}
         </Button>
       </p>
 

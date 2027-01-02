@@ -6,8 +6,6 @@ import { selectFolderWorkspaces } from '@/store/workspaces/catalog/workspace-rec
 import { findKnownWorktreeById } from '@/store/slices/worktrees/listing/detected-worktree-meta'
 import { LOCAL_EXECUTION_HOST_ID } from '../../../shared/execution-host/execution-host'
 import { getFolderWorkspaceHostId } from '../../../shared/folder-workspaces/folder-workspace-host-id'
-import type { ZtcDashboardSection } from '@/store/slices/ui/ui-slice-contract-core'
-import type { TopLevelView } from '../../../shared/ui-chrome/ui-chrome-types'
 import { parseWorkspaceKey } from '../../../shared/workspace/identity/workspace-scope'
 import type {
   PelagoDepartmentRecord,
@@ -43,7 +41,6 @@ export type PelagoTopBarBudget = {
   /** Null while there is no update to tell about. */
   updateItemSize: PelagoUpdateItemSize | null
   extraRightReserve: number
-  showInlineSubNav: boolean
 }
 
 export type PelagoTopBarSlots = {
@@ -51,51 +48,28 @@ export type PelagoTopBarSlots = {
   endEl: HTMLDivElement | null
   headerInnerWidth: number | null
   availableWidth: number | null
-  hasInlineSubNav: boolean
 }
 
 export const EMPTY_TOPBAR_SLOTS: PelagoTopBarSlots = {
   startEl: null,
   endEl: null,
   headerInnerWidth: null,
-  availableWidth: null,
-  hasInlineSubNav: false
-}
-
-export function viewHasPelagoSubNav(
-  activeView: TopLevelView,
-  ztcSection: ZtcDashboardSection
-): boolean {
-  if (activeView === 'ztc-dashboard') {
-    return (
-      ztcSection === 'shared' ||
-      ztcSection === 'pipelines' ||
-      ztcSection === 'events' ||
-      ztcSection === 'integrations' ||
-      ztcSection === 'guide'
-    )
-  }
-  return activeView === 'automations' || activeView === 'skills' || activeView === 'plugins'
+  availableWidth: null
 }
 
 export function computePelagoTopBarBudget({
   headerInnerWidth,
-  activeView,
-  ztcSection,
   multiHost,
   showWhatsNewPill,
   showUpdateItem = false,
   isEngineeringMode = false
 }: {
   headerInnerWidth: number | null
-  activeView: TopLevelView
-  ztcSection: ZtcDashboardSection
   multiHost: boolean
   showWhatsNewPill: boolean
   showUpdateItem?: boolean
   isEngineeringMode?: boolean
 }): PelagoTopBarBudget {
-  const isSharedBrain = activeView === 'ztc-dashboard' && ztcSection === 'shared'
   const showEngineeringLabel =
     isEngineeringMode && headerInnerWidth !== null && headerInnerWidth >= 780
   const engineeringStripReserve = isEngineeringMode ? (showEngineeringLabel ? 228 : 132) : 0
@@ -119,21 +93,6 @@ export function computePelagoTopBarBudget({
     engineeringStripReserve
   const availableWidth =
     headerInnerWidth === null ? null : Math.max(0, headerInnerWidth - extraRightReserve)
-  const sharedBrainReserve = isSharedBrain
-    ? availableWidth !== null && availableWidth >= 860
-      ? 132
-      : 64
-    : 0
-  const railActionsReserve =
-    activeView === 'plugins' ? 240 : activeView === 'automations' ? 160 : 0
-  const railStartReserve =
-    activeView === 'plugins' ? 80 : activeView === 'automations' ? 56 : 0
-  const rightBudget =
-    (showFullSearch ? 132 : 36) + extraRightReserve + sharedBrainReserve + railActionsReserve
-  const inlineSubNavMinWidth = (isSharedBrain ? 610 : 620) + railStartReserve + rightBudget
-  const hasSubNav = viewHasPelagoSubNav(activeView, ztcSection)
-  const showInlineSubNav =
-    hasSubNav && headerInnerWidth !== null && headerInnerWidth >= inlineSubNavMinWidth
   return {
     headerInnerWidth,
     availableWidth,
@@ -142,20 +101,17 @@ export function computePelagoTopBarBudget({
     showWideHost,
     showEngineeringLabel,
     updateItemSize,
-    extraRightReserve,
-    showInlineSubNav
+    extraRightReserve
   }
 }
 
 export function usePelagoTopBarSlotState({
   zenMode,
-  activeView,
   multiHost,
   showWhatsNewPill,
   isEngineeringMode = false
 }: {
   zenMode: boolean
-  activeView: TopLevelView
   multiHost: boolean
   showWhatsNewPill: boolean
   isEngineeringMode?: boolean
@@ -166,7 +122,6 @@ export function usePelagoTopBarSlotState({
   onStartSlotRef: (el: HTMLDivElement | null) => void
   onEndSlotRef: (el: HTMLDivElement | null) => void
 } {
-  const ztcSection = useAppStore((s) => s.ztcDashboardSection)
   const showUpdateItem = usePelagoUpdateItemKind() !== null
   const [headerEl, setHeaderEl] = useState<HTMLElement | null>(null)
   const [startEl, setStartEl] = useState<HTMLDivElement | null>(null)
@@ -176,22 +131,12 @@ export function usePelagoTopBarSlotState({
     () =>
       computePelagoTopBarBudget({
         headerInnerWidth,
-        activeView,
-        ztcSection,
         multiHost,
         showWhatsNewPill,
         showUpdateItem,
         isEngineeringMode
       }),
-    [
-      activeView,
-      headerInnerWidth,
-      isEngineeringMode,
-      multiHost,
-      showUpdateItem,
-      showWhatsNewPill,
-      ztcSection
-    ]
+    [headerInnerWidth, isEngineeringMode, multiHost, showUpdateItem, showWhatsNewPill]
   )
   const slots = useMemo<PelagoTopBarSlots>(
     () =>
@@ -201,13 +146,11 @@ export function usePelagoTopBarSlotState({
             startEl,
             endEl,
             headerInnerWidth: budget.headerInnerWidth,
-            availableWidth: budget.availableWidth,
-            hasInlineSubNav: budget.showInlineSubNav
+            availableWidth: budget.availableWidth
           },
     [
       budget.availableWidth,
       budget.headerInnerWidth,
-      budget.showInlineSubNav,
       endEl,
       startEl,
       zenMode

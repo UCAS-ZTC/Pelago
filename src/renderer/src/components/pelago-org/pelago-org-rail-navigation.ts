@@ -128,7 +128,7 @@ function emitStanding(): void {
   }
 }
 
-/** Asks for the permission record, which is in Shared Brain under "Approval rules". A caller that still opens the
+/** Asks for the permission record, which is under "Policies & Knowledge > Approval rules". A caller that still opens the
  *  Organization page is brought there by the dashboard. */
 export function requestPelagoOrgStandingNavigation(input: { botId?: string } = {}): void {
   pendingStanding = { nonce: nextNonce++, ...(input.botId ? { botId: input.botId } : {}) }

@@ -43,15 +43,15 @@ export function ZtcBotSharedInheritanceGroup({
     <SettingsInsetGroup title={t('ztc.shared.perBot.groupTitle', 'Shared Layer')}>
       <SettingsInsetRow
         icon={<Sparkles />}
-        title={t('ztc.shared.perBot.soulTitle', 'Use company rules')}
-        detail={t('ztc.shared.perBot.soulDetail', 'Follows the shared company rules written for all employees')}
+        title={t('ztc.shared.perBot.soulTitle', 'Use company policies')}
+        detail={t('ztc.shared.perBot.soulDetail', 'Follows the company policies written for all employees')}
         end={
           <Switch
             size="compact"
             className="after:absolute after:-inset-2"
             checked={soulOn}
             disabled={savingKey !== null}
-            aria-label={t('ztc.shared.perBot.soulTitle', 'Use company rules')}
+            aria-label={t('ztc.shared.perBot.soulTitle', 'Use company policies')}
             onCheckedChange={(checked) => void toggle('inheritSharedSoul', checked)}
           />
         }

@@ -24,6 +24,7 @@ import { useSkillsPageScan } from './use-skills-page-scan'
 import { RailPage, RailPageScroll } from '@/components/rail-page/RailPage'
 import { RailPageRefreshButton } from '@/components/rail-page/RailPageHeader'
 import { SkillsHubCanvasView } from './SkillsHubCanvasView'
+import { PelagoPageTabs } from '@/pelago-shell/PelagoPageTabs'
 import { usePelagoTopBarMounted } from '@/pelago-shell/pelago-topbar-context'
 import { scannedSkillSourceCount, summarizeSkillSources } from './catalog/skill-source-inventory'
 import { useSkillDiscoveryHostLabel } from './catalog/use-skill-discovery-host-label'
@@ -377,6 +378,7 @@ export default function SkillsPage(): React.JSX.Element {
           cloudCompatEnabled={cloudCompatEnabled}
         />
       )}
+      <PelagoPageTabs />
       <SkillsFilterToolbar
         view={effectiveView}
         filters={filters}

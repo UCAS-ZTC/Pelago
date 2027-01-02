@@ -1,3 +1,4 @@
+import { noteFormerName } from '@/pelago-shell/pelago-former-names'
 import { advanceBotPaletteGeneration } from '@/components/bots/reveal-bot-sidebar-row'
 import type { WorktreeJumpPaletteBotScope } from '../use-worktree-jump-palette-bot-scope'
 import { skipPaletteExitAnimation } from './worktree-jump-palette-exit-animation'
@@ -185,6 +186,9 @@ export function useWorktreeJumpPaletteSelectionActions({
       }
       if (action.sourceQuery !== undefined && liveQueryRef.current.trim() !== action.sourceQuery) {
         return
+      }
+      if (action.place) {
+        noteFormerName(liveQueryRef.current, action.place, translate)
       }
       dismissForSelection()
       const context = buildQuickActionContext()

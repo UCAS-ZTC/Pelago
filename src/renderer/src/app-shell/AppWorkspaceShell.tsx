@@ -275,11 +275,10 @@ export function AppWorkspaceShell(props: {
   const rightSidebarWidth = useAppStore((s) => s.rightSidebarWidth)
   const ztcDashboardSection = useAppStore((s) => s.ztcDashboardSection)
   const ztcSharedHubTab = useAppStore((s) => s.ztcSharedHubTab)
-  const ztcIntegrationsSubTab = useAppStore((s) => s.ztcIntegrationsSubTab)
   const selectedPelagoHostId = useSelectedPelagoHostId()
   const pageResetKey =
     layout.activeView === 'ztc-dashboard'
-      ? `${layout.activeView}:${ztcDashboardSection}:${ztcSharedHubTab}:${ztcIntegrationsSubTab}:${selectedPelagoHostId}`
+      ? `${layout.activeView}:${ztcDashboardSection}:${ztcSharedHubTab}:${selectedPelagoHostId}`
       : layout.activeView === 'terminal'
         ? `${layout.activeView}:${layout.creationLayoutActive}:${layout.activePendingCreationId ?? ''}`
         : layout.activeView

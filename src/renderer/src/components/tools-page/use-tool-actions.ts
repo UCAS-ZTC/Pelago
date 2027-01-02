@@ -99,7 +99,17 @@ export function useToolActions(target: RuntimeClientTarget, list: ToolsList): To
         row.is === 'online'
           ? testOnline(row.service)
           : row.isElsewhere
-            ? checkProblems([row.tool.id])
+            ? checkProblems([row.tool.id]).then((check) => {
+                const isKnown = check?.answered?.includes(row.tool.id) || check?.problems[row.tool.id]
+                if (!isKnown) {
+                  toast.warning(
+                    t(
+                      'settings.mcpServers.status.couldNotCheck',
+                      'It could not be checked just now, so nobody knows whether it works.'
+                    )
+                  )
+                }
+              })
             : tryCompanyTool(row.tool)
       )
     },

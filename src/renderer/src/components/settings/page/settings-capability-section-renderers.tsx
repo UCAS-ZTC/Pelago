@@ -9,12 +9,11 @@ import { AgentsPane } from '../agents/AgentsPane'
 import { ModelsSettingsPane } from '../models/ModelsSettingsPane'
 import { AgentDefaultSurfaceSection } from '../agents/surfaces/AgentDefaultSurfaceSection'
 import { ComputerUsePane } from '../computer-use/ComputerUsePane'
-import { LINEAR_INTEGRATION_SECTION_ID } from '../../integrations/task-trackers/task-provider-integration-section-ids'
+import { openToolsPage } from '../navigation/open-tools-page'
 import { LinearAgentSkillPane } from '../skills/linear/LinearAgentSkillPane'
 import { OrchestrationPane } from '../orchestration/OrchestrationPane'
 import { VoicePane } from '../voice/VoicePane'
 import { SettingsSection } from '../section-layout/SettingsSection'
-import { McpServersSettings } from '../mcp-servers/McpServersSettings'
 import { SettingsHostScopeUnavailableNotice } from '../host-scope/SettingsHostScopePicker'
 import { LOCAL_SETTINGS_HOST_SCOPE } from '../host-scope/settings-host-scope'
 import { wslHostDistroForTarget } from '@/runtime/provider-accounts/ownership/wsl-host-account-owner'
@@ -118,37 +117,6 @@ export function renderAgentsSettingsSection(
   )
 }
 
-export function renderMcpServersSettingsSection(
-  context: SettingsRenderContext,
-  t: Translate = translate
-): React.JSX.Element {
-  const { model, navigation, view } = context
-  return (
-    <SettingsSection
-      id="mcp-servers"
-      title={t('settings.mcpServers.title', 'Connected tools (MCP)')}
-      description={t(
-        'settings.mcpServers.description',
-        'External tools (MCP) your employees and AI apps can use. Changes apply to new chats.'
-      )}
-      searchEntries={navigation.getSectionSearchEntries('mcp-servers')}
-      // A server's page draws its own header: its logo, name and address.
-      hideHeader={model.mcpServerSubPage !== null}
-    >
-      {!view.isSectionMounted('mcp-servers') ? null : !model.settingsHostScope.available ? (
-        <SettingsHostScopeUnavailableNotice />
-      ) : (
-        <McpServersSettings
-          key={runtimeTargetEnvironmentId(model.settingsHostScope.target) ?? 'local'}
-          target={model.settingsHostScope.target}
-          subPage={model.mcpServerSubPage}
-          onSubPage={model.setMcpServerSubPage}
-        />
-      )}
-    </SettingsSection>
-  )
-}
-
 export function renderAccountsSettingsSection(
   context: SettingsRenderContext,
   t: Translate = translate
@@ -229,9 +197,9 @@ export function renderOrchestrationSettingsSection(
 }
 
 function LinearSetupGuidanceCard({ t }: { t: Translate }): React.JSX.Element {
-  const openPane = (pane: 'integrations' | 'tasks', sectionId?: string) => {
+  const openTasks = (): void => {
     const state = useAppStore.getState()
-    state.openSettingsTarget({ pane, repoId: null, ...(sectionId ? { sectionId } : {}) })
+    state.openSettingsTarget({ pane: 'tasks', repoId: null })
     state.openSettingsPage()
   }
   return (
@@ -249,7 +217,7 @@ function LinearSetupGuidanceCard({ t }: { t: Translate }): React.JSX.Element {
         <p className="text-xs leading-relaxed text-muted-foreground">
           {t(
             'pelago.settings.linear.notConnectedDesc',
-            'Add a Linear API key in Integrations or configure Task Sources first. Once connected, you can install the Linear agent skill, browse issues, and link workspaces.'
+            'Add a Linear API key in Models & Tools → Tools or configure Task Sources first. Once connected, you can install the Linear agent skill, browse issues, and link workspaces.'
           )}
         </p>
       </div>
@@ -257,12 +225,12 @@ function LinearSetupGuidanceCard({ t }: { t: Translate }): React.JSX.Element {
         <Button
           type="button"
           size="xs"
-          onClick={() => openPane('integrations', LINEAR_INTEGRATION_SECTION_ID)}
+          onClick={() => openToolsPage({ online: 'linear' })}
         >
           <Link2 className="size-3.5" aria-hidden="true" />
           <span>{t('pelago.settings.linear.connectBtn', 'Connect Linear')}</span>
         </Button>
-        <Button type="button" size="xs" variant="outline" onClick={() => openPane('tasks')}>
+        <Button type="button" size="xs" variant="outline" onClick={openTasks}>
           <ListChecks className="size-3.5" aria-hidden="true" />
           <span>{t('pelago.settings.linear.openTasksBtn', 'Task sources')}</span>
         </Button>

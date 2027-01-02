@@ -21,6 +21,7 @@ import { botHostTarget } from '@/lib/bot-hosts'
 import { runWithFinally } from '@/lib/run-with-finally'
 import { selectFolderWorkspaceOnHost } from '@/store/folder-workspaces/folder-workspace-record-index'
 import { useAppStore } from '@/store/index'
+import { showPelagoPlace } from './pelago-page-places'
 import type { Bot } from '../../../shared/bot-types'
 import type { BotGroup } from '../../../shared/bots/bot-group'
 import { LOCAL_EXECUTION_HOST_ID } from '../../../shared/execution-host/execution-host'
@@ -96,7 +97,7 @@ export function PelagoDepartmentMemoryTab({
           <p className="text-2xs leading-relaxed text-muted-foreground">
             {t(
               'pelago.warroom.memoryHint',
-              'Every member in this channel shares company-wide conventions and team memory entries managed in Shared Brain.'
+              'Every member of this channel follows the company policies and remembers the shared memory.'
             )}
           </p>
           <div className="flex flex-wrap gap-1.5">
@@ -105,28 +106,22 @@ export function PelagoDepartmentMemoryTab({
               size="xs"
               variant="outline"
               onClick={() =>
-                onJump((s) => {
-                  s.setZtcSharedHubTab('memory')
-                  s.openZtcDashboardPage('shared')
-                })
+                onJump(() => showPelagoPlace('memory'))
               }
             >
               <Brain className="size-3" aria-hidden />
-              <span>{t('pelago.nav.sharedBrain', 'Shared Brain')}</span>
+              <span>{t('pelago.page.memory', 'Memory')}</span>
             </Button>
             <Button
               type="button"
               size="xs"
               variant="ghost"
               onClick={() =>
-                onJump((s) => {
-                  s.setZtcSharedHubTab('instructions')
-                  s.openZtcDashboardPage('shared')
-                })
+                onJump(() => showPelagoPlace('policies'))
               }
             >
               <BookOpen className="size-3" aria-hidden />
-              <span>{t('pelago.desk.sharedInstructions', 'Instructions')}</span>
+              <span>{t('pelago.page.companyPolicies', 'Company policies')}</span>
             </Button>
           </div>
         </div>

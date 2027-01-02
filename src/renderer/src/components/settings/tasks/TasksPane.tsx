@@ -21,17 +21,13 @@ import {
   getStalledVisibleTaskProviders,
   resolveStickyAutoExpandedTaskProvider
 } from './task-source-setup-state'
-import {
-  JIRA_INTEGRATION_SECTION_ID,
-  LINEAR_INTEGRATION_SECTION_ID
-} from '../../integrations/task-trackers/task-provider-integration-section-ids'
+import { openToolsPage } from '../navigation/open-tools-page'
 import { getTasksPaneSearchKeywords } from './tasks-search'
 import { useIntegrationProviderStatusRefresh } from '../../../runtime/hosts/observations/use-integration-provider-status-refresh'
 import { useTaskSourceProviderReadiness } from './use-task-source-provider-readiness'
 import { translate } from '@/i18n/i18n'
 import { useTranslate } from '@/i18n/use-translate'
 import { SettingsGroup } from '../section-layout/SettingsGroup'
-import { navigateFromRail } from '@/components/app-rail/app-rail-navigation'
 
 type TasksPaneProps = {
   settings: GlobalSettings
@@ -99,8 +95,6 @@ const PROVIDER_META: Record<
 export function TasksPane({ settings, updateSettings }: TasksPaneProps): React.JSX.Element {
   const t = useTranslate()
   const visibleProviders = normalizeVisibleTaskProviders(settings.visibleTaskProviders)
-  const openSettingsPage = useAppStore((s) => s.openSettingsPage)
-  const openSettingsTarget = useAppStore((s) => s.openSettingsTarget)
   const checkJiraConnection = useAppStore((s) => s.checkJiraConnection)
   const refreshPreflightStatus = useAppStore((s) => s.refreshPreflightStatus)
   const readinessByProvider = useTaskSourceProviderReadiness(visibleProviders)
@@ -132,25 +126,6 @@ export function TasksPane({ settings, updateSettings }: TasksPaneProps): React.J
     updateSettings({
       visibleTaskProviders: nextProviders,
       defaultTaskSource: resolveVisibleTaskProvider(settings.defaultTaskSource, nextProviders)
-    })
-  }
-
-  const openIntegrations = (sectionId?: string): void => {
-    if (!sectionId) {
-      navigateFromRail(() => {
-        const s = useAppStore.getState()
-        if (s.activeView === 'settings') {
-          s.closeSettingsPage()
-        }
-        useAppStore.getState().openZtcDashboardPage('integrations')
-      })
-      return
-    }
-    openSettingsPage()
-    openSettingsTarget({
-      pane: 'integrations',
-      repoId: null,
-      sectionId
     })
   }
 
@@ -219,7 +194,7 @@ export function TasksPane({ settings, updateSettings }: TasksPaneProps): React.J
                   visible={visible}
                   canHide={canHide}
                   onToggleVisible={() => toggleProvider('linear')}
-                  onOpenIntegrations={() => openIntegrations(LINEAR_INTEGRATION_SECTION_ID)}
+                  onOpenIntegrations={() => openToolsPage({ online: 'linear' })}
                 />
               ) : provider === 'jira' ? (
                 <JiraSetupSteps
@@ -229,7 +204,7 @@ export function TasksPane({ settings, updateSettings }: TasksPaneProps): React.J
                   canHide={canHide}
                   onToggleVisible={() => toggleProvider('jira')}
                   onConnected={() => void checkJiraConnection()}
-                  onOpenIntegrations={() => openIntegrations(JIRA_INTEGRATION_SECTION_ID)}
+                  onOpenIntegrations={() => openToolsPage({ online: 'jira' })}
                 />
               ) : (
                 <CodeHostSetupSteps
@@ -240,7 +215,7 @@ export function TasksPane({ settings, updateSettings }: TasksPaneProps): React.J
                   visible={visible}
                   canHide={canHide}
                   onToggleVisible={() => toggleProvider(provider)}
-                  onOpenIntegrations={() => openIntegrations()}
+                  onOpenIntegrations={() => openToolsPage({ online: provider })}
                   onRetryConnection={() =>
                     void refreshPreflightStatus({ force: true, wakeWslDistro: true })
                   }
@@ -261,9 +236,9 @@ export function TasksPane({ settings, updateSettings }: TasksPaneProps): React.J
           variant="link"
           size="sm"
           className="h-auto p-0 text-xs align-baseline"
-          onClick={() => openIntegrations()}
+          onClick={() => openToolsPage()}
         >
-          {t('auto.components.settings.TasksPane.integrationsLink', 'Integrations')}
+          {t('auto.components.settings.TasksPane.integrationsLink', 'Tools')}
         </Button>
         {t(
           'auto.components.settings.TasksPane.skillHint',

@@ -5,6 +5,7 @@ import { useIntlLocale, useTranslate } from '@/i18n/use-translate'
 import { useNow } from '@/lib/window-activity/use-now'
 import { usePelagoTopBarMounted } from '@/pelago-shell/pelago-topbar-context'
 import { PelagoBriefingEmptyState } from '@/pelago-shell/PelagoBriefingEmptyAndHeader'
+import { showPelagoPlace } from '@/pelago-shell/pelago-page-places'
 import type {
   PelagoPipelineDefinition,
   PelagoPipelineRun
@@ -226,7 +227,7 @@ export function PelagoHomeBentoView(props: PelagoHomeBentoViewProps): React.JSX.
         onOpenBlueprints={() => onNavigateSection('guide')}
         onOpenFolder={onOpenFolder}
         onOpenOrg={() => onNavigateSection('org')}
-        onOpenSharedBrain={() => onNavigateSection('shared')}
+        onOpenSharedBrain={() => showPelagoPlace('policies')}
         onOpenPipelines={() => onNavigateSection('pipelines')}
         onOpenModelRegistry={onOpenModelRegistry}
         onConnectModel={handleConnectModel}

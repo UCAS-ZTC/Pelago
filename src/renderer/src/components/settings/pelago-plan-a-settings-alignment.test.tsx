@@ -25,7 +25,7 @@ import {
   buildPlanAAccountsSearchEntries,
   buildPlanAAgentsSearchEntries
 } from './navigation/pelago-plan-a-settings-search'
-import { getMatchingPelagoDomainJumps } from './navigation/PelagoSettingsDomainJumps'
+import { getMatchingPelagoDomainJumps } from './navigation/pelago-settings-domain-jumps'
 import { SettingsSidebar } from './navigation/SettingsSidebar'
 import { renderStatsSettingsSection } from './page/settings-interface-secondary-section-renderers'
 import type { SettingsRenderContext } from './page/settings-render-context'

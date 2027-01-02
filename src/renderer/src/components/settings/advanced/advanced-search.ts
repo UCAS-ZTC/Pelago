@@ -1,3 +1,4 @@
+import { OUTSIDE_CONNECTION_ANCHORS } from '../navigation/open-outside-connection'
 import type { SettingsSearchEntry } from '../search/settings-search'
 import { getAdvancedNetworkSearchEntries } from './network/advanced-network-search'
 import { createLocalizedCatalog } from '@/i18n/localized-catalog'
@@ -88,6 +89,24 @@ export const getAdvancedSearchEntry = createLocalizedCatalog(
             'updater'
           )
         ]
+      },
+      otherTeams: {
+        targetSectionId: OUTSIDE_CONNECTION_ANCHORS['other-teams'],
+        title: translate('ztc.hub.integrations.a2aTab', 'Other Teams'),
+        description: translate(
+          'pelago.settings.outside.otherTeamsDesc',
+          'Work with another Pelago team or an AI team over the A2A protocol.'
+        ),
+        keywords: ['a2a', 'agent card', 'cross-team', 'other teams', '其他团队', '其他團隊', '跨团队', '对端团队', '合作团队', '跨團隊', '對端團隊', '合作團隊']
+      },
+      localWebhook: {
+        targetSectionId: OUTSIDE_CONNECTION_ANCHORS.webhook,
+        title: translate('pelago.settings.outside.webhook', 'Notices from other programs (webhook)'),
+        description: translate(
+          'pelago.settings.outside.webhookDesc',
+          'Programs on this computer can send results that start event rules.'
+        ),
+        keywords: ['webhook', 'event', 'port', 'curl', 'local', '通知', '接收通知', '本地', '端口', '事件', '連接埠']
       },
       companySnapshot: {
         title: translate('pelago.snapshot.settingsGroupTitle', 'Company Snapshot'),
@@ -197,6 +216,8 @@ export function getAdvancedPaneSearchEntries(
     ...getAdvancedNetworkSearchEntries(),
     getAdvancedSearchEntry().cloudCompatibility,
     getAdvancedSearchEntry().http1Compatibility,
+    getAdvancedSearchEntry().otherTeams,
+    getAdvancedSearchEntry().localWebhook,
     getAdvancedSearchEntry().companySnapshot,
     getAdvancedSearchEntry().troubleshootingSupport,
     getAdvancedSearchEntry().storageReclaim,

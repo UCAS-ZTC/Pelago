@@ -1,6 +1,6 @@
-// Pelago Direct shared skills card listing `bots/_shared/skills` with interactive detail/edit preview.
+// The skills all employees share (`bots/_shared/skills`): each opens with its text, and can be changed or removed.
 import { useEffect, useState } from 'react'
-import { ArrowUpRight, FolderOpen, Plus, Sparkles } from 'lucide-react'
+import { FolderOpen, Plus } from 'lucide-react'
 import { toast } from 'sonner'
 import { readZtcSharedHub } from '@/components/settings/bots/ztc-shared/ztc-shared-bot-client'
 import { Badge } from '@/components/ui/badge'
@@ -8,12 +8,12 @@ import { Button } from '@/components/ui/button'
 import { useTranslate } from '@/i18n/use-translate'
 import { cn } from '@/lib/class-names'
 import { getRuntimeTargetHostId } from '@/runtime/rpc/targets/runtime-client-target'
-import { useAppStore } from '@/store/index'
 import { UNRESOLVED_OWNER_HOST_ID } from '../../../../../shared/execution-host/execution-host'
 import type { RuntimeClientTarget } from '../../../../../shared/remote-runtime/host-catalog/runtime-client-target'
 import type { DiscoveredSkill } from '../../../../../shared/skills/discovery/skills'
 import type { ZtcSharedSkillSummary } from '../../../../../shared/ztc-bots/ztc-shared-defaults-schema'
 import { openLocalSkillsFolder } from '../creation/CreateLocalSkillDialog'
+import { SharedSkillRemoveButton } from './SharedSkillRemoveButton'
 import { SkillDetailDialog } from './SkillDetailDialog'
 import { SKILLS_PAGE_COLUMN } from './skills-page-column'
 
@@ -64,7 +64,6 @@ function toSharedDiscoveredSkill(
   }
 }
 
-/** Pelago Direct shared skills banner/card listing `bots/_shared/skills` and linking directly to Shared Brain. */
 export function PelagoSharedSkillsCard({
   runtimeTarget,
   refreshNonce = 0,
@@ -158,20 +157,10 @@ export function PelagoSharedSkillsCard({
     ? getRuntimeTargetHostId(runtimeTarget)
     : UNRESOLVED_OWNER_HOST_ID
 
-  const openSharedBrainSkills = () => {
-    const state = useAppStore.getState()
-    if (state.activeView === 'skills') {
-      state.closeSkillsPage()
-    }
-    useAppStore.getState().openZtcDashboardPage('shared', { sharedTab: 'defaults' })
-  }
-
   const openSharedSkillDetail = (skill: ZtcSharedSkillSummary) => {
-    if (!sharedSkillsPath) {
-      openSharedBrainSkills()
-      return
+    if (sharedSkillsPath) {
+      setActiveSkill(toSharedDiscoveredSkill(skill, sharedSkillsPath))
     }
-    setActiveSkill(toSharedDiscoveredSkill(skill, sharedSkillsPath))
   }
 
   const revealActiveSkill = async (): Promise<void> => {
@@ -186,13 +175,12 @@ export function PelagoSharedSkillsCard({
 
   return (
     <div className={embedded ? 'w-full' : cn(SKILLS_PAGE_COLUMN, 'pb-3')} data-pelago-shared-skills-card="">
-      <div className="flex flex-col gap-2.5 rounded-xl border border-border bg-card p-3.5 shadow-2xs">
+      <div className="flex flex-col gap-2.5 rounded-xl border border-border bg-card px-5 py-4 pelago-surface-card">
         <div className="flex flex-wrap items-start justify-between gap-2">
           <div className="flex min-w-0 items-start gap-2">
-            <Sparkles className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden="true" />
             <div className="min-w-0 space-y-0.5">
               <div className="flex flex-wrap items-center gap-1.5">
-                <h2 className="text-xs font-semibold text-foreground">
+                <h2 className="text-[15px] font-semibold text-foreground">
                   {t('pelago.skills.sharedTeamTitle', 'Company Shared Skills')}
                 </h2>
                 {sharedSkills.length > 0 ? (
@@ -238,10 +226,6 @@ export function PelagoSharedSkillsCard({
                 <span>{t('pelago.skills.createLocalSkill', 'New Skill')}</span>
               </Button>
             ) : null}
-            <Button type="button" size="xs" variant="outline" onClick={openSharedBrainSkills}>
-              <span>{t('pelago.skills.openSharedBrainBtn', 'Manage in Shared Brain')}</span>
-              <ArrowUpRight className="size-3" aria-hidden="true" />
-            </Button>
           </div>
         </div>
 
@@ -279,31 +263,38 @@ export function PelagoSharedSkillsCard({
           </div>
         ) : sharedSkills.length > 0 ? (
           <div className="@container">
-            <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,17rem),1fr))] gap-1.5">
+            <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,17rem),1fr))] gap-x-8 gap-y-1">
             {sharedSkills.map((skill) => {
               const folderSlug = extractDisplayFolderName(skill.folder)
               return (
-                <button
+                <div
                   key={skill.folder || skill.name}
-                  type="button"
-                  data-pelago-shared-skill-item={folderSlug || skill.name}
-                  onClick={() => openSharedSkillDetail(skill)}
-                  className="flex cursor-pointer flex-col gap-0.5 rounded-lg border border-border/70 bg-muted/25 px-2.5 py-2 text-left transition-colors hover:border-foreground/25 hover:bg-accent/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  className="group/skill relative -mx-2.5 rounded-lg hover:bg-accent/40"
                 >
-                  <div className="flex w-full items-center justify-between gap-2">
-                    <span className="truncate text-xs font-medium text-foreground">
+                  <button
+                    type="button"
+                    data-pelago-shared-skill-item={folderSlug || skill.name}
+                    onClick={() => openSharedSkillDetail(skill)}
+                    className="flex w-full cursor-pointer flex-col gap-0.5 rounded-lg py-2 pr-9 pl-2.5 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  >
+                    <span className="max-w-full truncate text-[13px] font-medium text-foreground">
                       {skill.name}
                     </span>
-                    {folderSlug && folderSlug !== skill.name ? (
-                      <code className="shrink-0 text-3xs text-muted-foreground">{folderSlug}</code>
+                    {skill.description ? (
+                      <span className="line-clamp-2 text-xs text-muted-foreground">
+                        {skill.description}
+                      </span>
                     ) : null}
-                  </div>
-                  {skill.description ? (
-                    <p className="line-clamp-2 text-2xs text-muted-foreground">
-                      {skill.description}
-                    </p>
+                  </button>
+                  {isLocalHost ? (
+                    <div className="absolute top-1.5 right-1.5">
+                      <SharedSkillRemoveButton
+                        skill={skill}
+                        onChanged={() => setLocalRetryNonce((n) => n + 1)}
+                      />
+                    </div>
                   ) : null}
-                </button>
+                </div>
               )
             })}
             </div>

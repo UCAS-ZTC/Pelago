@@ -1,4 +1,4 @@
-// Main IM Channels panel hosted inside Automations -> Integrations -> IM Channels.
+// Main IM Channels panel hosted inside Models & Tools > Chat apps.
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { AlertTriangle, Info, WifiOff } from 'lucide-react'
 import { LoadingSpinner } from '@/components/ui/LoadingSpinner'

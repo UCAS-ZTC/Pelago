@@ -1,4 +1,4 @@
-// Settings -> Bots -> Shared Bot Hub -> Skills & New Bot Defaults tab.
+// "Policies & Knowledge > New employee defaults": what a new employee starts with, and how employees search the web.
 import React, { useState } from 'react'
 import { toast } from 'sonner'
 import {
@@ -22,49 +22,56 @@ import {
   type AgentChatPermissionMode
 } from '../../../../../../shared/agent-launch/permissions/agent-chat-permission-mode'
 import { BOT_AGENTS } from '../../../../../../shared/bots/bot-record-schemas'
+import type { Bot } from '../../../../../../shared/bot-types'
 import { getRepoRoutingConnectionId } from '../../../../../../shared/execution-host/execution-host'
-import type {
-  ZtcSharedBotDefaults,
-  ZtcSharedSkillSummary
-} from '../../../../../../shared/ztc-bots/ztc-shared-defaults-schema'
+import type { ZtcSharedBotDefaults } from '../../../../../../shared/ztc-bots/ztc-shared-defaults-schema'
 import { saveZtcSharedDefaults, type ZtcSharedRuntimeTarget } from './ztc-shared-bot-client'
 import {
   formatRepoSkillLabel,
   ZtcSharedDefaultsProjectsSection
 } from './ZtcSharedDefaultsProjectsSection'
 import { ZtcToolEntranceSwitch } from './ZtcToolEntranceSwitch'
-import { ZtcSharedDefaultsSkillsPool } from './ZtcSharedDefaultsSkillsPool'
 import { ZtcSharedWebAccessSection } from './ZtcSharedWebAccessSection'
+import { useNewEmployeeInheritance } from './use-new-employee-inheritance'
 
 export { formatRepoSkillLabel }
 
 const FOLLOW_HOST_VALUE = '__follow_host__'
 const SAME_AS_CHATS_VALUE = '__same_as_chats__'
 
+/** One group of settings: a name and rows with a line between them. */
+function DefaultsCard({
+  title,
+  children
+}: {
+  title: string
+  children: React.ReactNode
+}): React.JSX.Element {
+  return (
+    <section className="min-w-0 rounded-xl border border-border bg-card px-5 pt-4 pb-1.5 pelago-surface-card">
+      <h2 className="pb-1 text-[15px] font-semibold text-foreground">{title}</h2>
+      <div className="divide-y divide-border/70">{children}</div>
+    </section>
+  )
+}
+
 export function ZtcSharedDefaultsTab({
-  folder,
   defaults,
-  sharedSkills,
+  bots,
   target,
   offline = false,
-  frameless = false,
-  hideInheritanceToggles = false,
-  onUpdated,
-  onSkillsChanged
+  onUpdated
 }: {
-  folder: string
   defaults: ZtcSharedBotDefaults
-  sharedSkills: readonly ZtcSharedSkillSummary[]
+  bots?: readonly Bot[]
   target?: ZtcSharedRuntimeTarget
   offline?: boolean
-  frameless?: boolean
-  hideInheritanceToggles?: boolean
   onUpdated: (next: ZtcSharedBotDefaults) => void
-  onSkillsChanged?: () => void | Promise<void>
 }): React.JSX.Element {
   const t = useTranslate()
   const [saving, setSaving] = useState(false)
-  const controlsDisabled = saving || offline
+  const inheritance = useNewEmployeeInheritance({ target, bots, defaults, onUpdated })
+  const controlsDisabled = saving || inheritance.isSaving || offline
   const isLocalHost = !target || target.kind === 'local'
   const repos = useAppStore((s) => s.repos)
   const enabledExternalAgents = useAppStore((s) => s.settings?.pelagoEnabledExternalAgents)
@@ -119,41 +126,11 @@ export function ZtcSharedDefaultsTab({
   }
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col gap-4">
-      <ZtcSharedDefaultsSkillsPool
-        folder={folder}
-        sharedSkills={sharedSkills}
-        isLocalHost={isLocalHost}
-        offline={offline}
-        onSkillsChanged={onSkillsChanged}
-      />
-
-      <section
-        className={
-          frameless
-            ? 'flex flex-col gap-4'
-            : 'divide-y divide-border rounded-xl border border-border bg-card px-4 pelago-surface-card'
-        }
-      >
-        <div
-          className={
-            frameless
-              ? 'space-y-2.5 rounded-xl border border-border bg-card p-4 pelago-surface-card'
-              : 'divide-y divide-border'
-          }
-        >
-          {frameless ? (
-            <h3 className="text-2xs font-semibold tracking-wider text-muted-foreground uppercase">
-              {t('pelago.shared.defaults.coreTitle', 'Agent & Permissions')}
-            </h3>
-          ) : null}
-          <div className="grid grid-cols-1 divide-y divide-border @[72rem]/team-pane:grid-cols-2 @[72rem]/team-pane:gap-x-8 @[72rem]/team-pane:divide-y-0">
+    <div className="flex min-h-0 flex-1 flex-col gap-5">
+      <div className="grid grid-cols-1 items-start gap-5 @[58rem]/team-pane:grid-cols-2">
+        <DefaultsCard title={t('pelago.shared.defaults.startTitle', 'New employees')}>
           <SettingsRow
-            className={
-              frameless
-                ? 'gap-x-8 py-1.5'
-                : 'gap-x-8 @[72rem]/team-pane:border-b @[72rem]/team-pane:border-border'
-            }
+            className="gap-x-6"
             label={t('ztc.shared.defaults.defaultAgent', 'Default engine for new employees')}
             description={t(
               'ztc.shared.defaults.defaultAgentDesc',
@@ -190,13 +167,8 @@ export function ZtcSharedDefaultsTab({
               </Select>
             }
           />
-
           <SettingsRow
-            className={
-              frameless
-                ? 'gap-x-8 py-1.5'
-                : 'gap-x-8 @[72rem]/team-pane:border-b @[72rem]/team-pane:border-border'
-            }
+            className="gap-x-6"
             label={t('ztc.shared.defaults.defaultPermission', 'Default permission mode')}
             description={t(
               'ztc.shared.defaults.defaultPermissionDesc',
@@ -233,34 +205,23 @@ export function ZtcSharedDefaultsTab({
               </Select>
             }
           />
-        </div>
-        </div>
-
-        <div
-          className={
-            frameless
-              ? 'space-y-3 rounded-xl border border-border bg-card p-4 pelago-surface-card'
-              : 'divide-y divide-border'
-          }
-        >
-          {frameless ? (
-            <h3 className="text-2xs font-semibold tracking-wider text-muted-foreground uppercase">
-              {t('pelago.shared.defaults.integrationsTitle', 'Team Context & Integrations')}
-            </h3>
-          ) : null}
-          <div
-            className={
-              frameless
-                ? 'grid grid-cols-1 gap-2.5 @[72rem]/team-pane:grid-cols-2'
-                : 'grid grid-cols-1 divide-y divide-border @[72rem]/team-pane:grid-cols-2 @[72rem]/team-pane:gap-x-8 @[72rem]/team-pane:divide-y-0'
-            }
-          >
+          {inheritance.rows.map((row) => (
+            <SettingsSwitchRow
+              key={row.key}
+              className="gap-x-6"
+              label={row.label}
+              description={t('pelago.shared.defaults.inUse', 'Employees who use it now: {{inUse}}', {
+                inUse: row.inUse
+              })}
+              checked={row.checked}
+              disabled={controlsDisabled}
+              onChange={row.toggle}
+            />
+          ))}
+        </DefaultsCard>
+        <DefaultsCard title={t('pelago.shared.defaults.teamTitle', 'Team and tools')}>
           <SettingsSwitchRow
-            className={
-              frameless
-                ? 'rounded-lg border border-border/70 bg-muted/20 px-3.5 py-2.5 pelago-inset-well'
-                : 'gap-x-8 @[72rem]/team-pane:border-b @[72rem]/team-pane:border-border/70'
-            }
+            className="gap-x-6"
             label={t('ztc.shared.defaults.teamRoster', 'Tell every employee who is on the team')}
             description={t(
               'ztc.shared.defaults.teamRosterDesc',
@@ -270,17 +231,12 @@ export function ZtcSharedDefaultsTab({
             disabled={controlsDisabled}
             onChange={() => void patch({ injectTeamRoster: defaults.injectTeamRoster === false })}
           />
-
           <SettingsSwitchRow
-            className={
-              frameless
-                ? 'rounded-lg border border-border/70 bg-muted/20 px-3.5 py-2.5 pelago-inset-well'
-                : 'gap-x-8 @[72rem]/team-pane:border-b @[72rem]/team-pane:border-border/70'
-            }
-            label={t('ztc.shared.defaults.hostMcp', 'Share Host MCP Servers by default')}
+            className="gap-x-6"
+            label={t('ztc.shared.defaults.hostMcp', 'Use the tools of this computer')}
             description={t(
               'ztc.shared.defaults.hostMcpDesc',
-              'New employees can use every connected tool that is on under Automations → Integrations → Connected Tools. You can turn tools off for a single employee.'
+              'New employees can use every tool service that is on under Models & Tools → Tools. You can turn tools off for a single employee.'
             )}
             checked={defaults.defaultHostMcpEnabled !== false}
             disabled={controlsDisabled}
@@ -288,20 +244,13 @@ export function ZtcSharedDefaultsTab({
               void patch({ defaultHostMcpEnabled: defaults.defaultHostMcpEnabled === false })
             }
           />
-
           <ZtcToolEntranceSwitch
-            frameless={frameless}
             checked={defaults.toolEntranceEnabled === true}
             disabled={controlsDisabled}
             onChange={(toolEntranceEnabled) => void patch({ toolEntranceEnabled })}
           />
-
           <SettingsSwitchRow
-            className={
-              frameless
-                ? 'rounded-lg border border-border/70 bg-muted/20 px-3.5 py-2.5 pelago-inset-well'
-                : 'gap-x-8'
-            }
+            className="gap-x-6"
             label={t('ztc.shared.defaults.googleDefault', 'Share Host Google accounts by default')}
             description={t(
               'ztc.shared.defaults.googleDefaultDesc',
@@ -313,13 +262,8 @@ export function ZtcSharedDefaultsTab({
               void patch({ defaultGoogleEnabled: defaults.defaultGoogleEnabled === false })
             }
           />
-
           <SettingsSwitchRow
-            className={
-              frameless
-                ? 'rounded-lg border border-border/70 bg-muted/20 px-3.5 py-2.5 pelago-inset-well'
-                : 'gap-x-8'
-            }
+            className="gap-x-6"
             label={t(
               'ztc.shared.defaults.linkAllProjects',
               'Auto-link all local projects’ skills on new bots'
@@ -334,77 +278,24 @@ export function ZtcSharedDefaultsTab({
               void patch({ linkAllLocalProjects: defaults.linkAllLocalProjects !== true })
             }
           />
+        </DefaultsCard>
+      </div>
 
-          {!hideInheritanceToggles ? (
-            <>
-              <SettingsSwitchRow
-                className="gap-x-8 @[72rem]/team-pane:border-t @[72rem]/team-pane:border-border/70"
-                label={t(
-                  'ztc.shared.defaults.inheritSoulMemory',
-                  'New employees follow company rules and shared memory'
-                )}
-                description={t(
-                  'ztc.shared.defaults.inheritSoulMemoryDesc',
-                  'New employees automatically follow company rules and read shared memories.'
-                )}
-                checked={
-                  defaults.defaultInheritSharedSoul !== false &&
-                  defaults.defaultInheritSharedMemory !== false
-                }
-                disabled={controlsDisabled}
-                onChange={() => {
-                  const next = !(
-                    defaults.defaultInheritSharedSoul !== false &&
-                    defaults.defaultInheritSharedMemory !== false
-                  )
-                  void patch({
-                    defaultInheritSharedSoul: next,
-                    defaultInheritSharedMemory: next
-                  })
-                }}
-              />
+      <ZtcSharedWebAccessSection
+        defaults={defaults}
+        disabled={controlsDisabled}
+        isLocalHost={isLocalHost}
+        onPatch={patch}
+      />
 
-              <SettingsSwitchRow
-                className="gap-x-8 @[72rem]/team-pane:border-t @[72rem]/team-pane:border-border/70"
-                label={t(
-                  'ztc.shared.defaults.inheritSkills',
-                  'Inherit Shared Global Skills by default'
-                )}
-                description={t(
-                  'ztc.shared.defaults.inheritSkillsDesc',
-                  'New employees automatically use all skills in the company shared folder.'
-                )}
-                checked={defaults.defaultInheritSharedSkills !== false}
-                disabled={controlsDisabled}
-                onChange={() =>
-                  void patch({
-                    defaultInheritSharedSkills: defaults.defaultInheritSharedSkills === false
-                  })
-                }
-              />
-            </>
-          ) : null}
-        </div>
-        </div>
-
-        <ZtcSharedWebAccessSection
-          defaults={defaults}
-          frameless={frameless}
+      {!defaults.linkAllLocalProjects && localRepos.length > 0 ? (
+        <ZtcSharedDefaultsProjectsSection
+          repos={localRepos}
+          selectedProjects={selectedProjects}
           disabled={controlsDisabled}
-          isLocalHost={isLocalHost}
-          onPatch={patch}
+          onToggle={toggleProject}
         />
-
-        {!defaults.linkAllLocalProjects && localRepos.length > 0 ? (
-          <ZtcSharedDefaultsProjectsSection
-            repos={localRepos}
-            selectedProjects={selectedProjects}
-            frameless={frameless}
-            disabled={controlsDisabled}
-            onToggle={toggleProject}
-          />
-        ) : null}
-      </section>
+      ) : null}
     </div>
   )
 }

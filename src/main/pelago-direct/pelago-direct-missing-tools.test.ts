@@ -341,7 +341,7 @@ describe('a tool of this computer while such addresses are switched off', () => 
     const chat = chatOf()
     await chat.turn()
     expect(await chat.ask('bit window')).toMatch(
-      /switch "Allow private \/ LAN network access" is off.* Tell the owner: open Settings, Connected tools/
+      /switch "Allow private \/ LAN network access" is off.* Tell the owner: open Models & Tools, Tools/
     )
     expect(chat.rows.map(({ text }) => text)).toEqual([
       'The bit-window 的地址在本机或内网里，请在设置里打开「允许访问局域网或内网地址」'

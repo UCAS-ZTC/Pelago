@@ -74,8 +74,6 @@ export const PELAGO_SECONDARY_SETTINGS_SECTION_IDS: ReadonlySet<string> = new Se
 
 /** Panes relocated to their canonical top-level Pelago domain (still deep-linkable and indexed in search). */
 const RELOCATED_SETTINGS_SECTION_IDS = new Set([
-  'mcp-servers',
-  'integrations',
   'tasks',
   'linear',
   'automations',
@@ -88,8 +86,6 @@ const RELOCATED_SETTINGS_SECTION_IDS = new Set([
 
 const RELOCATED_FALLBACK_GROUP: Record<string, string> = {
   'setup-guide': 'company-appearance',
-  'mcp-servers': 'connections-remote',
-  integrations: 'connections-remote',
   tasks: 'chat-workspace',
   linear: 'connections-remote',
   automations: 'models-quotas',

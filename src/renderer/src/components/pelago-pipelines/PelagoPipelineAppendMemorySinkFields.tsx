@@ -57,7 +57,7 @@ export function PelagoPipelineAppendMemorySinkFields({
         </SelectTrigger>
         <SelectContent>
           <SelectItem value="shared">
-            {t('pelago.pipelines.sinkScopeShared', 'Everyone (shared brain)')}
+            {t('pelago.pipelines.sinkScopeShared', 'Everyone (shared memory)')}
           </SelectItem>
           <SelectItem value="department">
             {t('pelago.pipelines.sinkScopeDepartment', 'One department')}

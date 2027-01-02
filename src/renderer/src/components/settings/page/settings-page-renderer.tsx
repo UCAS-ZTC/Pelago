@@ -70,15 +70,9 @@ export function renderSettingsPage(
               ? undefined
               : model.activeSectionId === 'general' && model.generalSubPage
                 ? getGeneralSubPageTitle(model.generalSubPage, t)
-                : model.activeSectionId === 'mcp-servers' && model.mcpServerSubPage
-                  ? model.mcpServerSubPage.title
-                  : undefined
+                : undefined
           }
-          onParent={() =>
-            model.activeSectionId === 'mcp-servers'
-              ? model.setMcpServerSubPage(null)
-              : void actions.scrollToSection('general')
-          }
+          onParent={() => void actions.scrollToSection('general')}
           onClose={interactions.closeSettingsPageWithPromptGuard}
           hostPicker={
             !model.isWebClient &&

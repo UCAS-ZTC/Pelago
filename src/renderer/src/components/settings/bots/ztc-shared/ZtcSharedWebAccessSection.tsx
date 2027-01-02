@@ -1,6 +1,5 @@
-// Company-wide controlled web search & webpage reader policy card inside Shared Brain -> Defaults.
+// Company-wide controlled web search & webpage reader policy card under New employee defaults.
 import React, { useMemo, useState } from 'react'
-import { Globe } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { SettingsSwitchRow } from '@/components/settings/form-controls/SettingsFormControls'
@@ -15,7 +14,6 @@ import { ZtcSharedControlledBrowserCard } from './ZtcSharedControlledBrowserCard
 
 type Props = {
   defaults: ZtcSharedBotDefaults
-  frameless?: boolean
   disabled: boolean
   isLocalHost?: boolean
   onPatch: (updates: Partial<ZtcSharedBotDefaults>) => Promise<boolean>
@@ -23,7 +21,6 @@ type Props = {
 
 export function ZtcSharedWebAccessSection({
   defaults,
-  frameless = false,
   disabled,
   isLocalHost = true,
   onPatch
@@ -79,18 +76,11 @@ export function ZtcSharedWebAccessSection({
   return (
     <div
       data-pelago-web-access-section=""
-      className={
-        frameless
-          ? 'space-y-3 rounded-xl border border-border bg-card p-4 pelago-surface-card'
-          : 'space-y-3 py-4'
-      }
+      className="space-y-3 rounded-xl border border-border bg-card px-5 py-4 pelago-surface-card"
     >
-      <div className="flex items-center gap-2">
-        <Globe className="size-3.5 shrink-0 text-primary" aria-hidden />
-        <h3 className="text-2xs font-semibold tracking-wider text-muted-foreground uppercase">
-          {t('pelago.webAccess.sectionTitle', 'Web Search & Reading (Built-in Employees)')}
-        </h3>
-      </div>
+      <h2 className="text-[15px] font-semibold text-foreground">
+        {t('pelago.webAccess.sectionTitle', 'Web Search & Reading (Built-in Employees)')}
+      </h2>
 
       <SettingsSwitchRow
         className="gap-x-8 py-1"

@@ -278,8 +278,7 @@ export function PelagoEmployeeOverviewTab({
             variant="outline"
             onClick={() =>
               onJump((s) => {
-                s.setZtcSharedHubTab('models')
-                s.openZtcDashboardPage('shared')
+                s.openZtcDashboardPage('shared', { sharedTab: 'models' })
               })
             }
           >

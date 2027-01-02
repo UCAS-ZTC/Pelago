@@ -14,16 +14,19 @@ import {
 } from '@/components/settings/mcp-servers/McpServerSignInDialog'
 import { useMcpCopyFromLocal } from '@/components/settings/mcp-servers/use-mcp-copy-from-local'
 import { useStableMcpTarget } from '@/components/settings/mcp-servers/use-mcp-servers'
+import { consumeToolsPageAim, useToolsPageAim } from '@/components/settings/navigation/open-tools-page'
 import { Button } from '@/components/ui/button'
 import { useTranslate } from '@/i18n/use-translate'
 import { ownBotHost } from '@/lib/bot-hosts'
-import { useAppStore } from '@/store'
+import { showPelagoPlace } from '@/pelago-shell/pelago-page-places'
 import type { Bot } from '../../../../shared/bot-types'
 import type { RuntimeClientTarget } from '../../../../shared/remote-runtime/host-catalog/runtime-client-target'
 import type { PelagoCredentialVaultSummary } from '../../../../shared/ztc-bots/pelago-credential-vault-schema'
 import { AddToolDialog } from './AddToolDialog'
 import { FoundTools } from './FoundTools'
 import { KeyRecordDialog } from './KeyRecordDialog'
+import type { OnlineProvider } from './online-service-rows'
+import { OnlineServicesDialog } from './OnlineServicesDialog'
 import { NO_SEARCH, shownRows, type ToolsRow, type ToolsSearch } from './tools-list-rows'
 import { ToolDrawerCompany } from './ToolDrawerCompany'
 import { ToolDrawerLogin, ToolDrawerOnline } from './ToolDrawerOther'
@@ -68,6 +71,29 @@ export function ToolsPage({
   const [editing, setEditing] = useState<PelagoCredentialVaultSummary | null>(null)
   const isDirty = useRef(false)
   const { rows, reload, isOwn, vault, servers, online } = list
+
+  const aim = useToolsPageAim(list.hostId)
+  const [connecting, setConnecting] = useState<OnlineProvider | null>(null)
+  const aimed =
+    aim?.toolId || aim?.online
+      ? rows.find((row) =>
+          row.is === 'online' ? row.service.provider === aim.online : row.is === 'tool' && row.tool.id === aim.toolId
+        )
+      : undefined
+  const isAimReady = aim !== null && (Boolean(aimed) || (!list.isLoading && !online.isChecking))
+  useEffect(() => {
+    if (!aim || !isAimReady) {
+      return
+    }
+    consumeToolsPageAim(aim)
+    if (aimed) {
+      setOpened({ key: aimed.key, isConnectionOpen: false })
+    } else if (aim.online) {
+      setConnecting(aim.online)
+    } else if (aim.add) {
+      setIsAdding(true)
+    }
+  }, [aim, aimed, isAimReady])
 
   const firstSignal = useRef(refreshSignal)
   useEffect(() => {
@@ -125,7 +151,7 @@ export function ToolsPage({
   const hasNoTool = isSure && rows.every(({ is }) => is === 'login')
   const openPermissions = (): void => {
     requestPelagoOrgStandingNavigation()
-    useAppStore.getState().openZtcDashboardPage('shared', { sharedTab: 'approvals' })
+    showPelagoPlace('approvals')
   }
   const drawer = { isBeside, onClose: () => void show(null) }
 
@@ -224,6 +250,19 @@ export function ToolsPage({
         onOpenServer={(id) => void show({ key: `${list.hostId}:tool_server:${id}`, isConnectionOpen: false })}
         onCheckOnline={online.checkCode}
       />
+      {connecting ? (
+        <OnlineServicesDialog
+          choice={{
+            kind: 'online',
+            ...(connecting === 'jira' || connecting === 'linear' || connecting === 'gitea'
+              ? { service: connecting }
+              : {})
+          }}
+          showFirst={connecting}
+          onClose={() => setConnecting(null)}
+          onChecked={online.checkCode}
+        />
+      ) : null}
       {editing?.computer ? (
         <AddCompanyToolDialog
           open

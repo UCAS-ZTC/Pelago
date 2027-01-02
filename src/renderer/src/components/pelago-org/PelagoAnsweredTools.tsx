@@ -7,7 +7,7 @@ import { Button } from '@/components/ui/button'
 import { useTranslate } from '@/i18n/use-translate'
 import { cn } from '@/lib/class-names'
 import { useCompanyToolRows } from '@/lib/company-tool/use-company-tool-rows'
-import { useAppStore } from '@/store'
+import { openToolsPage } from '@/components/settings/navigation/open-tools-page'
 import type { PelagoCompanyToolRow } from '../../../../shared/ztc-bots/pelago-company-tool'
 import {
   PELAGO_COMPANY_TOOL_ACTION,
@@ -146,9 +146,7 @@ function AnsweredToolList({
               type="button"
               size="xs"
               variant="outline"
-              onClick={() =>
-                useAppStore.getState().openZtcDashboardPage('shared', { sharedTab: 'vault' })
-              }
+              onClick={() => openToolsPage({ toolId: row.id })}
             >
               {t('pelago.companyTool.table.open', 'See the table of tools')}
             </Button>

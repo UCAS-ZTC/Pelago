@@ -57,7 +57,7 @@ export function McpEmptyHost({
       <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
         <div className="min-w-0 flex-1 space-y-1">
           <p className="text-sm font-medium text-foreground">
-            {t('settings.mcpServers.empty.title', 'No connected tools on {{host}} yet', {
+            {t('settings.mcpServers.empty.title', 'No tools on {{host}} yet', {
               host: hostName
             })}
           </p>

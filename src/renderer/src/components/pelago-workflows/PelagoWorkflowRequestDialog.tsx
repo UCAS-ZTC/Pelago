@@ -24,6 +24,7 @@ import { Textarea } from '@/components/ui/textarea'
 import { useTranslate } from '@/i18n/use-translate'
 import { runWithFinally } from '@/lib/run-with-finally'
 import { useAppStore } from '@/store/index'
+import { openToolsPage } from '@/components/settings/navigation/open-tools-page'
 import type { Bot } from '../../../../shared/bot-types'
 import type { ExecutionHostId } from '../../../../shared/execution-host/execution-host'
 import { PelagoWorkflowOwnToolChips, useOwnToolsOf } from './PelagoWorkflowOwnToolChips'
@@ -82,7 +83,6 @@ export function PelagoWorkflowRequestDialog({
 }): React.JSX.Element {
   const t = useTranslate()
   const openModal = useAppStore((state) => state.openModal)
-  const openDashboard = useAppStore((state) => state.openZtcDashboardPage)
   const [words, setWords] = useState(() => readWorkflowRequest(hostId))
   /** What the reader had written before an example took its place. */
   const [replaced, setReplaced] = useState<string | null>(null)
@@ -190,7 +190,7 @@ export function PelagoWorkflowRequestDialog({
             onPick={nameTool}
             onAddTools={() => {
               onClose()
-              openDashboard('integrations', { integrationsTab: 'mcp' })
+              openToolsPage()
             }}
           />
         ) : null}

@@ -164,7 +164,7 @@ export function PelagoPlaybookGuideTab({
       ),
       desc: t(
         'ztc.commandCenter.guide.scenarios.sharedBrainDesc',
-        'Adds one rule to the Shared Brain: answer briefly in your language and show key conclusions as bullets or tables. Every employee sees it from the next reply on, and you can edit it at any time.'
+        'Adds one line to the shared memory: answer briefly in your language and show key conclusions as bullets or tables. Every employee sees it from the next reply on, and you can edit it at any time.'
       ),
       action: t('ztc.commandCenter.guide.scenarios.sharedBrainAction', 'Add this rule')
     },

@@ -2279,7 +2279,7 @@
       },
       "empty": {
         "copied": "Copied {{count}} servers from {{host}}",
-        "title": "No MCP servers on {{host}}",
+        "title": "No tools on {{host}} yet",
         "copyFrom": "Copy from {{host}}",
         "copying": "Copying…",
         "copyNote": "Copies addresses and commands from {{host}}. Saved keys and sign-ins aren’t copied.",
@@ -2391,7 +2391,7 @@
       "signInActions": "Sign-in actions",
       "signInAgain": "Sign in again",
       "signOut": "Sign out",
-      "loading": "Reading MCP servers…",
+      "loading": "Loading tools…",
       "remove": {
         "title": "Remove {{name}}?",
         "line": "New sessions on {{host}} won’t have it. Its saved values and sign-in are deleted.",
@@ -2449,8 +2449,8 @@
       },
       "yours": "Yours",
       "fromPlugins": "From plugins",
-      "unsupported": "MCP servers aren’t available on {{host}}.",
-      "title": "MCP servers",
+      "unsupported": "Tool services (MCP) are not available on {{host}}.",
+      "title": "Tool services (MCP)",
       "description": "Servers your agents can use. Changes apply to new sessions.",
       "repo": {
         "on": "On in this repo",
@@ -11190,11 +11190,11 @@
           "7c5d7fdc20": "GitLab",
           "e14063e727": "GitHub",
           "connectProviderTitle": "Connect {{provider}}",
-          "connectCodeHostDescription": "Install and authenticate the CLI under Integrations so Orca can load issues.",
-          "connectionCheckUnavailable": "Orca couldn't check this connection. Try again, or open Integrations for setup details.",
+          "connectCodeHostDescription": "Install and authenticate the CLI under Models & Tools → Tools so Pelago can load issues.",
+          "connectionCheckUnavailable": "Pelago couldn't check this connection. Try again, or open Models & Tools → Tools for setup details.",
           "retryConnection": "Try again",
-          "openIntegrations": "Integrations",
-          "connectInIntegrations": "Open Integrations",
+          "openIntegrations": "Tools",
+          "connectInIntegrations": "Open Tools",
           "connectJiraTitle": "Connect Jira",
           "connectJiraDescription": "Add a Jira Cloud site or self-hosted instance with an API token or PAT.",
           "manageJira": "Manage keys",
@@ -11209,7 +11209,7 @@
           "incompleteBannerBody": "Hide providers you do not use, or expand a card and finish its steps.",
           "providersDescription": "Each card walks through connection (and skill, for Linear) plus whether it appears in Tasks.",
           "integrationsHint": "Credentials for all providers also live under",
-          "integrationsLink": "Integrations",
+          "integrationsLink": "Tools",
           "skillHint": ". After Linear is connected, usage examples stay under Settings → Linear.",
           "incompleteBannerBodyWithLinear": "Hide providers you do not use, or expand a card and finish its steps. For Linear: API access, the agent skill, and Show in Tasks.",
           "30255b39dc": "Task providers"
@@ -13933,7 +13933,7 @@
           "howToUse": "Example prompts",
           "howToUseDescription": "Click a card to copy a prompt. Use these in a Linear-linked worktree after the skill is installed.",
           "manageConnectionHint": "Review connected Linear workspaces and API keys in",
-          "manageConnectionLink": "Integrations"
+          "manageConnectionLink": "Tools"
         },
         "MobileRelayBetaNotice": {
           "notice": "Orca Relay is in beta."
@@ -17439,7 +17439,7 @@
           "showMoreAgents": "Show {{value0}} more agents →"
         },
         "IntegrationsStep": {
-          "277f30eb34": "Linear, GitLab, Bitbucket, Azure DevOps, Gitea, and Jira live in Settings > Integrations.",
+          "277f30eb34": "Linear, GitLab, Bitbucket, Azure DevOps, Gitea, and Jira live in Models & Tools → Tools.",
           "3a3e360289": "More task sources",
           "80e3ce0bc9": "Re-check",
           "04ef416712": "Add Linear access",
@@ -24993,7 +24993,7 @@
       "title": "Default Jira project",
       "description": "Default the Jira issue picker and Tasks list to this project. You can change it for each worktree.",
       "none": "No default project",
-      "connect": "Connect Jira in Integrations to choose a project.",
+      "connect": "Connect Jira in Models & Tools → Tools to choose a project.",
       "keywordJira": "jira",
       "keywordDefaultProject": "default project",
       "keywordIssuePicker": "issue picker"
@@ -25599,12 +25599,12 @@
     "createReviewFailure": {
       "authRequiredCommand": "{{providerName}} is not authenticated. Next step: run {{command}} in this environment.",
       "authRequiredVariable": "{{providerName}} is not authenticated. Next step: set {{variable}} in this environment.",
-      "authRequiredGitea": "Gitea is not authenticated. Next step: set ORCA_GITEA_TOKEN and your Gitea server URL in Settings > Integrations (or ORCA_GITEA_API_BASE_URL) in this environment.",
-      "authRequiredBitbucket": "Bitbucket is not authenticated. Next step: connect Bitbucket in Settings > Integrations, or set ORCA_BITBUCKET_* in this environment.",
+      "authRequiredGitea": "Gitea is not authenticated. Next step: set ORCA_GITEA_TOKEN and your Gitea server URL in Models & Tools → Tools (or ORCA_GITEA_API_BASE_URL) in this environment.",
+      "authRequiredBitbucket": "Bitbucket is not authenticated. Next step: connect Bitbucket in Models & Tools → Tools, or set ORCA_BITBUCKET_* in this environment.",
       "signInHintCommand": "Run {{command}} in this environment",
       "signInHintVariable": "Set {{variable}} in this environment",
-      "signInHintGitea": "Set ORCA_GITEA_TOKEN and your Gitea server URL in Settings > Integrations",
-      "signInHintBitbucket": "Connect Bitbucket in Settings > Integrations",
+      "signInHintGitea": "Set ORCA_GITEA_TOKEN and your Gitea server URL in Models & Tools → Tools",
+      "signInHintBitbucket": "Connect Bitbucket in Models & Tools → Tools",
       "dirty": "commit or discard local changes before creating a {{reviewLabel}}.",
       "detachedHead": "switch to a branch before creating a {{reviewLabel}}.",
       "defaultBranch": "choose a feature branch before creating a {{reviewLabel}}.",

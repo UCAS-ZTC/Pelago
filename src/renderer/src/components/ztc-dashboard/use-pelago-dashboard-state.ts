@@ -8,7 +8,6 @@ import { runWithFinally } from '@/lib/run-with-finally'
 import type { ZtcDashboardSection } from '@/store/slices/ui/ui-slice-contract-core'
 import { findChiefBot } from '../../../../shared/ztc-bots/pelago-org-tree'
 import { ZTC_CARD_SHARED_OWNER_ID } from '../../../../shared/ztc-cards/ztc-card-types'
-import type { McpServerSubPage } from '../settings/mcp-servers/mcp-server-sub-page'
 import { usePelagoOrgState } from '../pelago-org/pelago-org-client'
 import { useZtcEventsData } from '../ztc-events/ztc-events-client'
 import { LEGACY_DEMO_CARD_ID } from './PelagoCardsSection'
@@ -22,7 +21,6 @@ import {
   readDashboardFilters,
   writeDashboardFilters
 } from './pelago-dashboard-session-storage'
-import { showConnectedToolRequest } from '../settings/navigation/open-connected-tools-page'
 import { showHomeCardsRequest } from './pelago-home-requests'
 import { usePelagoHostSelection } from './use-pelago-host-selection'
 import { removeZtcCard, useZtcCards } from './ztc-cards-client'
@@ -49,7 +47,6 @@ export function usePelagoDashboardState(section: ZtcDashboardSection) {
   const isTeam = section === 'org' || section === 'shared' || section === 'guide'
   const isPipelines = section === 'pipelines'
   const isEvents = section === 'events'
-  const isIntegrations = section === 'integrations'
 
   const bots = useMemo(
     () => allBots.filter((bot) => bot.hostId === activeHost.hostId),
@@ -79,7 +76,6 @@ export function usePelagoDashboardState(section: ZtcDashboardSection) {
   const [activeDrillDown, setActiveDrillDown] = useState<ActiveDrillDown | null>(null)
   const [removingDemoHostIds, setRemovingDemoHostIds] = useState<readonly string[]>([])
   const [inboxRefreshSeq, setInboxRefreshSeq] = useState(0)
-  const [mcpSubPage, setMcpSubPage] = useState<McpServerSubPage | null>(null)
   const [prevHostId, setPrevHostId] = useState(activeHost.hostId)
 
   const resetCardFilters = () => {
@@ -95,10 +91,6 @@ export function usePelagoDashboardState(section: ZtcDashboardSection) {
     setSearch(nextFilters.search)
     setShowOverview(nextFilters.showOverview)
     setActiveDrillDown(null)
-    // A tool asked for on the new computer stays; one of the old computer goes.
-    const { target } = activeHost
-    const environmentId = target.kind === 'environment' ? target.environmentId : null
-    setMcpSubPage((page) => (page?.host === environmentId ? page : null))
   }
 
   useEffect(() => {
@@ -106,21 +98,6 @@ export function usePelagoDashboardState(section: ZtcDashboardSection) {
   }, [activeHost.hostId, ownerFilter, search, showOverview, tagFilter])
 
   useEffect(() => showHomeCardsRequest.listen(() => setShowOverview(false)), [])
-  useEffect(
-    () =>
-      showConnectedToolRequest.listen(({ serverId, environmentId }) =>
-        setMcpSubPage(
-          serverId
-            ? {
-                id: serverId,
-                title: t('settings.mcpServers.serverFallbackTitle', 'MCP server'),
-                host: environmentId
-              }
-            : null
-        )
-      ),
-    [t]
-  )
 
   const botNameById = useMemo(() => new Map(bots.map((bot) => [bot.id, bot.name])), [bots])
   const chiefBot = useMemo(
@@ -223,7 +200,6 @@ export function usePelagoDashboardState(section: ZtcDashboardSection) {
     isTeam,
     isPipelines,
     isEvents,
-    isIntegrations,
     bots,
     botNameById,
     chiefBot,
@@ -249,9 +225,6 @@ export function usePelagoDashboardState(section: ZtcDashboardSection) {
     activeDrillDown,
     liveDrillDown,
     setActiveDrillDown,
-    mcpSubPage,
-    activeMcpSubPage: isIntegrations ? mcpSubPage : null,
-    setMcpSubPage,
     inboxRefreshSeq,
     removingDemo,
     handleSelectHost,

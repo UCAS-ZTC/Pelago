@@ -3,12 +3,10 @@ import { useTranslate } from '@/i18n/use-translate'
 import { SettingsSwitchRow } from '@/components/settings/form-controls/SettingsFormControls'
 
 export function ZtcToolEntranceSwitch({
-  frameless,
   checked,
   disabled,
   onChange
 }: {
-  frameless: boolean | undefined
   checked: boolean
   disabled: boolean
   onChange: (checked: boolean) => void
@@ -16,11 +14,7 @@ export function ZtcToolEntranceSwitch({
   const t = useTranslate()
   return (
     <SettingsSwitchRow
-      className={
-        frameless
-          ? 'rounded-lg border border-border/70 bg-muted/20 px-3.5 py-2.5 pelago-inset-well'
-          : 'gap-x-8'
-      }
+      className="gap-x-6"
       label={t(
         'ztc.shared.defaults.toolEntrance',
         "Codex and Antigravity employees use Pelago's tools directly"

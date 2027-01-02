@@ -4,6 +4,7 @@ import type { Translate } from '@/i18n/use-translate'
 import type { Bot } from '../../../../shared/bot-types'
 import { FAILURE_TRIAGE_RULE_ID } from '../../../../shared/ztc-events/pelago-failure-triage'
 import type { ZtcDashboardSection } from '@/store/slices/ui/ui-slice-contract-core'
+import { showPelagoPlace } from '@/pelago-shell/pelago-page-places'
 import { addZtcSharedMemory } from '../settings/bots/ztc-shared/ztc-shared-bot-client'
 import {
   buildLocalWebhookCurlSnippet,
@@ -163,10 +164,10 @@ export async function executePelagoPlaybook(
     toast.success(
       t(
         'ztc.commandCenter.guide.scenarios.sharedBrainDone',
-        'The rule is in the Shared Brain. You can edit it there at any time.'
+        'It is in the shared memory. You can edit it there at any time.'
       )
     )
-    onNavigateSection('shared')
+    showPelagoPlace('memory')
     return true
   }
 

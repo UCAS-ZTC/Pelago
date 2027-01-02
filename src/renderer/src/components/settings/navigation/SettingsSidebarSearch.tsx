@@ -13,10 +13,8 @@ import {
   getSettingsSearchTitleMatchRanges,
   type SettingsSearchResult
 } from './settings-search-results'
-import {
-  PelagoSettingsSearchDomainJumps,
-  type PelagoDomainJumpEntry
-} from './PelagoSettingsDomainJumps'
+import type { PelagoDomainJumpEntry } from './pelago-settings-domain-jumps'
+import { PelagoSettingsSearchDomainJumps } from './PelagoSettingsDomainJumps'
 import { getPelagoGroupIdForSection } from './pelago-settings-groups'
 
 type SettingsSearchFieldProps = {

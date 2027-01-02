@@ -209,7 +209,7 @@ export function PelagoPipelineAgentStepFields({
                   )
                 : t(
                     'pelago.pipelines.personaInheritHint',
-                    'The employee works with its own role, the company rules and its department’s memory.'
+                    'The employee works with its own role, the company policies and its department’s memory.'
                   )}
             </p>
           </div>

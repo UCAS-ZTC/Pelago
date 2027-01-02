@@ -1,3 +1,4 @@
+import type { PelagoPlace } from '@/pelago-shell/pelago-page-places'
 import { gitGraphSupport, openGitGraph } from '@/lib/source-control/graph/git-graph-tab'
 import {
   GitGraph,
@@ -36,6 +37,8 @@ export type CmdJQuickAction = {
   description: string
   icon: LucideIcon
   verbKeywords: string[]
+  /** The page it opens, where it has one with a tab. */
+  place?: PelagoPlace
   /** Query-bound actions must still match the live input when selected. */
   disabled?: boolean
   sourceQuery?: string

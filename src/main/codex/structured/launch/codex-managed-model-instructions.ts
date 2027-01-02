@@ -23,7 +23,7 @@ export function buildCodexManagedModelInstructions(
     `The model you run on is ${modelLabel}. Say so only when someone asks for the model, and never name another one.`,
     '',
     '# Instruction Precedence',
-    'Who you are, what you may do and the company rules come from Pelago in the developer message. Where these base instructions differ from it, the developer message wins.',
+    'Who you are, what you may do and the company policies come from Pelago in the developer message. Where these base instructions differ from it, the developer message wins.',
     '',
     '# Core Working Habits',
     '- See each task through to completion before replying; do not stop halfway when safe local steps remain.',

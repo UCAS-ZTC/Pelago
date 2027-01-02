@@ -3,10 +3,8 @@
 import { cleanup, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it } from 'vitest'
 import { translate } from '@/i18n/i18n'
-import {
-  getMatchingPelagoDomainJumps,
-  PelagoSettingsSidebarDomainFooter
-} from './PelagoSettingsDomainJumps'
+import { getMatchingPelagoDomainJumps } from './pelago-settings-domain-jumps'
+import { PelagoSettingsSidebarDomainFooter } from './PelagoSettingsDomainJumps'
 
 afterEach(() => {
   cleanup()
@@ -43,15 +41,13 @@ describe('getMatchingPelagoDomainJumps cloud quarantine', () => {
   })
 })
 
-describe('PelagoSettingsSidebarDomainFooter copy', () => {
-  it('uses standalone copy without mentioning Plugins when cloudCompatEnabled is false', () => {
-    render(<PelagoSettingsSidebarDomainFooter cloudCompatEnabled={false} />)
-    expect(screen.getByText('Bots, MCP & Skills moved to workspaces')).toBeTruthy()
-    expect(screen.queryByText(/Plugins/i)).toBeNull()
-  })
-
-  it('includes Plugins in footer copy when cloudCompatEnabled is true', () => {
-    render(<PelagoSettingsSidebarDomainFooter cloudCompatEnabled={true} />)
-    expect(screen.getByText('Bots, MCP, Skills & Plugins moved to workspaces')).toBeTruthy()
+describe('the foot of the sidebar', () => {
+  it('leads to people, to models and tools, and to the disk space', () => {
+    render(<PelagoSettingsSidebarDomainFooter />)
+    expect(screen.getAllByRole('button').map((button) => button.textContent)).toEqual([
+      'Organization',
+      'Models & Tools',
+      'Disk Space'
+    ])
   })
 })

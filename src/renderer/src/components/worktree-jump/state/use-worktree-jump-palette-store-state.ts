@@ -201,7 +201,7 @@ export function useWorktreeJumpPaletteStoreState({
   const openNewTerminalTabInActiveWorkspace = useAppStore(
     (state) => state.openNewTerminalTabInActiveWorkspace
   )
-  const rawSettingsSections = useSettingsNavigationMetadata(undefined, resultsReady)
+  const rawSettingsSections = useSettingsNavigationMetadata(resultsReady)
   const cloudCompatEnabled = settings?.pelagoCloudCompatEnabled === true
   const settingsSections = useMemo(
     () => filterCloudCompatSettingsSections(rawSettingsSections, cloudCompatEnabled),

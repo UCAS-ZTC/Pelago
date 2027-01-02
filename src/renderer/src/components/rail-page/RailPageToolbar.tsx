@@ -220,7 +220,7 @@ export type RailPageNavItem = {
   itemProps?: Record<`data-${string}`, string>
 }
 
-/** Page locations with history (Automations / Runs): buttons with aria-current, no roving (D1 B2). */
+/** The tabs of a page, as places with history: buttons with aria-current, no roving (D1 B2). */
 export function RailPageNav({
   label,
   items
@@ -230,7 +230,7 @@ export function RailPageNav({
 }): React.JSX.Element {
   const showCounts = items.length > 0 && items.every((item) => typeof item.count === 'number')
   return (
-    <nav aria-label={label} className="flex h-full shrink-0 items-stretch gap-4.5">
+    <nav aria-label={label} className="flex h-full w-max shrink-0 items-stretch gap-7">
       {items.map((item) => (
         <button
           key={item.key}
@@ -240,7 +240,8 @@ export function RailPageNav({
           className={cn(
             toggleVariants({ variant: 'default', size: 'sm' }),
             'w-auto min-w-0 shrink-0',
-            RAIL_UNDERLINE_ITEM_CLASS
+            RAIL_UNDERLINE_ITEM_CLASS,
+            'text-[15px] font-normal after:bottom-0 aria-[current=page]:font-semibold aria-[current=page]:text-primary aria-[current=page]:after:bg-primary'
           )}
           {...item.itemProps}
         >

@@ -258,7 +258,7 @@ export function PelagoPipelineEvalDialog({
           <DialogDescription>
             {t(
               'pelago.pipelines.evalDesc',
-              'Repeats 1 to 5 past runs with a cheaper model or the Ollama on this computer, then compares quality and cost. It does not update Home cards or the Shared Brain and sends no messages.'
+              'Repeats 1 to 5 past runs with a cheaper model or the Ollama on this computer, then compares quality and cost. It does not update Home cards or the shared memory and sends no messages.'
             )}
           </DialogDescription>
         </DialogHeader>
@@ -270,7 +270,7 @@ export function PelagoPipelineEvalDialog({
               <span>
                 {t(
                   'pelago.pipelines.evalSandboxGuarantee',
-                  'Sandbox isolated: Live Cards, Shared Brain, Verified Artifact writes, FinOps ledger, and IM alerts are disabled with zero production side effects.'
+                  'Sandbox isolated: Live Cards, shared memory, Verified Artifact writes, FinOps ledger, and IM alerts are disabled with zero production side effects.'
                 )}
               </span>
             </div>

@@ -35,7 +35,7 @@ import { showMcpServerChangeToast } from '../../mcp-servers/mcp-server-change-to
 import { useSettingsHostLabel } from '../../host-scope/use-host-setting'
 import { useRepoMcpConfigs } from './use-repo-mcp-configs'
 import { McpConfigFileRow } from './McpConfigFileRow'
-import { openMcpServersSettings } from '../../navigation/open-mcp-servers-settings'
+import { openToolsPage } from '../../navigation/open-tools-page'
 
 function ServerRow({
   name,
@@ -159,7 +159,7 @@ export function McpRepoServersSection({
 
   return (
     <SettingsGroup
-      title={t('settings.mcpServers.title', 'Connected tools (MCP)')}
+      title={t('settings.mcpServers.title', 'Tool services (MCP)')}
       action={
         <Button variant="ghost" size="xs" disabled={isBusyRefreshing} onClick={handleRefresh}>
           <RefreshCw className={isBusyRefreshing ? 'size-3.5 animate-spin' : 'size-3.5'} />
@@ -195,7 +195,7 @@ export function McpRepoServersSection({
             role="status"
           >
             <Loader2 className="size-3.5 animate-spin" />
-            <span>{t('settings.mcpServers.loading', 'Loading connected tools…')}</span>
+            <span>{t('settings.mcpServers.loading', 'Loading tools…')}</span>
           </div>
         ) : null}
         {servers.map((server) => {
@@ -211,7 +211,7 @@ export function McpRepoServersSection({
               detail={server.detail}
               line={server.plugin ? server.plugin.name : mcpServerLine(server)}
               status={status}
-              onOpen={() => openMcpServersSettings(target, server.id)}
+              onOpen={() => openToolsPage({ target, toolId: server.id })}
               control={
                 <span className="flex shrink-0 items-center gap-2">
                   {needsSignIn ? (
@@ -327,7 +327,7 @@ export function McpRepoServersSection({
           onOpenChange={setAdding}
           onSignIn={setSigningIn}
           workspaces={{ later: false, on: [repo.id], off: [] }}
-          onManage={(server) => openMcpServersSettings(target, server.id)}
+          onManage={(server) => openToolsPage({ target, toolId: server.id })}
         />
       ) : null}
       <McpServerSignInDialog

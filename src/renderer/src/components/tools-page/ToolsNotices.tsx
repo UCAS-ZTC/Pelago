@@ -42,7 +42,7 @@ export function ToolsNotices({
   } else if (!isOwn && support.status === 'unsupported') {
     notices.push({
       key: 'host',
-      words: t('settings.mcpServers.unsupported', 'Connected tools (MCP) are not available on {{host}}.', {
+      words: t('settings.mcpServers.unsupported', 'Tool services (MCP) are not available on {{host}}.', {
         host: hostName
       })
     })

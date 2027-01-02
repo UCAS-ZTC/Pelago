@@ -218,7 +218,7 @@ export function ZtcLocalWebhookCard({
             <p className="max-w-[68ch] text-2xs leading-relaxed text-muted-foreground">
               {t(
                 'ztc.events.webhook.desc',
-                'When on, scripts and programs on your computer can send results to Pelago and start the rules above. Only this computer can send, and nothing goes through a cloud.'
+                'When on, scripts and programs on your computer can send results to Pelago and start event rules. Only this computer can send, and nothing goes through a cloud.'
               )}
             </p>
           </div>

@@ -155,7 +155,7 @@ export function ToolsTableRow({
       </Cell>
       <Cell label={t('pelago.tools.column.approval', 'Approval')}>
         {row.is === 'online' ? (
-          <span className="truncate">{t('pelago.tools.approval.byRules', 'By company rules')}</span>
+          <span className="truncate">{t('pelago.tools.approval.byRules', 'By approval rules')}</span>
         ) : company && !company.isElsewhere ? (
           <span className="truncate">
             {company.tool.asksFirst

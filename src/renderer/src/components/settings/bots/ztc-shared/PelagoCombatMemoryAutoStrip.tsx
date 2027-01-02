@@ -22,7 +22,7 @@ export function PelagoCombatMemoryAutoStrip({
   const runnerDisplay = memStatus?.lastRunnerLabel
     ? memStatus.lastRunnerLabel === '__company_charter__' ||
       memStatus.lastRunnerLabel === 'Company Charter'
-      ? t('pelago.shared.memory.companyCharterRunner', 'Company rules')
+      ? t('pelago.shared.memory.companyCharterRunner', 'Company policies')
       : memStatus.lastRunnerLabel
     : ''
 

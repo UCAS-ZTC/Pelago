@@ -1,5 +1,5 @@
 // "New automation": first when it should run, then the form that fits.
-import { CalendarClock, Newspaper, Plus, Workflow, Zap, type LucideIcon } from 'lucide-react'
+import { CalendarClock, Compass, Newspaper, Plus, Workflow, Zap, type LucideIcon } from 'lucide-react'
 import { RailPagePrimaryButton } from '@/components/rail-page/RailPageHeader'
 import {
   DropdownMenu,
@@ -9,6 +9,7 @@ import {
   DropdownMenuTrigger
 } from '@/components/ui/dropdown-menu'
 import { useTranslate } from '@/i18n/use-translate'
+import { showPelagoPlace } from '@/pelago-shell/pelago-page-places'
 import { openEventRule, openWorkflow } from './automatic-work-requests'
 
 type Choice = { id: string; icon: LucideIcon; label: string; hint: string; onSelect: () => void; disabled?: boolean }
@@ -60,6 +61,13 @@ export function AutomationsCreateMenu({
       label: t('pelago.automatic.newBriefing', 'A daily or weekly briefing'),
       hint: t('pelago.automatic.newBriefingHint', 'What your employees did, on Home or in your chat app'),
       onSelect: onOpenBriefings
+    },
+    {
+      id: 'playbooks',
+      icon: Compass,
+      label: t('pelago.nav.playbooks', 'Playbooks'),
+      hint: t('pelago.automatic.playbooksHint', 'Ready-made ways of working to start from'),
+      onSelect: () => showPelagoPlace('playbooks')
     }
   ]
   return (

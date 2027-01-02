@@ -58,13 +58,13 @@ export function PelagoCompanySidebarPinnedNav({
                   tabIndex={tabStopId === item.id ? 0 : -1}
                   onClick={item.onClick}
                   className={cn(
-                    'flex h-8 w-full items-center gap-2.5 rounded-lg px-2.5 text-left text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring',
+                    'flex h-9 w-full items-center gap-3 rounded-lg px-2.5 text-left text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring',
                     item.active
-                      ? 'bg-sidebar-accent text-sidebar-accent-foreground shadow-2xs ring-1 ring-border/75'
-                      : 'text-sidebar-foreground/85 hover:bg-sidebar-accent/60 hover:text-sidebar-foreground'
+                      ? 'bg-sidebar-accent font-semibold text-sidebar-accent-foreground ring-1 ring-border/75'
+                      : 'text-sidebar-foreground/90 hover:bg-sidebar-accent/60 hover:text-sidebar-foreground'
                   )}
                 >
-                  <Icon className="size-3.5 shrink-0 opacity-85" aria-hidden />
+                  <Icon className="size-4 shrink-0 opacity-85" aria-hidden />
                   <span className="min-w-0 flex-1 truncate">{item.label}</span>
                   <SidebarShortcutKbd index={badgeIndexById?.get(`nav:${item.id}`)} />
                   {item.badge ? (

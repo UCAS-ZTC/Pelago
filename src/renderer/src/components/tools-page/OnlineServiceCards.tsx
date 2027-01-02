@@ -1,18 +1,19 @@
+// The cards of all online services, where one is connected or looked after.
 import {
   AzureDevOpsIntegrationCard,
   GiteaIntegrationCard
-} from '../../integrations/source-control/token-source-control-integration-cards'
-import { BitbucketIntegrationCard } from '../../integrations/source-control/bitbucket-integration-card'
+} from '../integrations/source-control/token-source-control-integration-cards'
+import { BitbucketIntegrationCard } from '../integrations/source-control/bitbucket-integration-card'
 import {
   GitHubIntegrationCard,
   GitLabIntegrationCard
-} from '../../integrations/source-control/cli-source-control-integration-cards'
-import { JiraIntegrationCard } from '../../integrations/task-trackers/jira-integration-card'
-import { LinearIntegrationCard } from '../../integrations/task-trackers/linear-integration-card'
-import { IntegrationCardPresentationProvider } from '../../integrations/presentation/integration-card-presentation'
-import { useIntegrationProviderStatusRefresh } from '../../../runtime/hosts/observations/use-integration-provider-status-refresh'
-import { SettingsGroup } from '../section-layout/SettingsGroup'
-import { INTEGRATION_SETTING_TARGET_IDS } from './integrations-search'
+} from '../integrations/source-control/cli-source-control-integration-cards'
+import { JiraIntegrationCard } from '../integrations/task-trackers/jira-integration-card'
+import { LinearIntegrationCard } from '../integrations/task-trackers/linear-integration-card'
+import { IntegrationCardPresentationProvider } from '../integrations/presentation/integration-card-presentation'
+import { useIntegrationProviderStatusRefresh } from '@/runtime/hosts/observations/use-integration-provider-status-refresh'
+import { SettingsGroup } from '@/components/settings/section-layout/SettingsGroup'
+import { ONLINE_SERVICE_ANCHORS } from './online-services-search'
 import { useTranslate } from '@/i18n/use-translate'
 
 // Flat presentation turns each provider into one row: -mx-4 cancels its inset, and inner rules are dropped so only rows divide.
@@ -31,7 +32,7 @@ function ProviderRow({
   )
 }
 
-export function IntegrationsPane(): React.JSX.Element {
+export function OnlineServiceCards(): React.JSX.Element {
   const t = useTranslate()
   useIntegrationProviderStatusRefresh()
 
@@ -45,19 +46,19 @@ export function IntegrationsPane(): React.JSX.Element {
             'Connect code hosting services (like GitHub or GitLab) so employees can read pull requests, checks, and review status.'
           )}
         >
-          <ProviderRow id={INTEGRATION_SETTING_TARGET_IDS.github}>
+          <ProviderRow id={ONLINE_SERVICE_ANCHORS.github}>
             <GitHubIntegrationCard />
           </ProviderRow>
-          <ProviderRow id={INTEGRATION_SETTING_TARGET_IDS.gitlab}>
+          <ProviderRow id={ONLINE_SERVICE_ANCHORS.gitlab}>
             <GitLabIntegrationCard />
           </ProviderRow>
-          <ProviderRow id={INTEGRATION_SETTING_TARGET_IDS.bitbucket}>
+          <ProviderRow id={ONLINE_SERVICE_ANCHORS.bitbucket}>
             <BitbucketIntegrationCard />
           </ProviderRow>
-          <ProviderRow id={INTEGRATION_SETTING_TARGET_IDS.azuredevops}>
+          <ProviderRow id={ONLINE_SERVICE_ANCHORS.azureDevOps}>
             <AzureDevOpsIntegrationCard />
           </ProviderRow>
-          <ProviderRow id={INTEGRATION_SETTING_TARGET_IDS.gitea}>
+          <ProviderRow id={ONLINE_SERVICE_ANCHORS.gitea}>
             <GiteaIntegrationCard />
           </ProviderRow>
         </SettingsGroup>

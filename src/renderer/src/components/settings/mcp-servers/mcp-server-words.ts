@@ -70,7 +70,7 @@ export function localizeMcpProblemDetail(
   if (UNREADABLE_LOGIN_DETAIL_RE.test(formatted)) {
     return t(
       'pelago.mcp.unreadableLoginDetail',
-      'Pelago can’t open this tool’s saved sign-in or key on this computer. Sign in again, or enter its key again, in Connected Tools.'
+      'Pelago can’t open this tool’s saved sign-in or key on this computer. Sign in again, or enter its key again, in Models & Tools → Tools.'
     )
   }
   return formatted

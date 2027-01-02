@@ -15,6 +15,7 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { useTranslate } from '@/i18n/use-translate'
 import { getAgentLabel } from '@/lib/agent-catalog/agent-catalog'
+import { botGroupRoomLabel } from '@/lib/bot-group-room-label'
 import { cn } from '@/lib/class-names'
 import { useAppStore } from '@/store/index'
 import type { Bot } from '../../../shared/bot-types'
@@ -27,11 +28,10 @@ import { PelagoIdeCommandCenter } from './PelagoIdeCommandCenter'
 import { PelagoIdeWorkspaceSwitcher } from './PelagoIdeWorkspaceSwitcher'
 import { PelagoSidebarQuotaCard } from './PelagoSidebarQuotaCard'
 import { PelagoTopBarSearchAndReleaseControls } from './PelagoTopBarSearchAndReleaseControls'
-import { PelagoTopBarSubNav } from './PelagoTopBarSubNav'
 import { PelagoTopBarUpdateItem } from './PelagoTopBarUpdateItem'
+import { resolvePelagoTopBarTitle } from './pelago-page-places'
 import { setPelagoProjectsTreeOpen, usePelagoProjectsTreeOpen } from './pelago-shell-preferences'
 import { useActiveIdeWorkspaceLabel, type PelagoTopBarBudget } from './pelago-topbar-context'
-import { buildPelagoTopBarSubNav, resolvePelagoTopBarTitle } from './use-pelago-topbar-tabs'
 
 export function PelagoTopBar({
   layout,
@@ -131,15 +131,16 @@ export function PelagoTopBar({
     activeView,
     ztcSection,
     sharedHubTab,
-    activeBot,
-    activeGroup,
-    activeGroupThreadId,
+    entityName: activeBot
+      ? activeBot.name
+      : activeGroup
+        ? `# ${botGroupRoomLabel(activeGroup, activeGroupThreadId ?? undefined)}`
+        : null,
     activeIdeWorkspaceLabel,
     t
   })
 
-  const subNav = buildPelagoTopBarSubNav({ activeView, ztcSection, sharedHubTab, isWebClient, t })
-  const { showFullWhatsNew, showFullSearch, showWideHost, showEngineeringLabel, updateItemSize, extraRightReserve, showInlineSubNav } = budget
+  const { showFullWhatsNew, showFullSearch, showWideHost, showEngineeringLabel, updateItemSize, extraRightReserve } = budget
 
   const setProjectsTree = (next: boolean) => {
     if (next && !useAppStore.getState().sidebarOpen) {
@@ -170,7 +171,6 @@ export function PelagoTopBar({
       <header
         data-pelago-topbar=""
         data-pelago-topbar-right-extra={extraRightReserve}
-        data-pelago-topbar-subnav-inline={showInlineSubNav ? '1' : undefined}
         data-pelago-mac-inset={needsMacInset ? '' : undefined}
         data-pelago-mac-rail-inset={needsMacRailInset ? '' : undefined}
         className={cn(
@@ -231,10 +231,7 @@ export function PelagoTopBar({
               <PelagoIdeWorkspaceSwitcher activeWorktreeId={activeWorktreeId} label={pageTitle} />
             ) : (
               <h1
-                className={cn(
-                  'truncate text-sm font-semibold tracking-tight text-sidebar-foreground',
-                  showInlineSubNav && 'max-w-[clamp(10rem,18vw,22rem)] shrink-0'
-                )}
+                className="truncate text-sm font-semibold tracking-tight text-sidebar-foreground"
               >
                 {pageTitle}
               </h1>
@@ -274,8 +271,6 @@ export function PelagoTopBar({
               data-pelago-topbar-start-slot=""
               className="flex min-w-0 items-center gap-1.5 empty:hidden"
             />
-
-            {showInlineSubNav ? <PelagoTopBarSubNav ariaLabel={subNav.ariaLabel} tabs={subNav.tabs} variant="inline" /> : null}
           </div>
 
           {isEngineeringMode && isCodeProjectView ? (
@@ -379,15 +374,6 @@ export function PelagoTopBar({
           />
         ) : null}
       </header>
-
-      {!showInlineSubNav ? (
-        <PelagoTopBarSubNav
-          ariaLabel={subNav.ariaLabel}
-          tabs={subNav.tabs}
-          variant="stacked"
-          isEngineeringMode={isEngineeringMode}
-        />
-      ) : null}
     </div>
   )
 }

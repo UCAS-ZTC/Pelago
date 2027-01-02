@@ -52,8 +52,8 @@ export function PelagoNewBotInheritanceBanner({
     const mcpCount = mcpList?.servers.length ?? 0
     parts.push(
       mcpCount > 0
-        ? t('ztc.shared.newBotBanner.hostMcp', '{{count}} connected tools', { count: mcpCount })
-        : t('ztc.shared.newBotBanner.hostMcpAny', 'Connected tools on this computer')
+        ? t('ztc.shared.newBotBanner.hostMcp', '{{count}} tools', { count: mcpCount })
+        : t('ztc.shared.newBotBanner.hostMcpAny', 'Tools on this computer')
     )
   }
   if (

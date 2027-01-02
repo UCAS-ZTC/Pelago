@@ -34,12 +34,12 @@ export const LazyZtcEventsPanel = lazyWithPreload(
   { reloadKey: 'pelago-dashboard-events' }
 )
 
-export const LazyPelagoHubIntegrationsPanel = lazyWithPreload(
+export const LazyPelagoImBridgePanel = lazyWithPreload(
   () =>
-    import('./PelagoHubIntegrationsPanel').then((module) => ({
-      default: module.PelagoHubIntegrationsPanel
+    import('../pelago-im-bridge/PelagoImBridgePanel').then((module) => ({
+      default: module.PelagoImBridgePanel
     })),
-  { reloadKey: 'pelago-dashboard-integrations' }
+  { reloadKey: 'pelago-dashboard-chat-apps' }
 )
 
 export const LazyZtcSharedBotHubCard = lazyWithPreload(
@@ -50,10 +50,10 @@ export const LazyZtcSharedBotHubCard = lazyWithPreload(
   { reloadKey: 'pelago-dashboard-shared' }
 )
 
-export const LazyPelagoDepartmentMemoriesHubSection = lazyWithPreload(
+export const LazyPelagoDepartmentMemorySection = lazyWithPreload(
   () =>
-    import('../pelago-org/PelagoDepartmentMemoriesHubSection').then((module) => ({
-      default: module.PelagoDepartmentMemoriesHubSection
+    import('../pelago-org/PelagoDepartmentMemorySection').then((module) => ({
+      default: module.PelagoDepartmentMemorySection
     })),
   { reloadKey: 'pelago-dashboard-dept-memories' }
 )
@@ -111,9 +111,6 @@ export function preloadDashboardSection(section: ZtcDashboardSection): void {
       return
     case 'events':
       LazyZtcEventsPanel.preload()
-      return
-    case 'integrations':
-      LazyPelagoHubIntegrationsPanel.preload()
       return
     case 'shared':
       LazyZtcSharedBotHubCard.preload()

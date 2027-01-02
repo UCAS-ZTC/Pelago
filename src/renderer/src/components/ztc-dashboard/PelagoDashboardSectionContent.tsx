@@ -1,7 +1,6 @@
 // Active section router for ZtcDashboardPage pairing lazy-loaded panels with section-level error boundaries.
 import type {
   ZtcDashboardSection,
-  ZtcIntegrationsSubTab,
   ZtcSharedHubTab
 } from '@/store/slices/ui/ui-slice-contract-core'
 import type {
@@ -11,9 +10,9 @@ import type {
 import { DashboardSectionBoundary } from './PelagoDashboardErrorFallbacks'
 import {
   LazyPelagoApprovalRulesPage,
-  LazyPelagoDepartmentMemoriesHubSection,
+  LazyPelagoDepartmentMemorySection,
   LazyPelagoHomeBentoView,
-  LazyPelagoHubIntegrationsPanel,
+  LazyPelagoImBridgePanel,
   LazyPelagoOrgPanel,
   LazyPelagoPipelinesPanel,
   LazyPelagoPlaybookGuideTab,
@@ -28,7 +27,6 @@ type DashboardState = ReturnType<typeof usePelagoDashboardState>
 export function PelagoDashboardSectionContent({
   section,
   sharedHubTab,
-  integrationsSubTab,
   isTopBarMounted,
   state,
   homePipelines,
@@ -42,7 +40,6 @@ export function PelagoDashboardSectionContent({
 }: {
   section: ZtcDashboardSection
   sharedHubTab: ZtcSharedHubTab
-  integrationsSubTab: ZtcIntegrationsSubTab
   isTopBarMounted: boolean
   state: DashboardState
   homePipelines: readonly PelagoPipelineDefinition[]
@@ -55,21 +52,18 @@ export function PelagoDashboardSectionContent({
   onRefreshHomePipelines: () => Promise<void>
 }): React.JSX.Element {
   const {
-    hosts,
     activeHost,
     activeTarget,
     hostOffline,
     isHome,
     isPipelines,
     isEvents,
-    isIntegrations,
     bots,
     cards,
     filteredCards,
     loading,
     eventsData,
-    org,
-    setMcpSubPage
+    org
   } = state
 
   if (isHome) {
@@ -185,20 +179,17 @@ export function PelagoDashboardSectionContent({
     )
   }
 
-  if (isIntegrations) {
+  if (section === 'shared' && sharedHubTab === 'chat-apps') {
     return (
       <DashboardSectionBoundary
-        boundaryId="pelago.dashboard.integrations"
-        resetKey={`${activeHost.hostId}:integrations:${integrationsSubTab}`}
+        boundaryId="pelago.dashboard.chat-apps"
+        resetKey={`${activeHost.hostId}:chat-apps`}
       >
-        <LazyPelagoHubIntegrationsPanel
+        <LazyPelagoImBridgePanel
           key={activeHost.hostId}
           hostId={activeHost.hostId}
           target={activeTarget}
-          hasMultipleHosts={hosts.length > 1}
           offline={hostOffline}
-          mcpSubPage={state.activeMcpSubPage}
-          onMcpSubPage={setMcpSubPage}
         />
       </DashboardSectionBoundary>
     )
@@ -217,26 +208,24 @@ export function PelagoDashboardSectionContent({
           target={activeTarget}
           activeTab={sharedHubTab}
           onTabChange={onSetSharedHubTab}
-          frameless={isTopBarMounted}
+          inTopBar={isTopBarMounted}
           offline={hostOffline}
-          departmentMemoriesSlot={
+          departments={org.state?.departments}
+          renderDepartmentMemory={(scope) => (
             <DashboardSectionBoundary
               boundaryId="pelago.dashboard.dept-memories"
               resetKey={`${activeHost.hostId}:dept-memories`}
               compact
             >
-              <LazyPelagoDepartmentMemoriesHubSection
+              <LazyPelagoDepartmentMemorySection
                 hostId={activeHost.hostId}
                 target={activeTarget}
                 departments={org.state?.departments ?? []}
-                loading={org.loading}
-                error={org.error}
                 offline={hostOffline}
-                frame="card"
-                onOpenOrg={() => onSetSection('org')}
+                {...scope}
               />
             </DashboardSectionBoundary>
-          }
+          )}
           renderApprovalRules={(refreshSignal) => (
             <DashboardSectionBoundary
               boundaryId="pelago.dashboard.approval-rules"

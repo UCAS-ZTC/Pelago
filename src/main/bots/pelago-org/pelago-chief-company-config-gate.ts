@@ -59,7 +59,7 @@ export function evaluateSharedHubCompanyConfig(ctx: CompanyConfigEvalContext): P
   const allowedByGrant = hasDelegationGrant(delegation, 'manage_shared_hub')
   if ((!allowedByRole && !allowedByGrant) || (input.request.chiefOnly && auth.role !== 'chief')) {
     return deny(
-      `${bot.name} does not have Shared Hub governance permission. ${CHIEF_ONLY_COMPANY_SETTINGS_HINT}`
+      `${bot.name} may not change the company settings. ${CHIEF_ONLY_COMPANY_SETTINGS_HINT}`
     )
   }
   // Notes for everybody are the chief's daily work, by the clock too; only taking notes away counts as a setting.

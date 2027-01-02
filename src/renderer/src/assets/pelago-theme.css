@@ -1122,7 +1122,6 @@
   :is(
     [data-pelago-status-bar='dock'],
     [data-pelago-shell='company-desk'] header[data-pelago-topbar],
-    [data-pelago-shell='company-desk'] [data-pelago-topbar-sub],
     [data-pelago-shell='company-desk'] [data-pelago-company-sidebar]:not([data-pelago-in-drawer])
   ) {
   background-color: color-mix(in srgb, var(--sidebar) 76%, transparent);

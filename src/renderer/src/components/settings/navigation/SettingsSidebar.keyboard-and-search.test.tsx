@@ -138,7 +138,6 @@ describe('SettingsSidebar keyboard focus preservation and Cmd/Ctrl+F search refo
           activeSectionId: 'appearance',
           setActiveSectionId: vi.fn(),
           setGeneralSubPage: vi.fn(),
-          setMcpServerSubPage: vi.fn(),
           setSettingsSearchQuery: vi.fn(),
           settingsHostScope: { target: { kind: 'local' } },
           clearSettingsTarget: vi.fn(),

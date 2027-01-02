@@ -13,7 +13,6 @@ import {
 import { PelagoStatusBarModeSetting } from '@/pelago-shell/PelagoAppearanceShellControls'
 import { getPelagoExperienceModeQuickActions } from '@/components/cmd-j/pelago-experience-mode-quick-actions'
 import { AppRail } from '@/components/app-rail/AppRail'
-import { PelagoDomainSubBar } from '@/components/app-rail/PelagoDomainSubBar'
 import {
   createAppCommandHandlers,
   type AppShortcutState
@@ -304,7 +303,6 @@ describe('W2-A [二.9] Render-time cloud quarantine, descriptions, quota copy, e
     const { rerender } = render(
       <TooltipProvider>
         <AppRail listVisible={false} />
-        <PelagoDomainSubBar />
       </TooltipProvider>
     )
     expect(
@@ -316,7 +314,6 @@ describe('W2-A [二.9] Render-time cloud quarantine, descriptions, quota copy, e
     rerender(
       <TooltipProvider>
         <AppRail listVisible={false} />
-        <PelagoDomainSubBar />
       </TooltipProvider>
     )
     expect(
