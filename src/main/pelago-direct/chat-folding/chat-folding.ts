@@ -15,9 +15,10 @@ import {
   weekListText
 } from './chat-folding-text'
 import { chatLedger, type ChatLedger } from './chat-ledger'
-import { chatMatterFacts, lastingWishes, type ChatMatterFacts } from './chat-matter-facts'
+import { chatMatterFacts, type ChatMatterFacts } from './chat-matter-facts'
 import { chatMatters, type ChatMatter } from './chat-matters'
 import { ownerWords, type ChatTurn } from './chat-turns'
+import { lastingWishes, mannerOf, saidWithoutOrder, savedToNotes } from './chat-wishes'
 
 /** This much of the newest turns stays as it is, and always the last one. */
 const RECENT_TOKENS = 4_000
@@ -117,15 +118,24 @@ function foldText(input: {
   const weeks = listed.filter((matter) => ageOf(matter) > DAY_LIST_DAYS * DAY_MS)
   // An outline that is near says every word itself.
   const wordsFor = new Set(outlines.filter((entry) => nearOutlines.has(entry)).map(({ turn }) => turn))
-  const wishes = all.flatMap(({ matter, folded }) =>
-    folded
-      .filter((turn) => !wordsFor.has(turn))
-      .flatMap((turn) =>
-        lastingWishes(ownerWords(turn.opener) ?? '').map(
-          (wish) => `- ${chatDay(turn.startedAt)}, M${matter.number}: "${safeWords(wish)}"`
-        )
-      )
-  )
+  const gone = all
+    .flatMap(({ matter, folded }) => folded.filter((turn) => !wordsFor.has(turn)).map((turn) => ({ matter, turn })))
+    .toSorted((a, b) => a.turn.number - b.turn.number)
+  const quoted = (words: string, { matter, turn }: (typeof gone)[number]): string =>
+    `- ${chatDay(turn.startedAt)}, M${matter.number}: "${safeWords(words)}"`
+  const wishes = gone.flatMap((entry) => lastingWishes(ownerWords(entry.turn.opener) ?? '').map((wish) => quoted(wish, entry)))
+  const isListed = new Set(listed)
+  // An overview shows its words itself; what the employee wrote into its notes it has in every call.
+  const statements = gone
+    .filter(({ matter, turn }) => isListed.has(matter) && !savedToNotes(turn))
+    .flatMap((entry) => {
+      const words = saidWithoutOrder(entry.turn)
+      return words && lastingWishes(words).length === 0 ? [quoted(words, entry)] : []
+    })
+  const noteOn = ({ turns }: ChatMatter): string => {
+    const manner = mannerOf(turns.filter((turn) => saidWithoutOrder(turn) === null)).filter((words) => lastingWishes(words).length === 0)
+    return manner.length > 0 ? ` (said then: ${manner.map((words) => `"${safeWords(words)}"`).join(' ')})` : ''
+  }
   const entries = [
     ...shown,
     ...outlines.map((entry) =>
@@ -137,11 +147,14 @@ function foldText(input: {
     ...(wishes.length > 0
       ? [`# Wishes that last and corrections, word for word; they still hold unless a later one says otherwise\n${wishes.join('\n')}`]
       : []),
+    ...(statements.length > 0
+      ? [`# Said without asking for work, and not in your notes; keep to it where it still fits\n${statements.join('\n')}`]
+      : []),
     ...(weeks.length > 0
-      ? [`# Long ago, by week: settled matters, titles only; read_file(path="chat:M<number>") opens one\n${weekListText(weeks)}`]
+      ? [`# Long ago, by week: settled matters, titles only; read_file(path="chat:M<number>") opens one\n${weekListText(weeks, noteOn)}`]
       : []),
     ...(days.length > 0
-      ? [`# Before, by day: settled matters, titles only; read_file(path="chat:M<number>") opens one\n${dayListText(days)}`]
+      ? [`# Before, by day: settled matters, titles only; read_file(path="chat:M<number>") opens one\n${dayListText(days, noteOn)}`]
       : []),
     ...(oldAndOpen.length > 0
       ? [

@@ -142,18 +142,3 @@ export function chatMatterFacts(matter: ChatMatter, ledger: ChatLedger): ChatMat
     steps: turns.reduce((sum, { calls }) => sum + calls.length, 0)
   }
 }
-
-// from now on, in future, every time, without exception, never, do not again, remember, always, by default, rule
-const LASTING_RE =
-  /\u4ee5\u540e|\u4ee5\u5f8c|\u4eca\u540e|\u4eca\u5f8c|\u4ece\u73b0\u5728|\u5f9e\u73fe\u5728|\u4ece\u4eca|\u5f9e\u4eca|\u6bcf\u6b21|\u4e00\u5f8b|\u6c38\u8fdc|\u6c38\u9060|\u4e0d\u8981\u518d|\u522b\u518d|\u5225\u518d|\u8bb0\u4f4f|\u8a18\u4f4f|\u603b\u662f|\u7e3d\u662f|\u59cb\u7ec8|\u59cb\u7d42|\u4e0b\u6b21|\u9ed8\u8ba4|\u9810\u8a2d|\u51e1\u662f|\u89c4\u77e9|\u898f\u77e9|\bfrom now on\b|\bin (?:the )?future\b|\balways\b|\bnever\b|\bevery time\b|\bremember\b|\bby default\b|\bwhenever\b|\bnext time\b/i
-// wrong, mixed up, I said, should be, not what I
-const CORRECTION_RE =
-  /\u4e0d\u5bf9|\u4e0d\u5c0d|\u9519\u4e86|\u932f\u4e86|\u641e\u9519|\u641e\u932f|\u6211\u8bf4\u8fc7|\u6211\u8aaa\u904e|\u5e94\u8be5\u662f|\u61c9\u8a72\u662f|\bwrong\b|\bI (?:said|told you)\b|\bnot what I\b/i
-
-/** The sentences that go beyond their matter: wishes that last, and corrections. */
-export function lastingWishes(words: string): string[] {
-  return words
-    .split(/(?<=[\u3002\uff01\uff1f!?])|(?<=\.)\s|\n/)
-    .map((sentence) => sentence.trim())
-    .filter((sentence) => LASTING_RE.test(sentence) || CORRECTION_RE.test(sentence))
-}
