@@ -133,6 +133,8 @@ const ENGINES: readonly (readonly [string, StandInAgent])[] = [
   ['Codex', 'codex']
 ]
 const LONG = { timeout: 90_000 }
+/** The owner decides later than it takes a message to reach the engine. */
+const aMoment = () => new Promise((resolve) => setTimeout(resolve, 500))
 
 // The stand-ins are found with `ps`.
 describe.skipIf(process.platform === 'win32').each(ENGINES)('what the owner adds while %s waits for a yes', (_name, agent) => {
@@ -161,6 +163,7 @@ describe.skipIf(process.platform === 'win32').each(ENGINES)('what the owner adds
     const t = await atWork(agent, '[[wants cups]]')
     await t.sheetOpen()
     expect((await t.add(WORDS)).outcome).toBe('waits')
+    await aMoment()
     t.decide(false)
     await t.isRead(WORDS)
     await t.isHandedIn()
@@ -172,6 +175,7 @@ describe.skipIf(process.platform === 'win32').each(ENGINES)('what the owner adds
     const t = await atWork(agent, '[[wants cups]]')
     await t.sheetOpen()
     expect((await t.add(WORDS)).outcome).toBe('waits')
+    await aMoment()
     cancelExecutionApprovalsForSession(t.task.chat)
     await t.isRead(WORDS)
     expect(await t.waiting()).toEqual([])
@@ -182,6 +186,7 @@ describe.skipIf(process.platform === 'win32').each(ENGINES)('what the owner adds
     const t = await atWork(agent, '[[wants cups]]')
     await t.sheetOpen()
     expect((await t.add(WORDS)).outcome).toBe('waits')
+    await aMoment()
     await t.c.stop(t.task.delegationId)
     await new Promise((resolve) => setTimeout(resolve, 1_500))
     expect(t.readings(WORDS)).toBe(0)
@@ -193,6 +198,7 @@ describe.skipIf(process.platform === 'win32').each(ENGINES)('what the owner adds
     const t = await atWork(agent, '[[wants cups]]')
     await t.sheetOpen()
     expect((await t.add(WORDS)).outcome).toBe('waits')
+    await aMoment()
     await t.c.quit()
     await t.c.startAgain()
     expect(await t.waiting()).toEqual([['waiting', WORDS]])
@@ -354,6 +360,7 @@ describe.skipIf(process.platform === 'win32')('Pelago Direct', () => {
     void sheetFor(t.task.chat)
     expect(await t.add(WORDS)).toEqual({ outcome: 'waits', name: 'Nora' })
     expect(await t.added()).toEqual([[WORDS, 'open']])
+    await aMoment()
     t.decide(approved)
     await eventually(async () => expect(await t.added()).toEqual([[WORDS, null]]))
     expect(await t.waiting()).toEqual([])
