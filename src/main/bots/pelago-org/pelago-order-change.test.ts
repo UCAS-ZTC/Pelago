@@ -313,7 +313,7 @@ describe('a change of an order people are at work on', () => {
     const text = c.sent[0]![2]
     const blocks = [{ type: 'text' as const, text }]
     const shown = pelagoWorkNotice({ blocks, memorySource: DELEGATION_UPDATE_SOURCE })
-    expect(shown?.mark).toEqual({ kind: 'update', origin: 'delegation' })
+    expect(shown?.mark).toEqual({ kind: 'change', origin: 'delegation' })
     expect(shown?.senders.map(({ name }) => name)).toEqual(['幕僚长'])
     const words = pelagoWorkNoticeText(blocks, shown!.mark)
     expect(words).toContain(OWNER_SAID)

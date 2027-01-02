@@ -9345,6 +9345,8 @@
   },
   "pelago": {
     "workNotice": {
+      "change": "Order changed",
+      "unsent": "Not passed on",
       "result": "Report",
       "unfinished": "Not finished",
       "question": "Needs help",

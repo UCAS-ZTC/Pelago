@@ -8877,6 +8877,8 @@
   },
   "pelago": {
     "workNotice": {
+      "change": "要求变更",
+      "unsent": "尚未转达",
       "result": "汇报",
       "unfinished": "没做完",
       "question": "求助",

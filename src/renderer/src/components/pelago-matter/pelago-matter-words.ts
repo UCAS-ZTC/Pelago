@@ -177,9 +177,13 @@ export function eventWords(
       }
       return says(t('pelago.matter.event.handedOn', '{{who}} gave {{to}}: {{title}}', { who, to: event.to ?? you, title }), 'plain')
     case 'handed_in':
+    case 'corrected':
       return says(
-        t('pelago.matter.event.handedIn', '{{who}} reported the result', { who }),
-        event.outcome === 'open' ? 'open' : 'ok',
+        event.kind === 'corrected'
+          ? t('pelago.matter.event.corrected', '{{who}} corrected the result', { who })
+          : t('pelago.matter.event.handedIn', '{{who}} reported the result', { who }),
+        // One that another took the place of is neither accepted nor waiting.
+        event.outcome === 'open' ? 'open' : event.outcome === 'yes' || event.kind === 'handed_in' ? 'ok' : 'plain',
         title,
         said,
         files,
@@ -189,8 +193,6 @@ export function eventWords(
             ? t('pelago.matter.outcome.toAccept', 'to accept')
             : null
       )
-    case 'corrected':
-      return says(t('pelago.matter.event.corrected', '{{who}} corrected the result', { who }), 'plain', title, said)
     case 'sent_back':
       return says(t('pelago.matter.event.sentBack', 'Result of {{who}} sent back', { who }), 'plain', title, said)
     case 'failed':

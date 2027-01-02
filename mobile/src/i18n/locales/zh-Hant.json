@@ -8428,6 +8428,8 @@
   },
   "pelago": {
     "workNotice": {
+      "change": "要求變更",
+      "unsent": "尚未轉達",
       "result": "回報",
       "unfinished": "沒做完",
       "question": "求助",

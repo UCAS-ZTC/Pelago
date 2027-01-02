@@ -290,8 +290,8 @@ describe.skipIf(process.platform === 'win32')('where a matter stands', () => {
     expect(handedIn.ownerWaits.tasks.map((task) => task.delegationId)).toEqual([top.delegationId])
     expect(handedIn.events.map(({ kind, note }) => [kind, note])).toEqual([
       ['sent_back', 'Tea is missing.'],
-      ['corrected', 'Milk added'],
-      ['handed_in', undefined]
+      ['handed_in', undefined],
+      ['corrected', 'Milk added']
     ])
     // A report on the table is sent back, not written round.
     expect(await addMatterInstructions(c.runtime, { kind: 'task', id: top.delegationId }, 'And sugar.')).toEqual({
@@ -304,7 +304,9 @@ describe.skipIf(process.platform === 'win32')('where a matter stands', () => {
     const done = await matterOf(c, top.delegationId)
     expect(done).toMatchObject({ state: 'done', stops: { tasks: [], workflows: [] }, endedAt: expect.any(Number) })
     // The line keeps the time at which the report came, not that of the yes.
-    expect(done.events.at(-1)).toMatchObject({ kind: 'handed_in', outcome: 'yes', at: handedIn.events.at(-1)!.at })
+    expect(done.events.at(-1)).toMatchObject({ kind: 'corrected', files: ['Prices.xlsx'], outcome: 'yes', at: handedIn.events.at(-1)!.at })
+    expect(done.events.at(-2)).toMatchObject({ kind: 'handed_in', outcome: null, at: handedIn.events.at(-2)!.at })
+    expect(done.events.at(-2)!.at).toBeLessThanOrEqual(done.events.at(-1)!.at)
     expect(await c.texts(top.chat).then((texts) => texts.join('\n'))).not.toContain('And sugar.')
   })
 
