@@ -10802,6 +10802,7 @@
       "autoAsciiSlugHint": "已自动生成英文文件夹名「{{slug}}」，也可以在上方修改。",
       "invalidSlugHint": "只能用小写字母、数字或短横线（如 release-check）。",
       "sharedFolderLabel": "共享文件夹",
+      "personalNotForEmployees": "你为自己安装的技能不会交给员工；要给员工用的，请添加到这里。",
       "providerUniversal": "通用",
       "instructionsHeading": "操作说明"
     },

@@ -88,6 +88,12 @@ export function ZtcSharedDefaultsSkillsPool({
           ) : null}
         </div>
       </div>
+      <p className="text-2xs leading-relaxed text-muted-foreground">
+        {t(
+          'pelago.skills.personalNotForEmployees',
+          'Skills you installed for yourself are not given to employees. Add the ones they should use here.'
+        )}
+      </p>
       {sharedSkills.length === 0 ? (
         <div className="flex min-h-[10rem] flex-1 flex-col items-center justify-center gap-3 rounded-xl border border-border/75 px-6 py-8 text-center pelago-empty-stage pelago-inset-well">
           <div className="flex size-11 items-center justify-center rounded-2xl bg-primary/10 text-primary ring-1 ring-primary/15">
