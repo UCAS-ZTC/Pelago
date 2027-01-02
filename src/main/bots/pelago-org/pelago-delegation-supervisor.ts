@@ -1,5 +1,6 @@
 // Zero-token deterministic event-driven supervision engine for hierarchical Bot delegations.
 // Guarantees no subordinate can silently stop, crash, pause, or stall without notifying its superior.
+import { readAgain } from '../db-worker/bots-db-read-again'
 import type { Bot } from '../../../shared/bot-types'
 import type { PelagoDelegationRecord } from '../../../shared/ztc-bots/pelago-delegation-contract'
 import {
@@ -250,7 +251,8 @@ export class PelagoDelegationSupervisor extends PelagoDelegationSupervisorBase {
     if (input.outcome === 'superseded') {
       return null
     }
-    const lookup = await this.deps.store().findActiveDelegationBySession(input.sessionId)
+    // The end of a turn is told once: lost here, the task stays in progress with nobody at work.
+    const lookup = await readAgain(() => this.deps.store().findActiveDelegationBySession(input.sessionId))
     if (!lookup || lookup.assigneeBotId !== input.botId) {
       this.reportedMidTurnSessions.delete(input.sessionId)
       takeAnswerBehindTurn(input.sessionId)

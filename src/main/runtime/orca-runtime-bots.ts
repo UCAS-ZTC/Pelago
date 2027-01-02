@@ -208,7 +208,7 @@ export abstract class OrcaRuntimeWithBots extends OrcaRuntimeWithLinearCommands 
   private readonly botsDb = new BotsDbWorkerClient()
 
   /** Off-main-thread SQLite storage diagnostics and space reclamation via `bots-db-worker`. */
-  readonly pelagoStorage = this.botsDb.storage()
+  readonly pelagoStorage = this.botsDb.storage(new BotsDbWorkerClient())
 
   /** Off-main-thread FinOps & handoff-checkpoint SQLite ledger hosted in `bots-db-worker`. */
   readonly pelagoModelLedger = (() => {

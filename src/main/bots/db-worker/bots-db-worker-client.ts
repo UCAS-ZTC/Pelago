@@ -6,6 +6,7 @@ import {
   resolveWorkerThreadEntryPath
 } from '../../worker-threads/worker-thread-entry-path'
 import { WorkerThreadRequestQueue } from '../../worker-threads/worker-thread-request-queue'
+import { BotsDbNotAnsweredError } from './bots-db-read-again'
 import type {
   WorkerRequestTransport,
   WorkerThreadFactory
@@ -107,7 +108,7 @@ export class BotsDbWorkerClient {
       const message = error instanceof Error ? error.message : String(error)
       if (store !== 'items') {
         // Items' retry advice names an items write; any other store's failure says only what failed.
-        throw new Error(`The bots DB worker didn't answer ${store}.${op}: ${message}`)
+        throw new BotsDbNotAnsweredError(`The bots DB worker didn't answer ${store}.${op}: ${message}`)
       }
       throw error instanceof BotItemError ? error : unavailable(message)
     }
@@ -204,8 +205,9 @@ export class BotsDbWorkerClient {
     return remote as unknown as ImBridgeDbRemote
   }
 
-  /** Off-main-thread SQLite storage diagnostics and safe space reclamation across Pelago databases. */
-  storage(): {
+  /** Off-main-thread SQLite storage diagnostics and safe space reclamation across Pelago databases. `checks` runs the health
+   *  checks, which only read: one that takes too long ends its thread, and with it everything that waits in the same one. */
+  storage(checks: BotsDbWorkerClient = this): {
     inspect: (entries: readonly PelagoDiscoveredDatabase[]) => Promise<PelagoStorageDiagnosticsSnapshot>
     reclaim: (entries: readonly PelagoDiscoveredDatabase[]) => Promise<PelagoStorageReclaimResult>
     healthCheck: (
@@ -226,7 +228,7 @@ export class BotsDbWorkerClient {
         )) as PelagoStorageReclaimResult,
       healthCheck: async (entry, options) => {
         const budget = Math.max(1_000, Math.min(8_000, (options?.timeBudgetMs ?? 2_500) + 2_500))
-        return (await this.call(
+        return (await checks.call(
           'storage',
           '__storage__',
           'healthCheck',
