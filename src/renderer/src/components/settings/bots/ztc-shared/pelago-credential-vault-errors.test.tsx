@@ -10,7 +10,8 @@ import {
   formatPelagoVaultError,
   formatPelagoVaultUnavailableReason
 } from './pelago-credential-vault-errors'
-import { PelagoCredentialVaultTab } from './PelagoCredentialVaultTab'
+import { ConfirmationDialogProvider } from '@/components/dismiss/confirmation/confirmation-dialog'
+import { ToolsPage } from '@/components/tools-page/ToolsPage'
 
 function lookupOverlay(catalog: Record<string, unknown>, key: string): string | undefined {
   let cur: unknown = catalog
@@ -34,7 +35,8 @@ let activeTranslator = tZh
 const listEntriesMock = vi.fn<() => Promise<PelagoVaultListResponse>>()
 
 vi.mock('@/i18n/use-translate', () => ({
-  useTranslate: () => (key: string, fallback: string) => activeTranslator(key, fallback)
+  useTranslate: () => activeTranslator,
+  useIntlLocale: () => 'zh-CN'
 }))
 
 vi.mock('@/components/pelago-org/pelago-org-client', () => ({
@@ -45,6 +47,12 @@ vi.mock('@/components/pelago-org/pelago-org-client', () => ({
 
 vi.mock('@/lib/company-tool/use-company-tool-rows', () => ({
   useCompanyToolRows: () => ({ rows: [], readAt: 0, failed: false, unread: [], reload: async () => undefined })
+}))
+
+vi.mock('@/runtime/rpc/calls/runtime-rpc-call', async (original) => ({
+  ...(await original<object>()),
+  callRuntimeRpc: async (_target: unknown, method: string) =>
+    method === 'mcpServers.list' ? { servers: [], agentFiles: {} } : { servers: [] }
 }))
 
 vi.mock('./pelago-credential-vault-client', async (importOriginal) => {
@@ -173,7 +181,14 @@ describe('formatPelagoVaultError', () => {
   })
 })
 
-describe('PelagoCredentialVaultTab fail-closed localized UI', () => {
+describe('the page of the tools with a locked vault', () => {
+  const show = (): void =>
+    void render(
+      <ConfirmationDialogProvider>
+        <ToolsPage />
+      </ConfirmationDialogProvider>
+    )
+
   it('renders localized Chinese mock-keychain guidance and keeps write controls disabled', async () => {
     listEntriesMock.mockResolvedValue({
       available: false,
@@ -181,18 +196,16 @@ describe('PelagoCredentialVaultTab fail-closed localized UI', () => {
       reason: 'OS encryption is running in mock keychain mode; refusing to unlock vault.',
       entries: []
     })
-
-    render(<PelagoCredentialVaultTab />)
-
+    show()
     await waitFor(() => {
-      expect(screen.getByText(pelagoZh.ztc.vault.mockKeychainUnavailable)).toBeTruthy()
+      expect(screen.getByText(pelagoZh.ztc.vault.mockKeychainUnavailable, { exact: false })).toBeTruthy()
     })
     expect(screen.queryByText(/refusing to unlock vault/i)).toBeNull()
-
-    const addBtn = screen.getByRole('button', { name: pelagoZh.pelago.companyTool.addMyself })
-    const auditBtn = screen.getByRole('button', { name: pelagoZh.pelago.vault.auditBtn })
-    expect((addBtn as HTMLButtonElement).disabled).toBe(true)
-    expect((auditBtn as HTMLButtonElement).disabled).toBe(true)
+    for (const name of [pelagoZh.pelago.companyTool.add, pelagoZh.pelago.tools.keyRecord]) {
+      for (const button of screen.getAllByRole<HTMLButtonElement>('button', { name })) {
+        expect(button.disabled).toBe(true)
+      }
+    }
   })
 
   it('renders localized Traditional Chinese keychain unavailable guidance when OS DPAPI is off', async () => {
@@ -203,11 +216,9 @@ describe('PelagoCredentialVaultTab fail-closed localized UI', () => {
       reason: 'OS keychain / DPAPI encryption is unavailable on this host.',
       entries: []
     })
-
-    render(<PelagoCredentialVaultTab />)
-
+    show()
     await waitFor(() => {
-      expect(screen.getByText(pelagoZhHant.ztc.vault.keychainUnavailable)).toBeTruthy()
+      expect(screen.getByText(pelagoZhHant.ztc.vault.keychainUnavailable, { exact: false })).toBeTruthy()
     })
     expect(screen.queryByText(/DPAPI encryption is unavailable on this host/i)).toBeNull()
   })

@@ -89,7 +89,7 @@ export function CompanyToolCard({
       role="group"
       aria-label={draft.name}
       data-company-tool-kind={draft.kind}
-      className="flex min-w-0 flex-col gap-2.5 rounded-lg border border-border bg-card p-3"
+      className="flex min-w-0 flex-col gap-3 border-l-2 border-border pl-4"
     >
       <p className="flex items-center gap-1.5 text-xs font-semibold text-foreground">
         <CompanyToolIcon kind={draft.kind} />

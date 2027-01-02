@@ -22,7 +22,8 @@ export type CompanyToolSaving = {
   /** The result is in view instead of the form. */
   isShown: boolean
   trying: number | null
-  save: (tools: readonly FinishedTool[], hosts: readonly string[], again?: boolean) => Promise<void>
+  /** Null in the place of one the owner leaves out. */
+  save: (tools: readonly (FinishedTool | null)[], hosts: readonly string[], again?: boolean) => Promise<void>
   tryAgain: (index: number) => Promise<void>
   change: () => void
   clearError: () => void
@@ -30,14 +31,18 @@ export type CompanyToolSaving = {
 
 /** Stops at the first that is refused; those before it stay saved. */
 async function saveInTurn(
-  tools: readonly FinishedTool[],
+  tools: readonly (FinishedTool | null)[],
   hosts: readonly string[],
   saved: CompanyToolSaving['saved'],
   again: boolean
 ): Promise<{ done: Map<number, PelagoCompanyToolSaved>; caught?: unknown }> {
   const done = new Map(saved)
   try {
-    for (const [index, { draft, secrets }] of tools.entries()) {
+    for (const [index, tool] of tools.entries()) {
+      if (!tool) {
+        continue
+      }
+      const { draft, secrets } = tool
       const before = done.get(index)
       done.set(
         index,

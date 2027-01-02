@@ -101,7 +101,7 @@
       "agents": {
         "someOff_one": "{{count}} 個代理程式已關閉",
         "someOff_other": "{{count}} 個代理程式已關閉",
-        "title": "適用範圍",
+        "title": "AI 程式",
         "all": "全部",
         "none": "均未開啟"
       },
@@ -6358,26 +6358,14 @@
       "add": "新增工具",
       "desc": "交一次就行。你允許的員工都能用，但誰也看不到密碼。",
       "editServer": "修改伺服器",
-      "paste": {
-        "label": "把拿到的設定原樣貼進來",
-        "placeholder": "ssh root@203.0.113.7 -p 22\n密碼：…",
-        "hint": "伺服器登入資訊、網址和金鑰、curl、MCP 設定都可以。"
-      },
       "recognized": "認出來了：{{names}}",
-      "unknown": "沒認出來這是什麼。{{name}}可以去查清楚並幫你弄好，密碼會先取出來。",
-      "unknownAlone": "沒認出來這是什麼。你可以自己填。",
-      "byHand": "沒有可以貼的？",
-      "byHandServer": "我來填一台伺服器",
-      "byHandOther": "我自己填別的",
       "handOver": {
-        "button": "交給{{name}}去弄",
-        "preface": "請把下面的內容登記成公司的工具，讓大家都能用。登記後試一次，告訴我結果："
+        "preface": "請把下面的內容登記成公司的工具，讓大家都能用。登記後試一次，告訴我結果：",
+        "button": "交給 {{name}} 辦理"
       },
       "keepFailed": "密碼沒能收好，什麼都沒有送出。",
       "secretFound": "密碼或金鑰已認出，會加密存在這台電腦上，員工看不到。",
       "secretAgain": "位址或帳號改了，請重新填密碼或私鑰。存好的密碼不會傳給別的機器。",
-      "save": "儲存並試一次",
-      "saving": "正在儲存並試用…",
       "saveFailed": "沒能儲存。",
       "tryFailed": "現在沒辦法試。",
       "done": "已儲存，試過能用。員工現在就可以用了。",
@@ -6434,19 +6422,16 @@
         "hint": "加密存在這台電腦上，員工看不到。"
       },
       "free": {
-        "server": "這台機器專門給員工用，操作不用問我",
-        "serverHint": "關閉時：隨便看，改動之前問你一次。",
-        "service": "呼叫這個位址不用問我",
-        "serviceHint": "關閉時：傳送內容之前會問你，那時也可以選擇以後都不問。"
+        "server": "員工專用的伺服器，改動無需審批",
+        "serverHint": "關閉後：查看無需審批；改動時，每個事項審批一次。",
+        "service": "呼叫此地址無需審批",
+        "serviceHint": "關閉後：傳送內容前需審批。"
       },
       "suggest": {
         "server": "公司做事用的伺服器：可以在上面執行程式、編譯、測試、放網站。每個任務用自己的資料夾，做完清理乾淨。",
         "service": "這個服務是做什麼的，要傳什麼，會回傳什麼。",
         "tool": "這些工具是做什麼的，什麼時候用。",
         "take": "用建議的寫法"
-      },
-      "server": {
-        "trust": "伺服器是我重裝的，重新信任"
       },
       "problem": {
         "unreachable": "連不上伺服器。請檢查位址和連接埠，以及伺服器是否開著。",
@@ -6469,23 +6454,16 @@
         "gone": "這個工具剛剛被刪掉了，請重新新增。",
         "same": "「{{name}}」的位址和它一樣，已經在工具表裡了。可以去表裡修改，也可以再加一個。"
       },
-      "page": {
-        "title": "工具和金鑰",
-        "desc": "員工做事能用的伺服器、網路服務和帳號。密碼和金鑰加密存在這台電腦上，員工和 AI 模型都看不到。不接受銀行卡、支付密碼和錢包助記詞。",
-        "emptyTitle": "還沒有工具"
-      },
-      "tell": "傳給{{name}}",
       "tellHint": "把拿到的登入資訊或金鑰貼進來，再說一句：登記成公司的工具",
-      "addMyself": "自己新增",
-      "nobody": "還沒有人",
+      "nobody": "無人",
       "state": {
-        "waiting": "等你確認",
-        "trying": "正在試",
-        "works": "可以用",
-        "fails": "用不了",
-        "notTried": "還沒試過",
-        "off": "已關閉",
-        "starting": "還在啟動"
+        "waiting": "待確認",
+        "trying": "測試中",
+        "works": "正常",
+        "fails": "異常",
+        "notTried": "未測試",
+        "off": "已停用",
+        "starting": "啟動中"
       },
       "why": {
         "unreachable": "連不上。",
@@ -6520,41 +6498,20 @@
         "noFolder": "在它的設定裡換一個資料夾。",
         "badAddress": "請換一個位址。"
       },
-      "logins": {
-        "title": "只是存著的帳號密碼",
-        "desc": "員工用不了這些，只是替你存著。"
-      },
       "table": {
-        "title": "公司工具",
-        "empty": "在聊天裡把伺服器登入資訊或服務的金鑰傳給{{name}}，它會幫大家弄好。例如：「這是我們的伺服器：ssh root@203.0.113.7，密碼 …。登記成公司的工具。」也可以自己新增。",
-        "emptyAlone": "把伺服器或服務的金鑰新增一次，你允許的員工就都能用。",
-        "failed": "沒能讀出工具表。",
-        "tool": "工具",
-        "state": "狀態",
-        "who": "誰能用",
-        "addedBy": "誰登記的",
-        "lastUse": "最近使用",
-        "actions": "操作",
-        "you": "你",
-        "uses": "7 天內用了 {{count}} 次",
-        "unused": "還沒人用過",
-        "asks": "改動需審批",
-        "asksNot": "無需審批",
         "review": "查看並確認",
         "reviewDesc": "你同意之前什麼都不會儲存。",
         "answered": "這件事已經處理過了。",
-        "newSecret": "重新填寫",
-        "try": "試一次：{{name}}",
-        "change": "修改：{{name}}",
-        "delete": "刪除：{{name}}",
-        "details": "詳情：{{name}}",
-        "detailsShort": "詳情",
-        "deleteAsk": "刪除「{{name}}」？員工以後就用不了，存著的密碼也會刪掉。",
         "open": "在工具表裡看",
         "openAll": "看全部公司工具和狀態",
-        "noAskSwitch": "不用問我：{{name}}",
+        "actions": "操作",
         "askToggleFailed": "沒能更新這項設定。",
-        "manageStanding": "查看授權記錄"
+        "asks": "改動需審批",
+        "asksNot": "無需審批",
+        "detailsShort": "詳情",
+        "failed": "沒能讀出工具表。",
+        "unused": "尚未使用",
+        "you": "你"
       },
       "sheet": {
         "title": "讓公司用上「{{name}}」？",
@@ -6579,7 +6536,14 @@
         "approvedToast": "已同意，正在儲存並試用。",
         "rejectedToast": "沒有儲存。"
       },
-      "addAnyway": "仍然再加一個"
+      "addAnyway": "仍然再加一個",
+      "logins": {
+        "desc": "員工用不了這些，只是替你存著。"
+      },
+      "save": "儲存並測試",
+      "saving": "正在儲存並測試…",
+      "unknown": "沒認出來這是什麼。{{name}}可以去查清楚並幫你弄好，密碼會先取出來。",
+      "unknownAlone": "沒認出來這是什麼。你可以自己填。"
     },
     "workNotice": {
       "result": "回報",
@@ -10386,19 +10350,9 @@
     },
     "vault": {
       "title": "帳號密碼與金鑰庫",
-      "encryptedBadge": "本機系統加密保護",
-      "auditBtn": "使用紀錄",
-      "unavailableTitle": "系統加密不可用 — 密碼庫已鎖定",
       "unavailableDesc": "Pelago 拒絕於缺少系統鑰匙圈 / DPAPI 加密保護時明文儲存個人帳號憑證。",
-      "loadFailed": "沒能開啟密碼庫。",
-      "auditHeading": "最近使用紀錄（絕不記錄密碼或金鑰明文）",
-      "auditCount": "共 {{count}} 筆",
       "auditEmpty": "還沒有使用紀錄。",
-      "searchPlaceholder": "搜尋名稱、位址或帳號…",
       "loading": "正在開啟本機密碼庫…",
-      "emptyFiltered": "沒有符合的內容。",
-      "deletedToast": "已刪除憑證「{{name}}」。",
-      "deleteFailed": "刪除失敗。",
       "cat": {
         "email": "信箱與通訊",
         "google": "Google 與通用",
@@ -10472,8 +10426,6 @@
       "passwordShort": "主金鑰",
       "tokenShort": "權杖",
       "recoveryShort": "2FA / 備註",
-      "localOnlyTitle": "密碼和金鑰僅限在這台電腦上管理",
-      "localOnlyDesc": "為了安全，帳號密碼和金鑰不會同步到其他電腦，也不能遠端檢視或複製。請切回這台電腦管理。",
       "clearSavedSecret": "清除已存密文",
       "willClearSecret": "儲存時清除（復原）",
       "willClearPlaceholder": "儲存後將清除原有加密內容",
@@ -10485,13 +10437,11 @@
       "auditDetailVisibility": "權限：{{value}}",
       "auditVisDepartments": "授權部門",
       "auditVisBots": "授權員工",
-      "auditLoadFailed": "沒能載入使用紀錄。",
       "auditLoading": "正在載入使用紀錄…",
       "copyEmpty": "金鑰欄位為空或不可用。",
       "discardDesc": "未儲存的憑證詳情與金鑰欄位將被清空。",
       "discardTitle": "放棄未儲存的憑證變更？",
       "noAclMatches": "無符合項目。",
-      "orgLoadFailed": "無法載入部門名稱，目前顯示部門 ID。",
       "searchBotsPlaceholder": "篩選員工…",
       "searchDeptsPlaceholder": "篩選部門…",
       "aliasLabel": "引用別名（選填）",
@@ -10711,7 +10661,7 @@
         "needsKey": "請先填寫密鑰。",
         "done": "現在所有員工都用 {{service}} 搜尋網頁。"
       },
-      "aclAllProxy": "所有員工",
+      "aclAllProxy": "全部員工",
       "aclAll": "僅看名稱 · 所有員工",
       "auditVisAll": "所有員工",
       "auditStandingAdd": "以後不再問：{{value}}",
@@ -10730,7 +10680,11 @@
         "linear": "讀取 Linear 裡的議題和專案。用 POST 請求 https://api.linear.app/graphql，標頭加 content-type: application/json，內文是唯讀的 GraphQL 查詢，例如 {\"query\":\"query { issues(first: 10) { nodes { identifier title state { name } } } }\"}。",
         "notion": "讀取 Notion 頁面。每次都要帶標頭 Notion-Version: 2022-06-28。用 GET 請求 https://api.notion.com/v1/blocks/PAGE_ID/children 讀頁面內容，https://api.notion.com/v1/pages/PAGE_ID 讀頁面屬性。",
         "feishu": "以我們的應用身分讀取飛書開放平台：按它的說明文件，用 GET 請求 https://open.feishu.cn/open-apis 下面的地址。存取權杖由 Pelago 自動取得和更新。"
-      }
+      },
+      "auditLoadFailed": "沒能載入使用紀錄。",
+      "deleteFailed": "刪除失敗。",
+      "loadFailed": "沒能開啟密碼庫。",
+      "unavailableTitle": "系統加密不可用 — 密碼庫已鎖定"
     },
     "modal": {
       "botTemplatesCrash": "開啟新增員工彈窗失敗，請重試。"
@@ -12418,7 +12372,8 @@
         "employees": "指定員工",
         "change": "更改",
         "done": "完成",
-        "search": "依名稱篩選"
+        "search": "依名稱篩選",
+        "unread": "部門讀取失敗。"
       },
       "howToUse": "呼叫方式說明",
       "howToUseHint": "員工使用前會讀到的說明",
@@ -12444,7 +12399,122 @@
       },
       "whichKey": "此地址使用的金鑰",
       "keyNumber": "金鑰 {{number}}",
-      "skipped": "未新增：{{names}}。"
+      "skipped": "未新增：{{names}}。",
+      "title": "工具",
+      "column": {
+        "tool": "工具",
+        "state": "狀態",
+        "approval": "審批",
+        "lastUse": "最近使用"
+      },
+      "search": "搜尋工具名稱或地址",
+      "filter": {
+        "label": "工具類型",
+        "all": "全部",
+        "logins": "僅儲存的登入資訊",
+        "category": "帳號類型"
+      },
+      "kind": {
+        "online": "線上服務",
+        "login": "登入資訊"
+      },
+      "computer": "電腦",
+      "checkAll": "檢查連線",
+      "keyRecord": "金鑰記錄",
+      "permissions": "授權記錄",
+      "edit": "修改",
+      "test": "測試",
+      "retry": "重試",
+      "enterKey": "填寫金鑰",
+      "trust": "重新信任",
+      "replace": "更換",
+      "more": "更多：{{name}}",
+      "close": "關閉",
+      "limited": "部分停用",
+      "limits": {
+        "programs": "已對 {{count}} 個 AI 程式停用。",
+        "projects": "部分專案中已停用。",
+        "employees": "已對 {{names}} 停用。"
+      },
+      "showMore": "再顯示 {{count}} 個",
+      "noMatch": "沒有符合「{{query}}」的工具。",
+      "noneOfKind": "沒有此類工具。",
+      "clear": "清除",
+      "empty": "目前還沒有可供員工使用的工具。",
+      "state": {
+        "stored": "已儲存",
+        "connected": "已連線",
+        "configured": "已存金鑰",
+        "failed": "連線失敗",
+        "testing": "測試中",
+        "changing": "更改中",
+        "deleting": "刪除中",
+        "signingIn": "登入中"
+      },
+      "problem": {
+        "unreachable": "連線失敗",
+        "secretRefused": "金鑰無效",
+        "secretMissing": "缺少金鑰",
+        "identity": "伺服器已更換",
+        "timedOut": "回應逾時",
+        "noStart": "啟動失敗",
+        "signIn": "需要登入",
+        "notRunning": "程式未開啟",
+        "netBlocked": "內網存取未開啟",
+        "noProgram": "缺少程式",
+        "noFolder": "缺少資料夾",
+        "badAddress": "地址不可用",
+        "other": "執行異常"
+      },
+      "approval": {
+        "byRules": "按公司規則",
+        "service": "向此地址傳送內容前需審批，讀取無需審批。",
+        "serviceReads": "此地址僅用於讀取，無需審批。",
+        "server": "查看無需審批；改動伺服器時，每個事項審批一次。",
+        "toolService": "除讀取外，每次使用前需審批。關閉後，讀取金鑰和刪除仍需審批。"
+      },
+      "keySaved": "已由系統加密儲存",
+      "signIn": "登入",
+      "changeRequested": "{{name}} 申請修改此工具。",
+      "included": "包含的工具",
+      "includedCut": "最近一次測試中的前 {{count}} 個",
+      "registeredBy": "登記人",
+      "registeredOn": "登記日期",
+      "usesInWeek": "7 天使用次數",
+      "advanced": "進階",
+      "lastAnswer": "最近一次回傳",
+      "delete": {
+        "title": "刪除 {{name}}？",
+        "used": "7 天內使用 {{count}} 次，最近一次是 {{name}}（{{when}}）。",
+        "running": "正在進行的對話在下次啟動前仍可使用。",
+        "key": "儲存的金鑰將一併刪除，無法復原。",
+        "button": "刪除"
+      },
+      "notice": {
+        "offline": "沒有網路連線，以下為最近一次的狀態。",
+        "ownOnly": "網路服務和伺服器只儲存在本機，此處不顯示。",
+        "codeUnasked": "尚未檢查 GitHub、GitLab 等程式碼服務。",
+        "check": "檢查"
+      },
+      "found": {
+        "line": "{{programs}} 中還有 {{count}} 個工具",
+        "show": "檢視"
+      },
+      "add": {
+        "desc": "網址、金鑰、設定、登入資訊都可以，Pelago 會自動識別。",
+        "paste": "對方提供的內容",
+        "placeholder": "貼上對方給您的內容",
+        "byHand": "沒有可貼上的內容",
+        "recognized": "識別為",
+        "keyHidden": "金鑰已隱藏",
+        "editNamed": "修改 {{name}}",
+        "asToolService": "此地址是工具服務",
+        "addressOfKey": "服務地址",
+        "continue": "繼續",
+        "connect": "連接 {{name}}",
+        "alreadyOnline": "{{name}} 已作為線上服務連線。"
+      },
+      "signInNow": "登入"
     }
   },
   "crashReport": {

@@ -101,7 +101,7 @@
       "agents": {
         "someOff_one": "{{count}} 个智能体已关闭",
         "someOff_other": "{{count}} 个智能体已关闭",
-        "title": "适用范围",
+        "title": "AI 程序",
         "all": "全部",
         "none": "均未开启"
       },
@@ -6358,26 +6358,14 @@
       "add": "添加工具",
       "desc": "交一次就行。你允许的员工都能用，但谁也看不到密码。",
       "editServer": "修改服务器",
-      "paste": {
-        "label": "把拿到的配置原样贴进来",
-        "placeholder": "ssh root@203.0.113.7 -p 22\n密码：…",
-        "hint": "服务器登录信息、网址和密钥、curl、MCP 配置都可以。"
-      },
       "recognized": "认出来了：{{names}}",
-      "unknown": "没认出来这是什么。{{name}}可以去查清楚并帮你弄好，密码会先取出来。",
-      "unknownAlone": "没认出来这是什么。你可以自己填。",
-      "byHand": "没有可以贴的？",
-      "byHandServer": "我来填一台服务器",
-      "byHandOther": "我自己填别的",
       "handOver": {
-        "button": "交给{{name}}去弄",
-        "preface": "请把下面的内容登记成公司的工具，让大家都能用。登记后试一次，告诉我结果："
+        "preface": "请把下面的内容登记成公司的工具，让大家都能用。登记后试一次，告诉我结果：",
+        "button": "交给 {{name}} 办理"
       },
       "keepFailed": "密码没能收好，什么都没有发出去。",
       "secretFound": "密码或密钥已认出，会加密存在这台电脑上，员工看不到。",
       "secretAgain": "地址或账号改了，请重新填密码或私钥。存好的密码不会发给别的机器。",
-      "save": "保存并试一次",
-      "saving": "正在保存并试用…",
       "saveFailed": "没能保存。",
       "tryFailed": "现在没法试。",
       "done": "已保存，试过能用。员工现在就可以用了。",
@@ -6434,19 +6422,16 @@
         "hint": "加密存在这台电脑上，员工看不到。"
       },
       "free": {
-        "server": "这台机器专门给员工用，操作不用问我",
-        "serverHint": "关闭时：随便看，改动之前问你一次。",
-        "service": "调用这个地址不用问我",
-        "serviceHint": "关闭时：发送内容之前会问你，那时也可以选择以后都不问。"
+        "server": "员工专用的服务器，改动无需审批",
+        "serverHint": "关闭后：查看无需审批；改动时，每个事项审批一次。",
+        "service": "调用此地址无需审批",
+        "serviceHint": "关闭后：发送内容前需审批。"
       },
       "suggest": {
         "server": "公司工作用的服务器：可以在上面运行程序、编译、测试、放网站。每个任务用自己的文件夹，做完清理干净。",
         "service": "这个服务是做什么的，要发什么，会返回什么。",
         "tool": "这些工具是做什么的，什么时候用。",
         "take": "用建议的写法"
-      },
-      "server": {
-        "trust": "服务器是我重装的，重新信任"
       },
       "problem": {
         "unreachable": "连不上服务器。请检查地址和端口，以及服务器是否开着。",
@@ -6469,23 +6454,16 @@
         "gone": "这个工具刚刚被删掉了，请重新添加。",
         "same": "「{{name}}」的地址和它一样，已经在工具表里了。可以去表里修改，也可以再加一个。"
       },
-      "page": {
-        "title": "工具和密钥",
-        "desc": "员工工作时能用的服务器、网络服务和账号。密码和密钥加密存在这台电脑上，员工和 AI 模型都看不到。不接受银行卡、支付密码和钱包助记词。",
-        "emptyTitle": "还没有工具"
-      },
-      "tell": "发给{{name}}",
       "tellHint": "把拿到的登录信息或密钥贴进来，再说一句：登记成公司的工具",
-      "addMyself": "自己添加",
-      "nobody": "还没有人",
+      "nobody": "无人",
       "state": {
-        "waiting": "等你确认",
-        "trying": "正在试",
-        "works": "可以用",
-        "fails": "用不了",
-        "notTried": "还没试过",
-        "off": "已关闭",
-        "starting": "还在启动"
+        "waiting": "待确认",
+        "trying": "测试中",
+        "works": "正常",
+        "fails": "异常",
+        "notTried": "未测试",
+        "off": "已停用",
+        "starting": "启动中"
       },
       "why": {
         "unreachable": "连不上。",
@@ -6520,41 +6498,20 @@
         "noFolder": "在它的设置里换一个文件夹。",
         "badAddress": "请换一个地址。"
       },
-      "logins": {
-        "title": "只是存着的账号密码",
-        "desc": "员工用不了这些，只是替你存着。"
-      },
       "table": {
-        "title": "公司工具",
-        "empty": "在聊天里把服务器登录信息或服务的密钥发给{{name}}，它会帮大家弄好。比如：「这是我们的服务器：ssh root@203.0.113.7，密码 …。登记成公司的工具。」也可以自己添加。",
-        "emptyAlone": "把服务器或服务的密钥添加一次，你允许的员工就都能用。",
-        "failed": "没能读出工具表。",
-        "tool": "工具",
-        "state": "状态",
-        "who": "谁能用",
-        "addedBy": "谁登记的",
-        "lastUse": "最近使用",
-        "actions": "操作",
-        "you": "你",
-        "uses": "7 天内用了 {{count}} 次",
-        "unused": "还没人用过",
-        "asks": "改动需审批",
-        "asksNot": "无需审批",
         "review": "查看并确认",
         "reviewDesc": "你同意之前什么都不会保存。",
         "answered": "这件事已经处理过了。",
-        "newSecret": "重新填写",
-        "try": "试一次：{{name}}",
-        "change": "修改：{{name}}",
-        "delete": "删除：{{name}}",
-        "details": "详情：{{name}}",
-        "detailsShort": "详情",
-        "deleteAsk": "删除「{{name}}」？员工以后就用不了，存着的密码也会删掉。",
         "open": "在工具表里看",
         "openAll": "看全部公司工具和状态",
-        "noAskSwitch": "不用问我：{{name}}",
+        "actions": "操作",
         "askToggleFailed": "没能更新这项设置。",
-        "manageStanding": "查看授权记录"
+        "asks": "改动需审批",
+        "asksNot": "无需审批",
+        "detailsShort": "详情",
+        "failed": "没能读出工具表。",
+        "unused": "尚未使用",
+        "you": "你"
       },
       "sheet": {
         "title": "让公司用上「{{name}}」？",
@@ -6579,7 +6536,14 @@
         "approvedToast": "已同意，正在保存并试用。",
         "rejectedToast": "没有保存。"
       },
-      "addAnyway": "仍然再加一个"
+      "addAnyway": "仍然再加一个",
+      "logins": {
+        "desc": "员工用不了这些，只是替你存着。"
+      },
+      "save": "保存并测试",
+      "saving": "正在保存并测试…",
+      "unknown": "没认出来这是什么。{{name}}可以去查清楚并帮你弄好，密码会先取出来。",
+      "unknownAlone": "没认出来这是什么。你可以自己填。"
     },
     "workNotice": {
       "result": "汇报",
@@ -10386,19 +10350,9 @@
     },
     "vault": {
       "title": "账号密码与密钥库",
-      "encryptedBadge": "本机系统加密保护",
-      "auditBtn": "使用记录",
-      "unavailableTitle": "系统加密不可用 — 密码库已锁定",
       "unavailableDesc": "Pelago 拒绝在缺少系统钥匙串 / DPAPI 加密保护的情况下明文保存个人账号凭据。",
-      "loadFailed": "没能打开密码库。",
-      "auditHeading": "最近使用记录（绝不记录密码或密钥明文）",
-      "auditCount": "共 {{count}} 条",
       "auditEmpty": "还没有使用记录。",
-      "searchPlaceholder": "搜索名称、地址或账号…",
       "loading": "正在打开本机密码库…",
-      "emptyFiltered": "没有符合的内容。",
-      "deletedToast": "已删除凭据「{{name}}」。",
-      "deleteFailed": "删除失败。",
       "cat": {
         "email": "邮箱与通信",
         "google": "Google 与通用",
@@ -10472,8 +10426,6 @@
       "passwordShort": "主密钥",
       "tokenShort": "令牌",
       "recoveryShort": "2FA / 备注",
-      "localOnlyTitle": "密码和密钥仅限在这台电脑上管理",
-      "localOnlyDesc": "为了安全，账号密码和密钥不会同步到其他电脑，也不能远程查看或复制。请切回这台电脑管理。",
       "clearSavedSecret": "清除已存密文",
       "willClearSecret": "保存时清除（撤销）",
       "willClearPlaceholder": "保存后将清除原有加密内容",
@@ -10485,13 +10437,11 @@
       "auditDetailVisibility": "权限：{{value}}",
       "auditVisDepartments": "授权部门",
       "auditVisBots": "授权员工",
-      "auditLoadFailed": "没能加载使用记录。",
       "auditLoading": "正在加载使用记录…",
       "copyEmpty": "密钥字段为空或不可用。",
       "discardDesc": "未保存的凭据详情与密钥字段将被清空。",
       "discardTitle": "放弃未保存的凭据更改？",
       "noAclMatches": "无匹配项。",
-      "orgLoadFailed": "无法加载部门名称，当前显示部门 ID。",
       "searchBotsPlaceholder": "筛选员工…",
       "searchDeptsPlaceholder": "筛选部门…",
       "aliasLabel": "引用别名（选填）",
@@ -10711,7 +10661,7 @@
         "needsKey": "请先填写密钥。",
         "done": "现在所有员工都用 {{service}} 搜索网页。"
       },
-      "aclAllProxy": "所有员工",
+      "aclAllProxy": "全部员工",
       "aclAll": "仅看名称 · 所有员工",
       "auditVisAll": "所有员工",
       "auditStandingAdd": "以后不再问：{{value}}",
@@ -10730,7 +10680,11 @@
         "linear": "读取 Linear 里的议题和项目。用 POST 请求 https://api.linear.app/graphql，标头加 content-type: application/json，正文是只读的 GraphQL 查询，例如 {\"query\":\"query { issues(first: 10) { nodes { identifier title state { name } } } }\"}。",
         "notion": "读取 Notion 页面。每次都要带标头 Notion-Version: 2022-06-28。用 GET 请求 https://api.notion.com/v1/blocks/PAGE_ID/children 读页面内容，https://api.notion.com/v1/pages/PAGE_ID 读页面属性。",
         "feishu": "以我们的应用身份读取飞书开放平台：按它的说明文档，用 GET 请求 https://open.feishu.cn/open-apis 下面的地址。访问令牌由 Pelago 自动获取和更新。"
-      }
+      },
+      "auditLoadFailed": "没能加载使用记录。",
+      "deleteFailed": "删除失败。",
+      "loadFailed": "没能打开密码库。",
+      "unavailableTitle": "系统加密不可用 — 密码库已锁定"
     },
     "modal": {
       "botTemplatesCrash": "打开新建员工弹窗失败，请重试。"
@@ -12418,7 +12372,8 @@
         "employees": "指定员工",
         "change": "更改",
         "done": "完成",
-        "search": "按名称筛选"
+        "search": "按名称筛选",
+        "unread": "部门读取失败。"
       },
       "howToUse": "调用方式说明",
       "howToUseHint": "员工使用前会读到的说明",
@@ -12444,7 +12399,122 @@
       },
       "whichKey": "此地址使用的密钥",
       "keyNumber": "密钥 {{number}}",
-      "skipped": "未添加：{{names}}。"
+      "skipped": "未添加：{{names}}。",
+      "title": "工具",
+      "column": {
+        "tool": "工具",
+        "state": "状态",
+        "approval": "审批",
+        "lastUse": "最近使用"
+      },
+      "search": "搜索工具名称或地址",
+      "filter": {
+        "label": "工具类型",
+        "all": "全部",
+        "logins": "仅保存的登录信息",
+        "category": "账号类型"
+      },
+      "kind": {
+        "online": "在线服务",
+        "login": "登录信息"
+      },
+      "computer": "电脑",
+      "checkAll": "检查连接",
+      "keyRecord": "密钥记录",
+      "permissions": "授权记录",
+      "edit": "修改",
+      "test": "测试",
+      "retry": "重试",
+      "enterKey": "填写密钥",
+      "trust": "重新信任",
+      "replace": "更换",
+      "more": "更多：{{name}}",
+      "close": "关闭",
+      "limited": "部分停用",
+      "limits": {
+        "programs": "已对 {{count}} 个 AI 程序停用。",
+        "projects": "部分项目中已停用。",
+        "employees": "已对 {{names}} 停用。"
+      },
+      "showMore": "再显示 {{count}} 个",
+      "noMatch": "没有符合“{{query}}”的工具。",
+      "noneOfKind": "没有此类工具。",
+      "clear": "清除",
+      "empty": "目前还没有可供员工使用的工具。",
+      "state": {
+        "stored": "已保存",
+        "connected": "已连接",
+        "configured": "已存密钥",
+        "failed": "连接失败",
+        "testing": "测试中",
+        "changing": "更改中",
+        "deleting": "删除中",
+        "signingIn": "登录中"
+      },
+      "problem": {
+        "unreachable": "连接失败",
+        "secretRefused": "密钥无效",
+        "secretMissing": "缺少密钥",
+        "identity": "服务器已更换",
+        "timedOut": "响应超时",
+        "noStart": "启动失败",
+        "signIn": "需要登录",
+        "notRunning": "程序未打开",
+        "netBlocked": "内网访问未开启",
+        "noProgram": "缺少程序",
+        "noFolder": "缺少文件夹",
+        "badAddress": "地址不可用",
+        "other": "运行异常"
+      },
+      "approval": {
+        "byRules": "按公司规则",
+        "service": "向此地址发送内容前需审批，读取无需审批。",
+        "serviceReads": "此地址仅用于读取，无需审批。",
+        "server": "查看无需审批；改动服务器时，每个事项审批一次。",
+        "toolService": "除读取外，每次使用前需审批。关闭后，读取密钥和删除仍需审批。"
+      },
+      "keySaved": "已由系统加密保存",
+      "signIn": "登录",
+      "changeRequested": "{{name}} 申请修改此工具。",
+      "included": "包含的工具",
+      "includedCut": "最近一次测试中的前 {{count}} 个",
+      "registeredBy": "登记人",
+      "registeredOn": "登记日期",
+      "usesInWeek": "7 天使用次数",
+      "advanced": "高级",
+      "lastAnswer": "最近一次返回",
+      "delete": {
+        "title": "删除 {{name}}？",
+        "used": "7 天内使用 {{count}} 次，最近一次是 {{name}}（{{when}}）。",
+        "running": "正在进行的对话在下次启动前仍可使用。",
+        "key": "保存的密钥将一并删除，无法恢复。",
+        "button": "删除"
+      },
+      "notice": {
+        "offline": "没有网络连接，以下为最近一次的状态。",
+        "ownOnly": "网络服务和服务器只保存在本机，此处不显示。",
+        "codeUnasked": "尚未检查 GitHub、GitLab 等代码服务。",
+        "check": "检查"
+      },
+      "found": {
+        "line": "{{programs}} 中还有 {{count}} 个工具",
+        "show": "查看"
+      },
+      "add": {
+        "desc": "网址、密钥、配置、登录信息都可以，Pelago 会自动识别。",
+        "paste": "对方提供的内容",
+        "placeholder": "粘贴对方给您的内容",
+        "byHand": "没有可粘贴的内容",
+        "recognized": "识别为",
+        "keyHidden": "密钥已隐藏",
+        "editNamed": "修改 {{name}}",
+        "asToolService": "此地址是工具服务",
+        "addressOfKey": "服务地址",
+        "continue": "继续",
+        "connect": "连接 {{name}}",
+        "alreadyOnline": "{{name}} 已作为在线服务连接。"
+      },
+      "signInNow": "登录"
     }
   },
   "crashReport": {

@@ -164,7 +164,7 @@ describe('R1-07 renderer boot graph contracts & static split invariants', () => 
       'src/renderer/src/components/settings/bots/ztc-shared/ZtcSharedBotHubCard.tsx'
     )
     for (const forbidden of [
-      'PelagoCredentialVaultTab',
+      'ToolsPage',
       'PelagoModelRegistryHubTab',
       'ZtcSharedDefaultsTab'
     ]) {

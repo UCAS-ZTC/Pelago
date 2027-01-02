@@ -2156,7 +2156,7 @@
         "line": "Uses less memory. The tool runs outside the project folder."
       },
       "agents": {
-        "title": "Who can use it",
+        "title": "AI programs",
         "all": "All",
         "none": "None"
       },
@@ -2742,26 +2742,14 @@
       "add": "Add a tool",
       "desc": "Hand it over once, and every employee you allow can use it without seeing the password.",
       "editServer": "Change the server",
-      "paste": {
-        "label": "Paste what you were given, just as it is",
-        "placeholder": "ssh root@203.0.113.7 -p 22\nPassword: …",
-        "hint": "The login of a server, an address with its key, a curl command, or the settings of a connected tool (MCP)."
-      },
       "recognized": "Recognized: {{names}}",
-      "unknown": "Pelago does not recognize this. {{name}} can look it up and set it up for you; passwords are taken out first.",
-      "unknownAlone": "Pelago does not recognize this. You can fill in the details yourself.",
-      "byHand": "Nothing to paste?",
-      "byHandServer": "Fill in a server",
-      "byHandOther": "Fill in something else",
       "handOver": {
-        "button": "Leave it to {{name}}",
-        "preface": "Please register this as a tool of the company, so that everybody can use it. Try it once and tell me what came of it:"
+        "preface": "Please register this as a tool of the company, so that everybody can use it. Try it once and tell me what came of it:",
+        "button": "Leave it to {{name}}"
       },
       "keepFailed": "The password could not be stored safely. Nothing was sent.",
       "secretFound": "The password or key was recognized. It is stored encrypted on this computer, and no employee sees it.",
       "secretAgain": "The address or the account changed. Enter the password or key again: a saved one is never sent to another machine.",
-      "save": "Save and try once",
-      "saving": "Saving and trying…",
       "saveFailed": "It could not be saved.",
       "tryFailed": "It could not be tried just now.",
       "done": "Saved, and it works. Employees can use it from now on.",
@@ -2829,9 +2817,6 @@
         "tool": "What these tools are for and when to use them.",
         "take": "Use the suggestion"
       },
-      "server": {
-        "trust": "I reinstalled it, trust it again"
-      },
       "problem": {
         "unreachable": "The server could not be reached. Check the address and the port, and whether the server is running.",
         "refused": "The server did not accept the account, the password or the key. Check them, then save them again.",
@@ -2853,14 +2838,7 @@
         "gone": "This tool was removed meanwhile. Add it again.",
         "same": "“{{name}}” has the same address and is in the table already. Change it there, or add this one as well."
       },
-      "page": {
-        "title": "Tools and keys",
-        "desc": "Servers, web services and accounts that employees may use for their work. Passwords and keys are stored encrypted on this computer; employees and AI models never see them. Bank cards, payment PINs and wallet phrases are not accepted.",
-        "emptyTitle": "No tools yet"
-      },
-      "tell": "Send to {{name}}",
       "tellHint": "Paste the login or key you were given, and say: register it as a tool of the company",
-      "addMyself": "Add it myself",
       "nobody": "Nobody yet",
       "state": {
         "waiting": "Waiting for your yes",
@@ -2904,41 +2882,20 @@
         "noFolder": "Choose another folder in its settings.",
         "badAddress": "Enter another address."
       },
-      "logins": {
-        "title": "Logins that are only stored",
-        "desc": "Employees cannot use these for anything; they are kept for you."
-      },
       "table": {
-        "title": "Company tools",
-        "empty": "Send {{name}} the login of a server or the key of a service in the chat, and it is set up for everybody. For example: “This is our server: ssh root@203.0.113.7, password … Register it as a tool of the company.” You can also add it yourself.",
-        "emptyAlone": "Add a server or a service with its key once, and every employee you allow can work with it.",
-        "failed": "The list of tools could not be read.",
-        "tool": "Tool",
-        "state": "State",
-        "who": "Who may use it",
-        "addedBy": "Registered by",
-        "lastUse": "Last used",
-        "actions": "Actions",
-        "you": "You",
-        "uses": "{{count}} times in 7 days",
-        "unused": "Not used yet",
-        "asks": "Changes need approval",
-        "asksNot": "No approval needed",
         "review": "Look and confirm",
         "reviewDesc": "Nothing is saved before you say yes.",
         "answered": "This was answered already.",
-        "newSecret": "Enter it again",
-        "try": "Try once: {{name}}",
-        "change": "Change: {{name}}",
-        "delete": "Delete: {{name}}",
-        "details": "Details: {{name}}",
-        "detailsShort": "Details",
-        "deleteAsk": "Delete “{{name}}”? Employees cannot use it any more, and its password is deleted.",
         "open": "See the table of tools",
         "openAll": "See all tools of the company and their state",
-        "noAskSwitch": "Do not ask me: {{name}}",
+        "actions": "Actions",
         "askToggleFailed": "Could not update this setting.",
-        "manageStanding": "See permissions granted"
+        "asks": "Changes need approval",
+        "asksNot": "No approval needed",
+        "detailsShort": "Details",
+        "failed": "The list of tools could not be read.",
+        "unused": "Not used yet",
+        "you": "You"
       },
       "sheet": {
         "title": "Let the company use “{{name}}”?",
@@ -2963,7 +2920,14 @@
         "approvedToast": "Agreed. It is being saved and tried.",
         "rejectedToast": "Nothing was saved."
       },
-      "addAnyway": "Add this one as well"
+      "addAnyway": "Add this one as well",
+      "logins": {
+        "desc": "Employees cannot use these for anything; they are kept for you."
+      },
+      "save": "Save and try once",
+      "saving": "Saving and trying…",
+      "unknown": "Pelago does not recognize this. {{name}} can look it up and set it up for you; passwords are taken out first.",
+      "unknownAlone": "Pelago does not recognize this. You can fill in the details yourself."
     },
     "workNotice": {
       "result": "Report",
@@ -6770,19 +6734,9 @@
     },
     "vault": {
       "title": "Passwords & Keys Vault",
-      "encryptedBadge": "Encrypted by OS",
-      "auditBtn": "Activity Log",
-      "unavailableTitle": "OS encryption is unavailable — Vault locked",
       "unavailableDesc": "Pelago refuses to store personal credentials without OS keychain/DPAPI encryption.",
-      "loadFailed": "Could not open passwords and keys.",
-      "auditHeading": "Recent Activity (No Secrets Logged)",
-      "auditCount": "{{count}} entries",
       "auditEmpty": "No activity recorded yet.",
-      "searchPlaceholder": "Search by name, address or account…",
       "loading": "Opening local vault…",
-      "emptyFiltered": "Nothing matches.",
-      "deletedToast": "Deleted “{{name}}”.",
-      "deleteFailed": "Delete failed.",
       "cat": {
         "email": "Email & Mail",
         "google": "Google & General",
@@ -6858,8 +6812,6 @@
       "passwordShort": "Primary Secret",
       "tokenShort": "Token",
       "recoveryShort": "2FA / Note",
-      "localOnlyTitle": "Passwords and keys can only be managed on this computer",
-      "localOnlyDesc": "For security, saved passwords and keys are never synced or read across remote computers. Switch back to this desktop computer to manage them.",
       "clearSavedSecret": "Clear saved value",
       "willClearSecret": "Will clear on save (undo)",
       "willClearPlaceholder": "Saved value will be cleared on save",
@@ -6869,13 +6821,11 @@
       "auditDetailVisibility": "Access: {{value}}",
       "auditVisDepartments": "Departments",
       "auditVisBots": "Employees",
-      "auditLoadFailed": "Could not load activity log.",
       "auditLoading": "Loading activity…",
       "copyEmpty": "Secret field is empty or unavailable.",
       "discardDesc": "Your unsaved credential details and secret fields will be cleared.",
       "discardTitle": "Discard unsaved credential changes?",
       "noAclMatches": "No matching items.",
-      "orgLoadFailed": "Could not load department names; showing department IDs.",
       "searchBotsPlaceholder": "Filter employees…",
       "searchDeptsPlaceholder": "Filter departments…",
       "aliasLabel": "Short Alias (optional)",
@@ -7114,7 +7064,11 @@
         "linear": "Reads issues and projects in Linear. POST https://api.linear.app/graphql with the header content-type: application/json and a read-only GraphQL query as the body, such as {\"query\":\"query { issues(first: 10) { nodes { identifier title state { name } } } }\"}.",
         "notion": "Reads pages in Notion. Always send the header Notion-Version: 2022-06-28. GET https://api.notion.com/v1/blocks/PAGE_ID/children reads the content of a page, GET https://api.notion.com/v1/pages/PAGE_ID its properties.",
         "feishu": "Reads from the Feishu Open Platform as our app: GET an address under https://open.feishu.cn/open-apis, as its documentation says. Pelago gets and renews the access by itself."
-      }
+      },
+      "auditLoadFailed": "Could not load activity log.",
+      "deleteFailed": "Delete failed.",
+      "loadFailed": "Could not open passwords and keys.",
+      "unavailableTitle": "OS encryption is unavailable — Vault locked"
     },
     "modal": {
       "botTemplatesCrash": "Could not open employee creation dialog. Please try again."
@@ -8802,7 +8756,8 @@
         "employees": "Chosen employees",
         "change": "Change",
         "done": "Done",
-        "search": "Filter by name"
+        "search": "Filter by name",
+        "unread": "The departments could not be read."
       },
       "howToUse": "Instructions",
       "howToUseHint": "What employees read before they use it",
@@ -8828,7 +8783,122 @@
       },
       "whichKey": "Key for this address",
       "keyNumber": "Key {{number}}",
-      "skipped": "Not added: {{names}}."
+      "skipped": "Not added: {{names}}.",
+      "title": "Tools",
+      "column": {
+        "tool": "Tool",
+        "state": "State",
+        "approval": "Approval",
+        "lastUse": "Last used"
+      },
+      "search": "Search by name or address",
+      "filter": {
+        "label": "Kind of tool",
+        "all": "All",
+        "logins": "Stored logins only",
+        "category": "Kind of account"
+      },
+      "kind": {
+        "online": "Online service",
+        "login": "Stored login"
+      },
+      "computer": "Computer",
+      "checkAll": "Check the connections",
+      "keyRecord": "Key record",
+      "permissions": "Permissions granted",
+      "edit": "Edit",
+      "test": "Test",
+      "retry": "Retry",
+      "enterKey": "Enter key",
+      "trust": "Trust again",
+      "replace": "Replace",
+      "more": "More: {{name}}",
+      "close": "Close",
+      "limited": "limited",
+      "limits": {
+        "programs": "AI programs off: {{count}}.",
+        "projects": "Off in some projects.",
+        "employees": "Off for {{names}}."
+      },
+      "showMore": "Show {{count}} more",
+      "noMatch": "No tool matches “{{query}}”.",
+      "noneOfKind": "No tool of this kind.",
+      "clear": "Clear",
+      "empty": "There are no tools for employees yet.",
+      "state": {
+        "stored": "Stored",
+        "connected": "Connected",
+        "configured": "Key stored",
+        "failed": "Connection failed",
+        "testing": "Testing",
+        "changing": "Changing",
+        "deleting": "Deleting",
+        "signingIn": "Signing in"
+      },
+      "problem": {
+        "unreachable": "Not reachable",
+        "secretRefused": "Key refused",
+        "secretMissing": "Key missing",
+        "identity": "Another server",
+        "timedOut": "No answer in time",
+        "noStart": "Start failed",
+        "signIn": "Sign-in needed",
+        "notRunning": "Program not open",
+        "netBlocked": "Private network off",
+        "noProgram": "Program missing",
+        "noFolder": "Folder missing",
+        "badAddress": "Address not allowed",
+        "other": "Error"
+      },
+      "approval": {
+        "byRules": "By company rules",
+        "service": "Sending to this address is approved first. Reading never is.",
+        "serviceReads": "This address is only read, which needs no approval.",
+        "server": "Looking around is free. Changes are approved once for each matter.",
+        "toolService": "Every use except reading is approved first. Reading keys and deleting always is, also when this is off."
+      },
+      "keySaved": "Stored encrypted by the system",
+      "signIn": "Sign-in",
+      "changeRequested": "{{name}} asks to change this tool.",
+      "included": "Included tools",
+      "includedCut": "The first {{count}} of the last test",
+      "registeredBy": "Registered by",
+      "registeredOn": "Registered on",
+      "usesInWeek": "Uses in 7 days",
+      "advanced": "Advanced",
+      "lastAnswer": "Last answer",
+      "delete": {
+        "title": "Delete {{name}}?",
+        "used": "Uses in 7 days: {{count}}, last by {{name}} ({{when}}).",
+        "running": "Chats that run keep it until their next start.",
+        "key": "Its saved key is deleted and cannot be restored.",
+        "button": "Delete"
+      },
+      "notice": {
+        "offline": "No internet connection. The states below are the last known ones.",
+        "ownOnly": "Web services and servers are kept on this computer only, and are not shown here.",
+        "codeUnasked": "GitHub, GitLab and the other code services were not checked yet.",
+        "check": "Check"
+      },
+      "found": {
+        "line": "{{count}} more in {{programs}}",
+        "show": "Show"
+      },
+      "add": {
+        "desc": "An address, a key, settings or a login: Pelago recognizes them by itself.",
+        "paste": "Content from the provider",
+        "placeholder": "Paste what the provider gave you",
+        "byHand": "Nothing to paste",
+        "recognized": "Recognized as",
+        "keyHidden": "Key hidden",
+        "editNamed": "Edit {{name}}",
+        "asToolService": "This address is a tool service",
+        "addressOfKey": "Address of the service",
+        "continue": "Continue",
+        "connect": "Connect {{name}}",
+        "alreadyOnline": "{{name}} is already connected as an online service."
+      },
+      "signInNow": "Sign in"
     }
   },
   "crashReport": {

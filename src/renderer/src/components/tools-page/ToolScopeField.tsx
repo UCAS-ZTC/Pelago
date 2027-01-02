@@ -34,7 +34,8 @@ export function ToolScopeField({
   onChange
 }: {
   value: ForWhom
-  departments: readonly PelagoDepartmentRecord[]
+  /** Null: not known. */
+  departments: readonly PelagoDepartmentRecord[] | null
   bots: readonly Bot[]
   disabled?: boolean
   labelledBy: string
@@ -48,7 +49,7 @@ export function ToolScopeField({
   const isOpen = value.who !== 'everyone' && (isPicking || ids.length === 0)
   const choices: Choice[] =
     value.who === 'departments'
-      ? departments.map(({ deptId, name }) => ({ id: deptId, name, bot: null }))
+      ? (departments ?? []).map(({ deptId, name }) => ({ id: deptId, name, bot: null }))
       : bots.map((bot) => ({ id: bot.id, name: bot.name, bot }))
   const chosen = ids.map((id) => choices.find((choice) => choice.id === id) ?? { id, name: id, bot: null })
   const shown = choices.filter(({ name }) => name.toLowerCase().includes(query.trim().toLowerCase()))
@@ -97,7 +98,7 @@ export function ToolScopeField({
             className={cn(
               'flex min-w-0 flex-1 items-center justify-center gap-1.5 rounded-md px-2 text-[13px] outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60',
               value.who === who
-                ? 'bg-card font-semibold text-foreground shadow-xs'
+                ? 'bg-card font-semibold text-foreground shadow-xs dark:bg-secondary'
                 : 'text-muted-foreground hover:text-foreground'
             )}
           >
@@ -167,7 +168,9 @@ export function ToolScopeField({
               {choices.length > 0
                 ? t('pelago.vault.noAclMatches', 'No matching items.')
                 : value.who === 'departments'
-                  ? t('pelago.vault.noDepts', 'No departments created yet.')
+                  ? departments === null
+                    ? t('pelago.tools.scope.unread', 'The departments could not be read.')
+                    : t('pelago.vault.noDepts', 'No departments created yet.')
                   : t('pelago.vault.noBots', 'No employees created yet.')}
             </p>
           ) : null}

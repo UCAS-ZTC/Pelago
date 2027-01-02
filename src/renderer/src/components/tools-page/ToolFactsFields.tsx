@@ -18,7 +18,7 @@ export function ToolFactsFields({
   onChange
 }: {
   value: ToolFacts
-  departments: readonly PelagoDepartmentRecord[]
+  departments: readonly PelagoDepartmentRecord[] | null
   bots: readonly Bot[]
   disabled?: boolean
   onChange: (value: ToolFacts) => void

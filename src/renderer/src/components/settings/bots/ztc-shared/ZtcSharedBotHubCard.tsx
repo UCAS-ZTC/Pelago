@@ -21,11 +21,8 @@ import { ZtcSharedSoulEditor } from './ZtcSharedSoulEditor'
 import { useZtcSharedHubState } from './use-ztc-shared-hub-state'
 import type { ZtcSharedRuntimeTarget } from './ztc-shared-bot-client'
 
-const LazyPelagoCredentialVaultTab = lazyWithPreload(
-  () =>
-    import('./PelagoCredentialVaultTab').then((module) => ({
-      default: module.PelagoCredentialVaultTab
-    })),
+const LazyToolsPage = lazyWithPreload(
+  () => import('@/components/tools-page/ToolsPage').then((module) => ({ default: module.ToolsPage })),
   { reloadKey: 'pelago-shared-vault' }
 )
 
@@ -246,6 +243,21 @@ export function ZtcSharedBotHubCard({
     </RecoverableRenderErrorBoundary>
   ) : null
 
+  // The list of tools stands by itself: it does not wait for the shared notes, nor for their rail.
+  const isTools = currentTab === 'vault'
+  const toolsNode = (
+    <RecoverableRenderErrorBoundary
+      boundaryId="pelago.shared.vault"
+      surface="page"
+      compact
+      resetKey={`${targetKey}:vault`}
+    >
+      <Suspense fallback={<SharedBrainTabFallback />}>
+        <LazyToolsPage key={targetKey} bots={bots} target={stableTarget} refreshSignal={refreshTick} />
+      </Suspense>
+    </RecoverableRenderErrorBoundary>
+  )
+
   return (
     <div
       data-pelago-shared-brain={frameless ? 'frameless' : 'inline'}
@@ -275,43 +287,41 @@ export function ZtcSharedBotHubCard({
           onRefresh={handleRefresh}
         />
       ) : null}
-      {statusFallback}
-      {data ? (
+      {isTools ? toolsNode : statusFallback}
+      {data && !isTools ? (
         <div role="tabpanel" className="flex min-h-0 min-w-0 flex-1 flex-col">
           {currentTab === 'models' ? (
             modelsNode
           ) : (
             <div className="grid min-h-0 flex-1 grid-cols-1 gap-4 @[58rem]/team-pane:grid-cols-[minmax(0,1fr)_clamp(18.5rem,22%,24rem)] @[58rem]/team-pane:items-stretch">
               <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-3">
-                {currentTab !== 'vault' ? (
-                  <PelagoTeamOpsQuickInitCard
-                    hostId={hostId ?? targetKey}
-                    target={stableTarget}
-                    soul={data.soul}
-                    soulSignature={data.soulSignature}
-                    schedule={data.defaults.operatingDigestSchedule}
-                    offline={offline}
-                    onApplied={({ soulText, soulSignature: nextSig, schedule }) => {
-                      setData((prev) =>
-                        prev
-                          ? {
-                              ...prev,
-                              soul: soulText,
-                              soulSignature: nextSig ?? prev.soulSignature,
-                              defaults: {
-                                ...prev.defaults,
-                                operatingDigestSchedule: {
-                                  ...prev.defaults.operatingDigestSchedule,
-                                  ...schedule
-                                }
+                <PelagoTeamOpsQuickInitCard
+                  hostId={hostId ?? targetKey}
+                  target={stableTarget}
+                  soul={data.soul}
+                  soulSignature={data.soulSignature}
+                  schedule={data.defaults.operatingDigestSchedule}
+                  offline={offline}
+                  onApplied={({ soulText, soulSignature: nextSig, schedule }) => {
+                    setData((prev) =>
+                      prev
+                        ? {
+                            ...prev,
+                            soul: soulText,
+                            soulSignature: nextSig ?? prev.soulSignature,
+                            defaults: {
+                              ...prev.defaults,
+                              operatingDigestSchedule: {
+                                ...prev.defaults.operatingDigestSchedule,
+                                ...schedule
                               }
                             }
-                          : prev
-                      )
-                      setSoulDraft(soulText)
-                    }}
-                  />
-                ) : null}
+                          }
+                        : prev
+                    )
+                    setSoulDraft(soulText)
+                  }}
+                />
                 <RecoverableRenderErrorBoundary
                   boundaryId={`pelago.shared.${currentTab}`}
                   surface="page"
@@ -324,16 +334,6 @@ export function ZtcSharedBotHubCard({
                     soulEditor
                   ) : currentTab === 'departments' ? (
                     (departmentMemoriesSlot ?? null)
-                  ) : currentTab === 'vault' ? (
-                    <Suspense fallback={<SharedBrainTabFallback />}>
-                      <LazyPelagoCredentialVaultTab
-                        key={targetKey}
-                        bots={bots}
-                        target={stableTarget}
-                        offline={offline}
-                        refreshSignal={refreshTick}
-                      />
-                    </Suspense>
                   ) : (
                     defaultsNode
                   )}
