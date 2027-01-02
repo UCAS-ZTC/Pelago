@@ -1,11 +1,7 @@
 import { mkdirSync } from 'node:fs'
 import { win32 } from 'node:path'
-import {
-  pelagoDataPlaces,
-  pelagoUserDataDirName,
-  setPelagoAppDataDir
-} from '../../data-places/data-places-in-force'
-import { markFreshPelagoDataPlaces } from '../../data-places/fresh-data-places-mark'
+import { pelagoUserDataDirName, setPelagoAppDataDir } from '../../data-places/data-places-in-force'
+import { keepFreshPelagoDataPlaces } from '../../data-places/fresh-data-places-mark'
 
 export const LEGACY_WINDOWS_USER_DATA_DIR = 'Orca'
 
@@ -83,9 +79,6 @@ export function ensureWindowsAppDataPath(
   }
   // Decided here, before anything reads userData, while bypassing Electron's unsafe provider.
   setPelagoAppDataDir(appData)
-  const places = pelagoDataPlaces()
-  if (places.reason === 'fresh') {
-    markFreshPelagoDataPlaces(places)
-  }
+  keepFreshPelagoDataPlaces()
   host.setPath('userData', win32.join(appData, pelagoUserDataDirName()))
 }

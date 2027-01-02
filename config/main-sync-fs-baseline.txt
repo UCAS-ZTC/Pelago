@@ -206,6 +206,9 @@
 1 src/main/daemon/shell-readiness/shell-ready.ts
 1 src/main/daemon/transport/client/daemon-client-token.ts
 2 src/main/daemon/transport/stream/daemon-stream-backlog-probe.ts
+3 src/main/data-places/decide-data-places.ts # one-shot: the mark and, without one, whether old data is there; once per process, Windows only
+4 src/main/data-places/fresh-data-places-mark.ts # one-shot: written once, whole or not at all, before the first file of a fresh installation
+2 src/main/data-places/inner-data-dirs.ts # once per employee home and process after a move, none before it
 4 src/main/devin/hook-config-json.ts
 2 src/main/dsh/dsh-hook-packages.ts
 3 src/main/dsh/hook-service.ts

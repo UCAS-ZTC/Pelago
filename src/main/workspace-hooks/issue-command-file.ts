@@ -3,7 +3,7 @@ import { readFileSync, existsSync, mkdirSync, writeFileSync, rmSync } from 'node
 import { lstat, realpath } from 'node:fs/promises'
 import { basename, dirname, isAbsolute, join, relative, sep } from 'node:path'
 import { REMOTE_HOST_DATA_DIR_NAME } from '../../shared/app-lifecycle/pelago-data-places'
-import { projectDataDirName, projectDataDirNames } from '../data-places/inner-data-dirs'
+import { projectDataDirNames } from '../data-places/inner-data-dirs'
 import { pelagoHomeDirName } from '../data-places/data-places-in-force'
 import { loadHooks } from './hooks'
 import { gitExecFileAsync } from '../git/command-runner/git-exec-file'
@@ -25,13 +25,9 @@ const ISSUE_COMMAND_FILENAME = 'issue-command'
 /** Where the command of a repo lies that is not read here; the name of the folder is that of its host. */
 export const REMOTE_ISSUE_COMMAND_PATH = `${REMOTE_HOST_DATA_DIR_NAME}/${ISSUE_COMMAND_FILENAME}`
 
-/** The file that counts: the one under the name in force, else one from before a move. */
+/** Under the name in force; `readIssueCommand` also finds one from before a move. */
 export function getIssueCommandFilePath(repoPath: string): string {
-  return join(
-    repoPath,
-    projectDataDirName(repoPath, ISSUE_COMMAND_FILENAME),
-    ISSUE_COMMAND_FILENAME
-  )
+  return join(repoPath, pelagoHomeDirName(), ISSUE_COMMAND_FILENAME)
 }
 
 /** The folder of the command that was read, so that its trust is judged on the same file. */
@@ -84,10 +80,13 @@ async function isOrcaDirNestedRepo(filePath: string): Promise<boolean> {
 }
 
 export function readIssueCommand(repoPath: string): ResolvedIssueCommand {
-  const filePath = getIssueCommandFilePath(repoPath)
+  const found = projectDataDirNames()
+    .map((name) => join(repoPath, name, ISSUE_COMMAND_FILENAME))
+    .find((path) => existsSync(path))
+  const filePath = found ?? getIssueCommandFilePath(repoPath)
   let localContent: string | null = null
 
-  if (existsSync(filePath)) {
+  if (found) {
     try {
       const content = readFileSync(filePath, 'utf-8').trim()
       localContent = content || null
