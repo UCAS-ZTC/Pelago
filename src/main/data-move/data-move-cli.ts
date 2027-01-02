@@ -1,6 +1,7 @@
 // The move from the command line, for rehearsals on a copy of a company and for the tests that end the
 // process in the middle. It has no window and no key of Windows; it never looks for the real folders.
 import { stat, writeFile } from 'node:fs/promises'
+import { resolve } from 'node:path'
 import { parseArgs } from 'node:util'
 import { visitWayBack } from './data-move-back'
 import type { DataMoveProgress } from './data-move-control'
@@ -10,6 +11,7 @@ import { dataMovePlan, journalRoot } from './data-move-plan'
 import { DataMovePutOff } from './data-move-put-off'
 import { countDataMove, type DataMoveDeps } from './data-move-run'
 import { visitDataMove, type DataMoveSessionDeps } from './data-move-session'
+import { splitCompany } from './data-move-split'
 import { volumesOfThisComputer } from './data-move-space'
 
 const USAGE = `Usage: data-move-cli --from-home DIR [--from-data DIR] --to-home DIR [--to-data DIR]
@@ -17,6 +19,8 @@ const USAGE = `Usage: data-move-cli --from-home DIR [--from-data DIR] --to-home 
   --run                 copy, check, compare, switch, check the first start
   --named-home DIR      where the company used to lie, when --from-home is a copy of it
   --named-data DIR      the same for --from-data
+  --split               for a rehearsal: make the two folders --to-home and --to-data out of
+                        --from-home, which holds everything in one
   --back                the way back: --from-* are the new folders, --to-* the old ones
   --claude-projects DIR a folder with transcripts of Claude that follow the employees
   --stop-at POINT       end the process hard at a point, for rehearsals of an interruption:
@@ -70,6 +74,7 @@ async function main(argv: string[]): Promise<number> {
       'count-only': { type: 'boolean' },
       run: { type: 'boolean' },
       back: { type: 'boolean' },
+      split: { type: 'boolean' },
       'claude-projects': { type: 'string' },
       'stop-at': { type: 'string' },
       quiet: { type: 'boolean' },
@@ -78,11 +83,24 @@ async function main(argv: string[]): Promise<number> {
   })
   const fromHome = values['from-home']
   const toHome = values['to-home']
-  if (values.help || !fromHome || !toHome || values['count-only'] === values.run) {
+  const modes = [values['count-only'], values.run, values.split].filter(Boolean).length
+  if (values.help || !fromHome || !toHome || modes !== 1) {
     process.stderr.write(`${USAGE}\n`)
     return 2
   }
   await stat(fromHome)
+  const toData = values['to-data']
+  if (values.split) {
+    if (!toData) {
+      process.stderr.write(`${USAGE}\n`)
+      return 2
+    }
+    const from = resolve(fromHome)
+    const named = values['named-home'] ?? from
+    await splitCompany({ from, named, toHome: resolve(toHome), toData: resolve(toData) })
+    print({ kind: 'split', home: resolve(toHome), data: resolve(toData) })
+    return 0
+  }
   const plan = dataMovePlan(
     {
       fromHome,
