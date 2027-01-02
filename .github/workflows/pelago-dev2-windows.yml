@@ -13,6 +13,11 @@ on:
         required: false
         type: string
         default: ''
+      scenarios:
+        description: 'Only these of the walkthrough, as a JSON list, e.g. ["move-data","move-back"].'
+        required: false
+        type: string
+        default: ''
       installer_rules:
         description: 'Only the quick check of the installer scripts (a few minutes, no build of the app).'
         required: false
@@ -240,15 +245,11 @@ jobs:
       matrix:
         # clean: never had Pelago. All others start from the last published version (Orca.exe) or an Orca:
         # tests/tools/pelago-install-walkthrough/README.md.
-        scenario:
-          - clean
-          - update
-          - update-by-updater
-          - rollback
-          - own-folder
-          - beside-orca
-          - real-orca
-          - going-back
+        scenario: >-
+          ${{ fromJSON(inputs.scenarios || '[
+          "clean", "update", "update-by-updater", "rollback", "own-folder", "beside-orca", "real-orca",
+          "going-back", "move-data", "move-data-other-user", "move-interrupted", "move-back"
+          ]') }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@v6

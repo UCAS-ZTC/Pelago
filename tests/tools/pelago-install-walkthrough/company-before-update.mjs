@@ -3,7 +3,7 @@ import { isDeepStrictEqual } from 'node:util'
 import { snapshotCompany } from './first-use.mjs'
 
 const CHIEF = '小周'
-const WRITER = '小林'
+export const WRITER = '小林'
 const FIRST_MESSAGE = '你好，请介绍一下自己。'
 
 /** Makes a model service, two employees, a department, a chat, a finished task and a schedule. */
@@ -120,7 +120,7 @@ async function openEmployee(app, name) {
   await app.press(spot)
 }
 
-async function waitUntil(what, check, waitMs = 90_000) {
+export async function waitUntil(what, check, waitMs = 90_000) {
   const deadline = Date.now() + waitMs
   while (Date.now() < deadline) {
     if (await check()) {

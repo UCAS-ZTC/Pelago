@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 // Deterministic zero-cost Fake Upstream HTTP server for Pelago E2E & CI smoke suites.
+import { createHash } from 'node:crypto'
 import http from 'node:http'
 
 const MAX_BODY_BYTES = 2 * 1024 * 1024
@@ -155,6 +156,8 @@ export function createPelagoFakeUpstreamServer() {
       method: req.method,
       path: url.pathname,
       authHeaderPresent: Boolean(req.headers.authorization || req.headers['x-api-key']),
+      // Tells whether the saved key arrived, without keeping it.
+      authHeaderHash: createHash('sha256').update(req.headers.authorization ?? '').digest('hex'),
       model: typeof body.model === 'string' ? body.model : null,
       hasReasoningEffort: body.reasoning_effort !== undefined || body.reasoning !== undefined,
       hasThinking: body.thinking !== undefined,

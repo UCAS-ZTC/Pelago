@@ -5,6 +5,7 @@ import { visitWayBack } from './data-move-back'
 import type { DataMoveControl, DataMoveProgress } from './data-move-control'
 import { realDataMoveDisk } from './data-move-disk'
 import type { DataMoveKeys } from './data-move-keys'
+import { pointToStopAt } from './data-move-no-window'
 import { DataMovePutOff } from './data-move-put-off'
 import { countDataMove } from './data-move-run'
 import { visitDataMove, type DataMoveSessionDeps } from './data-move-session'
@@ -108,6 +109,11 @@ async function main(): Promise<void> {
       },
       keys,
       now: () => new Date(),
+      reached: async (point) => {
+        if (point === pointToStopAt()) {
+          process.kill(process.pid, 'SIGKILL')
+        }
+      },
       takeOrcaData: work.takeOrcaData,
       claudeProjects: work.claudeProjects,
       openOneKey: async () => {
