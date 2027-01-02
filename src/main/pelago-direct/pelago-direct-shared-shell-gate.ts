@@ -11,6 +11,7 @@ import {
   canonicalSharedGuardKey,
   getInFlightOrRecentSharedAuthor
 } from './pelago-direct-shared-file-guard'
+import { type SharedRename, sharedRenames } from './pelago-direct-shared-renames'
 import { sharedShellFiles } from './pelago-direct-shared-shell-files'
 import type { DirectToolDispatchContext } from './pelago-direct-tool-dispatch-helpers'
 
@@ -30,6 +31,9 @@ export type SharedShellVerdict = {
   losesOwn?: boolean
   /** Taken away and somebody else's, as the owner reads them: `plan.docx (Bob)`. */
   others: { path: string; label: string }[]
+  /** Those of them that only get a free name in their folder; there when the command does nothing else that is not
+   *  listed above. */
+  renames?: SharedRename[]
 }
 
 const SAVED_AT_ONCE = 16
@@ -191,7 +195,10 @@ async function judgeFiles(
   })
   const savedFolders = files.ownFolders.filter((folder) => folder.files.every((file) => saved.has(file)))
   verdict.ownDeletes.push(...saved, ...savedFolders.map(({ path }) => path))
-  return verdict
+  const only = verdict.others.length > 0 && !verdict.losesOwn ? sharedRenames(command, cwd, ctx) : null
+  const listed = new Set([...verdict.own, ...verdict.ownDeletes, ...verdict.others.map(({ path }) => path)])
+  const renames = only?.renames.filter(({ from }) => verdict.others.some(({ path }) => path === from)) ?? []
+  return only?.deletes.every((path) => listed.has(path)) && renames.length > 0 ? { ...verdict, renames } : verdict
 }
 
 /** What a command is about to change in the shared folders, for its record. */

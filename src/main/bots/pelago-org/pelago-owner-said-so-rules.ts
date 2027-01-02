@@ -19,6 +19,7 @@ import {
   parseStrictDeleteClause
 } from './pelago-owner-said-so-grammar'
 import { ownerNamedCommand } from './pelago-owner-said-so-command'
+import { holdsBackRename, ownerNamedRenames, type OwnerRename } from './pelago-owner-said-so-rename'
 import { matchQuestionPairedRelativeDelete, questionLists } from './pelago-owner-said-so-questions'
 import { isAboutThatServer, ownerNamedServerWork, type OwnerServerWork } from './pelago-owner-said-so-server'
 
@@ -79,6 +80,8 @@ export type OwnerSaidSoActionRequest = {
   localLookPort?: number
   /** A command that has no other name than itself: the owner has to have written it out. */
   commandLine?: string
+  /** Files that only get a free name in their folder. Without `requiredDestinations` they are all there is to it. */
+  renames?: readonly OwnerRename[]
 }
 
 export type OwnerSaidSoApproval = {
@@ -116,7 +119,8 @@ function collectTargetTokens(request: OwnerSaidSoActionRequest): string[] {
       ...(d.aliases ?? []),
       ...(d.fileName ? [d.fileName] : [])
     ]),
-    request.gitPush?.branch
+    request.gitPush?.branch,
+    ...(request.renames ?? []).flatMap(({ from, to }) => [from, to])
   ]
   return [...new Set(raw.filter((v): v is string => Boolean(v && v.trim())).map((v) => v.trim()))]
 }
@@ -254,11 +258,12 @@ export function matchOwnerSaidSo(
         ...(request.destination ? { destination: request.destination } : {})
       }
     }
-    if (hasNegationOrHoldOrQuestion(clean, request.actionKind)) {
+    if (hasNegationOrHoldOrQuestion(clean, request.actionKind) || (request.renames && holdsBackRename(clean))) {
       return null
     }
     if (
       msg.questionContext &&
+      !request.renames &&
       isAboutThatServer(msg.questionContext, request) &&
       matchQuestionPairedRelativeDelete(clean, msg.questionContext, request, msg.questionOptions)
     ) {
@@ -303,7 +308,9 @@ export function matchOwnerSaidSo(
       byCommand ||
       (request.serverWork
         ? ownerNamedServerWork(masked, request.serverWork, msg.questionContext)
-        : !request.commandLine && isOrdered())
+        : !request.commandLine &&
+          (!request.renames || ownerNamedRenames(clauses, request.renames)) &&
+          ((request.renames && !request.requiredDestinations) || isOrdered()))
     if (!matched) {
       // What was said before the question is settled by the answer to it.
       if (request.isLastingDelete && msg.questionContext && questionLists(msg.questionContext, request)) {

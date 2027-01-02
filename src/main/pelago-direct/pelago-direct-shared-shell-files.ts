@@ -35,12 +35,12 @@ export type SharedShellFiles = {
 }
 
 const COPIES = new Set(['cp', 'copy', 'copy-item', 'cpi', 'xcopy', 'robocopy', 'install'])
-const MOVES = new Set(['mv', 'move', 'move-item', 'mi'])
-const RENAMES = new Set(['ren', 'rename-item', 'rni'])
-const DELETES = new Set(['rm', 'del', 'erase', 'unlink', 'remove-item', 'ri', 'rmdir', 'rd'])
+export const MOVES = new Set(['mv', 'move', 'move-item', 'mi'])
+export const RENAMES = new Set(['ren', 'rename-item', 'rni'])
+export const DELETES = new Set(['rm', 'del', 'erase', 'unlink', 'remove-item', 'ri', 'rmdir', 'rd'])
 /** These put the content of a folder straight into the target, never the folder itself; so does `cp -r x/.`. */
 const COPIES_CONTENT = new Set(['xcopy', 'robocopy'])
-const ENTERS = new Set(['cd', 'chdir', 'pushd', 'sl', 'set-location', 'push-location'])
+export const ENTERS = new Set(['cd', 'chdir', 'pushd', 'sl', 'set-location', 'push-location'])
 const TARGET_FLAG_RE = /^(?:-des[a-z]*|-newn[a-z]*|-t|--target-directory)$/i
 const PATH_FLAG_RE = /^-(?:path|literalpath|filepath)$/i
 const VALUE_FLAG_RE = /^-(?:filter|include|exclude|erroraction|ea|encoding|value|width)$/i
@@ -53,7 +53,7 @@ const splitList = (word: string, isDelete: boolean): string[] =>
     ? word.split(',').filter(Boolean)
     : [word]
 
-function namedPaths({ program, args }: ShellCommand): Named {
+export function namedPaths({ program, args }: ShellCommand): Named {
   const isWindows = /^(?:copy|move|ren|del|erase|rd|rmdir|xcopy|robocopy)$/.test(program)
   const from: string[] = []
   let to: string | null = null

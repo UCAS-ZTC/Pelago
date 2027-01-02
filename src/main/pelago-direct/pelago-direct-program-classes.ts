@@ -4,6 +4,7 @@
 // 3. Everything else (unknown tools, local binaries, perl/ruby/php/java/Rscript/lua, cargo/go/pytest/vitest/npx, vim/less) -> opaque
 import { posix } from 'node:path'
 import type { ShellCommand } from './pelago-direct-command-words'
+import { isCertutilHash } from './pelago-direct-file-hash-command'
 import {
   isOrdinaryDatabaseName,
   SQLITE_DB_EXT_RE,
@@ -292,6 +293,6 @@ export function classifyProgramForOrdinaryWork(
   }
   if (MAKE_RUNNERS.has(program)) { return 'make_runner' }
   if (INSPECTABLE_RUNNERS_RE.test(program)) { return 'inspectable' }
-  if (PURE_DATA_TOOLS.has(program)) { return 'pure' }
+  if (PURE_DATA_TOOLS.has(program) || isCertutilHash(program, args)) { return 'pure' }
   return 'opaque'
 }
