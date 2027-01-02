@@ -5,7 +5,7 @@ import { chatDay, chatTime, dayListText } from './chat-folding-text'
 import { chatLedger } from './chat-ledger'
 import { chatMatterFacts } from './chat-matter-facts'
 import { matterOfTurn, type ChatMatter } from './chat-matters'
-import { CHAT_PATH_PREFIX, isChatRecordPath } from './chat-record-path'
+import { CHAT_PATH_PREFIX, opensChatRecord } from './chat-record-path'
 import { searchEntries } from './chat-search'
 import { messageText, type ChatRecordItem, type ChatTurn } from './chat-turns'
 
@@ -24,15 +24,6 @@ function argumentLines(input: unknown): string[] {
   )
 }
 
-/** As a tool, or as the command other engines type. */
-function opensTheRecord(input: unknown): boolean {
-  const { path, command } = input && typeof input === 'object' ? { path: '', command: '', ...input } : { path: '', command: '' }
-  return (
-    (typeof path === 'string' && isChatRecordPath(path)) ||
-    (typeof command === 'string' && /\bdoc read\b.*--file[ =]["']?chat:/.test(command))
-  )
-}
-
 function itemText({ body }: ChatRecordItem, resultChars: number): string | null {
   if (body.kind === 'message') {
     const text = messageText(body)
@@ -42,7 +33,7 @@ function itemText({ body }: ChatRecordItem, resultChars: number): string | null 
     return body.kind === 'status' ? `[note] ${body.text}` : null
   }
   const { output, state } = body
-  if (opensTheRecord(body.input)) {
+  if (opensChatRecord(body.input)) {
     // What was read then would stand here once more, and every search would find itself.
     return '[you looked into the record of your chats]'
   }
@@ -65,6 +56,10 @@ export function turnRecordText(turn: ChatTurn, resultChars = Number.POSITIVE_INF
     ...turn.items.flatMap((item) => itemText(item, resultChars) ?? [])
   ].join('\n')
 }
+
+/** A turn as its path opens it. */
+const turnFileText = (matter: ChatMatter, turn: ChatTurn): string =>
+  `T${turn.number} \u00b7 ${matter.title}\nA turn of M${matter.number}.\n\n${turnRecordText(turn)}`
 
 export const matterRecordText = ({ number, title, turns }: ChatMatter, path = ''): string =>
   [
@@ -105,16 +100,16 @@ export function recordPartText(record: ChatRecord, kind: 'M' | 'T', number: numb
     return null
   }
   const turn = matter.turns.find((entry) => entry.number === number)!
-  return kind === 'M' ? matterRecordText(matter, record.path) : turnRecordText(turn)
+  return kind === 'M' ? matterRecordText(matter, record.path) : turnFileText(matter, turn)
 }
 
 export function searchRecordText(query: string, records: readonly ChatRecord[]): string {
   const entries = records.flatMap((record) =>
     record.matters.flatMap((matter) =>
-      matter.turns.map((turn) => ({ record, matter, turn, text: turnRecordText(turn) }))
+      matter.turns.map((turn) => ({ record, matter, turn, text: turnFileText(matter, turn) }))
     )
   )
-  const hits = searchEntries(query, entries, ({ text, matter }) => `${matter.title}\n${text}`)
+  const hits = searchEntries(query, entries, ({ text }) => text)
   if (hits.length === 0) {
     return `Nothing in the record holds any of these words: ${query}. Try others, or the path ${CHAT_PATH_PREFIX}list for all matters.`
   }

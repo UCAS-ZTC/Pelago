@@ -3,6 +3,7 @@ import { basename } from 'node:path'
 import type { PelagoDigestLocale } from '../../../shared/ztc-bots/pelago-operating-digest-rpc'
 import { innerCodexCommand } from '../../codex/structured/prompts/codex-employee-action-reader'
 import type { JournalLatestToolActivity } from '../../native-chat/agent-session-journal/journal-domain-latest-tool-activity'
+import { opensChatRecord } from '../../pelago-direct/chat-folding/chat-record-path'
 import { parseGovernedTokens } from '../../pelago-direct/pelago-direct-command-tokenizer'
 import { TOOL_CARD_BY_NAME, type PelagoToolDelegationActivitySpec } from '../../pelago-tools'
 import { fillOverviewCopy } from './pelago-company-overview-copy'
@@ -213,6 +214,9 @@ export function describeJournalToolActivity(
     return null
   }
   const lower = rawName.toLowerCase()
+  if (opensChatRecord(activity.input)) {
+    return copy.toolReadRecord
+  }
   const file = extractPathBasename(activity.input)
 
   // Antigravity MCP calls arrive with name === 'execute' and input.{ServerName, ToolName}.

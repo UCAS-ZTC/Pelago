@@ -36,7 +36,10 @@ export const NATIVE_CHAT_TOOL_ROW_VERB_COPY = {
   triedFetch: 'Tried to fetch',
   searchingWeb: 'Searching the web',
   searchedWeb: 'Searched the web',
-  triedSearchWeb: 'Tried to search the web'
+  triedSearchWeb: 'Tried to search the web',
+  readingRecord: 'Looking in the chat record',
+  readRecord: 'Looked in the chat record',
+  triedReadRecord: 'Tried to look in the chat record'
 } as const
 
 export type NativeChatToolRowVerb = keyof typeof NATIVE_CHAT_TOOL_ROW_VERB_COPY
@@ -177,6 +180,12 @@ function applyCardLineLabel(
   }
 }
 
+/** What was looked for in the record of a chat, in words: the title of the matter, or the words of a search. */
+function chatRecordTarget(path: string, result: NativeChatToolResultBlock | undefined): string {
+  const words = /^chat:(?:[0-9a-f-]{8,}\/)?(?:find|search)\s+(.+)$/is.exec(path)?.[1]
+  return words?.trim() ?? /^(?:\d+: )?[MT]\d+ \u00b7 (.+)$/m.exec(result?.output ?? '')?.[1]?.trim() ?? ''
+}
+
 /** What a tool row says: the verb for its category and state, and the target it names. */
 export function nativeChatToolLineLabel(
   call: NativeChatToolCallBlock,
@@ -240,6 +249,10 @@ export function nativeChatToolLineLabel(
     } else if (completed || result !== undefined || call.exitCode !== undefined) {
       verb = 'ran'
     }
+  } else if (category === 'read' && display.filePath?.startsWith(BOT_CHAT_ID_PREFIX)) {
+    verb = phaseVerb(phase, { running: 'readingRecord', completed: 'readRecord', failed: 'triedReadRecord' })
+    target = chatRecordTarget(display.filePath, result)
+    title = target
   } else if (category === 'read' || category === 'fileChange') {
     const read = category === 'read'
     if (running) {

@@ -20756,7 +20756,10 @@
           "triedSearch": "尝试搜索",
           "triedList": "尝试列出",
           "triedFetch": "尝试获取",
-          "triedSearchWeb": "尝试搜索网页"
+          "triedSearchWeb": "尝试搜索网页",
+          "readingRecord": "正在查阅聊天记录",
+          "readRecord": "查阅聊天记录",
+          "triedReadRecord": "尝试查阅聊天记录"
         },
         "runBrowserOne": "使用了浏览器",
         "runPlanOne": "更新了计划",

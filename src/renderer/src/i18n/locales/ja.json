@@ -20752,7 +20752,10 @@
           "triedSearch": "検索を試行",
           "triedList": "一覧表示を試行",
           "triedFetch": "取得を試行",
-          "triedSearchWeb": "ウェブ検索を試行"
+          "triedSearchWeb": "ウェブ検索を試行",
+          "readingRecord": "チャット履歴を確認中",
+          "readRecord": "チャット履歴を確認",
+          "triedReadRecord": "チャット履歴の確認を試行"
         },
         "runBrowserOne": "ブラウザを使用しました",
         "runPlanOne": "計画を更新しました",

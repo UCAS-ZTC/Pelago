@@ -21537,7 +21537,10 @@
           "triedSearch": "A tenté de rechercher",
           "triedList": "A tenté de lister",
           "triedFetch": "A tenté de récupérer",
-          "triedSearchWeb": "A tenté de rechercher sur le web"
+          "triedSearchWeb": "A tenté de rechercher sur le web",
+          "readingRecord": "Consulte l'historique du chat",
+          "readRecord": "A consulté l'historique du chat",
+          "triedReadRecord": "A tenté de consulter l'historique du chat"
         },
         "runBrowserOne": "Navigateur utilisé",
         "runPlanOne": "Plan mis à jour",

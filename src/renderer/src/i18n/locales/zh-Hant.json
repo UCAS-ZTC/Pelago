@@ -21535,7 +21535,10 @@
           "triedSearch": "嘗試搜尋",
           "triedList": "嘗試列出",
           "triedFetch": "嘗試取得",
-          "triedSearchWeb": "嘗試搜尋網頁"
+          "triedSearchWeb": "嘗試搜尋網頁",
+          "readingRecord": "正在查閱聊天記錄",
+          "readRecord": "查閱聊天記錄",
+          "triedReadRecord": "嘗試查閱聊天記錄"
         },
         "runBrowserOne": "已使用瀏覽器",
         "runPlanOne": "已更新計畫",

@@ -22362,7 +22362,10 @@
           "triedSearch": "Tried to search",
           "triedList": "Tried to list",
           "triedFetch": "Tried to fetch",
-          "triedSearchWeb": "Tried to search the web"
+          "triedSearchWeb": "Tried to search the web",
+          "readingRecord": "Looking in the chat record",
+          "readRecord": "Looked in the chat record",
+          "triedReadRecord": "Tried to look in the chat record"
         },
         "runBrowserOne": "Used the browser",
         "runPlanOne": "Updated the plan",
