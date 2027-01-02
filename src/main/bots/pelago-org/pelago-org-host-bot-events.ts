@@ -3,6 +3,7 @@ import { botTurnFailureText } from '../../../shared/bots/bot-group'
 import { stopToolRequestsOfEmployee } from '../../pelago-tools/entrance/tool-entrance-runtime'
 import type { StructuredAgentSessionRequestFailure } from '../../native-chat/agent-session-wire/observations/structured-agent-session-request-failures'
 import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
+import { lookAtOwnWork } from '../pelago-claims/claims-own-work-host'
 import { botOfSessionOrPersona } from '../bot-session-tabs'
 import type { PelagoApprovalDesk } from './pelago-approval-desk'
 import type { PelagoAutomationGuardHostOps } from './pelago-automation-guard-host-ops'
@@ -28,11 +29,17 @@ export async function handleOrgBotTurnFinished(
     structuredResult?: Record<string, unknown> | null
   }
 ): Promise<void> {
+  const { botId, sessionId, turnId } = input
+  // Behind everything else, which may open the next turn; the owner needs no company for it.
+  const lookAtWork = async (): Promise<void> => {
+    if (turnId && input.outcome === 'success') {
+      await lookAtOwnWork(deps.runtime, { botId, sessionId, turnId, lastWords: input.assistantText ?? '' })
+    }
+  }
   if (!(await deps.hasActiveStore())) {
-    return
+    return lookAtWork()
   }
   // After a failure the same request is sent again by whoever takes over, and a turn the owner stopped stays stopped.
-  const { botId, sessionId, turnId } = input
   if (turnId && input.outcome === 'success') {
     await deps.approvals.managerTurnFinished({ botId, sessionId, turnId }).catch((error: unknown) => {
       console.warn('[pelago-org] could not look for requests a turn left unanswered', error)
@@ -45,6 +52,7 @@ export async function handleOrgBotTurnFinished(
     await deps.supervisor.onIssuerTurnFinished(input).catch(() => 0)
     await deps.supervisor.flushPendingBatchInterimReviews({ botId: input.botId }).catch(() => 0)
   }
+  await lookAtWork()
 }
 
 /** The manager decides by it: told only "Agent antigravity failure", one took a used-up quota for a broken program. */

@@ -1,4 +1,5 @@
 // Pelago Direct executor and pre-approval preview formatter for `edit_spreadsheet` (shared with CLI `bot doc edit`).
+import { formulaSlipLines } from '../pelago-grounding/pelago-xlsx-worksheets'
 import { extname } from 'node:path'
 import { BLOB_SNAPSHOT_MAX_BYTES } from '../bots/pelago-org/pelago-exec-snapshot-blobs'
 import { isENOENT } from '../filesystem/local-file-io/filesystem-path-containment'
@@ -130,7 +131,7 @@ function formatEditReport(
       `Warning: ${count(result.formulaRefWarnings.length, 'formula')} references empty or text cells: ${shown}. Check whether the cell addresses are right.`
     )
   }
-  return lines.join('\n')
+  return [...lines, ...formulaSlipLines(result.bytes)].join('\n')
 }
 
 /** Executes `edit_spreadsheet` (used by Pelago Direct and exported for CLI `bot doc edit`). */

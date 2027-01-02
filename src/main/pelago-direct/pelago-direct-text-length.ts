@@ -35,6 +35,9 @@ const seen = (line: string): string =>
 
 const countOf = (text: string): number => [...text].filter((char) => char.trim()).length
 
+/** Its letters and numbers alone. */
+const bare = (line: string): string => line.replace(/[^\p{L}\p{N}]/gu, '')
+
 function looksLikeTitle(line: string, next: string | undefined): boolean {
   if (HEADING.test(line) || WHOLE_BOLD.test(line)) {
     return true
@@ -63,8 +66,8 @@ function splitTitle(text: string): { title: string | null; body: string } {
   if (looksLikeTitle(lines[first]!, lines[first + 1])) {
     end = first + 1
     const second = lines.findIndex((line, index) => index >= end && seen(line).trim() !== '')
-    // The name of the file as heading, and below it the title of the piece.
-    if (HEADING.test(lines[first]!) && second !== -1 && WHOLE_BOLD.test(lines[second]!)) {
+    // The name of the file as heading, and below it the title of the piece; or the same title once more.
+    if (second !== -1 && ((HEADING.test(lines[first]!) && WHOLE_BOLD.test(lines[second]!)) || bare(lines[second]!) === bare(lines[first]!))) {
       end = second + 1
     }
   }

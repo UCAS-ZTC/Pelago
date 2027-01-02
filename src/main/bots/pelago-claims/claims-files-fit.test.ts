@@ -29,6 +29,8 @@ describe('the length of a text', () => {
     ['marks of Markdown do not count; its maker said 91 too', notices.NOTE_BELOW.text, 91, 11],
     ['a title in brackets; the manager counted 83 and 13', notices.IN_ORDER.text, 83, 13],
     ['a title in front of the first sentence', notices.ONLY_ONE_LINE.text, 74, 9],
+    // company32 and company53: the writing tool put the title there, and the text began with it again.
+    ['the same title twice', '\u62a5\u540d\u901a\u77e5\n\u62a5\u540d \u00b7 \u901a\u77e5\n\u660e\u5929\u89c1\u3002', 4, 9],
     ['no title', '\u4eca\u5929\u5f00\u4f1a\u3002\u8bf7\u51c6\u65f6\u3002', 9, 0],
     ['one line that is no title of anything', '\u62a5\u540d\u901a\u77e5', 4, 0]
   ])('%s', (_why, text, characters, titleCharacters) => {
@@ -111,6 +113,18 @@ describe('a limit in plain words', () => {
     expect(length('\u8bfb\u4e66\u65e5\u7b79\u5907', body, names.toReversed())).toBeNull()
     expect(length('\u8bfb\u4e66\u65e5\u7b79\u5907', '\u6b63\u6587 100 \u5b57\u4ee5\u5185', names)).toBeNull()
     expect(length('\u901a\u77e5', '\u6b63\u6587 100 \u5b57\u4ee5\u5185\n\u5168\u6587 200 \u5b57\u4ee5\u5185')).toBeNull()
+  })
+
+  it('holds for the thing in its own phrase, when one sentence asks for several', () => {
+    const body = '\u8981\u7269\u54c1\u6e05\u5355\uff08Excel\uff09\u3001\u5f53\u5929\u6d41\u7a0b\u8868\uff08Word\uff0c\u4e00\u9875\uff09\u3001100 \u5b57\u4ee5\u5185\u7684\u901a\u77e5\u3002'
+    const schedule = '\u6d41\u7a0b\u8868.docx'
+    const notice = 'notice.docx \u62a5\u540d\u901a\u77e5'
+    for (const names of [[schedule, notice], [schedule], [notice]]) {
+      expect(names.map((name) => lengthLimitFor(order('', body), name, names)?.atMost ?? null)).toEqual(names.map((name) => (name === notice ? 100 : null)))
+      expect(names.map((name) => pageLimitFor(order('', body), name, names)?.atMost ?? null)).toEqual(names.map((name) => (name === schedule ? 1 : null)))
+    }
+    const script = '\u4e3b\u6301\u4eba\u4e32\u8bcd.docx'
+    expect(pageLimitFor(order('', '\u64b0\u5199\u4e3b\u6301\u4eba\u4e32\u8bcd\uff0c\u5f62\u6210\u4e00\u9875 Word \u6587\u6863'), script, [script])?.atMost).toBe(1)
   })
 
   it('is not taken from the point about somebody else\u2019s piece', () => {

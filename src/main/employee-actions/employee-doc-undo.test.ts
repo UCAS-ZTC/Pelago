@@ -17,7 +17,7 @@ import { formatHelp } from '../../cli/discovery/help'
 import { COMMAND_SPECS } from '../../cli/specs'
 import { AcpEmployeeActions } from '../acp/requests/acp-employee-actions'
 import { inProcessPelagoOrg } from '../bots/pelago-org/pelago-org-ops'
-import { filesMadeTogetherNote } from '../bots/pelago-org/pelago-files-made-together'
+import { filesMadeTogetherNote, noteFilesLookedInto } from '../bots/pelago-org/pelago-files-made-together'
 import { PelagoOrgStore } from '../bots/pelago-org/pelago-org-store'
 import { CodexEmployeeActions } from '../codex/structured/prompts/codex-employee-actions'
 import type { CodexSession } from '../codex/structured/session-lifecycle/codex-structured-session-state'
@@ -546,5 +546,11 @@ describe('files made together', () => {
     // Said once: the next change of the same files does not say it again.
     expect(await run('turn-2', 'edit_file', { path: '流程.txt', old_text: '4 组', new_text: '6 组' })).not.toContain('Made together')
     expect(await run('turn-2', 'write_file', { path: '通知.txt', content: '预计 60 人' })).not.toContain('Made together')
+
+    // Pelago looked into these files itself and named what is off: the turn that puts it right is not told to look again.
+    noteFilesLookedInto(directCtx.sessionId)
+    expect(await run('turn-3', 'edit_file', { path: '通知.txt', old_text: '60 人', new_text: '61 人' })).not.toContain('Made together')
+    expect(await run('turn-3', 'edit_file', { path: '通知.txt', old_text: '61 人', new_text: '62 人' })).not.toContain('Made together')
+    expect(await run('turn-4', 'edit_file', { path: '通知.txt', old_text: '62 人', new_text: '63 人' })).toContain('Made together')
   })
 })

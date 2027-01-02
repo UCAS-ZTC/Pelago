@@ -108,6 +108,30 @@ export async function openChatRecords() {
         items: items.map((item) => ({ ...item, observedAt: at, turnScope, ownerFence: fence })) as never
       })
     },
+    /** Whole turns one after the other, each opened by the first of what was said to the employee; the rest came into it. */
+    async writeTurns(sessionId: string, turns: readonly { id: string; told: readonly { text: string; source?: string }[]; rows: readonly ChatRow[]; at: number }[]): Promise<void> {
+      const { journal, fence } = chats.get(sessionId) ?? (await open(sessionId, Date.now()))
+      const identity = (uuid: string) => ({ provider: 'claude' as const, sessionId, uuid })
+      const items = turns.flatMap(({ id, told, rows, at }) => {
+        const turnItemId = agentJournalItemKey(identity(id))
+        const inTurn = { kind: 'turn' as const, turnItemId }
+        const messages = told.map(({ text, source }, index) => ({
+          identity: identity(`${id}-told-${index}`),
+          body: { kind: 'message', role: 'user', blocks: [{ type: 'text', text }], ...(source ? { memorySource: source } : { typedBy: { by: 'host' } }) },
+          turnScope: index === 0 ? { kind: 'thread' as const } : inTurn,
+          observedAt: at
+        }))
+        const turn = {
+          identity: identity(id),
+          body: { kind: 'turn', turnId: id, state: 'completed', outcome: 'success', startedAt: at, completedAt: at, userItemId: agentJournalItemKey(identity(`${id}-told-0`)) },
+          turnScope: inTurn,
+          observedAt: at
+        }
+        return [messages[0]!, turn, ...messages.slice(1), ...rows.map((row, index) => ({ identity: identity(`${id}-row-${index}`), body: bodyOf(row), turnScope: inTurn, observedAt: at }))]
+      })
+      // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: rows as the journal keeps them.
+      await journal.write({ kind: 'epoch-replace', reason: 'legacy_import', fence, items: items.map((item) => ({ ...item, ownerFence: fence })) as never })
+    },
     async close(): Promise<void> {
       setStructuredAgentSessionHost(null)
       await Promise.allSettled([...chats.values()].map(({ journal }) => journal.close()))

@@ -168,6 +168,9 @@ export function parseDeliverableFileFacts(raw: unknown): PelagoDeliverableFileFa
     if (text) {
       fact.text = text
     }
+    if (typeof item.pdfPages === 'number' && item.pdfPages > 0) {
+      fact.pdfPages = item.pdfPages
+    }
     out.push(fact)
   }
   return out

@@ -14,6 +14,7 @@ import {
   formatDocxPageSummary,
   formatDocxWordCount
 } from '../../pelago-grounding/pelago-docx-metrics'
+import { pdfTextViaWorker } from '../../google/google-pdf-text-client'
 import { extractPptxGroundingSource } from '../../pelago-grounding/pelago-pptx-source-parser'
 import { formatWordExactPagesLine } from '../../pelago-office-files/pelago-docx-exact-pages-read'
 import { getActiveWordPageCounter } from '../../pelago-office-files/pelago-docx-word-pages'
@@ -31,6 +32,7 @@ export type { PelagoDeliverableXlsxFact, PelagoDeliverableXlsxSheetFact }
 const MAX_OFFICE_INSPECT_BYTES = 50 * 1024 * 1024
 const MAX_HASH_STREAM_BYTES = 256 * 1024 * 1024
 const MAX_INSPECT_FILES = 20
+const PDF_TIMEOUT_MS = 15_000
 
 export type PelagoDeliverableFileKind = 'docx' | 'xlsx' | 'pptx' | 'other'
 
@@ -60,6 +62,8 @@ export type PelagoDeliverableFileFact = {
   pptx?: { slideCount: number }
   /** The words of a Word document or a plain text file. */
   text?: PelagoDeliverableTextFact
+  /** Of a PDF. */
+  pdfPages?: number
 }
 
 export type CurrentFileHashResult =
@@ -177,6 +181,10 @@ function inspectDocxObjectiveFacts(
   }
 }
 
+/** Null when it cannot be read: then nothing is said of its pages. */
+const countPdfPages = (bytes: Uint8Array): Promise<number | null> =>
+  pdfTextViaWorker(bytes, { startPage: 1, endPage: 1, maxPages: 1 }, PDF_TIMEOUT_MS).then(({ pages }) => pages, () => null)
+
 /** Measures objective facts for one deliverable file; never throws and separates read vs parse failures. */
 export async function inspectDeliverableFileFacts(
   filePath: string
@@ -244,7 +252,8 @@ export async function inspectDeliverableFileFacts(
   }
   if (kind === 'other') {
     const text = textFactOfFile(name, bytes)
-    return text ? { ...base, text } : base
+    const pdfPages = bytes && /\.pdf$/i.test(name) ? await countPdfPages(bytes) : null
+    return { ...base, ...(text ? { text } : {}), ...(pdfPages ? { pdfPages } : {}) }
   }
   if (!bytes) {
     return { ...base, parseError: 'file exceeds 50 MB Office detail inspection limit' }

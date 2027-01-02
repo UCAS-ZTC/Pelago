@@ -12260,6 +12260,9 @@
       "tooManyWords": "{{name}}：{{has}} 词，要求不超过 {{wants}} 词",
       "tooManyPages": "{{name}}：{{has}} 页，要求不超过 {{wants}} 页",
       "noFormulas": "{{name}}：要求使用公式，表格中没有公式",
+      "formulaSlip": "{{name}}：公式疑点 {{cells}}",
+      "oldNumber": "{{name}}：仍写“{{words}}”，现为 {{wants}}",
+      "piecesMissing": "要求{{words}}，目前文件 {{has}} 个",
       "noteInFile": "{{name}}：文件中留有制作说明“{{words}}”",
       "noWork": "无操作记录，请核对",
       "allFailed": "操作均未成功，请核对"

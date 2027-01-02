@@ -39,8 +39,8 @@ const FOR_A_PART = new RegExp(
 )
 /** What may stand around a limit without saying whose it is. */
 const SAYS_NOT_WHOSE = new RegExp(
-  '正文|全文|全篇|通篇|篇幅|总?字数|页数|总长|长度|严格|控制|限制|要求|务必|必须|仍然?|确认|保持|排版后?|实际|正好|只有|就|共|总|计|在|为|是|要|含|包括|不|标点|符号|空格|标题|数字|格式|输出|文档|文件|成品|纸|的|和|与|也|都|以|请|把|压到|之|内|文字|一份|一则|一条|一篇|也算',
-  'g'
+  '正文|全文|全篇|通篇|篇幅|总?字数|页数|总长|长度|严格|控制|限制|要求|务必|必须|仍然?|确认|保持|排版后?|实际|正好|只有|就|共|总|计|在|为|是|要|含|包括|不|标点|符号|空格|标题|数字|格式|输出|文档|文件|成品|纸|的|和|与|也|都|以|请|把|压到|之|内|文字|一份|一则|一条|一篇|也算|形成|做成|写成|制成|交付|word|excel|docx?|xlsx?|pdf|ppt',
+  'gi'
 )
 
 const sentencesOf = (text: string): string[] => text.split(/\n|[\u3002\uff1b;]|\.(?=\s|$)/).filter((part) => part.trim())
@@ -49,6 +49,8 @@ type Found<Limit> = {
   limit: Limit
   /** With the heading it stands under. */
   sentence: string
+  /** The limit as it is written there. */
+  words: string
   /** It can only mean the piece as a whole. */
   isWhole: boolean
   /** The other headings of the order: what they name is another piece. */
@@ -63,8 +65,10 @@ function clauseAt(sentence: string, at: number, end: number): string {
   return `${before}@${after}`
 }
 
-const saysNotWhose = (sentence: string): boolean =>
-  (sentence.replace(LENGTH, '').replace(PAGES, '').replace(SAYS_NOT_WHOSE, '').match(/\p{Script=Han}|[a-z]{3,}/giu)?.length ?? 0) <= 2
+/** How many words are left once the limit and all that says not whose it is are gone. */
+const wordsLeft = (sentence: string): number =>
+  sentence.replace(LENGTH, '').replace(PAGES, '').replace(SAYS_NOT_WHOSE, '').match(/\p{Script=Han}|[a-z]{3,}/giu)?.length ?? 0
+const saysNotWhose = (sentence: string): boolean => wordsLeft(sentence) <= 2
 
 const IS_HEADING = new RegExp('^\\s*(?:\\d+[.)、]|#{1,6}\\s|[一二三四五六七八九十]+、|[（(]\\d+[）)])|[：:]\\s*$')
 const IS_POINT = /^\s*[-*\u2022\u00b7]/
@@ -91,6 +95,7 @@ function limitsIn<Limit>(
         if (limit) {
           found.push({
             limit,
+            words: match[0],
             sentence: under ? `${under}\n${sentence}` : sentence,
             isWhole: isTitle || (under === '' && saysNotWhose(sentence)),
             besides: under ? headings.filter((other) => other !== under) : []
@@ -137,8 +142,35 @@ function namesFile(sentence: string, name: string, others: readonly string[]): b
   return [...pairsOf(name.replace(/\.\w+$/, ''))].some((pair) => inSentence.has(pair) && !shared.has(pair))
 }
 
+/** The parts of a sentence that each speak of one thing: "the schedule (Word, one page), a notice within 100 characters". */
+function phrasesOf(sentence: string): string[] {
+  const phrases = ['']
+  let depth = 0
+  for (const char of sentence) {
+    depth += /[(\uff08]/.test(char) ? 1 : /[)\uff09]/.test(char) ? -1 : 0
+    if (depth <= 0 && /[\uff0c,\u3001\uff1b;\uff1a:\n]/.test(char)) {
+      phrases.push('')
+    } else {
+      phrases[phrases.length - 1] += char
+    }
+  }
+  return phrases
+}
+
+/** Whether the limit is for this file: the phrase that holds it names the file, or the nearest one before it that names
+ *  anything does. */
+function isMeantFor(found: Pick<Found<unknown>, 'sentence' | 'words'>, name: string, others: readonly string[]): boolean {
+  const phrases = phrasesOf(found.sentence)
+  for (let index = phrases.findIndex((phrase) => phrase.includes(found.words)); index >= 0; index -= 1) {
+    if (wordsLeft(phrases[index]!) > 0) {
+      return namesFile(phrases[index]!, name, others)
+    }
+  }
+  return false
+}
+
 /** The one limit the order sets for this file, null when there is none or more than one reading. `names` are all files of
- *  this kind that were handed in. */
+ *  this kind that were handed in, each with the title it bears. */
 function limitFor<Limit extends { atMost: number }>(
   found: readonly Found<Limit>[],
   name: string,
@@ -146,7 +178,7 @@ function limitFor<Limit extends { atMost: number }>(
 ): Limit | null {
   const others = names.filter((other) => other !== name)
   const meant = found.filter(
-    ({ sentence, isWhole, besides }) => (isWhole && others.length === 0) || namesFile(sentence, name, [...others, ...besides])
+    (one) => (one.isWhole && others.length === 0) || isMeantFor(one, name, [...others, ...one.besides])
   )
   return meant.length > 0 && meant.every(({ limit }) => limit.atMost === meant[0]!.limit.atMost)
     ? (meant.find(({ limit }) => 'withTitle' in limit && limit.withTitle) ?? meant[0]!).limit

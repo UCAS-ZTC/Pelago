@@ -1,18 +1,7 @@
 // Pure-TS objective .xlsx workbook summary extractor for deliverable check records.
 // Reuses pelago-grounding XML/formula parsers with zero Electron imports and ASCII-safe regexes.
-import { openOoxmlZipArchive } from '../../pelago-grounding/pelago-ooxml-zip'
-import {
-  formatXlsxTypedValue,
-  parseWorksheetXml,
-  type ParsedWorksheet
-} from '../../pelago-grounding/pelago-xlsx-cell-reader'
-import { parseExcelWorkbookDateStyles } from '../../pelago-grounding/pelago-xlsx-dates'
-import { parseExcelWorkbookNumberFormats } from '../../pelago-grounding/pelago-xlsx-number-formats'
-import { evaluateParsedXlsxFormulas } from '../../pelago-grounding/pelago-xlsx-read-eval'
-import {
-  parseXlsxSharedStrings,
-  resolveXlsxWorkbookSheets
-} from '../../pelago-grounding/pelago-xlsx-workbook-meta'
+import { findFormulaSlips, type FormulaSlip } from '../../pelago-grounding/pelago-xlsx-formula-slips'
+import { readXlsxWorksheets, slipSheetsOf } from '../../pelago-grounding/pelago-xlsx-worksheets'
 import { columnLetters } from '../../pelago-office-files/pelago-xlsx-cells'
 import { ExcelError } from '../../pelago-office-files/pelago-xlsx-values'
 import { findXlsxGaps, type PelagoXlsxGaps } from './pelago-deliverable-xlsx-gaps'
@@ -42,6 +31,8 @@ export type PelagoDeliverableXlsxFact = {
   errorCellCount: number
   errorSamples?: string[]
   totals: string[]
+  /** Formulas that are plainly off. */
+  slips?: FormulaSlip[]
 } & PelagoXlsxGaps
 
 function isErrorCell(value: unknown, kind: string, displayText: string): boolean {
@@ -62,64 +53,7 @@ export function analyzeXlsxObjectiveFacts(
   bytes: Uint8Array,
   label = 'workbook.xlsx'
 ): PelagoDeliverableXlsxFact {
-  const zip = openOoxmlZipArchive(bytes, label)
-  const wbXml = zip.readXmlEntry('xl/workbook.xml')
-  const sheetEntries = resolveXlsxWorkbookSheets(zip, wbXml)
-  if (sheetEntries.length === 0) {
-    throw new Error(`"${label}" has no worksheets.`)
-  }
-  const stylesXml = zip.readXmlEntry('xl/styles.xml')
-  const dateStyles = parseExcelWorkbookDateStyles(wbXml, stylesXml)
-  const numberFormats = parseExcelWorkbookNumberFormats(stylesXml)
-  const sharedStrings = parseXlsxSharedStrings(zip.readXmlEntry('xl/sharedStrings.xml'))
-
-  const parsedSheets: ParsedWorksheet[] = []
-  let needsEval = false
-  for (const entry of sheetEntries) {
-    const xml = zip.readXmlEntry(entry.path)
-    if (!xml) {
-      continue
-    }
-    const sheet = parseWorksheetXml({
-      name: entry.name,
-      xml,
-      sharedStrings,
-      dateStyles,
-      numberFormats
-    })
-    parsedSheets.push(sheet)
-    if (sheet.hasUncachedFormula) {
-      needsEval = true
-    }
-  }
-  if (parsedSheets.length === 0) {
-    throw new Error(`"${label}" worksheets could not be read.`)
-  }
-
-  if (needsEval) {
-    const evaluated = evaluateParsedXlsxFormulas(
-      parsedSheets.map((sheet) => ({
-        name: sheet.name,
-        rowCount: sheet.maxRowCount,
-        colCount: sheet.maxCol,
-        cells: sheet.rawCells
-      }))
-    )
-    for (let sIdx = 0; sIdx < parsedSheets.length; sIdx += 1) {
-      const sheet = parsedSheets[sIdx]!
-      for (const [posKey, cell] of sheet.rawCells) {
-        if (cell.kind !== 'formula' || cell.value !== undefined) {
-          continue
-        }
-        const val = evaluated.get(`${sIdx}:${posKey}`)
-        if (val !== undefined) {
-          cell.value = val
-          cell.displayText = formatXlsxTypedValue(val, cell.styleIdx, dateStyles, numberFormats)
-        }
-      }
-    }
-  }
-
+  const parsedSheets = readXlsxWorksheets(bytes, label)
   const multiSheet = parsedSheets.length > 1
   const sheets: PelagoDeliverableXlsxSheetFact[] = parsedSheets
     .slice(0, MAX_REPORTED_SHEETS)
@@ -183,6 +117,7 @@ export function analyzeXlsxObjectiveFacts(
     }
   }
 
+  const slips = findFormulaSlips(slipSheetsOf(parsedSheets))
   const totals = [...labeledTotals, ...sumFormulaTotals].slice(0, MAX_REPORTED_TOTALS)
   return {
     sheets,
@@ -191,6 +126,7 @@ export function analyzeXlsxObjectiveFacts(
     errorCellCount,
     ...(errorSamples.length > 0 ? { errorSamples } : {}),
     totals,
+    ...(slips.length > 0 ? { slips } : {}),
     // A long label is a sentence about the total, not the name of its row.
     ...findXlsxGaps(parsedSheets, (label) => label.length <= 12 && TOTAL_LABEL_RE.test(label))
   }
