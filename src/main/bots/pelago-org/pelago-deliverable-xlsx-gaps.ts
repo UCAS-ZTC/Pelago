@@ -14,6 +14,12 @@ export type PelagoXlsxGaps = {
 }
 
 const MAX_SHOWN = 6
+/** A column that only counts the rows. */
+const ROW_NUMBERS = new RegExp('^(?:\u5e8f\u53f7|\u5e8f\u865f|\u7f16\u53f7|\u7de8\u865f|no\\.?|#)$', 'i')
+
+/** The formula without the cells it names: the same for one that was filled down. */
+const shapeOf = (cell: ParsedWorksheetCell | undefined): string | null =>
+  cell?.kind === 'formula' ? (cell.formula ?? '').replace(/\$?[A-Z]{1,3}\$?\d+/g, '#') : null
 const LEAST_FILLED_IN_ROW = 3
 
 const isNumber = (cell: ParsedWorksheetCell | undefined): boolean => cell?.kind === 'number' && cell.mergedFrom === undefined
@@ -66,12 +72,12 @@ export function findXlsxGaps(sheets: readonly ParsedWorksheet[], isTotalLabel: (
       const isTypedTotal = (row: number): boolean => formulas.length + typed.length > 2 && isTotalLabel(sheet.rowLabels.get(row) ?? '')
       found.typedAmongFormulas.push(
         ...typed
-          .filter((row) => (cells.get(row - 1)?.kind === 'formula' && cells.get(row + 1)?.kind === 'formula') || isTypedTotal(row))
+          .filter((row) => (shapeOf(cells.get(row - 1)) !== null && shapeOf(cells.get(row - 1)) === shapeOf(cells.get(row + 1))) || isTypedTotal(row))
           .map(at)
       )
       if (typed.length >= 2 && formulas.length <= 1) {
         const heading = headingOf(cells, typed[0]!)
-        found.typedColumns.push(`${at(typed[0]!)}:${columnLetters(column)}${typed.at(-1)! + 1}${heading ? ` (${heading})` : ''}`)
+        found.typedColumns.push(...(ROW_NUMBERS.test(heading) ? [] : [`${at(typed[0]!)}:${columnLetters(column)}${typed.at(-1)! + 1}${heading ? ` (${heading})` : ''}`]))
       }
       found.openCells.push(
         ...rows.filter((row) => isOpenPlace(cells.get(row)!.displayText)).map((row) => `${at(row)} ${cells.get(row)!.displayText.trim().slice(0, 12)}`)

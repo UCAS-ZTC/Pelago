@@ -126,12 +126,12 @@ export function formatDeliverableFileFactLine(
       x.totals.length > 0
         ? `; totals: ${x.totals.map((t) => scrubPromptLine(t, vaultSecrets)).join(', ')}`
         : ''
-    return `- File ${name}: ${meta}; .xlsx: sheets [${sheetDesc}${extra}]; ${x.formulaCount} formula(s); ${errPart}${totalsPart}${xlsxGapWords(x, asksFor.formulas, (words) => scrubPromptLine(words, vaultSecrets))}`
+    return `- File ${name}: ${meta}; .xlsx: sheets [${sheetDesc}${extra}]; ${x.formulaCount} formula(s); ${errPart}${totalsPart}${x.slips?.length ? `; formulas that seem off: ${scrubPromptLine(x.slips.map(({ words }) => words).join('; '), vaultSecrets)}` : ''}${xlsxGapWords(x, asksFor.formulas, (words) => scrubPromptLine(words, vaultSecrets))}`
   }
   if (fact.pptx) {
     return `- File ${name}: ${meta}; .pptx: ${fact.pptx.slideCount} slide(s)`
   }
-  return `- File ${name}: ${meta}${textPart}`
+  return `- File ${name}: ${meta}${fact.pdfPages ? `; ${fact.pdfPages} page(s)` : ''}${textPart}`
 }
 
 function tokenizeClause(text: string): string[] {
@@ -168,7 +168,7 @@ function objectiveFactsCoverClause(
   const cleanDocx = facts.some((f) => f.readable && !f.parseError && Boolean(f.docx))
   const cleanXlsx = facts.filter((f) => f.readable && !f.parseError && Boolean(f.xlsx))
   const cleanPptx = facts.some((f) => f.readable && !f.parseError && Boolean(f.pptx))
-  if (asksOnlyForPages(clause) && (cleanDocx || cleanPptx)) { return true }
+  if (asksOnlyForPages(clause) && (cleanDocx || cleanPptx || facts.some(({ pdfPages }) => pdfPages))) { return true }
   if (WORD_COUNT_ONLY_RE.test(clause) && cleanDocx) { return true }
   const limit = onlyLengthLimit(clause)
   if (limit && textsKeep(limit, facts)) { return true }

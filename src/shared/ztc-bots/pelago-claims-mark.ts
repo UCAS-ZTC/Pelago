@@ -7,13 +7,15 @@ import type { MessageTranslate } from './pelago-message-translate'
 /** A file that was handed in and does not fit the plain words of the order, or holds words that are no part of it. */
 export type PelagoUnfitFile = {
   readonly name: string
-  readonly what: 'length' | 'pages' | 'formulas' | 'note'
+  readonly what: 'length' | 'pages' | 'formulas' | 'slip' | 'note'
   /** What was counted, and the most the order allows. */
   readonly has?: number
   readonly wants?: number
   /** For a length. */
   readonly unit?: 'characters' | 'words'
-  /** How the order says it; of a note, how it begins. */
+  /** Of a formula that is off: where. */
+  readonly cells?: string
+  /** How the order says it; of a note, how it begins; of a formula, what is off. */
   readonly words: string
 }
 
@@ -33,10 +35,11 @@ export type PelagoClaimsMark = {
 const UnfitFileSchema = lazyZodSchema(() =>
   z.object({
     name: z.string(),
-    what: z.enum(['length', 'pages', 'formulas', 'note']),
+    what: z.enum(['length', 'pages', 'formulas', 'slip', 'note']),
     has: z.number().optional(),
     wants: z.number().optional(),
     unit: z.enum(['characters', 'words']).optional(),
+    cells: z.string().optional(),
     words: z.string()
   })
 )
@@ -59,6 +62,8 @@ export const CLAIMS_ASKED_KEY = 'claimsAsked'
 
 const MAX_NAMES = 8
 const MAX_NAME = 160
+/** Several formulas that are off stand in one line. */
+const MAX_WORDS = 1_200
 
 const namesOf = (raw: unknown): string[] =>
   Array.isArray(raw)
@@ -72,7 +77,7 @@ function unfitOf(raw: unknown): PelagoUnfitFile[] {
   return (Array.isArray(raw) ? raw : []).slice(0, MAX_NAMES).flatMap((entry) => {
     const file = UnfitFileSchema.safeParse(entry)
     return file.success
-      ? [{ ...file.data, name: file.data.name.slice(0, MAX_NAME), words: file.data.words.slice(0, MAX_NAME) }]
+      ? [{ ...file.data, name: file.data.name.slice(0, MAX_NAME), words: file.data.words.slice(0, MAX_WORDS) }]
       : []
   })
 }
@@ -121,7 +126,7 @@ export function joinClaimsMarks(marks: readonly (PelagoClaimsMark | null)[]): Pe
   })
 }
 
-function unfitWords(t: MessageTranslate, { name, what, has = 0, wants = 0, unit, words }: PelagoUnfitFile): string {
+function unfitWords(t: MessageTranslate, { name, what, has = 0, wants = 0, unit, cells = '', words }: PelagoUnfitFile): string {
   switch (what) {
     case 'length':
       return unit === 'words'
@@ -131,6 +136,8 @@ function unfitWords(t: MessageTranslate, { name, what, has = 0, wants = 0, unit,
       return t('pelago.claims.tooManyPages', '{{name}}: {{has}} pages, at most {{wants}} asked for', { name, has, wants })
     case 'formulas':
       return t('pelago.claims.noFormulas', '{{name}}: formulas asked for, none in the table', { name })
+    case 'slip':
+      return t('pelago.claims.formulaSlip', '{{name}}: formulas to check, {{cells}}', { name, cells })
     case 'note':
       return t('pelago.claims.noteInFile', '{{name}}: contains a working note, "{{words}}"', { name, words })
   }
@@ -173,6 +180,7 @@ export const CLAIMS_HOST_WORDS: Readonly<Record<'zh' | 'zh-Hant', Readonly<Recor
     'pelago.claims.tooManyWords': '{{name}}：{{has}} 词，要求不超过 {{wants}} 词',
     'pelago.claims.tooManyPages': '{{name}}：{{has}} 页，要求不超过 {{wants}} 页',
     'pelago.claims.noFormulas': '{{name}}：要求使用公式，表格中没有公式',
+    'pelago.claims.formulaSlip': '{{name}}：公式疑点 {{cells}}',
     'pelago.claims.noteInFile': '{{name}}：文件中留有制作说明“{{words}}”',
     'pelago.claims.noWork': '无操作记录，请核对',
     'pelago.claims.allFailed': '操作均未成功，请核对'
@@ -186,6 +194,7 @@ export const CLAIMS_HOST_WORDS: Readonly<Record<'zh' | 'zh-Hant', Readonly<Recor
     'pelago.claims.tooManyWords': '{{name}}：{{has}} 詞，要求不超過 {{wants}} 詞',
     'pelago.claims.tooManyPages': '{{name}}：{{has}} 頁，要求不超過 {{wants}} 頁',
     'pelago.claims.noFormulas': '{{name}}：要求使用公式，表格中沒有公式',
+    'pelago.claims.formulaSlip': '{{name}}：公式疑點 {{cells}}',
     'pelago.claims.noteInFile': '{{name}}：檔案中留有製作說明「{{words}}」',
     'pelago.claims.noWork': '無操作記錄，請核對',
     'pelago.claims.allFailed': '操作均未成功，請核對'
@@ -209,6 +218,8 @@ function unfitFact({ name, what, has = 0, unit, words }: PelagoUnfitFile): strin
       return `${name} has ${has} pages; the order says "${words}".`
     case 'formulas':
       return `${name} holds no formula, only typed-in numbers; the order says "${words}".`
+    case 'slip':
+      return `In ${name}, formulas seem off: ${words}.`
     case 'note':
       return `${name} holds a note about the work that is no part of the piece ("${words}"). Whoever uses the file gets it too; what is meant for whoever checks it belongs in the report.`
   }

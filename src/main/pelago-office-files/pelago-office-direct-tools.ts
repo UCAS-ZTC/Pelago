@@ -1,4 +1,5 @@
 // Runs `create_document` and `create_spreadsheet` for Pelago Direct.
+import { formulaSlipLines } from '../pelago-grounding/pelago-xlsx-worksheets'
 import type {
   DirectToolExecutionOutput,
   DirectToolRunContext
@@ -194,7 +195,8 @@ export async function execDirectCreateSpreadsheet(
   return {
     text: [
       `${saved.created ? 'Created' : 'Replaced'} the Excel workbook ${saved.displayPath} (${workbook.bytes.byteLength} bytes; ${sheets.join(', ')}).`,
-      ...describeWorkbook(workbook)
+      ...describeWorkbook(workbook),
+      ...formulaSlipLines(workbook.bytes)
     ].join('\n'),
     isError: false
   }

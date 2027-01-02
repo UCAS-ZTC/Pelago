@@ -20,15 +20,15 @@ export const lengthOf = (text: TextMeasure, { unit, withTitle }: Pick<LengthLimi
   unit === 'words' ? text.words : text.characters + (withTitle ? text.titleCharacters : 0)
 
 /** Exact pages only: an estimate may be wrong by one. */
-const pagesOf = ({ docx, pptx }: PelagoDeliverableFileFact): number | undefined =>
-  docx ? (docx.pagesSource === 'estimated' ? undefined : docx.pagesCount) : pptx?.slideCount
+const pagesOf = ({ docx, pptx, pdfPages }: PelagoDeliverableFileFact): number | undefined =>
+  docx ? (docx.pagesSource === 'estimated' ? undefined : docx.pagesCount) : (pptx?.slideCount ?? pdfPages)
 
 /** Only what does not fit, and only what nobody can read two ways. */
 export function filesThatDoNotFit(order: OrderWords, facts: readonly PelagoDeliverableFileFact[]): PelagoUnfitFile[] {
   const namesWhere = (has: (fact: PelagoDeliverableFileFact) => unknown): string[] =>
     facts.filter((fact) => Boolean(has(fact))).map(({ name }) => name)
   const texts = namesWhere(({ text }) => text)
-  const paged = namesWhere(({ docx, pptx }) => docx ?? pptx)
+  const paged = namesWhere(({ docx, pptx, pdfPages }) => docx ?? pptx ?? pdfPages)
   const tables = namesWhere(({ xlsx }) => xlsx)
   const formulas = formulasAskedFor(order)
   return facts.flatMap((fact): PelagoUnfitFile[] => {
@@ -46,6 +46,9 @@ export function filesThatDoNotFit(order: OrderWords, facts: readonly PelagoDeliv
         : []),
       ...(xlsx && formulas && tables.length === 1 && xlsx.formulaCount === 0
         ? [{ name, what: 'formulas' as const, words: formulas }]
+        : []),
+      ...(xlsx?.slips?.length
+        ? [{ name, what: 'slip' as const, cells: xlsx.slips.map(({ cells }) => cells).join(', '), words: xlsx.slips.map(({ words }) => words).join('; ') }]
         : []),
       ...(text?.note && !wantsCountInFile(order) ? [{ name, what: 'note' as const, words: text.note }] : [])
     ]

@@ -8644,6 +8644,7 @@
       "tooManyWords": "{{name}}: {{has}} words, at most {{wants}} asked for",
       "tooManyPages": "{{name}}: {{has}} pages, at most {{wants}} asked for",
       "noFormulas": "{{name}}: formulas asked for, none in the table",
+      "formulaSlip": "{{name}}: formulas to check, {{cells}}",
       "noteInFile": "{{name}}: contains a working note, \"{{words}}\"",
       "noWork": "No record of work, please check",
       "allFailed": "No step of the work succeeded, please check"
