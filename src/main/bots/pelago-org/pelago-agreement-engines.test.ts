@@ -28,12 +28,15 @@ describe.skipIf(process.platform === 'win32').each(ENGINES)('a change after part
     await c.org.supervisor.actOnDelegation({ callerBot: null, delegationId: script.delegationId, action: 'accept' })
 
     const answer = 'No number of people stands in it, so it still holds.'
-    await c.org.supervisor.changeOrder({
-      callerBot: c.bot('chief'),
-      callerSessionId: top.chat,
-      note: `60 people instead of 40. ${says(answer)}`,
-      agreement: 'Reading day for 60 people on 14 March.'
-    })
+    const passOn = (note: string, agreement: string) =>
+      c.org.supervisor.changeOrder({ callerBot: c.bot('chief'), callerSessionId: top.chat, note, agreement })
+    await passOn(`60 people instead of 40. ${says(answer)}`, '60 people.')
+    await passOn('The whole of it.', 'Reading day for 60 people on 14 March.')
+    // The chief's turn goes on, so both calls are still one change that has not gone out.
+    const isAsked = async () => (await c.texts(script.chat)).some((text) => text.includes('You handed this part in before the change'))
+    await c.org.supervisor.sweepStalledDelegations()
+    expect(await isAsked()).toBe(false)
+    await c.org.supervisor.sweepStalledDelegations(Date.now() + 60_000)
     const partsOf = () => [script, list].map(({ delegationId }) => c.orgStore.readPartVersion(delegationId))
     await eventually(() =>
       expect(partsOf()).toMatchObject([

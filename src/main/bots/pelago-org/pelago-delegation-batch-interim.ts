@@ -17,6 +17,7 @@ import {
   parseDelegationDeliverables,
   persistFullDelegationReport
 } from './pelago-delegation-deliverables'
+import { partsAsked } from './pelago-change-message'
 import type { PelagoSupervisorDeps } from './pelago-delegation-supervisor-types'
 import {
   ACTIVE_DELEGATION_STATUS_SET,
@@ -124,8 +125,11 @@ async function flushBatchScopeInterimReviewLocked(
   const isHandedOn = await Promise.all(
     siblings.map(async ({ delegationId }) => (await store.listTasksAfter(delegationId)).length > 0)
   )
+  // Something changed, and its maker looks at it again: nobody judges the version before.
+  const asked = await partsAsked(store)
   const pending = siblings.filter(
     (item, index) =>
+      !asked.has(item.delegationId) &&
       item.status === 'submitted' &&
       item.notifyPolicy === 'batch_all' &&
       item.interimNotifiedRevision !== item.revisionCount &&

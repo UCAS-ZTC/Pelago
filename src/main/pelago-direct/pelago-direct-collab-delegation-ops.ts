@@ -254,7 +254,7 @@ export async function listCollabDelegations(
         parentDelegationId: d.parentDelegationId,
         title: scrub(d.title),
         status: d.status,
-        ...(matters.unconfirmed.has(d.delegationId) ? { madeBeforeLastChange: true } : {}),
+        ...(matters.sinceChange.has(d.delegationId) ? { sinceChange: matters.sinceChange.get(d.delegationId) } : {}),
         ...(delegationReportCorrection(d) ? { correctedReport: true } : {}),
         ...(delegationReportReplacement(d) ? { reportVersion: delegationReportVersion(d) } : {}),
         assigneeBotId: d.assigneeBotId,

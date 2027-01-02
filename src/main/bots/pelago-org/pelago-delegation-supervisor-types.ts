@@ -129,6 +129,8 @@ export type PelagoSupervisorDeps = {
   ownerWordsOfTurn?: (sessionId: string) => Promise<OwnerWords | null>
   hasSession?: (sessionId: string) => boolean
   isTurnRunning?: (sessionId: string) => boolean
+  /** Its turn stands still until a person answers something in the chat. */
+  isTurnWaiting?: (sessionId: string) => boolean
   /** The turn a report comes from, by the chat record; see `pelago-delegation-chat-turn.ts`. */
   readChatTurn?: typeof readChatTurn
   findActivePipelineStepBySession?: (

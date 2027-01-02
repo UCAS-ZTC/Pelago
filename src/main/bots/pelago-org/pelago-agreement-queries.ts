@@ -137,19 +137,43 @@ export type NewVersion = {
   atWorkIds: readonly string[]
   /** Handed in or accepted, and asked whether it touches them. */
   askedIds: readonly string[]
+  /** More about this version, which has not gone out yet: its words stay, and a new text takes the place of the one there. */
+  completes?: number
+  /** Parts of the one who writes it, who knows it anyway. */
+  ownIds?: readonly string[]
 }
+
+/** Said one after the other in one turn. */
+const joined = (first: OrderNote, next: OrderNote): OrderNote => ({
+  ...next,
+  text: first.text.includes(next.text) ? first.text : `${first.text}\n${next.text}`,
+  ownerWords: next.ownerWords ?? first.ownerWords,
+  outside: first.outside || next.outside
+})
 
 /** In one transaction: whatever happens afterwards, nobody who has to be asked is forgotten. */
 export function saveNewVersionRow(db: SyncDatabase, input: NewVersion): number {
   return runInWalTransaction(db, () => {
-    const version = (readAgreementRow(db, input.rootIds)?.version ?? 0) + 1
-    const { change } = input
+    const newest = readAgreementRow(db, input.rootIds)
+    const isUnread = [...input.atWorkIds, ...input.askedIds].every(
+      (id) => input.ownIds?.includes(id) || (readPartVersionRow(db, id)?.given ?? 0) < (input.completes ?? 0)
+    )
+    // Somebody read it before it went out, as part of what was about to be handed in: then this is the next one.
+    const before = input.completes !== undefined && newest?.version === input.completes && isUnread ? newest : null
+    const version = before?.version ?? (newest?.version ?? 0) + 1
+    const change = before?.change ? joined(before.change, input.change) : input.change
+    const text = input.text ?? (before && before.writtenAt === before.change?.createdAt ? before.text : null)
+    if (before) {
+      db.prepare(
+        `DELETE FROM pelago_order_notes WHERE root_id IN (${marks(input.rootIds)}) AND note_id LIKE ?`
+      ).run(...input.rootIds, `v${version}:%`)
+    }
     saveOrderNoteRow(db, input.rootIds, { ...change, noteId: noteIdOf(version, change.noteId) })
-    if (input.text !== null) {
+    if (text !== null) {
       saveOrderNoteRow(
         db,
         input.rootIds,
-        { ...change, noteId: `${noteIdOf(version, change.noteId)}:text`, text: input.text, ownerWords: null },
+        { ...change, noteId: `${noteIdOf(version, change.noteId)}:text`, text, ownerWords: null },
         'agreement'
       )
     }

@@ -34,7 +34,7 @@ type Sent = { to: string | null; text: string; id?: string; source?: string; del
 const cleanups: (() => void)[] = []
 afterEach(() => cleanups.splice(0).toReversed().forEach((clean) => clean()))
 
-function company(options: { bots?: Bot[]; ownerSays?: string } = {}) {
+function company(options: { bots?: Bot[]; ownerSays?: string; running?: string[] } = {}) {
   const dir = mkdtempSync(join(tmpdir(), 'pelago-agreement-'))
   const path = join(dir, 'org.sqlite')
   let store = PelagoOrgStore.open(path)
@@ -70,7 +70,7 @@ function company(options: { bots?: Bot[]; ownerSays?: string } = {}) {
       },
       ownerWordsOfTurn: async (sessionId) => (options.ownerSays ? { id: `${sessionId}:m1`, words: options.ownerSays } : null),
       readChatTurn: async (sessionId) => turns.get(sessionId) ?? null,
-      isTurnRunning: () => false,
+      isTurnRunning: (sessionId) => options.running?.includes(sessionId) ?? false,
       hasActiveWorkersForSession: () => false,
       emitEvent: async () => {},
       notifyChanged: () => {},
@@ -476,6 +476,77 @@ describe('before a result goes out', () => {
     expect(c.withdrawn).toContain(`${chat} change:${poster.delegationId}`)
     await c.report(PRESS, poster, '海报 60 人版。')
     expect(c.store().readPartVersion(poster.delegationId)).toMatchObject({ madeFrom: 1, check: null })
+  })
+})
+
+describe('several calls about one matter in one turn', () => {
+  const chat = CHIEF.chatSessionId!
+  const three = (c: ReturnType<typeof company>) =>
+    [PLAN, EXEC, PRESS].map((who) => c.hand(CHIEF, who, `${who.name}的部分`, null, 'in_progress', { batchId: 'day', fromChat: chat }))
+
+  it('are one change: each hears it once, when the turn ends, as it stands then', async () => {
+    const c = company({ running: [chat] })
+    const parts = three(c)
+    c.store().updateDelegation(parts[2]!.delegationId, { status: 'submitted', summary: '通知 40 人版', settledAt: c.clock.now }, c.clock.now)
+    const first = await c.change(CHIEF, chat, '执行处：人数改为 60 人。', '60 人，预算 1000 元。清单要改。', parts[1]!.delegationId)
+    const second = await c.change(CHIEF, chat, '规划处：分 6 组。', '60 人，分 6 组。', parts[0]!.delegationId)
+    await c.change(CHIEF, chat, '统一口径。', FIRST, parts[1]!.delegationId)
+    await c.supervisor.sweepStalledDelegations()
+    expect(c.take()).toEqual([])
+    expect(first.message).toContain('It goes out as one message when this turn ends, to everybody at work on this order')
+    expect(first.told.toSorted()).toEqual(['执行处主管', '规划处主管'].toSorted())
+    expect(first.message).toContain('this one call is enough')
+    expect(second.message).toContain('(version 1)')
+
+    await c.says(CHIEF, chat, '已通知三个部门。')
+    const sent = c.take()
+    expect(to(sent)).toEqual(parts.map(({ assigneeSessionId }) => assigneeSessionId).toSorted())
+    for (const { text } of sent) {
+      expect(text).toContain('· Version 1 ·')
+      expect(text).toContain(FIRST)
+      // Every word of the three calls, and only the newest text.
+      expect(text).toContain('执行处：人数改为 60 人。')
+      expect(text).toContain('规划处：分 6 组。')
+      expect(text).not.toContain('清单要改。')
+    }
+    expect(c.store().listAgreements([parts[0]!.delegationId])).toHaveLength(1)
+  })
+
+  it('a turn that goes on with other things keeps nobody waiting', async () => {
+    const c = company({ running: [chat] })
+    const parts = three(c)
+    await c.change(CHIEF, chat, '60 人。', FIRST, parts[0]!.delegationId)
+    c.clock.now += 60_000
+    await c.supervisor.sweepStalledDelegations()
+    expect(c.take()).toHaveLength(3)
+    await c.change(CHIEF, chat, '50 人。', SECOND, parts[0]!.delegationId)
+    await c.says(CHIEF, chat, '好了。')
+    expect(c.take().every(({ text }) => text.includes('· Version 2 ·') && text.includes(SECOND))).toBe(true)
+  })
+
+  it('whoever read the first words already, when handing in, gets what came after them as the next version', async () => {
+    const c = company({ running: [chat] })
+    const parts = three(c)
+    const own = parts[2]!.assigneeSessionId!
+    await c.change(CHIEF, chat, '60 人。', FIRST, parts[0]!.delegationId)
+    c.turns.set(own, { turnId: 't1', startedAt: c.clock.now - 30_000, told: [], added: [], isBusy: true })
+    await expect(c.report(PRESS, parts[2]!, '通知 40 人版。')).rejects.toThrow(FIRST)
+    await c.change(CHIEF, chat, '不，50 人。', SECOND, parts[0]!.delegationId)
+    await c.says(CHIEF, chat, '好了。')
+    expect(c.take().find((one) => one.to === own)!.text).toContain(SECOND)
+    expect(c.store().readAgreement([parts[0]!.delegationId])).toMatchObject({ version: 2, text: SECOND })
+  })
+
+  it('the app closed before the turn ended: whoever handed in is asked, and who is at work gets it before handing in', async () => {
+    const c = company({ running: [chat] })
+    const parts = three(c)
+    c.store().updateDelegation(parts[2]!.delegationId, { status: 'submitted', summary: '通知 40 人版', settledAt: c.clock.now }, c.clock.now)
+    await c.change(CHIEF, chat, '60 人。', FIRST, parts[0]!.delegationId)
+    c.restart()
+    await c.supervisor.sweepStalledDelegations()
+    expect(to(c.take())).toEqual([parts[2]!.assigneeSessionId])
+    c.turns.set(parts[0]!.assigneeSessionId!, { turnId: 't1', startedAt: c.clock.now - 30_000, told: [], added: [], isBusy: true })
+    await expect(c.report(PLAN, parts[0]!, '流程 40 人版。')).rejects.toThrow(FIRST)
   })
 })
 

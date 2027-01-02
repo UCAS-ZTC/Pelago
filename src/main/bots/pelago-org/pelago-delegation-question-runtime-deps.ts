@@ -86,6 +86,8 @@ export function buildQuestionRuntimeDeps(runtime: () => OrcaRuntimeService) {
     // Whether it works on a turn now. An agent whose program is merely open (`agentRunning`) is waiting for the answer.
     isTurnRunning: (sessionId: string) =>
       getStructuredAgentSessionHost()?.publishedWork(sessionId)?.working ?? false,
+    isTurnWaiting: (sessionId: string) =>
+      (getStructuredAgentSessionHost()?.publishedWork(sessionId)?.actionablePrompts.length ?? 0) > 0,
     readChatTurn,
     findActivePipelineStepBySession: (sessionId: string) =>
       findActivePipelineStepContextForSession(runtime(), sessionId),
